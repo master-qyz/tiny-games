@@ -1,0 +1,83 @@
+/** 客户端状态：接收模拟层消息，维护实体插值与自身数据(signals，UI 直接订阅)。 */
+import { signal, type Signal } from '@preact/signals';
+import type { AnimName, EntView, FxEvent, MoveSnap, RealmResult, SMsg, SelfSections, Vitals } from '../shared/protocol';
+import { ANIM_CODES } from '../shared/protocol';
+import type { ItemStack, WeatherId, WorldDef } from '../shared/types';
+import { mustWorld } from '../shared/data';
+import { createTerrain, type Terrain } from '../shared/terrain';
+import { ColliderSet, collidersFor, collidersForSolids } from '../shared/physics';
+import { angDiff, lerp } from '../shared/math';
+
+/** 客户端实体：v=最新视图；x,y,z,rot,anim=插值后的显示状态 */
+export interface CEnt { id: number; v: EntView; x: number; y: number; z: number; rot: number; anim: AnimName; hpr: number; speed: number; buf: { t: number; x: number; y: number; z: number; rot: number }[]; born: number; rev: number }
+export interface WorldInfo { key: string; def: WorldDef; seed: number; tier: number; terrain: Terrain; cols: ColliderSet; weather: WeatherId }
+type Ev = {
+  world: WorldInfo; add: CEnt; upd: CEnt; del: CEnt; fx: FxEvent; move: Extract<SMsg, { m: 'move' }>; impulse: Extract<SMsg, { m: 'impulse' }>; toast: Extract<SMsg, { m: 'toast' }>; loot: ItemStack[];
+  open: Extract<SMsg, { m: 'open' }>; dialog: Extract<SMsg, { m: 'dialog' }>; realmEnd: RealmResult; discover: Extract<SMsg, { m: 'discover' }>; kick: string; welcome: Extract<SMsg, { m: 'welcome' }>; chat: Extract<SMsg, { m: 'chat' }>;
+};
+const DELAY = 0.1;
+export class Store {
+  you = 0; info: WorldInfo | null = null; ents = new Map<number, CEnt>(); solo = true; saveName = '';
+  /** 自身权威位置（由控制器每帧写入预测值） */
+  me = { x: 0, y: 0, z: 0, rot: 0 };
+  // ── UI signals ──
+  world: Signal<WorldInfo | null> = signal(null);
+  vit: Signal<Vitals | null> = signal(null);
+  time = signal(0.3); day = signal(1); weather: Signal<WeatherId> = signal('clear');
+  profile: Signal<SelfSections['profile'] | null> = signal(null);
+  bag: Signal<SelfSections['bag']> = signal([]); hot: Signal<SelfSections['hot']> = signal([]);
+  beasts: Signal<SelfSections['beasts']> = signal([]); presets: Signal<SelfSections['presets']> = signal([]);
+  loadout: Signal<SelfSections['loadout'] | null> = signal(null);
+  quests: Signal<SelfSections['quests']> = signal({ active: [], done: [] });
+  codex: Signal<SelfSections['codex']> = signal({ species: {}, reactions: [], resonances: [] });
+  progress: Signal<SelfSections['progress']> = signal({ tech: [], worlds: ['verdant'], offered: {}, bossKills: {} });
+  realm: Signal<SelfSections['realm']> = signal(null);
+  party: Signal<Extract<SMsg, { m: 'party' }>['p']> = signal([]);
+  chat: Signal<{ from: string; text: string; sys?: boolean; at: number }[]> = signal([]);
+  ping = signal(0);
+  private hs: { [K in keyof Ev]?: ((e: Ev[K]) => void)[] } = {};
+  on<K extends keyof Ev>(k: K, f: (e: Ev[K]) => void): () => void { const l = (this.hs[k] ??= []) as ((e: Ev[K]) => void)[]; l.push(f); return () => { const i = l.indexOf(f); if (i >= 0) l.splice(i, 1); }; }
+  emit<K extends keyof Ev>(k: K, e: Ev[K]) { for (const f of [...((this.hs[k] ?? []) as ((e: Ev[K]) => void)[])]) { try { f(e); } catch (x) { console.error(`[${k}]`, x); } } }
+  now() { return performance.now() / 1000; }
+  recv(ms: SMsg[]) { for (const m of ms) this.one(m); }
+  private one(m: SMsg) {
+    switch (m.m) {
+      case 'welcome': this.you = m.you; this.solo = m.solo; this.saveName = m.save.name; this.emit('welcome', m); break;
+      case 'world': {
+        for (const e of this.ents.values()) this.emit('del', e); this.ents.clear(); this.you = m.you;
+        const def = mustWorld(m.def), terrain = createTerrain(def, m.seed, m.realm?.tier), cols = new ColliderSet(); cols.add(...collidersForSolids(terrain));
+        this.info = { key: m.worldId, def, seed: m.seed, tier: m.realm?.tier ?? 0, terrain, cols, weather: m.weather }; this.me = { x: m.x, y: m.y, z: m.z, rot: this.me.rot };
+        this.time.value = m.time; this.day.value = m.day; this.weather.value = m.weather; this.world.value = this.info; this.emit('world', this.info); break;
+      }
+      case 'ents': {
+        for (const v of m.add ?? []) { const old = this.ents.get(v.id); if (old) { this.ents.delete(v.id); this.emit('del', old); } const t = this.now(); const e: CEnt = { id: v.id, v, x: v.x, y: v.y, z: v.z, rot: v.rot, anim: 'idle', hpr: v.hpp ?? (v.maxHp ? (v.hp ?? 0) / v.maxHp : 1), speed: 0, buf: [{ t, x: v.x, y: v.y, z: v.z, rot: v.rot }], born: t, rev: 0 }; this.ents.set(v.id, e); this.collide(e); this.emit('add', e); }
+        for (const v of m.upd ?? []) { const e = this.ents.get(v.id); if (!e) continue; e.v = v; e.rev++; if (v.maxHp) e.hpr = (v.hp ?? 0) / v.maxHp; else if (v.hpp !== undefined) e.hpr = v.hpp; this.push(e, v.x, v.y, v.z, v.rot); this.collide(e); this.emit('upd', e); }
+        for (const id of m.del ?? []) { const e = this.ents.get(id); if (e) { this.ents.delete(id); this.info?.cols.remove(id); this.emit('del', e); } }
+        break;
+      }
+      case 'snap': this.vit.value = m.v; if (Math.abs(this.time.value - m.time) > 5e-4) this.time.value = m.time; for (const u of m.u) this.move(u); break;
+      case 'fx': for (const e of m.e) this.emit('fx', e); break;
+      case 'self': { const s = m.s; if (s.profile) this.profile.value = s.profile; if (s.bag) this.bag.value = [...s.bag]; if (s.hot) this.hot.value = [...s.hot]; if (s.beasts) this.beasts.value = [...s.beasts]; if (s.presets) this.presets.value = [...s.presets]; if (s.loadout) this.loadout.value = s.loadout; if (s.quests) this.quests.value = { ...s.quests }; if (s.codex) this.codex.value = { ...s.codex }; if (s.progress) this.progress.value = { ...s.progress }; if (s.realm !== undefined) this.realm.value = s.realm; break; }
+      case 'env': this.time.value = m.time; this.day.value = m.day; this.weather.value = m.weather; if (this.info) this.info.weather = m.weather; break;
+      case 'move': this.emit('move', m); break; case 'impulse': this.emit('impulse', m); break;
+      case 'toast': this.emit('toast', m); break; case 'loot': this.emit('loot', m.items); break; case 'open': this.emit('open', m); break; case 'dialog': this.emit('dialog', m); break;
+      case 'chat': this.chat.value = [...this.chat.value.slice(-60), { from: m.from, text: m.text, sys: m.sys, at: Date.now() }]; this.emit('chat', m); break;
+      case 'party': this.party.value = m.p; break; case 'realmEnd': this.emit('realmEnd', m.r); break; case 'discover': this.emit('discover', m); break;
+      case 'pong': this.ping.value = Math.round(performance.now() - m.t); break; case 'kick': this.emit('kick', m.why); break; case 'saved': break;
+    }
+  }
+  private collide(e: CEnt) { this.info?.cols.set(e.id, collidersFor(e.v)); }
+  private push(e: CEnt, x: number, y: number, z: number, rot: number) { const t = this.now(), l = e.buf[e.buf.length - 1]; if (l && Math.hypot(l.x - x, l.z - z) > 14) e.buf = []; e.buf.push({ t, x, y, z, rot }); if (e.buf.length > 12) e.buf.shift(); }
+  private move(u: MoveSnap) { const e = this.ents.get(u[0]); if (!e) return; this.push(e, u[1], u[2], u[3], u[4]); e.anim = ANIM_CODES[u[5]] ?? 'idle'; e.hpr = u[6]; }
+  /** 每帧推进插值 */
+  interpolate(dt: number) {
+    const t = this.now() - DELAY;
+    for (const e of this.ents.values()) {
+      if (e.id === this.you) { e.x = this.me.x; e.y = this.me.y; e.z = this.me.z; e.rot = this.me.rot; continue; }
+      const b = e.buf; if (!b.length) continue; let i = b.length - 1; while (i > 0 && b[i].t > t) i--;
+      const a = b[i], c = b[i + 1]; let x = a.x, y = a.y, z = a.z, r = a.rot;
+      if (c) { const k = Math.min(1, Math.max(0, (t - a.t) / Math.max(1e-3, Math.min(0.25, c.t - a.t) || 1e-3))); x = lerp(a.x, c.x, k); y = lerp(a.y, c.y, k); z = lerp(a.z, c.z, k); r = a.rot + angDiff(a.rot, c.rot) * k; }
+      const sp = Math.hypot(x - e.x, z - e.z) / Math.max(dt, 1e-3); e.speed = lerp(e.speed, Math.min(sp, 30), Math.min(1, dt * 10)); e.x = x; e.y = y; e.z = z; e.rot = r;
+    }
+  }
+}

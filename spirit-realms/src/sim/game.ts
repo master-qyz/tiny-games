@@ -7,10 +7,11 @@ import { playerBase, xpToNext } from '../shared/formulas';
 import { hashStr } from '../shared/math';
 import { Bus } from './events';
 import type { Conn, PlayerEnt } from './ents';
-import { svc } from './services';
+import { games, svc } from './services';
 import { World, type System } from './world';
 import { SYSTEMS } from './systems';
 import { interacts } from './registry';
+import { validCmd } from './validate';
 
 type Handler<C extends Cmd['c']> = (p: PlayerEnt, cmd: Extract<Cmd, { c: C }>, w: World) => void;
 export interface GameOpts { solo: boolean; onSave?: (s: GameSave) => void; cheats?: boolean; log?: (s: string) => void }
@@ -89,7 +90,7 @@ export class Game {
     if (p?.conn) { if (p.conn !== conn) { p.conn.close('账号在其他地方登录'); this.drop(p.conn); } p = this.players.get(cmd.pid); }
     if (!p && this.online >= MAX_PLAYERS) { conn.send([{ m: 'kick', why: `房间已满（最多 ${MAX_PLAYERS} 人）` }]); return null; }
     const s = this.save.players[cmd.pid] ??= newPlayer(cmd.pid, cmd.name, cmd.look); s.name = cmd.name.slice(0, 16) || '无名灵师';
-    if (!p) { p = this.makePlayer(s); this.players.set(cmd.pid, p); }
+    if (!p) { p = this.makePlayer(s); games.set(p, this); this.players.set(cmd.pid, p); }
     p.conn = conn; p.name = s.name; this.byConn.set(conn.id, p);
     this.send(p, { m: 'welcome', you: p.id, pid: s.pid, worldId: s.world, seed: this.save.seed, save: { name: this.save.name, id: this.save.id }, solo: this.opts.solo, tickRate: 20 });
     svc.recompile(p);
@@ -111,7 +112,7 @@ export class Game {
     this.players.delete(p.pid);
   }
   handle(conn: Conn, cmd: Cmd) {
-    if (!cmd || typeof cmd !== 'object') return;
+    if (!validCmd(cmd)) { this.log('非法命令'); return; }
     if (cmd.c === 'join') { if (!this.byConn.has(conn.id)) this.join(conn, cmd); return; }
     if (cmd.c === 'ping') { conn.send([{ m: 'pong', t: cmd.t }]); return; }
     const p = this.byConn.get(conn.id); if (!p) return;

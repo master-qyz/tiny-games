@@ -1,0 +1,59 @@
+/** 界面组件库：所有面板共用。 */
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
+import type { BeastInst, Element, ItemStack, Rarity, StatKey, StatMods, ActiveSlot } from '../../shared/types';
+import { ELEMENT_INFO, FAMILY_INFO, RARITY_INFO, STAT_NAME } from '../../shared/data/elements';
+import { getItem, getSpecies } from '../../shared/data';
+import { itemIcon } from '../render/icons';
+import { beastPortrait, gearPortrait } from '../render/portrait';
+
+type Kids = { children?: ComponentChildren };
+export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ');
+
+// ── 悬浮提示（全局唯一，挂在 <TipLayer/>） ──
+const tip = signal<{ x: number; y: number; body: ComponentChildren } | null>(null);
+export const hideTip = () => { tip.value = null; };
+export function TipLayer() { const t = tip.value, r = useRef<HTMLDivElement>(null); useEffect(() => { const e = r.current; if (!e || !t) return; const b = e.getBoundingClientRect(); e.style.left = Math.max(6, Math.min(innerWidth - b.width - 6, t.x + 16)) + 'px'; e.style.top = Math.max(6, Math.min(innerHeight - b.height - 6, t.y + 12)) + 'px'; }); return t ? <div class="tip" ref={r} style={{ left: t.x, top: t.y }}>{t.body}</div> : null; }
+/** 给任意元素加提示：<div {...tipProps(() => <...>)}>。触屏长按显示 */
+export function tipProps(body: () => ComponentChildren): Record<string, any> {
+  return { onPointerMove: (e: any) => { if (e.pointerType === 'mouse') tip.value = { x: e.clientX, y: e.clientY, body: body() }; }, onPointerLeave: hideTip, onPointerDown: (e: any) => { if (e.pointerType !== 'mouse') { const { clientX: x, clientY: y } = e; const t = setTimeout(() => { tip.value = { x, y, body: body() }; }, 350); const up = () => { clearTimeout(t); setTimeout(hideTip, 1600); removeEventListener('pointerup', up); }; addEventListener('pointerup', up); } else hideTip(); } };
+}
+// ── 面板与控件 ──
+export function Panel({ title, sub, tabs, onClose, children, width, right, class: c, bodyClass }: Kids & { title: string; sub?: ComponentChildren; tabs?: ComponentChildren; right?: ComponentChildren; onClose: () => void; width?: number; class?: string; bodyClass?: string }) {
+  return <section class={cx('panel', c)} style={width ? { width: `min(${width}px, calc(100vw - 24px))` } : undefined} role="dialog" aria-label={title}><header><h2>{title}</h2>{sub && <span class="mute">{sub}</span>}{tabs}<span class="sp" />{right}<button class="btn ghost sm" onClick={onClose} aria-label="关闭">关闭</button></header><div class={cx('body', bodyClass)}>{children}</div></section>;
+}
+export function Btn({ children, kind, sm, onClick, disabled, title, class: c }: Kids & { kind?: 'pri' | 'red' | 'ghost'; sm?: boolean; onClick?: (e: MouseEvent) => void; disabled?: boolean; title?: string; class?: string }) { return <button class={cx('btn', kind, sm && 'sm', c)} disabled={disabled} title={title} onClick={onClick as any}>{children}</button>; }
+export function Tabs<T extends string>({ items, value, onChange }: { items: [T, string][]; value: T; onChange: (v: T) => void }) { return <div class="tabs" role="tablist">{items.map(([k, n]) => <button key={k} role="tab" aria-selected={k === value} class={k === value ? 'act' : ''} onClick={() => onChange(k)}>{n}</button>)}</div>; }
+export function Bar({ v, max = 1, color = 'var(--jade)', h = 8, label }: { v: number; max?: number; color?: string; h?: number; label?: ComponentChildren }) { return <div class="bar" style={{ height: h }}><i style={{ background: color, transform: `scaleX(${Math.max(0, Math.min(1, v / (max || 1)))})` }} />{label && <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 11, lineHeight: 1 }}>{label}</span>}</div>; }
+export function Stepper({ v, set, min = 1, max = 99 }: { v: number; set: (n: number) => void; min?: number; max?: number }) { const c = (n: number) => set(Math.max(min, Math.min(max, n))); return <span class="row" style={{ gap: 4 }}><Btn sm onClick={() => c(v - 1)} disabled={v <= min}>−</Btn><b style={{ minWidth: 30, textAlign: 'center' }}>{v}</b><Btn sm onClick={() => c(v + 1)} disabled={v >= max}>+</Btn><Btn sm onClick={() => c(max)}>最大</Btn></span>; }
+const ask = signal<{ text: string; ok: () => void; yes: string; input?: string } | null>(null); const askVal = signal('');
+export const confirmAsk = (text: string, ok: () => void, yes = '确定') => { ask.value = { text, ok, yes }; };
+export const promptAsk = (text: string, init: string, ok: (v: string) => void) => { askVal.value = init; ask.value = { text, yes: '确定', input: init, ok: () => ok(askVal.value.trim()) }; };
+export function ConfirmLayer() { const a = ask.value; if (!a) return null; const done = (y: boolean) => { ask.value = null; if (y) a.ok(); }; return <div class="on" style={{ position: 'fixed', inset: 0, background: '#0008', zIndex: 70, display: 'grid', placeItems: 'center' }} onClick={() => done(false)}><div class="card" style={{ width: 'min(360px,90vw)', background: 'var(--ink)' }} onClick={e => e.stopPropagation()}><p style={{ margin: '4px 0 14px', whiteSpace: 'pre-wrap' }}>{a.text}</p>{a.input !== undefined && <input class="input" style={{ marginBottom: 14 }} value={askVal.value} maxLength={24} onInput={e => { askVal.value = (e.target as HTMLInputElement).value; }} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') done(true); }} />}<div class="row" style={{ justifyContent: 'flex-end' }}><Btn kind="ghost" onClick={() => done(false)}>取消</Btn><Btn kind="pri" onClick={() => done(true)}>{a.yes}</Btn></div></div></div>; }
+
+// ── 元素/稀有度/属性 ──
+export const rColor = (r: Rarity | number | undefined) => RARITY_INFO[(r ?? 1) as Rarity]?.color ?? '#ccc';
+export function ElTag({ el, sm }: { el: Element; sm?: boolean }) { const i = ELEMENT_INFO[el]; return <span class="tag" style={{ background: i.dark, color: i.soft, padding: sm ? '0 5px' : undefined }}>{i.name}</span>; }
+export function FamTag({ f }: { f: keyof typeof FAMILY_INFO }) { return <span class="tag" style={{ border: `1px solid ${FAMILY_INFO[f].color}`, color: FAMILY_INFO[f].color }}>{FAMILY_INFO[f].name}</span>; }
+export function RarTag({ r }: { r: Rarity }) { return <span class="tag" style={{ color: rColor(r), border: `1px solid ${rColor(r)}` }}>{RARITY_INFO[r].name}</span>; }
+const FLAT = new Set<StatKey>(['heatRes', 'coldRes']);
+export const statText = (k: StatKey, v: number) => `${STAT_NAME[k] ?? k} ${v > 0 ? '+' : ''}${FLAT.has(k) ? v + '℃' : Math.round(v * 1000) / 10 + '%'}`;
+export function Stats({ s }: { s: StatMods }) { return <div class="row wrap" style={{ gap: '2px 12px' }}>{(Object.entries(s) as [StatKey, number][]).filter(([, v]) => v).map(([k, v]) => <span key={k} class={(v > 0) === (k !== 'dmgTaken') ? 'good' : 'bad'}>{statText(k, v)}</span>)}</div>; }
+
+// ── 物品 ──
+export function ItemIcon({ id, size = 42 }: { id: string; size?: number }) { const src = itemIcon(id); return src ? <img src={src} width={size} height={size} alt="" draggable={false} /> : <span style={{ width: size, height: size, display: 'grid', placeItems: 'center', fontSize: size * 0.42, color: rColor(getItem(id)?.rarity) }}>{getItem(id)?.name[0] ?? '？'}</span>; }
+export function ItemTip({ id, q, extra }: { id: string; q?: number; extra?: ComponentChildren }) { const d = getItem(id); if (!d) return <span>{id}</span>; const f = d.food; return <div><h4 style={{ color: rColor(d.rarity) }}>{d.name}{q && q > 1 ? ` · ${RARITY_INFO[q as Rarity].name}品` : ''}</h4><div class="mute">{d.desc}</div>{f && <div class="good">饱食 +{f.hunger}{f.hp ? ` · 生命 +${f.hp}` : ''}{f.sp ? ` · 灵力 +${f.sp}` : ''}</div>}{f?.buff && <div><b class="gold">{f.buff.name}</b> {Math.round(f.buff.dur / 60 * 10) / 10} 分钟{f.buff.stats && <Stats s={f.buff.stats} />}</div>}{d.value > 0 && <div class="mute">售价 {d.value} 灵玉</div>}{extra}</div>; }
+export function Slot({ s, size = 54, sel, onClick, onContext, extra, label, dim }: { s: ItemStack | null | undefined; size?: number; sel?: boolean; onClick?: (e: MouseEvent) => void; onContext?: (e: MouseEvent) => void; extra?: ComponentChildren; label?: string; dim?: boolean }) {
+  const d = s ? getItem(s.id) : undefined;
+  return <div class={cx('slot', sel && 'sel')} data-r={d?.rarity} style={{ width: size, height: size, opacity: dim ? 0.4 : 1 }} onClick={onClick as any} onContextMenu={e => { e.preventDefault(); onContext?.(e as any); }} {...(s ? tipProps(() => <ItemTip id={s.id} q={s.q} extra={extra} />) : {})}>{s && <ItemIcon id={s.id} size={size * 0.78} />}{s && s.n > 1 && <span class="n">{s.n}</span>}{s?.q && s.q > 1 ? <span style={{ position: 'absolute', left: 4, top: 0, color: rColor(s.q), fontSize: 11 }}>{'◆'.repeat(s.q - 1)}</span> : null}{label && <span class="mute" style={{ position: 'absolute', left: 4, top: 1, fontSize: 11 }}>{label}</span>}</div>;
+}
+/** 材料需求行：have/need */
+export function Cost({ list, have }: { list: { id: string; n: number }[]; have: (id: string) => number }) { return <div class="row wrap" style={{ gap: 10 }}>{list.map(c => { const h = have(c.id); return <span key={c.id} class="row" style={{ gap: 4 }} {...tipProps(() => <ItemTip id={c.id} />)}><ItemIcon id={c.id} size={26} /><span class={h >= c.n ? '' : 'bad'}>{getItem(c.id)?.name} {h}/{c.n}</span></span>; })}</div>; }
+
+// ── 灵兽 ──
+const cache = new Map<string, string>();
+function useImg(key: string, load: () => Promise<string>) { const [v, set] = useState(cache.get(key) ?? ''); useEffect(() => { let on = true; const c = cache.get(key); if (c) { set(c); return; } set(''); load().then(u => { if (u) cache.set(key, u); if (on) set(u); }).catch(() => {}); return () => { on = false; }; }, [key]); return v; }
+export function BeastPic({ sp, shiny, size = 54, dim }: { sp: string; shiny?: boolean; size?: number; dim?: boolean }) { const src = useImg(`b:${sp}:${shiny ? 1 : 0}`, () => beastPortrait(sp, shiny)), d = getSpecies(sp); return <div class="portrait" style={{ width: size, height: size, border: `1px solid ${rColor(d?.rarity)}`, filter: dim ? 'brightness(0) opacity(.45)' : undefined }}>{src ? <img src={src} alt={d?.name ?? ''} draggable={false} /> : <span style={{ color: d ? ELEMENT_INFO[d.element].color : '#fff', fontFamily: 'var(--title)', fontSize: size * 0.4 }}>{d?.name[0]}</span>}</div>; }
+export function GearPic({ sp, slot, shiny, size = 54 }: { sp: string; slot: ActiveSlot; shiny?: boolean; size?: number }) { const src = useImg(`g:${sp}:${slot}:${shiny ? 1 : 0}`, () => gearPortrait(sp, slot, shiny)); return <div class="portrait" style={{ width: size, height: size, border: '1px solid var(--line)' }}>{src ? <img src={src} alt="" draggable={false} /> : <span class="mute">{getSpecies(sp)?.forms[slot].name[0]}</span>}</div>; }
+export const beastName = (b: BeastInst) => b.nick || getSpecies(b.sp)?.name || b.sp;

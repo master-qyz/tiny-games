@@ -1,0 +1,56 @@
+/** 客户端装配：创建各模块、会话管理、主循环。 */
+import * as THREE from 'three';
+import type { Ctx } from './contract';
+import type { Cmd, SMsg } from '../shared/protocol';
+import type { GameSave, PlayerSave } from '../shared/types';
+import { Store } from './state';
+import { settings } from './settings';
+import { openLocal, openRemote, type Session } from './net/session';
+import { getLocal, putSave, setLocal } from './net/saves';
+import { createEngine } from './render/engine';
+import { createWorldView } from './render/world';
+import { createEntityView } from './render/entities';
+import { createFx } from './render/fx';
+import { createAudio } from './audio';
+import { createController } from './input';
+import { createUi } from './ui';
+
+export interface Identity { token: string; name: string; look: PlayerSave['look'] }
+export const identity = (): Identity => { const d = getLocal<Identity>('id', { token: '', name: '', look: { hue: 160, hair: 0, skin: 0, robe: 0 } }); if (!d.token) { d.token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); setLocal('id', d); } return d; };
+export const setIdentity = (d: Identity) => setLocal('id', d);
+
+export class App implements Ctx {
+  store = new Store(); settings = settings; fps = 60; engine; world; ents; fx; audio; ctl; ui;
+  session: Session | null = null; playing = false; private last = 0; private raf = 0; onEnd?: (why: string) => void;
+  constructor(public canvas: HTMLCanvasElement, public uiRoot: HTMLElement) {
+    this.engine = createEngine(this, canvas); this.world = createWorldView(this); this.fx = createFx(this); this.audio = createAudio(this); this.ents = createEntityView(this); this.ctl = createController(this, canvas); this.ui = createUi(this, uiRoot);
+    const s = this.store;
+    s.on('world', w => { this.ents.clear(); this.fx.clear(); this.world.load(w); this.ctl.teleported(); });
+    s.on('fx', e => { this.fx.event(e); this.audio.fx(e); }); s.on('kick', why => this.leave(why));
+    settings.quality.subscribe(q => this.engine.setQuality(q)); addEventListener('resize', () => this.engine.resize());
+    document.addEventListener('visibilitychange', () => { if (this.session?.kind === 'local') this.session.pause?.(document.hidden); if (document.hidden) this.send({ c: 'save' }); });
+    addEventListener('pagehide', () => this.send({ c: 'save' })); setInterval(() => { if (this.playing) this.send({ c: 'ping', t: performance.now() }); }, 3000);
+    this.loop = this.loop.bind(this); this.raf = requestAnimationFrame(this.loop);
+  }
+  send(c: Cmd) { this.session?.send(c); }
+  private recv = (ms: SMsg[]) => this.store.recv(ms);
+  private begin(s: Session, room?: string, password?: string) { this.session = s; const id = identity(); this.playing = true; s.send({ c: 'join', name: id.name || '无名灵师', pid: id.token, look: id.look, room, password }); }
+  async startLocal(save: GameSave) { // 单机：玩家 id 固定为存档内首个角色，换设备导入也能继续
+    this.leave(); const own = Object.keys(save.players)[0]; const s = await openLocal(save, this.recv, sv => void putSave(sv)); this.session = s; const id = identity(); this.playing = true;
+    s.send({ c: 'join', name: id.name || '无名灵师', pid: own ?? 'solo', look: id.look });
+  }
+  async joinRemote(server: string, room: string, password?: string) {
+    this.leave(); const base = server || (location.protocol.startsWith('http') ? location.origin : 'http://localhost:8787'), url = base.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws';
+    const s = await openRemote(url, this.recv, why => this.leave(why)); this.begin(s, room, password);
+  }
+  leave(why = '') { const had = this.playing; this.playing = false; this.session?.send({ c: 'save' }); this.session?.close(); this.session = null; if (had) { this.ents.clear(); this.fx.clear(); this.store.ents.clear(); this.store.vit.value = null; this.store.realm.value = null; this.store.info = null; this.store.world.value = null; this.onEnd?.(why); } }
+  private loop(t: number) {
+    this.raf = requestAnimationFrame(this.loop); const dt = Math.min(0.1, (t - this.last) / 1000 || 0.016); this.last = t; this.fps += (1 / Math.max(dt, 1e-3) - this.fps) * 0.05; this.engine.time.value += dt;
+    try {
+      if (this.playing && this.store.info) { this.ctl.update(dt); this.store.interpolate(dt); }
+      const f = this.playing && this.store.info ? tmp.set(this.store.me.x, this.store.me.y, this.store.me.z) : this.engine.camera.position;
+      this.world.update(dt, f); this.ents.update(dt); this.fx.update(dt); this.audio.update(dt, this.engine.camera.position, this.ctl.yaw); this.engine.render(dt);
+    } catch (e) { if (!(this as any)._err || t - (this as any)._err > 2000) { (this as any)._err = t; console.error('[frame]', e); } }
+  }
+}
+const tmp = new THREE.Vector3();

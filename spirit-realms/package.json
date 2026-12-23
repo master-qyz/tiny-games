@@ -13,9 +13,12 @@
     "serve": "npm run build && npm start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "build:single": "vite build --mode single"
   },
   "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0",
     "three": "0.188.0",
     "ws": "8.23.4"
   },

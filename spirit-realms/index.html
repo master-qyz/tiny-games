@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>灵幻万界</title>
+<meta name="claude:search" content="《灵幻万界》是一款第三人称 3D 生存建造种田游戏。玩家捕捉灵兽，把它们幻化成武器、护甲、羽翼与法器，用灵纹互相改写技能，在八个世界里战斗、种田、建造，并进入高风险的秘境搜宝撤离。画面为低多边形国风奇幻。类似幻兽养成、开放世界生存与搜打撤游戏。">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;background:#0d1a1c;color:#f2ead6;overflow:hidden;font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;touch-action:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+#ui{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#boot{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:14px;background:#0d1a1c;letter-spacing:.3em;font-size:15px;color:#b9d8c4;z-index:99}
+#boot b{font-size:44px;font-weight:600;letter-spacing:.35em;color:#f2ead6;margin-right:-.35em}
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="0"></canvas>
+<div id="ui"></div>
+<div id="boot"><b>灵幻万界</b><span id="boot-msg">唤醒灵兽中…</span></div>
+<script type="module" src="/src/client/main.ts"></script>
+</body>
+</html>
