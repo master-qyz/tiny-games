@@ -58,7 +58,7 @@ body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto 
 .w-num { font-size: 1.75rem; line-height: 1; letter-spacing: -.02em; -webkit-text-stroke: .03em currentColor; white-space: nowrap; }
 .w-deltas { position: absolute; left: 100%; top: .4rem; margin-left: 1rem; display: flex; flex-direction: column; gap: .1rem; white-space: nowrap; }
 .w-deltas span { font-size: 1.15rem; line-height: 1.1; font-weight: 900; color: #7dff8f; text-shadow: var(--ring); }
-.w-deltas .down { color: #ff9c8a; }
+.w-deltas .loss { color: #ff9c8a; }
 .tipchip { display: none; }
 
 /* 升级等级 */
@@ -124,6 +124,7 @@ body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto 
 .gauge[data-phase="fever"].last .g-big { color: #ff8a75; }
 .gauge[data-phase="boss"] .g-cap { background: #7a3b1d; }
 .gauge[data-phase="hook"] .g-cap { background: #1767a8; }
+.gauge[data-phase="finale"] .g-pct { display: none; }
 @keyframes puff { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07, 1.1); } }
 
 .feed { display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; width: 100%; }
@@ -264,7 +265,7 @@ body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto 
 .lb { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
 .lb > span { position: absolute; bottom: 0; left: 0; translate: -50% 0; display: block; width: max-content; text-align: center; transform-origin: 50% 100%; }
 .lb .name { font-size: .95rem; font-weight: 900; color: #fff; text-shadow: var(--ring); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 .3em; }
-.lb .mult { font-size: 1.5rem; line-height: 1.1; font-weight: 900; color: #fff; text-shadow: var(--ring); }
+.lb .mult { font-size: 1.3rem; line-height: 1.1; font-weight: 900; color: #fff; text-shadow: var(--ring); }
 .lb .mult[data-m="1"] { font-size: 1.9rem; color: var(--yel2); }
 .lb .mult[data-m="2"] { font-size: 2.4rem; color: #ff9a3d; }
 .lb .mult[data-m="3"] { font-size: 3rem; color: #ff4b33; text-shadow: var(--ring-hot); }
@@ -341,6 +342,7 @@ body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto 
 .bn-sub { margin-top: .1rem; font-size: 1.12rem; line-height: 1.35; }
 .banner.alarm { color: #fff; --bg: #e2331c; --s2: #fff; animation: alarm .5s steps(2) infinite; }
 @keyframes alarm { 50% { filter: brightness(1.12); } }
+.banner.fever { color: #fff; --bg: #ff3f74; --s2: #ffe27a; }
 .banner.good { color: #fff; --bg: #1a9a4b; --s2: #9ff0b6; }
 .banner.story { color: #fff; --bg: #57306a; --s2: var(--pink); }
 .banner.info { color: #fff; --bg: #1767a8; --s2: #a8d8ff; }
@@ -602,6 +604,9 @@ body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto 
 .tb.none .tb-n { background: #6d6459; }
 #ui[data-touch] .legend, #ui[data-touch] .bag, #ui[data-touch] .c-tip { display: none; }
 #ui[data-touch] .tipchip { display: flex; align-items: center; gap: .25rem; height: 2.2rem; padding: 0 .6rem 0 .35rem; font-size: .95rem; color: var(--yel2); background: rgba(29, 26, 22, .88); border-radius: .8rem; white-space: nowrap; }
+/* 加钱数字弹出时临时借用小费的位置 */
+.wallet-row:has(.w-deltas span) .tipchip { visibility: hidden; }
+#ui[data-touch] .w-deltas { margin-left: .6rem; top: .3rem; }
 .tipchip .ico { width: 1.5rem; height: 1.5rem; stroke: #000; }
 #ui[data-touch] .sys { display: flex; gap: .4rem; }
 #ui .sysb { display: flex; align-items: center; justify-content: center; width: 2.8rem; height: 2.8rem; background: var(--paper); border: .17rem solid var(--ink); border-radius: .8rem; box-shadow: 0 .18rem 0 var(--ink); }
@@ -618,7 +623,7 @@ body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto 
   .wallet { height: 2.7rem; }
   .wallet > .ico { width: 2.1rem; height: 2.1rem; }
   .w-num { font-size: 1.4rem; }
-  .w-deltas { left: .6rem; top: 100%; margin: .3rem 0 0; }
+  .w-deltas { margin-left: .6rem; }
   .col-l { width: calc(100vw - 10rem); gap: .45rem; }
   .col-r { width: 8.6rem; }
   .gauge { width: 7.6rem; }

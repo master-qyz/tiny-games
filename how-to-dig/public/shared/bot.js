@@ -45,7 +45,7 @@ export function thinkBot(w, p, dt) {
     const heavy = it.def.w === 'H', bx = p.b.x, bz = p.b.z, by = p.b.y + 0.5;
     const target = ai.blunder ? { x: hum.x, y: hum.y + 1.5, z: hum.z } : { x: tx, y: hub.y + 3.2, z: tz };
     if (heavy && !ai.blunder) {
-      if (d > DISH_R + 3.2) go(tx, tz, DISH_R + 2.8); else { aimAt(p, inp, tx, tz, dt); if (facing(p, tx, tz)) { w.doFling(p, 0.5, norm(tx - bx, 3, tz - bz)); ai.blunder = undefined; ai.cool = 1; } }
+      if (d > DISH_R + 3.2) go(tx, tz, DISH_R + 2.8); else { aimAt(p, inp, tx, tz, dt); if (facing(p, tx, tz)) { w.doFling(p, 0.5, norm(tx - bx, 3, tz - bz)); ai.blunder = undefined; ai.cool = 11 + rnd() * 8; ai.st = 'idle'; } }
       rest(); return;
     }
     const s = solve(bx, by, bz, target, WEIGHT[it.def.w].v * STATS.arm[w.team.up.arm]);
@@ -54,12 +54,18 @@ export function thinkBot(w, p, dt) {
       if (p.charge >= s.c - 0.01 && facing(p, target.x, target.z)) {
         const e = (rnd() - 0.5) * 0.07; const c = Math.cos(e), q = Math.sin(e);
         w.doFling(p, s.c, [s.d[0] * c - s.d[2] * q, s.d[1], s.d[0] * q + s.d[2] * c]);
-        if (ai.blunder) say('oops', true); ai.blunder = undefined; p.charge = 0; ai.cool = 1.2;
+        if (ai.blunder) say('oops', true); ai.blunder = undefined; p.charge = 0; ai.cool = 11 + rnd() * 8; ai.st = 'idle';
       }
-    } else { p.charge = 0; go(target.x, target.z, 10); rest(); }
+    } else {
+      p.charge = 0; rest();
+      if (d < DISH_R + 3) { const q = d || 1; go(tx + (p.x - tx) / q * (DISH_R + 5), tz + (p.z - tz) / q * (DISH_R + 5), 0.5, target); }   // 贴太近：退几步再扔
+      else go(target.x, target.z, ai.blunder ? 5 : DISH_R + 3.2);
+      if (ai.blunder && H(hum.x - p.x, hum.z - p.z) < 6) ai.blunder = 0;
+    }
+    if ((ai.ct = (ai.ct || 0) + dt) > 14) { ai.ct = 0; ai.blunder = 0; w.doFling(p, 0.7, norm(tx - bx, 6, tz - bz)); }                  // 实在扔不出去就随缘
     return;
   }
-  ai.blunder = undefined; p.charge = 0;
+  ai.blunder = undefined; p.charge = 0; ai.ct = 0;
 
   // 拔钩子阶段：先挖后拽
   if (w.phase === 'hook') {

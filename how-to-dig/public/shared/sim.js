@@ -204,7 +204,7 @@ export class World {
     const v = newVehicle();
     const p = Object.assign(v, {
       id, slot, bot: !!info.bot,
-      name: String(info.name || '挖掘机').slice(0, 12), hat: HATS[info.hat] ? info.hat : 'none',
+      name: String(info.name || '挖掘机').slice(0, 12), hat: Object.hasOwn(HATS, info.hat) ? info.hat : 'none',
       color: num(info.color, COLORS[slot % COLORS.length]) & 0xffffff,
       epoch: 1, wait: 0, away: false, seen: this.time,
       aim: 0, pitch: 0, b: { x: 0, y: 0, z: 0 }, f: 0, th: 0, tg: null, charge: 0,
@@ -299,7 +299,7 @@ export class World {
       case 'buy': this.buy(p, String(m.id)); break;
       case 'rescue': this.rescue(p); break;
       case 'mash': if (p.buriedT > 0) p.buriedT -= 0.6; break;
-      case 'hat': if (HATS[m.id]) { p.hat = m.id; this.emit('hat', { id: p.id, hat: p.hat }); } break;
+      case 'hat': if (Object.hasOwn(HATS, m.id)) { p.hat = m.id; this.emit('hat', { id: p.id, hat: p.hat }); } break;
       case 'chat': { const s = String(m.s || '').replace(/[\u0000-\u001f\u200b-\u200f\u2028-\u202e]/g, '').trim().slice(0, 60); if (s && this.time - (p.chatT || -9) > 0.4) { p.chatT = this.time; this.emit('chat', { id: p.id, s }); } break; }
       case 'quick': if (QUICK[m.i | 0] && this.time - (p.chatT || -9) > 0.6) { p.chatT = this.time; this.emit('chat', { id: p.id, s: QUICK[m.i | 0], q: 1 }); } break;
       case 'away': p.away = true; p.f = 0; break;
@@ -420,7 +420,7 @@ export class World {
   }
 
   buy(p, id) {
-    const T = this.team;
+    const T = this.team; if (!Object.hasOwn(UPGRADES, id) && id !== 'dynamite' && id !== 'gacha') return;
     if (this.hubDist(p.x, p.z) > 30 || h2(p.x - this.t.hub.shop.x, p.z - this.t.hub.shop.z) > 7) return;
     if (UPGRADES[id]) {
       const c = this.price(id);
@@ -463,10 +463,13 @@ export class World {
   // ---------------- 钱 ----------------
   earn(v) { this.team.money += v; this.team.earned += v; this.teamDirty = true; }
   sell(it, clean, k = 1) {
-    const L = it.live, fever = this.phase === 'fever';
+    const L = it.live, road = !!(L && L.eng && Object.keys(L.eng).length), self = !((L && L.by) || it.lastBy) && !road && it.type !== 'gold';   // self：没人碰过、也没走人修的路
+    const fever = this.phase === 'fever' && !self;
+    const app = k === 1 && it.type !== 'gold' && !L?.relay && this.players.get((L && L.by) || it.lastBy)?.bot && !road; if (app) k = fever ? 0.45 : 0.3;   // 小铲单干：学徒价
     let m = it.type === 'gold' ? Math.min(2, multOf(L)) : Math.min(STYLE.cap, multOf(L) + (clean && L ? STYLE.clean.add : 0));
     let base = it.type === 'gold' ? Math.round([0, 150, 260, 900, 1300, 1600][this.team.ch] * it.s) : itemValue(it.type, it.s);
     if (it.sh) base *= SHINY_MULT;
+    if (self) { m = Math.min(m, 1.5); k *= 0.6; }
     let stuck = 0;
     if (it.type === 'gold') {
       for (const o of this.items.values()) if (o.st === 'stuck' && o.by === it.id) { base += itemValue(o.type, o.s) * (o.sh ? SHINY_MULT : 1); stuck++; this.items.delete(o.id); this.emit('item-', { id: o.id, why: 'ate' }); }
@@ -482,7 +485,7 @@ export class World {
     }
     if (p) { p.sh.earned += total; p.tot.earned += total; p.tips += Math.ceil(total * 0.1); p.lastSale = this.time; if (m > p.sh.best) p.sh.best = m; }
     if (total > this.team.best) { this.team.best = total; this.team.bestName = p ? p.name : ''; }
-    const tags = k < 1 ? [{ name: '连车带货 半价', val: 0 }] : tagsOf(L, clean && L);
+    const tags = self ? [{ name: '自己滚进来的', val: 0 }] : app ? [{ name: '学徒价', val: 0 }] : k < 1 ? [{ name: '连车带货 半价', val: 0 }] : tagsOf(L, clean && L);
     if (stuck) tags.push({ name: `粘了 ${stuck} 件`, val: 0 });
     this.emit('sale', { type: it.type, base, mult: Math.round(m * 100) / 100, total, tags, by: pid, eng, sh: it.sh, fever: fever ? 1 : 0, kg: itemKg(it.type, it.s), s: it.s, stuck });
     if (L) {
@@ -571,7 +574,7 @@ export class World {
     const by = t.height(b.x, b.z);
     this.emit('sneeze', { x: b.x, z: b.z });
     const launch = (it) => {
-      const a = this.rnd() * 6.28, r = 11.5 + this.rnd() * 13;
+      const a = this.rnd() * 6.28, r = 24 + this.rnd() * 16;
       let tx = hub.x + Math.cos(a) * r, tz = hub.z + Math.sin(a) * r;
       const vy = 25 + this.rnd() * 6, g = G_ITEM * (it.def.grav || 1), T = (2 * vy) / g * (it.def.grav ? 0.62 : 1);
       this.toLoose(it, b.x + (this.rnd() - 0.5) * 2, by + 2.5, b.z + (this.rnd() - 0.5) * 2, (tx - b.x) / T, vy, (tz - b.z) / T);

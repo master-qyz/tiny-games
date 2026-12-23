@@ -4,6 +4,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
+import { randomUUID } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { World, BOT_ID } from './public/shared/sim.js';
 import { encode, decode } from './public/shared/protocol.js';
@@ -53,7 +54,7 @@ class Room {
     const old = hello.token && this.away.get(hello.token);
     if (old) { id = old.id; this.away.delete(hello.token); }
     else { if (this.world.humansN() >= MAX_PLAYERS) return this.fail(ws, '房间满了（最多 8 台）'); id = this.nextId++; if (id >= BOT_ID) return this.fail(ws, '房间太老了，开个新的吧'); }
-    ws.pid = id; ws.room = this; ws.token = old ? hello.token : crypto.randomUUID();
+    ws.pid = id; ws.room = this; ws.token = old ? hello.token : randomUUID();
     if (!this.world.players.has(id)) this.world.addPlayer(id, hello);
     else { const p = this.world.players.get(id); p.epoch++; p.away = false; p.seen = this.world.time; }
     this.conns.set(id, ws);

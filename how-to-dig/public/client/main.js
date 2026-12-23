@@ -74,10 +74,11 @@ const ui = createUI({
   onBuy: (id) => G?.buy(id),
   onChat: (s) => G?.net.send({ t: 'chat', s }),
   onQuick: (i) => G?.net.send({ t: 'quick', i }),
-  onRescue: () => { G?.rescue(); G?.pause(false); },
+  onRescue: () => G?.rescue(),
   onResume: () => G?.pause(false),
   onQuit: () => { toTitle(); },
   onHat: (hat) => { profile.hat = hat; store.set('profile', profile); G?.preview?.setHat(hat); G?.net.send({ t: 'hat', id: hat }); },
+  onProfile: (p) => { saveProfile(p); G?.preview?.setColor(profile.color); },
   onSettings: (s) => {
     Object.assign(settings, s); audio.setVolume({ master: s.master, music: s.music, sfx: s.sfx });
     input.sens = s.sens; input.invert = !!s.invert;
@@ -592,7 +593,7 @@ class Game {
       else if ((o.type === 'radish' || o.type === 'mole') && o.sp > 2) { _q.setFromAxisAngle(_ax.set(0, 1, 0), Math.atan2(dx, dz)); g.quaternion.slerp(_q, Math.min(1, dt * 10)); }
       if ((o.type === 'radish' || o.type === 'mole') && o.st === 'loose' && o.sp > 2) { _q.setFromAxisAngle(_ax.set(0, 1, 0), Math.atan2(dx, dz)); g.quaternion.copy(_q); }
       g.userData.animate?.(this.time, o.sp);
-      if (o.dyn) o.dyn.update(dt, clamp((this.time - o.fuse) / 2, 0, 1));
+      if (o.dyn) o.dyn.update(dt, clamp(1 - (this.time - o.fuse) / K.DYNAMITE.fuse, 0, 1));
       else if (o.fuse) { const k = (this.time - o.fuse) * 14; g.scale.setScalar(o.r * (1 + Math.max(0, Math.sin(k)) * 0.16)); if (Math.random() < dt * 30) fx.sparks(p[0], p[1] + o.r, p[2], 2); }
       if (o.sh && o.st !== 'eaten' && Math.random() < dt * 3) fx.stars(p[0], p[1] + o.r, p[2], 1);
       const live = o.st === 'loose' && o.m > 1.04 && this.time - (o.mT || 0) < 0.4;
@@ -687,14 +688,16 @@ class Game {
     fx.arc(pts, land);
   }
 
-  screen(x, y, z) { _w.set(x, y, z); const d = _w.distanceTo(camera.position); _w.project(camera); if (_w.z > 1 || _w.x < -1.1 || _w.x > 1.1 || _w.y < -1.1 || _w.y > 1.1) return null; return { x: (_w.x * 0.5 + 0.5) * innerWidth, y: (-_w.y * 0.5 + 0.5) * innerHeight, d }; }
+  screen(x, y, z) { if (this.cine) return null; _w.set(x, y, z); const d = _w.distanceTo(camera.position); _w.project(camera); if (_w.z > 1 || _w.x < -1.1 || _w.x > 1.1 || _w.y < -1.1 || _w.y > 1.1) return null; return { x: (_w.x * 0.5 + 0.5) * innerWidth, y: (-_w.y * 0.5 + 0.5) * innerHeight, d }; }
 
   hud(dt) {
     // 雷达
-    const r = this.my.radar, me = this.me, T = this.team, mp = this.pl.get(this.id);
+    const me = this.me, T = this.team, mp = this.pl.get(this.id); let r = this.my.radar, lab = null;
+    if (T.phase === 'hook') { r = [this.t.hook.x, this.t.hook.z, 3, 0]; lab = '鱼钩'; }
+    else if (T.phase === 'boss') { r = null; for (const o of this.mo.values()) if (o.king) { r = [o.s[0], o.s[1], 2, 0]; lab = '地鼠王'; } }
     if (r && !this.cine) {
-      const dx = r[0] - me.x, dz = r[1] - me.z, d = H2(dx, dz); ui.setRadar({ dist: d, ang: -angDiff(input.yaw, Math.atan2(dx, dz)), tier: r[2], label: r[3] && d < 3 ? '就在脚下！' : K.TIER_NAME[r[2]] });
-      this.bpT = (this.bpT || 0) - dt; if (this.bpT < 0 && d < 24) { this.bpT = clamp(d / 16, 0.12, 1.5); if (!mp.carry.length && !(this.charging) && T.phase !== 'boss') audio.play('beep', null, { gain: 0.25 + 0.3 * (1 - d / 24), rate: 1.5 - d / 40 }); }
+      const dx = r[0] - me.x, dz = r[1] - me.z, d = H2(dx, dz); ui.setRadar({ dist: d, ang: -angDiff(input.yaw, Math.atan2(dx, dz)), tier: r[2], label: lab || (r[3] && d < 3 ? '就在脚下！' : K.TIER_NAME[r[2]]) });
+      this.bpT = (this.bpT || 0) - dt; if (this.bpT < 0 && d < 24) { this.bpT = clamp(d / 16, 0.12, 1.5); if (!lab && !mp.carry.length && !this.charging) audio.play('beep', null, { gain: 0.25 + 0.3 * (1 - d / 24), rate: 1.5 - d / 40 }); }
     } else ui.setRadar(null);
     // 目标标记：手里有货时指向蛤总
     const far = H2(this.hub.x - me.x, this.hub.z - me.z); if (mp.carry.length && far > 16) { const S = this.screen(this.hub.x, this.hub.y + 7, this.hub.z); if (S) ui.floatLabel('hub', S.x, S.y, `蛤总 ${far | 0}米`, 'marker'); else ui.floatLabel('hub', null); } else ui.floatLabel('hub', null);
@@ -708,6 +711,7 @@ class Game {
     if (T.ch === 2 && T.earned >= T.gate && T.up.drill < 1) goal = '去商店升级钻头，引地鼠王出来'; if (T.ch === 3 && !T.skin && T.up.drill >= 2) goal = `累计 ¥${T.gate.toLocaleString()}，并且挖到最底下看看`; if (T.ch === 3 && T.up.drill < 2 && T.earned >= T.gate) goal = '升级钻头，挖穿岩石层';
     if (T.phase === 'boss') { goal = '打倒地鼠王！'; if (T.king) { earned = T.king[1] - T.king[0]; gate = T.king[1]; } }
     if (H) { if (!H[1]) { goal = '把鱼钩周围的土挖开'; earned = Math.round(H[0] * 100); gate = 100; } else { goal = `对着鱼钩按住左键，往外开！（${H[3]}/3）`; earned = Math.round(H[2] * 100); gate = 100; } }
+    if (T.phase === 'finale') { goal = '……它不疼了'; gate = 0; }
     if (T.ch === 5) { goal = `最贵一单 ¥${T.best.toLocaleString()}${T.bestName ? `（${T.bestName}）` : ''}`; gate = 0; }
     const phase = T.phase === 'dig' && T.ch === 5 ? 'sky' : T.phase;
     ui.setHud({ money: T.money, earned, gate, chapterTitle: ch.title, goal, contract: T.contract ? { text: CONTRACTS[T.contract].text, pay: T.cp } : null, itch: this.itch, phase, phaseTime: this.phaseLeft, tips: this.my.tips, dynamite: this.my.dyn, upgrades: T.up, soil: mp.carry.length ? 0 : this.my.soil, slots: { used: this.my.slots, max: this.my.max }, carry: mp.carry.map((id) => this.it.get(id)).filter(Boolean).map((o) => ({ name: (o.sh ? '闪光' : '') + o.def.name, value: itemValue(o.type, o.s) * (o.sh ? 3 : 1), weight: WEIGHT[o.def.w].name })), held: !!mp.held, wriggle: this.wr || 0, buried: !!this.buried });
@@ -723,6 +727,7 @@ class Game {
     else if (mp.held) h = ['held', '连按喇叭挣脱', ['Q']];
     else if (this.buried) h = ['bur', '狂按空格钻出来', ['Space']];
     else if (T.phase === 'hook' && T.hook?.[1] && !mp.roped) h = ['rope', '靠近鱼钩，按住左键挂绳，再往外开', ['LMB', 'S']];
+    else if (T.phase !== 'dig' && T.phase !== 'fever') h = null;
     else if (n('scoop') < 1) h = this.hi?.k === 'i' ? ['s1', '按住左键：铲起来', ['LMB']] : near0 ? ['s0' + near0.type, `开到${near0.def.name}旁边，用准星对准它`, ['W', 'A', 'S', 'D']] : ['s2', '跟着指针走到冒泡的地方，按住左键往下挖', ['LMB']];
     else if (o && n('fling') < 2) h = o.def.w === 'H' ? ['f2', '太重了扔不远：放进滑道里让它滚，或者运到凹盘边倒进去', ['RMB']] : far > 24 ? ['f0', '开近一点，对着蛤总', ['W']] : ['f1', '按住右键蓄力，松开抛出去；抬高镜头扔得更高', ['RMB']];
     else if (!o && n('sold') > 0 && n('trench') < 2) h = ['t1', '按住左键往前开 = 挖滑道。重货会自己沿着滑道滚', ['LMB', 'W']];

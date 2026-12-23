@@ -46,9 +46,10 @@ export const itemKg = (type, scale) => Math.round(ITEMS[type].kg * scale * scale
 export function arcPoints(terrain, x, y, z, vx, vy, vz, grav = 1, out = []) {
   out.length = 0;
   const dt = 0.06;
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 160; i++) {
     out.push([x, y, z]);
-    vy -= G_ITEM * grav * dt; x += vx * dt; y += vy * dt; z += vz * dt;
+    vy -= G_ITEM * grav * dt; if (grav !== 1) vy *= 1 - 0.5 * dt;
+    x += vx * dt; y += vy * dt; z += vz * dt;
     if (y < terrain.height(x, z) + 0.2) { out.push([x, terrain.height(x, z) + 0.2, z]); break; }
   }
   return out;

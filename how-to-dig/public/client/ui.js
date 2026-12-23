@@ -1,6 +1,6 @@
 // 界面：HUD、标题、菜单、结算、图鉴。只操作 #ui，全部 DOM 由这里创建。
 import {
-  ITEMS, WEIGHT, HATS, COLORS, UPGRADES, UPGRADE_IDS, DYNAMITE, QUICK, TIER_NAME, FEVER_MULT,
+  ITEMS, WEIGHT, HATS, COLORS, UPGRADES, UPGRADE_IDS, DYNAMITE, QUICK, TIER_NAME, FEVER_MULT, STYLE,
 } from '../shared/constants.js';
 
 // ───────────────────────── 图标（48×48 内联 SVG，全是静态字符串） ─────────────────────────
@@ -213,6 +213,7 @@ function keycap(k, touch) {
   return h('span', 'key', KEY_TEXT[u] || (u.length > 1 ? String(k) : u));
 }
 
+const BEST_MULT = STYLE.cap * FEVER_MULT;
 const HOT = ['', '不错', '漂亮！', '太秀了！', '离谱！！', '神仙操作！', '炸穿地球！'];
 const hotWord = (m) => HOT[m >= 8 ? 6 : m >= 6.5 ? 5 : m >= 5 ? 4 : m >= 3 ? 3 : m >= 2 ? 2 : 1];
 
@@ -426,7 +427,7 @@ export function createUI(handlers = {}) {
     if (old == null) { moneyNum._v = v; txt(moneyNum, yen(v)); return; }
     roll(moneyNum, old, v, yen, 600);
     bump(wallet, v > old ? 1.1 : 0.94, 320);
-    const d = h('span', v > old ? 'up' : 'down', (v > old ? '+' : '-') + yen(Math.abs(v - old)));
+    const d = h('span', v > old ? 'gain' : 'loss', (v > old ? '+' : '-') + yen(Math.abs(v - old)));
     if (moneyDelta.childElementCount > 2) moneyDelta.firstChild.remove();
     moneyDelta.append(d);
     const a = anim(d, [{ transform: 'translateY(.4rem)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.15 }, { transform: 'none', opacity: 1, offset: 0.75 }, { transform: 'translateY(-.5rem)', opacity: 0 }], { duration: 1500 });
@@ -436,7 +437,9 @@ export function createUI(handlers = {}) {
     if (s.chapterTitle !== undefined) H.chap = s.chapterTitle || '';
     if (s.gate !== undefined) H.gate = +s.gate || 0;
     if (s.goal !== undefined) H.goal = s.goal || '';
-    const key = H.chap + '|' + H.gate;
+    const kind = s.phase === undefined ? H.gkind || 'money' : s.phase === 'boss' ? 'boss' : s.phase === 'hook' ? 'hook' : 'money';
+    H.gkind = kind;
+    const key = H.chap + '|' + H.gate + '|' + kind;
     if (key !== H.goalKey) {
       if (H.goalKey !== null) bump(goal, 1.08, 420);
       H.goalKey = key; H.peak = 0; H.bar = -1;
@@ -448,14 +451,14 @@ export function createUI(handlers = {}) {
       txt(goalText, String(H.goal || '').replace(/¥?\{gate\}/g, yen(H.gate)));
     }
     if (H.gate > 0) {
-      const e = Math.max(H.peak, +(s.earned ?? H.earned) || 0);      // 只进不退
+      const raw = +(s.earned ?? H.earned) || 0, e = kind === 'money' ? Math.max(H.peak, raw) : raw;      // 收入只进不退
       H.earned = H.peak = e;
       if (H.bar !== e) {
         const grew = H.bar >= 0 && e > H.bar;
         H.bar = e;
         const f = clamp01(e / H.gate);
         goalFill.style.transform = `translateX(${((f - 1) * 100).toFixed(2)}%)`;
-        txt(goalNum, yen(e) + ' / ' + yen(H.gate));
+        txt(goalNum, kind === 'hook' ? Math.round(f * 100) + '%' : kind === 'boss' ? num(e) + ' / ' + num(H.gate) : yen(e) + ' / ' + yen(H.gate));
         cls(goal, 'done', f >= 1);
         if (grew) bump(goalNum, 1.18, 300);
       }
@@ -473,7 +476,7 @@ export function createUI(handlers = {}) {
     if (isN) { const q = Math.round(clamp01(p) * 50) / 50; if (H.dealP !== q) { H.dealP = q; dealProgFill.style.transform = `scaleX(${q})`; } }
     else if (typeof p === 'string') txt(dealProgT, p);
   }
-  const PHASE_LABEL = { dig: '痒痒值', inhale: '要打喷嚏了！', fever: '全场 ×' + FEVER_MULT, boss: '地鼠王来袭', hook: '一起拔钩子', sky: '飞起来了' };
+  const PHASE_LABEL = { dig: '痒痒值', inhale: '要打喷嚏了！', fever: '全场 ×' + FEVER_MULT, boss: '地鼠王来袭', hook: '一起拔钩子', finale: '它不疼了', sky: '飞起来了' };
   function setGauge(s) {
     if (s.phase !== undefined && s.phase !== H.phase) {
       H.phase = s.phase || 'dig';
@@ -484,7 +487,7 @@ export function createUI(handlers = {}) {
     }
     if (s.itch !== undefined) H.itchV = clamp01(+s.itch);
     const counting = H.phase === 'inhale' || H.phase === 'fever';
-    const it = H.phase === 'inhale' ? 1 : H.phase === 'fever' || H.phase === 'sky' ? 0 : H.itchV || 0;
+    const it = H.phase === 'inhale' ? 1 : H.phase === 'fever' || H.phase === 'sky' || H.phase === 'finale' ? 0 : H.itchV || 0;
     const p = Math.round(it * 100);
     if (p !== H.itch) {
       H.itch = p;
@@ -492,7 +495,7 @@ export function createUI(handlers = {}) {
       txt(gPct, p + '%');
       gauge.dataset.lv = p >= 85 ? 3 : p >= 60 ? 2 : p >= 30 ? 1 : 0;
     }
-    const mood = H.phase === 'inhale' ? 'puff' : H.phase === 'fever' || H.phase === 'sky' ? 'joy' : p >= 60 ? 'itch' : 'calm';
+    const mood = H.phase === 'inhale' ? 'puff' : H.phase === 'fever' || H.phase === 'sky' || H.phase === 'finale' ? 'joy' : p >= 60 ? 'itch' : 'calm';
     if (gauge.dataset.mood !== mood) gauge.dataset.mood = mood;
     if (s.phaseTime !== undefined) H.pt = +s.phaseTime || 0;
     if (counting) {
@@ -570,7 +573,7 @@ export function createUI(handlers = {}) {
         alertEl.dataset.kind = st;
         txt(alertText, st === 'held' ? '你被铲起来了！' : '你被活埋了！');
         txt(alertTail, st === 'held' ? '挣脱' : '钻出来');
-        renderKeys(alertKeys, H.wkeys || ['Q']);
+        renderKeys(alertKeys, H.wkeys || [st === 'held' ? 'Q' : 'Space']);
         popIn(alertEl);
       }
     }
@@ -717,7 +720,7 @@ export function createUI(handlers = {}) {
     const t = typeOf(s);
     const head = h('div', 'sa-head', h('span', 'sa-by', s.mine ? '你' : String(s.by || '有人')), h('span', 'sa-verb', '卖出'), t ? ico(t) : null, h('span', 'sa-name', String(s.name || '宝贝')), h('span', 'sa-base', yen(base)));
     const tags = h('div', 'sa-tags');
-    const addTag = (n, v, c) => tags.append(h('span', 'sa-tag ' + (c || ''), n, h('b', '', typeof v === 'number' ? '+' + Math.round(v * 10) / 10 : String(v ?? ''))));
+    const addTag = (n, v, c) => tags.append(h('span', 'sa-tag ' + (c || ''), n, v ? h('b', '', typeof v === 'number' ? (v > 0 ? '+' : '') + Math.round(v * 10) / 10 : String(v)) : null));
     for (const g of s.tags || []) if (g) addTag(String(g.name ?? ''), g.val);
     if (s.shiny) addTag('闪光', '×3', 'shiny');
     if (s.fever) addTag('鲸喷狂欢', '×' + FEVER_MULT, 'fever');
@@ -789,7 +792,7 @@ export function createUI(handlers = {}) {
     const n = bq.shift();
     if (!n) return;
     const [title, sub, o] = n;
-    const tone = { bad: 'alarm', alarm: 'alarm', danger: 'alarm', good: 'good', story: 'story', info: 'info' }[o.tone] || 'chapter';
+    const tone = { bad: 'alarm', alarm: 'alarm', alert: 'alarm', danger: 'alarm', fever: 'fever', good: 'good', story: 'story', info: 'info' }[o.tone] || 'chapter';
     const tEl = h('div', 'bn-title', String(title ?? '')), sEl = sub ? h('div', 'bn-sub', String(sub)) : null;
     const el = h('div', 'banner ' + tone, h('div', 'bn-in', tEl, sEl));
     bannerSlot.append(el);
@@ -855,13 +858,13 @@ export function createUI(handlers = {}) {
       speechEl.hidden = false; root.dataset.speech = '';
       anim(speechEl, [{ transform: 'translateY(2rem) scale(.95)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: BOUNCE });
     }
-    const ch = [...n.t], step = RM.matches ? ch.length : 1, t0 = performance.now();
+    const ch = [...n.t], per = RM.matches ? 0 : 34, t0 = performance.now();
     const hold = n.ms || 1300 + ch.length * 105;
     let i = 0;
     cls(speechEl, 'talk', true);
     clearTimeout(SP.timer);
     const type = () => {
-      i = Math.min(ch.length, i + step);
+      i = per ? Math.min(ch.length, 1 + Math.floor((performance.now() - t0) / per)) : ch.length;   // 按时间算，掉帧也不拖慢
       txt(spText, ch.slice(0, i).join(''));
       if (i < ch.length) SP.timer = setTimeout(type, 34);
       else {
@@ -909,7 +912,7 @@ export function createUI(handlers = {}) {
       for (const a of r.awards || []) aw.append(h('span', '', String(a)));
       const st = [];
       if (r.dug != null) st.push(`挖 ${num(r.dug)} 方`);
-      if (r.best) st.push('最贵 ' + money(r.best));
+      if (typeof r.best === 'number' ? r.best > 1 : r.best) st.push(r.best <= BEST_MULT ? '最高 ' + times(r.best) : '最贵 ' + money(r.best));
       const e = h('div', 'rp-row', face(r.color), h('div', 'rp-main', h('div', 'rp-top', h('span', 'rp-name', String(r.name ?? '')), h('b', '', money(r.earned))), aw.childElementCount ? aw : null, st.length ? h('div', 'rp-st', st.join(' · ')) : null));
       list.append(e);
       anim(e, [{ transform: 'translateX(-2rem)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 200 + i * 110, easing: 'cubic-bezier(.2,1.3,.4,1)', fill: 'backwards' });
@@ -980,7 +983,7 @@ export function createUI(handlers = {}) {
         for (const p of d.players) {
           if (!p) continue;
           const lag = +p.ping || 0;
-          cxPlayers.append(h('div', 'cx-pl', face(p.color), h('span', 'cx-pn', String(p.name ?? '')), p.bot ? h('span', 'cx-bot', '学徒') : p.ping != null ? h('span', 'cx-ping ' + (lag > 200 ? 'p3' : lag > 100 ? 'p2' : 'p1'), Math.round(lag) + 'ms') : null, h('b', '', yen(p.earned))));
+          cxPlayers.append(h('div', 'cx-pl', face(p.color), h('span', 'cx-pn', String(p.name ?? '')), p.bot ? h('span', 'cx-bot', '学徒') : lag > 0 ? h('span', 'cx-ping ' + (lag > 200 ? 'p3' : lag > 100 ? 'p2' : 'p1'), Math.round(lag) + 'ms') : null, h('b', '', yen(p.earned))));
         }
       }
     }
@@ -1022,11 +1025,11 @@ export function createUI(handlers = {}) {
   const endBtn = btn('big en-go', () => closeEnding(), ico('whale'), h('span', '', '继续飞（无尽模式）'));
   const endingEl = h('div', 'overlay ending', h('div', 'en-card', h('div', 'en-title', '收工！'), h('div', 'en-sub', '这座岛终于不痒了'), endStats, endRows, endBtn));
   endingEl.hidden = true;
-  const STAT_LABEL = { earned: '总收入', money: '总收入', dug: '总挖土量', time: '用时', sales: '卖出宝贝', sold: '卖出宝贝', best: '最贵一单', bestMult: '最高倍率', shifts: '班次', sneezes: '喷嚏次数', flings: '抛投次数', throws: '抛投次数', buried: '活埋次数', players: '施工人数', contracts: '完成合同' };
+  const STAT_LABEL = { earned: '总收入', money: '总收入', dug: '总挖土量', time: '用时', sales: '卖出宝贝', sold: '卖出宝贝', best: '最贵一单', bestMult: '最高倍率', shifts: '班次', shift: '班次', bestName: '最贵一单出自', sneeze: '喷嚏次数', sneezes: '喷嚏次数', flings: '抛投次数', throws: '抛投次数', buried: '活埋次数', players: '施工人数', contracts: '完成合同' };
   function statList(st) {
     if (!st) return [];
     if (Array.isArray(st)) return st.filter(Boolean).map((x) => (Array.isArray(x) ? [x[0], x[1]] : typeof x === 'string' ? ['', x] : [x.label ?? x.name ?? '', x.value ?? x.val ?? '']));
-    return Object.entries(st).map(([k, v]) => {
+    return Object.entries(st).filter(([, v]) => v != null && v !== '' && typeof v !== 'object').map(([k, v]) => {
       if (typeof v === 'number') {
         if (k === 'time') v = `${Math.floor(v / 60)} 分 ${Math.floor(v % 60)} 秒`;
         else if (k === 'dug') v = num(v) + ' 方';
@@ -1120,7 +1123,8 @@ export function createUI(handlers = {}) {
     let url = '';
     try {
       const u = new URL(location.href);
-      if (/^https?:\/\//i.test(t || '')) url = t;
+      if (t === '') url = '';
+      else if (/^https?:\/\//i.test(t || '')) url = t;
       else if (t) { u.search = '?room=' + encodeURIComponent(t); u.hash = ''; url = u.href; } else if (/[?#&]room=/.test(u.href)) url = u.href;
     } catch { /* 非常规地址 */ }
     invOn.hidden = !url; invOff.hidden = !!url;
@@ -1199,7 +1203,9 @@ export function createUI(handlers = {}) {
     }
     resetRestart();
     const pr = getProf();
-    if (handlers && typeof handlers.onNewGame === 'function') on('onNewGame', pr); else on('onSolo', { ...pr, cont: false });
+    T.hasSave = false;
+    on('onNewGame', pr);
+    on('onSolo', { ...pr, cont: false });
   }, '重新开始');
   function resetRestart() { clearTimeout(restartBtn._tm); restartBtn._arm = false; restartBtn.classList.remove('sure'); txt(restartBtn, '重新开始'); }
 
@@ -1288,11 +1294,11 @@ export function createUI(handlers = {}) {
       resetPlay();
       titleOn = true;
       root.dataset.title = '';
-      if (mode !== 'connecting') setMode('none');
       titleEl.hidden = false; toggleFriends(false); resetRestart(); profEl.classList.remove('open'); titleEl.classList.remove('dress'); txt(moreBtn, '换装');
       relayout();
       anim(logo, [{ transform: 'translateY(-3rem) rotate(-8deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(.2,1.5,.4,1)' });
-    } else if (mode === 'connecting') setMode('none');
+    }
+    if (mode !== 'none') setMode('none');
     if (o.hasSave !== undefined) T.hasSave = !!o.hasSave;
     if (o.online !== undefined) T.online = !!o.online;
     if (o.roomFromUrl !== undefined) T.room = o.roomFromUrl ? String(o.roomFromUrl) : '';
@@ -1310,7 +1316,7 @@ export function createUI(handlers = {}) {
     txt(frT, viaRoom ? '先自己挖' : '和朋友一起挖');
     restartBtn.hidden = !T.hasSave || !!viaRoom;
     frOn.hidden = !T.online; frOff.hidden = T.online;
-    if (T.room && !T.online) toggleFriends(true);
+    if (T.room && !T.online) { T.auto = true; toggleFriends(true); } else if (T.auto) { T.auto = false; toggleFriends(false); }   // 探测到服务器后收起说明
     if (T.room) codeIn.value = T.room;
     paintProf();
     if (!settingsSent) { settingsSent = true; pushSettings(false); }
@@ -1393,7 +1399,7 @@ export function createUI(handlers = {}) {
     if (l > 1) { x /= l; y /= l; }
     knob.style.transform = `translate(${(x * 70).toFixed(0)}%,${(y * 70).toFixed(0)}%)`;
     if (l < 0.14) x = y = 0;
-    if (touchCb) touchCb('stick', { x, y: -y });
+    if (touchCb) touchCb('stick', { x, y });              // 屏幕坐标：右 +x，下 +y
   }
   function endStick() {
     if (stickPid === null) return;
@@ -1424,7 +1430,7 @@ export function createUI(handlers = {}) {
     touchLayer.hidden = !enabled;
     if (enabled) root.dataset.touch = ''; else delete root.dataset.touch;
     if (hintId != null) renderKeys(hintKeys, hintKeyList);
-    H.alert = null; setAlert({});
+    if (H.alert) { H.alert = null; setAlert({}); }
   }
   window.addEventListener('blur', () => { if (touchOn) releaseTouch(); });
 

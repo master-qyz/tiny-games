@@ -1,0 +1,28 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import WebSocket from 'ws';
+import { decode } from '../public/shared/protocol.js';
+const PORT = 5391, dir = fileURLToPath(new URL('..', import.meta.url));
+let srv; test.before(async () => { srv = spawn(process.execPath, ['server.js'], { cwd: dir, env: { ...process.env, PORT }, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise((r) => srv.stdout.once('data', r)); }); test.after(() => srv.kill());
+
+const client = (hello) => new Promise((ok, bad) => {
+  const ws = new WebSocket(`ws://localhost:${PORT}/ws`), c = { ws, msgs: [], n: {}, wait: (f, ms = 4000) => new Promise((r, j) => { const m = c.msgs.find(f); if (m) return r(m); const T = setTimeout(() => j(new Error('超时')), ms); c.hook = (q) => { if (f(q)) { clearTimeout(T); c.hook = null; r(q); } }; }), send: (m) => ws.send(JSON.stringify(m)) };
+  ws.binaryType = 'arraybuffer'; ws.on('open', () => { c.send(hello); ok(c); }); ws.on('error', bad); ws.on('message', (d, bin) => { const m = decode(bin ? d : d.toString()); c.n[m.t] = (c.n[m.t] || 0) + 1; c.msgs.push(m); if (c.msgs.length > 600) c.msgs.shift(); c.hook?.(m); });
+});
+const J = (o) => ({ name: '测试', color: 0xffb800, hat: 'none', ...o });
+
+test('静态文件与健康检查；不能越权读取', async () => {
+  assert.equal((await (await fetch(`http://localhost:${PORT}/api/health`)).json()).game, 'how-to-dig'); const r = await fetch(`http://localhost:${PORT}/`); assert.equal(r.status, 200); assert.match(await r.text(), /挖掘机哪家强/);
+  for (const p of ['/%2e%2e/server.js', '/..%2fserver.js', '/%2e%2e%2f%2e%2e%2fetc/passwd', '/nope.js', '/%zz']) assert.notEqual((await fetch(`http://localhost:${PORT}${p}`)).status, 200, p);
+});
+test('建房 → 加入 → 地形一致 → 断线重连保留身份', async () => {
+  const a = await client(J({ t: 'create' })), ia = await a.wait((m) => m.t === 'init'); assert.match(ia.room, /^[A-Z0-9]{4}$/); await a.wait((m) => m.t === 'terr' && m.reset); await a.wait((m) => m.t === 's');
+  assert.equal(ia.players.length + 0 >= 1, true);
+  const b = await client(J({ t: 'join', room: ia.room.toLowerCase(), name: '乙' })), ib = await b.wait((m) => m.t === 'init'); assert.equal(ib.room, ia.room); assert.notEqual(ib.you, ia.you); assert.equal(ib.seed, ia.seed);
+  await a.wait((m) => m.t === 's' && m.E?.some((e) => e[0] === 'join' && e[1].id === ib.you)); assert.ok(!ib.players.some((p) => p.bot), '两个真人时小铲下班');
+  b.ws.terminate(); await new Promise((r) => setTimeout(r, 200)); const b2 = await client(J({ t: 'join', room: ia.room, token: ib.token })), i2 = await b2.wait((m) => m.t === 'init'); assert.equal(i2.you, ib.you, '重连后还是同一台车');
+  a.ws.close(); b2.ws.close();
+});
+test('不存在的房间、垃圾数据、满员', async () => {
+  const x = await client(J({ t: 'join', room: 'ZZZZ' })); assert.ok((await x.wait((m) => m.t === 'err')).why);
+  const g = await client(J({ t: 'create' })), ig = await g.wait((m) => m.t === 'init'); for (const s of ['', '{', 'null', '[]', '{"t":1}', '{"t":"p","v":"x"}', Buffer.from([1, 2, 3])]) g.ws.send(s); await new Promise((r) => setTimeout(r, 200)); const n = g.n.s; await new Promise((r) => setTimeout(r, 300)); assert.ok(g.n.s > n, '服务器还活着');
+  const rest = await Promise.all(Array.from({ length: 7 }, () => client(J({ t: 'join', room: ig.room })))); await Promise.all(rest.map((c) => c.wait((m) => m.t === 'init'))); const full = await client(J({ t: 'join', room: ig.room })); assert.match((await full.wait((m) => m.t === 'err')).why, /满/); for (const c of [g, ...rest]) c.ws.close();
+});
