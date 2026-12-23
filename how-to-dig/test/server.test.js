@@ -35,3 +35,9 @@ test('主动退出马上腾位子；冒充小铲、自带小费都不行', async
   assert.equal(ib.players.find((p) => p.id === ib.you).bot, 0); assert.equal((await b.wait((m) => m.t === 'me')).tips, 0);
   b.ws.close(4000); await a.wait((m) => m.t === 's' && m.E?.some((e) => e[0] === 'leave' && e[1].id === ib.you)); await a.wait((m) => m.t === 's' && m.E?.some((e) => e[0] === 'join' && e[1].bot)); a.ws.close(4000);
 });
+test('刷新后换了名字和颜色：同一台车，新样子，朋友也看得到', async () => {
+  const a = await client(J({ t: 'create' })), ia = await a.wait((m) => m.t === 'init'), b = await client(J({ t: 'join', room: ia.room, name: '旧' })), ib = await b.wait((m) => m.t === 'init'); b.ws.terminate(); await new Promise((r) => setTimeout(r, 150));
+  const c = await client(J({ t: 'join', room: ia.room, token: ib.token, fresh: true, name: '新', color: 0x3ccf6d, hat: 'cone' })), ic = await c.wait((m) => m.t === 'init'), me = ic.players.find((p) => p.id === ib.you); assert.deepEqual([ic.you, me.name, me.color, me.hat], [ib.you, '新', 0x3ccf6d, 'cone']);
+  await a.wait((m) => m.t === 's' && m.E?.some((e) => e[0] === 'look' && e[1].name === '新')); c.ws.terminate(); await new Promise((r) => setTimeout(r, 150));
+  const d = await client(J({ t: 'join', room: ia.room, token: ib.token, name: '旧' })), id = await d.wait((m) => m.t === 'init'); assert.equal(id.players.find((p) => p.id === ib.you).name, '新', '自动重连不改样子'); a.ws.close(4000); d.ws.close(4000);
+});

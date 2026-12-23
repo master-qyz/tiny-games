@@ -145,13 +145,13 @@ class Game {
     this.hints = store.get('hints', {}); this.stats = { fling: 0, dig: 0, trench: 0, wedge: 0, sold: 0, honk: 0 };
     this.codex = store.get('codex', {}); this.said = {}; this.itch = 0; this.sky = 0; this.reveal = 0; this.cine = null; this.feedT = 0;
     const onMsg = (m) => this.onMsg(m);
-    if (opt.hello) this.net = new RemoteNet({ hello: opt.hello, onMsg, onState: (s, why) => this.netState(s, why) });
+    if (opt.hello) this.net = new RemoteNet({ hello: opt.hello, onMsg, onState: (s, why, keep) => this.netState(s, why, keep) });
     else this.net = new LocalNet({ profile, save: opt.save, seed: opt.seed ?? (params.get('seed') ? +params.get('seed') : undefined), onMsg, lag: LAG, demo: this.demo });
   }
-  netState(s, why) {
+  netState(s, why, keep) {
     if (s === 'retry') ui.setMode('connecting', this.id ? '网络断了一下，正在重新接上……' : '正在连接……');
     else if (s === 'ok') { if (!this.demo && !this.paused) ui.setMode('play'); }
-    else if (s === 'err') { toTitle(); ui.toast(why || '连接失败', { kind: 'bad' }); }
+    else if (s === 'err') { toTitle(keep && this.room); ui.toast(why || '连接失败', { kind: 'bad' }); }
   }
 
   // ======== 消息 ========
@@ -320,12 +320,13 @@ class Game {
       case 'sale': this.sale(d); break;
       case 'contract': { const c = CONTRACTS[d.id]; ui.banner('合同完成', `${c.text}  +¥${d.pay}`, { ms: 2400, tone: 'good' }); audio.play('contract'); break; }
       case 'spit': { const p = this.pl.get(d.id); this.spitT = 1; audio.play('spit', this.hub3()); const h = this.hub; fx.splash(h.x, h.y + 3, h.z, 14); if (p) { ui.feed(`蛤总把${p.name}吐了出来：估价 ¥1`); p.dizzy = 1; } if (d.id === this.id) { this.pop({ x: h.x, y: h.y + 6, z: h.z }, '退货！¥1'); this.talk('spit', ['我只收货，不收挖掘机！开进来的货一律半价。']); } break; }
-      case 'grab': { const p = this.pl.get(d.id), q = this.pl.get(d.by); if (!p || !q) break; p.held = d.by; q.holds = d.id; p.carry.length = 0; audio.play('scoop', this.pos(d.id)); audio.play('wriggle', this.pos(d.id)); if (d.id === this.id) { this.epoch++; this.wr = 0; this.charging = false; ui.toast(`你被${q.name}铲起来了！连按喇叭挣脱`, { kind: 'bad' }); } if (d.by === this.id) this.mark('grab'); break; }
+      case 'grab': { const p = this.pl.get(d.id), q = this.pl.get(d.by); if (!p || !q) break; p.held = d.by; q.holds = d.id; p.carry.length = 0; audio.play('scoop', this.pos(d.id)); audio.play('wriggle', this.pos(d.id)); if (d.id === this.id) { this.epoch = Math.max(this.epoch, d.e || 0); this.wr = 0; this.charging = false; ui.toast(`你被${q.name}铲起来了！连按喇叭挣脱`, { kind: 'bad' }); } if (d.by === this.id) this.mark('grab'); break; }
       case 'ungrab': { const p = this.pl.get(d.id); if (!p) break; const q = this.pl.get(p.held); if (q) q.holds = 0; p.held = 0; p.ox = p.v.group.position.x; if (d.thrown) { p.scare = 2; audio.play('scream', this.pos(d.id), { rate: 0.6, gain: 0.5 }); } break; }
       case 'flew': { const P = this.pos(d.id); if (P) this.pop({ x: P.x, y: P.y + 2, z: P.z }, `飞了 ${d.d} 米`); if (mine) audio.play('coin'); break; }
       case 'stun': { const p = this.pl.get(d.id); if (p) p.dizzy = 1; if (d.id === this.id) this.me.stun = d.t; break; }
       case 'honk': { const p = this.pl.get(d.id); if (!p) break; p.honkT = 1; audio.play('honk', { x: p.x, y: p.y + 2, z: p.z }, { rate: p.bot ? 1.5 : 0.8 + (d.id % 5) * 0.12 }); break; }
       case 'chat': { const p = this.pl.get(d.id); if (!p) break; p.chat = d.s; p.chatT = 3 + d.s.length * 0.08; audio.play('chat', this.pos(d.id), { gain: 0.6 }); if (!p.bot && !this.solo) ui.feed(`${p.name}：${d.s}`); break; }
+      case 'look': { const p = this.pl.get(d.id); if (p) { p.name = d.name; p.color = d.color; p.hat = d.hat; p.v.setColor(d.color); p.v.setHat(d.hat); } break; }
       case 'hat': case 'gacha': { const p = this.pl.get(d.id); if (!p) break; p.hat = d.hat; p.v.setHat(d.hat); if (n === 'gacha') { const P = this.pos(d.id); fx.confetti(P.x, P.y + 2, P.z, 60); audio.play('gacha', P); ui.feed(`${p.name} 扭到了「${HATS[d.hat].name}」`); if (d.id === this.id) { profile.hat = d.hat; store.set('profile', profile); const s = ownedHats(); s.add(d.hat); store.set('hats', [...s]); ui.toast(`新帽子：${HATS[d.hat].name}`, { kind: 'good' }); } } break; }
       case 'buy': { audio.play('buy'); const nm = UPGRADES[d.id]?.name || '炸药'; ui.toast(`${this.nameOf(d.by)} 买了${nm}${d.lv ? ` ${'★'.repeat(d.lv)}` : ''}  -¥${d.cost}`, { kind: 'good', icon: d.id }); const s = this.hub.shop; fx.confetti(s.x, this.hub.y + 3, s.z, 40); this.mark('buy'); if (d.id === 'drill' && d.lv === 1) this.talk('drill1', this.team.ch < 2 ? [`好钻头。先凑够 ¥${this.team.gate}，底下那层橙色的就有好货了。`] : ['好钻头。黏土层在三米往下，橙色的那层，里面的东西贵得多。']); if (d.id === 'drill' && d.lv === 2) this.talk('drill2', ['连石头都能挖了？那下面……咳，没什么。你挖你的。']); break; }
       case 'deny': audio.play('deny'); ui.toast(d.why, { kind: 'bad' }); break;
@@ -391,7 +392,7 @@ class Game {
     const kn = d.s >= 1.45 ? '巨型' : ''; 
     ui.sale({ name: `${d.sh ? '闪光' : ''}${kn}${def?.name || ''} ${d.kg}kg`, base: d.base, mult: d.mult, total: d.total, tags: d.tags, by: who ? who.name : this.team.phase === 'fever' ? '鲸喷' : '滑道', engineers: d.eng.filter((e) => e.amt > 0).map((e) => ({ name: `${e.name}的路`, amt: e.amt })), shiny: !!d.sh, fever: !!d.fever, mine, small: !!d.app });
     if (d.chain >= 3) { ui.feed(`连锁 ${d.chain} 件！`); audio.play('mult', null, { rate: 1 + d.chain * 0.12 }); }
-    if (mine) this.mark('sold');
+    if (mine) { this.mark('sold'); this.movedT = 0; }
     if (mine && this.stats.sold === 1) this.talk('first', [d.mult > 1.3 ? '呱！好手艺。花样越多，我给的倍率越高。' : '呱！收下了。扔得远、滚得久、有人接力，倍率更高。']);
   }
   onReveal(d) {
@@ -666,7 +667,7 @@ class Game {
     const lag = 1 - Math.exp(-dt * (this.camLag > 0 ? 6 : 22)); this.camLag = Math.max(0, (this.camLag || 0) - dt);
     this.look.x += (g.x - this.look.x) * lag; this.look.y += (g.y - this.look.y) * (1 - Math.exp(-dt * 12)); this.look.z += (g.z - this.look.z) * lag;
     if (H2(g.x - this.look.x, g.z - this.look.z) > 25) { this.look.x = g.x; this.look.y = g.y; this.look.z = g.z; }
-    const so = 0.9 + this.charge * 1.8, px = this.look.x - c * so, py = this.look.y + 3.7, pz = this.look.z + s * so;   // 蓄力时往旁边让，别让铲斗挡住蛤总
+    this.so = (this.so ?? 0.9) + (0.9 + this.charge * (innerWidth < innerHeight ? 0.9 : 1.8) - (this.so ?? 0.9)) * (1 - Math.exp(-dt * 6)); const so = this.so, px = this.look.x - c * so, py = this.look.y + 3.7, pz = this.look.z + s * so;   // 蓄力时往旁边让，别让铲斗挡住蛤总
     let want = 10.5 + clamp(mp.sp - 9, 0, 12) * 0.22 + (mp.held ? 4 : 0) + (this.me.y - T.height(this.me.x, this.me.z) > 6 ? 5 : 0) - this.charge * 1.6; if (innerWidth < innerHeight) want *= 1.25;
     // 地形遮挡：缩短并抬高
     let d = want; for (let q = 1.5; q <= want; q += 0.5) if (py - sp * q < T.height(px - s * cp * q, pz - c * cp * q) + 0.55) { d = Math.max(2.2, q - 0.5); break; }
@@ -709,11 +710,11 @@ class Game {
 
   hud(dt) {
     // 雷达
-    const me = this.me, T = this.team, mp = this.pl.get(this.id); let r = this.my.radar, lab = null; const far = H2(this.hub.x - me.x, this.hub.z - me.z);
+    const me = this.me, T = this.team, mp = this.pl.get(this.id); let r = this.my.radar, lab = null; const far = H2(this.hub.x - me.x, this.hub.z - me.z); if (this.movedT > 0 && !this.paused) this.movedT -= dt;
     if (T.phase === 'hook') { r = [this.t.hook.x, this.t.hook.z, 3, 0]; lab = '鱼钩'; }
     else if (T.phase === 'boss') { r = null; for (const o of this.mo.values()) if (o.king) { r = [o.s[0], o.s[1], 2, 0]; lab = '地鼠王'; } }
-    else if (mp.carry.length && far > 16 && !(r && r[3] && this.my.slots < this.my.max)) { r = [this.hub.x, this.hub.z, 1, 0]; lab = FROG; }   // 有货：指回蛤总（脚下就有矿时先让人装满）
-    else if (this.movedT > 0) { this.movedT -= dt; r = [this.hub.x, this.hub.z, 1, 0]; lab = '蛤总搬到这儿了'; }
+    else if (mp.carry.length && far > 16 && !(r && r[3] && this.my.slots < this.my.max && (this.hints.fling || 0) >= 2)) { r = [this.hub.x, this.hub.z, 1, 0]; lab = FROG; }   // 有货：指回蛤总（脚下就有矿时先让人装满）
+    else if (this.movedT > 0) { r = [this.hub.x, this.hub.z, 1, 0]; lab = '蛤总搬到这儿了'; }
     if (r && !this.cine) {
       const dx = r[0] - me.x, dz = r[1] - me.z, d = H2(dx, dz); ui.setRadar({ dist: d, ang: -angDiff(input.yaw, Math.atan2(dx, dz)), tier: r[2], label: lab || (r[3] && d < 3 ? '就在脚下！' : K.TIER_NAME[r[2]]) });
       this.bpT = (this.bpT || 0) - dt; if (this.bpT < 0 && d < 24) { this.bpT = clamp(d / 16, 0.12, 1.5); if (!lab && !mp.carry.length && !this.charging) audio.play('beep', null, { gain: 0.25 + 0.3 * (1 - d / 24), rate: 1.5 - d / 40 }); }
@@ -731,7 +732,7 @@ class Game {
     if (T.phase === 'finale') { goal = '……它不疼了'; gate = 0; }
     if (T.ch === 5) { goal = `最贵一单 ¥${T.best.toLocaleString()}${T.bestName ? `（${T.bestName}）` : ''}`; gate = 0; }
     const phase = T.phase === 'dig' && T.ch === 5 ? 'sky' : T.phase;
-    ui.setHud({ money: T.money, earned, gate, chapterTitle: ch.title, goal, contract: T.contract ? { text: CONTRACTS[T.contract].text, pay: T.cp } : null, crave: T.crave ? { type: T.crave[0], text: `蛤总想吃${ITEMS[T.crave[0]].name}`, prog: T.crave[1] / K.CRAVE.t, mult: K.CRAVE.mult } : null, itch: this.itch, phase, phaseTime: this.phaseLeft, tips: this.my.tips, dynamite: this.my.dyn, upgrades: T.up, soil: mp.carry.length ? 0 : this.my.soil, slots: { used: this.my.slots, max: this.my.max }, carry: mp.carry.map((id) => this.it.get(id)).filter(Boolean).map((o) => ({ name: (o.sh ? '闪光' : '') + o.def.name, value: itemValue(o.type, o.s) * (o.sh ? 3 : 1), weight: WEIGHT[o.def.w].name })), held: !!mp.held, wriggle: this.wr || 0, buried: !!this.buried });
+    ui.setHud({ money: T.money, earned, gate, chapterTitle: ch.title, goal, contract: T.contract ? { text: CONTRACTS[T.contract].text, pay: T.cp, prog: T.ct / K.CONTRACT_T } : null, crave: T.crave ? { type: T.crave[0], text: `蛤总想吃${ITEMS[T.crave[0]].name}`, prog: T.crave[1] / K.CRAVE.t, mult: K.CRAVE.mult } : null, itch: this.itch, phase, phaseTime: this.phaseLeft, tips: this.my.tips, dynamite: this.my.dyn, upgrades: T.up, soil: mp.carry.length ? 0 : this.my.soil, slots: { used: this.my.slots, max: this.my.max }, carry: mp.carry.map((id) => this.it.get(id)).filter(Boolean).map((o) => ({ name: (o.sh ? '闪光' : '') + o.def.name, value: itemValue(o.type, o.s) * (o.sh ? 3 : 1), weight: WEIGHT[o.def.w].name })), held: !!mp.held, wriggle: this.wr || 0, buried: !!this.buried });
     this.hintTick(mp, near);
   }
 
@@ -756,11 +757,11 @@ class Game {
     else if (T.up.bucket < 1 && n('buy') < 1 && T.money >= T.price.bucket && fresh('b1', 30)) h = near ? ['b2', input.touch ? '点卡片买升级' : '按数字键买升级', input.touch ? [] : ['1']] : ['b1', '钱够了！开到商店的黄黑圈里买大铲斗', ['W']];
     else if (T.ch === 2 && T.up.drill < 1 && T.money >= T.price.drill && fresh('b3', 30)) h = near ? ['b4', '买钻头，才挖得动下面的黏土层', input.touch ? [] : ['2']] : ['b3', '去商店升级钻头：黏土层的货贵得多', ['W']];
     else if (!o && n('trench') >= 2 && n('wedge') < 1 && (this.my.sm || this.stats.trench > 1) && fresh('w1', 25)) h = this.my.sm ? ['w2', '一斗土轻点右键 = 铺一块飞坡', ['RMB']] : ['w1', '停下来按住左键：装一斗土', ['LMB']];
-    else if (n('honk') < 1 && this.stats.sold > 2 && this.solo) h = ['q1', '按喇叭叫小铲过来；再按一次，它会把你扔出去', ['Q']];
-    else if (this.my.dyn > 0 && n('dyn') < 1 && this.stats.sold > 4) h = ['e1', '扔炸药：一次炸开一个大坑', ['E']];
+    else if (n('honk') < 1 && this.stats.sold > 2 && this.solo && fresh('q1', 25)) h = ['q1', '按喇叭叫小铲过来；再按一次，它会把你扔出去', ['Q']];
+    else if (this.my.dyn > 0 && n('dyn') < 1 && this.stats.sold > 4 && fresh('e1', 25)) h = ['e1', '扔炸药：一次炸开一个大坑', ['E']];
     else if (!o && this.my.sm && n('rocket') < 1 && this.stats.sold > 6 && fresh('rk', 20)) h = ['rk', '低头看脚下，蓄满右键把土喷出去 = 土火箭', ['RMB']];
     if (me.claw > 0.8) h = ['cl', '扒住了！继续踩油门就能爬上去', ['W']];
-    if (h) { const k = h[0] === 'w2' ? 'w1' : h[0]; hs[k] = (hs[k] || 0) + 0.1; }
+    if (h && !this.paused) { const k = h[0] === 'w2' ? 'w1' : h[0]; hs[k] = (hs[k] || 0) + 0.1; }
     ui.hint(h ? h[0] : null, h?.[1], h?.[2]);
   }
   saveGame() { if (!this.solo || !this.ready || this.demo) return; store.set('save', { ...this.net.save(), at: Date.now() }); }
@@ -798,8 +799,8 @@ function start(opt) {
   if (!opt.solo) ui.setMode('connecting', '正在连接……');
   G = new Game({ solo: opt.solo, save, hello: opt.hello });
 }
-function toTitle() {
-  G?.dispose(); input.enabled = false; input.unlock(); input.reset(); env.sky(0); env.revealWhale(false); env.setMood('day'); history.replaceState(null, '', location.pathname);
+function toTitle(room) {
+  G?.dispose(); input.enabled = false; input.unlock(); input.reset(); env.sky(0); env.revealWhale(false); env.setMood('day'); history.replaceState(null, '', room ? `?room=${room}` : location.pathname);
   G = new Game({ demo: true, seed: 20240817 }); title();
 }
 function title() {

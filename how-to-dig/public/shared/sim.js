@@ -14,6 +14,8 @@ import { thinkBot } from './bot.js';
 
 const ZERO = { mx: 0, mz: 0, aim: 0, jump: false, slow: 0 };
 const num = (v, d = 0) => (typeof v === 'number' && v > -1e6 && v < 1e6 ? v : d);
+const big = (v) => (Number.isFinite(v) && v > 0 ? v : 0);   // 存档里的钱：无尽模式能过百万，不能用 num 的上限
+const look = (i) => ({ name: String(i.name || '挖掘机').slice(0, 12), hat: Object.hasOwn(HATS, i.hat) ? i.hat : 'none' });
 const cm = (v) => Math.round(v * 100);
 const h2 = Math.hypot;
 export const BOT_ID = 100;
@@ -36,11 +38,11 @@ export class World {
     this.waterOut = new Set();
     const s = opts.save || {};
     this.team = {
-      money: num(s.money), earned: num(s.earned), ch: clamp(num(s.ch, 1) | 0, 1, 5), skin: !!s.skin, shift: 0,
+      money: big(s.money), earned: big(s.earned), ch: clamp(num(s.ch, 1) | 0, 1, 5), skin: !!s.skin, shift: 0,
       up: Object.fromEntries(UPGRADE_IDS.map((k) => [k, clamp(num(s.up?.[k]) | 0, 0, 3)])),
-      best: num(s.best), bestName: String(s.bestName || '').slice(0, 24),
+      best: big(s.best), bestName: String(s.bestName || '').slice(0, 24),
     };
-    this.fresh = !(num(opts.save?.earned) > 0);
+    this.fresh = !big(opts.save?.earned);
     this.sky = this.team.ch >= 5;
     this.phase = 'dig'; this.phaseT = 0; this.shiftT = 0; this.itchX = 0;
     this.contract = null; this.contractCd = 6; this.lastContracts = [];
@@ -201,11 +203,11 @@ export class World {
   addPlayer(id, info = {}) {
     let slot = 0; const used = new Set([...this.players.values()].map((p) => p.slot));
     while (used.has(slot)) slot++;
-    const v = newVehicle();
+    const v = newVehicle(), taken = (c) => [...this.players.values()].some((q) => q.color === c);
     const p = Object.assign(v, {
       id, slot, bot: !!info.bot,
-      name: String(info.name || '挖掘机').slice(0, 12), hat: Object.hasOwn(HATS, info.hat) ? info.hat : 'none',
-      color: num(info.color, COLORS[slot % COLORS.length]) & 0xffffff,
+      ...look(info),
+      color: COLORS.includes(info.color) && !(info.bot && taken(info.color)) ? info.color : (info.bot && COLORS.find((c) => !taken(c))) || COLORS[slot % COLORS.length],   // 小铲避开玩家选的颜色
       epoch: 1, wait: 0, away: false, seen: this.time,
       aim: 0, pitch: 0, b: { x: 0, y: 0, z: 0 }, f: 0, th: 0, tg: null, charge: 0,
       carry: [], soil: 0, dyn: info.bot ? 0 : 1, tips: num(info.tips) | 0,
@@ -229,6 +231,11 @@ export class World {
     p.x = x; p.z = z; p.y = support(this.t, x, z) + 9; p.vx = p.vz = 0; p.vy = 0; p.ground = false;
     p.yaw = p.aim = Math.atan2(hub.x - x, hub.z - z);
     p.b.x = x; p.b.y = p.y + 1; p.b.z = z;
+  }
+  setLook(id, info) { // 刷新页面换了名字、颜色、帽子
+    const p = this.players.get(id); if (!p) return;
+    Object.assign(p, look(info)); if (COLORS.includes(info.color)) p.color = info.color;
+    this.emit('look', { id, name: p.name, color: p.color, hat: p.hat });
   }
   packPlayer(p) { return { id: p.id, slot: p.slot, name: p.name, color: p.color, hat: p.hat, bot: p.bot ? 1 : 0, x: cm(p.x), y: cm(p.y), z: cm(p.z), yaw: p.yaw, carry: p.carry.map((i) => i.id), held: p.heldBy }; }
 
@@ -321,7 +328,7 @@ export class World {
 
   scoop(p, it) {
     const size = WEIGHT[it.def.w].size;
-    if (p.bot && it.starter && this.time < 90) return false;
+    if (p.bot && (this.phase === 'boss' || (it.starter && this.time < 90))) return false;   // 打王时别抢队友砸过来的弹药
     if (p.holds || it.type === 'gold' || it.def === undefined || this.slotsUsed(p) + size > Math.max(this.stat('slots'), p.carry.length ? 0 : size)) return false;
     const L = it.live, air = !it.ground && !it.sleep && L;
     if (air && L.thrOn && L.by !== p.id && L.by) { L.relay++; L.thrOn = false; this.emit('relay', { id: it.id, by: p.id, from: L.by }); this.contractHit('relay', p); p.sh.relay++; it.keep = this.time + 6; }
@@ -387,7 +394,7 @@ export class World {
     if (q.holds) this.release(this.players.get(q.holds), 0, 4, 0, false);
     q.heldBy = p.id; q.heldT = 0; q.wriggle = 0; q.buriedT = 0; p.holds = q.id;
     if (!q.bot) q.epoch++;
-    this.emit('grab', { by: p.id, id: q.id });
+    this.emit('grab', { by: p.id, id: q.id, e: q.epoch });   // 带上编号：冲量可能比这个事件先到
     return true;
   }
   release(q, vx, vy, vz, thrown) {
@@ -483,6 +490,7 @@ export class World {
     if (it.type === 'gold') {
       for (const o of this.items.values()) if (o.st === 'stuck' && o.by === it.id) { base += itemValue(o.type, o.s) * (o.sh ? SHINY_MULT : 1); stuck++; this.items.delete(o.id); this.emit('item-', { id: o.id, why: 'ate' }); }
       if (stuck >= 3) this.contractHit('goldstick');
+      this.dropGoldContract();
     }
     const total = Math.max(1, Math.round(base * m * (fever ? FEVER_MULT : 1) * k));
     this.earn(total);
@@ -520,7 +528,7 @@ export class World {
     this.contract = null; this.contractCd = 5;
   }
   nextContract() {
-    const ids = Object.keys(CONTRACTS).filter((k) => CONTRACTS[k].ch <= this.team.ch && !this.lastContracts.includes(k) && !(this.t.hub.lift > 0 && UPHILL_NO.has(k)) && !(k === 'goldstick' && (this.goldDone && !this.gold)) && !(k === 'relay' && this.players.size < 2));
+    const ids = Object.keys(CONTRACTS).filter((k) => CONTRACTS[k].ch <= this.team.ch && !this.lastContracts.includes(k) && !(this.t.hub.lift > 0 && UPHILL_NO.has(k)) && !(k === 'goldstick' && !this.gold) && !(k === 'relay' && this.players.size < 2));
     const first = this.team.ch === 1 && !this.lastContracts.length && !(this.t.hub.lift > 0) ? 'roll20' : null;
     const id = first || ids[(this.rnd() * ids.length) | 0];
     this.lastContracts.push(id); if (this.lastContracts.length > 7) this.lastContracts.shift();
@@ -632,6 +640,7 @@ export class World {
     for (const it of this.items.values()) if (it.st === 'loose') { const y = t.height(it.x, it.z) + it.r; if (it.y < y) it.y = y; it.dish = false; this.wake(it); }
     for (const p of this.players.values()) { const y = support(t, p.x, p.z); if (p.y < y + 0.2) p.y = y + 0.2; }
     for (const m of this.moles) if (!m.king) m.gone = true;
+    this.dropGoldContract();
     if (this.gold) { this.removeItem(this.gold, 'gone'); this.gold = null; for (const o of [...this.items.values()]) if (o.st === 'stuck') this.toLoose(o, o.x, o.y, o.z, 0, 2, 0); }
     this.startShift();
     this.emit('report', report);
@@ -999,9 +1008,10 @@ export class World {
     if (king) { this.king = m; this.emit('king', { id: m.id }); } else this.emit('mole', { id: m.id });
   }
   hitMoles(x, z, r, dmg, by) { for (const m of this.moles) if (m.up > 0.3 && h2(m.x - x, m.z - z) < r + (m.king ? 1.4 : 0.6)) this.hurtMole(m, dmg, by); }
+  dropGoldContract() { if (this.contract?.id === 'goldstick') { this.contract = null; this.contractCd = 4; this.teamDirty = true; } }   // 球没了，合同也作废
   hurtMole(m, dmg, by) {
-    if (m.cd > 0) return;
-    m.cd = 0.35; m.hp -= dmg; m.hit = 1; if (by) by.sh.mole++;
+    if (m.cd > 0 && dmg <= m.cdD) return;   // 刚被轻拍过也挡不住更重的一击
+    m.cd = 0.35; m.cdD = dmg; m.hp -= dmg; m.hit = 1; if (by) by.sh.mole++;
     this.emit('molehit', { id: m.id, hp: Math.max(0, Math.ceil(m.hp)), by: by ? by.id : 0 });
     if (m.king) { if (m.hp <= 0) this.kingDown(m); return; }
     this.contractHit('mole', by);
@@ -1131,7 +1141,7 @@ export class World {
     if (this.phase === 'inhale') pt = SHIFT.inhale - this.phaseT; else if (this.phase === 'fever') pt = SHIFT.fever - this.phaseT;
     return {
       money: Math.round(T.money), earned: Math.round(T.earned), gate: this.gate(), ch: T.ch, up: T.up, skin: T.skin ? 1 : 0, shift: T.shift, phase: this.phase, pt: Math.round(pt * 10) / 10,
-      itch: Math.round(this.itch() * 1000) / 1000, contract: this.contract ? this.contract.id : null, crave: this.crave ? [this.crave.type, Math.ceil(this.crave.t)] : null, cp: Math.round(CONTRACT_PAY[T.ch] * crewScale(this.humans())), best: T.best, bestName: T.bestName,
+      itch: Math.round(this.itch() * 1000) / 1000, contract: this.contract ? this.contract.id : null, ct: this.contract ? Math.ceil(CONTRACT_T - this.contract.t) : 0, crave: this.crave ? [this.crave.type, Math.ceil(this.crave.t)] : null, cp: Math.round(CONTRACT_PAY[T.ch] * crewScale(this.humans())), best: T.best, bestName: T.bestName,
       price: Object.fromEntries(UPGRADE_IDS.map((k) => [k, this.price(k) === Infinity ? -1 : this.price(k)])), dynPrice: this.dynPrice(),
       hook: this.phase === 'hook' || this.phase === 'finale' ? [Math.round(H.reveal * 100) / 100, H.on ? 1 : 0, Math.round(H.tug * 100) / 100, H.pulls, H.warn > 0 ? 1 : 0, Math.round((H.strain || 0) * 100) / 100] : null,
       king: this.king ? [Math.max(0, Math.ceil(this.king.hp)), this.king.max] : null,

@@ -58,7 +58,7 @@ class Room {
     else { if (this.world.humansN() >= MAX_PLAYERS) return this.fail(ws, '房间满了（最多 8 台）'); id = this.nextId++; if (id >= BOT_ID) return this.fail(ws, '房间太老了，开个新的吧'); }
     ws.pid = id; ws.room = this; ws.token = old ? hello.token : randomUUID();
     if (!this.world.players.has(id)) this.world.addPlayer(id, { name: hello.name, color: hello.color, hat: hello.hat });   // 只收外观，别的不信
-    else { const p = this.world.players.get(id); p.epoch++; p.away = false; p.seen = this.world.time; }
+    else { const p = this.world.players.get(id); p.epoch++; p.away = false; p.seen = this.world.time; if (hello.fresh) this.world.setLook(id, hello); }   // fresh：从标题页重新进来的，不是自动重连
     this.conns.set(id, ws);
     this.syncBot();
     ws.send(JSON.stringify({ ...this.world.initMsg(id), room: this.code, token: ws.token }));

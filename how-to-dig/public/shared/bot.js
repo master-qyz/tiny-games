@@ -93,7 +93,7 @@ export function thinkBot(w, p, dt) {
 
   // 接球
   let ball = null, bd = 13;
-  for (const it of w.items.values()) if (it.st === 'loose' && it.live && !it.ground && ITEMS[it.type] && it.type !== 'gold' && it.live.by !== p.id && it.live.relay < 1 && it.live.thrOn) { const e = land(it, t); const d = H(e.x - p.x, e.z - p.z); if (d < bd && w.hubDist(e.x, e.z) > DISH_R - 1) { bd = d; ball = e; ball.it = it; } }
+  if (w.phase !== 'boss') for (const it of w.items.values()) if (it.st === 'loose' && it.live && !it.ground && ITEMS[it.type] && it.type !== 'gold' && it.live.by !== p.id && it.live.relay < 1 && it.live.thrOn) { const e = land(it, t); const d = H(e.x - p.x, e.z - p.z); if (d < bd && w.hubDist(e.x, e.z) > DISH_R - 1) { bd = d; ball = e; ball.it = it; } }
   if (ball) { go(ball.x, ball.z, 2.2); bucketTo(ball.it.x, clamp(ball.it.y, p.y + 0.5, p.y + 5), ball.it.z); p.f |= F.DIG; say('catch'); ai.st = 'idle'; return; }
   if ((hum.f & F.CHARGE) && hum.carry.length && hum.charge > 0.15 && H(hum.x - p.x, hum.z - p.z) < 28 && hum.carry[0].def.w !== 'H') {
     const v = WEIGHT[hum.carry[0].def.w].v * STATS.arm[w.team.up.arm] * (0.3 + 0.7 * hum.charge), r = (v * v / G_ITEM) * 0.62;

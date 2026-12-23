@@ -1,7 +1,7 @@
 // 评审里抓到过的 bug，一条一个
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { makeWorld, Human, run } from './helper.js';
-import { F, DISH_R, CONTRACT_T, CRAVE } from '../public/shared/constants.js';
+import { F, DISH_R, CONTRACT_T, CRAVE, COLORS } from '../public/shared/constants.js';
 import { BOT_ID } from '../public/shared/sim.js';
 import { newVehicle, stepVehicle } from '../public/shared/vehicle.js';
 import { Terrain, makeHub } from '../public/shared/terrain.js';
@@ -82,4 +82,31 @@ test('宝贝雨大多落在岛上', () => {
 
 test('卖出过东西才算老存档，否则重进还有新手开场', () => {
   assert.ok(makeWorld({ seed: 5, save: { v: 1, money: 0, earned: 0, ch: 1 } }).start); assert.ok(!makeWorld({ seed: 5, save: { v: 1, money: 10, earned: 90, ch: 1 } }).start);
+});
+
+test('自己选的颜色进游戏后还在；小铲避开这个颜色；乱填的颜色不收', () => {
+  for (const c of COLORS) { const w = makeWorld({ seed: 5 }), p = w.addPlayer(1, { name: '甲', color: c, hat: 'cone' }), b = w.addPlayer(BOT_ID, { bot: true, color: 0x3ccf6d }); assert.equal(p.color, c); assert.notEqual(b.color, c); assert.ok(COLORS.includes(b.color)); }
+  const w = makeWorld({ seed: 5 }); for (const c of [0x123456, 'red', -1, null, NaN]) assert.ok(COLORS.includes(w.addPlayer(w.players.size + 1, { color: c }).color));
+});
+
+test('过百万的存档读回来钱还在', () => {
+  const w = makeWorld({ seed: 5, save: { ch: 5, earned: 5.2e6, money: 2.5e6, best: 1.3e6, skin: true } }); assert.deepEqual([w.team.earned, w.team.money, w.team.best, w.fresh], [5.2e6, 2.5e6, 1.3e6, false]);
+  const bad = makeWorld({ seed: 5, save: { money: 'x', earned: NaN, best: -3 } }); assert.deepEqual([bad.team.earned, bad.team.money, bad.team.best], [0, 0, 0]);
+});
+
+test('抓起和扔出挤在同一个快照里，编号也对得上', () => {
+  const w = makeWorld({ seed: 5 }), a = new Human(w, 1, 'A'), b = new Human(w, 2, 'B'); run(w, 1.5, () => { a.step(); b.step(); });
+  const p = w.players.get(1), q = w.players.get(2); q.x = p.b.x; q.z = p.b.z; q.y = p.b.y - 1; q.immune = 0; let ev = null; const emit = w.emit.bind(w); w.emit = (n, d) => { if (n === 'grab') ev = d; emit(n, d); };
+  const e0 = q.epoch; assert.ok(w.grab(p, q)); assert.equal(ev.e, e0 + 1); w.doFling(p, 1, [0, 0.6, 0.8]); assert.equal(Math.max(b.e, ev.e), q.epoch, '先到的冲量和后到的事件合起来就是服务器的编号');
+});
+
+test('地鼠王：轻拍挡不住重击；小铲不在半空截弹药', () => {
+  const w = makeWorld({ seed: 5 }), h = new Human(w), b = w.addPlayer(BOT_ID, { bot: true }); w.team.ch = 2; w.team.up.drill = 1; w.team.earned = 8499; w.earn(5); run(w, 1.2, () => h.step()); assert.equal(w.phase, 'boss');
+  const m = w.king, hp = m.hp; m.cd = 0; w.hurtMole(m, 0.35, b); w.hurtMole(m, 4, w.players.get(1)); assert.ok(Math.abs(hp - m.hp - 4.35) < 1e-6); w.hurtMole(m, 1, w.players.get(1)); assert.ok(Math.abs(hp - m.hp - 4.35) < 1e-6, '更轻的还在冷却');
+  assert.equal(w.scoop(b, w.addItem(w.makeItem('skull', b.x, b.y + 2, b.z, 1))), false);
+});
+
+test('没有大金球就不出大金球合同；球没了合同作废', () => {
+  for (let seed = 1; seed <= 6; seed++) { const w = makeWorld({ seed }); w.team.ch = 3; for (let i = 0; i < 40; i++) { w.contract = null; w.nextContract(); assert.notEqual(w.contract?.id, 'goldstick'); } }
+  const w = makeWorld({ seed: 1 }); w.contract = { id: 'goldstick', t: 0 }; assert.equal(w.teamMsg().ct, CONTRACT_T); w.doQuake(); assert.notEqual(w.contract?.id, 'goldstick');
 });
