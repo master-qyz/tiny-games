@@ -237,6 +237,7 @@ export function createUI(handlers = {}) {
 
   // ───────── 设置（存本地） ─────────
   const settings = { master: 0.8, music: 0.5, sfx: 0.9, sens: 1, invert: false, quality: 'high' };
+  if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) settings.quality = 'mid';   // 手机默认标准画质
   try { Object.assign(settings, JSON.parse(localStorage.getItem('htd.settings') || '{}')); } catch { /* 忽略坏数据 */ }
   let settingsSent = false;
   function pushSettings(save) {
@@ -282,8 +283,10 @@ export function createUI(handlers = {}) {
   const dealText = h('span', 'd-text'), dealProgFill = h('i'), dealProg = h('span', 'd-prog', dealProgFill), dealProgT = h('span', 'd-progt'), dealPay = h('b', 'd-pay');
   const deal = h('div', 'deal', h('span', 'd-tag', '合同'), dealText, dealProg, dealProgT, dealPay);
   const bannerSlot = h('div', 'banner-slot'), sales = h('div', 'sales');
-  mid.append(goal, deal, bannerSlot, sales);
-  deal.hidden = true;
+  const craveIco = h('span', 'd-ico'), craveText = h('span', 'd-text'), craveFill = h('i'), cravePay = h('b', 'd-pay');
+  const craveEl = h('div', 'deal crave', h('span', 'd-tag', '点菜'), craveIco, craveText, h('span', 'd-prog', craveFill), cravePay);
+  mid.append(goal, craveEl, deal, bannerSlot, sales);
+  deal.hidden = craveEl.hidden = true;
 
   // 痒痒值鲸鱼
   const gSvg = makeSvg('_gauge', GAUGE, '-6 4 168 100');
@@ -476,6 +479,12 @@ export function createUI(handlers = {}) {
     if (isN) { const q = Math.round(clamp01(p) * 50) / 50; if (H.dealP !== q) { H.dealP = q; dealProgFill.style.transform = `scaleX(${q})`; } }
     else if (typeof p === 'string') txt(dealProgT, p);
   }
+  function setCrave(c) {
+    show(craveEl, c);
+    if (!c) { H.crave = null; return; }
+    if (H.crave !== c.type) { H.crave = c.type; txt(craveText, c.text); txt(cravePay, '×' + c.mult); craveIco.textContent = ''; const i = ITEMS[c.type] && ico(c.type); if (i) craveIco.append(i); anim(craveEl, [{ transform: 'translateY(-.8rem) rotate(2deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: BOUNCE }); }
+    craveFill.style.transform = `scaleX(${clamp01(c.prog).toFixed(2)})`;
+  }
   const PHASE_LABEL = { dig: '痒痒值', inhale: '要打喷嚏了！', fever: '全场 ×' + FEVER_MULT, boss: '地鼠王来袭', hook: '一起拔钩子', finale: '它不疼了', sky: '飞起来了' };
   function setGauge(s) {
     if (s.phase !== undefined && s.phase !== H.phase) {
@@ -608,6 +617,7 @@ export function createUI(handlers = {}) {
     if (s.money !== undefined) setMoney(s.money);
     setGoal(s);
     if (s.contract !== undefined) setDeal(s.contract);
+    if (s.crave !== undefined) setCrave(s.crave);
     setGauge(s);
     if (s.upgrades) setUps(s.upgrades);
     setBucket(s);
@@ -712,8 +722,8 @@ export function createUI(handlers = {}) {
     s = s || {};
     const base = +s.base || 0, mult = s.mult == null ? 1 : +s.mult || 0, total = s.total == null ? base * mult : +s.total || 0;
     const lv = mult >= 5 ? 4 : mult >= 3 ? 3 : mult >= 2 ? 2 : 1;
-    // 旧的缩成一行，最多 3 条
-    for (const c of [...sales.children]) if (!c._leaving) c.classList.add('mini');
+    // 旧的缩成一行，最多 3 条；小铲的单子一开始就是小条，不抢你的大字
+    if (!s.small) for (const c of [...sales.children]) if (!c._leaving) c.classList.add('mini');
     const live = [...sales.children].filter((c) => !c._leaving);
     for (let i = 2; i < live.length; i++) live[i].remove();
 
@@ -734,6 +744,7 @@ export function createUI(handlers = {}) {
       if (eng.length > 4) e.append(h('span', 'sa-engn', `等 ${eng.length} 人`));
       card.append(e);
     }
+    if (s.small) { card.classList.add('mini'); txt(totalEl, yen(total)); sales.append(card); popIn(card, 0.7, 200); setTimeout(() => leave(card), 2200); return; }
     sales.prepend(card);
 
     popIn(card, 0.5, 260);
@@ -929,7 +940,7 @@ export function createUI(handlers = {}) {
   // ───────── 图鉴面板 ─────────
   const cxGrid = h('div', 'cx-grid'), cxDeals = h('div', 'cx-deals'), cxPlayers = h('div', 'cx-players'), cxCount = h('span', 'cx-count');
   const codexEl = h('div', 'overlay codex', h('div', 'cx-card',
-    h('div', 'cx-head', ico('book'), h('b', '', '挖宝图鉴'), cxCount, h('span', 'cx-key', h('span', 'key', 'Tab'), '关闭'), btn('xbtn cx-x', () => { if (touchOn) tap('codex'); else codex(false); }, ico('close'))),
+    h('div', 'cx-head', ico('book'), h('b', '', '挖宝图鉴'), cxCount, h('span', 'cx-key', h('span', 'key', 'Tab'), '关闭'), btn('xbtn cx-x', () => { if (touchOn) tap('codex'); else { codex(false); on('onCodexClose'); } }, ico('close'))),
     h('div', 'cx-body', h('div', 'cx-left', cxGrid), h('div', 'cx-right', h('div', 'cx-h', '任务板'), cxDeals, h('div', 'cx-h', '施工队'), cxPlayers))));
   codexEl.hidden = true;
   codexEl.querySelector('.cx-x').setAttribute('aria-label', '关闭');
@@ -1383,8 +1394,17 @@ export function createUI(handlers = {}) {
       if (b._pid != null) return;
       b._pid = e.pointerId;
       try { b.setPointerCapture(e.pointerId); } catch { /* 合成事件没有指针 */ }
+      b._x = e.clientX; b._y = e.clientY; b._drag = false;
       held.set(name, b); b.classList.add('down');
       if (touchCb) touchCb(name, true);
+    });
+    // 按着「挖」「抛」拖动 = 转镜头瞄准，不用换手指
+    if (name === 'dig' || name === 'fling') b.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== b._pid || !touchCb) return;
+      const dx = e.clientX - b._x, dy = e.clientY - b._y;
+      if (!b._drag && Math.hypot(dx, dy) < 7) return;
+      if (b._drag) touchCb('look', { dx, dy });
+      b._drag = true; b._x = e.clientX; b._y = e.clientY;
     });
     b.addEventListener('pointerup', up);
     b.addEventListener('pointercancel', up);
@@ -1446,5 +1466,6 @@ export function createUI(handlers = {}) {
     openChat, closeChat, root,
     get typing() { const a = document.activeElement; return !!a && a.tagName === 'INPUT' && root.contains(a); },
     get settings() { return { ...settings }; },
+    setQuality(q) { settings.quality = q; paintSet(); },   // 自动降画质后让面板显示实情（不存盘）
   };
 }

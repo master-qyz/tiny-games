@@ -3,7 +3,7 @@
 import {
   TICK, SNAP_EVERY, DISH_R, MOUTH_R, TONGUE_R, SPIT_R, REACH, G_ITEM, WEIGHT, ITEMS, VEIN_TABLE, TIER_DEPTH, SHINY_P, SHINY_MULT,
   STYLE, FEVER_MULT, UPGRADES, UPGRADE_IDS, STATS, DYNAMITE, GACHA_COST, HATS, COLORS, CHAPTERS, crewScale, SHIFT, CARRY_MAX,
-  CARRY_IMMUNE, CONTRACTS, CONTRACT_PAY, QUICK, F, MAX_PLAYERS,
+  CARRY_IMMUNE, CONTRACTS, CONTRACT_PAY, CONTRACT_T, UPHILL_NO, CHAIN, CRAVE, QUICK, F, MAX_PLAYERS,
 } from './constants.js';
 import { Terrain, makeHub, CELL, HALF, VN, MAT } from './terrain.js';
 import { mulberry32, clamp, lerp } from './rng.js';
@@ -40,11 +40,12 @@ export class World {
       up: Object.fromEntries(UPGRADE_IDS.map((k) => [k, clamp(num(s.up?.[k]) | 0, 0, 3)])),
       best: num(s.best), bestName: String(s.bestName || '').slice(0, 24),
     };
-    this.fresh = !opts.save;
+    this.fresh = !(num(opts.save?.earned) > 0);
     this.sky = this.team.ch >= 5;
     this.phase = 'dig'; this.phaseT = 0; this.shiftT = 0; this.itchX = 0;
     this.contract = null; this.contractCd = 6; this.lastContracts = [];
     this.gold = null; this.goldDone = false;
+    this.crave = null; this.craveCd = 70; this.chain = 0; this.chainT = -99;
     this.king = null; this.kingHp = 0; this.moleCd = 40;
     this.hook = { reveal: 0, tug: 0, pulls: 0, warn: 0, shake: 0, cd: 5, on: false };
     this.flags = {};
@@ -150,8 +151,7 @@ export class World {
     t.takeDirty();
     this.start = { a: best, x: hub.x + c * 31 - s * 5, z: hub.z + s * 31 + c * 5 };
     const put = (type, r, side = 0, scale = 1) => { const it = this.makeItem(type, hub.x + c * r - s * side, 0, hub.z + s * r + c * side, scale); it.y = t.height(it.x, it.z) + it.r + 0.05; it.sh = 0; this.addItem(it); return it; };
-    put('toilet', 25.5); put('melon', 28); 
-    put('duck', 26.5, 5.2, 1.15).starter = true;
+    put('toilet', 25.5).starter = put('melon', 28).starter = put('duck', 26.5, 8.5, 1.15).starter = true;   // 小铲先别碰（见 scoop）
     this.bury('radish', hub.x + c * 33 - s * 9, hub.z + s * 33 + c * 9, 0.6, null).sh = 0;
     this.bury('potato', hub.x + c * 29 - s * 8, hub.z + s * 29 + c * 8, 0.7, null);
     this.addVein(1, { x: hub.x + c * 39.5, z: hub.z + s * 39.5 });
@@ -236,7 +236,7 @@ export class World {
     const p = this.players.get(id); if (!p) return;
     this.dropAll(p);
     if (p.holds) this.release(this.players.get(p.holds), 0, 4, 0, false);
-    if (p.heldBy) { const h = this.players.get(p.heldBy); if (h) h.holds = 0; }
+    if (p.heldBy) { const h = this.players.get(p.heldBy); if (h) h.holds = 0; this.emit('ungrab', { id, thrown: 0 }); }
     this.players.delete(id);
     this.emit('leave', { id });
   }
@@ -247,7 +247,7 @@ export class World {
       t: 'init', you: id, seed: this.seed, seed2: T.seed2, hub: T.hub, tick: this.tick, e: me ? me.epoch : 1,
       me: me ? [me.x, me.y, me.z, me.yaw] : [0, 20, 0, 0],
       players: [...this.players.values()].map((p) => this.packPlayer(p)),
-      items: [...this.items.values()].map((it) => this.packItem(it)),
+      items: [...this.items.values()].filter((it) => it.st !== 'eaten').map((it) => this.packItem(it)),
       stick: [...this.items.values()].filter((i) => i.st === 'stuck').map((i) => [i.id, i.by, i.dir]),
       veins: this.veinList(), team: this.teamMsg(), sky: this.sky ? 1 : 0, start: this.start ? [this.start.x, this.start.z] : null,
     };
@@ -298,7 +298,7 @@ export class World {
       case 'dyn': if (Array.isArray(m.d)) this.throwDynamite(p, m.d.map((v) => clamp(num(v), -1, 1))); break;
       case 'buy': this.buy(p, String(m.id)); break;
       case 'rescue': this.rescue(p); break;
-      case 'mash': if (p.buriedT > 0) p.buriedT -= 0.6; break;
+      case 'mash': if (p.buriedT > 0) p.buriedT = Math.max(0.01, p.buriedT - 0.6); break;   // 留一点给 stepPlayer 收尾
       case 'hat': if (Object.hasOwn(HATS, m.id)) { p.hat = m.id; this.emit('hat', { id: p.id, hat: p.hat }); } break;
       case 'chat': { const s = String(m.s || '').replace(/[\u0000-\u001f\u200b-\u200f\u2028-\u202e]/g, '').trim().slice(0, 60); if (s && this.time - (p.chatT || -9) > 0.4) { p.chatT = this.time; this.emit('chat', { id: p.id, s }); } break; }
       case 'quick': if (QUICK[m.i | 0] && this.time - (p.chatT || -9) > 0.6) { p.chatT = this.time; this.emit('chat', { id: p.id, s: QUICK[m.i | 0], q: 1 }); } break;
@@ -321,9 +321,10 @@ export class World {
 
   scoop(p, it) {
     const size = WEIGHT[it.def.w].size;
+    if (p.bot && it.starter && this.time < 90) return false;
     if (p.holds || it.type === 'gold' || it.def === undefined || this.slotsUsed(p) + size > Math.max(this.stat('slots'), p.carry.length ? 0 : size)) return false;
     const L = it.live, air = !it.ground && !it.sleep && L;
-    if (air && L.by !== p.id && L.by) { L.relay++; L.thrOn = false; this.emit('relay', { id: it.id, by: p.id, from: L.by }); this.contractHit('relay', p); p.sh.relay++; it.keep = this.time + 6; }
+    if (air && L.thrOn && L.by !== p.id && L.by) { L.relay++; L.thrOn = false; this.emit('relay', { id: it.id, by: p.id, from: L.by }); this.contractHit('relay', p); p.sh.relay++; it.keep = this.time + 6; }
     else if (!air) { it.live = null; it.keep = 0; } else it.keep = this.time + 6;
     it.st = 'carried'; it.by = p.id; it.sleep = false; it.lastBy = p.id; it.dish = false;
     p.carry.push(it);
@@ -450,6 +451,7 @@ export class World {
     const s = this.t.hub.shop, y = support(this.t, s.x, s.z);
     this.emit('rescue', { id: p.id });
     p.buriedT = 0; p.flatT = 0;
+    for (const it of p.carry.filter((i) => i.def.w === 'H')) { p.carry.splice(p.carry.indexOf(it), 1); this.toLoose(it, p.b.x, p.b.y + 0.3, p.b.z, 0, 1, 0); }   // 重货不能搭便车
     this.impulse(p, 0, 0, 0, { x: s.x + (this.rnd() - 0.5) * 3, y: y + 7, z: s.z + (this.rnd() - 0.5) * 3, why: 'rescue' });
   }
 
@@ -467,9 +469,16 @@ export class World {
     const fever = this.phase === 'fever' && !self;
     const app = k === 1 && it.type !== 'gold' && !L?.relay && this.players.get((L && L.by) || it.lastBy)?.bot && !road; if (app) k = fever ? 0.45 : 0.3;   // 小铲单干：学徒价
     let m = it.type === 'gold' ? Math.min(2, multOf(L)) : Math.min(STYLE.cap, multOf(L) + (clean && L ? STYLE.clean.add : 0));
-    let base = it.type === 'gold' ? Math.round([0, 150, 260, 900, 1300, 1600][this.team.ch] * it.s) : itemValue(it.type, it.s);
+    let base = it.type === 'gold' ? Math.round([0, 150, 700, 2200, 3000, 3600][this.team.ch] * it.s) : itemValue(it.type, it.s);
     if (it.sh) base *= SHINY_MULT;
     if (self) { m = Math.min(m, 1.5); k *= 0.6; }
+    let chain = 0;
+    if (!self && !app && k === 1) {   // 连锁：4 秒内接连进嘴
+      this.chain = this.time - this.chainT < CHAIN.gap ? this.chain + 1 : 0; this.chainT = this.time;
+      chain = Math.min(CHAIN.max, this.chain * CHAIN.add); m += chain;
+    }
+    const want = this.crave && this.crave.type === it.type && !app;
+    if (want) base *= CRAVE.mult;
     let stuck = 0;
     if (it.type === 'gold') {
       for (const o of this.items.values()) if (o.st === 'stuck' && o.by === it.id) { base += itemValue(o.type, o.s) * (o.sh ? SHINY_MULT : 1); stuck++; this.items.delete(o.id); this.emit('item-', { id: o.id, why: 'ate' }); }
@@ -485,9 +494,11 @@ export class World {
     }
     if (p) { p.sh.earned += total; p.tot.earned += total; p.tips += Math.ceil(total * 0.1); p.lastSale = this.time; if (m > p.sh.best) p.sh.best = m; }
     if (total > this.team.best) { this.team.best = total; this.team.bestName = p ? p.name : ''; }
-    const tags = self ? [{ name: '自己滚进来的', val: 0 }] : app ? [{ name: '学徒价', val: 0 }] : k < 1 ? [{ name: '连车带货 半价', val: 0 }] : tagsOf(L, clean && L);
+    const tags = self ? [{ name: '自己滚进来的 六折', val: 0 }] : app ? [{ name: fever ? '学徒价 四五折' : '学徒价 三折', val: 0 }] : k < 1 ? [{ name: '连车带货 五折', val: 0 }] : tagsOf(L, clean && L);
     if (stuck) tags.push({ name: `粘了 ${stuck} 件`, val: 0 });
-    this.emit('sale', { type: it.type, base, mult: Math.round(m * 100) / 100, total, tags, by: pid, eng, sh: it.sh, fever: fever ? 1 : 0, kg: itemKg(it.type, it.s), s: it.s, stuck });
+    if (chain) tags.push({ name: `连锁 ${this.chain + 1} 件`, val: chain });
+    if (want) { tags.push({ name: '正想吃这个', val: 0 }); this.crave = null; this.craveCd = CRAVE.every; }
+    this.emit('sale', { type: it.type, base: Math.round(base * k), want: want ? 1 : 0, chain: chain ? this.chain + 1 : 0, app: app ? 1 : 0, mult: Math.round(m * 100) / 100, total, tags, by: pid, eng, sh: it.sh, fever: fever ? 1 : 0, kg: itemKg(it.type, it.s), s: it.s, stuck });
     if (L) {
       if (L.roll >= 20) this.contractHit('roll20', p);
       if (L.ramp) this.contractHit('ramp', p);
@@ -509,11 +520,11 @@ export class World {
     this.contract = null; this.contractCd = 5;
   }
   nextContract() {
-    const ids = Object.keys(CONTRACTS).filter((k) => CONTRACTS[k].ch <= this.team.ch && !this.lastContracts.includes(k) && !(k === 'skin' && this.team.ch > 3 && false));
-    const first = this.team.ch === 1 && !this.lastContracts.length ? 'roll20' : null;
+    const ids = Object.keys(CONTRACTS).filter((k) => CONTRACTS[k].ch <= this.team.ch && !this.lastContracts.includes(k) && !(this.t.hub.lift > 0 && UPHILL_NO.has(k)) && !(k === 'goldstick' && (this.goldDone && !this.gold)) && !(k === 'relay' && this.players.size < 2));
+    const first = this.team.ch === 1 && !this.lastContracts.length && !(this.t.hub.lift > 0) ? 'roll20' : null;
     const id = first || ids[(this.rnd() * ids.length) | 0];
     this.lastContracts.push(id); if (this.lastContracts.length > 7) this.lastContracts.shift();
-    this.contract = { id }; this.teamDirty = true;
+    this.contract = { id, t: 0 }; this.teamDirty = true;
   }
 
   // ---------------- 主循环 ----------------
@@ -540,13 +551,17 @@ export class World {
       if (this.itch() >= 1) {
         this.phase = 'inhale'; this.phaseT = 0; this.teamDirty = true;
         this.emit('inhale', { t: SHIFT.inhale });
-      } else if (!this.goldDone && this.shiftT > this.shiftLen * SHIFT.goldAt && (T.ch >= 2)) this.spawnGold();
+      } else if (!this.goldDone && this.shiftT > this.shiftLen * SHIFT.goldAt && T.ch >= 2 && !(this.t.hub.lift > 0)) this.spawnGold();   // 蛤总在山顶时金球滚不上去
+      if (this.contract && (this.contract.t += dt) > CONTRACT_T) { this.contract = null; this.contractCd = 4; this.teamDirty = true; }
+      this.stepCrave(dt);
       if (!this.contract && (this.contractCd -= dt) < 0) this.nextContract();
       if (T.ch >= 2 && this.moles.length < 1 + (this.humans() > 3 ? 1 : 0) && (this.moleCd -= dt) < 0) { this.spawnMole(false); this.moleCd = 45 + this.rnd() * 40; }
       this.checkChapter();
     } else if (this.phase === 'inhale') {
+      if (this.crave) this.stepCrave(dt);
       if (this.phaseT >= SHIFT.inhale) this.sneeze();
     } else if (this.phase === 'fever') {
+      if (this.crave) this.stepCrave(dt);
       if (this.phaseT >= SHIFT.fever && !this.shakeT) {
         this.shakeT = 0.4;
         this.emit('jolt', {});
@@ -557,6 +572,16 @@ export class World {
       this.emit('chapter', { ch: 5 });
       this.shiftT = 0; this.itchX = 0;
     }
+  }
+  // 蛤总嘴馋：点名要一样东西，限时双倍
+  stepCrave(dt) {
+    const c = this.crave;
+    if (c) { if ((c.t -= dt) <= 0) { this.crave = null; this.craveCd = CRAVE.every; this.teamDirty = true; } return; }
+    if ((this.craveCd -= dt) > 0) return;
+    const n = {}; for (const it of [...this.items.values(), ...this.buried]) if (ITEMS[it.type] && (it.st === 'loose' || it.st === 'buried') && it.type !== 'mole' && it.type !== 'gold' && it.def.tier <= this.tier() && it.def.tier >= Math.min(2, this.tier())) n[it.type] = 1;
+    const ks = Object.keys(n).filter((k) => k !== this.lastCrave); if (!ks.length) { this.craveCd = 15; return; }
+    const type = this.lastCrave = ks[(this.rnd() * ks.length) | 0];
+    this.crave = { type, t: CRAVE.t }; this.teamDirty = true; this.emit('crave', { type });
   }
   itch() { return clamp(this.shiftT / this.shiftLen + this.itchX, 0, 1); }
   addItch(v) { if (this.phase === 'dig' && this.shiftT > 60) this.itchX = Math.min(this.itchX + v, 0.45); }
@@ -574,11 +599,11 @@ export class World {
     const by = t.height(b.x, b.z);
     this.emit('sneeze', { x: b.x, z: b.z });
     const launch = (it) => {
-      const a = this.rnd() * 6.28, r = 24 + this.rnd() * 16;
-      let tx = hub.x + Math.cos(a) * r, tz = hub.z + Math.sin(a) * r;
+      let tx, tz, n = 0;
+      do { const a = this.rnd() * 6.28, r = 20 + this.rnd() * 17; tx = hub.x + Math.cos(a) * r; tz = hub.z + Math.sin(a) * r; } while (h2(tx, tz) > 36 && ++n < 24);   // 别全下到海里
       const vy = 25 + this.rnd() * 6, g = G_ITEM * (it.def.grav || 1), T = (2 * vy) / g * (it.def.grav ? 0.62 : 1);
       this.toLoose(it, b.x + (this.rnd() - 0.5) * 2, by + 2.5, b.z + (this.rnd() - 0.5) * 2, (tx - b.x) / T, vy, (tz - b.z) / T);
-      this.newLive(it, 0, false).sneeze = 1; it.safe = this.time + 6;
+      this.newLive(it, 0, false).sneeze = 1; it.safe = this.time + 6; it.rain = 1;
     };
     for (const it of [...this.items.values()]) if (it.st === 'loose' && it.type !== 'gold' && ITEMS[it.type] && h2(it.x - b.x, it.z - b.z) < 13) launch(it);
     const tier = this.team.ch >= 3 ? 3 : this.team.ch >= 2 ? 2 : 1;
@@ -696,7 +721,7 @@ export class World {
       if (d > 4) continue;
       const air = it.live && !it.ground && !it.sleep && h2(it.vx, it.vz) > 2;
       const mine = it.flBy === p.id && this.time - it.flT < 0.6;
-      if (air && !mine && d < 2.9) { this.scoop(p, it); continue; }
+      if (air && !mine && d < 2.9 && (!trench || it.y - t.height(it.x, it.z) > it.r + 1.2)) { this.scoop(p, it); continue; }   // 挖滑道时别把颠起来的货吸进斗里
       if (trench || mine) continue;
       const want = p.tg && p.tg[0] === 'i';
       if (d < 1.5 + it.r && (want ? p.tg[1] === it.id || d < 1 + it.r : it.looseT > 0.7)) this.scoop(p, it);
@@ -796,6 +821,7 @@ export class World {
     // 活物
     if (it.def.critter && it.fuse === undefined) this.critter(it, dt);
     stepItem(it, dt, t);
+    if (it.rain && it.ground) { it.rain = 0; it.vx *= 0.35; it.vz *= 0.35; }   // 宝贝雨落地先刹一脚，免得全滚下海
     if (type === 'clod') {
       if (it.ground || it.wet) this.splat(it);
       else { const q = this.near(it.x, it.z, 1.9, this.players.get(it.flBy)); if (q && Math.abs(q.y + 1 - it.y) < 2) this.splat(it); }
@@ -834,8 +860,8 @@ export class World {
     // 掉海里会被浪推回来
     if (h2(it.x, it.z) > 63 && (it.wet || it.y < 0)) {
       if ((it.seaT += dt) > 2.2) {
-        it.seaT = 0; const r = h2(it.x, it.z), g = G_ITEM * (it.def.grav || 1), k = -((r - 37) * g) / (2 * 15 * r); // 一浪拍回岛上
-        it.vx = it.x * k; it.vz = it.z * k; it.vy = 15; it.y = Math.max(it.y, 0.6); it.live = null; this.emit('wave', { id: it.id, x: cm(it.x), z: cm(it.z) });
+        it.seaT = 0; const r = h2(it.x, it.z), g = G_ITEM * (it.def.grav || 1), n = it.seaN = (it.seaN || 0) + 1, up = n < 2 ? 15 : 22, k = -((r - (n < 2 ? 37 : 32)) * g) / (2 * up * r * (it.def.grav ? 0.62 : 1)); // 一浪拍回岛上，不行就再大一浪
+        it.vx = it.x * k; it.vz = it.z * k; it.vy = up; it.y = Math.max(it.y, 0.6); it.live = null; this.emit('wave', { id: it.id, x: cm(it.x), z: cm(it.z) });
       }
     } else it.seaT = 0;
     if (this.swallow(it, sp)) return;
@@ -851,7 +877,7 @@ export class World {
     if (it.y > hub.y + 7 || (it.vy > 3 && !it.dish)) return false;
     if (d < (it.type === 'gold' ? MOUTH_R + 1.6 : TONGUE_R) || (it.dish && sp < 1.2 && d < DISH_R)) {
       if (it.type === 'dynamite' || it.type === 'clod') { this.emit('yuck', { type: it.type }); if (it.type === 'dynamite') this.explode(hub.x, hub.y + 2, hub.z, 5, 0, it.lastBy); this.removeItem(it, 'ate'); return true; }
-      it.st = 'eaten'; it.eatT = 0.3; it.clean = !it.dish && d < TONGUE_R; if (it === this.gold) this.gold = null;
+      it.st = 'eaten'; it.eatT = 0.3; it.clean = !it.dish && d < TONGUE_R && !!it.live && it.live.thr >= 5; if (it === this.gold) this.gold = null;
       this.emit('gulp', { id: it.id });
       return true;
     }
@@ -968,7 +994,7 @@ export class World {
   // ---------------- 地鼠 ----------------
   spawnMole(king) {
     const s = king ? this.spot(24, 32, 0) : this.spot(26, 50, 0); if (!s) return;
-    const m = { id: this.nid++, king, x: s.x, z: s.z, yaw: 0, st: 'under', up: 0, t: 0, hp: king ? 8 + 4 * this.humans() : 1, loot: 0, hit: 0, tx: s.x, tz: s.z, life: 0, cd: 0 };
+    const m = { id: this.nid++, king, x: s.x, z: s.z, yaw: 0, st: 'under', up: 0, t: 0, hp: king ? 20 + 10 * this.humans() : 1, loot: 0, hit: 0, tx: s.x, tz: s.z, life: 0, cd: 0 };
     m.max = m.hp; this.moles.push(m);
     if (king) { this.king = m; this.emit('king', { id: m.id }); } else this.emit('mole', { id: m.id });
   }
@@ -976,7 +1002,7 @@ export class World {
   hurtMole(m, dmg, by) {
     if (m.cd > 0) return;
     m.cd = 0.35; m.hp -= dmg; m.hit = 1; if (by) by.sh.mole++;
-    this.emit('molehit', { id: m.id, hp: Math.max(0, m.hp), by: by ? by.id : 0 });
+    this.emit('molehit', { id: m.id, hp: Math.max(0, Math.ceil(m.hp)), by: by ? by.id : 0 });
     if (m.king) { if (m.hp <= 0) this.kingDown(m); return; }
     this.contractHit('mole', by);
     const it = this.addItem(this.makeItem('mole', m.x, this.t.height(m.x, m.z) + 1, m.z, 1)); it.vy = 7; it.sh = 0; it.lastBy = by ? by.id : 0;
@@ -985,7 +1011,7 @@ export class World {
   dropLoot(m) { const it = m.loot && this.items.get(m.loot); if (it) this.toLoose(it, m.x, this.t.height(m.x, m.z) + 1.4, m.z, (this.rnd() - 0.5) * 5, 7, (this.rnd() - 0.5) * 5); m.loot = 0; }
   kingDown(m) {
     m.gone = true; this.king = null;
-    const bounty = Math.round(400 * crewScale(this.humans())); this.earn(bounty);
+    const bounty = Math.round(1500 * crewScale(this.humans())); this.earn(bounty);
     this.emit('kingdown', { bounty, x: cm(m.x), z: cm(m.z) });
     for (let i = 0; i < 9; i++) { const tb = VEIN_TABLE[2]; const it = this.makeItem(tb[(this.rnd() * tb.length) | 0], m.x, this.t.height(m.x, m.z) + 2, m.z, null); const a = i * 0.7; it.vx = Math.cos(a) * 6; it.vz = Math.sin(a) * 6; it.vy = 11; it.safe = this.time + 3; this.addItem(it); }
     this.team.ch = 3; this.phase = 'dig'; this.phaseT = 0; this.teamDirty = true;
@@ -1042,14 +1068,14 @@ export class World {
         const top = t.height(m.x, m.z) + (m.king ? 3.6 : 1.5), R = m.king ? 1.6 : 0.7;
         for (const it of this.items.values()) if (it.st === 'loose' && it.type !== 'clod' && it.id !== m.tg && it.y < top + 1 && h2(it.x - m.x, it.z - m.z) < R + it.r && Math.hypot(it.vx, it.vy, it.vz) > 4.5) {
           this.hurtMole(m, it.type === 'gold' ? 8 : it.def.w === 'H' ? 4 : it.def.w === 'M' ? 2.5 : 1.5, this.players.get(it.lastBy)); it.vx *= -0.5; it.vz *= -0.5; it.vy = 6; if (m.gone) break; }
-        for (const p of this.players.values()) { if (m.gone) break; if (!p.heldBy && (p.f & F.DIG) && h2(p.b.x - m.x, p.b.z - m.z) < R + 1.3 && Math.abs(p.b.y - top + 1.5) < 4) this.hurtMole(m, 1, p); else if (p.thrownBy && h2(p.x - m.x, p.z - m.z) < R + 1.6 && p.y < top) this.hurtMole(m, 3, this.players.get(p.thrownBy)); }
+        for (const p of this.players.values()) { if (m.gone) break; if (!p.heldBy && (p.f & F.DIG) && h2(p.b.x - m.x, p.b.z - m.z) < R + 1.3 && Math.abs(p.b.y - top + 1.5) < 4) this.hurtMole(m, m.king && p.bot ? 0.35 : 1, p); else if (p.thrownBy && h2(p.x - m.x, p.z - m.z) < R + 1.6 && p.y < top) this.hurtMole(m, 3, this.players.get(p.thrownBy)); }
       }
     }
     if (this.moles.some((m) => m.gone)) { for (const m of this.moles) if (m.gone) { if (m.loot) this.dropLoot(m); this.emit('mole-', { id: m.id }); } this.moles = this.moles.filter((m) => !m.gone); }
   }
 
   // ---------------- 拔钩子 ----------------
-  enterHook() { this.phase = 'hook'; this.phaseT = 0; this.hook = { reveal: 0, tug: 0, pulls: 0, warn: 0, shake: 0, cd: 6, on: false }; this.teamDirty = true; }
+  enterHook() { this.phase = 'hook'; this.phaseT = 0; this.hook = { reveal: 0, tug: 0, pulls: 0, warn: 0, shake: 0, cd: 6, on: false }; this.crave = null; if (this.contract && /^(goldstick|mole)$/.test(this.contract.id)) { this.contract = null; this.contractCd = 4; } this.teamDirty = true; }
   tryRope(p) {
     const h = this.t.hook;
     if (this.phase === 'hook' && this.hook.on && h2(p.x - h.x, p.z - h.z) < 17) p.rope = true;
@@ -1060,8 +1086,8 @@ export class World {
     if (!H.on) {
       if (this.tick % 10 === 0) {
         let n = 0, ok = 0;
-        t.forDisc(hk.x, hk.z, 5.2, (id) => { n++; ok += clamp((t.h0[id] - t.h[id]) / 3.4, 0, 1); });
-        const r = clamp(ok / n / 0.8, 0, 1); if (Math.abs(r - H.reveal) > 0.004) { H.reveal = r; this.teamDirty = true; }
+        t.forDisc(hk.x, hk.z, 6, (id) => { n++; ok += clamp((t.h0[id] - t.h[id]) / 4.6, 0, 1); });
+        const r = clamp(ok / n / 0.8, 0, 1); if (r >= 1 || Math.abs(r - H.reveal) > 0.004) { H.reveal = r; this.teamDirty = true; }
         if (H.reveal >= 1) { H.on = true; this.teamDirty = true; this.emit('tug', {}); }
       }
       return;
@@ -1087,7 +1113,7 @@ export class World {
     const need = 0.55 + 0.6 * this.humans();
     H.strain = clamp(pull / need, 0, 1.2);
     if (pull > 0) {
-      H.tug += (H.strain * dt) / 7;
+      H.tug += (H.strain * dt) / 11;
       if (H.tug >= 1) {
         H.tug = 0; H.pulls++; this.teamDirty = true;
         if (H.pulls >= 3) { this.phase = 'finale'; this.phaseT = 0; this.emit('finale', { x: hk.x, z: hk.z, stats: this.finalStats() }); for (const p of this.players.values()) if (!p.heldBy) this.impulse(p, (this.rnd() - 0.5) * 8, 19, (this.rnd() - 0.5) * 8, { why: 'finale' }); }
@@ -1105,10 +1131,10 @@ export class World {
     if (this.phase === 'inhale') pt = SHIFT.inhale - this.phaseT; else if (this.phase === 'fever') pt = SHIFT.fever - this.phaseT;
     return {
       money: Math.round(T.money), earned: Math.round(T.earned), gate: this.gate(), ch: T.ch, up: T.up, skin: T.skin ? 1 : 0, shift: T.shift, phase: this.phase, pt: Math.round(pt * 10) / 10,
-      itch: Math.round(this.itch() * 1000) / 1000, contract: this.contract ? this.contract.id : null, cp: Math.round(CONTRACT_PAY[T.ch] * crewScale(this.humans())), best: T.best, bestName: T.bestName,
+      itch: Math.round(this.itch() * 1000) / 1000, contract: this.contract ? this.contract.id : null, crave: this.crave ? [this.crave.type, Math.ceil(this.crave.t)] : null, cp: Math.round(CONTRACT_PAY[T.ch] * crewScale(this.humans())), best: T.best, bestName: T.bestName,
       price: Object.fromEntries(UPGRADE_IDS.map((k) => [k, this.price(k) === Infinity ? -1 : this.price(k)])), dynPrice: this.dynPrice(),
       hook: this.phase === 'hook' || this.phase === 'finale' ? [Math.round(H.reveal * 100) / 100, H.on ? 1 : 0, Math.round(H.tug * 100) / 100, H.pulls, H.warn > 0 ? 1 : 0, Math.round((H.strain || 0) * 100) / 100] : null,
-      king: this.king ? [Math.max(0, this.king.hp), this.king.max] : null,
+      king: this.king ? [Math.max(0, Math.ceil(this.king.hp)), this.king.max] : null,
     };
   }
   radar(p) {

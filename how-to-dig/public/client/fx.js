@@ -951,7 +951,7 @@ void main(){ float l=.62+.38*dot(normalize(vN),normalize(vec3(.4,.8,-.4)));
         const n = landing.normal || landing.n;
         if (n && n.y !== undefined) tv.set(n.x || 0, n.y, n.z || 0).normalize(); else tv.copy(groundNormal(lx, ly, lz));
         tq.setFromUnitVectors(UP, tv);
-        markUni.uC.value.setHex(toHex(landing.color, 0xffb800));
+        markUni.uC.value.setHex(toHex(landing.color, 0xffb800)); beads.material.color.setHex(landing.hit ? 0x9dff6a : 0xffffff);
         const r = num(landing.r, 1.25);
         markA.position.set(lx + tv.x * 0.15, ly + tv.y * 0.15, lz + tv.z * 0.15); markA.quaternion.copy(tq); markA.scale.set(r, 1, r);
         markB.position.copy(markA.position); markB.quaternion.copy(tq); markB.scale.copy(markA.scale);

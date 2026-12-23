@@ -22,6 +22,8 @@ export function createInput(canvas, opts) {
   const release = () => { if (st.dig) { st.dig = false; cb.up('dig'); } if (st.charge) { st.charge = false; cb.up('charge', true); } };
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  // 触屏笔记本：碰过屏幕之后再用鼠标，切回鼠标操作
+  canvas.addEventListener('pointerdown', (e) => { if (st.touch && e.pointerType === 'mouse') { st.touch = false; st.stick = null; cb.mouseMode?.(); } });
   canvas.addEventListener('mousedown', (e) => {
     if (!st.enabled || st.touch) return;
     e.preventDefault(); canvas.focus();
@@ -48,8 +50,7 @@ export function createInput(canvas, opts) {
       if (p && p.catch) p.catch((err) => { if (err?.name !== 'AbortError' && !/exited/i.test(err?.message || '')) { lockFail = true; cb.lockFail?.(); } });
     } catch { lockFail = true; cb.lockFail?.(); }
   }
-  document.addEventListener('pointerlockerror', () => { if (++st.errs > 1 || !st.everLocked) { lockFail = true; cb.lockFail?.(); } });
-  st.errs = 0;
+  document.addEventListener('pointerlockerror', () => { if (!st.everLocked) { lockFail = true; cb.lockFail?.(); } });   // 锁成功过就不算失败：Chrome 在 Esc 后一秒多内会拒绝重锁
   document.addEventListener('pointerlockchange', () => {
     const was = st.locked; st.locked = document.pointerLockElement === canvas;
     if (st.locked) { st.everLocked = true; lockFail = false; }
@@ -64,7 +65,7 @@ export function createInput(canvas, opts) {
   canvas.addEventListener('touchend', end); canvas.addEventListener('touchcancel', end);
 
   st.update = (dt) => {
-    if (st.edge) st.yaw += st.edge * dt * 2.6;
+    if (st.edge && st.enabled && !st.locked) st.yaw += st.edge * dt * 2.6;
     let x = 0, y = 0;
     if (st.enabled) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) y += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) y -= 1;
@@ -77,7 +78,8 @@ export function createInput(canvas, opts) {
   };
   st.lock = lock;
   st.unlock = () => { if (document.pointerLockElement) document.exitPointerLock(); };
-  st.reset = () => { keys.clear(); release(); st.stick = null; st.jumpTouch = false; };
+  st.reset = () => { keys.clear(); release(); st.stick = null; st.jumpTouch = false; st.edge = 0; lastX = lastY = null; };
+  st.look = look;
   st.lockFailed = () => lockFail;
   return st;
 }

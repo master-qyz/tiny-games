@@ -19,11 +19,19 @@ import { createInput } from './input.js';
 const V3 = THREE.Vector3, H2 = Math.hypot;
 const params = new URLSearchParams(location.search);
 const LAG = +params.get('lag') || 0;
-const store = { get(k, d) { try { const v = localStorage.getItem('htd.' + k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('htd.' + k, JSON.stringify(v)); } catch { /* 隐私模式 */ } }, del(k) { try { localStorage.removeItem('htd.' + k); } catch { /* */ } } };
+const mem = {};          // 浏览器不让存东西时（隐私模式、沙盒网页）先记在内存里，至少回标题不丢进度
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('htd.' + k); if (v) return JSON.parse(v); } catch { /* 读不了或坏了 */ } return k in mem ? JSON.parse(mem[k]) : d; },
+  set(k, v) { mem[k] = JSON.stringify(v); try { localStorage.setItem('htd.' + k, mem[k]); } catch { /* */ } },
+  del(k) { delete mem[k]; try { localStorage.removeItem('htd.' + k); } catch { /* */ } },
+};
 
 // ---------------- 渲染底座 ----------------
 const canvas = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) {
+  document.getElementById('ui').innerHTML = '<p style="margin:32vh 1.5rem 0;text-align:center;font:700 20px/1.6 sans-serif">浏览器没能打开 3D 画面（WebGL）。<br>请开启硬件加速，或者换个浏览器再试。</p>'; throw e;
+}
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
@@ -51,16 +59,17 @@ const input = createInput(canvas, {
   down: (b) => G?.press(b), up: (b, cancel) => G?.unpress(b, cancel), key: (c) => G?.key(c), keyup: () => {},
   unlock: () => { if (G && !G.demo && !G.over && !ui.typing) G.pause(true); },
   lockFail: () => { if (G && !G.lfHint) { G.lfHint = true; ui.toast('这个页面不能锁定鼠标：移动鼠标转视角，贴住屏幕边缘可以一直转', { kind: 'info' }); } },
-  touchMode: () => enableTouch(),
+  touchMode: () => enableTouch(), mouseMode: () => ui.touch(false),
 });
 function enableTouch() {
   input.touch = true;
   ui.touch(true, (name, v) => {
     if (!G || G.demo) return;
     if (name === 'stick') { input.stick = v; return; }
+    if (name === 'look') { input.look(v.dx, v.dy, 0.0062); return; }
     if (name === 'dig') { if (v && !input.dig) { input.dig = true; G.press('dig'); } else if (!v && input.dig) { input.dig = false; G.unpress('dig'); } }
     else if (name === 'fling') { if (v) { input.charge = true; G.press('charge'); } else if (input.charge) { input.charge = false; G.unpress('charge'); } }
-    else if (name === 'jump') { input.jumpTouch = !!v; if (v) input.jumpEdge = true; }
+    else if (name === 'jump') { input.jumpTouch = !!v; if (v) { input.jumpEdge = true; if (G.buried) G.key('Space'); } }
     else if (v) { if (name === 'honk') G.key('KeyQ'); else if (name === 'dynamite') G.key('KeyE'); else if (name === 'codex') G.key('Tab'); else if (name === 'pause') G.pause(true); }
   });
 }
@@ -77,16 +86,18 @@ const ui = createUI({
   onRescue: () => G?.rescue(),
   onResume: () => G?.pause(false),
   onQuit: () => { toTitle(); },
+  onCodexClose: () => { if (G) G.cx = false; },
   onHat: (hat) => { profile.hat = hat; store.set('profile', profile); G?.preview?.setHat(hat); G?.net.send({ t: 'hat', id: hat }); },
   onProfile: (p) => { saveProfile(p); G?.preview?.setColor(profile.color); },
   onSettings: (s) => {
     Object.assign(settings, s); audio.setVolume({ master: s.master, music: s.music, sfx: s.sfx });
     input.sens = s.sens; input.invert = !!s.invert;
-    if (s.quality !== quality) { quality = s.quality; env.setQuality(quality); resize(); }
+    if (s.quality !== quality) { quality = s.quality; applyQuality(); }
   },
 });
 if (ui.settings) { Object.assign(settings, ui.settings); audio.setVolume(settings); input.sens = settings.sens; input.invert = settings.invert; quality = settings.quality; }
-env.setQuality(quality); resize();
+applyQuality();
+function applyQuality() { env.setQuality(quality); G?.tv?.setLow(quality === 'low'); resize(); }
 function saveProfile(p) { for (const k of ['name', 'color', 'hat']) if (p && p[k] !== undefined) profile[k] = p[k]; profile.name = String(profile.name || '挖掘机').slice(0, 12); store.set('profile', profile); }
 function unlockAudio() { audio.unlock(); }
 addEventListener('pointerdown', unlockAudio, { once: true });
@@ -139,7 +150,7 @@ class Game {
   }
   netState(s, why) {
     if (s === 'retry') ui.setMode('connecting', this.id ? '网络断了一下，正在重新接上……' : '正在连接……');
-    else if (s === 'ok') { if (!this.demo) ui.setMode('play'); }
+    else if (s === 'ok') { if (!this.demo && !this.paused) ui.setMode('play'); }
     else if (s === 'err') { toTitle(); ui.toast(why || '连接失败', { kind: 'bad' }); }
   }
 
@@ -157,10 +168,10 @@ class Game {
   }
   init(m) {
     if (this.tv) this.clearWorld();
-    this.id = m.you; this.epoch = m.e; this.room = m.room || null; this.ready = false; this.off = null;
+    this.id = m.you; this.epoch = m.e; this.room = m.room || null; this.ready = false; this.off = null; this.charging = false; this.charge = 0; this.wr = 0; this.buried = this.flat = false;
     this.t = new Terrain(m.seed);
     if (m.seed2 || m.hub.k) { this.t.setBase(m.seed2, m.hub); this.t.reset(); }
-    this.tv = new TerrainView(scene, this.t);
+    this.tv = new TerrainView(scene, this.t); this.tv.setLow(quality === 'low');
     this.tv.onTree = (q) => { fx.dust(q.x, q.y + 0.5, q.z, 8); audio.play('land', q, { gain: 0.6, rate: 1.3 }); };
     env.setTerrain?.(this.t); fx.setGround?.((x, z) => this.t.height(x, z));
     const g = this.group;
@@ -183,6 +194,7 @@ class Game {
   begin() {
     if (this.demo) return;
     env.revealWhale(!!this.team.skin); env.sky(this.sky);
+    if (this.paused) { this.pause(true); return; }   // 暂停时断线重连：继续停在暂停菜单
     ui.setMode('play'); input.enabled = true;
     const c = this.team.ch, sv = this.team.earned > 0;
     setTimeout(() => { if (G !== this) return; ui.banner(CHAPTERS[c].title, sv ? '继续开工' : '挖宝 → 修路 → 滚进蛤总嘴里', { ms: 3200, tone: 'chapter' }); audio.play('chapter'); }, 900);
@@ -212,7 +224,7 @@ class Game {
     for (const id of p.carry || []) q.carry.push(id);
     return q;
   }
-  dropPlayer(id) { const q = this.pl.get(id); if (!q) return; this.group.remove(q.v.group); q.v.dispose?.(); ui.floatLabel('n' + id, null); ui.floatLabel('c' + id, null); fx.rope('r' + id, null); audio.engine(id, null); this.pl.delete(id); }
+  dropPlayer(id) { const q = this.pl.get(id); if (!q) return; this.group.remove(q.v.group); q.v.dispose?.(); ui.floatLabel('n' + id, null); ui.floatLabel('c' + id, null); fx.rope('r' + id, null); audio.engine(id, null); this.pl.delete(id); for (const p of this.pl.values()) { if (p.holds === id) p.holds = 0; if (p.held === id) p.held = 0; } }
   addItem(a, quiet) {
     const [id, type, s, sh, x, y, z, st, by] = a; if (this.it.has(id)) return;
     const def = defOf(type);
@@ -234,6 +246,7 @@ class Game {
       const p = this.pl.get(a[0]); if (!p) continue;
       p.buf.push(t, [a[1] / 100, a[2] / 100, a[3] / 100, a[4] / 100, a[5] / 100, a[6] / 100, a[7] / 100, a[8] / 100, H2(a[12], a[14]) / 100]);
       p.f = a[9]; p.charge = a[10] / 100; p.soil = a[11] / 100;
+      if (p.id === this.id) { this.buried = !!(p.f & F.BURIED); this.flat = !!(p.f & F.FLAT); }   // 以服务器为准，免得漏了事件永远动不了
     }
     for (let i = 0; i < m.I.length; i += 5) { const o = this.it.get(m.I[i]); if (o) { o.buf.push(t, [m.I[i + 1] / 100, m.I[i + 2] / 100, m.I[i + 3] / 100]); o.m = m.I[i + 4] / 10; o.mT = now; } }
     if (m.M) {
@@ -263,6 +276,7 @@ class Game {
   onMe(m) { this.my = m; if (m.wr === 0) this.wr = 0; }
 
   impulse(m) {
+    const mp = this.pl.get(this.id); if (mp?.held) { const h = this.pl.get(mp.held); if (h) h.holds = 0; mp.held = 0; }   // 收到冲量就说明已经脱手，不等 ungrab
     const a = this.me; this.epoch = m.e; a.vx = m.vx; a.vy = m.vy; a.vz = m.vz; a.ground = false; a.claw = 0; a.jcd = 0.2;
     if (m.stun) a.stun = m.stun;
     const d = Math.hypot(m.x - a.x, m.y - a.y, m.z - a.z);
@@ -311,16 +325,16 @@ class Game {
       case 'flew': { const P = this.pos(d.id); if (P) this.pop({ x: P.x, y: P.y + 2, z: P.z }, `飞了 ${d.d} 米`); if (mine) audio.play('coin'); break; }
       case 'stun': { const p = this.pl.get(d.id); if (p) p.dizzy = 1; if (d.id === this.id) this.me.stun = d.t; break; }
       case 'honk': { const p = this.pl.get(d.id); if (!p) break; p.honkT = 1; audio.play('honk', { x: p.x, y: p.y + 2, z: p.z }, { rate: p.bot ? 1.5 : 0.8 + (d.id % 5) * 0.12 }); break; }
-      case 'chat': { const p = this.pl.get(d.id); if (!p) break; p.chat = d.s; p.chatT = 3 + d.s.length * 0.08; audio.play('chat', this.pos(d.id), { gain: 0.6 }); if (!p.bot && this.pl.size > 2) ui.feed(`${p.name}：${d.s}`); break; }
+      case 'chat': { const p = this.pl.get(d.id); if (!p) break; p.chat = d.s; p.chatT = 3 + d.s.length * 0.08; audio.play('chat', this.pos(d.id), { gain: 0.6 }); if (!p.bot && !this.solo) ui.feed(`${p.name}：${d.s}`); break; }
       case 'hat': case 'gacha': { const p = this.pl.get(d.id); if (!p) break; p.hat = d.hat; p.v.setHat(d.hat); if (n === 'gacha') { const P = this.pos(d.id); fx.confetti(P.x, P.y + 2, P.z, 60); audio.play('gacha', P); ui.feed(`${p.name} 扭到了「${HATS[d.hat].name}」`); if (d.id === this.id) { profile.hat = d.hat; store.set('profile', profile); const s = ownedHats(); s.add(d.hat); store.set('hats', [...s]); ui.toast(`新帽子：${HATS[d.hat].name}`, { kind: 'good' }); } } break; }
-      case 'buy': { audio.play('buy'); const nm = UPGRADES[d.id]?.name || '炸药'; ui.toast(`${this.nameOf(d.by)} 买了${nm}${d.lv ? ` ${'★'.repeat(d.lv)}` : ''}  -¥${d.cost}`, { kind: 'good', icon: d.id }); const s = this.hub.shop; fx.confetti(s.x, this.hub.y + 3, s.z, 40); this.mark('buy'); if (d.id === 'drill' && d.lv === 1) this.talk('drill1', ['好钻头。黏土层在三米往下，橙色的那层，里面的东西贵得多。']); if (d.id === 'drill' && d.lv === 2) this.talk('drill2', ['连石头都能挖了？那下面……咳，没什么。你挖你的。']); break; }
+      case 'buy': { audio.play('buy'); const nm = UPGRADES[d.id]?.name || '炸药'; ui.toast(`${this.nameOf(d.by)} 买了${nm}${d.lv ? ` ${'★'.repeat(d.lv)}` : ''}  -¥${d.cost}`, { kind: 'good', icon: d.id }); const s = this.hub.shop; fx.confetti(s.x, this.hub.y + 3, s.z, 40); this.mark('buy'); if (d.id === 'drill' && d.lv === 1) this.talk('drill1', this.team.ch < 2 ? [`好钻头。先凑够 ¥${this.team.gate}，底下那层橙色的就有好货了。`] : ['好钻头。黏土层在三米往下，橙色的那层，里面的东西贵得多。']); if (d.id === 'drill' && d.lv === 2) this.talk('drill2', ['连石头都能挖了？那下面……咳，没什么。你挖你的。']); break; }
       case 'deny': audio.play('deny'); ui.toast(d.why, { kind: 'bad' }); break;
       case 'bury': { const p = this.pl.get(d.id); if (!p) break; const P = this.pos(d.id); fx.dirt(P.x, P.y, P.z, 0x8a5a34, 30, 1); audio.play('bury', P); if (d.by) ui.feed(d.by === d.id ? `${p.name} 把自己埋了` : `${this.nameOf(d.by)} 活埋了 ${p.name}`); if (d.id === this.id) { ui.toast('你被埋了！狂按空格钻出来', { kind: 'bad' }); this.buried = true; } break; }
       case 'unbury': if (d.id === this.id) this.buried = false; { const P = this.pos(d.id); if (P) fx.dirt(P.x, P.y, P.z, 0x8a5a34, 24, 1.4); } break;
       case 'flat': { const p = this.pl.get(d.id), P = this.pos(d.id); if (!p) break; fx.dust(P.x, P.y - 1, P.z, 24); audio.play('splat', P, { rate: 0.7 }); this.shakeAt(P, 0.8); ui.feed(`${p.name} 被大金球压成了饼`); if (d.id === this.id) this.flat = true; break; }
       case 'unflat': if (d.id === this.id) this.flat = false; { const p = this.pl.get(d.id); if (p) { p.squash = 1; audio.play('boing', this.pos(d.id)); } } break;
       case 'splat': { const x = d.x / 100, y = d.y / 100, z = d.z / 100; fx.dirt(x, y, z, 0x8a5a34, 36, 1.4); fx.dust(x, y, z, 14); audio.play('bury', { x, y, z }, { rate: 1.2 }); break; }
-      case 'hard': if (d.id === this.id || this.near(d.x / 100, d.z / 100, 30)) { const x = d.x / 100, z = d.z / 100, y = this.t.height(x, z); fx.sparks(x, y + 0.3, z, 10); audio.play('clang', { x, y, z }); if (d.id === this.id) { this.hardN = (this.hardN || 0) + 1; if (this.hardN === 4) ui.toast(d.m === 1 ? '黏土太硬了：去商店升级钻头（要第二章的钱）' : '石头太硬了：钻头要再升一级', { kind: 'info', icon: 'drill' }); } } break;
+      case 'hard': if (d.id === this.id || this.near(d.x / 100, d.z / 100, 30)) { const x = d.x / 100, z = d.z / 100, y = this.t.height(x, z); fx.sparks(x, y + 0.3, z, 10); audio.play('clang', { x, y, z }); if (d.id === this.id) { this.hardN = (this.hardN || 0) + 1; if (this.hardN === 4) ui.toast(d.m === 1 ? `黏土太硬了：去商店升级钻头（¥${this.team.price.drill}）` : '石头太硬了：钻头要再升一级', { kind: 'info', icon: 'drill' }); } } break;
       case 'tickle': { const x = d.x / 100, z = d.z / 100; this.tv.tickle(x, z); audio.play('giggle', { x, y: this.t.height(x, z), z }); fx.hearts(x, this.t.height(x, z) + 1, z, 5); this.shakeAt({ x, y: 0, z }, 0.35); this.gig = 1; break; }
       case 'reveal': this.onReveal(d); break;
       case 'thud': { const p = this.pl.get(d.id); if (p) { p.squash = -1; audio.play('land', this.pos(d.id)); fx.dust(p.x, p.y + 0.2, p.z, 10); } break; }
@@ -334,6 +348,7 @@ class Game {
       case 'steal': { const o = this.it.get(d.id); if (o) { o.st = 'stolen'; o.by = d.m; } break; }
       case 'stolen': ui.feed(`地鼠偷走了${ITEMS[d.type]?.name || '货'}`); audio.play('deny'); break;
       case 'molehit': { const o = this.mo.get(d.id); if (!o) break; o.hit = 1; const y = this.t.height(o.s[0], o.s[1]) + (o.king ? 3 : 1); fx.stars(o.s[0], y, o.s[1], 14); audio.play('mole_hit', { x: o.s[0], y, z: o.s[1] }, { rate: o.king ? 0.7 : 1 }); this.shakeAt({ x: o.s[0], y, z: o.s[1] }, 0.4); break; }
+      case 'crave': { const it = ITEMS[d.type]; audio.play('ribbit'); this.gulpT = 0.3; if (this.said.crave) ui.toast(`蛤总嘴馋：想吃${it.name}，双倍价！`, { kind: 'good', icon: d.type }); else this.talk('crave', [`呱……突然好想吃${it.name}。一分钟内送来，我出双倍价！`]); break; }
       case 'king': audio.play('king_roar'); ui.banner('地鼠王', '冒头时砸它！重货、炸药、队友，都是弹药', { ms: 4200, tone: 'bad' }); fx.shake(0.8); break;
       case 'kingwarn': { const x = d.x / 100, z = d.z / 100, y = this.t.height(x, z); fx.ring(x, y + 0.2, z, 0xff4b2b, 3.6); fx.dirt(x, y, z, 0x8a5a34, 20, 0.8); audio.play('mole', { x, y, z }, { rate: 0.6 }); break; }
       case 'kingup': { const x = d.x / 100, z = d.z / 100, y = this.t.height(x, z); fx.dirt(x, y, z, 0x8a5a34, 60, 2); fx.ring(x, y, z, 0xffc26b, 6); audio.play('king_roar', { x, y, z }); this.shakeAt({ x, y, z }, 1); break; }
@@ -374,8 +389,9 @@ class Game {
     const c = this.codex[d.type] || (this.codex[d.type] = { n: 0, kg: 0, m: 0 });
     if (def && d.type !== 'gold') { c.n++; if (d.kg > c.kg) c.kg = d.kg; if (d.mult > c.m) c.m = d.mult; store.set('codex', this.codex); }
     const kn = d.s >= 1.45 ? '巨型' : ''; 
-    ui.sale({ name: `${d.sh ? '闪光' : ''}${kn}${def?.name || ''} ${d.kg}kg`, base: d.base, mult: d.mult, total: d.total, tags: d.tags, by: who ? who.name : '', engineers: d.eng.filter((e) => e.amt > 0).map((e) => ({ name: `${e.name}的路`, amt: e.amt })), shiny: !!d.sh, fever: !!d.fever, mine });
-    this.mark('sold');
+    ui.sale({ name: `${d.sh ? '闪光' : ''}${kn}${def?.name || ''} ${d.kg}kg`, base: d.base, mult: d.mult, total: d.total, tags: d.tags, by: who ? who.name : this.team.phase === 'fever' ? '鲸喷' : '滑道', engineers: d.eng.filter((e) => e.amt > 0).map((e) => ({ name: `${e.name}的路`, amt: e.amt })), shiny: !!d.sh, fever: !!d.fever, mine, small: !!d.app });
+    if (d.chain >= 3) { ui.feed(`连锁 ${d.chain} 件！`); audio.play('mult', null, { rate: 1 + d.chain * 0.12 }); }
+    if (mine) this.mark('sold');
     if (mine && this.stats.sold === 1) this.talk('first', [d.mult > 1.3 ? '呱！好手艺。花样越多，我给的倍率越高。' : '呱！收下了。扔得远、滚得久、有人接力，倍率更高。']);
   }
   onReveal(d) {
@@ -400,7 +416,7 @@ class Game {
   report(d) {
     const T = this.team, left = Math.max(0, T.gate - T.earned);
     ui.report({ shift: d.shift, rows: d.rows.map((r) => ({ ...r, dug: r.dug })), next: T.gate ? (left > 0 ? `距离下一章还差 ¥${left}` : '下一章就要开始了') : '无尽模式：打破最贵一单' });
-    ui.toast('地形被抖平了，蛤总也搬了家：新的班次，新的路', { kind: 'info' });
+    ui.toast('地形被抖平了，蛤总也搬了家：新的班次，新的路', { kind: 'info' }); this.movedT = 12;
   }
 
   // ======== 操作 ========
@@ -417,7 +433,7 @@ class Game {
       this.charging = false; const c = this.charge; this.charge = 0; if (cancel || !this.canAct()) return;
       const me = this.pl.get(this.id), d = flingDir(input.yaw, input.pitch); this.net.send({ t: 'fling', c, d }); this.mark('fling'); this.kickCam(0.2 + c * 0.4);
       if (!me.carry.length && !me.holds && this.my.soil > 0.2 && input.pitch < BLAST_PITCH && c > 0.4) { // 土火箭跳
-        this.me.vy = Math.max(this.me.vy, 0) + 9 + 9 * c; this.me.vx -= d[0] * 6; this.me.vz -= d[2] * 6; this.me.ground = false; fx.dirt(this.me.x, this.me.y, this.me.z, 0x9a6a3c, 50, 2.2); fx.shake(0.5); audio.play('boom', this.me, { gain: 0.4, rate: 1.6 }); this.my.soil = 0;
+        this.me.vy = Math.max(this.me.vy, 0) + 9 + 9 * c; this.me.vx -= d[0] * 6; this.me.vz -= d[2] * 6; this.me.ground = false; this.mark('rocket'); fx.dirt(this.me.x, this.me.y, this.me.z, 0x9a6a3c, 50, 2.2); fx.shake(0.5); audio.play('boom', this.me, { gain: 0.4, rate: 1.6 }); this.my.soil = 0;
       }
     }
   }
@@ -542,6 +558,7 @@ class Game {
       }
       const f = mine ? (p.f & ~(F.DIG | F.CHARGE | F.GROUND | F.FLOAT | F.CLAW)) | (p.localF || 0) : p.f;
       const G3 = p.v.group;
+      if (p.bot && !this.demo) { const L = this.look, C = camera.position, ax = L.x - C.x, ay = L.y + 1.5 - C.y, az = L.z - C.z, l = Math.hypot(ax, ay, az) || 1, bx = p.x - C.x, by = p.y + 1.6 - C.y, bz = p.z - C.z, k = (bx * ax + by * ay + bz * az) / l, off = Math.hypot(bx - ax / l * k, by - ay / l * k, bz - az / l * k); G3.visible = !(k < l - 2.2 && k > -2 && off < 2.4) || !!p.holds || !!holder; }   // 小铲挡在镜头前就先隐身
       if (holder) { holder.v.bucketAnchor.getWorldPosition(_v); G3.position.set(_v.x, _v.y - 0.35, _v.z); G3.rotation.set(Math.sin(this.time * 9) * 0.25, G3.rotation.y + dt * 1.2, Math.cos(this.time * 7) * 0.3); if (!mine) { p.x = _v.x; p.y = _v.y - 0.35; p.z = _v.z; } }
       else { G3.position.set(p.x, f & F.BURIED ? this.t.height(p.x, p.z) : p.y, p.z); G3.rotation.set(0, 0, 0); }
       // 地面法线 → 车身倾斜
@@ -649,7 +666,7 @@ class Game {
     const lag = 1 - Math.exp(-dt * (this.camLag > 0 ? 6 : 22)); this.camLag = Math.max(0, (this.camLag || 0) - dt);
     this.look.x += (g.x - this.look.x) * lag; this.look.y += (g.y - this.look.y) * (1 - Math.exp(-dt * 12)); this.look.z += (g.z - this.look.z) * lag;
     if (H2(g.x - this.look.x, g.z - this.look.z) > 25) { this.look.x = g.x; this.look.y = g.y; this.look.z = g.z; }
-    const px = this.look.x - c * 0.9, py = this.look.y + 3.7, pz = this.look.z + s * 0.9;
+    const so = 0.9 + this.charge * 1.8, px = this.look.x - c * so, py = this.look.y + 3.7, pz = this.look.z + s * so;   // 蓄力时往旁边让，别让铲斗挡住蛤总
     let want = 10.5 + clamp(mp.sp - 9, 0, 12) * 0.22 + (mp.held ? 4 : 0) + (this.me.y - T.height(this.me.x, this.me.z) > 6 ? 5 : 0) - this.charge * 1.6; if (innerWidth < innerHeight) want *= 1.25;
     // 地形遮挡：缩短并抬高
     let d = want; for (let q = 1.5; q <= want; q += 0.5) if (py - sp * q < T.height(px - s * cp * q, pz - c * cp * q) + 0.55) { d = Math.max(2.2, q - 0.5); break; }
@@ -683,7 +700,7 @@ class Game {
     if (this.charging) {
       const b = this.b, y = Math.max(b.y + 0.5, this.t.height(b.x, b.z) + 0.9), d = flingDir(input.yaw, input.pitch), arm = T.up.arm; let v = 0, grav = 1;
       if (mp.holds) { v = this.charge < TAP ? 0 : PLAYER_V * (0.4 + 0.6 * this.charge) * STATS.arm[arm]; } else if (mp.carry.length) { const o = this.it.get(mp.carry[0]); if (o) { v = this.charge < TAP ? 0 : flingSpeed(o.def.w, this.charge, arm); grav = o.def.grav || 1; } } else if (this.my.soil > 0.05 && this.charge >= 0.3 && input.pitch > BLAST_PITCH) v = CLOD_V * STATS.arm[arm] * (0.3 + 0.7 * this.charge);
-      if (v) { pts = arcPoints(this.t, b.x, y, b.z, d[0] * v, d[1] * v, d[2] * v, grav, this._arc || (this._arc = [])); const e = pts[pts.length - 1]; land = { x: e[0], y: e[1], z: e[2], hit: H2(e[0] - this.hub.x, e[2] - this.hub.z) < K.DISH_R }; }
+      if (v) { pts = arcPoints(this.t, b.x, y, b.z, d[0] * v, d[1] * v, d[2] * v, grav, this._arc || (this._arc = [])); const e = pts[pts.length - 1]; const hit = H2(e[0] - this.hub.x, e[2] - this.hub.z) < K.DISH_R; land = { x: e[0], y: e[1], z: e[2], hit, color: hit ? 0x3ccf6d : 0xffb800 }; }
     }
     fx.arc(pts, land);
   }
@@ -692,15 +709,15 @@ class Game {
 
   hud(dt) {
     // 雷达
-    const me = this.me, T = this.team, mp = this.pl.get(this.id); let r = this.my.radar, lab = null;
+    const me = this.me, T = this.team, mp = this.pl.get(this.id); let r = this.my.radar, lab = null; const far = H2(this.hub.x - me.x, this.hub.z - me.z);
     if (T.phase === 'hook') { r = [this.t.hook.x, this.t.hook.z, 3, 0]; lab = '鱼钩'; }
     else if (T.phase === 'boss') { r = null; for (const o of this.mo.values()) if (o.king) { r = [o.s[0], o.s[1], 2, 0]; lab = '地鼠王'; } }
+    else if (mp.carry.length && far > 16 && !(r && r[3] && this.my.slots < this.my.max)) { r = [this.hub.x, this.hub.z, 1, 0]; lab = FROG; }   // 有货：指回蛤总（脚下就有矿时先让人装满）
+    else if (this.movedT > 0) { this.movedT -= dt; r = [this.hub.x, this.hub.z, 1, 0]; lab = '蛤总搬到这儿了'; }
     if (r && !this.cine) {
       const dx = r[0] - me.x, dz = r[1] - me.z, d = H2(dx, dz); ui.setRadar({ dist: d, ang: -angDiff(input.yaw, Math.atan2(dx, dz)), tier: r[2], label: lab || (r[3] && d < 3 ? '就在脚下！' : K.TIER_NAME[r[2]]) });
       this.bpT = (this.bpT || 0) - dt; if (this.bpT < 0 && d < 24) { this.bpT = clamp(d / 16, 0.12, 1.5); if (!lab && !mp.carry.length && !this.charging) audio.play('beep', null, { gain: 0.25 + 0.3 * (1 - d / 24), rate: 1.5 - d / 40 }); }
     } else ui.setRadar(null);
-    // 目标标记：手里有货时指向蛤总
-    const far = H2(this.hub.x - me.x, this.hub.z - me.z); if (mp.carry.length && far > 16) { const S = this.screen(this.hub.x, this.hub.y + 7, this.hub.z); if (S) ui.floatLabel('hub', S.x, S.y, `蛤总 ${far | 0}米`, 'marker'); else ui.floatLabel('hub', null); } else ui.floatLabel('hub', null);
     if ((this.hudT -= dt) > 0) return; this.hudT = 0.1;
     if (this.solo && this.time - (this.svT || 0) > 8) { this.svT = this.time; this.saveGame(); }
     const near = !mp.held && H2(me.x - this.hub.shop.x, me.z - this.hub.shop.z) < this.hub.shop.r + 0.8;
@@ -714,7 +731,7 @@ class Game {
     if (T.phase === 'finale') { goal = '……它不疼了'; gate = 0; }
     if (T.ch === 5) { goal = `最贵一单 ¥${T.best.toLocaleString()}${T.bestName ? `（${T.bestName}）` : ''}`; gate = 0; }
     const phase = T.phase === 'dig' && T.ch === 5 ? 'sky' : T.phase;
-    ui.setHud({ money: T.money, earned, gate, chapterTitle: ch.title, goal, contract: T.contract ? { text: CONTRACTS[T.contract].text, pay: T.cp } : null, itch: this.itch, phase, phaseTime: this.phaseLeft, tips: this.my.tips, dynamite: this.my.dyn, upgrades: T.up, soil: mp.carry.length ? 0 : this.my.soil, slots: { used: this.my.slots, max: this.my.max }, carry: mp.carry.map((id) => this.it.get(id)).filter(Boolean).map((o) => ({ name: (o.sh ? '闪光' : '') + o.def.name, value: itemValue(o.type, o.s) * (o.sh ? 3 : 1), weight: WEIGHT[o.def.w].name })), held: !!mp.held, wriggle: this.wr || 0, buried: !!this.buried });
+    ui.setHud({ money: T.money, earned, gate, chapterTitle: ch.title, goal, contract: T.contract ? { text: CONTRACTS[T.contract].text, pay: T.cp } : null, crave: T.crave ? { type: T.crave[0], text: `蛤总想吃${ITEMS[T.crave[0]].name}`, prog: T.crave[1] / K.CRAVE.t, mult: K.CRAVE.mult } : null, itch: this.itch, phase, phaseTime: this.phaseLeft, tips: this.my.tips, dynamite: this.my.dyn, upgrades: T.up, soil: mp.carry.length ? 0 : this.my.soil, slots: { used: this.my.slots, max: this.my.max }, carry: mp.carry.map((id) => this.it.get(id)).filter(Boolean).map((o) => ({ name: (o.sh ? '闪光' : '') + o.def.name, value: itemValue(o.type, o.s) * (o.sh ? 3 : 1), weight: WEIGHT[o.def.w].name })), held: !!mp.held, wriggle: this.wr || 0, buried: !!this.buried });
     this.hintTick(mp, near);
   }
 
@@ -722,7 +739,12 @@ class Game {
   hintTick(mp, near) {
     const n = (k) => this.hints[k] || 0, me = this.me; let h = null; const T = this.team;
     const o = mp.carry.length ? this.it.get(mp.carry[0]) : null, far = H2(this.hub.x - me.x, this.hub.z - me.z);
-    let near0 = null, nd = 32; if (n('scoop') < 1) for (const q of this.it.values()) if (q.st === 'loose' && ITEMS[q.type] && WEIGHT[q.def.w].size < 3) { const d = H2(q.p[0] - me.x, q.p[2] - me.z); if (d < nd) { nd = d; near0 = q; } }
+    let near0 = null;
+    if (n('scoop') < 1) { // 盯住一个目标不换；开场优先小黄鸭，别让新手去追萝卜精
+      const okI = (q) => q && q.st === 'loose' && H2(q.p[0] - me.x, q.p[2] - me.z) < 32; near0 = this.it.get(this.h0); let nd = 1e9;
+      if (!okI(near0)) { near0 = null; for (const q of this.it.values()) if (okI(q) && ITEMS[q.type] && !q.def.critter && WEIGHT[q.def.w].size < 3) { const d = H2(q.p[0] - me.x, q.p[2] - me.z) - (q.type === 'duck' ? 40 : 0); if (d < nd) { nd = d; near0 = q; } } this.h0 = near0?.id; }
+    }
+    const hs = this.hs || (this.hs = {}), fresh = (k, s) => (hs[k] || 0) < s;   // 一条提示挂太久就让位给后面的
     if (this.time < 3 || this.cine) h = null;
     else if (mp.held) h = ['held', '连按喇叭挣脱', ['Q']];
     else if (this.buried) h = ['bur', '狂按空格钻出来', ['Space']];
@@ -730,12 +752,15 @@ class Game {
     else if (T.phase !== 'dig' && T.phase !== 'fever') h = null;
     else if (n('scoop') < 1) h = this.hi?.k === 'i' ? ['s1', '按住左键：铲起来', ['LMB']] : near0 ? ['s0' + near0.type, `开到${near0.def.name}旁边，用准星对准它`, ['W', 'A', 'S', 'D']] : ['s2', '跟着指针走到冒泡的地方，按住左键往下挖', ['LMB']];
     else if (o && n('fling') < 2) h = o.def.w === 'H' ? ['f2', '太重了扔不远：放进滑道里让它滚，或者运到凹盘边倒进去', ['RMB']] : far > 24 ? ['f0', '开近一点，对着蛤总', ['W']] : ['f1', '按住右键蓄力，松开抛出去；抬高镜头扔得更高', ['RMB']];
-    else if (!o && n('sold') > 0 && n('trench') < 2) h = ['t1', '按住左键往前开 = 挖滑道。重货会自己沿着滑道滚', ['LMB', 'W']];
-    else if (!o && n('trench') >= 2 && n('wedge') < 1) h = this.my.sm ? ['w2', '一斗土轻点右键 = 铺一块飞坡', ['RMB']] : this.stats.trench > 1 ? ['w1', '停下来按住左键：装一斗土', ['LMB']] : null;
-    else if (T.ch === 1 && n('buy') < 1 && T.money >= T.price.bucket) h = near ? ['b2', '按数字键买升级', ['1']] : ['b1', '钱够了！开到黄黑圈里买大铲斗', ['W']];
+    else if (!o && n('sold') > 0 && n('trench') < 2 && fresh('t1', 25)) h = ['t1', '按住左键往前开 = 挖滑道。重货会自己沿着滑道滚', ['LMB', 'W']];
+    else if (T.up.bucket < 1 && n('buy') < 1 && T.money >= T.price.bucket && fresh('b1', 30)) h = near ? ['b2', input.touch ? '点卡片买升级' : '按数字键买升级', input.touch ? [] : ['1']] : ['b1', '钱够了！开到商店的黄黑圈里买大铲斗', ['W']];
+    else if (T.ch === 2 && T.up.drill < 1 && T.money >= T.price.drill && fresh('b3', 30)) h = near ? ['b4', '买钻头，才挖得动下面的黏土层', input.touch ? [] : ['2']] : ['b3', '去商店升级钻头：黏土层的货贵得多', ['W']];
+    else if (!o && n('trench') >= 2 && n('wedge') < 1 && (this.my.sm || this.stats.trench > 1) && fresh('w1', 25)) h = this.my.sm ? ['w2', '一斗土轻点右键 = 铺一块飞坡', ['RMB']] : ['w1', '停下来按住左键：装一斗土', ['LMB']];
     else if (n('honk') < 1 && this.stats.sold > 2 && this.solo) h = ['q1', '按喇叭叫小铲过来；再按一次，它会把你扔出去', ['Q']];
     else if (this.my.dyn > 0 && n('dyn') < 1 && this.stats.sold > 4) h = ['e1', '扔炸药：一次炸开一个大坑', ['E']];
+    else if (!o && this.my.sm && n('rocket') < 1 && this.stats.sold > 6 && fresh('rk', 20)) h = ['rk', '低头看脚下，蓄满右键把土喷出去 = 土火箭', ['RMB']];
     if (me.claw > 0.8) h = ['cl', '扒住了！继续踩油门就能爬上去', ['W']];
+    if (h) { const k = h[0] === 'w2' ? 'w1' : h[0]; hs[k] = (hs[k] || 0) + 0.1; }
     ui.hint(h ? h[0] : null, h?.[1], h?.[2]);
   }
   saveGame() { if (!this.solo || !this.ready || this.demo) return; store.set('save', { ...this.net.save(), at: Date.now() }); }
@@ -774,7 +799,7 @@ function start(opt) {
   G = new Game({ solo: opt.solo, save, hello: opt.hello });
 }
 function toTitle() {
-  G?.dispose(); input.enabled = false; input.unlock(); env.sky(0); env.revealWhale(false); env.setMood('day'); history.replaceState(null, '', location.pathname);
+  G?.dispose(); input.enabled = false; input.unlock(); input.reset(); env.sky(0); env.revealWhale(false); env.setMood('day'); history.replaceState(null, '', location.pathname);
   G = new Game({ demo: true, seed: 20240817 }); title();
 }
 function title() {
@@ -797,7 +822,7 @@ function loop(now) {
   G.frame(dt); renderer.render(scene, camera);
   // 太卡就自动降画质
   frames++; if (dt > 0.045) slowT += dt; else slowT = Math.max(0, slowT - dt * 0.5);
-  if (slowT > 5 && !params.has('q')) { slowT = -20; if (quality !== 'low') { quality = quality === 'high' ? 'mid' : 'low'; env.setQuality(quality); resize(); } }
+  if (slowT > 5 && !params.has('q')) { slowT = -20; if (quality !== 'low') { quality = quality === 'high' ? 'mid' : 'low'; applyQuality(); ui.setQuality?.(quality); } }
 }
 requestAnimationFrame(loop);
 addEventListener('pagehide', () => G?.saveGame());

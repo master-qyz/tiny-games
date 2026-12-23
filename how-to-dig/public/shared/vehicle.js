@@ -92,10 +92,10 @@ export function stepVehicle(v, inp, dt, terrain, others) {
   }
   v.x = nx; v.z = nz;
   // 爬墙计时：油门踩着却几乎没动
-  if (ml > 0.4 && can && (v.ground || v.claw > 0.8)) {
+  if (ml > 0.4 && can) {
     const moved = ((v.x - px) * mx + (v.z - pz) * mz) / dt;
     if ((blocked || slope > 0.85) && moved < 1.6) v.claw = Math.min(1.6, v.claw + dt);
-    else if (slope < 0.7) v.claw = Math.max(0, v.claw - dt * 2.5);
+    else if (v.ground && slope < 0.7) v.claw = Math.max(0, v.claw - dt * 2.5);
   } else v.claw = Math.max(0, v.claw - dt * 4);
 
   // 互相顶开；踩在别人头上

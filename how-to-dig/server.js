@@ -13,7 +13,7 @@ import { TICK, MAX_PLAYERS } from './public/shared/constants.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json' };
 const CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const EMPTY_TTL = 10 * 60e3, MAX_ROOMS = 200, KEEP_SLOT = 60e3;
+const EMPTY_TTL = 10 * 60e3, MAX_ROOMS = 200, KEEP_SLOT = 60e3, MAX_SAVES = 500;
 
 const http = createServer(async (req, res) => {
   try {
@@ -30,12 +30,12 @@ const http = createServer(async (req, res) => {
   } catch { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('404'); }
 });
 
-const rooms = new Map();
+const rooms = new Map(), saves = new Map();   // saves：房间空太久收工后留下的进度，凭房间号可以接着玩（服务器重启就没了）
 
 class Room {
-  constructor(code) {
+  constructor(code, save) {
     this.code = code; this.conns = new Map(); this.nextId = 1; this.emptyAt = Date.now(); this.away = new Map();
-    this.world = new World({ onSend: (pid, msg) => this.out(pid, msg) });
+    this.world = new World({ save, onSend: (pid, msg) => this.out(pid, msg) });
     this.last = performance.now(); this.acc = 0; this.over = 0;
   }
   out(pid, msg) {
@@ -51,11 +51,13 @@ class Room {
   }
   join(ws, hello) {
     let id = 0;
+    // 换网、刷新时旧连接可能还没断：同一个令牌再来，就顶掉旧的那条，而不是多出一台车
+    if (hello.token) for (const o of this.conns.values()) if (o.token === hello.token) { this.leave(o); this.fail(o, '你在另一个窗口里上线了'); break; }
     const old = hello.token && this.away.get(hello.token);
     if (old) { id = old.id; this.away.delete(hello.token); }
     else { if (this.world.humansN() >= MAX_PLAYERS) return this.fail(ws, '房间满了（最多 8 台）'); id = this.nextId++; if (id >= BOT_ID) return this.fail(ws, '房间太老了，开个新的吧'); }
     ws.pid = id; ws.room = this; ws.token = old ? hello.token : randomUUID();
-    if (!this.world.players.has(id)) this.world.addPlayer(id, hello);
+    if (!this.world.players.has(id)) this.world.addPlayer(id, { name: hello.name, color: hello.color, hat: hello.hat });   // 只收外观，别的不信
     else { const p = this.world.players.get(id); p.epoch++; p.away = false; p.seen = this.world.time; }
     this.conns.set(id, ws);
     this.syncBot();
@@ -64,12 +66,13 @@ class Room {
     ws.ready = true;
   }
   fail(ws, why) { ws.send(JSON.stringify({ t: 'err', why })); ws.close(); }
-  leave(ws) {
+  leave(ws, quit) {
     if (this.conns.get(ws.pid) !== ws) return;
     this.conns.delete(ws.pid);
+    if (!this.conns.size) this.emptyAt = Date.now();
+    if (quit) { this.world.removePlayer(ws.pid); if (this.conns.size) this.syncBot(); return; }   // 主动退出：不留空车
     const p = this.world.players.get(ws.pid); if (p) { p.away = true; p.f = 0; }
     this.away.set(ws.token, { id: ws.pid, at: Date.now() });
-    if (!this.conns.size) this.emptyAt = Date.now();
   }
   // 只有一个真人时，学徒小铲来帮忙；人多了它就下班
   syncBot() {
@@ -100,16 +103,17 @@ wss.on('connection', (ws) => {
         let code = String(m.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), room = rooms.get(code);
         if (m.t === 'create') {
           if (rooms.size >= MAX_ROOMS) { ws.send(JSON.stringify({ t: 'err', why: '服务器房间已满' })); return ws.close(); }
-          do { code = Array.from({ length: 4 }, () => CODE[(Math.random() * CODE.length) | 0]).join(''); } while (rooms.has(code));
+          do { code = Array.from({ length: 4 }, () => CODE[(Math.random() * CODE.length) | 0]).join(''); } while (rooms.has(code) || saves.has(code));
           rooms.set(code, room = new Room(code));
           console.log(`[房间] ${code} 开工`);
         }
+        if (!room && saves.has(code) && rooms.size < MAX_ROOMS) { rooms.set(code, room = new Room(code, saves.get(code))); saves.delete(code); console.log(`[房间] ${code} 接着开工`); }
         if (!room) { ws.send(JSON.stringify({ t: 'err', why: `没有找到房间 ${code}` })); return ws.close(); }
         room.join(ws, m);
       }
     } catch (e) { console.error('处理消息出错', e); }
   });
-  ws.on('close', () => ws.room?.leave(ws));
+  ws.on('close', (code) => ws.room?.leave(ws, code === 4000));   // 4000 = 玩家点了退出
   ws.on('error', () => {});
 });
 
@@ -117,7 +121,7 @@ setInterval(() => {
   const now = performance.now();
   for (const [code, r] of rooms) {
     try { r.tick(now); } catch (e) { console.error(`[房间 ${code}] 模拟出错`, e); }
-    if (!r.conns.size && Date.now() - r.emptyAt > EMPTY_TTL) { rooms.delete(code); console.log(`[房间] ${code} 收工`); }
+    if (!r.conns.size && Date.now() - r.emptyAt > EMPTY_TTL) { rooms.delete(code); if (r.world.team.earned > 0) { saves.set(code, r.world.save()); if (saves.size > MAX_SAVES) saves.delete(saves.keys().next().value); } console.log(`[房间] ${code} 收工`); }
   }
 }, 1000 / 60);
 setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 15000);

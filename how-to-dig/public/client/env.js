@@ -564,7 +564,7 @@ export function createEnv(scene, renderer) {
   function ripple(x, z, size) { const v = sea.rip[sea.at]; sea.at = (sea.at + 1) % RIPN; v.set(x, z, 0, size); }
 
   // ---------- 云 ----------
-  const cmat = cloudMaterial(U), cgeo = [cloudGeometry(3, 7, 16), cloudGeometry(8, 9, 16), cloudGeometry(21, 6, 16)];
+  const cmat = cloudMaterial(U), cgeo = [cloudGeometry(3, 7, 16), cloudGeometry(8, 9, 16), cloudGeometry(21, 6, 16)]; let cgeoLo = null;
   const clouds = [], cmesh = [], per = [0, 0, 0], R = seeded(2024);
   // 0=头顶飘的 1=天边云墙 2=起飞后从身边掠过的
   const addCloud = (kind, x, y, z, s, sy, q) => { const v = clouds.length % 3; clouds.push({ kind, v, i: per[v]++, x, y, z, s, sy, ang: Math.atan2(z, x), r: Math.hypot(x, z), yaw: R() * TAU, q }); };
@@ -812,6 +812,8 @@ export function createEnv(scene, renderer) {
       shadowSetup(lo ? 34 : hi ? 48 : 42, lo ? 1024 : hi ? 4096 : 2048);
       sun.shadow.radius = lo ? 1.2 : 2.2; sun.shadow.normalBias = lo ? 0.1 : 0.06;
       cloudFrac = lo ? 0.5 : 1;
+      if (lo && !cgeoLo) cgeoLo = [cloudGeometry(3, 7, 8), cloudGeometry(8, 9, 8), cloudGeometry(21, 6, 8)];
+      for (let v = 0; v < 3; v++) cmesh[v].geometry = lo ? cgeoLo[v] : cgeo[v];
       sea.mesh.geometry.dispose(); sea.mesh.geometry = lo ? seaGeometry(96, 52) : hi ? seaGeometry(224, 120) : seaGeometry(160, 88);
       for (let i = 0; i < gulls.length; i++) gulls[i].g.group.visible = !lo || i < 4;
     },

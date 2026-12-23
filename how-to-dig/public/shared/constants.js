@@ -61,11 +61,11 @@ export const STYLE = {
 export const FEVER_MULT = 2;
 
 export const UPGRADES = {
-  bucket: { name: '大铲斗', icon: 'bucket', cost: [50, 350, 1800], desc: ['挖得更宽，装得更多', '再大一号', '一铲一个游泳池'] },
-  drill:  { name: '钻头',   icon: 'drill',  cost: [150, 1000, 3000], desc: ['能挖黏土层', '能挖岩石层', '石头像豆腐'] },
-  arm:    { name: '液压臂', icon: 'arm',    cost: [80, 400, 2000], desc: ['抛得更远', '更远', '投石机'] },
-  engine: { name: '发动机', icon: 'engine', cost: [80, 400, 2000], desc: ['跑得更快', '更快', '超速罚单'] },
-  spring: { name: '弹簧臂', icon: 'spring', cost: [120, 500, 1500], desc: ['跳得更高', '更高', '原地起飞'] },
+  bucket: { name: '大铲斗', icon: 'bucket', cost: [50, 700, 4000], desc: ['挖得更宽，装得更多', '再大一号', '一铲一个游泳池'] },
+  drill:  { name: '钻头',   icon: 'drill',  cost: [200, 2200, 7000], desc: ['能挖黏土层', '能挖岩石层', '石头像豆腐'] },
+  arm:    { name: '液压臂', icon: 'arm',    cost: [100, 800, 4500], desc: ['抛得更远', '更远', '投石机'] },
+  engine: { name: '发动机', icon: 'engine', cost: [100, 800, 4500], desc: ['跑得更快', '更快', '超速罚单'] },
+  spring: { name: '弹簧臂', icon: 'spring', cost: [150, 900, 3500], desc: ['跳得更高', '更高', '原地起飞'] },
 };
 export const UPGRADE_IDS = Object.keys(UPGRADES);
 export const STATS = {
@@ -77,7 +77,7 @@ export const STATS = {
   speed:  [8.5, 10, 11.8, 14],
   jump:   [9.5, 11.5, 13.5, 16],
 };
-export const DYNAMITE = { cost: 40, max: 3, fuse: 2.0, r: 3.6, depth: 2.6 };
+export const DYNAMITE = { cost: 40, max: 3, fuse: 2.0, r: 4.6, depth: 4.4 };
 export const GACHA_COST = 60; // 用个人小费
 
 export const HATS = {
@@ -98,13 +98,13 @@ export const COLORS = [0xffb800, 0xff5a4e, 0x2fa8ff, 0x3ccf6d, 0xff7ad1, 0x9a6bf
 
 export const CHAPTERS = [
   null,
-  { title: '第一章 · 新手上路', gate: 400,  goal: '全队累计赚到 ¥{gate}' },
-  { title: '第二章 · 地鼠大盗', gate: 3000, goal: '全队累计赚到 ¥{gate}，把地鼠王引出来' },
-  { title: '第三章 · 这岛不对劲', gate: 9000, goal: '全队累计赚到 ¥{gate}，查清脚下是什么' },
+  { title: '第一章 · 新手上路', gate: 1000,  goal: '全队累计赚到 ¥{gate}' },
+  { title: '第二章 · 地鼠大盗', gate: 8500, goal: '全队累计赚到 ¥{gate}，把地鼠王引出来' },
+  { title: '第三章 · 这岛不对劲', gate: 32000, goal: '全队累计赚到 ¥{gate}，查清脚下是什么' },
   { title: '第四章 · 拔钩子', gate: 0, goal: '挖开鱼钩周围的土，一起把它拔出来' },
   { title: '终章 · 飞起来了', gate: 0, goal: '无尽模式：刷新最贵一单' },
 ];
-export const crewScale = (n) => 1 + 0.45 * (Math.max(1, n) - 1);
+export const crewScale = (n) => 1 + 0.55 * (Math.max(1, n) - 1);
 
 // 班次节奏（秒）
 export const SHIFT = { first: 210, next: 345, inhale: 20, fever: 22, goldAt: 0.42 };
@@ -128,7 +128,11 @@ export const CONTRACTS = {
   goldstick:{ text: '让大金球粘着 3 件宝贝进洞', ch: 2 },
   skin:    { text: '挖到底，挠一挠那块粉色的东西', ch: 3 },
 };
-export const CONTRACT_PAY = [0, 50, 180, 500, 500, 900];
+export const CONTRACT_PAY = [0, 80, 500, 1200, 1200, 2000];
+export const CONTRACT_T = 150;                             // 接了不做，过期换下一单
+export const UPHILL_NO = new Set(['roll20', 'goldstick']); // 蛤总在山顶时做不了的
+export const CHAIN = { gap: 4, add: 0.25, max: 1.5 };      // 连锁：4 秒内接连进嘴
+export const CRAVE = { every: 75, t: 60, mult: 2 };        // 蛤总点菜
 
 export const QUICK = ['快来帮忙！', '扔给我！', '让开让开！', '哈哈哈哈哈'];
 

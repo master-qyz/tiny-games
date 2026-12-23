@@ -31,7 +31,7 @@ export class LocalNet {
 
 export class RemoteNet {
   constructor({ hello, onMsg, onState }) {
-    this.local = false; this.onMsg = onMsg; this.onState = onState; this.hello = hello; this.closed = false; this.tries = 0; this.token = null; this.room = hello.room;
+    this.local = false; this.onMsg = onMsg; this.onState = onState; this.hello = hello; this.closed = false; this.tries = 0; this.room = hello.room; this.token = hello.t === 'join' ? tokenOf(hello.room) : null;   // 刷新页面也能认回自己的车
     this.rtt = 0; this.connect();
   }
   connect() {
@@ -42,7 +42,7 @@ export class RemoteNet {
     ws.onmessage = (e) => {
       if (this.closed || ws !== this.ws) return;
       const m = decode(e.data);
-      if (m.t === 'init') { this.token = m.token; this.room = m.room; this.tries = 0; this.onState('ok'); }
+      if (m.t === 'init') { this.token = m.token; this.room = m.room; this.tries = 0; this.live = true; tokenOf(m.room, m.token); this.onState('ok'); }
       else if (m.t === 'err') { this.closed = true; this.onState('err', m.why); ws.close(); return; }
       else if (m.t === 'pong') { this.rtt = Math.round(performance.now() - m.n); return; }
       this.onMsg(m);
@@ -51,11 +51,17 @@ export class RemoteNet {
     ws.onerror = () => {};
   }
   retry() {
-    if (++this.tries > (this.token ? 12 : 2)) { this.closed = true; this.onState('err', this.token ? '和服务器断开了' : '连不上服务器'); return; }
+    if (++this.tries > (this.live ? 12 : 2)) { this.closed = true; this.onState('err', this.live ? '和服务器断开了' : '连不上服务器'); return; }
     this.onState('retry', this.tries);
     setTimeout(() => { if (!this.closed) this.connect(); }, Math.min(4000, 500 * this.tries));
   }
-  send(m) { if (this.ws && this.ws.readyState === 1 && this.token) this.ws.send(JSON.stringify(m)); }
+  send(m) { if (this.ws && this.ws.readyState === 1 && this.live) this.ws.send(JSON.stringify(m)); }
   update(dt) { this.pt = (this.pt || 0) + dt; if (this.pt > 2) { this.pt = 0; this.send({ t: 'ping', n: performance.now(), p: this.rtt }); } }
-  close() { this.closed = true; this.ws?.close(); }
+  close() { this.closed = true; tokenOf(this.room, ''); this.ws?.close(4000); }   // 4000：告诉服务器是主动退出
+}
+
+function tokenOf(room, v) {   // 每个标签页一份
+  const k = 'htd.tok.' + String(room || '').toUpperCase();
+  try { if (v === undefined) return sessionStorage.getItem(k) || null; if (v) sessionStorage.setItem(k, v); else sessionStorage.removeItem(k); } catch { /* 存不了就当新玩家 */ }
+  return null;
 }

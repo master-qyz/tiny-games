@@ -112,11 +112,12 @@ export function thinkBot(w, p, dt) {
   }
 
   if (ai.cool > 0 && ai.st === 'idle') { idle(); return; }
+  if (w.fresh && !w.team.earned && w.time < 60) { idle(); return; } // 第一单留给新来的
   // 选活干
   if (ai.st === 'idle') {
     ai.t = 0; let b = null, best = 34;
     for (const it of w.items.values()) {
-      if (it.st !== 'loose' || !ITEMS[it.type] || it.type === 'gold' || it.looseT < 5 || it.starter || (w.time < 75 && it.def.w === 'H') || w.time - (it.flT || -99) < 6 || (it.live && it.live.eng)) continue;
+      if (it.st !== 'loose' || !ITEMS[it.type] || it.type === 'gold' || it.looseT < 5 || (it.starter && w.time < 90) || (w.time < 75 && it.def.w === 'H') || w.time - (it.flT || -99) < 6 || (it.live && it.live.eng)) continue;
       if (it.def.w === 'H' && H(it.x - hum.x, it.z - hum.z) < 16) continue; // 玩家身边的重货留给玩家的滑道
       const d = H(it.x - p.x, it.z - p.z); if (d < best) { best = d; b = it; }
     }

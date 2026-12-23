@@ -216,7 +216,7 @@ diffuseColor.rgb*=c;`);
       }
       protos.forEach((parts, v) => {
         if (!per[v].length) return;
-        const meshes = parts.map((q) => { const m = new THREE.InstancedMesh(q.geo, q.mat, per[v].length); m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; m.userData.local = q.local; this.deco.add(m); return m; });
+        const meshes = parts.map((q) => { const m = new THREE.InstancedMesh(q.geo, q.mat, per[v].length); m.castShadow = !this.low; m.receiveShadow = false; m.frustumCulled = false; m.userData.local = q.local; m.userData.tree = 1; this.deco.add(m); return m; });
         per[v].forEach((q, i) => { this.trees.push({ ...q, i, meshes, y: this.target[q.id], big: make === models.createTree }); });
       });
     }
@@ -238,6 +238,7 @@ diffuseColor.rgb*=c;`);
     }
     tm.count = n; tm.frustumCulled = false; tm.receiveShadow = true; this.deco.add(tm);
   }
+  setLow(on) { this.low = on; if (this.deco) for (const c of this.deco.children) if (c.userData.tree) c.castShadow = !on; }
   clearDeco(x, z, r) { // 标题场景清场
     this.trees.forEach((q, i) => { if (Math.hypot(q.x - x, q.z - z) < r) { q.down = true; this.setTree(i, 0, 0); } });
   }

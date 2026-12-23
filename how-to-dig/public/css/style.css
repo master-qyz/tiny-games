@@ -86,6 +86,10 @@ body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto 
 .goal.nobar .g-text { font-size: .95rem; white-space: normal; }
 
 .deal { display: flex; align-items: center; gap: .5rem; max-width: min(30rem, calc(100vw - 2rem)); margin-top: .35rem; padding: .22rem .5rem .22rem .3rem; font-size: .88rem; background: var(--paper); border: .14rem solid var(--ink); border-radius: .6rem; }
+.crave .d-tag { background: #2faa58; color: #fff; }
+.crave .d-prog i { background: #2faa58; }
+.d-ico { flex: none; width: 1.35rem; height: 1.35rem; }
+.d-ico svg { display: block; width: 100%; height: 100%; }
 .d-tag { flex: none; padding: .06rem .4rem; font-size: .76rem; font-weight: 900; color: #fff; background: var(--ink); border-radius: .32rem; }
 .d-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .d-prog { flex: none; width: 3.4rem; height: .6rem; background: var(--paper2); border: .12rem solid var(--ink); border-radius: .4rem; overflow: hidden; }
@@ -914,3 +918,6 @@ body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto 
   .m-rays { display: none; }
   .m-box .ico { width: min(60vw, 90vh); }
 }
+
+/* 小屏上点菜和合同只留一条 */
+@media (max-width: 700px), (max-height: 520px) { .hud:has(.crave:not([hidden])) .deal:not(.crave) { display: none; } }

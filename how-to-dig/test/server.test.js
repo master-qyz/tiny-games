@@ -26,3 +26,12 @@ test('不存在的房间、垃圾数据、满员', async () => {
   const g = await client(J({ t: 'create' })), ig = await g.wait((m) => m.t === 'init'); for (const s of ['', '{', 'null', '[]', '{"t":1}', '{"t":"p","v":"x"}', Buffer.from([1, 2, 3])]) g.ws.send(s); await new Promise((r) => setTimeout(r, 200)); const n = g.n.s; await new Promise((r) => setTimeout(r, 300)); assert.ok(g.n.s > n, '服务器还活着');
   const rest = await Promise.all(Array.from({ length: 7 }, () => client(J({ t: 'join', room: ig.room })))); await Promise.all(rest.map((c) => c.wait((m) => m.t === 'init'))); const full = await client(J({ t: 'join', room: ig.room })); assert.match((await full.wait((m) => m.t === 'err')).why, /满/); for (const c of [g, ...rest]) c.ws.close();
 });
+test('旧连接还没断就带令牌重来：顶掉旧的，不会多出一台车', async () => {
+  const a = await client(J({ t: 'create' })), ia = await a.wait((m) => m.t === 'init'), b = await client(J({ t: 'join', room: ia.room, token: ia.token })), ib = await b.wait((m) => m.t === 'init');
+  assert.equal(ib.you, ia.you); assert.equal(ib.players.filter((p) => !p.bot).length, 1); assert.ok(ib.players.some((p) => p.bot), '还是一个人，小铲不该下班'); assert.match((await a.wait((m) => m.t === 'err')).why, /另一个窗口/); b.ws.close(4000);
+});
+test('主动退出马上腾位子；冒充小铲、自带小费都不行', async () => {
+  const a = await client(J({ t: 'create' })), ia = await a.wait((m) => m.t === 'init'), b = await client(J({ t: 'join', room: ia.room, bot: true, tips: 9999 })), ib = await b.wait((m) => m.t === 'init');
+  assert.equal(ib.players.find((p) => p.id === ib.you).bot, 0); assert.equal((await b.wait((m) => m.t === 'me')).tips, 0);
+  b.ws.close(4000); await a.wait((m) => m.t === 's' && m.E?.some((e) => e[0] === 'leave' && e[1].id === ib.you)); await a.wait((m) => m.t === 's' && m.E?.some((e) => e[0] === 'join' && e[1].bot)); a.ws.close(4000);
+});

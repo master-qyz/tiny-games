@@ -231,7 +231,7 @@ export class Terrain {
       if (al < -0.4 || al > len + 0.2 || la > hw) return;
       const y = Math.min(MAX_H, y0 + rise * clamp(al / len, 0, 1));
       if (this.h[id] < y) { vol += (y - this.h[id]) * CELL * CELL; this.h[id] = y; }
-      else if (this.h[id] < y + 0.6) this.h[id] = y; // 抹平
+      else if (this.h[id] < y + 0.6) this.h[id] = Math.max(y, this.skin[id]); // 抹平
       this.pk[id] = 1; this.own[id] = own;
       this.touch(id);
     });
@@ -396,14 +396,14 @@ export function makeHub(t, k) {
   let x = 0, z = 0, lift = 0;
   if (k > 0) {
     const rnd = mulberry32(t.seed * 31 + k * 977);
-    const kind = k === 1 ? 'hill' : ['low', 'hill', 'shore', 'mid'][(rnd() * 4) | 0];
+    const kind = k === 1 ? 'low' : ['low', 'hill', 'shore', 'mid'][(rnd() * 4) | 0];
     const bad = [[t.hook, 23], [t.blow, 20], [t.hub || { x: 0, z: 0 }, 22]];
     for (let tries = 0; tries < 60; tries++) {
       const a = rnd() * Math.PI * 2, r = kind === 'mid' ? rnd() * 10 : kind === 'shore' ? 42 + rnd() * 4 : 26 + rnd() * 10;
       x = Math.round(Math.cos(a) * r); z = Math.round(Math.sin(a) * r);
       if (bad.every(([p, m]) => Math.hypot(p.x - x, p.z - z) > m - tries * 0.2)) break;
     }
-    lift = kind === 'hill' ? 4.5 : 0;
+    lift = kind === 'hill' ? 4.5 : kind === 'mid' ? 0 : -6;   // 低洼处要够低，四周的货才滚得进来
   }
   let y = 0, n = 0;
   for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { y += t.height(x + i * 3, z + j * 3, t.nat); n++; }
