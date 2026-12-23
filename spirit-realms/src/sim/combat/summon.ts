@@ -124,6 +124,7 @@ export function spawnPlatforms(w: World, c: Unit | null, op: PlatformOp, ctx: Ca
   for (let i = 0; i < n; i++) {
     const nested = ctx.nested && !op.at, bx = n > 1 && !nested ? s.x : p.x, bz = n > 1 && !nested ? s.z : p.z, d = n > 1 ? (nested ? i : i + 0.9) * step : 0, x = bx + Math.sin(ctx.rot) * d, z = bz + Math.cos(ctx.rot) * d, f = floorAt(w, x, z, s.y + 1.5);
     if (ctx.key === 'reaction' && Number.isFinite(f) && Math.abs(f - s.y) < 1.2 && !w.isWater(x, z)) continue;      // 反应生成的桥只补在断崖与水面上
+    if (n === 1 && c && op.at === 'self' && !ctx.nested && Number.isFinite(f) && c.y - f > 1) { platform(w, c, op, el, x, c.y - 0.15 + up, z, dur, ctx); continue; }      // 腾空时垫在脚下
     const y = Math.max(n > 1 ? s.y + (y1 - s.y) * Math.min(1, i / Math.max(1, n - 1)) : Number.isFinite(f) ? f : s.y, Number.isFinite(f) && !coveredBy(w, x, z) ? f + 0.06 : -1e9) + up; platform(w, c, op, el, x, y, z, dur, ctx);
   }
 }

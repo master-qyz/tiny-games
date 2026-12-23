@@ -21,7 +21,7 @@ export const REACTIONS: ReactionDef[] = [
   R('steam', '蒸腾', ['fire', 'water'], '#d9ecf2', '水火相激，蒸汽云笼罩四周 5 秒：灼伤并致盲敌人，云中同伴持续愈合。', '蒸汽润湿周围作物，并烘暖灶台与熔炉。', { water: 0.4, heat: 1.2 }, 4.5,
     nova(3.5, 'cloud', 0.6, { knock: 1 }), zone(4.2, 5, 0.6, 'cloud', 0.12, { element: 'water', heal: 0.16, status: [st('blind', 1.2, { chance: 0.6 })] })),
   R('burn', '燎原', ['fire', 'wood'], '#ff7a2a', '草木引火，烈焰向四周蔓延，敌人叠上 2 层灼烧，地面继续燃烧 4 秒。', '树木在烈焰中直接炼成木炭，野蜂巢与枯丛一并烧开。', { chop: 8, heat: 1.5 }, 4.2,
-    nova(4, 'flame', 0.8, { status: [st('burn', 5, { stack: 2 })] }), zone(3.6, 4, 0.5, 'flame', 0.14, { status: [st('burn', 3, { chance: 0.3 })] })),
+    nova(4, 'flame', 0.6, { status: [st('burn', 5, { stack: 2 })] }), zone(3.6, 4, 0.5, 'flame', 0.1, { status: [st('burn', 3, { chance: 0.15 })] })),
   R('thaw', '融解', ['fire', 'ice'], '#ffc4a0', '极寒骤暖，瞬间释放全部温差：单点最猛烈的爆发，并震退敌人。', '融开冰封宝匣与冰心簇，融水顺势浇灌田地。', { heat: 5, water: 0.35 }, 4,
     nova(3.4, 'crystal', 2.3, { knock: 1.6, critDmg: 0.2 })),
   R('blast', '爆燃', ['fire', 'thunder'], '#ff9ad0', '雷火相撞炸开：大范围爆炸，击飞并短暂震晕敌人。', '一声巨响震碎周围岩矿，余电给机括充能。', { mine: 5, charge: 2 }, 4.8,

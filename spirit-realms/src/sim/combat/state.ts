@@ -49,11 +49,13 @@ export interface UnitState {
   ctrlN: number; ctrlUntil: number;                  // 控制递减
   busy: number; busyKey?: string; queue?: { key: SkillKey; aim: Aim; until: number };   // 出招占用与预输入
   castId: number; ulting?: string; stUsed: number; rampAt: number; ultT: number; ultBudget: number; riftAt: number; sampleAt: number; dotAt: number; reactN: number; reactT: number;
+  /** 同名反应的热度：短时间内反复触发时伤害递减 */
+  heat: Map<string, { n: number; t: number }>;
 }
 const units = new WeakMap<Unit, UnitState>();
 export function uc(u: Unit): UnitState {
   let s = units.get(u);
-  if (!s) units.set(u, s = { icd: new Map(), shields: [], rvx: 0, rvy: 0, rvz: 0, ctrlN: 0, ctrlUntil: 0, busy: 0, castId: 0, stUsed: -9, rampAt: 0, ultT: 0, ultBudget: 0, riftAt: 0, sampleAt: 0, dotAt: 0, reactN: REACT_BURST, reactT: 0 });
+  if (!s) units.set(u, s = { icd: new Map(), shields: [], rvx: 0, rvy: 0, rvz: 0, ctrlN: 0, ctrlUntil: 0, busy: 0, castId: 0, stUsed: -9, rampAt: 0, ultT: 0, ultBudget: 0, riftAt: 0, sampleAt: 0, dotAt: 0, reactN: REACT_BURST, reactT: 0, heat: new Map() });
   return s;
 }
 /** 换世界后各实例时间轴不同：清空私有状态 */

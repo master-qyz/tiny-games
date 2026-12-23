@@ -76,7 +76,7 @@ export function basicAttack(w: World, p: PlayerEnt, aim: Aim): boolean {
   if (s.burrow) endBurrow(w, p); const k = pct(p, 'atk'), sp = u?.species ?? p.compiled.skills.weapon?.species;
   const ctx = aimed(p, { key: 'basic', element: u ? mustSpecies(u.species).element : b.element, atk: (u ? u.atk : b.atk || playerBase(p.save.lv).atk) * k, spi: (u ? u.spi : p.compiled.skills.weapon?.spi ?? playerBase(p.save.lv).spi) * pct(p, 'spi'), procs: b.procs, skillId: bare ? 'hand' : `${sp}.basic`, species: sp });
   p.anim = 'attack'; p.animLock = Math.max(p.animLock, Math.min(0.5, dur)); w.fx({ f: 'cast', src: p.id, key: 'attack', anim, dur, i: step }, p.x, p.z);
-  castOps(w, p, ops, ctx); w.game.bus.emit('cast', { w, p, key: 'basic', sp }); fireProcs(w, p, 'basic', p, ctx); return true;
+  castOps(w, p, ops, ctx); w.game.bus.emit('cast', { w, p, key: 'basic', sp }); fireProcs(w, p, 'basic', p, ctx, w.unit(ctx.target)); return true;
 }
 
 // ───────── 真身幻化 ─────────

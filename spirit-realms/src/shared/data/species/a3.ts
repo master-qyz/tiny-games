@@ -61,7 +61,7 @@ export const A3: SpeciesDef[] = [
         awaken: [aw('灯笼 +2', { k: 'multi', add: 2 }), aw('灯笼炸出狸火碎焰，篝火更暖', { k: 'split', count: 2, power: 0.3 }, { k: 'power', mul: 1.15 })],
       }),
     },
-    rune: { id: 'cindercub', name: '灼痕', desc: '位移与投射幻技沿途留下 4 秒火痕，其余幻技在作用点留下火圈；命中有三成几率点燃敌人。', life: '所有幻技附带加热：能顺手催旺炉火、融开冰封；立于纹柱时，灵枢柱作用持续 +20%，效率 +30%。', mods: [{ k: 'trail', element: 'fire', dur: 4, power: 0.28 }, { k: 'status', s: st('burn', 4, 1, 0.3, 0.12) }, { k: 'world', mul: 1, add: { heat: 0.5 } }] },
+    rune: { id: 'cindercub', name: '灼痕', desc: '位移与投射幻技沿途留下 4 秒火痕，其余幻技在作用点留下火圈；命中有三成几率点燃敌人。', life: '所有幻技附带加热：能顺手催旺炉火、融开冰封；立于纹柱时，灵枢柱作用持续 +20%，效率 +30%。', mods: [{ k: 'trail', element: 'fire', dur: 4, power: 0.17 }, { k: 'status', s: st('burn', 4, 1, 0.3, 0.12) }, { k: 'world', mul: 1, add: { heat: 0.5 } }] },
     ult: {
       name: '真身·燎原火狸', desc: '尾火冲天，化为一头横冲直撞的火狸：左键双爪连挠，越挠越旺；期间幻技处处留火，施放即疾行。', dur: 11, stats: { atk: 0.32, move: 0.3, coldRes: 15 },
       start: [{ op: 'nova', at: 'self', radius: 5.5, shape: 'fireball', payload: hit(2.4, { knock: 2, status: [st('burn', 6, 3)], world: { heat: 5, chop: 3 } }) }, { op: 'proj', at: 'self', delay: 0.2, pattern: 'ring', count: 9, speed: 12, radius: 0.5, dist: 12, bounce: 1, shape: 'lantern', payload: hit(0.6, { world: { heat: 1 } }) }],

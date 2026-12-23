@@ -18,11 +18,16 @@ function allow(w: World, src: Unit | null): boolean {
   const c = cs(w); if (c.reacts >= REACT_TICK) return false; if (src) { const s = uc(master(w, src)); s.reactN = Math.min(REACT_BURST, s.reactN + Math.max(0, w.time - s.reactT) * REACT_RATE); s.reactT = w.time; if (s.reactN < 1) return false; s.reactN--; }
   c.reacts++; return true;
 }
+/** 反应热度衰减：范围反应打在扎堆敌人身上本会按人数平方放大，同名反应连续触发时伤害按 1/(1+n) 递减，每秒回落 1 层；生活作用不衰减 */
+function decay(w: World, src: Unit | null, id: string): number {
+  if (!src) return 1; const m = uc(src).heat, h = m.get(id); if (!h) { m.set(id, { n: 1, t: w.time }); return 1; }
+  h.n = Math.max(0, h.n - Math.max(0, w.time - h.t)); h.t = w.time; const k = 1 / (1 + h.n); h.n = Math.min(8, h.n + 1); return k;
+}
 /** 在 at 处触发反应：伤害基数 = 施法者灵力强度 ×(1+反应加成)，连锁层数 +1 */
 export function trigger(w: World, r: ReactionDef, at: Pt, src0: Unit | null, ctx: CastCtx, tgt?: Unit) {
   if (ctx.depth >= MAX_DEPTH) return; const src = src0 ? master(w, src0) : null, k = ctx.spi * Math.max(0.2, 1 + (src?.stats.mods.reaction ?? 0));
   w.fx({ f: 'reaction', r: r.id, x: at.x, y: at.y, z: at.z, radius: r.worldRadius ?? 3 });
-  const c: CastCtx = { key: 'reaction', skillId: r.id, species: ctx.species, atk: k, spi: k, element: r.pair[0], ax: at.x, ay: at.y, az: at.z, rot: ctx.rot, target: tgt?.id, ox: at.x, oy: at.y, oz: at.z, procs: [], depth: ctx.depth + 1, chain: ctx.chain, mul: Math.max(0.4, Math.min(1.5, ctx.mul)), world: ctx.world, nested: true, fac: ctx.fac };
+  const c: CastCtx = { key: 'reaction', skillId: r.id, species: ctx.species, atk: k, spi: k, element: r.pair[0], ax: at.x, ay: at.y, az: at.z, rot: ctx.rot, target: tgt?.id, ox: at.x, oy: at.y, oz: at.z, procs: [], depth: ctx.depth + 1, chain: ctx.chain, mul: Math.max(0.4, Math.min(1.5, ctx.mul)) * decay(w, src, r.id), world: ctx.world, nested: true, fac: ctx.fac };
   w.game.bus.emit('reaction', { w, id: r.id, src, x: at.x, z: at.z, ctx: c });
   castOps(w, src, r.ops, c);
   if (r.world && playerSide(src, c)) lifeArea(w, src, at.x, at.y, at.z, r.worldRadius ?? 4, r.world, c, r.pair[0]);

@@ -130,7 +130,7 @@ const FN: Record<SpecialId, Fn> = {
     else { const f = floorAt(w, a.p.x, a.p.z, a.c.y + 6); if (Number.isFinite(f)) place(w, a.c, a.p.x, f, a.p.z); } if (a.op.ops) castOps(w, c, a.op.ops, nest(ctx, me)); return true;
   },
   absorb(a) {
-    const { w, c } = a, n = eatProjs(w, a.p.x, a.p.z, a.r, p => !!p.caster && !!c && p.caster.team !== c.team); if (!live(a)) return; if (a.c.kind === 'player') a.c.sp += Math.min(40, 4 * n); const s = uc(a.c), k = Math.max(1, Math.min(6, n)); s.absorb = { n: k, mul: 1 + a.pow * k, until: w.time + 10 };
+    const { w, c } = a, n = eatProjs(w, a.p.x, a.p.z, a.r, p => !!p.caster && !!c && p.caster.team !== c.team); if (!live(a)) return; if (a.c.kind === 'player') a.c.sp += Math.min(40, 4 * n); const s = uc(a.c), old = s.absorb && s.absorb.until > w.time ? s.absorb.n : 0, k = Math.max(1, Math.min(6, old + n)); s.absorb = { n: k, mul: 1 + a.pow * k, until: w.time + 10 };
     addBuff(w, a.c, { id: 'absorb', name: `蓄纳 ×${k}`, dur: 10, data: { n: k } }); w.fx({ f: 'magic', s: 'absorb', ...a.p, el: a.el, n });
   },
   link(a) {
