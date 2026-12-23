@@ -43,14 +43,16 @@ export function createInput(canvas, opts) {
     }
   });
   document.addEventListener('mouseleave', () => { st.edge = 0; lastX = null; });
+  let prom = false;
   function lock() {
     try {
       const p = canvas.requestPointerLock?.();
       if (!canvas.requestPointerLock) lockFail = true;
-      if (p && p.catch) p.catch((err) => { if (err?.name !== 'AbortError' && !/exited/i.test(err?.message || '')) { lockFail = true; cb.lockFail?.(); } });
+      // NotAllowedError 只是"这次不是点击触发的"（联机连得慢时会遇到），下次点画面再锁；SecurityError 才是真的不让锁
+      if (p && p.catch) { prom = true; p.catch((err) => { if (!st.everLocked && err?.name !== 'AbortError' && err?.name !== 'NotAllowedError' && !/exited/i.test(err?.message || '')) { lockFail = true; cb.lockFail?.(); } }); }
     } catch { lockFail = true; cb.lockFail?.(); }
   }
-  document.addEventListener('pointerlockerror', () => { if (!st.everLocked) { lockFail = true; cb.lockFail?.(); } });   // 锁成功过就不算失败：Chrome 在 Esc 后一秒多内会拒绝重锁
+  document.addEventListener('pointerlockerror', () => { if (!prom && !st.everLocked) { lockFail = true; cb.lockFail?.(); } });   // 锁成功过就不算失败：Chrome 在 Esc 后一秒多内会拒绝重锁
   document.addEventListener('pointerlockchange', () => {
     const was = st.locked; st.locked = document.pointerLockElement === canvas;
     if (st.locked) { st.everLocked = true; lockFail = false; }

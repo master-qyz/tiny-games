@@ -221,7 +221,7 @@ export class World {
   place(p, first) {
     const hub = this.t.hub;
     let x, z;
-    if (first && this.start && this.time < 90) { x = this.start.x + (p.slot % 3) * 2.6; z = this.start.z + ((p.slot / 3) | 0) * 2.6 + (p.slot % 2); }
+    if (first && this.start && this.time < 90) { x = this.start.x + (p.slot % 3) * 2.6; z = this.start.z + ((p.slot / 3) | 0) * 2.6 + (p.slot % 2); if (p.bot) { const l = Math.hypot(hub.x - this.start.x, hub.z - this.start.z) || 1, fx = (hub.x - this.start.x) / l, fz = (hub.z - this.start.z) / l; x = this.start.x + fx * 5 + fz * 7; z = this.start.z + fz * 5 - fx * 7; } }   // 小铲站在新手的视线里，别挡镜头
     else {
       const a = Math.atan2(hub.shop.z - hub.z, hub.shop.x - hub.x) + (p.slot - 3) * 0.35;
       x = hub.x + Math.cos(a) * 18.5; z = hub.z + Math.sin(a) * 18.5;

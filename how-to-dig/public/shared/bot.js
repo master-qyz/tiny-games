@@ -143,7 +143,11 @@ export function thinkBot(w, p, dt) {
 
   function idle() {
     const d = H(hum.x - p.x, hum.z - p.z);
-    if (d > 13) go(hum.x, hum.z, 9); else if (d < 4.5) go(p.x + (p.x - hum.x), p.z + (p.z - hum.z), 0.5, hum); else aimAt(p, inp, hum.x, hum.z, dt);
+    // 别站在玩家身后（镜头就在那儿）：绕到他视线前方的侧边去
+    const sa = Math.sin(hum.aim), ca = Math.cos(hum.aim), fw = (p.x - hum.x) * sa + (p.z - hum.z) * ca, rt = (p.z - hum.z) * sa - (p.x - hum.x) * ca;
+    ai.beh = fw < 3 && d < 15 ? (ai.beh || 0) + dt : 0;
+    if (ai.beh > 0.8) { const s = rt > 0 ? 1 : -1; go(hum.x + sa * 7 - ca * s * 7, hum.z + ca * 7 + sa * s * 7, 1.2, hum); }
+    else if (d > 13) go(hum.x, hum.z, 9); else if (d < 4.5) go(p.x + (p.x - hum.x), p.z + (p.z - hum.z), 0.5, hum); else aimAt(p, inp, hum.x, hum.z, dt);
     rest(); if (rnd() < 0.0008) say('idle', true);
   }
 }
