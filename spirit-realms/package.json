@@ -8,7 +8,7 @@
     "dev": "vite --host",
     "dev:server": "tsx watch src/server/main.ts",
     "build": "vite build && npm run build:server",
-    "build:server": "esbuild src/server/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist-server/server.mjs --external:ws",
+    "build:server": "esbuild src/server/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist-server/server.mjs \"--banner:js=import{createRequire as _r}from'module';const require=_r(import.meta.url);\"",
     "start": "node dist-server/server.mjs",
     "serve": "npm run build && npm start",
     "typecheck": "tsc --noEmit",
