@@ -68,7 +68,7 @@ export class World {
   // ───── 查询 ─────
   each(x: number, z: number, r: number, fn: (e: Ent, d: number) => void) {
     for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) {
-      const s = this.cells.get((i + 2048) * 4096 + (j + 2048)); if (s) for (const e of s) { if (e.dead) continue; const d = Math.hypot(e.x - x, e.z - z); if (d <= r + (isUnit(e) ? e.radius : 0)) fn(e, d); }
+      const s = this.cells.get((i + 2048) * 4096 + (j + 2048)); if (s) for (const e of s) { if (e.dead) continue; const dx = e.x - x, dz = e.z - z, d = Math.sqrt(dx * dx + dz * dz); if (d <= r || (d <= r + e.radius && isUnit(e))) fn(e, d); }
     }
   }
   unitsIn(x: number, z: number, r: number, f?: (u: Unit) => boolean): Unit[] { const o: Unit[] = []; this.each(x, z, r, e => { if (isUnit(e) && e.hp > 0 && (!f || f(e))) o.push(e); }); return o; }

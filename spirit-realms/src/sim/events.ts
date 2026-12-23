@@ -22,6 +22,7 @@ export interface SimEvents {
   tech: { p: PlayerEnt; id: string }; unlockWorld: { p: PlayerEnt | null; world: WorldId };
   extract: { p: PlayerEnt; realm: RealmId; tier: number; value: number }; realmFail: { p: PlayerEnt; realm: RealmId; tier: number };
   talk: { p: PlayerEnt; npc: string }; level: { p: PlayerEnt; lv: number }; day: { day: number };
+  quest: { p: PlayerEnt; id: string };                                              // 任务完成并领取奖励
   morphed: { p: PlayerEnt; slot: ActiveSlot; sp: string };
 }
 export class Bus {

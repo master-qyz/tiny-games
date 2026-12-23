@@ -1,0 +1,242 @@
+/** 太初界（中）与秘境：小饕餮 / 玉螭 / 宝匣怪 */
+import type { SpeciesDef } from '../../types';
+import { aw, form, hit, st } from './dsl';
+
+export const D4: SpeciesDef[] = [
+  // ─────────────── 46 小饕餮 ───────────────
+  {
+    id: 'taotiecub', no: 46, name: '小饕餮', title: '永远差一口', element: 'rock', element2: 'shadow', family: 'beast', rarity: 2, world: 'primal',
+    desc: '生下来第一件事是吃掉自己的蛋壳，第二件事是吃掉窝。青铜器上那张威严的脸，其实只是它祖父打饱嗝时被人画了下来。',
+    base: { hp: 130, atk: 120, def: 100, spi: 60, spd: 5 },
+    body: { plan: 'quad', size: 1.1, colors: { main: '#4b2e4f', belly: '#b98b6a', accent: '#c8a24a', glow: '#c04bff', eye: '#ff3b3b' }, prop: { head: 1.5, body: 1.1, legs: 0.8, plump: 1.25, tail: 0.8 }, features: ['face:bigmouth', 'horns:ram', 'mark:taotie', 'claws:big', 'tail:spike', 'aura:dust'] },
+    signature: 'armor',
+    forms: {
+      weapon: form('taotiecub', 'weapon', {
+        kind: 'greatsword', name: '饕纹·噬铁阔刃', desc: '剑脊上是一排咬合的牙。它不砍东西，它吃东西。', stats: { atk: 0.08, leech: 0.03, harvest: 0.1 },
+        passive: { desc: '普攻 30% 几率多咬一口，造成流血 3 秒并吸血（每 2 秒一次）。', procs: [{ on: 'basic', chance: 0.3, icd: 2, desc: '多咬一口', ops: [{ op: 'melee', reach: 3, angle: 1.3, shape: 'fang', payload: hit(0.35, { leech: 0.4, status: [st('bleed', 3)], world: { mine: 1.5, chop: 1.5 } }) }] }] },
+        skill: { name: '三口吃完', desc: '第一口尝鲜，第二口过瘾，第三口张到最大——把 4.5 米内的敌人往嘴里拖着咬下，吸血 30%，生命低于 16% 者直接吞掉。', life: '树、矿、灌木一视同仁：三口下去，大树只剩木桩，矿脉只剩石粉，产物一样不少地吐在你脚边。',
+          element: 'rock', tags: ['melee'], cd: 9, cost: 18, anim: 'slash',
+          ops: [
+            { op: 'melee', reach: 3.4, angle: 1.4, shape: 'fang', payload: hit(0.55, { leech: 0.12, world: { mine: 2, chop: 2, reap: 1 } }) },
+            { op: 'melee', delay: 0.35, reach: 3.8, angle: 1.7, shape: 'fang', payload: hit(0.75, { leech: 0.18, world: { mine: 2.5, chop: 2.5, reap: 1 } }) },
+            { op: 'melee', delay: 0.85, reach: 4.5, angle: 2.4, shape: 'fang', element: 'shadow', payload: hit(1.8, { leech: 0.3, execute: 0.16, knock: -2, world: { mine: 4, chop: 4, reap: 1, gust: 3 } }) },
+          ] },
+        awaken: [aw('越吃越饿：每次施放威力 +7%，至多 6 层', { k: 'ramp', per: 0.07, max: 6 }), aw('斩杀线再抬 5%，咬合范围 +15%', { k: 'execute', v: 0.05 }, { k: 'area', mul: 1.15 })],
+      }),
+      armor: form('taotiecub', 'armor', {
+        kind: 'plate', name: '无餍·兽面铠', desc: '胸口那张兽面不是装饰，每到饭点它会自己张开。', stats: { hp: 0.1, def: 0.07, harvest: 0.06 },
+        passive: { desc: '采尽一处资源也算吃饱：回复 0.2 倍灵力生命并得 4 秒“神力”（每 3 秒一次）。', procs: [{ on: 'harvest', icd: 3, desc: '垫肚子', ops: [{ op: 'buff', who: 'self', dur: 4, id: 'taotiecub_snack', name: '垫肚子', heal: 0.2, status: [st('might', 4)] }] }] },
+        skill: { name: '吞天噬地', desc: '兽面大张，连吞两口：8 米内的残血敌人（生命低于三成）整个下肚，回血并叠攻；没有残血可吃，便狠咬最近的一个。随后 12 秒“满膛”：攻击 +18%、防御 +18%，并获得 1.6 倍灵力护盾；1.2 秒后一个惊天饱嗝，震翻 6.5 米内的一切。', life: '身边没有敌人可吃时，它会把最近的两处矿脉或大树囫囵吞下，产物照样归你；满膛期间采集效率 +40%。',
+          element: 'rock', tags: ['guard', 'buff', 'area', 'life'], cd: 20, cost: 26, anim: 'channel',
+          ops: [
+            { op: 'special', id: 'devour', at: 'self', radius: 8, power: 0.3, count: 1 },
+            { op: 'special', id: 'devour', at: 'self', delay: 0.55, radius: 8, power: 0.3, count: 1 },
+            { op: 'buff', who: 'self', delay: 0.6, dur: 12, id: 'taotiecub_full', name: '满膛', shield: 1.6, stats: { atk: 0.18, def: 0.18, harvest: 0.4 } },
+            { op: 'nova', at: 'self', delay: 1.2, element: 'shadow', radius: 6.5, shape: 'wave', payload: hit(3.8, { knock: 5, lift: 1, status: [st('weaken', 4)], world: { mine: 4, chop: 3, gust: 2 } }) },
+          ] },
+        awaken: [aw('胃口更大：吞噬与饱嗝范围 +25%', { k: 'area', mul: 1.25 }), aw('饱腹更久，击败敌人时再叠一口攻势', { k: 'dur', mul: 1.3 }, { k: 'proc', proc: { on: 'kill', icd: 0.5, desc: '再来一口', ops: [{ op: 'buff', who: 'self', dur: 8, id: 'taotiecub_more', name: '再来一口', stats: { atk: 0.08 }, heal: 0.2 }] } })],
+      }),
+      wing: form('taotiecub', 'wing', {
+        kind: 'bat', name: '馋风·贪食翼', desc: '两只小得可笑的肉翅，平时毫无用处，闻到肉香时却能带着它飞起来。', stats: { move: 0.06, harvest: 0.08, stamina: 0.08 },
+        passive: { desc: '闪避时顺嘴一吸，把 5 米内的掉落物卷到脚下（每 2 秒一次）。', procs: [{ on: 'dash', icd: 2, desc: '顺嘴', ops: [{ op: 'nova', at: 'self', radius: 5, shape: 'smoke', payload: hit(0.08, { gauge: 0.2, knock: -1, world: { gust: 2 } }) }] }] },
+        skill: { name: '张口长驱', desc: '张着大嘴狂奔 12 米，沿途敌人被一路叼着走；刹住脚时狠狠一嚼，重创 3.4 米内的敌人并甩上天，自己回复 0.5 倍灵力的生命。', life: '跑过果园与麦田，沿途灌木、熟透的庄稼尽数收下，地上的掉落一件不留；收割整垄地只需跑一趟。',
+          element: 'rock', tags: ['move', 'melee', 'life'], cd: 10, cost: 18, anim: 'dash',
+          ops: [{ op: 'dash', dist: 12, time: 0.55, width: 3, shape: 'fang', payload: hit(1.1, { knock: 1.5, leech: 0.1, world: { reap: 3, gust: 3, chop: 1.5 } }), onEnd: [
+            { op: 'nova', at: 'self', radius: 3.4, shape: 'fang', payload: hit(2.2, { lift: 1.8, status: [st('bleed', 4)], world: { reap: 2, chop: 2, mine: 2, gust: 2 } }) },
+            { op: 'buff', who: 'self', dur: 1.5, id: 'taotiecub_chew', name: '细嚼慢咽', heal: 0.5 },
+          ] }] },
+        awaken: [aw('嘴张得更大，跑得更远', { k: 'range', mul: 1.25 }, { k: 'area', mul: 1.15 }), aw('嚼完还想吃：30% 几率返还冷却', { k: 'refund', chance: 0.3 })],
+      }),
+      relic: form('taotiecub', 'relic', {
+        kind: 'gourd', name: '千筵·乾坤葫', desc: '葫芦里装着它做梦都想吃的那桌菜，倒出来时热气腾腾，碗筷齐全。', stats: { hp: 0.05, capture: 0.06, regen: 0.004, farm: 0.05 },
+        passive: { desc: '击败敌人时葫芦溢出一口热汤，治疗 6 米内队友（每 3 秒一次）。', procs: [{ on: 'kill', icd: 3, desc: '热汤', ops: [{ op: 'nova', at: 'self', radius: 6, shape: 'drop', payload: hit(0, { gauge: 0, heal: 0.3 }) }] }] },
+        skill: { name: '满汉鸿门宴', desc: '倾出一桌热宴，5 秒内香气勾住四周的敌人，令其丢下你去抢食；队友在 5.5 米宴席旁持续回复，另得“酒足饭饱”12 秒（生命 +10%、攻击 +10%）。宴散之时地皮化作巨口一合，把食客拢到席心重重嚼下，生命低于 14% 者连人带碗吞没。', life: '野兽最抵不住这桌菜：闻着香气便一点点放下戒心，捕捉率随之上涨，趁它埋头大嚼时贴符——只是记得赶在散席之前，那张桌子真的会咬人。',
+          element: 'shadow', tags: ['summon', 'heal', 'control', 'life'], cd: 20, cost: 28, anim: 'throw',
+          ops: [
+            { op: 'summon', at: 'aim', range: 13, kind: 'totem', count: 1, dur: 5, hp: 1, interval: 1, reach: 9, taunt: true, shape: 'lantern', ops: [{ op: 'nova', at: 'self', radius: 5.5, shape: 'smoke', payload: hit(0, { gauge: 0, heal: 0.14 }) }] },
+            { op: 'zone', range: 13, radius: 5.5, dur: 5, tick: 0.5, shape: 'smoke', payload: hit(0, { gauge: 0.15, heal: 0.08, status: [st('charm', 0.6, 1, 0.2)], world: { lure: 2 } }), onEnd: [{ op: 'nova', radius: 5.5, shape: 'fang', payload: hit(5.8, { execute: 0.14, leech: 0.15, knock: -2, world: { reap: 1, mine: 2 } }) }] },
+            { op: 'buff', who: 'allies', radius: 14, dur: 12, id: 'taotiecub_feast', name: '酒足饭饱', stats: { hp: 0.1, atk: 0.1 } },
+          ] },
+        awaken: [aw('加菜：开席更久、回复更足', { k: 'dur', mul: 1.25 }, { k: 'power', mul: 1.08 }), aw('流水席：再支一桌，席散时两处一齐合口', { k: 'multi', add: 1 })],
+      }),
+    },
+    rune: { id: 'taotiecub', name: '吞噬', desc: '幻技吸血 8%；每次击败敌人获得“神力”10 秒（可叠加），越打越凶。', life: '采尽一处资源也算进食，回复 0.15 倍灵力生命，采矿伐木量 +15%；立于纹柱时，驻守灵兽以工代饭，心情越干越好，灵枢柱效率 +30%、作用量 +15%。', mods: [{ k: 'leech', v: 0.08 }, { k: 'world', mul: 1.15 }, { k: 'proc', proc: { on: 'kill', icd: 0.3, desc: '吞噬', ops: [{ op: 'buff', who: 'self', dur: 10, id: 'taotiecub_rune', name: '吞噬', status: [st('might', 10, 1)] }] } }, { k: 'proc', proc: { on: 'harvest', icd: 1, desc: '进食', ops: [{ op: 'buff', who: 'self', dur: 1, id: 'taotiecub_rune_h', name: '进食', heal: 0.15 }] } }] },
+    ult: {
+      name: '真身·太古饕餮', desc: '化为只剩一张巨口的太古凶兽，登场连吞三口；普攻是吸血的血盆大咬，把猎物一次次拖回嘴边，期间幻技斩杀线 +8%、吸血 +10%。', dur: 12, stats: { hp: 0.3, atk: 0.3, def: 0.15, harvest: 0.5 },
+      start: [
+        { op: 'special', id: 'devour', at: 'self', radius: 12, power: 0.35, count: 1 }, { op: 'special', id: 'devour', at: 'self', delay: 0.3, radius: 12, power: 0.35, count: 1 }, { op: 'special', id: 'devour', at: 'self', delay: 0.6, radius: 12, power: 0.35, count: 1 },
+        { op: 'nova', at: 'self', element: 'shadow', delay: 0.8, radius: 9, shape: 'wave', payload: hit(3, { knock: -4, status: [st('fear', 1.5)], world: { mine: 6, chop: 6 } }) },
+      ],
+      basic: [{ op: 'melee', reach: 5, angle: 1.8, shape: 'fang', payload: hit(1.25, { leech: 0.12, knock: -1.5, gauge: 0.7, world: { mine: 5, chop: 5, reap: 2, gust: 2 } }) }], basicInterval: 0.55, mods: [{ k: 'execute', v: 0.08 }, { k: 'leech', v: 0.1 }],
+    },
+    attacks: [
+      { id: 'chomp', name: '大口猛咬', range: 2.8, cd: 2.2, windup: 0.5, tele: { kind: 'cone', size: 3, angle: 1.4 }, ops: [{ op: 'melee', reach: 3, angle: 1.4, shape: 'fang', payload: hit(1.3, { leech: 0.3 }) }] },
+      { id: 'inhale', name: '深吸一口', min: 2, range: 9, cd: 9, windup: 0.8, element: 'shadow', tele: { kind: 'cone', size: 9, angle: 1 }, ops: [{ op: 'zone', at: 'self', radius: 8, dur: 1.4, tick: 0.2, pull: 0.9, shape: 'smoke', payload: hit(0.05, { gauge: 0.2 }) }, { op: 'melee', delay: 1.5, reach: 3.4, angle: 2.4, shape: 'fang', payload: hit(1.6, { leech: 0.3 }) }] },
+      { id: 'burp', name: '饱嗝', range: 5, cd: 12, windup: 0.9, tele: { kind: 'circle', size: 5, at: 'self' }, ops: [{ op: 'nova', at: 'self', radius: 5, shape: 'wave', payload: hit(1.2, { knock: 5, status: [st('blind', 1.5)] }) }] },
+    ],
+    companion: { role: 'assault', aura: { atk: 0.05, leech: 0.02 }, desc: '看见什么都想咬一口，残血的敌人尤其逃不过。打完架它会把地上的骨头也收拾干净。' },
+    work: { mine: 4, chop: 4, haul: 3, guard: 3 },
+    ranch: { product: 'mithrilbar', every: 900, feed: ['meat', 'mineral', 'fish', 'fruit', 'grass'], likes: ['meat', 'bigfish', 'honey'] },
+    temper: 'aggressive', active: 'any', capture: { base: 0.15, hint: '一打起来就越咬越有劲，别让它拖成持久战。诀窍是先喂饱它：什么都吃，尤爱大鱼大肉，肚子圆了便懒得动弹。' },
+    drops: [{ item: 'fang', n: [1, 3], chance: 0.9 }, { item: 'chaosstone', n: [1, 1], chance: 0.4 }, { item: 'bone', n: [2, 4], chance: 0.8 }, { item: 'hide', n: [1, 2], chance: 0.6 }, { item: 'meat', n: [2, 3], chance: 0.6 }],
+  },
+  // ─────────────── 47 玉螭 ───────────────
+  {
+    id: 'jadeserpent', no: 47, name: '玉螭', title: '春雨的另一个名字', element: 'water', element2: 'wood', family: 'scale', rarity: 3, world: 'primal',
+    desc: '无角为螭，身似温玉。它睡在云里，翻个身人间便是谷雨；农人从不知道它的模样，只在田埂上摆一碗清水，算是见过了。',
+    base: { hp: 110, atk: 95, def: 90, spi: 145, spd: 6.2 },
+    body: { plan: 'dragon', size: 1.9, colors: { main: '#4fc4a0', belly: '#e6fff2', accent: '#1f7a6b', glow: '#9dfff0', eye: '#ffd86b' }, prop: { neck: 1.1, tail: 1.4, head: 1.05, legs: 0.8 }, features: ['mane:leaf', 'face:whiskers', 'tail:ribbon', 'mark:swirl', 'aura:water'], hover: 0.8 },
+    signature: 'wing',
+    forms: {
+      weapon: form('jadeserpent', 'weapon', {
+        kind: 'whip', name: '碧潮·九节鞭', desc: '九截温玉以水为筋相连，甩出去是一道浪，收回来是一缕溪。', stats: { spi: 0.06, atk: 0.04, reaction: 0.1, farm: 0.05 },
+        passive: { desc: '触发元素反应时，水脉回涌，治疗 5 米内队友（每 2 秒一次）。', procs: [{ on: 'reaction', icd: 2, desc: '回涌', ops: [{ op: 'nova', at: 'self', radius: 5, shape: 'drop', payload: hit(0.12, { gauge: 0.2, heal: 0.18, world: { water: 0.1 } }) }] }] },
+        skill: { name: '三叠春潮', desc: '一鞭为水，二鞭为木，水木相逢枝蔓疯长；第三鞭卷起九米碧浪横扫，击退敌人。浪尽处青藤破土，缠住 3.6 米内的敌人并持续绞伤 3 秒。', life: '第一鞭浇水，第二鞭催苗，第三鞭连浇带长：九米一垄的庄稼，三下便润得透亮。藤蔓覆过的地方还会再长一截。',
+          element: 'water', tags: ['melee', 'zone', 'control', 'life'], cd: 10, cost: 22, anim: 'slash',
+          ops: [
+            { op: 'melee', element: 'water', reach: 8, angle: 0.6, shape: 'wave', payload: hit(0.7, { world: { water: 0.35 } }) },
+            { op: 'melee', element: 'wood', delay: 0.3, reach: 8, angle: 0.9, shape: 'vine', payload: hit(0.7, { world: { grow: 18, chop: 1.5 } }) },
+            { op: 'melee', element: 'water', delay: 0.7, reach: 9, angle: 1.5, shape: 'wave', payload: hit(1.4, { gauge: 0.3, knock: 3, world: { water: 0.4, grow: 8 } }) },
+            { op: 'zone', element: 'wood', delay: 0.85, range: 9, radius: 3.6, dur: 3, tick: 0.5, shape: 'vine', payload: hit(0.17, { gauge: 0.3, status: [st('root', 0.7, 1, 0.6)], world: { grow: 6 } }) },
+          ] },
+        awaken: [aw('鞭势更长更阔', { k: 'area', mul: 1.2 }), aw('潮头返卷：1 秒后三鞭再叠（四成威力）', { k: 'echo', times: 1, delay: 1, power: 0.4 })],
+      }),
+      armor: form('jadeserpent', 'armor', {
+        kind: 'scale', name: '玉骨·千鳞衣', desc: '一千片薄玉，片片温润。刀锋落下时会顺着水意滑开。', stats: { def: 0.07, spi: 0.05, healing: 0.1, heatRes: 12 },
+        passive: { desc: '站在雨里或挨打时玉鳞生润：受击回复 0.25 倍灵力生命（每 4 秒一次）。', procs: [{ on: 'hurt', icd: 4, desc: '玉润', ops: [{ op: 'buff', who: 'self', dur: 1, id: 'jadeserpent_moist', name: '玉润', heal: 0.25 }] }] },
+        skill: { name: '同气连枝', desc: '以水脉把 14 米内的队友与随行灵兽系在一起 10 秒：伤害共担、治疗共享，人人披上 1.2 倍灵力的玉鳞护盾并持续回复。你每次受击，玉鳞便荡开一圈水纹，冲退敌人、滋养同伴。', life: '一人喝药，全队见效，连随行灵兽也跟着好起来。披甲那一瞬洒落的玉露会浇透 8 米内的田地，并催苗半分钟。',
+          element: 'water', tags: ['guard', 'heal', 'buff', 'life'], cd: 18, cost: 30, anim: 'raise',
+          ops: [
+            { op: 'special', id: 'link', at: 'self', radius: 14, dur: 10 },
+            { op: 'nova', at: 'self', radius: 8, shape: 'drop', payload: hit(1.8, { heal: 0.5, knock: 1.5, world: { water: 0.6, grow: 30 } }) },
+            { op: 'buff', who: 'allies', radius: 14, dur: 10, id: 'jadeserpent_link', name: '玉鳞', shield: 1.2, stats: { regen: 0.012, heatRes: 10 } },
+            { op: 'buff', who: 'companions', radius: 20, dur: 10, id: 'jadeserpent_link_pet', name: '玉鳞', shield: 1.2, stats: { regen: 0.02 } },
+            { op: 'buff', who: 'self', dur: 10, id: 'jadeserpent_ripple', name: '水纹', procs: [{ on: 'hurt', icd: 1, desc: '荡开水纹', ops: [{ op: 'nova', at: 'self', radius: 5, shape: 'ring', payload: hit(0.6, { gauge: 0.5, knock: 1.5, heal: 0.12, world: { water: 0.1 } }) }] }] },
+          ] },
+        awaken: [aw('水脉绵长，连枝延长 30%', { k: 'dur', mul: 1.3 }), aw('施放时为自身再覆一层玉甲，冷却 -10%', { k: 'guard', shield: 0.8 }, { k: 'cdr', mul: 0.9 })],
+      }),
+      wing: form('jadeserpent', 'wing', {
+        kind: 'fin', name: '行云·螭龙绡', desc: '薄如水汽的长绡搭在肩上，走快些，身后便会下起很小很小的雨。', stats: { move: 0.06, farm: 0.1, stamina: 0.1, heatRes: 8 },
+        passive: { desc: '闪避时带起一帘细雨，治疗 3.5 米内队友并润湿田土（每 3 秒一次）。', procs: [{ on: 'dash', icd: 3, desc: '细雨', ops: [{ op: 'nova', at: 'self', radius: 3.5, shape: 'drop', payload: hit(0.15, { gauge: 0.4, heal: 0.12, world: { water: 0.2, grow: 4 } }) }] }] },
+        skill: { name: '行云布雨', desc: '乘龙而起，携 10 米内的队友腾空 9 米并滑翔 10 秒。云随身动，10 秒内每秒在脚下 10 米降下灵雨，滋养队友、冲蚀敌人；登空时更有 14 条水蛟自云中扑落。', life: '改天换日：全域转为灵雨天气 60 秒，所有田地同得灌溉。脚下这片更是边飞边浇、边浇边长——绕田一圈，一季的水就都有了。',
+          element: 'water', tags: ['move', 'heal', 'zone', 'life'], cd: 28, cost: 36, anim: 'leap',
+          ops: [
+            { op: 'special', id: 'weather', at: 'self', arg: 'spiritrain', dur: 60 },
+            { op: 'launch', up: 9, forward: 5, glide: 10, allies: 10 },
+            { op: 'zone', at: 'self', follow: true, radius: 10, dur: 10, tick: 1, shape: 'cloud', payload: hit(0.42, { gauge: 0.4, heal: 0.15, status: [st('slow', 1)], world: { water: 0.3, grow: 10 } }) },
+            { op: 'proj', at: 'self', delay: 0.8, pattern: 'rain', count: 14, interval: 0.15, area: 9, speed: 20, radius: 1.3, dist: 16, homing: 1, shape: 'dragon', payload: hit(0.6, { gauge: 0.5, knock: 1, world: { water: 0.3 } }) },
+          ] },
+        awaken: [aw('云层更厚：灵雨与滑翔延长 25%', { k: 'dur', mul: 1.25 }), aw('雨中含春：灌溉催苗更盛，水蛟入地再掀一重浪花', { k: 'world', mul: 1.3 }, { k: 'blast', radius: 2.2, power: 0.3 })],
+      }),
+      relic: form('jadeserpent', 'relic', {
+        kind: 'flute', name: '引渠·碧螭笛', desc: '治水的人吹过它。笛声往哪个方向去，水便往哪个方向流。', stats: { spi: 0.08, farm: 0.12, healing: 0.06 },
+        passive: { desc: '收割或采尽资源时，笛孔滴落一线清流，浇透 4 米并催长（每 2 秒一次）。', procs: [{ on: 'harvest', icd: 2, desc: '清流', ops: [{ op: 'nova', radius: 4, shape: 'drop', payload: hit(0.05, { gauge: 0.2, heal: 0.06, world: { water: 0.3, grow: 8 } }) }] }] },
+        skill: { name: '一笛成渠', desc: '笛声所向，水头奔涌 20 米，推着敌人一路后退；身后犁出一条水渠，持续 8 秒——敌人涉水迟缓受蚀，队友沿渠疾愈。一息之后，你所指之处有玉蛟破水而起，将 4.2 米内的敌人抛上半空。', life: '水头过处，8 秒内渠边荒土一畦畦自行翻松、浇透、催苗：太平时节开一片新田，只需一支曲子（交战中水势太急，翻不得地）。玉蛟出水的地方，还会留下一丛滴着水的灵草。',
+          element: 'water', tags: ['proj', 'zone', 'heal', 'life'], cd: 16, cost: 28, anim: 'cast',
+          ops: [{ op: 'proj', count: 1, speed: 10, radius: 1.8, dist: 20, pierce: 30, shape: 'wave', payload: hit(1.3, { knock: 2.5, world: { water: 1, till: 2 } }),
+            trail: { radius: 2, dur: 8, tick: 0.8, payload: hit(0.2, { gauge: 0.25, heal: 0.1, status: [st('slow', 1)], world: { water: 0.2, grow: 7, till: 0.3 } }) } },
+            { op: 'nova', at: 'aim', range: 20, delay: 1.2, radius: 4.2, shape: 'dragon', payload: hit(2.4, { lift: 3, world: { water: 1, grow: 15 } }) },
+            { op: 'special', id: 'sprout', at: 'aim', range: 20, delay: 1.3, arg: 'herb_spirit', count: 1, dur: 60, radius: 2 }] },
+        awaken: [aw('渠更宽，水更久', { k: 'area', mul: 1.2 }, { k: 'dur', mul: 1.25 }), aw('双渠并引，左右各开一道', { k: 'multi', add: 1 }, { k: 'power', mul: 0.85 })],
+      }),
+    },
+    rune: { id: 'jadeserpent', name: '化雨', desc: '幻技灌注水元素，所经之处或落点留下一带细雨，持续 5 秒冲蚀敌人。', life: '不论什么幻技，用过之后地面都是湿的：挖矿顺手浇田，赶路沿途润苗；立于纹柱时，灵枢柱兼任灌溉，作用持续 +25%，效率 +15%。', mods: [{ k: 'trail', element: 'water', dur: 5, power: 0.2 }, { k: 'infuse', element: 'water', gauge: 0.6 }, { k: 'world', mul: 1, add: { water: 0.2 } }] },
+    ult: {
+      name: '真身·碧落玉螭', desc: '化为横贯长空的碧玉螭龙，登场天降灵雨、万木逢春；普攻是一道道贯穿的碧浪，冲退敌人、治愈队友，期间幻技灌注木元素，处处繁生。', dur: 14, stats: { spi: 0.35, healing: 0.3, atk: 0.15, move: 0.25, farm: 0.3 },
+      start: [{ op: 'special', id: 'weather', at: 'self', arg: 'spiritrain', dur: 90 }, { op: 'launch', up: 6, glide: 14 }, { op: 'nova', at: 'self', radius: 13, shape: 'dragon', payload: hit(2.8, { gauge: 1.2, heal: 1.5, knock: 4, world: { water: 1, grow: 90 } }) }],
+      basic: [{ op: 'proj', count: 1, speed: 20, radius: 1.5, dist: 20, pierce: 12, shape: 'wave', payload: hit(0.95, { gauge: 0.6, knock: 1.5, heal: 0.12, world: { water: 0.3, grow: 5 } }) }, { op: 'proj', element: 'wood', delay: 0.15, count: 2, spread: 0.7, speed: 24, radius: 0.4, dist: 20, homing: 4, shape: 'leaf', payload: hit(0.2, { gauge: 0.4, world: { grow: 6, reap: 1 } }) }], basicInterval: 0.6, mods: [{ k: 'infuse', element: 'wood', gauge: 0.8 }, { k: 'area', mul: 1.15 }],
+    },
+    attacks: [
+      { id: 'tail', name: '玉尾拂浪', range: 6, cd: 3, windup: 0.6, tele: { kind: 'cone', size: 6, angle: 1.4 }, ops: [{ op: 'melee', reach: 6, angle: 1.4, shape: 'wave', payload: hit(1.1, { knock: 3 }) }] },
+      { id: 'pearl', name: '吐珠', min: 4, range: 18, cd: 6, windup: 0.8, tele: { kind: 'line', size: 16 }, ops: [{ op: 'proj', count: 1, speed: 12, radius: 0.8, dist: 18, homing: 1.5, shape: 'bubble', payload: hit(1, { knock: 1 }), onEnd: [{ op: 'zone', radius: 2.6, dur: 3, tick: 0.5, shape: 'drop', payload: hit(0.14, { gauge: 0.3, status: [st('slow', 1)] }) }] }] },
+      { id: 'rain', name: '骤雨蛟影', range: 16, cd: 13, windup: 1.1, tele: { kind: 'circle', size: 5.5, at: 'target' }, ops: [{ op: 'proj', at: 'aim', range: 18, pattern: 'rain', count: 10, interval: 0.16, area: 5.5, speed: 16, radius: 1.3, dist: 14, shape: 'dragon', payload: hit(0.55, { gauge: 0.4 }) }, { op: 'zone', element: 'wood', at: 'aim', range: 18, delay: 0.6, radius: 4, dur: 2.5, tick: 0.5, shape: 'vine', payload: hit(0.1, { gauge: 0.3, status: [st('root', 0.5, 1, 0.4)] }) }] },
+    ],
+    companion: { role: 'support', aura: { healing: 0.08, farm: 0.1, spi: 0.04 }, desc: '盘在云头跟着你走，谁受了伤，谁头顶便落一小片雨；经过田地时脚步总会慢下来。' },
+    work: { water: 5, grow: 4, cool: 2 },
+    ranch: { product: 'dragonvein', every: 1200, feed: ['fish', 'spirit', 'fruit'], likes: ['dewdrop', 'pearl', 'bigfish'] },
+    temper: 'neutral', active: 'any', capture: { base: 0.07, hint: '性情温和，只要别弄脏它的水。以灵露、沧珠供奉多日，或在它吐珠后的空当出手；雷与冰能搅乱它的水脉，叫它暂时落下云头。' },
+    drops: [{ item: 'dragonvein', n: [1, 2], chance: 0.7 }, { item: 'scale', n: [2, 4], chance: 1 }, { item: 'dewdrop', n: [2, 4], chance: 0.8 }, { item: 'pearl', n: [1, 2], chance: 0.35 }],
+  },
+  // ─────────────── 50 宝匣怪 ───────────────
+  {
+    id: 'mimicchest', no: 50, name: '宝匣怪', title: '打开我试试', element: 'shadow', element2: 'rock', family: 'mech', rarity: 4, world: 'maw',
+    desc: '它守着一屋子财宝守了太久，久到忘了自己原本是守卫还是箱子。如今它两样都做：你给它钱，它替你咬人。',
+    base: { hp: 125, atk: 125, def: 140, spi: 110, spd: 4 },
+    body: { plan: 'chest', size: 1, colors: { main: '#7a4a24', belly: '#d7b25a', accent: '#3a1f4d', glow: '#ffcf3f', eye: '#7dff8a' }, prop: { head: 1.1, body: 1.1 }, features: ['face:bigmouth', 'mark:rune', 'collar:bell', 'aura:shadow', 'lamp'] },
+    signature: 'relic',
+    forms: {
+      weapon: form('mimicchest', 'weapon', {
+        kind: 'hammer', name: '吞锁·铜兽锤', desc: '一只上了三道锁的铁箱焊在长柄上。摇一摇，里面有东西在笑。', stats: { atk: 0.08, luck: 0.08, def: 0.04 },
+        passive: { desc: '击败敌人时箱盖弹开，掷出 6 枚金钱镖（每 2 秒一次）。', procs: [{ on: 'kill', icd: 2, desc: '崩箱', ops: [{ op: 'proj', pattern: 'ring', count: 6, speed: 18, radius: 0.3, dist: 9, homing: 3, shape: 'coin', payload: hit(0.3, { gauge: 0.3 }) }] }] },
+        skill: { name: '开箱有喜', desc: '抡箱猛砸，重创并眩晕 0.8 秒。箱锁崩开的 8 秒里，每次普攻都像抽签：35% 迸出一圈金钱镖，20% 滚落一只咬人的小匣，15% 摸到疗伤的好东西并得“鸿运”。', life: '对着矿脉与大树抡也算开箱：金钱镖一样凿石削木；抽中上签时“鸿运”加身 6 秒，接下来的掉落成色更好。',
+          element: 'rock', tags: ['melee', 'proj', 'trap', 'buff'], cd: 10, cost: 20, anim: 'smash',
+          ops: [
+            { op: 'melee', reach: 4.2, angle: 1.7, shape: 'hammer', payload: hit(2.6, { knock: 1.5, status: [st('stun', 0.8)], world: { mine: 5, chop: 3, till: 1 } }) },
+            { op: 'buff', who: 'self', dur: 8, id: 'mimicchest_draw', name: '手气', procs: [
+              { on: 'basic', chance: 0.35, icd: 0.7, desc: '中签·金钱镖', ops: [{ op: 'proj', at: 'self', element: 'light', pattern: 'ring', count: 8, speed: 20, radius: 0.35, dist: 10, bounce: 1, homing: 2, shape: 'coin', payload: hit(0.24, { gauge: 0.2, world: { mine: 0.8, chop: 0.8 } }) }] },
+              { on: 'basic', chance: 0.2, icd: 1.2, desc: '中签·小匣', ops: [{ op: 'trap', at: 'target', count: 1, radius: 1.6, arm: 0.3, dur: 8, shape: 'fang', ops: [{ op: 'nova', element: 'shadow', radius: 2, shape: 'fang', payload: hit(0.9, { status: [st('bleed', 4), st('root', 0.8)], world: { mine: 2, chop: 2 } }) }] }] },
+              { on: 'basic', chance: 0.15, icd: 2.5, desc: '上上签', ops: [{ op: 'buff', who: 'self', dur: 6, id: 'mimicchest_lucky', name: '上上签', heal: 0.6, status: [st('lucky', 6)] }] },
+            ] },
+          ] },
+        awaken: [aw('手气更久：开箱时间 +40%', { k: 'dur', mul: 1.4 }), aw('重锤砸出箱底：命中处再爆一圈碎金', { k: 'blast', radius: 2.6, power: 0.35 })],
+      }),
+      armor: form('mimicchest', 'armor', {
+        kind: 'shell', name: '假寐·藏珍甲', desc: '蹲下来，合上盖，你就是角落里一只很普通、很值得打开的箱子。', stats: { def: 0.12, hp: 0.06, luck: 0.05 },
+        passive: { desc: '受到重击时下意识合盖，获得 1 倍灵力护盾与 2 秒坚守（每 10 秒一次）。', procs: [{ on: 'hurt', icd: 10, desc: '合盖', ops: [{ op: 'buff', who: 'self', dur: 4, id: 'mimicchest_shut', name: '合盖', shield: 1, status: [st('fortify', 2)] }] }] },
+        skill: { name: '箱中假寐', desc: '缩进箱中隐去身形 4 秒，坚如磐石并获得 1.8 倍灵力护盾；身侧摆出一只虚掩的宝匣，凡有踏近者，匣口猛合——4 倍重咬，生命低于 15% 者直接吞下，余者被咬住 2 秒动弹不得，咬下的分量有两成化作你的血气。', life: '在野兽眼里你只是一件新奇玩意：10 米内的灵兽会放下戒心凑近来嗅，被匣口轻轻衔住的 2 秒正好贴符。秘境里搜箱遇敌，蹲下便是。',
+          element: 'shadow', tags: ['guard', 'trap', 'control', 'life'], cd: 16, cost: 24, anim: 'guard',
+          ops: [
+            { op: 'buff', who: 'self', dur: 6, id: 'mimicchest_nap', name: '假寐', shield: 1.8, status: [st('stealth', 4), st('fortify', 4)] },
+            { op: 'nova', at: 'self', radius: 10, shape: 'coin', payload: hit(0, { gauge: 0.1, world: { lure: 2.5 } }) },
+            { op: 'trap', at: 'self', count: 1, spread: 0.5, radius: 2.8, arm: 0.35, dur: 10, shape: 'fang', ops: [{ op: 'nova', radius: 3.4, shape: 'fang', payload: hit(4, { execute: 0.15, leech: 0.2, status: [st('root', 2)], world: { mine: 3, chop: 3, gust: 2 } }) }] },
+          ] },
+        awaken: [aw('多摆一只宝匣', { k: 'multi', add: 1 }, { k: 'power', mul: 1.1 }), aw('假寐更沉：护盾更厚，咬合更远', { k: 'guard', shield: 0.8 }, { k: 'area', mul: 1.2 })],
+      }),
+      wing: form('mimicchest', 'wing', {
+        kind: 'spirit', name: '换位·暗格翼', desc: '两扇箱盖一样的虚影在背后开开合合，每合一次，你就不在原来的地方了。', stats: { move: 0.06, luck: 0.06, crit: 0.04 },
+        passive: { desc: '闪避时遗落一枚假元宝，敌人踩中便炸得满脸铜锈，致盲 1.5 秒（每 4 秒一次）。', procs: [{ on: 'dash', icd: 4, desc: '假元宝', ops: [{ op: 'trap', at: 'origin', count: 1, radius: 1.5, arm: 0.35, dur: 7, shape: 'coin', ops: [{ op: 'nova', radius: 2, shape: 'coin', payload: hit(0.5, { status: [st('blind', 1.5)] }) }] }] }] },
+        skill: { name: '偷梁换柱', desc: '先在脚下留一只上好引线的火药匣，再与 18 米内瞄准的目标互换位置——你到了他那里，他正好坐在箱子上（界主与图腾搬不动；无人可换时，你便径直落到瞄准处）。匣子半秒后炸开并破甲；你落脚处扬起金粉，伤敌致盲。', life: '身陷重围时把自己换出去；金粉落定，新落脚处 6 米内的掉落物自行滚来，藏着的箱子与机关也沾上金光现了形。',
+          element: 'shadow', tags: ['move', 'trap', 'area', 'control'], cd: 11, cost: 20, anim: 'cast',
+          ops: [
+            { op: 'zone', at: 'self', radius: 1.2, dur: 0.65, tick: 0.6, shape: 'lantern', payload: hit(0.1, { gauge: 0.2 }), onEnd: [{ op: 'nova', element: 'rock', radius: 4, shape: 'fireball', payload: hit(2.3, { knock: 2, lift: 1, status: [st('armorBreak', 6)], world: { mine: 4, chop: 2 } }) }] },
+            { op: 'special', id: 'swap', at: 'target', delay: 0.12, range: 18, radius: 4 },
+            { op: 'nova', at: 'self', delay: 0.22, radius: 3.6, shape: 'coin', payload: hit(1.7, { status: [st('blind', 2)] }) },
+            { op: 'nova', at: 'self', delay: 0.25, radius: 6, shape: 'sand', payload: hit(0, { gauge: 0, world: { gust: 4, reveal: 3 } }) },
+          ] },
+        awaken: [aw('换得更远，火药更足', { k: 'range', mul: 1.3 }, { k: 'power', mul: 1.12 }), aw('换位瞬间自身隐入暗格 1.5 秒', { k: 'proc', proc: { on: 'cast', icd: 6, desc: '暗格', ops: [{ op: 'buff', who: 'self', dur: 1.5, id: 'mimicchest_slip', name: '暗格', status: [st('stealth', 1.5)] }] } })],
+      }),
+      relic: form('mimicchest', 'relic', {
+        kind: 'chest', name: '聚宝·贪婪匣', desc: '巴掌大的描金小匣，永远装不满。喂它一枚灵玉，它会还你一口牙印和一场富贵。', stats: { luck: 0.15, harvest: 0.08, craft: 0.04 },
+        passive: { desc: '采尽资源时 20% 几率匣口大开，把 9 米内掉落物吸来，并诱使矿脉多吐一份（每 5 秒一次）。', procs: [{ on: 'harvest', chance: 0.2, icd: 5, desc: '匣口大开', ops: [{ op: 'special', id: 'magnet', at: 'self', radius: 9, dur: 0.8, power: 1 }] }] },
+        skill: { name: '贪婪匣', desc: '掀开匣盖，喂入 16 枚灵玉化作金雨，砸向 5 米之内，匣口随后合咬一记（灵玉不足时金雨威力减半；金雨每击败一敌，便吐还一捧灵玉）。随后 10 秒“财气”加身：机缘 +40%、采集 +20%，每击败一敌再耗五枚灵玉落一阵小金雨，掉落物自动飞入怀中。', life: '开宝箱、挖珍矿、收上品庄稼之前先开匣：10 秒内一切掉落成色更好。财气期间每采尽一处资源，匣子都会替你把周围的散货收拢，并让邻近矿脉多吐一份。',
+          element: 'shadow', tags: ['proj', 'buff', 'life'], cd: 18, cost: 24, anim: 'throw',
+          ops: [
+            { op: 'special', id: 'coinrain', at: 'aim', range: 18, radius: 5, count: 16, power: 1 },
+            { op: 'nova', at: 'aim', range: 18, delay: 0.9, radius: 5, shape: 'fang', payload: hit(1.6, { execute: 0.1, status: [st('mark', 6)], world: { mine: 3, chop: 2 } }) },
+            { op: 'buff', who: 'self', dur: 10, id: 'mimicchest_wealth', name: '财气', stats: { luck: 0.4, harvest: 0.2 }, procs: [
+              { on: 'kill', icd: 0.6, desc: '吐宝', ops: [{ op: 'special', id: 'coinrain', radius: 3, count: 5, power: 0.6 }, { op: 'special', id: 'magnet', at: 'self', radius: 12, dur: 0.6, power: 0.3 }] },
+              { on: 'harvest', icd: 1.5, desc: '收拢散货', ops: [{ op: 'special', id: 'magnet', at: 'self', radius: 10, dur: 0.8, power: 0.8 }] },
+            ] },
+          ] },
+        awaken: [aw('多喂两枚：金雨更密，匣口连咬三回', { k: 'multi', add: 2 }), aw('富贵险中求：财气延长 40%，金雨更重', { k: 'dur', mul: 1.4 }, { k: 'power', mul: 1.12 })],
+      }),
+    },
+    rune: { id: 'mimicchest', name: '聚宝', desc: '施放幻技后 8 秒内机缘 +25%、采集 +15%（每 8 秒一次）；击败敌人时耗四枚灵玉，在原地落下一阵金雨，金雨再毙敌则吐还灵玉（每 1 秒一次）。', life: '采集、收割、开箱的产量与成色一并提升；立于纹柱时，灵枢柱效率 +30%、作用量 +20%。', mods: [{ k: 'world', mul: 1.2 }, { k: 'proc', proc: { on: 'cast', icd: 8, desc: '聚宝', ops: [{ op: 'buff', who: 'self', dur: 8, id: 'mimicchest_rune', name: '聚宝', stats: { luck: 0.25, harvest: 0.15 } }] } }, { k: 'proc', proc: { on: 'kill', icd: 1, desc: '落金', ops: [{ op: 'special', id: 'coinrain', radius: 2.5, count: 4, power: 0.5 }] } }] },
+    ult: {
+      name: '真身·万宝魔匣', desc: '化为一座会走路的藏宝库，登场倾箱而出，24 枚灵玉化作金雨覆地；普攻是震得满屋金币乱跳的开合巨口，期间幻技命中皆引来从天而降的金锭。', dur: 12, stats: { def: 0.35, atk: 0.25, luck: 0.5, hp: 0.15 },
+      start: [{ op: 'nova', at: 'self', radius: 7, shape: 'coin', payload: hit(1.8, { knock: 4, status: [st('stun', 0.8)] }) }, { op: 'special', id: 'coinrain', at: 'self', delay: 0.3, radius: 9, count: 24, power: 0.7 }],
+      basic: [{ op: 'melee', reach: 4.4, angle: 1.8, shape: 'fang', payload: hit(1.05, { leech: 0.06, knock: -1, gauge: 0.7, world: { mine: 4, chop: 4, reap: 1, gust: 2 } }) }, { op: 'proj', at: 'self', element: 'light', delay: 0.15, pattern: 'ring', count: 6, speed: 20, radius: 0.35, dist: 10, homing: 2, shape: 'coin', payload: hit(0.18, { gauge: 0.2, world: { mine: 0.6 } }) }], basicInterval: 0.6, mods: [{ k: 'skyfall', count: 2, power: 0.28 }],
+    },
+    attacks: [
+      { id: 'snap', name: '合盖猛咬', range: 2.8, cd: 2.4, windup: 0.45, tele: { kind: 'cone', size: 3, angle: 1.5 }, ops: [{ op: 'melee', reach: 3, angle: 1.5, shape: 'fang', payload: hit(1.4, { status: [st('bleed', 4)] }) }] },
+      { id: 'coins', name: '金钱镖', min: 3, range: 15, cd: 6, windup: 0.7, element: 'rock', tele: { kind: 'cone', size: 13, angle: 0.9 }, ops: [{ op: 'proj', count: 7, spread: 0.9, speed: 18, radius: 0.35, dist: 16, bounce: 1, shape: 'coin', payload: hit(0.45, { gauge: 0.3 }) }] },
+      { id: 'tongue', name: '长舌卷客', min: 4, range: 10, cd: 9, windup: 0.8, tele: { kind: 'line', size: 10 }, ops: [{ op: 'melee', reach: 10, angle: 0.25, shape: 'tentacle', payload: hit(0.7, { knock: -7 }) }, { op: 'melee', delay: 0.55, reach: 3.4, angle: 2, shape: 'fang', payload: hit(1.5) }] },
+      { id: 'boxes', name: '满地宝匣', range: 14, cd: 15, windup: 1, tele: { kind: 'circle', size: 5, at: 'target' }, ops: [{ op: 'trap', at: 'aim', range: 14, count: 5, spread: 5, radius: 1.6, arm: 0.8, dur: 12, shape: 'fang', ops: [{ op: 'nova', radius: 2.2, shape: 'fang', payload: hit(1.1, { status: [st('root', 0.8)] }) }] }] },
+    ],
+    companion: { role: 'gather', aura: { luck: 0.1, harvest: 0.05 }, desc: '蹦蹦跳跳跟在后头，打架时张口就咬，路过掉落物时总是第一个扑上去——放心，它会还给你的。' },
+    work: { haul: 5, guard: 3, craft: 1 },
+    ranch: { product: 'relic_bronze', every: 2400, feed: ['mineral', 'spirit'], likes: ['pearl', 'gearpart', 'relic_bronze'] },
+    temper: 'territorial', active: 'any', capture: { base: 0.08, hint: '甲壳极硬，先破甲再谈别的；长舌卷客之后它会愣一下，那便是空当。随身带几颗沧珠——它见了亮晶晶的东西，连咬人都会忘。' },
+    drops: [{ item: 'relic_bronze', n: [1, 1], chance: 0.5 }, { item: 'voiddust', n: [1, 3], chance: 0.8 }, { item: 'pearl', n: [1, 3], chance: 0.5 }, { item: 'relic_jade', n: [1, 1], chance: 0.15 }, { item: 'realmkey', n: [1, 1], chance: 0.1 }],
+  },
+];

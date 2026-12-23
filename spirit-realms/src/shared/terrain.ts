@@ -15,6 +15,11 @@ export interface Terrain {
   biome(x: number, z: number): Biome;
   solids: Solid[];
   pois: Poi[];
+  /** 浮岛（绘制岛底/碎石用） */
+  isles?: { x: number; z: number; r: number; y: number }[];
+  /** 秘境房间（小地图用） */
+  rooms?: { x: number; z: number; hx: number; hz: number; y: number; kind: string }[];
+  lavaY?: number;                                // 熔岩面高度（仅有熔岩的地形）
 }
 /** tier 仅秘境使用（影响布局规模） */
 export type CreateTerrain = (def: WorldDef | RealmDef, seed: number, tier?: number) => Terrain;

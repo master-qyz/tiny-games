@@ -4,8 +4,9 @@
  */
 import type { BeastInst, Element, ItemStack, LoadoutSlot, Payload, Rarity, SkillKey, SkillOp, StatusApply, StatMods, WorldFx, StatusId, Proc, WorldId } from '../shared/types';
 import type { Aim, Faction } from '../shared/protocol';
-import type { BeastEnt, CastCtx, ChestEnt, Conn, DropEnt, Ent, NodeEnt, PlayerEnt, RaiderEnt, Unit } from './ents';
+import type { BeastEnt, BldEnt, CastCtx, ChestEnt, Conn, DropEnt, Ent, NodeEnt, PlayerEnt, RaiderEnt, Unit } from './ents';
 import type { World } from './world';
+import type { Game } from './game';
 
 export interface Services {
   // ── 战斗引擎 combat/ ──
@@ -35,7 +36,7 @@ export interface Services {
   newInst(sp: string, lv: number, o?: Partial<BeastInst>): BeastInst;
   /** 给玩家一只灵兽（入灵兽囊，更新图鉴，触发 capture 事件） */
   giveBeast(p: PlayerEnt, inst: BeastInst, how: 'capture' | 'befriend' | 'breed' | 'reward'): void;
-  spawnBeast(w: World, sp: string, lv: number, x: number, z: number, o?: { mode?: BeastEnt['mode']; inst?: BeastInst; owner?: number; mut?: string; shiny?: boolean; scale?: number; home?: BeastEnt['home']; faction?: Faction; team?: string }): BeastEnt;
+  spawnBeast(w: World, sp: string, lv: number, x: number, z: number, o?: { mode?: BeastEnt['mode']; inst?: BeastInst; owner?: number; mut?: string; shiny?: boolean; scale?: number; home?: BeastEnt['home']; faction?: Faction; team?: string; elite?: boolean; mul?: number }): BeastEnt;
   spawnRaider(w: World, squad: string, lv: number, x: number, z: number): RaiderEnt;
   tryCapture(w: World, p: PlayerEnt, b: BeastEnt, talismanBonus: number, extra: number): void;
   refreshCompanions(p: PlayerEnt): void;     // 根据 f1/f2 召出/收回随行
@@ -43,24 +44,40 @@ export interface Services {
   addMastery(p: PlayerEnt, inst: BeastInst, n: number): void;
   unitDied(w: World, u: Unit, killer: Unit | null): void;     // 战斗引擎在 hp<=0 时调用；分派掉落/重生/倒地
   // ── 背包与物品 items ──
-  /** 返回放不下的数量；秘境中自动进灵囊 */
+  /** 返回放不下的数量（不会自动落地，由调用方处理；想自动落地用 giveOrDrop）；秘境中自动进灵囊且不发 gather 事件（撤离清空 p.realm 后用 giveOrDrop 转入主背包即计数） */
   give(p: PlayerEnt, id: string, n: number, q?: Rarity, silent?: boolean): number;
   take(p: PlayerEnt, id: string, n: number): boolean;
   count(p: PlayerEnt, id: string): number;
   spawnDrop(w: World, x: number, y: number, z: number, s: ItemStack, owner?: string): DropEnt | null;
   addXp(p: PlayerEnt, n: number): void;
   addJade(p: PlayerEnt, n: number): void;
+  /** 给物品，放不下的掉在脚边 */
+  giveOrDrop(p: PlayerEnt, id: string, n: number, q?: Rarity, silent?: boolean): void;
+  /** 背包 + 12m 内储物箱的材料数量；takeNear 一次性扣除整张清单（不足则不扣，返回 false） */
+  countNear(p: PlayerEnt, id: string): number;
+  takeNear(p: PlayerEnt, cost: { id: string; n: number }[], mul?: number): boolean;
+  /** 悟性 */
+  addInsight(p: PlayerEnt, n: number): void;
+  /** 救起倒地玩家（hp=回复生命比例） */
+  raise(p: PlayerEnt, hp: number): void;
+  /** 就寝/起身：全员就寝则跳到清晨（床交互 act='sleep' 时调用） */
+  sleep(w: World, p: PlayerEnt): void;
+  /** 打开储物箱界面（建筑 func.t='chest'），之后内容变化自动重发 */
+  openStore(w: World, p: PlayerEnt, e: BldEnt): void;
   // ── 采集 gather / 种田 farm / 建造 build ──
   /** 对非战斗实体施加生活作用（资源点/地块/建筑/掉落/宝箱机关）。返回是否产生效果 */
   worldHit(w: World, src: Unit | null, e: Ent, fx: WorldFx, ctx?: CastCtx): boolean;
   /** 对一片地面施加作用（开垦、浇水、冻结水面、升温、收割、吹送掉落） */
   groundFx(w: World, src: Unit | null, x: number, z: number, r: number, fx: WorldFx, ctx?: CastCtx): void;
+  /** temp=存在秒数的临时资源点；永久资源点请传稳定的 slot(≥10000)，采尽状态按 slot 存档 */
   spawnNode(w: World, def: string, x: number, z: number, o?: { temp?: number; scale?: number; slot?: number }): NodeEnt | null;
   regrowNodes(w: World, x: number, z: number, r: number, n: number): number;
   sowArea(w: World, p: PlayerEnt, x: number, z: number, r: number): number;
   // ── 灵枢柱/生活系统 life ──
   /** 把配方加入设施队列（材料已在此函数内扣除） */
   enqueueCraft(w: World, p: PlayerEnt, bldId: number, recipe: string, n: number): boolean;
+  /** 建筑受损（野兽/界主可调用）：归零即摧毁并散落内容，上层随之坍塌；天然遗迹无效 */
+  hurtBuilding(w: World, e: BldEnt, n: number, src?: Unit | null): void;
   facilityBoost(w: World, x: number, z: number, r: number, mul: number, dur: number): void;
   // ── 世界与秘境 ──
   unlockWorld(p: PlayerEnt | null, id: WorldId): void;
@@ -75,6 +92,8 @@ export interface Services {
   rollLoot(w: World, tier: number, bias: number, p?: PlayerEnt): ItemStack;
   // ── 通用 ──
   slotUnlocked(p: PlayerEnt, s: LoadoutSlot): boolean;
+  /** 嘲讽：dur 秒内强制 AI 单位 u 以 src 为目标（灵兽/掠夺者；对玩家无效） */
+  taunt(w: World, u: Unit, src: Unit, dur: number): void;
   toast(p: PlayerEnt, text: string, kind?: 'info' | 'good' | 'bad' | 'epic', icon?: string): void;
   connOf(p: PlayerEnt): Conn | null;
 }
@@ -84,3 +103,6 @@ export const svc: Services = new Proxy({} as Record<string, unknown>, {
   get(t, k: string) { if (k in t) return t[k]; return (..._a: unknown[]) => { if (!warned.has(k)) { warned.add(k); console.warn(`[svc] 服务未实现: ${k}`); } return undefined; }; },
   set(t, k: string, v) { t[k] = v; return true; },
 }) as unknown as Services;
+/** 玩家实体 -> 所属 Game（只拿到 p 的服务用；一个 Node 进程内可能有多个房间，禁止用模块级单例） */
+export const games = new WeakMap<PlayerEnt, Game>();
+export const gameOf = (p: PlayerEnt): Game => games.get(p)!;

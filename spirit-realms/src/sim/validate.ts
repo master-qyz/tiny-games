@@ -6,7 +6,7 @@ const T: Record<Cmd['c'], Record<string, string>> = {
   interact: { id: 'i', act: 's?', arg: 'v?' }, useItem: { slot: 'i', aim: 'a' }, tool: { item: 's', aim: 'a' },
   inv: { op: 's', a: 'i', b: 'i?', n: 'i?' }, hot: { i: 'i', item: 's0' }, chest: { id: 'i', op: 's', slot: 'i?', n: 'i?' }, craft: { recipe: 's', n: 'i', station: 'i?' },
   build: { bld: 's', x: 'n', y: 'n', z: 'n', rot: 'i' }, demolish: { id: 'i' },
-  loadout: { slot: 's', uid: 's0' }, preset: { i: 'i' }, beast: { op: 's', uid: 's', arg: 's?' }, station: { bld: 'i', uid: 's0' }, breed: { bld: 'i', a: 's', b: 's' }, hatch: { bld: 'i' }, command: { mode: 's', target: 'i?' },
+  loadout: { slot: 's', uid: 's0' }, preset: { i: 'i' }, combo: { id: 's' }, beast: { op: 's', uid: 's', arg: 's?' }, station: { bld: 'i', uid: 's0' }, breed: { bld: 'i', a: 's', b: 's' }, hatch: { bld: 'i' }, command: { mode: 's', target: 'i?' },
   tech: { id: 's' }, quest: { op: 's', id: 's' }, talk: { id: 'i' }, shop: { id: 'i', op: 's', item: 's', n: 'i' }, offer: { world: 's' }, attune: { world: 's' }, travel: { world: 's' },
   realm: { op: 's', realm: 's?', tier: 'i?', pvp: 'b?', squad: 's?' }, safe: { slot: 'i' }, respawn: {}, reviveAlly: { id: 'i' }, chat: { text: 'S' }, emote: { id: 's' }, ping3d: { x: 'n', y: 'n', z: 'n', kind: 's' }, tutorial: { step: 'i' }, save: {}, cheat: { cmd: 'S' },
 };

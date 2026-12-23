@@ -1,12 +1,13 @@
-import type { CreateTerrain } from './terrain';
-import { fbm } from './math';
-/** 占位实现，待世界生成模块替换 */
-export const createTerrain: CreateTerrain = (def, seed) => {
-  const half = def.size / 2, s = def.terrain;
-  const height = (x: number, z: number) => (fbm(x / s.scale, z / s.scale, seed) - 0.4) * s.amp;
-  return {
-    size: def.size, half, water: s.water, void: s.void ?? null, height,
-    slope: (x, z) => Math.min(1, Math.hypot(height(x + 0.5, z) - height(x - 0.5, z), height(x, z + 0.5) - height(x, z - 0.5))),
-    biome: () => 'grass', solids: [], pois: [{ kind: 'spawn', x: 0, y: height(0, 0), z: 0, r: 5 }],
-  };
+/** 世界生成入口。结果是纯数据且只读，按 (def, seed, tier) 缓存最近若干份。细节见 docs/WORLDGEN.md */
+import type { CreateTerrain, Terrain } from './terrain';
+import type { RealmDef, WorldDef } from './types';
+import { buildWorld } from './worldgen/layout';
+import { buildRealm } from './worldgen/realms';
+import { STYLES } from './worldgen/styles';
+
+const cache = new WeakMap<WorldDef | RealmDef, Map<string, Terrain>>();
+export const createTerrain: CreateTerrain = (def, seed, tier) => {
+  let m = cache.get(def); if (!m) cache.set(def, m = new Map()); const k = seed + ':' + (tier ?? 0), hit = m.get(k); if (hit) return hit;
+  const t = STYLES[def.terrain.style] ? buildWorld(def as WorldDef, seed) : buildRealm(def as RealmDef, seed, tier ?? 1);
+  if (m.size >= 4) m.delete(m.keys().next().value!); m.set(k, t); return t;
 };

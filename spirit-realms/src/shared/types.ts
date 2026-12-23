@@ -136,6 +136,8 @@ interface OpBase {
   range?: number;             // aim 点最大距离
   shape?: FxShape;
   element?: Element;          // 覆盖视觉/附着元素
+  /** 编译产物：施放方向相对瞄准方向的水平偏转（弧度，π=反向）。瞄准点绕施法者(或 origin)同步旋转。镜影/多重光束/并列领域使用 */
+  yaw?: number;
 }
 /** 近战扇形 */
 export interface MeleeOp extends OpBase { op: 'melee'; reach: number; angle: number; hits?: number; interval?: number; payload: Payload; onHit?: SkillOp[] }
@@ -169,7 +171,7 @@ export interface BuffOp extends OpBase {
   procs?: Proc[];
 }
 /** 召唤物。kind: totem=固定炮台/图腾 spirit=跟随的灵体 beast=召唤灵兽外形的战斗单位 */
-export interface SummonOp extends OpBase { op: 'summon'; kind: 'totem' | 'spirit' | 'beast'; count: number; dur: number; hp?: number; interval: number; reach: number; ops: SkillOp[]; species?: string; scale?: number; taunt?: boolean }
+export interface SummonOp extends OpBase { op: 'summon'; kind: 'totem' | 'spirit' | 'beast'; count: number; dur: number; hp?: number; interval: number; reach: number; ops: SkillOp[]; species?: string; scale?: number; taunt?: boolean; /** 以施法者外形出现的分身（SummonEnt.form='clone'） */ clone?: boolean }
 /** 环绕物 */
 export interface OrbitOp extends OpBase { op: 'orbit'; count: number; radius: number; dur: number; speed: number; payload: Payload; release?: SkillOp[]; onHit?: SkillOp[] }
 /** 弹跳链 */
@@ -372,6 +374,8 @@ export interface BeastInst {
   hp: number;                 // 0~1 比例
   wound?: number;             // 灵伤剩余秒数
   gen: number;                // 繁育代数
+  /** 因灵伤/驻守暂离的阵位 [阵谱序号, 槽位]，恢复后自动归位 */
+  back?: [number, LoadoutSlot][];
   /** 位置：box=灵兽囊 party 由 loadout 推导 bld:<entId>=驻守/放养 */
   at: string;
 }
@@ -440,6 +444,7 @@ export interface ItemDef {
   talisman?: { bonus: number };                 // 契符：捕捉倍率
   fert?: { quality: number; grow: number };
   seal?: { species: string };                   // 灵纹刻印
+  learn?: { insight?: number; xp?: number };    // use='learn'：研读后获得悟性/经验
   use?: 'eat' | 'plant' | 'throw' | 'tool' | 'seal' | 'fert' | 'learn' | 'revive' | 'heal' | 'recall';
 }
 export interface ItemStack { id: string; n: number; q?: Rarity }   // q=作物/料理品质
@@ -587,10 +592,11 @@ export interface PlayerSave {
   reactions: string[]; resonances: string[];          // 已发现
   hp: number; hunger: number; world: string; x: number; y: number; z: number;
   bedWorld?: string; bed?: [number, number, number];
-  buffs: { name: string; left: number; stats: StatMods }[];
+  buffs: { name: string; left: number; stats: StatMods; food?: boolean }[];   // 料理/丹药增益（food=料理，同时只能有一种）
   stats: Record<string, number>;                      // 统计
   safe: number;                                       // 秘境保险格数
   tutorial: number;
+  marks?: Record<string, number>;                     // 进度标记（任务回溯/图鉴首次，不同步）
 }
 export interface GameSave {
   v: number; id: string; name: string; seed: number; created: number; played: number;

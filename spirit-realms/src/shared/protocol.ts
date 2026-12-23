@@ -23,6 +23,7 @@ export type Cmd =
   // 灵兽
   | { c: 'loadout'; slot: LoadoutSlot; uid: string | null }
   | { c: 'preset'; i: number }                                            // 切换阵谱
+  | { c: 'combo'; id: string }                                            // 多个羁绊同时激活时，指定 Z 键使用哪一个合体技（id=羁绊 id，候选见 availableCombos）
   | { c: 'beast'; op: 'rename' | 'release' | 'feed' | 'pet' | 'seal' | 'heal'; uid: string; arg?: string }
   | { c: 'station'; bld: number; uid: string | null }                     // 驻守灵枢柱/纹柱/牧场
   | { c: 'breed'; bld: number; a: string; b: string } | { c: 'hatch'; bld: number }
@@ -89,7 +90,7 @@ export type FxEvent =
   | { f: 'sfx'; s: string; x?: number; y?: number; z?: number }
   | { f: 'text'; x: number; y: number; z: number; text: string; color?: string }
   | { f: 'emote'; id: number; e: string }
-  | { f: 'mark'; x: number; y: number; z: number; kind: string; by: string }
+  | { f: 'mark'; x: number; y: number; z: number; kind: string; by: string; dur?: number }   // kind 除队友标记外还有 chest/lock/ore/exit（显现）；dur=显示秒数
   | { f: 'magic'; s: string; x: number; y: number; z: number; el?: Element; n?: number }; // 通用小特效：gather/plant/water/build/upgrade/harvest/unlock/portal
 
 /** 每 tick 自身状态 */
@@ -116,6 +117,9 @@ export interface RealmHud {
   mutators: string[]; bag: (ItemStack | null)[]; safe: boolean[]; value: number; beasts: string[];                          // 本次捕获(uid)
   extracts: { id: number; x: number; z: number; name: string; state: 'open' | 'locked' | 'timed'; note: string }[];
   squads: { name: string; alive: number; color: string }[];
+  pvp?: boolean;
+  extracting?: { id: number; left: number; total: number };                                                                 // 撤离引导进度
+  caught?: { uid: string; sp: string; lv: number; mut?: string; shiny?: boolean }[];                                        // 与 beasts 同序的展示信息
 }
 export interface RealmResult { ok: boolean; realm: RealmId; tier: number; time: number; items: ItemStack[]; beasts: { sp: string; mut?: string }[]; value: number; kills: number; lost: ItemStack[]; reason?: string }
 
@@ -131,7 +135,7 @@ export type SMsg =
   | { m: 'env'; time: number; day: number; weather: WeatherId }
   | { m: 'toast'; text: string; kind?: 'info' | 'good' | 'bad' | 'epic'; icon?: string }
   | { m: 'loot'; items: ItemStack[] }                                                                 // 右侧拾取提示
-  | { m: 'open'; ui: string; id?: number; data?: unknown }                                            // 打开界面：chest/station/npc/gate/altar/rift/nest/pillar/ranch/market/search
+  | { m: 'open'; ui: string; id?: number; data?: unknown }                                            // 打开界面：chest/station/npc/gate/altar/rift/nest/pillar/ranch/market/search；chest 的 data={items,slots,sync}，sync=true 仅刷新已打开的箱子
   | { m: 'dialog'; npc: string; lines: string[]; quests: { id: string; state: 'new' | 'active' | 'ready' }[]; shop: boolean; id: number }
   | { m: 'chat'; from: string; text: string; sys?: boolean }
   | { m: 'party'; p: { id: number; pid: string; name: string; lv: number; hp: number; world: string; x: number; z: number; downed?: boolean; ping?: number }[] }
@@ -140,6 +144,21 @@ export type SMsg =
   | { m: 'saved'; save?: GameSave }                                                                   // 单机：把存档交给前端持久化
   | { m: 'pong'; t: number }
   | { m: 'kick'; why: string };
+
+// ───────── 世界与秘境界面数据（open.data） ─────────
+export interface CondView { t: string; text: string; ok: boolean; cur: number; max: number; items?: { id: string; n: number; given: number; have: number }[] }
+/** ui 'gate'：groups 任一组全部满足即解锁；献祭发 {c:'offer',world}，前往发 {c:'travel',world} */
+export interface GateData { world: boolean; worlds: { id: WorldId; name: string; title: string; lv: [number, number]; unlocked: boolean; here: boolean; players: number; groups: CondView[][] }[] }
+/** ui 'altar'：elements=当前灵阵各元素上阵数；叩界发 {c:'attune',world} */
+export interface AltarData { world: boolean; elements: Partial<Record<Element, number>>; worlds: { id: WorldId; name: string; text: string; element: Element; have: number; count: number; unlocked: boolean }[] }
+/** ui 'rift'：进入/加入集结发 {c:'realm',op:'enter',…}，集结期间 lobby 每秒刷新，退出集结发 op:'abandon' */
+export interface RiftData {
+  world: boolean; keys: number; realms: { id: RealmId; name: string; title: string; desc: string; dur: number; exclusive: string[]; best: number }[]; lv: number[];   // lv=各阶位的敌人等级
+  stray?: { realm: RealmId; tier: number; left: number };                                                                   // 流浪裂隙：免符钥，目的地固定
+  lobby?: { realm: RealmId; tier: number; pvp: boolean; left: number; members: { name: string; squad: 'team' | 'solo' }[]; joined: boolean };
+}
+/** ui 'search'：'?'=尚未搜出；left/total=当前格剩余/总秒数（state!=='searching' 时为 0） */
+export interface SearchData { def: string; items: (ItemStack | null | '?')[]; left: number; total: number; lock?: Element; state: 'searching' | 'paused' | 'done' }
 
 export interface RoomInfo { code: string; name: string; players: number; max: number; locked: boolean; day: number }
 export type { ActiveSlot };

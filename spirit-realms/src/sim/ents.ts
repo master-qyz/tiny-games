@@ -63,7 +63,8 @@ export interface RaiderEnt extends UnitBase { kind: 'raider'; squad: string; gea
 /** 召唤物：图腾/灵体/分身/幻象 */
 export interface SummonEnt extends UnitBase { kind: 'summon'; form: 'totem' | 'spirit' | 'beast' | 'clone' | 'decoy'; shape: string; owner: number; interval: number; next: number; reach: number; ops: SkillOp[]; ctx: any; taunt?: boolean; sp?: string; scale: number; look?: PlayerSave['look']; gear?: any }
 export interface NodeEnt extends EntBase { kind: 'node'; def: NodeDef; hp: number; scale: number; respawnAt: number; slot: number; temp?: boolean }
-export interface DropEnt extends EntBase { kind: 'drop'; stack: ItemStack; owner?: string; vx: number; vz: number; magnet?: number }
+/** magnet=正飞向的实体 id；owner 在 ownUntil(world.time) 前独占；from=丢弃者 pid（走开前不会被自己吸回） */
+export interface DropEnt extends EntBase { kind: 'drop'; stack: ItemStack; owner?: string; vx: number; vz: number; magnet?: number; ownUntil?: number; from?: string }
 export interface BldEnt extends EntBase { kind: 'bld'; def: BuildingDef; hp: number; owner: string; core?: { inst: BeastInst; owner: string }; data: Record<string, any> }
 export interface PlotEnt extends EntBase { kind: 'plot'; crop?: string; growth: number; water: number; quality: number; boost: Partial<Record<Element, number>>; owner: string; bld?: number; dry: number }
 export interface ChestEnt extends EntBase { kind: 'chest'; def: string; opened: boolean; items: (ItemStack | null)[]; lock?: Element; searched: number; poi?: string }
@@ -87,5 +88,12 @@ export interface CastCtx {
   mul: number;                       // 全局倍率
   hitSet?: Set<number>;
   skillId?: string; species?: string; world?: number;   // world=生活作用倍率
+  // —— 以下由战斗引擎维护 ——
+  nested?: boolean;                  // 处于 onHit/onEnd/release/proc 内：op 默认作用点变为 origin
+  chain?: Proc[];                    // 本条连锁上已触发过的 proc（同一 proc 不会自我递归）
+  prism?: Element;                   // 轮换元素：覆盖一切 payload/op 元素
+  fac?: boolean;                     // 设施（灵枢柱）施放：无施法者但视为玩家方
+  /** 采集产物的去向：设施等无主来源可接管（不传则掉在地上） */
+  sink?: (s: ItemStack) => void;
 }
 export type { RuneDef, World };
