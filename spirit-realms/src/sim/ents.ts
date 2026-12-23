@@ -1,0 +1,91 @@
+/** 模拟层实体（可变对象）。所有字段改变后若需要同步到客户端，调用 world.touch(ent)。 */
+import type { BeastInst, BuildingDef, CompiledLoadout, Element, ItemStack, NodeDef, PlayerSave, Proc, RuneDef, SkillKey, SkillOp, StatMods, StatusId, UnitStats } from '../shared/types';
+import type { AnimName, EntKind, Faction, RealmHud } from '../shared/protocol';
+import type { World } from './world';
+
+export interface EntBase {
+  id: number; kind: EntKind; x: number; y: number; z: number; rot: number; radius: number; height: number;
+  rev: number;                 // 视图版本（touch 递增）
+  mrev: number;                // 位移快照版本（单位专用，world 自动维护）
+  dead?: boolean;              // 标记后于本 tick 末移除
+  expire?: number;             // world.time 到期自动移除（onExpire 回调）
+  onExpire?: () => void;
+  persist?: boolean;           // 由所属系统负责存档
+}
+export interface StatusInst { id: StatusId; left: number; stack: number; power: number; src?: number; tick?: number }
+export interface BuffInst { id: string; name: string; left: number; stats?: StatMods; procs?: Proc[]; src?: number; data?: Record<string, unknown> }
+export interface UnitBase extends EntBase {
+  name: string; lv: number; faction: Faction;
+  team: string;                // 同 team 不互伤。玩家默认 'P'；秘境争锋时为小队 id；野兽 'W'；掠夺者为小队 id
+  hp: number;
+  base: UnitStats;             // 不含 buff 的面板（由所属系统写入）
+  stats: UnitStats;            // 含 buff/状态，由 svc.refreshStats 计算
+  shield: number;
+  element?: Element; element2?: Element;
+  gauges: Partial<Record<Element, number>>;   // 附着元素量，随时间衰减
+  statuses: StatusInst[]; buffs: BuffInst[];
+  anim: AnimName; animLock: number;           // animLock>0 时 AI/移动不覆盖动画
+  vx: number; vy: number; vz: number;         // 受击/击飞等外力速度
+  cds: Record<string, number>;                // 冷却剩余
+  lastHurt: number; lastHurtBy?: number; lastCombat: number;   // world.time
+  dmgBy: Record<number, number>;              // 伤害统计（玩家实体 id -> 伤害）
+  mood?: string;
+  /** 历史轨迹（rewind 用），每 0.25s 采样，战斗引擎维护 */
+  trail?: { t: number; x: number; y: number; z: number; hp: number }[];
+}
+export interface PlayerEnt extends UnitBase {
+  kind: 'player'; pid: string; save: PlayerSave; conn: Conn | null;
+  sp: number; stamina: number; ult: number;
+  ultOn?: { left: number; sp: string };
+  compiled: CompiledLoadout; ramp: Partial<Record<SkillKey, number>>; prism: number; comboStep: number; comboAt: number;
+  downed?: number;             // 倒地剩余秒
+  aim: { x: number; y: number; z: number; rot: number; pitch: number; target?: number };
+  hold?: string;               // 手持物
+  cmdMode: 'follow' | 'attack' | 'gather' | 'stay'; cmdTarget?: number;
+  lastSeq: number; moveAnim: string; airborne: number;
+  realm?: RealmPlayer;         // 在秘境中的状态
+  /** 本 tick 需要重发的自身分区 */
+  dirty: Set<string>;
+  impulseUntil: number;        // 位移技能期间放宽移动校验
+  safePos: [number, number, number];
+}
+export interface RealmPlayer { squad: string; bag: (ItemStack | null)[]; safe: boolean[]; beasts: BeastInst[]; startedAt: number; kills: number; hud?: RealmHud; extracting?: { id: number; left: number }; search?: { id: number; left: number; total: number } }
+export interface BeastEnt extends UnitBase {
+  kind: 'beast'; sp: string; inst?: BeastInst; owner?: number;       // owner=玩家实体 id（随行/牧场）
+  mode: 'wild' | 'boss' | 'follow' | 'ranch' | 'summon';
+  shiny: boolean; mut?: string; scale: number; phase: number;
+  home: { x: number; z: number; r: number };
+  ai: Record<string, any>;     // AI 系统私有
+  atkMul: number;
+  tame: number;                // 投喂亲和 0..100
+}
+export interface RaiderEnt extends UnitBase { kind: 'raider'; squad: string; gear: { weapon: string; armor?: string; wing?: string; relic?: string }; compiled: CompiledLoadout; loot: ItemStack[]; ai: Record<string, any>; look: PlayerSave['look'] }
+/** 召唤物：图腾/灵体/分身/幻象 */
+export interface SummonEnt extends UnitBase { kind: 'summon'; form: 'totem' | 'spirit' | 'beast' | 'clone' | 'decoy'; shape: string; owner: number; interval: number; next: number; reach: number; ops: SkillOp[]; ctx: any; taunt?: boolean; sp?: string; scale: number; look?: PlayerSave['look']; gear?: any }
+export interface NodeEnt extends EntBase { kind: 'node'; def: NodeDef; hp: number; scale: number; respawnAt: number; slot: number; temp?: boolean }
+export interface DropEnt extends EntBase { kind: 'drop'; stack: ItemStack; owner?: string; vx: number; vz: number; magnet?: number }
+export interface BldEnt extends EntBase { kind: 'bld'; def: BuildingDef; hp: number; owner: string; core?: { inst: BeastInst; owner: string }; data: Record<string, any> }
+export interface PlotEnt extends EntBase { kind: 'plot'; crop?: string; growth: number; water: number; quality: number; boost: Partial<Record<Element, number>>; owner: string; bld?: number; dry: number }
+export interface ChestEnt extends EntBase { kind: 'chest'; def: string; opened: boolean; items: (ItemStack | null)[]; lock?: Element; searched: number; poi?: string }
+export interface NpcEnt extends EntBase { kind: 'npc'; def: string }
+export interface MiscEnt extends EntBase { kind: 'portal' | 'platform' | 'wall' | 'extract' | 'grave'; def?: string; r: number; h?: number; el?: Element; owner?: number; team?: string; data: Record<string, any> }
+export type Unit = PlayerEnt | BeastEnt | RaiderEnt | SummonEnt;
+export type Ent = Unit | NodeEnt | DropEnt | BldEnt | PlotEnt | ChestEnt | NpcEnt | MiscEnt;
+export const isUnit = (e: Ent | undefined): e is Unit => !!e && (e.kind === 'player' || e.kind === 'beast' || e.kind === 'raider' || e.kind === 'summon');
+
+export interface Conn { id: string; send(msgs: unknown[]): void; close(why?: string): void; remote: boolean }
+
+/** 一次施放的上下文，贯穿 op 递归执行 */
+export interface CastCtx {
+  key: SkillKey | 'proc' | 'reaction' | 'ai' | 'facility';
+  atk: number; spi: number; element: Element;
+  /** 瞄准点（地面/目标）与朝向 */
+  ax: number; ay: number; az: number; rot: number; pitch?: number; target?: number;
+  /** 触发原点（onHit/onEnd 时为命中点） */
+  ox: number; oy: number; oz: number;
+  procs: Proc[]; depth: number;      // depth 限制连锁层数（>=4 不再触发 proc）
+  mul: number;                       // 全局倍率
+  hitSet?: Set<number>;
+  skillId?: string; species?: string; world?: number;   // world=生活作用倍率
+}
+export type { RuneDef, World };

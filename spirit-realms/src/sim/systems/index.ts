@@ -1,0 +1,20 @@
+/** 系统执行顺序（每 tick 依次执行）。文件归属见 docs/ARCHITECTURE.md */
+import type { System } from '../world';
+import '../registry';
+import { combatSystem } from '../combat';
+import { playerSystem } from './player';
+import { itemsSystem } from './items';
+import { gatherSystem } from './gather';
+import { questSystem } from './quests';
+import { miscSystem } from './misc';
+import { beastsSystem } from './beasts';
+import { aiSystem } from './ai';
+import { spawnSystem } from './spawn';
+import { raiderSystem } from './raiders';
+import { buildSystem } from './build';
+import { farmSystem } from './farm';
+import { facilitySystem } from './facility';
+import { ranchSystem } from './ranch';
+import { worldSystem } from './worlds';
+import { realmSystem } from './realm';
+export const SYSTEMS: System[] = [worldSystem, playerSystem, beastsSystem, spawnSystem, aiSystem, raiderSystem, combatSystem, gatherSystem, itemsSystem, buildSystem, farmSystem, facilitySystem, ranchSystem, realmSystem, questSystem, miscSystem];

@@ -1,0 +1,145 @@
+/** 客户端 <-> 模拟层 消息协议。单机时经 Worker/本地直连，联机时经 WebSocket(JSON)。 */
+import type { ActiveSlot, CastAnim, CompiledLoadout, Element, FxShape, GameSave, ItemStack, Loadout, LoadoutSlot, PlayerSave, SkillKey, SkillOpKind, StatusId, StatMods, WeatherId, WorldId, RealmId } from './types';
+
+// ───────── 客户端 -> 模拟 ─────────
+export interface Aim { x: number; y: number; z: number; rot: number; pitch: number; target?: number }
+export type Cmd =
+  | { c: 'join'; name: string; pid: string; look: PlayerSave['look']; room?: string; password?: string }
+  | { c: 'ping'; t: number }
+  // 移动：客户端预测并上报；服务器校验
+  | { c: 'move'; x: number; y: number; z: number; rot: number; a: MoveAnim; seq: number }
+  | { c: 'attack'; aim: Aim }                               // 按住左键每次出招都发
+  | { c: 'cast'; key: SkillKey; aim: Aim }
+  | { c: 'dodge'; rot: number }
+  | { c: 'interact'; id: number; act?: string; arg?: string | number }   // act 见各实体交互表
+  | { c: 'useItem'; slot: number; aim: Aim }                // 使用背包格 slot 的物品（吃/投掷契符/播种/工具挥动/施肥）
+  | { c: 'tool'; item: string; aim: Aim }                   // 手持工具左键
+  | { c: 'inv'; op: 'move' | 'split' | 'drop' | 'sort' | 'trash'; a: number; b?: number; n?: number }
+  | { c: 'hot'; i: number; item: string | null }
+  | { c: 'chest'; id: number; op: 'put' | 'take' | 'putAll' | 'takeAll' | 'stack'; slot?: number; n?: number }
+  | { c: 'craft'; recipe: string; n: number; station?: number }          // station=设施实体 id（hand 配方不填）
+  | { c: 'build'; bld: string; x: number; y: number; z: number; rot: 0 | 1 | 2 | 3 }
+  | { c: 'demolish'; id: number }
+  // 灵兽
+  | { c: 'loadout'; slot: LoadoutSlot; uid: string | null }
+  | { c: 'preset'; i: number }                                            // 切换阵谱
+  | { c: 'beast'; op: 'rename' | 'release' | 'feed' | 'pet' | 'seal' | 'heal'; uid: string; arg?: string }
+  | { c: 'station'; bld: number; uid: string | null }                     // 驻守灵枢柱/纹柱/牧场
+  | { c: 'breed'; bld: number; a: string; b: string } | { c: 'hatch'; bld: number }
+  | { c: 'command'; mode: 'follow' | 'attack' | 'gather' | 'stay'; target?: number }  // 随行指令
+  // 进度
+  | { c: 'tech'; id: string } | { c: 'quest'; op: 'accept' | 'submit'; id: string } | { c: 'talk'; id: number }
+  | { c: 'shop'; id: number; op: 'buy' | 'sell'; item: string; n: number }
+  | { c: 'offer'; world: WorldId }                                        // 在星门献祭
+  | { c: 'attune'; world: WorldId }                                       // 祭坛共鸣开启
+  | { c: 'travel'; world: WorldId }
+  // 秘境
+  | { c: 'realm'; op: 'enter' | 'abandon'; realm?: RealmId; tier?: number; pvp?: boolean; squad?: 'team' | 'solo' }
+  | { c: 'safe'; slot: number }                                           // 切换灵囊格的保险标记
+  | { c: 'respawn' } | { c: 'reviveAlly'; id: number }
+  | { c: 'chat'; text: string } | { c: 'emote'; id: string }
+  | { c: 'ping3d'; x: number; y: number; z: number; kind: string }        // 队友标记
+  | { c: 'tutorial'; step: number }
+  | { c: 'save' } | { c: 'cheat'; cmd: string };                          // cheat 仅单机调试
+export type MoveAnim = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'glide' | 'swim' | 'dodge';
+
+// ───────── 模拟 -> 客户端 ─────────
+export type EntKind = 'player' | 'beast' | 'raider' | 'summon' | 'node' | 'drop' | 'bld' | 'plot' | 'chest' | 'npc' | 'portal' | 'platform' | 'wall' | 'extract' | 'grave';
+export interface GearView { weapon?: string; armor?: string; wing?: string; relic?: string; core?: string; shiny?: string }   // 槽位 -> species id
+/** 实体视图（扁平、可增量更新；字段按 k 使用） */
+export interface EntView {
+  id: number; k: EntKind; x: number; y: number; z: number; rot: number;
+  // 单位
+  name?: string; lv?: number; hp?: number; maxHp?: number; sp?: string; scale?: number; team?: string; faction?: Faction;
+  look?: PlayerSave['look']; gear?: GearView; owner?: number; boss?: boolean; phase?: number; shiny?: boolean; mut?: string;
+  st?: [StatusId, number][];          // 状态与层数
+  au?: Element[];                     // 附着元素
+  shield?: number; ult?: string;      // 真身幻化中的 species
+  downed?: boolean; hold?: string;    // 手持物品 id
+  mood?: 'idle' | 'alert' | 'angry' | 'flee' | 'sleep' | 'happy' | 'work' | 'capture';
+  // 资源点/建筑/掉落/其他
+  def?: string;                       // NodeDef / BuildingDef / ContainerDef / NpcDef id / 召唤外形
+  item?: string; n?: number; q?: number;
+  hpp?: number;                       // 0..1 剩余
+  core?: string;                      // 驻守灵兽 species
+  data?: Record<string, unknown>;     // 设施/地块状态：见 docs/PROTOCOL.md
+  r?: number; dur?: number; el?: Element; h?: number;
+}
+export type Faction = 'player' | 'wild' | 'raider' | 'neutral';
+/** 移动实体的紧凑快照：[id, x, y, z, rot, animCode, hpRatio(0..1)] */
+export type MoveSnap = [number, number, number, number, number, number, number];
+export const ANIM_CODES = ['idle', 'walk', 'run', 'jump', 'fall', 'glide', 'swim', 'dodge', 'windup', 'attack', 'hurt', 'dead', 'sleep', 'eat', 'work', 'fly'] as const;
+export type AnimName = (typeof ANIM_CODES)[number];
+
+/** 视觉事件：技能 op 的每次执行都会广播 */
+export type FxEvent =
+  | { f: 'op'; op: SkillOpKind; id?: number; src: number; x: number; y: number; z: number; rot: number; el: Element; shape?: FxShape; p: Record<string, number | string | boolean | undefined> }
+  | { f: 'projEnd'; id: number; x: number; y: number; z: number; hit: boolean }
+  | { f: 'end'; id: number }                                                // 提前结束的区域/环绕/光束
+  | { f: 'cast'; src: number; key: SkillKey | 'attack'; anim: CastAnim; dur: number; name?: string; i?: number }
+  | { f: 'tele'; src: number; kind: 'circle' | 'cone' | 'line'; x: number; y: number; z: number; rot: number; size: number; angle?: number; dur: number }
+  | { f: 'dmg'; id: number; n: number; crit?: boolean; el?: Element; heal?: boolean; src?: number; x: number; y: number; z: number }
+  | { f: 'reaction'; r: string; x: number; y: number; z: number; radius?: number }
+  | { f: 'hitNode'; id: number; el?: Element }                              // 资源点受击
+  | { f: 'capture'; id: number; src: number; stage: 'throw' | 'shake' | 'ok' | 'fail'; x: number; y: number; z: number; n?: number }
+  | { f: 'morph'; src: number; slot: LoadoutSlot; sp: string | null }       // 幻化动画
+  | { f: 'ult'; src: number; sp: string | null }
+  | { f: 'die'; id: number; x: number; y: number; z: number }
+  | { f: 'level'; id: number; lv: number }
+  | { f: 'sfx'; s: string; x?: number; y?: number; z?: number }
+  | { f: 'text'; x: number; y: number; z: number; text: string; color?: string }
+  | { f: 'emote'; id: number; e: string }
+  | { f: 'mark'; x: number; y: number; z: number; kind: string; by: string }
+  | { f: 'magic'; s: string; x: number; y: number; z: number; el?: Element; n?: number }; // 通用小特效：gather/plant/water/build/upgrade/harvest/unlock/portal
+
+/** 每 tick 自身状态 */
+export interface Vitals {
+  hp: number; maxHp: number; sp: number; maxSp: number; st: number; maxSt: number; hunger: number; temp: number; ult: number; shield: number;
+  cd: Partial<Record<SkillKey, [number, number]>>;        // [剩余, 总]
+  buffs: [string, number, number?][];                     // [名称或 StatusId, 剩余秒, 层]
+  ultLeft?: number; downed?: number; speed: number; feather?: boolean;
+}
+/** 只发给自己的分区数据 */
+export interface SelfSections {
+  profile: Pick<PlayerSave, 'pid' | 'name' | 'look' | 'lv' | 'xp' | 'jade' | 'insight' | 'preset' | 'safe' | 'stats' | 'tutorial'>;
+  bag: (ItemStack | null)[]; hot: (string | null)[];
+  beasts: PlayerSave['beasts'];
+  presets: Loadout[];
+  loadout: { compiled: CompiledLoadout; slots: LoadoutSlot[]; stats: { maxHp: number; atk: number; def: number; spi: number; mods: StatMods } };   // slots=已解锁槽位
+  quests: { active: PlayerSave['quests']; done: string[] };
+  codex: { species: PlayerSave['codex']; reactions: string[]; resonances: string[] };
+  progress: { tech: string[]; worlds: WorldId[]; offered: Record<string, number>; bossKills: Record<string, number> };
+  realm: RealmHud | null;
+}
+export interface RealmHud {
+  realm: RealmId; tier: number; left: number; phase: 'calm' | 'shrink' | 'collapse'; cx: number; cz: number; r: number;   // 安全圈
+  mutators: string[]; bag: (ItemStack | null)[]; safe: boolean[]; value: number; beasts: string[];                          // 本次捕获(uid)
+  extracts: { id: number; x: number; z: number; name: string; state: 'open' | 'locked' | 'timed'; note: string }[];
+  squads: { name: string; alive: number; color: string }[];
+}
+export interface RealmResult { ok: boolean; realm: RealmId; tier: number; time: number; items: ItemStack[]; beasts: { sp: string; mut?: string }[]; value: number; kills: number; lost: ItemStack[]; reason?: string }
+
+export type SMsg =
+  | { m: 'welcome'; you: number; pid: string; worldId: string; seed: number; save: { name: string; id: string }; solo: boolean; tickRate: number }
+  | { m: 'world'; worldId: string; def: string; seed: number; you: number; x: number; y: number; z: number; time: number; day: number; weather: WeatherId; realm?: { tier: number; seed: number } }
+  | { m: 'ents'; add?: EntView[]; upd?: EntView[]; del?: number[] }
+  | { m: 'snap'; t: number; u: MoveSnap[]; v: Vitals; time: number }
+  | { m: 'fx'; e: FxEvent[] }
+  | { m: 'self'; s: Partial<SelfSections> }
+  | { m: 'move'; x: number; y: number; z: number; why: 'correct' | 'tp' }                            // 强制位移
+  | { m: 'impulse'; kind: 'dash' | 'launch' | 'knock' | 'blink'; x: number; y: number; z: number; time: number; glide?: number } // x,y,z = 位移向量(dash/blink/knock) 或 速度(launch)
+  | { m: 'env'; time: number; day: number; weather: WeatherId }
+  | { m: 'toast'; text: string; kind?: 'info' | 'good' | 'bad' | 'epic'; icon?: string }
+  | { m: 'loot'; items: ItemStack[] }                                                                 // 右侧拾取提示
+  | { m: 'open'; ui: string; id?: number; data?: unknown }                                            // 打开界面：chest/station/npc/gate/altar/rift/nest/pillar/ranch/market/search
+  | { m: 'dialog'; npc: string; lines: string[]; quests: { id: string; state: 'new' | 'active' | 'ready' }[]; shop: boolean; id: number }
+  | { m: 'chat'; from: string; text: string; sys?: boolean }
+  | { m: 'party'; p: { id: number; pid: string; name: string; lv: number; hp: number; world: string; x: number; z: number; downed?: boolean; ping?: number }[] }
+  | { m: 'realmEnd'; r: RealmResult }
+  | { m: 'discover'; kind: 'reaction' | 'resonance' | 'species' | 'world' | 'combo'; id: string; name: string; desc: string }
+  | { m: 'saved'; save?: GameSave }                                                                   // 单机：把存档交给前端持久化
+  | { m: 'pong'; t: number }
+  | { m: 'kick'; why: string };
+
+export interface RoomInfo { code: string; name: string; players: number; max: number; locked: boolean; day: number }
+export type { ActiveSlot };
