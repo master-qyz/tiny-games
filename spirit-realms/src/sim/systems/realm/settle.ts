@@ -43,7 +43,8 @@ export function fail(w: World, s: RealmState, p: PlayerEnt, reason: string) {
 export function failAbsent(g: Game, w: World | null, a: Absent | null, pid: string) {
   const s = g.save.players[pid], run = runs(g)[pid]; if (!s || !run) return; let lost = 0;
   if (a) { const q = split(a.rp, s.safe); for (const i of q.kept) put(s.bag, i.id, i.n, i.q); lost = q.lost.length; if (w && [...w.players.values()].some(o => o.realm)) dropBag(w, a.x, a.z, q.lost); }
-  woundLineup(s); run.dead = { lost }; bumpSave(s, 'deaths');
+  else for (const i of run.kept ?? []) put(s.bag, i.id, i.n, i.q);
+  run.kept = undefined; woundLineup(s); run.dead = { lost }; bumpSave(s, 'deaths');
 }
 const bumpSave = (s: PlayerEnt['save'], k: string) => { s.stats[k] = (s.stats[k] ?? 0) + 1; };
 /** 上线时补发断线判负的结果 */

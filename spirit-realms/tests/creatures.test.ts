@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { boot } from './helpers';
-import { getItem, getSpecies, injectDefs, SPECIES, WORLDS } from '../src/shared/data';
-import { captureChance } from '../src/shared/formulas';
+import { getItem, getSpecies, injectDefs, mustSpecies, SPECIES, WORLDS } from '../src/shared/data';
+import { captureChance, wildStats } from '../src/shared/formulas';
 import type { ActiveSlot, BeastInst, SpeciesDef } from '../src/shared/types';
 import type { BeastEnt, ChestEnt, PlayerEnt, RaiderEnt } from '../src/sim/ents';
 import type { FxEvent } from '../src/shared/protocol';
@@ -119,7 +119,15 @@ describe('野生 AI', () => {
   });
   it('胆小者逃跑，中立者受击才还手，同伴响应呼救', () => {
     const e = boot(1), [w, x, z] = field(e), p = e.p, s = svc.spawnBeast(w, 't_shy', 1, x, z + 3); p.moveAnim = 'run'; expect(until(e, () => s.ai.st === 'flee', 3)).toBe(true); e.run(3); expect(Math.hypot(s.x - p.x, s.z - p.z)).toBeGreaterThan(8);
-    const a = svc.spawnBeast(w, 't_calm', 1, x + 8, z), b = svc.spawnBeast(w, 't_calm', 1, x + 10, z + 4); e.run(3); expect(a.ai.st).not.toBe('chase'); svc.hurt(w, a, 3, { src: p }); expect(a.ai.st).toBe('chase'); expect(b.ai.st).toBe('chase');
+    level(e, 8); const a = svc.spawnBeast(w, 't_calm', 1, x + 8, z), b = svc.spawnBeast(w, 't_calm', 1, x + 10, z + 4); e.run(3); expect(a.ai.st).not.toBe('chase'); svc.hurt(w, a, 3, { src: p }); expect(a.ai.st).toBe('chase'); expect(b.ai.st).toBe('chase');
+  });
+  it('新人保护：Lv4 前同族不来助阵，Lv4 起只来最近一只，Lv8 起三只；低级野兽体魄与攻击渐长', () => {
+    for (const [lv, n] of [[1, 0], [4, 1], [8, 3]]) {
+      const e = boot(1), [w, x, z] = field(e); level(e, lv); const a = svc.spawnBeast(w, 't_calm', 1, x + 6, z), l = [2, 4, 6, 8].map(d => svc.spawnBeast(w, 't_calm', 1, x + 6 + d, z + 1)); e.run(0.2); svc.hurt(w, a, 1, { src: e.p }); expect(a.ai.st).toBe('chase');
+      expect(l.map(b => b.ai.st === 'chase'), `Lv${lv}`).toEqual(l.map((_, i) => i < n));
+    }
+    const e = boot(1), [w, x, z] = field(e), d = mustSpecies('t_calm'), r = [1, 5, 13].map(lv => { const b = svc.spawnBeast(w, 't_calm', lv, x, z + 9), s = wildStats(lv, d, 1, w.game.save.rules.difficulty); return [b.stats.maxHp / s.hp, b.stats.atk / s.atk]; });
+    expect(r[0][1]).toBeLessThan(r[1][1]); expect(r[1][1]).toBeLessThan(r[2][1]); expect(r[0][0]).toBeLessThan(r[2][0]);
   });
   it('超出牵引距离脱战归巢并回血', () => {
     const e = boot(1), [w, x, z] = field(e), p = e.p, b = svc.spawnBeast(w, 't_calm', 1, x, z + 4); svc.hurt(w, b, b.stats.maxHp * 0.5, { src: p }); e.run(1); expect(b.ai.st).toBe('chase'); tp(w, p, x + 80 > w.terrain.half ? x - 80 : x + 80, z); e.run(7); expect(['return', 'idle', 'wander', 'eat', 'sleep']).toContain(b.ai.st); expect(until(e, () => b.hp >= b.stats.maxHp * 0.99, 14)).toBe(true); expect(b.ai.hate.size).toBe(0);

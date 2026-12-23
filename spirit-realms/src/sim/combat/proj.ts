@@ -49,7 +49,7 @@ function rain(w: World, c: Unit | null, op: ProjOp, ctx: CastCtx, n: number) {
   const p = pointOf(w, c, op, ctx, 'aim'), R = op.area ?? 3, gap = op.interval ?? 0.09, tgt0 = w.unit(ctx.target);
   for (let i = 0; i < n; i++) {
     const drop = () => {
-      let x = p.x, z = p.z; const foes: Unit[] = []; w.each(p.x, p.z, R + 1, e => { if (isUnit(e) && isFoe(c, ctx, e) && Math.abs(e.y - p.y) < 8) foes.push(e); });
+      let x = p.x, z = p.z; const foes: Unit[] = []; w.eachUnit(p.x, p.z, R + 1, e => { if (isFoe(c, ctx, e) && Math.abs(e.y - p.y) < 8) foes.push(e); });
       if (i === 0 && tgt0 && tgt0.hp > 0 && hyp(tgt0.x - p.x, tgt0.z - p.z) < R + 2) { x = tgt0.x; z = tgt0.z; } else if (foes.length && i % 2 === 0) { const u = w.rng.pick(foes); x = u.x; z = u.z; } else if (i > 0) { const a = w.rng.next() * TAU, q = Math.sqrt(w.rng.next()) * R; x += Math.sin(a) * q; z += Math.cos(a) * q; }
       const y = baseY(w, x, z, p.y + 2), h = clamp(op.dist, 8, 18), sx = w.rng.range(-2, 2), sz = w.rng.range(-2, 2), l = hyp(sx, h, sz);
       launchProj(w, c, op, ctx, { x: x - sx, y: y + h, z: z - sz }, { x: sx / l, y: -h / l, z: sz / l }, undefined, true, n);

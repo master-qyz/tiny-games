@@ -81,7 +81,7 @@ export function tickThrows(w: World) {
     const k = Math.min(1, (w.time - h.t0) / h.dur), t = h.target !== undefined ? w.unit(h.target) : undefined; if (t && t.kind === 'beast' && capturable(t)) { h.ex = t.x; h.ey = t.y + t.height * 0.5; h.ez = t.z; }   // 锁定目标时追随其移动
     const x = h.sx + (h.ex - h.sx) * k, z = h.sz + (h.ez - h.sz) * k, y = h.sy + (h.ey - h.sy) * k + Math.sin(k * Math.PI) * Math.min(2.5, Math.hypot(h.ex - h.sx, h.ez - h.sz) * 0.14);
     const land = k >= 1; let hit: BeastEnt | undefined, bd = 1e9;
-    if (k > 0.25) w.each(x, z, land ? THROW.assist : 1.6, (e, d) => { if (e.kind !== 'beast' || !capturable(e) || y > e.y + e.height + 1.4 || y < e.y - 1.6) return; const g = d - e.radius; if (g < (land ? 1.8 : 0.55) && g < bd) { bd = g; hit = e; } });
+    if (k > 0.25) w.eachUnit(x, z, land ? THROW.assist : 1.6, (e, d) => { if (e.kind !== 'beast' || !capturable(e) || y > e.y + e.height + 1.4 || y < e.y - 1.6) return; const g = d - e.radius; if (g < (land ? 1.8 : 0.55) && g < bd) { bd = g; hit = e; } });
     if (hit) {
       const b = hit as BeastEnt; w.fx({ f: 'magic', s: 'capture', x: b.x, y: b.y + b.height * 0.5, z: b.z }); svc.tryCapture(w, p, b, h.mul, 0); return false;
     }

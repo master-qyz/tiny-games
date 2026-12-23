@@ -1,0 +1,110 @@
+/** 地图数据：地形预渲染（分帧）、探索迷雾、地标、任务目标定位。小地图与大地图共用。 */
+import { signal } from '@preact/signals';
+import type { Store, WorldInfo } from '../../state';
+import type { Poi, Terrain } from '../../../shared/terrain';
+import type { QuestGoal } from '../../../shared/types';
+import { getContainer, getNode, getNpc, getQuest, getSpecies, isRealm, MUTATORS } from '../../../shared/data';
+import { getLocal, setLocal } from '../../net/saves';
+import { saveId, ui } from '../local';
+
+export interface MapImg { key: string; cv: HTMLCanvasElement; scale: number; size: number; half: number; done: boolean }
+/** 预渲染进度变化时自增 */
+export const mapRev = signal(0);
+let img: MapImg | null = null, job = 0;
+export const mapImg = (w: WorldInfo | null): MapImg | null => { if (!w) return null; if (img?.key === w.key) return img; return start(w); };
+const hex = (s: string): [number, number, number] => { const n = parseInt(s.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const mix = (a: number[], b: number[], k: number): [number, number, number] => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const INK = [16, 34, 36];
+
+function start(w: WorldInfo): MapImg {
+  const id = ++job, T = w.terrain, realm = isRealm(w.def.id), scale = realm ? 2 : 1, n = Math.round(T.size * scale), cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const me: MapImg = img = { key: w.key, cv, scale, size: T.size, half: T.half, done: false }, ctx = cv.getContext('2d')!, th = w.def.theme, g = th.ground;
+  const low = hex(g.low), mid = hex(g.mid), high = hex(g.high), cliff = hex(g.cliff), path = hex(g.path), sh = hex(th.water?.shallow ?? '#7fd8d0'), dp = hex(th.water?.deep ?? '#1f7a9c'), amp = Math.max(4, w.def.terrain.amp), wy = T.water ?? -1e9, vy = T.void ?? -1e9;
+  let prev = new Float32Array(n + 1), cur = new Float32Array(n + 1), j = 0; const line = (row: Float32Array, z: number) => { for (let i = 0; i <= n; i++) row[i] = T.height(i / scale - T.half, z); }; line(prev, -T.half);
+  const step = () => {
+    if (id !== job) return; const t0 = performance.now(), j0 = j, strip = ctx.createImageData(n, Math.min(64, n - j)), d = strip.data;
+    for (let r = 0; r < strip.height; r++, j++) {
+      if (performance.now() - t0 > 9 && r > 0) break; const z = (j + 1) / scale - T.half; line(cur, z);
+      for (let i = 0; i < n; i++) {
+        const x = i / scale - T.half, h = prev[i], o = (r * n + i) * 4; if (h <= vy) { d[o + 3] = 0; continue; }
+        const dx = (prev[i + 1] - h) * scale, dz = (cur[i] - h) * scale, b = T.biome(x, z - 1 / scale); let c: number[];
+        if (h < wy - 0.05 && b !== 'crystal') { const k = Math.min(1, (wy - h) / 5); c = mix(sh, dp, 0.25 + k * 0.75); if (h > wy - 0.7) c = mix(c, [240, 250, 240], 0.32); else if (((j + Math.round(Math.sin(i * 0.12) * 2)) % 11) === 0 && (i * 7 + j * 3) % 29 < 11) c = mix(c, [255, 255, 255], 0.16); }
+        else {
+          const k = Math.max(0, Math.min(1, (h - Math.max(wy, -amp)) / (amp * 1.7)));
+          c = b === 'path' ? path : b === 'lava' ? [255, 112, 48] : b === 'swamp' ? mix(mid, [150, 190, 60], 0.5) : b === 'forest' ? mix(mid, INK, 0.24) : b === 'sand' ? mix(low, high, k * 0.3) : b === 'rock' ? mix(cliff, high, 0.25) : b === 'snow' ? high : b === 'crystal' ? mix(mid, [150, 220, 255], 0.45) : b === 'metal' ? mix(mid, cliff, 0.35) : k < 0.5 ? mix(low, mid, k * 2) : mix(mid, high, k * 2 - 1);
+          const s = Math.hypot(dx, dz); if (s > 0.7 && b !== 'lava') c = mix(c, cliff, Math.min(0.8, (s - 0.7) * 1.1));
+          const lit = Math.max(0.55, Math.min(1.32, 1 - (dx * 0.75 + dz * 0.6) * -0.62)); c = b === 'lava' ? c : [c[0] * lit, c[1] * lit, c[2] * lit];
+          if (Math.floor(h / 4) !== Math.floor(prev[i + 1] / 4) || Math.floor(h / 4) !== Math.floor(cur[i] / 4)) c = mix(c, INK, 0.2);
+          if (h < wy + 0.5) c = mix(c, INK, 0.3);
+        }
+        c = mix(c, [96, 124, 104], 0.12); d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+      }
+      const q = prev; prev = cur; cur = q;
+    }
+    ctx.putImageData(strip, 0, j0, 0, 0, n, j - j0); mapRev.value++;
+    if (j < n) { requestAnimationFrame(step); return; }
+    solids(ctx, T, scale, realm); me.done = true; mapRev.value++;
+  };
+  requestAnimationFrame(step); return me;
+}
+/** 建筑构件：墙为墨线，桥与石台为浅色 */
+function solids(ctx: CanvasRenderingContext2D, T: Terrain, s: number, realm: boolean) {
+  ctx.save(); ctx.scale(s, s); ctx.translate(T.half, T.half);
+  for (const o of T.solids) { if (o.decor) continue; const walk = /bridge|step|slab|float|floor/.test(o.model); if (!realm && !walk && !/wall|block|tower|boss_pillar|boulder|spire|ship/.test(o.model)) continue; ctx.fillStyle = walk ? 'rgba(236,222,186,.75)' : 'rgba(14,28,31,.82)'; ctx.fillRect(o.x - o.hx, o.z - o.hz, Math.max(0.6, o.hx * 2), Math.max(0.6, o.hz * 2)); }
+  ctx.restore();
+}
+
+// ───── 探索迷雾 ─────
+const CELL = 16; export const FOG_CELL = CELL;
+export interface Fog { key: string; n: number; half: number; bits: Uint8Array; persist: boolean }
+let fog: Fog | null = null, fogDirty = false, fogAt = 0; export const fogRev = signal(0);
+const enc = (b: Uint8Array) => { let s = ''; for (let i = 0; i < b.length; i += 8) { let v = 0; for (let k = 0; k < 8; k++) if (b[i + k]) v |= 1 << k; s += String.fromCharCode(v); } return btoa(s); };
+const dec = (t: string, n: number) => { const o = new Uint8Array(n); try { const s = atob(t); for (let i = 0; i < n; i++) o[i] = (s.charCodeAt(i >> 3) >> (i & 7)) & 1; } catch { /* 损坏则重来 */ } return o; };
+const storeKey = () => 'map.' + (saveId.value || 'x');
+export function fogOf(w: WorldInfo): Fog {
+  if (fog?.key === w.key) return fog; flushFog(); const n = Math.ceil(w.terrain.size / CELL), persist = !isRealm(w.def.id), all = persist ? getLocal<Record<string, string>>(storeKey(), {}) : {};
+  fog = { key: w.key, n, half: w.terrain.half, persist, bits: all[w.key] ? dec(all[w.key], n * n) : new Uint8Array(n * n) }; fogRev.value++; return fog;
+}
+export function flushFog() { if (!fogDirty || !fog?.persist) return; fogDirty = false; const all = getLocal<Record<string, string>>(storeKey(), {}); all[fog.key] = enc(fog.bits); setLocal(storeKey(), all); }
+export const seen = (f: Fog, x: number, z: number) => { const i = Math.floor((x + f.half) / CELL), j = Math.floor((z + f.half) / CELL); return i >= 0 && j >= 0 && i < f.n && j < f.n && !!f.bits[j * f.n + i]; };
+export function explore(w: WorldInfo, x: number, z: number, r = isRealm(w.def.id) ? 30 : 58) {
+  const f = fogOf(w), c = Math.ceil(r / CELL), i0 = Math.floor((x + f.half) / CELL), j0 = Math.floor((z + f.half) / CELL); let ch = false;
+  for (let j = j0 - c; j <= j0 + c; j++) for (let i = i0 - c; i <= i0 + c; i++) { if (i < 0 || j < 0 || i >= f.n || j >= f.n || f.bits[j * f.n + i]) continue; if (Math.hypot((i + 0.5) * CELL - f.half - x, (j + 0.5) * CELL - f.half - z) < r) { f.bits[j * f.n + i] = 1; ch = true; } }
+  if (ch) { fogDirty = true; fogRev.value++; } const now = performance.now(); if (fogDirty && now - fogAt > 6000) { fogAt = now; flushFog(); }
+}
+
+// ───── 地标 ─────
+export interface Place { kind: Poi['kind']; x: number; z: number; name: string; note?: string; id?: string; icon: string; color: string }
+const LOOK: Partial<Record<Poi['kind'], [name: string, icon: string, color: string]>> = {
+  spawn: ['初临之地', 'home', '#f3ead3'], gate: ['星门', 'gate', '#8fd3ff'], altar: ['共鸣祭坛', 'array', '#e6bd63'], rift: ['秘境裂门', 'eye', '#c79bff'], boss: ['界主巢穴', 'skull', '#ff7a5e'], npc: ['灵师', 'talk', '#ffe2a0'], chest: ['宝箱', 'chest', '#e6bd63'], lock: ['元素机关', 'lock', '#9fe0c4'], ruin: ['遗迹', 'flag', '#c9d3bf'], raider: ['夺宝者营地', 'sword', '#ff8f78'],
+};
+const REALM_HIDE = new Set(['spawn', 'container', 'guardian', 'ruin', 'raider', 'camp', 'extract']);
+export function placesOf(w: WorldInfo): Place[] {
+  const realm = isRealm(w.def.id), out: Place[] = [];
+  for (const p of w.terrain.pois) {
+    const l = LOOK[p.kind]; if (!l || (realm && REALM_HIDE.has(p.kind))) continue; let [name, icon, color] = l, note: string | undefined;
+    if (p.kind === 'npc') { const d = getNpc(p.id ?? ''); if (!d) continue; name = d.name; note = d.title; if (d.shop) icon = 'shop'; }
+    if (p.kind === 'boss') { const d = getSpecies(p.id ?? ''); if (d) { name = d.name; note = '界主巢穴'; } } if (p.kind === 'lock') { const d = getNode(p.id ?? ''); if (d) { name = d.name; note = '元素机关'; } } if (p.kind === 'chest') name = getContainer(p.id ?? '')?.name ?? name;
+    out.push({ kind: p.kind, x: p.x, z: p.z, id: p.id, name, note, icon, color });
+  }
+  return out;
+}
+/** 是否已在地图上显现：初始点、星门常显；其余须到访附近 */
+export const placeKnown = (f: Fog, p: Place) => p.kind === 'spawn' || p.kind === 'gate' || seen(f, p.x, p.z);
+
+// ───── 任务目标定位 ─────
+export interface Target { x: number; z: number; quest: string; label: string; main: boolean }
+/** 当前追踪的任务：手动指定 > 主线 > 第一条 */
+export function trackedQuest(s: Store) { const l = s.quests.value.active; return l.find(q => q.id === ui.tracked.value) ?? l.find(q => getQuest(q.id)?.chapter === 'main') ?? l[0]; }
+export function questTargets(s: Store, w: WorldInfo): Target[] {
+  if (isRealm(w.def.id)) return []; const out: Target[] = [], poi = (kind: Poi['kind'], id?: string) => w.terrain.pois.find(p => p.kind === kind && (!id || p.id === id));
+  for (const q of s.quests.value.active) {
+    const d = getQuest(q.id); if (!d) continue; const add = (p: Poi | undefined, label: string) => { if (p) out.push({ x: p.x, z: p.z, quest: q.id, label, main: d.chapter === 'main' }); };
+    if (q.done && d.npc) { add(poi('npc', d.npc), '复命'); continue; }
+    for (let i = 0; i < d.goals.length; i++) { const { g, text } = d.goals[i]; if ((q.prog[i] ?? 0) >= goalNeed(g)) continue; if (g.t === 'talk') add(poi('npc', g.npc), text); else if (g.t === 'boss') add(poi('boss', g.sp), text); else if (g.t === 'visit' && g.world !== w.def.id) add(poi('gate'), text); else if (g.t === 'extract') add(poi('rift'), text); }
+  }
+  return out;
+}
+export const mutName = (id: string) => MUTATORS.find(m => m.id === id);
+/** 目标所需数量（与 sim/progress/goals.goalNeed 一致） */
+export const goalNeed = (g: QuestGoal): number => g.t === 'level' ? g.lv : g.t !== 'equip' && 'n' in g ? g.n ?? 1 : 1;

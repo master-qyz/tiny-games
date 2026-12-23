@@ -1,4 +1,5 @@
 /** 界面组件库：所有面板共用。 */
+import './px';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';

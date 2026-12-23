@@ -14,8 +14,9 @@ const rooms = new Rooms(resolve(process.env.SAVES ?? resolve(here, here.includes
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 
 const server = createServer(async (req, res) => {
-  const url = new URL(req.url ?? '/', 'http://x'); const json = (code: number, o: unknown) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(o)); };
+  const url = new URL(req.url ?? '/', 'http://x'); const json = (code: number, o: unknown) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(o)); };
   try {
+    if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' }); return void res.end(); }   // 单文件版或别处托管的网页也能连到本服务器
     if (url.pathname === '/api/rooms' && req.method === 'GET') return json(200, { rooms: await rooms.list() });
     if (url.pathname === '/api/rooms' && req.method === 'POST') {
       let size = 0; const chunks: Buffer[] = []; for await (const c of req) { size += (c as Buffer).length; if (size > 24e6) return json(413, { error: '存档过大' }); chunks.push(c as Buffer); }

@@ -5,6 +5,7 @@ import { SLOT_INFO } from '../../../shared/data/elements';
 import { MAX_LV } from '../../../shared/constants';
 import { playerBase, xpToNext } from '../../../shared/formulas';
 import { gameOf, svc } from '../../services';
+import { shareXp } from '../beasts';
 import { bump } from './priv';
 
 /** 直接设定等级（升级与调试共用）：刷新面板、回满、特效、事件与新槽位提示 */
@@ -20,8 +21,9 @@ export function setLevel(p: PlayerEnt, lv: number) {
   for (const k of got) svc.toast(p, `灵阵解锁新位置：${SLOT_INFO[k].full}（K 打开灵阵）`, 'epic');
 }
 Object.assign(svc, {
+  /** 任何来历的经验都与当前灵阵同修（任务、采集、营造亦然），灵兽不至于被主人甩开太远 */
   addXp(p: PlayerEnt, n: number) {
-    const s = p.save; if (!(n > 0) || !Number.isFinite(n) || s.lv >= MAX_LV) return;
+    const s = p.save; if (!(n > 0) || !Number.isFinite(n)) return; shareXp(p, n); if (s.lv >= MAX_LV) return;
     s.xp += Math.max(1, Math.round(n * (1 + Math.max(-0.9, p.stats.mods.xp ?? 0)))); let lv = s.lv;
     while (lv < MAX_LV && s.xp >= xpToNext(lv)) { s.xp -= xpToNext(lv); lv++; }
     if (lv >= MAX_LV) s.xp = 0;

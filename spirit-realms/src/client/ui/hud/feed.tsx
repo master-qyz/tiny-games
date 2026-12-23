@@ -1,0 +1,46 @@
+/** 通知类：toast、拾取、新发现横幅、聊天、自动保存、帧率 */
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { App } from '../../app';
+import type { Element } from '../../../shared/types';
+import { getItem, getReaction, getResonance, getSpecies, getWorld } from '../../../shared/data';
+import { ELEMENT_INFO, RARITY_INFO } from '../../../shared/data/elements';
+import { BeastPic, cx, ItemIcon, rColor } from '../kit';
+import { Ico, Key } from '../icons';
+import { beat, chatOpen, compact, discoveries, loots, route, toasts, touch, type Discover } from '../local';
+
+export function Toasts() { return <div class="toasts" role="status">{toasts.value.map(t => <div key={t.id} class={cx('toast', t.kind)}><span>{t.text}{t.n > 1 && <b> ×{t.n}</b>}</span></div>)}</div>; }
+export function Loots() { return <div class="loots">{loots.value.map(l => { const d = getItem(l.id); return <div key={l.key} class="loot"><ItemIcon id={l.id} size={24} /><span style={{ color: rColor(l.q && l.q > 1 ? l.q : d?.rarity) }}>{d?.name ?? l.id}</span><b key={l.n}>+{l.n}</b></div>; })}</div>; }
+
+// ───── 新发现 ─────
+const HEAD: Record<Discover['kind'], string> = { reaction: '初见反应', resonance: '灵息共鸣', combo: '领悟合体技', species: '图鉴新录', world: '新的世界' };
+const Orb = ({ e }: { e: Element }) => <i class="orb" style={{ '--c': ELEMENT_INFO[e].color, '--d': ELEMENT_INFO[e].dark }}>{ELEMENT_INFO[e].name}</i>;
+function Banner({ d }: { d: Discover }) {
+  const r = d.kind === 'reaction' ? getReaction(d.id) : undefined, s = d.kind === 'resonance' || d.kind === 'combo' ? getResonance(d.id) : undefined, el = s?.need.element, col = r?.color ?? (el ? ELEMENT_INFO[el].color : d.kind === 'world' ? '#8fd3c0' : '#e6bd63');
+  if (d.kind === 'species') { const sp = getSpecies(d.id); return <div class="found small" style={{ '--c': rColor(sp?.rarity) }}><BeastPic sp={d.id} size={compact.value ? 44 : 60} /><div><em>{HEAD.species}{sp && <> · {RARITY_INFO[sp.rarity].name}品</>}</em><h3>{d.name}</h3><p>{d.desc}</p></div></div>; }
+  return <div class={cx('found', d.kind)} style={{ '--c': col }}><div class="ink" /><div class="in">
+    <em>{HEAD[d.kind]}</em><h2>{[...d.name].map((c, i) => <span key={i} style={{ animationDelay: 0.12 + i * 0.07 + 's' }}>{c}</span>)}</h2>
+    {r && <div class="pair"><Orb e={r.pair[0]} /><Orb e={r.pair[1]} /></div>}{s?.need.species && <div class="pair">{s.need.species.map(x => <BeastPic key={x} sp={x} size={46} />)}</div>}{el && <div class="pair">{Array.from({ length: Math.min(7, s!.need.count ?? 2) }, (_, i) => <Orb key={i} e={el} />)}</div>}
+    <p>{d.kind === 'world' ? getWorld(d.id)?.title ?? d.desc : d.desc}</p>
+  </div></div>;
+}
+export function Discoveries({ app }: { app: App }) {
+  const q = discoveries.value, d = q[0], key = d ? d.kind + d.id : '';
+  useEffect(() => { if (!d) return; app.audio.ui('discover'); const base = d.kind === 'world' ? 5200 : d.kind === 'species' ? 3000 : 4400; const t = setTimeout(() => { discoveries.value = discoveries.value.slice(1); }, q.length > 3 ? base * 0.55 : base); return () => clearTimeout(t); }, [key]);
+  return d && !(route.value && d.kind === 'species') ? <Banner key={key} d={d} /> : null;
+}
+
+// ───── 聊天 ─────
+export function Chat({ app }: { app: App }) {
+  const s = app.store, open = chatOpen.value, [text, set] = useState(''), box = useRef<HTMLDivElement>(null), inp = useRef<HTMLInputElement>(null); beat.value; const hist = useRef<string[]>([]), hi = useRef(-1);
+  useEffect(() => { if (open) { inp.current?.focus(); box.current?.scrollTo(0, 1e6); app.ctl.setUiOpen(true); return () => { if (!route.value) app.ctl.setUiOpen(false); }; } }, [open]);
+  useEffect(() => { if (open) box.current?.scrollTo(0, 1e6); }, [s.chat.value.length]);
+  const now = Date.now(), l = open ? s.chat.value : s.chat.value.filter(m => now - m.at < 9000).slice(compact.value ? -2 : -5); if (!open && !l.length) return null;
+  const send = () => { const t = text.trim(); if (t) { app.send({ c: 'chat', text: t.slice(0, 200) }); hist.current.push(t); } set(''); hi.current = -1; chatOpen.value = false; };
+  return <div class={cx('chat', open && 'open on')}><div class="msgs scroll" ref={box}>{l.map((m, i) => <p key={m.at + ':' + i} class={cx(m.sys && 'sys')}>{!m.sys && <b>{m.from}</b>}{m.text}</p>)}</div>
+    {open && <div class="row"><input ref={inp} class="input" value={text} maxLength={200} placeholder={s.solo ? '输入 /help 查看调试命令' : '说点什么…'} onInput={e => set((e.target as HTMLInputElement).value)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) send(); else if (e.key === 'Escape') chatOpen.value = false; else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const h = hist.current; if (!h.length) return; e.preventDefault(); hi.current = e.key === 'ArrowUp' ? (hi.current < 0 ? h.length - 1 : Math.max(0, hi.current - 1)) : Math.min(h.length - 1, hi.current + 1); set(h[hi.current] ?? ''); } }} /><button class="btn pri sm" onClick={send}>发送</button></div>}</div>;
+}
+export function Status({ app }: { app: App }) {
+  beat.value; const s = app.store, saved = s.savedAt.value, [show, set] = useState(false); useEffect(() => { if (!saved) return; set(true); const t = setTimeout(() => set(false), 1800); return () => clearTimeout(t); }, [saved]);
+  return <div class="status">{show && <span class="saved"><Ico id="save" size={14} />已存档</span>}{!s.solo && <span class={cx(s.ping.value > 160 && 'bad')}>{s.ping.value} ms</span>}{app.settings.showFps.value && <span>{Math.round(app.fps)} 帧</span>}</div>;
+}
+export const ChatHint = () => touch.value ? null : <span class="mute"><Key k="Enter" sm />聊天</span>;

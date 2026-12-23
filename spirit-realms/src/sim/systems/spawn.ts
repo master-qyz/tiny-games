@@ -14,10 +14,14 @@ export const SPAWN = { near: 45, far: 85, density: 16, cap: 60, perPlayer: 15, e
 interface State { next: number; bossAt: number; boss?: number; fill: Set<number>; exclusive?: number }
 const st = (w: World): State => (w.state.spawn ??= { next: 0, bossAt: 0, fill: new Set() });
 
+/** 界主体魄随等级增厚：反应与共鸣让满编灵阵的输出远超面板成长，需以此保证每位界主都打得有来有回（无失误约一分半） */
+const bossHp = (lv: number) => 2 + Math.max(0, lv - 14) * 0.078;
+/** 个别调整：首位界主迎战的多是六七只初成的灵兽；沧溟鲲常在水上，近身机会少 */
+const BOSS_HP: Record<string, number> = { verdantstag: 0.72, leviakun: 0.5 };
 function spawnBeast(w: World, sp: string, lv: number, x: number, z: number, o: Parameters<typeof svc.spawnBeast>[5] = {}): BeastEnt {
   const d = getSpecies(sp); if (!d) throw new Error('未知灵兽 ' + sp); const mode = o.mode ?? 'wild', wild = mode === 'wild' || mode === 'boss' || (mode === 'summon' && o.owner === undefined); lv = clamp(Math.round(lv) || 1, 1, 70);
   const n = wild && mode !== 'boss' ? 1 + 0.4 * Math.max(0, w.units.size ? [...w.players.values()].filter(p => Math.hypot(p.x - x, p.z - z) < 90).length - 1 : 0) : 1;
-  const s = wildStats(lv, d, n, w.game.save.rules.difficulty), tier = w.tier > 0 && wild ? w.tier - 1 : 0, T = wild ? threat(lv) : { hp: 1, atk: 1 }, hpK = T.hp * (o.elite ? 2.2 : 1) * (o.mut ? 1.25 : 1) * (1 + tier * 0.15) * (mode === 'boss' ? d.boss ? 1.25 : 8 : 1) * (mode === 'summon' ? 0.6 : 1) * (o.mul ?? 1), atkK = T.atk * (o.elite ? 1.25 : 1) * (o.mut ? 1.1 : 1) * (1 + tier * 0.08) * (mode === 'boss' && !d.boss ? 1.3 : 1);
+  const s = wildStats(lv, d, n, w.game.save.rules.difficulty), tier = w.tier > 0 && wild ? w.tier - 1 : 0, T = wild ? threat(lv) : { hp: 1, atk: 1 }, hpK = T.hp * (wild && !w.tier ? softHp(lv) : 1) * (o.elite ? 2.2 : 1) * (o.mut ? 1.25 : 1) * (1 + tier * 0.15) * (mode === 'boss' ? d.boss ? bossHp(lv) * (BOSS_HP[sp] ?? 1) : 4 + 3.2 * bossHp(lv) : 1) * (mode === 'summon' ? 0.6 : 1) * (o.mul ?? 1), atkK = T.atk * (wild && !w.tier ? softAtk(lv) : 1) * (o.elite ? 1.25 : 1) * (o.mut ? 1.1 : 1) * (1 + tier * 0.08) * (mode === 'boss' && !d.boss ? 1.3 : 1);
   const base = unitStats({ hp: s.hp * hpK, atk: s.atk * atkK, def: s.def, spi: s.spi }, wild ? traitStats({}, undefined, o.mut) : {}), scale = o.scale ?? (o.elite ? 1.3 : mode === 'boss' && !d.boss ? 1.7 : 1), size = d.body.size * scale;
   const e = w.add<BeastEnt>({
     kind: 'beast', sp, inst: o.inst, owner: o.owner, mode, shiny: o.shiny ?? o.inst?.shiny ?? (mode === 'wild' && w.rng.chance(SPAWN.shiny)), mut: o.mut, scale, phase: 1, home: o.home ?? { x, z, r: mode === 'boss' ? 26 : 14 }, ai: newBrain(w), atkMul: 1, tame: 0,
@@ -41,12 +45,14 @@ function site(w: World, x: number, z: number): Site | undefined {
   return { x, z, wet, shore, forest: bio === 'forest' || bio === 'swamp' || trees >= 2, high: h > w.def.terrain.amp * 0.45, safe };
 }
 type SpawnRow = WorldDef['spawns'][number];
-function choose(w: World, s: Site): SpeciesDef | undefined {
+/** 初见保护：低等级地带不刷好斗的灵兽与精英；野兽下手较轻、体魄较弱，随等级渐至足额（攻击 Lv13、生命 Lv8）。首次结契前玩家只有一双拳头 */
+const GENTLE = 4, softAtk = (lv: number) => Math.min(1, 0.5 + (lv - 1) / 24), softHp = (lv: number) => Math.min(1, 0.72 + (lv - 1) / 25);
+function choose(w: World, s: Site, lv: number): SpeciesDef | undefined {
   const night = isNight(w), l: { d: SpeciesDef; w: number }[] = [];
   for (const r of w.def.spawns as SpawnRow[]) {
     const d = getSpecies(r.sp); if (!d || d.boss || !(r.w > 0) || (r.time && !w.tier && (r.time === 'night') !== night)) continue; const c = capsOf(d); if (s.wet && !c.aqua && !c.fly) continue;
     let k = r.w; if (r.near === 'water') { if (!s.shore && w.terrain.water !== null) continue; k *= 2; } else if (s.wet && !c.fly) k *= 0.3; if (r.near === 'forest') k *= s.forest ? 1.5 : 0.15; if (r.near === 'high') k *= s.high ? 1.5 : 0.2;
-    if (d.active !== 'any' && (d.active === 'night') !== night) k *= 0.4; if (s.safe && (d.temper === 'aggressive' || d.temper === 'territorial')) continue; l.push({ d, w: k });
+    if (d.active !== 'any' && (d.active === 'night') !== night) k *= 0.4; if ((s.safe || (!w.tier && lv < GENTLE)) && (d.temper === 'aggressive' || d.temper === 'territorial')) continue; l.push({ d, w: k });
   }
   return l.length ? w.rng.weighted(l, q => q.w).d : undefined;
 }
@@ -61,8 +67,8 @@ export function rollMut(w: World): string | undefined { const l = muts(); return
 function group(w: World, p: PlayerEnt, r0: number, r1: number, room: number): number {
   for (let i = 0; i < 7; i++) {
     const a = w.rng.next() * TAU, r = w.rng.range(r0, r1), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; let close = false; for (const q of w.players.values()) if (Math.hypot(q.x - x, q.z - z) < Math.min(r0, 34)) close = true; if (close) continue;
-    const s = site(w, x, z); if (!s) continue; const d = choose(w, s); if (!d) continue;
-    const n = Math.min(room, d.rarity <= 2 ? w.rng.weighted([1, 2, 3], v => [0, 5, 3, 2][v]) : 1), lv = levelAt(w, x, z), elite = d.rarity <= 3 && w.rng.chance(SPAWN.elite * (w.tier ? 1.8 : 1)); let made = 0;
+    const s = site(w, x, z); if (!s) continue; const lv = levelAt(w, x, z), d = choose(w, s, lv); if (!d) continue;
+    const n = Math.min(room, d.rarity <= 2 ? w.rng.weighted([1, 2, 3], v => [0, 5, 3, 2][v]) : 1), elite = d.rarity <= 3 && (w.tier > 0 || lv >= GENTLE) && w.rng.chance(SPAWN.elite * (w.tier ? 1.8 : 1)); let made = 0;
     for (let k = 0; k < n; k++) { const q = k ? w.rng.range(2, 4.5) : 0, b = w.rng.next() * TAU, sx = x + Math.sin(b) * q, sz = z + Math.cos(b) * q; if (k && !site(w, sx, sz)) continue; spawnBeast(w, d.id, lv + (k ? w.rng.int(-1, 0) : 0), sx, sz, { elite: elite && !k, mut: w.tier && w.rng.chance(0.12 + w.tier * 0.08) ? rollMut(w) : undefined, home: { x, z, r: d.temper === 'territorial' ? 9 : 15 } }); made++; }
     return made;
   }

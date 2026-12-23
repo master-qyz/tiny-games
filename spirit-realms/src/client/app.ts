@@ -36,7 +36,7 @@ export class App implements Ctx {
   private recv = (ms: SMsg[]) => this.store.recv(ms);
   private begin(s: Session, room?: string, password?: string) { this.session = s; const id = identity(); this.playing = true; s.send({ c: 'join', name: id.name || '无名灵师', pid: id.token, look: id.look, room, password }); }
   async startLocal(save: GameSave) { // 单机：玩家 id 固定为存档内首个角色，换设备导入也能继续
-    this.leave(); const own = Object.keys(save.players)[0]; const s = await openLocal(save, this.recv, sv => void putSave(sv)); this.session = s; const id = identity(); this.playing = true;
+    this.leave(); const own = Object.keys(save.players)[0]; const s = await openLocal(save, this.recv, sv => { void putSave(sv); this.store.savedAt.value = Date.now(); }); this.session = s; const id = identity(); this.playing = true;
     s.send({ c: 'join', name: id.name || '无名灵师', pid: own ?? 'solo', look: id.look });
   }
   async joinRemote(server: string, room: string, password?: string) {

@@ -14,7 +14,8 @@ import { circle, direct, guardDown, placeFoes } from './realm/director';
 import { keepPass, placeContainers, stopSearch, tickSearch } from './realm/containers';
 import { bagValue, placeExits, syncExits, tickExtract } from './realm/exits';
 import { enter, quitLobby, tickLobbies } from './realm/lobby';
-import { fail, failAbsent, succeed, tellDead } from './realm/settle';
+import { fail, failAbsent, split, succeed, tellDead } from './realm/settle';
+import { landing } from './worlds/travel';
 import './realm/loot';
 
 function create(w: World, pvp: boolean): RealmState {
@@ -43,7 +44,11 @@ function rejoin(g: Game, p: PlayerEnt) {
   if (!run.dead && w && s && a && g.save.played - a.at < REALM.absent) {
     s.absent.delete(p.pid); p.realm = a.rp; p.team = a.team; a.rp.search = undefined; a.rp.extracting = undefined; g.enter(p, w, a.x, a.z, a.y); p.hp = Math.min(p.stats.maxHp, Math.max(1, a.hp)); p.sp = a.sp; svc.applyStatus(w, p, { id: 'invuln', dur: 3 }, p); g.dirty(p, 'realm', 'bag'); svc.toast(p, '你重新回到了秘境之中', 'good'); return;
   }
-  if (!run.dead) { s?.absent.delete(p.pid); failAbsent(g, w ?? null, a ?? null, p.pid); } tellDead(g, p);
+  if (!run.dead) {
+    s?.absent.delete(p.pid); failAbsent(g, w ?? null, a ?? null, p.pid);
+    if (!w && g.save.worlds.some(k => k === run.world)) { const home = g.world(run.world), at = landing(home, run.x, run.z, 0, 0.5, home.players.size); g.enter(p, home, at.x, at.z, at.y); }   // 房间曾关闭：回到入境之处
+  }
+  tellDead(g, p);
 }
 
 export const realmSystem: System = {
@@ -73,7 +78,7 @@ export const realmSystem: System = {
     const g = w.game; sweep(g); const s = rs(w); if (!s) return; direct(w, s);
     for (const p of [...w.players.values()]) { if (!p.realm) continue; tickSearch(w, p, dt); if (tickExtract(w, s, p, dt)) succeed(w, s, p, s.exits.find(e => e.ent.id === p.realm?.extracting?.id)?.name ?? '撤离点'); }
     if (g.tickN % 20 === 9) { syncExits(w, s); keepPass(w, s); if (w.time >= s.dur) for (const p of [...w.players.values()]) if (p.realm) fail(w, s, p, '未能在崩塌前撤离'); }
-    for (const p of w.players.values()) if (p.realm && (g.tickN % 20 === p.id % 20 || p.dirty.has('realm') || !p.realm.hud)) { p.realm.hud = hud(w, s, p); g.dirty(p, 'realm'); }
+    for (const p of w.players.values()) if (p.realm && (g.tickN % 20 === p.id % 20 || p.dirty.has('realm') || !p.realm.hud)) { p.realm.hud = hud(w, s, p); g.dirty(p, 'realm'); const run = runs(g)[p.pid]; if (run) run.kept = split(p.realm, p.save.safe).kept.map(i => ({ ...i })); }
     for (const p of [...w.players.values()]) if (!p.realm && alive(p) && !g.save.worlds.some(k => k === w.key)) { const h = g.world('verdant'), at = h.terrain.pois.find(q => q.kind === 'spawn') ?? { x: 0, z: 0 }; g.enter(p, h, at.x, at.z); }   // 兜底：结算后不应仍滞留秘境
   },
 };

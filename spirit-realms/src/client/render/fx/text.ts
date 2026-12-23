@@ -1,0 +1,40 @@
+/** 世界空间飘字：动态字形图集 + 实例四边形，全部文字一个 draw call。 */
+import * as THREE from 'three';
+import { U, fxMat } from './gl';
+import { drawSprite, type Spr } from './atlas';
+const CAP = 640, F = 16, CELL = 64, N = 16;
+export interface TextOpt { size?: number; color?: THREE.Color | string; life?: number; rise?: number; pop?: number; dx?: number; a?: number; icon?: Spr; hold?: boolean }
+const tmp = new THREE.Color();
+export class Texts {
+  private cv = document.createElement('canvas'); private c2: CanvasRenderingContext2D; private tex: THREE.CanvasTexture; private map = new Map<string, { i: number; w: number; at: number }>(); private next = 0; private keys: string[] = [];
+  private d = new Float32Array(CAP * F); private buf = new THREE.InstancedInterleavedBuffer(this.d, F, 1); private geo = new THREE.InstancedBufferGeometry(); mesh: THREE.Mesh; private head = 0; private used = 0; private until = 0; private dirty = false;
+  constructor() {
+    this.cv.width = this.cv.height = CELL * N; this.c2 = this.cv.getContext('2d', { willReadFrequently: false })!; this.tex = new THREE.CanvasTexture(this.cv); this.tex.flipY = false; this.tex.colorSpace = THREE.NoColorSpace; this.tex.generateMipmaps = false; this.tex.minFilter = THREE.LinearFilter;
+    const g = this.geo; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.buf.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 4; i++) g.setAttribute('a' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = 0;
+    // a0=锚点xyz,出生 a1=字内偏移x,半行宽?,字号,寿命 a2=rgb,alpha a3=格号,上升,弹出,横漂
+    this.mesh = new THREE.Mesh(g, fxMat(`uniform float uTime,uAspect;attribute vec4 a0,a1,a2,a3;varying vec2 vU;varying vec4 vC;
+void main(){float t=uTime-a0.w,k=t/a1.w;if(k<0.||k>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+ vec4 mv=viewMatrix*vec4(a0.xyz,1.);float z=-mv.z;if(z<.3){gl_Position=vec4(2.,2.,2.,1.);return;}vec4 cp=projectionMatrix*mv;float at=clamp(13./z,.42,1.25);
+ float pk=sat1(t/.13),pop=mix(a3.z,1.,1.-(1.-pk)*(1.-pk))*(1.+.12*(a3.z-1.)*sin(pk*3.14));float s=a1.z*at*pop;
+ float e=1.-exp(-3.2*t);vec2 o=(vec2(a1.x,-.5)+position.xy)*s;o.y+=a3.y*e*at;o.x+=a3.w*e*at;o.x/=uAspect;cp.xy+=o*cp.w;cp.z=-cp.w*.999;gl_Position=cp;
+ float id=floor(a3.x+.5);vU=(vec2(mod(id,${N}.),floor(id/${N}.))+vec2(position.x,1.-position.y))/${N}.;float d2=1.-smoothstep(60.,85.,z);vC=vec4(a2.rgb,a2.a*(1.-smoothstep(.62,1.,k))*d2);}`.replace('void main', 'float sat1(float x){return clamp(x,0.,1.);}\nvoid main'),
+      `uniform sampler2D uTex;varying vec2 vU;varying vec4 vC;void main(){vec4 t=texture2D(uTex,vU);float a=t.a*vC.a;if(a<.01)discard;vec3 c=mix(vC.rgb*.16,mix(vC.rgb,vec3(1.),smoothstep(.75,1.,t.r)*.4),smoothstep(.12,.55,t.r));gl_FragColor=vec4(c,1.);
+#include <colorspace_fragment>
+gl_FragColor=vec4(gl_FragColor.rgb*a,a);}`, { depthTest: false }, { uTex: { value: this.tex } })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 60; this.mesh.name = 'fx-text';
+  }
+  private glyph(ch: string, icon?: Spr) {
+    const key = icon !== undefined ? '\0' + icon : ch; let g = this.map.get(key); if (g) { g.at = U.uTime.value; return g; } const i = this.next % (N * N), old = this.keys[i]; if (old !== undefined) this.map.delete(old); this.next++; this.keys[i] = key; const c = this.c2, x = (i % N) * CELL, y = Math.floor(i / N) * CELL; c.clearRect(x, y, CELL, CELL); let w = 1;
+    if (icon !== undefined) drawSprite(c, icon, x, y, CELL);
+    else { c.save(); c.beginPath(); c.rect(x, y, CELL, CELL); c.clip(); c.font = `900 ${CELL * 0.72}px "PingFang SC","Microsoft YaHei","Noto Sans SC","WenQuanYi Zen Hei",system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; const m = c.measureText(ch).width; w = Math.min(1, (m + 5) / CELL); c.strokeStyle = '#000'; c.lineWidth = CELL * 0.15; c.strokeText(ch, x + CELL / 2, y + CELL * 0.53); const q = c.createLinearGradient(0, y + CELL * 0.15, 0, y + CELL * 0.85); q.addColorStop(0, '#fff'); q.addColorStop(1, '#a8a8a8'); c.fillStyle = q; c.fillText(ch, x + CELL / 2, y + CELL * 0.53); if (/[\d+\-.!%]/.test(ch)) { c.strokeStyle = '#d8d8d8'; c.lineWidth = 1.6; c.strokeText(ch, x + CELL / 2, y + CELL * 0.53); } c.restore(); }
+    g = { i, w, at: U.uTime.value }; this.map.set(key, g); this.dirty = true; return g;
+  }
+  /** 飘字。size=行高占屏幕半高的比例；返回写入的首字下标与数量，可供 rewrite */
+  show(text: string, x: number, y: number, z: number, o: TextOpt = {}) {
+    const t = U.uTime.value, size = o.size ?? 0.07, life = o.life ?? 1, col = typeof o.color === 'string' ? tmp.set(o.color) : o.color ?? tmp.set('#ffffff'), cs = [...text]; let W = 0; const gs = cs.map(c => { const g = this.glyph(c); W += g.w; return g; }); let ic: ReturnType<Texts['glyph']> | undefined; if (o.icon !== undefined) { ic = this.glyph('', o.icon); W += 1; }
+    let cx = -W / 2; const put = (g: { i: number; w: number }) => { const k = this.head * F, d = this.d; d[k] = x; d[k + 1] = y; d[k + 2] = z; d[k + 3] = t; d[k + 4] = cx - (1 - g.w) / 2; d[k + 5] = 0; d[k + 6] = size; d[k + 7] = life; d[k + 8] = col.r; d[k + 9] = col.g; d[k + 10] = col.b; d[k + 11] = o.a ?? 1; d[k + 12] = g.i; d[k + 13] = o.rise ?? 0.12; d[k + 14] = o.pop ?? 1.6; d[k + 15] = o.dx ?? 0; cx += g.w; this.head = (this.head + 1) % CAP; this.used = Math.max(this.used, this.head || CAP); };
+    if (ic) put(ic); for (const g of gs) put(g); this.until = Math.max(this.until, t + life); this.buf.needsUpdate = true;
+  }
+  flush() { if (this.dirty) { this.tex.needsUpdate = true; this.dirty = false; } const on = U.uTime.value < this.until; this.geo.instanceCount = on ? this.used : 0; if (!on) this.head = this.used = 0; }
+  clear() { this.until = 0; this.head = this.used = 0; this.geo.instanceCount = 0; }
+  dispose() { this.geo.dispose(); this.tex.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}

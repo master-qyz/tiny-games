@@ -126,7 +126,7 @@ function compileBasic(w: Placed | undefined, src: Source[], atk: number): { basi
     const ops = clone(step.ops);
     walk(ops, o => {
       if (o.op === 'proj') hasProj = true; const p = o.payload; if (!p) return;
-      if (!w) { p.power *= 0.6; p.gauge = 0; if (p.world) p.world = { chop: 0.6, mine: 0.6, reap: 0.6 }; return; }
+      if (!w) { p.power *= 1.15; p.gauge = 0; if (p.world) p.world = { chop: 0.6, mine: 0.6, reap: 0.6 }; return; }
       if (p.world) for (const f in ELEMENT_WORLD[element]) if (f !== 'chop' && f !== 'mine' && f !== 'reap') { const k = f as keyof WorldFx; p.world[k] = (p.world[k] ?? 0) + ELEMENT_WORLD[element][k]! * p.power * 0.5; }
       if (raw.prism && p.power > 0) { const e = ELEMENTS[(ELEMENTS.indexOf(element) + 1 + i * 2 + (raw.prism - 1)) % ELEMENTS.length]; (p.infuse ??= []).push({ element: e, gauge: 0.4 }); }
     });

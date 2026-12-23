@@ -4,7 +4,7 @@
  */
 import type { BuildFunc, BuildingDef } from '../types';
 
-type Opt = Partial<Pick<BuildingDef, 'tech' | 'power' | 'limit' | 'walkTop' | 'solid' | 'model'>>;
+type Opt = Partial<Pick<BuildingDef, 'tech' | 'power' | 'limit' | 'walkTop' | 'solid' | 'model' | 'glow' | 'warm'>>;
 const stacks = (s: string) => { const t = s.split(' '), o: { id: string; n: number }[] = []; for (let i = 0; i < t.length; i += 2) o.push({ id: t[i], n: +t[i + 1] }); return o; };
 const B = (cat: BuildingDef['cat'], id: string, name: string, size: [number, number, number], snap: BuildingDef['snap'], hp: number, cost: string, func: BuildFunc, desc: string, o: Opt = {}): BuildingDef =>
   ({ id, name, desc, cat, size, snap, solid: true, cost: stacks(cost), hp, func, model: id, ...o });
@@ -36,16 +36,16 @@ export const BUILDINGS: BuildingDef[] = [
 
   // ───────── 工坊 ─────────
   B('station', 'workbench', '工作台', [2, 1.1, 1], 'top', 260, 'wood 8 stone 4 fiber 4', { t: 'station', kind: 'workbench', speed: 1 }, '一切器物的起点：木作、符纸、契符与饲料皆在此制作。匠作类灵兽驻守附近的灵枢柱可为它提速。'),
-  B('station', 'campfire', '篝火', [1.2, 0.6, 1.2], 'top', 120, 'wood 4 stone 4', { t: 'station', kind: 'cookpot', speed: 0.6 }, '最简单的灶，也是最暖的灯。可烹制一切料理，只是慢些；焰系幻技可助燃。', { solid: false }),
-  B('station', 'cookpot', '灵膳灶台', [2, 1.2, 1.2], 'top', 320, 'stone 10 clay 6 copperbar 3', { t: 'station', kind: 'cookpot', speed: 1.2 }, '砖砌双眼灶，火候稳定。焙火类灵兽在旁，出锅更快。', { tech: 'tech_cook' }),
-  B('station', 'furnace', '熔炉', [2, 2.2, 2], 'top', 500, 'stone 15 clay 8', { t: 'station', kind: 'furnace', speed: 1 }, '烧炭、制砖、炼锭。对它施放焰系幻技，或让焙火灵兽驻守在旁，炉温便会陡升。', { tech: 'tech_smelt' }),
+  B('station', 'campfire', '篝火', [1.2, 0.6, 1.2], 'top', 120, 'wood 4 stone 4', { t: 'station', kind: 'cookpot', speed: 0.6 }, '最简单的灶，也是最暖的灯。可烹制一切料理，只是慢些；焰系幻技可助燃。', { solid: false, glow: 9, warm: [6, 14] }),
+  B('station', 'cookpot', '灵膳灶台', [2, 1.2, 1.2], 'top', 320, 'stone 10 clay 6 copperbar 3', { t: 'station', kind: 'cookpot', speed: 1.2 }, '砖砌双眼灶，火候稳定。焙火类灵兽在旁，出锅更快。', { glow: 6, warm: [4, 10], tech: 'tech_cook' }),
+  B('station', 'furnace', '熔炉', [2, 2.2, 2], 'top', 500, 'stone 15 clay 8', { t: 'station', kind: 'furnace', speed: 1 }, '烧炭、制砖、炼锭。对它施放焰系幻技，或让焙火灵兽驻守在旁，炉温便会陡升。', { glow: 6, warm: [4, 10], tech: 'tech_smelt' }),
   B('station', 'loom', '织机', [2, 1.6, 1.2], 'top', 260, 'plank 8 rope 3', { t: 'station', kind: 'loom', speed: 1 }, '经纬相错，丝棉成锦。织布、鞣革、搓绳都用得上。', { tech: 'tech_weave' }),
   B('station', 'alchemy', '炼丹炉', [1.6, 2, 1.6], 'top', 420, 'brick 8 copperbar 4 crystal 2', { t: 'station', kind: 'alchemy', speed: 1 }, '三足圆腹的铜丹炉，药香能飘出半里。炼制丹药、灵墨与灵肥。', { tech: 'tech_alchemy' }),
   B('station', 'forge', '锻造台', [2, 1.2, 1.4], 'top', 600, 'stone 14 brick 6 ironbar 4 coal 6', { t: 'station', kind: 'forge', speed: 1 }, '铁砧、淬槽与风箱一应俱全。打造精铁以上的工具与器胚。', { tech: 'tech_forge' }),
   B('station', 'assembler', '机巧台', [2, 2, 2], 'top', 700, 'ironbar 8 gearpart 6 copperbar 6 crystal 4', { t: 'station', kind: 'assembler', speed: 1 }, '需供电（3）：附近的风轮机、蓄灵机，或驻有雷系灵兽的灵枢柱皆可。组装齿轮、灵路与机巧核心。', { tech: 'tech_gear', power: 3 }),
   B('station', 'research', '观星台', [2, 2.4, 2], 'top', 420, 'plank 10 paper 6 crystal 4 copperbar 3', { t: 'station', kind: 'research', speed: 1 }, '浑仪与书案。绘制星图、撰写悟道残简、拓印灵纹、打磨秘境符钥。', { tech: 'tech_research' }),
   B('station', 'blastfurnace', '星火高炉', [2, 3.2, 2], 'top', 1100, 'brick 20 emberbar 6 magmacore 2 gearpart 4', { t: 'station', kind: 'furnace', speed: 2.4 }, '以熔核为心的高炉，需供电（4）鼓风。炼锭速度是寻常熔炉的两倍有余。', { tech: 'tech_furnace2', power: 4 }),
-  B('station', 'cookhall', '御膳灶', [2, 1.6, 2], 'top', 700, 'brick 12 emberbar 4 frostbar 2 plank 8', { t: 'station', kind: 'cookpot', speed: 2.2 }, '冰火双灶、八眼齐开，筵席级的灵膳台。', { tech: 'tech_cook3' }),
+  B('station', 'cookhall', '御膳灶', [2, 1.6, 2], 'top', 700, 'brick 12 emberbar 4 frostbar 2 plank 8', { t: 'station', kind: 'cookpot', speed: 2.2 }, '冰火双灶、八眼齐开，筵席级的灵膳台。', { glow: 6, warm: [4, 10], tech: 'tech_cook3' }),
   B('station', 'baguafurnace', '八卦丹炉', [2, 2.6, 2], 'top', 900, 'brick 12 frostbar 4 iceheart 2 runestone 4', { t: 'station', kind: 'alchemy', speed: 2 }, '八门开阖、水火既济，丹成之快令老丹师瞠目。', { tech: 'tech_alchemy2' }),
   B('station', 'starforge', '天工锻台', [2, 1.8, 2], 'top', 1300, 'netherbar 4 skybar 4 magmaglass 4 runestone 6', { t: 'station', kind: 'forge', speed: 2.2 }, '以天浮金为砧、熔晶为火，锤落处星屑四溅。', { tech: 'tech_craft' }),
 

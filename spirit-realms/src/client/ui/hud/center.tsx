@@ -1,0 +1,75 @@
+/** 画面中央：准星、命中反馈、交互提示、建造提示、世界标记（投影到屏幕） */
+import { useEffect, useRef } from 'preact/hooks';
+import { signal } from '@preact/signals';
+import * as THREE from 'three';
+import type { App } from '../../app';
+import type { WeaponType } from '../../../shared/types';
+import { getBuilding, getItem } from '../../../shared/data';
+import { cx } from '../kit';
+import { Ico, icoSvg, Key } from '../icons';
+import { compact, marks, portrait, route, touch, waypoint } from '../local';
+import { questTargets, trackedQuest } from './mapdata';
+import { press } from './skills';
+
+// ───── 准星 ─────
+type Aim = 'melee' | 'shot' | 'heavy' | 'cast' | 'throw';
+const KIND: Record<WeaponType, Aim> = { sword: 'melee', greatsword: 'melee', dagger: 'melee', spear: 'melee', hammer: 'melee', scythe: 'melee', fist: 'melee', whip: 'melee', umbrella: 'melee', bow: 'shot', gun: 'shot', cannon: 'heavy', staff: 'cast', fan: 'cast', ring: 'cast', lute: 'cast' };
+const SHAPE: Record<Aim, preact.JSX.Element> = {
+  melee: <><circle cx="24" cy="24" r="1.800" class="f" /><path d="M13 29a12 12 0 0 0 22 0" /></>, shot: <><circle cx="24" cy="24" r="1.400" class="f" /><path d="M24 11v6M24 31v6M11 24h6M31 24h6" /></>,
+  heavy: <><path d="M12 17v-5h5M31 12h5v5M36 31v5h-5M17 36h-5v-5" /><circle cx="24" cy="24" r="2" class="f" /></>, cast: <><circle cx="24" cy="24" r="9" stroke-dasharray="9.500 4.640" /><circle cx="24" cy="24" r="1.600" class="f" /></>, throw: <><path d="M15 20l9-9 9 9M24 33v2M24 28v2" /><circle cx="24" cy="24" r="1.600" class="f" /></>,
+};
+const hit = signal<{ k: number; crit: boolean; kill: boolean }>({ k: 0, crit: false, kill: false });
+export function Crosshair({ app }: { app: App }) {
+  const s = app.store, H = app.ctl.hud, h = hit.value, w = s.loadout.value?.compiled.basic.type ?? 'fist', mode = H.mode.value, [x, y] = H.cursor.value, odds = H.odds.value;
+  useEffect(() => s.on('fx', e => { if (e.f === 'dmg' && !e.heal && e.src === s.you && e.id !== s.you && e.n > 0) { const t = s.ents.get(e.id); hit.value = { k: hit.value.k + 1, crit: !!e.crit, kill: !!t && t.hpr <= 0.001 }; } }), []);
+  if (route.value || H.build.value) return null; const t = H.target.value ? s.ents.get(H.target.value) : undefined, foe = t && (t.v.faction === 'wild' || t.v.faction === 'raider' || t.v.k === 'beast' && t.v.owner === undefined);
+  return <div class={cx('aim', !!foe && 'foe', !foe && !!H.focus.value && 'use')} style={{ transform: `translate(${x}px,${y}px)` }}><svg viewBox="0 0 48 48">{SHAPE[mode === 'throw' ? 'throw' : mode !== 'normal' ? 'melee' : KIND[w]]}</svg>
+    {h.k > 0 && <svg key={h.k} class={cx('hit', h.crit && 'crit', h.kill && 'kill')} viewBox="0 0 48 48"><path d="M14 14l5 5M34 14l-5 5M14 34l5-5M34 34l-5-5" /></svg>}
+    {odds !== null && <span class="odds" style={{ color: odds > 0.6 ? 'var(--jade)' : odds > 0.25 ? 'var(--gold)' : '#ff9d86' }}><em>结契</em>{Math.round(odds * 100)}%</span>}</div>;
+}
+// ───── 交互与建造提示 ─────
+export function Prompt({ app }: { app: App }) {
+  const H = app.ctl.hud, f = H.focus.value, b = H.build.value, tch = touch.value; if (route.value) return null;
+  if (b) { const wreck = b.def === 'demolish', d = getBuilding(b.def); return <div class={cx('prompt build', !b.ok && 'no')}><b>{wreck ? '拆除' : d?.name ?? '营造'}</b>{!b.ok && b.why && <span class="why">{b.why}</span>}{!tch && <><span><Key k="左键" sm />{wreck ? '拆下' : '放置'}</span>{!wreck && <><span><Key k="R" sm />旋转</span><span><Key k="Q" sm /><Key k="E" sm />升降{b.lift ? ` ${b.lift > 0 ? '+' : ''}${b.lift}` : ''}</span></>}<span><Key k="X" sm />{wreck ? '营造' : '拆除'}</span><span><Key k="右键" sm />退出</span></>}</div>; }
+  if (!f) return null; const hold = H.hold.value;
+  if (tch) return <div class="prompt tap">{f.acts.slice(0, 3).map((a, i) => <button key={i} class="on" onPointerDown={e => { e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); if (i === 0) press(app, 'interact', true); }} onPointerUp={() => i === 0 ? press(app, 'interact', false) : app.ctl.doAct(i)} onPointerCancel={() => i === 0 && press(app, 'interact', false)}>{i === 0 && <Ico id="hand" size={18} />}{a.label}</button>)}<b>{f.label}</b></div>;
+  return <div class="prompt"><b>{f.label}</b>{f.note && <span class="note">{f.note}</span>}{f.acts.map((a, i) => <span key={i}><Key k={a.key} sm />{a.label}</span>)}{hold > 0 && <i class="hold" style={{ transform: `scaleX(${hold})` }} />}</div>;
+}
+// ───── 世界标记 ─────
+interface Pin { id: string; x: number; y: number; z: number; icon: string; color: string; label: string; near: number }
+const v3 = new THREE.Vector3();
+/** 每帧投影；DOM 节点按 id 复用，屏外贴边并带箭头 */
+export function Pins({ app }: { app: App }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const nodes = new Map<string, HTMLDivElement>(); let raf = 0, list: Pin[] = [], n = 0;
+    const gather = (): Pin[] => {
+      const s = app.store, w = s.info, out: Pin[] = []; if (!w) return out; const gy = (x: number, z: number) => Math.max(w.terrain.height(x, z), w.terrain.water ?? -1e9) + 2.6, me = s.me;
+      const q = trackedQuest(s); for (const t of questTargets(s, w)) if (t.quest === q?.id) out.push({ id: 'q' + t.x + t.z, x: t.x, y: gy(t.x, t.z), z: t.z, icon: 'flag', color: '#ffd98a', label: t.label, near: 7 });
+      const wp = waypoint.value; if (wp && wp.key === w.key) { if (Math.hypot(wp.x - me.x, wp.z - me.z) < 5) waypoint.value = null; else out.push({ id: 'wp', x: wp.x, y: gy(wp.x, wp.z), z: wp.z, icon: 'pin', color: '#ff8f78', label: '路标', near: 5 }); }
+      const now = performance.now(); for (const m of marks.value) if (m.until > now) out.push({ id: 'm' + m.key, x: m.x, y: m.y + 1.6, z: m.z, ...MARK(m.kind, m.by), near: 0 });
+      const r = s.realm.value; if (r) for (const e of r.extracts) out.push({ id: 'e' + e.id, x: e.x, y: gy(e.x, e.z), z: e.z, icon: 'exit', color: e.state === 'open' ? '#74d3a4' : '#9fb0a6', label: e.name, near: 6 });
+      for (const p of s.party.value) if (p.id !== s.you && p.world === w.key) { const e = s.ents.get(p.id); out.push({ id: 'p' + p.id, x: e?.x ?? p.x, y: (e ? e.y : gy(p.x, p.z) - 2.6) + 2.4, z: e?.z ?? p.z, icon: p.downed ? 'help' : 'party', color: p.downed ? '#ff8f78' : '#8fd3ff', label: p.name, near: p.downed ? 0 : 14 }); }
+      return out;
+    };
+    const loop = () => {
+      raf = requestAnimationFrame(loop); const el = box.current; if (!el || !app.playing) return; if (n++ % 12 === 0) list = gather(); const cam = app.engine.camera, W = innerWidth, H = innerHeight, me = app.store.me, live = new Set<string>(), hide = !!route.value;
+      const rx = compact.value ? W / 2 - (portrait.value ? 34 : 210) : W / 2 - 290, ry = H * (portrait.value ? 0.2 : 0.3);   // 贴边椭圆：避开四角的 HUD
+      for (const p of list) {
+        const d = Math.hypot(p.x - me.x, p.z - me.z); if (hide || d < p.near) continue; live.add(p.id); let e = nodes.get(p.id);
+        if (!e) { e = document.createElement('div'); e.className = 'pin'; e.innerHTML = '<i></i><span></span><em></em><s></s>'; nodes.set(p.id, e); el.appendChild(e); }
+        v3.set(p.x, p.y, p.z).project(cam); const behind = v3.z > 1; let dx = v3.x * (behind ? -1 : 1) * W / 2, dy = -v3.y * (behind ? -1 : 1) * H / 2; if (behind && dy < 1) dy = Math.max(1, Math.abs(dx) * 0.4); const l = Math.hypot(dx / rx, dy / ry), off = behind || l > 1;
+        if (off) { dx /= l; dy /= l; e.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); } const sx = W / 2 + dx, sy = H / 2 + dy;
+        e.classList.toggle('off', off); e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`; const lb = p.label, ds = d < 1000 ? Math.round(d) + 'm' : '';
+        const sp = e.children[1] as HTMLElement, em = e.children[2] as HTMLElement; if (sp.textContent !== lb) sp.textContent = lb; if (em.textContent !== ds) em.textContent = ds; e.style.setProperty('--c', p.color); if (e.dataset.i !== p.icon) { e.dataset.i = p.icon; e.children[0].innerHTML = icoSvg(p.icon); }
+      }
+      for (const [k, e] of nodes) if (!live.has(k)) { e.remove(); nodes.delete(k); }
+    };
+    raf = requestAnimationFrame(loop); return () => { cancelAnimationFrame(raf); nodes.clear(); };
+  }, []);
+  return <div class="pins" ref={box} />;
+}
+export const MARK = (kind: string, by: string): { icon: string; color: string; label: string } => {
+  const t: Record<string, [string, string, string]> = { go: ['pin', '#8fd3ff', '前往此处'], enemy: ['skull', '#ff7a5e', '小心敌人'], loot: ['chest', '#e6bd63', '这里有好东西'], help: ['help', '#ff8f78', '需要支援'], mine: ['pin', '#c9d3bf', '归我'], chest: ['chest', '#e6bd63', by], lock: ['lock', '#9fe0c4', by], ore: ['pin', '#8fe0ff', by], exit: ['exit', '#74d3a4', by] };
+  const m = t[kind] ?? t.go; return { icon: m[0], color: m[1], label: ['go', 'enemy', 'loot', 'help', 'mine'].includes(kind) ? `${by}：${m[2]}` : m[2] };
+};

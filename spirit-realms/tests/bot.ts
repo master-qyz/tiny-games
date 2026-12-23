@@ -12,7 +12,7 @@ type Open = Extract<SMsg, { m: 'open' }>;
 export class Bot {
   ents = new Map<number, EntView>(); self = {} as SelfSections; vit!: Vitals; opens: Open[] = []; dialogs: Extract<SMsg, { m: 'dialog' }>[] = []; toasts: string[] = []; fx: FxEvent[] = []; ends: Extract<SMsg, { m: 'realmEnd' }>[] = []; world = ''; you = 0;
   /** 走不通而改用调试传送的次数、阵亡次数 */
-  hops = 0; deaths = 0; private seq = 0; private down = false;
+  hops = 0; deaths = 0; home?: { x: number; z: number }; private seq = 0; private down = false;
   /** 最近打伤自己的野兽 */
   foe = 0; private busy = false;
   /** 已去捡过的掉落（被别人占用或够不着的不再反复去） */
@@ -93,8 +93,8 @@ export class Bot {
   /** 制作；需要设施时走到旁边，排队、等待并领取 */
   craft(id: string, n: number, station?: string) {
     const r = getRecipe(id)!, had = this.count(r.out.id); if (!station) { this.send({ c: 'craft', recipe: id, n }); this.tick(3); if (this.count(r.out.id) < had + n * r.out.n) throw new Error(`手工制作失败 ${id}：${this.toasts.slice(-3).join('｜')}`); return; }
-    const s = this.bld(station); if (!s) throw new Error('没有设施 ' + station); this.walk(s.x, s.z, 3.2); this.open(s); this.send({ c: 'craft', recipe: id, n, station: s.id }); this.tick(3);
-    const ok = this.until(() => { const d = this.ents.get(s.id)?.data as { out?: unknown[] } | undefined; if (d?.out?.length) { this.send({ c: 'interact', id: s.id, act: 'collect' }); this.tick(2); this.loot(5); } return this.count(r.out.id) >= had + n * r.out.n; }, 30 + n * r.time * 3); if (!ok) throw new Error(`设施制作失败 ${id}@${station}：${this.toasts.slice(-3).join('｜')} ${JSON.stringify(this.ents.get(s.id)?.data)}`);
+    let s = this.bld(station); if (!s && this.home) { this.walk(this.home.x, this.home.z, 6, 60); this.tick(10); s = this.bld(station); } if (!s) throw new Error('没有设施 ' + station); this.walk(s.x, s.z, 3.2); this.open(s); this.send({ c: 'craft', recipe: id, n, station: s.id }); this.tick(3);
+    const ok = this.until(() => { if (this.p.hp <= 0) this.rise(); else if (this.foe) this.defend(); if (this.dist(s) > 4) this.walk(s.x, s.z, 3.2); const d = this.ents.get(s.id)?.data as { out?: unknown[] } | undefined; if (d?.out?.length) { this.send({ c: 'interact', id: s.id, act: 'collect' }); this.tick(2); this.loot(5); } return this.count(r.out.id) >= had + n * r.out.n; }, 30 + n * r.time * 3); if (!ok) throw new Error(`设施制作失败 ${id}@${station}：${this.toasts.slice(-3).join('｜')} ${JSON.stringify(this.ents.get(s.id)?.data)}`);
   }
   /** 在 (x,z) 周围找一处合法位置建造（用客户端同一套校验） */
   build(def: string, x: number, z: number): EntView {
@@ -119,19 +119,22 @@ export class Bot {
   /** 打到目标死亡或 stopAt 生命比例以下；返回是否达成 */
   fight(id: number, o: { stopAt?: number; keys?: ActiveSlot[]; sec?: number } = {}): boolean {
     for (let k = 0; k < (o.sec ?? 90) * 6; k++) {
-      const e = this.ents.get(id); if (this.p.hp <= 0) { this.rise(); return false; } if (!e || (e.hp ?? 0) <= 0) return true; if (o.stopAt && e.hp! / e.maxHp! <= o.stopAt) return true;
+      const e = this.ents.get(id); if (this.p.hp <= 0) { this.rise(); return false; } if (!e || (e.hp ?? 0) <= 0 || (e.boss && e.faction === 'neutral')) return true; if (o.stopAt && e.hp! / e.maxHp! <= o.stopAt) return true;
       this.evade(id); if (this.p.hp < this.p.stats.maxHp * 0.45 && this.bag().some(i => i?.id.startsWith('potion_hp'))) this.send({ c: 'useItem', slot: this.bag().findIndex(i => i?.id.startsWith('potion_hp')), aim: this.aim(this.p) });
       const reach = 1.9 + (this.w.get(id)?.radius ?? 0.5); if (this.dist(e) > reach) { this.walk(e.x, e.z, reach - 0.3, 1, false); continue; }
       for (const key of o.keys ?? []) if (!(this.vit.cd[key]?.[0]! > 0) && this.vit.sp > 50) this.send({ c: 'cast', key, aim: this.aim(e) }); this.send({ c: 'attack', aim: this.aim(e) }); this.tick(3);
     }
     return false;
   }
+  /** 契符用完了就回工作台补 */
+  stock(n = 4) { this.gather('fiber', 24); this.gather('herb', 4); this.craft('paper', 4); this.craft('talisman1', n); }
   /** 猎捕：找到合适的野兽，打残后投符直至结契 */
   hunt(prefer: (sp: string) => boolean = () => true, talisman = 'talisman1', tries = 16): string {
     for (let k = 0; k < tries; k++) {
+      if (this.count(talisman) < 1) this.stock();
       const wild = (v: EntView) => v.k === 'beast' && v.data?.mode === 'wild' && (v.hp ?? 0) > 0 && (v.lv ?? 9) <= this.p.lv + 3 && !v.name?.startsWith('精英'), e = this.find(v => wild(v) && prefer(v.sp!)) ?? (k > 1 ? this.find(wild) : undefined); if (!e) { this.roam(k); continue; } this.rest(); this.walk(e.x, e.z, 3); const n = this.self.beasts.length;
       const lone = this.p.save.beasts.length && this.self.loadout.compiled.skills.weapon; if (!this.fight(e.id, { stopAt: lone ? 0.55 : 0.4, sec: 40 })) continue;
-      for (let q = 0; q < 10 && this.ents.has(e.id) && this.ents.get(e.id)!.hp! > 0 && this.self.beasts.length === n; q++) { const v = this.ents.get(e.id)!; if (this.dist(v) > 9) this.walk(v.x, v.z, 6, 5, false); if (this.count(talisman) < 1) throw new Error('契符用尽'); this.use(talisman, v); this.until(() => this.self.beasts.length > n || !this.fx.slice(-60).some(f => f.f === 'capture' && f.id === e.id && f.stage !== 'fail'), 5); this.wait(0.5); }
+      for (let q = 0; q < 10 && this.ents.has(e.id) && this.ents.get(e.id)!.hp! > 0 && this.self.beasts.length === n; q++) { const v = this.ents.get(e.id)!; if (this.dist(v) > 9) this.walk(v.x, v.z, 6, 5, false); if (this.count(talisman) < 1) break; this.use(talisman, v); this.until(() => this.self.beasts.length > n || !this.fx.slice(-60).some(f => f.f === 'capture' && f.id === e.id && f.stage !== 'fail'), 5); this.wait(0.5); }
       if (this.self.beasts.length > n) return this.self.beasts[this.self.beasts.length - 1].sp;
     }
     throw new Error('猎捕失败：' + this.toasts.slice(-4).join('｜'));

@@ -1,0 +1,174 @@
+# 消息与界面数据（权威说明）
+
+类型定义在 `src/shared/protocol.ts`；本文写明各字段**何时出现、取什么值、客户端该怎么用**，内容按代码逐项核对。技能特效参数见 `docs/FX.md`，构件/资源点 id 见 `docs/WORLDGEN.md`，NPC 见 `docs/NPCS.md`。
+`tests/integration.test.ts` 的「文档」一项会扫描源码：新增命令、界面、音效或 magic 名而未写进本文会报错。
+
+## 0. 总则
+- 模拟 20 Hz。每 tick 每名玩家收到一批 `SMsg[]`，常见顺序 `self → ents → snap → fx`；其他消息按发生次序穿插。单机经 Worker，联机经 WebSocket(JSON)，内容完全一致。
+- 坐标单位米，角度弧度，rot=0 朝 +z，方向 = (sin rot, cos rot)。时间除注明外均为秒。
+- 命令先过 `src/sim/validate.ts` 的形状校验：字段类型不符、字符串超过 64 字（`chat`/`cheat` 为 200）整条丢弃且无回应。规则上被拒则回一条 `toast(kind:'bad')`。
+- 上限：同步半径 单位 95m、静态物 170m（离开再加 15m 才 `del`）；普通交互距离 4.5m + 实体半径 + 2.5m 容差，多数设施自身再按 4.5m 判定。
+- `data` 中以 `_` 开头的键不会同步。
+
+### 接入顺序
+1. 发 `join`。成功：`welcome` → `world` → 全部 `self` 分区 → `ents.add`。失败：`kick{why}`（房间不存在 / 密码错误 / 房间已满）。`welcome.you` 与 `world.you` 都是自己的实体 id。
+2. 收到 `world` 就清空全部实体并按 `def + seed` 重建地形。`worldId` 主世界为 `<def>`，秘境为 `realm:<id>:<阶>:<序号>`，且带 `realm:{tier,seed}`。**可能连续收到两条 `world`**（重连时先入主世界再回秘境，或房间关闭后回到入境处），以最后一条为准。
+3. 自己的位置**从不出现在 `snap.u`**。客户端要自行把 id=`you` 的实体视图维护在预测位置，否则本地的 `canPlace` / `envFromViews` 会拿旧位置判断，与服务器不一致（「有人挡在这里」）。
+4. `ents.add` 为完整视图；`ents.upd` 也是**完整视图**，直接替换；`snap.u` 只改 位置/朝向/动作/生命比。`hpp` 与生命比只有真正归零才会是 0，可据此判定已毁或采尽。
+5. 掉落物、资源点等一律等服务器的 `del`，客户端不要自行删除。
+
+## 1. 命令（客户端 → 模拟）
+
+| c | 字段 | 说明 |
+|---|---|---|
+| join | name pid look room? password? | 联机 room 必填（5 位房间码）。同一 pid 再次登录会顶掉旧连接 |
+| ping | t | 立即回 `pong{t}` |
+| move | x y z rot a seq | 预测位置上报；越界或过快回 `move{why:'correct'}` |
+| attack / cast | aim，key | 见 FX.md 第 5 节。key：weapon armor wing relic combo ult |
+| dodge | rot | 位移由 `impulse dash` 下发 |
+| interact | id act? arg? | 见第 3 节 |
+| useItem | slot aim | 按物品 `use` 处理；秘境中 slot 指灵囊格 |
+| tool | item aim | 挥动手持工具；会让 `EntView.hold` = 该物品，停手 6 秒后收起 |
+| inv | op a b? n? | move（异物交换、同物合并）split（b 缺省找空格，n 缺省一半）drop sort trash |
+| hot | i item\|null | 快捷栏存**物品 id**；该物已在别格则两格互换 |
+| chest | id op slot? n? | put take putAll（跳过工具与快捷栏物品）takeAll stack（只存箱中已有的种类） |
+| craft | recipe n station? | n 1~99。非手工配方不填 station 时取 7m 内最近的同类工坊。材料会从 就近箱子 一并扣除 |
+| build / demolish | bld x y z rot(0~3) / id | |
+| loadout | slot uid\|null | 阵中已有者视为换位。战斗中有 8 秒换阵冷却；秘境中不能换入新灵兽 |
+| preset | i(0~2) | 切换阵谱 |
+| combo | id | 多个羁绊同时成立时选定 Z 键合体技。候选：`availableCombos(beasts, preset)`（shared/morph/compile.ts） |
+| beast | op uid arg? | rename(arg 名) release feed(arg 物品 id，可省) pet seal(arg 灵纹印 id) heal(arg 灵愈膏 id，可省) |
+| station | bld uid\|null | 驻守或召回：灵枢柱、纹柱、牧场 |
+| breed / hatch | bld a b / bld | |
+| command | mode target? | follow attack gather stay；attack 带 target 为集火 |
+| tech | id | 研究 |
+| quest / talk | op(accept\|submit) id / id(实体) | |
+| shop | id op(buy\|sell) item n | id 为 NPC 或集市的**实体 id** |
+| offer / attune / travel | world | 须在星门 / 共鸣祭坛 / 星门旁；受击后 3 秒内不能传送 |
+| realm | op(enter\|abandon) realm? tier? pvp? squad? | 须在裂门 6m 内。abandon 在集结中为退出集结，在秘境中为**判负离场** |
+| safe | slot | 切换灵囊格保险，上限 `profile.safe` |
+| respawn / reviveAlly | — / id | 放弃等待救援 / 救起队友 |
+| chat / emote / ping3d | text / id / x y z kind | chat 以 `/` 开头当作调试命令。kind：go enemy loot help mine |
+| tutorial | step | 只增不减 |
+| save / cheat | — / cmd | 手动存档 / 调试（单机或服务器 CHEATS=1） |
+
+## 2. `open`：打开界面 `{m:'open', ui, id?, data?}`
+id 为触发的实体 id。**同一界面会反复下发以刷新内容**：若该界面已打开，就地更新 data，不要重播打开动画。
+
+| ui | 来源 | data | 该界面里发的命令 |
+|---|---|---|---|
+| chest | 储物箱 | `{items:(ItemStack\|null)[], slots, sync}`。`sync:true` 仅在该箱仍打开时更新，否则忽略 | `chest` |
+| station | 各类工坊 | `{kind: StationKind}`；队列等实时状态看实体 data | `craft{station:id}`；act `collect` arg=out 下标（省略=全领）；act `cancel` arg=queue 下标（只能取消自己的，材料退回） |
+| research | 研究台 | `{kind:'research'}` | `tech`；研究台配方同 station |
+| pillar | 灵枢柱 | 空置：无 data。驻守中：`{owner:pid, uid, lines:{from,text}[], levels:{[WorkKind]:number}, hunger, mood}` | `station{bld,uid\|null}`；act `work` arg=WorkKind（须在实体 `data.opts` 中） |
+| runepillar | 纹柱 | 空置：无 data。驻守中：`{owner, uid, hunger, mood}` | `station` |
+| ranch | 牧场 | `{slots}`；名册与产物看实体 data | `station`（加入）；act `collect`；act `take` arg=uid（省略=取回自己全部） |
+| trough | 食槽 | `{slots}`；内容看实体 `data.feed` | act `put` arg=物品 id；act `putAll`；act `take` arg=下标 |
+| nest | 育灵巢 | 无；看实体 data | `breed`；act `hatch` 或 `hatch` |
+| market | 集市 | `{sell:{id,price}[], day}`，每日轮换 | `shop{id:实体}`；出售价 = 物品 value |
+| healer | 医馆 | `{hp, maxHp, cost, wounded:{uid,sp,wound,hp}[]}`；cost=每只灵伤的灵玉，wound=剩余秒，hp=0..1 | act `heal`（免费回满）；act `wound` arg=uid 或 `'all'`；每次操作后重发 |
+| sign | 告示牌 | `{text, by?}` | act `text` arg=新内容（≤60 字） |
+| seal | 使用灵纹印 | `{item:'seal:<species>'}`，**无 id** | 选定灵兽后 `beast{op:'seal',uid,arg:item}` |
+| gate | 星门 | `GateData {world, worlds:[{id,name,title,lv,unlocked,here,players,groups}]}`；`world`=天然构件；`groups` 任一组全 ok 即解锁，`CondView {t,text,ok,cur,max,items?}` | `offer` `travel`；献祭成功后重发 |
+| altar | 共鸣祭坛 | `AltarData {world, elements, worlds:[{id,name,text,element,have,count,unlocked}]}` | `attune`；成功后重发 |
+| rift | 裂门、流浪裂隙 | `RiftData {world, keys, lv[5], realms[{id,name,title,desc,dur,exclusive,best}], stray?, lobby?}`；`stray`=免符钥且目的地固定 | `realm`；集结成员每秒收到一次刷新，`lobby.left` 为倒计时 |
+| search | 秘境容器 | `SearchData {def, items:(ItemStack\|null\|'?')[], left, total, lock?, state}`；`'?'`=未搜出；`left/total`=当前格；`state` searching/paused/done | act `search`（开始或继续）`take` arg=下标 `takeAll` `close`；每搜出一格就向所有查看者重发。移动超过 1.4m、受击、出招都会转为 paused |
+
+NPC 不走 open，而是 `dialog {npc, lines, quests:{id,state:new|active|ready}[], shop, id}`：new 发 `quest accept`，ready 发 `quest submit`；shop=true 时货单取 `getNpc(npc).shop.sell`，用 `shop{id}` 交易。
+
+## 3. `interact` 的 act
+未列出的 act 一律无效。「缺省」= 不带 act（按 F）。
+
+| 目标 k（设施按 func.t） | 缺省 | 其他 act |
+|---|---|---|
+| node | 徒手采一下；`lock` 类只提示所需能力 | — |
+| plot | 成熟则收获；否则 toast 显示长势 | `clear` 铲除作物；空的野地块则填平 |
+| drop | 拾取 | — |
+| chest（主世界宝箱） | 打开并直接掉出内容 | `open` 同缺省 |
+| chest（秘境容器） | 搜索 | `open` `search` `take` `takeAll` `close` |
+| npc | 对话 | — |
+| player（倒地） | 救起 | `revive` 同缺省 |
+| beast（野生） | 投喂；arg 可指定物品 id，省略自动挑最爱且最便宜的 | `pet` 需好感 ≥40 |
+| beast（随行/牧场） | 抚摸 | 任意 act 相同 |
+| beast（界主） | 仅提示 | — |
+| raider（挑战者） | 接受切磋 | 任意 act 相同 |
+| extract | 开始 8 秒撤离；供奉类未开启时改为供奉 | `extract` `tribute` `cancel` |
+| portal（流浪裂隙） | 打开 rift 界面；技能裂隙走近即传送，无需交互 | — |
+| 门 door | 开关 | 任意 act 相同 |
+| 床 bed | 首次设为归处；再次使用则就寝（仅夜间） | `sleep` |
+| 其余设施 | 打开对应界面 | 见第 2 节 |
+
+## 4. 实体视图 `EntView.data` 与相关字段
+**设施 k='bld'**：`def`=建筑 id，`hpp` 耐久，`core`=驻守灵兽 species。`data.uid` 人人都有；天然遗迹构件带 `world:true`（不可拆）；耗电设施带 `on`。
+
+| func.t | data |
+|---|---|
+| door | `open` |
+| bed | `owner?` 主人名 |
+| sign | `text` `by?` |
+| chest | `n` 已占格数 |
+| station | `queue:{r 配方, n 剩余件数, left, total 单件工时, p 下单者 pid, q? 品质}[]`，`out:ItemStack[]`，`speed` 倍率（0=停工），`hot?` 炉火余温秒数。每 5 秒同步一次，其间用 `left - 经过时间*speed` 推算 |
+| pillar | `sp name lv opts:WorkKind[] work r 半径 eff runes:string[]（生效灵纹名）interval parallel dbl mood extra? shield? note?`；`note`=停工原因 |
+| runepillar | `sp name lv runes:string[] r` |
+| ranch | `slots out:ItemStack[] beasts:{uid,sp,lv,mood,hunger,prog 0..1,by}[]` |
+| trough | `feed:ItemStack[]` |
+| nest | `a b` 双亲 species，`by`，`egg:{sp,left,total,shiny?}`；left=0 即可孵化 |
+
+`EntView.hpp` 之外，建筑另有静态数据 `BuildingDef.glow`（照明半径）与 `warm:[半径, 升温]`：篝火、灶、熔炉兼作灯与暖炉，可据此加光源。
+
+**其他实体**
+- plot：`def`=作物 id（无=空地），data `{g 长势0..1, w 水分0..1, q 品质, bed?}`。按外观分档同步（长势 1/25、水分 1/5、品质 0.5 为一档），档内的细微变化不下发。
+- drop：`item n q`。node：`def hpp scale`。npc：`def`。
+- chest：`def`=容器 id，`el`=封印元素（同元素幻技可击破），data `{open, sr 已搜格数}`。
+- beast：`sp scale owner? boss? phase? shiny? mut?`，data `{mode, tame?, uid?}`；mode：wild boss follow ranch summon；`uid` 对应主人 `beasts` 分区。
+- 界主臣服（可结契的 60 秒）：`faction:'neutral' team:'N' phase:3 mood:'sleep' hp:1` 且状态含 invuln。
+- summon：`def`=外形 `sp? el owner look? gear?`，data `{form: totem|spirit|beast|clone|decoy…}`。
+- wall：`r`=长 `h`=高 `rot el def`。platform：`r`=半径 `def`=ice/cloud/vine/light/rock。
+- portal：技能裂隙 `def:'rift'` data `{rift:true, tx, ty, tz}`；流浪裂隙 `def:'stray'` data `{stray:true, realm, tier, left}`。
+- extract：`def`=open/timed/tribute，`r`=4，data `{name, state: open|locked|timed, note, prog 0..1}`，每秒刷新。
+
+## 5. 其他消息
+- `snap.v`（Vitals）：`cd[key]=[剩余, 基础冷却]`，basic 与 dodge 的第二项为 0；`temp` 体感温度，10~32 为舒适区。
+- `self`：只含变化的分区，按键覆盖。`loadout.slots`=已解锁槽位；`loadout.compiled` 为编译结果（技能、共鸣、羁绊、合体技）；`realm`=`RealmHud|null`，每秒至少一次。
+- `RealmHud.squads` 顺序：己方、敌对玩家、夺宝者。`beasts` 与 `caught` 同序。`extracting` 仅引导期间存在。
+- `realmEnd`：结算。`lost` 为遗落物，`reason` 仅失败时有。断线期间判负的，会在上线时补发一次。
+- `party`：每秒一次，含自己。身处秘境且与你不同队者 `world:'realm'`、坐标为 0。
+- `chat`：`sys:true` 为系统行，`from` 为 `系统`、`调试` 或空串。
+- `loot`：拾取提示，可能含 `id:'jade'`（灵玉，非物品）。
+- `discover.kind`：reaction resonance species world combo。
+- `move.why`：`correct` 拉回合法位置；`tp` 传送（同世界内）。`impulse` 见 FX.md 第 4 节。
+- `saved`：预留。单机存档经宿主 `HostOut {t:'save'}` 交给前端，联机由服务器落盘。
+- 联机连接被服务器关闭时看 WebSocket close reason（账号在其他地方登录 / 网络过慢 / 消息过于频繁 …）。
+
+## 6. fx 名称全表
+### sfx（`{f:'sfx', s, x, y, z}`）
+| s | 时机 |
+|---|---|
+| pickup coin chest unlock | 拾取；买卖；主世界开箱或夺宝者翻箱；击破容器封印、新世界解锁 |
+| eat drink | 进食；服药 |
+| door_open door_close power_on power_off | 门；通电与断电 |
+| roar victory | 界主登场或转阶段；击败界主 |
+| raider_alert | 夺宝者发现目标 |
+| parry | 弹反成功 |
+| search reveal reveal_rare reveal_epic mimic | 开始搜索；搜出 普通 / 3 阶 / 4 阶以上；宝匣怪现形 |
+| extract_start realm_shrink realm_collapse dream_tide | 开始撤离；缩圈；崩塌；海市梦潮。`dream_tide` 与缩圈/崩塌**不带坐标**，按界面音效播放 |
+| blast thunder rockfall | 环境爆炸、落雷、落石。同名标签也在对应 `op nova` 的 `p.env`，之前必有 src=0 的 `tele` 预警 |
+
+### magic（`{f:'magic', s, x, y, z, el?, n?}`）
+| 类别 | s |
+|---|---|
+| 营造与设施 | build demolish upgrade work warm |
+| 农牧 | till（n=块数）plant water harvest produce eat love hatch feed |
+| 采集与开启 | gather unlock（n=规模）portal（n=规模） |
+| 生命 | heal revive capture taunt |
+| 秘境 | extract（n=引导秒数） |
+| 战斗 | shatter rebirth devour souls decoyBurst dreamBurst cleanse reset coins absorb link burrowEnd portal（含义见 FX.md 第 2 节） |
+
+### 其他
+- `mark.kind`：队友标记 go enemy loot help mine；技能显现 chest lock ore exit（带 `dur`）。
+- `capture.stage`：throw（n=飞行秒数）→ shake（n=第几下）→ ok 或 fail。未命中时 throw/fail 的 `id` 为 0；投喂至满好感会直接发 ok。
+- `emote`：玩家表情为其 id；灵兽开心时为 `heart`。
+- `morph`：换阵时每槽一次；技艺升阶时也会对该槽再发一次。
+- `text`：`弹反` `斩` `返还` `最爱！` `好感 +`、`异变·…`、招式名与界主台词，直接按 `color` 飘字。
+- `op nova` 带 `p.facility:true, p.work` 时是灵枢柱的运转脉冲（src=0），宜用轻量表现。
+- `hitNode`、`die` 对建筑与召唤物也会发送。

@@ -1,5 +1,6 @@
 /** 客户端模块契约：各模块只通过 Ctx 互相访问。实现文件见 docs/CLIENT.md */
 import type * as THREE from 'three';
+import type { Signal } from '@preact/signals';
 import type { ActiveSlot, CastAnim, Element, ItemStack, PlayerSave, WeatherId, WorldDef, FxShape } from '../shared/types';
 import type { AnimName, Aim, Cmd, EntView, FxEvent, GearView } from '../shared/protocol';
 import type { CEnt, Store, WorldInfo } from './state';
@@ -20,6 +21,8 @@ export interface Engine {
   shake(power: number): void; tint(color: string | null, amount: number, dur?: number): void;
 }
 export interface WorldView {
+  /** 标题画面背景：载入青岚界一隅并让镜头缓慢环绕；load() 会自动结束 */
+  showTitle?(): void;
   load(w: WorldInfo): void; update(dt: number, focus: THREE.Vector3): void; setWeather(w: WeatherId): void; dispose(): void;
   /** 闪电等瞬时光照 */
   flash(color: string, power: number): void;
@@ -52,12 +55,31 @@ export interface Controller {
   update(dt: number): void; aim(): Aim; yaw: number; pitch: number; dist: number;
   /** 有界面打开时释放鼠标并停止操作 */
   setUiOpen(open: boolean): void;
-  /** 建造模式 */
+  /** 建造模式；def='demolish' 为拆除模式，null 退出 */
   build(def: string | null): void; building: string | null; buildRot: number;
   /** 当前可交互对象与提示（HUD 显示） */
   focus: { ent: CEnt | null; label: string; acts: { key: string; act?: string; label: string }[] };
   teleported(): void; dispose(): void;
+  /** 触屏：战斗/幻技/跳闪/交互按钮由 HUD 绘制并调用 press(按下/松开)；输入模块只负责左侧摇杆与拖动镜头。未实现时 HUD 退回直接发命令 */
+  press?(k: PressKey, down: boolean): void;
+  /** 给 HUD 的实时状态信号（内容变化时才更新，直接订阅） */
+  hud: CtlHud;
+  /** 执行 focus.acts[i]（点击交互提示时用） */
+  doAct(i: number): void;
 }
+/** 控制器状态信号；快捷栏选中格见 store.hotSel。按键容器请带 data-touch-keys 属性，否则触屏模式下输入模块会自行绘制兜底技能键 */
+export interface CtlHud {
+  mode: Signal<'normal' | 'tool' | 'item' | 'throw' | 'build' | 'demolish'>;   // tool/item=快捷栏选中工具/可用物品；throw=正在瞄准投掷
+  target: Signal<number>;                                  // 准星锁定的单位 id，0=无
+  focus: Signal<{ id: number; label: string; note?: string; acts: { key: string; act?: string; label: string }[] } | null>;   // 与 ctl.focus 同步，note=补充说明
+  hold: Signal<number>;                                    // 长按进度 0..1（次动作/持续采集）
+  locked: Signal<boolean>;                                 // 鼠标已锁定；false 时准星跟随光标
+  cursor: Signal<[number, number]>;                        // 准星屏幕坐标(px)：锁定/触屏时为屏幕中心
+  build: Signal<{ def: string; ok: boolean; why?: string; lift: number } | null>;   // 建造模式；def='demolish' 为拆除
+  odds: Signal<number | null>;                             // 投掷瞄准时的结契成功率估算 0..1
+  cmd: Signal<'follow' | 'attack' | 'gather' | 'stay'>;    // 随行指令
+}
+export type PressKey = 'attack' | 'jump' | 'dodge' | 'interact' | 'lock' | ActiveSlot | 'combo' | 'ult';
 export interface UiApi {
   open(panel: PanelId, data?: unknown): void; close(): void; readonly current: PanelId | null;
   toast(text: string, kind?: 'info' | 'good' | 'bad' | 'epic'): void; hotkey(code: string): boolean; loot(items: ItemStack[]): void;

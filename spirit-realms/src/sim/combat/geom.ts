@@ -73,10 +73,10 @@ export const helps = (pl: Payload) => !!(pl.heal || pl.shield || pl.status?.some
 export const harms = (pl: Payload) => pl.power > 0 || !!pl.knock || !!pl.lift || !!pl.status?.some(s => !goodStatus(s.id));
 /** 圆柱范围内的单位：水平半径 + 竖直容差 */
 export function around(w: World, x: number, y: number, z: number, r: number, f: (u: Unit) => boolean, up = Math.max(2.5, r * 0.7)): Unit[] {
-  const o: Unit[] = []; w.each(x, z, r, e => { if (isUnit(e) && e.hp > 0 && e.y - up < y && e.y + e.height + up > y && f(e)) o.push(e); }); return o;
+  const o: Unit[] = []; w.eachUnit(x, z, r, e => { if (e.hp > 0 && e.y - up < y && e.y + e.height + up > y && f(e)) o.push(e); }); return o;
 }
 export const nearestFoe = (w: World, c: Unit | null, ctx: CastCtx, x: number, y: number, z: number, r: number, skip?: Set<number>): Unit | undefined => {
-  let b: Unit | undefined, bd = 1e9; w.each(x, z, r, (e, d) => { if (isUnit(e) && d < bd && !skip?.has(e.id) && Math.abs(e.y - y) < Math.max(4, r) && isFoe(c, ctx, e) && !e.statuses.some(s => s.id === 'stealth')) { b = e; bd = d; } }); return b;
+  let b: Unit | undefined, bd = 1e9; w.eachUnit(x, z, r, (e, d) => { if (d < bd && !skip?.has(e.id) && Math.abs(e.y - y) < Math.max(4, r) && isFoe(c, ctx, e) && !e.statuses.some(s => s.id === 'stealth')) { b = e; bd = d; } }); return b;
 };
 /** 本次载荷实际元素：棱镜 > 载荷 > 上下文 */
 export const elOf = (pl: Payload | undefined, ctx: CastCtx, opEl?: Element): Element => ctx.prism ?? pl?.element ?? opEl ?? ctx.element;

@@ -34,4 +34,4 @@ export function registerCodex(g: Game) {
   b.on('extract', ({ p, tier }) => { svc.addInsight(p, INSIGHT.extract(tier)); bump(p, 'extractTier', 0); if (tier > (p.save.stats.extractTier ?? 0)) p.save.stats.extractTier = tier; });
 }
 /** 视野内首次目击的灵兽（每秒一次，错峰） */
-export function lookAround(w: World, p: PlayerEnt) { w.each(p.x, p.z, SEE_R, e => { if (e.kind === 'beast' && (e.mode === 'wild' || e.mode === 'boss') && !p.save.codex[e.sp]?.seen) w.game.bus.emit('see', { p, sp: e.sp }); }); }
+export function lookAround(w: World, p: PlayerEnt) { w.eachUnit(p.x, p.z, SEE_R, e => { if (e.kind === 'beast' && (e.mode === 'wild' || e.mode === 'boss') && !p.save.codex[e.sp]?.seen) w.game.bus.emit('see', { p, sp: e.sp }); }); }

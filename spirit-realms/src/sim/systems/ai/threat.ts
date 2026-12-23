@@ -1,5 +1,5 @@
 /** 仇恨、嘲讽、受击反应与选敌 */
-import type { Unit } from '../../ents';
+import type { BeastEnt, Unit } from '../../ents';
 import { svc } from '../../services';
 import type { World } from '../../world';
 import { alivePlayer, brain, d2, def, hasSt, playerOf, setMood, setState, type Npc } from './common';
@@ -27,7 +27,7 @@ export function currentTarget(w: World, u: Npc, maxD: number): Unit | undefined 
   b.pickAt = w.time + 0.3; return topTarget(w, u, maxD);
 }
 /** 诱饵/嘲讽图腾：低频扫描并写入仇恨 */
-export function scanDecoys(w: World, u: Npc, r = 12) { if (brain(u).hate.size) w.each(u.x, u.z, r, e => { if (e.kind === 'summon' && e.taunt && targetable(u, e)) { let m = 0; for (const h of brain(u).hate.values()) if (h > m) m = h; if ((brain(u).hate.get(e.id) ?? 0) < m) addHate(u, e, m); } }); }
+export function scanDecoys(w: World, u: Npc, r = 12) { if (brain(u).hate.size) w.eachUnit(u.x, u.z, r, e => { if (e.kind === 'summon' && e.taunt && targetable(u, e)) { let m = 0; for (const h of brain(u).hate.values()) if (h > m) m = h; if ((brain(u).hate.get(e.id) ?? 0) < m) addHate(u, e, m); } }); }
 
 /** 受击：记录贡献、累积仇恨、唤醒、逃跑或反击、群体呼救 */
 export function onHurt(w: World, u: Npc, src: Unit | null, n: number) {
@@ -40,7 +40,12 @@ export function onHurt(w: World, u: Npc, src: Unit | null, n: number) {
   const d = def(u); u.tame = Math.max(0, u.tame - 10);
   if (u.mode === 'wild' && d.temper === 'timid' && !b.elite && !u.mut && !b.cornered) { b.from = src.id; if (b.st !== 'flee') { setState(w, u, 'flee', 6); setMood(w, u, 'flee'); } else b.until = w.time + 5; return; }
   provoke(w, u);
-  if (u.mode === 'wild' && w.time > (b.helpAt ?? 0)) { b.helpAt = w.time + 8; w.each(u.x, u.z, 15, e => { if (e.kind === 'beast' && e !== u && e.sp === u.sp && e.mode === 'wild' && d.temper !== 'timid' && e.hp > 0 && !e.ai.cap && !['chase', 'return'].includes(brain(e).st)) { addHate(e, src, 5); if (p && p !== src) addHate(e, p, 3); provoke(w, e); } }); }
+  // 群体呼救：同族近者先至；初入世间的新人先不受围攻（Lv4 起一只、Lv8 起三只）
+  if (u.mode === 'wild' && w.time > (b.helpAt ?? 0)) {
+    b.helpAt = w.time + 8; const l: [BeastEnt, number][] = [], lim = !p || w.tier || p.lv >= 8 ? 3 : p.lv >= 4 ? 1 : 0;
+    if (lim) w.eachUnit(u.x, u.z, 15, (e, q) => { if (e.kind === 'beast' && e !== u && e.sp === u.sp && e.mode === 'wild' && e.hp > 0 && !e.ai.cap && !['chase', 'return'].includes(brain(e).st)) l.push([e, q]); });
+    for (const [e] of l.sort((x, y) => x[1] - y[1]).slice(0, lim)) { addHate(e, src, 5); if (p && p !== src) addHate(e, p, 3); provoke(w, e); }
+  }
 }
 /** 进入战斗 */
 export function provoke(w: World, u: Npc) { const b = brain(u); if (b.st === 'chase' || b.st === 'return') return; setState(w, u, 'chase'); b.seenAt = w.time; b.next = Math.max(b.next, w.time + 0.35); setMood(w, u, 'angry'); }

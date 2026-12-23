@@ -1,0 +1,70 @@
+/** 可复用的表现单元：地刺、飞溅物、光柱、爆球、巨影、落雷、巨口、鞭影、刀弧……供各 op 组合。 */
+import { B, aimAxis, aimDir, aimFace, aimUp, SH } from './batch';
+import { DT } from './decals';
+import { SPARK } from './elems';
+import { STEEL, type Col } from './gl';
+import type { Kit } from './kit';
+import { RB } from './ribbon';
+import { SHAPES, type XShape } from './shapes';
+import { S } from './atlas';
+const R = Math.random, TAU = Math.PI * 2, { sin, cos, min, max, PI } = Math;
+export const easeOut = (k: number) => 1 - (1 - k) ** 3, back = (k: number) => { const c = 1.9, t = k - 1; return 1 + (c + 1) * t * t * t + c * t * t; }, clamp01 = (k: number) => (k < 0 ? 0 : k > 1 ? 1 : k), hump = (k: number, a = 0.15, b = 0.6) => min(1, k / a) * (k < b ? 1 : 1 - (k - b) / (1 - b));
+const DISC = new Set<XShape>(['clock', 'moon', 'coin', 'star', 'sun', 'ring', 'gear', 'web']);
+export interface PO { al?: number; foe?: number; glow?: number; ghost?: number; dur?: number; delay?: number }
+/** 地面涌出的尖刺/藤蔓/剑等；先内后外依次破土，随后沉没 */
+export function spikes(k: Kit, sh: XShape, x: number, y: number, z: number, rad: number, n: number, c: Col, o: PO & { h?: number; rim?: number; lean?: number; w?: number; jit?: number; hold?: number } = {}) {
+  n = Math.round(n); const a: number[] = [], h = o.h ?? 1, rim = o.rim ?? 0, w = o.w ?? 1; for (let i = 0; i < n; i++) { const t = (i + R() * 0.7) / n * TAU, r = rad * (rim ? rim + (1 - rim) * R() : Math.sqrt((i + 0.5) / n) * 0.92), px = x + sin(t) * r, pz = z + cos(t) * r; a.push(px, k.floor(px, y, pz) - 0.08, pz, t, h * (0.65 + R() * 0.6), r / max(rad, 0.1) * 0.16 + (o.delay ?? 0), R() * TAU); }
+  const g = o.glow ?? SHAPES[sh].glow, al = o.al ?? 1, dur = o.dur ?? 0.9, up = sh === 'sword' || sh === 'spear' || sh === 'needle' || sh === 'arrow' || sh === 'fang' || sh === 'claw' || sh === 'scythe';
+  k.add(dur + 0.2 + (o.delay ?? 0), (_, __, e) => { for (let i = 0; i < n; i++) { const j = i * 7, t = (e.t - a[j + 5]) / dur; if (t <= 0 || t >= 1) continue; const s = t < 0.16 ? back(t / 0.16) : t > 0.72 ? 1 - ((t - 0.72) / 0.28) ** 2 : 1, H = a[j + 4]; if (up) { aimDir(sin(a[j + 3]) * 0.25, -1, cos(a[j + 3]) * 0.25, a[j + 6]); k.m.draw(sh, a[j], a[j + 1] + H * 0.35 * s + (1 - s) * H, a[j + 2], H, c, al * min(1, s * 1.4), g, o.foe, o.ghost ?? 0, max(0, 0.4 - t * 3), i); } else { aimUp(sh === 'xtooth' ? a[j + 3] + PI : a[j + 3] + (o.lean !== undefined && o.lean < 0 ? PI : 0), Math.abs(o.lean ?? 0.3)); k.m.draw(sh, a[j], a[j + 1], a[j + 2], H * w * (0.5 + 0.5 * s), c, al, g, o.foe, o.ghost ?? 0, max(0, 0.5 - t * 4), i, H * s, H * w * (0.5 + 0.5 * s)); } } });
+}
+/** 向外抛散的小型实体 */
+export function fling(k: Kit, sh: XShape, x: number, y: number, z: number, n: number, c: Col, o: PO & { v?: number; up?: number; g?: number; size?: number; face?: 'out' | 'tumble' | 'up'; ring?: boolean; drag?: number; r?: number } = {}) {
+  n = Math.round(n * (k.low ? 0.6 : 1)); if (n < 1) return; const d = new Float32Array(n * 8), v = o.v ?? 5, G = o.g ?? 10, dur = o.dur ?? 0.8; for (let i = 0; i < n; i++) { const t = (i + R() * 0.5) / n * TAU, s = v * (o.ring ? 1 : 0.5 + R() * 0.7), r = o.r ?? 0; d.set([x + sin(t) * r, y, z + cos(t) * r, sin(t) * s, (o.up ?? 3) * (o.ring ? 1 : 0.6 + R() * 0.8), cos(t) * s, R() * TAU, (o.size ?? 0.4) * (0.75 + R() * 0.5)], i * 8); }
+  const gl = o.glow ?? SHAPES[sh].glow, al = o.al ?? 1, face = o.face ?? 'tumble';
+  k.add(dur, (dt, q, e) => { const f = q > 0.65 ? 1 - (q - 0.65) / 0.35 : 1; for (let i = 0; i < n; i++) { const j = i * 8; d[j + 4] -= G * dt; if (o.drag) { const u = Math.exp(-o.drag * dt); d[j + 3] *= u; d[j + 5] *= u; d[j + 4] *= u; } d[j] += d[j + 3] * dt; d[j + 1] += d[j + 4] * dt; d[j + 2] += d[j + 5] * dt; if (face === 'out') aimDir(d[j + 3], d[j + 4], d[j + 5], e.t * 4 + i); else if (face === 'up') aimUp(d[j + 6] + e.t * 4); else aimDir(sin(d[j + 6] + e.t * 7), cos(e.t * 9 + i), cos(d[j + 6] + e.t * 7), e.t * 6); k.m.draw(sh, d[j], d[j + 1], d[j + 2], d[j + 7] * f * min(1, q * 8 + 0.3), c, al, gl, o.foe, o.ghost ?? 0, 0, i); } });
+}
+export const pillar = (k: Kit, x: number, y: number, z: number, r: number, h: number, c: Col, dur: number, al = 1, foe = 0, style: number = SH.pillar) => k.add(dur, (_, q, e) => { const a = hump(q, 0.12, 0.35) * al, w = r * (style === SH.pillar ? 0.55 + 0.45 * easeOut(min(1, q * 4)) - q * 0.35 : 1); aimUp(e.t); k.s.draw('cyl', style, x, y - 0.1, z, w, h * easeOut(min(1, q * 5)), w, c, a, q, r, foe); if (style === SH.pillar) k.s.draw('cyl', style, x, y - 0.1, z, w * 0.45, h * 1.1 * easeOut(min(1, q * 5)), w * 0.45, c, a * 0.9, q, r + 3); });
+/** 扩张穹顶/球（style: shock water fire void…） */
+export const dome = (k: Kit, x: number, y: number, z: number, r: number, c: Col, dur: number, al = 1, foe = 0, style: number = SH.shock, full = false, squash = 0.7) => k.add(dur, (_, q, e) => { const s = r * (0.25 + 0.75 * easeOut(q)); aimUp(e.t * 0.6); k.s.draw(full ? 'sph' : 'dome', style, x, y, z, s, s * squash, s, c, al * (style === SH.void ? hump(q, 0.1, 0.7) : 1) / (1 + max(0, r - 3) * 0.18), q, r * 1.7, foe); });
+/** 火球爆：噪声侵蚀的炽焰球 + 闪光 */
+export function blast(k: Kit, x: number, y: number, z: number, r: number, c: Col, al = 1, foe = 0, dur = 0.55) { const s = R() * 9; k.add(dur, (_, q) => { const u = r * (0.3 + 0.7 * easeOut(q)); aimUp(s); k.s.draw('sph', SH.fire, x, y + r * 0.25 * q, z, u, u * 0.85, u, c, al, q, s, foe); k.s.draw('sph', SH.fire, x, y + r * 0.35 * q, z, u * 0.72, u * 0.7, u * 0.72, c, al, max(0, q - 0.12), s + 3); if (q < 0.4) k.g.draw(S.glow, x, y + r * 0.2, z, r * 3.6 * (1 - q), c.s, al * 0.65 * (1 - q * 2.5)); }); }
+/** 旋风 */
+export const funnel = (k: Kit, x: number, y: number, z: number, r: number, h: number, c: Col, dur: number, al = 1, foe = 0) => k.add(dur, (_, q) => { aimUp(0); k.s.draw('cyl', SH.funnel, x, y - 0.05, z, r, h * easeOut(min(1, q * 4)), r, c, al * hump(q, 0.15, 0.6), q, r, foe, 0.22); k.s.draw('cyl', SH.funnel, x, y - 0.05, z, r * 0.55, h * 1.15 * easeOut(min(1, q * 4)), r * 0.55, c, al * hump(q, 0.15, 0.6), q, r + 5, 0, 0.3); });
+/** 巨影：放大的灵体造型，出现后上浮/前冲并消散 */
+export const ghost = (k: Kit, sh: XShape, x: number, y: number, z: number, size: number, c: Col, dur: number, o: PO & { yaw?: number; rise?: number; spin?: number; fwd?: number; pitch?: number; flat?: boolean; grow?: number } = {}) => k.add(dur + (o.delay ?? 0), (_, __, e) => {
+  const q = (e.t - (o.delay ?? 0)) / dur; if (q < 0) return; const f = SHAPES[sh].ori, yaw = (o.yaw ?? 0) + (o.spin ?? 0) * e.t, s = size * (q < 0.2 ? back(q / 0.2) : 1 + (o.grow ?? 0.1) * q), a = (o.al ?? 1) * (q < 0.55 ? min(1, q * 8) : 1 - (q - 0.55) / 0.45), F = (o.fwd ?? 0) * easeOut(q); if (o.flat && DISC.has(sh)) aimFace(o.yaw ?? 0, (o.spin ?? 0) * e.t); else if (f === 'up' || o.flat) aimUp(yaw, o.pitch ?? 0); else if (f === 'flat') aimUp(yaw, PI / 2 - 0.15); else aimDir(sin(yaw), -(o.pitch ?? 0), cos(yaw)); k.m.draw(sh, x + sin(yaw) * F, y + (o.rise ?? 0) * easeOut(q), z + cos(yaw) * F, s, c, a, o.glow ?? 0.75, o.foe, o.ghost ?? 0.55);
+});
+/** 放射电弧 */
+export const arcs = (k: Kit, x: number, y: number, z: number, r: number, n: number, c: Col, dur: number, al = 1) => k.add(dur, (_, q, e) => { const s = Math.floor(e.t * 22), a = al * (1 - q); for (let i = 0; i < n; i++) { const t = i / n * TAU + s * 0.37 + i, l = r * (0.55 + 0.45 * sin(i * 3.3 + s)), px = x + sin(t) * l, pz = z + cos(t) * l; k.r.bolt(x, y + 0.4, z, px, k.floor(px, y, pz) + 0.1, pz, r * 0.16, 0.05 + r * 0.008, c, a, s * 7 + i, i % 2); } });
+/** 天降落雷 */
+export function strike(k: Kit, x: number, y: number, z: number, h: number, c: Col, al = 1, w = 0.16, dur = 0.34) { const ox = (R() - 0.5) * 3, oz = (R() - 0.5) * 3; k.add(dur, (_, q, e) => { const s = Math.floor(e.t * 18) + ox * 100, a = al * (1 - q) ** 0.8; k.r.bolt(x + ox, y + h, z + oz, x, y, z, h * 0.1, w, c, a, s, 2); if (q < 0.5) k.r.bolt(x + ox, y + h, z + oz, x, y, z, h * 0.13, w * 0.5, c, a * 0.7, s + 5, 1); k.g.draw(S.glow, x, y + 0.4, z, 3.2 * (1 - q), c.s, a * 0.8); }); k.mark(DT.glow, x, y, z, 3.2, c, dur + 0.1, { a: al, in: 0.01 }); k.p.fire(SPARK, x, y + 0.2, z, c, 1.2, 1, al); }
+/** 巨口撕咬：上下两排獠牙合拢，牙床以弧形光带相连 */
+export const jaws = (k: Kit, x: number, y: number, z: number, yaw: number, size: number, c: Col, dur = 0.42, al = 1, foe = 0) => k.add(dur, (_, q, e) => {
+  const cl = q < 0.3 ? 1 - easeOut(q / 0.3) : 0, a = al * (q < 0.55 ? min(1, q * 12) : 1 - (q - 0.55) / 0.45), sy = sin(yaw), cy = cos(yaw), r = size * 0.56, t = size * 0.34, open = cl * size * 0.62 + size * 0.03;
+  for (let j = 0; j < 2; j++) {
+    const up = j ? 1 : -1, n = j ? 5 : 4, py = y + up * (t * 0.92 + open), tl = up * (0.35 + cl * 0.9); k.r.begin(RB.core, 0.6); for (let i = 0; i <= 12; i++) { const an = (i / 12 - 0.5) * 2.7, lx = sin(an) * r, lz = cos(an) * r - size * 0.28, h = py - lz * tl * 0.12 + up * size * 0.05; k.r.pt(x + cy * lx + sy * lz, h, z - sy * lx + cy * lz, size * 0.1 * sin((i + 0.6) / 13.2 * PI), c.m.r, c.m.g, c.m.b, a); } k.r.end(j);
+    for (let i = 0; i < n; i++) { const an = (i - (n - 1) / 2) * 0.56, lx = sin(an) * r, lz = cos(an) * r - size * 0.28, mid = Math.abs(i - (n - 1) / 2), h = t * (mid < 0.8 ? 0.8 : mid < 1.8 ? 1.15 : 0.7); aimUp(yaw + an, j ? PI : 0, 0); k.m.draw('xtooth', x + cy * lx + sy * lz, py - lz * tl * 0.12, z - sy * lx + cy * lz, h * 0.95, c, a, 0.35, foe, 0.12, q < 0.36 && q > 0.25 ? 0.7 : 0, i, h, h * 0.95); }
+  }
+  if (q > 0.26 && !e.x) { e.x = 1; k.p.fire(SPARK, x, y, z, STEEL, size * 0.6, 0.6, al); k.p.fire(SPARK, x, y, z, c, size * 0.6, 0.9, al); }
+});
+/** 刀弧：跟随施法者。pitch 俯仰，roll 侧倾，dy 高度偏移 */
+export function arc(k: Kit, src: number, x: number, y: number, z: number, rot: number, reach: number, inner: number, ang: number, c: Col, style: number, dur: number, o: PO & { roll?: number; pitch?: number; dir?: number; dy?: number; weapon?: XShape; fwd?: number } = {}) {
+  const sd = R() * 10, dir = o.dir ?? 1, al = o.al ?? 1; k.add(dur + (o.delay ?? 0), (_, __, e) => {
+    const q = (e.t - (o.delay ?? 0)) / dur; if (q < 0) return; const u = k.ent(src), px = u ? u.x : x, pz = u ? u.z : z, py = (u ? u.y : y) + (o.dy ?? 1), sy = sin(rot), cy = cos(rot), f = o.fwd ?? 0; aimDir(sy, o.pitch ?? 0, cy, o.roll ?? 0); k.a.draw(px + sy * f, py, pz + cy * f, reach, inner, ang, c, style, al, q, sd, o.foe, dir);
+    if (o.weapon && q < 0.7) { const hd = 1 - (1 - min(1, q / 0.42)) ** 3, an = (hd - 0.5) * ang * dir, ca = cos(an), sa = sin(an), dx = B.fx * ca + B.rx * sa, dy = B.fy * ca + B.ry * sa, dz = B.fz * ca + B.rz * sa, L = reach * 0.8; aimDir(dx, dy, dz, PI / 2 * 0 + (o.roll ?? 0)); k.m.draw(o.weapon, px + dx * L * 0.62, py + dy * L * 0.62, pz + dz * L * 0.62, L * 0.82, c, al * (1 - q / 0.7) * 0.9, 0.8, o.foe, 0.45, 0, 0, L * 0.82 * (dir < 0 && o.weapon === 'scythe' ? -1 : 1)); }
+  });
+}
+/** 鞭影：沿扇面甩动的柔性条带 */
+export function whip(k: Kit, src: number, x: number, y: number, z: number, rot: number, reach: number, ang: number, c: Col, dir: number, w: number, o: PO & { dy?: number; style?: number } = {}) {
+  const dur = o.dur ?? 0.36, al = o.al ?? 1; k.add(dur, (_, q) => { const u = k.ent(src), px = u ? u.x : x, pz = u ? u.z : z, py = (u ? u.y : y) + (o.dy ?? 1), h = easeOut(min(1, q / 0.75)), a = al * (q > 0.7 ? 1 - (q - 0.7) / 0.3 : 1); for (let g = 0; g < 3; g++) { const hh = max(0, h - g * 0.09), an = (hh - 0.5) * ang * dir; k.r.begin(g ? RB.streak : (o.style ?? RB.vine), g ? 0.7 : 0.05); for (let i = 0; i <= 14; i++) { const s = i / 14, t = rot + an - s * s * 0.95 * dir * (1 - hh) - sin(s * 7 + q * 9) * 0.05, r = reach * s * (0.55 + 0.45 * min(1, q * 3)); const col = g ? c.s : i % 2 ? c.m : c.m; k.r.pt(px + sin(t) * r, py + sin(s * PI) * 0.45 + sin(s * 9 - q * 14) * 0.08 * s - s * 0.35, pz + cos(t) * r, (g ? w * 1.5 : w) * (1 - s * 0.82), col.r, col.g, col.b, a * (g ? 0.35 / g : 1)); } k.r.end(g); } });
+}
+/** 直刺：枪影前送 + 气锥 */
+export const thrust = (k: Kit, src: number, x: number, y: number, z: number, rot: number, reach: number, c: Col, sh: XShape, o: PO & { dy?: number; size?: number; w?: number } = {}) => { const dur = o.dur ?? 0.26, al = o.al ?? 1; k.add(dur, (_, q, e) => {
+  const u = k.ent(src), px = u ? u.x : x, pz = u ? u.z : z, py = (u ? u.y : y) + (o.dy ?? 1), s = sin(rot), t = cos(rot), f = easeOut(min(1, q / 0.35)), a = al * (q < 0.4 ? 1 : 1 - (q - 0.4) / 0.6), L = o.size ?? reach * 0.5, d = reach * (0.15 + 0.85 * f) - L * 0.45; aimDir(s, 0, t, sh === 'fist' ? 0 : e.t * 6); k.m.draw(sh, px + s * d, py, pz + t * d, L, c, a, 0.85, o.foe, 0.35, max(0, 0.4 - q * 2)); const w = o.w ?? 0.28; k.r.line(px + s * 0.4, py, pz + t * 0.4, px + s * reach * f, py, pz + t * reach * f, 0.02, w, c.m, 0, RB.streak, 0.75, 6, a * 0.8); k.r.line(px + s * reach * 0.3, py, pz + t * reach * 0.3, px + s * reach * f, py, pz + t * reach * f, 0.01, w * 0.32, c.s, 0, RB.crisp, 0.8, 1, a);
+  aimAxis(-s, 0, -t); k.s.draw('cyl', SH.cone, px + s * (reach * f + 0.25), py, pz + t * (reach * f + 0.25), w * 1.6, reach * 0.42, w * 1.6, c, a * 0.6, 0, e.t); }); };
+/** 重砸：巨物自头顶抡下 */
+export function smash(k: Kit, x: number, y: number, z: number, rot: number, reach: number, c: Col, sh: XShape, o: PO = {}) {
+  const s = sin(rot), t = cos(rot), gx = x + s * reach * 0.66, gz = z + t * reach * 0.66, L = reach * 0.7, al = o.al ?? 1; k.add(0.34, (_, q) => { const p = min(1, q / 0.42), an = 2.3 - 2.25 * p * p, a = al * (q < 0.5 ? min(1, q * 9) : 1 - (q - 0.5) * 2); aimDir(s * cos(an), sin(an), t * cos(an)); const d = L * 0.8; k.m.draw(sh, x + s * (reach * 0.12 + cos(an) * d), y + 0.35 + sin(an) * d, z + t * (reach * 0.12 + cos(an) * d), L, c, a, 0.4, o.foe, 0.15); }); return { gx, gz };
+}
+/** 横向环带(绕任意点的光环)：用条带画圆 */
+export function hoop(k: Kit, x: number, y: number, z: number, r: number, w: number, c: Col, a: number, tilt = 0, yaw = 0, style: number = RB.core, add = 0.85, seg = 28) { k.r.begin(style, add); const ct = cos(tilt), st = sin(tilt), cy = cos(yaw), sy = sin(yaw); for (let i = 0; i <= seg; i++) { const t = i / seg * TAU, lx = cos(t) * r, lz = sin(t) * r, ly = lz * st, z2 = lz * ct; k.r.pt(x + lx * cy + z2 * sy, y + ly, z - lx * sy + z2 * cy, w, c.m.r, c.m.g, c.m.b, a); } k.r.end(yaw); }

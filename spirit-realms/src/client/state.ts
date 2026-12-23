@@ -35,6 +35,10 @@ export class Store {
   party: Signal<Extract<SMsg, { m: 'party' }>['p']> = signal([]);
   chat: Signal<{ from: string; text: string; sys?: boolean; at: number }[]> = signal([]);
   ping = signal(0);
+  /** 当前选中的快捷栏格（-1=空手，左键用灵兵）：输入模块与 HUD 共同读写 */
+  hotSel = signal(-1);
+  /** 最近一次自动保存的时间戳(ms) */
+  savedAt = signal(0);
   private hs: { [K in keyof Ev]?: ((e: Ev[K]) => void)[] } = {};
   on<K extends keyof Ev>(k: K, f: (e: Ev[K]) => void): () => void { const l = (this.hs[k] ??= []) as ((e: Ev[K]) => void)[]; l.push(f); return () => { const i = l.indexOf(f); if (i >= 0) l.splice(i, 1); }; }
   emit<K extends keyof Ev>(k: K, e: Ev[K]) { for (const f of [...((this.hs[k] ?? []) as ((e: Ev[K]) => void)[])]) { try { f(e); } catch (x) { console.error(`[${k}]`, x); } } }
@@ -63,7 +67,7 @@ export class Store {
       case 'toast': this.emit('toast', m); break; case 'loot': this.emit('loot', m.items); break; case 'open': this.emit('open', m); break; case 'dialog': this.emit('dialog', m); break;
       case 'chat': this.chat.value = [...this.chat.value.slice(-60), { from: m.from, text: m.text, sys: m.sys, at: Date.now() }]; this.emit('chat', m); break;
       case 'party': this.party.value = m.p; break; case 'realmEnd': this.emit('realmEnd', m.r); break; case 'discover': this.emit('discover', m); break;
-      case 'pong': this.ping.value = Math.round(performance.now() - m.t); break; case 'kick': this.emit('kick', m.why); break; case 'saved': break;
+      case 'pong': this.ping.value = Math.round(performance.now() - m.t); break; case 'kick': this.emit('kick', m.why); break; case 'saved': this.savedAt.value = Date.now(); break;
     }
   }
   private collide(e: CEnt) { this.info?.cols.set(e.id, collidersFor(e.v)); }

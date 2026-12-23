@@ -73,7 +73,7 @@ export function launch(w: World, u: Unit, up: number, rot: number, forward = 0, 
 }
 /** 每 0.25s 采样位置与生命，保留 12 秒（时光回溯用） */
 export function sampleTrail(w: World, u: Unit) {
-  const s = uc(u); if (w.time < s.sampleAt) return; s.sampleAt = w.time + 0.25; const l = (u.trail ??= []);
+  const s = uc(u); if (w.time < s.sampleAt) return; s.sampleAt = w.time + 0.25; const l = (u.trail ??= []), z = l[l.length - 1]; if (z && Math.hypot(z.x - u.x, z.z - u.z) > 40) l.length = 0;   // 传送、归乡之后不可回溯到远方
   l.push({ t: w.time, x: u.x, y: u.y, z: u.z, hp: u.hp }); while (l.length && l[0].t < w.time - 12) l.shift(); if (l.length > 60) l.splice(0, l.length - 60);
 }
 export const clearMotion = (w: World, u: Unit) => { uc(u).dash = undefined; const c = cs(w); c.delays = c.delays.filter(d => d.owner !== u); };

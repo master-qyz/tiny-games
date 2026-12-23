@@ -7,10 +7,10 @@ import type { World } from '../../world';
 import { brain, d2, def, playerOf, type Npc } from './common';
 import { bossDown } from './boss';
 import { companionDown } from './companion';
-import { shareXp, seen } from '../beasts';
+import { seen } from '../beasts';
 
 const RAR = [0, 1, 1.2, 1.7, 2.4, 3];
-export function killXp(u: Npc): number { const lv = u.lv, k = 8 + 3.2 * lv + 0.5 * lv * lv; if (u.kind === 'raider') return k * 2.2; return k * (RAR[def(u).rarity] ?? 1) * (brain(u).elite ? 2 : 1) * (u.mode === 'boss' ? 14 : u.mode === 'summon' ? 0.25 : 1); }
+export function killXp(u: Npc): number { const lv = u.lv, k = 8 + 3.2 * lv + 0.5 * lv * lv; if (u.kind === 'raider') return k * 2.2; return k * (RAR[def(u).rarity] ?? 1) * (brain(u).elite ? 2 : 1) * (u.mode === 'boss' ? 6 : u.mode === 'summon' ? 0.25 : 1); }
 /** 参与者：造成过伤害的玩家（同世界）+ 其 r 米内的同队玩家 */
 export function participants(w: World, u: Unit, killer: Unit | null, r = 40): PlayerEnt[] {
   const o = new Set<PlayerEnt>(), add = (p?: PlayerEnt) => { if (p && w.players.has(p.id)) o.add(p); }; add(playerOf(w, killer));
@@ -27,7 +27,7 @@ export function rollDrops(w: World, u: BeastEnt, ps: PlayerEnt[], k = 1): ItemSt
 export function scatter(w: World, u: Unit, items: ItemStack[], owner?: string) { for (const s of items) { const a = w.rng.range(0, 6.28), r = 0.4 + w.rng.next() * 0.9; svc.spawnDrop(w, u.x + Math.sin(a) * r, u.y + 0.5, u.z + Math.cos(a) * r, s, owner); } }
 export function awardXp(ps: PlayerEnt[], xp: number, lv: number) {
   const each = xp / Math.sqrt(Math.max(1, ps.length));
-  for (const p of ps) { const x = Math.max(1, Math.round(each * Math.max(0.1, 1 - Math.max(0, p.lv - lv - 8) * 0.12))); svc.addXp(p, x); shareXp(p, x); }
+  for (const p of ps) { const x = Math.max(1, Math.round(each * Math.max(0.1, 1 - Math.max(0, p.lv - lv - 8) * 0.12))); svc.addXp(p, x); }
 }
 
 Object.assign(svc, {

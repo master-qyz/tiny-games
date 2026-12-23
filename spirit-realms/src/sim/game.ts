@@ -75,7 +75,7 @@ export class Game {
   worldOf(p: PlayerEnt): World { for (const w of this.worlds.values()) if (w.players.has(p.id)) return w; throw new Error('玩家不在任何世界'); }
   /** 把玩家放进世界实例（世界/秘境系统调用；普通传送请用 svc.travel） */
   enter(p: PlayerEnt, w: World, x: number, z: number, y?: number) {
-    for (const o of this.worlds.values()) if (o.players.has(p.id)) { this.bus.emit('leaveWorld', { p, w: o }); o.ents.delete(p.id); o.units.delete(p.id); o.players.delete(p.id); for (const c of o.cells.values()) c.delete(p); (o as any).cellOf.delete(p.id); (o as any).known.delete(p.id); p.dead = false; if (!o.players.size) o.leftAt = this.save.played; }
+    for (const o of this.worlds.values()) if (o.players.has(p.id)) { this.bus.emit('leaveWorld', { p, w: o }); o.detach(p); p.dead = false; if (!o.players.size) o.leftAt = this.save.played; }
     if (!w.players.size && w.leftAt) { this.catchUp(w, this.save.played - w.leftAt); w.leftAt = 0; }
     p.x = x; p.z = z; p.y = y ?? w.ground(x, z); p.vx = p.vy = p.vz = 0; p.impulseUntil = w.time + 1; p.safePos = [p.x, p.y, p.z]; p.lastHurt = -99; p.lastCombat = -99; p.trail = [];
     w.ents.set(p.id, p); w.units.set(p.id, p); w.players.set(p.id, p); w.reindex(p); w.resetKnown(p);

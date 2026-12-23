@@ -21,10 +21,10 @@ export interface Plot extends PlotEnt {
 /** 环境场：由灵枢柱每秒刷新，供温度/光照/工坊/牧场/减伤查询 */
 export interface Field { kind: 'heat' | 'cool' | 'light' | 'craft' | 'ranch' | 'ward'; x: number; z: number; r: number; eff: number }
 export interface HomeState {
-  all: Set<BldEnt>; byT: Map<BuildFunc['t'], Set<BldEnt>>; powered: Set<BldEnt>; scanAt: number;
+  all: Set<BldEnt>; byT: Map<BuildFunc['t'], Set<BldEnt>>; hearths: Set<BldEnt>; powered: Set<BldEnt>; scanAt: number;
   plots: Set<Plot>; grid: Map<string, Plot>; fields: Field[]; acc: Record<string, [sum: number, due: number]>; turn: number; falling: { at: number; id: number }[];
 }
-export const home = (w: World): HomeState => w.state.home ??= { all: new Set(), byT: new Map(), powered: new Set(), scanAt: 0, plots: new Set(), grid: new Map(), fields: [], acc: {}, turn: 0, falling: [] } as HomeState;
+export const home = (w: World): HomeState => w.state.home ??= { all: new Set(), byT: new Map(), hearths: new Set(), powered: new Set(), scanAt: 0, plots: new Set(), grid: new Map(), fields: [], acc: {}, turn: 0, falling: [] } as HomeState;
 const EMPTY: ReadonlySet<BldEnt> = new Set();
 export const ofType = (w: World, t: BuildFunc['t']): ReadonlySet<BldEnt> => home(w).byT.get(t) ?? EMPTY;
 export const isBld = (e: unknown): e is BldEnt => !!e && !(e as BldEnt).dead && (e as BldEnt).kind === 'bld';
@@ -39,9 +39,9 @@ export interface BldHook { init?(w: World, e: BldEnt, fresh: boolean): void; gon
 export const bldHooks = new Map<BuildFunc['t'], BldHook>();
 
 export function indexBld(w: World, e: BldEnt) {
-  const h = home(w), t = e.def.func.t; if (h.all.has(e)) return; h.all.add(e); let s = h.byT.get(t); if (!s) h.byT.set(t, s = new Set()); s.add(e); if (e.def.power) h.powered.add(e);
+  const h = home(w), t = e.def.func.t; if (h.all.has(e)) return; h.all.add(e); let s = h.byT.get(t); if (!s) h.byT.set(t, s = new Set()); s.add(e); if (e.def.power) h.powered.add(e); if (e.def.glow || e.def.warm) h.hearths.add(e);
 }
-export function unindexBld(w: World, e: BldEnt) { const h = home(w); h.all.delete(e); h.byT.get(e.def.func.t)?.delete(e); h.powered.delete(e); }
+export function unindexBld(w: World, e: BldEnt) { const h = home(w); h.all.delete(e); h.byT.get(e.def.func.t)?.delete(e); h.powered.delete(e); h.hearths.delete(e); }
 /** 收录其他系统直接 w.add 的建筑（天然遗迹等），并剔除已消失的 */
 export function rescan(w: World) { const h = home(w); for (const e of h.all) if (e.dead || w.ents.get(e.id) !== e) unindexBld(w, e); for (const e of w.ents.values()) if (e.kind === 'bld' && !e.dead) indexBld(w, e); }
 export const byUid = (w: World, uid: string | undefined) => { if (uid) for (const e of home(w).all) if (e.data.uid === uid) return e; return undefined; };
@@ -86,6 +86,7 @@ export const running = (e: BldEnt) => !((e.def.power ?? 0) > 0) || !!e.data.on;
 /** 是否被灯火/灵光照亮（夜间作物继续生长） */
 export function litAt(w: World, x: number, z: number): boolean {
   for (const e of ofType(w, 'light')) { const f = e.def.func as Extract<BuildFunc, { t: 'light' }>; if (running(e) && (e.x - x) ** 2 + (e.z - z) ** 2 <= f.radius * f.radius) return true; }
+  for (const e of home(w).hearths) if (e.def.glow && running(e) && (e.x - x) ** 2 + (e.z - z) ** 2 <= e.def.glow ** 2) return true;
   return fieldAt(w, 'light', x, z) > 0;
 }
 /**
@@ -95,6 +96,7 @@ export function litAt(w: World, x: number, z: number): boolean {
 export function envTempAt(w: World, x: number, z: number, base?: number): number {
   let hot = 0, cold = 0;
   for (const e of ofType(w, 'heater')) { const f = e.def.func as Extract<BuildFunc, { t: 'heater' }>; if (!running(e)) continue; const d = Math.hypot(e.x - x, e.z - z); if (d > f.radius) continue; const v = f.temp * Math.min(1, 1.6 - d / f.radius); if (v > 0) hot = Math.max(hot, v); else cold = Math.min(cold, v); }
+  for (const e of home(w).hearths) { if (!e.def.warm || !running(e)) continue; const [r, v] = e.def.warm, d = Math.hypot(e.x - x, e.z - z); if (d <= r) hot = Math.max(hot, v * Math.min(1, 1.6 - d / r)); }
   for (const f of home(w).fields) { if (f.kind !== 'heat' && f.kind !== 'cool') continue; if ((f.x - x) ** 2 + (f.z - z) ** 2 > f.r * f.r) continue; if (f.kind === 'heat') hot = Math.max(hot, 8 + 6 * f.eff); else cold = Math.min(cold, -8 - 6 * f.eff); }
   if (base !== undefined) { hot = Math.max(0, Math.min(hot, 26 - base)); cold = Math.min(0, Math.max(cold, 16 - base)); if (base < 10) cold = 0; if (base > 32) hot = 0; }
   return hot + cold;

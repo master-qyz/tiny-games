@@ -26,7 +26,8 @@ export const rs = (w: World): RealmState | undefined => w.state.realm;
 export const realmLevel = (d: RealmDef, tier: number) => Math.round(lerp(d.lv[0], d.lv[1], (tier - 1) / 4));
 
 /** 存档中的「身在秘境」凭据：存在即代表尚未结算，重连/重开时据此续局或判负 */
-export interface Run { realm: RealmId; tier: number; key: string; world: string; x: number; z: number; dead?: { lost: number } }
+/** kept=当前保险格内容的快照：房间意外关闭（刷新页面/服务器重启）时据此归还 */
+export interface Run { realm: RealmId; tier: number; key: string; world: string; x: number; z: number; dead?: { lost: number }; kept?: ItemStack[] }
 export const runs = (g: Game): Record<string, Run> => (g.save.worldState['realm:runs'] ??= {}) as Record<string, Run>;
 /** 上阵灵兽受灵伤（写在个体上，由灵兽系统移出灵阵并计时） */
 export function woundLineup(s: PlayerEnt['save']): BeastInst[] { const on = new Set(Object.values(s.presets[s.preset] ?? {})), l = s.beasts.filter(b => on.has(b.uid)); for (const b of l) b.wound = Math.max(b.wound ?? 0, REALM.wound); return l; }

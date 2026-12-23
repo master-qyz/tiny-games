@@ -9,6 +9,8 @@ const unitBase = (u: Unit): EntView => ({
   st: u.statuses.length ? u.statuses.map(s => [s.id, s.stack]) : undefined, au: auras(u), shield: u.shield > 0 ? Math.ceil(u.shield) : undefined, mood: u.mood as EntView['mood'],
 });
 const auras = (u: Unit): Element[] | undefined => { const o = (Object.keys(u.gauges) as Element[]).filter(e => (u.gauges[e] ?? 0) > 0.05); return o.length ? o : undefined; };
+/** 生命比例两位小数；只要没倒就不为 0（客户端以 0 判定已毁/采尽） */
+const ratio = (hp: number, max: number) => hp > 0 ? Math.max(0.01, Math.round(hp / max * 100) / 100) : 0;
 export function viewOf(e: Ent): EntView {
   switch (e.kind) {
     case 'player': {
@@ -18,9 +20,9 @@ export function viewOf(e: Ent): EntView {
     case 'beast': return { ...unitBase(e), sp: e.sp, scale: r2(e.scale), owner: e.owner, boss: e.mode === 'boss' || undefined, phase: e.mode === 'boss' ? e.phase : undefined, shiny: e.shiny || undefined, mut: e.mut, data: { mode: e.mode, tame: e.tame || undefined, uid: e.inst?.uid } };
     case 'raider': return { ...unitBase(e), look: e.look, gear: e.gear };
     case 'summon': return { ...unitBase(e), def: e.shape, sp: e.sp, scale: r2(e.scale), owner: e.owner, look: e.look, gear: e.gear, el: e.element, data: { form: e.form } };
-    case 'node': return { id: e.id, k: 'node', x: r2(e.x), y: r2(e.y), z: r2(e.z), rot: r2(e.rot), def: e.def.id, hpp: Math.round(Math.max(0, e.hp) / e.def.hp * 100) / 100, scale: r2(e.scale) };
+    case 'node': return { id: e.id, k: 'node', x: r2(e.x), y: r2(e.y), z: r2(e.z), rot: r2(e.rot), def: e.def.id, hpp: ratio(e.hp, e.def.hp), scale: r2(e.scale) };
     case 'drop': return { id: e.id, k: 'drop', x: r2(e.x), y: r2(e.y), z: r2(e.z), rot: 0, item: e.stack.id, n: e.stack.n, q: e.stack.q };
-    case 'bld': return { id: e.id, k: 'bld', x: r2(e.x), y: r2(e.y), z: r2(e.z), rot: e.rot, def: e.def.id, hpp: Math.round(e.hp / e.def.hp * 100) / 100, core: e.core?.inst.sp, data: publicData(e.data) };
+    case 'bld': return { id: e.id, k: 'bld', x: r2(e.x), y: r2(e.y), z: r2(e.z), rot: e.rot, def: e.def.id, hpp: ratio(e.hp, e.def.hp), core: e.core?.inst.sp, data: publicData(e.data) };
     case 'plot': return { id: e.id, k: 'plot', x: r2(e.x), y: r2(e.y), z: r2(e.z), rot: 0, def: e.crop, data: { g: Math.round(e.growth * 100) / 100, w: Math.round(e.water * 10) / 10, q: Math.round(e.quality * 10) / 10, bed: e.bld !== undefined || undefined } };
     case 'chest': return { id: e.id, k: 'chest', x: r2(e.x), y: r2(e.y), z: r2(e.z), rot: r2(e.rot), def: e.def, el: e.lock, data: { open: e.opened, sr: e.searched } };
     case 'npc': return { id: e.id, k: 'npc', x: r2(e.x), y: r2(e.y), z: r2(e.z), rot: r2(e.rot), def: e.def };

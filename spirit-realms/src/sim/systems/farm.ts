@@ -24,8 +24,11 @@ const aimPlot = (w: World, p: PlayerEnt, a: Aim, f: (e: Plot) => boolean) => { c
 // ───── 开垦 ─────
 onGroundFx((w, src, x, z, r, fx, ctx) => {
   if (!(fx.till! > 0) || w.tier > 0) return; const p = playerOf(w, src); if (!p) return;
-  // 岩系幻技在战斗中不翻地，免得野外遍地田垄；用锄头或脱战施放才开垦
-  if (!byHand(ctx) && w.time - Math.max(p.lastCombat, p.lastHurt) < 4) return;
+  // 岩系幻技在战斗中不翻地，免得野外遍地田垄；用锄头或脱战施放才开垦。随行灵兽只在田边顺手翻土
+  if (!byHand(ctx) && w.time - Math.max(p.lastCombat, p.lastHurt, src?.lastCombat ?? -99, src?.lastHurt ?? -99) < 4) return;
+  if (src?.kind === 'beast' && !plotsIn(w, x, z, r + 2).length) return;
+  // 砸在树木矿石上的力道被它们承受，不翻动周围土地
+  if (!byHand(ctx)) { let node = false; w.each(x, z, r + 1.2, e => { if (e.kind === 'node' && e.hp > 0 && e.def.kind !== 'bush' && e.def.kind !== 'herb' && e.def.kind !== 'fish') node = true; }); if (node) return; }
   const why: { s?: string } = {}, n = till(w, x, z, r, Math.max(1, Math.round(fx.till! * 3)), p.pid, why);
   if (!n && why.s && byHand(ctx) && every(p, 'till', 2)) svc.toast(p, why.s, 'bad');
 });

@@ -97,7 +97,7 @@ export function awayFrom(w: World, u: Npc, dt: number, x: number, z: number, spe
 /** 群体分离：写入 b.sx/sz（低频调用） */
 export function separate(w: World, u: Npc) {
   const b = brain(u); b.sx = b.sz = 0; if (u.radius > 1.4) return;
-  w.each(u.x, u.z, u.radius + 1, (e, d) => { if (e === u || !isUnit(e) || (e.kind !== 'beast' && e.kind !== 'raider')) return; const m = u.radius + Math.min(e.radius, 1.6) + 0.15 - d; if (m > 0) { const a = d > 0.01 ? Math.atan2(u.x - e.x, u.z - e.z) : b.seed; b.sx += Math.sin(a) * m * 3; b.sz += Math.cos(a) * m * 3; } });
+  w.eachUnit(u.x, u.z, u.radius + 1, (e, d) => { if (e === u || (e.kind !== 'beast' && e.kind !== 'raider')) return; const m = u.radius + Math.min(e.radius, 1.6) + 0.15 - d; if (m > 0) { const a = d > 0.01 ? Math.atan2(u.x - e.x, u.z - e.z) : b.seed; b.sx += Math.sin(a) * m * 3; b.sz += Math.cos(a) * m * 3; } });
   const l = Math.hypot(b.sx, b.sz); if (l > 2.5) { b.sx *= 2.5 / l; b.sz *= 2.5 / l; } else if (l < 0.1) b.sx = b.sz = 0;
 }
 /** 在中心附近找一个可站立的点；找不到返回 undefined */

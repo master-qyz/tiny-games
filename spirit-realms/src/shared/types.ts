@@ -480,6 +480,8 @@ export interface BuildingDef {
   func: BuildFunc; power?: number;               // 正=耗电 负=发电
   model: string;                                 // 客户端模型 id（默认同 id）
   limit?: number;
+  /** 附带的照明半径 / 取暖 [半径, 升温]，供灶火之类兼具灯与炉的建筑使用（专职灯具与暖炉用 func） */
+  glow?: number; warm?: [number, number];
 }
 
 // ───────────────────────── 作物 / 科技 / 任务 ─────────────────────────

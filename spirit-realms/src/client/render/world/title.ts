@@ -1,0 +1,63 @@
+/** 标题场景：青岚界湖畔水榭，晨光里镜头缓缓环行；树木与灵兽取自各自的模型模块，缺失时只少了点缀 */
+import * as THREE from 'three';
+import type { Ctx } from '../../contract';
+import type { WorldInfo } from '../../state';
+import { mustWorld } from '../../../shared/data';
+import { Rng, smooth } from '../../../shared/math';
+import { ColliderSet, collidersForSolids } from '../../../shared/physics';
+import type { Solid } from '../../../shared/terrain';
+import { createTerrain } from '../../../shared/terrain';
+import { createBeast } from '../models/beast';
+import { createProp } from '../models/props';
+import { ART } from './art';
+import { Geo, type P3 } from './geo';
+import { type Kit, M, MODELS, eave } from './models';
+import type { Uni } from './shared';
+import { solidMaterial } from './solids';
+
+const YAW = 0.66, D: [number, number] = [Math.sin(YAW), Math.cos(YAW)], R: [number, number] = [-Math.cos(YAW), Math.sin(YAW)], SEED = 1234;
+interface Live { update?(dt: number, s: never): void; dispose(): void }
+export class Title {
+  info: WorldInfo; focus = new THREE.Vector3(); time = 0.292; private t = 0; private group = new THREE.Group(); private live: Live[] = []; private mat: THREE.Material | null = null; private boat: THREE.Mesh | null = null; private look = new THREE.Vector3(); private base = new THREE.Vector3(); private beasts: { m: Live & { update(dt: number, s: never): void }; anim: string }[] = [];
+  constructor(private c: Ctx) {
+    const def = mustWorld('verdant'), terrain = createTerrain(def, SEED, 0), cols = new ColliderSet(); cols.add(...collidersForSolids(terrain)); this.info = { key: 'title', def, seed: SEED, tier: 0, terrain, cols, weather: 'clear' };
+    let x = 10, z = 26; for (let d = 0; d < 40 && terrain.height(x, z) > 0.35; d++) { x += D[0] * 0.8; z += D[1] * 0.8; } this.base.set(x, 0, z); this.focus.set(x - D[0] * 5, terrain.height(x, z) + 4, z - D[1] * 5);
+  }
+  /** 以岸线为原点：f 向湖心、r 向画面右侧 */
+  private at(f: number, r: number): [number, number] { return [this.base.x + D[0] * f + R[0] * r, this.base.z + D[1] * f + R[1] * r]; }
+  dress(scene: THREE.Scene, uni: Uni) {
+    const art = ART.verdant, T = this.info.terrain, g = new Geo(), r = new Rng(5), W = T.water ?? 0, mat = this.mat = solidMaterial(uni, art); scene.add(this.group); const kit: Kit = { art, world: 'verdant', gy: W, lean: 1, bob: false, lamp() {} }, ry = YAW;
+    // 水榭
+    const [px, pz] = this.at(8.5, 6.2), dk = W + 0.62; g.push(px, 0, pz, ry + 0.32); g.mat = M.stone; for (const a of [-1, 1]) for (const b of [-1, 1]) { g.col('#a8a694'); g.box(a * 2.1, W - 3, b * 2.1, 0.5, 3.5, 0.5, 0.05); } g.mat = M.wood; g.col(art.wood, 0.95); g.box(0, dk - 0.18, 0, 5.8, 0.2, 5.8, 0.04, true); for (let i = 0; i < 9; i++) { g.col(art.wood, r.range(1.0, 1.25)); g.box((i - 4) * 0.64, dk, 0, 0.6, 0.06, 5.7, 0.015); }
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { g.mat = M.wood; g.col('#c4553f'); g.lathe([[0.17, dk], [0.15, dk + 3.05]], 10, false, a * 2.1, b * 2.1); g.mat = M.stone; g.col('#d8d4c0'); g.lathe([[0.27, dk], [0.24, dk + 0.22]], 8, true, a * 2.1, b * 2.1); g.mat = M.metal; g.col('#e8bc5a'); g.lathe([[0.18, dk + 2.5], [0.2, dk + 2.56], [0.18, dk + 2.62]], 10, false, a * 2.1, b * 2.1); }
+    g.mat = M.wood; for (const q of [-1, 1]) { g.col('#3f8f86'); g.box(0, dk + 2.72, q * 2.1, 4.6, 0.3, 0.2, 0.04, true).box(q * 2.1, dk + 2.72, 0, 0.2, 0.3, 4.6, 0.04, true); g.col('#c4553f'); if (q > 0) g.box(0, dk + 0.72, q * 2.5, 5, 0.09, 0.1, 0.02, true); g.box(q * 2.5, dk + 0.72, 0, 0.1, 0.09, 5, 0.02, true); for (let i = -4; i <= 4; i++) { if (q > 0) g.box(i * 0.6, dk, q * 2.5, 0.06, 0.74, 0.06, 0.01); g.box(q * 2.5, dk, i * 0.6, 0.06, 0.74, 0.06, 0.01); } }
+    eave(g, 3.35, 3.35, dk + 3.05, 1.35, 0.95, art.roof[0], art.roof[1], 0.5, 5); g.mat = M.plaster; g.col('#f6ecd8'); g.box(0, dk + 3.85, 0, 2.3, 0.8, 2.3, 0.03); eave(g, 1.95, 1.95, dk + 4.6, 1.75, 0.75, art.roof[0], art.roof[1], 0.08, 4); g.mat = M.metal; g.col('#f0c668'); g.lathe([[0.16, dk + 6.2], [0.24, dk + 6.42], [0.08, dk + 6.62], [0.16, dk + 6.82], [0, dk + 7.3]], 8);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { g.push(a * 3.25, dk + 2.95, b * 3.25); g.mat = M.glow; g.col('#ff9a5a', 1, 1); g.lathe([[0.08, -0.5], [0.24, -0.34], [0.25, -0.08], [0.1, 0.06]], 9); g.mat = M.wood; g.col('#e8bc5a'); g.lathe([[0.12, 0.05], [0.14, 0.1], [0.02, 0.2]], 7, true); g.mat = M.cloth; g.sway = 0.3; g.col('#d9604a'); g.sheet([-0.03, -1.05, 0], [0.03, -1.05, 0], [0.03, -0.5, 0], [-0.03, -0.5, 0]); g.sway = 0; g.pop(); } g.pop();
+    // 曲桥：岸 → 水榭
+    const pts = [this.at(-1.6, 1.2), this.at(2.2, 1.6), this.at(5, 4), [px - D[0] * 2.4, pz - D[1] * 2.4] as [number, number]]; for (let i = 0; i < 3; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az), a = Math.atan2(bx - ax, bz - az), n = Math.ceil(L / 0.44); g.push(ax, 0, az, a); g.mat = M.wood; for (let k = 0; k < n; k++) { g.col(art.wood, r.range(0.95, 1.25)); g.push(0, dk - 0.06, (k + 0.5) * L / n, r.range(-0.03, 0.03)); g.box(0, 0, 0, 1.7, 0.08, L / n - 0.04, 0.015); g.pop(); } for (const q of [-1, 1]) { g.col(art.wood, 0.7); g.box(q * 0.7, dk - 0.24, L / 2, 0.14, 0.18, L, 0.02, true); for (let k = 0; k <= 1; k++) { g.col('#c4553f'); g.box(q * 0.8, W - 2.5, k * L, 0.14, dk + 0.72 - W + 2.5, 0.14, 0.03); } g.box(q * 0.8, dk + 0.56, L / 2, 0.07, 0.07, L, 0.015, true); } g.pop(); }
+    // 花树：前景右侧与远处
+    const tree = (x: number, z: number, s: number, C: [string, string], seed: number) => { const q = new Rng(seed), y = T.height(x, z); g.push(x, y - 0.2, z, q.next() * 6, s); g.mat = M.wood; const trunk: P3[] = [[0, 0, 0], [0.18, 1.1, 0.1], [-0.12, 2.1, 0.22], [0.25, 3.1, 0.1]]; g.col('#7a5648'); g.tube(trunk, [0.36, 0.25, 0.2, 0.13], 8, false); for (let i = 0; i < 5; i++) { const a = i * 1.35 + q.next(), l = q.range(1.2, 2), h = 1.7 + i * 0.3; g.tube([[0.02, h, 0.18], [Math.sin(a) * l * 0.55, h + 0.75, Math.cos(a) * l * 0.55], [Math.sin(a) * l, h + 1.15, Math.cos(a) * l]], [0.13, 0.09, 0.04], 6, false); } g.mat = M.cloth; for (let i = 0; i < 30; i++) { const a = i * 2.4, d = Math.sqrt(i / 30) * 2.25, h = 3.85 - d * d * 0.24 + q.range(-0.35, 0.35), w = q.range(0.42, 0.74); g.sway = 0.05; g.phase = q.next(); g.grad = [2.3, 4.7, 0.78, 1.14]; g.mix(C[0], C[1], q.next()); g.blob(Math.sin(a) * d, h, Math.cos(a) * d, w, w * 0.7, w, 1, 0.2, i + seed, false); } g.grad = null; g.sway = 0; g.pop(); };
+    const pink: [string, string] = ['#ff9ab8', '#ffdce8']; for (const [f, rr, s, k] of [[-0.5, 11.5, 1.35, 3], [-7, -9.5, 1.2, 8], [3, 16, 1.5, 5]] as const) { const [x, z] = this.at(f, rr); if (T.height(x, z) > 0.2) tree(x, z, s, pink, k); }
+    for (const [f, rr, m] of [[-3, 3.9, 'lantern_post'], [-2.2, -2.4, 'boulder'], [-6, 6.5, 'boulder']] as const) { const [x, z] = this.at(f, rr), y = T.height(x, z), s = { x, z, hx: m === 'boulder' ? 0.62 : 0.2, hz: m === 'boulder' ? 0.5 : 0.2, y0: y - 0.6, y1: y + (m === 'boulder' ? 0.75 : 2.9), model: m, seed: 3 } as Solid; g.push(x, 0, z); MODELS[m](g, s, new Rng(3), { ...kit, gy: y }); g.pop(); }
+    // 荷灯
+    for (let i = 0; i < 14; i++) { const [x, z] = this.at(r.range(5, 26), r.range(-13, 3)); if (T.height(x, z) > W - 0.4) continue; g.push(x, W + 0.05, z, r.next() * 6, r.range(0.7, 1.15)); g.mat = M.cloth; g.phase = r.next(); for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283, p = (o: number, d: number, y: number): P3 => [Math.sin(a + o) * d, y, Math.cos(a + o) * d]; g.mix('#ff9ac0', '#fff0f4', (k % 3) / 2); g.sheet([0, 0, 0], p(0.3, 0.24, 0.06), p(0, 0.42, 0.2), p(-0.3, 0.24, 0.06)); } g.mat = M.glow; g.col('#ffc87a', 1, 1); g.lathe([[0.09, 0.05], [0.11, 0.2], [0, 0.32]], 7); g.pop(); }
+    const mesh = new THREE.Mesh(g.build(), mat); mesh.castShadow = mesh.receiveShadow = true; this.group.add(mesh);
+    // 乌篷船
+    const b = new Geo(); b.mat = M.wood; const hull = (u: number, v: number): P3 => { const w = 0.72 * Math.pow(1 - u * u, 0.55) + 0.05; return [v * w, 0.42 - 0.62 * (1 - v * v) * (1 - u * u * 0.5) + u * u * u * u * 0.55, u * 2.7]; }; for (let i = 0; i < 12; i++) for (let j = 0; j < 6; j++) { const u0 = i / 6 - 1, u1 = (i + 1) / 6 - 1, v0 = j / 3 - 1, v1 = (j + 1) / 3 - 1; b.col('#7a5238', 0.8 + (j % 2) * 0.25); b.sheet(hull(u0, v0), hull(u0, v1), hull(u1, v1), hull(u1, v0)); } b.mat = M.tile; for (let i = 0; i < 7; i++) { const a0 = -1.45 + i / 7 * 2.9, a1 = -1.45 + (i + 1) / 7 * 2.9, p = (a: number, z: number): P3 => [Math.sin(a) * 0.72, 0.38 + Math.cos(a) * 0.85, z]; b.mix('#b89a62', '#8a6e42', i % 2); b.sheet(p(a0, -0.9), p(a1, -0.9), p(a1, 0.9), p(a0, 0.9)); } b.mat = M.wood; b.col('#6a4a34'); b.tube([[0, 0.7, 2.3], [0, 1.9, 2.45], [0, 1.95, 2.8]], 0.035, 5); b.mat = M.glow; b.col('#ffb05a', 1, 1); b.lathe([[0.06, 1.45], [0.17, 1.55], [0.17, 1.74], [0.06, 1.84]], 8, false, 0, 2.8);
+    this.boat = new THREE.Mesh(b.build(), mat); const [bx, bz] = this.at(21, -3.5); this.boat.position.set(bx, W + 0.12, bz); this.boat.rotation.order = 'YXZ'; this.boat.rotation.y = YAW + 1.9; this.boat.castShadow = true; this.group.add(this.boat);
+    this.guests();
+  }
+  private guests() {
+    const T = this.info.terrain, r = new Rng(21), low = this.c.settings.quality.value === 'low'; let id = -1000; const node = (def: string, n: number, d0: number, d1: number) => { for (let i = 0, k = 0; k < n && i < n * 12; i++) { const a = r.next() * 6.283, d = r.range(d0, d1), x = this.base.x + Math.sin(a) * d, z = this.base.z + Math.cos(a) * d, y = T.height(x, z), f = (x - this.base.x) * D[0] + (z - this.base.z) * D[1], s = (x - this.base.x) * R[0] + (z - this.base.z) * R[1]; if (y < 0.6 || T.slope(x, z) > 0.55 || T.biome(x, z) === 'path' || (f < 9 && f > -26 && Math.abs(s) < 13)) continue; k++; const p = createProp({ id: id--, k: 'node', def, x, y, z, rot: r.next() * 6.283, scale: r.range(0.85, 1.25) }); this.group.add(p.root); this.live.push(p as Live); } };
+    try { node('tree_green', low ? 26 : 60, 14, 120); node('tree_ancient', low ? 2 : 6, 24, 90); node('rock_wind', 8, 12, 60); if (!low) node('bush_berry', 14, 12, 60); } catch (e) { console.warn('[title] props', e); }
+    for (const [sp, f, s, a, anim] of [['mossbun', -4.4, 1.2, 0.9, 'idle'], ['mossbun', -5.2, 2.5, 2.4, 'eat'], ['leafox', -2.6, 5.6, -0.5, 'idle']] as const) try { const m = createBeast(sp), [x, z] = this.at(f, s); m.root.position.set(x, T.height(x, z), z); m.root.rotation.y = YAW + a; this.group.add(m.root); this.live.push(m as unknown as Live); this.beasts.push({ m: m as never, anim }); } catch { /* 该灵兽模型不可用 */ }
+  }
+  /** 推进镜头，返回渲染焦点 */
+  update(dt: number, cam: THREE.PerspectiveCamera): THREE.Vector3 {
+    this.t += dt; const t = this.t, yaw = YAW + Math.sin(t * 0.055) * 0.3, dist = 12.5 + Math.sin(t * 0.041 + 1) * 1.6, wide = smooth(0.75, 1.5, cam.aspect), h = 2.7 + Math.sin(t * 0.047) * 0.55 + 7 * Math.exp(-t * 0.55), [cx, cz] = this.at(1.5, 1.2 + 2.2 * (1 - wide));
+    cam.position.set(cx - Math.sin(yaw) * dist, 0, cz - Math.cos(yaw) * dist); cam.position.y = Math.max(this.info.terrain.height(cam.position.x, cam.position.z) + 0.9, 0.9) + h; const sh = -0.8 + 1.6 * (1 - wide); this.look.set(cx + D[0] * 6 + R[0] * sh, 3.1 + h * 0.12, cz + D[1] * 6 + R[1] * sh); cam.lookAt(this.look);
+    if (this.boat) { this.boat.position.y = 0.12 + Math.sin(t * 0.9) * 0.05; this.boat.rotation.z = Math.sin(t * 0.7) * 0.03; this.boat.rotation.x = Math.sin(t * 0.55 + 1) * 0.018; }
+    for (const b of this.beasts) b.m.update(dt, { anim: b.anim, speed: 0, t } as never); return this.focus;
+  }
+  dispose() { this.group.removeFromParent(); for (const m of this.live) m.dispose(); this.live = []; this.beasts = []; this.group.traverse(o => { if ((o as THREE.Mesh).material === this.mat) (o as THREE.Mesh).geometry.dispose(); }); this.mat?.dispose(); this.boat = null; }
+}
