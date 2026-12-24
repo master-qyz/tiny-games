@@ -8,6 +8,7 @@ import { onWorldHit } from '../../registry';
 import { svc } from '../../services';
 import { alive, bump } from '../progress/priv';
 import { rollMut } from '../spawn';
+import { markChest } from '../worlds/scan';
 import { footing } from '../worlds/travel';
 import { rollLoot } from './loot';
 import { REALM, rs, type RealmState } from './state';
@@ -26,12 +27,18 @@ export function placeContainers(w: World, s: RealmState) {
   if ((w.def as RealmDef).exclusive.includes('mimicchest') && getSpecies('mimicchest')) { const l = all.filter(c => (getContainer(c.def)?.bias ?? 0) < 1.4 && !c.lock); for (let i = 0; i < 1 + Math.floor(s.tier / 2) + (s.muts.has('dark') ? 1 : 0) && l.length; i++) s.mimics.add(l.splice(w.rng.int(0, l.length - 1), 1)[0].id); }
   if (s.id === 'tomb' && s.tier >= 2 && getItem('netherpass')) s.pass = { chest: passHost(w, s, all)?.id, found: false };
 }
-/** 路引藏匿处：最贵重的未开容器 */
-const passHost = (w: World, s: RealmState, l: ChestEnt[] = [...w.ents.values()].filter(isOpenable)) => l.filter(c => !c.opened && !s.mimics.has(c.id) && c.def !== 'fallen_bag').sort((a, b) => (getContainer(b.def)?.bias ?? 0) - (getContainer(a.def)?.bias ?? 0))[0];
+/** 路引藏匿处：最贵重的、还没搜到底的容器（搜完却没取空的不算，再搜也搜不出东西） */
+const passHost = (w: World, s: RealmState, l: ChestEnt[] = [...w.ents.values()].filter(isOpenable)) => l.filter(c => !c.opened && c.searched < c.items.length && !s.mimics.has(c.id) && c.def !== 'fallen_bag').sort((a, b) => (getContainer(b.def)?.bias ?? 0) - (getContainer(a.def)?.bias ?? 0))[0];
 /** 保底：藏匿处被夺宝者搬空时换一处；全被搬空则落在常开撤离点旁 */
 export function keepPass(w: World, s: RealmState) {
-  const q = s.pass; if (!q || q.found) return; const c = w.get(q.chest); if (isOpenable(c) && !c.opened) return; const n = passHost(w, s); if (n) { q.chest = n.id; return; }
+  const q = s.pass; if (!q || q.found) return; const c = w.get(q.chest); if (isOpenable(c) && !c.opened && c.searched < c.items.length) return guidePass(w, s, c); const n = passHost(w, s); if (n) { q.chest = n.id; return; }
   q.found = true; const f = footing(w, s.end.x + 3, s.end.z + 3) ?? { x: s.end.x, y: w.ground(s.end.x, s.end.z), z: s.end.z }; const d = svc.spawnDrop(w, f.x, f.y + 0.5, f.z, { id: 'netherpass', n: 1 }); if (d) d.expire = undefined;
+  if (!w.game.save.worlds.includes('shade')) for (const p of w.players.values()) if (p.realm) svc.toast(p, `古墟已被搬空，冥府路引散落在「${s.exits.find(e => e.id === 'open')?.name ?? '撤离点'}」旁`, 'epic');
+}
+/** 幽冥界未开时给众人指路：五十多只容器里只有一只夹着路引，不该靠运气一趟趟地刷。换了藏处会再次提醒 */
+function guidePass(w: World, s: RealmState, c: ChestEnt) {
+  const q = s.pass!; if (w.time < 5 || w.time < (q.markAt ?? 0) && q.told === c.id || w.game.save.worlds.includes('shade')) return; const moved = q.told !== undefined && q.told !== c.id, fresh = q.told !== c.id; q.markAt = w.time + 40; q.told = c.id;
+  for (const p of w.players.values()) if (p.realm) { markChest(w, p, c, 42); if (fresh) svc.toast(p, moved ? '藏着冥府路引的容器被人动过，路引换了藏处，新的方位已标出' : `符钥微微发凉：冥府路引就夹在一只「${getContainer(c.def)?.name ?? '容器'}」里，方位已标出，搜到最后一格自会滑出`, 'epic'); }
 }
 
 const slotTime = (w: World, p: PlayerEnt, c: ChestEnt) => { const s = rs(w), d = getContainer(c.def); return Math.max(0.15, (d?.search ?? 1) * (c.lock ? 3 : 1) / (s?.muts.has('swift') ? 1.6 : 1) / (1 + Math.max(0, p.stats.mods.harvest ?? 0) * 0.5)); };

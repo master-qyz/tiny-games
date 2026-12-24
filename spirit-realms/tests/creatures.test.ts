@@ -12,6 +12,7 @@ import { captureOdds } from '../src/sim/systems/ai/capture';
 import { companionsOf, COMP, party } from '../src/sim/systems/ai/companion';
 import { BOSS } from '../src/sim/systems/ai/boss';
 import { ensureBoss } from '../src/sim/systems/spawn';
+import { shareXp } from '../src/sim/systems/beasts';
 import { spawnMaster, spawnSquad } from '../src/sim/systems/raiders';
 import { begin } from '../src/sim/systems/ai/attack';
 import { goTo } from '../src/sim/systems/ai/move';
@@ -155,6 +156,12 @@ describe('界主', () => {
     if (getItem('core_verdant')) for (const pl of e.ps) expect(svc.count(pl, 'core_verdant')).toBe(1); expect([...w.ents.values()].some(c => c.kind === 'chest' && c.def === 'chest_boss' && (c as ChestEnt).items.length > 0)).toBe(true); e.run(1); svc.hurt(w, b, 1e9, { src: p }); expect(b.dead).toBeFalsy(); expect(svc.hostile(b, p)).toBeFalsy();
     let ok = false; for (let i = 0; i < 12 && !ok; i++) { svc.tryCapture(w, p, b, 1, 0); e.run(3); ok = !!b.dead; } expect(ok).toBe(true); expect(p.save.beasts.some(k => k.sp === 't_boss')).toBe(true); expect(ensureBoss(w)).toBeUndefined(); e.game.save.played += BOSS.respawn + 1; const nb = ensureBoss(w); expect(nb).toBeTruthy(); expect(nb).not.toBe(b);
   });
+  it('背包满时界核也记入曾获得且落地不散；太初界核在万象碑建成前再战必得', () => {
+    const e = boot(1), [w, x, z] = field(e), p = e.p, fell = () => { const b = svc.spawnBeast(w, 't_boss', 6, x, z + 10, { mode: 'boss' }); svc.hurt(w, b, 1e9, { src: p, trueDmg: true } as never); expect(b.ai.submit).toBeGreaterThan(0); w.remove(b); }; level(e, 40);
+    const old = [...p.save.bag]; for (let i = 0; i < p.save.bag.length; i++) p.save.bag[i] = { id: 'stone', n: getItem('stone')!.stack }; fell(); expect(svc.count(p, 'core_verdant')).toBe(0); expect(e.game.save.offered['core:core_verdant']).toBeGreaterThan(0); expect([...w.ents.values()].some(d => d.kind === 'drop' && d.stack.id === 'core_verdant' && d.expire === undefined)).toBe(true);
+    p.save.bag.splice(0, p.save.bag.length, ...old.map(() => null)); w.def = { ...w.def, core: 'core_primal' }; w.rng.chance = () => false; fell(); expect(svc.count(p, 'core_primal')).toBe(1); fell(); expect(svc.count(p, 'core_primal')).toBe(1); svc.take(p, 'core_primal', 1); fell(); expect(svc.count(p, 'core_primal')).toBe(1);
+    svc.take(p, 'core_primal', 1); (p.save.marks ??= {})['build:monument'] = 1; fell(); expect(svc.count(p, 'core_primal')).toBe(0);
+  });
   it('脱战重置回满并回到一阶段；臣服超时离去', () => {
     const e = boot(1), [w, x, z] = field(e), p = e.p; level(e, 50); const b = svc.spawnBeast(w, 't_boss', 5, x, z + 10, { mode: 'boss', home: { x, z: z + 10, r: 24 } }); until(e, () => b.ai.st === 'fight', 4); b.hp = b.stats.maxHp * 0.5; e.run(0.2); expect(b.phase).toBe(2); tp(w, p, x > 0 ? x - 110 : x + 110, z); expect(until(e, () => b.phase === 1 && b.ai.st === 'idle', 30)).toBe(true); expect(b.hp).toBe(b.stats.maxHp); expect([...w.units.values()].filter(u => u.kind === 'beast' && u.mode === 'summon').length).toBe(0);
     tp(w, p, x, z); until(e, () => b.ai.st === 'fight', 8); svc.hurt(w, b, 1e9, { src: p }); expect(b.ai.submit).toBeGreaterThan(0); e.run(1); w.state.spawn.next = 1e9; expect(until(e, () => !!b.dead, BOSS.submit + 5)).toBe(true);
@@ -190,11 +197,36 @@ describe('随行', () => {
     const { e, w, x, z, p, c, i } = setup(); const id = c().id; tp(w, p, x + (x > 0 ? -60 : 60), z); e.run(0.3); expect(c().id).toBe(id); expect(Math.hypot(c().x - p.x, c().z - p.z)).toBeLessThan(5); svc.hurt(w, c(), 1e9); expect(c()).toBeUndefined(); expect(party(p).down.has(i.uid)).toBe(true); e.run(COMP.revive - 3); expect(c()).toBeUndefined(); e.run(5); expect(c()).toBeTruthy();
     const w2 = e.game.world('ember'), old = c().id; e.game.enter(p, w2, 0, 0); expect(w.get(old)).toBeUndefined(); expect(w2.get(c().id)).toBe(c()); e.game.drop(e.conn); expect([...w2.units.values()].some(u => u.kind === 'beast' && u.mode === 'follow')).toBe(false);
   });
+  it('受安抚的胆小灵兽不再惊逃，挨了打仍会跑', () => {
+    const e = boot(1), [w, x, z] = field(e), run = (lure: boolean) => { const b = svc.spawnBeast(w, 't_shy', 5, x, z + 3)!; if (lure) b.buffs.push({ id: 'lure', name: '迷醉', left: 99, stats: {} }); e.run(3); const d = Math.hypot(b.x - e.p.x, b.z - e.p.z); return { b, d }; };
+    const wild = run(false); expect(wild.d).toBeGreaterThan(6); w.remove(wild.b); const calm = run(true); expect(calm.d).toBeLessThan(6); expect(calm.b.mood).not.toBe('flee'); svc.hurt(w, calm.b, 1, { src: e.p }); expect(calm.b.mood).toBe('flee');
+  });
+  it('随行灵兽自身的采集加成让它干得更快', () => {
+    const done = (k: number) => { const a = setup('t_pick'); a.c().buffs.push({ id: 'hv', name: '', left: 999, stats: { harvest: k } }); svc.refreshStats(a.c()); const tree = svc.spawnNode(a.w, 'tree_green', a.x + 3, a.z + 3)!; tree.hp = 1e5; a.e.cmd({ c: 'command', mode: 'gather' }); a.e.run(14); return 1e5 - tree.hp; };
+    const base = done(0); expect(base).toBeGreaterThan(0); expect(done(1)).toBeGreaterThan(base * 1.4);
+  });
   it('采集模式砍树拾取；停留模式原地待命；护卫嘲讽；辅助治疗', () => {
     const a = setup('t_pick'); const tree = svc.spawnNode(a.w, 'tree_green', a.x + 5, a.z + 5); if (tree) { a.e.cmd({ c: 'command', mode: 'gather' }); const h = tree.hp; expect(until(a.e, () => tree.hp < h, 15)).toBe(true); }
     a.e.cmd({ c: 'command', mode: 'stay' }); a.e.run(0.5); const sx = a.c().home.x; tp(a.w, a.p, a.x + 12, a.z); a.e.run(3); expect(Math.hypot(a.c().x - sx, a.c().z - a.c().home.z)).toBeLessThan(3.5); a.e.cmd({ c: 'command', mode: 'zzz' as never }); expect(a.p.cmdMode).toBe('stay');
     const g = setup('t_guard'), f = svc.spawnBeast(g.w, 't_calm', 3, g.x, g.z + 4); svc.hurt(g.w, f, 2, { src: g.p }); expect(until(g.e, () => f.ai.taunt?.id === g.c()?.id && !!g.c(), 6)).toBe(true); expect(g.p.shield).toBeGreaterThan(0);
     const m = setup('t_medic'); m.p.hp = m.p.stats.maxHp * 0.4; const h0 = m.p.hp; m.e.run(3); expect(m.p.hp).toBeGreaterThan(h0 + 2);
+  });
+});
+
+describe('战斗经验', () => {
+  it('同阵灵兽一起升级时灵阵只重编一次，面板即为最新', () => {
+    const e = boot(1), p = e.p; quiet(e); level(e, 30); const l = (['weapon', 'wing', 'relic', 'armor'] as const).map(s => { const i = give(p, 't_wolf', 5); e.cmd({ c: 'loadout', slot: s, uid: i.uid }); return i; }); expect(Object.keys(p.save.presets[0]).length).toBe(4);
+    const raw = svc.recompile; let n = 0; svc.recompile = q => { n++; raw(q); }; try { shareXp(p, 5000); } finally { svc.recompile = raw; } expect(l.every(i => i.lv > 5)).toBe(true); expect(n).toBe(1); const now = JSON.stringify(p.base); svc.recompile(p); expect(JSON.stringify(p.base)).toBe(now);
+  });
+});
+
+describe('随行与掉落', () => {
+  it('主人亲手丢下的不会被捡回来，野外掉落照捡', () => {
+    const e = boot(1), [w, x, z] = field(e), p = e.p, i = give(p, 't_pick', 8), n = () => svc.count(p, 'crystal'); level(e, 8); e.cmd({ c: 'loadout', slot: 'f1', uid: i.uid }); e.cmd({ c: 'command', mode: 'gather' }); svc.give(p, 'crystal', 5); e.run(0.5);
+    e.cmd({ c: 'inv', op: 'drop', a: p.save.bag.findIndex(s => s?.id === 'crystal') }); expect(n()).toBe(0); e.run(3); tp(w, p, x + 6, z); e.run(4); expect(n()).toBe(0);
+    svc.spawnDrop(w, p.x + 6, p.y, p.z, { id: 'crystal', n: 2 }); expect(until(e, () => n() === 2, 12)).toBe(true);
+    // 丢在同类野外掉落旁边：各成一堆，野外那堆仍可照常拾取
+    e.cmd({ c: 'command', mode: 'follow' }); e.run(1); svc.spawnDrop(w, p.x + Math.sin(p.rot) * 1.4, p.y, p.z + Math.cos(p.rot) * 1.4, { id: 'crystal', n: 9 }); e.cmd({ c: 'inv', op: 'drop', a: p.save.bag.findIndex(s => s?.id === 'crystal') }); const near = [...w.ents.values()].filter(d => d.kind === 'drop' && d.stack.id === 'crystal' && Math.hypot(d.x - p.x, d.z - p.z) < 5); expect(near.length).toBe(2); e.run(2); expect(n()).toBe(9);
   });
 });
 

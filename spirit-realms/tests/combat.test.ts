@@ -150,6 +150,13 @@ describe('元素反应', () => {
     L.clear(); seen.length = 0; const t = node('tree_ancient', 0, 5); L.cast([{ op: 'nova', at: 'aim', radius: 2, payload: pay(0.2) }], { element: 'fire', az: L.z + 5 }); L.cast([{ op: 'nova', at: 'aim', radius: 2, payload: pay(0.2) }], { element: 'wood', az: L.z + 5 }); expect(seen).toContain('burn'); L.run(0.5); expect(t.hp).toBeLessThan(18);
   });
   it('雨天挂水，火系即刻蒸腾', () => { const d = L.dummy(0, 4), seen: string[] = []; L.b.game.bus.on('reaction', e => { seen.push(e.id); }); L.w.weather = 'rain'; L.run(1.6); expect(d.gauges.water).toBeGreaterThan(0.2); L.cast([{ op: 'nova', at: 'aim', radius: 3, payload: pay(0.2) }], { element: 'fire', az: L.z + 4 }); expect(seen).toContain('steam'); L.w.weather = 'clear'; });
+  it('太平时节：火陷阱不去炸菜地，水陷阱仍会浇苗；带吹拢之效的召唤兽叼回掉落', () => {
+    const bed = () => { const e = addPlot(L.w, L.x, L.w.terrain.height(L.x, L.z + 4), L.z + 4, L.p.pid); e.crop = 'radish'; e.growth = 0.5; e.water = 0.2; return e; }, trap = (world: WorldFx): SkillOp => ({ op: 'trap', count: 1, radius: 1.5, arm: 0.2, dur: 20, at: 'aim', range: 20, ops: [{ op: 'nova', radius: 2, payload: pay(1, { gauge: 0, world }) }] });
+    let q = bed(); L.cast([trap({ heat: 2 })], { ax: q.x, az: q.z }); L.run(3); expect(q.growth).toBeGreaterThanOrEqual(0.5); expect(ops('nova').length).toBe(0);
+    L.clear(); q = bed(); L.cast([trap({ water: 0.5 })], { element: 'water', ax: q.x, az: q.z }); L.run(3); expect(q.water).toBeGreaterThan(0.5);
+    const fetch = (gust: number) => { L.clear(); const d = svc.spawnDrop(L.w, L.x + 7, L.p.y, L.z, { id: 'stone', n: 1 })! as DropEnt; L.cast([{ op: 'summon', at: 'self', kind: 'beast', species: 'bonewolf', count: 1, dur: 10, interval: 0.8, reach: 2.6, ops: [{ op: 'melee', reach: 2.8, angle: 2, payload: pay(0.5, { gauge: 0, world: { reap: 1, ...(gust && { gust }) } }) }] }], { element: 'shadow' }); L.run(7); return d.dead || Math.hypot(d.x - L.p.x, d.z - L.p.z) < 4 || d.magnet !== undefined; };
+    expect(fetch(0)).toBe(false); expect(fetch(1)).toBe(true);
+  });
   it('冰寒冻结水面形成浮冰', () => { const w = L.w; if (w.terrain.water === null) return; let at: [number, number] | undefined; for (let i = 0; i < 4000 && !at; i++) { const a = i * 2.4, d = Math.sqrt(i) * 3; if (w.isWater(Math.sin(a) * d, Math.cos(a) * d)) at = [Math.sin(a) * d, Math.cos(a) * d]; } if (!at) return; svc.groundFx(w, L.p, at[0], at[1], 3, { chill: 1.5 }, svc.makeCtx(L.p, 'ice')); L.run(0.05); expect(w.ground(at[0], at[1])).toBeCloseTo(w.terrain.water + 0.05, 0); });
 });
 

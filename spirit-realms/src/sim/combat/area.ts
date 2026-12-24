@@ -8,6 +8,7 @@ import { around, baseY, clip, elOf, harms, helps, isFoe, nearestFoe, type Pt } f
 import { area, castOps, emit, muzzle, nest, pointOf, r2, strike, sweepLine } from './ops';
 import { groundFx, lifeArea, lifeFx, nearestLife } from './life';
 import { push } from './motion';
+import { useOf } from './summon';
 
 // ───────── 区域 ─────────
 export function spawnZone(w: World, c: Unit | null, op: ZoneOp, ctx: CastCtx, at: Pt): Zone {
@@ -94,8 +95,8 @@ export function tickTraps(w: World) {
   const st = cs(w); if (!st.traps.length) return;
   for (const t of [...st.traps]) {
     if (t.dead || w.time < t.armed) continue; const u = nearestFoe(w, t.caster, t.ctx, t.x, t.y, t.z, t.op.radius); let go = !!u, tid = u?.id;
-    // 生活用途：布在资源点/作物上的陷阱，附近没有敌人时自行触发
-    if (!go && w.time > t.armed + 0.4 && playerSide(t.caster, t.ctx) && w.time - t.armed < 1.2) { const e = nearestLife(w, t.x, t.z, t.op.radius + 1.2, { chop: 1, mine: 1, reap: 1, water: 1, grow: 1, charge: 1, heat: 1 }); if (e && !nearestFoe(w, t.caster, t.ctx, t.x, t.y, t.z, 12)) { go = true; tid = e.id; } }
+    // 生活用途：布在资源点/作物上的陷阱，附近没有敌人、且陷阱本身对其有用时自行触发（火灯笼不会去炸菜地）
+    if (!go && w.time > t.armed + 0.4 && playerSide(t.caster, t.ctx) && w.time - t.armed < 1.2) { const e = nearestLife(w, t.x, t.z, t.op.radius + 1.2, useOf(t.op.ops, t.el).life); if (e && !nearestFoe(w, t.caster, t.ctx, t.x, t.y, t.z, 12)) { go = true; tid = e.id; } }
     if (go) { t.dead = true; w.fx({ f: 'end', id: t.id }, t.x, t.z); castOps(w, t.caster, t.op.ops, { ...nest(t.ctx, t, u ? Math.atan2(u.x - t.x, u.z - t.z) : t.ctx.rot, tid), ax: u?.x ?? t.x, ay: u?.y ?? t.y, az: u?.z ?? t.z }); }
     else if (w.time >= t.until) t.dead = true;
   }

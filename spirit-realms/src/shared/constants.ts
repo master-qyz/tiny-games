@@ -16,3 +16,5 @@ export const MAX_LV = 60;
 export const MAX_BEASTS = 200;
 export const ULT_MAX = 100;
 export const DEFAULT_PORT = 8787;
+/** 图鉴：结契种类达到 n 时的一次性奖励（模拟层发放，图鉴界面展示） */
+export const MILESTONES: { n: number; insight: number; jade: number }[] = [{ n: 5, insight: 8, jade: 80 }, { n: 10, insight: 12, jade: 200 }, { n: 18, insight: 20, jade: 500 }, { n: 26, insight: 30, jade: 1000 }, { n: 35, insight: 45, jade: 2000 }, { n: 44, insight: 60, jade: 4000 }, { n: 52, insight: 100, jade: 10000 }];

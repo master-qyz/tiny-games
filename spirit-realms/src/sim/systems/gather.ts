@@ -75,9 +75,9 @@ function spawnNode(w: World, id: string, x: number, z: number, o: { temp?: numbe
   if (temp) { e.expire = w.time + Math.max(1, o.temp!); st.temps++; } else { st.nodes.set(slot, e); const left = st.pending.get(slot); if (left !== undefined) { st.pending.delete(slot); deplete(w, e, left); } }
   return e;
 }
-/** 让范围内已采尽的资源点恢复，近者优先 */
-function regrowNodes(w: World, x: number, z: number, r: number, n: number): number {
-  const l = [...gs(w).gone].filter(e => e.def.kind !== 'lock' && e.respawnAt < 1e8 && Math.hypot(e.x - x, e.z - z) <= r && !blocked(w, e)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, Math.max(0, Math.floor(n)));
+/** 让范围内已采尽的资源点恢复，近者优先；kinds 限定种类 */
+function regrowNodes(w: World, x: number, z: number, r: number, n: number, kinds?: string[]): number {
+  const l = [...gs(w).gone].filter(e => e.def.kind !== 'lock' && (!kinds || kinds.includes(e.def.kind)) && e.respawnAt < 1e8 && Math.hypot(e.x - x, e.z - z) <= r && !blocked(w, e)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, Math.max(0, Math.floor(n)));
   for (const e of l) { regrow(w, e); w.fx({ f: 'magic', s: 'plant', x: e.x, y: e.y + 0.5, z: e.z }); } return l.length;
 }
 Object.assign(svc, { spawnNode, regrowNodes });

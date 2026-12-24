@@ -51,16 +51,16 @@ export function till(w: World, x: number, z: number, r: number, n: number, owner
 
 // ───── 成长 ─────
 export interface GrowEnv { night: number; rain: boolean; spirit: boolean; world: string }
-/** 推进 dt 秒。湿润正常、干燥停滞；夜晚 ×0.5（有光照除外）；适宜气候 +50%。返回 false 表示地块应当荒废 */
+/** 推进 dt 秒。湿润正常、干燥停滞；夜晚 ×0.5（有光照除外）；适宜气候 +50%。寒气未散的那段时间不耗水（按占比折算，离线大步推进也不多免）。返回 false 表示地块应当荒废 */
 export function growPlot(e: Plot, dt: number, env: GrowEnv): boolean {
-  if (e.lit) e.lit = Math.max(0, e.lit - dt);
+  if (e.lit) e.lit = Math.max(0, e.lit - dt); let sip = 1; if (e.cold && dt > 0) { sip = 1 - Math.min(dt, e.cold) / dt; e.cold = Math.max(0, e.cold - dt); }
   if (env.rain) e.water = Math.min(1, e.water + dt * 0.05);
   const c = e.crop ? getCrop(e.crop) : undefined;
   if (!c) { if (!env.rain) e.water = Math.max(0, e.water - dt * 0.0015); return e.bld !== undefined || (e.dry += dt) < IDLE_LIFE; }
   if (e.growth >= 1) return true;
   const rate = (c.climate?.includes(env.world as never) ? 1.5 : 1) * (e.lamp || e.lit ? 1 : 1 - 0.5 * env.night) * (env.spirit ? 1.5 : 1) / c.grow;
-  const need = (1 - e.growth) / rate, act = Math.min(dt, need), wet = env.rain ? act : Math.min(act, e.water / Math.max(1e-5, c.thirst));
-  if (!env.rain) e.water = Math.max(0, e.water - c.thirst * act);
+  const thirst = c.thirst * sip, need = (1 - e.growth) / rate, act = Math.min(dt, need), wet = env.rain ? act : Math.min(act, e.water / Math.max(1e-5, thirst));
+  if (!env.rain) e.water = Math.max(0, e.water - thirst * act);
   e.growth += wet * rate; e.dry += act - wet; if (e.growth >= 1 - 1e-6) mature(e, c); return true;
 }
 /** 成熟时结算照料：几乎没断过水 +0.5，长期干渴 -0.3 */
@@ -85,11 +85,11 @@ export interface HarvestOpt { p?: PlayerEnt | null; sink?: (s: ItemStack) => voi
 export function harvest(w: World, e: Plot, o: HarvestOpt = {}): { crop: string; n: number; q: number } | null {
   const c = e.crop ? getCrop(e.crop) : undefined; if (!c || e.growth < 1 || e.dead) return null; const r = w.rng, p = o.p ?? null, mods = p?.stats.mods ?? {};
   let out = c; for (const m of c.mutate ?? []) { const b = e.boost[m.element] ?? 0, into = b >= 1 ? getCrop(m.into) : undefined; if (into && r.chance(m.chance * clamp(b / 3, 0.34, 2))) { out = into; break; } }
-  const mutated = out !== c, Q = clamp(e.quality + (mods.luck ?? 0) * 0.5, 1, 5), q = Math.min(5, Math.floor(Q) + (r.chance(Q % 1) ? 1 : 0));
+  const mutated = out !== c, Q = clamp(e.quality + (mods.luck ?? 0) * 0.5 + (e.cold ? 0.4 : 0), 1, 5), q = Math.min(5, Math.floor(Q) + (r.chance(Q % 1) ? 1 : 0));
   const want = r.int(out.out.n[0], out.out.n[1]) * (1 + Math.max(-0.5, mods.farm ?? 0) + (q - 1) * 0.08), n = Math.max(1, Math.floor(want) + (r.chance(want % 1) ? 1 : 0)) * (o.dbl && r.chance(o.dbl) ? 2 : 1);
   const emit = o.sink ?? ((s: ItemStack) => { if (p) svc.giveOrDrop(p, s.id, s.n, s.q); else svc.spawnDrop(w, e.x, e.y + 0.4, e.z, s); });
   emit(stackOf(out.out.id, n, q)); if (mutated) emit({ id: out.seed, n: r.chance(0.4) ? 2 : 1 }); else if (!o.replant && !c.regrow && r.chance(0.35 + Math.min(0.3, mods.luck ?? 0))) emit({ id: c.seed, n: 1 });
-  e.boost = {}; e.liked = 0; e.fert = e.care = e.rainbow = false; e.quality = 1; e.dry = 0;
+  e.boost = {}; e.liked = 0; e.fert = e.care = e.rainbow = false; e.quality = 1; e.dry = 0; e.cold = 0;
   if (c.regrow) e.growth = clamp(c.regrow, 0, 0.95); else { e.crop = undefined; e.growth = 0; if (o.replant) sow(w, e, c.id); }
   show(w, e, true); if (!o.quiet) { magic(w, 'harvest', e, 0.4); if (mutated) w.fx({ f: 'text', x: e.x, y: e.y + 1.2, z: e.z, text: `异变·${out.name}`, color: '#ffcf3c' }); }
   w.game.bus.emit('harvest', { p, w, crop: out.id, n }); if (p) svc.addXp(p, 2 + Math.round(out.grow / 90) + (mutated ? 10 : 0)); return { crop: out.id, n, q };

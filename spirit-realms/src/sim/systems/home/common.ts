@@ -15,6 +15,7 @@ export interface Plot extends PlotEnt {
   slot?: number; fert?: boolean; care?: boolean; rainbow?: boolean;
   liked?: number;              // 喜好元素已加成的品质
   lit?: number;                // 光照剩余秒数
+  cold?: number;               // 寒气保鲜剩余秒数（短时效果，不入存档）
   elAt?: number;               // 最近一次元素积累时刻（防多段技能刷量）
   lamp?: boolean; vis?: string;
 }
@@ -73,7 +74,8 @@ export function stash(w: World, x: number, z: number, s: ItemStack, r?: number):
   for (const same of [true, false]) for (const e of l) { if (n <= 0) return 0; const b = e.data._items as Bag; if (same !== b.some(k => k?.id === s.id)) continue; const left = put(b, s.id, n, s.q); if (left < n) { n = left; changed(w, e); } }
   return n;
 }
-export const stashOrDrop = (w: World, x: number, y: number, z: number, s: ItemStack) => { const n = stash(w, x, z, s); if (n > 0) svc.spawnDrop(w, x, y, z, { ...s, n }); };
+/** 入箱，放不下的落地；返回入箱的数量 */
+export const stashOrDrop = (w: World, x: number, y: number, z: number, s: ItemStack): number => { const n = stash(w, x, z, s); if (n > 0) svc.spawnDrop(w, x, y, z, { ...s, n }); return s.n - n; };
 export const chestCount = (w: World, x: number, z: number, id: string) => chestsNear(w, x, z).reduce((n, e) => n + sum(e.data._items, id), 0);
 export function chestPull(w: World, x: number, z: number, id: string, n: number): number { let got = 0; for (const e of chestsNear(w, x, z)) { if (got >= n) break; const k = pull(e.data._items, id, n - got); if (k) { got += k; changed(w, e); } } return got; }
 /** 倾倒内容物 */

@@ -13,7 +13,7 @@ import { bldHooks, byUid, home, litAt, magic, pulse, SLICES, type Plot } from '.
 import { isNight } from './home/amenities';
 import { addBoost, addPlot, bedSpots, boostGrow, growPlot, harvest, removePlot, ripe, show, sow, till, wither, type GrowEnv } from './home/plots';
 
-const RAIN = new Set(['rain', 'storm', 'spiritrain']), PLANT_REACH = 7;
+const RAIN = new Set(['rain', 'storm', 'spiritrain']), PLANT_REACH = 7, COLD_MAX = 120;
 /** 工具/徒手（不带元素意义，战斗中也可用） */
 const byHand = (ctx?: CastCtx) => !ctx || ctx.skillId === 'hand' || !!ctx.skillId?.startsWith('tool:');
 const plotsIn = (w: World, x: number, z: number, r: number): Plot[] => { const o: Plot[] = []; w.each(x, z, r, e => { if (e.kind === 'plot') o.push(e as Plot); }); return o; };
@@ -53,8 +53,10 @@ function sowArea(w: World, p: PlayerEnt, x: number, z: number, r: number): numbe
 Object.assign(svc, { sowArea });
 
 // ───── 幻技与工具对作物的作用 ─────
-/** 冷热：同性作物加速，其余轻微受损（成熟作物不受影响） */
-const climateHit = (e: Plot, c: CropDef, el: Element, n: number) => { if (c.likes === el) boostGrow(e, 12 * n); else { wither(e, 0.012 * Math.min(3, n)); if (el === 'fire') e.water = Math.max(0, e.water - 0.08 * n); } };
+/** 火气：喜火作物加速，其余轻微受损并被烤干；同一道火若带着光照、催生之力或水汽（蒸腾、融水），便是暖阳温雨，不伤苗也不夺水。元素反应的余热（火旋的热风、燎原的炭火……）是生活侧的奖赏，同样不伤苗：四象轮值这类自带火与风木的幻技才不会一边催苗一边烧苗 */
+const scorch = (e: Plot, c: CropDef, n: number, sunny: boolean) => { if (c.likes === 'fire') boostGrow(e, 12 * n); else if (!sunny) { wither(e, 0.012 * Math.min(3, n)); e.water = Math.max(0, e.water - 0.08 * n); } };
+/** 寒气保鲜：喜冰作物加速；所有作物在一段时间内不再蒸发水分、野兽不来啃，此间收割品质更好 */
+const chillHit = (e: Plot, c: CropDef, n: number) => { if (c.likes === 'ice' && e.growth < 1) boostGrow(e, 12 * n); e.cold = Math.min(COLD_MAX, (e.cold ?? 0) + 15 * n); };
 onWorldHit('plot', (w, src, e: Plot, fx, ctx?: CastCtx) => {
   const p = playerOf(w, src); let ok = false;
   if (fx.water! > 0 && e.water < 1) { e.water = Math.min(1, e.water + fx.water!); ok = true; }
@@ -63,9 +65,9 @@ onWorldHit('plot', (w, src, e: Plot, fx, ctx?: CastCtx) => {
     if (fx.light! > 0) { e.lit = Math.min(600, (e.lit ?? 0) + 60 * fx.light!); ok = true; }
     if (e.growth < 1) {
       if (fx.grow! > 0 && boostGrow(e, fx.grow!)) ok = true;
-      if (fx.heat! > 0) { climateHit(e, c, 'fire', fx.heat!); ok = true; }
-      if (fx.chill! > 0 && ctx?.element !== 'water') { climateHit(e, c, 'ice', fx.chill!); ok = true; }
+      if (fx.heat! > 0) { scorch(e, c, fx.heat!, ctx?.key === 'reaction' || fx.light! > 0 || fx.grow! > 0 || fx.water! > 0); ok = true; }
     }
+    if (fx.chill! > 0 && ctx?.element !== 'water') { chillHit(e, c, fx.chill!); ok = true; }
     if (ctx && !byHand(ctx)) { addBoost(w, e, ctx.prism ?? ctx.element, clamp(ctx.world ?? 1, 0.5, 2)); ok = true; }
     if (fx.reap! >= 0.3 && ripe(e) && harvest(w, e, { p, sink: ctx?.sink })) return true;
   }
@@ -92,7 +94,7 @@ onInteract('plot', (w, p, e: Plot, act) => {
   if (act === 'clear') { if (c) { e.crop = undefined; e.growth = 0; e.boost = {}; e.quality = 1; e.fert = false; e.dry = 0; show(w, e, true); } else if (e.bld === undefined) removePlot(w, e); return; }
   if (ripe(e)) { harvest(w, e, { p }); return; }
   if (!c) return svc.toast(p, '空地：手持种子即可播种');
-  svc.toast(p, `${c.name} · 长势 ${Math.floor(e.growth * 100)}% · ${e.water <= 0 ? '已经干透，快浇水' : e.water < 0.3 ? '有些缺水' : '水分充足'}`, e.water <= 0 ? 'bad' : 'info');
+  svc.toast(p, `${c.name} · 长势 ${Math.floor(e.growth * 100)}% · ${e.water <= 0 ? '已经干透，快浇水' : e.water < 0.3 ? '有些缺水' : '水分充足'}${e.cold ? ' · 寒气保鲜中' : ''}`, e.water <= 0 ? 'bad' : 'info');
 });
 // ───── 种植床 ─────
 const bedPlots = (w: World, e: BldEnt) => [...home(w).plots].filter(q => q.bld === e.id);
@@ -114,7 +116,7 @@ function nibble(w: World) {
   const h = home(w); if (!h.plots.size) return; const guards = [...h.all].filter(e => e.def.id.includes('scarecrow'));
   for (const u of w.units.values()) {
     if (u.kind !== 'beast' || u.mode !== 'wild' || u.hp <= 0 || w.time - u.lastCombat < 10) continue; const d = getSpecies(u.sp); if (!d || d.temper === 'aggressive' || !d.ranch.feed.some(f => f === 'grass' || f === 'fruit')) continue;
-    const e = nearestPlot(w, u.x, u.z, 5, q => q.growth > 0.6 && !!q.crop); if (!e || guards.some(g => Math.hypot(g.x - e.x, g.z - e.z) <= 14) || w.nearest(e.x, e.z, 9, q => q.kind === 'player') || !w.rng.chance(0.4)) continue;
+    const e = nearestPlot(w, u.x, u.z, 5, q => q.growth > 0.6 && !!q.crop && !q.cold); if (!e || guards.some(g => Math.hypot(g.x - e.x, g.z - e.z) <= 14) || w.nearest(e.x, e.z, 9, q => q.kind === 'player') || !w.rng.chance(0.4)) continue;
     e.growth = Math.max(0.2, e.growth - 0.35); e.care = false; u.tame = Math.min(100, u.tame + 8); u.mood = 'happy'; w.touch(u); show(w, e, true); magic(w, 'eat', e, 0.3);
   }
 }

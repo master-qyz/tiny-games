@@ -24,14 +24,17 @@ export function wants(e: Ent, fx: WorldFx): boolean {
   if (e.kind === 'plot') return e.crop ? e.growth >= 1 ? !!fx.reap : !!(fx.grow || (fx.water && e.water < 0.6)) : false;
   return e.kind === 'drop' && !!fx.gust;
 }
-export function nearestLife(w: World, x: number, z: number, r: number, fx: WorldFx, skip?: Set<number>): Ent | undefined { let b: Ent | undefined, bd = 1e9; w.each(x, z, r, (e, d) => { if (isLife(e) && e.kind !== 'drop' && d < bd && !skip?.has(e.id) && wants(e, fx)) { b = e; bd = d; } }); return b; }
+/** 最近的一处活计。带水的招式先找口渴的苗：灵纹附带的催熟对每株苗都有用，不能因此总围着已经浇透的那几株转 */
+export function nearestLife(w: World, x: number, z: number, r: number, fx: WorldFx, skip?: Set<number>): Ent | undefined { let b: Ent | undefined, bd = 1e9; w.each(x, z, r, (e, d) => { if (!isLife(e) || e.kind === 'drop' || skip?.has(e.id)) return; const k = d + (fx.water && e.kind === 'plot' && e.water >= 0.6 && e.growth < 1 ? 50 : 0); if (k < bd && wants(e, fx)) { b = e; bd = k; } }); return b; }
+/** 离 (x,z) 至少 min 米的最近掉落物（供会叼东西的召唤物寻物） */
+export function nearestDrop(w: World, x: number, z: number, r: number, min: number): Ent | undefined { let b: Ent | undefined, bd = 1e9; w.each(x, z, r, (e, d) => { if (e.kind === 'drop' && !e.dead && e.magnet === undefined && d >= min && d < bd) { b = e; bd = d; } }); return b; }
 const ripe = (e: Ent) => e.kind === 'node' ? e.hp > 0 : e.kind === 'plot' ? e.growth >= 1 : false;
 
 /** 作用于单个实体。返回是否生效 */
 export function lifeHit(w: World, src: Unit | null, e: Ent, fx: WorldFx, ctx: CastCtx, el: Element): boolean {
   if (e.dead) return false; const c = cs(w), was = ripe(e); c.inLife++; let ok = false;
   try { ok = svc.worldHit(w, src, e, fx, ctx.element === el ? ctx : { ...ctx, element: el }); } finally { c.inLife--; }
-  if (ok) { gainUlt(w, src, 0.5); if (was && (e.dead || !ripe(e))) { gainUlt(w, src, 1.5); fireProcs(w, src, 'harvest', { x: e.x, y: e.y, z: e.z }, ctx); } }
+  if (ok) { gainUlt(w, src, 0.5); if (was && (e.dead || !ripe(e))) { gainUlt(w, src, 1.5); fireProcs(w, src, 'harvest', { x: e.x, y: e.y, z: e.z }, ctx); } else if (was && e.kind === 'node') fireProcs(w, src, 'harvest', { x: e.x, y: e.y, z: e.z }, ctx, undefined, true); }
   if (e.kind !== 'drop' && !e.dead && ctx.key !== 'reaction') markLife(w, src, e, el, ctx); return ok;
 }
 /** 圆形范围内全部生活目标 + 地面。返回命中实体（最多 90 个） */

@@ -19,11 +19,13 @@ export function noticeability(u: BeastEnt, p: PlayerEnt): number {
   const mv = p.moveAnim === 'run' || p.moveAnim === 'dodge' ? 1.3 : p.moveAnim === 'idle' ? 0.6 : 0.85, behind = Math.cos(Math.atan2(p.x - u.x, p.z - u.z) - u.rot) < -0.2;
   return mv * (behind ? 0.55 : 1) * (hasSt(p, 'stealth') ? 0.12 : 1);
 }
+/** 受了安抚（笛声、绒香、仁兽之气……）且近来没有挨打：不惊逃，也不主动寻衅 */
+const soothed = (w: World, u: BeastEnt, quiet = 1.5) => w.time - u.lastHurt > quiet && u.buffs.some(b => b.id === 'lure');
 function sense(w: World, u: BeastEnt) {
   const b = brain(u), d = def(u), asleep = b.st === 'sleep', hot = u.mode === 'summon' || !!u.mut || !!b.elite; let best: PlayerEnt | undefined, bd = 1e9, bn = 0;
   for (const p of w.players.values()) { if (!alivePlayer(p) || !svc.hostile(u, p)) continue; const q = d2(u, p); if (q > 24) continue; const n = noticeability(u, p) * (asleep ? 0.35 : 1), e = q / n; if (e < bd) { bd = e; best = p; bn = n; } }
   if (!best) return;
-  const dist = d2(u, best), temper = hot ? 'aggressive' : d.temper, tamed = u.tame >= 40 || hasSt(u, 'charm') || (b.calm ?? 0) > w.time, weak = u.mode === 'wild' && !w.tier && best.lv - u.lv >= 10;
+  const dist = d2(u, best), temper = hot ? 'aggressive' : d.temper, tamed = u.tame >= 40 || hasSt(u, 'charm') || (b.calm ?? 0) > w.time || soothed(w, u), weak = u.mode === 'wild' && !w.tier && best.lv - u.lv >= 10;
   const go = () => { if (dist > 3 && !sight(w, u.x, u.y, u.z, best!.x, best!.y, best!.z)) return; addHate(u, best!, 1); provoke(w, u); };
   if (tamed) return;
   if (temper === 'aggressive' && !weak) { if (dist < 14 * bn || dist < 2.5) go(); }
@@ -42,6 +44,7 @@ export function tickWild(w: World, u: BeastEnt, dt: number) {
   if (w.time >= b.retarget) { b.retarget = w.time + 0.35 + (b.seed % 7) * 0.02; if (b.st !== 'chase' && b.st !== 'return' && b.st !== 'flee') sense(w, u); else if (b.st === 'chase') scanDecoys(w, u); }
   if (b.tired && b.st !== 'flee') b.tired = Math.max(0, b.tired - dt * 0.6);
   const root = rooted(u);
+  if (((b.st === 'flee' || b.st === 'alert') && soothed(w, u)) || (b.st === 'chase' && u.mode === 'wild' && !w.tier && !u.mut && !b.elite && soothed(w, u, 4))) { clearHate(u); calmDown(w, u); }
   switch (b.st) {
     case 'chase': {
       const leash = u.home.r + (w.tier ? 40 : 48), t = hasSt(u, 'charm') ? undefined : currentTarget(w, u, 45); if (t) b.seenAt = w.time;

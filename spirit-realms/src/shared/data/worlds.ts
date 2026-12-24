@@ -108,7 +108,7 @@ export const REALMS: RealmDef[] = [
   {
     id: 'mirage', realm: true, name: '幻海蜃楼', title: '楼台千重，皆是一梦', desc: '镜海上浮着重重楼阁，雾来时换一副模样。看见的宝光可能是贝，看见的同伴可能不是人。食梦貘在最深的廊下打盹。',
     lv: lv(10, 60), size: 290, terrain: { style: 'mirage', amp: 5, scale: 36, water: 0 }, temp: 18, dur: 660,
-    theme: th({ sky: ['#8a90d8', '#ffd8e8', '#fff0f4'], night: ['#1c1848', '#8a5a9a'], fog: ['#e0cce8', 30, 140], ground: ['#d8c8e0', '#e8dcd8', '#f4ecdc', '#9a88b0', '#f0dcc0'], water: ['#ffd8f0', '#6a6ad0', 0.4], flora: 'sea_lily paper_lantern mirage_reed shell_small petal_drift', particles: 'petals', light: ['#ffe8f0', 2, '#b8b0e8', 1.15], music: 'mirage' }),
+    theme: th({ sky: ['#6a78d0', '#f6bcdc', '#fff0f4'], night: ['#1c1848', '#7a4c92'], fog: ['#c4a8de', 30, 140], ground: ['#d8c8e0', '#e8dcd8', '#f4ecdc', '#9a88b0', '#f0dcc0'], water: ['#a4ecec', '#5a62cc', 0.4], flora: 'sea_lily paper_lantern mirage_reed shell_small petal_drift', particles: 'petals', light: ['#ffe8f0', 2, '#b8b0e8', 1.15], music: 'mirage' }),
     weather: wt('fog:4 clear:2 aurora:1'), nodes: nd('mirage_cluster:14 crystal_void:7 kelp_bed:8'),
     spawns: sp('dreamtapir:0 bubblefin:7 inkoct:7 pearlclam:3 auroray:4 dewmoth:5 windkoi:5 mirrorwraith:3 voltel:5 cloudsheep:4 starbeetle:3 frostowl:4'),
     npcs: [], unlock: [], containers: nd('crate_wood:14 mirage_shell:18 scroll_shelf:12 spirit_locker:7 jade_coffer:6 treasure_vault:2'), mutators: ALL_MUT, exclusive: ['dreamtapir', 'mimicchest'],

@@ -20,7 +20,7 @@ export interface Absent { pid: string; rp: RealmPlayer; at: number; x: number; y
 export interface RealmState {
   def: RealmDef; id: RealmId; tier: number; lv: number; pvp: boolean; dur: number; shrinkAt: number; muts: Set<string>; phase: 'calm' | 'shrink' | 'collapse'; cx: number; cz: number; r: number; end: { x: number; z: number };
   exits: Exit[]; guards: Guard[]; raiders: string[]; squads: Map<string, { name: string; color: string }>; absent: Map<string, Absent>;
-  waveAt: number; dreamAt: number; surgeAt: number; rockAt: number; mimics: Set<number>; hoard: Map<number, (ItemStack | null)[]>; pass?: { chest?: number; found: boolean }; exclusiveAt: number; warned: Set<string>;
+  waveAt: number; dreamAt: number; surgeAt: number; rockAt: number; mimics: Set<number>; hoard: Map<number, (ItemStack | null)[]>; pass?: { chest?: number; found: boolean; /** 已指过路的容器与下次补标时刻 */ told?: number; markAt?: number }; exclusiveAt: number; warned: Set<string>;
 }
 export const rs = (w: World): RealmState | undefined => w.state.realm;
 export const realmLevel = (d: RealmDef, tier: number) => Math.round(lerp(d.lv[0], d.lv[1], (tier - 1) / 4));

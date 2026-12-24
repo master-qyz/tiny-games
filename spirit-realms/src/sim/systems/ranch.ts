@@ -132,8 +132,8 @@ onInteract('bld:nest', (w, p, e: BldEnt, act) => { if (!reach(p, e)) return; if 
 onWorldHit('bld', (w, _src, e: BldEnt, fx) => { if (e.def.func.t !== 'nest' || !(fx.heat! > 0) || !(e.data._left > 0)) return false; e.data._left = Math.max(0, e.data._left - 6 * Math.min(4, fx.heat!)); tickNest(w, e, 0); magic(w, 'warm', e, 0.8); return true; });
 bldHooks.set('nest', {
   block: (_w, e) => e.data._egg ? '巢中有灵蛋，孵化之后再拆' : null,
-  // 被野兽摧毁时灵蛋提前破壳，直接归主人（离线也不丢失）
-  gone(w, e) { const egg = e.data._egg as Egg | undefined; if (!egg) return; const o = ownerOf(w.game, egg.pid); if (o) svc.giveBeast(o, egg.inst, 'breed'); else w.game.save.players[egg.pid]?.beasts.push(egg.inst); },
+  // 被野兽摧毁时灵蛋提前破壳，直接归主人（离线、囊满或身在秘境也不丢失）
+  gone(w, e) { const egg = e.data._egg as Egg | undefined; if (!egg) return; const o = ownerOf(w.game, egg.pid), s = w.game.save.players[egg.pid]; if (o && !o.realm && o.save.beasts.length < MAX_BEASTS) return svc.giveBeast(o, egg.inst, 'breed'); s?.beasts.push(egg.inst); if (o) w.game.dirty(o, 'beasts'); },
 });
 
 export const ranchSystem: System = {

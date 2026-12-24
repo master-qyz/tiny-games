@@ -1,12 +1,13 @@
 /** 秘境搜打撤：进入 → 搜索 → 撤离 / 阵亡，集结、分队、断线、词缀 */
 import { describe, expect, it, vi } from 'vitest';
 import type { RealmHud, RiftData, SearchData } from '../src/shared/protocol';
-import { MUTATORS, REALMS, getItem, getRealm, getSpecies } from '../src/shared/data';
+import { MUTATORS, REALMS, getItem, getQuest, getRealm, getSpecies } from '../src/shared/data';
 import { Game } from '../src/sim/game';
 import { svc } from '../src/sim/services';
 import type { BldEnt, ChestEnt, PlayerEnt } from '../src/sim/ents';
 import type { World } from '../src/sim/world';
 import { priv } from '../src/sim/systems/progress/priv';
+import { goalNeed, start } from '../src/sim/systems/progress/goals';
 import { startRealm } from '../src/sim/systems/realm/lobby';
 import { pack } from '../src/sim/systems/realm/director';
 import { split } from '../src/sim/systems/realm/settle';
@@ -47,6 +48,11 @@ describe('进入', () => {
     G.cmd({ c: 'realm', op: 'abandon' }, 2); at(w, G.ps[1], g.x + 90, g.z); G.run(10.2); expect(G.p.realm).toBeTruthy(); expect(G.ps.slice(1).every(p => !p.realm)).toBe(true); expect(g0.worldOf(G.ps[1]).key).toBe('verdant'); expect(svc.count(G.p, REALM.key)).toBe(0);
     const n = G.ps[3]; svc.give(n, REALM.key, 2); G.ps.slice(1).forEach(p => at(w, p, g.x + 2.6, g.z + 1.6)); G.cmd({ c: 'realm', op: 'enter', realm: 'maw', tier: 1 }, 3); G.cmd({ c: 'realm', op: 'enter' } as never, 1); expect(n.realm).toBeUndefined(); G.cmd({ c: 'realm', op: 'enter' } as never, 2); expect(new Set(G.ps.slice(1).map(p => g0.worldOf(p).key)).size).toBe(1); expect(G.ps.slice(1).every(p => p.realm?.squad === 'P')).toBe(true); expect(svc.count(n, REALM.key)).toBe(1);
   });
+  it('联机宿主：地形在集结期间分帧备好才开门，落空的预约不留存', () => {
+    const G = boot(2, 5), w = G.w(), g = rift(w), g0 = G.game, held = () => (g0 as unknown as { made: Map<string, unknown> }).made.size; g0.opts.warm = true; G.ps.forEach(p => at(w, p, g.x + 2.6, g.z + 1.6)); svc.give(G.p, REALM.key, 5); const go = () => G.cmd({ c: 'realm', op: 'enter', realm: 'tomb', tier: 1 });
+    go(); G.cmd({ c: 'realm', op: 'enter' } as never, 1); G.run(0.5); expect(G.p.realm).toBeUndefined(); let n = 0; while (g0.urgent && n++ < 5000) g0.warm(2); expect(n).toBeGreaterThan(3); expect(held()).toBe(1); G.run(0.1); expect(G.ps.every(p => p.realm)).toBe(true); expect(held()).toBe(0); expect(svc.count(G.p, REALM.key)).toBe(4);
+    const H = boot(2, 6), v = H.w(), r = rift(v); H.game.opts.warm = true; H.ps.forEach(p => at(v, p, r.x + 2.6, r.z + 1.6)); svc.give(H.p, REALM.key, 1); H.cmd({ c: 'realm', op: 'enter', realm: 'maw', tier: 1 }); expect(H.game.urgent).toBe(true); H.cmd({ c: 'realm', op: 'abandon' }); expect(H.game.urgent).toBe(false);
+  });
   it('集结中断线：成员移除，无人则取消且不扣符钥', () => { const G = boot(2, 5), w = G.w(), g = rift(w); G.ps.forEach(p => at(w, p, g.x + 2.6, g.z + 1.6)); svc.give(G.p, REALM.key, 1); G.cmd({ c: 'realm', op: 'enter', realm: 'tomb', tier: 1 }); G.game.drop(G.conn); G.run(11); expect([...G.game.worlds.keys()].some(k => k.startsWith('realm:'))).toBe(false); expect(G.game.save.players.p0.bag.some(i => i?.id === REALM.key && i.n === 1)).toBe(true); });
 });
 
@@ -59,6 +65,16 @@ describe('搜索', () => {
     for (const s of want) expect(p.realm!.bag.some(i => i?.id === s.id)).toBe(true); const l = chests(w)[3]; l.lock = 'thunder'; l.items = [{ id: 'wood', n: 1 }]; l.searched = 0; rs(w)!.mimics.clear(); at(w, p, l.x + 1.2, l.z); G.cmd({ c: 'interact', id: l.id }); const t = p.realm!.search!.total; svc.worldHit(w, p, l, { charge: 1 }, { element: 'fire' } as never); expect(l.lock).toBe('thunder'); svc.worldHit(w, p, l, { charge: 1 }, { element: 'thunder' } as never); expect(l.lock).toBeUndefined(); expect(p.realm!.search!.left).toBeLessThanOrEqual(t / 3 + 0.01);
   });
   it('宝匣怪：现形、看守宝物、击败后吐出', () => { const G = boot(1, 5), { w, s } = dive(G), c = chests(w).find(c => !c.lock)!; god(G); s.mimics.clear(); s.mimics.add(c.id); c.items = [{ id: 'relic_jade', n: 1 }]; at(w, G.p, c.x + 1.4, c.z); G.cmd({ c: 'interact', id: c.id }); expect(w.get(c.id)).toBeUndefined(); const u = [...w.units.values()].find(u => u.kind === 'beast' && u.sp === 'mimicchest')!; expect(u).toBeTruthy(); svc.hurt(w, u, 1e9, { src: G.p, trueDmg: true } as never); G.run(0.3); expect([...w.ents.values()].some(e => e.kind === 'drop' && e.stack.id === 'relic_jade') || svc.count(G.p, 'relic_jade') > 0).toBe(true); });
+  it('冥府路引：幽冥未开时标出藏处；只会换到还没搜完的容器；空手撤离有交代', () => {
+    const G = boot(1, 5), { w, s } = dive(G, 'tomb', 2), p = G.p, t = () => G.conns[0].of('toast').map(m => m.text).join('\n'), marks = () => G.conns[0].of('fx').flatMap(m => m.e).filter(f => f.f === 'mark'); G.run(6.5); calm(w); const c0 = w.get<ChestEnt>(s.pass!.chest!)!; expect(t()).toContain('冥府路引'); expect(marks().some(m => Math.hypot(m.x - c0.x, m.z - c0.z) < 1)).toBe(true);
+    const rest = chests(w).filter(c => c !== c0), keep = rest.find(c => c.items.length > 0 && !s.mimics.has(c.id) && c.def !== 'fallen_bag')!; for (const c of rest) if (c !== keep) c.searched = c.items.length; keep.searched = 0; c0.items = c0.items.map(() => null); c0.opened = true; G.run(2.2); expect(s.pass!.chest).toBe(keep.id); expect(t()).toContain('换了藏处');
+    const e = exit(w).ent; at(w, p, e.x, e.z); G.cmd({ c: 'interact', id: e.id }); calm(w); G.run(8.6); expect(p.realm).toBeUndefined(); expect(t()).toContain('没有带出冥府路引');
+    const H = boot(1, 5); H.game.save.worlds.push('shade'); dive(H, 'tomb', 2); H.run(7); expect(H.conns[0].of('toast').some(m => m.text.includes('路引'))).toBe(false);
+  });
+  it('秘境里自动结算的主线奖励直接入行囊，阵亡不丢', () => {
+    const G = boot(1, 5), p = G.p; dive(G); const q = getQuest('m31')!, items = q.rewards.items!; expect(items.length).toBeGreaterThan(0); p.save.quests = []; start(p, q); const st = p.save.quests.find(x => x.id === 'm31')!; st.prog = q.goals.map(x => goalNeed(x.g)); const n0 = items.map(i => p.save.bag.reduce((n, b) => n + (b?.id === i.id ? b.n : 0), 0));
+    G.run(1.5); expect(p.save.questsDone).toContain('m31'); expect(p.realm).toBeTruthy(); items.forEach((i, k) => { expect(p.save.bag.reduce((n, b) => n + (b?.id === i.id ? b.n : 0), 0) - n0[k]).toBe(i.n); expect(p.realm!.bag.some(b => b?.id === i.id)).toBe(false); });
+  });
   it('冥府路引：三阶古墓必得，容器被搬空时换处', () => {
     const G = boot(1, 5), { w, s } = dive(G, 'tomb', 3); expect(s.pass?.chest).toBeTruthy(); const c0 = w.get<ChestEnt>(s.pass!.chest!)!; c0.items = [null]; c0.opened = true; G.run(1.1); expect(s.pass!.chest).not.toBe(c0.id); const c = w.get<ChestEnt>(s.pass!.chest!)!; c.items = [{ id: 'wood', n: 1 }]; c.lock = undefined; at(w, G.p, c.x + 1.3, c.z); G.run(0.2); G.cmd({ c: 'interact', id: c.id }); G.run(5); G.cmd({ c: 'interact', id: c.id, act: 'takeAll' }); expect(svc.count(G.p, 'netherpass')).toBe(1);
     const i = G.p.realm!.bag.findIndex(b => b?.id === 'netherpass'); G.cmd({ c: 'safe', slot: i }); expect(G.p.realm!.safe[i]).toBe(false); expect(dive(boot(1, 5), 'tomb', 1).s.pass).toBeUndefined(); expect(dive(boot(1, 5), 'maw', 4).s.pass).toBeUndefined();

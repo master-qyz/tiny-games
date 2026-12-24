@@ -1,7 +1,7 @@
 /** 界主：三阶段、转阶段演出（无敌+吼叫+场地变化+召唤）、脱战重置、臣服窗口、战利品 */
 import type { Element, SkillOp, WeatherId } from '../../../shared/types';
 import type { BeastEnt, ChestEnt, PlayerEnt, Unit } from '../../ents';
-import { getContainer, getItem, getSpecies } from '../../../shared/data';
+import { BUILDINGS, getContainer, getItem, getSpecies } from '../../../shared/data';
 import { wildStats } from '../../../shared/formulas';
 import { ELEMENT_INFO } from '../../../shared/data/elements';
 import { svc } from '../../services';
@@ -11,6 +11,7 @@ import { goTo, stand } from './move';
 import { fight, held, tickCast } from './attack';
 import { addHate, clearHate, scanDecoys, currentTarget } from './threat';
 import { nearestPlayer } from './wild';
+import { recordCore } from '../worlds/unlock';
 import { awardXp, killXp, participants, rollDrops } from './death';
 
 export const BOSS = { respawn: 600, submit: 60, arena: 26, leash: 24, trans: 2.2 };
@@ -76,6 +77,8 @@ export function engage(w: World, u: BeastEnt) {
   for (const p of ps) { addHate(u, p, 1); svc.toast(p, `${d.boss ? '界主' : '守卫'}「${d.name}」${d.title ? '· ' + d.title + ' ' : ''}睁开了双眼`, 'epic'); }
   w.fx({ f: 'sfx', s: 'roar', x: u.x, y: u.y, z: u.z });
 }
+/** 手头没有、却还有一座以它为眼的建筑没建过（太初界核之于万象碑）：再战必得，免得丢了便只能赌那一成半 */
+const craves = (p: PlayerEnt, core: string) => svc.count(p, core) < 1 && BUILDINGS.some(b => b.cost.some(c => c.id === core) && !p.save.marks?.['build:' + b.id]);
 /** 界主被击败（仍留在场上臣服）。返回 false 表示按普通单位处理 */
 export function bossDown(w: World, u: BeastEnt, killer: Unit | null): boolean {
   const b = brain(u), d = def(u), g = w.game; if (!d.boss || w.tier) { dismiss(w, u); return false; }
@@ -87,7 +90,10 @@ export function bossDown(w: World, u: BeastEnt, killer: Unit | null): boolean {
   awardXp(ps, killXp(u), u.lv);
   for (const p of ps) {
     const k = 'boss_' + u.sp, mine = !p.save.stats[k]; p.save.stats[k] = (p.save.stats[k] ?? 0) + 1; svc.addJade(p, 60 + u.lv * 12); g.dirty(p, 'progress');
-    if (w.def.core && getItem(w.def.core)) { if (mine) { const left = svc.give(p, w.def.core, 1); if (left > 0) svc.spawnDrop(w, p.x, p.y, p.z, { id: w.def.core, n: left }, p.pid); } else if (w.rng.chance(0.15)) svc.give(p, w.def.core, 1); }
+    if (w.def.core && getItem(w.def.core)) {
+      recordCore(g, p, w.def.core);   // 胜了便记作曾获得：背包满时界核落地没捡到，也不耽误七核归一
+      if (mine || craves(p, w.def.core)) svc.giveOrDrop(p, w.def.core, 1); else if (w.rng.chance(0.15)) svc.give(p, w.def.core, 1);
+    }
     svc.toast(p, `「${d.name}」向你臣服！${BOSS.submit} 秒内可投掷契符与它结契`, 'epic');
   }
   chest(w, u, ps); w.fx({ f: 'sfx', s: 'victory', x: u.x, y: u.y, z: u.z }); w.fx({ f: 'magic', s: 'unlock', x: u.x, y: u.y, z: u.z, el: d.element, n: 3 });

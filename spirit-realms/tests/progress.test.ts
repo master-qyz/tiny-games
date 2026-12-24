@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeConn, boot } from './helpers';
 import { Game } from '../src/sim/game';
 import { svc } from '../src/sim/services';
-import { DT } from '../src/shared/constants';
-import { QUESTS, RECIPES, SPECIES, TECHS, getItem, getQuest, injectDefs, mustItem } from '../src/shared/data';
+import { DT, MAX_BEASTS } from '../src/shared/constants';
+import { QUESTS, RECIPES, SPECIES, TECHS, getBuilding, getItem, getQuest, injectDefs, mustItem } from '../src/shared/data';
 import type { QuestDef, SpeciesDef } from '../src/shared/types';
 import type { DropEnt, NodeEnt, PlayerEnt } from '../src/sim/ents';
 import type { World } from '../src/sim/world';
 import { place } from '../src/sim/systems/progress/move';
-import { goalNeed } from '../src/sim/systems/progress/goals';
+import { goalNeed, start } from '../src/sim/systems/progress/goals';
+import { addBld } from '../src/sim/systems/home/structure';
 import { priv } from '../src/sim/systems/progress/priv';
 import { envTemp, feelTemp } from '../src/sim/systems/progress/survival';
 
@@ -40,6 +41,10 @@ describe('背包', () => {
     expect(svc.give(p, 'wood', 7)).toBe(7); svc.giveOrDrop(p, 'wood', 7); const d = [...w.ents.values()].find((e): e is DropEnt => e.kind === 'drop')!; expect(d.stack).toMatchObject({ id: 'wood', n: 7 });
     g.run(1); expect(w.ents.has(d.id)).toBe(true); p.save.bag[0] = null; g.run(1.5); expect(svc.count(p, 'wood')).toBe(7); expect(w.ents.has(d.id)).toBe(false);
     for (const n of [-5, NaN, Infinity, 0]) svc.give(p, 'wood', n as number); expect(svc.count(p, 'wood')).toBe(7); expect(svc.give(p, '不存在', 3)).toBe(3); expect(svc.take(p, 'wood', -3)).toBe(false); expect(svc.count(p, 'wood')).toBe(7);
+  });
+  it('关键之物落地不消散，也不被过多的掉落物挤掉', () => {
+    const g = boot(), p = g.p, w = calm(g), drops = (id: string) => [...w.ents.values()].filter(e => e.kind === 'drop' && e.stack.id === id).length; svc.spawnDrop(w, p.x + 60, p.y, p.z, { id: 'core_verdant', n: 1 }); svc.spawnDrop(w, p.x + 60, p.y, p.z + 9, { id: 'wood', n: 1 });
+    w.time += 301; g.run(0.2); expect(drops('core_verdant')).toBe(1); expect(drops('wood')).toBe(0); for (let i = 0; i < 420; i++) svc.spawnDrop(w, p.x + 60 + (i % 21) * 4, p.y, p.z + 20 + Math.floor(i / 21) * 4, { id: 'stone', n: 1 }); expect(drops('core_verdant')).toBe(1); expect(drops('stone')).toBeLessThanOrEqual(400);
   });
   it('移动/拆分/整理/丢弃/销毁命令与越界参数', () => {
     const g = boot(), p = g.p, w = calm(g), b = p.save.bag; b.fill(null); b[0] = { id: 'wood', n: 10 }; b[1] = { id: 'stone', n: 4 };
@@ -140,6 +145,23 @@ describe('任务与科技', () => {
     p.save.bag.fill(null); for (const c of root.cost) svc.give(p, c.id, c.n); g.cmd({ c: 'tech', id: root.id }); expect(g.game.save.tech).toEqual([root.id]); expect(p.save.insight).toBe(2); for (const c of root.cost) expect(svc.count(p, c.id)).toBe(0);
     g.run(0.1); expect(g.conns[1].of('self').some(m => m.s.progress?.tech.includes(root.id))).toBe(true); g.cmd({ c: 'tech', id: root.id }); expect(p.save.insight).toBe(2); expect(q.save.insight).toBe(q.save.insight);
   });
+  it('主线交谈目标补记此前的交谈；支线接取时认已建的屋舍与工具，采集仍从头算', () => {
+    const N = (id: string) => ({ id, name: id, title: '', world: 'verdant', look: {}, lines: ['甲'] }) as never, G = (g: unknown) => ({ text: '', g }) as never; injectDefs('npc', [N('tn_a')]);
+    injectDefs('quest', [{ id: 'tq_back', name: '补记', chapter: 'side', npc: 'tn_a', desc: '', goals: [G({ t: 'build', bld: 'campfire', n: 1 }), G({ t: 'craft', item: 'axe1', n: 1 }), G({ t: 'gather', item: 'wood', n: 5 }), G({ t: 'talk', npc: 'tn_a' })], rewards: {}, tip: '' } as never]);
+    const g = boot(), p = g.p, w = calm(g); g.game.bus.emit('build', { p, bld: 'campfire', e: null as never }); g.game.bus.emit('craft', { p, recipe: 'axe1', item: 'axe1', n: 1 }); svc.give(p, 'wood', 9);
+    const e = w.add({ kind: 'npc', def: 'npc_wuxiang', x: p.x + 2, y: p.y, z: p.z, rot: 0, radius: 0.5, height: 1.7 } as never); g.cmd({ c: 'talk', id: e.id });
+    start(p, getQuest('tq_back')!); expect(p.save.quests.find(q => q.id === 'tq_back')!.prog).toEqual([1, 1, 0, 0]);
+    const q = QUESTS.find(q => q.chapter === 'main' && q.goals.some(x => x.g.t === 'talk' && x.g.npc === 'npc_wuxiang'))!; start(p, q); expect(p.save.quests.find(s => s.id === q.id)!.prog[q.goals.findIndex(x => x.g.t === 'talk')]).toBe(1);
+  });
+  it('限量建筑由同伴先建成时，后来者的建造目标同样达成', () => {
+    const g = boot(2), [p, q] = g.ps, w = calm(g); g.run(0.5); const def = getBuilding('monument')!; expect(def.limit).toBe(1); start(q, getQuest('m49')!); const st = () => q.save.quests.find(s => s.id === 'm49') ?? null, i = getQuest('m49')!.goals.findIndex(x => x.g.t === 'build');
+    g.run(1.2); expect(st()!.prog[i]).toBe(0); addBld(w, def, { x: p.x + 12, y: p.y, z: p.z + 12, rot: 0 }, { owner: p.pid }); g.run(1.2); expect(st()?.prog[i] ?? 1).toBe(1);
+  });
+  it('灵兽囊满时不可领取奖励灵兽的任务，放归后可领', () => {
+    injectDefs('npc', [{ id: 'tn_b', name: '乙', title: '', world: 'verdant', look: {}, lines: ['甲'] } as never]); injectDefs('quest', [{ id: 'tq_beast', name: '赠兽', chapter: 'side', npc: 'tn_b', desc: '', goals: [{ text: '', g: { t: 'level', n: 1 } }], rewards: { beast: { sp: 'mossbun', lv: 3 } }, tip: '' } as never]);
+    const g = boot(), p = g.p, w = calm(g); w.add({ kind: 'npc', def: 'tn_b', x: p.x + 2, y: p.y, z: p.z, rot: 0, radius: 0.5, height: 1.7 } as never); g.cmd({ c: 'quest', op: 'accept', id: 'tq_beast' }); while (p.save.beasts.length < MAX_BEASTS) p.save.beasts.push(svc.newInst('mossbun', 1));
+    g.cmd({ c: 'quest', op: 'submit', id: 'tq_beast' }); expect(p.save.questsDone).not.toContain('tq_beast'); p.save.beasts.pop(); g.cmd({ c: 'quest', op: 'submit', id: 'tq_beast' }); expect(p.save.questsDone).toContain('tq_beast'); expect(p.save.beasts).toHaveLength(MAX_BEASTS); expect(p.save.beasts.at(-1)!.lv).toBe(3);
+  });
   it('图鉴与首次反应只奖励一次', () => {
     const g = boot(), p = g.p, w = calm(g); injectDefs('reaction', [{ id: 'tr', name: '试反应', desc: '', life: '', pair: ['fire', 'fire'] } as never]); const i0 = p.save.insight; for (let i = 0; i < 3; i++) g.game.bus.emit('reaction', { w, id: 'tr', src: p, x: 0, z: 0 }); expect(p.save.reactions).toEqual(['tr']); expect(p.save.insight - i0).toBe(3); g.run(0.1); expect(g.conn.of('discover').filter(d => d.id === 'tr')).toHaveLength(1);
   });
@@ -166,6 +188,10 @@ describe('移动、生存与死亡', () => {
     const g = boot(), p = g.p, w = calm(g); g.game.save.time = 0.45; const h = p.save.hunger; g.run(20); expect(p.save.hunger).toBeLessThan(h); p.hp = p.stats.maxHp * 0.5; p.lastHurt = p.lastCombat = -99; const a = p.hp; g.run(3); expect(p.hp).toBeGreaterThan(a); expect(w).toBeTruthy();
     expect(feelTemp(60, 40)).toBe(32); expect(feelTemp(-20, 0, 10)).toBe(-10); expect(feelTemp(20, 50, 50)).toBe(20); expect(envTemp(w, p)).toBeGreaterThan(5);
   });
+  it('酷热与饥饿照样掉血，但不算受击：星门与归乡符仍可用', () => {
+    const g = boot(), p = g.p; g.game.save.worlds.push('ember'); g.game.save.time = 0.5; const w = g.game.world('ember'); g.game.enter(p, w, w.terrain.pois[0].x, w.terrain.pois[0].z); g.run(0.5); for (const u of [...w.units.values()]) if (u.kind !== 'player') w.remove(u); p.save.hunger = 0; p.lastHurt = -99; p.hp = p.stats.maxHp;
+    g.run(3); expect(p.hp).toBeLessThan(p.stats.maxHp); expect(p.lastHurt).toBe(-99); const gate = [...w.ents.values()].find(e => e.kind === 'bld' && e.def.func.t === 'gate')!; place(w, p, gate.x + 2.6, gate.z + 1.6); g.run(0.2); g.cmd({ c: 'travel', world: 'verdant' }); g.run(0.2); expect(g.w().key).toBe('verdant');
+  }, 60000);
   it('全员就寝跳到清晨', () => { const g = boot(2), w = calm(g); g.game.save.time = 0.85; const d = g.game.save.day; for (const p of g.ps) { p.lastHurt = p.lastCombat = -99; } g.run(0.1); w.time += 10; svc.sleep(w, g.ps[0]); g.run(3); expect(g.game.save.time).toBeGreaterThan(0.8); svc.sleep(w, g.ps[1]); g.run(3); expect(g.game.save.time).toBeLessThan(0.3); expect(g.game.save.day).toBe(d + 1); });
   it('经验升级跨多级、刷新面板与解锁提示', () => { const g = boot(), p = g.p; svc.addXp(p, 5000); expect(p.save.lv).toBeGreaterThan(5); g.run(0.1); expect(g.conn.of('toast').some(t => t.text.includes('解锁新位置'))).toBe(true); svc.addXp(p, -50); svc.addXp(p, NaN); expect(p.save.xp).toBeGreaterThanOrEqual(0); });
 });

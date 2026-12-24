@@ -20,6 +20,11 @@ export interface FacilitySpec {
 export const ELEMENT_WORK: Record<Element, WorkKind> = { fire: 'heat', water: 'water', ice: 'cool', thunder: 'power', wind: 'reap', wood: 'grow', rock: 'mine', shadow: 'haul', light: 'light' };
 /** 各工种基础间隔(秒) */
 const BASE_INTERVAL: Record<WorkKind, number> = { heat: 3, water: 5, grow: 5, chop: 4, mine: 4.5, reap: 4, power: 2, cool: 5, craft: 3, ranch: 10, light: 4, guard: 4, haul: 3 };
+/** 各工种不看的参数：收割不讲力道，搬运不讲成色，焙火、供电之类常开不歇，没有「次数」可言 */
+const BLIND: Partial<Record<WorkKind, readonly ('eff' | 'times' | 'dbl' | 'dur')[]>> = {
+  reap: ['eff', 'dur'], haul: ['eff', 'dbl', 'dur'], water: ['dbl'], grow: ['dur'], chop: ['dur'], mine: ['dur'],
+  heat: ['times', 'dbl', 'dur'], cool: ['times', 'dbl', 'dur'], craft: ['times', 'dbl', 'dur'], ranch: ['times', 'dbl', 'dur'], power: ['times', 'dbl', 'dur'], light: ['times', 'dbl'],
+};
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 const traitWork = (inst: BeastInst) => [...inst.traits, ...(inst.mut ? [inst.mut] : [])].reduce((n, t) => n + (getTrait(t)?.work ?? 0), 0);
@@ -68,7 +73,16 @@ export function compileFacility(inst: BeastInst, work: WorkKind, runes: SkillMod
     }
     if (got.length) lines.push({ from: runes.length > 1 ? `纹柱·${'甲乙丙丁戊己庚辛'[i] ?? i + 1}` : '纹柱', text: got.join('，') });
   });
-  radius = clamp(radius * clamp(rad, 0.5, 2.2), 4, 26); parallel = Math.min(16, parallel + n); eff *= (1 + clamp(bonus, -0.5, 1.5)) * clamp(wmul, 0.3, 4);
+  const lift = (1 + clamp(bonus, -0.5, 1.5)) * clamp(wmul, 0.3, 4);
+  // 灵纹落在本工种用不上的参数上时，折成用得上的那一项，不叫任何一枚白刻
+  const blind = BLIND[work] ?? [], skip = (k: 'eff' | 'times' | 'dbl' | 'dur') => blind.includes(k);
+  const k = (skip('eff') ? Math.max(1, lift) : 1) * (skip('times') ? (1 + 0.1 * Math.max(0, n)) * ease(clamp(spd, 0.5, 3), 0.5) : 1) * (skip('dbl') ? 1 + dbl * 0.5 : 1) * (skip('dur') ? Math.max(1, ease(dur, 0.5)) : 1);
+  if (k > 1.004) {
+    if (work === 'reap') { const v = Math.min(0.45, (k - 1) * 0.35); dbl = either(dbl, v); lines.push({ from: '折算', text: `下刀利落：双倍产出 +${pct(v)}` }); }
+    else if (work === 'haul') { spd *= k; lines.push({ from: '折算', text: `脚力见长：作业速度 ×${k.toFixed(2)}` }); }
+    else { eff *= k; lines.push({ from: '折算', text: `${WORK_INFO[work].name}用不上的灵纹之力化作效率 ×${k.toFixed(2)}` }); }
+  }
+  radius = clamp(radius * clamp(rad, 0.5, 2.2), 4, 26); parallel = Math.min(16, parallel + n); eff *= lift;
   const interval = Math.max(0.5, BASE_INTERVAL[work] / (speed * clamp(spd, 0.5, 3)));
   const r2 = (v: number) => Math.round(v * 100) / 100;
   return { radius: r2(radius), eff: r2(lv > 0 ? eff : 0), interval: r2(interval), parallel, dbl: r2(Math.min(0.9, dbl)), dur: r2(clamp(dur, 0.4, 3)), ...(extraWork && { extraWork }), shield: r2(Math.min(1, shield)), mood: r2(heal), lines };

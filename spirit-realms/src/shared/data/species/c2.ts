@@ -61,10 +61,10 @@ const starbeetle: SpeciesDef = {
           ops: [
             { op: 'nova', at: 'self', element: 'water', radius: 5, shape: 'wave', payload: hit(0.6, { gauge: 0.7, status: [st('slow', 2)], world: { water: 0.3 } }) },
             { op: 'buff', who: 'allies', radius: 8, dur: 6, id: 'starbeetle_xuanwu', name: '玄武', shield: 1.4, status: [st('fortify', 5)] },
-            { op: 'nova', at: 'self', delay: 1.5, element: 'fire', radius: 5, shape: 'bird', payload: hit(0.6, { gauge: 0.7, status: [st('burn', 4)], world: { heat: 3 } }) },
+            { op: 'nova', at: 'self', delay: 1.5, element: 'fire', radius: 5, shape: 'bird', payload: hit(0.6, { gauge: 0.7, status: [st('burn', 4)], world: { heat: 3, light: 1 } }) },
             { op: 'nova', at: 'self', delay: 3, element: 'wind', radius: 5.5, shape: 'claw', payload: hit(0.8, { gauge: 0.7, status: [st('armorBreak', 5)], world: { reap: 2, gust: 1 } }) },
             { op: 'buff', who: 'self', delay: 3, dur: 6, id: 'starbeetle_baihu', name: '白虎', stats: { crit: 0.2 } },
-            { op: 'nova', at: 'self', delay: 4.5, element: 'wood', radius: 6, shape: 'dragon', payload: hit(1, { gauge: 0.7, heal: 0.7, status: [st('root', 1.2)], world: { grow: 30, light: 3, reveal: 1.5 } }) },
+            { op: 'nova', at: 'self', delay: 4.5, element: 'wood', radius: 6, shape: 'dragon', payload: hit(1, { gauge: 0.7, heal: 0.7, status: [st('root', 1.2)], world: { grow: 30, light: 3, water: 0.3, reveal: 1.5 } }) },
           ] },
       awaken: [aw('四象法域更阔，加持更久', { k: 'dur', mul: 1.3 }, { k: 'area', mul: 1.2 }), aw('四象来得更勤，护盾更厚：冷却 -15%，施放时另得一层护盾', { k: 'cdr', mul: 0.85 }, { k: 'guard', shield: 0.8 })],
     }),

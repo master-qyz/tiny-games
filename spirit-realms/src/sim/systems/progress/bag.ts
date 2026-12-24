@@ -120,8 +120,8 @@ export function invOp(p: PlayerEnt, c: { op: string; a: number; b?: number; n?: 
     }
     case 'drop': {
       const n = Math.min(c.n ?? s.n, s.n), w = gameOf(p).worldOf(p);
-      const d = svc.spawnDrop(w, p.x + Math.sin(p.rot) * 1.4, p.y + 0.5, p.z + Math.cos(p.rot) * 1.4, { ...s, n }); if (!d) return;
-      d.from = p.pid; s.n -= n; if (!s.n) bag[c.a] = null; break;
+      const d = svc.spawnDrop(w, p.x + Math.sin(p.rot) * 1.4, p.y + 0.5, p.z + Math.cos(p.rot) * 1.4, { ...s, n }, undefined, p.pid); if (!d) return;
+      s.n -= n; if (!s.n) bag[c.a] = null; break;
     }
     case 'trash': {
       if (precious(s.id)) return svc.toast(p, '此物不可丢弃', 'bad');

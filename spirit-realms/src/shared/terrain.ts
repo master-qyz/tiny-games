@@ -23,4 +23,4 @@ export interface Terrain {
 }
 /** tier 仅秘境使用（影响布局规模） */
 export type CreateTerrain = (def: WorldDef | RealmDef, seed: number, tier?: number) => Terrain;
-export { createTerrain } from './worldgen';
+export { createTerrain, stepTerrain } from './worldgen';

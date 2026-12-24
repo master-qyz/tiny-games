@@ -12,7 +12,7 @@ export interface Style {
   spawn?: [number, number]; boss?: [number, number];
   /** 道路完成后布置专属构件 */ dress(): void;
 }
-type Make = (g: Gen) => Style;
+type Make = (g: Gen) => Generator<void, Style>;
 const TILT = 0.7;
 /** 边缘距离（圆角方形），配合噪声让边界自然 */
 const edge = (g: Gen, x: number, z: number, wob = 16) => lerp(Math.max(Math.abs(x), Math.abs(z)), Math.hypot(x, z) * 0.82, 0.45) + (fbm(x / 44, z / 44, g.seed + 71, 2) - 0.5) * wob * 2;
@@ -26,10 +26,10 @@ const curve = (ang: number, off: number, amp: number, len: number, ph: number) =
 const onCurve = (ang: number, off: number, amp: number, len: number, ph: number, u: number): [number, number] => { const s = Math.sin(ang), c = Math.cos(ang), v = off + amp * Math.sin(u / len + ph) + amp * 0.42 * Math.sin(u / (len * 0.43) + ph * 2.3); return [u * s + v * c, u * c - v * s]; };
 
 // ───────── 青岚：起伏草原 + 中央湖 + 河谷 + 森林带 + 远山 ─────────
-const hills: Make = g => {
+const hills: Make = function* (g) {
   const { amp, scale } = g.def.terrain, s = g.seed, la = g.rng.next() * TAU, lx = Math.sin(la) * 74, lz = Math.cos(la) * 74, river = curve(la + g.rng.range(-0.5, 0.5), 0, 20, 62, g.rng.range(0, 6));
   const ra = la; const rs = Math.sin(ra), rc = Math.cos(ra);
-  g.fill((x, z) => {
+  yield* g.fill((x, z) => {
     let h = 2.2 + amp * Math.pow(fbm(x / scale, z / scale, s, 4), 1.25) * 1.15 + 5 * smooth(0.5, 0.8, vnoise(x / 120, z / 120, s + 5));
     const u = (x - lx) * rs + (z - lz) * rc, [, v0] = river(x - lx, z - lz), v = Math.abs(v0 - river(0, 0)[1] * smooth(120, 0, u));
     const d = Math.hypot(x - lx, z - lz) / (46 + (fbm(x / 34, z / 34, s + 9, 2) - 0.5) * 40); h = lerp(1.5, h, smooth(0.95, 2.3, d));
@@ -45,11 +45,11 @@ const hills: Make = g => {
 };
 
 // ───────── 熔砂：沙丘 + 台地 + 熔岩峡谷 + 石拱 ─────────
-const dunes: Make = g => {
+const dunes: Make = function* (g) {
   const { amp, scale } = g.def.terrain, s = g.seed, a = g.rng.next() * TAU, off = g.rng.chance(0.5) ? 66 : -66, len = 74, ph = g.rng.range(0, 6), c = curve(a, off, 26, len, ph), L = g.lavaY = -9;
   const gaps = [g.rng.range(-150, -90), g.rng.range(100, 160)], open = (u: number) => gaps.reduce((m, q) => Math.max(m, 1 - smooth(8, 30, Math.abs(u - q))), 0);
   const w = g.rng.range(0, TAU), wx = Math.sin(w), wz = Math.cos(w);
-  g.fill((x, z) => {
+  yield* g.fill((x, z) => {
     const wp = fbm(x / 60, z / 60, s, 2) * 40, d = Math.abs(Math.sin((x * wx + z * wz + wp) / 17)), big = fbm(x / scale, z / scale, s + 1, 3);
     let h = 2 + amp * 0.62 * big + 3.4 * Math.pow(1 - d, 1.25) * smooth(0.3, 0.55, vnoise(x / 70, z / 70, s + 2) + 0.12);
     h += 8.5 * smooth(0.6, 0.66, fbm(x / 74, z / 74, s + 11, 3));                                    // 台地
@@ -70,14 +70,14 @@ const dunes: Make = g => {
 };
 
 // ───────── 霜穹：冰川台地 + 冻湖冰洞 + 雪峰 ─────────
-const glacier: Make = g => {
+const glacier: Make = function* (g) {
   const { amp, scale } = g.def.terrain, s = g.seed, la = g.rng.next() * TAU, lakes = [{ x: Math.sin(la) * 82, z: Math.cos(la) * 82, r: 46 }, { x: Math.sin(la + 2.6) * 135, z: Math.cos(la + 2.6) * 135, r: 36 }];
   // 大湖封冻，凿有冰窟；小湖是不冻的活水（鱼群栖身处）
   const big = lakes[0], pool = lakes[1], holes = Array.from({ length: 6 }, (_, j) => { const a = g.rng.next() * 0.5 + la + j * TAU / 6, d = j % 2 ? 29 : 15; return { x: big.x + Math.sin(a) * d, z: big.z + Math.cos(a) * d, r: g.rng.range(5.5, 8) }; });
   const poolD = (x: number, z: number) => Math.hypot(x - pool.x, z - pool.z) / (pool.r * (0.82 + 0.16 * vnoise(x / 9, z / 9, s + 31)));
   const peaks = Array.from({ length: 4 }, (_, i) => { const a = la + 1.2 + i * 1.15, d = g.rng.range(140, 185); return { x: Math.sin(a) * d, z: Math.cos(a) * d, s: g.rng.range(20, 28), h: g.rng.range(22, 34) }; });
   const lakeD = (x: number, z: number) => { let m = 9; for (const l of lakes) m = Math.min(m, Math.hypot(x - l.x, z - l.z) / (l.r + (fbm(x / 24, z / 24, s + 9, 2) - 0.5) * l.r * 0.6)); return m; };
-  g.fill((x, z) => {
+  yield* g.fill((x, z) => {
     const t = (2 + amp * fbm(x / scale, z / scale, s, 4) * 1.35) / 5.5, q = Math.floor(t); let h = (q + smooth(0.5, 1, t - q)) * 5.5 + vnoise(x / 13, z / 13, s + 1) * 0.7;
     for (const p of peaks) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.s * 3.2) h += p.h * Math.exp(-d * d / (2 * p.s * p.s)) * (0.72 + 0.5 * ridge(x / 32, z / 32, s + 4, 3)); }
     h = lerp(0.28, h, smooth(0.96, 1.6, lakeD(x, z))); for (const o of holes) { const d = Math.hypot(x - o.x, z - o.z); if (d < o.r + 2) h = lerp(-3.6, h, smooth(o.r - 1.8, o.r, d)); }
@@ -93,11 +93,11 @@ const glacier: Make = g => {
 };
 
 // ───────── 沧溟：群岛 + 浅滩 + 珊瑚礁 ─────────
-const archipelago: Make = g => {
+const archipelago: Make = function* (g) {
   const { amp, scale } = g.def.terrain, s = g.seed, isl: { x: number; z: number; r: number; h: number }[] = [{ x: 0, z: 0, r: 72, h: 1 }];
   for (let t = 0; t < 900 && isl.length < 15; t++) { const a = g.rng.next() * TAU, d = Math.sqrt(g.rng.next()) * g.half * 0.98, x = Math.sin(a) * d, z = Math.cos(a) * d, r = isl.length < 4 ? 42 : g.rng.range(18, 34); if (Math.max(Math.abs(x), Math.abs(z)) + r > g.half - 22 || isl.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r + 14)) continue; isl.push({ x, z, r, h: g.rng.range(0.5, 1.3) }); }
   g.isles = isl.map(i => ({ x: i.x, z: i.z, r: i.r, y: 2 }));
-  g.fill((x, z) => {
+  yield* g.fill((x, z) => {
     let m = -9, hh = 1; const nz = (fbm(x / 27, z / 27, s, 3) - 0.5) * 24; for (const i of isl) { const k = i.r + nz - Math.hypot(x - i.x, z - i.z); if (k > m) { m = k; hh = i.h; } }
     const sea = lerp(-1.1, -10 - 3 * fbm(x / 40, z / 40, s + 2, 2), smooth(-3, -44, m)) + (vnoise(x / 11, z / 11, s + 8) - 0.5) * 1.1 * smooth(0, -8, m);
     if (m <= -4) return sea; const land = 0.3 + 1.5 * smooth(0, 9, m) + (2.2 + amp * 0.85 * hh * fbm(x / (scale * 0.55), z / (scale * 0.55), s + 1, 3)) * smooth(7, 40, m) * smooth(0.28, 0.62, fbm(x / 46, z / 46, s + 5, 2) + 0.1);
@@ -116,7 +116,7 @@ const archipelago: Make = g => {
 };
 
 // ───────── 天浮：浮空群岛 + 天然石桥 + 踏空碎岛 ─────────
-const skyisles: Make = g => {
+const skyisles: Make = function* (g) {
   const { amp } = g.def.terrain, s = g.seed, rng = g.rng; type I = { x: number; z: number; r: number; y: number; p: number }; const isl: I[] = [{ x: 0, z: 0, r: 50, y: 4, p: -1 }];
   const need = 13; let ring = 0;
   for (let t = 0; t < 3000 && isl.length < need; t++) {
@@ -125,7 +125,7 @@ const skyisles: Make = g => {
     isl.push({ x, z, r, y: clamp(P.y + rng.range(-7, 9), -14, 34), p: par });
   }
   const foot = (i: I, x: number, z: number) => i.r * (1 + (fbm(x / 21, z / 21, s + 3, 3) - 0.5) * 0.62) - Math.hypot(x - i.x, z - i.z);
-  g.fill((x, z) => { let b: I | undefined, m = 0; for (const i of isl) { if (Math.abs(x - i.x) > i.r * 1.35 || Math.abs(z - i.z) > i.r * 1.35) continue; const f = foot(i, x, z); if (f > m) { m = f; b = i; } } return b ? b.y + amp * (fbm(x / 34, z / 34, s + b.r, 3) - 0.45) * smooth(0, 14, m) - 0.8 * (1 - smooth(0, 5, m)) : VOID_Y; }, 1);
+  yield* g.fill((x, z) => { let b: I | undefined, m = 0; for (const i of isl) { if (Math.abs(x - i.x) > i.r * 1.35 || Math.abs(z - i.z) > i.r * 1.35) continue; const f = foot(i, x, z); if (f > m) { m = f; b = i; } } return b ? b.y + amp * (fbm(x / 34, z / 34, s + b.r, 3) - 0.45) * smooth(0, 14, m) - 0.8 * (1 - smooth(0, 5, m)) : VOID_Y; }, 1);
   const lines: [I, I, boolean][] = isl.filter(i => i.p >= 0).map(i => [isl[i.p], i, true]);
   for (let i = 0; i < isl.length; i++) for (let j = i + 1; j < isl.length; j++) { const a = isl[i], b = isl[j], gap = Math.hypot(a.x - b.x, a.z - b.z) - a.r - b.r; if (a.p !== j && b.p !== i && gap < 34 && Math.abs(a.y - b.y) < gap * 0.34 && lines.length < isl.length + 5) lines.push([a, b, false]); }
   const ends = new Set<I>(isl); const bridgeK = new Set<number>();
@@ -151,11 +151,11 @@ const skyisles: Make = g => {
 };
 
 // ───────── 幽冥：裂谷 + 冥河 + 枯林 ─────────
-const chasm: Make = g => {
+const chasm: Make = function* (g) {
   const { amp, scale } = g.def.terrain, s = g.seed, W = g.def.terrain.water!, a = g.rng.next() * TAU, p1 = [a, 58, 22, 70, g.rng.range(0, 6)] as const, p2 = [a + 1.25, -84, 18, 58, g.rng.range(0, 6)] as const, c1 = curve(...p1), c2 = curve(...p2);
   const gap = g.rng.range(-150, -100), gap2 = g.rng.range(90, 140), open = (u: number, q: number) => 1 - smooth(7, 26, Math.abs(u - q));
   const rift = (x: number, z: number) => { const [u, v] = c1(x, z), [u2, v2] = c2(x, z); return [Math.abs(v) + open(u, gap) * 30, Math.abs(v2) + open(u2, gap2) * 30 + 3]; };
-  g.fill((x, z) => {
+  yield* g.fill((x, z) => {
     let h = 3 + amp * (fbm(x / scale, z / scale, s, 4) - 0.2) * 1.1 + 2.4 * ridge(x / 40, z / 40, s + 1, 2); const [d1, d2] = rift(x, z), d = Math.min(d1, d2) + (vnoise(x / 13, z / 13, s + 2) - 0.5) * 5;
     h = lerp(lerp(W - 3.8, W + 0.7, smooth(4, 9.5, d)), h, smooth(12, 23, d));
     const crack = Math.abs(fbm(x / 64, z / 64, s + 14, 2) - 0.5); if (crack < 0.012) h -= 2.2 * (1 - crack / 0.012) * smooth(24, 40, d);          // 地表细裂
@@ -173,12 +173,12 @@ const chasm: Make = g => {
 };
 
 // ───────── 机巧：棋盘街区 + 阶梯平台 + 齿轮坑 ─────────
-const terraces: Make = g => {
+const terraces: Make = function* (g) {
   const P = g.def.terrain.scale, s = g.seed, R = P / 2 - 7, N = Math.floor(g.half / P), plaza = (i: number, j: number) => !i && !j;
   const lift = (i: number, j: number) => { if (plaza(i, j)) return 0; const r = hash2(i, j, s + 6); return r < 0.17 ? -5 : r < 0.42 ? 1.5 : r < 0.72 ? 3 : 4.5; };
   const street = (x: number, z: number) => 2 + 7 * fbm(x / 130, z / 130, s, 2) + 0.05 * vnoise(x, z, s);
   const cell = (x: number, z: number): [number, number, number, number] => { const i = Math.round(x / P), j = Math.round(z / P); return [i, j, x - i * P, z - j * P]; };
-  g.fill((x, z) => {
+  yield* g.fill((x, z) => {
     const [i, j, u, v] = cell(x, z), L = lift(i, j), st = street(x, z), e = rim(g, x, z, 0.84, 0.9); let h = st;
     if (L) { const au = Math.abs(u), av = Math.abs(v), d = R - Math.max(au, av), top = street(i * P, j * P) + L; if (d > 0) { const run = Math.abs(L) / 0.36, side = Math.min(au, av), rampK = clamp(d / run, 0, 1), wall = smooth(0, 1.4, d); h = lerp(st, top, lerp(rampK, wall, smooth(3.6, 4.8, side))); } }
     return h + e * (15 + 9 * Math.floor(3 * hash2(Math.round(x / 14), Math.round(z / 14), s + 2))) + cliff(g, x, z);
@@ -202,12 +202,12 @@ const terraces: Make = g => {
 };
 
 // ───────── 太初：旋升大地 + 星池 + 悬浮巨岩 + 晶簇，四周是混沌海 ─────────
-const primal: Make = g => {
+const primal: Make = function* (g) {
   const { amp } = g.def.terrain, s = g.seed, sa = g.rng.next() * TAU, dir = g.rng.chance(0.5) ? 1 : -1, W = g.def.terrain.water!, H = g.half;
   const pools = Array.from({ length: 4 }, (_, i) => { const a = sa + 0.75 + i * 1.45, d = g.rng.range(95, 165); return { x: Math.sin(a) * d, z: Math.cos(a) * d, r: g.rng.range(13, 19) }; });
   const land = (x: number, z: number) => H * 0.86 + (fbm(x / 46, z / 46, s, 3) - 0.5) * 70 - Math.hypot(x, z);
   const spiral = (x: number, z: number) => { const r = Math.hypot(x, z), p = r / 52 + dir * Math.atan2(x, z) / TAU * 2, f = p - Math.floor(p); return smooth(0.05, 0.42, f) * (1 - smooth(0.62, 0.98, f)); };
-  g.fill((x, z) => {
+  yield* g.fill((x, z) => {
     const m = land(x, z), r = Math.hypot(x, z); let h = 2 + amp * 0.75 * (1 - smooth(20, H * 0.75, r)) + 6 * spiral(x, z) * smooth(26, 50, r) + 4 * fbm(x / 40, z / 40, s + 1, 3);
     for (const p of pools) { const d = Math.hypot(x - p.x, z - p.z) / p.r; h = lerp(W - 2.6, lerp(W + 1.2, h, smooth(1, 3.1, d)), smooth(0.6, 1.05, d)); } return lerp(W - 11, h, smooth(-14, 12, m));
   }, 1);

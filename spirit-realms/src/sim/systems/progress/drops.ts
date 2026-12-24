@@ -6,11 +6,13 @@ import { getItem } from '../../../shared/data';
 import { pushOut } from '../../../shared/physics';
 import { gameOf, svc } from '../../services';
 import { onGroundFx, onInteract, onWorldHit } from '../../registry';
-import { bagDirty, bagOf, put, room, sameStack } from './bag';
+import { bagDirty, bagOf, precious, put, room, sameStack } from './bag';
 import { alive, every, playerOf } from './priv';
 
 export const PICK_R = 2.2, OWN_TIME = 15, DROP_LIFE = 300, MAX_DROPS = 400, FLY = 15, LEASH = 60;
 const setOf = (w: World): Set<DropEnt> => w.state.drops ??= new Set<DropEnt>();
+/** 关键之物（界核、路引）落地不会消散，也不因掉落物过多被挤掉 */
+const lifeOf = (w: World, id: string) => precious(id) ? undefined : w.time + DROP_LIFE;
 const free = (w: World, d: DropEnt, p: PlayerEnt) => !d.owner || d.owner === p.pid || w.time > (d.ownUntil ?? 0);
 /** 可落脚处：避开碰撞体，水面漂浮；落入虚空返回 null */
 function rest(w: World, x: number, y: number, z: number): [number, number, number] | null {
@@ -18,18 +20,18 @@ function rest(w: World, x: number, y: number, z: number): [number, number, numbe
   if (t.void !== null && g <= t.void + 0.5) return null;
   return [q.x, t.water !== null && g < t.water ? t.water : g, q.z];
 }
-export function spawnDrop(w: World, x: number, y: number, z: number, s: ItemStack, owner?: string): DropEnt | null {
+export function spawnDrop(w: World, x: number, y: number, z: number, s: ItemStack, owner?: string, from?: string): DropEnt | null {
   const n = Math.floor(s?.n ?? 0); if (!(n > 0) || !Number.isFinite(x + z)) return null; if (!Number.isFinite(y)) y = w.terrain.height(x, z);
   const keeper = owner ? [...w.players.values()].find(p => p.pid === owner) : undefined;
   if (!getItem(s.id)) { if (s.id === 'jade') { const p = keeper ?? [...w.players.values()].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]; if (p) svc.addJade(p, n); } return null; }
-  let same: DropEnt | undefined; w.each(x, z, 1.8, e => { if (!same && e.kind === 'drop' && !e.magnet && !e.from && e.owner === owner && sameStack(e.stack, s.id, s.q) && Math.abs(e.y - y) < 3) same = e; });
-  if (same) { same.stack.n += n; same.expire = w.time + DROP_LIFE; same.ownUntil = w.time + OWN_TIME; w.touch(same); return same; }
+  let same: DropEnt | undefined; if (!from) w.each(x, z, 1.8, e => { if (!same && e.kind === 'drop' && !e.magnet && !e.from && e.owner === owner && sameStack(e.stack, s.id, s.q) && Math.abs(e.y - y) < 3) same = e; });
+  if (same) { same.stack.n += n; same.expire = lifeOf(w, s.id); same.ownUntil = w.time + OWN_TIME; w.touch(same); return same; }
   const a = w.rng.next() * Math.PI * 2, r = 0.3 + w.rng.next() * 0.8; let at = rest(w, x + Math.sin(a) * r, y, z + Math.cos(a) * r) ?? rest(w, x, y, z);
   // 掉进虚空：送回主人（或最近玩家）的落脚点
   if (!at) { const p = keeper ?? [...w.players.values()].sort((m, k) => Math.hypot(m.x - x, m.z - z) - Math.hypot(k.x - x, k.z - z))[0]; at = p ? [p.safePos[0], p.safePos[1], p.safePos[2]] : null; } if (!at) return null;
-  const set = setOf(w); if (set.size >= MAX_DROPS) { const old = set.values().next().value!; set.delete(old); w.remove(old); }
-  const d = w.add<DropEnt>({ kind: 'drop', x: at[0], y: at[1], z: at[2], rot: 0, radius: 0.3, height: 0.3, stack: s.q ? { id: s.id, n, q: s.q } : { id: s.id, n }, owner, ownUntil: w.time + OWN_TIME, vx: 0, vz: 0, expire: w.time + DROP_LIFE });
-  set.add(d); return d;
+  const set = setOf(w); if (set.size >= MAX_DROPS) for (const old of set) if (!precious(old.stack.id)) { set.delete(old); w.remove(old); break; }
+  const d = w.add<DropEnt>({ kind: 'drop', x: at[0], y: at[1], z: at[2], rot: 0, radius: 0.3, height: 0.3, stack: s.q ? { id: s.id, n, q: s.q } : { id: s.id, n }, owner, ownUntil: w.time + OWN_TIME, vx: 0, vz: 0, expire: lifeOf(w, s.id) });
+  if (from) d.from = from; set.add(d); return d;
 }
 /** 收入背包；放不下则留在原地 */
 function collect(w: World, p: PlayerEnt, d: DropEnt) {

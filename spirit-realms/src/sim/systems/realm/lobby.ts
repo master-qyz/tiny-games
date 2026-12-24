@@ -16,7 +16,7 @@ import { REALM, best, realmLevel, realmOf, runs, type RealmState } from './state
 import { hue, imbue, omen } from './director';
 
 interface Member { p: PlayerEnt; squad: 'team' | 'solo' }
-interface Lobby { w: World; gate: number; x: number; z: number; realm: RealmDef; tier: number; pvp: boolean; free: boolean; until: number; tick: number; members: Member[] }
+interface Lobby { w: World; gate: number; x: number; z: number; realm: RealmDef; tier: number; pvp: boolean; free: boolean; until: number; tick: number; members: Member[]; seed: number }
 const lobbies = new WeakMap<Game, Lobby[]>();
 const all = (g: Game) => { let l = lobbies.get(g); if (!l) lobbies.set(g, l = []); return l; };
 const CARRY = new Set(['eat', 'throw', 'heal', 'revive']);
@@ -37,6 +37,8 @@ onInteract('portal', (w, p, e: MiscEnt) => { if (e.data.stray && alive(p) && !p.
 const valid = (l: Lobby, p: PlayerEnt) => !!p.conn && alive(p) && !p.realm && l.w.players.has(p.id) && Math.hypot(p.x - l.x, p.z - l.z) <= REALM.mateR;
 /** 同界、门前、可同行的在线玩家数 */
 const ready = (l: Lobby) => l.members.length >= [...l.w.players.values()].filter(p => valid(l, p)).length;
+/** 地形已备好（联机时在集结期间分帧生成）；久候不至则当场生成 */
+const formed = (g: Game, l: Lobby) => g.prepared(l.realm, l.seed, l.tier) || g.save.played > l.until + 6;
 export function enter(w: World, p: PlayerEnt, c: { realm?: string; tier?: number; pvp?: boolean; squad?: string }) {
   const g = w.game, bad = (t: string) => svc.toast(p, t, 'bad'); if (p.realm) return bad('你已身在秘境之中'); if (!alive(p)) return;
   const e = gateNear(w, p); if (!e) return bad('需要靠近秘境裂门'); if (w.time - p.lastHurt < 3) return bad('受击时灵息不稳，无法踏入裂门');
@@ -45,25 +47,26 @@ export function enter(w: World, p: PlayerEnt, c: { realm?: string; tier?: number
   if (!l) {
     const st = e.kind === 'portal' ? e.data : undefined, d = realmOf(st ? st.realm : c.realm), tier = st ? st.tier : c.tier ?? 1; if (!d) return bad('裂门后并无此境'); if (!Number.isInteger(tier) || tier < 1 || tier > 5) return bad('没有这样的阶位');
     if (!st && svc.count(p, REALM.key) < tier) return bad(`需要「${getItem(REALM.key)?.name ?? '秘境符钥'}」×${tier}`);
-    l = { w, gate: e.id, x: e.x, z: e.z, realm: d, tier, pvp: !!c.pvp, free: !!st, until: g.save.played + REALM.gather, tick: 0, members: [{ p, squad }] }; all(g).push(l);
+    l = { w, gate: e.id, x: e.x, z: e.z, realm: d, tier, pvp: !!c.pvp, free: !!st, until: g.save.played + REALM.gather, tick: 0, members: [{ p, squad }], seed: hashStr(`${g.save.seed}:${g.nextId()}:${Math.round(g.save.played * 20)}`) }; all(g).push(l); g.reserve(d, l.seed, tier);
     if (!ready(l)) { for (const o of w.players.values()) if (o !== p && valid(l, o)) svc.toast(o, `${p.name} 正在开启「${d.name}」${roman[tier]}阶${l.pvp ? '【争锋】' : ''}，${REALM.gather} 秒内到裂门前可同行`, 'epic'); w.fx({ f: 'magic', s: 'portal', x: e.x, y: e.y + 1.5, z: e.z, el: 'shadow', n: 2 }); }
   } else { const m = l.members.find(m => m.p === p); if (m) m.squad = squad; else { l.members.push({ p, squad }); for (const o of l.members) if (o.p !== p) svc.toast(o.p, `${p.name} 加入同行`, 'good'); } }
-  if (ready(l)) launch(g, l); else refresh(l);
+  if (ready(l)) { if (formed(g, l)) return launch(g, l); l.until = g.save.played; } refresh(l);
 }
 /** 退出集结；返回是否确实在集结中 */
 export function quitLobby(g: Game, p: PlayerEnt, silent = false): boolean {
-  const l = all(g).find(l => l.members.some(m => m.p === p)); if (!l) return false; l.members = l.members.filter(m => m.p !== p); if (!l.members.length) all(g).splice(all(g).indexOf(l), 1); else refresh(l); if (!silent) { svc.toast(p, '已离开集结', 'info'); const e = l.w.get<Gate>(l.gate); if (e) open(l.w, p, e); } return true;
+  const l = all(g).find(l => l.members.some(m => m.p === p)); if (!l) return false; l.members = l.members.filter(m => m.p !== p); if (!l.members.length) { all(g).splice(all(g).indexOf(l), 1); g.release(l.realm, l.seed, l.tier); } else refresh(l); if (!silent) { svc.toast(p, '已离开集结', 'info'); const e = l.w.get<Gate>(l.gate); if (e) open(l.w, p, e); } return true;
 }
-export function tickLobbies(g: Game) { for (const l of [...all(g)]) { if (g.save.played >= l.until) { launch(g, l); continue; } if (Math.floor(l.until - g.save.played) !== l.tick) { l.tick = Math.floor(l.until - g.save.played); refresh(l); } } }
+export function tickLobbies(g: Game) { for (const l of [...all(g)]) { if (g.save.played >= l.until && formed(g, l)) { launch(g, l); continue; } if (Math.floor(l.until - g.save.played) !== l.tick) { l.tick = Math.floor(l.until - g.save.played); refresh(l); } } }
 
-function launch(g: Game, l: Lobby) {
+function launch(g: Game, l: Lobby) { depart(g, l); g.release(l.realm, l.seed, l.tier); }
+function depart(g: Game, l: Lobby) {
   all(g).splice(all(g).indexOf(l), 1); for (const m of l.members) if (!valid(l, m.p) && m.p.conn) svc.toast(m.p, '你离裂门太远，未能同行', 'bad'); const ms = l.members.filter(m => valid(l, m.p)); if (!ms.length) return;
   if (!l.free) { const payer = ms.find(m => svc.count(m.p, REALM.key) >= l.tier); if (!payer || !svc.take(payer.p, REALM.key, l.tier)) { for (const m of ms) svc.toast(m.p, '符钥不足，裂门未能开启', 'bad'); return; } } else { const e = l.w.get(l.gate); if (e) e.expire = Math.min(e.expire ?? Infinity, l.w.time + 1); }
-  startRealm(g, l.realm, l.tier, l.pvp, ms);
+  startRealm(g, l.realm, l.tier, l.pvp, ms, undefined, l.seed);
 }
-/** 新建实例并送入成员（已完成付费与校验）；muts 可指定词缀（调试/测试） */
-export function startRealm(g: Game, d: RealmDef, tier: number, pvp: boolean, ms: Member[], muts?: readonly string[]): World {
-  const n = g.nextId(), key = `realm:${d.id}:${tier}:${n}`, w = new World(g, key, d, hashStr(`${g.save.seed}:${n}:${Math.round(g.save.played * 20)}`), tier); g.worlds.set(key, w); w.state.realmInit = { pvp, muts }; g.boot(w);
+/** 新建实例并送入成员（已完成付费与校验）；muts 可指定词缀（调试/测试），seed 为集结时已定下的地形种子 */
+export function startRealm(g: Game, d: RealmDef, tier: number, pvp: boolean, ms: Member[], muts?: readonly string[], seed?: number): World {
+  const n = g.nextId(), key = `realm:${d.id}:${tier}:${n}`, w = new World(g, key, d, seed ?? hashStr(`${g.save.seed}:${n}:${Math.round(g.save.played * 20)}`), tier); g.worlds.set(key, w); w.state.realmInit = { pvp, muts }; g.boot(w);
   const s = w.state.realm as RealmState, spawns = w.rng.shuffle(w.terrain.pois.filter(p => p.kind === 'spawn')), slot = new Map<string, number>(); for (const m of ms) { const id = !pvp ? 'P' : m.squad === 'team' ? 'S0' : `S${m.p.id}`; if (!slot.has(id)) { slot.set(id, slot.size); s.squads.set(id, { name: !pvp ? '我方' : m.squad === 'team' ? `${m.p.name} 的小队` : m.p.name, color: hue(slot.size - 1) }); } const at = spawns[slot.get(id)! % Math.max(1, spawns.length)] ?? { x: 0, z: 0 }; admit(w, s, m.p, id, at.x, at.z); }
   const mods = [...s.muts].map(m => getMutator(m)).filter(m => !!m); for (const m of ms) { svc.toast(m.p, `「${d.name}」${roman[tier]}阶${pvp ? '·争锋' : ''}：${mods.map(x => `【${x!.name}】`).join('')}`, 'epic'); omen(w, s, m.p); } imbue(w, s); return w;
 }

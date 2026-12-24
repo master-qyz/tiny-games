@@ -13,7 +13,7 @@ import { svc } from '../src/sim/services';
 import { addPlot, sow } from '../src/sim/systems/home/plots';
 import type { BeastEnt, BldEnt, DropEnt, Ent, NodeEnt, PlayerEnt } from '../src/sim/ents';
 import type { World } from '../src/sim/world';
-import { ACTIVE_SLOTS, ELEMENTS, FAMILIES, type ActiveSlot, type BeastInst, type CompiledSkill, type Element, type Loadout, type Payload, type SkillMod, type SkillOp, type SkillOpKind, type SpeciesDef } from '../src/shared/types';
+import { ACTIVE_SLOTS, ELEMENTS, FAMILIES, type ActiveSlot, type BeastInst, type CompiledSkill, type Element, type Loadout, type Payload, type SkillMod, type SkillOp, type SkillOpKind, type SpeciesDef, type WorkKind } from '../src/shared/types';
 
 // ───────── 样本：每种 op 一份最小技能；每种修饰一条 ─────────
 const pl = (power = 1): Payload => ({ power });
@@ -221,6 +221,17 @@ describe('灵枢柱', () => {
   });
 });
 
+describe('灵枢柱与真实灵纹', () => {
+  /** 各工种在模拟里真正读取的参数（见 sim/systems/home/pillar） */
+  const USED: Partial<Record<WorkKind, (keyof ReturnType<typeof compileFacility>)[]>> = { water: ['radius', 'eff', 'interval', 'parallel', 'dur'], grow: ['radius', 'eff', 'interval', 'parallel', 'dbl'], chop: ['radius', 'eff', 'interval', 'parallel', 'dbl'], mine: ['radius', 'eff', 'interval', 'parallel', 'dbl'], reap: ['radius', 'interval', 'parallel', 'dbl'], haul: ['radius', 'interval', 'parallel'], heat: ['radius', 'eff'], cool: ['radius', 'eff'], craft: ['radius', 'eff'], ranch: ['radius', 'eff'], power: ['radius', 'eff'], light: ['radius', 'eff', 'dur'] };
+  it('每枚灵纹对每个工种都有实际作用，没有一枚白刻', () => {
+    const bad: string[] = []; for (const k of Object.keys(USED) as WorkKind[]) {
+      const sp = SPECIES.find(s => (s.work[k] ?? 0) > 0); if (!sp) continue; const me = inst(sp.id, { mood: 80 }), base = compileFacility(me, k, []);
+      for (const r of SPECIES) { const c = compileFacility(me, k, [r.rune.mods]); if ([...USED[k]!, 'extraWork' as const, 'shield' as const, 'mood' as const].every(f => c[f] === base[f])) bad.push(`${k}×${r.rune.name}`); }
+    } expect(bad).toEqual([]);
+  });
+});
+
 describe('真实灵兽全组合扫描', () => {
   it('羁绊引用的灵兽都在名册内（内容齐备后）', () => { if (SPECIES.length < 52) return; const ids = new Set(SPECIES.map(s => s.id)), used = new Set(RESONANCES.flatMap(r => r.need.species ?? [])); expect([...used].filter(i => !ids.has(i))).toEqual([]); expect([...ids].filter(i => !used.has(i)), '每只灵兽至少有一组羁绊').toEqual([]); const world = new Map(SPECIES.map(s => [s.id, s.world])), b = RESONANCES.filter(r => r.kind === 'bond'); expect(b.filter(r => new Set(r.need.species!.map(s => world.get(s))).size > 1).length).toBeGreaterThan(b.length / 2); });
   it('每个技能 × 每条灵纹', () => {
@@ -261,12 +272,29 @@ describe('接入模拟', () => {
   const foe = (s: ReturnType<typeof stage>, dx: number, dz: number, sp = 'pebblehog') => { const b = svc.spawnBeast(s.w, sp, 30, s.x + dx, s.z + dz)!; b.base.maxHp = 1e6; svc.refreshStats(b); b.hp = b.stats.maxHp; expect(b.hp).toBeGreaterThan(9e5); return b; };
   const crop = () => CROPS.find(c => !c.regrow && !c.mutate?.length && c.grow >= 150)!, combo = (id: string) => RESONANCES.find(r => r.id === id)!.need.species!, ready = () => SPECIES.length >= 52;
 
+  it('生活幻技兑现文案：凿黑曜石、自动结契、泡泡连浇、九尾各司其职', () => {
+    if (!ready()) return; const put = (sp: string, slot: ActiveSlot, lv = 40, rune?: string) => { const s = stage([sp, ...(rune ? [rune] : [])], [slot, 'r1']); s.p.save.beasts.forEach(b => { b.lv = lv; }); svc.recompile(s.p); s.p.sp = 999; return s; };
+    let s = put('magmole', 'weapon', 12); const ob = node(s, 'rock_obsidian', 0, 3); s.p.rot = 0; zap(s, 3, 'weapon'); expect(ob.hp, '钻心凿·十二级凿倒黑曜石').toBeLessThanOrEqual(0);
+    s = put('leafox', 'relic'); const prey = svc.spawnBeast(s.w, 'mossbun', 5, s.x, s.z + 4)!; prey.base.maxHp = 1e6; svc.refreshStats(prey); prey.hp = prey.stats.maxHp * 0.4; const real = svc.tryCapture; let tries = 0; svc.tryCapture = () => { tries++; }; try { zap(s, 6, 'relic'); } finally { svc.tryCapture = real; } expect(tries, '迷叶三叠·自动结契').toBe(1);
+    const c = crop(), bed = (s: ReturnType<typeof stage>) => { const l: ReturnType<typeof plots> = []; for (let z = 3; z <= 11; z++) for (const x of [-2, -1, 0, 1, 2]) { const px = Math.floor(s.x) + x + 0.5, pz = Math.floor(s.z) + z + 0.5, e = addPlot(s.w, px, s.w.terrain.height(px, pz), pz, 'p0'); sow(s.w, e, c.id, 'p0'); e.growth = 0.3; e.water = 0; l.push(e); } return l; };
+    s = put('bubblefin', 'weapon'); let l = bed(s); zap(s, 5, 'weapon'); expect(l.filter(e => e.water > 0.01).length, '咕噜连珠·连弹三跳').toBeGreaterThanOrEqual(12);
+    s = put('ninefox', 'relic'); l = bed(s); zap(s, 7, 'relic'); expect(l.filter(e => e.water > 0.01).length, '九尾同辉·浇水').toBeGreaterThan(3); expect(l.some(e => e.growth > 0.33), '九尾同辉·催熟').toBe(true);
+  });
+  it('灵纹不拖累本职：附带催熟或焰性的灵纹不会让水珠总浇同几株；落雷每一斧都追落', () => {
+    if (!ready()) return; const c = crop(), wet = (rune?: string) => { const s = stage(['dewmoth', ...(rune ? [rune] : [])], ['weapon', 'r1']), l: ReturnType<typeof plots> = []; for (let z = 3; z <= 10; z++) for (const x of [-1, 0, 1]) { const px = Math.floor(s.x) + x + 0.5, pz = Math.floor(s.z) + z + 0.5, e = addPlot(s.w, px, s.w.terrain.height(px, pz), pz, 'p0'); sow(s.w, e, c.id, 'p0'); e.growth = 0.1; e.water = 0; l.push(e); } for (let i = 0; i < 2; i++) { s.p.cds = {}; zap(s, 4, 'weapon'); } return l.filter(e => e.water > 0.3).length; };
+    const base = wet(); expect(base).toBeGreaterThan(5); for (const r of ['starbeetle', 'clockowl', 'magmadon']) expect(wet(r), r).toBeGreaterThanOrEqual(base * 0.85);
+    const chop = (rune?: string) => { const s = stage(['cindercub', ...(rune ? [rune] : [])], ['weapon', 'r1']), t = node(s, 'tree_green', 0, 2.2); t.hp = 9999; zap(s, 4, 'weapon'); return 9999 - t.hp; }; expect(chop('thunderlark')).toBeGreaterThan(chop() * 1.1);
+  });
+  it('一夜春风先复原枯株，再补新苗', () => {
+    if (!ready()) return; const r = RESONANCES.find(x => x.combo?.name === '一夜春风'); if (!r) return; const s = stage(r.need.species!), gone = Array.from({ length: 5 }, (_, i) => node(s, i % 2 ? 'tree_green' : 'herb_spirit', Math.sin(i * 1.26) * 6, Math.cos(i * 1.26) * 6)); for (const n of gone) svc.worldHit(s.w, s.p, n, { chop: 999, reap: 999 }, svc.makeCtx(s.p, 'wood', { key: 'weapon' })); expect(gone.every(n => n.hp <= 0)).toBe(true);
+    zap(s, 1.5); expect(gone.every(n => n.hp > 0)).toBe(true); expect(of<NodeEnt>(s.w, 'node').filter(n => n.temp).length).toBe(3);
+  });
   it('生活合体技兑现文案', () => {
     if (!ready()) return; let s: ReturnType<typeof stage>, c = crop();
     s = stage(combo('wugu')); svc.give(s.p, c.seed, 8); let f = plots(s, 8, c.id, 1); zap(s, 4); expect(has(s, c.out.id), '五谷丰登·收获').toBeGreaterThan(7); expect(f.filter(e => e.crop === c.id && e.growth < 1).length, '五谷丰登·补种').toBe(8);
     s = stage(combo('luhuo')); const ore = [[5, 0], [7, 2], [-6, 3], [0, 9], [-3, -8], [9, -5]].map(([a, b]) => node(s, 'ore_iron', a, b)); zap(s, 4); expect(ore.filter(o => o.hp <= 0).length, '炉火纯青·采尽').toBeGreaterThanOrEqual(5); expect(has(s, 'ironbar'), '炉火纯青·出锭').toBeGreaterThan(has(s, 'ironore'));
     s = stage(combo('queqiao')); zap(s, 2); const br = of(s.w, 'platform'); expect(br.length, '鹊桥').toBeGreaterThanOrEqual(12); expect(Math.max(...br.map(b => Math.hypot(b.x - s.p.x, b.z - s.p.z)))).toBeGreaterThan(35);
-    s = stage(combo('yunteng')); f = plots(s, 4, c.id); const real = svc.setWeather, sky: string[] = []; svc.setWeather = (w, id, dur) => { sky.push(`${id} ${dur}`); real?.(w, id, dur); }; zap(s, 3); svc.setWeather = real; expect(sky).toEqual(['rain 120']); expect(Math.min(...f.map(e => e.water))).toBeGreaterThan(0.8);
+    s = stage(combo('yunteng')); f = plots(s, 4, c.id); const real = svc.setWeather, sky: string[] = []; svc.setWeather = (w, id, dur) => { sky.push(`${id} ${dur}`); real?.(w, id, dur); }; zap(s, 3); svc.setWeather = real; expect(sky, '甘霖普降·灵雨').toEqual(['spiritrain 120']); expect(Math.min(...f.map(e => e.water))).toBeGreaterThan(0.8);
     s = stage(combo('hepu')); svc.spawnDrop(s.w, s.x + 30, s.w.ground(s.x + 30, s.z), s.z, { id: 'stone', n: 5 }); zap(s, 5); expect(has(s, 'stone'), '珠还').toBe(5); expect(svc.hasStatus(s.p, 'lucky')).toBe(true);
     s = stage(combo('muniu')); svc.spawnDrop(s.w, s.x - 34, s.w.ground(s.x - 34, s.z), s.z, { id: 'wood', n: 3 }); zap(s, 6); expect(has(s, 'wood'), '木牛流马').toBe(3);
     s = stage(combo('longmen')); const fish = [[6, 3], [-8, 4], [3, -9], [12, 6]].map(([a, b]) => node(s, 'fish_silver', a, b)); zap(s, 4); expect(fish.every(n => n.hp <= 0), '鱼跃龙门').toBe(true); expect(s.p.save.bag.some(b => b) || of(s.w, 'drop').length > 0).toBe(true);

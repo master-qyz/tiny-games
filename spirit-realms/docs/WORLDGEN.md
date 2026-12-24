@@ -1,7 +1,7 @@
 # 世界生成与布置说明（sim / client / 内容作者共用）
 
 ## 1. 地形接口
-`createTerrain(def, seed, tier?)` → `Terrain`（shared/terrain.ts）。纯函数、确定性；同 `def+seed+tier` 在服务器与浏览器结果一致。
+`createTerrain(def, seed, tier?)` → `Terrain`（shared/terrain.ts）。纯函数、确定性；同 `def+seed+tier` 在服务器与浏览器结果一致。整份要数百毫秒：`stepTerrain(def, seed, tier, ms)` 可分帧推进同一份生成（重活写成生成器，`yield` 不改变结果），联机服务器据此在后台预生成，见 `Game.warm`。
 - `height(x,z)`：1m 高度网格双线性插值（O(1)，约 20ns）。虚空处返回 `< void`。
 - `slope(x,z)`：坡度正切值，截断到 1（1≈45°）。**建议可攀爬上限：高度差/水平距离 ≤ 1.1**，更陡视为崖壁，角色控制器应阻止上行。
 - `biome(x,z)`：`grass forest sand rock snow path water void lava swamp metal crystal`。地表染色建议＝biome + 高度 + 坡度(>0.7 用 cliff 色)。

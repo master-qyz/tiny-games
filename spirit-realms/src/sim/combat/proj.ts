@@ -1,5 +1,5 @@
 /** 投射物：扇形/环形/连射/天降；追踪、穿透、弹射、回旋、滚雪球、拖尾；考虑高度、地形与墙体 */
-import type { ProjOp } from '../../shared/types';
+import type { ProjOp, WorldFx } from '../../shared/types';
 import { angDiff, clamp, TAU } from '../../shared/math';
 import type { CastCtx, Ent, Unit } from '../ents';
 import { isUnit } from '../ents';
@@ -7,7 +7,7 @@ import type { World } from '../world';
 import { cs, here, hyp, later, MAX_PROJ, type Proj } from './state';
 import { baseY, elOf, harms, helps, isAlly, isFoe, landAt, mid, nearestFoe, rayCol, segUnit, type Pt } from './geom';
 import { area, castOps, emit, lifeOnHit, muzzle, nest, pointOf, r2, self, strike } from './ops';
-import { groundFx, isLife, lifeArea, lifeFx, lifeHit, nearestLife } from './life';
+import { groundFx, isLife, lifeArea, lifeFx, lifeHit, nearestLife, wants } from './life';
 import { sweepZones } from './react';
 import { trailZone } from './area';
 
@@ -113,10 +113,11 @@ function step(w: World, p: Proj, dt: number): boolean {
   if (p.rain) return true;
   if (p.op.trail && p.trav >= p.trailAt && p.trails < 12) { p.trailAt = p.trav + Math.max(1.6, p.op.trail.radius * 1.6); p.trails++; trailZone(w, c, p.op.trail, p.ctx, { x: p.x, y: Math.max(landing(w, p), by - 1.2), z: p.z }, p.op.shape, p.op.element); }
   // 命中
+  const mine = p.life === 1 && !p.back ? w.get(p.tgt) : undefined, bed = mine?.kind === 'plot' && !mine.dead ? mine.id : undefined;      // 已认领地块的弹体不会半路浇在别的苗上
   const cand: { e: Ent; t: number }[] = [], heals = helps(p.op.payload), bad = harms(p.op.payload) || (p.op.payload.gauge ?? 1) > 0 || !!p.op.onHit;
   w.each((ax + bx) / 2, (az + bz) / 2, hyp(bx - ax, bz - az) / 2 + r + 1.6, e => {
     if (p.hits.has(e.id) || (e.id === p.skip && p.age < 0.25)) return;
-    if (isUnit(e)) { if (!((bad && isFoe(c, foeCtx, e)) || (heals && e !== c && isAlly(c, foeCtx, e)))) return; } else if (!fx || !isLife(e) || (p.life <= 0 && !solid(e)) || (e.kind === 'node' && e.hp <= 0)) return;
+    if (isUnit(e)) { if (!((bad && isFoe(c, foeCtx, e)) || (heals && e !== c && isAlly(c, foeCtx, e)))) return; } else if (!fx || !isLife(e) || (bed !== undefined && e.kind === 'plot' && e.id !== bed) || (p.life <= 0 && !solid(e)) || (e.kind === 'node' && e.hp <= 0)) return;
     const t = segUnit(ax, ay, az, bx, by, bz, e, isUnit(e) ? r : r + (solid(e) ? 0.35 : 0.5)); if (t >= 0) cand.push({ e, t });
   });
   if (cand.length) {
@@ -124,9 +125,20 @@ function step(w: World, p: Proj, dt: number): boolean {
     for (const { e, t } of cand) {
       p.hits.add(e.id); const q = pctx(p), hx = ax + (bx - ax) * t, hy = ay + (by - ay) * t, hz = az + (bz - az) * t;
       if (isUnit(e)) { const foe = strike(w, c, e, p.op.payload, q, p.op.onHit); if (!foe && (harms(p.op.payload) || p.op.onHit)) continue; if ((p.op.payload.gauge ?? 1) > 0) sweepZones(w, c, hx, e.y, hz, r, p.el, q); }
-      else { const ok = lifeHit(w, c, e, fx!, q, p.el); if (ok) { groundFx(w, c, e.x, e.z, 0.8, fx!, q, p.el); lifeOnHit(w, c, [e], q, p.op.onHit); } if (!solid(e)) { if (ok && e.kind !== 'drop') p.life--; continue; } }
+      else {
+        const keen = !solid(e) && e.kind !== 'drop' && wants(e, fx!), ok = lifeHit(w, c, e, fx!, q, p.el); if (ok) { groundFx(w, c, e.x, e.z, 0.8, fx!, q, p.el); lifeOnHit(w, c, [e], q, p.op.onHit); }
+        if (!solid(e)) {
+          if (!ok || e.kind === 'drop') continue; p.life--;
+          // 太平时节：落在田里、草丛上的弹体用尽穿透后继续弹向下一处活计；带落点效果的就地绽开，而不是掠过整片田地飞到远处
+          if (keen && p.life <= 0 && !p.g && !p.back && !p.op.boomerang && !w.unit(p.tgt) && !nearestFoe(w, c, foeCtx, hx, hy, hz, 14)) {
+            if (p.bounce > 0) { p.bounce--; const nxt = nextJob(w, p, hx, hz, 9, fx!); if (nxt) { p.life = 1; ricochet(w, p, nxt, hx, hy, hz); return true; } }
+            if (p.op.onEnd) { p.x = hx; p.y = hy; p.z = hz; finish(w, p, true); return false; }
+          }
+          continue;
+        }
+      }
       if (p.pierce > 0) { p.pierce--; continue; }
-      if (p.bounce > 0 && !p.g) { const nxt = nearestFoe(w, c, foeCtx, hx, hy, hz, 11, p.hits) ?? (fx ? nearestLife(w, hx, hz, 9, fx, p.hits) : undefined); p.bounce--; if (nxt) { const dx = nxt.x - hx, dy = (isUnit(nxt) ? mid(nxt) : nxt.y + 0.5) - hy, dz = nxt.z - hz, d = hyp(dx, dy, dz) || 1; p.x = hx; p.y = hy; p.z = hz; p.vx = dx / d * p.speed; p.vy = dy / d * p.speed; p.vz = dz / d * p.speed; p.left = Math.max(p.left, d + 1); refx(w, p); return true; } }
+      if (p.bounce > 0 && !p.g) { const nxt = nearestFoe(w, c, foeCtx, hx, hy, hz, 11, p.hits) ?? (fx ? nearestLife(w, hx, hz, 9, fx, p.hits) : undefined); p.bounce--; if (nxt) { ricochet(w, p, nxt, hx, hy, hz); return true; } }
       if (p.op.boomerang && !p.back) { p.x = hx; p.y = hy; p.z = hz; return turnBack(w, p); }
       p.x = hx; p.y = hy; p.z = hz; finish(w, p, true); return false;
     }
@@ -136,6 +148,19 @@ function step(w: World, p: Proj, dt: number): boolean {
   if (end || (p.left <= 0.001 && !p.g && !p.back) || (p.g && (p.trav > p.op.dist * 3 || p.y < -200))) { if (p.op.boomerang && !p.back) return turnBack(w, p); finish(w, p, false); return false; }
   return true;
 }
+/** 弹射：自命中点折向下一个目标 */
+function ricochet(w: World, p: Proj, nxt: Ent, x: number, y: number, z: number) {
+  const dx = nxt.x - x, dy = (isUnit(nxt) ? mid(nxt) : nxt.y + 0.5) - y, dz = nxt.z - z, d = hyp(dx, dy, dz) || 1; p.x = x; p.y = y; p.z = z; p.vx = dx / d * p.speed; p.vy = dy / d * p.speed; p.vz = dz / d * p.speed; p.left = Math.max(p.left, d + 1); if (!isUnit(nxt)) { p.tgt = nxt.id; claim(p, nxt.id); } refx(w, p);
+}
+/** 同一次施放的追踪/弹射弹体各认领不同的地块，免得十颗水珠全浇在同一株上 */
+const claims = new WeakMap<CastCtx, Set<number>>();
+const claim = (p: Proj, id: number) => { const s = claims.get(p.ctx); if (s) s.add(id); else claims.set(p.ctx, new Set([id])); };
+const seenBy = (p: Proj): Set<number> => new Set([...p.hits, ...(claims.get(p.ctx) ?? [])]);
+/** 弹体的下一处活计：先做本职，灌注灵纹带来的副业（如焰纹的劈柴）只在本职无事可做时才接 */
+function nextJob(w: World, p: Proj, x: number, z: number, r: number, fx: WorldFx): Ent | undefined {
+  const seen = seenBy(p), pl = p.op.payload, own = pl.infuse ? lifeFx(p.caster, { ...pl, infuse: undefined }, p.ctx, p.el) : null;
+  return (own ? nearestLife(w, x, z, r, own, seen) : undefined) ?? nearestLife(w, x, z, r, fx, seen) ?? nearestLife(w, x, z, r, fx, p.hits);
+}
 const solid = (e: Ent) => (e.kind === 'node' && e.def.kind !== 'herb' && e.def.kind !== 'fish' && e.def.radius > 0) || e.kind === 'chest' || (e.kind === 'bld' && e.def.solid);
 /** 弹体改变方向后重播一次特效（同 id 覆盖） */
 const refx = (w: World, p: Proj, hold?: number) => emit(w, p.caster, p.op, p.el, p, Math.atan2(p.vx, p.vz), { vx: r2(p.vx), vy: r2(p.vy), vz: r2(p.vz), speed: r2(p.speed), dist: r2(p.left), radius: r2(p.r * scale(p)), gravity: p.g || undefined, homing: p.turn ? r2(p.turn) : undefined, target: p.tgt, boomerang: p.op.boomerang, back: p.back || undefined, grow: p.op.grow, redir: true, hold }, p.id);
@@ -144,8 +169,8 @@ function turnBack(w: World, p: Proj): boolean {
 }
 function steer(w: World, p: Proj, dt: number) {
   if (w.time >= p.retarget) {
-    p.retarget = w.time + 0.2; const t = w.unit(p.tgt); if (!t || t.hp <= 0 || p.hits.has(t.id)) { p.tgt = nearestFoe(w, p.caster, p.ctx, p.x + p.vx * 0.15, p.y, p.z + p.vz * 0.15, 13, p.hits)?.id; }
-    if (p.tgt === undefined && p.life > 0) { const fx = lifeFx(p.caster, p.op.payload, p.ctx, p.el); if (fx) p.tgt = nearestLife(w, p.x, p.z, 10, fx, p.hits)?.id; }
+    p.retarget = w.time + 0.2; const t = w.unit(p.tgt), job = t ? undefined : w.get(p.tgt); if (!t || t.hp <= 0 || p.hits.has(t.id)) { p.tgt = nearestFoe(w, p.caster, p.ctx, p.x + p.vx * 0.15, p.y, p.z + p.vz * 0.15, 13, p.hits)?.id; }
+    if (p.tgt === undefined && p.life > 0) { const fx = lifeFx(p.caster, p.op.payload, p.ctx, p.el), e = !fx ? undefined : job && !job.dead && !p.hits.has(job.id) && wants(job, fx) ? job : nextJob(w, p, p.x, p.z, 10, fx); p.tgt = e?.id; if (e?.kind === 'plot') claim(p, e.id); }
   }
   const t = w.get(p.tgt); if (!t || t.dead) return; const ty = isUnit(t) ? mid(t) : t.y + 0.5, dx = t.x - p.x, dz = t.z - p.z, d = hyp(dx, dz); if (d < 0.05) return;
   const a = Math.atan2(p.vx, p.vz), want = Math.atan2(dx, dz), da = angDiff(a, want), max = p.turn * dt * (1 + Math.min(1, p.age)), na = a + clamp(da, -max, max), pitch = clamp((ty - p.y) / Math.max(d, 1), -1.2, 1.2), h = p.speed / hyp(1, pitch); if (Math.abs(da) > 1.2 && p.left < 6) p.left += p.speed * dt * 0.5;

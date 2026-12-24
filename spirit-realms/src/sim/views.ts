@@ -14,7 +14,7 @@ const ratio = (hp: number, max: number) => hp > 0 ? Math.max(0.01, Math.round(hp
 export function viewOf(e: Ent): EntView {
   switch (e.kind) {
     case 'player': {
-      const bs = e.save.beasts, lo = e.save.presets[e.save.preset] ?? {}, sp = (s: keyof typeof lo) => bs.find(b => b.uid === lo[s])?.sp, shiny = (['weapon', 'armor', 'wing', 'relic'] as const).filter(s => bs.find(b => b.uid === lo[s])?.shiny).map(s => s[0]).join('');
+      const bs = e.save.beasts, lo = e.save.presets[e.save.preset] ?? {}, sp = (s: keyof typeof lo) => bs.find(b => b.uid === lo[s])?.sp, shiny = (['weapon', 'armor', 'wing', 'relic'] as const).filter(s => bs.find(b => b.uid === lo[s])?.shiny).map(s => s === 'wing' ? 'y' : s[0]).join('');   // 异色标记：w 兵 a 甲 y 翼 r 器
       return { ...unitBase(e), look: e.save.look, gear: { weapon: sp('weapon'), armor: sp('armor'), wing: sp('wing'), relic: sp('relic'), core: sp('core'), shiny: shiny || undefined }, ult: e.ultOn?.sp, downed: e.downed !== undefined || undefined, hold: e.hold };
     }
     case 'beast': return { ...unitBase(e), sp: e.sp, scale: r2(e.scale), owner: e.owner, boss: e.mode === 'boss' || undefined, phase: e.mode === 'boss' ? e.phase : undefined, shiny: e.shiny || undefined, mut: e.mut, data: { mode: e.mode, tame: e.tame || undefined, uid: e.inst?.uid } };

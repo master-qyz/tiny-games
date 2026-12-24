@@ -1,5 +1,5 @@
 /** C 组 · 幽冥界（下）与饕餮腹渊：幽荧菇 / 镜魇 / 界主·九幽烛狐 / 虚空螳 */
-import { ELEMENTS, type FxShape, type SkillOp, type SpeciesDef, type StatusApply, type Element } from '../../types';
+import { ELEMENTS, type FxShape, type Payload, type SkillOp, type SpeciesDef, type StatusApply, type Element } from '../../types';
 import { aw, form, hit, st } from './dsl';
 
 const lanternfungus: SpeciesDef = {
@@ -182,10 +182,13 @@ const mirrorwraith: SpeciesDef = {
   drops: [{ item: 'glass', n: [1, 3], chance: 1 }, { item: 'soulshard', n: [1, 2], chance: 0.6 }, { item: 'crystal', n: [1, 2], chance: 0.4 }],
 };
 
-/** 九曜狐火：每团附不同元素，不写 world 即按各元素默认生活作用结算 */
+/** 九曜狐火落地时各尽其职（九尾同辉）：炉火、水、冰、电、镰、苗、镐、灯、眼 */
+const FOX_WORLD: Record<Element, Payload['world']> = { fire: { heat: 4 }, water: { water: 0.6 }, ice: { chill: 2 }, thunder: { charge: 4 }, wind: { reap: 2, gust: 3 }, wood: { grow: 40 }, rock: { mine: 4 }, shadow: { reveal: 3 }, light: { light: 3, grow: 12 } };
+/** 九曜狐火：每团附不同元素，不写 world 即按各元素默认生活作用结算；tend 时落点另有一圈生活作用 */
 const FOX_STATUS: Record<Element, StatusApply> = { fire: st('burn', 4, 1), water: st('slow', 2), ice: st('slow', 3), thunder: st('shock', 3), wind: st('weaken', 3), wood: st('poison', 4, 1), rock: st('armorBreak', 5, 1), shadow: st('mark', 5), light: st('blind', 1.5) };
-const foxfires = (power: number, o: { delay?: number; gap?: number; homing?: number; speed?: number; shape?: FxShape; gauge?: number } = {}): SkillOp[] => ELEMENTS.map((element, i): SkillOp => ({
+const foxfires = (power: number, o: { delay?: number; gap?: number; homing?: number; speed?: number; shape?: FxShape; gauge?: number; tend?: boolean } = {}): SkillOp[] => ELEMENTS.map((element, i): SkillOp => ({
   op: 'proj', at: 'self', delay: (o.delay ?? 0) + i * (o.gap ?? 0.09), count: 1, speed: o.speed ?? 17, radius: 0.55, dist: 30, homing: o.homing ?? 1, element, shape: o.shape ?? 'flame', payload: hit(power, { element, gauge: o.gauge ?? 0.8, status: [FOX_STATUS[element]] }),
+  ...(o.tend && { onEnd: [{ op: 'nova', radius: 2.4, element, shape: 'flame', payload: hit(0, { element, gauge: 0, world: FOX_WORLD[element] }) }] satisfies SkillOp[] }),
 }));
 
 const ninefox: SpeciesDef = {
@@ -228,7 +231,7 @@ const ninefox: SpeciesDef = {
       skill: {
         name: '九尾同辉', desc: '九尾齐燃，九团狐火绕身飞旋灼烧近敌；三息之后依次离尾，焰水冰雷风木岩影光各化一道追魂流火，九种元素接连砸在敌人身上，引动一连串反应。', life: '一次施放便是九种帮手：烧炉、浇水、结冰、充能、收割、催熟、采矿、显隐、照明，流火落在哪里，哪里就各得其所。',
         element: 'shadow', tags: ['area', 'proj', 'life'], cd: 26, cost: 40, cast: 0.3, anim: 'raise',
-        ops: [{ op: 'orbit', count: 9, radius: 2.9, dur: 3, speed: 5.5, shape: 'flame', payload: hit(0.12, { gauge: 0.15, world: { heat: 0.4, light: 0.4 } }), release: foxfires(0.45, { gauge: 0.6 }) }],
+        ops: [{ op: 'orbit', count: 9, radius: 2.9, dur: 3, speed: 5.5, shape: 'flame', payload: hit(0.12, { gauge: 0.15, world: { heat: 0.4, light: 0.4 } }), release: foxfires(0.45, { gauge: 0.6, tend: true }) }],
       },
       awaken: [aw('狐火贯穿敌人，余势不减', { k: 'pierce', add: 1 }), aw('流火寻人更紧，专挑要害', { k: 'homing', v: 0.6 }, { k: 'crit', rate: 0.12, dmg: 0.25 })],
     }),

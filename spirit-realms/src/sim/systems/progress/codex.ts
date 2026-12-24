@@ -5,13 +5,13 @@ import type { World } from '../../world';
 import type { SMsg } from '../../../shared/protocol';
 import { ACTIVE_SLOTS, type ActiveSlot } from '../../../shared/types';
 import { getReaction, getResonance, getSpecies, getWorld } from '../../../shared/data';
+import { MILESTONES } from '../../../shared/constants';
 import { gameOf, svc } from '../../services';
 import { bump, mark, marked, playerOf } from './priv';
 
 export const SEE_R = 24;
 export const INSIGHT = { see: 1, form: 1, reaction: 3, resonance: 2, bond: 4, world: 6, boss: 12, bossAgain: 2, extract: (tier: number) => 2 + tier * 2 };
-/** 结契种类达到 n 时的一次性奖励 */
-export const MILESTONES: { n: number; insight: number; jade: number }[] = [{ n: 5, insight: 8, jade: 80 }, { n: 10, insight: 12, jade: 200 }, { n: 18, insight: 20, jade: 500 }, { n: 26, insight: 30, jade: 1000 }, { n: 35, insight: 45, jade: 2000 }, { n: 44, insight: 60, jade: 4000 }, { n: 52, insight: 100, jade: 10000 }];
+export { MILESTONES };
 type Discover = Extract<SMsg, { m: 'discover' }>;
 const tell = (p: PlayerEnt, kind: Discover['kind'], id: string, name: string, desc: string, insight: number) => { gameOf(p).send(p, { m: 'discover', kind, id, name, desc }); if (insight) svc.addInsight(p, insight); };
 const entry = (p: PlayerEnt, sp: string) => p.save.codex[sp] ??= { seen: false, caught: 0, forms: [] };

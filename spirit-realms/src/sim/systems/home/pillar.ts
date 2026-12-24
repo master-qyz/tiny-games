@@ -13,6 +13,7 @@ import { bldHooks, home, instOf, magic, ofType, openUi, ownerOf, reach, stash, s
 import { addBoost, boostGrow, harvest, ripe, show } from './plots';
 import { boostOf, type Gen } from './stations';
 import { feedFrom } from '../ranch';
+import { credit } from '../progress/goals';
 
 export const RUNE_R = 8, EXTRA = 0.6;
 const PASSIVE = new Set<WorkKind>(['heat', 'cool', 'light', 'craft', 'ranch', 'power']);
@@ -62,7 +63,10 @@ onInteract('bld:runepillar', (w, p, e: BldEnt) => { if (reach(p, e)) openUi(w, p
 interface Job { w: World; e: BldEnt; b: BeastInst; rt: Rt; spec: FacilitySpec; eff: number; n: number; /** 等效作业轮数（离线推进时 >1） */ times: number; off: boolean }
 const each = <T,>(w: World, e: BldEnt, r: number, f: (x: never, d: number) => T | undefined): T[] => { const o: T[] = []; w.each(e.x, e.z, r, (x, d) => { const v = f(x as never, d); if (v !== undefined) o.push(v); }); return o; };
 const plots = (j: Job, f: (q: Plot) => boolean) => each(j.w, j.e, j.spec.radius, (q: Plot) => q.kind === 'plot' && f(q) ? q : undefined);
-const sinkOf = (j: Job) => (s: ItemStack) => { const n = s.n * (j.spec.dbl > 0 && j.w.rng.chance(j.spec.dbl) ? 2 : 1); if (j.off) stash(j.w, j.e.x, j.e.z, { ...s, n }); else stashOrDrop(j.w, j.e.x + 1, j.e.y + 0.6, j.e.z + 0.6, { ...s, n }); };
+const master = (j: Job) => ownerOf(j.w.game, j.e.core!.owner);
+/** 所得入箱：离线推进时放不下的作废，在线则落在 at 处；入箱的份额记作主人采得 */
+const store = (j: Job, s: ItemStack, at: { x: number; y: number; z: number }) => credit(master(j), 'gather', s.id, j.off ? s.n - stash(j.w, j.e.x, j.e.z, s) : stashOrDrop(j.w, at.x, at.y, at.z, s));
+const sinkOf = (j: Job) => (s: ItemStack) => { const n = s.n * (j.spec.dbl > 0 && j.w.rng.chance(j.spec.dbl) ? 2 : 1); store(j, { ...s, n }, { x: j.e.x + 1, y: j.e.y + 0.6, z: j.e.z + 0.6 }); };
 const element = (b: BeastInst) => getSpecies(b.sp)?.element ?? 'wood';
 const ctxOf = (j: Job, sink?: CastCtx['sink']): CastCtx => svc.makeCtx(null, element(j.b), { key: 'facility', species: j.b.sp, ox: j.e.x, oy: j.e.y + 2, oz: j.e.z, sink }) ?? ({ key: 'facility', element: element(j.b), sink } as CastCtx);
 
@@ -81,8 +85,8 @@ function gather(j: Job, kind: 'chop' | 'mine'): number {
 function haul(j: Job): number {
   const { w, e, spec } = j; let left = j.n * 2 * j.times, done = 0;
   const l = each(w, e, spec.radius, (d: any) => d.kind === 'drop' && !d.dead && !d.magnet && !(d.owner && (d.ownUntil ?? 0) > w.time) ? d : undefined);
-  for (const d of l) { if (left <= 0) break; const n = stash(w, e.x, e.z, d.stack); if (n === d.stack.n) continue; left--; done++; if (n <= 0) d.dead = true; else { d.stack.n = n; w.touch(d); } if (!j.off) magic(w, 'gather', d, 0.3); }
-  for (const t of ['station', 'ranch'] as const) for (const k of ofType(w, t)) { const o = k.data.out as ItemStack[]; if (!o?.length || Math.hypot(k.x - e.x, k.z - e.z) > spec.radius + k.radius) continue; for (let i = o.length - 1; i >= 0 && left > 0; i--) { const n = stash(w, e.x, e.z, o[i]); if (n === o[i].n) continue; left--; done++; if (n <= 0) o.splice(i, 1); else o[i].n = n; } w.touch(k); }
+  for (const d of l) { if (left <= 0) break; const n = stash(w, e.x, e.z, d.stack); if (n === d.stack.n) continue; if (!d.from) credit(master(j), 'gather', d.stack.id, d.stack.n - n); left--; done++; if (n <= 0) d.dead = true; else { d.stack.n = n; w.touch(d); } if (!j.off) magic(w, 'gather', d, 0.3); }
+  for (const t of ['station', 'ranch'] as const) for (const k of ofType(w, t)) { const o = k.data.out as ItemStack[]; if (!o?.length || Math.hypot(k.x - e.x, k.z - e.z) > spec.radius + k.radius) continue; for (let i = o.length - 1; i >= 0 && left > 0; i--) { const n = stash(w, e.x, e.z, o[i]); if (n === o[i].n) continue; credit(master(j), 'gather', o[i].id, o[i].n - n); left--; done++; if (n <= 0) o.splice(i, 1); else o[i].n = n; } w.touch(k); }
   return done;
 }
 /** 技能中最大的弹体半径 */
@@ -121,7 +125,7 @@ function doWork(j: Job, kind: WorkKind): number {
       if (k > 1) { for (const q of l) { boostGrow(q, 6 * eff * k * (w.rng.chance(spec.dbl) ? 2 : 1)); addBoost(w, q, el, 0.1 * Math.min(10, k)); show(w, q); } return l.length; }
       for (const q of l.slice(0, total)) { boostGrow(q, 6 * eff * (w.rng.chance(spec.dbl) ? 2 : 1)); addBoost(w, q, el, 0.1); if (q.quality < 3) q.quality = Math.min(3, q.quality + 0.012 * eff); show(w, q); magic(w, 'plant', q, 0.3); } return Math.min(l.length, total);
     }
-    case 'reap': { const l = plots(j, ripe).slice(0, total); for (const q of l) harvest(w, q, { sink: s => { if (j.off) stash(w, j.e.x, j.e.z, s); else stashOrDrop(w, q.x, q.y + 0.4, q.z, s); }, replant: true, dbl: spec.dbl, quiet: j.off }); return l.length; }
+    case 'reap': { const l = plots(j, ripe).slice(0, total); for (const q of l) { const r = harvest(w, q, { sink: s => store(j, s, { x: q.x, y: q.y + 0.4, z: q.z }), replant: true, dbl: spec.dbl, quiet: j.off }); if (r) credit(master(j), 'harvest', r.crop, r.n); } return l.length; }
     case 'chop': case 'mine': return gather(j, kind);
     case 'haul': return haul(j);
     case 'guard': return guard(j);

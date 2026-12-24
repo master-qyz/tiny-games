@@ -35,11 +35,11 @@ export function gainUlt(w: World, u: Unit | null, n: number) {
 }
 
 /** 触发器：技能自带(ctx.procs) + 灵阵被动 + 增益携带。depth 与 chain 双重限制，绝不无限连锁 */
-export function fireProcs(w: World, u0: Unit | null, ev: ProcEvent, at: Pt, ctx?: CastCtx, tgt?: Unit) {
+export function fireProcs(w: World, u0: Unit | null, ev: ProcEvent, at: Pt, ctx?: CastCtx, tgt?: Unit, stroke = false) {
   if (!u0 || (ctx && ctx.depth >= MAX_DEPTH)) return; const u = master(w, u0); if (u.hp <= 0 || u.dead) return;
   const run = (list: CastCtx['procs'] | undefined, passive: boolean) => {
     if (list) for (const p of list) {
-      if (p.on !== ev || ctx?.chain?.includes(p)) continue;
+      if (p.on !== ev || (stroke && !p.stroke) || ctx?.chain?.includes(p)) continue;
       const icd = uc(u).icd, last = icd.get(p) ?? -99; if (w.time - last < (p.icd ?? (ev === 'hit' || ev === 'crit' ? 0.2 : 0))) continue;
       const ch = (p.chance ?? 1) * (ctx && ctx.depth > 0 ? 0.6 ** ctx.depth : 1); if (ch < 1 && !w.rng.chance(ch)) continue; icd.set(p, w.time);
       const comp = (u as PlayerEnt | RaiderEnt).compiled, b = ctx && !passive ? ctx : makeCtx(u, ctx?.element ?? comp?.basic.element ?? u.element ?? 'wood', { world: ctx?.world, ax: ctx?.ax, ay: ctx?.ay, az: ctx?.az, rot: ctx?.rot, prism: undefined, fac: ctx?.fac, skillId: ctx?.skillId, species: ctx?.species });

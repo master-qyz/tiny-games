@@ -78,7 +78,8 @@ export function gatherFx(u: BeastEnt): WorldFx {
 }
 const useful = (e: Ent, fx: WorldFx): e is NodeEnt | PlotEnt => e.kind === 'node' ? e.hp > 0 && e.def.kind !== 'lock' && e.def.need.some(n => (fx[n] ?? 0) > 0) : e.kind === 'plot' ? !!e.crop && ((e.growth >= 1 && (fx.reap ?? 0) > 0) || (e.water < 0.25 && (fx.water ?? 0) > 0)) : false;
 function findWork(w: World, u: BeastEnt, p: PlayerEnt, fx: WorldFx): Ent | undefined { let o: Ent | undefined, bd = 1e9; w.each(p.x, p.z, 18, e => { if (!useful(e, fx)) return; const d = d2(e, u) + (Math.abs(e.y - u.y) > 4 ? 20 : 0); if (d < bd) { bd = d; o = e; } }); return o; }
-const findDrop = (w: World, u: BeastEnt, p: PlayerEnt, r: number): DropEnt | undefined => { let o: DropEnt | undefined, bd = 1e9; w.each(p.x, p.z, r, e => { if (e.kind !== 'drop' || (e.owner !== undefined && e.owner !== p.pid) || Math.abs(e.y - p.y) > 5) return; const d = d2(e, u); if (d < bd) { bd = d; o = e; } }); return o; };
+/** 可代为拾取的掉落：有人亲手丢下的（转交、舍弃）与正飞向别人的都不去碰 */
+const findDrop = (w: World, u: BeastEnt, p: PlayerEnt, r: number): DropEnt | undefined => { let o: DropEnt | undefined, bd = 1e9; w.each(p.x, p.z, r, e => { if (e.kind !== 'drop' || e.from || e.magnet !== undefined || (e.owner !== undefined && e.owner !== p.pid) || Math.abs(e.y - p.y) > 5) return; const d = d2(e, u); if (d < bd) { bd = d; o = e; } }); return o; };
 
 /** 采集/拾取；返回是否正在忙 */
 function work(w: World, u: BeastEnt, p: PlayerEnt, dt: number, nodes: boolean): boolean {
@@ -92,7 +93,7 @@ function work(w: World, u: BeastEnt, p: PlayerEnt, dt: number, nodes: boolean): 
   const fx = gatherFx(u); if (!useful(e, fx)) { b.job = undefined; return false; }
   if (!goTo(w, u, dt, e.x, e.z, spd, Math.max(1.3, e.radius + u.radius + 0.9))) { if (b.stuck > 4) { b.job = undefined; b.stuck = 0; b.workAt = w.time + 2; } return true; }
   stand(w, u, dt, Math.atan2(e.x - u.x, e.z - u.z), 'work');
-  if (w.time >= (b.hitAt ?? 0)) { b.hitAt = w.time + 1 / (1 + (p.stats.mods.companion ?? 0) * 0.5 + (p.stats.mods.harvest ?? 0) * 0.3); u.anim = 'work'; u.animLock = 0.4; svc.worldHit(w, u, e, fx, svc.makeCtx(u, def(u).element, { key: 'ai', ox: u.x, oy: u.y, oz: u.z, ax: e.x, ay: e.y, az: e.z })); }
+  if (w.time >= (b.hitAt ?? 0)) { b.hitAt = w.time + 1 / (1 + (p.stats.mods.companion ?? 0) * 0.5 + (p.stats.mods.harvest ?? 0) * 0.3 + Math.max(0, u.stats.mods.harvest ?? 0)); u.anim = 'work'; u.animLock = 0.4; svc.worldHit(w, u, e, fx, svc.makeCtx(u, def(u).element, { key: 'ai', ox: u.x, oy: u.y, oz: u.z, ax: e.x, ay: e.y, az: e.z })); }
   return true;
 }
 /** 光环与职责技能 */

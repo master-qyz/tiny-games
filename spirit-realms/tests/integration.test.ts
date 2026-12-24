@@ -57,7 +57,8 @@ describe('机器人玩家：主线前段', () => {
     bot.gather('stone', 14, 'pick1'); bot.gather('crystal', 3, 'pick1'); bot.gather('wood', 14, 'axe1'); bot.walk(home.x, home.z, 5); const pil = bot.build('pillar', home.x, home.z); more(1); bot.walk(pil.x, pil.z, 3); expect(bot.open(bot.ents.get(pil.id)!)?.data).toBeUndefined();
     const keeper = spare()[0]; bot.send({ c: 'station', bld: pil.id, uid: keeper.uid }); bot.wait(0.5); const v = bot.ents.get(pil.id)!; expect(v.core).toBe(keeper.sp); expect(v.data).toMatchObject({ sp: keeper.sp }); expect(bot.open(v)?.data).toMatchObject({ owner: 'p0', uid: keeper.uid }); done('m09');
     // 冶炼
-    bot.gather('wood', 30, 'axe1'); bot.gather('stone', 45, 'pick1'); bot.gather('clay', 8, 'pick1'); bot.send({ c: 'tech', id: 'tech_smelt' }); bot.wait(0.3); expect(bot.self.progress.tech).toContain('tech_smelt'); bot.walk(home.x, home.z, 4); bot.build('furnace', home.x, home.z); bot.gather('copperore', 12, 'pick1'); bot.craft('copperbar', 4, 'furnace'); done('m10');
+    bot.gather('wood', 30, 'axe1'); bot.gather('stone', 45, 'pick1'); bot.walk(home.x, home.z, 5); bot.gather('clay', 8, 'pick1');   // 采木石可能走到地图边缘，先回家再找黏土
+    bot.send({ c: 'tech', id: 'tech_smelt' }); bot.wait(0.3); expect(bot.self.progress.tech).toContain('tech_smelt'); bot.walk(home.x, home.z, 4); bot.build('furnace', home.x, home.z); bot.gather('copperore', 12, 'pick1'); bot.craft('copperbar', 4, 'furnace'); done('m10');
     // 灵阵逐位解锁
     train(3); more(1); expect(bot.equip('wing', spare()[0].uid)).toBe(true); for (let i = 0; i < 3; i++) expect(bot.cast('wing', front())).toBe(true); done('m11');
     train(5); more(1); expect(bot.equip('r1', spare()[0].uid)).toBe(true); done('m12');

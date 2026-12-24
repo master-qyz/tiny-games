@@ -369,7 +369,7 @@ export function forge(src: readonly SkillOp[], element: Element, a: Agg, light =
     const burst = all.filter(p => !TICKING.has(p.o.op) && pick(p.o.payload)).sort((x, y) => val(y) - val(x)).slice(0, 3), tick = all.filter(p => TICKING.has(p.o.op) && pick(p.o.payload)).sort((x, y) => val(y) - val(x))[0];
     const tickRef = tick && child(floorPower(strongest(tick.o)!, 0.12), clamp(0.6 / (tick.o.tick ?? 0.4), 1, 3)), chance = burst.length ? 0.5 : undefined;
     // 命中敌人触发之外，采尽资源/收下作物时也触发一次，让连锁、爆裂、引力同样服务于采集
-    const both = (icd: number, ops: SkillOp[], desc: string, chance?: number) => procs.push({ on: 'hit', icd, ops, desc: `命中时${desc}`, ...(chance && { chance }) }, { on: 'harvest', icd: icd * 0.5, ops: clone(ops), desc: `采尽资源或收割时${desc}` });
+    const both = (icd: number, ops: SkillOp[], desc: string, chance?: number, stroke?: boolean) => procs.push({ on: 'hit', icd, ops, desc: `命中时${desc}`, ...(chance && { chance }) }, { on: 'harvest', icd: stroke ? icd : icd * 0.5, ops: clone(ops), desc: `${stroke ? '采伐命中' : '采尽资源'}或收割时${desc}`, ...(stroke && { stroke }) });
     for (const p of burst) {
       const o = p.o, ref = floorPower(strongest(o)!, 0.35), shape = o.shape ?? SHAPE[element], per = o.op === 'melee' ? 1 / Math.sqrt(o.hits ?? 1) : 1;
       if (a.split) {
@@ -389,7 +389,7 @@ export function forge(src: readonly SkillOp[], element: Element, a: Agg, light =
     const ref = tickRef && !burst.length ? tickRef : burst[0] ? floorPower(strongest(burst[0].o)!, 0.35) : { power: 0.4 };
     if (a.gravity) { for (const p of all) if (p.o.op === 'zone') p.o.pull = (p.o.pull ?? 0) + a.gravity.force * 0.25; both(1.1, [{ op: 'zone', at: 'origin', radius: a.gravity.radius, dur: 0.75, tick: 0.15, pull: a.gravity.force * 0.35, shape: 'portal', payload: { power: 0, gauge: 0, world: { gust: 0.6 } } }], '生出引力漩涡'); }
     // 长效幻技会反复触发：按持续时间拉长间隔，整段约落 4~5 轮
-    if (a.skyfall) both(clamp(Math.max(0, ...all.map(p => lifeOf(p.o))) / 4, 0.9, 2.5), [{ op: 'proj', pattern: 'rain', at: 'origin', count: a.skyfall.count, area: 2.4, speed: 24, radius: 0.9, dist: 14, shape: element === 'thunder' ? 'bolt' : element === 'light' ? 'star' : 'meteor', payload: child(ref, a.skyfall.power) }], `引落 ${a.skyfall.count} 记天降打击`);
+    if (a.skyfall) both(clamp(Math.max(0, ...all.map(p => lifeOf(p.o))) / 4, 0.9, 2.5), [{ op: 'proj', pattern: 'rain', at: 'origin', count: a.skyfall.count, area: 2.4, speed: 24, radius: 0.9, dist: 14, shape: element === 'thunder' ? 'bolt' : element === 'light' ? 'star' : 'meteor', payload: child(ref, a.skyfall.power) }], `引落 ${a.skyfall.count} 记天降打击`, undefined, true);
   }
   // 10 整技复制
   const extras: { ops: SkillOp[]; w: number }[] = [];

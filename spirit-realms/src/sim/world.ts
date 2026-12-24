@@ -5,7 +5,7 @@ import { ANIM_CODES } from '../shared/protocol';
 import { DT, VIEW_STATIC, VIEW_UNIT } from '../shared/constants';
 import { Rng, hashStr } from '../shared/math';
 import { ColliderSet, collidersFor, collidersForSolids, groundAt } from '../shared/physics';
-import { createTerrain, type Terrain } from '../shared/terrain';
+import type { Terrain } from '../shared/terrain';
 import type { Ent, PlayerEnt, Unit } from './ents';
 import { isUnit } from './ents';
 import { viewOf } from './views';
@@ -45,7 +45,7 @@ export class World {
 
   constructor(game: Game, key_: string, def: WorldDef, seed: number, tier = 0) {
     this.game = game; this.key = key_; this.def = def; this.seed = seed; this.tier = tier;
-    this.rng = new Rng(hashStr(key_ + ':' + seed)); this.terrain = createTerrain(def, seed, tier || undefined);
+    this.rng = new Rng(hashStr(key_ + ':' + seed)); this.terrain = game.terrain(def, seed, tier);
     this.cols.add(...collidersForSolids(this.terrain));
   }
   // ───── 实体管理 ─────
@@ -93,7 +93,7 @@ export class World {
   // ───── 主循环 ─────
   tick(dt = DT) {
     this.time += dt; this.tickN++;
-    for (const s of this.game.systems) s.tick?.(this, dt);
+    for (const s of this.game.systems) if (s.tick) this.game.guard(() => s.tick!(this, dt));
     for (const e of [...this.ents.values()]) { if (e.expire !== undefined && this.time >= e.expire && !e.dead) { e.dead = true; e.onExpire?.(); } if (e.dead) this.remove(e); }
     for (const u of this.units.values()) this.reindex(u);
   }

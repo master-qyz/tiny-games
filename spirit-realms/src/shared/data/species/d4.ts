@@ -17,7 +17,7 @@ export const D4: SpeciesDef[] = [
         skill: { name: '三口吃完', desc: '第一口尝鲜，第二口过瘾，第三口张到最大——把 4.5 米内的敌人往嘴里拖着咬下，吸血 30%，生命低于 16% 者直接吞掉。', life: '树、矿、灌木一视同仁：三口下去，大树只剩木桩，矿脉只剩石粉，产物一样不少地吐在你脚边。',
           element: 'rock', tags: ['melee'], cd: 9, cost: 18, anim: 'slash',
           ops: [
-            { op: 'melee', reach: 3.4, angle: 1.4, shape: 'fang', payload: hit(0.55, { leech: 0.12, world: { mine: 2, chop: 2, reap: 1 } }) },
+            { op: 'melee', reach: 3.4, angle: 1.4, shape: 'fang', payload: hit(0.55, { leech: 0.12, world: { mine: 2.5, chop: 2.5, reap: 1 } }) },
             { op: 'melee', delay: 0.35, reach: 3.8, angle: 1.7, shape: 'fang', payload: hit(0.75, { leech: 0.18, world: { mine: 2.5, chop: 2.5, reap: 1 } }) },
             { op: 'melee', delay: 0.85, reach: 4.5, angle: 2.4, shape: 'fang', element: 'shadow', payload: hit(1.8, { leech: 0.3, execute: 0.16, knock: -2, world: { mine: 4, chop: 4, reap: 1, gust: 3 } }) },
           ] },

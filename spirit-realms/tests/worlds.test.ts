@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RealmDef, WorldDef, WorldId } from '../src/shared/types';
 import { CONTAINERS, MUTATORS, NODES, REALMS, WORLDS, getItem, getNode, getSpecies } from '../src/shared/data';
-import { createTerrain } from '../src/shared/terrain';
+import { createTerrain, stepTerrain } from '../src/shared/terrain';
 import type { GateData } from '../src/shared/protocol';
 import { Game } from '../src/sim/game';
 import { svc } from '../src/sim/services';
@@ -45,6 +45,19 @@ describe('世界生成', () => {
       for (let i = 0; i < 4000; i++) { const x = ((i * 37.7) % d.size) - d.size / 2, z = ((i * 91.3) % d.size) - d.size / 2; expect(a.height(x, z)).toBe(b.height(x, z)); expect(a.biome(x, z)).toBe(b.biome(x, z)); if (a.height(x, z) !== c.height(x, z)) diff++; }
       expect(a.pois).toEqual(b.pois); expect(a.solids).toEqual(b.solids); expect(diff).toBeGreaterThan(400);   // 天浮界大半是等高的虚空
     }
+  });
+  it('分步生成：每次只占一小段时间，结果与一次做完相同；做到一半可直接收尾', () => {
+    for (const [d, tier] of [[WORLDS[2], undefined], [REALMS[2], 2]] as [WorldDef | RealmDef, number | undefined][]) {
+      const a = { ...d }, b = { ...d }, c = { ...d }; let n = 1, t = stepTerrain(a, 31, tier, 1); while (!t) { t = stepTerrain(a, 31, tier, 1); n++; } expect(n).toBeGreaterThan(10); const o = createTerrain(b, 31, tier); expect(stepTerrain(c, 31, tier, 0)).toBeNull(); const half = createTerrain(c, 31, tier);
+      for (const q of [o, half]) { expect(q.pois).toEqual(t.pois); expect(q.solids).toEqual(t.solids); for (let i = 0; i < 2000; i++) { const x = ((i * 37.7) % d.size) - d.size / 2, z = ((i * 91.3) % d.size) - d.size / 2; expect(q.height(x, z)).toBe(t.height(x, z)); } }
+    }
+  });
+  it('十个房间同时分步生成各自的地形：谁也不挤掉谁，都能做完', () => {
+    const d = { ...REALMS[0] }, done = new Set<number>(); let k = 0; while (done.size < 10 && k++ < 4000) for (let i = 0; i < 10; i++) if (!done.has(i) && stepTerrain(d, 700 + i, 1, 6)) done.add(i); expect(done.size).toBe(10);
+  }, 60_000);
+  it('联机宿主预生成：已解锁的世界逐个备好，前往时直接取用', () => {
+    const G = boot(1, 3), g = G.game; g.opts.warm = true; expect(g.warm(1)).toBe(false); g.save.worlds.push('sky'); let n = 0; while (g.warm(5) && n++ < 5000); expect(n).toBeGreaterThan(1); const t = (g as unknown as { made: Map<string, unknown> }).made; const [, ready] = [...t][0]; expect(g.world('sky').terrain).toBe(ready); expect(t.size).toBe(0);
+    g.save.players.p9 = { ...g.save.players.p0, pid: 'p9', world: 'nowhere' }; expect(g.warmFor('p9', 1)).toBe(true); expect(g.warmFor('p0', 1)).toBe(true);
   });
   it('height() 足够快', () => { const t = createTerrain(WORLDS[0], 11); let s = 0; const run = () => { const a = performance.now(); for (let i = 0; i < 1e6; i++) s += t.height((i * 0.37) % 500 - 250, (i * 0.73) % 500 - 250); return performance.now() - a; }; run(); expect(Math.min(run(), run(), run())).toBeLessThan(1500); expect(Number.isFinite(s)).toBe(true); });
   it('内容表规模', () => { expect(CONTAINERS.length).toBeGreaterThanOrEqual(8); expect(MUTATORS.length).toBeGreaterThanOrEqual(12); for (const w of WORLDS) { const l = w.nodes.map(n => getNode(n.id)!); expect(l.filter(n => n.kind !== 'lock').length).toBeGreaterThanOrEqual(6); expect(l.filter(n => n.kind === 'lock').length).toBeGreaterThanOrEqual(2); } expect(NODES.every(n => n.need.length && n.hp > 0 && n.respawn > 0)).toBe(true); });

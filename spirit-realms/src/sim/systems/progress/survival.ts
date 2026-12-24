@@ -18,6 +18,9 @@ export function envTemp(w: World, p: PlayerEnt): number {
 /** 计入抗性后的体感温度 */
 export function feelTemp(t: number, heatRes = 0, coldRes = 0) { return t > COMFORT[1] ? Math.max(COMFORT[1], t - Math.max(0, heatRes)) : t < COMFORT[0] ? Math.min(COMFORT[0], t + Math.max(0, coldRes)) : t; }
 
+/** 冷热饥渴的慢性消耗：只扣血，不算「受击」——否则酷暑严寒里星门、归乡符、就寝全被拒绝，人就困死在那一界了 */
+const wear = (w: World, p: PlayerEnt, n: number) => { const t = p.lastHurt; svc.hurt(w, p, n, { silent: true, trueDmg: true }); p.lastHurt = t; };
+
 export function tickSurvival(w: World, p: PlayerEnt, dt: number) {
   if (!alive(p)) return; const s = p.save, v = priv(p), m = p.stats.mods, moving = w.time - lastMoved(w, p) < 0.3;
   // 体力：疾跑/滑翔/游泳消耗（闪避与恢复由战斗引擎处理）
@@ -33,11 +36,11 @@ export function tickSurvival(w: World, p: PlayerEnt, dt: number) {
   if (off > 0) {
     svc.addBuff(w, p, { id: 'temp', name: hot ? '酷热' : '严寒', dur: 2.5, stats: { move: -Math.min(0.3, off * 0.012) } });
     if (every(p, 'tempWarn', 45)) svc.toast(p, hot ? '酷热难当！寻找阴凉、冰/水系幻化或清凉料理' : '寒气侵骨！靠近火源、换上火系幻化或喝点热汤', 'bad');
-    svc.hurt(w, p, p.stats.maxHp * Math.min(0.05, 0.0012 * off), { silent: true, trueDmg: true });
+    wear(w, p, p.stats.maxHp * Math.min(0.05, 0.0012 * off));
   }
   if (s.hunger <= 0) {
     if (every(p, 'hungerWarn', 45)) svc.toast(p, '饥肠辘辘……快吃点东西', 'bad');
-    if (p.hp > p.stats.maxHp * STARVE_FLOOR) svc.hurt(w, p, Math.min(p.stats.maxHp * 0.006, p.hp - p.stats.maxHp * STARVE_FLOOR), { silent: true, trueDmg: true });
+    if (p.hp > p.stats.maxHp * STARVE_FLOOR) wear(w, p, Math.min(p.stats.maxHp * 0.006, p.hp - p.stats.maxHp * STARVE_FLOOR));
   } else if (s.hunger < 20 && every(p, 'hungerWarn', 120)) svc.toast(p, '有些饿了，料理能带来增益', 'info');
   // 熔岩与胃酸
   const b = w.terrain.biome(p.x, p.z); if ((b === 'lava' || (b === 'swamp' && w.def.id === 'maw')) && p.y < w.terrain.height(p.x, p.z) + 0.5) { svc.hurt(w, p, p.stats.maxHp * 0.08 * (1 - Math.min(0.8, Math.max(0, (m.heatRes ?? 0) / 50))), { el: b === 'lava' ? 'fire' : 'wood', trueDmg: true }); if (every(p, 'lava', 8)) svc.toast(p, b === 'lava' ? '脚下是熔岩！' : '胃酸正在腐蚀你！', 'bad'); }

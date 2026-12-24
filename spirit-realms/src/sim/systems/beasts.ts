@@ -47,16 +47,17 @@ function giveBeast(p: PlayerEnt, inst: BeastInst, how: 'capture' | 'befriend' | 
 // ───── 成长 ─────
 /** 灵兽列表体积较大，经验/饱食等琐碎变化合并到每 3 秒发送一次 */
 const stale = new WeakSet<PlayerEnt>(); const soon = (p: PlayerEnt) => stale.add(p);
-export function addBeastXp(p: PlayerEnt, i: BeastInst, xp: number) {
-  const cap = Math.min(MAX_LV, p.save.lv + 3); if (!(xp > 0) || !Number.isFinite(xp)) return; if (i.lv >= cap) { i.xp = Math.min(i.xp, need(i.lv)); return; }
+/** 返回是否升级；later=由调用方统一重编灵阵 */
+export function addBeastXp(p: PlayerEnt, i: BeastInst, xp: number, later = false): boolean {
+  const cap = Math.min(MAX_LV, p.save.lv + 3); if (!(xp > 0) || !Number.isFinite(xp)) return false; if (i.lv >= cap) { i.xp = Math.min(i.xp, need(i.lv)); return false; }
   i.xp += Math.round(xp); let up = false; while (i.lv < cap && i.xp >= need(i.lv)) { i.xp -= need(i.lv); i.lv++; up = true; } if (i.lv >= cap) i.xp = Math.min(i.xp, need(i.lv) - 1);
-  soon(p); if (!up) return; const w = worldOf(p), e = companionsOf(p).find(c => c.inst === i); gameOf(p).dirty(p, 'beasts');
-  if (Object.values(p.save.presets[p.save.preset] ?? {}).includes(i.uid)) svc.recompile(p); if (e) { syncCompanion(p, e); w?.touch(e); w?.fx({ f: 'level', id: e.id, lv: i.lv }, e.x, e.z); }
+  soon(p); if (!up) return false; const w = worldOf(p), e = companionsOf(p).find(c => c.inst === i); gameOf(p).dirty(p, 'beasts');
+  if (!later && Object.values(p.save.presets[p.save.preset] ?? {}).includes(i.uid)) svc.recompile(p); if (e) { syncCompanion(p, e); w?.touch(e); w?.fx({ f: 'level', id: e.id, lv: i.lv }, e.x, e.z); } return true;
 }
 const need = (lv: number) => Math.round(xpToNext(lv) * 0.65);
 const SHARE = (s: LoadoutSlot) => s === 'f1' || s === 'f2' ? 0.8 : s === 'core' ? 0.45 : s[0] === 'r' && s !== 'relic' ? 0.45 : 0.6;
-/** 战斗经验分给当前灵阵全员 */
-export function shareXp(p: PlayerEnt, xp: number) { const lo = p.save.presets[p.save.preset] ?? {}; for (const s in lo) { const i = instOfUid(p, lo[s as LoadoutSlot]); if (i) addBeastXp(p, i, xp * SHARE(s as LoadoutSlot)); } }
+/** 战斗经验分给当前灵阵全员；同阵灵兽常在同一击中一起升级，灵阵只重编一次 */
+export function shareXp(p: PlayerEnt, xp: number) { const lo = p.save.presets[p.save.preset] ?? {}; let up = false; for (const s in lo) { const i = instOfUid(p, lo[s as LoadoutSlot]); if (i && addBeastXp(p, i, xp * SHARE(s as LoadoutSlot), true)) up = true; } if (up) svc.recompile(p); }
 export function addMastery(p: PlayerEnt, i: BeastInst, n: number) {
   if (!(n > 0) || !Number.isFinite(n) || i.mastery >= 9999) return; const r = masteryRank(i.mastery); i.mastery = Math.min(9999, i.mastery + n); soon(p); const q = masteryRank(i.mastery); if (q === r) return;
   svc.recompile(p); svc.toast(p, `${label(i)} 幻化熟练提升至 ${q} 阶，形态技能觉醒！`, 'epic'); const w = worldOf(p), s = LOAD(p, i.uid); if (w && s) w.fx({ f: 'morph', src: p.id, slot: s, sp: i.sp }, p.x, p.z);
@@ -112,7 +113,7 @@ export const beastsSystem: System = {
         case 'release': {
           if (stationed(i)) { svc.toast(p, '它正在驻守，先将它召回', 'bad'); return; } if (p.realm) return; if (p.save.beasts.length <= 1) { svc.toast(p, '至少要留下一位伙伴', 'bad'); return; }
           const before = { ...(p.save.presets[p.save.preset] ?? {}) }, was = pull(p, i, false); p.save.beasts.splice(p.save.beasts.indexOf(i), 1); if (was) commit(p, worldOf(p), before, false);
-          svc.addJade(p, 4 * d.rarity + i.lv * 2); for (const q of d.drops.slice(0, 2)) if (getItem(q.item)) svc.give(p, q.item, q.n[1]); svc.toast(p, `${label(i)} 回头望了你一眼，奔回了山野`, 'info'); break;
+          svc.addJade(p, 4 * d.rarity + i.lv * 2); for (const q of d.drops.slice(0, 2)) if (getItem(q.item)) svc.giveOrDrop(p, q.item, q.n[1]); svc.toast(p, `${label(i)} 回头望了你一眼，奔回了山野`, 'info'); break;
         }
         case 'feed': feedBeast(p, i, arg); return;
         case 'pet': petBeast(p, i, companionsOf(p).find(x => x.inst === i)); return;

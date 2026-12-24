@@ -181,7 +181,7 @@ export interface TrapOp extends OpBase { op: 'trap'; count: number; spread?: num
 /** 可站立平台（冰面/云朵/藤桥/光桥）。count>1 时沿瞄准方向铺成桥 */
 export interface PlatformOp extends OpBase { op: 'platform'; kind: 'ice' | 'cloud' | 'vine' | 'light' | 'rock'; radius: number; dur: number; count?: number; up?: number }
 /** 需要专门代码的特殊效果，见 SpecialId */
-export interface SpecialOp extends OpBase { op: 'special'; id: SpecialId; radius?: number; dur?: number; power?: number; count?: number; ops?: SkillOp[]; arg?: string }
+export interface SpecialOp extends OpBase { op: 'special'; id: SpecialId; radius?: number; dur?: number; power?: number; count?: number; ops?: SkillOp[]; arg?: string; regrow?: boolean }
 export type SkillOp = MeleeOp | ProjOp | BeamOp | NovaOp | ZoneOp | WallOp | DashOp | BlinkOp | LaunchOp | BuffOp | SummonOp | OrbitOp | ChainOp | TrapOp | PlatformOp | SpecialOp;
 export type SkillOpKind = SkillOp['op'];
 
@@ -206,7 +206,7 @@ export type SpecialId =
   | 'scan'        // 洞察：显示 radius 内宝箱/稀有灵兽/矿脉 dur 秒
   | 'sow'         // 播种：把背包中的种子自动种到 radius 内已开垦空地
   | 'revive'      // 救起 radius 内倒地队友，回复 power 比例生命
-  | 'sprout'      // 在作用点长出 count 个临时资源点(arg=资源点 id)
+  | 'sprout'      // 在作用点长出 count 个临时资源点(arg=资源点 id)；regrow=true 时先让范围内采尽的草木复生，名额有余才另长新的
   | 'weather'     // 改变天气(arg=天气 id) dur 秒
   | 'capture'     // 对 radius 内虚弱野兽自动结契一次（成功率 +power）
   | 'coinrain'    // 掷出灵玉：消耗灵玉造成伤害，击杀返还并提升掉落
@@ -217,7 +217,7 @@ export type SpecialId =
 
 /** 触发器：在某事件发生时施放 ops */
 export type ProcEvent = 'cast' | 'hit' | 'crit' | 'kill' | 'hurt' | 'dash' | 'harvest' | 'reaction' | 'basic';
-export interface Proc { on: ProcEvent; chance?: number; icd?: number; ops: SkillOp[]; desc?: string }
+export interface Proc { on: ProcEvent; chance?: number; icd?: number; ops: SkillOp[]; desc?: string; /** 仅 on:'harvest'：幻技每次采伐命中即触发，不必等到采尽 */ stroke?: boolean }
 
 export type SkillTag = 'melee' | 'proj' | 'beam' | 'area' | 'zone' | 'summon' | 'buff' | 'heal' | 'move' | 'trap' | 'control' | 'guard' | 'terrain' | 'life';
 export interface SkillDef {

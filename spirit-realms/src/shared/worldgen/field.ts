@@ -1,4 +1,5 @@
-/** 地形画布：1m 高度网格 + 群系网格 + 平整/道路/构件工具。所有风格共用。 */
+/** 地形画布：1m 高度网格 + 群系网格 + 平整/道路/构件工具。所有风格共用。
+ * 逐行遍历全图的重活写成生成器（yield* 调用），整份地形因此可以摊到多帧完成；yield 处不改变随机数次序与结果 */
 import type { RealmDef, WorldDef } from '../types';
 import type { Biome, Poi, PoiKind, Solid, Terrain } from '../terrain';
 import { Rng, clamp, lerp, smooth } from '../math';
@@ -8,6 +9,8 @@ export const BIOMES: Biome[] = ['grass', 'forest', 'sand', 'rock', 'snow', 'path
 const BI = Object.fromEntries(BIOMES.map((b, i) => [b, i])) as Record<Biome, number>;
 export const VOID_Y = -60;
 const NODE = 4;                                   // 寻路网格步长
+/** 可暂停的步骤 */
+export type Steps = Generator<void, void>;
 export interface Pad { x: number; z: number; r: number; blend: number; y: number }
 /** 桥：寻路可直达、不改动地形的连接 */
 export interface Link { ax: number; az: number; bx: number; bz: number; y: number }
@@ -26,17 +29,17 @@ export class Gen {
   }
   // ───── 网格读写 ─────
   /** 以 step 米采样 f 并双线性放大填充（大尺度噪声用 2m 足够） */
-  fill(f: (x: number, z: number) => number, step = 2) {
+  *fill(f: (x: number, z: number) => number, step = 2): Steps {
     const n = this.n, m = Math.floor((n - 1) / step) + 2, c = new Float32Array(m * m), H = this.half;
-    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) c[j * m + i] = f(i * step - H, j * step - H);
-    for (let j = 0; j < n; j++) { const v = j / step, b = v | 0, fv = v - b; for (let i = 0; i < n; i++) { const u = i / step, a = u | 0, fu = u - a, k = b * m + a; this.h[j * n + i] = lerp(lerp(c[k], c[k + 1], fu), lerp(c[k + m], c[k + m + 1], fu), fv); } }
+    for (let j = 0; j < m; j++) { for (let i = 0; i < m; i++) c[j * m + i] = f(i * step - H, j * step - H); if (j % 4 === 3) yield; }
+    for (let j = 0; j < n; j++) { const v = j / step, b = v | 0, fv = v - b; for (let i = 0; i < n; i++) { const u = i / step, a = u | 0, fu = u - a, k = b * m + a; this.h[j * n + i] = lerp(lerp(c[k], c[k + 1], fu), lerp(c[k + m], c[k + m + 1], fu), fv); } if (j % 64 === 63) yield; }
   }
   /** 遍历圆形范围内的格点 */
   around(x: number, z: number, r: number, fn: (k: number, d: number, px: number, pz: number) => void) {
     const H = this.half, n = this.n, i0 = Math.max(0, Math.ceil(x + H - r)), i1 = Math.min(n - 1, Math.floor(x + H + r)), j0 = Math.max(0, Math.ceil(z + H - r)), j1 = Math.min(n - 1, Math.floor(z + H + r));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const px = i - H, pz = j - H, d = Math.hypot(px - x, pz - z); if (d <= r) fn(j * n + i, d, px, pz); }
   }
-  each(fn: (k: number, x: number, z: number) => void) { const n = this.n, H = this.half; for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) fn(k, i - H, j - H); }
+  *each(fn: (k: number, x: number, z: number) => void): Steps { const n = this.n, H = this.half; for (let j = 0, k = 0; j < n; j++) { for (let i = 0; i < n; i++, k++) fn(k, i - H, j - H); if (j % 8 === 7) yield; } }
   idx(x: number, z: number) { const n = this.n; return clamp(Math.round(z + this.half), 0, n - 1) * n + clamp(Math.round(x + this.half), 0, n - 1); }
   height = (x: number, z: number): number => sample(this.h, this.n, this.half, x, z);
   slope = (x: number, z: number): number => { const n = this.n, h = this.h, i = clamp(Math.round(x + this.half), 1, n - 2), j = clamp(Math.round(z + this.half), 1, n - 2), k = j * n + i; return Math.min(1, Math.hypot(h[k + 1] - h[k - 1], h[k + n] - h[k - n]) / 2); };
@@ -52,7 +55,7 @@ export class Gen {
     for (let k = 0; k < w.length; k++) if (m[k] > 0 && this.h[k] > VOID_Y + 1) this.h[k] = lerp(this.h[k], s[k] / w[k], m[k]);
   }
   // ───── 道路：从 root 出发一次 Dijkstra，得到通往所有目标的路径树并压实为缓坡 ─────
-  roads(root: { x: number; z: number }, targets: { x: number; z: number }[], o: RoadOpts = {}) {
+  *roads(root: { x: number; z: number }, targets: { x: number; z: number }[], o: RoadOpts = {}): Steps {
     const H = this.half, m = Math.floor(this.def.size / NODE) + 1, N = m * m, y = new Float32Array(N), cost = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1);
     const nx = (k: number) => (k % m) * NODE - H, nz = (k: number) => ((k / m) | 0) * NODE - H, at = (x: number, z: number) => clamp(Math.round((z + H) / NODE), 0, m - 1) * m + clamp(Math.round((x + H) / NODE), 0, m - 1);
     const D = o.trail ? this.td : this.rd, Y = new Float32Array(D.length), wet = new Float32Array(N), ford = o.ford ?? -Infinity, lava = o.lava ?? -Infinity, maxG = o.grade ?? 0.42;
@@ -60,8 +63,9 @@ export class Gen {
     const jumps = new Map<number, { to: number; c: number; l: Link }[]>();
     for (const l of this.links) { const a = at(l.ax, l.az), b = at(l.bx, l.bz), c = Math.hypot(l.ax - l.bx, l.az - l.bz) * 0.9; for (const [p, q] of [[a, b], [b, a]]) { const v = jumps.get(p) ?? []; v.push({ to: q, c, l }); jumps.set(p, v); } y[a] = y[b] = l.y; }
     const heap = new Heap(), r0 = at(root.x, root.z), via = new Map<number, Link>(); cost[r0] = 0; heap.push(0, r0);
+    yield; let turn = 0;
     while (heap.size) {
-      const [c, k] = heap.pop(); if (c > cost[k]) continue; const i = k % m, j = (k / m) | 0;
+      if (++turn % 2048 === 0) yield; const [c, k] = heap.pop(); if (c > cost[k]) continue; const i = k % m, j = (k / m) | 0;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         if (!di && !dj) continue; const a = i + di, b = j + dj; if (a < 1 || b < 1 || a >= m - 1 || b >= m - 1) continue; const q = b * m + a; if (y[q] <= VOID_Y + 1) continue;
         const len = NODE * (di && dj ? 1.4142 : 1), g = Math.abs(y[q] - y[k]) / len; if (g > 6) continue;
@@ -87,7 +91,7 @@ export class Gen {
       this.stamp(p, (o.width ?? 3.6) / 2 + (o.blend ?? 6), D, Y); if (!o.trail) this.paths.push(p);
     };
     for (const t of [...targets].sort((a, b) => cost[at(a.x, a.z)] - cost[at(b.x, b.z)])) {
-      let k = at(t.x, t.z); if (!Number.isFinite(cost[k])) continue;
+      yield; let k = at(t.x, t.z); if (!Number.isFinite(cost[k])) continue;
       let line: P[] = [{ x: t.x, z: t.z, y: this.height(t.x, t.z), k: -1 }];
       while (k >= 0) {
         const f = fx.get(k); if (f) { line.push({ x: f[0], z: f[1], y: f[2], k }); break; }
@@ -97,7 +101,7 @@ export class Gen {
       }
       flush(line);
     }
-    this.press((o.width ?? 3.6) / 2, o.blend ?? 6, D, Y);
+    yield; this.press((o.width ?? 3.6) / 2, o.blend ?? 6, D, Y);
   }
   private stamp(p: { x: number; z: number; y: number }[], R: number, D: Float32Array, Y: Float32Array) {
     for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z))); for (let s = i === 1 ? 0 : 1; s <= n; s++) { const t = s / n, y = lerp(a.y, b.y, t); this.around(lerp(a.x, b.x, t), lerp(a.z, b.z, t), R, (k, d) => { if (d < D[k]) { D[k] = d; Y[k] = y; } }); } }
@@ -123,9 +127,9 @@ export class Gen {
     }
     return best;
   }
-  setBiomes(f: (x: number, z: number, h: number, slope: number, k: number) => Biome) {
+  *setBiomes(f: (x: number, z: number, h: number, slope: number, k: number) => Biome): Steps {
     const n = this.n, h = this.h, w = this.def.terrain.water;
-    this.each((k, x, z) => {
+    yield* this.each((k, x, z) => {
       const i = k % n, j = (k / n) | 0, y = h[k];
       if (y <= VOID_Y + 1) { this.b[k] = BI.void; return; }
       if (w !== null && y < w - 0.05) { this.b[k] = BI.water; return; }
@@ -135,7 +139,7 @@ export class Gen {
   }
   /** 定稿 */
   finish(): Terrain {
-    const { n, half, h, b, def } = this, v = def.terrain.void ?? null;
+    const { n, half, h, b, def } = this, v = def.terrain.void ?? null; this.rd = this.td = new Float32Array(0);   // 仅布局期使用；不随地形常驻内存
     for (const p of this.pois) p.y = v === null ? sample(h, n, half, p.x, p.z) : sampleVoid(h, n, half, p.x, p.z, v);
     const height = v === null ? (x: number, z: number) => sample(h, n, half, x, z) : (x: number, z: number) => sampleVoid(h, n, half, x, z, v);
     return { size: def.size, half, water: def.terrain.water, void: v, height, slope: this.slope, biome: (x, z) => BIOMES[b[clamp(Math.round(z + half), 0, n - 1) * n + clamp(Math.round(x + half), 0, n - 1)]], solids: this.solids, pois: this.pois, isles: this.isles, rooms: this.rooms, lavaY: this.lavaY };

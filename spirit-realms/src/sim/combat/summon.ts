@@ -11,7 +11,7 @@ import { cs, GRAV, here, hyp, MAX_PLATFORM, MAX_SUMMON, playerSide } from './sta
 import { disabled, locked } from './status';
 import { around, baseY, elOf, floorAt, helps, isFoe, nearestFoe, segUnit, type Pt } from './geom';
 import { castOps, emit, pointOf, r2, self, strike } from './ops';
-import { nearestLife } from './life';
+import { nearestDrop, nearestLife } from './life';
 import { hitWall } from './proj';
 
 /** ops 的用途分析：always=无需目标也有意义（治疗/增益/领域/召唤），life=可用于采集的作用量 */
@@ -71,7 +71,7 @@ function act(w: World, s: SummonEnt, o: Unit | undefined, dt: number, idx: numbe
   let foe: Unit | undefined, life: Ent | undefined;
   if (s.ops.length && (mob || w.time >= s.next)) {
     const c = mob && o ? o : s, r = mob ? 16 : s.reach; foe = o?.kind === 'player' ? w.unit(o.aim.target) : undefined; if (foe && (!isFoe(s, s.ctx, foe) || hyp(foe.x - c.x, foe.z - c.z) > r + foe.radius)) foe = undefined;
-    foe ??= nearestFoe(w, s, s.ctx, c.x, c.y, c.z, r); if (!foe && pl) life = nearestLife(w, c.x, c.z, mob ? 11 : s.reach, use.life);
+    foe ??= nearestFoe(w, s, s.ctx, c.x, c.y, c.z, r); if (!foe && pl) life = nearestLife(w, c.x, c.z, mob ? 11 : s.reach, use.life) ?? (mob && o && use.life.gust ? nearestDrop(w, c.x, c.z, 11, 2.6) : undefined);      // 没活可干时去叼散落的掉落物
   }
   const tgt = foe ?? life;
   if (s.form === 'spirit' && o) { const a = w.time * 1.1 + idx * 2.1, x = o.x + Math.sin(a) * 1.7, z = o.z + Math.cos(a) * 1.7, k = Math.min(1, dt * 6); if (!stun) { s.x += (x - s.x) * k; s.z += (z - s.z) * k; s.y += (o.y + 0.9 - s.y) * k; s.rot = tgt ? Math.atan2(tgt.x - s.x, tgt.z - s.z) : a + Math.PI / 2; if (s.animLock <= 0) s.anim = 'fly'; } }

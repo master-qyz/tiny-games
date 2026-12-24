@@ -4,7 +4,7 @@ import type { Terrain } from '../terrain';
 import { getContainer } from '../data';
 import { TAU, clamp, lerp, smooth } from '../math';
 import { fbm, vnoise } from './noise';
-import { Gen } from './field';
+import { Gen, type Steps } from './field';
 
 /** 房间图：slots=可放容器的位置（bias 越高越隐蔽/越适合好箱子） */
 interface Room { x: number; z: number; hx: number; hz: number; y: number; r: number; kind: string; deg: number; i: number; slots: [number, number][] }
@@ -37,13 +37,13 @@ function assign(g: Gen, rooms: Room[], def: RealmDef, tier: number) {
 const box = (g: Gen, m: string, x: number, z: number, hx: number, hz: number, h: number, o: { walk?: boolean; decor?: boolean; up?: number } = {}) => { const y = g.height(x, z) + (o.up ?? 0); g.solid(m, x, z, hx, hz, o.up ? y : y - 0.6, y + h, { walk: o.walk ?? false, decor: o.decor }); };
 
 // ───────── 葬剑古墟：7×7 石室网格 ─────────
-function ruins(g: Gen, def: RealmDef, tier: number) {
+function* ruins(g: Gen, def: RealmDef, tier: number): Steps {
   const P = 40, N = 7, rng = g.rng, want = Math.min(N * N - 6, 27 + tier * 3), key = (i: number, j: number) => j * N + i, on = new Map<number, Room>(), o = (N - 1) / 2;
   const mk = (i: number, j: number) => { const lv = Math.round(vnoise(i * 0.7 + 3, j * 0.7, g.seed) * 3 - 0.6) * 2.4, x = (i - o) * P, z = (j - o) * P; on.set(key(i, j), { x, z, hx: 18.5, hz: 18.5, y: Math.max(0, lv), r: 18, kind: 'room', deg: 0, i: key(i, j), slots: [] }); };
   mk(3, 3); while (on.size < want) { const [k] = rng.pick([...on]), i = k % N + rng.pick([-1, 0, 0, 1]), j = ((k / N) | 0) + rng.pick([-1, 0, 0, 1]); if (i < 0 || j < 0 || i >= N || j >= N || on.has(key(i, j)) || (i !== k % N && j !== ((k / N) | 0))) continue; mk(i, j); }
   const rooms = [...on.values()].sort((a, b) => a.i - b.i), edges = connect(g, rooms, (a, b) => Math.abs(Math.hypot(a.x - b.x, a.z - b.z) - P) < 1, 0.42), linked = new Set(edges.flatMap(([a, b]) => [rooms[a].i * 100 + rooms[b].i, rooms[b].i * 100 + rooms[a].i]));
   const Y = (i: number, j: number) => { const r = on.get(key(clamp(i, 0, N - 1), clamp(j, 0, N - 1))); return r && i >= 0 && j >= 0 && i < N && j < N ? r.y : 13; };
-  g.fill((x, z) => { const u = x / P + o, v = z / P + o, i = Math.floor(u), j = Math.floor(v), tx = smooth(0.38, 0.62, u - i), tz = smooth(0.38, 0.62, v - j); let a = Y(i, j), b = Y(i + 1, j), c = Y(i, j + 1), d = Y(i + 1, j + 1);
+  yield* g.fill((x, z) => { const u = x / P + o, v = z / P + o, i = Math.floor(u), j = Math.floor(v), tx = smooth(0.38, 0.62, u - i), tz = smooth(0.38, 0.62, v - j); let a = Y(i, j), b = Y(i + 1, j), c = Y(i, j + 1), d = Y(i + 1, j + 1);
     // 实心格只在墙后隆起，不影响房内地面
     const lo = Math.min(a, b, c, d), solidAt = (q: number, w: number) => q > 12 ? smooth(0.52, 0.6, w) * 13 : 0, wa = (1 - (u - i)) , wb = u - i, wc = 1 - (v - j), wd = v - j; const near = (uu: number, vv: number) => Math.min(uu, vv);
     const rock = Math.max(solidAt(a, near(wa, wc)), solidAt(b, near(wb, wc)), solidAt(c, near(wa, wd)), solidAt(d, near(wb, wd))); if (a > 12) a = NaN; if (b > 12) b = NaN; if (c > 12) c = NaN; if (d > 12) d = NaN;
@@ -71,15 +71,15 @@ function ruins(g: Gen, def: RealmDef, tier: number) {
     else { for (let i = 0; i < 3; i++) box(g, rng.chance(0.5) ? 'pillar_broken' : 'ruin_block', cx + rng.range(-4, 4), cz + rng.range(-4, 4), rng.range(0.5, 1.1), rng.range(0.5, 1.1), rng.range(0.8, 3.4), { walk: true }); r.slots.push([cx + su * 5, cz + sv * 5]); }
   }
   assign(g, rooms, def, tier); const G = g; for (const p of G.pois.filter(p => p.kind === 'spawn')) box(g, 'lantern_post', p.x + 4.4, p.z + 4.4, 0.16, 0.16, 3.2);
-  g.setBiomes((x, z, h, sl) => h > 9 || sl > 0.8 ? 'rock' : Math.min(Math.abs(((x / P + 100.5) % 1) - 0.5), Math.abs(((z / P + 100.5) % 1) - 0.5)) * P < 3.6 ? 'path' : vnoise(x / 9, z / 9, g.seed + 4) > 0.66 ? 'grass' : 'rock');
+  yield; yield* g.setBiomes((x, z, h, sl) => h > 9 || sl > 0.8 ? 'rock' : Math.min(Math.abs(((x / P + 100.5) % 1) - 0.5), Math.abs(((z / P + 100.5) % 1) - 0.5)) * P < 3.6 ? 'path' : vnoise(x / 9, z / 9, g.seed + 4) > 0.66 ? 'grass' : 'rock');
 }
 
 // ───────── 幻海蜃楼：浅镜海上的楼阁与廊桥 ─────────
-function mirage(g: Gen, def: RealmDef, tier: number) {
+function* mirage(g: Gen, def: RealmDef, tier: number): Steps {
   const P = 43, N = 6, rng = g.rng, o = (N - 1) / 2, cells: [number, number][] = []; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (Math.hypot(i - o, j - o) < 3.3) cells.push([i, j]);
   rng.shuffle(cells); const drop = Math.max(2, 9 - tier); const rooms: Room[] = cells.slice(drop).map(([i, j], n) => { const s = rng.range(11, 15.5); return { x: (i - o) * P, z: (j - o) * P, hx: Math.round(s), hz: Math.round(rng.range(11, 15.5)), y: 1.2 + rng.int(0, 3) * 1.1, r: s, kind: 'room', deg: 0, i: n, slots: [] }; });
   const near = (a: Room, b: Room, k: number) => (a.x === b.x || a.z === b.z) && Math.hypot(a.x - b.x, a.z - b.z) < P * k + 1, edges = connect(g, rooms, (a, b) => near(a, b, 2) && !rooms.some(c => c !== a && c !== b && near(a, c, 1) && near(b, c, 1) && Math.hypot(a.x - b.x, a.z - b.z) > P + 1 && (c.x - a.x) * (c.x - b.x) + (c.z - a.z) * (c.z - b.z) < 0), 0.35);
-  g.fill((x, z) => {
+  yield* g.fill((x, z) => {
     let h = -0.3 - 0.12 * vnoise(x / 8, z / 8, g.seed); const out = Math.hypot(x, z) - (g.half - 16 + (fbm(x / 30, z / 30, g.seed, 2) - 0.5) * 16); h -= 5 * smooth(-4, 14, out);
     for (const r of rooms) { const d = Math.min(r.hx - Math.abs(x - r.x), r.hz - Math.abs(z - r.z)); if (d > -1.3) h = Math.max(h, lerp(h, r.y, smooth(-1.3, 0, d))); }
     for (const [ia, ib] of edges) { const a = rooms[ia], b = rooms[ib], ax = a.z === b.z, t = ax ? x : z, off = Math.abs(ax ? z - a.z : x - a.x); if (off > 4) continue; const [p, q] = (ax ? a.x < b.x : a.z < b.z) ? [a, b] : [b, a], t0 = ax ? p.x + p.hx : p.z + p.hz, t1 = ax ? q.x - q.hx : q.z - q.hz; if (t < t0 - 2 || t > t1 + 2) continue; const f = clamp((t - t0) / (t1 - t0), 0, 1), y = lerp(p.y, q.y, smooth(0.08, 0.92, f)) + Math.sin(f * Math.PI) * 0.7; h = Math.max(h, lerp(h, y, 1 - smooth(2.7, 3.7, off))); }
@@ -102,11 +102,11 @@ function mirage(g: Gen, def: RealmDef, tier: number) {
   }
   for (let i = 0; i < 22; i++) { const x = rng.range(-1, 1) * g.half * 0.8, z = rng.range(-1, 1) * g.half * 0.8; if (g.rough(x, z, 4) < 0.6) box(g, rng.chance(0.5) ? 'rockery' : 'pillar_broken', x, z, rng.range(0.7, 1.8), rng.range(0.7, 1.8), rng.range(1.4, 3.4), {}); }
   assign(g, rooms, def, tier);
-  g.setBiomes((x, z, h, sl) => sl > 0.7 ? 'rock' : edges.length && rooms.every(r => Math.abs(x - r.x) > r.hx || Math.abs(z - r.z) > r.hz) ? 'path' : vnoise(x / 8, z / 8, g.seed + 4) > 0.6 ? 'grass' : 'sand');
+  yield; yield* g.setBiomes((x, z, h, sl) => sl > 0.7 ? 'rock' : edges.length && rooms.every(r => Math.abs(x - r.x) > r.hx || Math.abs(z - r.z) > r.hz) ? 'path' : vnoise(x / 8, z / 8, g.seed + 4) > 0.6 ? 'grass' : 'sand');
 }
 
 // ───────── 饕餮腹渊：胃室与肠道 ─────────
-function maw(g: Gen, def: RealmDef, tier: number) {
+function* maw(g: Gen, def: RealmDef, tier: number): Steps {
   const rng = g.rng, rooms: Room[] = [{ x: 0, z: 0, hx: 20, hz: 20, y: 0, r: 21, kind: 'room', deg: 0, i: 0, slots: [] }], lim = g.half - 26, want = 19 + tier * 2;
   for (let t = 0; t < 4000 && rooms.length < want; t++) { const x = rng.range(-lim, lim), z = rng.range(-lim, lim), r = rng.range(9.5, 16); if (Math.hypot(x, z) > g.half - 14 || rooms.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r + 8)) continue; rooms.push({ x, z, hx: r, hz: r, y: 0, r, kind: 'room', deg: 0, i: rooms.length, slots: [] }); }
   const edges = connect(g, rooms, (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 78, 0.075);
@@ -125,7 +125,7 @@ function maw(g: Gen, def: RealmDef, tier: number) {
     for (const { e, h, ax, az, dx, dz } of q.segs) { const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), k = Math.hypot(x - ax - dx * t, z - az - dz * t) - e.w; if (k < 14) add(k, lerp(e.A.y, e.B.y, smooth(0.05, 0.95, (h + t) / 2))); }
     return [d + (fbm(x / 9, z / 9, g.seed + 2, 2) - 0.5) * 3.2, w ? s / w : 2];
   };
-  const n = g.n, D = new Float32Array(n * n); g.each((k, x, z) => { const [d, y] = cave(x, z); D[k] = d; g.h[k] = y + (d > 0 ? smooth(0, 3.4, d) * (8 + 3 * vnoise(x / 6, z / 6, g.seed)) : vnoise(x / 5, z / 5, g.seed + 1) * 0.25); });
+  const n = g.n, D = new Float32Array(n * n); yield* g.each((k, x, z) => { const [d, y] = cave(x, z); D[k] = d; g.h[k] = y + (d > 0 ? smooth(0, 3.4, d) * (8 + 3 * vnoise(x / 6, z / 6, g.seed)) : vnoise(x / 5, z / 5, g.seed + 1) * 0.25); });
   // 胃酸池：部分胃室中心偏侧
   const pools: { x: number; z: number; r: number }[] = []; for (const r of rooms.slice(1)) if (r.r > 12 && rng.chance(0.4)) { const a = rng.next() * TAU; pools.push({ x: r.x + Math.sin(a) * r.r * 0.5, z: r.z + Math.cos(a) * r.r * 0.5, r: rng.range(3, 4.6) }); }
   for (const p of pools) { const y = g.height(p.x, p.z) - 0.35; g.around(p.x, p.z, p.r + 1.5, (k, d) => { g.h[k] = lerp(y, g.h[k], smooth(p.r - 0.4, p.r + 1.5, d)); }); }
@@ -137,9 +137,9 @@ function maw(g: Gen, def: RealmDef, tier: number) {
     for (let i = 0; i < (r.r > 13 ? 5 : 2); i++) { const a = rng.next() * TAU, d = r.r * rng.range(0.4, 0.72), x = r.x + Math.sin(a) * d, z = r.z + Math.cos(a) * d, q = rng.next(), s = rng.range(0.6, 1.4); if (r.slots.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.6) || segs.some(e => (e.A === r || e.B === r) && Math.abs((x - r.x) * (e.mz - r.z) - (z - r.z) * (e.mx - r.x)) / Math.hypot(e.mx - r.x, e.mz - r.z) < 3)) continue; box(g, q < 0.4 ? 'polyp_big' : q < 0.7 ? 'tooth_big' : 'rib', x, z, q < 0.7 ? s : 0.35, q < 0.7 ? s : 0.35, q < 0.4 ? rng.range(1, 2) : rng.range(2.4, 5), { walk: q < 0.4 }); }
   }
   assign(g, rooms, def, tier);
-  g.setBiomes((x, z, h, sl, k) => pools.some(p => Math.hypot(p.x - x, p.z - z) < p.r - 0.1) ? 'swamp' : D[k] > 0.8 || sl > 0.8 ? 'rock' : vnoise(x / 7, z / 7, g.seed + 4) > 0.62 ? 'path' : 'sand');
+  yield; yield* g.setBiomes((x, z, h, sl, k) => pools.some(p => Math.hypot(p.x - x, p.z - z) < p.r - 0.1) ? 'swamp' : D[k] > 0.8 || sl > 0.8 ? 'rock' : vnoise(x / 7, z / 7, g.seed + 4) > 0.62 ? 'path' : 'sand');
 }
-export function buildRealm(def: RealmDef, seed: number, tier: number): Terrain {
-  const g = new Gen(def, seed, tier); ({ ruins, mirage, maw } as Record<string, (g: Gen, d: RealmDef, t: number) => void>)[def.terrain.style]?.(g, def, tier);
+export function* buildRealm(def: RealmDef, seed: number, tier: number): Generator<void, Terrain> {
+  const g = new Gen(def, seed, tier), make = ({ ruins, mirage, maw } as Record<string, (g: Gen, d: RealmDef, t: number) => Steps>)[def.terrain.style]; if (make) yield* make(g, def, tier);
   if (!g.pois.length) g.poi('spawn', 0, 0, 5); return g.finish();
 }

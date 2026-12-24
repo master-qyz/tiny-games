@@ -33,10 +33,13 @@ onWorldHit('bld', (w, _src, e: BldEnt, fx) => {
   if (fx.gust! > 0 && (e.def.power ?? 0) < 0 && e.def.id.includes('wind')) { d._gust = Math.min(180, Math.max(0, d._gust ?? 0) + 30 * Math.min(4, fx.gust!)); ok = true; }
   if (ok) w.touch(e); return ok;
 });
-/** 建筑已不存在的驻守标记复位（世界被清空、存档回滚等） */
+/** 驻守标记以建筑一侧的名单为准：建筑已不存在，或里面并没有它（世界被清空、存档回滚、名单丢失）时复位，免得灵兽永远「驻守中」 */
 function reclaim(w: World, p: PlayerEnt) {
-  const st = w.game.save.worldState, known = new Set<string>(); for (const k in st) if (k.endsWith(':build')) for (const s of st[k] as { data?: { uid?: string } }[]) if (s.data?.uid) known.add(s.data.uid); for (const o of w.game.worlds.values()) for (const e of home(o).all) known.add(e.data.uid);
-  let n = 0; for (const b of p.save.beasts) if (b.at.startsWith('bld:') && !known.has(b.at.slice(4))) { b.at = 'box'; n++; } if (n) w.game.dirty(p, 'beasts');
+  const g = w.game, st = g.save.worldState, held = new Map<string, string>();
+  const note = (d: BldEnt['data'] | undefined) => { if (!d) return; if (d._core?.pid === p.pid) held.set(d._core.uid, d.uid); if (Array.isArray(d._beasts)) for (const s of d._beasts) if (s?.pid === p.pid) held.set(s.uid, d.uid); };
+  for (const o of g.worlds.values()) for (const e of home(o).all) note(e.data);
+  for (const k in st) if (k.endsWith(':build') && !g.worlds.has(k.slice(0, -6))) for (const s of st[k] as { data?: BldEnt['data'] }[]) note(s.data);   // 尚未载入的世界看存档
+  let n = 0; for (const b of p.save.beasts) if (b.at.startsWith('bld:') && held.get(b.uid) !== b.at.slice(4)) { b.at = 'box'; n++; } if (n) g.dirty(p, 'beasts');
 }
 /** 驻守灵兽若已被放生、转赠或改派，立柱随之空出 */
 function audit(w: World) { for (const t of ['pillar', 'runepillar'] as const) for (const e of ofType(w, t)) { const c = e.core; if (c && (c.inst.at !== 'bld:' + e.data.uid || instOf(w.game, c.owner, c.inst.uid) !== c.inst)) eject(w, e); } }

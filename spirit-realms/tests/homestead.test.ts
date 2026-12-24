@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { boot, FakeConn } from './helpers';
-import { BUILDINGS, CROPS, getBuilding, getCrop, getItem, getRecipe, getSpecies, getTech, injectDefs, REACTIONS, RECIPES, SPECIES } from '../src/shared/data';
+import { BUILDINGS, CROPS, getBuilding, getCrop, getItem, getQuest, getRecipe, getSpecies, getTech, injectDefs, REACTIONS, RECIPES, SPECIES } from '../src/shared/data';
 import type { ActiveSlot, BeastInst, BuildFunc, BuildingDef, CropDef, SpeciesDef, WorkKind } from '../src/shared/types';
 import { canPlace, envFromViews, snapBuilding } from '../src/shared/building';
 import { breedBlock, hatchTime, rollChild, SPECIAL_BREEDS } from '../src/shared/breeding';
@@ -13,9 +13,10 @@ import type { BeastEnt, BldEnt, CastCtx, DropEnt, NodeEnt, PlayerEnt } from '../
 import type { World } from '../src/sim/world';
 import { addBld, dependents, envOf } from '../src/sim/systems/home/structure';
 import { envTempAt, fieldAt, home, litAt, ofType, type Plot } from '../src/sim/systems/home/common';
-import { addBoost, addPlot, boostGrow, harvest, MAX_PLOTS, sow, till } from '../src/sim/systems/home/plots';
+import { addBoost, addPlot, boostGrow, growPlot, harvest, MAX_PLOTS, sow, till } from '../src/sim/systems/home/plots';
 import { advanceHome } from '../src/sim/systems/facility';
 import { hurtBld } from '../src/sim/systems/build';
+import { rekeyPlayer } from '../src/sim/repair';
 
 // ───── 测试用最小定义 ─────
 const B = (id: string, size: [number, number, number], snap: BuildingDef['snap'], func: BuildFunc, o: Partial<BuildingDef> = {}): BuildingDef => ({ id, name: '试·' + id, desc: '', cat: 'decor', size, snap, solid: true, cost: [{ id: 'wood', n: 10 }], hp: 100, func, model: id, ...o });
@@ -159,7 +160,18 @@ describe('种田', () => {
     const [e, w, p] = start(), [a] = field(w, 1, 1, 1), f = { ...getItem('seed_tc_a')!, id: 'tf', cat: 'fert', fert: { quality: 9, grow: 10 } } as any, use = itemUses.get('fert')!, aim = { x: a.x, y: 0, z: a.z, rot: 0 } as any; sow(w, a, 'tc_fire'); expect(use(w, p, f, 0, aim)).toBe(true); expect(use(w, p, f, 0, aim)).toBe(false); boostGrow(a, 1e4); expect(harvest(w, a)!.q).toBe(5); expect(a.fert).toBe(false);
     sow(w, a, 'tc_fire'); const q = a.quality; w.time += 5; svc.worldHit(w, p, a, { heat: 1 }, spell(p, 'fire')); expect(a.quality).toBeGreaterThan(q); expect(a.growth).toBeGreaterThan(0.1);
   });
-  it('火冰伤普通作物；工具不积累元素；积累足够则变异', () => {
+  it('暖阳不伤苗也不夺水；寒气保鲜：不伤苗、停蒸发、收割品质更好', () => {
+    const [e, w, p] = start(); day(e, 0.3); const [a, b, c, d] = field(w, 1, 1, 4); for (const q of [a, b, c, d]) { sow(w, q, 'tc_a'); q.growth = 0.5; q.water = 0.8; }
+    svc.worldHit(w, p, a, { heat: 2, light: 1 }, spell(p, 'fire')); expect(a.growth).toBeGreaterThanOrEqual(0.5); expect(a.water).toBeCloseTo(0.8); svc.worldHit(w, p, b, { heat: 2 }, spell(p, 'fire')); expect(b.growth).toBeLessThan(0.5); expect(b.water).toBeLessThan(0.7);
+    svc.worldHit(w, p, c, { chill: 1.5 }, spell(p, 'ice')); expect(c.growth).toBe(0.5); expect(c.cold).toBeGreaterThan(20); const wet = c.water, dry = d.water; e.run(15); expect(c.water).toBeCloseTo(wet, 5); expect(d.water).toBeLessThan(dry - 0.03); expect(c.growth).toBeGreaterThan(0.6);
+    c.growth = d.growth = 1; c.quality = d.quality = 1.7; w.rng.chance = () => false; const qc = harvest(w, c)!.q, qd = harvest(w, d)!.q; expect(qc).toBeGreaterThan(qd); expect(c.cold ?? 0).toBe(0);
+  });
+  it('反应余热不伤苗也不夺水；寒气在离线大步推进时只免去它该免的那一段耗水', () => {
+    const [e, w, p] = start(); day(e, 0.3); const [a, b] = field(w, 1, 1, 2); for (const q of [a, b]) { sow(w, q, 'tc_a'); q.growth = 0.5; q.water = 0.8; }
+    svc.worldHit(w, p, a, { heat: 3, gust: 3, reap: 1 }, spell(p, 'fire', { key: 'reaction', skillId: 'firewhirl' })); expect(a.growth).toBeGreaterThanOrEqual(0.5); expect(a.water).toBeCloseTo(0.8);
+    const env = { night: 0, rain: false, spirit: false, world: 'verdant' }, leak = (step: number) => { b.growth = 0; b.water = 1; b.cold = 10; for (let t = 0; t < 40; t += step) growPlot(b, step, env); return 1 - b.water; }; const fine = leak(1), once = leak(40); expect(fine).toBeGreaterThan(0.05); expect(once).toBeCloseTo(fine, 2); expect(b.cold ?? 0).toBe(0);
+  });
+  it('火伤普通作物；工具不积累元素；积累足够则变异', () => {
     const [e, w, p] = start(), [a, b] = field(w, 1, 1, 2); sow(w, a, 'tc_a'); a.growth = 0.5; svc.worldHit(w, p, a, { heat: 1 }, spell(p, 'fire')); expect(a.growth).toBeLessThan(0.5); expect(a.growth).toBeGreaterThan(0.45);
     sow(w, b, 'tc_mut'); svc.worldHit(w, p, b, { water: 0.1 }, spell(p, 'rock', { skillId: 'tool:can' })); expect(b.boost).toEqual({}); for (let i = 0; i < 4; i++) { w.time += 1; addBoost(w, b, 'fire', 1); } boostGrow(b, 1e4); const r = harvest(w, b, { p })!; expect(r.crop).toBe('tc_gold'); expect(has(p, 'stone')).toBeGreaterThanOrEqual(5);
   });
@@ -216,6 +228,17 @@ describe('灵枢柱', () => {
     const [e, w] = start(), c = put(e, 'tb_chest', -3, 4)!, n = svc.spawnNode(w, 'tree_green', origin[0] + 5, origin[1] + 6) as NodeEnt; expect(n).toBeTruthy(); const [k] = station(e, 'tk_chop', 3, 3); e.run(30); expect(n.hp).toBeLessThan(n.def.hp); expect((c.data._items as any[]).filter(Boolean).length).toBeGreaterThan(0);
     c.data._items = c.data._items.map(() => ({ id: 'stone', n: 999 })); w.remove(n); for (const d of [...w.ents.values()]) if (d.kind === 'drop') w.remove(d); expect(k.core).toBeTruthy(); e.run(60); expect([...w.ents.values()].some(d => d.kind === 'drop' && (d as DropEnt).stack.id === 'wood') || svc.count(e.p, 'wood') > 0).toBe(true);
   });
+  it('驻守灵兽采收入箱记作主人所得；主人自己丢下的不重复计', () => {
+    const [e, w, p] = start(); day(e); const box = put(e, 'tb_chest', -3, 4)!, m = (k: string) => p.save.marks?.[k] ?? 0, l = field(w, 2, 5, 5); for (const q of l) { sow(w, q, 'tc_a'); boostGrow(q, 1e4); } const w0 = m('gather:wood'), h0 = m('harvest:tc_a'); station(e, 'tk_reap', 4, 3); e.run(20); expect(m('harvest:tc_a') - h0).toBeGreaterThanOrEqual(5); expect(m('gather:wood') - w0).toBeGreaterThanOrEqual(10);
+    station(e, 'tk_haul', 3, 3); tp(w, p, origin[0] - 20, origin[1]); const at = [origin[0] + 4, w.terrain.height(origin[0] + 4, origin[1] + 6), origin[1] + 6] as const, f0 = m('gather:fiber'), s0 = m('gather:stone'); svc.spawnDrop(w, ...at, { id: 'fiber', n: 4 }); const d = svc.spawnDrop(w, at[0] + 1.5, at[1], at[2], { id: 'stone', n: 4 }) as unknown as DropEnt; d.from = p.pid; e.run(8); expect(chestOf(box, 'stone')).toBe(4); expect(m('gather:fiber') - f0).toBe(4); expect(m('gather:stone') - s0).toBe(0);
+  });
+  it('离线期间灵枢柱采收：身上有限量建筑目标时照样回得了家、进得了档，所得照记', () => {
+    injectDefs('quest', [{ id: 'tq_off', name: '试', chapter: 'side', desc: '', goals: [{ text: '', g: { t: 'harvest', crop: 'tc_a', n: 999 } }], rewards: {}, tip: '' } as any]);
+    const [e, w, p] = start(); day(e); put(e, 'tb_chest', -3, 4); const l = field(w, 2, 5, 5), ripen = () => { for (const q of l) { q.crop = undefined; sow(w, q, 'tc_a'); boostGrow(q, 1e4); } }; station(e, 'tk_reap', 4, 3); p.save.quests = [{ id: 'm49', prog: getQuest('m49')!.goals.map(() => 0) }, { id: 'tq_off', prog: [0] }];
+    const got = (s: { quests: { id: string; prog: number[] }[] }) => s.quests.find(q => q.id === 'tq_off')!.prog[0], away = () => { const o = e.game.world('ember'); e.game.enter(p, o, 0, 0); ripen(); e.game.save.played += 600; };
+    e.run(1); away(); expect(() => e.game.enter(p, w, ...origin)).not.toThrow(); expect(e.game.worldOf(p)).toBe(w); e.run(1.5); const a = got(p.save); expect(a).toBeGreaterThanOrEqual(5);
+    ripen(); const r = reload(e, 3600); expect(r.conn.of('kick')).toEqual([]); expect(r.game.worldOf(r.p).key).toBe('verdant'); for (let i = 0; i < 30; i++) r.game.tick(); expect(got(r.p.save)).toBeGreaterThan(a);
+  });
   it('搬运收走掉落与工坊成品', () => {
     const [e, w, p] = start(), c = put(e, 'tb_chest', -3, 4)!, f = put(e, 'tb_furnace', 0, 7)!; f.data.out.push({ id: 'stone', n: 3 }); station(e, 'tk_haul', 3, 3); tp(w, p, origin[0] - 20, origin[1]); svc.spawnDrop(w, origin[0] + 4, w.terrain.height(origin[0] + 4, origin[1] + 6), origin[1] + 6, { id: 'fiber', n: 4 }); e.run(8); expect(chestOf(c, 'stone')).toBe(3); expect(chestOf(c, 'fiber')).toBe(4); expect(f.data.out).toEqual([]);
   });
@@ -269,6 +292,17 @@ describe('存档与离线', () => {
     const l = [...home(w).plots]; sow(w, l[1], 'tc_mut'); l[1].growth = 0.4; l[1].water = 0.7; l[1].quality = 2.5; l[1].boost = { fire: 2 }; field(w, -1, -4, 2); e.game.saveNow(); const snap = JSON.parse(JSON.stringify(e.game.save.worldState)), key = w.key;
     const o = reload(e); expect(home(o.w).all.size).toBe(home(w).all.size); const k2 = [...ofType(o.w, 'pillar')][0]; expect(k2.core!.inst).toBe(o.p.save.beasts.find(b => b.uid === i.uid)); expect(k2.data.work).toBe('mine'); expect(k2.core!.inst.at).toBe('bld:' + k2.data.uid); const q = [...home(o.w).plots].find(v => v.crop)!; expect([q.crop, q.growth, q.water, q.quality, q.boost]).toEqual(['tc_mut', 0.4, 0.7, 2.5, { fire: 2 }]); expect(home(o.w).byT.get('nest')!.size).toBe(1);
     o.game.saveNow(); for (const s of ['build', 'farm']) expect(JSON.parse(JSON.stringify(o.game.save.worldState[`${key}:${s}`]))).toEqual(snap[`${key}:${s}`]);
+  });
+  it('换主（单机存档开房）：驻守、牧场、灵蛋、订单、农田、床榻都随角色走', () => {
+    const [e, w, p] = start(), k = put(e, 'tb_pillar', 4, 4)!, i = beast(p, 'tk_chop'), r = put(e, 'tb_ranch', 5, 7)!, j = beast(p, 'tk_grow'), n = put(e, 'tb_nest', -1, 8)!, bed = put(e, 'tb_bed', -3, 5)!; e.cmd({ c: 'station', bld: k.id, uid: i.uid }); tp(w, p, r.x, r.z - 2); e.cmd({ c: 'station', bld: r.id, uid: j.uid });
+    n.data._egg = { inst: svc.newInst('tk_grow', 1), pid: 'p0' }; n.data._left = 0; bed.data._pid = 'p0'; field(w, -1, -4, 2); const f = put(e, 'tb_furnace', -4, 6)!; give(p, 'wood', 6); tp(w, p, f.x + 2, f.z); expect(svc.enqueueCraft(w, p, f.id, 'tr_melt', 3)).toBe(true); e.game.saveNow();
+    const save = JSON.parse(JSON.stringify(e.game.save)); rekeyPlayer(save, 'p0', 'host'); expect(JSON.stringify(save.worldState)).not.toContain('"p0"'); const g = new Game(save, { solo: false }), c = new FakeConn('h'); g.handle(c, { c: 'join', name: 'h', pid: 'host', look: { hue: 0, hair: 0, skin: 0, robe: 0 } });
+    const q = g.players.get('host')!, v = g.worldOf(q), one = (t: 'pillar' | 'ranch' | 'nest') => [...ofType(v, t)][0]; expect(one('pillar').core!.inst).toBe(q.save.beasts.find(b => b.uid === i.uid)); expect(one('ranch').data._beasts[0]).toMatchObject({ uid: j.uid, pid: 'host' }); expect([...home(v).all].filter(b => !b.data.world).map(b => b.owner)).toEqual(Array(5).fill('host'));
+    tp(v, q, one('nest').x, one('nest').z - 2); const m = q.save.beasts.length; g.handle(c, { c: 'hatch', bld: one('nest').id }); expect(q.save.beasts.length).toBe(m + 1);
+  });
+  it('驻守名单丢失的灵兽进入世界时自动回囊，在岗的不受影响', () => {
+    const [e, w, p] = start(), k = put(e, 'tb_pillar', 4, 4)!, i = beast(p, 'tk_chop'), k2 = put(e, 'tb_pillar', 2, 4)!, i2 = beast(p, 'tk_chop'); e.cmd({ c: 'station', bld: k.id, uid: i.uid }); e.cmd({ c: 'station', bld: k2.id, uid: i2.uid }); e.game.saveNow(); const at = i.at;
+    const s = JSON.parse(JSON.stringify(e.game.save)), l = s.worldState[`${w.key}:build`] as any[]; delete l.find(b => b.data.uid === k.data.uid).data._core; const g = new Game(s, { solo: true }); g.handle(new FakeConn('r'), { c: 'join', name: 'x', pid: 'p0', look: { hue: 0, hair: 0, skin: 0, robe: 0 } }); const q = (u: string) => g.players.get('p0')!.save.beasts.find(b => b.uid === u)!.at; expect(at).toBe('bld:' + k.data.uid); expect(q(i.uid)).toBe('box'); expect(q(i2.uid)).toBe('bld:' + k2.data.uid);
   });
   it('离开一小时：作物成熟、工坊完工、牧场产出、灵蛋可孵', () => {
     const [e, w, p] = start(), f = put(e, 'tb_furnace', -4, 6)!; give(p, 'wood', 40); tp(w, p, f.x + 2, f.z); expect(svc.enqueueCraft(w, p, f.id, 'tr_melt', 20)).toBe(true); tp(w, p, origin[0], origin[1] - 1); const r = put(e, 'tb_ranch', 5, 7)!, j = beast(p, 'tk_grow'), n = put(e, 'tb_nest', -1, 8)!, x = beast(p, 'tk_grow', { sex: 0 }), y = beast(p, 'tk_chop', { sex: 1 }); tp(w, p, r.x, r.z - 2); e.cmd({ c: 'station', bld: r.id, uid: j.uid }); expect(j.at).toBe('bld:' + r.data.uid); tp(w, p, n.x, n.z - 2.5); e.cmd({ c: 'breed', bld: n.id, a: x.uid, b: y.uid }); expect(n.data.egg).toBeTruthy(); tp(w, p, origin[0], origin[1] - 1); const [a, b] = field(w, -1, -4, 2); sow(w, a, 'tc_a'); a.water = 1; sow(w, b, 'tc_a'); b.water = 0.1;

@@ -106,7 +106,7 @@ const FN: Record<SpecialId, Fn> = {
     const { w, c } = a; let n = 0; w.each(a.p.x, a.p.z, a.r, e => { if (e.kind !== 'player' || e.hp > 0 || e.downed === undefined || (c && !friendly(c, e))) return; svc.raise(e, clamp(a.pow, 0.05, 1)); n++; });
     if (!n && c) for (const u of a.allies()) heal(w, c, u, a.ctx.spi * 1.5 * a.pow);
   },
-  sprout(a) { const n = clamp(Math.round(a.op.count ?? 1), 1, 12); if (!a.op.arg || !playerSide(a.c, a.ctx)) return; const a0 = a.w.rng.next() * TAU; for (let i = 0; i < n; i++) { const an = a0 + i / n * TAU, q = n === 1 ? 0 : Math.max(1.2, a.r) * (0.6 + 0.4 * (i % 2)), x = a.p.x + Math.sin(an) * q, z = a.p.z + Math.cos(an) * q; if (!a.w.isVoid(x, z)) svc.spawnNode(a.w, a.op.arg, x, z, { temp: Math.max(5, a.dur), scale: 0.7 }); } },
+  sprout(a) { if (!a.op.arg || !playerSide(a.c, a.ctx)) return; let n = clamp(Math.round(a.op.count ?? 1), 1, 12); if (a.op.regrow) n -= svc.regrowNodes(a.w, a.p.x, a.p.z, a.r, n, ['tree', 'bush', 'herb']); const a0 = a.w.rng.next() * TAU; for (let i = 0; i < n; i++) { const an = a0 + i / n * TAU, q = n === 1 ? 0 : Math.max(1.2, a.r) * (0.6 + 0.4 * (i % 2)), x = a.p.x + Math.sin(an) * q, z = a.p.z + Math.cos(an) * q; if (!a.w.isVoid(x, z)) svc.spawnNode(a.w, a.op.arg, x, z, { temp: Math.max(5, a.dur), scale: 0.7 }); } },
   weather(a) { if (a.op.arg && playerSide(a.c, a.ctx)) svc.setWeather(a.w, a.op.arg, Math.max(5, a.dur)); },
   capture(a) {
     const { w } = a, p = player(a.c) ?? player(w.unit((a.c as BeastEnt | null)?.owner) ?? null); if (!p) return; let b: BeastEnt | undefined, bs = 1e9;

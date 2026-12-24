@@ -1,10 +1,11 @@
 /** 一局游戏（一个存档 / 一个房间）：玩家、世界实例、命令分发、存档。运行于浏览器(Worker/主线程)或 Node。 */
-import type { CompiledLoadout, GameSave, LoadoutSlot, PlayerSave, WorldId } from '../shared/types';
+import type { CompiledLoadout, GameSave, LoadoutSlot, PlayerSave, WorldDef, WorldId } from '../shared/types';
 import type { Cmd, SMsg, SelfSections, Vitals } from '../shared/protocol';
 import { BAG_SIZE, DAY_LEN, DT, HOT_SIZE, MAX_PLAYERS, PLAYER, REACH } from '../shared/constants';
-import { mustWorld } from '../shared/data';
+import { getWorld, mustWorld } from '../shared/data';
 import { playerBase, xpToNext } from '../shared/formulas';
 import { hashStr } from '../shared/math';
+import { createTerrain, stepTerrain, type Terrain } from '../shared/terrain';
 import { Bus } from './events';
 import type { Conn, PlayerEnt } from './ents';
 import { games, svc } from './services';
@@ -12,9 +13,11 @@ import { World, type System } from './world';
 import { SYSTEMS } from './systems';
 import { interacts } from './registry';
 import { validCmd } from './validate';
+import { repairSave } from './repair';
 
 type Handler<C extends Cmd['c']> = (p: PlayerEnt, cmd: Extract<Cmd, { c: C }>, w: World) => void;
-export interface GameOpts { solo: boolean; onSave?: (s: GameSave) => void; cheats?: boolean; log?: (s: string) => void }
+export interface GameOpts { solo: boolean; onSave?: (s: GameSave) => void; cheats?: boolean; log?: (s: string) => void;
+  /** 宿主会不时调用 warm()：地形提前分帧生成，不在开门的那一刻卡住全房 */ warm?: boolean }
 
 export const emptyCompiled = (): CompiledLoadout => ({ basic: { type: 'fist', element: 'wood', combo: [], atk: 0, procs: [] }, skills: {}, resonances: [], stats: {}, procs: [], flat: { hp: 0, atk: 0, def: 0, spi: 0 } });
 export const newSave = (id: string, name: string, seed: number, difficulty: 1 | 2 | 3 = 2): GameSave => ({ v: 1, id, name, seed, created: 0, played: 0, day: 1, time: 0.3, tech: [], worlds: ['verdant'], offered: {}, bossKills: {}, players: {}, worldState: {}, rules: { pvp: false, difficulty } });
@@ -23,17 +26,20 @@ export const newPlayer = (pid: string, name: string, look: PlayerSave['look']): 
   hp: 1, hunger: 90, world: 'verdant', x: NaN, y: 0, z: 0, buffs: [], stats: {}, safe: 2, tutorial: 0,
 });
 
+interface Job { def: WorldDef; seed: number; tier: number }
+const jobKey = (def: WorldDef, seed: number, tier: number) => `${def.id}:${seed}:${tier}`;
+
 export class Game {
   save: GameSave; opts: GameOpts; bus = new Bus(); systems: System[] = SYSTEMS;
   worlds = new Map<string, World>(); players = new Map<string, PlayerEnt>();   // pid -> 实体
   private idc = 1; private handlers: Partial<Record<string, (p: PlayerEnt, c: any, w: World) => void>> = {};
   private out = new Map<Conn, SMsg[]>(); private byConn = new Map<string, PlayerEnt>();
-  private saveIn = 60; tickN = 0;
+  private saveIn = 60; private savedAt = -9; private saveAt = 0; tickN = 0; private fault: unknown;
   /** 自身分区构建器，可被系统覆盖/扩展 */
   sections: { [K in keyof SelfSections]: (p: PlayerEnt) => SelfSections[K] };
 
   constructor(save: GameSave, opts: GameOpts) {
-    this.save = save; this.opts = opts;
+    this.save = repairSave(save); this.opts = opts;
     this.sections = {
       profile: p => { const s = p.save; return { pid: s.pid, name: s.name, look: s.look, lv: s.lv, xp: s.xp, jade: s.jade, insight: s.insight, preset: s.preset, safe: s.safe, stats: s.stats, tutorial: s.tutorial }; },
       bag: p => p.save.bag, hot: p => p.save.hot, beasts: p => p.save.beasts, presets: p => p.save.presets,
@@ -61,6 +67,27 @@ export class Game {
   all(m: SMsg) { for (const p of this.players.values()) this.send(p, m); }
   get online() { return [...this.players.values()].filter(p => p.conn).length; }
 
+  // ───── 地形预生成 ─────
+  private made = new Map<string, Terrain>(); private jobs: Job[] = [];
+  private worldJob(k: string): Job | undefined { const def = getWorld(k); return def && !this.worlds.has(k) ? { def, seed: hashStr(k + this.save.seed), tier: 0 } : undefined; }
+  private work(j: Job, ms: number): boolean { const k = jobKey(j.def, j.seed, j.tier); if (this.made.has(k)) return true; const t = stepTerrain(j.def, j.seed, j.tier || undefined, ms); if (t) this.made.set(k, t); return !!t; }
+  /** 预约一份秘境地形；不再需要时用 release 归还 */
+  reserve(def: WorldDef, seed: number, tier: number) { if (this.opts.warm) this.jobs.push({ def, seed, tier }); }
+  release(def: WorldDef, seed: number, tier: number) { const k = jobKey(def, seed, tier); this.made.delete(k); this.jobs = this.jobs.filter(j => jobKey(j.def, j.seed, j.tier) !== k); }
+  /** 预约的地形是否已就绪（宿主不支持预生成时视为就绪，届时当场生成） */
+  prepared(def: WorldDef, seed: number, tier: number) { return !this.opts.warm || this.made.has(jobKey(def, seed, tier)); }
+  /** 取走备好的地形，没有则当场生成 */
+  terrain(def: WorldDef, seed: number, tier: number): Terrain { const k = jobKey(def, seed, tier), t = this.made.get(k); this.made.delete(k); return t ?? createTerrain(def, seed, tier || undefined); }
+  get urgent() { return this.jobs.length > 0; }
+  /** 花约 ms 毫秒推进预生成：先做预约的秘境，再做已解锁而尚未打开的世界；没有活可干时返回 false */
+  warm(ms: number): boolean {
+    const j = this.jobs[0]; if (j) { if (this.work(j, ms)) this.jobs.shift(); return true; }
+    for (const k of this.save.worlds) { const w = this.worldJob(k); if (w && !this.made.has(jobKey(w.def, w.seed, 0))) { this.work(w, ms); return true; } } return false;
+  }
+  /** 为即将加入的玩家备好其所在世界；返回 true 表示可以加入了 */
+  warmFor(pid: string, ms: number): boolean { const j = this.worldJob(this.homeKey(pid)); return !j || this.work(j, ms); }
+  private homeKey(pid: string): string { const k = this.save.players[pid]?.world; return k && this.save.worlds.includes(k as WorldId) ? k : 'verdant'; }
+
   // ───── 世界实例 ─────
   world(k: string): World {
     let w = this.worlds.get(k);
@@ -70,8 +97,8 @@ export class Game {
     }
     return w;
   }
-  boot(w: World) { for (const s of this.systems) s.init?.(w); for (const s of this.systems) { const d = this.save.worldState[`${w.key}:${s.id}`]; if (d !== undefined) s.load?.(w, d); } }
-  private catchUp(w: World, sec: number) { if (sec > 1) for (const s of this.systems) s.catchUp?.(w, Math.min(sec, 86400)); }
+  boot(w: World) { for (const s of this.systems) s.init?.(w); for (const s of this.systems) { const d = this.save.worldState[`${w.key}:${s.id}`]; if (d === undefined) continue; try { s.load?.(w, d); } catch (e) { console.error(`[存档] ${w.key}:${s.id} 有损坏，已载入可用部分`, e); } } }
+  private catchUp(w: World, sec: number) { if (sec > 1) for (const s of this.systems) try { s.catchUp?.(w, Math.min(sec, 86400)); } catch (e) { console.error(`[离线推进] ${w.key}:${s.id}`, e); } }   // 出错也要让人进得来
   worldOf(p: PlayerEnt): World { for (const w of this.worlds.values()) if (w.players.has(p.id)) return w; throw new Error('玩家不在任何世界'); }
   /** 把玩家放进世界实例（世界/秘境系统调用；普通传送请用 svc.travel） */
   enter(p: PlayerEnt, w: World, x: number, z: number, y?: number) {
@@ -94,7 +121,7 @@ export class Game {
     p.conn = conn; p.name = s.name; this.byConn.set(conn.id, p);
     this.send(p, { m: 'welcome', you: p.id, pid: s.pid, worldId: s.world, seed: this.save.seed, save: { name: this.save.name, id: this.save.id }, solo: this.opts.solo, tickRate: 20 });
     svc.recompile(p);
-    const key = this.save.worlds.includes(s.world as WorldId) ? s.world : 'verdant', w = this.world(key);
+    const key = this.homeKey(cmd.pid), w = this.world(key);
     const sp = w.terrain.pois.find(q => q.kind === 'spawn'), nx = Number.isFinite(s.x) && key === s.world && s.x !== null ? s.x : sp?.x ?? 0, nz = Number.isFinite(s.x) && key === s.world && s.x !== null ? s.z : sp?.z ?? 0;
     this.enter(p, w, nx, nz, Number.isFinite(s.x) && s.x !== null && s.y ? Math.max(s.y, w.terrain.height(nx, nz)) : undefined);
     this.dirty(p, 'profile', 'bag', 'hot', 'beasts', 'presets', 'loadout', 'quests', 'codex', 'progress', 'realm');
@@ -113,10 +140,16 @@ export class Game {
   }
   handle(conn: Conn, cmd: Cmd) {
     if (!validCmd(cmd)) { this.log('非法命令'); return; }
-    if (cmd.c === 'join') { if (!this.byConn.has(conn.id)) this.join(conn, cmd); return; }
+    if (cmd.c === 'join') {
+      if (this.byConn.has(conn.id)) return;
+      try { this.join(conn, cmd); } catch (e) { // 单个角色载入失败只请走本人，不牵连房间与进程
+        console.error('[join]', e); conn.send([{ m: 'kick', why: '角色载入失败，存档可能已损坏' }]); try { this.drop(conn); } catch { this.byConn.delete(conn.id); this.players.delete(cmd.pid); }
+      }
+      return;
+    }
     if (cmd.c === 'ping') { conn.send([{ m: 'pong', t: cmd.t }]); return; }
     const p = this.byConn.get(conn.id); if (!p) return;
-    if (cmd.c === 'save') { this.saveNow(); return; }
+    if (cmd.c === 'save') { const t = this.save.played; if (this.opts.solo || (t - this.savedAt >= 1 && t >= this.saveAt)) this.saveNow(); else this.saveIn = Math.min(this.saveIn, Math.max(0, this.saveAt - t)); return; }   // 联机时密集的存盘请求合并：紧跟着补存一次，此后每秒至多一次
     const h = this.handlers[cmd.c]; if (!h) { this.log('未处理命令 ' + cmd.c); return; }
     try { h(p, cmd, this.worldOf(p)); } catch (e) { console.error(`[cmd ${cmd.c}]`, e); }
   }
@@ -124,12 +157,15 @@ export class Game {
   tick() {
     this.tickN++; this.save.played += DT; this.save.time += DT / DAY_LEN;
     if (this.save.time >= 1) { this.save.time -= 1; this.save.day++; this.bus.emit('day', { day: this.save.day }); }
-    for (const w of [...this.worlds.values()]) if (w.players.size) w.tick(DT);
+    for (const w of [...this.worlds.values()]) if (w.players.size) this.guard(() => w.tick(DT));
     for (const p of this.players.values()) if (p.dirty.size && p.conn) { const s: Record<string, unknown> = {}; for (const k of p.dirty) s[k] = this.sections[k as keyof SelfSections](p); p.dirty.clear(); this.send(p, { m: 'self', s: s as Partial<SelfSections> }); }
-    for (const w of this.worlds.values()) if (w.players.size) w.flush();
+    for (const w of this.worlds.values()) if (w.players.size) this.guard(() => w.flush());
     for (const [c, l] of this.out) if (l.length) { c.send(l); this.out.set(c, []); }
     if ((this.saveIn -= DT) <= 0) { this.saveIn = 60; this.saveNow(); }
+    if (this.fault !== undefined) { const e = this.fault; this.fault = undefined; throw e; }
   }
+  /** 各系统互不牵连：一处出错时其余照常推进、消息照常下发，首个错误在本 tick 末尾抛给宿主记录 */
+  guard(f: () => void) { try { f(); } catch (e) { this.fault ??= e; } }
   vitals(p: PlayerEnt): Vitals {
     const r = (v: number) => Math.round(v * 100) / 100, cd: Vitals['cd'] = {}; for (const k in p.cds) if (p.cds[k] > 0) cd[k as 'weapon'] = [r(p.cds[k]), r((p.compiled.skills as any)[k]?.cd ?? (k === 'combo' ? p.compiled.combo?.cd : 0) ?? 0)];
     return { hp: Math.ceil(p.hp), maxHp: Math.ceil(p.stats.maxHp), sp: Math.floor(p.sp), maxSp: Math.round(playerBase(p.save.lv).sp * (1 + (p.stats.mods.sp ?? 0))), st: Math.floor(p.stamina), maxSt: Math.round(100 * (1 + (p.stats.mods.stamina ?? 0))), hunger: Math.round(p.save.hunger), temp: r((p as any).temp ?? 20), ult: Math.floor(p.ult), shield: Math.ceil(p.shield), cd, buffs: [...p.statuses.map(s => [s.id, r(s.left), s.stack] as [string, number, number]), ...p.buffs.filter(b => b.left > 0).map(b => [b.name, r(b.left)] as [string, number]), ...p.save.buffs.map(b => [b.name, r(b.left)] as [string, number])], ultLeft: p.ultOn ? r(p.ultOn.left) : undefined, downed: p.downed === undefined ? undefined : r(p.downed), speed: r(1 + (p.stats.mods.move ?? 0)), feather: p.statuses.some(s => s.id === 'feather') || undefined };
@@ -137,8 +173,9 @@ export class Game {
   // ───── 存档 ─────
   storePlayer(p: PlayerEnt) { const s = p.save; s.hp = p.hp / p.stats.maxHp; if (!p.realm) { s.x = p.x; s.y = p.y; s.z = p.z; } }
   saveNow() {
+    this.savedAt = this.save.played; this.saveAt = Math.max(this.saveAt, this.savedAt - 1) + 1;
     for (const p of this.players.values()) this.storePlayer(p);
-    for (const w of this.worlds.values()) if (!w.tier) { for (const s of this.systems) { const d = s.save?.(w); if (d !== undefined) this.save.worldState[`${w.key}:${s.id}`] = d; } this.save.worldState[`${w.key}:_left`] = w.players.size ? this.save.played : w.leftAt || this.save.played; }
+    for (const w of this.worlds.values()) if (!w.tier) { for (const s of this.systems) try { const d = s.save?.(w); if (d !== undefined) this.save.worldState[`${w.key}:${s.id}`] = d; } catch (e) { console.error(`[存档] ${w.key}:${s.id} 写入失败，沿用上次内容`, e); } this.save.worldState[`${w.key}:_left`] = w.players.size ? this.save.played : w.leftAt || this.save.played; }
     this.opts.onSave?.(this.save);
   }
 }

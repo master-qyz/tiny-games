@@ -7,7 +7,7 @@ import type { World } from '../../world';
 import { gameOf, svc } from '../../services';
 import { bump, priv } from '../progress/priv';
 import { precious, put } from '../progress/bag';
-import { recordPass } from '../worlds/unlock';
+import { PASS, recordPass } from '../worlds/unlock';
 import { landing } from '../worlds/travel';
 import { dropBag } from './containers';
 import { valueOf } from './loot';
@@ -33,6 +33,7 @@ export function succeed(w: World, s: RealmState, p: PlayerEnt, exit: string) {
   svc.applyStatus(home, p, { id: 'invuln', dur: 2 }, p); for (const b of r.beasts) svc.giveBeast(p, b, 'capture'); for (const i of items) svc.giveOrDrop(p, i.id, i.n, i.q, true);
   const jade = Math.round(20 * s.tier + value * (0.1 + (s.pvp ? REALM.pvpBonus : 0))); svc.addJade(p, jade); svc.addXp(p, Math.round((40 + s.lv * 22) * (1 + Math.min(2, value / (400 * s.tier))))); bump(p, 'realmValue', value);
   g.bus.emit('extract', { p, realm: s.id, tier: s.tier, value }); recordPass(g, p, s.id, s.tier, items); result(p, s, w, r, { ok: true, items, lost: [], value, beasts: r.beasts }); svc.toast(p, `成功撤离！带出价值 ${value} 的宝物　灵玉 +${jade}${s.pvp ? '（含争锋加成）' : ''}`, 'epic');
+  if (s.pass && !g.save.worlds.includes('shade') && !items.some(i => i.id === PASS[s.id]) && ![...w.players.values()].some(o => o.realm?.bag.some(i => i?.id === PASS[s.id]))) svc.toast(p, '此行没有带出冥府路引，幽冥之门仍闭着：再入古墟，跟着标记去搜那只夹着路引的容器', 'info');
 }
 export function fail(w: World, s: RealmState, p: PlayerEnt, reason: string) {
   if (!p.realm) return; const g = w.game; delete runs(g)[p.pid]; const r = leave(p), { kept, lost } = split(r, p.save.safe), x = p.x, z = p.z; if ([...w.players.values()].some(o => o !== p && o.realm) || s.absent.size) dropBag(w, x, z, lost);

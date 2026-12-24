@@ -48,7 +48,8 @@ export interface Services {
   give(p: PlayerEnt, id: string, n: number, q?: Rarity, silent?: boolean): number;
   take(p: PlayerEnt, id: string, n: number): boolean;
   count(p: PlayerEnt, id: string): number;
-  spawnDrop(w: World, x: number, y: number, z: number, s: ItemStack, owner?: string): DropEnt | null;
+  /** from=由该玩家亲手丢下：不与旁边的掉落合堆，自己走开前也不会被吸回来 */
+  spawnDrop(w: World, x: number, y: number, z: number, s: ItemStack, owner?: string, from?: string): DropEnt | null;
   addXp(p: PlayerEnt, n: number): void;
   addJade(p: PlayerEnt, n: number): void;
   /** 给物品，放不下的掉在脚边 */
@@ -71,7 +72,7 @@ export interface Services {
   groundFx(w: World, src: Unit | null, x: number, z: number, r: number, fx: WorldFx, ctx?: CastCtx): void;
   /** temp=存在秒数的临时资源点；永久资源点请传稳定的 slot(≥10000)，采尽状态按 slot 存档 */
   spawnNode(w: World, def: string, x: number, z: number, o?: { temp?: number; scale?: number; slot?: number }): NodeEnt | null;
-  regrowNodes(w: World, x: number, z: number, r: number, n: number): number;
+  regrowNodes(w: World, x: number, z: number, r: number, n: number, kinds?: string[]): number;
   sowArea(w: World, p: PlayerEnt, x: number, z: number, r: number): number;
   // ── 灵枢柱/生活系统 life ──
   /** 把配方加入设施队列（材料已在此函数内扣除） */
