@@ -49,7 +49,7 @@ export class ResultUI {
     if (s.lost > 0) this.at(0.34, () => { this.row('route', '撤离途中掉落', '', -s.lost, 'minus'); this.sfx('gold', 0.6); });
     if (s.kept < 1 && s.gross > 0) this.at(0.34, () => { this.row('siren', `被没收，只保住 ${Math.round(s.kept * 100)}%`, '', s.net - (s.gross - s.lost), 'minus'); this.sfx('lockfail', 0.8); });
     if (s.starCash > 0) this.at(0.3, () => { this.row('star', `${s.stars} 星通缉加成`, `×${s.starMult.toFixed(2)}`, s.starCash, 'plus'); this.sfx('stepdone', 0.7); });
-    if (s.near > 0) this.at(0.26, () => { this.row('near', '擦车奖金', `×${s.nearMiss}`, s.near, 'plus'); this.sfx('stepdone', 0.7); });
+    if (s.near > 0) this.at(0.26, () => { this.row('near', '擦车与特技', `×${s.nearMiss}`, s.near, 'plus'); this.sfx('stepdone', 0.7); });
     if (s.ok || s.job.ok) this.at(0.26, () => { this.row('target', `悬赏：${s.job.text}`, s.job.ok ? '' : '未完成', s.job.ok ? s.job.reward : 0, s.job.ok ? 'plus' : 'miss'); if (s.job.ok) this.sfx('stepdone'); });
     this.at(0.4, () => {
       this.total.hidden = false; kick(this.total, 'in'); this.scroll();

@@ -73,7 +73,7 @@ export const BANKS = [
     pal: { wall: '#3d6b4a', wall2: '#efe2c0', floor: '#d8c9a4', floor2: '#bda97f', trim: '#c9472f', light: '#fff0cc', bg: '#1f3b28' },
   },
   {
-    id: 5, key: 'reserve', name: '联邦黄金储备库', sub: '传说中的最后一票', unlock: 170e6, mult: 4300, time: 110, stars: 4,
+    id: 5, key: 'reserve', name: '联邦黄金储备库', sub: '传说中的最后一票', unlock: 360e6, mult: 4300, time: 110, stars: 4,
     loot: ['cash', 'gold', 'box', 'jewel', 'pallet', 'statue'], features: ['camera', 'laser', 'patrol', 'gate'],
     route: { key: 'canyon', name: '跨海大桥', length: 2800, finale: 'bridge', time: 'sunset' },
     trophy: { name: '世界第一金砖', desc: '重得离谱，闪得离谱。', bonus: { value: 0.25 } },

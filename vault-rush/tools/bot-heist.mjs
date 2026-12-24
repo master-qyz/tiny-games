@@ -16,7 +16,7 @@ export const GEAR = [
 ];
 
 /** 注入页面的机器人本体（必须自包含） */
-function install() {
+export function install() {
   const V = globalThis.__vr;
   class Bot {
     constructor(S, o) {

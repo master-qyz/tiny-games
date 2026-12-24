@@ -15,7 +15,7 @@
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--teal); color: var(--ink); font: 16px/1.5 var(--body); }
 [hidden] { display: none !important; }
-#game { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
+#game { position: fixed; inset: 0; overflow: hidden; overflow: clip; user-select: none; -webkit-user-select: none; touch-action: none; }
 #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
 #ui, .layer { position: absolute; inset: 0; pointer-events: none; }
 #ui button, #ui input, #ui textarea, #ui select, #ui a, .hit { pointer-events: auto; }
@@ -46,6 +46,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .banner b { display: block; font: 400 clamp(44px, 9vw, 92px)/1 var(--display); color: var(--gold); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; }
 .banner span { display: inline-block; margin-top: 10px; padding: 4px 16px; background: var(--ink); color: var(--paper); font-weight: 700; border-radius: 6px; }
 .banner.bad b { color: var(--red); -webkit-text-stroke-color: var(--paper); } .banner.good b { color: #a6e59a; } .banner.info b { color: var(--paper); }
+/* 金库里玩家在画面中央：横幅收小贴在倒计时下方，提示贴在状态栏上方 */
+[data-scene=heist] .banner { top: calc(94px + var(--st)); }
+[data-scene=heist] .banner b { font-size: clamp(30px, 5vw, 50px); -webkit-text-stroke-width: 7px; }
+[data-scene=heist] .banner span { margin-top: 5px; font-size: 14px; padding: 2px 12px; }
+[data-scene=heist] .toasts { bottom: calc(96px + var(--sb)); }
 @keyframes bang { from { transform: scale(1.7); opacity: 0; } }
 
 /* 弹窗 */

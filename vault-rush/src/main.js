@@ -77,12 +77,12 @@ class Game {
     try {
       const Cls = await LOAD[name]();
       await this.ui.wipe(async () => {
-        this.cur?.exit?.();
+        this.cur?.exit?.(); this.audio.stopLoops?.();
         this.ui.hud.replaceChildren(); this.ui.screen.replaceChildren();
         this.input.setLayout(null); this.input.bot = null;
         this.timeScale = 1; this.paused = false; this.engine.trauma = 0;
         this.cur = this.scenes[name] ||= new Cls(this.ctx);
-        this.name = name;
+        this.name = name; this.root.dataset.scene = name;
         await this.cur.enter(params);
         this.cur.update(0.0001, 0.0001); // 保证首帧相机就位
         if (!Q.has('norender')) this.engine.render(this.cur.scene, this.cur.camera, 0.016);

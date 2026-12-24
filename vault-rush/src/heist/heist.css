@@ -33,7 +33,8 @@
 .hh-job { position: absolute; left: calc(14px + var(--sl)); top: calc(56px + var(--st)); display: flex; align-items: center; gap: 7px; padding: 5px 11px 5px 7px; background: var(--paper); color: var(--ink); border-radius: 8px; font-size: 14px; box-shadow: 0 3px 0 rgba(42, 29, 26, .35); max-width: 300px; } .hh-job .ic { width: 20px; height: 20px; color: var(--red); flex: none; } .hh-job b { color: var(--red-d); font-size: 18px; line-height: 1; white-space: nowrap; }
 
 /* 右上 */
-.hh-right { position: absolute; right: calc(14px + var(--sr)); top: calc(8px + var(--st)); width: 208px; text-align: right; }
+.hh-pause { position: absolute; right: calc(14px + var(--sr)); top: calc(12px + var(--st)); width: 44px; height: 44px; border-radius: 10px; background: var(--ink); color: var(--paper); display: grid; place-items: center; box-shadow: 0 4px 0 rgba(20, 10, 8, .4); } .hh-pause .ic { width: 22px; height: 22px; }
+.hh-right { position: absolute; right: calc(70px + var(--sr)); top: calc(8px + var(--st)); width: 208px; text-align: right; }
 .hh-total { display: block; font-size: 42px; line-height: 1; color: var(--gold); -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; transform-origin: 100% 50%; white-space: nowrap; } .hh-total.pop { animation: hhTot .24s; } @keyframes hhTot { 40% { transform: scale(1.12); } }
 .hh-cap { position: relative; height: 24px; margin-top: 4px; border-radius: 7px; background: rgba(42, 29, 26, .82); overflow: hidden; box-shadow: 0 0 0 2px var(--paper); } .hh-cap i { position: absolute; inset: 0; background: var(--green); transform-origin: 0 0; transform: scaleX(0); transition: transform .25s; } .hh-cap i.full { background: var(--red); } .hh-cap span { position: relative; display: block; text-align: center; font-size: 16px; line-height: 24px; text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
 
@@ -77,8 +78,9 @@
 @media (max-width: 760px) {
   .hh-clock { min-width: 116px; padding: 4px 12px 5px; } .hh-clock b { font-size: 40px; } .hh-clock small { letter-spacing: .04em; }
   .hh-left { left: calc(8px + var(--sl)); top: calc(10px + var(--st)); flex-wrap: wrap; gap: 5px; width: 122px; } .hh-stars { padding: 4px 5px; gap: 1px; } .hh-stars .ic { width: 18px; height: 18px; } .hh-hearts { padding: 3px 7px 3px 5px; } .hh-hearts .ic { width: 20px; height: 20px; } .hh-hearts b { font-size: 19px; }
+  .hh-pause { right: calc(8px + var(--sr)); top: calc(82px + var(--st)); }
   .hh-right { right: calc(8px + var(--sr)); width: 124px; } .hh-total { font-size: 31px; -webkit-text-stroke-width: 5px; } .hh-cap span { font-size: 14px; }
-  .hh-job { left: 8px; top: calc(84px + var(--st)); font-size: 13px; padding: 3px 9px 3px 5px; } .hh-greed { margin-left: 0; left: auto; right: calc(8px + var(--sr)); top: calc(80px + var(--st)); display: flex; align-items: center; gap: 6px; } .hh-greed b { font-size: 24px; } .hh-greed small { display: none; }
+  .hh-job { left: 8px; top: calc(84px + var(--st)); font-size: 13px; padding: 3px 9px 3px 5px; } .hh-greed { margin-left: 0; left: auto; right: calc(62px + var(--sr)); top: calc(82px + var(--st)); display: flex; align-items: center; gap: 6px; } .hh-greed b { font-size: 24px; } .hh-greed small { display: none; }
   .hh-tut, .hh-card { top: calc(100% - 217px - var(--sb)); left: 10px; right: 10px; width: auto; padding: 6px 12px 8px 9px; } .hh-tut b, .hh-card b { font-size: 18px; } .hh-tut span, .hh-card span { display: block; font-size: 13px; line-height: 1.32; } .hh-card { align-items: center; } .hh-card > .ic { width: 34px; height: 34px; }
   .hh-card.in { animation-name: hhDrop; }
   .hh-stat { bottom: calc(222px + var(--sb)); width: 270px; } .hud:has(.hh) ~ .toasts, #ui:has(.hh) .toasts { bottom: auto; top: calc(128px + var(--st)); }

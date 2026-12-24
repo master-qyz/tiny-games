@@ -26,7 +26,7 @@ function settingRows(ctx) {
   const { state, audio, engine } = ctx, set = state.d.settings;
   let ping = 0;
   const vol = (k) => (v, done) => {
-    set[k] = v; audio.setVolumes?.();
+    set[k] = v; audio.setVolumes?.(set);
     const now = performance.now();
     if (k === 'sfx' && (done || now - ping > 140)) { ping = now; audio.play('click'); }
     if (done) state.save();
@@ -67,7 +67,7 @@ function openSave(ctx) {
   });
 }
 /** 让引擎 / 音频立即采用存档里的设置 */
-function applySettings(ctx) { const s = ctx.state.d.settings; ctx.engine.shakeScale = s.shake; ctx.engine.setQuality(s.quality); ctx.audio.setVolumes?.(); }
+function applySettings(ctx) { const s = ctx.state.d.settings; ctx.engine.shakeScale = s.shake; ctx.engine.setQuality(s.quality); ctx.audio.setVolumes?.(s); }
 
 /** 弹窗默认聚焦第一个按钮，这里会落在画质分段上；改为聚焦底部主按钮，暂停后按回车就能继续 */
 const focusMain = (ctx) => ctx.ui.modals.lastElementChild?.querySelector('.modal-btns .btn')?.focus({ preventScroll: true });

@@ -26,6 +26,12 @@ export class UI {
   /** 屏幕坐标飘字 */
   float(x, y, text, kind = 'gold', size = 1) {
     if (this.fx.children.length > 26) this.fx.firstChild.remove();
+    // 同一位置短时间内连续冒字时逐条上移，避免糊成一团
+    const now = performance.now(), R = (this._recent = (this._recent || []).filter((r) => now - r.t < 420));
+    let k = 0;
+    for (const r of R) if (Math.abs(r.x - x) < 90 && Math.abs(r.y - y) < 40) k++;
+    R.push({ t: now, x, y });
+    y -= (k % 5) * 26 * size;
     const el = h('div.float.' + kind, { style: { left: x + 'px', top: y + 'px', '--s': size } }, text);
     this.fx.append(el);
     el.addEventListener('animationend', () => el.remove());
@@ -55,7 +61,7 @@ export class UI {
         buttons.length ? h('div.modal-btns', buttons.map((b) => h('button.btn.' + (b.kind || 'main'), { onclick: () => { if (b.act?.() !== false) close(); } }, b.text))) : null));
     this.modals.append(wrap);
     addEventListener('keydown', key);
-    wrap.querySelector('button')?.focus({ preventScroll: true });
+    (wrap.querySelector('.modal-btns .btn') || wrap.querySelector('button'))?.focus({ preventScroll: true });
     return close;
   }
   /** 圆形遮罩转场：遮住 → 执行 fn → 揭开 */

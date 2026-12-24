@@ -23,7 +23,7 @@ const fresh = () => ({
   legend: 0, prestiges: 0,
   ach: [],
   stat: { runs: 0, success: 0, bust: 0, loot: {}, bestHaul: 0, bestStack: 0, hoops: 0, boxes: 0, perfectArt: 0, bestClear: 0, bestOver: 0, bestStars: 0, nearMiss: 0, jumps: 0, trains: 0 },
-  settings: { music: 0.6, sfx: 0.9, quality: 'auto', shake: 1, lefty: false },
+  settings: { music: 0.6, sfx: 0.9, quality: 'auto', shake: 1 },
   seen: {},         // 教程/提示标记
   last: Date.now(),
 });

@@ -17,7 +17,7 @@ export async function launch({ params = 'debug&q=low&noloop', w = 960, h = 600, 
   if (dist) url = 'file://' + resolve(ROOT, 'dist/index.html');
   else {
     const { createServer } = await import('vite');
-    const port = 5200 + Math.floor(Math.random() * 3000);
+    const port = 5200 + Math.floor(Math.random() * 750);
     server = await createServer({ root: ROOT, logLevel: 'error', cacheDir: resolve(ROOT, 'node_modules/.vite-' + port), server: { port, host: '127.0.0.1', hmr: hmr ? undefined : false, watch: hmr ? undefined : null } });
     await server.listen();
     url = `http://127.0.0.1:${server.config.server.port}/`;

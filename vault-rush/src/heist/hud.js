@@ -27,6 +27,7 @@ export class Hud {
       h('div.hh-right',
         (E.total = h('b.hh-total.num', '$0')),
         h('div.hh-cap', { title: '车厢载重' }, (E.capF = h('i')), (E.capT = h('span.num')))),
+      h('button.hh-pause', { 'aria-label': '暂停', onclick: () => S.game.pause(true) }, icon('pause')),
       (E.tut = h('div.hh-tut', { hidden: true })), (E.card = h('div.hh-card', { hidden: true })),
       (E.stat = h('div.hh-stat', (E.hold = h('div.hh-hold')), h('div.hh-sta', (E.sta = h('i'))))),
       (E.tip = h('div.hh-tip', { hidden: true })), (E.lock = h('div.hh-lock', { hidden: true })),
