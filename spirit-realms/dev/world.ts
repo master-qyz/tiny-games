@@ -1,6 +1,6 @@
 /**
  * 世界渲染陈列页。参数：w 世界 id；t 时间 0..1；wx 天气；q 画质；seed；x,z 观察点（缺省出生点，或 poi=boss|camp|ruin|rift…[:序号]）；
- * yaw,pitch(弧度),dist 镜头；fov；h 观察高度；ui=0 隐藏控件；title=1 标题场景；nodes=1 摆放资源点模型；spin=1 自动旋转；mut=dark,fog 秘境词缀；still=N 渲染 N 帧后停。
+ * yaw,pitch(弧度),dist 镜头；fov；h 观察高度；ui=0 隐藏控件；title=1 标题场景(tt=秒 快进镜头)；nodes=1 摆放资源点模型；spin=1 自动旋转；mut=dark,fog 秘境词缀；still=N 渲染 N 帧后停。
  */
 import * as THREE from 'three';
 import { signal } from '@preact/signals';
@@ -22,7 +22,7 @@ const errs: string[] = []; addEventListener('error', e => errs.push(e.message));
 const engine = createEngine(ctx, $('gl') as HTMLCanvasElement); ctx.engine = engine; engine.autoRes = false; const world = createWorldView(ctx); ctx.world = world; addEventListener('resize', () => engine.resize());
 const t0 = performance.now(), def = mustWorld(id), terrain = createTerrain(def, num('seed', 1234), num('tier', 2)), t1 = performance.now();
 let yaw = num('yaw', 0.6), pitch = num('pitch', 0.18), dist = num('dist', 9); const F = new THREE.Vector3();
-if (P.has('title')) world.showTitle?.(); else {
+if (P.has('title')) { world.showTitle?.(); (world as any).debug.title.t = num('tt', 0); } else {
   const sel = (P.get('poi') ?? 'spawn').split(':'), poi = terrain.pois.filter(p => p.kind === sel[0])[+(sel[1] ?? 0)] ?? terrain.pois[0]; F.set(num('x', poi.x), 0, num('z', poi.z)); F.y = Math.max(terrain.height(F.x, F.z), terrain.water ?? -99); if (F.y < -50) F.y = 4;
   Object.assign(store.me, { x: F.x, y: F.y, z: F.z }); world.load({ key: id, def, seed: 1, tier: 0, terrain, cols: new ColliderSet(), weather: wx });
   if (P.has('nodes')) void import('../src/client/render/models/props').then(m => { const r = new Rng(5); for (const n of def.nodes) { const d = getNode(n.id); if (!d || d.kind === 'lock' || d.kind === 'fish') continue; for (let i = 0; i < n.n; i++) { const x = r.range(-200, 200), z = r.range(-200, 200), y = terrain.height(x, z); if (y < (terrain.water ?? -40) + 0.3 || terrain.slope(x, z) > 0.7 || terrain.biome(x, z) === 'path') continue; const p = m.createProp({ id: i, k: 'node', def: n.id, x, y, z, rot: r.next() * 6 } as never); p.root.position.set(x, y, z); engine.scene.add(p.root); } } });

@@ -93,7 +93,7 @@ export const beam: Fn = (k, o) => {
       const spin = e.t * 5; if (sh === 'clock' || sh === 'moon' || sh === 'wave' || sh === 'sun' || sh === 'shard' || sh === 'orb') { const m = sh === 'shard' ? 7 : 3; for (let j = 0; j < m; j++) { const q = (j / m + e.t * (sh === 'shard' ? 0.9 : 0.55)) % 1, d = q * l, g = a * min(1, q * 6) * min(1, (1 - q) * 5); if (sh === 'shard') { const t = spin + j * 2.4, r = w * 0.95; aimDir(dx, dy, dz, t * 2); k.m.draw('shard', x + dx * d + cos(a0.r) * cos(t) * r, y + dy * d + sin(t) * r, z + dz * d - sin(a0.r) * cos(t) * r, 0.5 + w * 0.3, c, g, 0.7, foe); } else { aimAxis(dx, dy, dz, spin * (j % 2 ? 1 : -1)); k.m.draw(sh === 'sun' ? 'ring' : sh, x + dx * d, y + dy * d, z + dz * d, w * (2.3 + q), c, g, 0.9, 0, 0.6); } } }
       if (sh === 'sword') { aimDir(dx, dy, dz, PI / 2); k.m.draw('sword', x + dx * l * 0.42, y + dy * l * 0.42, z + dz * l * 0.42, l * 0.92, c, a * 0.85, 0.9, foe, 0.5); }
     }
-    if (foe) k.r.line(x, y, z, ex, ey, ez, pu * 1.9, pu * 1.9, RED.m, a * 0.35, RB.soft, 0.7);
+    if (foe) { k.r.line(x, y, z, ex, ey, ez, pu * 2, pu * 2, RED.m, a * 0.2, RB.soft, 0.4); const px = cos(a0.r) * pu * 1.05, pz = -sin(a0.r) * pu * 1.05; for (const g of [-1, 1]) k.r.line(x + px * g, y, z + pz * g, ex + px * g, ey, ez + pz * g, 0.26, 0.26, RED.m, a, RB.soft, 0.05); }
     k.g.draw(S.glow, x, y, z, gw * 4, c.m, ga); k.g.draw(S.star4, x, y, z, gw * 3.2, c.s, ga, 1, e.t * 3); k.g.draw(S.glow, ex, ey, ez, gw * 4.5, c.m, ga); k.g.draw(S.glow, ex, ey, ez, gw * 2.1, c.s, ga); if (e.t < dur && R() < dt * 26 * o.q) { k.fire(E.hit, ex, ey, ez, c, 0.8, 0.45, a); k.p.fire(SPARK, ex, ey, ez, c, 0.8, 0.4, a); }
   }, undefined, o.id);
 };

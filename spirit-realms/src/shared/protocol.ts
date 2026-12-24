@@ -150,7 +150,9 @@ export interface CondView { t: string; text: string; ok: boolean; cur: number; m
 /** ui 'gate'：groups 任一组全部满足即解锁；献祭发 {c:'offer',world}，前往发 {c:'travel',world} */
 export interface GateData { world: boolean; worlds: { id: WorldId; name: string; title: string; lv: [number, number]; unlocked: boolean; here: boolean; players: number; groups: CondView[][] }[] }
 /** ui 'altar'：elements=当前灵阵各元素上阵数；叩界发 {c:'attune',world} */
-export interface AltarData { world: boolean; elements: Partial<Record<Element, number>>; worlds: { id: WorldId; name: string; text: string; element: Element; have: number; count: number; unlocked: boolean }[] }
+export interface AltarData { world: boolean; elements: Partial<Record<Element, number>>; worlds: { id: WorldId; name: string; text: string; element: Element; have: number; count: number; unlocked: boolean }[];
+  /** 本界界主：alive=正在场上，left=自行归来的剩余秒数，cost=提前重召的祭品；重召发 interact act:'boss' */
+  boss?: { sp: string; lv: number; kills: number; alive: boolean; left: number; cost: { id: string; n: number } } }
 /** ui 'rift'：进入/加入集结发 {c:'realm',op:'enter',…}，集结期间 lobby 每秒刷新，退出集结发 op:'abandon' */
 export interface RiftData {
   world: boolean; keys: number; realms: { id: RealmId; name: string; title: string; desc: string; dur: number; exclusive: string[]; best: number }[]; lv: number[];   // lv=各阶位的敌人等级

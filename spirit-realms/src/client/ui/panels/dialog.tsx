@@ -22,7 +22,7 @@ export function DialogPanel({ app, data, id, close }: { app: App; data?: Msg; id
   const opts: { t: string; icon: string; tag?: string; f: () => void; cls?: string }[] = q ? [...(st === 'new' ? [{ t: '应下此事', icon: 'talk', cls: 'pri', f: () => ask('accept') }] : st === 'ready' ? [{ t: '交付复命', icon: 'talk', cls: 'pri', f: () => ask('submit') }] : []), { t: st === 'new' ? '容我想想' : '我再去看看', icon: 'back', f: () => setPick(null) }]
     : [...m.quests.map(x => ({ t: getQuest(x.id)?.name ?? x.id, icon: 'quests', tag: TAG[x.state], cls: x.state, f: () => setPick(x.id) })), ...(m.shop ? [{ t: '看看货物', icon: 'shop', f: () => setShop(true) }] : []), { t: '告辞', icon: 'back', f: close }], ready = full && (!!q || last);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (shop) return; if (e.code === 'KeyF' || e.code === 'Space') { e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (!ready) next(); else if (opts.length === 1) opts[0].f(); } else if (/^Digit[1-9]$/.test(e.code) && ready) { opts[+e.code[5] - 1]?.f(); e.stopImmediatePropagation(); } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true); });
-  if (!npc) return null; if (shop) return <Shop app={app} id={id!} npc={m.npc} close={() => setShop(false)} />;
+  useEffect(() => { if (!npc) close(); }, [npc]); if (!npc) return null; if (shop) return <Shop app={app} id={id!} npc={m.npc} close={() => setShop(false)} />;
   return <div class="talk on" ref={box}><div class="shade" onClick={next} />
     <HumanStage class="port" look={{ hue: npc.look.hue, hair: 0, skin: 0, robe: 0 }} npc={npc.id} bust turn={0.28} />
     <div class="say" onClick={next}><div class="nm"><b>{npc.name}</b><span>{npc.title}</span></div>

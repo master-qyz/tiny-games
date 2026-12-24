@@ -1,0 +1,24 @@
+/* 灵卷：灵阵 / 灵兽 / 图鉴 三面共用。前缀 f- */
+.folio{pointer-events:auto;position:absolute;inset:0;display:flex;flex-direction:column;background:linear-gradient(180deg,#0f2527,#12292b 55%,#102426);animation:fo .18s ease-out;padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);isolation:isolate;overflow:hidden}
+@keyframes fo{from{opacity:0;transform:scale(1.012)}}
+.folio .f-hills{position:absolute;left:0;right:0;bottom:0;width:100%;height:58%;z-index:-1;pointer-events:none}
+.folio p,.folio h3,.folio h4,.folio ul,.folio dl,.folio dd{margin:0;padding:0}.folio ul{list-style:none}.folio em,.folio i{font-style:normal}.folio .sp{flex:1}
+.folio button{cursor:pointer}.folio button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.f-head{display:flex;align-items:center;gap:18px;height:60px;padding:0 16px 0 22px;flex:none;background:#0c1d1f}
+.f-head nav{display:flex;align-items:baseline;gap:4px}.f-nav{border:0;background:none;padding:4px 9px;font:500 18px/1.300 var(--title);color:var(--mute);letter-spacing:.06em;display:flex;align-items:center;gap:5px;white-space:nowrap}.f-nav:hover{color:var(--paper)}.f-nav.act{font-size:30px;font-weight:600;color:var(--paper);letter-spacing:.1em;padding-left:0;cursor:default}.f-nav .key{opacity:.55}
+.f-mid{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:14px}.f-tools{display:flex;gap:8px;align-items:center}
+.f-x{width:40px;height:40px;border:0;border-radius:10px;background:none;display:grid;place-items:center;color:var(--paper2);font-size:22px;flex:none}.f-x:hover{background:var(--ink3);color:var(--paper)}
+.f-h{display:flex;align-items:baseline;gap:10px;font:600 16px/1.400 var(--title);color:var(--gold);letter-spacing:.06em}.f-h>span{margin-left:auto;font:13px system-ui,sans-serif;color:var(--mute);letter-spacing:0;font-variant-numeric:tabular-nums}
+.f-lnk{border:0;background:none;padding:1px 3px;color:var(--paper2);border-radius:4px;font-size:13px;text-underline-offset:3px;white-space:nowrap}.f-lnk:hover{color:var(--paper);text-decoration:underline}.f-lnk.act{color:var(--gold)}
+.f-dot{display:inline-grid;place-items:center;border-radius:50%;background:var(--d);color:var(--c);box-shadow:inset 0 0 0 1.2px var(--c);font:600 12px/1 var(--title);flex:none}.f-dot.fam{background:#0d2022}.f-dot.all{background:conic-gradient(#ff6b35,#ffe27a,#7ccf4b,#5fe3b0,#7fe3ff,#2f9bff,#b98bff,#8a4bd1,#e0a63c,#ff6b35);box-shadow:none}
+.f-seal{display:inline-grid;place-items:center;border-radius:4px;background:var(--verm);color:#fff3e2;font:600 14px/1 var(--title);flex:none;box-shadow:0 1px 3px #0007}
+.f-delta{display:inline-flex;align-items:baseline;gap:5px;font-variant-numeric:tabular-nums;white-space:nowrap}.f-delta b{font-weight:600}.f-delta s{color:var(--mute);font-size:.8em;text-decoration-thickness:1px}.f-delta small{color:var(--mute);font-size:12px;margin-left:-2px}.f-delta.up b{color:#83e6b3}.f-delta.down b{color:#ff8f78}
+/* 筛选 */
+.f-bar{display:grid;gap:9px}.f-els{display:flex;justify-content:space-between;gap:3px}.f-el{flex:1;max-width:32px;aspect-ratio:1;border:0;border-radius:50%;background:#0b1b1d;color:var(--c);font:600 15px/1 var(--title)!important;padding:0;display:grid;place-items:center;opacity:.86}.f-el:hover{opacity:1;background:var(--d)}.f-el.act{background:var(--c);color:#12211f!important;opacity:1}
+.f-picks{display:flex;gap:6px;flex-wrap:wrap}.f-pick{position:relative;flex:1;border:0;border-radius:7px;background:#0b1b1d;padding:4px 8px;min-height:30px;display:grid;place-items:center;color:var(--paper2);font-size:13px;white-space:nowrap;cursor:pointer}.f-pick:hover{background:var(--ink3)}.f-pick select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;color-scheme:dark}.f-pick select option{background:#12292b;color:#f3ead3}.f-pick.act{background:var(--paper);color:#17302c;font-weight:600}.f-pick:focus-within{outline:2px solid var(--gold)}
+.f-sort{display:flex;align-items:center;gap:6px;font-size:13px}
+/* 展台 */
+.f-stage{position:relative;touch-action:pan-y;cursor:grab}.f-stage:active{cursor:grabbing}.f-stage.shade canvas{filter:brightness(0) opacity(.62) drop-shadow(0 0 1px #6fae9c)}
+.f-pair{display:inline-flex}.f-pair .portrait{border-radius:50%;border:1.5px solid #0f2527!important}.f-pair .portrait+.portrait{margin-left:-8px}
+.f-only-s{display:none}
+@media(max-width:760px){.f-head{height:52px;padding:0 6px 0 14px;gap:6px}.f-nav{font-size:16px;padding:4px 6px}.f-nav.act{font-size:23px}.f-only-s{display:flex}.f-only-l{display:none!important}.f-pick{min-height:34px}.f-el{max-width:34px}}

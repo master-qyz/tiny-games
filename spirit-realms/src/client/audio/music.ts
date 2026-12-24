@@ -10,7 +10,7 @@ type Sec = 'intro' | 'a' | 'a2' | 'b' | 'b2' | 'dev' | 'rest';
 /** 乐器舒适音区与混音电平 */
 const RANGE: Record<string, [number, number, number]> = {
   flute: [71, 94, 0.15], xiao: [62, 85, 0.115], xun: [54, 76, 0.075], erhu: [61, 86, 0.17], suona: [64, 86, 0.12], horn: [52, 76, 0.17],
-  zheng: [52, 91, 0.3], pipa: [55, 86, 0.42], ruan: [45, 74, 0.3], qin: [40, 69, 0.4], pizz: [45, 79, 0.3], celesta: [70, 101, 0.21], box: [70, 101, 0.22], glass: [68, 98, 0.14], qing: [72, 98, 0.13], zhong: [55, 84, 0.2], gongbell: [38, 57, 0.24], bowl: [48, 74, 0.2], metal: [48, 80, 0.12],
+  zheng: [52, 91, 0.3], pipa: [55, 86, 0.42], ruan: [45, 74, 0.3], qin: [40, 69, 0.4], pizz: [45, 79, 0.3], celesta: [70, 101, 0.21], box: [70, 101, 0.22], glass: [68, 98, 0.19], qing: [72, 98, 0.13], zhong: [55, 84, 0.2], gongbell: [38, 57, 0.24], bowl: [48, 74, 0.2], metal: [48, 80, 0.12],
 };
 const DRUM: Record<string, number> = { taiko: 0.5, tom: 0.32, tang: 0.2, dum: 0.36, tak: 0.13, shaker: 0.075, tick: 0.09, clap: 0.12, cym: 0.12, heart: 0.75, log: 0.13, metal: 0.08, luo: 0.3 };
 const NEXT: Record<Sec, [Sec, number][]> = { intro: [['a', 1]], a: [['a2', 4], ['b', 4], ['dev', 2]], a2: [['b', 7], ['dev', 3]], b: [['rest', 5], ['dev', 3], ['a', 2]], dev: [['b2', 6], ['a2', 4]], b2: [['rest', 7], ['a', 3]], rest: [['a', 4], ['b', 3], ['dev', 3]] };
@@ -22,7 +22,9 @@ type Layer = 'lead' | 'alt' | 'arpL' | 'arpR' | 'pad' | 'bass' | 'bell' | 'perc'
 interface Ev { t: number; f: (t: number) => void }
 /** 采样事件：m<0 为鼓(变体 -1-m)，由 bake 混成整段 */
 interface Hit { t: number; k: string; m: number; v: number; rate: number; off?: number; bend?: [number, number] }
-interface Lane { l: Layer; w: number; t: number; q: Hit[] }
+/** 采样声部的分段时间线：w=段长，k=首段缩放(各声部错开混音时刻) */
+interface Lane { l: Layer; w: number; k: number; t: number; q: Hit[] }
+const hitKey = (h: Hit) => h.m < 0 ? `d:${h.k}:${-1 - h.m}` : toneKey(h.k, h.m);
 interface Job { l: Layer; t: number; n: Hit[] }
 
 export interface PartOpt { tr?: number; fade?: number; seed?: number; night?: number; intensity?: number; at?: number }
@@ -30,16 +32,16 @@ export class Part {
   readonly out: GainNode; readonly wet: GainNode; private L = {} as Record<Layer, GainNode>; private R: Rng; private q: Ev[] = []; private lanes: Lane[] = []; private jobs: Job[] = [];
   private bars: { a: Note[][]; b: Note[][] }; private ch: { a: Chord[]; b: Chord[]; r: Chord[] }; private scale: number[]; private unit: number;
   private sec: Sec = 'intro'; private i = 0; private len = 4; private barT: number; private tr: number; private mod = 0; private prevPad: number[] = []; private lead = ''; private alt = ''; private arpI = ''; private arpP: string[] = []; private bassP = ''; private last = 0; private loops = 0; private solo = 0;
-  night: number; I: number; dead = false; endAt = Infinity;
+  private ok = false; private t0: number; night: number; I: number; dead = false; endAt = Infinity;
   constructor(readonly g: Graph, readonly th: Theme, o: PartOpt = {}) {
-    const c = g.c, t0 = o.at ?? c.currentTime + 0.3; this.R = new Rng(o.seed ?? Math.floor(Math.random() * 1e9)); this.night = o.night ?? 0; this.I = o.intensity ?? 0; this.tr = o.tr ?? 0; this.barT = t0;
+    const c = g.c, t0 = o.at ?? c.currentTime + 0.3; this.R = new Rng(o.seed ?? Math.floor(Math.random() * 1e9)); this.night = o.night ?? 0; this.I = o.intensity ?? 0; this.tr = o.tr ?? 0; this.barT = this.t0 = t0;
     this.unit = 60 / (th.bpm * (1 - 0.05 * this.night)) / th.bt; this.bars = { a: parse(th.a, th.u), b: parse(th.b, th.u) }; this.ch = { a: chords(th.ca), b: chords(th.cb), r: chords(th.cr ?? th.ca) }; this.scale = scaleOf(th);
     this.out = c.createGain(); this.wet = c.createGain(); this.out.connect(g.music); this.wet.connect(g.musicRev); const f = o.fade ?? 2; for (const [n, v] of [[this.out, th.g], [this.wet, th.rev * th.g]] as const) { n.gain.value = 0; n.gain.setTargetAtTime(v, Math.max(c.currentTime, t0 - 0.1), f * 0.22); }
     for (const [k, [v, p, r]] of Object.entries(LAYERS) as [Layer, [number, number, number]][]) {
       const n = c.createGain(), pn = c.createStereoPanner(), w = c.createGain(); n.gain.value = v; pn.pan.value = p; w.gain.value = r; let h: AudioNode = n;
       if (k === 'pad') h = this.padTone(n); h.connect(pn).connect(this.out); h.connect(w).connect(this.wet); this.L[k] = n;
     }
-    (['lead', 'perc', 'arpL', 'war', 'bass', 'ost', 'arpR', 'bell', 'alt'] as Layer[]).forEach((l, i) => { const w = l === 'perc' || l === 'war' || l === 'ost' ? 1 : 2; this.lanes.push({ l, w, t: t0 - 0.05 - (i % 4) * 0.2, q: [] }); });
+    (['lead', 'perc', 'arpL', 'war', 'bass', 'ost', 'arpR', 'bell', 'alt'] as Layer[]).forEach((l, i) => { const w = l === 'perc' || l === 'war' || l === 'ost' ? 1 : 2; this.lanes.push({ l, w, k: 1 - (i % 4) * 0.22, t: t0 - 0.05, q: [] }); });
     for (const k of ['war', 'ost'] as const) this.L[k].gain.value = this.warLevel(k); this.begin('intro');
   }
   /** 铺底音色：低通 + 慢速呼吸，合唱另加人声共振峰 */
@@ -56,12 +58,14 @@ export class Part {
     if (this.dead) { this.flush(now, now + ahead); return; }
     const first = Math.min(this.q[0]?.t ?? Infinity, this.jobs[0]?.t ?? Infinity, ...this.lanes.map(l => l.t)); // 主线程卡顿后整体顺延，保持节奏完整
     if (first < now - 0.12) { const d = now + 0.1 - first; for (const e of this.q) e.t += d; for (const j of this.jobs) { j.t += d; for (const h of j.n) h.t += d; } for (const l of this.lanes) { l.t += d; for (const h of l.q) h.t += d; } this.barT += d; }
-    let guard = 0; while (this.barT < now + ahead + 2.2 && guard++ < 64) this.bar(); this.flush(now, now + ahead);
+    let guard = 0; while (this.barT < now + ahead + 2.2 && guard++ < 64) this.bar();
+    if (!this.ok) { let miss = 0; for (const a of this.lanes) for (const h of a.q) if (!want(hitKey(h))) miss++; if (miss && now < this.t0 + 1.6) return; this.ok = true; } // 开场等采样线程备好乐器，避免当场生成造成卡顿
+    this.flush(now, now + ahead);
   }
   /** 到点的节点事件立即排程；采样声部按 1~2 秒一段收集，每拍最多混一段以摊平开销 */
   private flush(now: number, until: number) {
     let n = 0; for (const e of this.q) { if (e.t >= until) break; n++; e.f(Math.max(e.t, this.g.c.currentTime)); } if (n) this.q.splice(0, n);
-    for (const a of this.lanes) while (a.t < until) { const e = a.t + a.w, h = a.q.filter(x => x.t < e); if (h.length) { a.q = a.q.filter(x => x.t >= e); if (!((a.l === 'war' || a.l === 'ost') && this.warLevel(a.l) < 0.02)) this.jobs.push({ l: a.l, t: a.t, n: h }); } a.t = e; }
+    for (const a of this.lanes) while (a.t < until) { const e = a.t + a.w * a.k, h = a.q.filter(x => x.t < e); if (h.length) { a.q = a.q.filter(x => x.t >= e); if (!((a.l === 'war' || a.l === 'ost') && this.warLevel(a.l) < 0.02)) this.jobs.push({ l: a.l, t: a.t, n: h }); } a.t = e; a.k = 1; }
     this.jobs.sort((a, b) => a.t - b.t); for (let k = 0; this.jobs.length && (!k || until - now > 2 || this.jobs[0].t < now + 0.18); k++) this.bake(this.jobs.shift()!);
   }
   private bake(j: Job) {
@@ -80,8 +84,8 @@ export class Part {
   }
   private next() { const l = (this.th.drive ? NEXT_DRIVE : NEXT)[this.sec]; this.begin(this.R.weighted(l, x => x[1])[0]); }
   private ev(t: number, f: (t: number) => void) { this.q.push({ t, f }); }
-  private hit(l: Layer, h: Hit) { want(h.m < 0 ? `d:${h.k}:${-1 - h.m}` : toneKey(h.k, h.m)); this.lanes.find(a => a.l === l)!.q.push(h); }
-  private drum(l: Layer, k: string, vr: number, t: number, v: number, rate = 1) { this.hit(l, { t, k, m: -1 - vr, v, rate, off: this.th.drive && (k === 'taiko' || k === 'tom') ? 0.3 : undefined }); }
+  private hit(l: Layer, h: Hit) { want(hitKey(h)); this.lanes.find(a => a.l === l)!.q.push(h); }
+  private drum(l: Layer, k: string, vr: number, t: number, v: number, rate = 1) { this.hit(l, { t, k, m: -1 - vr, v, rate, off: this.th.bpm > 100 && (k === 'taiko' || k === 'tom') ? 0.3 : undefined }); }
   private base() { return this.th.key + this.tr + this.mod; }
 
   private bar() {
@@ -171,7 +175,7 @@ export class Part {
 
 /** 主题切换与调度时钟 */
 export class Music {
-  cur: Part | null = null; private old: Part[] = []; private want: string | null = null; night = 0; I = 0;
+  cur: Part | null = null; private seen = 0; private lag = 0; private old: Part[] = []; private want: string | null = null; night = 0; I = 0;
   constructor(readonly g: Graph) {}
   get id() { return this.want; }
   play(id: string | null, o: { tr?: number; fade?: number } = {}) {
@@ -179,5 +183,6 @@ export class Music {
     const th = id ? THEME.get(id) : undefined; if (th) this.cur = new Part(this.g, th, { tr: o.tr, fade: f, night: this.night, intensity: this.I, at: this.g.c.currentTime + (this.old.length ? Math.min(0.9, f * 0.3) : 0.35) });
   }
   intensity(v: number) { this.I = clamp(v, 0, 1); this.cur?.intensity(this.I); }
-  tick(ahead = 0.6) { const now = this.g.c.currentTime; this.cur?.pump(now, ahead); for (const p of [...this.old]) { p.pump(now, ahead); if (now > p.endAt) { p.dispose(); this.old.splice(this.old.indexOf(p), 1); } } }
+  /** 主线程繁忙(掉帧)时自动加长提前量 */
+  tick(ahead = 0.6) { const now = this.g.c.currentTime; if (this.seen) this.lag = Math.max(now - this.seen, this.lag * 0.97); this.seen = now; ahead = clamp(this.lag * 1.6 + 0.35, ahead, 2.4); this.cur?.pump(now, ahead); for (const p of [...this.old]) { p.pump(now, ahead); if (now > p.endAt) { p.dispose(); this.old.splice(this.old.indexOf(p), 1); } } }
 }

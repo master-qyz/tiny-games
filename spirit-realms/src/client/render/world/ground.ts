@@ -30,7 +30,7 @@ export class GroundColor {
 const FRAG_PARS = `
 #define SR_FOGK mix( 1., mix( 1., .6, smoothstep( 6., 72., vW.y ) ), smoothstep( 90., 220., fogFar ) ) // 岚气沉于山脚，峰顶清朗
 varying vec3 vW; varying vec3 vWN; varying vec4 vAux;
-uniform vec3 uCliffA, uCliffB, uTopA, uTopB, uPathA, uPathB, uDabL, uDabD, uSpecA, uSpecB, uGlowC, uFogC, uSkyTop, uLit; uniform vec4 uGP; uniform vec2 uTopY; uniform float uWaterY, uWet, uSnow, uNight, uDay; vec3 srEmit; float srWet;
+uniform vec3 uCliffA, uCliffB, uTopA, uTopB, uPathA, uPathB, uDabL, uDabD, uSpecA, uSpecB, uGlowC, uFogC, uSkyTop, uLit, uAmb; uniform vec4 uGP; uniform vec2 uTopY; uniform float uWaterY, uWet, uSnow, uNight, uDay; vec3 srEmit; float srWet;
 ${NOISE_GLSL}${CLOUD_GLSL}`;
 const FRAG_COLOR = `
   vec2 P = vW.xz; float dist = length( vViewPosition ); vec3 WN = normalize( vWN );
@@ -47,10 +47,11 @@ const FRAG_COLOR = `
   float s1 = mix( nz( vec2( vW.z * .019 + n0.r * .15, vW.y * .1 ) ).g, nz( vec2( vW.x * .019 + n0.r * .15, vW.y * .1 ) ).g, wz );
   float s2 = mix( nz( vec2( vW.z * .13, vW.y * .03 ) ).r, nz( vec2( vW.x * .13, vW.y * .03 ) ).r, wz );
   vec4 kk = mix( nz( vec2( vW.z * .043 + n0.r * .12, vW.y * .075 + n1.g * .02 ) ), nz( vec2( vW.x * .043 + n0.r * .12, vW.y * .075 + n1.g * .02 ) ), wz );
-  vec3 rc = mix( uCliffA, uCliffB, smoothstep( .3, .68, mix( s2, s1, uGP.y ) * .55 + ( 1. - kk.b ) * .36 + ( n2.g - .5 ) * .2 ) ); rc *= mix( .84, 1.08, smoothstep( .2, .5, s2 ) ); rc *= 1. - .36 * smoothstep( .075, .0, kk.a + ( n2.r - .5 ) * .05 );
+  vec3 rc = mix( uCliffA, uCliffB, smoothstep( .3, .68, mix( s2, s1, uGP.y ) * ( .55 + .3 * uGP.y ) + ( 1. - kk.b ) * ( .36 - .3 * uGP.y ) + ( n2.g - .5 ) * .2 ) ); rc *= mix( .84, 1.08, smoothstep( .2, .5, s2 ) ); rc *= 1. - ( .36 - .2 * uGP.y ) * smoothstep( .075, .0, kk.a + ( n2.r - .5 ) * .05 );
 #if SP == 4
   { float fo = nz( vec2( mix( vW.z, vW.x, wz ) * .03 + n0.r * .1, vW.y * .035 + n1.r * .04 ) ).b, ve = smoothstep( .075, .0, mix( nz( vec2( vW.z, vW.y ) * .035 + n1.rg * .05 ).a, nz( vW.xy * .035 + n1.rg * .05 ).a, wz ) ); rc = mix( uCliffB * 1.05, uCliffA, smoothstep( .1, .85, fo ) ); rc = mix( rc, uSpecA * .8, ve * .5 ); srEmit += uSpecA * ve * .07 * ( .6 + .4 * sin( uTime * 1.6 + n0.r * 18. ) ); }
 #endif
+  { float cn = smoothstep( 60., 8., dist ); if( cn > .01 && sl > .06 ){ vec4 cf = nz( vec2( mix( vW.z, vW.x, wz ) * .23, vW.y * .19 ) + n1.rg * .06 ); rc *= 1. + cn * ( ( cf.g - .5 ) * .34 - .3 * smoothstep( .09, .0, cf.a ) + .12 ); } }
   float ty = smoothstep( uTopY.x, uTopY.y, vW.y + ( n0.r - .5 ) * 22. ) * uGP.z; rc = mix( rc, mix( uTopA, uTopB, ty ) * ( .62 + .55 * s1 ) * mix( .72, 1.06, smoothstep( .25, .5, s2 ) ), ty );
   float rk = smoothstep( .34, .6, vAux.x + ( n1.g - .5 ) * .5 + ( n2.r - .5 ) * .24 );
   vec3 c = mix( g * ( 1. - .22 * smoothstep( .16, .4, vAux.x ) * ( 1. - rk ) ), rc, rk );
@@ -100,7 +101,7 @@ export class Ground {
     this.own = { ...uni, uCliffA: u(col(art.cliff[0])), uCliffB: u(col(art.cliff[1])), uTopA: u(col(art.top[0])), uTopB: u(col(art.top[1])), uTopY: u(new THREE.Vector2(art.top[2], art.top[3])), uPathA: u(col(art.path[0])), uPathB: u(col(art.path[1])), uDabL: u(mul(art.dab[0])), uDabD: u(mul(art.dab[1])), uSpecA: u(col(art.spec[0])), uSpecB: u(col(art.spec[1])), uGlowC: u(col(theme.water?.glow && f.t.water !== null ? theme.water.shallow : art.glow)), uGP: u(new THREE.Vector4(art.dabK, art.strata, art.top[4], 0)) };
     this.mat = hook(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground' + art.sp, this.own, {
       vPars: 'attribute vec4 aux; varying vec3 vW; varying vec3 vWN; varying vec4 vAux;', vBegin: 'vW = position; vWN = normal; vAux = aux;', fPars: FRAG_PARS, fColor: FRAG_COLOR,
-      fNormal: 'normal = normalize( normal + ( viewMatrix * vec4( n2.r - .5, 0., n2.g - .5, 0. ) ).xyz * ( .26 + rk * .75 ) * ( 1. - pw * .5 ) );', fEmit: 'totalEmissiveRadiance += srEmit;',
+      fNormal: 'normal = normalize( normal + ( viewMatrix * vec4( n2.r - .5, 0., n2.g - .5, 0. ) ).xyz * ( .26 + rk * .75 ) * ( 1. - pw * .5 ) );', fEmit: 'totalEmissiveRadiance += srEmit + diffuseColor.rgb * uAmb * ( .08 + .42 * rk );',
     }); this.mat.defines = { SP: art.sp }; this.group.matrixAutoUpdate = false;
     for (const s of LODS) this.idx.push(this.lodIndex(s)); const m = Math.ceil((f.n - 1) / CS); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) this.todo.push([i, j]);
   }

@@ -29,14 +29,14 @@ export function createWorldView(c: Ctx): WorldView {
     clear(); info = w; art = artOf(w.def.id); const t = w.terrain, id = w.def.id, th = w.def.theme;
     field = new Field(t, t.lavaY !== undefined ? 'lava' : id === 'maw' ? 'swamp' : th.water?.glow && id === 'shade' ? 'water' : null); uni.uHeight.value = field.tex; uni.uSize.value = t.size; uni.uWaterY.value = t.water ?? -999;
     ground = new Ground(field, th, art, uni); solids = new Solids(t, id, art, uni, true); fluids = new Fluids(field, w.def, art, uni); sky = new Sky(scene, w.def, art, uni); sky.quality(q); sky.weather(weather = w.weather, true); scene.add(ground.group, solids.group, fluids.group); snap = true;
-    uni.uFocus.value.set(x, t.height(x, z), z); rebuildDetail(); ground.build(x, z, 0, NEAR); solids.build(x, z, 0, NEAR); flora!.update(uni.uFocus.value);
+    uni.uFocus.value.set(x, t.height(x, z), z); rebuildDetail(); ground.build(x, z, 0, NEAR); solids.build(x, z, 0, NEAR); flora!.update(uni.uFocus.value, true);
   };
   const v: WorldView = {
     sunDir: new THREE.Vector3(0.4, 0.8, 0.3), daylight: 1,
     load(w) { title?.dispose(); title = null; build(w, c.store.me.x, c.store.me.z); },
     update(dt, f) {
       if (!sky || !ground || !info || !field) return; if (title) f = title.update(dt, c.engine.camera); else weather = info.weather;
-      uni.uTime.value = c.engine.time.value; uni.uFocus.value.copy(f); if (q !== c.settings.quality.value) { q = c.settings.quality.value; sky.quality(q); rebuildDetail(); snap = true; }
+      uni.uTime.value = c.engine.time.value; uni.uFocus.value.copy(f); if (q !== c.settings.quality.value) { q = c.settings.quality.value; sky.quality(q); rebuildDetail(); flora!.update(f, true); snap = true; }
       if (ground.pending) ground.build(f.x, f.z, 8); else if (solids!.pending) solids!.build(f.x, f.z, 6);
       const mut = title ? undefined : c.store.realm.value?.mutators; sky.dim = mut?.includes('dark') ? 0.42 : 1; sky.thick = mut?.includes('fog') ? 0.42 : 1; sky.weather(weather); const hour = title ? title.time : c.store.time.value; sky.update(dt, hour, weather, f);
       v.sunDir.copy(sky.sun.position).sub(sky.sun.target.position).normalize(); v.daylight = sky.daylight; ground.update(f.x, f.z, q); fluids!.update(c.engine.camera.position); flora!.update(f); back!.update(dt, c.engine.time.value);
@@ -46,5 +46,5 @@ export function createWorldView(c: Ctx): WorldView {
     setWeather(w) { weather = w; if (info) info.weather = w; }, dispose() { title?.dispose(); title = null; clear(); }, flash(col, p) { sky?.flash(col, p); },
     showTitle() { if (title) return; title = new Title(c); build(title.info, title.focus.x, title.focus.z); title.dress(scene, uni); },
   };
-  Object.defineProperty(v, 'debug', { get: () => ({ field, ground, sky, fluids, solids, flora, wx, back, uni }) }); return v;
+  Object.defineProperty(v, 'debug', { get: () => ({ field, ground, sky, fluids, solids, flora, wx, back, uni, title }) }); return v;
 }

@@ -7,7 +7,7 @@ import { identity, setIdentity } from '../app';
 import type { RoomInfo } from '../../shared/protocol';
 import type { GameSave } from '../../shared/types';
 import { delSave, getLocal, getSave, listSaves, putSave, setLocal, type SaveMeta } from '../net/saves';
-import * as human from '../render/models/human';
+import { LOOKS, SKINS } from '../render/models/human/body';
 import { writeLogo } from './brush';
 import { paintBackdrop } from './backdrop';
 import { Btn, confirmAsk, cx, Panel, promptAsk } from './kit';
@@ -74,18 +74,15 @@ function Saves({ app, list, reload, onNew, close, resume }: { app: App; list: Sa
 }
 
 // ───── 入世 ─────
-interface Looks { hair: string[]; skin: string[]; robe: string[] }
-/** 模型模块可导出 LOOKS（发式名、肤色色值、袍式名）以覆盖默认 */
-const LOOKS: Looks = { hair: ['一', '二', '三', '四', '五', '六'], skin: ['#f6dcc4', '#eec8a6', '#d9a67c', '#a9744e', '#6f4a35'], robe: ['一', '二', '三', '四'], ...((human as unknown as { LOOKS?: Partial<Looks> }).LOOKS ?? {}) };
 const HUES = [160, 190, 215, 250, 285, 325, 355, 18, 38, 58, 95, 130], DIFF = [['悠闲', '灵兽温和，适合种田赏景'], ['行者', '推荐的游历体验'], ['险途', '敌人更强，配装更要讲究']] as const, NAMES = ['云舒', '折月', '青梧', '长离', '知微', '听澜', '拂衣', '照夜', '南枝', '归鹤'];
 function Create({ app, close, lookOnly }: { app: App; close: () => void; lookOnly?: boolean }) {
   const id = identity(), [look, set] = useState<Look>(id.look), [name, setName] = useState(id.name || NAMES[Math.floor(Math.random() * NAMES.length)]), [world, setWorld] = useState(''), [seed, setSeed] = useState(''), [diff, setDiff] = useState<1 | 2 | 3>(2), up = (k: keyof Look) => (v: number) => { set({ ...look, [k]: v }); app.audio.ui('click'); }, ok = !!name.trim();
   const commit = async () => { setIdentity({ ...identity(), name: name.trim().slice(0, 12), look }); if (lookOnly) return close(); const { newSave } = await import('../../sim/game'), s = newSave(uid(), world.trim().slice(0, 20) || `${name.trim()}的灵境`, seed.trim() ? hashSeed(seed.trim()) : 1 + Math.floor(Math.random() * 2147483000), diff); s.created = Date.now(); await putSave(s); await play(app, s); };
-  const dice = () => { set({ hue: HUES[Math.floor(Math.random() * HUES.length)], hair: Math.floor(Math.random() * LOOKS.hair.length), skin: Math.floor(Math.random() * LOOKS.skin.length), robe: Math.floor(Math.random() * LOOKS.robe.length) }); app.audio.ui('click'); }, Pick = ({ l, k }: { l: string[]; k: 'hair' | 'robe' }) => <div class="seg">{l.map((n, i) => <button key={n} class={cx(look[k] === i && 'act')} aria-pressed={look[k] === i} onClick={() => up(k)(i)}>{n}</button>)}</div>;
+  const dice = () => { set({ hue: HUES[Math.floor(Math.random() * HUES.length)], hair: Math.floor(Math.random() * LOOKS.hair.length), skin: Math.floor(Math.random() * SKINS.length), robe: Math.floor(Math.random() * LOOKS.robe.length) }); app.audio.ui('click'); }, Pick = ({ l, k }: { l: string[]; k: 'hair' | 'robe' }) => <div class="seg">{l.map((n, i) => <button key={n} class={cx(look[k] === i && 'act')} aria-pressed={look[k] === i} onClick={() => up(k)(i)}>{n}</button>)}</div>;
   return <div class="create"><div class="figure"><HumanStage look={look} class="st" /><Btn sm class="dice" onClick={dice}><Ico id="refresh" size={15} /> 随缘</Btn></div>
     <div class="form scroll"><h2>{lookOnly ? '仪容' : '入世'}</h2>
       <label class="fl"><span>名号</span><input class="input" value={name} maxLength={12} onInput={e => setName((e.target as HTMLInputElement).value)} /></label>
-      <div class="fl"><span>发式</span><Pick l={LOOKS.hair} k="hair" /></div><div class="fl"><span>肤色</span><div class="sws">{LOOKS.skin.map((c, i) => <button key={c} aria-label={`肤色 ${i + 1}`} class={cx(look.skin === i && 'act')} style={{ background: c }} onClick={() => up('skin')(i)} />)}</div></div>
+      <div class="fl"><span>发式</span><Pick l={LOOKS.hair} k="hair" /></div><div class="fl"><span>肤色</span><div class="sws">{SKINS.map((c, i) => <button key={c} aria-label={LOOKS.skin[i]} title={LOOKS.skin[i]} class={cx(look.skin === i && 'act')} style={{ background: c }} onClick={() => up('skin')(i)} />)}</div></div>
       <div class="fl"><span>袍式</span><Pick l={LOOKS.robe} k="robe" /></div><div class="fl"><span>衣色</span><div class="sws">{HUES.map(h => <button key={h} aria-label={`衣色 ${h}`} class={cx(look.hue === h && 'act')} style={{ background: `hsl(${h} 46% 52%)` }} onClick={() => up('hue')(h)} />)}</div></div>
       {!lookOnly && <><hr /><label class="fl"><span>天地之名</span><input class="input" value={world} maxLength={20} placeholder={`${name.trim() || '无名'}的灵境`} onInput={e => setWorld((e.target as HTMLInputElement).value)} /></label><div class="fl"><span>难度</span><div class="seg big">{DIFF.map(([n, d], i) => <button key={n} class={cx(diff === i + 1 && 'act')} aria-pressed={diff === i + 1} onClick={() => setDiff((i + 1) as 1 | 2 | 3)}><b>{n}</b><em>{d}</em></button>)}</div></div><label class="fl"><span>天地种子</span><input class="input" value={seed} maxLength={24} placeholder="留空则随机" onInput={e => setSeed((e.target as HTMLInputElement).value)} /></label></>}
       <footer><Btn onClick={close}>返回</Btn><Btn kind="pri" disabled={!ok} onClick={() => void commit()}>{lookOnly ? '就这样' : '踏入灵境'}</Btn></footer></div></div>;

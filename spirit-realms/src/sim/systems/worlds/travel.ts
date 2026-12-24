@@ -4,13 +4,14 @@ import type { BuildFunc, WorldId } from '../../../shared/types';
 import type { BldEnt, PlayerEnt } from '../../ents';
 import type { Game } from '../../game';
 import type { World } from '../../world';
-import { WORLDS } from '../../../shared/data';
+import { getItem, WORLDS } from '../../../shared/data';
 import { pushOut } from '../../../shared/physics';
 import { onInteract } from '../../registry';
 import { gameOf, svc } from '../../services';
 import { alive } from '../progress/priv';
 import { place } from '../progress/move';
 import { attune, gateData, lineup, mainWorld, offer } from './unlock';
+import { ensureBoss } from '../spawn';
 
 export const GATE_R = 6;
 /** r 米内（按建筑边缘计）最近的指定功能建筑 */
@@ -43,12 +44,25 @@ export function travel(p: PlayerEnt, key: string, x?: number, z?: number) {
   w.fx({ f: 'magic', s: 'portal', x: p.x, y: p.y + 1, z: p.z, el: 'light' });
 }
 export function altarData(p: PlayerEnt, natural: boolean): AltarData {
-  const g = gameOf(p), el = lineup(p); return { world: natural, elements: el, worlds: WORLDS.flatMap(({ id }) => { const d = mainWorld(id)!; return d.unlock.flat().flatMap(c => c.t === 'resonance' ? [{ id: d.id as WorldId, name: d.name, text: c.text, element: c.element, have: el[c.element] ?? 0, count: c.count, unlocked: g.save.worlds.includes(d.id as WorldId) }] : []); }) };
+  const g = gameOf(p), el = lineup(p); return { world: natural, elements: el, worlds: WORLDS.flatMap(({ id }) => { const d = mainWorld(id)!; return d.unlock.flat().flatMap(c => c.t === 'resonance' ? [{ id: d.id as WorldId, name: d.name, text: c.text, element: c.element, have: el[c.element] ?? 0, count: c.count, unlocked: g.save.worlds.includes(d.id as WorldId) }] : []); }), boss: bossState(p) };
+}
+/** 界主近况与重召祭品：战胜过一次后，可在祭坛以灵晶提前唤回 */
+function bossState(p: PlayerEnt): AltarData['boss'] {
+  const g = gameOf(p), w = g.worldOf(p), b = w.def.boss, s = w.state.spawn as { boss?: number; bossAt?: number } | undefined; if (!b || w.tier) return undefined;
+  return { sp: b.sp, lv: b.lv, kills: g.save.bossKills[b.sp] ?? 0, alive: s?.boss !== undefined && !!w.get(s.boss) && !w.get(s.boss)!.dead, left: Math.max(0, Math.ceil((s?.bossAt ?? 0) - g.save.played)), cost: { id: 'crystal', n: 10 + b.lv } };
 }
 const openGate = (p: PlayerEnt, e: BldEnt) => gameOf(p).send(p, { m: 'open', ui: 'gate', id: e.id, data: gateData(p, !!e.data.world) });
 const openAltar = (p: PlayerEnt, e: BldEnt) => gameOf(p).send(p, { m: 'open', ui: 'altar', id: e.id, data: altarData(p, !!e.data.world) });
 onInteract('bld:gate', (_w, p, e: BldEnt) => { if (alive(p)) openGate(p, e); });
-onInteract('bld:altar', (_w, p, e: BldEnt) => { if (alive(p)) openAltar(p, e); });
+onInteract('bld:altar', (w, p, e: BldEnt, act) => {
+  if (!alive(p)) return;
+  if (act === 'boss') {
+    const b = bossState(p), no = (t: string) => svc.toast(p, t, 'bad'); if (!b || p.realm) return; if (Math.hypot(e.x - p.x, e.z - p.z) > GATE_R + e.radius) return no('需要靠近共鸣祭坛');
+    if (b.alive) return no('界主正在它的领地等你'); if (!b.kills) return no('先以自己的本事胜它一次，它才肯应召'); if (!svc.takeNear(p, [b.cost])) return no(`需要「${getItem(b.cost.id)?.name}」×${b.cost.n}`);
+    if (!ensureBoss(w, true)) return svc.giveOrDrop(p, b.cost.id, b.cost.n); w.fx({ f: 'magic', s: 'unlock', x: e.x, y: e.y + 1.5, z: e.z, el: 'light', n: 3 });
+  }
+  openAltar(p, e);
+});
 
 export function registerTravel(g: Game) {
   const far = (p: PlayerEnt, n: string) => svc.toast(p, `需要靠近${n}`, 'bad');

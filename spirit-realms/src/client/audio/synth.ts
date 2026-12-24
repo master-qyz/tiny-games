@@ -3,13 +3,15 @@ import { DRUMS, SR, mtof, type NoiseKind } from './dsp';
 import { generate, type Raw } from './bank';
 
 export type Ctx2 = BaseAudioContext;
-const cache = new Map<string, AudioBuffer>(), pending = new Set<string>(); let worker: Worker | null = null;
+const cache = new Map<string, AudioBuffer>(), pending = new Set<string>(), queue: string[] = []; let worker: Worker | null = null, busy = 0;
 const wrap = ({ sr, ch }: Raw) => { const b = new AudioBuffer({ length: ch[0].length, numberOfChannels: ch.length, sampleRate: sr }); ch.forEach((c, i) => b.copyToChannel(c as Float32Array<ArrayBuffer>, i)); return b; };
 const memo = (k: string) => { let b = cache.get(k); if (!b) cache.set(k, b = wrap(generate(k))); return b; };
+/** 依次派发给采样线程：乐器优先，环境循环(较慢)垫后；已被当场生成的跳过 */
+const feed = () => { while (worker && busy < 2 && queue.length) { const i = Math.max(0, queue.findIndex(k => k[0] !== 'l')), k = queue.splice(i, 1)[0]; if (cache.has(k)) { pending.delete(k); continue; } busy++; worker.postMessage(k); } };
 /** 交给采样线程；之后 want() 只在后台生成 */
-export function useWorker(w: Worker) { worker = w; w.onmessage = (e: MessageEvent<Raw & { key: string }>) => { pending.delete(e.data.key); if (!cache.has(e.data.key)) cache.set(e.data.key, wrap(e.data)); }; w.onerror = e => { console.warn('[audio] 采样线程不可用', e.message); worker = null; pending.clear(); }; }
+export function useWorker(w: Worker) { worker = w; w.onmessage = (e: MessageEvent<Raw & { key: string }>) => { busy--; pending.delete(e.data.key); if (!cache.has(e.data.key)) cache.set(e.data.key, wrap(e.data)); feed(); }; w.onerror = e => { console.warn('[audio] 采样线程不可用', e.message); worker = null; busy = 0; queue.length = 0; pending.clear(); }; }
 /** 采样是否就绪；未就绪则请求后台生成(无线程时当场生成) */
-export function want(k: string): boolean { if (cache.has(k)) return true; if (!worker) { memo(k); return true; } if (!pending.has(k)) { pending.add(k); worker.postMessage(k); } return false; }
+export function want(k: string): boolean { if (cache.has(k)) return true; if (!worker) { memo(k); return true; } if (!pending.has(k)) { pending.add(k); queue.push(k); feed(); } return false; }
 
 export const noiseBuf = (k: NoiseKind) => memo('n:' + k);
 export const loopBuf = (id: string) => memo('l:' + id);

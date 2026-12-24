@@ -6,9 +6,9 @@ import { getItem, getReaction, getResonance, getSpecies, getWorld } from '../../
 import { ELEMENT_INFO, RARITY_INFO } from '../../../shared/data/elements';
 import { BeastPic, cx, ItemIcon, rColor } from '../kit';
 import { Ico, Key } from '../icons';
-import { beat, chatOpen, compact, discoveries, loots, route, toasts, touch, type Discover } from '../local';
+import { beat, chatOpen, compact, discoveries, loots, portrait, route, toasts, touch, type Discover } from '../local';
 
-export function Toasts() { return <div class="toasts" role="status">{toasts.value.map(t => <div key={t.id} class={cx('toast', t.kind)}><span>{t.text}{t.n > 1 && <b> ×{t.n}</b>}</span></div>)}</div>; }
+export function Toasts() { return <div class={cx('toasts', compact.value && 'c', portrait.value && 't')} role="status">{toasts.value.map(t => <div key={t.id} class={cx('toast', t.kind)}><span>{t.text}{t.n > 1 && <b> ×{t.n}</b>}</span></div>)}</div>; }
 export function Loots() { return <div class="loots">{loots.value.map(l => { const d = getItem(l.id); return <div key={l.key} class="loot"><ItemIcon id={l.id} size={24} /><span style={{ color: rColor(l.q && l.q > 1 ? l.q : d?.rarity) }}>{d?.name ?? l.id}</span><b key={l.n}>+{l.n}</b></div>; })}</div>; }
 
 // ───── 新发现 ─────

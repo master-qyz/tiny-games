@@ -64,7 +64,8 @@ float sat(float x){return clamp(x,0.,1.);}
 float fogK(float d){float a=sat((d-uFogR.x)/(uFogR.y-uFogR.x));float e=uFogR.z>0.?1.-exp(-uFogR.z*uFogR.z*d*d):0.;return max(a,e);}`;
 export const VERT = `varying float vFog;uniform float uTime;`;
 /** 片元尾：c=颜色 a=不透明度 add=加色比例(0 普通 1 纯加色)；白昼自动降低加色，避免在明亮草地上发白 */
-export const OUT = `add*=1.-.64*uDay;float fg=fogK(vFog);c=mix(c,uFog,fg*(1.-add));a*=1.-fg*add*.85;gl_FragColor=vec4(c,1.);
+/** 公共尾段：日光抑制加色、近镜淡出(防止特效糊住镜头)、雾 */
+export const OUT = `add*=1.-.64*uDay;a*=smoothstep(.8,3.2,1./gl_FragCoord.w);float fg=fogK(vFog);c=mix(c,uFog,fg*(1.-add));a*=1.-fg*add*.85;gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 gl_FragColor=vec4(gl_FragColor.rgb*a,a*(1.-add));`;

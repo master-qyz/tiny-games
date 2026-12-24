@@ -6,7 +6,7 @@ import { head } from './face';
 import { colr2, type Mk } from './weapon';
 
 /** board：平时背在身后，疾跑/腾空时落到脚下(at 为足底坐标偏移，lift 抬升，wheel=人在轮中) */
-export interface WingMeta { style: 'back' | 'feet' | 'hips' | 'head' | 'board'; at?: V3; lift?: number; wheel?: boolean; stand?: [number, number] }
+export interface WingMeta { style: 'back' | 'feet' | 'hips' | 'head' | 'board'; /** 滑翔俯身角 */ pitch?: number; at?: V3; lift?: number; wheel?: boolean; stand?: [number, number] }
 const PI = Math.PI, back: WingMeta = { style: 'back' }, feet: WingMeta = { style: 'feet' }, hips: WingMeta = { style: 'hips' };
 type F = (m: Mk, P: Pal) => WingMeta;
 /** 沿 +y 的几何体转向：φ 为与 +x 的夹角 */

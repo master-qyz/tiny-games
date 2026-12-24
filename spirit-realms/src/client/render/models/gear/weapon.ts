@@ -11,7 +11,7 @@ export interface Mk { piece(m: Mount, f: (b: Rig) => void): void }
 /** 兵器几何要点：长度(拖尾/双手握点/出手点) */
 export interface WMeta { tip: number; base: number; two?: V3; muzzle?: V3 }
 export const WMETA: Record<WeaponType, WMeta> = {
-  sword: { tip: 1.02, base: 0.2 }, greatsword: { tip: 1.55, base: 0.3, two: [0, -0.2, 0] }, dagger: { tip: 0.42, base: 0.06 }, spear: { tip: 1.25, base: 0.75, two: [0, -0.42, 0] }, hammer: { tip: 0.98, base: 0.7, two: [0, -0.24, 0] }, scythe: { tip: 1.05, base: 0.8, two: [0, -0.4, 0] },
+  sword: { tip: 1.02, base: 0.2 }, greatsword: { tip: 1.55, base: 0.3, two: [0, -0.2, 0] }, dagger: { tip: 0.42, base: 0.06 }, spear: { tip: 1.25, base: 0.75, two: [0, 0.36, 0] }, hammer: { tip: 0.98, base: 0.7, two: [0, -0.24, 0] }, scythe: { tip: 1.05, base: 0.8, two: [0, -0.4, 0] },
   bow: { tip: 0.7, base: 0.4 }, gun: { tip: 0.2, base: 0, muzzle: [0, 0.08, 0.42] }, staff: { tip: 0.95, base: 0.7, two: [0, -0.35, 0] }, fist: { tip: 0.12, base: -0.05 }, whip: { tip: 1.4, base: 0.5 }, fan: { tip: 0.46, base: 0.15 }, ring: { tip: 0.34, base: 0.1 }, umbrella: { tip: 1.05, base: 0.4 }, lute: { tip: 0.5, base: 0, two: [0, 0.4, 0] }, cannon: { tip: 0.4, base: 0, two: [0, 0.02, 0.36], muzzle: [0, 0.16, 0.72] },
 };
 const PI = Math.PI;

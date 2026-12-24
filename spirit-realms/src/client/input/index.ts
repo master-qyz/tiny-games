@@ -23,7 +23,7 @@ import { TouchLayer } from './touch';
 const FROZEN: StatusId[] = ['stun', 'frozen', 'sleep', 'float', 'timestop'], NO_ACT: StatusId[] = [...FROZEN, 'fear', 'charm'], ROOTED: StatusId[] = [...FROZEN, 'root'];
 const SKILL_KEYS: Record<string, SkillKey> = { KeyQ: 'armor', KeyE: 'wing', KeyR: 'relic', KeyZ: 'combo', KeyV: 'ult' };
 const UI_KEYS = new Set(['Tab', 'KeyK', 'KeyC', 'KeyL', 'KeyN', 'KeyJ', 'KeyM', 'KeyB', 'KeyP', 'KeyO', 'KeyH', 'KeyI', 'Enter', 'NumpadEnter', 'Escape', 'F1', 'Slash']);
-const CMDS = ['follow', 'attack', 'gather', 'stay'] as const, CMD_NAME = { follow: '跟随左右', attack: '迎敌进攻', gather: '四处采集', stay: '原地驻守' };
+const CMDS = ['follow', 'attack', 'gather', 'stay'] as const;
 const typing = () => { const e = document.activeElement as HTMLElement | null; return !!e && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) || e.isContentEditable); };
 
 class Ctl implements Controller {
@@ -120,7 +120,7 @@ class Ctl implements Controller {
   private dodge() { const b = this.body; if (!b || !this.able || b.swimming) return; const [x, z] = this.wish(), rot = Math.hypot(x, z) > 0.1 ? Math.atan2(x, z) : this.aimer.target ? this.rig.yaw + Math.PI : b.rot; this.faceT = 0; this.c.send({ c: 'dodge', rot: angDiff(0, rot) }); }
   private toggleLock() { const a = this.aimer; a.lock = a.lock ? null : a.target && hostile(this.c, a.target) ? a.target : null; this.c.audio.ui('click'); }
   private nextPreset() { const s = this.c.store, n = s.presets.value.length || 3, cur = s.profile.value?.preset ?? 0; for (let i = 1; i < n; i++) { const j = (cur + i) % n; if (Object.values(s.presets.value[j] ?? {}).some(Boolean)) { this.c.send({ c: 'preset', i: j }); return; } } this.c.ui.toast('其他阵谱尚未布置（按 K 编排灵阵）', 'info'); }
-  private nextCmd() { const t = this.aimer.target, h = this.hud.cmd, i = CMDS.indexOf(h.value); h.value = t && hostile(this.c, t) && h.value !== 'attack' ? 'attack' : CMDS[(i + 1) % CMDS.length]; this.c.send({ c: 'command', mode: h.value, target: h.value === 'attack' ? t?.id : undefined }); this.c.ui.toast(`随行灵兽：${CMD_NAME[h.value]}`, 'info'); }
+  private nextCmd() { const t = this.aimer.target, h = this.hud.cmd, i = CMDS.indexOf(h.value); h.value = t && hostile(this.c, t) && h.value !== 'attack' ? 'attack' : CMDS[(i + 1) % CMDS.length]; this.c.send({ c: 'command', mode: h.value, target: h.value === 'attack' ? t?.id : undefined }); }
   private bag() { return this.c.store.realm.value?.bag ?? this.c.store.bag.value; }
   private slotOf(id: string) { return this.bag().findIndex(s => s?.id === id); }
   private selectHot(i: number) { const s = this.c.store; if (i >= HOT_SIZE) return; const id = s.hot.value[i]; s.hotSel.value = s.hotSel.value === i || !id ? -1 : i; this.cancelThrow(); this.c.audio.ui('click'); }

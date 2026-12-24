@@ -128,5 +128,6 @@ void main(){
   float sp=an+log(r+.08)*1.6+T*3.;float n=nz(vec2(sp/TAU*2.,r*.7+sd)).g;float st=smoothstep(.45,.95,n);float m=smoothstep(.1,.35,r)*(1.-smoothstep(.8,1.,r));a=m*(st*.55+.05)+ln(r-.95,lw*1.3)*.4*st;c=mix(vC1,vC2,st);add=.6;
  }
  // 敌方：红色描边
+ if(ty>3)a*=mix(1.,.6,sat((S-4.5)/7.));
  if(foe>.5&&(ty>3||ty==0)){float R=ty==0?.12+.88*(1.-pow(1.-k,2.6)):.955;float e=ln(r-R,.05+lw*1.5)*(ty==0?1.-k:.9);c=mix(c,vec3(1.,.1,.05),sat(e)*.9);a=max(a,e*.95);add=mix(add,.35,e);}
  a=sat(a)*vA.z;if(a<.004)discard;${OUT}}`;
