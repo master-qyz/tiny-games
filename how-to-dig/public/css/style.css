@@ -914,6 +914,9 @@ body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto 
 }
 
 /* 减少动态效果 */
+/* 很窄的横屏手机：好友面板和换装面板放不下，打开好友面板时先收起换装 */
+@media (max-height: 520px) and (max-width: 720px) and (orientation: landscape) { .title.friends .pf { display: none; } }
+
 /* 不算高的电脑窗口：好友面板放到按钮右边，免得被底栏挡住 */
 @media (min-height: 521px) and (max-height: 680px) and (min-width: 920px) and (orientation: landscape) {
   .t-btns { position: relative; }

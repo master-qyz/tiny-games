@@ -35,7 +35,7 @@ export class RemoteNet {
     this.rtt = 0; this.connect();
   }
   connect() {
-    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+    const url = new URL('./ws', location.href); url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; url.search = url.hash = '';   // 相对当前页面，放在子目录下也能连
     let ws; try { ws = this.ws = new WebSocket(url); } catch { return this.retry(); }
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => { const again = this.token; ws.send(JSON.stringify({ ...this.hello, fresh: !this.live, t: again || this.hello.t === 'join' ? 'join' : this.hello.t, room: this.room, token: this.token })); };
@@ -43,7 +43,7 @@ export class RemoteNet {
       if (this.closed || ws !== this.ws) return;
       const m = decode(e.data);
       if (m.t === 'init') { this.token = m.token; this.room = m.room; this.tries = 0; this.live = true; tokenOf(m.room, m.token); this.onState('ok'); }
-      else if (m.t === 'err') { this.closed = true; tokenOf(this.room, ''); this.onState('err', m.why); ws.close(); return; }
+      else if (m.t === 'err') { this.closed = true; if (m.gone) tokenOf(this.room, ''); this.onState('err', m.why, !m.gone); ws.close(); return; }
       else if (m.t === 'pong') { this.rtt = Math.round(performance.now() - m.n); return; }
       this.onMsg(m);
     };
@@ -51,10 +51,11 @@ export class RemoteNet {
     ws.onerror = () => {};
   }
   retry() {
-    if (++this.tries > (this.live ? 12 : 2)) { this.closed = true; this.onState('err', this.live ? '和服务器断开了，点「加入工地」回到原来的房间' : '连不上服务器', this.live); return; }
+    if (++this.tries > (this.live ? 12 : 4)) { this.closed = true; this.onState('err', this.live ? '和服务器断开了，点「加入工地」回到原来的房间' : '连不上服务器，过一会儿再试', true); return; }
     this.onState('retry', this.tries);
     setTimeout(() => { if (!this.closed) this.connect(); }, Math.min(4000, 500 * this.tries));
   }
+  get down() { return this.ws?.readyState !== 1; }
   send(m) { if (this.ws && this.ws.readyState === 1 && this.live) this.ws.send(JSON.stringify(m)); }
   update(dt) { this.pt = (this.pt || 0) + dt; if (this.pt > 2) { this.pt = 0; this.send({ t: 'ping', n: performance.now(), p: this.rtt }); } }
   // 4000：告诉服务器是主动退出。断着网时告诉不了，就留着令牌，回来还能认回原来的车

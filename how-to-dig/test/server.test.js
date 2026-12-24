@@ -56,3 +56,18 @@ test('同一个来源开房太快会被拦；别的来源不受影响', async ()
   const from = (ip) => new Promise((ok) => { const ws = new WebSocket(`ws://localhost:${PORT}/ws`, { headers: { 'x-forwarded-for': ip } }); ws.binaryType = 'arraybuffer'; ws.on('open', () => ws.send(JSON.stringify(J({ t: 'create' })))); ws.on('message', (d, bin) => { const m = decode(bin ? d : d.toString()); if (m.t === 'init' || m.t === 'err') { ok(m); ws.close(4000); } }); });
   for (let i = 0; i < 15; i++) assert.equal((await from('203.0.113.7')).t, 'init'); assert.match((await from('203.0.113.7')).why, /太快/); assert.equal((await from('203.0.113.8')).t, 'init');
 });
+test('公共工地进出过一百多人以后，随机组队照样能进', async () => {
+  const stay = await client(J({ t: 'match' })), room = (await stay.wait((m) => m.t === 'init')).room, seen = new Set();
+  for (let i = 0; i < 110; i++) { const c = await client(J({ t: 'join', room })), m = await c.wait((q) => q.t === 'init' || q.t === 'err'); assert.equal(m.t, 'init', m.why); assert.ok(m.you > 0 && m.you < 100 && m.you !== 1); seen.add(m.you); const gone = new Promise((r) => c.ws.on('close', r)); c.ws.close(4000); await gone; }
+  assert.ok(seen.size > 90); stay.ws.close(4000);
+});
+test('报错带不带 gone：房间真没了才让客户端丢房间号', async () => {
+  const no = await client(J({ t: 'join', room: 'ZZZZ' })); assert.equal((await no.wait((m) => m.t === 'err')).gone, 1);
+  const a = await client(J({ t: 'create' })), room = (await a.wait((m) => m.t === 'init')).room, all = [a]; for (let i = 0; i < 7; i++) { const c = await client(J({ t: 'join', room })); await c.wait((m) => m.t === 'init'); all.push(c); }
+  const full = await client(J({ t: 'join', room })), e = await full.wait((m) => m.t === 'err'); assert.match(e.why, /满了/); assert.equal(e.gone, undefined); for (const c of all) c.ws.close(4000);
+});
+test('疯狂刷消息的连接会被断开；被拒绝的连接不占名额', async () => {
+  const c = await client(J({ t: 'create' })); await c.wait((m) => m.t === 'init'); const gone = new Promise((r) => c.ws.on('close', r)); for (let i = 0; i < 4000; i++) c.ws.send('1'); await gone;
+  const raw = (ip) => new Promise((ok) => { const ws = new WebSocket(`ws://localhost:${PORT}/ws`, { headers: { 'x-real-ip': ip } }), o = { ws, closed: new Promise((r) => ws.on('close', r)) }; ws.on('open', () => ok(o)); ws.on('error', () => ok(o)); });
+  const many = await Promise.all(Array.from({ length: 60 }, () => raw('198.51.100.9'))); await Promise.race(many.slice(40).map((x) => x.closed)); await new Promise((r) => setTimeout(r, 300)); assert.equal(many.filter((x) => x.ws.readyState === 1).length, 40); for (const x of many) x.ws.terminate();
+});

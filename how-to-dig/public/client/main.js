@@ -52,12 +52,12 @@ addEventListener('resize', resize); resize();
 const profile = Object.assign({ name: `挖机${10 + ((Math.random() * 89) | 0)}号`, color: COLORS[(Math.random() * COLORS.length) | 0], hat: 'helmet' }, store.get('profile', {}));
 const settings = { master: 0.8, music: 0.5, sfx: 0.9, sens: 1, invert: false, quality: 'high' };
 let G = null;           // 当前会话
-let online = false, lobby = 0;   // 有没有联机服务器；公共工地里有几个人
+let online = false, seeking = false, lobby = 0;   // 有没有联机服务器；公共工地里有几个人
 
 // ---------------- 输入 ----------------
 const input = createInput(canvas, {
   down: (b) => G?.press(b), up: (b, cancel) => G?.unpress(b, cancel), key: (c) => G?.key(c), keyup: () => {},
-  unlock: () => { if (G && !G.demo && !G.over && !ui.typing) G.pause(true); },
+  unlock: () => { if (G && !G.demo && !G.over && !G.down && !ui.typing) G.pause(true); },
   lockFail: () => { if (G && !G.lfHint) { G.lfHint = true; ui.toast('这个页面不能锁定鼠标：移动鼠标转视角，贴住屏幕边缘可以一直转', { kind: 'info' }); } },
   touchMode: () => enableTouch(), mouseMode: () => ui.touch(false),
 });
@@ -86,9 +86,9 @@ const ui = createUI({
   onQuick: (i) => G?.net.send({ t: 'quick', i }),
   onRescue: () => G?.rescue(),
   onResume: () => G?.pause(false),
-  onQuit: () => { toTitle(); },
+  onQuit: () => { toTitle(G?.net.hello && G.net.down ? G.net.room : ''); },   // 断着网时退出：房间号留着，网好了还能回去
   onCodexClose: () => { if (G) G.cx = false; },
-  onHat: (hat) => { profile.hat = hat; store.set('profile', profile); G?.preview?.setHat(hat); G?.net.send({ t: 'hat', id: hat }); },
+  onHat: (hat) => { profile.hat = hat; if (G?.net.hello) G.net.hello.hat = hat; store.set('profile', profile); G?.preview?.setHat(hat); G?.net.send({ t: 'hat', id: hat }); },
   onProfile: (p) => { saveProfile(p); G?.preview?.setColor(profile.color); },
   onSettings: (s) => {
     Object.assign(settings, s); audio.setVolume({ master: s.master, music: s.music, sfx: s.sfx });
@@ -150,9 +150,12 @@ class Game {
     else this.net = new LocalNet({ profile, save: opt.save, seed: opt.seed ?? (params.get('seed') ? +params.get('seed') : undefined), onMsg, lag: LAG, demo: this.demo });
   }
   netState(s, why, keep) {
-    if (s === 'retry') ui.setMode('connecting', this.id ? '网络断了一下，正在重新接上……' : '正在连接……');
-    else if (s === 'ok') { if (!this.demo && !this.paused) ui.setMode('play'); }
-    else if (s === 'err') { toTitle(keep && this.room); ui.toast(why || '连接失败', { kind: 'bad' }); }
+    if (s === 'retry') {
+      if (why === 1 && this.id) { clearTimeout(this.cutT); this.cutT = setTimeout(() => { if (this.over || !this.net.down) return; this.down = true; input.unlock(); input.reset(); input.enabled = false; }, 1000); }   // 断了超过一秒就放开鼠标，不然点不到「算了」；接上后 begin() 会锁回去
+      ui.setMode('connecting', this.id ? '网络断了一下，正在重新接上……' : '正在连接……');
+    }
+    else if (s === 'ok') { this.down = false; if (!this.demo && !this.paused) ui.setMode('play'); }
+    else if (s === 'err') { toTitle(keep ? this.net.room : ''); ui.toast(why || '连接失败', { kind: 'bad', ms: /^挂机/.test(why) ? 60e3 : 8000 }); }
   }
 
   // ======== 消息 ========
@@ -328,7 +331,7 @@ class Game {
       case 'honk': { const p = this.pl.get(d.id); if (!p) break; p.honkT = 1; audio.play('honk', { x: p.x, y: p.y + 2, z: p.z }, { rate: p.bot ? 1.5 : 0.8 + (d.id % 5) * 0.12 }); break; }
       case 'chat': { const p = this.pl.get(d.id); if (!p) break; p.chat = d.s; p.chatT = 3 + d.s.length * 0.08; audio.play('chat', this.pos(d.id), { gain: 0.6 }); if (!p.bot && !this.solo) ui.feed(`${p.name}：${d.s}`); break; }
       case 'look': { const p = this.pl.get(d.id); if (p) { p.name = d.name; p.color = d.color; p.hat = d.hat; p.v.setColor(d.color); p.v.setHat(d.hat); } break; }
-      case 'hat': case 'gacha': { const p = this.pl.get(d.id); if (!p) break; p.hat = d.hat; p.v.setHat(d.hat); if (n === 'gacha') { const P = this.pos(d.id); fx.confetti(P.x, P.y + 2, P.z, 60); audio.play('gacha', P); ui.feed(`${p.name} 扭到了「${HATS[d.hat].name}」`); if (d.id === this.id) { profile.hat = d.hat; store.set('profile', profile); const s = ownedHats(); s.add(d.hat); store.set('hats', [...s]); ui.toast(`新帽子：${HATS[d.hat].name}`, { kind: 'good' }); } } break; }
+      case 'hat': case 'gacha': { const p = this.pl.get(d.id); if (!p) break; p.hat = d.hat; p.v.setHat(d.hat); if (n === 'gacha') { const P = this.pos(d.id); fx.confetti(P.x, P.y + 2, P.z, 60); audio.play('gacha', P); ui.feed(`${p.name} 扭到了「${HATS[d.hat].name}」`); if (d.id === this.id) { profile.hat = d.hat; if (this.net.hello) this.net.hello.hat = d.hat; store.set('profile', profile); const s = ownedHats(); s.add(d.hat); store.set('hats', [...s]); ui.toast(`新帽子：${HATS[d.hat].name}`, { kind: 'good' }); } } break; }
       case 'buy': { audio.play('buy'); const nm = UPGRADES[d.id]?.name || '炸药'; ui.toast(`${this.nameOf(d.by)} 买了${nm}${d.lv ? ` ${'★'.repeat(d.lv)}` : ''}  -¥${d.cost}`, { kind: 'good', icon: d.id }); const s = this.hub.shop; fx.confetti(s.x, this.hub.y + 3, s.z, 40); this.mark('buy'); if (d.id === 'drill' && d.lv === 1) this.talk('drill1', this.team.ch < 2 ? [`好钻头。先凑够 ¥${this.team.gate}，底下那层橙色的就有好货了。`] : ['好钻头。黏土层在三米往下，橙色的那层，里面的东西贵得多。']); if (d.id === 'drill' && d.lv === 2) this.talk('drill2', ['连石头都能挖了？那下面……咳，没什么。你挖你的。']); break; }
       case 'deny': audio.play('deny'); ui.toast(d.why, { kind: 'bad' }); break;
       case 'bury': { const p = this.pl.get(d.id); if (!p) break; const P = this.pos(d.id); fx.dirt(P.x, P.y, P.z, 0x8a5a34, 30, 1); audio.play('bury', P); if (d.by) ui.feed(d.by === d.id ? `${p.name} 把自己埋了` : `${this.nameOf(d.by)} 活埋了 ${p.name}`); if (d.id === this.id) { ui.toast('你被埋了！狂按空格钻出来', { kind: 'bad' }); this.buried = true; } break; }
@@ -801,20 +804,21 @@ function start(opt) {
   G = new Game({ solo: opt.solo, save, hello: opt.hello });
 }
 function toTitle(room) {
-  G?.dispose(); input.enabled = false; input.unlock(); input.reset(); env.sky(0); env.revealWhale(false); env.setMood('day'); history.replaceState(null, '', room ? `?room=${room}` : location.pathname);
+  G?.dispose(); input.enabled = false; input.unlock(); input.reset(); env.sky(0); env.revealWhale(false); env.setMood('day'); history.replaceState(null, '', room ? `?room=${encodeURIComponent(room)}` : location.pathname);
   G = new Game({ demo: true, seed: 20240817 }); title();
   if (online) probe().then(() => { if (G?.demo) title(); });
 }
 function title() {
   const s = store.get('save', null), url = new URLSearchParams(location.search).get('room');
-  ui.showTitle({ hasSave: !!s, lobby, saveText: s ? `${CHAPTERS[s.ch]?.title || ''} · ¥${(s.money || 0).toLocaleString()}` : '', online, roomFromUrl: url ? url.toUpperCase().slice(0, 6) : '', profile, hats: [...ownedHats()].filter((h) => HATS[h]) });
+  ui.showTitle({ hasSave: !!s, lobby, seeking, saveText: s ? `${CHAPTERS[s.ch]?.title || ''} · ¥${(s.money || 0).toLocaleString()}` : '', online, roomFromUrl: url ? url.toUpperCase().slice(0, 6) : '', profile, hats: [...ownedHats()].filter((h) => HATS[h]) });
   audio.music('title');
 }
-async function probe() { if (!location.protocol.startsWith('http')) return false; try { const r = await fetch('./api/health', { cache: 'no-store' }); const j = r.ok && await r.json(); if (j?.game !== 'how-to-dig') return false; lobby = j.open | 0; return true; } catch { return false; } }
+// 问一声有没有联机服务器：true 有，false 没有（单机网页版），null 暂时连不上
+async function probe() { if (!location.protocol.startsWith('http')) return false; try { const r = await fetch('./api/health', { cache: 'no-store' }); if (r.status >= 500) return null; const j = r.ok && await r.json(); if (j?.game !== 'how-to-dig') return false; lobby = j.open | 0; return true; } catch (e) { return e instanceof SyntaxError ? false : null; } }
 
 G = new Game({ demo: true, seed: 20240817 });
 title();
-probe().then((o) => { online = o; if (G?.demo) title(); });
+(async function find(n) { const o = await probe(); online = !!o; seeking = o === null && n < 8; if (G?.demo) title(); if (seeking) setTimeout(find, 1500 + n * 1000, n + 1); })(0);   // 服务器正在更新时，过几秒自己再问
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) enableTouch();
 
 let last = performance.now(), slowT = 0, frames = 0;

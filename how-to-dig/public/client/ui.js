@@ -788,7 +788,7 @@ export function createUI(handlers = {}) {
     e._text = t; e._n = 1; e._cnt = cnt;
     toasts.append(e);
     anim(e, [{ transform: 'translateX(-1.5rem) rotate(-3deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: BOUNCE });
-    e._timer = setTimeout(() => leave(e), Math.max(2600, 1400 + t.length * 110));
+    e._timer = setTimeout(() => leave(e), o.ms || Math.max(2600, 1400 + t.length * 110));
   }
 
   const bq = [];
@@ -1234,12 +1234,12 @@ export function createUI(handlers = {}) {
   codeIn.addEventListener('input', () => { if (/room=/i.test(codeIn.value)) codeIn.value = codeVal(); });
   const matchText = h('span', '', '随机组队'), matchBtn = btn('mini-btn', () => on('onMatch', getProf()), ico('horn'), matchText);
   const frOn = h('div', 'fr-on', btn('mini-btn yel', () => on('onCreateRoom', getProf()), ico('home'), '开一个新工地'), matchBtn, h('div', 'fr-or', '或者加入朋友的工地'), h('div', 'fr-join', codeIn, btn('mini-btn', tryJoin, '加入')));
-  const frOff = h('div', 'fr-off', h('b', '', '联机需要先开服务器'), h('span', '', '在游戏目录运行 ', h('code', '', 'npm start'), '，用它给出的网址打开游戏，再把链接发给朋友。最多 8 台挖掘机一起挖。'));
+  const offT = h('b', '', '联机需要先开服务器'), offHow = h('span', '', '在游戏目录运行 ', h('code', '', 'npm start'), '，用它给出的网址打开游戏，再把链接发给朋友。最多 8 台挖掘机一起挖。'), frOff = h('div', 'fr-off', offT, offHow);
   const frPanel = h('div', 'fr-panel', frOn, frOff);
   frPanel.hidden = true;
   function toggleFriends(v) {
     frPanel.hidden = v === undefined ? !frPanel.hidden : !v;
-    frBtn.classList.toggle('sel', !frPanel.hidden);
+    frBtn.classList.toggle('sel', !frPanel.hidden); titleEl.classList.toggle('friends', !frPanel.hidden);
     if (!frPanel.hidden) anim(frPanel, [{ transform: 'translateY(-.6rem)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'ease-out' });
   }
 
@@ -1329,6 +1329,7 @@ export function createUI(handlers = {}) {
     txt(frT, viaRoom ? '先自己挖' : '和朋友一起挖');
     restartBtn.hidden = !T.hasSave || !!viaRoom;
     frOn.hidden = !T.online; frOff.hidden = T.online;
+    txt(offT, o.seeking ? '正在连接联机服务器……' : '联机需要先开服务器'); offHow.hidden = !!o.seeking;
     txt(matchText, o.lobby > 0 ? `随机组队（${o.lobby} 人在挖）` : '随机组队');
     if (T.room && !T.online) { T.auto = true; toggleFriends(true); } else if (T.auto) { T.auto = false; toggleFriends(false); }   // 探测到服务器后收起说明
     if (T.room) codeIn.value = T.room;

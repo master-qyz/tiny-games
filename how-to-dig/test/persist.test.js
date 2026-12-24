@@ -21,3 +21,20 @@ test('挂机太久会被请下线，动一动就不会', async () => {
     await a.code; assert.equal(on, true); clearInterval(iv); b.ws.close();
   } finally { s.kill('SIGKILL'); }
 });
+test('个人小费凭令牌找回；别人的令牌找不到就从零开始', async () => {
+  const D = mkdtempSync(join(tmpdir(), 'htd-')); writeFileSync(join(D, 'PRSE.json'), JSON.stringify({ v: 1, money: 1, earned: 5, ch: 0, up: {}, open: false, purse: { 'tok-1': { tips: 77, dyn: 3 } } }));
+  let s = await up({ DATA_DIR: D }); const me = (c) => new Promise((r) => c.ws.on('message', (d, b) => { const m = decode(b ? d : d.toString()); if (m.t === 'me') r(m); }));
+  try {
+    const a = await open({ t: 'join', room: 'PRSE', token: 'tok-1' }); assert.equal(a.init.token, 'tok-1'); const m = await me(a); assert.deepEqual([m.tips, m.dyn], [77, 3]);
+    const b = await open({ t: 'join', room: 'PRSE', token: '__proto__' }); assert.notEqual(b.init.token, '__proto__'); assert.equal((await me(b)).tips, 0);
+    const gone = new Promise((r) => s.on('exit', r)); s.kill('SIGTERM'); await gone; assert.deepEqual(JSON.parse(readFileSync(join(D, 'PRSE.json'), 'utf8')).purse['tok-1'], { tips: 77, dyn: 3 });
+  } finally { s.kill('SIGKILL'); rmSync(D, { recursive: true, force: true }); }
+});
+test('房间数到顶：先收掉没人的房间，进度不丢；都有人时说清楚进度还在', async () => {
+  const D = mkdtempSync(join(tmpdir(), 'htd-')); writeFileSync(join(D, 'GOOD.json'), JSON.stringify({ v: 1, money: 9, earned: 9000, ch: 0, up: {} }));
+  const s = await up({ DATA_DIR: D, MAX_ROOMS: '2' }); try {
+    const a = await open({ t: 'create' }), b = await open({ t: 'create' }), full = await open({ t: 'join', room: 'GOOD' }); assert.match(full.err, /进度还在/); assert.match((await open({ t: 'create' })).err, /太挤/);
+    a.ws.close(4000); await a.code; const g = await open({ t: 'join', room: 'GOOD' }); assert.equal(g.init.team.earned, 9000);
+    g.ws.close(4000); await g.code; const again = await open({ t: 'join', room: a.init.room }); assert.equal(again.init?.room, a.init.room); b.ws.close(4000); again.ws.close(4000);
+  } finally { s.kill('SIGKILL'); rmSync(D, { recursive: true, force: true }); }
+});
