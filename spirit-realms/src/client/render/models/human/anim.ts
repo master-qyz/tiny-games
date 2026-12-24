@@ -70,7 +70,7 @@ export class Animator {
     const H = HOLD[this.hk], armed = this.hk !== 'none', air = mode === 'jump' || mode === 'fall' || mode === 'glide', bStyle = I.wing?.style === 'board' && (air || (mode === 'ground' && sp > 5.9));
     if (bStyle) { brd = 1; this.board(T, I.wing!, sp, dt); if (!I.wing!.wheel) { fa = AIR.boardB; fb = AIR.board; } }
     else switch (mode) {
-      case 'ground': this.ground(T, dt); o.spread = this.mv * clamp((sp - 5.5) / 2.5) * 0.45; o.flap = 0.08 + o.spread * 0.3; break;
+      case 'ground': this.ground(T, dt); o.spread = 0.2 + this.mv * clamp((sp - 5.5) / 2.5) * 0.32; o.flap = 0.08 + o.spread * 0.3; break;
       case 'jump': case 'fall': {
         const f = mode === 'fall' ? sm(this.stT * 3.5) : sm(this.stT * 7), w = Math.sin(this.t * 9), j = mode === 'jump'; fa = fb = j ? AIR.jump : AIR.fall; o.spread = j ? 0.75 : 0.95; o.flap = j ? 1 - sm(this.stT * 2) * 0.5 : 0.35;
         this.feet(T, 0.1, j ? 0.36 * f + 0.08 : 0.22, j ? 0.16 : 0.1 + w * 0.05, 0.5, -0.1, j ? 0.1 : 0.12, j ? -0.24 * f : -0.16 - w * 0.05, 0.9); T[HY] = 0.03; T[SX] = j ? 0.12 : 0.02 + w * 0.015; T[HRX] = j ? 0.05 : -0.05; T[RP] = clamp(this.loc.z * 0.018, -0.12, 0.2); break; }
@@ -132,7 +132,7 @@ export class Animator {
     this.spd = this.first ? s.speed : lerp(this.spd, s.speed, Math.min(1, dt * 12)); if (s.speed > 0.4) { const p = Math.atan2(this.loc.x, this.loc.z); this.psi = this.psi + wrap(p - this.psi) * Math.min(1, dt * 12); this.psi = wrap(this.psi); } else this.psi *= Math.exp(-dt * 6);
     this.lean = lerp(this.lean, clamp(this.yawRate * this.spd * 0.012, -0.32, 0.32), Math.min(1, dt * 7)); if (this.loc.y < -1 || this.loc.y > 1) this.airV = this.loc.y; this.mv = sm(this.spd / 0.9);
   }
-  private mode(s: AnimState, I: AnimIn): string { const a: AnimName = s.anim; void I; if ((s as { downed?: boolean }).downed) return 'downed'; switch (a) { case 'jump': case 'fall': case 'glide': case 'swim': case 'dodge': case 'dead': case 'sleep': return a; case 'fly': return 'glide'; case 'eat': return 'eat'; case 'work': return s.speed > 0.6 ? 'ground' : 'work'; default: return s.airborne ? 'fall' : 'ground'; } }
+  private mode(s: AnimState, I: AnimIn): string { const a: AnimName = s.anim; void I; if (s.downed) return 'downed'; switch (a) { case 'jump': case 'fall': case 'glide': case 'swim': case 'dodge': case 'dead': case 'sleep': return a; case 'fly': return 'glide'; case 'eat': return 'eat'; case 'work': return s.speed > 0.6 ? 'ground' : 'work'; default: return s.airborne ? 'fall' : 'ground'; } }
   private feet(T: Float32Array, lx: number, ly: number, lz: number, lp: number, rx: number, ry: number, rz: number, rp: number) { T[FL] = lx; T[FL + 1] = ly; T[FL + 2] = lz; T[FL + 3] = lp; T[FL + 4] = 0.12; T[FR] = rx; T[FR + 1] = ry; T[FR + 2] = rz; T[FR + 3] = rp; T[FR + 4] = -0.12; }
   private gaitAt(v: number, j: number) { let i = 0; while (i < GAIT.length - 2 && v > GAIT[i + 1][0]) i++; const a = GAIT[i], b = GAIT[i + 1]; return lerp(a[j], b[j], clamp((v - a[0]) / (b[0] - a[0]))); }
   private ground(T: Float32Array, dt: number) {
@@ -234,7 +234,7 @@ export class Animator {
       if (lie > 0 && s.d.y < -0.12) { s.d.y = lerp(s.d.y, -0.12, lie); s.d.normalize(); }
       vD.copy(s.d);
       if (s.kind === 1 || s.kind === 2) { // 裙片：不穿腿
-        const a = SKIRT[s.i], sn = Math.sin(a), cs = Math.cos(a), G = s.kind === 1 ? lT : lS; vD.applyQuaternion(qH); let need = 0.1; for (const [l, g] of [[G[1], 1], [G[0], -1]] as const) { const wgt = clamp(0.62 + 0.75 * sn * g), r = (l.x * sn + l.z * cs) * wgt; need = Math.max(need, r * 1.02 + (s.kind === 1 ? 0.13 : 0.07)); } if (s.kind === 2) { const up = Math.max(lT[1].x * sn + lT[1].z * cs, lT[0].x * sn + lT[0].z * cs); need = up > 0.35 && need < 0.12 ? -0.35 : Math.max(-0.2, need - 0.03); }
+        const a = SKIRT[s.i], sn = Math.sin(a), cs = Math.cos(a), G = s.kind === 1 ? lT : lS; vD.applyQuaternion(qH); let need = s.kind === 1 ? 0.21 : 0.17; for (const [l, g] of [[G[1], 1], [G[0], -1]] as const) { const wgt = clamp(0.62 + 0.75 * sn * g), r = (l.x * sn + l.z * cs) * wgt; need = Math.max(need, r * 1.02 + (s.kind === 1 ? 0.13 : 0.07)); } if (s.kind === 2) { const up = Math.max(lT[1].x * sn + lT[1].z * cs, lT[0].x * sn + lT[0].z * cs); need = up > 0.35 && need < 0.18 ? -0.35 : Math.max(-0.2, need - 0.03); }
         const out = vD.x * sn + vD.z * cs; if (out < need) { const f = need - out; vD.x += sn * f; vD.z += cs * f; } if (vD.y > 0.55) vD.y = 0.55; vD.normalize().applyQuaternion(W.hips); s.d.lerp(vD, 0.5).normalize();
       } else if (s.kind === 3) { // 披风/长发：不穿背
         const R = s.i === 9 ? W.head : W.chest; q1.copy(W.chest).invert(); vD.applyQuaternion(q1); const lim = s.i === 9 ? -0.12 : -0.13; if (vD.z > lim) { vD.z = lim; vD.normalize(); } vD.applyQuaternion(W.chest); s.d.lerp(vD, 0.5).normalize(); void R;

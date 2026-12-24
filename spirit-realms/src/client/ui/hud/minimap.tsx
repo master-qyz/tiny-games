@@ -6,7 +6,7 @@ import { isRealm } from '../../../shared/data';
 import { icoPath } from '../icons';
 import { compact, marks, waypoint } from '../local';
 import { MARK } from './center';
-import { explore, fogOf, mapImg, placeKnown, placesOf, questTargets, trackedQuest, type Place, type Target } from './mapdata';
+import { explore, fogOf, mapFrom, mapImg, placeKnown, placesOf, questTargets, trackedQuest, type Place, type Target } from './mapdata';
 
 export const WEATHER_NAME: Record<WeatherId, string> = { clear: '晴', rain: '雨', storm: '雷雨', snow: '雪', blizzard: '暴雪', sand: '沙暴', ash: '灰烬', fog: '雾', wind: '大风', aurora: '极光', spiritrain: '灵雨' };
 const HOURS = '子丑寅卯辰巳午未申酉戌亥';
@@ -26,7 +26,7 @@ let cacheKey = '', cachePlaces: Place[] = []; const places = (app: App) => { con
 export function Minimap({ app }: { app: App }) {
   const ref = useRef<HTMLCanvasElement>(null), small = compact.value, S = small ? 104 : 172, s = app.store, w = s.world.value;
   useEffect(() => {
-    const cv = ref.current; if (!cv) return; const dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; const c = cv.getContext('2d')!; let raf = 0, last = 0, n = 0, tg: Target[] = [];
+    const cv = ref.current; if (!cv) return; const dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; const c = cv.getContext('2d')!; let raf = 0, last = 0, n = 0, tg: Target[] = []; mapFrom(() => s.me.z);
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw); if (now - last < 80) return; last = now; const w = s.info, m = mapImg(w); if (!w || !m || document.hidden) return; const me = s.me; if (n++ % 6 === 0) { explore(w, me.x, me.z); tg = questTargets(s, w); }
       const R = S / 2 - (small ? 7 : 11), Z = (small ? 1.0 : 1.35) * (isRealm(w.def.id) ? 1.25 : 1), cx = S / 2, cy = S / 2, X = (x: number) => cx + (x - me.x) * Z, Y = (z: number) => cy + (z - me.z) * Z;
@@ -55,7 +55,7 @@ export function Minimap({ app }: { app: App }) {
     raf = requestAnimationFrame(draw); return () => cancelAnimationFrame(raf);
   }, [S]);
   const t = s.time.value, realm = w && isRealm(w.def.id);
-  return <div class="mini"><button class="on" onClick={() => app.ui.open('map')} aria-label="打开地图"><canvas ref={ref} style={{ width: S, height: S }} /></button><div class="where"><b>{w?.def.name}</b>{!realm && <span>{small ? '' : `第 ${s.day.value} 日　`}{shichen(t)} {clockText(t)}</span>}{!small && !realm && <span>{WEATHER_NAME[s.weather.value]}</span>}</div></div>;
+  return <div class="mini"><button class="on" onClick={() => app.ui.open('map')} aria-label="打开地图"><canvas ref={ref} style={{ width: S, height: S }} /></button><div class="where">{!realm && <b>{w?.def.name}</b>}{!realm && <span>{small ? '' : `第 ${s.day.value} 日　`}{shichen(t)} {clockText(t)}</span>}{!small && !realm && <span>{WEATHER_NAME[s.weather.value]}</span>}</div></div>;
 }
 /** 时辰环：上半为昼、下半为夜，日月沿环而行 */
 function rim(c: CanvasRenderingContext2D, x: number, y: number, R: number, t: number, small: boolean) {

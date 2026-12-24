@@ -10,6 +10,8 @@ import { DT } from './decals';
 import { DUST, EL, FLASH, HEALP, INWARD, MOTE, RINGP, RUNES, SMOKE, SPARK, STARF } from './elems';
 import { EC, GOLD, GREY, HEAL, INK, LAVA, PINK, RED, SAND, STEAM, STEEL, DREAM, colOf, type Col } from './gl';
 import type { Kit } from './kit';
+import { WHITE, hue, type Numbers } from './numbers';
+import { G, mkCx } from './clarity';
 import { combo } from './ops';
 import type { Rec } from './particles';
 import { arcs, back, blast, clamp01, dome, easeOut, fling, funnel, ghost, hoop, hump, pillar, spikes, strike } from './prims';
@@ -18,8 +20,6 @@ import { COINS, FEATHERS, HEARTS, burrowPop, reviveFx } from './special';
 const { sin, cos, min, max, PI, hypot } = Math, TAU = PI * 2, R = Math.random;
 type Ev<F extends FxEvent['f']> = Extract<FxEvent, { f: F }>;
 const face = (k: Kit, x: number, z: number) => Math.atan2(k.cam.x - x, k.cam.z - z);
-const hue = Object.fromEntries(ELEMENTS.map(e => [e, new THREE.Color(ELEMENT_INFO[e].color).lerp(new THREE.Color('#fff'), e === 'shadow' ? 0.35 : 0.12)])) as Record<Element, THREE.Color>;
-const WHITE = new THREE.Color('#ffffff'), CRIT = new THREE.Color('#ffb52e'), HURT = new THREE.Color('#ff5a48'), GREEN = new THREE.Color('#6df08a'), DIM = new THREE.Color('#c8d0d8');
 
 // ───────── 元素反应 ─────────
 type Rx = (k: Kit, x: number, y: number, z: number, r: number, c: Col, a: Element, b: Element) => void;
@@ -66,44 +66,19 @@ export const RX: Record<string, Rx> = {
   collapse: (k, x, y, z, r, c) => { crackAt(k, x, y, z, r * 1.1, c, 0.5); k.mark(DT.vortex, x, y, z, r * 0.75, c, 1.6); k.add(0.8, (_, t) => { for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, d = r * 0.8 * (1 - 0.35 * t); aimUp(a, 0.5 + t); k.m.draw('xrock', x + sin(a) * d, y - t * 0.9, z + cos(a) * d, 0.9, EC.rock, 1); } }); k.p.fire({ ...VAPOR, add: 0, col: 'd' }, x, y + 0.2, z, c, 1, 1); },
   crystallize: (k, x, y, z, r, c) => { spikes(k, 'crystal', x, y, z, r * 0.7, 7, c, { h: 1.3, dur: 1.4, lean: 0.3 }); k.p.fire({ ...ICEB, n: 12 }, x, y + 0.6, z, GOLD, 1, 1); k.add(0.9, (_, t) => { aimUp(t); const s = 1.7 * back(min(1, t * 3)); k.s.draw('sph', SH.hex, x, y + 0.8, z, s, s, s, c, 1 - t, t, 2); }); },
 };
-const near = Array.from({ length: 16 }, () => ({ r: '', x: 0, z: 0, t: -9 })); let nearI = 0;
-/** 0.6 秒内、4 米内的同名反应只走一次完整演出，其余降为小爆点且不再飘字 */
-const repeat = (t: number, r: string, x: number, z: number) => { for (const n of near) if (n.r === r && t >= n.t && t - n.t < 0.6 && hypot(n.x - x, n.z - z) < 4) { n.t = t; return true; } const n = near[nearI++ % 16]; n.r = r; n.x = x; n.z = z; n.t = t; return false; };
-export function reaction(k: Kit, e: Ev<'reaction'>) {
-  const d = getReaction(e.r), c = colOf(d?.color ?? '#ffffff'), [a, b] = d?.pair ?? (['light', 'light'] as [Element, Element]), { x, z } = e, y = k.floor(x, e.y, z), D = k.dist(x, y, z); if (D > 110) return; const rep = repeat(k.time, e.r, x, z);
-  const r = max(2.2, min(4.5, e.radius ?? 3)), yc = y + 1; if (rep || D > 60) { k.p.fire(RINGP, x, yc, z, c, 1.4, 1); k.fire(EL[a].hit, x, yc, z, c, 0.9, 0.5); if (!rep) k.text(d?.name ?? e.r, x, y + 2.2, z, { size: 0.085, color: c.m, life: 1, rise: 0.14, pop: 2 }); return; }
+/** 元素反应。同处同名 1.2 秒内只走一次完整演出；周围刚炸过多次时也从简 */
+export function reaction(k: Kit, num: Numbers, e: Ev<'reaction'>) {
+  const d = getReaction(e.r), c = colOf(d?.color ?? '#ffffff'), [a, b] = d?.pair ?? (['light', 'light'] as [Element, Element]), { x, z } = e, y = k.floor(x, e.y, z), D = k.dist(x, y, z); if (D > 110) return;
+  const r = max(2.2, min(4.5, e.radius ?? 3)), yc = y + 1, w = k.clarity.nova('rx', x, z, r), rep = !num.once('rx' + e.r + Math.round(x / 6) + ',' + Math.round(z / 6), 1.2); if (D < 45) num.reaction(e.r, d?.name ?? e.r, new THREE.Color(d?.color ?? '#fff').lerp(WHITE, 0.2), x, y, z);
+  if (rep || D > 60 || w < 0.2) { k.p.fire(RINGP, x, yc, z, c, 1.2, 1, 0.8); k.fire(EL[a].hit, x, yc, z, c, 0.8, 0.4); return; }
+  const cx = G.cx; G.cx = { ...mkCx(), a: 0.5 + 0.5 * w, q: 0.35 + 0.65 * w };
   // 前奏：两股元素旋入相撞
   k.add(0.13, (_, t, f) => { const s = 2.2 * (1 - t); for (let i = 0; i < 2; i++) { const q = f.t * 16 + i * PI, col = EC[i ? b : a]; k.g.draw(S.glow, x + sin(q) * s, yc, z + cos(q) * s, 1.4, col.m, 0.9); k.r.line(x + sin(q) * s, yc, z + cos(q) * s, x + sin(q - 0.7) * (s + 0.5), yc, z + cos(q - 0.7) * (s + 0.5), 0.24, 0.02, col.m, 0.9, RB.core, 0.9); } });
   k.after(0.1, () => { k.p.fire({ ...FLASH, size: [2.8, 2.8] }, x, yc, z, c, 1, 1, 0.9); k.p.fire(STARF, x, yc, z, c, 1.7, 1); k.ring(x, y, z, r * 1.15, c, 0.5); (RX[e.r] ?? ((q: Kit) => { q.fire(EL[a].burst, x, yc, z, c, 1, 0.7); q.fire(EL[b].burst, x, yc, z, c, 1, 0.7); }))(k, x, y, z, r, c, a, b); });
-  k.text(d?.name ?? e.r, x, y + 2.3, z, { size: 0.115, color: new THREE.Color(d?.color ?? '#fff').lerp(WHITE, 0.15), life: 1.25, rise: 0.16, pop: 2.4 });
+  G.cx = cx;
 }
 /** 冰碎 */
 export function shatterFx(k: Kit, x: number, y: number, z: number, c: Col, s = 1) { fling(k, 'shard', x, y, z, 9, c, { v: 5.5 * s, up: 3.5, g: 14, size: 0.42 * s, dur: 0.75 }); k.fire(EL.ice.burst, x, y, z, c, 0.9 * s, 0.9); k.p.fire({ ...FLASH, size: [2.2, 2.2] }, x, y, z, c, s, 1); k.p.fire(RINGP, x, y, z, c, 1.5 * s, 1); }
-
-// ───────── 伤害数字 ─────────
-interface Acc { n: number; t: number; el?: Element; heal: boolean; crit: boolean; x: number; y: number; z: number; id: number; src: number }
-export class Numbers {
-  private m = new Map<string, Acc>(); private side = 1;
-  constructor(private k: Kit) {}
-  hit(e: Ev<'dmg'>) {
-    const k = this.k, s = k.ctx.store, you = s.you, mine = e.id === you; const u = k.ent(e.id), col = e.el ? EC[e.el] : STEEL, h = k.height(e.id); if (k.dist(e.x, e.y, e.z) > 70) return;
-    if (e.n > 0 && !e.heal && e.src !== undefined && e.src !== 0 && k.time - (this.sp.get(e.id) ?? -9) > 0.09) { this.sp.set(e.id, k.time); if (this.sp.size > 200) this.sp.clear(); const y = (u?.y ?? e.y) + h * 0.55, q = e.crit ? 1 : 0.55, r = max(0.6, h * 0.35), a = R() * TAU; k.p.fire(SPARK, e.x + sin(a) * 0.2, y, e.z + cos(a) * 0.2, col, r * (e.crit ? 1.5 : 0.9), q); if (e.crit) { k.p.fire(STARF, e.x, y, e.z, GOLD, 1.1, 1); k.p.fire(RINGP, e.x, y, e.z, GOLD, 0.9, 1, 0.8); } }
-    if (!k.ctx.settings.dmgNum.value) return; const v = u?.v, own = mine || e.src === you || k.ent(e.src ?? 0)?.v.owner === you || v?.owner === you; if (!own && k.dist(e.x, e.y, e.z) > 32) return;
-    if (e.n <= 0) { if (!own) return; k.text(mine || e.src !== you ? '闪避' : '免疫', e.x, (u?.y ?? e.y) + h * 0.9, e.z, { size: 0.062, color: DIM, life: 0.7, rise: 0.12, pop: 1.3 }); return; }
-    if (e.crit) { this.show({ n: e.n, t: 0, el: e.el, heal: !!e.heal, crit: true, x: e.x, y: e.y, z: e.z, id: e.id, src: e.src ?? 0 }, own, mine); return; }
-    const key = e.id + (e.heal ? 'h' : e.el ?? '-') + (own ? 1 : 0), o = this.m.get(key); if (o) { o.n += e.n; o.x = e.x; o.y = e.y; o.z = e.z; } else this.m.set(key, { n: e.n, t: k.time, el: e.el, heal: !!e.heal, crit: false, x: e.x, y: e.y, z: e.z, id: e.id, src: e.src ?? 0 });
-  }
-  private sp = new Map<number, number>();
-  private show(a: Acc, own: boolean, mine: boolean) {
-    const k = this.k, u = k.ent(a.id), h = k.height(a.id), n = Math.round(a.n); if (n < 1) return; this.side = -this.side; const big = min(0.03, Math.log10(max(1, n)) * 0.008), x = (u?.x ?? a.x) + (R() - 0.5) * 0.4, y = (u?.y ?? a.y) + h * (0.75 + R() * 0.2), z = (u?.z ?? a.z) + (R() - 0.5) * 0.4, s = String(n), al = own ? 1 : 0.55;
-    if (a.heal) k.text('+' + s, x, y, z, { size: (own ? 0.066 : 0.05) + big * 0.6, color: GREEN, life: 1, rise: 0.17, pop: 1.3, dx: this.side * 0.02, a: al });
-    else if (mine) k.text('-' + s, x, y, z, { size: 0.074 + big, color: HURT, life: 0.95, rise: 0.1, pop: a.crit ? 2.2 : 1.5, dx: this.side * 0.08 });
-    else if (a.crit) k.text(s, x, y + 0.15, z, { size: (own ? 0.112 : 0.075) + big * 1.3, color: CRIT, life: 1.05, rise: 0.13, pop: 2.5, dx: this.side * 0.045, a: al, icon: own ? S.bang : undefined });
-    else k.text(s, x, y, z, { size: (own ? 0.066 : 0.05) + big, color: a.el ? hue[a.el] : WHITE, life: 0.8, rise: 0.13, pop: 1.5, dx: this.side * 0.07, a: al });
-  }
-  update() { if (this.m.size) for (const [q, a] of this.m) if (this.k.time - a.t > 0.22) { this.m.delete(q); const mine = a.id === this.k.ctx.store.you; this.show(a, q.endsWith('1'), mine); } }
-  clear() { this.m.clear(); this.sp.clear(); }
-}
 
 // ───────── 预警 ─────────
 export function tele(k: Kit, e: Ev<'tele'>) {
@@ -127,10 +102,10 @@ export function capture(k: Kit, e: Ev<'capture'>) {
   }
   const o = caps.get(e.id); if (o) o.done = e.stage === 'ok' ? 1 : 2; caps.delete(e.id); const h = k.ent(e.id) ? k.height(e.id) : 1.4, yc = y + h * 0.5, g = k.floor(x, y, z);
   if (e.stage === 'ok') { // 结缘：绽放并化作流光归入手中
-    k.p.fire({ ...FLASH, size: [3.4, 3.4] }, x, yc, z, c, 1, 1); k.p.fire(STARF, x, yc, z, c, 2.2, 1); k.ring(x, g, z, 4.2, c, 0.8); k.ring(x, g, z, 3, HEAL, 0.8, 0.9, 0, 0.12); pillar(k, x, g, z, 0.9, 8, c, 1.1); k.mark(DT.rune, x, g, z, 2.8, c, 1.6, { p1: 2 }); k.p.fire({ ...FLOWER, n: 20 }, x, yc, z, PINK, 1.1, 1.2); k.fire(EL.light.burst, x, yc, z, c, 1, 1); k.p.fire(HEARTS, x, y + 0.4, z, PINK, 1, 1); k.text('结缘成功', x, y + h + 0.7, z, { size: 0.125, color: '#ffd76a', life: 1.8, rise: 0.14, pop: 2.2, icon: S.heart });
+    k.p.fire({ ...FLASH, size: [3.4, 3.4] }, x, yc, z, c, 1, 1); k.p.fire(STARF, x, yc, z, c, 2.2, 1); k.ring(x, g, z, 4.2, c, 0.8); k.ring(x, g, z, 3, HEAL, 0.8, 0.9, 0, 0.12); pillar(k, x, g, z, 0.9, 8, c, 1.1); k.mark(DT.rune, x, g, z, 2.8, c, 1.6, { p1: 2 }); k.p.fire({ ...FLOWER, n: 20 }, x, yc, z, PINK, 1.1, 1.2); k.fire(EL.light.burst, x, yc, z, c, 1, 1); k.p.fire(HEARTS, x, y + 0.4, z, PINK, 1, 1); k.text('结缘成功', x, y + h + 0.7, z, { size: 0.095, clear: true, color: '#ffd76a', life: 1.8, rise: 0.14, pop: 2.2, icon: S.heart });
     if (e.src) { const tr = k.trail(); k.after(0.3, () => k.add(0.6, (dt, q) => { const u = k.ent(e.src); if (!u) return; const p = q * q * (3 - 2 * q), px = x + (u.x - x) * p, pz = z + (u.z - z) * p, py = yc + (u.y + 1.1 - yc) * p + sin(p * PI) * 1.6; tr.push(px, py, pz, dt, 0.4); tr.draw(k.r, 0.26, c.m, 1, RB.core, 0.85, 0.4); k.g.draw(S.glow, px, py, pz, 1.5, c.m, 0.9); k.g.draw(S.star4, px, py, pz, 0.8, c.s, 1, 1, q * 9); }, () => { k.free(tr); const u = k.ent(e.src); if (u) { k.p.fire(RINGP, u.x, u.y + 1.1, u.z, c, 1, 1); k.p.fire(MOTE, u.x, u.y + 0.4, u.z, c, 0.8, 1.2); } })); }
   } else { // 挣脱：契符碎裂
-    if (e.id) { k.p.fire({ ...FLASH, size: [2.4, 2.4] }, x, yc, z, RED, 1, 1); fling(k, 'xpane', x, yc, z, 8, c, { v: 5, up: 3, size: 0.42 }); k.p.fire(SPARK, x, yc, z, RED, 1.4, 1.6); k.p.fire(RINGP, x, yc, z, RED, 1.6, 1); k.text('挣脱了', x, y + h + 0.6, z, { size: 0.095, color: '#ff8a6a', life: 1.2, rise: 0.12, pop: 1.8 }); }
+    if (e.id) { k.p.fire({ ...FLASH, size: [2.4, 2.4] }, x, yc, z, RED, 1, 1); fling(k, 'xpane', x, yc, z, 8, c, { v: 5, up: 3, size: 0.42 }); k.p.fire(SPARK, x, yc, z, RED, 1.4, 1.6); k.p.fire(RINGP, x, yc, z, RED, 1.6, 1); k.text('挣脱了', x, y + h + 0.6, z, { size: 0.075, clear: true, color: '#ff8a6a', life: 1.2, rise: 0.12, pop: 1.8 }); }
     k.p.fire({ s: S.charm, n: 6, life: [0.7, 1.2], size: [0.2, 0.36], grow: 0.8, col: 'x', add: 0.1, v: [1, 3], dir: 'dome', up: [0.5, 2], g: 4, drag: 1.4, spin: 5 }, x, yc, z, c, 1, 1); k.p.fire(SMOKE, x, yc, z, GREY, 0.7, 0.7);
   }
 }
@@ -150,18 +125,18 @@ export function ult(k: Kit, e: Ev<'ult'>) {
   k.mark(DT.rune, x, y, z, R0, c, 2.2, { a: al, p1: 0, foe }); k.mark(DT.rune, x, y, z, R0 * 0.55, c, 2, { a: al, p1: 2, p2: -1.6, foe }); k.p.fire({ ...INWARD, n: 34, life: [0.35, 0.6], size: [0.16, 0.34] }, x, y + 1, z, c, 5, 1, al);
   k.add(2, (dt, q, f) => { const v = k.ent(e.src), px = v?.x ?? x, py = v?.y ?? y, pz = v?.z ?? z, t = f.t; if (t < 0.45) { const s = 2.6 * (1 - t / 0.45); aimUp(t * 9); k.s.draw('sph', SH.void, px, py + 1.1, pz, 0.35 + s * 0.2, 0.35 + s * 0.2, 0.35 + s * 0.2, c, al, 0, 3); } for (let j = 0; j < 3; j++) { k.r.begin(RB.core, 0.85); for (let i = 0; i <= 26; i++) { const s = i / 26, a = s * 9 + j * TAU / 3 + t * 7, hh = s * 7 * min(1, t * 1.6), r2 = 1.7 * (1 - s * 0.72); k.r.pt(px + sin(a) * r2, py + hh, pz + cos(a) * r2, 0.13 * (1 - s), c.m.r, c.m.g, c.m.b, al * hump(q, 0.06, 0.5)); } k.r.end(j); } if (t > 0.4 && t < 1.6) k.fire(E.rise, px, py, pz, c, 1.3, dt * 5, al); });
   k.after(0.42, () => { const v = k.ent(e.src) ?? u; pillar(k, v.x, v.y, v.z, 1.9, 16, c, 1.1, al, foe); k.ring(v.x, v.y, v.z, R0 * 1.8, c, 0.8, al, foe); k.ring(v.x, v.y, v.z, R0 * 1.2, c, 0.7, al, 0, 0.12); dome(k, v.x, v.y, v.z, R0 * 0.9, c, 0.6, al, foe); k.fire(E.burst, v.x, v.y + 0.7, v.z, c, 1.7, 1.4, al); k.p.fire({ ...FLASH, size: [5, 5] }, v.x, v.y + 1.2, v.z, c, 1, 1, al); k.shake(me ? 0.45 : 0.25, v.x, v.z, 24); });
-  if (me) { try { k.ctx.engine.tint(ELEMENT_INFO[el].color, 0.24, 0.8); } catch { /* 预览环境可无 */ } } if (d) k.text(d.ult.name.startsWith('真身') ? d.ult.name : `真身·${d.ult.name}`, x, y + k.height(e.src) + 1.5, z, { size: me ? 0.15 : 0.11, color: new THREE.Color(ELEMENT_INFO[el].color).lerp(WHITE, 0.25), life: 2, rise: 0.08, pop: 2.4 });
+  if (me) { try { k.ctx.engine.tint(ELEMENT_INFO[el].color, 0.24, 0.8); } catch { /* 预览环境可无 */ } } if (d) k.text(d.ult.name.startsWith('真身') ? d.ult.name : `真身·${d.ult.name}`, x, y + k.height(e.src) + 1.5, z, { size: me ? 0.105 : 0.075, clear: true, color: new THREE.Color(ELEMENT_INFO[el].color).lerp(WHITE, 0.5), life: 2, rise: 0.08, pop: 2.4 });
 }
 const ulting = new Map<number, string>();
 export function cast(k: Kit, e: Ev<'cast'>) {
   if (e.key === 'attack') { combo.set(e.src, e.i ?? 0); if (combo.size > 300) combo.clear(); return; } const u = k.ent(e.src); if (!u || k.dist(u.x, u.y, u.z) > 60) return; const { me, foe } = k.side(e.src), v = u.v, el: Element = v.k === 'beast' ? spEl(v.sp) : elOf(k, e.src, e.key, me), c = foe ? RED : EC[el], h = k.height(e.src), al = me ? 1 : foe ? 0.9 : 0.5;
   if (e.dur > 0.22) { k.p.fire({ ...INWARD, life: [e.dur * 0.7, e.dur], n: 12 }, u.x, u.y + h * 0.5, u.z, EC[el], max(1.1, h * 0.8), 1, al); k.add(e.dur, (_, q) => { const w = k.ent(e.src); if (w) hoop(k, w.x, w.y + 0.12, w.z, max(0.7, h * 0.6) * (1.7 - q * 0.8), 0.05, c, al * q * 0.9); }); if (v.boss) k.mark(DT.rune, u.x, u.y, u.z, h * 1.1, c, e.dur + 0.2, { a: 0.6, p1: 1, foe }); }
-  if (e.name && (v.k === 'beast' || foe || !me) && k.dist(u.x, u.y, u.z) < 36) k.text(e.name, u.x, u.y + h + 0.45, u.z, { size: v.boss ? 0.085 : 0.056, color: foe ? '#ffc0a8' : hue[el], life: max(1, e.dur + 0.5), rise: 0.05, pop: 1.3, a: foe ? 0.95 : 0.75 });
+  if (e.name && (v.k === 'beast' || foe || !me) && k.dist(u.x, u.y, u.z) < 36) k.text(e.name, u.x, u.y + h + 0.45, u.z, { size: v.boss ? 0.066 : 0.046, clear: true, color: foe ? '#ffc0a8' : hue[el], life: max(1, e.dur + 0.5), rise: 0.05, pop: 1.3, a: foe ? 0.95 : 0.75 });
 }
 const elOf = (k: Kit, src: number, key: string, me: boolean): Element => { if (me && src === k.ctx.store.you) { const s = (k.ctx.store.loadout?.value?.compiled?.skills as Record<string, { element?: Element }> | undefined)?.[key]; if (s?.element) return s.element; } const g = k.ent(src)?.v.gear as Record<string, unknown> | undefined, q = g?.[key], sp = typeof q === 'string' ? q : (q as { sp?: string } | undefined)?.sp; return spEl(sp); };
 
 // ───────── 等级 / 消散 / 表情 / 标记 / 文字 ─────────
-export function level(k: Kit, e: Ev<'level'>) { const u = k.ent(e.id); if (!u || k.dist(u.x, u.y, u.z) > 70) return; const { x, y, z } = u, h = k.height(e.id), me = e.id === k.ctx.store.you, al = me ? 1 : 0.7, c = GOLD; pillar(k, x, y, z, 0.95, 7, c, 1.2, al); k.mark(DT.sun, x, y, z, 2.4, c, 1.4, { a: al }); k.ring(x, y, z, 3.4, c, 0.7, al); k.fire(EL.light.rise, x, y, z, c, 1.2, 1.4, al); k.p.fire(FEATHERS, x, y + 0.3, z, c, 0.9, 0.7, al); k.add(1, (_, q) => { const w = k.ent(e.id) ?? u; for (let i = 0; i < 3; i++) { const t = clamp01(q * 1.5 - i * 0.2); if (t > 0 && t < 1) hoop(k, w.x, w.y + t * (h + 0.8), w.z, 0.95 - t * 0.2, 0.06, c, al * (1 - t)); } }); k.text(`升级 ${e.lv}`, x, y + h + 0.7, z, { size: me ? 0.13 : 0.09, color: '#ffe07a', life: 1.7, rise: 0.12, pop: 2.2, icon: S.arrowUp }); }
+export function level(k: Kit, e: Ev<'level'>) { const u = k.ent(e.id); if (!u || k.dist(u.x, u.y, u.z) > 70) return; const { x, y, z } = u, h = k.height(e.id), me = e.id === k.ctx.store.you, al = me ? 1 : 0.7, c = GOLD; pillar(k, x, y, z, 0.95, 7, c, 1.2, al); k.mark(DT.sun, x, y, z, 2.4, c, 1.4, { a: al }); k.ring(x, y, z, 3.4, c, 0.7, al); k.fire(EL.light.rise, x, y, z, c, 1.2, 1.4, al); k.p.fire(FEATHERS, x, y + 0.3, z, c, 0.9, 0.7, al); k.add(1, (_, q) => { const w = k.ent(e.id) ?? u; for (let i = 0; i < 3; i++) { const t = clamp01(q * 1.5 - i * 0.2); if (t > 0 && t < 1) hoop(k, w.x, w.y + t * (h + 0.8), w.z, 0.95 - t * 0.2, 0.06, c, al * (1 - t)); } }); k.text(`升级 ${e.lv}`, x, y + h + 0.7, z, { size: me ? 0.1 : 0.07, clear: true, color: '#ffe07a', life: 1.7, rise: 0.12, pop: 2.2, icon: S.arrowUp }); }
 export function die(k: Kit, e: Ev<'die'>) {
   if (k.dist(e.x, e.y, e.z) > 80) return; caps.delete(e.id); const u = k.ent(e.id), v = u?.v, el: Element = (v?.sp && spEl(v.sp)) || v?.el || 'light', c = EC[el], h = k.height(e.id), s = max(0.7, h * 0.5), big = !!v?.boss, { x, y, z } = e;
   k.p.fire({ ...MOTE, n: big ? 60 : 18, life: [0.9, 2], size: [0.08, 0.19], v: [0.8, 2.8] }, x, y + 0.1, z, c, s, 1); k.p.fire({ s: S.wisp, n: big ? 12 : 4, life: [1, 1.8], size: [0.35, 0.65], grow: 0.5, col: 'x', add: 0.7, dir: 'swirl', r: 0.7, om: 2.5, rad: -0.2, up: [1.2, 2.8], rot: 0 }, x, y + 0.3, z, c, s, 1); k.fire(EL[el].hit, x, y + h * 0.5, z, c, s, 0.7); k.ring(x, k.floor(x, y, z), z, 1.6 * s + 0.6, c, 0.55, 0.8);
@@ -175,7 +150,7 @@ export function mark(k: Kit, e: Ev<'mark'>) {
   k.text(e.by ? `${e.by}·${nm}` : nm, e.x, y0 + 3, e.z, { size: 0.06, color: c.m, life: 2.4, rise: 0.04, pop: 1.4 });
   k.add(d, (_, q, f) => { const D = k.dist(e.x, y0, e.z), a = min(1, f.t * 4) * min(1, (d - f.t) * 2), s = max(0.55, D * 0.034), y = y0 + 1.9 + s * 0.4 + sin(f.t * 2.4) * 0.12; aimUp(0); k.s.draw('cyl', SH.pillar, e.x, y0, e.z, 0.26 + D * 0.004, 6 + big * 6 + D * 0.12, 0.26 + D * 0.004, c, a * 0.75, q, 2); k.g.draw(S.dot, e.x, y, e.z, s * 1.6, INK.d, a * 0.6, 0); k.g.draw(ic, e.x, y, e.z, s * (1 + 0.06 * sin(f.t * 4)), c.s, a, 0.25); const u = (f.t * 0.7) % 1; hoop(k, e.x, y0 + 0.12, e.z, 0.4 + u * 1.2, 0.05, c, a * (1 - u)); }, undefined, id);
 }
-export const text = (k: Kit, e: Ev<'text'>) => { const big = e.text === '弹反' || e.text === '斩' || e.text.length > 4; k.text(e.text, e.x, e.y + 0.5, e.z, { size: big ? 0.105 : 0.08, color: e.color ?? '#fff3d0', life: 1.2, rise: 0.12, pop: 2.1 }); if (e.text === '弹反') parryHit(k, e.x, e.y, e.z); else if (e.text === '斩') { const yaw = face(k, e.x, e.z) + PI / 2, sx = sin(yaw), sz = cos(yaw); k.add(0.26, (_, q) => { const l = 2.6; k.r.line(e.x - sx * l * 0.5, e.y + 1.8, e.z - sz * l * 0.5, e.x + sx * l * 0.5, e.y + 0.2, e.z + sz * l * 0.5, 0.02, 0.2 * (1 - q), RED.s, 1 - q, RB.crisp, 0.7); }); } };
+export const text = (k: Kit, num: Numbers, e: Ev<'text'>) => { const big = e.text === '弹反' || e.text === '斩', long = e.text.length > 4; if (num.once('tx' + e.text + Math.round(e.x / 5) + ',' + Math.round(e.z / 5), 1)) k.text(e.text, e.x, e.y + 0.4, e.z, { size: big ? 0.08 : long ? 0.056 : 0.052, color: e.color ?? '#fff3d0', life: long ? 1.6 : 1.1, rise: 0.09, pop: big ? 1.9 : 1.4, clear: true }); if (e.text === '弹反') parryHit(k, e.x, e.y, e.z); else if (e.text === '斩') { const yaw = face(k, e.x, e.z) + PI / 2, sx = sin(yaw), sz = cos(yaw); k.add(0.26, (_, q) => { const l = 2.6; k.r.line(e.x - sx * l * 0.5, e.y + 1.8, e.z - sz * l * 0.5, e.x + sx * l * 0.5, e.y + 0.2, e.z + sz * l * 0.5, 0.02, 0.2 * (1 - q), RED.s, 1 - q, RB.crisp, 0.7); }); } };
 const parryHit = (k: Kit, x: number, y: number, z: number) => { k.p.fire({ ...FLASH, size: [2.6, 2.6] }, x, y + 1, z, GOLD, 1, 1); k.p.fire(STARF, x, y + 1, z, GOLD, 2, 1); k.p.fire(SPARK, x, y + 1, z, GOLD, 1.6, 2); k.p.fire(RINGP, x, y + 1, z, GOLD, 1.8, 1); k.shake(0.18, x, z, 10); };
 export function hitNode(k: Kit, e: Ev<'hitNode'>) { const u = k.ent(e.id); if (!u || k.dist(u.x, u.y, u.z) > 45) return; const d = u.v.def ?? '', c = e.el ? EC[e.el] : STEEL, y = u.y + 0.8, wood = /tree|wood|pine|bamboo|log|bush|herb|flower|grass|crop/i.test(d), m = k.ctx.store.me, dx = m.x - u.x, dz = m.z - u.z, l = hypot(dx, dz) || 1, x = u.x + dx / l * 0.4, z = u.z + dz / l * 0.4; k.fire((wood ? EL.wood : EL.rock).hit, x, y, z, wood ? EC.wood : EC.rock, 0.8, 0.8); if (e.el) k.fire(EL[e.el].hit, x, y, z, c, 0.7, 0.5); k.p.fire(SPARK, x, y, z, c, 0.7, 0.5); }
 
@@ -219,4 +194,4 @@ export const MG: Record<string, Mg> = {
   parry: (k, x, y, z) => parryHit(k, x, y, z), mimic: (k, x, y, z, c) => { dome(k, x, y, z, 1.8, c, 0.5, 1, 0, SH.mirror); k.p.fire(STARF, x, y + 1, z, c, 1.2, 1); },
 };
 export function magic(k: Kit, e: Ev<'magic'>) { if (k.dist(e.x, e.y, e.z) > 90) return; const c = e.el ? EC[e.el] : GOLD; (MG[e.s] ?? RUN)(k, e.x, e.y, e.z, c, e.n ?? 1, e.el); }
-export const resetMagic = () => { caps.clear(); ulting.clear(); near.forEach(n => (n.t = -9)); combo.clear(); };
+export const resetMagic = () => { caps.clear(); ulting.clear(); combo.clear(); };

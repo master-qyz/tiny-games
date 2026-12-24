@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { WorldDef } from '../../../shared/types';
 import type { Art } from './art';
 import { BI, type Field } from './field';
-import { NOISE_GLSL, type Uni, col } from './shared';
+import { NOISE_GLSL, type Uni, col, retire } from './shared';
 
 const COMMON = `
 uniform vec3 uFogC, uSkyTop, uSkyLow, uLit, uAmb, uSunCol, uSunDir, uFocus; uniform vec2 uFogR; uniform vec4 uWind; uniform float uNight, uDay, uFlash, uWet; varying vec3 vW; varying float vZ;
@@ -79,5 +79,5 @@ export class Fluids {
   }
   private add(g: THREE.BufferGeometry, vs: string, fs: string, uniforms: Record<string, THREE.IUniform>, o: THREE.ShaderMaterialParameters, order: number) { const mat = new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms, ...o }), m = new THREE.Mesh(g, mat); m.renderOrder = order; this.mats.push(mat); this.group.add(m); return m; }
   update(f: THREE.Vector3) { for (const m of this.sea) { m.position.x = f.x; m.position.z = f.z; } }
-  dispose() { this.group.removeFromParent(); this.group.traverse(o => (o as THREE.Mesh).geometry?.dispose()); this.mats.forEach(m => m.dispose()); }
+  dispose() { this.group.removeFromParent(); this.group.traverse(o => (o as THREE.Mesh).geometry?.dispose()); this.mats.forEach(retire); }
 }

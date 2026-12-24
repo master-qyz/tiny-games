@@ -10,7 +10,7 @@ const ICO = (() => { const t = (1 + Math.sqrt(5)) / 2, l = Math.hypot(1, t), V =
 
 export class Geo {
   p = new Float32Array(3072); nr = new Int8Array(4096); c = new Uint8Array(4096); a = new Uint8Array(4096); n = 0;
-  m = new THREE.Matrix4(); private st: THREE.Matrix4[] = []; private r = 1; private g = 1; private b = 1; glow = 0; mat = 0; phase = 0; sway = 0; ao = 1;
+  m = new THREE.Matrix4(); private st: THREE.Matrix4[] = []; private r = 1; private g = 1; private b = 1; glow = 0; mat = 0; phase = 0; sway = 0; ao = 1; /** 1=远景简模：各图元自动减面（团块降一级、旋成体减边、盒子去倒角） */ lod: 0 | 1 = 0;
   /** 竖直渐变：局部 y 从 y0 到 y1，亮度 k0→k1 */ grad: [number, number, number, number] | null = null; private vary = 0; private vs = 0;
   push(x = 0, y = 0, z = 0, ry = 0, s: number | P3 = 1, rx = 0, rz = 0) { this.st.push(this.m.clone()); _s.set(...(typeof s === 'number' ? [s, s, s] as P3 : s)); this.m.multiply(_m.compose(_t.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s)); return this; }
   pop() { this.m.copy(this.st.pop()!); return this; }
@@ -33,7 +33,7 @@ export class Geo {
   sheet(a: P3, b: P3, c: P3, d: P3) { return this.quad(a, b, c, d).quad(d, c, b, a); }
   /** 倒角盒：中心 (x,z)、底 y、宽高深、倒角 e；top/bot=false 省略面 */
   box(x: number, y: number, z: number, w: number, h: number, d: number, e = 0.05, bot = false) {
-    const X = w / 2, Z = d / 2, E = Math.min(e, X * 0.8, Z * 0.8, h * 0.45), P = (a: number, b: number, c: number): P3 => [x + a, y + b, z + c], x1 = X - E, z1 = Z - E, y0 = bot ? E : 0, y1 = h - E;
+    const X = w / 2, Z = d / 2, E = this.lod ? 0 : Math.min(e, X * 0.8, Z * 0.8, h * 0.45), P = (a: number, b: number, c: number): P3 => [x + a, y + b, z + c], x1 = X - E, z1 = Z - E, y0 = bot ? E : 0, y1 = h - E;
     this.quad(P(-x1, h, z1), P(x1, h, z1), P(x1, h, -z1), P(-x1, h, -z1));
     this.quad(P(-x1, y0, Z), P(x1, y0, Z), P(x1, y1, Z), P(-x1, y1, Z)).quad(P(x1, y0, -Z), P(-x1, y0, -Z), P(-x1, y1, -Z), P(x1, y1, -Z)).quad(P(X, y0, z1), P(X, y0, -z1), P(X, y1, -z1), P(X, y1, z1)).quad(P(-X, y0, -z1), P(-X, y0, z1), P(-X, y1, z1), P(-X, y1, -z1));
     if (E > 0.001) {
@@ -45,20 +45,22 @@ export class Geo {
   }
   /** 旋成体：剖面 [半径, 高]，自下而上；flat=平面着色 */
   lathe(pr: [number, number][], seg = 10, flat = false, x = 0, z = 0, sq = 1) {
+    if (this.lod) seg = Math.max(3, Math.ceil(seg * 0.6));
     const A = (i: number): [number, number] => { const a = i / seg * Math.PI * 2; return [Math.sin(a), Math.cos(a) * sq]; };
     for (let j = 0; j < pr.length - 1; j++) { const [r0, y0] = pr[j], [r1, y1] = pr[j + 1], sl = r0 - r1, dy = y1 - y0; if (r0 < 1e-4 && r1 < 1e-4) continue;
       for (let i = 0; i < seg; i++) { const [s0, c0] = A(i), [s1, c1] = A(i + 1), a: P3 = [x + s0 * r0, y0, z + c0 * r0], b: P3 = [x + s1 * r0, y0, z + c1 * r0], c: P3 = [x + s1 * r1, y1, z + c1 * r1], d: P3 = [x + s0 * r1, y1, z + c0 * r1]; const n0: P3 | undefined = flat ? undefined : [s0 * dy, sl, c0 * dy], n1: P3 | undefined = flat ? undefined : [s1 * dy, sl, c1 * dy]; if (r0 > 1e-4) this.tri(a, b, c, n0, n1, n1); if (r1 > 1e-4) this.tri(a, c, d, n0, n1, n0); } }
     return this;
   }
   /** 斜切断柱顶等：直接传顶圈高度函数 */
-  drum(r: number, y0: number, top: (a: number) => number, seg = 9, x = 0, z = 0) { const Q = (i: number, y: number): P3 => { const a = i / seg * Math.PI * 2; return [x + Math.sin(a) * r, y, z + Math.cos(a) * r]; }, T = (i: number) => top((i % seg) / seg * Math.PI * 2); let m = 0; for (let i = 0; i < seg; i++) m += T(i) / seg; for (let i = 0; i < seg; i++) { this.quad(Q(i, y0), Q(i + 1, y0), Q(i + 1, T(i + 1)), Q(i, T(i))); this.tri(Q(i, T(i)), Q(i + 1, T(i + 1)), [x, m, z]); } return this; }
+  drum(r: number, y0: number, top: (a: number) => number, seg = 9, x = 0, z = 0) { if (this.lod) seg = Math.max(5, Math.ceil(seg * 0.6)); const Q = (i: number, y: number): P3 => { const a = i / seg * Math.PI * 2; return [x + Math.sin(a) * r, y, z + Math.cos(a) * r]; }, T = (i: number) => top((i % seg) / seg * Math.PI * 2); let m = 0; for (let i = 0; i < seg; i++) m += T(i) / seg; for (let i = 0; i < seg; i++) { this.quad(Q(i, y0), Q(i + 1, y0), Q(i + 1, T(i + 1)), Q(i, T(i))); this.tri(Q(i, T(i)), Q(i + 1, T(i + 1)), [x, m, z]); } return this; }
   /** 带噪声的团块；detail 0..2 */
   blob(x: number, y: number, z: number, rx: number, ry: number, rz: number, detail = 1, noise = 0.18, seed = 1, flat = true, cut = -9) {
     const f = (p: P3): P3 => { const h = hash2(Math.round(p[0] * 97) + Math.round(p[2] * 53) * 131, Math.round(p[1] * 71), seed), k = 1 + (h - 0.5) * 2 * noise; return [x + p[0] * rx * k, y + Math.max(cut, p[1] * k) * ry, z + p[2] * rz * k]; }, N = (p: P3): P3 => [p[0] / rx, p[1] / ry, p[2] / rz];
-    for (const [a, b, c] of ICO[detail]) flat ? this.tri(f(a), f(b), f(c)) : this.tri(f(a), f(b), f(c), N(a), N(b), N(c)); return this;
+    for (const [a, b, c] of ICO[this.lod ? Math.max(0, detail - 1) : detail]) flat ? this.tri(f(a), f(b), f(c)) : this.tri(f(a), f(b), f(c), N(a), N(b), N(c)); return this;
   }
   /** 沿折线的管 */
   tube(pts: P3[], rad: number[] | number, seg = 6, flat = true) {
+    if (this.lod) seg = Math.max(3, Math.ceil(seg * 0.6));
     const R = (i: number) => typeof rad === 'number' ? rad : rad[i], rings: P3[][] = [], up = new THREE.Vector3(), d = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3();
     pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; d.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); up.set(0.13, Math.abs(d.y) > 0.9 ? 0 : 1, Math.abs(d.y) > 0.9 ? 1 : 0.07); u.crossVectors(up, d).normalize(); w.crossVectors(d, u); rings.push(Array.from({ length: seg }, (_, k) => { const q = k / seg * Math.PI * 2, s = Math.sin(q) * R(i), c = Math.cos(q) * R(i); return [p[0] + u.x * c + w.x * s, p[1] + u.y * c + w.y * s, p[2] + u.z * c + w.z * s] as P3; })); });
     for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < seg; k++) { const a = rings[i][k], b = rings[i][(k + 1) % seg], c = rings[i + 1][(k + 1) % seg], e = rings[i + 1][k]; const dn = (r: P3, p: P3): P3 => [r[0] - p[0], r[1] - p[1], r[2] - p[2]]; if (flat) { this.tri(a, b, c); if (R(i + 1) > 1e-3) this.tri(a, c, e); } else { this.tri(a, b, c, dn(a, pts[i]), dn(b, pts[i]), R(i + 1) > 1e-3 ? dn(c, pts[i + 1]) : dn(b, pts[i])); if (R(i + 1) > 1e-3) this.tri(a, c, e, dn(a, pts[i]), dn(c, pts[i + 1]), dn(e, pts[i + 1])); } } return this;

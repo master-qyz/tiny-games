@@ -19,24 +19,28 @@ export interface Engine {
   render(dt: number): void; resize(): void; setQuality(q: Settings['quality']['value']): void;
   /** 镜头震动 / 屏幕闪色(受击、治疗) / 色调(秘境、真身) */
   shake(power: number): void; tint(color: string | null, amount: number, dur?: number): void;
+  /** 换世界的墨幕（只盖 3D 画面，不盖界面），由世界渲染模块控制 */
+  veil?(on: boolean, now?: boolean): void; readonly veiled?: boolean; warm?(): Promise<void>;
 }
 export interface WorldView {
   /** 标题画面背景：载入青岚界一隅并让镜头缓慢环绕；load() 会自动结束 */
   showTitle?(): void;
-  load(w: WorldInfo): void; update(dt: number, focus: THREE.Vector3): void; setWeather(w: WeatherId): void; dispose(): void;
+  /** 分帧装配，装好前 loading=true 且画面由墨幕遮住 */
+  load(w: WorldInfo): void; readonly loading?: boolean; update(dt: number, focus: THREE.Vector3): void; setWeather(w: WeatherId): void; dispose(): void;
   /** 闪电等瞬时光照 */
   flash(color: string, power: number): void;
   /** 当前太阳/月光方向与亮度 0..1（给其他模块参考） */
   sunDir: THREE.Vector3; daylight: number;
 }
 /** 模型动画输入 */
-export interface AnimState { anim: AnimName; speed: number; t: number; cast?: { anim: CastAnim; t: number; dur: number; combo?: number }; hurt?: number; look?: number; pitch?: number; airborne?: boolean }
-export interface Model { root: THREE.Object3D; height: number; radius: number; update(dt: number, s: AnimState): void; dispose(): void; /** 受击/状态变色 */ flash?(color: string, dur: number): void; tint?(color: string | null, k: number): void }
+export interface AnimState { anim: AnimName; speed: number; t: number; cast?: { anim: CastAnim; t: number; dur: number; combo?: number }; hurt?: number; look?: number; pitch?: number; airborne?: boolean; /** 濒死待援：人物跪地支撑 */ downed?: boolean }
+export interface Model { root: THREE.Object3D; height: number; radius: number; update(dt: number, s: AnimState): void; dispose(): void; /** 受击/状态变色 */ flash?(color: string, dur: number): void; tint?(color: string | null, k: number): void; /** 抖动淡出 1=实 0=不可见：挡住镜头时用 */ fade?(k: number): void }
 export interface BeastModel extends Model { sp: string }
 export interface HumanModel extends Model {
   setGear(g: GearView): void;                             // 与旧值比较，只更新变化的部位，并播放幻化动画
   setHold(item: string | null): void;                     // 手持工具
   morphIn(slot: ActiveSlot, el: Element): void;
+  /** 灵装上的眼睛注视此点(世界坐标，引用保留)；null 看前方 */ focus?(p: THREE.Vector3 | null): void; /** 远处省去装备粒子与小件投影 */ far?(on: boolean): void;
   anchors: Record<'handR' | 'handL' | 'back' | 'head' | 'chest' | 'relic', THREE.Object3D>;
 }
 export type CreateBeast = (sp: string, o?: { shiny?: boolean; mut?: string; scale?: number; boss?: boolean; lod?: 0 | 1 }) => BeastModel;

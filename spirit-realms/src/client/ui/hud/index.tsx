@@ -22,13 +22,13 @@ export function Hud({ app }: { app: App }) {
   const down = app.store.vit.value?.downed !== undefined, tch = touch.value;
   return <div class={cx('hud', compact.value && 'compact', portrait.value && 'tall', tch && 'touch', !!route.value && 'busy', HUSH.has(route.value?.id ?? '') && 'hush', !!app.ctl.hud.build.value && 'building', !!app.store.realm.value && 'inrealm')}>
     <Edges app={app} /><Pins app={app} />{!down && <><Crosshair app={app} /><Prompt app={app} /></>}<Leaving app={app} />
-    <div class="h-tl"><Vitals app={app} /><BuffRow app={app} /><Allies app={app} />{!down && <Coach app={app} />}{compact.value && <Chat app={app} />}</div>
+    <div class="h-tl"><Vitals app={app} /><BuffRow app={app} /><Allies app={app} />{!down && <Coach app={app} />}{!compact.value && <Discoveries app={app} species />}{compact.value && <Chat app={app} />}</div>
     <div class="h-tr"><Minimap app={app} /><Status app={app} /><RealmSide app={app} /><Tracker app={app} /></div>
     <div class="h-tc"><RealmTop app={app} /><BossBar app={app} /><LobbyBar app={app} /></div>
     {!compact.value && <div class="h-bl"><Chat app={app} /></div>}<Loots />
     <div class="h-bc"><Hotbar app={app} />{tch && <Dock app={app} />}</div>
     {!down && (tch ? <TouchPad app={app} /> : <Formation app={app} />)}
-    <Discoveries app={app} />
+    <Discoveries app={app} species={compact.value ? undefined : false} />
   </div>;
 }
 export { Toasts };

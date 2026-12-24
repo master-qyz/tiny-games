@@ -1,12 +1,13 @@
 /** 地面贴花：所有贴花合并为一个动态网格(1 draw call)，顶点投影到地形高度；参数经浮点纹理传入，图案在片元内程序化绘制。 */
 import * as THREE from 'three';
-import { FRAG, OUT, VERT, fxMat, type Col } from './gl';
+import { FRAG, LAYER, ORDER, OUT, U, VERT, fxMat, type Col } from './gl';
+import { G, type Cx } from './clarity';
 export const DT = {
   shock: 0, circle: 1, cone: 2, line: 3, fire: 4, ice: 5, water: 6, rune: 7, vortex: 8, ink: 9, stars: 10, clock: 11, crack: 12, carpet: 13, scan: 14, scorch: 15, magnet: 16, web: 17, sun: 18, grey: 19, sound: 20, sand: 21, glow: 22, volt: 23, lava: 24, mire: 25, gears: 26, tide: 27, spore: 28, wind: 29,
 } as const;
 export type DecalType = (typeof DT)[keyof typeof DT];
 /** 一枚贴花；修改字段即生效，改位置/尺寸/朝向后置 dirty */
-export interface Decal { type: number; x: number; y: number; z: number; hx: number; hz: number; rot: number; c: Col; a: number; k: number; seed: number; foe: number; p1: number; p2: number; dirty: boolean; idx: number; lift: number }
+export interface Decal { type: number; x: number; y: number; z: number; hx: number; hz: number; rot: number; c: Col; a: number; k: number; seed: number; foe: number; p1: number; p2: number; dirty: boolean; idx: number; lift: number; cx: Cx; own: Decals; born: number }
 export type HeightFn = (x: number, z: number, y: number) => number;
 const TEX = 5;
 export class Decals {
@@ -20,20 +21,28 @@ export class Decals {
 attribute vec3 auv;uniform highp sampler2D uData;varying vec2 vP;flat varying vec4 vA,vB,vX;flat varying vec3 vC1,vC2,vC3;uniform vec3 uPal[96];
 void main(){int d=int(auv.z+.5);vA=texelFetch(uData,ivec2(0,d),0);vB=texelFetch(uData,ivec2(1,d),0);vX=texelFetch(uData,ivec2(2,d),0);int c=int(vB.x+.5)*3;vC1=uPal[c];vC2=uPal[c+1];vC3=uPal[c+2];vP=auv.xy;
  vec4 mv=viewMatrix*vec4(position,1.);float l=length(mv.xyz);vFog=l;mv.xyz*=1.-min(.12,(.1+.012*l+vX.z)/l);gl_Position=projectionMatrix*mv;}`, `${FRAG}${GLSL}`, { side: THREE.DoubleSide }, { uData: { value: this.tex } }));
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 12; this.mesh.name = 'fx-decals';
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = ORDER(12); this.mesh.name = LAYER.foe ? 'fx-foe-decals' : 'fx-decals';
   }
   add(type: number, x: number, y: number, z: number, hx: number, hz: number, rot: number, c: Col): Decal {
-    if (this.live.length >= this.max) this.free(this.live[0]); const d: Decal = { type, x, y, z, hx, hz, rot, c, a: 1, k: 0, seed: Math.random() * 40, foe: 0, p1: 0, p2: 0, dirty: true, idx: this.live.length, lift: 0 }; this.live.push(d); return d;
+    if (this.live.length >= this.max) this.evict(); const d: Decal = { type, x, y, z, hx, hz, rot, c, a: 1, k: 0, seed: Math.random() * 40, foe: 0, p1: 0, p2: 0, dirty: true, idx: this.live.length, lift: 0, born: U.uTime.value, cx: G.cx, own: this }; this.live.push(d); return d;
   }
-  free(d: Decal) { const i = d.idx; if (i < 0 || this.live[i] !== d) return; const e = this.live.pop()!; if (e !== d) { this.live[i] = e; e.idx = i; const n = this.vpd * 3, a = this.pos.array as Float32Array; a.copyWithin(i * n, this.live.length * n, (this.live.length + 1) * n); this.pos.addUpdateRange(i * n, n); this.pos.needsUpdate = true; } d.idx = -1; }
+  /** 满员时让出最不显眼的一枚。预警(1~3)最后才动；刚登记的还没淡入，透明度是 0，不能当成不显眼 */
+  private evict() {
+    let b = this.live[0], m = 1e9; const t = U.uTime.value; for (const q of this.live) { const v = (q.type >= 1 && q.type <= 3 ? 100 : 0) + (q.cx.a < 0.02 ? 0 : t - q.born < 0.2 ? 2 : q.a * q.cx.a); if (v < m) { m = v; b = q; } } this.free(b);
+  }
+  free(d: Decal): void { if (d.own !== this) return d.own.free(d); const i = d.idx; if (i < 0 || this.live[i] !== d) return; const e = this.live.pop()!; if (e !== d) { this.live[i] = e; e.idx = i; const n = this.vpd * 3, a = this.pos.array as Float32Array; a.copyWithin(i * n, this.live.length * n, (this.live.length + 1) * n); this.pos.addUpdateRange(i * n, n); this.pos.needsUpdate = true; } d.idx = -1; }
   private project(d: Decal) {
     const w = this.N + 1, a = this.pos.array as Float32Array, s = Math.sin(d.rot), c = Math.cos(d.rot), g = this.ground; let o = d.idx * this.vpd * 3; const o0 = o;
     for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const u = (i / this.N * 2 - 1) * d.hx, v = (j / this.N * 2 - 1) * d.hz, x = d.x + c * u + s * v, z = d.z - s * u + c * v; a[o++] = x; a[o++] = g(x, z, d.y) + 0.04 + d.lift; a[o++] = z; }
+    // 预警的格子比地形粗时，格心处隆起的地面会把它戳穿：按凸出量把四角抬高。只对预警做，别的贴花犯不上多采一遍地形
+    if (d.type >= 1 && d.type <= 3 && Math.max(d.hx, d.hz) * 2 / this.N > 0.6) for (let j = 0; j < this.N; j++) for (let i = 0; i < this.N; i++) {
+      const k = o0 + (j * w + i) * 3, k1 = k + 3, k2 = k + w * 3, k3 = k2 + 3, e = g((a[k] + a[k3]) / 2, (a[k + 2] + a[k3 + 2]) / 2, d.y) + 0.05 + d.lift - Math.min(a[k + 1] + a[k3 + 1], a[k1 + 1] + a[k2 + 1]) / 2; if (e > 0.02 && e < 1.2) { a[k + 1] += e; a[k1 + 1] += e; a[k2 + 1] += e; a[k3 + 1] += e; }
+    }
     this.pos.addUpdateRange(o0, this.vpd * 3); this.pos.needsUpdate = true; d.dirty = false;
   }
   flush() {
-    const n = this.live.length, D = this.data; for (let i = 0; i < n; i++) { const d = this.live[i]; if (d.dirty) this.project(d); const o = i * TEX * 4; D[o] = d.type; D[o + 1] = d.k; D[o + 2] = d.a; D[o + 3] = d.seed; D[o + 4] = d.c.i; D[o + 5] = d.foe; D[o + 6] = d.hx; D[o + 7] = d.hz; D[o + 8] = d.p1; D[o + 9] = d.p2; D[o + 10] = d.lift; }
-    if (this.pos.updateRanges.length > 60) { this.pos.clearUpdateRanges(); this.pos.addUpdateRange(0, this.pos.array.length); } if (n || this.hi) this.tex.needsUpdate = true; this.hi = n; this.geo.setDrawRange(0, n * this.ipd);
+    const n = this.live.length, D = this.data; for (let i = 0; i < n; i++) { const d = this.live[i]; if (d.dirty) this.project(d); const o = i * TEX * 4; D[o] = d.type; D[o + 1] = d.k; D[o + 2] = d.a * d.cx.a; D[o + 3] = d.seed; D[o + 4] = d.c.i; D[o + 5] = d.foe; D[o + 6] = d.hx; D[o + 7] = d.hz; D[o + 8] = d.p1; D[o + 9] = d.p2; D[o + 10] = d.lift + Math.min(0.2, Math.max(d.hx, d.hz) * 0.02); }
+    if (this.pos.updateRanges.length > 60) { this.pos.clearUpdateRanges(); this.pos.addUpdateRange(0, this.pos.array.length); } if (n || this.hi) this.tex.needsUpdate = true; this.hi = n; this.geo.setDrawRange(0, n * this.ipd); this.mesh.visible = n > 0;
   }
   clear() { this.live.length = 0; this.geo.setDrawRange(0, 0); }
   dispose() { this.geo.dispose(); this.tex.dispose(); (this.mesh.material as THREE.Material).dispose(); }

@@ -101,6 +101,15 @@ export const ringPts = (r: number, n: number, k = 1, a0 = 0): [number, number][]
 /** 齿轮轮廓 */
 export const gearG = (r: number, n: number, d: number, hole = 0.35): Geo => { const p: [number, number][] = []; for (let i = 0; i < n; i++) { const a = (i / n) * TAU, s = TAU / n; for (const [k, rr] of [[0, 0.8], [0.22, 0.8], [0.32, 1], [0.68, 1], [0.78, 0.8]]) p.push([Math.cos(a + s * k) * r * rr, Math.sin(a + s * k) * r * rr]); } return ext(p, d, d * 0.15, hole ? [ringPts(r * hole, 10).reverse()] : []); };
 
+/** 绕向是否朝里：以顶点均值为心算有向体积，近乎平的片不判 */
+function inward(g: Geo) {
+  const a = g.attributes.position.array, I = g.index?.array, n = I ? I.length : a.length / 3, N = a.length; let cx = 0, cy = 0, cz = 0, v = 0, r = 0; for (let i = 0; i < N; i += 3) { cx += a[i]; cy += a[i + 1]; cz += a[i + 2]; } const k = 3 / N; cx *= k; cy *= k; cz *= k;
+  for (let i = 0; i < n; i += 3) {
+    const p = (I ? I[i] : i) * 3, q = (I ? I[i + 1] : i + 1) * 3, s = (I ? I[i + 2] : i + 2) * 3, ax = a[p] - cx, ay = a[p + 1] - cy, az = a[p + 2] - cz, ux = a[q] - a[p], uy = a[q + 1] - a[p + 1], uz = a[q + 2] - a[p + 2], wx = a[s] - a[p], wy = a[s + 1] - a[p + 1], wz = a[s + 2] - a[p + 2];
+    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; v += ax * nx + ay * ny + az * nz; r += Math.sqrt((ax * ax + ay * ay + az * az) * (nx * nx + ny * ny + nz * nz));
+  }
+  return v < -0.12 * r;
+}
 // ───────── 合并器 ─────────
 interface Bucket { pos: number[]; nor: number[]; col: number[]; fx: number[]; uv: number[]; si: number[]; sw: number[]; idx: number[] }
 const bucket = (): Bucket => ({ pos: [], nor: [], col: [], fx: [], uv: [], si: [], sw: [], idx: [] });
@@ -131,19 +140,20 @@ export class Rig {
   chain(id: string, pts: V3[], f: (w: (t: number) => [string, number][]) => void) { const n = pts.length - 1, nm = (i: number) => `ch${id}_${i}`, k = this.cur; for (let i = 0; i < n; i++) { const m = m1.multiplyMatrices(this.M, trs(pts[i], undefined, undefined, m0)).clone(), v = new THREE.Vector3().setFromMatrixPosition(m); this.bones.push({ name: nm(i), parent: i ? this.bones.length - 1 : k, m: new THREE.Matrix4().makeTranslation(v.x, v.y, v.z) }); } f(t => { const x = Math.min(0.999, Math.max(0, t)) * n - 0.5, i = Math.max(0, Math.floor(x)), g = Math.max(0, x - i); return i >= n - 1 ? [[nm(n - 1), 1]] : [[nm(i), 1 - g], [nm(i + 1), g]]; }); return this; }
   /** 绑定到预置骨骼，坐标系原点移到该骨骼 */
   on(name: string, f: () => void) { const k = this.cur, M = this.M; this.cur = this.idx(name); this.M = this.bones[this.cur].m.clone(); f(); this.cur = k; this.M = M; return this; }
+  /** 曲面放进来；绕向朝里的会翻成朝外：双面材质看不出差别，但取影点沿法线外推时方向错了会整片误入阴影 */
   put(g: Geo, c: Paint, o0: PutOpt = {}) {
     const o = { ...this.d, ...o0 }; if (o.flat && g.index) { const t = g.toNonIndexed(); t.computeVertexNormals(); g.dispose(); g = t; }
-    const b = o.glass ? this.g : this.s, P = g.attributes.position, N = g.attributes.normal, base = b.pos.length / 3, m = m1.multiplyMatrices(this.M, trs(o.p, o.r, o.s, m0)).clone(), flip = m.determinant() < 0; n0.getNormalMatrix(m);
+    const b = o.glass ? this.g : this.s, P = g.attributes.position, N = g.attributes.normal, base = b.pos.length / 3, m = m1.multiplyMatrices(this.M, trs(o.p, o.r, o.s, m0)).clone(), I = g.index, n = I ? I.count : P.count, inv = inward(g), sn = inv ? -1 : 1, flip = m.determinant() < 0 !== inv; n0.getNormalMatrix(m);
     let lo = 0, hi = 1, ax = 1, cs: THREE.Color[] | null = null, fn: ((x: number, y: number, z: number, i: number) => THREE.Color) | null = null;
     if (typeof c === 'string') cs = [col(c)]; else if (typeof c === 'function') fn = c; else { const a = Array.isArray(c) ? c : c.c; ax = Array.isArray(c) ? 1 : c.ax; cs = a.map(col); g.computeBoundingBox(); const bb = g.boundingBox!; lo = bb.min.getComponent(ax); hi = Math.max(lo + 1e-6, bb.max.getComponent(ax)); }
     const ph = o.ph ?? ((base * 0.137) % 1), al = o.alpha ?? 1;
     for (let i = 0; i < P.count; i++) {
-      const x = P.getX(i), y = P.getY(i), z = P.getZ(i); p0.set(x, y, z).applyMatrix4(m); b.pos.push(p0.x, p0.y, p0.z); const wx = p0.x, wy = p0.y, wz = p0.z; p0.set(N.getX(i), N.getY(i), N.getZ(i)).applyMatrix3(n0).normalize(); b.nor.push(p0.x, p0.y, p0.z);
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i); p0.set(x, y, z).applyMatrix4(m); b.pos.push(p0.x, p0.y, p0.z); const wx = p0.x, wy = p0.y, wz = p0.z; p0.set(N.getX(i) * sn, N.getY(i) * sn, N.getZ(i) * sn).applyMatrix3(n0).normalize(); b.nor.push(p0.x, p0.y, p0.z);
       let k: THREE.Color; if (fn) k = fn(x, y, z, i); else if (cs!.length === 1) k = cs![0]; else { const t = ((ax === 0 ? x : ax === 1 ? y : z) - lo) / (hi - lo) * (cs!.length - 1), a = Math.min(cs!.length - 2, Math.floor(t)); k = ct.lerpColors(cs![a], cs![a + 1], t - a); }
       b.col.push(k.r, k.g, k.b, al); b.fx.push(o.glow ?? 0, o.sway ?? 0, ph); const u = o.uv; if (u) { const tu = g.attributes.uv; b.uv.push(u[0] + (tu ? tu.getX(i) : 0) * u[2], u[1] + (tu ? tu.getY(i) : 0) * u[3]); } else b.uv.push(-1, -1);
       if (o.skin) { const w = o.skin(wx, wy, wz, i); let s = 0; for (let j = 0; j < 4; j++) s += w[j]?.[1] ?? 0; for (let j = 0; j < 4; j++) { b.si.push(w[j] ? this.idx(w[j][0]) : 0); b.sw.push((w[j]?.[1] ?? 0) / (s || 1)); } } else { b.si.push(this.cur, 0, 0, 0); b.sw.push(1, 0, 0, 0); }
     }
-    const I = g.index, n = I ? I.count : P.count; for (let i = 0; i < n; i += 3) { const a = I ? I.getX(i) : i, d = I ? I.getX(i + 1) : i + 1, e = I ? I.getX(i + 2) : i + 2; flip ? b.idx.push(base + a, base + e, base + d) : b.idx.push(base + a, base + d, base + e); }
+    for (let i = 0; i < n; i += 3) { const a = I ? I.getX(i) : i, d = I ? I.getX(i + 1) : i + 1, e = I ? I.getX(i + 2) : i + 2; flip ? b.idx.push(base + a, base + e, base + d) : b.idx.push(base + a, base + d, base + e); }
     g.dispose(); return this;
   }
   /** 左右镜像各执行一次（x 轴） */

@@ -6,7 +6,7 @@ import { getSpecies } from '../../../shared/data';
 import { ELEMENT_INFO } from '../../../shared/data/elements';
 import { cx, tipProps } from '../kit';
 import { Ico } from '../icons';
-import { beat, compact, lobby, mmss, num, route, TIER } from '../local';
+import { beat, lobby, mmss, num, route, TIER } from '../local';
 import { STATUS_SEAL } from './vitals';
 import { bearing } from './minimap';
 import { mutName } from './mapdata';
@@ -30,12 +30,15 @@ export function RealmTop({ app }: { app: App }) {
     {out && <div class="outside"><Ico id="dash" size={16} />身在圈外！安全区在{bearing(r.cx - me.x, r.cz - me.z)} {Math.round(dc - r.r)} 米</div>}
   </div>;
 }
+/** 撤离点的说明只留要紧的几个字；走近时才给全句 */
+const brief = (note: string) => note === '常开' ? '' : note.replace(/，或.*$/, '').replace(' 后开启', ' 后开').replace(' 后闭合', ' 后关').replace('时隙', '');
 export function RealmSide({ app }: { app: App }) {
-  const s = app.store, r = s.realm.value; beat.value; if (!r) return null; const me = s.me, used = r.bag.filter(Boolean).length, small = compact.value;
+  const s = app.store, r = s.realm.value; beat.value; if (!r) return null; const me = s.me, used = r.bag.filter(Boolean).length, me0 = s.profile.value?.name ?? '', solo = r.squads.some(q => q.name === me0), foes = r.squads.filter(q => q.name !== '我方' && q.name !== me0 && (solo || !q.name.endsWith(' 的小队'))), caught = r.caught?.length ?? 0;
+  const l = r.extracts.map(e => ({ e, d: Math.hypot(e.x - me.x, e.z - me.z) })).sort((a, b) => a.d - b.d);
   return <div class="exits">
-    <div class="val"><Ico id="bag" size={16} /><b>{num(r.value)}</b><span>灵囊 {used}/{r.bag.length}</span></div>
-    {r.extracts.map(e => { const d = Math.hypot(e.x - me.x, e.z - me.z); return <div key={e.id} class={cx('ex', e.state)}><i style={{ transform: `rotate(${Math.atan2(e.x - me.x, -(e.z - me.z))}rad)` }}>↑</i><b>{e.name}</b><em>{Math.round(d)}米</em>{!small && <span>{e.note}</span>}</div>; })}
-    {(r.squads.length > 1 || (r.caught?.length ?? 0) > 0) && <div class="sq">{r.squads.map(q => <span key={q.name} class={cx(!q.alive && 'dead')} style={{ '--c': q.color }}>{q.name} {q.alive}</span>)}{r.caught?.length ? <span style={{ '--c': '#e6bd63' }}>结契 {r.caught.length}</span> : null}</div>}
+    <div class={cx('val', used >= r.bag.length && 'full')}><Ico id="bag" size={17} /><b>{num(r.value)}</b><span>灵囊 {used}/{r.bag.length}</span>{caught > 0 && <span>结契 {caught}</span>}</div>
+    {l.map(({ e, d }) => <div key={e.id} class={cx('ex', e.state)}><i style={{ transform: `rotate(${Math.atan2(e.x - me.x, -(e.z - me.z))}rad)` }}>↑</i><b>{e.name}</b><span>{brief(e.note)}</span><em>{Math.round(d)}米</em>{d < 22 && e.note !== brief(e.note) && <small>{e.note}</small>}</div>)}
+    {foes.length > 0 && <div class="sq on" {...tipProps(() => <><h4>秘境中的其他人</h4>{foes.map(q => <div key={q.name}>{q.name}　{q.alive ? `尚余 ${q.alive} 人` : '已溃散'}</div>)}</>)}><span>他队</span>{foes.map(q => <u key={q.name} class={cx(!q.alive && 'dead')} style={{ '--c': q.color }}>{q.alive}</u>)}</div>}
   </div>;
 }
 export function Leaving({ app }: { app: App }) {

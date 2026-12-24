@@ -6,13 +6,14 @@ import type { App } from '../app';
 import { identity, setIdentity } from '../app';
 import type { RoomInfo } from '../../shared/protocol';
 import type { GameSave } from '../../shared/types';
-import { delSave, getLocal, getSave, listSaves, putSave, setLocal, type SaveMeta } from '../net/saves';
+import { delSave, getLocal, getSave, listSaves, putSave, savesPersist, setLocal, type SaveMeta } from '../net/saves';
 import { LOOKS, SKINS } from '../render/models/human/body';
 import { writeLogo } from './brush';
 import { paintBackdrop } from './backdrop';
 import { Btn, confirmAsk, cx, Panel, promptAsk } from './kit';
 import { Emblem, Ico } from './icons';
 import { compact, nextKey, net, notice, copyText, portrait, titleView, toast, veil } from './local';
+import { badAddress, canRetry, fetchFail, lost, netText } from './neterr';
 import { SettingsPanel } from './panels/settings';
 import { HelpPanel } from './panels/help';
 import { HumanStage, type Look } from './stage';
@@ -24,7 +25,7 @@ const played = (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))} 分
 /** 载入帷幕：等第一帧世界数据到来 */
 async function enter(name: string, title: string, f: () => Promise<void>) {
   veil.value = { name, title, k: nextKey(), busy: true }; notice.value = '';
-  try { await new Promise(r => setTimeout(r, 60)); await f(); } catch (e) { titleView.value = net.peek() ? 'online' : 'home'; veil.value = null; net.value = null; notice.value = (e as Error).message || '进入失败'; }
+  try { await new Promise(r => setTimeout(r, 60)); await f(); } catch (e) { const r = net.peek(); titleView.value = r ? 'online' : 'home'; if (r && attempt) lost.value = { ...attempt, ask: false }; veil.value = null; net.value = null; notice.value = netText((e as Error).message || '进入失败，请再试一次'); }
 }
 const play = (app: App, save: GameSave) => { app.audio.unlock(); return enter(save.name, '灵息流转，天地初开', async () => { setLocal('last', { id: save.id }); await app.startLocal(save); }); };
 const LOGIN_WAIT = 12000;
@@ -45,7 +46,7 @@ export function Title({ app }: { app: App }) {
       <Item main={!last} onClick={click(saves?.length ? 'saves' : 'new')} sub={saves?.length ? `${saves.length} 份存档` : undefined}>{saves?.length ? '存档' : '开始游戏'}</Item>
       <Item onClick={click('online')}>联机</Item><Item onClick={click('settings')}>设置</Item><Item onClick={click('help')}>玩法与按键</Item>
     </nav>}
-    {notice.value && <div class="notice"><span>{notice.value}</span><button aria-label="知道了" onClick={() => { notice.value = ''; }}><Ico id="close" size={16} /></button></div>}
+    {notice.value && <div class="notice" role="alert"><span>{notice.value}</span>{lost.value && <Btn sm onClick={() => { const l = lost.value!; notice.value = ''; if (l.ask) promptAsk(`「${l.name || l.code}」需要口令`, '', v => joinRoom(app, l.server, l.code, v, l.name)); else joinRoom(app, l.server, l.code, l.pw, l.name); }}>{lost.value.ask ? '重输口令' : '重新加入'}</Btn>}<button class="x" aria-label="知道了" onClick={() => { notice.value = ''; lost.value = null; }}><Ico id="close" size={16} /></button></div>}
     {view === 'saves' && <Saves app={app} list={saves ?? []} reload={reload} onNew={click('new')} close={home} resume={resume} />}
     {view === 'new' && <Create app={app} close={() => go(saves?.length ? 'saves' : 'home')} />}{view === 'look' && <Create app={app} lookOnly close={() => go('online')} />}
     {view === 'online' && <Online app={app} saves={saves ?? []} close={home} onLook={() => go('look')} />}{view === 'settings' && <SettingsPanel app={app} close={home} />}{view === 'help' && <HelpPanel app={app} close={home} />}
@@ -55,19 +56,24 @@ const seen = { on: false };
 
 // ───── 存档 ─────
 const MAGIC = 'SR1.';
-async function pack(s: GameSave) { const b = new Uint8Array(await new Response(new Blob([JSON.stringify(s)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return MAGIC + btoa(t); }
+/** 导出为文字：gzip + base64；浏览器没有压缩接口或压缩迟迟不出结果时直接给出原文，导入两种都认 */
+async function pack(s: GameSave) { const raw = JSON.stringify(s); try { return await Promise.race([zip(s), new Promise<string>((_, no) => setTimeout(() => no(new Error('slow')), 6000))]); } catch { return raw; } }
+async function zip(s: GameSave) { const b = new Uint8Array(await new Response(new Blob([JSON.stringify(s)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return MAGIC + btoa(t); }
 async function unpack(t: string): Promise<GameSave> {
   t = t.trim(); let j = t; if (t.startsWith(MAGIC)) j = await new Response(new Blob([Uint8Array.from(atob(t.slice(MAGIC.length).replace(/\s/g, '')), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
   const s = JSON.parse(j) as GameSave; if (s?.v !== 1 || typeof s.seed !== 'number' || !s.players || !Array.isArray(s.worlds)) throw new Error('bad'); return { ...s, name: String(s.name ?? '导入的存档').slice(0, 20) };
 }
 const fileOf = (text: string, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 function Saves({ app, list, reload, onNew, close, resume }: { app: App; list: SaveMeta[]; reload: () => void; onNew: () => void; close: () => void; resume: (id: string) => Promise<void> }) {
-  const [io, setIo] = useState<{ mode: 'out' | 'in'; name: string; text: string } | null>(null), [err, setErr] = useState(''), file = useRef<HTMLInputElement>(null);
-  const out = async (m: SaveMeta) => { const s = await getSave(m.id); if (s) setIo({ mode: 'out', name: m.name, text: await pack(s) }); }, imp = async (t: string) => { try { const s = await unpack(t); s.id = uid(); await putSave(s); setIo(null); setErr(''); toast(`已导入「${s.name}」`, 'good'); reload(); } catch { setErr('无法识别这份存档，请确认内容完整'); } };
+  const [io, setIo] = useState<{ mode: 'out' | 'in'; name: string; text: string; tried?: boolean } | null>(null), [err, setErr] = useState(''), box = useRef<HTMLTextAreaElement>(null), [keep, setKeep] = useState(true), [busy, setBusy] = useState(false), file = useRef<HTMLInputElement>(null);
+  useEffect(() => { void savesPersist().then(setKeep); }, []);
+  const out = async (m: SaveMeta) => { setIo({ mode: 'out', name: m.name, text: '' }); const s = await getSave(m.id), text = s ? await pack(s) : ''; if (!s) toast('存档读取失败', 'bad'); setIo(o => o?.mode === 'out' && o.name === m.name ? s ? { ...o, text } : null : o); },
+    copy = async () => { if (!await copyText(io!.text, `已复制，共 ${io!.text.length} 字`, '浏览器不让复制，请在框里按 Ctrl+C')) { box.current?.focus(); box.current?.select(); } }, imp = async (t: string) => { if (busy) return; setErr(''); setBusy(true); try { const s = await unpack(t); s.id = uid(); await putSave(s); setIo(null); setErr(''); toast(`已导入「${s.name}」`, 'good'); reload(); } catch { setErr(t.trim().startsWith(MAGIC) || t.trim().startsWith('{') ? '这份存档不完整，请从头到尾重新复制一次。' : '这不是灵幻万界的存档文字。导出的文字以 SR1. 开头。'); } setBusy(false); };
   if (io) return <Panel title={io.mode === 'out' ? '导出存档' : '导入存档'} sub={io.mode === 'out' ? io.name : undefined} width={620} onClose={() => { setIo(null); setErr(''); }}><div class="col io">
-    <p class="mute">{io.mode === 'out' ? '把下面的文字保存到任意地方，换设备后粘贴导入即可继续。' : '粘贴导出的存档文字，或选择存档文件。'}</p><textarea class="input" rows={8} readOnly={io.mode === 'out'} value={io.text} onFocus={e => io.mode === 'out' && (e.target as HTMLTextAreaElement).select()} onInput={e => setIo({ ...io, text: (e.target as HTMLTextAreaElement).value })} />{err && <p class="bad">{err}</p>}
-    <div class="row wrap">{io.mode === 'out' ? <><Btn kind="pri" onClick={() => void copyText(io.text, '已复制到剪贴板', '复制失败，请手动全选复制')}><Ico id="copy" size={16} /> 复制文字</Btn><Btn onClick={() => fileOf(io.text, `灵幻万界-${io.name}.txt`)}><Ico id="download" size={16} /> 存为文件</Btn></> : <><Btn kind="pri" disabled={!io.text.trim()} onClick={() => void imp(io.text)}>导入</Btn><Btn onClick={() => file.current?.click()}><Ico id="upload" size={16} /> 选择文件</Btn><input ref={file} type="file" accept=".txt,.json" hidden onChange={e => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void f.text().then(imp); }} /></>}</div></div></Panel>;
+    <p class="mute">{io.mode === 'out' ? '复制下面整段文字，存到备忘录或发给自己；换设备后点「导入存档」粘贴即可继续。' : '在框里粘贴导出的存档文字，或选择存档文件。'}</p><textarea ref={box} class="input" rows={8} spellcheck={false} placeholder={io.mode === 'in' ? 'SR1.……' : '正在整理存档……'} readOnly={io.mode === 'out'} value={io.text} onFocus={e => io.mode === 'out' && (e.target as HTMLTextAreaElement).select()} onInput={e => { setErr(''); setIo({ ...io, text: (e.target as HTMLTextAreaElement).value }); }} />{err && <p class="bad">{err}</p>}
+    <div class="row wrap">{io.mode === 'out' ? <><Btn kind="pri" disabled={!io.text} onClick={() => void copy()}><Ico id="copy" size={16} /> 复制文字</Btn><Btn disabled={!io.text} onClick={() => { try { fileOf(io.text, `灵幻万界-${io.name}.txt`); } catch { /* 沙盒内不可下载 */ } setIo({ ...io, tried: true }); }}><Ico id="download" size={16} /> 存为文件</Btn>{io.tried && <span class="mute">没有弹出下载？当前网页不允许存文件，请改用「复制文字」。</span>}</> : <><Btn kind="pri" disabled={!io.text.trim() || busy} onClick={() => void imp(io.text)}>{busy ? '正在读取……' : '导入'}</Btn><Btn onClick={() => file.current?.click()}><Ico id="upload" size={16} /> 选择文件</Btn><input ref={file} type="file" accept=".txt,.json" hidden onChange={e => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void f.text().then(imp); }} /></>}</div></div></Panel>;
   return <Panel title="存档" width={760} onClose={close} right={<><Btn sm onClick={() => setIo({ mode: 'in', name: '', text: '' })}>导入存档</Btn><Btn sm kind="pri" onClick={onNew}>新的旅程</Btn></>}>
+    {!keep && <p class="keep">这个浏览器不让本页保存数据，关掉页面进度就没了。离开前请点「导出」把存档文字复制走。</p>}
     <div class="saves">{list.map(s => <div key={s.id} class="sv"><button class="go" onClick={() => void resume(s.id)}><h3>{s.name}</h3><p>第 {s.day} 日　Lv.{s.lv}　已开 {s.worlds} 界</p><span>{ago(s.at)}　游历 {played(s.played)}</span></button>
       <div class="ops"><Btn sm onClick={() => void out(s)}>导出</Btn><Btn sm onClick={() => promptAsk('存档名称', s.name, v => { if (v) void getSave(s.id).then(async g => { if (g) { g.name = v.slice(0, 20); await putSave(g); reload(); } }); })}>改名</Btn><Btn sm onClick={() => confirmAsk(`删除「${s.name}」？此举无法撤回。`, () => void delSave(s.id).then(reload), '删除')}>删除</Btn></div></div>)}
       {!list.length && <p class="mute">还没有存档。</p>}</div></Panel>;
@@ -90,23 +96,32 @@ function Create({ app, close, lookOnly }: { app: App; close: () => void; lookOnl
 
 // ───── 联机 ─────
 const norm = (s: string) => { s = s.trim().replace(/\/+$/, ''); return s && !/^https?:\/\//.test(s) ? 'http://' + s : s; }, baseOf = (s: string) => norm(s) || (location.protocol.startsWith('http') ? location.origin : 'http://localhost:8787');
+/** 进入房间；失败或断线后标题页可凭 lost 重来 */
+function joinRoom(app: App, server: string, code: string, pw?: string, name = '') {
+  app.audio.unlock(); const bad = badAddress(server || baseOf('')); if (bad) { notice.value = bad; return; } lost.value = null;
+  void enter(name || code, '循着灵息，前往同一片天地', async () => {
+    net.value = { server, code, name }; attempt = { server, code, name, pw, ask: false }; await app.joinRemote(server, code, pw || undefined); const mine = attempt; setTimeout(() => { if (veil.value?.busy && attempt === mine) { app.leave('服务器没有回应'); veil.value = null; } }, LOGIN_WAIT); });
+}
+let attempt: import('./neterr').Lost | null = null;
+/** 离开房间时记下去处；why 为空表示自己离开 */
+export const leftRoom = (why: string, was: { code: string; name: string } | null) => { lost.value = why && was && canRetry(why) && attempt ? { ...attempt, code: was.code || attempt.code, name: was.name || attempt.name, ask: /密码错误|尝试过多/.test(why) } : null; };
 async function api<T>(server: string, body?: unknown): Promise<T> {
-  let r: Response; try { r = await fetch(baseOf(server) + '/api/rooms', { signal: AbortSignal.timeout(9000), ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) }); } catch { throw new Error('连接不上服务器，请检查地址与网络'); }
-  const t = await r.text(); let j: any; try { j = JSON.parse(t); } catch { throw new Error('这个地址上没有灵幻万界的服务器'); } if (!r.ok) throw new Error(j.error ?? '服务器拒绝了请求'); return j as T;
+  const base = baseOf(server), bad = badAddress(base); if (bad) throw new Error(bad);
+  let r: Response; try { r = await fetch(base + '/api/rooms', { signal: AbortSignal.timeout(9000), ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) }); } catch (e) { throw new Error(fetchFail(e, base)); }
+  const t = await r.text(); let j: any; try { j = JSON.parse(t); } catch { throw new Error('这个地址上没有灵幻万界的服务器'); } if (!r.ok) throw new Error(netText(j.error ?? '服务器拒绝了请求')); return j as T;
 }
 function Online({ app, saves, close, onLook }: { app: App; saves: SaveMeta[]; close: () => void; onLook: () => void }) {
-  const pref = getLocal('net', { server: '', code: '' }), [server, setServer] = useState(pref.server), [rooms, setRooms] = useState<RoomInfo[] | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [code, setCode] = useState(pref.code), [mk, setMk] = useState(false), id = identity(), [name, setName] = useState(id.name || '无名灵师');
+  const pref = getLocal('net', { server: '', code: '' }), [server, setServer] = useState(pref.server), [rooms, setRooms] = useState<RoomInfo[] | null>(null), [err, setErr] = useState(''), [miss, setMiss] = useState(''), [busy, setBusy] = useState(false), [code, setCode] = useState(pref.code), [mk, setMk] = useState(false), id = identity(), [name, setName] = useState(id.name || '无名灵师');
   const [f, setF] = useState({ name: '', password: '', difficulty: 2, pvp: false, save: '' }), load = async (sv = server) => { setBusy(true); setErr(''); try { const r = await api<{ rooms: RoomInfo[] }>(sv); setRooms(r.rooms); } catch (e) { setRooms(null); setErr((e as Error).message); } setBusy(false); };
   useEffect(() => { if (__SINGLE__ && !pref.server) return; void load(); const t = setInterval(() => { if (!document.hidden) void api<{ rooms: RoomInfo[] }>(srv.current).then(r => { setRooms(r.rooms); setErr(''); }, () => {}); }, 6000); return () => clearInterval(t); }, []); const srv = useRef(server); srv.current = server;
-  const join = (c: string, pw?: string, nm = '') => { app.audio.unlock(); setIdentity({ ...identity(), name: name.trim().slice(0, 12) || '无名灵师' }); setLocal('net', { server, code: c }); void enter(nm || c, '循着灵息，前往同一片天地', async () => {
-    net.value = { server: server ? baseOf(server) : '', code: c, name: nm }; await app.joinRemote(server ? baseOf(server) : '', c, pw || undefined); setTimeout(() => { if (veil.value?.busy) { app.leave('服务器没有回应'); veil.value = null; } }, LOGIN_WAIT); }); };
-  const ask = (r: RoomInfo) => r.locked ? promptAsk(`「${r.name}」需要口令`, '', v => join(r.code, v, r.name)) : join(r.code, undefined, r.name), byCode = () => { const c = code.trim().toUpperCase(), r = rooms?.find(x => x.code === c); if (r) return ask(r); if (rooms) return setErr(`没有找到房间 ${c}`); join(c); };
+  const join = (c: string, pw?: string, nm = '') => { setIdentity({ ...identity(), name: name.trim().slice(0, 12) || '无名灵师' }); setLocal('net', { server, code: c }); joinRoom(app, server ? baseOf(server) : '', c, pw, nm); };
+  const ask = (r: RoomInfo) => r.locked ? promptAsk(`「${r.name}」需要口令`, '', v => join(r.code, v, r.name)) : join(r.code, undefined, r.name), byCode = () => { const c = code.trim().toUpperCase(), r = rooms?.find(x => x.code === c); if (r) return ask(r); if (rooms) return setMiss(`这台服务器上没有房间 ${c}，请核对房间码。`); join(c); };
   const create = async () => { setBusy(true); setErr(''); try { const s = f.save ? await getSave(f.save) : undefined, r = await api<{ code: string }>(server, { name: f.name.trim() || `${name}的小队`, password: f.password, difficulty: f.difficulty, pvp: f.pvp, save: s, token: id.token }); join(r.code, f.password, f.name.trim() || `${name}的小队`); } catch (e) { setErr((e as Error).message); } setBusy(false); };
   return <Panel title="联机" width={860} onClose={close} right={<Btn sm onClick={onLook}>仪容</Btn>}><div class="online">
     {__SINGLE__ && <div class="tipbox"><h4>这是单文件试玩版</h4><p>它自身不带服务器。想与朋友同游，请在一台电脑上运行服务器版：安装 Node 后在项目目录执行 <code>npm install</code> 与 <code>npm run serve</code>，然后让大家用浏览器打开终端里显示的地址；或在下方填入已有服务器的地址。详见项目 README 的联机一节。</p></div>}
     <div class="srv"><label class="fl"><span>名号</span><input class="input" value={name} maxLength={12} onInput={e => setName((e.target as HTMLInputElement).value)} /></label><label class="fl grow"><span>服务器地址</span><input class="input" value={server} placeholder={location.protocol.startsWith('http') ? `留空即为本站 ${location.host}` : 'http://192.168.1.8:8787'} onInput={e => setServer((e.target as HTMLInputElement).value)} onKeyDown={e => { if (e.key === 'Enter') void load(); }} /></label><Btn onClick={() => { setLocal('net', { server, code }); void load(); }} disabled={busy}>{busy ? '连接中' : '刷新'}</Btn></div>
     <div class="lob"><section><h4>房间{rooms && <span class="mute">　{rooms.length} 间</span>}</h4><div class="rooms scroll">{err && <div class="empty"><p>{err}</p><Btn sm onClick={() => void load()}>重试</Btn></div>}{rooms?.map(r => <button key={r.code} class="rm1" onClick={() => ask(r)} disabled={r.players >= r.max}><b>{r.name}</b><span>第 {r.day} 日</span><u>{r.code}</u><em class={cx(r.players > 0 && 'live')}>{r.players}/{r.max}</em>{r.locked && <Ico id="lock" size={15} />}</button>)}{rooms && !rooms.length && !err && <div class="empty"><p>此处尚无房间，开一间吧。</p></div>}{!rooms && !err && <div class="empty"><p>{busy ? '正在寻访……' : '填写服务器地址后点「刷新」。'}</p></div>}</div></section>
-      <section>{!mk ? <><h4>凭房间码加入</h4><div class="row"><input class="input codein" value={code} maxLength={5} placeholder="房间码" onInput={e => setCode((e.target as HTMLInputElement).value.toUpperCase())} onKeyDown={e => { if (e.key === 'Enter' && code.trim().length === 5) byCode(); }} /><Btn kind="pri" disabled={code.trim().length !== 5} onClick={byCode}>加入</Btn></div><h4>自己开一间</h4><p class="mute">房间存于服务器，成员散去后仍会保留，凭房间码随时回来。</p><Btn onClick={() => setMk(true)}>开设房间</Btn></>
+      <section>{!mk ? <><h4>凭房间码加入</h4><div class="row"><input class="input codein" value={code} maxLength={5} placeholder="房间码" onInput={e => { setCode((e.target as HTMLInputElement).value.toUpperCase()); setMiss(''); }} onKeyDown={e => { if (e.key === 'Enter' && code.trim().length === 5) byCode(); }} /><Btn kind="pri" disabled={code.trim().length !== 5} onClick={byCode}>加入</Btn></div>{miss && <p class="bad">{miss}</p>}<h4>自己开一间</h4><p class="mute">房间存于服务器，成员散去后仍会保留，凭房间码随时回来。</p><Btn onClick={() => setMk(true)}>开设房间</Btn></>
         : <><h4>开设房间</h4><label class="fl"><span>房名</span><input class="input" value={f.name} maxLength={20} placeholder={`${name}的小队`} onInput={e => setF({ ...f, name: (e.target as HTMLInputElement).value })} /></label><label class="fl"><span>口令</span><input class="input" value={f.password} maxLength={32} placeholder="留空则任何人可入" onInput={e => setF({ ...f, password: (e.target as HTMLInputElement).value })} /></label>
           <label class="fl"><span>天地</span><select class="input" value={f.save} onChange={e => setF({ ...f, save: (e.target as HTMLSelectElement).value })}><option value="">全新的天地</option>{saves.map(s => <option key={s.id} value={s.id}>以存档「{s.name}」开设（第 {s.day} 日）</option>)}</select></label>
           {!f.save && <div class="fl"><span>难度</span><div class="seg">{DIFF.map(([n], i) => <button key={n} class={cx(f.difficulty === i + 1 && 'act')} aria-pressed={f.difficulty === i + 1} onClick={() => setF({ ...f, difficulty: i + 1 })}>{n}</button>)}</div></div>}<label class="set"><span>允许切磋<em>队友之间可以互相伤害</em></span><button role="switch" aria-checked={f.pvp} class={cx('sw', f.pvp && 'on1')} onClick={() => setF({ ...f, pvp: !f.pvp })}><i /></button></label><div class="row"><Btn onClick={() => setMk(false)}>返回</Btn><Btn kind="pri" disabled={busy || !rooms} onClick={() => void create()}>{busy ? '开设中' : '开设并进入'}</Btn></div></>}</section></div>

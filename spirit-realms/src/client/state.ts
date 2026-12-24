@@ -4,7 +4,7 @@ import type { AnimName, EntView, FxEvent, MoveSnap, RealmResult, SMsg, SelfSecti
 import { ANIM_CODES } from '../shared/protocol';
 import type { ItemStack, WeatherId, WorldDef } from '../shared/types';
 import { mustWorld } from '../shared/data';
-import { createTerrain, type Terrain } from '../shared/terrain';
+import { stepTerrain, type Terrain } from '../shared/terrain';
 import { ColliderSet, collidersFor, collidersForSolids } from '../shared/physics';
 import { angDiff, lerp } from '../shared/math';
 
@@ -43,16 +43,24 @@ export class Store {
   on<K extends keyof Ev>(k: K, f: (e: Ev[K]) => void): () => void { const l = (this.hs[k] ??= []) as ((e: Ev[K]) => void)[]; l.push(f); return () => { const i = l.indexOf(f); if (i >= 0) l.splice(i, 1); }; }
   emit<K extends keyof Ev>(k: K, e: Ev[K]) { for (const f of [...((this.hs[k] ?? []) as ((e: Ev[K]) => void)[])]) { try { f(e); } catch (x) { console.error(`[${k}]`, x); } } }
   now() { return performance.now() / 1000; }
-  recv(ms: SMsg[]) { for (const m of ms) this.one(m); }
+  /** 主循环开启后，换世界时地形分帧生成：期间后续消息先存着，由 pump 每帧推进；关闭（测试、后台标签页）则当场做完 */
+  slice = false; loading = signal(false); private held: { m: Extract<SMsg, { m: 'world' }>; rest: SMsg[] } | null = null;
+  recv(ms: SMsg[]) {
+    if (this.held) { this.held.rest.push(...ms); if (!this.slice || document.hidden) this.pump(Infinity); return; }
+    for (let i = 0; i < ms.length; i++) { const m = ms[i]; if (m.m !== 'world') { this.one(m); continue; } const t = stepTerrain(mustWorld(m.def), m.seed, m.realm?.tier, this.slice && !document.hidden ? 0 : Infinity); if (t) this.enter(m, t); else { this.held = { m, rest: ms.slice(i + 1) }; this.loading.value = true; return; } }
+  }
+  /** 推进地形生成约 ms 毫秒，完成后进入新世界并补放积压消息 */
+  pump(ms: number) { const h = this.held; if (!h) return; const t = stepTerrain(mustWorld(h.m.def), h.m.seed, h.m.realm?.tier, ms); if (!t) return; this.held = null; this.loading.value = false; this.enter(h.m, t); this.recv(h.rest); }
+  /** 离开对局：丢弃未完成的切换 */
+  drop() { this.held = null; this.loading.value = false; }
+  private enter(m: Extract<SMsg, { m: 'world' }>, terrain: Terrain) {
+    for (const e of this.ents.values()) this.emit('del', e); this.ents.clear(); this.you = m.you; const def = mustWorld(m.def), cols = new ColliderSet(); cols.add(...collidersForSolids(terrain));
+    this.info = { key: m.worldId, def, seed: m.seed, tier: m.realm?.tier ?? 0, terrain, cols, weather: m.weather }; this.me = { x: m.x, y: m.y, z: m.z, rot: this.me.rot };
+    this.time.value = m.time; this.day.value = m.day; this.weather.value = m.weather; this.world.value = this.info; this.emit('world', this.info);
+  }
   private one(m: SMsg) {
     switch (m.m) {
       case 'welcome': this.you = m.you; this.solo = m.solo; this.saveName = m.save.name; this.emit('welcome', m); break;
-      case 'world': {
-        for (const e of this.ents.values()) this.emit('del', e); this.ents.clear(); this.you = m.you;
-        const def = mustWorld(m.def), terrain = createTerrain(def, m.seed, m.realm?.tier), cols = new ColliderSet(); cols.add(...collidersForSolids(terrain));
-        this.info = { key: m.worldId, def, seed: m.seed, tier: m.realm?.tier ?? 0, terrain, cols, weather: m.weather }; this.me = { x: m.x, y: m.y, z: m.z, rot: this.me.rot };
-        this.time.value = m.time; this.day.value = m.day; this.weather.value = m.weather; this.world.value = this.info; this.emit('world', this.info); break;
-      }
       case 'ents': {
         for (const v of m.add ?? []) { const old = this.ents.get(v.id); if (old) { this.ents.delete(v.id); this.emit('del', old); } const t = this.now(); const e: CEnt = { id: v.id, v, x: v.x, y: v.y, z: v.z, rot: v.rot, anim: 'idle', hpr: v.hpp ?? (v.maxHp ? (v.hp ?? 0) / v.maxHp : 1), speed: 0, buf: [{ t, x: v.x, y: v.y, z: v.z, rot: v.rot }], born: t, rev: 0 }; this.ents.set(v.id, e); this.collide(e); this.emit('add', e); }
         for (const v of m.upd ?? []) { const e = this.ents.get(v.id); if (!e) continue; e.v = v; e.rev++; if (v.maxHp) e.hpr = (v.hp ?? 0) / v.maxHp; else if (v.hpp !== undefined) e.hpr = v.hpp; this.push(e, v.x, v.y, v.z, v.rot); this.collide(e); this.emit('upd', e); }

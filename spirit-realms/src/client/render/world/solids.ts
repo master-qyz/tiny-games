@@ -4,14 +4,17 @@ import type { Terrain } from '../../../shared/terrain';
 import { Rng } from '../../../shared/math';
 import type { Art } from './art';
 import { Geo } from './geo';
+import { SEE, SEE_GLSL } from './shading';
 import { type Kit, type Lamp, M, MODELS, gear } from './models';
-import { CLOUD_GLSL, NOISE_GLSL, type Uni, col, hook } from './shared';
+import { CLOUD_GLSL, NOISE_GLSL, type Uni, col, hook, retire } from './shared';
 
-const CELL = 64;
+/** 精模→简模的切换距离（到格子边缘，米） */
+const CELL = 64, FAR = { low: 26, mid: 62, high: 130 };
+interface Job { x: number; z: number; list: Terrain['solids']; /** [精模, 简模]，按需建造 */ m: [THREE.Mesh | null, THREE.Mesh | null]; lod: 0 | 1; lit: boolean }
 /** 构件/远景树等共用的风格化材质；aux = [表面类别, 遮蔽, 相位, 摆动] */
 export function solidMaterial(uni: Uni, art: Art, o: { spin?: boolean } = {}): THREE.MeshLambertMaterial {
   const v = (x: unknown) => ({ value: x });
-  return hook(new THREE.MeshLambertMaterial({ vertexColors: true }), 'solid' + (o.spin ? 'S' : ''), { ...uni, uCap: v(col(art.cap)), uCapK: v(new THREE.Vector2(art.capK, art.sp === 1 ? 1 : 0)) }, {
+  return hook(new THREE.MeshLambertMaterial({ vertexColors: true }), 'solid' + (o.spin ? 'S' : ''), { ...uni, ...SEE, uCap: v(col(art.cap)), uCapK: v(new THREE.Vector2(art.capK, art.sp === 1 ? 1 : 0)) }, {
     vPars: `${o.spin ? 'attribute float spin; ' : ''}attribute vec4 aux; varying vec3 vW; varying vec3 vWN; varying vec4 vAux; uniform float uTime; uniform vec4 uWind;`,
     vNormal: o.spin ? 'float sa = uTime * spin * .3 + instanceMatrix[3][0]; mat2 sR = mat2( cos( sa ), -sin( sa ), sin( sa ), cos( sa ) ); objectNormal.xz = sR * objectNormal.xz;' : '',
     vBegin: `vAux = aux * 255.; ${o.spin ? 'transformed.xz = sR * transformed.xz;' : ''}
@@ -21,8 +24,9 @@ export function solidMaterial(uni: Uni, art: Art, o: { spin?: boolean } = {}): T
         srW = instanceMatrix * srW; srN = mat3( instanceMatrix ) * srN;
       #endif
       vW = ( modelMatrix * srW ).xyz; vWN = normalize( mat3( modelMatrix ) * srN );`,
-    fPars: `varying vec3 vW; varying vec3 vWN; varying vec4 vAux; uniform vec3 uCap, uSkyTop, uFogC, uLit, uAmb; uniform vec2 uCapK; uniform float uNight, uSnow, uWet, uWaterY; vec3 srEmit; ${NOISE_GLSL}${CLOUD_GLSL}`,
+    fPars: `varying vec3 vW; varying vec3 vWN; varying vec4 vAux; uniform vec3 uCap, uSkyTop, uFogC, uLit, uAmb; uniform vec2 uCapK; uniform float uNight, uSnow, uWet, uWaterY; vec3 srEmit; ${NOISE_GLSL}${CLOUD_GLSL}${SEE_GLSL} uniform vec3 uFocus;`,
     fColor: `
+      if( vW.y > uFocus.y + 2.1 ) srSee( -vViewPosition, .12 ); else if( uSee.w > .5 && length( vViewPosition ) < .3 + .5 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) ) discard;
       float mt = floor( vAux.x + .5 ), gw = vColor.a; vec3 WN = normalize( vWN ), A = abs( WN ), c = vColor.rgb * vColor.rgb, V = normalize( cameraPosition - vW ); vec2 uv = A.y > .68 ? vW.xz : ( A.x > A.z ? vW.zy : vW.xy ); vec4 n1 = nz( uv * .1 ), n2 = nz( uv * .33 ); srEmit = vec3( 0. ); float capA = 0., spec = 0.;
       if( mt < .5 ){ c *= .8 + .36 * n1.g; c *= .92 + .16 * n2.r; c = mix( c, c * .62, smoothstep( .05, .0, n2.a ) * step( .56, n1.r ) ); capA = 1.; }
       else if( mt < 1.5 ){ vec2 q = A.y > .68 ? uv / 1.1 : vec2( uv.x / 1.35, vW.y / .66 ); q.x += mod( floor( q.y ), 2. ) * .5; vec2 f = abs( fract( q ) - .5 ), e = ( .5 - f ) * vec2( 1.35, .66 ); float gap = smoothstep( .055 + n2.g * .03, .015, min( e.x, e.y ) ), h = hash2( floor( q ) ); c *= .76 + .4 * h; c *= .86 + .28 * n1.g; c = mix( c, c * .42, gap ); capA = 1.; }
@@ -47,42 +51,49 @@ export function solidMaterial(uni: Uni, art: Art, o: { spin?: boolean } = {}): T
 }
 
 export class Solids {
-  group = new THREE.Group(); lamps: Lamp[] = []; private mat: THREE.MeshLambertMaterial; private spinMat: THREE.MeshLambertMaterial | null = null; private jobs: { x: number; z: number; list: Terrain['solids'] }[] = []; private halo: THREE.Mesh | null = null; private lights: THREE.PointLight[] = []; private cc = new THREE.Color(); private near: { l: Lamp; d: number }[] = [];
+  group = new THREE.Group(); lamps: Lamp[] = []; private mat: THREE.MeshLambertMaterial; private spinMat: THREE.MeshLambertMaterial | null = null; private jobs: Job[] = []; private cells: Job[] = []; private q: keyof typeof FAR = 'mid'; private haloed = false; private halo: THREE.Mesh | null = null; private lights: THREE.PointLight[] = []; private cc = new THREE.Color(); private near: { l: Lamp; d: number }[] = [];
   constructor(private t: Terrain, private world: string, private art: Art, private uni: Uni, shadows: boolean) {
     this.mat = solidMaterial(uni, art); const cells = new Map<string, Terrain['solids']>(), gears: Terrain['solids'] = [];
     for (const s of t.solids) { if (s.model === 'gear_big') { gears.push(s); continue; } const k = Math.floor(s.x / CELL) + ',' + Math.floor(s.z / CELL); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(s); }
-    for (const [k, list] of cells) { const [i, j] = k.split(',').map(Number); this.jobs.push({ x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, list }); }
+    for (const [k, list] of cells) { const [i, j] = k.split(',').map(Number); this.cells.push({ x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, list, m: [null, null], lod: 0, lit: false }); } this.jobs = [...this.cells];
     if (gears.length) { const g = new Geo(); g.mat = M.metal; g.grad = [0, 1, 0.7, 1.05]; g.mix(art.trim, art.stone[1], 0.3); gear(g, 1, 0.13, 14); g.push(0, 0.1, 0); g.col(art.roof[0]); gear(g, 0.5, 0.11, 10); g.pop(); g.mat = M.glow; g.grad = null; g.col(art.lamp, 1, 0.8); g.lathe([[0.1, 0.2], [0.07, 0.26], [0, 0.27]], 10); const geo = g.build(); this.spinMat = solidMaterial(uni, art, { spin: true }); const m = new THREE.InstancedMesh(geo, this.spinMat, gears.length), q = new THREE.Matrix4(); gears.forEach((s, i) => { q.makeScale(s.hx * 1.18, (s.y1 - s.y0) * 5, s.hz * 1.18).setPosition(s.x, s.y0, s.z); m.setMatrixAt(i, q); }); geo.setAttribute('spin', new THREE.InstancedBufferAttribute(Float32Array.from(gears, s => ((s.seed ?? 0) & 1 ? 1 : -1) * (0.6 + ((s.seed ?? 0) % 7) / 10)), 1)); m.receiveShadow = true; m.castShadow = shadows; m.computeBoundingSphere(); this.group.add(m); }
   }
   get pending() { return this.jobs.length; }
+  nearest(x: number, z: number) { let m = Infinity; for (const j of this.jobs) m = Math.min(m, this.gap(j, x, z)); return m; }
+  private gap(j: Job, x: number, z: number) { return Math.max(Math.abs(j.x - x), Math.abs(j.z - z)) - CELL / 2; }
+  /** 由近及远建造；远处先出简模，走近后再补精模 */
   build(fx: number, fz: number, budget: number, near = 0) {
-    if (!this.jobs.length) return; const d = (j: { x: number; z: number }) => Math.max(Math.abs(j.x - fx), Math.abs(j.z - fz)) - CELL / 2, t0 = performance.now(); this.jobs.sort((a, b) => d(b) - d(a)); let dirty = false;
-    while (this.jobs.length && (performance.now() - t0 < budget || d(this.jobs[this.jobs.length - 1]) < near)) { this.cell(this.jobs.pop()!.list); dirty = true; } if (dirty && !this.jobs.length) this.haloes();
+    if (!this.jobs.length) return; const t0 = performance.now(), F = FAR[this.q]; this.jobs.sort((a, b) => this.gap(b, fx, fz) - this.gap(a, fx, fz));
+    while (this.jobs.length && (performance.now() - t0 < budget || this.gap(this.jobs[this.jobs.length - 1], fx, fz) < near)) { const j = this.jobs.pop()!; if (!j.m[0] && !j.m[1]) j.lod = this.gap(j, fx, fz) > F ? 1 : 0; if (!j.m[j.lod]) j.m[j.lod] = this.cell(j, j.lod); this.show(j); } if (!this.jobs.length && !this.haloed) this.haloes();
   }
-  private cell(list: Terrain['solids']) {
-    const g = new Geo(), t = this.t;
-    for (const s of list) {
+  private show(j: Job) { const k = j.m[j.lod] ? j.lod : (1 - j.lod) as 0 | 1; for (const i of [0, 1] as const) if (j.m[i]) j.m[i]!.visible = i === k; }
+  setQuality(q: keyof typeof FAR) { this.q = q; }
+  private cell(j: Job, lod: 0 | 1): THREE.Mesh | null {
+    const g = new Geo(), t = this.t, lit = j.lit; g.lod = lod; j.lit = true;
+    for (const s of j.list) {
       const r = new Rng((s.seed ?? 1) * 7919 + 13), gh = t.height(s.x, s.z), gy = s.y0 > gh + 0.8 ? s.y0 : Math.max(s.y0, Math.min(s.y1 - 0.2, s.y0 + 0.6)); let lean = 1; if (s.model === 'rib') { const o = t.solids.find(q => q !== s && q.model === 'rib' && Math.abs(q.x - s.x) < 0.2 && Math.abs(q.z - s.z) < 7); lean = o ? Math.sign(o.z - s.z) : (s.seed ?? 0) & 1 ? 1 : -1; }
-      const kit: Kit = { art: this.art, world: this.world, gy, lean, bob: s.model === 'float_rock' && !!s.decor, lamp: (x, y, z, rr = 1.5, c = this.art.lamp) => { const v = tv.set(x, y, z).applyMatrix4(g.m); this.lamps.push({ x: v.x, y: v.y, z: v.z, r: rr, c }); } };
+      const kit: Kit = { art: this.art, world: this.world, gy, lean, bob: s.model === 'float_rock' && !!s.decor, lamp: (x, y, z, rr = 1.5, c = this.art.lamp) => { if (lit) return; const v = tv.set(x, y, z).applyMatrix4(g.m); this.lamps.push({ x: v.x, y: v.y, z: v.z, r: rr, c }); } };
       g.push(s.x, 0, s.z); g.mat = M.stone; g.sway = 0; g.glow = 0; g.grad = null; const f = MODELS[s.model]; if (f) f(g, s, r, kit); else { g.col(this.art.cliff[1]); g.box(0, s.y0, 0, s.hx * 2, s.y1 - s.y0, s.hz * 2, 0.08, true); } g.pop();
     }
-    if (!g.n) return; const m = new THREE.Mesh(g.build(), this.mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m);
+    if (!g.n) return null; const m = new THREE.Mesh(g.build(), this.mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); return m;
   }
   /** 灯火光晕：相机朝向的加色光斑，夜间增强 */
   private haloes() {
-    if (!this.lamps.length) return; const n = this.lamps.length, g = new THREE.InstancedBufferGeometry(), P = new Float32Array(n * 4), C = new Float32Array(n * 3); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.lamps.forEach((l, i) => { P.set([l.x, l.y, l.z, l.r], i * 4); this.cc.set(l.c); C.set([this.cc.r, this.cc.g, this.cc.b], i * 3); }); g.setAttribute('iP', new THREE.InstancedBufferAttribute(P, 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(C, 3)); g.instanceCount = n;
+    this.haloed = true; if (!this.lamps.length) return; const n = this.lamps.length, g = new THREE.InstancedBufferGeometry(), P = new Float32Array(n * 4), C = new Float32Array(n * 3); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.lamps.forEach((l, i) => { P.set([l.x, l.y, l.z, l.r], i * 4); this.cc.set(l.c); C.set([this.cc.r, this.cc.g, this.cc.b], i * 3); }); g.setAttribute('iP', new THREE.InstancedBufferAttribute(P, 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(C, 3)); g.instanceCount = n;
     const u = this.uni; this.halo = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: u.uTime, uNight: u.uNight, uFogR: u.uFogR },
       vertexShader: 'attribute vec4 iP; attribute vec3 iC; varying vec2 vU; varying vec3 vC; uniform float uTime, uNight; uniform vec2 uFogR; void main(){ vU = position.xy; vec4 mv = viewMatrix * vec4( iP.xyz, 1. ); float z = -mv.z; float fl = .94 + .06 * sin( uTime * 5.3 + iP.x * 7. ) * sin( uTime * 3.1 + iP.z * 5. ); vC = iC * ( .015 + .6 * uNight ) * fl * smoothstep( uFogR.y * 1.15, uFogR.y * .4, z ); mv.xy += position.xy * iP.w * ( 1. + z * .006 ); mv.z += .5; gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'varying vec2 vU; varying vec3 vC; void main(){ float r = length( vU ), a = max( 0., 1. - r ); gl_FragColor = vec4( vC * ( a * a * .5 + pow( a, 7. ) * 1.1 ), 1. );\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); this.halo.frustumCulled = false; this.halo.renderOrder = 3; this.group.add(this.halo);
   }
   /** 固定数量的点光源跟随最近的灯火；外加一盏随身柔光保证夜间可读 */
   setLights(n: number) { while (this.lights.length > n) { const l = this.lights.pop()!; l.removeFromParent(); l.dispose(); } while (this.lights.length < n) { const l = new THREE.PointLight('#fff', 0, 14, 1.4); this.lights.push(l); this.group.add(l); } }
-  private tick = 0;
-  update(dt: number, f: THREE.Vector3, night: number, personal: number) {
-    if (!this.lights.length) return; const me = this.lights[0]; me.position.set(f.x, f.y + 2.6, f.z); me.color.set('#ffe2b8'); me.distance = 13; me.intensity = personal * 7;
+  private tick = 0; private lodT = 0;
+  /** dark=「昏暗」词缀：随身灯更亮更远，场景灯火也全数点亮，保证看得清路 */
+  update(dt: number, f: THREE.Vector3, night: number, dark: boolean) {
+    if ((this.lodT -= dt) < 0) { this.lodT = 0.5; const F = FAR[this.q]; for (const j of this.cells) { if (!j.m[0] && !j.m[1]) continue; const d = this.gap(j, f.x, f.z), w = d > F * (j.lod ? 0.92 : 1.08) ? 1 : 0; if (w === j.lod) continue; j.lod = w; if (!j.m[w] && !this.jobs.includes(j)) this.jobs.push(j); this.show(j); } }
+    if (!this.lights.length) return; const me = this.lights[0]; me.position.set(f.x, f.y + 2.6, f.z); me.color.set('#ffe2b8'); me.distance = dark ? 20 : 13; me.decay = dark ? 1.15 : 1.4; me.intensity = dark ? 13 : night * 7; if (dark) night = Math.max(night, 0.85);
     if ((this.tick -= dt) < 0) { this.tick = 0.4; this.near.length = 0; for (const l of this.lamps) { const d = Math.hypot(l.x - f.x, l.y - f.y, l.z - f.z); if (d < 38) this.near.push({ l, d }); } this.near.sort((a, b) => a.d - b.d); }
     for (let i = 1; i < this.lights.length; i++) { const L = this.lights[i], q = this.near[i - 1], to = q ? night * 15 * Math.min(1, (38 - q.d) / 12) : 0; if (q && L.position.distanceToSquared(tv.set(q.l.x, q.l.y, q.l.z)) > 0.01) { L.intensity -= dt * 40; if (L.intensity <= 0.2) { L.position.copy(tv); L.color.set(q.l.c); L.intensity = 0.2; } } else L.intensity += (to - L.intensity) * Math.min(1, dt * 4); }
   }
-  dispose() { this.group.removeFromParent(); this.setLights(0); this.group.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); if (m instanceof THREE.InstancedMesh) m.dispose(); }); this.mat.dispose(); this.spinMat?.dispose(); (this.halo?.material as THREE.Material | undefined)?.dispose(); }
+  dispose() { this.group.removeFromParent(); this.setLights(0); this.group.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); if (m instanceof THREE.InstancedMesh) m.dispose(); }); retire(this.mat); retire(this.spinMat); retire(this.halo?.material as THREE.Material | undefined); }
 }
 const tv = new THREE.Vector3();

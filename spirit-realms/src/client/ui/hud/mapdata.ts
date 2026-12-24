@@ -1,4 +1,4 @@
-/** 地图数据：地形预渲染（分帧）、探索迷雾、地标、任务目标定位。小地图与大地图共用。 */
+/** 地图数据：地形预渲染（先粗后细，分帧）、探索迷雾、地标、任务目标定位。小地图与大地图共用。 */
 import { signal } from '@preact/signals';
 import type { Store, WorldInfo } from '../../state';
 import type { Poi, Terrain } from '../../../shared/terrain';
@@ -16,22 +16,23 @@ const hex = (s: string): [number, number, number] => { const n = parseInt(s.slic
 const mix = (a: number[], b: number[], k: number): [number, number, number] => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const INK = [16, 34, 36];
 
+/** 先铺一层粗图（数毫秒内整张可看），再从玩家所在处向两侧逐条补成细图 */
 function start(w: WorldInfo): MapImg {
   const id = ++job, T = w.terrain, realm = isRealm(w.def.id), scale = realm ? 2 : 1, n = Math.round(T.size * scale), cv = document.createElement('canvas'); cv.width = cv.height = n;
   const me: MapImg = img = { key: w.key, cv, scale, size: T.size, half: T.half, done: false }, ctx = cv.getContext('2d')!, th = w.def.theme, g = th.ground;
   const low = hex(g.low), mid = hex(g.mid), high = hex(g.high), cliff = hex(g.cliff), path = hex(g.path), sh = hex(th.water?.shallow ?? '#7fd8d0'), dp = hex(th.water?.deep ?? '#1f7a9c'), amp = Math.max(4, w.def.terrain.amp), wy = T.water ?? -1e9, vy = T.void ?? -1e9;
-  let prev = new Float32Array(n + 1), cur = new Float32Array(n + 1), j = 0; const line = (row: Float32Array, z: number) => { for (let i = 0; i <= n; i++) row[i] = T.height(i / scale - T.half, z); }; line(prev, -T.half);
-  const step = () => {
-    if (id !== job) return; const t0 = performance.now(), j0 = j, strip = ctx.createImageData(n, Math.min(64, n - j)), d = strip.data;
-    for (let r = 0; r < strip.height; r++, j++) {
-      if (performance.now() - t0 > 9 && r > 0) break; const z = (j + 1) / scale - T.half; line(cur, z);
-      for (let i = 0; i < n; i++) {
-        const x = i / scale - T.half, h = prev[i], o = (r * n + i) * 4; if (h <= vy) { d[o + 3] = 0; continue; }
-        const dx = (prev[i + 1] - h) * scale, dz = (cur[i] - h) * scale, b = T.biome(x, z - 1 / scale); let c: number[];
-        if (h < wy - 0.05 && b !== 'crystal') { const k = Math.min(1, (wy - h) / 5); c = mix(sh, dp, 0.25 + k * 0.75); if (h > wy - 0.7) c = mix(c, [240, 250, 240], 0.32); else if (((j + Math.round(Math.sin(i * 0.12) * 2)) % 11) === 0 && (i * 7 + j * 3) % 29 < 11) c = mix(c, [255, 255, 255], 0.16); }
+  /** 把第 j0 行起的 rows 行画进 d；k=每米像素数 */
+  const paint = (d: Uint8ClampedArray, j0: number, rows: number, cols: number, k: number) => {
+    const line = (row: Float32Array, z: number) => { for (let i = 0; i <= cols; i++) row[i] = T.height(i / k - T.half, z); }; let prev = new Float32Array(cols + 1), cur = new Float32Array(cols + 1); line(prev, j0 / k - T.half);
+    for (let r = 0; r < rows; r++) {
+      const j = j0 + r; line(cur, (j + 1) / k - T.half);
+      for (let i = 0; i < cols; i++) {
+        const h = prev[i], o = (r * cols + i) * 4; if (h <= vy) { d[o + 3] = 0; continue; }
+        const dx = (prev[i + 1] - h) * k, dz = (cur[i] - h) * k, b = T.biome(i / k - T.half, j / k - T.half); let c: number[];
+        if (h < wy - 0.05 && b !== 'crystal') { const q = Math.min(1, (wy - h) / 5); c = mix(sh, dp, 0.25 + q * 0.75); if (h > wy - 0.7) c = mix(c, [240, 250, 240], 0.32); else if (((j + Math.round(Math.sin(i * 0.12) * 2)) % 11) === 0 && (i * 7 + j * 3) % 29 < 11) c = mix(c, [255, 255, 255], 0.16); }
         else {
-          const k = Math.max(0, Math.min(1, (h - Math.max(wy, -amp)) / (amp * 1.7)));
-          c = b === 'path' ? path : b === 'lava' ? [255, 112, 48] : b === 'swamp' ? mix(mid, [150, 190, 60], 0.5) : b === 'forest' ? mix(mid, INK, 0.24) : b === 'sand' ? mix(low, high, k * 0.3) : b === 'rock' ? mix(cliff, high, 0.25) : b === 'snow' ? high : b === 'crystal' ? mix(mid, [150, 220, 255], 0.45) : b === 'metal' ? mix(mid, cliff, 0.35) : k < 0.5 ? mix(low, mid, k * 2) : mix(mid, high, k * 2 - 1);
+          const q = Math.max(0, Math.min(1, (h - Math.max(wy, -amp)) / (amp * 1.7)));
+          c = b === 'path' ? path : b === 'lava' ? [255, 112, 48] : b === 'swamp' ? mix(mid, [150, 190, 60], 0.5) : b === 'forest' ? mix(mid, INK, 0.24) : b === 'sand' ? mix(low, high, q * 0.3) : b === 'rock' ? mix(cliff, high, 0.25) : b === 'snow' ? high : b === 'crystal' ? mix(mid, [150, 220, 255], 0.45) : b === 'metal' ? mix(mid, cliff, 0.35) : q < 0.5 ? mix(low, mid, q * 2) : mix(mid, high, q * 2 - 1);
           const s = Math.hypot(dx, dz); if (s > 0.7 && b !== 'lava') c = mix(c, cliff, Math.min(0.8, (s - 0.7) * 1.1));
           const lit = Math.max(0.55, Math.min(1.32, 1 - (dx * 0.75 + dz * 0.6) * -0.62)); c = b === 'lava' ? c : [c[0] * lit, c[1] * lit, c[2] * lit];
           if (Math.floor(h / 4) !== Math.floor(prev[i + 1] / 4) || Math.floor(h / 4) !== Math.floor(cur[i] / 4)) c = mix(c, INK, 0.2);
@@ -41,16 +42,24 @@ function start(w: WorldInfo): MapImg {
       }
       const q = prev; prev = cur; cur = q;
     }
-    ctx.putImageData(strip, 0, j0, 0, 0, n, j - j0); mapRev.value++;
-    if (j < n) { requestAnimationFrame(step); return; }
-    solids(ctx, T, scale, realm); me.done = true; mapRev.value++;
+  };
+  const q = Math.round(T.size / 6), rough = document.createElement('canvas'); rough.width = rough.height = q; const rx = rough.getContext('2d')!, rd = rx.createImageData(q, q); paint(rd.data, 0, q, q, q / T.size); rx.putImageData(rd, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(rough, 0, 0, n, n); solids(ctx, T, scale, realm); mapRev.value++;
+  const H = 16, at = (zOf?.() ?? 0) + T.half, todo = Array.from({ length: Math.ceil(n / H) }, (_, i) => i * H).sort((a, b) => Math.abs((a + H / 2) / scale - at) - Math.abs((b + H / 2) / scale - at)); let last = performance.now();
+  const step = () => {
+    if (id !== job) return; const t0 = performance.now(), room = Math.max(6, Math.min(40, (t0 - last) * 0.2)); last = t0;   // 帧率低时每帧多画一些，总时长不被拖长
+    do { const j = todo.shift()!, rows = Math.min(H, n - j), s = ctx.createImageData(n, rows); paint(s.data, j, rows, n, scale); ctx.putImageData(s, 0, j); solids(ctx, T, scale, realm, j, rows); } while (todo.length && performance.now() - t0 < room);
+    mapRev.value++; if (todo.length) requestAnimationFrame(step); else me.done = true;
   };
   requestAnimationFrame(step); return me;
 }
+/** 玩家纵向位置，决定先细画哪一段；由小地图提供 */
+let zOf: (() => number) | null = null; export const mapFrom = (f: () => number) => { zOf = f; };
 /** 建筑构件：墙为墨线，桥与石台为浅色 */
-function solids(ctx: CanvasRenderingContext2D, T: Terrain, s: number, realm: boolean) {
-  ctx.save(); ctx.scale(s, s); ctx.translate(T.half, T.half);
-  for (const o of T.solids) { if (o.decor) continue; const walk = /bridge|step|slab|float|floor/.test(o.model); if (!realm && !walk && !/wall|block|tower|boss_pillar|boulder|spire|ship/.test(o.model)) continue; ctx.fillStyle = walk ? 'rgba(236,222,186,.75)' : 'rgba(14,28,31,.82)'; ctx.fillRect(o.x - o.hx, o.z - o.hz, Math.max(0.6, o.hx * 2), Math.max(0.6, o.hz * 2)); }
+function solids(ctx: CanvasRenderingContext2D, T: Terrain, s: number, realm: boolean, j0?: number, rows = 0) {
+  ctx.save(); if (j0 !== undefined) { ctx.beginPath(); ctx.rect(0, j0, T.size * s, rows); ctx.clip(); } ctx.scale(s, s); ctx.translate(T.half, T.half);
+  const z0 = j0 === undefined ? -1e9 : j0 / s - T.half, z1 = j0 === undefined ? 1e9 : (j0 + rows) / s - T.half;
+  for (const o of T.solids) { if (o.decor || o.z + o.hz < z0 || o.z - o.hz > z1) continue; const walk = /bridge|step|slab|float|floor/.test(o.model); if (!realm && !walk && !/wall|block|tower|boss_pillar|boulder|spire|ship/.test(o.model)) continue; ctx.fillStyle = walk ? 'rgba(236,222,186,.75)' : 'rgba(14,28,31,.82)'; ctx.fillRect(o.x - o.hx, o.z - o.hz, Math.max(0.6, o.hx * 2), Math.max(0.6, o.hz * 2)); }
   ctx.restore();
 }
 

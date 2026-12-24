@@ -57,6 +57,15 @@ export function hook<T extends THREE.Material>(m: T, key: string, uni: Record<st
   };
   m.customProgramCacheKey = () => 'sr:' + key; return m;
 }
+/**
+ * 世界材质的回收。three 按引用计数删除着色器程序：上一界的材质全部 dispose 后，下次进入要重新编译（真机上每个几十到几百毫秒，切世界就会卡住）。
+ * 因此每种程序留下第一份材质不释放，其余照常释放；程序种类有限，切换多少次都不会增长。
+ */
+const kept = new Set<string>(); let tier = '';
+export const retireTier = (q: string) => { tier = q; };
+export function retire(m: THREE.Material | null | undefined) {
+  if (!m) return; const s = m as THREE.ShaderMaterial, k = tier + (s.isShaderMaterial ? s.fragmentShader + s.vertexShader : m.customProgramCacheKey()) + JSON.stringify(m.defines ?? 0) + m.transparent + m.side; if (kept.has(k)) m.dispose(); else kept.add(k);
+}
 /** 顶点色编码：线性值开平方存 8bit，着色器内平方还原 */
 export const enc = (v: number) => Math.round(Math.sqrt(clamp(v, 0, 1)) * 255);
 export const col = (s: string) => new THREE.Color(s);

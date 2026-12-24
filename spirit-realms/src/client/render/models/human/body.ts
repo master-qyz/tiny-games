@@ -8,7 +8,7 @@ import { CAPE_Y, HUMAN_BONES, SKIRT, SKIRT_Y } from './rig';
 export const LOOKS = {
   hair: ['高马尾', '双丸子', '及腰长发', '碎短发', '双辫', '束发玉冠', '侧马尾', '狼尾'], skin: ['暖白', '蜜色', '小麦', '深棕'], robe: ['青衫', '广袖', '劲装', '道袍', '襦裙', '裘领'],
 };
-export const SKINS = ['#fbdcc4', '#eebd98', '#cf9468', '#8f5e42'];
+export const SKINS = ['#ffd3b4', '#f2b58c', '#cf9468', '#8f5e42'];
 export const FEM_HAIR = [false, true, true, false, true, false, true, false];
 export type Hat = 'none' | 'bun' | 'straw' | 'turban' | 'hood' | 'fur' | 'flower' | 'gear' | 'crown' | 'mask' | 'bandana';
 export interface Outfit { main: string; dark: string; under: string; acc: string; trim: string; skin: string; hair: string; hairStyle: number; robe: number; fem: boolean; hat: Hat; beard?: 'long' | 'short' | 'goatee'; mask?: 'cloth' | 'full' | 'oni'; cape?: string; bot?: boolean; extra?: 'apron' | 'shawl' | 'fishbag' | 'pack' | 'goggles' | 'scars'; tall?: number }
@@ -23,7 +23,7 @@ export function outfitOf(l: { hue: number; hair: number; skin: number; robe: num
 // ───────── 蒙皮权重 ─────────
 type W = [string, number][]; const bl = (a: string, b: string, k: number): W => k <= 0 ? [[a, 1]] : k >= 1 ? [[b, 1]] : [[a, 1 - k], [b, k]];
 export const wTorso = (_x: number, y: number): W => y < 0.96 ? bl('hips', 'spine', (y - 0.9) / 0.09) : y < 1.17 ? bl('spine', 'chest', (y - 1.03) / 0.11) : bl('chest', 'neck', (y - 1.31) / 0.04);
-export const wArm = (s: string) => (_x: number, y: number): W => y > 0.86 ? bl('fore' + s, 'arm' + s, (y - 1.0) / 0.07) : bl('hand' + s, 'fore' + s, (y - 0.805) / 0.03);
+export const wArm = (s: string) => (_x: number, y: number): W => y > 1.225 ? bl('arm' + s, 'chest', Math.min(0.5, (y - 1.225) / 0.11)) : y > 0.86 ? bl('fore' + s, 'arm' + s, (y - 1.0) / 0.07) : bl('hand' + s, 'fore' + s, (y - 0.805) / 0.03);
 export const wLeg = (s: string) => (_x: number, y: number): W => y > 0.7 ? bl('leg' + s, 'hips', (y - 0.82) / 0.05) : y > 0.2 ? bl('shin' + s, 'leg' + s, (y - 0.41) / 0.09) : bl('foot' + s, 'shin' + s, (y - 0.08) / 0.05);
 export const wSkirt = (x: number, y: number, z: number): W => { const a = ((Math.atan2(x, z) - Math.PI / 8 + TAU * 2) % TAU) / TAU * 8, i = Math.floor(a) % 8, f = a - Math.floor(a), j = (i + 1) % 8, k = clamp((SKIRT_Y[1] + 0.09 - y) / 0.18, 0, 1), h = clamp((y - 0.9) / 0.05, 0, 1); if (h >= 1) return [['hips', 1]]; if (h > 0) return [['hips', h], ['sk' + i, (1 - h) * (1 - f)], ['sk' + j, (1 - h) * f]]; return k <= 0 ? [['sk' + i, 1 - f], ['sk' + j, f]] : [['sk' + i, (1 - f) * (1 - k)], ['sk' + j, f * (1 - k)], ['skb' + i, (1 - f) * k], ['skb' + j, f * k]]; };
 export const wCape = (x: number, y: number): W => { const t = clamp(x / (0.2 + (1.3 - y) * 0.16) + 1, 0, 2), i = Math.min(1, Math.floor(t)), f = t - i, r = clamp((CAPE_Y[0] - y) / 0.31, 0, 2.999), q = Math.floor(r), g = clamp((r - q - 0.6) / 0.4, 0, 1), P = ['ca', 'cb', 'cc'], A = P[Math.min(2, q)], B = P[Math.min(2, q + 1)]; return y > CAPE_Y[0] - 0.02 ? [['chest', 1]] : [[A + i, (1 - f) * (1 - g)], [A + (i + 1), f * (1 - g)], [B + i, (1 - f) * g], [B + (i + 1), f * g]]; };
@@ -31,14 +31,14 @@ const wTail = (_x: number, y: number): W => y > 1.6 ? [['head', 1]] : y > 1.47 ?
 
 // ───────── 体表函数 ─────────
 /** 躯干半径 [y, rx, rz] */
-const TOR: V3[] = [[0.79, 0.118, 0.092], [0.86, 0.127, 0.1], [0.93, 0.11, 0.088], [1.0, 0.115, 0.091], [1.1, 0.13, 0.1], [1.19, 0.142, 0.102], [1.255, 0.134, 0.092], [1.295, 0.095, 0.076], [1.325, 0.058, 0.056]];
+const TOR: V3[] = [[0.79, 0.118, 0.092], [0.86, 0.127, 0.1], [0.93, 0.11, 0.088], [1.0, 0.115, 0.091], [1.1, 0.13, 0.1], [1.19, 0.143, 0.103], [1.245, 0.143, 0.096], [1.282, 0.118, 0.083], [1.31, 0.08, 0.068], [1.335, 0.052, 0.052]];
 export const torsoR = (y: number): [number, number] => { let i = 0; while (i < TOR.length - 2 && y > TOR[i + 1][0]) i++; const a = TOR[i], b = TOR[i + 1], t = clamp((y - a[0]) / (b[0] - a[0]), 0, 1); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
 /** 躯干前(+1)/后(-1)表面 z */
 export const torsoZ = (x: number, y: number, o = 0, s = 1) => { const [rx, rz] = torsoR(y), k = clamp(x / (rx + o), -0.985, 0.985); return s * (rz + o) * Math.sqrt(1 - k * k); };
 export const ringAt = (y: number, o: number, n: number): V3[] => { const [rx, rz] = torsoR(y); return Array.from({ length: n }, (_, i) => { const a = -(i / n) * TAU; return [Math.sin(a) * (rx + o), y, Math.cos(a) * (rz + o)] as V3; }); };
 export const HC: V3 = [0, 1.548, 0.004];
 /** 头面：方位角 az(0=正前,+=左侧)、仰角 el、外扩 o */
-export const headP = (az: number, el: number, o = 0): V3 => { const ny = Math.sin(el), c = Math.cos(el), d = Math.max(0, -ny), kx = 1 - 0.36 * d ** 1.7, kz = 1 - 0.2 * d ** 1.6; return [HC[0] + Math.sin(az) * c * (0.15 + o) * kx, HC[1] + ny * (0.17 + o), HC[2] + Math.cos(az) * c * (0.154 + o) * kz + 0.014 * d]; };
+export const headP = (az: number, el: number, o = 0): V3 => { const ny = Math.sin(el), c = Math.cos(el), d = Math.max(0, -ny), kx = 1 - 0.3 * d ** 2, kz = 1 - 0.16 * d ** 1.8; return [HC[0] + Math.sin(az) * c * (0.152 + o) * kx, HC[1] + ny * ((ny < 0 ? 0.158 : 0.17) + o), HC[2] + Math.cos(az) * c * (0.154 + o) * kz + 0.014 * d]; };
 const nrm = (az: number, el: number): V3 => [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
 
 /** 护甲可隐藏的身体部件 */
@@ -47,18 +47,19 @@ export function buildBody(O: Outfit, hide: string[] = []): Blueprint {
   const un = hide.find(h => h.startsWith('under:'))?.slice(6); if (un) O = { ...O, main: un, dark: mix(un, '#120d1c', 0.4) }; const b = new Rig(HUMAN_BONES), H = new Set(hide), skinC = O.bot ? '#d9d2c0' : O.skin, skinD = mix(skinC, O.bot ? '#7a7466' : '#c8605a', 0.22), P = (g: Geo, c: Paint, o?: PutOpt) => b.put(g, c, o);
   const R = O.robe, wide = R === 1 || R === 3 || R === 4, long = R === 1 || R === 3 ? 0.17 : R === 4 ? 0.13 : R === 5 ? 0.42 : 0.5;
   // 头
-  b.on('head', () => { b.M.identity(); P(sheet((u, v) => headP((u - 0.5) * TAU, (0.5 - v) * Math.PI), 20, 12), (_x, y) => tc.copy(col(skinC)).lerp(col(skinD), clamp((1.44 - y) / 0.1, 0, 0.35)), { glow: 0.16 });
-    const f = sheet((u, v) => headP((u - 0.5) * 2, 0.5 - v * 1.14, 0.0016), 12, 12), uv: number[] = []; for (let j = 0; j <= 12; j++) for (let i = 0; i <= 12; i++) uv.push(i / 12, j / 12); f.setAttribute('uv', new Float32BufferAttribute(uv, 2)); P(f, skinC, { uv: [0, 0, 1, 1], glow: 0.16 });
+  b.on('head', () => { b.M.identity(); P(sheet((u, v) => headP((u - 0.5) * TAU, (0.5 - v) * Math.PI), 20, 12), (_x, y) => tc.copy(col(skinC)).lerp(col(skinD), clamp((1.44 - y) / 0.1, 0, 0.35)), { glow: 0.22 });
+    const f = sheet((u, v) => headP((u - 0.5) * 2, 0.5 - v * 1.14, 0.0016), 12, 12), uv: number[] = []; for (let j = 0; j <= 12; j++) for (let i = 0; i <= 12; i++) uv.push(i / 12, j / 12); f.setAttribute('uv', new Float32BufferAttribute(uv, 2)); P(f, skinC, { uv: [0, 0, 1, 1], glow: 0.22 });
     P(sph(0.009, 0.007, 0.009, 6, 4), mix(skinC, skinD, 0.45), { p: headP(0, -0.27, 0.001), glow: 0.1 }); for (const s of [-1, 1]) { P(sph(0.017, 0.034, 0.024, 7, 5), [skinD, skinC], { p: headP(s * 1.52, -0.1, 0.004), r: [0, s * 0.25, 0] }); if (O.fem) P(sph(0.008), O.trim, { p: headP(s * 1.45, -0.34, 0.014) }); }
     if (O.bot) { for (const s of [-1, 1]) { P(cyl(0.03, 0.034, 0.026, 8), O.trim, { p: headP(s * 1.5, 0, 0.0), r: [0, 0, -s * Math.PI / 2] }); } P(tor(0.158, 0.006, 4, 24), '#8d856f', { p: [0, 1.62, 0.004], r: [Math.PI / 2, 0, 0] }); }
   });
-  P(cyl(0.044, 0.05, 0.09, 9), skinD, { p: [0, 1.295, -0.008], skin: (_x, y) => bl('chest', 'neck', (y - 1.3) / 0.04) });
+  P(cyl(0.041, 0.047, 0.09, 9), mix(skinC, skinD, 0.6), { p: [0, 1.295, -0.008], skin: (_x, y) => bl('chest', 'neck', (y - 1.3) / 0.04) });
   // 躯干
-  const top: Paint = (_x, y) => tc.copy(col(O.main)).lerp(col(O.dark), clamp((1.02 - y) / 0.2, 0, 0.55)); P(loft(TOR.slice(0, 8).map(t => ringAt(t[0], 0.004, 14)), true), top, { skin: wTorso });
+  const top: Paint = (_x, y) => tc.copy(col(O.main)).lerp(col(O.dark), clamp((1.02 - y) / 0.2, 0, 0.55)); P(loft(TOR.slice(0, -1).map(t => ringAt(t[0], 0.004, 14)), true), top, { skin: wTorso });
   const band = (x0: number, y0: number, x1: number, y1: number, w: number, o: number, c: Paint, n = 10) => P(sheet((u, v) => { const x = x0 + (x1 - x0) * v ** 1.15, y = y0 + (y1 - y0) * v, dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), px = x - (dy / l) * (u - 0.5) * w, py = y + (dx / l) * (u - 0.5) * w; return [px, py, torsoZ(px, py, o + 0.008 + 0.004 * Math.sin(u * Math.PI)) + 0.002]; }, 2, n), c, { skin: wTorso });
   if (!H.has('collar')) {
-    band(-0.052, 1.335, 0.02, 1.13, 0.034, 0.006, O.under); band(0.05, 1.335, -0.03, 1.12, 0.036, 0.009, O.under); band(-0.066, 1.33, 0.05, 1.0, 0.03, 0.01, O.acc); band(0.066, 1.33, -0.098, 0.985, 0.032, 0.014, [O.acc, mix(O.acc, '#ffffff', 0.14)]); band(0.045, 1.328, -0.078, 1.06, 0.006, 0.019, O.trim);
-    P(sheet((u, v) => { const a = Math.PI * (0.42 + u * 1.16), r = 0.062 + v * 0.016; return [Math.sin(a) * r, 1.345 - v * 0.05 + 0.012 * Math.cos(a * 1), Math.cos(a) * r * 0.95 - 0.006]; }, 10, 2), [O.acc, O.under], { skin: () => [['chest', 1]] });
+    const cr = mix(O.under, '#ffffff', 0.35); band(0.046, 1.336, 0.0, 1.2, 0.026, 0.004, cr, 6); band(-0.046, 1.336, 0.01, 1.2, 0.026, 0.005, cr, 6);
+    band(-0.064, 1.333, -0.003, 1.172, 0.033, 0.009, [mix(O.acc, O.dark, 0.35), O.acc], 7); band(-0.081, 1.322, -0.021, 1.168, 0.006, 0.012, O.trim, 7); band(0.064, 1.333, -0.1, 0.982, 0.035, 0.013, [O.acc, mix(O.acc, '#ffffff', 0.16)], 12); band(0.082, 1.322, -0.082, 0.974, 0.006, 0.017, O.trim, 12);
+    P(sheet((u, v) => { const a = Math.PI * (0.4 + u * 1.2), r = 0.056 + v * 0.03; return [Math.sin(a) * r, 1.352 - v * 0.05 + 0.014 * Math.cos(a), Math.cos(a) * r * 0.95 - 0.006]; }, 12, 2), [O.acc, cr], { skin: () => [['chest', 1]] });
   }
   // 腰封 + 玉佩 + 垂绦
   if (!H.has('belt')) {
@@ -71,30 +72,38 @@ export function buildBody(O: Outfit, hide: string[] = []): Blueprint {
   const pant = un ? mix(un, '#241c2c', 0.38) : R === 2 || R === 5 ? O.dark : mix(O.under, O.dark, 0.2);
   for (const [s, q] of [['L', 1], ['R', -1]] as const) {
     const x = 0.082 * q, ring = (y: number, rx: number, rz = rx, z = 0): V3[] => Array.from({ length: 9 }, (_, i) => { const a = -(i / 9) * TAU; return [x + Math.sin(a) * rx, y, z + Math.cos(a) * rz]; }); if (O.bot) { b.set({ skin: wLeg(s) }, () => { P(cyl(0.032, 0.036, 0.34, 7), O.dark, { p: [x, 0.5, 0] }); P(sph(0.05), O.trim, { p: [x, 0.455, 0] }); P(cyl(0.05, 0.034, 0.3, 8), [O.main, '#ffffff'], { p: [x, 0.12, 0] }); }); }
-    else { P(loft([ring(0.85, 0.068, 0.08), ring(0.7, 0.07, 0.076), ring(0.52, 0.06, 0.064), ring(0.44, 0.056, 0.06), ring(0.34, 0.06, 0.064), ring(0.25, 0.05, 0.054)]), [mix(pant, O.dark, 0.25), pant], { skin: wLeg(s) }); }
-    const boot = R === 2 || R === 5 ? '#3a2c2a' : mix(O.dark, '#2a2430', 0.5); b.set({ skin: wLeg(s) }, () => { P(loft([ring(0.3, 0.061, 0.066), ring(0.27, 0.059, 0.063), ring(0.16, 0.047, 0.051), ring(0.075, 0.044, 0.05, -0.004)]), [boot, mix(boot, '#ffffff', 0.12)]); if (!un) P(tor(0.061, 0.007, 4, 12), O.trim, { p: [x, 0.292, 0], r: [Math.PI / 2, 0, 0] }); });
-    b.on('foot' + s, () => { b.M.identity(); P(loft([[-0.062, 0.03, 0.05, 0.034], [-0.03, 0.044, 0.07, 0.036], [0.04, 0.05, 0.062, 0.032], [0.1, 0.046, 0.046, 0.028], [0.145, 0.026, 0.05, 0.04], [0.162, 0.008, 0.07, 0.062]].map(([z, w, t, m]) => Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * TAU, yy = Math.sin(a); return [x + Math.cos(a) * w, yy > 0 ? m + (t - m) * yy * 1.05 : m + yy * (m - (z > 0.12 ? (z - 0.12) * 0.7 + 0.004 : 0.004)), z] as V3; }))), [mix(boot, '#e8e0d0', 0.55), boot, boot]); P(sph(0.012), O.trim, { p: [x, 0.07, 0.16] }); });
+    else { P(loft(un ? [ring(0.85, 0.068, 0.08), ring(0.7, 0.07, 0.076), ring(0.52, 0.06, 0.064), ring(0.44, 0.056, 0.06), ring(0.34, 0.06, 0.064), ring(0.25, 0.05, 0.054)] : [ring(0.85, 0.07, 0.084), ring(0.7, 0.076, 0.084), ring(0.54, 0.073, 0.079), ring(0.45, 0.071, 0.077, 0.002), ring(0.365, 0.077, 0.083), ring(0.325, 0.072, 0.078), ring(0.29, 0.056, 0.06)]), [mix(pant, O.dark, 0.25), pant], { skin: wLeg(s) }); }
+    const boot = R === 2 || R === 5 ? '#3a2c2a' : mix(O.dark, '#2a2430', 0.5); b.set({ skin: wLeg(s) }, () => { P(loft(un ? [ring(0.3, 0.061, 0.066), ring(0.27, 0.059, 0.063), ring(0.16, 0.047, 0.051), ring(0.075, 0.044, 0.05, -0.004)] : [ring(0.325, 0.07, 0.076), ring(0.305, 0.074, 0.08), ring(0.24, 0.068, 0.074), ring(0.15, 0.056, 0.063), ring(0.07, 0.054, 0.063, -0.002)]), [boot, mix(boot, '#ffffff', 0.12)]); if (!un) { P(tor(0.076, 0.007, 4, 12), O.trim, { p: [x, 0.31, 0], r: [Math.PI / 2, 0, 0] }); P(sheet((u, v) => { const a = (u - 0.5) * 0.9, yy = 0.3 - v * 0.2, r = 0.075 - v * 0.012; return [x + Math.sin(a) * r, yy, Math.cos(a) * (r + 0.007)]; }, 2, 3), mix(boot, O.acc, 0.6), {}); } });
+    b.on('foot' + s, () => { b.M.identity(); P(loft([[-0.07, 0.034, 0.056, 0.036], [-0.034, 0.05, 0.08, 0.038], [0.04, 0.058, 0.074, 0.036], [0.105, 0.054, 0.058, 0.031], [0.152, 0.031, 0.056, 0.042], [0.17, 0.009, 0.076, 0.066]].map(([z, w, t, m]) => Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * TAU, yy = Math.sin(a); return [x + Math.cos(a) * w, yy > 0 ? m + (t - m) * yy * 1.05 : m + yy * (m - (z > 0.12 ? (z - 0.12) * 0.7 + 0.004 : 0.004)), z] as V3; }))), [mix(boot, '#e8e0d0', 0.55), boot, boot]); P(sph(0.013), O.trim, { p: [x, 0.078, 0.168] }); });
   }
   // 裙摆
   if (!H.has('skirt') && !O.bot) {
-    const y0 = 0.955, hem = long, n = 30, layer = (o: number, y1: number, gap: number, c: Paint, sc = 1) => P(sheet((u, v) => { const a = gap + u * (TAU - gap * 2), y = y0 + (y1 - y0) * v, k = (y0 - y) / 0.6, w = 1 + 0.035 * Math.sin(a * 9) * k, rx = (0.113 + 0.115 * k ** 0.85 * sc) * w + o, rz = (0.093 + 0.115 * k ** 0.85 * sc) * w + o; return [Math.sin(a) * rx, y, Math.cos(a) * rz]; }, n, 8), c, { skin: wSkirt });
-    const patt = (y1: number): Paint => (x, y, z) => { const t = (y - y1) / 0.06, a = Math.atan2(x, z); return t < 0.45 ? tc.copy(col(O.trim)).lerp(col(O.acc), 0.55) : t < 1.2 ? col(O.acc) : tc.copy(col(O.main)).lerp(col(O.dark), clamp(0.15 + 0.2 * Math.sin(a * 9 + 1), 0, 0.5) + (R === 1 ? clamp((0.6 - y) * 0.9, 0, 0.45) : 0)); };
-    if (R === 4) { layer(0.002, hem, 0, (x, y, z) => tc.copy(col(O.under)).lerp(col(O.main), clamp((0.95 - y) * 1.35, 0, 1)).lerp(col(O.acc), y < hem + 0.05 ? 0.8 : 0.1 * (1 + Math.sin(Math.atan2(x, z) * 15))), 0.95); layer(0.012, 0.6, 0.16, (_x, y) => tc.copy(col(O.main)).lerp(col(O.trim), y < 0.63 ? 0.8 : 0), 1); }
-    else { if (R === 1 || R === 3) layer(-0.004, hem + 0.06, 0.02, [mix(O.under, O.dark, 0.35), O.under], 0.66); layer(0.007, hem, R === 2 ? 0.42 : 0.1, patt(hem), R === 2 ? 0.95 : 1); if (R === 2) layer(0.014, 0.68, 0.7, (_x, y) => tc.copy(col(O.acc)).lerp(col(O.trim), y < 0.7 ? 0.9 : 0), 1.05); if (R === 0) layer(0.013, 0.72, 0.5, (_x, y) => tc.copy(col(O.main)).lerp(col(O.under), 0.2).lerp(col(O.acc), y < 0.745 ? 0.9 : 0), 1); }
+    const y0 = 0.955, hem = long, fold = (a: number) => Math.sin(a * 9) * 0.042 + Math.sin(a * 5 + 1.3) * 0.016;
+    // 行列不等距：下缘与襟边各留一道窄带，镶边才利落
+    const VS = [0, 0.17, 0.34, 0.5, 0.65, 0.78, 0.872, 0.876, 0.964, 0.968, 1], US = [0, 0.02, 0.022, ...Array.from({ length: 33 }, (_, i) => (i + 1) / 34), 0.978, 0.98, 1], n = US.length - 1, m = VS.length - 1;
+    /** 一层裙片：gap(v) 前襟开口半角，low(a) 下缘；paint 收到 (距前襟边 0..1, v, a, y) */
+    const layer = (o: number, low: (a: number) => number, gap: (v: number) => number, c: (e: number, v: number, a: number, y: number) => Color, sc = 1, a0 = 0) => { const at = (u: number, v: number) => { const g = gap(v), a = a0 + g + u * (TAU - g * 2), y = y0 + (low(a) - y0) * v; return [a, y] as const; };
+      P(sheet((u, v) => { const [a, y] = at(US[Math.round(u * n)], VS[Math.round(v * m)]), k = (y0 - y) / 0.6, w = 1 + fold(a) * k, r = 0.122 * k ** 0.82 * sc; return [Math.sin(a) * ((0.113 + r) * w + o), y, Math.cos(a) * ((0.093 + r) * w + o)]; }, n, m), (_x, _y, _z, i) => { const u = US[i % (n + 1)], v = VS[Math.floor(i / (n + 1))], [a, y] = at(u, v); return c(Math.min(u, 1 - u) * 2, v, a, y); }, { skin: wSkirt }); };
+    const flat = (y: number) => () => y, shade = (a: number, y: number, c0 = O.main, k = 0) => tc.copy(col(c0)).lerp(col(O.dark), clamp(0.16 + 0.24 * Math.sin(a * 9 + 1), 0, 0.42) + (R === 1 ? clamp((0.6 - y) * 0.7, 0, 0.35) : 0) + k), lining = mix(O.under, O.dark, 0.14);
+    const cloth = (e: number, v: number, a: number, y: number) => v > 0.966 ? col(O.trim) : v > 0.874 || e < 0.041 ? col(O.acc) : shade(a, y), pleat = (_e: number, v: number, a: number) => v > 0.966 ? tc.copy(col(O.trim)).lerp(col(O.under), 0.3) : tc.copy(col(O.under)).lerp(col(lining), 0.5 + 0.5 * Math.sin(a * 9 + 1));
+    if (R === 4) { layer(0.002, flat(hem), () => 0, (_e, v, a, y) => v > 0.966 ? col(O.trim) : tc.copy(col(O.under)).lerp(col(O.main), clamp((0.95 - y) * 1.35, 0, 1)).lerp(col(O.acc), v > 0.874 ? 0.8 : 0.1 * (1 + Math.sin(a * 9 + 1))), 1, Math.PI); layer(0.011, a => 0.64 + 0.04 * Math.cos(a), v => 0.12 + 0.6 * v * v, (e, v, a, y) => v > 0.966 || e < 0.041 ? tc.copy(col(O.trim)).lerp(col(O.main), 0.15) : shade(a, y, mix(O.main, O.under, 0.12)), 1); }
+    else if (R === 2) { layer(0.006, flat(hem), v => 0.36 + 0.2 * v, cloth, 0.95); layer(0.014, a => 0.7 - 0.03 * Math.cos(a * 4), v => 0.6 + 0.15 * v, (e, v) => v > 0.966 || e < 0.041 ? col(O.trim) : tc.copy(col(O.acc)).lerp(col(O.dark), 0.35 - v * 0.3), 1.05); }
+    else if (R === 5) { layer(0.006, flat(hem), v => 0.02 + 0.16 * v, (e, v, a, y) => v > 0.874 ? col(O.trim) : e < 0.041 ? col(O.acc) : shade(a, y), 1.05); P(tube(Array.from({ length: 25 }, (_, i) => { const a = 0.18 + i / 24 * (TAU - 0.36), k = (y0 - hem) / 0.6, r = 0.122 * k ** 0.82 * 1.05, w = 1 + fold(a) * k; return [Math.sin(a) * ((0.113 + r) * w + 0.01), hem + (i % 2) * 0.008, Math.cos(a) * ((0.093 + r) * w + 0.01)] as V3; }), t => 0.023 + 0.005 * Math.sin(t * 150), 6, 48), ['#e2d0b2', '#fff8ea'], { skin: wSkirt }); }
+    else { layer(-0.003, flat(R === 0 ? hem + 0.012 : hem - 0.012), () => 0, pleat, 0.84, Math.PI); layer(0.006, flat(hem + (R === 0 ? 0 : 0.012)), v => 0.05 + (R === 0 ? 0.42 : 0.26) * v ** 1.6, cloth); if (R === 0) layer(0.013, a => 0.745 + 0.035 * Math.cos(a), v => 0.3 + 0.75 * v ** 2.2, (e, v, a, y) => v > 0.966 || e < 0.041 ? col(O.trim) : shade(a, y, mix(O.main, O.under, 0.3)), 1.02); }
   }
   // 手臂 + 袖 + 手
   for (const [s, q] of [['L', 1], ['R', -1]] as const) {
     const x = 0.156 * q, z0 = -0.008, ring = (y: number, rx: number, rz = rx, dz = 0, dx = 0): V3[] => Array.from({ length: 9 }, (_, i) => { const a = -(i / 9) * TAU; return [x + dx * q + Math.sin(a) * rx, y, z0 + dz + Math.cos(a) * rz]; }), W0 = wArm(s);
-    P(sph(0.056, 0.05, 0.056, 9, 6), O.main, { p: [x - 0.006 * q, 1.258, z0], skin: () => [['chest', 0.35], ['arm' + s, 0.65]] });
+    P(sph(0.054, 0.042, 0.055, 9, 6), O.main, { p: [x - 0.014 * q, 1.25, z0], skin: () => [['chest', 0.4], ['arm' + s, 0.6]] });
     if (O.bot) b.set({ skin: W0 }, () => { P(cyl(0.03, 0.034, 0.2, 7), O.dark, { p: [x, 1.04, z0] }); P(sph(0.042), O.trim, { p: [x, 1.037, z0] }); P(cyl(0.05, 0.036, 0.19, 8), ['#ffffff', O.main], { p: [x, 0.83, z0] }); });
     else {
-      P(loft([ring(1.285, 0.034), ring(1.25, 0.052), ring(1.14, 0.048), ring(1.05, 0.044), ring(1.0, 0.044), ring(0.93, 0.043)]), [O.main, O.main], { skin: W0 });
+      const slim = !!un || wide; P(loft([ring(1.293, 0.02, 0.022, 0, -0.034), ring(1.281, 0.038, 0.042, 0, -0.02), ring(1.255, 0.049, 0.052, 0, -0.006), ring(1.2, 0.05), ring(1.13, 0.047), ring(1.06, slim ? 0.044 : 0.047), ring(1.01, slim ? 0.044 : 0.055, slim ? 0.044 : 0.057, slim ? 0 : -0.004), ring(0.975, slim ? 0.044 : 0.053), ring(0.93, 0.043)]), (_x, y) => tc.copy(col(O.main)).lerp(col(O.dark), clamp((1.12 - y) * 1.6, 0, 0.28)), { skin: W0 });
       if (wide && !H.has('sleeve')) wideSleeve(b, s, (_x, _y, _z, i) => { const v = Math.floor(i / 13) / 6; return v > 0.8 ? col(O.acc) : tc.copy(col(O.main)).lerp(col(R === 1 ? O.dark : O.under), v * 0.35); });
       else if (!H.has('sleeve')) b.set({ skin: W0 }, () => { P(loft([ring(0.985, 0.05), ring(0.97, 0.054), ring(0.87, 0.043), ring(0.842, 0.042)]), [O.acc, mix(O.acc, '#ffffff', 0.12)]); for (const y of [0.972, 0.905, 0.848]) P(tor(y > 0.95 ? 0.053 : 0.045, 0.005, 4, 10), O.trim, { p: [x, y, z0], r: [Math.PI / 2, 0, 0] }); });
       P(loft([ring(0.95, 0.034), ring(0.83, 0.03), ring(0.815, 0.028)]), wide ? O.under : skinC, { skin: W0 });
     }
-    b.on('hand' + s, () => { b.M.identity(); const c = O.bot ? O.trim : skinC; P(sph(0.026, 0.044, 0.036, 8, 6), c, { p: [x, 0.785, z0 + 0.002] }); P(tube([[x - 0.006 * q, 0.79, z0 + 0.03], [x - 0.018 * q, 0.76, z0 + 0.044], [x - 0.026 * q, 0.735, z0 + 0.04]], k => 0.0125 - k * 0.004, 5, 4), c); });
-    b.on('fing' + s, () => { b.M.identity(); const c = O.bot ? O.trim : [mix(skinC, skinD, 0.4), skinC]; for (let i = 0; i < 4; i++) P(tube([[x + 0.004 * q, 0.762, z0 - 0.024 + i * 0.017], [x, 0.725, z0 - 0.026 + i * 0.018], [x - 0.012 * q, 0.69 + Math.abs(i - 1.6) * 0.005, z0 - 0.025 + i * 0.017]], k => 0.0105 - k * 0.003, 5, 4), c); });
+    b.on('hand' + s, () => { b.M.identity(); const c = O.bot ? O.trim : skinC; P(sph(0.027, 0.046, 0.038, 8, 6), c, { p: [x, 0.785, z0 + 0.002] }); P(tube([[x - 0.006 * q, 0.79, z0 + 0.03], [x - 0.018 * q, 0.76, z0 + 0.044], [x - 0.026 * q, 0.735, z0 + 0.04]], k => 0.0145 - k * 0.004, 5, 4), c); });
+    b.on('fing' + s, () => { b.M.identity(); const c = O.bot ? O.trim : [mix(skinC, skinD, 0.4), skinC]; for (let i = 0; i < 4; i++) P(tube([[x + 0.004 * q, 0.762, z0 - 0.024 + i * 0.017], [x, 0.725, z0 - 0.026 + i * 0.018], [x - 0.012 * q, 0.69 + Math.abs(i - 1.6) * 0.005, z0 - 0.025 + i * 0.017]], k => 0.0125 - k * 0.0025, 5, 4), c); });
   }
   if (O.bot) P(cyl(0.06, 0.06, 0.02, 12), '#7dfff0', { p: [0, 1.15, 0.1], r: [Math.PI / 2, 0, 0], glow: 0.9, skin: wTorso });
   robeExtra(b, O, H, P); if (!O.bot) hairAndBeard(b, O, P, H.has('hood')); if (!H.has('hat')) hatAndMask(b, O, P); if (O.cape && !H.has('cape')) cape(b, O.cape, O, true);
@@ -105,7 +114,7 @@ type Put = (g: Geo, c: Paint, o?: PutOpt) => Rig;
 /** 广袖：顶点序 13 列 × 7 行(i/13 为行号)，flare 袖口放量，drop 袖兜下垂 */
 export function wideSleeve(b: Rig, s: 'L' | 'R', c: Paint, o: PutOpt & { flare?: number; drop?: number; w?: number; hem?: (u: number) => number } = {}) {
   const q = s === 'L' ? 1 : -1, x = 0.156 * q, F = o.flare ?? 1, D = o.drop ?? 1, w = o.w ?? 0;
-  b.put(sheet((u, v) => { const a = u * TAU, k = v ** 1.2, y = 1.05 - v * (0.2 + 0.05 * Math.cos(a)) - (o.hem?.(u) ?? 0) * v, d = Math.max(0, -Math.cos(a)); return [x + Math.sin(a) * (0.05 + w + k * 0.022 * F), y - d * k * 0.13 * D, -0.008 + Math.cos(a) * (0.052 + w + k * 0.05 * F) - k * 0.02 - d * k * 0.05 * F]; }, 12, 6), c, { ...o, skin: (_x, y, z) => { const k = clamp((-z - 0.05) / 0.1, 0, 1) * clamp((1.0 - y) / 0.1, 0, 1); return y > 1.0 ? bl('fore' + s, 'arm' + s, (y - 1.0) / 0.07) : [['fore' + s, 1 - k], ['sleeve' + s, k]]; } });
+  b.put(sheet((u, v) => { const a = u * TAU, k = v ** 1.2, y = 1.05 - v * (0.2 + 0.05 * Math.cos(a)) - (o.hem?.(u) ?? 0) * v, d = Math.max(0, -Math.cos(a)); const j = 0.0445 + Math.min(1, v * 4) * 0.007; return [x + Math.sin(a) * (j + w + k * 0.022 * F), y - d * k * 0.13 * D, -0.008 + Math.cos(a) * (j + 0.001 + w + k * 0.05 * F) - k * 0.02 - d * k * 0.05 * F]; }, 12, 6), c, { ...o, skin: (_x, y, z) => { const k = clamp((-z - 0.05) / 0.1, 0, 1) * clamp((1.0 - y) / 0.1, 0, 1); return y > 1.0 ? bl('fore' + s, 'arm' + s, (y - 1.0) / 0.07) : [['fore' + s, 1 - k], ['sleeve' + s, k]]; } });
 }
 
 /** 披风：贴背三列骨骼 */
@@ -128,10 +137,10 @@ function lockAt(P: Put, az0: number, el0: number, az1: number, el1: number, w: n
 function hairAndBeard(b: Rig, O: Outfit, P: Put, hood = false) {
   const c = O.hair, hi = hsl(c, 0.01, 0.04, 0.16), lo = hsl(c, 0, 0, -0.04), grad = [hi, c, c], S = O.hairStyle, hooded = O.hat === 'hood' || O.hat === 'turban' || O.hat === 'fur' || O.hat === 'bandana', straw = O.hat === 'straw';
   b.on('head', () => { b.M.identity();
-    const low = (a: number) => { const q = Math.abs(a); return q < 0.95 ? 0.62 - q * 0.2 : q < 1.75 ? 0.43 - (q - 0.95) * 0.85 : -0.25 - (q - 1.75) * 0.42; };
+    const low = (a: number) => { const q = Math.abs(a); return q < 0.95 ? 0.62 - q * 0.26 : q < 1.75 ? 0.373 - (q - 0.95) * 0.78 : -0.25 - (q - 1.75) * 0.42; };
     P(sheet((u, v) => { const a = (u - 0.5) * TAU, e = Math.PI / 2 - v * (Math.PI / 2 - low(a)), p = headP(a, e, 0.014 + 0.012 * Math.cos(a / 2 + Math.PI / 2) ** 2 * 1.4); return p; }, 24, 8), (_x, y, _z, i) => tc.copy(col(c)).lerp(col(hi), clamp(1 - Math.abs(y - 1.665) / 0.028, 0, 1) * 0.75).lerp(col(lo), (i % 2) * 0.25));
     const bang: [number, number, number, number, number][] = S === 0 ? [[0.1, 1.15, 0.52, 0.16, 0.034], [-0.05, 1.2, 0.18, 0.12, 0.036], [-0.12, 1.2, -0.22, 0.2, 0.034], [-0.25, 1.1, -0.62, 0.1, 0.036]] : S === 3 ? [[0.3, 1.2, 0.72, 0.12, 0.036], [0.05, 1.25, 0.4, 0.02, 0.036], [-0.05, 1.25, 0.06, 0.14, 0.032], [-0.1, 1.2, -0.32, 0.02, 0.038], [-0.35, 1.15, -0.72, 0.1, 0.036]] : S === 5 ? [[0.12, 1.1, 0.85, 0.2, 0.026], [-0.12, 1.1, -0.85, 0.2, 0.026]] : S === 7 ? [[0.15, 1.2, 0.62, 0.0, 0.038], [-0.02, 1.25, -0.12, 0.08, 0.036], [-0.2, 1.15, -0.5, 0.04, 0.036], [0.1, 1.2, 0.25, 0.14, 0.034]] : [[0.16, 1.15, 0.6, 0.16, 0.034], [0.05, 1.2, 0.3, 0.17, 0.034], [0, 1.2, 0, 0.2, 0.032], [-0.05, 1.2, -0.3, 0.17, 0.034], [-0.16, 1.15, -0.6, 0.16, 0.034]];
-    if (!hooded || O.hat === 'fur') for (const [a, e, a1, e1, w] of bang) lockAt(P, a, e, a1, e1, w * 1.15, grad, 0.02);
+    if (!hooded || O.hat === 'fur') { for (const [a, e, a1, e1, w] of bang) lockAt(P, a, e, a1, e1, w * 1.15, grad, 0.02); if (S !== 5) for (const s of [-1, 1]) { lockAt(P, s * 0.34, 1.12, s * 0.92, 0.0, 0.036, grad, 0.017); lockAt(P, s * 0.6, 1.0, s * 1.16, -0.1, 0.034, grad, 0.014); } }
   });
   // 鬓发
   if (O.hat !== 'hood' && !hood) for (const [s, q] of [['L', 1], ['R', -1]] as const) { const l = S === 2 || S === 4 ? 0.27 : S === 3 ? 0.14 : S === 5 ? 0.24 : 0.2, x = 0.143 * q; b.on('head', () => { b.M.identity(); P(tube([[x * 0.86, 1.655, 0.055], [x * 1.04, 1.58, 0.075], [x * 1.0, 1.52 - l * 0.35, 0.082], [x * 0.93, 1.52 - l, 0.07]], t => { const k = Math.sin(Math.PI * Math.min(1, 0.26 + t * 0.74)) ** 0.8; return [0.012 * k + 0.001, 0.026 * k]; }, 6, 8, { up: [q, 0, 0.3] }), grad, { skin: (_x, y) => bl('hl' + s, 'head', (y - 1.5) / 0.06) }); }); }

@@ -1,6 +1,7 @@
 /** 渲染引擎：画质分级、动态分辨率、辉光后期、镜头震动、全屏染色、上下文丢失恢复。 */
 import * as THREE from 'three';
-import { EXPOSURE } from './world/shading';
+import { clamp } from '../../shared/math';
+import { EXPOSURE, SEE, see } from './world/shading';
 import type { Ctx, Engine } from '../contract';
 
 export type Quality = 'low' | 'mid' | 'high';
@@ -37,13 +38,13 @@ class Post {
   dispose() { this.rt.dispose(); this.mips.forEach(m => m.dispose()); this.quad.geometry.dispose(); this.down.dispose(); this.up.dispose(); this.mix.dispose(); }
 }
 
-/** 全屏染色：edge=边缘脉冲(受击/治疗)，tone=整屏色调(秘境/真身) */
+/** 全屏染色：edge=边缘脉冲(受击/治疗)，tone=整屏色调(秘境/真身)，veil=换世界时盖住画面的墨幕 */
 class Overlay {
-  private m = pass(`varying vec2 vUv; uniform vec4 edge, tone; uniform float t;
+  private m = pass(`varying vec2 vUv; uniform vec4 edge, tone; uniform float t, veil;
     void main(){ vec2 q = ( vUv - .5 ) * 2.; float d = dot( q * q, q * q ); float v = smoothstep( .18, 1.5, d + .06 * sin( q.x * 9. + t * 3. ) * sin( q.y * 7. - t * 2. ) );
-      float a = edge.a * ( v * .92 + .06 ), b = tone.a * ( .55 + .45 * smoothstep( 0., 1.6, dot( q, q ) ) ); float o = a + b * ( 1. - a ); gl_FragColor = vec4( ( edge.rgb * a + tone.rgb * b * ( 1. - a ) ) / max( o, 1e-4 ), o ); }`,
-    { edge: { value: new THREE.Vector4() }, tone: { value: new THREE.Vector4() }, t: { value: 0 } }, { transparent: true });
-  private scene = new THREE.Scene(); private cam = new THREE.Camera(); private c = new THREE.Color(); private left = 0; private dur = 1; private amt = 0; private toneTo = 0;
+      float a = edge.a * ( v * .92 + .06 ), b = tone.a * ( .55 + .45 * smoothstep( 0., 1.6, dot( q, q ) ) ); float o = a + b * ( 1. - a ); vec3 c = ( edge.rgb * a + tone.rgb * b * ( 1. - a ) ) / max( o, 1e-4 ); float k = veil * veil * ( 3. - 2. * veil ), n = k + o * ( 1. - k ); gl_FragColor = vec4( mix( c, vec3( .051, .122, .129 ) * ( 1. - .2 * smoothstep( .2, 1.6, dot( q, q ) ) ), k / max( n, 1e-4 ) ), n ); }`,
+    { edge: { value: new THREE.Vector4(1, 1, 1, 0) }, tone: { value: new THREE.Vector4(1, 1, 1, 0) }, t: { value: 0 }, veil: { value: 1 } }, { transparent: true });
+  private scene = new THREE.Scene(); private cam = new THREE.Camera(); private c = new THREE.Color(); private left = 0; private dur = 1; private amt = 0; private toneTo = 0; /** 墨幕当前值与目标 */ veil = 1; veilTo = 0;
   constructor() { const q = new THREE.Mesh(TRI(), this.m); q.frustumCulled = false; this.scene.add(q); }
   set(color: string | null, amount: number, dur?: number) {
     const u = this.m.uniforms; if (color === null) { this.toneTo = 0; if (dur === undefined) this.left = 0; return; } this.c.set(color).convertLinearToSRGB();
@@ -52,11 +53,33 @@ class Overlay {
   }
   render(r: THREE.WebGLRenderer, dt: number, t: number) {
     const e = this.m.uniforms.edge.value as THREE.Vector4, v = this.m.uniforms.tone.value as THREE.Vector4; this.left = Math.max(0, this.left - dt); const k = this.left / this.dur; e.w = this.amt * k * k * (3 - 2 * k); v.w += (this.toneTo - v.w) * Math.min(1, dt * 4);
-    if (e.w < 0.004 && v.w < 0.004) return; this.m.uniforms.t.value = t; const a = r.autoClear; r.autoClear = false; r.render(this.scene, this.cam); r.autoClear = a;
+    this.veil += clamp(this.veilTo - this.veil, -dt / 0.55, dt / 0.22); this.m.uniforms.veil.value = this.veil;
+    if (e.w < 0.004 && v.w < 0.004 && this.veil < 0.004) return; this.m.uniforms.t.value = t; const a = r.autoClear; r.autoClear = false; r.render(this.scene, this.cam); r.autoClear = a;
   }
 }
 
-export function createEngine(c: Ctx, canvas: HTMLCanvasElement): Engine & { quality: Quality; autoRes: boolean; pixelScale: number } {
+/**
+ * 动态分辨率：每 1.5 秒看一次帧率，持续低于 40 就降内部分辨率（最低 0.6 倍），流畅后逐级升回。
+ * 降了两级帧率仍没起色，说明瓶颈不在填充率（主线程吃紧、或屏幕本身只刷 30 帧），恢复清晰度并停手一段时间，免得白白变糊。
+ */
+export class AutoRes {
+  scale = 1; private acc = 0; private n = 0; private good = 0; private wait = 3; private peak = 0; private hold = 0; private lock = 15; private tries = 0; private from = 1; private base = 0;
+  /** 载入、切后台时不计入 */
+  skip() { this.acc = this.n = 0; }
+  reset() { this.scale = 1; this.skip(); this.good = 0; this.wait = 3; this.hold = 0; this.lock = 15; this.tries = 0; this.peak = 0; }
+  /** 返回 true 表示 scale 有变 */
+  step(dt: number): boolean {
+    if (dt > 0.4) { this.skip(); return false; } this.acc += dt; this.n++; if (this.acc < 1.5) return false; const f = this.n / this.acc; this.skip(); this.peak = Math.max(f, this.peak * 0.998); if (this.hold > 0) { this.hold--; return false; }
+    if (f < 40) {
+      this.good = 0; if (!this.tries) { this.from = this.scale; this.base = f; } else if (f > this.base * 1.12) { this.tries = 0; this.from = this.scale; this.base = f; }
+      if (this.tries >= 2 || (this.tries && this.scale <= 0.6)) { this.tries = 0; this.hold = this.lock = Math.min(240, this.lock * 2); const v = this.from !== this.scale; this.scale = this.from; return v; }
+      if (this.scale <= 0.6) return false; this.tries++; this.scale = Math.max(0.6, +(this.scale - (f < 25 ? 0.2 : 0.1)).toFixed(2)); this.wait = Math.min(40, this.wait * 1.6); return true;
+    }
+    this.tries = 0; if (f > Math.max(46, Math.min(56, this.peak * 0.94)) && this.scale < 1) { if (++this.good >= this.wait) { this.good = 0; this.scale = Math.min(1, +(this.scale + 0.1).toFixed(2)); return true; } } else this.good = 0; return false;
+  }
+}
+
+export function createEngine(c: Ctx, canvas: HTMLCanvasElement): Engine & { quality: Quality; autoRes: boolean; pixelScale: number; veil(on: boolean, now?: boolean): void; readonly veiled: boolean; warm(): Promise<void> } {
   let q: Quality = c.settings.quality.value, lost = false, scale = 1, post: Post | null = null, w = 1, h = 1;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: q !== 'low', powerPreference: 'high-performance', stencil: false });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = EXPOSURE; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setClearColor('#0d1a1c'); renderer.info.autoReset = false;
@@ -64,11 +87,7 @@ export function createEngine(c: Ctx, canvas: HTMLCanvasElement): Engine & { qual
   const hdr = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; c.ui?.toast?.('图形设备暂时离线，正在恢复画面…', 'bad'); });
   canvas.addEventListener('webglcontextrestored', () => { lost = false; e.resize(); c.ui?.toast?.('画面已恢复', 'good'); });
-  // 动态分辨率：持续低于目标帧率时降低内部分辨率；失败过的档位会延长回升等待，避免来回抖动
-  let acc = 0, frames = 0, good = 0, wait = 4; const adapt = (dt: number) => {
-    if (!e.autoRes || document.hidden) return; acc += dt; frames++; if (acc < 1.5) return; const f = frames / acc; acc = frames = 0;
-    if (f < 40 && scale > 0.6) { scale = Math.max(0.6, scale - (f < 25 ? 0.2 : 0.1)); good = 0; wait = Math.min(40, wait * 2); apply(); } else if (f > 56 && scale < 1) { if (++good >= wait) { good = 0; scale = Math.min(1, scale + 0.1); apply(); } } else good = 0;
-  };
+  const auto = new AutoRes(); const adapt = (dt: number) => { if (!e.autoRes || document.hidden || overlay.veil > 0.01) return auto.skip(); if (auto.step(dt)) { scale = auto.scale; apply(); } };
   const apply = () => { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, PR[q]) * scale); renderer.setSize(w, h, false); if (post) { const s = renderer.getDrawingBufferSize(tmp2); post.size(s.x, s.y); } };
   const tmp2 = new THREE.Vector2(), p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), off = new THREE.Vector3(), roll = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1); let trauma = 0;
   const e = {
@@ -76,11 +95,16 @@ export function createEngine(c: Ctx, canvas: HTMLCanvasElement): Engine & { qual
     render(dt: number) {
       if (lost) return; adapt(dt); renderer.info.reset(); const t = e.time.value; trauma = Math.max(0, trauma - dt * 1.7); const s = c.settings.shake.value ? trauma * trauma : 0;
       if (s > 1e-4) { p0.copy(camera.position); q0.copy(camera.quaternion); off.set(Math.sin(t * 61) + Math.sin(t * 37.3), Math.sin(t * 53.7 + 1) + Math.sin(t * 41.1), 0).multiplyScalar(0.24 * s).applyQuaternion(camera.quaternion); camera.position.add(off); camera.quaternion.multiply(roll.setFromAxisAngle(Z, Math.sin(t * 47) * 0.035 * s)); }
-      if (post) post.render(renderer, scene, camera); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
+      SEE.uSee.value.w = see.on ? 1 : 0;
+      if (overlay.veil > 0.999 && overlay.veilTo) { renderer.setRenderTarget(null); renderer.clear(); } else if (post) post.render(renderer, scene, camera); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
       if (s > 1e-4) { camera.position.copy(p0); camera.quaternion.copy(q0); } overlay.render(renderer, dt, t);
     },
     resize() { w = Math.max(1, canvas.clientWidth || innerWidth); h = Math.max(1, canvas.clientHeight || innerHeight); camera.aspect = w / h; camera.updateProjectionMatrix(); apply(); },
-    setQuality(v: Quality) { q = v; renderer.shadowMap.enabled = q !== 'low'; const want = q === 'high' && hdr; if (want && !post) post = new Post(2, 2); else if (!want && post) { post.dispose(); post = null; renderer.setRenderTarget(null); } scale = 1; good = 0; wait = 4; e.resize(); },
+    setQuality(v: Quality) { q = v; renderer.shadowMap.enabled = q !== 'low'; const want = q === 'high' && hdr; if (want && !post) post = new Post(2, 2); else if (!want && post) { post.dispose(); post = null; renderer.setRenderTarget(null); } scale = 1; auto.reset(); e.resize(); },
+    /** 换世界时的墨幕：盖住后不再绘制场景，装好、着色器编译完再揭开 */
+    veil(on: boolean, now = false) { overlay.veilTo = on ? 1 : 0; if (now) overlay.veil = overlay.veilTo; }, get veiled() { return overlay.veil > 0.999; },
+    /** 预编译当前场景的着色器（支持并行编译的显卡驱动上不占主线程），最多等 5 秒 */
+    warm() { if (lost) return Promise.resolve(); renderer.setRenderTarget(post ? post.rt : null); let p: Promise<unknown>; try { p = renderer.compileAsync(scene, camera); } catch (x) { console.warn('[engine] warm', x); p = Promise.resolve(); } renderer.setRenderTarget(null); return Promise.race([p, new Promise(r => setTimeout(r, 5000))]).then(() => {}); },
     shake(power: number) { trauma = Math.min(1, trauma + Math.max(0, power) * 0.75); }, tint(color: string | null, amount: number, dur?: number) { overlay.set(color, amount, dur); },
   };
   c.settings.fov.subscribe(v => { camera.fov = v; camera.updateProjectionMatrix(); }); e.setQuality(q); return e;

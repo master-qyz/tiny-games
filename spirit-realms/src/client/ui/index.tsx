@@ -10,8 +10,12 @@ import { installBrush } from './brush';
 import { ConfirmLayer, hideTip, TipLayer } from './kit';
 import { beat, chatOpen, discoveries, lobby, loot, marks, net, nextKey, notice, resetLocal, result, route, saveId, savePrefs, sweep, titleView, toast, ui as prefs, veil, vh, vw, type Route } from './local';
 import { flushFog } from './hud/mapdata';
+import { installAutoHot } from './hud/autohot';
+import { guideOpen, resetGuide } from './hud/guide';
+import { netText } from './neterr';
+import { savesPersist } from '../net/saves';
 import { Hud, Toasts } from './hud';
-import { Title } from './title';
+import { leftRoom, Title } from './title';
 import { ArrayPanel } from './panels/array';
 import { BeastsPanel } from './panels/beasts';
 import { CodexPanel } from './panels/codex';
@@ -61,10 +65,12 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   (window as unknown as { __ui: App }).__ui = app; installBrush();
   const s = app.store; let closedAt = 0, closedId: PanelId | null = null, escAt = 0, last: { e: Event | undefined; r: boolean } = { e: undefined, r: false };
   const go = (r: Omit<Route, 'at'> | null) => { hideTip(); route.value = r && { ...r, at: nextKey() }; };
+  /** 离开一个面板：停下搜寻，免得下一格揭开时又把搜寻面板顶回来 */
+  const left = (r: Route) => { closedAt = performance.now(); closedId = r.id; if (r.id === 'search' && r.eid !== undefined) app.send({ c: 'interact', id: r.eid, act: 'close' }); };
   const api: UiApi = {
     get current() { return route.peek()?.id ?? null; },
-    open(id, data) { if (!s.info && id !== 'settings' && id !== 'help') return; const r = route.peek(); if (r?.id === 'death' && id !== 'death') return; if (r?.id !== id) app.audio.ui('open'); chatOpen.value = false; if (app.ctl.building) app.ctl.build(null); go({ id, data }); },
-    close() { const r = route.peek(); if (!r) return; closedAt = performance.now(); closedId = r.id; if (r.id === 'search' && r.eid !== undefined) app.send({ c: 'interact', id: r.eid, act: 'close' }); app.audio.ui('close'); go(null); },
+    open(id, data) { if (!s.info && id !== 'settings' && id !== 'help') return; const r = route.peek(); if (r?.id === 'death' && id !== 'death') return; if (r?.id !== id) app.audio.ui('open'); chatOpen.value = false; if (app.ctl.building) app.ctl.build(null); if (r && r.id !== id) left(r); go({ id, data: data ?? guideOpen(app, id) }); },
+    close() { const r = route.peek(); if (!r) return; left(r); app.audio.ui('close'); go(null); },
     toast, loot,
     hotkey(code) { const e = window.event; if (e && e.type.startsWith('key') && last.e === e) return last.r; const r = key(code); last = { e: e ?? undefined, r }; return r; },
   };
@@ -81,11 +87,11 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   // ───── 模拟层消息 ─────
   let lobbyT: ReturnType<typeof setTimeout> | undefined;
   const openMsg = (ui: string, id: number, data: any) => {
-    const r = route.peek(), same = r?.id === ui && r.eid === id;
+    const r = route.peek(), same = r?.id === ui && (r.eid === id || (ui === 'rift' && r.eid === undefined));   // 从集结条点开的裂门面板没有实体号，首次刷新时补上
     if (ui === 'chest' && data?.sync && !same) return; if (ui === 'seal') return go({ id: 'beasts', data: { ...data, mode: 'seal' }, eid: id });
     if (ui === 'rift') { const l = (data as RiftData).lobby; lobby.value = l ? { ...l, eid: id, data } : null; clearTimeout(lobbyT); if (l) lobbyT = setTimeout(() => { lobby.value = null; }, 2600); if (!same && l?.joined && !riftFresh()) return; }
-    if (ui === 'search' && !same && closedId === 'search' && performance.now() - closedAt < 900) return; if (!(ui in PANELS)) return console.warn('未知界面', ui);
-    if (r?.id === 'death') return; if (same) { route.value = { ...r!, data }; return; } chatOpen.value = false; app.audio.ui('open'); go({ id: ui as PanelId, data, eid: id });
+    if ((ui === 'search' || ui === 'rift') && !same && closedId === ui && performance.now() - closedAt < 900) return; if (!(ui in PANELS)) return console.warn('未知界面', ui);
+    if (r?.id === 'death') return; if (same) { route.value = { ...r!, data, eid: id }; return; } chatOpen.value = false; app.audio.ui('open'); go({ id: ui as PanelId, data, eid: id });
   };
   let touched = 0; const riftFresh = () => performance.now() - touched < 1500;
   const send = app.send.bind(app); app.send = c => { if (c.c === 'interact') touched = performance.now(); send(c); };   // 主动交互后的裂门界面才弹出，集结期间的逐秒刷新只更新
@@ -95,14 +101,16 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   s.on('discover', d => { if (!discoveries.value.some(x => x.kind === d.kind && x.id === d.id)) discoveries.value = [...discoveries.value, d]; });
   s.on('realmEnd', r => { result.value = r; lobby.value = null; go({ id: 'realmEnd', data: r }); });
   s.on('fx', e => { if (e.f === 'mark') marks.value = [...marks.value.filter(m => Math.hypot(m.x - e.x, m.z - e.z) > 1.5).slice(-11), { ...e, until: performance.now() + (e.dur ?? 9) * 1000, key: nextKey() }]; else if (e.f === 'level' && e.id === s.you) app.audio.ui('levelup'); });
-  s.on('welcome', m => { saveId.value = m.save.id; const n = net.peek(); if (n) net.value = { ...n, code: m.save.id, name: m.save.name }; });
+  let warned = false;
+  s.on('welcome', m => { saveId.value = m.save.id; const n = net.peek(); if (n) net.value = { ...n, code: m.save.id, name: m.save.name }; else if (!warned) { warned = true; void savesPersist().then(ok => { if (!ok) setTimeout(() => toast('这个浏览器不让本页存档。离开前请回标题，在「存档」里导出文字', 'bad'), 9000); }); } });
   let first = true, veilT: ReturnType<typeof setTimeout> | undefined;
   s.on('world', w => {
-    batch(() => { const r = route.peek(); if (r && r.id !== 'realmEnd') go(null); marks.value = []; veil.value = { name: w.def.name, title: w.def.title, k: nextKey(), busy: false }; }); clearTimeout(veilT); veilT = setTimeout(() => { veil.value = null; }, first || isRealm(w.def.id) ? 2600 : 2200); first = false;
+    batch(() => { const r = route.peek(); if (r && r.id !== 'realmEnd') go(null); lobby.value = null; marks.value = []; veil.value = { name: w.def.name, title: w.def.title, k: nextKey(), busy: false }; }); clearTimeout(veilT); veilT = setTimeout(() => { veil.value = null; }, first || isRealm(w.def.id) ? 2600 : 2200); first = false;
   });
-  const goTitle = (why: string) => { batch(() => { titleView.value = why && net.peek() ? 'online' : 'home'; resetLocal(); net.value = null; saveId.value = ''; veil.value = null; notice.value = why; }); first = true; clearTimeout(veilT); flushFog(); app.world.showTitle?.(); };
+  const goTitle = (why: string) => { leftRoom(why, net.peek()); batch(() => { titleView.value = why && net.peek() ? 'online' : 'home'; resetLocal(); resetGuide(); net.value = null; saveId.value = ''; veil.value = null; notice.value = why && netText(why); }); first = true; clearTimeout(veilT); flushFog(); app.world.showTitle?.(); };
   app.onEnd = goTitle;
   // ───── 状态联动 ─────
+  installAutoHot(app);
   effect(() => { const v = s.vit.value?.downed !== undefined, r = route.peek(); if (v && r?.id !== 'death') go({ id: 'death' }); else if (!v && r?.id === 'death') go(null); });
   effect(() => { app.ctl.setUiOpen(!s.world.value || !!route.value || chatOpen.value); });
   effect(() => { const id = route.value?.id; if (app.session?.kind === 'local') app.session.pause?.(id === 'menu' || id === 'settings' || id === 'help'); });

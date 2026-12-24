@@ -4,7 +4,7 @@ import { Rng } from '../../../shared/math';
 import type { Art } from './art';
 import { Geo, type P3 } from './geo';
 import { M, eave, gear } from './models';
-import { NOISE_GLSL, type Uni, col } from './shared';
+import { NOISE_GLSL, type Uni, col, retire } from './shared';
 
 const T = Math.PI * 2;
 interface Part { g: Geo; /** 旋转 rad/s 或 'swim' */ spin?: number; axis?: 'y' | 'z'; swim?: [number, number, number, number]; at?: P3; haze?: number; ry?: number; bob?: number }
@@ -85,5 +85,5 @@ export class Backdrop {
     if (this.birds) this.birds.visible = this.uni.uFogR.value.y > 110 && this.uni.uNight.value < 0.8;
     for (const { m, p, y } of this.parts) { if (p.spin) { if (p.axis === 'y') m.rotation.y += p.spin * dt; else m.rotation.z += p.spin * dt; } if (p.bob) m.position.y = y + Math.sin(t * 0.22 + m.position.x) * p.bob; if (p.swim) { const [R, s, yy] = p.swim, a = t * s + 0.9, c = t * 0.13, j = Math.max(0, Math.sin(c)); m.position.set(Math.sin(a) * R, yy - 16 + j * 30, Math.cos(a) * R); m.rotation.y = a + Math.PI / 2; m.rotation.x = -Math.cos(c) * 0.42 * (Math.sin(c) > -0.25 ? 1 : 0.2); m.visible = Math.sin(c) > -0.45; } }
   }
-  dispose() { this.group.removeFromParent(); this.group.traverse(o => (o as THREE.Mesh).geometry?.dispose()); this.mats.forEach(m => m.dispose()); this.parts = []; }
+  dispose() { this.group.removeFromParent(); this.group.traverse(o => (o as THREE.Mesh).geometry?.dispose()); this.mats.forEach(retire); this.parts = []; }
 }

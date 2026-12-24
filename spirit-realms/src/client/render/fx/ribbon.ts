@@ -1,14 +1,16 @@
 /** 面向镜头的条带批次：弹道拖尾、光束、闪电、鞭影。每帧重建，单个 draw call。 */
 import * as THREE from 'three';
-import { FRAG, OUT, VERT, fxMat, type Col } from './gl';
+import { FRAG, LAYER, ORDER, OUT, VERT, fxMat, type Col } from './gl';
+import { G } from './clarity';
 import { hash2 } from '../../../shared/math';
 /** 条带纹理：soft 柔光 core 亮芯 streak 流纹 beam 能量束 crisp 锐边 dark 暗墨 vine 藤 */
 export const RB = { soft: 0, core: 1, streak: 2, beam: 3, crisp: 4, dark: 5, vine: 6, rainbow: 7, water: 8 } as const;
-const MAXV = 9000, F = 12;
+const F = 12;
 export class Ribbons {
-  private d = new Float32Array(MAXV * F); private ix = new Uint16Array(MAXV * 3); private buf: THREE.InterleavedBuffer; private geo = new THREE.BufferGeometry(); mesh: THREE.Mesh; private nv = 0; private ni = 0; cam = new THREE.Vector3();
+  private d: Float32Array; private ix: Uint16Array; private buf: THREE.InterleavedBuffer; private geo = new THREE.BufferGeometry(); mesh: THREE.Mesh; private nv = 0; private ni = 0; cam = new THREE.Vector3();
   private P = new Float32Array(256 * 8); private n = 0; private st = 0; private add = 0; private uv0 = 0;
-  constructor() {
+  constructor(private max = 9000) {
+    this.d = new Float32Array(max * F); this.ix = new Uint16Array(max * 3);
     this.buf = new THREE.InterleavedBuffer(this.d, F); this.buf.setUsage(THREE.DynamicDrawUsage); const g = this.geo; g.setAttribute('position', new THREE.InterleavedBufferAttribute(this.buf, 3, 0)); g.setAttribute('aU', new THREE.InterleavedBufferAttribute(this.buf, 3, 3)); g.setAttribute('aC', new THREE.InterleavedBufferAttribute(this.buf, 4, 6)); g.setAttribute('aS', new THREE.InterleavedBufferAttribute(this.buf, 2, 10)); const i = new THREE.BufferAttribute(this.ix, 1); i.setUsage(THREE.DynamicDrawUsage); g.setIndex(i); g.setDrawRange(0, 0);
     this.mesh = new THREE.Mesh(g, fxMat(`${VERT}attribute vec3 aU;attribute vec4 aC;attribute vec2 aS;varying vec3 vU;varying vec4 vC;varying vec2 vS;void main(){vU=aU;vC=aC;vS=aS;vec4 mv=viewMatrix*vec4(position,1.);vFog=-mv.z;gl_Position=projectionMatrix*mv;}`, `${FRAG}varying vec3 vU;varying vec4 vC;varying vec2 vS;
 void main(){int st=int(vS.x+.5);float add=vS.y,x=vU.x,y=vU.y,d=abs(y),T=uTime;vec3 c=vC.rgb;float a=vC.a;
@@ -21,13 +23,13 @@ void main(){int st=int(vS.x+.5);float add=vS.y,x=vU.x,y=vU.y,d=abs(y),T=uTime;ve
  else if(st==6){float l=.65+.45*sin(x*9.);c*=l*(.65+.6*(1.-d));a*=smoothstep(1.,.86,d);}
  else if(st==7){float h=y*.5+.5+nz(vec2(x*.1-T*.6,.3)).r*.12;vec3 r=.55+.45*cos(6.2832*(h*.85+vec3(0.,.33,.67)));c=mix(r,vec3(1.),smoothstep(.35,0.,d)*.35);a*=smoothstep(1.,.7,d)*.8;}
  else{float n=nz(vec2(x*.14-T*1.3,y*.3)).r;c=mix(c,vec3(1.),smoothstep(.58,.72,n)*.7+smoothstep(.75,.95,d)*.4);a*=smoothstep(1.,.85,d)*(.6+.4*n);}
- a=sat(a);if(a<.004)discard;${OUT}}`)); this.mesh.frustumCulled = false; this.mesh.renderOrder = 30; this.mesh.name = 'fx-ribbons';
+ a=sat(a);if(a<.004)discard;${OUT}}`)); this.mesh.frustumCulled = false; this.mesh.renderOrder = ORDER(30); this.mesh.name = LAYER.foe ? 'fx-foe-ribbons' : 'fx-ribbons';
   }
   begin(style: number, add: number, uv0 = 0) { this.n = 0; this.st = style; this.add = add; this.uv0 = uv0; }
-  pt(x: number, y: number, z: number, w: number, r: number, g: number, b: number, a: number) { if (this.n >= 256) return; const o = this.n++ * 8, P = this.P; P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = w; P[o + 4] = r; P[o + 5] = g; P[o + 6] = b; P[o + 7] = a; }
+  pt(x: number, y: number, z: number, w: number, r: number, g: number, b: number, a: number) { if (this.n >= 256) return; const o = this.n++ * 8, P = this.P; P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = w; P[o + 4] = r; P[o + 5] = g; P[o + 6] = b; P[o + 7] = a * G.cx.a; }
   /** 结束一条：nx.. 指定固定法线侧向（如贴墙/鞭），缺省朝镜头 */
   end(seed = 0) {
-    const n = this.n, P = this.P, c = this.cam; if (n < 2 || this.nv + n * 2 > MAXV) return; let L = this.uv0; const base = this.nv; let sx = 0, sy = 0, sz = 0;
+    const n = this.n, P = this.P, c = this.cam; if (n < 2 || this.nv + n * 2 > this.max) return; let L = this.uv0; const base = this.nv; let sx = 0, sy = 0, sz = 0;
     for (let i = 0; i < n; i++) {
       const o = i * 8, p = Math.max(0, i - 1) * 8, q = Math.min(n - 1, i + 1) * 8, tx = P[q] - P[p], ty = P[q + 1] - P[p + 1], tz = P[q + 2] - P[p + 2], vx = c.x - P[o], vy = c.y - P[o + 1], vz = c.z - P[o + 2]; let ax = ty * vz - tz * vy, ay = tz * vx - tx * vz, az = tx * vy - ty * vx; const l = Math.hypot(ax, ay, az); if (l > 1e-5) { ax /= l; ay /= l; az /= l; if (i && ax * sx + ay * sy + az * sz < -0.2) { ax = -ax; ay = -ay; az = -az; } sx = ax; sy = ay; sz = az; } else { ax = sx; ay = sy; az = sz; }
       if (i) L += Math.hypot(P[o] - P[o - 8], P[o + 1] - P[o - 7], P[o + 2] - P[o - 6]); const w = P[o + 3], D = this.d; for (let s = -1; s <= 1; s += 2) { const k = this.nv++ * F; D[k] = P[o] + ax * w * s; D[k + 1] = P[o + 1] + ay * w * s; D[k + 2] = P[o + 2] + az * w * s; D[k + 3] = L; D[k + 4] = s; D[k + 5] = seed; D[k + 6] = P[o + 4]; D[k + 7] = P[o + 5]; D[k + 8] = P[o + 6]; D[k + 9] = P[o + 7]; D[k + 10] = this.st; D[k + 11] = this.add; }

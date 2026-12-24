@@ -1,5 +1,6 @@
 /** 物件建模核心：共享着色材质 + 顶点色几何拼装器(Geo)。所有静态物件由少量共享材质绘制，发光/摇曳/光泽写在顶点属性 fx 里。 */
 import * as THREE from 'three';
+import { SEE, SEE_GLSL } from '../../world/shading';
 import { hash2 } from '../../../../shared/math';
 
 /** 共享环境量：t=时间 night=夜色 0..1 wind=风强 */
@@ -20,7 +21,7 @@ export const dark = (c: string, k: number) => mix(c, '#1a1830', k);
 function patch(m: THREE.Material, key: string) {
   m.onBeforeCompile = s => {
     if (m.side === THREE.DoubleSide && !m.transparent) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));   // 叶片背面按正面受光（透光感）
-    Object.assign(s.uniforms, { uT: env.t, uNight: env.night, uWind: env.wind });
+    Object.assign(s.uniforms, { uT: env.t, uNight: env.night, uWind: env.wind, ...SEE });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 fx;uniform float uT,uWind;varying vec2 vFx;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vFx=fx.xz;
@@ -31,7 +32,8 @@ vec3 ip=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
 vec3 ip=(modelMatrix*vec4(transformed,1.)).xyz;
 #endif
 float a=uT*1.7+ip.x*.45+ip.z*.35;transformed+=fx.y*uWind*vec3(sin(a)+.45*sin(a*2.3+ip.y),.25*sin(a*1.4+ip.y*2.),.7*cos(a*.85+ip.y*.6));}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;varying vec2 vFx;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;varying vec2 vFx;' + SEE_GLSL)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nsrSee(-vViewPosition,.1);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 float gl=vFx.x>=0.?vFx.x*(.75+.75*uNight):-vFx.x*smoothstep(.12,.7,uNight)*1.7;totalEmissiveRadiance+=diffuseColor.rgb*gl;`)
       .replace('#include <opaque_fragment>', `

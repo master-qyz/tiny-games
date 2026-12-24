@@ -5,7 +5,7 @@ import { getItem } from '../../../shared/data';
 import { Btn, confirmAsk, cx, Panel } from '../kit';
 import { Ico } from '../icons';
 import { num, toast, touch } from '../local';
-import { Amount, Cats, Cell, Empty, Facts, Head, inRealm, type MenuItem, myBag, narrow, openMenu, Over, type P, precious, Side, Source, type Stack, USE, usable, useDrag, usesOf } from './live/core';
+import { Amount, Cats, Cell, Empty, Facts, Head, inRealm, type MenuItem, myBag, narrow, openMenu, Over, type P, precious, Side, Source, type Stack, usable, useDrag, useName, usesOf } from './live/core';
 
 type Kind = 'all' | 'mat' | 'eat' | 'farm' | 'gear' | 'rare';
 const KINDS: Record<Exclude<Kind, 'all'>, ItemCat[]> = { mat: ['mat'], eat: ['food', 'potion'], farm: ['seed', 'fert', 'feed'], gear: ['tool', 'talisman', 'seal'], rare: ['key', 'loot', 'special'] };
@@ -28,11 +28,11 @@ export function BagPanel({ app, close }: P) {
     if (e.shiftKey && bag[i]) return quick(i); if (sel !== null && sel !== i && (moving || (!bag[i] && cur))) { inv('move', sel, i); pick(i); return; } pick(bag[i] ? (sel === i && !narrow() ? null : i) : null);
   };
   const menu = (i: number, e: MouseEvent) => {
-    const it = bag[i], x = it && getItem(it.id); if (!it || !x) return; pick(i); const l: MenuItem[] = []; if (usable(x)) l.push({ t: USE[x.use!] ?? '使用', f: () => use(i), key: '双击' }); l.push({ t: hot.includes(it.id) ? '移出快捷栏' : '放入快捷栏', f: () => quick(i), key: 'Shift' });
+    const it = bag[i], x = it && getItem(it.id); if (!it || !x) return; pick(i); const l: MenuItem[] = []; if (usable(x)) l.push({ t: useName(x), f: () => use(i), key: '双击' }); l.push({ t: hot.includes(it.id) ? '移出快捷栏' : '放入快捷栏', f: () => quick(i), key: 'Shift' });
     if (r && !precious(it.id)) l.push({ t: r.safe[i] ? '取消保险' : '放入保险格', f: () => safe(i) }); if (it.n > 1) l.push({ t: '对半拆分', f: () => inv('split', i), off: used >= bag.length }); l.push({ t: '丢下一件', f: () => inv('drop', i, undefined, 1) }); if (it.n > 1) l.push({ t: '整叠丢下', f: () => inv('drop', i, undefined, it.n) }); if (!precious(it.id)) l.push({ t: '销毁', red: true, f: () => trash(i) }); openMenu(e, l);
   };
   const k = cur ? Math.min(n || Math.ceil(cur.n / 2), cur.n) : 1, uses = cur ? usesOf(cur.id) : [], hit = (x: Stack) => kind === 'all' || (!!x && KINDS[kind].includes(getItem(x.id)?.cat ?? 'mat')), full = used >= bag.length;
-  return <><Panel title={r ? '灵囊' : '行囊'} class={cx('ec p-bag', r && 'realm')} width={r ? 760 : 880} onClose={close} bodyClass="split" sub={<span class={full ? 'bad' : ''}>{used} / {bag.length} 格{full && '，已满'}</span>} right={<>{r ? <b class="jd"><Ico id="shield" size={17} />保险 {safeN}/{prof?.safe ?? 2}</b> : <b class="jd"><Ico id="shop" size={17} />{num(prof?.jade ?? 0)} 灵玉</b>}<Btn sm onClick={() => { inv('sort'); pick(null); }}>整理</Btn></>}>
+  return <><Panel title={r ? '灵囊' : '行囊'} class={cx('ec p-bag', r && 'inr')} width={r ? 760 : 880} onClose={close} bodyClass="split" sub={<span class={full ? 'bad' : ''}>{used} / {bag.length} 格{full && '，已满'}</span>} right={<>{r ? <b class="jd"><Ico id="shield" size={17} />保险 {safeN}/{prof?.safe ?? 2}</b> : <b class="jd"><Ico id="shop" size={17} />{num(prof?.jade ?? 0)} 灵玉</b>}<Btn sm onClick={() => { inv('sort'); pick(null); }}>整理</Btn></>}>
     <div class="main">
       <Cats<Kind> value={kind} onChange={setKind} items={[['all', '全部', 'sack', '#a88858', '#d8c090'], ['mat', '材料', 'log', '#8a5a34', '#c08a52'], ['eat', '食药', 'soup', '#d8763a', '#f2cc6a'], ['farm', '农牧', 'seed', '#7fb04a', '#c8e07a'], ['gear', '器符', 'talisman', '#e6bd63', '#d9523a'], ['rare', '珍宝', 'gem', '#8a6ad8', '#d0b8ff']]} />
       <div class="grid">{bag.map((x, i) => <Cell key={i} s={x} dz={'b:' + i} sel={sel === i} dim={!!x && !hit(x)} class={cx(r?.safe[i] && 'safe', moving && sel !== i && 'aim')} onDown={drag('b:' + i, x)} onClick={e => tap(i, e as any)} onDblClick={() => use(i)} onContextMenu={e => menu(i, e as any)} mark={r?.safe[i] ? <Ico id="shield" size={14} /> : x && hot.includes(x.id) ? <i class="dot" /> : undefined} />)}</div>
@@ -42,7 +42,7 @@ export function BagPanel({ app, close }: P) {
     <Side open={!!cur} onClose={() => pick(null)}>{cur && d ? <>
       <Head id={cur.id} q={cur.q} /><p class="desc">{d.desc}</p><Facts d={d} q={cur.q} /><Source id={cur.id} />
       {uses.length > 0 && <p class="uses"><b>可用于</b>{uses.slice(0, 7).join('、')}{uses.length > 7 ? ` 等 ${uses.length} 项` : ''}</p>}
-      <div class="acts">{usable(d) && <Btn kind="pri" onClick={() => { use(sel!); }}>{USE[d.use!] ?? '使用'}</Btn>}{!r && <Btn onClick={() => quick(sel!)}>{hot.includes(cur.id) ? '移出快捷栏' : '放入快捷栏'}</Btn>}{r && !precious(cur.id) && <Btn kind={r.safe[sel!] ? undefined : 'pri'} onClick={() => safe(sel!)}>{r.safe[sel!] ? '取消保险' : '放入保险格'}</Btn>}{touch.value && <Btn onClick={() => { setMoving(true); toast('点选要放到的格子'); }} class={cx(moving && 'pri')}>移动</Btn>}</div>
+      <div class="acts">{usable(d) && <Btn kind="pri" onClick={() => { use(sel!); }}>{useName(d)}</Btn>}{!r && <Btn onClick={() => quick(sel!)}>{hot.includes(cur.id) ? '移出快捷栏' : '放入快捷栏'}</Btn>}{r && !precious(cur.id) && <Btn kind={r.safe[sel!] ? undefined : 'pri'} onClick={() => safe(sel!)}>{r.safe[sel!] ? '取消保险' : '放入保险格'}</Btn>}{touch.value && <Btn onClick={() => { setMoving(true); toast('点选要放到的格子'); }} class={cx(moving && 'pri')}>移动</Btn>}</div>
       {cur.n > 1 && <Amount v={k} set={setN} max={cur.n} />}
       <div class="acts">{cur.n > 1 && <Btn sm disabled={full || k >= cur.n} onClick={() => inv('split', sel!, undefined, k)}>拆出 {k}</Btn>}<Btn sm onClick={() => { inv('drop', sel!, undefined, cur.n > 1 ? k : 1); if (k >= cur.n || cur.n === 1) pick(null); }}>丢下{cur.n > 1 ? ' ' + k : ''}</Btn>{!precious(cur.id) && <Btn sm kind="ghost" onClick={() => trash(sel!)}>销毁</Btn>}</div>
     </> : used ? <Empty icon="bag" title="选中一件物品">查看它的来历与用处。带圆点的物品已放进快捷栏。</Empty> : <Empty icon="bag" title="行囊空空">用左键敲打树木与岩石，走近便会自动拾取。</Empty>}</Side>

@@ -7,6 +7,7 @@ import { SLOT_INFO } from '../../../shared/data/elements';
 import { shapeIcon } from '../../render/icons';
 import { Btn, cx, ItemIcon, ItemTip, Panel, Stats, tipProps } from '../kit';
 import { Ico } from '../icons';
+import { vw } from '../local';
 import { BoxNote, Empty, Mats, narrow, Over, type P, Side, useNear } from './live/core';
 import { BldPic } from './live/thumb';
 
@@ -35,17 +36,18 @@ export function TechMap({ app, focus }: { app: App; focus?: string }) {
   useEffect(() => { const e = box.current, q = L.pos.get(sel ?? TECHS[0].id); if (e && q) e.scrollTo({ left: Math.max(0, q.x - e.clientWidth / 2 + NW / 2), top: Math.max(0, q.y - e.clientHeight / 2 + NH / 2) }); }, []);
   // 鼠标拖动漫游（触屏用原生滚动）
   const pan = (e: PointerEvent) => { const el = box.current!; if (e.pointerType !== 'mouse' || e.button) return; let x = e.clientX, y = e.clientY, moved = 0, vx = 0, vy = 0; const mv = (v: PointerEvent) => { vx = v.clientX - x; vy = v.clientY - y; moved += Math.abs(vx) + Math.abs(vy); if (moved > 5) { el.classList.add('pan'); el.scrollLeft -= vx; el.scrollTop -= vy; } x = v.clientX; y = v.clientY; }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (moved > 5) { const eat = (c: Event) => c.stopPropagation(); addEventListener('click', eat, true); setTimeout(() => { removeEventListener('click', eat, true); el.classList.remove('pan'); }, 40); const glide = () => { vx *= .92; vy *= .92; el.scrollLeft -= vx; el.scrollTop -= vy; if (Math.abs(vx) + Math.abs(vy) > .6 && el.isConnected) requestAnimationFrame(glide); }; glide(); } }; addEventListener('pointermove', mv); addEventListener('pointerup', up); };
-  const scrolled = () => { const e = box.current!, m = e.scrollTop + e.clientHeight * .35; let b = lane; for (const l of L.lanes) if (l.y - GAP <= m) b = l.b; if (b !== lane) setLane(b); };
+  const [edge, setEdge] = useState(0), measure = () => { const e = box.current; if (e) setEdge((e.scrollLeft > 12 ? 1 : 0) + (e.scrollLeft < e.scrollWidth - e.clientWidth - 12 ? 2 : 0)); }, slide = (k: number) => box.current?.scrollBy({ left: k * box.current.clientWidth * .7, behavior: 'smooth' }); useEffect(() => { measure(); }, [vw.value]);
+  const scrolled = () => { measure(); const e = box.current!, end = e.scrollTop > e.scrollHeight - e.clientHeight - 6, m = end ? e.scrollHeight : e.scrollTop + e.clientHeight * .35; let b = lane; for (const l of L.lanes) if (l.y - GAP <= m) b = l.b; if (b !== lane) setLane(b); };
   const learn = () => { app.send({ c: 'tech', id: cur!.id }); app.audio.ui('ok'); };
   const o = cur && opens(cur.id), st = cur && (done.has(cur.id) ? 'done' : avail(cur) ? 'open' : 'lock');
   return <><div class="tmap">
     <nav class="lanes">{ORDER.map(b => { const l = TECHS.filter(t => t.branch === b), n = l.filter(t => done.has(t.id)).length, hot = l.some(able); return <button key={b} class={cx(lane === b && 'act')} style={{ '--c': BR[b].c } as any} onClick={() => jump(b)}><b>{BR[b].name}</b><em>{n}/{l.length}</em>{hot && <i class="dot" />}</button>; })}</nav>
-    <div class="sky" ref={box} onPointerDown={pan} onScroll={scrolled}><div class="field" style={{ width: L.w, height: L.h }}>
+    <div class="skybox"><div class="sky" ref={box} onPointerDown={pan} onScroll={scrolled}><div class="field" style={{ width: L.w, height: L.h }}>
       <svg width={L.w} height={L.h} aria-hidden="true">{L.lanes.map(l => <line key={l.b} x1={14} x2={L.w - 14} y1={l.y + l.h + GAP / 2 - 12} y2={l.y + l.h + GAP / 2 - 12} class="sepr" />)}
         {[...L.links].sort((a, b) => +done.has(a.from) - +done.has(b.from)).map(k => { const a = L.pos.get(k.from)!, b = L.pos.get(k.to)!, x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, on = done.has(k.from) && done.has(k.to), ready = !on && done.has(k.from), hi = sel === k.to || sel === k.from, dx = x2 > x1 ? Math.max(18, (x2 - x1) * .5) : 46; return <path key={k.from + k.to} class={cx('lk', on && 'on', ready && 'rd', k.cross && 'cr', hi && 'hi')} style={{ '--c': BR[getTech(k.to)!.branch].c } as any} d={`M${x1} ${y1}C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`} />; })}</svg>
       {L.lanes.map(l => <div key={l.b} class="lname" style={{ top: l.y + l.h / 2 - 9 - 50, '--c': BR[l.b].c } as any}><b>{BR[l.b].name[0]}<br />{BR[l.b].name[1]}</b><span>{BR[l.b].note.split(' ').map(x => <i key={x}>{x}</i>)}</span></div>)}
       {TECHS.map(t => { const q = L.pos.get(t.id)!, k = done.has(t.id) ? 'done' : avail(t) ? 'open' : 'lock'; return <button key={t.id} class={cx('node', k, sel === t.id && 'act', able(t) && 'able', k === 'done' && !just.current.has(t.id) && 'new')} style={{ left: q.x, top: q.y, width: NW, height: NH, '--c': BR[t.branch].c } as any} onClick={() => setSel(t.id)}><span class="ic">{face(t)}</span><span class="nm"><b>{t.name}</b><em>{k === 'done' ? '已参悟' : <>悟性 <u class={insight >= t.insight ? '' : 'bad'}>{t.insight}</u></>}</em></span></button>; })}
-    </div></div>
+    </div></div>{edge & 1 ? <button class="edge l" aria-label="往浅处看" onClick={() => slide(-1)}><Ico id="back" size={20} /></button> : null}{edge & 2 ? <button class="edge r" aria-label="往深处看" title="右侧还有更深的科技，也可按住空白处拖动" onClick={() => slide(1)}><Ico id="back" size={20} /></button> : null}</div>
   </div>
   <Side open={!!cur} onClose={() => setSel(null)}>{cur && o ? <>
     <div class="hd"><span class="big" style={{ borderColor: BR[cur.branch].c }}>{face(cur)}</span><div class="grow"><h3>{cur.name}</h3><p style={{ color: BR[cur.branch].c }}>{BR[cur.branch].name} · 第 {cur.tier + 1} 重</p></div></div><p class="desc">{cur.desc}</p>
@@ -59,5 +61,5 @@ export function TechMap({ app, focus }: { app: App; focus?: string }) {
 }
 export function TechPanel({ app, data, close }: P) {
   const n = app.store.progress.value.tech.length;
-  return <><Panel title="科技" class="ec p-tech tall" onClose={close} bodyClass="split" sub={<>{n} / {TECHS.length}</>} right={<b class="jd"><Ico id="tech" size={17} />悟性 {app.store.profile.value?.insight ?? 0}</b>}><TechMap app={app} focus={data?.focus} key={data?.focus} /></Panel><Over /></>;
+  return <><Panel title="科技" class="ec p-tech fullh" onClose={close} bodyClass="split" sub={<>{n} / {TECHS.length}</>} right={<b class="jd"><Ico id="tech" size={17} />悟性 {app.store.profile.value?.insight ?? 0}</b>}><TechMap app={app} focus={data?.focus} key={data?.focus} /></Panel><Over /></>;
 }

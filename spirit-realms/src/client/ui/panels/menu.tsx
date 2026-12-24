@@ -7,14 +7,14 @@ import { Ico, Key } from '../icons';
 import { copyText, lobby, net, toast, touch } from '../local';
 import { clockText, shichen } from '../hud/minimap';
 
-const TILES: [PanelId, string, string, string][] = [['array', '灵阵', 'K', '编排幻化与灵纹'], ['bag', '行囊', 'Tab', '物品与整理'], ['beasts', '灵兽囊', 'O', '灵兽与培养'], ['craft', '制作', 'C', '随身手工'], ['build', '营造', 'B', '屋舍与工坊'], ['quests', '任务', 'J', '主线与委托'], ['codex', '图鉴', 'L', '灵兽·反应·羁绊'], ['tech', '科技', 'N', '以灵感研究'], ['map', '舆图', 'M', '地标与八界'], ['party', '队伍', 'P', '队友与邀请']];
+const TILES: [PanelId, string, string, string][] = [['array', '灵阵', 'K', '编排幻化与灵纹'], ['bag', '行囊', 'Tab', '物品与整理'], ['beasts', '灵兽囊', 'O', '灵兽与培养'], ['craft', '制作', 'C', '随身手工'], ['build', '营造', 'B', '屋舍与工坊'], ['quests', '任务', 'J', '主线与委托'], ['codex', '图鉴', 'L', '灵兽·反应·羁绊'], ['tech', '科技', 'N', '以悟性参悟'], ['map', '舆图', 'M', '地标与八界'], ['party', '队伍', 'P', '队友与邀请']];
 export function MenuPanel({ app, close }: { app: App; data?: any; close: () => void }) {
   const s = app.store, p = s.profile.value, n = net.value, saved = s.savedAt.value, inRealm = !!s.realm.value;
   const Line = ({ id, icon, children, onClick, red }: { id?: PanelId; icon: string; children: ComponentChildren; onClick?: () => void; red?: boolean }) => <button class={'ln' + (red ? ' red' : '')} onClick={onClick ?? (() => app.ui.open(id!))}><Ico id={icon} size={19} />{children}</button>;
   const leave = () => confirmAsk(inRealm ? '秘境中离开视为放弃：灵囊之物与上阵灵兽都会受损。仍要离开吗？' : s.solo ? '保存进度并回到标题画面？' : '离开房间并回到标题画面？你的角色会留在房间存档里。', () => { if (inRealm) app.send({ c: 'realm', op: 'abandon' }); app.send({ c: 'save' }); setTimeout(() => app.leave(), 200); }, '离开');
   return <div class="menu on">
     <div class="who"><h2>{s.saveName}</h2><p>{s.world.value?.def.name}　第 {s.day.value} 日　{shichen(s.time.value)} {clockText(s.time.value)}</p>
-      <dl><dt>等级</dt><dd>{p?.lv}</dd><dt>灵玉</dt><dd>{p?.jade}</dd><dt>灵感</dt><dd>{p?.insight}</dd>{p?.stats?.dist ? <><dt>行程</dt><dd>{p.stats.dist >= 1000 ? (p.stats.dist / 1000).toFixed(1) + ' 里' : Math.round(p.stats.dist) + ' 步'}</dd></> : null}</dl>
+      <dl><dt>等级</dt><dd>{p?.lv}</dd><dt>灵玉</dt><dd>{p?.jade}</dd><dt>悟性</dt><dd>{p?.insight}</dd>{p?.stats?.dist ? <><dt>行程</dt><dd>{p.stats.dist >= 1000 ? (p.stats.dist / 1000).toFixed(1) + ' 里' : Math.round(p.stats.dist) + ' 步'}</dd></> : null}</dl>
       {n && <button class="code" onClick={() => void copyText(n.code, '房间码已复制')}><span>房间码</span><b>{n.code}</b><Ico id="copy" size={16} /></button>}
       <div class="lines"><Line icon="play" onClick={close}>继续{!touch.value && <Key k="Esc" sm />}</Line><Line icon="settings" id="settings">设置</Line><Line icon="help" id="help">玩法与按键</Line>{s.solo && !inRealm && <Line icon="save" onClick={() => { app.send({ c: 'save' }); toast('已保存', 'good'); }}>立即存档</Line>}
         {inRealm && <Line icon="flag" red onClick={() => confirmAsk('放弃本次秘境？将失去灵囊中保险格以外的一切。', () => { app.send({ c: 'realm', op: 'abandon' }); close(); }, '放弃')}>放弃秘境</Line>}<Line icon="back" onClick={leave}>{s.solo ? '保存并回到标题' : '离开房间'}</Line></div>

@@ -45,16 +45,16 @@ export const ART: Record<string, Art> = {
     sky: { cloud: [0.42, '#ffffff', '#a8cbe6'], bank: 1, ridge: [['#8ccfe0', 0.03, 1.6, 0.4]], stars: 1.2, aurora: 0, nebula: ['#1c6a9a', '#3a4aa0', 0.5], sun: ['#fff8dc', 1.1], moon: ['#f2fbff', 1.5], deco: 'sea', day: [0, 1], night: ['#4a8ac0', 1.05, '#a8e0ff', 1.2], dusk: '#ff8f7a' },
   },
   sky: {
-    ground: { grass: ['#93dba0', '#d3efa6', '#5fc0a4'], forest: ['#76cba0', '#a9e0a4', '#4aa89c'], rock: ['#cfc0dc', '#ece2ee', '#a694c0'], sand: ['#efe2cc', '#fdf4e4', '#d5c4b4'] },
-    cliff: ['#a08cc2', '#ecd8e4'], strata: 0.6, top: ['#d8e8c8', '#ffffff', 60, 90, 0], path: ['#f6ead4', '#d9c6b4'], dab: ['#fffbc8', '#b4e4f0'], dabK: 0.55, sp: 0, spec: ['#000', '#000'], glow: '#000',
-    stone: ['#c6bcd6', '#f4ecea'], cap: '#a8e0a0', capK: 0.6, trim: '#e0b458', lamp: '#ffe08a', wood: '#a07a6a', cloth: ['#7a6ad0', '#fff2dc'], roof: ['#6a86d8', '#4c5fae'], fogK: 1.25,
+    ground: { grass: ['#78cb88', '#b9de88', '#45ab93'], forest: ['#5fb98c', '#92d08e', '#37948c'], rock: ['#b7a6ca', '#d8cade', '#8d7cac'], sand: ['#e0cfb2', '#f2e4cb', '#c0ab99'] },
+    cliff: ['#a08cc2', '#ecd8e4'], strata: 0.6, top: ['#d8e8c8', '#ffffff', 60, 90, 0], path: ['#eedcbd', '#c9b19c'], dab: ['#fff6b4', '#a4dcec'], dabK: 0.55, sp: 0, spec: ['#000', '#000'], glow: '#000',
+    stone: ['#c6bcd6', '#f4ecea'], cap: '#8cd08c', capK: 0.6, trim: '#e0b458', lamp: '#ffe08a', wood: '#a07a6a', cloth: ['#7a6ad0', '#fff2dc'], roof: ['#6a86d8', '#4c5fae'], fogK: 1.25,
     sky: { cloud: [0.45, '#ffffff', '#cfc4ec'], bank: 0.8, ridge: [], stars: 1.4, aurora: 0.25, nebula: ['#6a4ac0', '#c05a9a', 0.9], sun: ['#fff6dc', 1.1], moon: ['#f8f0ff', 1.4], deco: 'sea', day: [0, 1], night: ['#7a6ad0', 1.1, '#c8c0ff', 1.15], dusk: '#ff94a8' },
   },
   shade: {
     ground: { grass: ['#4c6470', '#5f8c88', '#3a4662'], forest: ['#43536c', '#567682', '#343a58'], rock: ['#544c72', '#6f6590', '#3c3658'], swamp: ['#355864', '#4a8a86', '#27384e'], water: ['#1f4450', '#2f6a6a', '#182c40'] },
-    cliff: ['#2e2848', '#6c5c90'], strata: 0.4, top: ['#4e4478', '#7a6ab0', 24, 70, 0.8], path: ['#9086ae', '#6a5f8a'], dab: ['#c8fff0', '#b8a8f0'], dabK: 0.55, sp: 6, spec: ['#58e8c8', '#1c5a68'], glow: '#3affd0',
+    cliff: ['#443c6c', '#8272ac'], strata: 0.4, top: ['#4e4478', '#7a6ab0', 24, 70, 0.8], path: ['#9086ae', '#6a5f8a'], dab: ['#c8fff0', '#b8a8f0'], dabK: 0.55, sp: 6, spec: ['#58e8c8', '#1c5a68'], glow: '#3affd0',
     stone: ['#4a4468', '#8078a4'], cap: '#4f7a78', capK: 0.6, trim: '#5affd8', lamp: '#8affdc', wood: '#4a3c4e', cloth: ['#7a3a8a', '#c8b8e8'], roof: ['#3a3464', '#28234a'], fogK: 1.15,
-    sky: { cloud: [0.34, '#8a74c0', '#2c2450'], bank: 0, ridge: [['#4c3f78', 0.2, 1.3, 1], ['#3a3062', 0.13, 2.3, 1], ['#2a2450', 0.06, 3.6, 0.9]], stars: 0.9, aurora: 0, nebula: ['#6a3ab0', '#2a8a9a', 1.1], sun: ['#d8c0ff', 0], moon: ['#efe0ff', 3], deco: 'eclipse', day: [0.15, 0.4], night: ['#7f76cc', 1.5, '#b8acff', 1.5], dusk: '#8a5ac0', gain: 1.18 },
+    sky: { cloud: [0.34, '#8a74c0', '#2c2450'], bank: 0, ridge: [['#4c3f78', 0.2, 1.3, 1], ['#3a3062', 0.13, 2.3, 1], ['#2a2450', 0.06, 3.6, 0.9]], stars: 0.9, aurora: 0, nebula: ['#6a3ab0', '#2a8a9a', 1.1], sun: ['#d8c0ff', 0], moon: ['#efe0ff', 3], deco: 'eclipse', day: [0.15, 0.4], night: ['#8a82d4', 1.75, '#b8acff', 1.5], dusk: '#8a5ac0', gain: 1.18 },
   },
   gear: {
     ground: { grass: ['#8a8574', '#aa9e80', '#6a6a64'], rock: ['#7a6a58', '#9c8566', '#594d46'], metal: ['#a3977f', '#c4ad82', '#7d7a72'], sand: ['#a08a68', '#bfa67c', '#7e6c56'] },
@@ -72,12 +72,12 @@ export const ART: Record<string, Art> = {
     ground: { grass: ['#76855f', '#97a470', '#5a6c54'], rock: ['#8c8674', '#a8a088', '#6c6a60'], sand: ['#948c74', '#b0a688', '#746e5e'] },
     cliff: ['#6c6e62', '#a9a58f'], strata: 0.6, top: ['#5c6a5a', '#4a5a5e', 8, 20, 0.8], path: ['#b4aa8e', '#8c846e'], dab: ['#fff4c8', '#a8c0b8'], dabK: 0.45, sp: 3, spec: ['#a8a08a', '#5a584e'], glow: '#000',
     stone: ['#77756a', '#aeaa96'], cap: '#6f8458', capK: 0.55, trim: '#5f9a86', lamp: '#8fe0c0', wood: '#5a4a3e', cloth: ['#8a3a34', '#cfc6a8'], roof: ['#4a5c58', '#363f40'], fogK: 1.15,
-    sky: { cloud: [0.7, '#b6bab0', '#5c666a'], bank: 0, ridge: [['#6c7876', 0.2, 1.5, 1], ['#56625f', 0.12, 2.6, 1]], stars: 0.4, aurora: 0, nebula: ['#3a5a5a', '#4a4a5a', 0.4], sun: ['#f6f0d8', 0.8], moon: ['#e8f4ec', 1.4], deco: 'swords', day: [0.62, 0.85], night: ['#7a94a0', 1.2, '#cfe4dc', 1.1], dusk: '#b0a070', gain: 1.32 },
+    sky: { cloud: [0.7, '#b6bab0', '#5c666a'], bank: 0, ridge: [['#6c7876', 0.2, 1.5, 1], ['#56625f', 0.12, 2.6, 1]], stars: 0.4, aurora: 0, nebula: ['#3a5a5a', '#4a4a5a', 0.4], sun: ['#f6f0d8', 0.8], moon: ['#e8f4ec', 1.4], deco: 'swords', day: [0.62, 0.85], night: ['#86a0a8', 1.5, '#d4e8dc', 1.35], dusk: '#b0a070', gain: 1.48 },
   },
   mirage: {
-    ground: { grass: ['#cfc4e6', '#efe0ee', '#a89cd0'], sand: ['#ead6dc', '#f8e8e0', '#c6b2e0'], rock: ['#cbbcd8', '#e8dce6', '#a090c0'], water: ['#dccfe8', '#f4e8f0', '#b0a4d6'] },
-    cliff: ['#9684ba', '#e6d0e2'], strata: 0.5, top: ['#e8d8ea', '#ffffff', 50, 80, 0], path: ['#e2b89c', '#b98a82'], dab: ['#fff4dc', '#ccc4ff'], dabK: 0.4, sp: 3, spec: ['#fbf2ec', '#b6a2cc'], glow: '#ffb8e8',
-    stone: ['#b4a6cc', '#f2e8ea'], cap: '#d8c8ec', capK: 0.3, trim: '#d8607a', lamp: '#ffb27a', wood: '#b0483f', cloth: ['#e080a8', '#fff0e8'], roof: ['#6a62a8', '#473f80'], fogK: 1.25,
+    ground: { grass: ['#74a4b8', '#a4cccc', '#5f86b4'], sand: ['#aa9cc6', '#d2b6cc', '#8884b6'], rock: ['#a294bc', '#c6b2cc', '#7c74a8'], water: ['#b8a8dc', '#dcc8e6', '#8486cc'] },
+    cliff: ['#6a5c9c', '#b49cc8'], strata: 0.5, top: ['#e8d8ea', '#ffffff', 50, 80, 0], path: ['#f2d6b4', '#cfa08e'], dab: ['#ffe4e8', '#b8c4ff'], dabK: 0.55, sp: 3, spec: ['#fbf2ec', '#b6a2cc'], glow: '#ffb8e8',
+    stone: ['#6c6494', '#b4a4c6'], cap: '#a99ad8', capK: 0.3, trim: '#d8607a', lamp: '#ffb27a', wood: '#b0483f', cloth: ['#e080a8', '#fff0e8'], roof: ['#4a4a94', '#302c64'], fogK: 1.35,
     sky: { cloud: [0.55, '#fff4f6', '#c8a8d8'], bank: 0.7, ridge: [], stars: 1, aurora: 0.35, nebula: ['#8a6ad0', '#ff9ac0', 1.2], sun: ['#fff4e8', 1.5], moon: ['#fff4fc', 2], deco: 'mirage', day: [0.55, 0.9], night: ['#a088d8', 1.25, '#ffd0ec', 1.1], dusk: '#ff9ab0' },
   },
   maw: {

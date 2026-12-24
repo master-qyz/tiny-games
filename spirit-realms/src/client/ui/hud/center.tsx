@@ -4,10 +4,11 @@ import { signal } from '@preact/signals';
 import * as THREE from 'three';
 import type { App } from '../../app';
 import type { WeaponType } from '../../../shared/types';
-import { getBuilding, getItem } from '../../../shared/data';
+import { getBuilding, getItem, getNode } from '../../../shared/data';
 import { cx } from '../kit';
 import { Ico, icoSvg, Key } from '../icons';
 import { compact, marks, portrait, route, touch, waypoint } from '../local';
+import { guideMark } from './guide';
 import { questTargets, trackedQuest } from './mapdata';
 import { press } from './skills';
 
@@ -46,20 +47,22 @@ export function Pins({ app }: { app: App }) {
     const gather = (): Pin[] => {
       const s = app.store, w = s.info, out: Pin[] = []; if (!w) return out; const gy = (x: number, z: number) => Math.max(w.terrain.height(x, z), w.terrain.water ?? -1e9) + 2.6, me = s.me;
       const q = trackedQuest(s); for (const t of questTargets(s, w)) if (t.quest === q?.id) out.push({ id: 'q' + t.x + t.z, x: t.x, y: gy(t.x, t.z), z: t.z, icon: 'flag', color: '#ffd98a', label: t.label, near: 7 });
+      const gm = guideMark(app); if (gm) { const h = gm.e.v.k === 'plot' ? 0.9 : gm.e.v.k === 'beast' ? 1.9 : Math.min(3.2, (getNode(gm.e.v.def ?? '')?.height ?? getBuilding(gm.e.v.def ?? '')?.size[1] ?? 1.4) + 0.7); out.push({ id: 'guide', x: gm.e.x, y: gm.e.y + h, z: gm.e.z, icon: 'down', color: '#8ff0c4', label: gm.label, near: 1.6 }); }
       const wp = waypoint.value; if (wp && wp.key === w.key) { if (Math.hypot(wp.x - me.x, wp.z - me.z) < 5) waypoint.value = null; else out.push({ id: 'wp', x: wp.x, y: gy(wp.x, wp.z), z: wp.z, icon: 'pin', color: '#ff8f78', label: '路标', near: 5 }); }
       const now = performance.now(); for (const m of marks.value) if (m.until > now) out.push({ id: 'm' + m.key, x: m.x, y: m.y + 1.6, z: m.z, ...MARK(m.kind, m.by), near: 0 });
       const r = s.realm.value; if (r) for (const e of r.extracts) out.push({ id: 'e' + e.id, x: e.x, y: gy(e.x, e.z), z: e.z, icon: 'exit', color: e.state === 'open' ? '#74d3a4' : '#9fb0a6', label: e.name, near: 6 });
       for (const p of s.party.value) if (p.id !== s.you && p.world === w.key) { const e = s.ents.get(p.id); out.push({ id: 'p' + p.id, x: e?.x ?? p.x, y: (e ? e.y : gy(p.x, p.z) - 2.6) + 2.4, z: e?.z ?? p.z, icon: p.downed ? 'help' : 'party', color: p.downed ? '#ff8f78' : '#8fd3ff', label: p.name, near: p.downed ? 0 : 14 }); }
-      return out;
+      // 标记叠在一起时让近的、要紧的先占位（见下）
+      const rank = (p: Pin) => p.id[0] === 'm' ? 1 : 0; return out.sort((a, b) => rank(a) - rank(b) || Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
     };
     const loop = () => {
-      raf = requestAnimationFrame(loop); const el = box.current; if (!el || !app.playing) return; if (n++ % 12 === 0) list = gather(); const cam = app.engine.camera, W = innerWidth, H = innerHeight, me = app.store.me, live = new Set<string>(), hide = !!route.value;
+      raf = requestAnimationFrame(loop); const el = box.current; if (!el || !app.playing) return; if (n++ % 12 === 0) list = gather(); const cam = app.engine.camera, W = innerWidth, H = innerHeight, me = app.store.me, live = new Set<string>(), hide = !!route.value, put: [number, number][] = [];
       const rx = compact.value ? W / 2 - (portrait.value ? 34 : 210) : W / 2 - 290, ry = H * (portrait.value ? 0.2 : 0.3);   // 贴边椭圆：避开四角的 HUD
       for (const p of list) {
         const d = Math.hypot(p.x - me.x, p.z - me.z); if (hide || d < p.near) continue; live.add(p.id); let e = nodes.get(p.id);
-        if (!e) { e = document.createElement('div'); e.className = 'pin'; e.innerHTML = '<i></i><span></span><em></em><s></s>'; nodes.set(p.id, e); el.appendChild(e); }
+        if (!e) { e = document.createElement('div'); e.className = p.id === 'guide' ? 'pin g' : 'pin'; e.innerHTML = '<i></i><span></span><em></em><s></s>'; nodes.set(p.id, e); el.appendChild(e); }
         v3.set(p.x, p.y, p.z).project(cam); const behind = v3.z > 1; let dx = v3.x * (behind ? -1 : 1) * W / 2, dy = -v3.y * (behind ? -1 : 1) * H / 2; if (behind && dy < 1) dy = Math.max(1, Math.abs(dx) * 0.4); const l = Math.hypot(dx / rx, dy / ry), off = behind || l > 1;
-        if (off) { dx /= l; dy /= l; e.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); } const sx = W / 2 + dx, sy = H / 2 + dy;
+        if (off) { dx /= l; dy /= l; e.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); } const sx = W / 2 + dx, sy = H / 2 + dy, over = p.id[0] === 'm' && put.some(([x, y]) => Math.abs(x - sx) < 34 && Math.abs(y - sy) < 40); e.style.display = over ? 'none' : ''; if (over) continue; put.push([sx, sy]);
         e.classList.toggle('off', off); e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`; const lb = p.label, ds = d < 1000 ? Math.round(d) + 'm' : '';
         const sp = e.children[1] as HTMLElement, em = e.children[2] as HTMLElement; if (sp.textContent !== lb) sp.textContent = lb; if (em.textContent !== ds) em.textContent = ds; e.style.setProperty('--c', p.color); if (e.dataset.i !== p.icon) { e.dataset.i = p.icon; e.children[0].innerHTML = icoSvg(p.icon); }
       }

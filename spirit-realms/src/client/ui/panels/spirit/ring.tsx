@@ -47,7 +47,7 @@ export function Node({ m, s, b }: { m: Model; s: LoadoutSlot; b?: BeastInst }) {
 }
 function Caption({ m, s, b }: { m: Model; s: ActiveSlot; b?: BeastInst }) {
   const k = m.next.c.skills[s], open = m.slots.includes(s), was = m.now.c.skills[s];
-  return <div class={cx('a-cap', s, !b && 'none')}><b>{b ? k?.name : open ? '虚位以待' : SLOT_INFO[s].full.slice(4)}</b><span>{b && k ? <>{!touch.value && <Key k={KEY[s]!} sm />}<em class={m.plan && was && was.cd !== k.cd ? (was.cd > k.cd ? 'good' : 'bad') : ''}>{n1(k.cd)} 秒</em></> : open ? '点选灵兽放入' : lockText(s).short}</span></div>;
+  return <div class={cx('a-cap', s, !b && 'none', !b && open && 'free')}><b>{b ? k?.name : open ? '虚位以待' : SLOT_INFO[s].full.slice(4)}</b><span>{b && k ? <>{!touch.value && <Key k={KEY[s]!} sm />}<em class={m.plan && was && was.cd !== k.cd ? (was.cd > k.cd ? 'good' : 'bad') : ''}>{n1(k.cd)} 秒</em></> : open ? '点选灵兽放入' : lockText(s).short}</span></div>;
 }
 export function Followers({ m }: { m: Model }) {
   return <>{(['f1', 'f2'] as const).map(s => { const u = m.nlo[s], b = u ? m.by.get(u) : undefined, d = b && getSpecies(b.sp), open = m.slots.includes(s); return <div key={s} class={cx('a-fol', s)}><Node m={m} s={s} b={b} /><div class="a-cap"><b>{b ? beastName(b) : '随行'}</b><span>{d ? ROLE[d.companion.role] : open ? '虚位以待' : lockText(s).short}</span></div></div>; })}</>;

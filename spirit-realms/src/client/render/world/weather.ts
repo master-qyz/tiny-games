@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { WeatherId } from '../../../shared/types';
 import { clamp, lerp } from '../../../shared/math';
-import { NOISE_GLSL, type Uni, col } from './shared';
+import { NOISE_GLSL, type Uni, col, retire } from './shared';
 
 type Q = 'low' | 'mid' | 'high';
 /** 形状：0 雨丝 1 柔光点 2 雪花 3 花瓣/叶 4 光点(闪烁) 5 雾团 6 魂火 7 风线 */
@@ -87,11 +87,11 @@ export class Weather {
   update(dt: number, w: WeatherId, instant = false) {
     if (WX[w] && !this.sys.some(s => s.wx === w)) for (const l of WX[w]!) this.add(l, w); const U = this.uni, W = U.uWind.value, night = U.uNight.value, k = instant ? 1 : 1 - Math.exp(-dt * 0.9), quiet = w === 'clear' || w === 'wind' || w === 'aurora' ? 1 : w === 'fog' || w === 'spiritrain' ? 0.6 : 0.2;
     for (let i = this.sys.length - 1; i >= 0; i--) {
-      const s = this.sys[i], l = s.l, to = (s.wx ? (s.wx === w ? 1 : 0) : quiet) * (l.when === 1 ? night : l.when === -1 ? 1 - night : 1); s.k = lerp(s.k, to, k); if (Math.abs(s.k - to) < 0.004) s.k = to; if (s.wx && s.wx !== w && s.k < 0.012) { this.group.remove(s.m); s.m.geometry.dispose(); (s.m.material as THREE.Material).dispose(); this.sys.splice(i, 1); continue; }
+      const s = this.sys[i], l = s.l, to = (s.wx ? (s.wx === w ? 1 : 0) : quiet) * (l.when === 1 ? night : l.when === -1 ? 1 - night : 1); s.k = lerp(s.k, to, k); if (Math.abs(s.k - to) < 0.004) s.k = to; if (s.wx && s.wx !== w && s.k < 0.012) { this.group.remove(s.m); s.m.geometry.dispose(); retire(s.m.material as THREE.Material); this.sys.splice(i, 1); continue; }
       s.m.visible = s.k > 0.01; s.u.uK.value = s.k; const g = l.w * (l.sh === 7 || s.wx ? 1 : 0.5 + W.z * 0.5) * (l.sh === 0 || l.sh === 2 ? 1 : 1) * (s.wx === 'rain' || s.wx === 'storm' ? 1.5 : 1), vx = W.x * g * 1.4, vz = W.y * g * 1.4, vy = l.v[1]; s.u.uAxis.value.set(vx, vy, vz); if (s.u.uAxis.value.lengthSq() < 1e-4) s.u.uAxis.value.set(1, 0, 0); s.u.uAxis.value.normalize();
       s.off.x = (s.off.x + vx * dt) % (s.box.x * 4); s.off.y = (s.off.y + vy * dt) % (s.box.y * 4); s.off.z = (s.off.z + vz * dt) % (s.box.z * 4);
     }
     const r = w === 'rain' ? 0.6 : w === 'storm' ? 1 : w === 'spiritrain' ? 0.45 : 0; this.sk.value = lerp(this.sk.value, r, k); if (this.splash) this.splash.visible = this.sk.value > 0.02; this.sc.value.set(w === 'spiritrain' ? '#9affe8' : '#ffffff'); this.shel.value = clamp(this.shel.value + (this.sheltered ? 1 : -1) * dt * 2.5, 0, 1);
   }
-  dispose() { this.group.removeFromParent(); this.group.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose(); }); this.sys = []; }
+  dispose() { this.group.removeFromParent(); this.group.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); retire(m.material as THREE.Material | undefined); }); this.sys = []; }
 }

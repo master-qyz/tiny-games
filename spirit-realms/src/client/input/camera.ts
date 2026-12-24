@@ -32,9 +32,9 @@ export class CameraRig {
     const ahead = this.dist * 0.24 * this.top, head = 1.5 + o.lift + (1 - this.top) * 0.12; let hx = this.px, hy = this.py + head, hz = this.pz; const rx = -cy, rz = sy;   // 右方向（面朝 yaw 时）
     // 先把视点从头顶推向肩侧/前方，再向后拉远，两段都做防穿
     let ox = rx * this.side + sy * ahead, oz = rz * this.side + cy * ahead; const ol = Math.hypot(ox, oz);
-    if (ol > 0.01) { const h = castCols(w.cols, hx, hy, hz, ox / ol, 0, oz / ol, ol + 0.25, thin); if (h) { const f = Math.max(0, h.t - 0.25) / ol; ox *= f; oz *= f; } hx += ox; hz += oz; if (this.top > 0.01) hy = lerp(hy, Math.max(hy, t.height(hx, hz) + 1), this.top); }
+    if (ol > 0.01) { const h = castCols(w.cols, hx, hy, hz, ox / ol, 0, oz / ol, ol + 0.25, thin); const g = castTerrain(t, hx, hy + this.top * 4, hz, ox / ol, 0, oz / ol, ol + 0.35, false, 0.3), m = Math.min(h ? h.t - 0.25 : ol, g >= 0 ? g - 0.35 : ol); if (m < ol) { const f = Math.max(0, m) / ol; ox *= f; oz *= f; } hx += ox; hz += oz; if (this.top > 0.01) hy = lerp(hy, Math.max(hy, t.height(hx, hz) + 1), this.top); }
     const dx = -sy * cp, dy = sp, dz = -cy * cp; let d = this.dist; const h = castCols(w.cols, hx, hy, hz, dx, dy, dz, d + 0.3, thin, 0.12); if (h) d = Math.min(d, h.t - 0.22);
-    const g = castTerrain(t, hx, hy, hz, dx, dy, dz, d + 0.2, false, 0.28); if (g >= 0) d = Math.min(d, g - 0.1); d = Math.max(0.35, d);
+    const g = castTerrain(t, hx, hy, hz, dx, dy, dz, d + 0.2, false, 0.28); if (g >= 0) d = Math.min(d, g - 0.1); d = Math.max(0.12, d);
     this.real = this.fresh ? d : d < this.real ? lerp(this.real, d, k(30)) : lerp(this.real, d, k(7)); this.fresh = false;
     const c = this.cam; c.position.set(hx + dx * this.real, hy + dy * this.real, hz + dz * this.real); const wt = t.water; if (wt !== null && Math.abs(c.position.y - wt) < 0.25) c.position.y = wt + (c.position.y >= wt ? 0.25 : -0.25);
     c.rotation.order = 'YXZ'; c.rotation.set(-p, this.yaw + Math.PI, 0);

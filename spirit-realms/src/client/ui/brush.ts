@@ -74,8 +74,9 @@ export function writeLogo(cv: HTMLCanvasElement, o: { size: number; vertical?: b
   const show = () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(base, 0, 0); ctx.drawImage(lay, 0, 0); };
   const run = (n: number) => { while (n > 0 && ji < jobs.length) { const j = jobs[ji], to = Math.min(j.pts.length, at + n); lx.fillStyle = color; place(lx, j.gi); stroke(lx, j.pts, at, to, k, r, j.br, fat); n -= to - at; at = to; if (at >= j.pts.length) { bx.setTransform(1, 0, 0, 1, 0, 0); bx.drawImage(lay, 0, 0); lx.setTransform(1, 0, 0, 1, 0, 0); lx.clearRect(0, 0, lay.width, lay.height); ji++; at = 0; n -= 3; } } show(); };
   if (!o.animate || matchMedia('(prefers-reduced-motion:reduce)').matches) { run(1e9); o.done?.(); return () => {}; }
-  const total = jobs.reduce((n, j) => n + j.pts.length + 3, 0); let last = performance.now();
-  const loop = (t: number) => { run(Math.max(1, Math.round(total * Math.min(0.1, (t - last) / 1000) / 1.9))); last = t; if (ji < jobs.length) raf = requestAnimationFrame(loop); else o.done?.(); }; raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
+  // 按真实时间推进：帧率再低也在约两秒内写完，不会长时间停在半个题字上
+  const total = jobs.reduce((n, j) => n + j.pts.length + 3, 0); let last = performance.now(), first = true;
+  const loop = (t: number) => { const dt = first ? 0.02 : Math.min(0.5, (t - last) / 1000); first = false; last = t; run(Math.max(1, Math.round(total * dt / 1.9))); if (ji < jobs.length) raf = requestAnimationFrame(loop); else o.done?.(); }; raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
 }
 /** 横向笔触（黑色 alpha 图），用作 CSS mask */
 export function brushBand(w = 900, h = 150, seed = 5): string {

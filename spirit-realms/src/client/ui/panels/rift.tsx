@@ -7,24 +7,26 @@ import { getLocal, setLocal } from '../../net/saves';
 import { BeastPic, Btn, cx, ItemIcon, ItemTip, Panel, tipProps } from '../kit';
 import { Ico } from '../icons';
 import { mmss, TIER } from '../local';
-import { Cell, Chip, Empty, Over, type P, Ring, useNear, useSince } from './live/core';
+import { Cell, Chip, dur, Empty, Over, type P, Ring, useNear, useSince } from './live/core';
 import { Scene } from './live/scene';
 
 const CARRY = new Set(['eat', 'throw', 'heal', 'revive']), MUTS = ['', '一条', '一至两条', '一至两条', '两至三条', '两至三条'];
-export function RiftPanel({ app, data, close }: P) {
+export function RiftPanel({ app, data, id, close }: P) {
   const r = data as RiftData | undefined, pref = getLocal<{ realm: string; tier: number; pvp: boolean; squad: 'team' | 'solo' }>('rift', { realm: 'tomb', tier: 1, pvp: false, squad: 'team' }), [realm, setRealm] = useState<RealmId>((r?.lobby?.realm ?? r?.stray?.realm ?? pref.realm) as RealmId), [tier, setTier] = useState(r?.stray?.tier ?? Math.min(5, pref.tier)), [pvp, setPvp] = useState(pref.pvp), [squad, setSquad] = useState<'team' | 'solo'>(pref.squad), near = useNear(app), el = useSince(r), s = app.store;
+  // 联机时别人随时可能在门前发起集结，而逐秒刷新只发给已加入的人：没加入时自己定时再问一声
+  const wait = !s.solo && id !== undefined && !r?.lobby?.joined; useEffect(() => { if (!wait) return; const t = setInterval(() => app.send({ c: 'interact', id: id! }), 1500); return () => clearInterval(t); }, [wait, id]);
   useEffect(() => { setLocal('rift', { realm, tier, pvp, squad }); }, [realm, tier, pvp, squad]);
   if (!r) return <Panel title="秘境裂门" class="ec" width={560} onClose={close}><Empty icon="gate" title="裂隙平静">走近裂门再试一次。</Empty></Panel>;
   const L = r.lobby, st = r.stray, on = L ? L.realm : st ? st.realm : realm, tr = L ? L.tier : st ? st.tier : tier, d = getRealm(on)!, info = r.realms.find(x => x.id === on)!, prof = s.profile.value, lv = prof?.lv ?? 1, foe = r.lv[tr - 1] ?? 1, keys = r.keys, need = st ? 0 : tr, short = !L && keys < need, solo = s.solo;
   const bag = s.bag.value, pack = [...new Set(s.hot.value)].flatMap(id => { if (!id || !CARRY.has(getItem(id)?.use ?? '')) return []; const n = Math.max(0, ...bag.map(b => b?.id === id ? b.n : 0)); return n ? [{ id, n }] : []; }).slice(0, 8), pr = s.presets.value[prof?.preset ?? 0], team = Object.values(pr ?? {}).length, best = info.best;
   const muts = d.mutators.flatMap(m => getMutator(m) ?? []), loot = [...d.loot].filter(x => x.w > 0 && (x.minTier ?? 1) <= tr).sort((a, b) => (getItem(b.item)?.rarity ?? 0) - (getItem(a.item)?.rarity ?? 0)).slice(0, 8);
   const go = () => { app.send({ c: 'realm', op: 'enter', realm: on, tier: tr, pvp, squad }); app.audio.ui('ok'); };
-  return <><Panel title={st ? '流浪裂隙' : '秘境裂门'} class="ec p-rift tall" width={1100} onClose={close} bodyClass="split" sub={st ? <span class="gold">免符钥，约 {mmss(st.left - el)} 后弥合</span> : undefined} right={<b class="jd" {...tipProps(() => <ItemTip id="realmkey" />)}><ItemIcon id="realmkey" size={24} />符钥 {keys}</b>}>
-    <div class="realms scroll">{r.realms.map(x => { const lock = (!!st && st.realm !== x.id) || (!!L && L.realm !== x.id); return <button key={x.id} class={cx('realm', on === x.id && 'act')} disabled={lock} onClick={() => setRealm(x.id)}><Scene id={x.id} dim={lock}><div class="cap"><b>{x.name}</b><em>{x.title}</em></div>{x.best > 0 && <span class="best">最深 {TIER[x.best]} 阶</span>}</Scene></button>; })}</div>
+  return <><Panel title={st ? '流浪裂隙' : '秘境裂门'} class="ec p-rift fullh" width={1100} onClose={close} bodyClass="split" sub={st ? <span class="gold">免符钥，约 {mmss(st.left - el)} 后弥合</span> : undefined} right={<b class="jd" {...tipProps(() => <ItemTip id="realmkey" />)}><ItemIcon id="realmkey" size={24} />符钥 {keys}</b>}>
+    <div class="realms scroll">{r.realms.map(x => { const lock = (!!st && st.realm !== x.id) || (!!L && L.realm !== x.id); return <button key={x.id} class={cx('rcard', on === x.id && 'act')} disabled={lock} onClick={() => setRealm(x.id)}><Scene id={x.id} dim={lock}><div class="cap"><b>{x.name}</b><em>{x.title}</em></div>{x.best > 0 && <span class="best">最深 {TIER[x.best]} 阶</span>}</Scene></button>; })}</div>
     <div class="prep scroll">
       <p class="desc">{info.desc}</p>
       <h4 class="sub">阶位</h4><div class="tiers">{[1, 2, 3, 4, 5].map(t => <button key={t} class={cx(tr === t && 'act', r.lv[t - 1] > lv + 6 && 'hard')} disabled={(!!st || !!L) && tr !== t} onClick={() => setTier(t)}><b>{TIER[t]}</b><em>{r.lv[t - 1]} 级</em></button>)}</div>
-      <p class={cx('note', foe > lv + 6 && 'bad')}><Ico id={foe > lv + 6 ? 'skull' : 'eye'} size={16} />{foe > lv + 6 ? `此阶异兽约 ${foe} 级，远在你之上，三思而行。` : `此阶异兽约 ${foe} 级，限时 ${mmss(info.dur)}，词缀${MUTS[tr]}。`}</p>
+      <p class={cx('note', foe > lv + 6 && 'bad')}><Ico id={foe > lv + 6 ? 'skull' : 'eye'} size={16} />{foe > lv + 6 ? `此阶异兽约 ${foe} 级，远在你之上，三思而行。` : `此阶异兽约 ${foe} 级，限时 ${dur(info.dur)}，词缀${MUTS[tr]}。`}</p>
       <div class="pair2"><section><h4 class="sub">可能的词缀</h4><div class="muts">{muts.map(m => <span key={m.id} class={m.good ? 'good' : ''} {...tipProps(() => <><h4 class={m.good ? 'good' : ''}>{m.name}</h4>{m.desc}</>)}>{m.name}</span>)}</div></section>
         <section><h4 class="sub">独有灵兽与珍物</h4><div class="row wrap">{info.exclusive.map(x => <span key={x} {...tipProps(() => <><h4>{getSpecies(x)?.name}</h4>只在秘境出没，常带异变。</>)}><BeastPic sp={x} size={46} dim={!s.codex.value.species[x]?.seen} /></span>)}{loot.map(x => <Cell key={x.item} s={{ id: x.item, n: 1 }} size={40} />)}</div></section></div>
       <h4 class="sub">随身携带<small>快捷栏里的食物、丹药与契符，各带一叠</small></h4>{pack.length ? <div class="row wrap">{pack.map(x => <Cell key={x.id} s={x} size={46} />)}</div> : <p class="note bad"><Ico id="bag" size={16} />快捷栏里没有可带的补给。<button class="lnk" onClick={() => app.ui.open('bag')}>去行囊整备</button></p>}

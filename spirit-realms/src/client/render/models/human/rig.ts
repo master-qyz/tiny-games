@@ -20,12 +20,12 @@ const ROWS: Row[] = [
 const order = new Map(ROWS.map((r, i) => [r[0], i]));
 export const HUMAN_BONES: BoneDef[] = ROWS.map(r => ({ name: r[0], parent: r[1] === null ? -1 : order.get(r[1])!, m: new THREE.Matrix4().makeTranslation(r[2], r[3], r[4]) }));
 /** 头部放大(幼态五头身) */
-export const HEAD = 1.16;
+export const HEAD = 1.2;
 export class Skel {
   bones: THREE.Bone[]; map = new Map<string, THREE.Bone>(); skeleton: THREE.Skeleton; root: THREE.Bone;
   constructor() {
     this.bones = HUMAN_BONES.map(b => { const n = new THREE.Bone(); n.name = b.name; n.position.setFromMatrixPosition(b.m); if (b.parent >= 0) n.position.sub(p0.setFromMatrixPosition(HUMAN_BONES[b.parent].m)); this.map.set(b.name, n); return n; });
-    HUMAN_BONES.forEach((b, i) => { if (b.parent >= 0) this.bones[b.parent].add(this.bones[i]); }); this.root = this.bones[0]; this.b('head').scale.setScalar(HEAD); this.skeleton = new THREE.Skeleton(this.bones, HUMAN_BONES.map(b => b.m.clone().invert()));
+    HUMAN_BONES.forEach((b, i) => { if (b.parent >= 0) this.bones[b.parent].add(this.bones[i]); }); this.root = this.bones[0]; this.b('head').scale.setScalar(HEAD); this.b('head').position.y -= 0.03; this.skeleton = new THREE.Skeleton(this.bones, HUMAN_BONES.map(b => b.m.clone().invert()));
   }
   b(n: string) { const b = this.map.get(n); if (!b) throw new Error('bone ' + n); return b; }
 }

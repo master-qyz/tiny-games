@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { WeatherId, WorldDef } from '../../../shared/types';
 import { clamp, lerp, smooth } from '../../../shared/math';
 import type { Art } from './art';
-import { NOISE_GLSL, type Uni, col } from './shared';
+import { NOISE_GLSL, type Uni, col, retire } from './shared';
 import { RIMMED } from './backdrop';
 import { makeFog, unTone } from './shading';
 
@@ -81,10 +81,10 @@ const DECO: Record<string, number> = { swirl: 1, eclipse: 2, flesh: 3, halo: 4 }
 export class Sky {
   sun = new THREE.DirectionalLight('#fff', 2); hemi = new THREE.HemisphereLight('#fff', '#555', 1); fog = makeFog(); dome: THREE.Mesh; private mat: THREE.ShaderMaterial; private u; private cl = { value: new THREE.Color() }; private cd = { value: new THREE.Color() }; private deco = { value: new THREE.Color() }; private box = 44;
   sunDir = new THREE.Vector3(0.4, 0.8, 0.3); moonDir = new THREE.Vector3(); daylight = 1; cur: Air = air(); private to: Air = AIR.clear; private flashK = 0; private flashC = new THREE.Color('#dfe8ff'); private storm = 3; private ready = false;
-  /** 昏暗/雾锁词缀 */ dim = 1; thick = 1;
+  /** 昏暗/雾锁词缀 */ dim = 1; thick = 1; /** 秘境房间不过几十米，雾天不能淹到脚边 */ private indoor: boolean;
   private C = { top: new THREE.Color(), low: new THREE.Color(), fog: new THREE.Color(), a: new THREE.Color(), b: new THREE.Color() }; private th: { [k: string]: THREE.Color };
   constructor(private scene: THREE.Scene, private def: WorldDef, private art: Art, private uni: Uni) {
-    const t = def.theme, s = art.sky, v = (x: unknown) => ({ value: x }), ridge = [...s.ridge]; while (ridge.length < 3) ridge.push(['#000', 0, 1, 0]);
+    this.indoor = /^(ruins|mirage|maw)$/.test(def.terrain.style); const t = def.theme, s = art.sky, v = (x: unknown) => ({ value: x }), ridge = [...s.ridge]; while (ridge.length < 3) ridge.push(['#000', 0, 1, 0]);
     this.th = { dTop: col(t.sky.top), dLow: col(t.sky.horizon), nTop: col(t.night.top), nLow: col(t.night.horizon), fog: col(t.fog.color), sun: col(t.light.sun), amb: col(t.light.ambient), nAmb: col(s.night[0]), moon: col(s.night[2]), dusk: col(s.dusk), bounce: col(art.ground.grass[0]).lerp(col(art.ground.grass[2]), 0.4), cl: col(s.cloud[1]), cd: col(s.cloud[2]) };
     this.u = { ...uni, uMoonDir: v(this.moonDir), uSunC: v(col(s.sun[0])), uMoonC: v(col(s.moon[0])), uCloudL: this.cl, uCloudD: this.cd, uNebA: v(col(s.nebula[0])), uNebB: v(col(s.nebula[1])), uDuskC: v(unTone(col(s.dusk))), uDeco: this.deco, uRidge: v(ridge.map(r => col(r[0]))), uRP: v(ridge.map(r => new THREE.Vector4(r[1] * (RIMMED[def.id] ? 1.9 : 1), r[2], r[3], 0))), uCover: v(s.cloud[0]), uBank: v(s.bank), uStar: v(s.stars), uAur: v(0), uNebK: v(s.nebula[2]), uSunS: v(s.sun[1]), uMoonS: v(s.moon[1]), uGray: v(0), uMist: v(0) };
     this.mat = new THREE.ShaderMaterial({ defines: { DECO: DECO[s.deco] ?? 0, RIDGES: s.ridge.length }, uniforms: this.u as never, side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4( mat3( viewMatrix ) ) * vec4( position, 1. ); gl_Position = p.xyww; }', fragmentShader: FRAG });
@@ -102,7 +102,7 @@ export class Sky {
     const wash = (x: THREE.Color, l = 1) => { const m = x.r * 0.3 + x.g * 0.5 + x.b * 0.2, g = c.gray; x.setRGB(lerp(x.r, m, g), lerp(x.g, m * 1.02, g), lerp(x.b, m * 1.08, g)); if (c.tintK > 0) { const b = Math.max(m, 0.06) * 1.25; x.lerp(tmp.copy(c.tint).multiplyScalar(b / Math.max(0.2, c.tint.g)), c.tintK * 0.8); } return x.multiplyScalar(l); };
     const dl = lerp(1, c.light, 0.75) * lerp(0.35, 1, this.dim); C.top.copy(T.nTop).multiplyScalar(1.5).lerp(T.dTop, d); C.low.copy(T.nLow).lerp(T.dLow, d).lerp(T.dusk, dusk * 0.38); C.fog.copy(T.nLow).multiplyScalar(0.92).lerp(T.fog, d).lerp(T.dusk, dusk * 0.3);
     unTone(wash(C.top, dl), U.uSkyTop.value); unTone(wash(C.low, dl), U.uSkyLow.value); unTone(wash(C.fog, dl), U.uFogC.value); this.fog.color.copy(U.uFogC.value);
-    const F = this.def.theme.fog, fk = c.fog * this.thick * this.art.fogK; this.fog.near = Math.max(4, F.near * fk * Math.min(1, 0.3 + c.fog * 0.7)); this.fog.far = Math.max(38, F.far * fk); U.uFogR.value.set(this.fog.near, this.fog.far);
+    const F = this.def.theme.fog, fk = (this.indoor ? 0.42 + 0.58 * c.fog : c.fog) * this.thick * this.art.fogK; this.fog.near = Math.max(4, F.near * fk * Math.min(1, 0.3 + c.fog * 0.7)); this.fog.far = Math.max(38, F.far * fk); U.uFogR.value.set(this.fog.near, this.fog.far);
     // 主光：日月交替时在地平线附近压暗换向
     const sI = smooth(0.0, 0.2, el) * (S.sun[1] > 0 ? 1 : 0), mI = smooth(0.0, -0.18, el) * (S.sun[1] > 0 ? 1 : 0) + (S.sun[1] > 0 ? 0 : 1), useSun = sI > mI, dir = useSun ? this.sunDir : this.moonDir, I = (useSun ? L.intensity * sI * (S.day[1] < 0.5 ? 0.6 : 1) : S.night[3] * mI) * c.light * lerp(0.3, 1, this.dim);
     if (S.sun[1] <= 0 && S.deco === 'flesh') dir.set(0.25, 0.9, 0.2).normalize(); C.a.copy(useSun ? T.sun : T.moon); if (useSun) C.a.lerp(T.dusk, dusk * 0.7); if (S.pale) C.a.lerp(tmp.set('#fff'), S.pale); this.sun.color.copy(C.a); this.sun.intensity = I * (S.gain ?? 1); const y = Math.max(0.3, dir.y), n = Math.hypot(dir.x, y, dir.z);
@@ -116,6 +116,6 @@ export class Sky {
     this.deco.value.copy(C.b).lerp(tmp.set('#fff'), d).multiplyScalar(lerp(0.42, 1, d) * lerp(1, c.light, 0.6));
     if (w === 'storm' && (this.storm -= dt) < 0) { this.storm = 4 + Math.random() * 9; this.flash('#dfe6ff', 0.7 + Math.random() * 0.6); }
   }
-  dispose() { this.scene.remove(this.sun, this.sun.target, this.hemi, this.dome); this.sun.shadow.map?.dispose(); this.sun.dispose(); this.hemi.dispose(); this.dome.geometry.dispose(); this.mat.dispose(); if (this.scene.fog === this.fog) this.scene.fog = null; }
+  dispose() { this.scene.remove(this.sun, this.sun.target, this.hemi, this.dome); this.sun.shadow.map?.dispose(); this.sun.dispose(); this.hemi.dispose(); this.dome.geometry.dispose(); retire(this.mat); if (this.scene.fog === this.fog) this.scene.fog = null; }
 }
 const tmp = new THREE.Color(), ld = new THREE.Vector3(), rx = new THREE.Vector3(), uy = new THREE.Vector3();

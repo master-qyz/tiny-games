@@ -43,6 +43,8 @@ syncPal();
 export const U = {
   uTime: { value: 0 }, uNoise: { value: null as THREE.Texture | null }, uPal: { value: pal }, uSun: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uDay: { value: 1 },
   uFog: { value: new THREE.Color() }, uFogR: { value: new THREE.Vector3(1e5, 1e6, 0) }, uAspect: { value: 1.6 },
+  /** 遮挡淡出：单位屏幕椭圆(中心, 1/半径)、(视深, 强度)；uNear=主角到镜头的距离，0 关闭 */
+  uSpot: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uSpotE: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) }, uNear: { value: 0 }, uRes: { value: new THREE.Vector2(960, 540) },
 };
 /** 128² 可平铺噪声：R=分形噪声 G=条纹噪声 B=胞元距离 A=胞元边缘 */
 export function noiseTex(): THREE.DataTexture {
@@ -61,20 +63,27 @@ export const FRAG = `uniform float uTime,uDay;uniform sampler2D uNoise;uniform v
 #define TAU 6.2831853
 vec4 nz(vec2 p){return texture2D(uNoise,p);}
 float sat(float x){return clamp(x,0.,1.);}
+uniform vec4 uSpot[8];uniform vec2 uSpotE[8],uRes;uniform float uNear,uVeil;
+/* 友方特效让位：镜头与主角之间整体变淡；挡在单位身前的明显变淡，单位身后的略淡以衬出轮廓 */
+float veil(float z){if(uVeil<.5)return 1.;float k=uNear>0.?mix(.3,1.,smoothstep(uNear*.35,uNear*.8,z)):1.;vec2 p=gl_FragCoord.xy/uRes*2.-1.;for(int i=0;i<8;i++){vec2 e=uSpotE[i];if(e.y<=0.)break;vec2 q=(p-uSpot[i].xy)*uSpot[i].zw;float d=dot(q,q);if(d<1.)k*=1.-e.y*(1.-smoothstep(.3,1.,d))*mix(1.,.45,smoothstep(e.x,e.x+1.,z));}return k;}
 float fogK(float d){float a=sat((d-uFogR.x)/(uFogR.y-uFogR.x));float e=uFogR.z>0.?1.-exp(-uFogR.z*uFogR.z*d*d):0.;return max(a,e);}`;
 export const VERT = `varying float vFog;uniform float uTime;`;
 /** 片元尾：c=颜色 a=不透明度 add=加色比例(0 普通 1 纯加色)；白昼自动降低加色，避免在明亮草地上发白 */
 /** 公共尾段：日光抑制加色、近镜淡出(防止特效糊住镜头)、雾 */
-export const OUT = `add*=1.-.64*uDay;a*=smoothstep(.8,3.2,1./gl_FragCoord.w);float fg=fogK(vFog);c=mix(c,uFog,fg*(1.-add));a*=1.-fg*add*.85;gl_FragColor=vec4(c,1.);
+export const OUT = `add*=1.-.64*uDay;{float z=1./gl_FragCoord.w;a*=smoothstep(.8,3.2,z)*veil(z);}float fg=fogK(vFog);c=mix(c,uFog,fg*(1.-add));a*=1.-fg*add*.85;gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 gl_FragColor=vec4(gl_FragColor.rgb*a,a*(1.-add));`;
+/** 正在创建哪一层的批次：敌方层不做遮挡淡出，绘制次序整体后移，盖在友方特效之上 */
+export const LAYER = { foe: false }; export const ORDER = (n: number) => (LAYER.foe ? n + 30 : n);
 export function fxMat(vertexShader: string, fragmentShader: string, o: Partial<THREE.ShaderMaterialParameters> = {}, uniforms: Record<string, THREE.IUniform> = {}) {
-  noiseTex(); return new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...U, ...uniforms }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true, ...o });
+  noiseTex(); return new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...U, uVeil: { value: LAYER.foe ? 0 : 1 }, ...uniforms }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true, ...o });
 }
 /** 从场景同步雾与光照 */
 export function syncEnv(scene: THREE.Scene, sun?: THREE.Vector3, day = 1) {
   const f = scene.fog as (THREE.Fog & THREE.FogExp2) | null; if (f) { U.uFog.value.copy(f.color); if ((f as THREE.Fog).isFog) U.uFogR.value.set(f.near, f.far, 0); else U.uFogR.value.set(1e5, 1e6, f.density); } else U.uFogR.value.set(1e5, 1e6, 0);
   if (sun && sun.lengthSq() > 0.01) U.uSun.value.copy(sun).normalize(); U.uDay.value = day;
 }
+/** 镜头参数，供 CPU 侧估算占屏比例；f=1/(2·tan(视角/2)) */
+export const VIEW = { x: 0, y: 0, z: 0, f: 0.83 };
 export const rnd = (a = 1, b?: number) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);

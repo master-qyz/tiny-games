@@ -19,8 +19,9 @@ function open(): Kit | null {
   } catch { return null; }
 }
 const shut = () => { if (!kit || kit.user) return; kit.disc.geometry.dispose(); kit.disc.material.dispose(); kit.r.dispose(); kit.r.forceContextLoss(); kit = null; };
-export function BeastStage({ sp, shiny, mut, shade, class: c, onPoke }: { sp: string; shiny?: boolean; mut?: string; shade?: boolean; class?: string; onPoke?: () => void }) {
+export function BeastStage({ sp, shiny, mut, shade, class: c, onPoke, beat }: { sp: string; shiny?: boolean; mut?: string; shade?: boolean; class?: string; onPoke?: () => void; /** 数值变化时让它欢跃一下 */ beat?: number }) {
   const box = useRef<HTMLDivElement>(null), rot = useRef(0.55), poke = useRef(9);
+  useEffect(() => { if (beat) poke.current = 0; }, [beat]);
   useEffect(() => {
     const k = open(), el = box.current; if (!k || !el) return; const me = Symbol(), d = mustSpecies(sp); let m: BeastModel; k.user = me; cancelAnimationFrame(k.raf); try { m = createBeast(sp, { shiny, mut }); } catch (e) { console.warn('展台', e); return; }
     k.scene.add(m.root); el.appendChild(k.r.domElement); k.rim.color.set(ELEMENT_INFO[d.element].soft); k.disc.material.uniforms.c.value.set(ELEMENT_INFO[d.element].color); poke.current = 9; m.update(0.016, { anim: 'idle', speed: 0, t: 0 }); m.root.updateMatrixWorld(true);

@@ -7,7 +7,7 @@ import { getBuilding, getItem, getRecipe, getTech, RECIPES } from '../../../../s
 import { Btn, cx, ItemIcon, rColor } from '../../kit';
 import { Ico } from '../../icons';
 import { beat, mmss, touch } from '../../local';
-import { Amount, BoxNote, Cell, Chip, Empty, Facts, Head, Mats, maxOf, narrow, openMenu, Ring, Side, STATION, useNear, useSince } from './core';
+import { Amount, BoxNote, Cell, Chip, dur, Empty, Facts, Head, Mats, maxOf, narrow, openMenu, Ring, Side, STATION, useNear, useSince } from './core';
 
 export const RCAT: Record<RecipeDef['cat'], string> = { basic: '基础', material: '材料', tool: '器具', food: '灵膳', potion: '丹药', talisman: '契符', farm: '农牧', special: '奇术' };
 /** 交互范围内的同类工坊，取最近一座 */
@@ -31,20 +31,20 @@ export function Queue({ app, v }: { app: App; v: EntView }) {
 /** 配方列表 + 详情。station=实体（工坊内）；kind='hand' 或工坊种类 */
 export function Recipes({ app, kind, station, focus }: { app: App; kind: string; station?: EntView; focus?: string }) {
   const near = useNear(app), done = app.store.progress.value.tech, all = useMemo(() => RECIPES.filter(r => r.station === kind), [kind]), cats = useMemo(() => [...new Set(all.map(r => r.cat))], [all]), [cat, setCat] = useState<string>('all'), [ready, setReady] = useState(false), [q, setQ] = useState(''), [sel, setSel] = useState<string | null>(focus ?? null), [n, setN] = useState(1);
-  const ok = (r: RecipeDef) => !r.tech || done.includes(r.tech), can = (r: RecipeDef) => ok(r) && near.ok(r.in), list = all.filter(r => (cat === 'all' || r.cat === cat) && (!ready || can(r)) && (!q || (getItem(r.out.id)?.name ?? '').includes(q))).sort((a, b) => +ok(b) - +ok(a)), pc = !narrow();
+  const ok = (r: RecipeDef) => !r.tech || done.includes(r.tech), can = (r: RecipeDef) => ok(r) && near.ok(r.in), list = all.filter(r => (cat === 'all' || r.cat === cat) && (!ready || can(r)) && (!q || (getItem(r.out.id)?.name ?? '').includes(q))).sort((a, b) => +ok(b) - +ok(a)), twin = (r: RecipeDef) => all.some(y => y !== r && y.out.id === r.out.id), pc = !narrow();
   useEffect(() => { setCat('all'); setN(1); setSel(focus && all.some(r => r.id === focus) ? focus : pc ? (all.find(can) ?? all.find(ok) ?? all[0])?.id ?? null : null); }, [kind]);
   const r = all.find(x => x.id === sel), it = r && getItem(r.out.id), learned = !!r && ok(r), max = r ? Math.max(1, near.blind && !near.ok(r.in) ? 99 : maxOf(near, r.in)) : 1, k = Math.min(n, max), enough = !!r && near.ok(r.in, k), at = kind === 'hand' || !!station, sp = (station?.data as StData | undefined)?.speed || 1, full = ((station?.data as StData | undefined)?.queue?.length ?? 0) >= 8;
   const make = () => { app.send({ c: 'craft', recipe: r!.id, n: k, station: station?.id }); app.audio.ui('ok'); };
   return <><div class="main">
     <div class="tools">{cats.length > 1 && <><Chip on={cat === 'all'} onClick={() => setCat('all')}>全部</Chip>{cats.map(c => <Chip key={c} on={cat === c} onClick={() => setCat(c)}>{RCAT[c]}</Chip>)}</>}<span class="sp" /><Chip on={ready} onClick={() => setReady(!ready)}>只看可制</Chip><input class="input find" placeholder="寻找配方" value={q} onInput={e => setQ((e.target as HTMLInputElement).value)} onKeyDown={e => e.stopPropagation()} /></div>
-    <div class="recs scroll">{list.map(x => { const o = getItem(x.out.id), lk = !ok(x), m = lk ? 0 : maxOf(near, x.in); return <button key={x.id} class={cx('rec', sel === x.id && 'act', lk && 'lock', !lk && m > 0 && 'can')} onClick={() => { setSel(x.id); setN(1); }} onDblClick={() => { if (!lk && m > 0 && at) { app.send({ c: 'craft', recipe: x.id, n: 1, station: station?.id }); app.audio.ui('ok'); } }}><ItemIcon id={x.out.id} size={40} /><span class="nm"><b style={{ color: rColor(o?.rarity) }}>{o?.name}{x.out.n > 1 && <i>×{x.out.n}</i>}</b><em>{lk ? <><Ico id="lock" size={13} />{getTech(x.tech!)?.name}</> : m > 0 ? `可制 ${m >= 99 ? '99+' : m}` : '材料不足'}</em></span></button>; })}
+    <div class="recs scroll">{list.map(x => { const o = getItem(x.out.id), lk = !ok(x), m = lk ? 0 : maxOf(near, x.in); return <button key={x.id} class={cx('rec', sel === x.id && 'act', lk && 'lock', !lk && m > 0 && 'can')} onClick={() => { setSel(x.id); setN(1); }} onDblClick={() => { if (!lk && m > 0 && at) { app.send({ c: 'craft', recipe: x.id, n: 1, station: station?.id }); app.audio.ui('ok'); } }}><ItemIcon id={x.out.id} size={40} /><span class="nm"><b style={{ color: rColor(o?.rarity) }}>{o?.name}{x.out.n > 1 && <i>×{x.out.n}</i>}</b><em>{lk ? <><Ico id="lock" size={13} />{getTech(x.tech!)?.name}</> : m > 0 ? `可制 ${m >= 99 ? '99+' : m}` : '材料不足'}{!lk && twin(x) && ` · 用${getItem(x.in[0].id)?.name}`}</em></span></button>; })}
       {!list.length && <Empty icon="craft" title={ready ? '眼下没有能做的' : '没有找到配方'}>{ready ? '去采些木石草药，或关掉「只看可制」瞧瞧还缺什么。' : '换个名字试试。'}</Empty>}</div>
   </div>
   <Side open={!!r} onClose={() => setSel(null)}>{r && it ? <>
     <Head id={r.out.id} sub={<>{RCAT[r.cat]} · 每份 {r.out.n} 件</>} /><p class="desc">{it.desc}</p><Facts d={it} />
     <h4 class="sub">材料</h4><Mats list={r.in} near={near} k={k} /><BoxNote near={near} />
     {learned ? <><Amount v={k} set={setN} max={max} /><div class="acts"><Btn kind="pri" class="wide" disabled={!at || full || (!enough && !near.blind)} onClick={make}>{!at ? `需靠近「${STATION[kind]?.name}」` : full ? '炉上已排满' : enough || near.blind ? `制作 ${r.out.n * k} 件` : '材料不足'}</Btn></div>
-      <p class="hint">{kind === 'hand' ? '手工制作即刻完成。' : `约需 ${mmss(r.time * k / sp)}，可离开去做别的事。`}{!touch.value && at && ' 双击配方可直接做一份。'}</p></>
+      <p class="hint">{kind === 'hand' ? '手工制作即刻完成。' : `约需 ${dur(r.time * k / sp)}，可离开去做别的事。`}{!touch.value && at && ' 双击配方可直接做一份。'}</p></>
       : <div class="need"><Ico id="lock" size={18} /><span>需先参悟「{getTech(r.tech!)?.name}」</span><Btn sm onClick={() => app.ui.open('tech', { focus: r.tech })}>前往参悟</Btn></div>}
   </> : <Empty icon="craft" title="选一张配方">查看用料与成品。</Empty>}</Side></>;
 }

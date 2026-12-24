@@ -4,9 +4,9 @@ import { clamp, lerp, smooth } from '../../../shared/math';
 import type { WorldTheme } from '../../../shared/types';
 import type { Art } from './art';
 import { BI, BIOMES, type Field } from './field';
-import { CLOUD_GLSL, NOISE_GLSL, type Uni, col, enc, hook, sampleNoise } from './shared';
+import { CLOUD_GLSL, NOISE_GLSL, type Uni, col, enc, hook, sampleNoise, retire } from './shared';
 
-const CS = 64, V = CS + 1, LODS = [1, 2, 4, 8], DIST = { low: [40, 96, 170], mid: [72, 140, 230], high: [110, 200, 320] };
+const CS = 64, V = CS + 1, LODS = [1, 2, 4, 8], DIST = { low: [14, 60, 130], mid: [44, 110, 210], high: [110, 200, 320] };
 type RGB = [number, number, number];
 const rgb = (s: string): RGB => { const c = col(s); return [c.r, c.g, c.b]; };
 
@@ -106,6 +106,8 @@ export class Ground {
     for (const s of LODS) this.idx.push(this.lodIndex(s)); const m = Math.ceil((f.n - 1) / CS); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) this.todo.push([i, j]);
   }
   get pending() { return this.todo.length; }
+  /** 最近的未建分块离 (x,z) 多远 */
+  gap(x: number, z: number) { let m = Infinity; for (const [i, j] of this.todo) m = Math.min(m, Math.hypot(i * CS + CS / 2 - this.f.half - x, j * CS + CS / 2 - this.f.half - z)); return m; }
   /** 由近及远构建；budget 毫秒，near 内的分块必定完成 */
   build(fx: number, fz: number, budget: number, near = 0) {
     if (!this.todo.length) return; const H = this.f.half, d = (c: [number, number]) => Math.hypot(c[0] * CS + CS / 2 - H - fx, c[1] * CS + CS / 2 - H - fz), t0 = performance.now(); this.todo.sort((a, b) => d(b) - d(a));
@@ -170,5 +172,5 @@ export class Ground {
   update(x: number, z: number, q: 'low' | 'mid' | 'high') {
     const D = DIST[q]; for (const c of this.chunks) { if (c.lod < 0) continue; const dx = Math.max(0, Math.abs(c.x - x) - CS / 2), dz = Math.max(0, Math.abs(c.z - z) - CS / 2), d = Math.hypot(dx, dz); let l = 0; while (l < 3 && d > D[l] * (c.lod > l ? 0.94 : 1)) l++; if (l !== c.lod) { c.lod = l; c.m.geometry.setIndex(this.idx[l]); } }
   }
-  dispose() { for (const c of this.chunks) c.m.geometry.dispose(); this.mat.dispose(); this.group.removeFromParent(); this.chunks = []; }
+  dispose() { for (const c of this.chunks) c.m.geometry.dispose(); retire(this.mat); this.group.removeFromParent(); this.chunks = []; }
 }

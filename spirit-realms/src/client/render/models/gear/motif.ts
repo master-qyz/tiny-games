@@ -1,14 +1,22 @@
 /** 灵兽特征移植：耳/角/尾/鬃/背饰/纹样/眼睛。每个部件从原点沿 +y 生长、正面朝 +z，由调用者摆放 */
+import { Color, Vector3 } from 'three';
 import type { SpeciesDef } from '../../../../shared/types';
+import { hueMatrix } from '../beast/material';
+import { shinyOf } from '../beast/variant';
 import { mustSpecies } from '../../../../shared/data';
 import { TAU } from '../../../../shared/math';
 import { box, blade, cone, crystalG, cyl, detail, dome, disc, ext, featherG, flameG, gearG, gx, hsl, hslHex, ico, leafG, lum, mix, oct, ringPts, rockG, sheet, slab, sph, tor, tube, type MoteKind, type Rig, type V3 } from './mesh';
 
 export interface Pal { id: string; sp: SpeciesDef; plan: string; main: string; belly: string; accent: string; glow: string; eye: string; dark: string; deep: string; pale: string; metal: string; trim: string; wood: string; f: Record<string, string>; seed: number }
-/** 异色：主色相偏移、辉光转金/紫，与灵兽本体同一规则(见 shinyColors) */
-export const shinyColors = (c: SpeciesDef['body']['colors'], id: string): SpeciesDef['body']['colors'] => { const s = [...id].reduce((a, x) => a + x.charCodeAt(0), 0), d = 0.28 + (s % 5) * 0.09; return { main: hsl(c.main, d, 0.12, 0.04), belly: hsl(c.belly, d * 0.4, 0.05, 0.02), accent: hsl(c.accent, d + 0.12, 0.15, 0.03), glow: '#ffe9a0', eye: hsl(c.eye, d, 0.1, 0) }; };
+/** 异色：与灵兽本体同一套色相矩阵与补色(beast/variant 的 shinyOf)，眼色不变 */
+export const shinyColors = (d: SpeciesDef): SpeciesDef['body']['colors'] => {
+  const s = shinyOf(d), M = hueMatrix(s.hue, s.sat), t = new Color(s.tint), V = new Vector3(), out = { ...d.body.colors };
+  for (const k of ['main', 'belly', 'accent', 'glow'] as const) { const c = new Color(d.body.colors[k]); V.set(c.r, c.g, c.b).applyMatrix3(M); const r = clamp01(V.x), g = clamp01(V.y), b = clamp01(V.z), mx = Math.max(r, g, b), mn = Math.min(r, g, b), q = Math.min(1, Math.max(0, ((mx - mn) / (mx + 0.02) - 0.12) / 0.5)), w = s.k * (1 - q * q * (3 - 2 * q)), l = mx * 0.96 + 0.02; c.setRGB(r + (t.r * l - r) * w, g + (t.g * l - g) * w, b + (t.b * l - b) * w); out[k] = '#' + c.getHexString(); }
+  return out;
+};
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 export function palette(sp: string, shiny = false): Pal {
-  const s = mustSpecies(sp), c = shiny ? shinyColors(s.body.colors, sp) : s.body.colors, f: Record<string, string> = {}; for (const x of s.body.features) { const [k, v] = x.split(':'); f[k] = v ?? '1'; } if (f.back && s.body.features.filter(x => x.startsWith('back:')).length > 1) f.back2 = s.body.features.filter(x => x.startsWith('back:'))[0].split(':')[1];
+  const s = mustSpecies(sp), c = shiny ? shinyColors(s) : s.body.colors, f: Record<string, string> = {}; for (const x of s.body.features) { const [k, v] = x.split(':'); f[k] = v ?? '1'; } if (f.back && s.body.features.filter(x => x.startsWith('back:')).length > 1) f.back2 = s.body.features.filter(x => x.startsWith('back:'))[0].split(':')[1];
   const cool = lum(c.main) > 0.08 ? c.main : c.accent; return { id: sp, sp: s, plan: s.body.plan, ...c, dark: mix(c.main, '#1c1626', 0.45), deep: mix(c.main, '#120d1c', 0.72), pale: mix(c.belly, '#ffffff', 0.35), metal: mix('#cfd9e4', cool, 0.16), trim: s.family === 'mech' ? '#d8a24a' : mix('#e9c56a', c.accent, 0.14), wood: mix('#6d4a30', c.main, 0.18), f, seed: s.no };
 }
 const INK = '#1a1420', GOLD = '#e9c56a';

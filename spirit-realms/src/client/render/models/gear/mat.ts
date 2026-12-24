@@ -12,6 +12,8 @@ const ViewH = { value: 540 };
 export interface MatU { uGlow: { value: number }; uFlash: { value: THREE.Vector4 }; uTint: { value: THREE.Vector4 }; uDis: { value: number }; uEdge: { value: THREE.Color }; uFade: { value: number }; uFace: { value: THREE.Texture | null }; uFrame: { value: THREE.Vector2 }; uRim: { value: number }; uHide: { value: number } }
 export type SpiritMat = THREE.MeshLambertMaterial & { u: MatU };
 const RAMP = THREE.ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL', 'dotNL = mix( dotNL, smoothstep( 0.02, 0.5, dotNL ) * 0.82 + 0.1 * dotNL, 0.75 );\n\tvec3 irradiance = dotNL');
+/** 人物曲面小、日影贴图一格约四厘米：取影点沿法线多退一些，免得衣料与手上出现自阴影条纹 */
+const SHADOW = THREE.ShaderChunk.shadowmap_vertex.replace('directionalLightShadows[ i ].shadowNormalBias', '( directionalLightShadows[ i ].shadowNormalBias * 2.4 )');
 /** glass=半透明；face=带表情贴图 */
 export function spiritMat(o: { glass?: boolean; face?: THREE.Texture } = {}): SpiritMat {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: !!o.glass, depthWrite: !o.glass }) as SpiritMat;
@@ -20,6 +22,7 @@ export function spiritMat(o: { glass?: boolean; face?: THREE.Texture } = {}): Sp
     Object.assign(s.uniforms, u, { uT: T });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec3 aFx; varying float vGlow; varying vec3 vOb; uniform float uT;${o.face ? 'attribute vec2 aFuv; varying vec2 vFuv;' : ''}`)
+      .replace('#include <shadowmap_vertex>', SHADOW)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vGlow = aFx.x; vOb = position;${o.face ? ' vFuv = aFuv;' : ''}
 if ( aFx.y != 0. ) { float w = aFx.z * 6.28; float sp = aFx.y < 0. ? 11. : 2.6; float am = abs( aFx.y );

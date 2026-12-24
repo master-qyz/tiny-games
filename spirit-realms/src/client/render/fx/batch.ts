@@ -1,6 +1,7 @@
 /** 立即模式实例批次：每帧由各效果重新写入，无需管理实例生命周期。Shapes=实体造型 Shells=半透明体积 Slashes=刀光弧。 */
 import * as THREE from 'three';
-import { FRAG, OUT, VERT, fxMat, PAL_N, type Col } from './gl';
+import { FRAG, LAYER, ORDER, OUT, VERT, fxMat, PAL_N, type Col } from './gl';
+import { G } from './clarity';
 import { shapeGeo, type XShape } from './shapes';
 
 /** 当前朝向基（右/上/前），由 aim* 设置后供后续 draw 使用 */
@@ -41,15 +42,15 @@ const INST = `attribute vec4 i0,i1,i2,i3,i4;vec3 wp(vec3 p){vec4 q=vec4(p,1.);re
 
 /** 实体造型：调色板着色 + 半兰伯特 + 菲涅尔描边（敌方红边） */
 export class Shapes {
-  private map = new Map<XShape, Batch>(); private mat = fxMat(`${VERT}${INST}
+  private map = new Map<XShape, Batch>(); private order = ORDER(14); private pre = LAYER.foe ? 'fx-foe-' : 'fx-'; private mat = fxMat(`${VERT}${INST}
 attribute vec4 aC;attribute float aW;varying vec3 vN,vC;varying vec4 vI,vJ;varying vec3 vV;uniform vec3 uPal[${PAL_N * 3}];
 void main(){vec3 p=position;p.y+=sin(uTime*15.+i3.w*7.)*aW*.55;vec3 w=wp(p);vec4 mv=viewMatrix*vec4(w,1.);vN=wn(normal);vV=cameraPosition-w;vFog=-mv.z;int c=int(i3.x+.5)*3;float m=aC.w;vC=m<.5?uPal[c]:m<1.5?uPal[c+1]:m<2.5?uPal[c+2]:m<3.5?mix(uPal[c+1],vec3(1.),.75):aC.rgb;vI=i3;vI.z=m>2.5&&m<3.5?1.:m>4.5?.95:i3.z;vJ=vec4(i4.xyz,float(c));gl_Position=projectionMatrix*mv;}`,
   `${FRAG}varying vec3 vN,vC,vV;varying vec4 vI,vJ;
 void main(){vec3 n=normalize(vN),v=normalize(vV);if(dot(n,v)<0.)n=-n;float l=.6+.55*max(0.,dot(n,uSun))+.16*n.y;vec3 lit=vC*l*mix(.55,1.,uDay);float gl=vI.z;vec3 c=mix(lit,vC*(.86+.2*l),gl);float fr=pow(1.-abs(dot(n,v)),2.6);vec3 so=uPal[int(vJ.w+.5)+1];c=mix(c,so,sat(fr*(.35+.45*gl)));c=mix(c,vec3(1.,.12,.06),vJ.x*sat(fr*1.5));c=mix(c,vec3(1.),vJ.z);float a=vI.y,add=vJ.y;if(add>0.)a*=mix(1.,.35+fr*1.2,add);a=sat(a);if(a<.01)discard;${OUT}}`, { depthWrite: true });
   constructor(private root: THREE.Object3D) {}
-  private get(s: XShape) { let b = this.map.get(s); if (!b) { b = new Batch(shapeGeo(s), this.mat, 16, 14, 400); b.mesh.name = 'fx-' + s; this.map.set(s, b); this.root.add(b.mesh); } return b; }
+  private get(s: XShape) { let b = this.map.get(s); if (!b) { b = new Batch(shapeGeo(s), this.mat, 16, this.order, 400); b.mesh.name = this.pre + s; this.map.set(s, b); this.root.add(b.mesh); } return b; }
   /** 用当前基绘制。glow 自发光 ghost>0 为半透明灵体(加色) foe 敌方红边 white 泛白 */
-  draw(s: XShape, x: number, y: number, z: number, k: number, c: Col, a = 1, glow = 0.4, foe = 0, ghost = 0, white = 0, seed = 0, sy = k, sz = k) { if (a <= 0.01 || k <= 0) return; this.get(s).push(x, y, z, k, sy, sz, c.i, a, glow, seed, foe, ghost, white, 0); }
+  draw(s: XShape, x: number, y: number, z: number, k: number, c: Col, a = 1, glow = 0.4, foe = 0, ghost = 0, white = 0, seed = 0, sy = k, sz = k) { a *= G.cx.a; if (a <= 0.01 || k <= 0) return; this.get(s).push(x, y, z, k, sy, sz, c.i, a, glow, seed, foe, ghost, white, 0); }
   flush() { for (const b of this.map.values()) b.flush(); }
   clear() { for (const b of this.map.values()) { b.n = 0; b.flush(); } }
   dispose() { for (const b of this.map.values()) { b.dispose(); this.root.remove(b.mesh); } this.map.clear(); this.mat.dispose(); }
@@ -86,9 +87,9 @@ void main(){vec3 n=normalize(vN),v=normalize(vV);float nv=abs(dot(n,v)),fr=1.-nv
  if(foe>.5){float e=pow(fr,3.);c=mix(c,vec3(1.,.12,.06),e*.75);a=max(a,e*.5*vI.y);}
  a=sat(a)*vI.y;if(a<.004)discard;${OUT}}`);
     const s = new THREE.SphereGeometry(1, 28, 16), d = new THREE.SphereGeometry(1, 28, 9, 0, Math.PI * 2, 0, Math.PI / 2), c = new THREE.CylinderGeometry(1, 1, 1, 32, 8, true).translate(0, 0.5, 0), q = new THREE.PlaneGeometry(2, 2); this.bases = [s, d, c, q];
-    this.map = { sph: new Batch(s, this.mat, 16, 26, 200), dome: new Batch(d, this.mat, 8, 26, 100), cyl: new Batch(c, this.mat, 16, 26, 200), quad: new Batch(q, this.mat, 8, 27, 100) }; for (const k in this.map) { const b = this.map[k as SG]; b.mesh.name = 'fx-shell-' + k; root.add(b.mesh); }
+    this.map = { sph: new Batch(s, this.mat, 16, ORDER(26), 200), dome: new Batch(d, this.mat, 8, ORDER(26), 100), cyl: new Batch(c, this.mat, 16, ORDER(26), 200), quad: new Batch(q, this.mat, 8, ORDER(27), 100) }; for (const k in this.map) { const b = this.map[k as SG]; b.mesh.name = (LAYER.foe ? 'fx-foe-shell-' : 'fx-shell-') + k; root.add(b.mesh); }
   }
-  draw(g: SG, style: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, c: Col, a: number, k = 0, seed = 0, foe = 0, p1 = 0, p2 = 0) { if (a > 0.01) this.map[g].push(x, y, z, sx, sy, sz, c.i, a, style, k, seed, foe, p1, p2); }
+  draw(g: SG, style: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, c: Col, a: number, k = 0, seed = 0, foe = 0, p1 = 0, p2 = 0) { a *= G.cx.a; if (a > 0.01) this.map[g].push(x, y, z, sx, sy, sz, c.i, a, style, k, seed, foe, p1, p2); }
   flush() { for (const k in this.map) this.map[k as SG].flush(); }
   clear() { for (const k in this.map) { this.map[k as SG].n = 0; this.map[k as SG].flush(); } }
   dispose() { for (const k in this.map) { const b = this.map[k as SG]; b.mesh.removeFromParent(); b.dispose(); } for (const b of this.bases) b.dispose(); this.mat.dispose(); }
@@ -119,10 +120,10 @@ void main(){int ci=int(vI.x+.5)*3;vec3 C1=uPal[ci],C2=uPal[ci+1],C3=uPal[ci+2];f
  else{float w=smoothstep(.5,.9,n.g);c=mix(C1,C2,w+body*.3);a=body*(.45+w*.6);add=.75;}
  c=mix(c,st==7?C2:vec3(1.),core*.92);a=a+core*.85;add=mix(add,.55,core);if(foe>.5){float e=smoothstep(.72,.98,d);c=mix(c,vec3(1.,.14,.08),e*.8);a+=e*.2;}
  a*=al*smoothstep(0.,.05,u)*(1.-smoothstep(.7,1.,k));a=sat(a)*vI.y;if(a<.004)discard;${OUT}}`);
-    this.b = new Batch(g, this.mat, 16, 28, 160); this.b.mesh.name = 'fx-slash'; root.add(this.b.mesh);
+    this.b = new Batch(g, this.mat, 16, ORDER(28), 160); this.b.mesh.name = LAYER.foe ? 'fx-foe-slash' : 'fx-slash'; root.add(this.b.mesh);
   }
   /** 用当前基绘制：弧心在原点、弧面为(右,前)平面。R 半径 inner 内径比 ang 弧角 k 进度；dir=-1 反向挥 */
-  draw(x: number, y: number, z: number, R: number, inner: number, ang: number, c: Col, style: number, a: number, k: number, seed: number, foe = 0, dir = 1) { this.b.push(x, y, z, R * dir, R, R, c.i, a, ang, k, style, foe, inner, seed); }
+  draw(x: number, y: number, z: number, R: number, inner: number, ang: number, c: Col, style: number, a: number, k: number, seed: number, foe = 0, dir = 1) { this.b.push(x, y, z, R * dir, R, R, c.i, a * G.cx.a, ang, k, style, foe, inner, seed); }
   flush() { this.b.flush(); } clear() { this.b.n = 0; this.b.flush(); }
   dispose() { this.b.mesh.removeFromParent(); this.b.dispose(); this.base.dispose(); this.mat.dispose(); }
 }

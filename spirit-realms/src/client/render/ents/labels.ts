@@ -62,11 +62,11 @@ export class Labels {
         case 'npc': if (d < 22) q = 4 - d * 0.12; break;
         case 'node': if (hot && e.hpr > 0 && e.hpr < 0.999 && d < 18) { q = 3 - d * 0.1; bar = true; } break;
         case 'bld': if (hot && e.hpr > 0 && e.hpr < 0.999 && d < 24) { q = 2 - d * 0.1; bar = true; } break;
-        case 'drop': if (d < 9 && (getItem(v.item ?? '')?.rarity ?? 1) >= 2) q = 0.8 - d * 0.1 + (getItem(v.item!)!.rarity) * 0.2; break;
+        case 'drop': { const rr = getItem(v.item ?? '')?.rarity ?? 1; if (d < 9 && rr >= 2 && (rr >= 4 || !(this.hot.size || d > 5))) q = 0.8 - d * 0.1 + rr * 0.2; break; } // 走近自动拾取且 HUD 有拾取列表：战斗中只标稀有掉落
       }
       if (tag) q += 30; if (q > -1 && (tag || seen(e))) W.push({ e, s: q, bar, tag });
     }
-    W.sort((a, b) => b.s - a.s); if (W.length > MAX_LABELS) W.length = MAX_LABELS; const keep = new Set(W.map(q => q.e.id)); for (const [id, t] of this.by) if (!keep.has(id)) { t.off(); this.by.delete(id); }
+    W.sort((a, b) => b.s - a.s); for (let i = 0; i < W.length; i++) { const it = W[i].e.v.k === 'drop' ? W[i].e.v.item : ''; if (it && W.findIndex(q => q.e.v.k === 'drop' && q.e.v.item === it) < i) W.splice(i--, 1); } if (W.length > MAX_LABELS) W.length = MAX_LABELS; const keep = new Set(W.map(q => q.e.id)); for (const [id, t] of this.by) if (!keep.has(id)) { t.off(); this.by.delete(id); }
     for (const q of W) { let t = this.by.get(q.e.id); if (!t) { t = this.pool.find(x => !x.id); if (!t) break; t.id = q.e.id; t.vis = 0; this.by.set(q.e.id, t); } t.rank = q.s; this.fill(t, q, thr); this.sight(t, q); } this.declutter();
   }
   private lay: Tag[] = [];

@@ -8,7 +8,7 @@ import { BeastPic, cx, ItemIcon, rColor } from '../kit';
 import { Ico, Key } from '../icons';
 import { beat, chatOpen, compact, discoveries, loots, portrait, route, toasts, touch, type Discover } from '../local';
 
-export function Toasts() { return <div class={cx('toasts', compact.value && 'c', portrait.value && 't')} role="status">{toasts.value.map(t => <div key={t.id} class={cx('toast', t.kind)}><span>{t.text}{t.n > 1 && <b> ×{t.n}</b>}</span></div>)}</div>; }
+export function Toasts() { const d = discoveries.value[0]; return <div class={cx('toasts', compact.value && 'c', portrait.value && 't', d && d.kind !== 'species' && 'b')} role="status">{toasts.value.map(t => <div key={t.id} class={cx('toast', t.kind)}><span>{t.text}{t.n > 1 && <b> ×{t.n}</b>}</span></div>)}</div>; }
 export function Loots() { return <div class="loots">{loots.value.map(l => { const d = getItem(l.id); return <div key={l.key} class="loot"><ItemIcon id={l.id} size={24} /><span style={{ color: rColor(l.q && l.q > 1 ? l.q : d?.rarity) }}>{d?.name ?? l.id}</span><b key={l.n}>+{l.n}</b></div>; })}</div>; }
 
 // ───── 新发现 ─────
@@ -23,10 +23,11 @@ function Banner({ d }: { d: Discover }) {
     <p>{d.kind === 'world' ? getWorld(d.id)?.title ?? d.desc : d.desc}</p>
   </div></div>;
 }
-export function Discoveries({ app }: { app: App }) {
-  const q = discoveries.value, d = q[0], key = d ? d.kind + d.id : '';
-  useEffect(() => { if (!d) return; app.audio.ui('discover'); const base = d.kind === 'world' ? 5200 : d.kind === 'species' ? 3000 : 4400; const t = setTimeout(() => { discoveries.value = discoveries.value.slice(1); }, q.length > 3 ? base * 0.55 : base); return () => clearTimeout(t); }, [key]);
-  return d && !(route.value && d.kind === 'species') ? <Banner key={key} d={d} /> : null;
+/** species：true 只显示图鉴新录（宽屏放在左栏内，随指引卡依次往下排），false 只显示大横幅，缺省都显示 */
+export function Discoveries({ app, species }: { app: App; species?: boolean }) {
+  const q = discoveries.value, d = q[0], key = d ? d.kind + d.id : '', mine = !!d && (species === undefined || species === (d.kind === 'species'));
+  useEffect(() => { if (!d || !mine) return; app.audio.ui('discover'); const base = d.kind === 'world' ? 4600 : d.kind === 'species' ? 3000 : 4400; const t = setTimeout(() => { discoveries.value = discoveries.value.slice(1); }, q.length > 3 ? base * 0.55 : base); return () => clearTimeout(t); }, [key, mine]);
+  return mine && !(route.value && d.kind === 'species') ? <Banner key={key} d={d} /> : null;
 }
 
 // ───── 聊天 ─────

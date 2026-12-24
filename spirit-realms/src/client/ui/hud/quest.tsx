@@ -1,13 +1,15 @@
 /** 右侧任务追踪与左侧教学引导 */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
 import type { App } from '../../app';
-import { getQuest, getNpc } from '../../../shared/data';
+import { getItem, getQuest, getNpc } from '../../../shared/data';
 import { getLocal, setLocal } from '../../net/saves';
-import { cx } from '../kit';
+import { cx, ItemIcon } from '../kit';
 import { Ico, Key, Keyed } from '../icons';
-import { beat, compact, route, savePrefs, touch, ui } from '../local';
+import { beat, compact, discoveries, route, savePrefs, touch, ui } from '../local';
 import { bearing } from './minimap';
 import { bossNow } from './top';
+import { guideOf } from './guide';
 import { goalNeed, questTargets, trackedQuest } from './mapdata';
 
 const CH = { main: '主线', side: '支线', world: '门径' } as const;
@@ -22,12 +24,15 @@ export function Tracker({ app }: { app: App }) {
 // ───── 教学 ─────
 /** 初始身法练习：做到即打勾 */
 const BASIC = [['WASD', '移动', '左侧摇杆'], ['鼠标', '转动镜头', '拖动画面'], ['空格', '跳跃', '跳跃键'], ['Shift', '点按闪避，按住疾跑', '闪避键']] as const;
+/** 当前环境锁不住鼠标（嵌在别的网页里时常见）：改为按住右键拖动转镜头 */
+const dragLook = signal(false); document.addEventListener('pointerlockerror', () => { dragLook.value = true; });
 function Basics({ app }: { app: App }) {
-  const [ok, set] = useState([false, false, false, false]), from = useRef({ x: app.store.me.x, z: app.store.me.z, yaw: app.ctl.yaw }), done = (i: number) => set(o => o[i] ? o : o.map((v, j) => v || j === i)); beat.value;
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.code === 'Space') done(2); if (e.key === 'Shift') done(3); }, p = (e: PointerEvent) => { const t = e.target as HTMLElement; if (t.closest?.('.jump')) done(2); if (t.closest?.('.dodge')) done(3); }; addEventListener('keydown', k, true); addEventListener('pointerdown', p, true); return () => { removeEventListener('keydown', k, true); removeEventListener('pointerdown', p, true); }; }, []);
+  const [ok, set] = useState([false, false, false, false]), from = useRef({ x: app.store.me.x, z: app.store.me.z, yaw: app.ctl.yaw, at: performance.now() }), done = (i: number) => set(o => o[i] ? o : o.map((v, j) => v || j === i)), locked = app.ctl.hud.locked.value, drag = dragLook.value; beat.value;
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.code === 'Space') done(2); if (e.key === 'Shift') done(3); }, p = (e: PointerEvent) => { const t = e.target as HTMLElement; if (t.closest?.('.jump')) done(2); if (t.closest?.('.dodge')) done(3); if (t.id === 'gl' && !touch.value) setTimeout(() => { if (!document.pointerLockElement && !app.ctl.hud.locked.value) dragLook.value = true; }, 900); }; addEventListener('keydown', k, true); addEventListener('pointerdown', p, true); return () => { removeEventListener('keydown', k, true); removeEventListener('pointerdown', p, true); }; }, []);
   useEffect(() => { const f = from.current; if (Math.hypot(app.store.me.x - f.x, app.store.me.z - f.z) > 3) done(0); if (Math.abs(app.ctl.yaw - f.yaw) > 0.5) done(1); });
-  const all = ok.every(Boolean); useEffect(() => { if (!all) return; const t = setTimeout(() => app.send({ c: 'tutorial', step: 1 }), 900); return () => clearTimeout(t); }, [all]);
-  return <div class="coach basics"><h4>舒展筋骨</h4>{BASIC.map(([k, t, m], i) => <div key={k} class={cx('b', ok[i] && 'ok')}>{touch.value ? <b>{m}</b> : <Key k={k} sm />}<span>{t}</span></div>)}</div>;
+  // 会走会看便放行：跳跃与闪避没试也不拦着，动手采集了更不必再练
+  const all = ok.every(Boolean) || (ok[0] && ok[1] && performance.now() - from.current.at > 25000) || app.store.quests.value.active.some(q => q.id === 'm01' && q.prog.some(n => n > 2)); useEffect(() => { if (!all) return; const t = setTimeout(() => app.send({ c: 'tutorial', step: 1 }), 900); return () => clearTimeout(t); }, [all]);
+  return <div class="coach basics"><h4>舒展筋骨</h4>{!touch.value && !locked && !drag && !ok[1] && <p>先在画面上点一下，鼠标便归你掌镜；按 <Key k="Esc" sm /> 可放开。</p>}{BASIC.map(([k, t, m], i) => <div key={k} class={cx('b', ok[i] && 'ok')}>{touch.value ? <b>{m}</b> : <Key k={i === 1 && drag ? '右键' : k} sm />}<span>{i === 1 && drag && !touch.value ? '按住拖动，转动镜头' : t}</span></div>)}</div>;
 }
 /** 情境提示：条件首次满足时出现一次 */
 type Hint = [id: string, when: (a: App) => boolean, text: string];
@@ -47,12 +52,15 @@ function useHint(app: App): [string | null, () => void] {
   useEffect(() => { if (cur) { if (performance.now() - at.current > 14000) set(null); return; } if (b % 8) return; for (const [id, when, text] of HINTS) if (!shown.has(id) && when(app)) { shown.add(id); setLocal('hints', { l: [...shown] }); at.current = performance.now(); set(text); return; } }, [b, cur]);
   return [cur, () => set(null)];
 }
+/** 左侧指引卡：主线前段逐步说明当前这一步，其后显示任务自带的提示 */
 export function Coach({ app }: { app: App }) {
-  const s = app.store, p = s.profile.value, [hint, shut] = useHint(app), st = trackedQuest(s), q = st && getQuest(st.id), small = compact.value, [peek, setPeek] = useState(true), on = small ? peek : ui.coach.value;
-  useEffect(() => { if (!small) return; setPeek(true); const t = setTimeout(() => setPeek(false), 14000); return () => clearTimeout(t); }, [q?.id, small]);   // 小屏：新任务露面片刻后自行收起
-  if (!p || route.value) return null;
+  const s = app.store, p = s.profile.value, [hint, shut] = useHint(app), g = p && guideOf(app), step = g ? g.quest.id + g.i : '', small = compact.value, [peek, setPeek] = useState(true), on = small ? peek : ui.coach.value; beat.value;
+  useEffect(() => { if (!small) return; setPeek(true); const t = setTimeout(() => setPeek(false), 16000); return () => clearTimeout(t); }, [step, small]);   // 小屏：每到新的一步露面片刻，随后收成一枚标签
+  if (!p || route.value || (discoveries.value[0] && discoveries.value[0].kind !== 'species')) return null;   // 大横幅出现时让位
   if (hint) return <div class="coach hint"><p><Keyed text={hint} /></p><button class="on x" onClick={shut} aria-label="知道了"><Ico id="close" size={15} /></button></div>;
-  if (s.realm.value || bossNow(app)) return null; if (p.tutorial < 1 && p.lv <= 2) return <Basics app={app} />; if (!q?.tip || q.chapter !== 'main') return null; const toggle = () => { if (small) return setPeek(!on); ui.coach.value = !on; savePrefs(); };
+  if (s.realm.value || bossNow(app)) return null; if (p.tutorial < 1 && p.lv <= 2) return <Basics app={app} />; if (!g?.text) return null; const toggle = () => { if (small) return setPeek(!on); ui.coach.value = !on; savePrefs(); }, n = g.quest.goals.length;
   if (!on) return <button class="coach-tab on" onClick={toggle} aria-label="展开指引">{touch.value ? <Ico id="help" size={18} /> : <Key k="H" sm />}指引</button>;
-  return <div class="coach"><h4>{q.name}</h4><p><Keyed text={q.tip} /></p><button class="on x" onClick={toggle} aria-label="收起指引">{touch.value ? <Ico id="close" size={15} /> : <Key k="H" sm />}</button></div>;
+  return <div class="coach" key={g.text}><h4>{g.quest.name}{n > 1 && <em>{g.i + 1}/{n}</em>}</h4><p><Keyed text={g.text} /></p>
+    {g.need && <div class="need">{g.need.map(c => <span key={c.id}><ItemIcon id={c.id} size={22} />{getItem(c.id)?.name}<b>{c.have}/{c.n}</b></span>)}</div>}
+    <button class="on x" onClick={toggle} aria-label="收起指引">{touch.value ? <Ico id="close" size={15} /> : <Key k="H" sm />}</button></div>;
 }

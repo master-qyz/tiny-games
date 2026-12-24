@@ -30,6 +30,7 @@ export class App implements Ctx {
     settings.quality.subscribe(q => this.engine.setQuality(q)); addEventListener('resize', () => this.engine.resize());
     document.addEventListener('visibilitychange', () => { if (this.session?.kind === 'local') this.session.pause?.(document.hidden); if (document.hidden) this.send({ c: 'save' }); });
     addEventListener('pagehide', () => this.send({ c: 'save' })); setInterval(() => { if (this.playing) this.send({ c: 'ping', t: performance.now() }); }, 3000);
+    s.slice = true; s.loading.subscribe(v => this.engine.veil(v));   // 地形就绪后由 world.load 接手遮幕，中途退出则直接揭开
     this.loop = this.loop.bind(this); this.raf = requestAnimationFrame(this.loop);
   }
   send(c: Cmd) { this.session?.send(c); }
@@ -43,11 +44,11 @@ export class App implements Ctx {
     this.leave(); const base = server || (location.protocol.startsWith('http') ? location.origin : 'http://localhost:8787'), url = base.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws';
     const s = await openRemote(url, this.recv, why => this.leave(why)); this.begin(s, room, password);
   }
-  leave(why = '') { const had = this.playing; this.playing = false; this.session?.send({ c: 'save' }); this.session?.close(); this.session = null; if (had) { this.ents.clear(); this.fx.clear(); this.store.ents.clear(); this.store.vit.value = null; this.store.realm.value = null; this.store.info = null; this.store.world.value = null; this.onEnd?.(why); } }
+  leave(why = '') { const had = this.playing; this.playing = false; this.session?.send({ c: 'save' }); this.session?.close(); this.session = null; this.store.drop(); if (had) { this.ents.clear(); this.fx.clear(); this.store.ents.clear(); this.store.vit.value = null; this.store.realm.value = null; this.store.info = null; this.store.world.value = null; this.onEnd?.(why); } }
   private loop(t: number) {
     this.raf = requestAnimationFrame(this.loop); const dt = Math.min(0.1, (t - this.last) / 1000 || 0.016); this.last = t; this.fps += (1 / Math.max(dt, 1e-3) - this.fps) * 0.05; this.engine.time.value += dt;
     try {
-      if (this.playing && this.store.info) { this.ctl.update(dt); this.store.interpolate(dt); }
+      this.store.pump(this.engine.veiled ? 32 : Math.max(8, dt * 300)); if (this.playing && this.store.info && !this.store.loading.peek()) { this.ctl.update(dt); this.store.interpolate(dt); }
       const f = this.playing && this.store.info ? tmp.set(this.store.me.x, this.store.me.y, this.store.me.z) : this.engine.camera.position;
       this.world.update(dt, f); this.ents.update(dt); this.fx.update(dt); this.audio.update(dt, this.engine.camera.position, this.ctl.yaw); this.engine.render(dt);
     } catch (e) { if (!(this as any)._err || t - (this as any)._err > 2000) { (this as any)._err = t; console.error('[frame]', e); } }

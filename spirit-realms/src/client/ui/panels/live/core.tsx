@@ -32,6 +32,8 @@ export const useBeast = (app: App, uid?: string) => { const l = app.store.beasts
 export const inRealm = (app: App) => !!app.store.realm.value;
 export const myBag = (app: App): Stack[] => app.store.realm.value?.bag ?? app.store.bag.value;
 export const narrow = () => vw.value <= 720;
+/** 时长的说法：3 秒、11 分、29 分 25 秒、1 小时 7 分 */
+export const dur = (s: number) => { const t = Math.max(1, Math.round(s)), m = Math.floor(t / 60); return t < 60 ? `${t} 秒` : t < 3600 ? `${m} 分${t % 60 ? ` ${t % 60} 秒` : ''}` : `${Math.floor(m / 60)} 小时${m % 60 ? ` ${m % 60} 分` : ''}`; };
 
 // ───── 材料：身上 + 附近箱子 ─────
 /** 看过的箱子会记住内容；占用格数没变就继续采信 */
@@ -40,7 +42,7 @@ const boxKey = (app: App, id: number) => `${app.store.info?.key}:${app.store.inf
 export function noteChest(app: App, id: number, items: Stack[]) { seen.set(boxKey(app, id), { used: items.filter(Boolean).length, items }); seenRev.value++; }
 export interface Near { /** 身上与已知箱子合计 */ have(id: string): number; /** 其中在箱子里的数量 */ box(id: string): number; /** 附近箱子数 */ chests: number; /** 其中内容未知的 */ blind: number; ok(list: { id: string; n: number }[], k?: number): boolean }
 export function useNear(app: App): Near {
-  const bag = app.store.bag.value, rev = seenRev.value, slow = Math.floor(beat.value / 12);
+  const bag = myBag(app), rev = seenRev.value, slow = Math.floor(beat.value / 12);
   return useMemo(() => {
     const mine = new Map<string, number>(), box = new Map<string, number>(), add = (m: Map<string, number>, l: Stack[]) => { for (const s of l) if (s) m.set(s.id, (m.get(s.id) ?? 0) + s.n); }; add(mine, bag); let chests = 0, blind = 0; const me = app.store.me;
     if (!inRealm(app)) for (const e of app.store.ents.values()) { const v = e.v; if (v.k !== 'bld' || getBuilding(v.def ?? '')?.func.t !== 'chest' || Math.hypot(v.x - me.x, v.z - me.z) > NEAR) continue; const used = Number((v.data as { n?: number } | undefined)?.n ?? 0); chests++; if (!used) continue; const k = seen.get(boxKey(app, v.id)); if (k && k.used === used) add(box, k.items); else blind++; }
@@ -67,10 +69,12 @@ const usage = new Map<string, string[]>();
 export function usesOf(id: string): string[] { let l = usage.get(id); if (!l) { const n = (a: { id: string }[]) => a.some(x => x.id === id); usage.set(id, l = [...new Set([...RECIPES.filter(r => n(r.in)).map(r => getItem(r.out.id)?.name ?? ''), ...BUILDINGS.filter(b => n(b.cost)).map(b => b.name), ...TECHS.filter(t => n(t.cost)).map(t => t.name)])].filter(Boolean)); } return l; }
 export const precious = (id: string) => id.startsWith('core_') || id === 'netherpass';
 export const usable = (d?: ItemDef) => !!d?.use && d.use !== 'tool';
+/** 食物说「食用」，丹药说「服用」 */
+export const useName = (d: ItemDef) => d.use === 'eat' && d.food?.hunger ? '食用' : USE[d.use!] ?? '使用';
 export const USE: Record<string, string> = { eat: '服用', plant: '播种', throw: '投掷', seal: '刻印', fert: '施肥', learn: '研读', revive: '救起同伴', heal: '敷用', recall: '催动' };
 /** 物品详情的事实行 */
 export function Facts({ d, q }: { d: ItemDef; q?: number }) {
-  const f = d.food, l: [string, ComponentChildren][] = []; if (f) l.push(['饱食', `+${f.hunger}`]); if (f?.hp) l.push(['生命', `+${f.hp}`]); if (f?.sp) l.push(['灵力', `+${f.sp}`]);
+  const f = d.food, l: [string, ComponentChildren][] = []; if (f?.hunger) l.push(['饱食', `+${f.hunger}`]); if (f?.hp) l.push(['生命', `+${f.hp}`]); if (f?.sp) l.push(['灵力', `+${f.sp}`]);
   if (d.talisman) l.push(['结契倍率', `×${d.talisman.bonus}`]); if (d.feed) l.push(['饲喂', `${TAG_FEED[d.feed.tag] ?? ''} +${d.feed.value}`]); if (d.fert) l.push(['催长', `${Math.round(d.fert.grow * 100) / 100}`], ['品质', `+${Math.round(d.fert.quality * 100) / 100}`]); if (d.learn?.insight) l.push(['悟性', `+${d.learn.insight}`]); if (d.learn?.xp) l.push(['历练', `+${d.learn.xp}`]); if (d.tool) l.push(['器阶', `${d.tool.tier}`], ['挥动', `${d.tool.swing} 秒`]); if (d.value > 0) l.push(['售价', `${d.value} 灵玉`]);
   return <><dl class="facts">{l.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>{f?.buff && <div class="buff"><b>{f.buff.name}</b><span class="mute">{Math.round(f.buff.dur / 6) / 10} 分钟{q && q > 1 ? '（品质越高越持久）' : ''}</span><Stats s={f.buff.stats} /></div>}</>;
 }
@@ -93,7 +97,7 @@ export function Ring({ v, size = 54, w = 3, color = 'var(--jade)', children }: K
 /** 工种等级刻度 */
 export const Pips = ({ n, max = 5 }: { n: number; max?: number }) => <span class="pips" aria-label={`${n} 级`}>{Array.from({ length: Math.max(max, n) }, (_, i) => <i key={i} class={i < n ? 'on' : ''} />)}</span>;
 /** 数量选择：滑杆 + 增减 */
-export function Amount({ v, set, max, min = 1 }: { v: number; set: (n: number) => void; max: number; min?: number }) { const c = (n: number) => set(Math.max(min, Math.min(max, Math.round(n) || min))); return <div class="amount"><button onClick={() => c(v - 1)} disabled={v <= min} aria-label="减少">−</button><input type="range" min={min} max={Math.max(min, max)} value={v} disabled={max <= min} onInput={e => c(+(e.target as HTMLInputElement).value)} aria-label="数量" /><button onClick={() => c(v + 1)} disabled={v >= max} aria-label="增加">+</button><b>{v}</b></div>; }
+export function Amount({ v, set, max, min = 1 }: { v: number; set: (n: number) => void; max: number; min?: number }) { const c = (n: number) => set(Math.max(min, Math.min(max, Math.round(n) || min))); return <div class="amount"><button onClick={() => c(v - 1)} disabled={v <= min} aria-label="减少">−</button><input type="range" min={min} max={Math.max(min, max)} value={v} disabled={max <= min} style={{ '--v': `${max > min ? (v - min) / (max - min) * 100 : 0}%` } as any} onInput={e => c(+(e.target as HTMLInputElement).value)} aria-label="数量" /><button onClick={() => c(v + 1)} disabled={v >= max} aria-label="增加">+</button><b>{v}</b></div>; }
 
 // ───── 右键菜单 ─────
 export interface MenuItem { t: string; f: () => void; red?: boolean; off?: boolean; key?: string }
