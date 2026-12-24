@@ -46,5 +46,5 @@ export function Leaving({ app }: { app: App }) {
   return <div class="leaving"><b>撤离引导</b><div class="bar" style={{ height: 10 }}><i style={{ background: 'var(--jade)', transform: `scaleX(${1 - r.extracting.left / r.extracting.total})` }} /></div><span>站定勿动　{Math.ceil(r.extracting.left)} 息</span></div>;
 }
 /** 裂门集结条：界面关闭后仍可见 */
-export function LobbyBar({ app }: { app: App }) { const l = lobby.value; if (!l || route.value?.id === 'rift') return null; return <button class="lobby on" onClick={() => app.ui.open('rift', l.data)}><b>裂门集结 {l.left}</b><span>{l.members.length} 人同行　{TIER[l.tier]}阶</span></button>; }
+export function LobbyBar({ app }: { app: App }) { const l = lobby.value; if (!l || route.value?.id === 'rift') return null; return <button class="lobby on" onClick={() => app.ui.open('rift', l.data)}><b>{l.left > 0 ? `裂门集结 ${l.left}` : '裂门正在成形'}</b><span>{l.members.length} 人同行　{TIER[l.tier]}阶</span></button>; }
 export function Edges({ app }: { app: App }) { const s = app.store, v = s.vit.value, r = s.realm.value; beat.value; if (!v) return null; const k = v.hp / (v.maxHp || 1), out = r && Math.hypot(r.cx - s.me.x, r.cz - s.me.z) > r.r; return <>{k < 0.32 && v.downed === undefined && <div class="edge hurt" style={{ opacity: 0.35 + (0.32 - k) * 2 }} />}{out && <div class="edge mist" />}{v.ultLeft ? <div class="edge ulte" /> : null}</>; }

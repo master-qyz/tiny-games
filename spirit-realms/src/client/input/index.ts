@@ -32,7 +32,7 @@ class Ctl implements Controller {
   private body: Body | null = null; private touch; private build_; private arc; private cell; private offs: (() => void)[] = [];
   private keys = new Set<string>(); private open = false; private typed = false; private noLock = false; private everLocked = false; private wantLock = false; private mx = innerWidth / 2; private my = innerHeight / 2; private look = { x: 0, y: 0 };
   private lmb = false; private rmb = { on: false, moved: 0, t: 0 }; private mmb = { on: false, moved: 0 }; private shiftAt = -1; private jumpHeld = false; private touchJump = false;
-  private atkT = 0; private faceT = 0; private faceTo = 0; private useT = 0; private seq = 0; private sendT = 0; private beat = 0; private last = { x: 1e9, y: 0, z: 0, rot: 0, a: '' }; private focusT = 0; private acts: FAct[] = []; private f = { on: false, t: 0, rep: 0, done: false, id: 0 };
+  private atkT = 0; /** 按下左键的真实时刻：长按连放不能用帧间隔估，低帧率会把单击当长按 */ private pressAt = 0; private faceT = 0; private faceTo = 0; private useT = 0; private seq = 0; private sendT = 0; private beat = 0; private last = { x: 1e9, y: 0, z: 0, rot: 0, a: '' }; private focusT = 0; private acts: FAct[] = []; private f = { on: false, t: 0, rep: 0, done: false, id: 0 };
   private thr: { item: ItemDef; slot: number; key: string } | null = null; private tired = false; private syncT = 0; private stepT = 0; private hintT = 0; private intent: Intent = { mx: 0, mz: 0, run: false, jumpHeld: false, mul: 1, feather: false, breath: true };
   constructor(private c: Ctx, private el: HTMLCanvasElement) {
     this.rig = new CameraRig(c.engine.camera); this.aimer = new Aimer(c); this.build_ = new Builder(c); this.arc = new Arc(c); this.cell = new CellCursor(c);
@@ -131,11 +131,11 @@ class Ctl implements Controller {
   private throwNow() { const t = this.thr; this.cancelThrow(); if (!t || !this.able) return; const slot = this.slotOf(t.item.id); if (slot < 0) return; const a = this.aim(); if (this.aimer.target && !capturable(this.aimer.target)) a.target = undefined; this.turnTo(a, 0.5); this.c.send({ c: 'useItem', slot, aim: a }); }
   /** 左键按下/松开 */
   private primary(d: boolean) {
-    if (!d) { if (this.thr?.key === 'L') this.throwNow(); return; } this.atkT = 0; this.useT = 0; if (this.build_.active) { if (this.build_.commit(false)) this.c.audio.ui('click'); this.atkT = 0.28; return; }
+    if (!d) { if (this.thr?.key === 'L') this.throwNow(); return; } this.atkT = 0; this.useT = 0; if (this.build_.active) { if (this.build_.commit(false)) this.c.audio.ui('click'); this.pressAt = performance.now(); this.atkT = 0; return; }
     const it = this.able ? this.held() : null; if (it?.use === 'throw') this.thr = { item: it, slot: this.slotOf(it.id), key: 'L' };
   }
   private hold(dt: number) {
-    this.atkT -= dt; this.useT -= dt; if (!this.lmb) return; if (this.build_.active) { if (this.atkT <= 0) { this.atkT = 0.12; this.build_.commit(true); } return; } if (this.thr || !this.able || this.atkT > 0) return; const it = this.held();
+    this.atkT -= dt; this.useT -= dt; if (!this.lmb) return; if (this.build_.active) { const dm = this.build_.demolish; if (this.atkT <= 0 && performance.now() - this.pressAt > (dm ? 550 : 280)) { this.atkT = dm ? 0.22 : 0.12; this.build_.commit(true); } return; } if (this.thr || !this.able || this.atkT > 0) return; const it = this.held();
     if (it?.tool) { this.atkT = 0.1; const a = this.aim(); a.rot = this.toolRot(); this.faceTo = a.rot; this.faceT = 0.3; if (this.useT <= 0) { this.useT = it.tool.swing; this.c.send({ c: 'tool', item: it.id, aim: a }); } return; }
     if (it) { if (this.useT > 0) return; const rep = it.use === 'plant' || it.use === 'fert'; this.useT = rep ? 0.27 : 1e9; const a = this.aim(); if (it.use === 'plant' || it.use === 'fert') this.turnTo(a, 0.4); this.c.send({ c: 'useItem', slot: this.slotOf(it.id), aim: a }); return; }
     this.atkT = 0.1; const a = this.aim(); this.turnTo(a); this.c.send({ c: 'attack', aim: a });

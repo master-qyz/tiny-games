@@ -17,7 +17,7 @@ const GRID_FS = `varying vec3 w; uniform vec3 c; uniform vec3 at; void main(){ v
 }`;
 export class Builder {
   def: BuildingDef | null = null; demolish = false; rot = 0; lift = 0; ok = false; why?: string; at: Placement | null = null; /** 拆除模式指向的建筑 */ hot = 0;
-  private g = new THREE.Group(); private ghost: Ghost | null = null; private box: THREE.LineSegments; private fill: THREE.Mesh; private grid: THREE.Mesh; private env: BuildEnv | null = null; private envT = 0; private lastKey = ''; private from = { x: 0, y: 0, z: 0 }; private sm = new THREE.Vector3(); private fresh = true;
+  private g = new THREE.Group(); private ghost: Ghost | null = null; private box: THREE.LineSegments; private fill: THREE.Mesh; private grid: THREE.Mesh; private env: BuildEnv | null = null; private envT = 0; private lastKey = ''; /** 本次长按只连拆同一种建筑，免得误伤旁边的箱子 */ private lastDef = ''; private from = { x: 0, y: 0, z: 0 }; private sm = new THREE.Vector3(); private fresh = true;
   constructor(private c: Ctx) {
     const b = new THREE.BoxGeometry(1, 1, 1); this.box = new THREE.LineSegments(new THREE.EdgesGeometry(b), new THREE.LineBasicMaterial({ transparent: true, opacity: 0.95, toneMapped: false, fog: false })); this.fill = new THREE.Mesh(b, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false, fog: false }));
     const p = new THREE.PlaneGeometry(16, 16); p.rotateX(-Math.PI / 2); this.grid = new THREE.Mesh(p, new THREE.ShaderMaterial({ vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4( position, 1. ); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: GRID_FS, uniforms: { c: { value: GOOD.clone() }, at: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
@@ -61,7 +61,7 @@ export class Builder {
   }
   /** 执行放置/拆除；连放时同一格不重复发送 */
   commit(held: boolean): boolean {
-    if (this.demolish) { if (!this.hot || !this.ok) return false; const k = 'd' + this.hot; if (held && k === this.lastKey) return false; this.lastKey = k; this.c.send({ c: 'demolish', id: this.hot }); return true; }
+    if (this.demolish) { if (!this.hot || !this.ok) return false; const k = 'd' + this.hot, def = this.c.store.ents.get(this.hot)?.v.def ?? ''; if (held && (k === this.lastKey || def !== this.lastDef)) return false; this.lastKey = k; this.lastDef = def; this.c.send({ c: 'demolish', id: this.hot }); return true; }
     const p = this.at, d = this.def; if (!p || !d) return false; const k = `${p.x},${p.y.toFixed(1)},${p.z},${p.rot}`; if (held && (k === this.lastKey || !this.ok)) return false; if (!this.ok) { if (this.why) this.c.ui.toast(this.why, 'bad'); return false; }
     this.lastKey = k; this.envT = 0; this.c.send({ c: 'build', bld: d.id, x: p.x, y: p.y, z: p.z, rot: p.rot }); return true;
   }

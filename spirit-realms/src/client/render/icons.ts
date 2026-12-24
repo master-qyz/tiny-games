@@ -2,7 +2,7 @@
  * 图标：全部由 canvas 即时绘制并缓存，同步返回 dataURL（96px，透明底）。
  * itemIcon(id) 按 ItemDef.icon 的 IconShape 与主/辅色绘制，稀有度≥3 附带微光；elementIcon(el) 为九元素徽记。
  */
-import { getItem } from '../../shared/data';
+import { getCrop, getItem } from '../../shared/data';
 import { ELEMENT_INFO, RARITY_INFO } from '../../shared/data/elements';
 import type { Element, IconShape } from '../../shared/types';
 import { dark, lite, mix } from './models/props/core';
@@ -124,7 +124,10 @@ const canv = new Map<string, HTMLCanvasElement>(), urls = new Map<string, string
 /** 物品图标的画布（供 3D 掉落物等直接做纹理） */
 export function itemCanvas(id: string): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null; let r = canv.get(id); if (r) return r; const d = getItem(id), ic = d?.icon ?? { shape: 'sack' as IconShape, c1: '#a88858', c2: '#d8c090' };
-  r = drawShape(ic.shape, ic.c1, ic.c2, d?.rarity ?? 1); canv.set(id, r); return r;
+  r = drawShape(ic.shape, ic.c1, ic.c2, d?.rarity ?? 1); const crop = d?.seed && getCrop(d.seed.crop);
+  // 种子只靠颜色分不清：种粒缩到左下，右上角放它结出的收成
+  if (crop && crop.out.id !== id) { const fruit = itemCanvas(crop.out.id); if (fruit) { const [o, c] = mk(); c.drawImage(r, -4, 26, 72, 72); c.shadowColor = 'rgba(12,16,28,.5)'; c.shadowBlur = 5; c.drawImage(fruit, 30, -2, 66, 66); r = o; } }
+  canv.set(id, r); return r;
 }
 export function itemIcon(id: string): string { let u = urls.get(id); if (u === undefined) { u = itemCanvas(id)?.toDataURL() ?? ''; if (u) urls.set(id, u); } return u; }
 /** 不经物品表直接取形状图标（按钮、配方分类等界面装饰用） */

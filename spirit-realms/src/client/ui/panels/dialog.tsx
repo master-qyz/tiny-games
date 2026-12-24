@@ -6,6 +6,7 @@ import type { QuestDef } from '../../../shared/types';
 import { getItem, getNpc, getQuest, getSpecies } from '../../../shared/data';
 import { BeastPic, Btn, cx, ItemIcon, ItemTip, Panel, rColor, Slot, Stepper, Tabs, tipProps } from '../kit';
 import { Ico, Key } from '../icons';
+import { MAX_BEASTS } from '../../../shared/constants';
 import { touch } from '../local';
 import { HumanStage } from '../stage';
 import { goalNeed } from '../hud/mapdata';
@@ -19,7 +20,8 @@ function useTyped(text: string): [string, boolean, () => void] { const cs = useM
 export function DialogPanel({ app, data, id, close }: { app: App; data?: Msg; id?: number; close: () => void }) {
   const m = data!, npc = getNpc(m.npc), [i, setI] = useState(0), [pick, setPick] = useState<string | null>(null), [shop, setShop] = useState(false), q = pick ? getQuest(pick) : undefined, st = m.quests.find(x => x.id === pick)?.state, last = i >= m.lines.length - 1, line = q ? q.desc : m.lines[i] ?? '……', [shown, full, skip] = useTyped(line), box = useRef<HTMLDivElement>(null);
   const prog = app.store.quests.value.active.find(x => x.id === pick), next = () => { if (!full) return skip(); if (!q && !last) setI(i + 1); }, ask = (op: 'accept' | 'submit') => { app.send({ c: 'quest', op, id: q!.id }); app.audio.ui('ok'); setPick(null); setTimeout(() => app.send({ c: 'talk', id: id! }), 260); };
-  const opts: { t: string; icon: string; tag?: string; f: () => void; cls?: string }[] = q ? [...(st === 'new' ? [{ t: '应下此事', icon: 'talk', cls: 'pri', f: () => ask('accept') }] : st === 'ready' ? [{ t: '交付复命', icon: 'talk', cls: 'pri', f: () => ask('submit') }] : []), { t: st === 'new' ? '容我想想' : '我再去看看', icon: 'back', f: () => setPick(null) }]
+  const crowded = !!q?.rewards.beast && app.store.beasts.value.length >= MAX_BEASTS;
+  const opts: { t: string; icon: string; tag?: string; f: () => void; cls?: string }[] = q ? [...(st === 'new' ? [{ t: '应下此事', icon: 'talk', cls: 'pri', f: () => ask('accept') }] : st === 'ready' ? [crowded ? { t: '灵兽囊已满，先去放生一只', icon: 'talk', f: () => app.ui.open('beasts') } : { t: '交付复命', icon: 'talk', cls: 'pri', f: () => ask('submit') }] : []), { t: st === 'new' ? '容我想想' : '我再去看看', icon: 'back', f: () => setPick(null) }]
     : [...m.quests.map(x => ({ t: getQuest(x.id)?.name ?? x.id, icon: 'quests', tag: TAG[x.state], cls: x.state, f: () => setPick(x.id) })), ...(m.shop ? [{ t: '看看货物', icon: 'shop', f: () => setShop(true) }] : []), { t: '告辞', icon: 'back', f: close }], ready = full && (!!q || last);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (shop) return; if (e.code === 'KeyF' || e.code === 'Space') { e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (!ready) next(); else if (opts.length === 1) opts[0].f(); } else if (/^Digit[1-9]$/.test(e.code) && ready) { opts[+e.code[5] - 1]?.f(); e.stopImmediatePropagation(); } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true); });
   useEffect(() => { if (!npc) close(); }, [npc]); if (!npc) return null; if (shop) return <Shop app={app} id={id!} npc={m.npc} close={() => setShop(false)} />;
