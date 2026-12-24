@@ -1,1 +1,235 @@
-export class AudioMan { constructor(set) { this.set = set; } unlock() {} play() {} loop() {} stop() {} music() {} duck() {} setVolumes() {} update() {} }
+// 音频总管：总线、限流、循环声、配乐、预热。所有素材程序合成，见 synth / sfx / loops / tracks。
+//   音效 → 干声/两档混响 ┐
+//   循环 → loopBus ──────┼→ sfxBus ┐
+//   配乐 → 暂停低通 → 闪避 → musicBus ┴→ 压限 → 软削波 → 输出
+import { makeRng, clamp } from '../core/util.js';
+import { SFX, SFX_NAMES, renderSfx } from './sfx.js';
+import { LOOPS, LOOP_NAMES, LoopVoice, loopBuffers, loopReady } from './loops.js';
+import { Music, TRACK_NAMES, samplesOf, warm, isWarm } from './music.js';
+import { toBuffer, track, VOICES } from './synth.js';
+import { SR } from './dsp.js';
+
+export { SFX_NAMES, LOOP_NAMES, TRACK_NAMES };
+const ROOM = [0, 0.16, 0.42]; // 音效混响三档
+const NEXT = { title: 'heist', hub: 'heist', heist: 'escape', escape: 'result', result: 'hub' };
+const curve = (v) => clamp(v ?? 0, 0, 1) ** 1.6; // 滑杆 → 增益，听感更线性
+
+/** 立体声板式混响脉冲：早期反射 + 逐渐变暗的扩散尾巴 */
+function impulse(ctx, sec = 1.25) {
+  const n = Math.round(sec * SR), b = ctx.createBuffer(2, n, SR), r = makeRng(4242);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c); let lp = 0;
+    for (let i = 0; i < n; i++) { const t = i / SR; lp += (r() * 2 - 1 - lp) * (0.62 * Math.exp(-t * 2.4) + 0.07); d[i] = t < 0.011 ? 0 : lp * Math.exp((-6.2 * t) / sec) * Math.min(1, (t - 0.011) / 0.012); }
+    for (const [ms, g] of [[13, 0.7], [19, -0.5], [29, 0.42], [37, 0.33], [47, -0.26]]) d[Math.round(((ms + c * 2.7) / 1000) * SR)] += g;
+  }
+  return b;
+}
+/** 软削波曲线：0.75 以下完全透明，之上平滑压到 0.98 */
+function clipCurve() {
+  const n = 2049, c = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x) * 2, y = a < 0.75 ? a : 0.75 + 0.23 * Math.tanh((a - 0.75) / 0.23); c[i] = Math.sign(x) * y; }
+  return c;
+}
+
+/** 搭好整套总线。实时与离线渲染共用 */
+export function buildGraph(ctx) {
+  const G = (v = 1) => { const g = ctx.createGain(); g.gain.value = v; return g; };
+  const mix = G(0.9), comp = ctx.createDynamicsCompressor(), post = G(0.4), clip = ctx.createWaveShaper(), conv = ctx.createConvolver();
+  comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.2;
+  clip.curve = clipCurve();
+  mix.connect(comp).connect(post).connect(clip).connect(ctx.destination); // 曲线输入量程 ±2，所以 post 里带了 0.5
+  conv.buffer = impulse(ctx);
+  const ret = G(0.9); conv.connect(ret).connect(mix);
+  const sfx = G(), loops = G(), sfxSend = G(), music = G(), duck = G(), pause = G(), tone = ctx.createBiquadFilter(), musicSend = G(), air = ctx.createBiquadFilter();
+  tone.type = 'lowpass'; tone.frequency.value = 18000; tone.Q.value = 0.3;
+  air.type = 'highshelf'; air.frequency.value = 2800; air.gain.value = 3; // 配乐整体提一点空气感
+  sfx.connect(mix); loops.connect(sfx); sfxSend.connect(conv);
+  pause.connect(air).connect(tone).connect(duck).connect(music).connect(mix); musicSend.connect(conv);
+  const dry = [G(), G(), G()]; // 三档混响入口
+  dry.forEach((d, i) => { d.connect(sfx); if (ROOM[i]) { const s = G(ROOM[i]); d.connect(s).connect(sfxSend); } });
+  const loopSend = G(); loopSend.connect(sfxSend);
+  return { ctx, mix, comp, post, clip, conv, sfx, loops, loopSend, sfxSend, music, duck, pause, tone, musicSend, dry };
+}
+
+const sfxCache = new Map();
+/** 取某音效的全部变体 AudioBuffer（首次使用时合成） */
+export function sfxBuffer(name, v) {
+  let a = sfxCache.get(name);
+  if (!a) sfxCache.set(name, (a = []));
+  return (a[v] ||= toBuffer(renderSfx(name, v, makeRng(v * 7919 + name.length * 31 + name.charCodeAt(0)))));
+}
+
+/** 发出一个音效，返回 {src, g}。离线渲染也用它 */
+export function emitSfx(B, name, v, at, vol, rate, pan) {
+  const c = B.ctx, S = SFX[name], src = c.createBufferSource(), g = c.createGain();
+  src.buffer = sfxBuffer(name, v); src.playbackRate.value = rate; g.gain.value = vol;
+  let tail = src.connect(g), p = null;
+  if (Math.abs(pan) > 0.02 && c.createStereoPanner) { p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); tail = g.connect(p); }
+  tail.connect(B.dry[S.room]);
+  src.start(at);
+  track(src, g, ...(p ? [p] : []));
+  return { src, g };
+}
+
+export class AudioMan {
+  constructor(settings = { music: 0.6, sfx: 0.9 }) {
+    this.set = settings;
+    this.ctx = null; this.B = null; this.musicMan = null;
+    this._lim = {};             // 音效限流状态
+    this._loops = new Map();    // 正在响的循环
+    this._wantLoops = new Map(); // 未解锁时记住的循环
+    this._wantMusic = null;
+    this._paused = false; this._hidden = false; this._resumeAt = -1e9;
+    this._q = []; this._qn = 0;
+    this._vm = this._vs = -1;
+    this._fillQueue();
+    // 解锁前就趁空闲合成常用素材；自动化测试环境里不抢 CPU
+    if (typeof window !== 'undefined' && !navigator.webdriver) this._idle();
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => this._visible(!document.hidden));
+  }
+
+  // ---------- 解锁 ----------
+  /** 首次手势后调用；可反复调用 */
+  unlock() {
+    const c = this.ctx;
+    if (c) {
+      if (c.state !== 'running' && c.state !== 'closed' && !this._hidden) { this._resumeAt = performance.now(); c.resume?.().catch(() => {}); }
+      return;
+    }
+    const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!AC || this._dead) return;
+    try {
+      let ctx; try { ctx = new AC({ latencyHint: 'interactive', sampleRate: SR }); } catch { ctx = new AC(); }
+      this.B = buildGraph(ctx); this.ctx = ctx;
+      this.musicMan = new Music(ctx, this.B.pause, this.B.musicSend);
+      // iOS：手势内播一个空采样才算真正解锁
+      const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 32, SR); s.connect(ctx.destination); s.start();
+      this._resumeAt = performance.now();
+      ctx.resume?.().catch(() => {});
+    } catch (e) { console.warn('音频初始化失败', e); this._dead = true; this.ctx = null; return; }
+    this._applyVolumes(0.001);
+    if (this._paused) this._applyDuck(0.001);
+    setTimeout(() => { if (this._wantMusic) this.musicMan.play(...this._wantMusic); }, 30); // 让出手势回调，按钮先响应
+    for (const [n, [l, r]] of this._wantLoops) this.loop(n, l, { rate: r });
+    this._wantLoops.clear();
+    // 独立心跳驱动音序器：主循环掉帧、暂停、切场景都不断拍
+    this._timer = setInterval(() => this._pump(), 60);
+    if (navigator.webdriver) this._idle();
+  }
+  get running() { return !!this.ctx && (this.ctx.state === 'running' || performance.now() - this._resumeAt < 500); }
+  _visible(on) {
+    this._hidden = !on;
+    if (!this.ctx) return;
+    if (on) { this._resumeAt = performance.now(); this.ctx.resume?.().catch(() => {}); } else this.ctx.suspend?.().catch(() => {});
+  }
+
+  // ---------- 音效 ----------
+  play(name, { vol = 1, rate = 1, pan = 0, delay = 0 } = {}) {
+    const S = SFX[name];
+    if (!S) { if (!(this._unk ||= new Set()).has(name)) { this._unk.add(name); console.warn('未知音效', name); } return; }
+    if (!this.ctx || !this.running || this._hidden || !(this.set.sfx > 0) || !(vol > 0)) return;
+    const now = this.ctx.currentTime, at = now + Math.max(0, delay), L = (this._lim[name] ||= { last: -9, live: [], v: -1 });
+    if (Math.abs(at - L.last) < S.gap) return; // 同名最小间隔
+    L.last = at;
+    while (L.live.length >= S.poly) { const o = L.live.shift(); o.g.gain.setTargetAtTime(0, now, 0.012); o.src.stop(now + 0.08); } // 让位给最新的
+    if (VOICES.live > 90 && S.lv < -20) return; // 极端拥挤时丢弃小声音
+    L.v = S.n === 1 ? 0 : S.seq ? (L.v + 1) % S.n : (L.v + 1 + Math.floor(Math.random() * (S.n - 1))) % S.n;
+    const k = clamp(rate, 0.25, 4) * (1 + (Math.random() - 0.5) * 2 * S.jit);
+    const o = emitSfx(this.B, name, L.v, at, Math.min(1.6, vol) / (1 + 0.14 * L.live.length), k, pan);
+    o.end = at + o.src.buffer.duration / k;
+    L.live = L.live.filter((x) => x.end > now); L.live.push(o);
+    if (S.duck) { // 重要音效让配乐短暂让路
+      const d = this.B.duck.gain, to = 1 - (1 - S.duck[0]) * Math.min(1, vol);
+      d.cancelScheduledValues(at); d.setTargetAtTime(to, at, 0.025); d.setTargetAtTime(1, at + S.duck[1], 0.35);
+    }
+  }
+
+  // ---------- 循环声 ----------
+  /** level 0~1；0 = 淡出停止。可每帧调用 */
+  loop(name, level = 1, { rate = 1 } = {}) {
+    if (!LOOPS[name]) { if (!(this._unk ||= new Set()).has(name)) { this._unk.add(name); console.warn('未知循环声', name); } return; }
+    level = clamp(level || 0, 0, 1); if (level < 0.01) level = 0;
+    if (!this.ctx) { if (level) this._wantLoops.set(name, [level, rate]); else this._wantLoops.delete(name); return; }
+    let v = this._loops.get(name);
+    if (!v) { if (!level) return; this._loops.set(name, (v = new LoopVoice(this.ctx, name, this.B.loops, this.B.loopSend))); }
+    v.set(level, rate, this.ctx.currentTime);
+  }
+  stopLoops() {
+    this._wantLoops.clear();
+    if (!this.ctx) return;
+    for (const v of this._loops.values()) v.stop(this.ctx.currentTime);
+    this._loops.clear();
+  }
+
+  // ---------- 配乐 ----------
+  /** 切曲（交叉淡化）或更新紧张度；track 传 null 淡出。heist 在 intensity ≥ 0.92 时进入"警报"段落 */
+  music(name, intensity = 0.5) {
+    if (name && !TRACK_NAMES.includes(name)) { console.warn('未知曲目', name); return; }
+    if (!this._wantMusic || this._wantMusic[0] !== name) { this._wantMusic = [name, intensity]; if (name) this._fillQueue(name); } else this._wantMusic[1] = intensity;
+    this.musicMan?.play(name, intensity);
+  }
+  /** 暂停时：配乐变小变闷，循环声静音 */
+  duck(on) { this._paused = !!on; if (this.ctx) this._applyDuck(0.09); }
+  _applyDuck(tc) {
+    const t = this.ctx.currentTime, on = this._paused, B = this.B;
+    B.pause.gain.setTargetAtTime(on ? 0.5 : 1, t, tc);
+    B.tone.frequency.setTargetAtTime(on ? 620 : 18000, t, tc);
+    B.loops.gain.setTargetAtTime(on ? 0 : 1, t, tc); B.loopSend.gain.setTargetAtTime(on ? 0 : 1, t, tc);
+    B.musicSend.gain.setTargetAtTime(curve(this.set.music) * (on ? 0.2 : 1), t, tc);
+  }
+
+  // ---------- 音量 ----------
+  /** 读取 settings.music / settings.sfx；存档导入后可传入新的 settings 对象 */
+  setVolumes(settings) { if (settings) this.set = settings; if (this.ctx) this._applyVolumes(0.03); }
+  _applyVolumes(tc) {
+    const t = this.ctx.currentTime, m = curve(this.set.music), s = curve(this.set.sfx), B = this.B;
+    this._vm = this.set.music; this._vs = this.set.sfx;
+    B.music.gain.setTargetAtTime(m, t, tc); B.musicSend.gain.setTargetAtTime(m * (this._paused ? 0.2 : 1), t, tc);
+    B.sfx.gain.setTargetAtTime(s, t, tc); B.sfxSend.gain.setTargetAtTime(s, t, tc);
+    this.musicMan.muted = m === 0;
+  }
+
+  // ---------- 心跳 ----------
+  update() {
+    if (!this.ctx) return;
+    if (this.set.music !== this._vm || this.set.sfx !== this._vs) this._applyVolumes(0.03);
+    this._pump();
+  }
+  _pump() {
+    if (!this.ctx || this._hidden || this.ctx.state !== 'running') return;
+    this.musicMan.tick();
+    const t = this.ctx.currentTime;
+    for (const [n, v] of this._loops) if (v.zeroAt >= 0 && t - v.zeroAt > 0.8) { v.stop(t); this._loops.delete(n); }
+  }
+
+  // ---------- 预热：趁空闲把素材合成好，避免首次播放卡顿 ----------
+  _fillQueue(first) {
+    const q = [], sfx = (names) => { for (const n of names) for (let v = 0; v < SFX[n].n; v++) q.push(['s', n, v]); };
+    const mus = (n) => { for (const [i, k] of samplesOf(n)) q.push(['i', i, k]); };
+    if (first) { mus(first); mus(NEXT[first]); this._q.unshift(...q); return; } // 插队：当前曲 + 下一场景的曲
+    const at = SFX_NAMES.indexOf('cash'), esc = SFX_NAMES.indexOf('crash');
+    sfx(['click', 'hover', 'tab', 'open', 'close', 'whoosh']); mus('title');
+    sfx(SFX_NAMES.slice(at, esc)); mus('heist'); sfx(SFX_NAMES.slice(0, at)); for (const n of LOOP_NAMES) q.push(['l', n]);
+    mus('hub'); sfx(SFX_NAMES.slice(esc)); mus('escape'); mus('result');
+    this._q = q;
+  }
+  _warmOne() {
+    while (this._q.length) {
+      const [k, a, b] = this._q.shift();
+      if (k === 's') { if (sfxCache.get(a)?.[b]) continue; sfxBuffer(a, b); } else if (k === 'l') { if (loopReady(a)) continue; loopBuffers(a); } else { if (isWarm(a, b)) continue; warm(a, b); }
+      return true;
+    }
+    return false;
+  }
+  _idle() {
+    if (this._warming) return;
+    this._warming = true;
+    const next = () => { if (globalThis.requestIdleCallback) requestIdleCallback(step, { timeout: 400 }); else setTimeout(step, 45); };
+    const step = (dl) => {
+      let more = true; const t0 = performance.now();
+      do more = this._warmOne(); while (more && dl && !dl.didTimeout && dl.timeRemaining() > 12 && performance.now() - t0 < 24);
+      if (more) next(); else this._warming = false;
+    };
+    next();
+  }
+}

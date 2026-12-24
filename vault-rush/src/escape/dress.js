@@ -1,0 +1,158 @@
+// 街景：按街区摆放建筑、路灯、树、护栏、集装箱、桥塔等。六条路线各有自己的配方。
+import * as THREE from 'three';
+import { makeCity, streetLamp, tree, billboard, container, crane } from '../art/city.js';
+import { roadSign } from '../art/vehicles.js';
+import { crate } from '../art/props.js';
+import * as SP from './setpieces.js';
+import { CHUNK } from './routes.js';
+
+const L = Math.PI / 2; // 右侧建筑朝左
+/** 各路线的断面配色（在天空色板之上再定调） */
+const TINT = {
+  suburb: { walk: '#cbb08e', walk2: '#c1a582', curb: '#e6d3b0', gravel: '#a88f6c', ground2: '#93904f' },
+  downtown: { walk: '#cfab8d', walk2: '#c39d80', curb: '#ecd2ac', gravel: '#a07a5c', ground2: '#a87a4c' },
+  market: { walk: '#7d6078', walk2: '#73566f', curb: '#b48a9c', gravel: '#5c4a5c', ground2: '#4a5a58' },
+  highway: { walk: '#b9ad95', walk2: '#ada188', curb: '#e6dcc4', gravel: '#b8a67e', ground2: '#9fae66' },
+  harbor: { walk: '#6d7f78', walk2: '#64756f', curb: '#a8b8a8', gravel: '#59665e', ground2: '#4d6458' },
+  canyon: { walk: '#c99066', walk2: '#bd845c', curb: '#e8c290', gravel: '#c08a5c', ground2: '#b5744a' },
+};
+export function roadColors(key, pal) {
+  return {
+    road: pal.road, ground: pal.ground, gutter: shade(pal.road, 0.8), dark: '#2f2c30', hazard: '#ffc23d', line: '#f0e2c2', center: '#ffc23d',
+    rock: '#b4613c', rock2: '#9c4f34', rock3: '#c97a4c', rail: '#e9d3a8', rail2: '#c8412a',
+    tile: '#e6cda0', tile2: '#dcc092', tileD: '#a8442e', stripe: '#ffc23d', vault: '#5c4640', vault2: '#4a3836', ...TINT[key],
+  };
+}
+const shade = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+
+export class Dresser {
+  constructor(props, track, R, route, rng, crossAt) {
+    Object.assign(this, { props, track, R, key: route.key, time: route.time, rng, crossAt });
+    this.cur = { '-1': -90, 1: -90 };
+    this.lampS = -80; this.lastLine = -99;
+    this._defs();
+  }
+  _defs() {
+    const P = this.props, key = this.key, W = this.R.half * 2, night = this.time === 'night' || this.time === 'rain' || this.time === 'dusk';
+    P.def('lamp', streetLamp, 40, { cast: false }).def('pool', () => SP.lightPool(this.time === 'rain' ? '#ffe2a0' : '#ffb765', 11, night ? 0.34 : 0.16), 60, { cast: false, receive: false });
+    P.def('chevL', () => SP.chevron(-1), 40).def('chevR', () => SP.chevron(1), 40);
+    P.def('mouth', () => SP.tunnelMouth(this.R.narrow), 3).def('tlamp', () => SP.tunnelLamp(key === 'canyon' ? '#ffb45a' : '#ffe0a0'), 90, { cast: false, receive: false });
+    for (let i = 0; i < 3; i++) P.def('tree' + i, () => tree(i), 60);
+    P.def('zebra', () => SP.crosswalk(W), 8, { cast: false });
+    if (key === 'suburb' || key === 'downtown' || key === 'market' || key === 'highway' || key === 'harbor') {
+      const n = key === 'downtown' || key === 'suburb' ? 8 : 6;
+      const list = makeCity({ key, time: this.time }, this.rng).buildings(n);
+      this.b = list.map((b, i) => { P.def('b' + i, () => new THREE.Mesh(b.geometry, b.material), 40, { cast: true }); return b.size; });
+    }
+    if (key === 'suburb') P.def('line', () => SP.buntingLine(W + 9), 8, { cast: false }).def('wash', () => SP.laundryLine(W + 1), 8, { cast: false });
+    if (key === 'market') P.def('line', () => SP.lanternLine(W + 8), 14, { cast: false }).def('wash', () => SP.lanternLine(W + 2, '#ff4f6a'), 10, { cast: false }).def('stall0', () => SP.stall(0), 40).def('stall1', () => SP.stall(1), 40).def('stall2', () => SP.stall(2), 40).def('gate', () => SP.archGate(W + 3, '不夜街'), 4);
+    if (this.R.edge === 'street') P.def('curb0', SP.bin, 30, { cast: false }).def('curb1', SP.hydrant, 30, { cast: false }).def('curb2', SP.mailbox, 30, { cast: false });
+    if (key === 'downtown') P.def('bill0', () => billboard('再来一单'), 8).def('bill1', () => billboard('保险箱大卖场'), 8);
+    if (key === 'highway') P.def('rail', SP.guardRail, 170, { cast: false }).def('gantry0', () => SP.gantry(W + 6, ['出城方向', '安全屋 2km']), 3).def('gantry1', () => SP.gantry(W + 6, ['前方跨江大桥']), 3).def('bill0', () => billboard('存钱不如搬钱'), 6).def('bill1', () => billboard('金牌保安招聘'), 6);
+    if (key === 'harbor') { for (let i = 0; i < 4; i++) P.def('cont' + i, () => container(i), 90); P.def('crane', crane, 5).def('bollard', SP.bollard, 50).def('crate', crate, 40); }
+    if (key === 'canyon') P.def('rail', SP.guardRail, 170, { cast: false }).def('rock0', () => SP.boulder(0), 40).def('rock1', () => SP.boulder(1), 40).def('pylon', () => SP.pylon(this.R.half + 1), 3).def('cables', () => SP.cables(76), 6, { cast: false }).def('sign0', () => roadSign('跨海大桥'), 3);
+  }
+  /** 预热全部实例池，避免跑起来后现建模型卡顿 */
+  warm() { for (const n of this.props.defs.keys()) this.props.pool(n); }
+
+  /** 该街区断面类型由外部 zone(ci) 给出 */
+  dress(ci, list, zone) {
+    const s0 = ci * CHUNK, T = this.track, P = this.props, cross = this.crossAt(ci);
+    const put = (...a) => P.put(list, ...a);
+    // 弯道导向牌：立在弯道外侧
+    if (zone !== 'tunnel') for (let s = s0 + 8; s < s0 + CHUNK; s += 16) {
+      const o = T.at(s); if (Math.abs(o.k) < 0.0045) continue;
+      const side = o.k > 0 ? 1 : -1; // k>0 航向增大 = 向左转，外侧在右
+      put(side > 0 ? 'chevL' : 'chevR', s, side * (o.w + (this.R.edge === 'street' ? 1.1 : 2.3)), 0, 0);
+    }
+    if (zone === 'tunnel') return this._tunnel(s0, put);
+    if (this.R.edge === 'street') this._street(s0, put, cross, zone);
+    else if (this.R.edge === 'rail') this._highway(s0, put, ci);
+    else if (this.R.edge === 'quay') this._harbor(s0, put, cross, zone, ci);
+    else this._canyon(s0, put, zone, ci);
+  }
+  _tunnel(s0, put) {
+    const T = this.track;
+    for (let s = s0 + 4; s < s0 + CHUNK; s += 8) for (const sd of [-1, 1]) put('tlamp', s, sd * T.half(s) * 0.5, 5.75, 0, 1, 0, sd * -0.25);
+    if (this.tunnelEdge?.(s0) === 'in') put('mouth', s0, 0, 0, 0);
+    if (this.tunnelEdge?.(s0) === 'out') put('mouth', s0 + CHUNK, 0, 0, Math.PI);
+  }
+  _lamps(s0, put, gap, off, h = 0.18) {
+    while (this.lampS < s0 + CHUNK) {
+      const s = (this.lampS += gap), sd = Math.round(s / gap) & 1 ? 1 : -1, w = this.track.half(s);
+      if (s < s0) continue;
+      if (this.crossAt(Math.floor(s / CHUNK)) && s % CHUNK > 10 && s % CHUNK < 27) continue;
+      put('lamp', s, sd * (w + off), h, -sd * L); put('pool', s, sd * (w - 1.2), 0.03);
+    }
+  }
+  /** 沿街密排建筑；setback 为路边到楼面的距离 */
+  _row(s0, put, setback, cross, ci, scale = 1) {
+    const rng = this.rng, T = this.track;
+    for (const sd of [-1, 1]) {
+      let c = this.cur[sd]; if (c < s0 - 12) c = s0 - 6;
+      while (c < s0 + CHUNK) {
+        const i = rng.int(0, this.b.length - 1), z = this.b[i], bw = z.x * scale;
+        let s = c + bw / 2 + 0.15;
+        // 让开横街
+        if (cross && s + bw / 2 > s0 + 10.5 && s - bw / 2 < s0 + 25.5) { c = s0 + 25.6; s = c + bw / 2; if (c >= s0 + CHUNK) break; }
+        put('b' + i, s, sd * (T.half(s) + setback + (z.z * scale) / 2), 0.1, -sd * L, scale);
+        c = s + bw / 2 + 0.15;
+      }
+      this.cur[sd] = c;
+    }
+  }
+  _street(s0, put, cross, zone) {
+    const rng = this.rng, T = this.track, ci = s0 / CHUNK, alley = zone === 'alley', key = this.key;
+    this._row(s0, put, alley ? 1.9 : 4.7, cross, ci);
+    if (!alley) this._lamps(s0, put, key === 'downtown' ? 26 : 30, 0.95);
+    if (cross) { put('zebra', s0 + 9.5, 0, 0.02); put('zebra', s0 + 26.5, 0, 0.02); }
+    if (alley) { for (let s = s0 + 7; s < s0 + CHUNK; s += 13) { put('wash', s, 0, 0.05); put('pool', s, rng.range(-2, 2), 0.03); } return; }
+    for (let s = s0 + 5; s < s0 + CHUNK; s += key === 'market' ? 6 : 11) for (const sd of [-1, 1]) {
+      if (cross && s % CHUNK > 6 && s % CHUNK < 30) continue;
+      if (key === 'market') { if (rng.chance(0.62)) put('stall' + rng.int(0, 2), s + rng.range(-0.6, 0.6), sd * (T.half(s) + 3), 0.18, -sd * L); }
+      else if (rng.chance(key === 'suburb' ? 0.62 : 0.4)) put('tree' + rng.int(0, 2), s, sd * (T.half(s) + 2.7), 0.18, rng.range(0, 6), rng.range(0.85, 1.15));
+    }
+    if (!cross) for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) if (rng.chance(0.55)) { const s = s0 + 4 + i * 20 + rng.range(0, 12); put('curb' + rng.int(0, 2), s, sd * (T.half(s) + 1.75), 0.18, -sd * L); } // 路缘小物：垃圾桶、消防栓、邮筒
+    if (s0 - this.lastLine > (key === 'market' ? 24 : 110) && s0 > 20 && key !== 'downtown') { this.lastLine = s0; put('line', s0 + 20, 0, 0); if (key === 'market') put('line', s0 + 34, 0, 0.4); }
+    if (key === 'market' && ci % 7 === 2) put('gate', s0 + 4, 0, 0);
+    if (key === 'downtown' && ci % 4 === 1) { const sd = ci & 4 ? 1 : -1; put('bill' + (ci % 8 === 1 ? 0 : 1), s0 + 32, sd * (T.half(s0) + 4), 0.2, Math.PI - sd * 0.35); }
+  }
+  _rails(s0, put, sides, off = 1.75) { for (const sd of sides) for (let s = s0 + 2; s < s0 + CHUNK; s += 4) put('rail', s, sd * (this.track.half(s) + off), 0, sd > 0 ? 0 : Math.PI); }
+  _highway(s0, put, ci) {
+    const rng = this.rng, T = this.track;
+    this._rails(s0, put, [-1, 1]); this._lamps(s0, put, 44, 2.3, 0);
+    for (const sd of [-1, 1]) {
+      for (let i = 0; i < 3; i++) put('tree' + rng.int(0, 2), s0 + rng.range(0, CHUNK), sd * (T.half(s0) + rng.range(6, 24)), rng.range(-1.9, -1.2), rng.range(0, 6), rng.range(1, 1.5));
+      if (rng.chance(0.55)) { const i = rng.int(0, this.b.length - 1); put('b' + i, s0 + rng.range(6, 34), sd * (T.half(s0) + rng.range(28, 40)), -2.6, -sd * L, rng.range(1.2, 1.9)); }
+    }
+    if (ci > 1 && ci % 9 === 3) put('gantry' + (ci % 18 === 3 ? 0 : 1), s0 + 6, 0, 0, 0);
+    if (ci % 6 === 0) { const sd = ci % 12 ? 1 : -1; put('bill' + (ci % 12 ? 0 : 1), s0 + 20, sd * (T.half(s0) + 9), -1.4, Math.PI - sd * 0.4, 1.25); }
+  }
+  _harbor(s0, put, cross, zone, ci) {
+    const rng = this.rng, T = this.track, tight = zone === 'containers';
+    if (tight) {
+      for (const sd of [-1, 1]) for (let s = s0 + 3.1; s < s0 + CHUNK; s += 6.3) { const n = rng.int(2, 4); for (let y = 0; y < n; y++) put('cont' + rng.int(0, 3), s, sd * (T.half(s) + 1.9 + 1.25 + rng.range(-0.06, 0.12)), y * 2.62, rng.chance(0.5) ? 0 : Math.PI); }
+      for (let s = s0 + 10; s < s0 + CHUNK; s += 20) put('pool', s, 0, 0.03);
+      return;
+    }
+    this._lamps(s0, put, 34, 2.4, 0);
+    // 左侧堆场
+    for (let s = s0 + 4; s < s0 + CHUNK; s += 6.6) if (rng.chance(0.72)) { const col = rng.int(1, 3); for (let c = 0; c < col; c++) { const n = rng.int(1, 4); for (let y = 0; y < n; y++) put('cont' + rng.int(0, 3), s, -(T.half(s) + 5.4 + c * 2.7), y * 2.62 + 0.02, 0); } }
+    // 右侧水边：系缆桩、散货箱、门吊
+    for (let s = s0 + 6; s < s0 + CHUNK; s += 9) put('bollard', s, T.half(s) + 7.6, 0, 0);
+    if (rng.chance(0.6)) for (let i = 0, a = s0 + rng.range(5, 30); i < 3; i++) put('crate', a + i * 1.05, T.half(a) + 3.6, 0, rng.range(-0.3, 0.3), 1.1);
+    if (ci % 4 === 1) put('crane', s0 + 20, T.half(s0) + 7, 0, -L);
+    if (ci % 5 === 2) { const i = rng.int(0, this.b.length - 1); put('b' + i, s0 + 20, -(T.half(s0) + 26), 0, L, 1.4); }
+  }
+  _canyon(s0, put, zone, ci) {
+    const rng = this.rng, T = this.track;
+    if (zone === 'sea') {
+      this._lamps(s0, put, 40, 1.15, 0.42);
+      if (ci % 4 === 0 && !this.nearGap(ci)) { put('pylon', s0, 0, 0, 0); for (const sd of [-1, 1]) put('cables', s0, sd * (T.half(s0) + 1.15), 0, 0); }
+      return;
+    }
+    this._rails(s0, put, [1], 1.6);
+    for (let i = 0; i < 2; i++) put('rock' + rng.int(0, 1), s0 + rng.range(0, CHUNK), -(T.half(s0) + rng.range(2.2, 3)), -0.1, rng.range(0, 6), rng.range(0.5, 1.1));
+    for (let i = 0; i < 3; i++) put('tree' + rng.int(0, 2), s0 + rng.range(0, CHUNK), -(T.half(s0) + rng.range(14, 22)), 17.6, rng.range(0, 6), rng.range(1, 1.6));
+  }
+}

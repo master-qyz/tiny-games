@@ -1,0 +1,262 @@
+// 三种终局：冲进正在关闭的车库 / 抢火车道口 / 飞跃升起的吊桥
+import * as THREE from 'three';
+import { createTrain } from '../art/vehicles.js';
+import { Kit, box, cyl, taper } from '../art/kit.js';
+import { canvasTex, textTex, fitText } from '../art/materials.js';
+import { clamp, damp, smooth } from '../core/util.js';
+import { lightPool, arrowBoard } from './setpieces.js';
+
+const mesh = (fn, opt) => { const k = new Kit(); fn(k); return k.mesh(opt); };
+
+class Finale {
+  constructor(g) { this.g = g; this.on = false; this.t = 0; this.root = new THREE.Group(); g.scene.add(this.root); }
+  ground() { return 0; }
+  pitch() { return 0; }
+  margin() { return null; }
+  /** 警车是否正撞在终局机关上：返回原因文字或 null */
+  blocks() { return null; }
+  /** 收队距离：警车最多追到哪个 s；null 表示照常缠斗 */
+  leash() { return null; }
+  /** 需要刹停的位置 */
+  stopAt() { return null; }
+  begin() { this.on = true; }
+  hud() { return null; }
+}
+
+// ============================================================ 车库
+export class GarageFinale extends Finale {
+  constructor(g) {
+    super(g);
+    this.sd = g.plan.total - 10;                 // 门的位置
+    this.trig = this.sd - 236;
+    this.H = 4.4; this.h = this.H; this.dw = 3.7; // 半门宽
+    const w = g.R.half, W = w + 9, L = 46, T = g.track;
+    const wall = '#d9785a', trim = '#f8edd2', dark = '#5a3a32';
+    const front = mesh((k) => {
+      const side = W - this.dw;
+      for (const s of [-1, 1]) k.add(box(side, 9, 0.8, 0.05), wall, 'matte', { x: s * (this.dw + side / 2), y: 4.5 });
+      k.add(box(this.dw * 2 + 0.1, 9 - this.H, 0.8, 0.05), wall, 'matte', { y: this.H + (9 - this.H) / 2 });
+      for (const s of [-1, 1]) k.add(box(0.5, this.H + 0.5, 1.1, 0.06), '#ffc23d', 'satin', { x: s * (this.dw + 0.25), y: (this.H + 0.5) / 2 });
+      k.add(box(this.dw * 2 + 1.5, 0.55, 1.1, 0.06), '#ffc23d', 'satin', { y: this.H + 0.28 });
+      for (let i = 0; i < 9; i++) k.add(box(0.5, 0.56, 1.13, 0.01), '#2a1d1a', 'satin', { x: -this.dw - 0.2 + i * (this.dw * 2 + 0.4) / 8, y: this.H + 0.28, rz: 0 });
+      k.add(box(W * 2 + 0.8, 0.6, 1.4, 0.08), trim, 'matte', { y: 9.1 });
+      for (const s of [-1, 1]) for (const x of [7.2, 10.8]) { k.add(box(2.2, 1.8, 0.3, 0.04), trim, 'satin', { x: s * x, y: 5.6, z: -0.35 }); k.add(box(1.8, 1.4, 0.2, 0.02), '#ffcf7a', 'warm', { x: s * x, y: 5.6, z: -0.46 }); }
+      for (const s of [-1, 1]) { k.add(cyl(0.3, 0.42, 0.4, 12), dark, 'satin', { x: s * (this.dw + 1.2), y: 4.6, z: -0.7 }); k.add(cyl(0.24, 0.1, 0.2, 10), '#ffd98a', 'hot', { x: s * (this.dw + 1.2), y: 4.36, z: -0.7 }); }
+    });
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.7), new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#fff', emissiveIntensity: 0.35, map: textTex(512, 136, (c, ww, hh) => { c.fillStyle = '#14504f'; c.fillRect(0, 0, ww, hh); c.strokeStyle = '#ffc23d'; c.lineWidth = 8; c.strokeRect(9, 9, ww - 18, hh - 18); fitText(c, '老周汽修', ww / 2, hh / 2 + 4, ww - 70, 92, { color: '#ffc23d', spacing: 10 }); }) }));
+    sign.material.emissiveMap = sign.material.map; sign.position.set(0, 7.1, -0.46); sign.rotation.y = Math.PI;
+    const inside = mesh((k) => {
+      k.add(box(W * 2, 0.12, L, 0.01), '#b8a489', 'satin', { y: 0.02, z: L / 2 });
+      for (const s of [-1, 1]) k.add(box(0.5, 8, L, 0.03), '#2f7f78', 'matte', { x: s * W, y: 4, z: L / 2 });
+      k.add(box(W * 2, 8, 0.5, 0.03), '#2f7f78', 'matte', { y: 4, z: L });
+      for (const s of [-1, 1]) k.add(box(0.1, 1.1, L, 0.01), '#f8edd2', 'matte', { x: s * (W - 0.3), y: 1.4, z: L / 2 });
+      for (let i = 0; i < 4; i++) { k.add(box(W * 2, 0.3, 0.3, 0.03), '#5a3a32', 'satin', { y: 7.6, z: 6 + i * 11 }); for (const x of [-6, 0, 6]) { k.add(cyl(0.7, 0.18, 0.4, 14), '#ef4a2a', 'gloss', { x, y: 6.5, z: 6 + i * 11 }); k.add(cyl(0.3, 0.3, 0.1, 10), '#ffe3a8', 'hot', { x, y: 6.27, z: 6 + i * 11 }); } }
+      k.add(box(W * 2 + 1, 0.3, L + 1, 0.02), '#8a5a44', 'matte', { y: 8.1, z: L / 2 });
+      for (let i = 0; i < 9; i++) k.add(box(W * 2, 0.1, 0.14, 0.01), '#6e4636', 'matte', { y: 7.92, z: 3 + i * 5 });
+      // 轮胎垛、工具柜、油桶
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 3 + (i & 1); j++) k.add(cyl(0.55, 0.55, 0.32, 16), '#2f2a2c', 'rubber', { x: W - 1.6 - (i % 2) * 1.2, y: 0.2 + j * 0.33, z: 10 + i * 3.4 });
+      for (let i = 0; i < 3; i++) { k.add(box(2.6, 2.1, 0.9, 0.06), ['#ef4a2a', '#ffc23d', '#1f8a80'][i], 'paint', { x: -W + 1, y: 1.05, z: 9 + i * 4, ry: Math.PI / 2 }); for (let d = 0; d < 4; d++) k.add(box(2.2, 0.06, 0.1, 0.01), '#f8edd2', 'metal', { x: -W + 1.48, y: 0.45 + d * 0.45, z: 9 + i * 4, ry: Math.PI / 2 }); }
+    });
+    const lit = lightPool('#ffcf8a', 26, 0.32); lit.position.set(0, 0.12, 14);
+    // 卷帘门：贴图条纹，随下降露出
+    this.door = new THREE.Mesh(new THREE.PlaneGeometry(this.dw * 2, this.H), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.5, metalness: 0.25, map: canvasTex(256, 256, (c, ww, hh) => { for (let y = 0; y < hh; y += 16) { c.fillStyle = '#e9d9b4'; c.fillRect(0, y, ww, 16); c.fillStyle = '#c9b184'; c.fillRect(0, y + 11, ww, 5); } c.fillStyle = '#ef4a2a'; c.fillRect(0, hh - 34, ww, 18); }) }));
+    this.door.position.z = 0; this.door.castShadow = true;
+    this.root.add(front, sign, inside, lit, this.door); T.place(this.root, this.sd, 0, 0, 0);
+    this.dents = 0; this._door();
+  }
+  /** 引导墙：越靠近门洞路越窄，擦着墙也能滑进去 */
+  margin(s) { if (s > this.sd + 0.5) return 7.5; const a = clamp((s - this.sd + 62) / 56, 0, 1); return a > 0 ? 1 - smooth(a) * (this.g.R.half + 1 - this.dw) : null; }
+  leash(p) { return this.on && this.sd - this.g.van.s < 70 ? this.g.van.s - 8.5 - p.aim * 3 : null; }
+  _door() { const k = this.h / this.H; this.door.scale.y = Math.max(0.001, 1 - k); this.door.position.y = this.h + (this.H - this.h) / 2; }
+  begin() { super.begin(); const g = this.g; this.dur = (this.sd - g.van.s) / (g.van.top0 * 0.95) / 0.45; g.hud.call('车库门正在落下！', '再快一点'); g.audio.play('alarm', { vol: 0.5 }); }
+  hud() { return this.on && !this.passed ? { kind: 'garage', h: clamp(this.h / this.H, 0, 1), need: 2.35 / this.H, dist: Math.max(0, this.sd - this.g.van.s) } : null; }
+  update(dt) {
+    const g = this.g, van = g.van;
+    if (!this.on) return;
+    if (!this.passed) {
+      for (const p of g.police.list) if (p.s > this.sd - 26 && p.s > van.s) { p.s = this.sd - 26; p.v = Math.min(p.v, 4); } // 抢在前面的警车不进车库
+      this.h = Math.max(0.35, this.h - (this.H / this.dur) * dt); this._door();
+      if (van.s + van.hl > this.sd) {
+        this.passed = true;
+        if (this.h >= 2.3) { g.stunt('压线入库', 2.5, 0); g.audio.play('whoosh'); this.slam = 14; g.win('甩掉了！', '车库门在警车鼻子前关上', { r: 9, a0: 0.95, w: -0.2, y: 2.2, ty: 2.3 }); }
+        else { // 撞开卷帘门：门越低伤得越重
+          const k = clamp((2.3 - this.h) / 1.7, 0.2, 1); van.v *= 0.55; this.torn = true;
+          for (let i = 0; i < 10; i++) g.bodies.add(g.dyn.get('o_barrier'), this.sd, (Math.random() - 0.5) * 6, 1 + Math.random() * 2, { vs: van.v * (0.6 + Math.random()), vx: (Math.random() - 0.5) * 10, vy: 5, spin: 9, scale: 0.55 });
+          this.door.visible = false;
+          g.crash({ dmg: 14 + 40 * k, loss: 0.03 + 0.08 * k, shake: 1, at: [this.sd, van.x, 1.5], side: 1, heavy: true });
+          if (van.hp > 0) g.win('撞门而入！', '卷帘门报销了，人还在', { r: 9, a0: 0.95, w: -0.2, y: 2.2, ty: 2.3 });
+        }
+      }
+    } else if (!this.torn && this.h > 0) { this.h = Math.max(0, this.h - this.slam * dt); this._door(); if (this.h === 0) { g.engine.shake(0.4); g.audio.play('doorbang'); g.fx.emit('dust', this.sd, 0, 0.2, 14, { drag: 0, speed: 5, size: 0.8 }); } }
+    if (this.passed) { // 警车撞在门上
+      for (const p of g.police.list) if (p.s + p.hl > this.sd - 0.7) {
+        p.s = this.sd - p.hl - 0.7; p.v = 0;
+        if (!p.stopped && p.mode !== 'wreck') { p.stopped = true; if (this.dents++ < 3) { g.audio.play('crash', { vol: 0.5 }); g.engine.shake(0.25); this.door.rotation.x = -0.12; } }
+      }
+      this.door.rotation.x = damp(this.door.rotation.x, 0, 8, dt);
+    }
+  }
+}
+
+// ============================================================ 火车道口
+export class TrainFinale extends Finale {
+  constructor(g) {
+    super(g);
+    this.sc = g.plan.total - 150; this.trig = this.sc - 400; this.side = g.rng.chance(0.5) ? 1 : -1; // 火车从哪侧来
+    const T = g.track, w = g.R.half;
+    const rails = mesh((k) => {
+      for (const z of [-0.75, 0.75]) k.add(box(180, 0.16, 0.12, 0.02), '#cfc8ba', 'metal', { y: 0.12, z });
+      for (let i = 0; i < 128; i++) { const x = -89.6 + i * 1.4; if (Math.abs(x) < w + 0.4) continue; k.add(box(0.36, 0.12, 2.5, 0.02), '#6b4636', 'matte', { x, y: 0.05 }); }
+      k.add(box(w * 2 + 1.2, 0.1, 3.4, 0.03), '#8a6a52', 'matte', { y: 0.02 });
+    }, { cast: false });
+    // 道口警示：交叉牌 + 闪灯 + 起落杆
+    this.arms = []; this.lights = [];
+    for (const s of [-1, 1]) {
+      const post = mesh((k) => { k.add(cyl(0.12, 0.14, 4.4, 10), '#f8edd2', 'satin', { y: 2.2 }); for (const r of [0.75, -0.75]) { k.add(box(2.1, 0.3, 0.08, 0.02), '#f8edd2', 'satin', { y: 4.2, z: -0.1, rz: r }); k.add(box(0.7, 0.31, 0.09, 0.02), '#ef4a2a', 'satin', { y: 4.2, z: -0.1, rz: r }); } k.add(box(1.5, 0.5, 0.2, 0.06), '#2a1d1a', 'satin', { y: 2.9 }); k.add(box(0.8, 1.1, 0.8, 0.08), '#8a7a68', 'matte', { y: 0.55, z: 0.1 }); });
+      post.position.set(s * (w + 0.9), 0, -5.4); this.root.add(post);
+      for (const u of [-0.42, 0.42]) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshStandardMaterial({ color: '#5a1a12', emissive: '#ff3a1a', emissiveIntensity: 0 })); m.position.set(s * (w + 0.9) + u, 2.9, -5.55); this.root.add(m); this.lights.push([m, u > 0]); }
+      const arm = new THREE.Group(); arm.position.set(s * (w + 0.9), 1.15, -5.4);
+      arm.add(mesh((k) => { for (let i = 0; i < 7; i++) k.add(box(w / 7, 0.16, 0.1, 0.02), i & 1 ? '#f8edd2' : '#ef4a2a', 'satin', { x: -s * (0.4 + (i + 0.5) * (w / 7)) }); }));
+      arm.rotation.z = -s * 1.35; this.root.add(arm); this.arms.push([arm, s]);
+    }
+    this.L = 96;
+    this.train = createTrain(10); const TR = this.train.root || this.train; this.L = this.train.length || this.train.userData?.length || new THREE.Box3().setFromObject(TR).getSize(new THREE.Vector3()).z;
+    this.tr = TR; TR.rotation.y = this.side > 0 ? Math.PI / 2 : -Math.PI / 2; TR.visible = false; this.root.add(TR); // 局部坐标里 +X 是道路左侧
+    this.front = 400; this.sp = 24;
+    // 便道土坡：来不及就从这里飞过火车
+    this.rx = -this.side * (w - 2.5); this.r0 = this.sc - 31; this.rl = 14; this.rh = 3.3; this.rw = 2.6;
+    const mound = mesh((k) => {
+      const n = 7; for (let i = 0; i < n; i++) { const h = (this.rh * (i + 1)) / n; k.add(taper(this.rw * 2 + 1.4, h, this.rl / n + 0.06, this.rw * 2, this.rl / n + 0.06, 0.02), i & 1 ? '#b5794a' : '#c08652', 'matte', { y: h / 2 - 0.05, z: -this.rl / 2 + (i + 0.5) * (this.rl / n) }); }
+      k.add(box(0.7, 0.08, this.rl + 0.1, 0.02), '#ffc23d', 'satin', { x: this.rw - 0.5, y: this.rh / 2 + 0.17, rx: -Math.atan(this.rh / this.rl) }); k.add(box(0.7, 0.08, this.rl + 0.1, 0.02), '#ffc23d', 'satin', { x: -this.rw + 0.5, y: this.rh / 2 + 0.17, rx: -Math.atan(this.rh / this.rl) });
+    });
+    mound.position.set(-this.rx, 0, this.r0 + this.rl / 2 - this.sc); this.root.add(mound);
+    const ab = arrowBoard(this.rx > 0 ? 1 : -1); ab.position.set(-(this.rx + Math.sign(this.rx) * (this.rw + 1.6)), 0, this.r0 - this.sc); this.root.add(ab);
+    T.place(this.root, this.sc, 0, 0, 0);
+  }
+  begin() {
+    super.begin(); const g = this.g;
+    this.eta = (this.sc + 3 - g.van.s) / (g.van.top0 * 0.95) - 0.42; // 只靠巡航差一点点，喷一次氮气就够
+    this.front = this.eta * this.sp + 2; this.tr.visible = true; g.sprint = true;
+    g.hud.call('火车来了！', '抢在它前面冲过道口'); g.audio.play('trainhorn');
+  }
+  ground(s, x) { return this.up && s >= this.r0 && s <= this.r0 + this.rl && Math.abs(x - this.rx) < this.rw + 0.6 ? (this.rh * (s - this.r0)) / this.rl : 0; }
+  pitch(s, x) { return this.ground(s, x) > 0 ? Math.atan(this.rh / this.rl) : 0; }
+  get mine() { return Math.max(0, (this.sc + 2.5 - this.g.van.s) / Math.max(8, this.g.van.v)); }
+  hud() { return this.on && !this.passed && !this.g.over ? { kind: 'train', me: this.mine, other: Math.max(0, this.front / this.sp), side: this.side, late: !!this.late, dir: Math.sign(this.rx) } : null; }
+  leash(p) { return this.on && this.sc - this.g.van.s < 95 ? this.g.van.s - 9.5 - p.aim * 3.5 : null; }
+  stopAt(p) { return p.phase < 2.2 || this.front < -this.L - 3 ? null : this.g.van.s > this.sc - 12 && p.s < this.sc ? this.sc - 7 - p.aim * 3 : null; } // 三成司机刹不住
+  blocks(p) { return this.on && p.s > this.sc - 4.5 && p.s < this.sc + 3 && this.front < 3 && this.front > -this.L - 3 ? '撞上火车' : null; }
+  update(dt) {
+    const g = this.g, van = g.van;
+    if (!this.on) return;
+    this.t += dt;
+    if (this.front > 0) { const lead = this.front / this.sp - this.mine; this.sp = damp(this.sp, lead > 0.55 ? 27.5 : 24, 1.2, dt); } // 领先太多时火车也会加把劲，差距总在毫厘之间
+    this.front -= this.sp * dt;
+    // 火车头位置：front 米之后到达路中心。局部 +X 为左
+    this.tr.position.set(-this.side * (this.front + this.L / 2), 0, 0); this.train.animate?.(dt, { speed: this.sp });
+    const loud = Math.abs(this.front) < 60 ? 1 : clamp(1 - (Math.abs(this.front) - 60) / 200, 0.1, 1); g.audio.loop('train', this.front > -this.L - 60 ? loud : 0);
+    this.hornT = (this.hornT ?? 2.6) - dt; if (this.hornT < 0 && this.front > 0) { this.hornT = 2.2; g.audio.play('trainhorn', { pan: this.side * 0.6 }); }
+    const down = smooth(clamp((90 - this.front) / 46, 0, 1)); for (const [a, s] of this.arms) if (!a.userData.gone) a.rotation.z = -s * 1.35 * (1 - down);
+    for (const [m, odd] of this.lights) m.material.emissiveIntensity = (Math.floor(this.t * 3.4) & 1) === (odd ? 1 : 0) ? 3 : 0.1;
+    if (this.passed) return;
+    const dist = this.sc - van.s, nose = this.front - van.x * this.side, occ = nose < van.hw + 0.9 && nose > -this.L - 2; // 车头到面包车的横向距离
+    if (!this.late && dist < Math.max(18, van.v) * 2.75 && this.mine + 0.06 > this.front / this.sp && this.front > -this.L * 0.7) { this.late = true; g.warn('来不及了！冲上土坡', this.rx > 0 ? 'right' : 'left', 2.6); g.audio.play('horn'); }
+    // 坡脚
+    if (!this.up && van.s > this.r0 - 0.4 && van.s < this.r0 + 2.4 && Math.abs(van.x - this.rx) < this.rw + 0.35) { this.up = true; g.launchK = 2.15; }
+    else if (!this.up && van.s > this.r0 + 2 && van.s < this.r0 + this.rl && Math.abs(van.x - this.rx) < this.rw + van.hw) { van.x = this.rx - Math.sign(this.rx) * (this.rw + van.hw + 0.02); van.vx = -Math.sign(this.rx) * 2; }
+    // 起落杆一撞就断
+    if (!this.snap && dist < 5.6 + van.hl && dist > 0 && down > 0.5 && van.h < 1.4) { this.snap = true; for (const [a] of this.arms) { a.visible = false; a.userData.gone = true; } for (let i = 0; i < 8; i++) g.bodies.add(g.dyn.get('o_barrier'), this.sc - 5.4, van.x + (Math.random() - 0.5) * 4, 1.1, { vs: van.v * (0.7 + Math.random() * 0.6), vx: (Math.random() - 0.5) * 12, vy: 6, spin: 10, scale: 0.34 }); g.crash({ dmg: 2, loss: 0, shake: 0.25, at: [this.sc - 5, van.x, 1], side: 1, light: true }); }
+    if (van.s + van.hl > this.sc - 1.7 && van.s - van.hl < this.sc + 1.7) {
+      if (occ && van.h < 4.0) { this.passed = true; g.lose('train'); return; }
+      if (occ && !this.over) { this.over = true; g.stunt('飞越火车', 1.5, van.x); g.slow(0.3, 0.9); }
+      else if (!occ && !this.close && this.front > 0) { this.close = true; if (this.front < this.sp * 0.8) { g.slow(0.28, 0.75); g.cam.set('side', { side: -this.side, ds: 9, dx: 7.5, y: 1.6 }); } }
+    } else if (van.s - van.hl > this.sc + 1.7) {
+      this.passed = true; g.sprint = false;
+      if (this.over) { g.loseCargo(0.09, '飞车颠簸'); g.win('飞过去了！', '追兵全被火车拦在对面', { r: 9.5, a0: 0.8, w: -0.16, y: 2.4, ty: 2.4, wait: true }); }
+      else if (this.front > 0) { g.run.beatTrain = true; g.stunt('抢过道口', 4, van.x); g.win('抢过道口！', '追兵全被火车拦在对面', { r: 9.5, a0: 0.8, w: -0.16, y: 2.4, ty: 2.4 }); }
+      else g.win('甩掉了！', '前面就是安全屋', { r: 9.5, a0: 0.8, w: -0.16, y: 2.4, ty: 2.4 });
+    }
+  }
+}
+
+// ============================================================ 吊桥
+export class BridgeFinale extends Finale {
+  constructor(g) {
+    super(g);
+    const T = g.track, w = g.R.half;
+    this.h1 = g.plan.total - 240; this.h2 = this.h1 + 120; this.leaf = 37; this.trig = this.h1 - 380;
+    this.lip = this.h1 + this.leaf; this.far = this.h2 - this.leaf; this.gap = this.far - this.lip;
+    this.A = 0.19; this.a = 0; // 桥面抬升的正切值
+    this.need = g.van.top0 * 1.2;
+    // 反推起跳系数：恰好以 need 速度起跳时刚好够到对岸
+    this.k = (this.gap * 24) / (2 * this.A * this.need * this.need) * 1.0;
+    const tex = canvasTex(256, 512, (c, W, H) => { c.fillStyle = '#6a5a56'; c.fillRect(0, 0, W, H); for (let y = 0; y < H; y += 32) { c.fillStyle = 'rgba(255,240,214,.13)'; c.fillRect(0, y, W, 5); c.fillStyle = 'rgba(20,10,10,.22)'; c.fillRect(0, y + 16, W, 3); } c.fillStyle = '#ffc23d'; c.fillRect(W / 2 - 7, 0, 4, H); c.fillRect(W / 2 + 3, 0, 4, H); c.fillStyle = '#f8edd2'; c.fillRect(6, 0, 5, H); c.fillRect(W - 11, 0, 5, H); }, { repeat: true });
+    tex.repeat.set(1, 2);
+    const mk = (dir) => {
+      const g0 = new THREE.Group(), L = this.leaf;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(w * 2, 0.5, L), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 })); deck.position.set(0, -0.25, (dir * L) / 2); deck.receiveShadow = deck.castShadow = true;
+      const steel = mesh((k) => {
+        for (const s of [-1, 1]) { k.add(box(0.5, 1.5, L, 0.06), '#d6452c', 'satin', { x: s * (w + 0.25), y: -0.3, z: (dir * L) / 2 }); k.add(box(0.3, 0.2, L, 0.04), '#f8edd2', 'satin', { x: s * (w + 0.25), y: 0.62, z: (dir * L) / 2 }); for (let i = 0; i < 5; i++) k.add(box(0.36, 0.3, 0.36, 0.05), '#ffd08a', 'hot', { x: s * (w + 0.25), y: 0.86, z: dir * (4 + i * 8) }); }
+        for (let i = 0; i < 9; i++) k.add(box(w * 2, 0.9, 0.35, 0.04), '#a8331f', 'satin', { y: -0.9, z: dir * (2 + i * 4.2) });
+        for (let i = 0; i < 10; i++) k.add(box((w * 2) / 10, 0.52, 0.5, 0.02), i & 1 ? '#2a1d1a' : '#ffc23d', 'satin', { x: -w + ((i + 0.5) * w * 2) / 10, y: -0.24, z: dir * L });
+      });
+      g0.add(deck, steel); this.root.add(g0); return g0;
+    };
+    this.l1 = mk(1); this.l2 = mk(-1); T.place(this.l1, this.h1, 0, 0, 0); T.place(this.l2, this.h2, 0, 0, 0);
+    this.q1 = this.l1.quaternion.clone(); this.q2 = this.l2.quaternion.clone();
+    // 桥头塔楼与配重
+    const tower = () => mesh((k) => { for (const s of [-1, 1]) { k.add(taper(3, 16, 4.4, 2.4, 3.6, 0.16), '#e9d3a8', 'matte', { x: s * (w + 2.6), y: 3 }); k.add(box(3.6, 0.8, 5, 0.1), '#c8412a', 'satin', { x: s * (w + 2.6), y: 11.2 }); k.add(taper(3, 2.4, 4.2, 0.4, 0.6, 0.06), '#1f6f6b', 'satin', { x: s * (w + 2.6), y: 12.8 }); k.add(box(0.2, 1.3, 1.1, 0.03), '#ffcf7a', 'warm', { x: s * (w + 1.15), y: 8, z: -0.6 }); } });
+    for (const s of [this.h1 - 3, this.h2 + 3]) { const t = tower(); T.place(t, s, 0, 0, 0); this.root.add(t); }
+    this.wy = T.elev(this.h1) - 8.2;
+  }
+  begin() { super.begin(); const g = this.g; g.sprint = true; g.hud.call('吊桥升起来了！', `冲到 ${Math.round(this.need * g.van.dispK)} km/h 飞过去`); g.audio.play('bridge'); }
+  ground(s) {
+    if (this.res === 'fall' && s > this.lip) return -40;
+    if (s <= this.h1 || s >= this.h2) return 0;
+    if (s < this.lip) return (s - this.h1) * this.a;
+    if (s > this.far) return (this.h2 - s) * this.a;
+    return -40;
+  }
+  leash(p) { return this.on && this.lip - this.g.van.s < 90 ? this.g.van.s - 7.5 - p.aim * 3 : null; }
+  pitch(s) { return s > this.h1 && s < this.lip ? Math.atan(this.a) : s > this.far && s < this.h2 ? -Math.atan(this.a) : 0; }
+  margin(s) { return s > this.h1 - 6 && s < this.h2 + 6 ? 0 : null; }
+  hud() { const g = this.g; return this.on && !this.jumped && !g.over ? { kind: 'bridge', need: Math.round(this.need * g.van.dispK), now: Math.round(g.van.kmh), dist: Math.max(0, this.lip - g.van.s), ok: g.van.v >= this.need } : null; }
+  update(dt) {
+    const g = this.g, van = g.van;
+    if (!this.on) return;
+    this.t += dt;
+    this.a = this.A * smooth(clamp(this.t / 4.2, 0, 1));
+    this.l1.quaternion.copy(this.q1).multiply(_q.setFromAxisAngle(_x, -Math.atan(this.a))); this.l2.quaternion.copy(this.q2).multiply(_q.setFromAxisAngle(_x, Math.atan(this.a)));
+    if (van.s > this.h1 && van.s < this.lip) g.launchK = this.k;
+    if (!this.jumped && van.s >= this.lip) {
+      this.jumped = true; g.sprint = false; this.v0 = van.v; const r = van.v / this.need;
+      // 够不到也给一点宽容：≥0.93 惊险挂上
+      this.res = r >= 1 ? 'clear' : r >= 0.93 ? 'edge' : 'fall';
+      if (this.res === 'fall') { van.air = true; van.vy = van.v * this.A * this.k * 0.8; } else { van.air = true; van.airT = 0; van.vy = van.v * this.A * this.k * (r < 1 ? 1 / (r * r) : 1) + (this.res === 'edge' ? 0.2 : 0.9); g.guard = true; }
+      g.slow(0.3, this.res === 'fall' ? 1.0 : 2.1); g.cam.set('side', { side: 1, ds: 7, dx: 11, y: 0.4 });
+      g.audio.play('jump'); g.ui.banner(this.res === 'fall' ? '不够快……' : '飞——！', '', this.res === 'fall' ? 'bad' : 'gold', 1500);
+    }
+    if (this.jumped && !this.done) {
+      if (this.res === 'fall' && !this.slammed && van.s + van.hl > this.far) { // 一头撞在对岸桥面断口上
+        this.slammed = true; van.s = this.far - van.hl; van.v = 0; van.vy = Math.min(van.vy, 0); g.engine.shake(1); g.audio.play('crash'); g.explode(van.s + 2, van.x, 0.8); g.fx.emit('cash', van.s, van.x, van.h + 1.5, 30, { drag: 0, speed: 8, up: 7, life: 3 });
+      }
+      if (this.res === 'fall' && van.h < -7.2) { this.done = true; g.splash(van.s, van.x); g.lose('water'); }
+      else if (this.res !== 'fall' && !van.air && van.s > this.far - 1) {
+        this.done = true; g.run.jumped = true; g.guard = false; g.cam.set('chase');
+        for (let i = 0; i < 3; i++) g.fx.emit('spark', van.s - 2, van.x + (i - 1), 0.2 + van.h, 12, { drag: 0.7, speed: 7, up: 5 });
+        g.engine.shake(0.9);
+        if (this.res === 'edge') { g.crash({ dmg: 18, loss: 0.09, shake: 1, at: [van.s, van.x, van.h + 0.4], side: 1, heavy: true }); g.stunt('险些落水', 1, van.x); } else g.stunt('飞跃吊桥', 5, van.x);
+        if (van.hp > 0) this.land = 0.9;
+      }
+    }
+    if (this.land > 0) { this.land -= dt; if (this.land <= 0) g.win(this.res === 'edge' ? '挂住了！' : '飞过来了！', '警车全泡在河里', { r: 9.5, a0: 0.85, w: -0.16, y: 2.6, ty: 2.4 }); }
+    // 追兵冲出断桥落水
+    if (this.jumped || g.over) for (const p of g.police.list) if (!p.gone && p.mode !== 'parked' && p.s > this.lip && p.s < this.far + 2) {
+      if (p.mode !== 'wreck') { p.mode = 'wreck'; p.t = 0; p.vs = p.v * 0.8; p.vy = p.v * this.A * 0.5; p.vx = 0; p.spin = 1.6; p.dir = 0; p.y = this.ground(this.lip - 0.1); p.boomed = true; p.q.identity(); p.river = true; }
+      if (p.river && p.y <= 0.01 && !p.wet) { p.wet = true; g.splash(p.s, p.x); p.mesh.root.visible = false; }
+    }
+  }
+}
+const _q = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0);
+
+export const makeFinale = (g) => new { none: GarageFinale, train: TrainFinale, bridge: BridgeFinale }[g.route.finale](g);
