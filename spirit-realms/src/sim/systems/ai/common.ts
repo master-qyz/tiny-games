@@ -85,3 +85,5 @@ export function inTele(t: Tele, x: number, z: number, pad = 0.6): boolean {
  */
 const HP_MAX = 6.5, ATK_MAX = 4;
 export const threat = (lv: number) => { const k = 1 - Math.exp(-(Math.max(1, lv) - 1) / 9); return { hp: 1 + (HP_MAX - 1) * k, atk: 1 + (ATK_MAX - 1) * k }; };
+/** 野外单位的后期补强：四纹、阵眼、共鸣陆续到位后玩家的输出与体魄又翻数倍，野兽须同步变得耐打、咬得疼（界主另有 bossHp，不用此曲线） */
+export const seasoned = (lv: number) => ({ hp: 1 + Math.max(0, lv - 8) * 0.032, atk: 1 + Math.max(0, lv - 16) * 0.08 });

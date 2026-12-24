@@ -6,7 +6,7 @@ import { addMods, beastStats } from '../../../shared/formulas';
 import { ELEMENT_WORLD } from '../../../shared/data/elements';
 import { gameOf, svc } from '../../services';
 import type { World } from '../../world';
-import { alivePlayer, brain, cloneStats, d2, def, hasSt, inTele, rooted, setMood, teles, threat, traitStats, unitStats } from './common';
+import { alivePlayer, brain, cloneStats, d2, def, hasSt, inTele, rooted, seasoned, setMood, teles, threat, traitStats, unitStats } from './common';
 import { awayFrom, goTo, stand } from './move';
 import { fight, held, tickCast } from './attack';
 import { alive, targetable } from './threat';
@@ -21,7 +21,7 @@ const worldWith = (p: PlayerEnt): World | undefined => { for (const w of gameOf(
 /** 随行面板 = 灵兽个体 × 系数 × (1+随行强度)，饥饿时萎靡、心情好时振奋 */
 function panel(p: PlayerEnt, i: BeastInst) {
   const d = getSpecies(i.sp)!, s = beastStats(i, d), k = (1 + (p.stats.mods.companion ?? 0)) * (i.hunger < 15 ? 0.75 : 1) * (i.mood > 80 ? 1.06 : i.mood < 25 ? 0.9 : 1), T = threat(i.lv), out = 1 + (T.hp - 1) * 0.55;
-  return unitStats({ hp: s.hp * COMP.hp * T.atk * (1 + (k - 1) * 0.6), atk: s.atk * COMP.atk * k * out, def: s.def * COMP.def, spi: s.spi * COMP.spi * k * out }, traitStats({}, i.traits, i.mut));
+  return unitStats({ hp: s.hp * COMP.hp * T.atk * (1 + (seasoned(i.lv).atk - 1) * 0.6) * (1 + (k - 1) * 0.6), atk: s.atk * COMP.atk * k * out, def: s.def * COMP.def, spi: s.spi * COMP.spi * k * out }, traitStats({}, i.traits, i.mut));
 }
 export function syncCompanion(p: PlayerEnt, u: BeastEnt) {
   const i = u.inst; if (!i) return; const n = panel(p, i), o = u.base; if (u.lv === i.lv && Math.abs(n.maxHp - o.maxHp) < 1 && Math.abs(n.atk - o.atk) < 0.05 && Math.abs(n.spi - o.spi) < 0.05) return;

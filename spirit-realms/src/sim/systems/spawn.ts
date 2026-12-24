@@ -6,7 +6,7 @@ import { TAU, clamp, lerp } from '../../shared/math';
 import type { BeastEnt, PlayerEnt } from '../ents';
 import { svc } from '../services';
 import type { World, System } from '../world';
-import { brain, caps, cloneStats, newBrain, threat, traitStats, unitStats, type Caps } from './ai/common';
+import { brain, caps, cloneStats, newBrain, seasoned, threat, traitStats, unitStats, type Caps } from './ai/common';
 import { solidAt } from './ai/nav';
 import { isNight } from './ai/wild';
 
@@ -21,7 +21,7 @@ const BOSS_HP: Record<string, number> = { verdantstag: 0.72, leviakun: 0.5 };
 function spawnBeast(w: World, sp: string, lv: number, x: number, z: number, o: Parameters<typeof svc.spawnBeast>[5] = {}): BeastEnt {
   const d = getSpecies(sp); if (!d) throw new Error('未知灵兽 ' + sp); const mode = o.mode ?? 'wild', wild = mode === 'wild' || mode === 'boss' || (mode === 'summon' && o.owner === undefined); lv = clamp(Math.round(lv) || 1, 1, 70);
   const n = wild && mode !== 'boss' ? 1 + 0.4 * Math.max(0, w.units.size ? [...w.players.values()].filter(p => Math.hypot(p.x - x, p.z - z) < 90).length - 1 : 0) : 1;
-  const s = wildStats(lv, d, n, w.game.save.rules.difficulty), tier = w.tier > 0 && wild ? w.tier - 1 : 0, T = wild ? threat(lv) : { hp: 1, atk: 1 }, hpK = T.hp * (wild && !w.tier ? softHp(lv) : 1) * (o.elite ? 2.2 : 1) * (o.mut ? 1.25 : 1) * (1 + tier * 0.15) * (mode === 'boss' ? d.boss ? bossHp(lv) * (BOSS_HP[sp] ?? 1) : 4 + 3.2 * bossHp(lv) : 1) * (mode === 'summon' ? 0.6 : 1) * (o.mul ?? 1), atkK = T.atk * (wild && !w.tier ? softAtk(lv) : 1) * (o.elite ? 1.25 : 1) * (o.mut ? 1.1 : 1) * (1 + tier * 0.08) * (mode === 'boss' && !d.boss ? 1.3 : 1);
+  const s = wildStats(lv, d, n, w.game.save.rules.difficulty), tier = w.tier > 0 && wild ? w.tier - 1 : 0, T = wild ? threat(lv) : { hp: 1, atk: 1 }, S = mode === 'wild' ? seasoned(lv) : { hp: 1, atk: 1 }, hpK = T.hp * S.hp * (wild && !w.tier ? softHp(lv) : 1) * (o.elite ? 2.2 : 1) * (o.mut ? 1.25 : 1) * (1 + tier * 0.15) * (mode === 'boss' ? d.boss ? bossHp(lv) * (BOSS_HP[sp] ?? 1) : 4 + 3.2 * bossHp(lv) : 1) * (mode === 'summon' ? 0.6 : 1) * (o.mul ?? 1), atkK = T.atk * S.atk * (wild && !w.tier ? softAtk(lv) : 1) * (o.elite ? 1.35 : 1) * (o.mut ? 1.1 : 1) * (1 + tier * 0.08) * (mode === 'boss' && !d.boss ? 1.3 : 1);
   const base = unitStats({ hp: s.hp * hpK, atk: s.atk * atkK, def: s.def, spi: s.spi }, wild ? traitStats({}, undefined, o.mut) : {}), scale = o.scale ?? (o.elite ? 1.3 : mode === 'boss' && !d.boss ? 1.7 : 1), size = d.body.size * scale;
   const e = w.add<BeastEnt>({
     kind: 'beast', sp, inst: o.inst, owner: o.owner, mode, shiny: o.shiny ?? o.inst?.shiny ?? (mode === 'wild' && w.rng.chance(SPAWN.shiny)), mut: o.mut, scale, phase: 1, home: o.home ?? { x, z, r: mode === 'boss' ? 26 : 14 }, ai: newBrain(w), atkMul: 1, tame: 0,
