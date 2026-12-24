@@ -162,6 +162,11 @@ describe('界主', () => {
     p.save.bag.splice(0, p.save.bag.length, ...old.map(() => null)); w.def = { ...w.def, core: 'core_primal' }; w.rng.chance = () => false; fell(); expect(svc.count(p, 'core_primal')).toBe(1); fell(); expect(svc.count(p, 'core_primal')).toBe(1); svc.take(p, 'core_primal', 1); fell(); expect(svc.count(p, 'core_primal')).toBe(1);
     svc.take(p, 'core_primal', 1); (p.save.marks ??= {})['build:monument'] = 1; fell(); expect(svc.count(p, 'core_primal')).toBe(0);
   });
+  it('够不着的高台上也会挨天雷；臣服后分身一并散去', () => {
+    const e = boot(1), [w, x, z] = field(e), p = e.p; level(e, 40); const b = svc.spawnBeast(w, 't_boss', 20, x, z + 6, { mode: 'boss', home: { x, z: z + 6, r: 24 } }); expect(until(e, () => b.ai.st === 'fight', 4)).toBe(true);
+    const y = w.ground(x, z) + 14; let hurt = 0; e.game.bus.on('damage' as never, ((d: any) => { if (d.tgt === p) hurt += d.n; }) as never); w.add({ kind: 'platform', x, y, z, rot: 0, radius: 2, height: 0.4, r: 2, dead: false } as never); for (let i = 0; i < 300; i++) { p.x = x; p.z = z; p.y = y; p.downed = undefined; p.hp = p.stats.maxHp; e.game.tick(); } expect(hurt).toBeGreaterThan(0);
+    svc.castOps(w, b, [{ op: 'summon', kind: 'spirit', count: 2, dur: 30, interval: 1, reach: 3, ops: [], clone: true }], svc.makeCtx(b, 'fire')); const mine = () => [...w.units.values()].filter(u => u.kind === 'summon' && u.owner === b.id && !u.dead).length; expect(mine()).toBeGreaterThan(0); svc.hurt(w, b, 1e9, { src: p }); expect(b.ai.submit).toBeGreaterThan(0); expect(mine()).toBe(0);
+  });
   it('脱战重置回满并回到一阶段；臣服超时离去', () => {
     const e = boot(1), [w, x, z] = field(e), p = e.p; level(e, 50); const b = svc.spawnBeast(w, 't_boss', 5, x, z + 10, { mode: 'boss', home: { x, z: z + 10, r: 24 } }); until(e, () => b.ai.st === 'fight', 4); b.hp = b.stats.maxHp * 0.5; e.run(0.2); expect(b.phase).toBe(2); tp(w, p, x > 0 ? x - 110 : x + 110, z); expect(until(e, () => b.phase === 1 && b.ai.st === 'idle', 30)).toBe(true); expect(b.hp).toBe(b.stats.maxHp); expect([...w.units.values()].filter(u => u.kind === 'beast' && u.mode === 'summon').length).toBe(0);
     tp(w, p, x, z); until(e, () => b.ai.st === 'fight', 8); svc.hurt(w, b, 1e9, { src: p }); expect(b.ai.submit).toBeGreaterThan(0); e.run(1); w.state.spawn.next = 1e9; expect(until(e, () => !!b.dead, BOSS.submit + 5)).toBe(true);

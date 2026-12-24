@@ -40,7 +40,10 @@ function phaseUp(w: World, u: BeastEnt) {
   const pool = w.def.spawns.filter(s => getSpecies(s.sp) && !getSpecies(s.sp)!.boss && s.w >= 5), cnt = pool.length ? Math.min(6, u.phase + Math.ceil((n - 1) / 2)) : 0;
   for (let i = 0; i < cnt; i++) { const a = u.rot + i / cnt * Math.PI * 2 + 0.6, r = 6 + w.rng.range(0, 3), m = svc.spawnBeast(w, w.rng.pick(pool).sp, Math.max(1, u.lv - 3), u.x + Math.sin(a) * r, u.z + Math.cos(a) * r, { mode: 'summon', home: { x: u.home.x, z: u.home.z, r: arenaR(u) } }); if (m) { (b.adds ??= []).push(m.id); m.expire = w.time + 60; w.fx({ f: 'magic', s: 'portal', x: m.x, y: m.y, z: m.z, el: d.element }); } }
 }
-const dismiss = (w: World, u: BeastEnt) => { for (const id of brain(u).adds ?? []) { const e = w.get(id); if (e) e.dead = true; } brain(u).adds = []; };
+/** 遣散助阵的灵兽与它自己召出的分身：臣服之后不该还有影子追着人打 */
+const dismiss = (w: World, u: BeastEnt) => { for (const id of brain(u).adds ?? []) { const e = w.get(id); if (e) e.dead = true; } brain(u).adds = []; for (const e of w.units.values()) if (e.kind === 'summon' && e.owner === u.id && !e.dead) { e.dead = true; w.fx({ f: 'die', id: e.id, x: e.x, y: e.y, z: e.z }); } };
+/** 目标站在够不着的高处（平台、断崖）：引天雷砸向其立足处，免得高台上白打 */
+const smite = (el: Element): SkillOp[] => [{ op: 'proj', at: 'target', pattern: 'rain', count: 3, area: 1.6, interval: 0.22, delay: 0.7, speed: 26, radius: 1.6, dist: 40, shape: 'meteor', element: el, payload: { power: 0.9, knock: 9, lift: 2 } }];
 function reset(w: World, u: BeastEnt) { clearHate(u); brain(u).by.clear(); u.dmgBy = {}; dismiss(w, u); setState(w, u, 'return', 12); setMood(w, u, undefined); }
 
 export function tickBoss(w: World, u: BeastEnt, dt: number) {
@@ -57,6 +60,8 @@ export function tickBoss(w: World, u: BeastEnt, dt: number) {
       const out = Math.hypot(u.x - u.home.x, u.z - u.home.z) / arenaR(u); if (out > 1) b.tether = true; else if (out < 0.6) b.tether = false;
       if (b.tether) { goTo(w, u, dt, u.home.x, u.home.z, rooted(u) ? 0 : spd * 1.4, arenaR(u) * 0.5); return; }
       const t = currentTarget(w, u, 70); if (!t) { stand(w, u, dt); return; }
+      const perched = t.y - u.y - u.height > 3; b.perch = perched ? (b.perch ?? 0) + dt : 0;
+      if (b.perch > 3.5) { b.perch = 0; u.anim = 'attack'; u.animLock = 0.8; w.fx({ f: 'sfx', s: 'roar', x: u.x, y: u.y, z: u.z }); svc.castOps(w, u, smite(d.element), svc.makeCtx(u, d.element, { key: 'ai', atk: u.stats.atk * u.atkMul, spi: u.stats.spi, target: t.id, ax: t.x, ay: t.y, az: t.z, rot: u.rot, ox: u.x, oy: u.y, oz: u.z })); }
       if (!fight(w, u, t, dt, rooted(u) ? 0 : spd, [1.2, 0.8, 0.45][u.phase - 1] ?? 1)) { // 够不到（站在高处卡位）：跃至目标身旁
         b.stuck = 0; const a = Math.atan2(u.x - t.x, u.z - t.z), r = u.radius + 1.5; w.fx({ f: 'magic', s: 'portal', x: u.x, y: u.y, z: u.z, el: d.element }); u.x = t.x + Math.sin(a) * r; u.z = t.z + Math.cos(a) * r; u.y = w.ground(u.x, u.z, t.y + 0.5); w.fx({ f: 'magic', s: 'portal', x: u.x, y: u.y, z: u.z, el: d.element });
       }
