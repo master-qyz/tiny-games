@@ -41,3 +41,18 @@ test('刷新后换了名字和颜色：同一台车，新样子，朋友也看�
   await a.wait((m) => m.t === 's' && m.E?.some((e) => e[0] === 'look' && e[1].name === '新')); c.ws.terminate(); await new Promise((r) => setTimeout(r, 150));
   const d = await client(J({ t: 'join', room: ia.room, token: ib.token, name: '旧' })), id = await d.wait((m) => m.t === 'init'); assert.equal(id.players.find((p) => p.id === ib.you).name, '新', '自动重连不改样子'); a.ws.close(4000); d.ws.close(4000);
 });
+test('随机组队：第二个人进到同一个公共工地；私人房间不会被随机进来', async () => {
+  const priv = await client(J({ t: 'create' })), ip = await priv.wait((m) => m.t === 'init'); assert.equal(ip.open, 0);
+  const a = await client(J({ t: 'match' })), ia = await a.wait((m) => m.t === 'init'), b = await client(J({ t: 'match' })), ib = await b.wait((m) => m.t === 'init');
+  assert.equal(ia.open, 1); assert.equal(ib.room, ia.room); assert.notEqual(ia.room, ip.room); assert.notEqual(ib.you, ia.you);
+  a.ws.send(JSON.stringify({ t: 'chat', s: '加我微信' })); a.ws.send(JSON.stringify({ t: 'quick', i: 6 })); const said = await b.wait((m) => m.t === 's' && m.E?.some((e) => e[0] === 'chat')); assert.deepEqual(said.E.filter((e) => e[0] === 'chat').map((e) => e[1].s), ['谢谢！']);   // 公共工地只有快捷语
+  const h = await (await fetch(`http://localhost:${PORT}/api/health`)).json(); assert.equal(h.open, 2); for (const c of [priv, a, b]) c.ws.close(4000);
+});
+test('静态文件：压缩、ETag、只许 GET', async () => {
+  const u = `http://localhost:${PORT}/vendor/three.module.min.js`, r = await fetch(u, { headers: { 'accept-encoding': 'br' } }); assert.equal(r.headers.get('content-encoding'), 'br'); assert.ok(+r.headers.get('content-length') < 120e3); assert.match(await r.text(), /export/);
+  assert.equal((await fetch(u, { headers: { 'if-none-match': r.headers.get('etag') } })).status, 304); assert.equal((await fetch(u, { method: 'POST' })).status, 405); assert.equal((await fetch(u, { method: 'HEAD' })).status, 200);
+});
+test('同一个来源开房太快会被拦；别的来源不受影响', async () => {
+  const from = (ip) => new Promise((ok) => { const ws = new WebSocket(`ws://localhost:${PORT}/ws`, { headers: { 'x-forwarded-for': ip } }); ws.binaryType = 'arraybuffer'; ws.on('open', () => ws.send(JSON.stringify(J({ t: 'create' })))); ws.on('message', (d, bin) => { const m = decode(bin ? d : d.toString()); if (m.t === 'init' || m.t === 'err') { ok(m); ws.close(4000); } }); });
+  for (let i = 0; i < 15; i++) assert.equal((await from('203.0.113.7')).t, 'init'); assert.match((await from('203.0.113.7')).why, /太快/); assert.equal((await from('203.0.113.8')).t, 'init');
+});

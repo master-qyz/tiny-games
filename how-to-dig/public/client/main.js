@@ -52,7 +52,7 @@ addEventListener('resize', resize); resize();
 const profile = Object.assign({ name: `挖机${10 + ((Math.random() * 89) | 0)}号`, color: COLORS[(Math.random() * COLORS.length) | 0], hat: 'helmet' }, store.get('profile', {}));
 const settings = { master: 0.8, music: 0.5, sfx: 0.9, sens: 1, invert: false, quality: 'high' };
 let G = null;           // 当前会话
-let online = false;
+let online = false, lobby = 0;   // 有没有联机服务器；公共工地里有几个人
 
 // ---------------- 输入 ----------------
 const input = createInput(canvas, {
@@ -78,6 +78,7 @@ function enableTouch() {
 const ui = createUI({
   onSolo: (p) => { saveProfile(p); unlockAudio(); start({ solo: true, cont: p.cont }); },
   onCreateRoom: (p) => { saveProfile(p); unlockAudio(); start({ hello: { t: 'create', ...profile } }); },
+  onMatch: (p) => { saveProfile(p); unlockAudio(); start({ hello: { t: 'match', ...profile } }); },
   onJoinRoom: (code, p) => { saveProfile(p); unlockAudio(); start({ hello: { t: 'join', room: code, ...profile } }); },
   onNewGame: () => { store.del('save'); },
   onBuy: (id) => G?.buy(id),
@@ -168,7 +169,7 @@ class Game {
   }
   init(m) {
     if (this.tv) this.clearWorld();
-    this.id = m.you; this.epoch = m.e; this.room = m.room || null; this.ready = false; this.off = null; this.charging = false; this.charge = 0; this.wr = 0; this.buried = this.flat = false;
+    this.id = m.you; this.epoch = m.e; this.room = m.room || null; this.open = !!m.open; ui.setPublic(this.open); this.ready = false; this.off = null; this.charging = false; this.charge = 0; this.wr = 0; this.buried = this.flat = false;
     this.t = new Terrain(m.seed);
     if (m.seed2 || m.hub.k) { this.t.setBase(m.seed2, m.hub); this.t.reset(); }
     this.tv = new TerrainView(scene, this.t); this.tv.setLow(quality === 'low');
@@ -199,7 +200,7 @@ class Game {
     const c = this.team.ch, sv = this.team.earned > 0;
     setTimeout(() => { if (G !== this) return; ui.banner(CHAPTERS[c].title, sv ? '继续开工' : '挖宝 → 修路 → 滚进蛤总嘴里', { ms: 3200, tone: 'chapter' }); audio.play('chapter'); }, 900);
     if (!sv) setTimeout(() => { if (G === this) this.talk('intro', ['新来的？我是蛤总，这儿的老板。', '有货就往我嘴里送。扔得动的扔，扔不动的……你不是挖掘机吗？挖条路，让它自己滚过来。']); }, 4200);
-    if (this.room) { history.replaceState(null, '', `?room=${this.room}`); ui.toast(`房间 ${this.room}：把网址发给朋友就能一起挖`, { kind: 'good' }); }
+    if (this.room) { history.replaceState(null, '', `?room=${this.room}`); ui.toast(this.open ? `公共工地 ${this.room}：随时会有人开着挖掘机进来` : `房间 ${this.room}：把网址发给朋友就能一起挖`, { kind: 'good' }); }
     canvas.focus(); if (!input.touch) input.lock();
   }
   talk(id, lines, force) { if (this.said[id] && !force) return; this.said[id] = 1; ui.speech(lines, { who: FROG }); audio.play('ribbit'); }
@@ -802,13 +803,14 @@ function start(opt) {
 function toTitle(room) {
   G?.dispose(); input.enabled = false; input.unlock(); input.reset(); env.sky(0); env.revealWhale(false); env.setMood('day'); history.replaceState(null, '', room ? `?room=${room}` : location.pathname);
   G = new Game({ demo: true, seed: 20240817 }); title();
+  if (online) probe().then(() => { if (G?.demo) title(); });
 }
 function title() {
   const s = store.get('save', null), url = new URLSearchParams(location.search).get('room');
-  ui.showTitle({ hasSave: !!s, saveText: s ? `${CHAPTERS[s.ch]?.title || ''} · ¥${(s.money || 0).toLocaleString()}` : '', online, roomFromUrl: url ? url.toUpperCase().slice(0, 6) : '', profile, hats: [...ownedHats()].filter((h) => HATS[h]) });
+  ui.showTitle({ hasSave: !!s, lobby, saveText: s ? `${CHAPTERS[s.ch]?.title || ''} · ¥${(s.money || 0).toLocaleString()}` : '', online, roomFromUrl: url ? url.toUpperCase().slice(0, 6) : '', profile, hats: [...ownedHats()].filter((h) => HATS[h]) });
   audio.music('title');
 }
-async function probe() { if (!location.protocol.startsWith('http')) return false; try { const r = await fetch('./api/health', { cache: 'no-store' }); return r.ok && (await r.json()).game === 'how-to-dig'; } catch { return false; } }
+async function probe() { if (!location.protocol.startsWith('http')) return false; try { const r = await fetch('./api/health', { cache: 'no-store' }); const j = r.ok && await r.json(); if (j?.game !== 'how-to-dig') return false; lobby = j.open | 0; return true; } catch { return false; } }
 
 G = new Game({ demo: true, seed: 20240817 });
 title();

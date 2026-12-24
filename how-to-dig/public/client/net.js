@@ -38,7 +38,7 @@ export class RemoteNet {
     const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
     let ws; try { ws = this.ws = new WebSocket(url); } catch { return this.retry(); }
     ws.binaryType = 'arraybuffer';
-    ws.onopen = () => { const again = this.token; ws.send(JSON.stringify({ ...this.hello, fresh: !this.live, t: again || this.hello.t === 'join' ? 'join' : 'create', room: this.room, token: this.token })); };
+    ws.onopen = () => { const again = this.token; ws.send(JSON.stringify({ ...this.hello, fresh: !this.live, t: again || this.hello.t === 'join' ? 'join' : this.hello.t, room: this.room, token: this.token })); };
     ws.onmessage = (e) => {
       if (this.closed || ws !== this.ws) return;
       const m = decode(e.data);

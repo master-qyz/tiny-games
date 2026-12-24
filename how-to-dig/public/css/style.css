@@ -536,7 +536,8 @@ body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto 
 #ui .second.sel { background: var(--yel2); }
 .second .ico { width: 2.1rem; height: 2.1rem; }
 .fr-panel { margin-top: .7rem; padding: .85rem; background: var(--paper); border: .2rem solid var(--ink); border-radius: 1.1rem; box-shadow: .2rem .26rem 0 var(--ink); pointer-events: auto; }
-.fr-on .mini-btn.yel { width: 100%; }
+.fr-on > .mini-btn { width: 100%; }
+#ui .fr-on > .mini-btn + .mini-btn { margin-top: .5rem; }
 .fr-or { margin: .6rem 0 .4rem; font-size: .88rem; color: var(--dim); text-align: center; }
 .fr-join { display: flex; gap: .5rem; }
 .t-in { height: 2.6rem; padding: 0 .75rem; font-size: 1.05rem; font-weight: 900; background: #fff; border: .17rem solid var(--ink); border-radius: .7rem; }
@@ -913,6 +914,12 @@ body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto 
 }
 
 /* 减少动态效果 */
+/* 不算高的电脑窗口：好友面板放到按钮右边，免得被底栏挡住 */
+@media (min-height: 521px) and (max-height: 680px) and (min-width: 920px) and (orientation: landscape) {
+  .t-btns { position: relative; }
+  .fr-panel { position: absolute; left: calc(100% + .9rem); bottom: 0; width: 17rem; margin: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #ui *, #ui *::before, #ui *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01s !important; }
   .m-rays { display: none; }

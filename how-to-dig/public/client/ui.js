@@ -381,6 +381,7 @@ export function createUI(handlers = {}) {
 
   // ───────── 聊天 ─────────
   let quickSel = -1, lastChat = 0;
+  function setPublic(v) { chatInput.readOnly = !!v; chatInput.placeholder = v ? '公共工地只能发快捷语' : '说点什么…'; }
   function selQuick(i) { quickSel = i; quickBtns.forEach((b, j) => b.classList.toggle('sel', j === i)); }
   function openChat() {
     if (mode !== 'play' || titleOn) return;
@@ -1231,7 +1232,8 @@ export function createUI(handlers = {}) {
   const tryJoin = () => { const c = codeVal(); if (c) join(c); else { shakeX(codeIn); codeIn.focus(); } };
   codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) tryJoin(); });
   codeIn.addEventListener('input', () => { if (/room=/i.test(codeIn.value)) codeIn.value = codeVal(); });
-  const frOn = h('div', 'fr-on', btn('mini-btn yel', () => on('onCreateRoom', getProf()), ico('home'), '开一个新工地'), h('div', 'fr-or', '或者加入朋友的工地'), h('div', 'fr-join', codeIn, btn('mini-btn', tryJoin, '加入')));
+  const matchText = h('span', '', '随机组队'), matchBtn = btn('mini-btn', () => on('onMatch', getProf()), ico('horn'), matchText);
+  const frOn = h('div', 'fr-on', btn('mini-btn yel', () => on('onCreateRoom', getProf()), ico('home'), '开一个新工地'), matchBtn, h('div', 'fr-or', '或者加入朋友的工地'), h('div', 'fr-join', codeIn, btn('mini-btn', tryJoin, '加入')));
   const frOff = h('div', 'fr-off', h('b', '', '联机需要先开服务器'), h('span', '', '在游戏目录运行 ', h('code', '', 'npm start'), '，用它给出的网址打开游戏，再把链接发给朋友。最多 8 台挖掘机一起挖。'));
   const frPanel = h('div', 'fr-panel', frOn, frOff);
   frPanel.hidden = true;
@@ -1327,6 +1329,7 @@ export function createUI(handlers = {}) {
     txt(frT, viaRoom ? '先自己挖' : '和朋友一起挖');
     restartBtn.hidden = !T.hasSave || !!viaRoom;
     frOn.hidden = !T.online; frOff.hidden = T.online;
+    txt(matchText, o.lobby > 0 ? `随机组队（${o.lobby} 人在挖）` : '随机组队');
     if (T.room && !T.online) { T.auto = true; toggleFriends(true); } else if (T.auto) { T.auto = false; toggleFriends(false); }   // 探测到服务器后收起说明
     if (T.room) codeIn.value = T.room;
     paintProf();
@@ -1463,7 +1466,7 @@ export function createUI(handlers = {}) {
   return {
     showTitle, hideTitle, setMode, setHud, setRadar, setCrosshair, setShop, sale, toast, banner, speech, hint, report, codex, reveal, ending, feed, floatLabel, touch,
     // 契约之外的补充
-    openChat, closeChat, root,
+    openChat, closeChat, setPublic, root,
     get typing() { const a = document.activeElement; return !!a && a.tagName === 'INPUT' && root.contains(a); },
     get settings() { return { ...settings }; },
     setQuality(q) { settings.quality = q; paintSet(); },   // 自动降画质后让面板显示实情（不存盘）
