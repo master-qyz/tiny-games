@@ -1,0 +1,60 @@
+// 无头截图：node tools/shot.mjs <页面?参数> <输出.png> [--w=960 --h=540 --frames=4 --dt=0.033 --eval="js" --wait=60000 --dpr=1 --mobile="iPad Pro 11 landscape" --max=绘制,万三角]
+// 例：node tools/shot.mjs "dev/ocean.html?q=mid&r=qingluo" .shots/ocean.png --frames=6
+// 多组：node tools/shot.mjs "a.html" 1.png :: "b.html" 2.png --w=800     （共用一个浏览器，更快）
+// 软件渲染很慢，全机用文件锁限制同时最多 2 个截图进程；请用小尺寸、少量帧，不要并行开很多。
+import { createRequire } from 'node:module';
+import { existsSync, mkdirSync, openSync, closeSync, unlinkSync, statSync, writeSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const LOCKS = 2, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+export async function lock() {
+  const dir = resolve(ROOT, 'node_modules/.shotlock'); mkdirSync(dir, { recursive: true });
+  for (;;) {
+    for (let i = 0; i < LOCKS; i++) {
+      const f = resolve(dir, `slot${i}`);
+      try { const h = openSync(f, 'wx'); writeSync(h, String(process.pid)); closeSync(h); const un = () => { try { unlinkSync(f); } catch {} }; process.on('exit', un); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { un(); process.exit(1); }); return un; }
+      catch { try { const pid = Number(readFileSync(f, 'utf8')); if ((pid && !alive(pid)) || Date.now() - statSync(f).mtimeMs > 15 * 60e3) unlinkSync(f); } catch {} }
+    }
+    await sleep(400);
+  }
+}
+/** 供脚本化试玩：const g = await launch({ url:'index.html?x', w, h }); g.page / g.errors / g.shot(path) / g.close() */
+export async function launch({ url = 'index.html', w = 960, h = 540, dpr = 1, mobile = null, wait = 120000, ready = true } = {}) {
+  const unlock = await lock();
+  const { createServer } = await import('vite');
+  const port = 5200 + Math.floor(Math.random() * 3000);
+  const server = await createServer({ root: ROOT, configFile: resolve(ROOT, 'vite.config.ts'), logLevel: 'error', cacheDir: resolve(ROOT, 'node_modules/.vite-shot-' + port), server: { port, host: '127.0.0.1', hmr: false, watch: null } });
+  await server.listen();
+  const base = `http://127.0.0.1:${server.config.server.port}/`;
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
+  const ctx = await browser.newContext(mobile ? { ...devices[mobile] } : { viewport: { width: w, height: h }, deviceScaleFactor: dpr });
+  const page = await ctx.newPage(); page.setDefaultTimeout(wait);
+  const errors = [], logs = [];
+  page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message).slice(0, 900)));
+  page.on('console', (m) => { const t = m.text(); if (/GL_CLOSE_PATH_NV|GPU stall/.test(t)) return; if (m.type() === 'error' || /THREE\.|WebGL|shader/i.test(t)) errors.push(m.type() + ': ' + t.slice(0, 1200)); else logs.push(t.slice(0, 400)); });
+  const g = {
+    page, errors, logs, browser, base,
+    async open(u, r = ready) { await page.goto(base + u + (u.includes('?') ? '&' : '?') + 'shot=1', { waitUntil: 'domcontentloaded' }); if (r) await page.waitForFunction(() => globalThis.__ready || globalThis.__fail, null, { timeout: wait }); },
+    async shot(path) { const p = resolve(ROOT, path); mkdirSync(dirname(p), { recursive: true }); await page.screenshot({ path: p, timeout: wait }); return p; },
+    async close() { await browser.close(); await server.close(); (await import('node:fs')).rmSync(server.config.cacheDir, { recursive: true, force: true }); unlock(); },
+  };
+  await g.open(url);
+  return g;
+}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const opt = {}, pos = []; for (const a of process.argv.slice(2)) { const m = /^--([\w-]+)=?([\s\S]*)$/.exec(a); if (m) opt[m[1]] = m[2] || '1'; else if (a !== '::') pos.push(a); }
+  if (pos.length < 2) { console.error('用法见文件头'); process.exit(1); }
+  let g, bad = false; const t0 = Date.now();
+  for (let i = 0; i + 1 < pos.length; i += 2) {
+    if (!g) g = await launch({ url: pos[i], w: +(opt.w ?? 960), h: +(opt.h ?? 540), dpr: +(opt.dpr ?? 1), mobile: opt.mobile ?? null, wait: +(opt.wait ?? 120000) }); else await g.open(pos[i]);
+    const ms = await g.page.evaluate(([n, dt]) => { const a = performance.now(); globalThis.__frames?.(n, dt); return performance.now() - a; }, [+(opt.frames ?? 4), +(opt.dt ?? 0.033)]);
+    const st = await g.page.evaluate(() => globalThis.__stats?.()); if (st) { console.log(`绘制 ${st.calls} 三角 ${(st.tris / 1e4).toFixed(1)}万 程序 ${st.programs} 纹理 ${st.textures}`); if (opt.max) { const [a, b] = opt.max.split(',').map(Number); if (st.calls > a || st.tris > b * 1e4) { console.log('!! 超出预算'); bad = true; } } }
+    if (opt.eval) console.log('eval:', JSON.stringify(await g.page.evaluate(opt.eval)));
+    console.log(await g.shot(pos[i + 1]), `${(ms / +(opt.frames ?? 4)).toFixed(0)}ms/帧`);
+    for (const e of g.errors.splice(0)) { console.log('!!', e); bad = true; }
+  }
+  await g.close(); console.log(`用时 ${((Date.now() - t0) / 1000).toFixed(1)}s`); process.exit(bad ? 2 : 0);
+}

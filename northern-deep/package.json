@@ -1,0 +1,32 @@
+{
+  "name": "northern-deep",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "北冥有鱼 — 开船出海，从一条沙丁钓到一座岛，最后钓起天空",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "build:pages": "vite build --outDir ../docs/northern-deep --emptyOutDir",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.188.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}
