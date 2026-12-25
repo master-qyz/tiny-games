@@ -68,6 +68,7 @@ test('报错带不带 gone：房间真没了才让客户端丢房间号', async 
 });
 test('疯狂刷消息的连接会被断开；被拒绝的连接不占名额', async () => {
   const c = await client(J({ t: 'create' })); await c.wait((m) => m.t === 'init'); const gone = new Promise((r) => c.ws.on('close', r)); for (let i = 0; i < 4000; i++) c.ws.send('1'); await gone;
+  for (const how of [(w) => w.send(Buffer.alloc(0)), (w) => w.ping()]) { const d = await client(J({ t: 'create' })); await d.wait((m) => m.t === 'init'); const off = new Promise((r) => d.ws.on('close', r)); for (let i = 0; i < 4000 && d.ws.readyState === 1; i++) how(d.ws); await off; }   // 二进制空帧、ping 也一样
   const raw = (ip) => new Promise((ok) => { const ws = new WebSocket(`ws://localhost:${PORT}/ws`, { headers: { 'x-real-ip': ip } }), o = { ws, closed: new Promise((r) => ws.on('close', r)) }; ws.on('open', () => ok(o)); ws.on('error', () => ok(o)); });
   const many = await Promise.all(Array.from({ length: 60 }, () => raw('198.51.100.9'))); await Promise.race(many.slice(40).map((x) => x.closed)); await new Promise((r) => setTimeout(r, 300)); assert.equal(many.filter((x) => x.ws.readyState === 1).length, 40); for (const x of many) x.ws.terminate();
 });

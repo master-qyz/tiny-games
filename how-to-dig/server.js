@@ -171,10 +171,12 @@ wss.on('connection', (ws, req) => {
   live++; ws.once('close', () => { live--; });
   setTimeout(() => { if (!ws.room) ws.terminate(); }, HELLO_MS).unref();
   ws.binaryType = 'arraybuffer'; ws.alive = true; ws.n = 0; ws.nT = Date.now();
-  ws.on('pong', () => { ws.alive = true; });
+  // 限流；正常玩每秒三四十条，多出几十倍的就是捣乱。空帧、二进制帧、ping 也都算
+  const flood = () => { const now = Date.now(); if (now - ws.nT > 1000) { ws.nT = now; ws.n = 0; } if (++ws.n > 1500) ws.terminate(); return ws.n > 150; };
+  ws.on('pong', () => { ws.alive = true; flood(); }); ws.on('ping', flood);
   ws.on('message', (data, bin) => {
-    if (bin) return;
-    const now = Date.now(); if (now - ws.nT > 1000) { ws.nT = now; ws.n = 0; } if (++ws.n > 150) { if (ws.n > 1500) ws.terminate(); return; }   // 限流；正常玩每秒三四十条，多出几十倍的就是捣乱
+    if (flood() || bin) return;
+    const now = Date.now();
     let m; try { m = decode(data.toString()); } catch { return; }
     if (!m || typeof m !== 'object') return;
     try {
