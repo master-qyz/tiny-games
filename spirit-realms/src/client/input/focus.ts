@@ -62,7 +62,7 @@ export function actsOf(c: Ctx, e: CEnt, held?: string | null): Focus | null {
         case 'ranch': return { label: n, note: Array.isArray(d.beasts) ? `放养 ${d.beasts.length}/${d.slots ?? b.func.slots}` : undefined, acts: got ? [{ key: F, act: 'collect', label: got.replace('成品', '产物') }, { key: L, label: '打理', hold: true }] : [{ key: F, label: '打理' }] };
         case 'pillar': return one(n, d.sp ? '调度' : '驻入灵兽', {}, d.sp ? `${d.name ?? ''} 驻守中${d.note ? ' · ' + d.note : ''}` : '空置');
         case 'runepillar': return one(n, d.sp ? '调度' : '驻入灵兽', {}, d.sp ? `灵纹：${(d.runes ?? []).join('、')}` : '空置');
-        case 'nest': { const g = d.egg as { left: number; total: number } | undefined; return g && g.left <= 0 ? one(n, '孵化灵蛋', { act: 'hatch' }) : one(n, g ? '查看灵蛋' : '繁育', {}, g ? `还需 ${Math.ceil(g.left)} 秒` : undefined); }
+        case 'nest': { const g = d.egg as { left: number; total: number } | undefined; return g && g.left <= 0 ? one(n, '迎接破壳', {}, '灵蛋正在晃动') : one(n, g ? '查看灵蛋' : '繁育', {}, g ? `还需 ${Math.ceil(g.left)} 秒` : undefined); }
         case 'trough': return { label: n, note: Array.isArray(d.feed) ? `存料 ${d.feed.reduce((k: number, i: ItemStack) => k + i.n, 0)}` : undefined, acts: [{ key: F, label: '查看' }, { key: L, act: 'putAll', label: '倒入全部饲料', hold: true }] };
         case 'healer': return { label: n, acts: [{ key: F, act: 'heal', label: '疗伤' }] };
         case 'gate': return one(n, '踏入星门'); case 'altar': return one(n, '共鸣叩界'); case 'riftgate': return one(n, '窥探秘境'); case 'market': return one(n, '逛集市');

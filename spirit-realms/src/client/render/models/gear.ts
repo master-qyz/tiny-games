@@ -1,6 +1,6 @@
 /** 幻化装备外观入口：灵兽 × 部位 → 装备模型。蓝图(几何体)按 部位:灵兽:异色 缓存共享 */
 import * as THREE from 'three';
-import type { ActiveSlot } from '../../../shared/types';
+import type { ActiveSlot, WeaponType } from '../../../shared/types';
 import type { AnimState, CreateGear } from '../../contract';
 import { Rig, detail, type Blueprint } from './gear/mesh';
 import { Inst, T, tick } from './gear/mat';
@@ -24,13 +24,17 @@ function blueprint(slot: ActiveSlot, sp: string, shiny: boolean): BP {
   cache.set(key, o); let idle = 0; for (const c of cache.values()) if (!c.refs) idle++; for (const [k, c] of cache) { if (idle <= 28) break; if (!c.refs && c !== o) { for (const p of c.parts) { p.bp.solid?.dispose(); p.bp.glass?.dispose(); } cache.delete(k); idle--; } }
   return o;
 }
+/** 小件兵器穿在身上时放大：从身后的镜头距离也要一眼看清。只影响外观，判定在模拟层 */
+const WORN: Partial<Record<WeaponType, number>> = { dagger: 1.5, ring: 1.45, gun: 1.5, fan: 1.4, sword: 1.18, lute: 1.1 };
+const bigger = (m: WMeta, k: number): WMeta => ({ ...m, tip: m.tip * k, base: m.base * k, two: m.two && [m.two[0] * k, m.two[1] * k, m.two[2] * k] });
 /** skel：人物骨架（护甲蒙皮）；不传则自带站姿骨架，便于单独陈列 */
 export function createGearModel(slot: ActiveSlot, sp: string, shiny = false, skel?: Skel): GearModel {
   const B = blueprint(slot, sp, shiny), P = B.pal, kind = P.sp.forms[slot].kind, root = new THREE.Group(), own = !skel && slot === 'armor' ? new Skel() : null; B.refs++; if (own) root.add(own.root);
   const pieces: Piece[] = B.parts.map(({ m, bp }) => { const inst = new Inst(bp, { glow: P.glow, main: P.main, skel: m === 'body' ? (skel ?? own!) : undefined, radius: m === 'body' ? 1.6 : undefined }); root.add(inst.root); return { m, inst, act: rigAnims(inst) }; });
+  const big = skel && slot === 'weapon' ? WORN[kind as WeaponType] ?? 1 : 1; if (big !== 1) for (const p of pieces) p.inst.root.scale.setScalar(big);
   if (!skel) for (const p of pieces) { const o = STAND[p.m]; if (o) p.inst.root.position.set(...o); }
   const env = newEnv(); let dead = false;
-  return { root, slot, sp, kind, pal: P, pieces, meta: slot === 'weapon' ? WMETA[kind as keyof typeof WMETA] : undefined, wing: B.wing, hide: B.hide,
+  return { root, slot, sp, kind, pal: P, pieces, meta: slot === 'weapon' ? bigger(WMETA[kind as WeaponType], big) : undefined, wing: B.wing, hide: B.hide,
     update(dt, s, e) { if (!e) { tick(); e = env; e.dt = dt; e.t = T.value; e.speed = s.speed; e.air = s.airborne ? 1 : 0; } for (const p of pieces) p.act(e); },
     dissolve(k, edge) { for (const p of pieces) p.inst.dissolve(k, edge); },
     dispose() { if (dead) return; dead = true; B.refs--; for (const p of pieces) p.inst.dispose(); own?.skeleton.dispose(); root.removeFromParent(); } };

@@ -128,7 +128,8 @@ function hatch(w: World, p: PlayerEnt, id: number) {
   if (p.save.beasts.length >= MAX_BEASTS) return svc.toast(p, '灵兽囊已满', 'bad');
   clearNest(w, e); magic(w, 'hatch', e, 0.8); svc.giveBeast(p, egg.inst, 'breed'); w.game.bus.emit('breed', { p, inst: egg.inst });
 }
-onInteract('bld:nest', (w, p, e: BldEnt, act) => { if (!reach(p, e)) return; if (act === 'hatch' || (act === undefined && e.data._egg?.pid === p.pid && e.data._left <= 0)) hatch(w, p, e.id); else openUi(w, p, e, 'nest'); });
+/** 破壳只在巢的界面里发生：那里有新生灵兽的贺卡，直接孵掉就看不到了 */
+onInteract('bld:nest', (w, p, e: BldEnt) => { if (reach(p, e)) openUi(w, p, e, 'nest'); });
 onWorldHit('bld', (w, _src, e: BldEnt, fx) => { if (e.def.func.t !== 'nest' || !(fx.heat! > 0) || !(e.data._left > 0)) return false; e.data._left = Math.max(0, e.data._left - 6 * Math.min(4, fx.heat!)); tickNest(w, e, 0); magic(w, 'warm', e, 0.8); return true; });
 bldHooks.set('nest', {
   block: (_w, e) => e.data._egg ? '巢中有灵蛋，孵化之后再拆' : null,
