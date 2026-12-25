@@ -34,6 +34,7 @@ body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto 
 #ui input { font: inherit; color: inherit; pointer-events: auto; user-select: text; -webkit-user-select: text; min-width: 0; }
 #ui button:focus-visible, #ui input:focus-visible { outline: .2rem solid var(--sky); outline-offset: .12rem; }
 .ico { width: 1.6em; height: 1.6em; display: block; flex: none; overflow: visible; }
+.zoomtip { position: fixed; left: 0; top: 0; z-index: 9; transform-origin: 0 0; padding: .5rem 1rem; font-size: 1.1rem; font-weight: 900; white-space: nowrap; color: var(--ink); background: var(--yel); border: .2rem solid var(--ink); border-radius: .8rem; box-shadow: 0 .25rem 0 var(--ink); pointer-events: none; }
 
 /* 键帽 */
 .key { display: inline-flex; align-items: center; justify-content: center; min-width: 1.55em; height: 1.55em; padding: 0 .38em; font-size: .8em; font-weight: 900; line-height: 1; color: var(--ink); background: #fff; border: .14rem solid var(--ink); border-radius: .4em; box-shadow: 0 .16em 0 var(--ink); white-space: nowrap; vertical-align: middle; }
@@ -573,6 +574,7 @@ body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto 
 #ui .hatb.locked { background: var(--paper2); }
 .hatb.locked .ico { filter: brightness(0); opacity: .2; }
 #ui .t-gear { position: absolute; right: max(2rem, var(--r)); top: 1.6rem; background: #fff; box-shadow: 0 .2rem 0 var(--ink); }
+#ui .t-full { margin-right: 3.2rem; }
 .t-keys { position: absolute; left: 0; right: 0; bottom: 0; padding: .6rem max(2.6rem, var(--l)) calc(.6rem + env(safe-area-inset-bottom)); color: #fff; background: var(--ink); }
 .t-keys::before { content: ""; position: absolute; left: 0; right: 0; top: -.5rem; height: .5rem; background: var(--stripes); }
 .ks { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1.2rem; font-size: .95rem; }

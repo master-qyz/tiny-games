@@ -14,6 +14,7 @@ import { createFx } from './fx.js';
 import { createEnv } from './env.js';
 import { TerrainView } from './terrainview.js';
 import { LocalNet, RemoteNet } from './net.js';
+import { createScreen } from './screen.js';
 import { createInput } from './input.js';
 
 const V3 = THREE.Vector3, H2 = Math.hypot;
@@ -57,7 +58,11 @@ let online = false, seeking = false, lobby = 0;   // 有没有联机服务器；
 // ---------------- 输入 ----------------
 const input = createInput(canvas, {
   down: (b) => G?.press(b), up: (b, cancel) => G?.unpress(b, cancel), key: (c) => G?.key(c), keyup: () => {},
-  unlock: () => { if (G && !G.demo && !G.over && !G.down && !ui.typing) G.pause(true); },
+  unlock: () => {
+    // 自己按键退全屏时 Chrome 会顺手放开鼠标：不是要暂停，锁回来接着玩
+    if (screen.leaving && G && !G.paused && !G.down) { setTimeout(() => { if (G && !G.paused && !ui.typing) input.lock(); }, 150); return; }
+    if (G && !G.demo && !G.over && !G.down && !ui.typing) G.pause(true);
+  },
   lockFail: () => { if (G && !G.lfHint) { G.lfHint = true; ui.toast('这个页面不能锁定鼠标：移动鼠标转视角，贴住屏幕边缘可以一直转', { kind: 'info' }); } },
   touchMode: () => enableTouch(), mouseMode: () => ui.touch(false),
 });
@@ -87,6 +92,7 @@ const ui = createUI({
   onRescue: () => G?.rescue(),
   onResume: () => G?.pause(false),
   onQuit: () => { toTitle(G?.net.hello && G.net.down ? G.net.room : ''); },   // 断着网时退出：房间号留着，网好了还能回去
+  onFullscreen: () => screen.toggle(),
   onCodexClose: () => { if (G) G.cx = false; },
   onHat: (hat) => { profile.hat = hat; if (G?.net.hello) G.net.hello.hat = hat; store.set('profile', profile); G?.preview?.setHat(hat); G?.net.send({ t: 'hat', id: hat }); },
   onProfile: (p) => { saveProfile(p); G?.preview?.setColor(profile.color); },
@@ -96,6 +102,7 @@ const ui = createUI({
     if (s.quality !== quality) { quality = s.quality; applyQuality(); }
   },
 });
+const screen = createScreen({ change: ui.setFullscreen });
 if (ui.settings) { Object.assign(settings, ui.settings); audio.setVolume(settings); input.sens = settings.sens; input.invert = settings.invert; quality = settings.quality; }
 applyQuality();
 function applyQuality() { env.setQuality(quality); G?.tv?.setLow(quality === 'low'); resize(); }

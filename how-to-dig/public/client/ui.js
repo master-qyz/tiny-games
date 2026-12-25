@@ -56,6 +56,8 @@ const ICONS = {
   copy: `<path d="M8 8h22v26H8z" fill="#fff"/><path d="M18 15h22v26H18z" fill="#fff"/><path d="M24 24h10M24 31h10" stroke-width="2.600"/>`,
   check: `<path d="M8 25l11 11L41 12" fill="none" stroke-width="8"/>`,
   dice: `<path d="M24 4l18 9v21l-18 10L6 34V13z" fill="#fff"/><path d="M6 13l18 10 18-10M24 23v21" fill="none"/><circle cx="24" cy="13" r="2.600" fill="${K}" stroke="none"/><circle cx="12" cy="24" r="2.200" fill="${K}" stroke="none"/><circle cx="18" cy="34" r="2.200" fill="${K}" stroke="none"/><circle cx="33" cy="29" r="2.400" fill="${K}" stroke="none"/>`,
+  full: `<path d="M6 6h15v7h-8v8H6zM42 6v15h-7v-8h-8V6zM6 42V27h7v8h8v7zM42 42H27v-7h8v-8h7z" fill="#fff"/>`,
+  unfull: `<path d="M21 21H6v-7h8V6h7zM27 21V6h7v8h8v7zM21 27v15h-7v-8H6v-7zM27 27h15v7h-8v8h-7z" fill="#fff"/>`,
   gear: `<path d="M20 4h8l1.500 6 4 2 6-2 4 7-4.500 4v5l4.500 4-4 7-6-2-4 2L28 44h-8l-1.500-6-4-2-6 2-4-7L9 27v-5l-4.500-4 4-7 6 2 4-2z" fill="#dfe6ec"/><circle cx="24" cy="24.500" r="6.500" fill="#fff"/>`,
   friends: `<path d="M3 37V20c0-4 2-6 6-6h12v23z" fill="#2fa8ff"/><path d="M19 41V20c0-5 3-7 7-7h12c4 0 7 2 7 7v21z" fill="#ffb800"/><circle cx="10.500" cy="22" r="4" fill="#fff" stroke-width="2.400"/><circle cx="11.500" cy="22.500" r="1.400" fill="${K}" stroke="none"/><circle cx="27" cy="23" r="4.800" fill="#fff" stroke-width="2.400"/><circle cx="37" cy="23" r="4.800" fill="#fff" stroke-width="2.400"/><circle cx="26" cy="24" r="1.700" fill="${K}" stroke="none"/><circle cx="36" cy="24" r="1.700" fill="${K}" stroke="none"/><path d="M28 33q4 3 8 0" fill="none"/>`,
   sos: `<circle cx="24" cy="24" r="19" fill="#fff"/><path d="M24 5v9M24 34v9M5 24h9M34 24h9" stroke="#ff4b33" stroke-width="9" stroke-linecap="butt"/><circle cx="24" cy="24" r="19" fill="none"/><circle cx="24" cy="24" r="8.500" fill="#fff"/>`,
@@ -346,6 +348,7 @@ export function createUI(handlers = {}) {
   const bag = h('div', 'bag', tipBox, dynBox);
   const legend = h('div', 'legend');
   for (const [k, t] of [['Tab', '图鉴'], ['Enter', '聊天'], ['Esc', '菜单']]) legend.append(h('span', '', h('span', 'key', k), t));
+  const legFull = h('span', '', h('span', 'key', 'O'), '全屏'); legFull.hidden = true; legend.append(legFull);
 
   // 聊天
   const chatInput = h('input', 'c-input');
@@ -1123,10 +1126,11 @@ export function createUI(handlers = {}) {
     pauseEl.classList.toggle('open', !!pTab);
   }
   const pSet = btn('p-btn', () => pauseTab('set'), ico('gear'), '设置'), pInv = btn('p-btn', () => pauseTab('inv'), ico('friends'), '邀请朋友');
+  const fullT = h('span', '', '全屏'), pFull = btn('p-btn', () => on('onFullscreen'), ico('full'), fullT, h('span', 'key', 'O'));
   const pBtns = h('div', 'p-btns',
     btn('p-btn go', () => on('onResume'), ico('shovel'), '继续挖'),
     btn('p-btn', () => { on('onRescue'); on('onResume'); }, ico('sos'), '救我！卡住了', h('span', 'key', 'R')),
-    pInv, pSet,
+    pInv, pSet, pFull,
     btn('p-btn', () => on('onQuit'), ico('home'), '回标题'));
   const pauseEl = h('div', 'overlay pause', h('div', 'p-card', h('div', 'p-head', pauseNote, btn('xbtn', () => closeSettings(), ico('close'))), h('div', 'p-body', pBtns, setPanel, invPanel)));
   pauseEl.querySelector('.xbtn').setAttribute('aria-label', '关闭');
@@ -1275,7 +1279,12 @@ export function createUI(handlers = {}) {
   const keysTouch = h('div', 'ks tc', h('span', 'kr', makeSvg('_stick', STICK), h('span', '', '左边摇杆开车')), h('span', 'kr', ico('shovel'), h('span', '', '右边滑动转镜头，按钮挖和抛')));
   const gearBtn = btn('sqb t-gear', openSettings, ico('gear'));
   gearBtn.setAttribute('aria-label', '设置');
-  const titleEl = h('div', 'title', h('div', 't-main', logo, h('div', 't-btns', goBtn, restartBtn, frBtn, frPanel)), profEl, h('div', 't-keys', keysPc, keysTouch), gearBtn, titleToasts);
+  const fullBtn = btn('sqb t-gear t-full', () => on('onFullscreen'), ico('full'));
+  function setFullscreen(s) {   // 浏览器不支持（iPhone、嵌在别的网页里）就不显示
+    fullBtn.hidden = pFull.hidden = legFull.hidden = !s.can; const t = s.on ? '退出全屏' : '全屏'; txt(fullT, t); fullBtn.setAttribute('aria-label', t); fullBtn.title = t;
+    for (const b of [fullBtn, pFull]) b.querySelector('.ico').replaceWith(ico(s.on ? 'unfull' : 'full'));
+  }
+  const titleEl = h('div', 'title', h('div', 't-main', logo, h('div', 't-btns', goBtn, restartBtn, frBtn, frPanel)), profEl, h('div', 't-keys', keysPc, keysTouch), fullBtn, gearBtn, titleToasts);
   titleEl.hidden = true;
 
   let eyeRaf = 0, ex = 0, ey = 0;
@@ -1467,7 +1476,7 @@ export function createUI(handlers = {}) {
   return {
     showTitle, hideTitle, setMode, setHud, setRadar, setCrosshair, setShop, sale, toast, banner, speech, hint, report, codex, reveal, ending, feed, floatLabel, touch,
     // 契约之外的补充
-    openChat, closeChat, setPublic, root,
+    openChat, closeChat, setPublic, setFullscreen, root,
     get typing() { const a = document.activeElement; return !!a && a.tagName === 'INPUT' && root.contains(a); },
     get settings() { return { ...settings }; },
     setQuality(q) { settings.quality = q; paintSet(); },   // 自动降画质后让面板显示实情（不存盘）
