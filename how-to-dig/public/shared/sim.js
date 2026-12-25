@@ -1166,7 +1166,7 @@ export class World {
     }
     const P = [], I = [], M = [];
     for (const p of this.players.values()) {
-      const f = p.f | (p.heldBy ? F.HELD : 0) | (p.buriedT > 0 ? F.BURIED : 0) | (p.flatT > 0 ? F.FLAT : 0) | (p.rope ? F.ROPE : 0) | (p.away ? F.AWAY : 0) | (p.trT && this.time - p.trT < 0.2 ? F.TRENCH : 0);
+      const f = p.f | (p.heldBy ? F.HELD : 0) | (p.buriedT > 0 ? F.BURIED : 0) | (p.flatT > 0 ? F.FLAT : 0) | (p.rope ? F.ROPE : 0) | (p.away ? F.AWAY : 0) | (p.trT && this.time - p.trT < 0.2 ? F.TRENCH : 0) | (p.tg && (p.tg[0] === 'i' || p.tg[0] === 'p') ? F.GRAB : 0);
       P.push([p.id, cm(p.x), cm(p.y), cm(p.z), Math.round(p.yaw * 100), Math.round(p.aim * 100), cm(p.b.x), cm(p.b.y), cm(p.b.z), f, Math.round(p.charge * 100), Math.round((p.soil / this.stat('soil')) * 100), cm(p.vx), cm(p.vy), cm(p.vz)]);
     }
     for (const it of this.items.values()) {

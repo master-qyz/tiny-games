@@ -332,7 +332,7 @@ class Game {
       case 'contract': { const c = CONTRACTS[d.id]; ui.banner('合同完成', `${c.text}  +¥${d.pay}`, { ms: 2400, tone: 'good' }); audio.play('contract'); break; }
       case 'spit': { const p = this.pl.get(d.id); this.spitT = 1; audio.play('spit', this.hub3()); const h = this.hub; fx.splash(h.x, h.y + 3, h.z, 14); if (p) { ui.feed(`蛤总把${p.name}吐了出来：估价 ¥1`); p.dizzy = 1; } if (d.id === this.id) { this.pop({ x: h.x, y: h.y + 6, z: h.z }, '退货！¥1'); this.talk('spit', ['我只收货，不收挖掘机！开进来的货一律半价。']); } break; }
       case 'grab': { const p = this.pl.get(d.id), q = this.pl.get(d.by); if (!p || !q) break; p.held = d.by; q.holds = d.id; p.carry.length = 0; audio.play('scoop', this.pos(d.id)); audio.play('wriggle', this.pos(d.id)); if (d.id === this.id) { this.epoch = Math.max(this.epoch, d.e || 0); this.wr = 0; this.charging = false; ui.toast(`你被${q.name}铲起来了！连按喇叭挣脱`, { kind: 'bad' }); } if (d.by === this.id) this.mark('grab'); break; }
-      case 'ungrab': { const p = this.pl.get(d.id); if (!p) break; const q = this.pl.get(p.held); if (q) q.holds = 0; p.held = 0; p.ox = p.v.group.position.x; if (d.thrown) { p.scare = 2; audio.play('scream', this.pos(d.id), { rate: 0.6, gain: 0.5 }); } break; }
+      case 'ungrab': { const p = this.pl.get(d.id); if (!p) break; const q = this.pl.get(p.held); if (q) q.holds = 0; if (p.held === this.id) this.tg = null; p.held = 0; p.ox = p.v.group.position.x; if (d.thrown) { p.scare = 2; audio.play('scream', this.pos(d.id), { rate: 0.6, gain: 0.5 }); } break; }
       case 'flew': { const P = this.pos(d.id); if (P) this.pop({ x: P.x, y: P.y + 2, z: P.z }, `飞了 ${d.d} 米`); if (mine) audio.play('coin'); break; }
       case 'stun': { const p = this.pl.get(d.id); if (p) p.dizzy = 1; if (d.id === this.id) this.me.stun = d.t; break; }
       case 'honk': { const p = this.pl.get(d.id); if (!p) break; p.honkT = 1; audio.play('honk', { x: p.x, y: p.y + 2, z: p.z }, { rate: p.bot ? 1.5 : 0.8 + (d.id % 5) * 0.12 }); break; }
@@ -436,7 +436,7 @@ class Game {
   press(b) {
     if (this.demo || !this.ready || this.paused) return;
     if (b === 'dig') {
-      const h = this.hi; this.tg = h ? (h.k === 'h' ? ['h', 0] : [h.k, h.id]) : null; this.digHold = 0;
+      const h = this.hi; this.tg = h ? (h.k === 'h' ? ['h', 0] : [h.k, h.id]) : null; this.digHold = 0; this.tgT = 0;
     } else if (b === 'charge' && this.canAct()) { this.charging = true; this.charge = 0; this.full = false; }
   }
   unpress(b, cancel) {
@@ -497,15 +497,19 @@ class Game {
     me.speed = STATS.speed[T.up.engine]; me.jump = STATS.jump[T.up.spring];
     if (this.charging) { const c0 = this.charge; this.charge = Math.min(1, this.charge + dt / 0.85); if (this.charge >= 1 && c0 < 1) audio.play('charge_full'); if (!this.canAct()) { this.charging = false; this.charge = 0; } }
     const dig = input.dig && this.canAct() && !mp.holds, rope = dig && this.tg?.[0] === 'h' && T.hook?.[1];
+    if (dig && this.tg?.[0] === 'p' && (this.tgT += dt) > 0.5) this.tg = null;   // 半秒还没举起来：抓不了，改挖土
     // 相机方向 → 世界方向
     const s = Math.sin(input.yaw), c = Math.cos(input.yaw), lock = !!held || this.buried || this.flat || this.cine;
     const mx = lock ? 0 : s * input.my - c * input.mx, mz = lock ? 0 : c * input.my + s * input.mx;
     let slow = 0; for (const id of mp.carry) { const o = this.it.get(id); if (o) slow = Math.max(slow, WEIGHT[o.def.w].slow); }
     if (mp.holds) slow = Math.max(slow, 0.35);
-    const moving = H2(mx, mz) > 0.3, trench = dig && !this.tg && moving && me.ground;
-    if (trench) { const sp = STATS.drill[T.up.drill][Math.min(3, this.my.mat || 0)]; slow = Math.max(slow, sp < 0.25 ? 1.15 : sp < 0.9 ? 0.75 : 0.5); }
+    // 连点时两下之间也算还在挖：斗不弹回去再砸下来，车速也不一顿一顿
+    if (dig && !this.dgP) this.chain = this.dgT > 0; this.dgP = dig;
+    if (dig && !this.tg) this.dgT = 0.26; else if (dig || this.charging || mp.flingT > 0.35 || mp.holds || !this.canAct()) this.dgT = 0; else this.dgT = Math.max(0, (this.dgT || 0) - dt);
+    const D0 = mp.v.dig, free = !dig && !this.charging && mp.flingT <= 0.35 && !mp.holds && this.canAct();
+    const work = this.dgT > 0 || (free && !D0.end && D0.w > 0.3 && D0.u > 0.02 && D0.u < 0.6), moving = H2(mx, mz) > 0.3, trench = work && moving && me.ground;
+    if (trench && (dig || this.chain && this.dgT > 0)) { const sp = STATS.drill[T.up.drill][Math.min(3, this.my.mat || 0)]; slow = Math.max(slow, sp < 0.25 ? 1.15 : sp < 0.9 ? 0.75 : 0.5); }
     if (rope) slow = Math.max(slow, 0.9);
-    this.trench = trench;
     if (held) { const a = held.v.bucketAnchor.getWorldPosition(_v); me.x = a.x; me.y = a.y - 0.3; me.z = a.z; me.vx = me.vy = me.vz = 0; Object.assign(this.prev, { x: me.x, y: me.y, z: me.z }); }
     const others = []; for (const p of this.pl.values()) if (p.id !== this.id && !p.held) others.push(p);
     this.acc = Math.min(this.acc + dt, TICK * 4);
@@ -518,7 +522,7 @@ class Game {
         if (e.landed > 4) { mp.squash = -clamp(e.landed / 16, 0.3, 1); audio.play('land', me, { gain: clamp(e.landed / 18, 0.25, 1) }); fx.dust(me.x, me.y + 0.2, me.z, 6 + e.landed); if (e.landed > 11) { fx.shake(0.35); this.kickCam(0.4); } }
         if (rope) { const h = this.t.hook, dx = me.x - h.x, dz = me.z - h.z, d = H2(dx, dz); if (d > 14.5) { me.x = h.x + dx / d * 14.5; me.z = h.z + dz / d * 14.5; } }
       }
-      this.bucket(TICK, dig, trench, rope, mx, mz);
+      this.bucket(TICK, dig || work, trench, rope, mx, mz);
       const fl = (dig ? F.DIG : 0) | (this.charging ? F.CHARGE : 0) | (me.ground ? F.GROUND : 0) | (me.float ? F.FLOAT : 0) | (me.claw > 0.8 ? F.CLAW : 0);
       const R = (v) => Math.round(v * 1000) / 1000;
       this.net.send({ t: 'p', e: this.epoch, a: R(input.yaw), i: R(input.pitch), f: fl, th: R(H2(mx, mz)), c: R(this.charge), g: this.tg, v: [me.x, me.y, me.z, me.vx, me.vy, me.vz, me.yaw].map(R), b: [this.b.x, this.b.y, this.b.z].map(R) });
@@ -526,12 +530,15 @@ class Game {
     const k = this.acc / TICK;
     mp.x = lerp(this.prev.x, me.x, k); mp.y = lerp(this.prev.y, me.y, k); mp.z = lerp(this.prev.z, me.z, k); mp.yaw = me.yaw; mp.aim = input.yaw;
     mp.sp = H2(me.vx, me.vz); mp.localF = (dig ? F.DIG : 0) | (this.charging ? F.CHARGE : 0) | (me.ground ? F.GROUND : 0) | (me.float ? F.FLOAT : 0) | (me.claw > 0.8 ? F.CLAW : 0); mp.localC = this.charge;
-    // 挖掘的声光
-    if (dig && !this.tg) {
-      this.digT -= dt; const x = trench ? me.x + me.vx / (mp.sp || 1) * 2.8 : this.b.x, z = trench ? me.z + me.vz / (mp.sp || 1) * 2.8 : this.b.z, y = this.t.height(x, z);
-      if (this.digT <= 0 && (trench || this.b.y - y < 1.4)) {
-        this.digT = 0.11; const m = this.my.mat || 0, col = [0x8a5a34, 0xd9854a, 0x8a90a6, 0xff8fa3][m];
-        audio.play('dig', { x, y, z }, { rate: [1, 0.9, 1.25, 0.7][m], gain: 0.75 }); fx.dirt(x, y + 0.2, z, col, trench ? 9 : 6, trench ? 1.15 : 0.9); if (trench) { fx.dust(x, y + 0.2, z, 2); this.trN = (this.trN || 0) + 0.11; if (this.trN > 2.2) { this.trN = 0; this.mark('trench'); } } this.mark('dig'); this.kickCam(0.02);
+    mp.mode = rope || this.charging || mp.flingT > 0.35 ? '' : trench ? 'trench' : dig && this.tg || work && this.grab ? 'grab' : work ? 'dig' : '';
+    // 挖掘的声光：只在斗齿啃土的那一段出，跟着动作一铲一铲来
+    this.digT -= dt;
+    if (work && !this.tg && !this.grab && this.digT <= 0) {
+      const x = trench ? me.x + me.vx / (mp.sp || 1) * 2.8 : this.b.x, z = trench ? me.z + me.vz / (mp.sp || 1) * 2.8 : this.b.z, y = this.t.height(x, z), D = mp.v.dig;
+      if ((trench || this.b.y - y < 1.4) && (D.w < 0.3 || (D.u > 0.1 && D.u < 0.58))) {
+        this.digT = 0.11; const m = this.my.mat || 0; mp.digCol = [0x8a5a34, 0xd9854a, 0x8a90a6, 0xff8fa3][m];
+        audio.play('dig', { x, y, z }, { rate: [1, 0.9, 1.25, 0.7][m], gain: 0.75 }); this.crumbs(mp, trench ? 5 : 3, trench ? 1 : 0.7, 0); this.mark('dig'); this.kickCam(0.02);
+        if (trench) { fx.dust(x, y + 0.2, z, 2); this.trN = (this.trN || 0) + 0.2; if (this.trN > 2.2) { this.trN = 0; this.mark('trench'); } }   // 一铲里约一半时间在出声，所以每次按 0.2 秒算
       }
     }
     mp.b.x = this.b.x; mp.b.y = this.b.y; mp.b.z = this.b.z;
@@ -540,23 +547,23 @@ class Game {
 
   bucket(dt, dig, trench, rope, mx, mz) {
     const me = this.me, b = this.b, s = Math.sin(input.yaw), c = Math.cos(input.yaw); let x, y, z, k = 13;
-    const mp = this.pl.get(this.id), swing = Math.sin(this.time * 11);
+    const mp = this.pl.get(this.id); this.grab = false;
     if (this.charging) { const q = this.charge; x = me.x + s * (2.6 - q * 2.2); z = me.z + c * (2.6 - q * 2.2); y = me.y + 2.4 + q * 2.6; k = 16; }
     else if (mp.flingT > 0.35) { x = me.x + s * 5.2; z = me.z + c * 5.2; y = me.y + 3.6; k = 26; }
     else if (rope) { const h = this.t.hook, a = Math.atan2(h.x - me.x, h.z - me.z); x = me.x + Math.sin(a) * 4; z = me.z + Math.cos(a) * 4; y = me.y + 1.6; }
-    else if (trench) { const l = H2(mx, mz) || 1; x = me.x + mx / l * 3.1; z = me.z + mz / l * 3.1; y = this.t.height(x, z) - 0.15 + swing * 0.12; k = 20; }
+    else if (trench) { const l = H2(mx, mz) || 1; x = me.x + mx / l * 3.1; z = me.z + mz / l * 3.1; y = this.t.height(x, z) - 0.15; k = 20; }
     else if (dig) {
       let P = null; const T = this.tg;
       if (T?.[0] === 'i') { const o = this.it.get(T[1]); if (o && o.st === 'loose') P = { x: o.p[0], y: o.p[1] - 0.2, z: o.p[2] }; }
       else if (T?.[0] === 'p') { const q = this.pl.get(T[1]); if (q && !q.held) P = { x: q.x, y: q.y + 0.8, z: q.z }; }
-      if (!P) { let bd = 5.5; for (const o of this.it.values()) if (o.st === 'loose' && o.m > 0 && ITEMS[o.type] && o.type !== 'gold' && this.time - (o.myT || -9) > 0.7) { const d = Math.hypot(o.p[0] - me.x, o.p[1] - me.y - 1.5, o.p[2] - me.z); if (d < bd && o.p[1] - this.t.height(o.p[0], o.p[2]) > o.r + 0.5) { bd = d; P = { x: o.p[0], y: o.p[1] - 0.3, z: o.p[2] }; } } if (P) k = 24; }
+      if (!P) { let bd = 5.5; for (const o of this.it.values()) if (o.st === 'loose' && o.m > 0 && ITEMS[o.type] && o.type !== 'gold' && this.time - (o.myT || -9) > 0.7) { const d = Math.hypot(o.p[0] - me.x, o.p[1] - me.y - 1.5, o.p[2] - me.z); if (d < bd && o.p[1] - this.t.height(o.p[0], o.p[2]) > o.r + 0.5) { bd = d; P = { x: o.p[0], y: o.p[1] - 0.3, z: o.p[2] }; } } if (P) { k = 24; this.grab = true; } }
       if (!P) { const A = this.aim; P = { x: A.x, z: A.z, y: null }; }
       let dx = P.x - me.x, dz = P.z - me.z, d = H2(dx, dz) || 1; const q = clamp(d, 2.3, REACH) / d; x = me.x + dx * q; z = me.z + dz * q;
-      y = P.y !== null ? P.y : this.t.height(x, z) - 0.15 + Math.max(0, swing) * 0.7;
+      y = P.y !== null ? P.y : this.t.height(x, z) - 0.15;
     } else { x = me.x + s * 3.5; z = me.z + c * 3.5; y = me.y + 1.7 + clamp(input.pitch + 0.4, -0.5, 0.9) * 1.6 + (mp.sp > 1 ? Math.sin(this.time * 9) * 0.06 : 0); }
     if (y !== undefined) y = Math.max(y, this.t.height(x, z) - 0.35);
     const e = 1 - Math.exp(-dt * k); b.x += (x - b.x) * e; b.y += (y - b.y) * e; b.z += (z - b.z) * e;
-    const dx = b.x - me.x, dz = b.z - me.z, d = H2(dx, dz); if (d > REACH + 0.6) { b.x = me.x + dx / d * (REACH + 0.6); b.z = me.z + dz / d * (REACH + 0.6); } if (Math.abs(b.y - me.y) > 7) b.y = me.y + 1.5;
+    const dx = b.x - me.x, dz = b.z - me.z, d = H2(dx, dz); if (d > REACH + 0.6) { b.x = me.x + dx / d * (REACH + 0.6); b.z = me.z + dz / d * (REACH + 0.6); } b.y = clamp(b.y, me.y - 7, me.y + 7);
   }
 
   players(dt) {
@@ -575,14 +582,20 @@ class Game {
       else { G3.position.set(p.x, f & F.BURIED ? this.t.height(p.x, p.z) : p.y, p.z); G3.rotation.set(0, 0, 0); }
       // 地面法线 → 车身倾斜
       if ((f & F.GROUND) && !holder) { const [gx, gz] = this.t.grad(p.x, p.z, 1.2); up.set(-gx, 1, -gz).normalize(); } else up.set(Math.sin(p.yaw) * 0.12, 1, Math.cos(p.yaw) * 0.12).normalize();
-      const e = 1 - Math.exp(-dt * 10); p.up.x += (up.x - p.up.x) * e; p.up.y += (up.y - p.up.y) * e; p.up.z += (up.z - p.up.z) * e;
+      const e = 1 - Math.exp(-dt * ((mine ? p.mode === 'trench' : f & F.TRENCH) ? 5 : 10)); p.up.x += (up.x - p.up.x) * e; p.up.y += (up.y - p.up.y) * e; p.up.z += (up.z - p.up.z) * e;
       p.flingT = Math.max(0, p.flingT - dt * 3.2); p.honkT = Math.max(0, p.honkT - dt * 3); p.dizzy = Math.max(0, p.dizzy - dt); p.happy = Math.max(0, p.happy - dt); p.scare = Math.max(0, (p.scare || 0) - dt);
       p.sqV += (-p.squash * 190 - p.sqV * 13) * dt; p.squash = clamp(p.squash + p.sqV * dt, -1, 1);
       const flat = !!(f & F.FLAT), buried = !!(f & F.BURIED), charge = mine ? p.localC || 0 : f & F.CHARGE ? p.charge : 0, air = !(f & (F.GROUND | F.FLOAT));
       const mood = p.dizzy > 0 || flat ? 'dizzy' : holder || p.scare > 0 && air ? 'scared' : charge > 0.1 || (f & (F.CLAW | F.ROPE)) ? 'strain' : p.happy > 0 ? 'happy' : 'normal';
-      p.v.update(dt, { yaw: p.yaw, aim: p.aim, bucket: p.b, up: p.up, speed: p.sp, digging: !!(f & F.DIG), charge, fling: p.flingT, soil: p.carry.length ? 0 : mine ? this.my.soil : p.soil, mood, honk: p.honkT, squash: -p.squash, bucketScale: 1 + this.team.up.bucket * 0.11, flat, float: !!(f & F.FLOAT), buried, claw: !!(f & F.CLAW) });
+      let mode = mine ? p.mode : !(f & F.DIG) || f & F.ROPE ? '' : f & F.TRENCH ? 'trench' : f & F.GRAB || p.b.y - this.t.height(p.b.x, p.b.z) > 2.6 ? 'grab' : 'dig';
+      if (!mine) { // 别人连点时，两下之间也算还在挖（和自己的车一样）
+        if (mode === 'dig' || mode === 'trench') { p.mL = mode; p.mT = 0.26; } else if (!mode && !(f & F.CHARGE) && p.flingT <= 0.35 && !p.holds && !holder && (p.mT = (p.mT || 0) - dt) > 0) mode = p.mL; else p.mT = 0;
+      }
+      p.v.update(dt, { yaw: p.yaw, aim: p.aim, bucket: p.b, up: p.up, speed: p.sp, digging: mode, held: mine ? input.dig : !!mode, ground: (x, z) => this.t.height(x, z), loaded: p.carry.length > 0, charge, fling: p.flingT, soil: p.carry.length ? 0 : mine ? this.my.soil : p.soil, mood, honk: p.honkT, squash: -p.squash, bucketScale: 1 + this.team.up.bucket * 0.11, flat, float: !!(f & F.FLOAT), buried, claw: !!(f & F.CLAW) });
+      if (p.v.dig.cut) this.crumbs(p, 7, 1, 2);
+      if (p.v.dig.dump) this.crumbs(p, 5, 0.45, 0, true);
       if (!mine && !this.demo) {
-        if ((f & F.DIG) && this.time - (p.dgT || 0) > 0.13) { p.dgT = this.time; const tr = f & F.TRENCH, x = tr ? p.x + Math.sin(p.yaw) * 2.8 : p.b.x, z = tr ? p.z + Math.cos(p.yaw) * 2.8 : p.b.z, y = this.t.height(x, z); if (p.b.y - y < 1.6 || tr) { fx.dirt(x, y + 0.2, z, 0x8a5a34, 5, 0.9); audio.play('dig', { x, y, z }, { gain: 0.45 }); } }
+        const D = p.v.dig; if (D.w > 0.3 && D.u > 0.1 && D.u < 0.58 && this.time - (p.dgT || 0) > 0.13) { p.dgT = this.time; this.crumbs(p, 3, 0.7, 0); audio.play('dig', p.b, { gain: 0.45 }); }
         audio.engine(p.id, this.near(p.x, p.z, 40) ? { x: p.x, y: p.y, z: p.z } : null, clamp(p.sp / 12, 0, 1), f & F.DIG ? 0.7 : 0);
       }
       if (f & F.FLOAT && Math.random() < dt * 5) fx.splash(p.x, 0.2, p.z, 3);
@@ -594,6 +607,9 @@ class Game {
       }
     }
   }
+
+  // 斗边掉的土渣；air=从半空的斗里甩出来
+  crumbs(p, n, power, puffs, air) { if (!G || this.demo) return; p.v.bucketAnchor.getWorldPosition(_v); const y = this.t.height(_v.x, _v.z); fx.dirt(_v.x, air ? _v.y : y + 0.15, _v.z, p.digCol || 0x8a5a34, n, power, puffs); }
 
   items(dt) {
     const rt = this.time + (this.off ?? 0) - (this.net.local ? 0.075 : 0.11), out = this._o || (this._o = [0, 0, 0]);

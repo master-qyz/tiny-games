@@ -19,7 +19,7 @@ export const VEH_FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'jcd', 'stun'
 
 /**
  * inp: {mx, mz: 世界坐标方向的移动 (-1..1), aim: 朝向弧度, jump: bool, slow: 0..1, air: 空中操控系数}
- * others: [{x,y,z}] 其他挖掘机（只读，用于互相顶开/踩头顶）
+ * others: [{x,y,z,bot}] 其他挖掘机（只读，用于互相顶开/踩头顶）
  * 返回本步发生的事件：{jumped, landed(速度)}
  */
 export function stepVehicle(v, inp, dt, terrain, others) {
@@ -106,7 +106,8 @@ export function stepVehicle(v, inp, dt, terrain, others) {
     const dy = v.y - o.y;
     if (dy > VEH_H * 0.6 && v.vy <= 0.5) { if (d < min * 0.75) plat = Math.max(plat, o.y + VEH_H); continue; }
     if (Math.abs(dy) > VEH_H) continue;
-    const push = (min - d) * 0.35, ux = d > 0.01 ? dx / d : 1, uz = d > 0.01 ? dz / d : 0;
+    if (o.bot && !v.bot) continue;                     // 小铲挡不住真人：只有它被挤开的份
+    const push = (min - d) * (v.bot ? 0.7 : 0.35), ux = d > 0.01 ? dx / d : 1, uz = d > 0.01 ? dz / d : 0;
     v.x += ux * push; v.z += uz * push;
   }
 

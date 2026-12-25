@@ -137,4 +137,4 @@ export const CRAVE = { every: 75, t: 60, mult: 2 };        // 蛤总点菜
 export const QUICK = ['快来帮忙！', '扔给我！', '让开让开！', '哈哈哈哈哈', '这边有宝贝！', '一起抬！', '谢谢！', '太厉害了！'];
 
 // 位标志
-export const F = { DIG: 1, CHARGE: 2, GROUND: 4, FLOAT: 8, TRENCH: 16, HELD: 32, BURIED: 64, FLAT: 128, ROPE: 256, AWAY: 512, CLAW: 1024 };
+export const F = { DIG: 1, CHARGE: 2, GROUND: 4, FLOAT: 8, TRENCH: 16, HELD: 32, BURIED: 64, FLAT: 128, ROPE: 256, AWAY: 512, CLAW: 1024, GRAB: 2048 };

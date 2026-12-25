@@ -758,7 +758,7 @@ void main(){ float l=.62+.38*dot(normalize(vN),normalize(vec3(.4,.8,-.4)));
     },
 
     // 挖土碎块：power 约 0.5~3
-    dirt(x, y, z, colorHex, n = 8, power = 1) {
+    dirt(x, y, z, colorHex, n = 8, power = 1, puffs = Math.min(5, 1 + n * 0.2)) {
       const hex = toHex(colorHex, 0x9a6a3c); power = clamp(num(power, 1), 0.2, 5); n = Math.min(120, num(n, 8));
       const v = 2.6 + power * 2.4;
       for (let i = 0; i < n; i++) {
@@ -767,8 +767,7 @@ void main(){ float l=.62+.38*dot(normalize(vN),normalize(vec3(.4,.8,-.4)));
           rr(0.16, 0.46) * (0.85 + power * 0.15), rr(0.55, 1.05), CUBE, hex);
         tint(o, hex, 0.28); P[o + SX + 1] = rr(0.6, 1.1); P[o + SX + 2] = rr(0.6, 1.1); P[o + BOUNCE] = 0.3;
       }
-      const m = Math.min(5, 1 + n * 0.2);
-      for (let i = 0; i < m; i++) {
+      for (let i = 0; i < puffs; i++) {
         const a = rnd() * TAU;
         const o = puff(x, y + 0.15, z, Math.cos(a) * 1.8 * power, rr(0.4, 1.4), Math.sin(a) * 1.8 * power, rr(0.6, 1.25), rr(0.4, 0.7), hex, 0.3);
         P[o + CR] = P[o + CR] * 0.5 + 0.36; P[o + CR + 1] = P[o + CR + 1] * 0.5 + 0.3; P[o + CR + 2] = P[o + CR + 2] * 0.5 + 0.22;

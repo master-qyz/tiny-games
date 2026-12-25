@@ -362,6 +362,16 @@ const stickGeo = () => geo('ex.stick', () => {
   b.pair(drum(0.1, 0.07, 0.02, 12), DARK, [0.16, 0.16, -0.5], [0, 0, PI / 2]);
   return b.build();
 });
+// 一铲：伸出去张开斗 → 斗齿扎进土 → 往回拖着收斗 → 端起来 → 甩掉土再伸出去
+// [进度, 前后（相对落点，正=往外）, 高低（相对地面）, 斗的角度（0=端平 90=牙朝下）, 往右甩多少度（镜头在车后面，甩到旁边才看得见）]
+const DIG_KEYS = [[0, 0.45, 1.5, 122, 9], [0.14, 0.5, 0.62, 110, 0], [0.32, -0.2, 0.3, 78, 0], [0.5, -0.95, 0.34, 38, 2], [0.64, -1.15, 0.95, 6, 13], [0.76, -0.75, 1.65, 8, 27], [0.88, 0.05, 1.85, 74, 25]];
+const DIG_T = 0.8, DIG_CUT = 0.14, DIG_FULL = 0.6, DIG_DUMP = 0.84;   // 一铲多少秒；入土、装满、倒土的时刻
+function digPose(u, out) {   // 首尾相接的样条，整圈都顺滑
+  const K = DIG_KEYS, n = K.length; let i = n - 1; while (i > 0 && K[i][0] > u) i--;
+  const at = (j, c) => K[((j % n) + n) % n][c] + (c ? 0 : Math.floor(j / n)), t0 = at(i - 1, 0), t1 = at(i, 0), t2 = at(i + 1, 0), t3 = at(i + 2, 0), h = t2 - t1, k = (u - t1) / h, k2 = k * k, k3 = k2 * k;
+  for (let c = 1; c < 5; c++) { const a = at(i, c), b = at(i + 1, c), ma = (b - at(i - 1, c)) / (t2 - t0) * h, mb = (at(i + 2, c) - a) / (t3 - t1) * h; out[c - 1] = (2 * k3 - 3 * k2 + 1) * a + (k3 - 2 * k2 + k) * ma + (3 * k2 - 2 * k3) * b + (k3 - k2) * mb; }
+  return out;
+}
 const BUCKET_PTS = [[0.07, 0.1], [0.13, -0.22], [0.0, -0.58], [-0.4, -0.8], [-0.84, -0.66], [-1.14, -0.16]];
 const bucketGeo = () => geo('ex.bucket', () => {
   const b = B(), W = 1.3, T = 0.075;
@@ -515,7 +525,8 @@ export function createExcavator(colorHex, hatId) {
   // ── 动画状态 ──
   let t = Math.random() * 100, prevYaw = null, prevSpeed = 0, prevY = 0, prevVy = 0, first = true;
   let scrollL = 0, scrollR = 0, acc = 0, lean = 0, leanV = 0, chTilt = 0, phi = 20 * DEG, phiGoal = phi, boomAbs = 0.6, elbowK = 0, elbowFwd = false, swingA = 0;
-  let sinkK = 0, flatK = 0, flatV = 0, ringK = 0, sqK = 0, blink = 0, nextBlink = 1 + Math.random() * 3, digP = 0;
+  let sinkK = 0, flatK = 0, flatV = 0, ringK = 0, sqK = 0, blink = 0, nextBlink = 1 + Math.random() * 3;
+  let sideK = 1, loadK = 0, lift = 0, digFF = false, digWrap = false, digU = 0, digW = 0, digL = 0, digK = 1, grabW = 0; const dp = [0, 0, 0, 0], dig = { u: 0, w: 0, cut: false, dump: false, end: false };
   let pYaw = 0, pPitch = 0, pvY = 0, pvP = 0, dartT = 0, dartY = 0, antX = 0, antZ = 0, antVX = 0, antVZ = 0;
   const upS = new THREE.Vector3(0, 1, 0), lid = MOODS.normal.slice();
   let sy = 1, scrolled = NaN;
@@ -559,8 +570,20 @@ export function createExcavator(colorHex, hatId) {
     dt = clamp(num(dt, 0.016), 0.0001, 0.05);
     t += dt;
     const yaw = num(s.yaw), aim = num(s.aim, yaw), speed = num(s.speed), charge = clamp(num(s.charge), 0, 1), fling = clamp(num(s.fling), 0, 1), honk = clamp(num(s.honk), 0, 1);
-    const digging = !!s.digging, buried = !!s.buried, flat = !!s.flat, mood = MOODS[s.mood] ? s.mood : 'normal';
+    const mode = s.digging || '', buried = !!s.buried, flat = !!s.flat, mood = MOODS[s.mood] ? s.mood : 'normal';
     const gp = group.position;
+    // 挖土动作：连续点和按住一样是一铲接一铲；松手时已经下了斗，就把这一铲收完
+    const strokes = mode === 'dig' || mode === 'trench';
+    const busy = charge > 0.02 || fling > 0.05; digL = busy ? 0 : strokes ? 0.26 : max(0, digL - dt);
+    if (s.held && strokes) { if (dig.end && digU > DIG_FULL) digFF = true; dig.end = digWrap = false; } if (digU < DIG_FULL || !strokes) digFF = false;
+    if (strokes) { if (digW < 0.04) digU = 0; digK = damp(digK, mode === 'trench' ? 0.72 : 1, 8, dt); }
+    const go = !busy && !dig.end && (digL > 0 || digW > 0.3);
+    const u0 = digU; if (digW > 0.02 || go) digU = (digU + (digFF ? 3 : 1) * dt / (DIG_T * (0.4 + 0.6 * digK))) % 1;
+    digW = go ? min(1, digW + dt * 9) : max(0, digW - dt * (busy ? 14 : 5)); if (!s.held || !strokes) { if (digU < u0) digWrap = true; if (digL < 0.2 && (digWrap || digU > DIG_FULL)) dig.end = true; }
+    const dw = smooth(digW), hitU = (q) => (digU >= u0 ? u0 < q && digU >= q : u0 < q || digU >= q);
+    dig.u = digU; dig.w = digW; dig.cut = dw > 0.3 && hitU(DIG_CUT); dig.dump = dw > 0.3 && hitU(DIG_DUMP);
+    digPose(digU, dp);
+    grabW = damp(grabW, mode === 'grab' ? 1 : 0, 18, dt); loadK = damp(loadK, s.loaded ? 1 : 0, 10, dt);
     if (first) { prevYaw = yaw; prevY = gp.y; prevSpeed = speed; }
 
     // 地面倾斜（平滑）
@@ -582,21 +605,20 @@ export function createExcavator(colorHex, hatId) {
 
     // 挤压拉伸：正=压扁 负=拉长
     sqK = damp(sqK, clamp(num(s.squash), -1, 1), 30, dt);
-    const rumble = sin(t * 47) * (0.004 + min(0.012, abs(speed) * 0.0012)) + sin(t * 2.3) * 0.008;
+    const rumble = sin(t * 47) * (0.003 + min(0.004, abs(speed) * 0.0005)) + sin(t * 2.3) * 0.008;
     sy = 1 - sqK * 0.36 + rumble + honk * 0.13 * (0.6 + 0.4 * sin(t * 55)) + fling * 0.1 - charge * 0.1;
     const sx = 1 / sqrt(max(0.4, sy));
     sq.scale.set(sx, sy, sx);
     const ly = 1 - sqK * 0.16; lowSq.scale.set(1 + sqK * 0.08, ly, 1 + sqK * 0.08);
 
     // 后仰 / 前扑：上车体弹簧 + 底盘翘头
-    const over = clamp(boomAbs - 82 * DEG, 0, 36 * DEG);
+    const over = clamp(boomAbs - 82 * DEG, 0, 36 * DEG) * (1 - dw);   // 挖土时大臂起落不带着车身前仰后合
     const strain = mood === 'strain' ? 1 : 0;
-    let goal = over * 0.45 + charge * 15 * DEG - fling * 20 * DEG + clamp(acc, -20, 20) * 0.006 - (digging ? (5 + sin(digP) * 3) * DEG : 0) + strain * 5 * DEG;
+    let goal = over * 0.45 + charge * 15 * DEG - fling * 20 * DEG + clamp(acc, -20, 20) * 0.006 - (dw * (1.6 + 0.6 * cos((digU - 0.36) * TAU)) + grabW * 2) * DEG + strain * 5 * DEG;
     if (charge > 0.85) goal += sin(t * 70) * 0.012;
     leanV += ((goal - lean) * 260 - leanV * 20) * dt; lean = clamp(lean + leanV * dt, -0.5, 0.45);
     let ct = over * 0.55 + charge * 9 * DEG - fling * 13 * DEG;
     if (s.claw) ct += (6 + sin(t * 16) * 5) * DEG;
-    if (digging) ct += sin(digP + 1) * 0.8 * DEG;
     chTilt = damp(chTilt, ct, 16, dt);
     const aimRel = wrap(aim - yaw);
 
@@ -628,18 +650,29 @@ export function createExcavator(colorHex, hatId) {
     else { _v.set(num(s.bucket.x), num(s.bucket.y), num(s.bucket.z)); arm.worldToLocal(_v); hx = _v.x; hy = _v.y; hz = _v.z; }
     let hd = hypot(hx, hz);
     if (hd > 0.3) { let a = atan2(hx, hz); if (abs(a) > PI * 0.56) { a = wrap(a + PI); hd = -hd; } swingA = a; } else hd = hx * sin(swingA) + hz * cos(swingA);
-    swing.rotation.y = swingA;
+    if (dw > 0 && !fixed && s.ground) { // 旁边的坑沿比斗高太多就少甩一点，不然大臂得一下窜好几米
+      const a = swingA - 26 * DEG; _v.set(hd * sin(a), 0, hd * cos(a)); arm.localToWorld(_v);
+      sideK = damp(sideK, 1 - smooth((s.ground(_v.x, _v.z) - num(s.bucket.y) - 1.4) / 1.6), 10, dt);
+    }
+    const side = fixed ? 0 : -dp[3] * DEG * dw * digK * digK * sideK * (1 - loadK * 0.5);
+    swing.rotation.y = swingA + side;
 
     // 铲斗姿态：0=端着 90°=牙朝下 150°=倒出去
-    digP += digging ? dt * 27 : 0; if (!digging) digP = 0;
     phiGoal = (24 - charge * 40) * DEG;
-    if (digging) phiGoal = (66 + 40 * cos(digP)) * DEG;
+    if (mode === 'grab') phiGoal = 58 * DEG;                            // 去铲东西：斗口迎着它，铲到了再端平
     else if (s.claw) phiGoal = 100 * DEG;
     else if (fling > 0.02) phiGoal = lerp(24, 150, smooth(fling * 1.5)) * DEG;
     if (flat) phiGoal = 40 * DEG;
+    const digA = fixed ? 0 : dw * (1 - loadK * 0.5);                 // 斗里有货时动作小一点，免得看着像要倒出来
+    if (digA <= 0) lift = 0; else {
+      const near = clamp((abs(hd) - 1.5) / 2, 0, 1), sg = hd < 0 ? -1 : 1;   // 挖脚边时别往自己肚子里拽
+      hd += sg * digA * (dp[0] * digK * (dp[0] < 0 ? near : 1) + (1 - near) * 0.7); hy += digA * (dp[1] * (0.55 + 0.45 * digK) + 0.12);
+      if (s.ground) { const a = swingA + side; _v.set(hd * sin(a), hy, hd * cos(a)); arm.localToWorld(_v); lift = max(s.ground(_v.x, _v.z) - 0.25 + smooth(-side / (22 * DEG)) - _v.y, lift - dt * 9, 0); hy += lift * dw; }   // 甩到旁边时要端出坑沿；落回去慢一点，别像砸地
+      phiGoal = lerp(phiGoal, lerp(dp[2], 20 + dp[2] * 0.4, loadK) * DEG, dw);
+    }
     let ex = 0, ey = 0, px = 0, py = 0, tb = 0, ts = -1, L = L2;
     const az = BK_Z * bs, ayy = BK_Y * bs;
-    let ph = first ? phiGoal : phi + wrap(phiGoal - phi) * (1 - exp(-(digging || fling > 0.02 ? 34 : 14) * dt));
+    let ph = first ? phiGoal : phi + wrap(phiGoal - phi) * (1 - exp(-(dw > 0.1 || fling > 0.02 ? 34 : 14) * dt));
     const want = ph;
     for (let it = 0; it < 4; it++) {
       const c = cos(ph), n = sin(ph);                                  // (z,y) 平面逆时针
@@ -675,7 +708,7 @@ export function createExcavator(colorHex, hatId) {
     ram(cylK, rodK, ex + 0.6 * cs - 0.44 * ns, ey + 0.6 * ns + 0.44 * cs, px + (0.28 * cp + 0.02 * np) * bs, py + (0.28 * np - 0.02 * cp) * bs, 1.5);
 
     // 斗里的土
-    const so = clamp(num(s.soil), 0, 1);
+    const so = max(clamp(num(s.soil), 0, 1) * (1 - digA), digA * smooth((digU - DIG_CUT - 0.08) / (DIG_FULL - DIG_CUT - 0.08)) * (1 - smooth((digU - DIG_DUMP + 0.05) / 0.09)) * 0.9);   // 拖的时候越装越满，甩出去就空了
     soil.visible = so > 0.02;
     if (soil.visible) { const k = 0.62 + 0.42 * so; soil.scale.set(0.86 + 0.18 * so, k, 0.84 + 0.18 * so); soil.position.y = -0.56 + 0.3 * so; }
 
@@ -689,7 +722,7 @@ export function createExcavator(colorHex, hatId) {
     if (honk > 0.05) bl = max(bl, smooth(honk * 2) * 0.8);
     let gy, gpz;
     if (buried) { dartT -= dt; if (dartT < 0) { dartT = 0.5 + Math.random() * 0.8; dartY = (Math.random() - 0.5) * 1.5; } gy = dartY; gpz = 0.1; }
-    else { gy = swingA; gpz = atan2(hy - EYE_Y + ARM_Y, max(0.8, abs(hd))); }
+    else { gy = swingA + side * 0.7; gpz = atan2(hy - EYE_Y + ARM_Y, max(0.8, abs(hd))); }
     if (mood === 'happy' || mood === 'strain') gpz = max(gpz, mood === 'happy' ? 0.16 : -0.06);
     if (mood === 'scared') { gy = gy * 0.4 + sin(t * 31) * 0.05; gpz = gpz * 0.4 + cos(t * 37) * 0.05; }
     gy = clamp(gy, -0.62, 0.62); gpz = clamp(gpz, -0.36, 0.55);
@@ -735,7 +768,7 @@ export function createExcavator(colorHex, hatId) {
   first = true;
 
   return {
-    group, bucketAnchor, setHat, setColor, update,
+    group, bucketAnchor, setHat, setColor, update, dig,
     dispose() { group.removeFromParent(); links.dispose(); wheels.dispose(); },
   };
 }
