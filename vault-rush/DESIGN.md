@@ -29,8 +29,13 @@ ctx = { game, engine, input, ui, audio, state, debug }
 game.startHeist(bankId) / game.finishHeist(run) / game.finishEscape(run) / game.go(name, params) / game.timeScale(慢动作)
 engine.shake(0..1) / engine.project(vec3,camera) / engine.portrait(竖屏≥1，相机拉远倍率) / engine.quality / engine.bloom / engine.env / engine.cfg.shadow
 input.move{x,y} input.run input.btn('action'|'throw'|'tool'|'pause') → {down,pressed,released,held}
-input.setLayout('heist'|'escape'|null, {action,throw,tool}) / input.setLabel(name,text|null) / input.touch / KEYCAP
+input.setLayout('heist'|'escape'|null, {action,throw,tool}) / input.setLabel(name,text|null) / input.touch / KEYCAP / MOUSECAP
+  桌面：左键 = action、右键 = throw。触屏：摇杆推满是走，拖出虚线外圈才是跑
+  有弹窗、暂停、转场时按键不进游戏（input.blocked）；恢复时自动接回仍按着的方向键和手指
 ui.hud(场景 HUD 挂这里) ui.toast ui.float ui.floatAt ui.banner ui.modal ui.screen
+audio.setBusy(行动中？) 素材在 audio/worker.js 后台合成；Worker 不可用时退回主线程，行动中让路
+state.canPersist 能不能真的写入本地存档（沙箱 iframe 里常常不能，界面要如实说明）
+场景可选：views() 给着色器预编译用的额外镜头；canPause=false 时不许暂停（结局演出）
 ```
 `run` 对象字段见 `State.createRun()`，单件价值用 `state.lootValue(type, run, quality)`。
 
@@ -95,7 +100,7 @@ ui.hud(场景 HUD 挂这里) ui.toast ui.float ui.floatAt ui.banner ui.modal ui.
 1. 开场 2 秒镜头从金库深处扫到玩家（可跳过），横幅显示银行名与悬赏。
 2. **倒计时**（`run.time` 秒）= 安保到达时间，HUD 顶部最大的数字。所有"噪音"都从倒计时里扣秒（× `stats.noise`），飘字 `-3秒 金条塌了`。≤15 秒变红、心跳声、音乐加压。
 3. 归零：警报红灯旋转、大门撞开、保安冲进来，横幅"安保到了！"。之后每 `12*waveGap` 秒一波增援（更多/更快，后期 swat）。**每多留 15 秒 +1 通缉星（上限 5）**；同时"贪婪倍率"：警报后装车的每件价值 +20%，每 15 秒再 +10%（上限 +60%），HUD 明确显示，诱惑玩家多留。
-4. 任何时候走到驾驶座旁按住动作键 0.6 秒上车离开（警报前后都可以；车厢为空时提示）。离开时关门→车轮冒烟驶出的 1.5 秒过场 → `game.finishHeist(run)`。
+4. 任何时候走到驾驶座旁按住动作键 0.6 秒上车离开（警报前后都可以；车厢为空时提示）。空车开走记 `run.empty`：直接回基地，不算成功也不算失败，情报和悬赏保留。队员手里的货按正常装车规则带走。离开时关门→车轮冒烟驶出的 1.5 秒过场 → `game.finishHeist(run)`。
 5. 被保安抓住：手里/背包里的东西散落（可再捡，保安会没收一部分），硬直后有 2 秒无敌；用掉一次挣脱机会（`stats.hearts`）；没有机会了 → 被捕：`run.busted=true`，慢动作 + 横幅，`finishHeist`。被捕时已装车的货按保险比例保住（settle 已处理）。
 
 ### 八种搬法（每种手感必须真的不同，这是本作的灵魂）
@@ -110,8 +115,8 @@ ui.hud(场景 HUD 挂这里) ui.toast ui.float ui.floatAt ui.banner ui.modal ui.
 - **绞盘 winch**：在车尾取钩（需 hasWinch），钢索跟着玩家走；走到巨像挂上；绞盘沿走过的路径（化简后）把巨像慢慢拖回，持续刮地声；途中随机卡住 1~2 次冒火花，玩家过去踹一脚（动作键）才继续；期间玩家可以去搬别的。
 
 通用：重量减速 = f(携带重量) × `stats.loadSlow`；体力条控制奔跑；`throw` 键在非抛袋状态下 = 放下手里的东西。靠近车厢尾部自动连珠卸货，货物飞进车厢并**真的在车厢里堆起来**，飘字 + 车内总额滚动上涨。
-**车厢载重** `vanCap`：HUD 显示载重条；满了以后，若新货价值密度更高则自动把最不值钱的货踢下车（飘字"换下 3 捆钞票"），否则拒收并提示"车厢满了，拿更值钱的"。
-同类多数量掉落物靠近自动捡（钞票捆等小件）。`run.handled/count/boxes/hoops/bestStack/perfectArt/clear/overstay/stars/loadRatio` 都要正确填写（handled 按件数、装车时计；clear = 已装车价值 / 全图总价值）。
+**车厢载重** `vanCap`：HUD 显示载重条；满了以后，**整批**比较价值密度：换完净赚才把最不值钱的货踢下车（飘字写明换下什么、净赚多少），否则拒收并提示"车厢满了，拿更值钱的"。
+同类多数量掉落物靠近自动捡（钞票捆等小件）。`run.handled/count/boxes/hoops/bestStack/perfectArt/clear/overstay/stars/loadRatio` 都要正确填写（handled 按件数、装车时计；clear = 已装车货物原价 / 全图总价值，不含贪婪倍率等加成）。
 
 ### 安保与机关
 - 摄像头：扇形扫描光锥（投在地上），被照到时倒计时 ×3 速度流逝并有明显提示；camOff 比例的时间失灵；情报 noCams 全关。
@@ -126,14 +131,14 @@ ui.hud(场景 HUD 挂这里) ui.toast ui.float ui.floatAt ui.banner ui.modal ui.
 
 ### HUD `heist/hud.js + heist.css`
 顶部中：巨大倒计时；左上：通缉星、挣脱次数、悬赏进度；右上：车内总额（滚动）、载重条、贪婪倍率；底部中：当前手持物状态（背包格数/金塔晃动条/完好度）、体力条。竖屏下重排不重叠；触屏时避开摇杆与按钮。装卸区不在屏幕内时，屏幕边缘有指向面包车的箭头与距离。
-新手引导：第一家银行首次行动时，用分步提示（跟着目标箭头：扫钞 → 装车 → 试试金条 → 试试抛袋 → 上车走人），存 `state.d.seen`，每步完成有打勾反馈，不打断操作。其他银行首次遇到新搬法时弹一次非模态小卡片讲解。
+新手引导：第一家银行首次行动时，用分步提示（跟着目标箭头：扫钞 → 装车 → 试试金条 → 试试抛袋 → 上车走人），存 `state.d.seen`，每步完成有打勾反馈，不打断操作。每完成一步就存档；空车离开或被捕后，下一局从没学会的那步接着教，带着货开走才算学完。警报响后引导改成"快上车"。其他银行首次遇到新搬法时弹一次非模态小卡片讲解。
 
 ## 4. 撤离模块 `src/escape/escape.js` 导出 `EscapeScene`
 
 `enter({run})`。追车，尾随视角，低机位、大 FOV，随速度拉伸，竖屏拉远。**逻辑坐标系 (s, x, y)**：s 沿路前进距离，x 横向偏移，y 高度；用曲线函数把 (s,x) 映射到世界（路有弯道和起伏，弯道给横向离心力）。全部碰撞在 (s,x) 空间做，稳定简单。
 - 自动油门；左右转向；上/下 = 加速/刹车；空格(throw) = 氮气；E(action) = 撒钱；Q(tool) = 漏油。触屏：摇杆横向转向。
 - 载重比 `run.loadRatio` 降低加速/极速/转向（`stats.loadPenalty`），让"装太多"在这里付出代价。车厢里看得到货，被撞会真的飞出来。
-- 路线 = `run.bank.route`：{length, finale, time, key}，长度 1500~2800m，时长约 55~80 秒。进度条 + 距离安全屋。每条路线用不同的街景、路宽、障碍组合，难度随 bankId/星级/安保等级上升，**第 1 关要让新手稳过但刺激**。
+- 路线 = `run.bank.route`：{length, finale, time, key}，长度 1500~2800m，时长约 55~80 秒。进度条 + 距离安全屋。每条路线用不同的街景、路宽、障碍组合，难度随 bankId/星级/安保等级上升，**第 1 关要让新手稳过但刺激**：首次撤离伤害减半、侧撞推迟到三条提示播完、同时只有 1 辆警车贴身（连续 4 秒不操作恢复全额伤害）。各家受伤倍率在 `config.ESCAPE`。
 - 内容按"段落"编排，有张有弛：开场甩尾冲出 → 车流穿梭 → 警车追上来 → 路障/钉刺带/施工坡道飞跃 → 直升机探照灯段（被照住会引来更多警车 + 空投钉刺）→ 隧道/窄巷 → 终局。
 - 警车 AI：从后方追上，左右夹击侧撞，前方堵截；数量与种类随星级；会被路障、车流、漏油、撒钱、反撞搞翻，翻车要夸张（飞起翻滚、爆炸火球、慢动作一瞬、奖励飘字）。
 - **撒钱**：扔掉当前赃款约 4%（优先最便宜的货），钞票漫天，路人和车涌上来，身后警车被挡住/减速 4 秒。冷却 3 秒。

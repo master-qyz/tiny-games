@@ -14,13 +14,13 @@ export class Crack {
     const I = S.interact, P = () => S.player;
     for (const b of S.level.boxes) I.add({
       x: b.x, z: b.z, y: 2.45, r: 1.35, kind: 'box', mode: 'tap', touch: '开锁', b,
-      ready: (t) => { if (b.done) { t.gone = true; return 0; } if (P().held || b.claim) return 0; t.verb = '撬保管箱'; t.sub = `${S.run.stats.lockPins} 道锁`; t.val = 0; t.q = '？'; return 1; },
+      ready: (t) => { if (b.done) { t.gone = true; return 0; } if (b.claim) return 0; if (P().held) return I.busy(t, 0); t.busy = false; t.verb = '撬保管箱'; t.sub = `${S.run.stats.lockPins} 道锁`; t.val = 0; t.q = '？'; return 1; },
       down: () => this.start(b),
     });
     for (const c of S.level.cases) I.add({
       x: c.x, z: c.z, y: 1.95, r: 1.5, kind: 'jewel', mode: 'dual', touch: '切/砸', c,
       ready: (t) => {
-        if (c.done) { t.gone = true; return 0; } if (P().held) return 0; t.val = S.level.val('jewel');
+        if (c.done) { t.gone = true; return 0; } if (P().held) { t.mode = 'hold'; return I.busy(t, S.level.val('jewel')); } t.busy = false; t.val = S.level.val('jewel');
         if (!P().canStow('jewel')) { t.verb = '背包满了'; t.sub = '送回车上'; t.mode = 'hold'; return 2; }
         t.mode = 'dual'; t.verb = `切割 ${S.run.stats.cutTime.toFixed(1)} 秒`; t.alt = S.alarm ? '直接砸！' : `砸碎 -${Math.max(1, Math.round(6 * S.run.stats.noise))} 秒`; t.sub = ''; t.prog = c.prog; return 1;
       },

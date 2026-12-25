@@ -1,7 +1,7 @@
 // 存档、经济、派生属性。所有对存档的修改都从这里走，并触发 bus 'change'。
 import { Bus, clamp } from '../core/util.js';
 import {
-  BANKS, SEC, INTEL, JOBS, LOOT, UPGRADES, CREW, TALENTS, BIZ, IDLE, PERKS, PRESTIGE, ACHIEVEMENTS,
+  BANKS, SEC, INTEL, JOBS, LOOT, BOX_DROPS, UPGRADES, CREW, TALENTS, BIZ, IDLE, PERKS, PRESTIGE, ACHIEVEMENTS,
   METHOD_ORDER, MASTERY, masteryNeed, xpNeed, seedCash, prestigeGain,
 } from '../data/config.js';
 
@@ -36,10 +36,19 @@ const deepMerge = (base, src) => {
   return base;
 };
 
+const inBox = new Set(BOX_DROPS.map(([t]) => t));
+/** 情报对这家银行有没有实际作用：加价的货得真有，停电得真有摄像头或激光可停 */
+export const intelFits = (x, bank) => (x.minBank ?? 0) <= bank.id
+  && (!x.typeMult || Object.keys(x.typeMult).some((t) => bank.loot.includes(inBox.has(t) ? 'box' : t)))
+  && (!x.noCams || bank.features.includes('camera') || bank.features.includes('laser'));
+
 export class State {
   constructor(storage) {
     this.bus = new Bus();
     this.storage = storage === undefined ? safeStorage() : storage;
+    /** 浏览器存档是否真的可用。沙箱 iframe、隐私模式下为 false，界面据此提示玩家用存档码 */
+    this.canPersist = canWrite(this.storage);
+    this.hot = false; // 宿主有热更新接口：页面换新版本时进度能带过去（main 注入）
     this.d = fresh();
     this._stats = null;
     this._dirty = 0;
@@ -59,7 +68,7 @@ export class State {
   }
   save() {
     this.d.last = Date.now();
-    try { this.storage?.setItem(KEY, JSON.stringify(this.d)); } catch { /* 沙箱环境可能禁用存储 */ }
+    try { this.storage?.setItem(KEY, JSON.stringify(this.d)); } catch { this.canPersist = false; /* 沙箱环境可能禁用存储，或配额已满 */ }
   }
   exportCode() { this.d.last = Date.now(); return btoa(unescape(encodeURIComponent(JSON.stringify(this.d)))); }
   importCode(code) {
@@ -111,20 +120,31 @@ export class State {
   intel(id) {
     if (!this.d.intel[id]) this.rollIntel(id);
     const it = this.d.intel[id];
-    const job = JOBS.find((j) => j.id === it.job) || JOBS[0];
-    return { intel: INTEL.find((x) => x.id === it.intel) || INTEL[0], job, jobN: job.n[id], jobText: job.text(job.n[id]), jobReward: this.jobReward(id) };
+    let job = JOBS.find((j) => j.id === it.job) || JOBS[0], n = this.jobN(job, id);
+    if (!n) { job = this.rollJob(id); it.job = job.id; n = this.jobN(job, id); } // 车厢加长后「装满」不再现实：换一条
+    return { intel: INTEL.find((x) => x.id === it.intel) || INTEL[0], job, jobN: n, jobText: job.text(n), jobReward: this.jobReward(id) };
+  }
+  /** 悬赏在这家银行的目标数；0 = 不适合出这一条 */
+  jobN(job, id) {
+    if (!job.kg) return job.n[id];
+    const p = Math.min(80, Math.floor((job.kg[id] / this.stats().vanCap) * 20) * 5);
+    return p >= 40 ? p : 0; // 车厢大到这家银行填不出样子就不出
+  }
+  rollJob(id) {
+    const has = (t) => BANKS[id].loot.includes(t);
+    const jobs = JOBS.filter((j) => this.jobN(j, id) > 0 && (j.id !== 'gold' || has('gold')) && (j.id !== 'cash' || has('cash')));
+    return jobs[Math.floor(Math.random() * jobs.length)];
   }
   rollIntel(id) {
     const wins = this.bank(id).wins;
-    const pool = INTEL.filter((x) => (x.minBank ?? 0) <= id && (wins > 0 || x.id === 'none'));
+    const pool = INTEL.filter((x) => intelFits(x, BANKS[id]) && (wins > 0 || x.id === 'none'));
     let sum = pool.reduce((a, x) => a + x.w, 0), r = Math.random() * sum, pick = pool[0];
     for (const x of pool) if ((r -= x.w) <= 0) { pick = x; break; }
-    const jobs = JOBS.filter((j) => j.n[id] > 0 && !(j.id === 'gold' && !BANKS[id].loot.includes('gold')) && !(j.id === 'cash' && !BANKS[id].loot.includes('cash')));
     // 第一次行动给一个新手一定碰得到的目标
-    const job = wins === 0 && id === 0 ? JOBS.find((j) => j.id === 'cash') : jobs[Math.floor(Math.random() * jobs.length)];
+    const job = wins === 0 && id === 0 ? JOBS.find((j) => j.id === 'cash') : this.rollJob(id);
     this.d.intel[id] = { intel: pick.id, job: job.id };
   }
-  jobReward(id) { return Math.round(1600 * BANKS[id].mult * SEC.valuePer ** this.bank(id).sec * (this.stats().valueMult)); }
+  jobReward(id) { return Math.round(BANKS[id].bounty * BANKS[id].mult * SEC.valuePer ** this.bank(id).sec * (this.stats().valueMult)); }
 
   // ---------- 派生属性（玩法模块只读这里） ----------
   stats() {
@@ -227,6 +247,7 @@ export class State {
       boxes: 0, hoops: 0, bestStack: 0, perfectArt: 0,
       clear: 0,           // 搬空比例 0..1（按价值）
       busted: false,      // 在金库里被捕
+      empty: false,       // 空车离开（main.finishHeist 写入），结算时不算成功也不算失败
       // —— 撤离中累积（escape 填写）
       lost: 0,            // 撤离中掉落的赃款价值
       nearMiss: 0, nearCash: 0,
@@ -244,8 +265,17 @@ export class State {
   }
   cargoValue(run) { return run.cargo.reduce((a, c) => a + c.value, 0); }
 
+  /** 空手而归：只记一次出动，情报与悬赏原样留着，没有胜场 / 安保 / 经验 / 熟练度 / 成就 */
+  _settleEmpty(run) {
+    const d = this.d, before = { level: d.level, xp: d.xp, cash: d.cash };
+    d.stat.runs++;
+    if (!this.bank(0).wins) d.seen.heist = false; // 新手误触空车开走：下次重新引导
+    this.touch(); this.save();
+    return { ok: false, empty: true, busted: false, lines: [], gross: 0, lost: 0, kept: 1, net: 0, starMult: 1, starCash: 0, stars: 0, near: 0, nearMiss: 0, job: { ok: false, text: run.jobText, reward: 0 }, total: 0, trophy: null, xp: 0, before, level: d.level, ups: 0, pts: 0, mast: [], ach: [], secUp: false, sec: run.sec, clear: 0, bank: run.bank };
+  }
   /** 结算。返回逐行明细供结果界面展示 */
   settle(run) {
+    if (run.empty || (run.escaped && !run.busted && !run.cargo.length)) return this._settleEmpty(run);
     const d = this.d, st = run.stats, before = { level: d.level, xp: d.xp, cash: d.cash };
     const gross = this.cargoValue(run);
     const ok = run.escaped && !run.busted;
@@ -300,7 +330,7 @@ export class State {
     this.rollIntel(run.bankId);
     const ach = this.checkAch();
     this.touch(); this.save();
-    return { ok, busted: run.busted, lines, gross, lost, kept, net, starMult, starCash, stars: run.stars, near, nearMiss: run.nearMiss, job: { ok: jobOk, text: run.jobText, reward: job }, total, trophy, xp, before, level: d.level, ups, pts, mast, ach, secUp, sec: run.sec, clear: run.clear, bank: run.bank };
+    return { ok, empty: false, busted: run.busted, lines, gross, lost, kept, net, starMult, starCash, stars: run.stars, near, nearMiss: run.nearMiss, job: { ok: jobOk, text: run.jobText, reward: job }, total, trophy, xp, before, level: d.level, ups, pts, mast, ach, secUp, sec: run.sec, clear: run.clear, bank: run.bank };
   }
   gain(n) { this.d.cash += n; this.d.earned += n; this.d.lifetime += n; }
   checkAch() {
@@ -314,11 +344,14 @@ export class State {
   bizIncome(id) { const x = CAT.biz[id]; return x.inc * this.lvl('biz', id) * (1 + Math.floor(this.lvl('biz', id) / 25) * 0.5) * this.stats().bizMult; }
   idleRate() { return BIZ.reduce((a, b) => a + this.bizIncome(b.id), 0); }
   tick(dt) { const r = this.idleRate(); if (r > 0) this.gain(r * dt); }
-  /** 读档后调用：返回离线收益 {secs, cash} 并入账 */
-  claimOffline() {
-    const secs = clamp((Date.now() - this.d.last) / 1000, 0, IDLE.offlineCap);
+  /**
+   * 离开期间的收入：关页面与切后台同一口径（前台速率 × offlineRate，封顶 offlineCap）。
+   * 入账并返回 {secs, cash}；不足 min 秒或没有收入返回 null
+   */
+  claimOffline(secs = (Date.now() - this.d.last) / 1000, min = 60) {
+    secs = clamp(secs, 0, IDLE.offlineCap);
     const cash = Math.floor(this.idleRate() * secs * IDLE.offlineRate);
-    if (secs < 60 || cash <= 0) return null;
+    if (secs < min || cash <= 0) return null;
     this.gain(cash); this.save(); this.bus.emit('change');
     return { secs, cash };
   }
@@ -341,3 +374,4 @@ export class State {
 }
 
 function safeStorage() { try { const s = globalThis.localStorage; s.getItem('x'); return s; } catch { return null; } }
+function canWrite(s) { try { s.setItem(KEY + '-probe', '1'); s.removeItem?.(KEY + '-probe'); return true; } catch { return false; } }

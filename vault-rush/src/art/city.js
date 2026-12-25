@@ -108,13 +108,15 @@ export function billboard(text = '金库快搬') {
   }), { emissive: 0.32 })); q.position.set(0, 5.4, 0.195); g.add(q); return g;
 }
 const CONT = [['#c9472f', '#a8351f'], ['#2a7f7a', '#1f6460'], ['#e3a03a', '#bf7f22'], ['#5a7f94', '#456678']];
+/** 瓦楞条：只留朝外的三面，贴墙面和上下端面看不见 */
+const rib = (c) => { const g = hexa(c, 0), I = [...g.index.array]; g.setIndex([...I.slice(0, 12), ...I.slice(24, 30)]); return g; };
 /** 集装箱：宽 2.44（X）、高 2.6、长 6.06（Z），箱门在 +Z */
 export function container(seed = 0) {
   const i = Math.abs(Math.floor(seed)) % 4, [c, d] = CONT[i];
   const g = cachedGeo('ct_cont' + i, () => {
     const k = new CityKit({ ao: 0.2 }), n = 11, L = 5.86, e = L / n; k.add(box(2.36, 2.44, 5.98, 0), d, 'satin', { y: 1.3 });
     for (const s of [1, -1]) { // 瓦楞侧壁
-      for (let j = 0; j < n; j++) { const z = -L / 2 + e * (j + 0.5); k.add(hexa([[-e * 0.34, -1.12, 0], [e * 0.34, -1.12, 0], [-e * 0.34, 1.12, 0], [e * 0.34, 1.12, 0], [-e * 0.2, -1.12, 0.05], [e * 0.2, -1.12, 0.05], [-e * 0.2, 1.12, 0.05], [e * 0.2, 1.12, 0.05]], 0), c, 'satin', { x: s * 1.17, y: 1.3, z, ry: (s * PI) / 2 }); }
+      for (let j = 0; j < n; j++) { const z = -L / 2 + e * (j + 0.5); k.add(rib([[-e * 0.34, -1.12, 0], [e * 0.34, -1.12, 0], [-e * 0.34, 1.12, 0], [e * 0.34, 1.12, 0], [-e * 0.2, -1.12, 0.05], [e * 0.2, -1.12, 0.05], [-e * 0.2, 1.12, 0.05], [e * 0.2, 1.12, 0.05]]), c, 'satin', { x: s * 1.17, y: 1.3, z, ry: (s * PI) / 2 }); }
       k.add(box(0.12, 0.16, 6.06, 0), d, 'satin', { x: s * 1.17, y: 0.1 }); k.add(box(0.12, 0.14, 6.06, 0), d, 'satin', { x: s * 1.17, y: 2.52 }); for (const z of [1, -1]) k.add(box(0.14, 2.58, 0.14, 0), d, 'satin', { x: s * 1.16, y: 1.3, z: z * 2.97 });
       k.hsign(i & 1 ? 13 : 12, 3, 'satin', { x: s * 1.235, y: 1.55, ry: (s * PI) / 2 }); for (let j = 0; j < 2; j++) k.add(box(0.05, 2.3, 0.05, 0), STEEL, 'satin', { x: s * (0.28 + j * 0.42), y: 1.3, z: 3.04, ao: 0 }); k.add(quad(1.08, 2.28), c, 'satin', { x: s * 0.565, y: 1.3, z: 3.0 });
     }

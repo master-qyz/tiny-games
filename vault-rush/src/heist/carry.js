@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { LOOT } from '../data/config.js';
 import { clamp, damp, wrapAngle, money } from '../core/util.js';
-import { SMALL } from './items.js';
+import { SMALL, FRONT } from './items.js';
 import { slotsOf } from './player.js';
+import { KEYCAP } from '../core/input.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 const BAR = 0.13;
@@ -12,33 +13,38 @@ const G = 16; // 与 items.js 一致
 export class Carry {
   constructor(S) {
     this.S = S; this.acc = 0; this.combo = 0; this.comboT = 0; this.streak = 0; this.unT = 0; this.unRate = 0.1; this.zoneFull = false; this.cashFloat = 0; this.cashT = 0; this.dumpT = 0;
-    this.lastHoop = null;
+    this.lastHoop = null; this.debt = 0; this.lastC = -9; this.lastG = -9;
     this._targets(); this._preview();
   }
 
   // ---------------------------------------------------------------- 目标
   _targets() {
-    const S = this.S, I = S.interact, L = S.level, P = () => S.player;
+    const S = this.S, I = S.interact, L = S.level, P = () => S.player, key = KEYCAP.throw;
+    // 手里占着：给一条灰色提示，而不是装作没看见
+    const busy = (t, v) => { const h = P().held; if (h.kind === 'pallet') return 0; t.busy = true; t.val = v; t.verb = '手里占着'; t.sub = h.kind === 'sack' ? '先把钱袋送上车，或抛出去' : h.kind === 'hook' ? '先把钢索挂到金像上' : `先送上车，或${S.input.touch ? '点「放下」' : `按${key}放下`}`; return 2; };
+    S.interact.busy = busy;
+    // 按下的一瞬间就给第一件；但连点不会比按住更快
+    const prime = (last, rate) => { this.acc = clamp((S.t - last) * rate, 0, 1); };
     for (const sh of L.shelves) {
       const cx = Math.cos(sh.yaw), sx = Math.sin(sh.yaw), half = sh.all ? 0.3 : 0.8;
       const near = (px, pz) => { const dx = px - sh.x, dz = pz - sh.z, u = clamp(dx * cx - dz * sx, -half, half); return Math.hypot(dx - u * cx, dz + u * sx); };
       if (sh.type === 'cash') I.add({
         x: sh.x, z: sh.z, y: 2.15, r: 1.45, near, auto: true, kind: 'cash', sh, touch: '扫钞',
         ready: (t) => {
-          if (!sh.n) { t.gone = true; return 0; } if (P().held) return 0;
+          if (!sh.n) { t.gone = true; return 0; } if (P().held) return busy(t, L.val('cash')); t.busy = false;
           t.val = L.val('cash'); if (!P().room('cash')) { t.verb = '背包满了'; t.sub = '送回车上'; return 2; }
           t.verb = '扫进背包'; t.sub = `还剩 ${sh.n} 捆`; return 1;
         },
-        hold: (t, dt) => this._scoop(sh, dt), up: () => { this.acc = 0; },
+        down: () => prime(this.lastC, P().st.grabRate), hold: (t, dt) => this._scoop(sh, dt), up: () => { this.acc = 0; },
       });
       else I.add({
         x: sh.x, z: sh.z, y: 1.5, r: 1.5, near, auto: true, kind: 'gold', sh, touch: '叠金',
         ready: (t) => {
-          if (!sh.n) { t.gone = true; return 0; } const h = P().held; if (h && h.kind !== 'stack') return 0;
+          if (!sh.n) { t.gone = true; return 0; } const h = P().held; if (h && h.kind !== 'stack') return busy(t, L.val('gold')); t.busy = false;
           t.val = L.val('gold'); if (h && h.bars.length + h.pend >= P().st.stackMax) { t.verb = '抱不下了'; t.sub = '送回车上'; return 2; }
           t.verb = '叠到怀里'; t.sub = `${h ? h.bars.length : 0}/${P().st.stackMax} 根`; return 1;
         },
-        hold: (t, dt) => this._stackFrom(dt, () => { const i = --sh.n, h = sh.h[i]; return { h, from: _a.copy(sh.slots[i]) }; }, () => sh.n > 0), up: () => { this.acc = 0; },
+        down: () => prime(this.lastG, P().st.stackRate), hold: (t, dt) => this._stackFrom(dt, () => { const i = --sh.n, h = sh.h[i]; return { h, from: _a.copy(sh.slots[i]) }; }, () => sh.n > 0), up: () => { this.acc = 0; },
       });
     }
     // 地上的金条 / 钱袋 / 画：一个动态目标跟着最近的那件走
@@ -48,30 +54,30 @@ export class Carry {
     });
     loose('gold', 1.25, 0.9, (l) => l.type === 'gold', {
       auto: true, touch: '叠金',
-      ready: (t) => { const h = P().held; if (!t.L || (h && h.kind !== 'stack')) return 0; t.val = L.val('gold'); if (h && h.bars.length + h.pend >= P().st.stackMax) { t.verb = '抱不下了'; t.sub = '送回车上'; return 2; } t.verb = '捡起金条'; t.sub = ''; return 1; },
-      hold: (t, dt) => this._stackFrom(dt, () => { const l = t.L; S.items.remove(l, true); t.L = S.items.nearest(P().pos.x, P().pos.z, 1.4, (q) => q.type === 'gold'); return { h: l.h, from: _a.set(l.x, l.y, l.z) }; }, () => !!t.L && !t.L.gone),
+      ready: (t) => { const h = P().held; if (!t.L) return 0; if (h && h.kind !== 'stack') return busy(t, L.val('gold')); t.busy = false; t.val = L.val('gold'); if (h && h.bars.length + h.pend >= P().st.stackMax) { t.verb = '抱不下了'; t.sub = '送回车上'; return 2; } t.verb = '捡起金条'; t.sub = ''; return 1; },
+      down: () => prime(this.lastG, P().st.stackRate), hold: (t, dt) => this._stackFrom(dt, () => { const l = t.L; S.items.remove(l, true); t.L = S.items.nearest(P().pos.x, P().pos.z, 1.4, (q) => q.type === 'gold'); return { h: l.h, from: _a.set(l.x, l.y, l.z) }; }, () => !!t.L && !t.L.gone),
       up: () => { this.acc = 0; },
     });
     loose('coin', 1.3, 1.2, (l) => l.type === 'coin', {
       mode: 'tap', touch: '扛起',
-      ready: (t) => { const h = P().held; if (!t.L || (h && !(h.kind === 'sack' && h.h.length < P().st.sackMax && !(h.charge > 0)))) return 0; t.val = L.val('coin'); t.verb = h ? '再扛一袋' : '扛起钱袋'; t.sub = ''; return 1; },
+      ready: (t) => { const h = P().held; if (!t.L) return 0; if (h && h.kind !== 'sack') return busy(t, L.val('coin')); if (h && !(h.h.length < P().st.sackMax && !(h.charge > 0))) return 0; t.busy = false; t.val = L.val('coin'); t.verb = h ? '再扛一袋' : '扛起钱袋'; t.sub = ''; return 1; },
       down: (t) => { if (t.L && !t.L.gone) this._liftSack(t.L); },
     });
     loose('art', 1.4, 1.3, (l) => l.type === 'painting' || l.type === 'trophy', {
       mode: 'hold', touch: '抱起',
-      ready: (t) => { if (!t.L || P().held) return 0; const i = t.L.item; t.val = L.val(i.type, i.q); t.verb = i.type === 'trophy' ? '抱起宝物' : '抱起名画'; t.sub = `完好 ${Math.round(i.q * 100)}%`; return 1; },
+      ready: (t) => { if (!t.L) return 0; const i = t.L.item; if (P().held) return busy(t, L.val(i.type, i.q)); t.busy = false; t.val = L.val(i.type, i.q); t.verb = i.type === 'trophy' ? '抱起宝物' : '抱起名画'; t.sub = `完好 ${Math.round(i.q * 100)}% · 抱着别跑别撞`; return 1; },
       down: (t) => { t.prog = 0; }, hold: (t, dt) => { t.prog = (t.prog || 0) + dt / 0.35; P().act('grab', 0.1); if (t.prog >= 1) { t.prog = 0; const l = t.L; S.items.remove(l, true); this._takeArt(l.item, l.h.mesh); } }, up: (t) => { t.prog = 0; },
     });
     for (const a of L.arts) I.add({
       x: a.x, z: a.z, y: 2.3, r: 1.45, kind: 'painting', touch: '取画', art: a,
-      ready: (t) => { if (a.taken) { t.gone = true; return 0; } if (P().held) return 0; t.val = L.val('painting'); t.verb = '取下名画'; t.sub = '抱着别跑别撞'; return 1; },
+      ready: (t) => { if (a.taken) { t.gone = true; return 0; } if (P().held) return busy(t, L.val('painting')); t.busy = false; t.val = L.val('painting'); t.verb = '取下名画'; t.sub = '抱着别跑别撞'; return 1; },
       down: (t) => { t.prog = 0; }, up: (t) => { t.prog = 0; },
       hold: (t, dt) => { t.prog += dt / 0.6; P().act('grab', 0.1); P().busyYaw = a.yaw; if (t.prog >= 1) { a.taken = true; this._takeArt({ type: 'painting', q: 1, seed: a.seed }, a.mesh); } },
     });
     const T = L.trophy;
     if (T) I.add({
       x: T.x, z: T.z, y: 2.3, r: 1.75, pri: 0.3, kind: 'trophy', touch: '取宝',
-      ready: (t) => { if (T.taken) { t.gone = true; return 0; } if (P().held) return 0; t.val = L.val('trophy'); t.verb = `取下「${S.run.bank.trophy.name}」`; t.sub = S.alarm ? '镇馆之宝' : `压力底座：-${Math.round(8 * S.run.stats.noise)} 秒`; return 1; },
+      ready: (t) => { if (T.taken) { t.gone = true; return 0; } if (P().held) return busy(t, L.val('trophy')); t.busy = false; t.val = L.val('trophy'); t.verb = `取下「${S.run.bank.trophy.name}」`; t.sub = `抱着别跑别撞${S.alarm ? '' : ` · 惊动底座 -${Math.round(8 * S.run.stats.noise)} 秒`}`; return 1; },
       down: (t) => { t.prog = 0; }, up: (t) => { t.prog = 0; },
       hold: (t, dt) => {
         t.prog += dt / 1.1; P().act('grab', 0.1);
@@ -86,7 +92,7 @@ export class Carry {
     const rate = st.grabRate * (1 + Math.min(1.8, this.combo * 0.03) * st.comboRate);
     this.acc += dt * rate; this.comboT = 0.75; P.act('grab', 0.16); P.slow = 0.62;
     while (this.acc >= 1 && sh.n > 0 && P.room('cash')) {
-      this.acc -= 1; this.combo++;
+      this.acc -= 1; this.combo++; this.lastC = S.t; S.interact.got = true;
       const i = --sh.n, h = sh.h[i]; _a.copy(sh.slots[i]);
       S.items.launch(h, _a, (o) => P.back(o), { dur: 0.3, arc: 0.55 + Math.random() * 0.3, s1: 0.65, yaw: sh.yaw, done: (q) => { S.items.kill(q); P.bagPop = 1; } });
       P.bag.push({ type: 'cash', q: 1 }); P.bagSlots++; P.ch.setBag(P.bagSlots / P.bagCap);
@@ -105,9 +111,9 @@ export class Carry {
     const rate = st.stackRate * (1 + Math.min(0.9, this.streak * 0.07));
     this.acc += dt * rate; P.act('grab', 0.14); P.slow = 0.5; this.comboT = 0.75;
     while (this.acc >= 1 && more() && h.bars.length + h.pend < st.stackMax) {
-      this.acc -= 1; this.streak++; h.pend++;
+      this.acc -= 1; this.streak++; h.pend++; this.lastG = S.t; S.interact.got = true;
       const { h: b, from } = take(); S.onTake?.('gold');
-      S.items.launch(b, from, (o) => this._barPos(h, h.bars.length, o), { dur: 0.24, arc: 0.7, spin: 0.6, yaw: P.yaw + Math.PI / 2, done: (q) => {
+      S.items.launch(b, from, (o) => this._barPos(h, h.bars.length, o), { dur: 0.24, arc: 0.7, spin: 0.6, yaw: P.yaw, done: (q) => {
         h.pend--; if (P.held !== h) { S.items.drop({ type: 'gold', q: 1 }, P.pos.x, 0.8, P.pos.z, 0, 0, 0, { h: q }); return; }
         h.bars.push({ h: q, j: (Math.random() - 0.5) * 0.22, pop: 1 }); h.sq = 1; h.vx += (Math.random() - 0.5) * 0.9 * P.st.sway; h.vz += (Math.random() - 0.5) * 0.9 * P.st.sway;
         S.audio.play('gold', { rate: 0.92 + h.bars.length * 0.055, vol: 0.85 }); S.hud?.pop('stack'); S.run.bestStack = Math.max(S.run.bestStack, h.bars.length);
@@ -117,7 +123,7 @@ export class Carry {
     }
   }
   _barPos(h, i, out) { // 第 i 根金条中心（底面）世界坐标
-    this.S.player.hands(out); const n = Math.max(5, h.bars.length), H = Math.max(0.62, n * BAR), f = Math.min(1.2, (i + 0.6) / n), k = f ** 1.7 * H * 0.62;
+    this.S.player.hug(out); const n = Math.max(5, h.bars.length), H = Math.max(0.62, n * BAR), f = Math.min(1.2, (i + 0.6) / n), k = f ** 1.7 * H * 0.62;
     const sq = 1 - (h.sq || 0) * 0.08;
     out.x += h.tx * k; out.z += h.tz * k; out.y += i * BAR * sq - (h.tx * h.tx + h.tz * h.tz) * k * 0.22;
     return out;
@@ -136,7 +142,7 @@ export class Carry {
     const jig = Math.hypot(h.vx, h.vz) * 0.006, heat = clamp((M - 0.55) / 0.5, 0, 1);
     for (let i = 0; i < n; i++) {
       const b = h.bars[i]; this._barPos(h, i, _b); b.pop = Math.max(0, b.pop - dt * 6);
-      const f = (i + 1) / Math.max(5, n), a = P.yaw + Math.PI / 2 + b.j + Math.sin(S.t * 21 + i * 1.7) * jig * 3;
+      const f = (i + 1) / Math.max(5, n), a = P.yaw + b.j + Math.sin(S.t * 21 + i * 1.7) * jig * 3;
       // 倾角：把世界方向的倾倒换算到金条自身坐标
       const lx = h.tx * Math.cos(a) - h.tz * Math.sin(a), lz = h.tx * Math.sin(a) + h.tz * Math.cos(a);
       S.items.place(b.h, _b.x + Math.sin(S.t * 26 + i) * jig, _b.y, _b.z, a, lz * f * 0.5, -lx * f * 0.5, 1 + b.pop * 0.12);
@@ -216,7 +222,7 @@ export class Carry {
       if (r) {
         S.items.remove(L, true); S.audio.play('hoop'); S.engine.shake(0.18); S.van.hoop(_b);
         S.fx.emit('confetti', _b, 26, { speed: 4, up: 4 }); S.fx.emit('coin', _b, 10, { speed: 3, up: 3 });
-        S.ui.floatAt(_b.setY(2.6), S.camera, far ? `超远投篮！+${money(r.value)}` : `投篮！+${money(r.value)}`, 'gold', 1.3); S.hitStop(0.05); S.onHoop?.(); return true;
+        S.ui.floatAt(_b.setY(2.6), S.camera, far ? `超远投篮！+${money(r.net)}` : `投篮！+${money(r.net)}`, 'gold', 1.3); S.hitStop(0.05); S.onHoop?.(); return true;
       }
       L.vz = Math.abs(L.vz) * 0.5; S.refuse(); return false;
     }
@@ -226,21 +232,24 @@ export class Carry {
 
   // ---------------------------------------------------------------- 护送
   _takeArt(item, mesh) {
-    const S = this.S, P = S.player; mesh.updateWorldMatrix(true, false); const w = new THREE.Vector3().setFromMatrixPosition(mesh.matrixWorld);
+    const S = this.S, P = S.player; mesh.traverse((o) => { o.renderOrder = FRONT; }); mesh.updateWorldMatrix(true, false); const w = new THREE.Vector3().setFromMatrixPosition(mesh.matrixWorld);
     P.held = { kind: 'art', item, mesh, lift: 1, from: w, warn: 0, yaw0: mesh.rotation.y }; S.audio.play('pickup'); S.onTake?.(item.type);
   }
   _artFollow(dt, h) {
-    const S = this.S, P = S.player, it = h.item; h.lift = Math.max(0, h.lift - dt * 4.5);
-    P.hands(_a); const big = it.type === 'painting', l = h.lift * h.lift;
+    const S = this.S, P = S.player, it = h.item; h.lift = Math.max(0, h.lift - dt * 4.5); P.hug(_a, it.type === 'painting' ? 0.35 : 1);
+    const big = it.type === 'painting', l = h.lift * h.lift;
     _b.set(_a.x + Math.sin(P.yaw) * (big ? 0.12 : 0.06), _a.y - (big ? 0.3 : 0.08) + Math.sin(S.t * 11) * 0.014 * Math.min(1, P.speed), _a.z + Math.cos(P.yaw) * (big ? 0.12 : 0.06)).lerp(h.from, l); _b.y += Math.sin(h.lift * Math.PI) * 0.3;
     h.mesh.position.copy(_b); h.mesh.rotation.set(big ? -0.08 : 0, P.yaw, Math.sin(S.t * 7) * 0.02 * P.speed * 0.25, 'YXZ');
     // 损耗：奔跑、急转
-    const f = P.st.fragile; let lose = 0; if (P.running && P.speed > 3) lose += 0.085 * dt; if (Math.abs(P.turn) > 6.5 && P.speed > 1.5) lose += 0.13 * dt;
-    if (lose) this.hurtArt(lose * f, null); h.warn = Math.max(0, h.warn - dt);
+    const f = P.st.fragile; let lose = 0, why = ''; if (Math.abs(P.turn) > 6.5 && P.speed > 1.5) { lose += 0.13 * dt; why = '别急转！'; } if (P.running && P.speed > 3) { lose += 0.085 * dt; why = '别跑！'; }
+    if (lose) this.hurtArt(lose * f, null, why); h.warn = Math.max(0, h.warn - dt);
   }
-  hurtArt(d, label) {
+  /** label：立刻飘字（磕碰）；why：持续掉损，约每秒合并飘一次 */
+  hurtArt(d, label, why) {
     const S = this.S, h = S.player.held; if (h?.kind !== 'art') return; const q0 = h.item.q; h.item.q = Math.max(0.3, q0 - d); if (h.item.q === q0) return;
-    if (label || h.warn <= 0) { h.warn = 0.6; S.hud?.flash('art'); if (label) S.floatP(`${label} -${Math.max(1, Math.round((q0 - h.item.q) * 100))}%`, 'bad', 0.95); else S.audio.play('goldwobble', { vol: 0.35, rate: 1.5 }); }
+    if (!label) h.acc = (h.acc || 0) + q0 - h.item.q;
+    if (label) { S.hud?.flash('art'); S.floatP(`${label} -${Math.max(1, Math.round((q0 - h.item.q) * 100))}%`, 'bad', 0.95); }
+    else if (h.warn <= 0 && h.acc > 0.012) { h.warn = 1; S.hud?.flash('art'); S.floatP(`${why} -${Math.max(1, Math.round(h.acc * 100))}%`, 'bad', 0.95); h.acc = 0; S.audio.play('goldwobble', { vol: 0.35, rate: 1.5 }); }
   }
   /** 撞墙 */
   bump(v) {
@@ -307,33 +316,36 @@ export class Carry {
   /** 车尾自动卸货：连珠炮，越卸越快 */
   _dock(dt) {
     const S = this.S, P = S.player, V = S.van;
-    if (!V.inZone(P.pos.x, P.pos.z)) { this.unRate = 0.11; this.unT = 0; this.zoneFull = false; this.unN = 0; return; }
+    if (!V.inZone(P.pos.x, P.pos.z)) { this.unRate = 0.11; this.unT = 0; this.zoneFull = false; this.unN = 0; this.debt = 0; return; }
     const h = P.held; if (h?.charge > 0) return;
     if ((this.unT -= dt) > 0) return;
     const rate = () => 1 + Math.min(1.2, (this.unN || 0) * 0.03);
     const step = () => { this.unT = this.unRate; this.unRate = Math.max(0.026, this.unRate * 0.93); this.unN = (this.unN || 0) + 1; };
+    const rest = () => { const L = P.bag.slice(); if (h?.kind === 'stack') for (let i = 1; i < h.bars.length; i++) L.push({ type: 'gold', q: 1 }); if (h?.kind === 'sack') for (let i = 1; i < h.h.length; i++) L.push({ type: 'coin', q: 1 }); return L; };
     if (h?.kind === 'stack' && h.bars.length) {
-      const b = h.bars[h.bars.length - 1]; this._barPos(h, h.bars.length - 1, _a); const r = V.load('gold', { from: _a, h: b.h, arc: 0.6, dur: 0.32 });
-      if (!r) return this._refused(); h.bars.pop(); S.items.tint(b.h, null); S.audio.play('unload', { rate: rate() }); S.audio.play('gold', { vol: 0.5, rate: rate() }); S.floatV(`+${money(r.value)}`, 'gold', 0.95); step(); return;
+      const b = h.bars[h.bars.length - 1]; this._barPos(h, h.bars.length - 1, _a); const r = V.load('gold', { from: _a, h: b.h, arc: 0.6, dur: 0.32, rest });
+      if (!r) return this._refused(); h.bars.pop(); S.items.tint(b.h, null); S.audio.play('unload', { rate: rate() }); S.audio.play('gold', { vol: 0.5, rate: rate() }); this._gain(r, '+', 0.95); step(); return;
     }
     if (h?.kind === 'sack' && !h.lift && !S.input.btn('throw').down) {
-      P.ch.anchors.shoulder.getWorldPosition(_a); const r = V.load('coin', { from: _a, h: h.h[h.h.length - 1], arc: 0.6 }); if (!r) return this._refused();
-      h.h.pop(); if (!h.h.length) P.held = null; S.audio.play('unload'); S.audio.play('land', { vol: 0.5 }); S.floatV(`+${money(r.value)}`, 'gold'); step(); this.unT = 0.18; return;
+      P.ch.anchors.shoulder.getWorldPosition(_a); const r = V.load('coin', { from: _a, h: h.h[h.h.length - 1], arc: 0.6, rest }); if (!r) return this._refused();
+      h.h.pop(); if (!h.h.length) P.held = null; S.audio.play('unload'); S.audio.play('land', { vol: 0.5 }); this._gain(r, '+', 1); step(); this.unT = 0.18; return;
     }
     if (h?.kind === 'art' && !h.lift) {
-      const it = h.item, r = V.load(it.type, { q: it.q, trophy: it.trophy, seed: it.seed, from: h.mesh.position, h: { type: it.type, mesh: h.mesh }, dur: 0.6, arc: 0.5, spin: 0 }); if (!r) return this._refused();
+      const it = h.item, r = V.load(it.type, { q: it.q, trophy: it.trophy, seed: it.seed, from: h.mesh.position, h: { type: it.type, mesh: h.mesh }, dur: 0.6, arc: 0.5, spin: 0, rest }); if (!r) return this._refused();
       P.held = null; S.audio.play('unload'); S.audio.play(it.trophy ? 'rare' : it.q >= 0.99 ? 'stepdone' : 'land'); S.fx.emit('star', _a.copy(h.mesh.position), it.trophy ? 24 : 12, { speed: 3, up: 3 });
-      S.floatV(it.q >= 0.99 ? `完好无损！+${money(r.value)}` : `+${money(r.value)}`, 'gold', 1.25); if (it.trophy) S.ui.toast(`「${S.run.bank.trophy.name}」已装车，活着带回去才算数`, 'gold', 2600); step(); this.unT = 0.35; return;
+      this._gain(r, it.q >= 0.99 ? '完好无损！+' : '+', 1.25); if (it.trophy) S.ui.toast(`「${S.run.bank.trophy.name}」已装车，活着带回去才算数`, 'gold', 2600); step(); this.unT = 0.35; return;
     }
     if (P.bag.length && !this.zoneFull) {
       let k = 0, bd = -1; P.bag.forEach((b, i) => { const d = S.level.val(b.type, b.q) / LOOT[b.type].weight; if (d > bd) { bd = d; k = i; } });
-      const b = P.bag[k]; P.back(_a); const r = V.load(b.type, { q: b.q, from: _a, arc: 0.8, dur: 0.34 });
+      const b = P.bag[k]; P.back(_a); const r = V.load(b.type, { q: b.q, from: _a, arc: 0.8, dur: 0.34, rest: () => P.bag.filter((o) => o !== b) });
       if (!r) { this.zoneFull = true; return this._refused(); }
-      P.unstow(k); S.audio.play('unload', { rate: rate(), vol: 0.8 }); if (b.type === 'cash') { this.cashFloat += r.value; this.cashT = 0.22; } else S.floatV(`${LOOT[b.type].name} +${money(r.value)}`, 'gold', 0.95); step();
+      P.unstow(k); S.audio.play('unload', { rate: rate(), vol: 0.8 }); if (b.type === 'cash') { this.cashFloat += r.net; this.cashT = 0.22; } else this._gain(r, `${LOOT[b.type].name} +`, 0.95); step();
       if (!P.bag.length) S.audio.play('total', { vol: 0.5 });
     }
   }
-  _flushCash() { if (this.cashFloat > 0) { this.S.floatV(`+${money(this.cashFloat)}`, 'good', 1.05); this.cashFloat = 0; } }
+  /** 飘出净增值。整批换货时第一件可能先亏后赚，亏的部分记账，从后面的飘字里扣 */
+  _gain(r, head, size) { const v = r.net + this.debt; if (v <= 0) { this.debt = v; return; } this.debt = 0; this.S.floatV(head + money(v), 'gold', size); }
+  _flushCash() { this.cashFloat += this.debt; this.debt = 0; if (this.cashFloat > 0) { this.S.floatV(`+${money(this.cashFloat)}`, 'good', 1.05); this.cashFloat = 0; } }
   _refused() { this.unT = 1.2; this.S.refuse(); }
 }
 const _m4 = new THREE.Matrix4(), _tc = new THREE.Color();

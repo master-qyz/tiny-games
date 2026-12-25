@@ -1,8 +1,8 @@
 // 经济与存档逻辑测试（纯逻辑，不开浏览器）：node --test tools/economy.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { State } from '../src/game/state.js';
-import { BANKS, UPGRADES, CREW, TALENTS, BIZ, PERKS, IDLE, SEC, ACHIEVEMENTS, METHOD_ORDER, MASTERY, prestigeGain, seedCash, xpNeed, masteryNeed } from '../src/data/config.js';
+import { State, intelFits } from '../src/game/state.js';
+import { BANKS, UPGRADES, CREW, TALENTS, BIZ, PERKS, IDLE, SEC, ACHIEVEMENTS, METHOD_ORDER, MASTERY, prestigeGain, seedCash, xpNeed, masteryNeed, JOBS, INTEL } from '../src/data/config.js';
 import { estimateHaul, rankUpgrades, suggestions, nextBank, runsFor } from '../src/hub/advice.js';
 import { fmt } from '../src/core/util.js';
 
@@ -107,6 +107,45 @@ test('结算：掉落不会超过总额，空手而归不出错', () => {
   const r = s.settle(run); assert.equal(r.total, 0); assert.deepEqual(r.lines, []);
 });
 
+test('空车离开：不算成功也不算失败，情报与悬赏原样保留', () => {
+  const s = open(fresh({ cash: 777 }), 1); s.intel(1); const before = structuredClone(s.d), run = s.createRun(1);
+  Object.assign(run, { empty: true, escaped: true, stars: 5, clear: 1, overstay: 40, handled: { bag: 9 }, job: { test: () => true } });
+  const r = s.settle(run);
+  assert.equal(r.empty, true); assert.equal(r.ok, false); assert.equal(r.total, 0); assert.equal(r.xp, 0); assert.equal(r.ups, 0);
+  for (const k of ['cash', 'xp', 'level', 'points', 'banks', 'mastery', 'ach', 'trophies', 'intel']) assert.deepEqual(s.d[k], before[k], k);
+  assert.deepEqual({ ...s.d.stat, runs: 0 }, { ...before.stat, runs: 0 }); assert.equal(s.d.stat.runs, before.stat.runs + 1);
+  const n = fresh(); n.d.seen.heist = true; n.settle(Object.assign(n.createRun(0), { empty: true })); assert.equal(n.d.seen.heist, false, '新手误触后重新引导');
+  const full = fresh().settle(makeRun(fresh(), 0)), keys = Object.keys(full).filter((k) => k !== 'empty'); for (const k of keys) assert.ok(k in r, `空车结算缺字段 ${k}`);
+});
+
+test('悬赏与情报：对该银行都做得到、用得上', () => {
+  for (const b of BANKS) {
+    for (let lv = 0; lv <= 14; lv++) {
+      const s = open(fresh(), 5); s.d.up.cargo = lv; s.touch(); const cap = s.stats().vanCap;
+      for (const j of JOBS) {
+        const n = s.jobN(j, b.id); assert.ok(Number.isFinite(n) && n >= 0, `${b.key}.${j.id}`);
+        if (j.kg && n) assert.ok(n >= 40 && n <= 80 && (n / 100) * cap <= j.kg[b.id] + 1, `${b.key} 货舱 ${lv} 级：装满 ${n}% 超出可搬重量`);
+      }
+      s.d.intel[b.id] = { intel: 'none', job: 'full' }; const it = s.intel(b.id); assert.ok(it.jobN > 0 && !/undefined|NaN/.test(it.jobText));
+    }
+    const s = open(fresh(), 5), seen = new Set(); for (let i = 0; i < 600; i++) { s.rollIntel(b.id); seen.add(s.d.intel[b.id].intel); }
+    for (const id of seen) assert.ok(intelFits(INTEL.find((x) => x.id === id), b), `${b.key} 抽到没用的情报 ${id}`);
+    assert.ok(seen.size >= 3, `${b.key} 情报太单一`);
+  }
+});
+
+test('转生后留下的队员：未上架时保留等级但不能继续升', () => {
+  const s = fresh({ cash: 1e12, crew: { muscle: 8 } });
+  assert.equal(s.isListed('crew', 'muscle'), false); assert.equal(s.stats().crew.muscle, 8); assert.equal(s.buy('crew', 'muscle'), false); assert.equal(s.d.cash, 1e12);
+});
+
+test('存储不可用：照常能玩，canPersist 如实反映', () => {
+  assert.equal(fresh().canPersist, true); assert.equal(new State(null).canPersist, false);
+  const full = new MemStore(); const s = new State(full); full.setItem = () => { throw new Error('quota'); }; s.save(); assert.equal(s.canPersist, false);
+  assert.equal(new State({ getItem: () => null, setItem: () => { throw new Error('denied'); } }).canPersist, false);
+  const a = new State(null); a.d.cash = 4321; const b = new State(null); assert.ok(b.load(JSON.stringify(a.d))); assert.equal(b.d.cash, 4321, '热更新带回的存档');
+});
+
 test('结算：镇馆之宝只记一次并给永久加成；经验可连升多级', () => {
   const s = fresh(); const v0 = s.stats().valueMult;
   const r = s.settle(makeRun(s, 0, { trophy: true }));
@@ -159,6 +198,7 @@ test('离线收益：按比例折算、有上限、短暂离开不弹', () => {
   s.d.last = Date.now() + 1e7; assert.equal(s.claimOffline(), null, '时钟回拨');
   const c = s.d.cash; s.tick(10); assert.ok(Math.abs(s.d.cash - c - rate * 10) < 1e-6);
   assert.equal(fresh().claimOffline(), null);
+  s.d.cash = 0; const g = s.claimOffline(20, 2); assert.ok(Math.abs(g.cash - rate * 20 * IDLE.offlineRate) <= 1, '切后台按真实流逝时间补发'); assert.equal(s.claimOffline(1, 2), null);
 });
 
 // ---------- 转生 ----------

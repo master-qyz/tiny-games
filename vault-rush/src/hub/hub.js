@@ -21,9 +21,8 @@ export class HubScene {
   get poster() { return (this._poster ||= new Poster(this.ctx)); }
   use(set) { this.set = set; this.scene = set.scene; this.camera = set.camera; }
 
-  async enter({ mode = 'hub', summary, offline, tab, item, bank } = {}) {
+  async enter({ mode = 'hub', summary, tab, item, bank } = {}) {
     const { ctx } = this;
-    if (offline) this.offline = offline;
     ctx.engine.onResize.add(this._resize);
     ctx.input.setLayout(null);
     ctx.audio.stopLoops?.();
@@ -68,7 +67,20 @@ export class HubScene {
     if (!fromResult) g.focus(tab, true);
     ui.setTab(tab, item); this.layout(!fromResult);
     ctx.audio.music('hub', 0.6);
-    if (this.offline) { const o = this.offline; this.offline = null; this.showOffline(o); }
+    this.flushOffline(); this.saveHint();
+  }
+  /** 离开期间的门店收入（已入账）：数额明显弹一次窗，零头只提一句。标题、结算、行动中先攒着，回基地再说 */
+  flushOffline() {
+    const { game, ui, state } = this.ctx, o = game.offline;
+    if (!o || this.mode !== 'hub') return;
+    game.offline = null;
+    if (o.cash >= state.d.cash * 0.01 && !ui.stack.length) this.showOffline(o); else ui.toast(`门店进账 +${money(o.cash)}`, 'good');
+  }
+  /** 浏览器存不了档：干完第一单提醒一次 */
+  saveHint() {
+    const { state, ui } = this.ctx, d = state.d;
+    if (state.canPersist || d.seen.saveHint || !d.stat.runs) return;
+    d.seen.saveHint = 1; ui.toast('这个页面存不了档，关掉前去「设置」复制存档码', 'gold', 6500);
   }
   showOffline({ secs, cash }) {
     const { ui, audio } = this.ctx;

@@ -38,8 +38,8 @@ export class Heavy {
     const S = this.S, I = S.interact, P = () => S.player, st = S.run.stats;
     for (const p of S.level.pallets) I.add({
       get x() { return p.x; }, get z() { return p.z; }, y: 2.0, r: 1.75, kind: 'pallet', mode: 'tap', touch: '推车', p,
-      ready: (t) => { if (p.loaded) { t.gone = true; return 0; } const h = P().held; if (h || p.busy) return 0; t.val = S.level.val('pallet', 1 - p.loss); if (!st.hasJack) { t.verb = '太重了'; t.sub = '需要装备【液压地牛】'; return 2; } t.verb = '推走钞票垛'; t.sub = '惯性大，提前刹车'; return 1; },
-      denied: () => S.ui.toast('回基地买【液压地牛】才能推动整垛现金', 'info'),
+      ready: (t) => { if (p.loaded) { t.gone = true; return 0; } const h = P().held; if (p.busy) return 0; if (h) return I.busy(t, S.level.val('pallet', 1 - p.loss)); t.busy = false; t.val = S.level.val('pallet', 1 - p.loss); if (!st.hasJack) { t.verb = '太重了'; t.sub = '需要装备【液压地牛】'; return 2; } t.verb = '推走钞票垛'; t.sub = '惯性大，提前刹车'; return 1; },
+      denied: (t) => { if (!t.busy) S.ui.toast('回基地买【液压地牛】才能推动整垛现金', 'info'); },
       down: () => this.grab(p),
     });
     I.add({
@@ -60,7 +60,7 @@ export class Heavy {
         if (s.state !== 'idle') return 0; t.val = S.level.val('statue'); t.mode = 'hold'; t.touch = '挂钩';
         if (!st.hasWinch) { t.verb = '纹丝不动'; t.sub = '需要装备【车载绞盘】'; return 2; }
         if (LOOT.statue.weight > S.van.cap) { t.verb = '车厢装不下'; t.sub = `载重至少 ${LOOT.statue.weight}kg`; return 2; }
-        if (P().held?.kind !== 'hook') { if (P().held || this.drag) return 0; t.verb = '先去车尾取钩'; t.sub = '钢索在面包车后面'; return 2; }
+        if (P().held?.kind !== 'hook') { if (this.drag) return 0; if (P().held) return I.busy(t, t.val); t.busy = false; t.verb = '先去车尾取钩'; t.sub = '钢索在面包车后面'; return 2; }
         t.verb = '挂上钢索钩'; t.sub = '绞盘会自动拖回'; return 1;
       },
       down: (t) => { if (s.state === 'jam') this.kick(s); else t.prog = 0; }, up: (t) => { t.prog = 0; },
@@ -130,7 +130,7 @@ export class Heavy {
     const r = S.van.load('pallet', { mult: 1 - p.loss, from: p.mesh.position, h: { type: 'pallet', mesh: p.mesh }, dur: 0.75, arc: 0.7, spin: 0, landed: () => { S.engine.shake(0.4); S.audio.play('land'); S.van.dipV += 1.2; } });
     if (!r) { p.refT = S.t + 2; p.vz = 1.4; if (h) h.v = -1; S.refuse(); return; }
     p.loaded = true; p.c.on = false; if (h) this.letGo();
-    S.audio.play('unload'); S.audio.play('total'); S.floatV(`整垛装车！+${money(r.value)}`, 'gold', 1.35); S.fx.emit('confetti', _a.set(v.x, 1.6, v.rear + 0.4), 20, { speed: 4, up: 4 });
+    S.audio.play('unload'); S.audio.play('total'); S.floatV(`整垛装车！+${money(r.net)}`, 'gold', 1.35); S.fx.emit('confetti', _a.set(v.x, 1.6, v.rear + 0.4), 20, { speed: 4, up: 4 });
   }
 
   // ---------------------------------------------------------------- 绞盘
@@ -170,7 +170,7 @@ export class Heavy {
     const S = this.S, s = d.s; this.drag = null; this.rope.count = 0; this.hook.position.set(this.anchor.x, 0.42, this.anchor.z);
     const r = S.van.load('statue', { from: s.mesh.position, h: { type: 'statue', mesh: s.mesh }, dur: 1.0, arc: 0.9, spin: 0, landed: () => { S.engine.shake(0.7); S.van.dipV += 2; S.audio.play('land', { rate: 0.7 }); } });
     if (!r) { s.state = 'idle'; S.refuse(); return; }
-    s.state = 'loaded'; s.c.on = false; S.audio.play('total'); S.audio.play('rare'); S.floatV(`巨像到手！+${money(r.value)}`, 'gold', 1.5); S.fx.emit('confetti', _a.set(S.van.at.x, 1.8, S.van.at.rear + 0.5), 40, { speed: 5, up: 5 });
+    s.state = 'loaded'; s.c.on = false; S.audio.play('total'); S.audio.play('rare'); S.floatV(`巨像到手！+${money(r.net)}`, 'gold', 1.5); S.fx.emit('confetti', _a.set(S.van.at.x, 1.8, S.van.at.rear + 0.5), 40, { speed: 5, up: 5 });
   }
   _drawRope(pts, y0, y1) {
     let n = 0; const R = this.rope;

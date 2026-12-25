@@ -1,23 +1,25 @@
 // 撤离自动试玩：无渲染快进，统计时长 / 逃脱率 / 掉货 / 车况，用来校验难度曲线。
-// 用法：node tools/bot-escape.mjs [banks=0,1,2,3,4,5] [tiers=low,high] [stars=lo,hi] [skill=normal|good|lazy|none] [seeds=3]
+// 用法：node tools/bot-escape.mjs [banks=0,1,2,3,4,5] [tiers=low,high] [stars=lo,hi] [skill=normal|good|casual|lazy|slow|newbie|none] [seeds=3] [first]
+// skill：casual 手生的普通玩家：反应慢半拍，偶尔喷氮气、撒钱，终局提示要冲才会冲；lazy 会躲但不用技能；slow / newbie 同 lazy，但看得更近、反应更慢、打方向更不准；none 完全不操作
+// first：按“从没成功撤离过”的新存档跑（第 1 关有新手保护）
 import { fileURLToPath } from 'node:url';
 import { launch } from './drive.mjs';
-const [banks = '0,1,2,3,4,5', tiers = 'low,high', stars = 'lo,hi', skill = 'normal', seeds = '3'] = process.argv.slice(2);
+const [banks = '0,1,2,3,4,5', tiers = 'low,high', stars = 'lo,hi', skill = 'normal', seeds = '3', first = ''] = process.argv.slice(2);
 
 /** 在页面里跑一局，返回统计 */
-export async function play({ bank, tier, star, skill, seed, stopAt = null, stopS = null, stopO = null, resume = false }) {
+export async function play({ bank, tier, star, skill, seed, first = false, stopAt = null, stopS = null, stopO = null, resume = false }) {
   const G = globalThis.__vr;
   if (resume) return void (await globalThis.__resume(stopAt, stopS, stopO));
   G.finishEscape = (run) => { G._res = run; };
-  const st = G.state; st.reset(); st.d.seen.escape = true;
+  const st = G.state; st.reset(); st.d.seen.escape = !first; st.d.stat.success = first ? 0 : 1;
   if (tier === 'high') st.d.up = { engine: 10, armor: 10, tires: 6, nitro: 8, oil: 5, cargo: 10 };
   if (tier === 'mid') st.d.up = { engine: 4, armor: 4, tires: 3, nitro: 3, oil: 2, cargo: 5 };
   st.touch();
   const run = G.fakeRun(bank); run.seed = seed * 7919 + bank * 131; if (star === 'hi') run.stars = 5; else run.stars = run.bank.stars;
   G._res = null; await G.go('escape', { run });
   const c = G.cur, bot = (G.input.bot = { move: { x: 0, y: 0 } });
-  let think = 0, goal = 0, throwT = 0, why = '', fin = null, minV = 1e9, cops = 0, copN = 0, copM = 0;
-  const noise = () => Math.random() - 0.5, S = { good: { look: 2.3, dt: 0.08, err: 0.15 }, normal: { look: 1.45, dt: 0.24, err: 0.9 }, lazy: { look: 1.45, dt: 0.24, err: 0.9 } }[skill];
+  let think = 0, seen = 0, goal = 0, throwT = 0, why = '', fin = null, minV = 1e9, cops = 0, copN = 0, copM = 0;
+  const noise = () => Math.random() - 0.5, S = { good: { look: 2.3, dt: 0.08, err: 0.15 }, normal: { look: 1.45, dt: 0.24, err: 0.9 }, casual: { look: 1.25, dt: 0.3, err: 1.2 }, lazy: { look: 1.45, dt: 0.24, err: 0.9 }, slow: { look: 1.2, dt: 0.32, err: 1.3 }, newbie: { look: 0.9, dt: 0.4, err: 1.8 } }[skill], passive = skill === 'lazy' || skill === 'slow' || skill === 'newbie';
   const cost = (x) => { // 估计走 x 这条线的代价
     const v = c.van; let k = Math.abs(x - v.x) * 0.16 + Math.abs(x) * 0.05; const w = c.track.half(v.s + v.v);
     if (Math.abs(x) > w - 1.3) k += 6;
@@ -46,15 +48,20 @@ export async function play({ bank, tier, star, skill, seed, stopAt = null, stopS
       think = S.dt * (0.7 + Math.random() * 0.6);
       const w = c.track.half(v.s + 10); let best = 1e9; goal = v.x;
       for (let x = -w + 1; x <= w - 1; x += 0.7) { const k = cost(x) + noise() * S.err; if (k < best) { best = k; goal = x; } }
-      const f = c.fin.hud?.(); if (f?.kind === 'train' && f.late && skill !== 'lazy' && c.fin.sc - v.s > 12) goal = c.fin.rx;
+      const f = c.fin.hud?.(); if (f?.kind === 'train' && f.late && !passive && c.fin.sc - v.s > 12) goal = c.fin.rx;
       if (f?.kind === 'bridge') goal = Math.max(-3, Math.min(3, goal));
       goal += noise() * S.err;
     }
     const o = c.track.at(v.s), cent = (o.k * v.v * v.v * 0.2) / 11;
-    bot.move.x = Math.max(-1, Math.min(1, (goal - v.x) * 0.55 - v.vx * 0.05 - cent)); bot.move.y = 0.6;
-    if (skill === 'lazy') { bot.move.y = 0; return; } // 会躲但不用氮气、不撒钱
+    bot.move.x = Math.max(-1, Math.min(1, (goal - v.x) * 0.55 - v.vx * 0.05 - cent)); bot.move.y = skill === 'casual' ? 0 : 0.6;
+    if (passive) { bot.move.y = 0; return; } // 会躲但不用氮气、不撒钱
     const f = c.fin.hud?.(), near = c.police.near, need = f && (f.kind === 'train' ? f.me > f.other - 0.5 : f.kind === 'bridge' ? f.dist < 90 : f.h < 0.75);
     const clear = cost(v.x) < 2.5;
+    if (skill === 'casual') { // 看到终局面板要愣 0.8 秒；平时直道上才想起来喷一下，被围住才撒钱
+      seen = f ? seen + 1 / 30 : 0; bot.throw = f ? need && seen > 0.8 : v.nitro > v.nitroMax * 0.9 && clear || (bot.throw && v.nitro > 0.55 * v.nitroMax && clear);
+      bot.action = false; throwT -= 1 / 30; if (throwT <= 0 && (near >= 2 || (f?.kind === 'bridge' && !f.ok && f.dist < 200 && v.nitro < 0.4))) { bot.action = true; throwT = f ? 1.4 : 14; }
+      return;
+    }
     bot.throw = f ? need : (v.nitro > v.nitroMax * 0.6 && clear && c.plan.traffic(v.s) < 0.7) || (bot.throw && v.nitro > 0.25 * v.nitroMax && clear);
     bot.action = false; throwT -= 1 / 30;
     if (throwT <= 0 && (near >= 2 || (f?.kind === 'bridge' && !f.ok && f.dist < 260 && v.nitro < 0.5))) { bot.action = true; throwT = f ? 1.1 : skill === 'good' ? 7 : 9; }
@@ -73,7 +80,7 @@ const rows = [];
 try {
   for (const b of banks.split(',')) for (const tier of tiers.split(',')) for (const star of stars.split(',')) {
     const R = [];
-    for (let s = 1; s <= +seeds; s++) { if (Date.now() - t0 > (+process.env.LIMIT || 52) * 1000) break; R.push(await g.page.evaluate(play, { bank: +b, tier, star, skill, seed: s })); }
+    for (let s = 1; s <= +seeds; s++) { if (Date.now() - t0 > (+process.env.LIMIT || 52) * 1000) break; R.push(await g.page.evaluate(play, { bank: +b, tier, star, skill, seed: s, first: first === 'first' })); }
     if (!R.length) continue;
     const avg = (k) => R.reduce((a, r) => a + r[k], 0) / R.length, okR = R.filter((r) => r.ok);
     rows.push({ 关卡: +b + 1, 车: tier, 星: star, 局: R.length, 逃脱: okR.length, 时长: R.map((r) => r.T.toFixed(0)).join('/'), 掉货: R.map((r) => (r.lost * 100).toFixed(0)).join('/') + '%', 车况: R.map((r) => (r.hp * 100).toFixed(0)).join('/'), 擦车: avg('nm').toFixed(1), 奖金: (avg('near') * 100).toFixed(0) + '%', 翻车: avg('kills').toFixed(1), 受撞: avg('hits').toFixed(1), 侧撞预警: avg('rams').toFixed(1), 近身警车: avg('cops').toFixed(1) + '~' + avg('copM').toFixed(0), 撒钱: avg('throws').toFixed(1), 终局: R.map((r) => r.why || r.fin).join('/'), 未完: R.filter((r) => !r.done).length });

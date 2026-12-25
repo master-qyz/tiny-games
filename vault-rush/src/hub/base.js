@@ -6,6 +6,7 @@ import { Roll, bar, stripes, kick } from '../ui/widgets.js';
 import { PANELS } from './panels.js';
 import { estimateHaul, rankUpgrades } from './advice.js';
 import { openSettings } from './settings.js';
+import { watchFit } from '../core/ui.js';
 
 export const TABS = [
   ['job', '行动'], ['gear', '装备'], ['van', '车库'], ['skill', '技能'], ['crew', '团队'], ['biz', '生意'], ['trophy', '收藏'], ['legend', '传奇'],
@@ -45,7 +46,7 @@ export class HubUI {
         h('section.panel', { role: 'tabpanel' }, this.head, this.body, this.foot)));
     this.coachEl = h('div.coach', { hidden: true }, h('span'));
     this.el.append(this.coachEl);
-    this.ui.screen.replaceChildren(this.el);
+    this.ui.screen.replaceChildren(this.el); watchFit(this.body);
   }
   dispose() { this.off.forEach((f) => f()); this.el.remove(); }
 
@@ -93,6 +94,7 @@ export class HubUI {
     if (s.isMax(cat, id)) return false;
     if (cost != null || !s.buy(cat, id)) {
       this.sfx('deny'); kick(btn, 'shake');
+      if (!s.isListed(cat, id)) { this.ui.toast(`先攻下「${BANKS[s.def(cat, id).bank].name}」`, 'bad', 1400); return false; }
       const need = (cost ?? s.cost(cat, id)) - s.d[s.wallet(cat)];
       this.ui.toast(cat === 'talent' ? '没有技能点了，升级可以再拿 2 点' : cat === 'perk' ? '传奇点不够' : `还差 ${money(need)}`, 'bad', 1400);
       return false;
@@ -145,8 +147,8 @@ export class HubUI {
     this.roll.set(d.cash);
     this.rateEl.textContent = rate > 0 ? `每秒 +${money(rate)}` : '手头现金';
     this.lvN.textContent = d.level; const need = xpNeed(d.level); this.xpBar.set(d.xp / need); this.xpT.textContent = `${fmt(d.xp)}/${fmt(need)}`;
-    this.ptsN.textContent = d.points; this.pts.classList.toggle('hot', d.points > 0);
-    this.lg.hidden = !(d.prestiges || d.legend); this.lgN.textContent = fmt(d.legend);
+    this.ptsN.textContent = d.points; this.pts.classList.toggle('hot', d.points > 0); this.pts.classList.toggle('zero', !d.points);
+    this.lg.hidden = !(d.prestiges || d.legend); this.lgN.textContent = fmt(d.legend); this.lg.classList.toggle('zero', !d.legend);
     const nextId = s.topBank() + 1, dot = {
       job: nextId < BANKS.length && s.canUnlock(nextId), gear: s.affordable('up', (x) => x.tab === 'gear'), van: s.affordable('up', (x) => x.tab === 'van'),
       skill: d.points > 0 && s.affordable('talent'), crew: s.affordable('crew'), biz: s.affordable('biz'), legend: s.prestigeInfo().open && (s.affordable('perk') || s.prestigeInfo().gain > d.legend * 0.5 + 2),

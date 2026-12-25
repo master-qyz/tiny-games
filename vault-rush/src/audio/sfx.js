@@ -5,6 +5,7 @@ import {
 } from './dsp.js';
 import { INST, nearest, rawSample } from './synth.js';
 import { pitch } from './music.js';
+import { makeRng } from '../core/util.js';
 
 export const SFX = {};
 /** n 变体数 / gap 同名最小间隔 / poly 同名最大同时数 / room 混响档 0~2 / jit 音高随机 / duck [压低到, 秒] / seq 变体按顺序轮换 */
@@ -311,6 +312,8 @@ def('lose', -17, (r) => {
 
 export const SFX_NAMES = Object.keys(SFX);
 
+/** 合成游戏里实际使用的那个变体（随机种子固定），主线程与后台线程结果一致 */
+export const renderVariant = (name, v) => renderSfx(name, v, makeRng(v * 7919 + name.length * 31 + name.charCodeAt(0)));
 /** 合成一个变体：去直流、收尾、配平响度 */
 export function renderSfx(name, v, rng) {
   const S = SFX[name], x = fade(trim(dc(S.gen(rng, v))), 0.0002, 0.006);

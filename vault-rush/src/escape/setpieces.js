@@ -10,18 +10,18 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const stall = (v = 0) => build((k) => {
   const A = [['#ef4a2a', '#fff3d6'], ['#1f8a80', '#ffe3a3'], ['#ffc23d', '#c8412a']][v % 3];
   k.add(box(2.5, 0.85, 1.1, 0.06), '#a8683a', 'satin', { y: 0.43 });
-  k.add(box(2.6, 0.08, 1.2, 0.03), '#e2b574', 'satin', { y: 0.88 });
+  k.add(box(2.6, 0.08, 1.2, 0), '#e2b574', 'satin', { y: 0.88 });
   for (const x of [-1.18, 1.18]) for (const z of [-0.5, 0.5]) k.add(cyl(0.045, 0.045, 2.3, 5, 0), '#5c3a2a', 'satin', { x, y: 1.15, z });
-  for (let i = 0; i < 6; i++) k.add(box(0.45, 0.07, 1.75, 0.02), A[i & 1], 'cloth', { x: -1.12 + i * 0.45, y: 2.42, z: 0.15, rx: 0.3 });
+  for (let i = 0; i < 6; i++) k.add(box(0.45, 0.07, 1.75, 0), A[i & 1], 'cloth', { x: -1.12 + i * 0.45, y: 2.42, z: 0.15, rx: 0.3 });
   const F = ['#ff7a3a', '#ffd04a', '#8fcf6a', '#e2453a'];
-  for (let i = 0; i < 4; i++) { k.add(box(0.52, 0.18, 0.6, 0.03), '#c98b4a', 'satin', { x: -0.9 + i * 0.6, y: 1.0, z: 0.1, rx: 0.25 }); for (let j = 0; j < 4; j++) k.add(sphere(0.125, 7, 4), F[(i + v) % 4], 'gloss', { x: -1.02 + i * 0.6 + (j & 1) * 0.24, y: 1.14 + (j > 1 ? 0.05 : 0), z: 0.22 - (j >> 1) * 0.22 }); }
+  for (let i = 0; i < 4; i++) { k.add(box(0.52, 0.18, 0.6, 0), '#c98b4a', 'satin', { x: -0.9 + i * 0.6, y: 1.0, z: 0.1, rx: 0.25 }); for (let j = 0; j < 4; j++) k.add(sphere(0.125, 6, 3), F[(i + v) % 4], 'gloss', { x: -1.02 + i * 0.6 + (j & 1) * 0.24, y: 1.14 + (j > 1 ? 0.05 : 0), z: 0.22 - (j >> 1) * 0.22 }); }
   k.add(sphere(0.13, 8, 5), '#ffdf9a', 'glow', { x: 0, y: 2.1, z: 0.4 });
 });
 /** 横跨街道的灯笼串，宽 w */
 export const lanternLine = (w = 16, hot = '#ff6a3a') => build((k) => {
   const pts = [], n = 9; for (let i = 0; i <= n; i++) { const t = i / n; pts.push(V((t - 0.5) * w, 6.4 - Math.sin(t * Math.PI) * 1.15, 0)); }
-  k.add(tube(pts, 0.025, 24, 4), '#3a2320', 'matte');
-  for (let i = 1; i < n; i++) { const p = pts[i], c = i & 1 ? hot : '#ffcf5a'; k.add(sphere(0.3, 9, 6), c, 'glow', { x: p.x, y: p.y - 0.42, z: 0, sy: 0.86 }); k.add(cyl(0.12, 0.12, 0.08, 6, 0), '#ffc23d', 'satin', { x: p.x, y: p.y - 0.14 }); k.add(cyl(0.03, 0.05, 0.3, 4, 0), '#ffc23d', 'cloth', { x: p.x, y: p.y - 0.8 }); }
+  k.add(tube(pts, 0.025, 14, 3), '#3a2320', 'matte');
+  for (let i = 1; i < n; i++) { const p = pts[i], c = i & 1 ? hot : '#ffcf5a'; k.add(sphere(0.3, 8, 5), c, 'glow', { x: p.x, y: p.y - 0.42, z: 0, sy: 0.86 }); k.add(cyl(0.12, 0.12, 0.08, 6, 0), '#ffc23d', 'satin', { x: p.x, y: p.y - 0.14 }); k.add(cyl(0.03, 0.05, 0.3, 4, 0), '#ffc23d', 'cloth', { x: p.x, y: p.y - 0.8 }); }
 }, { cast: false });
 /** 电线 + 三角彩旗 */
 export const buntingLine = (w = 18) => build((k) => {
@@ -39,9 +39,9 @@ export const laundryLine = (w = 13) => build((k) => {
 /** 4 米一节波形护栏，沿 Z */
 export const guardRail = () => build((k) => {
   for (const y of [0.55, 0.78]) k.add(box(0.09, 0.17, 4.02, 0.04), '#d9d4c6', 'metal', { y });
-  k.add(box(0.05, 0.14, 4.02, 0.01), '#a9a498', 'metal', { y: 0.66 });
-  for (const z of [-1, 1]) k.add(box(0.12, 0.8, 0.12, 0.02), '#8a8a82', 'satin', { x: 0.1, y: 0.4, z });
-  k.add(box(0.03, 0.12, 0.12, 0.01), '#ff8a3a', 'warm', { x: -0.06, y: 0.67, z: 0 });
+  k.add(box(0.05, 0.14, 4.02, 0), '#a9a498', 'metal', { y: 0.66 });
+  for (const z of [-1, 1]) k.add(box(0.12, 0.8, 0.12, 0), '#8a8a82', 'satin', { x: 0.1, y: 0.4, z });
+  k.add(box(0.03, 0.12, 0.12, 0), '#ff8a3a', 'warm', { x: -0.06, y: 0.67, z: 0 });
 }, { cast: false });
 /** 弯道导向牌，面朝 −Z（迎着来车），箭头指向 dir（1=右） */
 export const chevron = (dir = 1) => build((k) => {
@@ -123,8 +123,8 @@ export const repairKit = () => build((k) => {
 /** 行人（木偶人）。颜色由实例色相乘，所以衣服留白 */
 export const pegPerson = () => build((k) => {
   k.add(taper(0.46, 0.62, 0.3, 0.36, 0.24, 0.1), '#ffffff', 'satin', { y: 0.86 });
-  k.both((q, s) => { q.add(box(0.17, 0.55, 0.2, 0.06), '#5a463c', 'satin', { x: s * 0.12, y: 0.28 }); q.add(box(0.13, 0.52, 0.14, 0.05), '#ffffff', 'satin', { x: s * 0.33, y: 1.32, rz: s * -0.5 }); q.add(sphere(0.09, 7, 6), '#f0c39a', 'satin', { x: s * 0.45, y: 1.6 }); });
-  k.add(sphere(0.25, 12, 9), '#f0c39a', 'satin', { y: 1.42 }); k.add(sphere(0.262, 12, 9), '#4a3026', 'satin', { y: 1.47, z: -0.035 });
+  k.both((q, s) => { q.add(box(0.17, 0.55, 0.2, 0), '#5a463c', 'satin', { x: s * 0.12, y: 0.28 }); q.add(box(0.13, 0.52, 0.14, 0.05), '#ffffff', 'satin', { x: s * 0.33, y: 1.32, rz: s * -0.5 }); q.add(sphere(0.09, 6, 4), '#f0c39a', 'satin', { x: s * 0.45, y: 1.6 }); });
+  k.add(sphere(0.25, 9, 7), '#f0c39a', 'satin', { y: 1.42 }); k.add(sphere(0.262, 9, 7), '#4a3026', 'satin', { y: 1.47, z: -0.035 });
 });
 /** 地面光斑（路灯、霓虹、探照灯） */
 export function glowTexture() {

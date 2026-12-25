@@ -89,6 +89,18 @@ export class Engine {
     camera.position.set(px, py, pz); camera.rotation.z = rz;
     this._adapt(dt);
   }
+  /**
+   * 转场黑幕里把整个场景（含暂时隐藏的火焰、碎片、路障）的着色器先编译好，免得第一次出现时卡一下。
+   * views：额外的离屏镜头 [[camera, renderTarget]]；最多等 1.5 秒，没编完就留给首帧
+   */
+  async warm(scene, camera, views = []) {
+    const R = this.renderer, jobs = [];
+    if (this.cfg.bloom && !this.composer) this._buildComposer(scene, camera);
+    try {
+      for (const [cam, rt] of [[camera, this.cfg.bloom ? this.composer.readBuffer : null], ...views]) { R.setRenderTarget(rt); jobs.push(R.compileAsync(scene, cam)); }
+    } catch (e) { console.warn('着色器预编译失败', e); } finally { R.setRenderTarget(null); }
+    await Promise.race([Promise.allSettled(jobs), new Promise((r) => setTimeout(r, 1500))]);
+  }
   _buildComposer(scene, camera) {
     const rt = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(this.renderer, rt);

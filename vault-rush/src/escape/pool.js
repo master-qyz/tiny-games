@@ -1,6 +1,7 @@
 // 实例化工具：把任意模型烘焙成"按材质合并的几何体"，再用 InstancedMesh 批量摆放。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { InstCull } from '../core/cull.js';
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -69,23 +70,30 @@ export function measure(proto) {
   return { x: size.x, y: size.y, z: size.z, min: b.min.clone(), max: b.max.clone() };
 }
 
-/** 一种实例化物件。每帧或每次街区更新时 begin → push... → end */
+/** 一种实例化物件。每帧或每次街区更新时 begin → push... → end；cull 为真时只画镜头里看得见的（见 core/cull.js） */
 export class Pool {
-  constructor(parent, proto, cap, { cast, receive = true, colors = false } = {}) {
+  constructor(parent, proto, cap, { cast, receive = true, colors = false, cull = false } = {}) {
     this.size = measure(proto);
     this.cap = cap; this.n = 0;
     this.meshes = flatten(proto).map((p) => {
-      const im = new THREE.InstancedMesh(p.geometry, p.material, cap);
+      const im = new THREE.InstancedMesh(p.geometry, p.material, cull ? 0 : cap);
       im.castShadow = cast ?? p.cast; im.receiveShadow = receive; im.frustumCulled = false; im.count = 0;
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      if (colors) { im.setColorAt(0, new THREE.Color('#fff')); im.instanceColor.array.fill(1); }
       parent.add(im);
       return im;
     });
+    this.cull = cull ? new InstCull(this.meshes, cap, colors) : null;
   }
   begin() { this.n = 0; }
-  push(m) { if (this.n >= this.cap) return -1; const e = m.elements || m; for (const im of this.meshes) im.instanceMatrix.array.set(e, this.n * 16); return this.n++; }
-  end() { for (const im of this.meshes) { im.count = this.n; im.visible = this.n > 0; im.instanceMatrix.needsUpdate = true; } }
+  push(m) {
+    if (this.n >= this.cap) return -1; const e = m.elements || m;
+    if (this.cull) this.cull.all.set(e, this.n * 16); else for (const im of this.meshes) im.instanceMatrix.array.set(e, this.n * 16);
+    return this.n++;
+  }
+  end() {
+    if (this.cull) { this.cull.ver++; return; }
+    for (const im of this.meshes) { im.count = this.n; im.visible = this.n > 0; im.instanceMatrix.needsUpdate = true; }
+  }
 }
 export { ZERO };
 
@@ -94,15 +102,15 @@ export { ZERO };
  * def(name, factory, cap) 惰性建模；list 为某街区的摆放清单。
  */
 export class Props {
-  constructor(parent, track) { this.parent = parent; this.track = track; this.pools = new Map(); this.defs = new Map(); this._m = new THREE.Matrix4(); }
+  constructor(parent, track) { this.parent = parent; this.track = track; this.onPool = null; this.pools = new Map(); this.defs = new Map(); this._m = new THREE.Matrix4(); }
   def(name, factory, cap = 48, opt) { this.defs.set(name, { factory, cap, opt }); return this; }
   pool(name) {
     let p = this.pools.get(name);
     if (!p) {
       const d = this.defs.get(name);
       if (!d) throw new Error('未登记的街景物件: ' + name);
-      p = new Pool(this.parent, d.factory(), d.cap, d.opt);
-      this.pools.set(name, p);
+      p = new Pool(this.parent, d.factory(), d.cap, { ...d.opt, cull: true });
+      this.pools.set(name, p); this.onPool?.(name, p);
     }
     return p;
   }

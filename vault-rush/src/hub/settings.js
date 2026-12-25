@@ -1,7 +1,7 @@
 // 暂停页与设置页。heist / escape 途中由 main.js 调 openPause；基地与标题直接调 openSettings。
 import '../ui/ui.css';
 import { h } from '../core/util.js';
-import { KEYCAP } from '../core/input.js';
+import { KEYCAP, MOUSECAP } from '../core/input.js';
 import { METHODS, METHOD_ORDER } from '../data/config.js';
 import { icon } from '../ui/icons.js';
 import { slider, segment } from '../ui/widgets.js';
@@ -13,10 +13,10 @@ function controls(ctx, scene) {
   const rows = scene === 'escape'
     ? (touch
       ? [['摇杆', '左右转向，上推加速、下拉刹车'], ['氮气', '喷射加速，擦车会回充'], ['撒钱', '扔钱挡住身后的警车'], ['漏油', '让追兵打滑（需改装）']]
-      : [['A D', '左右转向'], ['W S', '加速 / 刹车'], [KEYCAP.throw, '氮气喷射，擦车会回充'], [KEYCAP.action, '撒钱，挡住身后的警车'], [KEYCAP.tool, '漏油（需改装）']])
+      : [['A D', '左右转向'], ['W S', '加速 / 刹车'], [`${KEYCAP.throw} ${MOUSECAP.throw}`, '氮气喷射，擦车会回充'], [`${KEYCAP.action} ${MOUSECAP.action}`, '撒钱，挡住身后的警车'], [KEYCAP.tool, '漏油（需改装）']])
     : (touch
-      ? [['摇杆', '移动，推到底就是奔跑'], ['红色大键', '拿、撬、切、上车，看按钮上的字'], ['青色键', '抛出 / 放下手里的东西'], ['金色键', '闪光弹（需购买）']]
-      : [[KEYCAP.move, '移动'], [KEYCAP.run, '奔跑，消耗体力'], [KEYCAP.action, '拿、撬、切、上车'], [KEYCAP.throw, '抛出 / 放下手里的东西'], [KEYCAP.tool, '闪光弹（需购买）'], ['Esc', '暂停']]);
+      ? [['摇杆', '移动；拖出外圈就是奔跑'], ['红色大键', '拿、撬、切、上车，看按钮上的字'], ['青色键', '抛出 / 放下手里的东西'], ['金色键', '闪光弹（需购买）']]
+      : [[KEYCAP.move, '移动'], [KEYCAP.run, '奔跑，消耗体力'], [`${KEYCAP.action} ${MOUSECAP.action}`, '拿、撬、切、上车'], [`${KEYCAP.throw} ${MOUSECAP.throw}`, '抛出 / 放下手里的东西'], [KEYCAP.tool, '闪光弹（需购买）'], ['Esc', '暂停']]);
   return h('dl.keys', rows.flatMap(([k, t]) => [h('dt', k.split(' ').map((x, i) => [i ? ' ' : '', cap(x)])), h('dd', t)]));
 }
 const howto = () => h('ul.how', METHOD_ORDER.map((m) => h('li', icon(m), h('span', h('b', METHODS[m].name), METHODS[m].desc))));
@@ -49,7 +49,7 @@ function openSave(ctx) {
   const { ui, state, audio, game } = ctx;
   const area = h('textarea.save-box', { value: state.exportCode(), spellcheck: false, 'aria-label': '存档码' });
   const msg = h('p.note', '复制这串存档码保存好；在别的设备上粘贴进来，点「导入」就能接着玩。');
-  const close = ui.modal({
+  ui.modal({
     title: '存档备份', cls: 'settings',
     body: h('div', msg, area,
       h('div.row-btns',
@@ -59,7 +59,7 @@ function openSave(ctx) {
           onclick: () => {
             if (!area.value.trim()) { msg.textContent = '先把存档码粘贴到框里。'; audio.play('deny'); return; }
             if (!state.importCode(area.value)) { msg.textContent = '这串存档码读不出来，请检查有没有漏掉开头或结尾。'; audio.play('deny'); return; }
-            audio.play('unlock'); applySettings(ctx); ctx.ui.modals.replaceChildren(); close();
+            audio.play('unlock'); applySettings(ctx); ui.closeAll();
             game.go('hub', { mode: 'hub' }).then(() => ui.toast('存档已导入', 'good'));
           },
         }, '导入'))),
@@ -69,16 +69,17 @@ function openSave(ctx) {
 /** 让引擎 / 音频立即采用存档里的设置 */
 function applySettings(ctx) { const s = ctx.state.d.settings; ctx.engine.shakeScale = s.shake; ctx.engine.setQuality(s.quality); ctx.audio.setVolumes?.(s); }
 
-/** 弹窗默认聚焦第一个按钮，这里会落在画质分段上；改为聚焦底部主按钮，暂停后按回车就能继续 */
-const focusMain = (ctx) => ctx.ui.modals.lastElementChild?.querySelector('.modal-btns .btn')?.focus({ preventScroll: true });
-
-/** 通用二次确认。返回 Promise<boolean> */
+/** 通用二次确认，默认聚焦「取消」。返回 Promise<boolean> */
 export function confirmBox(ctx, { title, body, yes = '确定', no = '取消', kind = 'danger' }) {
   return new Promise((res) => {
     let r = false;
-    ctx.ui.modal({ title, body, cls: 'settings', buttons: [{ text: yes, kind, act: () => { r = true; } }, { text: no, kind: 'ghost' }], onclose: () => res(r) });
+    ctx.ui.modal({ title, body, cls: 'settings', buttons: [{ text: yes, kind, act: () => { r = true; } }, { text: no, kind: 'ghost', focus: true }], onclose: () => res(r) });
   });
 }
+
+/** 存档说明：如实告诉玩家这个页面能不能自动存 */
+const saveNote = (state) => (state.canPersist ? '进度自动保存在这台设备的浏览器里。'
+  : `这个页面用不了浏览器存档，${state.hot ? '页面更新时进度会带过去，但' : ''}关掉或刷新后进度可能会丢。想接着玩，请点「备份 / 导入」复制一份存档码。`);
 
 /** 设置页（基地 / 标题） */
 export function openSettings(ctx) {
@@ -88,20 +89,19 @@ export function openSettings(ctx) {
     title: '设置', cls: 'settings',
     body: h('div', settingRows(ctx),
       h('h3', '存档'),
-      h('p.note', '进度自动保存在这台设备的浏览器里。'),
+      h('p.note' + (state.canPersist ? '' : '.warn'), saveNote(state)),
       h('div.row-btns',
-        h('button.btn.ghost', { onclick: () => { audio.play('click'); openSave(ctx); } }, '备份 / 导入'),
+        h('button.btn' + (state.canPersist ? '.ghost' : '.gold'), { onclick: () => { audio.play('click'); openSave(ctx); } }, '备份 / 导入'),
         h('button.btn.danger', {
           onclick: async () => {
             audio.play('click');
             if (!await confirmBox(ctx, { title: '清空全部进度？', body: h('p', `现金、装备、银行、镇馆之宝都会消失，无法恢复。${state.d.stat.runs ? `你已经干了 ${state.d.stat.runs} 单。` : ''}`), yes: '清空重来', no: '留着' })) return;
-            state.reset(); audio.play('prestige'); close(); ctx.ui.modals.replaceChildren(); game.go('hub', { mode: 'title' });
+            state.reset(); audio.play('prestige'); ui.closeAll(); game.go('hub', { mode: 'title' });
           },
         }, '清空进度'))),
     buttons: [{ text: '好了' }],
     onclose: () => { audio.play('close'); state.save(); },
   });
-  focusMain(ctx);
   return close;
 }
 
@@ -125,6 +125,5 @@ export function openPause(ctx, { onresume, onquit }) {
       },
     ],
   });
-  focusMain(ctx);
   return close;
 }

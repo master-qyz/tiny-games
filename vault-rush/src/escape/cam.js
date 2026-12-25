@@ -28,7 +28,7 @@ export class Cam {
     this.h = damp(this.h, van.h, van.air ? 5 : 9, dt);
     this.y = damp(this.y, (3.95 - sp * 0.6 + g.pressure * 0.45) * (1 + pk * 0.5), 3, dt);
     T.pos(van.s - this.d, this.x, this.y + Math.max(0, this.h) * 0.8, _p);
-    T.pos(van.s + 13 + sp * 7, lerp(this.x, van.x, 0.6) * 0.9, 1.0 + pk * 0.4 + this.h * 0.75, _t);
+    T.pos(van.s + 13 + sp * 7, lerp(this.x, van.x, 0.6) * 0.9, 1.0 + pk * 2.7 + this.h * 0.75, _t); // 竖屏把地平线压低，让出上方给仪表
     const gy = T.elev(van.s - this.d) + 1.2 + Math.max(0, g.ground(van.s - this.d, this.x)); if (_p.y < gy) _p.y = gy; // 别钻进坡里
     this.roll = damp(this.roll, van.vx * -0.0042 - van.drift * 0.03 + T.at(van.s).k * -2.2, 5, dt);
     this.fov = damp(this.fov, 59 + sp * 14 + boost * 9 + pk * 13, boost ? 7 : 4, dt);

@@ -13,11 +13,12 @@
   --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
 }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
-html, body { height: 100%; margin: 0; overflow: hidden; background: var(--teal); color: var(--ink); font: 16px/1.5 var(--body); }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--teal); color: var(--ink); font: 16px/1.5 var(--body); }
 [hidden] { display: none !important; }
 #game { position: fixed; inset: 0; overflow: hidden; overflow: clip; user-select: none; -webkit-user-select: none; touch-action: none; }
 #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
 #ui, .layer { position: absolute; inset: 0; pointer-events: none; }
+.layer { isolation: isolate; } /* 场景 HUD 里的 z-index 不能盖过弹窗 */
 #ui button, #ui input, #ui textarea, #ui select, #ui a, .hit { pointer-events: auto; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
 button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
@@ -55,7 +56,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 
 /* 弹窗 */
 .modal-wrap { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(20, 10, 8, .62); pointer-events: auto; }
-.modal { width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 24px; animation: pop .2s cubic-bezier(.2, 1.5, .5, 1); touch-action: pan-y; }
+.modal { width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 24px; animation: pop .2s cubic-bezier(.2, 1.5, .5, 1); touch-action: pan-y; overscroll-behavior: contain; }
+.fits { touch-action: none !important; } /* 内容没溢出：不让手势漏给外层页面（见 ui.js watchFit） */
 .modal h2 { margin: 0 0 12px; font: 400 32px/1.1 var(--display); }
 .modal-btns { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; } .modal-btns .btn { flex: 1 1 140px; }
 
@@ -68,7 +70,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .t-zone { position: absolute; left: 0; top: 30%; bottom: 0; width: 46%; pointer-events: auto; touch-action: none; }
 .t-base { position: absolute; left: calc(92px + var(--sl)); bottom: calc(20px + var(--sb)); width: 128px; height: 128px; margin: -64px; border-radius: 50%; background: rgba(255, 248, 230, .16); border: 3px solid rgba(255, 248, 230, .5); }
 .t-base:not(.on) { margin-bottom: 0; }
-.t-knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; border-radius: 50%; background: var(--cream); box-shadow: 0 4px 0 rgba(42, 29, 26, .4); }
+/* 奔跑外圈：拖出虚线圈才跑，跑起来变金色 */
+.touch[data-layout=heist] .t-base::before { content: ''; position: absolute; inset: -17px; border-radius: 50%; border: 2px dashed rgba(255, 248, 230, .5); }
+.touch[data-layout=heist] .t-base::after { content: '跑'; position: absolute; left: 50%; top: -27px; width: 22px; margin-left: -11px; border-radius: 50%; background: rgba(42, 29, 26, .72); color: var(--cream); font: 400 14px/22px var(--display); text-align: center; }
+.touch[data-layout=heist] .t-base.run { border-color: var(--gold); background: rgba(255, 194, 61, .2); } .touch[data-layout=heist] .t-base.run::before { border: 4px solid var(--gold); } .touch[data-layout=heist] .t-base.run::after { opacity: 0; } .touch[data-layout=heist] .t-base.run .t-knob { background: var(--gold); }
+.t-base { isolation: isolate; } /* 摇杆帽只在底座内部叠放，不会冒到弹窗上面 */
+.t-knob { z-index: 1; position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; border-radius: 50%; background: var(--cream); box-shadow: 0 4px 0 rgba(42, 29, 26, .4); }
 .t-btns { position: absolute; right: calc(16px + var(--sr)); bottom: calc(20px + var(--sb)); width: 210px; height: 190px; }
 .t-btn { position: absolute; border-radius: 50%; display: grid; place-items: center; text-align: center; font: 400 17px/1.05 var(--display); color: var(--paper); background: var(--ink); border: 3px solid var(--paper) !important; touch-action: none; }
 .t-btn.on { transform: scale(.92); filter: brightness(1.25); } .t-btn.off { visibility: hidden; }

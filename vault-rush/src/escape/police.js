@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createPolice } from '../art/vehicles.js';
 import { clamp, damp } from '../core/util.js';
+import { Mirror } from './mirror.js';
 
 const KIND = {
   car: { hw: 0.98, hl: 2.25, h: 1.5, hp: 2, mass: 1, dmg: 6, loss: 0.012 },
@@ -23,7 +24,7 @@ export class Police {
   }
   _mesh(kind, warm) {
     let m = warm ? null : this.pool[kind].pop();
-    if (!m) { m = createPolice({ kind }); m.root.visible = false; this.root.add(m.root); if (warm) this.pool[kind].push(m); }
+    if (!m) { m = createPolice({ kind }); m.root.visible = false; this.root.add(m.root); Mirror.show(m.root); if (warm) this.pool[kind].push(m); }
     return m;
   }
   _free(p) { p.mesh.root.visible = false; this.pool[p.kind].push(p.mesh); p.gone = true; }
@@ -54,8 +55,9 @@ export class Police {
     const g = this.g, van = g.van, L = this.list;
     this.cool -= dt;
     const want = g.over || g.fin.leash(_dummy) !== null ? 0 : Math.round(g.plan.police(van.s) * (1.9 + g.heat * 3) + g.extraCops);
-    if (this.active < Math.min(want, 6) && this.cool <= 0 && !g.noSpawn) {
-      this.spawn(g.plan.at(van.s).type === 'chase' && g.rng.chance(0.35));
+    if (g.rookie && (!this.lead || this.lead.gone || this.lead.mode === 'wreck')) { let b = null; for (const p of L) if (p.mode !== 'wreck' && p.mode !== 'parked' && (!b || Math.abs(p.s - van.s) < Math.abs(b.s - van.s))) b = p; this.lead = b; }
+    if (this.active < Math.min(want, g.rookie ? 3 : 6) && this.cool <= 0 && !g.noSpawn) {
+      this.spawn(!g.rookie && g.plan.at(van.s).type === 'chase' && g.rng.chance(0.35));
       this.cool = this.active < 2 ? 1.1 : 2.5 - g.heat;
     }
     let near = 0, close = 99, n = 0;
@@ -86,8 +88,9 @@ export class Police {
     const flankers = this.list.reduce((a, q) => a + (q !== p && (q.mode === 'flank' || q.mode === 'wind' || q.mode === 'ram')), 0);
     switch (p.mode) {
       case 'join': if (Math.abs(p.x) < g.track.half(p.s) - 1.6 || p.t > 1.6) this._set(p, g.rng.chance(0.5 + h * 0.3) ? 'front' : 'tail'); break;
-      case 'tail': {
-        p.ts = van.s - (6.2 + p.aim * 1.6); p.tx = van.x + p.side * (1.9 + Math.sin(g.t * 0.9 + p.phase) * 0.9);
+      case 'tail': { // 卡车又高又长，尾随时留在镜头后面（后视镜里看），不挡住面包车
+        p.ts = van.s - (6.2 + p.aim * 1.6 + (p.kind === 'truck' ? 3.6 : 0)); p.tx = van.x + p.side * (1.9 + Math.sin(g.t * 0.9 + p.phase) * 0.9);
+        if (g.rookie && (p !== this.lead || !g.ramOK)) { p.ts -= p === this.lead ? 4.5 : 11 + p.aim * 3; p.t = 0; break; } // 首次撤离：教学没播完不动手，其余警车只在后面压阵
         if (p.t > (1.1 - h * 0.5) * p.aim && van.s - p.s < 14 && !g.over && flankers < (h > 0.45 ? 2 : 1)) {
           // 两侧都被占就去前面别车
           const used = this.list.find((q) => q !== p && (q.mode === 'flank' || q.mode === 'wind' || q.mode === 'ram'));

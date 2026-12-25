@@ -29,7 +29,7 @@ export class Hud {
         h('div.eh-loot', icon('cash'), h('div', h('small', '车上赃款'), (this.cash = h('b.num')))),
         h('div.eh-mid',
           h('div.eh-prog', (this.track = h('div.eh-track', (this.fill = h('i.f')), this._ticks())), (this.pin = h('div.eh-pin', icon('van'))), icon('house', 'home')),
-          (this.dist = h('div.eh-dist.num'))),
+          h('div.eh-dist', (this.distL = h('span', '距安全屋 ')), (this.dist = h('b.num')))),
         h('div.eh-right', (this.stars = h('div.eh-stars', { 'aria-label': `通缉 ${run.stars} 星` }, Array.from({ length: 5 }, (_, i) => icon('star', i < run.stars ? 'on' : 'off')))),
           h('button.eh-pause', { 'aria-label': '暂停', onclick: () => g.game.pause(true), html: I.pause }))),
       (this.mirror = h('div.eh-mirror', { 'aria-hidden': 'true' })),
@@ -37,7 +37,7 @@ export class Hud {
         (this.fin = h('div.eh-fin', { hidden: true })),
         (this.callEl = h('div.eh-call', { hidden: true }, (this.callT = h('b')), (this.callS = h('span')))),
         (this.warnEl = h('div.eh-warn', { hidden: true }, (this.warnA = icon('arrow')), (this.warnT = h('b')))),
-        (this.lock = h('div.eh-lock', { hidden: true }, h('span', '探照灯锁定'), h('div.bar', (this.lockF = h('i'))))),
+        (this.lock = h('div.eh-lock', { hidden: true }, h('span', h('i', '探照灯'), '锁定'), h('div.bar', (this.lockF = h('i'))))),
         (this.tip = h('div.eh-tip', { hidden: true }))),
       (this.combo = h('div.eh-combo', { hidden: true }, (this.comboN = h('b')), (this.comboC = h('span.num')))),
       (this.bust = h('div.eh-bust', { hidden: true }, h('b', '被包围！'), h('span', touch ? '猛点 氮气 / 撒钱 冲出去' : '狂按 空格 / E 冲出去'), h('div.bar', (this.bustF = h('i'))))),
@@ -66,6 +66,8 @@ export class Hud {
   lose() { this.cash.classList.remove('hit'); void this.cash.offsetWidth; this.cash.classList.add('hit'); }
   near(n, cash) { this.comboTime = 1.5; this.text(this.comboN, n > 1 ? `擦车 ×${n}` : '擦车'); this.text(this.comboC, '+' + money(cash)); this.combo.hidden = false; this._c.delete(this.combo); this.combo.classList.remove('pop'); void this.combo.offsetWidth; this.combo.classList.add('pop'); this.combo.style.setProperty('--k', Math.min(1.5, 1 + n * 0.05)); }
   setTip(html) { this.tip.hidden = !html; if (html) { this.tip.innerHTML = html; this.tip.classList.remove('pop'); void this.tip.offsetWidth; this.tip.classList.add('pop'); } }
+  /** 险情预警 / 大字条正在显示：教学提示先让位 */
+  get busy() { return this.warnTime > 0 || this.callTime > 0; }
   end() { this.el.classList.add('over'); }
 
   update(dt) {
@@ -80,14 +82,14 @@ export class Hud {
     this.text(this.spd, String(Math.round(van.kmh)));
     const p = clamp(van.s / g.plan.total, 0, 1);
     this.set(this.pin, 'x', Math.round(p * 500) / 5, (v) => { this.pin.style.left = v + '%'; }); this.scale(this.fill, p);
-    this.text(this.dist, van.s < g.plan.total ? `距安全屋 ${Math.max(0, Math.round((g.plan.total - van.s) / g.R.k / 10) * 10)} m` : '已脱身');
+    const home = van.s >= g.plan.total; this.show(this.distL, !home); this.text(this.dist, home ? '已脱身' : `${Math.max(0, Math.round((g.plan.total - van.s) / g.R.k / 10) * 10)} m`);
     this.cls(this.el, 'cine', g.cam.mode === 'side');
     const hp = van.hp / van.maxHp; this.hpGhost = Math.max(hp, this.hpGhost - 0.012); this.scale(this.hpF, hp); this.scale(this.hpG, this.hpGhost); this.cls(this.el, 'low', hp < 0.3 && !g.over);
     this.scale(this.niF, van.nitro / van.nitroMax); this.cls(this.el, 'boost', van.boosting); this.cls(this.el, 'full', van.nitro / van.nitroMax > 0.3);
     if (this.kN) { this.cls(this.kN, 'off', van.nitro < 0.05); this.cls(this.kC, 'off', g.throwCd > 0); this.set(this.kC, 'cd', Math.round(g.throwCd * 10), (v) => this.kC.style.setProperty('--cd', v / 10 / g.throwMax)); if (this.kO) { this.text(this.kO.lastChild, `漏油 ×${g.oilLeft}`); this.cls(this.kO, 'off', !g.oilLeft); } }
     else { g.input.setLabel('action', g.throwCd > 0 ? Math.ceil(g.throwCd) + '秒' : '撒钱'); g.input.setLabel('tool', g.oilLeft > 0 ? '漏油\n×' + g.oilLeft : null); }
     const b = g.police.bust; this.show(this.bust, b > 0.12 && !g.over); if (b > 0.12) this.scale(this.bustF, b);
-    const L = g.heli.lock; this.show(this.lock, g.heli.on && L > 0.06 && !g.over); this.scale(this.lockF, L);
+    const L = g.heli.lock; this.show(this.lock, g.heli.on && L > 0.06 && !g.over); this.scale(this.lockF, L); this.cls(this.lock, 'hot', L > 0.6);
     this._finale();
   }
   _finale() {

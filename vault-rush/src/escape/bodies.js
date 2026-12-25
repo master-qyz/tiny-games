@@ -7,7 +7,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _ax = new THREE.Vec
 /** 每帧重填的实例池集合 */
 export class Dyn {
   constructor(parent, track) { this.parent = parent; this.track = track; this.map = new Map(); }
-  def(name, factory, cap = 24, opt) { if (!this.map.has(name)) this.map.set(name, new Pool(this.parent, factory(), cap, opt)); return this.map.get(name); }
+  def(name, factory, cap = 24, opt) { if (!this.map.has(name)) this.map.set(name, new Pool(this.parent, factory(), cap, { ...opt, cull: true })); return this.map.get(name); }
   get(name) { return this.map.get(name); }
   begin() { for (const p of this.map.values()) p.begin(); }
   end() { for (const p of this.map.values()) p.end(); }

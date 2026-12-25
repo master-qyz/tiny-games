@@ -24,7 +24,7 @@ export class VanDock {
     this.nx = Math.floor(this.size.x / U); this.nz = Math.floor(this.size.z / U);
     this.hf = new Float32Array(this.nx * this.nz);
     this.pools = {}; this.vis = new Map();
-    this.weight = 0; this.value = 0; this.cap = S.run.stats.vanCap; this.dip = 0; this.dipV = 0; this.speed = 0; this.gone = false;
+    this.weight = 0; this.value = 0; this.base = 0; this.cap = S.run.stats.vanCap; this.dip = 0; this.dipV = 0; this.speed = 0; this.gone = false;
     this.pitch = 0; this._lastLand = 0; this.dirty = 0; this.arts = 0;
   }
   get ratio() { return this.weight / this.cap; }
@@ -34,8 +34,8 @@ export class VanDock {
 
   // ---------- 装车规则 ----------
   /**
-   * 尝试装入。opt: {q 完好度, hoop, trophy, from:Vector3, h:已有句柄, by:'crew', seed, mult}
-   * 返回 {value, evicted:[...]}；载重不够且不值得换时返回 null
+   * 尝试装入。opt: {q 完好度, hoop, trophy, from:Vector3, h:已有句柄, by:'crew', seed, mult, rest:同一趟还没卸的货 [{type,q}]}
+   * 返回 {value, net 扣掉换下货物后的净增值, evicted:[...]}；载重不够且不值得换时返回 null
    */
   load(type, opt = {}) {
     const S = this.S, run = S.run, def = LOOT[type], w = def.weight, q = opt.q ?? 1;
@@ -44,52 +44,56 @@ export class VanDock {
     if (perfect) value *= 1.1;
     if (opt.hoop) value *= 1 + run.stats.hoopBonus;
     value = Math.round(value);
-    const out = this._evict(w, value, type);
-    if (!out) return null;
-    const c = { type, value, weight: w, name: type === 'trophy' ? run.bank.trophy.name : def.name };
+    const plan = this._plan(w, value, opt.rest);
+    if (!plan) return null;
+    if (plan.pick.length) this._evict(plan.pick);
+    const c = { type, value, weight: w, name: type === 'trophy' ? run.bank.trophy.name : def.name, base: S.level.val(type, 1) * (opt.mult ?? 1) };
     if (opt.hoop) c.hoop = true; if (q < 1) c.quality = +q.toFixed(3); if (type === 'trophy') c.trophy = true;
-    run.cargo.push(c); this.weight += w; this.value += value;
+    run.cargo.push(c); this.weight += w; this.value += value; this.base += c.base;
     run.count[type] = (run.count[type] || 0) + 1;
     if (opt.by !== 'crew') run.handled[def.method] = (run.handled[def.method] || 0) + 1;
     if (opt.hoop) run.hoops++;
     if (perfect) run.perfectArt++;
     run.loadRatio = this.ratio;
     this._show(c, opt);
-    if (out.length) this._evictFx(out);
-    S.onLoaded?.(c, opt);
-    return { value, evicted: out, c };
+    if (plan.pick.length) this._evictFx(plan.pick);
+    S.onLoaded?.(c, plan);
+    return { value, net: value - plan.lose, evicted: plan.pick, c };
   }
-  /** 腾出 w 公斤：只踢价值密度更低、总价更低的货。返回踢掉的条目，不划算返回 null */
-  _evict(w, value, type) {
-    const run = this.S.run; let need = this.weight + w - this.cap;
-    if (need <= 1e-6) return [];
+  /**
+   * 换货方案：腾出 w 公斤要踢掉哪些旧货。只踢价值密度更低的，并且整批来算——
+   * 同一趟剩下的货（rest）能补进多腾出来的载重，一起计入收益。空间够返回空方案，不划算返回 null
+   */
+  _plan(w, value, rest) {
+    const need = this.weight + w - this.cap;
+    if (need <= 1e-6) return { pick: [], lose: 0 };
     if (w > this.cap) return null;
-    const dens = value / w, pick = new Set(); let lose = 0;
-    while (need > 1e-6) {
-      let b = null, bd = dens / 1.04;
-      for (const c of run.cargo) { if (pick.has(c) || c.trophy) continue; const d = c.value / c.weight; if (d < bd) { bd = d; b = c; } }
-      if (!b) return null;
-      pick.add(b); need -= b.weight; lose += b.value;
-    }
-    if (lose >= value) return null;
-    const out = [...pick];
-    this.S.run.cargo = run.cargo.filter((c) => !pick.has(c));
-    for (const c of out) { this.weight -= c.weight; this.value -= c.value; run.count[c.type]--; }
-    return out;
+    const dens = value / w / 1.04, low = this.S.run.cargo.filter((c) => !c.trophy && c.value / c.weight < dens).sort((a, b) => a.value / a.weight - b.value / b.weight || a.value - b.value);
+    // 方案一：从密度最低的开始踢，踢够为止；再把多踢的贵货捡回来
+    let pick = [], kg = 0; for (const c of low) { pick.push(c); if ((kg += c.weight) >= need - 1e-6) break; }
+    if (kg < need - 1e-6) return null;
+    pick = pick.sort((a, b) => b.value - a.value).filter((c) => { if (kg - c.weight < need - 1e-6) return true; kg -= c.weight; return false; });
+    let lose = 0; for (const c of pick) lose += c.value;
+    // 方案二：单独一件就够，而且总价更低
+    for (const c of low) if (c.weight >= need - 1e-6 && c.value < lose) { pick = [c]; lose = c.value; kg = c.weight; }
+    if (lose < value) return { pick, lose };
+    if (!rest) return null;
+    const S = this.S, g = S.greed(), worst = Math.max(...pick.map((c) => c.value / c.weight)); let spare = kg - need, gain = value;
+    const more = rest().map((b) => ({ v: S.level.val(b.type, b.q ?? 1) * g, w: LOOT[b.type].weight })).sort((a, b) => b.v / b.w - a.v / a.w);
+    for (const b of more) if (b.w <= spare + 1e-6 && b.v / b.w > worst) { spare -= b.w; gain += b.v; if (lose < gain) return { pick, lose }; }
+    return null;
   }
-  /** 预览：这类货现在还能不能装（给提示用） */
-  accepts(type, q = 1) {
-    const run = this.S.run, w = LOOT[type].weight, value = this.S.level.val(type, q) * this.S.greed();
-    let need = this.weight + w - this.cap; if (need <= 1e-6) return true; if (w > this.cap) return false;
-    const dens = value / w / 1.04; let lose = 0;
-    const low = run.cargo.filter((c) => !c.trophy && c.value / c.weight < dens).sort((a, b) => a.value / a.weight - b.value / b.weight);
-    for (const c of low) { need -= c.weight; lose += c.value; if (need <= 0) return lose < value; }
-    return false;
+  _evict(pick) {
+    const run = this.S.run, out = new Set(pick); run.cargo = run.cargo.filter((c) => !out.has(c));
+    for (const c of pick) { this.weight -= c.weight; this.value -= c.value; this.base -= c.base; run.count[c.type]--; }
+  }
+  /** 预览：这类货（一趟 n 件）现在还能不能装 */
+  accepts(type, q = 1, n = 1) {
+    return !!this._plan(LOOT[type].weight, this.S.level.val(type, q) * this.S.greed(), n > 1 ? () => Array.from({ length: n - 1 }, () => ({ type, q })) : null);
   }
   _evictFx(out) {
-    const S = this.S, n = {}; let shown = 0;
+    const S = this.S; let shown = 0;
     for (const c of out) {
-      n[c.type] = (n[c.type] || 0) + 1;
       const e = this.vis.get(c); if (e) { this._kill(e); this.vis.delete(c); this.dirty++; }
       if (shown++ < 5 && VCAP[c.type]) {
         const h = S.items.make(c.type); if (h.pool && h.i < 0) continue;
@@ -97,9 +101,6 @@ export class VanDock {
         S.items.launch(h, _v, _w.set(this.at.x + s * (1.8 + Math.random() * 1.6), 0, this.at.rear - 0.4 - Math.random() * 2).clone(), { dur: 0.6, arc: 1.1, s1: 0.2 });
       }
     }
-    const unit = { cash: '捆', gold: '根', coin: '袋' };
-    const txt = Object.entries(n).map(([t, k]) => `${k}${unit[t] || '件'}${LOOT[t].name.replace(/捆$/, '')}`).join('、');
-    S.swapNote?.(txt);
   }
 
   // ---------- 车厢堆叠 ----------

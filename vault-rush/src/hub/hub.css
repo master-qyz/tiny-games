@@ -6,7 +6,7 @@
 /* —— 顶部栏 —— */
 .topbar { position: absolute; left: 0; right: 0; top: 0; height: var(--bar); padding: var(--st) calc(10px + var(--sr)) 0 calc(12px + var(--sl)); display: flex; align-items: center; gap: 8px; background: var(--deep); color: var(--cream); transition: transform .35s cubic-bezier(.5, 0, .8, .4); }
 .topbar::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 6px; background: linear-gradient(var(--red) 33.3%, #f58a2c 33.3% 66.6%, var(--gold) 66.6%); }
-.tb-money { display: flex; align-items: center; gap: 9px; white-space: nowrap; } .tb-money > .ic { width: 32px; height: 32px; color: #77c181; --i2: #225c37; }
+.tb-money { flex: none; display: flex; align-items: center; gap: 9px; white-space: nowrap; } .tb-money > .ic { width: 32px; height: 32px; color: #77c181; --i2: #225c37; }
 .tb-money > div { display: grid; transform-origin: 0 50%; } .tb-cash { font-size: 33px; line-height: .95; color: var(--gold); } .tb-rate { font-size: 13px; line-height: 1.2; color: #a9c9bd; }
 .tb-money .spend { animation: spend .35s cubic-bezier(.2, 1.6, .4, 1); } @keyframes spend { 30% { transform: scale(.9); } 60% { transform: scale(1.06); } }
 .tb-sp { flex: 1; }
@@ -61,6 +61,8 @@
 .shake { animation: shake .3s linear; } @keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 .paid { animation: paid .35s cubic-bezier(.2, 1.7, .4, 1); } @keyframes paid { 30% { transform: scale(.92); } 65% { transform: scale(1.07); } }
 
+.pb.locked { background: none; box-shadow: inset 0 0 0 2px var(--line); color: rgba(42, 29, 26, .5); cursor: default; } .pb.locked b .ic { width: 24px; height: 24px; --i2: var(--paper-2); }
+
 /* 点数按钮 */
 .pointrow { grid-template-columns: 44px minmax(0, 1fr) 62px; gap: 10px; padding: 9px; } .pointrow .row-ic { width: 44px; height: 44px; } .pointrow .row-ic .ic { width: 28px; height: 28px; }
 .pt { display: grid; place-items: center; align-content: center; gap: 1px; min-height: 52px; border-radius: 11px; background: #d3c298; color: #7d6b52; font-size: 13px; font-weight: 700; line-height: 1.1; } .pt .ic { width: 20px; height: 20px; }
@@ -77,11 +79,17 @@
 .stamp-lock { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); color: var(--cream); } .stamp-lock .ic { width: 20px; height: 20px; --i2: var(--deep); } .stamp.near .stamp-lock { color: var(--gold); }
 .stamp-ok { position: absolute; right: 0; top: 7px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--green); color: #fff; } .stamp-ok .ic { width: 13px; height: 13px; }
 .stamp-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.bank { display: grid; gap: 10px; } .bank.swap { animation: enter .24s cubic-bezier(.2, .8, .3, 1); }
+.bank { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); container: bank / inline-size; } .bank.swap { animation: enter .24s cubic-bezier(.2, .8, .3, 1); }
 .hero { position: relative; height: clamp(108px, 18vh, 170px); border-radius: 12px; background-size: cover; background-position: 50% 78%; overflow: hidden; color: #fff8e6; }
 .hero::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(30, 16, 12, .78)); }
 .hero-t { position: absolute; left: 14px; bottom: 9px; right: 100px; z-index: 1; } .hero h2 { margin: 0; font: 400 28px/1.1 var(--display); } .hero p { margin: 2px 0 0; font-size: 14px; line-height: 1.3; }
 .hero-best { position: absolute; right: 13px; bottom: 9px; z-index: 1; display: grid; justify-items: end; font-size: 13px; font-weight: 700; line-height: 1.2; } .hero-best b { font-size: 29px; line-height: 1; color: var(--gold); white-space: nowrap; }
+/* 窄面板：预计收益单独占大卡底部一条，不和银行名抢地方 */
+@container bank (max-width: 390px) {
+  .hero:not(.locked) { height: calc(clamp(78px, 13.5vh, 150px) + 34px); background-position: 50% 60%; } .hero:not(.locked)::after { inset: 0 0 34px; background: linear-gradient(90deg, rgba(30, 16, 12, .74), rgba(30, 16, 12, .5) 45%, transparent 78%); }
+  .hero:not(.locked) .hero-t { right: 14px; bottom: 41px; }
+  .hero-best { left: 0; right: 0; bottom: 0; height: 34px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; background: var(--ink); font-size: 14px; } .hero-best b { font-size: 26px; }
+}
 .hero-new { position: absolute; right: 12px; top: 11px; padding: 5px 10px; border-radius: 6px; background: var(--red); font: 400 16px/1.1 var(--display); transform: rotate(3deg); }
 .hero-lock { position: absolute; right: 16px; top: 50%; margin-top: -24px; color: var(--gold); z-index: 1; } .hero-lock .ic { width: 48px; height: 48px; --i2: var(--deep); }
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -131,7 +139,7 @@
 .hub.leaving { pointer-events: none; } .hub.leaving .topbar { transform: translateY(-130%); } .hub.leaving .desk { transform: translateY(105%); } .hub.leaving .coach { display: none; }
 
 /* —— 竖屏小机型 —— */
-@media (max-width: 400px) { .topbar { gap: 5px; } .tb-cash { font-size: 29px; } .tb-money { gap: 7px; } .tb-money > .ic { width: 27px; height: 27px; } .tb-chip { min-width: 46px; padding: 0 7px; gap: 4px; } .row { grid-template-columns: 46px minmax(0, 1fr) 98px; gap: 9px; } .row-ic { width: 46px; height: 46px; } }
+@media (max-width: 400px) { .topbar { gap: 5px; } .tb-cash { font-size: 27px; } .tb-chip.zero { display: none; } .tb-money { gap: 7px; } .tb-money > .ic { width: 27px; height: 27px; } .tb-chip { min-width: 46px; padding: 0 7px; gap: 4px; } .row { grid-template-columns: 46px minmax(0, 1fr) 98px; gap: 9px; } .row-ic { width: 46px; height: 46px; } }
 
 /* —— 横向画面：左侧卷宗 —— */
 @media (min-aspect-ratio: 1/1) {
@@ -150,6 +158,6 @@
 @media (min-aspect-ratio: 1/1) and (max-height: 480px) {
   .hub { --bar: 50px; } .topbar::after { height: 3px; } .desk { top: calc(var(--bar) + 3px); width: 58%; } .tb-cash { font-size: 30px; } .tb-money > .ic { width: 28px; height: 28px; }   .tb-badge { width: 40px; height: 40px; }
   .tabs { width: calc(62px + var(--sl)); padding-top: 0; } .tab { font-size: 13px; } .tab .ic { width: 23px; height: 23px; } .p-head { padding-top: 8px; } .p-head h1 { font-size: 24px; } .p-head > div:first-child { padding-bottom: 5px; } .p-body { padding: 10px 12px 14px; } .p-foot { padding: 7px 12px 11px; } .go-btn { min-height: 46px; font-size: 23px; }
-  .p-head h1 { font-size: 21px; } .p-head > div:first-child { padding-bottom: 3px; } .p-head { padding-top: 5px; } .p-foot { padding: 5px 12px 9px; } .hero { height: 92px; } .hero h2 { font-size: 23px; } .hero-best b { font-size: 25px; } .row { grid-template-columns: 46px minmax(0, 1fr) 102px; gap: 9px; } .row-ic { width: 46px; height: 46px; }
+  .p-head h1 { font-size: 21px; } .p-head > div:first-child { padding-bottom: 3px; } .p-head { padding-top: 5px; } .p-foot { padding: 5px 12px 9px; } .hero, .hero:not(.locked) { height: 92px; } .hero h2 { font-size: 23px; } .hero-best b { font-size: 25px; } .row { grid-template-columns: 46px minmax(0, 1fr) 102px; gap: 9px; } .row-ic { width: 46px; height: 46px; }
 }
 @media (prefers-reduced-motion: reduce) { .hub, .p-body.enter, .bank.swap, .coach, .coached, .row.bump { animation-duration: .01s; animation-iteration-count: 1; } }

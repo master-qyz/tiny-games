@@ -312,6 +312,10 @@ export const nearest = (name, midi) => {
 /** 预热：提前合成一个采样 */
 export const warm = (name, k) => { if (!bufs.has(name + ':' + k)) sample(name, k); };
 export const isWarm = (name, k) => bufs.has(name + ':' + k);
+/** 收下后台线程合成好的采样 */
+export const putSample = (name, k, x) => { bufs.set(name + ':' + k, toBuffer(x)); };
+/** 后台线程还在合成时置为 true：没准备好的音先略过，不在主线程上硬算 */
+export const LAZY = { on: false };
 
 // ---------- 演奏 ----------
 export const VOICES = { live: 0 }; // 活跃声部计数，测试泄漏用
@@ -323,7 +327,8 @@ export function track(src, ...nodes) {
 /** 演奏一个音。dur 秒，vel 0~1；midi 可为小数 */
 export function playNote(ctx, dest, name, t, midi, dur, vel, opt) {
   if (name === 'whistle') return whistle(ctx, dest, t, midi, dur, vel, opt?.from);
-  const I = INST[name], k = nearest(name, midi), src = ctx.createBufferSource(), g = ctx.createGain();
+  const I = INST[name], k = nearest(name, midi); if (LAZY.on && !isWarm(name, k)) return;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
   src.buffer = sample(name, k);
   const rate = 2 ** ((midi - k) / 12), natural = src.buffer.duration / rate;
   src.playbackRate.value = rate;
@@ -334,7 +339,8 @@ export function playNote(ctx, dest, name, t, midi, dur, vel, opt) {
   track(src, g);
 }
 export function playDrum(ctx, dest, name, t, vel, i = 0, rate = 1) {
-  const D = DRUM[name], src = ctx.createBufferSource(), g = ctx.createGain();
+  const D = DRUM[name]; if (LAZY.on && !isWarm(name, i % D.n)) return;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
   src.buffer = sample(name, i % D.n);
   src.playbackRate.value = rate;
   g.gain.value = vel;

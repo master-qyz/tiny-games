@@ -37,7 +37,7 @@ export class Guards {
   startAlarm() { this.wave = 0; this.waveT = 0.7; for (const g of this.list) if (g.state === 'patrol' || g.state === 'return') this._chase(g); }
   _waveSpawn() {
     const S = this.S, n = this.wave++, b = S.run.bankId, cap = Math.min(10, 4 + b + Math.floor(S.run.sec / 4));
-    let k = (n === 0 ? 2 : 1) + (b >= 2 ? 1 : 0) + (n >= 2 ? 1 : 0) + (n >= 5 ? 1 : 0); k = Math.min(k, cap - this.list.length - this.queue.length);
+    let k = (n === 0 ? 2 : 1) + (b >= 2 && n > 0 ? 1 : 0) + (n >= 2 ? 1 : 0) + (n >= 5 ? 1 : 0); k = Math.min(k, cap - this.list.length - this.queue.length);
     const swat = clamp((n + b - 2 + S.stars() - 3) * 0.16, 0, 0.7);
     const es = S.level.entries.slice().sort((p, q) => Math.hypot(q.x - S.player.pos.x, q.z - S.player.pos.z) - Math.hypot(p.x - S.player.pos.x, p.z - S.player.pos.z));
     for (let i = 0; i < k; i++) this.queue.push({ t: i * 0.55, kind: Math.random() < swat ? 'swat' : 'guard', e: es[(i + (n === 0 ? 0 : n)) % es.length] });

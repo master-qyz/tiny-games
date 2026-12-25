@@ -107,9 +107,11 @@ export function renderLoop(name) {
 }
 export function loopBuffers(name) {
   let c = cache.get(name);
-  if (!c) cache.set(name, (c = renderLoop(name).map((l) => ({ at: l.at, buffer: toBuffer(l.data) }))));
+  if (!c) c = putLoop(name, renderLoop(name));
   return c;
 }
+/** 收下合成好的循环（来自后台线程或当场合成） */
+export function putLoop(name, layers) { const c = layers.map((l) => ({ at: l.at, buffer: toBuffer(l.data) })); cache.set(name, c); return c; }
 export const loopReady = (name) => cache.has(name);
 
 /** 一个正在响的循环 */

@@ -5,11 +5,13 @@ import { METHODS, SEC, xpNeed, BANKS } from '../data/config.js';
 import { icon } from '../ui/icons.js';
 import { bar, stars, stripes, bonusText, kick } from '../ui/widgets.js';
 import { suggestions, runsFor } from './advice.js';
+import { watchFit } from '../core/ui.js';
 
 const TYPE_ICON = { coin: 'toss', jewel: 'diamond', painting: 'fragile', pallet: 'push', trophy: 'tab_trophy' };
+const SIDE = '(min-aspect-ratio: 1/1) and (max-height: 480px)'; // 手机横屏：左栏总额与按钮，右栏整高滚动明细（与 result.css 一致）
 const headline = (s) => {
+  if (s.empty) return ['空手而归', '至少人没事'];
   if (!s.ok) return s.busted ? ['栽了', '在金库里被按住了'] : ['翻车了', '没能甩掉警察'];
-  if (!s.gross) return ['空手而归', '至少人没事'];
   if (s.clear >= 0.95) return ['寸草不留', '连地毯都想卷走'];
   if (s.stars >= 4) return ['全城通缉', '今晚的新闻有你一份'];
   if (s.lost > s.gross * 0.4) return ['有惊无险', '钱撒了一路'];
@@ -21,20 +23,27 @@ export class ResultUI {
   constructor(ctx, garage, sum, { done, again }) {
     this.ctx = ctx; this.g = garage; this.s = sum; this.done = done; this.again = again; this.audio = ctx.audio; this.tweens = []; this.queue = []; this.wait = 0.45; this.tick = 0; this.over = false;
     const [title, sub] = headline(sum);
-    this.lines = h('div.r-lines'); this.totalEl = h('b.num', '$0'); this.total = h('div.r-total', { hidden: true }, h('span', sum.ok ? '到手' : '保住'), this.totalEl);
-    this.more = h('div.r-more'); this.foot = h('div.r-foot', { hidden: true });
+    this.lines = h('div.r-lines'); this.totalEl = h('b.num', '$0'); this.total = h('div.r-total', { hidden: true }, h('span', sum.ok || sum.empty ? '到手' : '保住'), this.totalEl);
+    this.more = h('div.r-more'); this.foot = h('div.r-foot', { hidden: true }); this.adv = h('div.r-adv');
     this.body = h('div.r-body', this.lines, this.total, this.more);
     this.skipBtn = h('button.r-skip', { type: 'button' }, '跳过', icon('arrow'));
-    this.el = h('div.result' + (sum.ok ? '' : '.bad'), { onclick: (e) => { if (!e.target.closest('.r-foot, .prize')) this.skip(); } },
+    this.el = h('div.result' + (sum.ok || sum.empty ? '' : '.bad'), { onclick: (e) => { if (!e.target.closest('.r-foot, .prize')) this.skip(); } },
       h('div.r-panel',
-        h('div.r-head', h('div', h('h1', title), h('p', h('span', `${sum.bank.name}${sum.sec ? ` · 安保 ${sum.sec} 级` : ''}`), h('span', sub))), h('div.r-stars', stars(sum.stars), h('span', sum.clear > 0 ? `搬空 ${Math.round(sum.clear * 100)}%` : ''))),
+        h('div.r-head', h('div', h('h1', title), h('p', h('span', `${sum.bank.name}${sum.sec ? ` · 安保 ${sum.sec} 级` : ''}`), h('span', sub))), sum.empty ? null : h('div.r-stars', stars(sum.stars), h('span', sum.clear > 0 ? `搬空 ${Math.round(sum.clear * 100)}%` : ''))),
         stripes(), this.body, this.foot),
       this.skipBtn);
-    ctx.ui.screen.replaceChildren(this.el);
-    this.script();
+    ctx.ui.screen.replaceChildren(this.el); watchFit(this.body);
+    this.place(); this.script();
   }
   dispose() { this.el.remove(); }
+  /** 横屏手机把总额移到左栏、把建议移进右侧滚动区；其余画面总额跟在明细后面、建议在按钮上方 */
+  place() {
+    const side = matchMedia(SIDE).matches; if (side === this.side) return;
+    this.side = side; this.el.classList.toggle('side', side);
+    if (side) { this.foot.before(this.total); this.more.after(this.adv); } else { this.more.before(this.total); this.foot.prepend(this.adv); }
+  }
   freeRect(W, H) {
+    this.place();
     if (this.showing) return { x: 0, y: H * 0.1, w: W, h: H * 0.56 }; // 镇馆之宝特写：上方留给宝物，下方是文字
     const p = this.el.querySelector('.r-panel'), x = p.offsetLeft + p.offsetWidth;
     return p.offsetWidth < W * 0.9 ? { x, y: 0, w: W - x, h: H } : { x: 0, y: 0, w: W, h: p.offsetTop };
@@ -54,11 +63,12 @@ export class ResultUI {
     this.at(0.4, () => {
       this.total.hidden = false; kick(this.total, 'in'); this.scroll();
       const big = clamp(Math.log10(s.total + 10) * 0.2, 0.5, 1.5);
-      this.g.freeze = false; this.g.refresh(); this.raining = big;
+      this.g.freeze = false; this.g.refresh(); this.raining = s.total > 0 ? big : 0;
       this.tween(this.totalEl, 0, s.total, big, () => { this.raining = 0; kick(this.total, 'slam'); if (s.total > 0) { this.sfx('total'); this.g.rig.kick(0.09); this.ctx.engine.shake(0.25); } });
     });
     if (s.trophy) this.at(1.7, () => this.prize());
-    this.at(s.trophy ? 0.2 : 1.5, () => this.xp());
+    if (s.empty) this.at(0.7, () => { this.more.append(h('div.r-note.nsec', icon('tab_van'), h('div', h('b', '空车不算一次得手'), h('span', '没有经验，情报和悬赏还给你留着。往车尾的黄色区域搬点东西再走。')))); this.scroll(); });
+    else this.at(s.trophy ? 0.2 : 1.5, () => this.xp());
     if (s.mast.length) this.at(0.55, () => { this.more.append(h('div.r-chips', s.mast.map((m) => h('span.r-chip', icon(m.method), h('b', METHODS[m.method].name), h('span.num', `Lv.${m.to}`), h('em', `价值 +${m.to * 3}%`))))); this.sfx('levelup', 0.6); this.scroll(); });
     if (s.secUp) this.at(0.5, () => { this.more.append(h('div.r-note.nsec', icon('siren'), h('div', h('b', `安保 ${s.sec + 1} 级已开放`), h('span', `赃款再 ×${SEC.valuePer}，更急也更险`)))); this.sfx('unlock', 0.7); this.scroll(); });
     for (const a of s.ach) this.at(0.5, () => { this.more.append(h('div.r-note.nach', icon('medal'), h('div', h('b', `成就：${a.name}`), h('span', `${a.desc} · 全部收益 +1%`)))); this.sfx('achieve'); this.scroll(); });
@@ -98,7 +108,7 @@ export class ResultUI {
   }
   next() {
     this.over = true; this.skipBtn.hidden = true;
-    const { state } = this.ctx, list = suggestions(state), first = !state.d.seen.guide && state.d.stat.runs <= 1, tips = [];
+    const { state } = this.ctx, list = suggestions(state), first = !this.s.empty && !state.d.seen.guide && state.d.stat.runs <= 1, tips = [];
     for (const x of list) {
       if (x.kind === 'bank') tips.push(this.tip('tab_job', '钱够了', `解锁「${BANKS[x.id].name}」`, { tab: 'job', bank: x.id }, 'hot'));
       else if (x.kind === 'buy') tips.push(this.tip(x.id, '买得起', `${x.name} ${money(x.cost)}${x.more ? `，另有 ${x.more} 件` : ''}`, { tab: x.tab, item: x.id }, 'hot'));
@@ -108,9 +118,11 @@ export class ResultUI {
     }
     const sv = list.find((x) => x.kind === 'save');
     const goal = sv && h('button.r-goal', { type: 'button', onclick: () => this.leave({ tab: 'job', bank: sv.id }) }, h('span', sv.need > 0 ? `再赚 ${money(sv.need)} 解锁「${sv.bank.name}」` : `先在「${BANKS[sv.id - 1].name}」成功撤离一次`), sv.need > 0 ? h('i', `约 ${runsFor(state, sv.need)} 单`) : null, (() => { const b = bar('.fat'); setTimeout(() => b.set(sv.frac), 60); b.set(0); return b; })());
-    this.foot.replaceChildren(h('div.r-tips', tips.slice(0, 2)), goal || '', h('div.r-btns',
+    this.adv.replaceChildren(h('div.r-tips', tips.slice(0, 2)), goal || '');
+    this.btns = h('div.r-btns',
       first ? null : h('button.btn.ghost', { type: 'button', onclick: () => { if (this.gone) return; this.gone = true; this.sfx('engineStart'); this.again(); } }, '再来一单'),
-      h('button.btn', { type: 'button', onclick: () => this.leave({}) }, '回安全屋')));
+      h('button.btn', { type: 'button', onclick: () => this.leave({}) }, '回安全屋'));
+    this.foot.append(this.btns);
     this.foot.hidden = false; kick(this.foot, 'in'); this.scroll();
   }
   tip(ic, k, text, to, cls = '') { return h('button.r-tip' + (cls ? '.' + cls : ''), { type: 'button', onclick: () => this.leave(to) }, icon(ic), h('span', h('small', k), text), icon('arrow')); }

@@ -17,9 +17,9 @@ export const METHOD_ORDER = ['bag', 'stack', 'toss', 'pick', 'glass', 'fragile',
 
 /** 战利品。value 为一级银行基准价，实际 = value * bank.mult * 各种加成；weight 占用车厢载重(kg)。 */
 export const LOOT = {
-  cash:     { name: '钞票捆',   method: 'bag',     value: 100,   weight: 1,   slots: 1, color: '#5fae6b' },
+  cash:     { name: '钞票捆',   method: 'bag',     value: 140,   weight: 1,   slots: 1, color: '#5fae6b' },
   gold:     { name: '金条',     method: 'stack',   value: 900,   weight: 10,  color: '#ffc23d' },
-  coin:     { name: '硬币袋',   method: 'toss',    value: 520,   weight: 14,  color: '#c98b4a' },
+  coin:     { name: '硬币袋',   method: 'toss',    value: 1400,  weight: 12,  color: '#c98b4a' },
   // 保管箱开出来的东西，进背包
   bond:     { name: '无记名债券', method: 'pick',  value: 800,   weight: 1,   slots: 1, color: '#e9d8a6' },
   watch:    { name: '名表',     method: 'pick',    value: 1600,  weight: 1,   slots: 1, color: '#b8c4cc' },
@@ -35,51 +35,54 @@ export const LOOT = {
 /** 保管箱掉落权重 */
 export const BOX_DROPS = [['bond', 42], ['watch', 30], ['ledger', 16], ['diamond', 12]];
 
-/** 银行。mult: 价值倍率；time: 安保到达倒计时(秒)；stars: 基础通缉星级；route: 撤离路线 */
+/** 银行。mult: 价值倍率；time: 安保到达倒计时(秒)；stars: 基础通缉星级；bounty: 悬赏奖金基数(×mult)，约为常见收入的一成；route: 撤离路线 */
 export const BANKS = [
   {
-    id: 0, key: 'corner', name: '街角信用社', sub: '新手也能搬空的小金库', unlock: 0, mult: 1, time: 80, stars: 1,
+    id: 0, key: 'corner', name: '街角信用社', sub: '新手也能搬空的小金库', unlock: 0, mult: 1, time: 80, stars: 1, bounty: 2000,
     loot: ['cash', 'coin', 'gold'], features: [],
     route: { key: 'suburb', name: '老城街区', length: 1500, finale: 'none', time: 'dusk' },
     trophy: { name: '第一枚金币', desc: '信用社开业时裱起来的那枚。', bonus: { value: 0.05 } },
     pal: { wall: '#2f8f86', wall2: '#f4e6c4', floor: '#e8d3a6', floor2: '#d9bf8a', trim: '#f0452c', light: '#ffe9c4', bg: '#1d4f4d' },
   },
   {
-    id: 1, key: 'savings', name: '城市储蓄银行', sub: '保管箱开始值钱了', unlock: 26e3, mult: 4.5, time: 85, stars: 1,
+    id: 1, key: 'savings', name: '城市储蓄银行', sub: '保管箱开始值钱了', unlock: 30e3, mult: 4.5, time: 85, stars: 1, bounty: 4500,
     loot: ['cash', 'coin', 'gold', 'box'], features: ['camera'],
     route: { key: 'downtown', name: '市中心大道', length: 1800, finale: 'train', time: 'sunset' },
     trophy: { name: '行长的怀表', desc: '停在银行成立的那一刻。', bonus: { time: 5 } },
     pal: { wall: '#176b72', wall2: '#f7ecd0', floor: '#cfd8cf', floor2: '#b6c4bb', trim: '#ffc23d', light: '#fff1d0', bg: '#0f3f45' },
   },
   {
-    id: 2, key: 'jewel', name: '珠宝交易行', sub: '玻璃、激光和名画', unlock: 260e3, mult: 24, time: 90, stars: 2,
+    id: 2, key: 'jewel', name: '珠宝交易行', sub: '玻璃、激光和名画', unlock: 300e3, mult: 24, time: 90, stars: 2, bounty: 6500,
     loot: ['cash', 'gold', 'box', 'jewel', 'painting'], features: ['camera', 'laser'],
     route: { key: 'market', name: '夜市窄巷', length: 1900, finale: 'train', time: 'night' },
     trophy: { name: '人鱼之泪', desc: '据说戴过它的人都破产了。', bonus: { value: 0.08 } },
     pal: { wall: '#8e2f45', wall2: '#f6dcc8', floor: '#e6c7b0', floor2: '#cfa58d', trim: '#ffcf6b', light: '#ffe0cf', bg: '#4a1626' },
   },
   {
-    id: 3, key: 'central', name: '中央商业银行', sub: '整垛整垛的现金', unlock: 2.4e6, mult: 135, time: 95, stars: 2,
+    id: 3, key: 'central', name: '中央商业银行', sub: '整垛整垛的现金', unlock: 2.6e6, mult: 135, time: 95, stars: 2, bounty: 14000,
     loot: ['cash', 'coin', 'gold', 'box', 'pallet'], features: ['camera', 'patrol', 'gate'],
     route: { key: 'highway', name: '环城高速', length: 2300, finale: 'bridge', time: 'dawn' },
     trophy: { name: '零号钞版', desc: '印钞厂找了它三十年。', bonus: { value: 0.1 } },
     pal: { wall: '#d98a1f', wall2: '#f3ead6', floor: '#c9c6bb', floor2: '#b3afa2', trim: '#1f6f6b', light: '#fff4dc', bg: '#6b4310' },
   },
   {
-    id: 4, key: 'museum', name: '皇家博物馆金库', sub: '巨像、名画与激光迷阵', unlock: 20e6, mult: 760, time: 100, stars: 3,
+    id: 4, key: 'museum', name: '皇家博物馆金库', sub: '巨像、名画与激光迷阵', unlock: 36e6, mult: 760, time: 100, stars: 3, bounty: 28000,
     loot: ['gold', 'box', 'jewel', 'painting', 'statue'], features: ['camera', 'laser', 'patrol'],
     route: { key: 'harbor', name: '港口码头', length: 2400, finale: 'bridge', time: 'rain' },
     trophy: { name: '猫神面具', desc: '眼睛会跟着你走。', bonus: { xp: 0.25 } },
     pal: { wall: '#3d6b4a', wall2: '#efe2c0', floor: '#d8c9a4', floor2: '#bda97f', trim: '#c9472f', light: '#fff0cc', bg: '#1f3b28' },
   },
   {
-    id: 5, key: 'reserve', name: '联邦黄金储备库', sub: '传说中的最后一票', unlock: 360e6, mult: 4300, time: 110, stars: 4,
+    id: 5, key: 'reserve', name: '联邦黄金储备库', sub: '传说中的最后一票', unlock: 380e6, mult: 3400, time: 110, stars: 4, bounty: 28000,
     loot: ['cash', 'gold', 'box', 'jewel', 'pallet', 'statue'], features: ['camera', 'laser', 'patrol', 'gate'],
     route: { key: 'canyon', name: '跨海大桥', length: 2800, finale: 'bridge', time: 'sunset' },
     trophy: { name: '世界第一金砖', desc: '重得离谱，闪得离谱。', bonus: { value: 0.25 } },
     pal: { wall: '#e9e2d2', wall2: '#c8372a', floor: '#d6d0c0', floor2: '#a8322a', trim: '#ffc23d', light: '#fff6e0', bg: '#5c1713' },
   },
 ];
+
+/** 撤离难度：hurt 为各家路线的受伤倍率；比基础多一颗星 +star，每级安保 +sec；repair 为路上修理包回复的耐久比例 */
+export const ESCAPE = { hurt: [0.82, 1.4, 1.85, 2.2, 2.5, 3.5], star: 0.1, sec: 0.05, repair: 0.16 };
 
 /** 安保等级：同一家银行反复成功后可继续挑战更高等级，收益与难度同步上升 */
 export const SEC = {
@@ -101,7 +104,10 @@ export const INTEL = [
   { id: 'collector', name: '收藏家悬赏',  desc: '珠宝、名画、保管箱价值 +50%', typeMult: { jewel: 1.5, painting: 1.5, bond: 1.5, watch: 1.5, ledger: 1.5, diamond: 1.5 }, minBank: 1, w: 2 },
 ];
 
-/** 悬赏委托（每次行动附带一个可选目标） */
+/**
+ * 悬赏委托（每次行动附带一个可选目标）。n 为各家银行的目标数，0 = 该银行不出。
+ * 「车厢装满」的 n 由 State.jobN 按 kg（这家银行一趟合理能搬走的重量）和当前车厢载重折算成百分比
+ */
 export const JOBS = [
   { id: 'gold',    text: (n) => `运回 ${n} 根金条`,          n: [5, 8, 8, 12, 14, 18], test: (r, n) => (r.count.gold || 0) >= n },
   { id: 'cash',    text: (n) => `运回 ${n} 捆钞票`,          n: [30, 40, 40, 60, 0, 80], test: (r, n) => (r.count.cash || 0) >= n },
@@ -110,48 +116,51 @@ export const JOBS = [
   { id: 'greedy',  text: (n) => `警报后再撑 ${n} 秒`,         n: [12, 15, 15, 20, 20, 25], test: (r, n) => r.overstay >= n },
   { id: 'near',    text: (n) => `撤离时完成 ${n} 次擦车`,     n: [5, 6, 7, 8, 9, 10], test: (r, n) => (r.nearMiss || 0) >= n },
   { id: 'armor',   text: (n) => `车况保持 ${n}% 以上抵达`,    n: [60, 60, 60, 60, 60, 60], test: (r, n) => r.armorLeft * 100 >= n },
-  { id: 'full',    text: (n) => `车厢装满 ${n}% 以上`,        n: [80, 80, 80, 80, 80, 80], test: (r, n) => r.loadRatio * 100 >= n },
+  { id: 'full',    text: (n) => `车厢装满 ${n}% 以上`,        kg: [110, 170, 150, 500, 400, 1200], test: (r, n) => r.loadRatio * 100 >= n },
   { id: 'box',     text: (n) => `撬开 ${n} 个保管箱`,         n: [0, 3, 4, 5, 6, 6], test: (r, n) => (r.boxes || 0) >= n },
 ];
 
 /**
  * 装备 / 车辆改装。cost = base * growth^level。
  * tab: gear(装备) | van(车辆)；group 用于界面分组；bank: 需要先解锁第几家银行才上架
+ * use: [按键动作, 触屏按钮名]，界面按输入方式补上「按 Q 使用」或「点「闪光」使用」
  */
 export const UPGRADES = [
   // —— 搬运装备
-  { id: 'backpack', tab: 'gear', group: '搬运', name: '大容量背包', max: 12, base: 900,  growth: 1.85, bank: 0, eff: (l) => `背包 ${10 + l * 6} 格`, desc: '一趟扫走更多钞票和细软。' },
-  { id: 'gloves',   tab: 'gear', group: '搬运', name: '防滑手套',   max: 10, base: 700,  growth: 1.9,  bank: 0, eff: (l) => `拿取速度 +${l * 15}%`, desc: '扫钞、叠金条都更快。' },
-  { id: 'exo',      tab: 'gear', group: '搬运', name: '外骨骼护臂', max: 12, base: 1400, growth: 1.95, bank: 0, eff: (l) => `金条最多叠 ${3 + l} 根`, desc: '怀里能叠更高，负重减速更小。' },
-  { id: 'harness',  tab: 'gear', group: '搬运', name: '稳定背架',   max: 8,  base: 2400, growth: 2.1,  bank: 0, eff: (l) => `金条晃动 -${Math.round((1 - 0.88 ** l) * 100)}%`, desc: '叠高的金条不再那么容易塌。' },
-  { id: 'shoes',    tab: 'gear', group: '搬运', name: '静音跑鞋',   max: 8,  base: 1600, growth: 2.0,  bank: 0, eff: (l) => `移动速度 +${l * 5}%`, desc: '跑得更快，体力消耗更低。' },
-  { id: 'foam',     tab: 'gear', group: '搬运', name: '防震画筒',   max: 6,  base: 60e3, growth: 2.3,  bank: 2, eff: (l) => `易碎损耗 -${Math.round((1 - 0.82 ** l) * 100)}%`, desc: '抱着名画也敢快走几步。' },
+  { id: 'backpack', tab: 'gear', group: '搬运', name: '大容量背包', max: 12, base: 900,  growth: 3.2, bank: 0, eff: (l) => `背包 ${10 + l * 6} 格`, desc: '一趟扫走更多钞票和细软。' },
+  { id: 'gloves',   tab: 'gear', group: '搬运', name: '防滑手套',   max: 10, base: 700,  growth: 4.2,  bank: 0, eff: (l) => `拿取速度 +${l * 15}%`, desc: '扫钞、叠金条都更快。' },
+  { id: 'exo',      tab: 'gear', group: '搬运', name: '外骨骼护臂', max: 12, base: 1400, growth: 3.3, bank: 0, eff: (l) => `金条最多叠 ${3 + l} 根`, desc: '怀里能叠更高，负重减速更小。' },
+  { id: 'harness',  tab: 'gear', group: '搬运', name: '稳定背架',   max: 8,  base: 2400, growth: 4.6,  bank: 0, eff: (l) => `金条晃动 -${Math.round((1 - 0.88 ** l) * 100)}%`, desc: '叠高的金条不再那么容易塌。' },
+  { id: 'shoes',    tab: 'gear', group: '搬运', name: '静音跑鞋',   max: 8,  base: 1600, growth: 5.7,  bank: 0, eff: (l) => `移动速度 +${l * 5}%`, desc: '跑得更快，体力消耗更低。' },
+  { id: 'foam',     tab: 'gear', group: '搬运', name: '防震画筒',   max: 6,  base: 60e3, growth: 4.4,  bank: 2, eff: (l) => `易碎损耗 -${Math.round((1 - 0.82 ** l) * 100)}%`, desc: '抱着名画也敢快走几步。' },
   // —— 工具
-  { id: 'pick',     tab: 'gear', group: '工具', name: '精密开锁器', max: 8,  base: 9e3,  growth: 2.2,  bank: 1, eff: (l) => `开锁亮区 +${l * 12}%${l >= 4 ? '，少撬 1 道' : ''}`, desc: '撬保管箱更容易。' },
-  { id: 'cutter',   tab: 'gear', group: '工具', name: '金刚石玻璃刀', max: 6, base: 70e3, growth: 2.3, bank: 2, eff: (l) => `切割 ${(3.6 * 0.84 ** l).toFixed(1)} 秒`, desc: '切开展柜，悄无声息。' },
-  { id: 'jack',     tab: 'gear', group: '工具', name: '液压地牛',   max: 5,  base: 700e3, growth: 2.8, bank: 3, eff: (l) => (l ? `可推钞票垛，推速 +${(l - 1) * 18}%` : '解锁搬运钞票垛'), desc: '整垛现金一次推走。' },
-  { id: 'winch',    tab: 'gear', group: '工具', name: '车载绞盘',   max: 5,  base: 6e6,  growth: 2.8,  bank: 4, eff: (l) => (l ? `可拖黄金巨像，速度 +${(l - 1) * 25}%` : '解锁拖走黄金巨像'), desc: '几百公斤的金像也能拖回家。' },
-  { id: 'drill',    tab: 'gear', group: '工具', name: '热熔钻机',   max: 6,  base: 400e3, growth: 2.4, bank: 3, eff: (l) => `熔开闸门 ${(9 * 0.8 ** l).toFixed(1)} 秒`, desc: '架上就走，自动熔开深库闸门。' },
+  { id: 'pick',     tab: 'gear', group: '工具', name: '精密开锁器', max: 8,  base: 9e3,  growth: 4.2,  bank: 1, eff: (l) => `开锁亮区 +${l * 12}%${l >= 4 ? '，少撬 1 道' : ''}`, desc: '撬保管箱更容易。' },
+  { id: 'cutter',   tab: 'gear', group: '工具', name: '金刚石玻璃刀', max: 6, base: 70e3, growth: 4.3, bank: 2, eff: (l) => `切割 ${(3.6 * 0.84 ** l).toFixed(1)} 秒`, desc: '切开展柜，悄无声息。' },
+  { id: 'jack',     tab: 'gear', group: '工具', name: '液压地牛',   max: 5,  base: 700e3, growth: 4.5, bank: 3, eff: (l) => (l ? `可推钞票垛，推速 +${(l - 1) * 18}%` : '解锁搬运钞票垛'), desc: '整垛现金一次推走。' },
+  { id: 'winch',    tab: 'gear', group: '工具', name: '车载绞盘',   max: 5,  base: 6e6,  growth: 3.8,  bank: 4, eff: (l) => (l ? `可拖黄金巨像，速度 +${(l - 1) * 25}%` : '解锁拖走黄金巨像'), desc: '几百公斤的金像也能拖回家。' },
+  { id: 'drill',    tab: 'gear', group: '工具', name: '热熔钻机',   max: 6,  base: 400e3, growth: 3.5, bank: 3, eff: (l) => `熔开闸门 ${(9 * 0.8 ** l).toFixed(1)} 秒`, desc: '架上就走，自动熔开深库闸门。' },
   // —— 对抗安保
-  { id: 'jammer',   tab: 'gear', group: '对抗安保', name: '信号干扰器', max: 10, base: 2000, growth: 2.15, bank: 0, eff: (l) => `安保到达 +${l * 4} 秒`, desc: '拖住安保公司的调度电话。' },
-  { id: 'flash',    tab: 'gear', group: '对抗安保', name: '闪光弹',   max: 5,  base: 5000, growth: 2.5,  bank: 0, eff: (l) => `每次携带 ${l} 枚`, desc: '按 Q 震晕身边的保安。' },
-  { id: 'vest',     tab: 'gear', group: '对抗安保', name: '金蝉外套', max: 4,  base: 8000, growth: 4,    bank: 0, eff: (l) => `可挣脱 ${2 + l} 次`, desc: '被抓住时脱掉外套就跑。' },
+  { id: 'jammer',   tab: 'gear', group: '对抗安保', name: '信号干扰器', max: 10, base: 2000, growth: 4.1, bank: 0, eff: (l) => `安保到达 +${l * 4} 秒`, desc: '拖住安保公司的调度电话。' },
+  { id: 'flash',    tab: 'gear', group: '对抗安保', name: '闪光弹',   max: 5,  base: 5000, growth: 8.8,  bank: 0, eff: (l) => `每次携带 ${l} 枚`, desc: '震晕身边的保安。', use: ['tool', '闪光'] },
+  { id: 'vest',     tab: 'gear', group: '对抗安保', name: '金蝉外套', max: 4,  base: 8000, growth: 14.0,    bank: 0, eff: (l) => `可挣脱 ${2 + l} 次`, desc: '被抓住时脱掉外套就跑。' },
   // —— 车辆
-  { id: 'cargo',    tab: 'van', group: '改装', name: '加长车厢',   max: 14, base: 1500, growth: 2.0,  bank: 0, eff: (l) => `载重 ${Math.round(140 * 1.28 ** l)} kg`, desc: '装得多，才搬得多。' },
-  { id: 'engine',   tab: 'van', group: '改装', name: '涡轮引擎',   max: 10, base: 1800, growth: 2.05, bank: 0, eff: (l) => `极速 +${l * 4}%，载重影响更小`, desc: '重车也能甩开警车。' },
-  { id: 'armor',    tab: 'van', group: '改装', name: '防弹钢板',   max: 10, base: 1500, growth: 2.05, bank: 0, eff: (l) => `车体耐久 ${100 + l * 22}`, desc: '挨撞掉的货更少。' },
-  { id: 'tires',    tab: 'van', group: '改装', name: '防爆胎',     max: 6,  base: 3500, growth: 2.2,  bank: 0, eff: (l) => `操控 +${l * 7}%${l >= 3 ? '，免疫钉刺带' : ''}`, desc: '转向更跟手。' },
-  { id: 'nitro',    tab: 'van', group: '改装', name: '氮气加速',   max: 8,  base: 4200, growth: 2.1,  bank: 0, eff: (l) => `氮气罐 ${100 + l * 20}%`, desc: '空格喷射！擦车会回充。' },
-  { id: 'oil',      tab: 'van', group: '改装', name: '漏油装置',   max: 5,  base: 15e3, growth: 2.5,  bank: 1, eff: (l) => `每次携带 ${l} 桶`, desc: '按 Q 让身后的警车打滑。' },
+  { id: 'cargo',    tab: 'van', group: '改装', name: '加长车厢',   max: 14, base: 1500, growth: 2.8,  bank: 0, eff: (l) => `载重 ${Math.round(140 * 1.28 ** l)} kg`, desc: '装得多，才搬得多。' },
+  { id: 'engine',   tab: 'van', group: '改装', name: '涡轮引擎',   max: 10, base: 1800, growth: 4.0, bank: 0, eff: (l) => `极速 +${l * 4}%，载重影响更小`, desc: '重车也能甩开警车。' },
+  { id: 'armor',    tab: 'van', group: '改装', name: '防弹钢板',   max: 10, base: 1500, growth: 4.1, bank: 0, eff: (l) => `车体耐久 ${100 + l * 22}`, desc: '挨撞掉的货更少。' },
+  { id: 'tires',    tab: 'van', group: '改装', name: '防爆胎',     max: 6,  base: 3500, growth: 6.8,  bank: 0, eff: (l) => `操控 +${l * 7}%${l >= 3 ? '，免疫钉刺带' : ''}`, desc: '转向更跟手。' },
+  { id: 'nitro',    tab: 'van', group: '改装', name: '氮气加速',   max: 8,  base: 4200, growth: 4.7,  bank: 0, eff: (l) => `氮气罐 ${100 + l * 20}%`, desc: '喷射加速，擦车会回充。', use: ['throw', '氮气'] },
+  { id: 'oil',      tab: 'van', group: '改装', name: '漏油装置',   max: 5,  base: 15e3, growth: 6.0,  bank: 1, eff: (l) => `每次携带 ${l} 桶`, desc: '让身后的警车打滑。', use: ['tool', '漏油'] },
 ];
 
+/** 跑腿小弟一趟背几捆 */
+export const runnerCap = (l) => 3 + l;
 /** 团队：每人 count 等级制，等级提高速度与单次搬运量 */
 export const CREW = [
-  { id: 'runner', name: '跑腿小弟', max: 10, base: 6e3,   growth: 2.3, bank: 0, eff: (l) => (l ? `${1 + (l >= 4) + (l >= 8)} 人，每趟 ${4 + l * 2} 捆` : '自动搬运钞票捆'), desc: '不怕累，就是话多。' },
-  { id: 'muscle', name: '大力士',   max: 10, base: 45e3,  growth: 2.4, bank: 1, eff: (l) => (l ? `${1 + (l >= 6)} 人，每趟 ${1 + Math.floor(l / 2)} 根金条或钱袋` : '自动搬运金条和硬币袋'), desc: '以前在健身房当教练。' },
-  { id: 'smith',  name: '开锁匠',   max: 8,  base: 180e3, growth: 2.5, bank: 1, eff: (l) => (l ? `${(9 * 0.86 ** l).toFixed(1)} 秒撬开一个保管箱` : '自动撬保管箱'), desc: '耳朵贴上去就知道密码。' },
-  { id: 'hacker', name: '黑客',     max: 8,  base: 90e3,  growth: 2.4, bank: 1, eff: (l) => (l ? `安保 +${l * 2} 秒，摄像头失灵 ${Math.min(90, l * 11)}%` : '干扰摄像头，拖延安保'), desc: '只喝冰美式。' },
-  { id: 'driver', name: '车神',     max: 8,  base: 400e3, growth: 2.5, bank: 2, eff: (l) => (l ? `撤离受损 -${l * 6}%，氮气回充 +${l * 10}%` : '撤离时在副驾指路'), desc: '驾照吊销过七次。' },
+  { id: 'runner', name: '跑腿小弟', max: 10, base: 6e3,   growth: 3.8, bank: 0, eff: (l) => (l ? `${1 + (l >= 4) + (l >= 8)} 人，每趟 ${runnerCap(l)} 捆` : '自动搬运钞票捆'), desc: '不怕累，就是话多。' },
+  { id: 'muscle', name: '大力士',   max: 10, base: 45e3,  growth: 3.3, bank: 1, eff: (l) => (l ? `${1 + (l >= 6)} 人，每趟 ${1 + Math.floor(l / 2)} 根金条或钱袋` : '自动搬运金条和硬币袋'), desc: '以前在健身房当教练。' },
+  { id: 'smith',  name: '开锁匠',   max: 8,  base: 180e3, growth: 3.6, bank: 1, eff: (l) => (l ? `${(9 * 0.86 ** l).toFixed(1)} 秒撬开一个保管箱` : '自动撬保管箱'), desc: '耳朵贴上去就知道密码。' },
+  { id: 'hacker', name: '黑客',     max: 8,  base: 90e3,  growth: 3.4, bank: 1, eff: (l) => (l ? `安保 +${l * 2} 秒，摄像头失灵 ${Math.min(90, l * 11)}%` : '干扰摄像头，拖延安保'), desc: '只喝冰美式。' },
+  { id: 'driver', name: '车神',     max: 8,  base: 400e3, growth: 3.2, bank: 2, eff: (l) => (l ? `撤离受损 -${l * 6}%，氮气回充 +${l * 10}%` : '撤离时在副驾指路'), desc: '驾照吊销过七次。' },
 ];
 
 /** 天赋（消耗技能点） */

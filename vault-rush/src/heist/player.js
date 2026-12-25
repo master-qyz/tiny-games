@@ -63,6 +63,11 @@ export class Player {
   unstow(i) { const [b] = this.bag.splice(i, 1); this.bagSlots -= slotsOf(b.type); this.ch.setBag(this.bagSlots / this.bagCap); return b; }
   back(out) { return this.ch.anchors.back.getWorldPosition(out); }
   hands(out) { return this.ch.anchors.hands.getWorldPosition(out); }
+  /** 怀抱点。背对镜头（往画面上方走）时举高并略往前送，让货从头顶上方露出来，不被身体挡住 */
+  hug(out, k = 1) {
+    this.hands(out); const a = clamp(-Math.cos(this.yaw) * 1.5, 0, 1) * k; if (!a) return out;
+    out.y += 0.54 * a; out.x += Math.sin(this.yaw) * 0.12 * a; out.z += Math.cos(this.yaw) * 0.12 * a; return out;
+  }
 
   // ---------- 负重 ----------
   get load() {
@@ -89,7 +94,10 @@ export class Player {
     if (this.busy?.lock) mx = mz = 0;
     const mag = Math.min(1, Math.hypot(mx, mz)), load = this.load;
     // 体力
-    const want = ctl && inp.run && mag > 0.3 && !this.winded && !(this.held?.charge > 0) && !this.busy;
+    // 触屏摇杆推到底等于奔跑：抱着名画/宝物/金塔时不触发，免得误伤
+    const soft = inp.touch && inp.stick?.active && (this.held?.kind === 'art' || this.held?.kind === 'stack');
+    if (soft && inp.run && !this._softTold && mag > 0.9) { this._softTold = true; S.floatP('抱稳了走，先不跑', 'info', 0.8); }
+    const want = ctl && inp.run && !soft && mag > 0.3 && !this.winded && !(this.held?.charge > 0) && !this.busy;
     this.running = want && this.stamina > 0;
     if (this.running) { this.stamina -= st.staminaDrain * (1 + load / 90) * dt; if (this.stamina <= 0) { this.stamina = 0; this.winded = true; } }
     else { this.stamina = Math.min(st.stamina, this.stamina + st.staminaRegen * (mag < 0.1 ? 1.3 : 1) * dt); if (this.stamina > st.stamina * 0.3) this.winded = false; }

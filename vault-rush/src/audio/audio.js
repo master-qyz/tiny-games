@@ -3,11 +3,12 @@
 //   循环 → loopBus ──────┼→ sfxBus ┐
 //   配乐 → 暂停低通 → 闪避 → musicBus ┴→ 压限 → 软削波 → 输出
 import { makeRng, clamp } from '../core/util.js';
-import { SFX, SFX_NAMES, renderSfx } from './sfx.js';
-import { LOOPS, LOOP_NAMES, LoopVoice, loopBuffers, loopReady } from './loops.js';
+import { SFX, SFX_NAMES, renderVariant } from './sfx.js';
+import { LOOPS, LOOP_NAMES, LoopVoice, loopBuffers, loopReady, putLoop } from './loops.js';
 import { Music, TRACK_NAMES, samplesOf, warm, isWarm } from './music.js';
-import { toBuffer, track, VOICES } from './synth.js';
+import { toBuffer, track, VOICES, LAZY, putSample } from './synth.js';
 import { SR } from './dsp.js';
+import SynthWorker from './worker.js?worker&inline';
 
 export { SFX_NAMES, LOOP_NAMES, TRACK_NAMES };
 const ROOM = [0, 0.16, 0.42]; // 音效混响三档
@@ -54,9 +55,12 @@ export function buildGraph(ctx) {
 const sfxCache = new Map();
 /** 取某音效的全部变体 AudioBuffer（首次使用时合成） */
 export function sfxBuffer(name, v) {
+  return sfxCache.get(name)?.[v] || putSfx(name, v, renderVariant(name, v));
+}
+function putSfx(name, v, x) {
   let a = sfxCache.get(name);
   if (!a) sfxCache.set(name, (a = []));
-  return (a[v] ||= toBuffer(renderSfx(name, v, makeRng(v * 7919 + name.length * 31 + name.charCodeAt(0)))));
+  return (a[v] = toBuffer(x));
 }
 
 /** 发出一个音效，返回 {src, g}。离线渲染也用它 */
@@ -80,11 +84,11 @@ export class AudioMan {
     this._wantLoops = new Map(); // 未解锁时记住的循环
     this._wantMusic = null;
     this._paused = false; this._hidden = false; this._resumeAt = -1e9;
-    this._q = []; this._qn = 0;
+    this._q = []; this._w = null; this._playing = false;
     this._vm = this._vs = -1;
     this._fillQueue();
     // 解锁前就趁空闲合成常用素材；自动化测试环境里不抢 CPU
-    if (typeof window !== 'undefined' && !navigator.webdriver) this._idle();
+    if (typeof window !== 'undefined' && !navigator.webdriver) this._warmUp();
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => this._visible(!document.hidden));
   }
 
@@ -114,7 +118,7 @@ export class AudioMan {
     this._wantLoops.clear();
     // 独立心跳驱动音序器：主循环掉帧、暂停、切场景都不断拍
     this._timer = setInterval(() => this._pump(), 60);
-    if (navigator.webdriver) this._idle();
+    if (navigator.webdriver) this._warmUp();
   }
   get running() { return !!this.ctx && (this.ctx.state === 'running' || performance.now() - this._resumeAt < 500); }
   _visible(on) {
@@ -134,6 +138,10 @@ export class AudioMan {
     while (L.live.length >= S.poly) { const o = L.live.shift(); o.g.gain.setTargetAtTime(0, now, 0.012); o.src.stop(now + 0.08); } // 让位给最新的
     if (VOICES.live > 90 && S.lv < -20) return; // 极端拥挤时丢弃小声音
     L.v = S.n === 1 ? 0 : S.seq ? (L.v + 1) % S.n : (L.v + 1 + Math.floor(Math.random() * (S.n - 1))) % S.n;
+    if (this._w && !sfxCache.get(name)?.[L.v]) { // 后台还没合成到这个变体：先用同名的其他变体；行动中宁可漏一声也不卡一下
+      const alt = sfxCache.get(name)?.findIndex(Boolean) ?? -1;
+      if (alt >= 0) L.v = alt; else if (this._playing) return;
+    }
     const k = clamp(rate, 0.25, 4) * (1 + (Math.random() - 0.5) * 2 * S.jit);
     const o = emitSfx(this.B, name, L.v, at, Math.min(1.6, vol) / (1 + 0.14 * L.live.length), k, pan);
     o.end = at + o.src.buffer.duration / k;
@@ -151,7 +159,7 @@ export class AudioMan {
     level = clamp(level || 0, 0, 1); if (level < 0.01) level = 0;
     if (!this.ctx) { if (level) this._wantLoops.set(name, [level, rate]); else this._wantLoops.delete(name); return; }
     let v = this._loops.get(name);
-    if (!v) { if (!level) return; this._loops.set(name, (v = new LoopVoice(this.ctx, name, this.B.loops, this.B.loopSend))); }
+    if (!v) { if (!level || (this._w && this._playing && !loopReady(name))) return; this._loops.set(name, (v = new LoopVoice(this.ctx, name, this.B.loops, this.B.loopSend))); }
     v.set(level, rate, this.ctx.currentTime);
   }
   stopLoops() {
@@ -202,32 +210,57 @@ export class AudioMan {
     for (const [n, v] of this._loops) if (v.zeroAt >= 0 && t - v.zeroAt > 0.8) { v.stop(t); this._loops.delete(n); }
   }
 
-  // ---------- 预热：趁空闲把素材合成好，避免首次播放卡顿 ----------
+  // ---------- 预热：首次播放前把素材合成好 ----------
+  // 首选后台线程合成，主线程只收波形。线程起不来（宿主禁用 Worker）时退回主线程，趁空闲做，行动进行中自动让路
+  /** 行动进行中传 true，标题 / 基地 / 转场 / 暂停传 false */
+  setBusy(on) { this._playing = !!on; }
+  /** 合成顺序：标题 → 第一局金库 → 撤离 → 其余 */
   _fillQueue(first) {
-    const q = [], sfx = (names) => { for (const n of names) for (let v = 0; v < SFX[n].n; v++) q.push(['s', n, v]); };
+    const q = [], sfx = (names) => { for (const n of names) for (let v = 0; v < SFX[n].n; v++) q.push(['s', n, v]); }, loops = (names) => { for (const n of names) q.push(['l', n]); };
     const mus = (n) => { for (const [i, k] of samplesOf(n)) q.push(['i', i, k]); };
-    if (first) { mus(first); mus(NEXT[first]); this._q.unshift(...q); return; } // 插队：当前曲 + 下一场景的曲
-    const at = SFX_NAMES.indexOf('cash'), esc = SFX_NAMES.indexOf('crash');
-    sfx(['click', 'hover', 'tab', 'open', 'close', 'whoosh']); mus('title');
-    sfx(SFX_NAMES.slice(at, esc)); mus('heist'); sfx(SFX_NAMES.slice(0, at)); for (const n of LOOP_NAMES) q.push(['l', n]);
-    mus('hub'); sfx(SFX_NAMES.slice(esc)); mus('escape'); mus('result');
+    if (first) { mus(first); mus(NEXT[first]); this._q.unshift(...q); this._trim(); this._w?.postMessage(this._q); return; } // 插队：当前曲 + 下一场景的曲
+    const at = SFX_NAMES.indexOf('cash'), esc = SFX_NAMES.indexOf('crash'), run = ['alarm', 'siren', 'skid', 'cartroll', 'cutting', 'drill', 'winch'];
+    sfx(['click', 'hover', 'tab', 'open', 'close', 'whoosh', 'board']); mus('title');
+    sfx(SFX_NAMES.slice(at, esc)); loops(run); mus('heist');
+    sfx(SFX_NAMES.slice(esc)); loops(LOOP_NAMES.filter((n) => !run.includes(n))); mus('escape');
+    const n = q.length; sfx(SFX_NAMES.slice(0, at)); mus('result'); mus('hub');
+    for (let i = n; i < q.length; i++) q[i][3] = 1; // 基地与结算才用得到：主线程合成时不在行动中做
     this._q = q;
   }
+  /** 剔除已备好的，返回剩余数。一项 = [种类, 名字, 序号, 行动中用不到?] */
+  _trim() { this._q = this._q.filter(([k, a, b]) => !(k === 's' ? sfxCache.get(a)?.[b] : k === 'l' ? loopReady(a) : isWarm(a, b))); return this._q.length; }
+  _warmUp() {
+    if (this._warming || !this._trim()) return;
+    this._warming = true;
+    let w = null, dog = 0;
+    const stop = () => { clearTimeout(dog); w?.terminate(); w = this._w = null; LAZY.on = false; };
+    const fail = () => { if (this._w === w) { stop(); this._idle(); } };
+    try {
+      w = this._w = new SynthWorker(); LAZY.on = true;
+      dog = setTimeout(fail, 6000); // 迟迟没有动静也按不可用处理
+      w.onerror = (e) => { e.preventDefault?.(); fail(); };
+      w.onmessage = ({ data }) => {
+        clearTimeout(dog);
+        if (!data) { if (!this._trim()) { stop(); this._warming = false; } return; } // 清单做完，线程收工
+        const [k, a, b, x] = data;
+        if (k === 's') { if (!sfxCache.get(a)?.[b]) putSfx(a, b, x); } else if (k === 'l') { if (!loopReady(a)) putLoop(a, x); } else if (!isWarm(a, b)) putSample(a, b, x);
+      };
+      w.postMessage(this._q);
+    } catch { fail(); }
+  }
   _warmOne() {
-    while (this._q.length) {
-      const [k, a, b] = this._q.shift();
-      if (k === 's') { if (sfxCache.get(a)?.[b]) continue; sfxBuffer(a, b); } else if (k === 'l') { if (loopReady(a)) continue; loopBuffers(a); } else { if (isWarm(a, b)) continue; warm(a, b); }
-      return true;
-    }
-    return false;
+    if (!this._trim()) return false;
+    const [k, a, b] = this._q.shift();
+    if (k === 's') sfxBuffer(a, b); else if (k === 'l') loopBuffers(a); else warm(a, b);
+    return true;
   }
   _idle() {
-    if (this._warming) return;
-    this._warming = true;
-    const next = () => { if (globalThis.requestIdleCallback) requestIdleCallback(step, { timeout: 400 }); else setTimeout(step, 45); };
+    const next = () => { if (globalThis.requestIdleCallback) requestIdleCallback(step, this._playing ? undefined : { timeout: 400 }); else setTimeout(step, this._playing ? 300 : 45); };
     const step = (dl) => {
-      let more = true; const t0 = performance.now();
-      do more = this._warmOne(); while (more && dl && !dl.didTimeout && dl.timeRemaining() > 12 && performance.now() - t0 < 24);
+      const play = this._playing, t0 = performance.now();
+      if (play && dl && (dl.didTimeout || dl.timeRemaining() < 10)) return void setTimeout(next, 120); // 行动中：只用真正空闲的帧，每次一件
+      if (play && this._trim() && this._q[0][3]) return void setTimeout(next, 1000);
+      let more; do more = this._warmOne(); while (more && !play && dl && !dl.didTimeout && dl.timeRemaining() > 12 && performance.now() - t0 < 24);
       if (more) next(); else this._warming = false;
     };
     next();

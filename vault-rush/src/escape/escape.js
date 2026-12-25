@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { setupLight, disposeTree } from '../core/engine.js';
 import { clamp, damp, makeRng, money } from '../core/util.js';
 import { KEYCAP } from '../core/input.js';
+import { ESCAPE } from '../data/config.js';
 import { initMaterials } from '../art/materials.js';
 import { palette, skyDome } from '../art/city.js';
 import { cashGeo, goldGeo, cashMat, goldMat } from '../art/loot.js';
@@ -10,6 +11,7 @@ import { ROUTES, planSections, CHUNK } from './routes.js';
 import { Track } from './track.js';
 import { Road } from './road.js';
 import { Props } from './pool.js';
+import { cullBeforeRender } from '../core/cull.js';
 import { Dresser, roadColors } from './dress.js';
 import { Effects } from './effects.js';
 import { Dyn, Bodies } from './bodies.js';
@@ -28,6 +30,7 @@ import { Mirror } from './mirror.js';
 
 const _p = new THREE.Vector3();
 const INTRO = 1.9;
+const BEHIND = /^(b|cont|rock|tree|lamp|pylon|cables)\d*$/; // 后视镜里要看到的街景
 
 export class EscapeScene {
   constructor(ctx) {
@@ -43,7 +46,11 @@ export class EscapeScene {
     this.scene = new THREE.Scene(); this.scene.add(this.camera);
     // 难度热度 0~1.3：银行、星级、安保等级共同决定
     this.heat = clamp((run.bankId * 0.62 + (run.stars - 1) * 0.72 + run.sec * 0.22) / 5.2, 0, 1.3);
-    this.t = 0; this.over = null; this.loseKind = null; this.introT = INTRO; this.extraCops = 0; this.slowT = 0; this.slowK = 1; this.pressure = 0;
+    this.harsh = ESCAPE.hurt[run.bankId] * (1 + Math.max(0, run.stars - run.bank.stars) * ESCAPE.star + run.sec * ESCAPE.sec);
+    this.t = 0; this.over = null; this.loseKind = null; this.extraCops = 0; this.slowT = 0; this.slowK = 1; this.pressure = 0;
+    // 第 1 关放宽受伤；从没成功撤离过的玩家再加一层保护（受伤减半、只有一辆警车能贴身、教学播完才开始侧撞）
+    this.rookie = run.bankId === 0 && !this.state.d.stat.success; this.ease = this.rookie ? 0.5 : run.bankId === 0 && !run.sec ? 0.66 : 1; this.idle = 0;
+    this.scrape = this.scrT = 0; this.sir = 0; this.lastSlow = -9; this.rams = 0; this.heliDone = this.rained = false;
     this.throwCd = 0; this.throwMax = 3; this.sprint = false; this.noSpawn = true; this.noWalls = false; this.guard = false; this.launchK = null; this.camFloor = 0;
     this.oilLeft = run.stats.oil; this.finished = false; this.inTunnel = false; this.tunnelK = 0;
     this.gross = Math.max(1, run.cargo.reduce((a, c) => a + c.value, 0));
@@ -65,7 +72,7 @@ export class EscapeScene {
     const plan = planSections(this.route);
     this.track = new Track(R, plan, this.rng);
     const st = run.stats; this.vRef = R.speed * (1 + (st.topSpeed - 1) * 0.62) * (1 - st.loadPenalty * Math.min(1, run.loadRatio)) * 0.95;
-    this.dyn = new Dyn(this.scene, this.track);
+    this.introT = INTRO; this.dyn = new Dyn(this.scene, this.track);
     this.bodies = new Bodies(this);
     this.fx = new Effects(this);
     this.van = new Van(this);
@@ -96,8 +103,10 @@ export class EscapeScene {
     this.noWalls = alley; this.cam = new Cam(this);
     this.input.setLayout('escape', { throw: '氮气', action: '撒钱', tool: st.oil ? '漏油\n×' + st.oil : null });
     this.hud = new Hud(this);
-    this.mirror = new Mirror(this, this.hud.mirror); this.road.onMesh = Mirror.show;
-    for (const o of [this.sky, this.fx.parts.object, this.police.root, ...this.road.meshes, ...this.backdrop.meshes, ...[this.fx.red, this.fx.blue, this.fx.blobs, this.crowd.pool, ...this.dyn.map.values()].flatMap((p) => p.meshes), ...[...this.props.pools].filter(([n]) => /^(b|cont|rock|tree|lamp|pylon|cables)\d*$/.test(n)).flatMap(([, p]) => p.meshes)]) Mirror.show(o);
+    this.mirror = new Mirror(this, this.hud.mirror); this.road.onMesh = Mirror.show; this.props.onPool = (n, p) => { if (BEHIND.test(n)) p.meshes.forEach(Mirror.show); };
+    for (const o of [this.sky, this.fx.parts.object, this.fx.sk, ...this.road.meshes, ...this.backdrop.meshes, ...[this.fx.red, this.fx.blue, this.fx.blobs, this.crowd.pool, ...this.dyn.map.values()].flatMap((p) => p.meshes), ]) Mirror.show(o);
+    for (const [n, p] of this.props.pools) this.props.onPool(n, p);
+    const { props, dyn, crowd } = this; cullBeforeRender(this.scene, this.camera, this.light.light, (visit) => { for (const m of [props.pools, dyn.map]) for (const p of m.values()) visit(p.cull, p.n); visit(crowd.pool.cull, crowd.pool.n); });
     this.audio.music('escape', 0.35); this.audio.play('engineStart'); this.audio.play('policespin', { vol: 0.7 });
     this.ui.banner(this.route.name, `${'★'.repeat(run.stars)} 通缉 · 甩掉警察，回到安全屋`, 'gold', 1700);
     this._tips();
@@ -144,6 +153,7 @@ export class EscapeScene {
     if (!this.over) {
       const ctl = (this._ctl ||= { x: 0, y: 0, nitro: false });
       ctl.x = I.move.x; ctl.y = I.touch && Math.abs(I.move.x) > 0.35 && !I.b.down.down ? 0 : I.move.y; ctl.nitro = I.btn('throw').down;
+      this.idle = Math.abs(ctl.x) > 0.12 || ctl.y < -0.5 || ctl.nitro ? 0 : this.idle + dt;
       if (intro) { ctl.x = ctl.x * 0.4 + clamp(-van.x * 0.12, -1, 1) * 0.6; ctl.y = 0; ctl.nitro = ctl.nitro && this.t > 1.2; if (Math.abs(van.x) < this.R.half - 2) this.noWalls = false; if (Math.random() < dt * 60) this.fx.emit('smoke', van.s - 1.6, van.x - 1, 0.2, 1, { drag: 0.3, size: 1.1, life: 0.9, up: 0.8, color: '#eadfd0' }); }
       else this.noWalls = false;
       if (!intro && this.noSpawn) this.noSpawn = false;
@@ -164,9 +174,9 @@ export class EscapeScene {
     this._ambience(dt);
     this.cam.update(dt, raw);
     this.light.follow(...(this.track.pos(van.s + 12, 0, 0, _p), [_p.x, _p.z, _p.y]));
-    this.sky.position.copy(this.camera.position); this.backdrop.update(dt, this); this.mirror.update();
+    this.sky.position.copy(this.camera.position); this.backdrop.update(dt, this); this.mirror.update(raw);
     this._sound(dt);
-    this.hud.update(raw); this._tipTick();
+    this.hud.update(raw); this._tipTick(dt);
   }
   _helicopter(dt) {
     const r = this.plan.heliRange, s = this.van.s;
@@ -214,13 +224,17 @@ export class EscapeScene {
   _oilPool() {
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#1a1218'; g.beginPath(); for (let i = 0; i <= 20; i++) { const a = (i / 20) * 6.283, r = 24 + Math.sin(i * 2.7) * 5; g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } g.fill();
     const tex = new THREE.CanvasTexture(c), geo = new THREE.PlaneGeometry(6.5, 7.5).rotateX(-Math.PI / 2), mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.08, metalness: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    return { add: (s, x) => { const m = new THREE.Mesh(geo, mat); this.track.place(m, s, x, 0.03); this.scene.add(m); } };
+    return { add: (s, x) => { const m = new THREE.Mesh(geo, mat); this.track.place(m, s, x, 0.03); this.scene.add(m); Mirror.show(m); } };
   }
 
   // ---------- 事件 ----------
   /** 屏幕上方预警。dir: left|right|up */
   warn(text, dir = 'up', secs = 2) { if (this.over) return; this.hud.warn(text, dir, secs); this.audio.play('tick', { vol: 0.7, rate: 1.2 }); }
   ramWarn(side) { this.hud.ram(side); this.rams = (this.rams || 0) + 1; if (this.rams === 1) this._tip(`警车要撞过来了！<em>往${side > 0 ? '右' : '左'}打方向撞回去</em>`, 2.6); }
+  /** 受伤与掉货倍率。保护只给在开车的人：几秒不碰操作就按原伤害算 */
+  get hurtK() { return this.run.stats.hitMult * (this.idle > 4 ? 1 : this.ease); }
+  /** 可以开始侧撞了：首次撤离要等教学提示播完 */
+  get ramOK() { return !this.rookie || (!this.tipQ.length && !this.tipNow && this.t > 9) || this.t > 24; }
   slow(k, secs) { this.slowK = k; this.slowT = Math.max(this.slowT, secs); this.game.timeScale = k; }
   /** 车顶飘字。短时间内多条会错开排，坏消息在左、好消息在右，互不遮挡 */
   floatVan(text, kind, size = 1) {
@@ -239,9 +253,9 @@ export class EscapeScene {
     if (this.guard) return;
     const soft = van.inv > 0 ? 0.3 : 1; // 刚被撞过：短暂减伤，避免连环车祸一下带走
     van.inv = Math.max(van.inv, heavy ? 1.1 : 0.7);
-    van.hp -= dmg * st.hitMult * soft * (0.82 + this.heat * 0.5);
+    van.hp -= dmg * this.hurtK * soft * this.harsh;
     if (dmg > 3) { this.count.hits++; this.hud.hurt(heavy); this.traffic.combo = 0; this.cam.punch(heavy ? -5 : -2); }
-    if (loss > 0) this.loseCargo(loss * st.hitMult * soft, null, side);
+    if (loss > 0) this.loseCargo(loss * this.hurtK * soft, null, side);
     if (van.hp <= 0) { van.hp = 0; this.lose('wreck'); }
   }
   /** 掉货：只累计 run.lost，画面上真的飞出来 */
@@ -257,9 +271,9 @@ export class EscapeScene {
   }
   wallHit(sd, into) { this.crash({ dmg: (into - 3) * 0.75, loss: into > 6 ? 0.006 : 0, shake: 0.12 + into * 0.03, at: [this.van.s + 1.4, this.van.x + sd * 1.1, 0.8], side: sd }); }
   scraping(sd, dt) {
-    const van = this.van; van.hp -= 3.6 * dt * this.run.stats.hitMult; this.scrT = (this.scrT || 0) - dt; this.scrape = (this.scrape || 0) + dt;
+    const van = this.van; van.hp -= 3.6 * dt * this.hurtK; this.scrT = (this.scrT || 0) - dt; this.scrape = (this.scrape || 0) + dt;
     if (Math.random() < dt * 45) this.fx.emit('spark', van.s + (Math.random() * 3 - 1.5), van.x + sd * 1.08, 0.7, 2, { drag: 0.8, speed: 4, up: 3, side: -sd * 3 });
-    if (this.scrT <= 0) { this.scrT = 0.42; this.audio.play('scrape', { vol: 0.6, pan: sd * 0.5 }); this.engine.shake(0.13); if (this.scrape > 0.35) this.loseCargo(0.0035 * this.run.stats.hitMult, null, sd); }
+    if (this.scrT <= 0) { this.scrT = 0.42; this.audio.play('scrape', { vol: 0.6, pan: sd * 0.5 }); this.engine.shake(0.13); if (this.scrape > 0.35) this.loseCargo(0.0035 * this.hurtK, null, sd); }
     if (van.hp <= 0) { van.hp = 0; this.lose('wreck'); }
   }
   onSpikes(o) {
@@ -274,6 +288,7 @@ export class EscapeScene {
   }
   /** 特技奖金（计入擦车奖金一栏）：k 为"几次擦车"的价值 */
   stunt(text, k, x) {
+    if (this.over === 'lose') return; // 车毁后残骸滑过机关不算特技
     const cash = Math.round(this.gross * 0.006 * this.run.stats.nearBonus * k); this.run.nearCash += cash;
     this.van.nitro = Math.min(this.van.nitroMax, this.van.nitro + 0.05 * k + 0.04);
     this.floatVan(`${text} +${money(cash)}`, 'gold', 1 + Math.min(0.5, k * 0.14)); void x;
@@ -300,7 +315,7 @@ export class EscapeScene {
   pickup(kind) {
     const v = this.van; this.audio.play('pickup');
     if (kind === 'nitro') { v.nitro = Math.min(v.nitroMax, v.nitro + 0.55); this.floatVan('氮气 +', 'good', 1); this.fx.emit('star', v.s + 1, v.x, 1, 10, { drag: 0.95, speed: 5, color: '#7ff0e0' }); }
-    else { v.hp = Math.min(v.maxHp, v.hp + v.maxHp * 0.16); v.flat = 0; this.floatVan('修车 +', 'good', 1); this.fx.emit('star', v.s + 1, v.x, 1, 10, { drag: 0.95, speed: 5, color: '#ffd36b' }); }
+    else { v.hp = Math.min(v.maxHp, v.hp + v.maxHp * ESCAPE.repair); v.flat = 0; this.floatVan('修车 +', 'good', 1); this.fx.emit('star', v.s + 1, v.x, 1, 10, { drag: 0.95, speed: 5, color: '#ffd36b' }); }
   }
 
   // ---------- 结局 ----------
@@ -337,12 +352,16 @@ export class EscapeScene {
       if (!this.rained && k > 0.35) { this.rained = true; for (const dx of [-3, 0, 3]) { this.fx.emit('confetti', van.s, van.x + dx, 1.5, 26, { drag: 0.9, speed: 6, up: 11, life: 2.6 }); this.fx.emit('cash', van.s, van.x + dx, 1.5, 20, { drag: 0.9, speed: 5, up: 10, life: 2.8 }); } }
       if (k > 2.7) this._finish();
     } else {
+      const wall = van.s > this.fin.barrier() + 3 ? Infinity : this.fin.barrier(); // 残骸不穿过卷帘门 / 火车 / 断桥；已经冲过去的不拉回来
       van.v = damp(van.v, 0, van.tumble ? 1.5 : 3, dt); van.s += van.v * dt; van.x += (van.vx *= 1 - 1.5 * dt) * dt * (van.tumble ? 1 : 0.3);
       if (this.loseKind === 'water') { van.h = Math.max(-9.6, van.h - (van.h > -7.4 ? 12 : 1.4) * dt); van.pitch = damp(van.pitch, -0.5, 2, dt); }
-      if (this.loseKind !== 'water') { const lim = this.R.half - 1.2; if (Math.abs(van.x) > lim) { van.x = damp(van.x, Math.sign(van.x) * lim, 5, dt); van.vx *= -0.3; } }
+      if (this.loseKind !== 'water') {
+        if (van.s > wall) { if (van.v > 6) { this.engine.shake(0.3); this.audio.play('hit', { vol: 0.6 }); } van.s = wall; van.v = 0; }
+        const gy = Math.max(-0.5, this.ground(van.s, van.x)); van.h = van.h > gy ? Math.max(gy, van.h - 14 * dt) : gy;
+        const lim = this.R.half - 1.2; if (Math.abs(van.x) > lim) { van.x = damp(van.x, Math.sign(van.x) * lim, 5, dt); van.vx *= -0.3; } }
       van.hold(dt); if (van.tumble && Math.random() < dt * 24) this.fx.emit('smoke', van.s, van.x, 1.4, 1, { drag: 0.2, up: 3, size: 1.1, color: '#5a4844' });
       // 警车围上来停成一圈
-      let i = 0; for (const p of this.police.list) if (p.mode !== 'wreck' && p.mode !== 'parked') { const a = (i++ * 2.1 + 0.9), ts = van.s + Math.cos(a) * 7, tx = clamp(van.x + Math.sin(a) * 6.5, -this.R.half, this.R.half); p.mode = 'halt'; p.ts = ts; p.tx = tx; p.v = clamp((ts - p.s) * 2, -6, 30); }
+      let i = 0; for (const p of this.police.list) if (p.mode !== 'wreck' && p.mode !== 'parked') { const a = (i++ * 2.1 + 0.9), ts = Math.min(wall, van.s + Math.cos(a) * 7), tx = clamp(van.x + Math.sin(a) * 6.5, -this.R.half, this.R.half); p.mode = 'halt'; p.ts = ts; p.tx = tx; p.v = clamp((ts - p.s) * 2, -6, 30); }
       if (k > 3.0) this._finish();
     }
   }
@@ -350,26 +369,41 @@ export class EscapeScene {
 
   // ---------- 首次提示 ----------
   _tips() {
-    const seen = this.state.d.seen, T = this.input.touch; this.tipQ = [];
-    if (seen.escape) return;
-    seen.escape = true;
+    const T = this.input.touch; this.tipQ = []; this.tipEnd = 0; this.tipNow = null; this.teach = false;
+    if (this.state.d.seen.escape) return;
+    this.teach = true;
     const K = (k) => `<kbd>${k}</kbd>`;
     this.tipQ = [
-      [2.1, T ? '左手 <em>左右拖动</em> 控制方向，躲开车流' : `${K('A')}${K('D')} 左右躲车，贴着车身擦过去 <em>有奖金</em>`, 4],
-      [8.5, T ? '按 <em>氮气</em> 猛冲，能撞飞小车和警车' : `按住 ${K('空格')} 喷氮气，<em>能撞飞小车和警车</em>`, 4],
-      [18, T ? '警车贴太近？按 <em>撒钱</em> 让路人堵住它们' : `警车贴太近？按 ${K(KEYCAP.action)} <em>撒钱</em> 拖住它们`, 4],
+      // [开始时间, 内容, 秒数]
+      [2.1, T ? '左手 <em>左右拖动</em> 控制方向，躲开车流' : `${K('A')}${K('D')} 左右躲车，贴着车身擦过去 <em>有奖金</em>`, 3.8],
+      [7, T ? '按 <em>氮气</em> 猛冲，能撞飞小车和警车' : `按住 ${K('空格')} 喷氮气，<em>能撞飞小车和警车</em>`, 4],
+      [12.3, T ? '警车贴太近？按 <em>撒钱</em> 让路人堵住它们' : `警车贴太近？按 ${K(KEYCAP.action)} <em>撒钱</em> 拖住它们`, 4],
     ];
   }
-  _tip(html, secs) { this.hud.setTip(html); this.tipEnd = this.t + secs; }
-  _tipTick() {
-    if (this.tipEnd && this.t > this.tipEnd) { this.tipEnd = 0; this.hud.setTip(null); }
-    const q = this.tipQ[0]; if (q && this.t > q[0] && !this.tipEnd) { this.tipQ.shift(); this._tip(q[1], q[2]); }
+  /** 显示一条提示；临时提示插队时，没播完的教学提示退回队首，稍后重播 */
+  _tip(html, secs, teach = false) {
+    if (!teach && this.tipEnd && this.tipNow) this.tipQ.unshift([0, this.tipNow, Math.max(2.2, this.tipEnd - this.t)]);
+    this.tipNow = teach ? html : null; this.hud.setTip(html); this.tipEnd = this.t + secs;
+  }
+  _tipTick(dt) {
+    if (this.over) return;
+    if (this.tipEnd && this.tipNow && this.hud.busy) this.tipEnd += dt; // 被险情预警盖住的时间不算
+    if (this.tipEnd && this.t > this.tipEnd) { this.tipEnd = 0; this.tipNow = null; this.hud.setTip(null); }
+    if (this.tipEnd) return;
+    const q = this.tipQ[0]; if (q) { if (this.t > q[0] && !this.hud.busy) { this.tipQ.shift(); this._tip(q[1], q[2], true); } } else if (this.teach) { this.teach = false; this.state.d.seen.escape = true; } // 三条都播完才算学过
   }
 
+  /** 结局已定（冲线庆祝 / 被捕镜头）时不该再弹“弃车逃跑” */
+  get canPause() { return !this.over; }
+
+  /** 供着色器预编译：后视镜用的镜头与画布 */
+  views() { const m = this.mirror; return m?.rt ? [[m.cam, m.rt]] : []; }
+
   exit() {
+    if (this.over && !this.finished) this.state.settle(this.run); // 演出没播完就从暂停页退出：到手的照常入账
     this.finished = true; this.audio.stopLoops?.(); this.game.timeScale = 1;
-    if (this.scene) { this.scene.remove(this.camera); for (const c of [...this.camera.children]) { this.camera.remove(c); c.geometry?.dispose(); c.material?.dispose(); } disposeTree(this.scene); }
+    if (this.scene) { this.scene.remove(this.camera); for (const c of [...this.camera.children]) { this.camera.remove(c); c.geometry?.dispose(); c.material?.dispose(); } this.scene.traverse((o) => o.shadow?.dispose()); disposeTree(this.scene); } // 灯光的阴影贴图不归 disposeTree 管
     this.mirror?.dispose(); this.mirror = null;
-    this.hud = this.road = this.props = this.dyn = this.bodies = this.fx = this.police = this.traffic = this.obs = this.heli = this.crowd = this.fin = this.backdrop = this.cam = this.oilDecals = null; this.heliDone = false; this.rams = 0; this.lastSlow = -9; this._ft = null; this.orbit = null; this.rained = false; this._mus = undefined; this.sir = 0;
+    this.hud = this.road = this.props = this.dyn = this.bodies = this.fx = this.police = this.traffic = this.obs = this.heli = this.crowd = this.fin = this.backdrop = this.cam = this.oilDecals = null; this._ft = null; this.orbit = null; this._mus = undefined;
   }
 }

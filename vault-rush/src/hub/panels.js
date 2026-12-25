@@ -181,7 +181,7 @@ export function bizPanel(hub) {
   const sync = () => { total.textContent = money(state.idleRate()) + '/秒'; seg.forEach((s, i) => s.classList.toggle('on', modes[i][0] === hub.bizMode)); rows.forEach((r) => r.sync()); };
   return {
     title: '生意', sub: '正当买卖，经得起查',
-    body: [h('div.biz-top', h('div', h('span', '日进斗金'), total), h('div.segs', seg)), h('p.fine', `关掉游戏后仍有 ${IDLE.offlineRate * 100}% 收入，最多攒 ${duration(IDLE.offlineCap)}。`), h('div.rows', rows)], sync,
+    body: [h('div.biz-top', h('div', h('span', '日进斗金'), total), h('div.segs', seg)), h('p.fine', `关掉游戏或切到后台时仍有 ${IDLE.offlineRate * 100}% 收入，最多攒 ${duration(IDLE.offlineCap)}。`), h('div.rows', rows)], sync,
   };
 }
 

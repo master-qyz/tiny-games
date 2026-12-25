@@ -2,10 +2,11 @@
 //
 // 目标对象字段：x,z,y(气泡高度),r(触发半径),pri(优先级)
 //   ready(t) → 0 不可用 | 1 可用 | 2 仅提示(灰)；同时填好 t.verb / t.sub / t.val / t.touch / t.mode
+//   t.busy：手里占着别的东西（灰色提示只在停下或按键时出现）
 //   near?(px,pz) 自定义距离；auto: 按住动作键走过去即可接上（连扫）
 //   down(t) / hold(t,dt,held) / up(t,held)；prog 0..1 显示进度环
 export class Interact {
-  constructor(S) { this.S = S; this.list = []; this.cur = null; this.active = null; this.held = 0; }
+  constructor(S) { this.S = S; this.list = []; this.cur = null; this.active = null; this.held = 0; this.got = false; }
   add(t) { t.pri ??= 0; t.r ??= 1.3; t.y ??= 1.8; t.mode ??= 'hold'; this.list.push(t); return t; }
   reset() { if (this.active) { this.active.up?.(this.active, 99); this.active = null; } this.cur = null; }
   dist(t, p) { return t.near ? t.near(p.x, p.z) : Math.hypot(t.x - p.x, t.z - p.z); }
@@ -16,7 +17,9 @@ export class Interact {
     // 正在按住的目标优先保持
     if (this.active) {
       const a = this.active;
-      if (!b.down) { this.active = null; a.up?.(a, this.held); this.held = 0; }
+      if (!b.down) { // 松手太早、什么都没拿到：提醒要按住
+        const early = a.mode === 'hold' && !this.got && (this.held < 0.3 || a.prog > 0); this.active = null; a.up?.(a, this.held); this.held = 0; if (early) S.hud?.nudgeHold();
+      }
       else if (this.dist(a, p) > a.r * 1.3 || a.ready(a) !== 1) { this.active = null; a.up?.(a, 99); }
       else { this.held += dt; this.cur = a; a.hold?.(a, dt, this.held); return; }
     }
@@ -34,7 +37,7 @@ export class Interact {
     if (!best) return;
     if (b.pressed || (b.down && best.auto && !best.dim)) {
       if (best.dim) { if (b.pressed) { S.audio.play('deny'); best.denied?.(best); S.hud?.nudge(); } return; }
-      this.active = best; this.held = 0; best.down?.(best);
+      this.active = best; this.held = 0; this.got = false; best.down?.(best); best.hold?.(best, 0, 0);
     }
   }
 }

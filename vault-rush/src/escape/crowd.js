@@ -11,10 +11,10 @@ export class Crowd {
   constructor(g) {
     this.g = g; this.on = g.R.edge === 'street';
     const N = (this.N = g.engine.quality === 'low' ? 26 : 46);
-    this.pool = new Pool(g.scene, pegPerson(), N, { cast: true, colors: true });
+    this.pool = new Pool(g.scene, pegPerson(), N, { cast: true, colors: true, cull: true });
     this.list = Array.from({ length: N }, (_, i) => ({ s: -99, x: 0, y: 0, t: i, side: 1, mode: 'idle', yaw: 0, sp: 1, tx: 0 }));
     const c = new THREE.Color();
-    for (const im of this.pool.meshes) for (let i = 0; i < N; i++) im.setColorAt(i, c.set(COL[i % COL.length]));
+    for (let i = 0; i < N; i++) c.set(COL[i % COL.length]).toArray(this.pool.cull.tint, i * 3);
     this.next = 24;
   }
   update(dt) {

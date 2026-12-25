@@ -10,6 +10,8 @@ export const POOLED = Object.keys(CAP);
 export const SMALL = new Set(['cash', 'bond', 'watch', 'ledger', 'diamond', 'jewel']);
 const RAD = { coin: 0.3, gold: 0.18, cash: 0.14 };
 const GRAV = 16;
+/** 绘制次序：排在玩家剪影(1)之后、本体(2)之前，拿在身前的货才不会被剪影糊成一块 */
+export const FRONT = 1.5;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 
 export class Items {
@@ -19,7 +21,7 @@ export class Items {
     this.pools = {};
     this.fly = []; this.loose = []; this._id = 1;
   }
-  pool(type) { return (this.pools[type] ||= new InstPool(lootMesh(type, { bankId: this.S.run.bankId }), CAP[type], this.root)); }
+  pool(type) { return (this.pools[type] ||= new InstPool(lootMesh(type, { bankId: this.S.run.bankId }), CAP[type], this.root, { order: FRONT, cull: true })); }
 
   // ---------- 句柄：统一实例 / 网格 ----------
   make(type, opt = {}) {

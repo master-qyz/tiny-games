@@ -1,7 +1,7 @@
 // 标题画面的文字层：海报边框、标题字、主按钮、操作简介。
 import { h, money } from '../core/util.js';
 import { BANKS } from '../data/config.js';
-import { KEYCAP } from '../core/input.js';
+import { KEYCAP, MOUSECAP } from '../core/input.js';
 import { logo } from '../ui/logo.js';
 import { icon } from '../ui/icons.js';
 import { stripes } from '../ui/widgets.js';
@@ -13,7 +13,7 @@ export class TitleUI {
     const cap = (t) => h('kbd.cap', t);
     const keys = touch
       ? [['摇杆', '移动'], ['红键', '搬、撬、砸'], ['青键', '抛出去']]
-      : [[KEYCAP.move, '移动'], [KEYCAP.action, '搬 · 撬 · 砸'], [KEYCAP.throw, '抛出去'], ...(saved ? [] : [[KEYCAP.run, '快跑']])];
+      : [[KEYCAP.move, '移动'], [`${KEYCAP.action} ${MOUSECAP.action}`, '搬 · 撬 · 砸'], [`${KEYCAP.throw} ${MOUSECAP.throw}`, '抛出去'], ...(saved ? [] : [[KEYCAP.run, '快跑']])];
     const start = h('button.btn.t-start', { type: 'button', onclick: () => { if (this.busy) return; this.busy = true; audio.play('board'); this.el.classList.add('out'); onStart(saved).catch?.(() => { this.busy = false; this.el.classList.remove('out'); }); } },
       h('span', saved ? '继续行动' : '开始行动'), icon('arrow'));
     this.copy = h('div.t-copy',
@@ -26,7 +26,7 @@ export class TitleUI {
     this.el = h('div.title',
       h('div.t-shade'), h('div.t-frame'),
       this.copy,
-      h('div.t-low', this.cta, h('div.t-keys', keys.map(([k, t]) => h('span', cap(k), t)))),
+      h('div.t-low', this.cta, h('div.t-keys', keys.map(([k, t]) => h('span', k.split(' ').map(cap), t)))),
       h('p.t-credits', '领衔主演 你　联合主演 跑腿小弟 大力士 开锁匠', h('span.xt', ' 黑客　特别出演 一辆送过牛奶的面包车')));
     ctx.ui.screen.replaceChildren(this.el);
     this.start = start;

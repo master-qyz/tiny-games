@@ -1,5 +1,5 @@
 // 收益估算与下一步建议。纯逻辑，不依赖 DOM / three，经济测试也用它。
-import { BANKS, SEC, LOOT, BOX_DROPS, UPGRADES, CREW, TALENTS } from '../data/config.js';
+import { BANKS, SEC, LOOT, BOX_DROPS, UPGRADES, CREW, TALENTS, runnerCap } from '../data/config.js';
 import { clamp } from '../core/util.js';
 import { MAPS } from '../heist/maps.js';
 
@@ -10,8 +10,11 @@ const STOCK = MAPS.map((m) => {
   return { cash: n('C') * f.C + n('c') * f.c, gold: n('G') * f.G, coin: n('B') * f.B + n('b'), box: n('D') * 6, jewel: n('J'), painting: n('A'), pallet: n('P'), statue: n('S') };
 });
 const SKILL = 0.7;                                   // 普通玩家相对理论搬运节奏的效率
-/** 实战折扣：越往后绕路、躲激光、甩巡逻越花时间。取自 tools/bot-heist.mjs 十轮闭环试玩里「实得 / 理论」的中位数 */
-const FIELD = [0.75, 0.9, 0.6, 0.7, 0.5, 0.5];
+/** 实战系数：越往后绕路、躲激光、甩巡逻越花时间。按机器人闭环试玩的「实得 / 理论」中位数再打八折（真人没那么快，悬赏和擦车奖金也不该算进来） */
+const FIELD = [1.15, 1.05, 0.65, 0.8, 0.55, 0.45];
+
+/** 各家撤离路线大致需要的防弹钢板等级，低于它翻车概率明显上升 */
+const ARMOR = [0, 2, 3, 5, 7, 8];
 
 /** 按当前装备估算一次行动的收益。返回 {mid, lo, hi, gross, kg} */
 export function estimateHaul(state, bankId, sec = state.bank(bankId).sec, intelOn = true) {
@@ -29,13 +32,13 @@ export function estimateHaul(state, bankId, sec = state.bank(bankId).sec, intelO
   const add = (type, n, value, kg, secs, par = false) => trips.push({ type, n, value, kg, secs, rate: value / secs, par });
   if (has('cash')) { const n = st.bagCap; add('cash', n, n * V('cash'), n, d / v + d / (v * slow(n * 0.5)) + n / (st.grabRate * (1 + 0.35 * st.comboRate)) + 1.6); }
   if (has('gold')) { const n = st.stackMax; add('gold', n, n * V('gold'), n * 10, d / v + d / (v * slow(n * 10) * 0.9) + n / st.stackRate + 1.6 + n * 0.25 * st.sway); }
-  if (has('coin')) { const n = st.sackMax; add('coin', n, n * V('coin') * (1 + st.hoopBonus * 0.5), n * 14, d / v + Math.max(1, d - st.throwRange) / (v * 0.62) + 2.2); }
+  if (has('coin')) { const n = st.sackMax; add('coin', n, n * V('coin') * (1 + st.hoopBonus * 0.5), n * LOOT.coin.weight, d / v + Math.max(1, d - st.throwRange) / (v * 0.62) + 2.2); }
   if (has('box')) { const n = 4; add('box', n, n * boxAvg, n, 2 * d / v + n * (st.lockPins * 1.6 / Math.sqrt(st.lockZone) + 2.4)); }
   if (has('jewel')) { const n = Math.min(4, Math.floor(st.bagCap / 2)); add('jewel', n, n * V('jewel'), n * 2, 2 * d / v + n * (st.cutTime + 2.2)); }
   if (has('painting')) add('painting', 1, V('painting') * (1 - 0.18 * st.fragile), 8, d / v + d / (v * 0.68) + 7);
   if (has('pallet') && st.hasJack) add('pallet', 1, V('pallet'), 90, d / v + d / (2.3 * st.jackSpeed) + 3);
   if (has('statue') && st.hasWinch) add('statue', 1, V('statue'), 260, d / (1.15 * st.winchSpeed) + 14, true);
-  if (st.crew.runner && has('cash')) { const l = st.crew.runner, n = 4 + l * 2; add('cash', n, n * V('cash'), n, (2 * d / 3.4 + 4) / (1 + (l >= 4) + (l >= 8)), true); }
+  if (st.crew.runner && has('cash')) { const l = st.crew.runner, n = runnerCap(l); add('cash', n, n * V('cash'), n, (2 * d / 3.4 + 4) / (1 + (l >= 4) + (l >= 8)), true); }
   if (st.crew.muscle && has('gold')) { const l = st.crew.muscle, n = 1 + Math.floor(l / 2); add('gold', n, n * V('gold'), n * 10, (2 * d / 2.7 + 4) / (1 + (l >= 6)), true); }
   if (st.crew.smith && has('box')) add('box', 1, boxAvg, 1, 9 * 0.86 ** st.crew.smith + 8, true);
   trips.sort((a, b) => b.rate - a.rate);
@@ -78,6 +81,8 @@ function gainOf(state, cat, id, bankId, base) {
   // 估算模型照顾不到的价值：容错、节奏、保命
   const soft = { jammer: 0.02, flash: 0.015, vest: 0.012, armor: 0.012, tires: 0.008, nitro: 0.012, oil: 0.01, shoes: 0.01, harness: 0.012, engine: 0.01, drill: 0.012, hacker: 0.01, driver: 0.01 }[id] || 0;
   g += soft * base;
+  // 车身太薄会整车报废，估算模型看不到：低于这家的常见车况时优先补
+  if (id === 'armor') g += 0.06 * Math.max(0, ARMOR[bankId] - (old || 0)) * base;
   return g;
 }
 

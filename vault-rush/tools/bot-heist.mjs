@@ -65,15 +65,15 @@ export function install() {
       if (this.nov && this.plan === undefined) this.plan = this.o.only ? [] : ['cash', 'gold', 'coin']; // 新手照着教学顺序各来一趟
       const front = (o, d = 0.75) => [o.x + Math.sin(o.yaw || 0) * d, o.z + Math.cos(o.yaw || 0) * d];
       for (const s of L.shelves) if (s.n > 0) {
-        const [x, z] = s.all ? side(s, 0.98) : front(s); if (s.type === 'cash' && room > 0 && S.van.accepts('cash')) { const n = Math.min(room, s.n); add('cash', s, x, z, n * L.val('cash'), n / st.grabRate, P.bag.length ? 0.5 : 1); }
-        if (s.type === 'gold' && S.van.accepts('gold')) { const n = Math.min(st.stackMax, s.n); add('gold', s, x, z, n * L.val('gold'), n / st.stackRate); }
+        const [x, z] = s.all ? side(s, 0.98) : front(s); if (s.type === 'cash' && room > 0 && S.van.accepts('cash', 1, Math.min(room, s.n))) { const n = Math.min(room, s.n); add('cash', s, x, z, n * L.val('cash'), n / st.grabRate, P.bag.length ? 0.5 : 1); }
+        if (s.type === 'gold' && S.van.accepts('gold', 1, Math.min(st.stackMax, s.n))) { const n = Math.min(st.stackMax, s.n); add('gold', s, x, z, n * L.val('gold'), n / st.stackRate); }
       }
       for (const l of S.items.loose) if (l.rest) { if (l.type === 'coin' && S.van.accepts('coin')) add('coin', l, l.x, l.z, L.val('coin'), 0.8); if (l.type === 'gold' && S.van.accepts('gold')) add('gold', l, l.x, l.z, L.val('gold'), 0.6); if (l.type === 'painting' || l.type === 'trophy') add(l.type, l, l.x, l.z, L.val(l.type, l.item.q), 1); }
-      if (room > 0 || true) for (const b of L.boxes) if (!b.done && !b.claim && room > 0) { const [x, z] = front(b, 0.6); add('box', b, x, z, L.val('watch') * 1.15, 1.6 + st.lockPins * 1.1, 0.35); }
+      if (this.nov || !S.alarm) for (const b of L.boxes) if (!b.done && !b.claim && room > 0) { const [x, z] = front(b, 0.6); add('box', b, x, z, L.val('watch') * 1.15, 1.6 + st.lockPins * 1.1, 0.35); }
       if (room > 1) for (const c of L.cases) if (!c.done) add('jewel', c, ...side(c, 0.98), L.val('jewel'), st.cutTime, 0.45);
       for (const a of L.arts) if (!a.taken) { const [x, z] = front(a, 0.2); add('painting', a, x, z, L.val('painting'), 1, 1.3); }
       const T = L.trophy; if (T && !T.taken) add('trophy', T, ...side(T, 0.95), L.val('trophy') * 1.4, 6, 1.4);
-      if (st.hasJack) for (const p of L.pallets) if (!p.loaded && S.van.accepts('pallet')) { const a = Math.atan2(S.grid.van.x - p.x, S.grid.van.rear - p.z); add('pallet', p, ...side(p, 1.35), L.val('pallet'), 4, 1.5); }
+      if (st.hasJack && (this.nov || !S.alarm)) for (const p of L.pallets) if (!p.loaded && S.van.accepts('pallet')) { const a = Math.atan2(S.grid.van.x - p.x, S.grid.van.rear - p.z); add('pallet', p, ...side(p, 1.35), L.val('pallet'), 4, 1.5); }
       if (st.hasWinch && !S.heavy.drag) for (const s of L.statues) if (s.state === 'idle' && S.van.accepts('statue')) add('statue', s, ...side(s, 1.35), L.val('statue'), 18, 1.6);
       for (const g of L.gates) if (g.state === 'shut') add('gate', g, g.x, g.z - 1.2, L.val('pallet') * 2.2, 0.5, 0.2);
       if (this.plan?.length) { this.plan.shift(); if (!best) return this.choose(); }
@@ -89,9 +89,19 @@ export function install() {
       }
       const sp = Math.hypot(p.x - this.lx, p.z - this.lz) / dt; this.lx = p.x; this.lz = p.z; if (this.wanted && sp < 0.35) { this.stuck += dt; this.maxStuck = Math.max(this.maxStuck, this.stuck); if (this.stuck > 0.9) { this.dodge = 0.5; this.side = this.r() < 0.5 ? 1 : -1; this.stuck = 0.3; this.bad = (this.bad || 0) + 1; if (this.bad > 6 && this.job) { this.avoid.set(this.job.o, S.t + 15); this.job = null; this.bad = 0; } } } else { this.stuck = 0; if (sp > 1.5) this.bad = 0; }
       this._think(b, dt); this.hazard(b); this.wanted = !this.holding && Math.hypot(b.move.x, b.move.y) > 0.3;
+      if (!this.nov && this.o.dodge !== false && H?.kind !== 'pallet') this.evade(b);
       if (H?.kind === 'stack' && H.danger > 0.55 && !this.nov) { b.move.x += H.tx * 0.9; b.move.y -= H.tz * 0.9; } // 接住金塔
       if (S.haz.flashes > 0 && S.guards.near(p.x, p.z, 3) && !this.nov) b.tool = (S.t * 4) % 1 < 0.5;
       return b;
+    }
+    /** 熟手躲扑抓：看到近身保安起手就横向冲开；空手时被贴近也先拉开距离再干活 */
+    evade(b) {
+      const S = this.S, P = S.player, p = P.pos; let g = null, bd = 9;
+      for (const q of S.guards.list) { if (q.stun > 0 || q.state === 'recover' || q.state === 'patrol' || q.state === 'enter') continue; const d = Math.hypot(q.x - p.x, q.z - p.z), r = q.state === 'windup' || q.state === 'lunge' ? 2.9 : P.held ? 0 : 1.9; if (d < r && d < bd) { bd = d; g = q; } }
+      if (!g || (this.evT = (this.evT || 0) + 1 / 30) > 2.4) { if (!g) this.evT = Math.max(0, (this.evT || 0) - 1 / 20); if (g && this.evT > 4) this.evT = 0; return; } // 躲太久就硬干
+      const ax = (p.x - g.x) / bd, az = (p.z - g.z) / bd, m = Math.hypot(b.move.x, b.move.y); let sx = -az, sz = ax; if (m > 0.1 && sx * b.move.x - sz * b.move.y < 0) { sx = -sx; sz = -sz; }
+      const ok = (x, z) => S.grid.los(p.x, p.z, p.x + x * 1.6, p.z + z * 1.6, 0.4);
+      for (const k of [0.9, 0.3, 2.2]) for (const s of [1, -1]) { const x = ax + sx * k * s, z = az + sz * k * s, l = Math.hypot(x, z); if (ok(x / l, z / l)) { b.move.x = x / l; b.move.y = -z / l; b.run = true; b.action = false; return; } }
     }
     dock(b, o = {}) { const v = this.S.grid.van; return this.goto(b, v.x + (o.dx || 0), v.rear + 1.35, o); }
     _think(b, dt) {
@@ -110,7 +120,7 @@ export function install() {
       this._work(b, this.job, dt);
     }
     vd(p) { const S = this.S; if (!this.vf || this.vt < S.t - 3) { this.vt = S.t; this.vf = S.grid.distField(S.grid.van.x, S.grid.van.rear + 1.4); } const d = S.grid.dist(this.vf, p.x, p.z); return isFinite(d) ? d : 10; }
-    done(j) { const o = j.o, k = j.kind, P = this.S.player; if ((this.avoid.get(o) || 0) > this.S.t) return true; if (k === 'cash') return !o.n || P.bagSlots >= P.bagCap; if (k === 'gold') return o.slots ? !o.n : o.gone; if (k === 'coin') return o.gone; if (k === 'box') return o.done || o.claim; if (k === 'jewel') return o.done; if (k === 'painting' || k === 'trophy') return o.taken || o.gone; if (k === 'pallet') return o.loaded; if (k === 'statue') return o.state !== 'idle'; if (k === 'gate') return o.state !== 'shut'; return true; }
+    done(j) { const o = j.o, k = j.kind, P = this.S.player; if ((this.avoid.get(o) || 0) > this.S.t) return true; if (k === 'cash') return !o.n || P.bagSlots >= P.bagCap; if (k === 'gold') return o.slots ? !o.n : o.gone; if (k === 'coin') return o.gone; if (k === 'box') return o.done || o.claim || (!this.nov && this.S.alarm && !this.S.crack.lock); if (k === 'jewel') return o.done; if (k === 'painting' || k === 'trophy') return o.taken || o.gone; if (k === 'pallet') return o.loaded; if (k === 'statue') return o.state !== 'idle'; if (k === 'gate') return o.state !== 'shut'; return true; }
     _work(b, j, dt) {
       const S = this.S, P = S.player, p = P.pos, cur = S.interact.cur, o = j.o; this.jt += dt; if (this.jt > 26) { this.avoid.set(o, S.t + 20); this.fail[j.kind] = (this.fail[j.kind] || 0) + 1; this.job = null; return; }
       if (j.kind === 'statue') { const a = S.heavy.anchor; if (cur?.kind === 'hook') { this.tap(b); return; } this.goto(b, a.x + 0.7, a.z + 0.7, { run: true, near: 0.3 }); return; }
