@@ -4,6 +4,8 @@ import { Input } from './core/input.js';
 import { UI } from './core/ui.js';
 import { State } from './game/state.js';
 import { fontCssIn } from './core/fonts.js';
+import { createScreen } from './core/screen.js';
+import { syncFull, toggleFull } from './ui/fullscreen.js';
 
 const Q = new URLSearchParams(location.search);
 const debug = Q.has('debug');
@@ -46,7 +48,9 @@ class Game {
     } catch (e) { console.warn('audio 不可用', e); this.audio = new Proxy({}, { get: () => () => {} }); }
     const unlock = () => this.audio.unlock();
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, unlock, { passive: true });
-    this.ctx = { game: this, engine: this.engine, input: this.input, ui: this.ui, audio: this.audio, state: this.state, debug };
+    this.screen = createScreen({ stage: root, onchange: (s) => syncFull(s.on), onleave: () => this.pause(true) }); // 按 Esc 或下滑手势退出全屏：顺便暂停
+    addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('textarea,input:not([type=range])')) { e.preventDefault(); toggleFull(this.ctx); } });
+    this.ctx = { game: this, screen: this.screen, engine: this.engine, input: this.input, ui: this.ui, audio: this.audio, state: this.state, debug };
     this.scenes = {};
     this.timeScale = 1;
     this.paused = false;

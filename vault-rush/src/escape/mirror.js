@@ -1,6 +1,7 @@
 // 后视镜：把身后的警车、人群、飘钞渲染进一块贴在镜头上的小屏。
 // 用网格的 onBeforeRender 触发离屏渲染（同 three 的 Reflector），场景逻辑不直接碰 renderer。
 // 取景会跟着追兵走：远处用窄视角把警车拉近，贴上来时压低、放宽，让车头灯和警灯塞满镜面。
+import { boxOf } from '../core/screen.js';
 import * as THREE from 'three';
 import { clamp, damp, lerp, smooth } from '../core/util.js';
 
@@ -47,7 +48,7 @@ export class Mirror {
     this._place(); this._aim(dt);
   }
   _measure() {
-    const e = this.g.engine, a = this.frame.getBoundingClientRect(), b = e.canvas.getBoundingClientRect(); if (!a.width) return false;
+    const e = this.g.engine, a = boxOf(this.frame), b = boxOf(e.canvas); if (!a.width) return false;
     const R = (this.rect = { x: a.left - b.left + 3, y: a.top - b.top + 3, w: a.width - 6, h: a.height - 6 });
     this.cam.aspect = R.w / R.h;
     const pr = Math.min(e.renderer.getPixelRatio(), this.q === 'high' ? 2 : 1.5), w = Math.min(640, Math.round(R.w * pr)); this.rt.setSize(w, Math.round((w * R.h) / R.w)); this.at = -1e9;

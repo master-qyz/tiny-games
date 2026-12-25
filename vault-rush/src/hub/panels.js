@@ -1,5 +1,5 @@
 // 基地八个标签页的内容。每个函数返回 { title, sub, body, foot?, sync() }，由 base.js 装进面板。
-import { h, money, fmt, pct, clamp } from '../core/util.js';
+import { fill, h, money, fmt, pct, clamp } from '../core/util.js';
 import {
   BANKS, SEC, LOOT, UPGRADES, CREW, TALENTS, BRANCHES, BIZ, IDLE, PERKS, PRESTIGE, ACHIEVEMENTS, METHODS, METHOD_ORDER, MASTERY,
 } from '../data/config.js';
@@ -53,7 +53,7 @@ function openBank(hub, id, detail, foot, again) {
   const plus = h('button.step' + (rec.sec < rec.maxSec ? '.hot' : ''), { type: 'button', 'aria-label': '提高安保等级', onclick: () => setSec(1) }, icon('plus'));
   if (rec.sec <= 0) minus.classList.add('off'); if (rec.sec >= rec.maxSec) plus.classList.add('off');
   const missing = b.loot.filter((t) => (t === 'pallet' && !st.hasJack) || (t === 'statue' && !st.hasWinch));
-  detail.replaceChildren(
+  fill(detail,
     h('div.hero', { style: { backgroundImage: `url(${bankImage(id, false, 640, 250)})` } },
       h('div.hero-t', h('h2', b.name), h('p', rec.wins ? `最佳战绩 ${money(rec.best)}` : b.sub)),
       h('div.hero-best', h('span', '预计收益'), h('b.num', `${money(round2(est.lo))} – ${money(round2(est.hi)).slice(1)}`)), rec.wins ? null : h('b.hero-new', '首次行动')),
@@ -78,7 +78,7 @@ function lockedBank(hub, id, detail, foot) {
   const { state } = hub, b = BANKS[id], prev = BANKS[id - 1], reach = state.bank(id - 1).unlocked;
   const pb = bar('.fat'), need = h('span.need');
   const news = b.loot.filter((t) => !BANKS.slice(0, id).some((x) => x.loot.includes(t)));
-  detail.replaceChildren(
+  fill(detail,
     h('div.hero.locked', { style: { backgroundImage: `url(${bankImage(id, true, 640, 250)})` } }, h('div.hero-t', h('h2', reach ? b.name : '？？？'), h('p', reach ? b.sub : `先攻下「${prev.name}」再说`)), h('div.hero-lock', icon('lock'))),
     h('div.price', h('div.price-t', h('span', '买通内线，拿到图纸'), h('b.num', money(b.unlock))), pb, need),
     reach ? [

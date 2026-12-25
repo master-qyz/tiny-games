@@ -1,4 +1,5 @@
 // 金库 HUD：倒计时牌、通缉/挣脱/悬赏、车厢载重、手持状态、提示气泡、开锁转盘、边缘指针
+import { boxOf } from '../core/screen.js';
 import './heist.css';
 import * as THREE from 'three';
 import { h, clamp, mmss, money, damp } from '../core/util.js';
@@ -139,11 +140,11 @@ export class Hud {
     const S = this.S, E = this.e, P = S.player, b = this.body, H = P.held, top = H?.kind === 'stack' ? Math.max(1.8, 1.3 + H.bars.length * 0.13) : 1.8;
     S.engine.project(_v.set(P.pos.x, 0, P.pos.z), S.camera, _p); const x = _p.x, y1 = _p.y; S.engine.project(_v.setY(top), S.camera, _p); const y0 = _p.y, w = 0.45 * (y1 - y0) * (1.8 / top); b[0] = x - w; b[1] = y0 - 2; b[2] = x + w; b[3] = y1 + 6;
     if ((this._mt -= dt) > 0) return; this._mt = 0.2; const L = (this.rects = []);
-    const add = (el, m = 4, k = 1) => { if (el.hidden) return; const r = el.getBoundingClientRect(); if (r.width) L.push([r.left - m, r.top - m, r.right + m, r.bottom + m, k]); };
+    const add = (el, m = 4, k = 1) => { if (el.hidden) return; const r = boxOf(el); if (r.width) L.push([r.left - m, r.top - m, r.right + m, r.bottom + m, k]); };
     for (const el of [E.clock, E.greed, E.left, E.job, E.right, E.pause, E.tut, E.card, E.stat, ...S.ui.toasts.children]) add(el);
     if (S.input.touch) for (const n in S.input.tb) if (!S.input.tb[n].classList.contains('off')) add(S.input.tb[n], 2, 3);
     if (S.input.touch && S.input.base) add(S.input.base, 10, 1.5);
-    const n = S.ui.bannerEl; this.ban = 0; if (!n.hidden) { for (const c of n.children) add(c); this.ban = n.getBoundingClientRect().bottom; }
+    const n = S.ui.bannerEl; this.ban = 0; if (!n.hidden) { for (const c of n.children) add(c); this.ban = boxOf(n).bottom; }
   }
   // ---------- 开锁 ----------
   _buildLock() {

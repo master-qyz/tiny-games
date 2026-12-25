@@ -6,6 +6,7 @@ import { logo } from '../ui/logo.js';
 import { icon } from '../ui/icons.js';
 import { stripes } from '../ui/widgets.js';
 import { openSettings } from './settings.js';
+import { fullButton } from '../ui/fullscreen.js';
 
 export class TitleUI {
   constructor(ctx, { onStart }) {
@@ -25,7 +26,7 @@ export class TitleUI {
       saved ? h('div.t-save', h('b.num', money(d.cash)), h('span', `Lv.${d.level} · ${BANKS[state.topBank()].name}`)) : null);
     this.el = h('div.title',
       h('div.t-shade'), h('div.t-frame'),
-      this.copy,
+      this.copy, fullButton(ctx, '.t-fs'),
       h('div.t-low', this.cta, h('div.t-keys', keys.map(([k, t]) => h('span', k.split(' ').map(cap), t)))),
       h('p.t-credits', '领衔主演 你　联合主演 跑腿小弟 大力士 开锁匠', h('span.xt', ' 黑客　特别出演 一辆送过牛奶的面包车')));
     ctx.ui.screen.replaceChildren(this.el);

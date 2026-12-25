@@ -1,5 +1,6 @@
 // 统一输入：键盘 / 鼠标 / 触屏摇杆 + 按钮
 import { h, clamp } from './util.js';
+import { pointOf, boxOf } from './screen.js';
 
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
@@ -45,7 +46,7 @@ export class Input {
       const n = KEYS[e.code]; if (n) { this.keys.delete(e.code); this._set(n, false, 'k' + e.code); }
     });
     addEventListener('blur', () => { this.keys.clear(); this.releaseAll(); });
-    this._mouse(game); this._taps(game); this._buildTouch(root);
+    this._mouse(game); this._buildTouch(root);
   }
   /** 此刻操作是否归游戏所有 */
   get live() { return !!this.layout && !this.blocked(); }
@@ -73,18 +74,6 @@ export class Input {
     for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) addEventListener(ev, sync);
     game.addEventListener('contextmenu', (e) => { if (!e.target.closest?.('input,textarea')) e.preventDefault(); });
   }
-  // ---------- 多指点按：左手按着摇杆时浏览器不给第二根手指合成 click，这里补上 ----------
-  _taps(game) {
-    const down = new Map(); // pointerId → 按下时的按钮（没有则为 null）
-    game.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; if (e.isPrimary) down.clear(); down.set(e.pointerId, e.target.closest?.('button:not(.t-btn)')); }, true);
-    addEventListener('pointercancel', (e) => down.delete(e.pointerId));
-    addEventListener('pointerup', (e) => {
-      const b = down.get(e.pointerId); down.delete(e.pointerId);
-      if (!b || (e.isPrimary && !down.size) || !b.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
-      b._tap = performance.now(); b.click();
-    });
-    addEventListener('click', (e) => { const b = e.isTrusted && e.target.closest?.('button'); if (b && performance.now() - (b._tap || -1e9) < 600) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); // 个别浏览器随后又补发的点击
-  }
   btn(n) { return this.b[n]; }
 
   /** 每帧开头由 main 调用一次 */
@@ -111,9 +100,9 @@ export class Input {
   // ---------- 触屏 ----------
   _buildTouch(root) {
     this.el = h('div.touch', { hidden: true },
-      (this.zone = h('div.t-zone', (this.base = h('div.t-base', (this.knob = h('div.t-knob')))))),
+      (this.zone = h('div.t-zone', { 'data-raw': '' }, (this.base = h('div.t-base', (this.knob = h('div.t-knob')))))),
       (this.btns = h('div.t-btns',
-        (this.tb = { tool: h('button.t-btn.t-tool'), throw: h('button.t-btn.t-throw'), action: h('button.t-btn.t-action') }).tool, this.tb.throw, this.tb.action)));
+        (this.tb = { tool: h('button.t-btn.t-tool', { 'data-raw': '' }), throw: h('button.t-btn.t-throw', { 'data-raw': '' }), action: h('button.t-btn.t-action', { 'data-raw': '' }) }).tool, this.tb.throw, this.tb.action)));
     root.append(this.el);
     for (const n in this.tb) {
       const el = this.tb[n];
@@ -127,14 +116,14 @@ export class Input {
       if (e.pointerType === 'mouse') return;
       if (e.isPrimary && st.id !== null) this._drop(); // 上一根手指的抬起事件丢了
       if (st.id !== null || e.target.closest?.('button,input,textarea,.modal-wrap,.no-game')) return;
-      const g = this.game.getBoundingClientRect(), x = e.clientX - g.left, y = e.clientY - g.top;
+      const g = boxOf(this.game), { x, y } = pointOf(e);
       if (x > g.width * ZONE.w || y < g.height * ZONE.top) return;
       if (e.target === this.zone) try { this.zone.setPointerCapture(e.pointerId); } catch { /* 指针已失效 */ }
-      Object.assign(st, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, box: g });
+      Object.assign(st, { id: e.pointerId, ox: x, oy: y, x, y, box: g });
       Object.assign(this.base.style, { left: x + 'px', top: y - g.height * ZONE.top + 'px', bottom: 'auto' });
       this.base.classList.add('on'); if (this.live) this._aim();
     });
-    addEventListener('pointermove', (e) => { if (e.pointerId !== st.id) return; st.x = e.clientX; st.y = e.clientY; if (this.live) this._aim(); });
+    addEventListener('pointermove', (e) => { if (e.pointerId !== st.id) return; Object.assign(st, pointOf(e)); if (this.live) this._aim(); });
     for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (e.pointerId === st.id) this._drop(); });
   }
   /** 由手指位置算出方向与是否奔跑 */

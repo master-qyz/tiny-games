@@ -5,6 +5,7 @@ import { KEYCAP, MOUSECAP } from '../core/input.js';
 import { METHODS, METHOD_ORDER } from '../data/config.js';
 import { icon } from '../ui/icons.js';
 import { slider, segment } from '../ui/widgets.js';
+import { fullButton } from '../ui/fullscreen.js';
 
 const cap = (t) => h('kbd.cap', t);
 /** 操作说明表。scene: 'heist' | 'escape' */
@@ -24,7 +25,7 @@ const howto = () => h('ul.how', METHOD_ORDER.map((m) => h('li', icon(m), h('span
 /** 音量 / 画质 / 震动 */
 function settingRows(ctx) {
   const { state, audio, engine } = ctx, set = state.d.settings;
-  let ping = 0;
+  let ping = 0; const full = fullButton(ctx, '.set-full', true);
   const vol = (k) => (v, done) => {
     set[k] = v; audio.setVolumes?.(set);
     const now = performance.now();
@@ -35,7 +36,8 @@ function settingRows(ctx) {
     slider('音乐', set.music, vol('music'), { ic: 'music' }),
     slider('音效', set.sfx, vol('sfx'), { ic: 'sound' }),
     slider('镜头震动', set.shake, (v, done) => { set.shake = v; engine.shakeScale = v; if (done) { engine.shake(0.6); state.save(); } }, { ic: 'siren', max: 1.5, step: 0.1 }),
-    segment('画质', [['auto', '自动'], ['low', '低'], ['mid', '中'], ['high', '高']], set.quality, (v) => { set.quality = v; engine.setQuality(v); audio.play('click'); state.save(); }, 'apprais'));
+    segment('画质', [['auto', '自动'], ['low', '低'], ['mid', '中'], ['high', '高']], set.quality, (v) => { set.quality = v; engine.setQuality(v); audio.play('click'); state.save(); }, 'apprais'),
+    full && h('div.set-row', h('span.set-name', icon('full'), '全屏'), full));
 }
 
 /** 复制文本：沙箱里剪贴板可能被禁，退回选中 + execCommand */

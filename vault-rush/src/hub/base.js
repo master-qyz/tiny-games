@@ -1,4 +1,6 @@
 // 基地界面外壳：顶部栏、标签栏、面板、购买流程、新手引导。3D 部分通过 scene3d 回调。
+import { boxOf } from '../core/screen.js';
+import { fullButton } from '../ui/fullscreen.js';
 import { h, money, fmt, clamp } from '../core/util.js';
 import { BANKS, UPGRADES, CREW, xpNeed } from '../data/config.js';
 import { icon } from '../ui/icons.js';
@@ -40,6 +42,7 @@ export class HubUI {
         h('div.tb-sp'),
         this.lg, this.pts,
         h('button.tb-lv', { type: 'button', 'aria-label': '等级', onclick: () => this.setTab('skill') }, h('span.tb-badge', h('small', 'Lv'), this.lvN), h('span.tb-xp', this.xpBar, this.xpT)),
+        fullButton(this.ctx, '.tb-gear.tb-fs'),
         h('button.tb-gear', { type: 'button', 'aria-label': '设置', onclick: () => openSettings(this.ctx) }, icon('gear'))),
       h('div.desk',
         h('nav.tabs', { role: 'tablist' }, TABS.map(([k, name]) => (this.tabBtns[k] = h('button.tab', { type: 'button', role: 'tab', 'data-tab': k, onclick: () => { if (this.tab !== k) this.sfx('tab'); this.setTab(k); } }, icon('tab_' + k), h('span', name), h('i.dot', { hidden: true }))))),
@@ -52,7 +55,7 @@ export class HubUI {
 
   /** 露出 3D 的屏幕区域（像素），相机据此构图 */
   freeRect(w, h2) {
-    const tb = this.el.querySelector('.topbar').getBoundingClientRect(), d = this.el.querySelector('.desk').getBoundingClientRect(), o = this.el.getBoundingClientRect();
+    const tb = boxOf(this.el.querySelector('.topbar')), d = boxOf(this.el.querySelector('.desk')), o = boxOf(this.el);
     const top = tb.bottom - o.top;
     if (d.width < w * 0.9) { const x = d.right - o.left; return { x, y: top, w: w - x, h: h2 - top }; }
     return { x: 0, y: top, w, h: d.top - o.top - top };
@@ -78,7 +81,7 @@ export class HubUI {
   }
   reveal(id) { const r = this.body.querySelector(`[data-item="${id}"]`); if (r) { this.center(r); kick(r, 'flash'); } }
   /** 把条目滚到面板中间（不用 scrollIntoView，它会连带滚动外层页面） */
-  center(el) { const a = el.getBoundingClientRect(), b = this.body.getBoundingClientRect(); this.body.scrollTop += a.top + a.height / 2 - (b.top + b.height / 2); }
+  center(el) { const a = boxOf(el), b = boxOf(this.body); this.body.scrollTop += a.top + a.height / 2 - (b.top + b.height / 2); }
   rebuild() { const k = this.tab; this.scrolls[k] = this.body.scrollTop; this.setTab(k); }
   selectBank(id) { if (id === this.bankId) return; this.bankId = id; this.sfx('tab'); this.body.scrollTop = 0; this.panel.sync(); this.scene3d.lookBank?.(id); }
 
@@ -107,7 +110,7 @@ export class HubUI {
     this.sfx(first && (cat === 'crew' || id === 'jack' || id === 'winch') ? 'unlock' : 'buy');
     if (navigator.vibrate) try { navigator.vibrate(12); } catch { /* 忽略 */ }
     kick(btn, 'paid');
-    const r = btn.getBoundingClientRect(), o = this.el.getBoundingClientRect();
+    const r = boxOf(btn), o = boxOf(this.el);
     const name = this.state.def(cat, id).name;
     this.ui.float(clamp(r.left + r.width / 2 - o.left, 70, o.width - 70), r.top - o.top, first && cat !== 'talent' ? `${name} 到手` : n > 1 ? `+${n}` : `Lv.${lv}`, 'gold', 0.95);
     if (this.state.wallet(cat) === 'cash') kick(this.cashEl.parentElement, 'spend');
@@ -184,8 +187,8 @@ export class HubUI {
   }
   placeCoach() {
     const t = this.coachTarget, c = this.coachEl; if (!t || c.hidden) return;
-    const r = t.getBoundingClientRect(), o = this.el.getBoundingClientRect(), cw = c.offsetWidth, ch = c.offsetHeight;
-    const vis = this.body.contains(t) ? this.body.getBoundingClientRect() : null;
+    const r = boxOf(t), o = boxOf(this.el), cw = c.offsetWidth, ch = c.offsetHeight;
+    const vis = this.body.contains(t) ? boxOf(this.body) : null;
     c.style.visibility = vis && (r.bottom < vis.top + 10 || r.top > vis.bottom - 10) ? 'hidden' : '';
     const rail = c.dataset.side === 'tab' && o.width >= o.height;
     if (rail) { c.dataset.arrow = 'left'; c.style.left = r.right - o.left + 12 + 'px'; c.style.top = r.top - o.top + r.height / 2 - ch / 2 + 'px'; return; }

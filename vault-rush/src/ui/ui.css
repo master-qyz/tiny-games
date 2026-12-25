@@ -25,6 +25,9 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 
 .segs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-radius: 10px; overflow: hidden; background: rgba(42, 29, 26, .12); }
 .seg { min-height: 44px; font-weight: 700; } .seg.on { background: var(--ink); color: var(--paper); } .seg:focus-visible { outline-offset: -4px; }
 
+.set-full { grid-column: 2 / -1; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 9px; border-radius: 10px; background: rgba(42, 29, 26, .12); font-weight: 700; } .set-full .ic { width: 20px; height: 20px; }
+.steps { margin: 0 0 12px; padding-left: 24px; display: grid; gap: 6px; font-weight: 700; } .link { user-select: text; -webkit-user-select: text; word-break: break-all; font-weight: 700; color: var(--red-d); }
+
 /* 暂停 / 设置 */
 .modal.pause { width: min(760px, 100%); } .modal.settings { width: min(540px, 100%); }
 .modal h3 { margin: 18px 0 8px; font: 400 20px/1.2 var(--display); color: var(--red-d); }
@@ -35,7 +38,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 
 .cap { display: inline-grid; place-items: center; min-width: 32px; height: 30px; padding: 0 9px; border-radius: 7px; background: var(--ink); color: var(--paper); font: 700 16px/1 var(--num); box-shadow: 0 3px 0 #000; }
 .how { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin: 0; padding: 0; list-style: none; }
 .how li { display: grid; grid-template-columns: 38px 1fr; gap: 10px; align-items: start; font-size: 14px; line-height: 1.45; } .how .ic { width: 38px; height: 38px; padding: 7px; border-radius: 9px; background: var(--teal); color: var(--cream); --i2: var(--gold); } .how b { display: block; font-size: 15px; }
-.save-box { width: 100%; height: 92px; padding: 10px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; resize: none; user-select: text; -webkit-user-select: text; touch-action: pan-y; }
+.save-box { width: 100%; height: 92px; padding: 10px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: 16px/1.35 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; resize: none; user-select: text; -webkit-user-select: text; touch-action: pan-y; }
 .row-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; } .row-btns .btn { flex: 1 1 120px; min-height: 46px; font-size: 18px; padding: 6px 12px; }
 .modal .note { font-size: 14px; color: var(--ink-2); } .modal .note.warn { padding: 9px 12px; border-radius: 10px; background: #ffe5a3; color: #5d3c0c; font-weight: 700; line-height: 1.45; }
 @media (max-width: 640px) { .pause-cols, .how { grid-template-columns: 1fr; } .modal { padding: 20px 16px; } .set-row { grid-template-columns: 100px 1fr 46px; gap: 8px; } }

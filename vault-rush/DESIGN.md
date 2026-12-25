@@ -33,6 +33,8 @@ input.setLayout('heist'|'escape'|null, {action,throw,tool}) / input.setLabel(nam
   桌面：左键 = action、右键 = throw。触屏：摇杆推满是走，拖出虚线外圈才是跑
   有弹窗、暂停、转场时按键不进游戏（input.blocked）；恢复时自动接回仍按着的方向键和手指
 ui.hud(场景 HUD 挂这里) ui.toast ui.float ui.floatAt ui.banner ui.modal ui.screen
+screen（core/screen.js，可独立拷走）：防页面放大 + 全屏。screen.toggle() / .can / .on / .app；量尺寸一律用 boxOf(el)、pointOf(e)，不要直接用 getBoundingClientRect / clientX（页面被放大时 #game 带反向变换）
+往现有元素里换内容用 fill(el, ...kids)，不要把数组或 null 交给原生 replaceChildren（会印成乱码）
 audio.setBusy(行动中？) 素材在 audio/worker.js 后台合成；Worker 不可用时退回主线程，行动中让路
 state.canPersist 能不能真的写入本地存档（沙箱 iframe 里常常不能，界面要如实说明）
 场景可选：views() 给着色器预编译用的额外镜头；canPause=false 时不许暂停（结局演出）
