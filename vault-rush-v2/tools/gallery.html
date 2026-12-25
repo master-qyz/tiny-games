@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>模型陈列室</title>
+<link rel="stylesheet" href="/src/style.css">
+<style>
+  #bar { position: absolute; left: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 6px; z-index: 5; }
+  #bar button { padding: 6px 12px; border-radius: 8px; background: var(--paper); font-size: 14px; } #bar button.on { background: var(--red); color: #fff; }
+  .tag { position: absolute; transform: translate(-50%, 0); font: 700 13px var(--body); color: var(--ink); background: rgba(255,248,230,.85); padding: 1px 6px; border-radius: 4px; pointer-events: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="game"><canvas id="gl"></canvas><div id="tags"></div><div id="bar"></div></div>
+<script type="module" src="./gallery.js"></script>
+</body>
+</html>

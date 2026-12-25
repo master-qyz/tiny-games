@@ -1,0 +1,64 @@
+// 追车镜头：沿着路的曲线跟随，速度越快越低越广；开场环绕、飞跃侧拍、终点环绕。
+// 切换机位时以"相对车的位置"做插值，车再快也不会拖镜。
+import * as THREE from 'three';
+import { clamp, damp, lerp, easeInOut } from '../core/util.js';
+
+const _p = new THREE.Vector3(), _t = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
+
+export class Cam {
+  constructor(g) {
+    this.g = g; this.c = g.camera; this.mode = 'intro'; this.t = 0; this.o = {};
+    this.x = g.van.x; this.y = 3.9; this.d = 9; this.fov = 58; this.roll = 0; this.h = 0; this.kick = 0;
+    this.look = new THREE.Vector3(); this.bp = new THREE.Vector3(); this.bl = new THREE.Vector3(); this.blend = 0; this.blendT = 1;
+  }
+  /** 切机位；secs 为过渡时间 */
+  set(mode, o = {}, secs = 0.45) {
+    const v = this.g.van; this.g.track.pos(v.s, v.x, v.h, _v);
+    this.bp.copy(this.c.position).sub(_v); this.bl.copy(this.look).sub(_v); this.blend = this.blendT = secs;
+    this.mode = mode; this.t = 0; this.o = o;
+    if (mode === 'chase') { this.x = v.x * 0.86; this.h = v.h; }
+  }
+  /** 短促的视野冲击（擦车、落地、氮气点火） */
+  punch(a) { this.kick = clamp(this.kick + a, -8, 9); }
+
+  _chase(dt, pk) {
+    const g = this.g, van = g.van, T = g.track, sp = clamp(van.v / (van.top0 * 1.35), 0, 1.15), boost = van.boosting ? 1 : 0;
+    this.d = damp(this.d, (8.1 + g.pressure * 1.5 + boost * 1.2 + (van.air ? 1.6 : 0)) * (1 + pk * 0.42), 2.6, dt);
+    this.x = damp(this.x, van.x * 0.86 + van.vx * 0.05, 7, dt);
+    this.h = damp(this.h, van.h, van.air ? 5 : 9, dt);
+    this.y = damp(this.y, (3.95 - sp * 0.6 + g.pressure * 0.45) * (1 + pk * 0.5), 3, dt);
+    T.pos(van.s - this.d, this.x, this.y + Math.max(0, this.h) * 0.8, _p);
+    T.pos(van.s + 13 + sp * 7, lerp(this.x, van.x, 0.6) * 0.9, 1.0 + pk * 2.7 + this.h * 0.75, _t); // 竖屏把地平线压低，让出上方给仪表
+    const gy = T.elev(van.s - this.d) + 1.2 + Math.max(0, g.ground(van.s - this.d, this.x)); if (_p.y < gy) _p.y = gy; // 别钻进坡里
+    this.roll = damp(this.roll, van.vx * -0.0042 - van.drift * 0.03 + T.at(van.s).k * -2.2, 5, dt);
+    this.fov = damp(this.fov, 59 + sp * 14 + boost * 9 + pk * 13, boost ? 7 : 4, dt);
+  }
+  update(dt, raw) {
+    const g = this.g, van = g.van, T = g.track, pk = g.engine.portrait - 1; // 竖屏 0~0.7
+    this.t += raw; this.kick = damp(this.kick, 0, 6, raw);
+    T.pos(van.s, van.x, van.h, _v);
+    if (this.mode === 'chase' || this.mode === 'intro') {
+      this._chase(dt, pk);
+      if (this.mode === 'intro') { // 从车头侧前方低机位，贴着右侧绕到车尾
+        const k = clamp(this.t / g.introT, 0, 1), e = easeInOut(k), a = lerp(0.42, Math.PI, e), r = lerp(7.4, this.d, e) * (1 + pk * 0.35 * (1 - e));
+        T.pos(van.s + Math.cos(a) * r, lerp(van.x, this.x, e) + Math.sin(a) * r, lerp(1.05, this.y, e), _p);
+        T.pos(van.s, van.x, 1.15, _w); _t.lerpVectors(_w, _t, clamp((k - 0.45) / 0.55, 0, 1) ** 1.5);
+        if (k >= 1) this.mode = 'chase';
+      }
+    } else if (this.mode === 'side') { // 飞跃慢镜：侧前方跟拍
+      const o = this.o, sd = o.side || 1;
+      T.pos(van.s + (o.ds ?? 5) - this.t * 3, van.x + sd * (o.dx ?? 9) * (1 + pk * 0.55), (o.y ?? 2) + van.h, _p); T.pos(van.s + 0.5, van.x, van.h + 1.1, _t);
+      this.fov = damp(this.fov, 56 + pk * 14, 5, raw); this.roll = damp(this.roll, sd * -0.05, 4, raw);
+    } else { // win / lose：绕着车缓慢环绕
+      const q = this.o, a = (q.a0 ?? 2.5) + this.t * (q.w ?? 0.5), r = (q.r ?? 7.5) * (1 + pk * 0.55), o = T.at(van.s), yy = o.y + Math.max(0, van.h);
+      const lim = g.R.edge === 'street' && !(g.fin.sd && van.s > g.fin.sd) ? g.R.half + 0.8 : 99; // 街上环绕时别钻进店铺里
+      T.pos(van.s + Math.cos(a) * r, clamp(van.x - Math.sin(a) * r, -lim, lim), Math.max(0, van.h) + (q.y ?? 2.4), _p); _t.set(_v.x, yy + (q.ty ?? 2.5) + pk * 0.7, _v.z); // 看向车顶上方，给结局大字让出中间
+      this.fov = damp(this.fov, 52 + pk * 14, 3, raw); this.roll = damp(this.roll, 0, 4, raw);
+    }
+    if (this.blend > 0) { this.blend -= raw; const k = 1 - easeInOut(clamp(this.blend / this.blendT, 0, 1)); _w.copy(_v).add(this.bp); _p.lerpVectors(_w, _p, k); _w.copy(_v).add(this.bl); _t.lerpVectors(_w, _t, k); }
+    this.look.copy(_t);
+    this.c.position.copy(_p); this.c.lookAt(_t); this.c.rotateZ(this.roll);
+    const f = this.fov + this.kick;
+    if (Math.abs(this.c.fov - f) > 0.02) { this.c.fov = f; this.c.updateProjectionMatrix(); }
+  }
+}

@@ -1,0 +1,109 @@
+// 会动的战利品：飞行动画、散落物、抛掷物。小件用实例池，大件用独立网格。
+import * as THREE from 'three';
+import { LOOT } from '../data/config.js';
+import { clamp, lerp } from '../core/util.js';
+import { lootMesh } from '../art/loot.js';
+import { InstPool, pose } from './pool.js';
+
+const CAP = { cash: 620, gold: 420, coin: 48, bond: 40, watch: 40, ledger: 40, diamond: 40, jewel: 30 };
+export const POOLED = Object.keys(CAP);
+export const SMALL = new Set(['cash', 'bond', 'watch', 'ledger', 'diamond', 'jewel']);
+const RAD = { coin: 0.3, gold: 0.18, cash: 0.14 };
+const GRAV = 16;
+/** 绘制次序：排在玩家剪影(1)之后、本体(2)之前，拿在身前的货才不会被剪影糊成一块 */
+export const FRONT = 1.5;
+const _v = new THREE.Vector3(), _w = new THREE.Vector3();
+
+export class Items {
+  constructor(S) {
+    this.S = S;
+    this.root = new THREE.Group(); S.scene.add(this.root);
+    this.pools = {};
+    this.fly = []; this.loose = []; this._id = 1;
+  }
+  pool(type) { return (this.pools[type] ||= new InstPool(lootMesh(type, { bankId: this.S.run.bankId }), CAP[type], this.root, { order: FRONT, cull: true })); }
+
+  // ---------- 句柄：统一实例 / 网格 ----------
+  make(type, opt = {}) {
+    if (CAP[type]) return { type, pool: this.pool(type), i: this.pool(type).alloc() };
+    const mesh = lootMesh(type, { bankId: this.S.run.bankId, seed: opt.seed ?? 0 });
+    this.root.add(mesh);
+    return { type, mesh };
+  }
+  place(h, x, y, z, yaw = 0, pitch = 0, roll = 0, s = 1, sy = s) {
+    if (h.pool) h.pool.set(h.i, pose(x, y, z, yaw, pitch, roll, s, sy));
+    else { h.mesh.position.set(x, y, z); h.mesh.rotation.set(pitch, yaw, roll, 'YXZ'); h.mesh.scale.set(s, sy, s); }
+  }
+  tint(h, c) { h.pool?.tint(h.i, c); }
+  kill(h) { if (!h || h.dead) return; h.dead = true; if (h.pool) h.pool.release(h.i); else h.mesh.removeFromParent(); }
+
+  // ---------- 飞行 ----------
+  /** from: Vector3；to: Vector3 | (out)=>void（目标可移动）；done(h) 决定去留 */
+  launch(h, from, to, { dur = 0.4, arc = 1, spin = 1, s0 = 1, s1 = 1, yaw = 0, delay = 0, done = null, ease = 1 } = {}) {
+    this.fly.push({ h, a: from.clone(), to, dur, arc, spin: spin * (Math.random() < 0.5 ? -1 : 1), s0, s1, yaw, t: -delay, done, ease });
+    if (delay <= 0) this.place(h, from.x, from.y, from.z, yaw, 0, 0, s0);
+  }
+
+  // ---------- 散落 ----------
+  /** 在地上放/抛出一件战利品。item: {type,q,trophy} */
+  drop(item, x, y, z, vx = 0, vy = 0, vz = 0, o = {}) {
+    const h = o.h || this.make(item.type, { seed: item.seed });
+    const L = { id: this._id++, item, type: item.type, h, x, y, z, vx, vy, vz, r: RAD[item.type] || 0.25, yaw: o.yaw ?? Math.random() * 6.28, pitch: 0, roll: 0, sp: o.spin ?? 6, rest: false, hold: o.hold ?? 0.5, t: 0, thrown: !!o.thrown, base: o.base || 0 };
+    if (o.rest) { L.rest = true; L.y = y; L.sp = 0; }
+    this.place(h, x, L.y, z, L.yaw);
+    this.loose.push(L);
+    return L;
+  }
+  remove(L, keep = false) { const i = this.loose.indexOf(L); if (i >= 0) this.loose.splice(i, 1); L.gone = true; if (!keep) this.kill(L.h); }
+
+  update(dt) {
+    const S = this.S;
+    // 飞行
+    for (let i = this.fly.length - 1; i >= 0; i--) {
+      const f = this.fly[i]; f.t += dt;
+      if (f.t < 0) continue;
+      const k = clamp(f.t / f.dur, 0, 1), e = f.ease === 1 ? k : k ** f.ease;
+      if (typeof f.to === 'function') f.to(_w); else _w.copy(f.to);
+      const x = lerp(f.a.x, _w.x, e), z = lerp(f.a.z, _w.z, e), y = lerp(f.a.y, _w.y, e) + Math.sin(k * Math.PI) * f.arc;
+      const s = lerp(f.s0, f.s1, k) * (1 + Math.sin(k * Math.PI) * 0.12);
+      this.place(f.h, x, y, z, f.yaw + f.spin * k * 3.1, f.spin * k * 5.2 * (1 - k * 0.3), f.spin * k * 2, s);
+      if (k >= 1) { this.fly[i] = this.fly[this.fly.length - 1]; this.fly.pop(); if (f.done) f.done(f.h, _w); else this.kill(f.h); }
+    }
+    // 散落
+    const g = S.grid;
+    for (let i = this.loose.length - 1; i >= 0; i--) {
+      const L = this.loose[i]; L.t += dt; if (L.hold > 0) L.hold -= dt;
+      if (L.rest) continue;
+      const n = Math.ceil((Math.hypot(L.vx, L.vz) * dt) / 0.2) || 1, h = dt / n;
+      for (let s = 0; s < n && !L.gone; s++) {
+        L.vy -= GRAV * h; L.x += L.vx * h; L.y += L.vy * h; L.z += L.vz * h;
+        if (L.thrown && S.onProjectile?.(L)) break;
+        _v.set(L.x, 0, L.z);
+        if (g.resolve(_v, L.r, { y: Math.max(0, L.y), circles: L.y < 1 })) {
+          const vn = L.vx * g.nx + L.vz * g.nz;
+          if (vn < 0) { L.vx -= vn * g.nx * 1.45; L.vz -= vn * g.nz * 1.45; if (vn < -2.5) S.itemBounce?.(L, -vn); }
+        }
+        L.x = _v.x; L.z = _v.z;
+        if (L.y <= 0) {
+          L.y = 0;
+          if (L.vy < -2.2) { S.itemBounce?.(L, -L.vy); L.vy *= L.type === 'coin' ? -0.26 : -0.34; L.sp *= 0.5; } else L.vy = 0;
+          const fr = Math.exp(-(L.type === 'coin' ? 3.4 : 6) * h); L.vx *= fr; L.vz *= fr;
+        }
+      }
+      if (L.gone) continue;
+      if (L.y <= 0 && L.vy === 0) { // 落地后把翻滚角收平
+        const k = 1 - Math.exp(-14 * dt); L.pitch += (Math.round(L.pitch / Math.PI) * Math.PI * (L.type === 'coin' ? 2 : 1) - L.pitch) * k; L.roll *= 1 - k;
+        if (Math.hypot(L.vx, L.vz) < 0.12 && L.t > 0.3) { L.rest = true; L.pitch = 0; L.roll = 0; }
+      } else { L.pitch += L.sp * dt; L.yaw += L.sp * 0.4 * dt; }
+      if (L.type === 'coin') L.pitch *= L.y <= 0 ? 1 - Math.min(1, dt * 8) : 1;
+      this.place(L.h, L.x, L.y, L.z, L.yaw, L.pitch, L.roll);
+    }
+  }
+  /** 最近的散落物（按类型过滤） */
+  nearest(x, z, r, test) {
+    let b = null, bd = r * r;
+    for (const L of this.loose) { if (L.hold > 0 || L.y > 0.6 || (test && !test(L))) continue; const d = (L.x - x) ** 2 + (L.z - z) ** 2; if (d < bd) { bd = d; b = L; } }
+    return b;
+  }
+  slots(type) { return LOOT[type].slots || 1; }
+}

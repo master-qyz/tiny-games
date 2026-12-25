@@ -1,0 +1,91 @@
+/* 公共样式与设计变量。各场景自己的样式放在各自目录的 css 里。 */
+:root {
+  color-scheme: light;
+  --teal: #14504f; --teal-2: #1f6f6b; --teal-d: #0b3433;
+  --cream: #f8edd2; --paper: #fff8e6; --paper-2: #f1e3bf;
+  --ink: #2a1d1a; --ink-2: #6e5a4c;
+  --red: #ef4a2a; --red-d: #b92f17; --gold: #ffc23d; --gold-d: #b97a08; --green: #3f8f55; --green-d: #2b6b3d;
+  --line: rgba(42, 29, 26, .16);
+  --shadow: 0 3px 0 rgba(42, 29, 26, .28);
+  --display: 'ZCOOL QingKe HuangYou', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'WenQuanYi Zen Hei', sans-serif;
+  --body: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'WenQuanYi Zen Hei', system-ui, sans-serif;
+  --num: 'Barlow Condensed', 'Noto Sans SC', 'PingFang SC', 'WenQuanYi Zen Hei', sans-serif;
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+}
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+html, body { touch-action: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--teal); color: var(--ink); font: 16px/1.5 var(--body); }
+[hidden] { display: none !important; }
+#game { position: fixed; inset: 0; overflow: hidden; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+#ui, .layer { position: absolute; inset: 0; pointer-events: none; }
+.layer { isolation: isolate; } /* 场景 HUD 里的 z-index 不能盖过弹窗 */
+#ui button, #ui input, #ui textarea, #ui select, #ui a, .hit { pointer-events: auto; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.num { font-family: var(--num); font-variant-numeric: tabular-nums; font-weight: 700; }
+
+/* 纸面板：基地、弹窗、结算统一用 */
+.paper { background: var(--paper); color: var(--ink); border-radius: 14px; box-shadow: 0 10px 0 rgba(20, 12, 10, .22), 0 0 0 3px var(--ink) inset; }
+.btn { min-height: 48px; padding: 8px 22px; border-radius: 10px; font: 400 20px/1.1 var(--display); letter-spacing: .04em; background: var(--red); color: #fff8e6; box-shadow: 0 5px 0 var(--red-d); transition: transform .08s, box-shadow .08s, filter .15s; }
+.btn:hover { filter: brightness(1.07); }
+.btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--red-d); }
+.btn.ghost { background: var(--paper-2); color: var(--ink); box-shadow: 0 5px 0 #cdb98a; }
+.btn.gold { background: var(--gold); color: var(--ink); box-shadow: 0 5px 0 var(--gold-d); }
+.btn.danger { background: var(--ink); color: var(--paper); box-shadow: 0 5px 0 #000; }
+.btn:disabled { background: #d8cba6; color: #8d7c62; box-shadow: 0 5px 0 #b9aa82; cursor: default; filter: none; transform: none; }
+
+/* 提示 */
+.toasts { position: absolute; left: 50%; bottom: calc(22% + var(--sb)); transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; width: min(92vw, 520px); pointer-events: none; }
+.toast { padding: 8px 18px; border-radius: 8px; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 16px; text-align: center; animation: pop .22s cubic-bezier(.2, 1.6, .5, 1); transition: opacity .3s, transform .3s; }
+.toast.good { background: var(--green-d); } .toast.bad { background: var(--red); } .toast.gold { background: var(--gold); color: var(--ink); }
+.toast.out { opacity: 0; transform: translateY(8px); }
+@keyframes pop { from { transform: scale(.7); opacity: 0; } }
+.float { position: absolute; transform: translate(-50%, -50%); font: 800 calc(26px * var(--s, 1))/1 var(--num); white-space: nowrap; color: var(--gold); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; animation: rise 1s cubic-bezier(.2, .8, .4, 1) forwards; }
+.float.good { color: #9be28f; } .float.bad { color: #ff7a5c; } .float.info { color: var(--paper); }
+@keyframes rise { 0% { transform: translate(-50%, 0) scale(.5); opacity: 0; } 18% { transform: translate(-50%, -30%) scale(1.15); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%, -190%) scale(1); opacity: 0; } }
+.banner { position: absolute; left: 0; right: 0; top: 27%; text-align: center; pointer-events: none; animation: bang .34s cubic-bezier(.2, 1.7, .4, 1); }
+.banner b { display: block; font: 400 clamp(44px, 9vw, 92px)/1 var(--display); color: var(--gold); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; }
+.banner span { display: inline-block; margin-top: 10px; padding: 4px 16px; background: var(--ink); color: var(--paper); font-weight: 700; border-radius: 6px; }
+.banner.bad b { color: var(--red); -webkit-text-stroke-color: var(--paper); } .banner.good b { color: #a6e59a; } .banner.info b { color: var(--paper); }
+/* 金库里玩家在画面中央：横幅收小贴在倒计时下方，提示贴在状态栏上方 */
+[data-scene=heist] .banner { top: calc(94px + var(--st)); }
+[data-scene=heist] .banner b { font-size: clamp(30px, 5vw, 50px); -webkit-text-stroke-width: 7px; }
+[data-scene=heist] .banner span { margin-top: 5px; font-size: 14px; padding: 2px 12px; }
+[data-scene=heist] .toasts { bottom: calc(96px + var(--sb)); }
+@keyframes bang { from { transform: scale(1.7); opacity: 0; } }
+
+/* 弹窗 */
+.modal-wrap { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(20, 10, 8, .62); pointer-events: auto; }
+.modal { width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 24px; animation: pop .2s cubic-bezier(.2, 1.5, .5, 1); touch-action: pan-y; overscroll-behavior: contain; }
+.fits { touch-action: none !important; } /* 内容没溢出：不让手势漏给外层页面（见 ui.js watchFit） */
+.modal h2 { margin: 0 0 12px; font: 400 32px/1.1 var(--display); }
+.modal-btns { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; } .modal-btns .btn { flex: 1 1 140px; }
+
+/* 圆形转场 */
+.wipe { position: absolute; left: 50%; top: 50%; width: 250vmax; height: 250vmax; margin: -125vmax; border-radius: 50%; box-shadow: 0 0 0 125vmax var(--red); clip-path: none; pointer-events: none; transition: width .42s cubic-bezier(.6, 0, .3, 1), height .42s cubic-bezier(.6, 0, .3, 1), margin .42s cubic-bezier(.6, 0, .3, 1); }
+.wipe.in { width: 0; height: 0; margin: 0; pointer-events: auto; }
+
+/* 触屏 */
+.touch { position: absolute; inset: 0; }
+.t-zone { position: absolute; left: 0; top: 30%; bottom: 0; width: 46%; pointer-events: auto; touch-action: none; }
+.t-base { position: absolute; left: calc(92px + var(--sl)); bottom: calc(20px + var(--sb)); width: 128px; height: 128px; margin: -64px; border-radius: 50%; background: rgba(255, 248, 230, .16); border: 3px solid rgba(255, 248, 230, .5); }
+.t-base:not(.on) { margin-bottom: 0; }
+/* 奔跑外圈：拖出虚线圈才跑，跑起来变金色 */
+.touch[data-layout=heist] .t-base::before { content: ''; position: absolute; inset: -17px; border-radius: 50%; border: 2px dashed rgba(255, 248, 230, .5); }
+.touch[data-layout=heist] .t-base::after { content: '跑'; position: absolute; left: 50%; top: -27px; width: 22px; margin-left: -11px; border-radius: 50%; background: rgba(42, 29, 26, .72); color: var(--cream); font: 400 14px/22px var(--display); text-align: center; }
+.touch[data-layout=heist] .t-base.run { border-color: var(--gold); background: rgba(255, 194, 61, .2); } .touch[data-layout=heist] .t-base.run::before { border: 4px solid var(--gold); } .touch[data-layout=heist] .t-base.run::after { opacity: 0; } .touch[data-layout=heist] .t-base.run .t-knob { background: var(--gold); }
+.t-base { isolation: isolate; } /* 摇杆帽只在底座内部叠放，不会冒到弹窗上面 */
+.t-knob { z-index: 1; position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; border-radius: 50%; background: var(--cream); box-shadow: 0 4px 0 rgba(42, 29, 26, .4); }
+.t-btns { position: absolute; right: calc(16px + var(--sr)); bottom: calc(20px + var(--sb)); width: 210px; height: 190px; }
+.t-btn { position: absolute; border-radius: 50%; display: grid; place-items: center; text-align: center; font: 400 17px/1.05 var(--display); color: var(--paper); background: var(--ink); border: 3px solid var(--paper) !important; touch-action: none; }
+.t-btn.on { transform: scale(.92); filter: brightness(1.25); } .t-btn.off { visibility: hidden; }
+.t-action { right: 0; bottom: 0; width: 104px; height: 104px; background: var(--red); font-size: 22px; }
+.t-throw { right: 112px; bottom: 4px; width: 78px; height: 78px; background: var(--teal-2); }
+.t-tool { right: 18px; bottom: 114px; width: 70px; height: 70px; background: var(--gold-d); }
+
+/* 启动画面 */
+#boot { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; background: var(--teal); color: var(--cream); transition: opacity .4s; }
+#boot b { font: 400 clamp(56px, 14vw, 128px)/1 var(--display); color: var(--gold); } #boot.out { opacity: 0; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) { .float, .toast, .banner, .modal { animation-duration: .01s; } .float { animation-duration: .8s; } .wipe { transition: none; } }

@@ -1,0 +1,21 @@
+{
+  "name": "vault-rush-v2",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "金库快搬 — 3D 增量劫案游戏",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:pages": "vite build --outDir ../docs/vault-rush-v2 --emptyOutDir",
+    "preview": "vite preview",
+    "test": "node --test tools/*.test.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
