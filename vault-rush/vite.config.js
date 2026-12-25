@@ -5,6 +5,6 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig({
   base: './',
   plugins: [viteSingleFile()],
-  build: { target: 'es2022', chunkSizeWarningLimit: 4000, assetsInlineLimit: 1e8 },
+  build: { target: 'es2022', chunkSizeWarningLimit: 4000, assetsInlineLimit: 1e8, rollupOptions: { output: { comments: { legal: true } } } }, // 保留 three.js 的 MIT 版权声明
   server: { host: '127.0.0.1' },
 });

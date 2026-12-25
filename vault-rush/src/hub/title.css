@@ -8,7 +8,7 @@
 .t-over { display: flex; align-items: center; gap: 14px; margin-bottom: 1.4cqh; font: 400 clamp(17px, 2.5cqh, 26px)/1.1 var(--display); letter-spacing: .06em; white-space: nowrap; } .t-over .stripes { width: 64px; } .t-over .stripes i { height: 5px; } .t-over .stripes i:first-child { background: var(--cream); }
 .t-logo { transform: rotate(-3deg); transform-origin: 0 60%; animation: slam .55s cubic-bezier(.2, 1.5, .4, 1) both .1s; } .t-logo svg { filter: drop-shadow(0 10px 0 rgba(42, 12, 10, .35)); }
 @keyframes slam { from { transform: rotate(-9deg) scale(1.5); opacity: 0; } }
-.t-tag { margin: 2.2cqh 0 0; font: 400 clamp(19px, 3.1cqh, 30px)/1.25 var(--display); letter-spacing: .03em; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
+.t-tag { white-space: nowrap; margin: 2.2cqh 0 0; font: 400 clamp(19px, 3.1cqh, 30px)/1.25 var(--display); letter-spacing: .03em; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
 .t-low { position: absolute; left: calc(5.2cqw + var(--sl)); right: calc(4cqw + var(--sr)); bottom: calc(9cqh + var(--sb)); display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
 .t-cta { flex: none; display: flex; align-items: center; gap: 13px; }
 .t-start { white-space: nowrap; min-height: 74px; padding: 8px 30px; display: flex; align-items: center; gap: 16px; font-size: 38px; background: var(--gold); color: var(--ink); box-shadow: 0 7px 0 var(--gold-d), 0 0 0 4px var(--ink), 0 7px 0 4px var(--ink); border-radius: 12px; animation: beat 1.5s ease-in-out infinite; } .t-start:active { box-shadow: 0 1px 0 var(--gold-d), 0 0 0 4px var(--ink), 0 1px 0 4px var(--ink); } .t-start .ic { width: 30px; height: 30px; color: var(--red); }

@@ -1,5 +1,6 @@
 // 共享材质。所有材质都标 userData.shared，disposeTree 不会释放它们。
 import * as THREE from 'three';
+import { fontCss, fontState } from '../core/fonts.js';
 
 const share = (x) => { x.userData.shared = true; return x; };
 const studioUsers = new Set(); // 需要"影棚"反射的金属材质
@@ -94,7 +95,8 @@ export function textTex(w, h, draw, opt) {
   const t = canvasTex(w, h, draw, opt);
   if (document.fonts?.load) {
     const f = '40px "ZCOOL QingKe HuangYou"';
-    if (!document.fonts.check(f, '金')) document.fonts.load(f, '金库快搬').then((r) => { if (r.length) t.redraw(); }).catch(() => {});
+    // 样式表还没到时 check() 会误报 true，所以两个条件都要看
+    if (!(fontState.css && document.fonts.check(f, '金'))) fontCss.then((ok) => ok && document.fonts.load(f, '金库快搬').then((r) => { if (r.length) t.redraw(); })).catch(() => {});
   }
   return t;
 }

@@ -3,6 +3,7 @@ import { Engine } from './core/engine.js';
 import { Input } from './core/input.js';
 import { UI } from './core/ui.js';
 import { State } from './game/state.js';
+import { fontCssIn } from './core/fonts.js';
 
 const Q = new URLSearchParams(location.search);
 const debug = Q.has('debug');
@@ -22,7 +23,7 @@ async function hotData(hot) {
 
 class Game {
   async boot() {
-    const root = document.getElementById('game');
+    const root = document.getElementById('game'), fonts = fontCssIn(1500); // 与其余启动工作并行等
     this.root = root;
     this.debug = debug;
     this.state = new State();
@@ -54,6 +55,7 @@ class Game {
     globalThis.__vr = this;
 
     this.offline = this.state.claimOffline(); // 待展示的离开期间收入，由基地领走
+    await fonts;
     const start = Q.get('scene') || 'hub';
     if (start === 'heist') await this.startHeist(+Q.get('bank') || 0, { seed: +Q.get('seed') || undefined });
     else if (start === 'escape') await this.go('escape', { run: this.fakeRun(+Q.get('bank') || 0) });
