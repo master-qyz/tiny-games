@@ -16,7 +16,7 @@ export const MOUSECAP = { action: '左键', throw: '右键' };
 
 const R = 56;            // 摇杆半径：推到这里就是全速走
 const RUN = 1.35;        // 拖出这么多倍半径（外圈）才算奔跑
-const ZONE = { w: 0.46, top: 0.3 }; // 摇杆触区，与 style.css 的 .t-zone 一致
+const ZONE = { w: 0.46, top: 0.3 }; // 摇杆触区，与 play.css 的 .t-zone 一致
 const TEXT = 'textarea,input:not([type=range])';
 
 export class Input {

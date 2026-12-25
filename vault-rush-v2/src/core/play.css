@@ -1,0 +1,38 @@
+/* 局内通用：提示、飘字、横幅、触屏按键 */
+/* 提示 */
+.toasts { position: absolute; left: 50%; bottom: calc(22% + var(--sb)); transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; width: min(92vw, 520px); pointer-events: none; }
+.toast { padding: 8px 18px; border-radius: 8px; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 16px; text-align: center; animation: pop .22s cubic-bezier(.2, 1.6, .5, 1); transition: opacity .3s, transform .3s; }
+.toast.good { background: var(--green-d); } .toast.bad { background: var(--red); } .toast.gold { background: var(--gold); color: var(--ink); }
+.toast.out { opacity: 0; transform: translateY(8px); }
+@keyframes pop { from { transform: scale(.7); opacity: 0; } }
+.float { position: absolute; transform: translate(-50%, -50%); font: 800 calc(26px * var(--s, 1))/1 var(--num); white-space: nowrap; color: var(--gold); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; animation: rise 1s cubic-bezier(.2, .8, .4, 1) forwards; }
+.float.good { color: #9be28f; } .float.bad { color: #ff7a5c; } .float.info { color: var(--paper); }
+@keyframes rise { 0% { transform: translate(-50%, 0) scale(.5); opacity: 0; } 18% { transform: translate(-50%, -30%) scale(1.15); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%, -190%) scale(1); opacity: 0; } }
+.banner { position: absolute; left: 0; right: 0; top: 27%; text-align: center; pointer-events: none; animation: bang .34s cubic-bezier(.2, 1.7, .4, 1); }
+.banner b { display: block; font: 400 clamp(44px, 9vw, 92px)/1 var(--display); color: var(--gold); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; }
+.banner span { display: inline-block; margin-top: 10px; padding: 4px 16px; background: var(--ink); color: var(--paper); font-weight: 700; border-radius: 6px; }
+.banner.bad b { color: var(--red); -webkit-text-stroke-color: var(--paper); } .banner.good b { color: #a6e59a; } .banner.info b { color: var(--paper); }
+/* 金库里玩家在画面中央：横幅收小贴在倒计时下方，提示贴在状态栏上方 */
+[data-scene=heist] .banner { top: calc(94px + var(--st)); }
+[data-scene=heist] .banner b { font-size: clamp(30px, 5vw, 50px); -webkit-text-stroke-width: 7px; }
+[data-scene=heist] .banner span { margin-top: 5px; font-size: 14px; padding: 2px 12px; }
+[data-scene=heist] .toasts { bottom: calc(96px + var(--sb)); }
+@keyframes bang { from { transform: scale(1.7); opacity: 0; } }
+
+/* 触屏 */
+.touch { position: absolute; inset: 0; }
+.t-zone { position: absolute; left: 0; top: 30%; bottom: 0; width: 46%; pointer-events: auto; touch-action: none; }
+.t-base { position: absolute; left: calc(92px + var(--sl)); bottom: calc(20px + var(--sb)); width: 128px; height: 128px; margin: -64px; border-radius: 50%; background: rgba(255, 248, 230, .16); border: 3px solid rgba(255, 248, 230, .5); }
+.t-base:not(.on) { margin-bottom: 0; }
+/* 奔跑外圈：拖出虚线圈才跑，跑起来变金色 */
+.touch[data-layout=heist] .t-base::before { content: ''; position: absolute; inset: -17px; border-radius: 50%; border: 2px dashed rgba(255, 248, 230, .5); }
+.touch[data-layout=heist] .t-base::after { content: '跑'; position: absolute; left: 50%; top: -27px; width: 22px; margin-left: -11px; border-radius: 50%; background: rgba(42, 29, 26, .72); color: var(--cream); font: 400 14px/22px var(--display); text-align: center; }
+.touch[data-layout=heist] .t-base.run { border-color: var(--gold); background: rgba(255, 194, 61, .2); } .touch[data-layout=heist] .t-base.run::before { border: 4px solid var(--gold); } .touch[data-layout=heist] .t-base.run::after { opacity: 0; } .touch[data-layout=heist] .t-base.run .t-knob { background: var(--gold); }
+.t-base { isolation: isolate; } /* 摇杆帽只在底座内部叠放，不会冒到弹窗上面 */
+.t-knob { z-index: 1; position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; border-radius: 50%; background: var(--cream); box-shadow: 0 4px 0 rgba(42, 29, 26, .4); }
+.t-btns { position: absolute; right: calc(16px + var(--sr)); bottom: calc(20px + var(--sb)); width: 210px; height: 190px; }
+.t-btn { position: absolute; border-radius: 50%; display: grid; place-items: center; text-align: center; font: 400 17px/1.05 var(--display); color: var(--paper); background: var(--ink); border: 3px solid var(--paper) !important; touch-action: none; }
+.t-btn.on { transform: scale(.92); filter: brightness(1.25); } .t-btn.off { visibility: hidden; }
+.t-action { right: 0; bottom: 0; width: 104px; height: 104px; background: var(--red); font-size: 22px; }
+.t-throw { right: 112px; bottom: 4px; width: 78px; height: 78px; background: var(--teal-2); }
+.t-tool { right: 18px; bottom: 114px; width: 70px; height: 70px; background: var(--gold-d); }
