@@ -17,7 +17,7 @@ import { lost, netText } from './neterr';
 import { savesPersist } from '../net/saves';
 import { Hud, Toasts } from './hud';
 import { remember } from '../net/been';
-import { leftRoom, rejoinSoon, resumeAfterUpdate, stopRetry, Title } from './title';
+import { leftRoom, rejoinSoon, resumeAfterUpdate, retrying, stopRetry, Title } from './title';
 import { ArrayPanel } from './panels/array';
 import { BeastsPanel } from './panels/beasts';
 import { CodexPanel } from './panels/codex';
@@ -110,7 +110,7 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   s.on('world', w => {
     batch(() => { const r = route.peek(); if (r && r.id !== 'realmEnd') go(null); lobby.value = null; marks.value = []; veil.value = { name: w.def.name, title: w.def.title, k: nextKey(), busy: false }; }); clearTimeout(veilT); veilT = setTimeout(() => { veil.value = null; }, first || isRealm(w.def.id) ? 2600 : 2200); first = false;
   });
-  const goTitle = (why: string) => { leftRoom(why, net.peek()); batch(() => { titleView.value = why && net.peek() ? 'online' : 'home'; resetLocal(); resetGuide(); net.value = null; saveId.value = ''; veil.value = null; notice.value = why && netText(why); }); first = true; clearTimeout(veilT); flushFog(); app.world.showTitle?.(); if (/连接已断开|网络过慢|没有回应|正在更新/.test(why) && lost.peek()) rejoinSoon(app); else stopRetry(); };
+  const goTitle = (why: string) => { leftRoom(why, net.peek()); batch(() => { titleView.value = why && net.peek() ? 'online' : 'home'; resetLocal(); resetGuide(); net.value = null; saveId.value = ''; veil.value = null; notice.value = why && netText(why); }); first = true; clearTimeout(veilT); flushFog(); app.world.showTitle?.(); if ((/连接已断开|网络过慢|没有回应|正在更新/.test(why) || retrying() && /人数已满|同一网络的连接过多/.test(why)) && lost.peek()) rejoinSoon(app); else stopRetry(); };
   app.onEnd = goTitle; resumeAfterUpdate(app);
   // ───── 状态联动 ─────
   installAutoHot(app);

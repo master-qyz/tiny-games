@@ -46,8 +46,9 @@ function halt(g: Game) {
   }
 }
 function bringBack(g: Game, p: PlayerEnt, run: Run) {
+  for (const w of g.worlds.values()) rs(w)?.absent.delete(p.pid);
   delete runs(g)[p.pid]; for (const i of run.kept ?? []) svc.giveOrDrop(p, i.id, i.n, i.q, true); for (const b of run.halt ?? []) svc.giveBeast(p, b, 'capture'); g.dirty(p, 'realm', 'bag', 'beasts', 'profile');
-  svc.toast(p, '服务器刚刚重启，裂门把你和这一趟的收获一并送了回来', 'good');
+  svc.toast(p, '与服务器的联系断了一阵，裂门把你和这一趟的收获一并送了回来', 'good');
 }
 /** 重连：60 秒内回到原处；否则判负 */
 function rejoin(g: Game, p: PlayerEnt) {

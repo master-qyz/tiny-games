@@ -13,6 +13,7 @@ import { Game, newPlayer } from '../src/sim/game';
 import { repairSave } from '../src/sim/repair';
 import { Rooms } from '../src/server/rooms';
 import { Site, sourceOf } from '../src/server/guard';
+import { intake } from '../src/server/intake';
 import { svc } from '../src/sim/services';
 import { BUILDINGS, SPECIES } from '../src/shared/data';
 import { boot, FakeConn } from './helpers';
@@ -102,7 +103,7 @@ describe('公网防护', () => {
     const join1 = async (room: string, password?: string) => { const d = await dial('5.5.5.2'), got = new Promise<string>(ok => d.ws.on('message', m => { for (const x of JSON.parse(String(m))) if (x.m === 'kick') ok(x.why); else if (x.m === 'welcome') ok('进'); })); d.ws.send(JSON.stringify({ c: 'join', name: 'a', pid: 'w' + room, look, room, password })); return [await got, d.ws] as const; };
     for (let i = 0; i < 14; i++) { const [w, ws] = await join1(shut); expect(w).toBe('需要口令'); ws.close(); } const a = await join1(open), b = await join1(shut, 'k'); expect([a[0], b[0]]).toEqual(['进', '进']); const now = (await list()).map(r => r.code); expect(now).toContain(open); expect(now).not.toContain(shut); a[1].close(); b[1].close();
   }, 30000);
-  it('人多时新连接不再压缩，老连接照旧', async () => { const l: { ws: WebSocket }[] = []; for (let i = 0; i < 26; i++) l.push(await dial('4.4.4.' + (i % 3))); expect(l.map(x => x.ws.extensions.includes('deflate')).filter(Boolean).length).toBe(24); expect(l[25].ws.extensions).toBe(''); l[0].ws.close(); await wait(150); const n = await dial('4.4.4.9'); expect(n.ws.extensions).toContain('deflate'); for (const x of [...l, n]) x.ws.close(); await wait(100); }, 30000);
+  it('不与浏览器协商压缩', async () => { const d = await dial('4.4.4.1'); expect(d.ws.extensions).toBe(''); d.ws.close(); await wait(50); });
   it('慢吞吞的上传只占自己的名额', async () => {
     const drip = () => new Promise<ReturnType<typeof connect>>(ok => { const s = connect(RP, '127.0.0.1', () => { s.write('POST /api/rooms HTTP/1.1\r\nHost: x\r\nX-Real-IP: 3.3.3.3\r\nContent-Length: 9999\r\n\r\n{'); setTimeout(() => ok(s), 80); }); s.on('error', () => {}); }), l = [await drip(), await drip(), await drip()]; expect((await post('3.3.3.3', '{}')).status).toBe(503); expect((await post('3.3.3.4', '{}')).status).toBe(200); for (const s of l) s.destroy(); await wait(150); expect((await post('3.3.3.3', '{}')).status).toBe(200);
   }, 30000);
@@ -121,7 +122,7 @@ describe('存档回收与内存上限', () => {
     old(lived, 40); const c = new Rooms(d, false, 120e3, { ...lim, keep: 30 * day }) as any; expect((await c.list([lived, young])).map((r: any) => r.code)).toEqual([young]); await c.shutdown();
   }, 30000);
   it('内存里的房间到上限时让出空房，全都有人才拒绝；让出的房间仍可回来', async () => {
-    const rs = new Rooms(join(dir, 'cap'), false, 120e3, { open: 2, saved: 5, disk: 1e9, keep: 0 }) as any, mk = async () => (await rs.create({ name: 'r' })) as { code: string; error?: string }; const a = await mk(), sa = await sit(rs, a.code); sa.leave(); const b = await mk(), sb = await sit(rs, b.code), c = await mk(); expect(c.error).toBeUndefined(); await wait(150); expect(rs.rooms.has(a.code)).toBe(false); const sc = await sit(rs, c.code); expect(sc.why).toBeUndefined();
+    const rs = new Rooms(join(dir, 'cap'), false, 120e3, { open: 2, saved: 5, disk: 1e9, keep: 0 }) as any, mk = async () => (await rs.create({ name: 'r' })) as { code: string; error?: string }; const a = await mk(), sa = await sit(rs, a.code); let halts = 0; rs.rooms.get(a.code).game.bus.on('halt', () => halts++); sa.leave(); const b = await mk(), sb = await sit(rs, b.code), c = await mk(); expect(c.error).toBeUndefined(); expect(halts).toBe(1); await wait(150); expect(rs.rooms.has(a.code)).toBe(false); const sc = await sit(rs, c.code); expect(sc.why).toBeUndefined();
     expect((await mk()).error).toContain('已满'); expect((await sit(rs, a.code)).why).toContain('已满'); sb.leave(); const back = await sit(rs, a.code); expect(back.why).toBeUndefined(); back.leave(); sc.leave(); await rs.shutdown();
   }, 30000);
   it('存满时先请走只短暂来过人的旧房，玩得久的与刚离开的都留着；上传存档自带的时长不算数', async () => {
@@ -149,6 +150,11 @@ describe('恶意存档', () => {
     on = false; await watch; expect(p3.exitCode).toBeNull(); return { status: r.status, error: j.error, got, worst };
   };
   const wrap = (o: object) => JSON.stringify({ name: 'e', token: 'evil', save: { v: 1, worlds: [], players: { q: {} }, ...o } }), bld = (d: string, data: object, p: unknown = [4, 0, 4, 0]) => ({ worldState: { 'verdant:build': [{ d, p, o: '', data }] } });
+  it('种植床多到超过开垦上限的农田一块不少；残缺的灵蛋当作空巢，完好的留着', () => {
+    const G = boot(), s = JSON.parse(JSON.stringify(G.game.save)) as GameSave, inst = svc.newInst('mossbun', 1, {}), egg = { inst, pid: 'p0' }, look1 = { sp: 'mossbun', left: 30, total: 60 }; s.worldState['verdant:farm'] = Array.from({ length: 829 }, (_, i) => [i % 40, 0, Math.floor(i / 40), 'p0', 0, 0, 0, 1, {}, 0, 0, 0, 0]);
+    s.worldState['verdant:build'] = [{ _egg: egg, egg: look1, _left: 30 }, { _egg: egg, egg: null, _left: 30 }, { _egg: { pid: 'p0' }, egg: look1, _left: 30 }, { egg: look1 }].map(data => ({ d: 'nest', p: [4, 0, 4, 0], o: '', data }));
+    const r = intake(s, 'zz') as GameSave; expect(typeof r).toBe('object'); expect((r.worldState['verdant:farm'] as unknown[]).length).toBe(829); expect((r.worldState['verdant:build'] as { data: { _egg?: { pid: string }; egg?: unknown; _left?: number } }[]).map(b => [!!b.data._egg, !!b.data.egg, b.data._left])).toEqual([[true, true, 30], [true, true, 30], [false, false, undefined], [false, false, undefined]]);
+  });
   it('离谱的坐标、数量与订单不会让推进走不到头', async () => {
     const cases: Record<string, object> = {
       玩家坐标: { players: { q: { world: 'verdant', x: 1e300, z: 0 } } }, 玩家坐标2: { players: { q: { world: 'verdant', x: 1e17, z: -1e17 } } }, 建筑坐标: bld('wall_wood', {}, [1e300, 0, 0, 0]), 秘境凭据: { worldState: { 'realm:runs': { q: { realm: 'x', tier: 1, key: 'x', world: 'verdant', x: 1e300, z: 0 } } } },

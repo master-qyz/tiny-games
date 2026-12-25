@@ -50,6 +50,11 @@ function facility(d: Any) {
   list('_beasts', 64, b => isObj(b) && typeof b.uid === 'string' && typeof b.pid === 'string' && isNum(b.t)); if (d._beasts) for (const b of d._beasts) b.t = num(b.t, 0, 0, 1);
   if (d._items !== undefined) { const l = d._items = Array.isArray(d._items) ? cut(d._items as unknown[], 400) : []; for (let i = 0; i < l.length; i++) if (l[i] !== null && !stack(l[i])) l[i] = null; }
   if (d._boost !== undefined) { if (!isObj(d._boost)) delete d._boost; else { d._boost.left = num(d._boost.left, 0, 0, 1e5); d._boost.mul = num(d._boost.mul, 1, 0, 10); } }
+  // 育灵巢：蛋完好就补齐余时与外观，蛋本身残缺才当空巢
+  if (d._egg !== undefined || d.egg !== undefined) {
+    if (isObj(d._egg) && typeof d._egg.pid === 'string' && creature(d._egg.inst)) { const b = beast(d._egg.inst), g: Any = isObj(d.egg) ? d.egg : {}; d._left = num(d._left, 0, 0, 1e6); d.egg = { ...g, sp: b.sp, left: num(g.left, Math.ceil(d._left), 0, 1e6), total: num(g.total, Math.max(1, d._left), 1, 1e6) }; }
+    else for (const k of ['a', 'b', 'by', 'egg', '_egg', '_left']) delete d[k];
+  }
 }
 export function repairSave(save: GameSave): GameSave {
   const s = save as Any; if (!isNum(s.v)) s.v = 1; if (typeof s.id !== 'string') s.id = 'save'; if (typeof s.name !== 'string') s.name = '灵幻万界';

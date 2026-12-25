@@ -1,4 +1,5 @@
 /** 单机存档上传开房时的入口检查：只收认得的内容与合理的条数，免得一份精心构造的存档占满内存或硬盘。逐项修复仍由 repairSave 负责。 */
+import { MAX_PLOTS } from '../sim/systems/home/plots';
 import { WORLDS } from '../shared/data';
 import type { GameSave, PlayerSave } from '../shared/types';
 import { rekeyPlayer, repairSave } from '../sim/repair';
@@ -13,7 +14,7 @@ export function tooDense(b: Buffer): boolean { let n = 0; for (let i = 0; i < b.
 
 /** 角色身上各列表的条数上限，都远高于正常游玩所能达到的 */
 const MINE: Record<string, number> = { bag: 200, hot: 20, beasts: 300, presets: 12, quests: 200, questsDone: 1000, reactions: 500, resonances: 500, buffs: 100 };
-const PLACE: Record<string, number> = { build: 1200, farm: 700 }, KEYS = new Set(WORLDS.flatMap(w => [...SYSTEMS.map(s => s.id), '_left'].map(k => `${w.id}:${k}`)));
+const PLACE: Record<string, number> = { build: 1200, farm: MAX_PLOTS * 4 }, KEYS = new Set(WORLDS.flatMap(w => [...SYSTEMS.map(s => s.id), '_left'].map(k => `${w.id}:${k}`)));
 /** 过长的列表与文字截短，过深的结构丢弃 */
 function tame(v: any, deep = 0): any {
   if (typeof v === 'string') return v.length > 2000 ? v.slice(0, 2000) : v; if (!v || typeof v !== 'object') return v; if (deep > 14) return null;

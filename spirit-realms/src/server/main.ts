@@ -16,8 +16,6 @@ const here = fileURLToPath(new URL('.', import.meta.url)), up = here.includes(`$
 const saves = resolve(process.env.SAVES ?? resolve(here, up, 'saves')), rooms = new Rooms(saves, process.env.CHEATS === '1', undefined, { open: num('MAX_ROOMS', 40), saved: num('MAX_SAVED', 1000), disk: num('MAX_DISK_MB', 2000) * 1e6, keep: num('KEEP_DAYS', 0) * 864e5 }); rooms.mark = watchdog(saves, num('WATCHDOG', 20));
 /** 每个来源的限额。同一局域网出口后面可能坐着一整房人，所以连接数留得宽 */
 const asks = new Quota(600, 60e3), creates = new Quota(20, 600e3), daily = new Quota(40, 864e5), dials = new Quota(90, 60e3), PER_IP = 30, lines = new Map<string, number>(), uploads = new Set<string>();
-/** 前这么多条连接压缩下行数据，再多就不压：压缩一条约占单核的 0.5%，人多时会把心跳都挤掉，得不偿失 */
-const ZIPPED = 24; let zipped = 0;
 
 const server = createServer(async (req, res) => {
   const json = (code: number, o: unknown) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*', ...(req.complete ? {} : { connection: 'close' }) }); res.end(JSON.stringify(o)); };
@@ -45,13 +43,13 @@ const server = createServer(async (req, res) => {
   } catch (e) { const gone = (e as NodeJS.ErrnoException).code === 'ENOENT', bad = e instanceof URIError; if (!res.headersSent) json(gone ? 404 : bad ? 400 : 500, { error: gone ? '未找到（若是首次运行，请先执行 npm run build）' : bad ? '地址格式错误' : '服务器出错' }); else res.end(); if (!gone && !bad && !req.destroyed) console.error(e); }
 });
 server.requestTimeout = 90e3; server.headersTimeout = 20e3;
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024, perMessageDeflate: { threshold: 1024, zlibDeflateOptions: { level: 3 } } });
-server.prependListener('upgrade', req => { if (zipped >= ZIPPED) delete req.headers['sec-websocket-extensions']; });
+// 不压缩：浏览器会把每条小消息也压上来，解压要在主循环与线程池之间来回排队，人一多延迟就涨到几秒，连心跳都会错过
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024, perMessageDeflate: false });
 const alive = new WeakSet<WebSocket>();
 wss.on('connection', (ws, req) => {
   const src = sourceOf(req, TRUST), n = lines.get(src) ?? 0; ws.on('error', () => ws.terminate());
   const no = !dials.take(src) ? '连接过于频繁' : n >= PER_IP ? '同一网络的连接过多' : wss.clients.size > MAX_ONLINE ? '服务器人数已满' : ''; if (no) { ws.close(1013, no); setTimeout(() => ws.terminate(), 3000).unref(); return; }
-  const zip = ws.extensions.includes('permessage-deflate'); if (zip) zipped++; lines.set(src, n + 1); ws.on('close', () => { if (zip) zipped--; const k = (lines.get(src) ?? 1) - 1; if (k > 0) lines.set(src, k); else lines.delete(src); });
+  lines.set(src, n + 1); ws.on('close', () => { const k = (lines.get(src) ?? 1) - 1; if (k > 0) lines.set(src, k); else lines.delete(src); });
   alive.add(ws); ws.on('pong', () => alive.add(ws)); rooms.connect(ws, src);
 });
 wss.on('error', () => {});   // 监听失败由下方 server 的 error 统一提示

@@ -13,6 +13,7 @@
     "build": "vite build && npm run build:server",
     "build:server": "esbuild src/server/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist-server/server.mjs \"--banner:js=import{createRequire as _r}from'module';const require=_r(import.meta.url);\"",
     "start": "node dist-server/server.mjs",
+    "start:forever": "sh scripts/forever.sh",
     "serve": "npm run build && npm start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

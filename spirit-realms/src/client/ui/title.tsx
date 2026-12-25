@@ -9,7 +9,7 @@ import type { RoomInfo } from '../../shared/protocol';
 import type { GameSave } from '../../shared/types';
 import { delSave, getLocal, getSave, listSaves, putSave, savesPersist, setLocal, type SaveMeta } from '../net/saves';
 import { been, takeInvite } from '../net/been';
-import { outdated, refresh, takeGoal } from '../net/fresh';
+import { outdated, refresh, takeGoal, takeNews } from '../net/fresh';
 import { LOOKS, SKINS } from '../render/models/human/body';
 import { writeLogo } from './brush';
 import { paintBackdrop } from './backdrop';
@@ -120,6 +120,8 @@ const invite = signal('');
 /** 意外断线后自动重进，间隔渐长；玩家在标题上动手，或次数用尽即停。0=未在重试 */
 const GAPS = [1200, 3000, 6000, 10000, 15000, 20000], TRIES = 30, retry = signal(0); /** 掉线的时刻：战斗中正连点着的手不算「动手取消」 */ let dropAt = -1e9; let retryApp: App | null = null, retryT: ReturnType<typeof setTimeout> | undefined;
 export const stopRetry = () => { clearTimeout(retryT); retry.value = 0; retryApp = null; };
+/** 正在自动重连：此时遇上满员也接着试，因为占着名额的多半是自己那条还没清掉的旧连接 */
+export const retrying = () => retry.peek() > 0;
 /** 掉线（而非被请出、口令不对等）时由界面总装调用；进入世界后 stopRetry 归零 */
 export function rejoinSoon(app: App) { if (!retry.peek()) dropAt = performance.now(); retryApp = app; retryNext(); }
 function retryNext() {
@@ -128,14 +130,14 @@ function retryNext() {
 }
 /** 因服务器更新而刷新过页面：接着去刚才的房间；从邀请链接打开：填好房间码等玩家报上名号 */
 export function resumeAfterUpdate(app: App) {
-  const g = takeGoal(), to = __SINGLE__ ? '' : takeInvite(); if (!g && to) { setLocal('net', { server: '', code: to }); titleView.value = 'online'; invite.value = to; } if (!g) return; titleView.value = 'online'; if (!g.ask) return joinRoom(app, '', g.code, undefined, g.name);
+  const g = takeGoal(), to = __SINGLE__ ? '' : takeInvite(); if (!g && to) { setLocal('net', { server: '', code: to }); titleView.value = 'online'; invite.value = to; } if (!g) { if (takeNews()) notice.value = '游戏已更新到新版本，请再点一次。'; return; } titleView.value = 'online'; if (!g.ask) return joinRoom(app, '', g.code, undefined, g.name);
   lost.value = { server: '', code: g.code, name: g.name, ask: true }; notice.value = '游戏已更新到新版本，重输口令即可回到刚才的房间。';
 }
 /** 离开房间时记下去处；why 为空表示自己离开 */
 export const leftRoom = (why: string, was: { code: string; name: string } | null) => { lost.value = why && was && canRetry(why) && attempt ? { ...attempt, code: was.code || attempt.code, name: was.name || attempt.name, ask: /密码错误|尝试过多|需要口令/.test(why) } : null; };
 async function api<T>(server: string, body?: unknown, codes: string[] = []): Promise<T> {
   const base = baseOf(server), bad = badAddress(base); if (bad) throw new Error(bad);
-  let r: Response; try { r = await fetch(base + '/api/rooms' + (codes.length ? '?codes=' + codes.join() : ''), { signal: AbortSignal.timeout(9000), ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) }); } catch (e) { throw new Error(fetchFail(e, base)); }
+  let r: Response; try { r = await fetch(base + '/api/rooms' + (codes.length ? '?codes=' + codes.join() : ''), { signal: AbortSignal.timeout(body ? 35e3 : 9000), ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) }); } catch (e) { throw new Error(fetchFail(e, base)); }
   const t = await r.text(); let j: any; try { j = JSON.parse(t); } catch { /* 网关的报错页 */ } if (r.status >= 502 && typeof j?.error !== 'string') throw new Error(netText('无法连接服务器')); if (!j) throw new Error('这个地址上没有灵幻万界的服务器'); if (!r.ok) throw new Error(netText(j.error ?? '服务器拒绝了请求')); return j as T;
 }
 function Online({ app, saves, close, onLook }: { app: App; saves: SaveMeta[]; close: () => void; onLook: () => void }) {
@@ -143,6 +145,7 @@ function Online({ app, saves, close, onLook }: { app: App; saves: SaveMeta[]; cl
   const [f, setF] = useState({ name: '', password: '', difficulty: 2, pvp: false, save: '', open: false }), ask4 = (sv: string) => api<{ rooms: RoomInfo[] }>(sv, undefined, been(sv).map(b => b.code)), load = async (sv = server) => { setBusy(true); setErr(''); try { const r = await ask4(sv); setRooms(r.rooms); } catch (e) { setRooms(null); setErr((e as Error).message); } setBusy(false); };
   useEffect(() => () => { invite.value = ''; }, []); useEffect(() => { if (__SINGLE__ && !pref.server) return; void load(); const t = setInterval(() => { if (!document.hidden) void ask4(srv.current).then(r => { setRooms(r.rooms); setErr(''); }, () => {}); }, 6000); return () => clearInterval(t); }, []); const srv = useRef(server); srv.current = server;
   const join = (c: string, pw?: string, nm = '') => { setIdentity({ ...identity(), name: name.trim().slice(0, 12) || '无名灵师' }); setLocal('net', { server, code: c }); joinRoom(app, server ? baseOf(server) : '', c, pw, nm); };
+  const useCode = () => promptAsk('填入先前存下的身份码。这个浏览器现在的角色会被换掉，还要用的话先复制它的身份码。', '', v => { const t = v.toLowerCase(); if (!/^[0-9a-f]{32}$/.test(t)) return toast('身份码是 32 位的数字与字母，请完整粘贴', 'bad'); setIdentity({ ...identity(), token: t }); toast('身份已换好，进入原来的房间就能见到那个角色', 'good'); });
   const ask = (r: RoomInfo) => r.locked ? promptAsk(`「${r.name}」需要口令`, '', v => join(r.code, v, r.name)) : join(r.code, undefined, r.name), byCode = async (to = code) => { const c = to.trim().toUpperCase(); setMiss(''); setBusy(true); try { const r = (await api<{ rooms: RoomInfo[] }>(server, undefined, [c])).rooms.find(x => x.code === c); if (r) ask(r); else setMiss(`这台服务器上没有房间 ${c}，请核对房间码。`); } catch (e) { setMiss((e as Error).message); } setBusy(false); };
   const create = async () => { setBusy(true); setMkErr(''); try { const s = f.save ? await getSave(f.save) : undefined, r = await api<{ code: string }>(server, { name: f.name.trim() || `${name}的小队`, password: f.password, difficulty: f.difficulty, pvp: f.pvp, save: s, token: id.token, listed: f.open }); join(r.code, f.password, f.name.trim() || `${name}的小队`); } catch (e) { setMkErr((e as Error).message); } setBusy(false); }, start = () => f.open && !f.password && f.save ? confirmAsk('这份存档会开成公开房间，任何陌生人都能进来，也能拆掉建筑、拿走箱子里的东西。确定不设口令吗？', () => void create(), '就这样开') : void create();
   const mine = new Set(been(server).map(b => b.code)), hall = rooms?.filter(r => !mine.has(r.code)), old = rooms?.filter(r => mine.has(r.code)), Room = ({ r }: { r: RoomInfo }) => <button class="rm1" onClick={() => ask(r)} disabled={r.players >= r.max}><b>{r.name}</b><span>第 {r.day} 日</span><u>{r.code}</u><em class={cx(r.players > 0 && 'live')}>{r.players}/{r.max}</em>{r.locked && <Ico id="lock" size={15} />}</button>;
@@ -151,10 +154,11 @@ function Online({ app, saves, close, onLook }: { app: App; saves: SaveMeta[]; cl
     <div class="srv"><label class="fl"><span>名号</span><input class="input" value={name} maxLength={12} onInput={e => setName((e.target as HTMLInputElement).value)} /></label><label class="fl grow"><span>服务器地址</span><input class="input" value={server} placeholder={location.protocol.startsWith('http') ? `留空即为本站 ${location.host}` : 'http://192.168.1.8:8787'} onInput={e => setServer((e.target as HTMLInputElement).value)} onKeyDown={e => { if (e.key === 'Enter') void load(); }} /></label><Btn onClick={() => { setLocal('net', { server, code }); void load(); }} disabled={busy}>{busy ? '连接中' : '刷新'}</Btn></div>
     {invite.value && <div class="tipbox inv"><p>朋友邀你前往房间 <b>{invite.value}</b>。填好名号就可以进去了。</p><Btn kind="pri" disabled={busy} onClick={() => void byCode(invite.value)}>加入</Btn>{miss && <p class="bad">{miss}</p>}</div>}
     <div class="lob"><section><h4>房间</h4><div class="rooms scroll">{err && <div class="empty"><p>{err}</p><Btn sm onClick={() => void load()}>重试</Btn></div>}{!!old?.length && <><h5>去过的</h5>{old.map(r => <Room key={r.code} r={r} />)}</>}{hall && !err && <>{!!old?.length && <h5>大厅</h5>}{hall.map(r => <Room key={r.code} r={r} />)}{!hall.length && <div class="empty"><p>大厅里此刻没有公开的房间。可以自己开一间，或凭房间码加入朋友的。</p></div>}</>}{!rooms && !err && <div class="empty"><p>{busy ? '正在寻访……' : '填写服务器地址后点「刷新」。'}</p></div>}</div></section>
-      <section>{!mk ? <><h4>凭房间码加入</h4><div class="row"><input class="input codein" value={code} maxLength={5} placeholder="房间码" onInput={e => { setCode((e.target as HTMLInputElement).value.toUpperCase()); setMiss(''); }} onKeyDown={e => { if (e.key === 'Enter' && code.trim().length === 5) void byCode(); }} /><Btn kind="pri" disabled={busy || code.trim().length !== 5} onClick={() => void byCode()}>加入</Btn></div>{miss && !invite.value && <p class="bad">{miss}</p>}<h4>自己开一间</h4><p class="mute">房间存于服务器，成员散去后仍会保留，凭房间码随时回来。</p><Btn onClick={() => setMk(true)}>开设房间</Btn></>
+      <section>{!mk ? <><h4>凭房间码加入</h4><div class="row"><input class="input codein" value={code} maxLength={5} placeholder="房间码" onInput={e => { setCode((e.target as HTMLInputElement).value.toUpperCase()); setMiss(''); }} onKeyDown={e => { if (e.key === 'Enter' && code.trim().length === 5) void byCode(); }} /><Btn kind="pri" disabled={busy || code.trim().length !== 5} onClick={() => void byCode()}>加入</Btn></div>{miss && !invite.value && <p class="bad">{miss}</p>}<h4>自己开一间</h4><p class="mute">房间存于服务器，成员散去后仍会保留，凭房间码就能回来。太久没人来的可能会被清理。</p><Btn onClick={() => setMk(true)}>开设房间</Btn></>
         : <><h4>开设房间</h4><label class="fl"><span>房名</span><input class="input" value={f.name} maxLength={20} placeholder={`${name}的小队`} onInput={e => setF({ ...f, name: (e.target as HTMLInputElement).value })} /></label><label class="fl"><span>口令</span><input class="input" value={f.password} maxLength={32} placeholder="可以不设" onInput={e => setF({ ...f, password: (e.target as HTMLInputElement).value })} /></label>
           <div class="fl"><span>谁能进</span><div><div class="seg">{([['凭房间码', false], ['公开', true]] as const).map(([n, o]) => <button key={n} class={cx(f.open === o && 'act')} aria-pressed={f.open === o} onClick={() => setF({ ...f, open: o })}>{n}</button>)}</div><p class="mute">{f.open ? '有人在时会列进大厅，陌生人也能进来，并能拆建筑、开箱子。介意就设个口令。' : '不在大厅列出，把房间码或邀请链接发给朋友就能进。'}</p></div></div>
           <label class="fl"><span>天地</span><select class="input" value={f.save} onChange={e => setF({ ...f, save: (e.target as HTMLSelectElement).value })}><option value="">全新的天地</option>{saves.map(s => <option key={s.id} value={s.id}>以存档「{s.name}」开设（第 {s.day} 日）</option>)}</select></label>
           {!f.save && <div class="fl"><span>难度</span><div class="seg">{DIFF.map(([n], i) => <button key={n} class={cx(f.difficulty === i + 1 && 'act')} aria-pressed={f.difficulty === i + 1} onClick={() => setF({ ...f, difficulty: i + 1 })}>{n}</button>)}</div></div>}<label class="set"><span>允许切磋<em>队友之间可以互相伤害</em></span><button role="switch" aria-checked={f.pvp} class={cx('sw', f.pvp && 'on1')} onClick={() => setF({ ...f, pvp: !f.pvp })}><i /></button></label><div class="row"><Btn onClick={() => { setMk(false); setMkErr(''); }}>返回</Btn><Btn kind="pri" disabled={busy || !rooms} onClick={start}>{busy ? '开设中' : '开设并进入'}</Btn></div>{mkErr && <p class="bad" role="alert">{mkErr}</p>}</>}</section></div>
+    <div class="idn"><p class="mute">联机角色认的是这个浏览器：换浏览器、换设备或清除网站数据，都会变成新角色。先存好身份码，到新地方填入就能找回。</p><Btn sm onClick={() => void copyText(identity().token, '身份码已复制，请自己存好。别发给别人，谁拿到都能用你的角色')}>复制身份码</Btn><Btn sm onClick={useCode}>填入身份码</Btn></div>
   </div></Panel>;
 }

@@ -41,7 +41,7 @@ export class Rooms {
   }
   private get crowded() { let b = 0; for (const m of this.meta.values()) b += m.size; return this.meta.size >= this.lim.saved || b >= this.lim.disk; }
   /** 内存里的房间到上限时，先请走空着最久的一间（它已经存好盘） */
-  private makeRoom(): boolean { if (this.rooms.size + this.loading.size < this.lim.open) return true; const r = [...this.rooms.values()].filter(r => !r.game.online && !r.unloading && !r.busy).sort((a, b) => a.emptySince - b.emptySince)[0]; if (!r) return false; this.unload(r, true); return true; }
+  private makeRoom(): boolean { if (this.rooms.size + this.loading.size < this.lim.open) return true; const r = [...this.rooms.values()].filter(r => !r.game.online && !r.unloading && !r.busy).sort((a, b) => a.emptySince - b.emptySince)[0]; if (!r) return false; if (Date.now() - r.emptySince < 60e3) r.game.bus.emit('halt', {}); this.unload(r, true); return true; }
   /** 大厅只列出正有人在、且开房时选了公开的房间；其余的要报得出房间码才告诉（ask） */
   async list(ask: string[] = []): Promise<RoomInfo[]> {
     await this.ready; const info = (code: string): RoomInfo | undefined => { const m = this.meta.get(code), r = this.rooms.get(code); return m && { code, name: m.name, players: r?.game.online ?? 0, max: MAX_PLAYERS, locked: m.locked, day: r?.game.save.day ?? m.day }; };
