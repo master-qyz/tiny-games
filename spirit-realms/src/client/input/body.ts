@@ -40,8 +40,10 @@ export class Body {
   }
   private void(h: number) { return this.t.void !== null && h <= this.t.void; }
   ground(x: number, z: number, y: number, step = PLAYER.step) { const g = groundAt(this.t, this.cols, x, z, y, step); return this.void(g) ? -1e6 : g; }
+  /** 供求坡度用的高度：虚空不是坡，采到虚空时按脚下高度算，否则站在浮岛边沿的平地上会被当成陡坡推下去 */
+  private rim(x: number, z: number, cx: number, cz: number) { const h = this.t.height(x, z); return this.void(h) ? this.t.height(cx, cz) : h; }
   /** 地形梯度（上坡方向） */
-  private grad(x: number, z: number): [number, number, number] { const t = this.t, e = 0.55, gx = (t.height(x + e, z) - t.height(x - e, z)) / (2 * e), gz = (t.height(x, z + e) - t.height(x, z - e)) / (2 * e), l = Math.hypot(gx, gz); G[0] = l > 1e-5 ? gx / l : 0; G[1] = l > 1e-5 ? gz / l : 0; G[2] = l; return G; }
+  private grad(x: number, z: number): [number, number, number] { const e = 0.55, gx = (this.rim(x + e, z, x, z) - this.rim(x - e, z, x, z)) / (2 * e), gz = (this.rim(x, z + e, x, z) - this.rim(x, z - e, x, z)) / (2 * e), l = Math.hypot(gx, gz); G[0] = l > 1e-5 ? gx / l : 0; G[1] = l > 1e-5 ? gz / l : 0; G[2] = l; return G; }
 
   private step(dt: number, i: Intent) {
     const wt = this.t.water, live = !i.dead && i.mul > 0.01, feather = i.feather || this.featherT > 0; this.featherT -= dt; this.buffer -= dt; this.jumpT -= dt; this.waterT -= dt;

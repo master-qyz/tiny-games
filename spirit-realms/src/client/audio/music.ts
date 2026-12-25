@@ -109,7 +109,7 @@ export class Part {
   private fit(m: number, inst: string) { const [lo, hi] = RANGE[inst]; while (m < lo) m += 12; while (m > hi) m -= 12; return m; }
   private fitBase(inst: string, off = 0) { const lo = RANGE[inst][0] + 6 + off; let b = this.base(); while (b - 12 >= lo) b -= 12; while (b < lo) b += 12; return b; }
   /** 和弦音阶梯：从 base 附近最低的和弦音起第 i 级 */
-  private ladder(c: Chord, i: number, base: number) { const pc = [...new Set(c.t.map(x => ((x % 12) + 12) % 12))].sort((a, b) => a - b), rp = ((c.t[0] % 12) + 12) % 12, r = pc.indexOf(rp), k = (r + i) % pc.length, o = Math.floor((r + i) / pc.length); return base + pc[k] + o * 12 - (rp > 7 ? 12 : 0); }
+  private ladder(c: Chord, i: number, base: number) { const pc = [...new Set(c.t.map(x => ((x % 12) + 12) % 12))].sort((a, b) => a - b), rp = ((c.t[0] % 12) + 12) % 12, r = pc.indexOf(rp), n = pc.length, k = ((r + i) % n + n) % n, o = Math.floor((r + i) / n); return base + pc[k] + o * 12 - (rp > 7 ? 12 : 0); }
   private tone(l: Layer, inst: string, t: number, m: number, d: number, v: number, o: { from?: number; off?: number; bend?: [number, number]; raw?: boolean } = {}) {
     const c = this.g.c, lv = RANGE[inst][2] * v; if (!o.raw) t += (this.R.next() - 0.5) * 0.014;
     if (inst in WINDS) { this.ev(t, x => blow(c, this.L[l], inst, x, m, d * this.unit * 0.96, lv, { from: o.from })); return; }

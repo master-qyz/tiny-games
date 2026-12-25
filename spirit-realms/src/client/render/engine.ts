@@ -104,7 +104,7 @@ export function createEngine(c: Ctx, canvas: HTMLCanvasElement): Engine & { qual
     /** 换世界时的墨幕：盖住后不再绘制场景，装好、着色器编译完再揭开 */
     veil(on: boolean, now = false) { overlay.veilTo = on ? 1 : 0; if (now) overlay.veil = overlay.veilTo; }, get veiled() { return overlay.veil > 0.999; },
     /** 预编译当前场景的着色器（支持并行编译的显卡驱动上不占主线程），最多等 5 秒 */
-    warm() { if (lost) return Promise.resolve(); renderer.setRenderTarget(post ? post.rt : null); let p: Promise<unknown>; try { p = renderer.compileAsync(scene, camera); } catch (x) { console.warn('[engine] warm', x); p = Promise.resolve(); } renderer.setRenderTarget(null); return Promise.race([p, new Promise(r => setTimeout(r, 5000))]).then(() => {}); },
+    warm() { if (lost) return Promise.resolve(); renderer.setRenderTarget(post ? post.rt : null); let p: Promise<unknown>; try { if (renderer.extensions.has('KHR_parallel_shader_compile')) p = renderer.compileAsync(scene, camera); else { renderer.compile(scene, camera); p = Promise.resolve(); } /* 没有并行编译扩展时两者等价，前者还会往控制台报一条警告 */ } catch (x) { console.warn('[engine] warm', x); p = Promise.resolve(); } renderer.setRenderTarget(null); return Promise.race([p, new Promise(r => setTimeout(r, 5000))]).then(() => {}); },
     shake(power: number) { trauma = Math.min(1, trauma + Math.max(0, power) * 0.75); }, tint(color: string | null, amount: number, dur?: number) { overlay.set(color, amount, dur); },
   };
   c.settings.fov.subscribe(v => { camera.fov = v; camera.updateProjectionMatrix(); }); e.setQuality(q); return e;

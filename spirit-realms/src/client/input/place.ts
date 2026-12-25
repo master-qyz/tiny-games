@@ -24,6 +24,8 @@ export class Builder {
     this.box.renderOrder = 7; this.fill.renderOrder = 6; this.grid.renderOrder = 5; this.grid.frustumCulled = false; this.g.add(this.box, this.fill, this.grid); this.g.visible = false; c.engine.scene.add(this.g);
   }
   get active() { return !!this.def || this.demolish; }
+  /** 工坊、灵枢柱、床、箱子这类多半只要一座：落成即收手，按住 Shift 可连放 */
+  get single() { const d = this.def; return !!d && d.snap === 'top' && !['decor', 'light', 'plot'].includes(d.func.t); }
   start(id: string | null) {
     this.ghost?.root.removeFromParent(); this.ghost?.dispose(); this.ghost = null; this.def = null; this.demolish = false; this.at = null; this.hot = 0; this.ok = false; this.why = undefined; this.g.visible = false; this.lastKey = ''; this.fresh = true; if (!id) return;
     if (id === 'demolish') { this.demolish = true; return; } const d = getBuilding(id); if (!d) return; this.def = d; this.lift = 0; this.ghost = makeGhost(id); if (this.ghost) this.g.add(this.ghost.root);
@@ -62,7 +64,8 @@ export class Builder {
   /** 执行放置/拆除；连放时同一格不重复发送 */
   commit(held: boolean): boolean {
     if (this.demolish) { if (!this.hot || !this.ok) return false; const k = 'd' + this.hot, def = this.c.store.ents.get(this.hot)?.v.def ?? ''; if (held && (k === this.lastKey || def !== this.lastDef)) return false; this.lastKey = k; this.lastDef = def; this.c.send({ c: 'demolish', id: this.hot }); return true; }
-    const p = this.at, d = this.def; if (!p || !d) return false; const k = `${p.x},${p.y.toFixed(1)},${p.z},${p.rot}`; if (held && (k === this.lastKey || !this.ok)) return false; if (!this.ok) { if (this.why) this.c.ui.toast(this.why, 'bad'); return false; }
+    const p = this.at, d = this.def; if (!p || !d) return false; const k = `${p.x},${p.z},${p.rot}`;   // 不看高度：刚落成的那块会把虚影顶高一层，按住不放便会原地一层层叠上去
+    if (held && (k === this.lastKey || !this.ok)) return false; if (!this.ok) { if (this.why) this.c.ui.toast(this.why, 'bad'); return false; }
     this.lastKey = k; this.envT = 0; this.c.send({ c: 'build', bld: d.id, x: p.x, y: p.y, z: p.z, rot: p.rot }); return true;
   }
   dispose() { this.start(null); this.g.removeFromParent(); this.box.geometry.dispose(); (this.box.material as THREE.Material).dispose(); this.fill.geometry.dispose(); (this.fill.material as THREE.Material).dispose(); this.grid.geometry.dispose(); (this.grid.material as THREE.Material).dispose(); }

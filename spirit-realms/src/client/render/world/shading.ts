@@ -31,15 +31,15 @@ if (!C.opaque_fragment.includes('SR_FOGGED')) {
 }
 /**
  * 镜头透视孔：物体挡在镜头与主角之间、或贴到镜头跟前时，用抖动镂空露出主角（树冠、灌木、头顶屋檐等不参与镜头碰撞的东西）。
- * uSee=主角胸口的视空间坐标，w=1 启用。片元着色器里需有 vViewPosition。
+ * uSee=主角胸口的视空间坐标，w=1 启用。片元着色器里需有 vViewPosition；leaf=1 为枝叶，镜头钻进树冠时让得更开。
  */
 /** 是否启用由世界模块决定，只在主画面绘制期间生效（头像、图标共用这些材质，不受影响） */
 export const see = { on: false };
 export const SEE = { uSee: { value: new THREE.Vector4(0, 0, -1, 0) } };
 export const SEE_GLSL = `
 uniform vec4 uSee;
-void srSee( vec3 p, float keep ){ float d = -p.z, D = -uSee.z; if( uSee.w < .5 || d > D - .7 ) return;
-  float s = d / max( D, .1 ), hole = smoothstep( 1.1, 2.7, length( p.xy - uSee.xy * s ) / max( s, .02 ) ), k = min( mix( 1., hole, smoothstep( D - .7, D - 1.6, d ) ), smoothstep( .7, 3., length( p ) ) );
+void srSee( vec3 p, float keep, float leaf ){ float d = -p.z, D = -uSee.z; if( uSee.w < .5 || d > D - .7 ) return;
+  float s = d / max( D, .1 ), hole = smoothstep( 1.1, 2.7, length( p.xy - uSee.xy * s ) / max( s, .02 ) ), k = min( mix( 1., hole, smoothstep( D - .7, D - 1.6, d ) ), smoothstep( .5, mix( 1.8, 4.2, leaf * smoothstep( -1.6, -.4, p.y ) ), length( p ) ) );
   if( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) > mix( keep, 1., k ) ) discard; }
 `;
 /** 雾色 uniform 始终保持线性（three 默认会在直出时转 sRGB，与上面的约定冲突） */

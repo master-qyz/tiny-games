@@ -34,7 +34,7 @@ export class Store {
   realm: Signal<SelfSections['realm']> = signal(null);
   party: Signal<Extract<SMsg, { m: 'party' }>['p']> = signal([]);
   chat: Signal<{ from: string; text: string; sys?: boolean; at: number }[]> = signal([]);
-  ping = signal(0);
+  ping = signal(0); /** 联机时已有几秒收不到服务器消息，0=正常 */ quiet = signal(0);
   /** 当前选中的快捷栏格（-1=空手，左键用灵兵）：输入模块与 HUD 共同读写 */
   hotSel = signal(-1);
   /** 最近一次自动保存的时间戳(ms) */
@@ -52,7 +52,7 @@ export class Store {
   /** 推进地形生成约 ms 毫秒，完成后进入新世界并补放积压消息 */
   pump(ms: number) { const h = this.held; if (!h) return; const t = stepTerrain(mustWorld(h.m.def), h.m.seed, h.m.realm?.tier, ms); if (!t) return; this.held = null; this.loading.value = false; this.enter(h.m, t); this.recv(h.rest); }
   /** 离开对局：丢弃未完成的切换 */
-  drop() { this.held = null; this.loading.value = false; }
+  drop() { this.held = null; this.loading.value = false; this.quiet.value = 0; }
   private enter(m: Extract<SMsg, { m: 'world' }>, terrain: Terrain) {
     for (const e of this.ents.values()) this.emit('del', e); this.ents.clear(); this.you = m.you; const def = mustWorld(m.def), cols = new ColliderSet(); cols.add(...collidersForSolids(terrain));
     this.info = { key: m.worldId, def, seed: m.seed, tier: m.realm?.tier ?? 0, terrain, cols, weather: m.weather }; this.me = { x: m.x, y: m.y, z: m.z, rot: this.me.rot };

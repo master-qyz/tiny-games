@@ -11,24 +11,26 @@ import { Minimap } from './minimap';
 import { Crosshair, Pins, Prompt } from './center';
 import { Chat, Discoveries, Loots, Status, Toasts } from './feed';
 import { Coach, Tracker } from './quest';
+import { Debut, staging } from './debut';
+import { EmoteBar } from './signal';
 import { BossBar, Edges, Leaving, LobbyBar, RealmSide, RealmTop } from './top';
 
 const DOCK: [PanelId | 'chat', string, string][] = [['bag', 'bag', '行囊'], ['array', 'array', '灵阵'], ['craft', 'craft', '制作'], ['build', 'build', '营造'], ['quests', 'quests', '任务'], ['chat', 'chat', '聊天'], ['menu', 'menu', '更多']];
 /** 这些界面自成一屏，HUD 退场 */
 const HUSH = new Set<string>(['dialog', 'map', 'menu', 'realmEnd', 'death']);
 /** 触屏的面板入口条 */
-function Dock({ app }: { app: App }) { return <nav class="dock on">{DOCK.map(([id, ic, n]) => <button key={id} onClick={() => id === 'chat' ? (chatOpen.value = !chatOpen.value) : app.ui.open(id)}><Ico id={ic} size={20} /><span>{n}</span></button>)}</nav>; }
+function Dock({ app }: { app: App }) { return <nav class="dock on">{DOCK.map(([id, ic, n]) => <button key={id} aria-label={n} onClick={() => id === 'chat' ? (chatOpen.value = !chatOpen.value) : app.ui.open(id)}><Ico id={ic} size={20} /><span>{n}</span></button>)}</nav>; }
 export function Hud({ app }: { app: App }) {
   const down = app.store.vit.value?.downed !== undefined, tch = touch.value;
-  return <div class={cx('hud', compact.value && 'compact', portrait.value && 'tall', tch && 'touch', !!route.value && 'busy', HUSH.has(route.value?.id ?? '') && 'hush', !!app.ctl.hud.build.value && 'building', !!app.store.realm.value && 'inrealm')}>
+  return <div class={cx('hud', compact.value && 'compact', portrait.value && 'tall', tch && 'touch', !!route.value && 'busy', staging.value && 'stage', HUSH.has(route.value?.id ?? '') && 'hush', !!app.ctl.hud.build.value && 'building', !!app.store.realm.value && 'inrealm')}>
     <Edges app={app} /><Pins app={app} />{!down && <><Crosshair app={app} /><Prompt app={app} /></>}<Leaving app={app} />
     <div class="h-tl"><Vitals app={app} /><BuffRow app={app} /><Allies app={app} />{!down && <Coach app={app} />}{!compact.value && <Discoveries app={app} species />}{compact.value && <Chat app={app} />}</div>
     <div class="h-tr"><Minimap app={app} /><Status app={app} /><RealmSide app={app} /><Tracker app={app} /></div>
     <div class="h-tc"><RealmTop app={app} /><BossBar app={app} /><LobbyBar app={app} /></div>
     {!compact.value && <div class="h-bl"><Chat app={app} /></div>}<Loots />
-    <div class="h-bc"><Hotbar app={app} />{tch && <Dock app={app} />}</div>
+    <div class="h-bc"><EmoteBar app={app} /><Hotbar app={app} />{tch && <Dock app={app} />}</div>
     {!down && (tch ? <TouchPad app={app} /> : <Formation app={app} />)}
-    <Discoveries app={app} species={compact.value ? undefined : false} />
+    <Discoveries app={app} species={compact.value ? undefined : false} /><Debut app={app} />
   </div>;
 }
 export { Toasts };

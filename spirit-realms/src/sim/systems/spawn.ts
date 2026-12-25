@@ -46,7 +46,7 @@ function site(w: World, x: number, z: number): Site | undefined {
 }
 type SpawnRow = WorldDef['spawns'][number];
 /** 初见保护：低等级地带不刷好斗的灵兽与精英；野兽下手较轻、体魄较弱，随等级渐至足额（攻击 Lv13、生命 Lv8）。首次结契前玩家只有一双拳头 */
-const GENTLE = 4, softAtk = (lv: number) => Math.min(1, 0.5 + (lv - 1) / 24), softHp = (lv: number) => Math.min(1, 0.72 + (lv - 1) / 25);
+const GENTLE = 4, /* 三级以下再收一档：头一回结契多半站着对打，不该被一级小兽放倒 */ softAtk = (lv: number) => Math.min(1, 0.5 + (lv - 1) / 24, 0.34 + (lv - 1) * 0.095), softHp = (lv: number) => Math.min(1, 0.72 + (lv - 1) / 25);
 function choose(w: World, s: Site, lv: number): SpeciesDef | undefined {
   const night = isNight(w), l: { d: SpeciesDef; w: number }[] = [];
   for (const r of w.def.spawns as SpawnRow[]) {

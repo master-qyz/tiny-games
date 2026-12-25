@@ -26,7 +26,7 @@ export function solidMaterial(uni: Uni, art: Art, o: { spin?: boolean } = {}): T
       vW = ( modelMatrix * srW ).xyz; vWN = normalize( mat3( modelMatrix ) * srN );`,
     fPars: `varying vec3 vW; varying vec3 vWN; varying vec4 vAux; uniform vec3 uCap, uSkyTop, uFogC, uLit, uAmb; uniform vec2 uCapK; uniform float uNight, uSnow, uWet, uWaterY; vec3 srEmit; ${NOISE_GLSL}${CLOUD_GLSL}${SEE_GLSL} uniform vec3 uFocus;`,
     fColor: `
-      if( vW.y > uFocus.y + 2.1 ) srSee( -vViewPosition, .12 ); else if( uSee.w > .5 && length( vViewPosition ) < .3 + .5 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) ) discard;
+      if( vW.y > uFocus.y + 2.1 ) srSee( -vViewPosition, .12, 0. ); else if( uSee.w > .5 && length( vViewPosition ) < .3 + .5 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) ) discard;
       float mt = floor( vAux.x + .5 ), gw = vColor.a; vec3 WN = normalize( vWN ), A = abs( WN ), c = vColor.rgb * vColor.rgb, V = normalize( cameraPosition - vW ); vec2 uv = A.y > .68 ? vW.xz : ( A.x > A.z ? vW.zy : vW.xy ); vec4 n1 = nz( uv * .1 ), n2 = nz( uv * .33 ); srEmit = vec3( 0. ); float capA = 0., spec = 0.;
       if( mt < .5 ){ c *= .8 + .36 * n1.g; c *= .92 + .16 * n2.r; c = mix( c, c * .62, smoothstep( .05, .0, n2.a ) * step( .56, n1.r ) ); capA = 1.; }
       else if( mt < 1.5 ){ vec2 q = A.y > .68 ? uv / 1.1 : vec2( uv.x / 1.35, vW.y / .66 ); q.x += mod( floor( q.y ), 2. ) * .5; vec2 f = abs( fract( q ) - .5 ), e = ( .5 - f ) * vec2( 1.35, .66 ); float gap = smoothstep( .055 + n2.g * .03, .015, min( e.x, e.y ) ), h = hash2( floor( q ) ); c *= .76 + .4 * h; c *= .86 + .28 * n1.g; c = mix( c, c * .42, gap ); capA = 1.; }

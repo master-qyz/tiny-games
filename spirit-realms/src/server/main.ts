@@ -38,8 +38,9 @@ setInterval(() => { for (const ws of wss.clients) { if (!alive.has(ws)) { ws.ter
 server.on('error', e => { console.error((e as NodeJS.ErrnoException).code === 'EADDRINUSE' ? `端口 ${PORT} 已被占用，请用 PORT=xxxx 指定其他端口` : e); process.exit(1); });
 server.listen(PORT, HOST, () => {
   console.log(`\n  灵幻万界 联机服务器已启动\n  本机:   http://localhost:${PORT}`);
-  for (const l of Object.values(networkInterfaces()).flat()) if (l && l.family === 'IPv4' && !l.internal) console.log(`  局域网: http://${l.address}:${PORT}`);
-  console.log('  把局域网地址发给同一网络下的朋友即可联机（每个房间最多 10 人）\n');
+  const lan = HOST === '0.0.0.0' || HOST === '::' ? Object.values(networkInterfaces()).flat().filter(l => l && l.family === 'IPv4' && !l.internal) : [];
+  for (const l of lan) console.log(`  局域网: http://${l!.address}:${PORT}`);
+  console.log(lan.length ? '  把局域网地址发给同一网络下的朋友即可联机（每个房间最多 10 人）\n' : `  当前只监听 ${HOST}\n`);
 });
 // 兜底：漏网的异常只记日志，不让一个人的问题断开所有房间
 process.on('uncaughtException', e => console.error('[未捕获异常]', e)); process.on('unhandledRejection', e => console.error('[未处理的拒绝]', e));

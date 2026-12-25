@@ -1,0 +1,43 @@
+/**
+ * 十人同房：一个真实页面 + 九个直连机器人，量客户端每帧脚本耗时、绘制次数、流量与服务器占用。
+ *   node tests/e2e/net-ten.mjs
+ * 依次量：独自一人、十人站着、十人边跑边混战。机器人带满十一位灵阵，轮流放幻技。环境变量见 lib.mjs，截图在 E2E_OUT。
+ * 软件渲染的帧率没有参考价值，看「脚本」（主循环里除渲染外的一切）与绘制次数、三角形数。
+ */
+import { readFileSync } from 'node:fs';
+import { cpus, loadavg } from 'node:os';
+import { dist, launch, sleep } from './lib.mjs';
+import { bot, ease, gameServer, host, newPage, ok } from './net-lib.mjs';
+
+const SETS = [['leafox', 'galehawk', 'voltel', 'pebblehog', 'cindercub', 'frostowl', 'inkoct', 'windkoi', 'magmadon', 'yetimp', 'sandviper'], ['cindercub', 'windkoi', 'frostowl', 'yetimp', 'leafox', 'voltel', 'galehawk', 'sandviper', 'magmadon', 'pebblehog', 'inkoct'], ['voltel', 'inkoct', 'windkoi', 'sandviper', 'galehawk', 'pebblehog', 'cindercub', 'leafox', 'magmadon', 'frostowl', 'yetimp']];
+const SLOTS = ['weapon', 'wing', 'relic', 'armor', 'r1', 'r2', 'r3', 'r4', 'core', 'f1', 'f2'], cpu = pid => { const l = readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1].split(' '); return (+l[11] + +l[12]) * 10; };
+const srv = await gameServer({ web: dist() }), b = await launch(), g = await newPage(b, srv.url, '房主', { w: 960, h: 540 }), bots = [];
+await g.step('开房', async () => { const code = g.code = await host(g, { name: '十人' }); await g.cheat('god', 'lv 40', 'beast all 40', 'time 10', 'weather clear'); return code; }, true);
+await g.ev(() => {
+  const a = window.__app, M = window.__m = { on: false, frame: [], msg: [], long: [], bytes: 0, r: 0 }, R = a.engine.render; a.engine.render = dt => { const t = performance.now(); R(dt); M.r += performance.now() - t; };
+  const L = a.loop; a.loop = t => { const s = performance.now(); M.r = 0; L(t); if (M.on) M.frame.push(performance.now() - s - M.r); }; const V = a.store.recv.bind(a.store); a.store.recv = ms => { const s = performance.now(); V(ms); if (M.on) M.msg.push(performance.now() - s); };
+  new PerformanceObserver(l => { if (M.on) for (const e of l.getEntries()) M.long.push(Math.round(e.duration)); }).observe({ entryTypes: ['longtask'] });
+});
+/** 量 ms 毫秒；画面放慢到两秒一帧，免得渲染占满主线程 */
+async function measure(name, ms, limit) {
+  await ease(g, 2000); const c0 = cpu(srv.pid), n0 = bots.reduce((n, x) => n + x.bytes, 0); await g.ev(() => { const M = window.__m; M.frame = []; M.msg = []; M.long = []; M.on = true; }); const t0 = Date.now(); await sleep(ms); const dt = Date.now() - t0;
+  const r = await g.ev(() => { const M = window.__m, a = window.__app, s = [...M.frame].sort((x, y) => x - y), q = k => +(s[Math.floor(s.length * k)] ?? 0).toFixed(1), i = a.engine.renderer.info; M.on = false; return { 帧数: s.length, 脚本平均: +(s.reduce((x, y) => x + y, 0) / s.length).toFixed(2), 中位: q(0.5), 九五: q(0.95), 最长: +(s.at(-1) ?? 0).toFixed(1), 收包平均: +(M.msg.reduce((x, y) => x + y, 0) / Math.max(1, M.msg.length)).toFixed(2), 实体: a.store.ents.size, 延迟: a.store.ping.value }; });
+  await g.shot(name); Object.assign(r, await g.ev(() => { const i = window.__app.engine.renderer.info.render; return { 绘制: i.calls, 三角形: i.triangles }; }), { 服务器占核: +((cpu(srv.pid) - c0) / dt * 100).toFixed(0) + '%', 每人流量: bots.length ? +((bots.reduce((n, x) => n + x.bytes, 0) - n0) / bots.length / dt).toFixed(1) + ' KB/s' : '—' });
+  console.log(`  ${name}`, JSON.stringify(r)); ok(r.脚本平均 < limit, `每帧脚本 ${r.脚本平均} 毫秒，超过 ${limit}`); return `脚本 ${r.脚本平均} 毫秒，绘制 ${r.绘制} 次，服务器 ${r.服务器占核}，每人 ${r.每人流量}`;
+}
+console.log(`${cpus().length} 核，系统负载 ${loadavg().map(x => x.toFixed(1))}`); await sleep(4000); await g.step('独自一人', () => measure('独自', 6000, 8));
+await g.step('九人入房', async () => {
+  const p = await g.me(); for (let i = 0; i < 9; i++) { const x = await bot(srv.url, g.code, '客' + (i + 1)); bots.push(x); await x.until(x => x.vit); x.cheat('lv 40', 'tech all', 'beast all 40', 'god'); } await sleep(1500);
+  bots.forEach((x, i) => { SLOTS.forEach((s, k) => { const u = (x.self.beasts ?? []).find(q => q.sp === SETS[i % 3][k])?.uid; if (u) x.send({ c: 'loadout', slot: s, uid: u }); }); x.cheat(`tp ${p.x + Math.sin(i * 0.7) * 5} ${p.z + Math.cos(i * 0.7) * 5}`); }); await sleep(2500);
+  const seen = await g.ev(() => [...window.__app.store.ents.values()].filter(e => e.v.k === 'player').map(e => [e.v.name, Object.keys(e.v.gear ?? {}).length])); ok(seen.length === 10, `只看到 ${seen.length} 人`); ok(seen.filter(s => s[1] >= 4).length >= 9, '有人的幻化没显示：' + JSON.stringify(seen)); return `${bots.length} 人`;
+}, true);
+await g.step('十人站着', () => measure('十人站着', 8000, 10));
+await g.step('十人混战', async () => {
+  await g.cheat('spawn sandviper 40 5', 'spawn yetimp 40 5', 'spawn cindercub 40 5'); let k = 0; const home = bots.map(x => [x.x, x.z]), keys = ['weapon', 'wing', 'relic', 'armor', 'combo', 'ult'];
+  const t = setInterval(() => { k++; bots.forEach((x, i) => { const foe = [...x.ents.values()].filter(e => e.k === 'beast' && e.data?.mode === 'wild' && Math.hypot(e.x - x.x, e.z - x.z) < 18)[0] ?? { x: x.x + 3, y: x.y, z: x.z }; const a = k * 0.1 + i; x.move(home[i][0] + Math.sin(a) * 2, home[i][1] + Math.cos(a) * 2, 'run'); if (k % 5 === i % 5) x.send({ c: 'attack', aim: x.aim(foe, foe.id) }); if (k % 14 === i) x.send({ c: 'cast', key: keys[(k / 14 | 0) % 6], aim: x.aim(foe, foe.id) }); if (k % 40 === 0) x.cheat('heal'); }); if (k % 60 === 0) bots[0].cheat('spawn sandviper 40 6'); }, 100);
+  try { await sleep(1500); return await measure('十人混战', 15000, 16); } finally { clearInterval(t); }
+});
+await g.step('全员仍在线', async () => { ok(bots.every(x => !x.closed), '有人掉线：' + bots.map(x => x.closed)); const n = await g.ev(() => window.__app.store.party.value.length); ok(n === 10, `队伍里 ${n} 人`); await g.panel('KeyP', 'party'); await g.shot('十人队伍'); await g.close(); });
+await g.step('散场', async () => { bots.forEach(x => x.close()); await g.until(() => [...window.__app.store.ents.values()].filter(e => e.v.k === 'player').length === 1, null, 8000, '离开的人从画面上消失'); });
+g.logs = g.logs.filter(x => !/KHR_parallel_shader_compile/.test(x)); process.exitCode = g.report() ? 1 : 0; const bad = srv.log().split('\n').filter(l => /\[(room|cmd|join|ws|未|存档)/.test(l)); if (bad.length) { console.log('服务器报错：\n  ' + bad.slice(0, 10).join('\n  ')); process.exitCode = 1; }
+await b.close(); await srv.close();

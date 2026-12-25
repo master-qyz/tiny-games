@@ -2,6 +2,7 @@
 import './title.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
+import { signal } from '@preact/signals';
 import type { App } from '../app';
 import { identity, setIdentity } from '../app';
 import type { RoomInfo } from '../../shared/protocol';
@@ -25,7 +26,7 @@ const played = (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))} 分
 /** 载入帷幕：等第一帧世界数据到来 */
 async function enter(name: string, title: string, f: () => Promise<void>) {
   veil.value = { name, title, k: nextKey(), busy: true }; notice.value = '';
-  try { await new Promise(r => setTimeout(r, 60)); await f(); } catch (e) { const r = net.peek(); titleView.value = r ? 'online' : 'home'; if (r && attempt) lost.value = { ...attempt, ask: false }; veil.value = null; net.value = null; notice.value = netText((e as Error).message || '进入失败，请再试一次'); }
+  try { await new Promise(r => setTimeout(r, 60)); await f(); } catch (e) { const r = net.peek(); titleView.value = r ? 'online' : 'home'; if (r && attempt) lost.value = { ...attempt, ask: false }; veil.value = null; net.value = null; notice.value = netText((e as Error).message || '进入失败，请再试一次'); if (r) retryNext(); }
 }
 const play = (app: App, save: GameSave) => { app.audio.unlock(); return enter(save.name, '灵息流转，天地初开', async () => { setLocal('last', { id: save.id }); await app.startLocal(save); }); };
 const LOGIN_WAIT = 12000;
@@ -38,7 +39,7 @@ export function Title({ app }: { app: App }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && view !== 'home') { e.preventDefault(); go(view === 'new' ? 'saves' : 'home'); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [view]);
   const lastId = getLocal('last', { id: '' }).id, last = saves?.find(s => s.id === lastId) ?? saves?.[0], resume = async (id: string) => { const s = await getSave(id); if (s) await play(app, s); else toast('存档读取失败', 'bad'); }, click = (v: View) => () => { app.audio.unlock(); app.audio.ui('click'); go(v); }, home = () => { app.audio.ui('close'); go('home'); void reload(); };
   const Item = ({ children, sub, onClick, main }: { children: ComponentChildren; sub?: ComponentChildren; onClick: () => void; main?: boolean }) => <button class={cx('mi', main && 'main')} onClick={onClick}><b>{children}</b>{sub && <span>{sub}</span>}</button>;
-  return <div class={cx('title fw on', small && 'small', tall && 'tall', view !== 'home' && 'sub', own && 'own')}>
+  return <div class={cx('title fw on', small && 'small', tall && 'tall', view !== 'home' && 'sub', own && 'own')} onPointerDownCapture={stopRetry}>
     {own && <canvas ref={back} class="bd" />}<div class="shade" />
     <header><canvas ref={logo} aria-label="灵幻万界" role="img" /><p><Emblem size={small ? 24 : 30} /><span>兽化兵甲　纹改乾坤</span></p></header>
     {view === 'home' && <nav>
@@ -46,7 +47,7 @@ export function Title({ app }: { app: App }) {
       <Item main={!last} onClick={click(saves?.length ? 'saves' : 'new')} sub={saves?.length ? `${saves.length} 份存档` : undefined}>{saves?.length ? '存档' : '开始游戏'}</Item>
       <Item onClick={click('online')}>联机</Item><Item onClick={click('settings')}>设置</Item><Item onClick={click('help')}>玩法与按键</Item>
     </nav>}
-    {notice.value && <div class="notice" role="alert"><span>{notice.value}</span>{lost.value && <Btn sm onClick={() => { const l = lost.value!; notice.value = ''; if (l.ask) promptAsk(`「${l.name || l.code}」需要口令`, '', v => joinRoom(app, l.server, l.code, v, l.name)); else joinRoom(app, l.server, l.code, l.pw, l.name); }}>{lost.value.ask ? '重输口令' : '重新加入'}</Btn>}<button class="x" aria-label="知道了" onClick={() => { notice.value = ''; lost.value = null; }}><Ico id="close" size={16} /></button></div>}
+    {notice.value && <div class="notice" role="alert"><span>{notice.value}{retry.value > 0 && <b>　正在自动重连（第 {retry.value} 次）……</b>}</span>{lost.value && <Btn sm onClick={() => { const l = lost.value!; notice.value = ''; if (l.ask) promptAsk(`「${l.name || l.code}」需要口令`, '', v => joinRoom(app, l.server, l.code, v, l.name)); else joinRoom(app, l.server, l.code, l.pw, l.name); }}>{lost.value.ask ? '重输口令' : '重新加入'}</Btn>}<button class="x" aria-label="知道了" onClick={() => { notice.value = ''; lost.value = null; }}><Ico id="close" size={16} /></button></div>}
     {view === 'saves' && <Saves app={app} list={saves ?? []} reload={reload} onNew={click('new')} close={home} resume={resume} />}
     {view === 'new' && <Create app={app} close={() => go(saves?.length ? 'saves' : 'home')} />}{view === 'look' && <Create app={app} lookOnly close={() => go('online')} />}
     {view === 'online' && <Online app={app} saves={saves ?? []} close={home} onLook={() => go('look')} />}{view === 'settings' && <SettingsPanel app={app} close={home} />}{view === 'help' && <HelpPanel app={app} close={home} />}
@@ -103,6 +104,15 @@ function joinRoom(app: App, server: string, code: string, pw?: string, name = ''
     net.value = { server, code, name }; attempt = { server, code, name, pw, ask: false }; await app.joinRemote(server, code, pw || undefined); const mine = attempt; setTimeout(() => { if (veil.value?.busy && attempt === mine) { app.leave('服务器没有回应'); veil.value = null; } }, LOGIN_WAIT); });
 }
 let attempt: import('./neterr').Lost | null = null;
+/** 意外断线后自动重进，间隔渐长；玩家在标题上动手，或次数用尽即停。0=未在重试 */
+const GAPS = [1200, 3000, 6000, 10000, 15000, 20000], retry = signal(0); let retryApp: App | null = null, retryT: ReturnType<typeof setTimeout> | undefined;
+export const stopRetry = () => { clearTimeout(retryT); retry.value = 0; retryApp = null; };
+/** 掉线（而非被请出、口令不对等）时由界面总装调用；进入世界后 stopRetry 归零 */
+export function rejoinSoon(app: App) { retryApp = app; retryNext(); }
+function retryNext() {
+  const app = retryApp, l = lost.peek(), n = retry.peek(); clearTimeout(retryT); if (!app) return; if (!l || l.ask || n >= GAPS.length) return stopRetry();
+  retry.value = n + 1; retryT = setTimeout(() => { if (lost.peek() === l && !app.playing) joinRoom(app, l.server, l.code, l.pw, l.name); else stopRetry(); }, GAPS[n]);
+}
 /** 离开房间时记下去处；why 为空表示自己离开 */
 export const leftRoom = (why: string, was: { code: string; name: string } | null) => { lost.value = why && was && canRetry(why) && attempt ? { ...attempt, code: was.code || attempt.code, name: was.name || attempt.name, ask: /密码错误|尝试过多/.test(why) } : null; };
 async function api<T>(server: string, body?: unknown): Promise<T> {

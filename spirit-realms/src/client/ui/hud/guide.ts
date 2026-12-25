@@ -12,6 +12,7 @@ import { SLOT_INFO } from '../../../shared/data/elements';
 import { xpToNext } from '../../../shared/formulas';
 import { isNight } from '../../input/focus';
 import { goalNeed, trackedQuest } from './mapdata';
+import { factsOf } from '../panels/spirit/calc';
 
 export interface Guide {
   quest: QuestDef; /** 正在做的目标序号 */ i: number; text: string;
@@ -46,11 +47,12 @@ type Part = Omit<Guide, 'quest' | 'i'>;
 function lack(a: App, what: string, cost: { id: string; n: number }[]): Part | null {
   const miss = cost.map(c => ({ ...c, have: count(a, c.id) })).filter(c => c.have < c.n); if (!miss.length) return null;
   const m = miss[0], item = m.id === 'paper' ? 'fiber' : m.id, beast = m.id === 'meat';
-  return { text: `${what}还缺材料。${FROM[m.id] ?? ''}`, need: miss, open: m.id === 'paper' ? { craft: { recipe: 'paper' } } : undefined, seek: beast ? e => wild(e) && getSpecies(e.v.sp ?? '')?.family === 'beast' : e => e.v.k === 'node' && nodeDrops(e.v.def, item) && (e.v.hpp ?? 1) > 0, mark: getItem(item)?.name };
+  const how = item === 'wood' || item === 'stone' || item === 'fiber' ? `缺${getItem(item)?.name}：${gather(a, item).text}` : FROM[m.id] ?? '';   // 有了斧镐、幻技，就按手头最顺手的办法说
+  return { text: `${what}还缺材料。${how}`, need: miss, open: m.id === 'paper' ? { craft: { recipe: 'paper' } } : undefined, seek: beast ? e => wild(e) && getSpecies(e.v.sp ?? '')?.family === 'beast' : e => e.v.k === 'node' && nodeDrops(e.v.def, item) && (e.v.hpp ?? 1) > 0, mark: getItem(item)?.name };
 }
 function gather(a: App, item: string): Part {
   const s = a.store, seek = (e: CEnt) => e.v.k === 'node' && nodeDrops(e.v.def, item) && (e.v.hpp ?? 1) > 0, kind = item === 'wood' ? 'chop' : item === 'fiber' ? 'reap' : 'mine', t = tool(a, kind), sk = s.loadout.value?.compiled.skills.weapon, touch = a.settings.touch.value, name = getItem(item)?.name ?? '';
-  if (sk && item === 'wood') return { text: `对着树按右键施放「${sk.name}」，一次能伐倒好几棵。${t ? `也可以${take(t, touch)}来砍。` : ''}`, seek, mark: name };
+  if (sk && item !== 'fiber' && (factsOf(sk).world[kind] ?? 0) > 1.5) return { text: `对着${item === 'wood' ? '树' : '岩石'}按右键施放「${sk.name}」，一招顶好几下。${t ? `灵力不够时${take(t, touch)}接着采。` : ''}`, seek, mark: name };   // 只有这一式真能伐木、采矿才这么说
   const what = item === 'wood' ? '树' : item === 'stone' ? '岚石堆' : item === 'fiber' ? '草丛' : `产出${name}的地方`;
   return { text: t ? t.held ? `走近${what}，按住左键挥动${getItem(t.id)?.name}。` : `${take(t, touch)}，再对着${what}按住左键。` : `走到标记处的${what}旁边，按住左键徒手采。掉落物走近就会自己收进行囊。`, seek, mark: name };
 }
@@ -73,7 +75,9 @@ function capture(a: App, g: QuestGoal & { t: 'capture' }): Part {
   const el = g.element, seek = (e: CEnt) => wild(e) && (e.v.lv ?? 1) <= lv + 3 && (!el || getSpecies(e.v.sp ?? '')?.element === el), weak = near(a, e => seek(e) && e.hpr < 0.4, 16), hurt = near(a, e => seek(e) && e.hpr < 0.98, 16);
   if (weak) return { text: '它快撑不住了！按住 T 瞄准，松开就投出契符；准星旁的数字是成功率。', seek: e => e.id === weak.id, mark: '投契符' };
   if (hurt) return { text: '继续用左键打，血条剩三成左右就停手，打死就没法结契了。', seek: e => e.id === hurt.id, mark: '' };
-  return { text: '去找一只野生灵兽，走近后按左键攻击，把它打到只剩一点血。', seek, mark: '灵兽' };
+  // 胆小的一打就跑，头一回结契先指一只肯留下来打的
+  const bold = (e: CEnt) => seek(e) && getSpecies(e.v.sp ?? '')?.temper !== 'timid', first = !s.beasts.value.length && !!near(a, bold, 70);
+  return { text: first ? '去找一只野生灵兽，走近后按左键攻击，把它打到只剩一点血。胆小的苔团兔一挨打就跑，先从别的下手。' : '去找一只野生灵兽，走近后按左键攻击，把它打到只剩一点血。', seek: first ? bold : seek, mark: '灵兽' };
 }
 function equip(a: App, slot: LoadoutSlot): Part {
   const s = a.store, lo = s.presets.value[s.profile.value?.preset ?? 0] ?? {}, used = new Set(Object.values(lo)), info = SLOT_INFO[slot], seat = slot[0] === 'r' && slot !== 'relic' ? '兵与翼之间的纹' : info.full.split(' · ')[0];

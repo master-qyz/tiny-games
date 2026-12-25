@@ -83,7 +83,7 @@ export type FxEvent =
   | { f: 'reaction'; r: string; x: number; y: number; z: number; radius?: number }
   | { f: 'hitNode'; id: number; el?: Element }                              // 资源点受击
   | { f: 'capture'; id: number; src: number; stage: 'throw' | 'shake' | 'ok' | 'fail'; x: number; y: number; z: number; n?: number }
-  | { f: 'morph'; src: number; slot: LoadoutSlot; sp: string | null }       // 幻化动画
+  | { f: 'morph'; src: number; slot: LoadoutSlot; sp: string | null; grand?: boolean }   // 幻化动画；grand 只在客户端补播：头一回化形的大场面
   | { f: 'ult'; src: number; sp: string | null }
   | { f: 'die'; id: number; x: number; y: number; z: number }
   | { f: 'level'; id: number; lv: number }

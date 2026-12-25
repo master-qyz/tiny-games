@@ -123,11 +123,13 @@ function dashOp(w: World, c: Unit | null, op: DashOp, ctx: CastCtx) {
   const rot = op.dir === 'back' ? ctx.rot + Math.PI : op.dir === 'move' && c.kind === 'player' ? c.rot : ctx.rot, el = elOf(op.payload, ctx, op.element), seen = new Set<number>(), wd = (op.width ?? 1.6) / 2 + c.radius * 0.5; let last: Pt = { x: c.x, y: c.y + 0.8, z: c.z }, acc = 0;
   // AI 的扑击（只在终点造成伤害）停在目标身前，避免越过近身目标
   let len = op.dist; if (c.kind !== 'player' && !op.payload && op.onEnd && op.dir !== 'back') { const t = w.unit(ctx.target); if (t && t.hp > 0) len = Math.min(len, short(c, t)); }
+  // 普攻连段里的突进对着树石时收步，免得按住左键采集却从旁边滑过去；带伤害的突进改为原地向前扫一记
+  let node = false; if (c.kind === 'player' && ctx.key === 'basic' && !w.unit(ctx.target) && ctx.ax !== undefined && hyp(ctx.ax - c.x, ctx.az! - c.z) < 5) w.each(ctx.ax, ctx.az!, 1, e => { if (e.kind === 'node' && e.hp > 0) { node = true; len = Math.min(len, Math.max(0, hyp(e.x - c.x, e.z - c.z) - e.radius - c.radius - 0.5)); } });
   emit(w, c, op, el, c, rot, { dist: r2(len), time: op.time, width: r2(wd * 2), trail: op.trail ? op.trail.radius : undefined });
   const drop = (p: Pt) => { if (op.trail) trailZone(w, c, op.trail, ctx, p, op.shape, op.element); }; drop(c);
   dash(w, c, rot, len, op.time, {
     invuln: op.invuln, step: () => { const now = { x: c.x, y: c.y + 0.8, z: c.z }; acc += hyp(now.x - last.x, now.z - last.z); if (op.payload) sweepLine(w, c, last, now, wd, op.payload, { ...ctx, rot }, seen, op.element, op.onHit); if (op.trail && acc >= Math.max(1.4, op.trail.radius * 1.3)) { acc = 0; drop(c); } last = now; },
-    end: () => { if (op.onEnd) castOps(w, c, op.onEnd, ahead(nest(ctx, { x: c.x, y: c.y, z: c.z }, rot, ctx.target))); },
+    end: () => { if (node && op.payload) sweepLine(w, c, last, { x: c.x + Math.sin(rot) * 1.6, y: c.y + 0.8, z: c.z + Math.cos(rot) * 1.6 }, wd, op.payload, { ...ctx, rot }, seen, op.element, op.onHit); if (op.onEnd) castOps(w, c, op.onEnd, ahead(nest(ctx, { x: c.x, y: c.y, z: c.z }, rot, ctx.target))); },
   });
   fireProcs(w, c, 'dash', c, ctx);
 }

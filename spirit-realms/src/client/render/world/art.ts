@@ -58,7 +58,7 @@ export const ART: Record<string, Art> = {
   },
   gear: {
     ground: { grass: ['#8a8574', '#aa9e80', '#6a6a64'], rock: ['#7a6a58', '#9c8566', '#594d46'], metal: ['#a3977f', '#c4ad82', '#7d7a72'], sand: ['#a08a68', '#bfa67c', '#7e6c56'] },
-    cliff: ['#4e4038', '#a08058'], strata: 0.9, top: ['#7a6450', '#544a50', 16, 50, 0.5], path: ['#d8bd84', '#a98a58'], dab: ['#ffe8b8', '#a8bcc0'], dabK: 0.4, sp: 2, spec: ['#e0b468', '#5e5a58'], glow: '#ffb050',
+    cliff: ['#665348', '#a98a62'], strata: 0.9, top: ['#7a6450', '#544a50', 16, 50, 0.5], path: ['#d8bd84', '#a98a58'], dab: ['#ffe8b8', '#a8bcc0'], dabK: 0.4, sp: 2, spec: ['#e0b468', '#5e5a58'], glow: '#ffb050',
     stone: ['#8a7862', '#c8ac7c'], cap: '#8a7a5a', capK: 0.25, trim: '#d89a48', lamp: '#ffcf7a', wood: '#6a4a38', cloth: ['#b04a34', '#e8d0a0'], roof: ['#4a8a80', '#a8703c'], fogK: 1.15,
     sky: { cloud: [0.5, '#fbe2b8', '#a08872'], bank: 0.35, ridge: [], stars: 0.7, aurora: 0, nebula: ['#3a5a6a', '#8a5a3a', 0.4], sun: ['#ffecc0', 1.2], moon: ['#fff0d0', 1.1], deco: 'gears', day: [0, 1], night: ['#6a90a4', 1.1, '#c4d8e0', 1.05], dusk: '#ff9a4a' },
   },

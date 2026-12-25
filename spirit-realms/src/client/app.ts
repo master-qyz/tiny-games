@@ -42,7 +42,7 @@ export class App implements Ctx {
   }
   async joinRemote(server: string, room: string, password?: string) {
     this.leave(); const base = server || (location.protocol.startsWith('http') ? location.origin : 'http://localhost:8787'), url = base.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws';
-    const s = await openRemote(url, this.recv, why => this.leave(why)); this.begin(s, room, password);
+    const s = await openRemote(url, this.recv, why => this.leave(why), sec => { this.store.quiet.value = sec; }); this.store.quiet.value = 0; this.begin(s, room, password);
   }
   leave(why = '') { const had = this.playing; this.playing = false; this.session?.send({ c: 'save' }); this.session?.close(); this.session = null; this.store.drop(); if (had) { this.ents.clear(); this.fx.clear(); this.store.ents.clear(); this.store.vit.value = null; this.store.realm.value = null; this.store.info = null; this.store.world.value = null; this.onEnd?.(why); } }
   private loop(t: number) {

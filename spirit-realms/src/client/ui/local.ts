@@ -37,7 +37,7 @@ export const beat = signal(0);
 export const vw = signal(innerWidth), vh = signal(innerHeight);
 /** 紧凑布局：手机横竖屏 */
 export const portrait = computed(() => vw.value < 720 && vh.value > vw.value);
-export const compact = computed(() => vw.value < 960 || vh.value < 520);
+export const compact = computed(() => vw.value < 960 || vh.value < 600);   // 矮于 600 时右侧任务栏会压到灵阵环
 export const touch = computed(() => settings.touch.value);
 
 let seq = 1; export const nextKey = () => seq++;

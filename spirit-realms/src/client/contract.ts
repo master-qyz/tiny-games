@@ -39,7 +39,7 @@ export interface BeastModel extends Model { sp: string }
 export interface HumanModel extends Model {
   setGear(g: GearView): void;                             // 与旧值比较，只更新变化的部位，并播放幻化动画
   setHold(item: string | null): void;                     // 手持工具
-  morphIn(slot: ActiveSlot, el: Element): void;
+  morphIn(slot: ActiveSlot, el: Element, grand?: boolean): void;
   /** 灵装上的眼睛注视此点(世界坐标，引用保留)；null 看前方 */ focus?(p: THREE.Vector3 | null): void; /** 远处省去装备粒子与小件投影 */ far?(on: boolean): void;
   anchors: Record<'handR' | 'handL' | 'back' | 'head' | 'chest' | 'relic', THREE.Object3D>;
 }
@@ -64,6 +64,8 @@ export interface Controller {
   /** 当前可交互对象与提示（HUD 显示） */
   focus: { ent: CEnt | null; label: string; acts: { key: string; act?: string; label: string }[] };
   teleported(): void; dispose(): void;
+  /** 特写主角 dur 秒；back=从侧后方看（看背翼）。玩家一有操作就提前收，返回是否已开始 */
+  spot?(dur: number, back?: boolean): boolean; readonly spotting?: boolean;
   /** 触屏：战斗/幻技/跳闪/交互按钮由 HUD 绘制并调用 press(按下/松开)；输入模块只负责左侧摇杆与拖动镜头。未实现时 HUD 退回直接发命令 */
   press?(k: PressKey, down: boolean): void;
   /** 给 HUD 的实时状态信号（内容变化时才更新，直接订阅） */

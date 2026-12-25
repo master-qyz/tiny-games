@@ -6,6 +6,7 @@ import { getWorld, mustWorld } from '../shared/data';
 import { playerBase, xpToNext } from '../shared/formulas';
 import { hashStr } from '../shared/math';
 import { createTerrain, stepTerrain, type Terrain } from '../shared/terrain';
+import { pushOut } from '../shared/physics';
 import { Bus } from './events';
 import type { Conn, PlayerEnt } from './ents';
 import { games, svc } from './services';
@@ -122,8 +123,9 @@ export class Game {
     this.send(p, { m: 'welcome', you: p.id, pid: s.pid, worldId: s.world, seed: this.save.seed, save: { name: this.save.name, id: this.save.id }, solo: this.opts.solo, tickRate: 20 });
     svc.recompile(p);
     const key = this.homeKey(cmd.pid), w = this.world(key);
-    const sp = w.terrain.pois.find(q => q.kind === 'spawn'), nx = Number.isFinite(s.x) && key === s.world && s.x !== null ? s.x : sp?.x ?? 0, nz = Number.isFinite(s.x) && key === s.world && s.x !== null ? s.z : sp?.z ?? 0;
-    this.enter(p, w, nx, nz, Number.isFinite(s.x) && s.x !== null && s.y ? Math.max(s.y, w.terrain.height(nx, nz)) : undefined);
+    const back = Number.isFinite(s.x) && s.x !== null && key === s.world, sp = w.terrain.pois.find(q => q.kind === 'spawn'), k = w.players.size, r = k ? 1.5 + k * 0.12 : 0;   // 新人绕出生点错开站，不叠在同伴身上
+    const at = back ? s : pushOut(w.cols, (sp?.x ?? 0) + Math.sin(k * 2.4) * r, (sp?.z ?? 0) + Math.cos(k * 2.4) * r, w.terrain.height(sp?.x ?? 0, sp?.z ?? 0), PLAYER.radius, PLAYER.height);
+    this.enter(p, w, at.x, at.z, back && s.y ? Math.max(s.y, w.terrain.height(at.x, at.z)) : undefined);
     this.dirty(p, 'profile', 'bag', 'hot', 'beasts', 'presets', 'loadout', 'quests', 'codex', 'progress', 'realm');
     this.bus.emit('join', { p }); return p;
   }

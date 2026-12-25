@@ -10,6 +10,8 @@ import type { BldEnt, ChestEnt, MiscEnt, NodeEnt, PlayerEnt } from '../src/sim/e
 import type { World } from '../src/sim/world';
 import { FakeConn, boot } from './helpers';
 import { reachable } from './walk';
+import { Body } from '../src/client/input/body';
+import { ColliderSet, collidersForSolids } from '../src/shared/physics';
 
 vi.setConfig({ testTimeout: 120000 });
 const LOOK = { hue: 0, hair: 0, skin: 0, robe: 0 };
@@ -20,8 +22,12 @@ const beside = (w: World, p: PlayerEnt, e: { x: number; z: number }) => at(w, p,
 const addBeast = (p: PlayerEnt, sp: string) => { const i = svc.newInst(sp, 20, { traits: [] }); p.save.beasts.push(i); return i; };
 
 describe('世界生成', () => {
+  it('浮岛边沿的平地站得住：虚空不算坡', () => {
+    const t = createTerrain(WORLDS.find(w => w.id === 'sky')!, 77), cs = new ColliderSet(); cs.add(...collidersForSolids(t)); const still = { mx: 0, mz: 0, run: false, jumpHeld: false, mul: 1, feather: false, breath: true };
+    for (const z of [-137.5, -147.5]) { let x = -50; while (t.height(x - 0.02, z) > t.void!) x -= 0.02; const b = new Body(t, cs); b.set(x + 0.3, t.height(x + 0.3, z), z); for (let k = 0; k < 90; k++) b.update(1 / 30, still); expect(Math.abs(b.x - x - 0.3)).toBeLessThan(0.1); expect(b.grounded).toBe(true); }
+  });
   for (const d of WORLDS) it(`${d.name}：兴趣点齐全、平整、全部步行可达`, () => {
-    for (const seed of [11, 90210]) {
+    for (const seed of d.id === 'sky' ? [11, 90210, 1234567] : [11, 90210]) {   // 1234567：两座岛几乎相贴而高差近 9 米，桥曾陡得走不上去
       const t = createTerrain(d, seed), of = (k: string) => t.pois.filter(p => p.kind === k), sp = of('spawn')[0], r = reachable(t, sp); expect(of('spawn').length).toBe(1);
       for (const k of ['gate', 'altar', 'rift', 'boss', 'camp']) expect(of(k).length, k).toBe(1); expect(of('chest').length).toBeGreaterThanOrEqual(10); expect(of('ruin').length).toBeGreaterThanOrEqual(3); expect(new Set(of('npc').map(p => p.id))).toEqual(new Set(d.npcs));
       expect(of('lock').length).toBe(d.nodes.filter(n => getNode(n.id)?.kind === 'lock').reduce((a, n) => a + n.n, 0));

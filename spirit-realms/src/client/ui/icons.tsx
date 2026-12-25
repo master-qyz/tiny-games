@@ -30,6 +30,6 @@ export function Emblem({ size = 28 }: { size?: number }) { return <svg width={si
 /** 键帽 */
 export function Key({ k, sm }: { k: string; sm?: boolean }) { return <kbd class={sm ? 'key sm' : 'key'}>{k}</kbd>; }
 /** 触屏下键名对应的按钮说法 */
-const TAP: Record<string, string> = { WASD: '摇杆', Shift: '闪避键', 空格: '跃起键', 左键: '攻击键', 右键: '兵位键', 滚轮: '双指', Tab: '行囊', K: '灵阵', C: '制作', B: '营造', J: '任务', L: '图鉴', N: '科技', M: '地图', O: '灵兽囊', P: '队伍', F: '互动按钮', Q: '甲位键', E: '翼位键', R: '器位键', Z: '合体技', V: '阵眼键', T: '契符', '1-8': '快捷栏', Enter: '聊天', H: '指引' };
+const TAP: Record<string, string> = { WASD: '摇杆', Shift: '闪避键', 空格: '跃起键', 左键: '攻击键', 右键: '兵位键', 滚轮: '双指', Tab: '行囊', K: '灵阵', C: '制作', B: '营造', J: '任务', L: '图鉴', N: '科技', M: '地图', O: '灵兽囊', P: '队伍', Y: '聊天里的标记', U: '聊天里的表情', F: '互动按钮', Q: '甲位键', E: '翼位键', R: '器位键', Z: '合体技', V: '阵眼键', T: '契符', '1-8': '快捷栏', Enter: '聊天', H: '指引' };
 /** 把文案中的「按 X」键名渲染为键帽；触屏下换成对应按钮的名字 */
 export function Keyed({ text }: { text: string }) { const tap = settings.touch.value, out: (string | preact.JSX.Element)[] = []; const re = /(WASD|Shift|Tab|Enter|Esc|空格|左键|右键|滚轮|\b1-8\b|(?<=按住?\s?|（按\s?)[A-Z]\b)/g; let i = 0, m: RegExpExecArray | null; while ((m = re.exec(text))) { if (m.index > i) out.push(text.slice(i, m.index)); out.push(tap && TAP[m[0]] ? <b class="tapk">{TAP[m[0]]}</b> : <Key k={m[0]} sm />); i = m.index + m[0].length; } out.push(text.slice(i)); return <>{out}</>; }

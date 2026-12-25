@@ -19,13 +19,17 @@ export async function openLocal(save: GameSave, onMsgs: OnMsgs, onSave: (s: Game
     h.recv({ t: 'start', save }); return { kind: 'local', send: c => h.recv({ t: 'cmd', c }), pause: on => h.recv({ t: 'pause', on }), close: () => h.recv({ t: 'stop' }) };
   }
 }
-/** 联机：连接 Node 服务器。room 为空时创建房间 */
-export function openRemote(url: string, onMsgs: OnMsgs, onClose: (why: string) => void): Promise<Session> {
+/** 多少秒收不到任何消息就当连接已死。服务器每秒推送二十次；拔网线、换 Wi-Fi 时浏览器自己往往要几分钟才发觉 */
+const SILENT = 12;
+/** 联机：连接 Node 服务器。onQuiet 每秒报告已沉寂几秒（0=恢复） */
+export function openRemote(url: string, onMsgs: OnMsgs, onClose: (why: string) => void, onQuiet?: (sec: number) => void): Promise<Session> {
   return new Promise((ok, no) => {
     let ws: WebSocket; try { ws = new WebSocket(url); } catch (e) { no(e); return; }
-    let open = false, closed = false; const tm = setTimeout(() => { if (!open) { ws.close(); no(new Error('连接超时')); } }, 8000);
-    ws.onopen = () => { open = true; clearTimeout(tm); ok({ kind: 'remote', send: c => { if (ws.readyState === 1) ws.send(JSON.stringify(c)); }, close: () => { closed = true; ws.close(); } }); };
-    ws.onmessage = e => { try { const ms = JSON.parse(e.data as string) as SMsg[]; onMsgs(ms); } catch (x) { console.error(x); } };
-    ws.onclose = e => { if (!open) no(new Error('无法连接服务器')); else if (!closed) onClose(e.reason || '与服务器的连接已断开'); };
+    let open = false, closed = false, quiet = 0, heard = false; const tm = setTimeout(() => { if (!open) { clearInterval(dog); ws.close(); no(new Error('连接超时')); } }, 8000);
+    ws.onopen = () => { open = true; clearTimeout(tm); ok({ kind: 'remote', send: c => { if (ws.readyState === 1) ws.send(JSON.stringify(c)); }, close: () => { closed = true; clearInterval(dog); ws.close(); } }); };
+    // 按次数计而不看钟表：主线程卡顿或后台节流时计时器一起变慢，不会误判
+    const dog = setInterval(() => { if (!heard) return; if (++quiet > 2) onQuiet?.(quiet); if (quiet >= SILENT) end('与服务器的连接已断开'); }, 1000), end = (why: string) => { clearInterval(dog); if (closed) return; closed = true; ws.onmessage = null; ws.close(); onClose(why); };
+    ws.onmessage = e => { heard = true; if (quiet) { if (quiet > 2) onQuiet?.(0); quiet = 0; } try { const ms = JSON.parse(e.data as string) as SMsg[]; onMsgs(ms); } catch (x) { console.error(x); } };
+    ws.onclose = e => { if (!open) { clearInterval(dog); no(new Error('无法连接服务器')); } else end(e.reason || '与服务器的连接已断开'); };
   });
 }

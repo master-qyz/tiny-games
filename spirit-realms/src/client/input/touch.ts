@@ -16,7 +16,8 @@ const CSS = `
 .tl-k.tl-down{transform:scale(.92);background:#3a665a}.tl-k.tl-big{width:78px;height:78px;font-size:17px;background:#74532ad9;border-color:#e6bd63}
 .tl-build{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));display:none;grid-template:". . . exit" 40px "up turn place place" 52px "down wreck place place" 52px / 56px 56px 56px 56px;gap:9px}
 .tl-build .tl-k{position:static;width:100%;height:100%;border-radius:13px}.tl-build .tl-k.tl-big{border-radius:20px;font-size:19px;background:#23594ae6;border-color:#74d3a4}
-.tl.tl-bm .tl-build{display:grid}.tl.tl-bm .tl-pad{display:none}`;
+.tl.tl-bm .tl-build{display:grid}.tl.tl-bm .tl-pad{display:none}
+/* 竖屏：收窄到摇杆右侧，免得推摇杆时碰到升降层 */@media(max-width:480px){.tl-build{right:14px;width:calc(70vw - 56px);grid-template-columns:repeat(4,1fr);gap:9px 6px}}`;
 const PAD: [PressKey, string, number, number, number][] = [['attack', '攻', 26, 26, 78], ['jump', '跃', 24, 122, 54], ['dodge', '闪', 92, 104, 54], ['weapon', '兵', 116, 40, 54], ['wing', '翼', 176, 24, 54], ['relic', '器', 158, 86, 54], ['armor', '甲', 34, 186, 54], ['combo', '合', 94, 168, 48], ['ult', '真', 152, 146, 48], ['interact', '取', 236, 30, 54]];
 export class TouchLayer {
   /** 摇杆输出：x 右 y 前，长度 0..1；run=推到外圈 */

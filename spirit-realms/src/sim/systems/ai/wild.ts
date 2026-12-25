@@ -61,8 +61,8 @@ export function tickWild(w: World, u: BeastEnt, dt: number) {
     case 'flee': {
       const s = w.unit(b.from), far = !s || d2(u, s) > 24; if (far && w.time > b.until - 3 || w.time > b.until) { clearHate(u); u.home.x = u.x; u.home.z = u.z; calmDown(w, u); b.alertAt = w.time + 4; return; }
       if (!s) { stand(w, u, dt); return; }
-      // 体力：连续奔逃 7 秒后力竭减速，给追捕者机会
-      b.tired = Math.min(11, (b.tired ?? 0) + dt); const x0 = u.x, z0 = u.z; awayFrom(w, u, dt, s.x, s.z, root ? 0 : spd * (b.tired > 7 ? 0.6 : 1.2));
+      // 体力：连续奔逃数秒后力竭减速；每挨一下也更喘（见 threat.ts），追着打不至于没完没了
+      b.tired = Math.min(11, (b.tired ?? 0) + dt); const x0 = u.x, z0 = u.z; awayFrom(w, u, dt, s.x, s.z, root ? 0 : spd * (b.tired > 5 ? 0.42 : 1.2));
       // 被逼到死角则反扑
       b.corner = Math.hypot(u.x - x0, u.z - z0) < spd * dt * 0.15 && !root ? (b.corner ?? 0) + dt : 0; if (b.corner > 1.2 && u.hp < u.stats.maxHp && targetable(u, s)) { b.cornered = true; addHate(u, s, 5); setState(w, u, 'idle'); provoke(w, u); }
       return;

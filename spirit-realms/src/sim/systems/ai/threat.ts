@@ -38,7 +38,7 @@ export function onHurt(w: World, u: Npc, src: Unit | null, n: number) {
   if (u.kind === 'raider' || u.mode === 'boss' || u.mode === 'follow') return;
   if (u.mode === 'ranch') { setState(w, u, 'flee', 4); b.from = src.id; return; }
   const d = def(u); u.tame = Math.max(0, u.tame - 10);
-  if (u.mode === 'wild' && d.temper === 'timid' && !b.elite && !u.mut && !b.cornered) { b.from = src.id; if (b.st !== 'flee') { setState(w, u, 'flee', 6); setMood(w, u, 'flee'); } else b.until = w.time + 5; return; }
+  if (u.mode === 'wild' && d.temper === 'timid' && !b.elite && !u.mut && !b.cornered) { b.from = src.id; if (n > 0) b.tired = Math.min(11, (b.tired ?? 0) + 1.2); if (b.st !== 'flee') { setState(w, u, 'flee', 6); setMood(w, u, 'flee'); } else b.until = w.time + 5; return; }
   provoke(w, u);
   // 群体呼救：同族近者先至；初入世间的新人先不受围攻（Lv4 起一只、Lv8 起三只）
   if (u.mode === 'wild' && w.time > (b.helpAt ?? 0)) {

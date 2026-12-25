@@ -21,6 +21,7 @@ import { Blobs, Ring } from './ents/marks';
 
 type Prop = ReturnType<CreateProp>;
 interface Rec {
+  /** 上次受击闪白的时刻 */ flashAt?: number;
   e: CEnt; sig: string; m: Model | null; human: HumanModel | null; prop: Prop | null; root: THREE.Object3D | null; s: AnimState; alpha: number; mats: [THREE.Mesh, THREE.Material | THREE.Material[]][] | null;
   shadow: boolean | null; acc: number; skip: number; lod: 0 | 1; born: number; dead: number; pop: number; dist: number; /** 让镜头：1=实 */ near: number; vis: boolean; hold: string | null; move: boolean; stop: boolean;
 }
@@ -75,8 +76,8 @@ export function createEntityView(c: Ctx): EntityView {
   store.on('fx', e => {
     switch (e.f) {
       case 'cast': { const r = recs.get(e.src); if (!r?.m) return; const wind = e.key === 'attack' ? e.dur : e.dur + 0.32; r.s.cast = { anim: e.anim, t: 0, dur: clamp(wind, 0.28, 3), combo: e.i }; if (e.name && getItem(e.name)?.tool && r.human && r.hold !== e.name) r.human.setHold(r.hold = e.name); break; }
-      case 'morph': { const r = recs.get(e.src); if (e.sp && r?.human && (ACTIVE_SLOTS as readonly string[]).includes(e.slot)) r.human.morphIn(e.slot as ActiveSlot, getSpecies(e.sp)?.element ?? 'light'); break; }
-      case 'dmg': { if (e.heal || e.n <= 0) return; labels.touch(e.id); const r = recs.get(e.id); if (r?.m) { r.s.hurt = 1; r.m.flash?.(e.el ? ELEMENT_INFO[e.el].soft : '#ffffff', 0.14); } break; }
+      case 'morph': { const r = recs.get(e.src); if (e.sp && r?.human && (ACTIVE_SLOTS as readonly string[]).includes(e.slot)) r.human.morphIn(e.slot as ActiveSlot, getSpecies(e.sp)?.element ?? 'light', e.grand); break; }
+      case 'dmg': { if (e.heal || e.n <= 0) return; labels.touch(e.id); const r = recs.get(e.id); if (r?.m) { r.s.hurt = 1; const t = c.engine.time.value; if (Math.abs(t - (r.flashAt ?? -9)) > 0.45) { r.flashAt = t; r.m.flash?.(e.el ? ELEMENT_INFO[e.el].soft : '#ffffff', 0.14); } /* 连续挨打时隔开闪白，否则单位一直是白的看不清 */ } break; }
       case 'hitNode': { labels.touch(e.id, 4); recs.get(e.id)?.prop?.hit?.(e.el); break; }
       case 'die': { const r = recs.get(e.id); if (r && !r.dead) r.dead = store.now(); break; }
       case 'capture': { const r = recs.get(e.id); if (r && e.stage === 'ok') r.dead = -1; else if (r?.m && e.stage === 'shake') r.m.flash?.('#fff2c4', 0.2); break; }

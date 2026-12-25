@@ -32,7 +32,7 @@ let live: Model, wait = 0;
 const rest = (uid: string | null, ms = 45) => { clearTimeout(wait); if (!ms) hover.value = uid; else wait = window.setTimeout(() => { hover.value = drag.value ? null : uid; }, ms); };
 function Item({ b, d, s, here, on, act, bad, lift }: { b: BeastInst; d: SpeciesDef; s: LoadoutSlot; here: boolean; on?: LoadoutSlot; act: boolean; bad: string; lift: boolean }) {
   const [t, sub] = asSlot(b, s), own = isActive(s) && d.signature === s, rank = masteryRank(b.mastery);
-  return <div class={cx('a-item', act && 'act', here && 'here', bad && 'bad-i', lift && 'lift')} style={{ '--c': ELEMENT_INFO[d.element].color }}
+  return <div data-uid={b.uid} class={cx('a-item', act && 'act', here && 'here', bad && 'bad-i', lift && 'lift')} style={{ '--c': ELEMENT_INFO[d.element].color }}
     onPointerEnter={e => { if (e.pointerType === 'mouse' && !drag.value) rest(here || bad ? null : b.uid); }}>
     <button onPointerDown={e => { if (!bad) grab(e as any, b.uid, undefined, t2 => { if (t2) { sel.value = t2; live.equip(t2, b.uid); } }); }} onClick={() => { if (touch.value) { if (bad) { live.equip(s, b.uid); return; } hover.value = act || here ? null : b.uid; live.app.audio.ui('click'); } else if (here) live.equip(s, null); else live.equip(s, b.uid); }}>
       <span class="pic"><BeastPic sp={b.sp} shiny={b.shiny} size={50} />{on && <Seal s={on} size={19} />}</span>
