@@ -60,6 +60,6 @@ export const buildSystem: System = {
     const l: Saved[] = []; for (const e of home(w).all) if (!e.dead && !e.data.world) { const { on: _on, _vis, _sync, ...data } = e.data; l.push({ d: e.def.id, p: [e.x, e.y, e.z, Math.round(e.rot / (Math.PI / 2)) & 3], o: e.owner, h: Math.round(e.hp), data: structuredClone(data) }); }
     return l;
   },
-  load(w, l: Saved[]) { for (const s of l) { const d = getBuilding(s.d); if (d) addBld(w, d, { x: s.p[0], y: s.p[1], z: s.p[2], rot: s.p[3] as 0 }, { owner: s.o, hp: s.h, data: structuredClone(s.data) }); } },
+  load(w, l: Saved[]) { for (const s of l.slice(0, MAX_BLD * 2)) { const d = getBuilding(s.d); if (d) addBld(w, d, { x: s.p[0], y: s.p[1], z: s.p[2], rot: s.p[3] as 0 }, { owner: s.o, hp: s.h, data: structuredClone(s.data) }); } },
 };
 Object.assign(svc, { hurtBuilding: hurtBld });

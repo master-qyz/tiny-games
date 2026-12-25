@@ -20,7 +20,7 @@ const count = (g, id) => g.count(id);
 const gather2 = async (r = 3) => { await a.close(); await c.close(); const p = await a.me(); await c.cheat(`tp ${p.x + r} ${p.z}`); await until(async () => { const q = await c.me(); return Math.hypot(q.x - p.x, q.z - p.z) < r + 3; }, '乙来到甲身边'); };
 
 chapter('开房', async () => {
-  a = await newPage(b, srv.url, '甲'); code = await host(a, { name: '四海', password: 'moon' }); ok(/^[A-Z0-9]{5}$/.test(code), '没有房间码'); const [r] = await rooms(srv.url); ok(r.locked && r.players === 1 && r.name === '四海', '房间列表不对'); return code;
+  a = await newPage(b, srv.url, '甲'); code = await host(a, { name: '四海', password: 'moon' }); ok(/^[A-Z0-9]{5}$/.test(code), '没有房间码'); ok(!(await rooms(srv.url)).length, '未公开的房间出现在大厅'); const [r] = await rooms(srv.url, code); ok(r.locked && r.players === 1 && r.name === '四海', '房间列表不对'); return code;
 }, true);
 chapter('口令与加入', async () => {
   c = await newPage(b, link.url, '乙'); await joinRoom(c, code, 'wrong'); await until(async () => (await c.text('.notice')).includes('口令不对'), '口令不对的提示'); await c.p.getByRole('button', { name: '重输口令' }).click(); await answer(c, 'moon'); await c.ready();
@@ -84,7 +84,7 @@ chapter('房主离开，其他人继续', async () => {
   const p0 = await c.me(); await c.grab(); await c.down('KeyW'); await sleep(1200); await c.up(); const p1 = await c.me(); ok(Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1, '乙动不了了'); const t = p1.time; await sleep(2500); ok((await c.me()).time > t, '世界停了'); await joinRoom(a, code, 'moon'); await a.ready(); ok((await sees(c))['甲'], '甲回来后乙看不到');
 });
 chapter('满员与第十一人', async () => {
-  const bs = []; for (let i = 0; i < 8; i++) bs.push(await bot(srv.url, code, '客' + (i + 1), { password: 'moon' })); await Promise.all(bs.map(x => x.until(x => x.vit))); ok((await rooms(srv.url))[0].players === 10, '没有坐满'); const g = await newPage(b, srv.url, '迟到'); await lobby(g); ok(await g.p.locator('.rm1').first().isDisabled(), '列表里满员的房间还能点'); await joinRoom(g, code, 'moon'); await until(async () => /已满/.test(await g.text('.notice')), '满员提示'); await sleep(300); await g.shot('联机-满员'); const t = await g.text('.notice'); bs.forEach(x => x.close()); await g.ctx.close(); return t;
+  const bs = []; for (let i = 0; i < 8; i++) bs.push(await bot(srv.url, code, '客' + (i + 1), { password: 'moon' })); await Promise.all(bs.map(x => x.until(x => x.vit))); ok((await rooms(srv.url, code))[0].players === 10, '没有坐满'); const g = await newPage(b, srv.url, '迟到'); await lobby(g); ok(await g.p.locator('.rm1').first().isDisabled(), '列表里满员的房间还能点'); await joinRoom(g, code, 'moon'); await until(async () => /已满/.test(await g.text('.notice')), '满员提示'); await sleep(300); await g.shot('联机-满员'); const t = await g.text('.notice'); bs.forEach(x => x.close()); await g.ctx.close(); return t;
 });
 chapter('以单机存档开房', async () => {
   const g = await newPage(b, srv.url, '独行'); await g.begin('独行'); await g.cheat('lv 12', 'give crystal 33', 'beast leafox 12'); await sleep(600); await g.key('Escape'); await g.until(() => window.__app.ui.current === 'menu', null, 8000, '菜单'); await g.click('保存并回到标题', '#ui', { ms: 20000 }); await g.p.locator('.card .row').getByRole('button', { name: '离开' }).click({ timeout: 20000 }); await g.until(() => !window.__app.store.info, null, 8000, '回到标题'); await sleep(800);

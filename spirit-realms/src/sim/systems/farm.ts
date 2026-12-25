@@ -11,7 +11,7 @@ import { alive, every, playerOf } from './progress/priv';
 import { bagOf } from './progress/bag';
 import { bldHooks, byUid, home, litAt, magic, pulse, SLICES, type Plot } from './home/common';
 import { isNight } from './home/amenities';
-import { addBoost, addPlot, bedSpots, boostGrow, growPlot, harvest, removePlot, ripe, show, sow, till, wither, type GrowEnv } from './home/plots';
+import { addBoost, addPlot, bedSpots, MAX_PLOTS, boostGrow, growPlot, harvest, removePlot, ripe, show, sow, till, wither, type GrowEnv } from './home/plots';
 
 const RAIN = new Set(['rain', 'storm', 'spiritrain']), PLANT_REACH = 7, COLD_MAX = 120;
 /** 工具/徒手（不带元素意义，战斗中也可用） */
@@ -132,7 +132,7 @@ export const farmSystem: System = {
   },
   load(w, l: Saved[]) {
     const beds = new Map<string, Set<number>>();
-    for (const s of l) {
+    for (const s of l.slice(0, MAX_PLOTS * 4)) {
       const bed = s[13] ? byUid(w, s[13]) : undefined; if (s[13] && !bed) continue; const e = addPlot(w, s[0], s[1], s[2], s[3], bed, s[14]);
       if (bed) { let k = beds.get(s[13]!); if (!k) beds.set(s[13]!, k = new Set()); k.add(s[14]!); }
       if (s[4] && getCrop(s[4])) { e.crop = s[4]; e.growth = s[5]; } e.water = s[6]; e.quality = s[7]; e.boost = { ...s[8] }; e.dry = s[9]; e.fert = !!(s[10] & 1); e.care = !!(s[10] & 2); e.rainbow = !!(s[10] & 4); e.liked = s[11]; e.lit = s[12]; show(w, e, true);

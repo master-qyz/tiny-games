@@ -75,6 +75,7 @@ export class World {
   eachStatic(x: number, z: number, r: number, fn: (e: Ent, d: number) => void) { this.scan(this.statics, x, z, r, fn); }
   eachUnit(x: number, z: number, r: number, fn: (u: Unit, d: number) => void) { this.scan(this.movers, x, z, r, fn as (e: Ent, d: number) => void); }
   private scan(g: Map<number, Set<Ent>>, x: number, z: number, r: number, fn: (e: Ent, d: number) => void) {
+    if (!(Math.abs(x) < 1e5 && Math.abs(z) < 1e5)) return; r = Math.min(r, 4000);   // 离谱的坐标附近不会有东西，也别让循环走不到头
     const i1 = Math.floor((x + r) / CELL), j0 = Math.floor((z - r) / CELL), j1 = Math.floor((z + r) / CELL);
     for (let i = Math.floor((x - r) / CELL); i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const s = g.get((i + 2048) * 4096 + (j + 2048)); if (!s?.size) continue;

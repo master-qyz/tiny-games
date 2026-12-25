@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "description": "灵幻万界 - 灵兽幻化 · 生存建造种田 · 多世界 3D 联机游戏",
   "scripts": {
     "dev": "vite --host",

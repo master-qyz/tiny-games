@@ -4,6 +4,7 @@ import type { App } from '../../app';
 import type { PanelId } from '../../contract';
 import { confirmAsk } from '../kit';
 import { Ico, Key } from '../icons';
+import { inviteText, inviteUrl } from '../../net/been';
 import { copyText, lobby, net, toast, touch } from '../local';
 import { clockText, shichen } from '../hud/minimap';
 
@@ -15,7 +16,7 @@ export function MenuPanel({ app, close }: { app: App; data?: any; close: () => v
   return <div class="menu on">
     <div class="who"><h2>{s.saveName}</h2><p>{s.world.value?.def.name}　第 {s.day.value} 日　{shichen(s.time.value)} {clockText(s.time.value)}</p>
       <dl><dt>等级</dt><dd>{p?.lv}</dd><dt>灵玉</dt><dd>{p?.jade}</dd><dt>悟性</dt><dd>{p?.insight}</dd>{p?.stats?.dist ? <><dt>行程</dt><dd>{p.stats.dist >= 1000 ? (p.stats.dist / 1000).toFixed(1) + ' 里' : Math.round(p.stats.dist) + ' 步'}</dd></> : null}</dl>
-      {n && <button class="code" onClick={() => void copyText(n.code, '房间码已复制')}><span>房间码</span><b>{n.code}</b><Ico id="copy" size={16} /></button>}
+      {n && <button class="code" onClick={() => void copyText(inviteText(n.server, n.code), inviteUrl(n.server, n.code) ? '邀请链接已复制，发给朋友吧' : '房间码已复制')}><span>房间码</span><b>{n.code}</b><Ico id="copy" size={16} /></button>}
       <div class="lines"><Line icon="play" onClick={close}>继续{!touch.value && <Key k="Esc" sm />}</Line><Line icon="settings" id="settings">设置</Line><Line icon="help" id="help">玩法与按键</Line>{s.solo && !inRealm && <Line icon="save" onClick={() => { app.send({ c: 'save' }); toast('已保存', 'good'); }}>立即存档</Line>}
         {inRealm && <Line icon="flag" red onClick={() => confirmAsk('放弃本次秘境？将失去灵囊中保险格以外的一切。', () => { app.send({ c: 'realm', op: 'abandon' }); close(); }, '放弃')}>放弃秘境</Line>}<Line icon="back" onClick={leave}>{s.solo ? '保存并回到标题' : '离开房间'}</Line></div>
       <p class="mute">{s.solo ? (saved ? `上次存档 ${new Date(saved).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}` : '自动存档已开启') : `延迟 ${s.ping.value} ms`}</p></div>

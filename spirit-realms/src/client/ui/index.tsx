@@ -16,6 +16,7 @@ import { emoteOpen, markAim } from './hud/signal';
 import { lost, netText } from './neterr';
 import { savesPersist } from '../net/saves';
 import { Hud, Toasts } from './hud';
+import { remember } from '../net/been';
 import { leftRoom, rejoinSoon, resumeAfterUpdate, stopRetry, Title } from './title';
 import { ArrayPanel } from './panels/array';
 import { BeastsPanel } from './panels/beasts';
@@ -104,12 +105,12 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   s.on('realmEnd', r => { result.value = r; lobby.value = null; go({ id: 'realmEnd', data: r }); });
   s.on('fx', e => { if (e.f === 'mark') marks.value = [...marks.value.filter(m => Math.hypot(m.x - e.x, m.z - e.z) > 1.5).slice(-11), { ...e, until: performance.now() + (e.dur ?? 9) * 1000, key: nextKey() }]; else if (e.f === 'level' && e.id === s.you) app.audio.ui('levelup'); });
   let warned = false;
-  s.on('welcome', m => { stopRetry(); saveId.value = m.save.id; const n = net.peek(); if (n) net.value = { ...n, code: m.save.id, name: m.save.name }; else if (!warned) { warned = true; void savesPersist().then(ok => { if (!ok) setTimeout(() => toast('这个浏览器不让本页存档。离开前请回标题，在「存档」里导出文字', 'bad'), 9000); }); } });
+  s.on('welcome', m => { stopRetry(); saveId.value = m.save.id; const n = net.peek(); if (n) { net.value = { ...n, code: m.save.id, name: m.save.name }; remember({ server: n.server, code: m.save.id, name: m.save.name }); } else if (!warned) { warned = true; void savesPersist().then(ok => { if (!ok) setTimeout(() => toast('这个浏览器不让本页存档。离开前请回标题，在「存档」里导出文字', 'bad'), 9000); }); } });
   let first = true, veilT: ReturnType<typeof setTimeout> | undefined;
   s.on('world', w => {
     batch(() => { const r = route.peek(); if (r && r.id !== 'realmEnd') go(null); lobby.value = null; marks.value = []; veil.value = { name: w.def.name, title: w.def.title, k: nextKey(), busy: false }; }); clearTimeout(veilT); veilT = setTimeout(() => { veil.value = null; }, first || isRealm(w.def.id) ? 2600 : 2200); first = false;
   });
-  const goTitle = (why: string) => { leftRoom(why, net.peek()); batch(() => { titleView.value = why && net.peek() ? 'online' : 'home'; resetLocal(); resetGuide(); net.value = null; saveId.value = ''; veil.value = null; notice.value = why && netText(why); }); first = true; clearTimeout(veilT); flushFog(); app.world.showTitle?.(); if (/连接已断开|网络过慢|没有回应|正在更新/.test(why) && lost.peek()) rejoinSoon(app); };
+  const goTitle = (why: string) => { leftRoom(why, net.peek()); batch(() => { titleView.value = why && net.peek() ? 'online' : 'home'; resetLocal(); resetGuide(); net.value = null; saveId.value = ''; veil.value = null; notice.value = why && netText(why); }); first = true; clearTimeout(veilT); flushFog(); app.world.showTitle?.(); if (/连接已断开|网络过慢|没有回应|正在更新/.test(why) && lost.peek()) rejoinSoon(app); else stopRetry(); };
   app.onEnd = goTitle; resumeAfterUpdate(app);
   // ───── 状态联动 ─────
   installAutoHot(app);

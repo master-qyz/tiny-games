@@ -12,5 +12,5 @@ export const takeGoal = (): Goal | null => ss(s => { const t = s.getItem(KEY); s
 /** 本页代码是否已经落后于服务器上的首页。问不到就当没有 */
 export async function outdated(): Promise<boolean> {
   const src = document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src.split('?')[0].split('/').pop(); if (!src || !location.protocol.startsWith('http')) return false;
-  try { const r = await fetch(location.pathname, { cache: 'no-store', signal: AbortSignal.timeout(4000) }), t = await r.text(); return r.ok && t.includes('id="gl"') && !t.includes(src); } catch { return false; }
+  try { const r = await fetch(location.pathname, { cache: 'no-store', signal: AbortSignal.timeout(8000) }), t = await r.text(); return r.ok && t.includes('id="gl"') && !t.includes(src); } catch { return false; }
 }

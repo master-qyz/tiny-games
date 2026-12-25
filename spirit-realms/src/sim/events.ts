@@ -4,6 +4,7 @@ import type { World } from './world';
 /** 全局事件总线。任务、图鉴、成就、熟练度等系统通过监听事件推进。 */
 export interface SimEvents {
   join: { p: PlayerEnt }; leave: { p: PlayerEnt };
+  halt: Record<string, never>;                                                      // 服务器正常停机，随后立刻存盘
   enterWorld: { p: PlayerEnt; w: World }; leaveWorld: { p: PlayerEnt; w: World };
   damage: { w: World; src: Unit | null; tgt: Unit; n: number; el?: Element; crit: boolean; ctx?: CastCtx };
   kill: { w: World; killer: Unit | null; victim: Unit; players: PlayerEnt[] };    // players=参与者（含附近队友）

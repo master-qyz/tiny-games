@@ -5,12 +5,16 @@ import { signal } from '@preact/signals';
 export interface Lost { server: string; code: string; name: string; pw?: string; /** 口令不对，需要重新输入 */ ask: boolean }
 export const lost = signal<Lost | null>(null);
 
+const AWAY = '暂时连不上服务器，它可能正在重启，稍等片刻就好。若服务器地址是自己填的，请核对地址和端口。';
 const TABLE: [RegExp, string][] = [
+  [/需要口令/, '这个房间设了口令，输入后即可进入。'],
+  [/来过这个房间的人太多/, '来过这个房间的人太多，已不再接收新面孔。'],
+  [/无法存盘/, '服务器此刻存不了盘，开不了新房间。请过一会儿再试。'],
   [/密码错误/, '口令不对，向房主确认后再试一次。'],
   [/尝试过多/, '口令错得太多，服务器断开了连接。稍等一会儿再试。'],
   [/房间不存在/, '服务器上没有这个房间。请核对房间码，或确认填的是同一台服务器。'],
   [/连接超时|没有回应/, '服务器迟迟没有回应。确认它还在运行、与你在同一网络，再试一次。'],
-  [/无法连接服务器/, '连不上服务器。请核对地址和端口，并确认服务器已经启动。'],
+  [/无法连接服务器/, AWAY],
   [/网络过慢/, '网络太慢，跟不上同伴，已被断开。进度都在服务器上，可以重新加入。'],
   [/人数已满/, '这台服务器此刻的人数已到上限，请过一会儿再来。'],
   [/同一网络的连接过多/, '你所在的网络连到这台服务器的人太多了，关掉多余的页面再试。'],
@@ -41,5 +45,5 @@ export function badAddress(base: string): string {
 export function fetchFail(e: unknown, base: string): string {
   const bad = badAddress(base); if (bad) return bad; if ((e as Error)?.name === 'TimeoutError') return '服务器迟迟没有回应。确认它还在运行、与你在同一网络，再试一次。'; if (navigator.onLine === false) return '当前没有网络。';
   let framed = false; try { framed = self !== top; } catch { framed = true; }
-  return framed ? '连不上服务器。游戏正嵌在别的网页里，那个网页可能不允许对外连接；请直接用浏览器打开服务器的地址来玩。' : '连不上服务器。请核对地址和端口，并确认服务器已经启动。';
+  return framed ? '连不上服务器。游戏正嵌在别的网页里，那个网页可能不允许对外连接；请直接用浏览器打开服务器的地址来玩。' : AWAY;
 }

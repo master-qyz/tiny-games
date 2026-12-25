@@ -1,5 +1,5 @@
 /** 秘境系统（搜打撤）：实例创建、集结、搜索、撤离、阶段推进、断线与关闭。实现见 realm/ 目录 */
-import type { RealmDef, RealmId } from '../../shared/types';
+import type { ItemStack, RealmDef, RealmId } from '../../shared/types';
 import type { RealmHud } from '../../shared/protocol';
 import type { PlayerEnt } from '../ents';
 import type { Game } from '../game';
@@ -9,7 +9,7 @@ import { alive } from './progress/priv';
 import { precious } from './progress/bag';
 import { lockWeather } from './worlds/weather';
 import { spill } from './worlds/places';
-import { REALM, realmLevel, rs, runs, type RealmState } from './realm/state';
+import { REALM, realmLevel, rs, runs, type RealmState, type Run } from './realm/state';
 import { circle, direct, guardDown, placeFoes } from './realm/director';
 import { keepPass, placeContainers, stopSearch, tickSearch } from './realm/containers';
 import { bagValue, placeExits, syncExits, tickExtract } from './realm/exits';
@@ -38,9 +38,20 @@ function sweep(g: Game) {
   if (swept.get(g) === g.tickN) return; swept.set(g, g.tickN); tickLobbies(g); if (g.tickN % 20 !== 13) return;
   for (const w of [...g.worlds.values()]) { const s = rs(w); if (!s) continue; for (const [pid, a] of s.absent) if (g.save.played - a.at >= REALM.absent) { s.absent.delete(pid); failAbsent(g, w, a, pid); } if (!w.players.size && !s.absent.size) g.closeWorld(w); }
 }
+/** 服务器要停了：秘境实例不存盘，把每个人（含刚掉线的）身上的东西记进凭据，重开后原样归还 */
+function halt(g: Game) {
+  for (const w of g.worlds.values()) {
+    const s = rs(w); if (!s) continue; const all = [...w.players.values()].flatMap(p => p.realm ? [[p.pid, p.realm] as const] : []).concat([...s.absent].map(([k, a]) => [k, a.rp] as const));
+    for (const [pid, r] of all) { const run = runs(g)[pid], me = g.save.players[pid]; if (!run || run.dead || !me) continue; run.kept = r.bag.filter((i): i is ItemStack => !!i && i.n > 0); run.halt = r.beasts; me.world = run.world; me.x = run.x; me.z = run.z; me.y = 0; }
+  }
+}
+function bringBack(g: Game, p: PlayerEnt, run: Run) {
+  delete runs(g)[p.pid]; for (const i of run.kept ?? []) svc.giveOrDrop(p, i.id, i.n, i.q, true); for (const b of run.halt ?? []) svc.giveBeast(p, b, 'capture'); g.dirty(p, 'realm', 'bag', 'beasts', 'profile');
+  svc.toast(p, '服务器刚刚重启，裂门把你和这一趟的收获一并送了回来', 'good');
+}
 /** 重连：60 秒内回到原处；否则判负 */
 function rejoin(g: Game, p: PlayerEnt) {
-  const run = runs(g)[p.pid]; if (!run) return; const w = g.worlds.get(run.key), s = w && rs(w), a = s?.absent.get(p.pid);
+  const run = runs(g)[p.pid]; if (!run) return; if (run.halt && !run.dead) return bringBack(g, p, run); const w = g.worlds.get(run.key), s = w && rs(w), a = s?.absent.get(p.pid);
   if (!run.dead && w && s && a && g.save.played - a.at < REALM.absent) {
     s.absent.delete(p.pid); p.realm = a.rp; p.team = a.team; a.rp.search = undefined; a.rp.extracting = undefined; g.enter(p, w, a.x, a.z, a.y); p.hp = Math.min(p.stats.maxHp, Math.max(1, a.hp)); p.sp = a.sp; svc.applyStatus(w, p, { id: 'invuln', dur: 3 }, p); g.dirty(p, 'realm', 'bag'); svc.toast(p, '你重新回到了秘境之中', 'good'); return;
   }
@@ -61,7 +72,7 @@ export const realmSystem: System = {
       const r = p.realm, i = c.slot; if (!r || !Number.isInteger(i) || i < 0 || i >= r.safe.length) return; if (r.safe[i]) r.safe[i] = false;
       else { if (r.bag[i] && precious(r.bag[i]!.id)) return svc.toast(p, '关键之物无法保险，只能亲手带出去', 'bad'); if (r.safe.filter(Boolean).length >= p.save.safe) return svc.toast(p, `保险格已用满（${p.save.safe}）`, 'bad'); r.safe[i] = true; } g.dirty(p, 'realm');
     });
-    g.bus.on('join', ({ p }) => rejoin(g, p));
+    g.bus.on('join', ({ p }) => rejoin(g, p)); g.bus.on('halt', () => halt(g));
     g.bus.on('leave', ({ p }) => {
       quitLobby(g, p, true); if (!p.realm) return; const w = g.worldOf(p), s = rs(w), run = runs(g)[p.pid]; if (!s || !run) { p.realm = undefined; return; }
       const a = { pid: p.pid, rp: p.realm, at: g.save.played, x: p.x, y: p.y, z: p.z, hp: p.hp, sp: p.sp, team: p.team }; p.save.world = run.world; p.save.x = run.x; p.save.z = run.z; p.save.y = 0;

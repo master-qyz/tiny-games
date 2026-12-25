@@ -29,7 +29,7 @@ export async function flakyLink(port) {
   await new Promise(ok => s.listen(0, '127.0.0.1', ok));
   return { url: `http://127.0.0.1:${s.address().port}/`, cut() { down = true; for (const p of live) { p.a.destroy(); p.b.destroy(); } live.clear(); }, freeze() { dead = down = true; }, heal() { for (const p of live) { p.a.destroy(); p.b.destroy(); } live.clear(); down = dead = false; }, close() { for (const p of live) { p.a.destroy(); p.b.destroy(); } s.close(); } };
 }
-export const rooms = async url => (await (await fetch(url + 'api/rooms')).json()).rooms;
+export const rooms = async (url, ...codes) => (await (await fetch(url + 'api/rooms?codes=' + codes.join())).json()).rooms;
 export const makeRoom = async (url, o = {}) => (await (await fetch(url + 'api/rooms', { method: 'POST', body: JSON.stringify({ name: '试炼', seed: 7, ...o }) })).json()).code;
 
 // ───── 页面动作（都走界面） ─────
