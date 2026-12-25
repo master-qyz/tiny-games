@@ -11,8 +11,8 @@ type Kind = 'all' | 'mat' | 'eat' | 'farm' | 'gear' | 'rare';
 const KINDS: Record<Exclude<Kind, 'all'>, ItemCat[]> = { mat: ['mat'], eat: ['food', 'potion'], farm: ['seed', 'fert', 'feed'], gear: ['tool', 'talisman', 'seal'], rare: ['key', 'loot', 'special'] };
 const HOTKEYS = [1, 2, 3, 4, 5, 6, 7, 8];
 
-export function BagPanel({ app, close }: P) {
-  const s = app.store, bag = myBag(app), hot = s.hot.value, r = s.realm.value, prof = s.profile.value, [sel, setSel] = useState<number | null>(null), [kind, setKind] = useState<Kind>('all'), [n, setN] = useState(0), [moving, setMoving] = useState(false);
+export function BagPanel({ app, data, close }: P) {
+  const s = app.store, bag = myBag(app), hot = s.hot.value, r = s.realm.value, prof = s.profile.value, [sel, setSel] = useState<number | null>(() => { const i = data?.item ? bag.findIndex(b => b?.id === data.item) : -1; return i < 0 ? null : i; }), [kind, setKind] = useState<Kind>('all'), [n, setN] = useState(0), [moving, setMoving] = useState(false);
   const cur = sel !== null ? bag[sel] : null, d = cur ? getItem(cur.id) : undefined, used = bag.filter(Boolean).length, safeN = r?.safe.filter(Boolean).length ?? 0;
   const inv = (op: 'move' | 'split' | 'drop' | 'sort' | 'trash', a = 0, b?: number, k?: number) => app.send({ c: 'inv', op, a, b, n: k }), pick = (i: number | null) => { setSel(i); setN(0); setMoving(false); };
   const setHot = (i: number, id: string | null) => { app.send({ c: 'hot', i, item: id }); app.audio.ui('click'); };

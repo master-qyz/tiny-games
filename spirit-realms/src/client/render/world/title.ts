@@ -1,13 +1,18 @@
 /** 标题场景：青岚界湖畔水榭，晨光里镜头缓缓环行；树木与灵兽取自各自的模型模块，缺失时只少了点缀 */
 import * as THREE from 'three';
-import type { Ctx } from '../../contract';
+import { signal } from '@preact/signals';
+import type { BeastModel, Ctx } from '../../contract';
+import type { ActiveSlot } from '../../../shared/types';
+import type { GearView } from '../../../shared/protocol';
 import type { WorldInfo } from '../../state';
-import { mustWorld } from '../../../shared/data';
+import { getSpecies, mustWorld } from '../../../shared/data';
+import { ELEMENT_INFO } from '../../../shared/data/elements';
 import { Rng, smooth } from '../../../shared/math';
 import { ColliderSet, collidersForSolids } from '../../../shared/physics';
 import type { Solid } from '../../../shared/terrain';
 import { stepTerrain } from '../../../shared/terrain';
 import { createBeast } from '../models/beast';
+import { createHuman, type HumanExt } from '../models/human';
 import { createProp } from '../models/props';
 import { ART } from './art';
 import { Geo, type P3 } from './geo';
@@ -15,10 +20,19 @@ import { type Kit, M, MODELS, eave } from './models';
 import type { Uni } from './shared';
 import { solidMaterial } from './solids';
 
+/** 主角站位：离岸向内几米、偏右几米。横屏让开左侧菜单，竖屏站在正中 */
+const HERO = (wide: number): [number, number] => [-7 + 0.6 * (1 - wide), 4.1 - 0.5 * (1 - wide)];
 const YAW = 0.66, D: [number, number] = [Math.sin(YAW), Math.cos(YAW)], R: [number, number] = [-Math.cos(YAW), Math.sin(YAW)], SEED = 1234;
 interface Live { update?(dt: number, s: never): void; dispose(): void }
+/** 标题上的化形演示：一只只灵兽走到幻灵师身边，当面化作灵装；一轮走完四件齐备，之后逐件换新 */
+const CAST: [sp: string, slot: ActiveSlot, side: number][] = [['leafox', 'weapon', -1], ['galehawk', 'wing', 1], ['pebblehog', 'armor', -1], ['dewmoth', 'relic', 1], ['frostwyrm', 'weapon', -1], ['phoenixling', 'wing', 1], ['coralturtle', 'armor', -1], ['ninefox', 'relic', 1]];
+/** 现身、化形、亮相各占的秒数 */
+const COME = 2.1, TURN = 2.4, POSE = 2.3, BEAT = COME + TURN + POSE;
+/** 正在演示的是谁、化成了哪一件；给标题界面写字 */
+export const showcase = signal<{ sp: string; slot: ActiveSlot; done: boolean } | null>(null);
 export class Title {
   info!: WorldInfo; focus = new THREE.Vector3(); time = 0.292; t = 0; private group = new THREE.Group(); private live: Live[] = []; private mat: THREE.Material | null = null; private boat: THREE.Mesh | null = null; private look = new THREE.Vector3(); private base = new THREE.Vector3(); private beasts: { m: Live & { update(dt: number, s: never): void }; anim: string }[] = [];
+  private hero: HumanExt | null = null; private guest: BeastModel | null = null; private worn: GearView = {}; private clock = 0; private act = -1; private stage: 'come' | 'turn' | 'pose' = 'come'; private wide = 1;
   constructor(private c: Ctx) {}
   /** 每次推进约 ms 毫秒，地形就绪后返回 true */
   prepare(ms: number): boolean {
@@ -40,26 +54,36 @@ export class Title {
     yield; // 花树：前景右侧与远处
     const tree = (x: number, z: number, s: number, C: [string, string], seed: number) => { const q = new Rng(seed), y = T.height(x, z); g.push(x, y - 0.2, z, q.next() * 6, s); g.mat = M.wood; const trunk: P3[] = [[0, 0, 0], [0.18, 1.1, 0.1], [-0.12, 2.1, 0.22], [0.25, 3.1, 0.1]]; g.col('#7a5648'); g.tube(trunk, [0.36, 0.25, 0.2, 0.13], 8, false); for (let i = 0; i < 5; i++) { const a = i * 1.35 + q.next(), l = q.range(1.2, 2), h = 1.7 + i * 0.3; g.tube([[0.02, h, 0.18], [Math.sin(a) * l * 0.55, h + 0.75, Math.cos(a) * l * 0.55], [Math.sin(a) * l, h + 1.15, Math.cos(a) * l]], [0.13, 0.09, 0.04], 6, false); } g.mat = M.cloth; for (let i = 0; i < 30; i++) { const a = i * 2.4, d = Math.sqrt(i / 30) * 1.95, h = 3.85 - d * d * 0.28 + q.range(-0.3, 0.3), w = q.range(0.46, 0.72); g.sway = 0.05; g.phase = q.next(); g.grad = [2.3, 4.7, 0.78, 1.14]; g.mix(C[0], C[1], q.next()); g.blob(Math.sin(a) * d, h, Math.cos(a) * d, w, w * 0.7, w, 1, 0.2, i + seed, false); } g.grad = null; g.sway = 0; g.pop(); };
     const pink: [string, string] = ['#ff86ac', '#ffc6da']; for (const [f, rr, s, k] of [[-3.4, 9.6, 1.15, 3], [-5, -14, 1.3, 8], [3, 17, 1.6, 5]] as const) { const [x, z] = this.at(f, rr); if (T.height(x, z) > 0.2) tree(x, z, s, pink, k); }
-    for (const [f, rr, m] of [[-2.2, -0.6, 'lantern_post'], [-1.4, -3.6, 'boulder'], [-5.4, 5.4, 'boulder']] as const) { const [x, z] = this.at(f, rr), y = T.height(x, z), s = { x, z, hx: m === 'boulder' ? 0.62 : 0.2, hz: m === 'boulder' ? 0.5 : 0.2, y0: y - 0.6, y1: y + (m === 'boulder' ? 0.75 : 2.9), model: m, seed: 3 } as Solid; g.push(x, 0, z); MODELS[m](g, s, new Rng(3), { ...kit, gy: y }); g.pop(); }
+    for (const [f, rr, m] of [[-2.2, -0.6, 'lantern_post'], [-1.4, -3.6, 'boulder'], [-4.4, 6.9, 'boulder']] as const) { const [x, z] = this.at(f, rr), y = T.height(x, z), s = { x, z, hx: m === 'boulder' ? 0.62 : 0.2, hz: m === 'boulder' ? 0.5 : 0.2, y0: y - 0.6, y1: y + (m === 'boulder' ? 0.75 : 2.9), model: m, seed: 3 } as Solid; g.push(x, 0, z); MODELS[m](g, s, new Rng(3), { ...kit, gy: y }); g.pop(); }
     // 荷灯
     for (let i = 0; i < 14; i++) { const [x, z] = this.at(r.range(5, 26), r.range(-13, 3)); if (T.height(x, z) > W - 0.4) continue; g.push(x, W + 0.05, z, r.next() * 6, r.range(0.7, 1.15)); g.mat = M.cloth; g.phase = r.next(); for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283, p = (o: number, d: number, y: number): P3 => [Math.sin(a + o) * d, y, Math.cos(a + o) * d]; g.mix('#ff9ac0', '#fff0f4', (k % 3) / 2); g.sheet([0, 0, 0], p(0.3, 0.24, 0.06), p(0, 0.42, 0.2), p(-0.3, 0.24, 0.06)); } g.mat = M.glow; g.col('#ffc87a', 1, 1); g.lathe([[0.09, 0.05], [0.11, 0.2], [0, 0.32]], 7); g.pop(); }
     const mesh = new THREE.Mesh(g.build(), mat); mesh.castShadow = mesh.receiveShadow = true; this.group.add(mesh); yield;
     // 乌篷船
     const b = new Geo(); b.mat = M.wood; const hull = (u: number, v: number): P3 => { const w = 0.72 * Math.pow(1 - u * u, 0.55) + 0.05; return [v * w, 0.42 - 0.62 * (1 - v * v) * (1 - u * u * 0.5) + u * u * u * u * 0.55, u * 2.7]; }; for (let i = 0; i < 12; i++) for (let j = 0; j < 6; j++) { const u0 = i / 6 - 1, u1 = (i + 1) / 6 - 1, v0 = j / 3 - 1, v1 = (j + 1) / 3 - 1; b.col('#7a5238', 0.8 + (j % 2) * 0.25); b.sheet(hull(u0, v0), hull(u0, v1), hull(u1, v1), hull(u1, v0)); } b.mat = M.tile; for (let i = 0; i < 7; i++) { const a0 = -1.45 + i / 7 * 2.9, a1 = -1.45 + (i + 1) / 7 * 2.9, p = (a: number, z: number): P3 => [Math.sin(a) * 0.72, 0.38 + Math.cos(a) * 0.85, z]; b.mix('#b89a62', '#8a6e42', i % 2); b.sheet(p(a0, -0.9), p(a1, -0.9), p(a1, 0.9), p(a0, 0.9)); } b.mat = M.wood; b.col('#6a4a34'); b.tube([[0, 0.7, 2.3], [0, 1.9, 2.45], [0, 1.95, 2.8]], 0.035, 5); b.mat = M.glow; b.col('#ffb05a', 1, 1); b.lathe([[0.06, 1.45], [0.17, 1.55], [0.17, 1.74], [0.06, 1.84]], 8, false, 0, 2.8);
-    this.boat = new THREE.Mesh(b.build(), mat); const [bx, bz] = this.at(21, -3.5); this.boat.position.set(bx, W + 0.12, bz); this.boat.rotation.order = 'YXZ'; this.boat.rotation.y = YAW + 1.9; this.boat.castShadow = true; this.group.add(this.boat);
+    this.boat = new THREE.Mesh(b.build(), mat); const [bx, bz] = this.at(25, -8); this.boat.position.set(bx, W + 0.12, bz); this.boat.rotation.order = 'YXZ'; this.boat.rotation.y = YAW + 1.9; this.boat.castShadow = true; this.group.add(this.boat);
     yield; yield* this.guests();
   }
   private *guests(): Generator<void> {
     const T = this.info.terrain, r = new Rng(21), low = this.c.settings.quality.value === 'low'; let id = -1000; const node = function* (this: Title, def: string, n: number, d0: number, d1: number): Generator<void> { for (let i = 0, k = 0; k < n && i < n * 12; i++) { const a = r.next() * 6.283, d = r.range(d0, d1), x = this.base.x + Math.sin(a) * d, z = this.base.z + Math.cos(a) * d, y = T.height(x, z), f = (x - this.base.x) * D[0] + (z - this.base.z) * D[1], s = (x - this.base.x) * R[0] + (z - this.base.z) * R[1]; if (y < 0.6 || T.slope(x, z) > 0.55 || T.biome(x, z) === 'path' || (f < 9 && f > -26 && Math.abs(s) < 13)) continue; k++; const p = createProp({ id: id--, k: 'node', def, x, y, z, rot: r.next() * 6.283, scale: r.range(0.85, 1.25) }); this.group.add(p.root); this.live.push(p as Live); if (k % 8 === 0) yield; } }.bind(this);
     try { yield* node('tree_green', low ? 26 : 60, 14, 120); yield* node('tree_ancient', low ? 2 : 6, 24, 90); yield* node('rock_wind', 8, 12, 60); if (!low) yield* node('bush_berry', 14, 12, 60); } catch (e) { console.warn('[title] props', e); }
-    for (const [sp, f, s, a, anim] of [['mossbun', -4.4, 1.2, 0.9, 'idle'], ['mossbun', -5.2, 2.5, 2.4, 'eat'], ['leafox', -2.6, 5.6, -0.5, 'idle']] as const) { yield; try { const m = createBeast(sp), [x, z] = this.at(f, s); m.root.position.set(x, T.height(x, z), z); m.root.rotation.y = YAW + a; this.group.add(m.root); this.live.push(m as unknown as Live); this.beasts.push({ m: m as never, anim }); } catch { /* 该灵兽模型不可用 */ } }
+    for (const [sp, f, s, a, anim] of [['mossbun', -4.4, 1.2, 0.9, 'idle'], ['mossbun', -5.4, 0.2, 2.4, 'eat']] as const) { yield; try { const m = createBeast(sp), [x, z] = this.at(f, s); m.root.position.set(x, T.height(x, z), z); m.root.rotation.y = YAW + a; this.group.add(m.root); this.live.push(m as unknown as Live); this.beasts.push({ m: m as never, anim }); } catch { /* 该灵兽模型不可用 */ } }
+    yield; try { const h = this.hero = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }) as HumanExt; h.root.rotation.y = YAW + Math.PI - 0.1; h.update(0.016, { anim: 'idle', speed: 0, t: 0 }); this.group.add(h.root); this.live.push(h as unknown as Live); } catch (e) { console.warn('[title] hero', e); }
+  }
+  /** 化形演示推进一帧 */
+  private play(dt: number) {
+    const h = this.hero; if (!h) return; const [hf, hr] = HERO(this.wide), [hx, hz] = this.at(hf, hr); h.root.position.set(hx, this.info.terrain.height(hx, hz), hz); this.clock += dt; const n = Math.floor(this.clock / BEAT), u = this.clock - n * BEAT, [sp, slot, side] = CAST[n % CAST.length], T = this.info.terrain;
+    if (n !== this.act) { this.act = n; this.stage = 'come'; this.guest?.dispose(); this.guest = null; try { const b = this.guest = createBeast(sp), [x, z] = this.at(hf + 0.1, hr + side * (0.8 + 0.35 * this.wide)); b.root.position.set(x, T.height(x, z), z); b.root.rotation.y = YAW + Math.PI + side * 0.5; b.root.scale.setScalar(Math.min(1, 1.3 / b.height)); this.group.add(b.root); } catch { /* 该灵兽模型不可用 */ } showcase.value = { sp, slot, done: false }; }
+    if (this.stage === 'come' && u >= COME) { this.stage = 'turn'; this.worn = { ...this.worn, [slot]: sp }; h.setGear(this.worn); h.morphIn(slot, getSpecies(sp)?.element ?? 'light', true); }
+    if (this.stage === 'turn' && u >= COME + TURN - 0.5) { this.stage = 'pose'; showcase.value = { sp, slot, done: true }; }
+    const g = this.guest; if (g) { const k = u < 0.45 ? u / 0.45 : u > COME ? 1 - (u - COME) / 0.35 : 1; if (k <= 0) { g.dispose(); this.guest = null; } else { g.fade?.(k); if (k < 1) g.flash?.(ELEMENT_INFO[getSpecies(sp)?.element ?? 'light'].soft, 0.12); g.update(dt, { anim: 'idle', speed: 0, t: this.t }); } }
+    const p = u - COME - TURN + 0.35, cast = p > 0 && p < 1.1 ? { anim: slot === 'weapon' ? 'slash' : slot === 'armor' ? 'guard' : 'raise', t: p, dur: 1.1 } as const : undefined; h.update(dt, { anim: cast ? 'attack' : 'idle', speed: 0, t: this.t, cast });
   }
   /** 推进镜头，返回渲染焦点 */
   update(dt: number, cam: THREE.PerspectiveCamera): THREE.Vector3 {
-    this.t += dt; const t = this.t, yaw = YAW + Math.sin(t * 0.055) * 0.3, dist = 12.5 + Math.sin(t * 0.041 + 1) * 1.6, wide = smooth(0.75, 1.5, cam.aspect), h = 2.7 + Math.sin(t * 0.047) * 0.55 + 7 * Math.exp(-t * 0.55), [cx, cz] = this.at(1.5, 1.2 + 2.2 * (1 - wide));
-    cam.position.set(cx - Math.sin(yaw) * dist, 0, cz - Math.cos(yaw) * dist); cam.position.y = Math.max(this.info.terrain.height(cam.position.x, cam.position.z) + 0.9, 0.9) + h; const sh = -0.8 + 1.6 * (1 - wide); this.look.set(cx + D[0] * 6 + R[0] * sh, 3.9 + h * 0.12, cz + D[1] * 6 + R[1] * sh); cam.lookAt(this.look);
+    this.t += dt; const t = this.t, wide = this.wide = smooth(0.75, 1.5, cam.aspect), yaw = YAW + 0.27 * wide + Math.sin(t * 0.055) * 0.045, dist = 13.1 + Math.sin(t * 0.041 + 1) * 0.45, h = 1.75 + Math.sin(t * 0.047) * 0.35 + 7 * Math.exp(-t * 0.55), [cx, cz] = this.at(1.5, 1.2 + 2.2 * (1 - wide));
+    cam.position.set(cx - Math.sin(yaw) * dist, 0, cz - Math.cos(yaw) * dist); cam.position.y = Math.max(this.info.terrain.height(cam.position.x, cam.position.z) + 0.9, 0.9) + h; const sh = -0.8 + 1.6 * (1 - wide); this.look.set(cx + D[0] * 6 + R[0] * sh, 3.25 - 2.9 * (1 - wide) + h * 0.12, cz + D[1] * 6 + R[1] * sh); cam.lookAt(this.look);
     if (this.boat) { this.boat.position.y = 0.12 + Math.sin(t * 0.9) * 0.05; this.boat.rotation.z = Math.sin(t * 0.7) * 0.03; this.boat.rotation.x = Math.sin(t * 0.55 + 1) * 0.018; }
-    for (const b of this.beasts) b.m.update(dt, { anim: b.anim, speed: 0, t } as never); return this.focus;
+    for (const b of this.beasts) b.m.update(dt, { anim: b.anim, speed: 0, t } as never); this.play(dt); return this.focus;
   }
-  dispose() { this.group.removeFromParent(); for (const m of this.live) m.dispose(); this.live = []; this.beasts = []; this.group.traverse(o => { if ((o as THREE.Mesh).material === this.mat) (o as THREE.Mesh).geometry.dispose(); }); this.mat?.dispose(); this.boat = null; }
+  dispose() { showcase.value = null; this.guest?.dispose(); this.guest = null; this.hero = null; this.group.removeFromParent(); for (const m of this.live) m.dispose(); this.live = []; this.beasts = []; this.group.traverse(o => { if ((o as THREE.Mesh).material === this.mat) (o as THREE.Mesh).geometry.dispose(); }); this.mat?.dispose(); this.boat = null; }
 }

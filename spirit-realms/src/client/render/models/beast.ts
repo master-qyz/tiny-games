@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import type { AnimState, BeastModel, CreateBeast } from '../../contract';
-import { mustSpecies } from '../../../shared/data';
+import { getSpecies, mustSpecies } from '../../../shared/data';
 import { acquire, release } from './beast/build';
 import { AuraPoints, TIME, bodyMaterials, haloMaterial, hueMatrix, makeUniforms, type AuraDef } from './beast/material';
 import { Animator } from './beast/anim';
@@ -39,5 +39,5 @@ export const createBeast: CreateBeast = (sp, o = {}) => {
   };
   return m;
 };
-/** 预热几何：进入世界/秘境前按需调用，避免刷新瞬间卡顿。每次最多占用 budget 毫秒，返回未完成的物种 */
-export const preloadBeasts = (ids: string[], budget = 8): string[] => { const t0 = performance.now(), l = [...new Set(ids)]; while (l.length && performance.now() - t0 < budget) { const id = l.shift()!; if (mustSpecies(id)) release(acquire(id, 0)); } return l; };
+/** 预热几何：进入世界/秘境时按需调用，避免刷新瞬间卡顿。名字后加 * 为界主。每次做到超过 budget 毫秒为止，返回未完成的物种 */
+export const preloadBeasts = (ids: string[], budget = 8): string[] => { const t0 = performance.now(), l = [...new Set(ids)]; while (l.length && performance.now() - t0 < budget) { const q = l.shift()!, id = q.replace('*', ''); if (getSpecies(id)) release(acquire(id, 0, q !== id)); } return l; };

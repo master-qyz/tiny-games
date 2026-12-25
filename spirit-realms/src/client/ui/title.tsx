@@ -18,6 +18,9 @@ import { badAddress, canRetry, fetchFail, lost, netText } from './neterr';
 import { SettingsPanel } from './panels/settings';
 import { HelpPanel } from './panels/help';
 import { HumanStage, type Look } from './stage';
+import { showcase } from '../render/world/title';
+import { getSpecies } from '../../shared/data';
+import { ELEMENT_INFO, SLOT_INFO } from '../../shared/data/elements';
 
 type View = 'home' | 'saves' | 'new' | 'online' | 'settings' | 'help' | 'look';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6), hashSeed = (t: string) => { if (/^\d{1,9}$/.test(t)) return +t; let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.codePointAt(0)!, 16777619); return (h >>> 1) || 1; };
@@ -47,6 +50,7 @@ export function Title({ app }: { app: App }) {
       <Item main={!last} onClick={click(saves?.length ? 'saves' : 'new')} sub={saves?.length ? `${saves.length} 份存档` : undefined}>{saves?.length ? '存档' : '开始游戏'}</Item>
       <Item onClick={click('online')}>联机</Item><Item onClick={click('settings')}>设置</Item><Item onClick={click('help')}>玩法与按键</Item>
     </nav>}
+    {view === 'home' && !own && <Show />}
     {notice.value && <div class="notice" role="alert"><span>{notice.value}{retry.value > 0 && <b>　正在自动重连（第 {retry.value} 次）……</b>}</span>{lost.value && <Btn sm onClick={() => { const l = lost.value!; notice.value = ''; if (l.ask) promptAsk(`「${l.name || l.code}」需要口令`, '', v => joinRoom(app, l.server, l.code, v, l.name)); else joinRoom(app, l.server, l.code, l.pw, l.name); }}>{lost.value.ask ? '重输口令' : '重新加入'}</Btn>}<button class="x" aria-label="知道了" onClick={() => { notice.value = ''; lost.value = null; }}><Ico id="close" size={16} /></button></div>}
     {view === 'saves' && <Saves app={app} list={saves ?? []} reload={reload} onNew={click('new')} close={home} resume={resume} />}
     {view === 'new' && <Create app={app} close={() => go(saves?.length ? 'saves' : 'home')} />}{view === 'look' && <Create app={app} lookOnly close={() => go('online')} />}
@@ -54,6 +58,11 @@ export function Title({ app }: { app: App }) {
   </div>;
 }
 const seen = { on: false };
+/** 背景里那只灵兽是谁、化成了什么 */
+function Show() {
+  const v = showcase.value, d = v && getSpecies(v.sp); if (!v || !d) return null; const f = d.forms[v.slot];
+  return <div key={v.sp + v.slot} class={cx('show', v.done && 'done')} style={{ '--c': ELEMENT_INFO[d.element].color }}><b>{d.name}</b><i /><span><em>{SLOT_INFO[v.slot].name}</em>{f.name}</span></div>;
+}
 
 // ───── 存档 ─────
 const MAGIC = 'SR1.';

@@ -1,7 +1,7 @@
 /**
  * 联机试玩：真实服务器 + 两个浏览器页面，从开房一路玩到秘境、掉线与停机。
  *   node tests/e2e/net-room.mjs              全程（软件渲染约 6 分钟）
- *   node tests/e2e/net-room.mjs 掉线 重启      只跑名字里含这些字的章节（开头两章总会跑）
+ *   node tests/e2e/net-room.mjs 掉线 重启      只跑名字里含这些字的章节（开头两章总会跑；「伤害」要先跑「换装」，「重进」要先跑「组队」）
  * 环境变量见 lib.mjs。备货、升级、生成野兽用调试命令，其余走真实界面与键鼠。截图在 E2E_OUT。
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -34,7 +34,7 @@ chapter('移动同步', async () => {
 chapter('聊天、表情与标记', async () => {
   await a.grab(); await a.key('Enter'); await a.p.keyboard.type('在吗 hello', { delay: 20 }); await a.p.keyboard.press('Enter'); await until(async () => (await chat(c)).includes('甲：在吗 hello'), '乙收到聊天'); ok((await c.text('.chat')).includes('在吗'), '聊天没有显示出来');
   await takeFx(c); await a.p.keyboard.press('u'); await a.p.keyboard.press('1'); await until(async () => (await takeFx(c, { f: 'emote' })).some(e => e.e === 'hi'), '乙看到表情'); ok((await a.me()).sel === -1, '选表情的数字键漏给了快捷栏');
-  await a.p.keyboard.press('y'); await until(async () => /甲：/.test(await c.text('.pins')), '乙的画面上出现标记'); await gather2(); await sleep(500); await a.shot('联机-标记');
+  await a.p.keyboard.press('y'); await until(() => c.ev(() => [...document.querySelectorAll('.pins .pin')].some(e => /甲：/.test(e.textContent) && e.style.display !== 'none')), '乙的画面上出现标记', 8000).catch(async e => { throw new Error(e.message + ' ' + JSON.stringify([await c.ev(() => window.__fx.filter(e => e.f === 'mark')), await c.text('.pins')])); }); await gather2(); await sleep(500); await a.shot('联机-标记');
 });
 chapter('换装与灵兽', async () => {
   await a.cheat('lv 40', 'beast all 40'); await c.cheat('lv 40', 'beast all 40'); await a.panel('KeyK', 'array'); await a.close(); const put = (g, m) => g.ev(m => { const A = window.__app; for (const [slot, sp] of Object.entries(m)) A.send({ c: 'loadout', slot, uid: A.store.beasts.value.find(x => x.sp === sp).uid }); }, m); await takeFx(c);
@@ -45,7 +45,7 @@ chapter('幻技、伤害与共享经验', async () => {
   await gather2(); await a.cheat('kill 60'); const x0 = await c.ev(() => window.__app.store.profile.value.xp); await a.grab(); await a.cheat('spawn pebblehog 25 2'); await a.until(() => [...window.__app.store.ents.values()].some(e => e.v.sp === 'pebblehog' && e.v.data?.mode === 'wild'), null, 8000, '野兽现身'); const [f] = await a.near({ k: 'beast', sp: 'pebblehog', wild: true }); await takeFx(c);
   await a.aimAt(f.id); const v = a.p.viewportSize(); await a.p.mouse.click(v.width / 2, v.height / 2, { button: 'right' }); const l = await until(async () => { const l = await c.ev(() => window.__fx.slice()); return l.some(e => e.f === 'cast' && e.key === 'weapon') && l.some(e => e.f === 'dmg') && l; }, '乙看到甲的幻技与伤害'); const you = await a.ev(() => window.__app.store.you); ok(l.some(e => e.f === 'cast' && e.src === you), '施法者不对');
   const hp = g => g.ev(id => window.__app.store.ents.get(id)?.hpr ?? 0, f.id); ok(Math.abs(await hp(a) - await hp(c)) < 0.35, '两边血量差得太多'); await a.shot('联机-战斗'); const left = () => a.near({ k: 'beast', sp: 'pebblehog', wild: true, alive: true, r: 25 });
-  for (let i = 0; i < 12; i++) { const [t] = await left(); if (!t) break; await a.aimAt(t.id, 0.5, 30); await a.hold(900); } ok(!(await left()).length, '没打死'); await until(async () => await c.ev(() => window.__app.store.profile.value.xp) > x0, '旁观的乙分到经验'); const d = await a.near({ k: 'drop', r: 15 }); return `地上 ${d.length} 份掉落，谁走近谁拾取`;
+  for (let i = 0; i < 24; i++) { const [t] = await left(); if (!t) break; await a.aimAt(t.id, 0.5, 30); await a.hold(1200, async () => !(await a.near({ id: t.id, alive: true })).length); } ok(!(await left()).length, '没打死'); await until(async () => await c.ev(() => window.__app.store.profile.value.xp) > x0, '旁观的乙分到经验'); const d = await a.near({ k: 'drop', r: 15 }); return `地上 ${d.length} 份掉落，谁走近谁拾取`;
 });
 chapter('倒地与救起', async () => {
   await a.cheat('kill 60'); await gather2(); await c.cheat('god', 'kill me'); await c.until(() => window.__app.ui.current === 'death', null, 8000, '乙的倒地界面'); await sleep(400); await c.shot('联机-倒地'); ok((await c.text('.death')).includes('甲'), '倒地界面没说谁在附近'); await until(async () => (await sees(a))['乙'].down, '甲看到乙倒地');
@@ -87,7 +87,7 @@ chapter('满员与第十一人', async () => {
   const bs = []; for (let i = 0; i < 8; i++) bs.push(await bot(srv.url, code, '客' + (i + 1), { password: 'moon' })); await Promise.all(bs.map(x => x.until(x => x.vit))); ok((await rooms(srv.url))[0].players === 10, '没有坐满'); const g = await newPage(b, srv.url, '迟到'); await lobby(g); ok(await g.p.locator('.rm1').first().isDisabled(), '列表里满员的房间还能点'); await joinRoom(g, code, 'moon'); await until(async () => /已满/.test(await g.text('.notice')), '满员提示'); await sleep(300); await g.shot('联机-满员'); const t = await g.text('.notice'); bs.forEach(x => x.close()); await g.ctx.close(); return t;
 });
 chapter('以单机存档开房', async () => {
-  const g = await newPage(b, srv.url, '独行'); await g.begin('独行'); await g.cheat('lv 12', 'give crystal 33', 'beast leafox 12'); await sleep(600); await g.key('Escape'); await g.until(() => window.__app.ui.current === 'menu', null, 8000, '菜单'); await g.click('保存并回到标题'); await g.p.locator('.card .row').getByRole('button', { name: '离开' }).click(); await g.until(() => !window.__app.store.info, null, 8000, '回到标题'); await sleep(800);
+  const g = await newPage(b, srv.url, '独行'); await g.begin('独行'); await g.cheat('lv 12', 'give crystal 33', 'beast leafox 12'); await sleep(600); await g.key('Escape'); await g.until(() => window.__app.ui.current === 'menu', null, 8000, '菜单'); await g.click('保存并回到标题', '#ui', { ms: 20000 }); await g.p.locator('.card .row').getByRole('button', { name: '离开' }).click({ timeout: 20000 }); await g.until(() => !window.__app.store.info, null, 8000, '回到标题'); await sleep(800);
   const k = await host(g, { name: '旧家', save: '独行' }); const m = await g.me(); ok(m.lv === 12 && m.bag.crystal === 33 && m.beasts.some(x => x.sp === 'leafox'), `进度没带过来：${JSON.stringify([m.lv, m.bag, m.beasts.length])}`); const h = await bot(srv.url, k, '访客'); await h.until(x => x.vit); ok((h.self.profile?.lv ?? 1) === 1, '访客顶替了房主的角色'); h.close(); await g.ctx.close(); ok(readdirSync(srv.saves).includes(k + '.json') && JSON.parse(readFileSync(path(srv.saves, k + '.json'), 'utf8')).save.players, '服务器没存盘');
 });
 

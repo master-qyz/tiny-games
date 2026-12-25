@@ -42,6 +42,8 @@ export function Vitals({ app }: { app: App }) {
 }
 export function BuffRow({ app }: { app: App }) { const b = app.store.vit.value?.buffs; return b?.length ? <Buffs list={b} max={compact.value ? 6 : 12} /> : null; }
 export function Allies({ app }: { app: App }) {
-  const s = app.store, l = s.party.value.filter(p => p.id !== s.you); if (!l.length) return null; const here = s.world.value?.key;
+  const s = app.store, here = s.world.value?.key, w = (p: { downed?: boolean; world: string }) => p.world !== here ? 2 : p.downed ? 0 : 1;
+  // 地方有限：倒地的排最前，其次是同处一地的；秘境里只列同来的人
+  const l = s.party.value.filter(p => p.id !== s.you && (!s.realm.value || p.world === here)).sort((a, b) => w(a) - w(b)); if (!l.length) return null;
   return <div class="allies">{l.slice(0, compact.value ? 3 : 9).map(p => <div key={p.pid} class={cx('ally', p.downed && 'down')}><b>{p.name}</b><i>{p.lv}</i><div class="g hp"><i style={{ transform: `scaleX(${p.hp})` }} /></div><em>{p.downed ? '倒地' : p.world === here ? '' : p.world.startsWith('realm') ? '秘境' : getWorld(p.world)?.name ?? ''}</em></div>)}</div>;
 }

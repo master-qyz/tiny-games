@@ -19,6 +19,8 @@ export class CameraRig {
   private sp: { t: number; k: number; dur: number; d: number } | null = null;
   get spotting() { return !!this.sp; }
   spot(dur: number, yaw: number) { this.sp = { t: 0, k: 0, dur, d: angDiff(this.yaw, yaw) }; }
+  /** 特写机位在该方位能退开多远（环绕途中的两头取近者） */
+  clear(w: WorldInfo, x: number, y: number, z: number, yaw: number) { let r = 2.8; for (const a of [yaw, yaw - 0.55]) { const h = castCols(w.cols, x, y + 1.02, z, -Math.sin(a), 0.1, -Math.cos(a), 3.1, thin, 0.12), g = castTerrain(w.terrain, x, y + 1.02, z, -Math.sin(a), 0.1, -Math.cos(a), 3, false, 0.28); r = Math.min(r, h ? h.t - 0.22 : r, g >= 0 ? g - 0.1 : r); } return r; }
   endSpot() { if (this.sp) this.sp.dur = Math.min(this.sp.dur, this.sp.t); }
   reset() { this.fresh = true; }
   zoom(d: number) { this.want = clamp(this.want * Math.exp(d * 0.13), MIN_DIST, MAX_DIST); }

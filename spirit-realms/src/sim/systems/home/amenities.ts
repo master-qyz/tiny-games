@@ -21,7 +21,8 @@ export const isNight = (w: World) => { const t = w.game.save.time; return t < 0.
 onInteract('bld:bed', (w, p, e: BldEnt, act) => {
   if (!reach(p, e)) return; const s = p.save, had = s.bedWorld === w.key && s.bed && Math.hypot(s.bed[0] - e.x, s.bed[2] - e.z) < 0.5;
   if (!had) { s.bed = [e.x, e.y + e.height, e.z]; s.bedWorld = w.key; if (!e.data._pid) { e.data._pid = p.pid; e.data.owner = p.name; w.touch(e); } svc.toast(p, '已将此处设为归处', 'good'); magic(w, 'upgrade', e); }
-  if (act === 'sleep' || (act === undefined && had)) { if (isNight(w)) svc.sleep(w, p); else if (had) svc.toast(p, '天还亮着，入夜后再来歇息'); }
+  // 夜里按键写的是「就寝」，头一回用的床也一按就睡
+  if (act === 'sleep' || act === undefined) { if (isNight(w)) svc.sleep(w, p); else if (had) svc.toast(p, '天还亮着，入夜后再来歇息'); }
 });
 bldHooks.set('bed', {
   gone(w, e) { for (const s of Object.values(w.game.save.players)) if (s.bedWorld === w.key && s.bed && Math.hypot(s.bed[0] - e.x, s.bed[2] - e.z) < 0.5) { delete s.bed; delete s.bedWorld; const p = w.game.players.get(s.pid); if (p?.conn) svc.toast(p, '你的床不见了，归处已重置', 'bad'); } },

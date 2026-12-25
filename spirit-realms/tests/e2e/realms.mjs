@@ -47,13 +47,14 @@ async function run(g, id, tier) {
   });
   await step('撤离成功并结算', async () => {
     const h0 = await hud(g), all = h0.extracts, me = await g.me(), l = [...all].filter(e => e.state === 'open').sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)); if (!l.length) throw new Error('没有开启的撤离点');
-    for (let k = 0; k < 5; k++) {
-      const h = await hud(g); if (!h) break; if (!(await travel(g, l[0].x, l[0].z, 1.6, note))) throw new Error(`走不到「${l[0].name}」：${note.slice(-3).join('，')}`); await clear(g, note); const e = (await g.near({ k: 'extract', r: 12 }))[0]; if (!e) throw new Error('撤离点不见了'); await g.use(e.id, { r: 1.4, ms: 15000 });
+    for (let k = 0; k < 9; k++) {
+      const h = await hud(g); if (!h) break; if (!(await travel(g, l[0].x, l[0].z, 1.6, note))) throw new Error(`走不到「${l[0].name}」：${note.slice(-3).join('，')}`); await clear(g, note); const e = (await g.near({ k: 'extract', r: 60 }))[0]; if (!e) throw new Error('撤离点不见了'); if (e.d > 12) continue;   /* 打着打着离开了法阵：再走回去 */ await g.use(e.id, { r: 1.4, ms: 15000 });
       if (!(await g.until(() => window.__app.store.realm.value?.extracting, null, 3000))) continue; await g.shot(`${id}-extract`); await g.until(() => !window.__app.store.realm.value?.extracting, null, 30000); if (await g.ev(() => !window.__app.store.realm.value)) break;
     }
     await g.until(() => window.__ends.length, null, 8000, '结算'); const r = await g.ev(() => window.__ends.splice(0).pop()); if (!r.ok) throw new Error('结算为失败：' + r.reason); await g.until(() => window.__app.ui.current === 'realmEnd', null, 8000, '结算界面'); await g.p.mouse.click(640, 60); await sleep(500); await g.shot(`${id}-win`); await collect(g); await g.arrive('verdant'); return `价值 ${r.value}，击破 ${r.kills}，用时 ${r.time} 秒`;
   });
-  if ((await g.me()).world !== 'verdant') { await g.send({ c: 'realm', op: 'abandon' }); await g.arrive('verdant'); await g.close(); await g.ev(() => window.__ends.splice(0)); }
+  /** 上一步没走完（如途中真被打倒）：等它自己结算，还在里面就放弃，把结算页收掉再继续 */
+  if (!(await g.ev(() => window.__app.store.info?.key === 'verdant' && window.__app.ui.current !== 'realmEnd'))) { await g.until(() => window.__ends.length, null, 6000); if (await g.ev(() => !!window.__app.store.realm.value)) await g.send({ c: 'realm', op: 'abandon' }); await g.arrive('verdant'); await sleep(2500); await g.close(); await g.ev(() => window.__ends.splice(0)); await g.cheat('heal'); await team(g, KIT); }
   await step('再入并阵亡结算', async () => {
     await g.cheat('heal', 'give potion_hp1 5'); await enter(g, id, tier); const c = (await g.near({ k: 'chest', r: 90 })).find(c => !c.data?.open); if (c && await travel(g, c.x, c.z, 2.4, note)) await search(g, c).catch(() => {}); const bag = (await hud(g)).bag;
     // 卸下兽阵走进敌人堆里站着，让它们真把人打倒；两分钟还没倒才用调试命令收尾，结果里写明是哪一种
@@ -61,7 +62,7 @@ async function run(g, id, tier) {
     while (Date.now() < end && !(await gone())) { const e = (await g.near({ alive: true, r: 95 })).find(e => (e.k === 'beast' && e.data?.mode === 'wild' || e.k === 'raider') && Math.abs(e.dy) < 8); if (e && e.d > 3) await g.go(e.x, e.z, { r: 2, ms: 12000, until: gone }).catch(() => {}); else await sleep(500); } if (!(await gone())) { how = '两分钟没被打倒，用调试命令收尾'; await g.cheat('kill me'); }
     await g.until(() => window.__app.ui.current === 'death' || window.__ends.length, null, 15000, '倒地界面'); await g.shot(`${id}-down`); if (await g.ev(() => window.__app.ui.current === 'death')) await g.p.getByRole('button', { name: /离开秘境/ }).click({ timeout: 8000 }).catch(() => {});
     await g.until(() => window.__ends.length, null, 30000, '失败结算'); const r = await g.ev(() => window.__ends.splice(0).pop()); if (r.ok) throw new Error('阵亡却算成功'); await g.until(() => window.__app.ui.current === 'realmEnd', null, 8000, '结算界面'); await sleep(400); await g.p.mouse.click(640, 60); await sleep(500); await g.shot(`${id}-lose`); await collect(g); await g.arrive('verdant');
-    const w = await g.ev(() => window.__app.store.beasts.value.filter(b => b.wound > 0).length); if (!w) throw new Error('上阵灵兽没有灵伤'); if (r.items.length > 2) throw new Error('保险格外的东西也带回来了'); return `带入 ${bag} 格，保住 ${r.items.length} 件、遗失 ${r.lost.length} 件，${w} 只灵伤，${r.reason}；${how}`;
+    const w = await g.ev(() => window.__app.store.beasts.value.filter(b => b.wound > 0).length); if (!w) throw new Error('上阵灵兽没有灵伤'); const quota = await g.ev(() => window.__app.store.profile.value.safe); if (r.items.length > quota) throw new Error(`保险格只有 ${quota} 个，却带回 ${r.items.length} 件`); return `带入 ${bag} 格，保住 ${r.items.length} 件、遗失 ${r.lost.length} 件，${w} 只灵伤，${r.reason}；${how}`;
   });
   await g.ev(() => { const a = window.__app; for (const b of a.store.beasts.value) if (b.wound > 0) a.send({ c: 'beast', op: 'heal', uid: b.uid }); }); await g.close();
 }

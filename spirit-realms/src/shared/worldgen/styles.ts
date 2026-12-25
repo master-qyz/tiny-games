@@ -159,16 +159,21 @@ const chasm: Make = function* (g) {
   const { amp, scale } = g.def.terrain, s = g.seed, W = g.def.terrain.water!, a = g.rng.next() * TAU, p1 = [a, 58, 22, 70, g.rng.range(0, 6)] as const, p2 = [a + 1.25, -84, 18, 58, g.rng.range(0, 6)] as const, c1 = curve(...p1), c2 = curve(...p2);
   const gap = g.rng.range(-150, -100), gap2 = g.rng.range(90, 140), open = (u: number, q: number) => 1 - smooth(7, 26, Math.abs(u - q));
   const rift = (x: number, z: number) => { const [u, v] = c1(x, z), [u2, v2] = c2(x, z); return [Math.abs(v) + open(u, gap) * 30, Math.abs(v2) + open(u2, gap2) * 30 + 3]; };
+  /** 上崖谷道：谷壁陡得爬不上去，沿两道裂谷每隔一段、左右轮流切一条缓坡，掉下去的人总有路回来。返回 [离中线多远, 有多像谷道 0..1]。避开桥头与陆桥 */
+  const bu = [g.rng.range(-40, 0), g.rng.range(50, 90)], gully = (x: number, z: number): [number, number] => {
+    let v = 99, w = 0; for (const [c, q, no] of [[c1, gap, [[bu[0], 13], [bu[1], 13]]], [c2, gap2, [[-40, 33]]]] as const) { const [u, d] = c(x, z), k = Math.round((u - 14) / 46), u0 = k * 46 + 14; if ((d > 0) !== (k % 2 === 0) || Math.abs(d) > 46 || Math.abs(u0 - q) < 30 || no.some(n => Math.abs(u0 - n[0]) < n[1])) continue; const e = 1 - smooth(2.6, 5, Math.abs(u - u0)); if (e > w) { w = e; v = Math.abs(d); } }
+    return [v, w];
+  };
   yield* g.fill((x, z) => {
     let h = 3 + amp * (fbm(x / scale, z / scale, s, 4) - 0.2) * 1.1 + 2.4 * ridge(x / 40, z / 40, s + 1, 2); const [d1, d2] = rift(x, z), d = Math.min(d1, d2) + (vnoise(x / 13, z / 13, s + 2) - 0.5) * 5;
-    h = lerp(lerp(W - 3.8, W + 0.7, smooth(4, 9.5, d)), h, smooth(12, 23, d));
+    const top = h, [gv, gw] = gully(x, z); h = lerp(lerp(W - 3.8, W + 0.7, smooth(4, 9.5, d)), h, smooth(12, 23, d)); if (gw > 0) h = Math.min(top, lerp(h, lerp(W + 0.7, top, clamp((gv - 10) / 30, 0, 1)), gw * smooth(7, 11, gv)));
     const crack = Math.abs(fbm(x / 64, z / 64, s + 14, 2) - 0.5); if (crack < 0.012) h -= 2.2 * (1 - crack / 0.012) * smooth(24, 40, d);          // 地表细裂
     const e = rim(g, x, z); return h + e * (20 + 30 * ridge(x / 46, z / 46, s + 3, 3)) + cliff(g, x, z);
   }, 1);
-  for (const u of [g.rng.range(-40, 0), g.rng.range(50, 90)]) bridge(g, ...onCurve(...p1, u)); bridge(g, ...onCurve(...p2, g.rng.range(-60, -20)));
+  for (const u of bu) bridge(g, ...onCurve(...p1, u)); bridge(g, ...onCurve(...p2, g.rng.range(-60, -20)));
   const dist = (x: number, z: number) => Math.min(...rift(x, z));
   return {
-    ok: (x, z) => rim(g, x, z) < 0.02 && dist(x, z) > 27, road: { ford: W + 0.5 },
+    ok: (x, z) => rim(g, x, z) < 0.02 && dist(x, z) > 27 && !gully(x, z)[1], road: { ford: W + 0.5 },
     biome: (x, z, h, sl) => sl > TILT ? 'rock' : h < W + 2.2 ? 'swamp' : fbm(x / 50, z / 50, s + 21, 3) > 0.5 ? 'forest' : 'grass',
     dress() {
       scatter(g, 30, 2.5, (x, z) => { const h = g.rng.range(3, 8); g.stand('spire_rock', x, z, h * 0.16, h * 0.16, h, { walk: false }); }); scatter(g, 9, 6, (x, z) => { for (let i = 0; i < 4; i++) g.stand(g.rng.chance(0.5) ? 'pillar_broken' : 'ruin_block', x + g.rng.range(-4, 4), z + g.rng.range(-4, 4), 0.5, 0.5, g.rng.range(0.8, 3.4)); }); scatter(g, 6, 6, (x, z) => arch(g, x, z, 'arch_leg', 6));

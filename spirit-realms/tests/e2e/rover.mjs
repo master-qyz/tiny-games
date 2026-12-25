@@ -42,11 +42,11 @@ export class Rover extends Player {
 
   /** 按住 W 沿寻得的路走到 (x,z) 附近；走不到返回 false。o: { r 停步距离, ms, run, until 途中条件(每步查一次) } */
   async go(x, z, o = {}) {
-    const stop = o.r ?? 1.6, end = Date.now() + (o.ms ?? 60000); let last = null, stuck = 0, path = null, i = 0, tries = 0; await this.grab();
+    const stop = o.r ?? 1.6, end = Date.now() + (o.ms ?? 60000); let last = null, stuck = 0, path = null, i = 0, tries = 0, void_ = 0; await this.grab();
     try {
       while (Date.now() < end) {
         const s = await this.me(), d = Math.hypot(x - s.x, z - s.z); if (d <= stop) return true; if (s.down || s.hp <= 0) throw new Error('途中倒下'); if (s.panel) { await this.up(); await this.key('Escape'); await sleep(200); await this.grab(); continue; } if (o.until && await o.until(s)) return false;
-        if (!path || i >= path.length) { path = await this.ev(([x, z, r]) => window.__nav.path(window.__app.store, x, z, r), [x, z, stop]); i = 0; if (!path.length) return d < stop + 2; if (++tries > 12) return false; }
+        if (!path || i >= path.length) { path = await this.ev(([x, z, r]) => window.__nav.path(window.__app.store, x, z, r), [x, z, stop]); i = 0; if (!path.length) { if (d < stop + 2) return true; if (++void_ > 6) return false; await this.up('KeyW', 'ShiftLeft'); if (void_ > 2) { const k = void_ % 2 ? 'KeyS' : 'KeyA'; await this.down(k); await sleep(250); await this.up(k); } await sleep(450); path = null; continue; }   /* 人在半空或刚好挤在构件边上时算不出路：等落地、挪一步再算 */ if (++tries > 12) return false; }
         while (i < path.length - 1 && Math.hypot(path[i][0] - s.x, path[i][1] - s.z) < 1) i++;
         const w = path[i], wd = Math.hypot(w[0] - s.x, w[1] - s.z); if (i === path.length - 1 && wd < 0.6) { path = null; continue; }
         const dy = wrap(Math.atan2(w[0] - s.x, w[1] - s.z) - s.yaw), q = rad(s.fov); await this.look(-dy / q, (0.3 - s.pitch) / q * 0.5); if (Math.abs(dy) > 1) await this.up('ShiftLeft', 'KeyW'); else { await this.down('KeyW'); if (d > 8 && wd > 2 && o.run !== false && s.st > 20) await this.down('ShiftLeft'); else if (s.st < 8 || d < 5) await this.up('ShiftLeft'); }

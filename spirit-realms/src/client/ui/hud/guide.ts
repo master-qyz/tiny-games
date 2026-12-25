@@ -7,7 +7,7 @@ import type { App } from '../../app';
 import type { PanelId } from '../../contract';
 import type { CEnt } from '../../state';
 import type { BuildingDef, LoadoutSlot, QuestDef, QuestGoal } from '../../../shared/types';
-import { BUILDINGS, getBuilding, getItem, getNode, getQuest, getSpecies, getTech, QUESTS, RECIPES } from '../../../shared/data';
+import { BUILDINGS, CROPS, getBuilding, getItem, getNode, getQuest, getSpecies, getTech, QUESTS, RECIPES } from '../../../shared/data';
 import { SLOT_INFO } from '../../../shared/data/elements';
 import { xpToNext } from '../../../shared/formulas';
 import { isNight } from '../../input/focus';
@@ -86,12 +86,14 @@ function equip(a: App, slot: LoadoutSlot): Part {
   const free = s.beasts.value.some(b => !used.has(b.uid));
   return { text: `按 K 打开灵阵，点「${seat}」位，再点${a.settings.touch.value ? '名册' : '左边名册'}里的灵兽。${free ? '' : '灵兽都在阵上时会直接挪过来，空出原来的位置。'}`, open: { array: { slot } } };
 }
+/** 该种哪一样：够种一垄的优先，其次看是否已在快捷栏、长得快不快 */
+const bestSeed = (a: App) => { const hot = a.store.hot.value, sum = new Map<string, number>(); for (const x of bagOf(a)) if (x && getItem(x.id)?.use === 'plant') sum.set(x.id, (sum.get(x.id) ?? 0) + x.n); return [...sum].map(([id, n]) => ({ id, n, w: Math.min(n, 4) * 10 + (hot.includes(id) ? 9 : 0) + Math.min(n, 9) / 10 - (CROPS.find(c => c.seed === id)?.grow ?? 400) / 60 })).sort((x, y) => y.w - x.w)[0]; };
 /** 从开垦到收割 */
 function farm(a: App): Part {
   const s = a.store, touch = a.settings.touch.value, hoe = tool(a, 'till'), can = tool(a, 'water'), plots = [...s.ents.values()].filter(e => e.v.k === 'plot' && Math.hypot(e.x - s.me.x, e.z - s.me.z) < 60), st = (e: CEnt) => e.v.data as { g?: number; w?: number } | undefined;
-  const ripe = plots.find(e => e.v.def && (st(e)?.g ?? 0) >= 1), dry = plots.find(e => e.v.def && (st(e)?.g ?? 0) < 1 && (st(e)?.w ?? 0) < 0.25), empty = plots.filter(e => !e.v.def), sown = plots.filter(e => e.v.def), seed = bagOf(a).find(x => x && getItem(x.id)?.use === 'plant')!;
+  const ripe = plots.find(e => e.v.def && (st(e)?.g ?? 0) >= 1), dry = plots.find(e => e.v.def && (st(e)?.g ?? 0) < 1 && (st(e)?.w ?? 0) < 0.25), empty = plots.filter(e => !e.v.def), sown = plots.filter(e => e.v.def), seed = bestSeed(a)!;
   if (ripe) return { text: '作物熟了：走近按 F 收割，按住可以一路收过去。', seek: e => e.v.k === 'plot' && !!e.v.def && (st(e)?.g ?? 0) >= 1, mark: '收割' };
-  const plant = (): Part => { const k = s.hot.value.indexOf(seed.id), n = getItem(seed.id)?.name; return { text: k < 0 ? `按 Tab 打开行囊，把${n}放进快捷栏。` : `${touch ? `点快捷栏里的${n}` : `按数字键 ${k + 1} 选中${n}`}，对着翻好的地按左键播下。`, seek: e => e.v.k === 'plot' && !e.v.def, mark: '播种' }; };
+  const plant = (): Part => { const k = s.hot.value.indexOf(seed.id), n = getItem(seed.id)?.name; return { open: k < 0 ? { bag: { item: seed.id } } : undefined, text: k < 0 ? (touch ? `点行囊，选中${n}，再点「播种」。` : `按 Tab 打开行囊，双击${n}拿在手里。`) : `${touch ? `点快捷栏里的${n}` : `按数字键 ${k + 1} 选中${n}`}，对着翻好的地按左键播下。`, seek: e => e.v.k === 'plot' && !e.v.def, mark: '播种' }; };
   if (seed && empty.length && sown.length < 4) return plant();
   if (sown.length < 4 && hoe && seed) return { text: hoe.held ? '对着平坦的草地按左键，翻出几块地。先翻四块就够。' : `${take(hoe, touch)}，对着平坦的草地按左键翻地。` };
   if (!seed && !sown.length) return { text: '种子用完了：割草丛常能翻出稻种、麦种和萝卜种。', seek: e => e.v.k === 'node' && nodeDrops(e.v.def, 'fiber'), mark: '草丛' };

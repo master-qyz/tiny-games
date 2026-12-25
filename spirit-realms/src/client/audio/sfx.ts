@@ -1,15 +1,21 @@
 /** 音效播放：配方经 OfflineAudioContext 渲染成缓冲(不占主线程)并做响度归一；播放时处理距离/声像/并发/节流。 */
 import { Rng, clamp, hashStr } from '../../shared/math';
 import { SR, measure } from './dsp';
-import { Syn } from './synth';
+import { Syn, gather, rehearse } from './synth';
 import { resolve } from './recipes';
 import type { Graph } from './graph';
 
 const LOUD = 0.17;
 export interface Shot { b: AudioBuffer; g: number; r: number; use: number; loud: number; peak: number }
-export async function renderShot(key: string, variant = 0): Promise<Shot | null> {
-  const r = resolve(key); if (!r) return null; const c = new OfflineAudioContext(1, Math.ceil(r.d * SR), SR), pre = c.createGain(), hp = c.createBiquadFilter(); pre.gain.value = 0.5; hp.type = 'highpass'; hp.frequency.value = 28; pre.connect(hp).connect(c.destination);
-  const R = new Rng(hashStr(key) + variant * 7717); r.f(new Syn(c, pre, () => R.next())); const b = await c.startRendering(), d = b.getChannelData(0), n = d.length, f = Math.floor(Math.min(0.12, r.d * 0.2) * SR); for (let i = 0; i < f; i++) d[n - 1 - i] *= i / f;
+/** 搭合成图要占主线程（慢机器上一个音几十毫秒）：一次只搭一个，之间让出主线程，开打时十来个新音效一齐来也不卡画面。现场要用的排在预备的前面 */
+const jobs: { go: () => void; hot: boolean }[] = []; let turning = false;
+const turn = () => { const j = jobs.shift(); if (!j) { turning = false; return; } j.go(); setTimeout(turn, 4); };
+const myTurn = (hot: boolean) => new Promise<void>(go => { const i = hot ? jobs.findIndex(x => !x.hot) : -1; if (i < 0) jobs.push({ go, hot }); else jobs.splice(i, 0, { go, hot }); if (!turning) { turning = true; setTimeout(turn, 0); } });
+export async function renderShot(key: string, variant = 0, hot = true): Promise<Shot | null> {
+  const r = resolve(key); if (!r) return null; let c!: OfflineAudioContext;
+  const build = () => { c = new OfflineAudioContext(1, Math.ceil(r.d * SR), SR); const pre = c.createGain(), hp = c.createBiquadFilter(), R = new Rng(hashStr(key) + variant * 7717); pre.gain.value = 0.5; hp.type = 'highpass'; hp.frequency.value = 28; pre.connect(hp).connect(c.destination); r.f(new Syn(c, pre, () => R.next())); };
+  await myTurn(hot); const need = rehearse(build); if (need.length) { await gather(need); await myTurn(hot); build(); }
+  const b = await c.startRendering(), d = b.getChannelData(0), n = d.length, f = Math.floor(Math.min(0.12, r.d * 0.2) * SR); for (let i = 0; i < f; i++) d[n - 1 - i] *= i / f;
   const m = measure(d); if (m.bad || m.peak < 1e-5) { console.warn('[audio] 音效渲染异常', key, m); if (m.bad) return null; }
   const g = Math.min(LOUD * r.v / Math.max(1e-5, m.loud), 0.9 * Math.min(1.05, 0.6 + r.v * 0.4) / Math.max(1e-5, m.peak)); return { b, g, r: r.r, use: 0, loud: m.loud * g, peak: m.peak * g };
 }
@@ -24,13 +30,13 @@ export class Sfx {
   private cache = new Map<string, Shot | null>(); private pend = new Map<string, Promise<Shot | null>>(); private bytes = 0; private last = new Map<string, number>(); private vs: Voice[] = []; private q: string[] = []; private warming = false; private lastVar = new Map<string, number>(); private miss = new Set<string>();
   constructor(readonly g: Graph) {}
   get active() { return this.vs.length; } get cached() { return { n: this.cache.size, mb: this.bytes / 1048576 }; }
-  shot(key: string, v: number): Shot | null | Promise<Shot | null> {
+  shot(key: string, v: number, hot = true): Shot | null | Promise<Shot | null> {
     const id = key + '#' + v, h = this.cache.get(id); if (h !== undefined) { this.cache.delete(id); this.cache.set(id, h); return h; }
-    let p = this.pend.get(id); if (!p) { p = renderShot(key, v).catch(e => { console.warn('[audio]', key, e); return null; }).then(s => { this.pend.delete(id); this.cache.set(id, s); if (s) { this.bytes += s.b.length * 4; for (const [k, o] of this.cache) { if (this.bytes < MAX_MB * 1048576) break; if (o && o !== s) { this.cache.delete(k); this.bytes -= o.b.length * 4; } } } return s; }); this.pend.set(id, p); }
+    let p = this.pend.get(id); if (!p) { p = renderShot(key, v, hot).catch(e => { console.warn('[audio]', key, e); return null; }).then(s => { this.pend.delete(id); this.cache.set(id, s); if (s) { this.bytes += s.b.length * 4; for (const [k, o] of this.cache) { if (this.bytes < MAX_MB * 1048576) break; if (o && o !== s) { this.cache.delete(k); this.bytes -= o.b.length * 4; } } } return s; }); this.pend.set(id, p); }
     return p;
   }
   /** 空闲时逐个预渲染 */
-  warm(keys: string[]) { this.q.push(...keys); if (this.warming) return; this.warming = true; const step = async () => { const k = this.q.shift(); if (!k) { this.warming = false; return; } const n = resolve(k)?.n ?? 0; for (let i = 0; i < n; i++) await this.shot(k, i); setTimeout(step, 25); }; void step(); }
+  warm(keys: string[]) { this.q.push(...keys); if (this.warming) return; this.warming = true; const step = async () => { const k = this.q.shift(); if (!k) { this.warming = false; return; } const n = resolve(k)?.n ?? 0; for (let i = 0; i < n; i++) await this.shot(k, i, false); setTimeout(step, 25); }; void step(); }
   play(key: string, o: PlayOpt = {}) {
     const rc = resolve(key); if (!rc) { if (!this.miss.has(key)) { this.miss.add(key); console.debug('[audio] 未定义音效', key); } return; }
     const c = this.g.c as AudioContext, now = c.currentTime, seg = key.split(':'), grp = seg[0] === 'op' ? seg[0] + ':' + seg[1] : seg[0], [gap, max] = LIMIT[grp] ?? [0.05, 3];

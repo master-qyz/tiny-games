@@ -5,7 +5,12 @@ import { generate, type Raw } from './bank';
 export type Ctx2 = BaseAudioContext;
 const cache = new Map<string, AudioBuffer>(), pending = new Set<string>(), queue: string[] = []; let worker: Worker | null = null, busy = 0;
 const wrap = ({ sr, ch }: Raw) => { const b = new AudioBuffer({ length: ch[0].length, numberOfChannels: ch.length, sampleRate: sr }); ch.forEach((c, i) => b.copyToChannel(c as Float32Array<ArrayBuffer>, i)); return b; };
-const memo = (k: string) => { let b = cache.get(k); if (!b) cache.set(k, b = wrap(generate(k))); return b; };
+let missing: Set<string> | null = null, hush: AudioBuffer | null = null;
+const memo = (k: string) => { let b = cache.get(k); if (b) return b; if (missing) { missing.add(k); return hush ??= new AudioBuffer({ length: 64, numberOfChannels: 1, sampleRate: SR }); } cache.set(k, b = wrap(generate(k))); return b; };
+/** 搭一遍合成图。用到的采样若还没生成，不在主线程当场合成，而是返回缺的键名：交给采样线程备好再重搭一遍 */
+export function rehearse(build: () => void): string[] { if (!worker) { build(); return []; } const m = missing = new Set<string>(); try { build(); } finally { missing = null; } return [...m]; }
+/** 等采样线程把这些采样备好；太久没好就算了，由主线程补上 */
+export async function gather(keys: string[], ms = 1500) { const end = performance.now() + ms; while (!keys.map(want).every(Boolean) && performance.now() < end) await new Promise(r => setTimeout(r, 12)); }
 /** 依次派发给采样线程：乐器优先，环境循环(较慢)垫后；已被当场生成的跳过 */
 const feed = () => { while (worker && busy < 2 && queue.length) { const i = Math.max(0, queue.findIndex(k => k[0] !== 'l')), k = queue.splice(i, 1)[0]; if (cache.has(k)) { pending.delete(k); continue; } busy++; worker.postMessage(k); } };
 /** 交给采样线程；之后 want() 只在后台生成 */

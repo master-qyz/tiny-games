@@ -90,6 +90,7 @@ export function pickFocus(c: Ctx, x: number, y: number, z: number, fx: number, f
     if (v.k === 'drop' && now - e.born < 1.3) continue; if (v.k === 'node' && sow) continue;
     let s = d + (1 - cam) * 1.1 + (1 - body) * 0.7 + (BIAS[v.k] ?? 0) - (e === cur ? 0.5 : 0);
     if (v.k === 'node') { const k = getNode(v.def ?? '')?.kind; if (k === 'tree' || k === 'rock' || k === 'ore') s += 0.8; } else if (v.k === 'beast' && v.owner !== undefined) s += 1.8; else if (v.k === 'bld' && v.def?.startsWith('door')) s -= 0.6;
+    else if (v.k === 'plot') s += !v.def ? (sow ? 0 : 0.5) : +(v.data?.g ?? 0) >= 1 ? -0.7 : 0;   // 手边有熟了的，先收，不让更近的空地挡住收割
     if (s >= bs) continue; const f = actsOf(c, e, item); if (!f || (!f.acts.length && !f.note)) continue; if (!f.acts.length) s += 0.6; if (s < bs) { bs = s; best = e; }
   }
   return best;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Ctx } from './contract';
 import type { Cmd, SMsg } from '../shared/protocol';
-import type { GameSave, PlayerSave } from '../shared/types';
+import type { GameSave, PlayerSave, WorldDef } from '../shared/types';
 import { Store } from './state';
 import { settings } from './settings';
 import { openLocal, openRemote, type Session } from './net/session';
@@ -10,6 +10,7 @@ import { getLocal, putSave, setLocal } from './net/saves';
 import { createEngine } from './render/engine';
 import { createWorldView } from './render/world';
 import { createEntityView } from './render/entities';
+import { preloadBeasts } from './render/models/beast';
 import { createFx } from './render/fx';
 import { createAudio } from './audio';
 import { createController } from './input';
@@ -25,7 +26,7 @@ export class App implements Ctx {
   constructor(public canvas: HTMLCanvasElement, public uiRoot: HTMLElement) {
     this.engine = createEngine(this, canvas); this.world = createWorldView(this); this.fx = createFx(this); this.audio = createAudio(this); this.ents = createEntityView(this); this.ctl = createController(this, canvas); this.ui = createUi(this, uiRoot);
     const s = this.store;
-    s.on('world', w => { this.ents.clear(); this.fx.clear(); this.world.load(w); this.ctl.teleported(); });
+    s.on('world', w => { this.ents.clear(); this.fx.clear(); this.world.load(w); this.ctl.teleported(); this.foresee(w.def); });
     s.on('fx', e => { this.fx.event(e); this.audio.fx(e); }); s.on('kick', why => this.leave(why));
     settings.quality.subscribe(q => this.engine.setQuality(q)); addEventListener('resize', () => this.engine.resize());
     document.addEventListener('visibilitychange', () => { if (this.session?.kind === 'local') this.session.pause?.(document.hidden); if (document.hidden) this.send({ c: 'save' }); });
@@ -34,6 +35,14 @@ export class App implements Ctx {
     this.loop = this.loop.bind(this); this.raf = requestAnimationFrame(this.loop);
   }
   send(c: Cmd) { this.session?.send(c); }
+  /** 换世界的幕布落着时，逐只备好这一界会遇到的与自己上阵的灵兽模型：头一次捏一只要几十毫秒，留到它现身时再做画面会顿一下 */
+  private foresee(d: WorldDef) {
+    let l: string[] | null = null; const step = () => {
+      if (this.store.world.peek()?.def.id !== d.id) return; l ??= [...this.lineup(), ...[...d.spawns].sort((a, b) => b.w - a.w).slice(0, 9).map(s => s.sp), ...(d.boss ? [d.boss.sp + '*'] : [])]; l = preloadBeasts(l, 1); if (l.length) setTimeout(step, this.engine.veiled ? 20 : 120);
+    }; setTimeout(step, 300);
+  }
+  /** 会以本相现身的自家灵兽：阵眼（真身）与两只随行 */
+  private lineup() { const p = this.store.presets.peek()[this.store.profile.peek()?.preset ?? 0], bs = this.store.beasts.peek(); return (['core', 'f1', 'f2'] as const).flatMap(k => bs.find(b => b.uid === p?.[k])?.sp ?? []); }
   private recv = (ms: SMsg[]) => this.store.recv(ms);
   private begin(s: Session, room?: string, password?: string) { this.session = s; const id = identity(); this.playing = true; s.send({ c: 'join', name: id.name || '无名灵师', pid: id.token, look: id.look, room, password }); }
   async startLocal(save: GameSave) { // 单机：玩家 id 固定为存档内首个角色，换设备导入也能继续

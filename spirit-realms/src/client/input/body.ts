@@ -11,6 +11,8 @@ export interface Intent {
   /** 面朝角度；缺省朝移动方向 */ face?: number; dead?: boolean;
 }
 const R = PLAYER.radius, H = PLAYER.height, SUB = 1 / 60, CLIMB = 1.15, STEEP = 1.4, SINK = 1.12, SWIM_AT = 1.15;
+/** 泅水时够得着的台面：高出水面不到 0.3 米的浮冰、木台都能翻上去；否则结冰渡水时人会被自己的冰面压在底下 */
+const CLAMBER = SINK + 0.3;
 const COYOTE = 0.13, BUFFER = 0.16, HOP = 6.6;
 export class Body {
   x = 0; y = 0; z = 0; vx = 0; vy = 0; vz = 0; rot = 0;
@@ -77,6 +79,7 @@ export class Body {
     this.slide(hx * dt, hz * dt); const y1 = this.y + this.vy * dt;
     if (this.vy > 0) { const c = this.ceiling(this.x, this.z, this.y, y1); if (c < y1) { this.y = Math.max(this.y, c); this.vy = 0; } else this.y = y1; } else this.y = y1;
     // ── 落地 / 贴地 / 入水 ──
+    if (this.swimming && this.vy < 3) { const up = this.ground(this.x, this.z, this.y, CLAMBER); if (up > this.y + PLAYER.step && up > wt! - SWIM_AT) { this.lift(up - this.y, 0.05); this.y = up; this.vy = 0; this.swimming = false; this.grounded = true; this.base = up; this.airT = 0; } }
     const g = this.ground(this.x, this.z, Math.max(oy, this.y), this.grounded || this.vy <= 0 ? PLAYER.step : 0.1), was = this.grounded, fall = this.vy, wet = wt !== null && g < wt - SWIM_AT;
     if (wet && this.y <= wt! - SINK + (this.swimming ? 0.5 : 0.05) && this.waterT <= 0) { if (!this.swimming) { this.swimming = true; if (fall < -5) this.landed = -fall; this.vy *= 0.35; this.ballistic = false; } this.grounded = false; this.airT = 0; }
     else {
@@ -96,7 +99,7 @@ export class Body {
   private lift(d: number, min: number) { if (Math.abs(d) > min) this.oy = clamp(this.oy - d, -1.2, 1.2); }
   /** 水平位移：分段推进，处理墙体、台阶、过陡地形与世界边界 */
   private slide(dx: number, dz: number) {
-    const len = Math.hypot(dx, dz); if (len < 1e-7) { const o = pushOut(this.cols, this.x, this.z, this.y, R, H, PLAYER.step); if (o.hit && Math.hypot(o.x - this.x, o.z - this.z) < 1) { this.x = o.x; this.z = o.z; } return; }
+    const len = Math.hypot(dx, dz); if (len < 1e-7) { const o = pushOut(this.cols, this.x, this.z, this.y, R, H, this.swimming ? CLAMBER : PLAYER.step); if (o.hit && Math.hypot(o.x - this.x, o.z - this.z) < 1) { this.x = o.x; this.z = o.z; } return; }
     const n = Math.ceil(len / 0.28), lim = this.t.half - 1; dx /= n; dz /= n;
     for (let k = 0; k < n; k++) {
       if (!this.tryStep(dx, dz)) {   // 去掉上坡分量后沿坡脚滑动
@@ -107,7 +110,7 @@ export class Body {
     this.x = clamp(this.x, -lim, lim); this.z = clamp(this.z, -lim, lim);
   }
   private tryStep(dx: number, dz: number): boolean {
-    const step = this.grounded && this.onRamp() ? 0.85 : this.grounded || this.swimming ? PLAYER.step : 0.32, o = pushOut(this.cols, this.x + dx, this.z + dz, this.y, R, H, step), nx = o.x, nz = o.z, mv = Math.hypot(nx - this.x, nz - this.z); if (mv > 1.2) return false;
+    const step = this.grounded && this.onRamp() ? 0.85 : this.swimming ? CLAMBER : this.grounded ? PLAYER.step : 0.32, o = pushOut(this.cols, this.x + dx, this.z + dz, this.y, R, H, step), nx = o.x, nz = o.z, mv = Math.hypot(nx - this.x, nz - this.z); if (mv > 1.2) return false;
     const th = this.t.height(nx, nz), rise = th - this.y;
     if (!this.void(th) && rise > 0.02) { // 地形高过脚底：仅允许可行走坡度，水中允许上岸
       const s = this.grad(nx, nz)[2], cap = this.swimming ? 0.7 : Math.max(0.03, mv * CLIMB * 1.25) + (this.grounded ? 0.05 : 0.02); if ((s > CLIMB && rise > (this.swimming ? 0.9 : 0.05)) || (rise > cap && s > CLIMB) || rise > 1.4) return false;

@@ -83,6 +83,7 @@ export class Flora {
       vPars: `attribute vec4 iP, iA, iC, aux; uniform float uTime, uR, uBob, uFlex, uWaterY; uniform vec4 uWind; uniform vec3 uFocus; varying vec3 vWN, vW; varying vec4 vAux; varying vec3 vTint;`,
       vNormal: 'float ca = cos( iA.x ), sa = sin( iA.x ); mat2 iR = mat2( ca, -sa, sa, ca ); objectNormal.xz = iR * objectNormal.xz; vWN = objectNormal;',
       vBegin: `float fd = distance( iP.xz, uFocus.xz ) / uR; float sc = iP.w * ( 1. - smoothstep( .3 + .62 * ( 1. - iA.y ), .42 + .62 * ( 1. - iA.y ), fd ) );
+        sc *= smoothstep( .9, 2.6, distance( iP.xyz + vec3( 0., .5, 0. ), cameraPosition ) ); /* 贴着镜头的草叶会占去半个画面 */
         transformed *= sc; transformed.yz = mat2( cos( iA.z ), sin( iA.z ), -sin( iA.z ), cos( iA.z ) ) * transformed.yz; transformed.xz = iR * transformed.xz; float sw = aux.w * sc;
         if( uFlex > 0. ){ float q = dot( iP.xz, uWind.xy ), gust = sin( q * .32 - uWind.w * 1.9 ) * .5 + .5; float am = ( .1 + .34 * uWind.z * gust ) + sin( uWind.w * 5. + iP.x * 2.3 + iP.z * 1.7 ) * .07 * ( .5 + uWind.z ); vec2 pd = iP.xz - uFocus.xz; float pl = length( pd ), pk = smoothstep( 1.25, .25, pl ) * step( abs( iP.y - uFocus.y ), 1.6 ); vec2 of = uWind.xy * am * ( 1. - pk ) + pd / max( pl, .05 ) * pk * 1.1; transformed.xz += of * sw; transformed.y -= dot( of, of ) * sw * .32 + pk * sw * .3; }
         transformed += iP.xyz; transformed.y += sin( uTime * 1.1 + iA.w * 6.28 ) * uBob; vW = transformed; vAux = aux; vTint = iC.rgb * iC.rgb;`,

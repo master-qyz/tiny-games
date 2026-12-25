@@ -82,7 +82,7 @@ export class AutoRes {
 export function createEngine(c: Ctx, canvas: HTMLCanvasElement): Engine & { quality: Quality; autoRes: boolean; pixelScale: number; veil(on: boolean, now?: boolean): void; readonly veiled: boolean; warm(): Promise<void> } {
   let q: Quality = c.settings.quality.value, lost = false, scale = 1, post: Post | null = null, w = 1, h = 1;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: q !== 'low', powerPreference: 'high-performance', stencil: false });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = EXPOSURE; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setClearColor('#0d1a1c'); renderer.info.autoReset = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = EXPOSURE; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setClearColor('#0d1a1c'); renderer.info.autoReset = false; renderer.debug.checkShaderErrors = import.meta.env.DEV;   /* 逐个查着色器报错要停下来等显卡，正式版不查 */
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(c.settings.fov.value, 1, 0.12, 1100), overlay = new Overlay(); camera.position.set(0, 20, 30); camera.lookAt(0, 0, 0);
   const hdr = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; c.ui?.toast?.('图形设备暂时离线，正在恢复画面…', 'bad'); });

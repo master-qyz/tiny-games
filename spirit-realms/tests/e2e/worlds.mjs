@@ -20,7 +20,7 @@ export const team = (g, m) => g.ev(m => { const a = window.__app, bs = a.store.b
 /** 走到星门、点界面传送 */
 export async function gateTo(g, id) {
   const gate = (await g.near({ k: 'bld', def: 'stargate', r: 30 }))[0]; if (!gate) { await g.cheat('tp gate'); await sleep(400); } const e = (await g.near({ k: 'bld', def: 'stargate', r: 60 }))[0]; if (!e) throw new Error('附近没有星门');
-  await g.use(e.id, { r: 3 }); await g.until(() => window.__app.ui.current === 'gate', null, 6000, '星门界面'); const i = Object.keys(WORLDS).indexOf(id); await g.p.locator('.p-gate button.world').nth(i).click({ timeout: 8000 }); await sleep(250); await g.p.getByRole('button', { name: /^前往/ }).click({ timeout: 8000 }); await g.arrive(id, 60000);
+  await g.use(e.id, { r: 3 }); await g.until(() => window.__app.ui.current === 'gate', null, 6000, '星门界面'); const i = Object.keys(WORLDS).indexOf(id); await g.p.locator('.p-gate button.world').nth(i).click({ timeout: 8000 }); await sleep(250); const n = (await g.toasts()).length; for (let k = 0; ; k++) { await g.p.getByRole('button', { name: /^前往/ }).click({ timeout: 8000 }); await sleep(900); if (k > 2 || !(await g.toasts()).slice(n).some(t => t.includes('受击时灵息不稳'))) break; await sleep(3000); }   /* 刚挨过打时星门不让走，等三秒再点 */ await g.arrive(id, 60000);
 }
 /** 环境变量 ONLY=地点,战斗,界主 可只跑其中几段 */
 const ONLY = (process.env.ONLY ?? '地点,战斗,界主').split(',');

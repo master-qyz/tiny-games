@@ -22,6 +22,6 @@
 - 性能目标：中端集显 60fps(mid)；draw call < 350；三角形 < 60 万。low 画质给手机/软件渲染。
 - UI 用 `ui/kit.tsx` 与 `ui/theme.css` 的变量和组件，不另起一套；不用 emoji 当图标；正文 ≥13px。
 ## 自检方式
-- `npx vite --port <自选端口> --strictPort` 起开发服务器（用完务必关闭自己的进程），用已装好的 Playwright（`require('playwright')`，chromium.launch() 无需参数，WebGL 走软件渲染 SwiftShader，很慢：视口用 960×540，画质 low/mid）截图到 `/tmp/claude-0/s/240581775280/scratchpad/shots/<模块>/`，**用 Read 工具亲自看图**并反复改到好看为止。
+- `npx vite --port <自选端口> --strictPort` 起开发服务器（用完务必关闭自己的进程），用已装好的 Playwright（`require('playwright')`，chromium.launch() 无需参数，WebGL 走软件渲染 SwiftShader，很慢：视口用 960×540，画质 low/mid）截图到 `系统临时目录/shots/<模块>/`，**用 Read 工具亲自看图**并反复改到好看为止。
 - 建议做一个只在开发时用的陈列页 `dev/<模块>.html`（放项目根 dev/ 目录，不进入正式构建）来单独展示模型/特效/界面，便于截图与后续回归。
 - 机器只有 4 核，多人同时在跑：一次只开一个浏览器，用完即关；不要跑长时间录屏。

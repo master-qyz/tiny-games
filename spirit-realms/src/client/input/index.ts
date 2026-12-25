@@ -61,7 +61,7 @@ class Ctl implements Controller {
     const on = (t: EventTarget, k: string, f: (e: any) => void, o?: AddEventListenerOptions) => { t.addEventListener(k, f, o); this.offs.push(() => t.removeEventListener(k, f, o)); };
     on(window, 'keydown', e => this.key(e)); on(window, 'keyup', e => this.keyUp(e.code)); on(window, 'blur', () => this.release()); on(this.el, 'contextmenu', e => e.preventDefault());
     on(this.el, 'mousedown', e => this.down(e)); on(window, 'mouseup', e => this.up(e.button)); on(window, 'mousemove', e => this.move(e)); on(this.el, 'wheel', e => this.wheel(e), { passive: false }); on(this.el, 'auxclick', e => e.preventDefault());
-    on(document, 'pointerlockchange', () => { const l = document.pointerLockElement === this.el, was = this.hud.locked.value; this.hud.locked.value = l; if (l) { this.everLocked = true; return; } this.release(); if (was && !this.open && this.c.store.info && document.hasFocus()) { if (this.build_.active) this.build(null); else this.c.ui.hotkey('Escape'); } });
+    on(document, 'pointerlockchange', () => { const l = document.pointerLockElement === this.el, was = this.hud.locked.value; this.hud.locked.value = l; if (l) { this.everLocked = true; if (this.open) { this.wantLock = true; document.exitPointerLock(); } return; } /* 关一个界面又紧接着开另一个（倒地 → 结算）时，锁定的答复会晚到：界面开着就立刻放开鼠标 */ this.release(); if (was && !this.open && this.c.store.info && document.hasFocus()) { if (this.build_.active) this.build(null); else this.c.ui.hotkey('Escape'); } });
     on(document, 'pointerlockerror', () => this.denied());
   }
   private denied() { if (this.everLocked || this.noLock) return; this.noLock = true; if (!this.c.settings.touch.value) this.c.ui.toast('当前环境无法锁定鼠标：按住右键拖动转视角，轻点右键施放兵技', 'info'); }
@@ -134,7 +134,11 @@ class Ctl implements Controller {
   private held(): ItemDef | null { const s = this.c.store, i = s.hotSel.value, id = i >= 0 ? s.hot.value[i] : null; if (!id || this.slotOf(id) < 0) return null; const d = getItem(id); return d?.use ? d : null; }
   private quickThrow() { if (!this.able || this.thr) return; const hot = this.c.store.hot.value; let best: ItemDef | null = null; for (const id of hot) { const d = id ? getItem(id) : null; if (d?.talisman && this.slotOf(d.id) >= 0) { best = d; break; } } if (!best) for (const s of this.bag()) { const d = s ? getItem(s.id) : null; if (d?.talisman && (!best || d.talisman.bonus < best.talisman!.bonus)) best = d; } if (!best) { this.c.ui.toast('身上没有契符，可在工作台以灵纸绘制', 'bad'); return; } this.thr = { item: best, slot: this.slotOf(best.id), key: 'T' }; }
   private cancelThrow() { if (!this.thr) return; this.thr = null; this.arc.hide(); this.hud.odds.value = null; }
-  private throwNow() { const t = this.thr; this.cancelThrow(); if (!t || !this.able) return; const slot = this.slotOf(t.item.id); if (slot < 0) return; const a = this.aim(); if (this.aimer.target && !capturable(this.aimer.target)) a.target = undefined; this.turnTo(a, 0.5); this.c.send({ c: 'useItem', slot, aim: a }); }
+  private throwNow() { const t = this.thr; this.cancelThrow(); if (!t || !this.able) return; const slot = this.slotOf(t.item.id); if (slot < 0) return; this.throwPick(); const a = this.aim(); if (this.aimer.target && !capturable(this.aimer.target)) a.target = undefined; this.turnTo(a, 0.5); this.c.send({ c: 'useItem', slot, aim: a }); }
+  /** 投符的瞄准。一点就松手时来不及经过一帧「投掷」模式，松手那刻也要补选一次目标，否则契符只会落在地上 */
+  private throwPick() { const b = this.body!; return this.aimer.pick(b.x, b.y, b.z, { assist: Math.max(1.6, this.assist() * 1.6), near: 0, range: THROW_RANGE, filter: capturable }); }
+  /** 准星吸附的宽窄：触屏与俯视时放宽 */
+  private assist() { const S = this.c.settings; return S.autoAim.value ? (S.touch.value ? 2.4 : 1) * (this.rig.top > 0.6 ? 1.5 : 1) : 0; }
   /** 左键按下/松开 */
   private primary(d: boolean) {
     if (!d) { if (this.thr?.key === 'L') this.throwNow(); return; } this.atkT = 0; this.useT = 0; this.tapped = true; if (this.build_.active) { if (this.build_.commit(false)) { this.c.audio.ui('click'); this.single = this.build_.single && !this.keys.has('ShiftLeft') ? this.building : null; } this.pressAt = performance.now(); this.atkT = 0; return; }
@@ -187,13 +191,13 @@ class Ctl implements Controller {
     const moving = it.mx || it.mz, sprint = (this.shiftAt > 0 && performance.now() - this.shiftAt > 200) || this.touch.run; it.run = !!moving && sprint && !this.tired; it.jumpHeld = act && !this.has(FROZEN) && (this.jumpHeld || this.touchJump); it.mul = down ? 0 : v?.speed ?? 1; it.feather = !!v?.feather; it.breath = !this.tired; it.dead = down;
     this.faceT -= dt; const held = this.held(), throwing = !!this.thr; it.face = throwing ? this.aimer.make(b.x, b.y, b.z).rot : this.faceT > 0 ? this.faceTo : undefined; if (down || this.has(FROZEN)) it.face = undefined; if (throwing) it.run = false;
     b.update(dt, it); if (b.landed > 9) { c.engine.shake(clamp((b.landed - 8) / 26, 0.05, 0.5)); this.rig.kick(-2); } if (b.jumped) c.audio.sfx('jump', b.x, b.y, b.z, 0.5); if (b.landed > 3) c.audio.sfx('land', b.x, b.y, b.z, clamp(b.landed / 16, 0.2, 1)); this.steps(dt, b);
-    this.sync(); if (me) { me.anim = down ? 'dead' : this.has(['sleep']) ? 'sleep' : s.realm.value?.extracting && b.speed < 0.3 ? 'work' : b.anim; me.speed = b.speed; me.x = s.me.x; me.y = s.me.y; me.z = s.me.z; me.rot = s.me.rot; }
+    this.sync(); if (me) { me.anim = down ? 'dead' : this.has(['sleep']) || s.vit.value?.rest ? 'sleep' : s.realm.value?.extracting && b.speed < 0.3 ? 'work' : b.anim; me.speed = b.speed; me.x = s.me.x; me.y = s.me.y; me.z = s.me.z; me.rot = s.me.rot; }
     // 镜头与准星
     if (this.rig.spotting) { if (down || throwing || moving || it.jumpHeld || this.lmb || this.rmb.on || this.nudge > 60 || this.build_.active || this.aimer.lock) this.rig.endSpot(); }
     this.rig.update(dt, w, s.me.x, s.me.y, s.me.z, { fov: S.fov.value, aim: throwing, build: this.build_.active, speed: b.speed, lift: (me?.v.ult ? clamp((getSpecies(me.v.ult)?.body.size ?? 1.6) - 1.4, 0, 2.4) : 0) - (down ? 0.7 : 0) });
     const free = this.noLock && !S.touch.value && !this.hud.locked.value, cx = free ? this.mx : innerWidth / 2, cy = free ? this.my : innerHeight / 2, cu = this.hud.cursor.value; if (Math.abs(cu[0] - cx) + Math.abs(cu[1] - cy) > 0.5) this.hud.cursor.value = [cx, cy];
-    this.aimer.cast(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2, b.x, b.y, b.z); const as = S.autoAim.value ? (S.touch.value ? 2.4 : 1) * (this.rig.top > 0.6 ? 1.5 : 1) : 0, mode = this.build_.active ? (this.build_.demolish ? 'demolish' : 'build') : throwing ? 'throw' : held ? (held.tool ? 'tool' : 'item') : 'normal'; if (this.hud.mode.value !== mode) this.hud.mode.value = mode;
-    let t: CEnt | null = null; if (mode === 'throw') t = this.aimer.pick(b.x, b.y, b.z, { assist: Math.max(1.6, as * 1.6), near: 0, range: THROW_RANGE, filter: capturable }); else if (mode === 'normal' || held?.use === 'eat') t = this.aimer.pick(b.x, b.y, b.z, { assist: as, near: as && (this.lmb || S.touch.value) ? 4.6 : 0, range: 48, filter: this.isFoe }); else this.aimer.target = null;
+    this.aimer.cast(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2, b.x, b.y, b.z); const as = this.assist(), mode = this.build_.active ? (this.build_.demolish ? 'demolish' : 'build') : throwing ? 'throw' : held ? (held.tool ? 'tool' : 'item') : 'normal'; if (this.hud.mode.value !== mode) this.hud.mode.value = mode;
+    let t: CEnt | null = null; if (mode === 'throw') t = this.throwPick(); else if (mode === 'normal' || held?.use === 'eat') t = this.aimer.pick(b.x, b.y, b.z, { assist: as, near: as && (this.lmb || S.touch.value) ? 4.6 : 0, range: 48, filter: this.isFoe }); else this.aimer.target = null;
     const tid = t?.id ?? 0; if (this.hud.target.value !== tid) this.hud.target.value = tid;
     if (this.later && !this.rig.spotting) { const k = this.later; this.later = null; if (act) this.cast(k); }
     // 模式
@@ -204,7 +208,11 @@ class Ctl implements Controller {
   }
   /** 特写期间鼠标累计移动量：手滑一点不算，真要转视角就收 */ private nudge = 0;
   get spotting() { return this.rig.spotting; }
-  spot(dur: number, back = false) { const b = this.body; if (!b || this.down_ || this.thr || this.build_.active || this.aimer.lock || b.speed > 0.6) return false; this.nudge = 0; this.rig.spot(dur, b.rot + (back ? 0.75 : Math.PI + 0.8)); return true; }
+  spot(dur: number, back = false) { const b = this.body; if (!b || this.down_ || this.thr || this.build_.active || this.aimer.lock || b.speed > 0.6 || !this.c.store.info) return false;
+    // 站在墙边、屋里时换个看得见人的机位；四面都贴着墙就不做特写
+    let best = 0, room = 0; for (const o of back ? [0.75, -0.75, 0.2] : [0.8, -0.8, 0.2, 1.5, -1.5]) { const y = b.rot + (back ? 0 : Math.PI) + o, d = this.rig.clear(this.c.store.info, b.x, b.y, b.z, y); if (d > room + 0.3) { room = d; best = y; } } if (room < 1.9) return false;
+    this.nudge = 0; this.rig.spot(dur, best); return true;
+  }
   private isFoe = (e: CEnt) => hostile(this.c, e);
   /** 恐惧/魅惑：身不由己地远离/靠近最近的敌人 */
   private fearful(it: Intent) { const fear = this.has(['fear']), charm = this.has(['charm']); if (!fear && !charm) return; let n: CEnt | null = null, d = 1e9; const m = this.c.store.me; for (const e of this.c.store.ents.values()) if (hostile(this.c, e)) { const k = Math.hypot(e.x - m.x, e.z - m.z); if (k < d) { d = k; n = e; } } if (!n || d > 25 || (charm && d < 1.5)) { it.mx = it.mz = 0; return; } const k = (fear ? -0.8 : 0.6) / Math.max(d, 0.01); it.mx = (n.x - m.x) * k; it.mz = (n.z - m.z) * k; }

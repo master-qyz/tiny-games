@@ -9,9 +9,9 @@ import { svc } from '../src/sim/services';
 import type { BldEnt, ChestEnt, MiscEnt, NodeEnt, PlayerEnt } from '../src/sim/ents';
 import type { World } from '../src/sim/world';
 import { FakeConn, boot } from './helpers';
-import { reachable } from './walk';
+import { reachable, trapped } from './walk';
 import { Body } from '../src/client/input/body';
-import { ColliderSet, collidersForSolids } from '../src/shared/physics';
+import { ColliderSet, collidersFor, collidersForSolids } from '../src/shared/physics';
 
 vi.setConfig({ testTimeout: 120000 });
 const LOOK = { hue: 0, hair: 0, skin: 0, robe: 0 };
@@ -25,6 +25,17 @@ describe('世界生成', () => {
   it('浮岛边沿的平地站得住：虚空不算坡', () => {
     const t = createTerrain(WORLDS.find(w => w.id === 'sky')!, 77), cs = new ColliderSet(); cs.add(...collidersForSolids(t)); const still = { mx: 0, mz: 0, run: false, jumpHeld: false, mul: 1, feather: false, breath: true };
     for (const z of [-137.5, -147.5]) { let x = -50; while (t.height(x - 0.02, z) > t.void!) x -= 0.02; const b = new Body(t, cs); b.set(x + 0.3, t.height(x + 0.3, z), z); for (let k = 0; k < 90; k++) b.update(1 / 30, still); expect(Math.abs(b.x - x - 0.3)).toBeLessThan(0.1); expect(b.grounded).toBe(true); }
+  });
+  it('泅水时脚下结冰会被托上冰面，游到浮冰边也翻得上去；高台仍上不去', () => {
+    const t = createTerrain(WORLDS.find(w => w.id === 'verdant')!, 77), wt = t.water!; let c: [number, number] | null = null; for (let x = -200; x < 200 && !c; x += 4) for (let z = -200; z < 200 && !c; z += 4) { let deep = true; for (let a = 0; a < 6.28 && deep; a += 0.5) for (const r of [0, 4, 8]) if (t.height(x + Math.sin(a) * r, z + Math.cos(a) * r) > wt - 1.3) deep = false; if (deep) c = [x, z]; } const [x, z] = c!;
+    const I = { mx: 0, mz: 0, run: false, jumpHeld: false, mul: 1, feather: false, breath: true }, swim = (cs: ColliderSet, dx = 0) => { const b = new Body(t, cs); b.set(x + dx, wt - 1.12, z); for (let k = 0; k < 20; k++) b.update(1 / 30, I); expect(b.swimming).toBe(true); return b; }, ice = (top: number) => ({ id: 9, k: 'platform', def: 'ice', x, y: top, z, rot: 0, r: 2.4 });
+    const cs = new ColliderSet(), b = swim(cs); cs.set(9, collidersFor(ice(wt + 0.05))); for (let k = 0; k < 6; k++) b.update(1 / 30, I); expect(b.y).toBeCloseTo(wt + 0.05, 3); expect(b.grounded).toBe(true); expect(b.swimming).toBe(false);
+    for (const [top, up] of [[wt + 0.05, true], [wt + 0.7, false]] as const) { const cs = new ColliderSet(); const s = swim(cs, 5); cs.set(9, collidersFor(ice(top))); for (let k = 0; k < 45; k++) s.update(1 / 30, { ...I, mx: -1 }); expect(s.y > wt).toBe(up); if (!up) expect(s.x - x).toBeGreaterThan(2.7); }
+  });
+  it('掉下去的地方都有路回来：冥河谷底能走上崖，蜃楼浅海能上到水榭', () => {
+    for (const [id, seed] of [['shade', 77], ['shade', 11], ['mirage', 460], ['mirage', 1234567]] as const) {
+      const w = [...WORLDS, ...REALMS].find(w => w.id === id)!, t = createTerrain(w, seed, id === 'mirage' ? 1 : undefined), g = t.pois.find(p => p.kind === (id === 'mirage' ? 'extract' : 'gate'))!, r = trapped(t, { x: g.x + 3, y: g.y, z: g.z + 3 }, t.half - (id === 'mirage' ? 2 : 40)); expect(r.all).toBeGreaterThan(40000); expect(r.bad, `${id} ${seed} ${r.at}`).toBeLessThan(60);
+    }
   });
   for (const d of WORLDS) it(`${d.name}：兴趣点齐全、平整、全部步行可达`, () => {
     for (const seed of d.id === 'sky' ? [11, 90210, 1234567] : [11, 90210]) {   // 1234567：两座岛几乎相贴而高差近 9 米，桥曾陡得走不上去

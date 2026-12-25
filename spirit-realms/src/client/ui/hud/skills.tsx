@@ -56,7 +56,7 @@ export function Formation({ app }: { app: App }) {
     <svg class="web" viewBox="0 0 180 180"><circle cx="90" cy="90" r="79" class="base" /><circle cx="90" cy="90" r="50" class="in" />{RUNE_SLOTS.map(r => { const e = elOf(r), [a, b] = RUNE_LINKS[r]; return e ? <path key={r} d={ARC[r]} style={{ stroke: ELEMENT_INFO[e].color, opacity: who[a] || who[b] ? 1 : 0.35 }} /> : null; })}</svg>
     {RUNE_SLOTS.map(r => { const w = who[r], open = lo.slots.includes(r); return <span key={r} class={cx('rune', !w && 'empty')} style={{ left: RPOS[r][0] / 1.8 + '%', top: RPOS[r][1] / 1.8 + '%', '--c': w ? ELEMENT_INFO[getSpecies(w.sp)!.element].color : 'var(--line)' }}>{w ? <BeastPic sp={w.sp} shiny={w.shiny} size={26} /> : open ? '纹' : ''}</span>; })}
     {ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} />)}<Core app={app} /><Combo app={app} />
-    {Object.keys(who).length > 0 && <div class="orders"><Key k="G" sm />随行：{ORDER[app.ctl.hud.cmd.value]}</div>}<div class="preset"><Key k="X" sm /><span>{s.presets.value.map((_, i) => <i key={i} class={i === p.preset ? 'act' : ''} />)}</span>阵谱{'一二三四五'[p.preset] ?? p.preset + 1}</div>
+    {(who.f1 || who.f2) && <div class="orders"><Key k="G" sm />随行：{ORDER[app.ctl.hud.cmd.value]}</div>}<div class="preset"><Key k="X" sm /><span>{s.presets.value.map((_, i) => <i key={i} class={i === p.preset ? 'act' : ''} />)}</span>阵谱{'一二三四五'[p.preset] ?? p.preset + 1}</div>
   </div>;
 }
 /** 触屏：以普攻为圆心的扇形按键 */

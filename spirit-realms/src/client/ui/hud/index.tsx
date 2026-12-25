@@ -9,7 +9,7 @@ import { Allies, BuffRow, Vitals } from './vitals';
 import { Formation, Hotbar, TouchPad } from './skills';
 import { Minimap } from './minimap';
 import { Crosshair, Pins, Prompt } from './center';
-import { Chat, Discoveries, Loots, Status, Toasts } from './feed';
+import { Chat, Discoveries, Loots, Slumber, Status, Toasts } from './feed';
 import { Coach, Tracker } from './quest';
 import { Debut, staging } from './debut';
 import { EmoteBar } from './signal';
@@ -30,7 +30,7 @@ export function Hud({ app }: { app: App }) {
     {!compact.value && <div class="h-bl"><Chat app={app} /></div>}<Loots />
     <div class="h-bc"><EmoteBar app={app} /><Hotbar app={app} />{tch && <Dock app={app} />}</div>
     {!down && (tch ? <TouchPad app={app} /> : <Formation app={app} />)}
-    <Discoveries app={app} species={compact.value ? undefined : false} /><Debut app={app} />
+    <Discoveries app={app} species={compact.value ? undefined : false} /><Debut app={app} /><Slumber app={app} />
   </div>;
 }
 export { Toasts };

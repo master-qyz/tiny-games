@@ -75,13 +75,16 @@ function* ruins(g: Gen, def: RealmDef, tier: number): Steps {
 }
 
 // ───────── 幻海蜃楼：浅镜海上的楼阁与廊桥 ─────────
+/** 入水石坡：台面高出水面两三米，从廊桥落水后得有路上来。每座水榭四面各一道 [沿 x 向?, 朝哪边, 偏哪侧]，风车状错开，与邻榭的坡不相撞；四个角落的水域各挨着一道 */
+const SHORE = [[true, 1, 1], [true, -1, -1], [false, 1, -1], [false, -1, 1]] as const, SHORE_AT = 8;
 function* mirage(g: Gen, def: RealmDef, tier: number): Steps {
   const P = 43, N = 6, rng = g.rng, o = (N - 1) / 2, cells: [number, number][] = []; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (Math.hypot(i - o, j - o) < 3.3) cells.push([i, j]);
   rng.shuffle(cells); const drop = Math.max(2, 9 - tier); const rooms: Room[] = cells.slice(drop).map(([i, j], n) => { const s = rng.range(11, 15.5); return { x: (i - o) * P, z: (j - o) * P, hx: Math.round(s), hz: Math.round(rng.range(11, 15.5)), y: 1.2 + rng.int(0, 3) * 1.1, r: s, kind: 'room', deg: 0, i: n, slots: [] }; });
   const near = (a: Room, b: Room, k: number) => (a.x === b.x || a.z === b.z) && Math.hypot(a.x - b.x, a.z - b.z) < P * k + 1, edges = connect(g, rooms, (a, b) => near(a, b, 2) && !rooms.some(c => c !== a && c !== b && near(a, c, 1) && near(b, c, 1) && Math.hypot(a.x - b.x, a.z - b.z) > P + 1 && (c.x - a.x) * (c.x - b.x) + (c.z - a.z) * (c.z - b.z) < 0), 0.35);
   yield* g.fill((x, z) => {
     let h = -0.3 - 0.12 * vnoise(x / 8, z / 8, g.seed); const out = Math.hypot(x, z) - (g.half - 16 + (fbm(x / 30, z / 30, g.seed, 2) - 0.5) * 16); h -= 5 * smooth(-4, 14, out);
-    for (const r of rooms) { const d = Math.min(r.hx - Math.abs(x - r.x), r.hz - Math.abs(z - r.z)); if (d > -1.3) h = Math.max(h, lerp(h, r.y, smooth(-1.3, 0, d))); }
+    for (const r of rooms) { const d = Math.min(r.hx - Math.abs(x - r.x), r.hz - Math.abs(z - r.z)); if (d > -1.3) h = Math.max(h, lerp(h, r.y, smooth(-1.3, 0, d)));
+      if (d > -9 && d < 0.5) for (const [ax, s, e] of SHORE) { const u = s * (ax ? x - r.x : z - r.z) - (ax ? r.hx : r.hz), v = Math.abs(e * (ax ? z - r.z : x - r.x) - SHORE_AT); if (u > -0.5 && v < 2.5) h = Math.max(h, lerp(h, r.y - Math.max(0, u) * 0.6, 1 - smooth(1.5, 2.5, v))); } }
     for (const [ia, ib] of edges) { const a = rooms[ia], b = rooms[ib], ax = a.z === b.z, t = ax ? x : z, off = Math.abs(ax ? z - a.z : x - a.x); if (off > 4) continue; const [p, q] = (ax ? a.x < b.x : a.z < b.z) ? [a, b] : [b, a], t0 = ax ? p.x + p.hx : p.z + p.hz, t1 = ax ? q.x - q.hx : q.z - q.hz; if (t < t0 - 2 || t > t1 + 2) continue; const f = clamp((t - t0) / (t1 - t0), 0, 1), y = lerp(p.y, q.y, smooth(0.08, 0.92, f)) + Math.sin(f * Math.PI) * 0.7; h = Math.max(h, lerp(h, y, 1 - smooth(2.7, 3.7, off))); }
     return h;
   }, 1);
@@ -89,7 +92,7 @@ function* mirage(g: Gen, def: RealmDef, tier: number): Steps {
   for (const r of rooms) {
     const t = rng.next(), y = r.y, W = (m: string, x: number, z: number, hx: number, hz: number, h: number, walk = false) => g.solid(m, x, z, hx, hz, y - 0.5, y + h, { walk });
     if (t < 0.42) { // 院落：四面白墙，廊桥处与一侧开口
-      for (const [ax, s] of [[true, -1], [true, 1], [false, -1], [false, 1]] as const) { const open = doors.get(r)!.has((ax ? 'x' : 'z') + s), L = ax ? r.hz : r.hx, w = open ? 3.2 : 1.6; if (!open && rng.chance(0.25)) continue; for (const e of [-1, 1]) { const len = (L - 0.6 - w) / 2, c = e * (w + len); if (ax) W('wall_mirage', r.x + s * (r.hx - 0.7), r.z + c, 0.35, len, 4.4); else W('wall_mirage', r.x + c, r.z + s * (r.hz - 0.7), len, 0.35, 4.4); } }
+      for (const [ax, s] of [[true, -1], [true, 1], [false, -1], [false, 1]] as const) { const open = doors.get(r)!.has((ax ? 'x' : 'z') + s), L = ax ? r.hz : r.hx, w = open ? 3.2 : 1.6; if (!open && rng.chance(0.25)) continue; for (const e of [-1, 1]) for (const [p, q] of SHORE.some(k => k[0] === ax && k[1] === s && k[2] === e) ? [[w, SHORE_AT - 1.8], [SHORE_AT + 1.8, L - 0.6]] : [[w, L - 0.6]]) { const len = (q - p) / 2, c = e * (p + len); if (len < 0.3) continue; if (ax) W('wall_mirage', r.x + s * (r.hx - 0.7), r.z + c, 0.35, len, 4.4); else W('wall_mirage', r.x + c, r.z + s * (r.hz - 0.7), len, 0.35, 4.4); } }
       for (const [a, b] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) { r.slots.push([r.x + a * (r.hx - 2.6), r.z + b * (r.hz - 2.6)]); if (rng.chance(0.4)) W('rockery', r.x + a * (r.hx * 0.5), r.z + b * (r.hz * 0.5), rng.range(1, 1.7), rng.range(1, 1.7), rng.range(1.4, 3)); }
     } else if (t < 0.75) { // 高阁：中央石台 + 亭柱飞檐
       const s = 5.2; W('slab', r.x, r.z, s, s, 0.5, true); for (const [a, b] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) W('pavilion_post', r.x + a * (s - 0.5), r.z + b * (s - 0.5), 0.3, 0.3, 5); g.solid('pavilion_roof', r.x, r.z, s + 1.4, s + 1.4, y + 5, y + 7.6, { decor: true });

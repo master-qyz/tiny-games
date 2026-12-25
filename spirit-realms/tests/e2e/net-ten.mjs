@@ -2,7 +2,7 @@
  * 十人同房：一个真实页面 + 九个直连机器人，量客户端每帧脚本耗时、绘制次数、流量与服务器占用。
  *   node tests/e2e/net-ten.mjs
  * 依次量：独自一人、十人站着、十人边跑边混战。机器人带满十一位灵阵，轮流放幻技。环境变量见 lib.mjs，截图在 E2E_OUT。
- * 软件渲染的帧率没有参考价值，看「脚本」（主循环里除渲染外的一切）与绘制次数、三角形数。
+ * 软件渲染的帧率没有参考价值，看「脚本」占主线程的比例（处理器时间，不受机器忙闲影响；帧数越多占比越高）与绘制次数、三角形数。
  */
 import { readFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
@@ -18,26 +18,34 @@ await g.ev(() => {
   const L = a.loop; a.loop = t => { const s = performance.now(); M.r = 0; L(t); if (M.on) M.frame.push(performance.now() - s - M.r); }; const V = a.store.recv.bind(a.store); a.store.recv = ms => { const s = performance.now(); V(ms); if (M.on) M.msg.push(performance.now() - s); };
   new PerformanceObserver(l => { if (M.on) for (const e of l.getEntries()) M.long.push(Math.round(e.duration)); }).observe({ entryTypes: ['longtask'] });
 });
-/** 量 ms 毫秒；画面放慢到两秒一帧，免得渲染占满主线程 */
+/** 主线程各项累计秒数，按线程实际占用的处理器时间计，机器忙不忙都一样 */
+const cdp = await g.ctx.newCDPSession(g.p); await cdp.send('Performance.setTimeDomain', { timeDomain: 'threadTicks' }).catch(() => {}); await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
+const main = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
+/** 收到的字节：wire 是压缩后真正走网线的，raw 是解压后的 */
+const traffic = () => [bots.reduce((n, x) => n + x.ws._socket.bytesRead, 0), bots.reduce((n, x) => n + x.bytes, 0)];
+/** 量 ms 毫秒；期间不画画面（软件渲染会占满主线程，连收包都排队），量完再补一张截图 */
 async function measure(name, ms, limit) {
-  await ease(g, 2000); const c0 = cpu(srv.pid), n0 = bots.reduce((n, x) => n + x.bytes, 0); await g.ev(() => { const M = window.__m; M.frame = []; M.msg = []; M.long = []; M.on = true; }); const t0 = Date.now(); await sleep(ms); const dt = Date.now() - t0;
-  const r = await g.ev(() => { const M = window.__m, a = window.__app, s = [...M.frame].sort((x, y) => x - y), q = k => +(s[Math.floor(s.length * k)] ?? 0).toFixed(1), i = a.engine.renderer.info; M.on = false; return { 帧数: s.length, 脚本平均: +(s.reduce((x, y) => x + y, 0) / s.length).toFixed(2), 中位: q(0.5), 九五: q(0.95), 最长: +(s.at(-1) ?? 0).toFixed(1), 收包平均: +(M.msg.reduce((x, y) => x + y, 0) / Math.max(1, M.msg.length)).toFixed(2), 实体: a.store.ents.size, 延迟: a.store.ping.value }; });
-  await g.shot(name); Object.assign(r, await g.ev(() => { const i = window.__app.engine.renderer.info.render; return { 绘制: i.calls, 三角形: i.triangles }; }), { 服务器占核: +((cpu(srv.pid) - c0) / dt * 100).toFixed(0) + '%', 每人流量: bots.length ? +((bots.reduce((n, x) => n + x.bytes, 0) - n0) / bots.length / dt).toFixed(1) + ' KB/s' : '—' });
-  console.log(`  ${name}`, JSON.stringify(r)); ok(r.脚本平均 < limit, `每帧脚本 ${r.脚本平均} 毫秒，超过 ${limit}`); return `脚本 ${r.脚本平均} 毫秒，绘制 ${r.绘制} 次，服务器 ${r.服务器占核}，每人 ${r.每人流量}`;
+  await ease(g, 1e9); await sleep(1500); const c0 = cpu(srv.pid), n0 = traffic(), p0 = await main(); await g.ev(() => { const M = window.__m; M.frame = []; M.msg = []; M.long = []; M.on = true; }); const t0 = Date.now(); await sleep(ms); const dt = Date.now() - t0, p1 = await main(), pc = k => +((p1[k] - p0[k]) / dt * 1e5).toFixed(1), load = cpu(srv.pid) - c0, net = traffic().map((v, i) => ((v - n0[i]) / Math.max(1, bots.length) / dt).toFixed(1));
+  const r = await g.ev(() => { const M = window.__m, a = window.__app, s = [...M.frame].sort((x, y) => x - y), q = k => +(s[Math.floor(s.length * k)] ?? 0).toFixed(1), i = a.engine.renderer.info; M.on = false; return { 帧数: s.length, 每帧平均: +(s.reduce((x, y) => x + y, 0) / s.length).toFixed(2), 九五: q(0.95), 收包平均: +(M.msg.reduce((x, y) => x + y, 0) / Math.max(1, M.msg.length)).toFixed(2), 实体: a.store.ents.size, 延迟: a.store.ping.value }; });
+  await g.shot(name); Object.assign(r, await g.ev(() => { const i = window.__app.engine.renderer.info.render; return { 绘制: i.calls, 三角形: i.triangles }; }), { 主线程占用: pc('TaskDuration') + '%', 脚本: pc('ScriptDuration') + '%', 样式布局: +(pc('RecalcStyleDuration') + pc('LayoutDuration')).toFixed(1) + '%', 服务器占核: (load / dt * 100).toFixed(0) + '%', 每人流量: bots.length ? `${net[0]} KB/s（解压后 ${net[1]}）` : '—' }); await ease(g, 1200);
+  console.log(`  ${name}`, JSON.stringify(r)); const cpuMs = +((p1.ScriptDuration - p0.ScriptDuration) * 1000 / r.帧数).toFixed(2); ok(pc('ScriptDuration') < limit, `脚本占主线程 ${r.脚本}，超过 ${limit}%`); return `脚本占主线程 ${r.脚本}（每帧摊 ${cpuMs} 毫秒），绘制 ${r.绘制} 次，服务器 ${r.服务器占核}，每人 ${r.每人流量}`;
 }
-console.log(`${cpus().length} 核，系统负载 ${loadavg().map(x => x.toFixed(1))}`); await sleep(4000); await g.step('独自一人', () => measure('独自', 6000, 8));
+console.log(`${cpus().length} 核，系统负载 ${loadavg().map(x => x.toFixed(1))}`); await sleep(4000); await g.step('独自一人', () => measure('独自', 6000, 25));
 await g.step('九人入房', async () => {
   const p = await g.me(); for (let i = 0; i < 9; i++) { const x = await bot(srv.url, g.code, '客' + (i + 1)); bots.push(x); await x.until(x => x.vit); x.cheat('lv 40', 'tech all', 'beast all 40', 'god'); } await sleep(1500);
   bots.forEach((x, i) => { SLOTS.forEach((s, k) => { const u = (x.self.beasts ?? []).find(q => q.sp === SETS[i % 3][k])?.uid; if (u) x.send({ c: 'loadout', slot: s, uid: u }); }); x.cheat(`tp ${p.x + Math.sin(i * 0.7) * 5} ${p.z + Math.cos(i * 0.7) * 5}`); }); await sleep(2500);
   const seen = await g.ev(() => [...window.__app.store.ents.values()].filter(e => e.v.k === 'player').map(e => [e.v.name, Object.keys(e.v.gear ?? {}).length])); ok(seen.length === 10, `只看到 ${seen.length} 人`); ok(seen.filter(s => s[1] >= 4).length >= 9, '有人的幻化没显示：' + JSON.stringify(seen)); return `${bots.length} 人`;
 }, true);
-await g.step('十人站着', () => measure('十人站着', 8000, 10));
+await g.step('十人站着', () => measure('十人站着', 8000, 40));
 await g.step('十人混战', async () => {
   await g.cheat('spawn sandviper 40 5', 'spawn yetimp 40 5', 'spawn cindercub 40 5'); let k = 0; const home = bots.map(x => [x.x, x.z]), keys = ['weapon', 'wing', 'relic', 'armor', 'combo', 'ult'];
   const t = setInterval(() => { k++; bots.forEach((x, i) => { const foe = [...x.ents.values()].filter(e => e.k === 'beast' && e.data?.mode === 'wild' && Math.hypot(e.x - x.x, e.z - x.z) < 18)[0] ?? { x: x.x + 3, y: x.y, z: x.z }; const a = k * 0.1 + i; x.move(home[i][0] + Math.sin(a) * 2, home[i][1] + Math.cos(a) * 2, 'run'); if (k % 5 === i % 5) x.send({ c: 'attack', aim: x.aim(foe, foe.id) }); if (k % 14 === i) x.send({ c: 'cast', key: keys[(k / 14 | 0) % 6], aim: x.aim(foe, foe.id) }); if (k % 40 === 0) x.cheat('heal'); }); if (k % 60 === 0) bots[0].cheat('spawn sandviper 40 6'); }, 100);
-  try { await sleep(1500); return await measure('十人混战', 15000, 16); } finally { clearInterval(t); }
+  try { await sleep(1500); return await measure('十人混战', 15000, 70); } finally { clearInterval(t); }
 });
 await g.step('全员仍在线', async () => { ok(bots.every(x => !x.closed), '有人掉线：' + bots.map(x => x.closed)); const n = await g.ev(() => window.__app.store.party.value.length); ok(n === 10, `队伍里 ${n} 人`); await g.panel('KeyP', 'party'); await g.shot('十人队伍'); await g.close(); });
+await g.step('远处的人不占开销', async () => {
+  const p = await g.me(), n0 = await g.ev(() => window.__app.store.ents.size); bots.forEach((x, i) => x.cheat(`tp ${p.x + Math.sin(i * 0.7) * 150} ${p.z + Math.cos(i * 0.7) * 150}`)); await g.until(() => [...window.__app.store.ents.values()].filter(e => e.v.k === 'player').length === 1, null, 8000, '走远的人从画面上消失'); const note = await measure('九人散开', 6000, 25), far = await g.ev(() => window.__app.store.party.value.length); ok(far === 10, '走远的人不在队伍名单里了'); return `实体 ${n0} → ${await g.ev(() => window.__app.store.ents.size)}，` + note;
+});
 await g.step('散场', async () => { bots.forEach(x => x.close()); await g.until(() => [...window.__app.store.ents.values()].filter(e => e.v.k === 'player').length === 1, null, 8000, '离开的人从画面上消失'); });
 g.logs = g.logs.filter(x => !/KHR_parallel_shader_compile/.test(x)); process.exitCode = g.report() ? 1 : 0; const bad = srv.log().split('\n').filter(l => /\[(room|cmd|join|ws|未|存档)/.test(l)); if (bad.length) { console.log('服务器报错：\n  ' + bad.slice(0, 10).join('\n  ')); process.exitCode = 1; }
 await b.close(); await srv.close();

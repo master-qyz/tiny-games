@@ -1,16 +1,23 @@
 /**
  * 单人试玩：全新存档，用键盘鼠标从标题一路玩到熔砂界。
- *   node tests/e2e/solo.mjs                 全程（软件渲染约 20 分钟）
+ *   node tests/e2e/solo.mjs                 全程 21 章，约 12 分钟
  *   node tests/e2e/solo.mjs 采集 斧凿        只跑名字里含这些字的章节（靠前的章节会产出后面要用的东西，跳着跑多半不成立）
+ * 每过一章在 E2E_OUT 存一份 solo-<章名>.json，E2E_FROM=<章名> 可从那一章之后接着跑。
  * 环境变量见 lib.mjs；E2E_DRAW=1 全程渲染（慢，但能录下手感）。截图在 E2E_OUT。
  * 除注明「快进」「作弊」的地方，都是真实输入。
  */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { sleep } from './lib.mjs';
+import { OUT, sleep } from './lib.mjs';
 import { Rover, start } from './rover.mjs';
+import { gateTo, team } from './worlds.mjs';
 
 const TOOL = { wood: 'axe', stone: 'pick', clay: 'pick', crystal: 'pick', copperore: 'pick', coal: 'pick', fiber: 'sickle' };
 const DROPS = { wood: ['tree_green', 'tree_ancient'], stone: ['rock_wind'], fiber: ['grass_tuft'], clay: ['mound_clay'], crystal: ['crystal_spirit'], herb: ['herb_spirit'], copperore: ['ore_copper'], coal: ['ore_coal'], berry: ['bush_berry'] };
+
+/** 打鹿王的一队：都是青岚与熔砂边上能抓到的 */
+const BOSS_TEAM = { weapon: 'cindercub', wing: 'galehawk', relic: 'dewmoth', armor: 'pebblehog', r1: 'leafox', f1: 'mossbun', f2: 'ashvulture' };
 
 export class Solo extends Rover {
   /** 走到资源点前按住左键采，直到攒够 n 个 */
@@ -73,7 +80,7 @@ export class Solo extends Rover {
     for (let i = 0; i < 25 && (await this.me()).lo[slot] !== uid; i++) await sleep(200); if ((await this.me()).lo[slot] !== uid) throw new Error(`没能装上「${slot}」`); await sleep(300);
   }
   /** 近处一块平整的空地 */
-  async flat(r = 3) { const p = await this.ev(r => { const s = window.__app.store, t = s.info.terrain, m = s.me; for (let d = 4; d < 40; d += 3) for (let a = 0; a < 6.28; a += 0.5) { const x = m.x + Math.sin(a) * d, z = m.z + Math.cos(a) * d; let lo = 1e9, hi = -1e9; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const h = t.height(x + i, z + j); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (hi - lo > 0.35 || (t.water !== null && lo < t.water + 0.4)) continue; let ok = true; for (const e of s.ents.values()) if (['node', 'bld', 'plot', 'npc'].includes(e.v.k) && Math.hypot(e.x - x, e.z - z) < r + 1.5) ok = false; if (ok && window.__nav.path(s, x, z, 1.5).length) return [x, z]; } return null; }, r); if (!p) throw new Error('附近没有平地'); return p; }
+  async flat(r = 3, tol = 0.35) { const p = await this.ev(([r, tol]) => { const s = window.__app.store, t = s.info.terrain, m = s.me; for (let d = 4; d < 70; d += 3) for (let a = 0; a < 6.28; a += 0.5) { const x = m.x + Math.sin(a) * d, z = m.z + Math.cos(a) * d; let lo = 1e9, hi = -1e9; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const h = t.biome(x + i, z + j) === 'path' ? 1e8 : t.height(x + i, z + j); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (hi - lo > tol || (t.water !== null && lo < t.water + 0.4)) continue; let ok = !t.solids.some(q => Math.abs(q.x - x) < q.hx + r + 1 && Math.abs(q.z - z) < q.hz + r + 1); if (ok) for (const e of s.ents.values()) if (['node', 'bld', 'plot', 'npc'].includes(e.v.k) && Math.hypot(e.x - x, e.z - z) < r + 1.5) ok = false; if (ok && window.__nav.path(s, x, z, 1.5).length) return [x, z]; } return null; }, [r, tol]); if (!p) throw new Error('附近没有平地'); return p; }
   /** 对着目标放兵技，直到用满 n 次 */
   async cast(id, n, key = 'right') {
     for (let i = 0; i < n; i++) {
@@ -82,6 +89,36 @@ export class Solo extends Rover {
       if (key === 'right') await this.p.mouse.click(this.mx, this.my, { button: 'right' }); else await this.key(key); await sleep(900);
     }
   }
+  /** 把准星压到地上某一点 */
+  async aimPt(x, y, z, tol = 7) {
+    for (let i = 0; i < 14; i++) {
+      const r = await this.ev(([x, y, z]) => { const a = window.__app, cam = a.engine.camera, v = cam.position.clone().set(x, y, z).project(cam), c = a.ctl.hud.cursor.value; return { x: (v.x + 1) / 2 * innerWidth - c[0], y: (1 - v.y) / 2 * innerHeight - c[1], back: v.z > 1, fov: cam.fov, h: innerHeight }; }, [x, y, z]);
+      if (r.back) { await this.face(x, z); continue; } if (Math.hypot(r.x, r.y) < tol) return true; const f = r.fov / 180 * Math.PI / r.h / (0.0024 * Math.min(1.2, Math.max(0.5, r.fov / 62))); await this.look(r.x * f * 0.85, r.y * f * 0.85); await sleep(110);
+    }
+    return false;
+  }
+  /** 行囊里装着某物的那一格 */
+  async cell(id) { return this.p.locator('.p-bag .grid .slot').nth(await this.ev(id => window.__app.store.bag.value.findIndex(b => b?.id === id), id)); }
+  blds(def) { return this.near({ k: 'bld', def, r: 60, max: 90 }); }
+  /** 手里拿着虚影，一块块对准 spots 放下。spots: [x, y, z, 朝向 0|1][]；返回落成数 */
+  async lay(name, def, spots) {
+    await this.panel('KeyB', 'build'); const it = this.p.locator('.p-build .bld', { hasText: name }), tabs = this.p.locator('.p-build .cats button'); for (let i = 0; !await it.count() && i < await tabs.count(); i++) { await tabs.nth(i).click(); await sleep(200); }
+    await it.first().click({ timeout: 5000 }); await this.until(() => window.__app.ctl.building, null, 4000, '进入放置'); await this.grab(); let n = 0; const why = [];
+    for (const [x, y, z, rot = 0] of spots) {
+      for (let i = 0; i < 4 && (await this.ev(() => window.__app.ctl.build_.rot)) % 2 !== rot; i++) { await this.p.mouse.wheel(0, 120); await sleep(160); }
+      // 看着虚影修正：落点偏了就往回带；视线被挡住就换一侧站
+      const off = async () => { const a = await this.ev(() => { const a = window.__app.ctl.build_.at; return a && { x: a.x, y: a.y, z: a.z }; }); return a && { x: a.x - x, z: a.z - z, y: a.y - y }; }; let e = null;
+      for (let t = 0; t < 5; t++) { let ax = x, az = z; for (let i = 0; i < 6; i++) { await this.aimPt(ax, y, az, 5); await sleep(180); e = await off(); if (e && Math.abs(e.x) < 0.6 && Math.abs(e.z) < 0.6 && Math.abs(e.y) < 1.3) break; if (e) { ax -= e.x * 0.6; az -= e.z * 0.6; } } if (e && Math.abs(e.x) < 0.6 && Math.abs(e.z) < 0.6 && Math.abs(e.y) < 1.3) break; const a = [[0, -5], [0, 5], [5, 0], [-5, 0]][t]; if (a) await this.go(x + a[0], z + a[1], { r: 1.2, ms: 9000 }); }
+      if (!e || Math.abs(e.x) >= 0.6 || Math.abs(e.z) >= 0.6 || Math.abs(e.y) >= 1.3) { why.push(`${x},${z}：虚影对不上 ${JSON.stringify(e)}`); continue; } const had = (await this.blds(def)).length; await this.p.mouse.click(this.mx, this.my);
+      if (await this.until(([d, n]) => [...window.__app.store.ents.values()].filter(e => e.v.k === 'bld' && e.v.def === d).length > n, [def, had], 2500)) n++; else why.push(`${x},${z}：${await this.ev(() => window.__app.ctl.build_.why ?? '没落下')} 偏 ${JSON.stringify(e)}`);
+    }
+    if (await this.ev(() => window.__app.ctl.building)) { await this.p.mouse.click(this.mx, this.my, { button: 'right' }); await sleep(200); } if (n < spots.length) throw new Error(`${name} 只落成 ${n}/${spots.length}：${why.join('；')}`); return n;
+  }
+  /** 把当前存档取出来（JSON），便于从某一章接着跑 */
+  async dump() { await this.send({ c: 'save' }); await sleep(700); return this.ev(() => new Promise((ok, no) => { const r = indexedDB.open('spirit-realms', 1); r.onerror = () => no(new Error('打不开存档库')); r.onsuccess = () => { const q = r.result.transaction('saves').objectStore('saves').getAll(); q.onsuccess = () => ok(JSON.stringify({ recs: q.result, debut: localStorage.getItem('sr.debut') })); }; })); }
+  async restore(json) { await this.ev(j => new Promise(ok => { const d = JSON.parse(j); if (d.debut) localStorage.setItem('sr.debut', d.debut); const r = indexedDB.open('spirit-realms', 1); r.onupgradeneeded = () => r.result.createObjectStore('saves'); r.onsuccess = () => { const t = r.result.transaction('saves', 'readwrite'); for (const x of d.recs) t.objectStore('saves').put(x, x.meta.id); t.oncomplete = () => ok(); }; }), json); await this.p.reload(); await this.p.waitForFunction(() => window.__app, null, { timeout: 30000 }); }
+  /** 标题画面点「继续」 */
+  async resume() { await this.p.locator('.title nav .mi').first().click({ timeout: 30000 }); await this.ready(); await this.hook(); if (!process.env.E2E_DRAW) await this.draw(false); await this.grab(); }
 }
 
 /** 各章。g=玩家，S=章节之间传的东西 */
@@ -91,7 +128,7 @@ export const CH = {
     const seed = g.p.locator('input[placeholder="留空则随机"]'); if (await seed.count()) await seed.fill('2024'); await g.p.getByText('踏入灵境').first().click(); await g.ready(); await g.hook(); await g.grab();
   },
   async 教学(g) {
-    const left = () => g.ev(() => document.querySelectorAll('.basics .b:not(.ok)').length); await g.look(260, 0); await g.look(-120, 40); for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) { await g.down(k); await sleep(450); await g.up(k); } await g.key('Space'); await sleep(900); await g.key('ControlLeft'); await sleep(900); await g.key('KeyF'); await sleep(400); return `还剩 ${await left()} 条操作提示`;
+    const left = () => g.ev(() => document.querySelectorAll('.basics .b:not(.ok)').length); await g.look(260, 0); await g.look(-120, 40); for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) { await g.down(k); await sleep(450); await g.up(k); } await g.key('Space'); await sleep(900); await g.key('ShiftLeft'); await sleep(900); await g.key('KeyF'); await sleep(400); return `还剩 ${await left()} 条操作提示`;
   },
   async 问路(g) { const [n] = await g.near({ k: 'npc', r: 60 }); if (!n) throw new Error('出生点没有引路人'); await g.use(n.id); await g.until(() => window.__app.ui.current === 'dialog', null, 5000, '对话'); await g.shot('dialog'); await g.close(); await g.grab(); return n.name; },
   async 徒手采集(g) { const t = Date.now(); await g.gather('wood', 10, { tool: false }); await g.gather('stone', 6, { tool: false }); await g.gather('fiber', 8, { tool: false }); await g.done('m01'); return `${((Date.now() - t) / 1000).toFixed(0)} 秒`; },
@@ -106,7 +143,7 @@ export const CH = {
     const [t] = (await g.near({ k: 'node', def: ['rock_wind', 'tree_green', 'ore_copper'], r: 80 })).filter(e => e.hpp !== 0); await g.cast(t.id, 3); await g.done('m04'); return (await g.text('.ring')).slice(0, 40);
   },
   async 以技代斧(g) {
-    await g.gather('wood', (await g.count('wood')) + Math.max(0, 40 - (await g.me()).quests[0][1])); for (let i = 0; i < 6 && !(await g.done('m05', 300)); i++) { const [t] = await g.prey({ lv: 4 }); if (!t) break; await g.fight(t.id, { ms: 30000, keys: ['right', null] }); await sleep(500); await g.sweep('meat'); }
+    await g.gather('wood', (await g.count('wood')) + Math.max(0, 40 - (await g.me()).quests[0][1])); for (let i = 0; i < 8 && !(await g.me()).done.includes('m05'); i++) { const [t] = await g.prey({ lv: 4 }); if (!t) break; await g.fight(t.id, { ms: 30000, keys: ['right', null] }); await sleep(500); await g.sweep('meat'); }
     await g.done('m05'); await g.shot('chop');
   },
   async 炊烟(g) {
@@ -119,11 +156,70 @@ export const CH = {
   },
   async 一畦灵田(g) {
     await g.gather('fiber', 6); await g.gather('clay', 5); await g.craft('石锄'); await g.craft('陶水壶'); const hot = (await g.me()).hot; if (!hot.includes('hoe1') || !hot.includes('can1')) throw new Error('锄与壶没有进快捷栏：' + hot);
-    // 找一块平地，锄一垄，一格格播种、浇水
-    const [x, z] = await g.flat(); await g.go(x, z, { r: 1.2 }); await g.wield('hoe1'); const n0 = (await g.near({ k: 'plot', r: 12 })).length; await g.look(0, 260); for (let i = 0; i < 4 && (await g.near({ k: 'plot', r: 12 })).length < n0 + 8; i++) { await g.hold(1500); await g.look(420, 0); }
-    const plots = (await g.near({ k: 'plot', r: 8 })).filter(p => !p.data?.crop && !p.def); if (plots.length < 4) throw new Error(`只开出 ${plots.length} 格地`); await g.wield('seed_radish'); const some = plots.slice(0, 5);
+    // 找一块草地，锄出两排，再一格格播种、浇水
+    const [x, z] = (await g.flat()).map(v => Math.floor(v) + 0.5), h = (x, z) => g.ev(([x, z]) => window.__app.store.info.terrain.height(x, z), [x, z]); await g.go(x, z - 1.6, { r: 0.8 }); await g.wield('hoe1'); const n0 = (await g.near({ k: 'plot', r: 12 })).length;
+    for (const [i, j] of [[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) { await g.aimPt(x + i, await h(x + i, z + j), z + j); const n = (await g.near({ k: 'plot', r: 12 })).length; await g.hold(2500, async () => (await g.near({ k: 'plot', r: 12 })).length > n); } await g.shot('till');
+    const plots = (await g.near({ k: 'plot', r: 8 })).filter(p => !p.def); if (plots.length < 5) throw new Error(`只开出 ${plots.length} 格地`); await sleep(400); await g.shot('seed-guide'); let seed = (await g.me()).hot.filter(i => i?.startsWith('seed_')).pop();
+    if (!seed || await g.count(seed) < 4) {   // 快捷栏里没有够种一垄的：照指引开行囊，停在哪样就双击哪样
+      await g.panel('Tab', 'bag'); await g.shot('bag-seed'); await g.p.locator('.p-bag .grid .slot.sel').first().dblclick({ timeout: 4000 }); await sleep(500); await g.close(); await g.grab(); const s = await g.me(); seed = s.hot[s.sel]; if (!seed?.startsWith('seed_')) throw new Error('没拿到种子：' + seed);
+    } if ((await g.me()).hot[(await g.me()).sel] !== seed) await g.wield(seed); const some = plots.slice(0, 6);
     for (const p of some) { await g.go(p.x, p.z, { r: 1.7, ms: 6000, run: false }); await g.face(p.x, p.z, p.y); await g.hold(420); } await g.shot('sow'); await g.wield('can1'); for (const p of some) { await g.go(p.x, p.z, { r: 1.7, ms: 6000, run: false }); await g.face(p.x, p.z, p.y); await g.hold(900); }
-    await g.shot('water'); return `播了 ${some.length} 格`;
+    await g.shot('water'); const n = (await g.near({ k: 'plot', r: 12 })).filter(p => p.def); if (n.length < 4) throw new Error(`只种下 ${n.length} 格`); return `种下 ${n.length} 格 ${n[0].def}，浇透 ${n.filter(p => p.data?.w > 0.4).length} 格`;
+  },
+  async 收成(g) {   // 快进：等三分钟太久；一天内的水分不够长熟，干了就再浇一遍
+    const ripe = () => g.ev(() => [...window.__app.store.ents.values()].filter(e => e.v.k === 'plot' && e.v.def && (e.v.data?.g ?? 0) >= 1).length);
+    for (let i = 0; i < 8 && await ripe() < 4; i++) { await g.cheat('skip 120'); await sleep(500); await g.wield('can1'); for (const p of await g.ev(() => [...window.__app.store.ents.values()].filter(e => e.v.k === 'plot' && e.v.def && (e.v.data?.g ?? 0) < 1 && (e.v.data?.w ?? 0) < 0.25).map(e => ({ x: e.x, y: e.y, z: e.z })))) { await g.go(p.x, p.z, { r: 1.7, ms: 6000, run: false }); await g.face(p.x, p.z, p.y); await g.hold(900); } }
+    if (await ripe() < 4) throw new Error('没长熟'); await g.shot('ripe'); const l = await g.near({ k: 'plot', r: 30 }); for (const p of l) { if ((await g.me()).done.includes('m08')) break; const e = await g.one(p.id); if (!e?.def) continue; await g.use(p.id, { r: 1.6, ms: 8000 }); await sleep(500); } await g.done('m08'); return `${l[0]?.def ?? '作物'}`;
+  },
+  async 营造小屋(g) {   // 备料是作弊给的（木料、草、门上的木板与麻绳），摆放全是真实操作
+    await g.cheat('give wood 90', 'give fiber 40', 'give plank 1', 'give rope 1', 'give fiber 14'); const [x, z] = await g.flat(3, 0.9), cx = Math.round(x / 2) * 2, cz = Math.round(z / 2) * 2; await g.go(cx, cz - 5, { r: 1 }); const y = await g.ev(([x, z]) => window.__app.store.info.terrain.height(x, z), [cx, cz]);
+    const cell = [[-1, 1], [1, 1], [-1, -1], [1, -1]]; await g.lay('木地基', 'foundation_wood', cell.map(([a, b]) => [cx + a, y, cz + b])); const top = (await g.blds('foundation_wood'))[0].y + 0.35;
+    await g.lay('木墙', 'wall_wood', [[cx - 1, top, cz + 2], [cx + 1, top, cz + 2], [cx - 2, top, cz + 1, 1], [cx - 2, top, cz - 1, 1], [cx + 2, top, cz + 1, 1], [cx + 2, top, cz - 1, 1], [cx - 1, top, cz - 2]]); await g.shot('hut-walls'); await g.lay('木门墙', 'door_wood', [[cx + 1, top, cz - 2]]);
+    await g.lay('茅草屋顶', 'roof_wood', [[cx - 1, top + 3, cz - 1], [cx + 1, top + 3, cz - 1], [cx - 1, top + 3, cz + 1], [cx + 1, top + 3, cz + 1]]); await g.go(cx + 5, cz - 7, { r: 1.2 }); await g.face(cx, cz, y + 1.5); await g.shot('hut');
+    const door = (await g.blds('door_wood'))[0]; await g.go(cx + 1, cz - 3.6, { r: 0.7 }); await g.use(door.id, { r: 2.4 }); await sleep(700); await g.face(cx + 1, cz + 1, top); await g.down('KeyW'); await sleep(900); await g.up('KeyW'); const s = await g.me(); await g.shot('hut-in'); if (Math.abs(s.x - cx) > 2 || Math.abs(s.z - cz) > 2.2) throw new Error(`进不了屋：${s.x.toFixed(1)},${s.z.toFixed(1)}，屋心 ${cx},${cz}`); await g.build('草床'); const [bed] = await g.blds('bed_straw'); await g.shot('hut-bed'); if (Math.abs(bed.x - cx) > 2 || Math.abs(bed.z - cz) > 2) throw new Error('床没摆进屋里'); return `屋心 ${cx},${cz}`;
+  },
+  async 灵枢初立(g) {
+    if (await g.count('crystal') < 3) await g.gather('crystal', 3); await g.gather('stone', 10); await g.gather('wood', 4); await g.build('灵枢柱'); const p = (await g.blds('pillar'))[0];
+    let b = (await g.me()).beasts.find(b => !Object.values(b.lo ?? {}).length), s = await g.me(); b = s.beasts.find(b => !Object.values(s.lo).includes(b.uid)); if (!b) { await g.bond({ lv: 6, at: 0.45 }); s = await g.me(); b = s.beasts.find(b => !Object.values(s.lo).includes(b.uid)); }
+    await g.go(p.x, p.z, { r: 2.2 }); await g.use(p.id); await g.until(() => window.__app.ui.current === 'pillar', null, 5000, '灵枢柱面板'); await g.p.locator('.p-pillar .ctrl button', { hasText: 'Lv' }).first().click({ timeout: 3000 }).catch(() => g.p.locator('.p-pillar .bl button, .p-pillar .blist button').first().click({ timeout: 3000 })); await sleep(300); await g.shot('pillar'); await g.p.getByRole('button', { name: '请它驻守' }).click({ timeout: 4000 }); await g.done('m09'); await sleep(600); await g.shot('pillar2'); await g.close(); await g.grab();
+    const d0 = (await g.one(p.id)).data; await sleep(12000); await g.shot('pillar-work'); return JSON.stringify({ sp: d0?.sp, work: d0?.work, note: (await g.one(p.id)).data?.note });
+  },
+  async 进食(g) {
+    await g.cheat('hunger 40'); const id = ['roastmeat', 'mushskewer', 'bread', 'berry'], bag = (await g.me()).bag, f = id.find(i => bag[i]); if (!f) throw new Error('没有吃的'); const h0 = (await g.me()).hunger;
+    await g.panel('Tab', 'bag'); await g.shot('bag'); await (await g.cell(f)).click(); await sleep(300); const name = await g.text('.p-bag h3, .p-bag h2:nth-of-type(2)'); await g.p.locator('.p-bag').getByRole('button', { name: /^(食用|服用)$/ }).click({ timeout: 3000 }); await g.until(h => window.__app.store.vit.value.hunger > h + 1, h0, 5000, '饱食上涨'); await g.close(); await g.grab(); return `${name || f}：${h0.toFixed(0)} → ${(await g.me()).hunger.toFixed(0)}`;
+  },
+  async 过夜(g) {
+    await g.cheat('time 21.5', 'heal'); const [bed] = await g.blds('bed_straw'), day = (await g.me()).day; if (!bed) throw new Error('没有床'); await g.go(bed.x, bed.z, { r: 1.8, ms: 90000 }); await g.shot('night'); await g.use(bed.id, { r: 1.8 }); await sleep(900); await g.shot('sleep'); await g.until(d => window.__app.store.day.value > d, day, 15000, '天亮'); await sleep(1500); await g.shot('morning'); return `第 ${(await g.me()).day} 日 ${((await g.me()).time * 24).toFixed(1)} 时`;
+  },
+  async 倒下与醒来(g) {
+    const [bed] = await g.blds('bed_straw'); await g.cheat('tp ' + ((await g.me()).x + 30) + ' ' + ((await g.me()).z + 10)); await sleep(500); await g.cheat('kill me'); await g.until(() => window.__app.ui.current === 'death', null, 8000, '倒地画面'); await sleep(1600); await g.shot('death'); await g.p.getByRole('button', { name: '回到归处' }).click({ timeout: 5000 });
+    await g.until(() => window.__app.store.vit.value.hp > 1 && window.__app.store.vit.value.downed === undefined, null, 10000, '复活'); await sleep(800); await g.grab(); const s = await g.me(), d = bed ? Math.hypot(s.x - bed.x, s.z - bed.z) : -1; await g.shot('respawn'); if (bed && d > 6) throw new Error(`没在床边醒来，离床 ${d.toFixed(0)}`); return `离床 ${d.toFixed(1)} 步，生命 ${s.hp.toFixed(0)}`;
+  },
+  async 存档再续(g) {
+    const a = await g.me(); await g.key('Escape'); await g.until(() => window.__app.ui.current === 'menu', null, 4000, '菜单'); await g.shot('menu'); await g.p.getByText('保存并回到标题').click(); await g.p.getByRole('button', { name: '离开', exact: true }).click({ timeout: 4000 }); await g.p.getByText('开始游戏').first().waitFor({ timeout: 20000 }).catch(() => g.p.locator('.title nav .mi').first().waitFor({ timeout: 5000 })); await sleep(800); await g.shot('title2'); await g.p.reload(); await g.p.waitForFunction(() => window.__app, null, { timeout: 30000 }); await g.resume();
+    const b = await g.me(), bad = []; if (JSON.stringify(a.bag) !== JSON.stringify(b.bag)) bad.push('行囊'); if (a.beasts.length !== b.beasts.length) bad.push('灵兽'); if (JSON.stringify(a.lo) !== JSON.stringify(b.lo)) bad.push('灵阵'); if (Math.hypot(a.x - b.x, a.z - b.z) > 3) bad.push(`位置差 ${Math.hypot(a.x - b.x, a.z - b.z).toFixed(1)}`); if (a.quests[0]?.[0] !== b.quests[0]?.[0]) bad.push('任务'); if (a.lv !== b.lv) bad.push('等级'); if (bad.length) throw new Error('续档不一致：' + bad.join('、')); return `Lv.${b.lv}，灵兽 ${b.beasts.length}，主线 ${b.quests[0]?.[0]}`;
+  },
+  async 灵纹与共鸣(g) {   // 作弊到 5 级，看第一次刻纹与第一次共鸣
+    await g.cheat('lv 5'); await sleep(600); await g.close(); await g.grab(); const s = await g.me(), used = new Set(Object.values(s.lo)), free = s.beasts.filter(b => b.uid !== s.lo.weapon); if (!free.length) throw new Error('没有第二只灵兽'); await g.panel('KeyK', 'array'); await g.shot('rune0'); await g.equip('r1', free[0].uid); await sleep(900); await g.shot('rune1'); await g.key('Escape'); await g.until(() => document.querySelector('.debut.carved'), null, 14000, '灵纹入阵的亮相'); await sleep(700); await g.shot('rune2'); const card = await g.text('.debut'); await g.until(() => !window.__app.ctl.spotting, null, 15000, '特写收回'); await g.grab(); return `${free[0].sp} 入 r1${used.has(free[0].uid) ? '（自别位挪来）' : ''}：${card}`;
+  },
+  async 鹿王(g) {   // 作弊：十四级、一队初成灵兽、传到巢穴外；打法全是真实键鼠
+    await g.cheat('lv 14', 'time 10', ...Object.values(BOSS_TEAM).map(sp => `beast ${sp} 14`)); await sleep(1200); await g.close(); await g.grab(); await team(g, BOSS_TEAM); await sleep(800); for (let i = 0; i < 9 && (await g.me()).quests[0]?.[0] !== 'm17' && !(await g.me()).done.includes('m16'); i++) { await g.cheat('quest skip'); } await sleep(500);
+    const [p] = await g.pois('boss'); await g.cheat('heal', `tp ${p.x + 32} ${p.z}`); await sleep(1500); const [b] = await g.near({ sp: 'verdantstag', r: 90 }); if (!b) throw new Error('界主不在'); await g.go(p.x, p.z, { r: 14, ms: 25000 }); await g.shot('boss0'); const t0 = Date.now(); let ph = 1, low = 1, heals = 0;
+    const r = await g.fight(b.id, { ms: 240000, reach: 4.5, pitch: 0.14, done: async (e, s) => { low = Math.min(low, s.hp / s.maxHp); if (s.hp < s.maxHp * 0.25) { heals++; await g.cheat('heal'); } const v = await g.ev(id => window.__app.store.ents.get(id)?.v.phase ?? 1, b.id); if (v > ph) { ph = v; await g.shot('boss-phase' + ph, { frames: 6 }); } return e.mood === 'sleep'; } });
+    if (!(await g.sawToast('臣服', 4000))) throw new Error(`没打到臣服（${r}）`); await g.shot('boss-yield'); await g.done('m17', 8000); return `${((Date.now() - t0) / 1000).toFixed(0)} 秒，作弊回血 ${heals} 次，最低血量 ${(low * 100).toFixed(0)}%`;
+  },
+  async 熔砂之门(g) {
+    await sleep(2500); await g.shot('unlock'); if (!(await g.ev(() => window.__app.store.progress.value.worlds.includes('ember')))) throw new Error('熔砂界没有解锁'); await g.close(); await g.grab(); await gateTo(g, 'ember'); await sleep(1500); await g.shot('ember'); return (await g.toasts()).filter(t => t.includes('熔砂')).slice(-2).join('；');
   },
 };
 Solo.CH = CH;
+
+/** 依次跑各章；每过一章在截图目录存一份档，E2E_FROM=<章名> 可从那之后接着跑 */
+export async function main(want) {
+  const { g, close } = await start({ name: 'solo', cls: Solo }); let bad = 1;
+  try {
+    const from = process.env.E2E_FROM; let list = Object.keys(CH); if (from) { await g.restore(readFileSync(join(OUT, `solo-${from}.json`), 'utf8')); await g.resume(); list = list.slice(list.indexOf(from) + 1); } if (want.length) list = list.filter(k => want.some(w => k.includes(w)));
+    for (const k of list) { if (await g.step(k, () => CH[k](g))) writeFileSync(join(OUT, `solo-${k}.json`), await g.dump()); else { await g.close().catch(() => {}); if (['开局', '斧凿', '第一契', '幻化成兵'].includes(k)) break; } } bad = g.report();
+  } catch (e) { console.log('中断：', e); g.report(); } finally { await close(); } process.exitCode = bad ? 1 : 0;
+}
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main(process.argv.slice(2));

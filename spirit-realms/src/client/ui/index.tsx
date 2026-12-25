@@ -100,7 +100,7 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   s.on('open', m => openMsg(m.ui, m.id ?? 0, m.data));
   s.on('dialog', m => { const r = route.peek(); if (r?.id === 'dialog' && r.eid === m.id) route.value = { ...r, data: m }; else { app.audio.ui('open'); go({ id: 'dialog', data: m, eid: m.id }); } });
   s.on('toast', m => { toast(m.text, m.kind); if (m.kind === 'bad') app.audio.ui('error'); }); s.on('loot', loot);
-  s.on('discover', d => { if (!discoveries.value.some(x => x.kind === d.kind && x.id === d.id)) discoveries.value = [...discoveries.value, d]; });
+  s.on('discover', d => { const q = discoveries.value; if (q.some(x => x.kind === d.kind && x.id === d.id)) return; discoveries.value = d.kind === 'world' && q.length > 1 ? [q[0], d, ...q.slice(1)] : [...q, d]; });   // 新世界开门排在成串的反应前面
   s.on('realmEnd', r => { result.value = r; lobby.value = null; go({ id: 'realmEnd', data: r }); });
   s.on('fx', e => { if (e.f === 'mark') marks.value = [...marks.value.filter(m => Math.hypot(m.x - e.x, m.z - e.z) > 1.5).slice(-11), { ...e, until: performance.now() + (e.dur ?? 9) * 1000, key: nextKey() }]; else if (e.f === 'level' && e.id === s.you) app.audio.ui('levelup'); });
   let warned = false;

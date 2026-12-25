@@ -98,7 +98,7 @@ export interface Vitals {
   hp: number; maxHp: number; sp: number; maxSp: number; st: number; maxSt: number; hunger: number; temp: number; ult: number; shield: number;
   cd: Partial<Record<SkillKey, [number, number]>>;        // [剩余, 总]
   buffs: [string, number, number?][];                     // [名称或 StatusId, 剩余秒, 层]
-  ultLeft?: number; downed?: number; speed: number; feather?: boolean;
+  ultLeft?: number; downed?: number; /** 正躺着就寝 */ rest?: boolean; speed: number; feather?: boolean;
 }
 /** 只发给自己的分区数据 */
 export interface SelfSections {

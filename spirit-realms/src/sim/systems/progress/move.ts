@@ -35,9 +35,9 @@ export function onMove(w: World, p: PlayerEnt, c: { x: number; y: number; z: num
   if (y < g) { if (y < g - 1.5 && !w.isVoid(c.x, c.z)) { p.x = c.x; p.z = c.z; p.y = g; w.reindex(p); v.budget -= d; return correct(w, p); } y = g; }
   const air = y > g + 0.35; if (free) v.groundY = Math.max(v.groundY, y); else if (!air) v.groundY = y;
   if (air && !free && y > v.groundY + JUMP_CAP) return correct(w, p);
-  v.budget -= d; v.dist += d; if (d > 0.01) v.sleeping = undefined;
+  v.budget -= d; v.dist += d; if (v.sleeping && Math.hypot(c.x - v.sleeping.x, c.z - v.sleeping.z) > 0.4) v.sleeping = undefined;   // 走上床时按下就寝，收步的那点滑动不算起身
   p.x = c.x; p.y = y; p.z = c.z; p.moveAnim = ANIMS.has(c.a) ? c.a : 'idle'; if (!air) p.airborne = 0; else if (!p.airborne) p.airborne = 1e-3;
-  if (p.animLock <= 0) p.anim = ANIM_CODES[Math.max(0, ANIM_CODES.indexOf(p.moveAnim as MoveAnim))];
+  if (p.animLock <= 0) p.anim = v.sleeping ? 'sleep' : ANIM_CODES[Math.max(0, ANIM_CODES.indexOf(p.moveAnim as MoveAnim))];
 }
 /** 每 tick：预算恢复、悬空检测、落脚点记录、虚空与边界 */
 export function tickMove(w: World, p: PlayerEnt, dt: number) {

@@ -77,27 +77,40 @@ export class Sculpt {
   out(o: V3, d: V3, far = 3): Pt { d = norm(d); let t = far, p = add(o, d, t); for (let i = 0; i < 90 && t > 0; i++) { const f = this.dist(p[0], p[1], p[2]); if (f < 0.002) break; t -= Math.max(0.002, Math.min(f, .5) * 0.8); p = add(o, d, t); } return { p, n: norm(this.grad(p)) }; }
   /** 贴向表面：从 q+n*h 射向 -n */
   snap(q: V3, n: V3, h = 0.4): Pt { let t = h, p = add(q, n, t); for (let i = 0; i < 60 && t > -h; i++) { const f = this.dist(p[0], p[1], p[2]); if (f < 0.002) return { p, n: norm(this.grad(p)) }; t -= Math.max(0.002, Math.min(f, .5) * 0.8); p = add(q, n, t); } return { p: q, n }; }
-  skin(p: V3): Skin {
-    const ds: number[] = [], ts: number[] = []; let mn = FAR; for (const q of this.prims) { const d = q.sub ? FAR : this.pd(q, p[0], p[1], p[2]); ds.push(d); ts.push(Sculpt.T); if (d < mn) mn = d; }
+  /** 某点到各元件的距离与沿轴位置，供配色与蒙皮共用 */
+  private around(p: V3) { const P = this.prims, n = P.length, ds = new Array<number>(n), ts = new Array<number>(n); let mn = FAR; for (let i = 0; i < n; i++) { const q = P[i], d = q.sub ? FAR : this.pd(q, p[0], p[1], p[2]); ds[i] = d; ts[i] = Sculpt.T; if (d < mn) mn = d; } return { ds, ts, mn }; }
+  skin(p: V3, { ds, ts, mn } = this.around(p)): Skin {
     const W = new Map<number, number>(); this.prims.forEach((q, i) => { if (q.sub) return; const w = Math.exp(-(ds[i] - mn) / this.tb); if (w < .02) return; const t = q.b0 === q.b1 ? 0 : sstep(.1, .9, ts[i]); W.set(q.b0, (W.get(q.b0) ?? 0) + w * (1 - t)); if (t > 0) W.set(q.b1, (W.get(q.b1) ?? 0) + w * t); });
     return topSkin(W);
   }
-  private shade(p: V3): { c: Col; r: Reg | undefined } {
-    let mn = FAR; const ds: number[] = [], ts: number[] = []; for (const q of this.prims) { const d = q.sub ? FAR : this.pd(q, p[0], p[1], p[2]); ds.push(d); ts.push(Sculpt.T); if (d < mn) mn = d; }
+  private shade({ ds, ts, mn }: ReturnType<Sculpt['around']>): { c: Col; r: Reg | undefined } {
     const c = new THREE.Color(0, 0, 0); let s = 0, best = -1, r: Reg | undefined; this.prims.forEach((q, i) => { if (q.sub) return; const w = Math.exp(-(ds[i] - mn) / this.tc); if (w < .01) return; const t = ts[i]; c.r += (q.c0.r + (q.c1.r - q.c0.r) * t) * w; c.g += (q.c0.g + (q.c1.g - q.c0.g) * t) * w; c.b += (q.c0.b + (q.c1.b - q.c0.b) * t) * w; s += w; if (w > best) { best = w; r = q.reg; } }); c.multiplyScalar(1 / s); return { c, r };
   }
-  /** surface nets 提取；k 为格子放大倍率 */
-  extract(kk = 1, fine = true) {
+  private last: { kk: number; n: number; coarse: number; v: { h: number; lo: V3; nx: number; ny: number; nz: number; F: Float32Array } } | null = null;
+  /** 距离场采样；kk 为格子放大倍率。同一倍率连着用两次（先数面、再出网格）时直接复用 */
+  private field(kk: number) {
+    const L = this.last; if (L && L.kk === kk && L.n === this.prims.length && L.coarse === this.B.coarse) return L.v;
     const h = this.cell * (this.lod ? this.B.coarse : 1) * kk, lo: V3 = [FAR, FAR, FAR], hi: V3 = [-FAR, -FAR, -FAR]; for (const q of this.prims) if (!q.sub) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], q.lo[i]); hi[i] = Math.max(hi[i], q.hi[i]); }
     const sym = Math.abs(lo[0] + hi[0]) < 1e-3; if (sym) { const e = (Math.floor(hi[0] / h) + 2.5) * h; lo[0] = -e; hi[0] = e; } else { lo[0] -= h * 1.6; hi[0] += h * 1.6; } for (const i of [1, 2]) { lo[i] -= h * 1.6; hi[i] += h * 1.6; }
     const nx = Math.round((hi[0] - lo[0]) / h) + 1, ny = Math.ceil((hi[1] - lo[1]) / h) + 1, nz = Math.ceil((hi[2] - lo[2]) / h) + 1, F = new Float32Array(nx * ny * nz).fill(FAR), at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
     // 细肢低于采样极限时临时加粗场，随后的投影会把顶点拉回真实表面
     for (const q of this.prims) { const thin = q.t === 1 && !q.sub && Math.min(q.r[0], q.r2) > h * .2, m = q.k + h * 2.2, a = [0, 1, 2].map(i => Math.max(0, Math.floor((q.lo[i] - m - lo[i]) / h))), n = [nx, ny, nz], e = [0, 1, 2].map(i => Math.min(n[i] - 1, Math.ceil((q.hi[i] + m - lo[i]) / h))); for (let k = a[2]; k <= e[2]; k++) for (let j = a[1]; j <= e[1]; j++) for (let i = a[0], o = at(i, j, k); i <= e[0]; i++, o++) { let d = this.pd(q, lo[0] + i * h, lo[1] + j * h, lo[2] + k * h); if (thin) d -= Math.max(0, h * .72 - q.r[0] - (q.r2 - q.r[0]) * Sculpt.T); F[o] = q.sub ? -Sculpt.smin(-F[o], d, q.k) : F[o] === FAR ? d : Sculpt.smin(F[o], d, q.k); } }
+    const v = { h, lo, nx, ny, nz, F }; this.last = { kk, n: this.prims.length, coarse: this.B.coarse, v }; return v;
+  }
+  /** 网格化会得到多少个三角：内部每条变号的格边恰好出一个四边形 */
+  count(kk: number) {
+    const { nx, ny, nz, F } = this.field(kk), sy = nx, sz = nx * ny; let n = 0;
+    for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1, o = i + nx * (j + ny * k); i < nx - 1; i++, o++) { const s = F[o] < 0; if (s !== F[o + 1] < 0) n++; if (s !== F[o + sy] < 0) n++; if (s !== F[o + sz] < 0) n++; }
+    return n * 2;
+  }
+  /** surface nets 提取 */
+  extract(kk = 1) {
+    const { h, lo, nx, ny, nz, F } = this.field(kk), at = (i: number, j: number, k: number) => i + nx * (j + ny * k); this.last = null;
     const cell = new Int32Array(nx * ny * nz).fill(-1), P: V3[] = [], s = [0, 0, 0, 0, 0, 0, 0, 0];
     for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
       let m = 0; for (let c = 0; c < 8; c++) { s[c] = F[at(i + (c & 1), j + (c >> 1 & 1), k + (c >> 2))]; if (s[c] < 0) m |= 1 << c; } if (m === 0 || m === 255) continue;
       let X = 0, Y = 0, Z = 0, n = 0; for (let c = 0; c < 8; c++) for (let a = 0; a < 3; a++) { const d = c | (1 << a); if (d === c || (s[c] < 0) === (s[d] < 0)) continue; const t = s[c] / (s[c] - s[d]); X += (c & 1) + (a === 0 ? t : 0); Y += (c >> 1 & 1) + (a === 1 ? t : 0); Z += (c >> 2) + (a === 2 ? t : 0); n++; }
-      let p: V3 = [lo[0] + (i + X / n) * h, lo[1] + (j + Y / n) * h, lo[2] + (k + Z / n) * h]; for (let it = 0; fine && it < 2; it++) { const f = this.dist(...p); if (Math.abs(f) < .001) break; const g = this.grad(p, h * .1), l = dot(g, g); if (l > .05) p = add(p, g, -clamp(f / l, -h * .6, h * .6)); }
+      let p: V3 = [lo[0] + (i + X / n) * h, lo[1] + (j + Y / n) * h, lo[2] + (k + Z / n) * h]; for (let it = 0; it < 2; it++) { const f = this.dist(p[0], p[1], p[2]); if (Math.abs(f) < .001) break; const g = this.grad(p, h * .1), l = dot(g, g); if (l > .05) p = add(p, g, -clamp(f / l, -h * .6, h * .6)); }
       cell[at(i, j, k)] = P.length; P.push(p);
     }
     const tris: number[] = [], quad = (a: number, b: number, c: number, d: number, f: boolean) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; const q = f ? [a, b, c, d] : [a, d, c, b], l1 = len(sub(P[q[0]], P[q[2]])), l2 = len(sub(P[q[1]], P[q[3]])); if (l1 < l2) tris.push(q[0], q[1], q[2], q[0], q[2], q[3]); else tris.push(q[1], q[2], q[3], q[1], q[3], q[0]); };
@@ -109,7 +122,7 @@ export class Sculpt {
   }
   /** 网格化并写入 Builder */
   mesh(kk = 1) {
-    const { P, tris, h } = this.extract(kk), V = P.map(p => { const n = norm(this.grad(p, h * .15)), q = this.shade(p); this.paint?.(q.c, p, n); return { p, n, c: q.c, r: q.r, sk: this.skin(p), em: this.em?.(p, n) ?? 0, fl: this.fl?.(p) ?? 0 }; }), ids = new Map<string, number>();
+    const { P, tris, h } = this.extract(kk), V = P.map(p => { const n = norm(this.grad(p, h * .15)), w = this.around(p), q = this.shade(w); this.paint?.(q.c, p, n); return { p, n, c: q.c, r: q.r, sk: this.skin(p, w), em: this.em?.(p, n) ?? 0, fl: this.fl?.(p) ?? 0 }; }), ids = new Map<string, number>();
     const emit = (vi: number, r: Reg | undefined, n?: V3) => { const key = vi + (r ?? '-'); if (!n) { const e = ids.get(key); if (e !== undefined) return e; } const v = V[vi], f = r && this.uv[r], u = f ? uvAt(r, ...f(v.p)) : uvAt(undefined, 0, 0), id = this.B.vtx(this.g, v.p, n ?? v.n, v.c, u, [v.em, f ? this.mk : 0, v.fl, this.al], v.sk); if (!n) ids.set(key, id); return id; };
     for (let i = 0; i < tris.length; i += 3) { const t = [tris[i], tris[i + 1], tris[i + 2]], rs = t.map(a => V[a].r), r = rs[0] === rs[1] || rs[0] === rs[2] ? rs[0] : rs[1] === rs[2] ? rs[1] : rs[0]; const n = this.flat ? norm(cross(sub(P[t[1]], P[t[0]]), sub(P[t[2]], P[t[0]]))) : undefined; this.B.tri(this.g, emit(t[0], r, n), emit(t[1], r, n), emit(t[2], r, n)); }
     return this;
@@ -193,7 +206,7 @@ export class Builder {
   /** 贴在表面的细线（嘴线、伤痕） */
   line(s: Sculpt, ps: Pt[], r: number, c: Col, b: string, em = 0) { return this.loft({ p: ps.map(q => { const t = s.snap(q.p, q.n, .15); return add(t.p, t.n, r * .25); }), r: ps.map((_, i) => i === 0 || i === ps.length - 1 ? r * .45 : r), c, b, seg: 4, em, n: ps.length > 3 ? ps.length - 1 : 3 }); }
   /** 其余部件就绪后再网格化雕体：按剩余三角预算自动选择格子大小 */
-meshAll(budget: number, min = .45) { const S = this.sculpts, cnt = (k: number) => S.reduce((a, s) => a + s.extract(k, false).tris.length / 3, 0), left = Math.max(budget * min, budget - this.idx[0].length / 3 - this.idx[1].length / 3); let kk = clamp(Math.sqrt(cnt(1.25) * 1.5625 / left), .92, 2.1); for (let i = 0; i < 3 && kk < 2.1; i++) { const n = cnt(kk); if (n <= left * 1.01) break; kk = Math.min(2.1, kk * Math.sqrt(n / left) * 1.015); } for (const s of S) s.mesh(kk); }
+meshAll(budget: number, min = .45) { const S = this.sculpts, cnt = (k: number) => S.reduce((a, s) => a + s.count(k), 0), left = Math.max(budget * min, budget - this.idx[0].length / 3 - this.idx[1].length / 3); let kk = clamp(Math.sqrt(cnt(1.25) * 1.5625 / left), .92, 2.1); for (let i = 0; i < 3 && kk < 2.1; i++) { const n = cnt(kk); if (n <= left * 1.01) break; kk = Math.min(2.1, kk * Math.sqrt(n / left) * 1.015); } for (const s of S) s.mesh(kk); }
   tris() { return [this.idx[0].length / 3, this.idx[1].length / 3]; }
   /** 烘焙环境遮蔽、归一尺寸，输出几何 */
   finish(size: number) {

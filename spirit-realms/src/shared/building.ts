@@ -78,6 +78,32 @@ export function snapBuilding(d: BuildingDef, x: number, y: number, z: number, ro
   for (const l of levels(d, x, z, q, env)) { const s = Math.abs(l.y - y) - l.bias; if (s < bs - 1e-6) { bs = s; best = l; } }
   return { x, y: best?.y ?? env.terrain.height(x, z), z, rot: q };
 }
+/**
+ * 盖顶时准星该算指着哪一格：对着墙（里外都行）或屋里的地面，取墙围着、脚下有地基的那一格，底面取墙顶。
+ * 只供放置预览挑落点，算出的点再交给 snapBuilding；近处没有墙、柱、邻顶可依时返回 null。楼板只在指着墙的上半截时才这么算。
+ * 屋顶是单坡，低的一边（朝向 0 时为 -z）是檐：rot 之檐下没有墙而别的边有，就转过去，两排顶自然拼成人字。
+ */
+export function overheadSpot(d: BuildingDef, x: number, y: number, z: number, env: BuildEnv, rot = 0): { x: number; y: number; z: number; rot: number } | null {
+  const roof = isRoof(d); if (!roof && !d.id.startsWith('floor_')) return null; if (d.size[0] !== GRID || d.size[2] !== GRID) return null;
+  const cx = snapC(x, 1), cz = snapC(z, 1), near = (v: number, c: number) => Math.abs(v - c) > GRID / 2 - 0.35 ? [c, c + Math.sign(v - c) * GRID] : [c], bl = env.blds(x, z, 8); let best: { x: number; y: number; z: number; rot: number } | null = null, bs = 0;
+  for (const px of near(x, cx)) for (const pz of near(z, cz)) {
+    let s = px === cx && pz === cz ? 0.1 : 0, top = NaN, full = false; const eave = [false, false, false, false];
+    for (const b of bl) {
+      const bd = getBuilding(b.def); if (!bd) continue; const [bx, bz] = footprint(bd, quarterOf(b.rot)), ox = GRID / 2 + bx - Math.abs(px - b.x), oz = GRID / 2 + bz - Math.abs(pz - b.z), t = b.y + bd.size[1]; if (ox < -0.12 || oz < -0.12) continue;
+      if ((isWall(bd) && Math.max(ox, oz) > 0.5) || (isPost(bd) && ox > 0 && oz > 0)) { if (y < b.y - 0.5 || y > t + (roof ? 1.3 : 0.4) || (!roof && y < t - 1.4)) continue; s++; if (isWall(bd)) eave[Math.abs(b.x - px) > Math.abs(b.z - pz) ? (b.x > px ? 3 : 1) : b.z > pz ? 2 : 0] = true; if (!(Math.abs(top - y) < Math.abs(t - y))) top = t; }
+      else if (roof && isRoof(bd)) { if (b.y < y - 1.3 || b.y > y + 3.6) continue; if (ox > 0.12 && oz > 0.12) full = true; else if (Math.max(ox, oz) > 0.5) { s += 0.5; if (Number.isNaN(top)) top = b.y; } }
+      else if (isSlab(bd) && ox > 1 && oz > 1 && t > y - 3.6 && t < y + 0.6) s += 3;
+    }
+    if (!full && !Number.isNaN(top) && s > bs) { bs = s; best = { x: px, y: top, z: pz, rot: roof ? [rot, rot + 2, rot + 1, rot + 3].map(q => q % 4).find(q => eave[q]) ?? rot : rot }; }
+  }
+  return best;
+}
+/** 两点之间（高度 y 处）隔着墙；门洞不算 */
+export function wallBetween(env: BuildEnv, ax: number, az: number, bx: number, bz: number, y: number): boolean {
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.08)), l = env.blds((ax + bx) / 2, (az + bz) / 2, n * 0.04 + 2).flatMap(b => { const d = getBuilding(b.def); return d && isWall(d) && d.func.t !== 'door' && y > b.y && y < b.y + d.size[1] ? [[b.x, b.z, ...footprint(d, quarterOf(b.rot))]] : []; });
+  if (l.length) for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n; if (l.some(([wx, wz, hx, hz]) => Math.abs(x - wx) <= hx && Math.abs(z - wz) <= hz)) return true; }
+  return false;
+}
 /** 是否有支撑；depth 递归用于悬挑楼板/屋面 */
 export function supported(d: BuildingDef, p: Placement, env: BuildEnv, skip?: number, span = SPAN, seen: Set<number> = new Set()): boolean {
   const ls = levels(d, p.x, p.z, p.rot, env, skip); if (ls.some(l => l.kind !== 'align' && Math.abs(l.y - p.y) < EPS)) return true;
@@ -87,6 +113,8 @@ export function supported(d: BuildingDef, p: Placement, env: BuildEnv, skip?: nu
   return false;
 }
 const NO_BUILD: Partial<Record<PoiKind, number>> = { spawn: 2, gate: 6, boss: 30, altar: 6, npc: 3, rift: 6, lock: 3, chest: 2, extract: 6 };
+/** 床与灶虽能踩过去，也不许嵌进墙和地基 */
+const embed = (a: BuildingDef, b: BuildingDef) => (a.func.t === 'bed' || a.func.t === 'station') && b.cat === 'struct';
 /** 能否放置（位置须先经 snapBuilding）。from=玩家位置，提供则检查距离 */
 export function canPlace(d: BuildingDef, p: Placement, env: BuildEnv, from?: { x: number; y?: number; z: number }): { ok: boolean; why?: string } {
   const no = (why: string) => ({ ok: false, why }), t = env.terrain, [hx, hz] = footprint(d, p.rot), h = d.size[1], y0 = p.y, y1 = p.y + h;
@@ -101,7 +129,7 @@ export function canPlace(d: BuildingDef, p: Placement, env: BuildEnv, from?: { x
     const bd = getBuilding(b.def); if (!bd) continue; const bq = quarterOf(b.rot), [bx, bz] = footprint(bd, bq);
     const ox = hx + bx - Math.abs(p.x - b.x), oz = hz + bz - Math.abs(p.z - b.z); if (ox <= SHRINK || oz <= SHRINK || b.y >= y1 - EPS || b.y + bd.size[1] <= y0 + EPS) { if (d.snap !== 'edge' || bd.snap !== 'edge' || ox <= 0 || oz <= 0 || b.y >= y1 - EPS || b.y + bd.size[1] <= y0 + EPS) continue; }
     if (d.snap === 'edge' && bd.snap === 'edge') { if (bq % 2 === p.rot % 2 && Math.max(ox, oz) > 0.3) return no(`与「${bd.name}」重叠`); continue; }   // 墙角共边允许
-    if ((!d.solid || !bd.solid) && b.def !== d.id && (d.snap === 'free' || bd.snap === 'free' || d.snap === 'top' || bd.snap === 'top')) continue;      // 地毯/挂饰等无体积物
+    if ((!d.solid || !bd.solid) && b.def !== d.id && !embed(d, bd) && !embed(bd, d) && (d.snap === 'free' || bd.snap === 'free' || d.snap === 'top' || bd.snap === 'top')) continue;      // 地毯/挂饰等无体积物
     return no(`与「${bd.name}」重叠`);
   }
   const slab = isSlab(d);
@@ -140,5 +168,6 @@ export function tillBlock(t: Terrain, x: number, z: number): string | null {
   if (t.void !== null && h <= t.void) return '脚下是虚空';
   if ((t.water !== null && h < t.water + 0.05) || b === 'water') return '水中无法开垦';
   if (t.slope(x, z) > 0.42) return '坡度太陡';
-  return b === 'path' || b === 'rock' || b === 'lava' || b === 'metal' || b === 'crystal' || b === 'void' ? '土质坚硬，可改用种植床' : null;
+  if (b === 'path') return '这是踩实的土路，换到旁边的草地上翻';
+  return b === 'rock' || b === 'lava' || b === 'metal' || b === 'crystal' || b === 'void' ? '土质坚硬，可改用种植床' : null;
 }

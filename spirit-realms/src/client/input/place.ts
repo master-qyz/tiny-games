@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Ctx } from '../contract';
 import type { BuildingDef } from '../../shared/types';
-import { BUILD_REACH, canPlace, envFromViews, footprint, quarterOf, snapBuilding, type BuildEnv, type Placement } from '../../shared/building';
+import { BUILD_REACH, canPlace, envFromViews, footprint, overheadSpot, quarterOf, snapBuilding, wallBetween, type BuildEnv, type Placement } from '../../shared/building';
 import { getBuilding } from '../../shared/data';
 import { WALL_H } from '../../shared/constants';
 import { createGhost, type Ghost } from '../render/models/props';
@@ -27,10 +27,11 @@ export class Builder {
   /** 工坊、灵枢柱、床、箱子这类多半只要一座：落成即收手，按住 Shift 可连放 */
   get single() { const d = this.def; return !!d && d.snap === 'top' && !['decor', 'light', 'plot'].includes(d.func.t); }
   start(id: string | null) {
-    this.ghost?.root.removeFromParent(); this.ghost?.dispose(); this.ghost = null; this.def = null; this.demolish = false; this.at = null; this.hot = 0; this.ok = false; this.why = undefined; this.g.visible = false; this.lastKey = ''; this.fresh = true; if (!id) return;
+    this.ghost?.root.removeFromParent(); this.ghost?.dispose(); this.ghost = null; this.def = null; this.demolish = false; this.at = null; this.hot = 0; this.ok = false; this.why = undefined; this.g.visible = false; this.lastKey = ''; this.fresh = true; this.turned = false; if (!id) return;
     if (id === 'demolish') { this.demolish = true; return; } const d = getBuilding(id); if (!d) return; this.def = d; this.lift = 0; this.ghost = makeGhost(id); if (this.ghost) this.g.add(this.ghost.root);
   }
-  turn(n: number) { this.rot = ((this.rot + n) % 4 + 4) % 4; }
+  /** 亲手转过就不再替玩家挑屋顶朝向 */ private turned = false;
+  turn(n: number) { this.turned = true; this.rot = ((this.rot + n) % 4 + 4) % 4; }
   raise(n: number) { this.lift = Math.max(-2, Math.min(4, this.lift + n)); }
   /** 指向的建筑（包括无碰撞的地毯、挂饰） */
   private pickBld(a: Aimer): number { let best = a.hitDist + 0.6, id = 0; for (const e of this.c.store.ents.values()) { if (e.v.k !== 'bld') continue; const d = getBuilding(e.v.def ?? ''); if (!d || Math.abs(e.x - a.o.x) > 45 || Math.abs(e.z - a.o.z) > 45) continue; const [hx, hz] = footprint(d, quarterOf(e.v.rot)); BOX.x = e.x; BOX.z = e.z; BOX.hx = hx; BOX.hz = hz; BOX.y0 = e.y; BOX.y1 = e.y + Math.max(0.1, d.size[1]); const t = rayCol(BOX, a.o.x, a.o.y, a.o.z, a.d.x, a.d.y, a.d.z, best); if (t > 0.05 && t < best) { best = t; id = e.id; } } return id; }
@@ -45,8 +46,11 @@ export class Builder {
     let { x, y, z } = a.p; const r = BUILD_REACH - 0.6, dx = x - me.x, dz = z - me.z, l = Math.hypot(dx, dz);   // 超出距离时沿水平方向收回，并取该处地面
     if (l > r) { x = me.x + dx / l * r; z = me.z + dz / l * r; const g = castTerrain(w.terrain, x, me.y + 12, z, 0, -1, 0, 60, true); y = g < 0 ? me.y : me.y + 12 - g; }
     if (d.snap === 'free' || d.snap === 'top') { const f = Math.max(0.2, Math.max(d.size[0], d.size[2]) / 2 - 0.3), k = Math.hypot(x - me.x, z - me.z) || 1; if (k < f + 0.9) { x = me.x + (x - me.x) / k * (f + 0.9); z = me.z + (z - me.z) / k * (f + 0.9); } }
-    y += this.lift * WALL_H; let p = snapBuilding(d, x, y, z, this.rot, this.env); this.from.x = me.x; this.from.y = me.y; this.from.z = me.z; let c = canPlace(d, p, this.env, this.from);
+    // 从屋外指着墙、在屋里指着地面，都把顶盖到墙围着的那一格
+    y += this.lift * WALL_H; const up = this.lift ? null : overheadSpot(d, x, y, z, this.env, this.rot); let p = up ? snapBuilding(d, up.x, up.y, up.z, this.turned ? this.rot : up.rot, this.env) : snapBuilding(d, x, y, z, this.rot, this.env); this.from.x = me.x; this.from.y = me.y; this.from.z = me.z; let c = canPlace(d, p, this.env, this.from); if (up && !c.ok) { const q = snapBuilding(d, x, y, z, this.rot, this.env), e = canPlace(d, q, this.env, this.from); if (e.ok) { p = q; c = e; } }
     if (!c.ok && this.lift === 0 && c.why?.includes('重叠')) for (const up of [d.size[1], WALL_H, WALL_H * 2]) { const q = snapBuilding(d, x, p.y + up, z, this.rot, this.env); if (Math.abs(q.y - p.y) < 0.1) continue; const e = canPlace(d, q, this.env, this.from); if (e.ok) { p = q; c = e; break; } }
+    // 屋里地方小，准星多半落在墙上：在所指之处附近另找一块不嵌墙、不隔墙的空地
+    if (d.snap === 'top') { const Y = me.y + 0.8, wall = wallBetween(this.env, me.x, me.z, p.x, p.z, Y); if (wall || (!c.ok && c.why?.includes('重叠'))) { let bd = 9; for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const ex = a.p.x + i * 0.5, ez = a.p.z + j * 0.5, k = Math.hypot(ex - a.p.x, ez - a.p.z); if (k >= bd) continue; const q = snapBuilding(d, ex, wall ? me.y : y, ez, this.rot, this.env), e = canPlace(d, q, this.env, this.from); if (!e.ok || wallBetween(this.env, me.x, me.z, q.x, q.z, Y)) continue; bd = k; p = q; c = e; } if (bd === 9 && wall) c = { ok: false, why: '隔着墙放不过去，换个方向' }; } }
     this.at = p; this.ok = c.ok; this.why = c.why ?? this.lack(d); this.shape(d, p.x, p.y, p.z, p.rot * Math.PI / 2, !c.ok ? BAD : this.why ? WARN : GOOD);
     this.grid.visible = d.snap === 'grid' || d.snap === 'edge'; if (this.grid.visible) { const gy = Math.max(p.y + (d.snap === 'grid' && d.size[1] < 1 ? d.size[1] : 0), p.y) + 0.05, u = (this.grid.material as THREE.ShaderMaterial).uniforms; this.grid.position.set(p.x, gy, p.z); u.at.value.set(p.x, gy, p.z); u.c.value.copy(c.ok ? GOOD : BAD); }
   }

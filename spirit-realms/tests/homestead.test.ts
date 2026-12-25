@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { boot, FakeConn } from './helpers';
 import { BUILDINGS, CROPS, getBuilding, getCrop, getItem, getQuest, getRecipe, getSpecies, getTech, injectDefs, REACTIONS, RECIPES, SPECIES } from '../src/shared/data';
 import type { ActiveSlot, BeastInst, BuildFunc, BuildingDef, CropDef, SpeciesDef, WorkKind } from '../src/shared/types';
-import { canPlace, envFromViews, snapBuilding } from '../src/shared/building';
+import { canPlace, envFromViews, overheadSpot, snapBuilding, wallBetween } from '../src/shared/building';
 import { breedBlock, hatchTime, rollChild, SPECIAL_BREEDS } from '../src/shared/breeding';
 import { Rng } from '../src/shared/math';
 import { Game } from '../src/sim/game';
@@ -96,6 +96,16 @@ describe('建造', () => {
     expect(put(e, 'tb_one', 3, 3)).toBeTruthy(); expect(put(e, 'tb_one', -3, 3)).toBeUndefined(); expect(put(e, 'tb_chest', 0, 30)).toBeUndefined();
     const n = home(w).all.size; for (const v of [NaN, Infinity]) e.cmd({ c: 'build', bld: 'tb_chest', x: v, y: 0, z: 0, rot: 0 }); e.cmd({ c: 'build', bld: 'nope', x: p.x, y: p.y, z: p.z, rot: 0 }); expect(home(w).all.size).toBe(n);
     p.realm = { squad: 'P', bag: [], safe: [], beasts: [], startedAt: 0, kills: 0 } as any; expect(put(e, 'tb_chest', -3, 3, { free: true })).toBeUndefined(); p.realm = undefined; const hp = p.hp; p.hp = 0; expect(put(e, 'tb_chest', -3, 3, { free: true })).toBeUndefined(); p.hp = hp; expect(put(e, 'tb_chest', -3, 3, { free: true })).toBeTruthy();
+  });
+  it('盖顶：从屋外指着墙、在屋里指着地面，都落在墙围着的那一格的墙顶', () => {
+    const [, w] = start(), O = origin.map(v => Math.round(v / 2) * 2), Y = w.terrain.height(O[0], O[1]) + 20, roof = getBuilding('roof_wood')!, floor = getBuilding('floor_wood')!; let id = 1; const v = (def: string, x: number, y: number, z: number, q = 0) => ({ id: id++, k: 'bld', def, x: O[0] + x, y: Y + y, z: O[1] + z, rot: q * Math.PI / 2 }) as any;
+    const hut = [v('foundation_wood', 1, 0, 1), v('foundation_wood', 3, 0, 1), v('wall_wood', 1, 0.3, 0), v('wall_wood', 3, 0.3, 0), v('wall_wood', 1, 0.3, 2), v('wall_wood', 3, 0.3, 2), v('wall_wood', 0, 0.3, 1, 1), v('door_wood', 4, 0.3, 1, 1)], env = envFromViews(w.terrain, hut), at = (d: typeof roof, x: number, y: number, z: number, en = env) => { const r = overheadSpot(d, O[0] + x, Y + y, O[1] + z, en); return r && [r.x - O[0], +(r.y - Y).toFixed(2), r.z - O[1]]; };
+    expect(at(roof, 1, 2, -0.1)).toEqual([1, 3.3, 1]); expect(at(roof, 3.3, 1, 2.1)).toEqual([3, 3.3, 1]); expect(at(roof, 1.2, 0.3, 1)).toEqual([1, 3.3, 1]); expect(at(roof, 4.1, 3.2, 1)).toEqual([3, 3.3, 1]); expect(at(roof, 9, 0, 9)).toBeNull();
+    expect(at(floor, 1, 2.8, -0.1)).toEqual([1, 3.3, 1]); expect(at(floor, 1, 0.3, 1)).toBeNull(); const p = snapBuilding(roof, O[0] + 1, Y + 3.3, O[1] + 1, 0, env); expect(p.y - Y).toBeCloseTo(3.3); expect(canPlace(roof, p, env).ok).toBe(true);
+    const face = (x: number, z: number, rot = 0) => overheadSpot(roof, O[0] + x, Y + 0.3, O[1] + z, env, rot)?.rot; expect(face(1, 1)).toBe(0); const wide = envFromViews(w.terrain, [v('wall_wood', 1, 0.3, 0), v('foundation_wood', 1, 0, 1), v('foundation_wood', 1, 0, 3), v('wall_wood', 1, 0.3, 4)]); expect(overheadSpot(roof, O[0] + 1, Y + 0.3, O[1] + 1, wide)?.rot).toBe(0); expect(overheadSpot(roof, O[0] + 1, Y + 0.3, O[1] + 3, wide)?.rot).toBe(2);   // 檐朝外，两排拼成人字
+    const bed = getBuilding('bed_straw')!; expect(canPlace(bed, { x: O[0] + 3, y: Y + 0.3, z: O[1] + 1, rot: 0 }, env).why ?? '').toContain('重叠'); expect(canPlace(bed, { x: O[0] + 2, y: Y + 0.3, z: O[1] + 1, rot: 1 }, env).ok).toBe(true);   // 床不嵌进墙里
+    expect(wallBetween(env, O[0] + 1, O[1] + 1, O[0] + 1, O[1] + 3, Y + 1)).toBe(true); expect(wallBetween(env, O[0] + 1, O[1] + 1, O[0] + 3, O[1] + 1, Y + 1)).toBe(false); expect(wallBetween(env, O[0] + 1, O[1] + 1, O[0] + 1, O[1] + 3, Y + 5)).toBe(false);
+    const more = envFromViews(w.terrain, [...hut, v('roof_wood', 1, 3.3, 1)]); expect(at(roof, 1, 2, -0.1, more)).not.toEqual([1, 3.3, 1]);   // 已盖好的那格不再重复
   });
   it('地基→墙→楼板→二层墙逐层叠放；同位重叠被拒；墙可共边；吸附幂等', () => {
     const [e, w] = start(); const base = put(e, 'tb_base', 1, 5)!; expect(base).toBeTruthy(); expect(put(e, 'tb_base', 1, 5)).toBeUndefined();
@@ -334,8 +344,12 @@ describe('真实数据', () => {
 });
 
 describe('杂项路径', () => {
+  it('夜里头一回用的床：一按就设归处并睡下；白天只设归处', () => {
+    const [e, w, p] = start(), b = put(e, 'tb_bed', -3, 1)!; tp(w, p, b.x, b.z - 1); p.lastHurt = p.lastCombat = -99; e.game.save.time = 0.5; act(w, p, b); expect(p.save.bedWorld).toBe(w.key); e.run(0.4); expect(p.anim).not.toBe('sleep'); delete p.save.bed; delete p.save.bedWorld;
+    e.game.save.time = 0.9; const d = e.game.save.day; act(w, p, b); expect(p.save.bed![0]).toBe(b.x); e.run(0.3); e.cmd({ c: 'move', x: p.x + 0.12, y: p.y, z: p.z, rot: 0, a: 'idle', seq: 1e6 }); e.run(0.2); expect(p.anim).toBe('sleep'); e.run(3); expect(e.game.save.day).toBe(d + 1); expect(e.game.save.time).toBeLessThan(0.4);
+  });
   it('就寝跳到清晨时农田与工坊同步推进', () => {
-    const [e, w, p] = start(), b = put(e, 'tb_bed', -3, 1)!, f = put(e, 'tb_furnace', 0, 4)!, [a] = field(w, 3, 2, 1); sow(w, a, 'tc_a'); a.water = 1; give(p, 'wood', 40); expect(svc.enqueueCraft(w, p, f.id, 'tr_melt', 20)).toBe(true); day(e, 0.8); act(w, p, b); act(w, p, b, 'sleep'); const d = e.game.save.day; for (let i = 0; i < 20 && e.game.save.day === d; i++) e.run(0.5);
+    const [e, w, p] = start(), b = put(e, 'tb_bed', -3, 1)!, f = put(e, 'tb_furnace', 0, 4)!, [a] = field(w, 3, 2, 1); sow(w, a, 'tc_a'); a.water = 1; give(p, 'wood', 40); expect(svc.enqueueCraft(w, p, f.id, 'tr_melt', 20)).toBe(true); day(e, 0.8); act(w, p, b, 'sleep'); const d = e.game.save.day; for (let i = 0; i < 20 && e.game.save.day === d; i++) e.run(0.5);
     expect(e.game.save.day).toBe(d + 1); expect(e.game.save.time).toBeLessThan(0.5); expect(a.growth).toBe(1); expect(f.data.out[0].n).toBe(20);
   });
   it('温馨度增益；集市每日货架可购且同日不变', () => {

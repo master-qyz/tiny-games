@@ -37,7 +37,9 @@ export function Prompt({ app }: { app: App }) {
   return <div class="prompt"><b>{f.label}</b>{f.note && <span class="note">{f.note}</span>}{f.acts.map((a, i) => <span key={i}><Key k={a.key} sm />{a.label}</span>)}{hold > 0 && <i class="hold" style={{ transform: `scaleX(${hold})` }} />}</div>;
 }
 // ───── 世界标记 ─────
-interface Pin { id: string; x: number; y: number; z: number; icon: string; color: string; label: string; near: number }
+interface Pin { id: string; x: number; y: number; z: number; icon: string; color: string; label: string; near: number; /** 队友亲手标的：叠在别的标记上时往上挪，不隐藏 */ say?: boolean }
+/** 玩家之间的招呼；其余种类是幻技探出来的宝物、矿点 */
+const SAY = ['go', 'enemy', 'loot', 'help', 'mine'];
 const v3 = new THREE.Vector3();
 /** 每帧投影；DOM 节点按 id 复用，屏外贴边并带箭头 */
 export function Pins({ app }: { app: App }) {
@@ -49,11 +51,11 @@ export function Pins({ app }: { app: App }) {
       const q = trackedQuest(s); for (const t of questTargets(s, w)) if (t.quest === q?.id) out.push({ id: 'q' + t.x + t.z, x: t.x, y: gy(t.x, t.z), z: t.z, icon: 'flag', color: '#ffd98a', label: t.label, near: 7 });
       const gm = guideMark(app); if (gm) { const h = gm.e.v.k === 'plot' ? 0.9 : gm.e.v.k === 'beast' ? 1.9 : Math.min(3.2, (getNode(gm.e.v.def ?? '')?.height ?? getBuilding(gm.e.v.def ?? '')?.size[1] ?? 1.4) + 0.7); out.push({ id: 'guide', x: gm.e.x, y: gm.e.y + h, z: gm.e.z, icon: 'down', color: '#8ff0c4', label: gm.label, near: 1.6 }); }
       const wp = waypoint.value; if (wp && wp.key === w.key) { if (Math.hypot(wp.x - me.x, wp.z - me.z) < 5) waypoint.value = null; else out.push({ id: 'wp', x: wp.x, y: gy(wp.x, wp.z), z: wp.z, icon: 'pin', color: '#ff8f78', label: '路标', near: 5 }); }
-      const now = performance.now(); for (const m of marks.value) if (m.until > now) out.push({ id: 'm' + m.key, x: m.x, y: m.y + 1.6, z: m.z, ...MARK(m.kind, m.by), near: 0 });
+      const now = performance.now(); for (const m of marks.value) if (m.until > now) out.push({ id: 'm' + m.key, x: m.x, y: m.y + 1.6, z: m.z, ...MARK(m.kind, m.by), near: 0, say: SAY.includes(m.kind) });
       const r = s.realm.value; if (r) for (const e of r.extracts) out.push({ id: 'e' + e.id, x: e.x, y: gy(e.x, e.z), z: e.z, icon: 'exit', color: e.state === 'open' ? '#74d3a4' : '#9fb0a6', label: e.name, near: 6 });
       for (const p of s.party.value) if (p.id !== s.you && p.world === w.key) { const e = s.ents.get(p.id); out.push({ id: 'p' + p.id, x: e?.x ?? p.x, y: (e ? e.y : gy(p.x, p.z) - 2.6) + 2.4, z: e?.z ?? p.z, icon: p.downed ? 'help' : 'party', color: p.downed ? '#ff8f78' : '#8fd3ff', label: p.name, near: p.downed ? 0 : 14 }); }
       // 标记叠在一起时让近的、要紧的先占位（见下）
-      const rank = (p: Pin) => p.id[0] === 'm' ? 1 : 0; return out.sort((a, b) => rank(a) - rank(b) || Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
+      const rank = (p: Pin) => p.id[0] === 'm' ? (p.say ? 0.5 : 1) : 0; return out.sort((a, b) => rank(a) - rank(b) || Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
     };
     const loop = () => {
       raf = requestAnimationFrame(loop); const el = box.current; if (!el || !app.playing) return; if (n++ % 12 === 0) list = gather(); const cam = app.engine.camera, W = innerWidth, H = innerHeight, me = app.store.me, live = new Set<string>(), hide = !!route.value, put: [number, number][] = [];
@@ -62,7 +64,7 @@ export function Pins({ app }: { app: App }) {
         const d = Math.hypot(p.x - me.x, p.z - me.z); if (hide || d < p.near) continue; live.add(p.id); let e = nodes.get(p.id);
         if (!e) { e = document.createElement('div'); e.className = p.id === 'guide' ? 'pin g' : 'pin'; e.innerHTML = '<i></i><span></span><em></em><s></s>'; nodes.set(p.id, e); el.appendChild(e); }
         v3.set(p.x, p.y, p.z).project(cam); const behind = v3.z > 1; let dx = v3.x * (behind ? -1 : 1) * W / 2, dy = -v3.y * (behind ? -1 : 1) * H / 2; if (behind && dy < 1) dy = Math.max(1, Math.abs(dx) * 0.4); const l = Math.hypot(dx / rx, dy / ry), off = behind || l > 1;
-        if (off) { dx /= l; dy /= l; e.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); } const sx = W / 2 + dx, sy = H / 2 + dy, over = p.id[0] === 'm' && put.some(([x, y]) => Math.abs(x - sx) < 34 && Math.abs(y - sy) < 40); e.style.display = over ? 'none' : ''; if (over) continue; put.push([sx, sy]);
+        if (off) { dx /= l; dy /= l; e.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); } const sx = W / 2 + dx; let sy = H / 2 + dy; const hit = () => put.some(([x, y]) => Math.abs(x - sx) < 34 && Math.abs(y - sy) < 40); if (p.say) for (let i = 0; i < 4 && hit(); i++) sy -= 42; const over = p.id[0] === 'm' && !p.say && hit(); e.style.display = over ? 'none' : ''; if (over) continue; put.push([sx, sy]);
         e.classList.toggle('off', off); e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`; const lb = p.label, ds = d < 1000 ? Math.round(d) + 'm' : '';
         const sp = e.children[1] as HTMLElement, em = e.children[2] as HTMLElement; if (sp.textContent !== lb) sp.textContent = lb; if (em.textContent !== ds) em.textContent = ds; e.style.setProperty('--c', p.color); if (e.dataset.i !== p.icon) { e.dataset.i = p.icon; e.children[0].innerHTML = icoSvg(p.icon); }
       }
@@ -74,5 +76,5 @@ export function Pins({ app }: { app: App }) {
 }
 export const MARK = (kind: string, by: string): { icon: string; color: string; label: string } => {
   const t: Record<string, [string, string, string]> = { go: ['pin', '#8fd3ff', '前往此处'], enemy: ['skull', '#ff7a5e', '小心敌人'], loot: ['chest', '#e6bd63', '这里有好东西'], help: ['help', '#ff8f78', '需要支援'], mine: ['pin', '#c9d3bf', '归我'], chest: ['chest', '#e6bd63', by], lock: ['lock', '#9fe0c4', by], ore: ['pin', '#8fe0ff', by], exit: ['exit', '#74d3a4', by] };
-  const m = t[kind] ?? t.go; return { icon: m[0], color: m[1], label: ['go', 'enemy', 'loot', 'help', 'mine'].includes(kind) ? `${by}：${m[2]}` : m[2] };
+  const m = t[kind] ?? t.go; return { icon: m[0], color: m[1], label: SAY.includes(kind) ? `${by}：${m[2]}` : m[2] };
 };
