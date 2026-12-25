@@ -1,7 +1,8 @@
 /** 联机服务器端到端：真实进程 + 真实 WebSocket。 */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { brotliDecompressSync } from 'node:zlib';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +11,7 @@ import type { Cmd, SMsg } from '../src/shared/protocol';
 import { Game } from '../src/sim/game';
 import { repairSave } from '../src/sim/repair';
 import { Rooms } from '../src/server/rooms';
+import { Site, sourceOf } from '../src/server/guard';
 import { svc } from '../src/sim/services';
 import { BUILDINGS, SPECIES } from '../src/shared/data';
 import { boot, FakeConn } from './helpers';
@@ -77,6 +79,53 @@ describe('房间卸载', () => {
     const me = (g: Game) => Object.values(g.save.players)[0]; const a = await sit(); me(a.game).jade = 777; slow = 500; a.leave(); await wait(350); const b = await sit(); expect(b.game).toBe(a.game); expect(me(b.game).jade).toBe(777); await wait(700); expect(rs.rooms.has(code)).toBe(true);
     slow = 0; me(b.game).jade = 888; b.leave(); for (let i = 0; i < 100 && rs.rooms.has(code); i++) await wait(20); expect(rs.rooms.has(code)).toBe(false); const c = await sit(); expect(c.game).not.toBe(b.game); expect(me(c.game).jade).toBe(888); c.leave(); await rs.shutdown();
   }, 30000);
+});
+
+describe('公网防护', () => {
+  const RP = PORT + 2100, rb = `http://127.0.0.1:${RP}`; let p2: ChildProcess;
+  beforeAll(async () => { p2 = spawn(process.execPath, [out], { env: { ...process.env, PORT: String(RP), SAVES: join(dir, 'pub'), TRUST_PROXY: '1', MAX_ONLINE: '34' }, stdio: ['ignore', 'pipe', 'inherit'] }); for (let i = 0; i < 100; i++) { try { await fetch(rb + '/api/health'); return; } catch { await wait(100); } } throw new Error('未启动'); }, 20000);
+  afterAll(() => { p2.kill('SIGKILL'); });
+  const from = (ip: string) => ({ 'x-real-ip': ip }), post = (ip: string, body: string) => fetch(rb + '/api/rooms', { method: 'POST', headers: from(ip), body });
+  const dial = (ip: string) => new Promise<{ ws: WebSocket; why: () => string }>(ok => { const ws = new WebSocket(rb.replace('http', 'ws') + '/ws', { headers: from(ip) }); let why = ''; ws.on('close', (_c, r) => { why = String(r) || '断开'; }); ws.on('error', () => {}); ws.on('open', () => setTimeout(() => ok({ ws, why: () => why }), 60)); });
+  it('同一来源开房有限额，别的来源不受牵连；过大的存档不收', async () => {
+    const codes: number[] = []; for (let i = 0; i < 22; i++) codes.push((await post('9.9.9.9', '{}')).status); expect(codes.slice(0, 20).every(c => c === 200)).toBe(true); expect(codes.slice(20)).toEqual([429, 429]); expect((await post('9.9.9.8', '{}')).status).toBe(200);
+    const big = await post('9.9.9.7', JSON.stringify({ save: 'x'.repeat(7e6) })).then(r => r.status, () => 413); expect(big).toBe(413); for (const b of ['null', '3', '[']) expect((await post('9.9.9.6', b)).status).toBe(400); expect((await fetch(rb + '/api/health')).status).toBe(200);
+  }, 30000);
+  it('连接数按来源与总量封顶，走一个补一个', async () => {
+    const a = await Promise.all(Array.from({ length: 30 }, () => dial('7.7.7.7'))); expect(a.every(x => !x.why())).toBe(true); expect((await dial('7.7.7.7')).why()).toContain('过多'); const b = await Promise.all(Array.from({ length: 4 }, () => dial('7.7.7.8'))); expect(b.every(x => !x.why())).toBe(true); expect((await dial('7.7.7.9')).why()).toContain('已满');
+    a[0].ws.close(); await wait(150); const c = await dial('7.7.7.9'); expect(c.why()).toBe(''); for (const x of [...a, ...b, c]) x.ws.close(); await wait(100);
+  }, 30000);
+  it('口令试错按来源累计，换连接不清零', async () => {
+    const { code } = await (await post('6.6.6.1', '{"password":"zz"}')).json() as { code: string }; const go = async (ip: string, password: string) => { const d = await dial(ip); const got = new Promise<string>(ok => d.ws.on('message', m => { for (const x of JSON.parse(String(m))) if (x.m === 'kick') ok(x.why); else if (x.m === 'welcome') ok('进'); })); d.ws.send(JSON.stringify({ c: 'join', name: 'a', pid: 'q' + ip, look, room: code, password })); const r = await got; d.ws.close(); return r; };
+    for (let i = 0; i < 12; i++) expect(await go('6.6.6.6', 'no' + i)).toBe('密码错误'); expect(await go('6.6.6.6', 'zz')).toContain('尝试过多'); expect(await go('6.6.6.7', 'zz')).toBe('进');
+  }, 30000);
+});
+
+describe('存档回收与内存上限', () => {
+  const day = 864e5, sit = async (rs: any, room: string, pid = 'tk') => { const h: Record<string, (...a: any[]) => void> = {}, ms: SMsg[] = [], s = { readyState: 1, bufferedAmount: 0, on: (k: string, f: any) => { h[k] = f; }, send: (t: string) => ms.push(...JSON.parse(t)), close() {} }; rs.connect(s); h.message(JSON.stringify({ c: 'join', name: 'a', pid, look, room })); for (let i = 0; i < 300 && !ms.some(m => m.m === 'welcome' || m.m === 'kick'); i++) await wait(20); return { leave: () => h.close(), why: (ms.find(m => m.m === 'kick') as any)?.why as string | undefined }; };
+  it('没人进过的房间隔天回收，住过人的只在设了保留期时回收，正在用的不动', async () => {
+    const d = join(dir, 'gc'), lim = { open: 9, saved: 9, disk: 1e9, keep: 0 }, a = new Rooms(d, false, 120e3, lim) as any, mk = async (r: any, name: string) => ((await r.create({ name })) as { code: string }).code; const empty = await mk(a, '空'), lived = await mk(a, '住过'), young = await mk(a, '刚开'); (await sit(a, lived)).leave(); await wait(100); await a.shutdown();
+    const old = (c: string, n: number) => utimesSync(join(d, c + '.json'), new Date(Date.now() - n * day), new Date(Date.now() - n * day)); old(empty, 2); old(lived, 40); writeFileSync(join(d, 'ABCDE.json.tmp'), 'x');
+    const b = new Rooms(d, false, 120e3, lim) as any; expect((await b.list()).map((r: any) => r.code).sort()).toEqual([lived, young].sort()); expect(existsSync(join(d, empty + '.json'))).toBe(false); expect(existsSync(join(d, 'ABCDE.json.tmp'))).toBe(false); await b.shutdown();
+    old(lived, 40); const c = new Rooms(d, false, 120e3, { ...lim, keep: 30 * day }) as any; expect((await c.list()).map((r: any) => r.code)).toEqual([young]); await c.shutdown();
+  }, 30000);
+  it('内存里的房间到上限时让出空房，全都有人才拒绝；让出的房间仍可回来', async () => {
+    const rs = new Rooms(join(dir, 'cap'), false, 120e3, { open: 2, saved: 5, disk: 1e9, keep: 0 }) as any, mk = async () => (await rs.create({ name: 'r' })) as { code: string; error?: string }; const a = await mk(), sa = await sit(rs, a.code); sa.leave(); const b = await mk(), sb = await sit(rs, b.code), c = await mk(); expect(c.error).toBeUndefined(); await wait(150); expect(rs.rooms.has(a.code)).toBe(false); const sc = await sit(rs, c.code); expect(sc.why).toBeUndefined();
+    expect((await mk()).error).toContain('已满'); expect((await sit(rs, a.code)).why).toContain('已满'); sb.leave(); const back = await sit(rs, a.code); expect(back.why).toBeUndefined(); back.leave(); sc.leave(); await rs.shutdown();
+  }, 30000);
+  it('盘上房间数到上限便不再开新房', async () => { const rs = new Rooms(join(dir, 'full'), false, 120e3, { open: 9, saved: 2, disk: 1e9, keep: 0 }); await rs.create({}); await rs.create({}); expect(await rs.create({})).toEqual({ error: '服务器存档已满' }); await rs.shutdown(); });
+});
+
+describe('网页文件', () => {
+  it('按浏览器能力压缩、可核对缓存；旧代码块答 404 而不是首页', async () => {
+    const root = join(dir, 'web'); mkdirSync(join(root, 'assets'), { recursive: true }); writeFileSync(join(root, 'index.html'), '<canvas id="gl">' + 'x'.repeat(4000)); writeFileSync(join(root, 'assets/a-1.js'), 'let a=1;'.repeat(900)); writeFileSync(join(dir, 'secret.txt'), 's'); const s = new Site(root);
+    const j = (await s.get('/assets/a-1.js', 'gzip, br'))!; expect(j.enc).toBe('br'); expect(brotliDecompressSync(j.body).toString()).toContain('let a=1;'); expect(j.cache).toContain('immutable'); expect((await s.get('/assets/a-1.js', 'gzip'))!.enc).toBe('gzip'); expect((await s.get('/assets/a-1.js'))!.body.length).toBe(7200);
+    const i = (await s.get('/'))!; expect(i.cache).toBe('no-cache'); expect((await s.get('/some/where'))!.etag).toBe(i.etag); await expect(s.get('/assets/old-9.js')).rejects.toMatchObject({ code: 'ENOENT' }); expect(await s.get('/..%2fsecret.txt')).toBeNull(); writeFileSync(join(root, 'index.html'), 'new'); expect((await s.get('/'))!.etag).not.toBe(i.etag);
+  });
+  it('来源标识：代理头只在受信时采用，IPv6 取前 64 位', () => {
+    const q = (addr: string, ip?: string) => ({ headers: ip ? { 'x-real-ip': ip } : {}, socket: { remoteAddress: addr } }) as any; expect(sourceOf(q('::ffff:1.2.3.4', '8.8.8.8'), false)).toBe('1.2.3.4'); expect(sourceOf(q('10.0.0.1', '8.8.8.8'), true)).toBe('8.8.8.8'); expect(sourceOf(q('10.0.0.1'), true)).toBe('10.0.0.1');
+    expect(sourceOf(q('2001:db8:1:2:aaaa::1'), false)).toBe(sourceOf(q('2001:0db8:0001:0002::9'), false)); expect(sourceOf(q('2001:db8:1:3::1'), false)).not.toBe(sourceOf(q('2001:db8:1:2::1'), false)); expect(sourceOf(q('::1'), false)).toBe('0:0:0:0');
+  });
 });
 
 describe('存档修复', () => {

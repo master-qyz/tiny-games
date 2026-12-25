@@ -1,5 +1,8 @@
 import './ui/theme.css';
 import { App } from './app';
+import { refresh } from './net/fresh';
+// 服务器更新后旧页面取不到旧代码块：刷新即可
+addEventListener('vite:preloadError', e => { if (refresh()) e.preventDefault(); });
 const boot = document.getElementById('boot')!, msg = document.getElementById('boot-msg')!;
 try {
   const app = new App(document.getElementById('gl') as HTMLCanvasElement, document.getElementById('ui')!);

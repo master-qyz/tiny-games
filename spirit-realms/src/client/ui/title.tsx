@@ -8,6 +8,7 @@ import { identity, setIdentity } from '../app';
 import type { RoomInfo } from '../../shared/protocol';
 import type { GameSave } from '../../shared/types';
 import { delSave, getLocal, getSave, listSaves, putSave, savesPersist, setLocal, type SaveMeta } from '../net/saves';
+import { outdated, refresh, takeGoal } from '../net/fresh';
 import { LOOKS, SKINS } from '../render/models/human/body';
 import { writeLogo } from './brush';
 import { paintBackdrop } from './backdrop';
@@ -110,7 +111,7 @@ const norm = (s: string) => { s = s.trim().replace(/\/+$/, ''); return s && !/^h
 function joinRoom(app: App, server: string, code: string, pw?: string, name = '') {
   app.audio.unlock(); const bad = badAddress(server || baseOf('')); if (bad) { notice.value = bad; return; } lost.value = null;
   void enter(name || code, '循着灵息，前往同一片天地', async () => {
-    net.value = { server, code, name }; attempt = { server, code, name, pw, ask: false }; await app.joinRemote(server, code, pw || undefined); const mine = attempt; setTimeout(() => { if (veil.value?.busy && attempt === mine) { app.leave('服务器没有回应'); veil.value = null; } }, LOGIN_WAIT); });
+    net.value = { server, code, name }; attempt = { server, code, name, pw, ask: false }; if (!server && !__SINGLE__ && await outdated() && refresh({ code, name, ask: !!pw })) return new Promise<void>(() => {}); await app.joinRemote(server, code, pw || undefined); const mine = attempt; setTimeout(() => { if (veil.value?.busy && attempt === mine) { app.leave('服务器没有回应'); veil.value = null; } }, LOGIN_WAIT); });
 }
 let attempt: import('./neterr').Lost | null = null;
 /** 意外断线后自动重进，间隔渐长；玩家在标题上动手，或次数用尽即停。0=未在重试 */
@@ -121,6 +122,11 @@ export function rejoinSoon(app: App) { retryApp = app; retryNext(); }
 function retryNext() {
   const app = retryApp, l = lost.peek(), n = retry.peek(); clearTimeout(retryT); if (!app) return; if (!l || l.ask || n >= GAPS.length) return stopRetry();
   retry.value = n + 1; retryT = setTimeout(() => { if (lost.peek() === l && !app.playing) joinRoom(app, l.server, l.code, l.pw, l.name); else stopRetry(); }, GAPS[n]);
+}
+/** 因服务器更新而刷新过页面：接着去刚才的房间 */
+export function resumeAfterUpdate(app: App) {
+  const g = takeGoal(); if (!g) return; titleView.value = 'online'; if (!g.ask) return joinRoom(app, '', g.code, undefined, g.name);
+  lost.value = { server: '', code: g.code, name: g.name, ask: true }; notice.value = '游戏已更新到新版本，重输口令即可回到刚才的房间。';
 }
 /** 离开房间时记下去处；why 为空表示自己离开 */
 export const leftRoom = (why: string, was: { code: string; name: string } | null) => { lost.value = why && was && canRetry(why) && attempt ? { ...attempt, code: was.code || attempt.code, name: was.name || attempt.name, ask: /密码错误|尝试过多/.test(why) } : null; };
