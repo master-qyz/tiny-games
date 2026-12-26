@@ -27,7 +27,7 @@ export function createOcean(engine: Engine): OceanApi & OceanDebug {
   const r = engine.renderer, gpu = new Gpu(r), cpu = new CpuSurface(), foamT = foamTexture(gpu, engine.q.level === 'low' ? 256 : 512);
   let look = LOOK0, bed = 28, wind = -1, dir = 0, first = true, sp: SpecParams | null = null, specKey = NaN, visible = true, surf = 0, chop = 1, still = 0;
   const own = { uFoamT: { value: foamT.texture }, uEnv: { value: null as THREE.Texture | null }, uEnvLod: { value: 5 }, uPanoOn: { value: 0 }, uClip: { value: 0.2 }, uRain: { value: 0 }, uAniso: { value: 4 }, uTexel: { value: 0.5 }, uVar: { value: new Float32Array(16) },
-    uSea: { value: new THREE.Vector4() }, uWnd: { value: new THREE.Vector4() }, uGlow: { value: new THREE.Vector3() }, uKind: { value: new THREE.Vector4() } };
+    uSea: { value: new THREE.Vector4() }, uWnd: { value: new THREE.Vector4() }, uGlow: { value: new THREE.Vector3() }, uHull: { value: new THREE.Vector4() }, uKind: { value: new THREE.Vector4() } };
   const build = (q: Quality): Gear => {
     const waves = new GpuWaves(gpu, q.fft, q.cascades < 2 ? 2 : q.cascades, q.level === 'low' ? 2 : q.level === 'mid' ? 4 : 8), n = waves.count, grid = new SeaGrid(q.oceanGrid, Math.round(q.oceanGrid * 2.2));
     const uniforms: Uni = { ...(U as unknown as Uni), ...(S as unknown as Uni), ...(own as unknown as Uni), ...grid.u };
@@ -58,7 +58,7 @@ export function createOcean(engine: Engine): OceanApi & OceanDebug {
     }),
     engine.addPost(10, (c) => g.under.post(c, 1), () => visible && under),
   ];
-  let under = false;
+  let under = false, boat: THREE.Object3D | null = null;
   const api: OceanApi & OceanDebug = {
     split: { on: 0, dist: 0.7 }, features: [] as SurfaceFeature[],
     setLook(l, d) { look = l; bed = d; first = true; specKey = NaN; pick(); },
@@ -74,6 +74,7 @@ export function createOcean(engine: Engine): OceanApi & OceanDebug {
       U.uAbsorb.value.set(...look.absorb); U.uScatter.value.set(...look.scatter); U.uClarity.value = look.clarity;
       const sc = U.uSunCol.value, sun = clamp((Math.max(sc.x, sc.y) / 2.6) * smooth(0.02, 0.4, U.uSunDir.value.y)); U.uCausticsAmt.value = g.caust && !look.cloudSea ? sun * (1 - env.rain * 0.7) : 0;
       own.uRain.value = env.rain; own.uPanoOn.value = U.uSkyPano.value ? 1 : 0; own.uSea.value.y = mir; own.uSea.value.z = wind; own.uSea.value.w = 1 - 0.85 * smooth(0.6, 1, env.cloud); const w = own.uWnd.value; w.x = -Math.sin(dir); w.y = -Math.cos(dir); w.z += w.x * wind * f.dt * 0.35; w.w += w.y * wind * f.dt * 0.35;
+      if (look.cloudSea) { if (!boat?.parent) boat = engine.scene.getObjectByName('boat') ?? null; const h = api.hull, b = boat?.position; if (h) own.uHull.value.set(h.x, h.z, h.r, 1); else if (b && boat!.visible) own.uHull.value.set(b.x, b.z, 4.2, 1); else own.uHull.value.w = 0; }
       g.ex.weed.visible = visible && env.region === 'chenzhou'; g.ex.spray.visible = visible && wind > 11 && !look.cloudSea;
       if (look.glow) own.uGlow.value.set(...look.glow); else own.uGlow.value.set(0, 0, 0); g.fields.glow = look.glow ? 1 : 0; own.uKind.value.set(env.region === 'chenzhou' ? 1 : 0, env.region === 'chijiao' ? 1 : 0, mir > 0.5 && !U.uSkyPano.value ? U.uNight.value : 0, 0);
     },

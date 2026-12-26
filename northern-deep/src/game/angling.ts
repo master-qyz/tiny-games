@@ -39,11 +39,13 @@ export class Angling {
   again() { this.cv?.cancel(); this.phase = 'aim'; this.power = 0; this.hold = true; this.closing = false; this.tableT = 0; this.g.ui.mode('cast'); this.g.input.setMode('cast'); this.g.cam.to('cast', 0.8); this.g.st.line.on = false; this.g.st.boat.setLure('none'); this.g.audio.scene(this.g.seaMusic()); }
   leave() { this.drop(); this.g.toSail(); }
   /** 收掉一场搏鱼的画面 */
-  drop() { const g = this.g, st = g.st; this.cv?.cancel(); this.phase = 'aim'; this.pending = null; if (this.view) { this.view.dispose(); this.view = null; g.cam.grab(); } this.giant?.dispose(); this.giant = null; this.sim = null; st.fighting = false; st.line.on = false; st.boat.dip = 0; st.boat.setLure('none'); st.boat.hullOn = true; this.lift = 0; this.hushed = false; g.audio.line(false); st.ocean.features.length = 0; }
+  drop() { const g = this.g, st = g.st; this.awe = 0; this.cv?.cancel(); this.phase = 'aim'; this.pending = null; if (this.view) { this.view.dispose(); this.view = null; g.cam.grab(); } this.giant?.dispose(); this.giant = null; this.sim = null; st.fighting = false; st.line.on = false; st.boat.dip = 0; st.boat.setLure('none'); st.boat.hullOn = true; this.lift = 0; this.hushed = false; g.audio.line(false); st.ocean.features.length = 0; }
   get fighting() { return this.phase === 'fight' || this.phase === 'end'; }
   /** 一份此刻此地的咬钩条件 */
   query(rng = this.rng): BiteQuery {
     const g = this.g, s = g.progress.s, lo = g.progress.loadout(g.buffs()), bait = lo.bait ? BAIT_MAP.get(lo.bait.id) : null, day = dailyRun(g.st.region, s.day, s.seed), h = this.hook, zone = zoneAt(g.st.region, h.x, h.z, g.env.s), boost: Record<string, number> = { ...g.st.life.boostAt(h.x, h.z) }; if (day && zone?.id === day.zone.id) for (const k in day.boost) boost[k] = (boost[k] ?? 1) * day.boost[k]!;
+    // 手上任务点名要的鱼更肯露面：越稀罕加得越多，免得一百多竿才等来一条。时辰、天气、深浅、饵照旧得对
+    for (const v of g.progress.quests()) { const t = v.state === 'active' ? v.def.steps[v.step]?.goal : null; if (t && (t.g === 'catch' || t.g === 'free') && t.sp) boost[t.sp] = (boost[t.sp] ?? 1) * [1, 1.5, 3, 7, 16, 24][SPECIES_MAP.get(t.sp)?.rarity ?? 0]!; }
     return biteQuery({ region: g.st.region, x: h.x, z: h.z, field: { depthAt: g.st.depthAt }, depth: this.depth, bait: bait ? { id: bait.id, tags: bait.tags, size: bait.size } : null, env: g.env.s, rng, stats: lo.stats, flags: g.progress.seaFlags(), boost, seen: (sp) => s.dex[sp]?.n ?? 0, rivals: g.progress.rivalsIn(g.st.region.id) });
   }
   private look(force = false) { const p = this.hookPos(this.yaw, this.phase === 'power' ? this.dist : 15); if (this.phase === 'aim' || this.phase === 'power') this.hook.set(p.x, 0, p.z); if (!force && this.tableT > 0) return; this.tableT = 0.7; const q = this.query(), w = this.g.eco.water({ ...q, seen: undefined }); this.q = q; this.table = w.top.slice(0, 5).map((x) => ({ sp: x.sp, known: (this.g.progress.s.dex[x.sp]?.seen ?? 0) > 0, p: x.p })); }
@@ -93,6 +95,7 @@ export class Angling {
     const g = this.g; let d = this.dist; for (; d > 5; d -= 1.5) { const p = this.hookPos(this.yaw, d); if (g.st.depthAt(p.x, p.z) > 0.7) break; } if (d <= 5) { g.ui.toast('前面是岸', 'bad'); this.phase = 'aim'; this.hold = true; return; }
     this.dist = d; const p = this.hookPos(this.yaw, d); this.hook.set(p.x, 0, p.z); this.depth = Math.min(this.depth, Math.max(0.6, this.floor - 0.3)); this.caster.start({ x: p.x, z: p.z, depth: this.depth, power: this.power }); this.phase = 'fly'; this.t = 0; g.audio.play('cast.whoosh', { v: 0.6 + 0.4 * this.power }); g.audio.play('cast.fly', { delay: 0.1 }); g.st.boat.setLure('float');
   }
+  /** 巨物现名时冻住搏鱼的余下秒数 */ awe = 0;
   private splash() { const g = this.g; this.phase = 'wait'; this.t = 0; g.audio.play('cast.plop'); this.bite(false); if (g.progress.quests().some((q) => q.def.id === 'm9_6' && q.state === 'active')) { g.story.sub('ending_three', { sec: 3 }); this.wait += 9; } }
   private bite(retry: boolean) {
     const g = this.g; this.q = this.query(); const forced = g.nextFish?.(this.q) ?? null; if (forced) { this.pending = forced.fish; this.wait = forced.wait; return; }
@@ -102,7 +105,8 @@ export class Angling {
   private fightFrame(f: FrameInfo, rdt: number, live: boolean) {
     const g = this.g, st = g.st, sim = this.sim!, v = this.view!; let ev: FightEvent[] = [];
     if (g.input.pressed('KeyV')) g.act('eye');
-    if (live && this.phase === 'fight') {
+    if (this.awe > 0) this.awe -= rdt; // 巨物现名：名字没退场之前不出招
+    if (live && this.phase === 'fight' && this.awe <= 0) {
       this.acc = Math.min(this.acc + rdt, 0.1); const inp = g.input.fight(sim.state); if (this.cut) { inp.cut = true; } if (g.autoplay) Object.assign(inp, g.autoplay(sim, inp)); let n = 0;
       while (this.acc >= STEP_) { copyView(this.prev, sim.state); sim.step(n++ ? { ...inp, strike: false, skill: 0 } : inp); this.acc -= STEP_; if (sim.state.phase === 'done') break; } if (n) { g.input.ate(); this.cut = false; }
       ev = sim.drain();

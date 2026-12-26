@@ -26,7 +26,7 @@ import type { Game } from './game';
 interface Find { key: string; id: string; name: string; x: number; z: number; view: FindView; quest: string }
 interface Mark { x: number; z: number; kind: string; label?: string; main?: boolean }
 export class Sailing {
-  private lives = new Map<number, LifeView>(); private deps = { createFish, species: (id: string) => SPECIES_MAP.get(id)! }; private finds = new Map<string, Find>(); private zone: FishZone | null = null; private slow = 0; private marks: Mark[] = []; private pacer = createSeaPacer(1); private watchT = 0; private near: HarborView | null = null; private hint: { t: string; until: number } | null = null; private T = 0; private rev = -1; private turn = false; private lastBottle = false; private arriving: string | null = null; private lift = 0; watching: { text: string; k: number } | null = null; goal: { x: number; z: number; name: string } | null = null;
+  private lives = new Map<number, LifeView>(); private deps = { createFish, species: (id: string) => SPECIES_MAP.get(id)! }; private finds = new Map<string, Find>(); private zone: FishZone | null = null; private slow = 0; private marks: Mark[] = []; private pacer = createSeaPacer(1); private watchT = 0; private near: HarborView | null = null; private hint: { t: string; until: number } | null = null; private T = 0; private rev = -1; private askRev = -1; private turn = false; private lastBottle = false; private arriving: string | null = null; private lift = 0; watching: { text: string; k: number } | null = null; goal: { x: number; z: number; name: string } | null = null;
   constructor(private g: Game) {}
   reset() { for (const v of this.lives.values()) v.dispose(); this.lives.clear(); for (const f of this.finds.values()) f.view.dispose(); this.finds.clear(); this.zone = null; this.near = null; this.rev = -1; this.pacer = createSeaPacer(this.g.progress.s.seed + this.g.progress.s.day); this.goal = null; }
   say(t: string, sec = 5) { this.hint = { t, until: this.T + sec }; }
@@ -64,6 +64,7 @@ export class Sailing {
   private scan() {
     const g = this.g, st = g.st, s = g.sail.s, z = zoneAt(st.region, s.x, s.z, g.env.s);
     if (z?.id !== this.zone?.id) { this.zone = z; g.apply(g.progress.arrive({ kind: 'zone', id: z?.id ?? '', env: g.env.s })); if (z) { this.rival(z); } }
+    else if (z && this.askRev !== g.progress.rev) { this.askRev = g.progress.rev; if (g.progress.quests().some((q) => { const t = q.state === 'active' ? q.def.steps[q.step]?.goal : null; return t?.g === 'go' && t.zone === z.id && t.region === st.region.id; })) g.apply(g.progress.arrive({ kind: 'zone', id: z.id, env: g.env.s })); } // 人已经在这儿才接到「去这儿」，也算到了
     let best = 1e9; this.near = null; for (const h of st.land.harbors) { const d = hypot2(h.berth.x - s.x, h.berth.z - s.z); if (d < best) { best = d; if (d < 30 + st.ship.len) this.near = h; } }
     const F = g.progress.s.flags, M: Mark[] = []; const tr = g.progress.tracked(); for (const q of g.progress.quests()) { if (q.state !== 'active' && q.state !== 'ready') continue; const main = q.def.id === tr?.def.id, p = this.where(q.def.id); if (p && (main || hypot2(p.x - s.x, p.z - s.z) < 900)) M.push({ ...p, kind: 'quest', label: q.def.name, main }); }
     for (const h of st.land.harbors) M.push({ x: h.berth.x, z: h.berth.z, kind: sameHarbor(h.id, 'home') ? 'home' : 'harbor', label: h.name });

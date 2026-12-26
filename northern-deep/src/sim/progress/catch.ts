@@ -6,7 +6,7 @@ import { clamp } from '../../core/math';
 import type { FightResult, FishInstance, Stats } from '../fight/api';
 import type { RodAt } from '../../data/quests/goals';
 import { build } from './deps';
-import { baseXp, chainMul, FIRST_XP, fishValue, fishXp, holdCost, knownMul, questReward, RANK_XP } from './economy';
+import { baseXp, bonusXp, chainMul, EATEN, FIRST_XP, fishValue, fishXp, holdCost, hopsOf, knownMul, questReward, RANK_XP } from './economy';
 import type { Save } from './api';
 import type { Core } from './core';
 import { giftSoul, onCatch as questCatch } from './quests';
@@ -22,7 +22,7 @@ export const isLanded = (r: FightResult) => r.outcome === 'landed' || (r.outcome
 const entry = (s: Save, id: SpeciesId) => (s.dex[id] ??= { seen: 0, n: 0, best: 0, big: 0, gold: 0, perfect: 0 });
 
 function learn(c: Core, f: FishInstance, q: number, share: number) {
-  const s = c.s, d = entry(s, f.sp), was = c.rank(f.sp), first = d.n === 0; let bonus = 0; const unit = baseXp(f.tier, f.pow);
+  const s = c.s, d = entry(s, f.sp), was = c.rank(f.sp), first = d.n === 0; let bonus = 0; const unit = bonusXp(f.tier, f.pow);
   d.seen++; d.n++; if (f.big) d.big++; if (f.gold) d.gold++; if (q >= 95) d.perfect++; if (first) { d.first = s.day; bonus += FIRST_XP; }
   if (f.len > d.best) { if (d.best > 0) c.emit({ k: 'record', sp: f.sp, len: f.len }); d.best = f.len; }
   const now = c.rank(f.sp); if (now > was) for (let r = was + 1; r <= now; r++) bonus += RANK_XP[r]!;
@@ -52,10 +52,10 @@ function rival(c: Core, f: FishInstance, region: RegionId) {
 }
 function names(c: Core, r: FightResult, at: CatchAt) {
   const f = r.links.map((l) => l.inst), e: ChainEnv = { f, sp: f.map((x) => c.sp(x.sp)), n: f.length, region: at.region, env: at.env, r }; let old: string | null = null;
-  for (const d of CHAINS) {
-    if (!d.test(e)) continue; if (c.s.chains.includes(d.id)) { old = d.name; continue; }
-    c.s.chains.push(d.id); c.emit({ k: 'chain', name: d.name, first: true }); const p = questReward(c.s.lv, d.min); c.coin(p.coin); c.xp(p.xp); if (d.pearl) c.pearl(d.pearl);
-  }
+  // 一竿应验好几个名字时，头一个给足，其余越排越薄：否则开局撞上一条七环，报酬能顶两小时
+  CHAINS.filter((d) => d.test(e) && (!c.s.chains.includes(d.id) || ((old = d.name), false))).sort((a, b) => b.min - a.min).forEach((d, i) => {
+    c.s.chains.push(d.id); c.emit({ k: 'chain', name: d.name, first: true }); const p = questReward(c.s.lv, (d.min * 0.5) / (1 + i * 1.5)); c.coin(p.coin); c.xp(p.xp); if (d.pearl) c.pearl(d.pearl);
+  });
   if (old && !c.ev.some((x) => x.k === 'chain')) c.emit({ k: 'chain', name: old, first: false });
 }
 /** 用掉一枚饵；用完就从所有方案里摘下来 */
@@ -71,11 +71,11 @@ export function addCatch(c: Core, r: FightResult, at: CatchAt, st: Stats, holdMa
   if (!links.length && (r.outcome === 'left' || r.outcome === 'spooked')) { if (who) entry(s, who.sp).seen++; c.count(r.outcome); questCatch(c, who && r.outcome === 'left' ? { ...r, links: [{ inst: who, quality: 0 }] } : r, rod); return; }
   c.count('fights'); c.count('fightSec', Math.round(r.time)); c.count('perfects', r.perfects); c.count('strings', r.strings); c.count('earlies', r.earlies); c.count('breaks', r.breaks);
   const fam = c.fx('famMul'); for (const [k, v] of Object.entries(r.techs) as [Tech, { perfect: number; good: number; miss: number }][]) { if (v.perfect + v.good) s.fam[k] = (s.fam[k] ?? 0) + (v.perfect + v.good) * fam; if (!s.taught.includes(k)) s.taught.push(k); }
-  let xp = 0; const hops = Math.max(0, links.length - 1), mul = chainMul(hops, st.chain);
+  let xp = 0; const hops = Math.max(0, links.length - 1), mul = chainMul(hopsOf(links.map((l) => l.inst.sp)), st.chain);
   if (landed) {
     const top = last!.inst; if (top.tier >= 9) c.flag('giant_' + top.sp);
-    for (const l of links) { xp += learn(c, l.inst, l.quality, mul); drops(c, l.inst, st, at.region); if (l.inst.mood) c.count('mood:' + l.inst.mood); const i = s.rivals.findIndex((x) => x.uid === l.inst.uid); if (i >= 0) { s.rivals.splice(i, 1); c.count('rivalWon'); } }
-    if (r.outcome === 'landed') stow(c, links.filter((l) => l.inst.tier < 9).map((l) => ({ ...l.inst, q: Math.round(l.quality), ...(hops ? { cm: mul } : {}) })), holdMax);
+    for (const l of links) { xp += learn(c, l.inst, l.quality, l === last ? mul : mul * EATEN); drops(c, l.inst, st, at.region); if (l.inst.mood) c.count('mood:' + l.inst.mood); const i = s.rivals.findIndex((x) => x.uid === l.inst.uid); if (i >= 0) { s.rivals.splice(i, 1); c.count('rivalWon'); } }
+    if (r.outcome === 'landed') stow(c, links.filter((l) => l.inst.tier < 9).map((l) => ({ ...l.inst, q: Math.round(l.quality), ...(hops ? (l === last ? { cm: mul } : { cm: mul * EATEN, eaten: true as const }) : {}) })), holdMax);
     record(s, 'chain', links.length); record(s, 'combo', r.maxCombo); record(s, 'mass', top.mass); record(s, `fast:${top.tier}`, Math.round(r.time * 10) / 10, true); if (!r.misses && top.tier > (s.records.nohurt ?? 0)) s.records.nohurt = top.tier;
     if (hops) names(c, r, at); if (s.checkpoint?.sp === top.sp) delete s.checkpoint;
     if (s.flags['sea:tianhai'] && at.region === 'qingluo' && links.some((l) => l.inst.sp === 'shading')) c.count('homeagain');

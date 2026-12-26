@@ -58,7 +58,7 @@ export class Story {
   // ───── 搏鱼里的节点 ─────
   fightStart(sp: SpeciesId) { this.phase = 0; if (isLord(sp) || isGiant(sp)) this.meet(sp); }
   /** 海主、天物露面 */
-  meet(sp: SpeciesId) { const k = isGiant(sp) ? 'giant' : 'lord'; this.g.audio.scene(sp === 'kun' ? 'kun' : sp === 'peng' ? 'peng' : k); if (k === 'lord') { if (this.first('first_lord_sign')) { const l = say('first_lord_sign'); if (l.length) this.g.subtitle(this.live(l)); } this.talk('lord_intro_' + sp, { fight: true, after: () => this.banner('lord_' + sp) }) || this.banner('lord_' + sp); } else this.talk('giant_intro_' + sp, { fight: true, after: () => this.banner('giant_' + sp) }) || this.banner('giant_' + sp); }
+  meet(sp: SpeciesId) { const name = (id: string) => { if (this.banner(id)) this.g.angling.awe = 2.9; }; const k = isGiant(sp) ? 'giant' : 'lord'; this.g.audio.scene(sp === 'kun' ? 'kun' : sp === 'peng' ? 'peng' : k); if (k === 'lord') { if (this.first('first_lord_sign')) { const l = say('first_lord_sign'); if (l.length) this.g.subtitle(this.live(l)); } this.talk('lord_intro_' + sp, { fight: true, after: () => name('lord_' + sp) }) || name('lord_' + sp); } else this.talk('giant_intro_' + sp, { fight: true, after: () => name('giant_' + sp) }) || name('giant_' + sp); }
   fight(e: FightEvent, s: FightState) {
     const sp = s.fish.sp.id;
     switch (e.k) {

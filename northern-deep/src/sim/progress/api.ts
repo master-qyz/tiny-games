@@ -16,7 +16,7 @@ export interface Save {
   gear: Record<string, { plus: number; forge?: number }>; baits: Record<string, number>; mats: Partial<Record<MatId, number>>;
   ships: ShipId[]; ship: ShipId; shipMods: Record<string, number>; paint?: string;
   presets: Preset[]; preset: number;
-  dex: Record<SpeciesId, DexEntry>; hold: (FishInstance & { q: number; /** 连钓倍率 */ cm?: number })[]; pond: (FishInstance & { lv: number; xp: number })[];
+  dex: Record<SpeciesId, DexEntry>; hold: (FishInstance & { q: number; /** 连钓倍率 */ cm?: number; /** 追加：链上被吃过的那条，只值一成（cm 已折好） */ eaten?: true })[]; pond: (FishInstance & { lv: number; xp: number })[];
   home: Record<string, number>; homeAt: number;
   quests: QuestState[]; done: string[]; flags: Record<string, number>; board: Contract[]; boardDay: number;
   rivals: (FishInstance & { region?: RegionId })[]; // 老相识，最多 8 条

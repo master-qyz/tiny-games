@@ -33,6 +33,8 @@ export interface OceanApi {
   foam(x: number, z: number, r: number, amt: number): void;
   /** 冰封：以该点为心把海面冻住（霜天派、霜门），amt 0..1 */
   ice(x: number, z: number, r: number, amt: number): void;
+  /** 云海里被船压出的浅窝；不填则自动找场景里名为 boat 的物体 */
+  hull?: { x: number; z: number; r: number };
   setVisible(v: boolean): void; dispose(): void;
 }
 // ───── 天 src/render/sky/index.ts : createSky(engine) ─────

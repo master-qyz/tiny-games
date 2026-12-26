@@ -3,7 +3,6 @@
 import { REGION_ORDER } from '../../core/types';
 import type { MatId, RegionId, Species, Tier } from '../../core/types';
 import { clamp } from '../../core/math';
-import { TTK } from '../fight/api';
 import type { FishInstance, Mood } from '../fight/api';
 import type { GearDef } from '../build/api';
 import type { Cost } from './api';
@@ -19,18 +18,25 @@ const LVS = [1, 8, 15, 23, 31, 39, 47, 54, 60];
 export const powOfLv = curve(LVS, [1.2, 2.9, 4.2, 5.2, 6.2, 7.2, 8.2, 9.2, 10]);
 /** 该等级通常钓的体型级（越往后越少见小鱼，但 7 级以上仍是少数） */
 export const tierOfLv = curve(LVS, [1, 2.8, 3.7, 4.4, 4.9, 5.3, 5.6, 5.8, 6]);
-const ttk = (t: number) => { const f = Math.floor(clamp(t, 1, 10)); return TTK[f]! + ((TTK[f + 1] ?? TTK[f]!) - TTK[f]!) * (t - f); };
-/** 体型级折算的工作量：大鱼费时，但单位时间略亏，留给链与任务去补 */
-export const tierWeight = (tier: number) => Math.pow(ttk(tier) / 10, 0.86);
+/**
+ * 体型级折算的工作量。一到五级照溜鱼秒数走，六级往上越来越平：装备跟上之后，八级鱼实测一分多钟就上来，照秒数给钱等于每小时白送三倍。
+ * 大鱼的好处留给连钓末环、遗物、精魄与图鉴
+ */
+const WEIGHT = [1, 1, 1.66, 2.57, 3.65, 4.9, 6.3, 7.9, 9.8, 13, 18];
+export const tierWeight = (tier: number) => { const t = clamp(tier, 1, 10), f = Math.floor(t); return WEIGHT[f]! + ((WEIGHT[f + 1] ?? WEIGHT[f]!) - WEIGHT[f]!) * (t - f); };
 
 // ───────────── 售价 ─────────────
 export const COIN_POW = 1.6;
-export const baseValue = (tier: number, pow: number) => 9 * tierWeight(tier) * Math.pow(COIN_POW, pow - 1);
+export const baseValue = (tier: number, pow: number) => 6 * tierWeight(tier) * Math.pow(COIN_POW, pow - 1);
 export const MOOD_VALUE: Record<Mood, number> = { lie: 1.3, ao: 1.2, chen: 1.15, jing: 1.1, juan: 0.75 };
 /** 品相 → 星级 0..5 */
 export const stars = (q: number) => (q >= 95 ? 5 : q >= 80 ? 4 : q >= 60 ? 3 : q >= 40 ? 2 : q >= 20 ? 1 : 0);
 /** 连钓倍率：hops 为换环次数（两条鱼的链 = 1），bonus 为 stats.chain */
-export const chainMul = (hops: number, bonus = 0) => 1 + (0.35 + bonus) * hops + 0.05 * hops * hops;
+export const chainMul = (hops: number, bonus = 0) => 1 + (0.35 + bonus) * hops + 0.02 * hops * hops;
+/** 一条链实际算几环：换了新面孔算足，同一种鱼反复来只算三成，免得守着一窝鲈鱼刷七环 */
+export const hopsOf = (sps: string[]) => sps.reduce((a, s, i) => a + (i ? (sps.indexOf(s) === i ? 1 : 0.3) : 0), 0);
+/** 链上被吃过的那几条只算一成，倍率全归最后一口。实测（tools/economy.ts rate）整条链都乘满时，七环每小时挣单钓的六七倍，没人肯再单抛一竿；照一成算是一倍半上下，断一次就回到解放前 */
+export const EATEN = 0.1;
 /** 个体售价，未含行情、鱼市与 stats.coin */
 export function fishValue(sp: Species, f: FishInstance & { q: number; cm?: number }): number {
   const size = clamp((f.len - sp.len[0]) / Math.max(1e-6, sp.len[1] - sp.len[0]), 0, 1.5);
@@ -45,18 +51,22 @@ export const baseXp = (tier: number, pow: number) => 6 * tierWeight(tier) * Math
 /** 装备远超此鱼时经验递减，不鼓励回头刷沙丁 */
 export const staleMul = (lv: number, pow: number) => clamp(1 - 0.22 * (powOfLv(lv) - pow - 1.6), 0.2, 1);
 export const FIRST_XP = 3;
+/** 首见与升阶的份额按不超过五级的体型算：海主一次就跳到得魄，照原样给，赢一场顶三级 */
+export const bonusXp = (tier: number, pow: number) => baseXp(Math.min(tier, 5), pow);
 /** 精通升到第 r 阶时额外得几份该鱼经验 */
 export const RANK_XP = [0, 0, 1.5, 3, 5, 9];
 /** 同一种鱼越钓越没长进：精通满了之后经验递减，免得守着一处刷 */
 export const knownMul = (n: number, tier: number) => (tier >= 7 ? clamp(1.2 - 0.05 * n, 0.4, 1) : n < 15 ? 1 : n < 30 ? 0.6 : 0.3);
 export const fishXp = (f: FishInstance, q: number, lv: number) => baseXp(f.tier, f.pow) * (0.85 + 0.3 * clamp(q / 100)) * (f.big ? 1.5 : 1) * (f.gold ? 2 : 1) * staleMul(lv, f.pow);
-/** 一尾之外的平均开销（找鱼、抛竿、等口、起鱼） */
-const CYCLE = 62;
-/** 标尺：该等级的玩家每小时上钩并起获的条数、挣的钱、得的经验（只算钓鱼） */
-export const perHour = (lv: number) => {
-  const t = tierOfLv(lv), p = powOfLv(lv), n = (3600 * 0.62) / (ttk(t) * 1.15 + 34 + (CYCLE - 34) * clamp((t - 1) / 2));
-  return { n, coin: n * baseValue(t, p) * 1.15, xp: n * baseXp(t, p) };
-};
+/**
+ * 标尺：该等级的玩家每小时钓鱼（含赶路、等口、展示，占六成有效时间）起获的条数、挣的钱、得的经验。
+ * 不是公式推的，是 tools/economy.ts rods + rate 用中等机器人打出来的，单钓为主、偶尔接一两环；战斗或鱼种大改后重测再改这三行。
+ */
+const HL = [1, 2, 5, 8, 12, 16, 20, 25, 30, 35, 40, 45, 50, 55, 60];
+const HN = curve(HL, [34, 34, 32, 30, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18]);
+const HC = curve(HL, [600, 800, 1800, 2800, 3400, 5200, 6100, 7500, 10000, 13500, 18000, 24000, 33000, 45000, 60000].map(Math.log));
+const HX = curve(HL, [300, 380, 800, 1000, 1180, 1600, 1850, 2080, 2500, 2850, 3350, 4000, 4800, 5800, 7000].map(Math.log));
+export const perHour = (lv: number) => ({ n: HN(lv), coin: Math.exp(HC(lv)), xp: Math.exp(HX(lv)) });
 /** 每升一级预期的小时数：8 分钟到 3 级，约 2 小时到 8 级，60 级约 32 小时 */
 export const lvHours = (lv: number) => [0, 0.055, 0.08, 0.24, 0.33, 0.38, 0.42, 0.46][lv] ?? curve([8, 15, 23, 31, 39, 47, 54, 59], [0.48, 0.52, 0.54, 0.56, 0.6, 0.66, 0.72, 0.8])(lv);
 /** 钓鱼之外的经验（任务、委托、首见、升阶）约占四成半 */

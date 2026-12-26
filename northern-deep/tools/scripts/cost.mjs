@@ -1,0 +1,7 @@
+// 各海域、各画质的绘制开销：--q=mid --r=qingluo,...
+export default async ({ enter, ev, step, log, until, opt, shot }) => {
+  const rs = (opt.r ?? 'qingluo,qianyu,chijiao,chenzhou,leize,liuli,shuangmen,beiming,tianhai').split(','), flags = ['ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7', 'ch8', 'home_north']; await enter({ r: 'qingluo', t: 10, lv: 40, coin: 1e5, flags, patch: { unlocked: rs, ship: 'fuchuan', ships: ['sanban', 'fuchuan'] } }); await ev((q) => __game.st.engine.setQuality(q), opt.q ?? 'mid');
+  for (const r of rs) { if (await ev(() => __game.st.region.id) !== r) { await ev((r) => { if (r === 'tianhai') __game.progress.s.flags.ch9 = 1; void __game.travel(r); }, r); await until(() => !__game.busy && __game.mode === 'sail', 400); }
+    await ev(() => { __game.story.clear(); __game.ui.close(); }); await step(1); const M = (tag) => ev((tag) => { const E = __game.st.engine, R = E.renderer, I = R.info; I.autoReset = false; I.reset(); __game.step(1 / 60); const o = { calls: I.render.calls, tri: Math.round(I.render.triangles / 1000) + 'k', tex: I.memory.textures, geo: I.memory.geometries }; I.autoReset = true; return tag + ' ' + JSON.stringify(o); }, tag);
+    const a = await M('海上'); await ev(() => { const h = __game.st.land.harbors[0]; if (h) __game.enterHarbor(h.id, true); }); await step(0.6); await ev(() => __game.story.clear()); const b = await M('港口'); log(r, a, b); if (opt.shots) await shot(r); await ev(() => __game.leaveHarbor()); await until(() => !__game.busy && __game.mode === 'sail', 60); }
+};

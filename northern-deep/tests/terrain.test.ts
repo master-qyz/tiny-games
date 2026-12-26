@@ -6,12 +6,14 @@ import type { RegionDef, RegionId } from '../src/core/types';
 import { buildField, shown, type LandField } from '../src/world/terrain';
 
 const cache = new Map<string, LandField>(), ms = new Map<string, number>(), reg = (id: RegionId) => REGION_LIST.find((r) => r.id === id)!;
-const field = (r: RegionDef, flags: Record<string, number> = {}) => { const k = r.id + JSON.stringify(flags); let f = cache.get(k); if (!f) { const t = performance.now(); cache.set(k, (f = buildField(r, flags))); ms.set(k, performance.now() - t); } return f; };
+const field = (r: RegionDef, flags: Record<string, number> = {}) => { const k = r.id + JSON.stringify(flags); let f = cache.get(k); if (!f) { const t = cpu(); cache.set(k, (f = buildField(r, flags))); ms.set(k, cpu() - t); } return f; };
 const sum = (a: Float32Array) => { let h = 2166136261; const u = new Uint32Array(a.buffer, a.byteOffset, a.length); for (let i = 0; i < u.length; i += 7) h = Math.imul(h ^ u[i]!, 16777619); return h >>> 0; };
 /** 圆内按向日葵分布取样 */
 const disc = (x: number, z: number, r: number, n: number, f: (x: number, z: number) => number) => Array.from({ length: n }, (_, i) => { const a = i * 2.39996, q = r * Math.sqrt((i + 0.5) / n); return f(x + Math.cos(a) * q, z + Math.sin(a) * q); });
 const median = (a: number[]) => [...a].sort((p, q) => p - q)[a.length >> 1]!;
 
+/** 本进程实际用掉的 CPU 毫秒：机器忙时墙钟会虚高，量不出代码快慢 */
+const cpu = () => process.cpuUsage().user / 1000;
 describe('地形', () => {
   it('同一海域两次生成逐位相同', () => { const r = reg('beiming'), a = buildField(r), b = buildField(r); expect(sum(a.h)).toBe(sum(b.h)); expect(sum(a.sdf)).toBe(sum(b.sdf)); a.tiles.forEach((t, i) => expect(sum(t.t)).toBe(sum(b.tiles[i]!.t))); const q = reg('tianhai'); expect(sum(buildField(q).h)).toBe(sum(field(q).h)); });
   for (const r of REGION_LIST) describe(r.name, () => {
