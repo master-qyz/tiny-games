@@ -1,0 +1,16 @@
+{
+  "name": "金库快搬",
+  "short_name": "金库快搬",
+  "description": "在安保赶到前搬空银行金库，再开车甩开警察。",
+  "lang": "zh-CN",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#14504f",
+  "theme_color": "#14504f",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

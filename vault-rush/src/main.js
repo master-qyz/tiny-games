@@ -5,6 +5,7 @@ import { UI } from './core/ui.js';
 import { State } from './game/state.js';
 import { fontCssIn } from './core/fonts.js';
 import { createScreen } from './core/screen.js';
+import { takeCarried } from './core/carry.js';
 import { syncFull, toggleFull } from './ui/fullscreen.js';
 
 const Q = new URLSearchParams(location.search);
@@ -33,6 +34,7 @@ class Game {
     if (!Q.has('fresh')) {
       const loaded = this.state.load(), kept = (await hotData(hot))?.save, alt = kept && new State(null);
       if (alt?.load(kept) && (!loaded || alt.d.last > this.state.d.last)) this.state.load(kept); // 两份都有时取较新的
+      const code = takeCarried(); if (code && !loaded && !kept) this.carried = this.state.importCode(code); // 第一次从主屏幕图标打开
     }
     try { hot?.snapshot?.(() => { this.state.d.last = Date.now(); return { save: JSON.stringify(this.state.d) }; }); this.state.hot = !!hot?.snapshot; } catch { /* 宿主不支持 */ }
     const set = this.state.d.settings;
@@ -48,7 +50,7 @@ class Game {
     } catch (e) { console.warn('audio 不可用', e); this.audio = new Proxy({}, { get: () => () => {} }); }
     const unlock = () => this.audio.unlock();
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, unlock, { passive: true });
-    this.screen = createScreen({ stage: root, onchange: (s) => syncFull(s.on), onleave: () => this.pause(true) }); // 按 Esc 或下滑手势退出全屏：顺便暂停
+    this.screen = createScreen({ stage: root, onchange: (s) => syncFull(s.on), onleave: () => this.pause(true) }); // 按 Esc 或被系统退出全屏：顺便暂停
     addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('textarea,input:not([type=range])')) { e.preventDefault(); toggleFull(this.ctx); } });
     this.ctx = { game: this, screen: this.screen, engine: this.engine, input: this.input, ui: this.ui, audio: this.audio, state: this.state, debug };
     this.scenes = {};

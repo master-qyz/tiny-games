@@ -34,6 +34,7 @@ input.setLayout('heist'|'escape'|null, {action,throw,tool}) / input.setLabel(nam
   有弹窗、暂停、转场时按键不进游戏（input.blocked）；恢复时自动接回仍按着的方向键和手指
 ui.hud(场景 HUD 挂这里) ui.toast ui.float ui.floatAt ui.banner ui.modal ui.screen
 screen（core/screen.js，可独立拷走）：防页面放大 + 全屏。screen.toggle() / .can / .on / .app；量尺寸一律用 boxOf(el)、pointOf(e)，不要直接用 getBoundingClientRect / clientX（页面被放大时 #game 带反向变换）
+iPhone / iPad 上 screen.can 恒为 false：系统在浏览器全屏上挂了拦不住的“下滑退出”手势。全屏按钮改为教玩家“添加到主屏幕”；core/carry.js 把存档挂在网址 # 后面带进主屏幕应用（两边存储不通），配套清单 public/home.webmanifest 故意不写 start_url
 往现有元素里换内容用 fill(el, ...kids)，不要把数组或 null 交给原生 replaceChildren（会印成乱码）
 audio.setBusy(行动中？) 素材在 audio/worker.js 后台合成；Worker 不可用时退回主线程，行动中让路
 state.canPersist 能不能真的写入本地存档（沙箱 iframe 里常常不能，界面要如实说明）

@@ -86,6 +86,7 @@ const I = {
   lock: '<path class="s" d="M10 14V10a6 6 0 0 1 12 0v4" stroke-width="3.500"/><rect x="6" y="14" width="20" height="15" rx="3"/><path class="b" d="M16 18a2 2 0 0 1 1 3.700V25h-2v-3.300a2 2 0 0 1 1-3.700z"/>',
   gear: '<path d="M13.500 2h5l.8 4 2.600 1.100L25.300 5l3.500 3.500-2.200 3.400 1.100 2.600 4 .8v5l-4 .8-1.100 2.600 2.200 3.400-3.500 3.500-3.400-2.200-2.600 1.100-.8 4h-5l-.8-4-2.600-1.100-3.400 2.200-3.500-3.500 2.200-3.400-1.100-2.600-4-.8v-5l4-.8 1.100-2.600L3.200 8.500 6.700 5l3.400 2.100L12.700 6z" transform="translate(0 -1.300)"/><circle class="b" cx="16" cy="16" r="5"/>',
   full: '<path class="s" d="M4.500 12V4.500H12M20 4.500h7.500V12M27.500 20v7.500H20M12 27.500H4.500V20" stroke-width="4.200"/>',
+  share: '<path class="s" d="M11 13H7v15.500h18V13h-4M16 20.500V4M10.500 9.500 16 4l5.500 5.500" stroke-width="2.800"/>',
   unfull: '<path class="s" d="M12 4.500V12H4.500M27.500 12H20V4.500M20 27.500V20h7.500M4.500 20H12v7.500" stroke-width="4.200"/>',
   close: '<path class="s" d="m7 7 18 18M25 7 7 25" stroke-width="5"/>',
   plus: '<path class="s" d="M16 6v20M6 16h20" stroke-width="5"/>',

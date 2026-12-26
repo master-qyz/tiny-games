@@ -3,7 +3,7 @@
 //   const screen = createScreen({ stage, onchange, onleave })
 //   stage     游戏的最外层元素，要求 position: fixed; inset: 0
 //   onchange  全屏状态变了（刷新按钮图标）
-//   onleave   不是点我们的按钮、而是被 Esc / 下滑手势 / 系统退出了全屏（可用来自动暂停）
+//   onleave   不是点我们的按钮、而是被 Esc / 系统退出了全屏（可用来自动暂停）
 //
 // 为什么会“突然放大而且回不去”：iPad / iPhone 上的浏览器（Chrome 也是 WebKit 内核）不理会 viewport 里的
 // user-scalable=no。两个拇指同时按在屏幕上就是一次捏合，快速连点就是一次双击放大，点进小字号输入框也会放大；
@@ -83,16 +83,20 @@ export function createScreen({ stage, onchange = () => {}, onleave = () => {} })
   const req = root.requestFullscreen || root.webkitRequestFullscreen, quit = doc.exitFullscreen || doc.webkitExitFullscreen;
   const cur = () => !!(doc.fullscreenElement || doc.webkitFullscreenElement);
   const app = () => !!navigator.standalone || ['fullscreen', 'standalone'].some((m) => matchMedia(`(display-mode: ${m})`).matches); // 从主屏幕图标打开的，本来就没有浏览器边框
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let ours = false;
   const s = {
-    /** 浏览器让不让网页全屏 */
-    can: !!(req && (doc.fullscreenEnabled || doc.webkitFullscreenEnabled)),
+    /**
+     * 能不能用浏览器的全屏。iPad 明明支持也不用：系统在全屏上挂了“单指下滑就退出”的手势，跑在网页之外，
+     * preventDefault 和 touch-action 都拦不住，拉摇杆、往下拖一定会误退。那边改走“添加到主屏幕”。
+     */
+    can: !ios && !!(req && (doc.fullscreenEnabled || doc.webkitFullscreenEnabled)),
     get on() { return cur(); },
     /** 已经是主屏幕应用，不需要全屏按钮 */
     get app() { return app() && !cur(); },
     /** 被嵌在别的网页里（全屏权限由外层决定） */
     embedded: globalThis.top !== globalThis,
-    ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+    ios, ipad: ios && !/iPhone|iPod/.test(navigator.userAgent),
     /** 必须在点击 / 按键回调里调用。返回是否成功 */
     async toggle() {
       if (!s.can) return false;

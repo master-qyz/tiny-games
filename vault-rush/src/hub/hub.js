@@ -76,9 +76,10 @@ export class HubScene {
     game.offline = null;
     if (o.cash >= state.d.cash * 0.01 && !ui.stack.length) this.showOffline(o); else ui.toast(`门店进账 +${money(o.cash)}`, 'good');
   }
-  /** 浏览器存不了档：干完第一单提醒一次 */
+  /** 存档提醒，各一次：从主屏幕图标第一次打开（进度带没带过来）；浏览器存不了档 */
   saveHint() {
-    const { state, ui } = this.ctx, d = state.d;
+    const { state, ui, screen, game } = this.ctx, d = state.d;
+    if (screen.ios && screen.app && !d.seen.homeHint) { d.seen.homeHint = 1; if (game.carried) ui.toast('已带入浏览器里的进度', 'good', 5000); else if (!d.stat.runs) ui.toast('在浏览器里玩过？去「设置 → 备份 / 导入」粘贴存档码就能接着玩', 'gold', 7000); }
     if (state.canPersist || d.seen.saveHint || !d.stat.runs) return;
     d.seen.saveHint = 1; ui.toast('这个页面存不了档，关掉前去「设置」复制存档码', 'gold', 6500);
   }

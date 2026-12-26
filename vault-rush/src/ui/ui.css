@@ -26,7 +26,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 
 .seg { min-height: 44px; font-weight: 700; } .seg.on { background: var(--ink); color: var(--paper); } .seg:focus-visible { outline-offset: -4px; }
 
 .set-full { grid-column: 2 / -1; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 9px; border-radius: 10px; background: rgba(42, 29, 26, .12); font-weight: 700; } .set-full .ic { width: 20px; height: 20px; }
-.steps { margin: 0 0 12px; padding-left: 24px; display: grid; gap: 6px; font-weight: 700; } .link { user-select: text; -webkit-user-select: text; word-break: break-all; font-weight: 700; color: var(--red-d); }
+.steps { margin: 0 0 12px; padding-left: 24px; display: grid; gap: 8px; font-weight: 700; } .steps .ic { width: 24px; height: 24px; margin-left: 6px; vertical-align: -6px; color: var(--red-d); } .steps small { display: block; font-size: 14px; font-weight: 500; color: var(--ink-2); } .link { user-select: text; -webkit-user-select: text; word-break: break-all; font-weight: 700; color: var(--red-d); }
 
 /* 暂停 / 设置 */
 .modal.pause { width: min(760px, 100%); } .modal.settings { width: min(540px, 100%); }
