@@ -13,7 +13,7 @@ export const SURF_UNIFORMS = {
   uDisp: { value: null as THREE.Texture | null }, uDeriv: { value: null as THREE.Texture | null },
   uCasc: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, // cos/L sin/L N/L 权重
   uSwA: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, // 方向xz 波数 振幅
-  uSwB: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, // 相位 水平振幅 波长 -
+  uSwB: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, // 相位 水平振幅 波长 近岸收浪（只用第 0 项）
   uFeatA: { value: Array.from({ length: MAX_FEAT }, () => new THREE.Vector4()) }, // x z r h
   uFeatB: { value: Array.from({ length: MAX_FEAT }, () => new THREE.Vector4()) }, // 种类 a b 附加
   uFeatN: { value: 0 },
@@ -61,7 +61,7 @@ float featH(vec2 p) {
   return y;
 }
 float iceGpu(vec2 p) { vec2 u = (p - uFldB.xy) * uFldB.z + 0.5, k = abs(u - 0.5); return max(k.x, k.y) > 0.495 ? 0.0 : min(1.0, textureLod(uFld, u, 0.0).a); }
-float ampAt(vec2 p, vec2 s) { return smoothstep(0.3, 7.0, s.x) * featAtt(p); }
+float ampAt(vec2 p, vec2 s) { return smoothstep(0.3, 7.0, s.x) * (1.0 - uSwB[0].w * (1.0 - smoothstep(14.0, 110.0, s.y))) * featAtt(p); } // 第二项：岸边避风，大浪的海里港口也停得住船
 /** 涌浪：位移与坡度。sp 为网格间距，间距跟不上波长时淡出 */
 void swell(vec2 p, float sp, out vec3 d, out vec2 sl) {
   d = vec3(0.0); vec2 a = vec2(0.0); float j = 1.0;
@@ -105,7 +105,7 @@ export class CpuSurface {
   disp(x: number, z: number, out: { x: number; y: number; z: number }) {
     const u = this.u, sh = this.shore(x, z), f = this.fd; this.waves.sample(x, z, f); let X = f.x, Y = f.y, Z = f.z;
     for (let i = 0; i < 4; i++) { const A = u.uSwA.value[i]!, B = u.uSwB.value[i]!, ph = A.z * (A.x * x + A.y * z) - B.x, s = Math.sin(ph); X -= A.x * B.y * s; Y += A.w * Math.cos(ph); Z -= A.y * B.y * s; }
-    let a = smooth(0.3, 7, sh.d) * (1 - 0.88 * this.iceAt(x, z)), y = 0;
+    let a = smooth(0.3, 7, sh.d) * (1 - u.uSwB.value[0]!.w * (1 - smooth(14, 110, sh.s))) * (1 - 0.88 * this.iceAt(x, z)), y = 0;
     for (let i = 0, n = Math.min(MAX_FEAT, this.features.length); i < n; i++) {
       const A = u.uFeatA.value[i]!, B = u.uFeatB.value[i]!, dx = x - A.x, dz = z - A.y, l = Math.hypot(dx, dz), r = A.z, h = A.w;
       if (B.x === 5 || B.x === 2) { const g = Math.max(0, 1 - (l * l) / (r * r)); a *= 1 - (B.x === 5 ? h : 0.75) * g * g; }
@@ -130,7 +130,7 @@ export class CpuSurface {
   setSwell(look: SeaLook, dir: number) { [0, 0.42, -0.58, 1.05].forEach((o, i) => { this.dirs[i] = dir + o; }); const k = [1, 0.69, 0.47, 1.31]; k.forEach((m, i) => { const a = this.dirs[i]!, L = look.swell[1] * m * (1 - 0.36 * smooth(2.6, 5, look.swell[0])), K = TAU / L; // 大浪收短波长：同样的浪高，坡陡了才像墙
       this.u.uSwA.value[i]!.set(-Math.sin(a), -Math.cos(a), K, 0); this.u.uSwB.value[i]!.z = L; }); }
   updateSwell(look: SeaLook, t: number, scale: number) {
-    const w = [1, 0.62, 0.42, 0.6], sum = Math.sqrt(w.reduce((s, x) => s + x * x, 0)), sg = (look.swell[0] * scale) / 4 * Math.SQRT2; let ka = 0;
+    const w = [1, 0.62, 0.42, 0.6], sum = Math.sqrt(w.reduce((s, x) => s + x * x, 0)), sg = (look.swell[0] * scale) / 4 * Math.SQRT2; let ka = 0; this.u.uSwB.value[0]!.w = 0.62 * smooth(1.2, 4.5, look.swell[0] * scale);
     for (let i = 0; i < 4; i++) ka += this.u.uSwA.value[i]!.z * w[i]! / sum * sg;
     const q = Math.min(1.15, 0.8 / Math.max(ka, 1e-4)) * Math.min(1.15, 0.45 + look.choppy * 0.6);
     for (let i = 0; i < 4; i++) { const A = this.u.uSwA.value[i]!, B = this.u.uSwB.value[i]!; A.w = (w[i]! / sum) * sg; B.x = (Math.sqrt(G * A.z) * t) % TAU; B.y = A.w * q; }

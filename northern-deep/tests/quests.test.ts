@@ -99,8 +99,8 @@ function act(p: Progress, q: QuestDef, step: number, late = false) {
     if (s.at?.harbor && !late) { expect(sameHarbor(w!.harbor, s.at.harbor), `${q.id}:${step} ${g.npc} 在 ${w!.harbor}，提示写着 ${s.at.harbor}`).toBe(true); expect(w!.region === s.at.region || sameHarbor(w!.harbor, s.at.harbor)).toBe(true); }
     p.run({ c: 'talk', npc: g.npc }); return;
   }
-  const hours = 'hours' in g ? g.hours : undefined, h = hours ? (hours[0] + (hours[1] > hours[0] ? (hours[1] - hours[0]) / 2 : 0.1)) % 24 : 12; S.time = h; S.region = region;
-  const env = { time: h, weather: ('weather' in g && g.weather?.[0]) || ('clear' as const) }, at = rodAt(region, zone, { region, ...env });
+  const hours = 'hours' in g ? g.hours : undefined, h = hours ? (hours[0] + (hours[1] > hours[0] ? (hours[1] - hours[0]) / 2 : 0.1)) % 24 : 'slot' in g && g.slot ? { dawn: 5.5, day: 12, dusk: 17.6, night: 22 }[g.slot] : 12; S.time = h; S.region = region;
+  const env = { time: h, ...('slot' in g && g.slot ? { slot: g.slot } : {}), weather: ('weather' in g && g.weather?.[0]) || ('clear' as const) }, at = rodAt(region, zone, { region, ...env });
   const pool = SPECIES.filter((d) => d.regions.includes(region) && d.tier < 9);
   switch (g.g) {
     case 'catch': case 'free': {
@@ -124,8 +124,8 @@ function act(p: Progress, q: QuestDef, step: number, late = false) {
     case 'coin': S.coin = Math.max(S.coin, g.n); p.run({ c: 'flag', id: 'tmp', v: 1 }); break;
     case 'level': S.lv = Math.max(S.lv, g.n); p.run({ c: 'flag', id: 'tmp', v: 1 }); break;
     case 'dex': pool.slice(0, g.n).forEach((d) => p.addCatch(result([fish(d.id)]), at)); break;
-    case 'soul': case 'learn': case 'temper': case 'ship': {
-      if (g.g === 'learn') { S.lv = Math.max(S.lv, 5); for (const node of ['bengshan.a1', 'bengshan.a1', 'bengshan.p1', 'bengshan.p1'].slice(0, g.n)) p.run({ c: 'learn', node }); } else if (g.g === 'temper') S.gear.rod1 = { plus: g.lv }; else if (g.g === 'ship' && !(S.ships as string[]).includes(g.id)) S.ships.push(g.id as never);
+    case 'soul': case 'learn': case 'temper': case 'build': case 'ship': {
+      if (g.g === 'learn') { S.lv = Math.max(S.lv, 5); for (const node of ['bengshan.a1', 'bengshan.a1', 'bengshan.p1', 'bengshan.p1'].slice(0, g.n)) p.run({ c: 'learn', node }); } else if (g.g === 'temper') S.gear.rod1 = { plus: g.lv }; else if (g.g === 'build') S.home[g.id] = Math.max(S.home[g.id] ?? 0, g.lv); else if (g.g === 'ship' && !(S.ships as string[]).includes(g.id)) S.ships.push(g.id as never);
       p.run({ c: 'flag', id: 'tmp', v: 1 }); break;
     }
     default: throw new Error('走查没有覆盖目标 ' + g.g);

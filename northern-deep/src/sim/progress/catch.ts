@@ -54,7 +54,7 @@ function names(c: Core, r: FightResult, at: CatchAt) {
   const f = r.links.map((l) => l.inst), e: ChainEnv = { f, sp: f.map((x) => c.sp(x.sp)), n: f.length, region: at.region, env: at.env, r }; let old: string | null = null;
   // 一竿应验好几个名字时，头一个给足，其余越排越薄：否则开局撞上一条七环，报酬能顶两小时
   CHAINS.filter((d) => d.test(e) && (!c.s.chains.includes(d.id) || ((old = d.name), false))).sort((a, b) => b.min - a.min).forEach((d, i) => {
-    c.s.chains.push(d.id); c.emit({ k: 'chain', name: d.name, first: true }); const p = questReward(c.s.lv, (d.min * 0.5) / (1 + i * 1.5)); c.coin(p.coin); c.xp(p.xp); if (d.pearl) c.pearl(d.pearl);
+    c.s.chains.push(d.id); c.emit({ k: 'chain', name: d.name, first: true }); const p = questReward(c.s.lv, (d.min * 0.35) / (1 + i * 1.5)); c.coin(p.coin); c.xp(p.xp); if (d.pearl) c.pearl(d.pearl);
   });
   if (old && !c.ev.some((x) => x.k === 'chain')) c.emit({ k: 'chain', name: old, first: false });
 }

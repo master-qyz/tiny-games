@@ -19,7 +19,7 @@ export class Voyage {
   private async go(region: RegionId, at: { x: number; z: number }, time: number, weather: WeatherId) {
     const g = this.g; this.on = true; g.story.mute = true; g.harbor.leave();
     await g.enterWorld(region, undefined, region === 'beiming' ? { home_north: 1, ch9: 0 } : {}); // 鲲要从归岛灯塔上钓，哪怕归岛早已搬走
-    g.env.setTime(time); g.env.setWeather(weather, 1e4); g.st.sky.settle(); g.sail.place(at.x, at.z, 0);
+    g.env.setTime(time); g.env.setWeather(weather, 0); g.st.sky.settle(); g.sail.place(at.x, at.z, 0);
   }
   /** 回到出发的港口。quiet 时面板还开着，在它背后换景 */
   async home(quiet = false) {

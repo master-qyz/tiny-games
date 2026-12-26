@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { chainMul, createProgress, createSaveStore, newSave, packText, repair, unpackText, useBuild, xpNeed } from '../src/sim/progress';
 import type { Cmd, PEvent, Progress, Save } from '../src/sim/progress';
 import { compress, decompress } from '../src/sim/progress/codec';
-import { lvHours, questReward } from '../src/sim/progress/economy';
+import { EATEN, hopsOf, lvHours, questReward } from '../src/sim/progress/economy';
 import { Rng } from '../src/core/rng';
 import { at, BUILD, fish, mem, QUESTS3, result } from './progress.fixture';
 
@@ -61,8 +61,9 @@ describe('一竿的结算', () => {
     p.addCatch(result([fish('tunzhou')]), at()); expect(p.mastery('tunzhou')).toMatchObject({ rank: 2, n: 1, next: 2 });
   });
   it('第三尾沙丁必得第一枚魄', () => { const p = mk(undefined, []); let ev: PEvent[] = []; for (let i = 0; i < 3; i++) ev = p.addCatch(result([fish('shading')]), at()); expect(has(ev, 'soul', { sp: 'shading', rank: 1 })).toBe(true); expect(p.can({ c: 'slot', kind: 'soul', i: 0, id: 'shading' })).toBeNull(); });
-  it('连钓：每条入舱都带倍率，经验更多，首见链名有奖', () => {
-    const p = mk(undefined, []), a = fish('shading'), b = fish('guitoudao'); const ev = p.addCatch(result([a, b]), at()); expect(p.s.hold).toHaveLength(2); expect(p.s.hold[0]!.cm).toBeCloseTo(chainMul(1)); expect(chainMul(2)).toBeCloseTo(1.9);
+  it('连钓：倍率归末环，被吃过的只算一成，首见链名有奖', () => {
+    const p = mk(undefined, []), a = fish('shading'), b = fish('guitoudao'); const ev = p.addCatch(result([a, b]), at()); expect(p.s.hold).toHaveLength(2); expect(p.s.hold[1]!.cm).toBeCloseTo(chainMul(1)); expect(p.s.hold[0]!.cm).toBeCloseTo(chainMul(1) * EATEN); expect(p.s.hold[0]!.eaten).toBe(true); expect(p.s.hold[1]!.eaten).toBeUndefined(); expect(chainMul(2)).toBeCloseTo(1.78);
+    expect(hopsOf(['a', 'b', 'c'])).toBe(2); expect(hopsOf(['a', 'b', 'b', 'b'])).toBeCloseTo(1.6); // 同一种鱼反复来，不算新环
     expect(has(ev, 'chain', { name: '一来一往', first: true })).toBe(true); const ev2 = p.addCatch(result([fish('shading'), fish('guitoudao')]), at()); expect(has(ev2, 'chain', { first: false })).toBe(true); expect(has(ev2, 'chain', { first: true })).toBe(false);
     const solo = { ...p.s.hold[1]!, cm: undefined }; expect(p.sellValue(p.s.hold[1]!) / p.sellValue(solo)).toBeCloseTo(chainMul(1), 1);
   });

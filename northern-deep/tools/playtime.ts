@@ -218,7 +218,7 @@ function goHome(every = 50 * 60) { if (clock - lastHome < every) return; const [
 function port() {
   if (clock - lastPort < 20) return; lastPort = clock; if (sameHarbor(S.docked, 'home')) lastHome = clock; if (S.hold.length) { const keep = S.pond.length < 4 && S.lv >= 5; if (keep) souls(); run({ c: 'sell', uids: 'all' }, T.sell); }
   for (const b of [...S.board]) if (b.taken && !p.can({ c: 'turnin', id: b.id })) as('委托', () => run({ c: 'turnin', id: b.id }, T.buy + 3));
-  as('归岛', () => run({ c: 'collect' }, T.home)); relearn(); souls(); const goalShip = shipWanted(); saving = goalShip && !S.ships.includes(goalShip) ? (p.price(goalShip)?.coin ?? 0) : 0; if (goalShip) buyShip(goalShip); gearUp(saving && p.loadout().gear >= SHIPS[goalShip!].gearReq ? saving : perHour(S.lv).coin * 0.05);
+  as('归岛', () => run({ c: 'collect' }, T.home)); relearn(); souls(); const goalShip = shipWanted(); const gb = goalOf(); saving = goalShip && !S.ships.includes(goalShip) ? (p.price(goalShip)?.coin ?? 0) : gb?.g === 'build' ? (total(p.price('build:' + gb.id) as Cost | null, null) ?? p.price('build:' + gb.id)?.coin ?? 0) : 0; if (goalShip) buyShip(goalShip); gearUp(saving && (!goalShip || p.loadout().gear >= SHIPS[goalShip].gearReq) ? saving : perHour(S.lv).coin * 0.05);
   for (const id of ['wupeng', 'fuchuan', 'polang', 'louchuan'] as ShipId[]) if (!S.ships.includes(id) && S.coin > (p.price(id)?.coin ?? 1e12) * 1.6) buyShip(id);
   const forging = p.loadout().gear < 9.95; if (!saving) { for (let k = 0; k < 8; k++) { const b = HOME.map((h) => { const c = p.price('build:' + h.id) as Cost | null, w = p.can({ c: 'build', id: h.id }), t = total(c, w); return { id: h.id, c, t, v: (t ?? 1e12) * (h.id === 'qinfang' && forging ? 0.4 : h.id === 'yushi' || h.id === 'chatan' ? 0.7 : 1) }; }).filter((x) => x.t !== null && x.v < S.coin * 0.45).sort((a, b) => a.v - b.v)[0]; if (!b || !stock(b.c) || !run({ c: 'build', id: b.id }, T.build)) break; } gearUp(perHour(S.lv).coin * 0.05); for (const k of ['fan', 'tai', 'cang'] as const) { const id = `${S.ship}:${k}`; const c = p.price('mod:' + id) as Cost | null, t = total(c, p.can({ c: 'mod', id })); if (t !== null && t < S.coin * 0.2 && stock(c)) run({ c: 'mod', id }, T.buy); } }
   const w = wants(); wantLog.push({ h: clock / 3600, n: w.length, what: w, coin: S.coin });
@@ -247,7 +247,8 @@ function plan(h: Hunt) {
 /** 从想要的鱼倒推：哪些鱼能当饵、一环一环引到它。环越远折得越多。不必连钓的目标返回空表 */
 const ladders = new Map<string, Map<string, number>>();
 function ladder(h: Hunt): Map<string, number> {
-  const all = speciesIn(h.region), sf = p.seaFlags(), goal = all.filter((s) => h.want(s) > 0 && (s.chainOnly || s.tier >= 9 || h.chain)); const k = h.region + (h.chain && !h.chain.end ? '*' : '') + goal.map((s) => s.id).join(); let m = ladders.get(k); if (m) return m; m = new Map();
+  const all = speciesIn(h.region), sf = p.seaFlags(), plain = !h.chain && all.some((s) => h.want(s) > 0 && !s.chainOnly && s.tier < 9 && s.tier <= p.loadout().gear + 1.5), goal = plain ? [] : all.filter((s) => h.want(s) > 0 && (s.chainOnly || s.tier >= 9 || h.chain)); // 直接钓得到的就直接钓，没人为了三条硬菜去冒七环的险
+  const k = h.region + (plain ? '-' : '') + (h.chain && !h.chain.end ? '*' : '') + goal.map((s) => s.id).join(); let m = ladders.get(k); if (m) return m; m = new Map();
   if (h.chain && !h.chain.end) { for (const s of all) if (s.tier < 9 && eaters(s, h.region, sf).length) m.set(s.id, 1); ladders.set(k, m); return m; }
   let cur = new Map(goal.map((s) => [s.id, h.want(s)])); for (let d = 0; d < 4 && cur.size; d++) { const nx = new Map<string, number>(); for (const s of all) { if (s.tier >= 9 || m.has(s.id)) continue; let v = 0; for (const e of eaters(s, h.region, sf)) v = Math.max(v, (cur.get(e.id) ?? 0) * (d ? 0.4 : 0.9)); if (v > 0) nx.set(s.id, v); } for (const [a, v] of nx) m.set(a, v); cur = nx; }
   ladders.set(k, m); return m;
@@ -257,7 +258,7 @@ const baitTry: Record<string, [n: number, ok: number]> = {}; let baitGear = 1;
 const preyFor = (h: Hunt, s: Species) => (ladder(h).get(s.id) ?? 0) * (baitTry[s.id] ? (baitTry[s.id]![1] + 1) / (baitTry[s.id]![0] + 1) : 1);
 let streak = 0, bouts = 0, wins = 0; const stat: Record<string, { n: number; w: number; t: number }> = {};
 function bout(fish: FishInstance, depth: number, h: Hunt | null, floor = 25, again = 0): FightResult {
-  const lo = p.loadout(), bk = biteAt(h), sp = SPECIES_MAP.get(fish.sp)!, taught = new Set<Tech>(S.taught), w0 = h ? preyFor(h, sp) : 0, limit = w0 > 0 ? 9 : S.lv >= 3 && rng.chance(0.35) ? 2 : 1;
+  const lo = p.loadout(), bk = biteAt(h), sp = SPECIES_MAP.get(fish.sp)!, taught = new Set<Tech>(S.taught), w0 = h ? preyFor(h, sp) : 0, limit = w0 > 0 ? 9 : S.lv >= 3 ? rng.weighted([1, 2, 3, 4], (n) => [0, 0.62, 0.24, 0.1, 0.04][n]!)! : 1; // 没有目的的时候：四成的竿顺手赌一两环
   const r = fight({ fish, lo, region: S.region, floor, depth, env: env().s, seed: rng.int(1, 2 ** 30), known: S.dex[fish.sp]?.n ?? 0, slow: limit > 1, maxOdds: h && preyChain(h) ? 3 : 2, fam: S.fam, taught, ...(again ? { resume: S.checkpoint!.phase } : {}), preds: (c, g) => eco.predators(c, { ...bk, rng: g }, lo.gear), bait: (links) => {
     const last = links[links.length - 1]!, s = SPECIES_MAP.get(last.inst.sp)!; if (links.length >= 7 || !eco.baitable(last, bk)) return false; if (!h || w0 === 0) return links.length < limit;
     if (h.chain) return links.length < h.chain.n && (!h.chain.end || preyFor(h, s) > 0); return h.want(s) > 0 && s.tier < 9 && !s.chainOnly && preyFor(h, s) === 0 ? false : preyFor(h, s) > 0; } });
@@ -281,7 +282,7 @@ function giant(sp: string): boolean {
   }
   giantLog.push(`${def.name} 五战不胜`); return false;
 }
-const preyChain = (h: Hunt) => speciesIn(h.region).some((x) => h.want(x) > 0 && (x.chainOnly || x.tier >= 9)), lastQ = { v: null as ReturnType<typeof biteQuery> | null };
+const preyChain = (h: Hunt) => ladder(h).size > 0 && speciesIn(h.region).some((x) => h.want(x) > 0 && (x.chainOnly || x.tier >= 9)), lastQ = { v: null as ReturnType<typeof biteQuery> | null };
 const biteAt = (h: Hunt | null) => { void h; const z = REGIONS[S.region].zones.find((x) => x.id === pos.id) ?? REGIONS[S.region].zones[0]!; return lastQ.v ?? biteQuery({ region: REGIONS[S.region], x: z.x, z: z.z, floor: z.depth, depth: z.depth * 0.5, env: env().s, rng, flags: p.seaFlags() }); };
 /** 去钓，直到目的达成或时间用完。返回是否达成 */
 function hunt(h: Hunt): boolean {
@@ -368,13 +369,17 @@ function pursue(g: Goal, at: QuestDef['steps'][number]['at'], q: QuestDef, maxMi
 function opening() { T.opening.forEach((t, i) => pass(t, i === 3 ? '看东西' : '搏斗')); news('大场面', 'tunzhou0', '吞舟从船底浮起，弦断'); news('新手法', '留饵', '破势不收，留作活饵'); see(p.run({ c: 'flag', id: 'opening_done', v: 1 })); env().skipTo(19.6); const h = harborPos(REGIONS.qingluo, 'home'); pos = { ...h, id: 'home' }; see(p.arrive({ kind: 'dock', id: 'home', env: env().s })); news('港口', 'home', '归岛'); port(); }
 /** 港里的事：缺钱去挣，缺料去攒 */
 const prepare = (g: Goal, r: RegionId) => within2(doing === '主线' ? '主线备料' : doing, () => prepare0(g, r));
+/** 缺哪片海的精魄就去哪片海：柜台有卖就买（每日三枚），不够就在那儿钓到够 */
+function cores(c: Cost | null, maxMin = 25) {
+  for (const [id, need] of Object.entries(c?.mats ?? {}) as [string, number][]) { if (!id.startsWith('core:')) continue; const lack = () => need - (S.mats[id as never] ?? 0), rg = id.slice(5) as RegionId; if (lack() <= 0 || !S.unlocked.includes(rg)) continue; gotoRegion(rg); gotoHarbor(rg, nearHarbor(rg)); const it = p.shop().find((x) => x.id === id && x.kind === 'mat'); if (it) run({ c: 'buy', id, n: Math.min(lack(), it.left ?? 3) }, T.buy); if (lack() > 0) hunt({ want: (s) => (s.tier < 9 && s.tier <= p.loadout().gear + 1.5 ? Math.pow(1.3, s.tier) : 0), region: rg, done: () => lack() <= 0, maxMin, why: '攒精魄' }); }
+}
 function prepare0(g: Goal, r: RegionId) {
   const [hr, hh] = homeRegion(), t0 = clock; let guard = 0;
   while (guard++ < 14 && clock - t0 < 50 * 60) {
     gotoHarbor(hr, hh); lastPort = -1e9; port(); const before = clock;
     if (g.g === 'ship') { if (S.ships.includes(g.id as ShipId)) return; const no = p.can({ c: 'buyShip', id: g.id as ShipId }); if (!no) { buyShip(g.id as ShipId); return; } }
-    if (g.g === 'build') { while ((S.home[g.id] ?? 0) < g.lv && run({ c: 'build', id: g.id }, T.build)); if ((S.home[g.id] ?? 0) >= g.lv) return; }
-    if (g.g === 'temper') { for (const id of Object.values(S.presets[S.preset]!.gear)) while ((S.gear[id]?.plus ?? 0) < g.lv && run({ c: 'temper', id }, T.temper)); if (Object.values(S.gear).some((x) => x.plus >= g.lv)) return; }
+    if (g.g === 'build') { while ((S.home[g.id] ?? 0) < g.lv && stock(p.price('build:' + g.id) as Cost | null) && run({ c: 'build', id: g.id }, T.build)); if ((S.home[g.id] ?? 0) >= g.lv) return; cores(p.price('build:' + g.id) as Cost | null); }
+    if (g.g === 'temper') { const id0 = S.presets[S.preset]!.gear.rod; if ((S.gear[id0]?.plus ?? 0) < g.lv) cores(p.price('temper:' + id0) as Cost | null); if (S.region !== hr) gotoHarbor(hr, hh); for (const id of Object.values(S.presets[S.preset]!.gear)) while ((S.gear[id]?.plus ?? 0) < g.lv && stock(p.price('temper:' + id) as Cost | null) && run({ c: 'temper', id }, T.temper)); if (Object.values(S.gear).some((x) => x.plus >= g.lv)) return; }
     if (g.g === 'learn') { relearn(); p.tick(1.1); see(p.drain()); if (Object.keys(S.presets[S.preset]!.nodes).length >= g.n) return; }
     if (g.g === 'soul') { souls(); p.tick(1.1); see(p.drain()); if (S.presets[S.preset]!.souls.some((x) => x)) return; }
     if (g.g === 'pond') { hunt({ want: (s) => (g.sp ? +(s.id === g.sp) : g.clan ? +(s.clan === g.clan) : 1), region: g.sp ? SPECIES_MAP.get(g.sp)!.regions[0]! : S.region, done: () => S.hold.some((f) => (!g.sp || f.sp === g.sp) && (!g.clan || SPECIES_MAP.get(f.sp)!.clan === g.clan)), maxMin: 14, why: '养鱼' }); gotoHarbor(hr, hh); for (const f of [...S.hold]) if ((!g.sp || f.sp === g.sp) && (!g.clan || SPECIES_MAP.get(f.sp)!.clan === g.clan)) run({ c: 'keep', uid: f.uid }, T.buy); return; }

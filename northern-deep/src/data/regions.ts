@@ -52,7 +52,7 @@ const R: RegionDef[] = [
       { id: 'y1', name: '筏影', x: 40, z: 820, r: 150, kind: 'shore', depth: 10 }, { id: 'y2', name: '门石下', x: 460, z: 160, r: 120, kind: 'reef', depth: 18 },
       { id: 'y3', name: '积木巷', x: -180, z: 40, r: 160, kind: 'reef', depth: 22 }, { id: 'y4', name: '落瀑潭', x: 200, z: -880, r: 130, kind: 'deep', depth: 55 },
       { id: 'y5', name: '水下溶洞', x: 700, z: -280, r: 110, kind: 'cave', depth: 45 }, { id: 'y6', name: '负屿影', x: -680, z: -380, r: 170, kind: 'deep', depth: 80 },
-      { id: 'y7', name: '月下荷湾', x: -760, z: 700, r: 100, kind: 'shore', depth: 5, secret: { time: [21, 24], weather: ['clear'], hint: '没有雾的夜里，荷叶底下有人对歌。' } },
+      { id: 'y7', name: '月下荷湾', x: -760, z: 700, r: 100, kind: 'shore', depth: 5, secret: { time: [21, 24], weather: ['clear', 'cloudy'], hint: '没有雾的夜里，荷叶底下有人对歌。' } },
     ],
     blurb: '雾起时，石峰像一群蹲着的老人。有渔夫说，它们会挪位置。',
   },
