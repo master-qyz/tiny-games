@@ -48,3 +48,16 @@ export class Site {
     return { status: 200, type: MIME[extname(p)] ?? 'application/octet-stream', etag: f.etag, cache: /[\\/]assets[\\/]/.test(p) ? 'public, max-age=31536000, immutable' : 'no-cache', body: enc === 'br' ? f.br! : enc === 'gzip' ? f.gz! : f.raw, enc };
   }
 }
+
+/**
+ * 一条连接的在途数据量。积压多半藏在系统内核与反向代理的缓冲里，bufferedAmount 看不见，
+ * 所以每发一段就捎一个带累计字数的 ping，凭 pong 得知对方实际收到了哪里。
+ */
+export class Flow {
+  private out = 0; private seen = 0; private asked = 0; private marks: [n: number, at: number][] = []; /** 近来最短的往返毫秒数 */ private base = 1000;
+  constructor(private ping: (n: number) => void, private now = () => performance.now()) {}
+  sent(n: number) { this.out += n; if (this.out - this.asked > 8192) { this.asked = this.out; this.marks.push([this.out, this.now()]); this.ping(this.out); } }
+  got(n: number) { if (!(n > this.seen && n <= this.out)) return; this.seen = n; while (this.marks.length && this.marks[0][0] <= n) { const [k, at] = this.marks.shift()!; if (k === n) this.base = Math.min(this.now() - at, this.base + 5); } }
+  /** 在途超过 64 KB，或已有一段迟迟没收到：再发只会越积越久 */
+  busy(): boolean { const d = this.out - this.seen, m = this.marks[0]; return d > 65536 || d > 16384 && !!m && this.now() - m[1] > this.base + 400; }
+}

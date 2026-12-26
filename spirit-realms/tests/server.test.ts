@@ -12,7 +12,7 @@ import type { GameSave } from '../src/shared/types';
 import { Game, newPlayer } from '../src/sim/game';
 import { repairSave } from '../src/sim/repair';
 import { Rooms } from '../src/server/rooms';
-import { Site, sourceOf } from '../src/server/guard';
+import { Flow, Site, sourceOf } from '../src/server/guard';
 import { intake } from '../src/server/intake';
 import { svc } from '../src/sim/services';
 import { BUILDINGS, SPECIES } from '../src/shared/data';
@@ -77,7 +77,7 @@ describe('房间卸载', () => {
   it('写完盘才卸载：写盘期间回来的人接着原来的局，之后回来则从盘上读到最新进度', async () => {
     const rs = new Rooms(join(dir, 'idle'), false, 150) as any, { code } = await rs.create({ name: '小憩' }), raw = rs.write.bind(rs); let slow = 0;
     rs.write = (r: any) => { if (r.writing) return raw(r); if (!slow) return raw(r); const p = wait(slow).then(() => { r.writing = undefined; return raw(r); }); r.writing = p; return p; };
-    const sit = async () => { const h: Record<string, (...a: any[]) => void> = {}, ms: SMsg[] = [], s = { readyState: 1, bufferedAmount: 0, on: (k: string, f: any) => { h[k] = f; }, send: (t: string) => ms.push(...JSON.parse(t)), close() {} }; rs.connect(s); h.message(JSON.stringify({ c: 'join', name: 'a', pid: 'tk', look, room: code })); for (let i = 0; i < 300 && !ms.some(m => m.m === 'welcome'); i++) await wait(20); return { leave: () => h.close(), game: rs.rooms.get(code).game as Game }; };
+    const sit = async () => { const h: Record<string, (...a: any[]) => void> = {}, ms: SMsg[] = [], s = { readyState: 1, bufferedAmount: 0, on: (k: string, f: any) => { h[k] = f; }, send: (t: string) => ms.push(...JSON.parse(t)), close() {}, ping() {} }; rs.connect(s); h.message(JSON.stringify({ c: 'join', name: 'a', pid: 'tk', look, room: code })); for (let i = 0; i < 300 && !ms.some(m => m.m === 'welcome'); i++) await wait(20); return { leave: () => h.close(), game: rs.rooms.get(code).game as Game }; };
     const me = (g: Game) => Object.values(g.save.players)[0]; const a = await sit(); me(a.game).jade = 777; slow = 500; a.leave(); await wait(350); const b = await sit(); expect(b.game).toBe(a.game); expect(me(b.game).jade).toBe(777); await wait(700); expect(rs.rooms.has(code)).toBe(true);
     slow = 0; me(b.game).jade = 888; b.leave(); for (let i = 0; i < 100 && rs.rooms.has(code); i++) await wait(20); expect(rs.rooms.has(code)).toBe(false); const c = await sit(); expect(c.game).not.toBe(b.game); expect(me(c.game).jade).toBe(888); c.leave(); await rs.shutdown();
   }, 30000);
@@ -114,7 +114,12 @@ describe('公网防护', () => {
 });
 
 describe('存档回收与内存上限', () => {
-  const day = 864e5, sit = async (rs: any, room: string, pid = 'tk') => { const h: Record<string, (...a: any[]) => void> = {}, ms: SMsg[] = [], s = { readyState: 1, bufferedAmount: 0, on: (k: string, f: any) => { h[k] = f; }, send: (t: string) => ms.push(...JSON.parse(t)), close() {} }; rs.connect(s); h.message(JSON.stringify({ c: 'join', name: 'a', pid, look, room })); for (let i = 0; i < 300 && !ms.some(m => m.m === 'welcome' || m.m === 'kick'); i++) await wait(20); return { leave: () => h.close(), why: (ms.find(m => m.m === 'kick') as any)?.why as string | undefined }; };
+  const day = 864e5, sit = async (rs: any, room: string, pid = 'tk') => { const h: Record<string, (...a: any[]) => void> = {}, ms: SMsg[] = [], s = { readyState: 1, bufferedAmount: 0, on: (k: string, f: any) => { h[k] = f; }, send: (t: string) => ms.push(...JSON.parse(t)), close() {}, ping() {} }; rs.connect(s); h.message(JSON.stringify({ c: 'join', name: 'a', pid, look, room })); for (let i = 0; i < 300 && !ms.some(m => m.m === 'welcome' || m.m === 'kick'); i++) await wait(20); return { leave: () => h.close(), why: (ms.find(m => m.m === 'kick') as any)?.why as string | undefined }; };
+  it('链路积压：对方迟迟没收到就停发快照，收到后立刻接上；其他人不受影响', async () => {
+    let t = 0, asked: number[] = []; const f = new Flow(n => asked.push(n), () => t); expect(f.busy()).toBe(false); for (let i = 0; i < 12; i++) f.sent(1000); expect(asked.length).toBe(1); t = 60; f.got(asked[0]); for (let i = 0; i < 30; i++) f.sent(1000); expect(f.busy()).toBe(false); t = 600; expect(f.busy()).toBe(true); f.got(1e9); expect(f.busy()).toBe(true); f.got(asked.at(-1)!); expect(f.busy()).toBe(false); f.sent(70000); expect(f.busy()).toBe(true); f.got(asked.at(-1)!); expect(f.busy()).toBe(false);
+    const rs = new Rooms(join(dir, 'flow'), false, 120e3) as any, { code } = await rs.create({ name: 'r' }), seat = async (pid: string, ack: boolean) => { const h: Record<string, (...a: any[]) => void> = {}, ms: SMsg[] = [], o = { ack, last: 0, snaps: () => ms.filter(m => m.m === 'snap').length, leave: () => h.close(), pong: () => h.pong(Buffer.from(String(o.last))) }; rs.connect({ readyState: 1, bufferedAmount: 0, on: (k: string, f: any) => { h[k] = f; }, send: (t: string) => ms.push(...JSON.parse(t)), close() {}, ping: (n: string) => { o.last = +n; if (o.ack) setTimeout(o.pong, 5); } }); h.message(JSON.stringify({ c: 'join', name: pid, pid, look, room: code })); for (let i = 0; i < 300 && !ms.some(m => m.m === 'welcome'); i++) await wait(20); return o; };
+    const a = await seat('fast', true), b = await seat('slow', false); await wait(2200); const [x, y] = [a.snaps(), b.snaps()]; expect(x).toBeGreaterThan(30); await wait(500); expect(b.snaps()).toBe(y); expect(a.snaps()).toBeGreaterThan(x + 4); b.ack = true; b.pong(); await wait(300); expect(b.snaps()).toBeGreaterThan(y + 2); a.leave(); b.leave(); await rs.shutdown();
+  }, 30000);
   it('没人进过的房间隔天回收，住过人的只在设了保留期时回收，正在用的不动', async () => {
     const d = join(dir, 'gc'), lim = { open: 9, saved: 9, disk: 1e9, keep: 0 }, a = new Rooms(d, false, 120e3, lim) as any, mk = async (r: any, name: string) => ((await r.create({ name })) as { code: string }).code; const empty = await mk(a, '空'), lived = await mk(a, '住过'), young = await mk(a, '刚开'); const guest = await sit(a, lived); await wait(1300); guest.leave(); await wait(100); await a.shutdown();
     const old = (c: string, n: number) => utimesSync(join(d, c + '.json'), new Date(Date.now() - n * day), new Date(Date.now() - n * day)); old(empty, 2); old(lived, 40); writeFileSync(join(d, 'ABCDE.json.tmp'), 'x');

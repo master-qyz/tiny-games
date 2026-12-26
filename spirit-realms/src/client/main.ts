@@ -1,8 +1,9 @@
 import './ui/theme.css';
 import { App } from './app';
+import { keepInvite } from './net/been';
 import { outdated, refresh } from './net/fresh';
 // 代码块取不到：确是服务器换了新版本才刷新；只是一时连不上就留在原页，由各处自行提示或退回后备
-addEventListener('vite:preloadError', () => { void outdated().then(o => { if (o) refresh(); }); });
+addEventListener('vite:preloadError', () => { void outdated().then(o => { if (o) { keepInvite(); refresh(); } }); });
 const boot = document.getElementById('boot')!, msg = document.getElementById('boot-msg')!;
 try {
   const app = new App(document.getElementById('gl') as HTMLCanvasElement, document.getElementById('ui')!);

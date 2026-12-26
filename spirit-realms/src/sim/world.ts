@@ -38,7 +38,7 @@ export class World {
   state: Record<string, any> = {};            // 各系统私有状态
   tier = 0;                                   // 秘境阶位（0=普通世界）
   private fxq: { x: number; z: number; e: FxEvent; to?: number }[] = [];
-  private known = new Map<number, Map<number, Known>>();
+  private known = new Map<number, Map<number, Known>>(); /** 因链路积压停过快照的玩家：恢复后先做一次全量核对 */ private behind = new Set<number>();
   private tickN = 0;
   private dirtyStatic = new Set<number>(); private gone: number[] = [];
   leftAt = 0;
@@ -61,7 +61,7 @@ export class World {
   remove(e: Ent) { if (this.detach(e)) e.dead = true; }
   /** 从本世界的全部索引中摘除（不标记死亡，供玩家换界用）；其他玩家在下次同步时收到 del */
   detach(e: Ent): boolean {
-    if (!this.ents.delete(e.id)) return false; this.units.delete(e.id); this.players.delete(e.id); this.known.delete(e.id); this.gone.push(e.id);
+    if (!this.ents.delete(e.id)) return false; this.units.delete(e.id); this.players.delete(e.id); this.known.delete(e.id); this.behind.delete(e.id); this.gone.push(e.id);
     const c = this.cellOf.get(e.id); if (c !== undefined) { (isUnit(e) ? this.movers : this.statics).get(c)?.delete(e); this.cellOf.delete(e.id); } this.cols.remove(e.id); return true;
   }
   /** 视图字段变化后调用：触发同步并刷新碰撞体 */
@@ -113,8 +113,8 @@ export class World {
     const view = (e: Ent) => { let v = views.get(e.id); if (!v) views.set(e.id, v = viewOf(e)); return v; };
     const move = (e: Unit) => { let v = moves.get(e.id); if (!v) moves.set(e.id, v = [e.id, r2(e.x), r2(e.y), r2(e.z), r2(e.rot), Math.max(0, ANIM_CODES.indexOf(e.anim)), e.hp > 0 ? Math.max(0.001, Math.round(e.hp / e.stats.maxHp * 1000) / 1000) : 0]); return v; };
     for (const p of this.players.values()) {
-      if (!p.conn) continue; let kn = this.known.get(p.id); if (!kn) this.known.set(p.id, kn = new Map());
-      const first = kn.size === 0, full = (this.tickN + p.id) % 5 === 0, add: EntView[] = [], upd: EntView[] = [], del: number[] = [], u: MoveSnap[] = [];
+      if (!p.conn) continue; if (p.conn.busy?.()) { this.behind.add(p.id); continue; } let kn = this.known.get(p.id); if (!kn) this.known.set(p.id, kn = new Map());
+      const first = kn.size === 0, full = this.behind.delete(p.id) || (this.tickN + p.id) % 5 === 0, add: EntView[] = [], upd: EntView[] = [], del: number[] = [], u: MoveSnap[] = [];
       const visit = (e: Ent) => {
         const k = kn!.get(e.id);
         if (!k) { kn!.set(e.id, { rev: e.rev, mrev: e.mrev }); add.push(view(e)); return; }

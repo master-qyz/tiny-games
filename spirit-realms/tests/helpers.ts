@@ -2,7 +2,7 @@ import { Game, newSave } from '../src/sim/game';
 import type { Cmd, SMsg } from '../src/shared/protocol';
 import type { Conn, PlayerEnt } from '../src/sim/ents';
 export class FakeConn implements Conn {
-  msgs: SMsg[] = []; closed = ''; remote = false;
+  msgs: SMsg[] = []; closed = ''; remote = false; busy?: () => boolean;
   constructor(public id: string) {}
   send(m: unknown[]) { this.msgs.push(...(m as SMsg[])); }
   close(w?: string) { this.closed = w ?? 'closed'; }

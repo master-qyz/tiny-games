@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { WebSocket } from 'ws';
-import { Quota } from './guard';
+import { Flow, Quota } from './guard';
 import { intake } from './intake';
 import { Game, newSave } from '../sim/game';
 import { validCmd } from '../sim/validate';
@@ -97,8 +97,8 @@ export class Rooms {
   private complain(r: Room, e: unknown) { const k = r.code + String(e), n = Date.now(); if (n - (this.said.get(k) ?? 0) < 1e4) return; if (this.said.size > 200) this.said.clear(); this.said.set(k, n); console.error(`[room ${r.code}]`, e); }
   /** src=来源标识，口令试错按它累计，换条连接也不清零 */
   connect(ws: WebSocket, src = '') {
-    let room: Room | null = null, joining = false, budget = 200, tries = 0; const id = randomBytes(8).toString('hex');
-    const conn: Conn = { id, remote: true, send: ms => { if (ws.readyState === 1 && ws.bufferedAmount < 4e6) ws.send(JSON.stringify(ms)); else if (ws.bufferedAmount >= 4e6) ws.close(1013, '网络过慢'); }, close: why => ws.close(4000, (why ?? '').slice(0, 40)) };
+    let room: Room | null = null, joining = false, budget = 200, tries = 0; const id = randomBytes(8).toString('hex'), flow = new Flow(n => ws.ping(String(n))); ws.on('pong', d => flow.got(Number(String(d))));
+    const conn: Conn = { id, remote: true, send: ms => { if (ws.readyState === 1 && ws.bufferedAmount < 4e6) { const s = JSON.stringify(ms); ws.send(s); flow.sent(s.length); } else if (ws.bufferedAmount >= 4e6) ws.close(1013, '网络过慢'); }, close: why => ws.close(4000, (why ?? '').slice(0, 40)), busy: () => flow.busy() };
     const refill = setInterval(() => { budget = Math.min(300, budget + 100); }, 1000); const door = setInterval(() => { if (!room && !joining) ws.close(4000, '许久没有进入房间'); }, LOGIN);
     const onMessage = async (raw: unknown) => {
       if (this.closing) return;

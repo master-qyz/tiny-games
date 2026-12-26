@@ -143,6 +143,14 @@ describe('联机', () => {
       expect(n).toBeGreaterThan(100);
     }
   }, 60000);
+  it('弱网停过快照的玩家，恢复后的第一拍就与服务器一致', () => {
+    const b = boot(2, 81), bots = b.ps.map((_, i) => new Bot(b, i)), [p, q] = bots, all = () => { b.game.tick(); bots.forEach(k => k.drain()); }; for (let k = 0; k < 10; k++) all(); let slow = false; b.conns[1].busy = () => slow;
+    for (let round = 0; round < 7; round++) {   // 各轮错开，覆盖五拍一次全量核对的每个相位
+      const old = svc.spawnDrop(p.w, p.p.x + 9, p.p.y + 1, p.p.z + 9, { id: 'wood', n: 1 })!; all(); expect(q.ents.has(old.id)).toBe(true); const node = [...p.w.ents.values()].find(e => e.kind === 'node' && Math.hypot(e.x - q.p.x, e.z - q.p.z) < 60)!, n0 = q.ents.size;
+      slow = true; const at = b.conns[1].of('snap').length; all(); p.w.remove(old); const fresh = svc.spawnDrop(p.w, p.p.x - 9, p.p.y + 1, p.p.z + 9, { id: 'stone', n: 1 })!; p.w.touch(node); for (let k = 0; k < 2 + round; k++) all(); expect(b.conns[1].of('snap').length).toBe(at); expect(q.ents.has(old.id)).toBe(true); expect(p.ents.has(old.id)).toBe(false); expect(p.ents.has(fresh.id)).toBe(true); expect(n0).toBeGreaterThan(50);
+      slow = false; all(); expect(q.ents.has(old.id), '消失的实体').toBe(false); expect(q.ents.has(fresh.id), '新来的实体').toBe(true); for (const id of q.ents.keys()) expect(p.w.ents.has(id)).toBe(true); expect(q.ents.get(node.id)).toEqual(JSON.parse(JSON.stringify(viewOf(node)))); p.w.remove(fresh); all();
+    }
+  }, 60000);
   it('断线重连：主世界原地续上，秘境 60 秒内回到原处，超时判负；重复登录顶号', () => {
     const b = boot(2, 41), bot = new Bot(b); bot.wait(1); arm(bot, 20, TEAM); bot.cheat('god'); bot.walk(bot.p.x + 12, bot.p.z + 8, 2); const at = { x: bot.p.x, z: bot.p.z }, uid = bot.self.beasts[0].uid;
     const rejoin = (id: string) => { b.conns[0] = new FakeConn(id); b.game.handle(b.conns[0], { c: 'join', name: '灵师0', pid: 'p0', look: LOOK }); const n = new Bot(b); n.tick(3); return n; };

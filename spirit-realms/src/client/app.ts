@@ -17,8 +17,10 @@ import { createController } from './input';
 import { createUi } from './ui';
 
 export interface Identity { token: string; name: string; look: PlayerSave['look'] }
-export const identity = (): Identity => { const d = getLocal<Identity>('id', { token: '', name: '', look: { hue: 160, hair: 0, skin: 0, robe: 0 } }); if (!d.token) { d.token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); setLocal('id', d); } return d; };
-export const setIdentity = (d: Identity) => setLocal('id', d);
+/** 浏览器不让存数据时，至少在本页之内保持同一个身份 */
+let mine: Identity | null = null;
+export const identity = (): Identity => { const d = getLocal<Identity>('id', mine ? { ...mine } : { token: '', name: '', look: { hue: 160, hair: 0, skin: 0, robe: 0 } }); if (!d.token) { d.token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); setIdentity(d); } return d; };
+export const setIdentity = (d: Identity) => { mine = d; setLocal('id', d); };
 
 export class App implements Ctx {
   store = new Store(); settings = settings; fps = 60; engine; world; ents; fx; audio; ctl; ui;

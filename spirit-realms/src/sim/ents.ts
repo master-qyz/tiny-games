@@ -74,7 +74,7 @@ export type Unit = PlayerEnt | BeastEnt | RaiderEnt | SummonEnt;
 export type Ent = Unit | NodeEnt | DropEnt | BldEnt | PlotEnt | ChestEnt | NpcEnt | MiscEnt;
 export const isUnit = (e: Ent | undefined): e is Unit => !!e && (e.kind === 'player' || e.kind === 'beast' || e.kind === 'raider' || e.kind === 'summon');
 
-export interface Conn { id: string; send(msgs: unknown[]): void; close(why?: string): void; remote: boolean }
+export interface Conn { id: string; send(msgs: unknown[]): void; close(why?: string): void; remote: boolean; /** 先前发的还积在路上：视野快照先停一停，等对方收完再合并补发 */ busy?(): boolean }
 
 /** 一次施放的上下文，贯穿 op 递归执行 */
 export interface CastCtx {
