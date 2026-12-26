@@ -4,6 +4,7 @@
 //   npx tsx tools/balance.ts src   [--tiers=6] [--schools=tiangong]        伤害来源占比、各技能施放次数
 //   npx tsx tools/balance.ts cull  [--tiers=6]                             剔除测试：摘掉一件，时长变化多少
 //   npx tsx tools/balance.ts solo  [--tiers=6] [--schools=…] [--ids=…]     每个节点单独装，量它自己值多少（每 10 劲值多少伤）
+//   各命令加 --from=8 换用第 9 号起的种子：调完数值拿没用过的种子验收，免得只对着老种子调
 //   npx tsx tools/balance.ts wild [--n=40] [--schools=…]                  从零乱点，找远超标准线的方案
 //   npx tsx tools/balance.ts souls [--tiers=6] [--ids=…]                   每枚三阶魄值多少
 //   npx tsx tools/balance.ts bonds                                         共鸣逐个装上，看值多少
@@ -73,7 +74,7 @@ async function runAll(jobs: Job[]): Promise<Out[]> {
   return out;
 }
 const list = <T extends string>(k: string, all: readonly T[]): T[] => (args[k] ? (args[k]!.split(',') as T[]) : [...all]);
-const tiers = (d: number[]) => (args.tiers ? args.tiers.split(',').map(Number) : d), seeds = (d: number) => Array.from({ length: +(args.seeds ?? d) }, (_, i) => i + 1);
+const tiers = (d: number[]) => (args.tiers ? args.tiers.split(',').map(Number) : d), seeds = (d: number) => Array.from({ length: +(args.seeds ?? d) }, (_, i) => +(args.from ?? 0) + i + 1);
 const pad = (s: string, n: number) => { let w = 0; for (const c of s) w += c.charCodeAt(0) > 255 ? 2 : 1; return ' '.repeat(Math.max(0, n - w)) + s; };
 const group = <K>(jobs: Job[], out: Out[], key: (j: Job) => K) => { const m = new Map<K, Out[]>(); jobs.forEach((j, i) => { const k = key(j), a = m.get(k); if (a) a.push(out[i]!); else m.set(k, [out[i]!]); }); return m; };
 const cell = (o: Out[] | undefined) => { if (!o) return '-'; const s = median(o.filter((x) => x.win).map((x) => x.r)), w = winRate(o); return (Number.isNaN(s) ? ' -- ' : s.toFixed(2)) + (w < 1 ? `(${Math.round(w * 100)})` : ''); };

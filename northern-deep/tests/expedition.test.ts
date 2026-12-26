@@ -8,6 +8,7 @@ import { createProgress } from '../src/sim/progress';
 import { registry } from '../src/sim/build';
 import { EVENTS, TIERS, autoRun, botStart, buyToken, closeExpedition, createExpedition, expeditionOf, heatOf, levelOf, makeMap, pool, restoreExpedition, settle, startExpedition, tokenGoods, viewCard, type Run, type RunState } from '../src/sim/expedition';
 import { rollCards, take } from '../src/sim/expedition/deck';
+import { makeFoe } from '../src/sim/expedition/foes';
 
 const result = (r: Run, o: Partial<FightResult> = {}): FightResult => ({ outcome: 'landed', time: 40, links: [{ inst: r.foe()!.fish, q: 1 }] as never, quality: 1, perfects: 3, goods: 1, misses: 1, maxCombo: 3, techs: {}, minLineHp: 50, damageBySrc: {}, postureBySrc: {}, healBySrc: {}, procs: {}, casts: {}, phase: 1, end: { hp: r.s.hp - 6, hpMax: r.hpMax, jin: 40, res: {}, store: {} }, ...o } as FightResult);
 /** 不真打，按假战果把一趟推到底 */
@@ -51,6 +52,11 @@ describe('远航：走一趟', () => {
     const r = botStart('bengshan', 21); r.choose(r.choices()[0]!.id); const max = r.hpMax; r.afterFight(result(r, { end: { hp: 41, hpMax: max, jin: 10, res: {}, store: {} } as never })); expect(r.s.hp).toBeLessThan(max * 0.7); expect(r.s.phase).toBe('pick'); r.pick(0); expect(r.fightReady()).toBe(false);
     const q = botStart('bengshan', 22); q.choose(q.choices()[0]!.id); q.afterFight(result(q, { outcome: 'fled' })); expect(q.s.phase).toBe('map'); expect(q.s.offers.length).toBe(0); expect(q.s.hp).toBeLessThan(q.hpMax - 15);
     const p = botStart('bengshan', 23); p.choose(p.choices()[0]!.id); p.afterFight(result(p, { outcome: 'snapped' })); expect(p.s.phase).toBe('over'); expect(p.s.over!.win).toBe(false);
+  });
+  it('海主跑了原地再战，换个种子；连跑三回放行，影子散了就归航', () => {
+    const at = (kind: 'lord' | 'giant', layer: number) => { const r = botStart('bengshan', 21); r.s.layer = layer; r.s.phase = 'fight'; r.s.hp = 90; r.s.at = r.s.map.find((n) => n.kind === 'lord')!.id; r.s.foe = makeFoe(kind, new Rng(3), { layer, region: r.s.regions[layer]!, heat: heatOf(1) }); return r; }, flee = (r: Run) => r.afterFight(result(r, { outcome: 'fled', end: { hp: 90, hpMax: 110, jin: 0, res: {}, store: {} } as never }));
+    const r = at('lord', 0), s0 = r.fightSetup().setup.seed; flee(r); expect(r.s.phase).toBe('fight'); expect(r.fightSetup().setup.seed).not.toBe(s0); flee(r); flee(r); expect(r.s.layer).toBe(1); expect(r.s.phase).toBe('map'); expect(r.s.retry).toBeUndefined();
+    const g = at('giant', 2); for (let i = 0; i < 3; i++) flee(g); expect(g.s.phase).toBe('over'); expect(g.s.over!.win).toBe(false);
   });
   it('每一站都能直接交给 createFight', () => {
     for (const [i, school] of SCHOOLS.entries()) { const r = botStart(school, 40 + i, i % 2 ? 1 : 20); let n = 0; const a = autoRun(r, 1, { fight: (setup) => { const sim = createFight(setup); for (let k = 0; k < 90; k++) sim.step({ x: 0, y: 0, reel: true, give: false, strike: false } as never); expect(sim.state.line.hp).toBeGreaterThan(0); expect(Number.isFinite(sim.state.fish.x)).toBe(true); expect(setup.loadout.gear).toBe([3, 5, 7][r.s.layer]); n++; return result(r); } }); expect(a.run.s.over!.win, school).toBe(true); expect(n).toBeGreaterThan(8); }

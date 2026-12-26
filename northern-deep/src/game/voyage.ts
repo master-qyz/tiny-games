@@ -32,7 +32,7 @@ export class Voyage {
     const g = this.g, x = expeditionOf(g.progress); if (!x || x.s.phase !== 'fight' || this.fighting) return; this.fighting = true;
     try {
       const f = x.fightSetup(), q = f.setup; await g.ui.fade(1, 0.5); await this.go(f.scene.region, f.scene.at, f.scene.time, f.scene.weather);
-      g.fightFrom(() => g.angling.start(q.fish, { loadout: q.loadout, moves: q.moves, carry: q.carry, predators: q.predators, noChain: !q.predators, skipBite: q.skipBite, hints: q.hints, seed: q.seed, note: f.note, music: f.music, onEnd: async (r) => { await this.after(x, r); return true; } })); void g.ui.fade(0, 0.8);
+      g.fightFrom(() => g.angling.start(q.fish, { loadout: q.loadout, moves: q.moves, carry: q.carry, predators: q.predators, noChain: !q.predators, skipBite: q.skipBite, hints: q.hints, seed: q.seed, bare: true, note: f.note, music: f.music, onEnd: async (r) => { await this.after(x, r); return true; } })); void g.ui.fade(0, 0.8);
     } catch (e) { console.error(e); this.fighting = false; await this.home(); }
   }
   private async after(x: NonNullable<ReturnType<typeof expeditionOf>>, r: FightResult) {

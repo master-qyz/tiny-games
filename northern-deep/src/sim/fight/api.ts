@@ -94,7 +94,7 @@ export const powerAt = (g: number) => 10 * Math.pow(1.45, g - 1);
 /** 各体型级的标准击败时长（秒）；海主、天物含演出，可操作时间不低于 75% */
 export const TTK = [0, 10, 18, 30, 45, 65, 95, 140, 200, 330, 600];
 /** 成型构筑的预期增伤，按强度阶 */
-export const BUILD_EXPECT = [0, 1, 1.1, 1.25, 1.5, 1.85, 2.3, 2.7, 3.05, 3.4, 3.7];
+export const BUILD_EXPECT = [0, 1, 1.1, 1.25, 1.55, 1.92, 2.4, 2.8, 3.15, 3.5, 3.8];
 const at = (a: number[], x: number) => { const i = Math.max(1, Math.min(a.length - 1, x)), f = Math.floor(i); return a[f]! + ((a[f + 1] ?? a[f]!) - a[f]!) * (i - f); };
 export const staminaAt = (tier: number, pow: number) => at(TTK, tier) * powerAt(pow) * at(BUILD_EXPECT, pow);
 /** 完美拆招露出的破绽：秒数与消耗倍率 */

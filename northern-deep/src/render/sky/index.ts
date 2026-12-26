@@ -8,7 +8,7 @@ import type { Engine, FrameInfo } from '../engine';
 import { U, type Quality } from '../shared';
 import { VS_QUAD } from '../post/final';
 import { createPost, type PostExtra } from '../post';
-import { Atmos, FS_SKYLUT, type V3 } from './model';
+import { Atmos, FS_SKYLUT, lum, type V3 } from './model';
 import { createClouds, type CloudLight, type CloudShape } from './clouds';
 import { GAL, bakeNight, starGeometry, starMaterial } from './night';
 import { createDome, type Shared } from './dome';
@@ -75,8 +75,11 @@ export function createSky(engine: Engine): SkyView {
       G.set(c.x, c.y, c.z, pole.x, pole.y, pole.z, along.x, along.y, along.z); S.copy(G).transpose().multiply(GAL);
     } else G.copy(GAL).multiply(S.clone().transpose());
   }
+  let adaptT = 1;
   function shade(e: EnvState) {
     const lock = look.lockTime !== undefined, moonAmt = look.moon ?? (lock ? 0 : 1); light = computeLight(at, look, e, moonAmt);
+    // 眼睛适应：太阳落了月亮没起的那一两个时辰环境光只有午夜的三分之一，抬一抬曝光，别让岛和浪糊成黑。锁定时辰的海域已逐片调过，不动
+    adaptT = lock ? 1 : clamp((0.11 / Math.max(1e-4, lum(light.amb) + 0.1 * lum(light.moonCol) + 0.1 * lum(light.horizon) + 0.12 * lum(light.sunCol))) ** 0.7, 1, 2.4);
     const L = light, el = L.elev, nn = L.night * L.night, starK = lock ? Math.max(nn, 0.5) : nn;
     // 天空表
     const sh = Math.max(1e-3, Math.hypot(L.sun[0], L.sun[2])); lutU.uSunAz.value.set(L.sun[0] / sh, L.sun[2] / sh); toV(lutU.uD0.value, L.sun); toV(lutU.uC0.value, L.c0); toV(lutU.uD1.value, L.moon); toV(lutU.uC1.value, L.c1); toV(lutU.uFloor0.value, L.floor0); toV(lutU.uFloor1.value, L.floor1); toV(lutU.uCold.value, L.coldC); lutU.uMie.value = at.mie; lutU.uSat.value = L.sat; toV(lutU.uTint.value, at.tint);
@@ -92,7 +95,7 @@ export function createSky(engine: Engine): SkyView {
     const c = e.cloud, st = smooth(0.35, 1, e.lightning) * smooth(0.8, 1, c) + (regionId === 'leize' ? 0.6 * smooth(0.75, 1, c) : 0), over = smooth(0.62, 0.98, c);
     shape.storm = clamp(st); shape.cover = clamp(0.17 + 0.46 * c + 0.34 * over); shape.base = lerp(lerp(1250, 900, over), 560, shape.storm); shape.thick = lerp(lerp(620 + 1350 * c, 1300, over), 2300, shape.storm); shape.density = lerp(1, 1.25, over); shape.cirrus = clamp(0.30 + 0.75 * c) * (1 - over); shape.over = over;
     shape.cover *= smooth(0.10, 0.27, c); // 云很少时宁可只留薄卷云：星空前飘几团小黑影最煞风景
-    toV(cl.dir, L.cloudDir); if (cl.dir.y < 0.05) { cl.dir.y = 0.05; cl.dir.normalize(); } const oc = L.overcast; toV(cl.low, L.cloudLow).multiplyScalar((1 - 0.55 * oc) * lerp(1, 1.2, L.day)); toV(cl.high, L.cloudHigh);
+    toV(cl.dir, L.cloudDir); if (cl.dir.y < 0.05) { cl.dir.y = 0.05; cl.dir.normalize(); } const oc = L.overcast; toV(cl.low, L.cloudLow).multiplyScalar((1 - 0.55 * oc) * lerp(1, 1.2, L.day) * (1 - 0.34 * smooth(0.05, 0.5, e.rain) * (1 - e.lightning))); toV(cl.high, L.cloudHigh);
     toV(cl.ambTop, L.zenith).lerp(toV(a3, L.amb), 0.6).multiplyScalar(lerp(1.0, 0.95, oc)); toV(cl.ambBot, L.amb).lerp(toV(a3, L.horizon), 0.35).multiplyScalar(lerp(0.62, 0.42, oc)); if (!look.cloudColor) cl.tint.setScalar(1); else { toV(cl.tint, look.cloudColor); cl.tint.lerp(a3.setScalar(1), 0.35); } cl.tint.multiplyScalar(1 - 0.35 * e.ash);
     cl.hazeCol.copy(U.uFogCol.value).lerp(U.uFogSun.value, 0.25); cl.haze = 1 / lerp(26000, 12000, clamp(look.hazeDensity / 0.001));
     clouds.speed.set(-Math.sin(e.windDir), -Math.cos(e.windDir)).multiplyScalar(6 + e.wind * 1.6);
@@ -132,7 +135,7 @@ export function createSky(engine: Engine): SkyView {
     update(e, f) {
       if (e.region !== regionId) { regionId = e.region; force = true; }
       env = e; if (Math.abs(e.time - (light ? lastTime : e.time)) > 0.25) force = true; lastTime = e.time; starSpin += f.dt * 0.00035;
-      weather(e, f.dt, force); if (force || n++ % 3 === 0) shade(e);
+      const snap = force; weather(e, f.dt, force); if (force || n++ % 3 === 0) shade(e); engine.final.adapt = snap ? adaptT : damp(engine.final.adapt, adaptT, 0.8, f.dt);
       // 流星：夜里偶有，琉璃与北冥多些
       if (metT > 0) { metT -= f.dt * 1.5; const k = 1 - metT, w = u.uMet.value; w.w = Math.max(0, Math.sin(Math.PI * clamp(k))) * (1 - U.uFogDen.value * 200); const hd = a3.lerpVectors(m0, m1, clamp(k)); u.uMet2.value.set(hd.x, hd.y, hd.z, 0); const tail = clamp(k - 0.35); w.x = lerp(m0.x, m1.x, tail); w.y = lerp(m0.y, m1.y, tail); w.z = lerp(m0.z, m1.z, tail); if (metT <= 0) w.w = 0; }
       else if (light.night > 0.9 && (metAt -= f.dt) < 0) { metAt = (look.milkyway ? 9 : 35) * (0.4 + 1.2 * frac(f.t * 7.13)); api.meteor(); }

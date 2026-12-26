@@ -11,7 +11,7 @@ import { createTerrain } from './terrain-mesh';
 import { createSeabed } from './seabed';
 import LandWorker from './terrain.worker?worker&inline';
 
-interface PartsModule { buildFlora?: BuildFlora; buildHarbor?: BuildHarbor; buildLandmark?: BuildLandmark; buildRocks?: BuildRocks }
+interface PartsModule { buildFlora?: BuildFlora; buildHarbor?: BuildHarbor; buildLandmark?: BuildLandmark; buildRocks?: BuildRocks; getLib?(e: Engine, r: RegionDef): { release(): void } }
 const PARTS = import.meta.glob('./parts/index.ts') as Record<string, () => Promise<PartsModule>>;
 const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 /** 选项只给开发页用：parts=false 不装部件，worker=false 强制主线程分片 */
@@ -24,9 +24,9 @@ async function generate(region: RegionDef, useWorker: boolean, tick: (k: number)
     const n = Math.min(3, defs.length, Math.max(1, (navigator.hardwareConcurrency || 2) - 1));
     await Promise.all(Array.from({ length: n }, () => new Promise<void>((res, rej) => {
       const w = new LandWorker(), t = setTimeout(() => { w.terminate(); rej(new Error('timeout')); }, 25000), end = (f: () => void) => { clearTimeout(t); w.terminate(); f(); };
-      const go = () => { if (next >= order.length) return end(res); const i = order[next++]!; w.postMessage({ i, def: defs[i], region }); };
+      let pend = 0; const go = () => { if (next < order.length) { const i = order[next++]!; pend++; w.postMessage({ i, def: defs[i], region }); } else if (!pend) end(res); }; // 手上总压着两座岛：主线程在忙别的时 Worker 不至于干等
       w.onerror = (e) => { e.preventDefault(); end(() => rej(new Error('worker'))); };
-      w.onmessage = (e: MessageEvent<{ i: number; own: Own }>) => { out[e.data.i] = e.data.own; tick(++done / defs.length); go(); }; go();
+      w.onmessage = (e: MessageEvent<{ i: number; own: Own }>) => { out[e.data.i] = e.data.own; pend--; tick(++done / defs.length); go(); }; go(); go();
     }))); return out;
   } catch { /* 落到主线程 */ }
   for (let i = 0; i < defs.length; i++) { if (!out[i]) { out[i] = buildOwn(defs[i]!, region); await breathe(); } tick((i + 1) / defs.length); }
@@ -35,7 +35,8 @@ async function generate(region: RegionDef, useWorker: boolean, tick: (k: number)
 const fallbackHarbor = (id: string, name: string, p: HarborPad): HarborView => { const at = (k: number, s = 0) => [p.x + p.dir[0] * k - p.dir[1] * s, p.z + p.dir[1] * k + p.dir[0] * s] as const, [bx, bz] = at(p.berthOut), [cx, cz] = at(p.pad * 3.4, p.pad * 1.6); return { id, name, berth: { x: bx, z: bz, yaw: Math.atan2(-p.dir[1], p.dir[0]) }, cam: { pos: [cx, 16, cz], look: [p.x, 6, p.z] }, spots: [-8, -3, 3, 8].map((s) => { const [x, z] = at(p.pad * 0.55, s); return { x, y: p.y, z, yaw: Math.atan2(-p.dir[0], -p.dir[1]) }; }) }; };
 
 export async function buildLand(engine: Engine, region: RegionDef, flags: Record<string, number>, onProgress: (k: number) => void = () => {}, opt: LandOptions = {}): Promise<LandView> {
-  let field: LandField; const own = await generate(region, opt.worker !== false, (k) => onProgress(k * 0.55)); field = compose(region, own, flags); onProgress(0.62); await breathe();
+  let field: LandField; const gen = generate(region, opt.worker !== false, (k) => onProgress(k * 0.55)), load = opt.parts === false ? undefined : PARTS['./parts/index.ts'], mod = load ? await load() : null, hold = mod?.getLib?.(engine, region), own = await gen; // Worker 算地形时主线程正好把部件贴图烤好
+  field = compose(region, own, flags); onProgress(0.62); await breathe();
   const kinds = [...new Set(region.islands.map((d) => d.kind))].sort((a, b) => (a === 'home' ? 1 : 0) - (b === 'home' ? 1 : 0)).slice(0, 2) as IslandKind[];
   const terrain = createTerrain(engine, region, kinds, own.reduce((s, o) => s + o.tiles.length, 0)), group = new THREE.Group(); group.name = 'land'; group.add(terrain.group);
   let fed = 0; await terrain.setField(field, async () => { onProgress(0.62 + 0.18 * Math.min(1, ++fed / (field.tiles.length + 1))); await breathe(); });
@@ -44,7 +45,6 @@ export async function buildLand(engine: Engine, region: RegionDef, flags: Record
   // 部件
   interface Isle { own: Own; parts: Part[]; harbor: HarborView | null }
   const isles: Isle[] = own.map((o) => ({ own: o, parts: [], harbor: null })), nrm = (x: number, z: number, out: THREE.Vector3) => { const e = 1.5; return out.set(field.heightAt(x - e, z) - field.heightAt(x + e, z), 2 * e, field.heightAt(x, z - e) - field.heightAt(x, z + e)).normalize(); }, tmp = new THREE.Vector3();
-  const load = opt.parts === false ? undefined : PARTS['./parts/index.ts'], mod = load ? await load() : null;
   // 隐藏中的岛也要按「它在场」的高度建部件，否则剧情让它现身时树都栽在海底
   const full = mod && field.owners.length < own.reduce((s, o) => s + o.tiles.length, 0) ? compose(region, own, Object.fromEntries(region.islands.flatMap((d) => (d.shownIf ? [[d.shownIf, 1]] : [])))) : null, live = field; if (full) field = full;
   for (let i = 0; i < isles.length; i++) {
@@ -53,7 +53,7 @@ export async function buildLand(engine: Engine, region: RegionDef, flags: Record
       add(mod.buildRocks?.(c), 'rocks'); await breathe(); add(mod.buildFlora?.(c), 'flora'); await breathe(); add(mod.buildLandmark?.(c, flags), 'landmark'); if (pad && mod.buildHarbor) s.harbor = (add(mod.buildHarbor(c, pad, flags), 'harbor') as ReturnType<BuildHarbor>).view; await breathe(); }
     if (pad && !s.harbor) s.harbor = fallbackHarbor(d.id, d.harbor!.name ?? d.name, pad); onProgress(0.8 + (0.2 * (i + 1)) / isles.length);
   }
-  field = live;
+  field = live; hold?.release();
   const harbors: HarborView[] = [], col: { x: number; z: number; r: number }[] = [], GRID = 64, cells = new Map<number, { x: number; z: number; r: number }[]>();
   const visible = () => new Set(field.owners), refresh = () => { const v = visible(); harbors.length = 0; col.length = 0; cells.clear();
     for (const s of isles) { const on = v.has(s.own.id); for (const p of s.parts) p.object.visible = on; if (!on) continue; if (s.harbor) harbors.push(s.harbor); for (const f of s.own.floes) if (f.r > 5) col.push({ x: f.x, z: f.z, r: f.r * 0.92 }); for (const p of s.parts) if (p.colliders) col.push(...p.colliders); }

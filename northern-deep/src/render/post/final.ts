@@ -25,7 +25,7 @@ export interface FinalPass {
   mat: THREE.ShaderMaterial; focus: FocusFx;
   /** 泛光与体积光贴图；为 null 时跳过 */
   bloom: THREE.Texture | null; bloomAmt: number; rays: THREE.Texture | null; raysCol: THREE.Vector3;
-  exposure: number;
+  exposure: number; /** 眼睛适应：天越黑抬得越多，由天空模块写 */ adapt: number;
   /** 立即写入调色；blend 0..1 为向目标混合的比例 */
   setGrade(g: SkyLook['grade'], blend?: number): void;
   sync(w: number, h: number, frame: number): void;
@@ -64,7 +64,7 @@ export function createFinal(): FinalPass {
   });
   const tgt = { gain: new THREE.Vector3(1, 1, 1), lift: new THREE.Vector3(), sat: 1, con: 1 };
   const f: FinalPass = {
-    mat, focus: { vignette: 0, desat: 0, chroma: 0, flash: 0, letterbox: 0 }, bloom: null, bloomAmt: 0, rays: null, raysCol: new THREE.Vector3(), exposure: 0.88,
+    mat, focus: { vignette: 0, desat: 0, chroma: 0, flash: 0, letterbox: 0 }, bloom: null, bloomAmt: 0, rays: null, raysCol: new THREE.Vector3(), exposure: 0.88, adapt: 1,
     setGrade(gr, k = 1) {
       const t = gr?.temp ?? 0, m = gr?.tint ?? 0; // temp>0 偏暖，tint>0 偏品红
       tgt.gain.set(1 + t * 1.1 + m * 0.4, 1 - m * 0.8, 1 - t * 1.4 + m * 0.4); tgt.gain.multiplyScalar(1 / (tgt.gain.x * 0.2126 + tgt.gain.y * 0.7152 + tgt.gain.z * 0.0722));
@@ -72,7 +72,8 @@ export function createFinal(): FinalPass {
       u.uGain.value.lerp(tgt.gain, k); u.uLift.value.lerp(tgt.lift, k); u.uSC.value.lerp(new THREE.Vector2(gr?.sat ?? 1, gr?.contrast ?? 1), k);
     },
     sync(w, h, frame) {
-      const o = f.focus; u.uFocus.value.set(o.vignette, o.desat, o.chroma, o.flash); u.uBox.value = o.letterbox; u.uExp.value = f.exposure; { const d = 1 - U.uNight.value; u.uDay.value.set(1 + 0.1 * d, 1 + 0.12 * d); } // 白天多给一成反差与彩度；夜里本来就贴着趾部，再压就糊成黑 u.uPx.value.set(1 / w, 1 / h); u.uSeed.value = (frame % 8) * 5.588;
+      const o = f.focus; u.uFocus.value.set(o.vignette, o.desat, o.chroma, o.flash); u.uBox.value = o.letterbox; u.uExp.value = f.exposure * f.adapt; { const d = 1 - U.uNight.value; u.uDay.value.set(1 + 0.1 * d, 1 + 0.12 * d); } /* 白天多给一成反差与彩度；夜里本来就贴着趾部，再压就糊成黑 */
+      u.uPx.value.set(1 / w, 1 / h); u.uSeed.value = (frame % 8) * 5.588;
       u.tBloom.value = f.bloom; u.uAmt.value.x = f.bloom ? f.bloomAmt : 0; u.tRays.value = f.rays; u.uAmt.value.y = f.rays ? 1 : 0; u.uRays.value.copy(f.raysCol);
     },
   };

@@ -71,3 +71,8 @@
 .xc.sm .xc-d { padding-bottom: 1rem; mask-image: linear-gradient(#000 calc(100% - 1.5rem), transparent); } .xp .xs-c.wrap .xc.sm { height: 31rem; }
 .xs .xc.lg { grid-template-rows: 16.4rem auto auto auto minmax(0, 1fr) auto; } .xs .xc.lg .xc-a > b { font-size: 11rem; } .xs .xc.lg .xc-d { font-size: calc(1.5rem * var(--fs, 1)); line-height: 1.5; }
 .is-short .xp .xs .xc.lg { grid-template-rows: 5rem auto auto auto minmax(0, 1fr) auto; } .is-short .xs .xc.lg .xc-a > b { font-size: 4rem; } .is-short .xs .xc.lg .xc-a .fishpic { max-height: 5rem; } .is-short .xs .xc.lg .xc-d { font-size: 1.15rem; line-height: 1.35; padding-bottom: .8rem; mask-image: linear-gradient(#000 calc(100% - 1.2rem), transparent); }
+.xc.sm .xc-a > b { line-height: 1.1; }
+.xc.sm .xc-f { flex-wrap: nowrap; overflow: hidden; } .xc.sm .xc-f > i { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.xp .xc.sm.lg { grid-template-rows: 6.8rem auto auto auto minmax(0, 1fr) auto; } .xc.sm.lg .xc-a > b { font-size: 5rem; } .xc.sm.lg .xc-a .fishpic { max-height: 6.4rem; max-width: 12rem; object-fit: contain; } .xc.sm.lg .xc-a > i { display: none; } .xc.sm.lg .xc-t { margin-bottom: .3rem; } .xc.sm.lg .xc-d { font-size: 12px; line-height: 1.42; } .xc.sm .xc-d em { margin-top: .3rem; }
+.is-short .xp .xc.sm.lg { grid-template-rows: 4.8rem auto auto auto minmax(0, 1fr) auto; } .is-short .xc.sm.lg .xc-a > b { font-size: 3.8rem; }
+.xc-f > i::before { flex: none; }

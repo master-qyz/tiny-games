@@ -122,6 +122,6 @@ export function bot(level: 0 | 1 | 2 | number, seed: number, opt: BotOpt = {}): 
         } else { cur = null; if (m && m.phase === 'end' && opt.plan === 'none') break; o.reel = reel; roam(s, c); skills(s, c); }
       }
     }
-    o.lean[0] = want[0]; o.lean[1] = want[1]; if (o.give) o.reel = false; return o;
+    o.lean[0] = want[0]; o.lean[1] = want[1]; if ((s.giant?.d.release ?? 0) > 0) { o.reel = o.strike = false; o.give = true; o.lean[0] = o.lean[1] = 0; } /* 天物收尾要松手 */ if (o.give) o.reel = false; return o;
   };
 }

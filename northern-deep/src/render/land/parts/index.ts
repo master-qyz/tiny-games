@@ -3,4 +3,5 @@ export { buildFlora } from './flora';
 export { buildRocks } from './rocks';
 export { buildHarbor, type HarborPart } from './harbor';
 export { buildLandmark } from './landmark';
+export { getLib } from './mat';
 export { createNpc, type Npc } from './npc';

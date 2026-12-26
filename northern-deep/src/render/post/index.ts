@@ -51,7 +51,7 @@ export function createPost(e: Engine) {
       float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), T = 1.0, p = 0.0, acc = 0.0; float span = t1 - t0;
       for (int i = 0; i < STEPS; i++) { float b = float(i + 1) / float(STEPS); b = b * b * span; float t = t0 + mix(p, b, j), ds = b - p; p = b; vec3 q = uCam + rd * t; float h = max(q.y, 0.0) / uH;
         float n = textureLod(tN, (q + uDrift) * vec3(0.0065, 0.016, 0.0065), 0.0).r * 0.65 + textureLod(tN, (q + uDrift * 1.7) * vec3(0.019, 0.045, 0.019) + 0.3, 0.0).g * 0.35;
-        float a = smoothstep(0.42 + 0.10 * h, 0.80 + 0.06 * h, n) * exp(-h * 1.05) * uAmt * 0.020 * smoothstep(2.0, 22.0, t); float st = exp(-a * ds); acc += T * (1.0 - st); T *= st; }
+        float a = smoothstep(0.42 + 0.10 * h, 0.80 + 0.06 * h, n) * exp(-h * 1.05) * uAmt * 0.020 * smoothstep(2.0, 22.0, t) * (1.0 - smoothstep(260.0, 700.0, t)) /* 远处步子太大采不匀，会织出白线网；那边交给整体雾 */; float st = exp(-a * ds); acc += T * (1.0 - st); T *= st; }
       float c = max(dot(rd, uSunDir), 0.0); vec3 col = atmosCol(rd) * 0.86 + uSkyAmb * 0.22 + uSunCol * (0.018 + 0.12 * pow(c, 10.0)); gl_FragColor = vec4(col * acc, T); }`, uF, { STEPS: 10 });
   const uC = { a: { value: null as THREE.Texture | null }, b: { value: null as THREE.Texture | null }, uPx: { value: new THREE.Vector2() } };
   const comp = mk(`varying vec2 vUv; uniform sampler2D a, b; uniform vec2 uPx; void main(){ vec4 f = (texture2D(b, vUv + uPx * vec2(-0.75, -0.25)) + texture2D(b, vUv + uPx * vec2(0.25, -0.75)) + texture2D(b, vUv + uPx * vec2(0.75, 0.25)) + texture2D(b, vUv + uPx * vec2(-0.25, 0.75))) * 0.25; gl_FragColor = vec4(texture2D(a, vUv).rgb * f.a + f.rgb, 1.0); }`, uC);

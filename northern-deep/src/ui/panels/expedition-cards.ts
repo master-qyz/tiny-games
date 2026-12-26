@@ -23,7 +23,7 @@ export const wash = (key: string) => {
 /** 灵机卡。大字或真鱼在上，名字压着墨；奇物是夜色洒金的，一眼分得出 */
 export function boonCard(c: PanelCtx, v: BoonView, o: { id: string; pick?: () => void; first?: boolean; price?: Kid; off?: string | null; sold?: boolean; small?: boolean }) {
   const short = !!c.root.closest('.is-short'), w = short ? 112 : o.small ? 146 : 232, art = v.blind ? h('b.brush', null, '？') : v.sp ? pic(c, v.sp, w, Math.round(w * 0.56)) : h('b.brush', null, v.ch), up = v.from > 0 && !v.blind;
-  return h('button.xc', { class: `r${v.rarity} k-${v.kind} ${o.small ? 'sm' : ''} ${o.sold ? 'sold' : ''} ${o.off ? 'no' : ''} ${v.blind ? 'bl' : (v.desc + (v.cost ?? '')).length > 88 ? 'lg' : ''}`, 'data-f': o.id, 'data-first': o.first, style: { '--sc': boonInk(v) }, disabled: o.sold, onclick: () => (o.off ? c.toast(o.off, 'bad') : o.pick?.()) },
+  return h('button.xc', { class: `r${v.rarity} k-${v.kind} ${o.small ? 'sm' : ''} ${o.sold ? 'sold' : ''} ${o.off ? 'no' : ''} ${v.blind ? 'bl' : (v.desc + (v.cost ?? '')).length + (v.cost ? 12 : 0) > (o.small ? 50 : 88) ? 'lg' : ''}`, 'data-f': o.id, 'data-first': o.first, style: { '--sc': boonInk(v) }, disabled: o.sold, onclick: () => (o.off ? c.toast(o.off, 'bad') : o.pick?.()) },
     h('span.xc-a', null, wash(v.id), art, v.sp && !v.blind && v.kind === 'soul' && h('i.brush', null, v.ch)),
     h('span.xc-s', null, RAR[v.rarity]), up && h('span.xc-u', null, `精进 ${'〇一二三四'[v.from]} → ${'〇一二三四'[v.lv]}`),
     h('span.xc-n.brush', null, v.blind ? '看不清' : v.name), h('span.xc-t', null, v.blind ? '笔秃了，只剩花色' : [v.school && registry.schools.get(v.school)?.name, v.type].filter(Boolean).join(' · ')),

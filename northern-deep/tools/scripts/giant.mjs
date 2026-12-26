@@ -1,5 +1,5 @@
 // 真主循环里的天物：--id=kun --ph=1,3 --sec=8 [--fin=2,30,50,60,72]。fin：快进到松手，再在这些秒数各拍一张
-const HOME = { yinglong: ['leize', 0], fuyu: ['chenzhou', 0], rongji: ['chijiao', 0], dengta: ['guixu', 0], xingluo: ['liuli', 22.5], xuanying: ['shuangmen', 21], kun: ['beiming', 4.6], peng: ['tianhai', 17.6] };
+const HOME = { yinglong: ['leize', 0], fuyu: ['qianyu', 8], rongji: ['chijiao', 0], dengta: ['chenzhou', 23], xingluo: ['liuli', 22.5], xuanying: ['shuangmen', 21], kun: ['beiming', 4.6], peng: ['tianhai', 17.6] };
 export default async ({ shot, step, ev, log, enter, talk, opt }) => {
   const id = opt.id ?? 'kun', [r0, t0] = HOME[id], r = opt.r ?? r0, t = +(opt.t ?? (t0 || 15)), flags = ['ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7']; if (id === 'kun') flags.push('ch8', 'home_north'); if (id === 'peng') flags.push('ch8', 'home_north', 'ch9', 'giant_kun', 'sky_open');
   await enter({ r, t, lv: 52, coin: 1e5, flags, patch: { unlocked: ['qingluo', r], ship: 'fuchuan', ships: ['sanban', 'fuchuan'] } }); await step(0.5); await ev(() => __game.story.clear());

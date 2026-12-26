@@ -90,7 +90,7 @@ export function layout(school: SchoolId, a: ActiveSkill[], p: Passive[], heart: 
   ];
 }
 /** 得势与失势：每派都有顺手的招和别扭的招，换一条鱼就该想想换不换流派。只有主修那派算数，双修不叠 */
-export const SHI = { sec: 9, up: 1.45, down: 0.66, upPos: 1.3, downPos: 0.75 };
+export const SHI = { sec: 9, up: 1.55, down: 0.6, upPos: 1.3, downPos: 0.75 };
 /** 立刻得势：给「没拆就作废了」的打法用（冰面撞、封招、机关代劳） */
 export const rise = (c: FightCtx) => { c.unbuff('shi.down'); c.buff('shi.up', '得势', SHI.sec, { mods: { power: { more: SHI.up }, posture: { more: SHI.upPos } } }); };
 const main = (c: FightCtx, core: Passive) => { let b: Passive | undefined, n = 0; for (const p of c.loadout.passives) if (p.def.tags?.includes('core') && p.lv > n) { n = p.lv; b = p.def; } return b === core; };

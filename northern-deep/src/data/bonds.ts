@@ -47,8 +47,8 @@ bond('bengshan', 'zhiyin', '黄钟大吕', (lv) => `满弦之音最洪亮：在�
 bond('liushui', 'jinglei', '水引雷', (lv) => `雷走水路。拆招时若潮过 15 点，便耗 15 点把雷引进水里：伤 ${v(lv, [0.5, 0.8])}，并留下 ${v(lv, [3, 5])} 层电荷接着响。每顿一次竿得 1.5 点潮。`, {
   counter(c, _e, lv) { if (res(c, 'chao') >= 15) { spend(c, 'chao', 15); D(c, v(lv, [0.5, 0.8]), 'shuiyin', ['thunder']); c.after(0.35, (k) => k.status('charge', v(lv, [3, 5]))); c.fx('thunder.trail', 1); } }, strike(c) { if (icd(c, 's', 0.5)) add(c, 'chao', 1.5); },
 });
-bond('liushui', 'shuangtian', '冰消', (lv) => `冰消为水，水冷成冰。放线时每 0.5 秒化开 1 层寒，变成 ${v(lv, [6, 9])} 点潮、伤 ${v(lv, [0.16, 0.26])}；潮过半时收线，每 ${v(lv, [2, 1.4])} 秒又凝 1 层寒。`, {
-  tick(c, dt, lv) { if (!fighting(c)) return; if (giving(c)) { if (c.stacks('chill') > 0 && every(c, 'm', dt, 0.5)) { c.consume('chill', 1); add(c, 'chao', v(lv, [6, 9])); D(c, v(lv, [0.16, 0.26]), 'bingxiao', ['ice']); c.fx('water.trail', 0.4); } } else if (c.input.reel && res(c, 'chao') >= 50 && every(c, 'n', dt, v(lv, [2, 1.4]))) c.status('chill', 1); },
+bond('liushui', 'shuangtian', '冰消', (lv) => `冰消为水，水冷成冰。放线时每 0.5 秒化开 1 层寒，变成 ${v(lv, [6, 9])} 点潮、伤 ${v(lv, [0.28, 0.44])}；潮过半时收线，每 ${v(lv, [2, 1.4])} 秒又凝 1 层寒。`, {
+  tick(c, dt, lv) { if (!fighting(c)) return; if (giving(c)) { if (c.stacks('chill') > 0 && every(c, 'm', dt, 0.5)) { c.consume('chill', 1); add(c, 'chao', v(lv, [6, 9])); D(c, v(lv, [0.28, 0.44]), 'bingxiao', ['ice']); c.fx('water.trail', 0.4); } } else if (c.input.reel && res(c, 'chao') >= 50 && every(c, 'n', dt, v(lv, [2, 1.4]))) c.status('chill', 1); },
   frozen(c, lv) { add(c, 'chao', v(lv, [12, 20])); },
 });
 bond('liushui', 'bailin', '如鱼得水', (lv) => `水够深，鱼才活泛：潮过 30 点时役鱼强度 +${pct(v(lv, [0.2, 0.34]))}；役鱼每出手一次，带起 ${v(lv, [2.5, 4])} 点潮。`, {
@@ -63,8 +63,8 @@ bond('liushui', 'tiangong', '水碓', (lv) => `潮水推着轮子转：每涌走
 bond('liushui', 'zhiyin', '曲水流觞', (lv) => `曲成则水至，得 ${v(lv, [8, 12])} 点潮。潮过 40 时成曲，酒杯顺水漂到它嘴边：耗 15 点潮，伤 ${v(lv, [0.6, 0.95])}、醉 1 层、拉近 2 米。`, {
   song(c, e, lv) { if (e.echo) return; if (res(c, 'chao') >= 40) { spend(c, 'chao', 15); D(c, v(lv, [0.6, 0.95]), 'liushang', ['song']); c.status('drunk', 1); c.pull(2); c.fx('water.ring', 1); } add(c, 'chao', v(lv, [8, 12])); },
 });
-bond('jinglei', 'shuangtian', '冬雷震震', (lv) => `冬雷震震，夏雨雪。冻住它的一刻，身上电荷当场引爆，每层伤 ${v(lv, [0.32, 0.46])}，并重新带上 ${v(lv, [5, 7])} 层。拆招引爆时，添 1 层寒。`, {
-  frozen(c, lv) { const n = c.consume('charge'); if (n) bolt(c, n * v(lv, [0.32, 0.46]), n * 0.6, 'bond.donglei', ['bond'], 1.2); c.status('charge', v(lv, [5, 7])); }, counter(c) { c.status('chill', 1); },
+bond('jinglei', 'shuangtian', '冬雷震震', (lv) => `冬雷震震，夏雨雪。冻住它的一刻，身上电荷当场引爆，每层伤 ${v(lv, [0.26, 0.36])}，并重新带上 ${v(lv, [5, 7])} 层。拆招引爆时，添 1 层寒。`, {
+  frozen(c, lv) { const n = c.consume('charge'); if (n) bolt(c, n * v(lv, [0.26, 0.36]), n * 0.6, 'bond.donglei', ['bond'], 1.2); c.status('charge', v(lv, [5, 7])); }, counter(c) { c.status('chill', 1); },
 });
 bond('jinglei', 'bailin', '雷公点将', (lv) => `役鱼每出手一次，牙上带电，添 ${v(lv, [0.45, 0.7])} 层电荷。拆招引爆时，雷声就是号令：${v(lv, [1, 2])} 条役鱼立刻出手。`, {
   companion(c, _e, lv) { const k = whole(c, 'z', v(lv, [0.45, 0.7])); if (k) c.status('charge', k); }, counter(c, _e, lv) { sic(c, v(lv, [1, 2])); c.fx('thunder.chain', 0.7); },
@@ -86,8 +86,8 @@ bond('shuangtian', 'bailin', '冰下有鱼', (lv) => `冰面下不止它一条�
 bond('shuangtian', 'chengfeng', '朔风', (lv) => `北风卷地。风势过四成时，每 ${v(lv, [1.9, 1.3])} 秒吹去 1 层寒；冻住它时风势 +${v(lv, [15, 25])}，冰碴子跟着风再刮一遍，伤 ${v(lv, [1.8, 2.8])}。`, {
   tick(c, dt, lv) { if (fighting(c) && res(c, 'feng') >= 40 && every(c, 'c', dt, v(lv, [1.9, 1.3]))) c.status('chill', 1); }, frozen(c, lv) { add(c, 'feng', v(lv, [15, 25])); D(c, v(lv, [1.8, 2.8]), 'shuofeng', ['ice', 'wind']); c.fx('wind.rain', 1); },
 });
-bond('shuangtian', 'tiangong', '凿冰', (lv) => `冰上架炮，稳得很。它身上有寒时用机关，每层寒多伤 ${v(lv, [0.07, 0.1])}（冻住算 12 层），并再添 ${v(lv, [1, 2])} 层寒。`, {
-  skill(c, e, lv) { if (!isGad(e.tags)) return; const n = frozen(c) ? 12 : c.stacks('chill'); if (n) D(c, n * v(lv, [0.07, 0.1]), 'zaobing', ['gadget', 'ice']); c.status('chill', v(lv, [1, 2])); },
+bond('shuangtian', 'tiangong', '凿冰', (lv) => `冰上架炮，稳得很。它身上有寒时用机关，每层寒多伤 ${v(lv, [0.1, 0.15])}（冻住算 12 层），并再添 ${v(lv, [1, 2])} 层寒。`, {
+  skill(c, e, lv) { if (!isGad(e.tags)) return; const n = frozen(c) ? 12 : c.stacks('chill'); if (n) D(c, n * v(lv, [0.1, 0.15]), 'zaobing', ['gadget', 'ice']); c.status('chill', v(lv, [1, 2])); },
 });
 bond('shuangtian', 'zhiyin', '阳春白雪', (lv) => `曲高和寡，唯雪能和。每成一曲添 ${v(lv, [1, 2])} 层寒；它冻着时成曲，那首曲以 ${pct(v(lv, [0.5, 0.75]))} 的力道再响一遍。`, {
   song(c, e, lv) { if (e.echo) return; if (frozen(c)) c.after(0.4, (k) => echo(k, e.id, v(lv, [0.5, 0.75]))); else c.status('chill', v(lv, [1, 2])); }, frozen(c, lv) { const s = lastSong(c); if (s) c.after(0.3, (k) => echo(k, s, v(lv, [0.3, 0.45]))); },
@@ -101,8 +101,8 @@ bond('bailin', 'tiangong', '木鱼', (lv) => `机关也算役鱼。场上有机�
 bond('bailin', 'zhiyin', '游鱼出听', (lv) => `瓠巴鼓瑟，游鱼出听。每成一曲，${v(lv, [1, 2])} 条役鱼听得入神，跟着出手；场上每多一种族类，你的曲再多伤 ${v(lv, [0.12, 0.19])}。`, {
   song(c, e, lv) { if (e.echo) return; sic(c, v(lv, [1, 2])); D(c, 0.1 + clans(c) * v(lv, [0.12, 0.19]), 'chuting', ['song', 'companion']); },
 });
-bond('chengfeng', 'tiangong', '木牛流马', (lv) => `风推着机关走。每攒 ${v(lv, [70, 50])} 点风势，各件机关补 1 次；风势过半时用机关，多伤 ${v(lv, [0.35, 0.55])}。`, {
-  tick(c, _d, lv) { const now = res(c, 'feng'), g = Math.max(0, now - (c.mem.f ?? now)); c.mem.f = now; const k = whole(c, 'm', g / v(lv, [70, 50])); if (k) c.charge('gadget', k); }, skill(c, e, lv) { if (isGad(e.tags) && res(c, 'feng') >= 50) { D(c, v(lv, [0.35, 0.55]), 'liuma', ['gadget', 'wind']); c.fx('wood.trail', 0.6); } },
+bond('chengfeng', 'tiangong', '木牛流马', (lv) => `风推着机关走。每攒 ${v(lv, [70, 50])} 点风势，各件机关补 1 次；风势过半时用机关，多伤 ${v(lv, [0.8, 1.25])}。`, {
+  tick(c, _d, lv) { const now = res(c, 'feng'), g = Math.max(0, now - (c.mem.f ?? now)); c.mem.f = now; const k = whole(c, 'm', g / v(lv, [70, 50])); if (k) c.charge('gadget', k); }, skill(c, e, lv) { if (isGad(e.tags) && res(c, 'feng') >= 50) { D(c, v(lv, [0.8, 1.25]), 'liuma', ['gadget', 'wind']); c.fx('wood.trail', 0.6); } },
 });
 bond('chengfeng', 'zhiyin', '风入松', (lv) => `风过松林，自成曲调。成曲时风势 +${v(lv, [7, 11])}；风势过半时成曲，松涛应和，伤 ${v(lv, [0.5, 0.8])}、拉近 1.5 米。`, {
   song(c, e, lv) { if (e.echo) return; if (add(c, 'feng', v(lv, [7, 11])) >= 50) { D(c, v(lv, [0.5, 0.8]), 'rusong', ['song', 'wind']); c.pull(1.5); c.fx('wind.ring', 0.8); } },
