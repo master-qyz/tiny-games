@@ -11,6 +11,9 @@ import { buildSet, shopModel, shadowMat, SPOT } from './garageSet.js';
 import { Rig } from './rig.js';
 import { Mood } from './garageLight.js';
 import { prizeStage } from './garageStage.js';
+import { VanShow } from './vanShow.js';
+import { GearShow } from './gearShow.js';
+import { vanLevels, gearLevels } from '../data/stages.js';
 
 const CASH_MAX = 460, GOLD_MAX = 150;
 const VAN_YAW = -0.62;
@@ -131,6 +134,7 @@ export class Garage {
     this.stage = prizeStage(); this.prize = this.stage.group; this.prizeSpin = this.stage.spin; s.add(this.prize);
     this.set.room.rf.hide.push(this.fx.object, this.prize);
     this.tab = 'job'; this.key = {}; this.outcome = 'result'; this.orbit = 0; this.t = 0;
+    this.vanShow = new VanShow(this); this.gearShow = new GearShow(this);
     this.refresh(true);
   }
 
@@ -141,6 +145,7 @@ export class Garage {
   focus(tab, now = false) {
     const was = this.tab; this.tab = tab; if (tab === 'result') tab = this.outcome; this.mood.set(tab, now); this.set.group.visible = tab !== 'prize'; this.set.seat.visible = this.outcome !== 'result' && this.tab === 'result'; const s = SHOTS[tab]; this.prize.visible = tab === 'prize';
     this.rig.rate = tab === 'prize' || now ? 99 : 3.4; this.rig.aim({ ...s }, now || tab === 'prize'); this.orbit = 0;
+    this.vanShow.focus(this.tab); this.gearShow.focus(this.tab);
     if (this.tab === 'result') this.gather(); else { if (was === 'result' && tab !== 'prize') this.dismiss(); if (PLAYER_AT[tab]) this.player.goto(PLAYER_AT[tab], 4.4); }
   }
   /** 结算站位：得手了一伙人围着钱堆庆祝；翻车了就剩主角坐在木箱上发愣 */
@@ -161,8 +166,7 @@ export class Garage {
     const st = this.state, d = st.d, U = (id) => st.lvl('up', id);
     if (!this.freeze) [this.cash.to, this.gold.to] = pileCount(d.cash);
     if (now) { this.cash.cur = this.cash.to; this.gold.cur = this.gold.to; this.cash.done = this.gold.done = -1; for (const p of [this.cash, this.gold]) { for (let i = 0; i < p.n; i++) p.put(i, 1); p.mesh.count = p.cur; p.mesh.instanceMatrix.needsUpdate = true; } }
-    const parts = { armor: U('armor'), engine: U('engine'), nitro: U('nitro'), tires: U('tires'), cargo: U('cargo') }, vk = JSON.stringify(parts);
-    if (vk !== this.key.van) { this.key.van = vk; this.van.setLevel?.(Math.round(Object.values(parts).reduce((a, b) => a + b, 0) / 4), parts); }
+    this.vanShow.sync(vanLevels(st), now); this.gearShow.sync(gearLevels(st), now);
     this.player.c.setBag(clamp(0.15 + U('backpack') * 0.09, 0, 1));
     const bk = BANKS.map((b) => (st.bank(b.id).unlocked ? (st.bank(b.id).wins ? 2 : 1) : 0)).join('');
     if (bk !== this.key.bank) { this.key.bank = bk; this.set.board.redraw(st); }
@@ -191,6 +195,7 @@ export class Garage {
 
   /** 购买反馈 */
   react(cat, id, first) {
+    if (cat === 'up') (this.state.def('up', id).tab === 'van' ? this.vanShow : this.gearShow).react(id, this.state.lvl('up', id));
     const P = (x, y, z) => _p.set(x, y, z), at = this.player.root.position;
     if (cat === 'up' && this.state.def('up', id).tab === 'van') { this.vanKick = 1; this.rig.kick(0.07); this.fx.emit('spark', P(SPOT.van[0], 1.2, SPOT.van[2] + 1), 26, { speed: 4, up: 3 }); this.fx.emit('smoke', P(SPOT.van[0], 0.3, SPOT.van[2]), 8, { speed: 2, up: 0.6 }); }
     else if (cat === 'up') { this.player.do('cheer', 1.1); this.rig.kick(0.05); this.fx.emit('star', P(at.x, 1.4, at.z), 12, { speed: 2.4, up: 3 }); }
@@ -206,7 +211,7 @@ export class Garage {
 
   update(dt) {
     this.t += dt; const t = this.t;
-    this.cash.update(dt); this.gold.update(dt); this.fx.update(dt);
+    this.cash.update(dt); this.gold.update(dt); this.fx.update(dt); this.vanShow.update(dt); this.gearShow.update(dt);
     // 走动
     this.player.update(dt);
     for (const id in this.crew) {

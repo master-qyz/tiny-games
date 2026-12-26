@@ -4,6 +4,7 @@ import { LOOT, BOX_DROPS } from '../data/config.js';
 import { makeRng, clamp, easeOutBack } from '../core/util.js';
 import { Kit, box, taper } from '../art/kit.js';
 import * as P from '../art/props.js';
+import { FURN } from './furn.js';
 import { lootMesh } from '../art/loot.js';
 import { mat } from '../art/materials.js';
 import { Grid, CELL } from './grid.js';
@@ -159,6 +160,12 @@ export class Level {
         const mesh = lootMesh('trophy', { bankId }); mesh.position.copy(top); this.root.add(mesh);
         this.trophy = { x: m.x, z: m.z, top, mesh, base: ped, taken: false }; this.total += this.val('trophy');
       } else this._swap(m, out, put, rack, wallBox, ped);
+    }
+    // 家具：[名字, cx, cz, 朝向(四分之一圈数), 选项]
+    for (const [id, cx, cz, r = 0, o = {}] of this.map.props || []) {
+      const f = FURN[id], x = this.grid.X(cx), z = this.grid.Z(cz), yaw = (r * Math.PI) / 2, m = f.make(o); put(m, { x, z, yaw }); out.push(m);
+      if (f.gate) for (const s of [-1, 1]) { const e = (f.w - f.gate) / 2, k = s * (f.w - e) / 2; this._solid(x + Math.cos(yaw) * k, z - Math.sin(yaw) * k, yaw, e, f.d, f.h); }
+      else this._solid(x, z, yaw, f.w, f.d, f.h);
     }
     // 装饰
     const deco = { p: ['plant', 0.5, 0.5], d: ['desk', 1.7, 0.75], k: ['crate', 0.9, 0.9], l: ['lamp', 0.36, 0.36], r: ['barrier', 1.6, 0.3] };

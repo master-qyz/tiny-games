@@ -29,8 +29,15 @@ export class Grid {
     this.van.door = { x: v.x - 1.72, z: this.van.z - 1.35 };  // 驾驶座旁
     this.start = this.marks['@'][0];
     this.solidBox(v.x - 1.06, this.van.z - 2.5, v.x + 1.06, this.van.rear, { tag: 'van', h: 2.3 });
+    this.front = this._front();
     // 空处与地图外都是实心
     this.navs = new Map();
+  }
+  /** 正门：院子进大厅的那个门洞 { x0, x1, x, w, z }（z 为墙中线，院子在 −Z 一侧） */
+  _front() {
+    const s = this.start; let cz = s.cz + 1; while (cz < this.H - 1 && !this.rows[cz].includes('#')) cz++;
+    let a = s.cx, b = s.cx; while (!isWall(this.at(a - 1, cz)) && a > 0) a--; while (!isWall(this.at(b + 1, cz)) && b < this.W - 1) b++;
+    const x0 = this.X(a) - 1, x1 = this.X(b) + 1; return { x0, x1, x: (x0 + x1) / 2, w: x1 - x0, z: this.Z(cz), cz };
   }
   X(cx) { return this.ox + (cx + 0.5) * CELL; }
   Z(cz) { return this.oz + (cz + 0.5) * CELL; }
