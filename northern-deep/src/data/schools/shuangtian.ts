@@ -33,19 +33,19 @@ const core: Passive = {
 
 // ───── 主动 ─────
 const hanchao = active(S, 'st.hanchao', '寒潮', ['倒春寒', '凛冽'], 20, 8, ['chill'],
-  (lv) => (lv === 3 ? '已经冻过它也不要紧：本次不受抗寒影响，直接挂上 7 层寒，8 秒内它每出一招再挨 1 层。' : lv === 4 ? '挂 3 层寒；7 秒内你每顿一次竿，就再抖落一点寒气（约每三次添 2 层）。手勤，它就冷。' : `一阵冷风压过水面，添 ${v(lv, [3, 4])} 层寒、伤 0.5。`),
+  (lv) => (lv === 3 ? '已经冻过它也不要紧：本次不受抗寒影响，直接挂上 7 层寒、伤 0.5，8 秒内它每出一招再挨 1 层。' : lv === 4 ? '挂 3 层寒、伤 0.6；7 秒内你每顿一次竿，就再抖落一点寒气（约每三次添 2 层）。手勤，它就冷。' : `一阵冷风压过水面，添 ${v(lv, [3, 4])} 层寒、伤 ${v(lv, [0.9, 1.1])}。`),
   (c, lv) => {
-    if (lv === 3) { const to = Math.min(10, c.stacks('chill') + 7); for (let i = 0; i < 12 && !frozen(c) && c.stacks('chill') < to - 0.01; i++) { const was = c.stacks('chill'); c.status('chill', Math.max(0.5, to - was)); if (c.stacks('chill') <= was) break; } } else c.status('chill', v(lv, [3, 4, 7, 3])); if (lv < 3) c.damage(0.5, 'st.hanchao', { tags: [S, 'skill', 'ice'] });
+    if (lv === 3) { const to = Math.min(10, c.stacks('chill') + 7); for (let i = 0; i < 12 && !frozen(c) && c.stacks('chill') < to - 0.01; i++) { const was = c.stacks('chill'); c.status('chill', Math.max(0.5, to - was)); if (c.stacks('chill') <= was) break; } } else c.status('chill', v(lv, [3, 4, 7, 3])); c.damage(v(lv, [0.9, 1.1, 0.5, 0.6]), 'st.hanchao', { tags: [S, 'skill', 'ice'] });
     if (lv === 3) c.buff('st.daochun', '倒春寒', 8); if (lv === 4) c.buff('st.linlie', '凛冽', 7);
     c.fx('ice.ring', 1);
   },
   (c) => (frozen(c) || broken(c) ? 0.05 : 0.45 + 0.05 * c.stacks('chill')), { fx: 'ice.ring' });
 
 const bingfeng = active(S, 'st.bingfeng', '冰封', ['三尺', '薄冰'], 35, 16, ['field', 'chill', 'control'],
-  (lv) => `水面结冰 ${v(lv, [9, 11, 16, 11])} 秒：它跃不出来，一头撞在冰上（招式作废，架势 ${lv === 4 ? 14 : 5}）；冰下每 2 秒添 1 层寒。`
+  (lv) => `水面结冰 ${v(lv, [9, 11, 16, 11])} 秒：它跃不出来，一头撞在冰上（招式作废，架势 ${lv === 4 ? 14 : 5}）；冰下每 2 秒添 1 层寒，每 3 秒蹭掉 0.3 的伤。`
     + (lv === 3 ? '冰冻三尺：冰面更久，其间它也别想远走，每 3 秒缚 1 层。' : lv === 4 ? '如履薄冰：故意冻得薄。它撞破冰面那一下，伤 1.6、架势 14，冰也随之碎掉。专治爱跳的。' : ''),
-  (c, lv) => { const d = v(lv, [9, 11, 16, 11]); c.buff('st.bing', '冰封', d); c.prop('icefield', d, undefined, 1, { follow: 'fish', every: 3, pulse: (k) => { if (lv === 3) k.status('snare', 1); } }); c.status('chill', 2); c.fx('ice.field', 1.5); },
-  (c) => (field(c) ? 0 : has(moving(c), 'air') ? 0.95 : broken(c) ? 0.05 : c.s.fish.sp.style === 'jumper' ? 0.75 : 0.5), { fx: 'ice.field' });
+  (c, lv) => { const d = v(lv, [9, 11, 16, 11]); c.buff('st.bing', '冰封', d); c.prop('icefield', d, undefined, 1, { follow: 'fish', every: 3, pulse: (k) => { k.damage(0.3, 'st.bingfeng', { tags: [S, 'skill', 'ice'] }); if (lv === 3) k.status('snare', 1); } }); c.status('chill', 2); c.fx('ice.field', 1.5); },
+  (c) => (field(c) ? 0 : has(moving(c), 'air') ? 0.95 : broken(c) ? 0.05 : c.s.fish.sp.style === 'jumper' ? 0.75 : 0.55), { fx: 'ice.field' });
 
 const K = { per: [0.24, 0.29, 0.36, 0.2] };
 const suiyu = active(S, 'st.suiyu', '碎玉', ['玉碎', '瓦全'], 35, 14, ['damage', 'posture', 'ice'],
@@ -63,10 +63,10 @@ const suiyu = active(S, 'st.suiyu', '碎玉', ['玉碎', '瓦全'], 35, 14, ['da
   (c) => { const n = c.stacks('chill'); return frozen(c) ? 0.95 : broken(c) ? (n >= 4 ? 0.9 : 0) : n >= 7 ? 0.35 : 0; }, { fx: 'ice.shatter' });
 
 const dudiao = active(S, 'st.dudiao', '独钓寒江', ['孤舟', '蓑笠'], 20, 12, ['calm', 'control'],
-  (lv) => `天地忽然静了，时间慢下来 ${v(lv, [1.6, 2.2, 1.6, 2.2])} 秒，5 秒内判定窗口 +25%。`
+  (lv) => `天地忽然静了，时间慢下来 ${v(lv, [1.6, 2.2, 1.6, 2.2])} 秒，5 秒内判定窗口 +25%，雪落在它身上，伤 0.6。`
     + (lv === 3 ? '另得一叶孤舟：8 秒内替你挡掉下一次失手，并反送它 5 层寒。' : lv === 4 ? '其间你若当真什么都不按，收官时得 14 劲、寒 5 层。钓的是雪，不是鱼。' : '添 2 层寒。'),
   (c, lv) => {
-    const d = v(lv, [1.6, 2.2, 1.6, 2.2]); c.time(0.45, d); c.buff('st.dudiao', '独钓', 5, { mods: { window: { mul: 1.25 } } });
+    const d = v(lv, [1.6, 2.2, 1.6, 2.2]); c.time(0.45, d); c.damage(0.6, 'st.dudiao', { tags: [S, 'skill', 'ice'] }); c.buff('st.dudiao', '独钓', 5, { mods: { window: { mul: 1.25 } } });
     if (lv < 3) c.status('chill', 2);
     if (lv === 3) c.buff('st.guzhou', '孤舟', 8);
     if (lv === 4) { c.store.busy = 0; for (let i = 1; i <= 8; i++) c.after(i * 0.12, (k) => { if (k.input.reel || k.input.give || k.input.strike) k.store.busy = (k.store.busy ?? 0) + 1; }); c.after(1.05, (k) => { if ((k.store.busy ?? 0) <= 2) { k.jin(14); k.status('chill', 5); k.fx('ice.rain', 1); } }); }
@@ -86,8 +86,8 @@ const xuanbing = active(S, 'st.xuanbing', '悬冰百丈', ['百丈', '冰桥'], 
   (c) => { const l = lvOf(c, 'st.xuanbing'); if (l === 4) return c.buffStacks('st.qiao') ? 0 : has(moving(c), 'deep') ? 0.95 : 0.4; if (l === 3) return broken(c) ? 0.5 : frozen(c) || postLeft(c) < 0.38 ? 1 : 0.25; return broken(c) ? 0.95 : frozen(c) ? 0.85 : 0.35; }, { fx: 'ice.mark' });
 
 const guanghan = ultimate(S, 'st.guanghan', '广寒', 80, 45, ['ice', 'control', 'field'],
-  (lv) => `月宫开了一条缝。它立刻冻住，海面封冻 ${v(lv, [9, 12])} 秒；其间每 ${v(lv, [1.2, 1])} 秒补 2 层寒，冻得住就再冻一回，满场霜花各伤 0.4。`,
-  (c, lv) => { const d = v(lv, [9, 12]), g = v(lv, [1.2, 1]); c.status('freeze', 1, 3); c.buff('st.bing', '广寒', d); c.prop('icefield', d, undefined, 2, { follow: 'fish', every: g, pulse: (k) => { k.status('chill', 2); k.damage(0.4, 'st.guanghan', { tags: [S, 'ult', 'ice'] }); } }); c.time(0.4, 0.6); c.fx('ice.field', 2.5); },
+  (lv) => `月宫开了一条缝。它立刻冻住，海面封冻 ${v(lv, [9, 12])} 秒；其间每 ${v(lv, [1.2, 1])} 秒补 2 层寒，冻得住就再冻一回，满场霜花各伤 0.55。`,
+  (c, lv) => { const d = v(lv, [9, 12]), g = v(lv, [1.2, 1]); c.status('freeze', 1, 3); c.buff('st.bing', '广寒', d); c.prop('icefield', d, undefined, 2, { follow: 'fish', every: g, pulse: (k) => { k.status('chill', 2); k.damage(0.55, 'st.guanghan', { tags: [S, 'ult', 'ice'] }); } }); c.time(0.4, 0.6); c.fx('ice.field', 2.5); },
   (c) => (broken(c) ? 0.55 : has(moving(c), 'heavy', 'tow') ? 0.95 : 0.6), 'ice.field');
 
 // ───── 被动 ─────

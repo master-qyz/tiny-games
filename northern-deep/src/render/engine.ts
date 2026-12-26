@@ -48,7 +48,7 @@ export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'h
   let rtA!: THREE.WebGLRenderTarget, rtB!: THREE.WebGLRenderTarget, p0!: THREE.WebGLRenderTarget, p1!: THREE.WebGLRenderTarget, ldr!: THREE.WebGLRenderTarget;
   const fxaa = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(FXAAShader.uniforms), vertexShader: FXAAShader.vertexShader, fragmentShader: FXAAShader.fragmentShader.replace('_SubpixelBlending = 1.0', '_SubpixelBlending = 0.45'), depthTest: false, depthWrite: false });
   const focus = { x: 0, y: 0, z: 0, r: 60 };
-  const blit = new THREE.ShaderMaterial({ uniforms: { a: { value: null }, d: { value: null } }, vertexShader: FS, fragmentShader: 'varying vec2 vUv; uniform sampler2D a, d; void main(){ gl_FragColor = texture2D(a, vUv); gl_FragDepth = texture2D(d, vUv).r; }', depthWrite: true, depthTest: false });
+  const blit = new THREE.ShaderMaterial({ uniforms: { a: { value: null }, d: { value: null } }, vertexShader: FS, fragmentShader: 'varying vec2 vUv; uniform sampler2D a, d; void main(){ vec4 c = texture2D(a, vUv); if (!(c.r + c.g + c.b < 1e5)) c = vec4(0.0, 0.0, 0.0, 1.0); /* 一个坏像素会被泛光扩成一团 */ gl_FragColor = c; gl_FragDepth = texture2D(d, vUv).r; }', depthWrite: true, depthTest: false });
   const final = createFinal();
   const alloc = () => {
     for (const r of [rtA, rtB, p0, p1, ldr]) r?.dispose();

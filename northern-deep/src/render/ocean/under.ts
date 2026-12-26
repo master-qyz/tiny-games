@@ -21,7 +21,7 @@ export class Under {
     this.mPost = pass(`precision highp float;
       #define texture2D texture
       ${GLSL_ATMOS} ${GLSL_MEDIUM}
-      uniform sampler2D tSrc, uCaustics, uFoamT; uniform highp sampler2D tDepth, tPatch; uniform vec4 uPB; uniform mat4 uInvProj, uInvView, uProj; uniform vec2 uRes; uniform float uNear, uFar, uD, uTime, uCausticsAmt, uSplit; out vec4 o;
+      uniform sampler2D tSrc, uCaustics, uFoamT; uniform highp sampler2D tDepth, tPatch; uniform vec4 uPB; uniform mat4 uInvProj, uInvView, uProj; uniform vec2 uRes; uniform float uNear, uFar, uD, uTime, uCausticsAmt, uSplit, uGain; out vec4 o;
       float linZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
       float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
       float level(vec3 rd) { vec2 u = rd.xz * uD / uPB.z + 0.5; return rd.y * uD + (uCam.y - uPB.w) - textureLod(tPatch, u, 0.0).r; }
@@ -38,16 +38,16 @@ export class Under {
         vec3 c = src * T * exp(-uAbsorb * od * 0.45) + fog * (1.0 - T);
         #if ${steps} > 0
         { vec3 sr = normalize(vec3(uSunDir.x, max(uSunDir.y, 0.3) * 1.5, uSunDir.z)); float mx = min(L, uClarity * 0.85), acc = 0.0, j = ign(gl_FragCoord.xy + 5.588 * floor(mod(uTime * 30.0, 32.0)));
-          for (int i = 0; i < ${steps}; i++) { float t = mx * (float(i) + j) / ${steps}.0; t = t * (0.3 + 0.7 * t / mx); vec3 p = uCam + rd * (uD + t); if (p.y > 0.0) continue; vec2 q = p.xz - sr.xz / sr.y * p.y; // 沿折射后的阳光投影回水面取焦散，亮处就是光柱
+          for (int i = 0; i < ${steps}; i++) { float t = mx * (float(i) + 0.22 + 0.56 * j) / ${steps}.0; t = t * (0.3 + 0.7 * t / mx); vec3 p = uCam + rd * (uD + t); if (p.y > 0.0) continue; vec2 q = p.xz - sr.xz / sr.y * p.y; // 沿折射后的阳光投影回水面取焦散，亮处就是光柱
             float a = textureLod(uCaustics, q * 0.031 + uTime * 0.004, 1.5).r, a2 = textureLod(uCaustics, q * 0.0113 - uTime * 0.0023, 1.0).r; acc += smoothstep(0.12, 0.6, a * (0.35 + 1.5 * a2)) * exp(-t * K.g * 0.9) * exp(p.y * 0.05) * smoothstep(0.0, 1.2, t); }
           float ph = 0.3 + 1.9 * pow(max(dot(rd, sr) * 0.5 + 0.5, 0.0), 5.0); c += (uScatter * 1.6 + 0.012) * vec3(0.8, 1.0, 1.0) * uSunCol * uCausticsAmt * acc / ${steps}.0 * ph * 1.7 * min(1.0, mx * 0.12); }
         #endif
         vec3 a = src; float above = 1.0 - under;
-        c = mix(c, a, above);
+        c = mix(c * uGain, a, above);
         if (ln > 0.0) { float q = e / w; vec3 lt = seaLight(); // 水线：下缘暗带、上缘亮线
           float dark = exp(-pow((q + 2.6) / 2.6, 2.0)), brite = exp(-pow((q - 1.7) / 1.15, 2.0)), b2 = exp(-pow((q + 7.5) / 1.8, 2.0)); c *= 1.0 - 0.62 * dark * ln; c += lt * (0.36 * brite + 0.10 * b2) * ln; }
         o = vec4(min(c, vec3(60.0)), 1.0); }`,
-    { ...(U as unknown as Uni), ...this.pu, tSrc: { value: null }, tDepth: { value: null }, tPatch: { value: this.patch.texture }, uFoamT: { value: null }, uD: { value: 0.2 }, uSplit: { value: 0 } });
+    { ...(U as unknown as Uni), ...this.pu, tSrc: { value: null }, tDepth: { value: null }, tPatch: { value: this.patch.texture }, uFoamT: { value: null }, uD: { value: 0.2 }, uSplit: { value: 0 }, uGain: { value: 1 } });
     // 悬浮颗粒：随相机取模环绕的点云，放世界层先于水面画
     const n = Math.round(900 * q.fx), pos = new Float32Array(n * 3), r = new Rng(5); for (let i = 0; i < n * 3; i++) pos[i] = r.next(); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.motes = setLayer(new THREE.Points(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...(U as unknown as Uni), uPB: this.pu.uPB, tPatch: { value: this.patch.texture }, uD: this.mPost.uniforms.uD! },
@@ -59,7 +59,11 @@ export class Under {
   private casc: number;
   setFoamTex(t: THREE.Texture) { this.mPost.uniforms.uFoamT!.value = t; }
   /** 相机贴近水面时先算局部高度图 */
-  prepare(cam: THREE.Vector3, D: number, ref: number) { this.pu.uPB.value.set(cam.x, cam.z, Math.max(0.6, D * 2.6), ref); this.mPost.uniforms.uD!.value = D; this.g.run(this.mPatch, this.patch); }
+  prepare(cam: THREE.Vector3, D: number, ref: number) { this.pu.uPB.value.set(cam.x, cam.z, Math.max(0.6, D * 2.6), ref); this.mPost.uniforms.uD!.value = D;
+    // 潜下去眼睛会适应：按水体散射光的强弱给增益，浑海、夜海也看得清鱼的轮廓，仍保留各海之间的明暗差
+    const s = U.uScatter.value, l = U.uSunCol.value, a = U.uSkyAmb.value, up = Math.max(U.uSunDir.value.y, 0.05) * 0.318, L = (k: 'x' | 'y' | 'z') => (l[k] * up + a[k]) * 0.9, sum = (s.x + s.y + s.z) * 0.012;
+    const M = 1.9 * (0.2126 * (s.x * 0.8 + sum * 0.25) * L('x') + 0.7152 * (s.y * 0.95 + sum * 0.8) * L('y') + 0.0722 * (s.z * 1.2 + sum) * L('z')); this.mPost.uniforms.uGain!.value = Math.min(6, Math.max(1, Math.pow((0.13 - 0.06 * U.uNight.value) / Math.max(M, 1e-4), 0.62)));
+    this.g.run(this.mPatch, this.patch); }
   post(c: PostCtx, split: number) { const u = this.mPost.uniforms; u.tSrc!.value = c.src.texture; u.tDepth!.value = c.depth; u.uSplit!.value = split; c.quad.material = this.mPost; this.g.r.setRenderTarget(c.dst); c.quad.render(this.g.r); }
   /** 自测：把 GPU 求得的水面高度读回来 */
   probe(pts: [number, number][]): Float32Array {

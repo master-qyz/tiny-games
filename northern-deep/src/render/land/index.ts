@@ -49,8 +49,8 @@ export async function buildLand(engine: Engine, region: RegionDef, flags: Record
   const full = mod && field.owners.length < own.reduce((s, o) => s + o.tiles.length, 0) ? compose(region, own, Object.fromEntries(region.islands.flatMap((d) => (d.shownIf ? [[d.shownIf, 1]] : [])))) : null, live = field; if (full) field = full;
   for (let i = 0; i < isles.length; i++) {
     const s = isles[i]!, d = s.own.def, pad = harborPad(d), c: IslandCtx = { engine, q: engine.q, region, def: d, rng: new Rng(d.seed * 733 + 11), heightAt: (x, z) => field.heightAt(x, z), slopeAt: (x, z) => 1 - nrm(x, z, tmp).y, normalAt: nrm };
-    if (mod) { const add = (p: Part | null | undefined) => { if (p) { s.parts.push(p); group.add(p.object); } return p; };
-      add(mod.buildRocks?.(c)); await breathe(); add(mod.buildFlora?.(c)); await breathe(); add(mod.buildLandmark?.(c)); if (pad && mod.buildHarbor) s.harbor = (add(mod.buildHarbor(c, pad)) as ReturnType<BuildHarbor>).view; await breathe(); }
+    if (mod) { const add = (p: Part | null | undefined, nm: string) => { if (p) { p.object.name = nm; s.parts.push(p); group.add(p.object); } return p; };
+      add(mod.buildRocks?.(c), 'rocks'); await breathe(); add(mod.buildFlora?.(c), 'flora'); await breathe(); add(mod.buildLandmark?.(c), 'landmark'); if (pad && mod.buildHarbor) s.harbor = (add(mod.buildHarbor(c, pad), 'harbor') as ReturnType<BuildHarbor>).view; await breathe(); }
     if (pad && !s.harbor) s.harbor = fallbackHarbor(d.id, d.harbor!.name ?? d.name, pad); onProgress(0.8 + (0.2 * (i + 1)) / isles.length);
   }
   field = live;

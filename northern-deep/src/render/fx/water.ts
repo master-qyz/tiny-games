@@ -23,16 +23,18 @@ export function splash(k: Kit, c: C, v: number, o: { quiet?: boolean; side?: num
   const u = k.under; k.under = false; const { H, vy, tf, R } = splashScale(v), big = Math.min(1, Math.max(0, (v - 2) / 10)), w = wind(), dx = c.dir.x * vy * 0.35 + w[0] * 0.05, dz = c.dir.z * vy * 0.35 + w[1] * 0.05, y = c.sea;
   const T = tf * 0.24;
   // 水冠：外圈张开，内圈更立；巨物再补一圈迟到的
-  k.sheet({ x: c.x, y, z: c.z, r: R, vr: vy * 0.36, vy, T, drift: [dx, dz], white: 0.12 + big * 0.35, jag: 0.62, drag: 0.1, rep: v > 4 ? 5 : 3 });
-  if (v > 0.35) k.sheet({ x: c.x, y, z: c.z, t0: T * 0.25, r: R * 0.72, vr: vy * 0.17, vy: vy * 1.06, T: T * 1.2, drift: [dx, dz], white: 0.3 + big * 0.35, jag: 0.75, drag: 0.12, rep: v > 4 ? 4 : 2 });
-  if (v > 5) k.sheet({ x: c.x, y, z: c.z, t0: T * 0.8, r: R * 1.35, vr: vy * 0.5, vy: vy * 0.62, T: T * 1.1, drift: [dx, dz], white: 0.55, jag: 0.8, drag: 0.15, rep: 6 });
+  k.sheet({ x: c.x, y, z: c.z, r: R, vr: vy * 0.36, vy, T, drift: [dx, dz], white: 0.12 + big * 0.35, jag: 0.5, drag: 0.1, rep: v > 4 ? 5 : 3 });
+  if (v > 0.35) k.sheet({ x: c.x, y, z: c.z, t0: T * 0.25, r: R * 0.72, vr: vy * 0.17, vy: vy * 1.06, T: T * 1.2, drift: [dx, dz], white: 0.3 + big * 0.35, jag: 0.6, drag: 0.12, rep: v > 4 ? 4 : 2 });
+  if (v > 5) k.sheet({ x: c.x, y, z: c.z, t0: T * 0.8, r: R * 1.35, vr: vy * 0.5, vy: vy * 0.62, T: T * 1.1, drift: [dx, dz], white: 0.55, jag: 0.6, drag: 0.15, rep: 6 });
   // 中心回弹水柱：空腔合拢后才起。细长的一股，顶端断成珠
   const tj = tf * 0.42, lg = Math.log2(1 + v);
   if (v > 0.15) { k.sheet({ x: c.x, y, z: c.z, t0: tj, r: R * 0.34 + 0.015, vr: vy * 0.045, vy: vy * (0.8 + big * 0.3), T: T * 1.5, white: 0.45 + big * 0.35, jag: 0.12, drag: 0.08, rep: 1 });
-    k.emit(5 + 3 * lg, { ...FING, s0: H * 0.1, s1: H * 0.26, life: tf * 0.5 }, (q) => { ring(q, c, rnd() * 6.283, R * 0.25 * rnd(), vy * 0.05, vy * rr(0.55, 1.05 + big * 0.2)); q.t0 = tj + rnd() * T; q.asp = 0.34; });
+    k.emit(5 + 3 * lg, { ...FING, s0: H * 0.1, s1: H * 0.26, life: tf * 0.5 }, (q) => { ring(q, c, rnd() * 6.283, R * 0.25 * rnd(), vy * 0.05, vy * rr(0.55, 1.05 + big * 0.2)); q.t0 = tj + rnd() * T; q.asp = rr(0.5, 0.8) * (rnd() < 0.5 ? -1 : 1); });
     k.emit(5 + 5 * lg, { ...SPRAY, s0: H * 0.05, s1: H * 0.2, life: tf * 1.1 }, (q) => { ring(q, c, rnd() * 6.283, R * 0.2, vy * 0.09 * rnd(), vy * rr(0.45, 1.15 + big * 0.2)); q.t0 = tj + rnd() * T * 1.4; q.rot = rnd() * 6; }); }
-  // 冠缘的水指：只活在上升段，过了顶就碎成下面的水沫
-  k.emit(10 + 8 * lg, { ...FING, s0: H * 0.13, s1: H * 0.36 }, (q, i) => { const a = (i + rnd() * 0.05) * 6.283, s = rr(0.6, 1.05); ring(q, c, a, R * rr(0.8, 1.2), vy * rr(0.2, 0.46), vy * s); q.vx += dx; q.vz += dz; q.t0 = rnd() * T * 0.7; q.asp = rr(0.45, 0.95) * (rnd() < 0.5 ? -1 : 1); q.s1 *= rr(0.6, 1.25); q.life = tf * rr(0.4, 0.56) * s; });
+  // 冠缘：水舌只活在上升段；夹着同向甩出去的碎水串，疏密靠一条低频波分，四面一样密就成了王冠
+  const ph = rnd() * 6.283, lob = (a: number) => 0.62 + 0.24 * Math.sin(a * 2 + ph) + 0.2 * Math.sin(a * 3 + ph * 2.3);
+  k.emit(9 + 6 * lg, { ...FING, s0: H * 0.15, s1: H * 0.42 }, (q, i) => { const a = (i + rnd() * 0.12) * 6.283, l = lob(a), s = rr(0.55, 1) * l * 1.12; ring(q, c, a, R * rr(0.7, 1.2), vy * rr(0.16, 0.5), vy * s); q.vx += dx; q.vz += dz; q.t0 = rnd() * T * 0.9; q.asp = rr(0.6, 1.15) * (rnd() < 0.5 ? -1 : 1); q.s1 *= rr(0.55, 1.2) * l; q.life = tf * rr(0.36, 0.52) * s; q.a = rr(0.6, 0.92); });
+  k.emit(8 + 9 * lg, { ...SPRAY, ori: ORI.vel, s0: H * 0.09, s1: H * 0.26, life: tf, stretch: 0.02 }, (q) => { const a = rnd() * 6.283, l = lob(a); ring(q, c, a, R * rr(0.7, 1.15), vy * rr(0.25, 0.62), vy * rr(0.5, 1.1) * l * 1.15); q.vx += dx; q.vz += dz; q.t0 = rnd() * T * 1.1; q.asp = rr(0.4, 0.75); q.s1 *= rr(0.6, 1.3); });
   // 水沫团：白的主体
   k.emit(12 + 12 * lg, { ...SPRAY, s0: H * 0.07, s1: H * 0.3, life: tf * 1.25 }, (q) => { ring(q, c, rnd() * 6.283, R * rr(0.4, 1.1), vy * rr(0.08, 0.5), vy * rr(0.35, 1.08)); q.vx += dx; q.vz += dz; q.t0 = rnd() * T * 1.5; q.rot = rnd() * 6; q.s1 *= rr(0.7, 1.25); });
   // 成簇的碎水与单颗水珠
@@ -40,7 +42,7 @@ export function splash(k: Kit, c: C, v: number, o: { quiet?: boolean; side?: num
   const ds = 0.007 + 0.011 * Math.pow(v, 0.5);
   k.emit(18 + 18 * lg, { ...DROP, life: tf * 1.8 }, (q) => { ring(q, c, rnd() * 6.283, R * rr(0.5, 1.2), vy * Math.pow(rnd(), 1.4) * 0.85, vy * rr(0.55, 1.35)); q.vx += dx; q.vz += dz; q.t0 = rnd() * T; q.s0 = q.s1 = ds * (0.5 + 1.6 * Math.pow(rnd(), 3)); q.drip = 0.8; });
   // 薄雾：小水花几乎没有，大家伙的雾要挂很久
-  if (v > 1.5) k.emit(3 + 4 * lg, { ...MIST, life: tf * 1.7 + 0.4, floor: y, a: 0.12 + 0.16 * big }, (q) => { const a = rnd() * 6.283; ring(q, c, a, R * rr(0.2, 1.3), vy * rr(0.06, 0.3), vy * rr(0.15, 0.62)); q.y += H * 0.1; q.vx += w[0] * 0.3; q.vz += w[1] * 0.3; q.t0 = T * 0.6 + rnd() * T * 2; q.s0 = H * rr(0.2, 0.32); q.s1 = H * rr(0.6, 1.05); q.rot = rnd() * 6; q.spin = rs() * 0.25; q.g = 0.5; });
+  if (v > 0.7) k.emit(3 + 4 * lg, { ...MIST, life: tf * 1.7 + 0.5, floor: y, a: 0.1 + 0.18 * big }, (q) => { const a = rnd() * 6.283; ring(q, c, a, R * rr(0.2, 1.3), vy * rr(0.06, 0.3), vy * rr(0.15, 0.62)); q.y += H * 0.1; q.vx += w[0] * 0.55; q.vz += w[1] * 0.55; q.t0 = T * 0.6 + rnd() * T * 2; q.s0 = H * rr(0.2, 0.32); q.s1 = H * rr(0.6, 1.05); q.rot = rnd() * 6; q.spin = rs() * 0.25; q.g = 0.5; });
   // 水面：白沫摊开、涟漪推远
   if (!o.quiet) {
     const fl = 1.6 + 1.5 * Math.pow(v, 0.45); k.decal({ x: c.x, y, z: c.z, tex: TEX.foam, map: 4, rep: Math.min(3.2, 0.7 + H * 0.8), r0: R * 0.8, r1: R * 2.6 + H * 0.8, w0: R * 0.5, w1: R * 2, life: fl, a: 0.85, ero: 0.95, fin: 0.06, fout: 0.1, c: WHITE, rot: rnd() });
@@ -64,7 +66,7 @@ export function bow(k: Kit, x: number, y: number, z: number, dx: number, dz: num
 export function drape(k: Kit, x: number, y: number, z: number, L: number, vel: [number, number, number], n: number) {
   const u = k.under; k.under = false;
   k.emit(n, {}, (q) => { const a = rnd() * 6.283, kind = rnd(), s = Math.sqrt(L); q.x = x + rs() * L * 0.32; q.y = y - L * 0.06 * rnd(); q.z = z + rs() * L * 0.32; q.vx = vel[0] * 0.45 + Math.cos(a) * 0.35 * s; q.vy = vel[1] * 0.45 + rr(-0.6, 0.3) * s; q.vz = vel[2] * 0.45 + Math.sin(a) * 0.35 * s;
-    if (kind < 0.4) Object.assign(q, FING, { s0: L * 0.07, s1: L * 0.17, life: 0.45 + 0.18 * s, asp: rr(0.35, 0.6), stretch: 0.03 }); else if (kind < 0.75) Object.assign(q, CLUS, { s0: L * 0.07, s1: L * 0.16, life: 1.6, drip: 0.5, rot: rnd() * 6 }); else Object.assign(q, DROP, { s0: 0.012 + 0.014 * s, s1: 0.012 + 0.014 * s, life: 3, drip: 0.8 }); }, true); k.under = u;
+    if (kind < 0.14) Object.assign(q, FING, { s0: L * 0.06, s1: L * 0.15, life: 0.35 + 0.14 * s, asp: rr(0.6, 1), stretch: 0.02, a: 0.7 }); else if (kind < 0.42) Object.assign(q, SPRAY, { ori: ORI.vel, s0: L * 0.05, s1: L * 0.15, life: 0.6 + 0.25 * s, asp: rr(0.45, 0.8), stretch: 0.04, a: 0.75 }); else if (kind < 0.78) Object.assign(q, CLUS, { s0: L * 0.07, s1: L * 0.16, life: 1.6, drip: 0.5, rot: rnd() * 6 }); else Object.assign(q, DROP, { s0: 0.012 + 0.014 * s, s1: 0.012 + 0.014 * s, life: 3, drip: 0.8 }); }, true); k.under = u;
 }
 export function drip(k: Kit, x: number, y: number, z: number, n: number, r = 0.1) { const u = k.under; k.under = false; k.emit(n, { ...DROP, life: 3, drip: 1 }, (q) => { q.x = x + rs() * r; q.y = y; q.z = z + rs() * r; q.vx = rs() * 0.15; q.vz = rs() * 0.15; q.s0 = q.s1 = rr(0.012, 0.03); }, true); k.under = u; }
 export function bubbles(k: Kit, c: C, n: number, r: number, size = 1) {

@@ -71,7 +71,7 @@ export function buildRocks(c: IslandCtx): Part {
   return {
     object: root, colliders,
     update(_e: EnvState, f: FrameInfo) { for (const b of bob) { b.m.position.y = Math.sin(f.t * (ice ? 0.9 : 0.35) + b.p) * b.a; b.m.rotation.z = Math.sin(f.t * 0.31 + b.p) * (ice ? 0.0006 : 0.003); } },
-    lod(d) { if (main) { const e = d - def.r; main.geometry.setDrawRange(0, e > 260 && cut > 0 ? cut : total); main.visible = e < 2600; main.castShadow = q.shadow > 0 && e < 250; } for (const b of bob) b.m.visible = d - def.r < 1200; },
+    lod(d) { if (main) { const e = d - def.r; main.geometry.setDrawRange(0, e > 260 && cut > 0 ? cut : total); main.visible = e < 2600; main.castShadow = q.shadow > 0 && e < 90; } for (const b of bob) b.m.visible = d - def.r < 1200; },
     dispose() { root.removeFromParent(); for (const b of geos) b.dispose(); lib.release(); },
   };
 }

@@ -79,6 +79,7 @@ const RULES: Record<Exclude<IslandKind, 'mirror'>, Rule[]> = {
 };
 const TREE_CAP = { low: 90, mid: 260, high: 520, ultra: 900 }, GND_CAP = { low: 220, mid: 900, high: 2200, ultra: 4200 };
 
+const SH0: THREE.Object3D['onBeforeShadow'] = (_r, _o, _c, _s, g) => g.setDrawRange(g.userData.n, g.userData.s), SH1: THREE.Object3D['onAfterShadow'] = (_r, _o, _c, _s, g) => g.setDrawRange(0, g.userData.n);
 interface Cell { s: number; n: number; x: number; y: number; z: number; r: number }
 interface Bin { spec: Spec; v: number; mat: Float32Array; col: Float32Array; n: number; cells: Cell[]; imp: number; size: number; m0: THREE.InstancedMesh | null; m1: THREE.InstancedMesh | null }
 interface SpeciesGeo { g0: THREE.BufferGeometry; g1: THREE.BufferGeometry | null; slot: number; size: number; dispose(): void }
@@ -86,7 +87,7 @@ interface SpeciesGeo { g0: THREE.BufferGeometry; g1: THREE.BufferGeometry | null
 /** 某种植株的网格与替身，每个海域只造一次 */
 function species(lib: Lib, r: THREE.WebGLRenderer, sp: Spec, v: number): SpeciesGeo {
   const key = `plant:${sp.id}#${v}`, hit = lib.store.get(key) as SpeciesGeo | undefined; if (hit) return hit;
-  const mk = (d: 0 | 1) => { const g = new Plant(hash(sp.id) + v * 977); sp.build(g, new Rng(hash(sp.id) * 3 + v * 131), d); return g.build({ norm: true }); };
+  const mk = (d: 0 | 1) => { const g = new Plant(hash(sp.id) + v * 977); sp.build(g, new Rng(hash(sp.id) * 3 + v * 131), d); const n = g.idx.length; if (sp.kind !== 'ground') for (let i = 0; i + 6 <= n; i += 18) for (let k = 0; k < 6; k++) g.idx.push(g.idx[i + k]!); const b = g.build({ norm: true }); b.userData.n = n; b.userData.s = g.idx.length - n; b.setDrawRange(0, n); return b; }; // 索引尾部附一份三分之一的叶片，专给阴影用
   const low = lib.q.level === 'low' && sp.kind !== 'ground', g0 = mk(low ? 1 : 0), g1 = sp.kind === 'tree' ? (low ? g0 : mk(1)) : null, b = g0.boundingBox!, size = Math.max(b.max.y, 2 * Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z)) * 1.02;
   let slot = -1; const wall = b.max.y < 1.5 && b.min.y < -3; // 垂藤原点在上，替身不适用，直接用近档淡出
   if (sp.kind !== 'ground' && !wall && lib.slots.size < 16) { slot = lib.slots.size; lib.slots.set(key, slot); capture(lib, r, low ? mk(0) : g0, slot, size); }
@@ -134,7 +135,7 @@ export function buildFlora(c: IslandCtx): Part {
   }
   // ── 打包成分格实例 ──
   const bins: Bin[] = []; let nImp = 0; const cap = TREE_CAP[q.level], gcap = GND_CAP[q.level], sh = q.shadow > 0;
-  const inst = (g: THREE.BufferGeometry, m: THREE.Material, n: number, cast: boolean) => { const o = new THREE.InstancedMesh(g, m, n); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); o.instanceColor.setUsage(THREE.DynamicDrawUsage); o.count = 0; o.visible = false; o.frustumCulled = false; o.castShadow = cast && sh; o.receiveShadow = sh; o.customDepthMaterial = lib.leafDepth; o.matrixAutoUpdate = false; group.add(o); return o; };
+  const inst = (g: THREE.BufferGeometry, m: THREE.Material, n: number, cast: boolean) => { const o = new THREE.InstancedMesh(g, m, n); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); o.instanceColor.setUsage(THREE.DynamicDrawUsage); o.count = 0; o.visible = false; o.frustumCulled = false; o.castShadow = cast && sh; o.receiveShadow = sh; o.customDepthMaterial = lib.leafDepth; if (cast && sh) { o.onBeforeShadow = SH0; o.onAfterShadow = SH1; } o.matrixAutoUpdate = false; group.add(o); return o; };
   for (const [k, a] of acc) {
     const [id, v] = k.split('#') as [string, string], spec = SPECS[id]!, n = a.key.length, ord = Array.from({ length: n }, (_, i) => i).sort((p, r) => a.key[p]! - a.key[r]!), mat = new Float32Array(n * 16), col = new Float32Array(n * 3), cells: Cell[] = [], sg = species(lib, engine.renderer, spec, Number(v));
     ord.forEach((o, i) => { for (let e = 0; e < 16; e++) mat[i * 16 + e] = a.m[o * 16 + e]!; for (let e = 0; e < 3; e++) col[i * 3 + e] = a.c[o * 3 + e]!; const kk = a.key[o]!; if (!i || a.key[ord[i - 1]!] !== kk) cells.push({ s: i, n: 0, x: 0, y: 0, z: 0, r: 0 }); cells[cells.length - 1]!.n++; });

@@ -4,7 +4,7 @@ import { clamp, wrapPi } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { sp as species } from '../../data/species';
 import { AILMENTS, STATUS } from '../../data/statuses';
-import { BASE_STATS, HURT, JIN, OPEN, REGEN, POSTURE, STEP, TTK, foldStats, powerAt, staminaAt } from './api';
+import { BASE_STATS, CLOSE, HURT, JIN, OPEN, REGEN, POSTURE, STEP, TTK, foldStats, powerAt, staminaAt } from './api';
 import type { BuffInst, DamageInfo, FightCtx, FightEvent, FightInput, FightResult, FightSetup, FightSimApi, FightState, FishBody, FishInstance, Grade, HurtInfo, HurtSrc, Loadout, Note, Outcome, StatMods, Stats, Zone } from './api';
 import { GAP, JOLT, SLACK, STUN, STUN_BUF, newBrain, resetBrain, setAnim, type Run } from './kit';
 import { physics, sounding } from './physics';
@@ -25,7 +25,7 @@ const CAL = [1, 1.1, 1.35, 1.35, 1.29, 1.35, 1.29, 1.37, 1.42, 1.2, 1.2];
 const NONE: string[] = [];
 
 export class Sim implements FightSimApi {
-  readonly state: FightState; readonly setup: FightSetup; readonly rng: Rng; readonly loadout: Loadout; readonly ctx: FightCtx; readonly ctxs: Ctxs;
+  readonly state: FightState; readonly setup: FightSetup; readonly rng: Rng; /** 暴击与技能用的另一支：你的手气不改变鱼的性子 */ readonly luck: Rng; readonly loadout: Loadout; readonly ctx: FightCtx; readonly ctxs: Ctxs;
   readonly b = newBrain(); get drive() { return this.b; }
   st: Stats; ev: FightEvent[] = []; dt = STEP; run: Run | null = null;
   readonly inp: Required<Pick<FightInput, 'amt' | 'strikeAge' | 'cut'>> & FightInput = { lean: [0, 0], reel: false, give: false, amt: 1, strike: false, strikeAge: 0, skill: 0, bait: false, cut: false };
@@ -51,7 +51,7 @@ export class Sim implements FightSimApi {
   flyUp() { this.state.fish.stamina = 0; landStart(this, true); }
 
   constructor(setup: FightSetup) {
-    this.setup = setup; this.known = setup.known ?? 0; this.loadout = setup.loadout; this.rng = new Rng(setup.seed); this.g = Math.max(0.5, fin(setup.loadout.gear, 1)); this.pw = powerAt(this.g);
+    this.setup = setup; this.known = setup.known ?? 0; this.loadout = setup.loadout; this.rng = new Rng(setup.seed); this.luck = new Rng((setup.seed >>> 0) ^ 0x2f6b1c9d); this.g = Math.max(0.5, fin(setup.loadout.gear, 1)); this.pw = powerAt(this.g);
     this.st = { ...BASE_STATS };
     const b = setup.boat, h = setup.hook, sp = species(setup.fish.sp);
     this.floor = this.floorTo = Math.max(1, fin(setup.floor, 20));
@@ -212,7 +212,7 @@ export class Sim implements FightSimApi {
     if (q === 'slack' && !broken) { this.slackT += dt; if (this.slackT > 0.6 && this.safeT <= 0 && !this.prot && this.ai.grace <= 0) this.unhook((14 / st.hook) * dt); } else { this.slackT = 0; if (q === 'loose' || q === 'sweet' || broken) l.hook = Math.max(0, l.hook - 4 * dt); }
     // 精力
     if (this.stun <= 0) {
-      let k = 0; if (broken) k = s.broken?.spent ? 0 : this.inp.reel || T >= SLACK ? 1 : 0; else k = q === 'sweet' ? 1 : q === 'red' ? st.redMul : q === 'over' ? st.redMul : q === 'loose' ? 0.35 : 0;
+      let k = 0; if (broken) k = s.broken?.spent ? 0 : this.inp.reel || T >= SLACK ? 1 : 0; else { const c = clamp((CLOSE.far - l.dist) / (CLOSE.far - CLOSE.near)); k = q === 'loose' ? (this.frozen() ? 1 : 0.35 + (this.inp.reel ? CLOSE.held : CLOSE.loose) * c) : q === 'slack' ? 0 : (q === 'sweet' ? 1 : st.redMul) * (1 + CLOSE.sweet * c); } // 冻住的鱼不挣扎，弦自然松；不松到底就照样磨得动
       if (!broken && k) { const side = this.b.lat > 0.3 ? 1 : this.b.lat < -0.3 ? -1 : 0, d = this.inp.lean[0] * side; if (d <= -0.35) k *= 1.3; else if (d >= 0.35) k *= 0.8; }
       if (!broken && (s.fish.open ?? 0) > 0) k *= OPEN.mul; if (burrow) k *= 0.3; if (k) this.wear(k * dt, q);
     }
@@ -243,7 +243,7 @@ export class Sim implements FightSimApi {
   markK = 1; markUsed = false;
   damage(v: number, src: string, opt?: { tags?: string[]; crit?: boolean | 'roll'; raw?: boolean }): number {
     const s = this.state; if (this.ctxs.inMod || !(v > 0) || !Number.isFinite(v) || s.broken?.spent || (s.phase !== 'fight' && s.phase !== 'broken')) return 0;
-    const dep = this.ctxs.depth, raw = !!opt?.raw, crit = dep >= 1 || raw ? false : opt?.crit === true || (opt?.crit === 'roll' && this.rng.chance(this.st.crit));
+    const dep = this.ctxs.depth, raw = !!opt?.raw, crit = dep >= 1 || raw ? false : opt?.crit === true || (opt?.crit === 'roll' && this.luck.chance(this.st.crit));
     const d: DamageInfo = { amount: v * this.pw * (raw ? 1 : this.st.power), src, tags: opt?.tags ?? [], crit, inc: 0, more: 1 }; if (!raw) this.ctxs.mod('modDamage', d);
     const x = this.take(d); if (x <= 0) return 0; this.emit(opt?.tags ? { k: 'dmg', v: x, crit: d.crit, src, tags: opt.tags } : { k: 'dmg', v: x, crit: d.crit, src }); if (d.crit) this.ctxs.fire1('crit', d); return x;
   }

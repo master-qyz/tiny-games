@@ -4,7 +4,7 @@ export interface StatusRule { id: StatusId; name: string; ch: string; color: str
 const R = (id: StatusId, name: string, ch: string, color: string, max: number, dur: number, desc: string, k: Record<string, number>): StatusRule => ({ id, name, ch, color, max, dur, desc, k });
 export const STATUS: Record<StatusId, StatusRule> = {
   chill: R('chill', '寒', '寒', '#8fd3ff', 10, 8, '每层游速 -4%，满 10 层清空并冻住', { slow: 0.04 }),
-  freeze: R('freeze', '冻', '冻', '#d6f2ff', 1, 2.5, '不出招，受伤 +30%；冻中破势会碎冰（架势 20、伤 2）。每冻一次，之后寒的获得量 ×0.6，20 秒恢复一档', { vuln: 0.3, shatterPosture: 20, shatterDmg: 2, dimin: 0.6, recover: 20 }),
+  freeze: R('freeze', '冻', '冻', '#d6f2ff', 1, 2.5, '不出招，弦只要不松就照正区磨，受伤 +60%；冻中破势会碎冰（架势 20、伤 2）。每冻一次，之后寒的获得量 ×0.6，20 秒恢复一档', { vuln: 0.6, shatterPosture: 20, shatterDmg: 2, dimin: 0.6, recover: 20 }),
   charge: R('charge', '电荷', '电', '#b79cff', 20, 12, '拆招时自动引爆，每层伤 0.25、架势 1；化解只引爆一半', { dmg: 0.25, posture: 1 }),
   bleed: R('bleed', '流血', '血', '#e0564a', 10, 10, '每层每秒伤 0.04，满弦时翻倍', { dps: 0.04, redMul: 2 }),
   snare: R('snare', '缚', '缚', '#8bbf6a', 3, 6, '每层拉力 -12%', { pull: 0.12 }),

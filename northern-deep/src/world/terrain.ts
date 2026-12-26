@@ -295,19 +295,28 @@ function seaFloor(region: RegionDef): Float32Array {
   } }
   return out;
 }
+/** 离去的岛留下的环礁：沿原岸线一圈一两米深的沙梁，圈里十来米，永不出水 */
+function atoll(S: Float32Array, d: IslandDef) {
+  const i0 = Math.max(0, Math.floor((d.x - d.r * 1.3 - ORG) / 6)), i1 = Math.min(GN - 1, Math.ceil((d.x + d.r * 1.3 - ORG) / 6)), j0 = Math.max(0, Math.floor((d.z - d.r * 1.3 - ORG) / 6)), j1 = Math.min(GN - 1, Math.ceil((d.z + d.r * 1.3 - ORG) / 6)), R = d.r * 0.8;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = ORG + i * 6, z = ORG + j * 6, a = Math.atan2(z - d.z, x - d.x), q = Math.hypot(x - d.x, z - d.z) - R * (1 + 0.09 * Math.sin(a * 2 + d.seed) + 0.06 * Math.sin(a * 5 + 1)) - n2(x / 40, z / 40) * 9;
+    const y = q > 0 ? -1.9 - q * q * 0.0045 - q * 0.05 : Math.max(-1.9 - q * q * 0.0045, -11), v = Math.min(-1, y + n2(x / 24 + 5, z / 24) * 1.1); if (v > S[j * GN + i]!) S[j * GN + i] = v; }
+}
 const floors = new Map<string, Float32Array>();
 /** 合成：把可见的岛叠到海床上，求全域场与到岸距离。约 150 毫秒，剧情开关变化时重跑 */
 export function compose(region: RegionDef, own: Own[], flags: Record<string, number>): LandField {
   let S = floors.get(region.id); if (!S) { floors.clear(); floors.set(region.id, (S = seaFloor(region))); }
+  for (const d of region.islands) if (d.hiddenIf && flags[d.hiddenIf]) { S = S.slice(); atoll(S, d); } // 岛走了，原处只剩一圈浅滩围着一汪浅水
   const vis = own.filter((o) => shown(o.def, flags)), g = S.slice(), h = S.slice(), tiles: Tile[] = [], owners: string[] = [], dep = region.seabed.depth, coral = region.seabed.kind === 'coral', L = GN * GSTEP;
   const flat = vis.flatMap((o) => o.tiles.map((t) => ({ o, t }))), edge = (o: Own, x: number, z: number) => 1 - smooth(0.85, 0.985, Math.max(Math.abs(x - o.cx), Math.abs(z - o.cz)) / o.half);
   for (const { o, t } of flat) {
-    const T: Tile = { ix: t.ix, iz: t.iz, g: new Float32Array(TN * TN), t: t.t === t.g ? new Float32Array(0) : new Float32Array(TN * TN), m: t.m }, two = t.t !== t.g, others = flat.filter((q) => q.o !== o && Math.abs(q.o.cx - o.cx) < q.o.half + o.half && Math.abs(q.o.cz - o.cz) < q.o.half + o.half), solo = own.length < 2 || true, G = two ? T.t : (T.t = T.g);
+    const T: Tile = { ix: t.ix, iz: t.iz, g: new Float32Array(TN * TN), t: t.t === t.g ? new Float32Array(0) : new Float32Array(TN * TN), m: t.m }, two = t.t !== t.g, others = flat.filter((q) => q.o !== o && Math.abs(q.o.cx - o.cx) < q.o.half + o.half && Math.abs(q.o.cz - o.cz) < q.o.half + o.half), zs = region.zones.filter((q) => Math.abs(q.x - (ORG + (t.ix + TC / 2) * CELL)) < TC * CELL * 0.5 + q.r && Math.abs(q.z - (ORG + (t.iz + TC / 2) * CELL)) < TC * CELL * 0.5 + q.r), G = two ? T.t : (T.t = T.g);
     for (let j = 0; j < TN; j++) { const lz = t.iz + j, z = ORG + lz * CELL, gj = Math.min(GN - 2, lz >> 2), fz = lz / 4 - gj; for (let i = 0; i < TN; i++) {
       const lx = t.ix + i, x = ORG + lx * CELL, gi = Math.min(GN - 2, lx >> 2), fx = lx / 4 - gi, q = gj * GN + gi, k = j * TN + i, s0 = lerp(lerp(S[q]!, S[q + 1]!, fx), lerp(S[q + GN]!, S[q + GN + 1]!, fx), fz), w = edge(o, x, z), a = t.g[k]!;
-      let v = a > 0 ? a : s0 + w * (smax(s0, a, Math.min(6, 1.5 - a)) - s0), u = two ? Math.max(v, t.t[k]!) : v;
+      let v = a > 0 ? a : s0 + w * (smax(s0, a, Math.min(6, 1.5 - a)) - s0), u = two && t.t[k]! > a + 0.01 ? t.t[k]! : -1e9; // u：只记岩体，地面归 v
       if (v < 0 && w > 0 && s0 > -90) v += (coral ? ridge(x / 8.5, z / 8.5, 2) * 0.9 - 0.3 : n2(x / 7, z / 7) * 0.35) * smooth(-2.5, -9, v) * w;
-      if (solo && others.length) for (const p of others) { const oi = lx - p.t.ix, oj = lz - p.t.iz; if (oi < 0 || oj < 0 || oi > TC || oj > TC) continue; const b = p.t.g[oj * TN + oi]!, wb = edge(p.o, x, z), c = b > 0 ? b : s0 + wb * (smax(s0, b, Math.min(6, 1.5 - b)) - s0); v = Math.max(v, c); u = Math.max(u, c, p.t.t[oj * TN + oi]!); }
+      if (others.length) for (const p of others) { const oi = lx - p.t.ix, oj = lz - p.t.iz; if (oi < 0 || oj < 0 || oi > TC || oj > TC) continue; const b = p.t.g[oj * TN + oi]!, wb = edge(p.o, x, z), c = b > 0 ? b : s0 + wb * (smax(s0, b, Math.min(6, 1.5 - b)) - s0); v = Math.max(v, c); const pt = p.t.t[oj * TN + oi]!; if (pt > b + 0.01) u = Math.max(u, pt); }
+      // 钓点标深说了算：两座岛的水下裙坡叠起来会把它填浅，过了岸边两米水深就让到标深，形成一道坎
+      if (v < -0.5) for (const c of zs) { const e = Math.hypot(x - c.x, z - c.z) / c.r; if (e < 0.92) v += (-c.depth * (0.98 + 0.05 * n2(x / 40, z / 40)) - v) * (1 - smooth(0.3, 0.92, e)) * (1 - smooth(-2.4, -0.5, v)); }
       T.g[k] = v; if (two) G[k] = Math.max(u, v);
     } }
     tiles.push(T); owners.push(o.id);

@@ -1,13 +1,19 @@
 // 天物画面公共件（甲乙两组共用，接口稳定，别改名）。
 //  noise3 fbm Mold hide()      巨型身体：按参数面捏形、按物体坐标三平面贴细节，近看有藤壶裂纹，远看是山
-//  Falls Puffs Birds Halos Beam 落水、水雾 / 烟柱、鸟群、光晕、光柱：各一次绘制，跟着身体走
+//  Falls Puffs Embers Birds Halos Beam 落水、水雾 / 烟柱、火星、鸟群、光晕、光柱：各一次绘制，跟着身体走
+//  Eyeball                     巨眼：眼皮、虹膜、湿光都在一个球上
+//  Isle                        把海岛模块的林子、港口、地标搬到天物背上
 //  Swells                      海面隆起：只管自己那几个 feature，不碰别人的
 //  Cam                         运镜：常态机位 + 定时特写，出招时自动守住 viewYaw ±0.45
 //  Follow                      插值小件；第一帧直接到位，开发页定格不糊
 // 约定：身体各部件放进一个 Group，位姿来自 state.giant.d 的 bx by bz byaw bpitch broll（见 sim/giants/kit bodyPoint）。
 import * as THREE from 'three';
 import type { FightState } from '../../sim/fight/api';
-import type { CameraHint, OceanApi, SurfaceFeature } from '../api';
+import type { CameraHint, OceanApi, SurfaceFeature, ViewDeps } from '../api';
+import type { EnvState, IslandDef } from '../../core/types';
+import type { IslandCtx, Part } from '../land/api';
+import { harborPad } from '../land/api';
+import { buildFlora, buildHarbor, buildLandmark } from '../land/parts/index';
 import type { FrameInfo } from '../engine';
 import { clamp, damp, wrapPi } from '../../core/math';
 import { hash2, Rng } from '../../core/rng';
@@ -38,9 +44,9 @@ export function tileTex(): THREE.DataTexture {
   const per = (x: number, y: number, p: number, s: number) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), h = (m: number, n: number) => hash2(((m % p) + p) % p, ((n % p) + p) % p, s); return mix(mix(h(i, j), h(i + 1, j), a), mix(h(i, j + 1), h(i + 1, j + 1), a), b); };
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     let f = 0, w = 0.5, p = 5; for (let o = 0; o < 6; o++) { f += w * per((x / N) * p, (y / N) * p, p, 31 + o); w *= 0.5; p *= 2; } f /= 0.984;
-    const wx = (x / N) * G + (f - 0.5) * 1.3, wy = (y / N) * G + (per((x / N) * 9, (y / N) * 9, 9, 77) - 0.5) * 1.1, ci = Math.floor(wx), cj = Math.floor(wy); let d1 = 9, d2 = 9;
+    const wx = (x / N) * G + (f - 0.5) * 3, wy = (y / N) * G + (per((x / N) * 7, (y / N) * 7, 7, 77) - 0.5) * 2.4, ci = Math.floor(wx), cj = Math.floor(wy); let d1 = 9, d2 = 9;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const i = ((ci + a) % G + G) % G, j = ((cj + b) % G + G) % G, k = j * G + i, dx = ci + a + px[k]! - wx, dy = cj + b + py[k]! - wy, d = Math.hypot(dx, dy); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
-    const e = clamp((d2 - d1) * 1.6), q = y * N + x; F[q] = f; C[q] = e; H[q] = f * 0.62 + sstep(0, 0.28, e) * 0.3 + e * 0.08;
+    const e = clamp((d2 - d1) * 1.6), q = y * N + x; F[q] = f; C[q] = e; H[q] = f * 1.05 + sstep(0, 0.3, e) * 0.17 + e * 0.05;
   }
   const out = new Uint8Array(N * N * 4); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const q = y * N + x, dx = H[y * N + ((x + 1) % N)]! - H[y * N + ((x + N - 1) % N)]!, dy = H[((y + 1) % N) * N + x]! - H[((y + N - 1) % N) * N + x]!; out[q * 4] = clamp((F[q]! - 0.5) * 1.7 + 0.5) * 255; out[q * 4 + 1] = C[q]! * 255; out[q * 4 + 2] = clamp(0.5 + dx * 3) * 255; out[q * 4 + 3] = clamp(0.5 + dy * 3) * 255; }
   TILE = new THREE.DataTexture(out, N, N, THREE.RGBAFormat); TILE.wrapS = TILE.wrapT = THREE.RepeatWrapping; TILE.magFilter = THREE.LinearFilter; TILE.minFilter = THREE.LinearMipmapLinearFilter; TILE.generateMipmaps = true; TILE.anisotropy = 4; TILE.needsUpdate = true; return TILE;
@@ -75,7 +81,7 @@ export class Mold {
 // ───────────── 巨物之皮 ─────────────
 export interface HideOpts {
   /** 三层细节的尺寸（米）与起伏强度：大块、中块、近看 */ size?: V3; bump?: V3;
-  moss?: V3; /** 裂缝里的自发光颜色（强度由 aM.z × uni.glow） */ lava?: V3; rough?: number; metal?: number;
+  /** 纹理竖向压缩：<1 拉成竖纹（石柱、瀑蚀岩壁） */ ys?: number; moss?: V3; /** 裂缝里的自发光颜色（强度由 aM.z × uni.glow） */ lava?: V3; rough?: number; metal?: number;
   /** 额外空气透视系数（每米），把它推远、推大 */ haze?: number;
   /** 顶点形变注入：可改 transformed 与 objectNormal 之后的 transformed */ vertPars?: string; vert?: string; fragPars?: string; frag?: string; emissive?: string; side?: THREE.Side; uniforms?: Record<string, { value: unknown }>;
 }
@@ -88,7 +94,7 @@ export function hide(o: HideOpts = {}): Hide {
   const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.rough ?? 0.85, metalness: o.metal ?? 0, side: o.side ?? THREE.FrontSide }), {
     uniforms: { uTile: { value: tileTex() }, uTs: { value: v3(1 / s[0], 1 / s[1], 1 / s[2]) }, uTb: { value: v3(...b) }, uGl: u.glow, uWe: u.wet, uPo: u.pour, uFa: u.fade, uHz: u.haze, uMo: u.moss, uLa: u.lava, ...SEAH_UNI, ...o.uniforms },
     vertPars: `attribute vec4 aM; varying vec4 vM; varying vec3 vOp, vOn, vWn; varying float vSea; ${GLSL_SEAH} ${o.vertPars ?? ''}`,
-    vert: `vM = aM; vOp = position; vOn = normal; ${o.vert ?? ''} { vec3 wq_ = (modelMatrix * vec4(transformed, 1.0)).xyz; vSea = seaH(wq_.xz); } vWn = normalize(mat3(modelMatrix) * objectNormal);`,
+    vert: `vM = aM; vOp = position * vec3(1.0, ${(o.ys ?? 1).toFixed(3)}, 1.0); vOn = normal; ${o.vert ?? ''} { vec3 wq_ = (modelMatrix * vec4(transformed, 1.0)).xyz; vSea = seaH(wq_.xz); } vWn = normalize(mat3(modelMatrix) * objectNormal);`,
     fragPars: `uniform sampler2D uTile; uniform vec3 uTs, uTb, uMo, uLa; uniform float uGl, uWe, uPo, uFa, uHz; uniform mat3 normalMatrix; varying vec4 vM; varying vec3 vOp, vOn, vWn; varying float vSea; vec3 gN = vec3(0.0); float gCk = 1.0, gFb = 0.0, gH = 0.5, gPo = 0.0;
       vec2 tri(vec3 p, vec3 w, float k, float amp) { vec4 a = texture2D(uTile, p.zy * k), b = texture2D(uTile, p.xz * k), c = texture2D(uTile, p.xy * k); vec4 q = a * w.x + b * w.y + c * w.z; a = (a - 0.5) * w.x; b = (b - 0.5) * w.y; c = (c - 0.5) * w.z; gN -= amp * vec3(b.b + c.b, a.a + c.a, a.b + b.a); return q.rg; } ${o.fragPars ?? ''}`,
     frag: `{ vec3 w_ = pow(abs(normalize(vOn)), vec3(4.0)); w_ /= w_.x + w_.y + w_.z; float ds_ = length(vWp - uCam), near_ = 1.0 - smoothstep(90.0, 420.0, ds_);
@@ -98,7 +104,7 @@ export function hide(o: HideOpts = {}): Hide {
       float tide_ = 1.0 - smoothstep(0.0, 5.0, hy_ - b_.x * 4.0), wt_ = max(max(uWe, vM.w), tide_); diffuseColor.rgb *= mix(1.0, 0.5, wt_ * (1.0 - 0.5 * mo_)); roughnessFactor = mix(roughnessFactor, 0.28 + 0.3 * b_.x, wt_ * (1.0 - 0.6 * mo_));
       if (hy_ > -6.0) { vec2 t_ = normalize(vec2(-vWn.z, vWn.x) + 1e-4); float sx_ = dot(vWp.xz, t_), st_ = texture2D(uTile, vec2(sx_ * 0.021, vWp.y * 0.0045 + uTime * 0.075)).r * 0.6 + texture2D(uTile, vec2(sx_ * 0.083, vWp.y * 0.011 + uTime * 0.21)).r * 0.4; // 挂在身上往下淌的水
         gPo = smoothstep(0.62, 0.8, st_ + uPo * 0.34 - 0.18) * uPo * (1.0 - smoothstep(0.75, 0.98, up_)) * smoothstep(-0.65, -0.2, up_);
-        float n_ = texture2D(uTile, vWp.xz * 0.05 + uTime * 0.02).r + 0.6 * texture2D(uTile, vec2(sx_ * 0.17, vWp.y * 0.15 - uTime * 0.05)).r; gFb = (1.0 - smoothstep(0.2, 3.4 + 2.0 * n_, hy_ + 0.6)) * smoothstep(0.45, 1.0, n_ + 0.2) * smoothstep(-5.0, -0.5, hy_); }
+        float n_ = texture2D(uTile, vWp.xz * 0.05 + uTime * 0.02).r + 0.6 * texture2D(uTile, vec2(sx_ * 0.17, vWp.y * 0.15 - uTime * 0.05)).r; gFb = (1.0 - smoothstep(0.2, 3.4 + 2.0 * n_, hy_ + 0.6)) * smoothstep(0.45, 1.0, n_ + 0.2) * smoothstep(-5.0, -0.5, hy_) * (1.0 - smoothstep(0.55, 0.9, up_)); }
       float wh_ = clamp(gPo + gFb, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.7), wh_); roughnessFactor = mix(roughnessFactor, 0.7, wh_); gN *= 1.0 - 0.7 * wh_; ${o.frag ?? ''} }`,
     fragNormal: 'normal = normalize(normal + normalMatrix * (gN - vOn * dot(gN, vOn)) * 2.2);',
     fragEmissive: `totalEmissiveRadiance += uLa * uGl * vM.z * (pow(1.0 - gCk, 2.0) * 1.3 + 0.12 * (1.0 - gH)) * (0.75 + 0.35 * sin(uTime * 0.7 + vOp.x * 0.05 + vOp.z * 0.03)); ${o.emissive ?? ''}`,
@@ -130,7 +136,7 @@ export class Falls {
       void main() { float y = vUv.y * vD, sp = 0.35 / (0.4 + vUv.y); vec2 q = vec2(vUv.x * 0.32 + vI.w * 7.0, y * 0.011 * sp - uTime * 0.17); float n = texture2D(uTile, q).r * 0.62 + texture2D(uTile, q * vec2(3.1, 2.3) + 0.3).r * 0.38, e = 1.0 - pow(abs(vUv.x * 2.0 - 1.0), 2.2);
         float a = smoothstep(0.34, 0.72, n + e * 0.42 - 0.3 + 0.25 * uAmt * vI.z) * e * (1.0 - 0.55 * vUv.y) * min(1.0, uAmt * vI.z * 1.6); a *= smoothstep(0.0, 0.04, vUv.y + 0.01); if (a < 0.01) discard;
         vec3 c = (uSunCol * (0.1 + 0.16 * pow(max(dot(normalize(vWp - uCam), uSunDir), 0.0), 3.0)) + uSkyAmb * 0.75) * (0.6 + 0.55 * n) + uFlash * 0.3; gl_FragColor = vec4(atmos(c, vWp) * a, a); }` });
-    this.mesh = fxMesh(g, m, 2);
+    this.mesh = fxMesh(g, m, 2); this.mesh.name = 'falls';
   }
   dispose() { this.mesh.removeFromParent(); this.g.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
@@ -151,13 +157,26 @@ export class Puffs {
       void main() { vec2 q = vUv - 0.5; float r = length(q) * 2.0, n = texture2D(uTile, vUv * 0.33 + vI.yz * 3.0 + uTime * 0.006).r * 0.65 + texture2D(uTile, vUv * 0.9 + vI.zy * 5.0 - uTime * 0.01).r * 0.35; float a = smoothstep(1.0, 0.25, r + (0.5 - n) * 1.1) * smoothstep(0.0, 0.12, vI.x) * (1.0 - smoothstep(0.45, 1.0, vI.x)) * uSoft * min(1.0, uAmt * 1.5);
         float zb = texture2D(uSceneDepth, gl_FragCoord.xy / uRes).r, zs = uNear * uFar / (uFar - zb * (uFar - uNear)), zp = 1.0 / gl_FragCoord.w; a *= smoothstep(0.0, 8.0, zs - zp) * smoothstep(1.0, 14.0, zp); if (a < 0.004) discard;
         vec3 vd = normalize(vWp - uCam); float sh = 0.5 + 0.5 * dot(normalize(vec3(vQ, 0.9)), normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz)); vec3 c = uCol * (uSunCol * (0.06 + 0.2 * sh * sh + 0.18 * pow(max(dot(vd, uSunDir), 0.0), 4.0)) * (1.0 - 0.6 * uDk) + uSkyAmb * (0.55 + 0.35 * vQ.y)) * (0.55 + 0.75 * n) + uUn * (1.0 - 0.75 * vI.w) * (0.35 - 0.45 * vQ.y + 0.5 * (1.0 - n)) + uCol * uFlash * 0.5; gl_FragColor = vec4(atmos(max(c, vec3(0.0)), vWp) * a, a); }` });
-    this.mesh = fxMesh(g, m, o.order ?? 3);
+    this.mesh = fxMesh(g, m, o.order ?? 3); this.mesh.name = 'puffs';
   }
   /** 改第 i 个源的位置与大小 */
   move(i: number, x: number, y: number, z: number, s?: number) { const per = this.g.instanceCount / this.src.length; for (let j = i * per; j < (i + 1) * per; j++) { this.a.setXYZ(j, x, y, z); if (s !== undefined) this.a.setW(j, s); } this.a.needsUpdate = true; }
   dispose() { this.mesh.removeFromParent(); this.g.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
 
+/** 火星与熔岩弹：从一点抛出去，按弹道落下，越飞越暗。at 可每帧改；dir 为主方向 */
+export class Embers {
+  mesh: THREE.Mesh; at = { value: v3() }; dir = { value: v3(0, 1, 0) }; amt = { value: 1 }; /** 初速、散开、重力、寿命 */ k = { value: new THREE.Vector4(60, 0.35, 16, 5) }; private g: THREE.InstancedBufferGeometry;
+  constructor(n: number, size = 1.6, col: V3 = [5, 1.5, 0.22]) {
+    const g = (this.g = quads(n)), a = new Float32Array(n * 4), b = new Float32Array(n * 2); for (let i = 0; i < n * 4; i++) a[i] = hash2(i, 21, 6); for (let i = 0; i < n * 2; i++) b[i] = hash2(i, 23, 6); g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(b, 2));
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: uni({ uAt: this.at, uDir: this.dir, uAmt: this.amt, uK: this.k, uS: { value: size }, uC: { value: v3(...col) } }), vertexShader: `attribute vec4 iA; attribute vec2 iB; uniform vec3 uAt, uDir; uniform vec4 uK; uniform float uTime, uAmt, uS; uniform vec2 uWind; varying vec2 vUv; varying float vH; varying vec3 vWp;
+      void main() { float T = uK.w * (0.45 + 0.75 * iB.x), l = fract(uTime / T + iA.x), t = l * T, v = uK.x * (0.35 + 0.75 * iB.y); float a = iA.y * 6.2832; vec3 d = normalize(uDir), e = normalize(cross(d, vec3(0.31, 0.2, 0.93))), f = cross(d, e), vel = normalize(d + (e * cos(a) + f * sin(a)) * uK.y * iA.z) * v; vec3 p = uAt + vel * t + vec3(uWind.x, 0.0, uWind.y) * 0.02 * t * t - vec3(0.0, 0.5 * uK.z * t * t, 0.0), w = vel - vec3(0.0, uK.z * t, 0.0);
+        vec4 c = viewMatrix * vec4(p, 1.0); vec2 s = (viewMatrix * vec4(w, 0.0)).xy; float ls = length(s); s = ls > 1e-3 ? s / ls : vec2(0.0, 1.0); float px = -c.z * 0.0014, r = max(uS * (0.35 + iA.w * iA.w * 1.3) * (1.0 - 0.6 * l), px); c.xy += s * position.y * (r + ls * 0.055) + vec2(-s.y, s.x) * position.x * r; vUv = uv * 2.0 - 1.0; vH = (1.0 - l) * step(iB.x, uAmt); vWp = p; gl_Position = projectionMatrix * c * step(0.001, vH); }`,
+      fragmentShader: `${COMMON} uniform vec3 uC; varying vec2 vUv; varying float vH; varying vec3 vWp; void main() { float r = dot(vUv, vUv); if (r > 1.0) discard; float l = length(vWp - uCam); gl_FragColor = vec4(mix(uC * vec3(0.5, 0.12, 0.05), uC, vH) * (1.0 - r) * (0.25 + vH) * exp(-l * uFogDen * 0.5), 1.0); }` });
+    this.mesh = fxMesh(g, m, 4); this.mesh.name = 'embers';
+  }
+  dispose() { this.mesh.removeFromParent(); this.g.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}
 /** 鸟群：绕着一根轴盘旋，受惊时散开升高。scare 0..1 */
 export class Birds {
   mesh: THREE.Mesh; at = { value: v3() }; k = { value: new THREE.Vector4(120, 60, 0, 1) }; private g: THREE.InstancedBufferGeometry;
@@ -168,7 +187,7 @@ export class Birds {
     const c = new THREE.Color(col), m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: uni({ uAt: this.at, uK: this.k, uC: { value: v3(c.r, c.g, c.b) } }), vertexShader: `attribute vec4 iA; uniform vec3 uAt; uniform vec4 uK; uniform float uTime; varying vec3 vWp; varying float vL;
       void main() { float s = uK.z, r = uK.x * (0.35 + 0.9 * iA.x) * (1.0 + 1.5 * s), w = (9.0 + 5.0 * iA.y) * (1.0 + 0.6 * s) / r * (iA.w > 0.2 ? 1.0 : -1.0), a = iA.y * 6.2832 + uTime * w; vec3 o = uAt + vec3(cos(a) * r, uK.y * (iA.z - 0.3) * (1.0 + s) + 6.0 * sin(uTime * 0.4 + iA.x * 20.0), sin(a) * r * 0.8); float d = w > 0.0 ? 1.0 : -1.0; vec3 f = normalize(vec3(-sin(a) * d, 0.12 * cos(uTime * 0.4 + iA.x * 20.0), cos(a) * 0.8 * d)), rt = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
         float fl = sin(uTime * (7.0 + 4.0 * iA.w) + iA.x * 40.0) * smoothstep(-0.4, 0.5, sin(uTime * 0.7 + iA.z * 30.0) + s), x = abs(position.x); vec3 p = o + (rt * position.x * (1.0 - 0.15 * abs(fl)) - f * position.z + vec3(0.0, 1.0, 0.0) * (x * fl * 0.55 - x * x * fl * 0.15)) * uK.w * 0.5; vWp = p; vL = 0.7 + 0.6 * x; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, fragmentShader: `${COMMON} uniform vec3 uC; varying vec3 vWp; varying float vL; void main() { gl_FragColor = vec4(atmos(uC * vL * (uSunCol * 0.3 + uSkyAmb) * 1.6, vWp), 1.0); }` });
-    this.mesh = fxMesh(g, m, 1);
+    this.mesh = fxMesh(g, m, 1); this.mesh.name = 'birds';
   }
   dispose() { this.mesh.removeFromParent(); this.g.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
@@ -195,6 +214,39 @@ export class Beam {
     this.mesh = fxMesh(g, m, 4);
   }
   dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}
+
+// ───────────── 眼睛 ─────────────
+/** 一只眼就是一个球：瞳孔、虹膜纹、眼皮的开合都在着色器里。局部 -x 朝外看（左眼） */
+export class Eyeball {
+  mesh: THREE.Mesh; open = { value: 1 }; /** 看向：局部 (z, y) 偏移，-1..1 */ gaze = { value: new THREE.Vector2() }; glow = { value: 0 }; pupil = { value: 0.34 };
+  constructor(r: number, o: { iris: V3; rim?: V3; lid: V3; slit?: number; seg?: number }) {
+    const m = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0 }), { uniforms: { uOp: this.open, uGz: this.gaze, uEg: this.glow, uPu: this.pupil, uIr: { value: v3(...o.iris) }, uRm: { value: v3(...(o.rim ?? [0.02, 0.015, 0.01])) }, uLd: { value: v3(...o.lid) }, uSl: { value: o.slit ?? 0 }, uTile: { value: tileTex() } }, vertPars: 'varying vec3 vOp;', vert: 'vOp = normalize(position);',
+      fragPars: 'uniform float uOp, uEg, uPu, uSl; uniform vec2 uGz; uniform vec3 uIr, uRm, uLd; uniform sampler2D uTile; varying vec3 vOp; float eIr = 0.0, eLd = 0.0;',
+      frag: `{ vec2 q = vOp.zy - uGz * 0.3; float r_ = length(q), an_ = atan(q.y, q.x), t_ = texture2D(uTile, vec2(an_ * 0.96, r_ * 0.7)).r, t2_ = texture2D(uTile, vec2(an_ * 2.87, r_ * 0.22 + 0.4)).r; float pr_ = length(q * vec2(mix(1.0, 2.6, uSl), mix(1.0, 0.72, uSl))); float ir_ = 1.0 - smoothstep(0.6, 0.66, r_), pu_ = 1.0 - smoothstep(uPu * 0.92, uPu, pr_ + 0.02 * t2_);
+        vec3 w_ = vec3(0.3, 0.27, 0.22) * (0.65 + 0.5 * t_) * (1.0 - 0.6 * smoothstep(0.7, 1.0, r_)); vec3 i_ = uIr * (0.35 + 1.5 * t_ * t2_ * 1.6) * (1.0 + 0.9 * exp(-pow((pr_ - uPu - 0.05) * 14.0, 2.0))); i_ = mix(i_, uRm, smoothstep(0.5, 0.62, r_)); vec3 c_ = mix(w_, i_, ir_); c_ = mix(c_, vec3(0.004), pu_ * ir_);
+        float ed_ = 1.0 * uOp * sqrt(max(0.0, 1.0 - vOp.z * vOp.z * 0.85)), up_ = vOp.y - ed_ * 0.86, lo_ = -vOp.y - ed_ * 0.7, ld_ = max(up_, lo_); eLd = smoothstep(0.0, 0.03, ld_); float sh_ = smoothstep(-0.22, 0.02, up_); c_ *= 1.0 - 0.75 * sh_; float wr_ = texture2D(uTile, vec2(vOp.z * 0.6, vOp.y * 2.6)).g; diffuseColor.rgb = mix(c_, uLd * (0.35 + 0.9 * wr_) * (0.5 + 0.5 * smoothstep(0.02, 0.12, ld_)), eLd); roughnessFactor = mix(0.08, 0.5, eLd); eIr = ir_ * (1.0 - pu_) * (1.0 - eLd) * (0.4 + t_); }`,
+      fragEmissive: 'totalEmissiveRadiance += uIr * uEg * eIr;' });
+    this.mesh = setLayer(new THREE.Mesh(new THREE.SphereGeometry(r, o.seg ?? 48, (o.seg ?? 48) / 2), m), LAYER.WORLD);
+  }
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}
+
+// ───────────── 背上的岛 ─────────────
+/** 海岛模块的林子、港口、地标按局部高度场种到天物背上。H 用身体局部坐标；yaw0 为开战时的身体朝向（种的时候按世界方位摆，替身树才立得直） */
+export class Isle {
+  group = new THREE.Group(); parts: Part[] = []; private cam = new THREE.PerspectiveCamera(); private f: FrameInfo | null = null; private q = new THREE.Quaternion(); private m = new THREE.Matrix4(); private env: EnvState | null = null;
+  constructor(d: ViewDeps, readonly yaw0: number, H: (x: number, z: number) => number, defs: { flora?: Partial<IslandDef>; /** 局部朝向（弧度，0=+x，逆时针向 +z） */ harbor?: Partial<IslandDef>; landmark?: Partial<IslandDef> }) {
+    const c = Math.cos(yaw0), s = Math.sin(yaw0), h = (x: number, z: number) => H(x * c - z * s, x * s + z * c), n = v3(), nrm = (x: number, z: number, o: THREE.Vector3) => o.set(h(x - 1.5, z) - h(x + 1.5, z), 3, h(x, z - 1.5) - h(x, z + 1.5)).normalize();
+    const ctx = (p: Partial<IslandDef>): IslandCtx => { const def = { id: 'back', name: '', x: 0, z: 0, r: 100, h: 60, kind: 'karst', seed: 5, ...p } as IslandDef; if (def.harbor) def.harbor = { ...def.harbor, angle: def.harbor.angle - yaw0 }; return { engine: d.engine, q: d.engine.q, region: d.region, def, rng: new Rng(def.seed * 733 + 11), heightAt: h, slopeAt: (x, z) => 1 - nrm(x, z, n).y, normalAt: nrm }; };
+    const add = (p: Part | null) => { if (p) { this.parts.push(p); this.group.add(p.object); } }; if (defs.flora) add(buildFlora(ctx(defs.flora))); if (defs.landmark) add(buildLandmark(ctx(defs.landmark))); if (defs.harbor) { const k = ctx(defs.harbor), pad = harborPad(k.def); if (pad) add(buildHarbor(k, pad)); } this.q.setFromAxisAngle(v3(0, 1, 0), -yaw0);
+  }
+  /** 放到身体上，按身体局部系给林子分档 */
+  update(f: FrameInfo, body: THREE.Object3D, night: number) {
+    const g = this.group; g.position.copy(body.position); g.quaternion.copy(body.quaternion).multiply(this.q); g.updateMatrixWorld(true); const k = this.cam, C = f.camera; C.updateMatrixWorld(); this.m.copy(g.matrixWorld).invert().multiply(C.matrixWorld); this.m.decompose(k.position, k.quaternion, k.scale); k.projectionMatrix.copy(C.projectionMatrix); k.updateMatrixWorld(true);
+    this.f ??= { ...f }; Object.assign(this.f, f); this.f.camera = k; const e = (this.env ??= { time: 12, slot: 'day', wind: 4, windDir: 0.6, rain: 0, snow: 0 } as unknown as EnvState); e.time = night > 0.5 ? 22 : 12; e.slot = night > 0.5 ? 'night' : 'day'; const dd = k.position.length(); for (const p of this.parts) { p.lod?.(dd); p.update?.(e, this.f); }
+  }
+  dispose() { for (const p of this.parts) p.dispose(); this.group.removeFromParent(); }
 }
 
 // ───────────── 海面隆起 ─────────────

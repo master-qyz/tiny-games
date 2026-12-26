@@ -2,6 +2,7 @@
 // 全部并成一遍，移动 GPU 上少几次全屏往返。
 import * as THREE from 'three';
 import type { SkyLook } from '../../core/types';
+import { U } from '../shared';
 
 export const VS_QUAD = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
@@ -14,7 +15,7 @@ export const GLSL_TONE = /* glsl */ `
 // 两条路混合：逐通道压缩（胶片感，高光自然走白）与按峰值等比压缩（色相不变）。只用前者，日落的橙会被压成土黄、热带海会发灰；只用后者，高光像塑料
 vec3 filmic(vec3 c) {
   c = max(c, 0.0); float pk = max(max(c.r, c.g), max(c.b, 1e-4)); vec3 q = c / pk; q = mix(q, vec3(1.0), pk / (pk + 9.0)); // 越亮越往白走
-  c = mix(c, vec3(dot(c, vec3(0.3, 0.45, 0.25))), 0.10);
+  c = mix(c, vec3(dot(c, vec3(0.3, 0.45, 0.25))), 0.04);
   vec4 z = pow(vec4(c, pk), vec4(${g(A)})); z = z / (pow(z, vec4(${g(D)})) * ${g(B)} + ${g(C)});
   return clamp(mix(z.rgb, z.a * q, 0.55), 0.0, 1.0);
 }`;
@@ -34,12 +35,12 @@ export function createFinal(): FinalPass {
   const u = {
     a: { value: null as THREE.Texture | null }, tBloom: { value: null as THREE.Texture | null }, tRays: { value: null as THREE.Texture | null },
     uAmt: { value: new THREE.Vector2() }, uRays: { value: new THREE.Vector3() }, uExp: { value: 1 }, uPx: { value: new THREE.Vector2(1, 1) }, uSeed: { value: 0 },
-    uGain: { value: new THREE.Vector3(1, 1, 1) }, uLift: { value: new THREE.Vector3() }, uSC: { value: new THREE.Vector2(1, 1) },
+    uGain: { value: new THREE.Vector3(1, 1, 1) }, uLift: { value: new THREE.Vector3() }, uSC: { value: new THREE.Vector2(1, 1) }, uDay: { value: new THREE.Vector2(1, 1) },
     uFocus: { value: new THREE.Vector4() }, uBox: { value: 0 },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms: u, vertexShader: VS_QUAD, depthTest: false, depthWrite: false,
-    fragmentShader: /* glsl */ `varying vec2 vUv; uniform sampler2D a, tBloom, tRays; uniform vec2 uAmt, uPx, uSC; uniform vec3 uRays, uGain, uLift; uniform vec4 uFocus; uniform float uExp, uBox, uSeed;
+    fragmentShader: /* glsl */ `varying vec2 vUv; uniform sampler2D a, tBloom, tRays; uniform vec2 uAmt, uPx, uSC, uDay; uniform vec3 uRays, uGain, uLift; uniform vec4 uFocus; uniform float uExp, uBox, uSeed;
     ${GLSL_TONE}
     void main(){
       vec2 q = vUv - 0.5; float r2 = dot(q, q); vec3 c;
@@ -49,8 +50,8 @@ export function createFinal(): FinalPass {
       if (uAmt.x > 0.0) c += texture2D(tBloom, vUv).rgb * uAmt.x;
       c = max(c, 0.0) * uGain * uExp + uLift;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = max(mix(vec3(l), c, uSC.x * (1.0 - uFocus.y)), 0.0);
-      c = 0.2 * pow(c * 5.0, vec3(uSC.y));
+      c = max(mix(vec3(l), c, uSC.x * uDay.x * (1.0 - uFocus.y)), 0.0);
+      c = 0.2 * pow(c * 5.0, vec3(uSC.y * uDay.y)); // 以 18% 灰为轴，灰卡读数不受反差影响
       vec2 v = q * vec2(1.0, 0.86); float vg = smoothstep(0.12, 0.62, dot(v, v) * 1.7);
       c *= 1.0 - vg * (0.16 + 0.84 * uFocus.x);
       c = filmic(c); c = mix(c, vec3(1.0), clamp(uFocus.w, 0.0, 1.0));
@@ -71,7 +72,7 @@ export function createFinal(): FinalPass {
       u.uGain.value.lerp(tgt.gain, k); u.uLift.value.lerp(tgt.lift, k); u.uSC.value.lerp(new THREE.Vector2(gr?.sat ?? 1, gr?.contrast ?? 1), k);
     },
     sync(w, h, frame) {
-      const o = f.focus; u.uFocus.value.set(o.vignette, o.desat, o.chroma, o.flash); u.uBox.value = o.letterbox; u.uExp.value = f.exposure; u.uPx.value.set(1 / w, 1 / h); u.uSeed.value = (frame % 8) * 5.588;
+      const o = f.focus; u.uFocus.value.set(o.vignette, o.desat, o.chroma, o.flash); u.uBox.value = o.letterbox; u.uExp.value = f.exposure; { const d = 1 - U.uNight.value; u.uDay.value.set(1 + 0.1 * d, 1 + 0.12 * d); } // 白天多给一成反差与彩度；夜里本来就贴着趾部，再压就糊成黑 u.uPx.value.set(1 / w, 1 / h); u.uSeed.value = (frame % 8) * 5.588;
       u.tBloom.value = f.bloom; u.uAmt.value.x = f.bloom ? f.bloomAmt : 0; u.tRays.value = f.rays; u.uAmt.value.y = f.rays ? 1 : 0; u.uRays.value.copy(f.raysCol);
     },
   };

@@ -9,7 +9,7 @@ import type { Sim } from './sim';
 interface Priv { acc: number; guard: number; ang: number; show: number; bite: number; rest: number }
 const PRIV = new WeakMap<CompanionState, Priv>();
 /** 口劲：平均每条役鱼 7 秒内连着出手超过 free 次，每一下就轻些（伤害、架势、状态一起轻）。各种「再咬一口」会互相喂，不递减就停不下来 */
-export const CROWD = { sec: 7, free: 1.1, pow: 1 };
+export const CROWD = { sec: 7, free: 1.3, pow: 0.7 };
 const EVERY = 6, LAST = new WeakMap<Sim, Clan>();
 const power = (S: Sim, c: CompanionState) => (0.66 + 0.045 * c.lv) * S.st.companion * (c.ghost ? 0.5 : 1);
 function add(S: Sim, o: { sp: SpeciesId; clan: Clan; uid: string; lv: number; dur?: number; ghost?: boolean }): CompanionState {

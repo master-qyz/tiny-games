@@ -39,7 +39,8 @@ export function physics(S: Sim, dt: number) {
   const hx = S.hx, hz = S.hz, dy = f.y - TIP, D = Math.max(0.3, Math.hypot(dh, dy)), hh = dh / D, dn = dy / D;
   let ur = f.vx * hx + f.vz * hz, ul = -f.vx * hz + f.vz * hx, vy = f.vy;
   const el = Math.pow(st.elastic, 0.6), k = K / el, cd = CD * el, off = rl[1] * 0.45 + Math.abs(rl[0]) * 0.15, e = D + off - l.out;
-  let Ld = lineRate(S); if ((l.out <= MINL && Ld < 0) || (l.out >= l.max && Ld > 0)) Ld = 0; S.reelV = Ld < 0 ? damp(S.reelV, Ld, 18, dt) : Ld; Ld = S.reelV; if (Ld < 0 && l.out <= MINL) Ld = S.reelV = 0;
+  const minL = b.hold ? 0.5 : MINL; // 它扒住不动时，贴着船也绞得紧，否则弦强越高越挑不动洞里的鱼
+  let Ld = lineRate(S); if ((l.out <= minL && Ld < 0) || (l.out >= l.max && Ld > 0)) Ld = 0; S.reelV = Ld < 0 ? damp(S.reelV, Ld, 18, dt) : Ld; Ld = S.reelV; if (Ld < 0 && l.out <= minL) Ld = S.reelV = 0;
   const ub = (S.bvx * hx + S.bvz * hz) * hh, slow = S.slow;
   const kt = 1 - Math.exp(-b.agil * dt); let T = 0;
   if (b.cmd >= 0) { // 拖舟：张力由脚本给，鱼按世界航向跑
@@ -75,7 +76,7 @@ export function physics(S: Sim, dt: number) {
   dx = f.x - bt.x; dz = f.z - bt.z; dh = Math.hypot(dx, dz); const D1 = Math.max(0.3, Math.hypot(dh, f.y - TIP)); S.dh = dh;
   let L = b.cmd >= 0 ? D1 + off - T / k : l.out + Ld * dt;
   if (S.prot && T > 0.98) { T = 0.98; L = Math.max(L, D1 + off - 0.98 / k); } else if (T > b.slip) { T = b.slip; L = Math.max(L, D1 + off - b.slip / k); } // 泄力：轮子打滑
-  L = clamp(L, MINL * 0.9, Math.min(D1 + off + 2.5, Math.max(l.max, 1))); if (L < D1 + off - 1.6 / k) L = D1 + off - 1.6 / k;
+  L = clamp(L, minL * 0.9, Math.min(D1 + off + 2.5, Math.max(l.max, 1))); if (L < D1 + off - 1.6 / k) L = D1 + off - 1.6 / k;
   S.T = T; l.reelSpeed = damp(l.reelSpeed, b.cmd >= 0 ? (l.out - L) / dt : -Ld, 20, dt); l.out = L; l.dist = D1;
   S.jolt *= Math.exp(-6 * dt); let show = T + S.jolt / el + S.weedT; show = S.modTension(show); if (S.prot) show = Math.min(show, 0.98);
   l.tension = clamp(damp(l.tension, show, 32, dt), 0, 2);

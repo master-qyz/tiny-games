@@ -42,7 +42,7 @@ const BUMP = /* glsl */ `
 /** 自发光：纸窗与灯笼夜里才亮（0..8），值 ≥128 的常亮（熔岩、荧光）；烘焙灯光乘反照率 */
 const GLOW = /* glsl */ `
 { float gn_ = kM.y >= 0.0 ? kM.y * (uNight + 0.05) : -kM.y * (0.55 + 0.45 * uNight); float nv_ = max(dot(normal, normalize(vViewPosition)), 0.0);
-vec3 gc_ = kC.rgb * kT.b; if (kI != 10) gc_ = mix(gc_ * 0.8, gc_ * 1.3 + vec3(0.22, 0.1, 0.02) * step(kC.b, kC.r), nv_ * nv_);
+vec3 gc_ = kC.rgb * kT.b; if (kI == 13) { float in_ = texture(uTiles, vec3(kUv * 0.6 + normalize(vViewPosition).xy * 0.4, 13.0)).r; gc_ *= 0.14 + 1.15 * pow(1.0 - nv_, 2.0) + 0.6 * smoothstep(0.45, 0.85, in_); } else if (kI != 10) gc_ = mix(gc_ * 0.8, gc_ * 1.3 + vec3(0.22, 0.1, 0.02) * step(kC.b, kC.r), nv_ * nv_);
 totalEmissiveRadiance += gc_ * gn_ * 2.2 + diffuseColor.rgb * kL * uNight; }`;
 const AO_END: [string, string] = ['#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= kAo; reflectedLight.indirectSpecular *= kAo * kAo;'];
 
@@ -161,7 +161,7 @@ transformed += (objectNormal * (sin(a_) + 0.4 * sin(a_ * 2.3 + 1.0)) * 0.2 + d_ 
   }, [AO_END, ['#include <lights_physical_pars_fragment>', LEAF_RE]]);
   // 水、瀑布、熔岩共用一份：aM.x 0 池水 1 落水 2 熔岩；uv 以米计，u 横 v 顺流
   const liquid = std({ side: THREE.DoubleSide }, { vertPars: PARS_V, vert: SOLID_V, fragPars: 'uniform highp sampler2DArray uTiles; uniform float uNight; varying vec4 kC; varying vec3 kM; varying vec2 kUv; varying vec3 kN, kL; float kAo; vec3 kE; float kH;', frag: LIQ_F, fragNormal: 'if (kM.x < 0.5) { vec2 r1_ = texture(uTiles, vec3(kUv * 0.11 + uTime * vec2(0.012, 0.02), 0.0)).ga, r2_ = texture(uTiles, vec3(kUv.yx * 0.17 - uTime * vec2(0.017, 0.011), 9.0)).ga; normal = normalize(normal + vec3(r1_ + r2_ - 1.0, 0.0) * 0.09); } else { vec2 dH = vec2(dFdx(kH), dFdy(kH)); normal = normalize(normal + vec3(-dH, 0.0) * 1.2); }', fragEmissive: 'totalEmissiveRadiance += kE + diffuseColor.rgb * kL * uNight;' }, [AO_END]);
-  const far = { low: 45, mid: 85, high: 130, ultra: 190 }[q.level], fade = { a: far, b: far * 2.4, g: { low: 60, mid: 110, high: 170, ultra: 240 }[q.level] };
+  const far = { low: 45, mid: 72, high: 130, ultra: 190 }[q.level], fade = { a: far, b: far * 2.4, g: { low: 60, mid: 110, high: 170, ultra: 240 }[q.level] };
   const leafM = (x: number, y: number, z: number, w: number) => std({ side: THREE.DoubleSide }, { vertPars: LEAF_VP, vert: 'kC = vec4(aC.rgb * kTint, aC.a); kM = aM; kUv = uv;' + LEAF_WIND, fragPars: LEAF_FP, frag: LEAF_F, fragNormal: LEAF_N, fragEmissive: LEAF_E }, [['#include <lights_physical_pars_fragment>', LEAF_RE], ['#include <lights_fragment_maps>', LEAF_MAPS], LEAF_AO], { uFade: { value: new THREE.Vector4(x, y, z, w) }, uSway: { value: 0.085 } });
   const f1 = fade.a, f2 = fade.b, g = fade.g;
   const leafMat: Lib['leafMat'] = [leafM(-2, -1, f1 * 0.85, f1), leafM(f1 * 0.85, f1, f2 * 0.88, f2), leafM(-2, -1, g * 0.72, g)], leafBig = leafM(-2, -1, 1e5, 2e5);

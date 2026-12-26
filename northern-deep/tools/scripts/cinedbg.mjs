@@ -1,0 +1,5 @@
+export default async ({ shot, step, ev, log, until }) => {
+  await step(0.2); await ev(() => { [...document.querySelectorAll('#ui *')].find((x) => /^新的开始$/.test(x.textContent.trim()))?.click(); }); await until(() => __game.angling.phase === "aim" && __game.mode === "cast", 60); await step(1);
+  await ev(() => { const G = __game, A = G.angling, b = G.sail.s, y = b.yaw + 0.1; A.start(G.nextFish({}).fish, { noChain: true }); G.openingEnd({ x: b.x - Math.sin(y) * 17, z: b.z - Math.cos(y) * 17, yaw: 1 }, { sp: 'guitoudao', len: 1.15 }); });
+  for (let i = 0; i < 3; i++) { await step(0.05); log(await ev(() => { const G = __game, c = G.st.engine.camera, st = G.st; return { cam: c.position.toArray(), q: c.quaternion.toArray(), fov: c.fov, pose: { ...st.pose }, focus: st.sky.focus, tip: st.tip.toArray?.(), end: st.line.end.toArray(), feats: st.ocean.features, sail: { x: G.sail.s.x, z: G.sail.s.z, yaw: G.sail.s.yaw }, mode: G.mode, fade: [...document.querySelectorAll('#ui > *')].filter((x) => getComputedStyle(x).opacity !== '0').map((x) => x.className).join('|') }; })); }
+};

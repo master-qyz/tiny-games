@@ -16,7 +16,7 @@ import { cancelMove, provoke } from './ai';
 export class View implements FightCtx {
   mem: Record<string, number> = {}; store: Record<string, number>; touched = false;
   constructor(readonly S: Sim, readonly id: string, store?: Record<string, number>) { this.store = store ? { ...store } : {}; }
-  get s(): Readonly<FightState> { return this.S.state; } get stats(): Readonly<Stats> { if (this.S.dirty) this.S.refresh(); return this.S.st; } get rng(): Rng { return this.S.rng; }
+  get s(): Readonly<FightState> { return this.S.state; } get stats(): Readonly<Stats> { if (this.S.dirty) this.S.refresh(); return this.S.st; } get rng(): Rng { return this.S.luck; }
   get env(): Readonly<EnvState> { return this.S.setup.env; } get loadout(): Readonly<Loadout> { return this.S.loadout; }
   get input(): Readonly<FightInput> { return this.S.inp; } get depth(): number { return this.S.ctxs.depth; }
   private ok() { if (this.S.ctxs.inMod || this.S.state.phase === 'done') return false; this.touched = true; return true; }

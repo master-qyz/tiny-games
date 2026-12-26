@@ -16,7 +16,7 @@ export type BotFn = (s: FightState, ctx: FightCtx) => FightInput;
 
 const N = 32; // 张力记忆，用来装出反应延迟
 export function bot(level: 0 | 1 | 2 | number, seed: number, opt: BotOpt = {}): BotFn {
-  const cfg: BotCfg = { ...BOT_LEVELS[clamp(Math.round(level), 0, 2)]!, ...opt.cfg }, rng = new Rng((seed >>> 0) ^ 0x5bd1e995), hist = new Float64Array(N); let hi = 0, seen = 0;
+  const cfg: BotCfg = { ...BOT_LEVELS[clamp(Math.round(level), 0, 2)]!, ...opt.cfg }, idle = new Rng((seed >>> 0) ^ 0x1b873593), hist = new Float64Array(N); let hi = 0, seen = 0, nth = 0, rng = new Rng((seed >>> 0) ^ 0x5bd1e995);
   const o: FightInput & { lean: [number, number] } = { lean: [0, 0], reel: false, give: false, strike: false, skill: 0, bait: false };
   let want: [number, number] = [0, 0], cur: ActiveMove | null = null, act = false, plan: Grade | 'none' = 'good', know = 0, off = 0, k = 0, last = -9, alt = '', ph = 0, pick = -1, sat = 0, tidy = true, tidyT = 0, castT = 0, biteAt = -1, seg = -1, landAt = 0, landHits = -1, giveT = 0, song = -1, note = 0, noteT = 0, wrong = 0, baitT = 0;
   let hints: { lo: number; hi: number; every: number; give: number; notes: Note[][]; wind: boolean } | null = null, strikeT = 0;
@@ -33,7 +33,7 @@ export function bot(level: 0 | 1 | 2 | number, seed: number, opt: BotOpt = {}): 
   const T0 = (s: FightState) => s.line.tension;
 
   function begin(m: ActiveMove) {
-    cur = m; act = false; const r = rng.next(); plan = opt.plan ?? (r < cfg.miss ? 'miss' : r < cfg.miss + cfg.perfect ? 'perfect' : 'good'); const quick = rng.chance(cfg.early); know = quick ? cfg.react : Math.max(cfg.react, Math.min(m.reveal, m.tell * 0.8) + cfg.react * 0.8);
+    cur = m; act = false; rng = new Rng(((seed >>> 0) ^ 0x5bd1e995) + ++nth * 0x3779b1); const r = rng.next(); /* 第几招打成什么样只看种子：换套构筑，手还是那双手，才比得出构筑的好坏 */ plan = opt.plan ?? (r < cfg.miss ? 'miss' : r < cfg.miss + cfg.perfect ? 'perfect' : 'good'); const quick = rng.chance(cfg.early); know = quick ? cfg.react : Math.max(cfg.react, Math.min(m.reveal, m.tell * 0.8) + cfg.react * 0.8);
     off = rng.gauss() * 0.11; k = 0; ph = 0; seg = -1; wrong = 0; alt = ''; pick = -1; sat = 0; if (m.alts?.length && opt.plan === undefined && cfg.early > 0 && rng.chance(0.5)) alt = m.alts[rng.int(0, m.alts.length - 1)]!;
   }
   /** 起手势：看懂来势后先摆好架子 */
@@ -75,14 +75,14 @@ export function bot(level: 0 | 1 | 2 | number, seed: number, opt: BotOpt = {}): 
       case 'chase': { const b0 = m.def.p?.feint ? T * 0.3 : 0; if (t < b0) { o.give = true; break; } o.reel = true; if (!m.need) { if (!pf && t > b0 + (T - b0) * 0.6) o.reel = false; break; } if (pf && t >= T - w * 0.25) { o.reel = false; lean(n![0], 0); } break; }
       case 'breath': { const a = m.beats?.[1]?.at ?? 1, lag = pf ? 0.04 : 0.35 * (m.exhale ? (m.beats?.[2]?.at ?? m.dur) - a : a); if (m.exhale !== !!seg) { if (seg === -1) { seg = m.exhale ? 1 : 0; sat = t; } else { seg = m.exhale ? 1 : 0; sat = t; } } const ex = t - sat >= lag || sat === 0 ? m.exhale : !m.exhale; if (ex) o.reel = true; else o.give = true; break; }
       case 'arc': { const i = m.pathAt ?? 0, d = m.path![i]!; if (i !== seg) { seg = i; sat = t; } const wait = pf ? cfg.react * 0.5 : i % 2 ? 0.58 : 0.2; if (t - sat >= wait || i === 0) lean(d[0], d[1]); keep(0.45, 0.72); break; }
-      case 'steer': { const e = rudder(s, m); if (!pf) { want[0] *= 0.7; if (Math.sin(t * 2.1 + off * 9) > 0.55) want[0] = 0; } if (e < 0.3) o.reel = T0(s) < 0.82; else if (T0(s) > 0.85) o.give = true; break; }
+      case 'steer': { const e = rudder(s, m); if (!pf) { want[0] *= 0.8; if (Math.sin(t * 2.1 + off * 9) > 0.7) want[0] = 0; } if (e < 0.3) o.reel = T0(s) < 0.82; else if (T0(s) > 0.85) o.give = true; break; }
     }
   }
   /** 替代解的姿势：全段照做 */
   function pose(s: FightState, m: ActiveMove, t: Tech) { const sd = m.need && m.tech !== 'hoist' ? m.need[0] : 0; switch (t) { case 'give': o.give = true; break; case 'still': break; case 'oppose': if (m.need) lean(m.need[0], m.need[1]); else { const f = s.fish, r = Math.cos(s.viewYaw) * f.vx - Math.sin(s.viewYaw) * f.vz; lean(r > 0 ? -1 : 1, 0); } keep(0.45, 0.75); break; case 'bow': lean(0, -1); if (T0(s) > 0.9) o.give = true; break; case 'hoist': lean(0, 1); o.reel = true; break; case 'chase': o.reel = true; break; case 'steer': { const f = s.fish, r = Math.cos(s.viewYaw) * f.vx - Math.sin(s.viewYaw) * f.vz; lean(sd ? -sd : r > 0 ? 1 : -1, 0); keep(0.5, 0.8); break; } default: keep(0.5, 0.8); } }
 
   function roam(s: FightState, c: FightCtx) {
-    const h = hints!, dt = dts; if ((tidyT -= dt) <= 0) { tidyT = rng.range(1, 2); tidy = rng.chance(cfg.tidy); }
+    const h = hints!, dt = dts; if ((tidyT -= dt) <= 0) { tidyT = idle.range(1, 2); tidy = idle.chance(cfg.tidy); }
     if (s.buffs.some((b) => b.id === 'burrowed')) { keep(0.72, 0.92, 0.05); if (T0(s) >= 0.62) hit(s, 0.5); return; }
     keep(h.lo, h.hi); if (tidy) { const f = s.fish, r = Math.cos(s.viewYaw) * f.vx - Math.sin(s.viewYaw) * f.vz; if (Math.abs(r) > 0.35) sat = r > 0 ? -1 : 1; lean(sat, 0.15); } else lean(0, 0);
     if (h.wind) { const e = c.env.windDir, a = e - s.viewYaw; lean(-Math.sin(a), Math.cos(a)); }
@@ -92,7 +92,7 @@ export function bot(level: 0 | 1 | 2 | number, seed: number, opt: BotOpt = {}): 
   }
   /** 按谱弹琴：把曲子拆成一个个动作 */
   function tuneful(s: FightState, L: Note[][]) {
-    if (song < 0) { song = rng.int(0, L.length - 1); note = 0; noteT = 0; } const q = L[song]!; noteT += dts; const n = q[note]!, prev = note ? q[note - 1] : -1, T = T0(s); o.reel = false; o.give = false; lean(0, 0); let need = 0.2;
+    if (song < 0) { song = idle.int(0, L.length - 1); note = 0; noteT = 0; } const q = L[song]!; noteT += dts; const n = q[note]!, prev = note ? q[note - 1] : -1, T = T0(s); o.reel = false; o.give = false; lean(0, 0); let need = 0.2;
     if (noteT < (prev === n ? 0.28 : 0.03)) return; // 同一个音要隔开才算两声
     switch (n) { case 0: o.reel = true; if (T > 0.92) { o.reel = false; } break; case 1: o.give = true; break; case 2: { const f = s.fish, r = Math.cos(s.viewYaw) * f.vx - Math.sin(s.viewYaw) * f.vz; lean(r > 0 ? -1 : 1, 0); need = 0.22; break; } case 3: if (hit(s)) need = 0; else return; break; case 4: need = 0.56; break; }
     if (noteT >= need + (prev === n ? 0.28 : 0.03)) { note++; noteT = 0; if (note >= q.length) { song = -1; } }
@@ -100,7 +100,7 @@ export function bot(level: 0 | 1 | 2 | number, seed: number, opt: BotOpt = {}): 
   function skills(s: FightState, c: FightCtx) {
     if (opt.skills === false || (castT -= dts) > 0) return; castT = 0.15; const A = c.loadout.actives, U = c.loadout.ult; let best = 0.5, bi = 0;
     for (let i = 0; i < 5; i++) { const a = i < 4 ? A[i] : U, cd = i < 4 ? (i < A.length ? s.cds[i] : undefined) : s.cds[s.cds.length - 1]; if (!a || !cd || (cd.charges !== undefined ? cd.charges < 1 : cd.t > 0)) continue; if (!a.def.perFight && s.jin < a.def.cost * c.stats.cost) continue; let v = 0; try { v = a.def.ai(c); } catch { v = 0; } if (v > best) { best = v; bi = i + 1; } }
-    if (bi && rng.chance(cfg.cast)) o.skill = bi as FightInput['skill'];
+    if (bi && idle.chance(cfg.cast)) o.skill = bi as FightInput['skill'];
   }
 
   return (s, c) => {

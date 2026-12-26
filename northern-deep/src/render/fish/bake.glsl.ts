@@ -30,7 +30,7 @@ vec2 pattern(vec3 P, vec2 K, float t, float n) {
   if (kd == 8) { float x = (s - 0.03) / 0.84 * k + 0.32 * (t - 0.45) * (t - 0.45) * 4.0 + (n - 0.5) * 0.16, f = abs(fract(x) - 0.5) * 2.0, w = k > 6.0 ? 0.5 : 0.62; return vec2(ss(w - 0.02, w + 0.04, f), ss(0.0, 1.0, 1.0 - abs(f - w + 0.06) / 0.12)); }
   if (kd == 9) { float a = fbm(vec3(P.x * 1.4, P.yz) * k * 0.75 + S), b = fbm(P * k * 2.6 + S); return vec2(ss(0.5, 0.525, a + (b - 0.5) * 0.12 - ss(0.5, 0.9, t) * 0.16), 0.0); }
   if (kd == 10) return vec2(ss(0.12, 0.92, s + (n - 0.5) * 0.12), 0.0);
-  if (kd == 12) { vec2 w = q * 0.8 + 0.5 * (vec2(fbm(vec3(q, 1.0)), fbm(vec3(q, 5.0))) - 0.5); vec4 v = vor(w, sd), u = vor(w * 2.7 + 3.0, sd + 5); return vec2(max(ss(0.1, 0.015, v.y - v.x), ss(0.1, 0.02, u.y - u.x) * 0.55 * step(0.45, u.z)), 0.0); }
+  if (kd == 12) { vec2 w = q * 0.8 + 0.5 * (vec2(fbm(vec3(q, 1.0)), fbm(vec3(q, 5.0))) - 0.5); vec4 v = vor(w, sd), u = vor(w * 2.7 + 3.0, sd + 5); float hd = ss(0.42, 0.2, s); return vec2(max(ss(0.1, 0.015, v.y - v.x) * (1.0 - 0.45 * hd), ss(0.07, 0.015, u.y - u.x) * 0.4 * step(0.55, u.z) * (1.0 - hd)), 0.0); }
   if (kd == 13) { vec4 v = vor(q * 1.6, sd), u = vor(q * 0.55, sd + 7); float st = ss(0.12, 0.02, v.x) * v.z, r = u.x * 9.0, g = u.z > 0.45 ? exp(-r * r * 1.3) + 0.7 * exp(-abs(r * cos(u.w)) * 7.0 - r * 0.9) + 0.7 * exp(-abs(r * sin(u.w)) * 7.0 - r * 0.9) : 0.0; return vec2(clamp(st + g, 0.0, 1.0), 0.0); }
   if (kd == 14) { // 符纹：格子里随机的笔画
     vec2 g = vec2(s, K.y) * k * 0.62; ivec2 c = ivec2(floor(g)); vec2 f = fract(g) - 0.5; float d = 9.0; vec2 a = vec2(0.0, -0.28); for (int i = 0; i < 4; i++) { vec2 b = floor(vec2(h2(c, sd + i * 3), h2(c, sd + i * 3 + 1)) * 2.99) * 0.28 - 0.28; if (length(b - a) > 0.05) d = min(d, seg(f, a, b)); a = b; }

@@ -22,7 +22,7 @@ void main() {
 export const GLSL_MEDIUM = /* glsl */ `
 uniform vec3 uAbsorb, uScatter, uSunCol, uSkyAmb; uniform float uClarity, uNight, uFlash;
 vec3 seaLight() { return (uSunCol * max(uSunDir.y, 0.05) * 0.318 + uSkyAmb) * 0.9 + uFlash * vec3(0.5, 0.6, 0.8); }
-vec3 mediumK() { return uAbsorb * 0.62 + 1.9 / uClarity; }
+vec3 mediumK() { return uAbsorb * 0.44 + 1.35 / uClarity; }
 /** 沿 dir 看进无底的水里的颜色；dep 为所在深度 */
 vec3 mediumCol(vec3 dir, float dep) {
   float up = dir.y * 0.5 + 0.5; vec3 sr = normalize(vec3(uSunDir.x, max(uSunDir.y, 0.25) * 1.5, uSunDir.z)); float s = max(dot(dir, sr), 0.0);
@@ -59,13 +59,13 @@ vec2 rainGrad(vec2 p) { vec2 g = vec2(0.0);
   return g; }
 #if SSR > 0
 /** 屏幕空间反射。返回 rgb + 置信度；a<0 表示屏幕内看到的是天空 */
-vec4 ssr(vec3 wp, vec3 R, float jit, float dist) {
+vec4 ssr(vec3 wp, vec3 R, float dist) { // 步进不加抖动：没有时域累积来抹平，抖动只会变成满海的椒盐点；漏掉的细节交给四次折半细化
   vec3 o = (uView * vec4(wp, 1.0)).xyz, d = mat3(uView) * R; if (d.z > 0.85) return vec4(0.0);
   float len = min(1400.0, 60.0 + dist * 14.0); if (o.z + d.z * len > -uNear) len = (-uNear - o.z) / d.z * 0.98; vec3 e = o + d * len;
   vec4 a = uProj * vec4(o, 1.0), b = uProj * vec4(e, 1.0); float k0 = 1.0 / a.w, k1 = 1.0 / b.w; vec2 u0 = a.xy * k0 * 0.5 + 0.5, u1 = b.xy * k1 * 0.5 + 0.5, du = u1 - u0;
   vec2 lim = mix((vec2(0.0) - u0) / du, (vec2(1.0) - u0) / du, step(0.0, du)); float tm = min(1.0, min(lim.x, lim.y)); if (tm <= 0.0) return vec4(0.0);
   float tp = 0.0;
-  for (int i = 0; i < SSR; i++) { float t = (float(i) + 0.6 + jit * 0.4) / float(SSR); t = tm * t * mix(t, 1.0, 0.45); vec2 u = u0 + du * t; float z = 1.0 / mix(k0, k1, t), s = linZ(textureLod(uSceneDepth, u, 0.0).r), zp = 1.0 / mix(k0, k1, tp);
+  for (int i = 0; i < SSR; i++) { float t = (float(i) + 0.8) / float(SSR); t = tm * t * mix(t, 1.0, 0.45); vec2 u = u0 + du * t; float z = 1.0 / mix(k0, k1, t), s = linZ(textureLod(uSceneDepth, u, 0.0).r), zp = 1.0 / mix(k0, k1, tp);
     if (z > s) { float th = max(1.5, (z - zp) * 1.6) + s * 0.22; if (z - s > th * 2.0) { tp = t; continue; } float cf = 1.0 - smoothstep(th, th * 2.0, z - s);
       float lo = tp, hi = t; for (int j = 0; j < 4; j++) { float m = (lo + hi) * 0.5; vec2 q = u0 + du * m; if (1.0 / mix(k0, k1, m) > linZ(textureLod(uSceneDepth, q, 0.0).r)) hi = m; else lo = m; }
       vec2 q = u0 + du * hi; vec2 f = smoothstep(vec2(0.0), vec2(0.01), q) * (1.0 - smoothstep(vec2(0.99, 0.95), vec2(1.0), q)); return vec4(textureLod(uSceneCol, q, 0.0).rgb, f.x * f.y * cf); }
@@ -163,9 +163,8 @@ void main() {
   vec3 refl = skyRefl(R, rough);
 #if SSR > 0
   if (F > 0.03) { float kf = mix(0.85, 0.5, smoothstep(15.0, 90.0, dist)); vec3 Rs = reflect(-V, normalize(vec3(-sl.x * kf, 1.0, -sl.y * kf))); Rs.y = abs(Rs.y) + 0.002; Rs = normalize(Rs); // 倒影用收敛些的法线，远处才连成片
-    vec4 s = ssr(vP + vec3(0.0, 0.03, 0.0), Rs, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), dist);
-    vec2 od = 0.5 - mod(floor(gl_FragCoord.xy), 2.0); s += dFdx(s) * od.x; s += dFdy(s) * od.y; // 2×2 像素互相平均：四个抖动样本合一，倒影边缘不再是网点
-    if (s.a > 0.0) refl = mix(refl, s.rgb, s.a * (1.0 - smoothstep(0.55, 0.8, rough))); else refl = mix(refl, s.rgb, -s.a * (1.0 - smoothstep(0.12, 0.34, rough))); }
+    vec4 s = ssr(vP + vec3(0.0, 0.03, 0.0), Rs, dist);
+    if (s.a > 0.0) refl = mix(refl, s.rgb, s.a * (1.0 - smoothstep(0.55, 0.8, rough))); else refl = mix(refl, s.rgb, -s.a * (1.0 - smoothstep(0.05, 0.17, rough))); } // 屏幕上的云没有预滤波，只在近处平滑的水面上用
 #endif
   refl *= 1.0 - 0.6 * throat;
   col = mix(body, refl, F);

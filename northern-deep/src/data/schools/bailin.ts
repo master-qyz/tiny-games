@@ -32,7 +32,7 @@ const core: Passive = {
       if (d.src === 'cost' || d.src === 'debt' || !c.buffStacks('bl.yuli')) return;
       const k = absorb(d, c.mem.sh ?? 0); c.mem.sh = (c.mem.sh ?? 0) - k; if (k > 1) c.mem.hit = 1;
     },
-    skill(c, e) { if (e.id === 'bl.yuli') c.mem.sh = v(lvOf(c, 'bl.yuli') || 2, [14, 19, 16, 22]); },
+    skill(c, e) { if (e.id === 'bl.yuli') c.mem.sh = v(lvOf(c, 'bl.yuli') || 2, [22, 28, 24, 32]); },
   },
 };
 const base = core.hooks!.tick!;
@@ -43,28 +43,28 @@ core.hooks!.tick = (c, dt, lv) => {
 
 // ───── 主动 ─────
 const haoling = active(S, 'bl.haoling', '号令', ['撕咬', '合围'], 20, 8, ['companion', 'damage'],
-  (lv) => `竿梢一点，役鱼齐上：全体立刻出手一次，另伤 ${v(lv, [0.5, 0.8, 0.6, 0.5])}。`
+  (lv) => `竿梢一点，役鱼齐上：全体立刻出手一次，另伤 ${v(lv, [0.9, 1.2, 0.9, 0.8])}。`
     + (lv === 3 ? '6 秒内它们每咬一口都见血，流血 1 层。' : lv === 4 ? '四面围住不让走：缚 2 层，默契 +3。' : ''),
-  (c, lv) => { c.damage(v(lv, [0.5, 0.8, 0.6, 0.5]), 'bl.haoling', { tags: [S, 'skill', 'companion'] }); if (lv === 3) c.buff('bl.sihao', '撕咬', 6); c.order('all', 'bite'); if (lv === 4) { c.status('snare', 2); add(c, 'mo', 3); } c.fx('spirit.trail', 1); },
+  (c, lv) => { c.damage(v(lv, [0.9, 1.2, 0.9, 0.8]), 'bl.haoling', { tags: [S, 'skill', 'companion'] }); if (lv === 3) c.buff('bl.sihao', '撕咬', 6); c.order('all', 'bite'); if (lv === 4) { c.status('snare', 2); add(c, 'mo', 3); } c.fx('spirit.trail', 1); },
   (c) => (broken(c) ? 0.95 : 0.4 + 0.12 * c.s.companions.length), { fx: 'spirit.trail' });
 
 const yuli = active(S, 'bl.yuli', '鱼丽阵', ['反噬', '衔枚'], 35, 14, ['companion', 'guard'],
-  (lv) => `先偏后伍，伍承弥缝。鱼群护住弦，10 秒内替你挡下共 ${v(lv, [14, 19, 16, 22])} 点弦伤。`
+  (lv) => `先偏后伍，伍承弥缝。鱼群护住弦，10 秒内替你挡下共 ${v(lv, [22, 28, 24, 32])} 点弦伤。`
     + (lv === 3 ? '每挡一下，就有两条役鱼咬回去。' : lv === 4 ? '衔枚疾走，不出声地扛：每挡一下得 4 点劲。' : ''),
   (c) => { c.buff('bl.yuli', '鱼丽阵', 10); c.order('all', 'guard'); c.fx('spirit.shield', 1.2); },
   (c) => (c.buffStacks('bl.yuli') || broken(c) ? 0 : has(moving(c), 'heavy') ? 0.9 : hpf(c) < 0.65 ? 0.7 : moving(c) ? 0.45 : 0.2), { fx: 'spirit.shield' });
 
 const xiangru = active(S, 'bl.xiangru', '相濡以沫', ['相忘', '同泉'], 35, 16, ['companion', 'heal'],
-  (lv) => (lv === 3 ? '相濡以沫，不如相忘于江湖：散尽默契，每层回 1.6 弦韧、2.5 点劲。攒满了再说再见。' : lv === 4 ? '泉涸，鱼相与处于陆。先回 3 点弦韧，10 秒内役鱼每出一次手，再替你润 1 点。' : `它们吐着泡沫把弦润了一遍：弦韧 +${v(lv, [6, 8])}，脱钩 -${v(lv, [10, 16])}，默契 +2。`),
-  (c, lv) => { if (lv === 3) { const n = spend(c, 'mo'); if (n < 2) return false; c.heal(n * 1.6); c.jin(n * 2.5); } else if (lv === 4) { c.heal(3); c.buff('bl.yumo', '同泉', 10); } else { c.heal(v(lv, [6, 8])); c.unhook(-v(lv, [10, 16])); add(c, 'mo', 2); } c.fx('spirit.rain', 0.8); },
+  (lv) => (lv === 3 ? '相濡以沫，不如相忘于江湖：散尽默契，每层回 1.6 弦韧、2.5 点劲。攒满了再说再见。' : lv === 4 ? '泉涸，鱼相与处于陆。先回 3 点弦韧，10 秒内役鱼每出一次手，再替你润 1 点。' : `它们吐着泡沫把弦润了一遍：弦韧 +${v(lv, [9, 12])}，脱钩 -${v(lv, [10, 16])}，默契 +2。`),
+  (c, lv) => { if (lv === 3) { const n = spend(c, 'mo'); if (n < 2) return false; c.heal(n * 1.6); c.jin(n * 2.5); } else if (lv === 4) { c.heal(3); c.buff('bl.yumo', '同泉', 10); } else { c.heal(v(lv, [9, 12])); c.unhook(-v(lv, [10, 16])); add(c, 'mo', 2); } c.fx('spirit.rain', 0.8); },
   (c) => { const h = hpf(c); if (h > 0.85) return 0; return lvOf(c, 'bl.xiangru') === 3 ? (res(c, 'mo') >= 6 ? 1.05 - h * 0.6 : 0) : 1.1 - h; }, { fx: 'spirit.rain' });
 
 const yinling = active(S, 'bl.yinling', '唤影', ['双影', '借魂'], 35, 16, ['companion', 'summon'],
-  (lv) => (lv === 3 ? '唤出它的两道影子，各助战 9 秒。它被自己咬得很困惑。' : lv === 4 ? '唤回上一环被吃掉的那条（没有就用它自己的影子），带着怨气回来：助战 20 秒，更凶，一来先咬一口。' : `唤出它自己的影子来咬它，助战 ${v(lv, [12, 15])} 秒。子非鱼，但影子是。`),
+  (lv) => (lv === 3 ? '唤出它的两道影子，各助战 9 秒。它被自己咬得很困惑。' : lv === 4 ? '唤回上一环被吃掉的那条（没有就用它自己的影子），带着怨气回来：助战 20 秒，更凶，一来先咬一口。' : `唤出它自己的影子来咬它，助战 ${v(lv, [12, 15])} 秒。子非鱼，但影子是。`) + '现身时伤 1。',
   (c, lv) => {
     const me = c.s.fish.inst.sp, last = c.s.chain.links[c.s.chain.links.length - 1]?.inst.sp ?? me;
     const g = lv === 4 ? ghost(c, last, 20, 13) : ghost(c, me, v(lv, [12, 15, 9]), 8); if (!g) return false;
-    if (lv === 3) ghost(c, me, 9, 8); if (lv === 4) c.order(g.uid, 'bite'); c.damage(0.6, 'bl.yinling', { tags: [S, 'skill', 'companion'] });
+    if (lv === 3) ghost(c, me, 9, 8); if (lv === 4) c.order(g.uid, 'bite'); c.damage(1, 'bl.yinling', { tags: [S, 'skill', 'companion'] });
   },
   (c) => (stamLeft(c) < 0.12 ? 0 : 0.62), { fx: 'spirit.beam' });
 

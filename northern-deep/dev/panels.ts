@@ -56,14 +56,14 @@ function midSave(): Save {
   s.rivals = here.slice(-2).map((sp, i) => ({ ...makeFish(sp, g, { region: s.region as RegionId }), uid: 'rv' + i, scar: 1 + i, region: s.region as RegionId }));
   return s;
 }
-const progress = createProgress(midSave()); progress.drain();
+const progress = createProgress(midSave(), { quests: QUESTS }); progress.run({ c: 'flag', id: 'dev', v: 1 }); progress.drain();
 if (!on('new')) { // 接几件支线、揽一份委托，任务簿与委托板才有东西
   const open = progress.quests().filter((x) => x.state === 'open').slice(0, 4); for (const x of open) progress.run({ c: 'accept', id: x.def.id }); progress.s.board.slice(0, 2).forEach((b) => { progress.run({ c: 'accept', id: b.id }); (b as { prog: number }).prog = b === progress.s.board[0] ? Math.max(b.want.n, b.want.techN ?? 0) : 0; });
 }
 const ui = createUi(document.getElementById('ui')!, progress, audio); ui.onAct((a) => { acts.push(a); }); if (on('touch')) dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
 const env = createEnv(progress.s.region, 5); env.setTime(progress.s.time); if (P.has('wx')) env.setWeather(q('wx') as WeatherId, 0);
 let field: ReturnType<typeof buildField> | undefined; const R = REGIONS[progress.s.region], hb = R.islands.find((i) => i.harbor);
-setPanelWorld(() => ({ field: q('p') === 'chart' ? (field ??= buildField(R, progress.s.flags)) : undefined, env: env.s, forecast: env.forecast(24), boat: { x: (hb?.x ?? 0) + 260, z: (hb?.z ?? 0) - 420, yaw: 0.6 }, canSail: !progress.s.docked }));
+setPanelWorld(() => ({ field: q('p') === 'chart' ? (field ??= buildField(R, progress.s.flags)) : undefined, env: env.s, forecast: env.forecast(24), boat: { x: (hb?.x ?? 0) + 260, z: (hb?.z ?? 0) - 420, yaw: 0.6 }, canSail: true }));
 const step = (dt: number) => { ui.tick(dt); };
 async function main() {
   if (on('gl')) { const m = await import('../src/render/fish'); ui.portrait = m.portrait as NonNullable<typeof ui.portrait>; }
@@ -72,7 +72,7 @@ async function main() {
   const click = async (f: string) => { const all = Array.from(document.querySelectorAll<HTMLElement>('.panel:not(.under) [data-f], .ask [data-f], .pop [data-f]')), e = f.startsWith('~') ? all.find((x) => x.textContent?.includes(f.slice(1))) : all.find((x) => x.dataset.f === f); if (!e) console.error('没有这个可点的东西：' + f); e?.click(); await new Promise((r) => setTimeout(r, 30)); };
   if (P.has('tab')) await click('tab-' + q('tab')); for (const f of q('do').split(';').filter(Boolean)) await click(f);
   if (!P.has('shot')) { let l = performance.now(); const f = (t2: number) => { step(Math.min(0.05, (t2 - l) / 1000)); l = t2; requestAnimationFrame(f); }; requestAnimationFrame(f); }
-  await new Promise((r) => setTimeout(r, n('wait', 420)));
+  await new Promise((r) => setTimeout(r, n('wait', 420))); for (let i = 0; i < n('tick', 0); i++) step(1 / 60);
   Object.assign(globalThis, { __ready: true, __ui: ui, __progress: progress, __acts: acts, __frames(k: number, dt: number) { for (let i = 0; i < k; i++) step(dt); } });
 }
 main().catch((e) => { console.error(e); (globalThis as { __fail?: boolean }).__fail = true; });

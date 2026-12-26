@@ -83,7 +83,7 @@ registerPanel('loadout', (c) => {
       others.length > 0 && [h('span.lab', null, '换一套会变什么'), others.map(({ p, i }) => h('button.lo-c', { 'data-f': 'cmp' + i, onclick: () => { if (c.run({ c: 'preset', i })) draw(); } }, h('b', null, p.name || `方案${roman(i + 1)}`), diffLine(diff(L, trial(c, (x) => { x.preset = i; })), 5)))]];
   }
   c.foot.replaceChildren(btn('鱼魄', go('soul'), { icon: 'pearl' }), btn('斫琴铺', go('gear'), { icon: 'gear' }), btn('谱', go('school'), { icon: 'book', kind: 'main' }));
-  draw(); return { size: 'full', refresh: draw, key: (k) => popKey(c, k) };
+  draw(); if ((c.arg as { slot?: string } | undefined)?.slot === 'bait') setTimeout(baits, 0); return { size: 'full', refresh: draw, key: (k) => popKey(c, k) };
 });
 const KIND: Record<string, string> = { gear: '装备', temper: '淬炼', bait: '饵', soul: '鱼魄', school: '谱', alt: '谱', heart: '心法', bond: '共鸣', trait: '器性', boon: '归岛与杂项', ship: '船' };
 const STAT_GRP = (k: StatKey) => STAT_INFO[k].group;

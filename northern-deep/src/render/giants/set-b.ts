@@ -1,2 +1,6 @@
+// 天物乙组的画面：星罗、玄英、鲲、鹏。
 import type { GiantViewFactory } from './index';
-export const VIEWS_B: Record<string, GiantViewFactory> = {};
+import { xingluoView } from './xingluo';
+import { xuanyingView } from './xuanying';
+import { kunView } from './kun';
+export const VIEWS_B: Record<string, GiantViewFactory> = { xingluo: xingluoView, xuanying: xuanyingView, kun: kunView };

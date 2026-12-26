@@ -1,10 +1,10 @@
 // 面板公用：动作通道、掌柜搭话、惰性立绘、试算、数字对照、筛选条、浮层选单。
 //
 // 面板 → 主循环的动作（ui.onAct 收）：
-//   goto:<x>,<z>        本海内自动航行到该点     goto:<x>,<z>:<钓点 id>  同上，附钓点
-//   dock:<岛 id>        航行并靠上本海的港口     travel:<海域 id>         启程去别的海域
-//   rest:<钟点>         歇到几点                 omen                    问天换天气（灯塔四级）
-//   expedition          去天涯远航               replay:<鱼种 id>         梦钓（听潮台）
+//   goto:<x>,<z>        本海内自动航行到该点（世界坐标，整米）
+//   dock:<岛 id>        航行并靠上本海的港口     travel:<海域 id>   启程去别的海域
+//   rest                歇息，挑时辰由主循环问   omen               问天换天气（灯塔四级）
+//   replay:<鱼种 id>    梦钓（听潮台四级）
 // 发出后面板会自行全部关掉。主循环在启动时调用 setPanelWorld() 告诉面板此刻的海面，海图与任务簿靠它。
 import type { EnvState, RegionId, SchoolId, Species, SpeciesId } from '../../core/types';
 import type { Loadout, Passive, StatKey } from '../../sim/fight/api';

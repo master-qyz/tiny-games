@@ -92,7 +92,7 @@ export function createSky(engine: Engine): SkyView {
     const c = e.cloud, st = smooth(0.35, 1, e.lightning) * smooth(0.8, 1, c) + (regionId === 'leize' ? 0.6 * smooth(0.75, 1, c) : 0), over = smooth(0.62, 0.98, c);
     shape.storm = clamp(st); shape.cover = clamp(0.17 + 0.46 * c + 0.34 * over); shape.base = lerp(lerp(1250, 900, over), 560, shape.storm); shape.thick = lerp(lerp(620 + 1350 * c, 1300, over), 2300, shape.storm); shape.density = lerp(1, 1.25, over); shape.cirrus = clamp(0.30 + 0.75 * c) * (1 - over); shape.over = over;
     shape.cover *= smooth(0.10, 0.27, c); // 云很少时宁可只留薄卷云：星空前飘几团小黑影最煞风景
-    toV(cl.dir, L.cloudDir); if (cl.dir.y < 0.05) { cl.dir.y = 0.05; cl.dir.normalize(); } const oc = L.overcast; toV(cl.low, L.cloudLow).multiplyScalar(1 - 0.55 * oc); toV(cl.high, L.cloudHigh);
+    toV(cl.dir, L.cloudDir); if (cl.dir.y < 0.05) { cl.dir.y = 0.05; cl.dir.normalize(); } const oc = L.overcast; toV(cl.low, L.cloudLow).multiplyScalar((1 - 0.55 * oc) * lerp(1, 1.2, L.day)); toV(cl.high, L.cloudHigh);
     toV(cl.ambTop, L.zenith).lerp(toV(a3, L.amb), 0.6).multiplyScalar(lerp(1.0, 0.95, oc)); toV(cl.ambBot, L.amb).lerp(toV(a3, L.horizon), 0.35).multiplyScalar(lerp(0.62, 0.42, oc)); if (!look.cloudColor) cl.tint.setScalar(1); else { toV(cl.tint, look.cloudColor); cl.tint.lerp(a3.setScalar(1), 0.35); } cl.tint.multiplyScalar(1 - 0.35 * e.ash);
     cl.hazeCol.copy(U.uFogCol.value).lerp(U.uFogSun.value, 0.25); cl.haze = 1 / lerp(26000, 12000, clamp(look.hazeDensity / 0.001));
     clouds.speed.set(-Math.sin(e.windDir), -Math.cos(e.windDir)).multiplyScalar(6 + e.wind * 1.6);

@@ -43,7 +43,7 @@ export interface FightView {
 interface Extra { v: FishView; sp: string; x: number; y: number; z: number; yaw: number; pit: number; used: boolean; k: number }
 const V = () => new THREE.Vector3();
 /** 越肩机位按船型微调：[后退, 抬高, 右移]，楼船身后就是楼，不能退太远 */
-const RIG: Record<string, [number, number, number]> = { sanban: [3.9, 1.25, 1.15], wupeng: [3.5, 1.35, 1.2], fuchuan: [4.1, 1.5, 1.3], polang: [4, 1.35, 1.2], louchuan: [4.2, 1.7, 1.4], buxizhou: [3.9, 1.25, 1.15] };
+const RIG: Record<string, [number, number, number]> = { sanban: [3.9, 0.95, 1.2], wupeng: [3.5, 1.1, 1.25], fuchuan: [4.1, 1.2, 1.35], polang: [4, 1.1, 1.25], louchuan: [4.2, 1.4, 1.45], buxizhou: [3.9, 0.95, 1.2] };
 
 export function createFightView(d: FightDeps): FightView {
   const { engine, ocean, boat, fx } = d, cam = engine.camera, ride = d.ride ?? newRide(), hull: HullFx = createHullFx(fx, ocean);
@@ -124,10 +124,10 @@ export function createFightView(d: FightDeps): FightView {
     const air = Q.y > 0.12 && s.phase !== 'done'; w.jump = damp(w.jump, air && landK < 0 ? 1 : 0, air ? 7 : 2.4, dt); w.brk = damp(w.brk, s.phase === 'broken' ? 1 : 0, s.phase === 'broken' ? 4.5 : 2.5, dt); w.land = damp(w.land, s.phase === 'landing' ? 1 : 0, 3, dt); w.hero = damp(w.hero, landK >= 0 || landed ? 1 : 0, 2.6, dt); w.split = damp(w.split, view.shot === 'split' && s.phase !== 'done' && landK < 0 ? 1 : 0, 5, dt); w.under = damp(w.under, view.shot === 'under' && s.phase !== 'done' && landK < 0 ? 1 : 0, 5, dt); w.deep = damp(w.deep, deep ? 1 : 0, 3, dt);
     // 越肩：钓手压在左下三分之一，弦的入水点与鱼在右上；鱼越大退得越远、抬得越高
     stand.copy(A); const back = rig[0] + big * 13 + smooth(9, 40, dist) * 1.6, lift = rig[1] + big * 5.5 + smooth(6, 30, dist) * 0.7, side = rig[2] + big * 3; P.copy(stand).addScaledVector(fwd, -back).addScaledVector(right, side); P.y += lift;
-    F.lerpVectors(at, E, w.deep * 0.75); L.copy(stand).addScaledVector(fwd, Math.max(6, dist)); L.lerp(F, 0.62); L.y = lerp(stand.y - 0.6, F.y, clamp(0.5 + dist * 0.012, 0.5, 0.8)); let fov = lerp(46, 38, smooth(10, 45, dist)) + big * 8;
+    F.lerpVectors(at, E, w.deep * 0.75); L.copy(stand).addScaledVector(fwd, Math.max(6, dist)); L.lerp(F, 0.62); L.y = lerp(stand.y - 0.35, F.y, clamp(0.42 + dist * 0.012, 0.42, 0.75)); let fov = lerp(46, 38, smooth(10, 45, dist)) + big * 8;
     const mix = (k: number, px: THREE.Vector3, lk: THREE.Vector3, fv: number) => { if (k > 0.002) { const e = k * k * (3 - 2 * k); P.lerp(px, e); L.lerp(lk, e); fov = lerp(fov, fv, e); } };
     // 跃水：身子不动，镜头跟着抬、推近
-    if (w.jump > 0.002) { const c = a.copy(P).lerp(at, 0.24), q = c.distanceTo(at), fv = clamp((2 * Math.atan((len * 1.25 + 0.7) / q) * 180) / Math.PI, 20, 52); mix(w.jump * 0.92, c, b.copy(at).lerp(E, 0.12), fv); }
+    if (w.jump > 0.002) { const c = a.copy(P).lerp(at, lerp(0.56, 0.16, big)), q = c.distanceTo(at); c.y = Math.max(c.y, h(c.x, c.z) + 0.9); const fv = clamp((2 * Math.atan((len * 1.5 + 0.7) / q) * 180) / Math.PI, 24, 56); mix(w.jump * 0.92, c, b.copy(at).lerp(E, 0.12), fv); }
     // 破势：贴着水面冲到它跟前
     if (w.brk > 0.002) { const r = 2.1 + len * 1.45, th = lerp(1.35, 0.42, smooth(3, 3 + r, dist)); a.copy(at).addScaledVector(fwd, -r * Math.cos(th)).addScaledVector(right, r * Math.sin(th)); a.y = h(a.x, a.z) + 0.7 + len * 0.26; b.copy(at); b.y = Math.max(at.y, h(at.x, at.z) - 0.4) + len * 0.05; b.addScaledVector(fwd, r * 0.08); mix(w.brk, a, b, 42); } // 鱼贴着船时从舷外侧面拍，免得镜头钻进甲板
     if (w.land > 0.002) { a.copy(stand).addScaledVector(fwd, -2.1 - big * 9).addScaledVector(right, 2.3 + big * 5 + blen * 0.03); a.y += 0.75 + big * 4; b.lerpVectors(stand, at, 0.62); b.y = lerp(stand.y - 0.8, at.y, 0.5); mix(w.land * (1 - w.hero), a, b, 44 + big * 6); }

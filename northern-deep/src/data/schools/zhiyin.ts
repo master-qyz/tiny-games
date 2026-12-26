@@ -16,7 +16,7 @@ const core: Passive = {
       if (c.buffStacks('zy.fanyin')) { c.unbuff('zy.fanyin'); if (lvOf(c, 'zy.fanyin') === 4) { c.status('drunk', 2); if (!broken(c)) c.posture(8, 'zy.fanyin'); } }
       if (c.buffStacks('zy.juexiang')) c.after(0.9, (k) => echo(k, e.id, 0.4));
     },
-    note(c) { if (c.buffStacks('zy.juexiang') && fighting(c)) c.damage(0.07, 'zy.juexiang', { tags: [S, 'ult'] }); if (c.buffStacks('zy.shimian') && fighting(c)) { const l = lvOf(c, 'zy.shimian'); c.damage(v(l || 2, [0.11, 0.14, 0.11, 0.13]), 'zy.shimian', { tags: [S, 'skill'] }); if (!broken(c)) c.posture(0.8, 'zy.shimian'); if (l === 3 && whole(c, 'fear', 0.25)) { c.status('fear', 1); c.status('weak', 1); } if (l === 4) c.jin(0.8); } },
+    note(c) { if (c.buffStacks('zy.juexiang') && fighting(c)) c.damage(0.07, 'zy.juexiang', { tags: [S, 'ult'] }); if (c.buffStacks('zy.shimian') && fighting(c)) { const l = lvOf(c, 'zy.shimian'); c.damage(v(l || 2, [0.08, 0.1, 0.08, 0.09]), 'zy.shimian', { tags: [S, 'skill'] }); if (!broken(c)) c.posture(0.6, 'zy.shimian'); if (l === 3 && whole(c, 'fear', 0.25)) { c.status('fear', 1); c.status('weak', 1); } if (l === 4) c.jin(0.8); } },
     tick(c, dt) { if (fighting(c) && res(c, 'yun') > 0 && every(c, 'q', dt, 9)) add(c, 'yun', -1); },
     modDamage(c, d, lv) { d.inc += v(lv, [0.01, 0.013, 0.016]) * res(c, 'yun'); },
     modHurt(c, d) { if (d.src === 'miss' && c.buffStacks('zy.anhun')) d.amount *= 0.5; },
@@ -52,15 +52,15 @@ const raoliang = active(S, 'zy.raoliang', '余音绕梁', ['三日', '翻新'], 
   (c) => { const a = lastSong(c); return !a ? 0 : a === 'xiaoxiang' ? (hpf(c) < 0.6 ? 0.8 : 0.1) : a === 'youlan' ? 0.15 : broken(c) ? 0.95 : ['yangguan', 'guangling', 'hujia', 'shenren', 'yanluo', 'yuqiao'].includes(a) ? 0.8 : 0.45; }, { fx: 'sound.chain' });
 
 const shimian = active(S, 'zy.shimian', '十面埋伏', ['楚歌', '急弦'], 35, 14, ['music', 'damage'],
-  (lv) => `${v(lv, [7, 8, 8, 10])} 秒内，你手上每落一个音就是一支伏兵：伤 ${v(lv, [0.11, 0.14, 0.11, 0.13])}、架势 0.8。`
+  (lv) => `${v(lv, [7, 8, 8, 10])} 秒内，你手上每落一个音就是一支伏兵：伤 ${v(lv, [0.08, 0.1, 0.08, 0.09])}、架势 0.6。`
     + (lv === 3 ? '四面皆楚歌：每四个音让它惧 1 层、虚 1 层。' : lv === 4 ? '弦越急越来劲：每个音再得 0.8 点劲，时间更长。' : ''),
   (c, lv) => { c.buff('zy.shimian', '十面埋伏', v(lv, [7, 8, 8, 10])); c.damage(0.7, 'zy.shimian', { tags: [S, 'skill'] }); c.fx('sound.field', 1); },
   (c) => (c.buffStacks('zy.shimian') || isTech(moving(c), 'still') ? 0 : broken(c) ? 0.8 : 0.55), { fx: 'sound.field' });
 
 const mimi = active(S, 'zy.mimi', '靡靡之音', ['安魂', '魔音'], 50, 22, ['music', 'control'],
-  (lv) => `桑间濮上之音，听了骨头发软：当下的招作罢，醉 ${v(lv, [4, 5, 5, 5])} 层、缚 3 层，伤 ${v(lv, [1.6, 2.2, 1.4, 3])}。`
+  (lv) => `桑间濮上之音，听了骨头发软：当下的招作罢，醉 ${v(lv, [4, 5, 5, 5])} 层、缚 3 层，伤 ${v(lv, [2.6, 3.3, 2.2, 4])}。`
     + (lv === 3 ? '自己也听进去了：弦韧 +10，6 秒内失手的伤减半。' : lv === 4 ? '一念之差就成了魔音：伤更高，另惧 3 层，它会发狂乱窜。' : ''),
-  (c, lv) => { if (moving(c)) c.interrupt('cancel'); c.status('drunk', v(lv, [4, 5, 5, 5])); c.status('snare', 3); c.damage(v(lv, [1.6, 2.2, 1.4, 3]), 'zy.mimi', { tags: [S, 'skill'], crit: 'roll' }); if (lv === 3) { c.heal(10); c.buff('zy.anhun', '安魂', 6); } if (lv === 4) c.status('fear', 3); c.fx('ink.field', 1.2); },
+  (c, lv) => { if (moving(c)) c.interrupt('cancel'); c.status('drunk', v(lv, [4, 5, 5, 5])); c.status('snare', 3); c.damage(v(lv, [2.6, 3.3, 2.2, 4]), 'zy.mimi', { tags: [S, 'skill'], crit: 'roll' }); if (lv === 3) { c.heal(10); c.buff('zy.anhun', '安魂', 6); } if (lv === 4) c.status('fear', 3); c.fx('ink.field', 1.2); },
   (c) => (broken(c) ? 0.25 : has(moving(c), 'heavy', 'tow') ? 0.95 : lvOf(c, 'zy.mimi') === 3 && hpf(c) < 0.55 ? 0.85 : 0.4), { fx: 'ink.field' });
 
 const juexiang = ultimate(S, 'zy.juexiang', '广陵绝响', 80, 45, ['music'],

@@ -44,7 +44,8 @@ export interface FxSystem extends FxApi {
 type Play = (k: Kit, c: C) => void;
 const PLAY: Record<string, Play> = {
   splash: (k, c) => splash(k, c, c.v), ...FEED,
-  spray: (k, c) => bow(k, c.x, Math.max(c.y, c.sea), c.z, c.dir.x || 1, c.dir.z, c.v, 14), foam: (k, c) => { for (let i = 0; i < 3; i++) LOOPS.foam!.beat(k, c, ZERO); },
+  spray: (k, c) => bow(k, c.x, Math.max(c.y, c.sea), c.z, c.dir.x || 1, c.dir.z, c.v, 14), bow: (k, c) => { const u = k.under; splash(k, { ...c, y: c.sea, dir: c.dir.clone().multiplyScalar(1.7) }, c.v); k.under = u; bow(k, c.x, c.sea, c.z, c.dir.x || 1, c.dir.z, Math.min(1.5, 0.5 + c.v * 0.3), 16); },
+  foam: (k, c) => { for (let i = 0; i < 3; i++) LOOPS.foam!.beat(k, c, ZERO); },
   breach: (k, c) => { splash(k, { ...c, y: c.sea }, c.v); drape(k, c.x, c.y, c.z, c.v, [c.dir.x * 3, 4 * Math.sqrt(c.v), c.dir.z * 3], 46); }, drip: (k, c) => drip(k, c.x, c.y, c.z, 6), bubbles: (k, c) => bubbles(k, c, 22, 0.3 + 0.3 * c.v, 0.8 + 0.2 * c.v),
   dive: (k, c) => { splash(k, { ...c, y: c.sea }, c.v); dive(k, c, c.v); }, spout: (k, c) => spout(k, c, c.v), blow: (k, c) => spout(k, c, c.v), crest: (k, c) => crest(k, c.x, c.sea, c.z, c.v),
   gold: ELEMS.gold.burst, snap2: FEED.snap!, jump: (k, c) => PLAY.breach!(k, c), 'line.heat': ELEMS.fire.trail, 'line.ice': ELEMS.ice.trail, 'line.shock': ELEMS.thunder.trail,
@@ -64,7 +65,7 @@ export function createFx(engine: Engine, capK = 1): FxSystem { // capK 只给预
   const props = createProps(engine, () => kit), lens = createLens(engine);
   const clampU = (l: number) => Math.min(14, Math.max(0.55, l * 0.62));
   const ctx = (id: string, at: THREE.Vector3, v = 1, o: PlayOpt = {}, col: C3 | null = null): C => {
-    const sea = kit.h0(at.x, at.z), fish = /^(splash|spray|breach|drip|bubbles|foam|spout|blow|dive|crest|bite|nibble)$/.test(id); // 这些按 v 自定尺度，与鱼长无关
+    const sea = kit.h0(at.x, at.z), fish = /^(splash|spray|bow|breach|drip|bubbles|foam|spout|blow|dive|crest|bite|nibble)$/.test(id); // 这些按 v 自定尺度，与鱼长无关
     return { x: at.x, y: at.y, z: at.z, sea, under: at.y < sea - 0.05, v, S: (fish ? 1 : unit) * Math.pow(Math.max(v, 0.05), 0.6), to: (o.to ?? at).clone(), hasTo: !!o.to, dir: o.dir ? o.dir.clone().normalize() : new THREE.Vector3(), col: o.color !== undefined ? hex(o.color) : col, id };
   };
   const offQ = engine.onQuality(() => { const sea = kit.sea; kit.dispose(); kit = mk(); kit.sea = sea; setR(); });

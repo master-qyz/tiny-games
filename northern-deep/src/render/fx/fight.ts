@@ -13,6 +13,8 @@ export function createFightFx(fx: FxSystem) {
   return (s: FightState | null, ev: readonly FightEvent[], o: FightFxOpts = {}) => {
     if (!s) { stop(st); stop(pr); air?.stop(); air = null; uid = ''; return; }
     const F = s.fish, len = F.inst.len; if (F.inst.uid !== uid) { uid = F.inst.uid; fx.setUnit(len); stop(st); } at.set(F.x, h(F.x, F.z) + F.y, F.z); if (o.body ?? o.fish) at.copy((o.body ?? o.fish)!); boat.copy(o.boat ?? p.set(s.boat.x, h(s.boat.x, s.boat.z) + 0.6, s.boat.z)); tip.copy(o.tip ?? p.set(s.boat.x, h(s.boat.x, s.boat.z) + 3, s.boat.z));
+    // 模拟给的水花大小封顶在 4，够算数值不够看：身长八米以上的按身长来
+    const big = (v: number, k: number) => Math.max(0.25, Math.min(v, len * 1.4 + 0.3), len * k);
     // 反馈要看得见：鱼在深处时，拆招的墨环摆在弦入水的地方
     const see = p.copy(at); const sy = h(see.x, see.z); if (see.y < sy - 0.6) see.y = sy + Math.min(1.2, 0.4 + len * 0.25); const fb = see.clone(), d = dir.copy(tip).sub(at); if (d.lengthSq() > 1e-4) d.normalize();
     for (const e of ev) switch (e.k) {
@@ -22,8 +24,8 @@ export function createFightFx(fx: FxSystem) {
       case 'strike': if (e.hit) fx.play('strike', fb, { v: 0.6 + 0.4 * e.power }); break; case 'dmg': if (e.crit) fx.play('crit', fb); break;
       case 'break': fx.play('break', at.y > sy - len * 2 ? at : fb); fx.lens.hit(0.5); break; case 'stage': fx.play('stage', fb); break;
       case 'hurt': if (e.v >= 3 && e.src !== 'cost' && e.src !== 'debt') fx.play('hurt', tip, { v: 0.35 + Math.min(0.5, e.v * 0.02) }); break; case 'heal': if (e.v >= 3) fx.play('heal', tip, { v: 0.4 }); break;
-      case 'song': fx.play('song', fb); break; case 'jump': fx.play('breach', at.y > sy ? at : fb, { v: Math.max(0.3, e.size * (e.size < 0.31 ? 1 : 1)) || len }); break;
-      case 'splash': { const y = h(e.x, e.z), v = Math.max(0.15, e.size); fx.play('splash', new THREE.Vector3(e.x, y, e.z), { v }); const q = Math.hypot(e.x - boat.x, e.z - boat.z); if (v > 1.5 && q < 6 + v * 3) fx.lens.hit(Math.min(1, v / 8) * (1 - q / (6 + v * 3))); break; }
+      case 'song': fx.play('song', fb); break; case 'jump': fx.play('breach', at.y > sy ? at : fb, { v: big(e.size, 0.7) }); break;
+      case 'splash': { const y = h(e.x, e.z), v = Math.hypot(e.x - F.x, e.z - F.z) < len + 3 ? big(e.size, 0.85) : Math.max(0.15, e.size); fx.play('splash', new THREE.Vector3(e.x, y, e.z), { v }); const q = Math.hypot(e.x - boat.x, e.z - boat.z); if (v > 1.5 && q < 6 + v * 3) fx.lens.hit(Math.min(1, v / 8) * (1 - q / (6 + v * 3))); break; }
       case 'skill': { const id = o.skillFx?.(e.id) ?? e.id; fx.play(id, /shield/.test(id) ? boat : /beam|trail|chain/.test(id) ? tip : fb, /beam|trail|chain/.test(id) ? { to: at } : {}); break; }
       case 'fx': { const has = e.x !== undefined && e.z !== undefined, q = has ? new THREE.Vector3(e.x, h(e.x!, e.z!) + (e.y ?? 0), e.z) : /shield/.test(e.id) ? boat.clone() : /beam|trail|chain/.test(e.id) ? tip.clone() : at.clone(); fx.play(e.id, q, { v: e.v ?? 1, to: /beam|trail|chain/.test(e.id) ? at.clone() : undefined }); break; }
       case 'crash': fx.play('crash', e.who === 'boat' ? boat : at, { v: 0.6 + Math.min(1, e.v * 0.1) }); if (e.who === 'boat') fx.lens.hit(0.4); break;

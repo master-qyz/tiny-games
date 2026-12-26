@@ -28,9 +28,9 @@ const core: Passive = {
 
 // ───── 主动 ─────
 const futong = gad('tg.futong', '浮桶', ['连桶', '爆桶'], 2, 9, ['control', 'prop'],
-  (lv) => `把浮桶挂上去，拖着它 ${v(lv, [10, 12, 14, 7])} 秒：每 2 秒伤 ${v(lv, [0.13, 0.16, 0.16, 0.13])}、缚 1 层，越游越累。`
+  (lv) => `把浮桶挂上去，拖着它 ${v(lv, [10, 12, 14, 7])} 秒：每 2 秒伤 ${v(lv, [0.2, 0.25, 0.2, 0.2])}、缚 1 层，越游越累。`
     + (lv === 3 ? '三只连成一串，它再也沉不下去：下潜的招一露头就作废，伤架势 4。' : lv === 4 ? '桶里装的不是空气。到点就炸，伤 0.9、架势 7。' : ''),
-  (c, lv) => { const d = v(lv, [10, 12, 14, 7]), x = v(lv, [0.13, 0.16, 0.16, 0.13]); if (lv === 3) c.buff('tg.lianzhuang', '连桶', d);
+  (c, lv) => { const d = v(lv, [10, 12, 14, 7]), x = v(lv, [0.2, 0.25, 0.2, 0.2]); if (lv === 3) c.buff('tg.lianzhuang', '连桶', d);
     c.prop('buoy', d, undefined, lv === 3 ? 3 : 1, { follow: 'fish', every: 2, pulse: (k) => { hit(k, x, 0, 'tg.futong'); k.status('snare', 1); }, end: lv === 4 ? (k) => { if (!fighting(k)) return; hit(k, 0.9, 7, 'tg.futong'); k.fx('fire.burst', 1.2); } : undefined });
     if (lv === 3) for (let i = 1; i < d * 2; i++) c.after(i / 2, (k) => { const m = k.s.move; if (m && m.phase !== 'end' && has(m, 'deep') && !m.grade) k.interrupt('cancel'); });
     c.fx('wood.chain', 0.8); },
@@ -58,7 +58,7 @@ const shuilei = gad('tg.shuilei', '水雷', ['子母', '哑雷'], 2, 9, ['damage
 const zilun = gad('tg.zilun', '自鸣轮', ['走马', '八音'], 2, 10, ['pull', 'prop'],
   (lv) => `上满发条，${v(lv, [8, 10, 12, 10])} 秒里它自己往回收线，每秒 ${num(v(lv, [0.7, 0.9, 0.9, 0.7]))} 米，你只管应招；每秒另得 1 点劲。`
     + (lv === 3 ? '走马灯似地转：钩子每秒紧 3、弦韧每秒回 0.5。手忙脚乱时的一口气。' : lv === 4 ? '轮里藏了八音匣，每 2 秒敲一记，各伤 0.2，照着五音走一遍。' : ''),
-  (c, lv) => { const d = v(lv, [8, 10, 12, 10]); c.buff('tg.zilun', '自鸣轮', d); let i = 0; c.prop('autoreel', d, { x: c.s.boat.x, y: 1, z: c.s.boat.z }, 1, { follow: 'boat', every: 1, pulse: (k) => { k.jin(1); if (lv === 3) { k.unhook(-3); k.heal(0.5); } if (lv === 4 && i++ % 2 === 0) { hit(k, 0.2, 0, 'tg.zilun'); k.fx('sound.ring', 0.4); } } }); hit(c, 0.25, 0, 'tg.zilun'); c.fx('gold.ring', 0.8); },
+  (c, lv) => { const d = v(lv, [8, 10, 12, 10]); c.buff('tg.zilun', '自鸣轮', d); let i = 0; c.prop('autoreel', d, { x: c.s.boat.x, y: 1, z: c.s.boat.z }, 1, { follow: 'boat', every: 1, pulse: (k) => { k.jin(1); if (lv === 3) { k.unhook(-3); k.heal(0.5); } if (lv === 4 && i++ % 2 === 0) { hit(k, 0.2, 0, 'tg.zilun'); k.fx('sound.ring', 0.4); } } }); hit(c, 0.5, 0, 'tg.zilun'); c.fx('gold.ring', 0.8); },
   (c) => (c.buffStacks('tg.zilun') || stamLeft(c) < 0.08 ? 0 : hpf(c) < 0.5 || c.s.line.dist > 18 ? 0.7 : 0.45),
   (c) => !c.buffStacks('tg.zilun') && c.s.phase === 'fight', 'gold.ring');
 

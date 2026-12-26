@@ -1,4 +1,5 @@
 // 最小 DOM 工具：h() 建元素；txt/sty/cls 带缓存，每帧随便调也只在值变时才碰 DOM。
+import './theme.css'; // 放在最底层，保证它先于各处样式：复位规则与「.x button」同权重，谁后到谁赢
 type Kid = Node | string | number | null | undefined | false | Kid[];
 type Props = { [k: string]: unknown; class?: string; style?: string | Partial<Record<string, string | number>> };
 /** h('button.btn.is-main', { onclick, 'data-f': 1 }, '确定')；标签名后可直接跟类名 */

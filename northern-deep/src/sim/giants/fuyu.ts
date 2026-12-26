@@ -35,7 +35,7 @@ const _course: WeakMap<Giant, { c: Course; obs: { x: number; z: number; r: numbe
 export const fuyu = () => giantFight({
   id: 'fuyu', stam: 1.25, hurt: 1.32,
   init(g) { // 岛在钩子那一侧，左舷对着船；头在画面左边
-    const f = g.s.fish, b = g.boat, dir = headingTo(b.x, b.z, f.x, f.z), D = 206; g.d.byaw = wrapPi(dir + Math.PI / 2); g.d.bx = b.x - Math.sin(dir) * D; g.d.bz = b.z - Math.cos(dir) * D; g.d.by = 0; g.d.wrap = 2; g.d.lift = 0; g.d.eye = 0; g.d.lane = 0; g.d.spd = 0; g.d.dive = 0;
+    const f = g.s.fish, b = g.boat, dir = headingTo(b.x, b.z, f.x, f.z), D = 206; g.d.byaw = wrapPi(dir + Math.PI / 2); g.d.bx = b.x - Math.sin(dir) * D; g.d.bz = b.z - Math.cos(dir) * D; g.d.by = 0; g.d.wrap = 2; g.d.lift = 0; g.d.eye = 0; g.d.lane = 0; g.d.spd = 0; g.d.dive = 0; g.d.up = 0;
   },
   phases: [
     { // ── 缠峰 ──
@@ -51,9 +51,9 @@ export const fuyu = () => giantFight({
     },
     { // ── 掀岛 ──
       share: 0.34, gap: [1.5, 2.4], parts: [{ id: 'fin1', r: 14 }, { id: 'fin2', r: 14 }],
-      enter(g) { g.d.lift = 0.05; g.d.wrap = 0; g.busy = 6.5; g.after(1, () => { g.emit('snap_chain'); g.rock(2); }); g.after(3, () => g.emit('surface')); g.say('一下一下往上抬，把岛掀起来', 7); },
+      enter(g) { g.d.lift = 0.05; g.d.wrap = 0; g.busy = 6.5; g.after(1, () => { g.emit('snap_chain'); g.rock(2); }); g.after(2.2, () => { g.d.lift = 0.5; g.emit('surface'); g.emit('falls'); }); g.say('一下一下往上抬，把岛掀起来', 7); },
       step(g, dt) {
-        const f = FUYU.fins[g.pi]!, d = g.d, L = ease(d.lift!); d.spd = 0.7; glide(g, dt); d.by = 15 * L + 0.8 * Math.sin(g.t * 0.6); d.broll = -0.085 * L; d.bpitch = 0.012 * Math.sin(g.t * 0.35) + 0.02 * L; // 左舷先抬
+        const f = FUYU.fins[g.pi]!, d = g.d; d.up = d.up! + (ease(d.lift!) - d.up!) * (1 - Math.exp(-0.9 * dt)); const L = d.up; d.spd = 0.7; glide(g, dt); d.by = 24 * L + 0.8 * Math.sin(g.t * 0.6); d.broll = -0.035 * L; d.bpitch = 0.01 * Math.sin(g.t * 0.35) + 0.015 * L; // 左舷先抬，慢而重
         d.fin = L; const q = 0.12 + 0.88 * L; local(g, f.x + (f.tx - f.x) * (0.55 + 0.45 * q) + 14, 0, f.z + (f.tz - f.z) * q); const y = 2 + f.ty * 0.42 * L + Math.sin(g.t * 0.9) * 1.5; g.hook(P.x, y, P.z, dt, 1.4);
         local(g, f.x - 104, 0, f.z + (g.pi ? 4 : -14), Q); g.station(Q.x, Q.z, dt, 11, headingTo(g.boat.x, g.boat.z, P.x, P.z)); d.lift = clamp(d.lift! - (g.busy > 0 ? 0 : 0.006) * dt, 0.03, 1); g.vul = 0.5 + 0.95 * d.lift; d.hold = Math.max(0, (d.hold ?? 0) - dt);
         if (d.lift >= 0.98 && !g.move && d.hold! <= 0 && g.busy <= 0) { d.slam = 1; g.emit('slam_warn'); g.play({ id: 'wavewall', p: { tell: 1.7 } }); d.hold = 30; } g.deal(dt, p2);

@@ -34,7 +34,7 @@ export function layout(v: View, touch: boolean, lefty: boolean): Layout {
   const x0 = s.l + 178 * k, hiX = W - 362 * k, high = hiX - x0 >= 470 * k, x1 = high ? hiX : W - 276 * k, y = high ? B - 138 * k : B - 46 * k, m = (a: number, b: number): [number, number] => (lefty ? [w - b, w - a] : [a, b]), [sx0, sx1] = m(x0, x1), [c0, c1] = m(high ? s.l + 302 * k : x0 - 6 * k, W - 392 * k);
   return { touch, k, stick: { x: flip(s.l + 100 * k), y: B - 106 * k, r: 62 * k }, wheel: { x: flip(cx), y: cy, w: 132 * k, h: 200 * k }, strike: { x: flip(W - 206 * k), y: B - 74 * k, r: 52 * k },
     skills: [at(180), at(159), at(138), at(117), at(94, 38)], bait: { x: flip(s.l + (high ? 252 : 206) * k), y: B - (high ? 238 : 190) * k, r: 38 * k }, act: { x: flip(W - 150 * k), y: B - 84 * k, r: 46 * k }, throttle: { x: flip(W - 54 * k), y: B - 138 * k, w: 76 * k, h: 236 * k },
-    jin: { x: flip(cx), y: cy, r: 253 * k, a0: 185, a1: v.short ? 110 : 80 }, str: { x0: sx0, x1: sx1, y, tx: high || !lefty ? sx0 : w - hiX + 8 * k, hx: high || lefty ? sx1 : hiX - 8 * k }, cap: { x0: c0, x1: c1, y: y - 62 * k }, safe: lefty ? { l: w - hiX + 60 * k, r: w - s.l - 150 * k, t: 134 * k, b: y - 128 * k } : { l: s.l + 150 * k, r: hiX - 60 * k, t: 134 * k, b: y - 128 * k } };
+    jin: { x: flip(cx), y: cy, r: 253 * k, a0: 185, a1: v.short ? 110 : 80 }, str: { x0: sx0, x1: sx1, y, tx: high || !lefty ? sx0 : w - hiX + 8 * k, hx: lefty ? sx1 - (high ? 44 * k : 0) : high ? sx1 : hiX - 8 * k }, cap: { x0: c0, x1: c1, y: y - 62 * k }, safe: lefty ? { l: w - hiX + 60 * k, r: w - s.l - 150 * k, t: 134 * k, b: y - 128 * k } : { l: s.l + 150 * k, r: hiX - 60 * k, t: 134 * k, b: y - 128 * k } };
 }
 
 type Role = 'stick' | 'wheel' | 'strike' | 'skill' | 'bait' | 'throttle' | 'act' | 'blank';
@@ -49,14 +49,17 @@ export class Touch {
   private stick = h('div.t-stick', null, h('i')); private wheel = h('div.t-wheel', null, h('i.reel'), h('u'), h('b.g.brush', null, /*brush*/ '放'), h('b.r.brush', null, /*brush*/ '收')); private strike = h('div.t-strike.brush', null, /*brush*/ '顿'); private bait = h('div.t-bait', null, h('i'), icon('bait'), h('span', null, '留饵')); private thr = h('div.t-thr', null, h('i'), h('b'), h('span.a', null, '帆'), h('span.c', null, '倒')); private act = h('div.t-act', null, h('span'), h('small'));
   constructor(s: UiSettings) {
     this.set = s; this.el.append(this.stick, this.wheel, this.strike, this.bait, this.thr, this.act); const e = this.el, opt = { passive: false } as const;
-    e.addEventListener('pointerdown', (ev) => { if (ev.pointerType === 'mouse') return; ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch { /* 指针已失效 */ } this.down(ev.pointerId, ev.clientX, ev.clientY); }, opt);
-    e.addEventListener('pointermove', (ev) => { if (!this.ptr.has(ev.pointerId)) return; const l = ev.getCoalescedEvents?.() ?? []; for (const c of l.length ? l : [ev]) this.move(ev.pointerId, c.clientX, c.clientY); }, opt);
+    e.addEventListener('pointerdown', (ev) => { if (ev.pointerType === 'mouse') return; ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch { /* 指针已失效 */ } this.fix(); this.down(ev.pointerId, ...this.at(ev)); }, opt);
+    e.addEventListener('pointermove', (ev) => { if (!this.ptr.has(ev.pointerId)) return; const l = ev.getCoalescedEvents?.() ?? []; for (const c of l.length ? l : [ev]) this.move(ev.pointerId, ...this.at(c)); }, opt);
     for (const k of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) e.addEventListener(k, (ev) => this.up(ev.pointerId));
     for (const k of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart', 'dblclick', 'selectstart']) e.addEventListener(k, (ev: Event) => ev.preventDefault(), opt);
     // 最近一次输入是手指还是鼠标决定显示哪套控件；触屏合成的鼠标事件不算
     addEventListener('pointerdown', (ev: PointerEvent) => this.kind(ev.pointerType === 'touch' || ev.pointerType === 'pen'), true); addEventListener('keydown', () => this.kind(false), true);
     addEventListener('blur', () => this.release()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.release(); });
   }
+  // 外层在 iPad 误放大时会给整个舞台套反向缩放，客户区坐标与版面坐标就不再是一比一，每次落指重新量一遍
+  private box = { x: 0, y: 0, q: 1, w: 1, h: 1 }; private fix() { const e = this.el, r = e.getBoundingClientRect(), w = e.offsetWidth || innerWidth; this.box = { x: r.left, y: r.top, q: r.width ? w / r.width : 1, w, h: e.offsetHeight || innerHeight }; }
+  private at(e: { clientX: number; clientY: number }): [number, number] { const b = this.box; return [(e.clientX - b.x) * b.q, (e.clientY - b.y) * b.q]; }
   private kind(t: boolean) { if (t === this.isTouch) return; this.isTouch = t; this.release(); this.onKind?.(t); }
   settings(s: UiSettings) { this.set = s; }
   setMode(m: TouchMode) { if (m === this.mode) return; const thr = this.state.throttle; this.release(); this.mode = m; if (m === 'sail') this.state.throttle = thr; for (const x of ['none', 'fight', 'sail', 'cast']) cls(this.el, 'm-' + x, x === m); }
@@ -67,7 +70,7 @@ export class Touch {
   release() { this.ptr.clear(); const s = this.state; s.lean[0] = s.lean[1] = 0; s.reel = s.give = s.bait = s.held = false; s.steer = 0; s.strike = false; s.skill = 0; this.paint(); }
   private hit(x: number, y: number, d: Disc, pad = 0) { return hypot2(x - d.x, y - d.y) <= d.r + pad; }
   private down(id: number, x: number, y: number) {
-    const L = this.L, m = this.mode, p: Ptr = { role: 'blank', x, y, ox: x, oy: y, inStrike: false, skill: 0 }; if (m === 'none') return; const left = this.set.lefty ? x > innerWidth * 0.6 : x < innerWidth * 0.4, has = (r: Role) => [...this.ptr.values()].some((q) => q.role === r);
+    const L = this.L, m = this.mode, p: Ptr = { role: 'blank', x, y, ox: x, oy: y, inStrike: false, skill: 0 }; if (m === 'none') return; const left = this.set.lefty ? x > this.box.w * 0.6 : x < this.box.w * 0.4, has = (r: Role) => [...this.ptr.values()].some((q) => q.role === r);
     if (m === 'fight') {
       const w = L.wheel, si = L.skills.findIndex((d) => this.hit(x, y, d, 5 * L.k));
       if (this.baitOn && this.hit(x, y, L.bait, 10 * L.k)) { p.role = 'bait'; this.state.bait = true; }
@@ -77,7 +80,7 @@ export class Touch {
     } else if (m === 'sail') { const t = L.throttle; if (Math.abs(x - t.x) < t.w / 2 + 12 && Math.abs(y - t.y) < t.h / 2 + 14) p.role = 'throttle'; else if (this.actId && this.hit(x, y, L.act, 8)) { p.role = 'act'; this.state.act = this.actId; this.tap?.(this.actId); } }
     else if (m === 'cast') { if (this.actId && this.hit(x, y, L.act, 14)) { p.role = 'act'; this.state.reel = true; } }
     // 摇杆是浮动的：左侧空白处按哪里就以哪里为心，但贴边时往里收，免得推不满
-    if (p.role === 'blank' && left && y > innerHeight * 0.3 && !has('stick')) { p.role = 'stick'; const r = L.stick.r, v = innerWidth; p.ox = clamp(x, r * 0.9, v - r * 0.9); p.oy = clamp(y, r, innerHeight - r * 0.8); }
+    if (p.role === 'blank' && left && y > this.box.h * 0.3 && !has('stick')) { p.role = 'stick'; const r = L.stick.r, v = this.box.w; p.ox = clamp(x, r * 0.9, v - r * 0.9); p.oy = clamp(y, r, this.box.h - r * 0.8); }
     this.ptr.set(id, p); this.move(id, x, y);
   }
   /** 提示键被点时的回调（航行交互） */

@@ -31,7 +31,7 @@ export class FightHud {
   /** 天物的一句台词，交给字幕区显示 */ onSay: ((t: string | null) => void) | null = null; /** 教学条正亮着：小签先收起 */ teaching = false;
   constructor(private audio: AudioApi, private touch: Touch, private getLoadout: () => Loadout | undefined) {
     for (let i = 0; i < SCALES; i++) { const e = h('i'); this.scales.push(e); this.pos.append(e); }
-    for (let i = 0; i < 5; i++) { const cd = h('i.cd'), sec = h('b.sec.n'), ch = h('span.ch.brush'), cost = h('small.n'), pips = h('div.pips'), el = h('div.sk', { class: i === 4 ? 'ult' : '' }, ch, cd, sec, cost, pips, h('em.key', null, KEYS[i]!)); this.skills.push({ el, cd, sec, ch, cost, pips, def: null, ready: false }); }
+    for (let i = 0; i < 5; i++) { const cd = h('i.sk-cd'), sec = h('b.sec.n'), ch = h('span.ch.brush'), cost = h('small.n'), pips = h('div.sk-pp'), el = h('div.sk', { class: i === 4 ? 'ult' : '' }, ch, cd, sec, cost, pips, h('em.key', null, KEYS[i]!)); this.skills.push({ el, cd, sec, ch, cost, pips, def: null, ready: false }); }
     this.jinArc = svg('<svg class="jin-arc"><path class="a"/><path class="b"/><path class="c"/></svg>');
     this.el.append(h('div.f-shade'), this.string.canvas, this.jinArc, this.preds, this.dec, this.prompt.canvas, this.top, this.left, this.low, this.staff, this.bads, ...this.skills.map((s) => s.el), this.jin, this.judge.el);
     touch.onSkill = (n) => { const s = this.skills[n - 1]; if (s) replay(s.el, 'press'); };

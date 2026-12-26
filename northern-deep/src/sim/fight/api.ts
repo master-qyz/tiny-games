@@ -101,6 +101,11 @@ export const staminaAt = (tier: number, pow: number) => at(TTK, tier) * powerAt(
 export const OPEN = { dur: 2, mul: 3 };
 /** 失手弦伤按体型级加码：小鱼教人，大鱼要命。同级鱼一次失手约 10~20（三级）到 20~35（八级） */
 export const HURT = [1, 0.75, 0.85, 0.95, 1.1, 1.25, 1.55, 1.8, 2, 1.8, 1.8];
+/**
+ * 离船越近越磨得动：far 米外不加成，near 米内满加成。sweet 为正区满区的加成，loose 为柔区系数从 0.35 往上添的量，按着收线（提着它贴舷压住）则添 held。
+ * 没有它，缚、冻、弦强、拉近这些「制住它」的本事反而会让弦变松、越打越慢。
+ */
+export const CLOSE = { near: 5, far: 16, sweet: 0.35, loose: 0.3, held: 0.75 };
 /** 弦韧自己缓过来的速度：破势时、正区稳住三秒后（每秒） */
 export const REGEN = { broken: 2.5, sweet: 0.5 };
 /** 各体型级的架势上限 */

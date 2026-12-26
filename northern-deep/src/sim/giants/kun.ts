@@ -11,6 +11,8 @@ import { deal, fightOf, reward, shift, step, sway, to, type Names } from './kit-
 const HOME = REGIONS.beiming.islands.find((i) => i.id === 'home_n')!, A = HOME.seed * 2.399;
 /** 灯塔脚下（与 render/land 的 landmarkSpot 同一公式）、岛心、灯塔朝外的方向 */
 export const KUN = { x: HOME.x + Math.cos(A) * HOME.r * 0.62, z: HOME.z + Math.sin(A) * HOME.r * 0.62, ix: HOME.x, iz: HOME.z, dx: Math.cos(A), dz: Math.sin(A), yaw: Math.atan2(-Math.cos(A), -Math.sin(A)), len: 4200 };
+/** 人站的地方：灯塔外廊，偏右前，好让镜头从灯室旁边望出去 */
+export const STAND = [KUN.x + KUN.dx * 1.2 + Math.cos(KUN.yaw) * 2.3, 26.1, KUN.z + KUN.dz * 1.2 - Math.sin(KUN.yaw) * 2.3] as const;
 /** 收尾拍点（松手那一刻为 0，秒）。界面字幕、配乐、换海都对着它 */
 export const FIN = { release: 0, leap: 22, rush: 33, breach: 39, apex: 49, wings: 53, sky: 64, end: 78 };
 export const ITEMS = ['弦', '梢', '钩', '结', '灯', '音', '曲', '饵'] as const;
@@ -60,7 +62,7 @@ const DEF: GiantDef = {
   id: 'kun', stam: 4.6, hurt: 0.95,
   init(g) {
     const S = g.S, f = g.s.fish, b = g.s.boat; b.x = KUN.x; b.z = KUN.z; b.yaw = KUN.yaw; g.s.viewYaw = KUN.yaw; S.bvx = S.bvz = 0; f.x = KUN.x + KUN.dx * 96; f.z = KUN.z + KUN.dz * 96; f.y = -2; S.hx = KUN.dx; S.hz = KUN.dz; const D = Math.hypot(96, 3.5); g.s.line.out = g.s.line.dist = D; g.s.line.max = Math.max(g.s.line.max, D + 60);
-    Object.assign(g.d, { bx: KUN.ix, bz: KUN.iz, by: 0, byaw: Math.PI, stand: 1, sx: KUN.x, sz: KUN.z, rise: 0, eye: 0, items: 0, sink: 0, heart: 0, fin: -1 }); // stand=1：人站在灯塔上，船不在画里
+    Object.assign(g.d, { bx: KUN.ix, bz: KUN.iz, by: 0, byaw: Math.PI, stand: 1, sx: STAND[0], sy: STAND[1], sz: STAND[2], rise: 0, eye: 0, items: 0, sink: 0, heart: 0, fin: -1 }); // stand=1：人站在灯塔上，船不在画里
   },
   phases: [
     seg(1, 0.22, 0.06, 0, [2.8, 4.4], (g) => { g.busy = 16; g.d.sink = 1e-3; g.emit('sink'); g.say('钩落下去，很久很久', 8); for (let i = 1; i <= 3; i++) g.after(9 + i * 1.1, () => { g.emit('knock', i); g.S.vibK = 0.9; }); g.after(14.6, () => { g.emit('answer', 3); g.S.vibK = 1; g.d.lurch = 0.012; }); }),

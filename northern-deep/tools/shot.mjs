@@ -22,11 +22,11 @@ export async function lock() {
   }
 }
 /** 供脚本化试玩：const g = await launch({ url:'index.html?x', w, h }); g.page / g.errors / g.shot(path) / g.close() */
-export async function launch({ url = 'index.html', w = 960, h = 540, dpr = 1, mobile = null, wait = 120000, ready = true } = {}) {
-  const unlock = await lock();
+export async function launch({ url = 'index.html', w = 960, h = 540, dpr = 1, mobile = null, wait = 120000, ready = true, nolock = false } = {}) {
+  const unlock = nolock ? () => {} : await lock();
   const { createServer } = await import('vite');
   const port = 5200 + Math.floor(Math.random() * 3000);
-  const server = await createServer({ root: ROOT, configFile: resolve(ROOT, 'vite.config.ts'), logLevel: 'error', cacheDir: resolve(ROOT, 'node_modules/.vite-shot-' + port), server: { port, host: '127.0.0.1', hmr: false, watch: null } });
+  const server = await createServer({ root: ROOT, configFile: resolve(ROOT, 'vite.config.ts'), logLevel: 'error', cacheDir: resolve(ROOT, 'node_modules/.vite-shot-' + port), server: { port, host: '127.0.0.1', hmr: false, watch: null, fs: { strict: false } } });
   await server.listen();
   const base = `http://127.0.0.1:${server.config.server.port}/`;
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
@@ -36,7 +36,7 @@ export async function launch({ url = 'index.html', w = 960, h = 540, dpr = 1, mo
   page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message).slice(0, 900)));
   page.on('console', (m) => { const t = m.text(); if (/GL_CLOSE_PATH_NV|GPU stall/.test(t)) return; if (m.type() === 'error' || /THREE\.|WebGL|shader/i.test(t)) errors.push(m.type() + ': ' + t.slice(0, 1200)); else logs.push(t.slice(0, 400)); });
   const g = {
-    page, errors, logs, browser, base,
+    page, errors, logs, browser, base, server,
     async open(u, r = ready) { await page.goto(base + u + (u.includes('?') ? '&' : '?') + 'shot=1', { waitUntil: 'domcontentloaded' }); if (r) await page.waitForFunction(() => globalThis.__ready || globalThis.__fail, null, { timeout: wait }); },
     async shot(path) { const p = resolve(ROOT, path); mkdirSync(dirname(p), { recursive: true }); await page.screenshot({ path: p, timeout: wait }); return p; },
     async close() { await browser.close(); await server.close(); (await import('node:fs')).rmSync(server.config.cacheDir, { recursive: true, force: true }); unlock(); },

@@ -3,6 +3,8 @@
 //   npx tsx tools/balance.ts gate  [--seeds=16]                            三档机器人 × 十级，对照验收线
 //   npx tsx tools/balance.ts src   [--tiers=6] [--schools=tiangong]        伤害来源占比、各技能施放次数
 //   npx tsx tools/balance.ts cull  [--tiers=6]                             剔除测试：摘掉一件，时长变化多少
+//   npx tsx tools/balance.ts solo  [--tiers=6] [--schools=…] [--ids=…]     每个节点单独装，量它自己值多少（每 10 劲值多少伤）
+//   npx tsx tools/balance.ts souls [--tiers=6] [--ids=…]                   每枚三阶魄值多少
 //   npx tsx tools/balance.ts bonds                                         共鸣逐个装上，看值多少
 //   npx tsx tools/balance.ts hill  [--rounds=30] [--schools=…]             爬山找破格方案
 // 通用：--schools=a,b --styles=runner,diver --jobs=4 --json
@@ -10,41 +12,43 @@ import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Rng } from '../src/core/rng';
 import { SCHOOLS } from '../src/core/types';
-import type { FightStyle, SchoolId, Species } from '../src/core/types';
+import type { FightStyle, SchoolId, Species, SpeciesId } from '../src/core/types';
 import { SPECIES } from '../src/data/species';
 import { BONDS } from '../src/data/bonds';
 import { GEAR } from '../src/data/gear';
 import { pointsAt } from '../src/data/ids';
-import { TTK, type FightResult, type Loadout } from '../src/sim/fight/api';
+import { BASE_STATS, BUILD_EXPECT, TTK, foldStats, type FightResult, type Loadout } from '../src/sim/fight/api';
 import { bot, createFight, makeFish, plainEnv, plainLoadout } from '../src/sim/fight';
-import { NODES, PLANS, compileLoadout, levelFor, lordsAt, sampleBuild, validatePreset, type Preset } from '../src/sim/build';
+import { SOULS } from '../src/data/souls';
+import { NODES, PLANS, registry, compileLoadout, levelFor, lordsAt, sampleBuild, validatePreset, type Preset } from '../src/sim/build';
 
 const STYLES: FightStyle[] = ['runner', 'diver', 'jumper', 'spinner', 'clinger', 'brawler', 'trickster', 'singer', 'tower', 'schooler', 'shocker', 'ghost', 'lurker', 'drifter'];
 const ZH: Record<string, string> = { runner: '奔', diver: '潜', jumper: '跃', spinner: '旋', clinger: '藏', brawler: '斗', trickster: '诈', singer: '歌', tower: '塔', schooler: '群', shocker: '电', ghost: '隐', lurker: '伏', drifter: '漂', plain: '白板', bengshan: '崩山', liushui: '流水', jinglei: '惊雷', shuangtian: '霜天', bailin: '百鳞', chengfeng: '乘风', tiangong: '天工', zhiyin: '知音' };
 type Who = SchoolId | 'plain';
 /** drop：摘掉的内容 id；preset：直接指定方案（爬山用） */
-interface Job { who: Who; style: FightStyle; tier: number; seed: number; bot: number; drop?: string; preset?: Preset; bond?: string; level?: number }
-interface Out { win: boolean; r: number; why: string; perf: number; hp: number; brk: number; src?: Record<string, number>; casts?: Record<string, number>; procs?: Record<string, number> }
+interface Job { who: Who; style: FightStyle; tier: number; seed: number; bot: number; drop?: string; preset?: Preset; bond?: string; level?: number; /** 只装这一枚魄（配流派方案，三阶） */ soul?: string; /** 裸派：只有 preset 里那一件，另补成型构筑的增伤 */ bare?: boolean; /** 弦将断就续上并记一次「救」：量伤害时不让输赢搅局 */ keep?: boolean }
+interface Out { /** keep 时续了几次弦 */ saves: number; win: boolean; r: number; why: string; perf: number; hp: number; brk: number; src?: Record<string, number>; casts?: Record<string, number>; procs?: Record<string, number> }
 
 // ───── 单场 ─────
 const pools = new Map<string, Species[]>();
 function speciesFor(style: FightStyle, tier: number): Species[] { const k = style + tier; let p = pools.get(k); if (!p) { const a = SPECIES.filter((s) => s.style === style && s.tier < 9 && !s.chainOnly).sort((x, y) => Math.abs(x.tier - tier) - Math.abs(y.tier - tier)); pools.set(k, (p = a.slice(0, 3))); } return p; }
 const cache = new Map<string, Loadout>();
 function loadoutOf(j: Job): Loadout {
-  const key = JSON.stringify([j.who, j.tier, j.drop, j.preset, j.bond, j.level]); let L = cache.get(key); if (L) return L;
+  const key = JSON.stringify([j.who, j.tier, j.drop, j.preset, j.bond, j.level, j.soul, j.bare]); let L = cache.get(key); if (L) return L;
   if (j.who === 'plain') L = plainLoadout(j.tier);
-  else { const b = sampleBuild(j.who, j.level ?? levelFor(j.tier)); if (j.preset) b.preset = { ...j.preset, souls: b.preset.souls, companions: b.preset.companions }; if (j.bond) b.preset.bond = j.bond;
+  else { const b = sampleBuild(j.who, j.level ?? levelFor(j.tier), j.soul !== undefined ? { souls: j.soul ? [j.soul as SpeciesId] : [] } : j.bare ? { souls: false, companions: j.who === 'bailin' } : {}); if (j.soul) b.soulRank = () => 3; if (j.preset) b.preset = { ...j.preset, souls: b.preset.souls, companions: b.preset.companions }; if (j.bond) b.preset.bond = j.bond;
     if (j.drop) { const d = j.drop, p = b.preset; if (d.startsWith('soul:')) p.souls = p.souls.map((x) => (x === d.slice(5) ? null : x)); else if (d === 'bond') p.bond = null; else if (d === 'ult') p.ult = null; else if (d === 'heart') p.hearts = p.hearts.map(() => null); }
     L = compileLoadout(b);
     // 摘节点时不动谱点：资源与行规则不受牵连，量出来的才是它自己
     if (j.drop && !['bond', 'ult', 'heart'].includes(j.drop) && !j.drop.startsWith('soul:')) { const p = L.passives.filter((x) => x.def.id !== j.drop), keep = L.mods.map((m, i) => ({ m, s: L!.srcs![i]! })).filter((x) => x.s.id !== j.drop); L = { ...L, passives: p, mods: keep.map((x) => x.m), srcs: keep.map((x) => x.s), actives: L.actives.filter((x) => x.def.id !== j.drop) }; } }
+  if (j.bare && j.who !== 'plain') { const power = { power: { mul: BUILD_EXPECT[j.tier]! } }, mods = [...L.mods.filter((_, i) => L!.srcs![i]!.kind !== 'gear' && L!.srcs![i]!.kind !== 'trait'), power]; L = { ...L, passives: L.passives.filter((p) => !p.def.id.startsWith('tr.')), mods, stats: foldStats(BASE_STATS, mods.map((m) => ({ m }))) }; }
   L = { ...L, gear: j.tier }; cache.set(key, L); if (cache.size > 400) cache.delete(cache.keys().next().value!); return L;
 }
 export function trial(j: Job): Out {
   const pool = speciesFor(j.style, j.tier), sp = pool[j.seed % pool.length]!, region = sp.regions[0]!, f = makeFish(sp, new Rng(1000 + j.seed * 31), { region, big: false, gold: false, mood: null }); f.tier = j.tier as typeof f.tier; f.pow = j.tier;
   const env = { ...plainEnv(region), windDir: (j.seed * 1.7) % 6.28, wind: 6 }, sim = createFight({ fish: f, loadout: loadoutOf(j), env, region, seed: 7 + j.seed, boat: { x: 0, z: 0, yaw: 0 }, hook: { x: 2, z: -16, depth: 5 }, floor: Math.max(16, Math.min(60, sp.depth[1] + 6)), skipBite: true });
-  const b = bot(j.bot, j.seed * 13 + 1), cap = TTK[j.tier]! * 4; let n = 0; while (sim.state.phase !== 'done' && sim.state.t < cap) { sim.step(b(sim.state, sim.ctx)); if (++n % 300 === 0) sim.drain(); }
-  const q: FightResult = sim.result(); return { win: q.outcome === 'landed', r: q.time / TTK[j.tier]!, why: sim.state.phase === 'done' ? q.outcome : 'timeout', perf: q.perfects / Math.max(1, q.perfects + q.goods + q.misses), hp: q.minLineHp, brk: q.breaks, src: q.damageBySrc, casts: q.casts, procs: q.procs };
+  const b = bot(j.bot, j.seed * 13 + 1), cap = TTK[j.tier]! * 4, l = sim.state.line; let n = 0, saves = 0; while (sim.state.phase !== 'done' && sim.state.t < cap) { sim.step(b(sim.state, sim.ctx)); if (++n % 300 === 0) sim.drain(); if (j.keep) { if (l.hp < l.hpMax * 0.2) { l.hp = l.hpMax * 0.7; saves++; } if (l.hook > 80) l.hook = 40; } }
+  const q: FightResult = sim.result(); return { saves, win: q.outcome === 'landed', r: q.time / TTK[j.tier]!, why: sim.state.phase === 'done' ? q.outcome : 'timeout', perf: q.perfects / Math.max(1, q.perfects + q.goods + q.misses), hp: q.minLineHp, brk: q.breaks, src: q.damageBySrc, casts: q.casts, procs: q.procs };
 }
 export const median = (a: number[]) => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2; };
 /** 输的场次按打满上限的两倍计入，免得只有好运气的场次被统计 */
@@ -103,6 +107,24 @@ async function bonds() {
   const jobs: Job[] = []; for (const b of BONDS) { const [x, y] = b.school as SchoolId[]; const preset = duo(x!, y!, 40); for (const bond of [b.id, '']) for (const style of STYLES) for (const seed of seeds(3)) jobs.push({ who: x!, tier: 7, style, seed, bot: 1, preset: { ...preset, bond: bond || null } }); }
   const out = await runAll(jobs); for (const b of BONDS) { const f = (id: string | null) => out.filter((_, i) => jobs[i]!.preset!.bond === id && jobs[i]!.who === (b.school as SchoolId[])[0] && JSON.stringify(jobs[i]!.preset!.nodes) === JSON.stringify(duo((b.school as SchoolId[])[0]!, (b.school as SchoolId[])[1]!, 40).nodes)); const on = f(b.id), off = f(null); console.log(`${b.name}(${b.id}) 装上快 ${((mean(off) / mean(on) - 1) * 100).toFixed(1)}%  ${cell(on)}`); }
 }
+/** 每件单独装在补足增伤的裸派上，量它自己值多少：快几成、每 10 劲值多少伤、多回多少弦韧 */
+async function solo() {
+  const S = list<SchoolId>('schools', SCHOOLS), tier = tiers([6])[0]!, jobs: Job[] = [], rows: { id: string; lv: number; who: SchoolId }[] = [], Y = list('styles', STYLES);
+  for (const who of S) { const base = sampleBuild(who, 60).preset; for (const [id, d] of NODES) { if (d.school !== who || (args.ids && !args.ids.split(',').includes(id))) continue; for (const lv of d.kind === 'active' ? [1, 2, 3, 4] : d.max > 1 ? [1, 2] : [1]) {
+    const preset: Preset = { ...base, nodes: { [id]: lv }, actives: [d.kind === 'active' ? id : null, null, null, null], hearts: [d.kind === 'heart' ? id : null, null], ult: d.kind === 'ult' ? id : null, bond: null }; rows.push({ id, lv, who }); for (const style of Y) for (const seed of seeds(2)) for (const drop of [undefined, d.kind === 'ult' ? 'ult' : id]) jobs.push({ who, tier, style, seed, bot: 1, preset, bare: true, keep: true, level: 60, ...(drop ? { drop } : {}) }); } } }
+  const out = await runAll(jobs), k = out.length / rows.length; let was = '';
+  rows.forEach((r, i) => { const o = out.slice(i * k, (i + 1) * k), on = o.filter((_, j) => j % 2 === 0), off = o.filter((_, j) => j % 2), d = NODES.get(r.id)!, gain = mean(off) / mean(on) - 1, casts = on.reduce((n, x) => n + (Object.values(x.casts ?? {})[0] ?? 0), 0) / on.length, def = registry.actives.get(r.id) ?? registry.passives.get(r.id)!, cost = (def as { cost?: number }).cost ?? 0, t = mean(on) * TTK[tier]!, dv = d.kind === 'active' || d.kind === 'ult' ? `  ${casts.toFixed(1)} 次${cost ? `，每 10 劲值伤 ${((gain * t) / Math.max(1, casts * cost / JIN_UNIT)).toFixed(2)}` : `，每次值伤 ${((gain * t) / Math.max(1, casts)).toFixed(2)}`}` : '';
+    if (was !== r.who) { was = r.who; console.log('\n' + ZH[r.who]); } console.log(`  ${pad(def.name, 10)} ${r.id}${r.lv}`.padEnd(30) + `快 ${(gain * 100).toFixed(1)}%  韧 ${hpOf(on) - hpOf(off) >= 0 ? '+' : ''}${(hpOf(on) - hpOf(off)).toFixed(0)}${dv}`); });
+}
+const JIN_UNIT = 10, /** 弦韧账：最低点减去续弦的次数，越高越耐打 */ hpOf = (o: Out[]) => o.reduce((n, x) => n + x.hp - x.saves * 50, 0) / o.length;
+/** 每枚三阶魄装进它该去的流派方案（通用魄看三派），量快几成。目标 6~14 */
+async function souls() {
+  const tier = tiers([6])[0]!, ids = Object.keys(SOULS).filter((id) => !args.ids || args.ids.split(',').includes(id)), Y: FightStyle[] = list('styles', STYLES), jobs: Job[] = [], home = (id: string): SchoolId[] => { const f = SOULS[id as SpeciesId]?.sig?.for; return f && f !== 'any' ? [f] : ['shuangtian', 'chengfeng', 'bengshan']; };
+  const N = +(args.seeds ?? 3); for (const id of ids) { const h = home(id); for (const style of Y) for (let q = 1; q <= N; q++) { const who = h[(q + Y.indexOf(style)) % h.length]!; jobs.push({ who, tier, style, seed: q, bot: 1, soul: id, keep: true }); } }
+  const bases = new Map<string, number>(); for (const j of [...jobs]) { const k = `${j.who}|${j.style}|${j.seed}`; if (!bases.has(k)) { bases.set(k, jobs.length); jobs.push({ ...j, soul: '' }); } }
+  const out = await runAll(jobs), k = Y.length * N, res = ids.map((id, i) => { const js = jobs.slice(i * k, (i + 1) * k), on = out.slice(i * k, (i + 1) * k), off = js.map((j) => out[bases.get(`${j.who}|${j.style}|${j.seed}`)!]!), pr = on.reduce((n, x) => n + (x.procs?.['soul:' + id] ?? 0), 0) / k; return { id, g: mean(off) / mean(on) - 1, hp: hpOf(on) - hpOf(off), pr, sig: SOULS[id as SpeciesId]!.sig! }; }).sort((a, b) => a.g - b.g);
+  for (const r of res) console.log(`${pad(SOULS[r.id as SpeciesId]!.name, 10)} ${r.id.padEnd(12)} 快 ${(r.g * 100).toFixed(1).padStart(5)}%  韧 ${r.hp >= 0 ? '+' : ''}${r.hp.toFixed(0)}  触发 ${r.pr.toFixed(1)}  ${r.sig.on}/${r.sig.verb}/${r.sig.for}`); console.log(`中位 ${(median(res.map((r) => r.g)) * 100).toFixed(1)}%  <6%：${res.filter((r) => r.g < 0.06).length}  6~14%：${res.filter((r) => r.g >= 0.06 && r.g <= 0.14).length}  >14%：${res.filter((r) => r.g > 0.14).length}`);
+}
 /** 两派对半开的方案 */
 function duo(a: SchoolId, b: SchoolId, level: number): Preset {
   const p = sampleBuild(a, level).preset, total = pointsAt(level, lordsAt(level)); p.nodes = {}; const steps = (s: SchoolId) => PLANS[s].steps; let i = 0; const A = [...steps(a)], B = [...steps(b)]; const cost = (n: Record<string, number>) => Object.values(n).reduce((x, y) => x + Math.min(3, y), 0);
@@ -123,4 +145,4 @@ async function hill() {
   }
 }
 if (process.argv[2] === '--worker') { process.on('message', (m: [number, Job][]) => { process.send!(m.map(([i, j]) => [i, trial(j)])); }); process.send!('up'); }
-else { const cmd = process.argv[2] ?? 'heat', t0 = Date.now(), f = { heat, gate, src, cull, bonds, hill }[cmd]; if (!f) { console.log('用法见文件开头'); process.exit(1); } await f(); console.log(`\n用时 ${((Date.now() - t0) / 1000).toFixed(1)} 秒`); }
+else { const cmd = process.argv[2] ?? 'heat', t0 = Date.now(), f = { heat, gate, src, cull, solo, souls, bonds, hill }[cmd]; if (!f) { console.log('用法见文件开头'); process.exit(1); } await f(); console.log(`\n用时 ${((Date.now() - t0) / 1000).toFixed(1)} 秒`); }

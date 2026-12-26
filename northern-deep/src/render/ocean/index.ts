@@ -51,7 +51,7 @@ export function createOcean(engine: Engine): OceanApi & OceanDebug {
     engine.addPre(10, (f) => {
       if (!visible) return; const c = f.camera, e = c.matrixWorld.elements, sz = g.fields.rip.size; // 动态场偏向镜头前方，能多留一段航迹
       const fx = -e[8]!, fz = -e[10]!, l = Math.hypot(fx, fz) || 1, k = Math.min(1, l * 2) * sz * 0.22; g.fields.update(c.position.x + (fx / l) * k, c.position.z + (fz / l) * k, f.dt);
-      cpu.updateFeatures(api.features, f.t); surf = api.heightAt(c.position.x, c.position.z); g.grid.update(c, surf, amp());
+      cpu.updateFeatures(api.features, f.t); surf = api.heightAt(c.position.x, c.position.z); { const k = 1 - smooth(8, 24, Math.abs(c.position.y - surf)); g.grid.update(c, surf, amp(), cpu.ix * k, cpu.iz * k); }
       const d = clipD(), gap = c.position.y - surf; own.uClip.value = d; U.uUnder.value = 1 - smooth(-0.08, 0.08, gap); const wet = gap < d + 0.35 + amp() * 0.15; under = wet; g.under.motes.visible = gap < d + 0.2;
       if (wet) g.under.prepare(c.position, d, surf);
       const env = engine.scene.environment as (THREE.Texture & { image?: { width?: number } | { width?: number }[] }) | null; if (env) { own.uEnv.value = env; const im = env.image as { width?: number } | { width?: number }[], w = (Array.isArray(im) ? im[0]?.width : im?.width) ?? 256; own.uEnvLod.value = Math.max(1, Math.log2(w) - 3); }

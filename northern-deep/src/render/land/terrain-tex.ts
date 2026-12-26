@@ -44,7 +44,8 @@ vec2 S(vec2 u) {
   if (uL < 6.5) { // 冰雪：风蚀雪脊，偶有裂纹
     float w = fb(u * 3.0, vec2(3), 4), q = gn(vec2(u.x * 5.0 + w * 2.0, u.y * 13.0 + w * 3.0), vec2(5, 13)), s = smoothstep(-0.4, 0.55, q) - 0.4 * smoothstep(0.3, 0.7, q); vec3 a = vo(u * 4.0 + w * 0.5, vec2(4), 1.0); float g = h1(floor(u * 512.0)); return vec2(0.28 + 0.34 * s + 0.3 * w + 0.03 * g, 0.5 + 0.4 * w + 0.12 * (s - 0.5) - 0.3 * (1.0 - smoothstep(0.0, 0.025, a.y)) + 0.05 * g); }
   // 珊瑚礁面：脑纹、鹿角丛、碎屑
-  vec2 w = u + 0.04 * vec2(gn(u * 6.0, vec2(6)), gn(u * 6.0 + 4.0, vec2(6))); vec3 a = vo(w * 6.0, vec2(6), 1.0), b = vo(w * 26.0, vec2(26), 1.0); float n = fb(u * 5.0, vec2(5), 5), br = 0.5 + 0.5 * sin((a.x * 9.0 + n * 3.0) * 6.2831853);
+  vec2 w = u + 0.04 * vec2(gn(u * 6.0, vec2(6)), gn(u * 6.0 + 4.0, vec2(6))); vec3 a = vo(w * 6.0, vec2(6), 1.0), b = vo(w * 26.0, vec2(26), 1.0); float n = fb(u * 5.0, vec2(5), 5), br = smoothstep(0.0, 0.42, abs(gn(w * 24.0 + 1.5 * n, vec2(24)))); // 脑纹走噪声的零线：迷宫一样弯绕，不能是同心圆
+ 
   float dome = sqrt(max(0.0, 1.0 - pow(a.x / 0.72, 2.0))), k = step(0.5, a.z); float h = 0.55 * dome * (0.5 + 0.5 * a.z) + mix(0.14 * (1.0 - b.x), 0.10 * br, k) + 0.24 * (n + 0.3); return vec2(h, a.z * 0.7 + 0.15 + 0.3 * n + 0.1 * (mix(1.0 - b.x, br, k) - 0.5));
 }
 void main() {

@@ -56,7 +56,7 @@ export class Game {
     this.boot.set(0.95, '点灯'); this.titlePose(); this.audio.scene('title'); this.mode = 'title'; this.ui.mode('title'); for (let i = 0; i < 3; i++) { st.engine.render(1 / 30); await tick(); } this.boot.done(); requestAnimationFrame((t) => { this.last = t; this.loop(t); }); void this.title();
   }
   private loop = (ms: number) => { requestAnimationFrame(this.loop); const d = ms - this.last; this.last = ms; if (this.hidden || this.manual) return; this.step(Math.min(0.1, Math.max(0.001, d / 1000))); this.perf.frame(d); };
-  manual = false;
+  /** 试玩脚本用：标题页任点一项，改为载入这份存档 */ inject: Save | null = null; manual = false;
   /** 推进一帧。测试也用它 */
   step(dt: number) { this.rdt = dt; this.st.engine.render(dt * this.timeScale); for (const f of this.after.splice(0)) f(); }
   afterFrame(f: () => void) { this.after.push(f); }
@@ -70,7 +70,7 @@ export class Game {
   private titlePose() { const h = this.st.land.harbors[0], s = this.progress.s, r = this.st.region; let x = 60, z = 60, yaw = 0.4; if (h) { const o = this.offing(h.id, 96); x = o.x; z = o.z; yaw = o.yaw + 2.5; } void s; void r; this.sail.place(x, z, yaw); this.st.angler.mode = 'sit'; this.st.line.on = false; this.cam.to('title', 0); }
   private async title(): Promise<void> {
     for (;;) {
-      const r = await this.ui.title({ slots: listSlots(), current: currentSlot() }); if (r.act === 'del') { store(r.slot).clear(); continue; }
+      const r = await this.ui.title({ slots: listSlots(), current: currentSlot() }); if (this.inject) { const s = this.inject; this.inject = null; await this.adopt(s); return; } if (r.act === 'del') { store(r.slot).clear(); continue; }
       this.audio.unlock(); this.slot = r.slot; setSlot(r.slot); if (r.act === 'new') { await this.ui.fade(1, 0.8); const s = newSave((Math.random() * 2 ** 31) >>> 0); this.progress.load(s); if (!storageOk) this.ui.toast('这个页面存不了档，关掉就没了', 'bad'); await this.enterWorld('qingluo'); await this.opening(); return; }
       if (await this.loadSlot(r.slot)) return; this.ui.toast('这一册读不出来', 'bad');
     }
@@ -168,7 +168,7 @@ export class Game {
   }
   private async openingEnd(at: { x: number; z: number; yaw: number }, small: { sp: string; len: number }) {
     const A = this.angling; this.nextFish = null; A.onEvent = A.script = null; A.extra = null; const b = A.sim!.state.boat; this.sail.place(b.x, b.z, b.yaw); this.cam.grab(); A.drop(); this.timeScale = 1; this.mode = 'cine'; this.ui.mode('cine'); this.input.setMode('none'); await this.cine.opening(at, small);
-    void this.ui.subtitle([]); await this.ui.logo(); await this.skipCine(); const s = this.progress.s; if (!Object.values(s.dex).some((d) => d.n > 0)) { /* 一条都没上手也往下走 */ } const h = this.st.land.harbors.find((x) => x.id === 'home')!; this.st.env.skipTo(19.6); this.st.sky.settle(); this.story.flag('opening_done'); this.apply(this.progress.run({ c: 'rest', until: 19.6 }).filter((e) => e.k !== 'note')); this.story.push(async () => { await this.ui.fade(0, 1.6); }); this.enterHarbor(h.id, true); this.story.talk('opening_home'); this.save('open');
+    void this.ui.subtitle([]); await this.ui.logo(); await this.skipCine(); const s = this.progress.s; if (!Object.values(s.dex).some((d) => d.n > 0)) { /* 一条都没上手也往下走 */ } const h = this.st.land.harbors.find((x) => x.id === 'home')!; this.st.env.skipTo(19.6); this.st.sky.settle(); this.story.flag('opening_done'); this.story.push(async () => { await this.ui.fade(0, 1.6); }); this.enterHarbor(h.id, true); this.apply(this.progress.run({ c: 'rest', until: 19.6 }).filter((e) => e.k !== 'note')); this.story.talk('opening_home'); this.save('open');
   }
   private async skipCine() { this.cine.clearFocus(); }
   get frameEnv(): EnvState { return this.st.env.s; }

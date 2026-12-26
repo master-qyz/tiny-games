@@ -7,7 +7,7 @@
   --glass: rgba(11, 19, 23, .5); --glass2: rgba(11, 19, 23, .72);
   --kai: "ND Kai", "Kaiti SC", STKaiti, KaiTi, "PingFang SC", "Microsoft YaHei", sans-serif; --brush: "ND Brush", "ND Kai", "Kaiti SC", STKaiti, KaiTi, serif;
   --t1: max(13px, calc(1.3rem * var(--fs, 1))); --t2: max(14px, calc(1.5rem * var(--fs, 1))); --t3: calc(1.8rem * var(--fs, 1)); --t4: calc(2.4rem * var(--fs, 1)); --t5: calc(3.6rem * var(--fs, 1));
-  --halo: 0 0 .2rem rgba(8, 14, 17, .95), 0 .1rem .3rem rgba(8, 14, 17, .75), 0 0 1.2rem rgba(8, 14, 17, .45);
+  --halo: 0 0 .15rem rgba(8, 14, 17, 1), 0 0 .3rem rgba(8, 14, 17, .95), 0 .1rem .4rem rgba(8, 14, 17, .8), 0 0 1.4rem rgba(8, 14, 17, .5);
   --out: cubic-bezier(.16, .9, .3, 1); --slam: cubic-bezier(.2, 1.5, .4, 1);
   position: fixed; inset: 0; z-index: 10; overflow: hidden; box-sizing: border-box; pointer-events: none; font: 400 var(--t2)/1.5 var(--kai); color: var(--paper); text-align: left;
   padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);

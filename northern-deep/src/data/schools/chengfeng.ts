@@ -30,9 +30,9 @@ const core: Passive = {
 
 // ───── 主动 ─────
 const jiefeng = active(S, 'cf.jiefeng', '借风', ['东风', '草船'], 20, 8, ['wind', 'pull'],
-  (lv) => `向老天借一阵风：风势 +${v(lv, [16, 22, 18, 18])}，船顺势靠过去，3 秒里把线收回 ${num(3 * v(lv, [1, 1.3, 1.1, 1.1]))} 米。`
+  (lv) => `向老天借一阵风：风势 +${v(lv, [16, 22, 18, 18])}，船顺势靠过去，3 秒里把线收回 ${num(3 * v(lv, [1, 1.3, 1.1, 1.1]))} 米，风刃伤 ${v(lv, [0.8, 1, 0.7, 0.8])}。`
     + (lv === 3 ? '万事俱备：风里带火，灼 3 层；风势过六成时灼 6 层。' : lv === 4 ? '草船借箭：6 秒内失手只伤一半，每挨一下白得 10 点劲，还把箭射回去，伤 0.8。' : ''),
-  (c, lv) => { add(c, 'feng', v(lv, [16, 22, 18, 18])); for (let i = 1; i <= 3; i++) c.after(i, (k) => { k.pull(v(lv, [1, 1.3, 1.1, 1.1])); }); c.boat({ thrust: 1 }); if (lv === 3) c.status('burn', res(c, 'feng') >= 60 ? 6 : 3); if (lv === 4) c.buff('cf.caochuan', '草船', 6); c.fx('wind.trail', 1); },
+  (c, lv) => { add(c, 'feng', v(lv, [16, 22, 18, 18])); c.damage(v(lv, [0.8, 1, 0.7, 0.8]), 'cf.jiefeng', { tags: [S, 'skill'] }); for (let i = 1; i <= 3; i++) c.after(i, (k) => { k.pull(v(lv, [1, 1.3, 1.1, 1.1])); }); c.boat({ thrust: 1 }); if (lv === 3) c.status('burn', res(c, 'feng') >= 60 ? 6 : 3); if (lv === 4) c.buff('cf.caochuan', '草船', 6); c.fx('wind.trail', 1); },
   (c) => (broken(c) ? 0.3 : lvOf(c, 'cf.jiefeng') === 4 && has(moving(c), 'heavy') ? 0.9 : 0.58), { fx: 'wind.trail' });
 
 const paomao = active(S, 'cf.paomao', '抛锚', ['勒马', '走锚'], 35, 14, ['anchor', 'control', 'damage'],
@@ -43,15 +43,15 @@ const paomao = active(S, 'cf.paomao', '抛锚', ['勒马', '走锚'], 35, 14, ['
     const m = moving(c); if (lv === 3) { if (m && !m.grade && (isTech(m, 'give', 'steer') || m.def.anim === 'dash')) c.interrupt('counter', 'good'); c.posture(6, 'cf.paomao'); } else if (lv < 3) c.posture(v(lv, [4, 6]), 'cf.paomao');
     c.damage(0.5, 'cf.paomao', { tags: [S, 'skill'] }); c.fx('iron.chain', 1);
   },
-  (c) => { const m = moving(c); return broken(c) || c.buffStacks('cf.mao') ? 0 : isTech(m, 'give', 'steer') ? 0.95 : m ? 0.35 : 0.3; }, { fx: 'iron.chain' });
+  (c) => { const m = moving(c); return broken(c) || c.buffStacks('cf.mao') ? 0 : isTech(m, 'give', 'steer') ? 0.95 : m ? 0.55 : 0.3; }, { fx: 'iron.chain' });
 
 const qiangshang = active(S, 'cf.qiangshang', '抢上风', ['之字', '顺风旗'], 20, 9, ['wind', 'stance'],
-  (lv) => `一舵打满，抢到上风头：${v(lv, [5, 6, 5, 9])} 秒内判定窗口 +${pct(v(lv, [0.15, 0.2, 0.15, 0.1]))}，风势 +${v(lv, [12, 16, 12, 10])}。`
+  (lv) => `一舵打满，抢到上风头：${v(lv, [5, 6, 5, 9])} 秒内判定窗口 +${pct(v(lv, [0.15, 0.2, 0.15, 0.1]))}，风势 +${v(lv, [16, 22, 16, 14])}、伤 0.6。`
     + (lv === 3 ? '之字抢风：其间每拆中一招，风势再 +15、伤 0.6，冷却少 3 秒。' : lv === 4 ? '桅顶的旗怎么飘都是顺风：其间风势自己往上涨，不挑方向。' : ''),
-  (c, lv) => { const d = v(lv, [5, 6, 5, 9]); c.buff(lv === 4 ? 'cf.qi' : lv === 3 ? 'cf.zhi' : 'cf.shang', lv === 4 ? '顺风旗' : lv === 3 ? '之字' : '上风', d, { mods: { window: { mul: 1 + v(lv, [0.15, 0.2, 0.15, 0.1]) }, control: { mul: 1.2 } } }); add(c, 'feng', v(lv, [12, 16, 12, 10])); c.boat({ turn: 1, thrust: 0.6 }); c.fx('wind.ring', 0.8); },
+  (c, lv) => { const d = v(lv, [5, 6, 5, 9]); c.buff(lv === 4 ? 'cf.qi' : lv === 3 ? 'cf.zhi' : 'cf.shang', lv === 4 ? '顺风旗' : lv === 3 ? '之字' : '上风', d, { mods: { window: { mul: 1 + v(lv, [0.15, 0.2, 0.15, 0.1]) }, control: { mul: 1.2 } } }); add(c, 'feng', v(lv, [16, 22, 16, 14])); c.damage(0.6, 'cf.qiangshang', { tags: [S, 'skill'] }); c.boat({ turn: 1, thrust: 0.6 }); c.fx('wind.ring', 0.8); },
   (c) => (broken(c) || c.buffStacks('cf.qi') ? 0 : moving(c)?.phase === 'tell' ? 0.75 : res(c, 'feng') < 40 ? 0.6 : 0.3), { fx: 'wind.ring' });
 
-const O = { k: [0.022, 0.027, 0.02, 0.026], b: [0.9, 1.1, 1, 0.9] };
+const O = { k: [0.027, 0.033, 0.025, 0.03], b: [1.1, 1.4, 1.2, 1.1] };
 const pobang = active(S, 'cf.pobang', '长风破浪', ['冲角', '顺势'], 35, 14, ['wind', 'damage', 'pull'],
   (lv) => `直挂云帆，一头扎过去：放掉全部风势，伤 ${v(lv, O.b)}，每 10 点风势再加 ${num(v(lv, O.k) * 10)}，拉近 ${lv === 1 ? 4 : 6} 米。`
     + (lv === 3 ? '船头包了铁：它离船 12 米以内时直接撞上去，再伤架势 12。' : lv === 4 ? '正被它拖着跑，就借它的势：威力 ×1.5，风势还能剩四成。' : ''),
@@ -99,8 +99,8 @@ const passives: Passive[] = [
   passive(S, 'cf.shunshou', '搭便船', (lv) => `它拖着你跑的时候，你就当搭便船：每秒得 ${v(lv, [1.5, 2.6])} 点劲、回 ${v(lv, [0.4, 0.7])} 弦韧。其余时候船每被拽动一下，也有三成。`, {
     hooks: { tick(c, dt, lv) { if (c.s.phase !== 'fight') return; const k = c.s.boat.towed ? 1 : c.s.boat.speed > 0.6 || c.s.line.reelSpeed < -1.5 ? 0.3 : 0; if (k && every(c, 't', dt, 1)) { c.jin(v(lv, [1.5, 2.6]) * k); c.heal(v(lv, [0.4, 0.7]) * k); } } },
   }),
-  passive(S, 'cf.jiezhuang', '借撞', (lv) => `船和它、它和礁石，撞上了都算你的：伤架势 ${v(lv, [9, 15])}、伤 ${v(lv, [0.6, 1])}。冲船与让线类的招拆中时，也有三成五。`, {
-    hooks: { crash(c, _e, lv) { if (icd(c, 'c', 1.5)) { c.posture(v(lv, [9, 15]), 'cf.jiezhuang'); c.damage(v(lv, [0.6, 1]), 'cf.jiezhuang', { tags: [S] }); c.fx('wood.burst', 1); } }, counter(c, e, lv) { if (e.tech === 'chase' || e.tech === 'give' || e.tech === 'steer') { c.posture(v(lv, [9, 15]) * 0.35, 'cf.jiezhuang'); c.damage(v(lv, [0.6, 1]) * 0.35, 'cf.jiezhuang', { tags: [S] }); } } },
+  passive(S, 'cf.jiezhuang', '借撞', (lv) => `船和它、它和礁石，撞上了都算你的：伤架势 ${v(lv, [9, 15])}、伤 ${v(lv, [0.6, 1])}。冲船与让线类的招拆中时，也有五成。`, {
+    hooks: { crash(c, _e, lv) { if (icd(c, 'c', 1.5)) { c.posture(v(lv, [9, 15]), 'cf.jiezhuang'); c.damage(v(lv, [0.6, 1]), 'cf.jiezhuang', { tags: [S] }); c.fx('wood.burst', 1); } }, counter(c, e, lv) { if (e.tech === 'chase' || e.tech === 'give' || e.tech === 'steer') { c.posture(v(lv, [9, 15]) * 0.5, 'cf.jiezhuang'); c.damage(v(lv, [0.6, 1]) * 0.5, 'cf.jiezhuang', { tags: [S] }); } } },
   }),
   passive(S, 'cf.fengtou', '出风头', (lv) => `拆中的那一刻若正顺着风倾竿，追加伤 ${v(lv, [0.25, 0.42])}、架势 ${v(lv, [2, 3.5])}；没顺风也有一半。`, {
     hooks: { counter(c, _e, lv) { const k = windAlong(c) > 0.3 ? 1 : 0.5; c.damage(v(lv, [0.25, 0.42]) * k, 'cf.fengtou', { tags: [S] }); c.posture(v(lv, [2, 3.5]) * k, 'cf.fengtou'); } },

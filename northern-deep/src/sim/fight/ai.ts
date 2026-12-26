@@ -144,7 +144,7 @@ export function cancelMove(S: Sim): boolean {
 type Via = Tech | 'parry' | 'hold' | 'song' | 'gadget';
 const STRIKEY = new Set<Tech>(['give', 'bow', 'pluck', 'rhythm']);
 export function resolve(S: Sim, r: Run, g: Grade, via: Via) {
-  const m = r.m, s = S.state, ai = S.ai, rs = S.rs, tech = m.tech, def = r.def; if (m.phase === 'end') return;
+  const m = r.m, s = S.state, ai = S.ai, rs = S.rs, tech = m.tech, def = r.def, cut = m.phase === 'tell' ? 0.35 : 1; if (m.phase === 'end') return;
   if (m.fake && g !== 'miss' && via === tech) g = m.early ? 'perfect' : 'good'; // 识破假字还得快，才算完美
   m.grade = g; m.phase = 'end'; m.t = 0; S.prot = false; if (g !== 'miss') m.progress = 1;
   const tl = (rs.techs[tech] ??= { perfect: 0, good: 0, miss: 0 }); tl[g]++; if (m.fake && tech !== 'doubt') (rs.techs.doubt ??= { perfect: 0, good: 0, miss: 0 })[g]++;
@@ -156,7 +156,7 @@ export function resolve(S: Sim, r: Run, g: Grade, via: Via) {
   } else {
     const pf = g === 'perfect'; if (pf) rs.perfects++; else rs.goods++; s.combo++; rs.maxCombo = Math.max(rs.maxCombo, s.combo); S.emit({ k: 'counter', move: m.id, tech, grade: g, combo: s.combo });
     S.cleanse(); S.gainJin(pf ? JIN.perfect : JIN.good); S.unhook(pf ? -12 : -5); S.addQuality(pf ? 6 : 2.5);
-    const total = Math.min(m.tell + m.dur, (r.real.tell + r.real.dur) * 1.5); S.damage(total * (pf ? 1 : 0.4), 'counter', { tags: ['counter', tech], crit: 'roll' });
+    const total = Math.min(m.tell + m.dur * cut, (r.real.tell + r.real.dur) * 1.5); // 反制伤补的是陪它演完这一招的时间；前兆里就弹掉的，省下的时间已经是赚头 S.damage(total * (pf ? 1 : 0.4), 'counter', { tags: ['counter', tech], crit: 'roll' });
     S.posture(def.posture[pf ? 0 : 1] * (m.early ? 1.35 : 1) * (STRIKEY.has(tech) ? 1 + (S.st.strike - 1) * 0.5 : 1), 'counter'); detonate(S, pf);
     S.recent.counters++; if (S.recent.counters % 3 === 0) refill(S);
     S.ctxs.fire1('counter', { move: def, tech, grade: g }); ai.endT = pf ? 0.5 : 0.38; ai.stagger = pf ? 0.9 : 0.45; if (pf) s.fish.open = OPEN.dur;

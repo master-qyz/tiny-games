@@ -18,9 +18,9 @@ const core: Passive = {
       if (!taut(c) && !broken(c)) return;
       zap(c, (v(lv, [0.35, 0.45, 0.55]) + [0, 0.25, 0.45][plv(c, 'jl.xudian')]! + (stormy(c) ? 0.3 + [0, 0.3, 0.55][plv(c, 'jl.yunqi')]! : 0)) * f);
       const n = c.buffStacks('jl.jingzhe');
-      if (n) { const l = lvOf(c, 'jl.jingzhe'); c.unbuff('jl.jingzhe'); if (l === 3 && n > 1) c.buff('jl.jingzhe', '春雷', 6, { stacks: n - 1, max: 3 }); c.status('charge', v(l || 2, [3, 4, 2, 3])); bolt(c, v(l || 2, [0.6, 0.8, 0.4, 0.5]), l === 3 ? 2 : 3, 'jl.jingzhe', ['skill'], 0.6); }
+      if (n) { const l = lvOf(c, 'jl.jingzhe'); c.unbuff('jl.jingzhe'); if (l === 3 && n > 1) c.buff('jl.jingzhe', '春雷', 6, { stacks: n - 1, max: 3 }); c.status('charge', v(l || 2, [2, 3, 1, 3])); bolt(c, v(l || 2, [0.6, 0.8, 0.4, 0.5]), l === 3 ? 2 : 3, 'jl.jingzhe', ['skill'], 0.6); }
       if (c.buffStacks('jl.wulei')) { c.unbuff('jl.wulei'); c.damage(0.6, 'jl.leiting', { tags: [S, 'skill', 'thunder'] }); if (!broken(c)) c.posture(3, 'jl.leiting'); }
-      if (c.buffStacks('jl.leichi')) bolt(c, 0.65 * f, 2, 'jl.leichi', ['ult'], 1);
+      if (c.buffStacks('jl.leichi')) bolt(c, 0.8 * f, 2.5, 'jl.leichi', ['ult'], 1);
       if (c.buffStacks('jl.zhen')) { c.status('charge', 1); c.damage(0.15 * f, 'jl.yinlei', { tags: [S, 'skill'] }); }
     },
     modHurt(c, d) { if (d.src === 'miss' && c.buffStacks('jl.bilei')) { c.mem.eat = (c.mem.eat ?? 0) + d.amount * 0.5; d.amount *= 0.5; } },
@@ -32,7 +32,7 @@ const core: Passive = {
 // ───── 主动 ─────
 const jingzhe = active(S, 'jl.jingzhe', '惊蛰', ['春雷', '启蛰'], 20, 8, ['charge', 'strike'],
   (lv) => (lv === 4 ? '一声雷，百虫惊而出走：它立刻被吓得出一招，你的判定窗口宽三成，持续 4 秒，另添 3 层电荷。别等它，叫它来。'
-    : `6 秒内${lv === 3 ? '接下来三次顿竿各' : '下一次顿竿'}带一声雷：伤 ${v(lv, [0.6, 0.8, 0.4])}、架势 ${lv === 3 ? 2 : 3}、电荷 ${v(lv, [3, 4, 2])} 层。`),
+    : `6 秒内${lv === 3 ? '接下来三次顿竿各' : '下一次顿竿'}带一声雷：伤 ${v(lv, [0.6, 0.8, 0.4])}、架势 ${lv === 3 ? 2 : 3}、电荷 ${v(lv, [2, 3, 1])} 层。`),
   (c, lv) => {
     if (lv === 4) { if (moving(c) || broken(c)) return false; c.status('charge', 3); c.buff('jl.qizhe', '启蛰', 4, { mods: { window: { mul: 1.3 } } }); c.provoke(); c.fx('thunder.ring', 1); return; }
     c.buff('jl.jingzhe', lv === 3 ? '春雷' : '惊蛰', 6, { stacks: lv === 3 ? 3 : 1, max: 3 }); c.fx('thunder.mark', 0.7);
@@ -49,7 +49,7 @@ const pili = active(S, 'jl.pili', '霹雳', ['连珠', '穿云'], 35, 14, ['char
     bolt(c, (0.5 + n * v(lv, L.per)) * up, n * 0.8 * up, 'jl.pili', ['skill'], 0.6 + n / 20);
     if (lv === 3) c.after(0.4, (k) => k.status('charge', Math.round(n * 0.4)));
   },
-  (c) => { const n = c.stacks('charge'), up = lvOf(c, 'jl.pili') === 4 && c.s.fish.y > -4; return n < 5 ? 0 : broken(c) || up ? 0.6 + n / 30 : telling(c) ? 0.05 : n / 26; }, { fx: 'thunder.burst' });
+  (c) => { const n = c.stacks('charge'), up = lvOf(c, 'jl.pili') === 4 && c.s.fish.y > -4; return n < 5 ? 0 : broken(c) || up ? 0.6 + n / 30 : telling(c) ? 0.05 : n / 18; }, { fx: 'thunder.burst' });
 
 const dianguang = active(S, 'jl.dianguang', '电光石火', ['石火', '拈花'], 20, 10, ['parry', 'control'],
   (lv) => (lv === 4 ? '它前兆一露，随手拈掉：招式作废，添 5 层电荷。不算拆招，胜在任何招都行。'
@@ -87,7 +87,7 @@ const leiting = active(S, 'jl.leiting', '雷霆万钧', ['五雷', '旱雷'], 50
   (c) => (lvOf(c, 'jl.leiting') === 4 ? (c.stacks('charge') > 8 ? 0 : 0.65) : broken(c) ? 0.95 : 0.4), { fx: 'thunder.mark' });
 
 const leichi = ultimate(S, 'jl.leichi', '雷池', 80, 45, ['thunder', 'strike'],
-  (lv) => `不可越雷池一步。${v(lv, [7, 9])} 秒内，你每顿一次就落一道真雷（伤 0.65、架势 2），连顿不再打折；电荷也自己往上攒。`,
+  (lv) => `不可越雷池一步。${v(lv, [7, 9])} 秒内，你每顿一次就落一道真雷（伤 0.8、架势 2.5），连顿不再打折；电荷也自己往上攒。`,
   (c, lv) => { c.buff('jl.leichi', '雷池', v(lv, [7, 9]), { mods: { elastic: { mul: 1.3 } } }); c.time(0.5, 0.5); c.fx('thunder.field', 2); },
   (c) => (isTech(moving(c), 'still', 'bow') ? 0 : broken(c) ? 0.9 : 0.55), 'thunder.field');
 
@@ -100,9 +100,9 @@ const passives: Passive[] = [
       judge(c, e, lv) { if (lv > 1 && e.via === 'parry' && e.grade !== 'miss') { c.status('charge', 2); c.jin(2); } },
     },
   }),
-  passive(S, 'jl.xudian', '蓄电', (lv) => `每次顿竿多添 ${v(lv, [0.18, 0.32])} 层电荷，弦强 +${pct(v(lv, [0.03, 0.06]))}（顿起来手更稳）。`, { mods: (lv) => ({ strength: { mul: 1 + v(lv, [0.03, 0.06]) } }) }),
-  passive(S, 'jl.jianwei', '见微知著', (lv) => `拿到完美后 3 秒内，下一次顿竿追一道雷：伤 ${v(lv, [0.3, 0.5])}、架势 ${v(lv, [1.5, 3])}。`, {
-    hooks: { counter(c, e) { if (e.grade === 'perfect') c.mem.w = c.s.t + 3; }, strike(c, _e, lv) { if ((c.mem.w ?? -1) > c.s.t) { c.mem.w = -1; bolt(c, v(lv, [0.3, 0.5]), v(lv, [1.5, 3]), 'jl.jianwei', [], 0.6); } } },
+  passive(S, 'jl.xudian', '蓄电', (lv) => `每次顿竿多添 ${v(lv, [0.25, 0.45])} 层电荷，弦强 +${pct(v(lv, [0.03, 0.06]))}（顿起来手更稳）。`, { mods: (lv) => ({ strength: { mul: 1 + v(lv, [0.03, 0.06]) } }) }),
+  passive(S, 'jl.jianwei', '见微知著', (lv) => `拿到完美后 3 秒内，下一次顿竿追一道雷：伤 ${v(lv, [0.4, 0.7])}、架势 ${v(lv, [1.5, 3])}。`, {
+    hooks: { counter(c, e) { if (e.grade === 'perfect') c.mem.w = c.s.t + 3; }, strike(c, _e, lv) { if ((c.mem.w ?? -1) > c.s.t) { c.mem.w = -1; bolt(c, v(lv, [0.4, 0.7]), v(lv, [1.5, 3]), 'jl.jianwei', [], 0.6); } } },
   }),
   passive(S, 'jl.tingjin', '霆劲', (lv) => `顿竿本身也回劲，每次 ${v(lv, [0.9, 1.6])} 点（连打打折）。`, {
     hooks: { strike(c, _e, lv) { const f = fresh(c); if (taut(c)) c.jin(v(lv, [0.9, 1.6]) * f); } },
@@ -129,10 +129,10 @@ const passives: Passive[] = [
   }),
 ];
 
-const heart = passive(S, 'jl.heart', '引雷入海', () => '每次完美拆招，天上真的劈下来一道雷：伤 0.8、架势 4。放电类的招不再麻手，挨了反而充电 7 层，拆中则雷力加倍。', {
+const heart = passive(S, 'jl.heart', '引雷入海', () => '每次完美拆招，天上真的劈下来一道雷：伤 1.5、架势 5。放电类的招不再麻手，挨了反而充电 7 层，拆中则雷力加倍。', {
   tags: ['heart'], max: 1, bot: { strikeEvery: 1.1 },
   hooks: {
-    counter(c, e) { const el = (e.move.tags ?? []).includes('electric'); if (e.grade === 'perfect') bolt(c, el ? 1.6 : 0.8, el ? 8 : 4, 'jl.heart', ['heart'], 1.6); },
+    counter(c, e) { const el = (e.move.tags ?? []).includes('electric'); if (e.grade === 'perfect') bolt(c, el ? 3 : 1.5, el ? 10 : 5, 'jl.heart', ['heart'], 1.6); },
     modHurt(c, d) { if (d.src === 'miss' && c.s.move?.def.tags?.includes('electric')) { d.amount = 0; c.mem.z = 1; } },
     fail(c, e) { if ((e.move.tags ?? []).includes('electric')) { c.unbuff('numb'); c.lineFx('shock', -1); c.status('charge', 7); c.mem.z = 0; } },
   },

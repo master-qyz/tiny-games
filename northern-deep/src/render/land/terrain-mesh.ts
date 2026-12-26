@@ -55,7 +55,8 @@ export function createTerrain(engine: Engine, region: RegionDef, kinds: IslandKi
   for (let j = 0; j < g0; j++) for (let i = 0; i < g0; i++) { const a = j * (g0 + 1) + i, b = a + 1, c = a + g0 + 1, d = c + 1; if ((i + j) & 1) idx.push(a, c, b, b, c, d); else idx.push(a, c, d, a, d, b); }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setIndex(idx);
   const iA = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4), iB = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4); iA.setUsage(THREE.DynamicDrawUsage); iB.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('iA', iA); geo.setAttribute('iB', iB);
-  const gm = groundMaterial(u, low ? 0 : 1, low, CELL, ORG, tn, GN), ground = new THREE.Mesh(geo, gm.mat); ground.customDepthMaterial = gm.depth; ground.frustumCulled = false; ground.castShadow = ground.receiveShadow = true; ground.name = 'ground'; group.add(ground);
+  const gm = groundMaterial(u, low ? 0 : 1, low, CELL, ORG, tn, GN), ground = new THREE.Mesh(geo, gm.mat); ground.customDepthMaterial = gm.depth; ground.frustumCulled = false; ground.castShadow = false; ground.receiveShadow = true; // 山影由 farSun 远影图管，地面再画一遍阴影要多花近十万三角
+  ground.name = 'ground'; group.add(ground);
 
   // ── 岩体 ──
   let batch: THREE.BatchedMesh | null = null, monos: { id: number; lod: number[]; x: number; y: number; z: number; r: number; own: string; cur: number; far: number }[] = [], floeM: typeof monos = [];

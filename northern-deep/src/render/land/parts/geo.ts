@@ -46,8 +46,9 @@ export class Geo {
     const e = this.t.elements, i = this.pos.length / 3;
     this.pos.push(e[0]! * x + e[4]! * y + e[8]! * z + e[12]!, e[1]! * x + e[5]! * y + e[9]! * z + e[13]!, e[2]! * x + e[6]! * y + e[10]! * z + e[14]!);
     nx /= e[0]! ** 2 + e[1]! ** 2 + e[2]! ** 2; ny /= e[4]! ** 2 + e[5]! ** 2 + e[6]! ** 2; nz /= e[8]! ** 2 + e[9]! ** 2 + e[10]! ** 2;
-    const a = e[0]! * nx + e[4]! * ny + e[8]! * nz, b = e[1]! * nx + e[5]! * ny + e[9]! * nz, c = e[2]! * nx + e[6]! * ny + e[10]! * nz, l = Math.hypot(a, b, c) || 1;
-    this.nor.push(a / l, b / l, c / l); this.uv.push(u, v);
+    const a = e[0]! * nx + e[4]! * ny + e[8]! * nz, b = e[1]! * nx + e[5]! * ny + e[9]! * nz, c = e[2]! * nx + e[6]! * ny + e[10]! * nz, l = Math.hypot(a, b, c);
+    if (l > 1e-9) this.nor.push(a / l, b / l, c / l); else this.nor.push(0, 1, 0); // 退化面给个朝上法线：零向量进着色器归一化就是 NaN，会被泛光扩成一团死白
+    this.uv.push(u, v);
     const q = this.k * k; this.col.push(this.c[0] * q, this.c[1] * q, this.c[2] * q);
     this.mm.push(this.L, this.glow, this.z * 255, this.ao * 255);
     return i;

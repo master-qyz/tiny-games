@@ -63,7 +63,7 @@ export interface UiApi {
   progress(ev: PEvent[]): void;
 }
 /**
- * 界面动作 id：pause eye photo map bag quest dex settings（顶部按钮）· resume cut quit restart（暂停菜单）· cast reelin depth+ depth- baitbox（抛竿）· photo shutter（暂停菜单进出拍照、按快门）· anchor dock（航行）
+ * 界面动作 id：pause eye photo map bag quest dex settings（顶部按钮）· resume cut quit restart（暂停菜单）· cast reelin depth+ depth- baitbox（抛竿）· anchor dock（航行）
  * 加上 SailHudInfo.prompt / HarborHudInfo.items 里自带的 act。
  */
 export type UiAct = string;

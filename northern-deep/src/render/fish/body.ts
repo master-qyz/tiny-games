@@ -37,6 +37,9 @@ export class Body {
   }
   private extra(r: Ring, phi: number, R: number): number {
     const S = this.S; if (S.plan === 'horse' && r.s > 0.2) { const k = r.s < 0.52 ? 34 : 46, a = Math.abs(((r.s * k) % 1) - 0.5) * 2; return R * (0.13 * Math.pow(a, 3) * (0.5 + 0.7 * Math.pow(Math.abs(Math.cos(phi * 3.5)), 4)) - 0.02); }
+    if (S.plan === 'angler' && S.detail) { // 一身疙瘩、眉骨压着眼、颊上两道肉褶：底栖伏击的丑相全在这几处
+      const w = Math.sin(r.s * 71 + 3 * Math.sin(phi * 5)) * Math.sin(phi * 9.3 + r.s * 23) * 0.5 + 0.5, e = S.eye, face = 1 - smooth(S.gill * 0.8, S.gill * 1.6, r.s); return R * (0.055 * w * w * smooth(0.01, 0.06, r.s) + 0.13 * face * G1((r.s - e.s - 0.005) / 0.055, 1) * G1((phi - e.phi + 0.34) / 0.2, 1) + 0.06 * face * G1((r.s - S.mouth.jc * 1.12) / 0.018, 1) * smooth(1.1, 1.5, phi) * (1 - smooth(2.3, 2.8, phi)));
+    }
     if (S.ex.has('armor') && r.s > S.gill * 0.3) { const f = phi / PI, a = 1 - Math.abs(((f * 5 + 0.5) % 1) - 0.5) * 2; return R * 0.07 * Math.pow(a, 3); }
     return 0;
   }
@@ -58,7 +61,8 @@ export function loft(g: Geo, b: Body): void {
   const cum: number[] = [0]; for (let i = 1; i <= 400; i++) { const s = ((i - 0.5) / 400) * S.end; cum.push(cum[i - 1] + 1 + 5 * G1(s, 0.03) + (D ? 1.8 * G1(s - S.gill * 0.5, S.gill * 0.62) + 2.2 * G1(s - S.gill, 0.018) : 0) + 0.8 * G1(s - S.end, 0.08) + (S.plan === 'horse' ? 1.5 * smooth(0.18, 0.24, s) : 0)); }
   const ss: number[] = []; for (let i = 0, j = 0; i <= nr; i++) { const t = (i / nr) * cum[400]; while (j < 399 && cum[j + 1] < t) j++; ss.push(i === nr ? S.end : ((j + (t - cum[j]) / (cum[j + 1] - cum[j])) / 400) * S.end); }
   const rs = ss.map((s) => b.ring(s)), va = (0.5 * nu) / (nu + nl), k = S.rows / 8, scaled = S.tile[0] === 'scale' || S.tile[0] === 'plate', tailed = S.tail !== 'none' && S.end < 0.95 && S.plan !== 'whale' && S.plan !== 'sunfish';
-  g.part(MAT.skin, 1024, S.plan === 'eel' || S.plan === 'ribbon' || S.plan === 'dragon' ? 300 : 512);
+  // 皮肤贴图的长宽按身长与围长之比分：鳐与圆盘形的围长远大于身长，平分会把斑点抹成横条
+  const long = S.plan === 'eel' || S.plan === 'ribbon' || S.plan === 'dragon', ci = clamp(2 * (S.h + S.w), 0.5, 2), pw = Math.sqrt(524288 / ci); g.part(MAT.skin, long ? 1024 : pw, long ? 300 : pw * ci);
   const put = (i: number, phi: number, sd: number, v: number, lower: boolean) => {
     const r = rs[i], p = b.at(r, phi, sd), a = b.arcAt(r, phi), s = r.s, ed = b.gillEdge(phi), m = S.mouth;
     if (lower && S.jaw > 0 && s < m.jc) p[2] -= S.jaw * 0.045 * S.gill * smooth(m.jc, 0, s); // 地包天

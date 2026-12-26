@@ -1,2 +1,3 @@
 import type { GiantViewFactory } from './index';
-export const VIEWS_A: Record<string, GiantViewFactory> = {};
+import { fuyuView } from './fuyu';
+export const VIEWS_A: Record<string, GiantViewFactory> = { fuyu: fuyuView };

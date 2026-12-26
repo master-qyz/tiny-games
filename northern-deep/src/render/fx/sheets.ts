@@ -12,7 +12,7 @@ in vec4 a0; in vec4 a1; in vec4 a2; in vec4 a3; in vec4 a4; in vec4 a5; uniform 
 out vec4 vC; out vec4 vM; out vec2 vU; out vec4 vFog; out vec3 vN; out vec3 vV; out float vV2; out vec3 vL;
 ${GLSL_LIGHT}
 float t, k; vec4 g_;
-float lobe(float th) { float s = a2.x; return 0.5 + 0.22 * sin(th * 2.0 + s) + 0.2 * sin(th * 5.0 + s * 2.3) + 0.14 * sin(th * 9.0 + s * 3.7); }
+float lobe(float th) { float s = a2.x; return 0.5 + 0.26 * sin(th * 2.0 + s) + 0.2 * sin(th * 3.0 + s * 2.3) + 0.08 * sin(th * 5.0 + s * 3.7); }
 vec3 P(float u, float v, out float age, out float full) {
   float arc = a5.x > 0.0 ? a5.x : 6.2831853, th = a5.x > 0.0 ? atan(a2.w, a2.z) + (u - 0.5) * arc : u * arc; vec2 d = vec2(cos(th), sin(th)); float n = lobe(th), edge = a5.x > 0.0 ? sin(3.14159 * u) : 1.0;
   float s = v * a1.w, tau = max(t - s, 0.0), fall = pow(max(1.0 - v, 0.0), 0.75), vy = a1.z * fall * mix(1.0 - a4.y, 1.0 + a4.y * 0.35, n) * mix(0.45, 1.0, edge), vr = a1.y * (0.3 + 0.7 * fall) * (0.75 + 0.5 * lobe(th * 1.0 + 2.1));
@@ -33,10 +33,12 @@ in vec4 vC; in vec4 vM; in vec2 vU; in vec4 vFog; in vec3 vN; in vec3 vV; in flo
 void main() {
   float rep = vM.w, V = vV2; vec4 s = texture(uAtlas, vec3(vU.x * rep, vU.y * 0.55 + vU.x * 0.35, 6.0)), h = texture(uAtlas, vec3(vU.x * rep * 2.0 + 0.31, vU.y * 1.1 + 0.2, 6.0));
   float age = vM.x, thick = 0.6 * s.r + 0.22 * h.r + 0.34 * h.b - 0.08; // 膜厚：丝状起伏 + 气泡孔
+  // 水膜先拉成竖丝，不到顶就按泡孔碎成一块块。泡孔的纹理坐标按水冠展开后的真实比例铺，竖向不拉长，才不会留下笔直的玻璃条
+  vec2 iso = vec2(vU.x * rep, V * 0.62); vec4 bl = texture(uAtlas, vec3(iso * 0.8 + 0.13, 5.0)), ho = texture(uAtlas, vec3(iso * 1.3 + vec2(0.4, 0.7), 6.0)); float brk = smoothstep(0.08, 0.42, age + (1.0 - V) * 0.16); thick = mix(thick, 0.05 + 0.62 * ho.b * (0.35 + 0.65 * ho.a) + 0.3 * bl.b + 0.14 * s.r, brk);
   float tip = pow(max(1.0 - V, 0.0), 3.0); // 最先离水的边缘只剩水指
-  float er = smoothstep(0.05, 0.95, age) * 0.72 + tip * 0.62 + 0.04; float m = smoothstep(er - 0.04, er + 0.08, thick); if (m * vC.a < 0.01) discard;
+  float er = smoothstep(0.02, 0.7, age) * 0.84 + tip * 0.5 + 0.04; float m = smoothstep(er - 0.04, er + 0.08, thick); if (m * vC.a < 0.01) discard;
   float rimw = 1.0 - smoothstep(er + 0.02, er + 0.24, thick); // 将破处起白
-  float w = clamp(vM.y + rimw * 0.6 + smoothstep(0.6, 0.95, s.r) * 0.35 + age * 0.5 - 0.2, 0.0, 1.0);
+  float w = clamp(vM.y + brk * 0.35 + rimw * 0.6 + smoothstep(0.6, 0.95, s.r) * 0.35 + age * 0.5 - 0.2, 0.0, 1.0);
   vec3 n = normalize(vN + 0.55 * vec3(s.g - 0.5, h.g - 0.5, s.a - 0.5)); if (dot(n, vV) > 0.0) n = -n;
   float fr = 0.03 + 0.97 * pow(1.0 - max(dot(n, -vV), 0.0), 5.0); vec3 rf = reflect(vV, n); vec3 sky = mix(uGndAmb * 0.7, uSkyAmb * 1.25, smoothstep(-0.2, 0.6, rf.y)); float sp = pow(max(dot(rf, uSunDir), 0.0), 60.0);
   vec3 film = (uScatter * 2.4 + 0.05) * vL * (0.7 + 0.8 * s.g) + sky * fr; vec3 wh = vC.rgb * vL * (0.62 + 0.45 * s.g) * (0.8 + 0.3 * dot(n, uSunDir));

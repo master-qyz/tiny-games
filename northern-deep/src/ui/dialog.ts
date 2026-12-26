@@ -1,5 +1,5 @@
 // 对话框：纸面压在画面下缘，左侧头像探出纸外；逐字显示，点一下补全、再点下一句；选项是右侧一列。
-// 约定：resolve 为最后一次选择的序号；没有选项则为 -1；跳过时遇到选项会停下。
+// 约定：resolve 为最后一次选择的序号；没有选项则为 -1（选项全灰时补一条「算了」，也是 -1）；跳过时遇到选项会停下。
 // 一批里有句子带 title 就排成「奇遇卡」：一张竖页，前文留在纸上，选项列在卡里；offs 给了原因的选项灰着，点了只摇头。
 import type { AudioApi } from '../audio/api';
 import type { NpcDef } from '../data/quests/types';
@@ -32,7 +32,9 @@ export class Dialog {
   }
   /** 列出选项，返回第一个能选的 */
   private options(l: DialogLine): number {
-    empty(this.ch); let ok = -1; l.choices!.forEach((c, i) => { const off = l.offs?.[i], note = off || l.notes?.[i], b = h('button.d-opt', { 'data-f': 'c' + i, class: off ? 'no' : '', 'aria-disabled': !!off, onclick: () => { if (off) { this.audio.play('ui.deny'); replay(b, 'shake'); sayNo(off); return; } this.audio.play('ui.tap'); this.pick = i; this.next(true); } }, h('em.key', null, String(i + 1)), h('span', null, c), note && h('small', null, note)); if (!off && ok < 0) ok = i; this.ch.append(b); }); return ok;
+    empty(this.ch); let ok = -1; l.choices!.forEach((c, i) => { const off = l.offs?.[i], note = off || l.notes?.[i], b = h('button.d-opt', { 'data-f': 'c' + i, class: off ? 'no' : '', 'aria-disabled': !!off, onclick: () => { if (off) { this.audio.play('ui.deny'); replay(b, 'shake'); sayNo(off); return; } this.audio.play('ui.tap'); this.pick = i; this.next(true); } }, h('em.key', null, String(i + 1)), h('span', null, c), note && h('small', null, note)); if (!off && ok < 0) ok = i; this.ch.append(b); });
+    // 全都选不了时给一条退路，免得人困在这一页上
+    if (ok < 0) { ok = l.choices!.length; this.ch.append(h('button.d-opt', { 'data-f': 'c' + ok, onclick: () => { this.audio.play('ui.tap'); this.pick = -1; this.next(true); } }, h('em.key', null, String(ok + 1)), h('span', null, '算了'))); } return ok;
   }
   private advance() { if (!this.open || this.guard > 0) return; if (this.typing) this.fast(); else if (!this.lines[this.i]!.choices?.length) { this.audio.play('ui.page'); this.next(); } }
   private next(chosen = false) { if (!chosen && this.lines[this.i]?.choices?.length) return; if (++this.i < this.lines.length) { this.show(); return; } this.open = false; cls(this.el, 'on', false); empty(this.ch); const r = this.res; this.res = null; r?.(this.pick); const q = this.q.shift(); if (q) this.begin(q.l, q.r); else this.onChange(); }

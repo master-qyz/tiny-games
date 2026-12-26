@@ -86,7 +86,7 @@ export class Motion {
     const brake = clamp(this.turn, -1, 1) * 0.4, wag = 0.22 * Math.sin(this.phR * 0.55) * (1 - Math.min(1, r * 0.6)); // 慢游时胸鳍轻划，转弯时内侧鳍张开当舵
     u.uPec.value.set(q.pec + wag + Math.max(0, brake) + (m === 'paddle' ? fl * 0.62 : 0), q.pec + wag + Math.max(0, -brake) + (m === 'paddle' ? fl * 0.62 : 0), q.sweep + 0.25 * Math.min(1, r * 0.5) + (m === 'paddle' ? 0.35 * Math.cos(this.ph * 0.8) : 0), q.flap);
     const br = 0.5 + 0.5 * Math.sin(this.t * TAU * clamp(0.75 * Math.pow(L, -0.3), 0.12, 1.4)); // 平时鳃和嘴也在呼吸
-    u.uMo.value.set(S.mouth.open * clamp(q.jaw + 0.05 * br + (p.jaw ?? 0), 0, 1.35), S.h * 0.085 * clamp(q.gill + 0.16 * br, 0, 1.3), q.puff + 0.012 * br, clamp(q.fold, -0.45, 1)); u.uHi.value.z = 1 + 0.5 * Math.min(1, r); u.uHi.value.w = q.tent * (m === 'crab' ? Math.min(1, 0.15 + r) : 1);
+    u.uMo.value.set(S.mouth.open * clamp(q.jaw + 0.05 * br + (p.jaw ?? 0) + (S.plan === 'angler' ? 0.2 : 0), 0, 1.35), S.h * 0.085 * clamp(q.gill + 0.16 * br, 0, 1.3), q.puff + 0.012 * br, clamp(q.fold, -0.45, 1)); u.uHi.value.z = 1 + 0.5 * Math.min(1, r); u.uHi.value.w = q.tent * (m === 'crab' ? Math.min(1, 0.15 + r) : 1);
     u.uFb.value.w = hurt; u.uFade.value = q.fade;
     const o = this.inner; o.rotation.set(q.pitch, q.yaw, (p.roll ?? 0) + this.rollA + lp * Math.PI * 0.94 + sh * 0.5, 'YXZ'); o.position.set(sh * 0.1 * L, q.dy * L, q.dz * L); o.scale.setScalar(L);
   }

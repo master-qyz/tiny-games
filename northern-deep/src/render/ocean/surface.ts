@@ -122,11 +122,13 @@ export class CpuSurface {
     out.x = X * a; out.y = Y * a + y; out.z = Z * a; return out;
   }
   private o = { x: 0, y: 0, z: 0 };
-  heightAt(x: number, z: number): number { const o = this.o; let px = x, pz = z; for (let i = 0; i < 3; i++) { this.disp(px, pz, o); px = x - o.x; pz = z - o.z; } return this.disp(px, pz, o).y; }
+  heightAt(x: number, z: number): number { const o = this.o; let px = x, pz = z; for (let i = 0; i < 3; i++) { this.disp(px, pz, o); px = x - o.x; pz = z - o.z; } this.disp(px, pz, o); this.ix = px - x; this.iz = pz - z; return o.y; }
+  /** 上一次 heightAt 反解出的水平偏移：未位移坐标减去所求坐标 */ ix = 0; iz = 0;
 
   private dirs = [0, 0, 0, 0];
   /** 涌浪方向在进入海域时定死：绕原点转动方向会让远处的波峰横着扫过去 */
-  setSwell(look: SeaLook, dir: number) { [0, 0.42, -0.58, 1.05].forEach((o, i) => { this.dirs[i] = dir + o; }); const k = [1, 0.69, 0.47, 1.31]; k.forEach((m, i) => { const a = this.dirs[i]!, L = look.swell[1] * m, K = TAU / L; this.u.uSwA.value[i]!.set(-Math.sin(a), -Math.cos(a), K, 0); this.u.uSwB.value[i]!.z = L; }); }
+  setSwell(look: SeaLook, dir: number) { [0, 0.42, -0.58, 1.05].forEach((o, i) => { this.dirs[i] = dir + o; }); const k = [1, 0.69, 0.47, 1.31]; k.forEach((m, i) => { const a = this.dirs[i]!, L = look.swell[1] * m * (1 - 0.36 * smooth(2.6, 5, look.swell[0])), K = TAU / L; // 大浪收短波长：同样的浪高，坡陡了才像墙
+      this.u.uSwA.value[i]!.set(-Math.sin(a), -Math.cos(a), K, 0); this.u.uSwB.value[i]!.z = L; }); }
   updateSwell(look: SeaLook, t: number, scale: number) {
     const w = [1, 0.62, 0.42, 0.6], sum = Math.sqrt(w.reduce((s, x) => s + x * x, 0)), sg = (look.swell[0] * scale) / 4 * Math.SQRT2; let ka = 0;
     for (let i = 0; i < 4; i++) ka += this.u.uSwA.value[i]!.z * w[i]! / sum * sg;

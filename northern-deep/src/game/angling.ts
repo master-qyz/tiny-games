@@ -37,7 +37,7 @@ export class Angling {
   again() { this.phase = 'aim'; this.power = 0; this.hold = true; this.closing = false; this.tableT = 0; this.g.ui.mode('cast'); this.g.input.setMode('cast'); this.g.cam.to('cast', 0.8); this.g.st.line.on = false; this.g.st.boat.setLure('none'); this.g.audio.scene(this.g.seaMusic()); }
   leave() { this.drop(); this.g.toSail(); }
   /** 收掉一场搏鱼的画面 */
-  drop() { const g = this.g, st = g.st; if (this.view) { this.view.dispose(); this.view = null; g.cam.grab(); } this.giant?.dispose(); this.giant = null; this.sim = null; st.fighting = false; st.line.on = false; st.boat.dip = 0; st.boat.setLure('none'); g.audio.line(false); st.ocean.features.length = 0; }
+  drop() { const g = this.g, st = g.st; this.phase = 'aim'; this.pending = null; if (this.view) { this.view.dispose(); this.view = null; g.cam.grab(); } this.giant?.dispose(); this.giant = null; this.sim = null; st.fighting = false; st.line.on = false; st.boat.dip = 0; st.boat.setLure('none'); g.audio.line(false); st.ocean.features.length = 0; }
   get fighting() { return this.phase === 'fight' || this.phase === 'end'; }
   /** 一份此刻此地的咬钩条件 */
   query(rng = this.rng): BiteQuery {
@@ -75,7 +75,7 @@ export class Angling {
     switch (this.phase) {
       case 'aim': a.mode = 'idle'; a.k = 0; L.on = false; if (i.hold && !this.hold && !g.input.dragX) { this.phase = 'power'; this.power = 0; this.dir = 1; this.t = 0; g.audio.play('cast.windup'); } if (live && g.input.pressed('KeyR', 'Escape', 'KeyF')) { this.leave(); return; } this.look(); break;
       case 'power': a.mode = 'cast'; this.power = clamp(this.power + this.dir * rdt * 0.95); if (this.power >= 1) this.dir = -1; else if (this.power <= 0) this.dir = 1; a.k = 0.45 * Math.min(1, this.t * 3); this.dist = lerp(lo, hi, this.power); this.look(); if (!i.hold) this.throw(); break;
-      case 'fly': { const T = 0.5 + this.dist * 0.014, k = clamp(this.t / T); a.mode = 'cast'; a.k = 0.5 + 0.5 * Math.min(1, this.t / 0.5); L.on = true; const h = st.seaAt(this.hook.x, this.hook.z); L.end.lerpVectors(this.from, V.set(this.hook.x, h, this.hook.z), k); L.end.y += Math.sin(k * Math.PI) * (2 + this.dist * 0.16); L.tension = 0.02; L.vib = 0; if (k >= 1) this.splash(); break; }
+      case 'fly': { const T = 0.5 + this.dist * 0.014, k = clamp(this.t / T); a.mode = 'cast'; a.k = 0.5 + 0.5 * Math.min(1, this.t / 0.5); L.on = true; const h = st.seaAt(this.hook.x, this.hook.z); L.end.lerpVectors(this.from, V.set(this.hook.x, h, this.hook.z), k); L.end.y += Math.sin(k * Math.PI) * (2 + this.dist * 0.16); L.tension = 0.2; L.vib = 0; if (k >= 1) this.splash(); break; }
       case 'wait': { a.mode = 'wait'; a.k = 1; const h = st.seaAt(this.hook.x, this.hook.z), sink = clamp((this.t) / 1.6); L.on = true; L.end.set(this.hook.x, h - this.depth * sink, this.hook.z); L.tension = 0.12; L.vib = 0.03; st.boat.dip = 0; if (!live) break; this.wait -= rdt * (g.idleFast ? 3 : 1);
         if ((this.ripple -= rdt) <= 0) { this.ripple = g.rnd(1.6, 3.4); st.ocean.disturb(this.hook.x, this.hook.z, 0.3, 0.05); }
         if (g.input.pressed('KeyR', 'Escape', 'KeyK') || g.input.mouse & 4) { this.act('reelin'); return; }
