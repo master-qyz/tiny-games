@@ -126,6 +126,18 @@ export const pegPerson = () => build((k) => {
   k.both((q, s) => { q.add(box(0.17, 0.55, 0.2, 0), '#5a463c', 'satin', { x: s * 0.12, y: 0.28 }); q.add(box(0.13, 0.52, 0.14, 0.05), '#ffffff', 'satin', { x: s * 0.33, y: 1.32, rz: s * -0.5 }); q.add(sphere(0.09, 6, 4), '#f0c39a', 'satin', { x: s * 0.45, y: 1.6 }); });
   k.add(sphere(0.25, 9, 7), '#f0c39a', 'satin', { y: 1.42 }); k.add(sphere(0.262, 9, 7), '#4a3026', 'satin', { y: 1.47, z: -0.035 });
 });
+/** 给路灯罩上一束看得见的光（夜雾、雨幕里才有）。灯头在 (0, 5.3, 1.2) */
+export function lampCone(lamp, k = 0.25) {
+  const g = new THREE.Group(), h = 5.2, c = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 2.7, h, 18, 1, true).translate(0, 5.25 - h / 2, 1.2), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, uniforms: { k: { value: k }, c: { value: new THREE.Color('#ffc983') } },
+    vertexShader: `varying float vH; varying vec3 vN, vV; void main(){ vec4 p = vec4(position, 1.); vec3 n = normal;
+      #ifdef USE_INSTANCING
+      p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
+      #endif
+      vH = uv.y; vec4 q = modelViewMatrix * p; vN = normalMatrix * n; vV = -q.xyz; gl_Position = projectionMatrix * q; }`,
+    fragmentShader: 'varying float vH; varying vec3 vN, vV; uniform float k; uniform vec3 c; void main(){ float d = length(vV), f = abs(dot(normalize(vN), vV / d)); gl_FragColor = vec4(c * k * f * f * (vH * vH * .9 + .1 * vH) * exp(-d * .012) * smoothstep(1.5, 9., d), 1.); }',
+  })); c.castShadow = c.receiveShadow = false; g.add(lamp, c); return g;
+}
 /** 地面光斑（路灯、霓虹、探照灯） */
 export function glowTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;

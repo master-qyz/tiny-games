@@ -1,9 +1,12 @@
 // 三种终局：冲进正在关闭的车库 / 抢火车道口 / 飞跃升起的吊桥
 import * as THREE from 'three';
 import { createTrain } from '../art/vehicles.js';
-import { Kit, box, cyl, taper } from '../art/kit.js';
+import { Kit, box, cyl, sphere, taper } from '../art/kit.js';
 import { canvasTex, textTex, fitText } from '../art/materials.js';
-import { clamp, damp, smooth } from '../core/util.js';
+import { cityMesh } from '../art/buildings.js';
+import { CELL } from '../art/facade.js';
+import { D } from '../art/detail.js';
+import { clamp, damp, makeRng, smooth } from '../core/util.js';
 import { lightPool, arrowBoard } from './setpieces.js';
 
 const mesh = (fn, opt) => { const k = new Kit(); fn(k); return k.mesh(opt); };
@@ -34,7 +37,7 @@ export class GarageFinale extends Finale {
     this.H = 4.4; this.h = this.H; this.dw = 3.7; // 半门宽
     const w = g.R.half, W = w + 9, L = 46, T = g.track;
     const wall = '#d9785a', trim = '#f8edd2', dark = '#5a3a32';
-    const front = mesh((k) => {
+    const front = cityMesh((k) => {
       const side = W - this.dw;
       for (const s of [-1, 1]) k.add(box(side, 9, 0.8, 0.05), wall, 'matte', { x: s * (this.dw + side / 2), y: 4.5 });
       k.add(box(this.dw * 2 + 0.1, 9 - this.H, 0.8, 0.05), wall, 'matte', { y: this.H + (9 - this.H) / 2 });
@@ -42,13 +45,17 @@ export class GarageFinale extends Finale {
       k.add(box(this.dw * 2 + 1.5, 0.55, 1.1, 0.06), '#ffc23d', 'satin', { y: this.H + 0.28 });
       for (let i = 0; i < 9; i++) k.add(box(0.5, 0.56, 1.13, 0.01), '#2a1d1a', 'satin', { x: -this.dw - 0.2 + i * (this.dw * 2 + 0.4) / 8, y: this.H + 0.28, rz: 0 });
       k.add(box(W * 2 + 0.8, 0.6, 1.4, 0.08), trim, 'matte', { y: 9.1 });
-      for (const s of [-1, 1]) for (const x of [7.2, 10.8]) { k.add(box(2.2, 1.8, 0.3, 0.04), trim, 'satin', { x: s * x, y: 5.6, z: -0.35 }); k.add(box(1.8, 1.4, 0.2, 0.02), '#ffcf7a', 'warm', { x: s * x, y: 5.6, z: -0.46 }); }
+      for (const s of [-1, 1]) for (const x of [7.2, 10.8]) { k.add(box(2.2, 1.8, 0.3, 0.04), trim, 'satin', { x: s * x, y: 5.6, z: -0.35 }); k.cell(CELL.lit(x > 9 ? 3 : 0), 1.8, 1.4, '#ffd08a', [0.5, 0, 0.75], { x: s * x, y: 5.6, z: -0.52, ry: Math.PI }); k.add(box(2.5, 0.16, 0.5, 0.02), trim, 'satin', { x: s * x, y: 4.62, z: -0.5 }); }
+      for (let i = 0; i < 22; i++) k.add(box(0.3, 0.34, 0.3, 0), trim, 'satin', { x: -W + (i + 0.5) * (W / 11), y: 8.62, z: -0.5, k: 0.85, ao: 0 });
+      k.add(box(W * 2, 0.9, 0.95, 0.03), '#8a7a68', 'matte', { y: 0.45, z: 0.02 }); k.add(box(this.dw * 2 + 0.1, 0.95, 1.2, 0), '#6a5a50', 'matte', { y: -0.44 });
+      for (const s of [-1, 1]) { k.cell(CELL.post(s > 0 ? 5 : 1), 0.9, 1.35, '#fff', 'satin', { x: s * (this.dw + 2.4), y: 2.2, z: -0.415, ry: Math.PI }); k.cell(CELL.post(s > 0 ? 2 : 6), 0.9, 1.35, '#fff', 'satin', { x: s * (this.dw + 3.5), y: 2.1, z: -0.415, ry: Math.PI, rz: s * 0.04 }); }
+      k.add(box(1.1, 1.0, 0.55, 0.03), '#cfc4ae', 'satin', { x: W - 3.4, y: 3.4, z: -0.65 }); k.add(cyl(0.1, 0.1, 8.4, 6, 0), '#7d7468', 'satin', { x: -W + 1.2, y: 4.6, z: -0.52 });
       for (const s of [-1, 1]) { k.add(cyl(0.3, 0.42, 0.4, 12), dark, 'satin', { x: s * (this.dw + 1.2), y: 4.6, z: -0.7 }); k.add(cyl(0.24, 0.1, 0.2, 10), '#ffd98a', 'hot', { x: s * (this.dw + 1.2), y: 4.36, z: -0.7 }); }
-    });
+    }, { [wall]: D.brick, '#8a7a68': D.concrete, '#6a5a50': D.concrete });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.7), new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#fff', emissiveIntensity: 0.35, map: textTex(512, 136, (c, ww, hh) => { c.fillStyle = '#14504f'; c.fillRect(0, 0, ww, hh); c.strokeStyle = '#ffc23d'; c.lineWidth = 8; c.strokeRect(9, 9, ww - 18, hh - 18); fitText(c, '老周汽修', ww / 2, hh / 2 + 4, ww - 70, 92, { color: '#ffc23d', spacing: 10 }); }) }));
     sign.material.emissiveMap = sign.material.map; sign.position.set(0, 7.1, -0.46); sign.rotation.y = Math.PI;
-    const inside = mesh((k) => {
-      k.add(box(W * 2, 0.12, L, 0.01), '#b8a489', 'satin', { y: 0.02, z: L / 2 });
+    const inside = cityMesh((k) => {
+      k.add(box(W * 2, 0.12, L, 0.01), '#b8a489', [0.42, 0, 0], { y: 0.02, z: L / 2 });
       for (const s of [-1, 1]) k.add(box(0.5, 8, L, 0.03), '#2f7f78', 'matte', { x: s * W, y: 4, z: L / 2 });
       k.add(box(W * 2, 8, 0.5, 0.03), '#2f7f78', 'matte', { y: 4, z: L });
       for (const s of [-1, 1]) k.add(box(0.1, 1.1, L, 0.01), '#f8edd2', 'matte', { x: s * (W - 0.3), y: 1.4, z: L / 2 });
@@ -58,8 +65,8 @@ export class GarageFinale extends Finale {
       // 轮胎垛、工具柜、油桶
       for (let i = 0; i < 5; i++) for (let j = 0; j < 3 + (i & 1); j++) k.add(cyl(0.55, 0.55, 0.32, 16), '#2f2a2c', 'rubber', { x: W - 1.6 - (i % 2) * 1.2, y: 0.2 + j * 0.33, z: 10 + i * 3.4 });
       for (let i = 0; i < 3; i++) { k.add(box(2.6, 2.1, 0.9, 0.06), ['#ef4a2a', '#ffc23d', '#1f8a80'][i], 'paint', { x: -W + 1, y: 1.05, z: 9 + i * 4, ry: Math.PI / 2 }); for (let d = 0; d < 4; d++) k.add(box(2.2, 0.06, 0.1, 0.01), '#f8edd2', 'metal', { x: -W + 1.48, y: 0.45 + d * 0.45, z: 9 + i * 4, ry: Math.PI / 2 }); }
-    });
-    const lit = lightPool('#ffcf8a', 26, 0.32); lit.position.set(0, 0.12, 14);
+    }, { '#b8a489': D.concrete, '#2f7f78': D.tile, '#8a5a44': D.wood, '#6e4636': D.wood });
+    const lit = lightPool('#ffcf8a', 26, 0.36); lit.position.set(0, 0.12, 14);
     // 卷帘门：贴图条纹，随下降露出
     this.door = new THREE.Mesh(new THREE.PlaneGeometry(this.dw * 2, this.H), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.5, metalness: 0.25, map: canvasTex(256, 256, (c, ww, hh) => { for (let y = 0; y < hh; y += 16) { c.fillStyle = '#e9d9b4'; c.fillRect(0, y, ww, 16); c.fillStyle = '#c9b184'; c.fillRect(0, y + 11, ww, 5); } c.fillStyle = '#ef4a2a'; c.fillRect(0, hh - 34, ww, 18); }) }));
     this.door.position.z = 0; this.door.castShadow = true;
@@ -129,10 +136,11 @@ export class TrainFinale extends Finale {
     this.front = 400; this.sp = 24;
     // 便道土坡：来不及就从这里飞过火车
     this.rx = -this.side * (w - 2.5); this.r0 = this.sc - 31; this.rl = 14; this.rh = 3.3; this.rw = 2.6;
-    const mound = mesh((k) => {
+    const mound = cityMesh((k) => {
       const n = 7; for (let i = 0; i < n; i++) { const h = (this.rh * (i + 1)) / n; k.add(taper(this.rw * 2 + 1.4, h, this.rl / n + 0.06, this.rw * 2, this.rl / n + 0.06, 0.02), i & 1 ? '#b5794a' : '#c08652', 'matte', { y: h / 2 - 0.05, z: -this.rl / 2 + (i + 0.5) * (this.rl / n) }); }
       k.add(box(0.7, 0.08, this.rl + 0.1, 0.02), '#ffc23d', 'satin', { x: this.rw - 0.5, y: this.rh / 2 + 0.17, rx: -Math.atan(this.rh / this.rl) }); k.add(box(0.7, 0.08, this.rl + 0.1, 0.02), '#ffc23d', 'satin', { x: -this.rw + 0.5, y: this.rh / 2 + 0.17, rx: -Math.atan(this.rh / this.rl) });
-    });
+      for (let i = 0; i < 16; i++) { const z = -this.rl / 2 + (i + 0.5) * (this.rl / 16), s = i & 1 ? 1 : -1; k.add(new THREE.IcosahedronGeometry(0.32 + (i % 3) * 0.14, 0), i % 3 ? '#b5794a' : '#9a6a44', 'matte', { x: s * (this.rw + 0.75), y: 0.14, z, ry: i }); }
+    }, { '#b5794a': D.gravel, '#c08652': D.gravel, '#9a6a44': D.rock });
     mound.position.set(-this.rx, 0, this.r0 + this.rl / 2 - this.sc); this.root.add(mound);
     const ab = arrowBoard(this.rx > 0 ? 1 : -1); ab.position.set(-(this.rx + Math.sign(this.rx) * (this.rw + 1.6)), 0, this.r0 - this.sc); this.root.add(ab);
     T.place(this.root, this.sc, 0, 0, 0);
@@ -195,11 +203,20 @@ export class BridgeFinale extends Finale {
     this.need = g.van.top0 * 1.2;
     // 反推起跳系数：恰好以 need 速度起跳时刚好够到对岸
     this.k = (this.gap * 24) / (2 * this.A * this.need * this.need) * 1.0;
-    const tex = canvasTex(256, 512, (c, W, H) => { c.fillStyle = '#6a5a56'; c.fillRect(0, 0, W, H); for (let y = 0; y < H; y += 32) { c.fillStyle = 'rgba(255,240,214,.13)'; c.fillRect(0, y, W, 5); c.fillStyle = 'rgba(20,10,10,.22)'; c.fillRect(0, y + 16, W, 3); } c.fillStyle = '#ffc23d'; c.fillRect(W / 2 - 7, 0, 4, H); c.fillRect(W / 2 + 3, 0, 4, H); c.fillStyle = '#f8edd2'; c.fillRect(6, 0, 5, H); c.fillRect(W - 11, 0, 5, H); }, { repeat: true });
+    // 桥面：花纹钢板一块块铺成，铆钉、板缝、锈迹、车辙；标线磨得斑驳
+    const tex = canvasTex(1024, 1024, (c, W, H) => {
+      const r = makeRng(41); c.fillStyle = '#635f60'; c.fillRect(0, 0, W, H); const pw = W / 6, ph = H / 6;
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const k = r.range(-0.1, 0.1); c.fillStyle = k > 0 ? `rgba(255,236,210,${k})` : `rgba(14,8,12,${-k * 1.6})`; c.fillRect(i * pw, j * ph, pw, ph); }
+      for (let y = 0; y < H; y += 12) for (let x = (y / 12) & 1 ? 9 : 0; x < W; x += 18) { c.save(); c.translate(x, y); c.rotate(((x + y) / 18) & 1 ? 0.8 : -0.8); c.fillStyle = 'rgba(20,12,14,.34)'; c.fillRect(-5, -0.4, 10, 3); c.fillStyle = 'rgba(255,240,220,.3)'; c.fillRect(-5, -1.6, 10, 2); c.restore(); }
+      for (let i = 0; i <= 6; i++) { c.fillStyle = 'rgba(10,6,8,.7)'; c.fillRect(0, i * ph - 2, W, 4); c.fillRect(i * pw - 1.5, 0, 3, H); c.fillStyle = 'rgba(255,240,220,.22)'; c.fillRect(0, i * ph + 2, W, 2); for (let x = 14; x < W; x += 28) { c.fillStyle = 'rgba(12,8,10,.55)'; c.beginPath(); c.arc(x, i * ph + 12, 4, 0, 7); c.fill(); c.fillStyle = 'rgba(255,240,220,.4)'; c.beginPath(); c.arc(x - 1, i * ph + 11, 2, 0, 7); c.fill(); } }
+      for (let i = 0; i < 50; i++) { const x = r() * W, y = r() * H, q = c.createRadialGradient(x, y, 1, x, y, r.range(14, 70)); q.addColorStop(0, `rgba(150,72,34,${r.range(0.1, 0.4)})`); q.addColorStop(1, 'rgba(150,72,34,0)'); c.fillStyle = q; c.fillRect(x - 70, y - 70, 140, 140); }
+      for (let i = 0; i < g.R.lanes; i++) for (const k of [0.25, 0.75]) { const x = ((i + k) * W) / g.R.lanes, q = c.createLinearGradient(x - 26, 0, x + 26, 0); q.addColorStop(0, 'rgba(16,10,14,0)'); q.addColorStop(0.5, 'rgba(16,10,14,.32)'); q.addColorStop(1, 'rgba(16,10,14,0)'); c.fillStyle = q; c.fillRect(x - 26, 0, 52, H); }
+      const line = (x, w, col) => { c.fillStyle = col; for (let y = 0; y < H; y += 7) if (r() > 0.1) c.fillRect(x + r.range(-0.6, 0.6), y, w, 7); }; line(W / 2 - 22, 9, '#f5b93a'); line(W / 2 + 13, 9, '#f5b93a'); line(26, 11, '#efe2c4'); line(W - 37, 11, '#efe2c4');
+    }, { repeat: true }); tex.anisotropy = g.engine.tier > 1 ? 16 : 4;
     tex.repeat.set(1, 2);
     const mk = (dir) => {
       const g0 = new THREE.Group(), L = this.leaf;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(w * 2, 0.5, L), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 })); deck.position.set(0, -0.25, (dir * L) / 2); deck.receiveShadow = deck.castShadow = true;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(w * 2, 0.5, L), new THREE.MeshStandardMaterial({ map: tex, roughness: g.wet ? 0.36 : 0.62, metalness: 0.25, envMapIntensity: 0.7 })); deck.position.set(0, -0.25, (dir * L) / 2); deck.receiveShadow = deck.castShadow = true;
       const steel = mesh((k) => {
         for (const s of [-1, 1]) { k.add(box(0.5, 1.5, L, 0.06), '#d6452c', 'satin', { x: s * (w + 0.25), y: -0.3, z: (dir * L) / 2 }); k.add(box(0.3, 0.2, L, 0.04), '#f8edd2', 'satin', { x: s * (w + 0.25), y: 0.62, z: (dir * L) / 2 }); for (let i = 0; i < 5; i++) k.add(box(0.36, 0.3, 0.36, 0.05), '#ffd08a', 'hot', { x: s * (w + 0.25), y: 0.86, z: dir * (4 + i * 8) }); }
         for (let i = 0; i < 9; i++) k.add(box(w * 2, 0.9, 0.35, 0.04), '#a8331f', 'satin', { y: -0.9, z: dir * (2 + i * 4.2) });
@@ -210,7 +227,7 @@ export class BridgeFinale extends Finale {
     this.l1 = mk(1); this.l2 = mk(-1); T.place(this.l1, this.h1, 0, 0, 0); T.place(this.l2, this.h2, 0, 0, 0);
     this.q1 = this.l1.quaternion.clone(); this.q2 = this.l2.quaternion.clone();
     // 桥头塔楼与配重
-    const tower = () => mesh((k) => { for (const s of [-1, 1]) { k.add(taper(3, 16, 4.4, 2.4, 3.6, 0.16), '#e9d3a8', 'matte', { x: s * (w + 2.6), y: 3 }); k.add(box(3.6, 0.8, 5, 0.1), '#c8412a', 'satin', { x: s * (w + 2.6), y: 11.2 }); k.add(taper(3, 2.4, 4.2, 0.4, 0.6, 0.06), '#1f6f6b', 'satin', { x: s * (w + 2.6), y: 12.8 }); k.add(box(0.2, 1.3, 1.1, 0.03), '#ffcf7a', 'warm', { x: s * (w + 1.15), y: 8, z: -0.6 }); } });
+    const tower = () => cityMesh((k) => { for (const s of [-1, 1]) { k.add(taper(3, 16, 4.4, 2.4, 3.6, 0.16), '#e9d3a8', 'matte', { x: s * (w + 2.6), y: 3 }); k.add(box(3.6, 0.8, 5, 0.1), '#c8412a', 'satin', { x: s * (w + 2.6), y: 11.2 }); k.add(taper(3, 2.4, 4.2, 0.4, 0.6, 0.06), '#1f6f6b', 'satin', { x: s * (w + 2.6), y: 12.8 }); k.add(box(0.2, 1.3, 1.1, 0.03), '#ffcf7a', 'warm', { x: s * (w + 1.15), y: 8, z: -0.6 }); k.cell(CELL.lit(1), 1.0, 1.4, '#ffd08a', [0.5, 0, 0.9], { x: s * (w + 2.6), y: 8.2, z: -2.02, ry: Math.PI }); for (const y of [0.2, 5.6]) k.add(box(3.3, 0.4, 4.6, 0.05), '#c9ae7c', 'matte', { x: s * (w + 2.6), y }); k.add(cyl(0.05, 0.03, 3, 5, 0), '#33484a', 'satin', { x: s * (w + 2.6), y: 15.2 }); k.add(sphere(0.2, 8, 6), '#ff3a1a', 'hot', { x: s * (w + 2.6), y: 16.7 }); } }, { '#e9d3a8': D.brick, '#c9ae7c': D.concrete, '#1f6f6b': D.roof });
     for (const s of [this.h1 - 3, this.h2 + 3]) { const t = tower(); T.place(t, s, 0, 0, 0); this.root.add(t); }
     this.wy = T.elev(this.h1) - 8.2;
   }

@@ -1,6 +1,7 @@
 // 统一输入：键盘 / 鼠标 / 触屏摇杆 + 按钮
 import { h, clamp } from './util.js';
 import { pointOf, boxOf } from './screen.js';
+import { icon } from '../ui/icons.js';
 
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
@@ -18,6 +19,15 @@ const R = 56;            // 摇杆半径：推到这里就是全速走
 const RUN = 1.35;        // 拖出这么多倍半径（外圈）才算奔跑
 const ZONE = { w: 0.46, top: 0.3 }; // 摇杆触区，与 play.css 的 .t-zone 一致
 const TEXT = 'textarea,input:not([type=range])';
+/** 触屏按键上的图标，按短词取；没列出的用手套 */
+const GLYPH = {
+  开锁: 'pick', '撬！': 'pick', '切/砸': 'cutter', 上车: 'tab_van', 取宝: 'tab_trophy', 取画: 'fragile', 抱起: 'fragile', 取钩: 'winch', 挂钩: 'winch', 叠金: 'stack', 扛起: 'toss', 扫钞: 'bag',
+  推车: 'push', 松手: 'gloves', 架钻机: 'drill', '踹！': 'shoes', 抛: 'arm', 挣脱: 'power', 放下: 'down', 闪光: 'flash', 氮气: 'nitro', 撒钱: 'cash', 漏油: 'oil',
+};
+const STILL = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const RING = '<svg viewBox="0 0 100 100"><circle class="tk" cx="50" cy="50" r="47"/><circle class="fl" cx="50" cy="50" r="47" pathLength="100"/></svg>';
+// 摇杆底盘：四向短箭头 + 细刻度，全部静态，不参与每帧更新
+const PAD = `<svg viewBox="-64 -64 128 128">${Array.from({ length: 24 }, (_, i) => (i % 6 ? `<path class="t" d="M0-59v4" transform="rotate(${i * 15})"/>` : `<path class="a" d="M-6-49 0-55 6-49" transform="rotate(${i * 15})"/>`)).join('')}</svg>`;
 
 export class Input {
   constructor(root) {
@@ -100,9 +110,13 @@ export class Input {
   // ---------- 触屏 ----------
   _buildTouch(root) {
     this.el = h('div.touch', { hidden: true },
-      (this.zone = h('div.t-zone', { 'data-raw': '' }, (this.base = h('div.t-base', (this.knob = h('div.t-knob')))))),
-      (this.btns = h('div.t-btns',
-        (this.tb = { tool: h('button.t-btn.t-tool', { 'data-raw': '' }), throw: h('button.t-btn.t-throw', { 'data-raw': '' }), action: h('button.t-btn.t-action', { 'data-raw': '' }) }).tool, this.tb.throw, this.tb.action)));
+      (this.zone = h('div.t-zone', { 'data-raw': '' }, (this.base = h('div.t-base', h('i.t-pad', { html: PAD }), (this.dir = h('i.t-dir')), (this.knob = h('div.t-knob')))))),
+      (this.btns = h('div.t-btns')));
+    this.tb = {};
+    for (const n of ['tool', 'throw', 'action']) {
+      const el = (this.tb[n] = h('button.t-btn.t-' + n, { 'data-raw': '' }, h('i.t-ring', { html: RING }), h('span.t-ic'), h('b'), h('em.num')));
+      el._ring = el.querySelector('.fl'); this.btns.append(el);
+    }
     root.append(this.el);
     for (const n in this.tb) {
       const el = this.tb[n];
@@ -135,9 +149,10 @@ export class Input {
     s.active = true; s.x = ux * k * dead; s.y = -uy * k * dead; s.run = l >= need || (s.run && l > need - 0.18);
     this.base.classList.toggle('run', s.run);
     this.knob.style.transform = `translate(${ux * Math.min(l, need) * R}px,${uy * Math.min(l, need) * R}px)`;
+    this.dir.style.transform = `rotate(${Math.atan2(uy, ux).toFixed(2)}rad)`; this.dir.style.opacity = dead * k; // 盘沿朝推的方向亮起一段
   }
   _drop() {
-    this._st.id = null; const s = this.stick; s.active = s.run = false; s.x = s.y = 0; this.knob.style.transform = '';
+    this._st.id = null; const s = this.stick; s.active = s.run = false; s.x = s.y = 0; this.knob.style.transform = ''; this.dir.style.opacity = 0;
     this.base.classList.remove('on', 'run'); Object.assign(this.base.style, { left: '', top: '', bottom: '' });
   }
   /** layout: null | 'heist' | 'escape'；labels: {action, throw, tool}（null 隐藏该按钮） */
@@ -145,12 +160,24 @@ export class Input {
     this.layout = layout; this.labels = labels;
     this.el.hidden = !(layout && this.touch);
     this.el.dataset.layout = layout || '';
-    for (const n in this.tb) this.setLabel(n, labels[n]);
+    for (const n in this.tb) { this.setLabel(n, labels[n]); this.setRing(n, null); this.setMood(n, ''); }
     if (!layout) this.releaseAll();
   }
+  /** 按键文字：短词自动配图标；"漏油\n×3" 里换行后的部分显示成角标 */
   setLabel(n, text) {
     const el = this.tb[n];
     if (el._t === text) return;
-    el._t = text; el.textContent = text || ''; el.classList.toggle('off', !text);
+    el._t = text; el.classList.toggle('off', !text); if (!text) { this.setRing(n, null); return; }
+    const [w, badge = ''] = text.split('\n'), g = GLYPH[w] || 'gloves';
+    if (el._g !== g) { el._g = g; const i = icon(g === 'down' ? 'up' : g, g === 'down' ? 'flip' : ''); el.children[1].replaceChildren(i); if (!STILL) i.animate([{ scale: 0.4, opacity: 0 }, { scale: 1.15, offset: 0.6 }, { scale: 1 }], 200); }
+    el.children[2].textContent = w; el.children[3].textContent = badge;
   }
+  /** 画在按键外沿的进度环（手指挡不住）：v 0~1，null 隐藏。tone: '' 蓄力 | 'cd' 冷却 | 'lock' 到位 | 'fuel' 余量 */
+  setRing(n, v, tone = '') {
+    const el = this.tb[n], q = v == null ? -1 : Math.round(clamp(v, 0, 1) * 100);
+    if (el._q !== q) { if ((el._q < 0) !== (q < 0) || el._q === undefined) el.classList.toggle('ringed', q >= 0); el._q = q; if (q >= 0) { el._ring.style.strokeDashoffset = 100 - q; el._ring.style.opacity = q > 0 ? 1 : 0; } }
+    if (el._tone !== tone) el.dataset.ring = el._tone = tone;
+  }
+  /** 按键的状态感：'idle' 眼下没事可做（变淡）| '' 平常 | 'hot' 正该按（发亮） */
+  setMood(n, m) { const el = this.tb[n]; if (el._m !== m) el.dataset.m = el._m = m; }
 }

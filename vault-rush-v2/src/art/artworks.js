@@ -1,4 +1,4 @@
-// 名画：8 幅程序绘制的小画（256×192）。每幅都要在俯视小尺寸下一眼能分辨。
+// 名画：8 幅程序绘制的小画（构图坐标 256×192，实际画布 512×384）。每幅都要在俯视小尺寸下一眼能分辨，近看有笔触。
 import { makeRng } from '../core/util.js';
 import { texMat, canvasTex } from './materials.js';
 
@@ -63,13 +63,27 @@ const ART = [
   },
 ];
 export const ART_COUNT = ART.length;
+/**
+ * 油画笔触：从底稿取色，顺着图像的走向一笔笔重涂。n 笔数，len 笔长，wid 笔宽，dev 颜色偏差
+ */
+function paintOver(g, W, H, r, { n = 5200, len = 15, wid = 4.2, dev = 13, keep = 0 } = {}) {
+  const S = g.getImageData(0, 0, W, H).data, lum = (x, y) => { const i = ((Math.min(H - 1, Math.max(0, y | 0)) * W) + Math.min(W - 1, Math.max(0, x | 0))) * 4; return S[i] * 0.4 + S[i + 1] * 0.5 + S[i + 2] * 0.1; }; g.lineCap = 'round';
+  for (let k = 0; k < n; k++) {
+    const x = r() * W, y = r() * H, i = ((y | 0) * W + (x | 0)) * 4, gx = lum(x + 4, y) - lum(x - 4, y), gy = lum(x, y + 4) - lum(x, y - 4), e = Math.hypot(gx, gy);
+    const a = e > 14 ? Math.atan2(gx, -gy) : 0.5 + Math.sin(x * 0.012 + y * 0.017) * 0.9, l = len * (e > 40 ? 0.35 : e > 14 ? 0.7 : 1) * (0.6 + r() * 0.8), w = wid * (e > 40 ? 0.5 : 1) * (0.6 + r() * 0.8); if (e > 70 && r() < keep) continue;
+    const d = (r() - 0.5) * 2 * dev, c = Math.cos(a) * l * 0.5, s = Math.sin(a) * l * 0.5, L0 = lum(x, y), m = l * 0.5 + w; if (keep && (Math.abs(lum(x - Math.cos(a) * m, y - Math.sin(a) * m) - L0) > 16 || Math.abs(lum(x + Math.cos(a) * m, y + Math.sin(a) * m) - L0) > 16 || Math.abs(lum(x - Math.sin(a) * w, y + Math.cos(a) * w) - L0) > 16 || Math.abs(lum(x + Math.sin(a) * w, y - Math.cos(a) * w) - L0) > 16)) continue; // 不越过硬边 g.strokeStyle = `rgba(${(S[i] + d) | 0},${(S[i + 1] + d) | 0},${(S[i + 2] + d * 0.8) | 0},.82)`; g.lineWidth = w; g.beginPath(); g.moveTo(x - c, y - s); g.quadraticCurveTo(x + s * 0.12, y - c * 0.12, x + c, y + s); g.stroke();
+    if (k % 5 === 0) { g.strokeStyle = d > 0 ? 'rgba(255,248,225,.20)' : 'rgba(40,22,16,.16)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(x - c + s * 0.12, y - s - c * 0.12); g.lineTo(x + c + s * 0.12, y + s - c * 0.12); g.stroke(); } // 笔毛留下的脊
+  }
+}
+const FLAT = { n: 2600, len: 26, wid: 5, dev: 5, keep: 1 }, STYLE = { 0: { n: 5200, dev: 9, keep: 1 }, 1: FLAT, 5: FLAT, 2: { n: 6500, len: 20, wid: 4.6, dev: 18 }, 6: { n: 2600, len: 24, wid: 5, dev: 6, keep: 0.8 }, 4: { n: 5600, len: 12, wid: 3.6, dev: 9, keep: 0.7 }, 7: { n: 5600, len: 12, wid: 3.6, dev: 9, keep: 0.7 } };
 /** seed → 画布材质（共享、缓存） */
 export function artMat(seed = 0) {
   const i = ((Math.floor(seed) % ART.length) + ART.length) % ART.length;
-  return texMat('art' + i, () => canvasTex(256, 192, (g, w, h) => {
-    ART[i](g, w, h, makeRng(i + 5));
-    // 画布颗粒 + 四周压暗，避免太"平面设计"
-    const r = makeRng(77); for (let k = 0; k < 900; k++) { g.fillStyle = r() < 0.5 ? 'rgba(255,248,230,.10)' : 'rgba(42,29,26,.08)'; g.fillRect(r() * w, r() * h, 3, 1.5); }
-    const v = g.createRadialGradient(w / 2, h / 2, h * 0.45, w / 2, h / 2, w * 0.68); v.addColorStop(0, 'rgba(60,30,10,0)'); v.addColorStop(1, 'rgba(60,30,10,.28)'); g.fillStyle = v; g.fillRect(0, 0, w, h);
-  }), { rough: 0.7 });
+  return texMat('art' + i, () => canvasTex(512, 384, (g, w, h) => {
+    const r = makeRng(77 + i); g.save(); g.scale(w / 256, h / 192); ART[i](g, 256, 192, makeRng(i + 5)); g.restore(); paintOver(g, w, h, r, STYLE[i]);
+    // 布纹 + 上了年头的清漆：四周发暖发暗，左上受光
+    g.fillStyle = 'rgba(42,29,26,.045)'; for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1); g.fillStyle = 'rgba(255,248,230,.05)'; for (let x = 0; x < w; x += 3) g.fillRect(x, 0, 1, h);
+    const v = g.createRadialGradient(w * 0.46, h * 0.44, h * 0.4, w / 2, h / 2, w * 0.68); v.addColorStop(0, 'rgba(255,226,160,.05)'); v.addColorStop(1, 'rgba(58,26,8,.42)'); g.fillStyle = v; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(40,18,8,.5)'; g.fillRect(0, 0, w, 5); g.fillRect(0, 0, 5, h); // 画框投在画布上的影子
+  }), { rough: 0.5 });
 }

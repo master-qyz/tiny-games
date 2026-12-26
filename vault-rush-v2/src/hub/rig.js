@@ -6,17 +6,20 @@ export class Rig {
   constructor(camera) {
     this.cam = camera; this.fov = 34;
     this.cur = { x: 0, y: 1, z: 0, yaw: 0, pitch: 0.2, d: 12, ox: 0, oy: 0 };
-    this.to = { ...this.cur }; this.shot = null; this.rect = null; this.W = this.H = 1; this.punch = 0; this.t = 0; this.rate = 3.2; this.sway = 1;
+    this.to = { ...this.cur }; this.shot = null; this.rect = null; this.W = this.H = 1; this.punch = 0; this.t = 0; this.rate = 3.2; this.sway = 1; this.nx = this.ny = 0; // nx/ny：外部给的微小偏转（鼠标视差）
+    if (matchMedia?.('(prefers-reduced-motion: reduce)').matches) this.still = true;
   }
-  /** shot: {look:[x,y,z], yaw, pitch, w, h, fov, min} —— w/h 为要完整放进空白区的世界尺寸(米) */
+  /** shot: {look:[x,y,z], yaw, pitch, w, h, fov, min, near} —— w/h 为要完整放进空白区的世界尺寸(米)；near 镜头最远退到多少米 */
   aim(shot, now = false) { this.shot = shot; this.solve(); if (now) Object.assign(this.cur, this.to); }
   /** rect: 屏幕上露出 3D 的矩形(像素) */
   frame(W, H, rect, now = false) { this.W = Math.max(1, W); this.H = Math.max(1, H); this.rect = rect; this.solve(); if (now) Object.assign(this.cur, this.to); }
   solve() {
     const s = this.shot, r = this.rect; if (!s || !r) return;
-    this.fov = s.fov || 34;
-    const tan = Math.tan((this.fov * Math.PI) / 360), asp = this.W / this.H;
-    const d = Math.max((s.w * this.W) / (2 * tan * asp * Math.max(40, r.w)), (s.h * this.H) / (2 * tan * Math.max(40, r.h)));
+    let fov = s.fov || 34;
+    const tan = Math.tan((fov * Math.PI) / 360), asp = this.W / this.H;
+    let d = Math.max((s.w * this.W) / (2 * tan * asp * Math.max(40, r.w)), (s.h * this.H) / (2 * tan * Math.max(40, r.h)));
+    if (s.near && d > s.near) { fov = (Math.atan((tan * d) / s.near) * 360) / Math.PI; d = s.near; } // 窄条画面里不能一味后退（会退到柱子、吊灯后面），改用更广的镜头
+    this.fov = fov;
     Object.assign(this.to, { x: s.look[0], y: s.look[1], z: s.look[2], yaw: s.yaw || 0, pitch: s.pitch ?? 0.2, d: clamp(d, s.min || 3, s.max || 40), ox: this.W / 2 - (r.x + r.w / 2), oy: this.H / 2 - (r.y + r.h / 2) });
   }
   kick(a = 0.06) { this.punch = Math.min(0.14, this.punch + a); }
@@ -25,7 +28,8 @@ export class Rig {
     for (const n of ['x', 'y', 'z', 'pitch', 'd', 'ox', 'oy']) c[n] = damp(c[n], t[n], k, dt);
     c.yaw = dampAngle(c.yaw, t.yaw, k, dt);
     this.punch = damp(this.punch, 0, 6, dt);
-    const yaw = c.yaw + Math.sin(this.t * 0.21) * 0.035 * this.sway, pitch = c.pitch + Math.sin(this.t * 0.17 + 1) * 0.012 * this.sway, d = c.d * (1 - this.punch);
+    const S = this.still ? 0 : this.sway, T = this.t; // 手持感：两组不同频率叠加，外加极慢的推拉
+    const yaw = c.yaw + this.nx + (Math.sin(T * 0.21) * 0.035 + Math.sin(T * 0.83 + 2) * 0.004) * S, pitch = c.pitch + this.ny + (Math.sin(T * 0.17 + 1) * 0.012 + Math.sin(T * 0.71) * 0.002) * S, d = c.d * (1 - this.punch) * (1 + Math.sin(T * 0.13) * 0.012 * S);
     const cp = Math.cos(pitch), cam = this.cam;
     cam.fov = this.fov;
     cam.position.set(c.x + Math.sin(yaw) * cp * d, c.y + Math.sin(pitch) * d, c.z + Math.cos(yaw) * cp * d);

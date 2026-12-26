@@ -1,6 +1,7 @@
 // 面包车：操控手感、悬挂、氮气、爆胎、腾空，以及车厢里看得见的货
 import * as THREE from 'three';
 import { createVan } from '../art/vehicles.js';
+import { REFLECT_LAYER } from './reflect.js';
 import { cashGeo, goldGeo, cashMat, goldMat, lootMesh } from '../art/loot.js';
 import { clamp, damp, lerp } from '../core/util.js';
 
@@ -137,10 +138,23 @@ export class Van {
     this.model.doors?.open?.(clamp(0.8 + Math.sin(this.doorT) * 0.07 + Math.abs(this.sus) * 0.8 + clamp(-this.acc, 0, 20) * 0.006, 0.4, 1));
     // 车灯与影子
     g.fx.blob(this.s, this.x, this.h, this.yaw, 2.1, 5);
-    if (g.dark) g.fx.glow('warm', this.s + 10, this.x + this.vx * 0.12, 7, this.yaw, 2.1);
+    this._look(dt, brake);
     const sk = !this.air && (Math.abs(this.drift) > 0.4 || (brake && this.v > 12) || this.flat > 0 || this.push > 0.1);
     for (const [i, d] of [[0, -0.85], [1, 0.85]]) g.fx.skid(i, this.s - 1.6, this.x + d, sk);
     if (sk && Math.random() < dt * 34) g.fx.emit('smoke', this.s - 2, this.x + (Math.random() - 0.5) * 1.8, 0.2, 1, { drag: 0.35, size: 0.75, life: 0.7, up: 0.6, color: '#e8dccb' });
+  }
+
+  /** 只管好看：车灯离地高度、镜头特效、尾气与轮下水雾 */
+  _look(dt, brake) {
+    if (!this.slim) { this.slim = true; this.root.traverse((m) => { if (!m.isMesh) return; const c = (m.geometry.index || m.geometry.attributes.position).count; if (m.material.transparent && m.name !== 'carlights' && m.name !== 'nitro' || (c < 30000 && c > 6000) || m.name === 'van') m.layers.disable(REFLECT_LAYER); }); } // 湿路倒影里只留车身大件和灯
+    const g = this.g, E = g.engine, live = !g.over && !this.tumble, r = clamp(this.v / this.top0, 0, 1.5);
+    const L = (this._lamp ||= { ground: 0, beam: null, head: 1 }); L.ground = Math.max(0, this.h - (this.air ? g.ground(this.s, this.x) : this.h)) + (this.tumble ? this.tumble.y : 0); L.head = this.tumble ? 0.35 : 1; L.beam = this.tumble ? 0 : null; this.model.setLights?.(L);
+    // 氮气：画面往外拉丝 + 轻微色散；高速时也留一点点
+    this.fxK = damp(this.fxK || 0, live && this.boosting ? 1 : 0, this.boosting ? 9 : 4, dt); if (E.hold) { E.hold.speed = 0.55 * this.fxK + clamp((r - 0.95) * 0.5, 0, 0.1) * (live ? 1 : 0); E.hold.chroma = 0.14 * this.fxK; }
+    if (this.air0 && !this.air && this.lastVy < -5) { E.pulse?.('chroma', clamp(-this.lastVy * 0.04, 0.2, 0.6)); E.pulse?.('vignette', 0.3); for (const d of [-1, 1]) g.fx.emit('dust', this.s - 1, this.x + d, 0.12 + this.h, 5, { drag: 0.45, speed: 5, side: d * 4, up: 1, size: 0.5 }); }
+    this.air0 = this.air; this.lastVy = this.vy; if (this.air || this.tumble) return;
+    if (g.wet && !g.inTunnel && this.v > 9 && Math.random() < dt * 40) { const d = Math.random() < 0.5 ? -0.85 : 0.85; g.fx.emit('smoke', this.s - 2.1, this.x + d, 0.22 + this.h, 1, { drag: 0.55, speed: 0.8, up: 1.3, size: 0.42, life: 0.55, alpha: 0.4, color: '#dfeeea' }); if (Math.random() < 0.6) g.fx.emit('water', this.s - 2, this.x + d, 0.15 + this.h, 2, { drag: 0.6, speed: 1.4, up: 2.6, size: 0.07, life: 0.5 }); }
+    if (!brake && !this.boosting && this.acc > 1.5 && Math.random() < dt * 11) g.fx.emit('smoke', this.s - 2.75, this.x - 0.5, 0.42 + this.h, 1, { drag: 0.62, speed: 0.3, up: 0.5, size: 0.24, life: 0.6, alpha: 0.4, color: '#9a9290' });
   }
 
   // ---------- 车厢 ----------

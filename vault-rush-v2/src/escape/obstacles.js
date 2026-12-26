@@ -24,11 +24,15 @@ const K = {
   repair: { make: SP.repairKit, cap: 6, pick: true },
 };
 
+// 碰撞尺寸与模型外观脱钩：模型重做后差了几毫米，碰撞时机就会偏，这里固定为 V1 的数值 [宽, 高, 长]
+const SIZE = { cone: [0.46000000834465027, 0.7200000289827585, 0.46000000834465027], barrel: [0.6466872096061707, 1.125, 0.6466872096061707], barricade: [3, 1.325099991634488, 0.7249590754508972] };
+
 export class Obstacles {
   constructor(g) {
     this.g = g; this.list = [];
     this.pools = {};
     for (const k in K) this.pools[k] = g.dyn.def('o_' + k, K[k].make, K[k].cap);
+    for (const k in SIZE) Object.assign(this.pools[k].size, { x: SIZE[k][0], y: SIZE[k][1], z: SIZE[k][2] });
     this.ramps = [];
   }
   hw(kind) { return this.pools[kind].size.x / 2; }

@@ -3,7 +3,7 @@
 import { h, money, fmt, clamp, easeOutCubic } from '../core/util.js';
 import { METHODS, SEC, xpNeed, BANKS } from '../data/config.js';
 import { icon } from '../ui/icons.js';
-import { bar, stars, stripes, bonusText, kick } from '../ui/widgets.js';
+import { bar, stars, bonusText, kick, stampMark } from '../ui/widgets.js';
 import { suggestions, runsFor } from './advice.js';
 import { watchFit } from '../core/ui.js';
 
@@ -23,14 +23,23 @@ export class ResultUI {
   constructor(ctx, garage, sum, { done, again }) {
     this.ctx = ctx; this.g = garage; this.s = sum; this.done = done; this.again = again; this.audio = ctx.audio; this.tweens = []; this.queue = []; this.wait = 0.45; this.tick = 0; this.over = false;
     const [title, sub] = headline(sum);
+    const bad = !sum.ok && !sum.empty; this.bad = bad;
     this.lines = h('div.r-lines'); this.totalEl = h('b.num', '$0'); this.total = h('div.r-total', { hidden: true }, h('span', sum.ok || sum.empty ? '到手' : '保住'), this.totalEl);
     this.more = h('div.r-more'); this.foot = h('div.r-foot', { hidden: true }); this.adv = h('div.r-adv');
     this.body = h('div.r-body', this.lines, this.total, this.more);
     this.skipBtn = h('button.r-skip', { type: 'button' }, '跳过', icon('arrow'));
     this.el = h('div.result' + (sum.ok || sum.empty ? '' : '.bad'), { onclick: (e) => { if (!e.target.closest('.r-foot, .prize')) this.skip(); } },
       h('div.r-panel',
-        h('div.r-head', h('div', h('h1', title), h('p', h('span', `${sum.bank.name}${sum.sec ? ` · 安保 ${sum.sec} 级` : ''}`), h('span', sub))), sum.empty ? null : h('div.r-stars', stars(sum.stars), h('span', sum.clear > 0 ? `搬空 ${Math.round(sum.clear * 100)}%` : ''))),
-        stripes(), this.body, this.foot),
+        // 一张热敏纸小票：抬头、逐项、合计、条码；印章在合计落定时盖上去
+        this.paper = h('div.r-paper',
+          h('div.r-head',
+            h('div.r-kick', h('span', bad ? '涉案财物清单' : '赃款清点单'), h('i.num', `No.${String(ctx.state.d.stat.runs).padStart(4, '0')}`)),
+            h('h1', title), this.seal = h('div.r-seal'),
+            h('p', h('b', `${sum.bank.name}${sum.sec ? ` · 安保 ${sum.sec} 级` : ''}`), h('span', sub)),
+            sum.empty ? null : h('div.r-stars', stars(sum.stars), h('span', sum.clear > 0 ? `搬空 ${Math.round(sum.clear * 100)}%` : ''))),
+          this.body,
+          h('div.r-tail', h('i.r-code'), h('span', bad ? '签字后移交证物室' : '钱货两清　概不退换'))),
+        this.foot),
       this.skipBtn);
     ctx.ui.screen.replaceChildren(this.el); watchFit(this.body);
     this.place(); this.script();
@@ -40,7 +49,7 @@ export class ResultUI {
   place() {
     const side = matchMedia(SIDE).matches; if (side === this.side) return;
     this.side = side; this.el.classList.toggle('side', side);
-    if (side) { this.foot.before(this.total); this.more.after(this.adv); } else { this.more.before(this.total); this.foot.prepend(this.adv); }
+    if (side) { this.paper.after(this.total); this.more.after(this.adv); } else { this.more.before(this.total); this.foot.prepend(this.adv); }
   }
   freeRect(W, H) {
     this.place();
@@ -54,7 +63,8 @@ export class ResultUI {
   script() {
     const s = this.s;
     if (!s.lines.length) this.at(0.2, () => this.row('close', '车厢里什么都没有', '', 0));
-    for (const l of s.lines) this.at(0.16, () => this.row(TYPE_ICON[l.type] || l.type, l.name, `×${fmt(l.n)}`, l.value));
+    const best = s.lines.length > 2 ? s.lines.reduce((a, l) => (l.value > a.value ? l : a)) : null;
+    for (const l of s.lines) this.at(0.16, () => { this.row(TYPE_ICON[l.type] || l.type, l.name, `×${fmt(l.n)}`, l.value, l.type === 'trophy' ? 'star' : l === best ? 'best' : ''); if (l.type === 'trophy') this.sfx('achieve', 0.5); });
     if (s.lost > 0) this.at(0.34, () => { this.row('route', '撤离途中掉落', '', -s.lost, 'minus'); this.sfx('gold', 0.6); });
     if (s.kept < 1 && s.gross > 0) this.at(0.34, () => { this.row('siren', `被没收，只保住 ${Math.round(s.kept * 100)}%`, '', s.net - (s.gross - s.lost), 'minus'); this.sfx('lockfail', 0.8); });
     if (s.starCash > 0) this.at(0.3, () => { this.row('star', `${s.stars} 星通缉加成`, `×${s.starMult.toFixed(2)}`, s.starCash, 'plus'); this.sfx('stepdone', 0.7); });
@@ -64,7 +74,7 @@ export class ResultUI {
       this.total.hidden = false; kick(this.total, 'in'); this.scroll();
       const big = clamp(Math.log10(s.total + 10) * 0.2, 0.5, 1.5);
       this.g.freeze = false; this.g.refresh(); this.raining = s.total > 0 ? big : 0;
-      this.tween(this.totalEl, 0, s.total, big, () => { this.raining = 0; kick(this.total, 'slam'); if (s.total > 0) { this.sfx('total'); this.g.rig.kick(0.09); this.ctx.engine.shake(0.25); } });
+      this.tween(this.totalEl, 0, s.total, big, () => { this.raining = 0; kick(this.total, 'slam'); this.stamp(); if (s.total > 0) { this.sfx('total'); this.g.rig.kick(0.09); this.ctx.engine.shake(0.25); } });
     });
     if (s.trophy) this.at(1.7, () => this.prize());
     if (s.empty) this.at(0.7, () => { this.more.append(h('div.r-note.nsec', icon('tab_van'), h('div', h('b', '空车不算一次得手'), h('span', '没有经验，情报和悬赏还给你留着。往车尾的黄色区域搬点东西再走。')))); this.scroll(); });
@@ -74,18 +84,23 @@ export class ResultUI {
     for (const a of s.ach) this.at(0.5, () => { this.more.append(h('div.r-note.nach', icon('medal'), h('div', h('b', `成就：${a.name}`), h('span', `${a.desc} · 全部收益 +1%`)))); this.sfx('achieve'); this.scroll(); });
     this.at(0.35, () => this.next());
   }
+  /** 合计落定：印章砸下来，纸跟着一震 */
+  stamp() {
+    if (this.seal.firstChild) return; const s = this.s;
+    this.seal.append(stampMark(s.empty ? '空车' : s.ok ? '已入账' : s.kept > 0 ? '罚没' : '没收', '.in')); if (!this.mute) kick(this.paper, 'thud');
+  }
   row(ic, name, n, value, cls = '') {
     const v = h('b.num', value ? '$0' : cls === 'miss' ? '—' : '$0');
-    this.lines.append(h('div.r-line' + (cls ? '.' + cls : ''), icon(ic), h('span', name), h('i.num', n), v)); this.scroll();
+    this.lines.append(h('div.r-line' + (cls ? '.' + cls : ''), icon(ic), h('span.r-name', h('span', name), cls === 'star' ? h('em', '只此一件') : cls === 'best' ? h('em', '最值钱') : null), h('i.num', n), v)); this.scroll();
     if (value) this.tween(v, 0, value, 0.36);
-    if (value > 0 && !cls) this.g.rain(2);
+    if (value > 0 && (!cls || cls === 'best' || cls === 'star')) this.g.rain(cls ? 6 : 2);
   }
   xp() {
-    const s = this.s, b = bar('.xp'), lv = h('b.num', s.before.level), t = h('span.num'), badge = h('div.tb-badge', h('small', 'Lv'), lv), up = h('span.r-up', { hidden: true });
+    const s = this.s, b = bar('.xp'), lv = h('b.num', s.before.level), t = h('span.num'), badge = h('div.tb-badge', h('span', h('small', 'Lv'), lv)), up = h('span.r-up', { hidden: true });
     this.more.append(h('div.r-xp', badge, h('div', h('div.r-xpt', h('span', '经验'), up, t), b))); this.scroll();
     b.firstChild.style.transition = 'none';
     let L = s.before.level, x = s.before.xp, left = s.xp; const speed = s.xp / clamp(0.5 + s.ups * 0.4, 0.5, 2);
-    const paint = () => { b.set(x / xpNeed(L)); lv.textContent = L; t.textContent = `+${fmt(s.xp - left)}`; };
+    const paint = () => { b.set(x / xpNeed(L)); badge.style.setProperty('--p', x / xpNeed(L)); lv.textContent = L; t.textContent = `+${fmt(s.xp - left)}`; };
     paint();
     this.live = (dt) => {
       let d = Math.min(left, speed * dt); left -= d; x += d;
@@ -98,7 +113,7 @@ export class ResultUI {
     const s = this.s, i = BANKS.indexOf(s.bank); this.hold = true;
     this.ctx.ui.wipe(() => {
       this.el.classList.add('hide'); this.showing = true; this.g.showPrize(i); this.layout?.(true); this.sfx('achieve');
-      this.pz = h('div.prize', h('p', '镇馆之宝'), h('h2', s.trophy.name), h('span', s.trophy.desc), h('b', bonusText(s.trophy.bonus)), h('button.btn.gold', { type: 'button', onclick: () => this.endPrize() }, '收进柜子'));
+      this.pz = h('div.prize', h('p', h('span', '镇馆之宝')), h('h2', s.trophy.name), h('span', s.trophy.desc), h('b', bonusText(s.trophy.bonus)), h('button.btn.gold', { type: 'button', onclick: () => this.endPrize() }, '收进柜子'));
       this.el.append(this.pz);
     });
   }

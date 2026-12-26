@@ -1,267 +1,197 @@
-// 角色建模：把每种角色的零件合并成一个蒙皮几何体。静止姿势 = 站直、双臂下垂，面朝 +Z（左手在 +X）。
-import { Kit, box, taper, soft, cyl, ring, sphere, capsule, torus, tube, lathe, extrude, rrect, starPts, deform } from './kit.js';
-import { makeRng, clamp, smooth } from '../core/util.js';
+// 角色建模：把每种角色的零件合并成一个蒙皮几何体。这里是自己人（红猫、跑腿兔、大力熊、开锁獾），保安特警路人在 characterCops.js
+import { Kit, box, taper, soft, cyl, ring, sphere, capsule, torus, tube, extrude, starPts, deform } from './kit.js';
+import { detail, Loft, Ball, skin, decal, ellipse, almond, pad, pipe, hoop, stitch, path } from './sculpt.js';
+import { BONES, B, HY, KINDS, INK, CREAM, RED, GOLD, TEAL, PI, H, wTorso, wArm, legs, arms, torsoSurf, collar, eyes, blush, brush, mouth, noseTip } from './characterKit.js';
+import { COPS } from './characterCops.js';
+import { CREW } from './characterCrew.js';
+import { toyTier } from './toyShader.js';
+import { makeRng, clamp } from '../core/util.js';
+export { BONES, B, KINDS };
 
-// [名称, 父骨骼, 相对父骨骼位置]
-export const BONES = [
-  ['hips', -1, 0, 0.56, 0], ['chest', 0, 0, 0.18, 0], ['head', 1, 0, 0.33, 0],
-  ['armL', 1, 0.235, 0.25, 0], ['foreL', 3, 0, -0.2, 0], ['handL', 4, 0, -0.2, 0],
-  ['armR', 1, -0.235, 0.25, 0], ['foreR', 6, 0, -0.2, 0], ['handR', 7, 0, -0.2, 0],
-  ['thighL', 0, 0.115, -0.02, 0], ['shinL', 9, 0, -0.24, 0], ['footL', 10, 0, -0.22, 0],
-  ['thighR', 0, -0.115, -0.02, 0], ['shinR', 12, 0, -0.24, 0], ['footR', 13, 0, -0.22, 0],
-  ['bag', 1, 0, -0.08, -0.15], ['bagTop', 15, 0, 0.4, -0.12], ['ear', 2, 0, 0.5, 0], ['eyes', 2, 0, 0.3, 0.2],
-];
-export const B = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
-const HY = 0.74 + 0.33 + 0.31; // 头球心高度
-export const KINDS = {
-  player: { scale: 1, bulk: 1 }, runner: { scale: 0.93, bulk: 0.9 }, muscle: { scale: 1.16, bulk: 1.42 }, smith: { scale: 1, bulk: 0.94 },
-  guard: { scale: 1.02, bulk: 1.1 }, swat: { scale: 1.08, bulk: 1.24 }, civ: { scale: 0.97, bulk: 1 },
-};
-const INK = '#2a1d1a', CREAM = '#fff3d8', RED = '#ef4a2a', GOLD = '#ffc23d', TEAL = '#1f6f6b';
+const bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
+const hd = { bone: B.head }, T = { bone: wTorso }, T0 = { bone: wTorso, ao: 0 };
 
-const blend = (a, b, y0, y1) => (x, y) => { const t = smooth(clamp((y - y0) / (y1 - y0), 0, 1)); return [[a, 1 - t], [b, t]]; }; // y0→a, y1→b
-const wTorso = blend(B.hips, B.chest, 0.6, 0.86);
-const wArm = (s) => { const u = s > 0 ? B.armL : B.armR, f = u + 1; return blend(f, u, 0.72, 0.86); };
-const wLeg = (s) => { const u = s > 0 ? B.thighL : B.thighR; return blend(u + 1, u, 0.22, 0.36); };
-
-/** 头部球面摆放：az 左右(弧度,正=角色左侧) el 上下，r 半径 */
-const onHead = (k, az, el, r, fn, cy = HY) => k.at({ y: cy }, () => k.at({ ry: az }, () => k.at({ rx: -el }, () => k.at({ z: r }, fn))));
-
-// ---------------------------------------------------------------- 通用部件
-function legs(k, { pants, shoe, sole = CREAM, flare = 0.34, r = 0.092, stripe, bulk = 1, shorts = null, skin = '#e8b48a' }) {
-  k.both((q, s) => {
-    const x = 0.115 * (1 + (bulk - 1) * 0.5) * s, w = wLeg(s), foot = s > 0 ? B.footL : B.footR, R = r * (1 + (bulk - 1) * 0.35);
-    const g = deform(capsule(R, 0.4, 2, 8, 5), (v) => { const y = v.y + 0.33, f = 1 + flare * smooth(clamp((0.3 - y) / 0.2, 0, 1)); v.x *= f; v.z *= f; if (v.y < -0.24) v.y = -0.24; });
-    q.add(g, shorts ? (px, py) => (py > 0.3 ? shorts : skin) : pants, 'matte', { x, y: 0.33, bone: w });
-    if (stripe) q.add(deform(capsule(0.024, 0.34, 1, 5, 4), (v) => { v.x = v.x * 0.5 + R * flare * smooth(clamp((0.0 - v.y) / 0.2, 0, 1)) * 0.95; }), stripe, 'matte', { x: x + s * (R - 0.004), y: 0.33, sx: s, bone: w, ao: 0 });
-    q.add(taper(0.17, 0.1, 0.29, 0.13, 0.2, 0.045, 0, -0.03), shoe, 'satin', { x, y: 0.085, z: 0.045, bone: foot });
-    q.add(box(0.185, 0.045, 0.31, 0.02), sole, 'satin', { x, y: 0.024, z: 0.045, bone: foot, ao: 0 });
+// ---------------------------------------------------------------- 背包（跟着 bag 骨骼鼓起来）
+function backpack(k, { col = TEAL, dark = '#134a47', flap = '#2b8a83', strap = '#8a5230' } = {}) {
+  const o = { bone: B.bag }, o0 = { ...o, ao: 0 }, Y = 0.605;
+  const S = new Loft([[Y, 0.12, 0.08, 0, 0, 2.6], [Y + 0.012, 0.19, 0.12, 0, 0, 2.8], [Y + 0.09, 0.212, 0.142, 0, 0, 3], [Y + 0.24, 0.205, 0.138, 0, 0.004, 3], [Y + 0.36, 0.186, 0.122, 0, 0.012, 2.8], [Y + 0.42, 0.17, 0.108, 0, 0.018, 2.6], [Y + 0.435, 0.15, 0.09, 0, 0.018, 2.4]], (a, v) => 1 + 0.012 * Math.sin(a * 6 + v * 9) * bump(v, 0.5, 0.25));
+  k.at({ z: -0.292, ry: PI }, (q) => { // 正面朝后
+    skin(q, S, col, 'cloth', { na: 22, nv: 8, ...o, zones: [{ v: [0, S.vy(Y + 0.075)], c: strap, s: 'leather' }] });
+    q.add(hoop(S, S.vy(Y + 0.078), 0.006, { h: 0.001, n: 18, rad: 3 }), dark, 'cloth', o0);
+    // 前袋：带盖，两排缝线
+    q.add(decal(S, 0, S.vy(Y + 0.165), pad(0.25, 0.15, 0.035, 3), { t: 0.034, dome: 0.018, rings: [0.5, 0.84, 0.95] }), flap, 'cloth', o); q.add(decal(S, 0, S.vy(Y + 0.225), pad(0.262, 0.062, 0.022, 3), { t: 0.05, dome: 0.004, rings: [0.6, 0.94] }), strap, 'leather', o);
+    q.add(cyl(0.017, 0.017, 0.012, 12, 0.004), GOLD, 'gold', { y: Y + 0.214, z: 0.198, rx: H, ...o0 });
+    q.add(stitch(S, path([-0.62, S.vy(Y + 0.115)], [0.62, S.vy(Y + 0.115)]), 11, { h: 0.053, w: 0.005 }), CREAM, 'matte', o0);
+    // 侧袋
+    q.both((e, s) => { e.add(decal(S, s * 1.5, S.vy(Y + 0.16), pad(0.13, 0.17, 0.035, 2), { t: 0.03, dome: 0.012 }), flap, 'cloth', o); });
+    // 顶盖：软塌塌地翻下来
+    const F = new Loft([[Y + 0.32, 0.206, 0.146, 0, 0.012, 2.8], [Y + 0.33, 0.214, 0.153, 0, 0.012, 2.8], [Y + 0.4, 0.207, 0.147, 0, 0.012, 2.7], [Y + 0.448, 0.172, 0.118, 0, 0.012, 2.5], [Y + 0.468, 0.1, 0.066, 0, 0.012, 2.2], [Y + 0.472, 0.0005, 0.0005, 0, 0.012]]);
+    skin(q, F, flap, 'cloth', { na: 22, nv: 7, ...o, zones: [{ v: [0, 0.2], c: strap, s: 'leather' }] }); q.add(stitch(F, path([-PI, 0.27], [PI, 0.27]), 34, { w: 0.005 }), CREAM, 'matte', o0);
+    // 皮带 + 铜扣
+    q.both((e, s) => { const X = 0.098 * s; e.add(tube([[X, Y + 0.468, 0.02], [X, Y + 0.446, 0.115], [X, Y + 0.385, 0.166], [X, Y + 0.31, 0.176], [X, Y + 0.255, 0.182]], 0.019, 10, 5), strap, 'leather', { ...o }); e.add(torus(0.024, 0.0065, 5, 12), GOLD, 'gold', { x: X, y: Y + 0.318, z: 0.196, ...o0 }); });
+    q.add(decal(F, 0, 0.45, ellipse(0.036, 0.036, 16), { t: 0.006 }), CREAM, 'fabric', o0); q.add(decal(F, 0, 0.45, starPts(0.026, 0.012), { t: 0.004, h: 0.006, rings: [0.9] }), RED, 'fabric', o0);
+    q.add(torus(0.032, 0.0095, 6, 12, PI), strap, 'leather', { y: Y + 0.468, z: -0.075, ...o }); // 提手
   });
-  k.add(soft(0.36 * (1 + (bulk - 1) * 0.6), 0.2, 0.27 * (1 + (bulk - 1) * 0.4), 0.09, 1), shorts || pants, 'matte', { y: 0.56, bone: B.hips });
-}
-function arms(k, { sleeve, glove, r = 0.076, stripe, bulk = 1, short = null, cuff = null }) {
-  k.both((q, s) => {
-    const x = 0.235 * bulk * s, w = wArm(s), hand = s > 0 ? B.handL : B.handR;
-    const g = deform(capsule(r, 0.31, 2, 8, 5), (v) => { const f = 1 + 0.16 * smooth(clamp((v.y + 0.02) / 0.14, 0, 1)); v.x *= f; v.z *= f; });
-    q.add(g, sleeve, 'matte', { x, y: 0.815, bone: w });
-    if (short && short !== sleeve) q.add(cyl(r * 1.42, r * 1.12, 0.17, 9, 0.03), short, 'matte', { x, y: 0.935, bone: s > 0 ? B.armL : B.armR });
-    if (stripe) q.add(capsule(0.022, 0.29, 1, 5, 4), stripe, 'matte', { x: x + s * (r + 0.004), y: 0.8, sx: 0.55, bone: w, ao: 0 });
-    if (cuff) q.add(cyl(r * 1.12, r * 1.12, 0.05, 9, 0.014), cuff, 'matte', { x, y: 0.625, bone: hand });
-    q.add(sphere(0.082, 8, 6), glove, 'satin', { x, y: 0.555, sx: 0.85, sy: 1.08, bone: hand });
-    q.add(sphere(0.036, 5, 4), glove, 'satin', { x: x - s * 0.05, y: 0.575, z: 0.055, sy: 1.3, bone: hand });
-  });
-}
-function torso(k, { top, bulk = 1, w = 0.44, d = 0.31, hem, belly = 0.05, surf = 'matte' }) {
-  const g = deform(soft(w * bulk, 0.52, d * (1 + (bulk - 1) * 0.55), 0.14, 2), (v) => {
-    const t = clamp(v.y / 0.26, -1, 1);
-    v.x *= bulk > 1.2 ? 1 + t * 0.13 : 1 - t * 0.05; v.z *= 1 - t * 0.06; if (v.z > 0) v.z += belly * (1 - (t + 0.25) ** 2);
-  });
-  k.add(g, top, surf, { y: 0.81, bone: wTorso });
-  if (hem) k.add(soft(w * bulk * (bulk > 1.2 ? 0.92 : 1.05), 0.075, d * (1 + (bulk - 1) * 0.55) + 0.06, 0.035, 1), hem, surf, { y: 0.585, z: 0.012, bone: wTorso });
-}
-/** 椭圆黑眼睛 + 高光 */
-function eyes(k, { az = 0.36, el = 0.02, r = 0.3, sx = 1, sy = 1, size = 0.05, white = null, tilt = 0, col = '#1d1412', glint = true }) {
-  k.both((q, s) => onHead(q, az * s, el, r, () => {
-    if (white) q.add(sphere(size * 1.55, 9, 7), white, 'gloss', { sz: 0.3, sy: 1.15, z: -0.008, bone: B.eyes, ao: 0 });
-    q.add(sphere(size, 8, 6), col, 'glassy', { sx: 0.78 * sx, sy: 1.2 * sy, sz: 0.38, rz: tilt * s, bone: B.eyes, ao: 0 });
-    if (glint) q.add(sphere(size * 0.3, 4, 3), '#ffffff', 'lit', { x: 0.014, y: size * 0.5, z: size * 0.36, sz: 0.5, bone: B.eyes });
-  }));
-}
-/** 动物面具上的一笔红纹 */
-const stroke = (k, az, el, r, len, wid, rz, col = RED) => onHead(k, az, el, r, () => k.add(capsule(wid, len, 1, 5), col, 'satin', { rz, sz: 0.42, bone: B.head, ao: 0 }));
-function backpack(k, { col = TEAL, dark = '#164f4c', flap = '#2b8a83' }) {
-  const bo = { bone: B.bag };
-  k.add(deform(soft(0.42, 0.46, 0.27, 0.1, 2), (v) => { const t = v.y / 0.23; v.x *= 1 - t * 0.09; v.z *= 1 - t * 0.12; }), col, 'matte', { y: 0.82, z: -0.29, ...bo });
-  k.add(soft(0.41, 0.14, 0.29, 0.06, 1), flap, 'matte', { y: 1.015, z: -0.292, ...bo });
-  k.add(soft(0.27, 0.19, 0.09, 0.04, 1), dark, 'matte', { y: 0.735, z: -0.435, ...bo });
-  k.add(box(0.24, 0.03, 0.03, 0.01), CREAM, 'satin', { y: 0.815, z: -0.475, ...bo, ao: 0 });
-  k.both((q, s) => { q.add(box(0.035, 0.2, 0.025, 0.008), '#7a4a2a', 'satin', { x: 0.1 * s, y: 0.96, z: -0.435, rx: 0.06, ...bo }); q.add(box(0.06, 0.05, 0.02, 0.008), GOLD, 'gold', { x: 0.1 * s, y: 0.9, z: -0.452, ...bo }); });
   // 肩带
-  k.both((q, s) => q.add(tube([[0.13 * s, 1.04, -0.16], [0.15 * s, 1.085, 0], [0.155 * s, 0.98, 0.155], [0.165 * s, 0.82, 0.185], [0.2 * s, 0.7, 0.06]], 0.026, 7, 4), dark, 'matte', { sz: 1, bone: wTorso }));
+  k.both((q, s) => q.add(deform(tube([[0.12 * s, 1.03, -0.17], [0.142 * s, 1.092, -0.03], [0.146 * s, 1.058, 0.09], [0.152 * s, 0.95, 0.172], [0.16 * s, 0.82, 0.198], [0.19 * s, 0.7, 0.13], [0.2 * s, 0.66, -0.05]], 0.021, 16, 5), (v) => { v.x += (v.x - 0.15 * s) * 0.5; }), dark, 'cloth', T));
+  k.both((q, s) => { q.add(box(0.066, 0.05, 0.014, 0.008), GOLD, 'gold', { x: 0.156 * s, y: 0.875, z: 0.207, rx: -0.12, ...T0 }); });
   // 冒出来的钞票
   const m = { bone: B.bagTop };
-  [[-0.1, 0.03, 0.3], [0.02, 0.06, -0.12], [0.12, 0.02, -0.4]].forEach(([x, y, rz], i) => k.at({ x, y: 1.14 + y, z: -0.29 + (i - 1) * 0.03, rz, rx: 0.12 * (i - 1) }, () => { k.add(box(0.15, 0.17, 0.045, 0.01), '#74c07c', 'matte', m); k.add(box(0.156, 0.05, 0.05, 0.008), CREAM, 'matte', m); }));
+  [[-0.1, 0.02, 0.3, 0.02], [0.0, 0.055, -0.1, -0.03], [0.1, 0.02, -0.38, 0.01], [-0.02, 0.0, 0.12, 0.05]].forEach(([x, y, rz, z], i) => k.at({ x, y: 1.125 + y, z: -0.3 + z, rz, rx: 0.12 * (i - 1) }, () => { k.add(box(0.15, 0.19, 0.036, 0.008), i & 1 ? '#6fbd78' : '#82cb88', 'matte', m); k.add(box(0.1, 0.13, 0.04, 0.006), '#a9dba4', 'matte', { ...m, ao: 0 }); k.add(box(0.156, 0.045, 0.042, 0.006), CREAM, 'matte', m); }));
 }
-function hood(k, col, { r = 0.33, rim = true, z = -0.035 } = {}) {
-  k.add(deform(sphere(r, 14, 9), (v) => { if (v.z < 0) { v.z *= 1.04; if (v.y > 0) v.y *= 1.02; } }), col, 'matte', { y: HY, z, bone: B.head });
-  if (rim) k.add(torus(0.272, 0.034, 5, 16), col, 'matte', { y: HY + 0.005, z: 0.112, rx: -0.05, k: 0.9, bone: B.head });
-  k.add(ring(0.2, 0.1, 0.09, 10, 0.03), col, 'matte', { y: 1.075, k: 0.86, bone: B.chest });
+/** 三角立耳：外壳 + 内耳 + 深色耳尖。朝向由 rz / rx 决定 */
+function pointyEar(q, s, { az = 0.6, col, tip, inner, len = 0.27, w = 0.118, surf = 'fabric', r = 0.3 }) {
+  q.at({ y: HY }, () => q.at({ rz: -az * s, rx: -0.08 }, () => q.at({ y: r, ry: -0.1 * s }, () => {
+    const E = new Loft([[0, w, 0.06, 0, 0, 2.2], [0.05, w * 0.97, 0.056, 0, -0.004, 2.2], [len * 0.45, w * 0.76, 0.044, 0, -0.012, 2.1], [len * 0.75, w * 0.42, 0.03, 0, -0.016], [len * 0.94, w * 0.13, 0.014, 0, -0.012], [len, 0.0005, 0.0005, 0, -0.01]]);
+    skin(q, E, col, surf, { na: 16, nv: 9, bone: B.ear, zones: tip ? [{ v: [E.vy(len * 0.66), 1], c: tip }] : [] });
+    q.add(decal(E, 0, E.vy(len * 0.4), [[-w * 0.6, -len * 0.24], [0, -len * 0.27], [w * 0.6, -len * 0.24], [w * 0.5, -0.01], [w * 0.28, len * 0.18], [0, len * 0.34], [-w * 0.28, len * 0.18], [-w * 0.5, -0.01]], { t: 0.004, dome: 0 }), inner, 'velvet', { bone: B.ear, ao: 0 });
+  })));
 }
-const foxEar = (q, s, { az = 0.6, col, inner, len = 0.27 }) => q.at({ y: HY }, () => q.at({ rz: -az * s, rx: -0.1 }, () => q.at({ y: 0.4 }, () => {
-  q.add(taper(0.25, len, 0.12, 0.035, 0.035, 0.028, 0, -0.012), col, 'matte', { bone: B.ear });
-  q.add(taper(0.16, len * 0.7, 0.03, 0.02, 0.016, 0.01, 0, -0.03), inner, 'matte', { y: -0.028, z: 0.052, bone: B.ear, ao: 0 });
-})));
 
 // ---------------------------------------------------------------- 各角色
 const MAKE = {
   player(k, C) {
-    const red = C || RED, dk = '#b92f17';
-    legs(k, { pants: red, shoe: CREAM, sole: INK, stripe: CREAM });
-    torso(k, { top: red, hem: dk });
-    arms(k, { sleeve: red, glove: INK, stripe: CREAM, cuff: dk });
-    // 拉链、口袋、抽绳
-    k.add(box(0.02, 0.4, 0.02, 0.005), CREAM, 'satin', { y: 0.79, z: 0.208, rx: -0.03, bone: wTorso, ao: 0 });
-    k.add(box(0.035, 0.05, 0.02, 0.006), GOLD, 'gold', { y: 0.93, z: 0.208, bone: wTorso });
-    k.both((q, s) => { q.add(capsule(0.009, 0.1, 2, 5), CREAM, 'matte', { x: 0.055 * s, y: 0.955, z: 0.186, bone: wTorso, ao: 0 }); q.add(box(0.1, 0.018, 0.015, 0.005), dk, 'matte', { x: 0.115 * s, y: 0.71, z: 0.196, rz: 0.45 * s, ry: 0.2 * s, bone: wTorso, ao: 0 }); });
-    hood(k, red);
-    // 狐狸面具：奶油底、红纹、尖吻
-    k.add(deform(sphere(0.29, 16, 11), (v) => { const t = clamp(-v.y / 0.29, 0, 1); v.x *= 1.04 - t * 0.3; if (v.z > 0) v.z += t * 0.03; }), CREAM, 'satin', { y: HY, z: 0.062, bone: B.head });
-    k.add(deform(sphere(1, 12, 9), (v) => { const t = clamp((v.z + 0.3) / 1.3, 0, 1), r = 0.16 - t * 0.095; v.x *= r * 1.05; v.y = v.y * r * 0.8 + t * 0.022; v.z *= 0.2; }), CREAM, 'satin', { y: HY - 0.1, z: 0.3, bone: B.head });
-    k.add(sphere(0.045, 8, 6), INK, 'glassy', { y: HY - 0.052, z: 0.487, sx: 1.15, sy: 0.85, bone: B.head });
-    
-    eyes(k, { az: 0.46, el: 0.09, r: 0.353, size: 0.05, tilt: 0.5, sx: 1.75, sy: 0.72 });
-    k.both((q, s) => {
-      stroke(q, 0.47 * s, 0.33, 0.342, 0.1, 0.02, (Math.PI / 2 + 0.5) * s);   // 上扬的眉纹
-      stroke(q, 0.95 * s, -0.2, 0.312, 0.1, 0.016, (Math.PI / 2 + 0.25) * s); stroke(q, 0.9 * s, -0.37, 0.308, 0.075, 0.014, (Math.PI / 2 + 0.4) * s); // 颊纹
-      foxEar(q, s, { col: RED, inner: CREAM });
-    });
-    onHead(k, 0, 0.5, 0.336, () => k.add(taper(0.02, 0.13, 0.03, 0.075, 0.03, 0.01), red, 'satin', { bone: B.head, ao: 0 }));
+    const red = C || RED, dk = '#a82612', deep = '#7c1a10';
+    const st = [[-0.42, -0.14, CREAM], [0.14, 0.42, CREAM]];
+    legs(k, { pants: red, hem: dk, stripes: st, flare: 0.3, shoeOpt: { col: CREAM, sole: '#fffaf0', toe: '#fffaf0', trim: red } });
+    arms(k, { sleeve: red, stripes: st, cuff: deep, glove: '#3a2a28', darts: '#5a433c', gloveCuff: null });
+    // 运动外套：奶油色肩片、拉链、斜插袋、罗纹下摆
+    const S = torsoSurf({ belly: 0.03 }), yY = S.vy(0.945);
+    skin(k, S, red, 'fabric', { na: 24, nv: 10, ...T, zones: [{ v: [yY, 1], c: CREAM }, { v: [yY - 0.022, yY], c: dk }, { a: [-0.028, 0.028], c: deep, s: 'matte' }] });
+    const Hm = new Loft([[0.555, 0.19, 0.152, 0, 0, 2.3], [0.56, 0.213, 0.176, 0, 0.004, 2.3], [0.598, 0.222, 0.184, 0, 0.006, 2.3], [0.61, 0.212, 0.176, 0, 0.006, 2.3]], null); skin(k, Hm, deep, 'knit', { na: 24, nv: 3, ...T });
+    k.add(pipe(S, path([0, 0.06], [0, 0.93]), 0.0065, { h: 0.001, seg: 14, rad: 5 }), GOLD, 'brass', T0); k.add(box(0.026, 0.05, 0.014, 0.006), GOLD, 'gold', { y: 0.925, z: 0.176, rx: -0.3, ...T0 });
+    k.both((q, s) => { q.add(pipe(S, [[0.42 * s, S.vy(0.77)], [0.72 * s, S.vy(0.665)]], 0.0085, { h: 0.001, seg: 5, rad: 5 }), dk, 'fabric', T0); q.add(stitch(S, [[0.36 * s, S.vy(0.765)], [0.66 * s, S.vy(0.655)]], 7), CREAM, 'matte', T0); });
+    k.add(decal(S, 0.52, S.vy(0.9), ellipse(0.032, 0.032, 16), { t: 0.005 }), GOLD, 'fabric', T0); k.add(decal(S, 0.52, S.vy(0.9), starPts(0.024, 0.011), { t: 0.004, h: 0.005, rings: [0.9] }), deep, 'fabric', T0); // 胸前徽章
+    // 帽兜：奶油色中缝从额头一直盖到后脑，俯视时一眼认出来
+    collar(k, dk, { r: 0.142, t: 0.056, y: 1.068, surf: 'fabric' });
+    const Hd = new Ball(0.338, 0.33, 0.342, { y: HY + 0.004, z: -0.036, side: true, e: 2.08, ev: 2.1 }), W = 0.036;
+    skin(k, Hd, red, 'fabric', { na: 26, nv: 14, ...hd, zones: [{ a: [-PI, -0.6], v: [0.5 - W, 0.5 + W], c: CREAM }, { a: [2.2, PI], v: [0.5 - W, 0.5 + W], c: CREAM }, { a: [-0.62, 0.86], v: [0.17, 0.83], c: null }] });
+    k.both((q, s) => q.add(stitch(Hd, path([-0.7, 0.5 + s * (W + 0.018)], [-1.6, 0.5 + s * (W + 0.018)], [-2.9, 0.5 + s * (W + 0.018)]), 26, { w: 0.005 }), '#ffb29a', 'matte', { ...hd, ao: 0 }));
+    // 面具：和帽兜之间留一道深缝，有厚度
+    const M = new Ball(0.292, 0.283, 0.262, { y: HY - 0.004, z: 0.068, e: 2.1, mod: (p) => { const t = clamp(-p.y / 0.283, 0, 1); p.x *= 1 + bump(p.y, -0.06, 0.09) * 0.07 - t * t * 0.3; if (p.z > 0) p.z += bump(p.y, -0.09, 0.08) * bump(p.x, 0, 0.09) * 0.05; } });
+    k.add(torus(0.277, 0.034, 5, 24), dk, 'fabric', { y: HY + 0.002, z: 0.074, sy: 1.02, rx: -0.03, ...hd, ao: 0.4 });
+    skin(k, M, '#fff0d2', 'vinyl', { na: 24, nv: 13, a0: -1.75, a1: 1.75, ...hd });
+    // 吻部、鼻头、猫嘴、胡须点
+    const Mz = new Ball(0.098, 0.066, 0.088, { y: HY - 0.098, z: 0.302, e: 2.1, mod: (p) => { if (p.z > 0) p.x *= 1 - p.z * 2.4; p.y += Math.max(0, p.z) * 0.12; } }); skin(k, Mz, '#fffaf0', 'vinyl', { na: 16, nv: 9, ...hd });
+    noseTip(k, { y: HY - 0.058, z: 0.383, w: 0.036, h: 0.025, d: 0.024 });
+    mouth(k, Mz, [[0, 0.32], [0, -0.1], [0.25, -0.42], [0.62, -0.3], [0.85, -0.02]], INK, 0.0055); mouth(k, Mz, [[0, -0.1], [-0.25, -0.42], [-0.62, -0.3], [-0.85, -0.02]], INK, 0.0055);
+    k.both((q, s) => { for (const [a, e] of [[0.62, 0.0], [0.86, 0.1], [0.8, -0.18]]) q.add(decal(Mz, a * s, Ball.el(e), ellipse(0.0055, 0.0055, 6), { t: 0.001, h: 0.001 }), '#8a4a34', 'matte', { ...hd, ao: 0 }); });
+    eyes(k, M, { a: 0.47, el: 0.06, rx: 0.064, ry: 0.066, p0: 0.05, p1: 0.5, tilt: 0.26, iris: '#f28a18', dome: 0.013 });
+    blush(k, M, 0.68, -0.3, 0.044, '#ffc3a4');
+    brush(k, M, 0.46, 0.52, 0.13, 0.044, 0.34, red); brush(k, M, 1.0, -0.1, 0.1, 0.03, 0.14, red); brush(k, M, 0.98, -0.26, 0.085, 0.027, 0.34, red);
+    k.add(decal(M, 0, Ball.el(0.62), [[-0.032, 0.06], [0, 0.078], [0.032, 0.06], [0.014, -0.03], [0, -0.062], [-0.014, -0.03]], { t: 0.006 }), red, 'vinyl', { ...hd, ao: 0 });
+    k.both((q, s) => pointyEar(q, s, { col: red, tip: '#3a2320', inner: '#ffd9bf' }));
     backpack(k, {});
   },
   runner(k, C) {
-    const y = C || GOLD, dk = '#d9921c';
-    legs(k, { pants: INK, shoe: RED, sole: CREAM, stripe: y, flare: 0.05, r: 0.08 });
-    torso(k, { top: y, w: 0.4, hem: dk });
-    arms(k, { sleeve: y, glove: CREAM, stripe: INK, cuff: dk, r: 0.068, bulk: 0.9 });
-    k.add(box(0.36, 0.07, 0.02, 0.008), INK, 'matte', { y: 0.86, z: 0.19, bone: wTorso, ao: 0 });
-    k.add(ring(0.2, 0.09, 0.1, 12, 0.03), dk, 'matte', { y: 1.07, bone: B.chest });
-    // 兔子面具
-    k.add(sphere(0.305, 14, 10), '#fffaf0', 'satin', { y: HY, sx: 0.98, bone: B.head });
-    k.both((q, s) => { q.add(sphere(0.1, 8, 6), '#fffaf0', 'satin', { x: 0.062 * s, y: HY - 0.1, z: 0.26, sy: 0.82, bone: B.head }); onHead(q, 0.8 * s, -0.2, 0.3, () => q.add(sphere(0.05, 8, 6), '#ffab9a', 'matte', { sz: 0.25, bone: B.head, ao: 0 })); });
-    k.add(sphere(0.034, 7, 5), '#ff7a6b', 'gloss', { y: HY - 0.045, z: 0.335, sy: 0.75, bone: B.head });
-    k.add(box(0.07, 0.075, 0.03, 0.008), '#ffffff', 'gloss', { y: HY - 0.2, z: 0.27, bone: B.head });
-    eyes(k, { az: 0.4, el: 0.08, r: 0.292, size: 0.05 });
-    k.both((q, s) => q.at({ x: 0.115 * s, y: HY + 0.26, rz: -0.16 * s, rx: -0.1 }, () => {
-      q.add(capsule(0.062, 0.27, 2, 7, 2), '#fffaf0', 'satin', { y: 0.17, sz: 0.5, bone: B.ear }); q.add(capsule(0.034, 0.21, 2, 6), '#ffab9a', 'matte', { y: 0.17, z: 0.02, sz: 0.5, bone: B.ear, ao: 0 });
-    }));
-    // 头带 + 斜挎包
-    k.add(ring(0.312, 0.28, 0.07, 14, 0.014), RED, 'matte', { y: HY + 0.14, sx: 0.93, sz: 0.93, bone: B.head });
-    k.add(soft(0.3, 0.24, 0.13, 0.05, 1), '#a8643a', 'matte', { x: 0.06, y: 0.72, z: -0.22, bone: B.bag }); k.add(box(0.31, 0.09, 0.14, 0.03), '#8a4e2c', 'matte', { x: 0.06, y: 0.82, z: -0.222, bone: B.bag }); k.add(box(0.05, 0.05, 0.02, 0.006), GOLD, 'gold', { x: 0.06, y: 0.785, z: -0.296, bone: B.bag });
-    k.add(tube([[0.17, 0.78, -0.17], [-0.02, 1.0, -0.17], [-0.17, 1.075, 0], [-0.06, 0.93, 0.2], [0.14, 0.7, 0.19], [0.2, 0.7, 0]], 0.018, 10, 4), '#8a4e2c', 'matte', { bone: wTorso });
+    const y = C || GOLD, dk = '#e08a14', fur = '#fff8ec', pink = '#ffb9ab';
+    const st = [[-0.2, 0.2, INK]];
+    legs(k, { pants: '#33262a', stripes: [[-0.2, 0.2, y]], flare: 0.02, r: 0.08, hem: '#1f1719', shoeOpt: { col: RED, sole: CREAM, toe: CREAM, trim: INK } });
+    arms(k, { sleeve: y, stripes: st, cuff: INK, glove: fur, gloveSurf: 'fur', r: 0.068, bulk: 0.9, handSize: 0.92 });
+    const S = torsoSurf({ w: 0.4, d: 0.3, belly: 0.02 }), c = S.vy(0.845);
+    skin(k, S, y, 'satin', { na: 26, nv: 13, ...T, zones: [{ v: [c - 0.055, c + 0.055], c: INK }, { v: [S.vy(0.965), 1], c: dk }, { a: [-0.026, 0.026], v: [0, c - 0.055], c: dk }] });
+    skin(k, new Loft([[0.557, 0.17, 0.14], [0.563, 0.194, 0.168, 0, 0.004, 2.3], [0.598, 0.2, 0.174, 0, 0.004, 2.3], [0.608, 0.19, 0.165, 0, 0.004, 2.3]], null), INK, 'knit', { na: 22, nv: 3, ...T });
+    // 胸前号码牌、背后大号 7
+    k.add(decal(S, 0, c, pad(0.15, 0.115, 0.018, 2), { t: 0.007 }), CREAM, 'fabric', T0); seven(k, S, 0, c, 0.075, RED, 0.008);
+    k.add(decal(S, PI - 0.001, S.vy(0.93), ellipse(0.088, 0.075, 20), { t: 0.006 }), CREAM, 'fabric', T0); seven(k, S, PI - 0.001, S.vy(0.93), 0.09, RED, 0.007);
+    collar(k, dk, { r: 0.125, t: 0.05, y: 1.058, surf: 'fabric' });
+    // 兔子头：圆脸、鼓腮、门牙、长耳朵（一只折下来）
+    const M = new Ball(0.302, 0.292, 0.29, { y: HY - 0.002, e: 2.1, mod: (p) => { p.x *= 1 + bump(p.y, -0.1, 0.1) * 0.07 - clamp(-p.y / 0.29, 0, 1) ** 2 * 0.16; } });
+    skin(k, M, fur, 'fur', { na: 24, nv: 14, ...hd });
+    k.both((q, s) => { skin(q, new Ball(0.07, 0.054, 0.06, { x: 0.05 * s, y: HY - 0.105, z: 0.262 }), '#fffdf8', 'fur', { na: 14, nv: 9, ...hd }); for (const [a, b] of [[0.075, -0.09], [0.09, -0.115], [0.066, -0.125]]) q.add(sphere(0.0055, 5, 4), '#c98a78', 'matte', { x: a * s, y: HY + b, z: 0.318 - (a - 0.066) * 0.4, ...hd, ao: 0 }); });
+    noseTip(k, { y: HY - 0.062, z: 0.318, w: 0.03, h: 0.022, d: 0.02, col: '#f2645a' });
+    k.both((q, s) => q.add(box(0.032, 0.058, 0.02, 0.007), '#ffffff', 'gloss', { x: 0.0172 * s, y: HY - 0.172, z: 0.283, rx: 0.12, ...hd, ao: 0 }));
+    eyes(k, M, { a: 0.43, el: 0.07, rx: 0.043, ry: 0.06, dome: 0.013 }); blush(k, M, 0.84, -0.24, 0.052, '#ffc4b4');
+    k.both((q, s) => { q.add(pipe(M, [[0.32 * s, Ball.el(0.37)], [0.46 * s, Ball.el(0.4)], [0.58 * s, Ball.el(0.35)]], 0.009, { h: 0.002, seg: 6, rad: 5 }), '#8a6a5a', 'matte', { ...hd, ao: 0 }); });
+    const ear = (q, s, pts, wmax) => { const C2 = tubeEar(pts, wmax); q.add(C2[0], fur, 'fur', { bone: B.ear }); q.add(C2[1], pink, 'fabric', { bone: B.ear, ao: 0 }); };
+    k.at({ y: HY + 0.2 }, (q) => { ear(q, 1, [[0.1, 0, -0.01], [0.13, 0.12, -0.03], [0.16, 0.25, -0.045], [0.18, 0.36, -0.04]], 0.066); ear(q, -1, [[-0.1, 0, -0.01], [-0.135, 0.12, -0.03], [-0.17, 0.225, -0.03], [-0.225, 0.262, 0.025], [-0.27, 0.215, 0.07]], 0.066); });
+    // 红头带：后脑打结，两条尾巴飘着
+    const HB = M.vy(HY + 0.125); skin(k, M, RED, 'fabric', { na: 26, nv: 2, v0: HB - 0.045, v1: HB + 0.045, h: 0.011, ...hd }); for (const s of [-1, 1]) k.add(hoop(M, HB + s * 0.045, 0.007, { h: 0.006, n: 24, rad: 5 }), '#c93418', 'fabric', { ...hd, ao: 0 });
+    k.add(sphere(0.036, 9, 7), RED, 'fabric', { y: HY + 0.13, z: -0.285, sx: 1.2, ...hd }); for (const [x, rz, l] of [[-0.05, 0.42, 0.2], [0.05, -0.3, 0.17]]) k.add(deform(box(0.052, l, 0.014, 0.005), (v) => { v.z -= (0.5 - v.y / l) ** 2 * 0.06; v.x *= 1.25 - v.y / l * 0.5; }), RED, 'fabric', { x, y: HY + 0.05, z: -0.3, rz: -rz, bone: B.ear });
+    // 斜挎皮包
+    const bg = { bone: B.bag }; k.at({ x: 0.05, y: 0.735, z: -0.225, ry: PI }, (q) => { q.add(soft(0.29, 0.21, 0.12, 0.045, 3), '#a8643a', 'leather', bg); q.add(deform(soft(0.3, 0.13, 0.13, 0.04, 3), (v) => { if (v.y < 0) v.x *= 1 - v.y * v.y * 12; }), '#8a4a28', 'leather', { y: 0.052, z: 0.008, ...bg }); q.add(box(0.05, 0.042, 0.02, 0.008), GOLD, 'gold', { y: -0.004, z: 0.078, ...bg, ao: 0 }); });
+    k.add(tube([[0.17, 0.78, -0.18], [-0.02, 1.0, -0.165], [-0.15, 1.075, -0.01], [-0.075, 0.965, 0.16], [0.08, 0.77, 0.19], [0.19, 0.68, 0.08], [0.2, 0.7, -0.08]], 0.016, 20, 5), '#7a4024', 'leather', T);
   },
   muscle(k, C) {
-    const top = C || TEAL, skin = '#d99a6c', b = 1.42;
-    legs(k, { pants: '#4a3a4a', shoe: '#7a4a2a', sole: INK, flare: 0.1, r: 0.115, bulk: b });
-    torso(k, { top, bulk: b, d: 0.34, belly: 0.05 });
-    k.add(soft(0.36, 0.16, 0.25, 0.07, 1), skin, 'matte', { y: 1.045, z: 0.015, bone: B.chest });
-    k.both((q, s) => { q.add(soft(0.17, 0.3, 0.3, 0.07, 1), skin, 'matte', { x: 0.285 * s, y: 0.9, bone: wTorso }); q.add(box(0.03, 0.4, 0.02, 0.006), CREAM, 'matte', { x: 0.3 * s, y: 0.72, z: 0.17, ry: 0.5 * s, bone: wTorso, ao: 0 }); });
-    k.add(extrude(starPts(0.105, 0.05), 0.03, 0.008), CREAM, 'satin', { y: 0.84, z: 0.255, bone: wTorso, ao: 0 });
-    k.add(soft(0.6, 0.1, 0.42, 0.04, 1), '#6b3a22', 'satin', { y: 0.585, z: 0.012, bone: wTorso }); k.add(box(0.14, 0.11, 0.03, 0.015), GOLD, 'gold', { y: 0.585, z: 0.235, bone: wTorso });
-    arms(k, { sleeve: skin, glove: '#7a4a2a', r: 0.112, bulk: b, cuff: RED });
-    k.both((q, s) => q.add(sphere(0.135, 9, 7), skin, 'matte', { x: 0.24 * b * s, y: 0.985, bone: s > 0 ? B.armL : B.armR }));
-    // 熊面具（小头大身）
-    const br = '#8a5636', q0 = { bone: B.head };
-    k.add(sphere(0.285, 14, 10), br, 'matte', { y: HY - 0.03, sx: 1.06, ...q0 });
-    k.add(sphere(0.13, 10, 7), '#f0d3a0', 'matte', { y: HY - 0.12, z: 0.215, sx: 1.2, sy: 0.85, ...q0 });
-    k.add(sphere(0.045, 8, 6), INK, 'glassy', { y: HY - 0.07, z: 0.335, sx: 1.35, sy: 0.85, ...q0 });
-    k.add(box(0.012, 0.06, 0.012, 0.004), INK, 'matte', { y: HY - 0.135, z: 0.342, ...q0 });
-    k.both((q, s) => { q.add(sphere(0.095, 10, 7), br, 'matte', { x: 0.2 * s, y: HY + 0.2, sz: 0.6, bone: B.ear }); q.add(sphere(0.055, 8, 6), '#f0d3a0', 'matte', { x: 0.2 * s, y: HY + 0.2, z: 0.04, sz: 0.5, bone: B.ear }); });
-    eyes(k, { az: 0.4, el: 0.05, r: 0.283, size: 0.042 });
-    k.both((q, s) => onHead(q, 0.4 * s, 0.3, 0.285, () => q.add(capsule(0.017, 0.075, 2, 5), '#5a3420', 'matte', { rz: Math.PI / 2 - 0.32 * s, sz: 0.6, ...q0 })));
-    k.add(ring(0.306, 0.27, 0.085, 14, 0.015), RED, 'matte', { y: HY + 0.105, ...q0 });
-    k.add(box(0.16, 0.05, 0.02, 0.01), RED, 'matte', { x: 0.05, y: HY + 0.05, z: -0.3, rz: -0.6, ...q0 }); k.add(box(0.16, 0.05, 0.02, 0.01), RED, 'matte', { x: 0.1, y: HY + 0.1, z: -0.3, rz: -0.15, ...q0 });
+    const top = C || TEAL, dkT = '#124a48', furC = '#8f5732', b = 1.42;
+    legs(k, { pants: '#55414f', seam: '#8a7082', flare: 0.08, r: 0.115, bulk: b, hem: '#3d2e3a', knee: null, belt: null, shoeOpt: { col: '#8a5230', sole: '#3a2a24', toe: '#6b3d22', trim: '#3a2a24' } });
+    // 毛茸茸的大胳膊：三角肌、二头肌、粗前臂
+    const r = 0.112, sh = [[0.6, r * 0.5], [0.61, r * 0.8], [0.66, r * 0.98], [0.7, r * 1.14], [0.745, r * 1.12], [0.79, r * 0.98], [0.85, r * 1.16], [0.92, r * 1.24], [0.985, r * 1.4, r * 1.44], [1.045, r * 1.22, r * 1.3], [1.09, r * 0.72, r * 0.8], [1.108, 0.0005, 0.0005]];
+    arms(k, { sleeve: furC, surf: 'fur', glove: '#7a4526', gloveSurf: 'leather', darts: '#5b3018', bulk: b, r, shape: sh, handSize: 1.3, na: 16 });
+    k.both((q, s) => { const L = new Loft([[0.606, 0.06], [0.606, 0.108], [0.618, 0.12], [0.664, 0.13], [0.676, 0.116]]); q.at({ x: 0.235 * b * s }, () => { skin(q, L, RED, 'knit', { na: 16, nv: 3, bone: s > 0 ? B.foreL : B.foreR }); q.add(hoop(L, 0.55, 0.0055, { h: 0.002, n: 14, rad: 4 }), CREAM, 'knit', { bone: s > 0 ? B.foreL : B.foreR, ao: 0 }); }); });
+    // 倒三角躯干：毛皮打底，背心挖袖窿
+    const S = torsoSurf({ bulk: b, w: 0.42, d: 0.34, top: 1.1, waist: 0.92, belly: 0.05, folds: 0.6 });
+    skin(k, S, furC, 'fur', { na: 22, nv: 8, ...T });
+    const vz = [{ a: [H - 0.5, H + 0.5], v: [S.vy(0.82), 1.2], c: null, both: true }, { a: [-0.62, 0.62], v: [S.vy(0.985), 2], c: null }, { a: [PI - 0.6, PI + 0.01], both: true, v: [S.vy(1.0), 2], c: null }, { v: [S.vy(1.05), 2], c: null }];
+    skin(k, S, top, 'cloth', { na: 24, nv: 11, h: 0.009, ...T, zones: [{ a: [H - 0.62, H + 0.62], v: [S.vy(0.8), 1.2], c: CREAM, both: true }, { a: [-0.74, 0.74], v: [S.vy(0.968), 2], c: CREAM }, { a: [PI - 0.72, PI + 0.01], both: true, v: [S.vy(0.985), 2], c: CREAM }, ...vz] });
+    const star = (a, y, R) => { const v = S.vy(y); k.add(decal(S, a, v, starPts(R, R * 0.48), { t: 0.008, h: 0.009, rings: [0.9] }), CREAM, 'fabric', T0); }; star(0, 0.835, 0.105); star(PI - 0.001, 0.86, 0.13);
+    // 举重腰带
+    const W = S.vy(0.625); skin(k, S, '#7a4024', 'leather', { na: 28, nv: 3, v0: W - 0.075, v1: W + 0.075, h: 0.02, ...T }); for (const s of [-1, 1]) k.add(hoop(S, W + s * 0.07, 0.009, { h: 0.018, n: 26, rad: 5 }), '#5b2e18', 'leather', T0);
+    k.add(decal(S, 0, W, pad(0.15, 0.105, 0.02, 3), { t: 0.016, h: 0.02, dome: 0.006 }), GOLD, 'gold', T0); k.add(decal(S, 0, W, starPts(0.036, 0.017), { t: 0.008, h: 0.04, rings: [0.9] }), '#e08a14', 'gold', T0);
+    // 金链子 + 狗牌
+    k.add(tube([[0.13, 1.045, -0.06], [0.15, 1.02, 0.08], [0.09, 0.965, 0.17], [0, 0.938, 0.19], [-0.09, 0.965, 0.17], [-0.15, 1.02, 0.08], [-0.13, 1.045, -0.06]], 0.0095, 24, 5), GOLD, 'gold', T0); k.add(box(0.045, 0.062, 0.012, 0.006), GOLD, 'gold', { y: 0.905, z: 0.196, rx: -0.1, ...T0 });
+    // 熊头：小头大身，鼓腮，咬着牙签
+    const M = new Ball(0.298, 0.272, 0.27, { y: HY - 0.028, e: 2.1, mod: (p) => { p.x *= 1 + bump(p.y, -0.09, 0.1) * 0.08; } }); skin(k, M, furC, 'fur', { na: 24, nv: 14, ...hd }); k.add(capsule(0.17, 0.1, 3, 16), furC, 'fur', { y: 1.02, z: 0.01, k: 0.86, bone: B.chest });
+    const Mz = new Ball(0.136, 0.102, 0.112, { y: HY - 0.12, z: 0.222, e: 2.2 }); skin(k, Mz, '#f3d6a4', 'fur', { na: 20, nv: 12, ...hd }); noseTip(k, { y: HY - 0.068, z: 0.325, w: 0.052, h: 0.034, d: 0.028 });
+    mouth(k, Mz, [[0, 0.1], [0, -0.32], [0.22, -0.5], [0.52, -0.42]]); mouth(k, Mz, [[0, -0.32], [-0.22, -0.5], [-0.52, -0.42]]); k.add(capsule(0.006, 0.1, 1, 5), '#f7dc9c', 'satin', { x: -0.095, y: HY - 0.165, z: 0.34, rz: 1.1, rx: 0.5, ...hd, ao: 0 });
+    k.both((q, s) => q.at({ x: 0.212 * s, y: HY + 0.185, rz: -0.5 * s }, () => { const E = new Ball(0.09, 0.088, 0.05, { e: 2 }); skin(q, E, furC, 'fur', { na: 16, nv: 10, bone: B.ear }); q.add(decal(E, 0, 0.5, ellipse(0.056, 0.055, 14), { t: 0.003 }), '#f3d6a4', 'velvet', { bone: B.ear, ao: 0 }); }));
+    eyes(k, M, { a: 0.43, el: 0.07, rx: 0.036, ry: 0.044, dome: 0.012 }); brush(k, M, 0.43, 0.29, 0.115, 0.04, 0.16, '#4f2c18', { surf: 'fur', t: 0.012 }); blush(k, M, 0.88, -0.14, 0.045, '#b0693c');
+    const HB = M.vy(HY + 0.085); skin(k, M, RED, 'knit', { na: 28, nv: 3, v0: HB - 0.055, v1: HB + 0.055, h: 0.013, ...hd }); k.add(hoop(M, HB, 0.0085, { h: 0.012, n: 26, rad: 4 }), CREAM, 'knit', { ...hd, ao: 0 }); for (const s of [-1, 1]) k.add(hoop(M, HB + s * 0.054, 0.009, { h: 0.006, n: 26, rad: 5 }), '#c93418', 'knit', { ...hd, ao: 0 });
   },
   smith(k, C) {
-    const plum = C || '#6d3a5c', dk = '#4a2440', b = 0.94, h = { bone: B.head };
-    legs(k, { pants: '#4b4347', shoe: INK, sole: '#7a4a2a', flare: 0.05, r: 0.08 });
-    torso(k, { top: plum, w: 0.42, bulk: b });
-    k.add(taper(0.13, 0.3, 0.03, 0.2, 0.03, 0.01), CREAM, 'matte', { y: 0.92, z: 0.178, rx: -0.12, bone: wTorso, ao: 0 });
-    k.both((q, s) => q.add(taper(0.055, 0.16, 0.03, 0.1, 0.03, 0.01), dk, 'matte', { x: 0.095 * s, y: 0.945, z: 0.183, rz: -0.35 * s, rx: -0.12, bone: wTorso }));
-    k.both((q, s) => { q.add(taper(0.1, 0.075, 0.05, 0.03, 0.03, 0.012), RED, 'satin', { x: 0.052 * s, y: 1.045, z: 0.19, rz: Math.PI / 2 * s, bone: B.chest }); q.add(sphere(0.018, 6, 5), GOLD, 'gold', { x: 0, y: s > 0 ? 0.8 : 0.72, z: 0.206, bone: wTorso }); q.add(taper(0.15, 0.3, 0.035, 0.19, 0.04, 0.012), plum, 'matte', { x: 0.095 * s, y: 0.47, z: -0.145, rx: 0.14, bone: B.hips }); });
-    k.add(sphere(0.03, 7, 5), '#c7341a', 'satin', { y: 1.045, z: 0.2, bone: B.chest });
-    arms(k, { sleeve: plum, glove: CREAM, r: 0.07, bulk: b, cuff: CREAM });
-    // 听诊器
-    k.add(tube([[0.13, 1.06, -0.03], [0.15, 1.0, 0.16], [0.07, 0.83, 0.225], [0.02, 0.76, 0.225], [-0.07, 0.83, 0.225], [-0.15, 1.0, 0.16], [-0.13, 1.06, -0.03]], 0.012, 14, 4), '#3b4a4c', 'gloss', { bone: wTorso }); k.add(cyl(0.045, 0.045, 0.028, 12, 0.008), '#dfe6e8', 'chrome', { x: 0.02, y: 0.72, z: 0.23, rx: Math.PI / 2, bone: wTorso });
-    // 浣熊面具
-    const g = '#a9a39c';
-    k.add(sphere(0.295, 14, 10), g, 'matte', { y: HY, sx: 1.03, ...h });
-    k.both((q, s) => { onHead(q, 0.42 * s, 0.03, 0.262, () => q.add(sphere(0.105, 10, 7), '#3b3135', 'matte', { sx: 1.25, sy: 0.85, sz: 0.5, rz: -0.35 * s, ...h, ao: 0 })); onHead(q, 0.5 * s, 0.36, 0.272, () => q.add(capsule(0.024, 0.1, 2, 6), CREAM, 'matte', { rz: Math.PI / 2 - 0.35 * s, sz: 0.8, ...h, ao: 0 })); q.add(taper(0.12, 0.12, 0.07, 0.05, 0.035, 0.025), g, 'matte', { x: 0.215 * s, y: HY + 0.2, rz: -0.55 * s, bone: B.ear }); });
-    k.add(taper(0.15, 0.12, 0.16, 0.11, 0.15, 0.04), CREAM, 'matte', { y: HY - 0.11, z: 0.285, ...h }); k.add(sphere(0.036, 8, 6), INK, 'glassy', { y: HY - 0.06, z: 0.368, sx: 1.2, sy: 0.85, ...h });
-    eyes(k, { az: 0.4, el: 0.04, r: 0.312, size: 0.04, white: '#fffaf0' });
-    onHead(k, -0.4, 0.04, 0.345, () => { k.add(torus(0.072, 0.011, 4, 14), GOLD, 'gold', h); }); k.add(tube([[-0.21, HY - 0.02, 0.29], [-0.26, HY - 0.16, 0.2], [-0.2, 1.04, 0.13]], 0.006, 8, 4), GOLD, 'gold', h);
-    // 礼帽
-    k.at({ y: HY + 0.235, rz: -0.13, rx: -0.07, x: 0.02 }, () => { k.add(cyl(0.3, 0.3, 0.035, 16, 0.014), '#33272d', 'satin', h); k.add(cyl(0.185, 0.215, 0.3, 14, 0.025), '#33272d', 'satin', { y: 0.155, ...h }); k.add(cyl(0.195, 0.199, 0.065, 14, 0.008), RED, 'satin', { y: 0.055, ...h }); });
-  },
-  guard(k, C, rng) {
-    const navy = C || '#2f4f86', dk = '#22365e', skin = rng.pick(['#eebd94', '#d9996a', '#a66a45']), b = 1.1, h = { bone: B.head }, hair = rng.pick(['#4a2c1e', '#7a4a2a', '#6b6460']);
-    legs(k, { pants: dk, shoe: '#231a1c', sole: '#4a3f42', flare: 0.04, stripe: GOLD, r: 0.09, bulk: b });
-    torso(k, { top: navy, bulk: b, belly: 0.075, d: 0.32 });
-    k.add(soft(0.47 * b, 0.075, 0.405, 0.035, 1), '#231a1c', 'satin', { y: 0.59, z: 0.03, bone: wTorso }); k.add(box(0.1, 0.085, 0.03, 0.012), GOLD, 'gold', { y: 0.59, z: 0.238, bone: wTorso });
-    k.both((q, s) => { q.add(box(0.075, 0.09, 0.06, 0.015), '#3a2a28', 'satin', { x: 0.19 * s, y: 0.565, z: 0.16, ry: 0.5 * s, bone: wTorso }); q.add(box(0.12, 0.09, 0.02, 0.01), '#263f70', 'matte', { x: 0.12 * s, y: 0.87, z: 0.193, rx: -0.1, ry: 0.13 * s, bone: wTorso }); q.add(soft(0.13, 0.035, 0.13, 0.015, 1), GOLD, 'satin', { x: 0.2 * b * s, y: 1.055, rz: -0.35 * s, bone: B.chest }); });
-    k.add(taper(0.075, 0.27, 0.025, 0.05, 0.02, 0.01), '#1d1a20', 'satin', { y: 0.88, z: 0.222, rx: -0.05, bone: wTorso, ao: 0 }); k.add(extrude(starPts(0.05, 0.026), 0.02, 0.006), GOLD, 'gold', { x: 0.13, y: 0.955, z: 0.188, bone: wTorso });
-    k.add(ring(0.17, 0.08, 0.07, 12, 0.02), navy, 'matte', { y: 1.07, bone: B.chest, k: 0.85 });
-    arms(k, { sleeve: navy, glove: skin, bulk: b, cuff: GOLD, r: 0.08 });
-    head(k, skin, { ears: true, nose: true });
-    k.add(deform(sphere(0.304, 14, 8), (v) => { if (v.y < 0.02) v.y = 0.02 + (v.y - 0.02) * 0.5; if (v.z > 0.12) v.z = 0.12; }), hair, 'matte', { y: HY + 0.0, z: -0.02, sx: 1.02, ...h });
-    eyes(k, { az: 0.33, el: 0.03, r: 0.292, size: 0.04 });
-    k.both((q, s) => { onHead(q, 0.35 * s, 0.24, 0.297, () => q.add(capsule(0.017, 0.07, 2, 5), hair, 'matte', { rz: Math.PI / 2 + 0.28 * s, ...h })); q.add(capsule(0.034, 0.085, 3, 7), hair, 'matte', { x: 0.058 * s, y: HY - 0.13, z: 0.292, rz: (Math.PI / 2 - 0.38) * s, ry: 0.35 * s, sz: 0.8, ...h }); });
-    // 大檐帽
-    k.at({ y: HY + 0.175, rx: -0.14, s: 0.93 }, () => {
-      k.add(cyl(0.305, 0.305, 0.095, 16, 0.02), dk, 'matte', { y: 0, ...h }); k.add(cyl(0.311, 0.311, 0.03, 16, 0.008), GOLD, 'satin', { y: -0.02, ...h });
-      k.add(deform(lathe([[0, 0], [0.3, 0], [0.365, 0.08], [0.33, 0.125], [0, 0.145]], 16, 0.03), (v) => { v.y += Math.max(0, v.z) * 0.16; }), navy, 'matte', { y: 0.035, ...h });
-      k.add(deform(lathe([[0.2, -0.012], [0.44, -0.012], [0.44, 0.012], [0.2, 0.012]], 10, 0.008, { closed: true, arc: Math.PI }), (v) => { v.y -= Math.max(0, v.z - 0.18) ** 1.2 * 0.45; }), '#1a1518', 'gloss', { y: -0.05, z: -0.02, ry: -Math.PI / 2, ...h });
-      k.add(extrude(starPts(0.075, 0.042, 6), 0.03, 0.01), GOLD, 'gold', { y: 0.085, z: 0.35, rx: -0.2, ...h });
-    });
-    // 手电筒
-    const f = { bone: B.handR }, X = -0.235 * b; k.add(cyl(0.028, 0.03, 0.2, 10, 0.006), '#2a2c30', 'metal', { x: X, y: 0.5, z: 0.07, rx: Math.PI / 2, ...f }); k.add(cyl(0.032, 0.055, 0.07, 12, 0.008), '#2a2c30', 'metal', { x: X, y: 0.5, z: 0.19, rx: Math.PI / 2, ...f }); k.add(cyl(0.045, 0.045, 0.012, 12, 0.003), '#fff2c0', 'glow', { x: X, y: 0.5, z: 0.228, rx: Math.PI / 2, ...f });
-  },
-  swat(k, C) {
-    const c0 = C || '#5f7280', dk = '#3d4a57', b = 1.24, h = { bone: B.head }, w = wTorso;
-    legs(k, { pants: c0, shoe: '#2b2f36', sole: '#3a3a3e', flare: 0.02, r: 0.1, bulk: b });
-    k.both((q, s) => q.add(soft(0.13, 0.13, 0.06, 0.03, 1), dk, 'satin', { x: 0.13 * s, y: 0.32, z: 0.1, bone: s > 0 ? B.shinL : B.shinR }));
-    torso(k, { top: c0, bulk: b, d: 0.33, belly: 0.03 });
-    k.add(soft(0.48 * b * 0.9, 0.36, 0.42, 0.07, 2), dk, 'satin', { y: 0.86, bone: w });
-    for (let i = -1; i < 2; i++) k.add(box(0.12, 0.13, 0.06, 0.02), '#52616e', 'matte', { x: i * 0.145, y: 0.76, z: 0.225, bone: w });
-    k.add(box(0.26, 0.075, 0.02, 0.008), '#e9e2d2', 'satin', { y: 0.93, z: 0.212, bone: w, ao: 0 }); k.add(box(0.3, 0.1, 0.02, 0.008), '#e9e2d2', 'satin', { y: 0.92, z: -0.212, bone: w, ao: 0 });
-    for (const z of [0.223, -0.223]) for (let i = -2; i < 3; i++) k.add(box(0.03, 0.04, 0.008, 0.002), dk, 'matte', { x: i * 0.045, y: z > 0 ? 0.93 : 0.92, z, bone: w, ao: 0 });
-    k.add(soft(0.56, 0.07, 0.42, 0.03, 1), '#2b2f36', 'satin', { y: 0.6, bone: w });
-    arms(k, { sleeve: c0, glove: '#2b2f36', bulk: b, r: 0.09 });
-    k.both((q, s) => q.add(soft(0.17, 0.13, 0.19, 0.055, 1), dk, 'satin', { x: 0.26 * b * s, y: 1.0, bone: s > 0 ? B.armL : B.armR }));
-    k.add(sphere(0.27, 14, 10), '#2a2226', 'matte', { y: HY - 0.02, ...h });
-    k.add(deform(sphere(0.325, 18, 12), (v) => { if (v.y < -0.02) v.y = -0.02 + (v.y + 0.02) * (v.z > 0.05 ? 0.1 : 0.45); }), c0, 'satin', { y: HY + 0.05, ...h });
-    k.add(deform(lathe([[0.31, -0.1], [0.345, -0.1], [0.345, 0.07], [0.31, 0.07]], 12, 0.012, { closed: true, arc: 2.5 }), () => {}, false), '#3fb0a4', 'glassy', { y: HY + 0.0, ry: -1.25, ...h });
-    k.add(box(0.2, 0.05, 0.05, 0.015), dk, 'satin', { y: HY + 0.13, z: 0.32, ...h }); k.add(taper(0.16, 0.09, 0.1, 0.13, 0.08, 0.03), dk, 'satin', { y: HY - 0.2, z: 0.2, ...h });
-    k.both((q, s) => q.add(cyl(0.07, 0.07, 0.05, 10, 0.015), dk, 'satin', { x: 0.315 * s, y: HY - 0.02, rz: Math.PI / 2, ...h }));
-    // 盾牌（挂在胸骨上，跟随左臂方向）
-    const S = { bone: B.chest }; k.at({ x: 0.13, y: 0.8, z: 0.47, ry: 0.12 }, () => {
-      const bend = (g) => deform(g, (v) => { v.z -= v.x * v.x * 0.5; }, false);
-      k.add(bend(extrude(rrect(0.62, 0.98, 0.09, 3), 0.045, 0.014)), '#44525f', 'satin', S);
-      k.add(bend(extrude(rrect(0.4, 0.17, 0.04, 2), 0.05, 0.008)), '#8fe0d4', 'glassy', { y: 0.27, z: 0.006, ...S });
-      k.add(bend(extrude(rrect(0.5, 0.2, 0.03, 2), 0.05, 0.006)), '#fff3d8', 'satin', { y: -0.04, z: 0.005, ...S, ao: 0 });
-      k.add(extrude(starPts(0.085, 0.04), 0.03, 0.006), '#ef4a2a', 'satin', { y: -0.04, z: 0.03, ...S, ao: 0 });
-      k.both((q, s) => q.add(box(0.12, 0.05, 0.02, 0.008), '#2f4f86', 'satin', { x: 0.17 * s, y: -0.04, z: 0.017, ry: 0.15 * s, ...S, ao: 0 }));
+    const plum = C || '#74395f', dk = '#43203a', b = 0.94, g = '#9d9790', g2 = '#c9c3b8', mask = '#362b30';
+    legs(k, { pants: '#40383f', seam: null, stripes: [[-0.09, 0.09, dk]], flare: 0.03, r: 0.08, hem: '#2c262b', shoeOpt: { col: '#241a1c', sole: '#7a4a2a', trim: '#5b4a48', dress: true } });
+    arms(k, { sleeve: plum, surf: 'velvet', glove: '#fffaf0', gloveSurf: 'fabric', darts: '#cfc3b2', gloveCuff: '#fffaf0', r: 0.07, bulk: b, cuff: null });
+    k.both((q, s) => { for (let i = 0; i < 2; i++) q.add(sphere(0.009, 6, 5), GOLD, 'gold', { x: 0.235 * b * s + s * 0.072, y: 0.65 + i * 0.03, z: 0.02, bone: s > 0 ? B.foreL : B.foreR, ao: 0 }); });
+    // 燕尾服：酒红丝绒、缎面翻领、奶油马甲、怀表链
+    const S = torsoSurf({ w: 0.42, bulk: b, belly: 0.02 });
+    skin(k, S, plum, 'velvet', { na: 24, nv: 10, ...T,  });
+    k.add(decal(S, 0, S.vy(0.79), [[0, 0.13], [0.05, 0.2], [0.075, 0.23], [0.082, 0.1], [0.05, -0.02], [0.085, -0.17], [0.09, -0.195], [0, -0.175], [-0.09, -0.195], [-0.085, -0.17], [-0.05, -0.02], [-0.082, 0.1], [-0.075, 0.23], [-0.05, 0.2]].map(([x, y]) => [x * 1.05, y]), { t: 0.004, rings: [0.35, 0.7, 0.97] }), '#e8b04a', 'satin', T0);
+    k.add(decal(S, 0, S.vy(0.955), [[0, -0.125], [0.04, -0.03], [0.074, 0.07], [0.03, 0.08], [-0.03, 0.08], [-0.074, 0.07], [-0.04, -0.03]], { t: 0.004, h: 0.003, rings: [0.5, 0.97] }), CREAM, 'fabric', T0);
+    k.both((q, s) => { q.add(decal(S, 0.52 * s, S.vy(0.92), [[-0.045 * s, 0.1], [0.03 * s, 0.092], [0.058 * s, 0.03], [0.026 * s, 0.012], [0.04 * s, -0.012], [0.0, -0.11], [-0.03 * s, -0.17], [-0.036 * s, -0.05]], { t: 0.013, rings: [0.92] }), dk, 'gloss', T0); // 翻领
+      q.add(deform(soft(0.15, 0.32, 0.03, 0.013, 2), (v) => { v.x += Math.max(0, -v.y) * 0.22 * s; v.x *= 1 + v.y * 0.6; }), plum, 'velvet', { x: 0.1 * s, y: 0.47, z: -0.155, rx: 0.16, bone: B.hips }); });
+    for (let i = 0; i < 3; i++) k.add(decal(S, 0, S.vy(0.66 + i * 0.075), ellipse(0.0125, 0.0125, 10), { t: 0.007 }), GOLD, 'gold', T0);
+    k.add(tube([[0.0, 0.735, 0.196], [0.05, 0.705, 0.2], [0.1, 0.715, 0.182]], 0.005, 8, 5), GOLD, 'gold', T0); k.add(decal(S, 0.55, S.vy(0.86), [[-0.03, -0.012], [0.03, -0.012], [0.026, 0.012], [0.016, 0.034], [0, 0.016], [-0.014, 0.04], [-0.026, 0.012]], { t: 0.01, h: 0.012 }), RED, 'fabric', T0); // 表链、口袋巾
+    // 领结
+    k.both((q, s) => q.add(deform(soft(0.082, 0.07, 0.036, 0.015, 2), (v) => { v.y *= 0.55 + Math.max(0, v.x * s + 0.041) * 8; }), RED, 'satin', { x: 0.048 * s, y: 1.05, z: 0.176, ry: 0.25 * s, bone: B.chest })); k.add(sphere(0.022, 9, 7), '#c7341a', 'satin', { y: 1.05, z: 0.188, bone: B.chest }); collar(k, CREAM, { r: 0.105, t: 0.032, y: 1.062, surf: 'fabric' });
+    // 听诊器：开锁的家伙
+    k.add(tube([[0.12, 1.07, -0.03], [0.145, 1.0, 0.13], [0.09, 0.86, 0.205], [0.03, 0.79, 0.215], [-0.05, 0.82, 0.21], [-0.13, 0.98, 0.15], [-0.12, 1.07, -0.03]], 0.0105, 26, 6), '#2f3c40', 'rubber', T0); k.add(cyl(0.012, 0.012, 0.05, 8, 0.003), '#dfe6e8', 'chrome', { x: 0.025, y: 0.775, z: 0.216, ...T0 });
+    k.at({ x: 0.025, y: 0.735, z: 0.216, rx: H - 0.08 }, () => { k.add(cyl(0.044, 0.044, 0.022, 20, 0.006), '#dfe6e8', 'chrome', T0); k.add(cyl(0.032, 0.032, 0.006, 18, 0.002), '#3b4a4c', 'gloss', { y: 0.012, ...T0 }); });
+    // 浣熊脸：眼罩斑、白眉、尖吻
+    const M = new Ball(0.302, 0.285, 0.278, { y: HY, e: 2.1, mod: (p) => { const t = clamp(-p.y / 0.285, 0, 1); p.x *= 1 + bump(p.y, -0.07, 0.11) * 0.09 - t * t * 0.14; } });
+    skin(k, M, g, 'fur', { na: 24, nv: 14, ...hd, zones: [{ a: [-1.5, 1.5], v: [0, Ball.el(-0.34)], c: g2 }] });
+    k.both((q, s) => { q.add(decal(M, 0.52 * s, Ball.el(0.03), s > 0 ? almond(0.135, 0.092, 0.12, 0.72, 20) : almond(0.135, 0.092, 0.72, 0.12, 20), { t: 0.006, rot: -0.28 * s }), mask, 'fur', { ...hd, ao: 0 }); q.add(decal(M, 0.52 * s, Ball.el(0.4), almond(0.095, 0.032, 0.5, 0.8, 14), { t: 0.012, rot: -0.22 * s, dome: 0.004 }), '#fff6e4', 'fur', { ...hd, ao: 0 }); });
+    const Mz = new Ball(0.094, 0.068, 0.108, { y: HY - 0.105, z: 0.268, e: 2.1, mod: (p) => { if (p.z > 0) p.x *= 1 - p.z * 3; } }); skin(k, Mz, '#fff6e4', 'fur', { na: 18, nv: 11, ...hd }); noseTip(k, { y: HY - 0.082, z: 0.368, w: 0.033, h: 0.026, d: 0.024 }); mouth(k, Mz, [[0, -0.1], [0.3, -0.5], [0.8, -0.3]]); mouth(k, Mz, [[0, -0.1], [-0.3, -0.5], [-0.8, -0.3]]);
+    k.both((q, s) => q.at({ x: 0.222 * s, y: HY + 0.16, rz: -0.75 * s }, () => { const E = new Ball(0.078, 0.078, 0.042); skin(q, E, g, 'fur', { na: 14, nv: 9, bone: B.ear }); q.add(decal(E, 0, 0.55, ellipse(0.046, 0.044, 12), { t: 0.003 }), mask, 'velvet', { bone: B.ear, ao: 0 }); }));
+    eyes(k, M, { a: 0.42, el: 0.03, rx: 0.05, ry: 0.054, white: '#fffaf0', iris: '#5a8f6a', look: 0.08, dome: 0.014 });
+    // 单片眼镜
+    k.at({ x: -0.113, y: HY + 0.008, z: 0.288, ry: -0.4 }, () => { k.add(torus(0.07, 0.0105, 7, 26), GOLD, 'gold', { ...hd, ao: 0 }); }); k.add(tube([[-0.18, HY - 0.01, 0.262], [-0.225, HY - 0.1, 0.21], [-0.19, 1.13, 0.17], [-0.14, 1.0, 0.17]], 0.0045, 16, 5), GOLD, 'gold', { ...hd, ao: 0 });
+    // 礼帽：帽檐翻边、缎带、插一张黑桃牌
+    k.at({ y: HY + 0.215, rz: -0.13, rx: -0.09, x: 0.02 }, () => {
+      const br = new Loft([[-0.012, 0.18, 0.18], [-0.012, 0.29, 0.285], [0.004, 0.318, 0.305], [0.03, 0.322, 0.306], [0.04, 0.312, 0.297], [0.02, 0.28, 0.27], [0.012, 0.2, 0.2]]), hat = '#33262d'; skin(k, br, hat, 'velvet', { na: 26, nv: 8, ...hd }); k.add(torus(0.316, 0.0075, 5, 30), dk, 'gloss', { y: 0.036, rx: H, sy: 0.96, ...hd, ao: 0 });
+      const top = new Loft([[0, 0.196], [0.02, 0.19], [0.12, 0.186], [0.26, 0.208], [0.302, 0.216], [0.316, 0.205], [0.318, 0.12], [0.316, 0.0005]]); skin(k, top, hat, 'velvet', { na: 24, nv: 9, ...hd, zones: [{ v: [top.vy(0.018), top.vy(0.092)], c: RED, s: 'satin' }] }); k.add(soft(0.05, 0.085, 0.03, 0.012, 2), '#c7341a', 'satin', { x: 0.17, y: 0.055, z: 0.09, ry: 1.05, ...hd });
+      k.at({ x: -0.12, y: 0.115, z: 0.158, ry: -0.65, rz: 0.22 }, () => { k.add(box(0.075, 0.11, 0.005, 0.002), '#fffaf0', 'satin', { ...hd, ao: 0 }); k.add(extrude([[0, 0.026], [0.019, 0], [0.012, -0.013], [0.004, -0.01], [0.008, -0.024], [-0.008, -0.024], [-0.004, -0.01], [-0.012, -0.013], [-0.019, 0]], 0.004, 0.001), INK, 'satin', { y: 0.012, z: 0.003, ...hd, ao: 0 }); });
     });
   },
-  civ(k, C, rng) {
-    const shirt = C || rng.pick(['#e0723c', '#3f8f8a', '#e8b23c', '#b8455a', '#6f9a4c', '#f0dcb0', '#7d5a8a']), pants = rng.pick(['#7a4a34', '#4a5a6a', '#8a7a4c', '#5a3a4a', '#c9a26a']), skin = rng.pick(['#f0c09a', '#d99a6c', '#a86c46', '#7a4a32']), hair = rng.pick(['#2f1f1a', '#6b3a22', '#a8632c', '#d9a84a', '#8a8580']), h = { bone: B.head };
-    legs(k, { pants, shoe: rng.pick(['#7a4a2a', '#e8dcc0', '#8a2f2a']), sole: INK, flare: 0.5 });
-    torso(k, { top: shirt, hem: rng.chance(0.5) ? pants : null });
-    if (rng.chance(0.5)) for (let i = 0; i < 2; i++) k.add(soft(0.452, 0.045, 0.36, 0.02, 1), CREAM, 'matte', { y: 0.74 + i * 0.11, z: 0.012, bone: wTorso, ao: 0 }); else k.both((q, s) => q.add(taper(0.05, 0.12, 0.025, 0.1, 0.03, 0.01), CREAM, 'matte', { x: 0.07 * s, y: 0.99, z: 0.16, rz: -0.5 * s, rx: -0.3, bone: wTorso, ao: 0 }));
-    arms(k, { sleeve: rng.chance(0.5) ? skin : shirt, glove: skin, short: shirt });
-    head(k, skin, { ears: true, nose: true });
-    eyes(k, { az: 0.34, el: 0.03, r: 0.29, size: 0.04 });
-    const st = rng.int(0, 4);
-    if (st === 0) { k.add(sphere(0.4, 14, 11), hair, 'cloth', { y: HY + 0.13, z: -0.07, sy: 0.92, ...h }); } // 爆炸头
-    else if (st === 4) { k.add(deform(sphere(0.315, 16, 9), (v) => { if (v.y < 0.06) v.y = 0.06; }), RED, 'matte', { y: HY + 0.02, ...h }); k.add(soft(0.3, 0.04, 0.22, 0.02, 1), RED, 'matte', { y: HY + 0.1, z: 0.33, rx: 0.1, ...h }); k.add(deform(sphere(0.305, 12, 8), (v) => { if (v.z > 0.02) v.z = 0.02; }), hair, 'matte', { y: HY - 0.03, z: -0.02, ...h }); } else {
-      k.add(deform(sphere(0.325, 16, 11), (v) => { if (v.z > 0 && v.y < 0.13) { v.z *= 0.2; } if (st === 2 && v.z <= 0.05 && v.y < 0) { v.y *= 1.35; v.x *= 1.1; } }), hair, 'matte', { y: HY + 0.02, z: -0.025, ...h });
-      if (st === 1) k.add(sphere(0.13, 10, 8), hair, 'matte', { y: HY + 0.36, z: -0.06, ...h });
-      if (st === 3) { k.add(deform(torus(0.29, 0.05, 6, 14, Math.PI), (v) => { v.z += 0.02; }), hair, 'matte', { y: HY + 0.05, z: 0.09, rx: -0.6, ...h }); }
-    }
-    if (rng.chance(0.35)) { k.both((q, s) => onHead(q, 0.36 * s, 0.03, 0.315, () => { q.add(cyl(0.085, 0.085, 0.02, 14, 0.006), rng() > 0.5 ? '#c7672a' : '#7a3a4a', 'glassy', { rx: Math.PI / 2, ...h }); })); k.add(box(0.08, 0.015, 0.015, 0.004), GOLD, 'gold', { y: HY + 0.02, z: 0.32, ...h }); }
-    if (rng.chance(0.3)) k.both((q, s) => q.add(capsule(0.028, 0.07, 3, 6), hair, 'matte', { x: 0.05 * s, y: HY - 0.13, z: 0.285, rz: (Math.PI / 2 - 0.3) * s, ry: 0.3 * s, ...h }));
-  },
+  ...COPS, ...CREW,
 };
-function head(k, skin, { ears, nose }) {
-  const h = { bone: B.head };
-  k.add(deform(sphere(0.29, 14, 10), (v) => { if (v.y < 0) v.x *= 1 - v.y * v.y * 1.2; }), skin, 'satin', { y: HY, ...h });
-  k.add(cyl(0.1, 0.09, 0.1, 10, 0.02), skin, 'satin', { y: 1.09, k: 0.85, bone: B.chest });
-  if (ears) k.both((q, s) => q.add(sphere(0.06, 8, 6), skin, 'satin', { x: 0.29 * s, y: HY - 0.03, sx: 0.55, k: 0.93, ...h }));
-  if (nose) k.add(sphere(0.048, 8, 6), skin, 'satin', { y: HY - 0.055, z: 0.3, sy: 0.85, k: 0.92, ...h });
+/** 数字 7：两笔贴在曲面上 */
+function seven(k, S, a, v, h, col, up) { const w = h * 0.62, t = h * 0.2; k.add(decal(S, a, v, [[-w / 2, 0], [w / 2, 0], [w / 2, -t], [-w / 2, -t]], { oy: h / 2, t: 0.004, h: up, rings: [0.95] }), col, 'fabric', T0); k.add(decal(S, a, v, [[w * 0.18, h * 0.4], [w * 0.5, h * 0.4], [0.0, -h * 0.5], [-w * 0.34, -h * 0.5]], { t: 0.004, h: up + 0.0006, rings: [0.95] }), col, 'fabric', T0); }
+/** 长耳朵：沿路径放样的扁管 + 内耳面 */
+function tubeEar(pts, w) {
+  const n = 14, g = tube(pts, 1, n, 10), P = g.attributes.position, N = g.attributes.normal, prof = (t) => w * Math.sqrt(Math.max(0.0001, 1 - Math.max(0, (t - 0.6) / 0.4) ** 2.4)) * (0.62 + 0.38 * Math.sin(Math.min(1, t / 0.55) * H)), c = []; const cx = (i) => { let x = 0, y = 0, z = 0; for (let j = 0; j < 10; j++) { const k = i * 11 + j; x += P.getX(k); y += P.getY(k); z += P.getZ(k); } return [x / 10, y / 10, z / 10]; };
+  for (let i = 0; i <= n; i++) c.push(cx(i));
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= 10; j++) { const k = i * 11 + j, r = prof(i / n); P.setXYZ(k, c[i][0] + (P.getX(k) - c[i][0]) * r, c[i][1] + (P.getY(k) - c[i][1]) * r, c[i][2] + (P.getZ(k) - c[i][2]) * r * 0.42); N.setXYZ(k, N.getX(k) * 0.6, N.getY(k) * 0.6, N.getZ(k) * 1.4); }
+  const inner = g.clone(), Q = inner.attributes.position; for (let i = 0; i <= n; i++) for (let j = 0; j <= 10; j++) { const k = i * 11 + j, f = 0.62 * Math.sqrt(Math.max(0, 1 - Math.abs((i / n - 0.45) / 0.4) ** 3)), ii = f > 0 ? i : 7; Q.setXYZ(k, c[ii][0] + (P.getX(k) - c[i][0]) * f, c[ii][1] + (P.getY(k) - c[i][1]) * f, c[ii][2] + (P.getZ(k) - c[i][2]) * f + (f > 0 ? 0.0135 : -0.01)); }
+  return [g, inner];
 }
 
+/** 车库里黑客和车神是用路人 + 专属颜色摆出来的，认颜色换成他们自己的造型 */
+const CAST = { '#5fae6b': 'hacker', '#c98b4a': 'driver' };
+const built = new Map(), KEEP = 24;
+/** 同款角色只建一次模，再来就复制一份顶点数据（几十毫秒 → 不到一毫秒） */
 export function buildCharacter(kind, color, seed = 0) {
-  const k = new Kit({ ao: 0.2 });
-  k.si = []; k.sw = [];
-  (MAKE[kind] || MAKE.civ)(k, color, makeRng(seed * 7919 + 13));
-  return k.geometry();
+  if (kind === 'civ') kind = CAST[color] || kind; const lod = toyTier.lod, key = MAKE[kind] ? kind : 'civ', id = [lod, key, color || '', key === 'guard' || key === 'civ' ? seed : 0].join('|'); let g = built.get(id);
+  if (!g) { const k = new Kit({ ao: 0.22 }); k.si = []; k.sw = []; detail.k = lod; MAKE[key](k, color, makeRng(seed * 7919 + 13)); detail.k = 1; g = k.geometry(); built.set(id, g); if (built.size > KEEP) built.delete(built.keys().next().value); }
+  return g.clone();
 }

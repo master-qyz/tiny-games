@@ -1,8 +1,9 @@
 // 全屏按钮。浏览器不支持时改为说明怎么从主屏幕打开（iPhone、部分 iPad 浏览器）
 import { h } from '../core/util.js';
+import './paper.js'; // 局内也要用纸纹变量，跟着最先加载的界面模块一起进来
 import { icon } from './icons.js';
 
-const HOME = 'https://master-qyz.github.io/tiny-games/vault-rush/';
+const HOME = 'https://master-qyz.github.io/tiny-games/vault-rush-v2/';
 const face = (b, on) => { b.replaceChildren(icon(on ? 'unfull' : 'full'), ...(b.dataset.text ? [h('span', on ? '退出全屏' : '进入全屏')] : [])); b.setAttribute('aria-label', on ? '退出全屏' : '全屏'); };
 
 /** 切换全屏；切不了就告诉玩家别的办法。须在点击 / 按键里调用 */

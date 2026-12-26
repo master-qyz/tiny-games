@@ -1,5 +1,6 @@
 // 公共 UI 层：提示、飘字、横幅、弹窗、转场。各场景自己的 HUD 挂在 ui.hud 下，离开场景时由场景清除。
 import { h } from './util.js';
+import '../ui/ui.css'; // 图标的配色在里面，局内也要用；要排在 play.css 前面
 
 /** 滚动区内容没溢出时关掉触摸平移（加 .fits），否则手势会漏出去带动外层页面 */
 export function watchFit(el) {
@@ -35,11 +36,11 @@ export class UI {
       if (to >= 0 && f.length) { e.preventDefault(); f[to].focus(); }
     }
   }
-  /** kind: 'info' | 'good' | 'bad' | 'gold' */
+  /** 提示条：左边一截色块票根，右边正文。kind: 'info' | 'good' | 'bad' | 'gold' */
   toast(text, kind = 'info', ms = 2200) {
     if (this._lastToast === text && this.toasts.lastChild) return;
     this._lastToast = text;
-    const el = h('div.toast.' + kind, text);
+    const el = h('div.toast.' + kind, h('i', { 'aria-hidden': 'true' }), h('span', text));
     this.toasts.append(el);
     while (this.toasts.children.length > 3) this.toasts.firstChild.remove();
     setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); if (this._lastToast === text) this._lastToast = null; }, 300); }, ms);
@@ -53,24 +54,24 @@ export class UI {
     for (const r of R) if (Math.abs(r.x - x) < 90 && Math.abs(r.y - y) < 40) k++;
     R.push({ t: now, x, y });
     y -= (k % 5) * 26 * size;
-    const el = h('div.float.' + kind, { style: { left: x + 'px', top: y + 'px', '--s': size } }, text);
+    const el = h('div.float.' + kind + (size >= 1.25 ? '.big' : ''), { style: { left: x + 'px', top: y + 'px', '--s': size, '--r': ((this._tilt = -(this._tilt || 1)) * 2.5) + 'deg' } }, text);
     this.fx.append(el);
-    el.addEventListener('animationend', () => el.remove());
+    el.addEventListener('animationend', (e) => { if (e.target === el && !e.pseudoElement) el.remove(); });
   }
   /** 世界坐标飘字 */
   floatAt(v, camera, text, kind, size) {
     const p = this.engine.project(v, camera, this._p);
     if (p.z < 1) this.float(p.x, p.y, text, kind, size);
   }
-  /** 屏幕中央大字横幅，kind 同 toast */
+  /** 屏幕中央大字横幅：一条向两端淡出的色带 + 套印错位的标题。kind 同 toast */
   banner(title, sub = '', kind = 'gold', ms = 1800) {
     const el = this.bannerEl;
     clearTimeout(this._bt);
     el.hidden = true; void el.offsetWidth;
     el.className = 'banner ' + kind;
-    el.replaceChildren(h('b', title), sub ? h('span', sub) : '');
+    el.replaceChildren(h('i.band'), h('b', title), sub ? h('span', sub) : '');
     el.hidden = false;
-    this._bt = setTimeout(() => { el.hidden = true; }, ms);
+    this._bt = setTimeout(() => { el.classList.add('out'); this._bt = setTimeout(() => { el.hidden = true; }, 180); }, Math.max(200, ms - 180));
   }
   /**
    * 弹窗，返回关闭函数（会连同叠在它上面的一起关）。body 可为节点或字符串。
@@ -82,7 +83,7 @@ export class UI {
     const close = () => {
       const i = this.stack.indexOf(me); if (i < 0) return;
       while (this.stack.length > i + 1) this.stack.at(-1).close();
-      this.stack.pop(); wrap.remove();
+      this.stack.pop(); this._leave(wrap);
       if (back?.isConnected && back.closest(RETURN)) back.focus({ preventScroll: true });
       onclose?.();
     };
@@ -94,6 +95,11 @@ export class UI {
     return close;
   }
   closeAll() { this.stack[0]?.close(); }
+  /** 弹窗退场：立刻让出操作，画面上再淡出一小会儿 */
+  _leave(wrap) {
+    if (this.instant || matchMedia('(prefers-reduced-motion: reduce)').matches) { wrap.remove(); return; }
+    wrap.inert = true; wrap.classList.add('bye'); wrap.removeAttribute('role'); setTimeout(() => wrap.remove(), 150);
+  }
   /** 圆形遮罩转场：遮住 → 执行 fn → 揭开 */
   async wipe(fn) {
     const w = this.wipeEl;

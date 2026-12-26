@@ -1,10 +1,10 @@
 // 基地界面外壳：顶部栏、标签栏、面板、购买流程、新手引导。3D 部分通过 scene3d 回调。
 import { boxOf } from '../core/screen.js';
 import { fullButton } from '../ui/fullscreen.js';
-import { h, money, fmt, clamp } from '../core/util.js';
+import { fill, h, money, fmt, clamp } from '../core/util.js';
 import { BANKS, UPGRADES, CREW, xpNeed } from '../data/config.js';
 import { icon } from '../ui/icons.js';
-import { Roll, bar, stripes, kick } from '../ui/widgets.js';
+import { Roll, stripes, kick } from '../ui/widgets.js';
 import { PANELS } from './panels.js';
 import { estimateHaul, rankUpgrades } from './advice.js';
 import { openSettings } from './settings.js';
@@ -31,17 +31,17 @@ export class HubUI {
     const cash = h('b.tb-cash.num'), rate = h('span.tb-rate');
     this.roll = new Roll(cash, this.state.d.cash);
     this.rateEl = rate; this.cashEl = cash;
-    this.lvN = h('b.num'); this.xpBar = bar('.xp'); this.xpT = h('span.num');
+    this.lvN = h('b.num'); this.xpT = h('b.num'); this.badge = h('span.tb-badge', h('span', h('small', 'Lv'), this.lvN)); // 经验画成徽章外圈的一道环
     this.ptsN = h('b.num'); this.pts = h('button.tb-chip', { type: 'button', 'aria-label': '技能点', onclick: () => this.setTab('skill') }, icon('tab_skill'), this.ptsN);
     this.lgN = h('b.num'); this.lg = h('button.tb-chip.lg', { type: 'button', 'aria-label': '传奇点', onclick: () => this.setTab('legend') }, icon('tab_legend'), this.lgN);
     this.tabBtns = {};
-    this.head = h('div.p-head'); this.body = h('div.p-body'); this.foot = h('div.p-foot');
+    this.noteEl = h('span.p-note'); this.head = h('div.p-head'); this.body = h('div.p-body'); this.foot = h('div.p-foot');
     this.el = h('div.hub',
       h('header.topbar',
-        h('div.tb-money', icon('cash'), h('div', cash, rate)),
+        h('div.tb-money', h('span.tb-note', h('i'), h('i')), h('div', cash, rate)),
         h('div.tb-sp'),
         this.lg, this.pts,
-        h('button.tb-lv', { type: 'button', 'aria-label': '等级', onclick: () => this.setTab('skill') }, h('span.tb-badge', h('small', 'Lv'), this.lvN), h('span.tb-xp', this.xpBar, this.xpT)),
+        h('button.tb-lv', { type: 'button', 'aria-label': '等级', onclick: () => this.setTab('skill') }, this.badge, h('span.tb-xp', h('small', '经验'), this.xpT)),
         fullButton(this.ctx, '.tb-gear.tb-fs'),
         h('button.tb-gear', { type: 'button', 'aria-label': '设置', onclick: () => openSettings(this.ctx) }, icon('gear'))),
       h('div.desk',
@@ -69,9 +69,9 @@ export class HubUI {
     this.refreshBest();
     this.panel = PANELS[k](this);
     this.el.dataset.tab = k;
-    this.head.replaceChildren(h('div', h('h1', this.panel.title), h('p', this.panel.sub)), stripes());
-    this.body.replaceChildren(...[this.panel.body].flat().filter(Boolean));
-    this.foot.replaceChildren(...(this.panel.foot ? [this.panel.foot] : [])); this.foot.hidden = !this.panel.foot;
+    fill(this.head, h('div', h('h1.mis', this.panel.title), h('p', this.panel.sub), this.noteEl), stripes()); this.syncNote();
+    fill(this.body, this.panel.body);
+    fill(this.foot, this.panel.foot); this.foot.hidden = !this.panel.foot;
     this.body.scrollTop = this.scrolls[k] || 0;
     if (!same) kick(this.body, 'enter');
     this.panel.sync();
@@ -149,7 +149,7 @@ export class HubUI {
     const s = this.state, d = s.d, rate = s.idleRate();
     this.roll.set(d.cash);
     this.rateEl.textContent = rate > 0 ? `每秒 +${money(rate)}` : '手头现金';
-    this.lvN.textContent = d.level; const need = xpNeed(d.level); this.xpBar.set(d.xp / need); this.xpT.textContent = `${fmt(d.xp)}/${fmt(need)}`;
+    this.lvN.textContent = d.level; const need = xpNeed(d.level); this.badge.style.setProperty('--p', clamp(d.xp / need, 0, 1)); this.xpT.textContent = `${fmt(d.xp)} / ${fmt(need)}`;
     this.ptsN.textContent = d.points; this.pts.classList.toggle('hot', d.points > 0); this.pts.classList.toggle('zero', !d.points);
     this.lg.hidden = !(d.prestiges || d.legend); this.lgN.textContent = fmt(d.legend); this.lg.classList.toggle('zero', !d.legend);
     const nextId = s.topBank() + 1, dot = {
@@ -157,8 +157,10 @@ export class HubUI {
       skill: d.points > 0 && s.affordable('talent'), crew: s.affordable('crew'), biz: s.affordable('biz'), legend: s.prestigeInfo().open && (s.affordable('perk') || s.prestigeInfo().gain > d.legend * 0.5 + 2),
     };
     for (const k in dot) this.tabBtns[k].querySelector('.dot').hidden = !dot[k];
-    this.panel?.sync();
+    this.panel?.sync(); this.syncNote();
   }
+  /** 标题右侧的小结，没有内容就不占地方 */
+  syncNote() { const t = this.panel?.note?.() || ''; if (this.noteEl.textContent !== t) this.noteEl.textContent = t; this.noteEl.hidden = !t; }
   update(dt) {
     this.roll.update(dt);
     this.t += dt;

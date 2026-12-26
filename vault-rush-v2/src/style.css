@@ -1,20 +1,51 @@
-/* 公共样式与设计变量。各场景自己的样式放在各自目录的 css 里。 */
+/* 公共样式与设计变量。各场景自己的样式放在各自目录的 css 里。
+   方向：精印海报 + 老式票据。层级靠纸的明暗、留白与双层柔和投影，不靠到处描黑框 */
 :root {
   color-scheme: light;
+  /* —— 色板 —— */
   --teal: #14504f; --teal-2: #1f6f6b; --teal-d: #0b3433;
   --cream: #f8edd2; --paper: #fff8e6; --paper-2: #f1e3bf;
   --ink: #2a1d1a; --ink-2: #6e5a4c;
   --red: #ef4a2a; --red-d: #b92f17; --gold: #ffc23d; --gold-d: #b97a08; --green: #3f8f55; --green-d: #2b6b3d;
-  --line: rgba(42, 29, 26, .16);
-  --shadow: 0 3px 0 rgba(42, 29, 26, .28);
+  --orange: #f58a2c;                    /* 朱红与金之间的过渡色，三色条的中间一条 */
+  --card: #fffdf5;                      /* 最亮的一层纸：卡片、票据 */
+  --desk: #f3e5c4;                      /* 垫在卡片下面的牛皮纸底 */
+  --desk-2: #e6d3a6;                    /* 更深一档的牛皮纸：不可用的票根、凹槽 */
+  --ink-3: #87715c;                     /* 三级文字：单位、注脚 */
+  --red-soft: #fde1d3; --gold-soft: #ffeebf; --green-soft: #dfeed4; --teal-soft: #d8e8de; /* 各色的浅底 */
+  --line: rgba(42, 29, 26, .16); --hair: rgba(42, 29, 26, .1);
+  /* —— 字体：display 只给 ≥22px 的标题与大按钮，数字一律 num —— */
   --display: 'ZCOOL QingKe HuangYou', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'WenQuanYi Zen Hei', sans-serif;
   --body: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'WenQuanYi Zen Hei', system-ui, sans-serif;
   --num: 'Barlow Condensed', 'Noto Sans SC', 'PingFang SC', 'WenQuanYi Zen Hei', sans-serif;
+  /* —— 字阶 —— */
+  --fs-1: 13px; --fs-2: 14px; --fs-3: 16px; --fs-4: 19px; --fs-5: 24px; --fs-6: 32px; --fs-7: 44px;
+  /* —— 间距 —— */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  /* —— 圆角三档、描边两档 —— */
+  --r1: 8px; --r2: 12px; --r3: 18px; --bw: 2px; --bw2: 3px;
+  /* —— 双层柔和投影：贴地的接触影 + 散开的环境影。1 卡片 2 浮起 3 弹窗；hud 给画面上的深色小件 —— */
+  --sh-1: 0 1px 1px rgba(74, 42, 20, .2), 0 3px 8px rgba(74, 42, 20, .1);
+  --sh-2: 0 1px 2px rgba(74, 42, 20, .24), 0 8px 20px rgba(74, 42, 20, .17);
+  --sh-3: 0 2px 4px rgba(30, 12, 8, .32), 0 24px 60px rgba(30, 12, 8, .42);
+  --sh-hud: 0 1px 2px rgba(20, 8, 6, .4), 0 6px 16px rgba(20, 8, 6, .26);
+  --sh-in: inset 0 1px 2px rgba(74, 42, 20, .26), inset 0 0 0 1px rgba(74, 42, 20, .07); /* 凹进去的槽 */
+  --shadow: var(--sh-1); /* 旧名保留 */
+  /* —— 动效 —— */
+  --ease: cubic-bezier(.2, .8, .3, 1);      /* 出现、展开 */
+  --ease-pop: cubic-bezier(.2, 1.7, .4, 1); /* 盖章、弹跳 */
+  --ease-in: cubic-bezier(.5, 0, .8, .4);   /* 离场 */
+  --t1: .12s; --t2: .2s; --t3: .32s;
+  /* —— 纸纹与钞票花纹：ui/paper.js 启动时画成小图塞进来，画不出来就是没有 —— */
+  --grain: none;                        /* 纸纤维与油墨斑，平铺 */
+  --wave: none; --wave-d: none;         /* 扭索纹横带（浅线 / 深线），横向平铺，高 60 */
+  --rose: none; --rose-d: none;         /* 扭索纹团花（浅线 / 深线），正方形 */
+  --worn: linear-gradient(#000, #000);  /* 橡皮章的磨损遮罩，用在 mask 上 */
   --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
 }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html, body { touch-action: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--teal); color: var(--ink); font: 16px/1.5 var(--body); }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--teal); color: var(--ink); font: 16px/1.5 var(--body); -webkit-font-smoothing: antialiased; }
 [hidden] { display: none !important; }
 #game { position: fixed; inset: 0; overflow: hidden; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
 #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
@@ -22,32 +53,45 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 .layer { isolation: isolate; } /* 场景 HUD 里的 z-index 不能盖过弹窗 */
 #ui button, #ui input, #ui textarea, #ui select, #ui a, .hit { pointer-events: auto; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
-button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--fc, var(--gold)); outline-offset: 2px; }
 .num { font-family: var(--num); font-variant-numeric: tabular-nums; font-weight: 700; }
 
-/* 纸面板：基地、弹窗、结算统一用 */
-.paper { background: var(--paper); color: var(--ink); border-radius: 14px; box-shadow: 0 10px 0 rgba(20, 12, 10, .22), 0 0 0 3px var(--ink) inset; }
-.btn { min-height: 48px; padding: 8px 22px; border-radius: 10px; font: 400 20px/1.1 var(--display); letter-spacing: .04em; background: var(--red); color: #fff8e6; box-shadow: 0 5px 0 var(--red-d); transition: transform .08s, box-shadow .08s, filter .15s; }
-.btn:hover { filter: brightness(1.07); }
-.btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--red-d); }
-.btn.ghost { background: var(--paper-2); color: var(--ink); box-shadow: 0 5px 0 #cdb98a; }
-.btn.gold { background: var(--gold); color: var(--ink); box-shadow: 0 5px 0 var(--gold-d); }
-.btn.danger { background: var(--ink); color: var(--paper); box-shadow: 0 5px 0 #000; }
-.btn:disabled { background: #d8cba6; color: #8d7c62; box-shadow: 0 5px 0 #b9aa82; cursor: default; filter: none; transform: none; }
+/* —— 基础件 ———————————————————————————————————————————— */
+/* 纸：弹窗、单据。竖向微渐变像顶上打着灯，里面压一圈细线 */
+.paper { position: relative; color: var(--ink); border-radius: var(--r3); background: var(--grain), linear-gradient(#fffcf1, #fbf0d6); box-shadow: var(--sh-3); }
 
-/* 弹窗 */
-.modal-wrap { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(20, 10, 8, .62); pointer-events: auto; }
-.modal { width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 24px; animation: pop .2s cubic-bezier(.2, 1.5, .5, 1); touch-action: pan-y; overscroll-behavior: contain; }
-.fits { touch-action: none !important; } /* 内容没溢出：不让手势漏给外层页面（见 ui.js watchFit） */
-.modal h2 { margin: 0 0 12px; font: 400 32px/1.1 var(--display); }
+/* 按钮：上缘受光、下缘有厚度、四周一圈压印内线 */
+.btn { position: relative; min-height: 48px; padding: 9px 22px 11px; border-radius: var(--r2); font: 900 17px/1.15 var(--body); letter-spacing: .04em; color: #fff8e6; background: linear-gradient(#f86741, var(--red) 58%, #e03e1f); --edge: var(--red-d); --in: rgba(255, 236, 205, .42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38), inset 0 -4px 0 var(--edge), 0 1px 2px rgba(60, 20, 10, .35), 0 8px 18px rgba(120, 34, 16, .24); transition: transform var(--t1) var(--ease), box-shadow var(--t1), filter var(--t2); }
+.btn::before { content: ''; position: absolute; inset: 4px 4px 8px; border: 1.5px solid var(--in); border-radius: var(--r1); pointer-events: none; }
+.btn:active { transform: translateY(3px); filter: brightness(.97); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 -1px 0 var(--edge), 0 1px 2px rgba(60, 20, 10, .4); }
+.btn.gold { color: var(--ink); background: linear-gradient(#ffd977, var(--gold) 55%, #f7ae24); --edge: #c98210; --in: rgba(255, 250, 226, .75); }
+.btn.ghost { color: var(--ink); background: linear-gradient(#fffdf4, #f4e6c5); --edge: #d3bd8b; --in: rgba(140, 104, 56, .28); box-shadow: inset 0 1px 0 #fff, inset 0 -4px 0 var(--edge), 0 1px 2px rgba(74, 42, 20, .28), 0 6px 14px rgba(74, 42, 20, .13); }
+.btn.danger { color: var(--paper); background: linear-gradient(#4a3530, var(--ink)); --edge: #150c0a; --in: rgba(255, 236, 205, .24); }
+.btn:disabled { color: #8d7c62; background: var(--desk-2); --edge: #cdb988; --in: transparent; cursor: default; filter: none; transform: none; box-shadow: inset 0 -4px 0 var(--edge); }
+@media (hover: hover) { .btn:not(:disabled):hover { filter: brightness(1.06) saturate(1.05); transform: translateY(-1px); } .btn:not(:disabled):active { transform: translateY(3px); } }
+
+/* 套印标题：墨字下错开一版金色 */
+.mis { color: var(--ink); text-shadow: .055em .05em 0 rgba(245, 138, 44, .62); }
+
+/* 弹窗：抬头一条青绿票头，正文是纸 */
+.modal-wrap { position: absolute; inset: 0; display: grid; place-items: center; padding: calc(14px + var(--st)) calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl)); background: radial-gradient(ellipse at 50% 42%, rgba(24, 10, 7, .5), rgba(18, 7, 5, .82)); pointer-events: auto; animation: fade var(--t2) linear; }
+.modal { width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 0 26px 22px; animation: modal-in .28s var(--ease); touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #cdb98a transparent; }
+.modal h2 { position: relative; margin: 0 -26px 18px; padding: 17px 26px 19px; font: 400 32px/1.1 var(--display); letter-spacing: .02em; color: #ffd98a; text-shadow: .05em .05em 0 rgba(239, 74, 42, .85); background: linear-gradient(var(--gold), var(--gold)) 0 100% / 100% 3px no-repeat, linear-gradient(var(--red), var(--red)) 0 calc(100% - 3px) / 100% 3px no-repeat, var(--wave) 60% 50% / auto 60px repeat-x, linear-gradient(100deg, #1a5f5c, var(--teal-d)); }
 .modal-btns { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; } .modal-btns .btn { flex: 1 1 140px; }
+.fits { touch-action: none !important; } /* 内容没溢出：不让手势漏给外层页面（见 ui.js watchFit） */
+@keyframes fade { from { opacity: 0; } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(18px) scale(.97); } }
 
 /* 圆形转场 */
 .wipe { position: absolute; left: 50%; top: 50%; width: 250vmax; height: 250vmax; margin: -125vmax; border-radius: 50%; box-shadow: 0 0 0 125vmax var(--red); clip-path: none; pointer-events: none; transition: width .42s cubic-bezier(.6, 0, .3, 1), height .42s cubic-bezier(.6, 0, .3, 1), margin .42s cubic-bezier(.6, 0, .3, 1); }
 .wipe.in { width: 0; height: 0; margin: 0; pointer-events: auto; }
 
-/* 启动画面 */
-#boot { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; background: var(--teal); color: var(--cream); transition: opacity .4s; }
-#boot b { font: 400 clamp(56px, 14vw, 128px)/1 var(--display); color: var(--gold); } #boot.out { opacity: 0; pointer-events: none; }
+/* 启动画面：一扇正在转的金库门。字体还没到，字形用什么都要好看 */
+#boot { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: radial-gradient(circle at 50% 42%, #23726d, var(--teal) 38%, #0a2e2d 100%); color: var(--cream); transition: opacity .4s; }
+#boot::before { content: ''; position: absolute; inset: 12px; border: 2px solid rgba(248, 237, 210, .22); border-radius: var(--r2); pointer-events: none; }
+#boot svg { width: clamp(108px, 24vmin, 172px); height: auto; overflow: visible; } #boot .bt-w { transform-origin: 60px 60px; animation: bt 2.6s cubic-bezier(.6, 0, .3, 1) infinite; }
+@keyframes bt { 0% { transform: rotate(0); } 38% { transform: rotate(150deg); } 52% { transform: rotate(120deg); } 100% { transform: rotate(360deg); } }
+#boot b { font: 400 clamp(46px, 11vmin, 92px)/1 var(--display); letter-spacing: .04em; color: var(--gold); text-shadow: .045em .05em 0 var(--red); } #boot span { font-size: 15px; font-weight: 700; letter-spacing: .14em; color: #b9d3c6; } #boot.out { opacity: 0; pointer-events: none; }
 
-@media (prefers-reduced-motion: reduce) { .float, .toast, .banner, .modal { animation-duration: .01s; } .float { animation-duration: .8s; } .wipe { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .float, .toast, .banner, .modal, .modal-wrap { animation-duration: .01s; } .float { animation-duration: .8s; } .wipe { transition: none; } #boot .bt-w { animation: none; } .btn { transition: none; } }

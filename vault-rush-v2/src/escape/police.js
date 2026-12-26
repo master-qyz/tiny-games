@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createPolice } from '../art/vehicles.js';
 import { clamp, damp } from '../core/util.js';
 import { Mirror } from './mirror.js';
+import { mirrored } from './reflect.js';
 
 const KIND = {
   car: { hw: 0.98, hl: 2.25, h: 1.5, hp: 2, mass: 1, dmg: 6, loss: 0.012 },
@@ -24,7 +25,7 @@ export class Police {
   }
   _mesh(kind, warm) {
     let m = warm ? null : this.pool[kind].pop();
-    if (!m) { m = createPolice({ kind }); m.root.visible = false; this.root.add(m.root); Mirror.show(m.root); if (warm) this.pool[kind].push(m); }
+    if (!m) { m = createPolice({ kind }); m.root.visible = false; this.root.add(m.root); Mirror.show(m.root); mirrored(m.root); if (warm) this.pool[kind].push(m); }
     return m;
   }
   _free(p) { p.mesh.root.visible = false; this.pool[p.kind].push(p.mesh); p.gone = true; }

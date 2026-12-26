@@ -5,24 +5,30 @@ import { roadSign } from '../art/vehicles.js';
 import { crate } from '../art/props.js';
 import * as SP from './setpieces.js';
 import { CHUNK } from './routes.js';
+import { D } from '../art/detail.js';
 
 const L = Math.PI / 2; // 右侧建筑朝左
 /** 各路线的断面配色（在天空色板之上再定调） */
 const TINT = {
   suburb: { walk: '#cbb08e', walk2: '#c1a582', curb: '#e6d3b0', gravel: '#a88f6c', ground2: '#93904f' },
   downtown: { walk: '#cfab8d', walk2: '#c39d80', curb: '#ecd2ac', gravel: '#a07a5c', ground2: '#a87a4c' },
-  market: { walk: '#7d6078', walk2: '#73566f', curb: '#b48a9c', gravel: '#5c4a5c', ground2: '#4a5a58' },
+  market: { walk: '#7f7a74', walk2: '#746e69', curb: '#a89c8c', gravel: '#5c5652', ground2: '#4a5a58' },
   highway: { walk: '#b9ad95', walk2: '#ada188', curb: '#e6dcc4', gravel: '#b8a67e', ground2: '#9fae66' },
   harbor: { walk: '#6d7f78', walk2: '#64756f', curb: '#a8b8a8', gravel: '#59665e', ground2: '#4d6458' },
-  canyon: { walk: '#c99066', walk2: '#bd845c', curb: '#e8c290', gravel: '#c08a5c', ground2: '#b5744a' },
+  canyon: { walk: '#c99066', walk2: '#bd845c', curb: '#e8c290', gravel: '#c08a5c', ground2: '#b5845a' },
 };
 export function roadColors(key, pal) {
   return {
     road: pal.road, ground: pal.ground, gutter: shade(pal.road, 0.8), dark: '#2f2c30', hazard: '#ffc23d', line: '#f0e2c2', center: '#ffc23d',
-    rock: '#b4613c', rock2: '#9c4f34', rock3: '#c97a4c', rail: '#e9d3a8', rail2: '#c8412a',
+    rock: '#ad7350', rock2: '#8f5a43', rock3: '#c99a6c', rail: '#e9d3a8', rail2: '#c8412a',
     tile: '#e6cda0', tile2: '#dcc092', tileD: '#a8442e', stripe: '#ffc23d', vault: '#5c4640', vault2: '#4a3836', ...TINT[key],
   };
 }
+/** 路灯间距与灯头内缩量（米）：摆灯和路面着色器共用一套数，光斑才对得上灯 */
+export const LAMP_GAP = { suburb: 30, downtown: 26, market: 30, highway: 44, harbor: 34, canyon: 40 };
+export const LAMP_IN = { suburb: 0.2, downtown: 0.2, market: 0.2, highway: -1.1, harbor: -1.2, canyon: 0 };
+/** 个别路线的地面材料与默认不同 */
+export const roadLayers = (key) => ({ harbor: { walk: D.concrete, walk2: D.concrete, ground: D.concrete }, canyon: { ground: D.gravel, ground2: D.gravel }, market: { ground: D.concrete, ground2: D.concrete }, downtown: { ground: D.concrete, ground2: D.concrete } })[key];
 const shade = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
 
 export class Dresser {
@@ -33,8 +39,8 @@ export class Dresser {
     this._defs();
   }
   _defs() {
-    const P = this.props, key = this.key, W = this.R.half * 2, night = this.time === 'night' || this.time === 'rain' || this.time === 'dusk';
-    P.def('lamp', streetLamp, 40, { cast: false }).def('pool', () => SP.lightPool(this.time === 'rain' ? '#ffe2a0' : '#ffb765', 11, night ? 0.34 : 0.16), 60, { cast: false, receive: false });
+    const P = this.props, key = this.key, W = this.R.half * 2;
+    P.def('lamp', () => (['night', 'rain'].includes(this.time) ? SP.lampCone(streetLamp(), this.time === 'rain' ? 0.34 : 0.2) : streetLamp()), 40, { cast: false });
     P.def('chevL', () => SP.chevron(-1), 40).def('chevR', () => SP.chevron(1), 40);
     P.def('mouth', () => SP.tunnelMouth(this.R.narrow), 3).def('tlamp', () => SP.tunnelLamp(key === 'canyon' ? '#ffb45a' : '#ffe0a0'), 90, { cast: false, receive: false });
     for (let i = 0; i < 3; i++) P.def('tree' + i, () => tree(i), 60);
@@ -65,6 +71,7 @@ export class Dresser {
       const side = o.k > 0 ? 1 : -1; // k>0 航向增大 = 向左转，外侧在右
       put(side > 0 ? 'chevL' : 'chevR', s, side * (o.w + (this.R.edge === 'street' ? 1.1 : 2.3)), 0, 0);
     }
+    this.deco?.dress(ci, list, zone); this.list = list;
     if (zone === 'tunnel') return this._tunnel(s0, put);
     if (this.R.edge === 'street') this._street(s0, put, cross, zone);
     else if (this.R.edge === 'rail') this._highway(s0, put, ci);
@@ -82,7 +89,7 @@ export class Dresser {
       const s = (this.lampS += gap), sd = Math.round(s / gap) & 1 ? 1 : -1, w = this.track.half(s);
       if (s < s0) continue;
       if (this.crossAt(Math.floor(s / CHUNK)) && s % CHUNK > 10 && s % CHUNK < 27) continue;
-      put('lamp', s, sd * (w + off), h, -sd * L); put('pool', s, sd * (w - 1.2), 0.03);
+      put('lamp', s, sd * (w + off), h, -sd * L);
     }
   }
   /** 沿街密排建筑；setback 为路边到楼面的距离 */
@@ -104,13 +111,13 @@ export class Dresser {
   _street(s0, put, cross, zone) {
     const rng = this.rng, T = this.track, ci = s0 / CHUNK, alley = zone === 'alley', key = this.key;
     this._row(s0, put, alley ? 1.9 : 4.7, cross, ci);
-    if (!alley) this._lamps(s0, put, key === 'downtown' ? 26 : 30, 0.95);
+    if (!alley) this._lamps(s0, put, LAMP_GAP[key], 0.95);
     if (cross) { put('zebra', s0 + 9.5, 0, 0.02); put('zebra', s0 + 26.5, 0, 0.02); }
-    if (alley) { for (let s = s0 + 7; s < s0 + CHUNK; s += 13) { put('wash', s, 0, 0.05); put('pool', s, rng.range(-2, 2), 0.03); } return; }
+    if (alley) { for (let s = s0 + 7; s < s0 + CHUNK; s += 13) { put('wash', s, 0, 0.05); rng.range(-2, 2); } return; } // 空抽一次：车流和关卡与这里共用随机流，次数必须与 V1 一致
     for (let s = s0 + 5; s < s0 + CHUNK; s += key === 'market' ? 6 : 11) for (const sd of [-1, 1]) {
       if (cross && s % CHUNK > 6 && s % CHUNK < 30) continue;
       if (key === 'market') { if (rng.chance(0.62)) put('stall' + rng.int(0, 2), s + rng.range(-0.6, 0.6), sd * (T.half(s) + 3), 0.18, -sd * L); }
-      else if (rng.chance(key === 'suburb' ? 0.62 : 0.4)) put('tree' + rng.int(0, 2), s, sd * (T.half(s) + 2.7), 0.18, rng.range(0, 6), rng.range(0.85, 1.15));
+      else if (rng.chance(key === 'suburb' ? 0.62 : 0.4)) { put('tree' + rng.int(0, 2), s, sd * (T.half(s) + 2.7), 0.18, rng.range(0, 6), rng.range(0.85, 1.15)); this.deco?.tree(this.list, s, sd * (T.half(s) + 2.7)); }
     }
     if (!cross) for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) if (rng.chance(0.55)) { const s = s0 + 4 + i * 20 + rng.range(0, 12); put('curb' + rng.int(0, 2), s, sd * (T.half(s) + 1.75), 0.18, -sd * L); } // 路缘小物：垃圾桶、消防栓、邮筒
     if (s0 - this.lastLine > (key === 'market' ? 24 : 110) && s0 > 20 && key !== 'downtown') { this.lastLine = s0; put('line', s0 + 20, 0, 0); if (key === 'market') put('line', s0 + 34, 0, 0.4); }
@@ -132,7 +139,6 @@ export class Dresser {
     const rng = this.rng, T = this.track, tight = zone === 'containers';
     if (tight) {
       for (const sd of [-1, 1]) for (let s = s0 + 3.1; s < s0 + CHUNK; s += 6.3) { const n = rng.int(2, 4); for (let y = 0; y < n; y++) put('cont' + rng.int(0, 3), s, sd * (T.half(s) + 1.9 + 1.25 + rng.range(-0.06, 0.12)), y * 2.62, rng.chance(0.5) ? 0 : Math.PI); }
-      for (let s = s0 + 10; s < s0 + CHUNK; s += 20) put('pool', s, 0, 0.03);
       return;
     }
     this._lamps(s0, put, 34, 2.4, 0);

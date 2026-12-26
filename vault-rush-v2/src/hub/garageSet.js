@@ -1,150 +1,96 @@
-// 安全屋的静态布景：旧车库房间、作战照片板、工作台、休息角、入案墙、奖杯柜、生意沙盘。
+// 安全屋布景总装：把空壳（garageRoom）、家具（garageProps）、照片板、奖杯柜、生意沙盘拼到一起，再统一烤光。
 // 房间：x -9.5..9.5，z -7..7，正面（+Z）敞开；墙是单面的，从外面看是透明的。
 import * as THREE from 'three';
-import { Kit, box, cyl, lathe, quad, soft, sphere, torus, tube, cachedGeo } from '../art/kit.js';
+import { Kit, box, cyl, lathe, quad, sphere, torus } from '../art/kit.js';
 import { toyMat, mat, textTex, fitText, DISPLAY } from '../art/materials.js';
 import { BANKS } from '../data/config.js';
 import { drawBank } from '../ui/bankart.js';
 import { money } from '../core/util.js';
+import { Baker, litMat } from './bake.js';
+import { ROOM, C, SUNBEAM, buildRoom, pendant, shade } from './garageRoom.js';
+import { bench, lounge, jukebox, planTable, mugProps, vaultCorner, safe, clutter, gooseneck, seatBox } from './garageProps.js';
+import { planTex, rugTex } from './garagePrints.js';
+import { glow, bx } from './surfaces.js';
 
-export const ROOM = { x: 9.5, z: 7, h: 5.8 };
+export { ROOM };
+export { shopModel } from './garageShops.js';
 /** 各角落的位置，供镜头与角色走位使用 */
 export const SPOT = {
-  board: [-1.3, 3.15, -6.9], bench: [-8.6, 1.1, -1.9], mug: [-6.9, 0, -6.1], lounge: [-6.6, 0, 3.4], cabinet: [7.4, 0, -6.55], table: [7.3, 0, -2.0], pile: [7.0, 0, 2.7], van: [2.4, 0, 1.7],
+  board: [-1.3, 3.15, -6.9], bench: [-8.6, 1.1, -1.9], mug: [-6.9, 0, -6.1], lounge: [-6.6, 0, 3.4], cabinet: [7.4, 0, -6.55], table: [7.3, 0, -2.0], pile: [7.0, 0, 2.7], van: [2.4, 0, 1.7], plan: [0.75, 0, -2.75],
 };
-const C = { cream: '#efdcb4', teal: '#1f6f6b', tealD: '#14504f', ink: '#2a1d1a', red: '#ef4a2a', orange: '#f58a2c', gold: '#ffc23d', wood: '#a9703f', woodD: '#7a4c2c', concrete: '#c9ad86', steel: '#8d9a98' };
+const BRASS = '#d9a03c', HALF = Math.PI / 2;
 
-function room() {
-  const k = new Kit({ ao: 0.05 }), { x: X, z: Z, h: H } = ROOM;
-  // 地面：水泥大板 + 屋外沥青
-  k.add(quad(60, 30), '#8f6f58', 'matte', { rx: -Math.PI / 2, y: -0.03, z: Z + 14.9 });
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) k.add(quad(3.76, 3.46), (i + j) % 2 ? '#cfb48c' : '#c7aa81', 'satin', { rx: -Math.PI / 2, x: -7.6 + i * 3.8, z: -5.25 + j * 3.5 });
-  k.add(quad(X * 2, Z * 2), '#a3835f', 'matte', { rx: -Math.PI / 2, y: -0.006 });
-  k.add(box(X * 2 + 0.6, 0.12, 0.3), C.gold, 'matte', { y: -0.03, z: Z + 0.12 });
-  // 停车位框线
-  k.at({ x: SPOT.van[0], z: SPOT.van[2], ry: -0.62 }, (q) => { for (const s of [-1, 1]) q.add(quad(0.12, 6.4), '#fff3d2', 'matte', { rx: -Math.PI / 2, x: s * 1.75, y: 0.008 }); q.add(quad(3.62, 0.12), '#fff3d2', 'matte', { rx: -Math.PI / 2, z: -3.2, y: 0.008 }); });
-  // 三面墙：上奶油、下青绿、中间三色腰线
-  const wall = (w, o, holes = []) => k.at(o, (q) => {
-    q.add(quad(w, 1.5), C.teal, 'satin', { y: 0.75 });
-    q.add(quad(w, H - 1.5), C.cream, 'matte', { y: 1.5 + (H - 1.5) / 2 });
-    [C.red, C.orange, C.gold].forEach((c, i) => q.add(box(w, 0.13, 0.03, 0.004), c, 'satin', { y: 1.57 + i * 0.13, z: 0.01 }));
-    q.add(box(w, 0.2, 0.08, 0.02), C.tealD, 'satin', { y: 0.1, z: 0.03 });
-    q.add(box(w, 0.22, 0.2, 0.03), C.woodD, 'satin', { y: H - 0.1, z: 0.08 });
-    for (const [hx, hy, hw, hh] of holes) { // 工业窗：暖色天光
-      q.add(box(hw + 0.26, hh + 0.26, 0.1, 0.03), C.tealD, 'satin', { x: hx, y: hy, z: 0.03 });
-      q.add(quad(hw, hh), (x, y) => (y > hy + hh * 0.1 ? '#ffcf86' : '#ff9d5c'), 'warm', { x: hx, y: hy, z: 0.1 });
-      for (let i = 1; i < 4; i++) q.add(box(0.05, hh, 0.05, 0.01), C.tealD, 'satin', { x: hx - hw / 2 + (hw * i) / 4, y: hy, z: 0.12 });
-      for (let i = 1; i < 3; i++) q.add(box(hw, 0.05, 0.05, 0.01), C.tealD, 'satin', { x: hx, y: hy - hh / 2 + (hh * i) / 3, z: 0.12 });
-    }
-  });
-  wall(X * 2, { z: -Z }, [[-8.0, 4.55, 2.2, 1.2], [3.75, 3.95, 2.1, 2.1]]);
-  wall(Z * 2, { x: -X, ry: Math.PI / 2 }, [[-4.0, 3.95, 3.2, 2.1]]);
-  wall(Z * 2, { x: X, ry: -Math.PI / 2 }, [[2.2, 3.95, 3.2, 2.1]]);
-  // 屋架与吊灯
-  for (const z of [-4.2, 0.2]) k.add(box(X * 2, 0.26, 0.24, 0.03), C.woodD, 'satin', { y: H + 0.04, z });
-  for (const [x, z, y] of [[-6.4, 2.6, 4.4], [3.4, -2.2, 5.1], [3.4, 3.0, 5.2]]) {
-    k.add(cyl(0.02, 0.02, H - y, 6), C.ink, 'matte', { x, y: y + (H - y) / 2, z });
-    k.add(lathe([[0.1, 0.3], [0.16, 0.2], [0.55, -0.12], [0.5, -0.12], [0.1, 0.16]], 18, 0.01), C.red, 'gloss', { x, y, z });
-    k.add(sphere(0.15, 10, 8), '#ffe0a0', 'glow', { x, y: y - 0.04, z });
-  }
-  return k.mesh({ cast: false });
-}
-
-/** 工作台：洞洞板挂满工具 */
-function bench() {
-  const k = new Kit();
-  k.at({ x: -ROOM.x, z: SPOT.bench[2], ry: Math.PI / 2 }, (q) => {
-    q.add(box(4.4, 0.14, 0.95, 0.03), C.wood, 'satin', { y: 0.95, z: 0.55 });
-    for (const x of [-2, -0.7, 0.7, 2]) q.add(box(0.14, 0.9, 0.8, 0.02), C.woodD, 'satin', { x, y: 0.45, z: 0.5 });
-    q.add(box(1.15, 0.62, 0.78, 0.03), C.red, 'paint', { x: 1.35, y: 0.55, z: 0.52 }); for (let i = 0; i < 3; i++) q.add(box(0.5, 0.05, 0.06, 0.02), C.gold, 'gold', { x: 1.35, y: 0.38 + i * 0.19, z: 0.94 });
-    q.add(box(4.3, 1.75, 0.07, 0.02), C.wood, 'matte', { y: 2.2 + 0.05, z: 0.05 }); q.add(box(4.5, 0.12, 0.13, 0.02), C.woodD, 'satin', { y: 3.16, z: 0.07 });
-    // 挂具：扳手、锤子、断线钳、绳盘、锯
-    const wrench = (x, y, s) => { q.add(box(0.09 * s, 0.72 * s, 0.05), C.steel, 'metal', { x, y, z: 0.13 }); q.add(torus(0.12 * s, 0.045 * s, 6, 12, 4.6), C.steel, 'metal', { x, y: y + 0.42 * s, z: 0.13, rz: 2.5 }); };
-    wrench(-1.9, 2.25, 1.1); wrench(-1.55, 2.2, 0.9); wrench(-1.26, 2.16, 0.72);
-    q.add(box(0.08, 0.8, 0.07), C.wood, 'satin', { x: -0.72, y: 2.15, z: 0.13 }); q.add(box(0.42, 0.18, 0.16, 0.03), C.steel, 'metal', { x: -0.72, y: 2.58, z: 0.14 });
-    q.both((r, s) => { r.add(box(0.09, 0.62, 0.06), C.red, 'gloss', { x: 0.1 + 0.11 * s, y: 1.98, z: 0.13, rz: -0.16 * s }); }); q.add(cyl(0.1, 0.1, 0.08, 10), C.steel, 'metal', { x: 0.1, y: 2.34, z: 0.13, rx: Math.PI / 2 }); q.both((r, s) => r.add(box(0.09, 0.32, 0.05), C.steel, 'metal', { x: 0.1 + 0.05 * s, y: 2.52, z: 0.13, rz: 0.2 * s }));
-    q.add(torus(0.3, 0.075, 8, 22), '#e9c98a', 'cloth', { x: 0.95, y: 2.3, z: 0.14 }); q.add(torus(0.3, 0.075, 8, 22), '#d9b877', 'cloth', { x: 0.97, y: 2.27, z: 0.24 });
-    q.add(box(0.75, 0.24, 0.02), C.steel, 'metal', { x: 1.75, y: 2.45, z: 0.12, rz: -0.1 }); q.add(box(0.26, 0.3, 0.07, 0.03), C.orange, 'gloss', { x: 1.3, y: 2.5, z: 0.12, rz: -0.1 });
-    // 桌上：台灯、喷枪罐、图纸卷、台钳
-    q.add(cyl(0.2, 0.2, 0.05, 16), C.ink, 'satin', { x: -1.8, y: 1.05, z: 0.55 }); q.add(cyl(0.025, 0.025, 0.55, 6), C.ink, 'satin', { x: -1.72, y: 1.3, z: 0.55, rz: -0.3 }); q.add(lathe([[0.04, 0.14], [0.2, -0.08], [0.17, -0.08], [0.03, 0.1]], 14, 0.01), C.gold, 'gloss', { x: -1.55, y: 1.58, z: 0.55, rz: 0.6 }); q.add(sphere(0.07, 8, 6), '#ffe9b8', 'glow', { x: -1.52, y: 1.52, z: 0.55 });
-    q.add(cyl(0.06, 0.06, 0.8, 10), '#f4efe0', 'matte', { x: -0.85, y: 1.09, z: 0.6, rz: Math.PI / 2, ry: 0.3 }); q.add(cyl(0.05, 0.05, 0.7, 10), '#9fc3c0', 'matte', { x: -0.8, y: 1.08, z: 0.76, rz: Math.PI / 2, ry: -0.1 });
-    q.add(box(0.34, 0.2, 0.24, 0.04), C.teal, 'metal', { x: 1.75, y: 1.13, z: 0.6 }); q.add(box(0.12, 0.2, 0.3, 0.03), C.teal, 'metal', { x: 1.9, y: 1.3, z: 0.6 }); q.add(cyl(0.02, 0.02, 0.4, 6), C.steel, 'metal', { x: 1.75, y: 1.2, z: 0.82, rz: Math.PI / 2 });
-    for (let i = 0; i < 3; i++) q.add(cyl(0.09, 0.09, 0.26, 12), [C.red, C.gold, C.teal][i], 'gloss', { x: 0.55 + i * 0.22, y: 1.15, z: 0.42 });
-  });
-  // 地上：轮胎堆、油桶
-  for (let i = 0; i < 3; i++) k.add(torus(0.34, 0.15, 8, 20), '#3a2c28', 'rubber', { x: -8.7 + i * 0.03, y: 0.16 + i * 0.29, z: 0.95, rx: Math.PI / 2 });
-  k.add(cyl(0.36, 0.36, 1.05, 18), C.orange, 'paint', { x: -8.85, y: 0.53, z: -4.85 }); for (const y of [0.3, 0.76]) k.add(torus(0.36, 0.03, 6, 20), '#c96a1c', 'paint', { x: -8.85, y, z: -4.85, rx: Math.PI / 2 });
-  return k.mesh();
-}
-
-/** 休息角：沙发、地毯、茶几、收音机、落地灯 */
-function lounge() {
-  const k = new Kit(), [lx, , lz] = SPOT.lounge;
-  k.add(cyl(2.25, 2.25, 0.03, 40), C.red, 'cloth', { x: lx, y: 0.012, z: lz, ao: 0 }); k.add(cyl(1.75, 1.75, 0.035, 40), C.orange, 'cloth', { x: lx, y: 0.016, z: lz, ao: 0 }); k.add(cyl(1.2, 1.2, 0.04, 36), C.gold, 'cloth', { x: lx, y: 0.02, z: lz, ao: 0 });
-  k.at({ x: -8.35, z: lz - 0.1, ry: Math.PI / 2 }, (q) => { // 长沙发，面朝 +X
-    q.add(soft(3.3, 0.42, 1.05, 0.12), '#c8652c', 'cloth', { y: 0.35 }); q.add(soft(3.3, 0.85, 0.36, 0.14), '#b95724', 'cloth', { y: 0.78, z: -0.42 });
-    q.both((r, s) => r.add(soft(0.36, 0.66, 1.08, 0.14), '#b95724', 'cloth', { x: 1.62 * s, y: 0.5 })); for (let i = -1; i <= 1; i++) q.add(soft(0.92, 0.2, 0.84, 0.08), '#df7f3e', 'cloth', { x: i * 0.96, y: 0.6, z: 0.06 });
-    q.add(soft(0.48, 0.44, 0.16, 0.08), C.gold, 'cloth', { x: -1.12, y: 0.88, z: -0.14, rx: -0.25, rz: 0.2 }); q.both((r, s) => { r.add(cyl(0.05, 0.04, 0.16, 8), C.woodD, 'satin', { x: 1.45 * s, y: 0.08, z: 0.4 }); });
-  });
-  k.add(cyl(0.62, 0.62, 0.07, 28), C.wood, 'gloss', { x: lx + 0.1, y: 0.46, z: lz }); k.add(cyl(0.1, 0.24, 0.42, 12), C.woodD, 'satin', { x: lx + 0.1, y: 0.22, z: lz });
-  k.add(box(0.42, 0.05, 0.3), '#fff3d2', 'matte', { x: lx, y: 0.52, z: lz + 0.2, ry: 0.4 }); k.add(cyl(0.07, 0.06, 0.15, 10), C.red, 'gloss', { x: lx + 0.42, y: 0.57, z: lz - 0.16 }); k.add(cyl(0.07, 0.06, 0.15, 10), C.cream, 'gloss', { x: lx - 0.2, y: 0.57, z: lz - 0.3 });
-  // 收音机柜
-  k.at({ x: -8.85, z: 6.15, ry: Math.PI / 2 }, (q) => { q.add(box(1.1, 0.7, 0.6, 0.04), C.wood, 'satin', { y: 0.45 }); q.both((r, s) => r.add(cyl(0.17, 0.17, 0.03, 18), C.ink, 'cloth', { x: 0.3 * s, y: 0.45, z: 0.31, rx: Math.PI / 2 })); q.add(box(0.7, 0.34, 0.34, 0.06), C.cream, 'gloss', { y: 0.97 }); q.add(cyl(0.1, 0.1, 0.03, 14), C.red, 'gloss', { x: 0.2, y: 0.97, z: 0.18, rx: Math.PI / 2 }); q.add(box(0.26, 0.12, 0.02), '#ffdf9a', 'warm', { x: -0.14, y: 1.0, z: 0.18 }); });
-  // 落地灯
-  k.add(cyl(0.24, 0.24, 0.05, 18), C.ink, 'satin', { x: -8.8, y: 0.03, z: 1.35 }); k.add(cyl(0.025, 0.025, 1.7, 8), C.gold, 'gold', { x: -8.8, y: 0.88, z: 1.35 }); k.add(lathe([[0.2, 0.42], [0.36, 0], [0.33, 0], [0.18, 0.4]], 20, 0.01), '#ffd58a', 'warm', { x: -8.8, y: 1.62, z: 1.35 });
-  return k.mesh();
-}
-
-/** 入案墙：身高刻度，技能页背景 */
-function mugWall() {
-  const [x, , z] = SPOT.mug, g = new THREE.Group();
-  const t = textTex(512, 512, (c, w, h) => {
-    c.fillStyle = '#f7ecd0'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 8; i++) { const y = h - 40 - i * 60; c.fillStyle = i % 2 ? '#2a1d1a' : '#ef4a2a'; c.fillRect(0, y - 2, w, i % 2 ? 4 : 7); fitText(c, String(100 + i * 15), 44, y - 22, 80, 34, { font: '"Barlow Condensed",Arial', weight: 700 }); fitText(c, String(100 + i * 15), w - 44, y - 22, 80, 34, { font: '"Barlow Condensed",Arial', weight: 700 }); }
-  });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.7), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 })); m.position.set(x, 1.78, -ROOM.z + 0.06); m.receiveShadow = true;
-  const k = new Kit(); k.add(box(2.95, 2.95, 0.05, 0.02), C.ink, 'satin', { x, y: 1.78, z: -ROOM.z + 0.02 }); k.add(cyl(0.75, 0.8, 0.12, 28), C.ink, 'satin', { x, y: 0.06, z }); k.add(torus(0.74, 0.03, 6, 32), C.gold, 'gold', { x, y: 0.12, z, rx: Math.PI / 2 });
-  g.add(m, k.mesh()); return g;
-}
-
-/** 奖杯柜：3x2 六格，返回格子中心 */
-function cabinet() {
-  const [x, , z] = SPOT.cabinet, k = new Kit(), slots = [];
-  const W = 3.5, H = 3.1;
-  k.add(box(W + 0.3, H + 0.2, 0.08, 0.02), C.woodD, 'satin', { x, y: 0.5 + H / 2, z: z - 0.36 }); k.add(box(W + 0.36, 0.42, 0.95, 0.04), C.woodD, 'satin', { x, y: 0.21, z });
-  for (let i = 0; i <= 3; i++) k.add(box(0.11, H, 0.74, 0.02), C.wood, 'satin', { x: x - W / 2 + (W * i) / 3, y: 0.45 + H / 2, z });
-  for (let i = 0; i <= 2; i++) k.add(box(W + 0.12, 0.11, 0.78, 0.02), C.wood, 'satin', { x, y: 0.47 + (H * i) / 2, z });
-  k.add(box(W + 0.5, 0.18, 0.95, 0.04), C.woodD, 'satin', { x, y: 0.5 + H + 0.1, z });
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) { const sx = x - W / 3 + (W * c) / 3, sy = 0.53 + (H * (1 - r)) / 2; slots.push(new THREE.Vector3(sx, sy, z)); k.add(quad(W / 3 - 0.12, H / 2 - 0.12), '#2f8178', 'satin', { x: sx, y: sy + H / 4 - 0.05, z: z - 0.3 }); k.add(box(0.5, 0.04, 0.1, 0.01), '#ffe0a0', 'glow', { x: sx, y: sy + H / 2 - 0.14, z: z + 0.22 }); k.add(cyl(0.28, 0.3, 0.09, 20), C.cream, 'gloss', { x: sx, y: sy + 0.045, z }); }
-  return { mesh: k.mesh(), slots };
-}
-
-/** 生意沙盘桌；slots 为六栋小楼位置 */
-function tableTop() {
-  const [x, , z] = SPOT.table, k = new Kit(), slots = [];
-  k.add(box(3.3, 0.16, 2.1, 0.04), C.woodD, 'satin', { x, y: 0.86, z }); k.add(box(3.1, 0.06, 1.9, 0.02), '#7fae7a', 'cloth', { x, y: 0.95, z });
-  for (const [a, b] of [[-1.45, -0.85], [1.45, -0.85], [-1.45, 0.85], [1.45, 0.85]]) k.add(cyl(0.07, 0.05, 0.8, 8), C.woodD, 'satin', { x: x + a, y: 0.4, z: z + b });
-  k.add(box(3.1, 0.02, 0.24, 0.004), '#7b6a66', 'matte', { x, y: 0.985, z }); for (let i = 0; i < 9; i++) k.add(box(0.18, 0.02, 0.03, 0.004), '#fff3d2', 'matte', { x: x - 1.36 + i * 0.34, y: 0.988, z });
-  for (let i = 0; i < 6; i++) slots.push(new THREE.Vector3(x - 1.0 + (i % 3) * 1.0, 0.98, z + (i < 3 ? -0.52 : 0.52)));
-  return { mesh: k.mesh(), slots };
-}
-
-/** 六门生意的小楼模型（约 0.7m） */
-const SHOP = [
-  (k) => { k.add(box(0.7, 0.5, 0.56, 0.04), '#8fcac4', 'satin', { y: 0.25 }); k.add(box(0.78, 0.1, 0.64, 0.03), '#fff3d2', 'satin', { y: 0.53 }); k.add(cyl(0.17, 0.17, 0.04, 20), C.ink, 'satin', { y: 0.27, z: 0.29, rx: Math.PI / 2 }); k.add(cyl(0.13, 0.13, 0.05, 20), '#dff6f4', 'warm', { y: 0.27, z: 0.295, rx: Math.PI / 2 }); k.add(box(0.5, 0.16, 0.06, 0.02), C.red, 'gloss', { y: 0.66, z: 0.2 }); },
-  (k) => { k.add(box(0.66, 0.42, 0.52, 0.03), C.red, 'satin', { y: 0.21 }); k.add(box(0.9, 0.08, 0.72, 0.03), C.ink, 'satin', { y: 0.46 }); k.add(box(0.6, 0.12, 0.44, 0.03), C.ink, 'satin', { y: 0.55 }); k.add(box(0.34, 0.2, 0.03), '#ffdf9a', 'warm', { y: 0.2, z: 0.265 }); k.both((q, s) => q.add(sphere(0.07, 10, 8), '#ff7a4a', 'glow', { x: 0.34 * s, y: 0.36, z: 0.34 })); k.add(lathe([[0.05, 0], [0.18, 0.12], [0.16, 0.12]], 16, 0.01), C.cream, 'gloss', { y: 0.62 }); },
-  (k) => { k.both((q, s) => q.add(box(0.12, 0.42, 0.6, 0.03), C.cream, 'satin', { x: 0.32 * s, y: 0.21 })); for (let i = 0; i < 5; i++) k.add(box(0.8, 0.1, 0.13, 0.02), i % 2 ? '#fff3d2' : '#3f9aa0', 'satin', { y: 0.46, z: -0.26 + i * 0.13 }); k.add(cyl(0.1, 0.1, 0.42, 12), C.red, 'cloth', { x: -0.18, y: 0.2 }); k.add(cyl(0.1, 0.1, 0.42, 12), C.gold, 'cloth', { x: 0.18, y: 0.2, z: -0.1 }); k.add(box(0.5, 0.18, 0.05, 0.02), C.gold, 'warm', { y: 0.62 }); },
-  (k) => { k.add(box(0.7, 0.56, 0.56, 0.05), '#8e2f45', 'satin', { y: 0.28 }); for (let i = 0; i < 4; i++) k.add(box(0.05, 0.4, 0.02, 0.005), i % 2 ? '#ff9d5c' : '#ffcf6b', 'glow', { x: -0.27 + i * 0.18, y: 0.32, z: 0.29 }); k.add(cyl(0.02, 0.02, 0.14, 6), C.ink, 'satin', { y: 0.62 }); k.add(sphere(0.16, 12, 9), '#dfe6e8', 'chrome', { y: 0.8 }); },
-  (k) => { k.add(box(0.78, 0.07, 0.6, 0.02), C.cream, 'satin', { y: 0.035 }); k.add(box(0.62, 0.4, 0.42, 0.02), '#e9d8b4', 'satin', { y: 0.27, z: -0.05 }); for (let i = 0; i < 4; i++) k.add(cyl(0.04, 0.045, 0.4, 10), '#fff8e6', 'satin', { x: -0.27 + i * 0.18, y: 0.27, z: 0.2 }); k.add(box(0.76, 0.08, 0.6, 0.02), C.gold, 'gold', { y: 0.5 }); k.add(box(0.44, 0.08, 0.4, 0.02), C.cream, 'satin', { y: 0.58 }); k.add(box(0.2, 0.24, 0.02), C.red, 'satin', { y: 0.24, z: 0.17 }); },
-  (k) => { k.add(cyl(0.42, 0.44, 0.05, 26), '#4fa5a8', 'gloss', { y: 0.025 }); k.add(cyl(0.26, 0.33, 0.12, 20), '#f1d79a', 'matte', { y: 0.09 }); k.add(tube([[0.05, 0.12, 0], [0.1, 0.35, 0], [0.02, 0.58, 0]], 0.035, 8, 7), C.wood, 'satin'); for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; k.add(sphere(1, 8, 6), '#3f8f55', 'satin', { x: 0.02 + Math.cos(a) * 0.15, y: 0.57, z: Math.sin(a) * 0.15, ry: -a, rz: -0.45, sx: 0.18, sy: 0.02, sz: 0.06 }); } k.add(box(0.2, 0.15, 0.16, 0.02), C.cream, 'satin', { x: -0.14, y: 0.21, z: 0.03 }); k.add(box(0.24, 0.05, 0.2, 0.02), C.red, 'satin', { x: -0.14, y: 0.31, z: 0.03 }); },
+// ---------------------------------------------------------------- 灯
+const W1 = '#ffcb94', HOT = '#ffe0b8';
+/** 全部灯位。cone: [底半径, 长度, 亮度] 有的话画出光锥 */
+const LAMPS = [
+  { p: [-6.15, 3.55, 3.4], at: [-6.15, 3.41, 3.4], to: [-6.15, 0, 3.4], a: 1.02, soft: 0.5, c: W1, k: 40, cone: [2.5, 3.3, 0.09] },   // 休息角吊灯
+  { p: [-8.55, 3.46, -3.05], to: [-8.95, 1.4, -3.05], a: 0.98, soft: 0.6, c: HOT, k: 12, cone: [1.05, 2.0, 0.09] }, { p: [-8.55, 3.46, -0.75], to: [-8.95, 1.4, -0.75], a: 0.98, soft: 0.6, c: HOT, k: 12, cone: [1.05, 2.0, 0.09] }, // 工具墙
+  { p: [-3.5, 5.06, -6.1], to: [-3.5, 3.0, -6.75], a: 0.98, soft: 0.62, c: HOT, k: 15, cone: [1.15, 2.3, 0.077] }, { p: [-1.3, 5.06, -6.1], to: [-1.3, 3.0, -6.75], a: 0.98, soft: 0.62, c: HOT, k: 15, cone: [1.15, 2.3, 0.077] }, { p: [0.9, 5.06, -6.1], to: [0.9, 3.0, -6.75], a: 0.98, soft: 0.62, c: HOT, k: 15, cone: [1.15, 2.3, 0.077] }, // 照片板
+  { p: [1.05, 4.45, 0.1], at: [1.05, 4.31, 0.1], to: [1.05, 0, 0.1], a: 0.95, soft: 0.5, c: W1, k: 44, cone: [2.4, 4.1, 0.068] }, { p: [3.9, 4.45, 2.9], at: [3.9, 4.31, 2.9], to: [3.9, 0, 2.9], a: 0.95, soft: 0.5, c: W1, k: 44, cone: [2.4, 4.1, 0.068] }, // 车位
+  { p: [7.3, 2.72, -2.0], to: [7.3, 0, -2.0], a: 1.0, soft: 0.4, c: HOT, k: 16, cone: [1.7, 1.75, 0.108] },          // 沙盘低垂的台球灯
+  { p: [6.5, 4.75, -5.35], to: [6.7, 1.5, -6.6], a: 0.7, soft: 0.6, c: HOT, k: 20, cone: [1.2, 3.0, 0.045] }, { p: [8.3, 4.75, -5.35], to: [8.1, 1.5, -6.6], a: 0.7, soft: 0.6, c: HOT, k: 20, cone: [1.2, 3.0, 0.045] }, // 奖杯柜
+  { p: [6.9, 3.95, 2.9], at: [6.9, 3.81, 2.9], to: [6.9, 0, 2.9], a: 0.86, soft: 0.5, c: W1, k: 40, cone: [2.1, 3.7, 0.081] },              // 钱堆
+  { p: [-6.3, 4.6, -3.9], to: [-6.95, 1.5, -6.9], a: 0.62, soft: 0.45, c: HOT, k: 34, cone: [1.5, 3.4, 0.054] },     // 入案墙
+  { p: [3.85, 3.6, -6.35], c: '#ff5a24', k: 4.2, far: 7 }, { p: [-8.3, 1.1, 0], c: '#ff9a50', k: 1.1, far: 4 }, { p: [-8.95, 1.7, 5.75], c: '#ffb25a', k: 2.6, far: 5 }, { p: [0.01, 1.2, -3.0], c: '#ffd08a', k: 0.7, far: 2.6 }, // 霓虹、点唱机、落地灯、作战桌台灯
+  { p: [8.9, 0.12, 1.2], c: '#ff9440', k: 1.1, far: 4 }, { p: [8.9, 0.12, 2.6], c: '#ff9440', k: 1.1, far: 4 }, { p: [8.9, 0.12, 4.0], c: '#ff9440', k: 1.1, far: 4 }, // 卷帘门缝
+  { p: [8.2, 0.95, 0.75], c: '#ffb440', k: 0.9, far: 3 },                                                             // 保险柜里的金光
 ];
-export function shopModel(i, owned) {
-  const g = new THREE.Mesh(owned ? cachedGeo('hub_shop' + i, SHOP[i]) : cachedGeo('hub_lot', (k) => { k.add(box(0.66, 0.05, 0.5, 0.01), '#9fb98a', 'matte', { y: 0.025 }); k.add(cyl(0.015, 0.015, 0.3, 5), C.woodD, 'satin', { y: 0.18 }); k.add(box(0.3, 0.17, 0.03, 0.01), C.cream, 'satin', { y: 0.3 }); k.add(box(0.18, 0.03, 0.02, 0.004), C.red, 'satin', { y: 0.3, z: 0.02 }); }), toyMat);
-  g.castShadow = g.receiveShadow = true; return g;
+const JUKE = [-8.98, 0.0]; // 点唱机：工具墙与沙发之间
+/** 挡光的大件 */
+const BOXES = [
+  [-9.5, 0.86, -4.15, -8.42, 1.02, 0.35], [-9.4, 0, -4.1, -8.5, 0.85, -2.6], [-9.4, 0, -1.2, -8.5, 0.85, 0.32], // 工作台
+  [-8.95, 0, 1.6, -7.85, 0.62, 5.0], [-8.95, 0.5, 1.6, -8.55, 1.25, 5.0], [-7.1, 0.42, 2.66, -5.6, 0.48, 4.14], [-6.45, 0, 0.7, -5.45, 0.8, 1.6], [-3.4, 0.6, -6.65, -2.6, 0.78, -6.15], // 沙发、茶几、单椅
+  [5.65, 0.78, -3.05, 8.95, 1.0, -0.95], [5.5, 0, -7, 9.3, 3.8, -6.1], [-0.35, 0.7, -3.45, 1.85, 0.92, -2.05],       // 沙盘、奖杯柜、作战桌
+  [5.25, 0.02, 1.3, 8.75, 0.16, 4.1], [8.1, 0.1, -0.35, 9.4, 1.8, 0.95], [8.4, 0.82, 4.95, 9.2, 0.9, 6.25],          // 托盘、保险柜、点钞桌
+  [1.35, 0.3, 0.1, 3.5, 2.1, 3.35], [0.5, 0.3, 1.9, 2.6, 2.1, 4.1], [2.4, 0.3, -0.5, 4.3, 2.1, 1.4],               // 面包车（斜停，用三段近似）
+  [-8.5, 0, -6.75, -5.35, 0.12, -5.4], [-9.4, 0, JUKE[1] - 0.45, -8.7, 1.6, JUKE[1] + 0.45], [2.95, 0, -6.55, 4.75, 1.4, -5.65],
+];
+/** 油渍：[x, z, 半径, 深浅] */
+const SPILLS = [[2.9, 0.9, 1.15, 0.8], [1.5, 3.1, 0.5, 0.7], [-7.4, -2.6, 0.6, 0.65], [-3.2, 0.5, 0.42, 0.55], [5.4, -4.2, 0.5, 0.5], [0.4, 5.9, 0.7, 0.5], [-6.0, -3.5, 0.36, 0.6]];
+
+// ---------------------------------------------------------------- 奖杯柜与沙盘
+/** 奖杯柜：3x2 六格，丝绒衬底、黄铜包边、每格顶上一盏小灯。返回格子中心 */
+function cabinet(k) {
+  const [x, , z] = SPOT.cabinet, slots = [], W = 3.5, H = 3.1, WD = '#7a4526', WL = '#9a5d33';
+  k.add(box(W + 0.3, H + 0.2, 0.08, 0.02), WD, 'wood', { x, y: 0.5 + H / 2, z: z - 0.36 }); k.add(box(W + 0.4, 0.42, 0.98, 0.03), WD, 'polished', { x, y: 0.21, z }); k.add(box(W + 0.5, 0.07, 1.06, 0.02), WL, 'polished', { x, y: 0.43, z }); for (let i = 0; i < 3; i++) k.add(box(W / 3 - 0.16, 0.24, 0.03, 0.012), WL, 'polished', { x: x + (i - 1) * (W / 3), y: 0.2, z: z + 0.5 });
+  for (let i = 0; i <= 3; i++) { k.add(box(0.11, H, 0.74, 0.02), WL, 'polished', { x: x - W / 2 + (W * i) / 3, y: 0.45 + H / 2, z }); k.add(bx(0.03, H - 0.1, 0.02), BRASS, 'brass', { x: x - W / 2 + (W * i) / 3, y: 0.45 + H / 2, z: z + 0.378 }); }
+  for (let i = 0; i <= 2; i++) { k.add(box(W + 0.12, 0.11, 0.78, 0.02), WL, 'polished', { x, y: 0.47 + (H * i) / 2, z }); k.add(bx(W, 0.028, 0.02), BRASS, 'brass', { x, y: 0.47 + (H * i) / 2, z: z + 0.398 }); }
+  k.add(box(W + 0.5, 0.16, 0.98, 0.03), WD, 'polished', { x, y: 0.5 + H + 0.1, z }); k.add(box(W + 0.62, 0.08, 1.08, 0.02), WL, 'polished', { x, y: 0.5 + H + 0.22, z }); k.add(cyl(0.62, 0.62, 0.1, 40, 0.02), WD, 'polished', { x, y: 0.5 + H + 0.26, z: z + 0.38, rx: HALF, sz: 0.5 }); k.add(lathe([[0, 0], [0.22, 0], [0.22, 0.03], [0.17, 0.05], [0.13, 0.02], [0.05, 0.06], [0, 0.07]], 12, 0.006), BRASS, 'brass', { x, y: 0.5 + H + 0.42, z: z + 0.42, rx: HALF });
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+    const sx = x - W / 3 + (W * c) / 3, sy = 0.53 + (H * (1 - r)) / 2; slots.push(new THREE.Vector3(sx, sy, z)); const wd = W / 3 - 0.12, hh = H / 2 - 0.12;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { const u = (i + 0.5) / 4 - 0.5, v = (j + 0.5) / 5, g = Math.exp(-((u * 2.4) ** 2)) * (0.25 + 0.75 * v); k.add(quad(wd / 4, hh / 5), '#1f7468', [0.9, 0, 0.1 + g * 0.5], { x: sx + u * wd, y: sy + (v * hh) - 0.0, z: z - 0.3, ao: 0 }); } // 丝绒背板被顶灯照亮
+    k.add(bx(0.46, 0.035, 0.09), BRASS, 'brass', { x: sx, y: sy + hh - 0.03, z: z + 0.2 }); k.add(bx(0.4, 0.02, 0.05), '#ffe0a0', 'hot', { x: sx, y: sy + hh - 0.05, z: z + 0.2 });
+    k.add(cyl(0.27, 0.3, 0.075, 28), '#8e2f45', 'velvet', { x: sx, y: sy + 0.038, z }); k.add(torus(0.285, 0.012, 6, 32), BRASS, 'brass', { x: sx, y: sy + 0.072, z, rx: HALF }); k.add(bx(0.34, 0.075, 0.012), BRASS, 'brass', { x: sx, y: sy + 0.02, z: z + 0.395 });
+  }
+  return slots;
 }
+/** 生意沙盘：台球桌似的厚木桌，上面一座微缩小城。slots 为六栋小楼的位置 */
+function tableTop(k) {
+  const [x, , z] = SPOT.table, slots = [], W = 3.3, D = 2.1;
+  k.add(box(W, 0.2, D, 0.04), '#7a4526', 'polished', { x, y: 0.85, z }); for (const s of [-1, 1]) { k.add(box(W, 0.13, 0.13, 0.03), '#9a5d33', 'polished', { x, y: 0.99, z: z + s * (D / 2 - 0.06) }); k.add(box(0.13, 0.13, D, 0.03), '#9a5d33', 'polished', { x: x + s * (W / 2 - 0.06), y: 0.99, z }); }
+  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { k.add(lathe([[0.11, 0], [0.07, 0.08], [0.1, 0.2], [0.07, 0.3], [0.11, 0.62], [0.13, 0.76]], 18, 0.01), '#7a4526', 'polished', { x: x + a * 1.42, y: 0, z: z + b * 0.82 }); k.add(torus(0.1, 0.014, 6, 20), BRASS, 'brass', { x: x + a * 1.42, y: 0.2, z: z + b * 0.82, rx: HALF }); }
+  k.add(bx(W - 0.24, 0.05, D - 0.24), '#6f9a5e', 'fabric', { x, y: 0.95, z }); const y = 0.978;
+  const road = (w, d, px, pz) => k.add(bx(w, 0.008, d), '#5b5452', 'matte', { x: px, y, z: pz, ao: 0 }); road(W - 0.24, 0.2, x, z); for (const a of [-0.5, 0.5]) road(0.16, D - 0.24, x + a, z);
+  for (let i = 0; i < 12; i++) k.add(bx(0.12, 0.004, 0.02), '#ffe2a0', 'matte', { x: x - 1.4 + i * 0.255, y: y + 0.006, z, ao: 0 }); for (const s of [-1, 1]) for (const a of [-0.5, 0.5]) for (let i = 0; i < 4; i++) k.add(bx(0.025, 0.004, 0.09), '#fff3d2', 'matte', { x: x + a - 0.055 + i * 0.037, y: y + 0.006, z: z + s * 0.16, ao: 0 });
+  // 小树、街灯、来往的小车
+  for (const [a, b, s] of [[-1.42, -0.86, 1], [-1.44, 0.2, 0.8], [1.42, -0.2, 0.9], [1.44, 0.86, 1.1], [-0.6, -0.86, 0.8], [0.62, 0.88, 0.8], [0.38, -0.88, 0.7], [-1.42, 0.86, 0.9], [1.42, -0.86, 0.9]]) { k.add(cyl(0.012 * s, 0.014 * s, 0.09 * s, 6), '#6b4128', 'wood', { x: x + a, y: y + 0.045 * s, z: z + b }); k.add(sphere(0.075 * s, 10, 8), '#3f8f50', 'fur', { x: x + a, y: y + 0.13 * s, z: z + b }); k.add(sphere(0.05 * s, 9, 7), '#59a862', 'fur', { x: x + a + 0.03, y: y + 0.19 * s, z: z + b }); }
+  for (let i = 0; i < 6; i++) { const lx = x - 1.28 + i * 0.51, s = i % 2 ? 1 : -1; k.add(cyl(0.007, 0.009, 0.24, 6), C.ink, 'satin', { x: lx, y: y + 0.12, z: z + s * 0.13 }); k.add(sphere(0.022, 8, 6), '#ffc668', [0.6, 0, 2.6], { x: lx, y: y + 0.25, z: z + s * 0.13 }); }
+  for (const [a, b, r, c] of [[-0.95, 0.05, HALF, C.gold], [0.2, -0.05, -HALF, C.teal], [1.05, 0.05, HALF, C.red], [-0.5, 0.6, 0, '#f4e6c4'], [0.54, -0.55, Math.PI, C.orange]]) k.at({ x: x + a, y: y + 0.004, z: z + b, ry: r }, (q) => { q.add(box(0.07, 0.035, 0.15, 0.012), c, 'paint', { y: 0.03 }); q.add(box(0.06, 0.03, 0.08, 0.012), '#2a3438', 'paint', { y: 0.056, z: -0.01 }); q.both((p, s) => p.add(bx(0.012, 0.01, 0.01), '#ffe6b0', 'glow', { x: 0.022 * s, y: 0.032, z: 0.076, ao: 0 })); });
+  for (let i = 0; i < 6; i++) slots.push(new THREE.Vector3(x - 1.0 + (i % 3) * 1.0, 0.98, z + (i < 3 ? -0.52 : 0.52)));
+  return slots;
+}
+const H1 = ROOM.h + 0.4;
+/** 沙盘上方的台球灯：一根横杆两只绿罩（单独一个网格，看奖杯柜时要收起来） */
+function tableLamp(k) {
+  const [x, , z] = SPOT.table;
+  k.add(cyl(0.016, 0.016, H1 - 2.95, 6), C.ink, 'satin', { x: x - 0.55, y: (H1 + 2.95) / 2, z }); k.add(cyl(0.016, 0.016, H1 - 2.95, 6), C.ink, 'satin', { x: x + 0.55, y: (H1 + 2.95) / 2, z }); k.add(cyl(0.028, 0.028, 1.7, 10), BRASS, 'brass', { x, y: 2.96, z, rz: HALF });
+  for (const s of [-1, 1]) { shade(k, [[0.06, 0.22], [0.2, 0.13], [0.42, -0.1], [0.43, -0.13]], [[0.4, -0.13], [0.18, 0.09], [0.04, 0.16]], '#1f7a5a', { x: x + s * 0.55, y: 2.78, z }); k.add(torus(0.43, 0.012, 6, 32), BRASS, 'brass', { x: x + s * 0.55, y: 2.65, z, rx: HALF }); k.add(sphere(0.09, 10, 8), '#ffdc98', 'hot', { x: x + s * 0.55, y: 2.72, z }); }
+}
+
 
 /** 作战照片板：六张照片 + 红线 + 图钉。redraw(state) 刷新 */
-function planBoard() {
+function planBoard(flatTex, part) {
   const W = 1400, H = 660, bw = 6.7, bh = 3.16, [x, y] = SPOT.board;
   let st = null;
   const at = (i) => [160 + i * 216, i % 2 ? 430 : 210];
@@ -168,31 +114,41 @@ function planBoard() {
     });
     BANKS.forEach((_, i) => { const [px, py] = at(i); g.fillStyle = 'rgba(42,29,26,.4)'; g.beginPath(); g.arc(px + 4, py - 87, 13, 0, 7); g.fill(); g.fillStyle = '#ef4a2a'; g.beginPath(); g.arc(px, py - 92, 13, 0, 7); g.fill(); g.fillStyle = '#ffb3a0'; g.beginPath(); g.arc(px - 4, py - 96, 4, 0, 7); g.fill(); });
   });
-  tex.anisotropy = 8;
-  const g = new THREE.Group(), m = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, emissive: '#fff', emissiveMap: tex, emissiveIntensity: 0.12 }));
-  m.position.set(x, y, -ROOM.z + 0.13); m.receiveShadow = true;
-  const k = new Kit(); const f = 0.17; k.add(box(bw + f * 2, bh + f * 2, 0.1, 0.03), C.woodD, 'satin', { x, y, z: -ROOM.z + 0.05 }); for (const s of [-1, 1]) { k.add(box(bw + f * 2, f, 0.2, 0.04), C.wood, 'gloss', { x, y: y + s * (bh / 2 + f / 2), z: -ROOM.z + 0.12 }); k.add(box(f, bh, 0.2, 0.04), C.wood, 'gloss', { x: x + s * (bw / 2 + f / 2), y, z: -ROOM.z + 0.12 }); }
-  for (const s of [-1, 0, 1]) { k.add(lathe([[0.05, 0.12], [0.17, -0.06], [0.14, -0.06], [0.03, 0.08]], 14, 0.01), C.ink, 'satin', { x: x + s * 2.2, y: y + bh / 2 + 0.5, z: -ROOM.z + 0.5, rx: 0.5 }); k.add(sphere(0.07, 8, 6), '#ffe9b8', 'glow', { x: x + s * 2.2, y: y + bh / 2 + 0.44, z: -ROOM.z + 0.5 }); k.add(cyl(0.02, 0.02, 0.5, 6), C.ink, 'satin', { x: x + s * 2.2, y: y + bh / 2 + 0.6, z: -ROOM.z + 0.26, rx: 1.3 }); }
-  g.add(m, k.mesh({ cast: false }));
-  const pos = (i) => { const [px, py] = at(i); return new THREE.Vector3(x + (px / W - 0.5) * bw, y - (py / H - 0.5) * bh, -ROOM.z + 0.2); };
-  return { group: g, pos, redraw(s) { st = s; tex.redraw(); } };
+  tex.anisotropy = 8; flatTex(new THREE.PlaneGeometry(bw, bh, 18, 9), tex, { x, y, z: -ROOM.z + 0.2 }, { roughness: 0.9 });
+  part((k) => { const f = 0.17, z = -ROOM.z; k.add(box(bw + f * 2, bh + f * 2, 0.16, 0.03), C.woodD, 'wood', { x, y, z: z + 0.08 }); for (const s of [-1, 1]) { k.add(box(bw + f * 2, f, 0.24, 0.04), '#9a5d33', 'polished', { x, y: y + s * (bh / 2 + f / 2), z: z + 0.16 }); k.add(box(f, bh, 0.24, 0.04), '#9a5d33', 'polished', { x: x + s * (bw / 2 + f / 2), y, z: z + 0.16 }); for (const t of [-1, 1]) k.add(cyl(0.05, 0.05, 0.03, 12), BRASS, 'brass', { x: x + s * (bw / 2 + f / 2), y: y + t * (bh / 2 + f / 2), z: z + 0.29, rx: HALF }); } }, { cast: false });
+  const pos = (i) => { const [px, py] = at(i); return new THREE.Vector3(x + (px / W - 0.5) * bw, y - (py / H - 0.5) * bh, -ROOM.z + 0.25); };
+  return { pos, redraw(s) { st = s; tex.redraw(); } };
 }
 
-/** 点钞桌与保险柜，摆在现金堆旁 */
-function vaultCorner() {
-  const k = new Kit();
-  k.at({ x: 8.7, z: 5.75, ry: -Math.PI / 2 }, (q) => { q.add(box(1.5, 1.7, 1.2, 0.08), C.tealD, 'paint', { y: 0.87 }); q.add(box(1.26, 1.44, 0.08, 0.04), C.teal, 'paint', { y: 0.87, z: 0.61 }); q.add(cyl(0.24, 0.24, 0.1, 20), C.gold, 'gold', { x: -0.15, y: 0.95, z: 0.69, rx: Math.PI / 2 }); for (let i = 0; i < 3; i++) q.add(box(0.6, 0.05, 0.05, 0.02), C.gold, 'gold', { x: -0.15, y: 0.95, z: 0.76, rz: (i * Math.PI) / 3 }); q.add(cyl(0.09, 0.09, 0.08, 14), C.cream, 'gloss', { x: 0.36, y: 1.05, z: 0.68, rx: Math.PI / 2 }); });
-  // 现金堆底下的木托盘
-  const [px, , pz] = SPOT.pile;
-  for (let i = 0; i < 9; i++) k.add(box(3.5, 0.05, 0.26, 0.01), i % 2 ? C.wood : '#b57d49', 'matte', { x: px, y: 0.125, z: pz - 1.24 + i * 0.31 }); for (const s of [-1, 0, 1]) k.add(box(0.16, 0.1, 2.75, 0.01), C.woodD, 'matte', { x: px + s * 1.6, y: 0.05, z: pz });
-  return k.mesh();
-}
+// ---------------------------------------------------------------- 总装
+/** 搭好全部静态布景。engine 供地面倒影用 */
+export function buildSet(engine) {
+  const baker = new Baker({ soft: engine.tier >= 2 ? 4 : 2, lamps: LAMPS, boxes: BOXES, sun: SUNBEAM, amb: [0.05, 0.09, 0.095] });
+  const lit = litMat(toyMat.clone()); lit.userData = {}; lit.poster = (map, o = {}) => litMat(new THREE.MeshStandardMaterial({ map, roughness: 0.75, ...o }));
+  const g = new THREE.Group(), room = buildRoom(engine, baker, lit, LAMPS.filter((l) => l.cone).map((l) => ({ p: l.at || l.p, to: l.to, c: l.c, r: l.cone[0], len: l.cone[1], k: l.cone[2] })), SPILLS); g.add(room.group);
+  const part = (fn, { cast = true } = {}) => { const k = new Kit({ ao: 0.12 }), r = fn(k), m = new THREE.Mesh(baker.geo(k.geometry()), lit); m.castShadow = false; if (cast) solid.push(m); m.receiveShadow = true; g.add(m); fn.mesh = m; return r; };
+  // 影子已经烤进布景，中低画质就不再为家具重画一遍阴影
+  const solid = [], shade0 = () => { for (const m of solid) m.castShadow = engine.tier >= 2; }; engine.onQuality.add(shade0);
+  const flatTex = (geo, tex, o, mt) => { const m = new THREE.Mesh(geo, lit.poster(tex, mt)); m.position.set(o.x, o.y, o.z); m.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); m.updateMatrix(); baker.geo(geo, m.matrix); m.receiveShadow = true; g.add(m); return m; };
 
-/** 搭好全部静态布景 */
-export function buildSet() {
-  const g = new THREE.Group(), cab = cabinet(), tab = tableTop(), board = planBoard();
-  g.add(room(), bench(), lounge(), mugWall(), cab.mesh, tab.mesh, board.group, vaultCorner());
-  return { group: g, trophySlots: cab.slots, shopSlots: tab.slots, board };
+  part((k) => bench(k, SPOT.bench[2])); part((k) => { lounge(k, SPOT.lounge[0], SPOT.lounge[2]); jukebox(k, ...JUKE, HALF); });
+  part((k) => { planTable(k, SPOT.plan[0], SPOT.plan[2], 0.22); mugProps(k, SPOT.mug[0], SPOT.mug[2]); });
+  const trophySlots = part((k) => cabinet(k)), shopSlots = part((k) => tableTop(k)); part((k) => { vaultCorner(k, SPOT.pile[0], SPOT.pile[2]); clutter(k); });
+  const strong = (k) => { safe(k); pendant(k, 6.9, 3.97, 2.9, { r: 0.52 }); }; part(strong); part(tableLamp, { cast: false }); part(seatBox); const lamp = tableLamp.mesh, seat = seatBox.mesh;
+  part((k) => { // 灯具与车位漆线：不投影
+    for (const [x, y, z] of [[-6.15, 3.55, 3.4], [1.05, 4.45, 0.1], [3.9, 4.45, 2.9]]) pendant(k, x, y + 0.02, z, { r: 0.52 }); for (const z of [-3.05, -0.75]) gooseneck(k, -9.5, 3.55, z, HALF, { reach: 0.95 }); for (const x of [-3.5, -1.3, 0.9]) gooseneck(k, x, 5.15, -7, 0, { reach: 0.9, c: C.ink });
+    for (const x of [6.5, 8.3]) { k.add(cyl(0.02, 0.02, H1 - 4.95, 6), C.ink, 'satin', { x, y: (H1 + 4.95) / 2, z: -5.35 }); k.add(cyl(0.1, 0.13, 0.32, 16), C.ink, 'paint', { x, y: 4.85, z: -5.38, rx: 0.36 }); k.add(cyl(0.1, 0.1, 0.02, 14), '#ffe6b0', 'hot', { x, y: 4.7, z: -5.45, rx: 0.36 }); } k.add(cyl(0.02, 0.02, H1 - 4.8, 6), C.ink, 'satin', { x: -6.3, y: (H1 + 4.8) / 2, z: -3.9 }); k.add(cyl(0.12, 0.17, 0.4, 16), C.ink, 'paint', { x: -6.3, y: 4.72, z: -3.94, rx: 0.75, order: 'YXZ' }); k.add(cyl(0.14, 0.14, 0.02, 16), '#ffe6b0', 'hot', { x: -6.36, y: 4.58, z: -4.08, rx: 0.75 });
+    k.at({ x: SPOT.van[0], z: SPOT.van[2], ry: -0.62 }, (q) => { for (const s of [-1, 1]) for (let i = 0; i < 8; i++) q.add(quad(0.11, 0.8), '#e8d8ae', 'matte', { rx: -HALF, x: s * 1.75, z: -2.8 + i * 0.8, y: 0.006, ao: 0 }); for (let i = 0; i < 5; i++) q.add(quad(0.7, 0.11), '#e8d8ae', 'matte', { rx: -HALF, x: -1.4 + i * 0.7, z: -3.2, y: 0.006, ao: 0 }); for (let i = 0; i < 9; i++) q.add(quad(0.12, 0.62), i % 2 ? C.gold : '#d8a22c', 'matte', { rx: -HALF, rz: 0.7, x: -1.4 + i * 0.35, z: 3.4, y: 0.006, ao: 0 }); });
+  }, { cast: false });
+  // 带图案的平面：地毯、蓝图、入案墙刻度、照片板
+  const [lx, , lz] = SPOT.lounge; flatTex(new THREE.PlaneGeometry(4.7, 4.7, 16, 16), rugTex(), { x: lx + 0.1, y: 0.012, z: lz, rx: -HALF }, { roughness: 1, transparent: true, alphaTest: 0.5 }); flatTex(new THREE.PlaneGeometry(1.25, 0.84, 4, 3), planTex(), { x: SPOT.plan[0] - 0.02, y: 0.911, z: SPOT.plan[2] + 0.06, rx: -HALF, ry: 0.28 });
+  const chart = textTex(512, 512, (c, w, h) => { c.fillStyle = '#f3e4c0'; c.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { const y = h - 40 - i * 60, F = { font: '"Barlow Condensed",Arial', weight: 700 }; c.fillStyle = i % 2 ? '#2a1d1a' : '#ef4a2a'; c.fillRect(0, y - 2, w, i % 2 ? 4 : 7); for (let j = 1; j < 4; j++) { c.fillStyle = 'rgba(42,29,26,.5)'; c.fillRect(0, y - j * 15, 26, 2); c.fillRect(w - 26, y - j * 15, 26, 2); } fitText(c, String(100 + i * 15), 58, y - 22, 80, 34, F); fitText(c, String(100 + i * 15), w - 58, y - 22, 80, 34, F); } });
+  const [mx] = SPOT.mug; flatTex(new THREE.PlaneGeometry(2.7, 2.7, 8, 8), chart, { x: mx, y: 1.78, z: -ROOM.z + 0.16 }); part((k) => { k.add(box(2.98, 2.98, 0.12, 0.02), C.ink, 'satin', { x: mx, y: 1.78, z: -ROOM.z + 0.09 }); for (const s of [-1, 1]) { k.add(box(3.0, 0.07, 0.08, 0.015), BRASS, 'brass', { x: mx, y: 1.78 + s * 1.4, z: -ROOM.z + 0.16 }); k.add(box(0.07, 2.86, 0.08, 0.015), BRASS, 'brass', { x: mx + s * 1.4, y: 1.78, z: -ROOM.z + 0.16 }); } }, { cast: false });
+  const board = planBoard(flatTex, part);
+  // 灯泡光晕：只给镜头里常出现的几盏
+  const halo = [[-6.15, 3.45, 3.4, 1.5], [1.05, 4.36, 0.1, 1.5], [3.9, 4.36, 2.9, 1.5], [6.9, 3.86, 2.9, 1.5], [6.75, 2.66, -2, 0.9], [7.85, 2.66, -2, 0.9], [-8.95, 1.85, 5.75, 2.0], [-8.75, 1.35, JUKE[1], 2.2, 0.2]].map(([x, y, z, s, b = 0.34]) => { const q = glow('#ffab55', s, b); q.position.set(x, y, z); g.add(q); return q; });
+  room.rf.hide.push(...halo);
+  shade0(); return { group: g, trophySlots, shopSlots, board, room, lamp, seat, safe: strong.mesh };
 }
 /** 未获得的镇馆之宝用的剪影材质 */
 export const shadowMat = () => mat('#0d3937', { rough: 1 });

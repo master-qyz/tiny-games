@@ -1,28 +1,29 @@
 // 图标库：全部为手写内联 SVG（32x32），双色块面风格。
 // 约定：默认填充 currentColor；class b = 次色块(--i2)；s = 主色描边；sb = 次色描边。
+// 受光面：每个图标都把自己再画一遍，只留右半边、压成半透明，等于光从左上来（颜色与深浅见 ui.css 的 .sh）。
 import { h } from '../core/util.js';
 
 const I = {
   // —— 标签页
-  tab_job: '<path d="M4 12 16 5l12 7v3H4z"/><path d="M6 17h4v8H6zM14 17h4v8h-4zM22 17h4v8h-4zM4 26h24v3H4z"/><circle class="b" cx="16" cy="11" r="2"/>',
-  tab_gear: '<path class="s" d="M11 9V8a5 5 0 0 1 10 0v1"/><rect x="5" y="9" width="22" height="20" rx="6"/><rect class="b" x="9" y="18" width="14" height="7" rx="2"/>',
-  tab_van: '<path d="M2 9a2 2 0 0 1 2-2h15a3 3 0 0 1 2.6 1.5L25 14l3.500 1.500A2.500 2.500 0 0 1 30 18v5H2z"/><path class="b" d="M20 10h1l2.500 4.500H20zM5 10h11v4H5z"/><circle cx="9" cy="24" r="4.200"/><circle cx="23" cy="24" r="4.200"/><circle class="b" cx="9" cy="24" r="1.600"/><circle class="b" cx="23" cy="24" r="1.600"/>',
+  tab_job: '<path d="M3 12 16 4l13 8v3H3z"/><path d="M6 17h4.500v8H6zM13.700 17h4.600v8h-4.600zM21.500 17H26v8h-4.500zM3 26h26v3.500H3z"/><circle class="b" cx="16" cy="10.500" r="2.200"/>',
+  tab_gear: '<path class="s" d="M11 9V7.500a5 5 0 0 1 10 0V9" stroke-width="3.200"/><rect x="5" y="8.500" width="22" height="21" rx="6.500"/><path d="M2.500 17h3v9h-1a2 2 0 0 1-2-2zM26.500 17h3v7a2 2 0 0 1-2 2h-1z"/><rect class="b" x="9" y="18" width="14" height="7.500" rx="2.200"/><path class="sb" d="M11 13.500h10" stroke-width="2.200"/>',
+  tab_van: '<path d="M2 9.500A2.500 2.500 0 0 1 4.500 7H19a4 4 0 0 1 3.300 1.700l3.700 5.300 2.700 1.100A2.200 2.200 0 0 1 30 17.200V23H2z"/><path class="b" d="M19.500 9.800h.8l3.300 4.700h-4.100zM5 9.800h4.800v4.700H5zM12 9.800h4.800v4.700H12z"/><path class="sb" d="M3 18.500h26" stroke-width="1.800"/><circle cx="8.800" cy="24" r="4.300"/><circle cx="23.200" cy="24" r="4.300"/><circle class="b" cx="8.800" cy="24" r="1.700"/><circle class="b" cx="23.200" cy="24" r="1.700"/>',
   tab_skill: '<path d="m16 2 4.200 8.600 9.400 1.400-6.800 6.600 1.600 9.400-8.400-4.400L7.600 28l1.600-9.400L2.400 12l9.400-1.400z"/><path class="b" d="m16 9.500 1.900 4 4.300.6-3.100 3 .7 4.300-3.800-2z"/>',
-  tab_crew: '<circle cx="11" cy="10" r="5"/><path d="M2 27c0-6 4-10 9-10s9 4 9 10z"/><circle class="b" cx="22.500" cy="11.500" r="4"/><path class="b" d="M22 17.500c4.500 0 8 3.500 8 9.500h-7.500c0-4-1-6.500-3.500-9z"/>',
-  tab_biz: '<path d="M5 5h22l3 8H2z"/><path class="b" d="M9.500 5h4l-1 8h-6zM18.500 5h4l3 8h-6z"/><path d="M4 15h24v13H4z"/><path class="b" d="M7 18h8v10H7zM18 18h7v6h-7z"/>',
+  tab_crew: '<circle cx="11.500" cy="9.500" r="5.500"/><path d="M1.500 27.500c0-6.500 4.200-10.500 10-10.500s10 4 10 10.500z"/><path class="b" d="M22.500 6.500a4.700 4.700 0 1 1-3 8.400 8.600 8.600 0 0 0 .3-7.500 4.600 4.600 0 0 1 2.700-.9zM23 18c4.300 0 7.500 3.600 7.500 9.500h-6.700c0-4-1-6.800-3.200-9.100a8 8 0 0 1 2.400-.4z"/>',
+  tab_biz: '<path d="M5.500 3.500h21L30 12H2z"/><path class="b" d="M10 3.500h4L13 12H7zM18 3.500h4l3 8.500h-6z"/><path d="M2 12h28c0 5-6.500 5-7 1.500-.5 3.500-6.500 3.500-7 0-.5 3.500-6.500 3.500-7 0C8.500 17 2 17 2 12zM4 18h24v11H4z"/><path class="b" d="M7.500 19.500H15V29H7.500zM18 20h7v5.500h-7z"/>',
   tab_trophy: '<path d="M8 4h16v8a8 8 0 0 1-16 0z"/><path class="s" d="M8 7H4c0 5 2 7 5 7M24 7h4c0 5-2 7-5 7"/><path d="M14 19h4v5h-4zM9 24h14v4H9z"/><path class="b" d="m16 7 1.200 2.500 2.700.4-2 1.900.5 2.700-2.400-1.300-2.400 1.300.5-2.700-2-1.900 2.700-.4z"/>',
-  tab_legend: '<path d="M3 24 2 9l7.500 5.500L16 4l6.500 10.500L30 9l-1 15z"/><path d="M4 26h24v3H4z"/><circle class="b" cx="16" cy="18" r="2.600"/><circle class="b" cx="8.500" cy="20" r="1.700"/><circle class="b" cx="23.500" cy="20" r="1.700"/>',
+  tab_legend: '<path d="M3.500 23.500 1.500 8.500l8 5.500L16 3l6.500 11 8-5.500-2 15z"/><path d="M4 25.500h24V29H4z"/><circle class="b" cx="16" cy="17.500" r="2.800"/><circle class="b" cx="8.300" cy="19.500" r="1.800"/><circle class="b" cx="23.700" cy="19.500" r="1.800"/><circle cx="16" cy="2.800" r="1.900"/><circle cx="1.900" cy="8" r="1.700"/><circle cx="30.100" cy="8" r="1.700"/>',
   // —— 装备
   backpack: '<path class="s" d="M11 9V8a5 5 0 0 1 10 0v1"/><rect x="6" y="8" width="20" height="21" rx="6"/><rect class="b" x="9.500" y="18" width="13" height="7.500" rx="2"/><path class="sb" d="M11 13h10"/>',
-  gloves: '<path d="M8 18V9.500a2 2 0 0 1 4 0V14 6a2 2 0 0 1 4 0v8-7a2 2 0 0 1 4 0v8-4.500a2 2 0 0 1 4 0V19c0 2-.6 3.500-1.500 4.500H11.500L5 17c-1.500-2 1-4 3-2z"/><rect class="b" x="11" y="24.500" width="12" height="4.500" rx="1.500"/>',
+  gloves: '<path d="M8 18V9.500a2 2 0 0 1 4 0V14 5.500a2 2 0 0 1 4 0V13 6.500a2 2 0 0 1 4 0V14 10a2 2 0 0 1 4 0v9c0 2-.6 3.500-1.500 4.500H11.500L4.800 16.800c-1.500-2 1.200-3.900 3.200-1.800z"/><rect class="b" x="10.500" y="24.500" width="13" height="5" rx="1.600"/><path class="sb" d="M12 18.500h8" stroke-width="2"/>',
   exo: '<path d="M4 6h7l3 9-4 5H7z"/><path d="m13 18 13-6 3 5-13 9-5-4z"/><circle class="b" cx="11.500" cy="19.500" r="3.200"/><path class="sb" d="M7.500 9.500h3.500M23 15.500l1.600 2.700"/><rect class="b" x="25" y="5" width="4" height="5" rx="1"/>',
-  harness: '<path class="s" d="M9 5v22M23 5v22" stroke-width="4"/><path class="s" d="M9 12h14M9 22h14"/><path class="b" d="M12.500 8.500h7l1 5h-9zM12 15h8l1 5h-10z"/>',
+  harness: '<path class="s" d="M8 29V8.500A5.500 5.500 0 0 1 13.500 3h5A5.500 5.500 0 0 1 24 8.500V29" stroke-width="3.600"/><path class="s" d="M4.500 29h23" stroke-width="3.200"/><path class="b" d="M12.500 8h7l1.800 5.500H10.700zM12.500 15h7l1.800 5.500H10.700zM12.500 22h7l1.800 5.500H10.700z"/>',
   shoes: '<path d="M4 9c2 2 6 2 8 0l2-2 5 8 7 2c3 1 4 3 4 5H4z"/><path class="b" d="M4 23h26v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path class="sb" d="m15.500 13-3 1.800M18 16.500l-3 1.800" stroke-width="2"/>',
   foam: '<rect x="4" y="11" width="22" height="11" rx="2" transform="rotate(-28 15 16.500)"/><ellipse class="b" cx="25" cy="11.300" rx="3" ry="5.600" transform="rotate(-28 25 11.300)"/><path class="sb" d="m9.500 16 5 9.500M15 13l5 9.500" stroke-width="2"/>',
   pick: '<circle cx="11" cy="11" r="8"/><circle class="b" cx="11" cy="11" r="3"/><path class="s" d="m16.500 16.500 11 11M27 21l-3.500 3.500M23 17l-3.500 3.500" stroke-width="4"/>',
   cutter: '<path d="m16 3 7 6-7 9-7-9z"/><path class="b" d="M9 9h14l-7 9z"/><path d="M14 17h4l1.500 12h-7z"/><path class="sb" d="M13.800 22h4.400" stroke-width="2"/>',
-  jack: '<path d="M4 5h5l3 16h17v4H9z"/><rect class="b" x="14" y="9" width="13" height="10" rx="1.500"/><circle cx="11" cy="27" r="3"/><circle cx="26" cy="27" r="3"/>',
-  winch: '<path class="s" d="M10 9v5a6 6 0 1 0 12 0" stroke-width="0"/><rect x="11" y="3" width="10" height="7" rx="2"/><path class="s" d="M16 10v5a6 6 0 1 1-6.500 7.500" stroke-width="4"/><path class="b" d="m9 16 4.500 7H6z"/><circle class="b" cx="16" cy="6.500" r="1.600"/>',
+  jack: '<path class="s" d="M3.500 4H9l3.500 17.500" stroke-width="3.600"/><path d="M9.500 21H29v4H10z"/><circle cx="12" cy="26.500" r="3.300"/><circle cx="26" cy="26.500" r="2.900"/><path class="b" d="M14 7h14v12H15.800z"/><path d="M19.500 7h3v12h-3z"/>',
+  winch: '<path d="M10.500 1.500h11v6h-11z"/><path class="s" d="M16 7v7a6.800 6.800 0 1 1-6.600 8.500" stroke-width="4.600"/><path d="m3.500 23.500 5-7 5.500 6.500z"/><circle class="b" cx="16" cy="4.500" r="1.700"/><circle class="b" cx="16" cy="20.800" r="1.900"/>',
   drill: '<path d="M4 8h15a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3h-4l-2 10H7l1-10H4z"/><path class="b" d="M22 10h3v5h-3z"/><path class="s" d="M25 12.500h5"/><path class="sb" d="M8 12h7" stroke-width="2"/>',
   jammer: '<rect x="8" y="14" width="16" height="15" rx="3"/><path class="s" d="M12 14V8M20 14V5"/><path class="sb" d="M12 19h8M12 24h4" stroke-width="2"/><path class="s" d="M4 6c-1 2-1 4 0 6M28 4c1 2.500 1 5 0 8" stroke-width="2.500"/>',
   flash: '<rect x="11" y="12" width="11" height="17" rx="3"/><rect class="b" x="11" y="17" width="11" height="5"/><path d="M13 7h7v4h-7z"/><path class="s" d="M20 8c4 0 5 2 5 6" stroke-width="2.500"/><path d="m5 5 1.500 3.500L10 10l-3.500 1.500L5 15l-1.500-3.500L0 10l3.500-1.500z"/>',
@@ -37,7 +38,7 @@ const I = {
   // —— 团队
   runner: '<circle cx="19.500" cy="5.500" r="3.700"/><path class="s" d="m17 11-5 7 6 3-2 8M12 18l-7 3M17 11l6 4 5-2" stroke-width="4"/><path class="sb" d="M2 10h6M1 15h5" stroke-width="2.500"/>',
   muscle: '<path d="M4 22c0-9 3-16 8-18l5 3-2 5-3-1c0 3 0 4 1 5 2-2 5-3 8-2 5 1 8 4 8 8 0 4-4 7-10 7H9c-3 0-5-3-5-7z"/><path class="sb" d="M14 21c2-2 5-3 8-2" stroke-width="2.500"/>',
-  smith: '<path d="M8 13 9.500 4h13L24 13z"/><path d="M3 13h26v3H3z"/><path class="b" d="M8.300 10.500h15.400L24 13H8z"/><circle cx="16" cy="21" r="5"/><path d="M14 23h4l1.500 7h-7z"/>',
+  smith: '<path d="M8 3.500h16l-1 16H9z"/><path class="b" d="M8.700 14.500h14.600l-.4 4.500H9.100z"/><path d="M1 18.500c8 4 22 4 30 0 0 5-6 8-15 8s-15-3-15-8z"/>',
   hacker: '<rect x="4" y="6" width="24" height="16" rx="2.500"/><path class="b" d="M7 9h18v10H7z"/><path class="s" d="m11 11.500 3 2.500-3 2.500M17 17h4" stroke-width="2.200"/><path d="M1 24h30l-2 4H3z"/>',
   driver: '<circle cx="16" cy="16" r="13.500"/><circle class="b" cx="16" cy="16" r="9.500"/><path d="M6 13c6-2 14-2 20 0l-1 4-5 1-1.500 8h-5L12 18l-5-1z"/><circle class="b" cx="16" cy="16.500" r="2"/>',
   // —— 天赋
@@ -111,9 +112,13 @@ const I = {
 // 同义映射
 const ALIAS = { coin: 'toss', painting: 'fragile', pallet: 'push', jewel: 'diamond', trophy: 'tab_trophy', cam: 'apprais' };
 
+const PLAIN = new Set(['full', 'unfull', 'close', 'plus', 'minus', 'check', 'arrow', 'play', 'pause', 'up', 'route', 'escape', 'chart', 'move', 'drift']); // 纯符号不要明暗面
+// 全页共用的一个裁剪框（右半边，略斜）。放在 0 尺寸的 svg 里，不能 display:none，否则部分浏览器会失效
+if (typeof document !== 'undefined' && document.body) document.body.append(h('div', { style: { position: 'absolute', width: '0', height: '0', overflow: 'hidden' }, 'aria-hidden': 'true', html: '<svg width="0" height="0"><clipPath id="ic-half"><path d="M17.500-4H40v40H14.500z"/></clipPath></svg>' }));
+
 /** 图标节点。name 见上表；找不到时退回星形 */
 export function icon(name, cls = '') {
   const key = I[name] ? name : ALIAS[name] || 'star';
-  return h('span.ic' + (cls ? '.' + cls.split(' ').join('.') : ''), { 'aria-hidden': 'true', html: `<svg viewBox="0 0 32 32">${I[key]}</svg>` });
+  return h('span.ic' + (cls ? '.' + cls.split(' ').join('.') : ''), { 'aria-hidden': 'true', html: `<svg viewBox="0 0 32 32">${I[key]}${PLAIN.has(key) ? '' : `<g class="sh" clip-path="url(#ic-half)">${I[key]}</g>`}</svg>` });
 }
 export const iconNames = () => Object.keys(I);

@@ -4,17 +4,24 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toyMat } from './materials.js';
+import { KIND } from './toyShader.js';
 
-/** 表面：[粗糙度, 金属度, 自发光] */
+/**
+ * 表面：[粗糙度, 金属度, 自发光 | 负数 = 类别（见 toyShader.js 的 KIND）]
+ * matte 哑光漆 / satin 半光塑料 / gloss 亮漆 / paint 烤漆（后两种自动带清漆层） / vinyl 搪胶 / fabric cloth 布 / knit 粗针织 / velvet 丝绒 / fur 植绒
+ * leather 皮革 / rubber 橡胶 / wood 木头（纹路自动沿零件最长边） / polished 上过漆的木头 / brass gold chrome metal brushed 金属 / gem 切面宝石（几何体要用平直法线）
+ */
 export const SURF = {
-  matte: [0.86, 0, 0], satin: [0.58, 0, 0], gloss: [0.3, 0, 0], paint: [0.22, 0, 0], rubber: [0.95, 0, 0], cloth: [1, 0, 0],
-  metal: [0.36, 1, 0], brushed: [0.5, 1, 0], chrome: [0.12, 1, 0], gold: [0.23, 1, 0], glassy: [0.06, 0, 0],
+  matte: [0.86, 0, 0], satin: [0.58, 0, 0], gloss: [0.3, 0, 0], paint: [0.22, 0, 0], rubber: [0.82, 0, -KIND.rubber], cloth: [1, 0, -KIND.cloth],
+  fabric: [0.92, 0, -KIND.cloth], knit: [1, 0, -KIND.fur], fur: [0.95, 0, -KIND.fur], velvet: [0.96, 0, -KIND.velvet], vinyl: [0.46, 0, -KIND.vinyl], leather: [0.5, 0, -KIND.leather],
+  wood: [0.68, 0, -KIND.woodX], polished: [0.33, 0, -KIND.woodX], gem: [0.05, 0, -KIND.gem],
+  metal: [0.36, 1, 0], brushed: [0.5, 1, 0], chrome: [0.12, 1, 0], gold: [0.23, 1, 0], brass: [0.34, 1, 0], glassy: [0.06, 0, 0],
   lit: [0.6, 0, 0.45], warm: [0.6, 0, 0.9], glow: [0.6, 0, 1.7], hot: [0.6, 0, 3],
 };
 
 // ---------------------------------------------------------------- 几何体
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3(), _m = new THREE.Vector3();
-function fromTris(pos, nor, tris) {
+export function fromTris(pos, nor, tris) {
   // 按顶点法线修正绕序
   const idx = [];
   for (const [i, j, k] of tris) {
@@ -172,13 +179,14 @@ export class Kit {
   add(geo, color = '#ffffff', surf = 'satin', o = {}) {
     const m = new THREE.Matrix4().multiplyMatrices(this.M, xform(o));
     _nm.getNormalMatrix(m);
-    const P = geo.attributes.position, N = geo.attributes.normal, base = this.pos.length / 3, s = Array.isArray(surf) ? surf : SURF[surf];
+    const P = geo.attributes.position, N = geo.attributes.normal, base = this.pos.length / 3, sIn = Array.isArray(surf) ? surf : SURF[surf]; let s = sIn;
     if (!s) throw new Error('未知表面 ' + surf);
     const fn = typeof color === 'function', ao = o.ao ?? (s[2] > 0 ? 0 : 1), kk = o.k ?? 1;
     if (!fn) _col.set(color);
-    let y0 = Infinity, y1 = -Infinity;
+    let y0 = Infinity, y1 = -Infinity, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     const w = [];
-    for (let i = 0; i < P.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(m); w.push(v); if (v.y < y0) y0 = v.y; if (v.y > y1) y1 = v.y; }
+    for (let i = 0; i < P.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(m); w.push(v); if (v.y < y0) y0 = v.y; if (v.y > y1) y1 = v.y; if (v.x < x0) x0 = v.x; if (v.x > x1) x1 = v.x; if (v.z < z0) z0 = v.z; if (v.z > z1) z1 = v.z; }
+    if (s[2] === -KIND.woodX) { const X = x1 - x0, Y = y1 - y0, Z = z1 - z0; if (Y > X && Y > Z) s = [s[0], s[1], -KIND.woodY]; else if (Z > X) s = [s[0], s[1], -KIND.woodZ]; } // 木纹顺着最长边
     const hh = Math.max(1e-4, y1 - y0);
     for (let i = 0; i < P.count; i++) {
       const v = w[i]; _n.fromBufferAttribute(N, i).applyMatrix3(_nm).normalize();

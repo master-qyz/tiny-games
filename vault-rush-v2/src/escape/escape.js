@@ -1,18 +1,24 @@
 // 撤离追车：场景搭建与流程。逻辑全部在 (s, x, y) 路面坐标里推进，渲染时再映射到世界。
 import * as THREE from 'three';
-import { setupLight, disposeTree } from '../core/engine.js';
+import { disposeTree } from '../core/engine.js';
 import { clamp, damp, makeRng, money } from '../core/util.js';
 import { KEYCAP } from '../core/input.js';
 import { ESCAPE } from '../data/config.js';
 import { initMaterials } from '../art/materials.js';
 import { palette, skyDome } from '../art/city.js';
 import { cashGeo, goldGeo, cashMat, goldMat } from '../art/loot.js';
+import { makeLight } from './looks.js';
 import { ROUTES, planSections, CHUNK } from './routes.js';
 import { Track } from './track.js';
 import { Road } from './road.js';
 import { Props } from './pool.js';
 import { cullBeforeRender } from '../core/cull.js';
-import { Dresser, roadColors } from './dress.js';
+import { Dresser, roadColors, roadLayers, LAMP_GAP, LAMP_IN } from './dress.js';
+import { surfaceUniforms } from './surface.js';
+import { setCityLook } from '../art/facade.js';
+import { detailTex } from '../art/detail.js';
+import { Deco } from './deco.js';
+import { Ambient } from './ambient.js';
 import { Effects } from './effects.js';
 import { Dyn, Bodies } from './bodies.js';
 import { Plan } from './director.js';
@@ -27,9 +33,11 @@ import { Hud } from './hud.js';
 import { makeFinale } from './finale.js';
 import { makeBackdrop } from './backdrop.js';
 import { Mirror } from './mirror.js';
+import { RoadReflection, mirrored } from './reflect.js';
 
 const _p = new THREE.Vector3();
 const INTRO = 1.9;
+const MIRRORED = /^(b|cont|lamp|line|wash|gate|crane|car|pylon|cables|stall|neon|gantry|tlight)\d*$/; // 湿路面上映得出的街景
 const BEHIND = /^(b|cont|rock|tree|lamp|pylon|cables)\d*$/; // 后视镜里要看到的街景
 
 export class EscapeScene {
@@ -58,15 +66,11 @@ export class EscapeScene {
     this.count = { hits: 0, rams: 0, throws: 0 };
 
     // —— 光与天空
-    const pal = (this.pal = palette(this.route.time)), time = this.route.time;
+    const pal = (this.pal = palette(this.route.time, this.route.key)), time = this.route.time;
     this.wet = time === 'rain'; this.dark = time === 'night' || time === 'rain' || time === 'dusk';
-    const d = new THREE.Vector3(...pal.sun.dir).normalize().multiplyScalar(46);
-    this.light = setupLight(this.scene, this.engine, { env: 0.34, hemi: pal.hemi.intensity, sky: pal.hemi.sky, ground: pal.hemi.ground, color: pal.sun.color, intensity: pal.sun.intensity, dir: [d.x, d.y, d.z], size: 34 });
-    this.light.light.shadow.camera.far = 120; this.light.light.shadow.camera.updateProjectionMatrix();
-    this.scene.fog = new THREE.Fog(pal.fog, 70, 292); this.scene.background = new THREE.Color(pal.fog);
-    this.sky = skyDome(time); this.scene.add(this.sky);
-    this.base = { sun: this.light.light.intensity, hemi: this.light.hemi.intensity, env: 0.34 };
-    this.engine.bloom = { strength: this.dark ? 0.5 : 0.36, radius: 0.55, threshold: 1.05 };
+    this.light = makeLight(this, pal);
+    this.sky = skyDome(time, this.route.key, this.engine.tier); this.scene.add(this.sky);
+    this.base = { sun: this.light.light.intensity, hemi: this.light.hemi.intensity, env: pal.env };
 
     // —— 路与街景
     const plan = planSections(this.route);
@@ -84,17 +88,20 @@ export class EscapeScene {
     this.heli = new Heli(this);
     this.crowd = new Crowd(this);
     const colors = roadColors(this.route.key, pal);
+    setCityLook(pal.T, this.engine.tier); // 先定画质档，楼模按它选精细度
     this.props = new Props(this.scene, this.track);
     this.dresser = new Dresser(this.props, this.track, R, this.route, this.rng, (ci) => this.plan.cross.has(ci));
     this.dresser.nearGap = (ci) => !!this.fin.h1 && ci * CHUNK > this.fin.h1 - 130 && ci * CHUNK < this.fin.h2 + 60;
     this.dresser.tunnelEdge = (s) => { const a = this.zoneAt(s - 1), b = this.zoneAt(s + CHUNK + 1); return a !== 'tunnel' ? 'in' : b !== 'tunnel' ? 'out' : null; };
+    if (this.engine.tier > 1) this.dresser.deco = new Deco(this.props, this.track, this.route, run.seed || 1, this.dresser.crossAt);
     this.dresser.warm();
     this.cash = this.dyn.def('cash', () => new THREE.Mesh(cashGeo, cashMat), 60); this.goldP = this.dyn.def('gold', () => new THREE.Mesh(goldGeo, goldMat), 30);
+    this.surf = surfaceUniforms(pal.T, this.engine.tier); this.surf.uLamp.value.y = LAMP_GAP[this.route.key]; this.surf.uLamp.value.z = LAMP_IN[this.route.key];
     this.road = new Road(this.scene, this.track, R, colors, this.props, {
-      wet: this.wet, cross: (ci) => this.plan.cross.has(ci), edge: (ci, sd) => this.edgeAt(ci, sd),
+      u: this.surf, tier: this.engine.tier, layers: roadLayers(this.route.key), zone: (ci) => this.zoneAt(ci * CHUNK + 20), cross: (ci) => this.plan.cross.has(ci), edge: (ci, sd) => this.edgeAt(ci, sd),
       dress: (ci, list) => { if (!this.isGap(ci) && !this.isGarage(ci)) this.dresser.dress(ci, list, this.zoneAt(ci * CHUNK + 20)); }, hideRoad: (ci) => this.isGap(ci),
     });
-    this.backdrop = makeBackdrop(this);
+    this.backdrop = makeBackdrop(this); this.amb = this.engine.tier > 1 ? new Ambient(this) : null;
     this.road.update(0);
 
     // —— 开场：城市路线从侧街甩尾冲出，其余路线从路肩烧胎起步
@@ -106,7 +113,14 @@ export class EscapeScene {
     this.mirror = new Mirror(this, this.hud.mirror); this.road.onMesh = Mirror.show; this.props.onPool = (n, p) => { if (BEHIND.test(n)) p.meshes.forEach(Mirror.show); };
     for (const o of [this.sky, this.fx.parts.object, this.fx.sk, ...this.road.meshes, ...this.backdrop.meshes, ...[this.fx.red, this.fx.blue, this.fx.blobs, this.crowd.pool, ...this.dyn.map.values()].flatMap((p) => p.meshes), ]) Mirror.show(o);
     for (const [n, p] of this.props.pools) this.props.onPool(n, p);
+    if (pal.T.wet || pal.T.night) { // 湿路倒影（高画质起）
+      const rf = (this.rf = new RoadReflection(this)); rf.apply(this.road.roadMat, { strength: 0.14, edge: 0.95, blur: 2.6, gloss: 0.62, warp: 0.05 }); rf.apply(this.road.sideMat, { strength: 0.08, edge: 0.6, blur: 3, gloss: 0.62, warp: 0.05 });
+      for (const o of [this.sky, this.van.root, this.fin.root, ...this.backdrop.meshes]) mirrored(o); for (const [n, p] of [...this.props.pools, ...this.dyn.map]) if (MIRRORED.test(n)) p.meshes.forEach(mirrored);
+      this.scene.userData.reflect = rf;
+    }
     const { props, dyn, crowd } = this; cullBeforeRender(this.scene, this.camera, this.light.light, (visit) => { for (const m of [props.pools, dyn.map]) for (const p of m.values()) visit(p.cull, p.n); visit(crowd.pool.cull, crowd.pool.n); });
+    this.rf?.cullWith(this.scene, this.camera, [...props.pools, ...dyn.map].filter(([n, p]) => p.cull && MIRRORED.test(n)).map(([, p]) => p));
+    this._q = () => this._quality(); this.engine.onQuality.add(this._q);
     this.audio.music('escape', 0.35); this.audio.play('engineStart'); this.audio.play('policespin', { vol: 0.7 });
     this.ui.banner(this.route.name, `${'★'.repeat(run.stars)} 通缉 · 甩掉警察，回到安全屋`, 'gold', 1700);
     this._tips();
@@ -173,8 +187,8 @@ export class EscapeScene {
     this.road.update(van.s);
     this._ambience(dt);
     this.cam.update(dt, raw);
-    this.light.follow(...(this.track.pos(van.s + 12, 0, 0, _p), [_p.x, _p.z, _p.y]));
-    this.sky.position.copy(this.camera.position); this.backdrop.update(dt, this); this.mirror.update(raw);
+    this.track.pos(van.s + (this.engine.tier > 1 ? 24 : 12), 0, 0, _p); this.light.follow(_p.x, _p.z, _p.y); this.light.air.base(_p.y);
+    this._surface(); this.amb?.update(dt); this.rf?.aim(); this.sky.position.copy(this.camera.position); this.backdrop.update(dt, this); this.mirror.update(raw);
     this._sound(dt);
     this.hud.update(raw); this._tipTick(dt);
   }
@@ -182,6 +196,11 @@ export class EscapeScene {
     const r = this.plan.heliRange, s = this.van.s;
     if (r && !this.over) { if (!this.heli.on && s > r[0] && s < r[1] - 60 && !this.heliDone) this.heli.start(); if (this.heli.on && s > r[1]) { this.heli.stop(); this.heliDone = true; } }
     this.heli.update(dt);
+  }
+  /** 路面着色器要知道车灯和镜头在路面坐标里的位置 */
+  _surface() {
+    const u = this.surf, v = this.van, c = this.camera.position, o = this.track.at(v.s), dx = c.x - o.x, dz = c.z - o.z;
+    u.uVan.value.set(v.x, v.s, v.vx / Math.max(12, v.v), 0); u.uCam.value.set(-Math.cos(o.h) * dx + Math.sin(o.h) * dz, v.s + Math.sin(o.h) * dx + Math.cos(o.h) * dz, Math.max(0.5, c.y - o.y), 0);
   }
   /** 隧道里压暗主光，出洞恢复 */
   _ambience(dt) {
@@ -399,11 +418,17 @@ export class EscapeScene {
   /** 供着色器预编译：后视镜用的镜头与画布 */
   views() { const m = this.mirror; return m?.rt ? [[m.cam, m.rt]] : []; }
 
+  /** 跑动中切换画质：材质重编译成对应档，高画质专属的小物、雾、落叶收起或放出 */
+  _quality() {
+    const t = this.engine.tier, T = this.pal.T; setCityLook(T, t); if (t) this.surf.tDet.value = detailTex(t > 1 ? 512 : 256);
+    this.road.roadMat.setTier(t); this.road.sideMat.setTier(t); this.dresser.deco?.show(t > 1); this.amb?.show(t > 1);
+  }
   exit() {
+    if (this._q) { this.engine.onQuality.delete(this._q); this._q = null; }
     if (this.over && !this.finished) this.state.settle(this.run); // 演出没播完就从暂停页退出：到手的照常入账
     this.finished = true; this.audio.stopLoops?.(); this.game.timeScale = 1;
     if (this.scene) { this.scene.remove(this.camera); for (const c of [...this.camera.children]) { this.camera.remove(c); c.geometry?.dispose(); c.material?.dispose(); } this.scene.traverse((o) => o.shadow?.dispose()); disposeTree(this.scene); } // 灯光的阴影贴图不归 disposeTree 管
-    this.mirror?.dispose(); this.mirror = null;
-    this.hud = this.road = this.props = this.dyn = this.bodies = this.fx = this.police = this.traffic = this.obs = this.heli = this.crowd = this.fin = this.backdrop = this.cam = this.oilDecals = null; this._ft = null; this.orbit = null; this._mus = undefined;
+    this.mirror?.dispose(); this.mirror = null; this.rf?.dispose(); this.rf = null;
+    this.hud = this.road = this.props = this.dyn = this.bodies = this.fx = this.police = this.traffic = this.obs = this.heli = this.crowd = this.fin = this.backdrop = this.amb = this.surf = this.light = this.dresser = this.cam = this.oilDecals = null; this._ft = null; this.orbit = null; this._mus = undefined;
   }
 }

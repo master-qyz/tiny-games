@@ -35,8 +35,8 @@ function cast(grid, x, z, dx, dz, max) {
 
 export class Hazards {
   constructor(S) {
-    this.S = S; this.cams = []; this.lasers = []; this.seen = 0; this.flashes = S.run.stats.flash; this.bangs = []; this.beacon = 0;
-    this._cams(); this._lasers(); this._gates(); this._lights();
+    this.S = S; this.cams = []; this.lasers = []; this.seen = 0; this.flashes = S.run.stats.flash; this.bangs = [];
+    this._cams(); this._lasers(); this._gates();
   }
   // ---------------------------------------------------------------- 摄像头
   _cams() {
@@ -113,7 +113,7 @@ export class Hazards {
         g.t += dt / S.run.stats.drillTime; const k = Math.min(1, g.t); for (const l of g.leaves) l.userData.burn?.(k); g.rig.userData.spin?.(dt, true); g.rig.position.y = Math.abs(Math.sin(S.t * 44)) * 0.012;
         lvl = Math.max(lvl, clamp(1 - Math.hypot(S.player.pos.x - g.x, S.player.pos.z - g.z) / 26, 0.12, 0.75));
         if ((g.sp = (g.sp || 0) - dt) <= 0) { g.sp = 0.07; S.fx.emit('spark', _a.set(g.x + (Math.random() - 0.5) * 0.2, 0.85, g.z + g.side * 0.2), 3, { speed: 3, up: 2.4 }); if (Math.random() < 0.3) S.fx.emit('smoke', _a, 1, { size: 0.3, up: 0.8 }); }
-        if (k >= 1) { g.state = 'open'; g.solid.on = false; S.grid.invalidate(); g.rig.visible = false; S.audio.play('doorbang'); S.audio.play('stepdone'); S.engine.shake(0.4); S.fx.emit('spark', _a.set(g.x, 1, g.z), 40, { speed: 5, up: 4 }); S.fx.emit('smoke', _a, 8, { size: 0.6 }); S.hud?.toastGood('闸门熔开了！'); S.vanField = null; }
+        if (k >= 1) { g.state = 'open'; g.solid.on = false; S.grid.invalidate(); g.rig.visible = false; S.audio.play('doorbang'); S.audio.play('stepdone'); S.engine.shake(0.4); S.fx.emit('spark', _a.set(g.x, 1, g.z), 40, { speed: 5, up: 4 }); S.fx.emit('smoke', _a, 8, { size: 0.6 }); S.light.burst(g.x, g.z, g.side, 3.4, 6, 0.75, '#ffb060'); S.hud?.toastGood('闸门熔开了！'); S.vanField = null; }
       } else if (g.state === 'open' && g.open < 1) { g.open = Math.min(1, g.open + dt * 1.8); for (const l of g.leaves) l.userData.open(1 - (1 - g.open) ** 3); }
     }
     S.audio.loop('drill', lvl);
@@ -132,14 +132,9 @@ export class Hazards {
       const n = S.guards.stunArea(b.x, b.z, 6, 4); for (const c of this.cams) if (Math.hypot(c.x - b.x, c.z - b.z) < 8) c.blind = 5; if (n) S.floatP(`震晕 ${n} 人`, 'good', 1.1);
     }
   }
-  // ---------------------------------------------------------------- 警报灯
-  _lights() {
-    const S = this.S; this.spots = [];
-    for (let i = 0; i < 2; i++) { const l = new THREE.SpotLight('#ff2a14', 0, 26, 0.62, 0.7, 1.1); l.position.set(0, 6, 0); l.target.position.set(0, 0, 0); S.scene.add(l, l.target); this.spots.push(l); }
-  }
+  // ---------------------------------------------------------------- 安保门顶的警灯（全场的旋转红光在 light.js）
   _updLights(dt) {
-    const S = this.S, on = S.alarm && S.phase !== 'intro'; this.beacon = damp(this.beacon, on ? 1 : 0, 3, dt); const k = this.beacon; const p = S.player.pos;
-    this.spots.forEach((l, i) => { l.intensity = k * 130; const a = S.t * 3.4 + i * Math.PI; l.position.set(p.x, 5.5, p.z); l.target.position.set(p.x + Math.sin(a) * 7, 0, p.z + Math.cos(a) * 7); });
+    const S = this.S, on = S.alarm && S.phase !== 'intro';
     const near = !S.alarm && S.time < 10 ? 0.5 + 0.5 * Math.sin(S.t * 9) : 0;
     for (const e of S.level.entries) e.lamp.emissiveIntensity = on ? 1.4 + 1.6 * (0.5 + 0.5 * Math.sin(S.t * 10 + e.x)) : 0.15 + near * 2;
   }

@@ -1,0 +1,102 @@
+// 六家银行的光影设计：时间与撤离路线衔接（傍晚 / 落日 / 夜 / 黎明 / 雨 / 落日）。
+// 坐标一律用格子（cx, cz，可带小数）；长度用米。light.js 把这些画成一张"灯光图"，由主光投到整个场景上。
+import * as THREE from 'three';
+
+const _a = new THREE.Color(), _b = new THREE.Color();
+export const mix = (a, b, t) => '#' + _a.set(a).lerp(_b.set(b), t).getHexString();
+
+/**
+ * sun:  { dir 指向光源, color, k 最亮处的强度 }
+ * hemi: [天, 地, 强度]
+ * base: 各种地面的底光 { yard, '.', ':', ';', out }，显示空间颜色
+ * win:  [cx, cz, 宽, 长, 列, 行, 强度, 种类]  种类：pane 直窗 | arch 拱窗 | blind 百叶 | sky 天窗(正放) | tube 灯管(正放)。直窗、拱窗、百叶沿光的方向斜铺
+ * yard: 院子里的光：[[cx, cz, 半径米, 颜色, 强度], …]；band 斜阳带宽度（米，0 = 没有）
+ * loot: { 种类: [半径, 强度] }  可拿的东西头顶的灯；lootC 颜色
+ * lamp: 额外灯池 [cx, cz, 半径, 颜色, 强度]
+ * tube: 金库墙顶灯带的颜色；globe: 门柱球灯的颜色
+ */
+export const LOOKS = [
+  { // 0 街角信用社：傍晚斜阳，三扇窗的光斜铺过大厅
+    sun: { dir: [-9, 10.5, 6.2], color: '#ffa860', k: 6.3 }, hemi: ['#a8c2de', '#6e4a48', 0.95], env: 0.36,
+    base: { yard: '#54586a', '.': '#4c4e64', ':': '#4a5562', ';': '#4a485a', out: '#3e4058' }, band: 15, yard: [],
+    win: [[2.7, 7.2, 1.9, 4.6, 2, 3, 0.9, 'pane'], [5.9, 6.9, 1.9, 4.6, 2, 3, 1, 'pane'], [9.1, 6.7, 1.9, 4.6, 2, 3, 0.9, 'pane']],
+    loot: { cash: [1.7, 0.42], gold: [1.7, 0.6], coin: [1.6, 0.4], box: [1.5, 0.4], case: [1.3, 0.6], art: [1.4, 0.6], pallet: [1.6, 0.5], statue: [2.2, 0.7], trophy: [2.3, 1] }, lootC: '#ffdca4',
+    lamp: [[3.4, 11.4, 3, '#ffc888', 0.3], [8.6, 11.4, 3, '#ffc888', 0.3]], tube: '#ffd9a0', globe: '#ffc878',
+    reflect: { key: 'h0', top: '#7f9aa3', mid: '#ffce94', bottom: '#b3623c', ground: '#4a2f26', k: 0.8, sun: { dir: [-9, 10, 6], color: '#ffb670', size: 0.16, k: 16 }, light: '#ffe2b4' },
+    look: { exposure: 1.02, contrast: 1.07, saturation: 1.08, warmth: 0.08, shadow: '#1f3f46', shadowAmt: 0.16, light: '#ffd79a', lightAmt: 0.09, vignette: 0.26, vignetteColor: '#1a1210', ao: { color: '#33201e' } },
+    beam: 0.075, dust: '#ffd9a0',
+  },
+  { // 1 城市储蓄银行：落日穿过高拱窗，走廊一格明一格暗
+    sun: { dir: [-7.5, 11, 6], color: '#ffb060', k: 6.3 }, hemi: ['#a4c4dc', '#54504e', 0.95], env: 0.36,
+    base: { yard: '#54606a', '.': '#46545a', ':': '#46565e', ';': '#464e52', out: '#38464e' }, band: 15, yard: [],
+    win: [[10.2, 7.1, 1.9, 5, 2, 4, 1, 'arch'], [13.4, 7, 1.9, 5, 2, 4, 1, 'arch'], [3.4, 7.1, 1.7, 4.4, 2, 4, 0.8, 'arch'], [3.2, 11.1, 1.5, 3.4, 2, 3, 0.8, 'arch'], [8.6, 11.1, 1.5, 3.4, 2, 3, 0.95, 'arch'], [13.4, 11.1, 1.5, 3.4, 2, 3, 0.8, 'arch']],
+    loot: { cash: [1.7, 0.42], gold: [1.7, 0.6], coin: [1.6, 0.4], box: [1.6, 0.5], case: [1.3, 0.6], art: [1.4, 0.6], pallet: [1.6, 0.5], statue: [2.2, 0.7], trophy: [2.4, 1] }, lootC: '#ffe6bb',
+    lamp: [[4, 14, 3, '#cfe6ea', 0.3], [8.5, 13.6, 3.2, '#cfe6ea', 0.34], [13, 14, 3, '#cfe6ea', 0.3]], tube: '#e2f4f2', globe: '#ffd48c',
+    reflect: { key: 'h1', top: '#8fb2b8', mid: '#ffdca6', bottom: '#8f7448', ground: '#2f3a38', k: 0.8, sun: { dir: [-7, 11, 6], color: '#ffcf8a', size: 0.15, k: 16 }, light: '#fff0d0' },
+    look: { exposure: 1.02, contrast: 1.07, saturation: 1.07, warmth: 0.12, shadow: '#17434a', shadowAmt: 0.17, light: '#ffe0a8', lightAmt: 0.08, vignette: 0.26, vignetteColor: '#0d1a1c', ao: { color: '#1e2a2c' } },
+    beam: 0.07, dust: '#ffe4b8',
+  },
+  { // 2 珠宝交易行：夜里只留射灯，柜子和画各有一束
+    sun: { dir: [-4.6, 13, 6.4], color: '#ffe6c8', k: 6.4 }, hemi: ['#b08aa6', '#5a2a30', 0.62], env: 0.34,
+    base: { yard: '#4a4f6e', '.': '#40303a', ':': '#444450', ';': '#4a2c30', out: '#35345a' }, band: 0, lampsOn: true, yard: [[1.1, 1, 6.5, '#ffb45e', 0.5], [8.4, 1.2, 6.5, '#ffb45e', 0.42], [4.5, 3.2, 3.4, '#ffd9a0', 0.5]],
+    win: [], loot: { cash: [1.6, 0.4], gold: [1.7, 0.6], coin: [1.6, 0.4], box: [1.7, 0.5], case: [1.75, 0.85], art: [1.7, 0.85], pallet: [1.6, 0.5], statue: [2.2, 0.8], trophy: [2.4, 1] }, lootC: '#fff0d8', cone: true,
+    lamp: [[4.5, 7, 2.6, '#ffd6b0', 0.5], [4, 11.5, 2.4, '#ffcfa0', 0.45], [9, 11.5, 2.4, '#ffcfa0', 0.45], [14, 11.4, 2.6, '#ffcfa0', 0.55], [13.5, 7, 3.6, '#ffc9a0', 0.26], [8, 15, 3, '#e6d8ff', 0.24], [13, 15.2, 3, '#e6d8ff', 0.24]], tube: '#ffe2ea', globe: '#ffcf9a',
+    reflect: { key: 'h2', top: '#4a2c44', mid: '#a8607a', bottom: '#5c2436', ground: '#2a1016', k: 0.7, light: '#fff0da' },
+    look: { exposure: 1.04, contrast: 1.09, saturation: 1.1, warmth: 0.05, shadow: '#3a1c3c', shadowAmt: 0.18, light: '#ffdcae', lightAmt: 0.08, vignette: 0.32, vignetteColor: '#16080f', ao: { color: '#2a1018' } },
+    beam: 0.085, dust: '#ffe9cf',
+  },
+  { // 3 中央商业银行：黎明，百叶窗一条条的光
+    sun: { dir: [-9.5, 11, 5.4], color: '#ffb874', k: 6.4 }, hemi: ['#b0c0e0', '#62504a', 0.92], env: 0.36,
+    base: { yard: '#585e74', '.': '#4a4f60', ':': '#4c5560', ';': '#4a4a54', out: '#40445a' }, band: 14, yard: [],
+    win: [[7.8, 7.3, 3, 5, 1, 11, 0.95, 'blind'], [12.2, 7.1, 3, 5, 1, 11, 0.95, 'blind'], [3, 8, 2, 3.6, 1, 9, 0.7, 'blind'], [17.4, 8, 2, 3.6, 1, 9, 0.7, 'blind'], [4.4, 12, 2.2, 3.4, 1, 8, 0.75, 'blind'], [10.2, 12, 2.6, 3.4, 1, 8, 0.95, 'blind'], [16, 12, 2.2, 3.4, 1, 8, 0.75, 'blind']],
+    loot: { cash: [1.7, 0.42], gold: [1.7, 0.6], coin: [1.6, 0.4], box: [1.6, 0.5], case: [1.3, 0.6], art: [1.4, 0.6], pallet: [1.9, 0.62], statue: [2.2, 0.7], trophy: [2.4, 1] }, lootC: '#ffe6bb',
+    lamp: [[5, 15.4, 3.4, '#ffe2b8', 0.26], [15, 15.2, 3.4, '#ffe2b8', 0.3]], tube: '#fff0d4', globe: '#ffd48c',
+    reflect: { key: 'h3', top: '#a9b4cc', mid: '#ffd4b0', bottom: '#a87846', ground: '#41352c', k: 0.8, sun: { dir: [-9, 10, 5], color: '#ffd2a0', size: 0.15, k: 15 }, light: '#fff0d6' },
+    look: { exposure: 1.02, contrast: 1.07, saturation: 1.05, warmth: 0.08, shadow: '#26344c', shadowAmt: 0.17, light: '#ffdcae', lightAmt: 0.09, vignette: 0.25, vignetteColor: '#17141c', ao: { color: '#2a2024' } },
+    beam: 0.07, dust: '#ffe4bd',
+  },
+  { // 4 皇家博物馆：雨天，天窗的冷光 + 画灯的暖光
+    sun: { dir: [-4.4, 13.5, 5.6], color: '#eaf4f0', k: 6.2 }, hemi: ['#b2ccd0', '#5c4a34', 0.95], env: 0.34,
+    base: { yard: '#59666a', '.': '#4a4a40', ':': '#46524c', ';': '#483a32', out: '#33423f' }, band: 0, lampsOn: true, yard: [[14.5, 3.2, 4, '#ffd9a4', 0.45], [10, 1, 5.5, '#ffbe74', 0.3], [19.6, 1, 5.5, '#ffbe74', 0.3]],
+    win: [[14.3, 7.4, 13, 5.6, 7, 3, 0.86, 'sky'], [4, 7.2, 9, 4, 5, 2, 0.6, 'sky'], [10, 12, 22, 2.6, 11, 1, 0.66, 'sky']],
+    loot: { cash: [1.7, 0.42], gold: [1.7, 0.6], coin: [1.6, 0.4], box: [1.6, 0.5], case: [1.6, 0.6], art: [1.7, 0.85], pallet: [1.6, 0.5], statue: [2.4, 0.9], trophy: [2, 1] }, lootC: '#ffe2b0', cone: true,
+    lamp: [[4, 17, 3.6, '#ffdca8', 0.3], [12, 17, 3, '#ffdca8', 0.26], [17, 17, 3, '#ffdca8', 0.26]], tube: '#e6f6e6', globe: '#ffd08a',
+    reflect: { key: 'h4', top: '#c6d8d2', mid: '#a4b4a4', bottom: '#6e6040', ground: '#2c2a20', k: 0.8, light: '#f6fbf0' },
+    look: { exposure: 1.02, contrast: 1.07, saturation: 1.06, warmth: 0, shadow: '#163c34', shadowAmt: 0.17, light: '#fff0c8', lightAmt: 0.07, vignette: 0.28, vignetteColor: '#0c1814', ao: { color: '#1e221c' } },
+    beam: 0.05, dust: '#f2f6e8',
+  },
+  { // 5 联邦黄金储备库：冷灯带切开大理石，金库里全是金光
+    sun: { dir: [-6, 12.5, 6], color: '#eef2ff', k: 5.4 }, hemi: ['#bcc6dc', '#6a3a34', 0.82], env: 0.38,
+    base: { yard: '#605468', '.': '#474856', ':': '#4a4e5a', ';': '#463c46', out: '#443a4c' }, band: 15, bandC: '#ffb066', yard: [],
+    win: [[8, 7.3, 0.7, 8, 1, 1, 0.95, 'tube'], [10, 7.3, 0.7, 8, 1, 1, 0.95, 'tube'], [14, 7.3, 0.7, 8, 1, 1, 0.95, 'tube'], [16, 7.3, 0.7, 8, 1, 1, 0.95, 'tube'], [4, 12, 7, 0.7, 1, 1, 0.85, 'tube'], [12, 12, 9, 0.7, 1, 1, 0.95, 'tube'], [20, 12, 7, 0.7, 1, 1, 0.85, 'tube'], [2.6, 7.4, 5, 0.6, 1, 1, 0.6, 'tube'], [21.6, 7.4, 5, 0.6, 1, 1, 0.6, 'tube']],
+    loot: { cash: [1.7, 0.42], gold: [1.8, 0.75], coin: [1.6, 0.4], box: [1.6, 0.5], case: [1.6, 0.6], art: [1.4, 0.6], pallet: [1.8, 0.55], statue: [2.4, 0.95], trophy: [2.1, 1] }, lootC: '#ffd894', cone: true,
+    lamp: [[13, 17.4, 4.4, '#ffcf82', 0.34], [21, 17, 3.6, '#ffcf82', 0.3], [4, 17, 3.4, '#ffe2b8', 0.24], [12, 9, 3, '#fff0dc', 0.3]], tube: '#eaf2ff', globe: '#ffd894',
+    reflect: { key: 'h5', top: '#9fb0cc', mid: '#e8dccb', bottom: '#8a3c30', ground: '#33191a', k: 0.8, sun: { dir: [-6, 12, 6], color: '#ffe2b4', size: 0.12, k: 14 }, light: '#f4f6ff' },
+    look: { exposure: 1.02, contrast: 1.08, saturation: 1.06, warmth: 0.02, shadow: '#2a2a48', shadowAmt: 0.15, light: '#ffe6b8', lightAmt: 0.07, vignette: 0.28, vignetteColor: '#180c0e', ao: { color: '#2a1618' } },
+    beam: 0.05, dust: '#fff0d8',
+  },
+];
+
+/** 停电：只剩手电、月光和面包车尾灯。覆盖在各家的设计之上 */
+export function darkLook(L) {
+  return { ...L, dark: true, sun: { ...L.sun, color: '#8fb4ff', k: 2 }, hemi: ['#7090e0', '#202848', 0.72], env: 0.11, band: 0,
+    reflect: { key: 'hd', top: '#2c4274', mid: '#40568a', bottom: '#141b30', ground: '#080a12', k: 0.7, light: '#bcd2ff' },
+    base: { yard: '#3a4660', '.': '#0c0f16', ':': '#090c12', ';': '#0c0c12', out: '#26304a' },
+    win: L.win.filter((w) => w[7] !== 'tube').map((w) => [...w.slice(0, 6), w[6] * 0.75, w[7]]), yard: [], lamp: [], loot: {}, cone: false, beam: L.beam * 0.5, dust: '#a8c4ff',
+    look: { ...L.look, exposure: 1.06, contrast: 1.1, saturation: 0.98, warmth: 0, shadow: '#142a52', shadowAmt: 0.3, vignette: 0.42, vignetteColor: '#05070e', ao: { color: '#070b14' } } };
+}
+
+/** 地面配方：各家的砖、金库钢板、地毯、院子。返回 { 类型: { tile:[铺法, 颜色×5], …材质参数 } } */
+export function floorLook(id, pal) {
+  const steel = (t) => ['plate', [mix('#93a8a4', pal.wall, t), mix('#74888a', pal.wall, t * 1.2), '#dfe8e4', '#c8b27c', '#23282a']];
+  const lob = [
+    { tile: ['terrazzo', ['#ecdfc4', '#dccaa4', '#5fa59a', '#dc8a68', '#b08a4a']], strength: 0.32, band: pal.wall },
+    { tile: ['slab', ['#d3d2c2', '#b4c2b8', '#fbf8ec', '#176b72', '#a08a4c']], strength: 0.24, band: pal.wall },
+    { tile: ['cabochon', ['#e2b9a4', '#c9917e', '#fbe9dc', '#5a1a2c', '#a9803e']], strength: 0.26, band: '#5a1a2c' },
+    { tile: ['octagon', ['#d8d5ca', '#bcb8ac', '#8f8b84', '#1f6f6b', '#6c665c']], strength: 0.2, band: pal.trim },
+    { tile: ['parquet', ['#b9793f', '#8f5526', '#e2b273', '#8f5526', '#3a1e0e']], strength: 0.15, band: '#4a2412' },
+    { tile: ['cabochon', ['#ddd5c6', '#c6bcab', '#fbf6ea', '#641a17', '#b48a3c']], strength: 0.28, band: '#5a1614' },
+  ][id];
+  const yard = [['#7d7468', '#6c645a', '#b8ab96'], ['#6e716e', '#5e6361', '#a9aca4'], ['#5c525c', '#4d454f', '#8f8088'], ['#7a746c', '#696560', '#aca498'], ['#5f6764', '#50595a', '#929c98'], ['#75675e', '#655850', '#aa9a8c']][id];
+  return { '.': { rough: 1, metal: 0, warp: 0.5, blur: 1.5, ...lob }, ':': { tile: steel(0.16), rough: 1, metal: 0.55, strength: 0.2, warp: 0.35, blur: 2.4 }, ';': { tile: ['carpet', [mix(pal.wall, '#5a1f22', 0.35), mix(pal.trim, '#5a1f22', 0.25)]], rough: 1, metal: 0, strength: 0 }, ',': { tile: ['asphalt', yard], rough: 1, metal: 0, strength: id === 4 || id === 2 ? 0.42 : 0, wet: id === 4 ? 1 : id === 2 ? 0.7 : 0, warp: 0.6, blur: 1.2 } };
+}

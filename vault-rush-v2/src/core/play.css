@@ -1,38 +1,85 @@
-/* 局内通用：提示、飘字、横幅、触屏按键 */
-/* 提示 */
-.toasts { position: absolute; left: 50%; bottom: calc(22% + var(--sb)); transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; width: min(92vw, 520px); pointer-events: none; }
-.toast { padding: 8px 18px; border-radius: 8px; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 16px; text-align: center; animation: pop .22s cubic-bezier(.2, 1.6, .5, 1); transition: opacity .3s, transform .3s; }
-.toast.good { background: var(--green-d); } .toast.bad { background: var(--red); } .toast.gold { background: var(--gold); color: var(--ink); }
-.toast.out { opacity: 0; transform: translateY(8px); }
-@keyframes pop { from { transform: scale(.7); opacity: 0; } }
-.float { position: absolute; transform: translate(-50%, -50%); font: 800 calc(26px * var(--s, 1))/1 var(--num); white-space: nowrap; color: var(--gold); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; animation: rise 1s cubic-bezier(.2, .8, .4, 1) forwards; }
-.float.good { color: #9be28f; } .float.bad { color: #ff7a5c; } .float.info { color: var(--paper); }
-@keyframes rise { 0% { transform: translate(-50%, 0) scale(.5); opacity: 0; } 18% { transform: translate(-50%, -30%) scale(1.15); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%, -190%) scale(1); opacity: 0; } }
-.banner { position: absolute; left: 0; right: 0; top: 27%; text-align: center; pointer-events: none; animation: bang .34s cubic-bezier(.2, 1.7, .4, 1); }
-.banner b { display: block; font: 400 clamp(44px, 9vw, 92px)/1 var(--display); color: var(--gold); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; }
-.banner span { display: inline-block; margin-top: 10px; padding: 4px 16px; background: var(--ink); color: var(--paper); font-weight: 700; border-radius: 6px; }
-.banner.bad b { color: var(--red); -webkit-text-stroke-color: var(--paper); } .banner.good b { color: #a6e59a; } .banner.info b { color: var(--paper); }
-/* 金库里玩家在画面中央：横幅收小贴在倒计时下方，提示贴在状态栏上方 */
-[data-scene=heist] .banner { top: calc(94px + var(--st)); }
-[data-scene=heist] .banner b { font-size: clamp(30px, 5vw, 50px); -webkit-text-stroke-width: 7px; }
-[data-scene=heist] .banner span { margin-top: 5px; font-size: 14px; padding: 2px 12px; }
-[data-scene=heist] .toasts { bottom: calc(96px + var(--sb)); }
-@keyframes bang { from { transform: scale(1.7); opacity: 0; } }
+/* 局内通用：提示、飘字、横幅、触屏控件。
+   质感统一成两种东西：深棕半透明的"漆"（--lac，浮在画面上的仪表）和奶油色的"纸"（票签、卡片）。 */
+:root {
+  --lac: rgba(34, 19, 15, .76); --lac-hl: rgba(255, 240, 212, .18);
+  --sheet: var(--grain), linear-gradient(#fffcf1, #fbf0d6);
+  --halo: 0 1px 2px rgba(24, 10, 6, .95), 0 0 9px rgba(24, 10, 6, .55);          /* 没有底板的字靠这层暗晕站住 */
+}
 
-/* 触屏 */
+/* ---------- 提示条 ---------- */
+.toasts { position: absolute; left: 50%; bottom: calc(22% + var(--sb)); transform: translateX(-50%); display: grid; gap: 7px; justify-items: center; width: min(92vw, 520px); pointer-events: none; }
+.toast { --c: #cdbb98; display: flex; align-items: stretch; border-radius: 8px; overflow: hidden; background: rgba(34, 19, 15, .9); color: var(--paper); font-weight: 700; font-size: 15px; line-height: 1.35; box-shadow: var(--sh-hud); animation: toastIn .26s cubic-bezier(.2, 1.35, .4, 1); transition: opacity .22s, translate .22s; }
+.toast > i { flex: none; width: 9px; background: radial-gradient(circle at 100% 50%, rgba(34, 19, 15, 1) 0 2.5px, transparent 3px) 0 0 / 100% 9px, var(--c); }
+.toast > span { padding: 7px 16px 8px 12px; }
+.toast.good { --c: #6cc07c; } .toast.gold { --c: var(--gold); color: #ffe2a0; } .toast.bad { --c: #ffd9a0; background: rgba(196, 44, 20, .94); } .toast.bad > i { background: radial-gradient(circle at 100% 50%, rgba(196, 44, 20, 1) 0 2.5px, transparent 3px) 0 0 / 100% 9px, var(--c); }
+.toast.out { opacity: 0; translate: 0 8px; }
+@keyframes toastIn { from { translate: 0 16px; scale: .92; opacity: 0; } }
+@keyframes pop { from { transform: scale(.7); opacity: 0; } }
+
+/* ---------- 飘字 ---------- */
+.float { position: absolute; transform: translate(-50%, -50%); font: 800 calc(27px * var(--s, 1))/1 var(--num); letter-spacing: .01em; white-space: nowrap; color: #ffd45e; -webkit-text-stroke: 4px #2a140e; paint-order: stroke fill; text-shadow: 0 3px 0 #2a140e; will-change: transform, opacity; animation: rise 1.05s cubic-bezier(.25, .7, .35, 1) forwards; }
+.float.good { color: #a9ec97; } .float.bad { color: #ff8a68; animation-name: sink; } .float.info { color: var(--paper); }
+@keyframes rise { 0% { transform: translate(-50%, 10%) scale(.35) rotate(var(--r, 0deg)); opacity: 0; } 11% { transform: translate(-50%, -48%) scale(1.3) rotate(var(--r, 0deg)); opacity: 1; } 22% { transform: translate(-50%, -52%) scale(.96) rotate(0deg); } 28% { transform: translate(-50%, -56%) scale(1); } 68% { opacity: 1; } 100% { transform: translate(-50%, -190%) scale(.94); opacity: 0; } }
+/* 坏消息：砸下来、抖两下、往下掉，和赚钱的往上飘一眼分得开 */
+@keyframes sink { 0% { transform: translate(-50%, -120%) scale(1.7); opacity: 0; } 12% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 18% { transform: translate(calc(-50% - 6px), -50%); } 25% { transform: translate(calc(-50% + 5px), -50%); } 32% { transform: translate(-50%, -50%); } 72% { opacity: 1; } 100% { transform: translate(-50%, 40%) scale(.92); opacity: 0; } }
+/* 大额进账：背后一圈放射光 */
+.float.big::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 5.6em; height: 5.6em; margin: -2.8em; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 206, 92, .62) 0 9deg, transparent 9deg 22.5deg); -webkit-mask: radial-gradient(closest-side, #000 18%, transparent 96%); mask: radial-gradient(closest-side, #000 18%, transparent 96%); animation: burst .8s ease-out forwards; }
+@keyframes burst { from { transform: scale(.2) rotate(-20deg); opacity: 1; } to { transform: scale(1.15) rotate(24deg); opacity: 0; } }
+
+/* ---------- 横幅 ---------- */
+.banner { --b: 38, 20, 16; --off: var(--red); position: absolute; left: 0; right: 0; top: 27%; padding: 16px 0 18px; text-align: center; pointer-events: none; }
+.banner .band { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(var(--b), 0), rgba(var(--b), .84) 26% 74%, rgba(var(--b), 0)); animation: bandIn .3s cubic-bezier(.2, .9, .3, 1); }
+.banner .band::before, .banner .band::after { content: ''; position: absolute; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent 8%, var(--ln, var(--gold)) 34% 66%, transparent 92%); } .banner .band::before { top: 5px; } .banner .band::after { bottom: 5px; }
+.banner b { position: relative; display: block; font: 400 clamp(44px, 8vw, 84px)/1.04 var(--display); letter-spacing: .05em; color: var(--gold); text-shadow: .045em .05em 0 var(--off); animation: bang .36s cubic-bezier(.2, 1.5, .4, 1) both; }
+.banner span { position: relative; display: inline-block; margin-top: 6px; padding: 0 14px; color: var(--paper); font-weight: 700; font-size: 16px; letter-spacing: .04em; animation: bannerSub .3s .14s ease-out both; }
+.banner.bad { --b: 178, 34, 14; --off: #6d1306; --ln: #ffd9a0; } .banner.bad b { color: #fff3d6; } .banner.good { --b: 20, 70, 66; --off: #0a2f2d; --ln: #ffe2a0; } .banner.good b { color: #ffe08a; } .banner.info b { color: var(--paper); }
+.banner.out { opacity: 0; transition: opacity .18s; } .banner.out .band { transform: scaleY(.2); transition: transform .18s ease-in; }
+@keyframes bandIn { from { transform: scaleX(.12) scaleY(.3); opacity: 0; } }
+@keyframes bang { from { transform: scale(1.8); opacity: 0; filter: blur(3px); } }
+@keyframes bannerSub { from { transform: translateY(9px); opacity: 0; } }
+/* 金库里玩家在画面中央：横幅收小贴在倒计时下方，提示贴在状态栏上方 */
+[data-scene=heist] .banner { top: calc(104px + var(--st)); padding: 9px 0 11px; }
+[data-scene=heist] .banner b { font-size: clamp(30px, 4.4vw, 46px); }
+[data-scene=heist] .banner span { margin-top: 2px; font-size: 14px; }
+[data-scene=heist] .toasts { bottom: calc(96px + var(--sb)); }
+
+/* 弹窗关掉时淡出一小会儿，但立刻不挡操作 */
+.modal-wrap.bye, .modal-wrap.bye * { pointer-events: none !important; } .modal-wrap.bye { opacity: 0; transition: opacity .14s ease-in; } .modal-wrap.bye .modal { transform: translateY(8px) scale(.98); transition: transform .14s ease-in; }
+
+/* ---------- 触屏 ---------- */
 .touch { position: absolute; inset: 0; }
 .t-zone { position: absolute; left: 0; top: 30%; bottom: 0; width: 46%; pointer-events: auto; touch-action: none; }
-.t-base { position: absolute; left: calc(92px + var(--sl)); bottom: calc(20px + var(--sb)); width: 128px; height: 128px; margin: -64px; border-radius: 50%; background: rgba(255, 248, 230, .16); border: 3px solid rgba(255, 248, 230, .5); }
-.t-base:not(.on) { margin-bottom: 0; }
+/* 摇杆：烟色玻璃盘 + 奶油色搪胶帽。平时淡，按住变实 */
+.t-base { position: absolute; left: calc(92px + var(--sl)); bottom: calc(20px + var(--sb)); width: 128px; height: 128px; margin: -64px; border-radius: 50%; isolation: isolate; opacity: .74; transition: opacity .15s;
+  background: radial-gradient(circle at 50% 38%, rgba(255, 240, 212, .2), rgba(255, 240, 212, .06) 58%, rgba(34, 19, 15, .3)); border: 2px solid rgba(255, 244, 222, .5); box-shadow: 0 2px 10px rgba(24, 10, 6, .3), inset 0 0 0 1px rgba(34, 19, 15, .25); }
+.t-base:not(.on) { margin-bottom: 0; } .t-base.on { opacity: 1; }
+.t-pad, .t-pad svg { position: absolute; inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); } .t-pad svg { inset: 0; width: 100%; height: 100%; } .t-pad path { fill: none; stroke: #fff4de; stroke-width: 1.6; stroke-linecap: round; opacity: .42; } .t-pad .a { stroke-width: 3; stroke-linejoin: round; opacity: .85; }
+.t-dir { position: absolute; inset: -2px; border-radius: 50%; opacity: 0; background: radial-gradient(circle at 104% 50%, rgba(255, 214, 120, .95), rgba(255, 194, 61, .28) 34%, transparent 46%); }
+.t-knob { position: absolute; z-index: 1; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; border-radius: 50%; background: radial-gradient(circle at 36% 26%, #fffdf5, #f8e8c6 46%, #dcc292 88%); box-shadow: 0 1px 1px rgba(34, 14, 8, .5), 0 6px 14px rgba(24, 10, 6, .42), inset 0 -3px 5px rgba(140, 96, 44, .35), inset 0 0 0 7px rgba(255, 255, 255, .18); }
+.t-base.on .t-knob { box-shadow: 0 1px 1px rgba(34, 14, 8, .5), 0 2px 6px rgba(24, 10, 6, .5), inset 0 -2px 4px rgba(140, 96, 44, .35), inset 0 0 0 7px rgba(255, 255, 255, .22); }
 /* 奔跑外圈：拖出虚线圈才跑，跑起来变金色 */
-.touch[data-layout=heist] .t-base::before { content: ''; position: absolute; inset: -17px; border-radius: 50%; border: 2px dashed rgba(255, 248, 230, .5); }
-.touch[data-layout=heist] .t-base::after { content: '跑'; position: absolute; left: 50%; top: -27px; width: 22px; margin-left: -11px; border-radius: 50%; background: rgba(42, 29, 26, .72); color: var(--cream); font: 400 14px/22px var(--display); text-align: center; }
-.touch[data-layout=heist] .t-base.run { border-color: var(--gold); background: rgba(255, 194, 61, .2); } .touch[data-layout=heist] .t-base.run::before { border: 4px solid var(--gold); } .touch[data-layout=heist] .t-base.run::after { opacity: 0; } .touch[data-layout=heist] .t-base.run .t-knob { background: var(--gold); }
-.t-base { isolation: isolate; } /* 摇杆帽只在底座内部叠放，不会冒到弹窗上面 */
-.t-knob { z-index: 1; position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; border-radius: 50%; background: var(--cream); box-shadow: 0 4px 0 rgba(42, 29, 26, .4); }
+.touch[data-layout=heist] .t-base::before { content: ''; position: absolute; inset: -17px; border-radius: 50%; border: 2px dashed rgba(255, 244, 222, .5); }
+.touch[data-layout=heist] .t-base::after { content: '跑'; position: absolute; left: 50%; top: -28px; width: 24px; margin-left: -12px; border-radius: 12px; background: rgba(34, 19, 15, .8); color: #ffe2a0; font: 700 13px/22px var(--body); text-align: center; }
+.touch[data-layout=heist] .t-base.run { border-color: var(--gold); } .touch[data-layout=heist] .t-base.run::before { border: 3px solid var(--gold); box-shadow: 0 0 14px rgba(255, 194, 61, .55), inset 0 0 14px rgba(255, 194, 61, .3); } .touch[data-layout=heist] .t-base.run::after { opacity: 0; } .touch[data-layout=heist] .t-base.run .t-knob { background: radial-gradient(circle at 36% 26%, #fff6d8, #ffd36b 46%, #d99a22 90%); }
+/* 按键：有色玻璃。图标 + 短词居中，进度画在外沿一圈 */
 .t-btns { position: absolute; right: calc(16px + var(--sr)); bottom: calc(20px + var(--sb)); width: 210px; height: 190px; }
-.t-btn { position: absolute; border-radius: 50%; display: grid; place-items: center; text-align: center; font: 400 17px/1.05 var(--display); color: var(--paper); background: var(--ink); border: 3px solid var(--paper) !important; touch-action: none; }
-.t-btn.on { transform: scale(.92); filter: brightness(1.25); } .t-btn.off { visibility: hidden; }
-.t-action { right: 0; bottom: 0; width: 104px; height: 104px; background: var(--red); font-size: 22px; }
-.t-throw { right: 112px; bottom: 4px; width: 78px; height: 78px; background: var(--teal-2); }
-.t-tool { right: 18px; bottom: 114px; width: 70px; height: 70px; background: var(--gold-d); }
+.t-btn { --c: 90, 60, 44; position: absolute; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #fff6e0; touch-action: none; opacity: .92; transition: transform .09s ease-out, opacity .18s, box-shadow .12s;
+  background: radial-gradient(circle at 50% 8%, rgba(255, 244, 220, .5), rgba(255, 244, 220, .08) 46%, rgba(255, 244, 220, 0) 60%), radial-gradient(circle at 50% 110%, rgba(255, 220, 170, .26), transparent 44%), rgba(var(--c), .8);
+  box-shadow: inset 0 0 0 2px rgba(255, 244, 222, .62), inset 0 -5px 12px rgba(24, 10, 6, .28), 0 2px 4px rgba(24, 10, 6, .35), 0 9px 20px rgba(24, 10, 6, .3); }
+.t-btn > * { pointer-events: none; } .t-btn.off { visibility: hidden; }
+.t-btn .t-ic { display: block; width: 40%; height: 40%; } .t-btn .ic { display: block; width: 100%; height: 100%; --i2: rgba(var(--c), .9); filter: drop-shadow(0 1px 1px rgba(24, 10, 6, .45)); } .t-btn .ic.flip { rotate: 180deg; }
+.t-btn b { font: 700 14px/1.1 var(--body); letter-spacing: .02em; white-space: nowrap; text-shadow: 0 1px 2px rgba(24, 10, 6, .6); }
+.t-btn em { position: absolute; right: -3px; top: -3px; min-width: 25px; padding: 0 6px; border-radius: 12px; background: var(--paper); color: var(--ink); font-style: normal; font-size: 16px; line-height: 23px; box-shadow: 0 1px 3px rgba(24, 10, 6, .45); } .t-btn em:empty { display: none; }
+.t-ring, .t-ring svg { position: absolute; inset: 0; } .t-ring { inset: -6px; opacity: 0; transition: opacity .15s; } .t-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; } .t-ring circle { fill: none; stroke-width: 5; } .t-ring .tk { stroke: rgba(34, 19, 15, .55); } .t-ring .fl { stroke: var(--rc, #fff3d6); stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: round; }
+.t-btn.ringed .t-ring { opacity: 1; } .t-btn[data-ring=lock] { --rc: var(--gold); } .t-btn[data-ring=cd] { --rc: rgba(255, 244, 222, .8); } .t-btn[data-ring=fuel] { --rc: #7ff0dc; }
+.t-btn[data-ring=lock] .fl { filter: drop-shadow(0 0 5px var(--gold)); }
+/* 按下：整颗陷下去、变亮，外沿扩出一圈（手指盖不住的地方也看得到） */
+.t-btn::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(255, 244, 222, .85); opacity: 0; scale: .9; transition: opacity .28s, scale .28s; }
+.t-btn.on { transform: scale(.91); opacity: 1; background-color: rgb(var(--c)); box-shadow: inset 0 0 0 3px #fff6e0, inset 0 6px 14px rgba(24, 10, 6, .42), 0 1px 3px rgba(24, 10, 6, .4); } .t-btn.on::after { opacity: 1; scale: 1.13; transition-duration: .07s; }
+.t-btn[data-m=idle] { opacity: .52; } .t-btn[data-m=idle].on { opacity: .9; } .t-btn[data-ring=cd] .t-ic, .t-btn[data-ring=cd] b { opacity: .55; }
+.t-btn[data-m=hot] { opacity: 1; } .t-btn::before { content: ''; position: absolute; inset: 0; border-radius: 50%; opacity: 0; background: radial-gradient(circle at 50% 30%, rgba(255, 236, 190, .34), rgba(255, 236, 190, 0) 68%); box-shadow: inset 0 0 0 3px #fff0c4, 0 0 0 5px rgba(255, 206, 92, .45); } .t-btn[data-m=hot]::before { animation: tHot 1.1s ease-in-out infinite; } @keyframes tHot { 50% { opacity: 1; } }
+.t-action { --c: 226, 62, 32; right: 0; bottom: 0; width: 104px; height: 104px; } .t-action b { font-size: 17px; }
+.t-throw { --c: 22, 98, 92; right: 112px; bottom: 4px; width: 78px; height: 78px; }
+.t-tool { --c: 164, 104, 14; right: 18px; bottom: 114px; width: 70px; height: 70px; } .t-tool b { font-size: 13px; }
+
+@media (prefers-reduced-motion: reduce) { .banner *, .banner, .toast { animation-duration: .01s !important; } .float.big::before { display: none; } .t-btn[data-m=hot]::before { animation: none; opacity: .7; } .t-btn, .t-btn::after { transition: none; } }

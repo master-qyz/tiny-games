@@ -1,30 +1,56 @@
-/* 标题画面：海报边框 + 大字 */
-.title { position: absolute; inset: 0; isolation: isolate; color: #fff8e6; overflow: hidden; container-type: size; }
-.title .btn { pointer-events: auto; }
-.t-frame { position: absolute; inset: 0; border: 12px solid var(--cream); box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 1px var(--ink); border-radius: 0; pointer-events: none; }
-.t-frame::before { content: ''; position: absolute; inset: 0; border-radius: 18px; box-shadow: 0 0 0 26px var(--cream), inset 0 0 0 3px var(--ink); clip-path: inset(0); }
-.t-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(120, 24, 14, .72), rgba(120, 24, 14, .3) 40%, transparent 58%), linear-gradient(0deg, rgba(60, 14, 12, .62), transparent 26%); }
-.t-copy { position: absolute; left: calc(5.2cqw + var(--sl)); top: 5.6cqh; width: min(43cqw, 58cqh); }
-.t-over { display: flex; align-items: center; gap: 14px; margin-bottom: 1.4cqh; font: 400 clamp(17px, 2.5cqh, 26px)/1.1 var(--display); letter-spacing: .06em; white-space: nowrap; } .t-over .stripes { width: 64px; } .t-over .stripes i { height: 5px; } .t-over .stripes i:first-child { background: var(--cream); }
-.t-logo { transform: rotate(-3deg); transform-origin: 0 60%; animation: slam .55s cubic-bezier(.2, 1.5, .4, 1) both .1s; } .t-logo svg { filter: drop-shadow(0 10px 0 rgba(42, 12, 10, .35)); }
-@keyframes slam { from { transform: rotate(-9deg) scale(1.5); opacity: 0; } }
-.t-tag { white-space: nowrap; margin: 2.2cqh 0 0; font: 400 clamp(19px, 3.1cqh, 30px)/1.25 var(--display); letter-spacing: .03em; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
-.t-low { position: absolute; left: calc(5.2cqw + var(--sl)); right: calc(4cqw + var(--sr)); bottom: calc(9cqh + var(--sb)); display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
-.t-cta { flex: none; display: flex; align-items: center; gap: 13px; }
-.t-start { white-space: nowrap; min-height: 74px; padding: 8px 30px; display: flex; align-items: center; gap: 16px; font-size: 38px; background: var(--gold); color: var(--ink); box-shadow: 0 7px 0 var(--gold-d), 0 0 0 4px var(--ink), 0 7px 0 4px var(--ink); border-radius: 12px; animation: beat 1.5s ease-in-out infinite; } .t-start:active { box-shadow: 0 1px 0 var(--gold-d), 0 0 0 4px var(--ink), 0 1px 0 4px var(--ink); } .t-start .ic { width: 30px; height: 30px; color: var(--red); }
-@keyframes beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
-.t-set { width: 62px; min-height: 62px; padding: 0; display: grid; place-items: center; box-shadow: 0 5px 0 #cdb98a, 0 0 0 4px var(--ink), 0 5px 0 4px var(--ink); } .t-set .ic { width: 30px; height: 30px; --i2: var(--paper-2); }
-.t-fs { position: absolute; right: calc(28px + var(--sr)); top: calc(28px + var(--st)); width: 50px; height: 50px; display: grid; place-items: center; border-radius: 12px; background: var(--ink); color: var(--gold); pointer-events: auto; } .t-fs .ic { width: 25px; height: 25px; } .t-fs:hover { filter: brightness(1.3); } @media (max-width: 480px) { .t-fs { display: none; } } /* 窄屏放不下，设置页里还有一个 */
-.t-save { display: grid; margin-left: 5px; line-height: 1.2; text-shadow: 0 2px 0 rgba(42, 12, 10, .7); } .t-save b { font-size: 30px; line-height: 1; color: var(--gold); } .t-save span { font-size: 14px; font-weight: 700; white-space: nowrap; }
-.t-keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 16px; font-size: 15px; font-weight: 700; } .t-keys span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; text-shadow: 0 1px 0 rgba(42, 12, 10, .8); } .t-keys .cap { text-shadow: none; }
-.t-credits { position: absolute; left: 0; right: 0; bottom: calc(18px + var(--sb)); margin: 0; padding: 0 28px; text-align: center; font-size: 13px; letter-spacing: .1em; color: rgba(255, 248, 230, .82); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.title.out .t-copy, .title.out .t-low { transition: transform .35s cubic-bezier(.6, 0, .9, .5), opacity .3s; transform: translateX(-60px); opacity: 0; }
+/* 标题画面：一张印好的电影海报。米白纸边 + 细双线内框，左侧压暗让字站住，主按钮是一张等人撕的金色入场券 */
+.title { position: absolute; inset: 0; isolation: isolate; color: #fff8e6; overflow: hidden; container-type: size; --m: 14px; }
+.title button { pointer-events: auto; }
+.t-frame { position: absolute; inset: 0; pointer-events: none; }
+/* 纸边：超大的外扩阴影填满四边，圆角内框留出画面 */
+.t-frame::before { content: ''; position: absolute; inset: var(--m); border-radius: 15px; box-shadow: 0 0 0 40px #f8ecd0, inset 0 0 0 2px #fdf4dc, inset 0 0 0 4px rgba(42, 18, 14, .85), inset 0 0 40px rgba(50, 10, 6, .35); }
+.t-frame::after { content: ''; position: absolute; inset: calc(var(--m) + 9px); border-radius: 9px; border: 1.5px solid rgba(255, 240, 205, .42); }
+/* 四边正中的套准标记 */
+.t-frame i { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: linear-gradient(#6d3a2a, #6d3a2a) 50% / 1px 13px no-repeat, linear-gradient(#6d3a2a, #6d3a2a) 50% / 13px 1px no-repeat; box-shadow: 0 0 0 1px #6d3a2a; opacity: .6; transform: scale(.8); }
+.t-frame i:nth-child(1) { left: 50%; top: 2px; } .t-frame i:nth-child(2) { left: 50%; bottom: 2px; } .t-frame i:nth-child(3) { top: 50%; left: 2px; } .t-frame i:nth-child(4) { top: 50%; right: 2px; }
+.t-shade { position: absolute; inset: 0; background: radial-gradient(ellipse 62% 90% at 0 46%, rgba(96, 14, 8, .78), rgba(96, 14, 8, .4) 52%, transparent 86%), linear-gradient(0deg, rgba(48, 8, 8, .84), rgba(48, 8, 8, .5) 13%, transparent 31%); }
+
+.t-copy { position: absolute; left: calc(5cqw + var(--sl)); top: 6.4cqh; width: min(40cqw, 54cqh); }
+.t-over { display: flex; align-items: center; gap: 14px; margin-bottom: 2cqh; font: 400 clamp(22px, 2.9cqh, 32px)/1.1 var(--display); letter-spacing: .1em; white-space: nowrap; text-shadow: 0 1px 8px rgba(60, 8, 4, .6); } .t-over .stripes { width: 58px; gap: 3px; } .t-over .stripes i { height: 3px; } .t-over .stripes i:first-child { background: var(--cream); }
+.t-logo { transform: rotate(-3deg); transform-origin: 0 60%; animation: slam .5s var(--ease-pop) both .08s; } .t-logo svg { filter: drop-shadow(0 3px 3px rgba(42, 8, 6, .45)) drop-shadow(0 18px 22px rgba(42, 8, 6, .42)); }
+@keyframes slam { from { transform: rotate(-8deg) scale(1.45); opacity: 0; } 60% { opacity: 1; } }
+.t-tag { white-space: nowrap; margin: 2.6cqh 0 0; font: 400 clamp(22px, 3.3cqh, 36px)/1.25 var(--display); letter-spacing: .05em; text-shadow: 0 2px 0 rgba(60, 10, 6, .55), 0 2px 14px rgba(60, 8, 4, .7); animation: enter .4s var(--ease) both .3s; }
+
+.t-low { position: absolute; left: calc(5cqw + var(--sl)); right: calc(4.4cqw + var(--sr)); bottom: calc(10.4cqh + var(--sb)); display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; animation: enter .4s var(--ease) both .38s; }
+.t-cta { flex: none; display: flex; align-items: center; gap: 14px; }
+
+/* 主按钮：金色票身 + 朱红票根，中间一道撕线。悬停票根翘起，按下就撕掉 */
+.t-start { --nt: 9px; position: relative; display: flex; white-space: nowrap; color: var(--ink); text-align: left; transition: transform var(--t2) var(--ease); }
+.t-start::before { content: ''; position: absolute; z-index: -1; inset: 20px 14px 10px; border-radius: 14px; box-shadow: 0 12px 26px 4px rgba(42, 8, 6, .6); }
+.t-tk, .t-stub { position: relative; display: grid; align-content: center; min-height: 88px; }
+.t-tk { padding: 6px 30px 9px 32px; border-radius: 14px 0 0 14px; background: linear-gradient(#ffe08a, #ffcb4c 52%, #f5ab25); box-shadow: inset 0 1.5px 0 #fff3c4, inset 0 -4px 0 #d98d15; --mx: 100%; } .t-tk, .t-stub { -webkit-mask: radial-gradient(circle at var(--mx) 0, transparent var(--nt), #000 calc(var(--nt) + .6px)) 0 0 / 100% 51% no-repeat, radial-gradient(circle at var(--mx) 100%, transparent var(--nt), #000 calc(var(--nt) + .6px)) 0 100% / 100% 50% no-repeat; mask: radial-gradient(circle at var(--mx) 0, transparent var(--nt), #000 calc(var(--nt) + .6px)) 0 0 / 100% 51% no-repeat, radial-gradient(circle at var(--mx) 100%, transparent var(--nt), #000 calc(var(--nt) + .6px)) 0 100% / 100% 50% no-repeat; }
+.t-tk::before { content: ''; position: absolute; inset: 7px 15px 10px 7px; border: 1.5px solid rgba(122, 60, 6, .45); border-radius: 9px; background: var(--wave-d) 0 50% / auto 60px; }
+.t-tk::after { content: ''; position: absolute; left: 0; top: -10px; bottom: -10px; width: 64px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .6), transparent); transform: translateX(-120px) skewX(-18deg); animation: sheen 4.2s 1.2s ease-in-out infinite; } @keyframes sheen { 0%, 55% { transform: translateX(-120px) skewX(-18deg); } 85%, 100% { transform: translateX(520px) skewX(-18deg); } }
+.t-tk > * { position: relative; } .t-tk small { font: 700 13px/1.2 var(--body); letter-spacing: .1em; color: #8a4a08; } .t-tk b { font: 400 47px/1.02 var(--display); letter-spacing: .04em; text-shadow: .035em .035em 0 rgba(239, 74, 42, .5); }
+.t-stub { width: 84px; justify-items: center; padding-bottom: 2px; color: #fff3d2; border-radius: 0 14px 14px 0; transform-origin: 0 100%; transition: transform var(--t3) var(--ease); background: linear-gradient(#ff7a50, var(--red) 55%, #d93a1b); box-shadow: inset 0 1.5px 0 #ffb596, inset 0 -4px 0 #a92a12; --mx: 0; }
+.t-stub::before { content: ''; position: absolute; left: -1.5px; top: 13px; bottom: 13px; border-left: 3px dotted rgba(80, 16, 6, .55); } .t-stub .ic { width: 38px; height: 38px; filter: drop-shadow(0 2px 0 rgba(110, 20, 6, .6)); animation: tug 1.5s ease-in-out infinite; }
+@keyframes tug { 50% { transform: translateX(5px); } }
+@media (hover: hover) { .t-start:hover { transform: translateY(-3px); } .t-start:hover .t-stub { transform: translate(5px, 1px) rotate(4deg); } }
+.t-start:active { transform: translateY(2px); } .t-start:active .t-stub { transform: translate(3px, 1px) rotate(2deg); transition-duration: .08s; } .title.torn .t-stub { transform: translate(60px, 26px) rotate(28deg); opacity: 0; transition: transform .35s var(--ease-in), opacity .35s; }
+.t-start:focus-visible { outline: 3px solid #fff; outline-offset: 5px; border-radius: 14px; }
+
+/* 次要信息：半透明墨底，退到画面里 */
+.t-set, .t-fs { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: rgba(48, 10, 8, .5); box-shadow: inset 0 0 0 1.5px rgba(255, 240, 205, .38); color: #fff3d8; transition: background var(--t2), transform var(--t2); } .t-set .ic, .t-fs .ic { width: 26px; height: 26px; --i2: rgba(48, 10, 8, .8); } .t-set:active, .t-fs:active { transform: scale(.92); }
+@media (hover: hover) { .t-set:hover, .t-fs:hover { background: rgba(48, 10, 8, .8); } .t-set:hover .ic { transform: rotate(40deg); } } .t-set .ic { transition: transform var(--t3) var(--ease); }
+.t-fs { position: absolute; right: calc(var(--m) + 22px + var(--sr)); top: calc(var(--m) + 22px + var(--st)); width: 46px; height: 46px; } .t-fs .ic { width: 22px; height: 22px; } @media (max-width: 480px) { .t-fs { display: none; } } /* 窄屏放不下，设置页里还有一个 */
+.t-save { display: grid; margin-left: 4px; line-height: 1.25; text-shadow: 0 1px 8px rgba(42, 8, 6, .8); } .t-save b { font-size: 29px; line-height: 1; color: #ffd774; } .t-save span { font-size: 14px; font-weight: 500; white-space: nowrap; }
+.t-keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px 16px; font-size: 14px; color: rgba(255, 246, 226, .94); text-shadow: 0 1px 5px rgba(42, 8, 6, .9); } .t-keys span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .t-keys .cap { min-width: 28px; height: 27px; padding: 0 8px; background: rgba(48, 10, 8, .5); color: #fff3d8; font-size: 14px; box-shadow: inset 0 0 0 1.5px rgba(255, 240, 205, .4); text-shadow: none; }
+.t-credits { position: absolute; left: 0; right: 0; bottom: calc(var(--m) + 18px + var(--sb)); margin: 0; padding: 0 44px; display: flex; justify-content: center; gap: 4px 26px; font-size: 13px; line-height: 1.3; letter-spacing: .08em; color: rgba(255, 246, 226, .86); white-space: nowrap; overflow: hidden; } .t-credits .xt { display: flex; gap: 26px; } .t-credits i { margin-right: 7px; font-style: normal; color: rgba(255, 214, 150, .72); }
+.title.out .t-copy, .title.out .t-low { transition: transform .35s var(--ease-in) .12s, opacity .3s .12s; transform: translateX(-60px); opacity: 0; animation: none; }
+
 @media (max-aspect-ratio: 1/1) {
-  .t-shade { background: linear-gradient(180deg, rgba(120, 24, 14, .55), transparent 40%), linear-gradient(0deg, rgba(60, 14, 12, .85) 6%, rgba(60, 14, 12, .42) 20%, transparent 30%); }
-  .t-frame { border-width: 9px; }
-  .t-copy { left: 0; right: 0; top: calc(3.4cqh + var(--st)); width: auto; display: grid; justify-items: center; text-align: center; } .t-logo { width: min(70cqw, 38cqh); transform-origin: 50% 50%; } .t-over { font-size: 18px; gap: 11px; } .t-over .stripes { width: 42px; } .t-tag { font-size: 20px; margin-top: 1cqh; }
-  .t-low { left: 0; right: 0; bottom: calc(5.4cqh + 12px + var(--sb)); flex-direction: column; align-items: center; gap: 15px; } .t-cta { flex-wrap: wrap; justify-content: center; } .t-start { font-size: 34px; min-height: 68px; padding: 8px 26px; } .t-save { flex-basis: 100%; margin: 4px 0 0; display: flex; justify-content: center; align-items: baseline; gap: 10px; } .t-save b { font-size: 26px; } .t-keys { justify-content: center; gap: 7px 11px; font-size: 14px; max-width: calc(100% - 36px); } .t-keys .cap { height: 26px; padding: 0 7px; font-size: 14px; } .t-credits .xt { display: none; }
-  .t-credits { font-size: 13px; letter-spacing: .03em; padding: 0 22px; bottom: calc(20px + var(--sb)); }
+  .title { --m: 10px; }
+  .t-shade { background: linear-gradient(180deg, rgba(96, 14, 8, .72), rgba(96, 14, 8, .4) 24%, transparent 42%), linear-gradient(0deg, rgba(48, 8, 8, .9) 5%, rgba(48, 8, 8, .55) 19%, transparent 31%); }
+  .t-copy { left: 0; right: 0; top: calc(4.4cqh + var(--st)); width: auto; display: grid; justify-items: center; text-align: center; } .t-logo { width: min(74cqw, 40cqh); transform-origin: 50% 50%; } .t-over { font-size: 22px; gap: 11px; margin-bottom: 1.4cqh; letter-spacing: .05em; } .t-over .stripes { width: 34px; } .t-tag { font-size: 22px; margin-top: 1.2cqh; letter-spacing: .02em; }
+  .t-low { left: 0; right: 0; bottom: calc(6.4cqh + 10px + var(--sb)); flex-direction: column; align-items: center; gap: 15px; } .t-cta { flex-wrap: wrap; justify-content: center; gap: 12px; } .t-tk, .t-stub { min-height: 78px; } .t-tk { padding: 5px 26px 8px 27px; } .t-tk b { font-size: 41px; } .t-stub { width: 68px; } .t-stub .ic { width: 32px; height: 32px; } .t-save { flex-basis: 100%; margin: 0; display: flex; justify-content: center; align-items: baseline; gap: 10px; } .t-save b { font-size: 25px; } .t-keys { justify-content: center; gap: 7px 13px; max-width: calc(100% - 44px); }
+  .t-credits { letter-spacing: .02em; padding: 0 30px; gap: 14px; bottom: calc(var(--m) + 15px + var(--sb)); } .t-credits .xt { display: none; }
 }
-@media (min-aspect-ratio: 1/1) and (max-height: 480px) { .t-copy { width: 62cqh; top: 5cqh; } .t-start { min-height: 54px; font-size: 27px; padding: 6px 22px; } .t-set { width: 52px; min-height: 52px; } .t-keys { display: none; } .t-credits { bottom: 14px; } .t-tag { display: none; } .t-low { bottom: 12cqh; } .t-over { font-size: 15px; } }
-@media (prefers-reduced-motion: reduce) { .t-start, .t-logo { animation: none; } }
+@media (max-aspect-ratio: 1/1) and (min-width: 700px) { .t-over { font-size: 32px; } .t-over .stripes { width: 60px; } .t-tag { font-size: 33px; } .t-tk, .t-stub { min-height: 100px; } .t-tk b { font-size: 56px; } .t-tk small { font-size: 15px; } .t-stub { width: 92px; } .t-set { width: 60px; height: 60px; } .t-keys { font-size: 16px; } .t-credits { font-size: 15px; } }
+@media (min-aspect-ratio: 1/1) and (min-width: 1600px) and (min-height: 860px) { .t-tk, .t-stub { min-height: 118px; } .t-tk { padding: 8px 42px 12px 44px; } .t-tk b { font-size: 64px; } .t-tk small { font-size: 17px; } .t-stub { width: 112px; } .t-stub .ic { width: 50px; height: 50px; } .t-set { width: 64px; height: 64px; } .t-save b { font-size: 38px; } .t-save span, .t-keys, .t-credits { font-size: 17px; } .t-keys .cap { height: 32px; font-size: 17px; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 480px) { .title { --m: 9px; } .t-copy { width: 51cqh; top: 7.5cqh; } .t-tk, .t-stub { min-height: 62px; } .t-tk { padding: 2px 20px 5px 22px; } .t-tk::before { inset: 5px 12px 5px 5px; } .t-tk b { font-size: 31px; } .t-tk small { letter-spacing: .04em; } .t-stub { width: 58px; } .t-stub .ic { width: 27px; height: 27px; } .t-set { width: 48px; height: 48px; } .t-keys { display: none; } .t-credits { bottom: calc(var(--m) + 13px); } .t-tag { display: none; } .t-low { bottom: 15cqh; } .t-save b { font-size: 24px; } .t-over { font-size: 22px; margin-bottom: 1cqh; } }
+@media (prefers-reduced-motion: reduce) { .title * { animation: none !important; } }

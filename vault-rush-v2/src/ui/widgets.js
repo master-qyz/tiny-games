@@ -52,21 +52,32 @@ export function effDiff(a, b) {
   return [a.slice(0, a.length - k).trimEnd(), b.slice(i)];
 }
 const arrow = () => h('span.arr', { 'aria-hidden': 'true' });
-/** 效果行：逐段对比，只列出会变化的部分 */
+/** 一段效果拆成 [前缀, 旧值, 新值, 单位]，数字不拆开。'背包 10 格','背包 16 格' → ['背包','10','16','格'] */
+export function effParts(a, b) {
+  let i = 0, k = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  while (i > 0 && isNumCh(a[i - 1])) i--;
+  while (k < a.length - i && k < b.length - i && a[a.length - 1 - k] === b[b.length - 1 - k]) k++;
+  while (k > 0 && isNumCh(a[a.length - k])) k--;
+  return [a.slice(0, i), a.slice(i, a.length - k), b.slice(i, b.length - k), a.slice(a.length - k)].map((x) => x.trim());
+}
+/** 效果行「现在 → 升级后」：旧值淡、新值大而绿；只列会变化的部分 */
 export function effLine(def, lv, max) {
   const cur = def.eff(lv);
-  if (max) return h('div.eff', h('b', cur));
+  if (max) return h('div.eff', h('b.ep.now', cur));
   const next = def.eff(lv + 1);
-  if (cur === next) return h('div.eff', h('span', cur), arrow(), h('b', '动作更快'));
-  if (lv === 0 && !/\d/.test(cur)) return h('div.eff', h('span', cur), arrow(), h('b', next)); // 解锁型
+  if (cur === next) return h('div.eff', h('span.ep', h('span.ek', cur)), h('span.ep', arrow(), h('b.enew', '动作更快')));
+  if (lv === 0 && !/\d/.test(cur)) return h('div.eff', h('span.ep', h('b.enew', cur)), h('span.ep', h('span.ek', next))); // 解锁型：先说得到什么，再说一级是什么水平
   const A = cur.split('，'), B = next.split('，');
   return h('div.eff', B.map((y, i) => {
     if (A[i] === y) return null;
-    if (A[i] == null) return h('span.ep', h('b', y));
-    const [x, z] = effDiff(A[i], y);
-    return h('span.ep', x, arrow(), h('b', z));
+    if (A[i] == null) return h('span.ep', h('b.enew', '新增 ' + y));
+    const [pre, x, z, post] = effParts(A[i], y);
+    return h('span.ep', pre && h('span.ek', pre), h('b.ea.num', x), arrow(), h('b.eb.num', z), post && h('span.eu', post));
   }));
 }
+/** 橡皮章。cls 形如 '.in' */
+export const stampMark = (text, cls = '') => h('span.rs' + cls, text);
 /** 奖章加成文案 */
 export const bonusText = (b) => Object.entries(b).map(([k, v]) => (k === 'value' ? `全部赃款价值 +${Math.round(v * 100)}%` : k === 'time' ? `安保到达 +${v} 秒` : `经验 +${Math.round(v * 100)}%`)).join('，');
 export const duration = (s) => { s = Math.round(s); const H = Math.floor(s / 3600), M = Math.floor((s % 3600) / 60); return H ? `${H} 小时${M ? ` ${M} 分` : ''}` : M ? `${M} 分钟` : `${s} 秒`; };

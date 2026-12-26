@@ -39,7 +39,7 @@ export class HubScene {
   openTitle() {
     const { ctx } = this, { game } = ctx;
     this.mode = 'title'; this.use(this.poster); this.view?.dispose();
-    ctx.engine.bloom = { strength: 0.24, radius: 0.5, threshold: 1.2 };
+    this.poster.look();
     this.view = new TitleUI(ctx, { onStart: (saved) => (saved ? game.go('hub', { mode: 'hub' }) : game.startHeist(0)) });
     ctx.audio.music('title', 0.6);
     this.layout(true); this.relayout = 1.2;
@@ -49,7 +49,7 @@ export class HubScene {
   openResult(summary) {
     const { ctx } = this, g = this.garage;
     this.mode = 'result'; this.use(g); this.view?.dispose(); g.reset();
-    ctx.engine.bloom = { strength: 0.32, radius: 0.5, threshold: 1.15 };
+    g.look(summary.empty ? 'empty' : summary.ok ? 'result' : 'bust');
     // 先把现金堆摆成出发前的样子，清点完再长高
     const now = ctx.state.d.cash; ctx.state.d.cash = summary.before.cash; g.refresh(true); ctx.state.d.cash = now; g.freeze = true;
     this.view = new ResultUI(ctx, g, summary, { done: (to) => this.openHub(to), again: () => ctx.game.startHeist(summary.bank.id) });
@@ -61,7 +61,7 @@ export class HubScene {
   openHub({ tab = 'job', item, bank } = {}) {
     const { ctx } = this, g = this.garage, fromResult = this.mode === 'result';
     this.view?.dispose(); if (!fromResult) g.reset(); g.freeze = false; g.prize.visible = false; g.refresh(!fromResult);
-    this.mode = 'hub'; this.use(g); ctx.engine.bloom = { strength: 0.32, radius: 0.5, threshold: 1.15 };
+    this.mode = 'hub'; this.use(g); g.look();
     const ui = (this.view = new HubUI(ctx, g));
     if (bank != null) ui.bankId = bank;
     if (!fromResult) g.focus(tab, true);

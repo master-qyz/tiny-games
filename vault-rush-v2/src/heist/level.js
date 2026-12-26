@@ -6,10 +6,14 @@ import { Kit, box, taper } from '../art/kit.js';
 import * as P from '../art/props.js';
 import { lootMesh } from '../art/loot.js';
 import { mat } from '../art/materials.js';
-import * as City from '../art/city.js';
 import { Grid, CELL } from './grid.js';
-import { buildFloor, buildTable, mix } from './floor.js';
+import { buildFloor, mix } from './floor.js';
+import { buildWalls, vaultJamb, gateJamb } from './walls.js';
+import { buildDecor } from './decor.js';
+import { buildStreet } from './street.js';
+import { buildCeiling } from './ceiling.js';
 import { MAPS } from './maps.js';
+import { setLite } from './lite.js';
 import { InstBatch, bakeStatic } from './pool.js';
 
 const Q2 = new THREE.Vector3();
@@ -24,85 +28,55 @@ export class Level {
     this.rng = makeRng(S.run.seed);
     this.shelves = []; this.boxes = []; this.cases = []; this.arts = []; this.pallets = []; this.statues = []; this.gates = []; this.entries = []; this.trophy = null;
     this.total = 0;
-    const statics = [];
-    this._walls(statics); this._openings(statics); this._props(statics); this._yard(statics);
-    this.floor = buildFloor(this.grid, this.pal, { ppm: { low: 26, mid: 38, high: 46, ultra: 56 }[S.engine.quality] || 38 });
-    this.root.add(this.floor.group, bakeStatic(statics));
+    const statics = []; setLite(S.engine.tier);
+    const W = buildWalls(this.grid, this.pal, S.light.L, S.run.bankId, S.engine.tier); this.globes = W.globes; this.root.add(W.group);
+    this._openings(statics); this._props(statics); this._yard(statics);
+    this.floor = buildFloor(this.grid, S, S.rf);
+    this.street = buildStreet(S, this.grid, S.rf, this.floor.voids); S.rf.hide.push(this.street.group);
+    this.root.add(this.floor.group, bakeStatic(statics), buildDecor(this.grid, this.pal, S.light.L, S.run.bankId, S.engine.tier), this.street.group);
+    this.ceiling = buildCeiling(this.grid, S.light.L, S.run.bankId); this.root.add(this.ceiling);
     this.doorBatch?.build();
-    // 桌面：整座建筑像摆在一块色卡纸上的模型
-    const table = (this.table = buildTable(this.pal, this.grid.van.x, this.grid.van.rear + 6));
-    this.root.add(table);
   }
+  dispose() { this.floor.dispose(); this.street.dispose(); }
   /** 单件价值。第一家银行的镇馆之宝只是枚纪念币，按地图 trophyMul 折价，免得新手第一单就跳级 */
   val(type, q = 1) { return this.S.state.lootValue(type, this.S.run, q) * (type === 'trophy' ? MAPS[this.S.run.bankId].trophyMul || 1 : 1); }
 
-  // ---------- 墙 ----------
-  _walls(out) {
-    const pal = this.pal, k = new Kit({ ao: 0.2 }), cap = mix(pal.wall2, '#ffffff', 0.25), dark = mix(pal.wall, '#2a1d1a', 0.35);
-    const steel = mix('#8da09d', pal.wall, 0.18), steelD = mix('#4d5c5c', pal.wall, 0.2), steelCap = mix('#d5dcd0', pal.wall, 0.1);
-    for (const w of this.grid.walls) {
-      const sx = w.x1 - w.x0, sz = w.z1 - w.z0, x = (w.x0 + w.x1) / 2, z = (w.z0 + w.z1) / 2, h = w.h;
-      const B = (gx, gy, gz, c, s, y, b = 0.03) => k.add(box(gx, gy, gz, b), c, s, { x, y, z });
-      // 横竖交叉处共面会闪烁：竖墙整体矮 4mm
-      const e = w.dir === 'v' ? -0.004 : 0;
-      if (w.type === '%') {
-        B(sx, h - 0.12 + e, sz, steel, 'satin', (h - 0.12 + e) / 2, 0.02);
-        B(sx + 0.08, 0.2, sz + 0.08, steelD, 'satin', 0.1 + e);
-        B(sx + 0.12, 0.14, sz + 0.12, steelCap, 'satin', h - 0.07 + e, 0.04);
-        const len = w.dir === 'h' ? sx : sz, n = Math.max(1, Math.round(len / 2));
-        for (let i = 0; i <= n; i++) { // 加强筋
-          const o = -len / 2 + (len * i) / n; if (i === 0 || i === n) continue;
-          for (const q of [-1, 1]) k.add(box(w.dir === 'h' ? 0.22 : 0.08, h - 0.16, w.dir === 'h' ? 0.08 : 0.22, 0.02), steelD, 'satin', { x: x + (w.dir === 'h' ? o : q * sx * 0.5), y: (h - 0.16) / 2, z: z + (w.dir === 'h' ? q * sz * 0.5 : o) }); // 只贴两面薄条：整块穿墙时侧面掠射会漏出细线
-        }
-        if (w.tall !== 0 || w.dir === 'v') continue;
-      } else {
-        const waist = w.tall ? 0.95 : h;
-        B(sx, waist + e, sz, pal.wall, 'satin', (waist + e) / 2, 0.01);
-        if (w.tall) { B(sx, h - waist, sz - 0.04, pal.wall2, 'satin', waist + (h - waist) / 2, 0.01); B(sx + 0.05, 0.09, sz + 0.07, pal.trim, 'satin', waist); }
-        B(sx + 0.06, 0.16, sz + 0.08, dark, 'satin', 0.08 + e);
-        B(sx + 0.12, 0.12, sz + 0.14, cap, 'satin', h - 0.02 + e, 0.045);
-      }
-    }
-    const m = k.mesh(); m.receiveShadow = true; this.root.add(m); this.wallMesh = m;
-  }
-
   // ---------- 门洞 ----------
   _openings(out) {
-    const G = this.grid, pal = this.pal;
+    const G = this.grid;
     const runs = (c) => { // 同类门格按横向连续分组
       const left = (G.marks[c] || []).slice(), res = [];
       while (left.length) { const a = left.shift(), g = [a]; let i; while ((i = left.findIndex((b) => b.cz === a.cz && b.cx === g[g.length - 1].cx + 1)) >= 0) g.push(left.splice(i, 1)[0]); res.push(g); }
       return res;
     };
-    const post = (x, z, c, h = 1.6) => { const k = new Kit(); k.add(box(0.46, h, 1.36, 0.06), c, 'satin', { x, y: h / 2, z }); k.add(box(0.56, 0.16, 1.46, 0.05), pal.trim, 'satin', { x, y: h, z }); const m = k.mesh(); out.push(m); };
-    const steelD = mix('#4d5c5c', pal.wall, 0.2);
+    const jambs = new Kit();
     // 圆形金库门：开着靠在门洞左侧墙上（开场时甩开）
     for (const g of runs('O')) {
       const x0 = g[0].x - 1, x1 = g[g.length - 1].x + 1, z = g[0].z;
-      post(x0 - 0.12, z, steelD); post(x1 + 0.12, z, steelD);
-      const hinge = new THREE.Group(); hinge.position.set(x0 - 0.1, 0, z + 0.62);
-      const d = P.vaultDoor(), bb = new THREE.Box3().setFromObject(d), w = bb.max.x - bb.min.x;
-      d.position.x = -0.15 - w / 2 - (bb.max.x + bb.min.x) / 2; d.position.y = -bb.min.y + 0.02; d.position.z = 0.1;
-      hinge.add(d); this.root.add(hinge);
-      this.vaultDoor = { hinge, x: x0, z, set: (t) => { hinge.rotation.y = 0.1 + (1 - t) * 2.6; } };
+      vaultJamb(jambs, x0, z, -1); vaultJamb(jambs, x1, z, 1);
+      // 只挂门扇：铰链在门洞左侧，开着时内侧的机构朝镜头。门洞更宽时门也更大
+      const sc = x1 - x0 > 5 ? 1.16 : 1.02, hinge = new THREE.Group(), { group: d, wheel } = P.vaultLeaf(); hinge.position.set(x0 - 0.42, 0, z + 0.86);
+      d.scale.setScalar(sc); d.position.set(-(P.VAULT_R + 0.24) * sc, (P.VAULT_R + 0.12) * sc, -0.06 * sc); hinge.add(d); this.root.add(hinge);
+      this.vaultDoor = { hinge, x: x0, cx: (x0 + x1) / 2, w: x1 - x0, z, set: (t) => { const u = clamp((t - 0.12) / 0.88, 0, 1); hinge.rotation.y = 0.06 + (1 - u) * 2.75; wheel.rotation.z = -t * 9; } };
       this.vaultDoor.set(1);
     }
     // 闸门
     for (const g of runs('X')) {
       const x0 = g[0].x - 1, x1 = g[g.length - 1].x + 1, z = g[0].z;
-      post(x0 - 0.1, z, steelD, 2.1); post(x1 + 0.1, z, steelD, 2.1);
+      gateJamb(jambs, x0, z, -1); gateJamb(jambs, x1, z, 1);
       const leaves = g.map((c) => { const l = P.gate(); l.position.set(c.x, 0, z); this.root.add(l); return l; });
       const gate = { x: (x0 + x1) / 2, z, leaves, open: 0, state: 'shut', t: 0, solid: G.solidBox(x0, z - 0.3, x1, z + 0.3, { tag: 'gate', h: 2 }) };
       this.gates.push(gate);
     }
+    if (jambs.pos.length) out.push(jambs.mesh());
     // 安保大门：平时锁着，警报后撞开
     for (const m of G.marks.E || []) {
       const west = m.cx === 0, s = west ? 1 : -1, g = new THREE.Group(); g.position.set(m.x, 0, m.z);
-      const frame = new Kit(); frame.both((k, q) => { k.add(box(0.95, 1.9, 0.3, 0.05), '#27406b', 'satin', { y: 0.95, z: q * 1.1 }); k.add(box(1.05, 0.14, 0.4, 0.04), '#f4e6c4', 'satin', { y: 1.95, z: q * 1.1 }); });
+      const frame = new Kit(); frame.both((k, q) => { k.add(box(0.95, 1.9, 0.3, 0.05), '#22406e', 'paint', { y: 0.95, z: q * 1.1 }); k.add(box(1.05, 0.14, 0.4, 0.04), '#d9a441', 'brass', { y: 1.95, z: q * 1.1 }); });
       const fm = frame.mesh(); fm.position.set(m.x, 0, m.z); out.push(fm);
       const leaf = [1, -1].map((q) => {
         const piv = new THREE.Group(); piv.position.set(0, 0, q * 0.97);
-        const k = new Kit(); k.add(box(0.12, 1.66, 0.94, 0.04), '#3a5a8c', 'satin', { y: 0.86, z: -q * 0.48 }); k.add(box(0.14, 0.42, 0.6, 0.03), '#bfe0e0', 'glassy', { y: 1.2, z: -q * 0.48 }); k.add(box(0.2, 0.1, 0.5, 0.03), '#ffc23d', 'satin', { y: 0.78, z: -q * 0.48 });
+        const k = new Kit(); k.add(box(0.12, 1.66, 0.94, 0.04), '#30568f', 'paint', { y: 0.86, z: -q * 0.48 }); k.add(box(0.14, 0.42, 0.6, 0.03), '#9fd0dc', 'glassy', { y: 1.2, z: -q * 0.48 }); k.add(box(0.2, 0.08, 0.66, 0.03), '#ffc23d', 'brass', { y: 0.8, z: -q * 0.48 }); k.add(box(0.135, 0.26, 0.86, 0.01), '#9fb0b8', 'brushed', { y: 0.19, z: -q * 0.48 }); for (const y of [0.98, 1.42]) k.add(box(0.15, 0.03, 0.66, 0.008), '#1b2f50', 'satin', { y, z: -q * 0.48 }); for (const y of [0.3, 0.86, 1.42]) k.add(box(0.17, 0.12, 0.07, 0.01), '#9fb0b8', 'metal', { y, z: -q * 0.04 });
         piv.add(k.mesh()); g.add(piv); return { piv, q };
       });
       const lampM = new THREE.MeshStandardMaterial({ color: '#8c1f12', emissive: '#ff2a12', emissiveIntensity: 0.15, roughness: 0.3 });
@@ -234,11 +208,7 @@ export class Level {
     let x0 = Infinity, x1 = -Infinity; const z0 = G.oz;
     for (let cx = 0; cx < G.W; cx++) if (G.at(cx, 0) === ',') { x0 = Math.min(x0, G.X(cx) - 1); x1 = Math.max(x1, G.X(cx) + 1); }
     this.yard = { x0, x1, z0 };
-    const asphalt = mix(pal.bg, '#a39a8c', 0.6), curb = mix(pal.wall2, '#8a6f55', 0.25), w = x1 - x0, cx = (x0 + x1) / 2;
-    // 驶离道路：从院子一直通向远处
-    k.add(box(9, 0.5, 46, 0.02), asphalt, 'matte', { x: v.x, y: -0.256, z: z0 - 23 });
-    for (let i = 0; i < 9; i++) k.add(box(0.22, 0.02, 2.2, 0.005), '#f8edd2', 'matte', { x: v.x, y: 0.004, z: z0 - 2.5 - i * 5 });
-    for (const s of [-1, 1]) k.add(box(1.1, 0.62, 46, 0.05), curb, 'satin', { x: v.x + s * 5, y: -0.2, z: z0 - 23 });
+    const curb = mix(this.S.run.bankId === 5 ? '#e2d6c0' : pal.wall2, '#8a6f55', 0.35), cx = (x0 + x1) / 2;
     // 院墙矮沿
     const edge = (a, b, c, d) => k.add(box(Math.abs(b - a) + 0.36, 0.5, Math.abs(d - c) + 0.36, 0.06), curb, 'satin', { x: (a + b) / 2, y: 0.12, z: (c + d) / 2 });
     if (v.x - 5.4 > x0) edge(x0, v.x - 5.4, z0 + 0.1, z0 + 0.1);
@@ -253,7 +223,6 @@ export class Level {
     // 院角杂物：不挡道
     const cors = [[x0 + 0.9, zb - 0.9], [x1 - 0.9, zb - 0.9], [x0 + 0.9, z0 + 1], [x1 - 0.9, z0 + 1]].filter(([x]) => Math.abs(x - v.x) > 4);
     cors.forEach(([x, z], i) => { if (i < 2) { add(P.crate(), x, z, rng() * 0.6, 1); if (rng() < 0.6) add(P.crate(), x + (i ? -1.05 : 1.05), z, 0.2, 0.8, 0.4); } else add(P.plant(), x, z, 0, 1.15, 0.35); });
-    try { for (let i = 0; i < 4; i++) for (const s of [-1, 1]) add(i & 1 ? City.tree(i) : City.streetLamp(), v.x + s * 5.9, z0 - 3 - i * 5.5, s < 0 ? Math.PI / 2 : -Math.PI / 2, 1, 0); } catch { /* 城市模型不可用时略过 */ }
     // 招牌：立在朝向院子的后墙上
     try {
       const sg = P.sign(this.map.sign, { color: pal.trim === '#ffc23d' ? '#ef4a2a' : pal.trim }), hw = G.walls.find((w) => w.dir === 'h' && w.tall && w.z0 > v.rear);

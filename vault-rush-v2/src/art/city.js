@@ -1,71 +1,21 @@
-// 城市与天空：天空穹顶、调色板、路灯、树、广告牌、集装箱、门吊；楼房在 buildings.js。
+// 城市与天空：调色板、路灯、树、广告牌、集装箱、门吊；楼房在 buildings.js，天空在 sky.js。
 import * as THREE from 'three';
 import { box, cyl, sphere, hexa, quad, tube, cachedGeo, cachedMesh, deform } from './kit.js';
 import { texMat, textTex, fitText } from './materials.js';
 import { buildingGeo, cityMat, CityKit, VARIANTS } from './buildings.js';
 import { makeRng } from '../core/util.js';
+import { timeOf } from './times.js';
+import { skyDome } from './sky.js';
 
 const PI = Math.PI, INK = '#2f2430', CREAM = '#f6e6c4', STEEL = '#93a4a9', GOLD = '#ffc23a', RED = '#dd4a2c';
 
-// ---------------------------------------------------------------- 色板
-// disc：天上太阳/月亮的位置（总在车头前方）；sun.dir：主光方向（从车尾一侧照来，保证面包车尾部和追兵受光）
-const PAL = {
-  dusk: { top: '#1f7480', mid: '#e8a07a', bottom: '#ffc48a', cloud: ['#f28a63', '#ffd9a6'], disc: ['#ffedb5', 0.075, [0.34, 0.2, 1]], fog: '#efaa7c', sun: '#ffcf9c', dir: [7, 11, -6], i: 2.1, hs: '#ffdcbc', hg: '#7a5550', hi: 0.95, road: '#62595c', ground: '#8f9058' },
-  sunset: { top: '#c43a2c', mid: '#f7853c', bottom: '#ffd27a', cloud: ['#a83a3c', '#ffb35c'], disc: ['#fff0b0', 0.13, [-0.2, 0.17, 1]], fog: '#f8a562', sun: '#ffbe78', dir: [8, 9, -6], i: 2.3, hs: '#ffcfa0', hg: '#7f4840', hi: 0.95, road: '#65525a', ground: '#b5834f' },
-  night: { top: '#17224e', mid: '#45316f', bottom: '#b0506e', cloud: ['#2b2a5c', '#7d4478'], disc: ['#fff2d0', 0.055, [-0.42, 0.42, 1]], fog: '#7c4068', sun: '#ffc0a8', dir: [6, 12, -6], i: 1.35, hs: '#d39ab8', hg: '#3f5a62', hi: 1.15, road: '#54476a', ground: '#4a5a58' },
-  dawn: { top: '#2f9fac', mid: '#a5d8c4', bottom: '#ffe8b4', cloud: ['#ffffff', '#ffd9a8'], disc: ['#ffffff', 0.06, [0.5, 0.26, 1]], fog: '#f8dcb4', sun: '#fff0cc', dir: [7, 12, -6], i: 2.3, hs: '#fff4dc', hg: '#8a7a60', hi: 0.95, road: '#736d6a', ground: '#93a85f' },
-  rain: { top: '#235250', mid: '#5f8f84', bottom: '#a3c2a6', cloud: ['#2f5f5c', '#6f9d90'], disc: ['#e8f4d8', 0, [0.3, 0.3, 1]], fog: '#76a093', sun: '#e4f0dc', dir: [6, 13, -5], i: 1.45, hs: '#c6e2d4', hg: '#4a5f56', hi: 1.1, road: '#46545a', ground: '#54705f' },
-};
-/** → {sky:{top,mid,bottom}, fog, sun:{color,dir,intensity,disc:[x,y,z]}, hemi:{sky,ground,intensity}, road, ground}，颜色均为 '#rrggbb' */
-export function palette(time = 'dusk') {
-  const p = PAL[time] || PAL.dusk;
-  return { sky: { top: p.top, mid: p.mid, bottom: p.bottom }, fog: p.fog, sun: { color: p.sun, dir: [...p.dir], intensity: p.i, disc: [...p.disc[2]] }, hemi: { sky: p.hs, ground: p.hg, intensity: p.hi }, road: p.road, ground: p.ground };
+// ---------------------------------------------------------------- 色板与天空（数据在 times.js，绘制在 sky.js）
+/** → {sky:{top,mid,bottom}, fog, sun:{color,dir,intensity,disc:[x,y,z]}, hemi:{sky,ground,intensity}, road, ground, env, T}，颜色均为 '#rrggbb'。key 为路线名，个别路线有自己的变化 */
+export function palette(time = 'dusk', key = '') {
+  const T = timeOf(time, key);
+  return { sky: { top: T.top, mid: T.mid, bottom: T.bottom }, fog: T.fog[0], glow: T.fog[1], sun: { color: T.key[0], dir: [...T.keyDir], intensity: T.key[1], disc: [...T.discDir] }, hemi: { sky: T.hemi[0], ground: T.hemi[1], intensity: T.hemi[2] }, road: T.road, ground: T.ground, env: T.env, T };
 }
-
-// ---------------------------------------------------------------- 天空
-const skyMats = new Map();
-function skyMat(time) {
-  let m = skyMats.get(time); if (m) return m;
-  const p = PAL[time] || PAL.dusk, C = (c) => ({ value: new THREE.Color(c) });
-  m = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: C(p.top), mid: C(p.mid), bot: C(p.bottom), fogc: C(p.fog), c1: C(p.cloud[0]), c2: C(p.cloud[1]), sunc: C(p.disc[0]), sunr: { value: p.disc[1] }, sund: { value: new THREE.Vector3(...p.disc[2]).normalize() }, night: { value: time === 'night' ? 1 : 0 }, wet: { value: time === 'rain' ? 1 : 0 } },
-    vertexShader: 'varying vec3 d; void main(){ d = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 d; uniform vec3 top, mid, bot, fogc, c1, c2, sunc, sund; uniform float sunr, night, wet;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-      float n(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); vec2 e = vec2(0,1);
-        return mix(mix(mix(h3(i), h3(i+e.yxx), f.x), mix(h3(i+e.xyx), h3(i+e.yyx), f.x), f.y), mix(mix(h3(i+e.xxy), h3(i+e.yxy), f.x), mix(h3(i+e.xyy), h3(i+e.yyy), f.x), f.y), f.z); }
-      float cl(vec3 p){ return n(p)*.55 + n(p*2.1+7.)*.3 + n(p*4.3+3.)*.15; }
-      void main(){
-        vec3 v = normalize(d); float y = v.y;
-        vec3 c = mix(bot, mid, smoothstep(.02, .24, y)); c = mix(c, top, smoothstep(.17, .62, y));
-        float az = atan(v.x, v.z), s = acos(clamp(dot(v, sund), -1., 1.));
-        c += sunc * (1. - wet) * (1. - night*.6) * (.34 * exp(-s*3.4) + .3 * exp(-s*11.));
-        // 星星
-        vec2 g = vec2(az*26., y*34.), gi = floor(g), gf = fract(g) - .5; float r = h(gi);
-        c += night * step(.86, r) * smoothstep(.13*r, .02, length(gf + .5*(vec2(h(gi+3.), h(gi+9.))-.5))) * smoothstep(.12, .4, y) * vec3(1.,.9,.75);
-        // 太阳：海报式硬边圆盘，下半有横条切口
-        if (sunr > 0.) { float e = fwidth(s)*1.2, k = 1. - smoothstep(sunr - e, sunr + e, s); float q = (y - sund.y) / sunr; float cut = step(q, .1) * step(1. - .2 - max(0., -q)*.35, fract(q*4.2)); k *= mix(1., 1. - cut, 1. - night); c = mix(c, sunc * mix(1.35, 1.05, night), k); }
-        // 云：两层横向拉伸的色带，边缘硬
-        vec2 hz = normalize(v.xz)*2.2; vec3 u = vec3(hz.x, y*13., hz.y); float w = smoothstep(.03, .1, y) * (1. - smoothstep(mix(.34, .8, wet), mix(.6, 1.1, wet), y));
-        float a = cl(u + vec3(2., 0., 5.)), b = cl(u*vec3(.8, 1.15, .8) + vec3(9., 4., 3.)), t = mix(.58, .44, wet);
-        float ea = fwidth(a)*1.5, eb = fwidth(b)*1.5;
-        c = mix(c, mix(c, c2, .75), smoothstep(t, t + eb + .012, b) * w * .75);
-        c = mix(c, mix(c, c1, .8), smoothstep(t + .04, t + .04 + ea + .012, a) * w * .8);
-        c = mix(fogc, c, smoothstep(-.02, .085, y));
-        gl_FragColor = vec4(c, 1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  m.userData.shared = true; skyMats.set(time, m); return m;
-}
-/** 天空穹顶。每帧 position.copy(camera.position) 跟随相机 */
-export function skyDome(time = 'dusk') {
-  const m = new THREE.Mesh(cachedGeo('skydome', () => new THREE.SphereGeometry(380, 32, 20)), skyMat(PAL[time] ? time : 'dusk'));
-  m.renderOrder = -10; m.frustumCulled = false; m.name = 'sky'; return m;
-}
+export { skyDome };
 
 // ---------------------------------------------------------------- 楼房工厂
 /** 单栋楼，正面朝 +Z，userData.size={x,y,z}。theme: {key, time} */

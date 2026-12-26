@@ -1,15 +1,17 @@
 // 金库场景：流程（开场 → 搬运 → 警报 → 撤离/被捕）与各子系统的装配
 import * as THREE from 'three';
-import { setupLight, disposeTree } from '../core/engine.js';
+import { disposeTree } from '../core/engine.js';
 import { cullBeforeRender } from '../core/cull.js';
-import { clamp, damp, smooth, money } from '../core/util.js';
+import { Reflection } from '../core/reflect.js';
+import { clamp, smooth, money } from '../core/util.js';
 import { LOOT } from '../data/config.js';
 import { initMaterials } from '../art/materials.js';
 import { Particles } from '../art/fx.js';
 import { MAPS } from './maps.js';
 import { Items } from './items.js';
 import { Level } from './level.js';
-import { mix } from './floor.js';
+import { LOOKS, darkLook, mix } from './looks.js';
+import { Rig } from './light.js';
 import { Interact } from './interact.js';
 import { VanDock } from './van.js';
 import { Player } from './player.js';
@@ -34,23 +36,19 @@ export class HeistScene {
     initMaterials(this.engine);
     try { await Promise.race([document.fonts?.load('40px "ZCOOL QingKe HuangYou"', '装车上'), new Promise((r) => setTimeout(r, 700))]); } catch { /* 字体可缺省 */ }
     const pal = run.bank.pal, scene = (this.scene = new THREE.Scene());
-    this.run = run; this.t = 0; this.phase = 'boot'; this.alarm = false; this.time = run.time; this.hs = 0; this.vanField = null; this._refT = 0; this._tick = 99; this.sw = null;
+    this.run = run; this.t = 0; this._lit = false; this.phase = 'boot'; this.alarm = false; this.time = run.time; this.hs = 0; this.vanField = null; this._refT = 0; this._tick = 99; this.sw = null;
     run.overstay = 0;
     scene.background = new THREE.Color(mix(pal.bg, '#1a0f0c', 0.08)); scene.fog = new THREE.Fog(scene.background, 48, 96);
     const dark = !!run.intel.dark; this.dark = dark; this._bloom0 = this.engine.bloom; this.engine.bloom = { strength: dark ? 0.5 : 0.3, radius: 0.5, threshold: 1.3 };
-    this.light = setupLight(scene, this.engine, { color: pal.light, intensity: dark ? 0.36 : [2.05, 1.62, 1.95, 1.66, 1.95, 1.85][run.bankId], dir: [-6.5, 15, 7.5], size: 17, hemi: dark ? 0.25 : [0.95, 0.84, 0.95, 0.84, 0.95, 0.9][run.bankId], env: dark ? 0.12 : 0.34, sky: '#fff4e0', ground: mix(pal.floor2, '#7a5a48', 0.4) });
-    this.hemi0 = this.light.hemi.intensity;
-    this.items = new Items(this); this.level = new Level(this, MAPS[run.bankId]); this.grid = this.level.grid;
+    this.light = new Rig(this, dark ? darkLook(LOOKS[run.bankId]) : LOOKS[run.bankId]);
+    const rf = (this.rf = scene.userData.reflect = new Reflection(this.engine, { far: 110 }));
+    this.items = new Items(this); this.level = new Level(this, MAPS[run.bankId]); this.grid = this.level.grid; this.light.build(this.level); this.light.hideIn(rf); rf.hide.push(this.level.floor.group);
     this.interact = new Interact(this); this.van = new VanDock(this); this.fx = new Particles(this.engine.quality === 'low' ? 260 : 460); scene.add(this.fx.object);
     this.player = new Player(this); this.carry = new Carry(this); this.heavy = new Heavy(this); this.crack = new Crack(this); this.haz = new Hazards(this);
     this.guards = new Guards(this); this.crew = new Crew(this); this.cam = new CamRig(this); this.camera = this.cam.cam;
-    const { pools } = this.items; cullBeforeRender(scene, this.camera, this.light.light, (visit) => { for (const t in pools) for (const p of pools[t].parts) visit(p.cull, pools[t].hi); });
+    const { pools } = this.items; cullBeforeRender(scene, this.camera, this.light.probe, (visit) => { for (const t in pools) for (const p of pools[t].parts) visit(p.cull, pools[t].hi); });
     this.hud = new Hud(this); this.tut = new Tutorial(this);
     this._door();
-    if (dark) { // 停电：只剩手电和车灯
-      const f = (this.torch = new THREE.SpotLight('#fff0c8', 95, 15, 0.62, 0.55, 1.2)); scene.add(f, f.target);
-      const l = new THREE.PointLight('#ffcf8a', 26, 14, 1.4); l.position.set(this.grid.van.x, 3, this.grid.van.rear + 1.6); scene.add(l);
-    } else this.torch = null;
     this.input.setLayout('heist', { action: '动作', throw: null, tool: run.stats.flash ? '闪光' : null });
     this.audio.music('heist', 0.12);
     // 开场镜头：最深处的宝物 → 玩家
@@ -134,6 +132,7 @@ export class HeistScene {
     this.t += dt; const P = this.player, inp = this.input;
     if (this.phase === 'intro') {
       this.introT += dt; this.level.vaultDoor?.set(smooth(clamp((this.introT - 0.15) / 0.95, 0, 1))); if (this.introT < 0.2) this.audio.play('step', { vol: 0 });
+      const vd = this.level.vaultDoor; if (vd && !this._lit && this.introT > 0.42) { this._lit = true; this.light.burst(vd.cx, vd.z, -1, vd.w, 7.5, 0.8, this.dark ? '#8fb4ff' : '#ffdc9a', 2.2); } // 门一开，金库里的光泼出来
       if (this.introT >= INTRO || (this.introT > 0.35 && (inp.btn('action').pressed || inp.btn('throw').pressed || Math.hypot(inp.move.x, inp.move.y) > 0.4))) this._startPlay();
     }
     if (this.phase === 'play') this._clock(dt); if (this.sw && (this.sw.t -= dt) <= 0) this._swapFlush();
@@ -143,7 +142,7 @@ export class HeistScene {
     if (this.phase === 'leaving') { this.leaveT += dt; this.van.depart(this.leaveT, dt); const r = this.van.root.position; if (this.leaveT > 0.4) this.fx.emit('smoke', _v.set(r.x + (Math.random() - 0.5) * 1.6, 0.25, r.z + 1.8), 2, { speed: 1.4, up: 0.8, size: 0.55 }); if (this.leaveT > 0.45 && !this._scr) { this._scr = true; this.audio.play('whoosh'); this.audio.loop('skid', 0.7); this.engine.shake(0.4); } if (this.leaveT >= LEAVE) { this._scr = false; this._end(); return; } }
     if (this.phase === 'busted') { this.bustT += rawDt; if (this.bustT > 2.1) { this._end(); return; } }
     this.items.update(dt); this.level.update(dt); this.van.update(dt); this.fx.update(dt); this.cam.update(dt); this.tut.update(dt); this.hud.update(rawDt);
-    this._lights(dt); this._sound();
+    this.light.update(dt); this._sound();
   }
   _clock(dt) {
     const run = this.run;
@@ -155,11 +154,6 @@ export class HeistScene {
       const a = this.stars(); run.overstay += dt; if (this.stars() > a) { this.audio.play('guardshout'); this.ui.toast(`通缉升级 · ${this.stars()} 星`, 'bad', 1500); }
     }
   }
-  _lights(dt) {
-    const P = this.player, c = this.cam.t; this.light.follow(this.phase === 'leaving' ? this.grid.van.x : c.x, this.phase === 'leaving' ? this.van.root.position.z : c.z - 1.5);
-    const al = this.alarm ? 1 : 0; this._al = damp(this._al || 0, al, 2, dt); this.light.hemi.intensity = this.hemi0 * (1 - this._al * 0.3); this.light.hemi.color.setRGB(1, 0.91 - this._al * 0.28, 0.75 - this._al * 0.33);
-    if (this.torch) { this.torch.position.set(P.pos.x, 2.6, P.pos.z); this.torch.target.position.set(P.pos.x + Math.sin(P.yaw) * 5, 0, P.pos.z + Math.cos(P.yaw) * 5); this.torch.target.updateMatrixWorld(); }
-  }
   _sound() {
     const run = this.run, near = this.alarm ? 1 : clamp(1 - this.time / run.time, 0, 1); this.audio.music('heist', this.alarm ? 1 : 0.12 + near * 0.6 + (this.time < 15 ? 0.15 : 0));
     const live = this.phase === 'play' || this.phase === 'leaving'; this.audio.loop('alarm', this.alarm && live ? 0.45 : 0); this.audio.loop('siren', live && (this.alarm || this.time < 9) ? (this.alarm ? 0.3 : 0.3 * (1 - this.time / 9)) : 0);
@@ -167,7 +161,7 @@ export class HeistScene {
 
   exit() { this.audio.stopLoops(); this.teardown(); this.input.setLayout(null); }
   teardown() {
-    if (!this.run) return; this.phase = 'done'; if (this._bloom0) { this.engine.bloom = this._bloom0; this._bloom0 = null; } this.hud?.dispose(); this.engine.trauma = 0; this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); }); disposeTree(this.scene); this.level.floor.tex.dispose(); this.level.table.material.map.dispose(); this.run = null;
-    for (const k of ['items', 'level', 'grid', 'interact', 'van', 'fx', 'player', 'carry', 'heavy', 'crack', 'haz', 'guards', 'crew', 'hud', 'tut', 'light']) this[k] = null;
+    if (!this.run) return; this.phase = 'done'; if (this._bloom0) { this.engine.bloom = this._bloom0; this._bloom0 = null; } this.hud?.dispose(); this.engine.trauma = 0; this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); }); disposeTree(this.scene); this.level.dispose(); this.light.dispose(); this.rf.dispose(); this.run = null;
+    for (const k of ['items', 'level', 'grid', 'interact', 'van', 'fx', 'player', 'carry', 'heavy', 'crack', 'haz', 'guards', 'crew', 'hud', 'tut', 'light', 'rf']) this[k] = null;
   }
 }
