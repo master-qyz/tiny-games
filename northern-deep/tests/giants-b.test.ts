@@ -13,7 +13,7 @@ interface Run { r: FightResult; ev: (G & { t: number })[]; hp: number; bad: numb
 /** 打一局。放手段松开一切，和真人被提示「放」之后一样 */
 function fight(id: string, lv: number, seed: number, o: { phase?: number; hold?: boolean; max?: number; dt?: (i: number) => boolean } = {}): Run {
   const sp = SPECIES_MAP.get(id)!, region = sp.regions[0]!, fish = makeFish(sp, new Rng(seed), { region, big: false, gold: false, mood: null });
-  const sim = createFight(plainSetup(fish, sp.pow, seed, { region, skipBite: true, modules: [giantModule(id)!], floor: 600, boat: { x: 160, z: -1060, yaw: 0 }, hook: { x: 162, z: -1082, depth: 2 }, resume: o.phase ? { phase: o.phase } : undefined })), b = bot(lv, seed * 7), ev: Run['ev'] = []; let n = 0, hp = 1, bad = 0, drift = 0;
+  const sim = createFight(plainSetup(fish, sp.pow!, seed, { region, skipBite: true, modules: [giantModule(id)!], floor: 600, boat: { x: 160, z: -1060, yaw: 0 }, hook: { x: 162, z: -1082, depth: 2 }, resume: o.phase ? { phase: o.phase } : undefined })), b = bot(lv, seed * 7), ev: Run['ev'] = []; let n = 0, hp = 1, bad = 0, drift = 0;
   while (sim.state.phase !== 'done' && n++ < 60 * (o.max ?? 1300)) {
     const i = b(sim.state, sim.ctx), d = sim.state.giant!.d; if ((d.release ?? 0) > 0) Object.assign(i, { reel: !!o.hold, give: false, strike: false, lean: [0, 0] });
     sim.step(i); const s = sim.state; hp = Math.min(hp, s.line.hp / s.line.hpMax); if (id === 'kun') drift = Math.max(drift, Math.hypot(s.boat.x - KUN.x, s.boat.z - KUN.z));

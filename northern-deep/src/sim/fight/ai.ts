@@ -14,11 +14,11 @@ import type { Sim } from './sim';
 
 interface Entry { id: MoveId; p?: Record<string, number>; w: number; from: number; seq?: MoveId[]; def: MoveDef }
 export interface Ai {
-  next: number; str: { seq: MoveId[]; i: number } | null; pool: Entry[] | null; cd: Map<MoveId, number>; noCancel: Map<MoveId, number>; force: MoveId | null; sig: boolean; bolt: boolean;
+  next: number; str: { seq: MoveId[]; i: number } | null; pool: Entry[] | null; cd: Map<MoveId, number>; noCancel: Map<MoveId, number>; force: MoveId | null; dry: number; sig: boolean; bolt: boolean;
   side: 1 | -1; sideT: number; out: number; yT: number; press: number; surge: number; surgeT: number; dart: number; near: number; stagger: number; grace: number; ph: number;
   runV: number; runT: number; burrow: number; froze: number; frozeT: number; freezeCancel: boolean; dot: number; dotT: number; hintT: number; endT: number; shown: Map<MoveId, number>;
 }
-export const aiReset = (): Ai => ({ next: 1.5, str: null, pool: null, cd: new Map(), noCancel: new Map(), force: null, sig: false, bolt: false, side: 1, sideT: 0, out: 0.5, yT: NaN, press: 0, surge: 0, surgeT: 1.5, dart: 0, near: 0, stagger: 0, grace: 0.8, ph: 0, runV: 0, runT: 0, burrow: 0, froze: 0, frozeT: 0, freezeCancel: false, dot: 0, dotT: 0, hintT: 0, endT: 0, shown: new Map() });
+export const aiReset = (): Ai => ({ next: 1.5, str: null, pool: null, cd: new Map(), noCancel: new Map(), force: null, dry: 0, sig: false, bolt: false, side: 1, sideT: 0, out: 0.5, yT: NaN, press: 0, surge: 0, surgeT: 1.5, dart: 0, near: 0, stagger: 0, grace: 0.8, ph: 0, runV: 0, runT: 0, burrow: 0, froze: 0, frozeT: 0, freezeCancel: false, dot: 0, dotT: 0, hintT: 0, endT: 0, shown: new Map() });
 
 const VS = [0, 1.5, 1.8, 2.2, 2.6, 3, 3.4, 3.8, 4.2, 5, 6];
 /** 这条鱼的巡游速度 m/s */
@@ -66,7 +66,9 @@ function choose(S: Sim) {
   if (ai.force) { const id = ai.force; ai.force = null; if (beginMove(S, id)) return; }
   if (ai.bolt) { ai.bolt = false; if (beginMove(S, 'bolt', { dist: 10 + 4 * f.inst.tier, dur: 2.2 + 0.2 * f.inst.tier })) return; }
   if (ai.sig) { ai.sig = false; let best: Entry | undefined; for (const e of ai.pool) if (e.seq && e.from <= f.stage && (!best || e.from > best.from)) best = e; if (best && f.inst.tier >= 3) { ai.str = { seq: best.seq!, i: 0 }; if (beginMove(S, best.id)) return; ai.str = null; } }
-  const e = S.rng.weighted(ai.pool, (x) => weight(S, x)); if (!e) { ai.next = 0.35; return; }
+  let e = S.rng.weighted(ai.pool, (x) => weight(S, x));
+  // 会的招少，又都在歇：顶多愣一会儿，就把最早歇好的那招提前使出来
+  if (!e) { if ((ai.dry += 0.35) < 1) { ai.next = 0.35; return; } const at = (x: Entry) => ai.cd.get(x.id) ?? 0; for (const x of ai.pool) if (!x.seq && x.from <= f.stage && x.w > 0 && (!e || at(x) < at(e))) e = x; if (!e) { ai.next = 0.35; return; } } ai.dry = 0;
   if (e.seq) ai.str = { seq: e.seq, i: 0 }; if (!beginMove(S, e.id)) { ai.str = null; ai.next = 0.5; }
 }
 export function provoke(S: Sim, move?: MoveId) { if (S.run || S.state.phase !== 'fight') return; S.ai.force = move && MOVE_MAP.has(move) ? move : null; S.ai.next = 0; }

@@ -47,10 +47,10 @@ export const SOULS_QINGLUO: Record<SpeciesId, Passive> = {
     jump(c, lv) { c.pull(v(lv, [3, 4.5, 6])); c.boat({ thrust: 0.8 }); c.fx('wind.trail', 0.8); },
     modTension: (c, t, lv) => (lv >= 3 && c.s.fish.y > 0 ? Math.min(t, 0.95) : t),
   }, { mods: (lv) => ({ reel: { mul: 1 + v(lv, [0.04, 0.06, 0.08]) } }) }),
-  haima: soul('haima', '醉步', 'tick', 'drunk', 'any', (lv, t) => `张力在正区里每累计 ${v(lv, [4, 3.2, 2.5])} 秒，鱼就醉 1 层，你的判定窗口跟着变宽。${t('醉满 5 层，它会自己绊一跤：正要出的那招作废，酒全醒。')}`, {
+  haima: soul('haima', '醉步', 'tick', 'drunk', 'any', (lv, t) => `张力在正区里每累计 ${v(lv, [4, 3.2, 2.5])} 秒，鱼就醉 1 层，脚下一软掉架势 ${v(lv, [3.3, 4.4, 5.7])}，你的判定窗口跟着变宽。${t('醉满 5 层，它会自己绊一跤：正要出的那招作废，酒全醒。')}`, {
     tick(c, dt, lv) {
       if (c.s.phase !== 'fight') return;
-      if (c.s.line.zone === 'sweet' && every(c, 'w', dt, v(lv, [4, 3.2, 2.5]))) c.status('drunk', 1);
+      if (c.s.line.zone === 'sweet' && every(c, 'w', dt, v(lv, [4, 3.2, 2.5]))) { c.status('drunk', 1); c.posture(v(lv, [3.3, 4.4, 5.7]), 'soul:haima'); }
       if (lv >= 3 && telling(c) && c.stacks('drunk') >= 5 && c.interrupt('cancel')) { c.consume('drunk'); c.fx('water.ring', 1); }
     },
   }),
@@ -65,20 +65,20 @@ export const SOULS_QINGLUO: Record<SpeciesId, Passive> = {
     tick(c, _dt, lv) { if (c.mem.bag && fighting(c) && hpf(c) < 0.3 && !c.buffStacks('soul.modou')) { c.mem.bag = 0; cloak(c, lv); } },
     modHurt(c, d) { if (payable(d.src) && c.buffStacks('soul.modou')) d.amount *= 0.5; },
   }),
-  shiban: soul('shiban', '石缝', 'tick', 'burrow', 'tiangong', (lv, t) => `它往底下扎、或赖在缝里时，你每秒给它画 1 层标记；它一出来就炸，按赖了几秒算，每秒伤 ${v(lv, [0.3, 0.42, 0.55])}、架势 2.5。${t('你也能逼它进洞：没出招时压低竿放线，满 1 秒它就去找石缝，每 18 秒一次。')}`, {
+  shiban: soul('shiban', '石缝', 'tick', 'burrow', 'tiangong', (lv, t) => `它往底下扎、或赖在缝里时，你每秒给它画 1 层标记；它一出来就炸，按赖了几秒算，每秒伤 ${v(lv, [0.44, 0.62, 0.81])}、架势 3.7。${t('你也能逼它进洞：没出招时压低竿放线，满 1 秒它就去找石缝，每 18 秒一次。')}`, {
     tick(c, dt, lv) {
       const inside = c.buffStacks('burrowed') > 0 || isTech(moving(c), 'hoist', 'pluck');
       if (inside) { c.mem.sec = Math.min(8, (c.mem.sec ?? 0) + dt); if (every(c, 'h', dt, 1)) c.status('mark', 1); }
-      else if ((c.mem.sec ?? 0) > 0) { const n = c.mem.sec!; c.mem.sec = 0; if (n > 0.6 && fighting(c)) { c.damage(n * v(lv, [0.3, 0.42, 0.55]), 'soul:shiban', { tags: ['soul'] }); if (!broken(c)) c.posture(n * 2.5, 'soul:shiban'); c.fx('gold.shatter', n / 4); } }
+      else if ((c.mem.sec ?? 0) > 0) { const n = c.mem.sec!; c.mem.sec = 0; if (n > 0.6 && fighting(c)) { c.damage(n * v(lv, [0.44, 0.62, 0.81]), 'soul:shiban', { tags: ['soul'] }); if (!broken(c)) c.posture(n * 3.7, 'soul:shiban'); c.fx('gold.shatter', n / 4); } }
       if (lv < 3 || c.s.phase !== 'fight' || moving(c) || !(c.input.give && c.input.lean[1] <= -0.6)) { c.mem.p = 0; return; }
       c.mem.p = (c.mem.p ?? 0) + dt; if (c.mem.p >= 1 && icd(c, 'cd', 18)) { c.mem.p = 0; c.provoke('burrow'); c.fx('gold.mark', 1); }
     },
   }),
-  qing: soul('qing', '冰鲜', 'break', 'chill', 'shuangtian', (lv, t) => `鱼一翻白就上冰：寒 ${v(lv, [3, 4, 5])} 层，伤 ${v(lv, [0.5, 0.8, 1.1])}。${t('等它翻过身来，头 1.5 秒还是冻着的，出不了招。')}`, {
-    break(c, lv) { c.status('chill', v(lv, [3, 4, 5])); c.damage(v(lv, [0.5, 0.8, 1.1]), 'soul:qing', { tags: ['soul', 'cold'] }); c.fx('ice.field', 0.8); },
+  qing: soul('qing', '冰鲜', 'break', 'chill', 'shuangtian', (lv, t) => `鱼一翻白就上冰：寒 ${v(lv, [3, 4, 5])} 层，伤 ${v(lv, [1.2, 2, 2.8])}。${t('等它翻过身来，头 1.5 秒还是冻着的，出不了招。')}`, {
+    break(c, lv) { c.status('chill', v(lv, [3, 4, 5])); c.damage(v(lv, [1.2, 2, 2.8]), 'soul:qing', { tags: ['soul', 'cold'] }); c.fx('ice.field', 0.8); },
     breakEnd(c, lv) { if (lv >= 3) c.status('freeze', 1, 1.5); },
   }),
-  paodan: soul('paodan', '上膛', 'counter', 'reload', 'tiangong', (lv, t) => `每拆中 ${v(lv, [4, 4, 3])} 招，给机关装填一次；没带机关，就自己轰它一炮：伤 ${v(lv, [0.7, 1, 1.2])}、架势 3。${t('在满区里顿竿会当场走火，多轰一炮，每 9 秒一次。')}`, {
+  paodan: soul('paodan', '上膛', 'counter', 'reload', 'tiangong', (lv, t) => `每拆中 ${v(lv, [4, 4, 3])} 招，给机关装填一次；没带机关，就自己轰它一炮：伤 ${v(lv, [2.5, 3.6, 4.3])}、架势 3。${t('在满区里顿竿会当场走火，多轰一炮，每 9 秒一次。')}`, {
     counter(c, _e, lv) { c.mem.n = (c.mem.n ?? 0) + 1; if (c.mem.n < v(lv, [4, 4, 3])) return; c.mem.n = 0; if (c.charge('gadget', 1) <= 0) cannon(c, lv); else c.fx('iron.mark', 0.6); },
     strike(c, _e, lv) { if (lv >= 3 && inRed(c) && icd(c, 'cd', 9)) cannon(c, lv); },
   }),
@@ -89,32 +89,32 @@ export const SOULS_QINGLUO: Record<SpeciesId, Passive> = {
       if (lv < 3) return; c.mem.k = (c.mem.k ?? 0) + 1; if (c.mem.k >= 7) { c.mem.k = 0; c.interrupt('cancel'); c.damage(0.5, 'soul:gudi', { tags: ['soul', 'music'] }); c.fx('sound.field', 1); }
     },
   }),
-  guitoudao: soul('guitoudao', '换彩', 'jump', 'color', 'any', (lv, t) => `鱼每次离水或翻白，你的弦换一种颜色：绿，弦韧 +${v(lv, [2, 3, 4])}；蓝，窗口宽一成二；金，伤害 +${v(lv, [12, 15, 18])}%；银，劲 +${v(lv, [6, 8, 10])}。蓝与金各留 6 秒。${t('四种颜色集齐，它必定破势，每 45 秒一次。')}`, (() => {
+  guitoudao: soul('guitoudao', '换彩', 'jump', 'color', 'any', (lv, t) => `鱼每次离水或翻白，你的弦换一种颜色：绿，弦韧 +${v(lv, [7.2, 11, 14])}；蓝，窗口宽一成二；金，伤害 +${v(lv, [12, 15, 18])}%；银，劲 +${v(lv, [6, 8, 10])}。蓝与金各留 6 秒。${t('四种颜色集齐，它必定破势，每 45 秒一次。')}`, (() => {
     const turn = (c: FightCtx, lv: number) => {
       const i = c.mem.i ?? 0; c.mem.i = (i + 1) % 4;
-      if (i === 0) c.heal(v(lv, [2, 3, 4])); else if (i === 1) c.buff('soul.guitou1', '蓝彩', 6, { mods: { window: { mul: 1.12 } } });
+      if (i === 0) c.heal(v(lv, [7.2, 11, 14])); else if (i === 1) c.buff('soul.guitou1', '蓝彩', 6, { mods: { window: { mul: 1.12 } } });
       else if (i === 2) c.buff('soul.guitou2', '金彩', 6, { mods: { power: { mul: 1 + v(lv, [0.12, 0.15, 0.18]) } } }); else c.jin(v(lv, [6, 8, 10]));
       c.fx(['wood.trail', 'water.trail', 'gold.trail', 'spirit.trail'][i]!, 1);
       if (i === 3 && lv >= 3 && icd(c, 'cd', 45)) forceBreak(c, 'soul:guitoudao');
     };
     return { jump: turn, break: turn, tick: (c: FightCtx) => settle(c, 'soul:guitoudao') };
   })()),
-  qianman: soul('qianman', '二道牙', 'strike', 'rebite', 'jinglei', (lv, t) => `绷着弦顿竿，半秒后喉咙里那副牙再咬一口：伤 ${v(lv, [0.06, 0.09, 0.12])}、架势 ${v(lv, [0.8, 1.1, 1.4])}（连打会打折）。${t('第二口咬住就不松：缚 1 层，拖回 1 米，每 8 秒一次。')}`, {
+  qianman: soul('qianman', '二道牙', 'strike', 'rebite', 'jinglei', (lv, t) => `绷着弦顿竿，半秒后喉咙里那副牙再咬一口：伤 ${v(lv, [0.15, 0.22, 0.3])}、架势 ${v(lv, [2, 2.8, 3.5])}（连打会打折）。${t('第二口咬住就不松：缚 1 层，拖回 1 米，每 8 秒一次。')}`, {
     strike(c, _e, lv) {
       if (!biting(c)) return; const f = fresh(c);
-      c.after(0.5, (k) => { if (!fighting(k)) return; k.damage(v(lv, [0.06, 0.09, 0.12]) * f, 'soul:qianman', { tags: ['soul'] }); if (!broken(k)) k.posture(v(lv, [0.8, 1.1, 1.4]) * f, 'soul:qianman'); k.fx('blood.mark', 0.4); if (lv >= 3 && icd(k, 'cd', 8)) { k.status('snare', 1); k.pull(1); } });
+      c.after(0.5, (k) => { if (!fighting(k)) return; k.damage(v(lv, [0.15, 0.22, 0.3]) * f, 'soul:qianman', { tags: ['soul'] }); if (!broken(k)) k.posture(v(lv, [2, 2.8, 3.5]) * f, 'soul:qianman'); k.fx('blood.mark', 0.4); if (lv >= 3 && icd(k, 'cd', 8)) { k.status('snare', 1); k.pull(1); } });
     },
   }, { bot: { strikeEvery: 2.2 } }),
-  huangqi: soul('huangqi', '千里', 'tick', 'distance', 'liushui', (lv, t) => `鱼往外跑的路都给它记着，最多 ${v(lv, [20, 25, 30])} 米；往回收时每收 6 米，伤 ${v(lv, [0.27, 0.4, 0.52])}。${t('记满的那一刻它岔了气：手上的招作废，虚 3 层，每 15 秒一次。')}`, {
+  huangqi: soul('huangqi', '千里', 'tick', 'distance', 'liushui', (lv, t) => `鱼往外跑的路都给它记着，最多 ${v(lv, [20, 25, 30])} 米；往回收时每收 6 米，伤 ${v(lv, [0.68, 1, 1.3])}。${t('记满的那一刻它岔了气：手上的招作废，虚 3 层，每 15 秒一次。')}`, {
     tick(c, _dt, lv) {
       const D = c.s.line.dist, d = D - (c.mem.d ?? D), cap = v(lv, [20, 25, 30]); c.mem.d = D; if (!fighting(c) || Math.abs(d) > 30) return;
       if (d > 0) { const was = c.mem.far ?? 0; c.mem.far = Math.min(cap, was + d); if (lv >= 3 && was < cap && c.mem.far >= cap && icd(c, 'cd', 15)) { c.interrupt('cancel'); c.status('weak', 3); c.fx('wind.shatter', 1); } }
-      else if (d < 0 && (c.mem.far ?? 0) > 0) { const k = Math.min(-d, c.mem.far!); c.mem.far! -= k; c.mem.back = (c.mem.back ?? 0) + k; while (c.mem.back! >= 6) { c.mem.back! -= 6; c.damage(v(lv, [0.27, 0.4, 0.52]), 'soul:huangqi', { tags: ['soul', 'water'] }); c.fx('water.trail', 0.5); } }
+      else if (d < 0 && (c.mem.far ?? 0) > 0) { const k = Math.min(-d, c.mem.far!); c.mem.far! -= k; c.mem.back = (c.mem.back ?? 0) + k; while (c.mem.back! >= 6) { c.mem.back! -= 6; c.damage(v(lv, [0.68, 1, 1.3]), 'soul:huangqi', { tags: ['soul', 'water'] }); c.fx('water.trail', 0.5); } }
     },
     chain(c) { c.mem.d = c.s.line.dist; },
   }),
-  yaofen: soul('yaofen', '掀浪', 'splash', 'slam', 'chengfeng', (lv, t) => `鱼落水时海面替你拍它一巴掌：架势 ${v(lv, [5, 7, 9])}，浪把船推近 ${v(lv, [1.5, 2.5, 3.5])} 米。${t('它没出招又浮在 3 米以内时，抬着竿一顿，能把它整条掀出水面，每 12 秒一次。')}`, {
-    splash(c, lv) { if (!broken(c)) c.posture(v(lv, [5, 7, 9]), 'soul:yaofen'); c.pull(v(lv, [1.5, 2.5, 3.5])); c.fx('water.burst', 1); },
+  yaofen: soul('yaofen', '掀浪', 'splash', 'slam', 'chengfeng', (lv, t) => `鱼落水时海面替你拍它一巴掌：架势 ${v(lv, [13, 18, 22])}，浪把船推近 ${v(lv, [1.5, 2.5, 3.5])} 米。${t('它没出招又浮在 3 米以内时，抬着竿一顿，能把它整条掀出水面，每 12 秒一次。')}`, {
+    splash(c, lv) { if (!broken(c)) c.posture(v(lv, [13, 18, 22]), 'soul:yaofen'); c.pull(v(lv, [1.5, 2.5, 3.5])); c.fx('water.burst', 1); },
     strike(c, _e, lv) { if (lv >= 3 && c.s.phase === 'fight' && !moving(c) && c.s.fish.y > -3 && c.input.lean[1] >= 0.5 && icd(c, 'cd', 12)) { c.provoke('leap'); c.fx('water.beam', 0.8); } },
   }),
   huiqingsha: soul('huiqingsha', '血路', 'break', 'bleed', 'bengshan', (lv, t) => `鱼翻白时撕开一道口子：流血 ${v(lv, [4, 6, 8])} 层，弦绷满时流得加倍。${t('只要它还流着血，满区就不磨你的弦。')}`, {
@@ -128,12 +128,12 @@ export const SOULS_QINGLUO: Record<SpeciesId, Passive> = {
       c.mem.n = (c.mem.n ?? 0) + 1; if (c.mem.n >= 5) { c.mem.n = 0; c.summon({ sp: 'shading', dur: 12, lv: 4, ghost: true }); }
     },
   }),
-  tunzhou: soul('tunzhou', '腹中船', 'modHurt', 'swallow', 'bengshan', (lv, t) => `弦伤先吞下 ${v(lv, [25, 32, 40])}% 到肚子里，最多存 25 点。鱼翻白时，连本带利吐回去：每点伤 0.1。${t('肚子撑满，当场吐出一条旧船砸下去：伤 2，必定破势。')}`, {
+  tunzhou: soul('tunzhou', '腹中船', 'modHurt', 'swallow', 'bengshan', (lv, t) => `弦伤先吞下 ${v(lv, [25, 32, 40])}% 到肚子里，最多存 25 点。鱼翻白时，连本带利吐回去：每点伤 0.25。${t('肚子撑满，当场吐出一条旧船砸下去：伤 4.9，必定破势。')}`, {
     modHurt(c, d, lv) { if (!payable(d.src)) return; const k = Math.min(25 - (c.mem.belly ?? 0), d.amount * v(lv, [0.25, 0.32, 0.4])); if (k <= 0) return; d.amount -= k; c.mem.belly = (c.mem.belly ?? 0) + k; },
     tick(c, _dt, lv) {
       const b = c.mem.belly ?? 0; const shown = c.res('soul.tunzhou', { name: '吞下', max: 25, color: '#6b8a72' }); if (Math.abs(shown - b) >= 1 || (b === 0 && shown > 0)) c.addRes('soul.tunzhou', b - shown);
-      if (lv >= 3 && b >= 24.9 && c.s.phase === 'fight') { c.mem.belly = 0; c.damage(2, 'soul:tunzhou', { tags: ['soul'] }); c.fx('wood.shatter', 2); c.time(0.5, 0.6); forceBreak(c, 'soul:tunzhou'); }
+      if (lv >= 3 && b >= 24.9 && c.s.phase === 'fight') { c.mem.belly = 0; c.damage(4.9, 'soul:tunzhou', { tags: ['soul'] }); c.fx('wood.shatter', 2); c.time(0.5, 0.6); forceBreak(c, 'soul:tunzhou'); }
     },
-    break(c) { const b = c.mem.belly ?? 0; if (b < 1) return; c.mem.belly = 0; c.damage(b * 0.1, 'soul:tunzhou', { tags: ['soul'] }); c.fx('water.burst', 0.4 + b / 15); },
+    break(c) { const b = c.mem.belly ?? 0; if (b < 1) return; c.mem.belly = 0; c.damage(b * 0.25, 'soul:tunzhou', { tags: ['soul'] }); c.fx('water.burst', 0.4 + b / 15); },
   }, { great: true }),
 };

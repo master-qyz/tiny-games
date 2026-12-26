@@ -17,6 +17,8 @@ export interface SkyLight {
   cloudLow: V3; cloudHigh: V3; cloudDir: V3; overcast: number; sunT: V3; moonT: V3; day: number;
 }
 /** moonAmt：该海域月光强弱（无月的北冥只有星光） */
+/** 无月之夜的假想光源：高悬侧后，只为给岛影一点起伏 */
+const STAR: V3 = [-0.46, 0.74, 0.49];
 export function computeLight(at: Atmos, look: SkyLook, env: EnvState, moonAmt: number): SkyLight {
   const lock = look.lockTime !== undefined, m = env.moonDir; let s = env.sunDir as V3, el = Math.asin(clamp(s[1], -1, 1)) * 57.29578;
   // 永恒黄昏：日轮留在好看的高度，散射却按将落未落的日角算，霞光才够浓
@@ -37,10 +39,11 @@ export function computeLight(at: Atmos, look: SkyLook, env: EnvState, moonAmt: n
   const clear: V3 = [0, 0, 0]; for (const d of DIRS) { const c = at2(d); for (let i = 0; i < 3; i++) clear[i]! += c[i]! / DIRS.length; }
   // 主光：低日角时透射率开方一点，橙而不赤；亮度封顶，免得逆光一片死白
   let sunCol = T.map((v) => S0 * Math.pow(v, 0.88) * gain) as V3; const sl = lum(sunCol); if (sl > 3.3) sunCol = mul(sunCol, 3.3 / sl); sunCol = mul(sunCol, smooth(-1.2, 1.8, el));
-  const moonCol: V3 = [0.47, 0.60, 0.80]; for (let i = 0; i < 3; i++) moonCol[i]! *= Math.pow(tm[i]!, 0.6) * moonUp; const star = 0.05 * night * (1 - moonUp); moonCol[0] += star * 0.7; moonCol[1] += star * 0.85; moonCol[2] += star;
+  const moonCol: V3 = [0.47, 0.60, 0.80]; for (let i = 0; i < 3; i++) moonCol[i]! *= Math.pow(tm[i]!, 0.6) * moonUp; const dark = moonAmt < 0.5, star = (dark ? 0.42 : 0.05) * night * (1 - moonUp), au = dark ? clamp(env.aurora) : 0; moonCol[0] += star * (0.7 - 0.3 * au); moonCol[1] += star * (0.85 + 0.15 * au); moonCol[2] += star * (1 - 0.1 * au); // 无月的海由银河与极光照明
   const ov0 = smooth(0.62, 1, env.cloud) * (0.82 + 0.18 * env.lightning), overcast = ov0 + (1 - ov0) * 0.45 * smooth(0.05, 0.5, env.rain), veil = 1 - 0.18 * smooth(0.2, 0.62, env.cloud);
   const total = (lum(sunCol) * Math.max(0.05, s[1]) + lum(moonCol) * Math.max(0.1, m[1])) / Math.PI + lum(clear), cc = look.cloudColor ?? [1, 1, 1];
-  const thick = lerp(0.62, 0.33, env.lightning) * (1 - 0.35 * env.ash), hue = mix3(mul(clear, 1 / Math.max(lum(clear), 1e-5)), [1, 1, 1], 0.72), grey = hue.map((v, i) => v * total * thick * cc[i]!) as V3;
+  const thick = lerp(0.62, 0.33, env.lightning) * (1 - 0.35 * env.ash) * (1 + 1.3 * night), // 阴夜的云底仍透一点月色，不然浪和船都糊成一团黑
+     hue = mix3(mul(clear, 1 / Math.max(lum(clear), 1e-5)), [1, 1, 1], 0.72), grey = hue.map((v, i) => v * total * thick * cc[i]!) as V3;
   const amb = mix3(clear, grey, overcast * 0.92), dir = veil * (1 - overcast * 0.84) * (1 - 0.55 * env.fog) * (1 - 0.4 * env.ash);
   const hz = (a: number): V3 => at2([(s[0] * Math.cos(a) - s[2] * Math.sin(a)) * 0.9997, 0.024, (s[2] * Math.cos(a) + s[0] * Math.sin(a)) * 0.9997].map((v, i) => (i === 1 ? v : v / Math.max(1e-3, Math.hypot(s[0], s[2])))) as V3);
   const f0 = hz(0), f1 = hz(0.61), f2 = hz(Math.PI / 2), f3 = hz(Math.PI);
@@ -50,8 +53,8 @@ export function computeLight(at: Atmos, look: SkyLook, env: EnvState, moonAmt: n
   const F0 = cover(f0), F1 = cover(f1), F2 = cover(f2), F3 = cover(f3), rat = clamp((lum(F1) - lum(F2)) / Math.max(1e-5, lum(F0) - lum(F2)), 0.02, 0.98);
   const horizon = mix3(F1, F2, 0.6), sd = mul(sunCol, dir), md = mul(moonCol, dir), useSun = lum(sd) * 1.2 >= lum(md);
   U.uFogSun.value.fromArray(F0); U.uFogCol.value.fromArray(F2); U.uFogBack.value.fromArray(F3); const sh = Math.max(1e-3, Math.hypot(s[0], s[2])); U.uFogDir.value.set(s[0] / sh, clamp(Math.log(rat) / Math.log(Math.cos(0.61)), 1, 24), s[2] / sh);
-  const main = useSun ? sd : md, md3 = useSun ? s : m, irr = lum(main) * Math.max(0, md3[1]) / Math.PI + lum(amb);
-  U.uSunDir.value.set(...(useSun ? env.sunDir : m)); U.uSunDir.value.y = Math.max(U.uSunDir.value.y, 0.02); U.uSunDir.value.normalize(); U.uSunCol.value.fromArray(main); U.uSkyAmb.value.fromArray(amb);
+  const main = useSun ? sd : md, md3 = useSun ? s : dark ? STAR : m, irr = lum(main) * Math.max(0, md3[1]) / Math.PI + lum(amb);
+  U.uSunDir.value.set(...(useSun ? env.sunDir : dark ? STAR : m)); U.uSunDir.value.y = Math.max(U.uSunDir.value.y, 0.02); U.uSunDir.value.normalize(); U.uSunCol.value.fromArray(main); U.uSkyAmb.value.fromArray(amb);
   const ground: V3 = [irr * 0.09 + amb[0] * 0.24, irr * 0.15 + amb[1] * 0.26, irr * 0.18 + amb[2] * 0.27]; U.uGndAmb.value.fromArray(ground); U.uNight.value = night;
   const cg = S0 * gain * smooth(-7, -1, el), cap = (c: V3, m: number) => mul(c, Math.min(1, m / Math.max(1e-5, lum(c)))), cl = useSun || el > -5 ? cap(tl.map((v) => Math.pow(v, 0.95) * cg) as V3, 3) : mul(moonCol, 0.85), ch = el > -6 ? cap(th.map((v) => Math.pow(v, 0.95) * cg) as V3, 2.6) : mul(moonCol, 0.6);
   return { sun: s, sat, moon: m, night, gain, elev: el, c0, c1, coldC, floor0, floor1, sunCol, moonCol, amb, horizon, zenith: at2([0, 1, 0]), ground, cloudLow: cl, cloudHigh: ch, cloudDir: el > -5 ? s : m, overcast, sunT: T, moonT: tm, day: 1 - night };

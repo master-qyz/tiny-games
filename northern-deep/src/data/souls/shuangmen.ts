@@ -51,10 +51,10 @@ export const SOULS_SHUANGMEN: Record<SpeciesId, Passive> = Object.fromEntries([
       move(c, m, lv) { if (lv < 3 || get(c, 'n') < v(lv, MAO.need)) return; maolinRush(c, lv); c.after(0.2, (k) => { if (same(k, m)) cancel(k, 'cut', 12); }); },
     }),
   soul('bingtianshi', '翻脸', 'strike', 'ambush', 'jinglei',
-    (lv) => `收、放、顿都不碰，安静满 0.8 秒，下一次顿竿就翻脸：伤 ${t(v(lv, [0.45, 0.6, 0.75]))}，并给鱼叠 ${v(lv, [2, 3, 4])} 层电荷。` + (lv >= 3 ? '翻脸那一下先把它身上原有的电荷当场引爆，不必等拆招。' : ''), {
+    (lv) => `收、放、顿都不碰，安静满 0.6 秒，下一次顿竿就翻脸：伤 ${t(v(lv, [0.45, 0.6, 0.75]))}，并给鱼叠 ${v(lv, [2, 3, 4])} 层电荷。` + (lv >= 3 ? '翻脸那一下先把它身上原有的电荷当场引爆，不必等拆招。' : ''), {
       tick(c, dt) { if (!live(c) || c.input.reel || c.input.give) c.mem.q = 0; else if (!c.input.strike) c.mem.q = get(c, 'q') + dt; },
       strike(c, _e, lv) {
-        const q = get(c, 'q'); c.mem.q = 0; if (q < 0.8) return;
+        const q = get(c, 'q'); c.mem.q = 0; if (q < 0.6) return;
         if (lv >= 3) { const n = c.consume('charge'); if (n) { hit(c, 'bingtianshi', 0.25 * n); crack(c, 'bingtianshi', n); } }
         hit(c, 'bingtianshi', v(lv, [0.45, 0.6, 0.75])); c.status('charge', v(lv, [2, 3, 4])); c.fx('thunder.burst', 0.8);
       },
@@ -73,9 +73,9 @@ export const SOULS_SHUANGMEN: Record<SpeciesId, Passive> = Object.fromEntries([
       modTension: (c, x) => (c.stacks('freeze') > 0 ? x * 0.7 : x),
     }),
   soul('yuanqi', '吸盘', 'red', 'stick', 'bengshan',
-    (lv) => `在满区撑够 0.8 秒，吸盘就把弦牢牢吸住 ${t(v(lv, [2, 2.5, 3]))} 秒：张力再高也不会过满，松开时连皮带肉扯下架势 ${v(lv, [5, 7, 9])}（每 9 秒一次）。` + (lv >= 3 ? '吸着的时候失手，掉下来的是吸盘，不是你的弦韧。' : ''), {
+    (lv) => `在满区撑够 0.8 秒，吸盘就把弦牢牢吸住 ${t(v(lv, [2, 2.5, 3]))} 秒：张力再高也不会过满，松开时连皮带肉扯下架势 ${v(lv, [13, 18, 23])}（每 9 秒一次）。` + (lv >= 3 ? '吸着的时候失手，掉下来的是吸盘，不是你的弦韧。' : ''), {
       tick(c, dt, lv) {
-        if (get(c, 'on') > 0) { c.mem.on = get(c, 'on') - dt; if (c.mem.on <= 0) { crack(c, 'yuanqi', v(lv, [5, 7, 9])); c.fx('iron.burst', 0.6); } return; }
+        if (get(c, 'on') > 0) { c.mem.on = get(c, 'on') - dt; if (c.mem.on <= 0) { crack(c, 'yuanqi', v(lv, [13, 18, 23])); c.fx('iron.burst', 0.6); } return; }
         c.mem.r = live(c) && taut(c) ? get(c, 'r') + dt : 0;
         if (c.mem.r >= 0.8 && icd(c, 'cd', 9)) { c.mem.on = v(lv, [2, 2.5, 3]); c.mem.r = 0; c.fx('iron.shield', 0.7); }
       },
@@ -83,11 +83,11 @@ export const SOULS_SHUANGMEN: Record<SpeciesId, Passive> = Object.fromEntries([
       modHurt(c, d, lv) { if (lv >= 3 && d.src === 'miss' && get(c, 'on') > 0) { d.amount = 0; c.mem.on = 0.01; } },
     }),
   soul('ebing', '白血', 'hurt', 'transfuse', 'shuangtian',
-    (lv) => `弦受的伤会渗出白血：每掉 ${t(v(lv, [8, 6.5, 5]))} 点弦韧，鱼身上就多 1 层寒。` + (lv >= 3 ? '弦上结冰当场被白血吸走，此后 6 秒反过来每秒给鱼添 1 层寒、还你 2 点劲。' : ''), {
+    (lv) => `弦受的伤会渗出白血：每掉 ${t(v(lv, [5, 4, 3]))} 点弦韧，鱼身上就多 1 层寒。` + (lv >= 3 ? '弦上结冰当场被白血吸走，此后 6 秒反过来每秒给鱼添 1 层寒、还你 2 点劲。' : ''), {
       modHurt(c, d) { if (d.amount > 0) c.mem.b = get(c, 'b') + d.amount; },
       tick(c, dt, lv) {
         if (!live(c)) return;
-        const per = v(lv, [8, 6.5, 5]), n = Math.min(3, Math.floor(get(c, 'b') / per)); if (n > 0) { c.mem.b = get(c, 'b') - n * per; c.status('chill', n); }
+        const per = v(lv, [5, 4, 3]), n = Math.min(3, Math.floor(get(c, 'b') / per)); if (n > 0) { c.mem.b = get(c, 'b') - n * per; c.status('chill', n); }
         if (lv >= 3 && c.buffStacks('ice') > 0) { c.unbuff('ice'); c.mem.f = 6; c.fx('ice.shatter', 0.6); }
         if (get(c, 'f') > 0) { c.mem.f = get(c, 'f') - dt; if (every(c, 'ft', dt, 1)) { c.status('chill', 1); c.jin(2); } }
       },
@@ -112,11 +112,11 @@ export const SOULS_SHUANGMEN: Record<SpeciesId, Passive> = Object.fromEntries([
       modHurt(c, d, lv) { if (lv >= 3 && d.src === 'miss' && c.s.t < get(c, 'till', -1) && icd(c, 'cd', 8)) d.amount = 0; },
     }),
   soul('langyu', '碎牙', 'strike-red', 'crunch', 'bengshan',
-    (lv) => `在满区顿竿，就在它身上啃一口：架势 ${t(v(lv, [2, 2.6, 3.2]))}，啃得太急会少啃些。` + (lv >= 3 ? '第四口是大口：把它身上的寒、流血、标记连骨头一起嚼碎，每层再伤 0.15（至多 2）。' : ''), {
+    (lv) => `在满区顿竿，就在它身上啃一口：架势 ${t(v(lv, [2, 2.6, 3.2]))}，啃得太急会少啃些。` + (lv >= 3 ? '第四口是大口：把它身上的寒、流血、标记连骨头一起嚼碎，每层再伤 0.54（至多 2）。' : ''), {
       strike(c, _e, lv) {
         const f = Math.max(0.3, Math.min(1, (c.s.t - get(c, 'at', -9)) / 0.8)); c.mem.at = c.s.t; if (!live(c) || !taut(c)) return;
         crack(c, 'langyu', v(lv, [2, 2.6, 3.2]) * f); c.fx('iron.mark', 0.5);
-        c.mem.n = get(c, 'n') + 1; if (lv >= 3 && c.mem.n >= 4) { c.mem.n = 0; const k = c.consume('chill') + c.consume('bleed') + c.consume('mark'); if (k) { hit(c, 'langyu', Math.min(2, 0.15 * k)); c.fx('ice.shatter', 0.9); } }
+        c.mem.n = get(c, 'n') + 1; if (lv >= 3 && c.mem.n >= 4) { c.mem.n = 0; const k = c.consume('chill') + c.consume('bleed') + c.consume('mark'); if (k) { hit(c, 'langyu', Math.min(2, 0.54 * k)); c.fx('ice.shatter', 0.9); } }
       },
     }, { bot: { tension: [0.72, 0.92], strikeEvery: 1.6 } }),
   soul('yongdie', '守中', 'sweet', 'balance', 'any',
@@ -130,12 +130,12 @@ export const SOULS_SHUANGMEN: Record<SpeciesId, Passive> = Object.fromEntries([
       fail(c, _e, lv) { if (lv >= 3 && get(c, 'calm')) { c.mem.calm = 0; c.unhook(-15); } },
     }, { bot: { tension: [0.54, 0.68] } }),
   soul('chuixiao', '垂帘', 'perfect', 'curtain', 'tiangong',
-    (lv) => `完美拆招时，在鱼身边垂下一道光帘，挂 ${v(lv, [6, 7, 8])} 秒，至多 3 道。鱼在帘子 9 米内，每秒被它拂伤 ${t(v(lv, [0.22, 0.28, 0.34]))}。` + (lv >= 3 ? '三道帘子同时垂着，就会连成一圈把它裹住：当场冻结，帘子收起（每 10 秒一次）。' : ''), {
+    (lv) => `完美拆招时，在鱼身边垂下一道光帘，挂 ${v(lv, [9, 11, 13])} 秒，至多 3 道。鱼在帘子 14 米内，每秒被它拂伤 ${t(v(lv, [0.22, 0.28, 0.34]))}。` + (lv >= 3 ? '三道帘子同时垂着，就会连成一圈把它裹住：当场冻结，帘子收起（每 10 秒一次）。' : ''), {
       counter(c, e, lv) {
         if (e.grade !== 'perfect' || get(c, 'n') >= 3) return;
         c.mem.n = get(c, 'n') + 1; const f = c.s.fish, gen = get(c, 'gen'); // gen：连成一圈后旧帘子作废，不再计数
-        c.prop('lantern', v(lv, [6, 7, 8]), { x: f.x, y: Math.min(-1, f.y), z: f.z }, 1, {
-          every: 1, pulse: (k, p) => { const g = k.s.fish; if (live(k) && get(k, 'gen') === gen && Math.hypot(g.x - p.x, g.z - p.z) < 9) hit(k, 'chuixiao', v(lv, [0.22, 0.28, 0.34])); },
+        c.prop('lantern', v(lv, [9, 11, 13]), { x: f.x, y: Math.min(-1, f.y), z: f.z }, 1, {
+          every: 1, pulse: (k, p) => { const g = k.s.fish; if (live(k) && get(k, 'gen') === gen && Math.hypot(g.x - p.x, g.z - p.z) < 14) hit(k, 'chuixiao', v(lv, [0.22, 0.28, 0.34])); },
           end: (k) => { if (get(k, 'gen') === gen) k.mem.n = Math.max(0, get(k, 'n') - 1); },
         });
         c.fx('ice.beam', 0.7);
@@ -156,9 +156,9 @@ export const SOULS_SHUANGMEN: Record<SpeciesId, Passive> = Object.fromEntries([
       tick(c, _dt, lv) { if (lv < 3) return; for (const b of ['snarl', 'weed']) if (c.buffStacks(b) > 0) { c.unbuff(b); c.status('snare', 2); c.fx('wood.burst', 0.6); } },
     }),
   soul('shuisha', '慢痛', 'hurt', 'delay', 'any',
-    (lv) => `疼要走很久才到：弦伤的 ${v(lv, [40, 50, 60])}% 推迟 5 秒才开始来，来了也是一点一点的，每秒至多 6 点。这期间每拆中一招，就把欠着的疼忘掉四成。` + (lv >= 3 ? '忘掉的疼没有消失，是记到鱼头上了：每忘 10 点，它挨伤 2。' : ''), {
+    (lv) => `疼要走很久才到：弦伤的 ${v(lv, [40, 50, 60])}% 推迟 5 秒才开始来，来了也是一点一点的，每秒至多 6 点。这期间每拆中一招，就把欠着的疼忘掉四成。` + (lv >= 3 ? '忘掉的疼没有消失，是记到鱼头上了：每忘 10 点，它挨伤 7.2。' : ''), {
       modHurt(c, d, lv) { if (owed(d.src) || d.amount <= 0) return; const x = d.amount * v(lv, [0.4, 0.5, 0.6]); d.amount -= x; if (get(c, 'debt') <= 0) c.mem.due = c.s.t + 5; c.mem.debt = get(c, 'debt') + x; },
-      counter(c, _e, lv) { const x = get(c, 'debt') * 0.4; if (x < 0.5) return; c.mem.debt = get(c, 'debt') - x; if (lv >= 3) hit(c, 'shuisha', x * 0.2); },
+      counter(c, _e, lv) { const x = get(c, 'debt') * 0.4; if (x < 0.5) return; c.mem.debt = get(c, 'debt') - x; if (lv >= 3) hit(c, 'shuisha', x * 0.72); },
       tick(c, dt) { const x = get(c, 'debt'); if (x <= 0 || c.s.t < get(c, 'due')) return; if (!live(c)) { c.mem.debt = 0; return; } if (every(c, 'g', dt, 0.5)) { const k = Math.min(3, x); c.mem.debt = x - k; c.hurt(k, 'debt', ['soul']); } },
     }),
   soul('baijing', '学舌', 'counter', 'learn', 'zhiyin',
@@ -175,17 +175,17 @@ export const SOULS_SHUANGMEN: Record<SpeciesId, Passive> = Object.fromEntries([
       tick(c, _dt, lv) { if (lv >= 3 && c.s.phase === 'fight' && stamf(c) < 0.3 && icd(c, 'cd', 10)) pack(c, lv); },
     }),
   soul('xuanbingxi', '封海', 'breakEnd', 'seal', 'shuangtian',
-    (lv) => `每次破势过后，方圆海面封冻 ${v(lv, [14, 18, 22])} 秒，鱼每秒多 1 层寒。冰封之下，跃水与下潜的招一起手就撞碎在冰上：招式作废，架势 ${v(lv, [12, 15, 18])}，伤 ${t(v(lv, [1.2, 1.6, 2]))}。` + (lv >= 3 ? '连一切重招也破不开这层冰；每撞碎一招，封冻再延 3 秒。' : ''), {
+    (lv) => `每次破势过后，方圆海面封冻 ${v(lv, [14, 18, 22])} 秒，鱼每秒多 1 层寒。冰封之下，跃水与下潜的招一起手就撞碎在冰上：招式作废，架势 ${v(lv, [43, 54, 65])}，伤 ${t(v(lv, [1.2, 1.6, 2]))}。` + (lv >= 3 ? '连一切重招也破不开这层冰；每撞碎一招，封冻再延 3 秒。' : ''), {
       breakEnd(c, lv) { c.mem.till = c.s.t + v(lv, [14, 18, 22]); c.prop('icefield', v(lv, [14, 18, 22]), { x: c.s.fish.x, y: 0, z: c.s.fish.z }, 1); c.fx('ice.field', 1.5); },
       tick(c, dt) { if (live(c) && c.s.t < get(c, 'till', -1) && every(c, 'ch', dt, 1)) c.status('chill', 1); },
       move(c, m, lv) {
         if (c.s.t >= get(c, 'till', -1) || !(tagged(m, 'air', 'deep') || (lv >= 3 && tagged(m, 'heavy')))) return;
-        c.after(0.25, (k) => { if (!same(k, m) || !k.interrupt('cancel')) return; crack(k, 'xuanbingxi', v(lv, [12, 15, 18])); hit(k, 'xuanbingxi', v(lv, [1.2, 1.6, 2])); if (lv >= 3) k.mem.till = get(k, 'till') + 3; k.fx('ice.shatter', 1.2); });
+        c.after(0.25, (k) => { if (!same(k, m) || !k.interrupt('cancel')) return; crack(k, 'xuanbingxi', v(lv, [43, 54, 65])); hit(k, 'xuanbingxi', v(lv, [1.2, 1.6, 2])); if (lv >= 3) k.mem.till = get(k, 'till') + 3; k.fx('ice.shatter', 1.2); });
       },
     }, { tags: ['great'] }),
   soul('xuanying', '冰山', 'damage', 'capsize', 'any',
-    (lv) => `你露出来的本事只是冰山一角：所有伤害另有 ${v(lv, [12, 16, 20])}% 沉到水下存着（至多 10 秒的消耗）。鱼一破势，冰山翻身，全数砸下。` + (lv >= 3 ? '每场一次，弦将断时冰山抢先翻身：替你挡下这一断，弦韧回 20，水下的伤双倍砸出。' : ''), {
-      modDamage(c, d, lv) { if (d.src !== 'soul:xuanying') c.mem.bank = Math.min(10, get(c, 'bank') + (d.amount / unit(c)) * v(lv, [0.12, 0.16, 0.2])); },
+    (lv) => `你露出来的本事只是冰山一角：所有伤害另有 ${v(lv, [10, 13, 16])}% 沉到水下存着（至多 10 秒的消耗）。鱼一破势，冰山翻身，全数砸下。` + (lv >= 3 ? '每场一次，弦将断时冰山抢先翻身：替你挡下这一断，弦韧回 20，水下的伤双倍砸出。' : ''), {
+      modDamage(c, d, lv) { if (d.src !== 'soul:xuanying') c.mem.bank = Math.min(10, get(c, 'bank') + (d.amount / unit(c)) * v(lv, [0.1, 0.13, 0.16])); },
       break: (c) => c.after(0.3, (k) => { const b = get(k, 'bank'); k.mem.bank = 0; if (b > 0.05) { hit(k, 'xuanying', b, true); k.fx('ice.burst', 1 + b * 0.1); } }),
       snap(c, lv) { if (lv < 3 || get(c, 'used')) return; c.mem.used = 1; c.after(0.02, (k) => { k.heal(20); const b = get(k, 'bank') * 2; k.mem.bank = 0; if (b > 0) hit(k, 'xuanying', b, true); k.fx('ice.burst', 2); k.time(0.4, 0.6); }); return true; },
     }, { tags: ['great'] }),

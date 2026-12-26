@@ -44,8 +44,8 @@ const TECHS: Tech[] = ['oppose', 'give', 'bow', 'hoist', 'pluck', 'pump', 'unwin
 const ghost = (c: FightCtx, lv: number) => { c.summon({ sp: 'yinhan', dur: at(lv, [20, 30, 45]), lv: at(lv, [1, 3, 5]), ghost: true }); };
 const weave = (c: FightCtx, lv: number) => {
   if (get(c, 'self') || !icd(c, 'gap', 1)) return; // 自己缠上的那层不算数，免得越缠越快
-  const n = get(c, 'n') + 1, need = at(lv, [8, 7, 6]); if (n < need) { c.mem.n = n; return; } c.mem.n = 0; c.mem.self = 1; c.status('snare', 1); c.mem.self = 0; c.fx('water.chain', 0.5);
-  if (lv >= 3 && c.stacks('snare') >= 3 && icd(c, 'cut', 15)) { crack(c, 'sengmao', 8); c.interrupt('cancel'); c.fx('ice.chain', 1); }
+  const n = get(c, 'n') + 1, need = at(lv, [5, 4, 3]); if (n < need) { c.mem.n = n; return; } c.mem.n = 0; c.mem.self = 1; c.status('snare', 1); c.mem.self = 0; c.fx('water.chain', 0.5);
+  if (lv >= 3 && c.stacks('snare') >= 3 && icd(c, 'cut', 10)) { crack(c, 'sengmao', 14); c.interrupt('cancel'); c.fx('ice.chain', 1); }
 };
 const HULL: L3 = [2, 3, 3];
 
@@ -54,8 +54,8 @@ export const SOULS_CHENZHOU: Record<SpeciesId, Passive> = Object.fromEntries([
     start: ghost, chain: (c, _e, lv) => ghost(c, lv),
     companion(c, _e, lv) { if (!icd(c, 'cd', 1)) return; hit(c, 'yinhan', at(lv, [0.1, 0.14, 0.18])); if (lv < 3) return; const n = get(c, 'n') + 1; c.mem.n = n % 6; if (n >= 6) { c.jin(5); c.fx('gold.trail', 0.4); } },
   }),
-  soul('liuyeman', '归期', 'counter', 'return', 'liushui', (lv, t) => `每拆一招，鱼就想起回家的路：离你每二十米，自己游回来 ${n2(at(lv, [1.2, 1.8, 2.4]))} 米，至多 8 米。${t('每条鱼有一次，跑出六十米外会忽然掉头，一口气游回来 20 米。')}`, {
-    counter(c, _e, lv) { c.pull(Math.min(8, (c.s.line.dist / 20) * at(lv, [1.2, 1.8, 2.4]))); c.fx('water.trail', 0.5); },
+  soul('liuyeman', '归期', 'counter', 'return', 'liushui', (lv, t) => `每拆一招，鱼就想起回家的路：离你每二十米，自己游回来 ${n2(at(lv, [1.2, 1.8, 2.4]))} 米，至少 2 米、至多 8 米。${t('每条鱼有一次，跑出六十米外会忽然掉头，一口气游回来 20 米。')}`, {
+    counter(c, _e, lv) { c.pull(Math.min(8, Math.max(2, (c.s.line.dist / 20) * at(lv, [1.2, 1.8, 2.4])))); c.fx('water.trail', 0.5); },
     tick(c, _dt, lv) { if (lv >= 3 && fighting(c) && !get(c, 'home') && c.s.line.dist > 60) { c.mem.home = 1; c.pull(20); c.fx('water.ring', 1.2); } },
     chain(c) { c.mem.home = 0; },
   }),
@@ -73,22 +73,22 @@ export const SOULS_CHENZHOU: Record<SpeciesId, Passive> = Object.fromEntries([
     },
     modHurt(c, d) { if (blow(d.src) && get(c, 'fold') > 0) { d.amount = Math.max(0, d.amount - 15); c.mem.fold = 0; } },
   }),
-  soul('gaiyin', '搭便船', 'modHurt', 'hold', 'bengshan', (lv, t) => `弦绷进满区的头 ${n2(at(lv, [0.6, 0.8, 1]))} 秒，这股劲算你搭来的，不磨弦韧（隔 5 秒再搭）。搭完从满区退回正区，顺手揭它一下，架势 ${at(lv, [3, 4, 5])}。${t('揭的那一下带着吸盘：拉近 2 米，它正在蓄的招也给吸住，作废（每 15 秒至多一次）。')}`, {
+  soul('gaiyin', '蹭船底', 'modHurt', 'hold', 'bengshan', (lv, t) => `弦绷进满区的头 ${n2(at(lv, [0.6, 0.8, 1]))} 秒，这股劲算你搭来的，不磨弦韧（隔 5 秒再搭）。搭完从满区退回正区，顺手揭它一下，架势 ${at(lv, [3, 4, 5])}。${t('揭的那一下带着吸盘：拉近 2 米，它正在蓄的招也给吸住，作废（每 15 秒至多一次）。')}`, {
     modHurt(c, d, lv) { if (d.src !== 'red') return; if (icd(c, 'cd', 5)) until(c, 'free', at(lv, [0.6, 0.8, 1])); if (within(c, 'free')) { d.amount = 0; c.mem.rode = 1; } },
     zone(c, e, lv) { if (e.from !== 'red' || !get(c, 'rode')) return; c.mem.rode = 0; if (e.to !== 'sweet') return; crack(c, 'gaiyin', at(lv, [3, 4, 5])); c.fx('iron.burst', 0.6); if (lv >= 3) { c.pull(2); spoil(c, 'cut', 15); } },
   }),
-  soul('zhoushi', '领航', 'counter', 'speed', 'chengfeng', (lv, t) => `每拆一招，舟鰤到船头领一段路：船往前一送，此后 4 秒每秒把你和鱼拉近 ${n2(at(lv, [0.4, 0.6, 0.8]))} 米。${t('领航的时候撞上什么都不伤弦，它认得每一块石头。')}`, {
+  soul('zhoushi', '领航', 'counter', 'speed', 'chengfeng', (lv, t) => `每拆一招，舟鰤到船头领一段路：船往前一送，此后 4 秒每秒把你和鱼拉近 ${n2(at(lv, [0.4, 0.6, 0.8]))} 米，水花打得它生疼：伤 ${n2(at(lv, [0.18, 0.24, 0.32]))}。${t('领航的时候撞上什么都不伤弦，它认得每一块石头。')}`, {
     counter(c, _e, lv) { until(c, 'lead', 4); c.boat({ thrust: at(lv, [1.5, 2, 2.5]) }); c.fx('wind.trail', 0.6); },
-    tick(c, dt, lv) { if (live(c) && within(c, 'lead') && every(c, 'w', dt, 0.5)) c.pull(at(lv, [0.4, 0.6, 0.8]) * 0.5); },
+    tick(c, dt, lv) { if (live(c) && within(c, 'lead') && every(c, 'w', dt, 0.5)) { c.pull(at(lv, [0.4, 0.6, 0.8]) * 0.5); hit(c, 'zhoushi', at(lv, [0.18, 0.24, 0.32]) * 0.5); }; },
     modHurt(c, d, lv) { if (lv >= 3 && d.src === 'crash' && within(c, 'lead')) d.amount = 0; },
   }),
-  soul('zhigeng', '三更鼓', 'tick', 'watch', 'zhiyin', (lv, t) => `每隔 10 秒，沉船里敲一更。更声起后 0.9 秒内顿一下，伤 ${n2(at(lv, [0.5, 0.75, 1]))}，架势 ${at(lv, [3, 4, 5])}。${t('连着应满五更，天就亮了：架势 20，它正要出的招也忘了。')}`, {
+  soul('zhigeng', '三更鼓', 'tick', 'watch', 'zhiyin', (lv, t) => `每隔 10 秒，沉船里敲一更。更声起后 0.9 秒内顿一下，伤 ${n2(at(lv, [1.8, 2.7, 3.6]))}，架势 ${at(lv, [11, 14, 18])}。${t('连着应满五更，天就亮了：架势 20，它正要出的招也忘了。')}`, {
     tick(c, dt) {
       if (!live(c)) return; if (every(c, 'w', dt, 10)) { until(c, 'beat', 0.9); c.mem.open = 1; c.fx('sound.ring', 1); }
       else if (get(c, 'open') && !within(c, 'beat')) { c.mem.open = 0; c.mem.n = 0; }
     },
     strike(c, _e, lv) {
-      if (!get(c, 'open') || !within(c, 'beat')) return; c.mem.open = 0; hit(c, 'zhigeng', at(lv, [0.5, 0.75, 1]), 'music'); crack(c, 'zhigeng', at(lv, [3, 4, 5])); c.fx('sound.burst', 0.7);
+      if (!get(c, 'open') || !within(c, 'beat')) return; c.mem.open = 0; hit(c, 'zhigeng', at(lv, [1.8, 2.7, 3.6]), 'music'); crack(c, 'zhigeng', at(lv, [11, 14, 18])); c.fx('sound.burst', 0.7);
       if (lv < 3) return; const n = get(c, 'n') + 1; c.mem.n = n; if (n >= 5) { c.mem.n = 0; crack(c, 'zhigeng', 20); c.interrupt('cancel'); c.fx('gold.ring', 1.6); }
     },
   }),
@@ -101,53 +101,53 @@ export const SOULS_CHENZHOU: Record<SpeciesId, Passive> = Object.fromEntries([
       if (!get(c, 'debt')) show(c, 'soul_debt', '欠账', 0, 60, '#3a4a5c');
     },
   }),
-  soul('sengmao', '缠丝', 'status', 'snare', 'shuangtian', (lv, t) => `给鱼添一次状态，或拆中一招，触须就探出一截（隔 1 秒）；探出 ${at(lv, [8, 7, 6])} 截便缠上去，叠 1 层缚。${t('缠满三层便猛地收紧：架势 8，它正在出的招被捆住作废（每 15 秒至多一次）。')}`, { status: (c, _e, lv) => weave(c, lv), counter: (c, _e, lv) => weave(c, lv) }),
-  soul('hailang', '冷箭', 'strike', 'mark', 'jinglei', (lv, t) => `四秒没有顿竿，下一顿便是冷箭：伤 ${n2(at(lv, [0.55, 0.85, 1.15]))}，留 1 层标记。${t('趁它蓄招时放这一箭，那一招当场作废（每 15 秒至多一次）。')}`, {
+  soul('sengmao', '缠丝', 'status', 'snare', 'shuangtian', (lv, t) => `给鱼添一次状态，或拆中一招，触须就探出一截（隔 1 秒）；探出 ${at(lv, [5, 4, 3])} 截便缠上去，叠 1 层缚。${t('缠满三层便猛地收紧：架势 14，它正在出的招被捆住作废（每 10 秒至多一次）。')}`, { status: (c, _e, lv) => weave(c, lv), counter: (c, _e, lv) => weave(c, lv) }),
+  soul('hailang', '冷箭', 'strike', 'mark', 'jinglei', (lv, t) => `四秒没有顿竿，下一顿便是冷箭：伤 ${n2(at(lv, [0.92, 1.4, 1.9]))}，留 1 层标记。${t('趁它蓄招时放这一箭，那一招当场作废（每 15 秒至多一次）。')}`, {
     strike(c, e, lv) {
       const ok = c.s.t - get(c, 'last', -9) >= 4; c.mem.last = c.s.t; if (!ok || !(e.hit || e.broken)) return;
-      hit(c, 'hailang', at(lv, [0.55, 0.85, 1.15])); c.status('mark', 1); c.fx('iron.beam', 0.8); if (lv >= 3 && spoil(c, 'cut', 15)) c.fx('iron.shatter', 1);
+      hit(c, 'hailang', at(lv, [0.92, 1.4, 1.9])); c.status('mark', 1); c.fx('iron.beam', 0.8); if (lv >= 3 && spoil(c, 'cut', 15)) c.fx('iron.shatter', 1);
     },
   }),
-  soul('kangji', '收租', 'tick', 'steal', 'any', (lv, t) => `鱼住在你的弦上，得付房钱：每 9 秒收一次，伤 ${n2(at(lv, [0.4, 0.5, 0.6]))}，得劲 2 点；住在十二米以下的翻倍。${t('收满五回就赶它出门：拉近 6 米，眼下这一招也别出了。')}`, {
+  soul('kangji', '收租', 'tick', 'steal', 'any', (lv, t) => `鱼住在你的弦上，得付房钱：每 9 秒收一次，伤 ${n2(at(lv, [1, 1.2, 1.5]))}，得劲 2 点；住在十二米以下的翻倍。${t('收满五回就赶它出门：拉近 6 米，眼下这一招也别出了。')}`, {
     tick(c, dt, lv) {
-      if (!live(c) || !every(c, 'w', dt, 9)) return; const k = c.s.fish.y < -12 ? 2 : 1; hit(c, 'kangji', at(lv, [0.4, 0.5, 0.6]) * k); c.jin(2 * k); c.fx('gold.burst', 0.4 * k);
+      if (!live(c) || !every(c, 'w', dt, 9)) return; const k = c.s.fish.y < -12 ? 2 : 1; hit(c, 'kangji', at(lv, [1, 1.2, 1.5]) * k); c.jin(2 * k); c.fx('gold.burst', 0.4 * k);
       if (lv < 3) return; const n = get(c, 'n') + 1; c.mem.n = n % 5; if (n >= 5) { c.pull(6); c.interrupt('cancel'); c.fx('water.burst', 1); }
     },
   }),
-  soul('qinghua', '空盘', 'zone', 'truth', 'any', (lv, t) => `把弦放空，装作断了线，脱钩先退 8 点。2.5 秒内重新绷上，它才知道盘子是空的、线是真的：架势 ${at(lv, [6, 9, 12])}，伤 0.5（隔 12 秒再骗）。${t('若它正在蓄招，愣这一下，那招就忘了。')}`, {
+  soul('qinghua', '空盘', 'zone', 'truth', 'any', (lv, t) => `把弦放空，装作断了线，脱钩先退 8 点。2.5 秒内重新绷上，它才知道盘子是空的、线是真的：架势 ${at(lv, [15, 22, 30])}，伤 1.2（隔 12 秒再骗）。${t('若它正在蓄招，愣这一下，那招就忘了。')}`, {
     zone(c, e, lv) {
       if (!fighting(c)) return; if (e.to === 'slack') { if (within(c, 'cd')) return; until(c, 'lie', 2.5); c.unhook(-8); c.fx('spirit.trail', 0.5); return; }
       if (e.from !== 'slack' && e.from !== 'loose') return; if (!within(c, 'lie') || (e.to === 'loose')) return; c.mem.lie = -1; until(c, 'cd', 12);
-      crack(c, 'qinghua', at(lv, [6, 9, 12])); hit(c, 'qinghua', 0.5); c.fx('spirit.shatter', 1); if (lv >= 3 && telling(c)) c.interrupt('cancel');
+      crack(c, 'qinghua', at(lv, [15, 22, 30])); hit(c, 'qinghua', 1.2); c.fx('spirit.shatter', 1); if (lv >= 3 && telling(c)) c.interrupt('cancel');
     },
   }),
-  soul('chuilun', '愿者上钩', 'zone', 'mark', 'liushui', (lv, t) => `弦松着的时候，每 0.8 秒给鱼留 1 层标记，至多 5 层。一收进正区，标记全数兑现：每层伤 ${n2(at(lv, [0.16, 0.22, 0.28]))}，拉近 0.5 米。${t('五层一起兑现时，它按捺不住要来冲船，而你的判定窗口宽四成（每 15 秒至多一次）。')}`, {
+  soul('chuilun', '愿者上钩', 'zone', 'mark', 'liushui', (lv, t) => `弦松着的时候，每 0.8 秒给鱼留 1 层标记，至多 5 层。一收进正区，标记全数兑现：每层伤 ${n2(at(lv, [0.34, 0.46, 0.58]))}，拉近 0.5 米。${t('五层一起兑现时，它按捺不住要来冲船，而你的判定窗口宽四成（每 15 秒至多一次）。')}`, {
     tick(c, dt) { const z = c.s.line.zone; if (!fighting(c) || (z !== 'slack' && z !== 'loose')) return; if (every(c, 'w', dt, 0.8) && c.stacks('mark') < 5) c.status('mark', 1); },
     zone(c, e, lv) {
       if (!live(c) || e.to !== 'sweet' || (e.from !== 'loose' && e.from !== 'slack')) return; const n = c.consume('mark'); if (!n) return;
-      hit(c, 'chuilun', n * at(lv, [0.16, 0.22, 0.28])); c.pull(0.5 * n); c.fx('gold.mark', n / 5);
+      hit(c, 'chuilun', n * at(lv, [0.34, 0.46, 0.58])); c.pull(0.5 * n); c.fx('gold.mark', n / 5);
       if (lv >= 3 && n >= 5 && !c.s.move && icd(c, 'cd', 15)) { c.buff('soul.chuilun', '上钩', 5, { mods: { window: { mul: 1.4 } } }); c.provoke('charge'); }
     },
   }),
-  soul('fanche', '晒肚皮', 'break', 'bask', 'any', (lv, t) => `破势后若不急着收线放线，就陪它晒一会儿太阳：至多 3 秒，每秒得劲 4，回弦韧 ${n2(at(lv, [1, 1.5, 2]))}。${t('晒足两秒，它醒来第一招还没回过神，使出来也不作数。')}`, {
+  soul('fanche', '晒肚皮', 'break', 'bask', 'any', (lv, t) => `破势后若不急着收线放线，就陪它晒一会儿太阳：至多 3 秒，每秒得劲 4，回弦韧 ${n2(at(lv, [2.5, 3.8, 5]))}。${t('晒足两秒，它醒来第一招还没回过神，使出来也不作数。')}`, {
     break(c) { c.mem.sun = 3; c.mem.done = 0; },
     tick(c, dt, lv) {
-      if (!broken(c) || c.s.broken?.spent || get(c, 'sun') <= 0 || c.input.reel || c.input.give) return; const was = get(c, 'sun'), k = Math.min(dt, was); c.mem.sun = was - k; c.heal(at(lv, [1, 1.5, 2]) * k); c.jin(4 * k);
+      if (!broken(c) || c.s.broken?.spent || get(c, 'sun') <= 0 || c.input.reel || c.input.give) return; const was = get(c, 'sun'), k = Math.min(dt, was); c.mem.sun = was - k; c.heal(at(lv, [2.5, 3.8, 5]) * k); c.jin(4 * k);
       if (lv >= 3 && was > 1 && get(c, 'sun') <= 1) { c.mem.daze = 1; c.fx('gold.field', 0.8); }
     },
     move(c, _m, lv) { if (lv >= 3 && get(c, 'daze')) { c.mem.daze = 0; c.interrupt('cancel'); c.fx('gold.shatter', 0.8); } },
   }),
-  soul('jiufan', '挂帆', 'tick', 'speed', 'chengfeng', (lv, t) => `旧帆自己兜着风，每秒伤鱼 ${n2(at(lv, [0.03, 0.045, 0.06]))}；船一走起来，每 1 米每秒的船速再添这么多，至多添 6 份。${t('船速过 3 连走三秒，帆就满了：此后 3 秒，弦怎么绷也过不了线（每 15 秒至多一次）。')}`, {
+  soul('jiufan', '挂帆', 'tick', 'speed', 'chengfeng', (lv, t) => `旧帆自己兜着风，每秒伤鱼 ${n2(at(lv, [0.07, 0.11, 0.15]))}；船一走起来，每 1 米每秒的船速再添这么多，至多添 6 份。${t('船速过 3 连走三秒，帆就满了：此后 3 秒，弦怎么绷也过不了线（每 15 秒至多一次）。')}`, {
     tick(c, dt, lv) {
-      if (!live(c)) return; const v = c.s.boat.speed; c.mem.acc = get(c, 'acc') + (1 + Math.min(6, v)) * dt; if (every(c, 'w', dt, 1)) { hit(c, 'jiufan', at(lv, [0.03, 0.045, 0.06]) * get(c, 'acc')); c.mem.acc = 0; }
+      if (!live(c)) return; const v = c.s.boat.speed; c.mem.acc = get(c, 'acc') + (1 + Math.min(6, v)) * dt; if (every(c, 'w', dt, 1)) { hit(c, 'jiufan', at(lv, [0.07, 0.11, 0.15]) * get(c, 'acc')); c.mem.acc = 0; }
       if (lv < 3) return; c.mem.run = v > 3 ? get(c, 'run') + dt : 0; if (get(c, 'run') >= 3 && icd(c, 'cd', 15)) { until(c, 'full', 3); c.fx('wind.shield', 1); }
     },
     modTension: (c, t, lv) => (lv >= 3 && within(c, 'full') ? Math.min(t, 0.98) : t),
   }),
-  soul('dawang', '十臂', 'counter', 'steal', 'bengshan', (lv, t) => `每次化解缠上一条腕，完美缠两条。缠够 ${at(lv, [10, 9, 8])} 条便一起绞紧：伤 ${n2(at(lv, [2, 2.5, 3]))}，拖回 4 米。${t('绞紧时顺手偷走刚才那门手法：20 秒内它再用同一路的招，偷来的那只手自己就给拆了。')}`, {
+  soul('dawang', '十臂', 'counter', 'steal', 'bengshan', (lv, t) => `每次化解缠上一条腕，完美缠两条。缠够 ${at(lv, [10, 9, 8])} 条便一起绞紧：伤 ${n2(at(lv, [7.2, 9, 11]))}，拖回 4 米。${t('绞紧时顺手偷走刚才那门手法：20 秒内它再用同一路的招，偷来的那只手自己就给拆了。')}`, {
     counter(c, e, lv) {
       const need = at(lv, [10, 9, 8]), n = get(c, 'n') + (e.grade === 'perfect' ? 2 : 1); c.mem.n = n; if (n < need) { show(c, 'soul_arm', '腕', n, need, '#8a3b4a'); return; }
-      c.mem.n = 0; show(c, 'soul_arm', '腕', 0, need, '#8a3b4a'); hit(c, 'dawang', at(lv, [2, 2.5, 3])); c.pull(4); c.fx('ink.chain', 1.3); if (lv >= 3) { c.mem.tech = TECHS.indexOf(e.tech) + 1; until(c, 'know', 20); }
+      c.mem.n = 0; show(c, 'soul_arm', '腕', 0, need, '#8a3b4a'); hit(c, 'dawang', at(lv, [7.2, 9, 11])); c.pull(4); c.fx('ink.chain', 1.3); if (lv >= 3) { c.mem.tech = TECHS.indexOf(e.tech) + 1; until(c, 'know', 20); }
     },
     move(c, m, lv) { if (lv < 3 || !within(c, 'know') || get(c, 'tech') !== TECHS.indexOf(m.tech) + 1) return; c.mem.tech = 0; answer(c, m, 'ink.burst'); },
   }),

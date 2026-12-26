@@ -83,11 +83,11 @@ export const SOULS_TIANHAI: Record<SpeciesId, Passive> = Object.fromEntries([
       note(c, _n, lv) { if (lv < 3 || !live(c)) return; c.mem.x = get(c, 'x') + 1; if (c.mem.x < 10) return; c.mem.x = 0; hit(c, 'tianlai', 0.6); c.jin(5); c.fx('sound.burst', 0.8); },
     }),
   soul('fuyao', '扶一把', 'over', 'updraft', 'bengshan',
-    (lv) => `张力冲过头的那一刻，扶摇从底下托住你：${t(v(lv, [1.2, 1.5, 1.8]))} 秒内崩区不伤弦，鱼反被掀起来，架势 ${v(lv, [6, 8, 10])}（每 8 秒一次）。` + (lv >= 3 ? '被托着时拆中一招，就把它整个抛上天：伤 1.8，拉近 4 米（近了折成架势），托举立刻可以再来。' : ''), {
-      zone(c, e, lv) { if (e.to !== 'over' || !live(c) || !icd(c, 'cd', 8)) return; c.mem.till = c.s.t + v(lv, [1.2, 1.5, 1.8]); crack(c, 'fuyao', v(lv, [6, 8, 10])); c.fx('wind.field', 1); },
+    (lv) => `张力冲过头的那一刻，扶摇从底下托住你：${t(v(lv, [1.2, 1.5, 1.8]))} 秒内崩区不伤弦，鱼反被掀起来，架势 ${v(lv, [15, 20, 25])}（每 8 秒一次）。` + (lv >= 3 ? '被托着时拆中一招，就把它整个抛上天：伤 4.5，拉近 4 米（近了折成架势），托举立刻可以再来。' : ''), {
+      zone(c, e, lv) { if (e.to !== 'over' || !live(c) || !icd(c, 'cd', 8)) return; c.mem.till = c.s.t + v(lv, [1.2, 1.5, 1.8]); crack(c, 'fuyao', v(lv, [15, 20, 25])); c.fx('wind.field', 1); },
       // 事件与结算的先后不保证，崩区第一口伤也算在托举里
       modHurt(c, d) { if (d.src === 'over' && (c.s.t < get(c, 'till', -1) || c.s.t >= get(c, 'cd', -1))) d.amount = 0; },
-      counter(c, _e, lv) { if (lv < 3 || c.s.t >= get(c, 'till', -1)) return; c.mem.till = c.mem.cd = -1; hit(c, 'fuyao', 1.8); tug(c, 'fuyao', 4); c.fx('wind.burst', 1.3); },
+      counter(c, _e, lv) { if (lv < 3 || c.s.t >= get(c, 'till', -1)) return; c.mem.till = c.mem.cd = -1; hit(c, 'fuyao', 4.5); tug(c, 'fuyao', 4); c.fx('wind.burst', 1.3); },
     }),
   soul('yinhong', '虹吸', 'level', 'siphon', 'any',
     (lv) => `你的弦韧与它的精力成了一根管子的两头，每 2 秒往低处淌一次：它的比例高，就淌给你 ${t(v(lv, [0.3, 0.4, 0.5]))} 弦韧，并伤它 0.08；你的高，就淌掉你 0.4 弦韧，伤它 ${t(v(lv, [0.2, 0.25, 0.3]))}。弦韧不到三成时只进不出。` + (lv >= 3 ? '两头恰好齐平（相差不到百分之四）时虹现 6 秒：两头一起往你这边淌（每 18 秒一次）。' : ''), {

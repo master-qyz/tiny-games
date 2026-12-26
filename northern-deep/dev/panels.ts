@@ -1,6 +1,7 @@
 // 面板预览：dev/panels.html?p=school&lv=24&school=liushui
 // p       面板 id        tab=页签  arg=传给面板的参数（JSON 或字符串）  do=依次点哪些 data-f（分号隔开，~开头按文字找）
 // lv school seed coin poor=1 穷光蛋  dock=港口 id，0 为在海上  new=1 全新存档
+// exp=    远航推到哪一屏，见 panels.expedition.ts
 // gl=1    用鱼模块的真立绘（慢）  touch lefty font scale calm shapes 同 dev/ui
 import type { AudioApi } from '../src/audio/api';
 import type { RegionId, SchoolId, Tech, WeatherId } from '../src/core/types';
@@ -26,6 +27,7 @@ import { fontsReady } from '../src/ui/theme';
 import { setPanelWorld } from '../src/ui/panels/shared';
 import { createEnv } from '../src/world/env';
 import { buildField } from '../src/world/terrain';
+import { previewRun } from './panels.expedition';
 
 const P = new URLSearchParams(location.search), q = (k: string, d = '') => P.get(k) ?? d, n = (k: string, d: number) => (P.has(k) ? Number(P.get(k)) : d), on = (k: string) => P.get(k) === '1';
 const KEY = 'northern-deep.ui'; if (['lefty', 'font', 'scale', 'calm', 'shapes'].some((k) => P.has(k))) localStorage.setItem(KEY, JSON.stringify({ lefty: on('lefty'), font: n('font', 0), scale: n('scale', 1), calm: on('calm'), shapes: on('shapes') })); else localStorage.removeItem(KEY);
@@ -60,6 +62,7 @@ const progress = createProgress(midSave(), { quests: QUESTS }); progress.run({ c
 if (!on('new')) { // 接几件支线、揽一份委托，任务簿与委托板才有东西
   const open = progress.quests().filter((x) => x.state === 'open').slice(0, 4); for (const x of open) progress.run({ c: 'accept', id: x.def.id }); progress.s.board.slice(0, 2).forEach((b) => { progress.run({ c: 'accept', id: b.id }); (b as { prog: number }).prog = b === progress.s.board[0] ? Math.max(b.want.n, b.want.techN ?? 0) : 0; });
 }
+if (P.has('exp')) previewRun(progress, { phase: q('exp'), layer: n('layer', 0), seed: n('eseed', 11), school: q('school', 'liushui') as SchoolId, tier: n('tier', 1), ev: q('ev'), card: q('card') });
 const ui = createUi(document.getElementById('ui')!, progress, audio); ui.onAct((a) => { acts.push(a); }); if (on('touch')) dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
 const env = createEnv(progress.s.region, 5); env.setTime(progress.s.time); if (P.has('wx')) env.setWeather(q('wx') as WeatherId, 0);
 let field: ReturnType<typeof buildField> | undefined; const R = REGIONS[progress.s.region], hb = R.islands.find((i) => i.harbor);

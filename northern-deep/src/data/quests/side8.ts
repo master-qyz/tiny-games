@@ -8,7 +8,7 @@ export const SIDE8: QuestDef[] = [
     'zhuang|从前有位浑沌，没有眼睛耳朵。朋友好心替它凿，一天一窍。',
     'zhuang|凿到第七天，它死了。好心办的事。',
     'zhuang|它要是咬了你的钩，你拆到六成就行了。放它走。'] },
-    st('钓到浑沌，放它走', { g: 'free', sp: 'hundun', how: 'released', n: 1 }, 'b3', '|它在船边停了一会儿。没有脸，可你觉得它在看你。'),
+    st('钓到浑沌，放它走', { g: 'free', sp: 'hundun', how: 'released', n: 1 }, 'b4', '|它在船边停了一会儿。没有脸，可你觉得它在看你。'),
     talk('zhuang', '回来告诉他', 'home_n',
       'zhuang|放了？',
       'you|放了。留着一窍没开。',

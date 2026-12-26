@@ -54,6 +54,8 @@ export interface UiApi {
   /** 一句话教学（首次见到手法时由 teach 事件自动触发，也可手动） */
   teach(o: { tech?: Tech; title: string; text: string; sec?: number } | null): void;
   /** 鱼立绘来源（render/fish 的 portrait）；不设则用界面自带的剪影 */
+  /** 不占主线程的版本：有缓存立刻显示，没有就排队画好再淡入。设了就优先用它 */
+  portraitInto?: (img: HTMLImageElement, sp: Pick<Species, 'id' | 'look' | 'tier' | 'clan'>, w: number, h: number, opts?: { shadow?: boolean; gold?: boolean }) => void;
   portrait?: (sp: Pick<Species, 'id' | 'look' | 'tier' | 'clan'>, w: number, h: number, opts?: { shadow?: boolean; gold?: boolean }) => string;
   /** 存档面板的后端，由主循环提供；不设则存档页显示为不可用 */
   saves?: SaveHooks;

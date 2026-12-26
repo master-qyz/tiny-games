@@ -16,7 +16,7 @@ import { clamp, damp } from '../core/math';
 import { createUi, fontsReady } from '../ui/index';
 import type { UiApi } from '../ui/api';
 import { setPanelWorld } from '../ui/panels/shared';
-import { portrait } from '../render/fish/index';
+import { portrait, portraitInto } from '../render/fish/index';
 import type { FrameInfo } from '../render/engine';
 import { createSail, type SailSimPlus } from '../world/sail';
 import { createEcology } from '../world/ecology';
@@ -53,7 +53,7 @@ export class Game {
     this.boot.set(0.04, '备船'); await tick(); this.audio = createAudio(); this.progress = createProgress(undefined, { quests: QUESTS, bottles: BOTTLES }); this.ui = createUi(this.uiRoot, this.progress, this.audio);
     const q = this.ui.settings.quality, lv = o.quality ?? (q === 'auto' ? guess(this.ui.isTouch) : q); this.boot.set(0.1, '起风'); await tick(); const st = (this.st = new Stage(this.canvas, lv)); this.perf = new Perf(st.engine); this.cam = new Director(st); this.input = new Input(() => this.ui, this.canvas); this.story = new Story(this); this.sailing = new Sailing(this); this.angling = new Angling(this); this.harbor = new Harbor(this); this.cine = new Cine(this); this.photo = new Photo(this);
     setPanelWorld(() => ({ field: this.st.land.field, env: this.st.env.s, forecast: this.st.env.forecast(24), boat: { x: this.sail.s.x, z: this.sail.s.z, yaw: this.sail.s.yaw }, canSail: !this.angling.fighting && this.mode !== 'cine' && this.mode !== 'title' }));
-    this.ui.portrait = portrait; this.ui.onAct((a) => this.act(a)); this.ui.saves = { list: listSlots, save: (n) => { this.stash(); const e = store(n).write(this.progress.s as Save); if (e) this.ui.toast(e, 'bad'); else { this.slot = n; setSlot(n); } return !e; }, load: (n) => { void this.loadSlot(n); }, del: (n) => store(n).clear(), exportText: () => store(this.slot).exportText(this.progress.s as Save), importText: (t) => { try { const s = store(this.slot).importText(t); void this.adopt(s); return null; } catch (e) { return e instanceof Error ? e.message : '读不出来'; } } };
+    this.ui.portrait = portrait; this.ui.portraitInto = portraitInto; this.ui.onAct((a) => this.act(a)); this.ui.saves = { list: listSlots, save: (n) => { this.stash(); const e = store(n).write(this.progress.s as Save); if (e) this.ui.toast(e, 'bad'); else { this.slot = n; setSlot(n); } return !e; }, load: (n) => { void this.loadSlot(n); }, del: (n) => store(n).clear(), exportText: () => store(this.slot).exportText(this.progress.s as Save), importText: (t) => { try { const s = store(this.slot).importText(t); void this.adopt(s); return null; } catch (e) { return e instanceof Error ? e.message : '读不出来'; } } };
     let firstSet = true; this.ui.onSettings((s) => { this.cam.shake = s.shake && !s.calm; this.cam.calm = s.calm; st.fx.setReduced(s.calm); this.perf.auto = s.quality === 'auto'; if (!firstSet) this.perf.set(s.quality === 'auto' ? guess(this.ui.isTouch) : s.quality); firstSet = false; });
     const size = () => { st.engine.resize(this.canvas.clientWidth || innerWidth, this.canvas.clientHeight || innerHeight); }; size(); addEventListener('resize', size); new ResizeObserver(size).observe(this.canvas); this.guards();
     st.engine.addPre(-1000, (f) => this.frame(f)); this.slot = currentSlot() ?? 1; const cur = store(this.slot).load(); if (cur) this.progress.load(cur.save); await this.enterWorld(this.progress.s.region, (k) => this.boot.set(0.15 + 0.75 * k, k < 0.5 ? '堆岛' : '灌水')); void fontsReady();
@@ -132,7 +132,7 @@ export class Game {
   seaMusic(): MusicScene { return 'sail'; }
   taught(_t: Tech) { /* 熟悉度由结算写入 */ }
   /** 天物视图自己听事件，这里只管剧情字幕 */
-  onGiant(e: Extract<FightEvent, { k: 'giant' }>, _s: FightSimApi) { if (e.id === 'kun') { if (e.what === 'release') this.story.sub('ending_release'); if (e.what === 'leap') this.story.sub('ending_leap'); if (e.what === 'sky') this.story.sub('ending_sky'); } }
+  onGiant(e: Extract<FightEvent, { k: 'giant' }>, _s: FightSimApi) { if (e.id === 'kun') { if (e.what === 'release') { this.story.sub('ending_release'); this.audio.scene('silence', 4); } /* 松手后二十来秒只留水声 */ if (e.what === 'leap') { this.story.sub('ending_leap'); this.audio.scene('peng', 6); } if (e.what === 'sky') this.story.sub('ending_sky'); } }
   /** 等面板都关上 */
   closed() { return new Promise<void>((r) => { this.closers.push(r); }); }
 

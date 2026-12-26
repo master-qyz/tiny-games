@@ -44,7 +44,7 @@ function gate(d: D, a: number): Gate { const yaw = yinglongTrack(d, a, A); retur
 function thunder(g: Giant, dt: number) { const d = g.d, m = g.move; d.charge = Math.max(0, d.charge! - dt * 1.8); if (m && m.tech === 'still' && m.phase === 'act' && m.beats) { for (let i = 0; i < m.beats.length; i++) if (m.t >= m.beats[i]!.at && i >= d.bolt!) { d.bolt = i + 1; d.charge = 1; g.emit('bolt', i); } } else d.bolt = 0; if (m && m.tech === 'still' && m.phase === 'tell') d.charge = Math.max(d.charge!, 0.5 * (m.t / m.tell)); }
 
 export const yinglong = () => giantFight({
-  id: 'yinglong', stam: 1.42, slack: 5.2, hurt: 0.66,
+  id: 'yinglong', stam: 1.42, slack: 6.2, hurt: 0.66,
   init(g) { // 船在圈上，面朝切线
     const f = g.s.fish, b = g.boat, d = g.d, dir = headingTo(b.x, b.z, f.x, f.z), s = g.rng.chance(0.5) ? 1 : -1; d.rs = s; d.ra = wrapPi(dir - (s > 0 ? -Math.PI / 2 : Math.PI / 2)); d.rx = b.x - Math.sin(d.ra) * Y.ring; d.rz = b.z - Math.cos(d.ra) * Y.ring; Object.assign(d, { adv: 3.7, mix: 0, k1: 0, k2: 0, k3: 0, charge: 0, bolt: 0, leap: 0, gate: 0, eye: 0 }); d.byaw = dir; d.bx = b.x; d.bz = b.z;
   },
@@ -75,14 +75,14 @@ export const yinglong = () => giantFight({
       share: 0.37, force: 0.95, hurt: 0.85, gap: [1.2, 1.9], parts: [{ id: 'noose', r: 16 }, { id: 'beard', hp: 0.9, r: 9 }],
       enter(g) { const d = g.d; settle(g, 0, 26); d.k1 = d.k2 = 1; d.k3 = 0; d.mix = Math.max(1, d.mix!); d.to = 2; g.busy = 8.5; g.emit('move'); g.after(3.5, () => { g.emit('eye'); g.emit('calm'); }); g.after(5.2, () => g.emit('roar')); g.say('最后一个扣了，轻轻的', 8); },
       step(g, dt) {
-        const d = g.d; d.mix = clamp(d.mix! + dt / 6.5, 1, 2); d.eye = clamp(d.eye! + dt / 6); thunder(g, dt); const u = g.pi ? 0.13 : 0.2; yinglongSpine(d, u, P); const [fx, fz] = fwd(headingTo(g.boat.x, g.boat.z, P.x, P.z)), D = 30; g.hook(g.boat.x + fx * D, 3 + 1.5 * Math.sin(g.t * 0.7), g.boat.z + fz * D, dt, 1.2);
+        const d = g.d; if (!d.leap) d.mix = clamp(d.mix! + dt / 6.5, 1, 2); d.eye = clamp(d.eye! + dt / 6); thunder(g, dt); const u = g.pi ? 0.13 : 0.2; yinglongSpine(d, u, P); const [fx, fz] = fwd(headingTo(g.boat.x, g.boat.z, P.x, P.z)), D = 30; g.hook(g.boat.x + fx * D, 3 + 1.5 * Math.sin(g.t * 0.7), g.boat.z + fz * D, dt, 1.2);
         bodyAt(d, 0, 14, Q); g.station(Q.x, Q.z, dt, 5, d.byaw!); d.k3 = d.k3! + ((g.pi ? 0.5 + 0.5 * (1 - g.left) : 0.5 * (1 - g.left)) - d.k3!) * (1 - Math.exp(-0.6 * dt)); g.vul = 1; if (g.deal(dt, eye) && g.move?.tech === 'tune' && g.move.target! > 0.5) g.move.target = 0.3 + 0.16 * g.rng.next(); // 它只唱低音：轻轻的
       },
       judged(g, e) { if (e.tech === 'tune') g.emit(e.grade === 'miss' ? 'tighten' : 'loosen', g.d.k3); },
       broke(g, i) { if (!i) { g.busy = 5; g.emit('beard'); g.say('胡子缠着胡子。慢慢来', 5); } },
     },
   ],
-  release(g, dt, k) { const d = g.d; d.k3 = Math.max(d.k3!, k); if (d.release! > 1) { if (!d.leap) { g.emit('leap'); g.rock(3); } d.mix = Math.min(3, d.mix! + dt / 0.7); d.leap = clamp((d.leap ?? 0) + dt / 3.2); } const [fx, fz] = fwd(d.byaw!); g.hook(g.boat.x + fx * 30, 4, g.boat.z + fz * 30, dt, 1); bodyAt(d, 0, 14, Q); g.station(Q.x, Q.z, dt, 4, d.byaw); },
+  release(g, dt, k) { const d = g.d; d.k3 = Math.max(d.k3!, k); if (d.release! > 1) { if (!d.leap) { g.emit('leap'); g.rock(3); } d.mix = Math.min(3, d.mix! + dt / 0.7); d.leap = clamp((d.leap ?? 0) + dt / 4.6); } const [fx, fz] = fwd(d.byaw!); g.hook(g.boat.x + fx * 30, 4, g.boat.z + fz * 30, dt, 1); bodyAt(d, 0, 14, Q); g.station(Q.x, Q.z, dt, 4, d.byaw); },
 });
 const bodyAt = (d: D, x: number, z: number, o: P3) => { const c = Math.cos(d.byaw!), s = Math.sin(d.byaw!); o.x = d.bx! + x * c + z * s; o.z = d.bz! - x * s + z * c; o.y = 0; };
 /** 结的中心摆到船前面：船在局部 (x,z) */

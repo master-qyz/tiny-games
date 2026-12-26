@@ -34,37 +34,37 @@ export const SOULS_BEIMING: Record<SpeciesId, Passive> = Object.fromEntries([
       tick(c, dt) { if (get(c, 'on') <= 0) return; c.mem.on = get(c, 'on') - dt; if (c.mem.on <= 0 && live(c)) c.hurt(8, 'debt', ['soul']); },
     }),
   soul('wangtian', '看星星', 'shallow', 'stargaze', 'any',
-    (lv) => `把鱼抬到水下 5 米以内，它就忍不住抬头看星星：每看 4 秒走一次神，掉架势 ${t(v(lv, [2.4, 3.1, 3.8]))}，你趁机得 3 点劲。` + (lv >= 3 ? '贴着水面时它看得入迷，起手的那一招会忘了出（每 14 秒一次）。所以把竿抬高些。' : ''), {
+    (lv) => `把鱼抬到水下 9 米以内，它就忍不住抬头看星星：每看 3 秒走一次神，掉架势 ${t(v(lv, [2.4, 3.1, 3.8]))}，你趁机得 3 点劲。` + (lv >= 3 ? '贴着水面时它看得入迷，起手的那一招会忘了出（每 14 秒一次）。所以把竿抬高些。' : ''), {
       tick(c, dt, lv) {
-        if (c.s.phase !== 'fight' || c.s.fish.y < -5) return;
-        if (every(c, 'g', dt, 4)) { crack(c, 'wangtian', v(lv, [2.4, 3.1, 3.8])); c.jin(3); c.fx('spirit.mark', 0.5); }
+        if (c.s.phase !== 'fight' || c.s.fish.y < -9) return;
+        if (every(c, 'g', dt, 3)) { crack(c, 'wangtian', v(lv, [2.4, 3.1, 3.8])); c.jin(3); c.fx('spirit.mark', 0.5); }
         if (lv >= 3 && c.s.fish.y > -2.5 && telling(c) && cancel(c, 'cut', 14)) c.fx('spirit.rain', 0.8);
       },
     }),
   soul('zhefu', '斗水', 'give', 'sip', 'liushui',
-    (lv) => `弦韧不到六成时，每放线 1.5 秒就讨到一斗水：回 ${t(v(lv, [0.9, 1.2, 1.5]))} 弦韧。` + (lv >= 3 ? '弦韧够用时讨来的水不喝，存进车辙（至多 6 斗），等鱼破势一次泼出去，每斗伤 0.4、拉近 1 米（近了折成架势）。' : ''), {
+    (lv) => `弦韧不到六成时，每放线 1.5 秒就讨到一斗水：回 ${t(v(lv, [0.9, 1.2, 1.5]))} 弦韧。` + (lv >= 3 ? '弦韧够用时讨来的水不喝，存进车辙（至多 6 斗），等鱼破势一次泼出去，每斗伤 0.87、拉近 1 米（近了折成架势）。' : ''), {
       tick(c, dt, lv) {
         if (!live(c) || !c.input.give || !every(c, 's', dt, 1.5)) return;
         if (hpf(c) < 0.6) { c.heal(v(lv, [0.9, 1.2, 1.5])); c.fx('water.ring', 0.4); } else if (lv >= 3) c.mem.dou = Math.min(6, get(c, 'dou') + 1);
       },
-      break(c, lv) { const n = get(c, 'dou'); if (lv < 3 || !n) return; c.mem.dou = 0; hit(c, 'zhefu', 0.4 * n); tug(c, 'zhefu', n); c.fx('water.burst', 0.5 + n * 0.15); },
+      break(c, lv) { const n = get(c, 'dou'); if (lv < 3 || !n) return; c.mem.dou = 0; hit(c, 'zhefu', 0.87 * n); tug(c, 'zhefu', n); c.fx('water.burst', 0.5 + n * 0.15); },
     }),
   soul('xuanzhu', '玄珠', 'no-skill', 'find', 'tiangong',
-    (lv) => `越找越没有，不找它就在：连着 ${v(lv, [10, 9, 8])} 秒不用任何技能，会捡到一颗玄珠，得 ${v(lv, [5, 6, 8])} 点劲，所有技能冷却少 ${t(v(lv, [1.5, 2, 2.5]))} 秒。` + (lv >= 3 ? '每捡到第二颗，还你一次机关；没带机关就折成 14 点劲。' : ''), {
+    (lv) => `越找越没有，不找它就在：连着 ${v(lv, [8, 7, 6])} 秒不用任何技能，会捡到一颗玄珠，得 ${v(lv, [5, 6, 8])} 点劲，所有技能冷却少 ${t(v(lv, [1.5, 2, 2.5]))} 秒。` + (lv >= 3 ? '每捡到第二颗，还你一次机关；没带机关就折成 14 点劲。' : ''), {
       skill(c) { c.mem.i = 0; },
       tick(c, dt, lv) {
-        if (!live(c) || !every(c, 'i', dt, v(lv, [10, 9, 8]))) return;
+        if (!live(c) || !every(c, 'i', dt, v(lv, [8, 7, 6]))) return;
         c.jin(v(lv, [5, 6, 8])); c.cooldown('all', v(lv, [1.5, 2, 2.5])); c.fx('ink.ring', 0.7);
         c.mem.n = get(c, 'n') + 1; if (lv >= 3 && c.mem.n >= 2) { c.mem.n = 0; if (!c.charge('gadget', 1)) c.jin(14); }
       },
     }),
   soul('dingzu', '问鼎', 'counter', 'tripod', 'bengshan',
-    (lv) => `接连拆中三招，且每招手法都和上一招不同，便立起一鼎：伤 ${t(v(lv, [1.5, 2, 2.5]))}，此后 ${v(lv, [10, 12, 14])} 秒满区与崩区伤弦减半。` + (lv >= 3 ? '失手只折一足，不必从头再来；鼎还立着时又立一鼎，便是问鼎：架势 20。' : '中途失手则要重凑。'), {
+    (lv) => `接连拆中三招，且每招手法都和上一招不同，便立起一鼎：伤 ${t(v(lv, [1.5, 2, 2.5]))}，此后 ${v(lv, [10, 12, 14])} 秒满区与崩区伤弦减半。` + (lv >= 3 ? '失手只折一足，不必从头再来；鼎还立着时又立一鼎，便是问鼎：架势 60。' : '中途失手则要重凑。'), {
       counter(c, e, lv) {
         const now = [...e.tech].reduce((a, x) => a * 31 + x.charCodeAt(0), 7); // 手法名折成数字，mem 只存数
         if (now === get(c, 'a')) return; c.mem.a = now; c.mem.n = get(c, 'n') + 1; if (c.mem.n < 3) return;
         const up = c.s.t < get(c, 'till', -1); c.mem.n = 0; c.mem.till = c.s.t + v(lv, [10, 12, 14]);
-        hit(c, 'dingzu', v(lv, [1.5, 2, 2.5])); if (lv >= 3 && up) crack(c, 'dingzu', 20); c.fx('iron.shield', up ? 1.4 : 0.8);
+        hit(c, 'dingzu', v(lv, [1.5, 2, 2.5])); if (lv >= 3 && up) crack(c, 'dingzu', 60); c.fx('iron.shield', up ? 1.4 : 0.8);
       },
       fail(c, _e, lv) { if (lv >= 3) c.mem.n = Math.max(0, get(c, 'n') - 1); else c.mem.n = c.mem.a = 0; },
       modHurt(c, d) { if ((d.src === 'red' || d.src === 'over') && c.s.t < get(c, 'till', -1)) d.amount *= 0.5; },
@@ -96,19 +96,19 @@ export const SOULS_BEIMING: Record<SpeciesId, Passive> = Object.fromEntries([
       tick(c, dt, lv) { if (lv < 3 || !live(c) || c.s.companions.length || hpf(c) < 0.4 || !every(c, 'h', dt, 8)) return; c.hurt(2, 'cost', ['soul']); gape(c, lv, true); },
     }),
   soul('fengjiao', '缝合', 'status', 'stitch', 'shuangtian',
-    (lv) => `给鱼叠上一种状态时，顺手走一针，把它身上的另一种状态也缝牢：多 1 层，时间从头算起（间隔 ${t(v(lv, [2.4, 2, 1.6]))} 秒）。` + (lv >= 3 ? '缝满六针便抽线收口：它身上每一层状态各勒出伤 0.12（至多 1.8），状态一层不少。' : ''), {
+    (lv) => `给鱼叠上一种状态时，顺手走一针，把它身上的另一种状态也缝牢：多 1 层，时间从头算起（间隔 ${t(v(lv, [1.8, 1.5, 1.2]))} 秒）。` + (lv >= 3 ? '缝满六针便抽线收口：它身上每一层状态各勒出伤 0.42（至多 1.8），状态一层不少。' : ''), {
       status(c, e, lv) {
         if (!live(c) || e.stacks <= 0 || get(c, 'mute') || c.s.t < get(c, 'cd', -1)) return;
         const o = DEBUFFS.filter((x) => x !== e.id && c.stacks(x) > 0); if (!o.length) return;
-        c.mem.cd = c.s.t + v(lv, [2.4, 2, 1.6]); c.mem.mute = 1; c.status(c.rng.pick(o), 1); c.mem.mute = 0; c.fx('blood.chain', 0.4);
-        c.mem.n = get(c, 'n') + 1; if (lv >= 3 && c.mem.n >= 6) { c.mem.n = 0; hit(c, 'fengjiao', Math.min(1.8, 0.12 * DEBUFFS.reduce((a, x) => a + c.stacks(x), 0))); c.fx('blood.shatter', 1); }
+        c.mem.cd = c.s.t + v(lv, [1.8, 1.5, 1.2]); c.mem.mute = 1; c.status(c.rng.pick(o), 1); c.mem.mute = 0; c.fx('blood.chain', 0.4);
+        c.mem.n = get(c, 'n') + 1; if (lv >= 3 && c.mem.n >= 6) { c.mem.n = 0; hit(c, 'fengjiao', Math.min(1.8, 0.42 * DEBUFFS.reduce((a, x) => a + c.stacks(x), 0))); c.fx('blood.shatter', 1); }
       },
     }),
   soul('wangliang', '影外影', 'skill', 'replay', 'jinglei',
-    (lv) => `影子跟着你学：每放 ${v(lv, [5, 4, 4])} 个主动技，1.2 秒后它把最后那个免费再放一遍，代价是 3 点弦韧。绝技它学不会。` + (lv >= 3 ? '影子出手时鱼若正在出招，影子的影子会替你把那一招化解掉（每 12 秒一次）。' : ''), {
+    (lv) => `影子跟着你学：每放 ${v(lv, [4, 3, 3])} 个主动技，1.2 秒后它把最后那个免费再放一遍，代价是 3 点弦韧。绝技它学不会。` + (lv >= 3 ? '影子出手时鱼若正在出招，影子的影子会替你把那一招化解掉（每 12 秒一次）。' : ''), {
       skill(c, e, lv) {
         if (get(c, 'mute') || e.tags.includes('ult') || !costOf(c, e.id) || costOf(c, e.id)!.def.perFight) return;
-        c.mem.n = get(c, 'n') + 1; if (c.mem.n < v(lv, [5, 4, 4])) return; c.mem.n = 0;
+        c.mem.n = get(c, 'n') + 1; if (c.mem.n < v(lv, [4, 3, 3])) return; c.mem.n = 0;
         c.after(1.2, (k) => {
           if (!live(k)) return; k.hurt(3, 'cost', ['soul']); k.mem.mute = 1; k.cast(e.id, true); k.mem.mute = 0; k.fx('ink.trail', 0.9);
           if (lv >= 3 && k.s.move && k.s.move.phase !== 'end' && icd(k, 'cut', 12)) k.interrupt('counter', 'good');
@@ -116,21 +116,21 @@ export const SOULS_BEIMING: Record<SpeciesId, Passive> = Object.fromEntries([
       },
     }),
   soul('hundun', '七窍', 'strike', 'drill', 'jinglei',
-    (lv) => `每一记沉得住气的顿竿（离上一记不少于 0.8 秒）替它凿开一窍。凿满七窍：架势 ${v(lv, [13, 17, 21])}、伤 0.6，随后歇 14 秒。` + (lv >= 3 ? '若凿到第六窍肯停手 5 秒，它会睁开眼看你：不伤它，回你 8 弦韧、18 点劲，下一次失手不疼。' : ''), {
+    (lv) => `每一记沉得住气的顿竿（离上一记不少于 0.8 秒）替它凿开一窍。凿满七窍：架势 ${v(lv, [47, 61, 76])}、伤 2.2，随后歇 14 秒。` + (lv >= 3 ? '若凿到第六窍肯停手 5 秒，它会睁开眼看你：不伤它，回你 8 弦韧、18 点劲，下一次失手不疼。' : ''), {
       strike(c, _e, lv) {
         const gap = c.s.t - get(c, 'at', -9); c.mem.at = c.s.t; if (!live(c) || gap < 0.8 || c.s.t < get(c, 'sleep', -1)) return;
         c.mem.n = get(c, 'n') + 1; if (c.mem.n < 7) return;
-        c.mem.n = 0; c.mem.sleep = c.s.t + 14; crack(c, 'hundun', v(lv, [13, 17, 21])); hit(c, 'hundun', 0.6); c.fx('thunder.shatter', 1);
+        c.mem.n = 0; c.mem.sleep = c.s.t + 14; crack(c, 'hundun', v(lv, [47, 61, 76])); hit(c, 'hundun', 2.2); c.fx('thunder.shatter', 1);
       },
       tick(c, _dt, lv) { if (lv < 3 || !live(c) || get(c, 'n') !== 6 || c.s.t - get(c, 'at') < 5) return; c.mem.n = 0; c.mem.sleep = c.s.t + 14; c.mem.eye = 1; c.heal(8); c.jin(18); c.fx('spirit.ring', 1.2); },
       modHurt(c, d) { if (d.src === 'miss' && get(c, 'eye')) { d.amount = 0; c.mem.eye = 0; } },
     }),
   soul('shuhu', '南北', 'lean', 'alternate', 'chengfeng',
-    (lv) => `竿从一侧甩到另一侧（隔不超过 3 秒）算一步，走满 ${v(lv, [5, 5, 4])} 步，船从南边倏地到了北边：拉近 ${t(v(lv, [2, 2.5, 3]))} 米（近了折成架势），伤 ${t(v(lv, [0.35, 0.45, 0.55]))}（每 9 秒一次）。` + (lv >= 3 ? '到的时候它若正横着切，船恰好堵在前头，这一招就算你拆了。' : ''), {
+    (lv) => `竿从一侧甩到另一侧（隔不超过 5 秒）算一步，走满 ${v(lv, [4, 4, 3])} 步，船从南边倏地到了北边：拉近 ${t(v(lv, [2, 2.5, 3]))} 米（近了折成架势），伤 ${t(v(lv, [0.35, 0.45, 0.55]))}（每 9 秒一次）。` + (lv >= 3 ? '到的时候它若正横着切，船恰好堵在前头，这一招就算你拆了。' : ''), {
       tick(c, _dt, lv) {
         const x = c.input.lean[0]; if (!live(c) || Math.abs(x) < 0.6) return; const d = x > 0 ? 1 : -1; if (d === get(c, 'd')) return;
-        c.mem.n = c.s.t - get(c, 'at', -99) <= 3 ? get(c, 'n') + 1 : 1; c.mem.d = d; c.mem.at = c.s.t;
-        if (c.mem.n < v(lv, [5, 5, 4]) || !icd(c, 'cd', 9)) return;
+        c.mem.n = c.s.t - get(c, 'at', -99) <= 5 ? get(c, 'n') + 1 : 1; c.mem.d = d; c.mem.at = c.s.t;
+        if (c.mem.n < v(lv, [4, 4, 3]) || !icd(c, 'cd', 9)) return;
         c.mem.n = 0; c.boat({ thrust: 6 }); tug(c, 'shuhu', v(lv, [2, 2.5, 3])); hit(c, 'shuhu', v(lv, [0.35, 0.45, 0.55])); c.fx('wind.beam', 0.9);
         const m = c.s.move; if (lv >= 3 && m && m.phase !== 'end' && (m.def.tags ?? []).includes('lateral')) c.interrupt('counter', 'good');
       },
@@ -145,7 +145,7 @@ export const SOULS_BEIMING: Record<SpeciesId, Passive> = Object.fromEntries([
       },
     }),
   soul('qianwo', '表决', 'note', 'vote', 'zhiyin',
-    (lv) => `一千个我各有主张。每拆中 ${v(lv, [4, 3, 3])} 招开一次票，看这阵子你弦上哪个音最多：收则拉近 ${t(v(lv, [5, 6.5, 8]))} 米（近了折成架势），放则回 ${t(v(lv, [3, 4, 5]))} 弦韧，倾则架势 ${v(lv, [9, 12, 15])}，顿则伤 ${t(v(lv, [1.6, 2.2, 2.8]))}，静则得 ${v(lv, [15, 20, 25])} 点劲。` + (lv >= 3 ? '要是有几家平票，谁也不肯让，那就几家一起办。' : '平票时听先开口的。'), {
+    (lv) => `一千个我各有主张。每拆中 ${v(lv, [4, 3, 3])} 招开一次票，看这阵子你弦上哪个音最多：收则拉近 ${t(v(lv, [5, 6.5, 8]))} 米（近了折成架势），放则回 ${t(v(lv, [3, 4, 5]))} 弦韧，倾则架势 ${v(lv, [32, 43, 54])}，顿则伤 ${t(v(lv, [1.6, 2.2, 2.8]))}，静则得 ${v(lv, [15, 20, 25])} 点劲。` + (lv >= 3 ? '要是有几家平票，谁也不肯让，那就几家一起办。' : '平票时听先开口的。'), {
       note(c, n) { c.mem[VOTE + n] = get(c, VOTE + n) + 1; },
       counter(c, _e, lv) {
         c.mem.n = get(c, 'n') + 1; if (c.mem.n < v(lv, [4, 3, 3])) return; c.mem.n = 0;
@@ -154,11 +154,11 @@ export const SOULS_BEIMING: Record<SpeciesId, Passive> = Object.fromEntries([
       },
     }),
   soul('ruoyu', '旧钩', 'tow', 'sethook', 'chengfeng',
-    (lv) => `它拖着你跑得越远，那只旧钩咬得越深：船与线每多走 ${v(lv, [40, 35, 30])} 米，钩入一寸，伤 ${t(v(lv, [0.9, 1.2, 1.5]))}、流血 1 层，脱钩退 8。` + (lv >= 3 ? '咬满五寸，就轮到你拖它了：架势 18，拽回 6 米（近了折成架势），从头再咬。' : ''), {
+    (lv) => `它拖着你跑得越远，那只旧钩咬得越深：船与线每多走 ${v(lv, [26, 22, 18])} 米，钩入一寸，伤 ${t(v(lv, [0.9, 1.2, 1.5]))}、流血 1 层，脱钩退 8。` + (lv >= 3 ? '咬满五寸，就轮到你拖它了：架势 18，拽回 6 米（近了折成架势），从头再咬。' : ''), {
       tick(c, dt, lv) {
         const d = c.s.line.dist, up = Math.max(0, d - get(c, 'last', d)); c.mem.last = d; if (!live(c)) return;
         c.mem.m = get(c, 'm') + up + (c.s.boat.towed || c.s.boat.speed > 2.5 ? c.s.boat.speed * dt : 0);
-        const g = v(lv, [40, 35, 30]); if (c.mem.m < g) return; c.mem.m -= g; hit(c, 'ruoyu', v(lv, [0.9, 1.2, 1.5])); c.status('bleed', 1); c.unhook(-8); c.fx('iron.mark', 0.6);
+        const g = v(lv, [26, 22, 18]); if (c.mem.m < g) return; c.mem.m -= g; hit(c, 'ruoyu', v(lv, [0.9, 1.2, 1.5])); c.status('bleed', 1); c.unhook(-8); c.fx('iron.mark', 0.6);
         c.mem.n = get(c, 'n') + 1; if (lv >= 3 && c.mem.n >= 5) { c.mem.n = 0; crack(c, 'ruoyu', 18); tug(c, 'ruoyu', 6); c.fx('iron.chain', 1.3); }
       },
     }),
@@ -171,9 +171,9 @@ export const SOULS_BEIMING: Record<SpeciesId, Passive> = Object.fromEntries([
       },
     }, { tags: ['great'] }),
   soul('kun', '鲲背', 'stage', 'turnover', 'any',
-    (lv) => `鱼每进入新的斗志，你脚下的鲲就翻一次身：弦韧回 20，全部冷却清零，鱼被掀出水面，架势 ${v(lv, [18, 24, 30])}，拉近 8 米（近了折成架势）。` + (lv >= 3 ? '翻身后 12 秒，弦就搭在鲲背上：无论你怎么收放，张力都只在正区里走。' : ''), {
+    (lv) => `鱼每进入新的斗志，你脚下的鲲就翻一次身：弦韧回 20，全部冷却清零，鱼被掀出水面，架势 ${v(lv, [25, 34, 42])}，拉近 8 米（近了折成架势）。` + (lv >= 3 ? '翻身后 12 秒，弦就搭在鲲背上：无论你怎么收放，张力都只在正区里走。' : ''), {
       stage(c, e, lv) {
-        if (e.stage < 2) return; c.heal(20); c.cooldown('all', 99); crack(c, 'kun', v(lv, [18, 24, 30])); tug(c, 'kun', 8); c.mem.till = c.s.t + 12; c.time(0.35, 1); c.fx('water.field', 2.5); c.fx('spirit.ring', 2);
+        if (e.stage < 2) return; c.heal(20); c.cooldown('all', 99); crack(c, 'kun', v(lv, [25, 34, 42])); tug(c, 'kun', 8); c.mem.till = c.s.t + 12; c.time(0.35, 1); c.fx('water.field', 2.5); c.fx('spirit.ring', 2);
       },
       modTension: (c, x, lv) => (lv >= 3 && c.s.t < get(c, 'till', -1) && c.s.phase === 'fight' ? Math.min(0.78, Math.max(0.42, x)) : x),
     }, { tags: ['great'] }),

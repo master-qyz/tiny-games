@@ -205,8 +205,8 @@ describe.each(SEAS)('鱼魄上场 $id', ({ list, souls }) => {
       const own = list.find((s) => s.id === k)!, foe = list.filter((s) => s.tier >= 3 && s.tier <= 7), val = [0, 0, 0];
       for (const lv of [1, 2, 3]) { let pr = 0; const N = 5; for (let i = 0; i < N; i++) { const f = new Fake(p, lv, i ? foe[(i * 5) % foe.length]! : own, 11 + i * 37, ENV); val[lv - 1]! += f.run(120, [0.8, 0.6, 0.85, 0.9, 0.85][i]!) / N; pr += f.procs; } expect(pr, `${k} 从没触发`).toBeGreaterThan(0); }
       table.push(`${k.padEnd(12)} ${p.name.padEnd(5)} ${val.map((x) => x.toFixed(3).padStart(7)).join('')}`);
-      // 粗估只用来挡离谱的值：普通魄三阶封顶约在目标 0.1 的四倍内，海主与天物放宽。防守类的好处多半不在这张表里
-      const cap = BUDGET.soul * (p.tags?.includes('great') ? 7 : 4); if (val[2]! > cap) bad.push(`${k} 三阶过强 ${val[2]!.toFixed(3)}`); if (val[2]! < 0.015) bad.push(`${k} 三阶过弱 ${val[2]!.toFixed(3)}`); if (val[2]! < val[0]! * 0.9) bad.push(`${k} 三阶不如一阶`);
+      // 粗估只用来挡离谱的值：普通魄三阶封顶约在预算 0.1 的五倍内（构筑成形后总输出是标准伤的两三倍，魄按占比校准，见 docs/BALANCE.md），海主与天物放宽。防守类的好处多半不在这张表里
+      const cap = BUDGET.soul * (p.tags?.includes('great') ? 7 : 5); if (val[2]! > cap) bad.push(`${k} 三阶过强 ${val[2]!.toFixed(3)}`); if (val[2]! < 0.015) bad.push(`${k} 三阶过弱 ${val[2]!.toFixed(3)}`); if (val[2]! < val[0]! * 0.9) bad.push(`${k} 三阶不如一阶`);
     }
     if (process.env.SOUL_TABLE) console.log(table.splice(0).join('\n')); expect(bad).toEqual([]);
   }, 60000);

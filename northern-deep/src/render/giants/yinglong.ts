@@ -50,7 +50,7 @@ export function yinglongView(d: ViewDeps): GiantView {
     if (k === 1) cam.play({ dur: 5.4, cut: true, fov: 58, f: (p, l, q) => { const g = s.giant!.d.gate!; track(s, g + 0.1 + 0.25 * q, -120 + 30 * q, 30 - 10 * q, p); track(s, g + 2.1, 10, 24, l); } });
     if (k === 2) cam.play({ dur: 6.8, cut: true, fov: 62, f: (p, l, q) => { W(s, 96 - 80 * q, 0, 222 - 6 * q, p); p.y = 9 + 5 * q; W(s, 0, 30 + 22 * q, 0, l); } });
     if (k === 3) cam.play({ dur: 7.4, cut: true, fov: 58, f: (p, l, q) => { const e = q * q * (3 - 2 * q); W(s, mix(130, 34, e), 0, mix(150, 122, e), p); p.y = mix(118, 24, e); W(s, 0, mix(14, 44, e), mix(0, -40, e), l); } });
-    if (k === 4) cam.play({ dur: 99, cut: true, fov: 72, shake: 0.6, f: (p, l, _q, t) => { W(s, 16, 0, 78 + 2 * t, p); p.y = 8; W(s, 40, 78 + 5 * t, -60, l); } });
+    if (k === 4) cam.play({ dur: 99, cut: true, fov: 72, shake: 0.6, f: (p, l, _q, t) => { W(s, 20, 0, 84 + 2 * t, p); p.y = 7; W(s, 6, 66 + 3 * t, -60, l); } });
   };
   const spine = (D: Record<string, number>) => {
     for (let i = 0; i < N; i++) { yinglongSpine(D, i / (N - 1), P); pts[i]!.set(P.x, P.y, P.z); } A.set(0, 1, 0);
@@ -59,7 +59,7 @@ export function yinglongView(d: ViewDeps): GiantView {
   return {
     cam: cam.hint,
     update(f: FrameInfo, s: FightState) {
-      const G = s.giant; if (!G) return; const D = G.d, dt = Math.min(f.dt, 0.05), ph = G.phase, b = s.boat, st = D.release! > 1 ? 4 : ph; if (st !== last) { if (last || G.t < 6) shots(s, st); last = st; } spine(D);
+      const G = s.giant; if (!G) return; const D = G.d, dt = Math.min(f.dt, 0.05), ph = G.phase, b = s.boat, st = D.release! > 1 ? 4 : ph; if (st !== last) { if (last || G.t < 6 || D.release! > 1) shots(s, st); last = st; } spine(D);
       // 雷：每响一声，光从头跑到尾
       if ((D.bolt ?? 0) > bolts) { yinglongSpine(D, ph === 1 ? 0.3 + 0.13 * D.bolt! : 0.2 + 0.17 * D.bolt!, P); sky.bolt(P.x, P.z); cam.shake = Math.max(cam.shake, 0.8); } bolts = D.bolt ?? 0; const ch = fo.to('ch', clamp(D.charge ?? 0), 14, dt); charge.value = 0.018 + 1.1 * ch + (U.uFlash.value > 0.2 ? 0.1 : 0); run += dt * (0.12 + 1.3 * ch); front.value = run; const flash = engine.points[1]; yinglongSpine(D, ph === 1 ? 0.42 : 0.3, P); flash.position.set(P.x, Math.max(9, P.y - 8), P.z); flash.color.setRGB(0.5, 0.72, 1); flash.intensity = 5200 * ch; flash.distance = 300; flash.decay = 1.4;
       // 头：平时顺着身子，风暴眼里低头看你

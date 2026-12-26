@@ -10,6 +10,7 @@ import { createSky, type SkyView } from '../render/sky/index';
 import { createOcean } from '../render/ocean/index';
 import { buildLand, type LandView } from '../render/land/index';
 import { createBoat, type BoatExt } from '../render/boat/index';
+import { createHullFx, type HullFx } from '../render/fx/hull';
 import { createFx, type FxSystem } from '../render/fx/index';
 import { createEnv } from '../world/env';
 import { createLife } from '../world/life';
@@ -64,18 +65,16 @@ export class Stage {
     const p = this.pose; rideWaves(this.seaAt, b.x, b.z, b.yaw, this.ship.len, this.ship.beam, dt, this.ride);
     p.x = b.x; p.z = b.z; p.yaw = b.yaw; p.y = this.ride.y; p.pitch = this.ride.pitch; p.roll = this.ride.roll + (o.heel ?? 0); p.speed = b.speed; p.throttle = o.throttle; p.steer = b.steer; p.sail = o.sail;
   }
-  /** 航迹、船首浪、船尾白沫 */
+  private hull: HullFx | null = null; private waked = false;
+  /** 航迹、船首浪、船尾白沫。哪一帧没叫它，crew() 就把常驻水花收掉 */
   wakes(dt: number) {
-    const p = this.pose, v = Math.abs(p.speed) / 9, o = this.ocean, m = this.boat.marks, k = this.ship.beam / 2; if (v < 0.03) return;
-    this.wake += dt; const step = 1 / 60; if (this.wake < step) return; const n = Math.min(2, this.wake / step); this.wake = 0;
-    o.disturb(m.bow.x, m.bow.z, 0.55 * k + 0.4, 0.15 * v * n); o.disturb(m.stern.x, m.stern.z, 0.6 * k + 0.4, -0.09 * v * n); o.foam(m.stern.x, m.stern.z, 0.8 * k + 0.35, 0.22 * v * n);
-    if (v > 0.25) for (const q of [m.portBow, m.starBow]) o.foam(q.x, q.z, 0.35 * k + 0.35, 0.12 * v * n);
+    const p = this.pose; this.hull ??= createHullFx(this.fx, this.ocean); this.waked = true; this.hull.update(dt, this.boat.marks, { speed: p.speed, yaw: p.yaw, len: this.ship.len, beam: this.ship.beam, slam: this.ride.slam, wet: this.ride.wet });
   }
   /** 世界的画面部分：天 → 海 → 岛。env 的推进由主循环决定 */
   world(e: EnvState, f: FrameInfo, dt: number) { this.split = damp(this.split, this.splitOn ? 1 : 0, 6, dt); if (!this.fighting) this.ocean.split.on = this.split < 0.01 ? 0 : this.split; this.sky.update(e, f); this.ocean.update(e, f); if (!this.swapping) this.land.update(e, f); }
   get splitK() { return this.split; }
   /** 船、人、弦 */
-  crew(f: FrameInfo) { this.boat.update(f, this.pose, this.angler, this.line); this.boat.rodTip(this.tip); }
+  crew(f: FrameInfo) { if (!this.waked) this.hull?.stop(); this.waked = false; this.boat.update(f, this.pose, this.angler, this.line); this.boat.rodTip(this.tip); }
   project(v: THREE.Vector3, w: number, h: number, out: [number, number, number]): [number, number, number] { const p = V.copy(v).project(this.engine.camera), c = this.engine.camera; const back = W.copy(v).applyMatrix4(c.matrixWorldInverse).z > 0; out[0] = (p.x * 0.5 + 0.5) * w; out[1] = (0.5 - p.y * 0.5) * h; out[2] = back || p.x < -1.05 || p.x > 1.05 || p.y < -1.05 || p.y > 1.05 ? 0 : 1; if (back) { out[0] = w - out[0]; out[1] = clamp(out[1], 0, h); } return out; }
 }
 const V = new THREE.Vector3(), W = new THREE.Vector3();

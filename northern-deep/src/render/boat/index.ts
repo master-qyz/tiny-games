@@ -17,6 +17,7 @@ export { LINES, REELS, RODS } from './rod';
 /** 契约之外的接口，供集成、特效、导演镜头使用 */
 export interface BoatExt extends BoatApi {
   /** 当前船型 id */ readonly id: string;
+  /** 船体画不画。人站在别处（灯塔廊上）时关掉，钓手、竿、弦照旧 */ hullOn: boolean;
   /** 海面高度，接 ocean.heightAt；不接按 0 */
   sea: ((x: number, z: number) => number) | null;
   /** 弦的入水点（世界坐标），entryOn 为假时弦没入水 */
@@ -50,10 +51,10 @@ export function createBoat(engine: Engine, shipId: string): BoatExt {
   const build = () => { u = boatUniforms(engine.q); mat = boatMaterial(u, { side: THREE.DoubleSide }); angler = new Angler(mat, object, engine.q.level === 'low' ? 0.62 : 1); rod = new RodView(mat, object); line = new LineView(object); sub.add(line.below); lure = new LureView(mat, object); putShip(); setGear(); lure.set(kind); };
   const local = (x: number, y: number, z: number, o: THREE.Vector3) => o.set(x, y, z).applyMatrix4(object.matrixWorld);
   const api: BoatExt = {
-    object, get id() { return id; }, get length() { return ship.model.hull.h.len; }, sea: null, entry: v(), entryOn: false, dip: 0, marks, light: null, lampLevel: null, get lineLength() { return line.length; },
+    object, get id() { return id; }, hullOn: true, get length() { return ship.model.hull.h.len; }, sea: null, entry: v(), entryOn: false, dip: 0, marks, light: null, lampLevel: null, get lineLength() { return line.length; },
     update(f: FrameInfo, p: BoatPose, an: AnglerPose, l: LineState) {
       const dt = Math.min(Math.max(f.dt, 0), 0.05); object.position.set(p.x, p.y, p.z); object.rotation.set(p.pitch, p.yaw, p.roll); a.copy(object.position).sub(last); if (!seen || a.lengthSq() > 25) a.set(0, 0, 0); if (dt > 1e-4) vel.lerp(a.divideScalar(dt), 1 - Math.exp(-4 * dt)); last.copy(object.position); seen = true; object.updateMatrixWorld(true);
-      ship.lampLevel = api.lampLevel; ship.update(f, p, vel.x, vel.z); const h = ship.model.helm.kind, sea = api.sea ?? (() => 0); let L: THREE.Vector3 | null = null, R: THREE.Vector3 | null = null;
+      ship.group.visible = api.hullOn; ship.lampLevel = api.lampLevel; ship.update(f, p, vel.x, vel.z); const h = ship.model.helm.kind, sea = api.sea ?? (() => 0); let L: THREE.Vector3 | null = null, R: THREE.Vector3 | null = null;
       if (an.mode === 'steer') { if (h === 'oars') { L = ship.grip('oarL', gl); R = ship.grip('oarR', gr); } else if (h === 'scull') { R = ship.grip('scull', gr); if (R) L = gl.copy(R).add(b.set(0, 0.0, 0.2).applyQuaternion(object.quaternion)); } else if (h === 'tiller') R = ship.grip('rudder', gr); }
       sd.set(0, 0, 0); angler.update({ t: f.t, dt, boat: p, a: an, l, helm: h, gripL: L, gripR: R, stand, helmAt: helm, rackP: rp, rackD: rd, ship: object, seaDir: sd }, rod, tip);
       // 弦沿竿穿环

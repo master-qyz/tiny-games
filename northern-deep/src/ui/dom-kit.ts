@@ -95,8 +95,9 @@ export function tip(e: HTMLElement, text: string | (() => string)) {
   return e;
 }
 /** 鱼图：优先用渲染模块的立绘，没有则用界面自带的剪影插画 */
-export function fishPic(ui: Pick<UiApi, 'portrait'>, s: Pick<Species, 'id' | 'look' | 'tier' | 'clan'>, w: number, ht: number, o: { known?: boolean; gold?: boolean } = {}) {
+export function fishPic(ui: Pick<UiApi, 'portrait' | 'portraitInto'>, s: Pick<Species, 'id' | 'look' | 'tier' | 'clan'>, w: number, ht: number, o: { known?: boolean; gold?: boolean } = {}) {
   const known = o.known ?? true, e = h('div.fishpic', { style: { width: `${w / 10}rem`, height: `${ht / 10}rem` } });
+  if (ui.portraitInto) { const img = h('img', { alt: '', draggable: false }); ui.portraitInto(img, s, w, ht, { shadow: !known, gold: o.gold }); e.append(img); return e; }
   if (ui.portrait) { const img = h('img', { alt: '', draggable: false }); try { img.src = ui.portrait(s, w, ht, { shadow: !known, gold: o.gold }); e.append(img); return e; } catch { /* 立绘失败时退回剪影 */ } }
   e.append(svg(fishSvg(s.look, { sil: !known, gold: o.gold }))); return e;
 }
