@@ -33,7 +33,7 @@ class Ctl implements Controller {
   private keys = new Set<string>(); private open = false; private typed = false; private noLock = false; private everLocked = false; private wantLock = false; private mx = innerWidth / 2; private my = innerHeight / 2; private look = { x: 0, y: 0 };
   private lmb = false; private rmb = { on: false, moved: 0, t: 0 }; private mmb = { on: false, moved: 0 }; private shiftAt = -1; private jumpHeld = false; private touchJump = false;
   /** 点按比一帧还短时（低帧率）也要算数：留到下一帧补上这一下 */ private tapped = false;
-  private atkT = 0; /** 按下左键的真实时刻：长按连放不能用帧间隔估，低帧率会把单击当长按 */ private pressAt = 0; private faceT = 0; private faceTo = 0; private useT = 0; private seq = 0; private sendT = 0; private beat = 0; private last = { x: 1e9, y: 0, z: 0, rot: 0, a: '' }; private focusT = 0; private acts: FAct[] = []; private f = { on: false, t: 0, rep: 0, done: false, id: 0 };
+  private atkT = 0; /** 按下左键的真实时刻：长按连放不能用帧间隔估，低帧率会把单击当长按 */ private pressAt = 0; private faceT = 0; private faceTo = 0; private useT = 0; private seq = 0; private sendT = 0; private beat = 0; private last = { x: 1e9, y: 0, z: 0, rot: 0, a: '' }; private focusT = 0; private acts: FAct[] = []; private f = { on: false, t: 0, rep: 0, done: false, id: 0, k: '' };
   private thr: { item: ItemDef; slot: number; key: string } | null = null; private tired = false; private syncT = 0; private stepT = 0; private hintT = 0; private intent: Intent = { mx: 0, mz: 0, run: false, jumpHeld: false, mul: 1, feather: false, breath: true };
   constructor(private c: Ctx, private el: HTMLCanvasElement) {
     this.rig = new CameraRig(c.engine.camera); this.aimer = new Aimer(c); this.build_ = new Builder(c); this.arc = new Arc(c); this.cell = new CellCursor(c);
@@ -163,11 +163,11 @@ class Ctl implements Controller {
     const e = this.focus.ent, a = this.acts[i]; if (!e || !a || this.down_) return; const m = this.c.store.me; this.faceTo = Math.atan2(e.x - m.x, e.z - m.z); this.faceT = 0.5;
     const arg = e.v.k === 'beast' && e.v.data?.mode === 'wild' && !a.act && e.v.sp ? feedFor(this.c, e.v.sp) : undefined; this.c.send({ c: 'interact', id: e.id, act: a.act, arg }); this.focusT = Math.min(this.focusT, 0.12);
   }
-  private useStart() { const f = this.f; f.on = true; f.t = f.rep = 0; f.done = false; f.id = this.focus.ent?.id ?? 0; if (!this.acts.length) { if (this.thr) this.cancelThrow(); return; } if (this.acts[0].hold) return; if (this.acts.some(a => a.hold)) return; f.done = true; this.doAct(0); f.rep = this.acts[0].repeat ?? 1e9; }
+  private useStart() { const f = this.f; f.on = true; f.t = f.rep = 0; f.done = false; f.id = this.focus.ent?.id ?? 0; f.k = this.focus.ent?.v.k ?? ''; if (!this.acts.length) { if (this.thr) this.cancelThrow(); return; } if (this.acts[0].hold) return; if (this.acts.some(a => a.hold)) return; f.done = true; this.doAct(0); f.rep = this.acts[0].repeat ?? 1e9; }
   private useEnd() { const f = this.f; if (f.on && !f.done && f.id === (this.focus.ent?.id ?? 0) && this.acts.length && !this.acts[0].hold && f.t < 0.42) this.doAct(0); f.on = false; this.hud.hold.value = 0; }
   private useTick(dt: number) {
     const f = this.f; if (!f.on) return; f.t += dt; const id = this.focus.ent?.id ?? 0, h = this.acts.findIndex(a => a.hold); if (!f.done && h >= 0 && id === f.id) { const k = clamp((f.t - 0.1) / 0.5, 0, 1); this.hud.hold.value = k; if (k >= 1) { f.done = true; f.rep = 1e9; this.hud.hold.value = 0; this.doAct(h); } return; }
-    if (f.done && this.acts[0]?.repeat && this.able) { if (id !== f.id) { const v = this.focus.ent?.v; if (!v || (v.k !== 'plot' && v.k !== 'node')) return; f.id = id; } if ((f.rep -= dt) <= 0) { f.rep = this.acts[0].repeat; this.doAct(0); } }
+    if (f.done && this.acts[0]?.repeat && this.able) { if (id !== f.id) { const v = this.focus.ent?.v; if (f.k !== 'plot') { f.on = false; return; } /* 田垄可以按着一路做过去；树石草采尽就算一次按完，下一株要重新按 */ if (v?.k !== 'plot') return; f.id = id; } if ((f.rep -= dt) <= 0) { f.rep = this.acts[0].repeat; this.doAct(0); } }
   }
   private noFocus() { if (!this.focus.ent && !this.hud.focus.value) return; this.focus = { ent: null, label: '', acts: [] }; this.acts = []; this.hud.focus.value = null; }
   private refocus() {

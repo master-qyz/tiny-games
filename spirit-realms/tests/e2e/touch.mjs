@@ -30,6 +30,12 @@ chapter('与人交谈', async g => {
 chapter('采集', async g => {
   const l = await g.near({ k: 'node', def: ['tree_green', 'rock_wind', 'grass_tuft', 'bush_berry'], r: 80 }); const t = ok(l[0], '附近没有可采的'); await g.walk(t.x, t.z, { r: 2.1, ms: 40000 }); await g.face(t.x, t.z, t.y + 0.6); const n0 = Object.values((await g.me()).bag).reduce((a, b) => a + b, 0), hp = async () => (await g.near({ id: t.id }))[0]?.hpp ?? 0; await g.hold(9000, async () => await hp() < 0.6); ok(await hp() < 1, '按住攻击没采动'); await sleep(900); return `${t.def} ${n0} → ${Object.values((await g.me()).bag).reduce((a, b) => a + b, 0)}`;
 });
+chapter('松手即停', async g => {
+  /* 按住「采集」把一丛采尽，提示按钮随之消失；这时才松手，再走到下一丛旁边，不许自己采起来 */
+  const all = await g.near({ k: 'node', def: ['grass_tuft', 'bush_berry'], alive: true, r: 140 }), hp = async id => (await g.near({ id, r: 200 }))[0]?.hpp ?? 0, by = async t => { await g.cheat(`tp ${t.x + 1.1} ${t.z}`); await sleep(1200); await g.face(t.x, t.z, t.y + 0.3); return until(async () => /采集/.test((await st(g)).focus?.[0] ?? ''), t.def + ' 的采集提示', 2500).catch(() => false); };
+  /* 草丛可能挨着别的东西，轮着试 */ const next = async () => { while (all.length) { const t = all.shift(), seen = await by(t); if (await hp(t.id) < 1) throw new Error(`手指没碰屏幕，${t.def} 却自己采掉了`); if (seen) return t; } throw new Error('附近没有可采的草丛'); }, a = await next(); const r = await g.spot('.prompt.tap button', undefined, { still: true }); await g.press(3, r.x, r.y); await until(async () => !(await g.near({ id: a.id, alive: true })).length || await hp(a.id) <= 0, '采尽第一丛', 12000); await sleep(500); await g.lift(3); await sleep(200);
+  const b = await next(); await sleep(2500); ok(await hp(b.id) >= 1, `没按就把第二丛采了（余 ${await hp(b.id)}）`); return `${a.def} 采尽后松手，走到 ${b.def} 旁 2.5 秒没动它`;
+});
 chapter('布阵', async g => {
   await g.cheat('lv 25', 'beast all 25', 'tech all', 'time 10', 'weather clear', 'give wood 200', 'give stone 200', 'give fiber 60', 'give talisman1 30', 'give berry 20'); await sleep(5000);
   await dock(g, '灵阵'); await until(async () => (await g.me()).panel === 'array', '灵阵界面'); await sleep(500); await g.shot('灵阵'); await fits(g, 30, /a-node|兵魂|灵纹|重叠/);

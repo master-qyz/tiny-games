@@ -11,12 +11,10 @@ import { ULT_MAX } from '../../../shared/constants';
 import { BeastPic, cx, ElTag, GearPic, ItemIcon, ItemTip, tipProps } from '../kit';
 import { Ico, Key } from '../icons';
 import { compact, touch } from '../local';
+import { holdProps } from '../press';
 
 export const press = (app: App, k: PressKey, down: boolean) => app.ctl.press?.(k, down);
-const hold = (app: App, k: PressKey) => ({
-  onPointerDown: (e: any) => { e.preventDefault(); e.stopPropagation(); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); press(app, k, true); (e.currentTarget as HTMLElement).classList.add('down'); },
-  onPointerUp: (e: any) => { press(app, k, false); (e.currentTarget as HTMLElement).classList.remove('down'); }, onPointerCancel: (e: any) => { press(app, k, false); (e.currentTarget as HTMLElement).classList.remove('down'); }, onContextMenu: (e: any) => e.preventDefault(),
-});
+const hold = (app: App, k: PressKey) => holdProps(d => press(app, k, d));
 /** 当前阵谱：槽位 -> 灵兽 */
 export function lineup(app: App): Partial<Record<LoadoutSlot, { sp: string; shiny: boolean }>> {
   const s = app.store, lo = s.presets.value[s.profile.value?.preset ?? 0] ?? {}, by = new Map(s.beasts.value.map(b => [b.uid, b])), out: ReturnType<typeof lineup> = {};
