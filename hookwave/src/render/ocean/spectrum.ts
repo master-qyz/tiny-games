@@ -7,7 +7,7 @@ export const G = 9.81;
 /** 所有频率量化到 2π/PERIOD 的整数倍，相位时间取 uTime % PERIOD，长时间运行不丢精度 */
 export const PERIOD = 200, DW = TAU / PERIOD;
 /** 级联边长互质且各自旋转，瓦片格线永不重合；第一级联在所有画质下相同，CPU 才能只算它的低频 */
-export const CASC_L = [419, 61.3, 11.7] as const, CASC_ROT = [0.21, 1.13, 2.47] as const;
+export const CASC_L = [281, 44.7, 8.1] as const, CASC_ROT = [0.21, 1.13, 2.47] as const;
 
 export interface SpecParams { alpha: number; wp: number; dirX: number; dirZ: number; depth: number; short: number; gain: number; wind: number }
 export function specParams(wind: number, dir: number, depth: number, mirror: number): SpecParams {

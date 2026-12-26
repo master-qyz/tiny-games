@@ -1,81 +1,71 @@
-/* 设计系统。色值与 theme.ts 的 C 同步。1rem = 10px × 界面缩放；字号一律用 --t* 变量（已保底 13px）。 */
-@font-face { font-family: "ND Kai"; src: url("../assets/fonts/wenkai.woff2") format("woff2"); font-display: block; }
-@font-face { font-family: "ND Brush"; src: url("../assets/fonts/mashan.woff2") format("woff2"); font-display: block; }
-.nd {
-  --paper: #f1f1ea; --paper2: #e3e5dc; --paper3: #d3d7cd; --ink: #172125; --ink2: #43504f; --ink3: #5f6b68; --rule: rgba(23, 33, 37, .17); --rule2: rgba(23, 33, 37, .4);
-  --cin: #c8361e; --hot: #ff6a47; --sea: #17707c; --wave: #7adfdc; --gold: #f2b838; --gold-ink: #8a5f06; --mackerel: #27b6b0;
-  --glass: rgba(11, 19, 23, .5); --glass2: rgba(11, 19, 23, .72);
-  --kai: "ND Kai", "Kaiti SC", STKaiti, KaiTi, "PingFang SC", "Microsoft YaHei", sans-serif; --brush: "ND Brush", "ND Kai", "Kaiti SC", STKaiti, KaiTi, serif;
-  --t1: max(13px, calc(1.3rem * var(--fs, 1))); --t2: max(14px, calc(1.5rem * var(--fs, 1))); --t3: calc(1.8rem * var(--fs, 1)); --t4: calc(2.4rem * var(--fs, 1)); --t5: calc(3.6rem * var(--fs, 1));
-  --halo: 0 0 .15rem rgba(8, 14, 17, 1), 0 0 .3rem rgba(8, 14, 17, .95), 0 .1rem .4rem rgba(8, 14, 17, .8), 0 0 1.4rem rgba(8, 14, 17, .5);
-  --out: cubic-bezier(.16, .9, .3, 1); --slam: cubic-bezier(.2, 1.5, .4, 1);
-  position: fixed; inset: 0; z-index: 10; overflow: hidden; box-sizing: border-box; pointer-events: none; font: 400 var(--t2)/1.5 var(--kai); color: var(--paper); text-align: left;
-  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
-  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; touch-action: none; font-synthesis: none;
+/* 设计系统的地基：颜色、字、尺度、复位。部件在 dom-kit.css，横幅与提示在 toast.css，对话在 dialog.css。
+   1rem = 10px × 界面缩放（theme.ts 的 measure 写到 <html>）；字号一律用 --t*。颜色只许写在这里与 theme.ts，别处用变量。 */
+@import "../assets/fonts/fonts.css";
+.hw {
+  --ink: #071427; --ink2: #0e2240; --ink3: #1b3559; --foam: #f5fbff; --mute: #9db4cc; --coral: #ff4d5e; --sun: #ffc933; --aqua: #1fe0d2; --volt: #d4ff3a; --grape: #7c5cff;
+  /* 稀有度与八个 Style；r2 与 aqua、r5 与 sun 同色，色弱时跟着换 */
+  --r1: var(--mute); --r2: var(--aqua); --r3: #6fb1ff; --r4: #b79bff; --r5: var(--sun);
+  --s-heavy: #ff7a2f; --s-flow: #3d9bff; --s-volt: var(--volt); --s-frost: #a8edff; --s-crew: #2fd980; --s-drift: #ff7fce; --s-rig: #ffbe4a; --s-remix: #b08fff;
+  /* 当前海域，由 theme.ts 的 setSea() 改写：live 是弦与标题牌的颜色，对墨底恒 ≥4.5 */
+  --live: #3df0e0; --sea-shallow: #3df0e0; --sea-deep: #0077c8; --sea-zenith: #1e8bff; --sea-horizon: #cff4ff; --sea-a: #ff5a5f; --sea-b: #ffd93b;
+  --veil: rgb(7 20 39 / .84); --veil2: rgb(7 20 39 / .94); --disc: rgb(7 20 39 / .88);
+  /* 字体栈按语言换，写在 assets/fonts/stacks.css；这里只起界面里的名字 */ --f-hero: var(--f-logo); --f-title: var(--f-head);
+  --fs: 1; --min: 13px; --lh-t: .95;
+  --t1: max(var(--min), calc(1.4rem * var(--fs))); --t2: max(14px, calc(1.6rem * var(--fs))); --t3: calc(2rem * var(--fs)); --t4: calc(2.8rem * var(--fs)); --t5: calc(4.4rem * var(--fs)); --t6: calc(7.2rem * var(--fs)); --t7: 12rem;
+  /* 版心：左右留白、安全区、标题牌高、热区下限 */
+  --gut: 4rem; --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --hit: max(4.8rem, 48px); --bar: 6.4rem;
+  /* 全游戏唯一的斜角：高 h 的牌子横向错开 h × tan 8° */
+  --tan8: .1405;
+  --pop: cubic-bezier(.2, 1.36, .4, 1); --out: cubic-bezier(.16, .9, .3, 1); --in: 220ms;
+  position: fixed; inset: 0; z-index: 10; overflow: hidden; box-sizing: border-box; pointer-events: none; font: 500 var(--t2)/1.45 var(--f-body); color: var(--foam); text-align: left;
+  padding: var(--st) var(--sr) var(--sb) var(--sl);
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; touch-action: none; font-synthesis: none; -webkit-font-smoothing: antialiased;
 }
-.nd *, .nd *::before, .nd *::after { box-sizing: border-box; }
-.nd button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: inherit; touch-action: manipulation; }
-.nd button:focus { outline: none; }
-.nd .ico { width: 2.4rem; height: 2.4rem; display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.nd .ico .f { fill: currentColor; stroke: none; }
-.nd .brush { font-family: var(--brush); font-weight: 400; line-height: 1.1; }
-.nd .n { font-variant-numeric: tabular-nums; }
-.layer { position: absolute; inset: 0; }
-.hud { opacity: 0; visibility: hidden; transition: opacity .22s, visibility 0s .22s; }
-.hud.on { opacity: 1; visibility: visible; transition: opacity .22s; }
-/* 压在画面上的字：浅字加墨晕，不用底板也读得清 */
-.over { text-shadow: var(--halo); }
-.over .ico { filter: drop-shadow(0 0 .15rem rgba(8, 14, 17, .9)) drop-shadow(0 .1rem .2rem rgba(8, 14, 17, .6)); }
-/* 画面上的圆钮：墨玻璃，一圈细线 */
-.rbtn { position: relative; width: 4.4rem; height: 4.4rem; min-width: 44px; min-height: 44px; border-radius: 50%; display: grid !important; place-items: center; background: var(--glass) !important; box-shadow: inset 0 0 0 .13rem rgba(241, 241, 234, .55); pointer-events: auto; transition: background .12s, transform .12s; }
-.rbtn:hover { background: var(--glass2) !important; box-shadow: inset 0 0 0 .16rem var(--paper); } .rbtn:active { transform: scale(.93); }
-.rbtn:focus-visible { box-shadow: inset 0 0 0 .2rem var(--gold); }
-.rbtn i.dot { position: absolute; right: .3rem; top: .3rem; width: .9rem; height: .9rem; border-radius: 50%; background: var(--cin); box-shadow: 0 0 0 .15rem rgba(11, 19, 23, .6); }
-.key { display: inline-grid; place-items: center; min-width: 2.2rem; height: 2.2rem; padding: 0 .5rem; border-radius: .4rem; font-size: 13px; line-height: 1; color: var(--ink); background: rgba(241, 241, 234, .92); box-shadow: 0 .15rem 0 rgba(8, 14, 17, .55); text-shadow: none; font-style: normal; white-space: nowrap; }
-.pill { display: inline-flex; align-items: center; gap: .6rem; min-height: 2.8rem; padding: .2rem 1.1rem; border-radius: 1.4rem; background: var(--glass2); }
-/* ── 提示、横幅、淡入淡出 ── */
-.toasts { position: absolute; z-index: 52; right: calc(2.2rem + env(safe-area-inset-right, 0px)); top: 9.6rem; display: flex; flex-direction: column; align-items: flex-end; gap: .7rem; max-width: min(38rem, 60vw); }
-.is-short .toasts { top: 6.6rem; gap: .4rem; }
-.toast { display: flex; align-items: center; gap: .9rem; padding: .7rem 1.5rem .7rem 1.1rem; background: var(--glass2); color: var(--paper); font-size: var(--t2); line-height: 1.4; border-right: .3rem solid var(--paper); animation: toast-in .28s var(--out) both; }
-.toast .ico { width: 2rem; height: 2rem; } .toast b { font-weight: 400; font-variant-numeric: tabular-nums; }
-.toast.good { border-color: var(--wave); } .toast.good .ico { color: var(--wave); } .toast.bad { border-color: var(--hot); } .toast.bad .ico { color: var(--hot); } .toast.gold { border-color: var(--gold); } .toast.gold .ico { color: var(--gold); }
-.toast.quest { background: var(--paper); color: var(--ink); border-color: var(--cin); } .toast.quest .ico { color: var(--cin); }
-.toast.bye { animation: toast-out .22s ease-in both; }
-@keyframes toast-in { from { opacity: 0; transform: translateX(2.4rem); } } @keyframes toast-out { to { opacity: 0; transform: translateX(1.6rem); } }
-.banner { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: grid; place-items: center; text-align: center; }
-.banner .t { font-family: var(--brush); line-height: 1.05; } .banner .s { font-size: var(--t3); letter-spacing: .12em; }
-/* 海域：左下大字，一道水平线从左画到右，像航海日志翻到新的一页 */
-.banner.region { place-items: end start; padding: 0 0 15rem 7rem; text-align: left; } .banner.region .t { font-size: 10rem; letter-spacing: .06em; } .banner.region .rule { height: .2rem; width: 46rem; max-width: 60vw; margin: 1.2rem 0; background: var(--paper); box-shadow: 0 0 .6rem rgba(8, 14, 17, .7); transform-origin: left; }
-.is-short .banner.region { padding: 0 0 7rem 5rem; } .is-short .banner.region .t { font-size: 6.4rem; } .is-short .banner.region .rule { margin: .6rem 0; }
-.banner.region .t span { display: inline-block; animation: ch-rise .7s var(--out) both; } .banner.region .rule { animation: draw-x .9s .25s var(--out) both; } .banner.region .s { animation: fade-up .6s .7s both; }
-/* 章节：竖排居中，右侧一枚朱点 */
-.banner.chapter .in { writing-mode: vertical-rl; display: flex; align-items: center; gap: 1.6rem; } .banner.chapter .t { font-size: 8.4rem; letter-spacing: .1em; animation: ink-in 1.1s var(--out) both; } .banner.chapter .s { letter-spacing: .3em; animation: fade-up .8s .6s both; } .banner.chapter .s::before { content: ""; display: inline-block; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--cin); margin-bottom: 1rem; }
-.is-short .banner.chapter .t { font-size: 5.6rem; } .is-short .banner.chapter .in { gap: .8rem; }
-.banner.chapter::before, .banner.giant::before { content: ""; position: absolute; inset: 0; background: rgba(9, 15, 18, .5); animation: fade-in .4s both; }
-.banner .in { position: relative; }
-/* 巨物：字从左右两侧撞进来，横贯全屏 */
-.banner.giant .in { width: 100%; padding: 2rem 0; } .banner.giant .t { font-size: 15rem; letter-spacing: .3em; margin-right: -.3em; animation: giant-t 1.5s var(--out) both; } .banner.giant .s { margin-top: 1rem; animation: fade-up .8s .7s both; } .is-short .banner.giant .t { font-size: 8.6rem; }
-.banner.giant .in::before, .banner.giant .in::after { content: ""; position: absolute; left: 0; right: 0; height: .15rem; background: var(--paper); animation: draw-x 1.1s var(--out) both; } .banner.giant .in::before { top: 0; transform-origin: left; } .banner.giant .in::after { bottom: 0; transform-origin: right; }
-/* 连环：环环相扣的弧线；得魄：墨点晕开 */
-.banner.chain { place-items: start center; padding-top: 16rem; } .is-short .banner.chain { padding-top: 8.4rem; } .banner.chain .t { font-size: 6.4rem; animation: slam .34s var(--slam) both; } .banner.chain .s { animation: fade-up .4s .2s both; } .is-short .banner.chain .t { font-size: 4.4rem; }
-.banner.soul .in::before { content: ""; position: absolute; left: 50%; top: 50%; width: 34rem; height: 34rem; margin: -17rem; border-radius: 46% 54% 51% 49% / 52% 47% 53% 48%; background: radial-gradient(closest-side, rgba(11, 19, 23, .86) 60%, rgba(11, 19, 23, .5) 82%, transparent); animation: blot 1s var(--out) both; } .banner.soul .t { position: relative; font-size: 7.4rem; animation: ink-in .9s .2s var(--out) both; } .banner.soul .s { position: relative; margin-top: .8rem; animation: fade-up .6s .5s both; } .is-short .banner.soul .in { scale: .72; }
-.banner.bye { animation: fade-out .45s ease-in both; }
-.fader { position: absolute; inset: 0; z-index: 55; background: #0b1215; opacity: 0; } .fader.on { pointer-events: auto; }
-@keyframes ch-rise { from { opacity: 0; transform: translateY(3rem) rotate(2deg); filter: blur(.4rem); } } @keyframes draw-x { from { transform: scaleX(0); } } @keyframes fade-up { from { opacity: 0; transform: translateY(1rem); } } @keyframes fade-in { from { opacity: 0; } } @keyframes fade-out { to { opacity: 0; } }
-@keyframes ink-in { from { opacity: 0; filter: blur(1.4rem); transform: scale(1.12); } } @keyframes slam { from { opacity: 0; transform: scale(1.8); } } @keyframes blot { from { transform: scale(.1); opacity: 0; } } @keyframes giant-t { from { letter-spacing: 1.4em; opacity: 0; filter: blur(.8rem); } }
-.count { position: absolute; inset: 0; display: grid; place-items: center; font: 400 18rem/1 var(--brush); } .count b { font-weight: 400; animation: slam .3s var(--slam) both; }
-/* 字幕带：贴着弦的上沿，两侧让开控件（位置由 index.ts 写入） */
-.band { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .8rem; transition: opacity .15s; } .is-modal .band { opacity: 0; }
-.cap { margin: 0; padding: .5rem 4.8rem .6rem; font-size: calc(2.1rem * var(--fs, 1)); line-height: 1.45; text-align: center; text-wrap: balance; background: linear-gradient(to right, transparent, rgba(9, 16, 20, .62) 22% 78%, transparent); animation: cap-in .26s var(--out) both; } .cap.next { animation-duration: .16s; } .cap b { font-weight: 400; margin-right: .8em; color: var(--gold); } .cap.bye { animation: fade-out .2s ease-in both; } @keyframes cap-in { from { opacity: 0; transform: translateY(.8rem); } }
-.is-short .cap { font-size: calc(1.700rem * var(--fs, 1)); padding: .3rem 2.400rem .4rem; line-height: 1.4; }
-.teach { display: flex; align-items: center; gap: 1.6rem; padding: 1.1rem 2.4rem 1.1rem 1.2rem; background: var(--paper); color: var(--ink); max-width: min(64rem, 100%); animation: fade-up .3s var(--out) both; box-shadow: 0 .6rem 2.4rem rgba(8, 14, 17, .35); }
-.teach .c { width: 5.6rem; height: 5.6rem; flex: none; display: grid; place-items: center; font: 400 4rem/1 var(--brush); color: var(--paper); background: var(--ink); border-radius: 50%; } .teach b { display: block; font-weight: 400; color: var(--cin); font-size: var(--t2); } .teach span { font-size: var(--t3); line-height: 1.4; }
-.is-short .teach ~ .cap:not(.say) { display: none; } .is-short .teach { padding: .6rem 1.6rem .6rem .8rem; gap: 1rem; } .is-short .teach .c { width: 4rem; height: 4rem; font-size: 2.8rem; } .is-short .teach span { font-size: var(--t2); }
-.portrait-lock { position: absolute; inset: 0; z-index: 60; display: none; place-content: center; justify-items: center; gap: 2rem; background: #0f181b; pointer-events: auto; font-size: var(--t3); text-align: center; } .portrait-lock .ico { width: 8rem; height: 8rem; animation: tilt 2.4s ease-in-out infinite; } .portrait-lock.on { display: grid; }
-@keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
-/* 减弱动态：位移与缩放全去掉，只留淡入 */
+/* 五档：phone 844×390 · small 960×540 · pad 1180×820 · desk 1440×900 · xl 1920×1080，根上恰有一个 bp-*。is-short 与 bp-phone 同义 */
+.hw.bp-phone { --min: 12px; --gut: 2rem; --bar: 4.8rem; --t2: max(13px, calc(1.5rem * var(--fs))); --t3: calc(1.8rem * var(--fs)); --t4: calc(2.4rem * var(--fs)); --t5: calc(3.4rem * var(--fs)); --t6: calc(5rem * var(--fs)); --t7: 7.6rem; }
+.hw.bp-small { --gut: 2.8rem; --bar: 5.4rem; --t5: calc(3.8rem * var(--fs)); --t6: calc(6rem * var(--fs)); --t7: 9rem; }
+.hw.is-cjk { --lh-t: 1.2; }
+.hw.is-shapes { --volt: #ffffff; --coral: #ff7a00; --aqua: #2f9bff; }
+:where(.hw) *, :where(.hw) *::before, :where(.hw) *::after { box-sizing: border-box; }
+/* 复位都用 :where，权重为零：部件写一个类就能盖过去，不需要 !important */
+:where(.hw) :where(button) { appearance: none; font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: inherit; touch-action: manipulation; }
+:where(.hw) :where(h1, h2, h3, h4, p, dl, dd, dt, ul, ol, figure) { margin: 0; padding: 0; font: inherit; list-style: none; }
+:where(.hw) :where(input, textarea) { font: inherit; color: inherit; -webkit-user-select: text; user-select: text; }
+.hw :focus { outline: none; }
+.hw [hidden] { display: none; }
+.hw img, .hw svg, .hw canvas { display: block; }
+.hw .ico { width: 1.5em; height: 1.5em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; } .hw .ico .f { fill: currentColor; stroke: none; }
+
+/* ── 字。三种字体各有本分：hero 只给十个字符以内的大字；tt 是标题、按钮、动作词；其余一律正文体 ── */
+.hero { font-family: var(--f-hero); font-weight: 900; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.tt { font-family: var(--f-title); font-weight: 900; line-height: var(--lh-t); text-transform: uppercase; letter-spacing: .005em; font-variant-numeric: tabular-nums; }
+.lb { font-family: var(--f-title); font-weight: 800; font-size: calc(var(--t1) * 1.28); line-height: 1.05; text-transform: uppercase; letter-spacing: .03em; }
+.n { font-variant-numeric: tabular-nums; } .mute { color: var(--mute); } .live { color: var(--live); } .bal { text-wrap: balance; }
+.h1 { font-size: var(--t6); } .h2 { font-size: var(--t5); } .h3 { font-size: var(--t4); }
+/* 文字里的小图标：高度跟字走，坐在基线上 */
+.hw .gl { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -.28em; margin: 0 .1em; } .tt .gl, .lb .gl { width: .95em; height: .95em; vertical-align: -.12em; }
+
+/* ── 压在 3D 画面上的东西：字包一圈墨，图标坐在实心墨盘上，弦坐在通栏渐变里 ── */
+.over { -webkit-text-stroke: .5rem rgb(7 20 39 / .85); paint-order: stroke fill; stroke-linejoin: round; } .over .ico, .over .gl { -webkit-text-stroke: 0; }
+.disc { display: grid; place-items: center; border-radius: 50%; background: var(--disc); color: var(--foam); }
+.floor { position: absolute; left: 0; right: 0; bottom: 0; height: 18rem; background: linear-gradient(to top, rgb(7 20 39 / .62), rgb(7 20 39 / 0)); pointer-events: none; }
+.rbtn { position: relative; width: var(--hit); height: var(--hit); border-radius: 50%; display: grid; place-items: center; background: var(--disc); color: var(--foam); pointer-events: auto; transition: background .12s, transform .12s; }
+.rbtn:hover { background: var(--foam); color: var(--ink); } .rbtn:active { transform: scale(.93); } .rbtn i.dot { position: absolute; right: .2rem; top: .2rem; }
+.dot { width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--coral); }
+
+/* ── 键帽：一枚元素里装着键盘、手柄两种，跟着最后一次输入设备切 ── */
+.cap { display: inline-grid; } .cap > i { grid-area: 1 / 1; display: none; place-items: center; min-width: 2.6rem; height: 2.6rem; padding: 0 .6rem; border-radius: .5rem; font: 800 1.6rem/1 var(--f-title); font-style: normal; text-transform: uppercase; color: var(--ink); background: var(--foam); -webkit-text-stroke: 0; white-space: nowrap; } .cap > .c-pad { border-radius: 1.3rem; }
+.in-keys .cap > .c-key, .in-pad .cap > .c-pad { display: grid; } .in-touch .cap, .in-mouse .cap.only-key { display: none; } .in-mouse .cap > .c-key { display: grid; }
+
+.layer { position: absolute; inset: 0; pointer-events: none; }
+.hud { opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; } .hud.on { opacity: 1; visibility: visible; transition: opacity .2s; }
+.scroll { overflow: hidden auto; min-height: 0; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--ink3) transparent; }
+
+/* 键盘与手柄的焦点只有一个样子：离开边缘 .3rem 的一圈实线，不发光 */
+.kbd [data-f].foc { outline: .35rem solid var(--foam); outline-offset: .3rem; z-index: 2; } .kbd .on-foam [data-f].foc, .kbd [data-f].on.foc { outline-color: var(--live); }
+
+@keyframes up { from { opacity: 0; transform: translateY(1.6rem); } } @keyframes from-l { from { opacity: 0; transform: translateX(-2.4rem); } } @keyframes from-r { from { opacity: 0; transform: translateX(2.4rem); } } @keyframes show { from { opacity: 0; } } @keyframes gone { to { opacity: 0; } }
+@keyframes slam { from { opacity: 0; transform: scale(1.6); } } @keyframes draw { from { transform: scaleX(0); } } @keyframes shake { 20% { transform: translateX(-.7rem); } 45% { transform: translateX(.6rem); } 70% { transform: translateX(-.3rem); } }
+.shake { animation: shake .26s; }
+/* 减弱动态：只留淡入，位移、缩放、抖动全去掉 */
 .is-calm *, .is-calm *::before, .is-calm *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .01s !important; }
-.is-calm .judge > * { animation-name: calm-show !important; animation-duration: .85s !important; } .is-calm .judge > .j-end { animation-duration: 2.2s !important; } .is-calm .bhit.go { animation-name: calm-show !important; animation-duration: .7s !important; } .is-calm .bf em { display: none; }
-@keyframes calm-show { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
-/* 片名 */
-.logo { position: absolute; inset: 0; z-index: 56; display: grid; place-content: center; justify-items: center; background: #0b1215; animation: fade-in .3s both; } .logo-t { font: 400 min(17rem, 30vh)/1 var(--brush); display: flex; gap: .18em; } .logo-t span { animation: ink-in 1.3s var(--out) both; } .logo-s { width: 46rem; height: .15rem; margin-top: 4rem; background: var(--paper); animation: draw-x 1.8s 1.6s var(--out) both; } .logo.bye { animation: fade-out .85s both; }

@@ -117,7 +117,7 @@ export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'h
       scene.background = bg; renderer.shadowMap.autoUpdate = sh; camera.layers.enableAll();
       let src = rtB, dst = p0;
       for (const p of posts) { if (p.on && !p.on()) continue; if (p.f({ src, dst, depth: rtB.depthTexture!, quad, frame: f }) === false) continue; src = dst; dst = src === p0 ? p1 : p0; }
-      renderer.setRenderTarget(ldr); final.mat.uniforms.a!.value = src.texture; final.sync(U.uRes.value.x, U.uRes.value.y, frame); quad.material = final.mat; quad.render(renderer);
+      renderer.setRenderTarget(ldr); final.mat.uniforms.a!.value = src.texture; final.sync(U.uRes.value.x, U.uRes.value.y, frame, dt); quad.material = final.mat; quad.render(renderer);
       renderer.setRenderTarget(null); fxaa.uniforms.tDiffuse!.value = ldr.texture; quad.material = fxaa; quad.render(renderer);
     },
     dispose() { for (const r of [rtA, rtB, p0, p1, ldr]) r?.dispose(); renderer.dispose(); },

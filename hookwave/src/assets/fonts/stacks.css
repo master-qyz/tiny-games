@@ -1,0 +1,19 @@
+/* 字体栈、行高、字号系数。<html lang> 由 i18n/boot 写好，这里按它换；样式里只用变量，不写字体名。
+   --f-logo 字标、判定字、章节大数字（800~900）   --f-head 标题、鱼名、按钮、动作词（700~900）   --f-body 正文（400~700）
+   --lh-head / --lh-body 行高   --head-k / --logo-k 标题与字标的字号系数：窄体字号本来就调大了 35%，方块字照搬会撑爆，乘上它才等视觉大小
+   --track 标题字距；方块字不收紧。数字要对齐时写 font-variant-numeric: tabular-nums（三种字体都有）
+   “HW … P”是引号、省略号、破折号：中日韩的栈里不放，让系统字体画全角的 */
+:root {
+  --cjk: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-logo: "HW Logo", "HW Logo P", "Arial Black", var(--cjk); --f-head: "HW Head", "HW Head P", "Arial Narrow", "Roboto Condensed", var(--cjk); --f-body: "HW Body", "HW Body P", var(--cjk);
+  --lh-head: .95; --lh-body: 1.45; --head-k: 1; --logo-k: 1; --track: 0;
+  overflow-wrap: break-word;
+}
+/* Ä É Й 头上有东西，两行标题按 .95 会顶到上一行 */
+:root:is(:lang(es), :lang(pt), :lang(fr), :lang(de), :lang(ru)) { --lh-head: 1.02; }
+/* 俄语大写宽，字标字体更宽 */
+:root:lang(ru) { --logo-k: .84; } :root:lang(de) { --logo-k: .9; }
+:root:is(:lang(zh), :lang(ja), :lang(ko)) { --f-logo: "HW Logo", var(--cjk); --f-head: "HW Head", var(--cjk); --f-body: "HW Body", var(--cjk); --lh-head: 1.35; --lh-body: 1.6; --head-k: .74; --logo-k: .9; --track: .02em; line-break: strict; }
+:root:lang(zh) { --cjk: "PingFang SC", "HarmonyOS Sans SC", MiSans, "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif; }
+:root:lang(ja) { --cjk: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "BIZ UDPGothic", Meiryo, "Noto Sans JP", "Noto Sans CJK JP", "Source Han Sans JP", system-ui, sans-serif; }
+:root:lang(ko) { --cjk: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", "Source Han Sans KR", system-ui, sans-serif; word-break: keep-all; }

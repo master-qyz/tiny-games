@@ -113,7 +113,7 @@ export type MoveId = string;
 export interface MoveRef { id: MoveId; w?: number; /** 只在该斗志阶段及之后使用 1..3 */ from?: 1 | 2 | 3; p?: Record<string, number> }
 
 export type BodyPlan = 'fusiform' | 'slab' | 'disc' | 'eel' | 'ray' | 'flat' | 'shark' | 'bill' | 'angler' | 'puffer' | 'box' | 'squid' | 'octo' | 'jelly' | 'horse' | 'whale' | 'ribbon' | 'sunfish' | 'crab' | 'turtle' | 'catfish' | 'flying' | 'koi' | 'gar' | 'nautilus' | 'dragon';
-export type PatternKind = 'plain' | 'counter' | 'stripesV' | 'stripesH' | 'spots' | 'rosette' | 'mottle' | 'net' | 'bands' | 'patch' | 'gradient' | 'scales' | 'cracks' | 'stars' | 'runes';
+export type PatternKind = 'plain' | 'counter' | 'stripesV' | 'stripesH' | 'spots' | 'rosette' | 'mottle' | 'net' | 'bands' | 'patch' | 'gradient' | 'scales' | 'cracks' | 'stars' | 'runes' | 'eq' | 'waveform' | 'graffiti' | 'panels';
 export type LookExtra = 'barbel' | 'horn' | 'lure' | 'crest' | 'armor' | 'beard' | 'antler' | 'coral' | 'streamers' | 'sail' | 'spikes' | 'tusks' | 'halo' | 'shipwreck' | 'moss' | 'crystals' | 'lavaCracks' | 'icicles' | 'hammer' | 'saw' | 'crown' | 'wings' | 'whiskers' | 'eyespots' | 'lantern';
 /** 造型参数。所有比例相对体长=1。缺省值由鱼模型模块按 body 给出 */
 export interface FishLook {

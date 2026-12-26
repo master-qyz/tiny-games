@@ -1,10 +1,9 @@
 // 引擎级后期：贴水薄雾、太阳光束、景深、泛光。只生成贴图的几道（光束、泛光）不写全屏目标，由末道合成一次叠上。
 import * as THREE from 'three';
-import { clamp, damp, smooth } from '../../core/math';
-import type { SkyLook } from '../../core/types';
+import { clamp, damp, lerp, smooth } from '../../core/math';
 import type { Engine, PostCtx } from '../engine';
 import { GLSL_ATMOS, U } from '../shared';
-import { VS_QUAD } from './final';
+import { VS_QUAD, type Grade } from './final';
 
 export interface PostExtra {
   /** 景深：on 0..1，dist 对焦距离（米），range 清晰范围（米），0 时完全不跑 */
@@ -15,20 +14,22 @@ export interface PostExtra {
 type M = THREE.ShaderMaterial;
 const mk = (fs: string, uniforms: Record<string, { value: unknown }>, defines: Record<string, string | number> = {}, blend = false): M => new THREE.ShaderMaterial({ uniforms, vertexShader: VS_QUAD, fragmentShader: fs, defines, depthTest: false, depthWrite: false, blending: blend ? THREE.AdditiveBlending : THREE.NoBlending, transparent: blend });
 const RT = (w: number, h: number) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, colorSpace: THREE.LinearSRGBColorSpace });
+/** 各级泛光的权重，从细到粗，和为 1；最粗一级不超过 0.25，免得整屏蒙白 */
+const BLOOM = [[0.45, 0.33, 0.22], [0.34, 0.25, 0.18, 0.13, 0.1], [0.3, 0.23, 0.17, 0.13, 0.1, 0.07]], BLOOM_K = 4;
 const LUM = 'const vec3 LW = vec3(0.2126, 0.7152, 0.0722);';
 
 export function createPost(e: Engine) {
   const r = e.renderer, F = e.final, dof = { on: 0, dist: 8, range: 4 }, mist = { k: 1 }; let W = 0, H = 0, bl: THREE.WebGLRenderTarget[] = [], ray: THREE.WebGLRenderTarget[] = [], half: THREE.WebGLRenderTarget[] = [], mistRt: THREE.WebGLRenderTarget | null = null, lvl = '';
   const pass = (c: PostCtx, m: M, to: THREE.WebGLRenderTarget) => { r.setRenderTarget(to); c.quad.material = m; c.quad.render(r); };
   // ── 泛光：13 点降采样 + 帐篷升采样，首级按亮度加权防止闪点
-  const uD = { a: { value: null as THREE.Texture | null }, uPx: { value: new THREE.Vector2() }, uFirst: { value: 0 } };
-  const down = mk(`varying vec2 vUv; uniform sampler2D a; uniform vec2 uPx; uniform float uFirst; ${LUM}
+  const uD = { a: { value: null as THREE.Texture | null }, uPx: { value: new THREE.Vector2() }, uFirst: { value: 0 }, uExp: { value: 1 } };
+  const down = mk(`varying vec2 vUv; uniform sampler2D a; uniform vec2 uPx; uniform float uFirst, uExp; ${LUM}
     vec3 s(float x, float y){ return texture2D(a, vUv + uPx * vec2(x, y)).rgb; } float w(vec3 c){ return 1.0 / (1.0 + dot(c, LW)); }
     void main(){ vec3 m = s(0.0, 0.0), A = (s(-1.0, 1.0) + s(1.0, 1.0) + s(-1.0, -1.0) + s(1.0, -1.0)) * 0.25;
       vec3 tl = s(-2.0, 2.0), t = s(0.0, 2.0), tr = s(2.0, 2.0), l = s(-2.0, 0.0), R = s(2.0, 0.0), bl = s(-2.0, -2.0), b = s(0.0, -2.0), br = s(2.0, -2.0);
       vec3 g0 = (tl + t + l + m) * 0.25, g1 = (t + tr + m + R) * 0.25, g2 = (l + m + bl + b) * 0.25, g3 = (m + R + b + br) * 0.25; vec3 c;
       if (uFirst > 0.0) { float wa = w(A) * 0.5, w0 = w(g0) * 0.125, w1 = w(g1) * 0.125, w2 = w(g2) * 0.125, w3 = w(g3) * 0.125; c = (A * wa + g0 * w0 + g1 * w1 + g2 * w2 + g3 * w3) / (wa + w0 + w1 + w2 + w3);
-        float l0 = dot(c, LW), k = max(l0 - 0.85, 0.0); c = min(c * (k * k / (k + 0.9)) / max(l0, 1e-4), vec3(60.0)); }
+        if (!(c.r + c.g + c.b < 1e5)) c = vec3(0.0); float l0 = dot(c, LW) * uExp, k = clamp(l0 - 0.6, 0.0, 1.0); /* 阈值 1.1、软膝 0.5，按曝光后的亮度算 */ c = min(c * max(k * k * 0.5, l0 - 1.1) / max(l0, 1e-4), vec3(60.0)); }
       else c = A * 0.5 + (g0 + g1 + g2 + g3) * 0.125;
       gl_FragColor = vec4(c, 1.0); }`, uD);
   const uU = { a: { value: null as THREE.Texture | null }, uPx: { value: new THREE.Vector2() }, uK: { value: 1 } };
@@ -66,7 +67,7 @@ export function createPost(e: Engine) {
   const free = () => { for (const x of [...bl, ...ray, ...half]) x.dispose(); mistRt?.dispose(); bl = []; ray = []; half = []; mistRt = null; };
   /** 尺寸或画质变了才重建，用到哪道才建哪道 */
   const fit = (c: PostCtx) => { if (c.src.width !== W || c.src.height !== H || e.q.level !== lvl) { free(); W = c.src.width; H = c.src.height; lvl = e.q.level; fog.defines.STEPS = lvl === 'mid' ? 8 : lvl === 'high' ? 12 : 16; fog.needsUpdate = true; } };
-  const p4 = new THREE.Vector4(); let rayK = 0; const drift = uF.uDrift.value;
+  const p4 = new THREE.Vector4(); let rayK = 0, amt = -1; const drift = uF.uDrift.value;
   const offs = [
     e.addPost(20, (c) => { fit(c); mistRt ??= RT(W / 2, H / 2); uF.d.value = c.depth; pass(c, fog, mistRt); uC.a.value = c.src.texture; uC.b.value = mistRt.texture; uC.uPx.value.set(1 / mistRt.width, 1 / mistRt.height); pass(c, comp, c.dst); }, () => uF.uAmt.value > 0.01 && e.q.level !== 'low' && U.uUnder.value < 0.9),
     e.addPost(20.5, (c) => {
@@ -78,22 +79,23 @@ export function createPost(e: Engine) {
     }, () => e.q.godrays),
     e.addPost(40, (c) => { fit(c); if (!half.length) half = [RT(W / 2, H / 2), RT(W / 2, H / 2)]; uK.uDof.value.set(dof.dist, dof.range, clamp(dof.on), 0); uK.a.value = c.src.texture; uK.d.value = c.depth; pass(c, pre, half[0]!); uG.a.value = half[0]!.texture; uG.uPx.value.set(1 / half[0]!.width, 1 / half[0]!.height).multiplyScalar(H / 1080); pass(c, gather, half[1]!); uX.a.value = c.src.texture; uX.b.value = half[1]!.texture; pass(c, mixD, c.dst); }, () => dof.on > 0.01),
     e.addPost(90, (c) => {
-      fit(c); if (!bl.length) for (let i = 0, w = W / 2, h = H / 2, n = lvl === 'mid' ? 5 : 6; i < n; i++, w /= 2, h /= 2) bl.push(RT(w, h));
-      let s: THREE.WebGLRenderTarget = c.src; bl.forEach((t, i) => { uD.a.value = s.texture; uD.uPx.value.set(1 / s.width, 1 / s.height); uD.uFirst.value = i ? 0 : 1; pass(c, down, t); s = t; });
-      const ac = r.autoClear; r.autoClear = false; for (let i = bl.length - 1; i > 0; i--) { uU.a.value = bl[i]!.texture; uU.uPx.value.set(1 / bl[i]!.width, 1 / bl[i]!.height); uU.uK.value = i === bl.length - 1 ? 0.8 : 0.95; pass(c, up, bl[i - 1]!); } r.autoClear = ac;
-      F.bloom = bl[0]!.texture; F.bloomAmt = 0.13; return false;
+      fit(c); const k = lvl === 'low' ? 4 : 2, wt = BLOOM[lvl === 'low' ? 0 : lvl === 'mid' ? 1 : 2]!; if (!bl.length) for (let i = 0, w = W / k, h = H / k; i < wt.length; i++, w /= 2, h /= 2) bl.push(RT(w, h));
+      uD.uExp.value = F.exposure * F.adapt; let s: THREE.WebGLRenderTarget = c.src; bl.forEach((t, i) => { uD.a.value = s.texture; uD.uPx.value.set(1 / s.width, 1 / s.height).multiplyScalar(i ? 1 : k / 2); uD.uFirst.value = i ? 0 : 1; pass(c, down, t); s = t; });
+      // 升采样链：每一级乘上「比它细一级的权重之比」再叠回去，等价于各级按 wt 加权求和
+      const ac = r.autoClear; r.autoClear = false; for (let i = bl.length - 1; i > 0; i--) { uU.a.value = bl[i]!.texture; uU.uPx.value.set(1 / bl[i]!.width, 1 / bl[i]!.height); uU.uK.value = wt[i]! / wt[i - 1]!; pass(c, up, bl[i - 1]!); } r.autoClear = ac;
+      F.bloom = bl[0]!.texture; const want = F.gradeBloom ?? lerp(0.05, 0.12, U.uNight.value); amt = amt < 0 ? want : damp(amt, want, 2, c.frame.dt); F.bloomAmt = amt * BLOOM_K * wt[0]!; return false;
     }, () => e.q.bloom),
   ];
   const offQ = e.onQuality((q) => { if (!q.bloom) F.bloom = null; if (!q.godrays) F.rays = null; });
   // 调色带缓动：setGrade(g, blend<1) 之后每帧继续靠拢
-  let g: SkyLook['grade'], rate = 0, jump = true;
+  let g: Grade | undefined, rate = 0, jump = true;
   const offA = e.addPre(35, (f) => {
     if (rate > 0) F.setGrade(g, 1 - Math.exp(-rate * f.dt));
     const w = U.uWind.value; drift.x -= (w.x * 0.35 + 0.5) * f.dt; drift.z -= w.y * 0.35 * f.dt; drift.y -= 0.12 * f.dt;
     const den = U.uFogDen.value, want = smooth(0.0004, 0.0024, den) * (1 - smooth(200, 600, U.uFogHeight.value) * 0.55) * (1 - U.uWet.value * 0.5) * mist.k; uF.uAmt.value = jump ? want : damp(uF.uAmt.value, want, 2, f.dt); jump = false;
   });
   return {
-    api: { dof, mist, setGrade(gr: SkyLook['grade'], blend = 1) { g = gr; F.setGrade(gr, blend); rate = blend >= 1 ? 0 : 1.2; } },
+    api: { dof, mist, setGrade(gr: Grade | undefined, blend = 1) { g = gr; F.setGrade(gr, blend); rate = blend >= 1 ? 0 : 1.2; } },
     setNoise(t: THREE.Texture) { uF.tN.value = t; }, snap() { jump = true; },
     dispose() { for (const o of offs) o(); offA(); offQ(); free(); F.bloom = F.rays = null; for (const m of [down, up, mask, radial, fog, comp, pre, gather, mixD]) m.dispose(); },
   };

@@ -4,8 +4,8 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { PatternKind, RGB } from '../../core/types';
 import type { Spec } from './spec';
 import { BAKE_FS, BAKE_VS, PAD_FS } from './bake.glsl';
-const KIND: Record<PatternKind, number> = { plain: 0, counter: 1, stripesV: 2, stripesH: 3, spots: 4, rosette: 5, mottle: 6, net: 7, bands: 8, patch: 9, gradient: 10, scales: 11, cracks: 12, stars: 13, runes: 14 };
-const DEF_SCALE: Record<PatternKind, number> = { plain: 1, counter: 1, stripesV: 12, stripesH: 6, spots: 14, rosette: 9, mottle: 8, net: 14, bands: 4, patch: 4, gradient: 1, scales: 1, cracks: 8, stars: 14, runes: 12 };
+const KIND: Record<PatternKind, number> = { plain: 0, counter: 1, stripesV: 2, stripesH: 3, spots: 4, rosette: 5, mottle: 6, net: 7, bands: 8, patch: 9, gradient: 10, scales: 11, cracks: 12, stars: 13, runes: 14, eq: 15, waveform: 16, graffiti: 17, panels: 18 };
+const DEF_SCALE: Record<PatternKind, number> = { plain: 1, counter: 1, stripesV: 12, stripesH: 6, spots: 14, rosette: 9, mottle: 8, net: 14, bands: 4, patch: 4, gradient: 1, scales: 1, cracks: 8, stars: 14, runes: 12, eq: 10, waveform: 3, graffiti: 5, panels: 5 };
 const GLOW = { spots: 1, line: 2, belly: 3, eyes: 4, all: 5, pattern: 6 } as const;
 const v3 = (c: RGB | undefined, d: RGB) => new THREE.Vector3(...(c ?? d)), V4 = (a = 0, b = 0, c = 0, d = 0) => new THREE.Vector4(a, b, c, d);
 export interface Baked { t0: THREE.Texture; t1: THREE.Texture; ensure(r: THREE.WebGLRenderer): void; dispose(): void }
