@@ -49,7 +49,7 @@ chapter('幻技、伤害与共享经验', async () => {
 });
 chapter('倒地与救起', async () => {
   await a.cheat('kill 60'); await gather2(); await c.cheat('god', 'kill me'); await c.until(() => window.__app.ui.current === 'death', null, 8000, '乙的倒地界面'); await sleep(400); await c.shot('联机-倒地'); ok((await c.text('.death')).includes('甲'), '倒地界面没说谁在附近'); await until(async () => (await sees(a))['乙'].down, '甲看到乙倒地');
-  const q = (await sees(a))['乙']; await a.walk(q.x, q.z, { r: 1.7, ms: 15000 }); await a.until(() => window.__app.ctl.hud.focus.value?.acts[0]?.label === '救起', null, 5000, '救起提示'); await a.shot('联机-救人'); await a.key('KeyF'); await until(async () => !(await sees(a))['乙'].down, '乙被救起', 9000); ok(await panel(c) !== 'death', '乙的倒地界面没关'); const m = await c.me(); await c.cheat('god', 'heal'); return `起身 ${m.hp}/${m.maxHp}`;
+  const q = (await sees(a))['乙']; await a.walk(q.x, q.z, { r: 1.7, ms: 15000 }); await a.until(() => window.__app.ctl.hud.focus.value?.acts[0]?.label === '救起', null, 5000, '救起提示'); await a.shot('联机-救人'); await a.key('KeyF'); await until(async () => !(await sees(a))['乙'].down, '乙被救起', 9000); await c.until(() => window.__app.ui.current !== 'death', null, 3000, '乙的倒地界面关上'); const m = await c.me(); await c.cheat('god', 'heal'); return `起身 ${m.hp}/${m.maxHp}`;
 });
 chapter('箱子同开', async () => {
   await a.cheat('kill 80', 'give wood 60', 'give stone 40'); await gather2(); const m = await a.me(); let id = 0; for (const [dx, dz] of [[1.8, 1.8], [-1.8, 1.8], [2.4, -1.8], [-2.4, -1.8], [0, 3.6], [4, 0]]) { await send(a, { c: 'build', bld: 'chest_wood', x: m.x + dx, y: m.y, z: m.z + dz, rot: 0 }); await sleep(500); id = (await a.near({ k: 'bld', def: 'chest_wood', r: 9 }))[0]?.id; if (id) break; } ok(id, '箱子没放下');
