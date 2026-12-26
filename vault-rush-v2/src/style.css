@@ -43,6 +43,9 @@
   --worn: linear-gradient(#000, #000);  /* 橡皮章的磨损遮罩，用在 mask 上 */
   --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
 }
+/* 平板拿在手里比手机远：小字整体放大一档（字阶变量一改，各处跟着变） */
+@media (pointer: coarse) and (min-width: 700px) and (min-height: 700px) { :root { --fs-1: 15px; --fs-2: 15px; --fs-3: 17px; } }
+@media (min-width: 1600px) and (min-height: 860px) { :root { --fs-1: 15px; --fs-2: 16px; } }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html, body { touch-action: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--teal); color: var(--ink); font: 16px/1.5 var(--body); -webkit-font-smoothing: antialiased; }
@@ -87,6 +90,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .wipe { position: absolute; left: 50%; top: 50%; width: 250vmax; height: 250vmax; margin: -125vmax; border-radius: 50%; box-shadow: 0 0 0 125vmax var(--red); clip-path: none; pointer-events: none; transition: width .42s cubic-bezier(.6, 0, .3, 1), height .42s cubic-bezier(.6, 0, .3, 1), margin .42s cubic-bezier(.6, 0, .3, 1); }
 .wipe.in { width: 0; height: 0; margin: 0; pointer-events: auto; }
 
+/* 遮住的那一会儿主线程在搭场景：一只舵轮照样转（只动 rotate，由合成器跑，卡住也不停） */
+.wipe::before { content: ''; position: absolute; left: 50%; top: 50%; width: 156px; height: 156px; margin: -78px; opacity: 0; transition: opacity .12s; will-change: transform, opacity; animation: wheel 1.7s cubic-bezier(.6, 0, .35, 1) infinite paused;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-62 -62 124 124' fill='none' stroke-linecap='round'%3E%3Ccircle r='59' fill='%23cf3a1d'/%3E%3Ccircle r='59' stroke='%23ffc23d' stroke-width='2.500'/%3E%3Cg fill='%23ffd98a'%3E%3Ccircle cx='52.0' cy='0.0' r='2.8'/%3E%3Ccircle cx='45.0' cy='26.0' r='2.8'/%3E%3Ccircle cx='26.0' cy='45.0' r='2.8'/%3E%3Ccircle cx='-0.0' cy='52.0' r='2.8'/%3E%3Ccircle cx='-26.0' cy='45.0' r='2.8'/%3E%3Ccircle cx='-45.0' cy='26.0' r='2.8'/%3E%3Ccircle cx='-52.0' cy='-0.0' r='2.8'/%3E%3Ccircle cx='-45.0' cy='-26.0' r='2.8'/%3E%3Ccircle cx='-26.0' cy='-45.0' r='2.8'/%3E%3Ccircle cx='0.0' cy='-52.0' r='2.8'/%3E%3Ccircle cx='26.0' cy='-45.0' r='2.8'/%3E%3Ccircle cx='45.0' cy='-26.0' r='2.8'/%3E%3C/g%3E%3Ccircle r='44' stroke='%23a82a12' stroke-width='1.500'/%3E%3Cg stroke='%237c1c0a' stroke-opacity='.5' transform='translate(0 2.500)'%3E%3Ccircle r='25' stroke-width='7'/%3E%3Cpath d='M0-37V37M-32-18.500 32 18.500M-32 18.500 32-18.500' stroke-width='6.500'/%3E%3C/g%3E%3Cg stroke='%23ffd98a'%3E%3Cpath d='M0-37V37M-32-18.500 32 18.500M-32 18.500 32-18.500' stroke-width='6.500'/%3E%3Ccircle r='25' stroke-width='7' stroke='%23ffc23d'/%3E%3C/g%3E%3Ccircle r='10' fill='%23ffc23d'/%3E%3Ccircle r='10' stroke='%23b92f17' stroke-width='2.500'/%3E%3Ccircle r='3.500' fill='%23b92f17'/%3E%3C/svg%3E"); }
+.wipe.in::before { opacity: 1; transition: opacity .2s .26s; animation-play-state: running; }
+@keyframes wheel { 0% { transform: rotate(0); } 45% { transform: rotate(140deg); } 58% { transform: rotate(120deg); } 100% { transform: rotate(360deg); } }
+
 /* 启动画面：一扇正在转的金库门。字体还没到，字形用什么都要好看 */
 #boot { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: radial-gradient(circle at 50% 42%, #23726d, var(--teal) 38%, #0a2e2d 100%); color: var(--cream); transition: opacity .4s; }
 #boot::before { content: ''; position: absolute; inset: 12px; border: 2px solid rgba(248, 237, 210, .22); border-radius: var(--r2); pointer-events: none; }
@@ -94,4 +103,4 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 @keyframes bt { 0% { transform: rotate(0); } 38% { transform: rotate(150deg); } 52% { transform: rotate(120deg); } 100% { transform: rotate(360deg); } }
 #boot b { font: 400 clamp(46px, 11vmin, 92px)/1 var(--display); letter-spacing: .04em; color: var(--gold); text-shadow: .045em .05em 0 var(--red); } #boot span { font-size: 15px; font-weight: 700; letter-spacing: .14em; color: #b9d3c6; } #boot.out { opacity: 0; pointer-events: none; }
 
-@media (prefers-reduced-motion: reduce) { .float, .toast, .banner, .modal, .modal-wrap { animation-duration: .01s; } .float { animation-duration: .8s; } .wipe { transition: none; } #boot .bt-w { animation: none; } .btn { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .float, .toast, .banner, .modal, .modal-wrap { animation-duration: .01s; } .float { animation-duration: .8s; } .wipe { transition: none; } .wipe::before { animation: none; } #boot .bt-w { animation: none; } .btn { transition: none; } }

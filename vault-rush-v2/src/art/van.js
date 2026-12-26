@@ -5,14 +5,14 @@ import { Kit, cachedGeo } from './kit.js';
 import { toyMat, glassMat, cashMat, goldMat } from './materials.js';
 import { cashGeo, goldGeo } from './loot.js';
 import { clamp, damp, smooth, makeRng } from '../core/util.js';
-import { wheel, caster, lodKey } from './carkit.js';
+import { wheel, caster, lodKey, trimmed } from './carkit.js';
 import { buildShell, buildRoof, buildMods, buildBumper, buildTail, buildDoor, buildDamage, decalGeo, doorDecalGeo, vanDecals, vanSurf, rearAxle, FLOOR } from './vanBody.js';
 import { toyTier } from './toyShader.js';
 import { LightKit, nitroFlame, CH } from './carlights.js';
 import { Sprites } from './fx.js';
 
 const TYRE = [{ w: 0.25 }, { w: 0.31, ring: '#1f6f6b' }, { w: 0.39, white: false, cap: 'gold', blocks: true }];
-const wheelGeo = (tier, s) => cachedGeo('van_wheel' + tier + s + lodKey(), (k) => wheel(k, { R: 0.4, seg: [12, 16, 24][lodKey()], lite: !toyTier.hi, sides: [s], ...TYRE[tier] })); // 左右各一款，只做朝外的一面
+const wheelGeo = (tier, s) => cachedGeo('van_wheel' + tier + s + lodKey(), (k) => trimmed(() => { wheel(k, { R: 0.4, seg: [12, 16, 24][lodKey()], lite: !toyTier.hi, sides: [s], ...TYRE[tier] }); })); // 左右各一款，只做朝外的一面
 const TAIL = { m: null }; // 尾灯：行车 / 刹车两套共享材质（懒创建）
 const tailMats = () => (TAIL.m ||= [0.9, 2.1].map((g) => { const m = toyMat.clone(); m.glow.value = g; m.userData.shared = true; return m; }));
 
@@ -29,7 +29,7 @@ function buildLights(body, Z0) {
     q.halo(0.655 * s, 0.86, 2.55, 0.8, '#ffdf9e', 0.7, 'head', F).beam(0.655 * s, 0.86, 2.56, [0.02 * s, -0.045, 1], 10, 0.16, 2.1, '#ffd995', 0.3);
     q.halo(0.855 * s, 0.6, Z0 - 0.12, 0.42, '#ff3018', 0.34, 'head', R).halo(0.855 * s, 0.6, Z0 - 0.12, 0.85, '#ff1c08', 0.75, 'brake', R);
     q.halo(0.62 * s, 2.21, Z0 - 0.06, 0.26, '#ff3018', 0.34, 'head', R).halo(0.62 * s, 2.21, Z0 - 0.06, 0.6, '#ff1c08', 0.6, 'brake', R);
-    q.halo(0.3 * s, 0.4, Z0 - 0.3, 1.3, '#4fb4ff', 0.7, 'boost', null, 0.3);
+    q.halo(0.3 * s, 0.31, Z0 - 0.3, 1.3, '#4fb4ff', 0.7, 'boost', null, 0.3);
   }
   q.pool(0, Z0 - 0.9, 1.9, 1.7, '#ff2a14', 0.15, 'head').halo(0, 2.335, Z0 - 0.04, 0.7, '#ff1c08', 0.3, 'brake', R).pool(0, Z0 - 1.9, 2.1, 3.2, '#3f9dff', 0.75, 'boost');
   return q.build(body);
@@ -49,7 +49,7 @@ export function createVan({ level = 0 } = {}) {
   const cargo = new THREE.Object3D(), cargoSize = { x: 1.7, y: 1.32, z: 3.0 }; body.add(cargo);
   const wheels = Array.from({ length: 4 }, (_, i) => { const w = new THREE.Mesh(wheelGeo(0, i & 1 ? -1 : 1), toyMat); w.castShadow = w.receiveShadow = true; w.rotation.order = 'YXZ'; root.add(w); return w; });
   const van = { root, body, wheels, cargo, cargoSize, length: 5 }, mesh = (g, m = toyMat, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; return o; };
-  const hinges = [1, -1].map((s) => { const h = new THREE.Group(); h.add(mesh(cachedGeo('van_door' + s, (k) => buildDoor(k, s))), mesh(cachedGeo('van_doorq' + s, () => doorDecalGeo(s)), vanDecals(), false)); body.add(h); return h; });
+  const hinges = [1, -1].map((s) => { const h = new THREE.Group(); h.add(mesh(cachedGeo('van_door' + s + lodKey(), (k) => trimmed(() => { buildDoor(k, s); }))), mesh(cachedGeo('van_doorq' + s, () => doorDecalGeo(s)), vanDecals(), false)); body.add(h); return h; });
   let doorT = 0; van.doors = { open(t) { doorT = clamp(t, 0, 1.05); hinges[0].rotation.y = -doorT * 1.95; hinges[1].rotation.y = doorT * 1.95; }, get value() { return doorT; } };
   let hull = null, hullHi = null, bodyMesh, roofMesh, glass, bumper, tail, decal, dmg, lights = null, flame = null, dmgN = 0, Z0 = -2.5, roofOn = true, zr = -1.5;
   const lamp = { head: 1, beam: null, shadow: 1, ground: 0 };
@@ -77,11 +77,11 @@ export function createVan({ level = 0 } = {}) {
     for (const m of [bodyMesh, roofMesh, glass, bumper, tail, decal, dmg]) if (m) { shell.remove(m); m.geometry.dispose(); }
     for (const m of [lights, flame]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
     const S = vanSurf(Z0), k = new Kit({ ao: 0.16 }), lit = new Kit(), rk = new Kit({ ao: 0.12 }), bk = new Kit({ ao: 0.1 });
-    const gl = new Kit({ ao: 0 }); buildShell(k, gl, L, Z0); buildMods(k, S, L, Z0, zr); buildTail(k, lit, Z0); bodyMesh = mesh(k.geometry()); glass = mesh(gl.geometry(), winMat(), false); glass.renderOrder = 1; glass.onBeforeRender = winMat; tail = mesh(lit.geometry(), tailMats()[0], false);
-    buildRoof(rk, S, Z0, L); roofMesh = mesh(rk.geometry()); roofMesh.visible = roofOn; buildBumper(bk, S); bumper = mesh(bk.geometry()); decal = mesh(decalGeo(S, Z0), vanDecals(), false);
+    const gl = new Kit({ ao: 0 }); trimmed(() => { buildShell(k, gl, L, Z0); buildMods(k, S, L, Z0, zr); buildTail(k, lit, Z0); }); bodyMesh = mesh(k.geometry()); glass = mesh(gl.geometry(), winMat(), false); glass.renderOrder = 1; glass.onBeforeRender = winMat; tail = mesh(lit.geometry(), tailMats()[0], false);
+    trimmed(() => { buildRoof(rk, S, Z0, L); buildBumper(bk, S); }); roofMesh = mesh(rk.geometry()); roofMesh.visible = roofOn; bumper = mesh(bk.geometry()); decal = mesh(decalGeo(S, Z0), vanDecals(), false);
     dmg = mesh(buildDamage(S, Z0), toyMat, false); dmgN = dmg.geometry.index.count; dmg.visible = false; shell.add(bodyMesh, roofMesh, glass, bumper, tail, decal, dmg);
     hull?.removeFromParent(); hull = caster('van' + ext.toFixed(2), { w: 0.92, y0: 0.42, y1: 2.28, zf: 2.42, zft: 1.75, zb: Z0 + 0.04 }, null, true); shell.add(hull); hullHi = null; // 中低画质由它顶替车身投影（车尾敞着，光照得进车厢）
-    lights = buildLights(body, Z0); root.add(lights); flame = nitroFlame([[0.3, 0.4, Z0 - 0.2], [-0.3, 0.4, Z0 - 0.2]]); body.add(flame);
+    lights = buildLights(body, Z0); root.add(lights); flame = nitroFlame([[0.3, 0.31, Z0 - 0.2], [-0.3, 0.31, Z0 - 0.2]]); body.add(flame);
     const tier = L.tires >= 4 ? 2 : L.tires >= 1 ? 1 : 0, tx = [0.85, 0.87, 0.92][tier]; wheels.forEach((m, i) => { m.geometry = wheelGeo(tier, i & 1 ? -1 : 1); m.position.set(i & 1 ? -tx : tx, 0.4, i < 2 ? 1.52 : zr); });
     hinges.forEach((h, i) => h.position.set(i ? -0.95 : 0.95, 1.17, Z0 - 0.02));
     cargoSize.z = 3.1 + ext; cargo.position.set(0, FLOOR, 0.75 - cargoSize.z / 2); pile.position.copy(cargo.position); layoutPile(); van.setLoad(load); van.levels = L;
@@ -111,7 +111,7 @@ export function createVan({ level = 0 } = {}) {
     dmg.visible = damage > 0.04; if (dmg.visible) dmg.geometry.setDrawRange(0, Math.floor((dmgN / 3) * Math.min(1, damage * 1.1)) * 3);
     const bd = clamp((damage - 0.35) / 0.5, 0, 1); bumper.rotation.z = -bd * 0.16 + (bd > 0.6 ? Math.sin(a.t * 22) * 0.012 * run : 0); bumper.position.set(0, -bd * 0.06, bd * 0.03);
     const sm = clamp((damage - 0.4) / 0.6, 0, 1); smoke.begin();
-    if (sm > 0) for (const p of puffs) { p.t = (p.t + dt * (0.55 + sm * 0.4)) % 1; const u = p.t, g = damage > 0.75 ? 0.07 : 0.42; smoke.puff(Math.sin(p.k * 40 + u * 2) * 0.3 * (0.4 + u), 1.1 + u * 1.9, 2.35 - u * clamp(speed * 0.16, 0, 3.2), (0.5 + u * 1.5) * (0.5 + sm * 0.5), g, g * 0.92, g * 0.86, 0.46 * sm * Math.min(1, u * 8), u, p.k * 9); }
+    if (sm > 0) for (const [i, p] of puffs.entries()) { p.t = (p.t + dt * (0.55 + sm * 0.4)) % 1; const u = p.t, g = damage > 0.75 ? 0.13 : 0.42; smoke.puff((i & 1 ? 1 : -1) * (0.72 + u * 0.95) + Math.sin(p.k * 40 + u * 2) * 0.12, 1.15 + u * 2.3, 2.35 - u * clamp(speed * 0.16, 0, 3.4), (0.3 + u * 0.62) * (0.6 + sm * 0.4), g, g * 0.92, g * 0.86, (0.3 + 0.16 * sm) * Math.min(1, sm * 3) * Math.min(1, u * 8), u, p.k * 9); } // 从车头两侧往外飘：追车视角看得见，又不挡正前方的路
     smoke.end();
   };
   van.animate(0.001, {});

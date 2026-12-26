@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Kit, box, cyl, lathe, quad, sphere, torus } from '../art/kit.js';
 import { makeRng } from '../core/util.js';
-import { tileNoise, bakeMaps, mix, step, bx } from './surfaces.js';
+import { tileNoise, bakeMaps, mix, step, bx, facing } from './surfaces.js';
 
 /** 太阳方向（从镜头看出去的正前方略高处），天空、光束、路面反光都以它为准 */
 export const SUN = new THREE.Vector3(0.05, 0.098, -1).normalize();
@@ -63,25 +63,30 @@ export function skyline() {
 }
 
 export const BLOCK = 46;
-/** 一段街区（两侧楼房 + 人行道 + 路灯），长 BLOCK 米，首尾相接循环后退。整段一次绘制 */
-export function streetBlock() {
-  const k = new Kit({ ao: 0.2 }), r = makeRng(12), LIT = [0.6, 0, 0.85], NEON = [0.6, 0, 1.15], INK = '#241820', CREAM = '#e8cfa4', W = 10.2;
+/** 街区里镜头会到的位置：总在街心、朝 -Z 看，所以楼背面、朝外的侧面、屋顶都不用画 */
+const EYES = [-1.6, 1.6].flatMap((x) => [0.4, 3.2].flatMap((y) => [-BLOCK, 0, 400].map((z) => [x, y, z])));
+/**
+ * 一段街区（两侧楼房 + 人行道 + 路灯），长 BLOCK 米，首尾相接循环后退。整段一次绘制
+ * lod：0 近处全细节 / 1 三十米开外（省去窗棂、牛腿、橱窗里的剪影） / 2 路面倒影专用（只有体块和亮着的东西）
+ */
+export function streetBlock(lod = 0) {
+  const near = lod === 0, ref = lod === 2, k = new Kit({ ao: 0.2 }), r = makeRng(12), LIT = [0.6, 0, 0.85], NEON = [0.6, 0, 1.15], INK = '#241820', CREAM = '#e8cfa4', W = 10.2;
   const wall = ['#6d3036', '#34504f', '#8a4030', '#4a2f42', '#7c4b34', '#2f4648', '#5c2630', '#9a5a3c'], sign = ['#ffb13c', '#ff6a3a', '#ffe0a0', '#ff8a4a'];
   const house = (q, w, h, idx) => { // 正面朝 +Z，宽 w；地面层是店面
     const c = wall[idx % wall.length], n = Math.max(2, Math.round(w / 2.3)), fl = Math.floor((h - 3.9) / 2.5), lit = sign[idx % 4];
     q.add(box(w - 0.1, h, 6, 0.05), c, 'matte', { y: h / 2, z: -3 }); q.add(box(w + 0.15, 0.5, 6.4, 0.08), idx % 2 ? CREAM : c, 'satin', { y: h - 0.1, z: -2.95 }); q.add(box(w + 0.05, 0.28, 0.5, 0.06), CREAM, 'satin', { y: 3.72, z: 0.1 });
-    for (let i = 0; i < Math.round(w / 0.7); i++) q.add(bx(0.24, 0.3, 0.26), idx % 2 ? CREAM : c, 'satin', { x: -w / 2 + 0.45 + i * 0.7, y: h - 0.52, z: 0.12 }); // 檐口小牛腿
+    if (near) for (let i = 0; i < Math.round(w / 0.7); i++) q.add(bx(0.24, 0.3, 0.26), idx % 2 ? CREAM : c, 'satin', { x: -w / 2 + 0.45 + i * 0.7, y: h - 0.52, z: 0.12 }); // 檐口小牛腿
     for (let f = 0; f < fl; f++) for (let i = 0; i < n; i++) {
-      const x = -w / 2 + (w * (i + 0.5)) / n, y = 5.05 + f * 2.5, on = r.chance(0.34), ac = !on && r.chance(0.22);
-      q.add(bx(1.24, 1.72, 0.14), CREAM, 'satin', { x, y, z: 0.02 }); q.add(quad(0.98, 1.46), on ? (_x, yy) => (yy > y ? '#ffc446' : '#e28a2e') : '#1c2430', on ? LIT : 'paint', { x, y, z: 0.1, ao: 0 });
+      const x = -w / 2 + (w * (i + 0.5)) / n, y = 5.05 + f * 2.5, on = r.chance(0.34), ac = !on && r.chance(0.22); if (ref && !on) continue;
+      if (!ref) q.add(near ? bx(1.24, 1.72, 0.14) : quad(1.24, 1.72), CREAM, 'satin', { x, y, z: near ? 0.02 : 0.09 }); q.add(quad(0.98, 1.46), on ? (_x, yy) => (yy > y ? '#ffc446' : '#e28a2e') : '#1c2430', on ? LIT : 'paint', { x, y, z: 0.1, ao: 0 }); if (!near) continue;
       q.add(bx(0.06, 1.46, 0.05), INK, 'satin', { x, y, z: 0.12 }); q.add(bx(0.98, 0.06, 0.05), INK, 'satin', { x, y, z: 0.12 }); q.add(bx(1.4, 0.13, 0.32), CREAM, 'satin', { x, y: y - 0.92, z: 0.12 });
       if (ac) q.add(box(0.66, 0.44, 0.5, 0.05), '#8b8f88', 'satin', { x, y: y - 0.5, z: 0.32 });
     }
     // 店面：通亮的橱窗、条纹雨棚、招牌
-    q.add(box(w - 0.6, 2.5, 0.2, 0.04), INK, 'satin', { y: 1.62, z: 0.06 }); for (let i = 0; i < n; i++) { const x = -w / 2 + 0.45 + ((w - 0.9) * (i + 0.5)) / n, d = i === (idx % n); q.add(quad((w - 0.9) / n - 0.22, 2.1), d ? '#5a2a26' : (_x, yy) => (yy > 1.9 ? '#ffc24c' : '#b4682a'), d ? 'satin' : LIT, { x, y: 1.5, z: 0.17, ao: 0 }); if (!d) { const ww = (w - 0.9) / n - 0.3; for (let j = 0; j < 4; j++) { const hh = r.range(0.35, 1.15); q.add(bx(ww * r.range(0.1, 0.2), hh, 0.02), '#4a1f1a', 'matte', { x: x - ww * 0.38 + (ww * 0.76 * j) / 3, y: 0.46 + hh / 2, z: 0.185, ao: 0 }); } q.add(bx(ww, 0.05, 0.02), '#4a1f1a', 'matte', { x, y: 1.78, z: 0.185, ao: 0 }); q.add(lathe([[0.03, 0.1], [0.2, -0.05], [0.03, 0.05]], 10, 0.01), '#3a1a18', 'matte', { x, y: 2.3, z: 0.2, ao: 0 }); } }
-    for (let i = 0; i < Math.round(w / 0.62); i++) q.add(bx(0.58, 0.07, 1.5), i % 2 ? '#f3dcae' : c === '#34504f' || idx % 3 === 1 ? '#c8402a' : '#1f6f6b', 'matte', { x: -w / 2 + 0.42 + i * 0.62, y: 3.0, z: 0.78, rx: 0.42 });
+    q.add(box(w - 0.6, 2.5, 0.2, 0.04), INK, 'satin', { y: 1.62, z: 0.06 }); for (let i = 0; i < n; i++) { const x = -w / 2 + 0.45 + ((w - 0.9) * (i + 0.5)) / n, d = i === (idx % n); q.add(quad((w - 0.9) / n - 0.22, 2.1), d ? '#5a2a26' : (_x, yy) => (yy > 1.9 ? '#ffc24c' : '#b4682a'), d ? 'satin' : LIT, { x, y: 1.5, z: 0.17, ao: 0 }); if (!d && near) { const ww = (w - 0.9) / n - 0.3; for (let j = 0; j < 4; j++) { const hh = r.range(0.35, 1.15); q.add(bx(ww * r.range(0.1, 0.2), hh, 0.02), '#4a1f1a', 'matte', { x: x - ww * 0.38 + (ww * 0.76 * j) / 3, y: 0.46 + hh / 2, z: 0.185, ao: 0 }); } q.add(bx(ww, 0.05, 0.02), '#4a1f1a', 'matte', { x, y: 1.78, z: 0.185, ao: 0 }); q.add(lathe([[0.03, 0.1], [0.2, -0.05], [0.03, 0.05]], 10, 0.01), '#3a1a18', 'matte', { x, y: 2.3, z: 0.2, ao: 0 }); } }
+    if (!ref) for (let i = 0; i < Math.round(w / 0.62); i++) q.add(bx(0.58, 0.07, 1.5), i % 2 ? '#f3dcae' : c === '#34504f' || idx % 3 === 1 ? '#c8402a' : '#1f6f6b', 'matte', { x: -w / 2 + 0.42 + i * 0.62, y: 3.0, z: 0.78, rx: 0.42 });
     if (idx % 3 !== 2) { q.add(box(0.16, 2.6, 1.05, 0.05), INK, 'satin', { x: w * 0.36, y: 6, z: 0.8 }); for (let i = 0; i < 4; i++) q.both((p, s) => p.add(bx(0.03, 0.42, 0.66), lit, NEON, { x: w * 0.36 + s * 0.09, y: 5.1 + i * 0.6, z: 0.82, ao: 0 })); }
-    if (idx % 4 === 0) { for (const s of [-1, 1]) for (const z of [-1.6, -3.2]) q.add(cyl(0.07, 0.07, 1.5, 6), INK, 'satin', { x: w * 0.16 + s * 0.8, y: h + 0.75, z }); q.add(cyl(1.2, 1.2, 2.1, 16), '#6a3a2c', 'matte', { x: w * 0.16, y: h + 2.5, z: -2.4 }); q.add(cyl(1.32, 0.05, 0.8, 16, 0.02), INK, 'satin', { x: w * 0.16, y: h + 3.95, z: -2.4 }); }
+    if (idx % 4 === 0 && !ref) { for (const s of [-1, 1]) for (const z of [-1.6, -3.2]) q.add(cyl(0.07, 0.07, 1.5, 6), INK, 'satin', { x: w * 0.16 + s * 0.8, y: h + 0.75, z }); q.add(cyl(1.2, 1.2, 2.1, 16), '#6a3a2c', 'matte', { x: w * 0.16, y: h + 2.5, z: -2.4 }); q.add(cyl(1.32, 0.05, 0.8, 16, 0.02), INK, 'satin', { x: w * 0.16, y: h + 3.95, z: -2.4 }); }
     if (idx % 4 === 2) { q.add(box(w * 0.66, 2.3, 0.18, 0.04), '#c2402a', 'satin', { y: h + 2.2, z: -0.5 }); q.add(bx(w * 0.6, 1.9, 0.05), '#d98a3a', LIT, { y: h + 2.2, z: -0.38 }); for (const s of [-1, 1]) q.add(cyl(0.06, 0.06, 1.4, 6), INK, 'satin', { x: s * w * 0.26, y: h + 0.6, z: -0.6 }); }
   };
   for (const s of [-1, 1]) {
@@ -89,21 +94,21 @@ export function streetBlock() {
     const ws = s < 0 ? [10, 13, 9, 14] : [12, 9, 14, 11], hs = s < 0 ? [9.4, 11.4, 6.6, 9.6] : [6.6, 9.2, 6.4, 11]; let z = 0;
     ws.forEach((w, i) => { k.at({ x: s * W, z: -z - w / 2, ry: (-s * Math.PI) / 2 }, (q) => house(q, w, hs[i], i + (s < 0 ? 0 : 5))); z += w; });
     for (let i = 0; i < 3; i++) { // 弯脖路灯
-      const lz = -6 - i * (BLOCK / 3), x = s * 7.6; k.add(cyl(0.2, 0.13, 0.5, 10), INK, 'satin', { x, y: 0.4, z: lz }); k.add(cyl(0.075, 0.06, 5, 8), INK, 'satin', { x, y: 2.9, z: lz }); k.add(torus(0.62, 0.05, 6, 12, Math.PI), INK, 'satin', { x: x - s * 0.62, y: 5.35, z: lz });
-      k.add(lathe([[0.06, 0.2], [0.36, -0.04], [0.33, -0.05], [0.06, 0.12]], 14, 0.01), INK, 'satin', { x: x - s * 1.24, y: 5.3, z: lz }); k.add(sphere(0.2, 10, 8), '#ffc060', NEON, { x: x - s * 1.24, y: 5.22, z: lz });
+      const lz = -6 - i * (BLOCK / 3), x = s * 7.6; if (near) k.add(cyl(0.2, 0.13, 0.5, 10), INK, 'satin', { x, y: 0.4, z: lz }); k.add(cyl(0.075, 0.06, 5, 8), INK, 'satin', { x, y: 2.9, z: lz }); k.add(torus(0.62, 0.05, near ? 6 : 4, near ? 12 : 7, Math.PI), INK, 'satin', { x: x - s * 0.62, y: 5.35, z: lz });
+      k.add(lathe([[0.06, 0.2], [0.36, -0.04], [0.33, -0.05], [0.06, 0.12]], near ? 14 : 8, 0.01), INK, 'satin', { x: x - s * 1.24, y: 5.3, z: lz }); k.add(sphere(0.2, near ? 10 : 6, near ? 8 : 5), '#ffc060', NEON, { x: x - s * 1.24, y: 5.22, z: lz });
     }
-    k.add(cyl(0.16, 0.16, 0.7, 10), '#c8402a', 'gloss', { x: s * 7.5, y: 0.5, z: -13 }); k.add(sphere(0.17, 10, 8), '#c8402a', 'gloss', { x: s * 7.5, y: 0.88, z: -13 }); // 消防栓
-    k.add(box(0.7, 1.05, 0.6, 0.12), '#1f6f6b', 'paint', { x: s * 7.7, y: 0.72, z: -26 }); for (let i = 0; i < 3; i++) k.add(cyl(0.3, 0.34, 0.8, 12), i % 2 ? '#3a2c34' : '#4b3a3c', 'satin', { x: s * (8.4 + (i % 2) * 0.5), y: 0.58, z: -36 - i * 0.75 });
+    if (near) { k.add(cyl(0.16, 0.16, 0.7, 10), '#c8402a', 'gloss', { x: s * 7.5, y: 0.5, z: -13 }); k.add(sphere(0.17, 10, 8), '#c8402a', 'gloss', { x: s * 7.5, y: 0.88, z: -13 }); // 消防栓
+    k.add(box(0.7, 1.05, 0.6, 0.12), '#1f6f6b', 'paint', { x: s * 7.7, y: 0.72, z: -26 }); for (let i = 0; i < 3; i++) k.add(cyl(0.3, 0.34, 0.8, 12), i % 2 ? '#3a2c34' : '#4b3a3c', 'satin', { x: s * (8.4 + (i % 2) * 0.5), y: 0.58, z: -36 - i * 0.75 }); }
   }
   // 横过街道的彩旗与电线
-  for (const [z, sag, bulbs] of [[-9, 1.2, 1], [-31, 1, 1]]) for (let i = 0; i <= 22; i++) { const u = i / 22, x = -W + u * W * 2, y = 7.4 - Math.sin(u * Math.PI) * sag; if (i < 22) { const y2 = 7.4 - Math.sin(((i + 1) / 22) * Math.PI) * sag, dx = (W * 2) / 22; k.add(cyl(0.018, 0.018, Math.hypot(dx, y2 - y), 4, 0), INK, 'matte', { x: x + dx / 2, y: (y + y2) / 2, z, rz: Math.atan2(y2 - y, dx) - Math.PI / 2 }); } if (bulbs && i > 0 && i < 22) k.add(sphere(0.085, 6, 5), i % 3 ? '#ffb850' : '#ff7a3a', NEON, { x, y: y - 0.14, z }); }
-  const m = k.mesh({ cast: false, receive: false }); m.frustumCulled = false; return m;
+  for (const [z, sag, bulbs] of [[-9, 1.2, 1], [-31, 1, 1]]) for (let i = 0; i <= 22; i++) { const u = i / 22, x = -W + u * W * 2, y = 7.4 - Math.sin(u * Math.PI) * sag; if (i < 22 && !ref) { const y2 = 7.4 - Math.sin(((i + 1) / 22) * Math.PI) * sag, dx = (W * 2) / 22; k.add(cyl(0.018, 0.018, Math.hypot(dx, y2 - y), 4, 0), INK, 'matte', { x: x + dx / 2, y: (y + y2) / 2, z, rz: Math.atan2(y2 - y, dx) - Math.PI / 2 }); } if (bulbs && i > 0 && i < 22) k.add(near ? sphere(0.085, 6, 5) : bx(0.12, 0.12, 0.12), i % 3 ? '#ffb850' : '#ff7a3a', NEON, { x, y: y - 0.14, z }); }
+  const m = k.mesh({ cast: false, receive: false }), G = m.geometry; G.setIndex(facing(G, ref ? EYES.map(([x, y, z]) => [x, -y, z]) : EYES, true)); m.frustumCulled = false; return m;
 }
 
 /** 湿沥青：补丁、裂缝、水洼。一块 7×7 米，可平铺 */
 export function wetRoad() {
-  const N = tileNoise(8), M = bakeMaps(512, 512, (u, v, o) => {
-    const g = N(u, v, 256), g2 = N(u, v, 96), big = N.fbm(u, v, 3, 3), wet = N.fbm(u + 0.31, v + 0.17, 5, 4), pud = step(0.575, 0.6, wet), damp = step(0.47, 0.585, wet), cr = Math.abs(N.fbm(u + 0.6, v, 5, 4) - 0.5), crack = (1 - step(0.002, 0.007, cr)) * step(0.5, 0.62, N.fbm(u + 0.1, v + 0.7, 3, 2)), patch = u > 0.14 && u < 0.44 && v > 0.55 && v < 0.86 ? 1 : 0;
+  const N = tileNoise(8), BIG = N.grid(3, 3, 96), WET = N.grid(5, 4, 256, 0.31, 0.17), CR = N.grid(5, 4, 384, 0.6), CM = N.grid(3, 2, 64, 0.1, 0.7), M = bakeMaps(512, 512, (u, v, o) => {
+    const g = N(u, v, 256), g2 = N(u, v, 96), big = BIG(u, v), wet = WET(u, v), pud = step(0.575, 0.6, wet), damp = step(0.47, 0.585, wet), cr = Math.abs(CR(u, v) - 0.5), crack = (1 - step(0.002, 0.007, cr)) * step(0.5, 0.62, CM(u, v)), patch = u > 0.14 && u < 0.44 && v > 0.55 && v < 0.86 ? 1 : 0;
     let l = mix(38, 62, big) + (g - 0.5) * 34 + (g2 - 0.5) * 16; l = mix(l, 34 + g * 10, patch * 0.7); l *= 1 - crack * 0.55; l *= 1 - Math.max(pud, damp * 0.6) * 0.55;
     o.r = l * 1.12; o.g = l * 0.84; o.b = l * 0.96; o.h = mix(0.5 + (g - 0.5) * 0.35 + (g2 - 0.5) * 0.25 - crack * 0.5 + patch * 0.06, 0.45, pud); o.k = mix(mix(mix(0.86, 0.6, big) + g * 0.12, 0.4, damp), 0.05, pud);
   }, { bump: 0.16 });

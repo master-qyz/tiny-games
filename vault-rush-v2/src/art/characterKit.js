@@ -1,7 +1,7 @@
 // 角色通用部件：骨骼表、蒙皮权重、裤子、鞋、袖子、手套、上衣、眼睛、人脸。
 // 静止姿势 = 站直、双臂下垂，面朝 +Z（左手在 +X）。细节都用 sculpt.js 贴着曲面生成。
 import { Color } from 'three';
-import { capsule, tube, torus } from './kit.js';
+import { capsule, tube, torus, fine, detail } from './kit.js';
 import { Loft, Ball, skin, decal, ellipse, almond, pad, pipe, hoop, stitch, path } from './sculpt.js';
 import { clamp, smooth } from '../core/util.js';
 
@@ -12,7 +12,7 @@ export const BONES = [
   ['armR', 1, -0.235, 0.25, 0], ['foreR', 6, 0, -0.2, 0], ['handR', 7, 0, -0.2, 0],
   ['thighL', 0, 0.115, -0.02, 0], ['shinL', 9, 0, -0.24, 0], ['footL', 10, 0, -0.22, 0],
   ['thighR', 0, -0.115, -0.02, 0], ['shinR', 12, 0, -0.24, 0], ['footR', 13, 0, -0.22, 0],
-  ['bag', 1, 0, -0.08, -0.15], ['bagTop', 15, 0, 0.4, -0.12], ['ear', 2, 0, 0.5, 0], ['eyes', 2, 0, 0.3, 0.2],
+  ['bag', 1, 0, -0.08, -0.15], ['bagTop', 15, 0, 0.4, -0.12], ['ear', 2, 0, 0.5, 0], ['eyes', 2, 0, 0.3, 0.2], ['tail', 0, 0, 0.02, -0.13],
 ];
 export const B = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
 export const HY = 0.74 + 0.33 + 0.31; // 头球心高度
@@ -34,14 +34,14 @@ const outer = (s, o0, o1, z) => (s > 0 ? wrapZone(H + o0, H + o1, z) : wrapZone(
 
 // ---------------------------------------------------------------- 鞋
 /** 运动鞋 / 皮鞋：鞋底、鞋头、鞋带、后跟提带。dress=true 为皮鞋 */
-export function shoe(k, s, x, foot, { col, sole = CREAM, toe = null, trim = INK, dress = false, size = 1 }) {
+export function shoe(k, s, x, foot, { col, sole = CREAM, toe = null, trim = INK, lace = CREAM, dress = false, size = 1 }) {
   const o = { bone: foot };
   k.at({ x, y: 0, z: 0.045, sx: size, sz: size }, (q) => {
     const S = new Loft([[0, 0.07, 0.136, 0, 0, 2.5], [0.014, 0.083, 0.153, 0, 0, 2.5], [0.038, 0.083, 0.153, 0, 0, 2.5], [0.047, 0.077, 0.146, 0, 0, 2.5]]);
     skin(q, S, sole, dress ? 'polished' : 'rubber', { na: 16, nv: 3, ...o, ao: 0.5, zones: dress ? [] : [{ v: [0.42, 0.62], c: trim }] });
     const U = new Loft([[0.044, 0.079, 0.147, 0, 0, 2.4], [0.066, 0.08, 0.143, 0, -0.002, 2.4], [0.09, 0.075, 0.122, 0, -0.016, 2.3], [0.115, 0.067, 0.092, 0, -0.038, 2.2], [0.14, 0.063, 0.074, 0, -0.05, 2], [0.16, 0.062, 0.07, 0, -0.052, 2]]);
     skin(q, U, col, dress ? 'paint' : 'vinyl', { na: 16, nv: 5, ...o, zones: toe ? [{ a: [-0.85, 0.85], v: [0, 0.3], c: toe, s: 'rubber' }, { a: [2.5, PI], both: true, v: [0.28, 1], c: trim }] : [] });
-    if (!dress) for (let i = 0; i < 3; i++) q.add(pipe(U, [[-0.5 + i * 0.05, 0.5 + i * 0.15], [0, 0.46 + i * 0.15], [0.5 - i * 0.05, 0.5 + i * 0.15]], 0.0085, { h: 0.004, seg: 3, rad: 3 }), CREAM, 'fabric', { ...o, ao: 0 });
+    if (!dress) for (let i = 0; i < 3; i++) q.add(pipe(U, [[-0.5 + i * 0.05, 0.5 + i * 0.15], [0, 0.46 + i * 0.15], [0.5 - i * 0.05, 0.5 + i * 0.15]], 0.0085, { h: 0.004, seg: 3, rad: 3 }), lace, 'fabric', { ...o, ao: 0 });
     else q.add(hoop(U, 0.34, 0.004, { h: 0.001, a0: -1.2, a1: 1.2, n: 8, rad: 4 }), trim, 'matte', { ...o, ao: 0 });
   });
 }
@@ -106,18 +106,19 @@ export const collar = (k, col, { r = 0.15, t = 0.05, y = 1.06, surf = 'fabric', 
  * 大眼睛：黑底 + 彩色虹膜 + 瞳孔 + 一大一小两颗高光，全部贴着脸的曲面，眨眼由 eyes 骨骼压扁。
  * shape：轮廓；iris null 则是一颗亮黑豆豆眼；white 眼白颜色
  */
-export function eyes(k, S, { a = 0.4, el = 0.02, rx = 0.05, ry = 0.06, p0 = 0, p1 = 0, tilt = 0, iris = null, white = null, col = '#1a1110', dome = 0.012, look = 0.12, lid = null }) {
+export function eyes(k, S, { a = 0.4, el = 0.02, rx = 0.05, ry = 0.06, p0 = 0, p1 = 0, tilt = 0, iris = null, white = null, col = '#1a1110', dome = 0.012, look = 0.12, lid = null, glow = null, pupil = 0.62 }) {
   const v = Ball.el(el), o = { bone: B.eyes, ao: 0 };
-  k.both((q, s) => {
+  k.both((q, s) => fine(() => {
     const A = a * s, put = (outl, c, sf, opt) => q.add(decal(S, A, v, outl, opt), c, sf, o), e = p0 || p1 ? (s > 0 ? almond(rx, ry, p0, p1) : almond(rx, ry, p1, p0)) : ellipse(rx, ry, 16), R = Math.max(rx, ry), cx = -s * rx * look;
     // 每一层都顺着眼球的弧度鼓起来，不会互相穿插
     const on = (r, up) => ({ t: 0.0005, h: 0.004 + dome * (1 - (r / R) ** 2) + up, dome: dome * (r / R) ** 2 * 0.9 }), ir = Math.min(rx * 0.8, ry * (white ? 0.66 : 0.78));
     put(e, white || col, white ? 'gloss' : EYE, { t: 0.004, dome, rot: tilt * s });
     if (iris || white) put(ellipse(ir, ir * 1.06, 16), iris || col, EYE, { ...on(ir, 0.0025), ox: cx });
-    if (iris) put(ellipse(ir * 0.62, ir * 0.74, 14), col, EYE, { ...on(ir * 0.7, 0.0045), ox: cx, oy: ir * 0.06 });
+    if (glow) put(ellipse(ir * 0.74, ir * 0.5, 14), glow, 'lit', { ...on(ir * 0.7, 0.0035), ox: cx, oy: -ir * 0.42 }); // 虹膜下半圈透亮，像玻璃珠
+    if (iris) put(ellipse(ir * pupil, ir * pupil * 1.2, 14), col, EYE, { ...on(ir * 0.7, 0.0045), ox: cx, oy: ir * 0.08 });
     const hi = Math.min(rx, ry); put(ellipse(hi * 0.25, hi * 0.31, 10), '#ffffff', 'warm', { t: 0.0005, h: dome + 0.009, rings: [0.9], ox: cx + hi * 0.3, oy: hi * 0.38 }); put(ellipse(hi * 0.12, hi * 0.12, 6), '#ffffff', 'lit', { t: 0.0005, h: dome + 0.0085, rings: [0.9], ox: cx - hi * 0.3, oy: -hi * 0.34 });
     if (lid) q.add(pipe(S, almondTop(S, A, v, rx, ry, tilt * s), 0.0085, { h: 0.006, seg: 8, rad: 5 }), lid, 'vinyl', o);
-  });
+  }));
 }
 // 上眼线：沿眼睛上缘走的一道弧
 function almondTop(S, a, v, rx, ry, rot) { const r = 0.3, c = Math.cos(rot), s = Math.sin(rot); return Array.from({ length: 7 }, (_, i) => { const t = -1.08 + (i / 6) * 2.16, x = t * rx, y = ry * Math.sqrt(Math.max(0, 1 - (t / 1.15) ** 2)) + 0.006; return [a + (x * c - y * s) / r, v + (x * s + y * c) / (r * PI)]; }); }
@@ -126,7 +127,7 @@ export const blush = (k, S, a, el, r = 0.045, col = '#ff9c84') => k.both((q, s) 
 /** 贴在脸上的一笔（眉毛、花纹）：中间粗两头细 */
 export const brush = (k, S, a, el, len, wid, rot, col, { surf = 'vinyl', t = 0.006, both = true, p = 0.75, bone = B.head } = {}) => { const f = (q, s) => q.add(decal(S, a * s, Ball.el(el), almond(len / 2, wid / 2, p, p, 14), { t, rot: rot * s, dome: 0.002 }), col, surf, { bone, ao: 0 }); both ? k.both(f) : f(k, 1); };
 /** 嘴：a 坐标序列画线 */
-export const mouth = (k, S, pts, col = INK, r = 0.0055, h = 0.001) => k.add(pipe(S, pts.map(([a, el]) => [a, Ball.el(el)]), r, { h, seg: pts.length * 3, rad: 5 }), col, 'satin', { bone: B.head, ao: 0 });
+export const mouth = (k, S, pts, col = INK, r = 0.0055, h = 0.001) => k.add(pipe(S, pts.map(([a, el]) => [a, Ball.el(el)]), Math.max(r, detail.e * 0.6), { h, seg: pts.length * 3, rad: 5 }), col, 'satin', { bone: B.head, ao: 0 });
 /** 亮鼻头：黑色小三角 + 高光 */
 export function noseTip(k, { y, z, w = 0.045, h = 0.034, col = INK, d = 0.03 }) { const N = new Ball(w, h, d, { y, z, e: 2.2, mod: (p) => { p.x *= 1 + (p.y / h) * 0.28; } }), o = { bone: B.head, ao: 0 }; skin(k, N, col, 'glassy', { na: 12, nv: 8, ...o }); k.add(decal(N, 0.25, 0.74, ellipse(w * 0.3, h * 0.16, 8), { t: 0.001, h: 0.001 }), '#ffffff', 'lit', o); }
 

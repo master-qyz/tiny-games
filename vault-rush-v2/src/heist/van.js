@@ -4,6 +4,7 @@ import { LOOT } from '../data/config.js';
 import { clamp, damp, easeInOut, money } from '../core/util.js';
 import { createVan } from '../art/vehicles.js';
 import { lootMesh } from '../art/loot.js';
+import { toyTier } from '../art/toyShader.js';
 import { InstPool, pose } from './pool.js';
 
 // 车厢内的占地（格数 = 0.17m）、高度、缩放
@@ -27,6 +28,8 @@ export class VanDock {
     this.weight = 0; this.value = 0; this.base = 0; this.cap = S.run.stats.vanCap; this.dip = 0; this.dipV = 0; this.speed = 0; this.gone = false;
     this.pitch = 0; this._lastLand = 0; this.dirty = 0; this.arts = 0;
   }
+  /** 高档也用那只简化外壳替车身投影：轮廓一样，省两万多个三角形。车模换档时会改投影开关，所以每帧看一眼 */
+  _shade() { const hi = toyTier.hi; if (this._hi === hi) return; this._hi = hi; if (hi) this.root.traverse((o) => { if (o.name === 'caster') o.visible = true; else if (o.isMesh && o.castShadow && o.geometry.index?.count > 36000) o.castShadow = false; }); }
   get ratio() { return this.weight / this.cap; }
   inZone(x, z, m = 0) { return Math.abs(x - this.at.x) < 1.95 + m && z > this.at.rear - 0.1 && z < this.at.rear + 2.55 + m; }
   /** 车厢口中心（投篮目标） */
@@ -160,7 +163,7 @@ export class VanDock {
     if (this.dirty > 12) this._relayout();
     this.van.setLoad?.(this.ratio);
     this.root.position.y = -this.dip * 0.5; this.root.rotation.x = -this.dip * 0.25 + this.pitch;
-    this.van.animate(dt, { speed: this.speed, steer: 0, boost: this.boost || false, brake: this.speed < 0.1, damage: 0 });
+    this.van.animate(dt, { speed: this.speed, steer: 0, boost: this.boost || false, brake: this.speed < 0.1, damage: 0 }); this._shade();
   }
   /** 驶离。k: 0..1.6 秒进度 */
   depart(t, dt) {

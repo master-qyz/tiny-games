@@ -1,7 +1,7 @@
 // 三种终局：冲进正在关闭的车库 / 抢火车道口 / 飞跃升起的吊桥
 import * as THREE from 'three';
 import { createTrain } from '../art/vehicles.js';
-import { Kit, box, cyl, sphere, taper } from '../art/kit.js';
+import { Kit, box, cyl, hexa, sphere, taper } from '../art/kit.js';
 import { canvasTex, textTex, fitText } from '../art/materials.js';
 import { cityMesh } from '../art/buildings.js';
 import { CELL } from '../art/facade.js';
@@ -50,6 +50,10 @@ export class GarageFinale extends Finale {
       k.add(box(W * 2, 0.9, 0.95, 0.03), '#8a7a68', 'matte', { y: 0.45, z: 0.02 }); k.add(box(this.dw * 2 + 0.1, 0.95, 1.2, 0), '#6a5a50', 'matte', { y: -0.44 });
       for (const s of [-1, 1]) { k.cell(CELL.post(s > 0 ? 5 : 1), 0.9, 1.35, '#fff', 'satin', { x: s * (this.dw + 2.4), y: 2.2, z: -0.415, ry: Math.PI }); k.cell(CELL.post(s > 0 ? 2 : 6), 0.9, 1.35, '#fff', 'satin', { x: s * (this.dw + 3.5), y: 2.1, z: -0.415, ry: Math.PI, rz: s * 0.04 }); }
       k.add(box(1.1, 1.0, 0.55, 0.03), '#cfc4ae', 'satin', { x: W - 3.4, y: 3.4, z: -0.65 }); k.add(cyl(0.1, 0.1, 8.4, 6, 0), '#7d7468', 'satin', { x: -W + 1.2, y: 4.6, z: -0.52 });
+      for (const s of [-1, 1]) { // 门前院子：白篱笆、灌木、一摞旧轮胎
+        for (let i = 0; i < 14; i++) k.add(box(0.07, 0.95, 0.18, 0), trim, 'satin', { x: s * (w + 5), y: 0.6, z: -2.2 - i * 1.7 }); for (const y of [0.45, 0.85]) k.add(box(0.05, 0.09, 24, 0), trim, 'satin', { x: s * (w + 5), y, z: -13.4 });
+        for (let i = 0; i < 7; i++) k.add(new THREE.IcosahedronGeometry(0.75 + (i % 3) * 0.16, 1), i & 1 ? '#5f9a4c' : '#7fb04a', 'matte', { x: s * (w + 6.2 + (i % 2) * 0.7), y: 0.5, z: -3 - i * 3.4, sy: 0.8, ry: i }); for (let i = 0; i < 4; i++) k.add(cyl(0.5, 0.5, 0.3, 12), '#2f2a2c', 'rubber', { x: s * (this.dw + 5.6), y: 0.34 + i * 0.31, z: -1.6 - (i & 1) * 0.06 });
+      }
       for (const s of [-1, 1]) { k.add(cyl(0.3, 0.42, 0.4, 12), dark, 'satin', { x: s * (this.dw + 1.2), y: 4.6, z: -0.7 }); k.add(cyl(0.24, 0.1, 0.2, 10), '#ffd98a', 'hot', { x: s * (this.dw + 1.2), y: 4.36, z: -0.7 }); }
     }, { [wall]: D.brick, '#8a7a68': D.concrete, '#6a5a50': D.concrete });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.7), new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#fff', emissiveIntensity: 0.35, map: textTex(512, 136, (c, ww, hh) => { c.fillStyle = '#14504f'; c.fillRect(0, 0, ww, hh); c.strokeStyle = '#ffc23d'; c.lineWidth = 8; c.strokeRect(9, 9, ww - 18, hh - 18); fitText(c, '老周汽修', ww / 2, hh / 2 + 4, ww - 70, 92, { color: '#ffc23d', spacing: 10 }); }) }));
@@ -70,6 +74,7 @@ export class GarageFinale extends Finale {
     // 卷帘门：贴图条纹，随下降露出
     this.door = new THREE.Mesh(new THREE.PlaneGeometry(this.dw * 2, this.H), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.5, metalness: 0.25, map: canvasTex(256, 256, (c, ww, hh) => { for (let y = 0; y < hh; y += 16) { c.fillStyle = '#e9d9b4'; c.fillRect(0, y, ww, 16); c.fillStyle = '#c9b184'; c.fillRect(0, y + 11, ww, 5); } c.fillStyle = '#ef4a2a'; c.fillRect(0, hh - 34, ww, 18); }) }));
     this.door.position.z = 0; this.door.castShadow = true;
+    g.dyn.def('bit_door', () => mesh((k) => { for (let i = 0; i < 3; i++) k.add(box(2.1, 0.2, 0.07, 0.02), i ? '#e9d9b4' : '#ef4a2a', 'satin', { y: 0.1 + i * 0.21, z: (i & 1) * 0.03 }); }), 10); // 撞碎的门板
     this.root.add(front, sign, inside, lit, this.door); T.place(this.root, this.sd, 0, 0, 0);
     this.dents = 0; this._door();
   }
@@ -92,7 +97,7 @@ export class GarageFinale extends Finale {
         if (this.h >= 2.3) { g.stunt('压线入库', 2.5, 0); g.audio.play('whoosh'); this.slam = 14; g.win('甩掉了！', '车库门在警车鼻子前关上', { r: 9, a0: 0.95, w: -0.2, y: 2.2, ty: 2.3 }); }
         else { // 撞开卷帘门：门越低伤得越重
           const k = clamp((2.3 - this.h) / 1.7, 0.2, 1); van.v *= 0.55; this.torn = true;
-          for (let i = 0; i < 10; i++) g.bodies.add(g.dyn.get('o_barrier'), this.sd, (Math.random() - 0.5) * 6, 1 + Math.random() * 2, { vs: van.v * (0.6 + Math.random()), vx: (Math.random() - 0.5) * 10, vy: 5, spin: 9, scale: 0.55 });
+          for (let i = 0; i < 10; i++) g.bodies.add(g.dyn.get('bit_door'), this.sd, (Math.random() - 0.5) * 6, 1 + Math.random() * 2, { vs: van.v * (0.6 + Math.random()), vx: (Math.random() - 0.5) * 10, vy: 5, spin: 9 });
           this.door.visible = false;
           g.crash({ dmg: 14 + 40 * k, loss: 0.03 + 0.08 * k, shake: 1, at: [this.sd, van.x, 1.5], side: 1, heavy: true });
           if (van.hp > 0) g.win('撞门而入！', '卷帘门报销了，人还在', { r: 9, a0: 0.95, w: -0.2, y: 2.2, ty: 2.3 });
@@ -115,11 +120,25 @@ export class TrainFinale extends Finale {
     super(g);
     this.sc = g.plan.total - 150; this.trig = this.sc - 400; this.side = g.rng.chance(0.5) ? 1 : -1; // 火车从哪侧来
     const T = g.track, w = g.R.half;
-    const rails = mesh((k) => {
-      for (const z of [-0.75, 0.75]) k.add(box(180, 0.16, 0.12, 0.02), '#cfc8ba', 'metal', { y: 0.12, z });
-      for (let i = 0; i < 128; i++) { const x = -89.6 + i * 1.4; if (Math.abs(x) < w + 0.4) continue; k.add(box(0.36, 0.12, 2.5, 0.02), '#6b4636', 'matte', { x, y: 0.05 }); }
-      k.add(box(w * 2 + 1.2, 0.1, 3.4, 0.03), '#8a6a52', 'matte', { y: 0.02 });
-    }, { cast: false });
+    // 铁路走廊：两侧楼房让开（见 dress.js 的 rail），碎石路基、枕木、铁轨一直通到砖砌的桥洞口；路面上嵌木枕板
+    const E = 47, rails = cityMesh((k) => {
+      const BR = '#a4543f', CAP = '#e0c7a0', GR = '#8b7a6b', STEEL = '#cfc8ba', TIE = '#5f4434';
+      k.add(box(w * 2 + 1, 0.1, 3.6, 0), '#7c5a42', 'matte', { y: 0.005 }); for (const z of [-0.75, 0.75]) { k.add(box(w * 2 + 1, 0.1, 0.13, 0), STEEL, 'metal', { y: 0.025, z }); k.add(box(w * 2 + 1, 0.02, 0.1, 0), '#2a2426', 'matte', { y: 0.05, z: z * 0.84, ao: 0 }); }
+      k.both((q, s) => {
+        const x0 = w + 0.5, l = E + 3 - x0, x = s * (x0 + l / 2);
+        q.add(box(E + 3 - w - 4.8, 0.3, 11, 0), GR, 'matte', { x: s * (w + 4.8 + (E + 3 - w - 4.8) / 2), y: -0.02 }); q.add(taper(l, 0.3, 3.8, l, 2.6, 0), '#9a8878', 'matte', { x, y: 0.1 });
+        for (let i = 0; i < Math.floor(l / 0.95); i++) q.add(box(0.34, 0.14, 2.5, 0), TIE, 'matte', { x: s * (x0 + 0.5 + i * 0.95), y: 0.27 }); for (const z of [-0.75, 0.75]) q.add(box(l, 0.13, 0.12, 0), STEEL, 'metal', { x, y: 0.39, z });
+        for (const f of [-1, 1]) { // 走廊两侧的砖墙（临街那段由 dress.js 按楼的空档补）
+          q.add(box(E - w - 5, 2.3, 0.36, 0), BR, 'matte', { x: s * ((E + w + 5) / 2), y: 1.15, z: f * 5.1 }); q.add(box(E - w - 5, 0.18, 0.56, 0), CAP, 'satin', { x: s * ((E + w + 5) / 2), y: 2.36, z: f * 5.1 });
+          q.add(box(0.8, 2.9, 0.8, 0.04), CAP, 'satin', { x: s * (w + 5.2), y: 1.45, z: f * 5.1 });
+          q.add(box(4, 9.4, 5.4, 0.06), BR, 'matte', { x: s * (E + 1.5), y: 4.7, z: f * 5.9 }); // 桥洞两边的墩子
+        }
+        q.add(box(4, 3.2, 6.6, 0), BR, 'matte', { x: s * (E + 1.5), y: 7.8 }); q.add(box(4.5, 0.4, 17.6, 0.05), CAP, 'satin', { x: s * (E + 1.5), y: 9.5 }); q.add(box(0.2, 0.5, 6.8, 0), CAP, 'satin', { x: s * (E - 0.55), y: 6.3 });
+        q.add(box(0.1, 6.3, 6.4, 0), '#171214', 'matte', { x: s * (E + 3), y: 3.1, ao: 0 });
+        q.add(cyl(0.09, 0.11, 5, 7, 0), '#3b4a4c', 'satin', { x: s * (w + 8), y: 2.5, z: 3.2 }); q.add(box(0.3, 1.1, 0.42, 0.03), '#2a2426', 'satin', { x: s * (w + 8), y: 4.5, z: 3.2 }); q.add(sphere(0.13, 8, 6), '#ff3a1a', 'hot', { x: s * (w + 7.86), y: 4.75, z: 3.2 }); // 信号灯
+      });
+    }, { '#a4543f': D.brick, '#8b7a6b': D.gravel, '#9a8878': D.gravel, '#5f4434': D.wood, '#7c5a42': D.wood });
+    this.root.add(rails);
     // 道口警示：交叉牌 + 闪灯 + 起落杆
     this.arms = []; this.lights = [];
     for (const s of [-1, 1]) {
@@ -130,17 +149,22 @@ export class TrainFinale extends Finale {
       arm.add(mesh((k) => { for (let i = 0; i < 7; i++) k.add(box(w / 7, 0.16, 0.1, 0.02), i & 1 ? '#f8edd2' : '#ef4a2a', 'satin', { x: -s * (0.4 + (i + 0.5) * (w / 7)) }); }));
       arm.rotation.z = -s * 1.35; this.root.add(arm); this.arms.push([arm, s]);
     }
+    g.dyn.def('bit_arm', () => mesh((k) => { for (const s of [-1, 1]) k.add(box(0.55, 0.16, 0.1, 0.02), s > 0 ? '#f8edd2' : '#ef4a2a', 'satin', { x: s * 0.27, y: 0.08 }); }), 8); // 撞断的起落杆
     this.L = 96;
     this.train = createTrain(10); const TR = this.train.root || this.train; this.L = this.train.length || this.train.userData?.length || new THREE.Box3().setFromObject(TR).getSize(new THREE.Vector3()).z;
     this.tr = TR; TR.rotation.y = this.side > 0 ? Math.PI / 2 : -Math.PI / 2; TR.visible = false; this.root.add(TR); // 局部坐标里 +X 是道路左侧
     this.front = 400; this.sp = 24;
     // 便道土坡：来不及就从这里飞过火车
     this.rx = -this.side * (w - 2.5); this.r0 = this.sc - 31; this.rl = 14; this.rh = 3.3; this.rw = 2.6;
-    const mound = cityMesh((k) => {
-      const n = 7; for (let i = 0; i < n; i++) { const h = (this.rh * (i + 1)) / n; k.add(taper(this.rw * 2 + 1.4, h, this.rl / n + 0.06, this.rw * 2, this.rl / n + 0.06, 0.02), i & 1 ? '#b5794a' : '#c08652', 'matte', { y: h / 2 - 0.05, z: -this.rl / 2 + (i + 0.5) * (this.rl / n) }); }
-      k.add(box(0.7, 0.08, this.rl + 0.1, 0.02), '#ffc23d', 'satin', { x: this.rw - 0.5, y: this.rh / 2 + 0.17, rx: -Math.atan(this.rh / this.rl) }); k.add(box(0.7, 0.08, this.rl + 0.1, 0.02), '#ffc23d', 'satin', { x: -this.rw + 0.5, y: this.rh / 2 + 0.17, rx: -Math.atan(this.rh / this.rl) });
-      for (let i = 0; i < 16; i++) { const z = -this.rl / 2 + (i + 0.5) * (this.rl / 16), s = i & 1 ? 1 : -1; k.add(new THREE.IcosahedronGeometry(0.32 + (i % 3) * 0.14, 0), i % 3 ? '#b5794a' : '#9a6a44', 'matte', { x: s * (this.rw + 0.75), y: 0.14, z, ry: i }); }
-    }, { '#b5794a': D.gravel, '#c08652': D.gravel, '#9a6a44': D.rock });
+    const mound = cityMesh((k) => { // 土堆整成的斜面，上面铺一条木板跳台
+      const { rw, rh, rl } = this, a = -Math.atan(rh / rl), n = 13, e = Math.hypot(rl, rh) / n, z0 = -rl / 2;
+      const ramp = (w0, w1, y, c, x = 0) => k.add(hexa([[x - w0, -0.1, z0 - 0.5], [x + w0, -0.1, z0 - 0.5], [x - w1, y, z0], [x + w1, y, z0], [x - w0, -0.1, -z0 + 0.7], [x + w0, -0.1, -z0 + 0.7], [x - w1, rh + y, -z0], [x + w1, rh + y, -z0]], 0), c, 'matte');
+      ramp(rw + 1.5, rw + 0.1, -0.14, '#b5794a'); ramp(rw + 2.3, rw + 1.1, -1.5, '#9a6a44');
+      for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; k.add(box(rw * 2, 0.1, e - 0.05, 0.015), ['#c79257', '#b98048', '#d3a066'][(i * 5) % 3], 'satin', { y: rh * t - 0.05, z: z0 + rl * t, rx: a, ry: (i % 3 - 1) * 0.006 }); }
+      for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) { const t = (i + 0.5) / 9; k.add(box(0.26, 0.16, Math.hypot(rl, rh) / 9, 0), i & 1 ? '#2f2624' : '#ffc23d', 'satin', { x: s * (rw - 0.14), y: rh * t + 0.03, z: z0 + rl * t, rx: a }); } for (const t of [0.35, 0.68, 0.97]) k.add(box(0.2, rh * t + 0.3, 0.2, 0.02), '#7a4e30', 'satin', { x: s * (rw + 0.08), y: (rh * t) / 2 - 0.15, z: z0 + rl * t }); }
+      for (let i = 0; i < 18; i++) { const z = z0 + (i + 0.5) * (rl / 18), s = i & 1 ? 1 : -1; k.add(new THREE.IcosahedronGeometry(0.24 + ((i * 7) % 5) * 0.09, 0), ['#8a6040', '#b5794a', '#a87048'][i % 3], 'matte', { x: s * (rw + 1.5 + ((i * 3) % 4) * 0.16), y: 0.08, z, ry: i, rx: i * 2 }); }
+      k.add(box(rw * 2 + 0.3, 0.5, 0.12, 0.02), '#ef4a2a', 'satin', { y: rh - 0.42, z: -z0 + 0.12 });
+    }, { '#b5794a': D.gravel, '#9a6a44': D.gravel, '#8a6040': D.rock, '#a87048': D.rock, '#c79257': D.wood, '#b98048': D.wood, '#d3a066': D.wood });
     mound.position.set(-this.rx, 0, this.r0 + this.rl / 2 - this.sc); this.root.add(mound);
     const ab = arrowBoard(this.rx > 0 ? 1 : -1); ab.position.set(-(this.rx + Math.sign(this.rx) * (this.rw + 1.6)), 0, this.r0 - this.sc); this.root.add(ab);
     T.place(this.root, this.sc, 0, 0, 0);
@@ -178,7 +202,7 @@ export class TrainFinale extends Finale {
     if (!this.up && van.s > this.r0 - 0.4 && van.s < this.r0 + 2.4 && Math.abs(van.x - this.rx) < this.rw + 0.35) { this.up = true; g.launchK = 2.15; }
     else if (!this.up && van.s > this.r0 + 2 && van.s < this.r0 + this.rl && Math.abs(van.x - this.rx) < this.rw + van.hw) { van.x = this.rx - Math.sign(this.rx) * (this.rw + van.hw + 0.02); van.vx = -Math.sign(this.rx) * 2; }
     // 起落杆一撞就断
-    if (!this.snap && dist < 5.6 + van.hl && dist > 0 && down > 0.5 && van.h < 1.4) { this.snap = true; for (const [a] of this.arms) { a.visible = false; a.userData.gone = true; } for (let i = 0; i < 8; i++) g.bodies.add(g.dyn.get('o_barrier'), this.sc - 5.4, van.x + (Math.random() - 0.5) * 4, 1.1, { vs: van.v * (0.7 + Math.random() * 0.6), vx: (Math.random() - 0.5) * 12, vy: 6, spin: 10, scale: 0.34 }); g.crash({ dmg: 2, loss: 0, shake: 0.25, at: [this.sc - 5, van.x, 1], side: 1, light: true }); }
+    if (!this.snap && dist < 5.6 + van.hl && dist > 0 && down > 0.5 && van.h < 1.4) { this.snap = true; for (const [a] of this.arms) { a.visible = false; a.userData.gone = true; } for (let i = 0; i < 8; i++) g.bodies.add(g.dyn.get('bit_arm'), this.sc - 5.4, van.x + (Math.random() - 0.5) * 4, 1.1, { vs: van.v * (0.7 + Math.random() * 0.6), vx: (Math.random() - 0.5) * 12, vy: 6, spin: 10 }); g.crash({ dmg: 2, loss: 0, shake: 0.25, at: [this.sc - 5, van.x, 1], side: 1, light: true }); }
     if (van.s + van.hl > this.sc - 1.7 && van.s - van.hl < this.sc + 1.7) {
       if (occ && van.h < 4.0) { this.passed = true; g.lose('train'); return; }
       if (occ && !this.over) { this.over = true; g.stunt('飞越火车', 1.5, van.x); g.slow(0.3, 0.9); }

@@ -1,12 +1,16 @@
 // 城市与天空：调色板、路灯、树、广告牌、集装箱、门吊；楼房在 buildings.js，天空在 sky.js。
 import * as THREE from 'three';
-import { box, cyl, sphere, hexa, quad, tube, cachedGeo, cachedMesh, deform } from './kit.js';
+import { box, cyl, sphere, hexa, quad, tube, cachedGeo, cachedMesh as rawMesh, deform, withDetail } from './kit.js';
 import { texMat, textTex, fitText } from './materials.js';
+import { cityTier } from './facade.js';
 import { buildingGeo, cityMat, CityKit, VARIANTS } from './buildings.js';
 import { makeRng } from '../core/util.js';
 import { timeOf } from './times.js';
 import { skyDome } from './sky.js';
 
+// low / mid 档另存一份省料的模型（不做小倒角、少分段），键名带上档位，切画质不会串
+const LEAN = { e: 0.022, lite: 1 }, tag = (k) => (cityTier() < 2 ? k + '_' + cityTier() : k), lean = (fn) => (k) => (cityTier() < 2 ? withDetail(LEAN, () => fn(k)) : fn(k));
+const cachedMesh = (key, fn) => rawMesh(tag(key), lean(fn));
 const PI = Math.PI, INK = '#2f2430', CREAM = '#f6e6c4', STEEL = '#93a4a9', GOLD = '#ffc23a', RED = '#dd4a2c';
 
 // ---------------------------------------------------------------- 色板与天空（数据在 times.js，绘制在 sky.js）
@@ -40,7 +44,7 @@ export function tree(seed = 0) {
   return cachedMesh('ct_tree' + i, (k) => {
     if (i === 1) { k.add(cyl(0.2, 0.14, 1.2, 6, 0), '#7a4a34', 'matte', { y: 0.6 }); for (let j = 0; j < 4; j++) { const r = 1.55 - j * 0.33, y = 1.35 + j * 0.92; k.add(cyl(r, 0.08, 1.55, 9, 0), shadeY('#1f5f50', '#4f9a6c', y - 0.7, y + 0.9), 'matte', { y: y + 0.4, ry: j * 0.35, rz: (j & 1 ? 1 : -1) * 0.03 }); } return; }
     const [a, b, tk] = i ? ['#c4502c', '#ffb03c', '#6a4038'] : ['#3f7a48', '#a3c45a', '#80523a']; k.add(cyl(0.22, 0.13, 2.2, 7, 0), tk, 'matte', { y: 1.1 }); k.add(tube([[0, 1.5, 0], [0.5, 2.2, 0.15], [0.75, 2.8, 0.2]], 0.08, 3, 5), tk, 'matte');
-    for (const [x, y, z, r, d] of i ? [[0, 3.5, 0, 1.35, 2], [0.85, 2.9, 0.35, 0.85, 1], [-0.75, 2.85, -0.3, 0.9, 1]] : [[0, 3.1, 0, 1.5, 2], [0.9, 2.65, 0.45, 0.95, 1], [-0.95, 2.6, 0.1, 0.95, 1], [0.1, 4.1, -0.25, 0.95, 1]]) k.add(leaf(r, d, i * 7 + r * 10 + x), shadeY(a, b, 1.8, 4.6), 'matte', { x, y, z, sy: 0.9, ao: 0.4 });
+    for (const [x, y, z, r, d] of i ? [[0, 3.5, 0, 1.35, 2], [0.85, 2.9, 0.35, 0.85, 1], [-0.75, 2.85, -0.3, 0.9, 1]] : [[0, 3.1, 0, 1.5, 2], [0.9, 2.65, 0.45, 0.95, 1], [-0.95, 2.6, 0.1, 0.95, 1], [0.1, 4.1, -0.25, 0.95, 1]]) k.add(leaf(r, cityTier() ? d : 1, i * 7 + r * 10 + x), shadeY(a, b, 1.8, 4.6), 'matte', { x, y, z, sy: 0.9, ao: 0.4 });
   });
 }
 /** 立柱广告牌：画面朝 +Z，8×3.6m，底边离地 3.6m */
@@ -63,8 +67,8 @@ const rib = (c) => { const g = hexa(c, 0), I = [...g.index.array]; g.setIndex([.
 /** 集装箱：宽 2.44（X）、高 2.6、长 6.06（Z），箱门在 +Z */
 export function container(seed = 0) {
   const i = Math.abs(Math.floor(seed)) % 4, [c, d] = CONT[i];
-  const g = cachedGeo('ct_cont' + i, () => {
-    const k = new CityKit({ ao: 0.2 }), n = 11, L = 5.86, e = L / n; k.add(box(2.36, 2.44, 5.98, 0), d, 'satin', { y: 1.3 });
+  const g = cachedGeo(tag('ct_cont' + i), () => {
+    const k = new CityKit({ ao: 0.2 }), n = cityTier() < 2 ? 8 : 11, L = 5.86, e = L / n; k.add(box(2.36, 2.44, 5.98, 0), d, 'satin', { y: 1.3 });
     for (const s of [1, -1]) { // 瓦楞侧壁
       for (let j = 0; j < n; j++) { const z = -L / 2 + e * (j + 0.5); k.add(rib([[-e * 0.34, -1.12, 0], [e * 0.34, -1.12, 0], [-e * 0.34, 1.12, 0], [e * 0.34, 1.12, 0], [-e * 0.2, -1.12, 0.05], [e * 0.2, -1.12, 0.05], [-e * 0.2, 1.12, 0.05], [e * 0.2, 1.12, 0.05]]), c, 'satin', { x: s * 1.17, y: 1.3, z, ry: (s * PI) / 2 }); }
       k.add(box(0.12, 0.16, 6.06, 0), d, 'satin', { x: s * 1.17, y: 0.1 }); k.add(box(0.12, 0.14, 6.06, 0), d, 'satin', { x: s * 1.17, y: 2.52 }); for (const z of [1, -1]) k.add(box(0.14, 2.58, 0.14, 0), d, 'satin', { x: s * 1.16, y: 1.3, z: z * 2.97 });

@@ -5,7 +5,10 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 const HEAD = /* glsl */`
 precision highp float;
-in vec2 vUv; layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oN;
+in vec2 vUv; layout(location = 0) out vec4 oA;
+#ifdef NRM
+layout(location = 1) out vec4 oN;
+#endif
 uniform float M; uniform vec3 c0, c1, c2, c3, c4;
 float h1(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
@@ -21,9 +24,12 @@ vec3 marble(vec2 q, vec3 b, vec3 v, float s, float amt){
 `;
 const TAIL = /* glsl */`
 void main(){ vec2 p = vUv * M; vec3 c, d; float h, r, hx, hz, q; const float e = .006;
-  surf(p, c, h, r); surf(p + vec2(e, 0.), d, hx, q); surf(p + vec2(0., e), d, hz, q);
-  vec3 n = normalize(vec3(h - hx, e, h - hz));
-  oA = vec4(clamp(c, 0., 1.), clamp(r, .04, 1.)); oN = vec4(clamp(n.x * 2., -1., 1.) * .5 + .5, clamp(n.z * 2., -1., 1.) * .5 + .5, clamp(.5 + h * 40., 0., 1.), 1.); }`;
+  surf(p, c, h, r); oA = vec4(clamp(c, 0., 1.), clamp(r, .04, 1.));
+  #ifdef NRM
+  surf(p + vec2(e, 0.), d, hx, q); surf(p + vec2(0., e), d, hz, q); vec3 n = normalize(vec3(h - hx, e, h - hz));
+  oN = vec4(clamp(n.x * 2., -1., 1.) * .5 + .5, clamp(n.z * 2., -1., 1.) * .5 + .5, clamp(.5 + h * 40., 0., 1.), 1.);
+  #endif
+}`;
 
 // 每种铺法：m = 贴图覆盖多少米；surf(p 米) → 颜色 c、高度 h(米)、粗糙度 r
 const KIND = {
@@ -32,16 +38,16 @@ const KIND = {
     vec3 chip(vec2 p, float s, float den, vec3 b, float seed, out float hit){ vec2 g = p * s, gi = floor(g); hit = 0.; vec3 o = b;
       for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = gi + vec2(x, y), w = mod(c, M * s) + seed; float k = h1(w + 3.3); if (k > den) continue;
         vec2 d = c + .2 + .6 * h2(w) - g; float a = h1(w + 9.1) * 6.28, ca = cos(a), sa = sin(a); d = vec2(ca * d.x - sa * d.y, sa * d.x + ca * d.y); d.y *= 1.2 + h1(w + 5.) * .9;
-        float R = .16 + .24 * h1(w + 1.7), t = abs(d.x) * .7 + abs(d.y) * .7, l = max(length(d), t * 1.05); if (l < R) { float q = h1(w + 7.7); o = q < .3 ? c2 : q < .52 ? c3 : q < .78 ? mix(b, vec3(1.), .7) : mix(b, vec3(.25, .17, .13), .55); hit = 1.; } }
+        float R = .16 + .24 * h1(w + 1.7), t = abs(d.x) * .7 + abs(d.y) * .7, l = max(length(d), t * 1.05); if (l < R) { float q = h1(w + 7.7); o = q < .26 ? mix(b, c2, .8) : q < .46 ? mix(b, c3, .85) : q < .8 ? mix(b, vec3(1.), .6) : mix(b, vec3(.72, .47, .27), .5); hit = 1.; } }
       return o; }
     void surf(vec2 p, out vec3 c, out float h, out float r){ vec2 id = floor(p), f = p - id; id = mod(id, M); float j = edge(f, vec2(1.)), ck = mod(id.x + id.y, 2.), a, b;
-      vec3 base = mix(c0, c1, ck) * (.95 + .09 * h1(id + 2.)) * (.94 + .12 * vn(p * 3., M * 3.)); c = mix(base, chip(p, 24., .55, base, 3., a), .7); c = mix(c, chip(p, 11., .3, c, 40., b), .75);
+      vec3 base = mix(c0, c1, ck) * (.95 + .09 * h1(id + 2.)) * (.94 + .12 * vn(p * 3., M * 3.)); c = mix(base, chip(p, 22., .4, base, 3., a), .5); c = mix(c, chip(p, 9., .24, c, 40., b), .72);
       vec2 t = h2(id + 5.) - .5; h = dot(f - .5, t) * .012 + smoothstep(.0, .012, j) * .0012; r = .26 + .07 * h1(id) + .06 * vn(p * 9., M * 9.) - .05 * max(a, b);
       float s = 1. - smoothstep(.009, .013, j); c = mix(c, c4, s); r = mix(r, .34, s); }`],
   // 2m 大理石板错缝
   slab: [4, /* glsl */`
     void surf(vec2 p, out vec3 c, out float h, out float r){ float row = floor(p.y); vec2 sz = vec2(2., 1.), q = vec2(p.x + mod(row, 2.), p.y), id = floor(q / sz), f = q - id * sz; id = mod(id, vec2(M / 2., M)); float j = edge(f, sz), k = h1(id + 4.);
-      c = marble(f + h2(id) * 60., mix(c0, c1, step(.62, k)) * (.95 + .08 * k), c2, .9, 1.); c = mix(c, c * .82, pow(vn(f * 2.2 + k * 30., 999.), 3.));
+      c = marble(f + h2(id) * 60., mix(c0, c1, step(.62, k)) * (.95 + .08 * k), c2, .8, .72); c = mix(c, c * .9, pow(vn(f * 2.2 + k * 30., 999.), 3.));
       vec2 t = h2(id + 7.) - .5; h = dot(f / sz - .5, t) * .014 + smoothstep(0., .012, j) * .0012; r = .17 + .06 * k + .05 * vn(p * 6., M * 6.); float s = 1. - smoothstep(.007, .012, j); c = mix(c, c4, s); r = mix(r, .6, s); }`],
   // 1m 玫瑰大理石，四角嵌菱形深石
   cabochon: [4, /* glsl */`
@@ -84,9 +90,9 @@ const KIND = {
       c = mix(c0, c1, m) * (.86 + .1 * n + .1 * wv * wy); r = 1.; h = (wv * wy * .0016 + n * .0008) + m * .002; }`],
   // 沥青：石子 + 修补 + 细裂缝
   asphalt: [6, /* glsl */`
-    void surf(vec2 p, out vec3 c, out float h, out float r){ float S = 42.; vec2 g = p * S, gi = floor(g); float bd = 9., bk = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 q = gi + vec2(x, y), w = mod(q, M * S); vec2 d = q + h2(w) - g; float l = dot(d, d); if (l < bd) { bd = l; bk = h1(w + 6.); } }
-      float st = 1. - smoothstep(.05, .3, bd), big = fbm(p * .5, M * .5), mid = fbm(p * 2.5, M * 2.5); c = mix(c0, c1, big * .8 + mid * .3) * (.88 + .2 * mid); c = mix(c, bk > .72 ? c2 : bk > .5 ? c * 1.3 : c * .72, st * .6);
-      vec2 wp = p * .5 + .35 * vec2(vn(p * 2., M * 2.), vn(p * 2. + 5., M * 2.)) + .06 * vec2(vn(p * 8., M * 8.), vn(p * 8. + 5., M * 8.)); float cr = abs(vn(wp, M * .5) - .5), ck = (1. - smoothstep(.0, .005, cr)) * smoothstep(.46, .7, vn(p + 3., M)); c = mix(c, c * .6, ck); r = .9 - .1 * st * bk; h = st * .003 * (.4 + bk) - ck * .008 + mid * .002; }`],
+    void surf(vec2 p, out vec3 c, out float h, out float r){ float S = 30.; vec2 g = p * S, gi = floor(g); float bd = 9., bk = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 q = gi + vec2(x, y), w = mod(q, M * S); vec2 d = q + h2(w) - g; float l = dot(d, d); if (l < bd) { bd = l; bk = h1(w + 6.); } }
+      float st = 1. - smoothstep(.05, .3, bd), big = fbm(p * .5, M * .5), mid = fbm(p * 2.5, M * 2.5); c = mix(c0, c1, big * .8 + mid * .3) * (.94 + .1 * mid); c = mix(c, bk > .86 ? c2 : bk > .45 ? c * 1.09 : c * .9, st * .55);
+      vec2 wp = p * .5 + .35 * vec2(vn(p * 2., M * 2.), vn(p * 2. + 5., M * 2.)) + .06 * vec2(vn(p * 8., M * 8.), vn(p * 8. + 5., M * 8.)); float cr = abs(vn(wp, M * .5) - .5), ck = (1. - smoothstep(.0, .005, cr)) * smoothstep(.46, .7, vn(p + 3., M)); c = mix(c, c * .78, ck); r = .9 - .1 * st * bk; h = st * .0016 * (.4 + bk) - ck * .005 + mid * .0015; }`],
   // 人行道方砖 0.5m
   paver: [4, /* glsl */`
     void surf(vec2 p, out vec3 c, out float h, out float r){ const float S = .5; vec2 q = p / S, id = floor(q), f = (q - id) * S; id = mod(id, M / S); float k = h1(id + 4.), j = edge(f, vec2(S)); c = mix(c0, c1, k) * (.9 + .16 * fbm(p * 5., M * 5.)); r = .82; h = (k - .5) * .004 + smoothstep(0., .02, j) * .006; float s = 1. - smoothstep(.008, .018, j); c = mix(c, c4, s); }`],
@@ -95,15 +101,16 @@ const KIND = {
 const cache = new Map(), KEEP = 7;
 /**
  * @param kind 铺法  @param colors 最多 5 个颜色 [主色, 次色, 脉络/碎粒, 点缀, 缝]
+ * @param nrm 要不要法线（中低档不采，就不烘）
  * @returns { a, n, m }  a、n 为贴图（共享，不随场景释放），m 为覆盖米数
  */
-export function tileSet(renderer, kind, colors, size = 1024) {
-  const key = kind + colors.join() + size, old = cache.get(key); if (old) { cache.delete(key); cache.set(key, old); return old; }
+export function tileSet(renderer, kind, colors, size = 1024, nrm = true) {
+  const key = kind + colors.join() + size + nrm, old = cache.get(key); if (old) { cache.delete(key); cache.set(key, old); return old; }
   const [m, src] = KIND[kind], U = { M: { value: m } }; for (let i = 0; i < 5; i++) U['c' + i] = { value: srgb(colors[i] || '#888888') };
-  const rt = new THREE.WebGLRenderTarget(size, size, { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: size > 512 ? 8 : 2 });
-  const q = new FullScreenQuad(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, vertexShader: 'in vec3 position; in vec2 uv; out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: HEAD + src + TAIL, depthTest: false, depthWrite: false }));
+  const rt = new THREE.WebGLRenderTarget(size, size, { count: nrm ? 2 : 1, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: size > 512 ? 8 : 2 });
+  const q = new FullScreenQuad(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, vertexShader: 'in vec3 position; in vec2 uv; out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: HEAD + src + TAIL, defines: nrm ? { NRM: '' } : {}, depthTest: false, depthWrite: false }));
   renderer.setRenderTarget(rt); q.render(renderer); renderer.setRenderTarget(null); q.material.dispose(); q.dispose();
-  const s = { a: rt.textures[0], n: rt.textures[1], m, rt }; for (const t of rt.textures) t.userData = { shared: true };
+  const s = { a: rt.textures[0], n: rt.textures[1] || null, m, rt, kind, colors, size }; for (const t of rt.textures) t.userData = { shared: true };
   cache.set(key, s); if (cache.size > KEEP) { const [k0, r0] = cache.entries().next().value; cache.delete(k0); r0.rt.dispose(); }
   return s;
 }

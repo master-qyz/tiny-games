@@ -6,11 +6,14 @@ import { makeRng, clamp, damp } from '../core/util.js';
 import { initMaterials, billMat, canvasTex } from '../art/materials.js';
 import { createCharacter } from '../art/characters.js';
 import { createVan, createPolice } from '../art/vehicles.js';
+import { toyTier } from '../art/toyShader.js';
+import { Kit, cyl, sphere } from '../art/kit.js';
 import { lootMesh, goldGeo, goldMat } from '../art/loot.js';
 import { Rig } from './rig.js';
 import { posterSky, skyline, streetBlock, wetRoad, BLOCK, SUN, HAZE } from './posterSet.js';
 import { glow, motes, reuseEnv } from './surfaces.js';
 
+const MIRROR = 3; // 只在路面倒影里出现的图层
 const BARS = 8, BILLS = 64, NEAR = 7, SPEED = 6.4;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
 /** 贴着镜头飘过的大钞票：[横, 竖, 离镜头几米, 大小, 转速]，横竖以空白区半宽 / 半高为 1，避开标题字和按钮 */
@@ -52,8 +55,9 @@ export class Poster {
     const line = new THREE.MeshStandardMaterial({ color: '#f0bd6c', roughness: 0.62 });
     for (const x of [-6.1, 6.1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 126), line); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.008, -48); m.receiveShadow = true; s.add(m); }
     this.dash = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.24, 2.6).rotateX(-Math.PI / 2), line, 24); this.dash.receiveShadow = true; this.dash.frustumCulled = false; s.add(this.dash);
-    const a = streetBlock(); this.blocks = [a, a.clone(), a.clone()]; this.blocks.forEach((b) => { b.frustumCulled = false; s.add(b); });
-    const rf = (this.rf = new Reflection(this.ctx.engine, { y: 0, far: 200 })); rf.apply(this.roadMat, { strength: 0.14, edge: 0.9, blur: 1.6, gloss: 0.72, warp: 0.08 }); rf.hide.push(road, base, this.dash); s.userData.reflect = rf;
+    const L = [0, 1, 2].map(streetBlock); // 每段街区三个版本：近处全细节、远处省面、倒影专用
+    this.blocks = Array.from({ length: 3 }, () => { const g = new THREE.Group(), v = L.map((m) => { const o = m.clone(); o.frustumCulled = false; g.add(o); return o; }); v[2].layers.set(MIRROR); s.add(g); return { g, v }; });
+    const rf = (this.rf = new Reflection(this.ctx.engine, { y: 0, far: 200 })); rf.apply(this.roadMat, { strength: 0.14, edge: 0.9, blur: 1.6, gloss: 0.72, warp: 0.08 }); rf.cam.layers.enable(MIRROR); rf.hide.push(road, base, this.dash, ...this.blocks.flatMap((b) => [b.v[0], b.v[1]])); s.userData.reflect = rf;
   }
   gang() {
     const s = this.scene, add = (kind, x, z, st, opt = {}) => { const c = createCharacter({ kind, seed: Math.round(x * 7 + z * 13 + 50), ...opt }); c.root.position.set(x, 0, z); s.add(c.root); return { c, x, z, st, ph: x * 1.7 + z }; };
@@ -63,12 +67,17 @@ export class Poster {
     const runner = add('runner', -1.5, 0.35, { speed: 5.8, carry: 'none' }), muscle = add('muscle', 1.95, 0.1, { speed: 5, carry: 'shoulder' }), smith = add('smith', -2.55, -1.9, { speed: 5.4, carry: 'two' });
     const sack = lootMesh('coin'); muscle.c.anchors.shoulder.add(sack);
     const art = lootMesh('painting', { seed: 1 }); art.scale.setScalar(0.72); smith.c.anchors.hands.add(art); runner.c.setBag(1);
-    const guards = [[-0.95, -7.2], [0.95, -8.6], [-4.4, -8.4]].map(([x, z]) => add('guard', x, z, { speed: 5.2 }));
+    // 后排的保安和警车小而虚：用省面的模型，影子由简单的替身来投，不进倒影
+    const lean = (fn) => { const { hi, lod } = toyTier; toyTier.hi = false; toyTier.lod = 0.55; try { return fn(); } finally { toyTier.hi = hi; toyTier.lod = lod; } };
+    const guards = lean(() => [[-0.95, -7.2], [0.95, -8.6], [-4.4, -8.4]].map(([x, z]) => add('guard', x, z, { speed: 5.2 })));
+    const dk = new Kit({ ao: 0 }); dk.add(sphere(0.52, 8, 6), '#000', 'matte', { y: 1.42 }); dk.add(cyl(0.4, 0.3, 0.75, 8, 0), '#000', 'matte', { y: 0.78 }); dk.both((q, s) => q.add(cyl(0.11, 0.13, 0.55, 6, 0), '#000', 'matte', { x: s * 0.15, y: 0.26, z: s * 0.22, rx: s * -0.5 })); const dg = dk.geometry(), dm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    for (const a of guards) { a.c.mesh.castShadow = a.c.mesh.receiveShadow = false; const m = new THREE.Mesh(dg, dm); m.castShadow = true; a.c.root.add(m); this.rf.hide.push(a.c.root); }
     this.cast = [this.hero, runner, muscle, smith, ...guards];
-    const van = (this.van = createVan({ level: 2 })); van.root.position.set(3.75, 0, -3.4); van.root.rotation.y = -0.14; van.setLoad?.(1); s.add(van.root);
+    const van = (this.van = createVan({ level: 2 })); van.root.position.set(3.75, 0, -3.4); van.root.rotation.y = -0.14; van.setLoad(1, { pile: false }); s.add(van.root); // 车厢里的钱堆在这个角度看不见，不画
+    this.lite = () => { van.root.traverse((o) => { if (o.name === 'caster') o.visible = true; else if (o.isMesh) o.castShadow = false; }); }; this.ctx.engine.onQuality.add(() => { this.relite = 2; }); this.relite = 2; // 车身影子也用替身
     // 两辆警车亮着大灯追上来，警灯把雾染成一红一蓝
     this.cops = [[-3.1, -14.5, 0.08], [1.7, -19, -0.03]].map(([x, z, yaw], i) => {
-      const c = createPolice({ kind: 'car' }); c.root.position.set(x, 0, z); c.root.rotation.y = yaw; s.add(c.root);
+      const c = lean(() => createPolice({ kind: 'car' })); c.root.traverse((o) => { o.castShadow = false; }); this.rf.hide.push(c.root); c.root.position.set(x, 0, z); c.root.rotation.y = yaw; s.add(c.root);
       const L = [glow('#fff0c8', 1.5, 1.5), glow('#fff0c8', 1.5, 1.5), glow('#ff4a2a', 3.2, 0.9), glow('#5f8cff', 3.2, 0.9)]; L.forEach((g) => s.add(g)); return { c, x, z, L, i };
     });
     this.lamps = [glow('#ffe6b0', 1.1, 0.9), glow('#ffe6b0', 1.1, 0.9)]; this.lamps.forEach((g) => s.add(g));
@@ -97,12 +106,12 @@ export class Poster {
     const run = t * SPEED; for (const m of this.maps) m.offset.y = -((run / 7) % 1);
     for (let i = 0; i < 24; i++) { let z = 14 - ((i * 5 + run) % 120); z = z < -92 ? z + 120 : z; _m.makeTranslation(i % 2 ? 2.1 : -2.1, 0.01, z); this.dash.setMatrixAt(i, _m); }
     this.dash.instanceMatrix.needsUpdate = true;
-    this.blocks.forEach((b, i) => { b.position.z = 20 + BLOCK - ((run + i * BLOCK) % (BLOCK * 3)); });
+    this.blocks.forEach((b, i) => { const z = (b.g.position.z = 20 + BLOCK - ((run + i * BLOCK) % (BLOCK * 3))), d = this.camera.position.z - z; b.v[0].visible = d < 24 && d > -BLOCK; b.v[1].visible = d >= 24; b.v[2].visible = d > -BLOCK; });
     for (const a of this.cast) { a.c.root.position.x = a.x + Math.sin(t * 0.7 + a.ph) * 0.16; a.c.root.position.z = a.z + Math.sin(t * 0.53 + a.ph * 2) * 0.22; a.c.root.rotation.y = a.yaw || 0; a.c.animate(dt, a.st); }
     // 金塔：越往上晃得越厉害
     const sw = Math.sin(t * 2.3) * 0.5 + Math.sin(t * 3.7 + 1) * 0.3;
     this.tower.forEach((m, i) => { const k = (i / BARS) ** 1.55; m.position.set(0.1 + (sw + 0.35) * k * 0.6, i * 0.128, Math.cos(t * 2.9) * k * 0.13); m.rotation.set(0, i % 2 ? 0.08 : -0.06, -(sw + 0.35) * k * 0.42); });
-    const V = this.van.root; V.position.x = 3.75 + Math.sin(t * 0.6) * 0.18; V.position.y = Math.abs(Math.sin(t * 9)) * 0.03; this.van.animate(dt, { speed: 9, steer: Math.sin(t * 0.6) * 0.2, damage: 0 });
+    const V = this.van.root; V.position.x = 3.75 + Math.sin(t * 0.6) * 0.18; V.position.y = Math.abs(Math.sin(t * 9)) * 0.03; this.van.animate(dt, { speed: 9, steer: Math.sin(t * 0.6) * 0.2, damage: 0 }); if (this.relite && !--this.relite) this.lite();
     this.lamps.forEach((g, i) => g.position.set(V.position.x + (i ? 0.72 : -0.72) - 0.38, 0.95, V.position.z + 2.75));
     for (const p of this.cops) {
       const R = p.c.root, on = Math.sin(t * 11 + p.i * 2) > 0; R.position.x = p.x + Math.sin(t * 0.8 + p.i * 2) * 0.5; p.c.animate(dt, { speed: 9, steer: Math.sin(t * 0.8) * 0.3, siren: true, damage: 0 });

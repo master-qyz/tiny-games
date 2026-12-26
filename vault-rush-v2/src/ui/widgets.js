@@ -38,7 +38,7 @@ export function slider(label, value, onchange, { min = 0, max = 1, step = 0.05, 
 /** 分段选择 */
 export function segment(label, options, value, onchange, ic) {
   const btns = options.map(([v, t]) => h('button.seg' + (v === value ? '.on' : ''), { type: 'button', 'aria-pressed': v === value, onclick: () => { btns.forEach((b, i) => { const on = options[i][0] === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); onchange(v); } }, t));
-  return h('div.set-row', h('span.set-name', ic && icon(ic), label), h('div.segs', btns));
+  return h('div.set-row' + (options.length > 4 ? '.wide' : ''), h('span.set-name', ic && icon(ic), label), h('div.segs', btns));
 }
 
 const isNumCh = (c) => /[\d.,+\-$%万亿兆]/.test(c);

@@ -23,7 +23,7 @@ const LIGHT = /* glsl */`
       #else
       for (int i = -1; i < 2; i++) { float sn = uLamp.x + (k + float(i)) * uLamp.y,
       #endif
-       sd = mod(floor(sn / uLamp.y + .5), 2.) * 2. - 1., dx = x - sd * (w - uLamp.z), ds = s - sn; o += uLampC * uLamp.w * bulb(dx * dx + ds * ds, 4.6); } }
+       sd = mod(floor(sn / uLamp.y + .5), 2.) * 2. - 1., dx = x - sd * (w - uLamp.z), ds = s - sn; o += uLampC * uLamp.w * bulb(dx * dx + ds * ds, 4.6 + 2.4 * uWet); } }
       if (uShopC.r > 0.) { float a = abs(x) - w, c = floor(s / 7.3), f = fract(s / 7.3), v = fract(sin(c * 12.9 + sign(x) * 4.1) * 437.5); o += uShopC * (.25 + v) * smoothstep(0., .18, f) * smoothstep(1., .82, f) * exp(-abs(4.4 - a) * .42) * step(a, 5.); }
     } else if (z > 1.5 && z < 2.5) { float ds = mod(s, 8.) - 4., a = x - .5 * w, b = x + .5 * w; o += uTunC * (bulb(a * a + ds * ds, 3.4) + bulb(b * b + ds * ds, 3.4)); }
     else if (z > 2.5 && z < 3.5) { float m = mod(s, 40.), ds = m - 7. - 13. * clamp(floor((m - 7.) / 13. + .5), 0., 2.); o += uLampC * max(.5, uLamp.w * 1.1) * bulb(x * x * .6 + ds * ds, 3.6); }
@@ -32,10 +32,10 @@ const LIGHT = /* glsl */`
     return o;
   }
   #ifdef STREAK
-  // 中画质没有镜面倒影：湿路上每盏路灯各拖一道拉长的光带
-  vec3 lampStreak(vec4 p, float rough){ if (uLamp.w <= 0. || floor(p.z + .5) != 1.) return vec3(0.); vec2 V = vec2(p.x - uCam.x, p.y - uCam.y); float tv = uCam.z / max(1., length(V)); vec3 o = vec3(0.); float k = floor((p.y - uLamp.x) / uLamp.y + .5);
-    for (int i = 0; i < 3; i++) { float sn = uLamp.x + (k + float(i)) * uLamp.y, sd = mod(floor(sn / uLamp.y + .5), 2.) * 2. - 1.; vec2 L = vec2(sd * (p.w - .1) - p.x, sn - p.y); if (L.y < .5) continue; float a = L.x / L.y - V.x / max(1., V.y), b = 5.2 / length(L) - tv; o += exp(-a * a * 260.) * exp(-b * b * 22.); }
-    o *= .1 + .3 * (1. - smoothstep(.1, .45, rough)); return min(o, vec3(1.)) * uLampC * .16; }
+  // 中画质没有镜面倒影：湿路上每盏路灯各拖一道细长的淡光，被路面起伏打碎成一截一截（nz 噪声），水洼里才清楚些
+  vec3 lampStreak(vec4 p, float rough, float nz){ if (uLamp.w <= 0. || floor(p.z + .5) != 1.) return vec3(0.); vec2 V = vec2(p.x - uCam.x, p.y - uCam.y); float tv = uCam.z / max(1., length(V)); vec3 o = vec3(0.); float k = floor((p.y - uLamp.x) / uLamp.y + .5);
+    for (int i = 0; i < 3; i++) { float sn = uLamp.x + (k + float(i)) * uLamp.y, sd = mod(floor(sn / uLamp.y + .5), 2.) * 2. - 1.; vec2 L = vec2(sd * (p.w - .1) - p.x, sn - p.y); if (L.y < .5) continue; float a = L.x / L.y - V.x / max(1., V.y), b = 5.2 / length(L) - tv; o += exp(-a * a * 520.) * exp(-b * b * 7.); }
+    return min(o, vec3(1.)) * smoothstep(.3, .75, nz) * mix(.3, 1., 1. - smoothstep(.1, .5, rough)) * uLampC * .05; }
   #endif`;
 
 /** 每帧更新的共享参数 */
@@ -43,8 +43,8 @@ export function surfaceUniforms(T, tier) {
   const night = T.night || T.wet || T.time === 'dusk', C = (c, k) => ({ value: new THREE.Color(c).multiplyScalar(k) });
   return {
     tDet: { value: tier ? detailTex(tier > 1 ? 512 : 256) : null },
-    uLamp: { value: new THREE.Vector4(-80, 30, 0.2, { night: 1, rain: 2.1, dusk: 0.5 }[T.time] || 0) }, uVan: { value: new THREE.Vector4() }, uCam: { value: new THREE.Vector4() },
-    uLampC: C(T.wet ? '#ffd08a' : '#ffa850', night ? 4.6 : 3), uShopC: C('#ff9044', T.night ? 3.2 : 0), uTunC: C('#ffbe6e', 2.6), uWet: { value: T.wet ? 1 : T.night ? 0.55 : 0 }, uHead: { value: T.night ? 3.4 : T.wet ? 3 : T.time === 'dusk' ? 0.9 : 0 },
+    uLamp: { value: new THREE.Vector4(-80, 30, 0.2, { night: 1, rain: 3.2, dusk: 0.5 }[T.time] || 0) }, uVan: { value: new THREE.Vector4() }, uCam: { value: new THREE.Vector4() },
+    uLampC: C(T.wet ? '#ffb45e' : '#ffa850', night ? 4.6 : 3), uShopC: C('#ff9044', T.night ? 3.2 : 0), uTunC: C('#ffbe6e', 2.6), uWet: { value: T.wet ? 1 : T.night ? 0.55 : 0 }, uHead: { value: T.night ? 3.4 : T.wet ? 3 : T.time === 'dusk' ? 0.9 : 0 },
   };
 }
 
@@ -69,8 +69,8 @@ function build(mat, u, { road, tier: t0 }) {
     if (bump) f.push(['#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n normal = bumpBy(normal, -vViewPosition, duv, (dt.gb * 2. - 1.) * ${road ? '.5' : '.85'} * (1. - pud * .92) * (1. - uWet * .4) * smoothstep(70., 12., length(vViewPosition)));`]);
     f.push(['#include <lights_fragment_end>', `#include <lights_fragment_end>
       { float tn = floor(vRd.z + .5) == 2. ? 1. : 0.; reflectedLight.directDiffuse *= 1. - tn; reflectedLight.directSpecular *= 1. - tn; reflectedLight.indirectDiffuse *= 1. - tn * .72; reflectedLight.indirectSpecular *= 1. - tn * .8;
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * roadLight(vRd) * ${road ? '1.' : 'mix(.62, 1., tn)'};
-        ${tier === 1 && road ? '#define STREAK_ON\n if (uWet > 0.) reflectedLight.directSpecular += lampStreak(vRd, roughnessFactor);' : ''} }`]);
+        vec3 rl = diffuseColor.rgb * roadLight(vRd) * ${road ? '1.' : 'mix(.62, 1., tn)'}; reflectedLight.indirectDiffuse += rl / (1. + max(rl.r, max(rl.g, rl.b)) * ${road ? '.12' : '.55'}); // 收肩：黄漆路缘、白线正对灯时不烧成白条
+        ${tier === 1 && road ? '#define STREAK_ON\n if (uWet > 0.) reflectedLight.directSpecular += lampStreak(vRd, roughnessFactor, det(vec2(vRd.x / 5., vRd.y / 13.), 8.).r * .6 + dt.r * .4);' : ''} }`]);
     let s = sh.fragmentShader; for (const [a, b] of f) s = s.replace(a, b);
     sh.fragmentShader = (tier === 1 && road ? '#define STREAK\n' : '') + (tier < 2 ? '#define LEAN\n' : '') + s;
   };

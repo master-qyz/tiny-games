@@ -1,5 +1,5 @@
 // 角色建模（下）：保安、特警、路人
-import { box, soft, cyl, sphere, capsule, torus, tube, lathe, extrude, rrect, starPts, deform } from './kit.js';
+import { detail, box, soft, cyl, sphere, capsule, torus, tube, lathe, extrude, rrect, starPts, deform } from './kit.js';
 import { Loft, Ball, skin, decal, ellipse, pad, pipe, hoop, stitch, path } from './sculpt.js';
 import { B, HY, INK, CREAM, RED, GOLD, PI, H, wTorso, legs, arms, torsoSurf, collar, eyes, blush, brush, mouth, humanHead } from './characterKit.js';
 import { clamp } from '../core/util.js';
@@ -25,6 +25,7 @@ export const COPS = {
     });
     k.add(decal(S, 0.55, S.vy(0.955), starPts(0.046, 0.028, 6), { t: 0.012, dome: 0.006, rings: [0.5, 0.9] }), GOLD, 'gold', T0); collar(k, navy, { r: 0.112, t: 0.038, y: 1.06 });
     k.add(stitch(S, path([PI - 0.75, S.vy(0.97)], [PI + 0.75, S.vy(0.97)]), 16), '#5a7cc0', 'matte', T0); // 后背育克缝线
+    { const v = S.vy(0.885), a = PI - 0.001; k.add(decal(S, a, v, pad(0.24, 0.1, 0.02, 2), { t: 0.006, da: 0.3 }), GOLD, 'satin', T0); for (let i = -1; i < 2; i++) k.add(decal(S, a, v, i ? pad(0.07, 0.054, 0.01, 1) : starPts(0.034, 0.016), { t: 0.002, h: 0.008, ox: i * 0.074, da: 0.3, rings: [0.9] }), deep, 'matte', T0); } // 背后的反光字牌
     // 武装带：皮带扣、对讲机、钥匙圈、警棍
     const W = S.vy(0.615); skin(k, S, '#231a1c', 'leather', { na: 26, nv: 2, v0: W - 0.055, v1: W + 0.055, h: 0.014, ...T }); k.add(decal(S, 0, W, pad(0.095, 0.075, 0.014), { t: 0.014, h: 0.013, dome: 0.004 }), GOLD, 'gold', T0);
     const at = (a, fn) => { const p = S.at(a, W, 0.03); k.at({ x: p.x, y: 0.6, z: p.z, ry: a }, fn); };
@@ -32,11 +33,11 @@ export const COPS = {
     at(2.0, () => { k.add(torus(0.028, 0.004, 4, 12), '#d8dcdc', 'chrome', { y: -0.02, ...T0 }); k.add(box(0.012, 0.05, 0.005, 0.002), GOLD, 'gold', { x: 0.012, y: -0.065, rz: 0.2, ...T0 }); k.add(box(0.012, 0.045, 0.005, 0.002), '#d8dcdc', 'chrome', { x: -0.008, y: -0.06, rz: -0.2, ...T0 }); }); at(-2.1, () => k.add(capsule(0.017, 0.24, 2, 8), '#2a2022', 'gloss', { y: -0.09, rx: 0.1, ...T }));
     // 脸
     const M = humanHead(k, skinC, { jaw: 0.02, rx: 0.3 }); eyes(k, M, { a: 0.33, el: 0.03, rx: 0.031, ry: 0.04, dome: 0.01 }); brush(k, M, 0.36, 0.23, 0.12, 0.044, 0.16, hair, { surf: 'fur', t: 0.012 }); moustache(k, hair);
-    skin(k, M, hair, 'fur', { na: 22, nv: 6, a0: 0.98, a1: 2 * PI - 0.98, v0: 0.37, v1: 0.72, h: 0.014, ...hd });
+    skin(k, M, hair, 'fur', { na: 22, nv: 6, a0: 0.98, a1: 2 * PI - 0.98, v0: 0.37, v1: 0.655, h: detail.lite ? 0.027 : 0.014, ...hd, zones: [{ a: [H - 0.2, H + 0.22], v: [0.37, 0.545], c: null }, { a: [3 * H - 0.22, 3 * H + 0.2], v: [0.37, 0.545], c: null }] });
     // 大檐帽
     k.at({ y: HY + 0.172, rx: -0.13, s: 0.94 }, () => {
       const band = new Loft([[-0.055, 0.29, 0.285], [-0.05, 0.306, 0.3], [0.05, 0.306, 0.3], [0.056, 0.296, 0.29]]); skin(k, band, deep, 'fabric', { na: 28, nv: 3, ...hd, zones: [{ v: [0.38, 0.6], c: GOLD, s: 'brass' }] });
-      const crown = new Ball(1, 1, 1); crown.raw = (a, v, out) => { const P = CROWN.raw(a, v, out); P.y += Math.max(0, P.z) * 0.26 * clamp((P.y - 0.05) / 0.06, 0, 1); return P; }; skin(k, crown, navy, 'fabric', { na: 30, nv: 10, ...hd }); k.add(hoop(crown, CROWN.vy(0.112), 0.009, { h: 0.001, n: 30, rad: 5 }), dk, 'fabric', { ...hd, ao: 0 });
+      const crown = new Ball(1, 1, 1); crown.raw = (a, v, out) => { const P = CROWN.raw(a, v, out); P.y += Math.max(0, P.z) * 0.26 * clamp((P.y - 0.05) / 0.06, 0, 1); return P; }; crown.rad = CROWN.rad; crown.rv = 0; skin(k, crown, navy, 'fabric', { na: 30, nv: 10, ...hd }); k.add(hoop(crown, CROWN.vy(0.112), 0.009, { h: 0.001, n: 30, rad: 5 }), dk, 'fabric', { ...hd, ao: 0 });
       k.add(deform(lathe([[0.2, -0.01], [0.43, -0.01], [0.445, 0.0], [0.43, 0.01], [0.2, 0.01]], 18, 0.004, { closed: true, arc: PI }), (v) => { v.y -= Math.max(0, v.z - 0.16) ** 1.25 * 0.5; }), '#15100f', 'paint', { y: -0.05, z: -0.02, ry: -H, ...hd });
       k.add(tube([[-0.3, -0.025, 0.05], [-0.22, -0.045, 0.225], [0, -0.05, 0.318], [0.22, -0.045, 0.225], [0.3, -0.025, 0.05]], 0.0085, 16, 5), GOLD, 'gold', { ...hd, ao: 0 }); k.both((q, s) => q.add(sphere(0.017, 8, 6), GOLD, 'gold', { x: 0.302 * s, y: -0.022, z: 0.055, ...hd, ao: 0 }));
       k.at({ y: 0.092, z: 0.345, rx: -0.22 }, () => { k.add(extrude(starPts(0.074, 0.05, 8), 0.02, 0.008), GOLD, 'gold', { ...hd, ao: 0 }); k.add(cyl(0.034, 0.034, 0.014, 16, 0.004), navy, 'gloss', { rx: H, z: 0.014, ...hd, ao: 0 }); k.add(extrude(starPts(0.022, 0.01), 0.008, 0.002), GOLD, 'gold', { z: 0.023, ...hd, ao: 0 }); });
@@ -46,11 +47,11 @@ export const COPS = {
   },
   swat(k, C) {
     const c0 = C || '#5b7283', dk = '#33414f', bk = '#23282f', b = 1.24, strap = '#7d6a4c';
-    legs(k, { pants: c0, flare: 0.04, r: 0.1, bulk: b, hem: bk, seam: '#7f97a6', shoeOpt: { col: '#262a31', sole: '#15171b', toe: '#1b1e23', trim: '#15171b' } });
-    k.both((q, s) => { const o = { bone: s > 0 ? B.shinL : B.shinR }, x = 0.129 * s; q.add(deform(soft(0.15, 0.15, 0.06, 0.028, 1), (v) => { v.z -= v.x * v.x * 5; }), dk, 'paint', { x, y: 0.315, z: 0.112, ...o }); q.add(deform(soft(0.09, 0.07, 0.03, 0.014, 1), (v) => { v.z -= v.x * v.x * 5; }), '#4d5e6d', 'satin', { x, y: 0.318, z: 0.14, ...o }); for (const y of [0.35, 0.285]) q.add(torus(0.106, 0.012, 4, 10), bk, 'rubber', { x, y, z: 0.002, rx: H, ...o });
+    legs(k, { pants: c0, flare: 0.04, r: 0.1, bulk: b, hem: bk, seam: '#7f97a6', shoeOpt: { col: '#262a31', sole: '#15171b', toe: '#1b1e23', trim: '#15171b', lace: '#4a525c' } });
+    k.both((q, s) => { const o = { bone: s > 0 ? B.shinL : B.shinR }, x = 0.129 * s; q.add(deform(soft(0.15, 0.15, 0.06, 0.028, 1), (v) => { v.z -= v.x * v.x * 5; }), dk, 'paint', { x, y: 0.315, z: 0.112, ...o }); q.add(deform(soft(0.09, 0.07, 0.03, 0.014, 1), (v) => { v.z -= v.x * v.x * 5; }), '#4d5e6d', 'satin', { x, y: 0.318, z: 0.14, ...o }); for (const y of [0.35, 0.285]) q.add(torus(0.117, 0.009, 4, 16), bk, 'rubber', { x, y, z: 0.002, rx: H, ...o });
       q.add(soft(0.055, 0.14, 0.14, 0.02, 1), dk, 'cloth', { x: 0.23 * s, y: 0.46, z: 0.01, bone: s > 0 ? B.thighL : B.thighR }); });
     arms(k, { sleeve: c0, glove: bk, darts: '#4a525c', bulk: b, r: 0.09, seam: '#7f97a6', handSize: 1.1 });
-    k.both((q, s) => { const o = { bone: s > 0 ? B.armL : B.armR }; q.at({ x: 0.262 * b * s, y: 0.995, rz: -0.28 * s }, () => { const P = new Ball(0.112, 0.095, 0.125, { e: 2.4, ev: 2.3, mod: (p) => { if (p.y < -0.05) p.y = -0.05; } }); skin(q, P, dk, 'paint', { na: 16, nv: 8, ...o }); q.add(hoop(P, 0.36, 0.008, { h: 0.001, n: 14, rad: 4 }), bk, 'rubber', { ...o, ao: 0 }); }); const e = { bone: s > 0 ? B.foreL : B.foreR }; q.add(deform(soft(0.13, 0.13, 0.07, 0.03, 1), (v) => { v.z += v.x * v.x * 5; }), dk, 'paint', { x: 0.235 * b * s, y: 0.77, z: -0.085, ...e }); });
+    k.both((q, s) => { const o = { bone: s > 0 ? B.armL : B.armR }; q.at({ x: 0.262 * b * s, y: 0.995, rz: -0.28 * s }, () => { const P = new Ball(0.112, 0.095, 0.125, { e: 2.4, ev: 2.3, mod: (p) => { if (p.y < -0.05) p.y = -0.05; } }); skin(q, P, dk, 'paint', { na: 16, nv: 8, ...o }); q.add(hoop(P, 0.36, 0.008, { h: 0.001, n: 14, rad: 4 }), bk, 'rubber', { ...o, ao: 0 }); }); const e = { bone: s > 0 ? B.foreL : B.foreR }; q.add(deform(soft(0.13, 0.13, 0.07, 0.03, 1), (v) => { v.z += v.x * v.x * 5; }), dk, 'satin', { x: 0.235 * b * s, y: 0.77, z: -0.085, ...e }); });
     // 防弹背心：插板、弹匣袋、前后字牌
     const S = torsoSurf({ bulk: b, d: 0.34, w: 0.43, belly: 0.02 }); skin(k, S, c0, 'fabric', { na: 18, nv: 8, ...T });
     skin(k, S, dk, 'cloth', { na: 26, nv: 8, v0: S.vy(0.63), v1: S.vy(1.0), h: 0.032, ...T, zones: [{ a: [H - 0.4, H + 0.4], v: [S.vy(0.88), 1], c: null, both: true }, { a: [H - 0.35, H + 0.35], v: [S.vy(0.68), S.vy(0.8)], c: bk, s: 'rubber', both: true }] }); for (const y of [0.632, 0.998]) k.add(hoop(S, S.vy(y), 0.016, { h: 0.02, n: 20, rad: 5 }), bk, 'cloth', T);
@@ -65,12 +66,12 @@ export const COPS = {
     k.both((q, s) => { q.add(cyl(0.075, 0.068, 0.055, 16, 0.016), dk, 'satin', { x: 0.305 * s, y: HY - 0.045, rz: -H * s, ...hd }); q.add(cyl(0.04, 0.04, 0.02, 12, 0.006), '#7d929f', 'metal', { x: 0.336 * s, y: HY - 0.045, rz: H, ...hd }); }); k.add(tube([[0.3, HY - 0.08, 0.05], [0.26, HY - 0.17, 0.16], [0.13, HY - 0.185, 0.262]], 0.009, 10, 5), bk, 'rubber', hd); k.add(soft(0.05, 0.03, 0.03, 0.012, 1), bk, 'rubber', { x: 0.1, y: HY - 0.185, z: 0.275, ...hd });
     k.add(decal(He, 0, 0.72, pad(0.085, 0.06, 0.014), { t: 0.02 }), dk, 'satin', { ...hd, ao: 0 });
     // 盾牌（挂在胸骨上，跟随左臂方向）
-    const D = { bone: B.chest }, D0 = { ...D, ao: 0 }; k.at({ x: 0.13, y: 0.8, z: 0.5, ry: 0.12 }, () => {
-      const bend = (g) => deform(g, (v) => { v.z -= v.x * v.x * 0.5; }, false);
-      k.add(bend(extrude(rrect(0.64, 1.0, 0.1, 4), 0.045, 0.014)), '#3b4a58', 'paint', D); k.add(bend(extrude(rrect(0.57, 0.93, 0.075, 4), 0.056, 0.008)), '#4f6172', 'satin', D);
-      k.add(bend(extrude(rrect(0.42, 0.19, 0.045, 3), 0.066, 0.008)), bk, 'rubber', { y: 0.27, z: 0.002, ...D0 }); k.add(bend(extrude(rrect(0.37, 0.14, 0.03, 3), 0.066, 0.006)), '#7fdccd', 'glassy', { y: 0.27, z: 0.007, ...D0 });
-      k.add(bend(extrude(rrect(0.5, 0.17, 0.03, 3), 0.062, 0.006)), '#ffe9b8', 'satin', { y: -0.02, z: 0.003, ...D0 }); k.add(extrude(starPts(0.085, 0.042), 0.02, 0.006), RED, 'satin', { y: -0.02, z: 0.044, ...D0 }); k.both((q, s) => q.add(box(0.12, 0.05, 0.012, 0.004), '#2f4f86', 'satin', { x: 0.17 * s, y: -0.02, z: 0.024, ry: 0.17 * s, ...D0 }));
-      for (let i = 0; i < 3; i++) k.add(bend(extrude([[-0.27, -0.2 - i * 0.09], [0.27, -0.2 - i * 0.09], [0.27, -0.235 - i * 0.09], [-0.27, -0.235 - i * 0.09]], 0.064, 0.005)), '#445464', 'satin', { z: 0.001, ...D0 }); k.both((q, s) => { for (const y of [-0.43, 0.43]) q.add(sphere(0.014, 7, 5), '#aebcc4', 'metal', { x: 0.25 * s, y, z: -0.002, ...D0 }); });
+    const D = { bone: B.chest }, D0 = { ...D, ao: 0 }; k.at({ x: 0.13, y: 0.8, z: 0.555, ry: 0.12 }, () => {
+      const NB = { back: false }, bend = (g) => deform(g, (v) => { v.z -= v.x * v.x * 0.5; }, false);
+      k.add(bend(extrude(rrect(0.64, 1.0, 0.1, 4), 0.045, 0.014)), '#3b4a58', 'paint', D); k.add(bend(extrude(rrect(0.57, 0.93, 0.075, 4), 0.056, 0.008, NB)), '#4f6172', 'satin', D);
+      k.add(bend(extrude(rrect(0.42, 0.19, 0.045, 3), 0.066, 0.008, NB)), bk, 'rubber', { y: 0.27, z: 0.002, ...D0 }); k.add(bend(extrude(rrect(0.37, 0.14, 0.03, 3), 0.066, 0.006, NB)), '#7fdccd', 'glassy', { y: 0.27, z: 0.007, ...D0 });
+      k.add(bend(extrude(rrect(0.5, 0.17, 0.03, 3), 0.062, 0.006, NB)), '#ffe9b8', 'satin', { y: -0.02, z: 0.003, ...D0 }); k.add(extrude(starPts(0.085, 0.042), 0.02, 0.006, NB), RED, 'satin', { y: -0.02, z: 0.044, ...D0 }); k.both((q, s) => q.add(box(0.12, 0.05, 0.012, 0.004), '#2f4f86', 'satin', { x: 0.17 * s, y: -0.02, z: 0.024, ry: 0.17 * s, ...D0 }));
+      for (let i = 0; i < 3; i++) k.add(bend(extrude([[-0.27, -0.2 - i * 0.09], [0.27, -0.2 - i * 0.09], [0.27, -0.235 - i * 0.09], [-0.27, -0.235 - i * 0.09]], 0.064, 0.005, NB)), '#445464', 'satin', { z: 0.001, ...D0 }); k.both((q, s) => { for (const y of [-0.43, 0.43]) q.add(sphere(0.014, 7, 5), '#aebcc4', 'metal', { x: 0.25 * s, y, z: -0.002, ...D0 }); });
     });
   },
   civ(k, C, rng) {

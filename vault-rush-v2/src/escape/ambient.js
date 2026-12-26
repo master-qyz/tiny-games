@@ -18,7 +18,7 @@ export class Ambient {
     const n = (this.n = 22), r = makeRng(9); this.list = Array.from({ length: n }, (_, i) => ({ s: i * 7, x: r.range(-1, 1), w: r.range(12, 24), h: r.range(1.8, 3.6), v: r.range(-0.6, 0.6), ph: r() * 9 }));
     const m = (this.mist = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
-      uniforms: { t: { value: 0 }, k: { value: { night: 0.17, rain: 0.2, dawn: 0.22, dusk: 0.13, sunset: 0.12 }[T.time] ?? 0.12 }, away: { value: new THREE.Color(T.fog[0]) }, glow: { value: new THREE.Color(T.night ? '#ff9a50' : T.wet ? '#ffcf90' : '#000000').multiplyScalar(T.night ? 0.16 : 0.1) }, ...airUniforms() },
+      uniforms: { t: { value: 0 }, k: { value: { night: 0.12, rain: 0.13, dawn: 0.09, dusk: 0.07, sunset: 0.06 }[T.time] ?? 0.08 }, away: { value: new THREE.Color(T.fog[0]) }, glow: { value: new THREE.Color(T.night ? '#ff9a50' : T.wet ? '#ffcf90' : '#000000').multiplyScalar(T.night ? 0.16 : 0.1) }, ...airUniforms() },
       vertexShader: 'varying vec2 vU; varying vec3 vD; varying float vS; void main(){ vU = uv; vec4 w = instanceMatrix * vec4(position, 1.); vS = instanceMatrix[3].x * .13 + instanceMatrix[3].z * .17; vD = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `varying vec2 vU; varying vec3 vD; varying float vS; uniform float t, k; uniform vec3 away, glow; uniform vec4 uAirSun, uAirLit;${AIR}
         float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }

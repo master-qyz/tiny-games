@@ -1,6 +1,6 @@
 // 六种街区的楼房。每栋一个合并网格 + 共用一张招牌图集，正面朝 +Z，底面 y=0。
 import * as THREE from 'three';
-import { Kit, box, taper, cyl, sphere, extrude, quad, tube, hexa, arcPts } from './kit.js';
+import { Kit, box, taper, cyl, sphere, extrude, quad, tube, hexa, arcPts, withDetail } from './kit.js';
 import { AH, AW, CELL, HH, HS, HW, HY, VH, VS, VW, VY, cityMat, cityTier } from './facade.js';
 import { D as LY } from './detail.js';
 import { makeRng } from '../core/util.js';
@@ -175,7 +175,7 @@ export function buildingGeo(seed = 0, { key = 'downtown', time = 'dusk' } = {}) 
   const fn = FN[key] || downtown, i = Math.abs(Math.floor(seed)) % (N[key] || 8), lite = cityTier() < 2, id = [key, time, i, lite].join();
   let e = cache.get(id);
   if (!e) {
-    const k = new CityKit({ ao: 0.22 }), B = new Block(k, makeRng(i * 131 + 17), time, lite), [x, z] = fn(B, i), geometry = k.geometry(); geometry.userData.shared = true; geometry.computeBoundingBox();
+    const k = new CityKit({ ao: 0.22 }), B = new Block(k, makeRng(i * 131 + 17), time, lite), [x, z] = lite ? withDetail({ e: 0.03, lite: 1 }, () => fn(B, i)) : fn(B, i), geometry = k.geometry(); geometry.userData.shared = true; geometry.computeBoundingBox();
     e = { geometry, size: { x, y: geometry.boundingBox.max.y, z } }; cache.set(id, e);
   }
   return e;

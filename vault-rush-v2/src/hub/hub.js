@@ -11,13 +11,17 @@ import { TitleUI } from './title.js';
 import { ResultUI } from './result.js';
 import { Poster } from './poster.js';
 import { Garage } from './garage.js';
+import { run } from './surfaces.js';
 
 export class HubScene {
   constructor(ctx) {
     this.ctx = ctx; this.mode = null; this.view = null; // view: 当前文字层（TitleUI | HubUI | ResultUI）
     this._resize = () => this.layout(true);
   }
-  get garage() { return (this._garage ||= new Garage(this.ctx)); }
+  get garage() { return (this._garage ||= run(this.making())); }
+  making() { return (this._make ||= Garage.build(this.ctx)); }
+  /** 标题画面里趁空把基地的烘焙先做掉，每帧只占几毫秒；玩家点得快就在转场里补完 */
+  prepare(ms = 4) { if (this._garage || this.ready) return; const it = this.making(), t = performance.now(); do { const r = it.next(); if (r.value === 'cast' || r.done) { this.ready = true; if (r.done) this._garage = r.value; } } while (!this.ready && performance.now() - t < ms); }
   get poster() { return (this._poster ||= new Poster(this.ctx)); }
   use(set) { this.set = set; this.scene = set.scene; this.camera = set.camera; }
 
@@ -95,6 +99,7 @@ export class HubScene {
     if (!this.view) return;
     if (this.relayout > 0) { this.relayout -= dt; if (this.relayout <= 0) this.layout(true); }
     this.view.update?.(dt);
+    if (this.mode === 'title' && (this.idle = (this.idle || 0) + dt) > 1.6) this.prepare();
     if (this.mode === 'hub') { this.view.placeCoach(); this.layout(false); }
     this.set.update(dt);
   }

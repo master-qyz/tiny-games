@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Kit, box, cyl, lathe, quad, sphere, torus, tube } from '../art/kit.js';
 import { Reflection } from '../core/reflect.js';
-import { bakeMaps, tileNoise, mix, step, rgb, motes, bx } from './surfaces.js';
+import { bakeMaps, bakeSteps, tileNoise, mix, step, rgb, motes, bx } from './surfaces.js';
 import { litMap } from './bake.js';
 import { neonTex, viewTex, posterTex, posterUV } from './garagePrints.js';
 
@@ -16,14 +16,14 @@ export const SUNBEAM = { dir: [0.8, -0.44, -0.36], c: '#ffae6c', k: 9, win: [{ x
 export const DOOR = { z: 2.5, w: 4.3, h: 3.9 };
 
 // ---------------------------------------------------------------- 地面与墙
-function floorMaps(spots, q) {
-  const N = tileNoise(21), a = [84, 81, 76], b = [134, 126, 114], D = Z + F;
-  const M = bakeMaps(Math.round(768 * q), Math.round(850 * q), (u, v, o) => { // 整张地面一张图：分缝、油渍、走道磨亮、轮胎印
-    const x = -X + u * X * 2, z = F - v * D, big = N.fbm(u, v, 3, 3), mid = N.fbm(u, v, 12, 3), fine = N(u, v, 256);
+function* floorMaps(spots, q) {
+  const N = tileNoise(21), BIG = N.grid(3, 3, 96), MID = N.grid(12, 3, 256), CR = N.grid(7, 4, 384, 0.2), CM = N.grid(4, 2, 64, 0, 0.4), a = [84, 81, 76], b = [134, 126, 114], D = Z + F;
+  yield; const M = yield* bakeSteps(Math.round(768 * q), Math.round(850 * q), (u, v, o) => { // 整张地面一张图：分缝、油渍、走道磨亮、轮胎印
+    const x = -X + u * X * 2, z = F - v * D, big = BIG(u, v), mid = MID(u, v), fine = N(u, v, 256);
     const sx = (x + X) / 3.8, sz = (z + Z) / 3.5, ix = Math.floor(sx), iz = Math.floor(sz), jx = Math.abs(sx - Math.round(sx)) * 3.8, jz = Math.abs(sz - Math.round(sz)) * 3.5, j = 1 - step(0.012, 0.035, Math.min(jx, jz)), slab = (((ix * 7 + iz * 13) % 5) / 5 - 0.4) * 0.16;
     let t = big * 0.75 + mid * 0.4 - 0.1 + slab, k = mix(0.6, 0.3, step(0.35, 0.7, big * 0.6 + mid * 0.4)) + (fine - 0.5) * 0.08, oil = 0;
     for (const [ox, oz, r, s] of spots) { const d = Math.hypot(x - ox, z - oz) / r + (mid - 0.5) * 0.9; oil = Math.max(oil, (1 - step(0.45, 1, d)) * s); }
-    const cr = Math.abs(N.fbm(u + 0.2, v, 7, 4) - 0.5), crack = (1 - step(0.002, 0.008, cr)) * step(0.55, 0.65, N.fbm(u, v + 0.4, 4, 2));
+    const cr = Math.abs(CR(u, v) - 0.5), crack = (1 - step(0.002, 0.008, cr)) * step(0.55, 0.65, CM(u, v));
     // 出车的两道轮胎印：从车位朝镜头左前方弯出去
     const tz = (z - 1.7) / 12, cx = 2.4 - (z - 1.7) * 0.71 + tz * tz * 5, tire = z > 3 && z < 13 ? Math.max(1 - step(0.09, 0.19, Math.abs(x - cx - 1.05)), 1 - step(0.09, 0.19, Math.abs(x - cx + 1.05))) * (0.3 + mid * 0.5) * (1 - step(9, 13, z)) : 0;
     for (let i = 0; i < 3; i++) { let c = mix(a[i], b[i], t) + (fine - 0.5) * 16; c *= 1 - j * 0.55 - crack * 0.4 - oil * 0.62 - tire * 0.4; if (i === 0) o.r = c; else if (i === 1) o.g = c; else o.b = c; }
@@ -33,11 +33,11 @@ function floorMaps(spots, q) {
   return { map: M.map, roughnessMap: M.roughnessMap, normalMap: T.normalMap };
 }
 /** 刷过奶油漆的旧砖墙，2.4×2.4 米一块；漆皮剥落处露出红砖 */
-function brickMaps() {
-  const N = tileNoise(33), paint = rgb('#e2cb9c'), raw = rgb('#9a5236'), joint = rgb('#bda67c');
-  const M = bakeMaps(512, 512, (u, v, o) => {
+function* brickMaps() {
+  const N = tileNoise(33), TONE = N.grid(6, 4, 256), PEEL = N.grid(4, 5, 320, 0.3, 0.6), paint = rgb('#e2cb9c'), raw = rgb('#9a5236'), joint = rgb('#bda67c');
+  yield; const M = yield* bakeSteps(512, 512, (u, v, o) => {
     const row = Math.floor(v * 24), q = u * 8 + (row % 2) * 0.5, c = Math.floor(q) % 8, fx = Math.abs(q - Math.floor(q) - 0.5) * 2, fy = Math.abs(v * 24 - row - 0.5) * 2, e = Math.max(step(0.9, 0.985, fx), step(0.74, 0.96, fy));
-    const id = (((c * 37 + row * 91) % 17) / 17 - 0.5), n = N.fbm(u, v, 6, 4), f = N(u, v, 170), peel = step(0.605, 0.63, N.fbm(u + 0.3, v + 0.6, 4, 5) + id * 0.05) * (1 - e * 0.6);
+    const id = (((c * 37 + row * 91) % 17) / 17 - 0.5), n = TONE(u, v), f = N(u, v, 170), peel = step(0.605, 0.63, PEEL(u, v) + id * 0.05) * (1 - e * 0.6);
     for (let i = 0; i < 3; i++) { let p = mix(paint[i], joint[i], e * 0.75) * (0.93 + id * 0.1 + (n - 0.5) * 0.16 + (f - 0.5) * 0.06); p = mix(p, raw[i] * (0.85 + id * 0.5 + f * 0.25), peel); if (i === 0) o.r = p; else if (i === 1) o.g = p; else o.b = p; }
     o.h = 0.5 - e * 0.42 + (f - 0.5) * 0.1 + id * 0.08 - peel * 0.07; o.k = mix(0.62, 0.95, Math.max(e, peel)) + (f - 0.5) * 0.1;
   }, { bump: 0.75 });
@@ -112,32 +112,32 @@ function sunShaft() {
 }
 
 /**
- * 搭房间。baker：烘焙器；lit：家具材质（吃 lit 属性），lit.poster(贴图) 造一张同样吃烘焙光的贴图材质；cones：灯锥列表
+ * 搭房间（分步函数）。slim：剔掉背对镜头的面；baker：烘焙器；lit：家具材质（吃 lit 属性），lit.poster(贴图) 造一张同样吃烘焙光的贴图材质；cones：灯锥列表
  * 返回 { group, floor, tick(t), flick(k) 霓虹亮度, gap 卷帘门缝的发光条, noReflect:[不进倒影的东西] }
  */
-export function buildRoom(engine, baker, lit, cones, spots) {
+export function* buildRoom(engine, baker, lit, cones, spots, slim) {
   const g = new THREE.Group(), std = (o) => litMap(new THREE.MeshStandardMaterial(o)), D = Z + F;
   // 地面
-  const fm = std({ ...floorMaps(spots, engine.tier >= 2 ? 1 : 0.7), roughness: 1, normalScale: new THREE.Vector2(0.12, 0.12), ...baker.plane([-X, 0, F], [X * 2, 0, 0], [0, 0, -D], [0, 1, 0], 13, (s, t) => Math.min(s * X * 2, (1 - s) * X * 2, (1 - t) * D)) });
+  const fm = std({ ...(yield* floorMaps(spots, engine.tier >= 2 ? 1 : 0.7)), roughness: 1, normalScale: new THREE.Vector2(0.12, 0.12), ...(yield* baker.plane([-X, 0, F], [X * 2, 0, 0], [0, 0, -D], [0, 1, 0], 13, (s, t) => Math.min(s * X * 2, (1 - s) * X * 2, (1 - t) * D))) });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(X * 2, D), fm); floor.rotation.x = -HALF; floor.position.z = (F - Z) / 2; floor.receiveShadow = true; g.add(floor);
   const rf = new Reflection(engine, { y: 0, far: 40 }); rf.apply(fm, { strength: 0.1, edge: 0.75, blur: 2.6, gloss: 0.72, warp: 0.03, tint: '#fff2dc' }); rf.hide.push(floor);
   // 砖墙：三面共用贴图，各自一张光照
-  const B = brickMaps(); for (const t of Object.values(B)) t.repeat.set(1, 1);
-  const wall = (w, pos, ry, o, u, n) => { const pg = new THREE.PlaneGeometry(w, H - WAIN), uv = pg.attributes.uv, uv1 = uv.clone(); for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / 2.4, (uv.getY(i) * (H - WAIN)) / 2.4); pg.setAttribute('uv1', uv1); const L = baker.plane([o[0], WAIN, o[2]], u, [0, H - WAIN, 0], n, 12, (s, t) => Math.min(s * w, (1 - s) * w, (1 - t) * (H - WAIN) + 0.1)); L.lightMap.channel = L.aoMap.channel = 1; const m = new THREE.Mesh(pg, std({ ...B, roughness: 1, normalScale: new THREE.Vector2(0.8, 0.8), ...L })); m.position.set(pos[0], WAIN + (H - WAIN) / 2, pos[1]); m.rotation.y = ry; m.receiveShadow = true; g.add(m); };
-  wall(X * 2, [0, -Z], 0, [-X, 0, -Z], [X * 2, 0, 0], [0, 0, 1]); wall(Z * 2, [-X, 0], HALF, [-X, 0, Z], [0, 0, -Z * 2], [1, 0, 0]); wall(Z * 2, [X, 0], -HALF, [X, 0, -Z], [0, 0, Z * 2], [-1, 0, 0]);
-  const k = new Kit({ ao: 0.05 }); shell(k); const body = new THREE.Mesh(baker.geo(k.geometry()), lit); body.receiveShadow = true; body.frustumCulled = false; g.add(body);
+  const B = yield* brickMaps(); for (const t of Object.values(B)) t.repeat.set(1, 1);
+  const wall = function* (w, pos, ry, o, u, n) { const pg = new THREE.PlaneGeometry(w, H - WAIN), uv = pg.attributes.uv, uv1 = uv.clone(); for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / 2.4, (uv.getY(i) * (H - WAIN)) / 2.4); pg.setAttribute('uv1', uv1); const L = yield* baker.plane([o[0], WAIN, o[2]], u, [0, H - WAIN, 0], n, 12, (s, t) => Math.min(s * w, (1 - s) * w, (1 - t) * (H - WAIN) + 0.1)); L.lightMap.channel = L.aoMap.channel = 1; const m = new THREE.Mesh(pg, std({ ...B, roughness: 1, normalScale: new THREE.Vector2(0.8, 0.8), ...L })); m.position.set(pos[0], WAIN + (H - WAIN) / 2, pos[1]); m.rotation.y = ry; m.receiveShadow = true; g.add(m); };
+  yield* wall(X * 2, [0, -Z], 0, [-X, 0, -Z], [X * 2, 0, 0], [0, 0, 1]); yield* wall(Z * 2, [-X, 0], HALF, [-X, 0, Z], [0, 0, -Z * 2], [1, 0, 0]); yield* wall(Z * 2, [X, 0], -HALF, [X, 0, -Z], [0, 0, Z * 2], [-1, 0, 0]);
+  const k = new Kit({ ao: 0.05 }); shell(k); yield; const body = new THREE.Mesh(slim(yield* baker.geoSteps(k.geometry())), lit); body.receiveShadow = true; body.frustumCulled = false; g.add(body);
   // 窗外景色（自己发光）
-  const v = viewTex(), vm = new THREE.MeshBasicMaterial({ map: v, color: new THREE.Color(1.5, 1.5, 1.5), fog: false }), dim = new THREE.MeshBasicMaterial({ map: v, color: new THREE.Color(0.62, 0.62, 0.62), fog: false });
+  yield; const v = viewTex(), vm = new THREE.MeshBasicMaterial({ map: v, color: new THREE.Color(1.5, 1.5, 1.5), fog: false }), dim = new THREE.MeshBasicMaterial({ map: v, color: new THREE.Color(0.62, 0.62, 0.62), fog: false });
   const pane = (w, h, o, mat, u0, u1) => { const pg = new THREE.PlaneGeometry(w, h), uv = pg.attributes.uv; for (let i = 0; i < 4; i++) uv.setX(i, u0 + uv.getX(i) * (u1 - u0)); const m = new THREE.Mesh(pg, mat); m.position.set(o.x, o.y, o.z); m.rotation.y = o.ry || 0; g.add(m); };
   pane(3.4, 2.2, { x: -X + 0.03, y: 3.85, z: 4, ry: HALF }, vm, 0.02, 0.48); pane(2.6, 1.15, { x: -7.2, y: 4.42, z: -Z + 0.03 }, dim, 0.52, 0.98); pane(3, 1.3, { x: X - 0.03, y: 4.2, z: -2.9, ry: -HALF }, dim, 0.54, 0.98);
   // 门缝透进来的光
   const gap = new THREE.Mesh(new THREE.PlaneGeometry(DOOR.w, 0.17), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffa04a').multiplyScalar(3), fog: false })); gap.position.set(X - 0.02, 0.085, DOOR.z); gap.rotation.y = -HALF; g.add(gap);
   // 霓虹招牌
-  const nt = neonTex(); nt.anisotropy = 8; const neon = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 2.06), new THREE.MeshBasicMaterial({ map: nt, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: new THREE.Color(1.6, 1.6, 1.6), fog: false })); neon.position.set(3.85, 3.62, -Z + 0.16); neon.renderOrder = 3; g.add(neon);
+  yield; const nt = neonTex(); yield; nt.anisotropy = 8; const neon = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 2.06), new THREE.MeshBasicMaterial({ map: nt, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: new THREE.Color(1.6, 1.6, 1.6), fog: false })); neon.position.set(3.85, 3.62, -Z + 0.16); neon.renderOrder = 3; g.add(neon);
   // 海报：一张图集一次绘制
   const spotsP = [[0, [-9.46, 3.55, 1.35], HALF, 1.0, 0.02], [5, [-9.45, 2.72, 1.75], HALF, 0.72, -0.05], [6, [2.9, 1.0, -6.9], 0, 0, 0], [1, [-4.0, 1.0, -6.9], 0, 0, 0], [3, [9.45, 2.85, -0.95], -HALF, 0.85, 0.03], [4, [-9.45, 2.75, -5.35], HALF, 0.72, 0.03], [2, [-9.45, 3.95, -5.5], HALF, 0.78, -0.04], [7, [9.45, 3.0, -5.6], -HALF, 0.8, -0.03], [1, [-5.12, 2.75, -6.66], 0, 0.34, 0.06]].filter((s) => s[3]);
   const pg = new Kit({ ao: 0 }), uvs = []; for (const [i, p, ry, w, rz] of spotsP) { pg.at({ x: p[0], y: p[1], z: p[2], ry }, (q) => q.add(quad(w, w * 1.39), '#ffffff', 'matte', { rz, ao: 0 })); const [u0, v0, u1, v1] = posterUV(i); uvs.push(u0, v1, u1, v1, u0, v0, u1, v0); }
-  const geo = baker.geo(pg.geometry()); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); const pt = posterTex(); pt.anisotropy = 8; const posters = new THREE.Mesh(geo, lit.poster(pt)); posters.receiveShadow = true; g.add(posters);
+  const geo = baker.geo(pg.geometry()); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); yield; const pt = posterTex(); yield; pt.anisotropy = 8; const posters = new THREE.Mesh(geo, lit.poster(pt)); posters.receiveShadow = true; g.add(posters);
   // 光柱、灯锥、浮尘
   const cone = lightCones(cones), shaft = sunShaft(), dust = motes(120, [[-9.2, 0.2, -3], [2, 5, 5.6]], { color: '#ffbe78', size: 0.016, k: 0.9 }); g.add(cone, shaft, dust);
   rf.hide.push(shaft, dust);

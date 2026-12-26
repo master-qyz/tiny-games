@@ -9,15 +9,17 @@ import { tileSet } from './tiles.js';
 import { mix, floorLook } from './looks.js';
 export { mix };
 
-const SIZE = { low: 512, mid: 512, high: 1024, ultra: 1024 }, PPM = { low: 14, mid: 18, high: 24, ultra: 30 }, YPPM = { low: 34, mid: 44, high: 60, ultra: 72 };
+// 大厅砖 4 米一张：1024 = 每米 256 点，只有大厅值得；其余 512 已经比屏幕细
+export const SUB = { low: 512, mid: 512, high: 512, ultra: 1024 };
+const SIZE = { low: 512, mid: 512, high: 1024, ultra: 1024 }, PPM = { low: 12, mid: 16, high: 20, ultra: 28 }, YPPM = { low: 30, mid: 38, high: 48, ultra: 66 }, PAD = { low: 80, mid: 110, high: 140, ultra: 180 };
 
 /** 地砖材质：标准材质 + 世界坐标平铺 + 痕迹贴图。box = [x0, z0, 宽, 深] 痕迹贴图盖住的范围 */
 export function tileMat(set, trace, box, { rough = 1, metal = 0, wet = 0 }) {
-  const m = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal }), U = { fA: { value: set.a }, fN: { value: set.n }, fD: { value: trace }, fM: { value: 1 / set.m }, fBox: { value: new THREE.Vector4(box[0], box[1], 1 / box[2], 1 / box[3]) }, fWet: { value: wet } };
-  m.defines = { STANDARD: '', FLOOR_N: '' }; if (wet) m.defines.FLOOR_WET = '';
+  const m = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal }), U = { fA: { value: set.a }, fN: { value: set.n }, fD: { value: trace }, fM: { value: 1 / set.m }, fBox: { value: new THREE.Vector4(box[0], box[1], 1 / box[2], 1 / box[3]) }, fWet: { value: wet }, fT: { value: new THREE.Vector3(1, 1, 1) } }; m.userData.tint = U.fT.value;
+  m.defines = { STANDARD: '' }; if (set.n) m.defines.FLOOR_N = ''; if (wet) m.defines.FLOOR_WET = ''; m.userData.tile = (R) => { if (U.fN.value) return; const s = tileSet(R, set.kind, set.colors, set.size, true); U.fA.value = s.a; U.fN.value = s.n; }; // 中低档进场时没烘法线，升档时补上
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFP;').replace('#include <project_vertex>', '#include <project_vertex>\n vFP = (modelMatrix * vec4(transformed, 1.)).xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFP; uniform sampler2D fA, fN, fD; uniform float fM, fWet; uniform vec4 fBox;\n#ifdef FLOOR_WET\nfloat wh(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }\nfloat wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wh(i), wh(i + vec2(1., 0.)), f.x), mix(wh(i + vec2(0., 1.)), wh(i + 1.), f.x), f.y); }\n#endif')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFP; uniform sampler2D fA, fN, fD; uniform float fM, fWet; uniform vec4 fBox; uniform vec3 fT;\n#ifdef FLOOR_WET\nfloat wh(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }\nfloat wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wh(i), wh(i + vec2(1., 0.)), f.x), mix(wh(i + vec2(0., 1.)), wh(i + 1.), f.x), f.y); }\n#endif')
       .replace('#include <map_fragment>', /* glsl */`
         vec4 fa = texture2D(fA, vFP * fM); vec4 fd = texture2D(fD, vec2((vFP.x - fBox.x) * fBox.z, 1. - (vFP.y - fBox.y) * fBox.w)); vec3 fc = fa.rgb * (1. - fd.a) + fd.rgb; float fr = fa.a + fd.a * .18 * (1. - fa.a);
         #ifdef FLOOR_N
@@ -26,17 +28,21 @@ export function tileMat(set, trace, box, { rough = 1, metal = 0, wet = 0 }) {
         vec4 fn = vec4(.5); vec2 fs = vec2(0.);
         #endif
         #ifdef FLOOR_WET
-        { float w = smoothstep(.56, .6, wn(vFP * .42) * .62 + wn(vFP * 1.15 + 7.) * .3 + wn(vFP * 3.1) * .08 - (1. - fWet) * .1 - (fn.z - .5) * .12); fc *= mix(mix(1., .82, fWet), .6, w); fr = mix(mix(fr, .5, fWet), .05, w); fs *= 1. - w; fs += w * .02 * vec2(wn(vFP * 5.) - .5, wn(vFP * 5. + 3.) - .5); }
+        { float w = smoothstep(.56, .6, wn(vFP * .42) * .62 + wn(vFP * 1.15 + 7.) * .3 + wn(vFP * 3.1) * .08 - (1. - fWet) * .1 - (fn.z - .5) * .12); fc *= mix(mix(1., .9, fWet), .7, w); fr = mix(mix(fr, .5, fWet), .05, w); fs *= 1. - w; fs += w * .02 * vec2(wn(vFP * 5.) - .5, wn(vFP * 5. + 3.) - .5); }
         #endif
-        diffuseColor.rgb = fc * (fc * (fc * .305306011 + .682171111) + .012522878);`)
+        fc *= fT; diffuseColor.rgb = fc * (fc * (fc * .305306011 + .682171111) + .012522878);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * fr;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.4));') // 灯在抛光地面上的倒影不许过曝成白点
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(fs.x, sqrt(max(0., 1. - dot(fs, fs))), fs.y, 0.)).xyz);');
   };
   m.customProgramCacheKey = () => 'vfloor'; return m;
 }
 
-/** 换档时开关法线与水洼 */
-export function matTier(m, wet, t) { const set = (n, on) => { if (n in m.defines === on) return; if (on) m.defines[n] = ''; else delete m.defines[n]; m.needsUpdate = true; }; set('FLOOR_N', t > 1); set('FLOOR_WET', t > 0 && wet > 0); }
+/** 换档时开关法线与水洼。R：渲染器，补烘法线用 */
+export function matTier(m, wet, t, R) { if (t > 1) m.userData.tile(R); const set = (n, on) => { if (n in m.defines === on) return; if (on) m.defines[n] = ''; else delete m.defines[n]; m.needsUpdate = true; }; set('FLOOR_N', t > 1); set('FLOOR_WET', t > 0 && wet > 0); }
+
+/** 警报时把浅色地面压暗、染一点紫红：红光才显得深，站在上面的人也更跳。k：压多少（钢板、沥青本来就深，少压） */
+export const dusk = (m, a, k = 1) => m.userData.tint.set(1 - 0.27 * a * k, 1 - 0.4 * a * k, 1 - 0.36 * a * k);
 
 /** 倒影封顶：镜面高光的尖峰（萤火点）经 mip 平均会糊成一团白，封到 1.4 就看不见了 */
 function calm(m) {
@@ -77,32 +83,34 @@ export function buildFloor(grid, S, rf) {
   const group = new THREE.Group(), mats = {}, meshes = [];
   for (const k in parts) {
     const f = F[k]; if (!f) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(parts[k], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(parts[k].length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-    const m = (mats[k] = tileMat(tileSet(R, f.tile[0], f.tile[1], k === ';' ? 512 : SIZE[q]), k === ',' ? tY : tA, k === ',' ? yb : box, f)); if (rf && f.strength) rf.apply(m, { strength: f.strength, edge: 0.65, blur: f.blur, gloss: k === ':' ? 0.62 : k === ',' ? 0.3 : 0.6, warp: f.warp }), calm(m);
+    const m = (mats[k] = tileMat(tileSet(R, f.tile[0], f.tile[1], k === '.' ? SIZE[q] : k === ';' ? 512 : SUB[q], E.tier > 1), k === ',' ? tY : tA, k === ',' ? yb : box, f)); if (rf && f.strength) rf.apply(m, { strength: f.strength, edge: 0.65, blur: f.blur, gloss: k === ':' ? 0.62 : k === ',' ? 0.3 : 0.6, warp: f.warp }), calm(m);
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.name = 'floor' + k; group.add(mesh); meshes.push(mesh);
   }
   // 镶边、门槛、徽章
   const k = new Kit({ ao: 0 }); borders(k, grid, kind, F, pal); sills(k, grid); yardIron(k, grid, yb); const em = emblem(k, grid, pal, id, rf); if (em) { group.add(em); meshes.push(em); junk.push(em.material.map); }
+  const pad = loadPad(grid, q, an); group.add(pad); junk.push(pad.material.map, pad.material, pad.geometry);
   const inlay = k.mesh({ cast: false }); inlay.name = 'inlay'; group.add(inlay); meshes.push(inlay);
   return {
     group, meshes, mats, voids, box: yb,
     /** 换画质档：中低档不采法线，低档没有水洼 */
-    quality(t) { for (const c in mats) matTier(mats[c], F[c].wet, t); },
+    quality(t) { for (const c in mats) matTier(mats[c], F[c].wet, t, R); },
+    alarm(a) { for (const c in mats) dusk(mats[c], a, c === '.' ? 1 : c === ';' ? 0.6 : 0.35); if (em) em.material.color.setRGB(1 - 0.45 * a, 1 - 0.62 * a, 1 - 0.58 * a); },
     dispose() { junk.forEach((t) => t.dispose()); },
   };
 }
 
 // ---------------------------------------------------------------- 痕迹
-const shadeOf = (g, D) => (x0, y0, x1, y1, blur, a, off = 0, c = '30,18,14') => { g.save(); g.shadowColor = `rgba(${c},${a})`; g.shadowBlur = blur; g.shadowOffsetX = D; g.shadowOffsetY = off; g.fillStyle = '#000'; g.fillRect(x0 - D, y0, x1 - x0, y1 - y0); g.restore(); };
+const shadeOf = (g, D) => (x0, y0, x1, y1, blur, a, off = 0, c = '46,26,30') => { g.save(); g.shadowColor = `rgba(${c},${a})`; g.shadowBlur = blur; g.shadowOffsetX = D; g.shadowOffsetY = off; g.fillStyle = '#000'; g.fillRect(x0 - D, y0, x1 - x0, y1 - y0); g.restore(); };
 function paintInside(g, ppm, grid, kind) {
   const { W, H } = grid, S = CELL * ppm, rng = makeRng(77), X = (x) => (x - grid.ox) * ppm, Z = (z) => (z - grid.oz) * ppm, shade = shadeOf(g, g.canvas.width + 400);
   // 每块砖一点深浅，免得看出平铺
-  for (let cz = 0; cz < H * 2; cz++) for (let cx = 0; cx < W * 2; cx++) { const k = kind(cx >> 1, cz >> 1); if (k !== '.' && k !== ':') continue; const v = rng() - 0.5; g.fillStyle = v > 0 ? `rgba(255,248,232,${v * 0.13})` : `rgba(46,28,20,${-v * 0.17})`; g.fillRect((cx * S) / 2, (cz * S) / 2, S / 2, S / 2); }
+  for (let cz = 0; cz < H * 2; cz++) for (let cx = 0; cx < W * 2; cx++) { const k = kind(cx >> 1, cz >> 1); if (k !== '.' && k !== ':') continue; const v = rng() - 0.5; g.fillStyle = v > 0 ? `rgba(255,248,232,${v * 0.12})` : `rgba(120,70,40,${-v * 0.12})`; g.fillRect((cx * S) / 2, (cz * S) / 2, S / 2, S / 2); }
   // 大片的旧色与走道磨损
-  for (let i = 0; i < W * H * 0.16; i++) { const cx = rng() * W, cz = rng() * H, k = kind(cx | 0, cz | 0); if (k === ' ' || k === ',' || k === '#') continue; const x = cx * S, y = cz * S, r = (0.8 + rng() * 2) * ppm, gr = g.createRadialGradient(x, y, 0, x, y, r), c = rng() < 0.6 ? '52,32,22' : '255,246,226'; gr.addColorStop(0, `rgba(${c},${0.05 + rng() * 0.06})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < W * H * 0.16; i++) { const cx = rng() * W, cz = rng() * H, k = kind(cx | 0, cz | 0); if (k === ' ' || k === ',' || k === '#') continue; const x = cx * S, y = cz * S, r = (0.8 + rng() * 2) * ppm, gr = g.createRadialGradient(x, y, 0, x, y, r), c = rng() < 0.4 ? '120,72,44' : '255,248,230'; gr.addColorStop(0, `rgba(${c},${0.04 + rng() * 0.05})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
   // 地毯四周的影子（毯子有厚度）
   for (let cz = 0; cz < H; cz++) for (let cx = 0; cx < W; cx++) if (kind(cx, cz) === ';') for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (kind(cx + dx, cz + dz) === '.') { const x = cx * S, y = cz * S, w = 0.16 * ppm; g.fillStyle = 'rgba(40,20,14,.3)'; if (dx) g.fillRect(dx > 0 ? x + S : x - w, y, w, S); else g.fillRect(x, dz > 0 ? y + S : y - w, S, w); }
   // 墙角变暗：宽的一层是环境，窄的一层是踢脚线积灰
-  for (const w of grid.walls) { shade(X(w.x0), Z(w.z0), X(w.x1), Z(w.z1), 1.5 * ppm, 0.42); shade(X(w.x0), Z(w.z0), X(w.x1), Z(w.z1), 0.4 * ppm, 0.45); }
+  for (const w of grid.walls) { shade(X(w.x0), Z(w.z0), X(w.x1), Z(w.z1), 1.3 * ppm, 0.28); shade(X(w.x0), Z(w.z0), X(w.x1), Z(w.z1), 0.35 * ppm, 0.4); }
   for (const s of grid.solids) if (s.tag === 'prop') { shade(X(s.x0), Z(s.z0), X(s.x1), Z(s.z1), 0.8 * ppm, 0.42); shade(X(s.x0), Z(s.z0), X(s.x1), Z(s.z1), 0.25 * ppm, 0.45); }
   for (const c of grid.circles) shade(X(c.x - c.r * 0.8), Z(c.z - c.r * 0.7), X(c.x + c.r * 0.8), Z(c.z + c.r * 0.7), 0.7 * ppm, 0.5);
 }
@@ -110,48 +118,57 @@ function paintInside(g, ppm, grid, kind) {
 function paintYard(g, ppm, [bx, bz, bw, bh], grid, S) {
   const X = (x) => (x - bx) * ppm, Z = (z) => (z - bz) * ppm, v = grid.van, rng = makeRng(S.run.bankId * 31 + 5), shade = shadeOf(g, g.canvas.width + 600), M = ppm;
   // 修补过的路面
-  for (let i = 0; i < 5; i++) { const w = (1 + rng() * 2.4) * M, h = (0.7 + rng() * 1.4) * M, x = rng() * (g.canvas.width - w), y = rng() * (g.canvas.height - h); g.fillStyle = `rgba(34,30,32,${0.16 + rng() * 0.14})`; g.beginPath(); g.roundRect(x, y, w, h, 0.05 * M); g.fill(); g.strokeStyle = 'rgba(18,14,16,.2)'; g.lineWidth = 0.045 * M; g.stroke(); }
+  for (let i = 0; i < 5; i++) { const w = (1 + rng() * 2.4) * M, h = (0.7 + rng() * 1.4) * M, x = rng() * (g.canvas.width - w), y = rng() * (g.canvas.height - h); g.fillStyle = `rgba(40,42,60,${0.08 + rng() * 0.08})`; g.beginPath(); g.roundRect(x, y, w, h, 0.05 * M); g.fill(); g.strokeStyle = 'rgba(28,28,44,.14)'; g.lineWidth = 0.045 * M; g.stroke(); }
   // 灰尘、水渍（一圈圈的边）
-  for (let i = 0; i < 26; i++) { const x = rng() * g.canvas.width, y = rng() * g.canvas.height, r = (0.8 + rng() * 2.6) * M, gr = g.createRadialGradient(x, y, 0, x, y, r), c = rng() < 0.5 ? '26,22,24' : '222,206,180'; gr.addColorStop(0, `rgba(${c},${0.08 + rng() * 0.08})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
-  for (let i = 0; i < 6; i++) { const x = rng() * g.canvas.width, y = rng() * g.canvas.height, r = (0.35 + rng() * 0.7) * M; g.save(); g.translate(x, y); g.rotate(rng() * 6); g.scale(1, 0.6 + rng() * 0.3); g.fillStyle = 'rgba(28,24,28,.22)'; g.beginPath(); for (let a = 0; a <= 24; a++) { const t = (a / 24) * 6.2832, q = r * (0.86 + 0.16 * Math.sin(t * 3 + i) + 0.06 * Math.sin(t * 7)); g.lineTo(Math.cos(t) * q, Math.sin(t) * q); } g.fill(); g.strokeStyle = 'rgba(232,220,200,.13)'; g.lineWidth = 0.035 * M; g.stroke(); g.restore(); }
+  for (let i = 0; i < 14; i++) { const x = rng() * g.canvas.width, y = rng() * g.canvas.height, r = (0.8 + rng() * 2.6) * M, gr = g.createRadialGradient(x, y, 0, x, y, r), c = rng() < 0.5 ? '40,40,62' : '255,240,214'; gr.addColorStop(0, `rgba(${c},${0.04 + rng() * 0.06})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 3; i++) { const x = rng() * g.canvas.width, y = rng() * g.canvas.height, r = (0.35 + rng() * 0.6) * M; g.save(); g.translate(x, y); g.rotate(rng() * 6); g.scale(1, 0.6 + rng() * 0.3); g.fillStyle = 'rgba(36,38,58,.13)'; g.beginPath(); for (let a = 0; a <= 24; a++) { const t = (a / 24) * 6.2832, q = r * (0.86 + 0.16 * Math.sin(t * 3 + i) + 0.06 * Math.sin(t * 7)); g.lineTo(Math.cos(t) * q, Math.sin(t) * q); } g.fill(); g.strokeStyle = 'rgba(255,244,224,.1)'; g.lineWidth = 0.035 * M; g.stroke(); g.restore(); }
   // 轮胎印：倒车进库的两道弧，外加一次急刹
   const track = (pts, w, a) => { g.save(); g.lineCap = 'butt'; for (const o of [-0.78, 0.78]) { g.beginPath(); pts.forEach(([x, z], i) => { const n = pts[Math.min(i + 1, pts.length - 1)], p = pts[Math.max(0, i - 1)], l = Math.hypot(n[0] - p[0], n[1] - p[1]) || 1, px = X(x - ((n[1] - p[1]) / l) * o), pz = Z(z + ((n[0] - p[0]) / l) * o); g[i ? 'lineTo' : 'moveTo'](px, pz); }); g.strokeStyle = `rgba(16,12,14,${a})`; g.lineWidth = w * M; g.stroke(); g.setLineDash([0.05 * M, 0.05 * M]); g.strokeStyle = `rgba(10,8,10,${a * 0.8})`; g.lineWidth = w * 0.55 * M; g.stroke(); g.setLineDash([]); } g.restore(); };
   const arc = (x, z, r, a0, a1, n = 22) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [x + Math.cos(a) * r, z + Math.sin(a) * r]; });
-  track([[v.x, bz - 1], [v.x + 0.02, v.rear - 0.6]], 0.24, 0.28); track(arc(v.x + 8.4, v.rear - 1.4, 7.6, Math.PI * 0.98, Math.PI * 1.42), 0.22, 0.24); track(arc(v.x - 9.4, v.rear + 2.2, 7.4, -Math.PI * 0.03, -Math.PI * 0.45), 0.22, 0.18);
+  track([[v.x, bz - 1], [v.x + 0.02, v.rear - 0.6]], 0.24, 0.17); track(arc(v.x + 8.4, v.rear - 1.4, 7.6, Math.PI * 0.98, Math.PI * 1.42), 0.22, 0.13); track(arc(v.x - 9.4, v.rear + 2.2, 7.4, -Math.PI * 0.03, -Math.PI * 0.45), 0.22, 0.1);
   // 车位线与编号：漆面磨花
-  const white = 'rgba(246,240,224,.82)', bays = [], L = (x0, z0, x1, z1, w = 0.11, c = white) => { g.fillStyle = c; g.fillRect(X(Math.min(x0, x1) - w / 2), Z(Math.min(z0, z1) - w / 2), (Math.abs(x1 - x0) + w) * M, (Math.abs(z1 - z0) + w) * M); };
+  const white = 'rgba(255,250,236,.9)', bays = [], L = (x0, z0, x1, z1, w = 0.11, c = white) => { g.fillStyle = c; g.fillRect(X(Math.min(x0, x1) - w / 2), Z(Math.min(z0, z1) - w / 2), (Math.abs(x1 - x0) + w) * M, (Math.abs(z1 - z0) + w) * M); };
   const zt = v.rear - 5.5, zb = v.rear - 0.1; for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const x = v.x + s * (2.7 + i * 2.9); if (x < bx + 0.6 || x > bx + bw - 0.6) break; L(x, zt, x, zb); if (i > 0) bays.push(v.x + s * (2.7 + (i - 0.5) * 2.9)); }
-  g.textAlign = 'center'; g.textBaseline = 'middle'; bays.sort((a, b) => a - b).forEach((x, i) => { g.save(); g.translate(X(x), Z(zb - 0.75)); g.font = `700 ${1.05 * M}px "Barlow Condensed","Arial Narrow",Arial,sans-serif`; g.fillStyle = white; g.fillText(String(21 + i), 0, 0); g.restore(); L(x - 0.95, zt + 0.35, x + 0.95, zt + 0.35, 0.13, 'rgba(246,240,224,.5)'); });
-  // 装卸区：黄色斜纹 + 虚线框 + 大字
-  {
-    const x0 = X(v.x - 1.95), x1 = X(v.x + 1.95), y0 = Z(v.rear + 0.05), y1 = Z(v.rear + 2.5); g.save(); g.beginPath(); g.roundRect(x0, y0, x1 - x0, y1 - y0, 0.28 * M); g.clip(); g.fillStyle = 'rgba(255,190,50,.2)'; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.strokeStyle = 'rgba(255,190,50,.55)'; g.lineWidth = 0.17 * M; for (let i = -5; i < 12; i++) { g.beginPath(); g.moveTo(x0 + i * 0.62 * M, y1); g.lineTo(x0 + i * 0.62 * M + (y1 - y0), y0); g.stroke(); }
-    // 字的底牌
-    g.fillStyle = 'rgba(38,28,26,.86)'; g.beginPath(); g.roundRect(X(v.x - 0.98), y1 - 1.12 * M, 1.96 * M, 0.92 * M, 0.14 * M); g.fill(); g.restore();
-    g.strokeStyle = '#ffc23d'; g.lineWidth = 0.13 * M; g.setLineDash([0.5 * M, 0.24 * M]); g.beginPath(); g.roundRect(x0 + 0.07 * M, y0 + 0.07 * M, x1 - x0 - 0.14 * M, y1 - y0 - 0.14 * M, 0.26 * M); g.stroke(); g.setLineDash([]); g.font = `${0.78 * M}px ${DISPLAY}`; g.fillStyle = '#ffd25e'; g.fillText('装车', X(v.x), y1 - 0.65 * M);
-  }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; bays.sort((a, b) => a - b).forEach((x, i) => { g.save(); g.translate(X(x), Z(zb - 0.75)); g.font = `700 ${1.05 * M}px "Barlow Condensed","Arial Narrow",Arial,sans-serif`; g.fillStyle = white; g.fillText(String(21 + i), 0, 0); g.restore(); L(x - 0.95, zt + 0.35, x + 0.95, zt + 0.35, 0.13, 'rgba(255,250,236,.55)'); });
   // 上车点
   { const x = X(v.door.x), y = Z(v.door.z); g.fillStyle = 'rgba(232,66,34,.94)'; g.beginPath(); g.arc(x, y, 0.64 * M, 0, 7); g.fill(); g.strokeStyle = '#fff3d2'; g.lineWidth = 0.065 * M; g.beginPath(); g.arc(x, y, 0.53 * M, 0, 7); g.stroke(); g.fillStyle = '#fff3d2'; g.font = `${0.44 * M}px ${DISPLAY}`; g.fillText('上车', x, y + 0.02 * M); }
   // 漆面磨损：随机抠掉一些小点
-  g.save(); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < bw * bh * 9; i++) { const r = (0.012 + rng() * rng() * 0.06) * M; g.globalAlpha = 0.25 + rng() * 0.6; g.fillRect(rng() * g.canvas.width, rng() * g.canvas.height, r * (0.6 + rng()), r); } g.restore();
+  g.save(); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < bw * bh * 5; i++) { const r = (0.012 + rng() * rng() * 0.06) * M; g.globalAlpha = 0.25 + rng() * 0.6; g.fillRect(rng() * g.canvas.width, rng() * g.canvas.height, r * (0.6 + rng()), r); } g.restore();
   // 阴影：墙根、车底
-  for (const w of grid.walls) if (w.z1 > bz - 2 && w.z0 < bz + bh + 1) { shade(X(w.x0), Z(w.z0), X(w.x1), Z(w.z1), 1.4 * M, 0.45); shade(X(w.x0), Z(w.z0), X(w.x1), Z(w.z1), 0.35 * M, 0.5); }
+  for (const w of grid.walls) if (w.z1 > bz - 2 && w.z0 < bz + bh + 1) { shade(X(w.x0), Z(w.z0), X(w.x1), Z(w.z1), 1.3 * M, 0.3); shade(X(w.x0), Z(w.z0), X(w.x1), Z(w.z1), 0.3 * M, 0.4); }
   for (const s of grid.solids) if (s.tag === 'prop' && s.z1 < bz + bh) shade(X(s.x0), Z(s.z0), X(s.x1), Z(s.z1), 0.6 * M, 0.5); shade(X(v.x - 0.95), Z(v.z - 2.3), X(v.x + 0.95), Z(v.rear - 0.15), 0.6 * M, 0.8); shade(X(v.x - 0.4), Z(v.z + 0.2), X(v.x + 0.3), Z(v.z + 1), 0.3 * M, 0.5);
 }
 
+/**
+ * 车尾的装车地贴：一整块，压在院子沥青和大厅地砖上面，边界就是 van.js 的 inZone（左右 1.95、车尾到车尾 +2.55）。
+ * 黄黑斜纹镶边，中间深底大字，两道箭头指向车厢
+ */
+function loadPad(grid, q, an) {
+  const v = grid.van, W = 3.9, D = 2.55, M = PAD[q], cv = canvas(W * M, D * M), g = cv.getContext('2d'), w = cv.width, h = cv.height, B = 0.24 * M, Y = '#ffc02e', K = '#2c2324', R = 0.3 * M;
+  g.beginPath(); g.roundRect(0, 0, w, h, R); g.clip(); g.fillStyle = K; g.fillRect(0, 0, w, h); g.strokeStyle = Y; g.lineWidth = 0.2 * M; for (let x = -h; x < w + h; x += 0.42 * M) { g.beginPath(); g.moveTo(x, h + 4); g.lineTo(x + h + 4, 0); g.stroke(); }
+  g.fillStyle = Y; g.beginPath(); g.roundRect(B, B, w - B * 2, h - B * 2, 0.15 * M); g.fill(); g.fillStyle = K; g.beginPath(); g.roundRect(B + 0.06 * M, B + 0.06 * M, w - B * 2 - 0.12 * M, h - B * 2 - 0.12 * M, 0.11 * M); g.fill();
+  g.strokeStyle = Y; g.lineWidth = 0.13 * M; g.lineJoin = 'miter'; for (const s of [-1, 1]) for (const [o, a] of [[0, 1], [0.34, 0.5]]) { const x = w / 2 + s * 1.32 * M, y = h - 1.12 * M + o * M; g.globalAlpha = a; g.beginPath(); g.moveTo(x - 0.23 * M, y + 0.2 * M); g.lineTo(x, y - 0.03 * M); g.lineTo(x + 0.23 * M, y + 0.2 * M); g.stroke(); } g.globalAlpha = 1;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${0.98 * M}px ${DISPLAY}`; g.fillStyle = '#ffd257'; g.fillText('装车', w / 2, h - 0.86 * M);
+  // 漆面磨花：露出一点底色，不伤到字
+  const rng = makeRng(91); g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 240; i++) { const r = (0.012 + rng() * rng() * 0.05) * M; g.fillStyle = `rgba(60,48,44,${0.12 + rng() * 0.3})`; g.fillRect(rng() * w, rng() * h, r * (0.6 + rng() * 1.6), r); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = an; const G = new THREE.PlaneGeometry(W, D); G.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(G, new THREE.MeshStandardMaterial({ map: t, roughness: 0.62, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.position.set(v.x, 0.012, v.rear + D / 2); m.receiveShadow = true; m.name = 'loadpad'; m.renderOrder = -1; return m;
+}
+
 // ---------------------------------------------------------------- 镶嵌
-/** 房间四周一圈镶边：深色石带夹两道铜线；地毯是滚边流苏 */
+/** 房间四周一圈镶边：深色石带夹两道铜线，内外角拼严，断在别的地面前就用铜条收口；地毯是滚边流苏 */
 function borders(k, grid, kind, F, pal) {
-  const { W, H } = grid, BR = '#d9a441', band = F['.'].band, wall = (cx, cz) => kind(cx, cz) === '#' || kind(cx, cz) === ' ', lay = (d0, d1, y, c, surf, ok, isWall) => {
+  const { W, H } = grid, BR = '#d9a441', band = F['.'].band, wall = (cx, cz) => kind(cx, cz) === '#' || kind(cx, cz) === ' ', lay = (d0, d1, y, c, surf, ok, isWall, cap = 0) => {
     for (let cz = 0; cz < H; cz++) for (let cx = 0; cx < W; cx++) {
       if (!ok(kind(cx, cz))) continue; const x = grid.ox + cx * CELL, z = grid.oz + cz * CELL, E = CELL;
-      // 每一侧：直段两端按内角（收）/ 外角（伸）/ 直通处理
+      // 每一侧：直段两端按内角（收）/ 外角（伸，去接拐过去的那一条）/ 直通 / 断头（停在格边，cap = 收口铜条的宽）处理
       for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
-        if (!isWall(cx + dx, cz + dz)) continue; const end = (s) => { const ax = dx ? 0 : s, az = dx ? s : 0; return isWall(cx + ax, cz + az) ? -d0 : isWall(cx + ax + dx, cz + az + dz) ? 0 : d1; }, a = end(-1), b = end(1);
-        if (dz) { const z0 = dz < 0 ? z + d0 : z + E - d1; flat(k, x - a, z0, x + E + b, z0 + d1 - d0, y, c, surf); } else { const x0 = dx < 0 ? x + d0 : x + E - d1; flat(k, x0, z - a, x0 + d1 - d0, z + E + b, y, c, surf); }
+        if (!isWall(cx + dx, cz + dz)) continue; const cut = [0, 0], end = (s) => { const ax = dx ? 0 : s, az = dx ? s : 0; if (isWall(cx + ax, cz + az)) return -d0; const side = ok(kind(cx + ax, cz + az)); if (isWall(cx + ax + dx, cz + az + dz)) { if (!side) cut[(s + 1) / 2] = 1; return 0; } if (side && ok(kind(cx + ax + dx, cz + az + dz))) return d1; cut[(s + 1) / 2] = 1; return 0; }, a = end(-1), b = end(1);
+        if (dz) { const z0 = dz < 0 ? z + d0 : z + E - d1, z1 = z0 + d1 - d0; flat(k, x - a, z0, x + E + b, z1, y, c, surf); if (cap) { if (cut[0]) flat(k, x, z0, x + cap, z1, y + 0.001, BR, 'gold'); if (cut[1]) flat(k, x + E - cap, z0, x + E, z1, y + 0.001, BR, 'gold'); } } else { const x0 = dx < 0 ? x + d0 : x + E - d1, x1 = x0 + d1 - d0; flat(k, x0, z - a, x1, z + E + b, y, c, surf); if (cap) { if (cut[0]) flat(k, x0, z, x1, z + cap, y + 0.001, BR, 'gold'); if (cut[1]) flat(k, x0, z + E - cap, x1, z + E, y + 0.001, BR, 'gold'); } }
       }
     }
   };
-  const lob = (c) => c === '.', near = (cx, cz) => wall(cx, cz); lay(0.12, 0.36, 0.003, band, [0.22, 0, 0], lob, near); lay(0.085, 0.12, 0.004, BR, 'gold', lob, near); lay(0.36, 0.395, 0.004, BR, 'gold', lob, near); lay(0.62, 0.64, 0.003, band, [0.3, 0, 0], lob, near);
+  const lob = (c) => c === '.'; lay(0.1, 0.4, 0.003, band, [0.22, 0, 0], lob, wall, 0.045); lay(0.065, 0.1, 0.004, BR, 'gold', lob, wall); lay(0.4, 0.435, 0.004, BR, 'gold', lob, wall);
   const rug = (cx, cz) => kind(cx, cz) !== ';', isRug = (c) => c === ';'; lay(0.1, 0.24, 0.004, mix(pal.trim, '#7a3a20', 0.15), [0.95, 0, 0], isRug, rug); lay(0.3, 0.335, 0.004, mix(pal.trim, '#fff3d2', 0.3), [0.95, 0, 0], isRug, rug);
 }
 /** 金库门槛：钢板 + 警示斜纹 */
@@ -180,7 +197,7 @@ function emblem(k, grid, pal, id, rf) {
   for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.2832, r = i & 1 ? 0.62 : 0.74, w = 0.15; g.fillStyle = i & 1 ? mid : deep; g.beginPath(); g.moveTo(h + Math.cos(a - w) * h * 0.36, h + Math.sin(a - w) * h * 0.36); g.lineTo(h + Math.cos(a) * h * r, h + Math.sin(a) * h * r); g.lineTo(h + Math.cos(a + w) * h * 0.36, h + Math.sin(a + w) * h * 0.36); g.fill(); } g.fillStyle = deep; g.beginPath(); g.arc(h, h, h * 0.42, 0, 7); g.fill();
   // 石纹
   g.save(); g.beginPath(); g.arc(h, h, h, 0, 7); g.clip(); for (let i = 0; i < 60; i++) { let a = rng() * N, b = rng() * N, t = rng() * 6.28; g.strokeStyle = rng() < 0.6 ? `rgba(255,250,238,${0.05 + rng() * 0.1})` : `rgba(30,18,14,${0.05 + rng() * 0.09})`; g.lineWidth = 0.6 + rng() * 2; g.beginPath(); g.moveTo(a, b); for (let j = 0; j < 9; j++) { t += (rng() - 0.5) * 1.1; a += Math.cos(t) * 24; b += Math.sin(t) * 24; g.lineTo(a, b); } g.stroke(); } g.restore();
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; const geo = new THREE.CircleGeometry(R, 56); geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.18 })); m.position.set(x, 0.006, z); m.receiveShadow = true; if (rf) rf.apply(m.material, { strength: 0.24, edge: 0.65, blur: 1.4, gloss: 0.6, warp: 0.3 });
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; const geo = new THREE.CircleGeometry(R, 56); geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.24 })); m.position.set(x, 0.006, z); m.receiveShadow = true; if (rf) rf.apply(m.material, { strength: 0.24, edge: 0.65, blur: 1.4, gloss: 0.6, warp: 0.3 });
   const hoop = (r, w, y = 0.006) => k.add(ring(r + w / 2, r - w / 2, 0.012, 56, 0.004), '#e6ae45', 'gold', { x, y, z, ao: 0 }); hoop(R, 0.07); hoop(R * 0.94, 0.03); hoop(R * 0.79, 0.045); hoop(R * 0.42, 0.045); k.add(extrude(starPts(R * 0.36, R * 0.15), 0.03, 0.012), '#f0b848', 'gold', { x, y: 0.012, z, rx: -Math.PI / 2, ao: 0 });
   return m;
 }

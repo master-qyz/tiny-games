@@ -12,7 +12,7 @@ export function pose(x, y, z, yaw = 0, pitch = 0, roll = 0, s = 1, sy = s) {
 
 /** 任意模板（可含多个子网格）的实例池。每个子网格一个 InstancedMesh；cull 为真时只画镜头里看得见的，要求 parent 不带变换（见 core/cull.js） */
 export class InstPool {
-  constructor(template, cap, parent, { cast = true, receive = true, order = 0, cull = false } = {}) {
+  constructor(template, cap, parent, { cast = true, receive = true, order = 0, cull = false, tint = false } = {}) { // tint：会变色的先备好颜色表，免得第一次变色时重新编译
     this.cap = cap; this.hi = 0; this.free = [];
     this.parts = [];
     this._t = new THREE.Matrix4();
@@ -21,8 +21,9 @@ export class InstPool {
       if (!o.isMesh) return;
       const im = new THREE.InstancedMesh(o.geometry, o.material, cull ? 0 : cap);
       im.count = 0; im.frustumCulled = false; im.castShadow = cast && o.castShadow; im.receiveShadow = receive; im.renderOrder = order;
-      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      this.parts.push({ im, local: o.matrixWorld.clone(), id: o.matrixWorld.equals(IDENT), cull: cull ? new InstCull([im], cap) : null });
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (tint && cull) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); // 占位，筛选时换成真表
+      this.parts.push({ im, local: o.matrixWorld.clone(), id: o.matrixWorld.equals(IDENT), cull: cull ? new InstCull([im], cap, tint) : null });
+      if (tint && cull) { const b = im.onBeforeShadow, f = im.onAfterShadow; let c = null; im.onBeforeShadow = () => { b(); c = im.instanceColor; im.instanceColor = null; }; im.onAfterShadow = () => { f(); im.instanceColor = c; }; } // 影子用不着颜色，摘掉颜色表就能和别的实例共用一个投影着色器
       parent.add(im);
     });
   }
@@ -77,8 +78,26 @@ export class InstBatch {
   }
 }
 
-/** 把一批静态物体按材质合并。返回 Group；原物体不应再加进场景 */
-export function bakeStatic(objs, { cast = true } = {}) {
+/**
+ * 影子也只画"会落进画面"的：把物件沿光线拉到地面，扫过的这段（胶囊形）完全在镜头外就不投影，画完当场恢复。
+ * 挂在 cullBeforeRender 之后；实例化的物件由它自己管。rig 提供 sun / L3（指向光源）
+ */
+export function trimShadows(scene, camera, rig) {
+  const pre = scene.onBeforeRender, off = [], fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(), D = rig.L3;
+  const visit = (o) => {
+    if (!o.visible || o.isBone) return;
+    if (o.isMesh && o.castShadow && !o.isInstancedMesh) {
+      const b = o.boundingSphere || o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere); sp.copy(b).applyMatrix4(o.matrixWorld); const c = sp.center, r = sp.radius, t = Math.max(0, c.y) / D.y;
+      for (const p of fr.planes) { const n = p.normal, d = n.x * c.x + n.y * c.y + n.z * c.z + p.constant, e = d - (n.x * D.x + n.y * D.y + n.z * D.z) * t; if (d < -r && e < -r) { o.castShadow = false; off.push(o); break; } }
+    }
+    for (const q of o.children) visit(q);
+  };
+  scene.onBeforeRender = (r, s, cam) => { pre(r, s, cam); if (cam !== camera || !r.shadowMap.enabled || !rig.sun.castShadow) return; fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); visit(scene); };
+  scene.onAfterRender = () => { for (const o of off) o.castShadow = true; off.length = 0; };
+}
+
+/** 把一批静态物体按材质合并，size > 0 时再按边长 size 米的格子分块（镜头外的整块剔掉）。返回 Group；原物体不应再加进场景 */
+export function bakeStatic(objs, { cast = true, size = 0, name = '' } = {}) {
   const by = new Map(), out = new THREE.Group();
   for (const root of objs) {
     root.updateWorldMatrix(true, true);
@@ -86,7 +105,7 @@ export function bakeStatic(objs, { cast = true } = {}) {
       if (!o.isMesh || o.userData.nobake) return;
       for (let p = o; p; p = p.parent) if (!p.visible) return;
       const has = Object.keys(o.geometry.attributes).sort().join();
-      const k = o.material.uuid + has + (o.geometry.index ? 'i' : 'n') + o.castShadow;
+      const k = o.material.uuid + has + (o.geometry.index ? 'i' : 'n') + o.castShadow + (size ? Math.floor(o.matrixWorld.elements[12] / size) + ',' + Math.floor(o.matrixWorld.elements[14] / size) : '');
       const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
       if (o.matrixWorld.determinant() < 0 && g.index) { const a = g.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i]; a[i] = a[i + 1]; a[i + 1] = t; } }
       (by.get(k) || by.set(k, { mat: o.material, cast: o.castShadow, geos: [] }).get(k)).geos.push(g);
@@ -97,7 +116,7 @@ export function bakeStatic(objs, { cast = true } = {}) {
     if (geos.length > 1) for (const x of geos) x.dispose();
     if (!g) continue;
     g.userData = {};
-    const m = new THREE.Mesh(g, mat); m.castShadow = cast && c; m.receiveShadow = true;
+    const m = new THREE.Mesh(g, mat); m.castShadow = cast && c; m.receiveShadow = true; m.name = name;
     out.add(m);
   }
   return out;

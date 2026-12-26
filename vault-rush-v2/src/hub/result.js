@@ -8,7 +8,7 @@ import { suggestions, runsFor } from './advice.js';
 import { watchFit } from '../core/ui.js';
 
 const TYPE_ICON = { coin: 'toss', jewel: 'diamond', painting: 'fragile', pallet: 'push', trophy: 'tab_trophy' };
-const SIDE = '(min-aspect-ratio: 1/1) and (max-height: 480px)'; // 手机横屏：左栏总额与按钮，右栏整高滚动明细（与 result.css 一致）
+const SIDE = '(min-aspect-ratio: 1/1) and (max-height: 480px)'; // 手机横屏：小票收到左边，总额与按钮并排放底栏，建议进滚动区（与 result.css 一致）
 const headline = (s) => {
   if (s.empty) return ['空手而归', '至少人没事'];
   if (!s.ok) return s.busted ? ['栽了', '在金库里被按住了'] : ['翻车了', '没能甩掉警察'];
@@ -45,7 +45,7 @@ export class ResultUI {
     this.place(); this.script();
   }
   dispose() { this.el.remove(); }
-  /** 横屏手机把总额移到左栏、把建议移进右侧滚动区；其余画面总额跟在明细后面、建议在按钮上方 */
+  /** 横屏手机把总额移到底栏、把建议移进滚动区；其余画面总额跟在明细后面、建议在按钮上方 */
   place() {
     const side = matchMedia(SIDE).matches; if (side === this.side) return;
     this.side = side; this.el.classList.toggle('side', side);

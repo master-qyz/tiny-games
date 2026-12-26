@@ -10,7 +10,7 @@ import { Baker, litMat } from './bake.js';
 import { ROOM, C, SUNBEAM, buildRoom, pendant, shade } from './garageRoom.js';
 import { bench, lounge, jukebox, planTable, mugProps, vaultCorner, safe, clutter, gooseneck, seatBox } from './garageProps.js';
 import { planTex, rugTex } from './garagePrints.js';
-import { glow, bx } from './surfaces.js';
+import { glow, bx, facing } from './surfaces.js';
 
 export { ROOM };
 export { shopModel } from './garageShops.js';
@@ -90,17 +90,18 @@ function tableLamp(k) {
 
 
 /** 作战照片板：六张照片 + 红线 + 图钉。redraw(state) 刷新 */
-function planBoard(flatTex, part) {
+function* planBoard(flatTex, part) {
   const W = 1400, H = 660, bw = 6.7, bh = 3.16, [x, y] = SPOT.board;
   let st = null;
   const at = (i) => [160 + i * 216, i % 2 ? 430 : 210];
   const tex = textTex(W, H, (g) => {
+    if (!st) return; // 建场景时先空着，拿到存档再画
     g.fillStyle = '#c99a5f'; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 1500; i++) { g.fillStyle = i % 3 ? 'rgba(122,76,44,.22)' : 'rgba(255,236,196,.25)'; g.fillRect((i * 7919) % W, (i * 104729) % H, 4, 3); }
     // 便签与地图碎片
     g.save(); g.translate(1170, 110); g.rotate(0.07); g.fillStyle = '#ffe08a'; g.fillRect(-90, -56, 180, 112); fitText(g, '警报响后再贪十秒？', 0, -14, 160, 24); fitText(g, '不要！', 0, 24, 160, 30, { color: '#b92f17' }); g.restore();
     g.save(); g.translate(120, 520); g.rotate(-0.06); g.fillStyle = '#dcebd8'; g.fillRect(-88, -62, 176, 124); g.strokeStyle = '#1f6f6b'; g.lineWidth = 6; g.beginPath(); g.moveTo(-80, 30); g.lineTo(-20, 20); g.lineTo(0, -50); g.moveTo(-20, 20); g.lineTo(80, 40); g.stroke(); g.strokeStyle = '#ef4a2a'; g.setLineDash([12, 9]); g.beginPath(); g.moveTo(-80, 46); g.lineTo(40, 8); g.lineTo(60, -40); g.stroke(); g.setLineDash([]); g.restore();
-    const top = st ? st.topBank() : 0;
+    const top = st.topBank();
     // 红线
     g.strokeStyle = '#d8321a'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); BANKS.forEach((_, i) => { const [px, py] = at(i); i ? g.lineTo(px, py - 92) : g.moveTo(px, py - 92); }); g.stroke();
     BANKS.forEach((b, i) => {
@@ -109,42 +110,45 @@ function planBoard(flatTex, part) {
       g.fillStyle = 'rgba(42,29,26,.35)'; g.fillRect(-98, -100, 206, 216); g.fillStyle = '#fffaf0'; g.fillRect(-104, -108, 208, 216);
       const c = document.createElement('canvas'); c.width = 188; c.height = 146; drawBank(c.getContext('2d'), 188, 146, b, { locked: !open }); g.drawImage(c, -94, -98);
       fitText(g, open || i === top + 1 ? b.name : '？？？', 0, 72, 190, 28); if (!open && i === top + 1) fitText(g, money(b.unlock), 0, -24, 170, 46, { color: '#ffc23d', stroke: '#2a1d1a', sw: 9, font: '"Barlow Condensed",' + DISPLAY, weight: 800 });
-      if (st && st.bank(i).wins > 0) { g.rotate(-0.2); g.strokeStyle = '#d8321a'; g.lineWidth = 6; g.strokeRect(-72, -46, 144, 52); fitText(g, '搬空过', 0, -19, 130, 40, { color: '#d8321a' }); }
+      if (st.bank(i).wins > 0) { // 右下角一枚小圆章，压着照片边，不盖住画
+        g.translate(74, 40); g.rotate(-0.24); g.fillStyle = 'rgba(255,250,240,.94)'; g.beginPath(); g.arc(0, 0, 35, 0, 7); g.fill(); g.strokeStyle = '#d8321a'; g.lineWidth = 5; g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 28, 0, 7); g.stroke(); fitText(g, '搬空', 0, 1, 50, 27, { color: '#d8321a' });
+      }
       g.restore();
     });
     BANKS.forEach((_, i) => { const [px, py] = at(i); g.fillStyle = 'rgba(42,29,26,.4)'; g.beginPath(); g.arc(px + 4, py - 87, 13, 0, 7); g.fill(); g.fillStyle = '#ef4a2a'; g.beginPath(); g.arc(px, py - 92, 13, 0, 7); g.fill(); g.fillStyle = '#ffb3a0'; g.beginPath(); g.arc(px - 4, py - 96, 4, 0, 7); g.fill(); });
   });
   tex.anisotropy = 8; flatTex(new THREE.PlaneGeometry(bw, bh, 18, 9), tex, { x, y, z: -ROOM.z + 0.2 }, { roughness: 0.9 });
-  part((k) => { const f = 0.17, z = -ROOM.z; k.add(box(bw + f * 2, bh + f * 2, 0.16, 0.03), C.woodD, 'wood', { x, y, z: z + 0.08 }); for (const s of [-1, 1]) { k.add(box(bw + f * 2, f, 0.24, 0.04), '#9a5d33', 'polished', { x, y: y + s * (bh / 2 + f / 2), z: z + 0.16 }); k.add(box(f, bh, 0.24, 0.04), '#9a5d33', 'polished', { x: x + s * (bw / 2 + f / 2), y, z: z + 0.16 }); for (const t of [-1, 1]) k.add(cyl(0.05, 0.05, 0.03, 12), BRASS, 'brass', { x: x + s * (bw / 2 + f / 2), y: y + t * (bh / 2 + f / 2), z: z + 0.29, rx: HALF }); } }, { cast: false });
+  yield; yield* part((k) => { const f = 0.17, z = -ROOM.z; k.add(box(bw + f * 2, bh + f * 2, 0.16, 0.03), C.woodD, 'wood', { x, y, z: z + 0.08 }); for (const s of [-1, 1]) { k.add(box(bw + f * 2, f, 0.24, 0.04), '#9a5d33', 'polished', { x, y: y + s * (bh / 2 + f / 2), z: z + 0.16 }); k.add(box(f, bh, 0.24, 0.04), '#9a5d33', 'polished', { x: x + s * (bw / 2 + f / 2), y, z: z + 0.16 }); for (const t of [-1, 1]) k.add(cyl(0.05, 0.05, 0.03, 12), BRASS, 'brass', { x: x + s * (bw / 2 + f / 2), y: y + t * (bh / 2 + f / 2), z: z + 0.29, rx: HALF }); } }, { cast: false });
   const pos = (i) => { const [px, py] = at(i); return new THREE.Vector3(x + (px / W - 0.5) * bw, y - (py / H - 0.5) * bh, -ROOM.z + 0.25); };
   return { pos, redraw(s) { st = s; tex.redraw(); } };
 }
 
 // ---------------------------------------------------------------- 总装
-/** 搭好全部静态布景。engine 供地面倒影用 */
-export function buildSet(engine) {
-  const baker = new Baker({ soft: engine.tier >= 2 ? 4 : 2, lamps: LAMPS, boxes: BOXES, sun: SUNBEAM, amb: [0.05, 0.09, 0.095] });
+/** 搭好全部静态布景（分步函数，见 surfaces.js 的 run）。engine 供地面倒影用；eyes：镜头会到的位置，永远背对它们的面不画 */
+export function* buildSet(engine, eyes) {
+  const hi = engine.tier >= 2, baker = new Baker({ soft: hi ? 4 : 3, skip: hi ? 2 : 3, lamps: LAMPS, boxes: BOXES, sun: SUNBEAM, amb: [0.05, 0.09, 0.095] });
   const lit = litMat(toyMat.clone()); lit.userData = {}; lit.poster = (map, o = {}) => litMat(new THREE.MeshStandardMaterial({ map, roughness: 0.75, ...o }));
-  const g = new THREE.Group(), room = buildRoom(engine, baker, lit, LAMPS.filter((l) => l.cone).map((l) => ({ p: l.at || l.p, to: l.to, c: l.c, r: l.cone[0], len: l.cone[1], k: l.cone[2] })), SPILLS); g.add(room.group);
-  const part = (fn, { cast = true } = {}) => { const k = new Kit({ ao: 0.12 }), r = fn(k), m = new THREE.Mesh(baker.geo(k.geometry()), lit); m.castShadow = false; if (cast) solid.push(m); m.receiveShadow = true; g.add(m); fn.mesh = m; return r; };
-  // 影子已经烤进布景，中低画质就不再为家具重画一遍阴影
+  const slim = (q, keep = false) => { const all = q.index; q.setIndex(facing(q, eyes)); if (keep) q.userData.all = all; return q; };
+  const g = new THREE.Group(), room = yield* buildRoom(engine, baker, lit, LAMPS.filter((l) => l.cone).map((l) => ({ p: l.at || l.p, to: l.to, c: l.c, r: l.cone[0], len: l.cone[1], k: l.cone[2] })), SPILLS, slim); g.add(room.group);
+  const part = function* (fn, { cast = true } = {}) { const k = new Kit({ ao: 0.12 }); k.hi = hi; const r = fn(k); yield; const m = new THREE.Mesh(slim(yield* baker.geoSteps(k.geometry()), cast), lit); m.castShadow = false; if (cast) { const few = m.geometry.index; m.onBeforeShadow = () => { m.geometry.index = m.geometry.userData.all; }; m.onAfterShadow = () => { m.geometry.index = few; }; solid.push(m); } m.receiveShadow = true; g.add(m); fn.mesh = m; yield; return r; };
+  // 影子已经烤进布景，中低画质就不再为家具重画一遍阴影；投影时临时换回完整的面（影子要靠背面）
   const solid = [], shade0 = () => { for (const m of solid) m.castShadow = engine.tier >= 2; }; engine.onQuality.add(shade0);
   const flatTex = (geo, tex, o, mt) => { const m = new THREE.Mesh(geo, lit.poster(tex, mt)); m.position.set(o.x, o.y, o.z); m.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); m.updateMatrix(); baker.geo(geo, m.matrix); m.receiveShadow = true; g.add(m); return m; };
 
-  part((k) => bench(k, SPOT.bench[2])); part((k) => { lounge(k, SPOT.lounge[0], SPOT.lounge[2]); jukebox(k, ...JUKE, HALF); });
-  part((k) => { planTable(k, SPOT.plan[0], SPOT.plan[2], 0.22); mugProps(k, SPOT.mug[0], SPOT.mug[2]); });
-  const trophySlots = part((k) => cabinet(k)), shopSlots = part((k) => tableTop(k)); part((k) => { vaultCorner(k, SPOT.pile[0], SPOT.pile[2]); clutter(k); });
-  const strong = (k) => { safe(k); pendant(k, 6.9, 3.97, 2.9, { r: 0.52 }); }; part(strong); part(tableLamp, { cast: false }); part(seatBox); const lamp = tableLamp.mesh, seat = seatBox.mesh;
-  part((k) => { // 灯具与车位漆线：不投影
+  yield* part((k) => bench(k, SPOT.bench[2])); yield* part((k) => { lounge(k, SPOT.lounge[0], SPOT.lounge[2]); jukebox(k, ...JUKE, HALF); });
+  yield* part((k) => { planTable(k, SPOT.plan[0], SPOT.plan[2], 0.22); mugProps(k, SPOT.mug[0], SPOT.mug[2]); });
+  const trophySlots = yield* part((k) => cabinet(k)), shopSlots = yield* part((k) => tableTop(k)); yield* part((k) => { vaultCorner(k, SPOT.pile[0], SPOT.pile[2]); clutter(k); });
+  const strong = (k) => { safe(k); pendant(k, 6.9, 3.97, 2.9, { r: 0.52 }); }; yield* part(strong); yield* part(tableLamp, { cast: false }); yield* part(seatBox); const lamp = tableLamp.mesh, seat = seatBox.mesh;
+  yield* part((k) => { // 灯具与车位漆线：不投影
     for (const [x, y, z] of [[-6.15, 3.55, 3.4], [1.05, 4.45, 0.1], [3.9, 4.45, 2.9]]) pendant(k, x, y + 0.02, z, { r: 0.52 }); for (const z of [-3.05, -0.75]) gooseneck(k, -9.5, 3.55, z, HALF, { reach: 0.95 }); for (const x of [-3.5, -1.3, 0.9]) gooseneck(k, x, 5.15, -7, 0, { reach: 0.9, c: C.ink });
     for (const x of [6.5, 8.3]) { k.add(cyl(0.02, 0.02, H1 - 4.95, 6), C.ink, 'satin', { x, y: (H1 + 4.95) / 2, z: -5.35 }); k.add(cyl(0.1, 0.13, 0.32, 16), C.ink, 'paint', { x, y: 4.85, z: -5.38, rx: 0.36 }); k.add(cyl(0.1, 0.1, 0.02, 14), '#ffe6b0', 'hot', { x, y: 4.7, z: -5.45, rx: 0.36 }); } k.add(cyl(0.02, 0.02, H1 - 4.8, 6), C.ink, 'satin', { x: -6.3, y: (H1 + 4.8) / 2, z: -3.9 }); k.add(cyl(0.12, 0.17, 0.4, 16), C.ink, 'paint', { x: -6.3, y: 4.72, z: -3.94, rx: 0.75, order: 'YXZ' }); k.add(cyl(0.14, 0.14, 0.02, 16), '#ffe6b0', 'hot', { x: -6.36, y: 4.58, z: -4.08, rx: 0.75 });
     k.at({ x: SPOT.van[0], z: SPOT.van[2], ry: -0.62 }, (q) => { for (const s of [-1, 1]) for (let i = 0; i < 8; i++) q.add(quad(0.11, 0.8), '#e8d8ae', 'matte', { rx: -HALF, x: s * 1.75, z: -2.8 + i * 0.8, y: 0.006, ao: 0 }); for (let i = 0; i < 5; i++) q.add(quad(0.7, 0.11), '#e8d8ae', 'matte', { rx: -HALF, x: -1.4 + i * 0.7, z: -3.2, y: 0.006, ao: 0 }); for (let i = 0; i < 9; i++) q.add(quad(0.12, 0.62), i % 2 ? C.gold : '#d8a22c', 'matte', { rx: -HALF, rz: 0.7, x: -1.4 + i * 0.35, z: 3.4, y: 0.006, ao: 0 }); });
   }, { cast: false });
   // 带图案的平面：地毯、蓝图、入案墙刻度、照片板
-  const [lx, , lz] = SPOT.lounge; flatTex(new THREE.PlaneGeometry(4.7, 4.7, 16, 16), rugTex(), { x: lx + 0.1, y: 0.012, z: lz, rx: -HALF }, { roughness: 1, transparent: true, alphaTest: 0.5 }); flatTex(new THREE.PlaneGeometry(1.25, 0.84, 4, 3), planTex(), { x: SPOT.plan[0] - 0.02, y: 0.911, z: SPOT.plan[2] + 0.06, rx: -HALF, ry: 0.28 });
+  const [lx, , lz] = SPOT.lounge; yield; flatTex(new THREE.PlaneGeometry(4.7, 4.7, 16, 16), rugTex(), { x: lx + 0.1, y: 0.012, z: lz, rx: -HALF }, { roughness: 1, transparent: true, alphaTest: 0.5 }); flatTex(new THREE.PlaneGeometry(1.25, 0.84, 4, 3), planTex(), { x: SPOT.plan[0] - 0.02, y: 0.911, z: SPOT.plan[2] + 0.06, rx: -HALF, ry: 0.28 });
   const chart = textTex(512, 512, (c, w, h) => { c.fillStyle = '#f3e4c0'; c.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { const y = h - 40 - i * 60, F = { font: '"Barlow Condensed",Arial', weight: 700 }; c.fillStyle = i % 2 ? '#2a1d1a' : '#ef4a2a'; c.fillRect(0, y - 2, w, i % 2 ? 4 : 7); for (let j = 1; j < 4; j++) { c.fillStyle = 'rgba(42,29,26,.5)'; c.fillRect(0, y - j * 15, 26, 2); c.fillRect(w - 26, y - j * 15, 26, 2); } fitText(c, String(100 + i * 15), 58, y - 22, 80, 34, F); fitText(c, String(100 + i * 15), w - 58, y - 22, 80, 34, F); } });
-  const [mx] = SPOT.mug; flatTex(new THREE.PlaneGeometry(2.7, 2.7, 8, 8), chart, { x: mx, y: 1.78, z: -ROOM.z + 0.16 }); part((k) => { k.add(box(2.98, 2.98, 0.12, 0.02), C.ink, 'satin', { x: mx, y: 1.78, z: -ROOM.z + 0.09 }); for (const s of [-1, 1]) { k.add(box(3.0, 0.07, 0.08, 0.015), BRASS, 'brass', { x: mx, y: 1.78 + s * 1.4, z: -ROOM.z + 0.16 }); k.add(box(0.07, 2.86, 0.08, 0.015), BRASS, 'brass', { x: mx + s * 1.4, y: 1.78, z: -ROOM.z + 0.16 }); } }, { cast: false });
-  const board = planBoard(flatTex, part);
+  const [mx] = SPOT.mug; flatTex(new THREE.PlaneGeometry(2.7, 2.7, 8, 8), chart, { x: mx, y: 1.78, z: -ROOM.z + 0.16 }); yield* part((k) => { k.add(box(2.98, 2.98, 0.12, 0.02), C.ink, 'satin', { x: mx, y: 1.78, z: -ROOM.z + 0.09 }); for (const s of [-1, 1]) { k.add(box(3.0, 0.07, 0.08, 0.015), BRASS, 'brass', { x: mx, y: 1.78 + s * 1.4, z: -ROOM.z + 0.16 }); k.add(box(0.07, 2.86, 0.08, 0.015), BRASS, 'brass', { x: mx + s * 1.4, y: 1.78, z: -ROOM.z + 0.16 }); } }, { cast: false });
+  const board = yield* planBoard(flatTex, part);
   // 灯泡光晕：只给镜头里常出现的几盏
   const halo = [[-6.15, 3.45, 3.4, 1.5], [1.05, 4.36, 0.1, 1.5], [3.9, 4.36, 2.9, 1.5], [6.9, 3.86, 2.9, 1.5], [6.75, 2.66, -2, 0.9], [7.85, 2.66, -2, 0.9], [-8.95, 1.85, 5.75, 2.0], [-8.75, 1.35, JUKE[1], 2.2, 0.2]].map(([x, y, z, s, b = 0.34]) => { const q = glow('#ffab55', s, b); q.position.set(x, y, z); g.add(q); return q; });
   room.rf.hide.push(...halo);

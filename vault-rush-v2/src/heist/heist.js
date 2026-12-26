@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { disposeTree } from '../core/engine.js';
 import { cullBeforeRender } from '../core/cull.js';
+import { trimShadows } from './pool.js';
 import { Reflection } from '../core/reflect.js';
 import { clamp, smooth, money } from '../core/util.js';
 import { LOOT } from '../data/config.js';
@@ -42,11 +43,11 @@ export class HeistScene {
     const dark = !!run.intel.dark; this.dark = dark; this._bloom0 = this.engine.bloom; this.engine.bloom = { strength: dark ? 0.5 : 0.3, radius: 0.5, threshold: 1.3 };
     this.light = new Rig(this, dark ? darkLook(LOOKS[run.bankId]) : LOOKS[run.bankId]);
     const rf = (this.rf = scene.userData.reflect = new Reflection(this.engine, { far: 110 }));
-    this.items = new Items(this); this.level = new Level(this, MAPS[run.bankId]); this.grid = this.level.grid; this.light.build(this.level); this.light.hideIn(rf); rf.hide.push(this.level.floor.group);
-    this.interact = new Interact(this); this.van = new VanDock(this); this.fx = new Particles(this.engine.quality === 'low' ? 260 : 460); scene.add(this.fx.object);
+    this.items = new Items(this); this.level = new Level(this, MAPS[run.bankId]); this.grid = this.level.grid; this.light.build(this.level); this.light.hideIn(rf); rf.hide.push(this.level.floor.group); rf.small = 0.02;
+    this.interact = new Interact(this); this.van = new VanDock(this); if (![2, 4].includes(run.bankId)) rf.hide.push(this.van.root); /* 干的沥青不反光，车不用进镜子 */ this.fx = new Particles(this.engine.quality === 'low' ? 260 : 460); scene.add(this.fx.object);
     this.player = new Player(this); this.carry = new Carry(this); this.heavy = new Heavy(this); this.crack = new Crack(this); this.haz = new Hazards(this);
     this.guards = new Guards(this); this.crew = new Crew(this); this.cam = new CamRig(this); this.camera = this.cam.cam;
-    const { pools } = this.items; cullBeforeRender(scene, this.camera, this.light.probe, (visit) => { for (const t in pools) for (const p of pools[t].parts) visit(p.cull, pools[t].hi); });
+    const { pools } = this.items; cullBeforeRender(scene, this.camera, this.light.probe, (visit) => { for (const t in pools) for (const p of pools[t].parts) visit(p.cull, pools[t].hi); }); trimShadows(scene, this.camera, this.light);
     this.hud = new Hud(this); this.tut = new Tutorial(this);
     this._door();
     this.input.setLayout('heist', { action: '动作', throw: null, tool: run.stats.flash ? '闪光' : null });

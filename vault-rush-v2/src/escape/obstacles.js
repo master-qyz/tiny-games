@@ -31,7 +31,7 @@ export class Obstacles {
   constructor(g) {
     this.g = g; this.list = [];
     this.pools = {};
-    for (const k in K) this.pools[k] = g.dyn.def('o_' + k, K[k].make, K[k].cap);
+    for (const k in K) this.pools[k] = g.dyn.def('o_' + k, g.pal.T.night || g.pal.T.wet ? () => SP.rimmed(k, K[k].make()) : K[k].make, K[k].cap);
     for (const k in SIZE) Object.assign(this.pools[k].size, { x: SIZE[k][0], y: SIZE[k][1], z: SIZE[k][2] });
     this.ramps = [];
   }

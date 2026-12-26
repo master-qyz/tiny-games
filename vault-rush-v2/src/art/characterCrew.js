@@ -1,5 +1,5 @@
 // 角色建模（团队里只在车库露面的两位）：黑客、车神。造型对着 ui/portraits.js 的头像来
-import { box, cyl, sphere, capsule, torus, tube, deform, soft } from './kit.js';
+import { detail, box, cyl, sphere, capsule, torus, tube, deform, soft, fine, starPts } from './kit.js';
 import { Loft, Ball, skin, decal, ellipse, almond, pad, pipe, stitch, path } from './sculpt.js';
 import { B, HY, INK, CREAM, RED, GOLD, PI, H, wTorso, legs, arms, torsoSurf, collar, eyes, brush, mouth, humanHead } from './characterKit.js';
 
@@ -28,7 +28,7 @@ export const CREW = {
     skin(k, new Ball(0.112, 0.105, 0.112, { y: HY + 0.375, z: -0.03, mod: (p) => { p.multiplyScalar(1 + 0.035 * Math.sin(Math.atan2(p.x, p.z) * 3 + p.y * 34)); } }), hair, 'fur', { na: 18, nv: 10, ...hd }); k.add(torus(0.066, 0.02, 6, 14), g, 'fabric', { y: HY + 0.292, z: -0.025, rx: H, ...hd });
     eyes(k, M, { a: 0.36, el: 0.03, rx: 0.032, ry: 0.04, dome: 0.008 }); brush(k, M, 0.38, 0.33, 0.1, 0.024, 0.1, hair, { surf: 'fur', t: 0.008 });
     // 圆墨镜：酒红镜片里映着两行代码
-    k.both((q, s) => q.at({ x: 0.112 * s, y: HY + 0.008, z: 0.291, ry: 0.36 * s }, () => { q.add(cyl(0.079, 0.079, 0.014, 20, 0.005), '#6d1f2c', 'glassy', { rx: H, ...hd }); q.add(torus(0.08, 0.0095, 6, 22), INK, 'gloss', hd0); for (const [x, y, w] of [[-0.012, 0.028, 0.05], [-0.022, 0.008, 0.03], [-0.008, -0.012, 0.04]]) q.add(box(w, 0.009, 0.003, 0), '#8dff9e', 'lit', { x, y, z: 0.009, ...hd0 }); q.add(box(0.013, 0.014, 0.2, 0.004), INK, 'gloss', { x: 0.08 * s, z: -0.1, ry: 0.25 * s, ...hd0 }); }));
+    k.both((q, s) => q.at({ x: 0.112 * s, y: HY + 0.008, z: 0.291, ry: 0.36 * s }, () => fine(() => { q.add(cyl(0.079, 0.079, 0.014, 20, 0.005), '#6d1f2c', 'glassy', { rx: H, ...hd }); q.add(torus(0.08, 0.0095, 6, 22), INK, 'gloss', hd0); for (const [x, y, w] of [[-0.012, 0.028, 0.05], [-0.022, 0.008, 0.03], [-0.008, -0.012, 0.04]]) q.add(box(w, 0.009, 0.003, 0), '#8dff9e', 'lit', { x, y, z: 0.009, ...hd0 }); q.add(box(0.013, 0.014, 0.2, 0.004), INK, 'gloss', { x: 0.08 * s, z: -0.1, ry: 0.25 * s, ...hd0 }); })));
     k.add(tube([[-0.036, HY + 0.016, 0.314], [0, HY + 0.03, 0.322], [0.036, HY + 0.016, 0.314]], 0.0085, 6, 5), INK, 'gloss', hd0); mouth(k, M, [[-0.1, -0.44], [0.02, -0.49], [0.13, -0.46], [0.2, -0.38]], '#6a2c1c', 0.0065, 0.002);
   },
   // 车神：鸭舌帽、八字胡、皮夹克、白围巾
@@ -41,15 +41,16 @@ export const CREW = {
     k.add(pipe(S, path([0, 0.12], [0, S.vy(0.78)]), 0.0065, { h: 0.001, seg: 8, rad: 5 }), GOLD, 'brass', T0);
     k.both((q, s) => { q.add(decal(S, 0.36 * s, S.vy(0.93), [[-0.07 * s, 0.1], [0.05 * s, 0.09], [0.07 * s, 0.02], [0.03 * s, 0.0], [-0.055 * s, -0.12]], { t: 0.016, rings: [0.9] }), lea, 'leather', { ...T0, k: 1.12 }); q.add(decal(S, 0.62 * s, S.vy(0.74), pad(0.1, 0.095, 0.014, 2), { t: 0.01 }), lea, 'leather', { ...T0, k: 0.9 }); q.add(decal(S, 0.62 * s, S.vy(0.775), pad(0.108, 0.036, 0.01, 2), { t: 0.016 }), dk, 'leather', T0); q.add(decal(S, 0.62 * s, S.vy(0.768), ellipse(0.009, 0.009, 8), { t: 0.021 }), GOLD, 'gold', T0); });
     k.add(decal(S, 0.6, S.vy(0.875), ellipse(0.036, 0.036, 16), { t: 0.006 }), CREAM, 'fabric', T0); k.add(decal(S, 0.6, S.vy(0.875), [[-0.022, -0.014], [0.022, -0.014], [0.013, 0.016], [-0.013, 0.016]], { t: 0.003, h: 0.007 }), RED, 'fabric', T0);
+    const BK = S.vy(0.86); k.add(decal(S, PI - 0.001, BK, ellipse(0.105, 0.105, 22), { t: 0.006, da: 0.3 }), CREAM, 'fabric', T0); k.add(decal(S, PI - 0.001, BK, ellipse(0.085, 0.085, 20), { t: 0.004, h: 0.005, da: 0.3 }), dk, 'leather', T0); k.add(decal(S, PI - 0.001, BK, starPts(0.068, 0.031), { t: 0.005, h: 0.009, da: 0.3, rings: [0.9] }), RED, 'fabric', T0); // 背后车队徽章
     collar(k, CREAM, { r: 0.118, t: 0.042, y: 1.064 }); k.add(deform(soft(0.09, 0.2, 0.035, 0.014, 1), (v) => { v.z += Math.sin(v.y * 16) * 0.008; }), CREAM, 'fabric', { x: 0.035, y: 0.955, z: 0.168, rx: -0.16, rz: 0.1, ...T0 });
     const M = humanHead(k, skinC, { rx: 0.296 }); eyes(k, M, { a: 0.35, el: 0.02, rx: 0.033, ry: 0.041, dome: 0.01 }); brush(k, M, 0.37, 0.24, 0.11, 0.036, 0.02, hair, { surf: 'fur', t: 0.011 });
     k.both((q, s) => q.add(tube([[0.004 * s, HY - 0.108, 0.302], [0.05 * s, HY - 0.122, 0.297], [0.105 * s, HY - 0.118, 0.272], [0.148 * s, HY - 0.084, 0.242], [0.15 * s, HY - 0.052, 0.236]], 0.0235, 12, 7), hair, 'fur', { ...hd, sy: 1 })); // 翘胡子
-    skin(k, M, hair, 'fur', { na: 24, nv: 9, a0: 1.0, a1: 2 * PI - 1.0, v0: 0.33, v1: 0.74, h: 0.018, ...hd });
+    skin(k, M, hair, 'fur', { na: 24, nv: 9, a0: 1.0, a1: 2 * PI - 1.0, v0: 0.33, v1: 0.74, h: detail.lite ? 0.028 : 0.018, ...hd, zones: [{ a: [H - 0.2, H + 0.22], v: [0.33, 0.545], c: null }, { a: [3 * H - 0.22, 3 * H + 0.2], v: [0.33, 0.545], c: null }] });
     // 八片帽 + 风镜
     const Cp = new Ball(0.348, 0.215, 0.36, { y: HY + 0.165, z: -0.006, e: 2.15, mod: (p) => { p.y -= Math.max(0, p.z) * 0.1; p.multiplyScalar(1 + 0.012 * Math.abs(Math.cos(Math.atan2(p.x, p.z) * 4))); } }); skin(k, Cp, cap, 'cloth', { na: 32, nv: 10, v0: 0.34, ...hd }); for (let i = 0; i < 8; i++) k.add(pipe(Cp, path([i * PI / 4, 0.5], [i * PI / 4, 0.96]), 0.004, { h: 0, seg: 7, rad: 3 }), '#8f5c2a', 'cloth', hd0); k.add(sphere(0.026, 8, 6), '#8f5c2a', 'cloth', { y: HY + 0.382, z: -0.006, sy: 0.6, ...hd });
     k.add(deform(soft(0.36, 0.03, 0.2, 0.014, 2), (v) => { v.y -= v.x * v.x * 0.9; v.x *= 1 - Math.max(0, v.z) * 1.6; }), cap, 'cloth', { y: HY + 0.128, z: 0.352, rx: 0.06, ...hd, k: 0.86 });
     // 飞行员墨镜：镜片上斜着一道落日
-    k.both((q, s) => q.at({ x: 0.108 * s, y: HY + 0.004, z: 0.293, ry: 0.34 * s }, () => { const L = (v) => { const t = Math.max(0, -v.y / 0.08); v.x = v.x * (1.08 - t * 0.28) + t * 0.012 * s; v.y *= 0.96; }; q.add(deform(cyl(0.08, 0.08, 0.014, 20, 0.005).rotateX(H), L), '#2b1a20', 'glassy', hd); q.add(deform(torus(0.081, 0.0075, 5, 22), L), GOLD, 'gold', hd0); for (const [o, w] of [[-0.018, 0.016], [0.006, 0.007]]) q.add(box(w, 0.1, 0.002, 0), '#ff9a4a', 'lit', { x: o, y: 0.008, z: 0.0085, rz: -0.6, ...hd0 }); q.add(box(0.01, 0.01, 0.2, 0.003), GOLD, 'gold', { x: 0.085 * s, y: 0.02, z: -0.1, ry: 0.25 * s, ...hd0 }); }));
+    k.both((q, s) => q.at({ x: 0.108 * s, y: HY + 0.004, z: 0.293, ry: 0.34 * s }, () => fine(() => { const L = (v) => { const t = Math.max(0, -v.y / 0.08); v.x = v.x * (1.08 - t * 0.28) + t * 0.012 * s; v.y *= 0.96; }; q.add(deform(cyl(0.08, 0.08, 0.014, 20, 0.005).rotateX(H), L), '#2b1a20', 'glassy', hd); q.add(deform(torus(0.081, 0.0075, 5, 22), L), GOLD, 'gold', hd0); for (const [o, w] of [[-0.018, 0.016], [0.006, 0.007]]) q.add(box(w, 0.1, 0.002, 0), '#ff9a4a', 'lit', { x: o, y: 0.008, z: 0.0085, rz: -0.6, ...hd0 }); q.add(box(0.01, 0.01, 0.2, 0.003), GOLD, 'gold', { x: 0.085 * s, y: 0.02, z: -0.1, ry: 0.25 * s, ...hd0 }); })));
     for (const y of [0.03, 0.05]) k.add(tube([[-0.036, HY + y - 0.008, 0.316], [0, HY + y, 0.322], [0.036, HY + y - 0.008, 0.316]], 0.0055, 5, 5), GOLD, 'gold', hd0);
     mouth(k, M, [[-0.09, -0.53], [0, -0.55], [0.09, -0.53]], '#7a3324', 0.006, 0.002);
   },

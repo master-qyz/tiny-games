@@ -1,13 +1,15 @@
 // 金库陈设。原点在底部中心，正面朝 +Z，占地贴合 2m 网格。userData 字段见各函数注释。
 import * as THREE from 'three';
-import { box as box0, taper, soft, cyl, ring, sphere, lathe, extrude, starPts, tube, torus, capsule, deform, quad, hexa, cachedMesh, cachedGeo } from './kit.js';
+import { box as box0, taper, soft, cyl, ring, sphere, lathe, extrude, starPts, tube, torus, capsule, deform, quad, hexa, cachedMesh, cachedGeo, detail } from './kit.js';
 import { mat, glassMat, toyMat, texMat, textTex, fitText } from './materials.js';
 import { toyTier } from './toyShader.js';
 import { clamp, smooth } from '../core/util.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
 const INK = '#2a1d1a', CREAM = '#fff3d8', RED = '#ef4a2a', GOLD = '#ffc23a', TEAL = '#1f6f6b', STEEL = '#9db0b4', STEEL2 = '#c9d6d8', WOOD = '#8a4e2c', WOOD2 = '#a9683c', BRASS = '#e0a63a';
-const grp = (key, build, o) => { const g = new THREE.Group(); g.add(cachedMesh('p_' + key + toyTier.hi, build, o)); return g; };
+/** 按画质收细分：允许的弦高误差（米） */
+const lod = () => (toyTier.hi ? 2 : toyTier.lod < 0.6 ? 0 : 1), lean = (fn) => (k) => { const { e, lite } = detail, l = lod(); detail.e = [0.012, 0.006, 0.002][l]; detail.lite = l < 2 ? 1 : 0; try { fn(k); } finally { detail.e = e; detail.lite = lite; } };
+const grp = (key, build, o) => { const g = new THREE.Group(); g.add(cachedMesh('p_' + key + lod(), lean(build), o)); return g; };
 /** 中低档省掉看不出来的小倒角：一个盒子 44 → 12 个三角形 */
 const box = (w, h, d, b) => box0(w, h, d, !toyTier.hi && b <= 0.02 ? 0 : b);
 const rivets = (k, pts, r = 0.014, c = STEEL2, o = {}) => { for (const [x, y, z] of pts) k.add(sphere(r, 5, 4), c, 'metal', { x, y, z, sz: 0.7, ao: 0, ...o }); };
@@ -61,12 +63,12 @@ export function depositWall() {
   for (const y of Y) X.forEach((x, c) => {
     const h = new THREE.Group(), side = c ? 1 : -1; // 铰链在外侧
     h.position.set(x + (side * W) / 2, y, D / 2 - 0.02);
-    const m = cachedMesh('p_depdoor' + c, (k) => {
-      const cx = -side * W / 2; k.add(box(W - 0.02, H - 0.02, 0.05, 0.014), '#aebfc3', 'brushed', { x: cx }); k.add(box(W - 0.13, H - 0.13, 0.03, 0.012), '#d3dee0', 'brushed', { x: cx, z: 0.018 });
-      k.add(box(0.22, 0.1, 0.012, 0.006), CREAM, 'matte', { x: cx, y: 0.12, z: 0.036, ao: 0 }); for (let i = 0; i < 3; i++) k.add(box(0.035, 0.05, 0.006, 0), RED, 'matte', { x: cx - 0.055 + i * 0.055, y: 0.12, z: 0.044, ao: 0 });
-      for (const o of [-0.11, 0.11]) { k.add(cyl(0.055, 0.055, 0.03, 12, 0.008), BRASS, 'brass', { x: cx + o, y: -0.08, z: 0.044, rx: PI / 2 }); k.add(box(0.014, 0.05, 0.01, 0), INK, 'matte', { x: cx + o, y: -0.08, z: 0.06, ao: 0 }); }
-      for (const o of [-0.17, 0.17]) k.add(cyl(0.022, 0.022, 0.09, 8, 0.006), '#7d9196', 'metal', { x: side * 0.0, y: o, z: 0.015 });
-    });
+    const m = cachedMesh('p_depdoor' + c + lod(), lean((k) => {
+      const L = lod(), cx = -side * W / 2; k.add(box(W - 0.02, H - 0.02, 0.05, 0.014), '#aebfc3', 'brushed', { x: cx }); k.add(box(W - 0.13, H - 0.13, 0.03, 0.012), '#d3dee0', 'brushed', { x: cx, z: 0.018 });
+      k.add(box(0.22, 0.1, 0.012, 0.006), CREAM, 'matte', { x: cx, y: 0.12, z: 0.036, ao: 0 }); if (L) for (let i = 0; i < 3; i++) k.add(quad(0.035, 0.05), RED, 'matte', { x: cx - 0.055 + i * 0.055, y: 0.12, z: 0.044, ao: 0 });
+      for (const o of [-0.11, 0.11]) { k.add(cyl(0.055, 0.055, 0.03, 12, 0.008), BRASS, 'brass', { x: cx + o, y: -0.08, z: 0.044, rx: PI / 2 }); if (L) k.add(quad(0.014, 0.05), INK, 'matte', { x: cx + o, y: -0.08, z: 0.0605, ao: 0 }); }
+      if (L) for (const o of [-0.17, 0.17]) k.add(cyl(0.022, 0.022, 0.09, 8, 0.006), '#7d9196', 'metal', { x: side * 0.0, y: o, z: 0.015 });
+    }));
     h.add(m); g.add(h);
     doors.push({ mesh: h, open(t) { h.rotation.y = side * smooth(clamp(t, 0, 1)) * 1.95; }, pos: V(x, y - 0.1, D / 2 + 0.15) });
   });
@@ -143,10 +145,10 @@ export function gate() {
     k.add(box(1.72, 0.03, 0.3, 0.01), '#3a4a50', 'metal', { y: 0.012 });
   });
   const leaf = new THREE.Group(); g.add(leaf);
-  leaf.add(cachedMesh('p_gateleaf', (k) => {
+  leaf.add(cachedMesh('p_gateleaf' + lod(), lean((k) => {
     for (let i = 0; i < 7; i++) { const x = -0.72 + i * 0.24; k.add(cyl(0.034, 0.034, 1.56, 9, 0.008), '#a3b4b8', 'metal', { x, y: 0.8 }); k.add(taper(0.075, 0.13, 0.075, 0.01, 0.01, 0.01), BRASS, 'brass', { x, y: 1.64 }); }
     for (const y of [0.16, 0.8, 1.42]) k.add(box(1.7, 0.09, 0.09, 0.02), '#6f858b', 'metal', { y }); k.add(box(0.44, 0.44, 0.17, 0.035), BRASS, 'brass', { y: 0.8 }); k.add(box(0.34, 0.34, 0.2, 0.02), '#4a3a30', 'paint', { y: 0.8 }); k.both((q, s) => { q.add(cyl(0.075, 0.075, 0.05, 14, 0.012), STEEL2, 'chrome', { y: 0.83, z: 0.11 * s, rx: PI / 2 }); q.add(box(0.025, 0.07, 0.02, 0.004), INK, 'matte', { y: 0.81, z: 0.135 * s, ao: 0 }); });
-  }));
+  })));
   // 熔痕：沿锁盒四周一圈逐段点亮
   const N = 24, burnGeo = cachedGeo('p_burn', (k) => { for (let i = 0; i < N; i++) { const u = i / N, s = Math.floor(u * 4), f = u * 4 - s, h = 0.27, p = [[-h + 2 * h * f, h], [h, h - 2 * h * f], [h - 2 * h * f, -h], [-h, -h + 2 * h * f]][s]; k.add(box(0.06, 0.06, 0.24, 0.015), i % 3 ? '#ff4806' : '#ffa020', [0.6, 0, 0.6], { x: p[0], y: 0.8 + p[1] }); } }).clone();
   burnGeo.userData = {}; const burn = new THREE.Mesh(burnGeo, toyMat); burn.visible = false; const per = burnGeo.index.count / N; leaf.add(burn);

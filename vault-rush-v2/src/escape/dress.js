@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { makeCity, streetLamp, tree, billboard, container, crane } from '../art/city.js';
 import { roadSign } from '../art/vehicles.js';
 import { crate } from '../art/props.js';
+import { cityTier } from '../art/facade.js';
 import * as SP from './setpieces.js';
 import { CHUNK } from './routes.js';
 import { D } from '../art/detail.js';
@@ -10,11 +11,11 @@ import { D } from '../art/detail.js';
 const L = Math.PI / 2; // 右侧建筑朝左
 /** 各路线的断面配色（在天空色板之上再定调） */
 const TINT = {
-  suburb: { walk: '#cbb08e', walk2: '#c1a582', curb: '#e6d3b0', gravel: '#a88f6c', ground2: '#93904f' },
+  suburb: { walk: '#cbb08e', walk2: '#c1a582', curb: '#e6d3b0', gravel: '#a88f6c', ground2: '#a0a848' },
   downtown: { walk: '#cfab8d', walk2: '#c39d80', curb: '#ecd2ac', gravel: '#a07a5c', ground2: '#a87a4c' },
   market: { walk: '#7f7a74', walk2: '#746e69', curb: '#a89c8c', gravel: '#5c5652', ground2: '#4a5a58' },
-  highway: { walk: '#b9ad95', walk2: '#ada188', curb: '#e6dcc4', gravel: '#b8a67e', ground2: '#9fae66' },
-  harbor: { walk: '#6d7f78', walk2: '#64756f', curb: '#a8b8a8', gravel: '#59665e', ground2: '#4d6458' },
+  highway: { walk: '#b9ad95', walk2: '#ada188', curb: '#e6dcc4', gravel: '#b8a67e', ground2: '#8ec24a' },
+  harbor: { walk: '#647e8a', walk2: '#5b7480', curb: '#a8bcb8', gravel: '#566a70', ground2: '#4c6670' },
   canyon: { walk: '#c99066', walk2: '#bd845c', curb: '#e8c290', gravel: '#c08a5c', ground2: '#b5845a' },
 };
 export function roadColors(key, pal) {
@@ -55,7 +56,7 @@ export class Dresser {
     if (this.R.edge === 'street') P.def('curb0', SP.bin, 30, { cast: false }).def('curb1', SP.hydrant, 30, { cast: false }).def('curb2', SP.mailbox, 30, { cast: false });
     if (key === 'downtown') P.def('bill0', () => billboard('再来一单'), 8).def('bill1', () => billboard('保险箱大卖场'), 8);
     if (key === 'highway') P.def('rail', SP.guardRail, 170, { cast: false }).def('gantry0', () => SP.gantry(W + 6, ['出城方向', '安全屋 2km']), 3).def('gantry1', () => SP.gantry(W + 6, ['前方跨江大桥']), 3).def('bill0', () => billboard('存钱不如搬钱'), 6).def('bill1', () => billboard('金牌保安招聘'), 6);
-    if (key === 'harbor') { for (let i = 0; i < 4; i++) P.def('cont' + i, () => container(i), 90); P.def('crane', crane, 5).def('bollard', SP.bollard, 50).def('crate', crate, 40); }
+    if (key === 'harbor') { for (let i = 0; i < 4; i++) P.def('cont' + i, () => container(i), 90); P.def('crane', crane, 5).def('bollard', SP.bollard, 50).def('crate', cityTier() < 2 ? SP.woodCrate : crate, 40); }
     if (key === 'canyon') P.def('rail', SP.guardRail, 170, { cast: false }).def('rock0', () => SP.boulder(0), 40).def('rock1', () => SP.boulder(1), 40).def('pylon', () => SP.pylon(this.R.half + 1), 3).def('cables', () => SP.cables(76), 6, { cast: false }).def('sign0', () => roadSign('跨海大桥'), 3);
   }
   /** 预热全部实例池，避免跑起来后现建模型卡顿 */
@@ -64,7 +65,8 @@ export class Dresser {
   /** 该街区断面类型由外部 zone(ci) 给出 */
   dress(ci, list, zone) {
     const s0 = ci * CHUNK, T = this.track, P = this.props, cross = this.crossAt(ci);
-    const put = (...a) => P.put(list, ...a);
+    // 火车道口：压着铁轨的楼、树、灯都让开（随机数照抽，只是不摆）
+    const put = (n, s, ...a) => { if (this.rail === undefined || Math.abs(s - this.rail) > 5.4 + (n[0] === 'b' && n[1] < '9' ? this.b[n[1]].x / 2 : 0)) P.put(list, n, s, ...a); };
     // 弯道导向牌：立在弯道外侧
     if (zone !== 'tunnel') for (let s = s0 + 8; s < s0 + CHUNK; s += 16) {
       const o = T.at(s); if (Math.abs(o.k) < 0.0045) continue;
@@ -103,16 +105,29 @@ export class Dresser {
         // 让开横街
         if (cross && s + bw / 2 > s0 + 10.5 && s - bw / 2 < s0 + 25.5) { c = s0 + 25.6; s = c + bw / 2; if (c >= s0 + CHUNK) break; }
         put('b' + i, s, sd * (T.half(s) + setback + (z.z * scale) / 2), 0.1, -sd * L, scale);
+        if (this.rail !== undefined && Math.abs(s - this.rail) <= 5.4 + z.x / 2) for (const [a, b] of [[s - bw / 2 - 0.2, Math.min(s + bw / 2, this.rail - 5.1)], [Math.max(s - bw / 2, this.rail + 5.1), s + bw / 2 + 0.2]]) if (b - a > 0.8) put('rwall', (a + b) / 2, sd * (T.half(s) + 5.2), 0, 0, 1, 0, 0, 1, b - a); // 让出铁路后剩下的空档补一段砖墙
         c = s + bw / 2 + 0.15;
       }
       this.cur[sd] = c;
+    }
+  }
+  /** 终点车库门前：两排行道树领到门口 */
+  yard(ci, list, sd) { for (const [d, x, i] of [[27, 2.6, 0], [17, 2.6, 2], [8, 2.6, 0], [22, 11, 1], [12, 14, 1]]) for (const k of [-1, 1]) { const s = sd - d; if (Math.floor(s / CHUNK) === ci) this.props.put(list, 'tree' + ((i + (k > 0 ? 2 : 0)) % 3), s, k * (this.track.half(s) + x), 0.18, d, 1); } }
+  /** 横街两边和尽头的楼与树：只看不碰。挑哪栋由街区号算出来，不动用公共随机流 */
+  _side(s0, put, ci) {
+    const n = this.b.length, pick = (k) => (((ci * 7 + k * 5) % n) + n) % n;
+    for (const sd of [-1, 1]) {
+      const w = this.track.half(s0 + 18), q = sd > 0 ? 0 : 4; let s = s0 - 1;
+      for (let k = 0; k < 4 && s < s0 + 38; k++) { const i = pick(q + k), b = this.b[i]; put('b' + i, s + b.x / 2, sd * (w + 41.5 + b.z / 2), 0.05, -sd * L); s += b.x + 0.4; } // 尽头一排
+      if (cityTier()) for (const f of [1, -1]) { const i = pick(q + 9 + f), b = this.b[i]; put('b' + i, s0 + 18 - f * (7.7 + b.z / 2), sd * (w + 17.5 + b.x / 2), 0.1, f > 0 ? 0 : Math.PI); } // 横街两侧
+      if (this.key !== 'market') for (const [f, x, k] of [[1, 9.5, 0], [-1, 13, 2], [1, 33, 1]]) put('tree' + ((ci + k) % 3), s0 + 18 - f * 6.7, sd * (w + x), 0.2, ci + k, 0.9);
     }
   }
   _street(s0, put, cross, zone) {
     const rng = this.rng, T = this.track, ci = s0 / CHUNK, alley = zone === 'alley', key = this.key;
     this._row(s0, put, alley ? 1.9 : 4.7, cross, ci);
     if (!alley) this._lamps(s0, put, LAMP_GAP[key], 0.95);
-    if (cross) { put('zebra', s0 + 9.5, 0, 0.02); put('zebra', s0 + 26.5, 0, 0.02); }
+    if (cross) { put('zebra', s0 + 9.5, 0, 0.02); put('zebra', s0 + 26.5, 0, 0.02); this._side(s0, put, ci); }
     if (alley) { for (let s = s0 + 7; s < s0 + CHUNK; s += 13) { put('wash', s, 0, 0.05); rng.range(-2, 2); } return; } // 空抽一次：车流和关卡与这里共用随机流，次数必须与 V1 一致
     for (let s = s0 + 5; s < s0 + CHUNK; s += key === 'market' ? 6 : 11) for (const sd of [-1, 1]) {
       if (cross && s % CHUNK > 6 && s % CHUNK < 30) continue;

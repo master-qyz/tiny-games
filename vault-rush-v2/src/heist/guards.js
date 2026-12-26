@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clamp, damp, dampAngle } from '../core/util.js';
 import { createCharacter } from '../art/characters.js';
+import { buildCharacter } from '../art/characterParts.js';
 import { Fan } from './hazards.js';
 
 const _a = new THREE.Vector3(), _g = { x: 0, z: 0 };
@@ -25,7 +26,10 @@ export class Guards {
     this.S = S; this.list = []; this.field = null; this.ft = 0; this.fx = 1e9; this.fz = 1e9; this.wave = 0; this.waveT = 0; this.queue = []; this.pool = [];
     this.base = (4.72 + S.run.bankId * 0.16 + Math.min(1.1, S.run.sec * 0.035)) * S.run.stats.guardSpeed;
     if (S.run.bank.features.includes('patrol')) for (const pts of S.level.map.patrol) { const g = this.spawn('guard', S.grid.X(pts[0][0]), S.grid.Z(pts[0][1])); g.state = 'patrol'; g.way = pts.map(([x, z]) => ({ x: S.grid.X(x), z: S.grid.Z(z) })); g.wi = 1; g.fan = new Fan(S.scene, { range: 6.5, half: 0.46, rays: 14 }); g.see = 0; }
+    this._warm();
   }
+  /** 趁黑幕把特警和这一关用得到的几种保安长相先建好模（同款有缓存），破门那一刻就只剩复制顶点。不碰随机数，也不进场景 */
+  _warm() { buildCharacter('swat').dispose(); const n = Math.min(10, 4 + this.S.run.bankId + Math.floor(this.S.run.sec / 4)); for (let i = 1; i <= n; i++) buildCharacter('guard', undefined, i).dispose(); }
   get alive() { return this.list.length; }
   spawn(kind, x, z) {
     const S = this.S, ch = createCharacter({ kind, seed: this.list.length + 1 }); S.scene.add(ch.root); ch.root.position.set(x, 0, z);

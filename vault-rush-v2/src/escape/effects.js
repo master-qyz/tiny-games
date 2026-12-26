@@ -43,18 +43,20 @@ export class Effects {
 
   /** 在逻辑坐标处喷粒子；drag 为随车速度比例（1 = 与面包车同速） */
   emit(kind, s, x, y, n, { drag = 0.5, side = 0, up, ...o } = {}) {
-    const T = this.track, v = this.g.van?.v || 0;
+    const T = this.track, V0 = this.g.van, v = V0?.v || 0, dx = x - (V0?.x ?? x);
+    if (!side && (kind === 'spark' || kind === 'glass') && s > V0?.s - 0.5 && s < V0.s + 2.5 && Math.abs(dx) > 0.9 && Math.abs(dx) < 1.4) { side = Math.sign(dx) * 5; x += Math.sign(dx) * 0.3; up = (up ?? 3) + 1.5; } // 车侧挨撞：碎屑往外崩，别全让敞开的尾门挡住
     T.pos(s, x, y, _p);
     const h = T.o.h, f = v * drag, V = this._opt.vel;
     V[0] = Math.sin(h) * f - Math.cos(h) * side; V[1] = o.vy || 0; V[2] = Math.cos(h) * f + Math.sin(h) * side;
     if (kind === 'glass' && (o.color === '#cfeeea' || o.color === '#dff3ec')) { kind = 'water'; n = Math.min(60, n * 2); } // 消防栓、落水：真的水花
+    if (kind === 'fire' && n === 10 && drag === 0.75) { o.size *= 0.5; o.life = 0.32; o.alpha = 0.8; } // 氮气点火：短促一喷，不让火团糊住车尾
     this.parts.emit(kind, _p, n, { floor: T.o.y + 0.02, up, ...o, vel: V });
     if (kind === 'fire' && n >= 12 && (o.size || 0) >= 0.75) this._boom(s, x, y, o.size);
   }
   /** 爆炸的余波：全屏一闪、贴地尘环、机动点光 */
   _boom(s, x, y, k) {
     const b = this.boom, T = this.track; T.pos(s, x, y + 1.6, _p); b.x = _p.x; b.y = _p.y; b.z = _p.z; b.t = 0; b.k = k;
-    const near = clamp(1 - Math.abs(s - (this.g.van?.s ?? s)) / 60, 0, 1); if (near > 0) { this.g.engine.pulse?.('flash', 0.3 * near * Math.min(1.2, k)); this.g.engine.pulse?.('chroma', 0.4 * near); }
+    const near = clamp(1 - Math.abs(s - (this.g.van?.s ?? s)) / 60, 0, 1); if (near > 0) { this.g.engine.pulse?.('flash', 0.3 * near * Math.min(1.2, k)); this.g.engine.pulse?.('chroma', 0.16 * near); }
     this.emit('dust', s, x, 0.25, 12, { drag: 0.35, speed: 11 * k, up: 0.6, size: 0.7 * k, life: 0.7 }); this.emit('spark', s, x, 0.8, 12, { drag: 0.45, speed: 12 * k, up: 8 });
   }
 

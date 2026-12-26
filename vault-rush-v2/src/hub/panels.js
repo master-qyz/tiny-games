@@ -4,6 +4,7 @@ import {
   BANKS, UPGRADES, CREW, TALENTS, BRANCHES, BIZ, IDLE, PERKS, PRESTIGE, ACHIEVEMENTS, METHODS, METHOD_ORDER, MASTERY,
 } from '../data/config.js';
 import { icon } from '../ui/icons.js';
+import { bankImage } from '../ui/bankart.js';
 import { crewPic, shopPic, trophyPic } from '../ui/portraits.js';
 import { bar, kick, bonusText, duration } from '../ui/widgets.js';
 import { upgradeRow, pointRow, priceButton, soonRow, stampRow } from './rows.js';
@@ -11,6 +12,7 @@ import { confirmBox } from './settings.js';
 import { jobPanel } from './job.js';
 
 const group = (title, note, ...kids) => h('section.group', h('h3', title, note && h('small', note)), ...kids);
+const bankUrl = (id, dark) => ({ style: { backgroundImage: `url(${bankImage(id, dark, 220, 168)})` } }); // 尺寸与行动页的照片一致，共用同一张图
 /** 面板右上角的小结：现在买得起几件 */
 const afford = (hub, cat, test) => () => { const n = hub.state.affordable(cat, test); return n ? `${n} 件买得起` : ''; };
 
@@ -126,7 +128,10 @@ export function legendPanel(hub) {
     const done = BANKS.filter((b) => state.bank(b.id).wins > 0).length;
     return {
       title: '传奇', sub: '等你成了故事里的人',
-      body: [h('div.lg-lock', icon('tab_legend'), h('h2.mis', '还不到退休的时候'), h('p', `攻破「${BANKS[PRESTIGE.unlockBank].name}」之后，你可以选择金盆洗手，带着名声从头再来，换取永久的传奇特权。`), h('div.lg-steps', BANKS.map((b) => h('i' + (state.bank(b.id).wins ? '.on' : ''), state.bank(b.id).wins ? icon('check') : null))), h('b', `已攻破 ${done} / ${BANKS.length} 家`))], sync() {},
+      body: [
+        h('div.lg-lock', h('small', '退休证　尚未签发'), icon('tab_legend'), h('h2.mis', '还不到退休的时候'), h('p', `攻破「${BANKS[PRESTIGE.unlockBank].name}」之后，你可以选择金盆洗手，带着名声从头再来，换取永久的传奇特权。`),
+          h('div.lg-steps', BANKS.map((b) => { const on = state.bank(b.id).wins > 0; return h('i' + (on ? '.on' : ''), h('span', bankUrl(b.id, !on)), on ? icon('check') : null); })), h('b', `已攻破 ${done} / ${BANKS.length} 家`)),
+        group('传奇特权', '退休那天才发，永久有效', h('div.lg-soon', PERKS.map((p) => h('div', h('span.row-ic', icon(p.id)), h('div', h('b', p.name), h('span', p.eff(1)))))))], sync() {},
     };
   }
   const have = h('b.num'), gain = h('b.num'), rows = PERKS.map((p) => pointRow(hub, 'perk', p, '传奇点')), next = h('span'), nb = bar('.fat');

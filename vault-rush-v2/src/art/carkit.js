@@ -1,7 +1,7 @@
 // 车身钣金工具：先给一个光滑的"面包形"曲面，再在它的展开面 (u, v) 上裁轮廓、挖孔。
 // 车门、轮拱、车窗都是真切出来的——有弧度、有卷边、有缝，清漆和镀铬才有东西可照。
 import * as THREE from 'three';
-import { cyl, lathe, box, cachedGeo } from './kit.js';
+import { cyl, lathe, box, cachedGeo, withDetail } from './kit.js';
 import { toyTier } from './toyShader.js';
 
 const V3 = THREE.Vector3, HPI = Math.PI / 2, PI = Math.PI;
@@ -14,6 +14,9 @@ const lean = () => !toyTier.hi;
 const bare = () => !toyTier.hi && toyTier.lod < 0.6;
 /** 几何缓存用的档位号：2 高 / 1 中 / 0 低 */
 export const lodKey = () => (toyTier.hi ? 2 : bare() ? 0 : 1);
+
+/** 中低档建车：圆件段数按误差够用就好，小盒子不倒角（见 kit.js 的 detail） */
+export const trimmed = (fn) => (lean() ? withDetail(bare() ? { e: 0.011, k: 0.42, lite: 2 } : { e: 0.0065, k: 0.55, lite: 1 }, fn) : fn());
 
 /** 关键点 [[x, y]…] → 光滑曲线函数（两端水平延伸） */
 export function curve(pts) {
@@ -162,13 +165,13 @@ export function panel(S, out, { holes = [], step = 0.1, far = 0.7, tol, lift = 0
 }
 /** 贴在曲面上的压条 / 胶条 / 凸筋：半圆截面，宽 2w 高 h。h 可为负做凹槽 */
 export function bead(S, path, { w = 0.02, h = 0.014, lift = 0, closed = false, n = 4, step = 0.14, flip = false } = {}) {
-  if (lean()) { n = 2; step = bare() ? Math.max(0.45, step * 2.6) : Math.max(0.3, step * 1.8); }
+  if (lean()) { n = bare() && w < 0.012 ? 1 : 2; step = bare() ? Math.max(0.45, step * 2.6) : Math.max(0.3, step * 1.8); }
   const Q = [], sg = flip ? -1 : 1, M = path.length;
   for (let i = 0; i < (closed ? M : M - 1); i++) { const p = path[i], q = path[(i + 1) % M], l = Math.hypot(q[0] - p[0], q[1] - p[1]); S.normal(p[0], p[1], _p1); let flat = l > step * 1.2; for (let j = 1; flat && j < 5; j++) if (S.normal(lerp(p[0], q[0], j / 4), lerp(p[1], q[1], j / 4), _p2).dot(_p1) < 0.9985) flat = false; const k = flat ? 1 : Math.max(1, Math.ceil(l / step)); for (let j = 0; j < k; j++) Q.push([lerp(p[0], q[0], j / k), lerp(p[1], q[1], j / k)]); } if (!closed) Q.push(path[M - 1]);
   const K = Q.length, X = Q.map((p) => S.at(p[0], p[1], new V3())), pos = [], nor = [], idx = [], b = new V3();
   for (let i = 0; i < K; i++) {
     S.normal(Q[i][0], Q[i][1], _n).multiplyScalar(sg); const p = X[closed ? (i + K - 1) % K : Math.max(0, i - 1)], q = X[closed ? (i + 1) % K : Math.min(K - 1, i + 1)]; _t.subVectors(q, p).normalize(); b.crossVectors(_t, _n).normalize();
-    for (let j = 0; j <= n; j++) { const a = (j / n) * PI, c = Math.cos(a), s = Math.sin(a), ww = !closed && (i === 0 || i === K - 1) ? w * 0.5 : w; pos.push(X[i].x + _n.x * (lift + h * s) + b.x * c * ww, X[i].y + _n.y * (lift + h * s) + b.y * c * ww, X[i].z + _n.z * (lift + h * s) + b.z * c * ww); _o.copy(b).multiplyScalar(c / w).addScaledVector(_n, s / Math.max(0.004, Math.abs(h))).normalize(); nor.push(_o.x, _o.y, _o.z); }
+    for (let j = 0; j <= n; j++) { const a = (j / n) * PI, c = Math.cos(a), s = n > 1 ? Math.sin(a) : 1, ww = !closed && (i === 0 || i === K - 1) ? w * 0.5 : w; pos.push(X[i].x + _n.x * (lift + h * s) + b.x * c * ww, X[i].y + _n.y * (lift + h * s) + b.y * c * ww, X[i].z + _n.z * (lift + h * s) + b.z * c * ww); _o.copy(b).multiplyScalar(c / w).addScaledVector(_n, s / Math.max(0.004, Math.abs(h))).normalize(); nor.push(_o.x, _o.y, _o.z); }
   }
   for (let i = 0; i < (closed ? K : K - 1); i++) for (let j = 0; j < n; j++) { const a = i * (n + 1) + j, c = ((i + 1) % K) * (n + 1) + j; idx.push(a, c, a + 1, c, c + 1, a + 1); }
   return pack(pos, nor, idx);
@@ -227,7 +230,7 @@ const _cm = []; const casterMat = (open) => (_cm[+open] ||= (() => { const m = n
 export function wheel(k, { R = 0.4, w = 0.25, white = true, rim = '#fbeed0', ring = '#ef4a2a', cap = 'moon', blocks = false, sides = [1, -1], seg = 26, lite = false } = {}) {
   const Z = { rz: HPI }, h = w / 2, r = R * 0.64, g = R - 0.014, sq = lean() ? seg : sg(20); // 省面时轮辋和轮胎同一个分段，不露缝
   k.add(lite ? lathe([[r, -h + 0.02], [R - 0.04, -h], [R, -h + 0.05], [R, h - 0.05], [R - 0.04, h], [r, h - 0.02]], seg, 0.006, { smooth: true }) : lathe([[r, -h + 0.02], [r + (R - r) * 0.35, -h - 0.004], [R - 0.05, -h + 0.006], [R - 0.012, -h + 0.03], [R, -h + 0.055], [R, -h * 0.36], [g, -h * 0.33], [g, -h * 0.24], [R, -h * 0.2], [R, h * 0.2], [g, h * 0.24], [g, h * 0.33], [R, h * 0.36], [R, h - 0.055], [R - 0.012, h - 0.03], [R - 0.05, h - 0.006], [r + (R - r) * 0.35, h + 0.004], [r, h - 0.02]], seg, 0.006, { smooth: true }), RUB, 'rubber', { ...Z, ao: 0 });
-  if (blocks) for (let i = 0; i < 16; i++) { const a = (i / 16) * PI * 2; for (const s of [1, -1]) k.add(box(w * 0.4, 0.05, 0.085, 0.012), '#231e20', 'rubber', { x: s * w * 0.27, y: Math.cos(a + s * 0.1) * (R + 0.006), z: Math.sin(a + s * 0.1) * (R + 0.006), rx: a + s * 0.1, ao: 0 }); }
+  if (blocks) for (let i = 0, N = bare() ? 10 : 16; i < N; i++) { const a = (i / N) * PI * 2; for (const s of lean() ? [i & 1 ? 1 : -1] : [1, -1]) k.add(box(w * 0.4, 0.05, 0.085, 0.012), '#231e20', 'rubber', { x: s * w * 0.27, y: Math.cos(a + s * 0.1) * (R + 0.006), z: Math.sin(a + s * 0.1) * (R + 0.006), rx: a + s * 0.1, ao: 0 }); }
   for (const s of sides) k.at({ x: s * h, rz: -s * HPI }, () => {
     if (white) k.add(lathe([[R - 0.075, 0.004], [R - 0.095, 0.009], [r + 0.022, 0.009], [r + 0.008, 0.002]], seg, 0.003), '#f6ead0', 'satin', { ao: 0 });
     const deep = cap === 'gold' ? 0.085 : 0.05; // 轮辋：镀铬外圈 → 下凹的漆面 → 轮盖
@@ -237,7 +240,7 @@ export function wheel(k, { R = 0.4, w = 0.25, white = true, rim = '#fbeed0', rin
     if (ring) k.add(lathe([[r * 0.8, -deep + 0.0165], [r * 0.72, -deep + 0.0235]], sq, 0), ring, 'gloss', { ao: 0 });
     for (let i = 0; i < 8 && !lite; i++) { const a = (i / 8) * PI * 2; k.add(box(0.05, 0.004, 0.022, 0), INK, 'matte', { x: Math.cos(a) * (r * 0.62), y: -deep + 0.036, z: Math.sin(a) * (r * 0.62), ry: -a + HPI, rx: 0, ao: 0 }); }
     if (cap === 'moon') k.add(lathe([[r * 0.5, -deep + 0.045], [r * 0.47, -deep + 0.075], [r * 0.36, -deep + 0.1], [r * 0.2, -deep + 0.114], [0, -deep + 0.118]], sq, 0, { smooth: true }), CHR, 'chrome', { ao: 0 });
-    else { k.add(cyl(r * 0.3, r * 0.24, 0.05, 12, 0.012), CHR, 'chrome', { y: -deep + 0.06, ao: 0 }); for (let i = 0; i < 5; i++) { const a = (i / 5) * PI * 2; k.add(cyl(0.014, 0.014, 0.02, 5, 0), CHR, 'metal', { x: Math.cos(a) * r * 0.4, y: -deep + 0.052, z: Math.sin(a) * r * 0.4, ao: 0 }); } }
+    else { k.add(cyl(r * 0.3, r * 0.24, 0.05, 12, 0.012), CHR, 'chrome', { y: -deep + 0.06, ao: 0 }); for (let i = 0; i < 5 && !lean(); i++) { const a = (i / 5) * PI * 2; k.add(cyl(0.014, 0.014, 0.02, 5, 0), CHR, 'metal', { x: Math.cos(a) * r * 0.4, y: -deep + 0.052, z: Math.sin(a) * r * 0.4, ao: 0 }); } }
   });
 }
 /** 圆头灯：镀铬灯圈 + 反光碗 + 凸玻璃。先 k.at(mount(…)) 到位，局部 +Z 朝前 */
@@ -248,6 +251,6 @@ export function headlamp(k, r = 0.15, { ringCol = CHR, glow = 'glow', color = '#
 }
 /** 圆柱小灯（转向、示宽、尾灯），局部 +Z 朝前 */
 export function lampDot(k, r, color, surf, { ring = CHR, h = 0.05 } = {}) {
-  k.add(lathe([[r * 1.22, -0.03], [r * 1.22, h * 0.35], [r * 1.0, h * 0.42]], sg(16), 0.004), ring, 'chrome', { rx: HPI, ao: 0 });
-  k.add(lathe([[r, h * 0.2], [r * 0.92, h * 0.75], [r * 0.6, h * 0.95], [0, h]], sg(14), 0, { smooth: true }), color, surf, { rx: HPI, ao: 0 });
+  k.add(lathe(bare() && r < 0.05 ? [[r * 1.24, -0.01], [r, h * 0.42]] : [[r * 1.22, -0.03], [r * 1.22, h * 0.35], [r * 1.0, h * 0.42]], sg(16), 0.004), ring, 'chrome', { rx: HPI, ao: 0 });
+  k.add(lathe(bare() && r < 0.05 ? [[r, h * 0.2], [r * 0.8, h * 0.85], [0, h]] : [[r, h * 0.2], [r * 0.92, h * 0.75], [r * 0.6, h * 0.95], [0, h]], sg(14), 0, { smooth: true }), color, surf, { rx: HPI, ao: 0 });
 }

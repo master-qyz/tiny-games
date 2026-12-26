@@ -15,10 +15,15 @@ export class Heli {
     const tex = discTex();
     this.disc = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.5, R * 2.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex, color: '#fff2cc', transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
     // 光锥：开口圆锥，越靠近地面越淡
-    const cone = new THREE.CylinderGeometry(0.25, R, 1, 24, 1, true).translate(0, -0.5, 0), n = cone.attributes.position.count, c = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) c.fill(cone.attributes.position.getY(i) > -0.5 ? 0.5 : 0.05, i * 3, i * 3 + 3);
+    const cone = new THREE.CylinderGeometry(0.25, R, 1, 24, 4, true).translate(0, -0.5, 0), n = cone.attributes.position.count, c = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) c.fill(0.05 + 0.5 * Math.pow(1 + cone.attributes.position.getY(i), 1.8), i * 3, i * 3 + 3);
     cone.setAttribute('color', new THREE.BufferAttribute(c, 3));
     this.cone = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: '#ffe9b0', vertexColors: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    // 轮廓柔化：锥面侧对镜头的地方淡出，看着是一束光而不是一块硬板
+    this.cone.material.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vEdge;').replace('#include <project_vertex>', '#include <project_vertex>\nvec3 cn = normalize((modelViewMatrix * vec4(position.x, 0., position.z, 0.)).xyz), ca = normalize((modelViewMatrix * vec4(0., 1., 0., 0.)).xyz), cv = normalize(-mvPosition.xyz); vEdge = abs(dot(cn, cv)) / max(.2, length(cv - ca * dot(cv, ca)));');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vEdge;').replace('#include <opaque_fragment>', 'diffuseColor.a *= vEdge * vEdge * min(vEdge, 1.);\n#include <opaque_fragment>');
+    };
     this.disc.visible = this.cone.visible = false; this.cone.frustumCulled = false;
     g.scene.add(this.disc, this.cone);
     this.s = 0; this.x = 0; this.sx = 0; this.sv = 0; this.ss = 0; this.y = 30; this.yaw = 0;

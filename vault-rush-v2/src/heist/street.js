@@ -10,7 +10,7 @@ import { createTraffic } from '../art/vehicles.js';
 import { makeRng } from '../core/util.js';
 import { mix, floorLook } from './looks.js';
 import { tileSet } from './tiles.js';
-import { tileMat, matTier, manhole } from './floor.js';
+import { tileMat, matTier, manhole, dusk, SUB } from './floor.js';
 import { Chunks } from './walls.js';
 import { bakeStatic } from './pool.js';
 
@@ -49,9 +49,10 @@ export function buildStreet(S, G, rf, voids = []) {
   put('p', xa, za, v.x - 4.4, Z0, 0); put('p', v.x + 4.4, za, xb, Z0, 0); put('p', xa, Z0, X0, Z1, 0); put('p', X1, Z0, xb, Z1, 0); put('p', xa, Z1, xb, zb, 0); for (let cz = 0; cz < G.H; cz++) for (let cx = 0; cx < G.W; cx++) if (void_(cx, cz)) put('p', X0 + cx * 2, Z0 + cz * 2, X0 + cx * 2 + 2, Z0 + cz * 2 + 2, 0);
   for (const q of voids) put('p', ...q, 0);
   const zn = za - ROAD, zs = zb + ROAD, xw = xa - ROAD, xe = xb + ROAD; for (const [a, b] of [[-FAR, v.x - 4.4], [v.x + 4.4, FAR]]) put('p', a, zn - 16, b, zn, 0); put('p', -FAR, zs, FAR, zs + 20, 0); put('p', -FAR, za, xw, zb, 0); put('p', xe, za, FAR, zb, 0);
-  const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true; junk.push(blank); const F = floorLook(id, S.run.bank.pal), sz = tier > 1 ? 1024 : 512, pv = [mix(C[3], '#8a8078', 0.62), mix(C[3], '#6f6864', 0.72), '#ffffff', '#ffffff', '#4a4244'], group = new THREE.Group(), mats = [];
-  for (const [K, f] of [['r', { ...F[','], tile: ['asphalt', F[','].tile[1].map((c) => mix(c, '#3a363c', 0.35))] }], ['p', { tile: ['paver', pv], rough: 1, metal: 0 }]]) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(strips[K], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(strips[K].map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); const m = tileMat(tileSet(E.renderer, f.tile[0], f.tile[1], K === 'p' ? 512 : sz), blank, [0, 0, 1, 1], f); if (rf && f.strength) rf.apply(m, { strength: f.strength, edge: 0.65, blur: 1.4, gloss: 0.3, warp: 0.5 }); const o = new THREE.Mesh(g, m); o.receiveShadow = true; group.add(o); mats.push(m);
+  const wash = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([r * a, g * a, b * a, a * 255]), 1, 1); t.needsUpdate = true; junk.push(t); return t; }; // 1×1 痕迹贴图：整体罩一层色
+  const F = floorLook(id, S.run.bank.pal), pv = [mix(C[3], '#b3a698', 0.6), mix(C[3], '#988c82', 0.68), '#ffffff', '#ffffff', '#6a6060'], group = new THREE.Group(), mats = [];
+  for (const [K, f] of [['r', F[',']], ['p', { tile: ['paver', pv], rough: 1, metal: 0 }]]) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(strips[K], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(strips[K].map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); const m = tileMat(tileSet(E.renderer, f.tile[0], f.tile[1], K === 'p' ? 512 : SUB[E.quality], tier > 1), K === 'p' ? wash(0, 0, 0, 0) : wash(52, 50, 66, 0.3), [0, 0, 1, 1], f); if (rf && f.strength) rf.apply(m, { strength: f.strength, edge: 0.65, blur: 1.4, gloss: 0.3, warp: 0.5 }); const o = new THREE.Mesh(g, m); o.receiveShadow = true; group.add(o); mats.push(m);
   }
   setLite(0); // 路缘和邻居的房子只在画面边缘露一角，任何档位都不倒角
   // 路缘石、标线、斑马线
@@ -81,6 +82,6 @@ export function buildStreet(S, G, rf, voids = []) {
   for (let x = X0 + 6; x < X1; x += 9) { k.add(box(0.9, 0.02, 0.5, 0), '#3a3a3e', 'metal', { x, y: 0.008, z: zb - 1.3, ao: 0 }); for (let j = 0; j < 5; j++) k.add(box(0.05, 0.024, 0.4, 0), '#1a1a1e', 'matte', { x: x - 0.32 + j * 0.16, y: 0.012, z: zb - 1.3, ao: 0 }); }
   // 出入口岗亭与抬起的栏杆
   { const x = v.x + 6.2, z = Z0 - 0.95; k.add(box(1.3, 0.9, 1.2, 0.04), '#d9d0ba', 'satin', { x, y: 0.45, z }); k.add(box(1.2, 0.7, 1.1, 0.02), night ? '#ffd48a' : '#4a7078', night ? [0.4, 0, 0.7] : 'glassy', { x, y: 1.22, z }); for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) k.add(box(0.09, 0.8, 0.09, 0.01), '#d9d0ba', 'satin', { x: x + a * 0.6, y: 1.24, z: z + b * 0.55 }); k.add(box(1.6, 0.13, 1.5, 0.04), '#c9402a', 'paint', { x, y: 1.66, z }); k.add(box(0.26, 0.95, 0.26, 0.03), '#ffbe34', 'paint', { x: v.x + 4.85, y: 0.48, z }); const q = k3.at(v.x + 4.8, z); q.at({ x: v.x + 4.85, y: 0.9, z, rz: 1.28 }, () => { for (let i = 0; i < 8; i++) q.add(box(0.44, 0.1, 0.06, 0.01), i & 1 ? '#d9402a' : '#fbf2dc', 'paint', { x: 0.22 + i * 0.44 }); }); }
-  const baked = bakeStatic(out); group.add(baked, ...k3.meshes()); group.traverse((o) => { if (o.isMesh && tier < 2) o.castShadow = false; });
-  return { group, mats, lamps, quality(t) { matTier(mats[0], F[','].wet, t); matTier(mats[1], 0, t); }, dispose() { junk.forEach((t) => t.dispose()); } };
+  const baked = bakeStatic(out, { size: tier > 1 ? 24 : 40, name: 'street' }); group.add(baked, ...k3.meshes()); group.traverse((o) => { if (o.isMesh && tier < 2) o.castShadow = false; });
+  return { group, mats, lamps, alarm(a) { dusk(mats[0], a, 0.35); dusk(mats[1], a, 0.6); }, quality(t) { matTier(mats[0], F[','].wet, t, E.renderer); matTier(mats[1], 0, t, E.renderer); }, dispose() { junk.forEach((t) => t.dispose()); } };
 }

@@ -12,8 +12,8 @@ const EDGES = {
     [0, 0, 0.42, -0.02, 'gutter', { k: [0.95, 0.62] }], [0.42, -0.02, 0.46, 0.17, 'curb', { k: [0.6, 1] }], [0.46, 0.17, 0.8, 0.18, 'curb'],
     [0.8, 0.18, 3.3, 0.19, 'walk', { k: [0.92, 1] }], [3.3, 0.19, 4.7, 0.19, 'walk2', { k: [1, 0.55] }], [4.7, 0.19, 30, 0.1, 'ground', { k: [0.55, 1] }], [30, 0.1, 46, -7, 'ground'],
   ],
-  // 路口：人行道断开，露出横街
-  cross: [[0, 0, 30, 0.02, 'road'], [30, 0.02, 46, -7, 'ground']],
+  // 路口：人行道断开，露出横街（标线、路缘、转角见 _cross）
+  cross: [[0, 0, 30, 0.02, 'road'], [30, 0.02, 41, 0.06, 'road']],
   alley: [
     [0, 0, 0.25, -0.02, 'gutter', { k: [0.9, 0.55] }], [0.25, -0.02, 0.28, 0.13, 'curb', { k: [0.6, 1] }], [0.28, 0.13, 1.9, 0.14, 'walk', { k: [1, 0.5] }], [1.9, 0.14, 20, 0.1, 'ground'], [20, 0.1, 46, -7, 'ground'],
   ],
@@ -132,10 +132,21 @@ export class Road {
         sg > 0 ? idx.push(a, b, a2, b, b2, a2) : idx.push(a, a2, b, b, a2, b2);
       }
     };
+    // 任意一块平面：四角 [s, 离路边多远, 高]，按 A B / C D 排；n 为法线 [向外, 上, 沿路]，k 每角明暗
+    const quad = (sg, A, B, C, E, n, key, k = ONES, ly = this.layer[key] ?? D.none) => {
+      const base = pos.length / 3, m = TILE[ly], K = this.col[key]; let hx = 0, hz = 0;
+      [A, B, C, E].forEach(([s, x, y], i) => {
+        this.track.at(s); const cx = -Math.cos(o.h), cz = Math.sin(o.h), ax = sg * (o.w + x), q = k[i]; hx = Math.sin(o.h); hz = Math.cos(o.h);
+        pos.push(o.x + cx * ax, o.y + y, o.z + cz * ax); nor.push(cx * sg * n[0] + hx * n[2], n[1], cz * sg * n[0] + hz * n[2]); col.push(K.r * q, K.g * q, K.b * q); rd.push(ax, s, zn, o.w); dt.push((n[1] ? s : x) / m, (n[1] ? x : y) / m, ly);
+      });
+      const p = (i, j) => pos[(base + i) * 3 + j], u = [0, 1, 2].map((j) => p(1, j) - p(0, j)), v = [0, 1, 2].map((j) => p(2, j) - p(0, j)), N = nor.slice(base * 3, base * 3 + 3);
+      const up = (u[1] * v[2] - u[2] * v[1]) * N[0] + (u[2] * v[0] - u[0] * v[2]) * N[1] + (u[0] * v[1] - u[1] * v[0]) * N[2] > 0;
+      up ? idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2) : idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+    };
     for (const sg of [-1, 1]) {
       const edge = this.o.edge(ci, sg);
       for (const t of EDGES[edge]) if (cross && edge === 'street') { strip(t, sg, 0, 3); strip(t, sg, 6, ROWS); } else strip(t, sg, 0, ROWS);
-      if (cross && edge === 'street') for (const t of EDGES.cross) strip(t, sg, 3, 6); // 横街占中间 12 米
+      if (cross && edge === 'street') { for (const t of EDGES.cross) strip(t, sg, 3, 6); this._cross(ci * CHUNK, sg, quad); } // 横街占中间 12 米
       if (edge === 'tunnel') for (const t of HILL) strip(t, sg, 0, ROWS);
     }
     c.side.geometry.dispose();
@@ -146,7 +157,21 @@ export class Road {
     g.setAttribute('rd', new THREE.Float32BufferAttribute(rd, 4)); g.setAttribute('dt', new THREE.Float32BufferAttribute(dt, 3));
     g.setIndex(idx); g.computeBoundingSphere(); c.side.castShadow = zn === 2; // 隧道的壳挡住阳光
   }
+  /** 横街：转角与两侧人行道、路缘、斑马线、停车线、中线，尽头一片平地（楼由 dress.js 摆） */
+  _cross(s0, sg, quad) {
+    const flat = (sa, sb, xa, xb, y, key, k) => quad(sg, [sa, xa, y], [sa, xb, y], [sb, xa, y], [sb, xb, y], UP, key, k);
+    for (const f of [1, -1]) { // 近侧、远侧
+      const at = (d) => s0 + 18 - f * d, face = (d, xa, xb, y0, y1) => quad(sg, [at(d), xa, y0], [at(d), xb, y0], [at(d), xa, y1], [at(d), xb, y1], [0, 0, f], 'curb', [0.55, 0.55, 1, 1]);
+      face(5.1, 0.45, 41, 0, 0.19); flat(at(5.1), at(5.4), 0.45, 41, 0.19, 'curb'); // 路缘
+      flat(at(5.4), at(6), 0.46, 4.7, 0.19, 'walk'); flat(at(5.4), at(7.5), 4.7, 41, 0.2, 'walk', f > 0 ? [1, 1, 0.7, 0.7] : [1, 1, 0.7, 0.7]);
+      flat(at(4.75), at(5.1), 0.6, 41, 0.035, 'gutter', [0.95, 0.95, 0.6, 0.6]);
+      flat(s0 + 18 - f * 0.35, s0 + 18 - f * 0.18, 6.6, 40, 0.05, 'center'); // 双黄线
+    }
+    for (let d = -4.2; d < 4.4; d += 1.2) flat(s0 + 18 + d, s0 + 18 + d + 0.6, 1.3, 3.9, 0.04, 'line', SOFT); // 横街上的斑马线
+    flat(s0 + 18 + (sg > 0 ? -4.5 : 0.4), s0 + 18 + (sg > 0 ? -0.4 : 4.5), 5.1, 5.5, 0.04, 'line', SOFT); // 停车线
+    for (let r = 0; r < 3; r++) flat(s0 - 6 + r * 16, s0 + 10 + r * 16, 29, 56, r === 1 ? 0.0 : 0.05, 'ground2');
+  }
 }
-const FLAT = [1, 1];
+const FLAT = [1, 1], ONES = [1, 1, 1, 1], SOFT = [0.88, 0.94, 0.94, 0.86], UP = [0, 1, 0];
 const jitter = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; };
 

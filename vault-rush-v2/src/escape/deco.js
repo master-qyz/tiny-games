@@ -48,7 +48,7 @@ export class Deco {
     for (const n in this.on) if (this.on[n]) props.def('d_' + n, MODEL[n], this.on[n], n === 'wire' || n === 'brail' ? { cast: false } : undefined);
   }
   dress(ci, list, zone) {
-    const s0 = ci * CHUNK, { P, T, rng, key } = this, cross = this.crossAt(ci), put = (n, ...a) => P.put(list, 'd_' + n, ...a), free = (s) => !(cross && s % CHUNK > 7 && s % CHUNK < 29);
+    const s0 = ci * CHUNK, { P, T, rng, key } = this, cross = this.crossAt(ci), put = (n, s, ...a) => { if (this.rail === undefined || Math.abs(s - this.rail) > 6.5) P.put(list, 'd_' + n, s, ...a); }, free = (s) => !(cross && s % CHUNK > 7 && s % CHUNK < 29);
     if (zone === 'street') {
       const edge = (n, s, sd, off, yaw = -sd * L) => { if (free(s)) put(n, s, sd * (T.half(s) + off), 0.18, yaw); };
       if (key === 'suburb') {

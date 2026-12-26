@@ -33,7 +33,7 @@ export class Level {
     this._openings(statics); this._props(statics); this._yard(statics);
     this.floor = buildFloor(this.grid, S, S.rf);
     this.street = buildStreet(S, this.grid, S.rf, this.floor.voids); S.rf.hide.push(this.street.group);
-    this.root.add(this.floor.group, bakeStatic(statics), buildDecor(this.grid, this.pal, S.light.L, S.run.bankId, S.engine.tier), this.street.group);
+    this.root.add(this.floor.group, bakeStatic(statics, { size: S.engine.tier > 1 ? 13 : 26, name: 'statics' }), buildDecor(this.grid, this.pal, S.light.L, S.run.bankId, S.engine.tier), this.street.group);
     this.ceiling = buildCeiling(this.grid, S.light.L, S.run.bankId); this.root.add(this.ceiling);
     this.doorBatch?.build();
   }

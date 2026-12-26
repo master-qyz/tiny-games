@@ -1,8 +1,10 @@
-# 金库快搬 (vault-rush)
+# 金库快搬 V2 画质版 (vault-rush-v2)
 
-3D 增量劫案游戏。设计与模块说明见 [DESIGN.md](DESIGN.md)。
+3D 增量劫案游戏的画质版：玩法、数值、关卡与 [V1](../vault-rush/) 完全一致，渲染和界面全部重做。第一次打开会带入 V1 的存档，V1 那份不受影响。
 
-在线玩：<https://master-qyz.github.io/tiny-games/vault-rush/>
+画面方向与渲染接口见 [V2.md](V2.md)，玩法设计与模块说明见 [DESIGN.md](DESIGN.md)。
+
+在线玩：<https://master-qyz.github.io/tiny-games/vault-rush-v2/>
 
 一局约 2~3 分钟：在安保赶到前把钞票、金条、名画、金像搬上面包车，然后开车甩掉警察，回安全屋升级装备，攻下下一家银行（共六家）。
 
@@ -29,6 +31,8 @@ npm test         # 经济曲线、存档、音频素材的单元测试
 ```bash
 node tools/bot-heist.mjs all --skill=good   # 机器人跑六家金库
 node tools/bot-escape.mjs                   # 机器人跑撤离路线
+node tools/shots.mjs .shots "名|scene=heist&bank=0|4"   # 截图
+node tools/perf.mjs mid title,heist:5,escape:3:12      # 绘制次数、三角形、显存
 ```
 
 ## 发布
@@ -36,5 +40,5 @@ node tools/bot-escape.mjs                   # 机器人跑撤离路线
 GitHub Pages 直接托管仓库根目录的 `docs/`（每个游戏一个子目录）。改完代码后重新生成并提交，推送后一两分钟生效：
 
 ```bash
-npm run build:pages   # 产出 ../docs/vault-rush/index.html
+npm run build:pages   # 产出 ../docs/vault-rush-v2/index.html
 ```

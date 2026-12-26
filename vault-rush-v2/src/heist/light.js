@@ -13,8 +13,14 @@ import { mix } from './looks.js';
   const C = THREE.ShaderChunk, a = 'directLight.color = inSpotLightMap ? directLight.color * spotColor.rgb : directLight.color;';
   if (C.lights_fragment_begin.includes(a)) C.lights_fragment_begin = C.lights_fragment_begin.replace(a, 'directLight.color *= spotColor.rgb;');
 }
-const DIST = 64, MARGIN = 13, MAP = { low: 1024, mid: 1024, high: 2048, ultra: 4096 };
+const DIST = 64, MARGIN = 13, MAP = { low: 1024, mid: 1024, high: 2048, ultra: 4096 }, COOKIE = { low: 640, mid: 896, high: 1280, ultra: 1536 };
 const _c = new THREE.Color(), _v = new THREE.Vector3(), _u = new THREE.Vector3();
+
+/** 自己备好阴影贴图：three 默认配一张没人看的 RGBA8 颜色 + 32 位深度，2048 的要 32MB；换成 R8 + 16 位深度只要 12MB */
+export function slimShadow(l, n) {
+  const s = l.shadow; if (s.map && s.map.width === n) return; s.map?.depthTexture?.dispose(); s.map?.dispose(); s.mapSize.setScalar(n);
+  const d = new THREE.DepthTexture(n, n, THREE.UnsignedShortType), m = (s.map = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, generateMipmaps: false })); d.format = THREE.DepthFormat; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; m.depthTexture = d;
+}
 
 export class Rig {
   /** L：looks.js 里的一条（停电时先过 darkLook） */
@@ -91,7 +97,7 @@ export class Rig {
     g.globalCompositeOperation = 'source-over';
     const r = S.engine.renderer, tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); quad.rotation.x = -Math.PI / 2; const sc = new THREE.Scene(); sc.add(quad); sc.background = new THREE.Color(L.base.out).multiplyScalar(0.12);
-    const w = 1536, rt = (this.rt = new THREE.WebGLRenderTarget(w, Math.round(w / this.aspect), { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false })), sh = r.shadowMap.enabled; r.shadowMap.enabled = false;
+    const w = COOKIE[S.engine.quality], rt = (this.rt = new THREE.WebGLRenderTarget(w, Math.round(w / this.aspect), { colorSpace: THREE.SRGBColorSpace, depthBuffer: false, generateMipmaps: false })), sh = r.shadowMap.enabled; r.shadowMap.enabled = false;
     r.setRenderTarget(rt); r.clear(); r.render(sc, this.sun.shadow.camera); r.setRenderTarget(null); r.shadowMap.enabled = sh; tex.dispose(); quad.geometry.dispose(); quad.material.dispose(); this.sun.map = rt.texture;
   }
 
@@ -99,9 +105,9 @@ export class Rig {
   _beacon() {
     const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), h = N / 2; g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
     const im = g.getImageData(0, 0, N, N), d = im.data; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = (x - h + 0.5) / h, b = (y - h + 0.5) / h, r = Math.hypot(a, b), c = Math.abs(a / (r || 1)), v = clamp((c - 0.72) / 0.24, 0, 1) ** 1.6 * clamp((1 - r) / 0.55, 0, 1) * clamp(r / 0.12, 0, 1) + 0.1 * clamp(1 - r, 0, 1); d[(y * N + x) * 4] = d[(y * N + x) * 4 + 1] = d[(y * N + x) * 4 + 2] = Math.min(255, v * 255); } g.putImageData(im, 0, 0);
-    const l = (this.red = new THREE.SpotLight('#ff1c0a', 0, 0, 1.08, 0.2, 0)); l.map = new THREE.CanvasTexture(cv); l.shadow.camera.near = 1; l.shadow.camera.far = 40; l.position.set(0, 7.5, 0); if (this.tier) this.S.scene.add(l, l.target); // 低档省掉这盏，只靠环境泛红
+    const l = (this.red = new THREE.SpotLight('#ff1206', 0, 0, 1.08, 0.2, 0)); l.map = new THREE.CanvasTexture(cv); l.shadow.camera.near = 1; l.shadow.camera.far = 40; l.position.set(0, 7.5, 0); if (this.tier) this.S.scene.add(l, l.target); // 低档省掉这盏，只靠环境泛红
     // 低空一片红雾，跟着一起转：光有了"体积"
-    const G = new THREE.PlaneGeometry(26, 26); G.rotateX(-Math.PI / 2); this.haze = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ map: l.map, color: '#ff2a12', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.haze.visible = false; this.haze.renderOrder = 5; this.S.scene.add(this.haze);
+    const G = new THREE.PlaneGeometry(26, 26); G.rotateX(-Math.PI / 2); this.haze = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ map: l.map, color: '#ff1a08', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.haze.visible = false; this.haze.renderOrder = 5; this.S.scene.add(this.haze);
   }
 
   // ---------------------------------------------------------------- 停电：带光斑纹样、会投影的手电
@@ -110,6 +116,8 @@ export class Rig {
     const l = (this.torch = new THREE.SpotLight('#fff0cc', 60, 24, 0.6, 0.25, 0.85)); l.map = new THREE.CanvasTexture(cv); l.map.colorSpace = THREE.SRGBColorSpace; l.castShadow = true; Object.assign(l.shadow, { bias: -0.002, normalBias: 0.03, radius: 3 }); l.shadow.camera.near = 0.7; this.S.scene.add(l, l.target);
     // 手电光束本身
     const c = new THREE.CylinderGeometry(0.06, 2.1, 6.4, 24, 1, true); c.translate(0, -3.2, 0); c.rotateX(-Math.PI / 2); const m = (this.coneM = shaftMat()); const n = c.attributes.position.count, K = new Float32Array(n * 2), C = new Float32Array(n * 4); for (let i = 0; i < n; i++) { K[i * 2 + 1] = c.attributes.uv.getY(i) > 0.5 ? 0.02 : 1; K[i * 2] = 0.5; C.set([1, 0.9, 0.66, 0.1], i * 4); } c.setAttribute('su', new THREE.BufferAttribute(K, 2)); c.setAttribute('sc', new THREE.BufferAttribute(C, 4));
+    // 跟着主角走的一小团月光：从镜头这侧斜上方打下来，正面和帽顶都看得清，照不到两步以外
+    this.moon = new THREE.PointLight('#b4ccff', 9, 5.5, 1.1); this.S.scene.add(this.moon);
     this.cone = new THREE.Mesh(c, m); this.cone.renderOrder = 6; this.cone.frustumCulled = false; this.S.scene.add(this.cone);
   }
 
@@ -146,31 +154,37 @@ export class Rig {
   _glow() {
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const g = cv.getContext('2d'), im = g.createImageData(64, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const v = 1 - y / 127, u = Math.abs(x - 31.5) / 32, w = 0.42 + 0.58 * (1 - v), a = clamp((w - u) / 0.3, 0, 1) * v ** 1.7, i = (y * 64 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255 * a * a * (3 - 2 * a); im.data[i + 3] = 255; } g.putImageData(im, 0, 0);
     const G = new THREE.PlaneGeometry(1, 1); G.rotateX(-Math.PI / 2); G.translate(0, 0, 0.5); const t = new THREE.CanvasTexture(cv); this.spill = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ map: t, color: '#ffe0a0', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.spill.visible = false; this.spill.renderOrder = 4; this.S.scene.add(this.spill);
+    // 箱口的一团亮：竖着的软光斑
+    const c2 = document.createElement('canvas'); c2.width = c2.height = 64; const q = c2.getContext('2d'), r = q.createRadialGradient(32, 32, 0, 32, 32, 32); q.fillStyle = '#000'; q.fillRect(0, 0, 64, 64); r.addColorStop(0, '#fff'); r.addColorStop(0.35, '#8a8a8a'); r.addColorStop(1, '#000'); q.fillStyle = r; q.fillRect(0, 0, 64, 64);
+    this.flare = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.flare.visible = false; this.flare.renderOrder = 4; this.S.scene.add(this.flare);
   }
   /** 从门口往 dir（±1 = ±Z）方向泼出一片光。w 门宽，len 多远，k 亮度，dur 秒 */
-  burst(x, z, dir, w, len, k = 1, color = '#ffdc9a', dur = 1.6) { const m = this.spill; m.visible = true; m.position.set(x, 0.05, z); m.rotation.y = dir > 0 ? 0 : Math.PI; m.scale.set(w * 1.7, 1, len); m.material.color.set(color); this.fl = { t: 0, dur, k }; }
+  burst(x, z, dir, w, len, k = 1, color = '#ffdc9a', dur = 1.6) { const m = this.spill; m.visible = true; m.position.set(x, 0.05, z); m.rotation.y = dir > 0 ? 0 : Math.PI; m.scale.set(w * 1.7, 1, len); m.material.color.set(color).multiplyScalar(Math.max(1, k)); this.fl = { t: 0, dur, k: Math.min(1, k) }; this.flare.visible = false; }
+  /** 墙上的小门（保管箱）弹开：箱口亮一团，再泼到面前的地上。yaw 为箱门朝向，0 = +Z */
+  pop(x, y, z, yaw, k, color, dur) { this.burst(x, z, 1, 1.5, 1.6 + k * 1.5, k, color, dur); this.spill.rotation.y = yaw; const f = this.flare; f.visible = true; f.position.set(x + Math.sin(yaw) * 0.06, y, z + Math.cos(yaw) * 0.06); f.rotation.y = yaw; f.material.color.copy(this.spill.material.color); }
 
   // ---------------------------------------------------------------- 每帧
   quality() {
-    const t = this.tier, n = MAP[this.S.engine.quality]; for (const l of [this.sun, this.torch]) if (l) { const m = l === this.torch ? Math.min(1024, n) : n; if (l.shadow.mapSize.x !== m) { l.shadow.mapSize.setScalar(m); l.shadow.map?.dispose(); l.shadow.map = null; } l.shadow.radius = t < 2 ? 1.6 : 2.4; }
+    const t = this.tier, n = MAP[this.S.engine.quality]; for (const l of [this.sun, this.torch]) if (l) { if (l.castShadow) slimShadow(l, l === this.torch ? (t > 1 ? 1024 : 512) : n); l.shadow.radius = t < 2 ? 1.6 : 2.4; }
     if (this.beams) this.beams.visible = t > 0; if (this.motes) { this.motes.visible = t > 0; this.motes.geometry.setDrawRange(0, t > 1 ? 260 : 90); } if (this.level) { this.level.floor.quality(t); this.level.street.quality(t); this.level.ceiling.visible = !!this.S.engine.cfg.reflect; }
   }
   /** 镜面倒影里不画这些 */
-  hideIn(rf) { rf.hide.push(this.haze, this.spill); if (this.beams) rf.hide.push(this.beams, this.motes); if (this.cone) rf.hide.push(this.cone); }
+  hideIn(rf) { rf.hide.push(this.haze, this.spill, this.flare); if (this.beams) rf.hide.push(this.beams, this.motes); if (this.cone) rf.hide.push(this.cone); }
   update(dt) {
     const S = this.S, L = this.L, P = S.player, c = S.cam.t, E = S.engine; this.t += dt;
     const on = S.alarm && S.phase !== 'intro'; this.al = damp(this.al, on ? 1 : 0, 2.6, dt); const a = this.al, puls = 0.5 + 0.5 * Math.sin(this.t * 6.8);
-    // 警报：环境压到一半并偏红，主光退下去，让旋转的红光说话
-    this.hemi.intensity = L.hemi[2] * (1 - a * (0.6 + 0.12 * puls)); S.scene.environmentIntensity = this.env0 * (1 - a * 0.5); this.hemi.color.copy(this.sky).lerp(_c.setRGB(1, 0.42, 0.36), a * 0.7); this.sun.color.copy(this.sun0).lerp(_c.setRGB(1, 0.5, 0.4), a * 0.5); this.sun.intensity = L.sun.k * (1 - a * 0.64);
-    const r = this.red; r.intensity = a * 8.5; if (a > 0.01) { const w = this.t * 3.3; r.position.set(P.pos.x, 7.5, P.pos.z); r.target.position.set(P.pos.x, 0, P.pos.z); r.shadow.camera.up.set(Math.cos(w), 0, Math.sin(w)); this.haze.visible = true; this.haze.position.set(P.pos.x, 1.5, P.pos.z); this.haze.rotation.y = -w + Math.PI / 2; this.haze.material.opacity = a * (this.tier ? 0.1 : 0.42); /* 低档没有那盏红灯，全靠这片 */ } else this.haze.visible = false;
-    this.look.vignette = this.look0.vignette + a * (0.12 + 0.05 * puls); this.look.saturation = this.look0.saturation + a * 0.04; if (this.look.dof) this.look.dof.focus = S.cam.d;
+    // 警报：天光压暗、染成暗红，主光退到四成，让旋转的红光说话。红灯强度卡在显影曲线开始褪色之前（漫反射 ≈ 0.8），再亮就会发粉
+    this.hemi.intensity = L.hemi[2] * (1 - a * (0.52 + 0.1 * puls)); S.scene.environmentIntensity = this.env0 * (1 - a * 0.6); this.hemi.color.copy(this.sky).lerp(_c.setRGB(0.8, 0.2, 0.3), a * 0.7); this.sun.color.copy(this.sun0).lerp(_c.setRGB(1, 0.36, 0.38), a * 0.7); this.sun.intensity = L.sun.k * (1 - a * 0.8);
+    if (a !== this.al0) { this.al0 = a < 0.001 ? 0 : a; this.level.floor.alarm(this.al0); this.level.street.alarm(this.al0); for (const m of this.level.ceiling.children) m.material.color.setRGB(1 - 0.62 * a, 1 - 0.84 * a, 1 - 0.82 * a); /* 地面倒影里的天花灯也暗下去 */ }
+    const r = this.red; r.intensity = a * 5; if (a > 0.01) { const w = this.t * 3.3; r.position.set(P.pos.x, 7.5, P.pos.z); r.target.position.set(P.pos.x, 0, P.pos.z); r.shadow.camera.up.set(Math.cos(w), 0, Math.sin(w)); this.haze.visible = true; this.haze.position.set(P.pos.x, 1.5, P.pos.z); this.haze.rotation.y = -w + Math.PI / 2; this.haze.material.opacity = a * (this.tier ? 0.07 : 0.36); /* 低档没有那盏红灯，全靠这片 */ } else this.haze.visible = false;
+    this.look.vignette = this.look0.vignette + a * (0.16 + 0.06 * puls); this.look.saturation = this.look0.saturation + a * 0.06; if (this.look.dof) this.look.dof.focus = S.cam.d;
     if (this.beams) this.beams.material.uniforms.k.value = 1 - a * 0.6; if (this.motes) { const u = this.motes.material.uniforms; u.t.value = this.t; u.px.value = E.ph / (2 * Math.tan(((S.cam.cam.fov / 2) * Math.PI) / 180)); u.k.value = 1 - a * 0.5; }
     // 剔除用的假太阳跟着镜头走
     const m = this.probe; m.target.matrixWorld.setPosition(c.x, 0, c.z); m.matrixWorld.setPosition(c.x + this.L3.x * 20, this.L3.y * 20, c.z + this.L3.z * 20); m.shadow.camera.right = S.cam.d * 0.78; if (S.phase === 'leaving') m.target.matrixWorld.setPosition(c.x, 0, S.van.root.position.z);
-    if (this.torch) { const f = this.torch, sx = Math.sin(P.yaw), sz = Math.cos(P.yaw); f.position.set(P.pos.x + sx * 0.3, 1.95, P.pos.z + sz * 0.3); f.target.position.set(P.pos.x + sx * 5.2, 0.1, P.pos.z + sz * 5.2); f.intensity = P.hidden ? 0 : 60 * (1 - (Math.sin(this.t * 13) > 0.985 ? 0.3 : 0)); this.cone.visible = !P.hidden && this.tier > 0; this.cone.position.copy(f.position); this.cone.lookAt(f.target.position); }
-    if (this.fl) { const f = this.fl; f.t += dt; const u = f.t / f.dur; if (u >= 1) { this.fl = null; this.spill.visible = false; } else this.spill.material.opacity = f.k * Math.min(1, u * 7) * (1 - u) ** 1.4; }
+    if (this.torch) { const f = this.torch, sx = Math.sin(P.yaw), sz = Math.cos(P.yaw); f.position.set(P.pos.x + sx * 0.3, 1.95, P.pos.z + sz * 0.3); f.target.position.set(P.pos.x + sx * 5.2, 0.1, P.pos.z + sz * 5.2); f.intensity = P.hidden ? 0 : 60 * (1 - (Math.sin(this.t * 13) > 0.985 ? 0.3 : 0)); this.moon.position.set(P.pos.x - 0.7, 2.5, P.pos.z + 1.5); this.cone.visible = !P.hidden && this.tier > 0; this.cone.position.copy(f.position); this.cone.lookAt(f.target.position); }
+    if (this.fl) { const f = this.fl; f.t += dt; const u = f.t / f.dur; if (u >= 1) { this.fl = null; this.spill.visible = this.flare.visible = false; } else { this.spill.material.opacity = f.k * Math.min(1, u * 7) * (1 - u) ** 1.4; this.flare.material.opacity = this.spill.material.opacity * (1 - u); } }
   }
-  dispose() { this.S.engine.onQuality.delete(this._q); setMetalShine(1); this.rt?.dispose(); this.red?.map.dispose(); this.torch?.map.dispose(); }
+  dispose() { this.S.engine.onQuality.delete(this._q); for (const l of [this.sun, this.torch]) if (l?.shadow.map) { l.shadow.map.depthTexture?.dispose(); l.shadow.map.dispose(); l.shadow.map = null; } setMetalShine(1); this.rt?.dispose(); this.red?.map.dispose(); this.torch?.map.dispose(); }
 }
 
 /** 光柱材质：su = (横向 0~1, 高度 0 地面 ~ 1 顶)，sc = 颜色 + 强度；有法线的（光锥）按视角把轮廓虚化 */

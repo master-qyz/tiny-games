@@ -104,13 +104,20 @@ class Pile {
 }
 const pileCount = (cash) => { const l = Math.log10(Math.max(1, cash)); return [cash < 100 ? 0 : Math.round(clamp(6 + (l - 2.3) * 46, 3, CASH_MAX)), cash < 1e5 ? 0 : Math.round(clamp(6 + (l - 5) * 26, 0, GOLD_MAX))]; };
 
+/** 镜头会到的所有位置（凸包顶点，留了余量） */
+function eyes() {
+  const o = []; for (const k in SHOTS) { if (k === 'prize') continue; const s = SHOTS[k], w = k === 'van' ? 0.85 : 0.14; for (const y of [s.yaw - w, s.yaw, s.yaw + w]) for (const p of [s.pitch - 0.05, s.pitch + 0.05]) for (const d of [2.6, s.near * 1.04]) for (const x of [-1, 1]) o.push([s.look[0] + x + Math.sin(y) * Math.cos(p) * d, s.look[1] + Math.sin(p) * d + x * 0.4, s.look[2] + Math.cos(y) * Math.cos(p) * d]); }
+  return o.concat(o.map(([x, y, z]) => [x, -y, z])); // 地面倒影是从地板下往上看
+}
+
 export class Garage {
-  constructor(ctx) {
+  /** 搭建分成很多小步（见 surfaces.js 的 run）：标题画面空闲时先做掉最费的烘焙，走到 'cast' 为止；余下的进场时一口气做完 */
+  static *build(ctx) { initMaterials(ctx.engine); const set = yield* buildSet(ctx.engine, eyes()); yield 'cast'; return new Garage(ctx, set); }
+  constructor(ctx, set) {
     this.ctx = ctx; this.state = ctx.state; this.audio = ctx.audio;
     const s = (this.scene = new THREE.Scene()); this.camera = new THREE.PerspectiveCamera(34, 1, 0.1, 120); this.rig = new Rig(this.camera);
-    initMaterials(ctx.engine);
     s.background = new THREE.Color('#120d0c');
-    this.mood = new Mood(s, ctx.engine); this.set = buildSet(ctx.engine); this.mood.room = this.set.room; s.add(this.set.group); s.userData.reflect = this.set.room.rf;
+    this.mood = new Mood(s, ctx.engine); this.set = set; this.mood.room = this.set.room; s.add(this.set.group); s.userData.reflect = this.set.room.rf;
     // 现金与金条堆
     const [px, , pz] = SPOT.pile;
     this.cash = new Pile(cashGeo, cashMat, heap(9, 12, 9, 0.37, 0.122, 0.21, 0.012, 3).slice(0, CASH_MAX), [px, 0.15, pz]);
@@ -146,6 +153,7 @@ export class Garage {
   dismiss() { this.player.sitting = null; for (const id in this.crew) { const w = this.crew[id]; if (w.node !== 'pile') continue; w.wait = 9; w.goal = null; w.goto(w.home.node, 2.6); w.settle(w.home); } }
   lookBank(id) { if (this.tab !== 'job') return; const p = this.set.board.pos(id), s = SHOTS.job; this.rig.aim({ ...s, look: [s.look[0] + (p.x - s.look[0]) * 0.3, s.look[1] + (p.y - s.look[1]) * 0.3, s.look[2]], w: s.w * 0.86, h: s.h * 0.86 }); }
   lookTrophy(id) { const p = this.set.trophySlots[id], s = SHOTS.trophy; this.rig.aim({ ...s, look: [s.look[0] + (p.x - s.look[0]) * 0.8, s.look[1] + (p.y + 0.5 - s.look[1]) * 0.8, s.look[2]], w: 2.1, h: 1.9 }); }
+  /** 镇馆之宝特写：转一圈登场，然后正面朝着玩家轻轻左右摆（有几件是扁的，一直转会转成一条边） */
   showPrize(bankId) { this.prizeSpin.clear(); const m = lootMesh('trophy', { bankId }); m.scale.setScalar(1.75); this.prizeSpin.add(m); this.focus('prize', true); this.prizeT = 0; }
 
   /** 根据存档同步场景里的东西；只在变化时重建 */
@@ -220,7 +228,7 @@ export class Garage {
     // 沙盘与奖杯
     this.shops.forEach((s) => { if (s.pop < 1) { s.pop = Math.min(1, s.pop + dt * 2.8); s.m.scale.setScalar(Math.max(0.01, easeOutBack(s.pop))); } });
     for (const i in this.trophies) if (this.trophies[i].own) this.trophies[i].m.rotation.y = Math.sin(t * 0.6 + +i) * 0.5;
-    const h = this.ctx.engine.ph || 720; if (this.prize.visible) { this.prizeT += dt; this.stage.tick(t, h); this.prizeSpin.rotation.y = 0.3 + this.prizeT * 0.9; this.prizeSpin.scale.setScalar(easeOutBack(clamp(this.prizeT * 1.9, 0, 1))); } else this.set.room.tick(t, h);
+    const h = this.ctx.engine.ph || 720; if (this.prize.visible) { this.prizeT += dt; this.stage.tick(t, h); this.prizeSpin.rotation.y = 0.2 + Math.sin(this.prizeT * 0.75) * 0.62 - (1 - clamp(this.prizeT / 1.3, 0, 1)) ** 3 * 6.283; this.prizeSpin.scale.setScalar(easeOutBack(clamp(this.prizeT * 1.9, 0, 1))); } else this.set.room.tick(t, h);
     this.rig.update(dt); this.mood.update(dt, this.rig.cur.d);
     // 看奖杯柜时台球灯和沙盘会挡在镜头前，看沙盘时保险柜会挡住一角：镜头快到位时收起来
     const a = this.rig.cur, b = this.rig.to, near = Math.abs(a.x - b.x) + Math.abs(a.z - b.z) + Math.abs(a.d - b.d) < 2.5; const T = near && this.tab === 'trophy'; this.set.lamp.visible = !T; for (const s of this.shops) s.m.visible = !T; this.set.safe.visible = !(near && this.tab === 'biz');

@@ -110,7 +110,7 @@ export class Props {
       const d = this.defs.get(name);
       if (!d) throw new Error('未登记的街景物件: ' + name);
       p = new Pool(this.parent, d.factory(), d.cap, { ...d.opt, cull: true });
-      this.pools.set(name, p); this.onPool?.(name, p);
+      this.pools.set(name, p); for (const m of p.meshes) m.name = name; this.onPool?.(name, p);
     }
     return p;
   }

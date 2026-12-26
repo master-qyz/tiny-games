@@ -77,6 +77,7 @@ export class Crack {
   /** 门弹开、战利品跃出并亮相，然后交给 give(handle, 位置) */
   reveal(b, give, perfect = false, quiet = false) {
     const S = this.S, t = b.type, [kind, n, size] = RARE[t], h = S.items.make(t); S.level.openBox(b); S.run.boxes++;
+    S.light.pop(b.x - Math.sin(b.yaw) * 0.12, b.y + 0.1, b.z - Math.cos(b.yaw) * 0.12, b.yaw, quiet ? 0.5 : 1.7, t === 'diamond' ? '#8fd8ff' : '#ffb84a', quiet ? 0.7 : 1.2); // 箱门一弹开，里面的光泼到地上
     _a.set(b.x, b.y, b.z); _b.set(b.x + Math.sin(b.yaw) * 0.35, 2.1, b.z + Math.cos(b.yaw) * 0.35);
     const top = _b.clone();
     S.items.launch(h, _a, top, { dur: 0.26, arc: 0.35, s1: 1.7, done: (q) => { this.hover = { h: q, p: top, t: 0, dur: quiet ? 0.15 : 0.28 + TIER.indexOf(t) * 0.13, give, y: b.yaw }; (this.hovers ||= []).push(this.hover); } });

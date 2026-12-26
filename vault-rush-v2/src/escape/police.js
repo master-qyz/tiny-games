@@ -315,7 +315,5 @@ export class Police {
     p.mesh.animate(dt, { speed: p.mode === 'parked' ? 0 : p.v, steer: clamp(p.vx * 0.1, -1, 1), siren: p.mode === 'wreck' ? 0 : p.flash > 0 ? 2 : 1, damage: p.mode === 'wreck' ? 1 : clamp(1 - p.hp / p.K.hp, 0, 1) });
     if (p.mode === 'wreck') return;
     g.fx.blob(p.s, p.x, p.y, p.yaw, p.hw * 2, p.hl * 2);
-    const ph = Math.sin(g.t * (p.flash > 0 ? 34 : 15) + p.phase) > 0, k = g.dark ? 11 : 7.5;
-    g.fx.glow(ph ? 'red' : 'blue', p.s + 0.5, p.x + (ph ? -1.2 : 1.2), k);
   }
 }

@@ -1,4 +1,5 @@
-// 天空：第一次显示时把云、星、霞光一次烤进一张贴图（昂贵的计算只做一次），之后每帧只是贴图采样 + 一枚日月。
+// 天空：进场时（黑幕还盖着）把云、星、霞光一次烤进一张贴图（昂贵的计算只做一次），之后每帧只是贴图采样 + 一枚日月。
+// 贴图是 8 位 RGBA：颜色开方后除以 2 存（可到 4 倍亮），加半级抖动，看不出色带，显存只有半精度浮点的一半。
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { cachedGeo } from './kit.js';
@@ -22,7 +23,7 @@ function noiseTex() {
   noise = new THREE.DataTexture(D, n, n); noise.wrapS = noise.wrapT = THREE.RepeatWrapping; noise.minFilter = noise.magFilter = THREE.LinearFilter; noise.needsUpdate = true; return noise;
 }
 const BAKE = /* glsl */`
-  varying vec2 vUv; uniform sampler2D tN; uniform vec3 top, mid, bot, away, lit1, shade, discC, sunD; uniform vec4 sun, lit, cov; uniform float night, wet, discR, steps;
+  varying vec2 vUv; uniform sampler2D tN; uniform vec3 top, mid, bot, away, lit1, shade, discC, sunD; uniform vec4 sun, lit, cov; uniform float night, wet, discR, steps; uniform vec2 band;
   ${MAP}${AIR}
   float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); vec2 u = i.xy + vec2(37., 17.) * i.z + f.xy; vec2 g = texture2D(tN, (u + .5) / 256.).yx; return mix(g.x, g.y, f.z); }
   float fbm(vec3 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++) { s += a * n3(p); p = p * 2.03 + vec3(3.1, 7.7, 1.3); a *= .5; } return s; }
@@ -35,7 +36,7 @@ const BAKE = /* glsl */`
     vec3 air = airColor(v, away, sun, lit);
     // 底色：地平线 → 中天 → 天顶；向光一侧更亮更暖
     float m = clamp(dot(v, sunD) * .5 + .5, 0., 1.), s = acos(clamp(dot(v, sunD), -1., 1.));
-    vec3 c = mix(mix(bot, away, (1. - pow(m, 1.6)) * .55), mid, smoothstep(.03, .3, y)); c = mix(c, top, smoothstep(.12, .72, pow(y, .82)) * (1. - .45 * pow(m, 5.)));
+    vec3 c = mix(mix(bot, away, (1. - pow(m, 1.6)) * .55), mid, smoothstep(.03, .3, y)); c = mix(c, top, smoothstep(band.x, band.y, pow(y, .82)) * (1. - .45 * pow(m, 5.)));
     c += lit.rgb * (1. - wet) * (.42 * exp(-s * 3.) + .5 * exp(-s * 9.)) * mix(1., .35, night); 
     // 星空与银河：只在高处，越亮的越少
     if (night > .5) for (int k = 0; k < 2; k++) {
@@ -57,7 +58,7 @@ const BAKE = /* glsl */`
       float vis = smoothstep(.03, .13, y); c = mix(c, c * tr + mix(air * (1. - tr), col, smoothstep(.02, .26, y)), vis); T *= mix(1., tr, vis);
     }
     c = mix(air, c, smoothstep(.0, mix(.12, .2, wet), y));
-    gl_FragColor = vec4(c, T);
+    gl_FragColor = vec4(sqrt(clamp(c, 0., 4.)) * .5 + (h2(gl_FragCoord.xy + 7.) - .5) / 255., T);
   }`;
 
 const mats = new Map(); let live = null; // 同一时刻只留一张烤好的天空，显存不堆积
@@ -70,7 +71,7 @@ function skyMat(T) {
     uniforms: { t: { value: null }, sunD: { value: D }, sunR: { value: T.disc[1] }, sunC: { value: new THREE.Color(T.disc[0]).multiplyScalar(T.disc[4]) }, away: C(T.fog[0]), sun: { value: new THREE.Vector4(D.x, D.y, D.z, T.fog[2]) }, lit: { value: new THREE.Vector4(...new THREE.Color(T.fog[1]).toArray(), 1) }, night: { value: T.night ? 1 : 0 } },
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }',
     fragmentShader: `varying vec3 d; uniform sampler2D t; uniform vec3 sunD, sunC, away; uniform vec4 sun, lit; uniform float sunR, night; ${MAP}${AIR}
-      void main(){ vec3 v = normalize(d); vec4 k = textureLod(t, skyUV(v), 0.); vec3 c = v.y < 0. ? airColor(v, away, sun, lit) : k.rgb;
+      void main(){ vec3 v = normalize(d); vec4 k = textureLod(t, skyUV(v), 0.); vec3 c = v.y < 0. ? airColor(v, away, sun, lit) : k.rgb * k.rgb * 4.;
         if (sunR > 0.) { float s = acos(clamp(dot(v, sunD), -1., 1.)), e = fwidth(s) * 1.2, a = 1. - smoothstep(sunR - e, sunR + e, s); vec3 o = sunC;
           if (night > .5) { vec3 x = normalize(cross(vec3(0., 1., 0.), sunD)), y = cross(sunD, x); vec2 q = vec2(dot(v, x), dot(v, y)) / sunR; float cr = smoothstep(.34, .2, length(q - vec2(.3, .28))) + smoothstep(.24, .12, length(q + vec2(.34, .1))) + smoothstep(.2, .08, length(q - vec2(-.1, -.5))) + smoothstep(.15, .06, length(q - vec2(-.35, .5))); o *= (1. - .22 * min(1., cr)) * (1. - .25 * dot(q, q)); }
           else o *= mix(.72, 1., smoothstep(1., .3, s / sunR)); // 临边昏暗
@@ -80,14 +81,16 @@ function skyMat(T) {
   m.userData.shared = true; m.userData.T = T; mats.set(T.id, m); return m;
 }
 function bake(r, m, w) {
-  const T = m.userData.T, C = (c) => ({ value: new THREE.Color(c) }), rt = new THREE.WebGLRenderTarget(w, w / 4, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, generateMipmaps: false });
+  const T = m.userData.T, C = (c) => ({ value: new THREE.Color(c) }), rt = new THREE.WebGLRenderTarget(w, w / 4, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, generateMipmaps: false });
   const q = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: BAKE,
-    uniforms: { tN: { value: noiseTex() }, top: C(T.top), mid: C(T.mid), bot: C(T.bottom), away: C(T.fog[0]), lit1: C(T.cloud[0]), shade: C(T.cloud[1]), discC: C(T.disc[0]), sunD: { value: new THREE.Vector3(...T.discDir) }, sun: m.uniforms.sun, lit: m.uniforms.lit, cov: { value: new THREE.Vector4(T.cloud[2], T.cloud[3], 0, 0) }, night: { value: T.night ? 1 : 0 }, wet: { value: T.wet ? 1 : 0 }, discR: { value: T.disc[1] }, steps: { value: w > 2000 ? 14 : 9 } } }));
+    uniforms: { tN: { value: noiseTex() }, top: C(T.top), mid: C(T.mid), bot: C(T.bottom), away: C(T.fog[0]), lit1: C(T.cloud[0]), shade: C(T.cloud[1]), discC: C(T.disc[0]), sunD: { value: new THREE.Vector3(...T.discDir) }, sun: m.uniforms.sun, lit: m.uniforms.lit, cov: { value: new THREE.Vector4(T.cloud[2], T.cloud[3], 0, 0) }, night: { value: T.night ? 1 : 0 }, wet: { value: T.wet ? 1 : 0 }, discR: { value: T.disc[1] }, band: { value: new THREE.Vector2(...(T.band || [0.12, 0.72])) }, steps: { value: w > 2000 ? 14 : 9 } } }));
   const old = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; r.setRenderTarget(rt); q.render(r); r.setRenderTarget(old); r.autoClear = ac; q.material.dispose(); q.dispose();
   if (live) { live.rt.dispose(); live.m.uniforms.t.value = null; live.m.userData.w = 0; } live = { rt, m }; m.uniforms.t.value = rt.texture; m.userData.w = w;
 }
 /** 天空穹顶。每帧 position.copy(camera.position) 跟随相机。tier 决定贴图精度 */
 export function skyDome(time = 'dusk', key = '', tier = 2) {
-  const m = new THREE.Mesh(cachedGeo('skydome', () => new THREE.SphereGeometry(380, 48, 24)), skyMat(timeOf(time, key))), w = tier > 1 ? 3072 : tier ? 1536 : 1024;
-  m.renderOrder = 92; m.frustumCulled = false; m.name = 'sky'; m.onBeforeRender = (r) => { if ((m.material.userData.w || 0) < w) bake(r, m.material, w); }; return m;
+  const m = new THREE.Mesh(cachedGeo('skydome', () => new THREE.SphereGeometry(380, 48, 24)), skyMat(timeOf(time, key))), w = tier > 1 ? 3072 : tier ? 1536 : 1024; m.userData.w = w;
+  m.renderOrder = 92; m.frustumCulled = false; m.name = 'sky'; m.onBeforeRender = (r) => bakeSky(r, m); return m;
 }
+/** 提前烤好（转场黑幕里调用），免得进场第一帧卡一下；已经够精细就什么也不做 */
+export function bakeSky(renderer, sky) { if ((sky.material.userData.w || 0) < sky.userData.w) bake(renderer, sky.material, sky.userData.w); }

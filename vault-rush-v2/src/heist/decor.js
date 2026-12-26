@@ -29,7 +29,7 @@ function atlas(g) {
   cell(14, () => { sky('#6a4a34', '#3a261c'); g.fillStyle = '#2c3a4a'; g.beginPath(); g.ellipse(128, 250, 88, 80, 0, 0, 7); g.fill(); g.fillStyle = '#e8b890'; g.beginPath(); g.ellipse(128, 118, 46, 56, 0, 0, 7); g.fill(); g.fillStyle = '#e9e2d0'; g.beginPath(); g.ellipse(128, 74, 52, 26, 0, 0, 7); g.fill(); g.fillStyle = '#c8bca4'; g.fillRect(104, 138, 48, 11); g.fillStyle = '#fff3d8'; g.beginPath(); g.moveTo(110, 180); g.lineTo(146, 180); g.lineTo(128, 216); g.fill(); g.fillStyle = '#c9331c'; g.fillRect(121, 184, 14, 40); });
   cell(15, () => { g.fillStyle = '#5a1a14'; g.fillRect(0, 0, Q, Q); g.fillStyle = '#f0b848'; g.beginPath(); starPts(96, 42).forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](128 + x, 134 - y)); g.fill(); g.strokeStyle = '#f0b848'; g.lineWidth = 9; g.beginPath(); g.arc(128, 128, 112, 0, 7); g.stroke(); });
 }
-let _mat = null; export const decorMat = () => { if (!_mat) { const t = textTex(N, N, atlas); t.userData.shared = true; _mat = new ToyMaterial({ map: t }); _mat.userData.shared = true; } return _mat; };
+const _mats = {}; /** 图集材质：低档 512 够了 */ export const decorMat = (tier = 2) => (_mats[tier ? 1024 : 512] ||= (() => { const n = tier ? 1024 : 512, t = textTex(n, n, (g) => { g.save(); g.scale(n / N, n / N); atlas(g); g.restore(); }); t.userData.shared = true; const m = new ToyMaterial({ map: t }); m.userData.shared = true; return m; })());
 /** 带图集 uv 的合并器：普通零件指向白块，pic(i) 指向第 i 格 */
 class PicKit extends Kit {
   constructor(o) { super(o); this.uv = []; }
@@ -77,5 +77,5 @@ export function buildDecor(G, pal, L, bankId, tier) {
     }
   }
   for (const m of G.marks.E || []) { const s = m.cx === 0 ? 1 : -1, w = G.walls.find((q) => q.dir === 'v' && q.j === m.cx && q.type === '#' && Math.abs(q.z1 - (m.z - 1)) < 0.4); if (w) C.at(m.x, w.z1).at({ x: s > 0 ? w.x1 + 0.05 : w.x0 - 0.05, y: 0.98, z: w.z1 - 0.62, ry: (s * PI) / 2 }, (k) => { k.add(box(0.72, 0.3, 0.05, 0.015), '#12603c', 'satin'); k.pic(13, 0.66, 0.26, { z: 0.028 }, [0.5, 0, dark ? 1.6 : 0.8]); }); }
-  const group = new THREE.Group(); group.add(...C.meshes(decorMat(), { cast: tier > 1 })); return group;
+  const group = new THREE.Group(); group.add(...C.meshes(decorMat(tier), { cast: tier > 1 })); for (const m of group.children) m.name = 'decor'; return group;
 }

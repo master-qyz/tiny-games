@@ -20,8 +20,9 @@ export class Items {
     this.root = new THREE.Group(); S.scene.add(this.root);
     this.pools = {};
     this.fly = []; this.loose = []; this._id = 1;
+    this.pool('cash'); this.pool('gold'); // 不变色 / 会变色两种着色器都赶在转场黑幕里编好
   }
-  pool(type) { return (this.pools[type] ||= new InstPool(lootMesh(type, { bankId: this.S.run.bankId }), CAP[type], this.root, { order: FRONT, cull: true })); }
+  pool(type) { return (this.pools[type] ||= new InstPool(lootMesh(type, { bankId: this.S.run.bankId }), CAP[type], this.root, { order: FRONT, cull: true, tint: type === 'gold' })); }
 
   // ---------- 句柄：统一实例 / 网格 ----------
   make(type, opt = {}) {

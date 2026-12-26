@@ -24,6 +24,9 @@ const N = 13; // L0..3 R4..7 lean8 headX9 headZ10 crouch11 sit12
 const T = new Float32Array(N);
 const load = (p) => { for (let i = 0; i < 4; i++) { T[i] = p.L[i]; T[4 + i] = p.R[i]; } T[8] = p.lean || 0; T[9] = p.headX || 0; T[10] = p.headZ || 0; T[11] = p.crouch || 0; T[12] = p.sit || 0; };
 
+// 投影用几何体末尾附带的粗替身（userData.shade = [起点, 数量]）：画阴影前后切一下绘制区间，不多一次绘制，也不影响剪影
+const shadeOn = (r, o, c, sc, g) => { const s = g.userData.shade; if (s) { g.drawRange.start = s[0]; g.drawRange.count = s[1]; } }, shadeOff = (r, o, c, sc, g) => { const s = g.userData.shade; if (s) { g.drawRange.start = 0; g.drawRange.count = s[0]; } };
+
 /** 眩晕星星圈 */
 const starGeo = () => cachedGeo('ch_stars', (k) => { for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; k.add(extrude(starPts(0.1, 0.045), 0.04, 0.012), i & 1 ? '#fff1c2' : '#ffc23d', 'glow', { x: Math.cos(a) * 0.36, z: Math.sin(a) * 0.36, ry: -a }); } });
 
@@ -49,6 +52,7 @@ export function createCharacter({ kind = 'player', color, seed = 0 } = {}) {
   mesh.bind(skel, new THREE.Matrix4());
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7);
   mesh.castShadow = mesh.receiveShadow = true;
+  mesh.onBeforeShadow = shadeOn; mesh.onAfterShadow = shadeOff;
   geo.addEventListener('dispose', () => skel.dispose());
   const root = new THREE.Group(), body = new THREE.Group();
   body.scale.setScalar(K.scale); body.add(mesh); root.add(body);
@@ -144,6 +148,7 @@ export function createCharacter({ kind = 'player', color, seed = 0 } = {}) {
     const drive = bob * 14 + Math.sin(v.ph * 2) * 0.1 * w - v.bell * 1;
     v.bellV += (drive * 60 - v.bellV * 7) * dt; v.bell += v.bellV * dt; v.bell = clamp(v.bell, -0.5, 0.5);
     bones[B.ear].rotation.x = -v.bell * 0.5 - run * 0.28;
+    const tl = bones[B.tail]; tl.rotation.set(-0.12 * w - run * 0.5 + v.bell * 0.35 + Math.sin(t * 1.3) * 0.05, Math.sin(t * 1.9) * 0.16 * idle - s * 0.3 * w, Math.sin(t * 2.6) * 0.07 * idle - v.turn * 0.06);
     v.bagV += ((v.bagT - v.bag) * 160 - v.bagV * 13) * dt; v.bag += v.bagV * dt;
     const f = clamp(v.bag, -0.05, 1.25), bag = bones[B.bag];
     if (kind === 'player') { bag.scale.set(0.74 + f * 0.42, 0.72 + f * 0.36, 0.66 + f * 0.66); bones[B.bagTop].scale.setScalar(Math.max(0.001, clamp((f - 0.12) * 2.2, 0, 1))); }

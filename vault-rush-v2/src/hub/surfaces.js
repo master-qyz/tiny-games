@@ -14,26 +14,43 @@ export function tileNoise(seed) {
   };
   /** 分形叠加 */
   one.fbm = (u, v, n, oct = 4) => { let s = 0, a = 0.5, w = 0; for (let i = 0; i < oct; i++) { s += one(u, v, n) * a; w += a; a *= 0.5; n *= 2; } return s / w; };
+  /** 低频噪声先按 size×size 算好一张小表，再双线性取值：大图逐像素用它，比每个像素重算快好几倍 */
+  one.grid = (n, oct, size, du = 0, dv = 0) => {
+    const T2 = new Float32Array((size + 1) * (size + 1)); for (let j = 0, i = 0; j <= size; j++) for (let k = 0; k <= size; k++, i++) T2[i] = one.fbm((k % size) / size + du, (j % size) / size + dv, n, oct);
+    return (u, v) => { u -= Math.floor(u); v -= Math.floor(v); const x = u * size, y = v * size, i = x | 0, j = y | 0, a = x - i, b = y - j, q = j * (size + 1) + i, A = T2[q], B = T2[q + 1], C = T2[q + size + 1], D = T2[q + size + 2]; return A + (B - A) * a + (C - A + (A - B - C + D) * a) * b; };
+  };
   return one;
+}
+/** 剔掉从来不会正对镜头的三角形（箱子背面、楼房朝外的侧面）：画面一点不变，只省顶点。eyes：镜头活动范围的凸包顶点 [[x,y,z]…]；ahead：镜头永远朝 -Z 看，身后的东西不算；返回新的索引数组 */
+export function facing(g, eyes, ahead = false) {
+  const P = g.attributes.position.array, I = g.index.array, out = [];
+  for (let i = 0; i < I.length; i += 3) {
+    const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, ax = P[a], ay = P[a + 1], az = P[a + 2], ux = P[b] - ax, uy = P[b + 1] - ay, uz = P[b + 2] - az, vx = P[c] - ax, vy = P[c + 1] - ay, vz = P[c + 2] - az, nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const e of eyes) if (nx * (e[0] - ax) + ny * (e[1] - ay) + nz * (ahead && e[2] < az ? 0 : e[2] - az) > 0) { out.push(I[i], I[i + 1], I[i + 2]); break; }
+  }
+  return out;
 }
 const tex = (data, w, h, srgb) => {
   const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 };
+/** 分步函数（function*）：平时一口气跑完；标题画面空闲时也可以每帧只走几步，不让人觉得卡 */
+export const run = (it) => { let r; do r = it.next(); while (!r.done); return r.value; };
 /**
  * 逐像素烤贴图。fn(u, v, o, x, y) 填写 o.r/g/b（0~255 显示色）、o.h（高度，约 0~1）、o.k（粗糙度 0~1）；v 自下而上
  * paint(g, w, h)：先在画布上画好的底稿（画线、标语），以 o.r/g/b/a 的形式交给 fn 再加工
  */
-export function bakeMaps(w, h, fn, { bump = 1, paint = null, rough = true, color = true } = {}) {
+export const bakeMaps = (...a) => run(bakeSteps(...a));
+export function* bakeSteps(w, h, fn, { bump = 1, paint = null, rough = true, color = true } = {}) {
   const N = w * h, C = new Uint8Array(N * 4), H = new Float32Array(N), R = rough ? new Uint8Array(N * 4) : null, M = new Uint8Array(N * 4), o = { r: 0, g: 0, b: 0, a: 0, h: 0.5, k: 0.8 };
   let P = null; if (paint) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); paint(g, w, h); P = g.getImageData(0, 0, w, h).data; }
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+  for (let y = 0, i = 0; y < h; y++, y % 24 || (yield)) for (let x = 0; x < w; x++, i++) {
     if (P) { const q = ((h - 1 - y) * w + x) * 4; o.r = P[q]; o.g = P[q + 1]; o.b = P[q + 2]; o.a = P[q + 3] / 255; }
     o.h = 0.5; o.k = 0.8; fn((x + 0.5) / w, (y + 0.5) / h, o, x, y); const q = i * 4;
     C[q] = clamp(o.r, 0, 255); C[q + 1] = clamp(o.g, 0, 255); C[q + 2] = clamp(o.b, 0, 255); C[q + 3] = 255; H[i] = o.h;
     if (R) { R[q] = 255; R[q + 1] = clamp(o.k * 255, 0, 255); R[q + 2] = 0; R[q + 3] = 255; }
   }
-  if (bump) for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+  if (bump) for (let y = 0, i = 0; y < h; y++, y % 64 || (yield)) for (let x = 0; x < w; x++, i++) {
     const l = H[y * w + ((x + w - 1) % w)], r = H[y * w + ((x + 1) % w)], d = H[((y + h - 1) % h) * w + x], u = H[((y + 1) % h) * w + x], nx = (l - r) * 6 * bump, ny = (d - u) * 6 * bump, s = 1 / Math.hypot(nx, ny, 1), q = i * 4;
     M[q] = (nx * s * 0.5 + 0.5) * 255; M[q + 1] = (ny * s * 0.5 + 0.5) * 255; M[q + 2] = (s * 0.5 + 0.5) * 255; M[q + 3] = 255;
   }

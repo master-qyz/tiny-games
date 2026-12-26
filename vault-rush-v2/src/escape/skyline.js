@@ -84,12 +84,12 @@ const PLACE = {
 };
 /** 剪影的本色（再由着色器揉进空气）：每种时间一套，楼群混用三种色，避免一片死板 */
 const TONE = {
-  dusk: { far: '#7f8f8c', mid: ['#a8705a', '#8a7a68', '#5f7f7c'], near: ['#9a5a44', '#6a6a5c', '#4f706c'], mark: '#c98a5c', mark2: '#3f7f7a', win: [2.6, 3.4, 0.26, 0.8] },
-  sunset: { far: ['#a8705c', '#8a6a62', '#6f7a7a'], mid: ['#9a5440', '#7a5a50', '#4f6c70'], near: ['#7a3f34', '#5a4a48', '#3a5a60'], mark: '#a86a4c', mark2: '#4f706c', win: [2.6, 3.4, 0.3, 0.9] },
+  dusk: { far: '#8fa0b4', mid: ['#d07a56', '#a88468', '#5f94a0'], near: ['#c0643f', '#8a7a58', '#4c8a84'], mark: '#e09a58', mark2: '#2f8a86', win: [2.6, 3.4, 0.26, 0.8] },
+  sunset: { far: ['#b8705c', '#9a6468', '#6a7c90'], mid: ['#a8503a', '#84504c', '#44687c'], near: ['#8c3f30', '#64484a', '#2f5a70'], mark: '#b8684a', mark2: '#3f7080', win: [2.6, 3.4, 0.3, 0.9] },
   night: { far: '#1c3a40', mid: ['#2c3a40', '#3a3434', '#1f4044'], near: ['#2a2c30', '#3a2a28', '#1a363a'], mark: '#7a2f26', mark2: '#1f5a56', win: [2.6, 3.4, 0.5, 1.15] },
-  dawn: { far: '#5f8fa6', mid: ['#5a8f8c', '#6f9f8c'], near: ['#7fa06a', '#8fac5c'], mark: '#c98a5c', mark2: '#3f7f7a', win: [2.6, 3.4, 0.06, 0.5] },
+  dawn: { far: '#4f9ad4', mid: ['#4a9c92', '#62ae8c'], near: ['#66ac4a', '#86bf4c'], mark: '#d98a4c', mark2: '#2f8a86', win: [2.6, 3.4, 0.06, 0.5] },
   rain: { far: ['#2f5054', '#3a5a5a', '#28464c'], mid: ['#3a4a48', '#4a5048', '#24484c'], near: ['#2f3c3c', '#3f4440', '#1f4044'], mark: '#8a5a44', mark2: '#2f6a66', win: [2.6, 3.4, 0.42, 1] },
-  'sunset:canyon': { far: '#a8788a', mid: ['#b56a4a'], near: ['#a8604a', '#b8735a', '#9c5644', '#c08464'], mark: '#c98a5c', mark2: '#4f706c', win: null },
+  'sunset:canyon': { far: '#7fa8b8', mid: ['#c9704a'], near: ['#c0623f', '#d08050', '#a8503c', '#dc9a64'], mark: '#c98a5c', mark2: '#4f706c', win: null },
 };
 /** 天际线网格 */
 export function skyline(T, key, seed) {

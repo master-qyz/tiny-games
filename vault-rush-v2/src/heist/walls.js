@@ -52,7 +52,7 @@ export function buildWalls(G, pal, L, bankId, tier) {
       globes.push({ x, z });
     }
   }
-  const group = new THREE.Group(); group.add(...C.meshes()); return { group, globes };
+  const group = new THREE.Group(); group.add(...C.meshes()); for (const m of group.children) m.name = 'walls'; return { group, globes };
 }
 
 /** 金库门洞两侧的重型门框：三级台阶状钢框 + 黄铜箍 + 状态灯。side = ±1 朝向门洞外侧 */
