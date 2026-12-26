@@ -8,6 +8,8 @@ import { createFinal, type FinalPass } from './post/final';
 import { createCsm } from './post/csm';
 import { createTaa } from './post/taa';
 import { blueNoise } from './post/blue';
+import { createAo } from './post/ao';
+import { createPlanar, type Planar } from './post/planar';
 import type { QualityLevel } from '../core/types';
 
 export interface FrameInfo { t: number; dt: number; camera: THREE.PerspectiveCamera; frame: number }
@@ -26,7 +28,7 @@ export interface Engine {
   time: number;
   /** 次序表见 ARCHITECTURE「一帧的次序」。order<0 在相机矩阵写入 U 之前（逻辑与镜头），≥0 在之后（FFT、环境贴图等 GPU 预计算） */
   addPre(order: number, f: (f: FrameInfo) => void): () => void;
-  /** f 把结果写进 c.dst；若只读不写（例如只生成泛光贴图）返回 false，下一道继续用同一张 src，省一次全屏往返。order < 50 在上采样之前（内部分辨率，画面带抖动），≥ 50 在之后（输出分辨率）；c.depth 始终是内部分辨率，按 uv 取即可 */
+  /** f 把结果写进 c.dst；若只读不写（例如只生成泛光贴图）返回 false，下一道继续用同一张 src，省一次全屏往返。order < 30 在上采样之前（内部分辨率，画面带抖动），≥ 30 在之后（输出分辨率；贴在镜头上的水珠必须在这边，否则会被当成世界里的东西拖出影子）；c.depth 始终是内部分辨率，按 uv 取即可 */
   addPost(order: number, f: (c: PostCtx) => void | false, enabled?: () => boolean): () => void;
   /** 末道合成的参数：曝光、调色、泛光贴图、特写效果。由天空模块驱动 */
   final: FinalPass;
@@ -36,6 +38,7 @@ export interface Engine {
   resize(w: number, h: number): void;
   /** 动态分辨率倍率 0.5..1，乘在画质自带的 upscale 上，再落到固定几档；两次真正换档至少隔 60 帧 */
   renderScale: number;
+  /** 平面反射（neon 与 hush 的海把 on 置 1，离开时置 0）。材质侧见 shared.ts 的 GLSL_PLANAR */ planar: Planar;
   /** 切镜头、瞬移、换海之后叫一声：时间历史清零、阴影各级立刻重画。镜头一帧跳出 5 米或转过 35° 会自动当作切镜头 */
   cut(): void;
   render(dt: number): void;
@@ -56,7 +59,7 @@ export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'h
   for (const l of [sun, hemi, ...points]) l.layers.enableAll(); // three 收集灯光时按图层过滤，不开全层则水面与特效层全黑
   scene.add(sun, sun.target, hemi, ...points); scene.matrixWorldAutoUpdate = false;
   const pres: { o: number; f: (f: FrameInfo) => void }[] = [], posts: { o: number; f: (c: PostCtx) => void | false; on?: () => boolean }[] = [], qcbs: ((q: Quality) => void)[] = [];
-  const quad = new FullScreenQuad(), final = createFinal(), csm = createCsm(renderer), taa = createTaa(renderer), blue = (U.uBlue.value = blueNoise());
+  const quad = new FullScreenQuad(), final = createFinal(), csm = createCsm(renderer), taa = createTaa(renderer), ao = createAo(renderer), planar = createPlanar(renderer), blue = (U.uBlue.value = blueNoise());
   let q = QUALITY[level], W = 1, H = 1, scale = 1, step = 0, held = 1e9, frame = 0, t = 0; /** 尺寸变了只记账，下一帧画之前才真改：改画布大小会清空画布，画完再改就黑着上屏一帧 */ let stale = true;
   /** a 不透明；b 加上水与特效；p 内部分辨率乒乓；o 输出分辨率乒乓（o[1] 有人写才建）；ldr 映射后 */
   let a!: THREE.WebGLRenderTarget, b!: THREE.WebGLRenderTarget, p: THREE.WebGLRenderTarget[] = [], o: THREE.WebGLRenderTarget[] = [], ldr!: THREE.WebGLRenderTarget; const out = new THREE.Vector2(1, 1), inn = new THREE.Vector2(1, 1);
@@ -92,11 +95,11 @@ export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'h
   csm.setQuality(q);
   const layer = (l: number) => { camera.layers.set(l); renderer.render(scene, camera); };
   const e: Engine = {
-    lights, renderer, scene, camera, final, get q() { return q; }, sun, hemi, points, get time() { return t; }, set time(v) { t = v; },
+    planar, lights, renderer, scene, camera, final, get q() { return q; }, sun, hemi, points, get time() { return t; }, set time(v) { t = v; },
     addPre(o, f) { const it = { o, f }; pres.push(it); pres.sort((x, y) => x.o - y.o); return () => { const i = pres.indexOf(it); if (i >= 0) pres.splice(i, 1); }; },
     addPost(o, f, on) { const it = { o, f, on }; posts.push(it); posts.sort((x, y) => x.o - y.o); return () => { const i = posts.indexOf(it); if (i >= 0) posts.splice(i, 1); }; },
     setShadowFocus(x, y, z, r) { focus.x = x; focus.y = y; focus.z = z; focus.r = r; },
-    setQuality(l) { q = QUALITY[l]; csm.setQuality(q); stale = true; taa.cut(); for (const f of [...qcbs]) f(q); },
+    setQuality(l) { q = QUALITY[l]; csm.setQuality(q); if (!q.ao) ao.free(); stale = true; taa.cut(); for (const f of [...qcbs]) f(q); },
     onQuality(f) { qcbs.push(f); return () => { const i = qcbs.indexOf(f); if (i >= 0) qcbs.splice(i, 1); }; },
     resize(w, h) { W = w; H = h; camera.aspect = w / h; camera.updateProjectionMatrix(); stale = true; },
     get renderScale() { return scale; }, set renderScale(v) { scale = v; },
@@ -115,17 +118,17 @@ export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'h
       hemi.color.setRGB(U.uSkyAmb.value.x, U.uSkyAmb.value.y, U.uSkyAmb.value.z); hemi.groundColor.setRGB(U.uGndAmb.value.x, U.uGndAmb.value.y, U.uGndAmb.value.z); hemi.intensity = scene.environment ? 0 : Math.PI; // uSkyAmb 是平均辐亮度，半球光要的是辐照度；有环境贴图时不再重复计算
       for (const x of pres) if (x.o >= 0) x.f(f);
       if (q.taa) { const j = taa.jitter(frame), pe = camera.projectionMatrix.elements; pe[8] = pe[8]! - (2 * j[0]) / inn.x; pe[9] = pe[9]! - (2 * j[1]) / inn.y; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); U.uProj.value.copy(camera.projectionMatrix); U.uInvProj.value.copy(camera.projectionMatrixInverse); }
-      U.uMask.value = q.taa ? 1 : 0; renderer.setRenderTarget(a); renderer.clear(); layer(LAYER.WORLD);
-      U.uSceneCol.value = a.texture; U.uSceneDepth.value = a.depthTexture; blit(a, b, true); renderer.setRenderTarget(b);
+      planar.run(quad, scene, camera, q, inn.x, inn.y, frame); U.uMask.value = q.taa ? 1 : 0; renderer.setRenderTarget(a); renderer.clear(); layer(LAYER.WORLD);
+      U.uSceneCol.value = a.texture; U.uSceneDepth.value = a.depthTexture; blit(a, b, true); if (q.ao) { ao.run(quad, a, b); blit(b, a, false); } renderer.setRenderTarget(b); // 遮蔽后的颜色也写回 a：水里看到的海床要带着它
       const bg = scene.background; scene.background = null; layer(LAYER.WATER); layer(LAYER.FX); U.uMask.value = 0; camera.layers.enableAll();
-      let src = b; const run = (late: boolean) => { for (const x of posts) { if (x.o >= 50 !== late || (x.on && !x.on())) continue; const set = late && q.taa ? o : p, dst = src === set[0] ? (set[1] ??= hdr(out.x, out.y, false)) : set[0]!; if (x.f({ src, dst, depth: b.depthTexture!, quad, frame: f }) === false) continue; src = dst; } };
+      let src = b; const run = (late: boolean) => { for (const x of posts) { if (x.o >= 30 !== late || (x.on && !x.on())) continue; const set = late && q.taa ? o : p, dst = src === set[0] ? (set[1] ??= hdr(out.x, out.y, false)) : set[0]!; if (x.f({ src, dst, depth: b.depthTexture!, quad, frame: f }) === false) continue; src = dst; } };
       run(false); camera.projectionMatrix.copy(proj); camera.projectionMatrixInverse.copy(projI);
-      if (q.taa) { const h = taa.resolve(quad, src.texture, b.texture, b.depthTexture!, vp, final.exposure * final.adapt); src = o[0]!; blit(h, src, false); U.uRes.value.copy(out); U.uSceneDepth.value = b.depthTexture; } else U.uSceneDepth.value = src === b ? a.depthTexture : b.depthTexture; // 正往 b 上画时不能同时采它的深度
+      if (q.taa) { const h = taa.resolve(quad, src.texture, b.texture, b.depthTexture!, vp, final.exposure * final.adapt, csm.hero); src = o[0]!; blit(h, src, false); U.uRes.value.copy(out); U.uSceneDepth.value = b.depthTexture; } else U.uSceneDepth.value = src === b ? a.depthTexture : b.depthTexture; // 正往 b 上画时不能同时采它的深度
       renderer.setRenderTarget(src); layer(LAYER.CRISP); camera.layers.enableAll(); scene.background = bg; U.uSceneDepth.value = a.depthTexture;
       run(true); renderer.setRenderTarget(ldr); final.mat.uniforms.a!.value = src.texture; final.sync(out.x, out.y, frame, dt); quad.material = final.mat; quad.render(renderer);
       taa.present(quad, ldr, q.taa); U.uRes.value.copy(inn);
     },
-    dispose() { drop(); csm.dispose(); taa.dispose(); final.mat.dispose(); blue.dispose(); quad.dispose(); renderer.dispose(); },
+    dispose() { drop(); csm.dispose(); taa.dispose(); ao.dispose(); planar.dispose(); final.mat.dispose(); blue.dispose(); quad.dispose(); renderer.dispose(); },
   };
   return e;
 }

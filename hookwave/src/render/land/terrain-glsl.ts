@@ -4,21 +4,21 @@ import * as THREE from 'three';
 import { patchMaterial, U, type PatchOpts } from '../shared';
 import { TEX } from './terrain-tex';
 import type { IslandKind, RegionDef, RGB } from '../../core/types';
-import { BED_DY, BED_N, BED_Y0, bedAt } from '../../world/terrain-grid';
+import { BED_DY, BED_N, BED_Y0, bedAt, DIP } from '../../world/terrain-grid';
 
 /** 调色板：岩亮、岩暗、层理/锈染、润草、旱草、滩、土、特（熔岩 / 晶光 / 冰蓝） */
 interface Style { pal: [RGB, RGB, RGB, RGB, RGB, RGB, RGB, RGB]; /** 岩层图层、岩纹尺寸米、层理频率 1/m、层理强度 */ a: [number, number, number, number]; /** 植被量、滩顶高、露岩坡度起止 */ b: [number, number, number, number]; /** 岩面粗糙、岩上苔草、层理倾斜 x z */ c: [number, number, number, number] }
 const STYLE: Record<IslandKind, Style> = {
-  tropical: { pal: [[0.6, 0.5, 0.37], [0.17, 0.12, 0.085], [0.5, 0.31, 0.19], [0.055, 0.135, 0.02], [0.2, 0.24, 0.035], [0.62, 0.555, 0.44], [0.24, 0.155, 0.08], [0, 0, 0]], a: [TEX.rock, 8, 0, 0.6], b: [1, 3.0, 0.5, 0.72], c: [0.86, 0.5, 0.1, 0.05] },
-  home: { pal: [[0.58, 0.47, 0.36], [0.19, 0.13, 0.1], [0.5, 0.29, 0.2], [0.065, 0.15, 0.022], [0.24, 0.26, 0.04], [0.6, 0.53, 0.41], [0.25, 0.165, 0.09], [0, 0, 0]], a: [TEX.rock, 7, 0, 0.5], b: [1, 2.5, 0.42, 0.66], c: [0.86, 0.35, 0.06, 0.1] },
+  tropical: { pal: [[0.86, 0.68, 0.46], [0.3, 0.2, 0.13], [0.66, 0.38, 0.2], [0.055, 0.135, 0.02], [0.2, 0.24, 0.035], [0.62, 0.555, 0.44], [0.24, 0.155, 0.08], [0, 0, 0]], a: [TEX.rock, 8, 0, 0.6], b: [1, 3.0, 0.5, 0.72], c: [0.86, 0.5, 0.1, 0.05] },
+  home: { pal: [[0.86, 0.66, 0.46], [0.32, 0.19, 0.13], [0.68, 0.35, 0.2], [0.065, 0.15, 0.022], [0.24, 0.26, 0.04], [0.6, 0.53, 0.41], [0.25, 0.165, 0.09], [0, 0, 0]], a: [TEX.rock, 7, 0, 0.5], b: [1, 2.5, 0.42, 0.66], c: [0.86, 0.35, 0.06, 0.1] },
   mesa: { pal: [[0.86, 0.6, 0.31], [0.4, 0.062, 0.03], [0.74, 0.2, 0.075], [0.05, 0.14, 0.018], [0.2, 0.25, 0.035], [0.64, 0.5, 0.34], [0.34, 0.15, 0.075], [0, 0, 0]], a: [TEX.rock, 11, 0, 1], b: [1, 2.6, 0.46, 0.7], c: [0.86, 0.22, 0.012, 0.02] },
   volcano: { pal: [[0.105, 0.088, 0.095], [0.02, 0.018, 0.022], [0.28, 0.07, 0.03], [0.05, 0.095, 0.02], [0.16, 0.13, 0.03], [0.05, 0.046, 0.054], [0.1, 0.055, 0.045], [1, 0.2, 0.028]], a: [TEX.lava, 9, 0, 0.35], b: [0.5, 2.4, 0.26, 0.5], c: [0.78, 0.22, 0.05, 0.02] },
   wreck: { pal: [[0.6, 0.42, 0.22], [0.2, 0.075, 0.035], [0.44, 0.17, 0.055], [0.12, 0.14, 0.025], [0.4, 0.28, 0.055], [0.58, 0.46, 0.28], [0.3, 0.17, 0.07], [0, 0, 0]], a: [TEX.rock, 6, 0, 0.8], b: [0.75, 2.2, 0.26, 0.48], c: [0.88, 0.25, 0.03, 0.02] },
-  storm: { pal: [[0.25, 0.3, 0.33], [0.035, 0.045, 0.058], [0.11, 0.14, 0.17], [0.03, 0.075, 0.035], [0.15, 0.17, 0.025], [0.13, 0.14, 0.15], [0.07, 0.07, 0.065], [0, 0, 0]], a: [TEX.rock, 9, 0, 0.75], b: [0.85, 1.6, 0.24, 0.46], c: [0.55, 0.5, 0.3, 0.16] },
+  storm: { pal: [[0.42, 0.5, 0.54], [0.05, 0.065, 0.085], [0.16, 0.21, 0.26], [0.045, 0.13, 0.05], [0.34, 0.36, 0.03], [0.13, 0.14, 0.15], [0.07, 0.07, 0.065], [0, 0, 0]], a: [TEX.rock, 9, 0, 0.75], b: [0.85, 1.6, 0.24, 0.46], c: [0.55, 0.5, DIP[0], DIP[1]] },
   crystal: { pal: [[0.2, 0.2, 0.42], [0.03, 0.03, 0.1], [0.24, 0.09, 0.36], [0.012, 0.09, 0.1], [0.11, 0.04, 0.22], [0.34, 0.34, 0.55], [0.06, 0.055, 0.14], [0.06, 0.78, 1]], a: [TEX.rock, 12, 0, 0.55], b: [0.78, 1.9, 0.2, 0.42], c: [0.2, 0.25, 0.02, 0.02] },
   mirror: { pal: [[0.15, 0.2, 0.3], [0.024, 0.036, 0.08], [0.17, 0.09, 0.27], [0.012, 0.058, 0.07], [0.085, 0.045, 0.17], [0.3, 0.34, 0.44], [0.05, 0.06, 0.11], [0.08, 0.72, 1]], a: [TEX.rock, 12, 0, 0.5], b: [0.72, 1.9, 0.2, 0.42], c: [0.2, 0.25, 0.02, 0.02] },
-  ice: { pal: [[0.5, 0.7, 0.82], [0.075, 0.32, 0.56], [0.24, 0.52, 0.7], [0.76, 0.84, 0.92], [0.7, 0.8, 0.9], [0.72, 0.8, 0.88], [0.42, 0.6, 0.74], [0.012, 0.2, 0.46]], a: [TEX.ice, 11, 0.16, 0.4], b: [1, 1.2, 0.4, 0.7], c: [0.4, 0, 0, 0] },
-  sky: { pal: [[0.72, 0.52, 0.42], [0.3, 0.16, 0.26], [0.62, 0.3, 0.26], [0.07, 0.2, 0.035], [0.3, 0.34, 0.06], [0.6, 0.5, 0.42], [0.3, 0.18, 0.14], [0, 0, 0]], a: [TEX.rock, 9, 0, 0.75], b: [1, 0.4, 0.4, 0.62], c: [0.86, 0.35, 0.06, 0.04] },
+  ice: { pal: [[0.5, 0.7, 0.82], [0.03, 0.27, 0.56], [0.24, 0.52, 0.7], [0.76, 0.84, 0.92], [0.7, 0.8, 0.9], [0.72, 0.8, 0.88], [0.42, 0.6, 0.74], [0.012, 0.2, 0.46]], a: [TEX.ice, 11, 0.16, 0.4], b: [1, 1.2, 0.4, 0.7], c: [0.4, 0, 0, 0] },
+  sky: { pal: [[0.8, 0.64, 0.62], [0.24, 0.13, 0.36], [0.56, 0.27, 0.46], [0.035, 0.3, 0.15], [0.1, 0.44, 0.2], [0.6, 0.5, 0.42], [0.3, 0.18, 0.14], [0, 0, 0]], a: [TEX.rock, 9, 0, 0.75], b: [1, 0.4, 0.4, 0.62], c: [0.86, 0.35, 0.06, 0.04] },
 };
 /** 岩层色带：一行一种地貌，rgb 为开方后的反照率，a 为软硬。与 world/terrain-grid 的几何台阶同一张表 */
 function strata(kinds: IslandKind[]): THREE.DataTexture {
@@ -86,6 +86,7 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
     if (beach + under > 0.01) { vec4 t = flatTap(p, ${TEX.sand}.0, 0.24); float w = max(beach, under); vec3 sc = uPal[b + 5]; sc = mix(sc, uBedC * 0.8, (1.0 - smoothstep(-14.0, -2.0, y)) * 0.85); sc *= 0.72 + 0.56 * t.z; sc = mix(sc, sc * vec3(0.86, 0.82, 0.78), m3 * 0.5);
       float fl = mix(1.0, 0.35, wetL * (1.0 - under)); // 冲刷带的沙被海水抹平
       float wr = smoothstep(0.62, 0.8, m3 * 0.5 + t.w * 0.7) * exp(-pow((y - 1.35 - (m1 - 0.5) * 0.7) * 3.4, 2.0)); sc = mix(sc, vec3(0.045, 0.036, 0.022), wr * 0.7 * (1.0 - uKind.x)); // 潮线上的海草屑
+      if (under > 0.02) { float rk = (1.0 - smoothstep(0.12, 0.45, max(length(gX.xz), length(gY.xz)))) * under * smoothstep(0.2, 0.6, m1 + 0.25), ph = dot(p.xz, vec2(5.6, 4.3)) + m2 * 15.0 + m3 * 9.0 + t.z * 1.3; sc *= 1.0 + 0.2 * sin(ph) * rk; gn += vec3(0.79, 0.0, 0.61) * cos(ph) * 0.42 * rk; } // 浪蚀沙纹
       gc += sc * w; gn += vec3(t.x, 0.0, t.y) * w * fl * mix(0.36, 0.6, under); tone = t.z; hh = t.w; }
     if (veg > 0.01) { float gl = uKind.x > 0.5 ? ${TEX.ice}.0 : ${TEX.grass}.0; vec4 t = flatTap(p, gl, uKind.x > 0.5 ? 0.06 : 0.16); vec3 g = mix(uPal[b + 3], uPal[b + 4], dry * dry * (1.2 - 0.2 * dry)); g *= mix((0.3 + 1.15 * t.z) * mix(0.42, 1.15, smoothstep(0.12, 0.62, t.w)), 0.9 + 0.2 * t.z, uKind.x); /* 冠隙压暗，远看成林 */ g = mix(g, g * vec3(1.18, 1.05, 0.7), smoothstep(0.55, 0.9, m3) * 0.6);
       vec3 gd = vec3(t.x, 0.0, t.y) * mix(1.35, 0.5, uKind.x);
@@ -111,7 +112,8 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
     if (A.x == 1.0 && cls != 1) { vec2 su = abs(N.x) > abs(N.z) ? p.zy : p.xy, sx = abs(N.x) > abs(N.z) ? gX.zy : gX.xy, sz = abs(N.x) > abs(N.z) ? gY.zy : gY.xy; const vec2 sk = vec2(0.043, 0.0055); float sr = tg(su * sk, 1.0, sx * sk, sz * sk).z; rc *= mix(1.12, 0.34, smoothstep(0.52, 0.78, sr)); rc = mix(rc, uPal[b + 2], (1.0 - smoothstep(0.24, 0.42, sr)) * 0.5); } // 岩壁上的水痕与锈色
     float fall = 0.0; if (A.x == 0.0 && isIce < 0.5 && uWet > 0.2 && slope > 0.3 && y > 1.0) { vec2 su = abs(N.x) > abs(N.z) ? p.zy : p.xy, sx = abs(N.x) > abs(N.z) ? gX.zy : gX.xy, sz = abs(N.x) > abs(N.z) ? gY.zy : gY.xy; const vec2 sk = vec2(0.019, 0.0021); float sr = tg(su * sk + 0.37, 1.0, sx * sk, sz * sk).z, fl = tg(su * vec2(0.11, 0.013) + vec2(0.0, uTime * 0.05), 1.0, sx * 0.11, sz * 0.03).z; fall = smoothstep(0.60, 0.74, sr) * smoothstep(0.3, 0.55, slope) * smoothstep(0.2, 0.8, uWet) * (0.35 + 0.9 * fl); } // 大雨里崖壁挂下一道道水帘
     if (isIce > 0.5) { // 冰：崩解面偏白、裂隙与水线偏蓝
-      float bl = clamp(aux.z * 1.1 + (0.5 - t.y) * 0.6 + (st - 0.5) * 0.28, 0.0, 1.0); rc = mix(vec3(0.62, 0.75, 0.82), uPal[b + 1], bl); rr = mix(0.5, 0.22, bl); rn *= 0.8; o.e += uPal[b + 7] * (0.2 + 0.8 * bl) * (uSkyAmb * 0.6 + uSunCol * (0.06 + 0.1 * max(dot(N, uSunDir), 0.0))); }
+      float bl = clamp(aux.z * 1.45 - 0.12 + (0.5 - t.y) * 0.8 + (st - 0.5) * 0.34 + 0.42 * (1.0 - smoothstep(1.0, 26.0, y + m3 * 9.0)) + (m2 - 0.5) * 0.5, 0.0, 1.0); rc = mix(vec3(0.66, 0.82, 0.92), uPal[b + 1], bl); rr = mix(0.5, 0.18, bl); rn *= 1.25; o.e += uPal[b + 7] * (0.15 + 1.0 * bl) * (uSkyAmb * 0.75 + uSunCol * (0.08 + 0.1 * max(dot(N, uSunDir), 0.0))) + vec3(0.01, 0.12, 0.26) * bl * uNight * 0.5; // 夜里冰自己发蓝光
+      }
     else if (cls == 2) { vec3 V = normalize(uCam - p); float fr = pow(1.0 - abs(dot(N, V)), 2.0); vec3 rp = p - V * 1.6; vec4 inn = texture(uMat, vec3(rp.xz * 0.21 + rp.y * vec2(0.13, 0.17), 0.0)); vec3 gl = mix(uPal[b + 7], vec3(0.55, 0.2, 1.0), smoothstep(0.35, 0.65, m3)); rc = mix(uPal[b + 1], gl * 0.22, 0.5) ; rn *= 0.12; rr = 0.08; o.e += gl * (aux.z * aux.z * 0.55 + 0.10 * fr + 0.20 * smoothstep(0.55, 0.9, inn.z) + 0.03) * (0.35 + 0.65 * uNight); }
     else {
       if (cls == 3) { float jt = smoothstep(0.0, 0.07, abs(fract(y * 0.62 + m3) - 0.5)); rc = mix(uPal[b + 1], uPal[b], 0.25 + 0.6 * tn) * (0.5 + 0.5 * jt); rn *= 0.55; }
@@ -124,7 +126,7 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
   if (uKind.z > 0.5 && LAND_MONO == 0 && mask > 0.01 && y > -0.5) { // 熔岩：冷壳裂开处露出火
     vec4 t = flatTap(p, ${TEX.lava}.0, 0.13); vec2 fl = p.xz * 0.05; float mv = tg(fl + vec2(uTime * 0.004, -uTime * 0.003), 5.0, gX.xz * 0.05, gY.xz * 0.05).z; float core = smoothstep(0.55, 0.98, mask), hot = clamp((0.56 - t.w) * 3.4 + core * 1.5 * mv - 0.15, 0.0, 1.0) * smoothstep(0.08, 0.45, mask);
     col = mix(col, uPal[b + 1] * (0.6 + t.w), smoothstep(0.05, 0.3, mask)); vec3 fire = mix(vec3(1.5, 0.09, 0.0), mix(vec3(6.5, 1.35, 0.03), vec3(14.0, 6.0, 0.8), smoothstep(0.6, 1.0, hot)), smoothstep(0.15, 0.7, hot)); o.e += fire * hot * (0.55 + 0.45 * mv) * (1.0 + 0.5 * uNight); o.e += vec3(0.5, 0.03, 0.002) * uNight * smoothstep(0.0, 0.5, mask) * 0.35; }
-  if (uKind.y > 0.5 && LAND_MONO == 0 && y > 0.0) { o.e += uPal[b + 7] * mask * (0.05 + 0.2 * smoothstep(0.45, 0.7, m3)) * (0.25 + 0.75 * uNight); o.e += mix(uPal[b + 7], vec3(0.5, 0.2, 1.0), m1) * smoothstep(0.7, 0.92, hh) * (1.0 - rockW) * (1.0 - smoothstep(0.16, 0.36, slope)) * smoothstep(0.55, 0.75, m3) * 0.06 * uNight; rough = mix(rough, 0.16, mask * 0.7); /* 夜光苔星星点点 */ }
+  if (uKind.y > 0.5 && LAND_MONO == 0 && y > 0.0) { o.e += mix(uPal[b + 7], vec3(1.0, 0.09, 0.7), smoothstep(0.4, 0.62, m1)) * mask * mask * (0.12 + 0.9 * smoothstep(0.42, 0.7, m3)) * (0.25 + 0.75 * uNight); o.e += mix(uPal[b + 7], vec3(0.5, 0.2, 1.0), m1) * smoothstep(0.7, 0.92, hh) * (1.0 - rockW) * (1.0 - smoothstep(0.16, 0.36, slope)) * smoothstep(0.5, 0.75, m3) * 0.2 * uNight; rough = mix(rough, 0.16, mask * 0.7); /* 夜光苔星星点点 */ }
   // 天气覆盖
   vec3 n = normalize(N + dn * (LAND_MONO == 1 ? 0.85 : 0.75)); float up = n.y;
   float sn = max(uSnow * smoothstep(0.45, 0.8, up + (hh - 0.5) * 0.35) * smoothstep(0.4, 1.8, y), uKind.x * step(0.5, isIce) * aux.y * smoothstep(0.55, 0.8, up)); if (uKind.x > 0.5) sn = max(sn, (1.0 - under) * smoothstep(0.62, 0.86, up + (hh - 0.5) * 0.3) * (1.0 - beach * wetL));

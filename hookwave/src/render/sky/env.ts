@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { VS_QUAD } from '../post/final';
+import { AMB_DESAT } from './light';
 import { GLSL_PANO } from './model';
 
 const SIZE = 256, LODS = 6; // three 约定：最粗一级边长 8，级数 = log2(256)-3+1
@@ -21,7 +22,7 @@ export function createEnvMap(r: THREE.WebGLRenderer, quad: FullScreenQuad, panoM
       vec3 up = abs(n.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), t = normalize(cross(up, n)), b = cross(n, t), c = vec3(0.0); float a = uRough * uRough, a2 = a * a, w = 0.0;
       for (int i = 0; i < 48; i++) { float x = (float(i) + 0.5) / 48.0, ph = float(i) * 2.39996323, q = 1.0 / (1.0 - x + a2 * x), nl = (1.0 - x - a2 * x) * q; if (nl <= 0.0) continue; float st = 2.0 * a * sqrt(x * (1.0 - x)) * q; vec3 l = n * nl + (t * cos(ph) + b * sin(ph)) * st;
         c += env(l, max(uBias + log2(a2 * q), 0.0)) * nl; w += nl; }
-      gl_FragColor = vec4(c / w, 1.0); }`,
+      c /= w; gl_FragColor = vec4(mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), ${AMB_DESAT.toFixed(2)} * smoothstep(0.25, 0.75, uRough)), 1.0); }`,
   });
   const STEPS = 2 + 6 + (LODS - 1); let step = STEPS, dirty = true;
   const run = (i: number) => {

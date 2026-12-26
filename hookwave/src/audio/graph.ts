@@ -16,7 +16,7 @@ export class Graph {
     const comp = this.comp = c.createDynamicsCompressor(), lim = this.lim = c.createDynamicsCompressor(), mk = c.createGain(), mk2 = c.createGain(), sh = c.createWaveShaper(), hp = c.createBiquadFilter();
     comp.threshold.value = -17; comp.ratio.value = 1.9; comp.knee.value = 12; comp.attack.value = 0.018; comp.release.value = 0.2; lim.threshold.value = -5; lim.ratio.value = 20; lim.knee.value = 0; lim.attack.value = 0.002; lim.release.value = 0.14;
     mk.gain.value = MAKEUP.comp; mk2.gain.value = MAKEUP.lim * 0.5; hp.type = 'highpass'; hp.frequency.value = 26; hp.Q.value = 0.6;
-    const N = 2049, k = new Float32Array(N); for (let i = 0; i < N; i++) { const x = (i / (N - 1) * 2 - 1) * 2, a = Math.abs(x); k[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.27 * Math.tanh((a - 0.7) / 0.27)); } sh.curve = k;
+    const N = 2049, k = new Float32Array(N); for (let i = 0; i < N; i++) { const x = (i / (N - 1) * 2 - 1) * 2, a = Math.abs(x); k[i] = Math.sign(x) * (a < 0.56 ? a : 0.56 + 0.24 * Math.tanh((a - 0.56) / 0.24)); } sh.curve = k;
     this.mix.connect(hp); hp.connect(comp); comp.connect(mk); mk.connect(lim); lim.connect(mk2); mk2.connect(sh); sh.connect(this.out); this.out.connect(c.destination);
     const conv = this.conv = c.createConvolver(); conv.normalize = false; const rt = c.createBiquadFilter(); rt.type = 'highshelf'; rt.frequency.value = 3800; rt.gain.value = -3; conv.connect(rt); rt.connect(this.mix);
     // 乒乓延迟：左右互喂，回授里低高各切一刀，越弹越远
@@ -24,7 +24,10 @@ export class Graph {
     di.connect(dh); dh.connect(dl); dl.connect(d1); d1.connect(d2); d2.connect(fb); fb.connect(dh); d1.connect(pl); d2.connect(pr); pl.connect(this.mix); pr.connect(this.mix); d2.connect(dw); dw.gain.value = 0.25; dw.connect(conv); this.dn = [d1, d2];
     for (const id of ['music', 'sfx', 'amb', 'line'] as const) {
       const i = c.createGain(), tone = c.createBiquadFilter(), duck = c.createGain(), dry = c.createGain(), wet = c.createGain(), dl = c.createGain(); tone.type = 'lowpass'; tone.frequency.value = 20000; tone.Q.value = 0.5;
-      i.connect(tone); tone.connect(duck); duck.connect(dry); dry.connect(this.mix); wet.connect(conv); dl.connect(di); this.bus[id] = { in: i, dry, wet, dl, tone, duck };
+      if (id === 'music') { // 音乐整体倾斜：低架收一点、高架抬一点。平板与手机喇叭放不出六十赫兹，那里的能量只会顶限幅器
+        const lo = c.createBiquadFilter(), hi = c.createBiquadFilter(); lo.type = 'lowshelf'; lo.frequency.value = 95; lo.gain.value = -5.5; hi.type = 'highshelf'; hi.frequency.value = 1500; hi.gain.value = 5; i.connect(lo); lo.connect(hi); hi.connect(tone);
+      } else i.connect(tone);
+      tone.connect(duck); duck.connect(dry); dry.connect(this.mix); wet.connect(conv); dl.connect(di); this.bus[id] = { in: i, dry, wet, dl, tone, duck };
     }
   }
   setIR(b: AudioBuffer) {

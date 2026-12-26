@@ -10,7 +10,9 @@ import { TRIM } from './score/trim';
 import { playNote } from './perform';
 export interface FightMood { stage: 1 | 2 | 3; broken: boolean; combo: number; hp: number; hush: boolean; chain: number; red: boolean }
 export const CALM: FightMood = { stage: 1, broken: false, combo: 0, hp: 1, hush: false, chain: 0, red: false };
-const FIGHTS: MusicScene[] = ['fight', 'big', 'lord', 'giant', 'atlas', 'expedition'];
+const FIGHTS: MusicScene[] = ['fight', 'big', 'lord', 'giant', 'atlas', 'crescendo', 'expedition'];
+/** 有登场引子的场面 */
+const INTRO: MusicScene[] = ['lord', 'giant', 'atlas', 'crescendo'];
 export const isFight = (s: MusicScene) => FIGHTS.includes(s);
 /** 场景 → 曲目与主音。航行、搏鱼、大鱼是同一首歌的不同段落 */
 export function trackOf(s: MusicScene, r: RegionId, k: Key): { t: Track; key: number } | null {
@@ -30,7 +32,7 @@ export interface Ctx { part: Part; /** 抛竿与等口 */ cast: boolean; speed: 
 export function layerLevel(l: Layer, m: FightMood, x: Ctx): number {
   if (l === 'fx') return 1; if (x.full) return m.hush ? (l === 'base' || l === 'pad' ? 1 : 0.4) : 1;
   if (x.part === 'v') {
-    if (x.cast) return l === 'base' ? 1 : l === 'pad' ? 1.2 : l === 'mel' ? 0.3 : 0;
+    if (x.cast) return l === 'base' ? 1.3 : l === 'pad' ? 1.6 : l === 'mel' ? 0.4 : 0;
     const go = Math.min(1, Math.max(0, (x.speed - 0.15) * 1.6)), dim = 1 - 0.35 * x.night;
     switch (l) { case 'base': case 'pad': return 1; case 'bass': return 0.9; case 'chd': return 0.85 * dim; case 'mel': return 0.9; case 'arp': return (0.25 + 0.75 * go) * dim; case 'hi': return 0.6 * go; case 'top': return 0; case 'dr0': return 0.45 + 0.4 * go; case 'dr1': return 0.4 + 0.4 * go; case 'dr2': return 0.6 * go; default: return 0; }
   }
@@ -42,12 +44,16 @@ export function layerLevel(l: Layer, m: FightMood, x: Ctx): number {
   }
 }
 interface Ch { def: Chan; in: GainNode; flt: BiquadFilterNode | null; lv: number; vs: Voice[]; prev: number; prevEnd: number }
+/** 全部曲子的基准音量（分贝），给音效与环境声留出余量 */
+const BASE = -2;
+/** 主歌层少，抬一点才不会一进副歌吓人一跳 */
+const VERSE = 1.38;
 let CURVE: Float32Array | null = null;
 class Deck {
-  sec: CSec[]; si = 0; ei = 0; /** 本段第一拍的时刻 */ t0 = 0; /** 本段第一拍的累计拍数 */ pos0 = 0; readonly spb: number; started = false; asked = 0; dead = Infinity; pend: { t: number; part: Part } | null = null; ch = new Map<string, Ch>(); nodes: AudioNode[] = [];
+  sec: CSec[]; si = 0; ei = 0; /** 本段第一拍的时刻 */ t0 = 0; /** 本段第一拍的累计拍数 */ pos0 = 0; readonly spb: number; started = false; asked = 0; /** 先放四小节引子再进副歌 */ intro = false; dead = Infinity; pend: { t: number; part: Part } | null = null; ch = new Map<string, Ch>(); nodes: AudioNode[] = [];
   g: GainNode; gate: GainNode; tn: GainNode; dr: GainNode; duck: GainNode; lp: BiquadFilterNode; dirt: GainNode; wv: GainNode; wd: GainNode;
   constructor(readonly tr: Track, readonly key: number, gr: Graph) {
-    this.sec = compile(tr, key); this.spb = 60 / tr.bpm; const c = gr.ctx, G = () => { const n = c.createGain(); this.nodes.push(n); return n; }, trim = Math.pow(10, ((tr.g ?? 0) + (TRIM[tr.id] ?? 0)) / 20);
+    this.sec = compile(tr, key); this.spb = 60 / tr.bpm; const c = gr.ctx, G = () => { const n = c.createGain(); this.nodes.push(n); return n; }, trim = Math.pow(10, ((tr.g ?? 0) + (TRIM[tr.id] ?? 0) + BASE) / 20);
     this.g = G(); this.gate = G(); this.tn = G(); this.dr = G(); this.duck = G(); this.dirt = G(); this.wv = G(); this.wd = G(); this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = 0.8; this.lp.frequency.value = 18000; const sh = c.createWaveShaper(), post = G(); this.nodes.push(this.lp, sh); this.dirt.gain.value = 0; post.gain.value = 0.35;
     if (!CURVE) { CURVE = new Float32Array(1025); for (let i = 0; i < 1025; i++) CURVE[i] = Math.tanh((i / 512 - 1) * 5); } sh.curve = CURVE as Float32Array<ArrayBuffer>;
     this.tn.connect(this.duck); this.duck.connect(this.lp); this.lp.connect(this.gate); this.lp.connect(this.dirt); this.dirt.connect(sh); sh.connect(post); post.connect(this.gate); this.dr.connect(this.gate); this.gate.connect(this.g); this.g.gain.value = 0; this.wv.gain.value = 0; this.wd.gain.value = 0; this.g.connect(gr.bus.music.in); this.wv.connect(gr.bus.music.wet); this.wd.connect(gr.bus.music.dl);
@@ -72,7 +78,7 @@ export class Music {
   cur: Deck | null = null; old: Deck[] = []; key: Key; region: RegionId; scene: MusicScene = 'silence'; mood: FightMood = { ...CALM }; speed = 0; night = 0; casting = false; private place = new Map<string, number>(); private fadeIn = 1; private ult = 0; /** 磁带停转后到这一刻才放开滤波 */ private thaw = 0; private T = 0.5; private Tat = 0; private rt = new Float64Array(RING); private rv = new Float32Array(RING); private rd = new Float32Array(RING); private rb = new Uint8Array(RING); private ri = 0; private bnd: [number, number, number, number] = [0, 0, 0, 0]; /** 供离线检查：排过的音 */ log: MEv[] | null = null;
   constructor(private gr: Graph, r: RegionDef) { this.key = keyOf(r.mode); this.region = r.id; }
   get fighting() { return isFight(this.scene); }
-  private x(part: Part): Ctx { return { part, cast: this.casting, speed: this.speed, night: this.night, big: this.scene === 'big', full: !!this.cur?.tr.full }; }
+  private x(part: Part): Ctx { return { part, cast: this.casting, speed: this.speed, night: this.night, big: this.scene === 'big' || this.scene === 'atlas' || this.scene === 'crescendo', full: !!this.cur?.tr.full || (part === 'v' && this.fighting) }; }
   setRegion(r: RegionDef) { if (this.region === r.id) return; this.key = keyOf(r.mode); this.region = r.id; if (this.scene !== 'silence') { const s = this.scene; this.scene = 'silence'; this.play(s, 3); } }
   /** 场面想要哪一段 */
   private want(d = this.cur): Part { if (!d) return 'v'; const p: Part = !this.fighting ? 'v' : this.mood.broken || this.ult > this.gr.now ? 'd' : 'c'; return d.has(p) ? p : p === 'd' && d.has('c') ? 'c' : d.has('v') ? 'v' : 'c'; }
@@ -82,7 +88,7 @@ export class Music {
     if (d && n && d.tr === n.t) { if (was !== s) { this.goTo(this.want(), this.fighting && !isFight(was)); this.apply(0.25); } return; }
     if (d) { if (!n || !d.started) this.retire(d, fade); this.old.push(d); this.cur = null; if (d.started) this.place.set(d.tr.id, (d.si + 1) % d.sec.length); }
     if (!n) return; this.gr.bank.want([...needs(n.t), ...FX_SET], true); const e = new Deck(n.t, n.key, this.gr); e.asked = this.gr.now; this.cur = e; this.fadeIn = fade;
-    const p = this.want(e), i = this.place.get(n.t.id) ?? -1; e.si = i >= 0 && e.sec[i]?.part === p ? i : e.first(p); this.apply(0.01);
+    const p = this.want(e), i = this.place.get(n.t.id) ?? -1; e.si = i >= 0 && e.sec[i]?.part === p ? i : e.first(p); if (p === 'c' && INTRO.includes(s) && e.has('v')) { e.si = e.first('v'); e.intro = true; } this.apply(0.01);
   }
   private retire(d: Deck, fade: number, t = this.gr.now) { if (d.dead < Infinity) return; if (!d.started) { d.dead = t; return; } d.fade(0, fade, t); d.dead = t + fade * 1.8; }
   /** 在小节线上换段。fill 为进段前的填充 */
@@ -101,9 +107,9 @@ export class Music {
   tension(T: number) { const now = this.gr.now; if (Math.abs(T - this.T) < 0.03 || now - this.Tat < 0.05) return; this.T = T; this.Tat = now; this.filter(0.12); }
   private filter(tc: number) {
     const d = this.cur; if (!d || this.gr.now < this.thaw) return; const T = this.T, f = this.fighting && !d.tr.full, ss = (a: number, b: number) => { const x = Math.max(0, Math.min(1, (T - a) / (b - a))); return x * x * (3 - 2 * x); };
-    const hz = f ? 650 * Math.pow(2, 4.8 * ss(0.02, 0.42)) : this.casting ? 620 : 18000 * Math.pow(2, -0.7 * this.night); this.gr.ramp(d.lp.frequency, Math.min(18000, hz), tc); this.gr.ramp(d.dirt.gain, f ? 0.85 * ss(0.78, 1.08) : 0, tc);
+    const hz = f ? 650 * Math.pow(2, 4.8 * ss(0.02, 0.42)) : this.casting ? 950 : 18000 * Math.pow(2, -0.7 * this.night); this.gr.ramp(d.lp.frequency, Math.min(18000, hz), tc); this.gr.ramp(d.dirt.gain, f ? 0.85 * ss(0.78, 1.08) : 0, tc);
   }
-  apply(tc = 0.3, at = this.gr.now) { const d = this.cur; if (!d) return; const x = this.x(d.pend?.part ?? d.part); for (const c of d.ch.values()) { const v = layerLevel(c.def.l, this.mood, x); if (Math.abs(v - c.lv) < 0.01) continue; c.lv = v; c.in.gain.setTargetAtTime(v * Math.pow(10, c.def.g / 20) * d.trim, at, tc); } this.filter(Math.max(0.05, tc)); }
+  apply(tc = 0.3, at = this.gr.now) { const d = this.cur; if (!d) return; const x = this.x(d.pend?.part ?? d.part); for (const c of d.ch.values()) { const v = layerLevel(c.def.l, this.mood, x) * (x.part === 'v' && !x.full ? VERSE : 1); if (Math.abs(v - c.lv) < 0.01) continue; c.lv = v; c.in.gain.setTargetAtTime(v * Math.pow(10, c.def.g / 20) * d.trim, at, tc); } this.filter(Math.max(0.05, tc)); }
   /** 下一条 n 拍线 */
   private line(n: number) { const d = this.cur!; return d.t0 + Math.ceil((this.gr.now + 0.37 - d.t0) / d.spb / (n * METER)) * n * METER * d.spb; }
   /** 下一个网格时刻。div 为每拍几格；离得超过 max 秒则返回现在 */
@@ -123,11 +129,11 @@ export class Music {
     const d = this.cur, now = this.gr.now; if (!d?.started || !d.has('d')) return now; const t = d.t0 + Math.ceil((now + 0.45 * d.spb + 0.05 - d.t0) / d.spb) * d.spb; if (bars) this.ult = t + bars * METER * d.spb;
     if (d.part === 'd' && !d.pend) return now; this.cutFrom(d, now); this.restart(d, t, 'd'); this.apply(0.01); const g = d.wv.gain; g.setTargetAtTime(1, t, 0.02);
     const L = Math.min(1.5, t - now); this.hit('revc', now, 0.75, { off: 1.6 - L, pr: 8 }); const k = this.gr.bank.note('b808', 40); if (k) { const v = this.gr.start(k.b, { t: now, v: 0.8, rate: k.rate * 1.5, to: d.dr, tag: 'fill', pr: 8 }); v?.src.playbackRate.setTargetAtTime(k.rate * 0.55, now + 0.05, L * 0.6); if (v) this.gr.kill(v, t, 0.02); }
-    this.hit('crash', t, 0.75, { pr: 8 }); this.hit('imp', t, 0.7, { pr: 8 }); return t;
+    this.hit('crash', t, 0.6, { pr: 8 }); this.hit('imp', t, 0.5, { pr: 8 }); return t;
   }
   /** 起鱼：一切停下，落在主和弦上，两小节后主歌才轻轻回来 */
   resolve(big = false): number {
-    const d = this.cur, now = this.gr.now; if (!d?.started) return now; const t = this.grid(1, d.spb); this.cutFrom(d, t, 0.03); this.restart(d, t + 8 * d.spb, 'v'); this.mood = { ...CALM }; this.ult = 0; d.pos0 += 8; const home = homeChord(d.tr.scale), D = Math.min(4.2, 6.5 * d.spb), ids = [...new Set(Object.values(d.tr.ch).filter((c) => c.i && (c.l === 'chd' || c.l === 'pad' || c.l === 'top')).map((c) => c.i!))].slice(0, 3);
+    const d = this.cur, now = this.gr.now; if (!d?.started) return now; const t = this.grid(1, d.spb); this.cutFrom(d, t, 0.03); this.restart(d, t + 8 * d.spb, 'v'); this.mood = { ...CALM }; this.ult = 0; const home = homeChord(d.tr.scale), D = Math.min(4.2, 6.5 * d.spb), ids = [...new Set(Object.values(d.tr.ch).filter((c) => c.i && (c.l === 'chd' || c.l === 'pad' || c.l === 'top')).map((c) => c.i!))].slice(0, 3);
     ids.forEach((id, k) => { [0, 1, 2, 4].forEach((n, j) => { const m = d.key + 12 + home.t[n]! + (k === 2 ? 12 : 0) - (n === 2 ? 12 : 0); playNote(this.gr, id as InstId, m, { t: t + j * 0.018, d: D, v: (big ? 0.26 : 0.2) * (k ? 0.7 : 1), to: d.dr, wet: 0.35, rel: 1.4, tag: 'music', pr: 5 }); }); });
     const b = Object.values(d.tr.ch).find((c) => c.l === 'bass' && c.i); if (b?.i) playNote(this.gr, b.i, d.key - (d.key > 52 ? 24 : 12), { t, d: D * 0.8, v: 0.42, to: d.dr, rel: 0.8, tag: 'music', pr: 5 });
     this.hit('crash', t, big ? 0.6 : 0.4); this.hit(d.tr.ch.kick?.s ?? 'kHouse', t, 0.6); if (big) this.hit('imp', t, 0.55); this.mark(t, 0, 1, 0); this.mark(t, 2, 1, 0); this.mark(t, 3, 1, D * 0.6); return t;
@@ -154,7 +160,7 @@ export class Music {
     const d = this.cur; if (!d) return;
     if (!d.started) { // 旧歌一直唱到新歌备齐，再在它的小节线上接过去
       if (!this.gr.bank.has(needs(d.tr)) && now - d.asked < 8) return; const o = this.old.find((x) => x.started && x.dead === Infinity); let t = now + 0.08; if (o) { t = o.t0 + Math.ceil((now + 0.12 - o.t0) / o.spb / METER) * METER * o.spb; for (const x of this.old) this.retire(x, Math.min(1.2, this.fadeIn), t); }
-      d.started = true; d.t0 = t; d.fade(1, Math.min(this.fadeIn, o ? 0.3 : 9), Math.max(now, t - 0.02)); this.gr.echo(d.spb * 0.75); if (o && this.fighting) this.hit('crash', t, 0.5);
+      d.started = true; d.t0 = t; d.fade(1, Math.min(this.fadeIn, o ? 0.3 : 9), Math.max(now, t - 0.02)); this.gr.echo(d.spb * 0.75); if (o && this.fighting) this.hit('crash', t, 0.5); if (d.intro) { d.intro = false; const at = t + 4 * METER * d.spb; d.pend = { t: at, part: 'c' }; }
     }
     if (this.thaw && now > this.thaw) { this.thaw = 0; this.filter(0.5); }
     if (this.ult && now > this.ult) { this.ult = 0; this.goTo(this.want()); } this.run(d, until);

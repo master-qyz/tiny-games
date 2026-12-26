@@ -15,9 +15,9 @@ export function boss(b: Boss): Track {
     id: b.id, name: b.name, bpm: b.bpm, scale: b.scale, key: b.key, sc: b.sc ?? 0.5, swing: b.swing, g: b.g,
     ch: { pad: { i: 'pad', g: -15, l: 'pad', w: 0.3, ...o.pad }, low: { i: b.low, g: -8, l: 'bass', poly: 1, ...o.low }, chd: { i: b.chd, g: -13, l: 'chd', w: 0.22, ...o.chd }, arp: { i: 'plk', g: -14, l: 'arp', w: 0.2, d: 0.3, pan: 0.3 }, lead: { i: b.lead, g: -8, l: 'mel', w: 0.22, d: 0.18, ...o.lead }, orn: { i: b.orn, g: -11, l: 'hi', w: 0.3, d: 0.2, pan: -0.25, ...o.orn }, top: { i: tp, g: -13, l: 'top', w: 0.35, ...o.top }, ...b.kit },
     form: [
-      { part: 'v', n: 8, ch: b.vch ?? b.ch[0], p: { pad: '%4 53-75 1359', low: ':28 a---------------', kick: '#X...............', hat: E8, lead: b.v ?? b.theme } },
+      { part: 'v', n: 8, ch: b.vch ?? (b.v ? b.ch[0] : b.ch[1]), p: { pad: '%4 53-75 1359', low: ':28 a---------------', kick: '#X...............', hat: E8, lead: b.v ?? b.theme } },
       { part: 'c', n: 8, ch: b.ch[0], p: { ...body, lead: b.riff, orn: b.cnt, top: '%4 58-80 1359' } },
-      { part: 'c', n: 8, ch: b.ch[1], p: { ...body, lead: b.theme, orn: b.cnt, top: b.theme } },
+      { part: 'c', n: 8, ch: b.ch[1], p: { ...body, lead: b.theme, orn: ':64 ....c-..e-..d-..', top: b.theme } },
       { part: 'd', n: 8, ch: b.ch[0], p: { ...body, cr: crashAt(4), kick: kd[0], snr: kd[1], hat: kd[2], low: b.bassD ?? b.bass, lead: b.riff, orn: b.riff, top: '%4 58-80 1359' } },
     ],
   };

@@ -37,7 +37,8 @@ export interface Mono {
   kind: MonoKind; x: number; z: number; /** 底、顶 */ y0: number; y1: number; r: number; seed: number;
   /** 椭圆比（x/z）、朝向 */ ax?: number; rot?: number; /** 顶部水平偏移 */ lean?: [number, number];
   /** 方正度 0 圆 1 方 */ sq?: number; /** tower：顶部圆润程度；blade：倾角；sky：缘高 */ a?: number; /** 细节倍率 */ res?: number;
-  /** tower 的剪影：直柱、蘑菇、叠歪的松饼、阶梯山 */ form?: 'pillar' | 'mush' | 'cake' | 'butte';
+  /** tower 的剪影：直柱、蘑菇、叠歪的松饼、阶梯山、斜顶巨崖 */ form?: 'pillar' | 'mush' | 'cake' | 'butte' | 'cliff';
+  /** 覆盖岩性（见 CLS），冰拱用 1 */ cls?: number;
   /** 顶面平整处 [x, z, 半径, 高]；sky 的渡口台地另记在 pad */ flat?: [number, number, number, number]; pad?: [number, number, number, number];
 }
 export interface MonoMesh {
@@ -100,3 +101,5 @@ export const BEDS: Bed[] = [], BED_AT = new Uint8Array(BED_N);
 export const BED_IX = (y: number): number => BED_AT[clamp(Math.floor((y - BED_Y0) / BED_DY), 0, BED_N - 1)]!, bedAt = (y: number): Bed => BEDS[BED_IX(y)]!;
 /** 岩层在竖直方向的进出，约 -1..1：硬层鼓成圆唇，软层往里缩 */
 export function ledge(y: number): number { const b = bedAt(y), f = clamp((y - b.y) / b.t), q = 2 * f - 1; return b.h > 0.5 ? (0.35 + 0.65 * (1 - q * q * q * q)) * b.h : -(0.75 - 0.5 * b.h) * (1 - 0.35 * q * q); }
+/** 风暴岬的岩层倾角（每米水平位移下降多少），着色那边的层理倾斜取同一个数 */
+export const DIP: readonly [number, number] = [0.24, 0.13];

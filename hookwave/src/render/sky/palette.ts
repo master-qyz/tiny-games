@@ -9,8 +9,8 @@ export interface Knots { z: V3; m: V3; h: V3; b: V3 }
 export interface RegionTone { /** 白昼、黄昏、清晨 */ day: Knots; gold: Knots; dawn: Knots; /** 夜里的底光（天顶、天边），加在月光散射之上：城市光穹、熔岩映红、星光 */ nz: V3; nh: V3 }
 /** 各海正午的太阳高度（度，ART §3）。世界模拟按纬度给的正午更高，这里等比压低：低日角的长影与斜光是那几片海的脸 */
 export const NOON: Partial<Record<RegionId, number>> = { sunny: 62, stacks: 38, ember: 24, rustwater: 14, voltage: 44, aurora: 18 };
-/** 结点所在的仰角正弦：中天 10°，天顶自 46° 起。常用机位只看得到 35° 以下，结点放高了画面里永远只有天边那几种淡色 */
-export const KM = 0.174, KZ = 0.72;
+/** 结点所在的仰角正弦：中天 7°，天顶自 42° 起。常用机位只看得到 35° 以下，结点放高了画面里永远只有天边那几种淡色 */
+export const KM = 0.122, KZ = 0.67;
 export const knots = (): Knots => ({ z: [1, 1, 1], m: [1, 1, 1], h: [1, 1, 1], b: [1, 1, 1] });
 const KEYS = ['z', 'm', 'h', 'b'] as const;
 export const mixKnots = (o: Knots, a: Knots, b: Knots, k: number): Knots => { for (const q of KEYS) for (let i = 0; i < 3; i++) o[q][i] = lerp(a[q][i]!, b[q][i]!, k); return o; };

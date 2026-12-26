@@ -44,7 +44,7 @@ export function starGeometry() {
 /** 星点。顶点里查一次云的透射率，被云遮住的星不上屏 */
 export function starMaterial(shared: Record<string, { value: unknown }>) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...shared, uTime: U.uTime, uRes: U.uRes, uFogDen: U.uFogDen, uFogHeight: U.uFogHeight }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { ...shared, uTime: U.uTime, uRes: U.uRes, uFogDen: U.uFogDen, uFogHeight: U.uFogHeight }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, // 场景缓冲的 alpha 是反应遮罩，星点不许碰
     vertexShader: /* glsl */ `attribute vec3 aDir; attribute vec4 aCol; varying vec2 vP; varying vec3 vC; uniform mat3 uStarRot; uniform float uTime, uStars, uFogDen, uFogHeight, uPano; uniform vec2 uRes; uniform vec4 uMoon;
     ${GLSL_PANO} ${GLSL_CLOUDMAP}
     void main(){ vec3 d = uStarRot * aDir; vP = position.xy; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vC = vec3(0.0); if (d.y < 0.0 || uStars <= 0.0) return;

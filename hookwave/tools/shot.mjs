@@ -3,7 +3,7 @@
 // 多组：node tools/shot.mjs "a.html" 1.png :: "b.html" 2.png --w=800     （共用一个浏览器，更快）
 // 软件渲染很慢，全机用文件锁限制同时最多 2 个截图进程；请用小尺寸、少量帧，不要并行开很多。
 import { createRequire } from 'node:module';
-import { existsSync, mkdirSync, openSync, closeSync, unlinkSync, statSync, writeSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, closeSync, unlinkSync, statSync, writeSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -12,10 +12,13 @@ const LOCKS = 2, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 export async function lock() {
   const dir = resolve(ROOT, 'node_modules/.shotlock'); mkdirSync(dir, { recursive: true });
+  // 先来先得：各自放一张带时间的号牌，只有排在最前面的几位才去抢空位，免得有人一直抢不到
+  const me = `t${String(Date.now()).padStart(15, '0')}-${process.pid}`, my = resolve(dir, me), drop = () => { try { unlinkSync(my); } catch {} }; writeFileSync(my, ''); process.on('exit', drop); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { drop(); process.exit(1); });
   for (;;) {
-    for (let i = 0; i < LOCKS; i++) {
+    const line = readdirSync(dir).filter((f) => /^t\d+-\d+$/.test(f)).sort().filter((f) => { if (alive(Number(f.split('-')[1]))) return true; try { unlinkSync(resolve(dir, f)); } catch {} return false; });
+    if (line.indexOf(me) < LOCKS) for (let i = 0; i < LOCKS; i++) {
       const f = resolve(dir, `slot${i}`);
-      try { const h = openSync(f, 'wx'); writeSync(h, String(process.pid)); closeSync(h); const un = () => { try { unlinkSync(f); } catch {} }; process.on('exit', un); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { un(); process.exit(1); }); return un; }
+      try { const h = openSync(f, 'wx'); writeSync(h, String(process.pid)); closeSync(h); drop(); const un = () => { try { unlinkSync(f); } catch {} }; process.on('exit', un); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { un(); process.exit(1); }); return un; }
       catch { try { const pid = Number(readFileSync(f, 'utf8')); if ((pid && !alive(pid)) || Date.now() - statSync(f).mtimeMs > 15 * 60e3) unlinkSync(f); } catch {} }
     }
     await sleep(400);
@@ -54,6 +57,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (!g) g = await launch({ url: pos[i], w: +(opt.w ?? 960), h: +(opt.h ?? 540), dpr: +(opt.dpr ?? 1), mobile: opt.mobile ?? null, wait: +(opt.wait ?? 120000) }); else await g.open(pos[i]);
     const ms = await g.page.evaluate(([n, dt]) => { const a = performance.now(); globalThis.__frames?.(n, dt); return performance.now() - a; }, [+(opt.frames ?? 16), +(opt.dt ?? 0.033)]);
     const st = await g.page.evaluate(() => globalThis.__stats?.()); if (st) { console.log(`绘制 ${st.calls} 三角 ${(st.tris / 1e4).toFixed(1)}万 程序 ${st.programs} 纹理 ${st.textures}`); if (opt.max) { const [a, b] = opt.max.split(',').map(Number); if (st.calls > a || st.tris > b * 1e4) { console.log('!! 超出预算'); bad = true; } } }
+    const cards = await g.page.evaluate(() => globalThis.__cards?.()); if (cards) console.log(cards);
     if (opt.eval) console.log('eval:', JSON.stringify(await g.page.evaluate(opt.eval)));
     console.log(await g.shot(pos[i + 1]), `${(ms / +(opt.frames ?? 16)).toFixed(0)}ms/帧`);
     for (const e of g.errors.splice(0)) { console.log('!!', e); bad = true; }

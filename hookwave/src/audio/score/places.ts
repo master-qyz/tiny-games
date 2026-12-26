@@ -8,19 +8,19 @@ const tBase = { pad: '%4 57-76 3579', bass: ':38 a-a-a-a-a-a-a-f-', kick: FOUR, 
 export const TITLE: Track = { id: 'title', name: 'Hookwave', bpm: 112, scale: 'major', key: 50, sc: 0.55, full: true,
   ch: { pad: PAD(-13), bass: { i: 'sbas', g: -9, l: 'bass', lp: 2200, len: 0.8 }, plk: { i: 'plk', g: -13, l: 'arp', w: 0.22, d: 0.3, pan: 0.3 }, mel: { i: 'vox', g: -7, l: 'mel', w: 0.3, d: 0.25 }, ld: { i: 'saw', g: -9, l: 'mel', oct: 1, w: 0.3, d: 0.22 }, mar: { i: 'mar', g: -8, l: 'mel', w: 0.25, d: 0.25 }, saw: { i: 'saw', g: -14, l: 'chd', w: 0.2, rel: 0.06 }, choir: { i: 'choir', g: -14, l: 'top', w: 0.4 }, ...kit('kHouse', 'clap', { s: -9 }) },
   form: [
-    { part: 'v', n: 8, ch: '1|6|4|5|1|6|4 5|1', p: { pad: '%4 57-76 3579', plk: ':62 a.c.f.c.g.c.f.c.', mar: tA } },
-    { part: 'v', n: 8, ch: '1|6|4|5|1|6|4 5|1', p: { ...tBase, mel: tA, mar: '..5-..5-........|................|........3-5-6-5-|................' } },
+    { part: 'v', n: 8, ch: '1|6|4|5|1|6|4 5s|1', p: { pad: '%4 57-76 3579', plk: ':62 a.c.f.c.g.c.f.c.', mar: tA } },
+    { part: 'v', n: 8, ch: '1|6|4|5|1|6|4 5s|1', p: { ...tBase, mel: tA, mar: '..5-..5-........|................|........3-5-6-5-|................' } },
     { part: 'v', n: 8, ch: '4|5|6|3|4|5|1|1', p: { ...tBase, mel: "6---4-6---1'-6---|5---2-5-------..|3---5-6---1'-6---|5---3-5-------..|6---4-6---1'-6---|7---5-7---2'-7---|1'-----------....|................", mar: '..6-..4-..6-..4-|..5-..2-..5-..7-|..6-..3-..6-..1-|..5-..3-..5-..7-', shk: S16 } },
-    { part: 'v', n: 8, ch: '4|1|5|6|4|1|5|1', p: { ...tBase, bass: ':38 a--a--a-a--a--f-', ld: tW, mel: '................', saw: '=4 60-79 1359 X--X--X-..X-X-X-', shk: S16, oh: OFF, choir: '%4 60-79 1359' } },
-    { part: 'v', n: 8, ch: '4|1|5|6|4|1|5|1', p: { ...tBase, bass: ':38 a--a--a-a--a--f-', ld: tW, mel: tA, saw: '=4 60-79 1359 X--X--X-..X-X-X-', shk: S16, oh: OFF, ride: E8, choir: '%4 60-79 1359' } },
+    { part: 'v', n: 8, ch: '4|1|5s|6|4|1|5s|1', p: { ...tBase, bass: ':38 a--a--a-a--a--f-', ld: tW, mel: '................', saw: '=4 60-79 1359 X--X--X-..X-X-X-', shk: S16, oh: OFF, choir: '%4 60-79 1359' } },
+    { part: 'v', n: 8, ch: '4|1|5s|6|4|1|5s|1', p: { ...tBase, bass: ':38 a--a--a-a--a--f-', ld: tW, mel: tA, saw: '=4 60-79 1359 X--X--X-..X-X-X-', shk: S16, oh: OFF, ride: E8, choir: '%4 60-79 1359' } },
   ] };
 /** 家：心跳当底鼓，电钢琴、吉他，有人在厨房里吹口哨 */
 const hP = { ep: '=4 57-76 3579 x-----..x---....', bass: ':38 a-----c-..a-....', kick: HB, snr: '#....o.......o...', hat: '#..x...x...x...x.', gtr: ':62 a..c..f...d.c...' };
 export const HOME: Track = { id: 'home', name: 'Backbeat', bpm: 88, scale: 'major', key: 50, swing: 0.2, sc: 0.25, full: true, g: 1,
   ch: { ep: { i: 'ep', g: -6, l: 'pad', w: 0.2, lp: 4200 }, bass: { i: 'ebas', g: -6, l: 'bass' }, gtr: { i: 'gtr', g: -10, l: 'arp', w: 0.25, pan: 0.35 }, whs: { i: 'whis', g: -10, l: 'mel', w: 0.3, d: 0.18, oct: 1 }, voh: { i: 'voh', g: -11, l: 'hi', w: 0.35, d: 0.2 }, mar: { i: 'mar', g: -10, l: 'mel', w: 0.25, d: 0.15, oct: 0 }, ...kit('kLofi', 'snap', { hat: 'shk', h: -8, s: -11 }) },
   form: [
-    { part: 'v', n: 8, ch: '1|6|4|5|1|6|4 5|1', p: { ...hP, whs: SONG_A } }, { part: 'v', n: 8, ch: '4|1|2|3|4|1|2 5|1', p: { ...hP, mar: SONG_B, voh: '................' } },
-    { part: 'v', n: 8, ch: '1|6|4|5|1|6|4 5|1', p: { ...hP, whs: SONG_A, voh: '3---------------|1---------------|4---------------|2---------------', shk: S16 } }, { part: 'v', n: 8, ch: '4|4m|1|6|2|5|1|1', p: { ...hP, mar: "4---6---1'-------|4---b6---1'-------|5---3---1-------|3---1---6,-------|4---2---4---6---|5---4---2-------|1-----------....|................" } },
+    { part: 'v', n: 8, ch: '1|6|4|5|1|6|4 5s|1', p: { ...hP, whs: SONG_A } }, { part: 'v', n: 8, ch: '4|1|2|3|4|1|2 5|1', p: { ...hP, mar: SONG_B, voh: '................' } },
+    { part: 'v', n: 8, ch: '1|6|4|5|1|6|4 5s|1', p: { ...hP, whs: SONG_A, voh: '3---------------|1---------------|4---------------|2---------------', shk: S16 } }, { part: 'v', n: 8, ch: '4|4m|1|6|2|5|1|1', p: { ...hP, mar: "4---6---1'-------|4---b6---1'-------|5---3---1-------|3---1---6,-------|4---2---4---6---|5---4---2-------|1-----------....|................" } },
   ] };
 /** 港口：闷音吉他、走动的低音、拍手。逛街要有脚步 */
 const hbP = { ep: '=4 57-77 3579 ..x-..x---x-..x-', bass: ':33 a..a.ac.f..d.c.b', kick: FOUR, snr: BACK, hat: S16, mgt: ':62 a.ce.c.da.ce.cd.', shk: S16, prc: '#..x..x.x..x..xx.' };
@@ -57,7 +57,7 @@ const eP = { pad: '%4 57-76 3579', pno: '=4 57-79 1359 x---x---x---x---', bass: 
 export const ENDING: Track = { id: 'ending', name: "Lemonade's Still Cold", bpm: 96, scale: 'major', key: 50, sc: 0.35, full: true, g: 1,
   ch: { pad: PAD(-12, { w: 0.4 }), pno: { i: 'pno', g: -10, l: 'chd', w: 0.3 }, bass: { i: 'pbas', g: -7, l: 'bass' }, whs: { i: 'whis', g: -9, l: 'mel', w: 0.4, d: 0.2, oct: 1 }, vox: { i: 'vox', g: -7, l: 'mel', w: 0.35, d: 0.25 }, ld: { i: 'saw', g: -12, l: 'top', oct: 1, w: 0.35, d: 0.2 }, gtr: { i: 'gtr', g: -10, l: 'arp', w: 0.25, pan: 0.35 }, choir: { i: 'choir', g: -11, l: 'top', w: 0.45 }, ...kit('kHouse', 'clap', { s: -10 }) },
   form: [
-    { part: 'v', n: 8, ch: '1|6|4|5|1|6|4 5|1', p: { pad: eP.pad, pno: '=4 57-79 1359 x-------........', whs: SONG_A } }, { part: 'v', n: 8, ch: '4|1|2|3|4|1|2 5|1', p: { ...eP, whs: SONG_B, gtr: ':62 a.c.f.c.g.c.f.c.', kick: HB } },
-    { part: 'v', n: 8, ch: '1|6|4|5|1|6|4 5|1', p: { ...eP, vox: SONG_A, gtr: ':62 a.c.f.c.g.c.f.c.', kick: FOUR, snr: BACK, hat: OFF, cr: C8 } }, { part: 'v', n: 8, ch: '4|1|5|6|4|1|5|1', p: { ...eP, bass: ':38 a--a--a-a---c-f-', vox: SONG_B, whs: '................', gtr: ':62 a.c.f.c.g.c.f.c.', kick: FOUR, snr: BACK, hat: E8, shk: S16, choir: '%4 60-79 1359', cr: C8 } },
-    { part: 'v', n: 8, ch: '1|3|6|5|1|4|6 5|1', p: { ...eP, bass: ':38 a--a--a-a---c-f-', vox: SONG_A, ld: WAKE, whs: '................', gtr: ':62 a.c.f.c.g.c.f.c.', kick: FOUR, snr: BACK, hat: S16, shk: S16, oh: OFF, choir: '%4 60-79 1359', cr: C8 } }, { part: 'v', n: 8, ch: '1|6|4|5|1|6|4 5|1', p: { pad: eP.pad, whs: SONG_A, gtr: ':62 a...c...f...c...' } },
+    { part: 'v', n: 8, ch: '1|6|4|5|1|6|4 5s|1', p: { pad: eP.pad, pno: '=4 57-79 1359 x-------........', whs: SONG_A } }, { part: 'v', n: 8, ch: '4|1|2|3|4|1|2 5|1', p: { ...eP, whs: SONG_B, gtr: ':62 a.c.f.c.g.c.f.c.', kick: HB } },
+    { part: 'v', n: 8, ch: '1|6|4|5|1|6|4 5s|1', p: { ...eP, vox: SONG_A, gtr: ':62 a.c.f.c.g.c.f.c.', kick: FOUR, snr: BACK, hat: OFF, cr: C8 } }, { part: 'v', n: 8, ch: '4|1|5|6|4|1|5|1', p: { ...eP, bass: ':38 a--a--a-a---c-f-', vox: SONG_B, whs: '................', gtr: ':62 a.c.f.c.g.c.f.c.', kick: FOUR, snr: BACK, hat: E8, shk: S16, choir: '%4 60-79 1359', cr: C8 } },
+    { part: 'v', n: 8, ch: '1|1/3|6|5|1|4|6 5s|1', p: { ...eP, bass: ':38 a--a--a-a---c-f-', vox: SONG_A, ld: WAKE, whs: '................', gtr: ':62 a.c.f.c.g.c.f.c.', kick: FOUR, snr: BACK, hat: S16, shk: S16, oh: OFF, choir: '%4 60-79 1359', cr: C8 } }, { part: 'v', n: 8, ch: '1|6|4|5|1|6|4 5s|1', p: { pad: eP.pad, whs: SONG_A, gtr: ':62 a...c...f...c...' } },
   ] };

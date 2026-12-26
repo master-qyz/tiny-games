@@ -4,6 +4,7 @@
 //        kit（部件展示，page=buttons|lists|numbers|forms|strings|type，见 ui.kit.ts）panel（示范面板，size=full|free|wide|side|small tabs=n）
 //        dialog 的 line=pick|off|you|narr|air|enc（奇遇卡，case=n）adv=1 自动翻句；mute=1 没有音乐
 // 叠加   cap=字幕文字  teach=手法  say=天物台词（仅 fight）
+// grow=1 所有字加长 45%（查溢出，配 --eval="__check()"）
 // 通用   touch lefty font scale calm shapes slow hints  bg=sea|bright|dark|storm|white|图片路径  t=预先推进的秒数
 // fight  state=bite|nibble|take|broken|landing|baiting|full  zone=  hp=  end=landed|snapped|…
 import type { AudioApi } from '../src/audio/api';
@@ -17,6 +18,7 @@ import { fishSvg } from '../src/ui/portrait-fish';
 import { faceSvg } from '../src/ui/portrait';
 import { ICON_IDS, icon } from '../src/ui/icons';
 import { KIT, beat } from './ui.kit';
+import { DEMOS } from '../src/ui/unlock-demo';
 import { h, svg } from '../src/ui/dom';
 import { fontsReady } from '../src/ui/theme';
 import { NPCS } from '../src/data/npcs';
@@ -85,7 +87,7 @@ const views: Record<string, () => void> = {
     (W[q('line')] ?? (() => void ui.dialog(lines)))(); },
   banner() { step = () => paint(T, null); const k = q('kind', 'region'), B: Record<string, [string, string]> = { region: [REGIONS[region].name, REGIONS[region].sub], giant: ['Mossback', 'Carries an island. Would like it back in one piece.'], lord: ['Gulliver', 'Swallows boats'], chapter: ['The Island That Walks', 'Chapter 2'], chain: ['Snack Attack', '3 links, ×2.1'], soul: ['Backbeat', 'Mahi-mahi'] }; ui.banner(...B[k]!, k as never); },
   toast() { step = () => paint(T, null); if (!on('bare')) { ui.mode('sail'); views.sail!(); } ui.progress([{ k: 'coin', v: 1280 }, { k: 'mat', id: 'wood', n: 5 }]); ui.toast('Livewell is full. Head back to port.', 'bad'); ui.toast('New: The Broken String', 'quest'); ui.toast('LEVEL 8', 'gold'); },
-  unlock() { step = () => paint(T, null); ui.mode('sail'); void ui.unlock!({ big: true, tag: 'LEVEL 8', title: q('title', 'Bandmates'), text: 'Fish from your aquarium come along and help. Pick one before you cast.', icon: 'crew' }); },
+  unlock() { step = () => paint(T, null); ui.mode('sail'); void ui.unlock!({ big: true, tag: 'LEVEL 8', title: q('title', 'Bandmates'), text: 'Fish from your aquarium come along and help. Pick one before you cast.', demo: DEMOS[q('demo', 'companion1')] }); },
   loading() { step = () => { paint(T, null); ui.loading!(n('p', 0.6), 'Tuning the sea'); }; },
   catch() { step = () => paint(T, null); const sp = SPECIES_MAP.get(q('sp', 'mahi')) ?? SPECIES.find((s) => s.tier === n('tier', 4))!, len = sp.len[1] * n('len', 0.9), base = { ...fakeState(sp.id).fish.inst, len, mass: sp.k * len ** 3 * 1000, tier: sp.tier, gold: on('gold'), big: on('big') }; void ui.catchCard({ fish: base, quality: 84, events: [{ k: 'dex', sp: sp.id, first: !P.has('known'), rank: 3, ranked: true }, { k: 'record', sp: sp.id, len }, { k: 'xp', v: 420 }, ...(P.has('nosoul') ? [] : [{ k: 'soul' as const, sp: sp.id, rank: 1 as const }])], chain: on('chain') ? [0, 1, 2].map((i) => ({ inst: { ...base, sp: SPECIES[i]!.id }, quality: 60 })) : undefined, chainName: '螳螂捕蝉', actions: on('acts') ? [{ id: 'keep', label: '入塘' }, { id: 'free', label: '放生' }, { id: 'ok', label: '收进鱼舱', main: true }] : undefined }); },
   loss() { step = () => paint(T, null); const f = fakeState(q('sp', 'mahi')).fish.inst; void ui.loss({ outcome: q('end', 'snapped') as Outcome, fish: f, chain: on('chain') ? [{ inst: f, quality: 1 }, { inst: f, quality: 1 }] : [], events: [{ k: 'rival', sp: f.sp }, { k: 'dex', sp: f.sp, first: true, rank: 1, ranked: false }], checkpoint: on('cp') ? { phase: 2, phases: 3 } : undefined }); },
@@ -103,5 +105,7 @@ void fontsReady().then(() => {
   (views[view] ?? views.fight!)(); capt(); if (P.has('teach')) ui.teach({ tech: (q('teach') || 'bow') as never, title: 'Dip', text: 'It jumps: {lean} rod down and let go. {strike} when it lands.', sec: 60 }); const go = (dt: number) => { T += dt; step(dt); ui.tick(dt); }, w = globalThis as unknown as Record<string, unknown>; for (let i = 0, k = Math.round(n('t', 0) * 60); i < k; i++) go(1 / 60); w.__ui = ui; w.__frames = (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) go(dt); };
   // 溢出与过小字号检查：截图时用 --eval="__check()"
   w.__check = () => { const bad: string[] = [], W = innerWidth, H = innerHeight; for (const e of Array.from(ui.root.querySelectorAll<HTMLElement>('*'))) { const r = e.getBoundingClientRect(), s = getComputedStyle(e); if (!r.width || s.visibility === 'hidden' || !e.checkVisibility?.({ checkOpacity: true })) continue; const text = Array.from(e.childNodes).some((x) => x.nodeType === 3 && x.textContent!.trim()), id = `${e.tagName.toLowerCase()}.${String(e.getAttribute('class') ?? '')}「${(e.textContent ?? '').slice(0, 12)}」`; if (text && parseFloat(s.fontSize) < 12.900 && e.tagName !== 'text') bad.push(`字小 ${s.fontSize} ${id}`); if (text && (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > H + 1) && !e.closest('.scroll,.p-body,.h-list,.j-seal')) bad.push(`出界 ${[r.left, r.top, r.right, r.bottom].map(Math.round)} ${id}`); if (e.tagName === 'BUTTON' && (r.width < 43.500 || r.height < 43.500)) bad.push(`钮小 ${Math.round(r.width)}×${Math.round(r.height)} ${id}`); if (text && e.scrollWidth > e.clientWidth + 2 && s.overflow !== 'visible') bad.push(`截断 ${id}`); } return bad.slice(0, 30); };
+  // grow=1：把页面上所有字当场加长 45%，不等词典也能查溢出
+  const done = new WeakSet<Node>(), grow = () => { const W = document.createTreeWalker(ui.root, NodeFilter.SHOW_TEXT); for (let x = W.nextNode(); x; x = W.nextNode()) if (!done.has(x) && x.nodeValue!.length > 1) { x.nodeValue = x.nodeValue!.replace(/\p{L}{3,}/gu, (a) => a + 'Жßñøéж'.slice(0, Math.ceil(a.length * 0.45))); done.add(x); } }; if (on('grow')) { for (const t of [0, 150, 400]) setTimeout(() => { grow(); dispatchEvent(new Event('resize')); }, t); }
   setTimeout(() => { w.__ready = true; }, n('wait', 700)); /* 等进场动画走完再让截图 */ let last = performance.now(); if (!P.has('shot')) { const loop = (ms: number) => { requestAnimationFrame(loop); const dt = Math.min(0.05, (ms - last) / 1000) * n('speed', 1); last = ms; go(dt); }; requestAnimationFrame(loop); }
 });

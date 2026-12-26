@@ -48,10 +48,12 @@ export function cloudMaterial(u: Uni, grid: Uni, tex: THREE.Texture, casc: numbe
         for (int i = 0; i < ${steps}; i++) { float t = t0 + dt * (float(i) + j); vec3 p = vP - V * t; float cut = clamp((sd - dist - t) / dt + 0.5, 0.0, 1.0); if (cut <= 0.0) break; float top = vQ.z + puffH(p.xz, hd, lod) * (1.0 - 0.6 * lane) - lane * 0.8, k = top - p.y + (textureLod(uCloudT, p.xz * 0.071 + uTime * 0.004, lod).a - 0.55) * band * 0.55, a = 1.0 - exp(-clamp(k / band * 2.2 + 0.12, 0.0, 3.0) * dt * cut * 1.15 / band); dep += T * a * max(k, 0.0); w += T * a; T *= 1.0 - a; if (T < 0.02) break; }
         if (sd > dist + t0 + dt * ${steps}.0) T *= 0.0; else T *= exp(-max(0.0, sd - dist) * 0.25);
         dep = w > 0.0 ? dep / w / band : 0.0; float crest = smoothstep(-0.9, 0.9, h0 / band), wrap = clamp(NL * 0.72 + 0.28, 0.0, 1.0), hg = 0.36 / pow(1.36 - 1.2 * c, 1.5);
-        vec3 alb = uScatter / max(uScatter.b, 0.01), sun = uSunCol * 0.318, amb = uSkyAmb;
-        vec3 col = alb * (sun * wrap * mix(0.12, 1.0, sh) * 1.05 * mix(0.55, 1.1, crest) + amb * mix(vec3(0.17, 0.2, 0.36), vec3(0.78), crest * (0.4 + 0.6 * N.y) * mix(0.55, 1.0, sh))); // 谷底偏蓝紫，团顶吃满天光
+        // 三种颜色分工：受光面暖白粉，背光面薰衣草，深谷天蓝；亮度跟着日月走，色相不变，所以什么时辰都是这片海
+        vec3 sun = uSunCol * 0.318, amb = uSkyAmb; float lg = dot(sun, vec3(0.3, 0.5, 0.2)) * 0.42 + dot(amb, vec3(0.3, 0.5, 0.2)) * 0.95, k = clamp(wrap * mix(0.06, 1.0, sh) * mix(0.5, 1.12, crest), 0.0, 1.0);
+        vec3 sn = mix(sun, vec3(dot(sun, vec3(0.3, 0.5, 0.2))), 0.62), lit = vec3(1.0, 0.89, 0.95) * (sn * 1.0 + vec3(dot(amb, vec3(0.3, 0.5, 0.2))) * 0.6), shade = mix(vec3(0.26, 0.36, 0.92), vec3(0.46, 0.37, 0.86), crest) * lg * mix(0.72, 1.1, crest * (0.4 + 0.6 * N.y));
+        vec3 col = mix(shade, lit, k);
         col += uSunCol * hg * 0.16 * exp(-dep * 1.6) * mix(0.35, 1.0, sh) * (0.4 + 0.6 * crest); // 逆光时薄处透亮，勾出银边
-        col += uSunCol * vec3(1.0, 0.72, 0.6) * 0.05 * (1.0 - sh) * crest; col *= 1.0 + 0.12 * lane;
+        col += uSunCol * vec3(1.0, 0.5, 0.62) * 0.05 * (1.0 - sh) * crest; col *= 1.0 + 0.12 * lane;
         if (!gl_FrontFacing) col = mediumCol(-V, max(0.0, -uCam.y) * 0.3) * 0.9;
         gl_FragColor = vec4(atmos(mix(col, scene, T), vP), 1.0); }`,
   });

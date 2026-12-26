@@ -3,21 +3,21 @@ import * as THREE from 'three';
 import { clamp } from '../../core/math';
 import { Rng } from '../../core/rng';
 import type { Engine, FrameInfo } from '../engine';
-import { LAYER, U, setLayer } from '../shared';
+import { GLSL_CRISP, LAYER, U, setLayer } from '../shared';
 
 const MAXV = 6000;
 export function createBolts(e: Engine) {
   const pos = new Float32Array(MAXV * 3), oth = new Float32Array(MAXV * 3), att = new Float32Array(MAXV * 3), idx = new Uint16Array((MAXV / 4) * 6), g = new THREE.BufferGeometry();
   for (let i = 0; i < MAXV / 4; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6);
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aOther', new THREE.BufferAttribute(oth, 3)); g.setAttribute('aW', new THREE.BufferAttribute(att, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.setDrawRange(0, 0);
-  const u = { uRes: U.uRes, uB: { value: 0 }, uGrow: { value: 1 }, uFogDen: U.uFogDen };
+  const u = { uRes: U.uRes, uB: { value: 0 }, uGrow: { value: 1 }, uFogDen: U.uFogDen, uSceneDepth: U.uSceneDepth, uNear: U.uNear, uFar: U.uFar };
   const mat = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     // aW：x 半宽（米，末端取负：那里的走向反了，左右须对调） y 左右 z 沿程进度。屏幕半宽钳到 0.9 像素，按比例降亮
     vertexShader: `attribute vec3 aOther, aW; uniform vec2 uRes; uniform float uGrow, uFogDen; varying vec2 vS; varying float vA;
       void main(){ vec4 a = projectionMatrix * modelViewMatrix * vec4(position, 1.0), b = projectionMatrix * modelViewMatrix * vec4(aOther, 1.0); vec2 d = (b.xy / b.w - a.xy / a.w) * uRes; float l = length(d); d = l > 1e-4 ? d / l : vec2(0.0, 1.0);
         float px = abs(aW.x) * projectionMatrix[1][1] * uRes.y * 0.5 / a.w, w = max(px, 0.9); vS = vec2(aW.y * sign(aW.x), 0.0); vA = min(px / w, 1.0) * step(aW.z, uGrow) * exp(-a.w * uFogDen * 0.45); a.xy += vec2(-d.y, d.x) * aW.y * w * 3.0 * 2.0 / uRes * a.w; gl_Position = a; }`,
-    fragmentShader: `varying vec2 vS; varying float vA; uniform float uB; void main(){ float x = abs(vS.x) * 3.0, c = exp(-x * x * 2.2), h = exp(-x * 1.7) * 0.10; vec3 k = vec3(0.82, 0.92, 1.0) * c * 26.0 + vec3(0.46, 0.26, 1.0) * h * 12.0; gl_FragColor = vec4(k * uB * vA * (1.0 - abs(vS.x)), 1.0); }` });
-  const mesh = setLayer(new THREE.Mesh(g, mat), LAYER.FX); mesh.frustumCulled = false; mesh.visible = false; e.scene.add(mesh);
+    fragmentShader: `${GLSL_CRISP} varying vec2 vS; varying float vA; uniform float uB; void main(){ float x = abs(vS.x) * 3.0, c = exp(-x * x * 2.2), h = exp(-x * 1.7) * 0.10; vec3 k = vec3(0.82, 0.92, 1.0) * c * 26.0 + vec3(0.46, 0.26, 1.0) * h * 12.0; gl_FragColor = vec4(k * uB * vA * (1.0 - abs(vS.x)) * crispVis(gl_FragCoord.z, 6.0), 1.0); }` });
+  const mesh = setLayer(new THREE.Mesh(g, mat), LAYER.CRISP); mesh.frustumCulled = false; mesh.visible = false; e.scene.add(mesh);
   const rng = new Rng(77), at = new THREE.Vector3(0, 0, -900); let n = 0, t = 9, next = 1.5, near = 1, amp = 1, nextS = 0.8, tS = 9, sAmp = 0; const sDir = new THREE.Vector3(0, 0.2, -1);
   const quad = (a: THREE.Vector3, b: THREE.Vector3, w0: number, w1: number, s0: number, s1: number) => {
     if (n + 4 > MAXV) return; const q = [[a, b, w0, 1, s0], [a, b, w0, -1, s0], [b, a, -w1, -1, s1], [b, a, -w1, 1, s1]] as const;

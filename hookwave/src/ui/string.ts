@@ -14,7 +14,8 @@ type Bands = readonly [number, number, number, number];
 const TAU = Math.PI * 2, NS = 'http://www.w3.org/2000/svg', clamp = (x: number, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 /** 平滑过的四频段：起得快、落得慢，直接用原值弦会发抖 */
 const E: [number, number, number, number] = [0.2, 0.14, 0.1, 0.16];
-const awake = new Set<LiveString>(), all = new Set<LiveString>();
+/** 按钮、行每次重画都会造新的弦，所以全体只留弱引用，元素没了就跟着回收 */
+const awake = new Set<LiveString>(), all = new Set<WeakRef<LiveString>>();
 let src: (() => Bands | undefined) | null = null, gap = 1 / 60, calm = false, raf = 0, last = 0, acc = 0, clock = 0;
 
 function advance(dt: number) {
@@ -33,7 +34,7 @@ function loop(ms: number) {
   if (awake.size) raf = requestAnimationFrame(loop);
 }
 const kick = () => { if (!raf && awake.size) { last = performance.now(); raf = requestAnimationFrame(loop); } };
-const seen = new Map<Element, LiveString>();
+const seen = new WeakMap<Element, LiveString>();
 const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver((l) => { for (const e of l) seen.get(e.target)?.show(e.isIntersecting); }, { rootMargin: '40px' }) : null;
 const ro = typeof ResizeObserver === 'function' ? new ResizeObserver((l) => { for (const e of l) seen.get(e.target)?.size(e.contentRect.width, e.contentRect.height); }) : null;
 
@@ -41,7 +42,7 @@ const ro = typeof ResizeObserver === 'function' ? new ResizeObserver((l) => { fo
 export const strings = {
   source(f: () => Bands | undefined) { src = f; },
   fps(n: number) { gap = 1 / n; },
-  calm(v: boolean) { if (calm === v) return; calm = v; for (const s of all) s.show(s.visible); },
+  calm(v: boolean) { if (calm === v) return; calm = v; for (const r of all) { const s = r.deref(); if (s) s.show(s.visible); else all.delete(r); } },
   /** 无头截图用：不等 rAF，直接推进 */ step(dt: number) { advance(dt); },
   /** 此刻的四频段（平滑过），给别的跟拍小件用 */ get bands(): Bands { return E; },
 };
@@ -68,7 +69,7 @@ export class LiveString {
     this.el = document.createElementNS(NS, 'svg'); this.el.setAttribute('class', 'str' + (o.class ? ' ' + o.class : '')); this.el.setAttribute('aria-hidden', 'true'); this.gain = o.gain ?? 1;
     if (o.over) this.bed = mk('path', 'bed'); if (o.fill !== undefined) { this.sl = mk('path', 'sl'); this.p = this.pTo = clamp(o.fill); } this.on = mk('path', 'on'); if (o.fill !== undefined) this.knot = mk('circle', 'knot');
     if (o.hook) { this.hk = mk('g', 'hk'); this.hk.innerHTML = HOOK; }
-    seen.set(this.el, this); all.add(this); io?.observe(this.el); ro?.observe(this.el);
+    seen.set(this.el, this); all.add(new WeakRef(this)); if (all.size % 64 === 0) for (const r of all) if (!r.deref()) all.delete(r); io?.observe(this.el); ro?.observe(this.el);
   }
   /** 沿弦 u（0~1）处拨一下 */
   pluck(u = 0.5, v = 1) { if (calm) return; this.hits.push({ u: clamp(u), v, t: 0 }); if (this.hits.length > 4) this.hits.shift(); this.go(); }
@@ -76,14 +77,14 @@ export class LiveString {
   wake(v: boolean) { this.hot = v; if (v) this.go(); }
   fill(p: number, now = false) { this.pTo = clamp(p); if (now || calm) this.p = this.pTo; this.go(); }
   hook(u: number | null, now = false) { if (u === null) { this.hk?.setAttribute('display', 'none'); this.down = 0; this.go(); return; } this.hk?.removeAttribute('display'); this.down = 1; this.xTo = u; if (now || calm) { this.x = u; this.vx = 0; } this.go(); }
-  /** 弦从页面上拿掉、不再用时调用；留着不调也只是占一条弱监听 */
-  free() { io?.unobserve(this.el); ro?.unobserve(this.el); seen.delete(this.el); all.delete(this); awake.delete(this); }
+  /** 演完就扔的弦（横幅、片名）可以主动停掉，不调也会随元素回收 */
+  free() { io?.unobserve(this.el); ro?.unobserve(this.el); awake.delete(this); }
   size(w: number, hh: number) { if (Math.abs(w - this.w) < 0.5 && Math.abs(hh - this.hh) < 0.5) return; this.w = w; this.hh = hh; this.draw(); }
   show(v: boolean) { this.visible = v; if (v) { this.go(); this.draw(); } else awake.delete(this); }
   private go() { if (calm) { this.draw(); return; } if (this.visible || !io) { awake.add(this); kick(); } }
   /** 返回 false 表示已经静下来，可以不再占帧 */
   step(dt: number): boolean {
-    if (!this.el.isConnected) return false; if ((this.chk -= dt) <= 0) { this.chk = 0.4; this.hid = this.el.checkVisibility ? !this.el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : false; } if (this.hid) return true;
+    if (!this.el.isConnected) { this.visible = false; return false; } if ((this.chk -= dt) <= 0) { this.chk = 0.4; this.hid = this.el.checkVisibility ? !this.el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : false; } if (this.hid) return true;
     for (const q of this.hits) q.t += dt; this.hits = this.hits.filter((q) => q.t < 1.1);
     this.p += (this.pTo - this.p) * (1 - Math.exp(-9 * dt)); if (Math.abs(this.pTo - this.p) < 0.0008) this.p = this.pTo;
     // 钩子：略欠阻尼的弹簧，横移多快就往后荡多少

@@ -43,7 +43,7 @@ export function btn(label: string, on: () => void, o: BtnOpt = {}): HTMLButtonEl
 }
 /** 长按：弦从左往右绷满才生效；松手就松回去。没有「按住」概念的设备（Nav 直接 click）改成两次确认 */
 function holdable(e: HTMLButtonElement, lab: HTMLElement, label: string, on: () => void, sec: number) {
-  const s = live({ rest: true, fill: 0, amp: 0.4, class: 'b-s' }); e.append(s.el); let t0 = 0, raf = 0, arm = 0; const tx = lab.firstElementChild as HTMLElement;
+  e.append(h('i.b-h', null, t('HOLD|~button hint'))); const s = live({ rest: true, fill: 0, amp: 0.4, class: 'b-s' }); e.append(s.el); let t0 = 0, raf = 0, arm = 0; const tx = lab.firstElementChild as HTMLElement;
   const stop = () => { cancelAnimationFrame(raf); raf = 0; s.fill(0); cls(e, 'held', false); };
   const run = (ms: number) => { const p = (ms - t0) / 1000 / sec; s.fill(p, true); if (p >= 1) { s.pluck(1, 1.5); stop(); on(); } else raf = requestAnimationFrame(run); };
   e.addEventListener('pointerdown', (ev) => { if (ev.button) return; e.setPointerCapture(ev.pointerId); t0 = performance.now(); cls(e, 'held', true); cancelAnimationFrame(raf); raf = requestAnimationFrame(run); });

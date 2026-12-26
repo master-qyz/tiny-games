@@ -11,12 +11,13 @@ interface Lvl { k: number; r: number; size: number; every: number; cam: THREE.Or
 export interface Csm {
   /** 每帧一次，在主画面之前；cam 为画面相机，focus 为玩法层给的关注点 */
   update(scene: THREE.Scene, cam: THREE.Camera, focus: { x: number; y: number; z: number; r: number }, frame: number): void;
+  /** 贴身级里最大的那件（通常是玩家的船身），给 TAA 找历史用 */ readonly hero: THREE.Mesh | null;
   setQuality(q: Quality): void; /** 切镜头：各级立刻全部重画 */ cut(): void; dispose(): void;
 }
 
 export function createCsm(r: THREE.WebGLRenderer): Csm {
   const dir = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3(1, 0, 0), ay = new THREE.Vector3(0, 0, 1), v = new THREE.Vector3(), m4 = new THREE.Matrix4(), bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), sph = new THREE.Sphere();
-  let lv: Lvl[] = [], maps: THREE.WebGLRenderTarget[] = [], force = true, since = 99, movers = 0;
+  let lv: Lvl[] = [], maps: THREE.WebGLRenderTarget[] = [], force = true, since = 99, movers = 0, hero: THREE.Mesh | null = null, heroR = 0;
   // 三个角色：near 本帧归贴身级的投影者；cand 候选（会动的）；seen 记上次位置，判断谁会动
   const near: THREE.Object3D[] = [], cand: { o: THREE.Object3D; d: number; r: number }[] = [], seen = new WeakMap<THREE.Object3D, Float32Array>();
   const target = (w: number, h: number, cmp: boolean) => {
@@ -56,11 +57,12 @@ export function createCsm(r: THREE.WebGLRenderer): Csm {
       for (const c of o.children) walk(c, t);
     };
     walk(scene, undefined);
-    cand.sort((a, b) => a.d - b.d); near.length = 0; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    cand.sort((a, b) => a.d - b.d); near.length = 0; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, best = 0, big: THREE.Mesh | null = null;
     for (const c of cand) { // 由近到远往里装，装不下的归外面几级
       radius(c.o); const x = sph.center.dot(ax), y = sph.center.dot(ay), a0 = Math.min(x0, x - c.r), a1 = Math.max(x1, x + c.r), b0 = Math.min(y0, y - c.r), b1 = Math.max(y1, y + c.r);
-      if (near.length && Math.max(a1 - a0, b1 - b0) > NEAR_MAX * 2) { tagFar(c.o, c.r); continue; } x0 = a0; x1 = a1; y0 = b0; y1 = b1; near.push(c.o); c.o.layers.enable(BIT[0]);
+      if (near.length && Math.max(a1 - a0, b1 - b0) > NEAR_MAX * 2) { tagFar(c.o, c.r); continue; } x0 = a0; x1 = a1; y0 = b0; y1 = b1; near.push(c.o); c.o.layers.enable(BIT[0]); if (c.r > best) { best = c.r; big = c.o as THREE.Mesh; }
     }
+    if (!hero || !near.includes(hero) || best > heroR * 1.25) { hero = big; heroR = best; }
   };
   /** 外面几级按纹素大小挑：小于几个纹素的东西画了也只是一粒灰 */
   const tagFar = (o: THREE.Object3D, rad: number) => { for (let i = 1; i < lv.length; i++) if (rad > lv[i]!.r / lv[i]!.size * 2 * 4) o.layers.enable(BIT[i]!); };
@@ -86,7 +88,7 @@ export function createCsm(r: THREE.WebGLRenderer): Csm {
   };
   const eye = new THREE.Vector3(), fwd = new THREE.Vector3();
   return {
-    setQuality, cut() { force = true; }, dispose() { free(); dump.dispose(); pin.geometry.dispose(); (pin.material as THREE.Material).dispose(); },
+    get hero() { return hero; }, setQuality, cut() { force = true; }, dispose() { free(); dump.dispose(); pin.geometry.dispose(); (pin.material as THREE.Material).dispose(); },
     update(scene, cam, focus, frame) {
       if (!lv.length) return; const s = U.uSunDir.value, sc = U.uSunCol.value, K = U.uShK.value; K.w = (frame % 32) * 5.588238;
       const on = sc.x + sc.y + sc.z > 0.02 && s.y > 0.01; K.x = on ? lv.length - 1 : 0; if (!on) { K.y = 0; return; }

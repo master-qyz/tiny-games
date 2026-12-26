@@ -7,7 +7,7 @@ export interface InstDef { midis: number[]; make: M1; sus?: boolean }
 const seq = (a: number, step: number, n: number) => Array.from({ length: n }, (_, i) => a + i * step);
 export const INST = {
   saw: { midis: seq(50, 4, 11), make: S.saw, sus: true }, pad: { midis: seq(48, 5, 7), make: S.pad, sus: true }, str: { midis: seq(50, 5, 8), make: S.str, sus: true }, air: { midis: seq(50, 6, 7), make: S.air, sus: true },
-  lead: { midis: seq(56, 4, 9), make: S.lead, sus: true }, sqr: { midis: seq(57, 5, 7), make: S.sqr, sus: true }, whis: { midis: seq(60, 5, 7), make: S.whis, sus: true }, brs: { midis: seq(43, 5, 8), make: S.brs, sus: true }, org: { midis: seq(40, 5, 9), make: S.org, sus: true },
+  lead: { midis: seq(56, 4, 9), make: S.lead, sus: true }, sqr: { midis: seq(57, 5, 7), make: S.sqr, sus: true }, whis: { midis: seq(60, 5, 7), make: S.whis, sus: true }, brs: { midis: seq(43, 5, 8), make: S.brs, sus: true }, org: { midis: seq(28, 6, 9), make: S.org, sus: true },
   vox: { midis: seq(55, 4, 8), make: S.vox, sus: true }, voh: { midis: seq(52, 4, 9), make: S.voh, sus: true }, choir: { midis: seq(50, 5, 7), make: S.choir, sus: true },
   sub: { midis: seq(26, 6, 5), make: S.sub, sus: true }, rees: { midis: seq(28, 4, 6), make: S.rees, sus: true }, sbas: { midis: seq(28, 4, 7), make: S.sbas, sus: true }, fmb: { midis: seq(28, 4, 6), make: S.fmb, sus: true },
   b808: { midis: seq(28, 5, 5), make: S.b808 }, pbas: { midis: seq(28, 4, 7), make: S.pbas }, ebas: { midis: seq(28, 4, 7), make: S.ebas },

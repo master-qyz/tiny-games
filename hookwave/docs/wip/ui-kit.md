@@ -2,7 +2,7 @@
 
 看样子：`node tools/shot.mjs "dev/ui.html?view=kit&page=buttons" .shots/x.png --w=1180 --h=820`，page = buttons lists numbers forms strings type；
 示范面板 `?view=panel&size=full|free|wide|side|small&tabs=4`；`view=` dialog(line=pick|off|you|narr|air|enc) banner(kind=) toast unlock confirm loading。背景用 `&bg=/.shots/now-sunny.png`。
-源码示例在 dev/ui.kit.ts，抄它。`await __check()`（截图时 `--eval="__check()"`）查出界、字小、钮小。
+源码示例在 dev/ui.kit.ts，抄它。`&grow=1` 把所有字加长 45% 查溢出，`&font=2` 特大字，`&shapes=1` 色弱，`&calm=1` 减弱动态，`&touch=1` 触屏。`await __check()`（截图时 `--eval="__check()"`）查出界、字小、钮小。
 
 ## 已就位（能编译、看过图）
 theme.css 变量 · string.ts 弦 · rich() · dom-kit 部件 · dom-panel 框架 · dom-pad 菜单手柄 · toast 队列/横幅/解锁/字幕/载入 · dialog 对话。
@@ -24,11 +24,12 @@ registerPanel('soul', (c) => {
 - 主行动放 `c.foot`（右下），每屏至多一个 `kind: 'main'`，底栏并排按钮 ≤2。
 
 ## 变量（theme.css / dom-kit.css）
-- 颜色：`--ink --ink2 --ink3 --foam --mute --coral --sun --aqua --volt --grape`；`--live` = 当前海域主色（弦、标题牌、姓名）；`--sea-shallow --sea-deep --sea-zenith --sea-horizon --sea-a --sea-b` 海域调色；`--r1…--r5` 稀有度；`--s-heavy…--s-remix` 流派；`--lift --lift2` 块底；`--hair` 细分隔线；`--veil2` 压在场景上的墨底；`--disc` 圆盘底。**不许写死色值**；画布里用 `theme.ts` 的 `C`（色弱时会变，现读，别存成常量）。
+- 颜色：`--ink --ink2 --ink3 --foam --mute --coral --sun --aqua --volt --grape`；`--live` = 当前海域主色（弦、标题牌、姓名）；`--sea-shallow --sea-deep --sea-zenith --sea-horizon --sea-a --sea-b` 海域调色；`--r1…--r5` 稀有度；`--s-heavy…--s-remix` 流派；`--lift --lift2` 块底；`--hair` 细分隔线；`--veil2` 压在场景上的墨底；`--foam2` 长段落淡一档；`--soft` foam 底上的次要字；`--disc` 圆盘底。**不许写死色值**；画布里用 `theme.ts` 的 `C`（色弱时会变，现读，别存成常量）。
 - 字号：`--t1`(14) `--t2`(16) `--t3`(20) `--t4`(28) `--t5`(44) `--t6`(72) `--t7`(120)，已乘字号三档；标题体再乘 `var(--head-k)`，hero 体乘 `var(--logo-k)`（中日韩等视觉大小）。
 - 字体类：`.tt` 标题体全大写 · `.lb` 小标 · `.hero` 只给 ≤10 个字符的大字与章节数字 · `.n` 等宽数字 · `.mute` · `.live`。
 - 版心：`--gut` 左右留白、`--sl --sr --st --sb` 安全区、`--hit` 热区下限、`--tan8`。1rem = 10px × 缩放，尺寸一律 rem。
 - 断点类（根上恰有一个）：`.bp-phone .bp-small .bp-pad .bp-desk .bp-xl`；`.is-short` 等于 bp-phone；`.is-cjk .is-calm .is-shapes .is-lefty`；设备 `.in-keys .in-mouse .in-pad .in-touch`。
+- 闪白类效果的不透明度乘 `var(--flash)`（跟设置走：1 / .25 / 0）。
 - 动画名：up from-l from-r show gone slam draw shake；缓动 `--pop --out`，时长 `--in`。
 
 ## 部件（dom-kit.ts）
@@ -51,7 +52,7 @@ registerPanel('soul', (c) => {
 数字：`num lenText massText depthText speedText spanText pctText clock`（dom.ts，自动按语言与公制英制）。
 
 ## 新增的 ui 接口
-`ui.unlock({ title, text, icon, tag, big, demo(box) })` 解锁；`ui.sea(region)` 换海换色；`ui.loading(p | null, 文字)`；`ui.device`；`banner(…, 'lord')` 9 阶登场；设置多了 `flashes: full｜soft｜off` 与 `units`。
+`ui.unlock({ title, text, icon, tag, big, demo })` 解锁，demo 用 `unlock-demo.ts` 的 `discs([[图标, 颜色]…], (i, t) => [x%, y%, 缩放, 不透明])` 几行就能写一段；主色跟着 `ui.sail` 的 region 自动换，别的场合 `ui.sea(region)`；`ui.loading(p | null, 文字)`；`ui.device`；`banner(…, 'lord')` 9 阶登场；设置多了 `flashes: full｜soft｜off` 与 `units`。
 
 ## 禁忌
 - CSS 类名必须带自己面板的前缀（如 `sm-…`、`ch-…`），不许写 `.panel p`、`.scroll > …`、`.up`、`.gl` 这种全局选择器，旧面板就是这样互相踩的。

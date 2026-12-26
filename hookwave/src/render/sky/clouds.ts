@@ -57,7 +57,7 @@ float dens(vec3 p, float alt, float lod, bool fine) { // fine=false 只探路，
   float H = THICK * pow(c, 0.62); if (a < -60.0 || a > H + 330.0) return -1.0;
   float up = smoothstep(0.0, 300.0, a), amp = mix(110.0, min(700.0, H * 0.55 + 140.0), up), sd = min(a * 1.5, (H - a) * 0.8);
   vec4 n = textureLod(tN, p / vec3(3000.0, 2500.0, 3000.0) + vec3(0.0, uSeed * 0.003, 0.0), lod); sd += (n.b * 0.75 + n.r * 0.25 - 0.55) * 1.55 * amp; if (!fine) return sd + 130.0;
-  if (sd < -140.0) return 0.0; float m = textureLod(tN, p / 940.0 + vec3(0.0, -uSeed * 0.012, 0.0), lod).g; sd += (m - 0.47) * mix(90.0, 260.0, up);
+  if (sd < -140.0) return 0.0; float m = textureLod(tN, p / 940.0 + vec3(0.0, -uSeed * 0.012, 0.0), lod).g; sd += (m - 0.47) * mix(130.0, 430.0, up);
   return smoothstep(0.0, mix(70.0, 190.0, max(STORM, OVER * 0.7)), sd) * uShape2.x * (0.45 + 0.75 * clamp(a / max(H, 200.0), 0.0, 1.0)); }`;
 
 const FS_CLOUD = /* glsl */ `varying vec2 vUv; uniform vec3 uL, uLC, uCC, uAT, uAB, uTintC; uniform vec2 uOff; uniform vec4 uHaze, uTw[5], uMisc; // uMisc 低日角 砧 塔云总高 月夜
@@ -80,6 +80,7 @@ vec3 shade(float od, float s, float h, float edge) {
   float pw = 1.0 - 0.75 * exp(-od * 1.5 - s * 1.1); // 粉糖效应：迎光面边缘略暗，鼓包的层次才出得来
   vec3 L = uLC * (exp(-od) * ph.x * mix(pw, 1.0, clamp(csA * 0.5 + 0.5, 0.0, 1.0)) * 1.12 + exp(-od * 0.34) * ph.y * 0.56 + exp(-od * 0.09) * ph.z * 0.17) * 4.7;
   L += uLC * uMisc.x * exp(-od * 0.12) * (1.0 - smoothstep(0.0, 0.45, h)) * (0.10 + 0.25 * (csA * 0.5 + 0.5)); // 云底燃烧
+  L *= mix(0.62, 1.0, smoothstep(0.0, 0.42, h)); // 云底压暗，平底才看得出来
   return L + mix(uAB, uAT, pow(clamp(h, 0.0, 1.0), 0.55)) * (0.34 + 0.66 * exp(-s * 1.8 * (1.0 - h))) * edge; }
 void main() {
   vec3 d = panoDir(vUv); float roll = max(STORM, OVER * 0.45) * 340.0, t0 = shell(d, max(120.0, BASE - 60.0 - roll)), t1 = shell(d, BASE + THICK + 330.0);
@@ -93,6 +94,7 @@ void main() {
       if (s <= 0.001) { if (++gap > 5) inside = false; } else { gap = 0;
         float od = 0.0, ls = 46.0, lt = 0.0; for (int j = 0; j < LSTEPS; j++) { vec3 lp = w + uL * (lt + ls * 0.5); od += max(dens(lp, lp.y, lod + 0.4 + float(j) * 0.4, true), 0.0) * ls; lt += ls; ls *= 2.0; }
         float h = clamp((alt - BASE) / THICK, 0.0, 1.0), st = exp(-s * 0.055 * ds), a = T * (1.0 - st); vec3 L = shade(od * 0.055, s, h, 1.0); if (STORM > 0.0) L *= mix(1.0, mix(0.55, 1.7, smoothstep(-260.0, 240.0, alt - BASE)), STORM * 0.8);
+        if (OVER > 0.0) { float q = textureLod(tW, w.xz / 9500.0, lod).a * 0.62 + textureLod(tW, w.zx / 3600.0 + 0.2, lod).a * 0.38; L *= mix(1.0, mix(1.9, 0.50, smoothstep(0.34, 0.66, q)), OVER); L += uLC * OVER * 0.16 * (1.0 - smoothstep(0.30, 0.52, q)) * (0.35 + pow(max(cs, 0.0), 6.0)); } // 阴天的云底有厚有薄：薄处透光，厚处压暗
         col += L * uTintC * a; dist += t * a; wd += a; T *= st; if (T < 0.012) { T = 0.0; break; } }
       t += ds;
     }
@@ -130,8 +132,8 @@ export function createClouds(r: THREE.WebGLRenderer, quad: FullScreenQuad, lut: 
   const offs = [new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2()], wind = new THREE.Vector2();
   const u = { tN: { value: null as THREE.Texture | null }, tW: { value: null as THREE.Texture | null }, uL: { value: new THREE.Vector3(0, 1, 0) }, uLC: { value: new THREE.Vector3() }, uCC: { value: new THREE.Vector3() }, uAT: { value: new THREE.Vector3() }, uAB: { value: new THREE.Vector3() }, uTintC: { value: new THREE.Vector3(1, 1, 1) }, uShape: { value: new THREE.Vector4() }, uShape2: { value: new THREE.Vector4() }, uOff: { value: new THREE.Vector2() }, uHaze: { value: new THREE.Vector4() }, uSeed: { value: 0 }, uMisc: { value: new THREE.Vector4() }, uTw: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) }, ...lut };
   // 塔云：五座，围着镜头各占一方，随风漂；漂得太近或太远就慢慢散掉，在上风头再长一座
-  const tw = Array.from({ length: 5 }, (_, i) => ({ x: 0, z: 0, r: 1, h: 1, k: 1, at: -1, i })), rng = new Rng(41), place = (t: (typeof tw)[number], az: number, d: number) => { t.x = wind.x + Math.sin(az) * d; t.z = wind.y - Math.cos(az) * d; t.r = rng.range(2100, 3300); t.h = t.r * rng.range(1.15, 1.6); };
-  for (const t of tw) place(t, 0.42 + t.i * 1.2566 + rng.range(-0.22, 0.22), rng.range(13800, 18500));
+  const tw = Array.from({ length: 5 }, (_, i) => ({ x: 0, z: 0, r: 1, h: 1, k: 1, at: -1, i })), rng = new Rng(41), place = (t: (typeof tw)[number], az: number, d: number) => { t.x = wind.x + Math.sin(az) * d; t.z = wind.y - Math.cos(az) * d; t.r = rng.range(1900, 2900); t.h = t.r * rng.range(1.6, 2.3); };
+  const ring = () => { for (const t of tw) { place(t, 0.42 + t.i * 1.2566 + rng.range(-0.22, 0.22), rng.range(13800, 18500)); t.k = 1; } }; ring();
   const us = { uMap: { value: new THREE.Vector3() }, uL: { value: new THREE.Vector3() }, tN: u.tN, tW: u.tW, uShape: { value: new THREE.Vector4() }, uShape2: { value: new THREE.Vector4() }, uSeed: { value: 0 } }, smat = new THREE.ShaderMaterial({ uniforms: us, vertexShader: VS_QUAD, fragmentShader: FS_SHADOW, depthTest: false, depthWrite: false, blending: THREE.NoBlending }); let shRt: THREE.WebGLRenderTarget | null = null, shAt = -99, shSig = '';
   const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS_QUAD, fragmentShader: FS_CLOUD, depthTest: false, depthWrite: false, blending: THREE.NoBlending, defines: { STEPS: 48, LSTEPS: 4, TSTEPS: 40, LODB: '0.0', STEPK: '1.0' } });
   const out = { uCloudA: { value: null as THREE.Texture | null }, uCloudB: { value: null as THREE.Texture | null }, uCloudOff: { value: new THREE.Vector4() }, uCloudK: { value: new THREE.Vector3(1, 1200, 0) } };
@@ -174,6 +176,8 @@ export function createClouds(r: THREE.WebGLRenderer, quad: FullScreenQuad, lut: 
       }
       out.uCloudK.value.set(tile / tier[4]!, s.base * 1.15, 1); out.uCloudOff.value.set(wind.x - offs[0]!.x, wind.y - offs[0]!.y, wind.x - offs[1]!.x, wind.y - offs[1]!.y);
     },
+    /** 换海域：挪到另一块云下面，塔云重新摆 */
+    seat(n: number) { const g = new Rng(900 + n); wind.set(g.range(0, 6e4), g.range(0, 6e4)); ring(); },
     /** 云影：x z 镜头位置，dir 朝太阳，amt 强度（阴天、夜里调低）。返回给 U.uCloudShMap 的四个数 */
     shadow(x: number, z: number, dir: THREE.Vector3, s: CloudShape, amt: number, t: number, o: THREE.Vector4): THREE.Texture | null {
       if (!shRt || amt < 0.01) { o.w = 0; return shRt?.texture ?? null; } const px = SH / shRt.width, cx = x + wind.x, cz = z + wind.y, m = us.uMap.value, sig = [s.cover, s.storm, s.over].map((v) => v.toFixed(1)).join() + dir.x.toFixed(1) + dir.z.toFixed(1);

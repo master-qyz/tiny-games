@@ -2,7 +2,7 @@
 // 行对着岩层走：每层四行（凹脚、下面、上面、檐口），台阶因此是硬的；隔四行抽稀后仍是一层一行，远看剪影不变。
 import { clamp, lerp, smooth, TAU } from '../core/math';
 import { Rng } from '../core/rng';
-import { BED_IX, BEDS, CLS, facets, flatten, grid, ledge, mul4, n2, n3, ringAt, type Mono, type MonoMesh } from './terrain-grid';
+import { BED_IX, BEDS, CLS, DIP, facets, flatten, grid, ledge, mul4, n2, n3, ringAt, type Mono, type MonoMesh } from './terrain-grid';
 
 const LOW = -2.4, ROWS = [0.05, 0.34, 0.68, 0.955] as const, TOP = 8;
 
@@ -15,7 +15,7 @@ export function tower(m: Mono): MonoMesh {
   else for (const b of BEDS) { if (b.y + b.t < 2.5) continue; if (b.y > H - 2.4) break; for (const f of ROWS) ys.push(clamp(b.y + b.t * f, 0.5 + f, H)); }
   while (ys.length % 4) ys.push(H); const side = ys.length, nv = side + TOP - 1;
   // 竖向节理：几道贯通的窄缝，把柱身分成几块
-  const joints = Array.from({ length: rr.int(3, 6) }, (_, i) => [((i + rr.range(-0.3, 0.3)) / 5) * TAU, rr.range(0.045, 0.09), rr.range(0.05, 0.13)] as const);
+  const joints = Array.from({ length: form === 'cliff' ? 9 : rr.int(3, 6) }, (_, i) => [((i + rr.range(-0.3, 0.3)) / (form === 'cliff' ? 9 : 5)) * TAU, rr.range(0.045, 0.09), rr.range(0.05, 0.13) * (form === 'cliff' ? 1.7 : 1)] as const);
   // 松饼：两三层一摞，每摞自己错开、自己胖瘦
   const cakes = Array.from({ length: 9 }, () => { const a = rr.next() * TAU, d = rr.range(0.04, 0.17); return [Math.cos(a) * d * r, Math.sin(a) * d * r, rr.range(0.78, 1.12)] as const; }), cn = clamp(Math.round(H / (small ? 5 : 26)), 3, 8);
   const F = facets(m.seed + 5, 9, 0.2);
@@ -23,6 +23,7 @@ export function tower(m: Mono): MonoMesh {
     if (form === 'mush') return lerp(1.06, 0.55, smooth(0.02, 0.55, h)) + 0.8 * smooth(0.6, 0.84, h);
     if (form === 'butte') return 1.24 - 0.17 * smooth(0.24, 0.27, h) - 0.2 * smooth(0.5, 0.54, h) - 0.17 * smooth(0.76, 0.79, h) - 0.12 * h;
     if (form === 'cake') return 1;
+    if (form === 'cliff') return 1.05 - 0.1 * smooth(0, 0.3, h) + 0.09 * smooth(0.4, 1, h);
     return 1.08 - 0.2 * smooth(0, 0.5, h) + 0.2 * smooth(0.72, 0.96, h);
   };
   const cake = (h: number, k: 0 | 1 | 2) => { const p = h * cn, i = Math.min(cn - 1, Math.floor(p)), f = p - i, a = cakes[i]![k], b = cakes[Math.min(cn - 1, i + 1)]![k]; return lerp(k === 2 && i === cn - 1 ? 1.12 : a, k === 2 && i + 1 >= cn - 1 ? 1.12 : b, smooth(0.86, 1, f)); };
@@ -41,6 +42,7 @@ export function tower(m: Mono): MonoMesh {
     if (v >= 1) R = 0; R = Math.max(R, 0);
     const ex = R * ct * ax, ez = R * st / ax, hh = h * h * (3 - 2 * h), wx = m.x + ex * c + ez * sn + lx * hh + ox, wz = m.z - ex * sn + ez * c + lz * hh + oz;
     if (up && w > 0) { yy = H + (0.5 + n2(wx / 13, wz / 13) * 0.9) * Math.min(1, w * 5) * Math.min(1.6, r * 0.09) + (1 - (1 - w) ** 2) * r * 0.1; yy = flatten(m.flat, wx, wz, yy); }
+    if (form === 'cliff') yy -= ((wx - m.x) * DIP[0] + (wz - m.z) * DIP[1]) * smooth(0.04, 0.4, h); // 整摞岩层斜着
     o[0] = wx; o[1] = yy; o[2] = wz; o[3] = ao; o[4] = veg; o[5] = notch;
   }, CLS.tower, true);
   return { ...g, foot: [ringAt(g, nu, nv, 0.6)], grid: [nu, nv, side - 1] };
@@ -60,8 +62,8 @@ export function arch(m: Mono): MonoMesh {
     if (f === 2 && !top) x += Math.sign(x) * L * T * 0.09 * wall; if (f === 0) { x -= Math.sign(ca) * n * T * 0.2; y += sa * n * T * 0.18; }
     x -= Math.sign(x) * Math.exp(-((y - 1.1) ** 2) / 3) * clamp(T * 0.1, 0.3, 2.2) * (f === 0 ? -1 : 1); y += top * (n2(x / 9 + s, z / 9) * 0.8 + 0.6 * (1 - side * side)) * Math.min(1.4, T * 0.12);
     o[0] = m.x + x * c + z * sn; o[1] = Math.max(m.y0, y); o[2] = m.z - x * sn + z * c;
-    o[3] = (f === 0 ? 0.6 + 0.2 * Math.abs(side) : L < 0 ? 0.76 : 1) * lerp(0.72, 1, smooth(1, 12, y)); o[4] = Math.max(top * smooth(0.98, 0.7, Math.abs(side)), !small && L > 0.4 && y > 9 && f !== 0 ? 0.3 * clamp(n * 3) : 0); o[5] = Math.exp(-((y - 1.1) ** 2) / 3.2);
-  }, CLS.arch, false);
+    o[3] = (f === 0 ? 0.6 + 0.2 * Math.abs(side) : L < 0 ? 0.76 : 1) * lerp(0.72, 1, smooth(1, 12, y)); o[4] = Math.max(top * smooth(0.98, 0.7, Math.abs(side)), !small && L > 0.4 && y > 9 && f !== 0 ? 0.3 * clamp(n * 3) : 0); o[5] = m.cls === 1 ? clamp(0.3 + 0.5 * (f === 0 ? 1 : 0) - 0.35 * L + n * 0.4) : Math.exp(-((y - 1.1) ** 2) / 3.2);
+  }, m.cls ?? CLS.arch, false);
   const foot: Float32Array[] = [], D = nw + 1; // 两条腿各一个占地多边形
   for (const dir of [1, -1]) { const p = new Float32Array(nw * 2); for (let i = 0; i < nw; i++) { let j = dir > 0 ? 0 : nu; while (j + dir >= 0 && j + dir <= nu && g.pos[(j * D + i) * 3 + 1]! < 0.6) j += dir; p[i * 2] = g.pos[(j * D + i) * 3]!; p[i * 2 + 1] = g.pos[(j * D + i) * 3 + 2]!; } foot.push(p); }
   return { ...g, foot };

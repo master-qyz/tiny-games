@@ -3,3 +3,4 @@
 .str .on { stroke: var(--str, var(--live)); stroke-width: var(--sw, .3rem); } .str .sl { stroke: var(--str2, rgb(245 251 255 / .3)); stroke-width: calc(var(--sw, .3rem) * .7); }
 .str .bed { stroke: rgb(7 20 39 / .85); stroke-width: calc(var(--sw, .3rem) + .7rem); }
 .str .knot { fill: var(--foam); stroke: none; } .str .hk { stroke: var(--foam); stroke-width: .3rem; } .str .hk circle { fill: var(--ink); }
+.bp-phone .str .hk > * { transform: scale(.78); }

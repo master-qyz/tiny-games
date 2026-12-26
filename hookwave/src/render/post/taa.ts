@@ -9,19 +9,23 @@ const halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /
 export const PHASES = 8;
 const HAL = Array.from({ length: PHASES }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5] as const);
 
-const FS = /* glsl */ `varying vec2 vUv; uniform sampler2D tC, tM, tH; uniform highp sampler2D tD; uniform vec2 uIn, uOut, uJit; uniform highp mat4 uRe; uniform float uExp, uFresh;
+const FS = /* glsl */ `varying vec2 vUv; uniform sampler2D tC, tM, tH; uniform highp sampler2D tD; uniform vec2 uIn, uOut, uJit; uniform highp mat4 uRe, uReH, uLoc; uniform vec4 uHero; uniform float uExp, uFresh;
 // 在压过的 YCoCg 里做统计与混合：否则一颗太阳碎金就能把邻域撑到谁都夹不住，或闪个不停
 vec3 enc(vec3 c) { if (!(c.r + c.g + c.b < 1e5)) c = vec3(0.0); /* 坏像素到此为止，进了历史就洗不掉 */ c = max(c, 0.0) * uExp; c /= 1.0 + max(c.r, max(c.g, c.b)); return vec3(dot(c, vec3(0.25, 0.5, 0.25)), 0.5 * (c.r - c.b), dot(c, vec3(-0.25, 0.5, -0.25))); }
 vec3 dec(vec3 y) { float t = y.x - y.z; vec3 c = clamp(vec3(t + y.y, y.x + y.z, t - y.y), 0.0, 0.9995); return c / ((1.0 - max(c.r, max(c.g, c.b))) * uExp); }
 void main() {
-  vec2 p = vUv * uIn + uJit, b = floor(p) + 0.5, px = 1.0 / uIn; float k = 2.29 * mix(1.0, (uOut.x / uIn.x) * (uOut.x / uIn.x), 0.6);
+  vec2 p = vUv * uIn + uJit, b = floor(p) + 0.5, px = 1.0 / uIn;
+  // 取五点里最近的深度来找历史、也由它决定反应值：轮廓外缘跟着前景走，边才不会碎
+  vec3 g = vec3(0.0, 0.0, texture2D(tD, b * px).r); for (int i = 0; i < 4; i++) { vec2 o = vec2((i & 1) == 0 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0); float d = texture2D(tD, (b + o) * px).r; if (d < g.z) g = vec3(o, d); }
+  float z = g.z, re = clamp(texture2D(tM, (b + g.xy) * px).a, 0.0, 1.0);
+  // 主体（玩家的船连同船上的人）跟着镜头走，按静物找历史会全错：落在它包围球里、又不是水的像素改用它自己的上一帧位姿
+  vec4 c4 = vec4(vUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0), lp = uLoc * c4; bool own = uHero.w > 0.0 && distance(lp.xyz / lp.w, uHero.xyz) < uHero.w && (re < 0.2 || re > 0.42) && re < 0.8; if (own) re *= 0.5;
+  // 历史靠不住的地方只能靠这一帧，核放宽些：宁可软一点，不要锯齿
+  float k = mix(2.29 * mix(1.0, (uOut.x / uIn.x) * (uOut.x / uIn.x), 0.6), 1.15, re * re);
   vec3 s = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hi = vec3(-9.0); float w = 0.0, peak = 0.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 q = b + vec2(x, y), d = q - p; vec3 c = enc(texture2D(tC, q * px).rgb); float a = exp(-k * dot(d, d)); s += c * a; w += a; peak = max(peak, a); m1 += c; m2 += c * c; lo = min(lo, c); hi = max(hi, c); }
   s /= w; m1 /= 9.0; vec3 sd = sqrt(max(m2 / 9.0 - m1 * m1, 0.0));
-  // 取十字五点里最近的深度来找历史：轮廓外缘跟着前景走，边才不会碎
-  float z = 1.0; z = min(z, texture2D(tD, b * px).r); z = min(z, texture2D(tD, (b + vec2(-1.0, -1.0)) * px).r); z = min(z, texture2D(tD, (b + vec2(1.0, -1.0)) * px).r); z = min(z, texture2D(tD, (b + vec2(-1.0, 1.0)) * px).r); z = min(z, texture2D(tD, (b + vec2(1.0, 1.0)) * px).r);
-  float re = max(max(texture2D(tM, (p + vec2(-0.8, 0.3)) * px).a, texture2D(tM, (p + vec2(0.8, -0.3)) * px).a), max(texture2D(tM, (p + vec2(0.3, 0.8)) * px).a, texture2D(tM, (p + vec2(-0.3, -0.8)) * px).a)); re = clamp(re, 0.0, 1.0);
-  vec4 h4 = uRe * vec4(vUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0); vec2 u = h4.xy / h4.w * 0.5 + 0.5; float n = 0.0; vec3 h = s;
+  vec4 h4 = own ? uReH * c4 : uRe * c4; vec2 u = h4.xy / h4.w * 0.5 + 0.5; float n = 0.0; vec3 h = s;
   if (uFresh < 0.5 && h4.w > 0.0 && all(greaterThan(u, vec2(0.0))) && all(lessThan(u, vec2(1.0)))) {
     // 五抽头 Catmull-Rom：双线性取历史会一帧比一帧糊
     vec2 o = 1.0 / uOut, sp = u * uOut, t1 = floor(sp - 0.5) + 0.5, f = sp - t1, w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2, t0 = (t1 - 1.0) * o, t3 = (t1 + 2.0) * o, tc = (t1 + w2 / w12) * o;
@@ -42,23 +46,24 @@ void main() { ivec2 p = ivec2(gl_FragCoord.xy), M = textureSize(a, 0) - 1; vec3 
 
 export interface Taa {
   /** 这一帧的抖动（内部像素），已推进到下一相位 */ jitter(frame: number): readonly [number, number];
-  /** 解出输出分辨率的一帧；vp 为未抖动的投影 × 视图。返回的目标下一帧还要当历史用，别往上画 */
-  resolve(quad: FullScreenQuad, color: THREE.Texture, mask: THREE.Texture, depth: THREE.Texture, vp: THREE.Matrix4, expo: number): THREE.WebGLRenderTarget;
+  /** 解出输出分辨率的一帧；vp 为未抖动的投影 × 视图，hero 为跟着镜头走的主体。返回的目标下一帧还要当历史用，别往上画 */
+  resolve(quad: FullScreenQuad, color: THREE.Texture, mask: THREE.Texture, depth: THREE.Texture, vp: THREE.Matrix4, expo: number, hero: THREE.Mesh | null): THREE.WebGLRenderTarget;
   /** 最后一道：q 为 true 用锐化，false 用 FXAA（兼双线性放大） */ present(quad: FullScreenQuad, ldr: THREE.WebGLRenderTarget, sharp: boolean): void;
   resize(iw: number, ih: number, ow: number, oh: number): void; cut(): void; free(): void; dispose(): void; readonly fresh: boolean; sharp: number;
 }
 export function createTaa(r: THREE.WebGLRenderer): Taa {
-  const u = { tC: { value: null as THREE.Texture | null }, tM: { value: null as THREE.Texture | null }, tH: { value: null as THREE.Texture | null }, tD: { value: null as THREE.Texture | null }, uIn: { value: new THREE.Vector2(1, 1) }, uOut: { value: new THREE.Vector2(1, 1) }, uJit: { value: new THREE.Vector2() }, uRe: { value: new THREE.Matrix4() }, uExp: { value: 1 }, uFresh: { value: 1 } };
+  const u = { tC: { value: null as THREE.Texture | null }, tM: { value: null as THREE.Texture | null }, tH: { value: null as THREE.Texture | null }, tD: { value: null as THREE.Texture | null }, uIn: { value: new THREE.Vector2(1, 1) }, uOut: { value: new THREE.Vector2(1, 1) }, uJit: { value: new THREE.Vector2() }, uRe: { value: new THREE.Matrix4() }, uReH: { value: new THREE.Matrix4() }, uLoc: { value: new THREE.Matrix4() }, uHero: { value: new THREE.Vector4() }, uExp: { value: 1 }, uFresh: { value: 1 } };
   const base = { vertexShader: VS_QUAD, depthTest: false, depthWrite: false, blending: THREE.NoBlending } as const, mat = new THREE.ShaderMaterial({ ...base, uniforms: u, fragmentShader: FS });
   const ur = { a: { value: null as THREE.Texture | null }, uK: { value: 1 } }, rcas = new THREE.ShaderMaterial({ ...base, uniforms: ur, fragmentShader: FS_RCAS });
   const fxaa = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(FXAAShader.uniforms), vertexShader: FXAAShader.vertexShader, fragmentShader: FXAAShader.fragmentShader.replace('_SubpixelBlending = 1.0', '_SubpixelBlending = 0.45'), depthTest: false, depthWrite: false });
-  let h: THREE.WebGLRenderTarget[] = [], i = 0, fresh = true; const prev = new THREE.Matrix4(), inv = new THREE.Matrix4();
+  let h: THREE.WebGLRenderTarget[] = [], i = 0, fresh = true; const prev = new THREE.Matrix4(), inv = new THREE.Matrix4(), was = new THREE.Matrix4(); let who: THREE.Mesh | null = null;
   const mk = () => new THREE.WebGLRenderTarget(u.uOut.value.x, u.uOut.value.y, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, colorSpace: THREE.LinearSRGBColorSpace });
   const free = () => { for (const t of h) t.dispose(); h = []; fresh = true; u.tC.value = u.tM.value = u.tH.value = u.tD.value = null; };
   const t: Taa = {
     sharp: 0.25, get fresh() { return fresh; }, jitter(f) { const j = HAL[f % PHASES]!; u.uJit.value.set(j[0], j[1]); return j; },
-    resolve(quad, color, mask, depth, vp, expo) {
-      if (!h.length) h = [mk(), mk()]; const to = h[i]!, from = h[1 - i]!; i = 1 - i; inv.copy(vp).invert(); u.uRe.value.multiplyMatrices(prev, inv); prev.copy(vp);
+    resolve(quad, color, mask, depth, vp, expo, hero) {
+      if (!h.length) h = [mk(), mk()]; const to = h[i]!, from = h[1 - i]!; i = 1 - i; inv.copy(vp).invert(); u.uRe.value.multiplyMatrices(prev, inv); u.uHero.value.w = 0;
+      if (hero) { const m = hero.matrixWorld, g = hero.geometry.boundingSphere; if (hero === who && g) { u.uLoc.value.copy(m).invert().multiply(inv); u.uReH.value.multiplyMatrices(prev, was).multiply(u.uLoc.value); u.uHero.value.set(g.center.x, g.center.y, g.center.z, g.radius * 1.3); } was.copy(m); } who = hero; prev.copy(vp);
       u.tC.value = color; u.tM.value = mask; u.tD.value = depth; u.tH.value = from.texture; u.uExp.value = expo; u.uFresh.value = fresh ? 1 : 0; fresh = false; r.setRenderTarget(to); quad.material = mat; quad.render(r); return to;
     },
     present(quad, ldr, sharp) { r.setRenderTarget(null); if (sharp) { ur.a.value = ldr.texture; ur.uK.value = 2 ** -t.sharp; quad.material = rcas; } else { fxaa.uniforms.tDiffuse!.value = ldr.texture; fxaa.uniforms.resolution!.value.set(1 / ldr.width, 1 / ldr.height); quad.material = fxaa; } quad.render(r); },

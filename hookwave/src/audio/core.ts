@@ -18,7 +18,7 @@ export const FIRST = ['pick', 'pickLo', 'keyDn', 'keyUp', 'spool', 'snap', 'coin
 export const REST = ['inst:saw', 'inst:b808', 'inst:vox', 'inst:bel', 'inst:pbas', ...FX_SET, 'kBig', 'kPunch', 'clap', 'scratch', 'rim', ...LOOPS, 'sea', 'wind', 'wake', 'shore', 'lap', 'engine', ...recipeSamples(SFX_IDS), 'gull2', 'whale2', 'iceCrack2', 'roarS', 'inst:gtr', 'inst:whis', 'inst:brs', 'inst:tomz', 'inst:air', 'inst:voh', 'inst:choir', 'inst:rees', 'inst:mgt', 'rain', 'under', 'night', 'crowd'];
 /** 音效与鱼的动机常用的乐器，换海时不许清掉 */
 const KEEP = new Set(REST.concat(FIRST));
-const FIGHTS: MusicScene[] = ['fight', 'big', 'lord', 'giant', 'atlas', 'expedition'];
+const FIGHTS: MusicScene[] = ['fight', 'big', 'lord', 'giant', 'atlas', 'crescendo', 'expedition'];
 const LVL = { music: 0.78, sfx: 0.95, amb: 0.62, line: 0.6 };
 export class Core {
   readonly g: Graph; readonly music: Music; readonly sfx: Sfx; readonly cry: Cry; readonly line: Line; readonly amb: Ambient; readonly map: FightMap; private st: FightState | null = null; private lastTick = 0; private vol: Vols = { master: 1, music: 1, sfx: 1, ambient: 1 }; scene_: MusicScene = 'silence';

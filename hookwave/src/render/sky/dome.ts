@@ -7,7 +7,7 @@ import { GLSL_CLOUDMAP } from './clouds';
 
 /** 极光：在 100~320 千米高的几层上取样折叠的帘幕，沿视线累加，纵向射线与绿→紫的高度渐变自然出现 */
 export const GLSL_AURORA = /* glsl */ `
-uniform vec4 uAur; // 强度 时间 相位 活跃度
+uniform vec4 uAur; uniform float uAurS; // 强度 时间 相位 活跃度；褪成银色的程度
 vec3 aurora(vec3 d, float jit) {
   if (uAur.x <= 0.0 || d.y < 0.01) return vec3(0.0);
   const float R = 63.7; vec3 L = vec3(0.0); float tm = uAur.y, py = -1.0;
@@ -23,11 +23,12 @@ vec3 aurora(vec3 d, float jit) {
     vec3 c = mix(vec3(0.10, 1.0, 0.36), vec3(0.08, 0.62, 0.72), smoothstep(0.10, 0.55, u)); c = mix(c, vec3(0.50, 0.16, 0.95), smoothstep(0.35, 1.05, u)); c = mix(c, vec3(0.95, 0.10, 0.42), smoothstep(1.1, 2.4, u) * 0.75);
     c += vec3(0.95, 0.12, 0.55) * (1.0 - smoothstep(0.02, 0.10, u)) * 0.55 * uAur.w * ray; L += c * a;
   }
+  L = mix(L, dot(L, vec3(0.30, 0.55, 0.15)) * mix(vec3(0.62, 0.86, 1.05), vec3(1.5, 0.20, 0.26), 1.0 - smoothstep(0.03, 0.16, d.y)), uAurS); // 静海的极光褪成银色，只在贴着天边的一线泛红
   return L * uAur.x * (17.0 / float(ASTEPS)) * smoothstep(0.01, 0.10, d.y);
 }`;
 
 const GLSL_DOME = /* glsl */ `
-uniform sampler2D tGal, tMoon, tAur; uniform float uFlash; uniform mat3 uGalRot; uniform vec4 uMoon, uSunD; uniform vec3 uMoonX, uMoonY, uMoonL, uMoonC, uDisk, uGlow, uFlashDir, uFlashCol; uniform float uMilky, uRainFar, uTime; uniform vec4 uBow, uSheet, uAshB; uniform vec4 uMet, uMet2;
+uniform sampler2D tGal, tMoon, tAur; uniform float uFlash; uniform mat3 uGalRot; uniform vec4 uMoon, uSunD; uniform vec3 uMoonX, uMoonY, uMoonL, uMoonC, uDisk, uGlow, uFlashDir, uFlashCol; uniform float uMilky, uRainFar, uTime, uClear; uniform vec4 uBow, uSheet, uAshB; uniform vec4 uMet, uMet2;
 ${GLSL_ATMOS} ${GLSL_PANO} ${GLSL_SKYLUT} ${GLSL_CLOUDMAP}
 vec3 galaxy(vec3 d, float bias) { vec3 g = uGalRot * d; float b = asin(clamp(g.y, -1.0, 1.0)); if (abs(b) > 0.785) return vec3(0.0); vec2 uv = vec2(atan(g.z, g.x) * 0.15915494 + 0.5, b * 0.63661977 + 0.5);
   vec3 c = textureLod(tGal, uv, bias).rgb; c *= c; return c * 2.38; }
@@ -62,7 +63,7 @@ vec3 skyAll(vec3 d, vec3 aur, float galLod) {
     if (uSheet.w > 0.0) cl.rgb += mix(uFlashCol, vec3(0.55, 0.36, 1.0), 0.35) * uSheet.w * pow(max(dot(q, uSheet.xyz), 0.0), 70.0) * k * 1.2; }
   if (uMet.w > 0.0) { vec3 a = uMet.xyz, b = uMet2.xyz, ab = b - a; float t = clamp(dot(d - a, ab) / dot(ab, ab), 0.0, 1.0); vec3 e = d - a - ab * t; float w = 0.0009 * (0.35 + t); c += vec3(0.85, 0.95, 1.0) * exp(-dot(e, e) / (w * w)) * t * t * t * uMet.w * 5.0; }
   c = c * cl.a + cl.rgb;
-  float h = hazeT(d); c = mix(c, atmosCol(d), h);
+  float h = hazeT(d) * mix(1.0, cl.a, 0.4 * uClear); c = mix(c, atmosCol(d), h); // 晴天的远云少吃四成霾，白得出来
   if (uRainFar > 0.0 && d.y > -0.02) { // 天边的雨幕：云底垂下的几道宽帘，近地融进霾里。方位系数取整数，背后才没有接缝
     vec2 q = vec2(az * 6.0 + d.y * 0.22 + uTime * 0.0012, d.y * 0.05); float s = textureLod(tW, q, 1.0).a * 0.6 + textureLod(tW, q * vec2(3.0, 1.0) + 0.3, 1.0).a * 0.4; s = smoothstep(0.40, 0.72, s) * (1.0 - smoothstep(0.06, 0.34, d.y)) * smoothstep(-0.01, 0.04, d.y); c = mix(c, min(c, uFogCol) * 0.55, s * uRainFar * 0.65); }
   if (uBow.w > 0.0) c += bow(d) * uBow.w * (0.35 + 0.65 * dot(uFogCol, vec3(0.2126, 0.7152, 0.0722))) * smoothstep(-0.01, 0.05, d.y);
@@ -71,13 +72,13 @@ vec3 skyAll(vec3 d, vec3 aur, float galLod) {
 
 export type Shared = Record<string, { value: unknown }>;
 export function createDome(u: Shared) {
-  const all = { ...u, uTime: U.uTime, uCam: U.uCam, uSunDir: U.uSunDir, uFogCol: U.uFogCol, uFogSun: U.uFogSun, uFogBack: U.uFogBack, uFogDir: U.uFogDir, uFogDen: U.uFogDen, uFogHeight: U.uFogHeight, uFlash: U.uFlash };
+  const all = { ...u, uMask: U.uMask, uTime: U.uTime, uCam: U.uCam, uSunDir: U.uSunDir, uFogCol: U.uFogCol, uFogSun: U.uFogSun, uFogBack: U.uFogBack, uFogDir: U.uFogDir, uFogDen: U.uFogDen, uFogHeight: U.uFogHeight, uFlash: U.uFlash };
   const mat = new THREE.ShaderMaterial({
     uniforms: all, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, side: THREE.DoubleSide,
     // 视线由当前相机矩阵反求，谁拿别的相机来画（平面反射、立绘）都对
     vertexShader: 'varying vec3 vD; void main(){ gl_Position = vec4(position.xy, 1.0, 1.0); vec4 v = inverse(projectionMatrix) * vec4(position.xy, 1.0, 1.0); vD = transpose(mat3(viewMatrix)) * (v.xyz / v.w); }',
-    fragmentShader: `varying vec3 vD; uniform vec2 uAurPx; ${GLSL_DOME}
-    void main(){ vec3 d = normalize(vD), a = vec3(0.0); if (uAurPx.x > 0.0) { vec2 q = gl_FragCoord.xy * uAurPx, o = uAurPx * 1.5; a = (texture2D(tAur, q + o).rgb + texture2D(tAur, q - o).rgb + texture2D(tAur, q + vec2(o.x, -o.y)).rgb + texture2D(tAur, q + vec2(-o.x, o.y)).rgb) * 0.25; } gl_FragColor = vec4(min(skyAll(d, a, 0.0), vec3(400.0)), 1.0); }`,
+    fragmentShader: `varying vec3 vD; uniform vec2 uAurPx; uniform float uMask; ${GLSL_DOME}
+    void main(){ vec3 d = normalize(vD), a = vec3(0.0); if (uAurPx.x > 0.0) { vec2 q = gl_FragCoord.xy * uAurPx, o = uAurPx * 1.5; a = (texture2D(tAur, q + o).rgb + texture2D(tAur, q - o).rgb + texture2D(tAur, q + vec2(o.x, -o.y)).rgb + texture2D(tAur, q + vec2(-o.x, o.y)).rgb) * 0.25; } gl_FragColor = vec4(min(skyAll(d, a, 0.0), vec3(400.0)), 1.0 - uMask); }`,
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3));
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 1000; mesh.matrixAutoUpdate = false;

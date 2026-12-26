@@ -12,7 +12,7 @@ import { sunMoon, weatherLook } from '../src/world/env';
 import { dE, hex, show, toHex, type Chain } from './sky.tone';
 import type { EnvState, RegionId } from '../src/core/types';
 
-/** 天顶 中天(10°) 日侧天边 背日天边；夜：天顶 天边。白天的天顶天边缺省取 regions.pal */
+/** 天顶 中天(7°) 日侧天边 背日天边；夜：天顶 天边。白天的天顶天边缺省取 regions.pal */
 type T4 = [string, string, string, string];
 const AIM: Record<RegionId, { mid: string; back?: string; gold: T4; dawn: T4; night: [string, string] }> = {
   sunny: { mid: '#42A0FF', gold: ['#4A5FD8', '#FF7A92', '#FFA85E', '#F59AC0'], dawn: ['#4A8CF2', '#FFA9B4', '#FFCB86', '#C3A6F0'], night: ['#0B1E4D', '#1C5290'] },
@@ -52,8 +52,8 @@ for (const id of Object.keys(REGIONS) as RegionId[]) {
   }
   if (id !== 'skysea') { // 夜：月光散射之外还差多少，由底光补
     const L = light(id, lock ?? 0), g = chain(id, L), un = (o: V3) => comp(o, L.sat), raw = (d: V3) => { const c = L.at(d); let o = [...c] as V3; for (let k = 0; k < 30; k++) { const q = un([...o] as V3); for (let i = 0; i < 3; i++) o[i] = Math.max(0, o[i]! + (c[i]! - q[i]!)); } return o; };
-    const pz = raw(dir(L, 0.9, 90)), ph = raw(dir(L, 0.024, 90)), one = (P: V3, a: string) => { const tg = hex(a), f = (x: V3) => dE(show(un(P.map((p, j) => p + Math.exp(x[j]!)) as V3), g), tg); const x = fit(f, [[-4, -4, -3], [-6, -5, -3], [-2, -4, -1]]), m = x.map(Math.exp) as V3, s = show(un(P.map((p, j) => p + m[j]!) as V3), g); log.push(`${id} 夜 ${toHex(s)}←${a} ΔE ${dE(s, tg).toFixed(1)} 月光散射 ${P.map((v) => v.toFixed(3)).join(' ')} 底光 ${m.map((v) => v.toFixed(4)).join(' ')}`); return m.map((v) => Math.round(v * 1e4) / 1e4) as V3; };
-    const nz = one(pz, A.night[0]), nh = one(ph, A.night[1]); res.nh = nh; res.nz = nz.map((v, i) => Math.max(0.0005, Math.round(((v - nh[i]! * (1 - Math.sqrt(0.9))) / Math.sqrt(0.9)) * 1e4) / 1e4)) as V3;
+    const pz = raw(dir(L, 0.9, 90)), ph = raw(dir(L, 0.024, 90)), fh = Math.exp(-0.144), one = (P: V3, a: string) => { const tg = hex(a), f = (x: V3) => dE(show(un(P.map((p, j) => p + Math.exp(x[j]!)) as V3), g), tg); const x = fit(f, [[-4, -4, -3], [-6, -5, -3], [-2, -4, -1]]), m = x.map(Math.exp) as V3, s = show(un(P.map((p, j) => p + m[j]!) as V3), g); log.push(`${id} 夜 ${toHex(s)}←${a} ΔE ${dE(s, tg).toFixed(1)} 月光散射 ${P.map((v) => v.toFixed(3)).join(' ')} 底光 ${m.map((v) => v.toFixed(4)).join(' ')}`); return m.map((v) => Math.round(v * 1e4) / 1e4) as V3; };
+    const nz = one(pz, A.night[0]), nh = one(ph, A.night[1]).map((v, i) => Math.round(((v - nz[i]! * (1 - fh)) / fh) * 1e4) / 1e4).map((v) => Math.max(0.0005, v)) as V3; res.nh = nh; res.nz = nz.map((v, i) => Math.max(0.0005, Math.round(((v - nh[i]! * Math.exp(-5.4)) / (1 - Math.exp(-5.4))) * 1e4) / 1e4)) as V3;
   }
   console.log(log.join('\n')); const kn = (k: RegionTone['day']) => `K(${[...k.z, ...k.m, ...k.h, ...k.b].join(', ')})`;
   out.push(`  ${id}: { day: ${kn(res.day)}, gold: ${kn(res.gold)}, dawn: ${kn(res.dawn)}, nz: [${res.nz.join(', ')}], nh: [${res.nh.join(', ')}] },`);

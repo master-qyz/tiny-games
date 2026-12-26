@@ -86,15 +86,15 @@ g.dot(9.500, 38.500, 9.500, { s: YOU, w: 5 }); g.push(`rotate(${n2(-p * 360)} 9.
     g.push(`translate(${s.k ? 15 : 24} 18)scale(${n2(z * (s.k ? 0.92 : 1))})`); g.path('M0 -13C12 -13 17 -5 17 2C17 11 9 14 0 14C-9 14 -17 11 -17 2C-17 -5 -12 -13 0 -13ZM-15 -4L-23 -9L-20 3ZM15 -4L23 -9L20 3Z', { f: FISH }); scowl(g); g.pop();
     if (s.k) { g.path(shaft(51 + 2 * up(p), 40, 0, 34, 8, 15, 12), { f: YOU }); return; } const d = 1.5 * up(p); g.path(`M24 ${n2(35 + d)}C30 39 31 44 30 51H18C17 44 18 39 24 ${n2(35 + d)}Z`, { f: YOU }); g.path(`M5 ${n2(39 + d)}l5 6l5 -6M33 ${n2(39 + d)}l5 6l5 -6`, { s: YOU, w: 4.500 });
   },
-  // 鼓：放；瘪：收
+  // 鼓：放；瘪：收。鼓起来肚皮是空的，像吹满的球，剪影也跟「追」的实心脸分得开
   breath(g, p, s) {
-    const v = s.v ?? (s.still ? (s.k ? 0 : 1) : s.k ? 0.25 - 0.25 * up(p) : 0.85 + 0.15 * up(p)), rx = 17 - (1 - v) * -3, ry = 5.500 + 12 * v, cx = 21; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + 0.26, q = 6.500 * v; if (Math.cos(a) > 0.92 || v < 0.3) continue; g.path(`M${n2(cx + rx * Math.cos(a))} ${n2(24 + ry * Math.sin(a))}L${n2(cx + (rx + q) * Math.cos(a))} ${n2(24 + (ry + q) * Math.sin(a))}`, { s: FISH, w: 3 }); }
-    g.path(`M${n2(cx + rx - 2)} 24L${n2(cx + rx + 11)} ${n2(17.500 - v)}Q${n2(cx + rx + 8)} 24 ${n2(cx + rx + 11)} ${n2(30.500 + v)}Z`, { f: FISH }); g.path(`M${n2(cx - rx)} 24A${n2(rx)} ${n2(ry)} 0 0 1 ${n2(cx + rx)} 24A${n2(rx)} ${n2(ry)} 0 0 1 ${n2(cx - rx)} 24Z`, { f: FISH }); g.dot(cx - 9, 24 - ry * 0.3, 2.200, { f: INK, u: 0 }); g.path(`M${n2(cx - rx + 1)} ${n2(24 + ry * 0.12)}h4`, { s: INK, w: 2, u: 0 });
-    const m = 2 * up(p); if (s.k) g.path(`M24 ${n2(12 + m)}l-8 -8M24 ${n2(12 + m)}l8 -8M24 ${n2(36 - m)}l-8 8M24 ${n2(36 - m)}l8 8`, { s: YOU, w: 5 }); else g.path(`M13 ${n2(-1 - m)}L21 ${n2(-7 - m)}L29 ${n2(-1 - m)}M13 ${n2(49 + m)}L21 ${n2(55 + m)}L29 ${n2(49 + m)}`, { s: YOU, w: 4.500 });
+    const v = s.v ?? (s.still ? (s.k ? 0 : 1) : s.k ? 0.25 - 0.25 * up(p) : 0.85 + 0.15 * up(p)), rx = 17 - (1 - v) * -3, ry = 5.500 + 12 * v, cx = 21, belly = Math.max(0, Math.min(1, (v - 0.3) / 0.5)); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + 0.26, q = 6.500 * v; if (Math.cos(a) > 0.92 || v < 0.3) continue; g.path(`M${n2(cx + rx * Math.cos(a))} ${n2(24 + ry * Math.sin(a))}L${n2(cx + (rx + q) * Math.cos(a))} ${n2(24 + (ry + q) * Math.sin(a))}`, { s: FISH, w: 3 }); }
+    g.path(`M${n2(cx + rx - 2)} 24L${n2(cx + rx + 11)} ${n2(17.500 - v)}Q${n2(cx + rx + 8)} 24 ${n2(cx + rx + 11)} ${n2(30.500 + v)}Z`, { f: FISH }); g.path(`M${n2(cx - rx)} 24A${n2(rx)} ${n2(ry)} 0 0 1 ${n2(cx + rx)} 24A${n2(rx)} ${n2(ry)} 0 0 1 ${n2(cx - rx)} 24Z${belly > 0 ? `M${n2(cx - rx + 3.200)} ${n2(24 - ry * 0.12)}A${n2(rx - 3.2)} ${n2(ry * 0.9 * belly)} 0 0 0 ${n2(cx + rx - 3.200)} ${n2(24 - ry * 0.12)}Q${n2(cx)} ${n2(24 - ry * 0.24)} ${n2(cx - rx + 3.200)} ${n2(24 - ry * 0.12)}Z` : ''}`, { f: FISH }); g.dot(cx - 8.500, 24 - ry * 0.46, 2.800, { f: INK, u: 0 }); if (!belly) g.path(`M${n2(cx - rx + 1)} ${n2(24 + ry * 0.12)}h4`, { s: INK, w: 2, u: 0 });
+    const m = 2 * up(p); if (s.k) { const y = ry + 6.500 - m; g.path(`M16 ${n2(16 - y)}l8 8l8 -8M16 ${n2(32 + y)}l8 -8l8 8`, { s: YOU, w: 5 }); } else g.path(`M13 ${n2(-1 - m)}L21 ${n2(-7 - m)}L29 ${n2(-1 - m)}M13 ${n2(49 + m)}L21 ${n2(55 + m)}L29 ${n2(49 + m)}`, { s: YOU, w: 4.500 });
   },
   // 绕过礁石的 S 线，下一个点放大
   arc(g, p, s) {
-    const P: [number, number][] = [[4, 44], [14, 17], [27, 4], [40, 16], [45, 39]], i = s.i ?? 2, c = 'M4 44C6 32 8 24 14 17C18 11 21 5 27 4C34 3 38 9 40 16C42 24 42 32 45 39'; g.path(poly([[25, 17], [37, 45], [12, 45]], 2.500), { f: DIM }); g.path(c, { s: FISH, w: 3, dash: '1 6.5' });
+    const P: [number, number][] = [[4, 44], [14, 17], [27, 4], [40, 16], [45, 39]], i = s.i ?? 3, c = 'M4 44C6 32 8 24 14 17C18 11 21 5 27 4C34 3 38 9 40 16C42 24 42 32 45 39'; g.path(poly([[25, 20], [35, 40], [15, 40]], 2.500), { f: DIM }); g.path(c, { s: FISH, w: 3, dash: '1 6.5' });
     if (i > 0) { const done = ['', 'M4 44C6 32 8 24 14 17', 'M4 44C6 32 8 24 14 17C18 11 21 5 27 4', 'M4 44C6 32 8 24 14 17C18 11 21 5 27 4C34 3 38 9 40 16', c][Math.min(4, i)]!; g.path(done, { s: YOU, w: 5 }); } P.forEach(([x, y], k) => { if (k === i) { g.dot(x, y, 7, { f: YOU }); g.dot(x, y, 11 + (s.still ? 0 : (1 - p) * 8), { s: NOW, w: 2.600, a: s.still ? 1 : 0.4 + 0.6 * p }); } else g.dot(x, y, k < i ? 4 : 4.200, k < i ? { f: YOU } : { f: FISH }); });
   },
   // 俯视：船居中，前方楔形航道，两侧礁石
@@ -171,7 +171,7 @@ export function drawOmen(g: Pen, a: FishAnim, s: { x?: number; y?: number; t?: n
 }
 
 // ───── 给界面用的节点 ─────
-const HEAD = (vb: string, cls: string) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg') as SVGSVGElement; e.setAttribute('viewBox', vb); e.setAttribute('class', cls); e.setAttribute('aria-hidden', 'true'); return e; };
+const HEAD = (vb: string, cls: string) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg') as SVGSVGElement; e.setAttribute('viewBox', vb); e.setAttribute('class', cls); e.setAttribute('aria-hidden', 'true'); e.style.overflow = 'visible'; return e; };
 /** 盘直径约 84，外留箭尖与收缩环的余地：viewBox 116×116，心在 (0,0) */
 export function techIcon(tech: Tech, s: TechState = {}): TechNode {
   const e = HEAD(s.bare ? '-30 -30 60 60' : '-58 -58 116 116', 'tech') as SVGSVGElement & { act: Act; set(s: Partial<TechState>): void }, g = new Pen(), st: TechState = { ...s };
@@ -181,5 +181,5 @@ export type OmenNode = SVGSVGElement & { set(s: { x?: number; y?: number; t?: nu
 export function omenIcon(anim: FishAnim, s: { x?: number; y?: number; t?: number | null; close?: number; spin?: 1 | -1; bare?: boolean } = {}): OmenNode {
   const e = HEAD(s.bare ? '-30 -30 60 60' : '-58 -58 116 116', 'tech omen') as OmenNode, g = new Pen(), st = { ...s }; e.set = (q) => { Object.assign(st, q); drawOmen(g, anim, st); g.commit(e); }; e.set({}); return e;
 }
-/** 字符串版：导出图、Node 里的重叠率脚本用。sil 只留黑剪影，画布同 bare */
-export function techSvg(tech: Tech, s: TechState = {}, sil = false): string { const g = new Pen(); if (sil) g.ink = '#000'; drawTech(g, tech, { ...s, bare: sil || s.bare }, sil); const b = sil || s.bare; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b ? '-30 -30 60 60' : '-58 -58 116 116'}">${g.html()}</svg>`; }
+/** 字符串版：导出图、Node 里的重叠率脚本用。sil 只留黑剪影，画布比 bare 宽四分之一、免得边上的零件被裁掉：量 32px 的图标时按 40px 栅格化，比例才对 */
+export function techSvg(tech: Tech, s: TechState = {}, sil = false): string { const g = new Pen(); if (sil) g.ink = '#000'; drawTech(g, tech, { ...s, bare: sil || s.bare }, sil); const b = sil || s.bare; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${sil ? '-37.5 -37.5 75 75' : b ? '-30 -30 60 60' : '-58 -58 116 116'}">${g.html()}</svg>`; }

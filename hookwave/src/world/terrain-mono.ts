@@ -8,19 +8,20 @@ export { fbm, n2, n3, ridge, type Mono, type MonoKind, type MonoMesh, type SkyTo
 
 /** 平顶冰架：竖直崩解面、横向年层、顶缘裂隙、水下外伸的冰脚 */
 function slab(m: Mono): MonoMesh {
-  const s = m.seed * 3.7, q = m.res ?? 1, nu = mul4(clamp(m.r * 1.25, 40, 176) * q), nv = mul4(44 * q), F = facets(m.seed, 11, 0.24), F2 = facets(m.seed + 9, 27, 0.07), ax = m.ax ?? 1, c = Math.cos(m.rot ?? 0), sn = Math.sin(m.rot ?? 0), H = m.y1;
-  const rr = new Rng(m.seed + 77), cr = Array.from({ length: 7 }, () => [rr.next() * TAU, rr.range(0.012, 0.03), rr.range(0.1, 0.34)] as const);
+  const s = m.seed * 3.7, q = m.res ?? 1, nu = mul4(clamp(m.r * 1.25, 40, 176) * q), nv = mul4(44 * q), F = facets(m.seed, 10, 0.32), F2 = facets(m.seed + 9, 26, 0.12), ax = m.ax ?? 1, c = Math.cos(m.rot ?? 0), sn = Math.sin(m.rot ?? 0), H = m.y1;
+  const rr = new Rng(m.seed + 77), cr = Array.from({ length: 12 }, () => [rr.next() * TAU, rr.range(0.014, 0.045), rr.range(0.12, 0.42)] as const);
   const g = grid(nu, nv, true, (u, v, o) => {
     const th = u * TAU, ct = Math.cos(th), st = Math.sin(th); let R = F(th) * F2(th) * m.r * 0.92, crack = 0;
     for (const [a, w, d] of cr) { const e = Math.abs(((th - a + Math.PI * 3) % TAU) - Math.PI) / w; if (e < 1) crack = Math.max(crack, (1 - e) * d); }
-    const top = H * (1 + 0.16 * n2(ct * 0.8 + s, st * 0.8 + 3)); let y: number, k = 1, ao = 1, snow = 0, blue = crack * 2.2;
+    const top = H * (1 + 0.42 * n2(ct * 0.8 + s, st * 0.8 + 3) + 0.1 * n2(ct * 3 + s, st * 3)); // 四周崩得高低不齐，才不像一块蛋糕
+    let y: number, k = 1, ao = 1, snow = 0, blue = crack * 2.2;
     if (v < 0.18) { const w = v / 0.18; y = lerp(m.y0, -1.5, w); k = lerp(0.72, 1.07, Math.sqrt(w)) - 0.02 * w; blue = 0.6; }
     else if (v < 0.27) { const w = (v - 0.18) / 0.09; y = lerp(-1.5, 3.4, w); k = 1.05 - 0.05 * w - 0.035 * Math.sin(w * Math.PI); blue = Math.max(blue, Math.sin(w * Math.PI) * 0.8); ao = 1 - 0.3 * Math.sin(w * Math.PI); }
     else if (v < 0.66) { const w = (v - 0.27) / 0.39; y = lerp(3.4, top, w); k = 1 - 0.022 * w; }
     else { const w = (v - 0.66) / 0.34; k = 0.978 * (1 - w) ** 0.8; y = top + Math.sqrt(Math.min(w * 6, 1)) * 1.6 + w * 2; snow = smooth(0.0, 0.12, w); }
     if (v >= 1) k = 0;
     const wall = snow > 0 ? 0 : smooth(1, 6, y);
-    R = R * k * (1 - crack * smooth(0.55, 0.97, k) * (0.4 + 0.6 * smooth(0, 10, y))) + wall * (n3(ct * 9 + s, y / 60, st * 9) * m.r * 0.022 + n3(ct * 22, y / 5.5 + s, st * 22) * 0.9 + n2(y / 3.2, s + ct) * 0.35);
+    R = R * k * (1 - crack * smooth(0.55, 0.97, k) * (0.4 + 0.6 * smooth(0, 10, y))) + wall * ((Math.abs(n3(ct * 8 + s, y / 70, st * 8)) - 0.25) * m.r * 0.075 + n3(ct * 22, y / 5.5 + s, st * 22) * 0.9 + n2(y / 3.2, s + ct) * 0.35);
     const ex = R * ct * ax, ez = R * st / ax, wx = m.x + ex * c + ez * sn, wz = m.z - ex * sn + ez * c;
     if (snow > 0) y += fbm(wx / 90 + s, wz / 90, 3) * H * 0.12 * snow + fbm(wx / 22, wz / 22 + s, 2) * 1.1 * snow - crack * 14 * smooth(0.5, 0.95, k);
     if (snow > 0.5) y = flatten(m.flat, wx, wz, y);
@@ -44,7 +45,7 @@ function spire(m: Mono): MonoMesh {
     const ex = px * ax, ez = pz / ax, hh = h * h;
     o[0] = m.x + ex * c + ez * sn + lx * hh; o[1] = y; o[2] = m.z - ex * sn + ez * c + lz * hh;
     o[3] = (1 - 0.55 * clamp(cr * 1.2 - rg * 0.4 - fi * 0.4)) * lerp(0.75, 1, smooth(0, 20, y)); o[4] = clamp(0.5 + n2(ct * 2 + s, y / 30) - 0.2); o[5] = clamp(cr * 1.1 - rg * 0.5);
-  }, CLS.spire, true);
+  }, m.cls ?? CLS.spire, true);
   return { ...g, foot: [ringAt(g, nu, nv, 0.6)] };
 }
 /** 刀锋：斜置岩层，一面是光滑的层面，一面是层层断口的陡崖。u 沿走向，v 自层面坡脚翻过刃口到崖脚 */

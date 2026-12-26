@@ -122,5 +122,5 @@ void main() {
     if (uC1.z > 0.0) S += lit(P, r, h, d, uD1, uC1, sr, sm);
     L += tr * S * (1.0 - st) / max(ex, vec3(1e-7)); tr *= st;
   }
-  L += mix(uFloor0, uFloor1, pow(clamp(d.y, 0.0, 1.0), 0.5)) + uCold * coldGlow(d.y, cos(a)); float l = dot(L, vec3(0.2126, 0.7152, 0.0722)); gl_FragColor = vec4(max(mix(vec3(l), L, uSat), 0.0) / (1.0 + ${COMP} * pow(max(l, 1e-6), 0.6)) * toneK(d.y, cos(a)), 1.0);
+  L += mix(uFloor1, uFloor0, exp(-6.0 * clamp(d.y, 0.0, 1.0))) + uCold * coldGlow(d.y, cos(a)); float l = dot(L, vec3(0.2126, 0.7152, 0.0722)); gl_FragColor = vec4(max(mix(vec3(l), L, uSat), 0.0) / (1.0 + ${COMP} * pow(max(l, 1e-6), 0.6)) * toneK(d.y, cos(a)), 1.0);
 }`;

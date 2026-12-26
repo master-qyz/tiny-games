@@ -21,13 +21,13 @@ interface Rule {
 const forest: Rule['n'] = [0.021, 0.3, 0.44];
 const RULES: Record<Exclude<IslandKind, 'mirror'>, Rule[]> = {
   tropical: [ // 沙滩后头一整圈椰林，坡上才是杂木；火焰树、三角梅点色
-    { sp: [['palm', 5], ['palmTall', 3]], step: 5.4, d: 1.2, h: [1.7, 9], slope: [0, 0.7], s: [0.8, 1.35], n: [0.03, 0.24, 0.42], orient: 'down' },
+    { sp: [['palm', 5], ['palmTall', 3]], step: 5.0, d: 1.25, h: [2.3, 10], slope: [0, 0.7], s: [0.8, 1.35], n: [0.03, 0.24, 0.42], orient: 'down' },
     { sp: [['palm', 3], ['palmTall', 4]], step: 8, d: 0.75, h: [8, 999], slope: [0, 1.0], s: [0.95, 1.5], n: [0.026, 0.3, 0.46], orient: 'down' },
     { sp: [['broadA', 4], ['broadB', 3], ['fig', 3], ['treeFern', 2]], step: 5.6, d: 1.05, h: [5, 999], slope: [0, 1.35], s: [0.62, 1.4], n: forest },
-    { sp: [['flame', 1]], step: 13, d: 0.7, h: [4, 999], slope: [0, 1.0], s: [0.8, 1.4], n: [0.02, 0.42, 0.52] },
-    { sp: [['pandanus', 2], ['palmLow', 2], ['bougain', 2], ['croton', 1], ['hibiscus', 2]], step: 4.4, d: 0.8, h: [1.9, 8], slope: [0, 0.8], s: [0.8, 1.35], n: [0.045, 0.3, 0.46] },
+    { sp: [['flame', 3], ['poui', 2], ['jaca', 2], ['bougain', 1]], step: 6.6, d: 1.0, h: [3.4, 999], slope: [0, 1.15], s: [0.8, 1.4], n: [0.017, 0.5, 0.58] },
+    { sp: [['pandanus', 2], ['palmLow', 2], ['bougain', 2], ['croton', 1], ['hibiscus', 2]], step: 4.0, d: 0.9, h: [2.6, 9], slope: [0, 0.9], s: [0.8, 1.35], n: [0.045, 0.3, 0.46] },
     { sp: [['shrub', 4], ['banana', 3], ['bigleaf', 2], ['bougain', 2], ['bougOr', 1]], step: 4.2, d: 0.95, h: [4.5, 999], slope: [0, 1.7], s: [0.9, 1.7], n: [0.021, 0.28, 0.44] },
-    { sp: [['creeper', 1], ['shoreGrass', 2]], step: 2.6, d: 0.7, h: [1.3, 3.2], slope: [0, 0.4], s: [0.8, 1.5], n: [0.06, 0.4, 0.54], orient: 'normal' },
+    { sp: [['creeper', 1], ['shoreGrass', 2]], step: 2.6, d: 0.7, h: [1.9, 3.8], slope: [0, 0.4], s: [0.8, 1.5], n: [0.06, 0.4, 0.54], orient: 'normal' },
     { sp: [['grass', 6], ['fern', 3], ['meadow', 1]], step: 2.3, d: 0.75, h: [2.4, 999], slope: [0, 1.1], s: [0.8, 1.6], n: [0.04, 0.3, 0.5], orient: 'normal' },
   ],
   mesa: [ // 柱顶一把把大伞，脚下椰子、树蕨、巨叶
@@ -55,7 +55,7 @@ const RULES: Record<Exclude<IslandKind, 'mirror'>, Rule[]> = {
     { sp: [['tussock', 2], ['goldtuft', 1]], step: 2.2, d: 1.2, h: [1.8, 999], slope: [0, 1.4], s: [0.8, 1.6], n: [0.04, 0.3, 0.5], orient: 'normal' },
   ],
   crystal: [
-    { sp: [['jelly', 4], ['jellyBlue', 3], ['willow', 2], ['shroomBig', 2]], step: 8.4, d: 0.9, h: [2.2, 999], slope: [0, 1.0], s: [0.75, 1.45], n: [0.022, 0.32, 0.47] },
+    { sp: [['jelly', 5], ['jellyBlue', 4], ['shroomBig', 2]], step: 8.0, d: 1.0, h: [2.2, 999], slope: [0, 1.0], s: [0.75, 1.45], n: [0.022, 0.32, 0.47] },
     { sp: [['shroom', 3], ['glowbush', 4]], step: 5, d: 0.75, h: [1.8, 999], slope: [0, 1.4], s: [0.6, 1.5], n: [0.034, 0.36, 0.52] },
     { sp: [['glowflower', 3], ['shroomLit', 2], ['nightgrass', 6]], step: 2.3, d: 1, h: [1.3, 999], slope: [0, 1.2], s: [0.8, 1.6], n: [0.035, 0.32, 0.5], orient: 'normal' },
   ],
@@ -67,7 +67,7 @@ const RULES: Record<Exclude<IslandKind, 'mirror'>, Rule[]> = {
     { sp: [['candyPink', 4], ['candyLav', 3], ['candyMint', 2], ['umbraS', 1]], step: 7.4, d: 0.8, h: [3, 999], slope: [0, 1.3], s: [0.75, 1.5], n: [0.02, 0.34, 0.48] },
     { sp: [['bougain', 2], ['shrub', 2], ['croton', 1]], step: 5, d: 0.5, h: [3, 999], slope: [0, 1.2], s: [0.8, 1.5], n: [0.03, 0.42, 0.54] },
     { sp: [['hangroot', 1]], step: 7, d: 0.9, h: [0.5, 9], slope: [0.5, 99], s: [0.8, 1.3], orient: 'wall' },
-    { sp: [['meadow', 3], ['meadowLav', 4], ['wildPink', 3], ['grass', 3]], step: 2.1, d: 1.3, h: [1.8, 999], slope: [0, 1.2], s: [0.9, 1.7], n: [0.04, 0.22, 0.4], orient: 'normal', tint: [1.1, 1.08, 0.95] },
+    { sp: [['meadow', 3], ['meadowLav', 4], ['wildPink', 3], ['grass', 3]], step: 2.1, d: 1.3, h: [1.8, 999], slope: [0, 1.2], s: [0.9, 1.7], n: [0.04, 0.22, 0.4], orient: 'normal', tint: [0.85, 1.12, 1.1] },
   ],
   home: [
     { sp: [['palm', 5], ['palmTall', 2]], step: 6, d: 0.9, h: [1.6, 7], slope: [0, 0.6], s: [0.8, 1.25], n: [0.03, 0.3, 0.48], orient: 'down' },
@@ -124,16 +124,16 @@ export function buildFlora(c: IslandCtx): Part {
       // 树种按另一层噪声成簇，不是每棵随机
       let w = ((fbm2(x * 0.03 + 9, z * 0.03, def.seed + 31, 2) * 1.7 - 0.35) * 0.65 + pk * 0.35) * tot, id = ru.sp[0]![0]; for (const s of ru.sp) { id = s[0]; w -= s[1]; if (w <= 0) break; }
       const sp = SPECS[id]!, s = (ru.s[0] + (ru.s[1] - ru.s[0]) * sc) * (ground ? 1 : big) * (sp.kind === 'tree' && h < 7 && !ru.orient ? 0.82 : 1), yaw = ru.orient === 'down' ? Math.atan2(gz, -gx) + (yw - 0.5) * 1.6 : ru.orient === 'wind' ? wd + (yw - 0.5) * 0.7 : ru.orient === 'wall' ? Math.atan2(-gx, -gz) + (yw - 0.5) * 0.5 : yw * 6.283;
-      const hue = fbm2(x * 0.014 + 3, z * 0.014 + 8, def.seed + 5, 2) - 0.5, l = 0.82 + v3 * 0.36, tb = ru.tint ?? [1, 1, 1], t = [tb[0] * l * (1 + hue * 0.75), tb[1] * l * (1 + hue * 0.18), tb[2] * l * (1 - hue * 0.5)] as const;
+      const hue = fbm2(x * 0.014 + 3, z * 0.014 + 8, def.seed + 5, 2) - 0.5, l = 0.82 + v3 * 0.36, tb = ru.tint ?? [1, 1, 1], t = [tb[0] * l * (1 + hue * 1.7), tb[1] * l * (1 + hue * 0.35), tb[2] * l * (1 - hue * 1.1)] as const;
       put(id, sp.variants > 1 && yw > 0.5 ? 1 : 0, x, h - (ground ? 0.02 : 0.12 + Math.min(1.2, sl) * 0.35 + (ru.sink ?? 0)), z, yaw, s, t, ru.orient === 'normal' ? nv.set(-gx, 1, -gz).normalize().clone() : undefined);
     }
   });
   // 蘑菇顶、拱顶挑出岩脚之外，高度场里那底下是水：直接照岩体网格栽
-  if (c.own && (kind === 'mesa' || kind === 'tropical' || kind === 'home')) for (const [mi, m] of c.own.meshes.entries()) {
-    const src = c.own.monos[mi]!; if (src.kind !== 'tower' || !m.grid) continue; const [nu, nv, lip] = m.grid, P0 = m.pos, W0 = nu + 1, cx = P0[(nv * W0) * 3]!, cz = P0[(nv * W0) * 3 + 2]!, mesa = kind === 'mesa', area = 3.14 * src.r * src.r, n = Math.round(area * (mesa ? 0.085 : 0.12) * (0.5 + 0.5 * Math.min(1, q.flora)));
+  if (c.own && (kind === 'mesa' || kind === 'tropical' || kind === 'home' || kind === 'sky')) for (const [mi, m] of c.own.meshes.entries()) {
+    const src = c.own.monos[mi]!; if ((src.kind !== 'tower' && !(src.kind === 'sky' && src.x !== def.x)) || !m.grid) continue; const [nu, nv, lip] = m.grid, P0 = m.pos, W0 = nu + 1, cx = P0[(nv * W0) * 3]!, cz = P0[(nv * W0) * 3 + 2]!, mesa = kind === 'mesa', air = kind === 'sky', area = 3.14 * src.r * src.r, n = Math.round(area * (mesa ? 0.085 : air ? 0.05 : 0.12) * (0.5 + 0.5 * Math.min(1, q.flora)));
     const at = (u: number, t: number): [number, number, number] => { const f = lip + (1 - t) * (nv - lip), j = Math.min(nv - 1, Math.floor(f)), k = f - j, i = Math.floor(u * nu) % nu, a = (j * W0 + i) * 3, b = a + W0 * 3; return [P0[a]! + (P0[b]! - P0[a]!) * k - def.x, P0[a + 1]! + (P0[b + 1]! - P0[a + 1]!) * k, P0[a + 2]! + (P0[b + 2]! - P0[a + 2]!) * k - def.z]; };
     const got: [number, number][] = []; for (let i = 0; i < n; i++) {
-      const rim = i % 3 === 2 && i > 5, [x, y, z] = at(R.next(), rim ? R.range(0.84, 0.97) : Math.sqrt(R.next()) * 0.9), pk = R.next(), yw = R.next(), l = 0.86 + R.next() * 0.28; if (blocked(x, z, 2)) continue; const first = i < 1 || (mesa && src.r > 19 && i < 4 + src.r / 6), id = first && mesa ? (src.r > 13 ? 'umbra' : 'umbraS') : rim ? (pk < 0.55 ? 'bougain' : pk < 0.8 ? 'shrub' : 'bigleaf') : mesa ? (pk < 0.24 ? 'umbraS' : pk < 0.4 ? 'treeFern' : pk < 0.52 ? 'palm' : pk < 0.72 ? 'bougain' : pk < 0.86 ? 'bigleaf' : 'shrub') : pk < 0.3 ? 'palm' : pk < 0.55 ? 'shrub' : pk < 0.8 ? 'bougain' : 'broadA', tree = SPECS[id]!.kind === 'tree';
+      const rim = i % 3 === 2 && i > 5, [x, y, z] = at(R.next(), rim ? R.range(0.84, 0.97) : Math.sqrt(R.next()) * 0.9), pk = R.next(), yw = R.next(), l = 0.86 + R.next() * 0.28; if (blocked(x, z, 2)) continue; const first = i < 1 || (mesa && src.r > 19 && i < 4 + src.r / 6), id = air ? (pk < 0.24 ? 'candyPink' : pk < 0.42 ? 'candyLav' : pk < 0.52 ? 'candyMint' : pk < 0.8 ? 'bougain' : 'shrub') : first && mesa ? (src.r > 13 ? 'umbra' : 'umbraS') : rim ? (pk < 0.55 ? 'bougain' : pk < 0.8 ? 'shrub' : 'bigleaf') : mesa ? (pk < 0.24 ? 'umbraS' : pk < 0.4 ? 'treeFern' : pk < 0.52 ? 'palm' : pk < 0.72 ? 'bougain' : pk < 0.86 ? 'bigleaf' : 'shrub') : pk < 0.3 ? 'palm' : pk < 0.55 ? 'shrub' : pk < 0.8 ? 'bougain' : 'broadA', tree = SPECS[id]!.kind === 'tree';
       if (tree && got.some(([a, b]) => Math.hypot(a - x, b - z) < (first ? 12.5 : 6))) continue; if (Math.abs(H(x, z) - y) < 1.5 && !first) continue; if (tree) got.push([x, z]);
       const [gx, , gz] = first && i < 1 ? [cx - def.x + (R.next() - 0.5) * src.r * 0.5, 0, cz - def.z + (R.next() - 0.5) * src.r * 0.5] : [x, 0, z]; put(id, yw > 0.5 && SPECS[id]!.variants > 1 ? 1 : 0, gx, y - 0.35, gz, yw * 6.283, (first && mesa ? Math.min(1.35, Math.max(0.7, src.r / 21)) : 0.7 + pk * 0.4) * (mesa ? 1 : 0.8), [l, l, l]);
     }

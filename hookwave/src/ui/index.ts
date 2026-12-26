@@ -7,13 +7,13 @@
 //   ui.onAct((a) => …) 收全部按钮；也会写进 touch.act，读后请清空，两条路选一条
 //   ui.touch 每帧读：strike / skill / act 是「置位即留」，读后清零；其余为持续量。ui.isTouch 为假时可忽略
 //   ui.device 与根元素上的 in-keys / in-mouse / in-pad / in-touch 跟着最后一次输入设备走；菜单里的手柄由 dom-pad.ts 翻成键码
-//   ui.sea?.(id) 换海时调一次：弦、标题牌、焦点的主色跟着换
+//   主色（弦、标题牌、焦点）跟着 ui.sail 里的 region 自己换；不经过航行的换海（过场、菜单预览）调 ui.sea?.(id)
 //   ui.settings 的 slow / latency / hold / quality / shake 等由主循环取用；vol 由界面直接 audio.setVolumes
 import type { AudioApi } from '../audio/api';
 import type { NpcDef } from '../data/quests/types';
 import type { PEvent, Progress } from '../sim/progress/api';
 import type { Device, UiApi, UiAct, UiSettings } from './api';
-import type { Tech } from '../core/types';
+import type { RegionId, Tech } from '../core/types';
 import { TECH_INFO } from '../core/types';
 import { BAIT_MAP } from '../data/baits';
 import { CHAINS } from '../data/chains';
@@ -43,6 +43,7 @@ import { StringView } from './hud-string';
 import { Title } from './title';
 import * as Icons from './icons';
 import { Notices, chapterSub } from './toast';
+import { DEMOS } from './unlock-demo';
 import { Touch, layout, autoStrike, type Layout, type TouchMode } from './touch';
 import { loadSettings, measure, saveSettings, setSea, fontsReady, type View } from './theme';
 export { registerPanel, autoStrike, fontsReady };
@@ -61,12 +62,13 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   const lock = h('div.portrait-lock', null, icon('rotate'), h('p', null, tr('Turn your phone sideways')));
   const ui: UiApi = {
     root, touch: touch.state, settings, act: press, get modal() { return modal(); }, get isTouch() { return touch.isTouch; }, mode(m) { if (m === 'harbor' && mode !== m) harbor.top(); mode = m; applyMode(); },
-    sail(i, dt) { sail.update(i, dt); }, cast(i, dt) { cast.update(i, dt); }, harbor(i) { harbor.update(i); }, fight(s, ev, pts, dt) { fight.update(s, ev, pts, dt); rule.update(s, dt); for (const e of ev) if (e.k === 'teach') ui.teach({ tech: e.tech, title: TECH_INFO[e.tech].name, text: TECH_INFO[e.tech].tip + (touch.isTouch || !HANDS[e.tech] ? '' : ` (${HANDS[e.tech]})`) }); touch.tick(0, s.line.reelSpeed, s.chain.hold); },
+    sail(i, dt) { if (i.region.id !== seaNow) sea(i.region.id); sail.update(i, dt); }, cast(i, dt) { cast.update(i, dt); }, harbor(i) { harbor.update(i); }, fight(s, ev, pts, dt) { fight.update(s, ev, pts, dt); rule.update(s, dt); for (const e of ev) if (e.k === 'teach') ui.teach({ tech: e.tech, title: TECH_INFO[e.tech].name, text: TECH_INFO[e.tech].tip + (touch.isTouch || !HANDS[e.tech] ? '' : ` (${HANDS[e.tech]})`) }); touch.tick(0, s.line.reelSpeed, s.chain.hold); },
     fightStart(i) { fight.start(i); rule.start(); }, open(p, arg) { panels.open(p, arg); }, close() { panels.close(); }, dialog: (l) => dialog.play(l), subtitle: (l, s) => notes.subtitle(l, s), toast: (t, k) => notes.toast(t, k), banner: (t, s, k) => notes.banner(t, s, k), fade: (v, s, c) => notes.fade(v, s, c),
     onSettings(f) { setCbs.add(f); f(settings); return () => { setCbs.delete(f); }; }, onAct(f) { actCbs.add(f); return () => { actCbs.delete(f); }; }, catchCard: (i) => cards.catchCard(i), named: (i) => namedCard({ ui, audio, progress, show: (...a) => cards.show(...a) }, i), loss: (i) => cards.loss(i), title: (i) => title.show(i), logo: (s) => notes.logo(s), countdown: (n) => notes.countdown(n), confirm: (o) => panels.confirm(o),
-    teach(o) { notes.teach(o && { art: o.tech && techIcon(o.tech), title: o.title, text: o.text, sec: o.sec }); }, unlock: (i) => notes.unlock(i), sea: (r) => setSea(root, r), loading: (p, l) => notes.loading(p, l), get device() { return device; }, tick(dt) { panels.tick(dt); dialog.tick(dt); cards.tick(dt); title.tick(dt); notes.tick(dt, modal(), mode !== 'fight' && mode !== 'cine' && mode !== 'none'); pad.poll(modal() || mode === 'harbor', dt); if (mode !== 'fight') touch.tick(dt); if ((slowT -= dt) <= 0) { slowT = 0.3; corner.tick(); corner.badge('quest', progress.quests().some((q) => q.state === 'ready')); } }, progress(ev) { show(ev); },
+    teach(o) { notes.teach(o && { art: o.tech && techIcon(o.tech), title: o.title, text: o.text, sec: o.sec }); }, unlock: (i) => notes.unlock(i), sea: (r) => sea(r), loading: (p, l) => notes.loading(p, l), get device() { return device; }, tick(dt) { panels.tick(dt); dialog.tick(dt); cards.tick(dt); title.tick(dt); notes.tick(dt, modal(), mode !== 'fight' && mode !== 'cine' && mode !== 'none'); pad.poll(modal() || mode === 'harbor', dt); if (mode !== 'fight') touch.tick(dt); if ((slowT -= dt) <= 0) { slowT = 0.3; corner.tick(); corner.badge('quest', progress.quests().some((q) => q.state === 'ready')); } }, progress(ev) { show(ev); },
   };
   fight.onSay = (t) => notes.say(t); notes.onBand = () => { fight.prompt.lift = notes.bandH ? notes.bandH + 26 * (view?.k ?? 1) : 0; fight.teaching = notes.teachOn; cls(root, 'has-cap', notes.capOn); };
+  let seaNow: RegionId | null = null; const sea = (r: RegionId) => { seaNow = r; setSea(root, r); };
   const rule = new NamedHud(); notes.band.append(rule.el); fight.el.prepend(rule.rule); /* 压在招式纸片底下 */ rule.onSize = () => { notes.bandH = notes.band.offsetHeight; notes.onBand?.(); };
   let slowT = 0; const panels = new Panels(ui, progress, audio, root, () => sync()), cards = new Cards(ui, progress, audio, () => sync()), title = new Title(ui, audio, () => sync()), harbor = new HarborHud(press, audio, ui);
   notes.onBig = () => sync(); const modal = () => panels.open_ || dialog.open || cards.open || title.open || notes.bigOn; setDeny((why) => { audio.play('ui.deny'); notes.toast(why, 'bad'); });
@@ -91,7 +93,7 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   /** 单位、弦的帧率与动静都跟着设置走 */
   const apply = () => { setUnits(settings.units); strings.calm(settings.calm); strings.fps(settings.quality === 'low' ? 20 : settings.quality === 'mid' ? 30 : 60); };
   registerBuiltins({ get: () => settings, set: put, act, inFight: () => mode === 'fight' || mode === 'cast', hooked: () => mode === 'fight', atTitle: () => title.open });
-  touch.onKind = place; touch.tap = press; addEventListener('resize', place); visualViewport?.addEventListener('resize', place); audio.setVolumes(settings.vol); apply(); place(); setSea(root, progress.s.region); void fontsReady().then(place);
+  touch.onKind = place; touch.tap = press; addEventListener('resize', place); visualViewport?.addEventListener('resize', place); audio.setVolumes(settings.vol); apply(); place(); sea(progress.s.region); void fontsReady().then(place);
   addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
   addEventListener('pointermove', (e: PointerEvent) => { if (e.pointerType === 'mouse' && device !== 'mouse' && Math.abs(e.movementX) + Math.abs(e.movementY) > 2) setDevice('mouse'); }, { passive: true }); addEventListener('keydown', () => setDevice('keys'), true); addEventListener('pointerdown', (e: PointerEvent) => setDevice(e.pointerType === 'mouse' ? 'mouse' : 'touch'), true);
   // 键盘：有界面开着就全部吃掉，游戏层听不到。按住不放的重复事件只放行方向键，免得刚抛竿的空格把卡片点掉
@@ -115,7 +117,7 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
     for (const e of ev) switch (e.k) {
       case 'coin': coin += e.v; break; case 'pearl': pearl += e.v; break; case 'mat': mats.set(e.id, (mats.get(e.id) ?? 0) + e.n); break;
       case 'item': if (e.id === 'coin') coin += e.n; else if (e.id === 'pearl') pearl += e.n; else items.set(e.id, (items.get(e.id) ?? 0) + e.n); break;
-      case 'level': { const tag = T`LEVEL ${e.lv}`, l = unlocksAt(e.lv); notes.toast(tag, 'gold', 'up'); for (const u of l) { const w = u as typeof u & { title?: string }; void notes.unlock(u.big ? { big: true, tag, title: BIG[u.id] ?? w.title ?? u.text, text: BIG[u.id] ? u.text : undefined, icon: BIG_ICON[u.id] } : { title: w.title ?? u.text }); } break; }
+      case 'level': { const tag = T`LEVEL ${e.lv}`, l = unlocksAt(e.lv); notes.toast(tag, 'gold', 'up'); for (const u of l) { const w = u as typeof u & { title?: string }; void notes.unlock(u.big ? { big: true, tag, title: BIG[u.id] ?? w.title ?? u.text, text: BIG[u.id] ? u.text : undefined, icon: 'star', demo: DEMOS[u.id] } : { title: w.title ?? u.text }); } break; }
       case 'token': notes.toast(T`${plus(e.v)} Encore tokens`, 'gold'); break;
       case 'soul': notes.banner(SOULS[e.sp]?.name ?? spName(e.sp), e.rank > 1 ? T`${spName(e.sp)}, rank ${e.rank}` : spName(e.sp), 'soul'); break;
       case 'quest': { const q = QUEST_MAP.get(e.id); if (q) notes.toast(e.state === 'new' ? T`New: ${q.name}` : e.state === 'done' ? T`Done: ${q.name}` : e.state === 'ready' ? T`Ready to turn in: ${q.name}` : q.name, 'quest'); break; }
@@ -129,5 +131,5 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   }
   return ui;
 }
-/** 独占一屏的大事：标题与图标。说明文字用 data/unlocks.ts 的 text */
-const BIG: Record<string, string> = { schools: tr('Styles'), companion1: tr('Bandmates'), heart1: tr('Cores'), ult: tr('The Drop'), bond: tr('Mashups'), heart2: tr('Second Core'), cap: tr('Max Level') }, BIG_ICON: Record<string, string> = { schools: 'flow', companion1: 'crew', heart1: 'star', ult: 'volt', bond: 'remix', heart2: 'star', cap: 'star' };
+/** 独占一屏的大事：标题。演示在 unlock-demo.ts，说明文字用 data/unlocks.ts 的 text */
+const BIG: Record<string, string> = { schools: tr('Styles'), companion1: tr('Bandmates'), heart1: tr('Cores'), ult: tr('The Drop'), bond: tr('Mashups'), heart2: tr('Second Core'), cap: tr('Max Level') };
