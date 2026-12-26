@@ -44,9 +44,8 @@ export class Angling {
   /** 一份此刻此地的咬钩条件 */
   query(rng = this.rng): BiteQuery {
     const g = this.g, s = g.progress.s, lo = g.progress.loadout(g.buffs()), bait = lo.bait ? BAIT_MAP.get(lo.bait.id) : null, day = dailyRun(g.st.region, s.day, s.seed), h = this.hook, zone = zoneAt(g.st.region, h.x, h.z, g.env.s), boost: Record<string, number> = { ...g.st.life.boostAt(h.x, h.z) }; if (day && zone?.id === day.zone.id) for (const k in day.boost) boost[k] = (boost[k] ?? 1) * day.boost[k]!;
-    // 手上任务点名要的鱼更肯露面：越稀罕加得越多，免得一百多竿才等来一条。时辰、天气、深浅、饵照旧得对
-    for (const v of g.progress.quests()) { const t = v.state === 'active' ? v.def.steps[v.step]?.goal : null; if (t && (t.g === 'catch' || t.g === 'free') && t.sp) boost[t.sp] = (boost[t.sp] ?? 1) * [1, 1.5, 3, 7, 16, 24][SPECIES_MAP.get(t.sp)?.rarity ?? 0]!; }
-    return biteQuery({ region: g.st.region, x: h.x, z: h.z, field: { depthAt: g.st.depthAt }, depth: this.depth, bait: bait ? { id: bait.id, tags: bait.tags, size: bait.size } : null, env: g.env.s, rng, stats: lo.stats, flags: g.progress.seaFlags(), boost, seen: (sp) => s.dex[sp]?.n ?? 0, rivals: g.progress.rivalsIn(g.st.region.id) });
+    const want = g.progress.quests().flatMap((v) => { const t = v.state === 'active' ? v.def.steps[v.step]?.goal : null; return t && (t.g === 'catch' || t.g === 'free') && t.sp ? [t.sp] : []; });
+    return biteQuery({ region: g.st.region, x: h.x, z: h.z, field: { depthAt: g.st.depthAt }, depth: this.depth, bait: bait ? { id: bait.id, tags: bait.tags, size: bait.size } : null, env: g.env.s, rng, stats: lo.stats, flags: g.progress.seaFlags(), boost, seen: (sp) => s.dex[sp]?.n ?? 0, rivals: g.progress.rivalsIn(g.st.region.id), want });
   }
   private look(force = false) { const p = this.hookPos(this.yaw, this.phase === 'power' ? this.dist : 15); if (this.phase === 'aim' || this.phase === 'power') this.hook.set(p.x, 0, p.z); if (!force && this.tableT > 0) return; this.tableT = 0.7; const q = this.query(), w = this.g.eco.water({ ...q, seen: undefined }); this.q = q; this.table = w.top.slice(0, 5).map((x) => ({ sp: x.sp, known: (this.g.progress.s.dex[x.sp]?.seen ?? 0) > 0, p: x.p })); }
   act(a: string): boolean {

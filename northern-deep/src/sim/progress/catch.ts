@@ -33,7 +33,7 @@ function learn(c: Core, f: FishInstance, q: number, share: number) {
 }
 function drops(c: Core, f: FishInstance, st: Stats, region: RegionId) {
   const g = c.rng('drop'), sp = c.sp(f.sp), luck = st.luck; const n = Math.ceil(f.tier / 2) * (f.big ? 2 : 1); c.mat(`scale:${sp.clan}`, n + (g.chance(clamp((luck - 1) * 0.8)) ? 1 : 0));
-  if (g.chance(clamp(0.25 * luck * (f.big ? 2 : 1)))) c.mat(`core:${region}`, 1); if (f.tier >= 9) c.mat(`core:${region}`, 3);
+  if (g.chance(clamp((0.2 + 0.05 * f.tier) * luck * (f.big ? 2 : 1)))) c.mat(`core:${region}`, 1); if (f.tier >= 9) c.mat(`core:${region}`, 3);
   // 首次另有三颗珍珠；重温时遗物照给，好让一位海主能配出不止一件装备
   if (f.tier >= 9) { c.mat(`relic:${f.sp}`, 1); if (!c.s.flags['relic:' + f.sp]) { c.pearl(3); c.s.flags['relic:' + f.sp] = 1; } }
   let p = 0; if (f.gold) p += 1 + Math.floor(f.tier / 4); if (g.chance(clamp((f.big ? 0.12 : 0) + (f.tier >= 9 ? 0.5 : f.tier >= 7 ? 0.14 : f.tier >= 5 ? 0.03 : 0) * luck))) p++; c.pearl(p);

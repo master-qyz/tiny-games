@@ -70,7 +70,7 @@ export const perHour = (lv: number) => ({ n: HN(lv), coin: Math.exp(HC(lv)), xp:
 /** 每升一级预期的小时数：8 分钟到 3 级，约 2 小时到 8 级，60 级约 32 小时 */
 export const lvHours = (lv: number) => [0, 0.055, 0.08, 0.24, 0.33, 0.38, 0.42, 0.46][lv] ?? curve([8, 15, 23, 31, 39, 47, 54, 59], [0.48, 0.52, 0.54, 0.56, 0.6, 0.66, 0.72, 0.8])(lv);
 /** 钓鱼之外的经验（任务、委托、首见、升阶、链名）要占近一半，开头事事新鲜，占得更多 */
-const XP_SIDE = curve([1, 3, 7, 12, 20, 60], [1.9, 2.8, 2.8, 2.4, 2, 1.9]);
+const XP_SIDE = curve([1, 3, 7, 12, 20, 60], [1.9, 2.8, 2.8, 2.7, 2.6, 2.6]);
 export const xpNeed = (lv: number) => (lv >= MAX_LV ? Infinity : Math.round((perHour(lv).xp * lvHours(lv) * XP_SIDE(lv)) / 5) * 5 || 5);
 /** 满级后溢出的经验折成钱 */
 export const XP_TO_COIN = 0.6;

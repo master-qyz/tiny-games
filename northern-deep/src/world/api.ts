@@ -45,7 +45,7 @@ export interface RideState {
 }
 export type RideWaves = (h: (x: number, z: number) => number, x: number, z: number, yaw: number, len: number, beam: number, dt: number, st: RideState) => void;
 /** boost 的键可为鱼种 id、族类 id 或 '*'，值为倍率；bait.size 为饵的适口体型级；rivals 为本海域的老相识，条件合适时可能再咬钩；fresh=false 关闭新鱼保底（界面查询用） */
-export interface BiteQuery { region: RegionDef; x: number; z: number; zone: FishZone | null; kind: ZoneKind; floor: number; /** 下钩深度 */ depth: number; bait: { id: string; tags: BaitTag[]; size?: [number, number] } | null; env: EnvState; stats: Stats; flags: Record<string, number>; rng: Rng; /** 渔汛、委托等临时加权 */ boost?: Record<string, number>; seen?: (sp: string) => number; rivals?: FishInstance[]; fresh?: boolean }
+export interface BiteQuery { region: RegionDef; x: number; z: number; zone: FishZone | null; kind: ZoneKind; floor: number; /** 下钩深度 */ depth: number; bait: { id: string; tags: BaitTag[]; size?: [number, number] } | null; env: EnvState; stats: Stats; flags: Record<string, number>; rng: Rng; /** 渔汛、委托等临时加权 */ boost?: Record<string, number>; seen?: (sp: string) => number; /** 任务点名要的鱼，条件对了保底露面 */ want?: string[]; rivals?: FishInstance[]; fresh?: boolean }
 /** ecology.ts */
 export interface Ecology {
   /** 该处该时会咬钩的鱼与相对权重（界面「水情」与机器人都用） */

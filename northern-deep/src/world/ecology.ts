@@ -86,9 +86,14 @@ const COLOR: Record<ZoneKind, string[]> = {
 const WX_LINE: Partial<Record<WeatherId, string>> = { rain: '雨点打在水面上，鱼的胆子大了些。', storm: '浪底下乱成一锅，咬钩的都是狠角色。', mist: '雾压着水，弦音传得特别远。', still: '太静了，它们听得见你换脚。', ash: '灰落进水里，有鱼当成饭在吃。', snow: '雪化在水面，底下反倒暖和。', aurora: '光落下来的地方，影子是绿的。' };
 const plural = (n: number) => (n > 0.45 ? '多半是' : n > 0.2 ? '常见' : '偶有');
 
+/** 手上任务点名的鱼：条件对得越齐，至少占到一成六的份，免得几十竿等一条。条件不对照样不来 */
+function lift(a: { sp: string; w: number }[], q: BiteQuery) {
+  for (const id of q.want!) { const x = a.find((k) => k.sp === id), s = SPECIES_MAP.get(id); if (!x || !s) continue; const fit = Math.min(1, inZone(s, q) * inDepth(s, q.depth, q.floor) * inSlots(s, q.env) * inWeather(s, q.env) * Math.min(1, inBait(s, q.bait))), k = 0.16 * fit, rest = a.reduce((n, y) => n + y.w, 0) - x.w; x.w = Math.max(x.w, (rest * k) / (1 - k)); }
+}
+
 export function createEcology(o: { make?: MakeFish } = {}): EcologyPlus {
   const make = o.make ?? makeFish; let dry = 0; // 连续多少竿没碰到新鱼
-  const table: EcologyPlus['table'] = (q) => { const a: { sp: string; w: number }[] = []; for (const s of speciesIn(q.region.id)) if (free(s)) { const w = weigh(s, q, dry); if (w > 1e-5) a.push({ sp: s.id, w }); } return a.sort((x, y) => y.w - x.w); };
+  const table: EcologyPlus['table'] = (q) => { const a: { sp: string; w: number }[] = []; for (const s of speciesIn(q.region.id)) if (free(s)) { const w = weigh(s, q, dry); if (w > 1e-5) a.push({ sp: s.id, w }); } if (q.want?.length) lift(a, q); return a.sort((x, y) => y.w - x.w); };
   const odds = (q: BiteQuery, s: Species, n: number) => ({ big: q.rng.chance(Math.min(0.5, 0.05 * q.stats.big * (1 + 0.4 * n) * (q.zone?.secret ? 1.6 : 1) * (s.tier >= 7 ? 0.7 : 1))), gold: q.rng.chance(Math.min(0.25, (1 / 60) * q.stats.gold * (1 + 0.15 * n))) });
   const spawn = (s: Species, q: BiteQuery, n: number): FishInstance => { const o = odds(q, s, n); return make(s, q.rng, { region: q.region.id, ...o, mood: moodOf(s, q.env, q.rng) ?? null }); };
   /** 等口 3~12 秒：小鱼快、大鱼慢；水里对路的鱼越多来得越快 */
@@ -145,9 +150,9 @@ export function locate(r: RegionDef, x: number, z: number, floor: number, env?: 
   const sd = r.seabed.depth; return { zone: null, kind: floor < Math.min(13, sd * 0.45) ? 'shore' : floor >= Math.max(45, sd * 1.15) ? 'deep' : 'open' };
 }
 /** 拼一份 BiteQuery。depth 会按当地水深截断 */
-export function biteQuery(o: { region: RegionDef; x: number; z: number; field?: Pick<HeightField, 'depthAt'>; floor?: number; depth: number; bait?: BiteQuery['bait']; env: EnvState; rng: Rng } & Partial<Pick<BiteQuery, 'stats' | 'flags' | 'boost' | 'seen' | 'rivals'>>): BiteQuery {
+export function biteQuery(o: { region: RegionDef; x: number; z: number; field?: Pick<HeightField, 'depthAt'>; floor?: number; depth: number; bait?: BiteQuery['bait']; env: EnvState; rng: Rng } & Partial<Pick<BiteQuery, 'stats' | 'flags' | 'boost' | 'seen' | 'rivals' | 'want'>>): BiteQuery {
   const floor = Math.max(o.floor ?? 0, o.field?.depthAt(o.x, o.z) ?? 0) || o.region.seabed.depth, at = locate(o.region, o.x, o.z, floor, o.env);
-  return { region: o.region, x: o.x, z: o.z, zone: at.zone, kind: at.kind, floor, depth: Math.min(o.depth, Math.max(0.5, floor - 0.3)), bait: o.bait ?? null, env: o.env, stats: o.stats ?? { ...BASE_STATS }, flags: o.flags ?? {}, rng: o.rng, boost: o.boost, seen: o.seen, rivals: o.rivals };
+  return { region: o.region, x: o.x, z: o.z, zone: at.zone, kind: at.kind, floor, depth: Math.min(o.depth, Math.max(0.5, floor - 0.3)), bait: o.bait ?? null, env: o.env, stats: o.stats ?? { ...BASE_STATS }, flags: o.flags ?? {}, rng: o.rng, boost: o.boost, seen: o.seen, rivals: o.rivals, want: o.want };
 }
 /** 每天每片海一处鱼汛：某种常见鱼在某个钓点扎堆。鱼市、茶摊都会说起 */
 export function dailyRun(r: RegionDef, day: number, seed: number): { zone: FishZone; sp: string; boost: Record<string, number>; text: string } | null {

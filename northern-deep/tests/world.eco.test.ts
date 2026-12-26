@@ -74,3 +74,11 @@ describe('钓点', () => {
   it('每片海的秘境都有机会开', () => { for (const r of REGION_LIST) for (const z of r.zones.filter((k) => k.secret)) { if (z.secret!.weather) expect(z.secret!.weather.some((w) => r.weather.some((x) => x.id === w)), z.name).toBe(true); let open = 0; for (let s = 1; s <= 4; s++) { const e = createEnv(r, s); for (let t = 0; t < 12000; t += 5) { e.tick(5); open += +secretOpen(z, e.s); } } expect(open, z.name).toBeGreaterThan(0); } });
   it('每日鱼汛可复现、在本海域、钓得到', () => { for (const r of filled) for (let d = 1; d < 8; d++) { const a = dailyRun(r, d, 1)!; expect(dailyRun(r, d, 1)).toEqual(a); expect(SPECIES_MAP.get(a.sp)!.zones).toContain(a.zone.kind); } const k = biteQuery({ region: REGIONS.qingluo, x: 40, z: 60, floor: 6, depth: 99, env: createEnv('qingluo').s, rng: new Rng(1) }); expect(k.depth).toBeLessThan(6); expect(k.zone?.id).toBe('q1'); });
 });
+
+describe('任务点名的鱼', () => {
+  it('水情与饵都对了至少占一成多，差一样照旧不来', () => {
+    const R = REGIONS.qingluo, z = R.zones.find((k) => k.name === '花礁园')!, env = createEnv(R, 3), eco = createEcology(), s = SPECIES_MAP.get('haima')!; env.setWeather('clear', 0); env.setTime(6);
+    const share = (want: string[], bait: BaitTag) => { const t = eco.table(biteQuery({ region: R, x: z.x, z: z.z, floor: z.depth, depth: z.depth * 0.7, env: env.s, rng: new Rng(1), want, bait: { id: 'x', tags: [bait] } })), sum = t.reduce((a, x) => a + x.w, 0); return (t.find((x) => x.sp === 'haima')?.w ?? 0) / sum; };
+    expect(share(['haima'], s.baits[0]!)).toBeGreaterThan(0.12); expect(share(['haima'], s.baits[0]!)).toBeGreaterThanOrEqual(share([], s.baits[0]!)); expect(share(['haima'], TAGS.flat().find((t) => !s.baits.includes(t))!)).toBeLessThan(0.05); expect(share(['hundun'], 'spirit')).toBe(share([], 'spirit'));
+  });
+});
