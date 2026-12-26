@@ -5,7 +5,7 @@ import type { EnvState, RegionDef, RGB } from '../../core/types';
 import { Rng } from '../../core/rng';
 import { clamp, lerp, TAU } from '../../core/math';
 import { LAYER, patchMaterial, setLayer, U } from '../shared';
-import { n2 } from '../../world/terrain-mono';
+import { n2 } from '../../world/terrain-grid';
 import type { LandField } from '../../world/terrain';
 import type { LandUniforms } from './terrain-glsl';
 
@@ -53,10 +53,10 @@ const MAKE: Record<Kind, (r: Rng, fine: boolean) => THREE.InstancedBufferGeometr
   worms: (r) => { const m = new Mesh3(); for (let i = 0; i < 10; i++) { const a = r.next() * TAU, d = Math.sqrt(r.next()) * 0.34, x = Math.cos(a) * d, z = Math.sin(a) * d, h = r.range(0.3, 0.8), t: V = [x * 1.3, h, z * 1.3]; m.tube([x, -0.05, z], t, 0.022, 0.026, 5, 0.9, 1.1, 0, h * 0.12); m.tube(t, [t[0], h + 0.11, t[2]], 0.026, 0.045, 5, -0.7, -1.2, h * 0.12, h * 0.2); } return m.done(); },
   rock: (r, fine) => { const m = new Mesh3(), S = r.range(0, 90), D = fine ? [16, 7, 10, 4] : [12, 5, 8, 3]; /* 隔着水看，几百块摞起来曾占全场两成三角 */ for (const [cx, cz, q, h] of [[0, 0, 0.5, 0.46], [0.42, 0.2, 0.27, 0.22], [-0.2, 0.44, 0.17, 0.13]] as const) m.blob(cx, -0.1, cz, q, h, q > 0.3 ? D[0]! : D[2]!, q > 0.3 ? D[1]! : D[3]!, S + cx * 9); return m.done(); },
 };
-const CORAL: RGB[] = [[0.62, 0.17, 0.25], [0.7, 0.28, 0.07], [0.6, 0.45, 0.1], [0.3, 0.14, 0.5], [0.09, 0.36, 0.34], [0.56, 0.47, 0.34], [0.5, 0.06, 0.07], [0.32, 0.45, 0.12]];
+const CORAL: RGB[] = [[0.98, 0.2, 0.42], [1, 0.4, 0.07], [0.98, 0.74, 0.1], [0.52, 0.2, 0.92], [0.08, 0.62, 0.6], [0.92, 0.8, 0.62], [0.9, 0.06, 0.1], [0.5, 0.8, 0.14]];
 interface Rule { k: Kind; /** 相对密度 */ w: number; d: [number, number]; s: [number, number]; /** 成片尺度 */ patch: number; col: RGB[]; flex?: number; /** 依水深拉高 */ tall?: boolean }
 const RULES: Record<string, Rule[]> = {
-  coral: [{ k: 'stag', w: 9, d: [1.6, 26], s: [0.7, 2.1], patch: 0.1, col: CORAL }, { k: 'table', w: 5, d: [2, 24], s: [0.9, 2.6], patch: 0.2, col: [CORAL[5]!, CORAL[4]!, CORAL[2]!, CORAL[1]!] }, { k: 'brain', w: 6, d: [1.4, 34], s: [0.6, 2.2], patch: 0, col: [CORAL[2]!, CORAL[7]!, CORAL[5]!, CORAL[0]!] }, { k: 'fan', w: 4, d: [4, 40], s: [0.9, 2.2], patch: 0.25, col: [CORAL[3]!, CORAL[0]!, CORAL[6]!, CORAL[2]!] }, { k: 'grass', w: 13, d: [1.8, 12], s: [0.5, 1.0], patch: -0.35, col: [[0.06, 0.15, 0.03], [0.1, 0.19, 0.04]] }, { k: 'tubes', w: 3, d: [5, 40], s: [0.6, 1.5], patch: 0.2, col: [CORAL[3]!, CORAL[2]!, CORAL[1]!] }, { k: 'rock', w: 5, d: [0.8, 60], s: [0.9, 3.4], patch: -0.05, col: [[0.085, 0.075, 0.055], [0.06, 0.065, 0.05]] }],
+  coral: [{ k: 'stag', w: 9, d: [1.6, 26], s: [0.7, 2.1], patch: 0.1, col: CORAL }, { k: 'table', w: 5, d: [2, 24], s: [0.9, 2.6], patch: 0.2, col: [CORAL[5]!, CORAL[4]!, CORAL[2]!, CORAL[1]!] }, { k: 'brain', w: 6, d: [1.4, 34], s: [0.6, 2.2], patch: 0, col: [CORAL[2]!, CORAL[7]!, CORAL[5]!, CORAL[0]!] }, { k: 'fan', w: 4, d: [4, 40], s: [0.9, 2.2], patch: 0.25, col: [CORAL[3]!, CORAL[0]!, CORAL[6]!, CORAL[2]!] }, { k: 'grass', w: 13, d: [1.8, 12], s: [0.5, 1.0], patch: -0.35, col: [[0.08, 0.26, 0.05], [0.16, 0.34, 0.06]] }, { k: 'tubes', w: 3, d: [5, 40], s: [0.6, 1.5], patch: 0.2, col: [CORAL[3]!, CORAL[2]!, CORAL[1]!] }, { k: 'rock', w: 5, d: [0.8, 60], s: [0.9, 3.4], patch: -0.05, col: [[0.3, 0.22, 0.17], [0.24, 0.2, 0.2]] }],
   weed: [{ k: 'kelp', w: 12, d: [5, 60], s: [1, 1], patch: 0.05, col: [[0.2, 0.15, 0.03], [0.16, 0.14, 0.035]], tall: true, flex: 1 }, { k: 'grass', w: 14, d: [1, 24], s: [0.6, 1.6], patch: 0, col: [[0.13, 0.12, 0.03], [0.08, 0.1, 0.03]] }, { k: 'wood', w: 4, d: [1, 60], s: [1.4, 4.5], patch: 0.1, col: [[0.13, 0.09, 0.055], [0.09, 0.075, 0.055]] }, { k: 'rock', w: 5, d: [0.5, 60], s: [0.8, 3], patch: 0, col: [[0.16, 0.14, 0.09]] }, { k: 'tubes', w: 2, d: [6, 60], s: [0.6, 1.4], patch: 0.2, col: [CORAL[5]!, CORAL[2]!] }],
   lava: [{ k: 'vent', w: 1.6, d: [14, 120], s: [2.5, 8], patch: 0.25, col: [[0.13, 0.1, 0.08], [0.2, 0.13, 0.05]] }, { k: 'worms', w: 5, d: [14, 120], s: [0.9, 2], patch: 0.2, col: [[0.5, 0.45, 0.36]] }, { k: 'rock', w: 9, d: [1, 120], s: [0.8, 3.4], patch: -0.1, col: [[0.05, 0.046, 0.046], [0.09, 0.055, 0.035]] }, { k: 'stag', w: 2, d: [3, 22], s: [0.5, 1.2], patch: 0.25, col: [CORAL[1]!, CORAL[6]!] }, { k: 'fan', w: 2, d: [6, 50], s: [0.8, 1.8], patch: 0.25, col: [CORAL[6]!, CORAL[1]!] }],
   mud: [{ k: 'grass', w: 12, d: [1.5, 14], s: [0.6, 1.4], patch: 0, col: [[0.07, 0.13, 0.03], [0.1, 0.14, 0.04]] }, { k: 'rock', w: 7, d: [1, 60], s: [0.8, 3.6], patch: 0.05, col: [[0.2, 0.2, 0.17], [0.14, 0.15, 0.12]] }, { k: 'kelp', w: 4, d: [5, 26], s: [1, 1], patch: 0.2, col: [[0.09, 0.14, 0.04]], tall: true, flex: 1 }, { k: 'tubes', w: 2, d: [6, 50], s: [0.5, 1.2], patch: 0.2, col: [CORAL[5]!, CORAL[7]!] }],
@@ -64,7 +64,7 @@ const RULES: Record<string, Rule[]> = {
 };
 const BYKIND: Record<string, string> = { sand: 'coral', coral: 'coral', weed: 'weed', lava: 'lava', mud: 'mud', ice: 'ice' };
 /** 石头上的附着物：颜色与厚度 */
-const BEDT: Record<string, [number, number, number, number]> = { sand: [0.17, 0.065, 0.06, 0.7], coral: [0.17, 0.065, 0.06, 0.7], weed: [0.1, 0.1, 0.025, 0.85], mud: [0.06, 0.11, 0.035, 0.8], lava: [0.2, 0.09, 0.03, 0.5], ice: [0.32, 0.2, 0.2, 0.35] };
+const BEDT: Record<string, [number, number, number, number]> = { sand: [0.42, 0.1, 0.2, 0.7], coral: [0.42, 0.1, 0.2, 0.7], weed: [0.1, 0.1, 0.025, 0.85], mud: [0.06, 0.11, 0.035, 0.8], lava: [0.2, 0.09, 0.03, 0.5], ice: [0.32, 0.2, 0.2, 0.35] };
 const CELLM = 24;
 interface Cell { key: number; n: number[]; m: Float32Array[]; y: number; vents: number[]; d: number }
 

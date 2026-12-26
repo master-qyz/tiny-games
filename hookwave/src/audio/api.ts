@@ -1,6 +1,6 @@
 import type { EnvState, Motif, RegionDef } from '../core/types';
 import type { FightEvent, FightState, Note } from '../sim/fight/api';
-export type MusicScene = 'title' | 'sail' | 'harbor' | 'home' | 'fight' | 'big' | 'lord' | 'giant' | 'atlas' | 'crescendo' | 'expedition' | 'ending' | 'silence';
+export type MusicScene = 'title' | 'sail' | 'harbor' | 'home' | 'fight' | 'big' | 'lord' | 'giant' | 'atlas' | 'crescendo' | 'expedition' | 'ending' | 'silence' | 'afterparty';
 export interface AudioApi {
   /** 必须在用户手势里调用；可重复 */
   unlock(): void; readonly ready: boolean;
@@ -20,8 +20,10 @@ export interface AudioApi {
   suspend(): void; resume(): void;
   /** 估计的输出延迟秒数（采样排上到耳朵听见）。可作为 FightSetup.latency 的缺省值；蓝牙耳机仍以「对拍校准」为准 */
   readonly latency?: number;
-  /** 当前曲子的拍位；无曲时 null。供界面与镜头跟拍 */
-  /** 四个频段此刻的能量 0..1：底鼓 军鼓 高频 旋律。写进 U.uBeat */
+  /** 四个频段此刻的能量 0..1：底鼓 军鼓 高频 旋律。写进 U.uBeat。已对齐到耳朵听见的时刻；静音或没有曲子时按 bpm 温和脉动。返回同一个数组，别存引用 */
   bands?(): readonly [number, number, number, number];
-  beat?(): { bpm: number; phase: number; bar: number } | null;
+  /** 耳朵此刻听见的拍位；无曲时 null。phase 为本拍 0..1，bar 为第几小节，pos 为累计拍数。判定与跟拍都用它 */
+  beat?(): { bpm: number; phase: number; bar: number; pos?: number } | null;
+  /** 抛竿与等口：抽掉鼓，只留和弦垫与滤波。不调也行，听到 cast.windup 会自己进，开船自己出 */
+  calm?(on: boolean): void;
 }

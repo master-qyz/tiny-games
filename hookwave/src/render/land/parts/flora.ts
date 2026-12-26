@@ -9,6 +9,8 @@ import { captureMat, getLib, type Lib } from './mat';
 import { Plant, SPECS, type Spec } from './plants';
 import { drift } from './fx';
 import { fbm2 } from './geo';
+import { cascades } from './cascade';
+import { falls } from './falls';
 
 interface Rule {
   sp: [id: string, w: number][]; step: number; /** 局部密度 0..1，再乘岛的 flora 与画质 */ d: number;
@@ -18,42 +20,43 @@ interface Rule {
 }
 const forest: Rule['n'] = [0.021, 0.3, 0.44];
 const RULES: Record<Exclude<IslandKind, 'mirror'>, Rule[]> = {
-  tropical: [
-    { sp: [['palm', 5], ['palmTall', 2]], step: 6.4, d: 0.62, h: [1.5, 6.5], slope: [0, 0.6], s: [0.8, 1.2], n: [0.03, 0.34, 0.56], orient: 'down' },
-    { sp: [['broadA', 5], ['broadB', 3], ['fig', 2], ['palmTall', 1]], step: 4.9, d: 1.35, h: [3.8, 999], slope: [0, 1.35], s: [0.62, 1.5], n: forest },
-    { sp: [['pandanus', 2], ['palmLow', 2], ['shrub', 3], ['hibiscus', 1]], step: 4.6, d: 0.5, h: [1.9, 7], slope: [0, 0.8], s: [0.8, 1.3], n: [0.045, 0.4, 0.55] },
-    { sp: [['shrub', 5], ['banana', 2], ['hibiscus', 1]], step: 4.2, d: 0.95, h: [4.5, 999], slope: [0, 1.7], s: [0.9, 1.7], n: [0.021, 0.28, 0.44] },
-    { sp: [['creeper', 1]], step: 2.6, d: 0.6, h: [1.0, 2.6], slope: [0, 0.4], s: [0.8, 1.5], n: [0.06, 0.46, 0.6], orient: 'normal' },
-    { sp: [['grass', 6], ['fern', 3], ['wild', 1]], step: 2.3, d: 0.75, h: [2.2, 999], slope: [0, 1.1], s: [0.8, 1.6], n: [0.04, 0.3, 0.5], orient: 'normal' },
+  tropical: [ // 沙滩后头一整圈椰林，坡上才是杂木；火焰树、三角梅点色
+    { sp: [['palm', 5], ['palmTall', 3]], step: 5.4, d: 1.2, h: [1.7, 9], slope: [0, 0.7], s: [0.8, 1.35], n: [0.03, 0.24, 0.42], orient: 'down' },
+    { sp: [['palm', 3], ['palmTall', 4]], step: 8, d: 0.75, h: [8, 999], slope: [0, 1.0], s: [0.95, 1.5], n: [0.026, 0.3, 0.46], orient: 'down' },
+    { sp: [['broadA', 4], ['broadB', 3], ['fig', 3], ['treeFern', 2]], step: 5.6, d: 1.05, h: [5, 999], slope: [0, 1.35], s: [0.62, 1.4], n: forest },
+    { sp: [['flame', 1]], step: 13, d: 0.7, h: [4, 999], slope: [0, 1.0], s: [0.8, 1.4], n: [0.02, 0.42, 0.52] },
+    { sp: [['pandanus', 2], ['palmLow', 2], ['bougain', 2], ['croton', 1], ['hibiscus', 2]], step: 4.4, d: 0.8, h: [1.9, 8], slope: [0, 0.8], s: [0.8, 1.35], n: [0.045, 0.3, 0.46] },
+    { sp: [['shrub', 4], ['banana', 3], ['bigleaf', 2], ['bougain', 2], ['bougOr', 1]], step: 4.2, d: 0.95, h: [4.5, 999], slope: [0, 1.7], s: [0.9, 1.7], n: [0.021, 0.28, 0.44] },
+    { sp: [['creeper', 1], ['shoreGrass', 2]], step: 2.6, d: 0.7, h: [1.3, 3.2], slope: [0, 0.4], s: [0.8, 1.5], n: [0.06, 0.4, 0.54], orient: 'normal' },
+    { sp: [['grass', 6], ['fern', 3], ['meadow', 1]], step: 2.3, d: 0.75, h: [2.4, 999], slope: [0, 1.1], s: [0.8, 1.6], n: [0.04, 0.3, 0.5], orient: 'normal' },
   ],
-  mesa: [
-    { sp: [['pine', 4], ['pineBig', 2]], step: 7, d: 0.6, h: [14, 999], slope: [0.7, 5], s: [0.55, 1.05], n: [0.03, 0.36, 0.5], sink: 0.7 },
-    { sp: [['broadA', 3], ['broadB', 3], ['pine', 1]], step: 5.2, d: 1.25, h: [2.8, 999], slope: [0, 1.6], s: [0.6, 1.25], n: [0.024, 0.32, 0.46], tint: [0.8, 0.95, 0.95] },
-    { sp: [['bamboo', 1]], step: 4.4, d: 0.85, h: [2, 40], slope: [0, 0.9], s: [0.8, 1.25], n: [0.018, 0.5, 0.58] },
-    { sp: [['shrub', 4], ['banana', 1]], step: 4.2, d: 0.95, h: [2, 999], slope: [0, 3.2], s: [0.9, 1.9], n: [0.04, 0.34, 0.5], tint: [0.8, 0.95, 0.9] },
-    { sp: [['vine', 1]], step: 6, d: 0.7, h: [7, 999], slope: [1.5, 99], s: [0.9, 1.8], n: [0.04, 0.38, 0.52], orient: 'wall' },
-    { sp: [['fern', 3], ['grass', 3], ['wild', 1]], step: 2.4, d: 0.7, h: [1.6, 999], slope: [0, 1.5], s: [0.8, 1.5], n: [0.04, 0.32, 0.5], orient: 'normal' },
+  mesa: [ // 柱顶一把把大伞，脚下椰子、树蕨、巨叶
+    { sp: [['umbra', 3], ['umbraS', 2]], step: 13, d: 0.85, h: [9, 999], slope: [0, 1.2], s: [0.75, 1.2] },
+    { sp: [['umbraS', 3], ['treeFern', 3], ['palm', 2], ['fig', 2]], step: 6.4, d: 0.9, h: [2.8, 999], slope: [0, 1.4], s: [0.7, 1.25], n: [0.024, 0.28, 0.44] },
+    { sp: [['palm', 3], ['palmTall', 2]], step: 6, d: 0.95, h: [1.6, 7], slope: [0, 0.7], s: [0.8, 1.25], n: [0.03, 0.3, 0.46], orient: 'down' },
+    { sp: [['bigleaf', 4], ['banana', 2], ['bougain', 3], ['shrub', 3], ['bougOr', 1]], step: 3.8, d: 1.0, h: [2, 999], slope: [0, 2.4], s: [0.9, 1.7], n: [0.04, 0.3, 0.46] },
+    { sp: [['fern', 4], ['grass', 3], ['meadow', 1]], step: 2.4, d: 0.75, h: [1.8, 999], slope: [0, 1.5], s: [0.8, 1.5], n: [0.04, 0.32, 0.5], orient: 'normal' },
   ],
   volcano: [
-    { sp: [['burnt', 5], ['deadTree', 1]], step: 9, d: 0.5, h: [5, 999], hk: [0, 0.55], slope: [0, 1.1], s: [0.7, 1.4], n: [0.02, 0.44, 0.54] },
-    { sp: [['saltbush', 4], ['darkbush', 2]], step: 5, d: 0.7, h: [2, 40], slope: [0, 1], s: [0.7, 1.4], n: [0.03, 0.4, 0.54] },
-    { sp: [['redmoss', 1]], step: 2.8, d: 0.9, h: [2.5, 999], hk: [0, 0.7], slope: [0, 1.4], s: [1, 2.3], n: [0.028, 0.46, 0.56], orient: 'normal' },
-    { sp: [['strawgrass', 2], ['tussock', 1]], step: 2.8, d: 0.6, h: [1.8, 60], slope: [0, 0.9], s: [0.7, 1.3], n: [0.035, 0.48, 0.6], orient: 'normal' },
+    { sp: [['burnt', 3], ['palm', 3], ['flame', 1]], step: 8, d: 0.8, h: [3, 999], hk: [0, 0.4], slope: [0, 1.0], s: [0.7, 1.3], n: [0.02, 0.4, 0.52] },
+    { sp: [['bougOr', 2], ['darkbush', 2], ['bougain', 2]], step: 4.6, d: 0.95, h: [2, 60], slope: [0, 1.1], s: [0.7, 1.5], n: [0.03, 0.36, 0.5] },
+    { sp: [['redmoss', 1]], step: 2.8, d: 0.9, h: [2.5, 999], hk: [0, 0.7], slope: [0, 1.4], s: [1, 2.3], n: [0.028, 0.44, 0.55], orient: 'normal' },
+    { sp: [['fireweed', 3], ['goldtuft', 2]], step: 2.6, d: 0.9, h: [1.8, 90], slope: [0, 1.0], s: [0.8, 1.5], n: [0.035, 0.42, 0.56], orient: 'normal' },
   ],
   wreck: [
-    { sp: [['deadTree', 1]], step: 12, d: 0.5, h: [3, 999], slope: [0, 1.0], s: [0.7, 1.3], n: [0.02, 0.4, 0.55] },
-    { sp: [['darkbush', 3], ['saltbush', 3]], step: 4.2, d: 1.5, h: [2, 999], slope: [0, 1.7], s: [0.8, 2.1], n: [0.026, 0.34, 0.5] },
+    { sp: [['rustTree', 4], ['palm', 2], ['deadTree', 1]], step: 9, d: 0.95, h: [2.2, 999], slope: [0, 1.0], s: [0.7, 1.4], n: [0.02, 0.34, 0.5] },
+    { sp: [['bougOr', 2], ['saltbush', 3], ['croton', 2]], step: 4.2, d: 1.5, h: [2, 999], slope: [0, 1.7], s: [0.8, 1.9], n: [0.026, 0.34, 0.5] },
     { sp: [['glasswort', 1]], step: 2.6, d: 1, h: [0.7, 3.6], slope: [0, 0.5], s: [0.8, 1.6], n: [0.04, 0.42, 0.56], orient: 'normal' },
-    { sp: [['dryreed', 3], ['strawgrass', 4]], step: 2.3, d: 1.5, h: [1.1, 999], slope: [0, 1.1], s: [0.8, 1.5], n: [0.03, 0.36, 0.54], orient: 'normal' },
+    { sp: [['goldgrass', 4], ['goldtuft', 4]], step: 2.1, d: 1.8, h: [1.0, 999], slope: [0, 1.1], s: [0.8, 1.6], n: [0.03, 0.3, 0.48], orient: 'normal' },
   ],
   storm: [
-    { sp: [['windPine', 1]], step: 5.8, d: 1.2, h: [3, 999], slope: [0, 1.8], s: [0.7, 1.7], n: [0.024, 0.3, 0.46], orient: 'wind', sink: 0.35 },
-    { sp: [['darkbush', 1]], step: 4.2, d: 1.1, h: [2.2, 999], slope: [0, 2.2], s: [0.8, 1.7], n: [0.03, 0.36, 0.52] },
-    { sp: [['tussock', 1]], step: 2.2, d: 1.2, h: [1.8, 999], slope: [0, 1.4], s: [0.8, 1.6], n: [0.04, 0.3, 0.5], orient: 'normal' },
+    { sp: [['windTree', 1]], step: 5.8, d: 1.4, h: [3, 999], slope: [0, 1.8], s: [0.7, 1.6], n: [0.024, 0.3, 0.46], orient: 'wind', sink: 0.3 },
+    { sp: [['gorse', 3], ['darkbush', 2]], step: 4.0, d: 1.2, h: [2.2, 999], slope: [0, 2.2], s: [0.8, 1.7], n: [0.03, 0.34, 0.5] },
+    { sp: [['tussock', 2], ['goldtuft', 1]], step: 2.2, d: 1.2, h: [1.8, 999], slope: [0, 1.4], s: [0.8, 1.6], n: [0.04, 0.3, 0.5], orient: 'normal' },
   ],
   crystal: [
-    { sp: [['willow', 3], ['shroomBig', 1]], step: 7.6, d: 0.7, h: [2.6, 999], slope: [0, 0.9], s: [0.75, 1.35], n: [0.022, 0.36, 0.5] },
-    { sp: [['shroom', 3], ['glowbush', 4]], step: 5, d: 0.6, h: [1.8, 999], slope: [0, 1.4], s: [0.6, 1.5], n: [0.034, 0.38, 0.54] },
+    { sp: [['jelly', 4], ['jellyBlue', 3], ['willow', 2], ['shroomBig', 2]], step: 8.4, d: 0.9, h: [2.2, 999], slope: [0, 1.0], s: [0.75, 1.45], n: [0.022, 0.32, 0.47] },
+    { sp: [['shroom', 3], ['glowbush', 4]], step: 5, d: 0.75, h: [1.8, 999], slope: [0, 1.4], s: [0.6, 1.5], n: [0.034, 0.36, 0.52] },
     { sp: [['glowflower', 3], ['shroomLit', 2], ['nightgrass', 6]], step: 2.3, d: 1, h: [1.3, 999], slope: [0, 1.2], s: [0.8, 1.6], n: [0.035, 0.32, 0.5], orient: 'normal' },
   ],
   ice: [
@@ -61,20 +64,18 @@ const RULES: Record<Exclude<IslandKind, 'mirror'>, Rule[]> = {
     { sp: [['icebloom', 1]], step: 3.4, d: 1.2, h: [1.4, 60], slope: [0, 0.8], s: [0.8, 2.2], n: [0.035, 0.5, 0.6], orient: 'normal' },
   ],
   sky: [
-    { sp: [['cloudPine', 4], ['peach', 4]], step: 7.2, d: 0.85, h: [3, 999], slope: [0, 1.3], s: [0.75, 1.35], n: [0.02, 0.34, 0.48] },
-    { sp: [['bamboo', 1], ['shrub', 2]], step: 5, d: 0.4, h: [3, 999], slope: [0, 1.2], s: [0.8, 1.4], n: [0.03, 0.46, 0.56], tint: [1.15, 1.1, 1.1] },
-    { sp: [['vineFlower', 1]], step: 6, d: 0.7, h: [4, 999], slope: [1.0, 99], s: [0.9, 1.6], n: [0.04, 0.38, 0.52], orient: 'wall' },
+    { sp: [['candyPink', 4], ['candyLav', 3], ['candyMint', 2], ['umbraS', 1]], step: 7.4, d: 0.8, h: [3, 999], slope: [0, 1.3], s: [0.75, 1.5], n: [0.02, 0.34, 0.48] },
+    { sp: [['bougain', 2], ['shrub', 2], ['croton', 1]], step: 5, d: 0.5, h: [3, 999], slope: [0, 1.2], s: [0.8, 1.5], n: [0.03, 0.42, 0.54] },
     { sp: [['hangroot', 1]], step: 7, d: 0.9, h: [0.5, 9], slope: [0.5, 99], s: [0.8, 1.3], orient: 'wall' },
-    { sp: [['grass', 5], ['wild', 2], ['wildPink', 2]], step: 2.3, d: 1, h: [1.8, 999], slope: [0, 1.2], s: [0.8, 1.6], n: [0.04, 0.28, 0.46], orient: 'normal', tint: [1.1, 1.08, 0.95] },
+    { sp: [['meadow', 3], ['meadowLav', 4], ['wildPink', 3], ['grass', 3]], step: 2.1, d: 1.3, h: [1.8, 999], slope: [0, 1.2], s: [0.9, 1.7], n: [0.04, 0.22, 0.4], orient: 'normal', tint: [1.1, 1.08, 0.95] },
   ],
   home: [
-    { sp: [['palm', 5], ['palmTall', 1]], step: 7, d: 0.5, h: [1.5, 5.5], slope: [0, 0.6], s: [0.8, 1.15], n: [0.03, 0.36, 0.56], orient: 'down' },
-    { sp: [['broadA', 5], ['broadB', 4], ['fig', 1], ['pine', 2]], step: 5, d: 1.3, h: [3.8, 999], slope: [0, 1.35], s: [0.6, 1.4], n: forest },
-    { sp: [['bamboo', 1]], step: 4.6, d: 0.8, h: [3, 40], slope: [0, 0.8], s: [0.8, 1.2], n: [0.016, 0.54, 0.6] },
-    { sp: [['peach', 1]], step: 8, d: 0.5, h: [3, 40], slope: [0, 0.6], s: [0.75, 1.0], n: [0.02, 0.5, 0.6] },
-    { sp: [['shrub', 4], ['hibiscus', 2], ['pandanus', 1], ['banana', 1]], step: 4.2, d: 0.9, h: [2.2, 999], slope: [0, 1.5], s: [0.8, 1.5], n: [0.03, 0.34, 0.5] },
-    { sp: [['creeper', 1]], step: 2.8, d: 0.5, h: [1.0, 2.6], slope: [0, 0.4], s: [0.8, 1.5], n: [0.06, 0.46, 0.6], orient: 'normal' },
-    { sp: [['grass', 6], ['fern', 1], ['wild', 2]], step: 2.2, d: 0.9, h: [2.1, 999], slope: [0, 1.1], s: [0.8, 1.5], n: [0.04, 0.24, 0.42], orient: 'normal' },
+    { sp: [['palm', 5], ['palmTall', 2]], step: 6, d: 0.9, h: [1.6, 7], slope: [0, 0.6], s: [0.8, 1.25], n: [0.03, 0.3, 0.48], orient: 'down' },
+    { sp: [['broadA', 4], ['umbraS', 3], ['fig', 2], ['palm', 2]], step: 5.8, d: 1.05, h: [3.8, 999], slope: [0, 1.35], s: [0.6, 1.3], n: forest },
+    { sp: [['flame', 2], ['candyPink', 1]], step: 10, d: 0.8, h: [3, 50], slope: [0, 0.8], s: [0.75, 1.15], n: [0.02, 0.44, 0.55] },
+    { sp: [['bougain', 3], ['hibiscus', 2], ['shrub', 3], ['pandanus', 1], ['banana', 2], ['croton', 1]], step: 4.2, d: 0.95, h: [2.2, 999], slope: [0, 1.5], s: [0.8, 1.5], n: [0.03, 0.32, 0.48] },
+    { sp: [['creeper', 1], ['shoreGrass', 2]], step: 2.8, d: 0.6, h: [1.2, 2.8], slope: [0, 0.4], s: [0.8, 1.5], n: [0.06, 0.42, 0.56], orient: 'normal' },
+    { sp: [['grass', 6], ['fern', 1], ['meadow', 2], ['wildPink', 1]], step: 2.2, d: 0.9, h: [2.1, 999], slope: [0, 1.1], s: [0.8, 1.5], n: [0.04, 0.24, 0.42], orient: 'normal' },
   ],
 };
 const TREE_CAP = { low: 90, mid: 260, high: 520, ultra: 900 }, GND_CAP = { low: 220, mid: 900, high: 2200, ultra: 4200 };
@@ -90,14 +91,14 @@ function species(lib: Lib, r: THREE.WebGLRenderer, sp: Spec, v: number): Species
   const mk = (d: 0 | 1) => { const g = new Plant(hash(sp.id) + v * 977); sp.build(g, new Rng(hash(sp.id) * 3 + v * 131), d); const n = g.idx.length; if (sp.kind !== 'ground') for (let i = 0; i + 6 <= n; i += 18) for (let k = 0; k < 6; k++) g.idx.push(g.idx[i + k]!); const b = g.build({ norm: true }); b.userData.n = n; b.userData.s = g.idx.length - n; b.setDrawRange(0, n); return b; }; // 索引尾部附一份三分之一的叶片，专给阴影用
   const low = lib.q.level === 'low' && sp.kind !== 'ground', g0 = mk(low ? 1 : 0), g1 = sp.kind === 'tree' ? (low ? g0 : mk(1)) : null, b = g0.boundingBox!, size = Math.max(b.max.y, 2 * Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z)) * 1.02;
   let slot = -1; const wall = b.max.y < 1.5 && b.min.y < -3; // 垂藤原点在上，替身不适用，直接用近档淡出
-  if (sp.kind !== 'ground' && !wall && lib.slots.size < 16) { slot = lib.slots.size; lib.slots.set(key, slot); const g = low ? mk(0) : g0; capture(lib, r, g, slot, size); if (low) g.dispose(); }
+  if (sp.kind !== 'ground' && !wall && lib.slots.size < 32) { slot = lib.slots.size; lib.slots.set(key, slot); const g = low ? mk(0) : g0; capture(lib, r, g, slot, size); if (low) g.dispose(); }
   const o: SpeciesGeo = { g0, g1, slot, size, dispose() { g0.dispose(); g1?.dispose(); } }; lib.store.set(key, o); return o;
 }
 function capture(lib: Lib, r: THREE.WebGLRenderer, g: THREE.BufferGeometry, slot: number, S: number) {
   let m = lib.store.get('capture') as THREE.ShaderMaterial | undefined; const first = !m; if (!m) lib.store.set('capture', (m = captureMat(lib.leaf)));
   const sc = new THREE.Scene(), o = new THREE.Mesh(g, m), cam = new THREE.OrthographicCamera(-S / 2, S / 2, S, 0, -80, 80), rt = lib.impRT, old = r.getRenderTarget(), cc = new THREE.Color(), ca = r.getClearAlpha(); r.getClearColor(cc); o.frustumCulled = false; sc.add(o);
-  r.setClearColor(0, 0); const x = (slot % 4) * 256, y = Math.floor(slot / 4) * 256; rt.scissorTest = true;
-  if (first) { rt.viewport.set(0, 0, 1024, 1024); rt.scissor.set(0, 0, 1024, 1024); r.setRenderTarget(rt); r.clear(); }
+  r.setClearColor(0, 0); const x = (slot % 8) * 256, y = Math.floor(slot / 8) * 256; rt.scissorTest = true;
+  if (first) { rt.viewport.set(0, 0, 2048, 1024); rt.scissor.set(0, 0, 2048, 1024); r.setRenderTarget(rt); r.clear(); }
   rt.viewport.set(x, y, 256, 256); rt.scissor.set(x, y, 256, 256); r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.setRenderTarget(old); r.setClearColor(cc, ca);
 }
 
@@ -127,9 +128,19 @@ export function buildFlora(c: IslandCtx): Part {
       put(id, sp.variants > 1 && yw > 0.5 ? 1 : 0, x, h - (ground ? 0.02 : 0.12 + Math.min(1.2, sl) * 0.35 + (ru.sink ?? 0)), z, yaw, s, t, ru.orient === 'normal' ? nv.set(-gx, 1, -gz).normalize().clone() : undefined);
     }
   });
+  // 蘑菇顶、拱顶挑出岩脚之外，高度场里那底下是水：直接照岩体网格栽
+  if (c.own && (kind === 'mesa' || kind === 'tropical' || kind === 'home')) for (const [mi, m] of c.own.meshes.entries()) {
+    const src = c.own.monos[mi]!; if (src.kind !== 'tower' || !m.grid) continue; const [nu, nv, lip] = m.grid, P0 = m.pos, W0 = nu + 1, cx = P0[(nv * W0) * 3]!, cz = P0[(nv * W0) * 3 + 2]!, mesa = kind === 'mesa', area = 3.14 * src.r * src.r, n = Math.round(area * (mesa ? 0.085 : 0.12) * (0.5 + 0.5 * Math.min(1, q.flora)));
+    const at = (u: number, t: number): [number, number, number] => { const f = lip + (1 - t) * (nv - lip), j = Math.min(nv - 1, Math.floor(f)), k = f - j, i = Math.floor(u * nu) % nu, a = (j * W0 + i) * 3, b = a + W0 * 3; return [P0[a]! + (P0[b]! - P0[a]!) * k - def.x, P0[a + 1]! + (P0[b + 1]! - P0[a + 1]!) * k, P0[a + 2]! + (P0[b + 2]! - P0[a + 2]!) * k - def.z]; };
+    const got: [number, number][] = []; for (let i = 0; i < n; i++) {
+      const rim = i % 3 === 2 && i > 5, [x, y, z] = at(R.next(), rim ? R.range(0.84, 0.97) : Math.sqrt(R.next()) * 0.9), pk = R.next(), yw = R.next(), l = 0.86 + R.next() * 0.28; if (blocked(x, z, 2)) continue; const first = i < 1 || (mesa && src.r > 19 && i < 4 + src.r / 6), id = first && mesa ? (src.r > 13 ? 'umbra' : 'umbraS') : rim ? (pk < 0.55 ? 'bougain' : pk < 0.8 ? 'shrub' : 'bigleaf') : mesa ? (pk < 0.24 ? 'umbraS' : pk < 0.4 ? 'treeFern' : pk < 0.52 ? 'palm' : pk < 0.72 ? 'bougain' : pk < 0.86 ? 'bigleaf' : 'shrub') : pk < 0.3 ? 'palm' : pk < 0.55 ? 'shrub' : pk < 0.8 ? 'bougain' : 'broadA', tree = SPECS[id]!.kind === 'tree';
+      if (tree && got.some(([a, b]) => Math.hypot(a - x, b - z) < (first ? 12.5 : 6))) continue; if (Math.abs(H(x, z) - y) < 1.5 && !first) continue; if (tree) got.push([x, z]);
+      const [gx, , gz] = first && i < 1 ? [cx - def.x + (R.next() - 0.5) * src.r * 0.5, 0, cz - def.z + (R.next() - 0.5) * src.r * 0.5] : [x, 0, z]; put(id, yw > 0.5 && SPECS[id]!.variants > 1 ? 1 : 0, gx, y - 0.35, gz, yw * 6.283, (first && mesa ? Math.min(1.35, Math.max(0.7, src.r / 21)) : 0.7 + pk * 0.4) * (mesa ? 1 : 0.8), [l, l, l]);
+    }
+  }
   // 港口两侧的框景树：让全景镜头总有近景与边框
   if (pad && dens > 0.12) {
-    const F: Partial<Record<IslandKind, string[]>> = { home: ['pineBig', 'plum', 'palm'], tropical: ['palmTall', 'palm', 'fig'], mesa: ['bamboo', 'pineBig', 'broadA'], volcano: ['deadTree', 'burnt', 'burnt'], wreck: ['deadTree', 'deadTree', 'deadTree'], storm: ['windPine', 'windPine', 'windPine'], crystal: ['willow', 'willow', 'shroomBig'], sky: ['cloudPine', 'peach', 'peach'] };
+    const F: Partial<Record<IslandKind, string[]>> = { home: ['palmTall', 'flame', 'palm'], tropical: ['palmTall', 'palm', 'flame'], mesa: ['umbraS', 'palmTall', 'treeFern'], volcano: ['palm', 'burnt', 'flame'], wreck: ['rustTree', 'palm', 'rustTree'], storm: ['windTree', 'windTree', 'windTree'], crystal: ['jelly', 'jellyBlue', 'shroomBig'], sky: ['candyPink', 'candyLav', 'candyMint'] };
     const f = F[def.kind]; if (f) { const fx = pad.dir[0], fz = pad.dir[1], rx = fz, rz = -fx, X0 = pad.x - def.x, Z0 = pad.z - def.z, P2 = pad.pad;
       for (const [a, b, id, s] of [[-0.99, 0.1, 0, 1.15], [-0.82, -0.55, 1, 1], [0.95, -0.25, 1, 1.05], [0.72, -0.72, 0, 1.2], [1.02, 0.2, 2, 1], [-0.45, -0.96, 2, 1.1], [0.3, -1.02, 0, 0.95], [-1.05, -0.2, 2, 0.9]] as [number, number, number, number][]) { const x = X0 + (rx * a + fx * b) * P2, z = Z0 + (rz * a + fz * b) * P2, h = H(x, z); if (h > 0.9) put(f[id]!, 0, x, h - 0.25, z, def.kind === 'storm' ? wd : R.range(0, 6.28), s, [1, 1, 1]); } }
   }
@@ -141,12 +152,14 @@ export function buildFlora(c: IslandCtx): Part {
     ord.forEach((o, i) => { for (let e = 0; e < 16; e++) mat[i * 16 + e] = a.m[o * 16 + e]!; for (let e = 0; e < 3; e++) col[i * 3 + e] = a.c[o * 3 + e]!; const kk = a.key[o]!; if (!i || a.key[ord[i - 1]!] !== kk) cells.push({ s: i, n: 0, x: 0, y: 0, z: 0, r: 0 }); cells[cells.length - 1]!.n++; });
     for (const e of cells) { let y0 = 1e9, y1 = -1e9; for (let i = e.s; i < e.s + e.n; i++) { e.x += mat[i * 16 + 12]! / e.n; e.z += mat[i * 16 + 14]! / e.n; y0 = Math.min(y0, mat[i * 16 + 13]!); y1 = Math.max(y1, mat[i * 16 + 13]!); } e.y = (y0 + y1) / 2; for (let i = e.s; i < e.s + e.n; i++) e.r = Math.max(e.r, Math.hypot(mat[i * 16 + 12]! - e.x, mat[i * 16 + 13]! - e.y, mat[i * 16 + 14]! - e.z)); e.r += sg.size; }
     const g = spec.kind === 'ground'; if (sg.slot >= 0) nImp += n;
-    bins.push({ spec, v: Number(v), mat, col, n, cells, imp: sg.slot < 0 ? -1 : sg.slot + (spec.kind === 'mid' ? 16 : 0), size: sg.size, m0: inst(sg.g0, lib.leafMat[g ? 2 : 0], Math.min(n, g ? gcap : cap), !g), m1: sg.g1 ? inst(sg.g1, lib.leafMat[1], Math.min(n, cap * 3), true) : null });
+    bins.push({ spec, v: Number(v), mat, col, n, cells, imp: sg.slot < 0 ? -1 : sg.slot + (spec.kind === 'mid' ? 32 : 0), size: sg.size, m0: inst(sg.g0, lib.leafMat[g ? 2 : 0], Math.min(n, g ? gcap : cap), !g), m1: sg.g1 ? inst(sg.g1, lib.leafMat[1], Math.min(n, cap * 3), true) : null });
   }
   // 远景替身：一座岛一次绘制
   let imp: THREE.Mesh | null = null, iP!: THREE.InstancedBufferAttribute, iD!: THREE.InstancedBufferAttribute;
   if (nImp) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); iP = new THREE.InstancedBufferAttribute(new Float32Array(nImp * 4), 4); iD = new THREE.InstancedBufferAttribute(new Float32Array(nImp * 4), 4); iP.setUsage(THREE.DynamicDrawUsage); iD.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iP', iP); g.setAttribute('iD', iD); g.instanceCount = 0; imp = new THREE.Mesh(g, lib.imp); imp.frustumCulled = true; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, def.h * 0.4, 0), def.r * 1.3 + 20); group.add(imp); }
 
+  const fall = cascades(c, lib); if (fall) group.add(fall.object); const water = falls(c, c.mats ?? null); // 瀑布用世界坐标，自己抵消岛心位移
+  if (water) { water.object.position.set(-def.x, 0, -def.z); group.add(water.object); }
   const last = new THREE.Vector3(1e9, 0, 0), ld = new THREE.Vector3(), dir = new THREE.Vector3(), fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(); let D = 1e9, farDone = false;
   const rebin = (cam: THREE.PerspectiveCamera) => {
     const f1 = lib.fade.a, f2 = lib.fade.b, gd = lib.fade.g, cx = cam.position.x - def.x, cy = cam.position.y, cz = cam.position.z - def.z, far = D - def.r * 1.3 > f2 + 10; let ni = 0; if (far && farDone) return; farDone = far;
@@ -175,8 +188,8 @@ export function buildFlora(c: IslandCtx): Part {
   return {
     object: group,
     update(_e: EnvState, f: FrameInfo) { const cam = f.camera; cam.updateMatrixWorld(); D = Math.hypot(cam.position.x - def.x, cam.position.z - def.z); cam.getWorldDirection(dir); if (last.distanceToSquared(cam.position) > 6 || ld.dot(dir) < 0.9985) { last.copy(cam.position); ld.copy(dir); rebin(cam); } if (dr) dr.object.visible = D < def.r + 260; },
-    lod(d) { D = d; },
-    dispose() { group.removeFromParent(); for (const b of bins) { b.m0?.dispose(); b.m1?.dispose(); } imp?.geometry.dispose(); dr?.dispose(); lib.release(); },
+    lod(d) { D = d; fall?.lod(d); water?.lod(d); },
+    dispose() { group.removeFromParent(); for (const b of bins) { b.m0?.dispose(); b.m1?.dispose(); } imp?.geometry.dispose(); dr?.dispose(); fall?.dispose(); water?.dispose(); lib.release(); },
   };
 }
 export type { IslandDef };

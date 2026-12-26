@@ -1,0 +1,43 @@
+// 盖在水面之上的东西：荧光、冰、金藻、热水带、声波花纹。都是 main() 里的片段，直接读写其中的局部变量（p0 sl N V H body col refl fm2 fh …）。
+
+/** 荧光藻：越受搅动越亮。暗处深蓝、亮处青白，里面嵌着一粒粒的闪；底子跟着小节缓缓起伏，拍子只推被搅动的部分 */
+export const COVER_GLOW = /* glsl */ `
+  if (uGlow.b > 0.0) { float g1 = texture2D(uFoamT, p0 * 0.29 + sl * 0.06).g, g2 = texture2D(uFoamT, p0 * 0.067 - uWnd.zw * 0.02).b, g3 = texture2D(uFoamT, p0 * 0.93 + sl * 0.1).g, g4 = fh;
+    float ex = fld.g * (0.14 + 1.15 * g4 * g4 + 0.22 * g1) * (0.85 + 0.4 * uBeat.x) + min(ripV, 1.3) * 0.55 * (0.12 + 0.95 * g4 * g4 + 0.25 * g1) + ((d1.a + d2.a) * 0.8 + d0.a) * A * smoothstep(0.4, 0.62, g2) + fs * 0.75 * (0.3 + g4) + ft * 0.8 + fld.b * 0.05 * g1;
+    vec2 gc = floor(p0 * 7.0); float gr = h21(gc), spark = pow(g3, 5.0) * step(0.55, h21(gc + floor(uTime * 1.6 + gr * 7.0))) * (1.0 - smoothstep(18.0, 60.0, dist)); ex += smoothstep(0.44, 0.8, g2) * smoothstep(0.4, 0.7, gm.b) * (0.06 + 0.24 * g4 * g4) + spark * (0.3 * smoothstep(0.45, 0.65, g2) + fld.g * 1.2);
+    float e2 = ex / (1.0 + 0.35 * ex); col = mix(col, col * 0.35, fm2 * uNight); col += (uGlow * vec3(0.35, 0.42, 1.0) * e2 * 0.55 + uGlow * e2 * e2 * 1.15 + vec3(0.6, 0.9, 1.0) * pow(e2, 5.0) * 0.35) * mix(0.06, 1.0, uNight); }
+`;
+
+/** 冰封（霜天派、霜门）：三层裂纹做视差，透出下面的水色；雪粉按噪声堆积，边缘有厚度亮边 */
+export const COVER_ICE = /* glsl */ `
+  if (ice > 0.02) { float bk = texture2D(uFoamT, p0 * 0.053).b, im = ice + (bk - 0.5) * 0.7 + (texture2D(uFoamT, p0 * 0.21).b - 0.5) * 0.25, m = smoothstep(0.32, 0.38, im), rim = smoothstep(0.26, 0.33, im) * (1.0 - smoothstep(0.36, 0.5, im));
+    if (im > 0.2) { vec2 pr = V.xz / max(V.y, 0.25), q = p0 * 0.061; float c0 = texture2D(uFoamT, q).a, c1 = texture2D(uFoamT, (p0 - pr * 0.22) * 0.061 * 1.7 + 0.2).a, c2 = texture2D(uFoamT, (p0 - pr * 0.6) * 0.061 * 0.8 + 0.6).a, cl = texture2D(uFoamT, (p0 - pr * 0.35) * 0.11).b;
+      vec3 li = uSunCol * max(uSunDir.y, 0.0) * 0.318 + uSkyAmb, dc = mix(body, li * vec3(0.05, 0.36, 0.62), 0.55 + 0.3 * cl) + li * vec3(0.26, 0.66, 0.86) * (c1 * 0.34 + c2 * 0.18) + li * vec3(0.4, 0.78, 0.95) * smoothstep(0.55, 0.8, cl) * 0.3;
+      float sn = smoothstep(0.5, 0.66, texture2D(uFoamT, p0 * 0.083 + 0.2).b * 0.62 + bk * 0.38) * (0.75 + 0.35 * fh); vec3 Ni = normalize(vec3(-sl.x + (fh - 0.5) * 0.12 * sn, 1.0, -sl.y + (gm.r - 0.5) * 0.1 * sn)); float nv = max(dot(Ni, V), 0.02), fi = 0.03 + 0.97 * pow(1.0 - nv, 5.0);
+      vec3 ic = mix(dc, refl, fi * 0.85) + uSunCol * pow(max(dot(Ni, H), 0.0), 420.0) * 5.0 * (1.0 - sn); vec3 snow = vec3(0.78, 0.88, 0.97) * (uSunCol * max(dot(Ni, uSunDir), 0.0) * 0.318 + uSkyAmb * 0.95);
+      ic = mix(ic, snow * 0.95, c0 * 0.75); ic = mix(ic, snow, sn * 0.92); col = mix(col, ic, m); col = mix(col, snow * vec3(0.7, 0.95, 1.0), rim * 0.8); } }
+`;
+
+/** 金藻：浮在水面的片状覆盖层，顺风成条带，边缘清楚，覆盖 15%~25%。它是盖在上面的东西，不和水色渐变 */
+export const GLSL_WEED = /* glsl */ `
+float weedCover(vec2 k, sampler2D t) { float a = textureLod(t, k * vec2(0.0023, 0.0125) + 0.13, 0.0).b, b = textureLod(t, k * vec2(0.0105, 0.036), 0.0).b; return smoothstep(0.525, 0.66, a * 0.62 + b * 0.38); }
+`;
+export const COVER_WEED = /* glsl */ `
+  if (uKind.x > 0.0) { vec2 wd = uWnd.xy, pw = p0 + (vP.xz - p0) * 0.5, q = vec2(dot(pw, wd), dot(pw, vec2(-wd.y, wd.x))); float n1 = texture2D(uFoamT, q * vec2(0.014, 0.034)).b, cv = weedCover(q, uFoamT) * (1.0 - 0.9 * sat(fld.b * 1.6)) * smoothstep(0.5, 2.0, sh.x);
+    vec2 tq = pw * 0.43; vec4 t0 = texture2D(uFoamT, tq), t1 = texture2D(uFoamT, mat2(0.6, 0.8, -0.8, 0.6) * pw * 0.19 + 0.3); float hh = t0.r * 0.5 + t1.r * 0.4 + (n1 - 0.5) * 0.4, th2 = 0.98 - cv * 0.95, aw = 0.03 + 0.3 * sat(foot * 0.5), m = smoothstep(th2 - aw, th2 + aw, hh) * smoothstep(0.0, 0.1, cv);
+    vec2 dg = vec2(texture2D(uFoamT, tq + vec2(0.012, 0.0)).r - t0.r, texture2D(uFoamT, tq + vec2(0.0, 0.012)).r - t0.r) * (1.0 - smoothstep(12.0, 60.0, dist)); vec3 Nw = normalize(vec3(-sl.x * 0.6 - dg.x * 2.2, 1.0, -sl.y * 0.6 - dg.y * 2.2));
+    float nl = max(dot(Nw, uSunDir), 0.0), tl = pow(max(dot(-V, uSunDir), 0.0), 3.0), bl = smoothstep(0.55, 0.9, texture2D(uFoamT, pw * 1.7).g) * (1.0 - smoothstep(10.0, 40.0, dist)), edge = smoothstep(0.0, 0.16, hh - th2);
+    vec3 wc = mix(vec3(0.2, 0.085, 0.008), mix(vec3(0.5, 0.27, 0.03), vec3(0.72, 0.45, 0.07), t0.g * 0.6 + n1 * 0.5), edge) * mix(0.75, 1.2, smoothstep(0.35, 0.65, gm.b)); wc = mix(wc, vec3(0.85, 0.62, 0.16), bl * 0.5);
+    vec3 lit = wc * (uSunCol * (nl * 0.318 * 1.15 + tl * 0.2) + uSkyAmb * 1.05) + uSunCol * pow(max(dot(Nw, H), 0.0), 60.0) * 0.06; col = mix(col, col * 0.62, smoothstep(0.05, 0.5, cv) * (1.0 - m) * smoothstep(th2 - 0.2, th2, hh) * 0.7); col = mix(col, lit, m); fm2 = max(fm2, m); }
+`;
+
+/** 热水带：只在岸边 30 米内，乳青色，冒着细泡；贴水的蒸汽薄薄一层，不许把海染橙 */
+export const COVER_HOT = /* glsl */ `
+  if (uKind.y > 0.0 && sh.y < 60.0) { float v0 = smoothstep(0.46, 0.62, gm.b * 0.6 + texture2D(uFoamT, p0 * 0.021 + uWnd.zw * 0.004).b * 0.4) * (1.0 - smoothstep(14.0, 34.0, sh.y + (gn.b - 0.5) * 30.0)) * (1.0 - F); col = mix(col, vec3(0.16, 0.72, 0.6) * Lt * 0.95, v0 * 0.6 * (1.0 - fm2));
+    col = mix(col, vec3(0.6, 0.78, 0.74) * Lt, v0 * smoothstep(0.75, 0.95, texture2D(uFoamT, p0 * 0.9 + uTime * vec2(0.03, 0.05)).g) * 0.35 * (1.0 - smoothstep(6.0, 40.0, dist))); }
+`;
+
+/** 声波花纹上色：夜里直接发光；白天先把线两侧的水压暗一点，亮线才立得住 */
+export const COVER_CYM = /* glsl */ `
+  if (uCymN > 0) { col *= 1.0 - cy.a * 0.45 * (1.0 - uNight) ; col += cy.rgb * mix(2.1, 1.25, uNight) * (0.55 + 0.45 * NV) * (1.0 - 0.6 * fm2); }
+`;

@@ -1,0 +1,68 @@
+// 时间性抗锯齿兼上采样：每帧把投影矩阵错开不到一个像素，按深度 + 上一帧 VP 找回历史，用邻域方差把历史夹住。没有速度缓冲，会自己动的东西靠反应遮罩（场景 RT 的 alpha）放开。
+// 末尾的锐化（RCAS）与 low 档的 FXAA 也在这里：都是「最后一道往屏幕上画」。
+import * as THREE from 'three';
+import type { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+import { VS_QUAD } from './final';
+
+const halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+export const PHASES = 8;
+const HAL = Array.from({ length: PHASES }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5] as const);
+
+const FS = /* glsl */ `varying vec2 vUv; uniform sampler2D tC, tM, tH; uniform highp sampler2D tD; uniform vec2 uIn, uOut, uJit; uniform highp mat4 uRe; uniform float uExp, uFresh;
+// 在压过的 YCoCg 里做统计与混合：否则一颗太阳碎金就能把邻域撑到谁都夹不住，或闪个不停
+vec3 enc(vec3 c) { if (!(c.r + c.g + c.b < 1e5)) c = vec3(0.0); /* 坏像素到此为止，进了历史就洗不掉 */ c = max(c, 0.0) * uExp; c /= 1.0 + max(c.r, max(c.g, c.b)); return vec3(dot(c, vec3(0.25, 0.5, 0.25)), 0.5 * (c.r - c.b), dot(c, vec3(-0.25, 0.5, -0.25))); }
+vec3 dec(vec3 y) { float t = y.x - y.z; vec3 c = clamp(vec3(t + y.y, y.x + y.z, t - y.y), 0.0, 0.9995); return c / ((1.0 - max(c.r, max(c.g, c.b))) * uExp); }
+void main() {
+  vec2 p = vUv * uIn + uJit, b = floor(p) + 0.5, px = 1.0 / uIn; float k = 2.29 * mix(1.0, (uOut.x / uIn.x) * (uOut.x / uIn.x), 0.6);
+  vec3 s = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hi = vec3(-9.0); float w = 0.0, peak = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 q = b + vec2(x, y), d = q - p; vec3 c = enc(texture2D(tC, q * px).rgb); float a = exp(-k * dot(d, d)); s += c * a; w += a; peak = max(peak, a); m1 += c; m2 += c * c; lo = min(lo, c); hi = max(hi, c); }
+  s /= w; m1 /= 9.0; vec3 sd = sqrt(max(m2 / 9.0 - m1 * m1, 0.0));
+  // 取十字五点里最近的深度来找历史：轮廓外缘跟着前景走，边才不会碎
+  float z = 1.0; z = min(z, texture2D(tD, b * px).r); z = min(z, texture2D(tD, (b + vec2(-1.0, -1.0)) * px).r); z = min(z, texture2D(tD, (b + vec2(1.0, -1.0)) * px).r); z = min(z, texture2D(tD, (b + vec2(-1.0, 1.0)) * px).r); z = min(z, texture2D(tD, (b + vec2(1.0, 1.0)) * px).r);
+  float re = max(max(texture2D(tM, (p + vec2(-0.8, 0.3)) * px).a, texture2D(tM, (p + vec2(0.8, -0.3)) * px).a), max(texture2D(tM, (p + vec2(0.3, 0.8)) * px).a, texture2D(tM, (p + vec2(-0.3, -0.8)) * px).a)); re = clamp(re, 0.0, 1.0);
+  vec4 h4 = uRe * vec4(vUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0); vec2 u = h4.xy / h4.w * 0.5 + 0.5; float n = 0.0; vec3 h = s;
+  if (uFresh < 0.5 && h4.w > 0.0 && all(greaterThan(u, vec2(0.0))) && all(lessThan(u, vec2(1.0)))) {
+    // 五抽头 Catmull-Rom：双线性取历史会一帧比一帧糊
+    vec2 o = 1.0 / uOut, sp = u * uOut, t1 = floor(sp - 0.5) + 0.5, f = sp - t1, w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2, t0 = (t1 - 1.0) * o, t3 = (t1 + 2.0) * o, tc = (t1 + w2 / w12) * o;
+    vec4 c0 = texture2D(tH, vec2(tc.x, t0.y)), c1 = texture2D(tH, vec2(t0.x, tc.y)), c2 = texture2D(tH, tc), c3 = texture2D(tH, vec2(t3.x, tc.y)), c4 = texture2D(tH, vec2(tc.x, t3.y)); float g0 = w12.x * w0.y, g1 = w0.x * w12.y, g2 = w12.x * w12.y, g3 = w3.x * w12.y, g4 = w12.x * w3.y;
+    h = enc((c0.rgb * g0 + c1.rgb * g1 + c2.rgb * g2 + c3.rgb * g3 + c4.rgb * g4) / (g0 + g1 + g2 + g3 + g4)); n = c2.a * 16.0;
+    vec3 e = max(sd * mix(1.0, 0.75, re), 1e-4), cl = clamp(m1, lo, hi), d = h - cl, a = abs(d / e); float q = max(a.x, max(a.y, a.z)); if (q > 1.0) { h = cl + d / q; n *= 0.75; } // 夹得动说明历史不可信，让它快点换新
+  }
+  // n 是攒了几帧：刚露出来的地方先快后慢地收敛，不会一上来就只信一成
+  float keep = min(mix(0.90, 0.35, re), n / (n + 1.0)), cur = (1.0 - keep) * mix(1.0, clamp(peak * 1.2, 0.25, 1.0), keep);
+  vec3 c = dec(mix(h, s, cur)); if (!(c.r + c.g + c.b < 1e5)) c = vec3(0.0);
+  gl_FragColor = vec4(c, min(n + 1.0, 16.0) / 16.0);
+}`;
+/** AMD 的稳健对比自适应锐化：五点十字，靠邻域极值把锐化量夹在不出白边的范围内 */
+const FS_RCAS = /* glsl */ `varying vec2 vUv; uniform highp sampler2D a; uniform float uK;
+void main() { ivec2 p = ivec2(gl_FragCoord.xy), M = textureSize(a, 0) - 1; vec3 b = texelFetch(a, clamp(p + ivec2(0, 1), ivec2(0), M), 0).rgb, d = texelFetch(a, clamp(p - ivec2(1, 0), ivec2(0), M), 0).rgb, e = texelFetch(a, min(p, M), 0).rgb, f = texelFetch(a, clamp(p + ivec2(1, 0), ivec2(0), M), 0).rgb, h = texelFetch(a, clamp(p - ivec2(0, 1), ivec2(0), M), 0).rgb;
+  vec3 mn = min(min(b, d), min(f, h)), mx = max(max(b, d), max(f, h)), l0 = min(mn, e) / max(4.0 * mx, 1e-3), l1 = (1.0 - max(mx, e)) / min(4.0 * mn - 4.0, -1e-3), q = max(-l0, l1); float k = max(-0.1875, min(max(q.r, max(q.g, q.b)), 0.0)) * uK;
+  gl_FragColor = vec4((k * (b + d + f + h) + e) / (4.0 * k + 1.0), 1.0); }`;
+
+export interface Taa {
+  /** 这一帧的抖动（内部像素），已推进到下一相位 */ jitter(frame: number): readonly [number, number];
+  /** 解出输出分辨率的一帧；vp 为未抖动的投影 × 视图。返回的目标下一帧还要当历史用，别往上画 */
+  resolve(quad: FullScreenQuad, color: THREE.Texture, mask: THREE.Texture, depth: THREE.Texture, vp: THREE.Matrix4, expo: number): THREE.WebGLRenderTarget;
+  /** 最后一道：q 为 true 用锐化，false 用 FXAA（兼双线性放大） */ present(quad: FullScreenQuad, ldr: THREE.WebGLRenderTarget, sharp: boolean): void;
+  resize(iw: number, ih: number, ow: number, oh: number): void; cut(): void; free(): void; dispose(): void; readonly fresh: boolean; sharp: number;
+}
+export function createTaa(r: THREE.WebGLRenderer): Taa {
+  const u = { tC: { value: null as THREE.Texture | null }, tM: { value: null as THREE.Texture | null }, tH: { value: null as THREE.Texture | null }, tD: { value: null as THREE.Texture | null }, uIn: { value: new THREE.Vector2(1, 1) }, uOut: { value: new THREE.Vector2(1, 1) }, uJit: { value: new THREE.Vector2() }, uRe: { value: new THREE.Matrix4() }, uExp: { value: 1 }, uFresh: { value: 1 } };
+  const base = { vertexShader: VS_QUAD, depthTest: false, depthWrite: false, blending: THREE.NoBlending } as const, mat = new THREE.ShaderMaterial({ ...base, uniforms: u, fragmentShader: FS });
+  const ur = { a: { value: null as THREE.Texture | null }, uK: { value: 1 } }, rcas = new THREE.ShaderMaterial({ ...base, uniforms: ur, fragmentShader: FS_RCAS });
+  const fxaa = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(FXAAShader.uniforms), vertexShader: FXAAShader.vertexShader, fragmentShader: FXAAShader.fragmentShader.replace('_SubpixelBlending = 1.0', '_SubpixelBlending = 0.45'), depthTest: false, depthWrite: false });
+  let h: THREE.WebGLRenderTarget[] = [], i = 0, fresh = true; const prev = new THREE.Matrix4(), inv = new THREE.Matrix4();
+  const mk = () => new THREE.WebGLRenderTarget(u.uOut.value.x, u.uOut.value.y, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, colorSpace: THREE.LinearSRGBColorSpace });
+  const free = () => { for (const t of h) t.dispose(); h = []; fresh = true; u.tC.value = u.tM.value = u.tH.value = u.tD.value = null; };
+  const t: Taa = {
+    sharp: 0.25, get fresh() { return fresh; }, jitter(f) { const j = HAL[f % PHASES]!; u.uJit.value.set(j[0], j[1]); return j; },
+    resolve(quad, color, mask, depth, vp, expo) {
+      if (!h.length) h = [mk(), mk()]; const to = h[i]!, from = h[1 - i]!; i = 1 - i; inv.copy(vp).invert(); u.uRe.value.multiplyMatrices(prev, inv); prev.copy(vp);
+      u.tC.value = color; u.tM.value = mask; u.tD.value = depth; u.tH.value = from.texture; u.uExp.value = expo; u.uFresh.value = fresh ? 1 : 0; fresh = false; r.setRenderTarget(to); quad.material = mat; quad.render(r); return to;
+    },
+    present(quad, ldr, sharp) { r.setRenderTarget(null); if (sharp) { ur.a.value = ldr.texture; ur.uK.value = 2 ** -t.sharp; quad.material = rcas; } else { fxaa.uniforms.tDiffuse!.value = ldr.texture; fxaa.uniforms.resolution!.value.set(1 / ldr.width, 1 / ldr.height); quad.material = fxaa; } quad.render(r); },
+    resize(iw, ih, ow, oh) { u.uIn.value.set(iw, ih); if (u.uOut.value.x !== ow || u.uOut.value.y !== oh) { free(); u.uOut.value.set(ow, oh); } }, cut() { fresh = true; }, free, dispose() { free(); mat.dispose(); rcas.dispose(); fxaa.dispose(); },
+  };
+  return t;
+}

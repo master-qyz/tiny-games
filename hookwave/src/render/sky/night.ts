@@ -51,7 +51,7 @@ export function starMaterial(shared: Record<string, { value: unknown }>) {
       float air = 1.0 / (d.y + 0.05), id = float(gl_InstanceID), tw = 1.0 + 0.30 * min(air * 0.16, 1.0) * (sin(uTime * (3.0 + mod(id, 5.0)) + id * 1.7) + 0.6 * sin(uTime * 7.3 + id * 4.1));
       float b = aCol.a * uStars * tw * exp(-uFogDen * uFogHeight * 1.4 / max(d.y, 0.02) - 0.10 * air); b *= cloudMap(d).a; b *= 1.0 - 0.8 * smoothstep(0.93, 1.0, dot(d, uMoon.xyz)) * uMoon.w;
       if (b < 0.0004) return;
-      float px = uRes.y / 1080.0; float s = clamp((0.95 + 1.9 * pow(b, 0.32)) * max(px, 0.6), 0.95, 5.0); vC = mix(vec3(0.85, 0.92, 1.0), aCol.rgb, 0.85) * min(pow(b, 0.43) * 3.7, 9.0);
+      float px = uRes.y / 1080.0; float s = clamp((0.72 + 1.75 * pow(b, 0.36)) * max(px, 0.5), 0.8, 4.2); vC = mix(vec3(0.85, 0.92, 1.0), aCol.rgb, 0.85) * min(pow(b, 0.43) * 3.7, 9.0);
       if (uPano > 0.0) { gl_Position = vec4(panoUv(d) * 2.0 - 1.0 + position.xy * vec2(1.0 / max(sqrt(1.0 - d.y * d.y), 0.05), 2.0) * uPano, 0.0, 1.0); vC *= 0.8; return; }
       vec4 c = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.0); if (c.w <= 0.0) return; c.xy += position.xy * s * 2.0 / uRes * c.w; c.z = c.w; gl_Position = c; }`,
     fragmentShader: `varying vec2 vP; varying vec3 vC; void main(){ float r = dot(vP, vP); if (r > 1.0) discard; float g = exp(-r * 3.2); gl_FragColor = vec4(vC * g, 1.0); }`,

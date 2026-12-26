@@ -14,6 +14,7 @@ type Ctor = typeof AudioContext;
 interface Session { type?: string }
 /** 一秒无声的 WAV。旧版 iOS 上要有一个媒体元素在放，网页声音才不受静音开关管 */
 function silentWav() { const n = 8000, b = new Uint8Array(44 + n), v = new DataView(b.buffer), s = (o: number, t: string) => [...t].forEach((c, i) => { b[o + i] = c.charCodeAt(0); }); s(0, 'RIFF'); v.setUint32(4, 36 + n, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); s(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44); return URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); }
+const ZERO: readonly [number, number, number, number] = [0, 0, 0, 0];
 class Engine implements AudioApi {
   private ctx: AudioContext | null = null; private core: Core | null = null; private bank: Bank; private want = true; private timer: ReturnType<typeof setInterval> | null = null; private el: HTMLAudioElement | null = null;
   private region: RegionDef = REGIONS.sunny; private sc: MusicScene = 'silence'; private vol: Vols = { master: 0.9, music: 0.8, sfx: 0.9, ambient: 0.8 }; private at = 0; private atReal = 0; private stuck = 0; private cut = false; private queued = false; private off: (() => void)[] = [];
@@ -54,14 +55,21 @@ class Engine implements AudioApi {
   line(on: boolean, o?: { note: number; tension: number; vib: number; pan: number; reel: number }) { if (this.live()) this.core!.setLine(on, o); }
   note(n: 0 | 1 | 2 | 3 | 4, v?: number) { if (this.live()) this.core!.note(n, v); }
   motif(...a: Parameters<AudioApi['motif']>) { if (this.live()) this.core!.motif(...a); }
-  play(id: string, o?: { v?: number; pan?: number; rate?: number; delay?: number }) { if (this.live() && !this.core!.play(id, o) && import.meta.env?.DEV && this.core!.sfx.missing.length < 40) console.debug('没有这个音效：' + id); }
+  play(id: string, o?: { v?: number; pan?: number; rate?: number; delay?: number }) { if (this.live() && !this.core!.play(id, o) && import.meta.env?.DEV && this.core!.sfx.missing.length < 40) console.debug('unknown sfx: ' + id); }
   fight(...a: Parameters<AudioApi['fight']>) { if (this.live()) this.core!.fight(...a); }
-  beat() { return this.core?.music.beat() ?? null; }
+  beat() { const c = this.core; return c ? c.music.beat(c.g.now - this.latency) : null; }
+  private pulse: [number, number, number, number] = [0, 0, 0, 0]; private still = 0;
+  bands(): readonly [number, number, number, number] {
+    const c = this.core, on = this.live() && c!.music.cur?.started && this.vol.music * this.vol.master > 0.01, o = this.pulse, bpm = c?.music.cur?.tr.bpm ?? this.region.mode.bpm, x = (performance.now() / 6e4 * bpm) % 4, p = x % 1, s = 60 / bpm; let b: readonly number[] = ZERO; if (on) b = c!.music.bands(c!.g.now - this.latency);
+    this.still += ((on ? 0 : 1) - this.still) * 0.04; const k = this.still; // 进出静音时慢慢换过去，画面不跳
+    o[0] = Math.max(b[0]!, k * 0.4 * Math.exp(-p * s / 0.16)); o[1] = Math.max(b[1]!, k * (Math.floor(x) & 1 ? 0.3 * Math.exp(-p * s / 0.16) : 0)); o[2] = Math.max(b[2]!, k * 0.16 * Math.exp(-((p * 2) % 1) * s * 0.5 / 0.07)); o[3] = Math.max(b[3]!, k * (0.2 + 0.12 * Math.sin(x * Math.PI / 2))); return o;
+  }
+  calm(on: boolean) { if (this.live()) this.core!.music.cast(on); }
   private live() { return !!this.core && this.ctx!.state === 'running'; }
   suspend() { this.want = false; this.pause(); }
   resume() { this.want = true; this.kick(); }
   dispose() { for (const f of this.off) f(); if (this.timer) clearInterval(this.timer); this.core?.dispose(); void this.ctx?.close().catch(() => undefined); this.bank.dispose(); }
 }
-const none: AudioApi = { unlock() {}, ready: false, latency: 0, setVolumes() {}, setRegion() {}, scene() {}, ambient() {}, line() {}, note() {}, motif() {}, play() {}, fight() {}, suspend() {}, resume() {}, beat: () => null };
+const none: AudioApi = { unlock() {}, ready: false, latency: 0, setVolumes() {}, setRegion() {}, scene() {}, ambient() {}, line() {}, note() {}, motif() {}, play() {}, fight() {}, suspend() {}, resume() {}, beat: () => null, bands: () => ZERO, calm() {} };
 /** worker=false 时在主线程切片合成，仅供自检 */
 export function createAudio(o: { worker?: boolean } = {}): AudioApi { if (typeof window === 'undefined' || typeof AudioBuffer === 'undefined') return none; try { return new Engine(o.worker !== false); } catch { return none; } }

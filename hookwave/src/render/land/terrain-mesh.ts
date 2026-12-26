@@ -124,6 +124,6 @@ export function createTerrain(engine: Engine, region: RegionDef, kinds: IslandKi
       if (batch && (++lodAt & 7) === 1) { const k = engine.q.terrain / 0.75; for (const m of monos) { const d = Math.max(0, Math.hypot(m.x - cx, m.y - cam.position.y, m.z - cz) - m.r * 0.5) / k, l = Math.min(m.lod.length - 1, d < 190 ? 0 : d < 620 ? 1 : 2); if (l !== m.cur) { m.cur = l; batch.setGeometryIdAt(m.id, m.lod[l]!); } } }
       if (batch && floeM.length) { let c = 0; for (const w of floeM) { if (Math.abs(w.x - cx) + Math.abs(w.z - cz) > 420 || c > 60) continue; c++; const a = w.x * 0.31 + w.z * 0.17; batch.getMatrixAt(w.id, M); M.decompose(P, Qt, S); E.setFromQuaternion(Qt, 'YXZ'); E.x = Math.sin(t * 0.6 + a) * 0.02; E.z = Math.sin(t * 0.47 + a * 1.7) * 0.02; P.y = Math.sin(t * 0.72 + a) * 0.14; batch.setMatrixAt(w.id, M.compose(P, Qt.setFromEuler(E), S)); } }
     },
-    dispose() { offPre(); geo.dispose(); gm.mat.dispose(); gm.depth.dispose(); mm.dispose(); batch?.dispose(); for (const t of [hArr, nArr, gTex, gnTex, heightTex, ...RT]) t.dispose(); (sq.material as THREE.Material).dispose(); sq.dispose(); releaseMats(); },
+    dispose() { offPre(); geo.dispose(); gm.mat.dispose(); gm.depth.dispose(); mm.dispose(); batch?.dispose(); for (const t of [hArr, nArr, gTex, gnTex, heightTex, u.uStr.value, ...RT]) t.dispose(); (sq.material as THREE.Material).dispose(); sq.dispose(); releaseMats(); },
   };
 }

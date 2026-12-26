@@ -19,6 +19,9 @@ export const TECH_STEPS: Record<Tech, [Act, Act?][]> = {
 };
 export const techAct = (t: Tech, step = 0): Act => TECH_STEPS[t][Math.min(step, TECH_STEPS[t].length - 1)]![0];
 const FISH = 'var(--ti-fish, #F5FBFF)', YOU = 'var(--ti-you, #D4FF3A)', NOW = 'var(--ti-now, #FFC933)', OFF = 'var(--ti-off, #FF4D5E)', INK = 'var(--ti-ink, #071427)', DIM = 'var(--ti-dim, #9DB4CC)';
+/** 冲过来的脸：压着的眉、一嘴牙。中心 (0,0)，半宽约 17 */
+const MAW = 'M-11 3Q0 -2 11 3Q10.500 12.500 0 12.500Q-10.500 12.500 -11 3Z', TEETH = 'M-8 1.600L-5.500 6L-3 .7L0 5.200L3 .7L5.500 6L8 1.600Q0 -1.200 -8 1.600Z';
+const scowl = (g: Pen) => { g.path(MAW, { f: INK, u: 0 }).path(TEETH, { f: FISH, u: 0 }).dot(-8, -3.800, 2.500, { f: INK, u: 0 }).dot(8, -3.800, 2.500, { f: INK, u: 0 }); g.path('M-13 -9.500L-4 -6.200M13 -9.500L4 -6.200', { s: INK, w: 2.800, u: 0 }); };
 const osc = (p: number) => Math.sin(p * TAU), up = (p: number) => 0.5 - 0.5 * Math.cos(p * TAU);
 
 // ───── 部件 ─────
@@ -47,8 +50,9 @@ const ART: Record<Tech, Draw> = {
     if (s.k) { // 冲势尽了：顿住，把头扭过来
       fish(g, 20, 19, 38, 0.95); g.path(burst(8.500, 9, 8.500, p * 0.6), { f: NOW }); g.path('M9 45C22 47 34 42 38 33', { s: YOU, w: 6.5 }); g.path(tri(42.500 + 1.5 * up(p), 20.500 - 2 * up(p), -68, 14, 10), { f: YOU }); return;
     }
-    g.path('M17 32L37 12', { s: FISH, w: 2.2 }); g.dot(10.500, 38, 8, { s: YOU, w: 4.6 }); g.push(`rotate(${n2(-p * 360)} 10.500 38)`); g.path('M10.500 38L10.500 31M10.500 38L16.500 41.500M10.500 38L4.500 41.500', { s: YOU, w: 2.600 }); g.pop();
-    for (let i = 0; i < 3; i++) { const q = (i + p) * 6.6, x = 20.500 + q, y = 28.500 - q; g.path(`M${n2(x - 8)} ${n2(y - 3.500)}L${n2(x + 1.500)} ${n2(y - 1.500)}L${n2(x + 3.500)} ${n2(y + 8)}`, { s: YOU, w: 5, a: s.still ? 1 : i === 0 ? p : i === 2 ? 1 - p : 1 }); } fish(g, 40, 9, 135, 0.62); omen(g, 51, -2, -45, 0.62);
+g.dot(9.500, 38.500, 9.500, { s: YOU, w: 5 }); g.push(`rotate(${n2(-p * 360)} 9.500 38.500)`); g.path('M9.500 38.500L9.500 30.500M9.500 38.500L16.400 42.500M9.500 38.500L2.600 42.500', { s: YOU, w: 3 }); g.pop();
+    // 三道人字纹不连线，连了就像鱼骨
+    for (let i = 0; i < 3; i++) { const q = (i + p) * 7.4, x = 24.5 + q, y = 23.5 - q; g.path(`M${n2(x - 9.5)} ${n2(y)}H${n2(x)}V${n2(y + 9.5)}`, { s: YOU, w: 4.4, u: 1.2, a: s.still ? 1 : i === 0 ? p : i === 2 ? 1 - p : 1 }); } fish(g, 48, 0, 135, 0.8);
   },
   bow(g, p, s) {
     if (s.k) { const d = 2 * up(p); wave(g, 31, 0, 48, p); fish(g, 24, 17 + d, -90, 1.02); g.path(burst(24, 35, 10, p * 0.7), { f: NOW }); g.path('M9 26L5 19M13 21L11 15M39 26L43 19M35 21L37 15', { s: FISH, w: 3.200 }); return; }
@@ -58,7 +62,7 @@ const ART: Record<Tech, Draw> = {
   },
   hoist(g, p) { const d = 1.6 * osc(p), u = 2.6 * up(p); wave(g, 6, -1, 23, p); fish(g, 11.500, 24 + d, -90, 1); omen(g, 11.500, 48.500 + d, 90, 0.95); g.path(`M30 ${n2(16 - u)}L14 ${n2(35 + d)}`, { s: FISH, w: 2.2 }); g.path(shaft(34.500, -1.5 - u, -90, 48 - u, 7.5, 16, 12), { f: YOU }); },
   // 石缝里只露一截尾巴，拨片拨弦
-  pluck(g, p, s) { const b = s.still ? 0 : osc(p * 2) * (1 - p) * 3; g.path(`M-1 6Q${n2(13 + b)} ${n2(16 - b)} 32 34`, { s: FISH, w: 3 }); g.push('translate(33 26)rotate(90)'); g.path('M-1 1.800L9 1.800L-10 9L-7 0L-10 -9L9 -1.800Z', { f: FISH }); g.pop(); g.path('M20 25V38Q20 47 29 47H38Q47 47 47 38V25', { s: DIM, w: 5.5 }); g.push(`translate(${n2(12.500 + b * 0.5)} ${n2(16.500 - b * 0.5)})rotate(43)`); g.path(poly([[0, 11.500], [-9.500, -6.500], [9.500, -6.500]], [3, 5, 5]), { f: YOU }); g.pop(); g.path('M25.500 9Q29.500 13 29.500 18M30.500 4Q37 10 37 18', { s: YOU, w: 3 }); },
+  pluck(g, p, s) { const b = s.still ? 0 : osc(p * 2) * (1 - p) * 3; g.path(`M-1 6Q${n2(13 + b)} ${n2(16 - b)} 32 34`, { s: FISH, w: 3 }); g.push('translate(35 23)rotate(90)'); g.path('M1 3.600L16 7V-7L1 -3.600L-14 -11.500L-5.500 0L-14 11.500Z', { f: FISH }); g.pop(); g.path('M21 27V38Q21 47 30 47H40Q49 47 49 38V27', { s: DIM, w: 5.5 }); g.push(`translate(${n2(12.500 + b * 0.5)} ${n2(16.500 - b * 0.5)})rotate(43)`); g.path(poly([[0, 11.500], [-9.500, -6.500], [9.500, -6.500]], [3, 5, 5]), { f: YOU }); g.pop(); g.path('M1 22Q3 28 9 30M-6 27Q-3 36 5 38', { s: YOU, w: 3 }); },
   pump(g, p, s) {
     g.path('M1 47H47', { s: DIM, w: 4 }); const l = s.still ? 0 : (s.k ? 1 - p : p) * 2; g.push(`translate(24 ${n2(40.500 - l * 0.6)})`); g.path('M-22 0C-15 -5.500 4 -5.500 12 -1L21 -4.500Q18.500 0 21 3.500L12 1.600C4 3.500 -15 3.500 -22 0Z', { f: FISH }).dot(-13, -1.300, 1.500, { f: INK, u: 0 }); g.pop();
     const u = s.k ? 0 : 2 * up(p), d = s.k ? 2 * up(p) : 0; g.path(poly([[24, -3 - u], [39, 12.500 - u], [28.500, 12.500 - u], [28.500, 15], [19.500, 15], [19.500, 12.500 - u], [9, 12.500 - u]], [1.6, 2, 0.5, 1, 1, 0.5, 2]), { f: YOU, a: s.k ? 0.3 : 1 }); g.path(poly([[24, 34 + d], [39, 21 + d], [28.500, 21 + d], [28.500, 18.500], [19.500, 18.500], [19.500, 21 + d], [9, 21 + d]], [1.6, 2, 0.5, 1, 1, 0.5, 2]), { f: YOU, a: s.k ? 1 : 0.3 });
@@ -72,19 +76,19 @@ const ART: Record<Tech, Draw> = {
   tune(g, p, s) { const ok = s.ok, v = ok ? 0 : (s.v ?? (s.k ? 0.62 : -0.62)), X = 27, bx = X + v * 30, a = s.still ? 1 : osc(p); let d = ''; for (let x = -3; x <= X - 11; x += 1.5) d += `${d ? 'L' : 'M'}${n2(x)} ${n2(24 + 6.5 * a * Math.sin(((x + 3) / (X - 8)) * Math.PI * 3) * Math.sin(((x + 3) / (X - 8)) * Math.PI))}`; g.path(d, { s: DIM, w: 3 }); g.path(`M${X + 11} 24H51`, { s: DIM, w: 3 }); g.path(poly([[X, 10], [X + 14, 24], [X, 38], [X - 14, 24]], 1.5), { s: ok ? YOU : FISH, w: 4 }); g.dot(bx, 24, 7, { f: YOU }); if (!ok && Math.abs(v) > 0.2) { const q = v < 0 ? 1 : -1, x = bx + q * 0, y = 41.500; g.path(`M${n2(x - q * 4 + q * 2 * up(p))} ${y - 5}l${q * 6} 5l${-q * 6} 5`, { s: YOU, w: 4 }); } },
   // 扇形光从竿尖打在真身上，其余两条是虚的
   track(g, p, s) {
-    const real = s.i ?? 2, P: [number, number, number][] = [[4, 14, -8], [24, 4, 0], [44, 14, 8]], [rx, ry] = P[Math.min(2, real)]!, a = Math.atan2(ry - 47, rx - 24), r = Math.hypot(rx - 24, ry - 47) + 4;
+    const real = s.i ?? 2, P: [number, number, number][] = [[3, 21, -14], [21, 2.5, -4], [44, 11, 8]], [rx, ry] = P[Math.min(2, real)]!, a = Math.atan2(ry - 47, rx - 24), r = Math.hypot(rx - 24, ry - 47) + 4;
     g.path(`M24 47L${n2(24 + r * Math.cos(a - 0.3))} ${n2(47 + r * Math.sin(a - 0.3))}A${n2(r)} ${n2(r)} 0 0 1 ${n2(24 + r * Math.cos(a + 0.3))} ${n2(47 + r * Math.sin(a + 0.3))}Z`, { f: YOU, a: 0.42, u: 0 }); g.path(`M24 47L${n2(24 + 21 * Math.cos(a))} ${n2(47 + 21 * Math.sin(a))}`, { s: YOU, w: 6.5 });
-    P.forEach(([x, y, q], i) => { if (i === real) { const j = s.still ? 0 : osc(p * 2) * 1.2; fish(g, x + j, y, q, 0.8); g.path(arcD(x, y, 14, a - 0.75, a + 0.75), { s: FISH, w: 2.600 }); } else fish(g, x, y, q, 0.72, { hollow: true, dash: true, a: s.still ? 0.9 : 0.55 + 0.35 * osc(p + i * 0.3) }); });
+    P.forEach(([x, y, q], i) => { if (i === real) { const j = s.still ? 0 : osc(p * 2) * 1.2; fish(g, x + j, y, q, 0.8); g.path(arcD(x, y, 14, a - 0.75, a + 0.75), { s: FISH, w: 2.600 }); } else fish(g, x, y, q, 0.72, { hollow: true, a: s.still ? 0.7 : 0.5 + 0.3 * osc(p + i * 0.3) }); });
   },
   // 正脸大鱼头冲着船来
   chase(g, p, s) {
     const z = s.still ? 1 : 0.94 + 0.12 * p; if (!s.k) g.path('M24 -7V-1M10 -5L13 1M38 -5L35 1M-1 4L4 8M49 4L44 8', { s: FISH, w: 3 });
-    g.push(`translate(${s.k ? 15 : 24} 18)scale(${n2(z * (s.k ? 0.92 : 1))})`); g.path('M0 -13C12 -13 17 -5 17 2C17 11 9 14 0 14C-9 14 -17 11 -17 2C-17 -5 -12 -13 0 -13ZM-15 -4L-23 -9L-20 3ZM15 -4L23 -9L20 3Z', { f: FISH }); g.path('M-9.500 4.500Q0 0 9.500 4.500Q7 11 0 11Q-7 11 -9.500 4.500Z', { f: INK, u: 0 }).dot(-8.500, -4, 2.600, { f: INK, u: 0 }).dot(8.500, -4, 2.600, { f: INK, u: 0 }); g.pop();
+    g.push(`translate(${s.k ? 15 : 24} 18)scale(${n2(z * (s.k ? 0.92 : 1))})`); g.path('M0 -13C12 -13 17 -5 17 2C17 11 9 14 0 14C-9 14 -17 11 -17 2C-17 -5 -12 -13 0 -13ZM-15 -4L-23 -9L-20 3ZM15 -4L23 -9L20 3Z', { f: FISH }); scowl(g); g.pop();
     if (s.k) { g.path(shaft(51 + 2 * up(p), 40, 0, 34, 8, 15, 12), { f: YOU }); return; } const d = 1.5 * up(p); g.path(`M24 ${n2(35 + d)}C30 39 31 44 30 51H18C17 44 18 39 24 ${n2(35 + d)}Z`, { f: YOU }); g.path(`M5 ${n2(39 + d)}l5 6l5 -6M33 ${n2(39 + d)}l5 6l5 -6`, { s: YOU, w: 4.500 });
   },
   // 鼓：放；瘪：收
   breath(g, p, s) {
-    const v = s.v ?? (s.still ? (s.k ? 0 : 1) : s.k ? 0.25 - 0.25 * up(p) : 0.85 + 0.15 * up(p)), rx = 17 - (1 - v) * -3, ry = 5.500 + 12 * v, cx = 21; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + 0.26, q = 3.500 + 3 * v; if (Math.cos(a) > 0.92) continue; g.path(`M${n2(cx + rx * Math.cos(a))} ${n2(24 + ry * Math.sin(a))}L${n2(cx + (rx + q) * Math.cos(a))} ${n2(24 + (ry + q) * Math.sin(a))}`, { s: FISH, w: 3 }); }
+    const v = s.v ?? (s.still ? (s.k ? 0 : 1) : s.k ? 0.25 - 0.25 * up(p) : 0.85 + 0.15 * up(p)), rx = 17 - (1 - v) * -3, ry = 5.500 + 12 * v, cx = 21; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + 0.26, q = 6.500 * v; if (Math.cos(a) > 0.92 || v < 0.3) continue; g.path(`M${n2(cx + rx * Math.cos(a))} ${n2(24 + ry * Math.sin(a))}L${n2(cx + (rx + q) * Math.cos(a))} ${n2(24 + (ry + q) * Math.sin(a))}`, { s: FISH, w: 3 }); }
     g.path(`M${n2(cx + rx - 2)} 24L${n2(cx + rx + 11)} ${n2(17.500 - v)}Q${n2(cx + rx + 8)} 24 ${n2(cx + rx + 11)} ${n2(30.500 + v)}Z`, { f: FISH }); g.path(`M${n2(cx - rx)} 24A${n2(rx)} ${n2(ry)} 0 0 1 ${n2(cx + rx)} 24A${n2(rx)} ${n2(ry)} 0 0 1 ${n2(cx - rx)} 24Z`, { f: FISH }); g.dot(cx - 9, 24 - ry * 0.3, 2.200, { f: INK, u: 0 }); g.path(`M${n2(cx - rx + 1)} ${n2(24 + ry * 0.12)}h4`, { s: INK, w: 2, u: 0 });
     const m = 2 * up(p); if (s.k) g.path(`M24 ${n2(12 + m)}l-8 -8M24 ${n2(12 + m)}l8 -8M24 ${n2(36 - m)}l-8 8M24 ${n2(36 - m)}l8 8`, { s: YOU, w: 5 }); else g.path(`M13 ${n2(-1 - m)}L21 ${n2(-7 - m)}L29 ${n2(-1 - m)}M13 ${n2(49 + m)}L21 ${n2(55 + m)}L29 ${n2(49 + m)}`, { s: YOU, w: 4.500 });
   },
@@ -95,7 +99,7 @@ const ART: Record<Tech, Draw> = {
   },
   // 俯视：船居中，前方楔形航道，两侧礁石
   steer(g, p, s) {
-    const v = s.v ?? 0.45, w = s.still ? 0 : osc(p) * 0.06; g.path('M-3 -4L14 22M33 -8L36 20', { s: s.ok ? YOU : FISH, w: 3.200, dash: '6 5', off: s.still ? 0 : p * 11 }); g.path(poly([[-9, 40], [-1, 22], [9, 40]], 2) + poly([[39, 38], [47, 18], [57, 38]], 2), { f: DIM });
+    const v = s.v ?? 0.45, w = s.still ? 0 : osc(p) * 0.06; g.path('M2 -6L10 20M46 -6L38 20', { s: s.ok ? YOU : FISH, w: 3.200, dash: '6 5', off: s.still ? 0 : p * 11 }); g.path(poly([[-8, 42], [1, 24], [11, 42]], 2) + poly([[37, 42], [47, 24], [56, 42]], 2), { f: DIM });
     g.push(`rotate(${n2((v + w) * 46)} 24 38)`); g.path('M24 24C31 31 32 40 30 51Q24 53.500 18 51C16 40 17 31 24 24Z', { f: YOU }); g.path('M20.500 41H27.500', { s: INK, w: 2.600, u: 0 }); g.path(shaft(24, -3, -90, 21, 6.500, 12, 9.500), { f: YOU }); g.pop();
   },
   doubt() { /* 由 render 撕开画 */ },
@@ -105,7 +109,7 @@ const ART: Record<Tech, Draw> = {
 const SH = { lean: (a: number, r: number) => { const q = (k: number, m: number): [number, number] => [m * Math.cos(a + (k * Math.PI) / 2), m * Math.sin(a + (k * Math.PI) / 2)]; return poly([q(0, r * 1.16), q(1, r), q(2, r), q(3, r)], [3, 13, 13, 13]); }, pill: (r: number) => { const w = r * 0.8, h = r * 1.04; return `M${-w} ${n2(-(h - w))}A${w} ${w} 0 0 1 ${w} ${n2(-(h - w))}V${n2(h - w)}A${w} ${w} 0 0 1 ${-w} ${n2(h - w)}Z`; }, circ: (r: number) => `M${-r} 0A${r} ${r} 0 1 1 ${r} 0A${r} ${r} 0 1 1 ${-r} 0Z`, oct: (r: number) => poly(Array.from({ length: 8 }, (_, i) => { const a = Math.PI / 8 + (i * Math.PI) / 4; return [r * 1.06 * Math.cos(a), r * 1.06 * Math.sin(a)] as [number, number]; }), 3) };
 const frameD = (act: Act, ang: number, r: number) => (act === 'lean' ? SH.lean(ang, r * 1.1) : act === 'reel' || act === 'give' ? SH.pill(r) : act === 'off' ? SH.oct(r) : SH.circ(r * 0.96));
 /** 倾的方向：横向手法跟 need，压抬跟手法本身 */
-const angOf = (t: Tech, s: TechState, step: number): number => { if (t === 'bow') return Math.PI / 2; if (t === 'hoist') return -Math.PI / 2; if (t === 'pump') return step ? Math.PI / 2 : -Math.PI / 2; const x = s.x ?? 1, y = s.y ?? 0; if (t === 'steer') return -Math.PI / 2 + (s.v ?? 0.45) * 0.8; if (t === 'track' && s.x === undefined) return -0.8; return Math.atan2(-y, x || (y ? 0 : 1)); };
+const angOf = (t: Tech, s: TechState, step: number): number => { if (t === 'bow') return Math.PI / 2; if (t === 'hoist') return -Math.PI / 2; if (t === 'pump') return step ? Math.PI / 2 : -Math.PI / 2; const x = s.x ?? 1, y = s.y ?? 0; if (t === 'steer' && s.x === undefined) { const v = s.v ?? 0.45; return Math.abs(v) < 0.15 ? -Math.PI / 2 : v > 0 ? 0 : Math.PI; } return Math.atan2(-y, x || (y ? 0 : 1)); };
 function frame(g: Pen, act: Act, ang: number, s: TechState, tell: boolean, fake: boolean, t: number | null, also?: Act) {
   const R = 42, d = frameD(act, ang, R); if (tell) { g.path(d, { f: INK, a: 0.34, u: 0 }); g.path(d, { s: FISH, w: 3, u: 2.5, dash: '10 7', off: t === null ? 0 : -t * 14 }); return; }
   g.path(d, { f: INK, a: 0.9, u: 0 }); const col = fake ? FISH : act === 'strike' ? NOW : act === 'off' ? OFF : FISH; g.path(d, { s: col, w: 4.5, u: 2.2, ...(fake ? { dash: '9 7' } : {}) }); if (fake) return;
@@ -120,16 +124,19 @@ export function drawTech(g: Pen, tech: Tech, s: TechState, sil = false): Act {
   const [act, also] = steps[k]!, flip = (tech === 'unwind' ? (s.spin ?? 1) : tech === 'track' && s.i !== undefined ? 1 : (s.x ?? 1)) < 0 && tech !== 'steer', ang = angOf(tech, s, k); if (!s.bare && !sil) { frame(g, act, ang, s, tell, false, still ? null : s.t!, also); if (s.close !== undefined && s.close > 0.01) { g.push(`scale(${n2(1 + s.close * 0.9)})`); g.path(frameD(act, ang, 46), { s: NOW, w: 3.500, u: 1.8, a: 1 - s.close * 0.5 }); g.pop(); } }
   g.under = sil || !tell ? 0 : 2.6; art(g, tech, { ...s, k, still }, p, flip, tell); return act;
 }
+/** 图在框里占多大：四角有东西的收一点，免得压到菱形的边 */
+const Z: Partial<Record<Tech, number>> = { still: 1.08, breath: 1.02, arc: 1.02, hoist: 1.04, chase: 1.04, steer: 1.0, track: 1.1, pump: 1.02 };
 function art(g: Pen, tech: Tech, s: TechState & { k: number; still: boolean }, p: number, flip: boolean, tell: boolean, clip = '') {
-  const z = tech === 'still' ? 1 : tech === 'breath' ? 0.94 : 0.98; g.push(`${flip ? 'scale(-1 1)' : ''}scale(${z})translate(-24 -24)`); if (tell) { g.pop(); omenArt(g, OMEN_OF[tech], s.x ?? 1, 0, s.still, p, s.spin ?? 1); } else { ART[tech](g, p, s); g.pop(); } void clip;
+  const z = Z[tech] ?? 1.12; g.push(`${flip ? 'scale(-1 1)' : ''}scale(${z})translate(-24 -24)`); if (tell) { g.pop(); omenArt(g, OMEN_OF[tech], s.x ?? 1, 0, s.still, p, s.spin ?? 1); } else { ART[tech](g, p, s); g.pop(); } void clip;
 }
 /** 照常画出那个假手法，但横着撕成两半错开；真正的来势在盘外由 HUD 另画 */
 function doubt(g: Pen, s: TechState, sil: boolean, still: boolean, p: number): Act {
-  const f = s.fake && s.fake !== 'doubt' ? s.fake : 'pluck', act = techAct(f, s.step ?? 0), j = still ? 0 : 1.2 * osc(p * 3), id = 'q' + (doubt.n = (doubt.n + 1) % 1e6); void act;
-  const tear: [number, number][] = [[-60, 5], [-34, -3], [-22, 6], [-8, -4], [4, 5], [17, -5], [30, 3], [60, -4]], zig = tear.map(([x, y]) => `L${x} ${y}`).join(''), top = `M-60 -60${zig}L60 -60Z`, bot = `M-60 60${zig}L60 60Z`;
-  for (const [d, dx, dy] of [[top, -6 - j, -3], [bot, 6 + j, 3]] as const) {
-    const h = new Pen(); h.push(''); const an = angOf(f, s, 0); if (!s.bare && !sil) { frame(h, 'off', an, s, false, true, null); } h.path('', {}); h.out.pop(); ART[f](withT(h, 'scale(.86)translate(-24 -24)'), 0, { ...s, k: 0, still: true }); const cid = id + (dy > 0 ? 'b' : 't');
-    g.el('clipPath', { id: cid, __html: `<path d="${d}"/>` }); g.el('g', { transform: `translate(${n2(dx)} ${dy})`, 'clip-path': `url(#${cid})`, __html: h.html() }); g.path((dy < 0 ? zig.replace('L', 'M') : zig.replace('L', 'M')), { s: sil ? FISH : OFF, w: 2.600, u: 0 }); const r = g.out[g.out.length - 1]!; r[1] = { ...r[1], transform: `translate(${n2(dx)} ${dy})`, 'stroke-dasharray': '0' };
+  const f = s.fake && s.fake !== 'doubt' ? s.fake : 'oppose', act = techAct(f, s.step ?? 0), j = still ? 0 : 1.2 * osc(p * 3), id = 'q' + (doubt.n = (doubt.n + 1) % 1e6); void act;
+  const tear: [number, number][] = [[-64, 4], [-34, -3], [-22, 4], [-8, -4], [4, 4], [17, -4], [30, 3], [64, -3]], zig = tear.map(([x, y]) => `L${x} ${y}`).join(''), top = `M-64 -64${zig}L64 -64Z`, sh = 8 + 2 * j, zig2 = tear.map(([x, y]) => `L${n2(x - (Math.abs(x) === 64 ? 0 : sh))} ${y}`).join(''), bot = `M-64 64${zig2}L64 64Z`;
+  for (const [d, dx, dy] of [[top, -4 - j, -4.500], [bot, 4 + j, 5]] as const) {
+    const h = new Pen(); h.push(''); const an = angOf(f, s, 0); if (!s.bare && !sil) { frame(h, 'off', an, s, false, true, null); } h.path('', {}); h.out.pop(); ART[f](withT(h, 'scale(1.12)translate(-24 -24)'), 0, { ...s, k: 0, still: true }); const cid = id + (dy > 0 ? 'b' : 't');
+    g.el('clipPath', { id: cid, __html: `<path d="${d}"/>` }); g.el('g', { transform: `translate(${n2(dx)} ${dy})`, 'clip-path': `url(#${cid})`, __html: h.html() });
+    if (!sil) { g.push(`translate(${n2(dx)} ${dy})`); g.path((dy < 0 ? zig : zig2).replace('L', 'M').replace(/M-64 4L/, 'M').replace(/L64 -3$/, ''), { s: OFF, w: 3, u: 0 }); g.pop(); }
   } return 'off';
 }
 doubt.n = 0;
@@ -146,12 +153,12 @@ function omenArt(g: Pen, a: FishAnim, x: number, y: number, still: boolean, p: n
     case 'leap': case 'rise': g.push(`translate(-9 ${n2(4 - u * 3)})`); fish(g, 0, 0, 90, 1.05); g.pop(); big(-90, 15, -20 - u * 3); break;
     case 'dive': g.push(`translate(-9 ${n2(-4 + u * 3)})`); fish(g, 0, 0, -90, 1.05); g.pop(); big(90, 15, 20 + u * 3); break;
     case 'shake': fish(g, 0, 2, 90 + o * 16, 1.15); g.path('M-22 -14Q-16 -20 -9 -20M22 -14Q16 -20 9 -20M-24 0Q-20 -6 -16 -8M24 0Q20 -6 16 -8', { s: FISH, w: 3 }); break;
-    case 'charge': case 'slam': g.push(`scale(${n2(0.95 + 0.12 * (still ? 0.5 : p))})`); g.path('M0 -15C13 -15 19 -6 19 2C19 12 10 16 0 16C-10 16 -19 12 -19 2C-19 -6 -13 -15 0 -15Z', { f: FISH }).path('M-10.500 5Q0 0 10.500 5Q8 12 0 12Q-8 12 -10.500 5Z', { f: INK, u: 0 }).dot(-9, -5, 3, { f: INK, u: 0 }).dot(9, -5, 3, { f: INK, u: 0 }); g.pop(); g.path('M0 -27V-21M-17 -23L-13 -18M17 -23L13 -18M-27 -8L-23 -6M27 -8L23 -6', { s: FISH, w: 3 }); break;
-    case 'cling': case 'coil': g.path('M-19 -10V9Q-19 20 -8 20H8Q19 20 19 9V-10', { s: DIM, w: 5 }); g.push(`translate(0 ${n2(1 + o)})rotate(90)`); g.path('M-3 2L10 2L-13 11L-9 0L-13 -11L10 -2Z', { f: FISH }); g.pop(); break;
+    case 'charge': case 'slam': g.push(`scale(${n2(0.95 + 0.12 * (still ? 0.5 : p))})`); g.path('M0 -15C13 -15 19 -6 19 2C19 12 10 16 0 16C-10 16 -19 12 -19 2C-19 -6 -13 -15 0 -15Z', { f: FISH }); scowl(g); g.pop(); g.path('M0 -27V-21M-17 -23L-13 -18M17 -23L13 -18M-27 -8L-23 -6M27 -8L23 -6', { s: FISH, w: 3 }); break;
+    case 'cling': case 'coil': g.path('M-19 -10V9Q-19 20 -8 20H8Q19 20 19 9V-10', { s: DIM, w: 5 }); g.push(`translate(0 ${n2(1 + o)})rotate(90)`); g.path('M0 3.600L15 7V-7L0 -3.600L-15 -11.500L-6.500 0L-15 11.500Z', { f: FISH }); g.pop(); break;
     case 'roll': case 'spin': g.push(`rotate(${n2(spin * p * 360)})`); g.path(arcD(0, 0, 23, 0.4, 4.6), { s: FISH, w: 3.200 }); omen(g, 9 * (spin > 0 ? 1 : 1), -23, 0, 1); g.pop(); fish(g, 0, 0, spin * (20 + p * 360), 0.8); break;
     case 'glow': case 'open': fish(g, 1, 0, 0, 0.95); for (let i = 0; i < 8; i++) { const b = (i / 8) * TAU + 0.4, r = 18 + (still ? 0 : 3 * osc(p + i * 0.25)); g.path(`M${n2(r * Math.cos(b))} ${n2(r * Math.sin(b))}L${n2((r + 7) * Math.cos(b))} ${n2((r + 7) * Math.sin(b))}`, { s: FISH, w: 3.400 }); } break;
     case 'sing': g.push('translate(-6 2)scale(-1.250 1.250)'); g.path('M-10 -5.500L-2 -0.500L-10 5C-4 8.500 4 6.500 7 1.700L13.500 6Q11 0 13.500 -6L7 -1.700C4 -7 -5 -8.500 -10 -5.500Z', { f: FISH }).dot(-3, -3.300, 1.500, { f: INK, u: 0 }); g.pop(); for (let i = 0; i < 3; i++) g.path(arcD(4, 2, 9 + i * 6 + (still ? 0 : p * 6), -0.7, 0.7), { s: FISH, w: 3, a: still ? 1 : i === 2 ? 1 - p : i === 0 ? p : 1 }); break;
-    case 'vanish': for (const [i, q] of [-1, 0, 1].entries()) fish(g, q * 14, q * q * 9 - 5, q * 12, 0.72, { hollow: true, dash: true, a: still ? 1 : 0.5 + 0.5 * osc(p + i / 3) }); break;
+    case 'vanish': for (const [i, q] of [-1, 0, 1].entries()) fish(g, q * 14, q * q * 9 - 5, q * 12, 0.8, { hollow: true, a: still ? 1 : 0.55 + 0.45 * osc(p + i / 3) }); break;
     case 'breathe': case 'puff': { const r = 14 + (still ? 0 : 4 * o); g.dot(-3, 0, r, { f: FISH }).path(`M${n2(r - 5)} 0L${n2(r + 8)} -7Q${n2(r + 5)} 0 ${n2(r + 8)} 7Z`, { f: FISH }).dot(-10, -4, 2.200, { f: INK, u: 0 }); g.dot(-3, 0, r + 8, { s: FISH, w: 2.800, dash: '5 6' }); break; }
     case 'limp': g.push(`rotate(180)`); fish(g, 0, -2, o * 4, 1.2); g.pop(); g.path('M-18 -16Q-12 -20 -6 -16T6 -16T18 -16', { s: DIM, w: 3 }); break;
     default: fish(g, o * 2, 0, 0, 1.2, {}); g.path('M-24 17Q-16 11 -8 17T8 17T24 17', { s: FISH, w: 3 });
@@ -162,3 +169,17 @@ function fishDir(g: Pen, x: number, y: number, m: number, tilt = 0) { g.push(`tr
 export function drawOmen(g: Pen, a: FishAnim, s: { x?: number; y?: number; t?: number | null; spin?: 1 | -1; bare?: boolean; close?: number }) {
   const still = s.t === undefined || s.t === null, p = still ? 0 : (s.t! / 0.6) % 1; if (!s.bare) { const d = SH.circ(40); g.path(d, { f: INK, a: 0.34, u: 0 }); g.path(d, { s: FISH, w: 3, u: 2.5, dash: '10 7.95', off: still ? 0 : -s.t! * 14 }); if (s.close !== undefined && s.close > 0.01) { g.push(`scale(${n2(1 + s.close * 0.9)})`); g.path(SH.circ(44), { s: FISH, w: 3, u: 1.8, a: 1 - s.close * 0.5 }); g.pop(); } } g.under = 2.6; omenArt(g, a, s.x ?? 1, s.y ?? 0, still, p, s.spin ?? 1);
 }
+
+// ───── 给界面用的节点 ─────
+const HEAD = (vb: string, cls: string) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg') as SVGSVGElement; e.setAttribute('viewBox', vb); e.setAttribute('class', cls); e.setAttribute('aria-hidden', 'true'); return e; };
+/** 盘直径约 84，外留箭尖与收缩环的余地：viewBox 116×116，心在 (0,0) */
+export function techIcon(tech: Tech, s: TechState = {}): TechNode {
+  const e = HEAD(s.bare ? '-30 -30 60 60' : '-58 -58 116 116', 'tech') as SVGSVGElement & { act: Act; set(s: Partial<TechState>): void }, g = new Pen(), st: TechState = { ...s };
+  e.set = (q) => { Object.assign(st, q); e.act = drawTech(g, tech, st); g.commit(e); }; e.act = 'lean'; e.set({}); return e as TechNode;
+}
+export type OmenNode = SVGSVGElement & { set(s: { x?: number; y?: number; t?: number | null; close?: number; spin?: 1 | -1 }): void };
+export function omenIcon(anim: FishAnim, s: { x?: number; y?: number; t?: number | null; close?: number; spin?: 1 | -1; bare?: boolean } = {}): OmenNode {
+  const e = HEAD(s.bare ? '-30 -30 60 60' : '-58 -58 116 116', 'tech omen') as OmenNode, g = new Pen(), st = { ...s }; e.set = (q) => { Object.assign(st, q); drawOmen(g, anim, st); g.commit(e); }; e.set({}); return e;
+}
+/** 字符串版：导出图、Node 里的重叠率脚本用。sil 只留黑剪影，画布同 bare */
+export function techSvg(tech: Tech, s: TechState = {}, sil = false): string { const g = new Pen(); if (sil) g.ink = '#000'; drawTech(g, tech, { ...s, bare: sil || s.bare }, sil); const b = sil || s.bare; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b ? '-30 -30 60 60' : '-58 -58 116 116'}">${g.html()}</svg>`; }

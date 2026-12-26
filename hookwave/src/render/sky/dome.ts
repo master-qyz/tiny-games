@@ -27,7 +27,7 @@ vec3 aurora(vec3 d, float jit) {
 }`;
 
 const GLSL_DOME = /* glsl */ `
-uniform sampler2D tGal, tMoon, tAur; uniform float uFlash; uniform mat3 uGalRot; uniform vec4 uMoon, uSunD; uniform vec3 uMoonX, uMoonY, uMoonL, uMoonC, uDisk, uGlow, uFlashDir, uFlashCol; uniform float uMilky, uRainFar, uTime; uniform vec4 uMet, uMet2;
+uniform sampler2D tGal, tMoon, tAur; uniform float uFlash; uniform mat3 uGalRot; uniform vec4 uMoon, uSunD; uniform vec3 uMoonX, uMoonY, uMoonL, uMoonC, uDisk, uGlow, uFlashDir, uFlashCol; uniform float uMilky, uRainFar, uTime; uniform vec4 uBow, uSheet, uAshB; uniform vec4 uMet, uMet2;
 ${GLSL_ATMOS} ${GLSL_PANO} ${GLSL_SKYLUT} ${GLSL_CLOUDMAP}
 vec3 galaxy(vec3 d, float bias) { vec3 g = uGalRot * d; float b = asin(clamp(g.y, -1.0, 1.0)); if (abs(b) > 0.785) return vec3(0.0); vec2 uv = vec2(atan(g.z, g.x) * 0.15915494 + 0.5, b * 0.63661977 + 0.5);
   vec3 c = textureLod(tGal, uv, bias).rgb; c *= c; return c * 2.38; }
@@ -46,15 +46,26 @@ vec3 clearSky(vec3 d, float galLod, out vec3 disk) {
 }
 /** 天边的霾：与 atmos() 对无穷远处的结果完全相同，远岛、海面、天三者同色收口 */
 float hazeT(vec3 d) { return 1.0 - exp(-uFogDen * uFogHeight * exp(-max(uCam.y, 0.0) / uFogHeight) / max(d.y, 0.0015)); }
+/** 彩虹：以背日点为圆心，主虹 41°，副虹 52° 次序相反；虹内比虹外亮一点（亚历山大暗带） */
+vec3 bow(vec3 d) { float t = acos(clamp(-dot(d, uBow.xyz), -1.0, 1.0)) * 57.29578, a = (t - 39.6) / 3.0, b = (54.0 - t) / 4.2; vec3 c = vec3(0.0);
+  if (a > 0.0 && a < 1.0) c += clamp(vec3(1.7 - abs(a - 0.92) * 4.6 + 0.5 * (1.0 - smoothstep(0.0, 0.16, a)), 1.5 - abs(a - 0.55) * 4.4, 1.5 - abs(a - 0.24) * 4.8), 0.0, 1.2) * smoothstep(0.0, 0.12, a) * (1.0 - smoothstep(0.90, 1.0, a));
+  if (b > 0.0 && b < 1.0) c += clamp(vec3(1.5 - abs(b - 0.92) * 4.6, 1.4 - abs(b - 0.55) * 4.4, 1.4 - abs(b - 0.24) * 4.8), 0.0, 1.0) * smoothstep(0.0, 0.15, b) * (1.0 - smoothstep(0.88, 1.0, b)) * 0.22;
+  return c + 0.07 * (1.0 - smoothstep(36.0, 40.5, t)); }
 vec3 skyAll(vec3 d, vec3 aur, float galLod) {
-  vec3 disk, c = clearSky(d, galLod, disk) + aur + disk; vec4 cl = cloudMap(d);
-  if (uFlash > 0.0) { // 闪电从云里透出来：薄处亮、离落点近处亮
-    float f = max(dot(normalize(vec3(d.x, max(d.y, 0.02) * 0.6, d.z)), uFlashDir), 0.0); cl.rgb += uFlashCol * uFlash * (0.10 + 1.3 * pow(f, 14.0) + 0.5 * pow(f, 3.0)) * (1.0 - cl.a) * (0.25 + dot(cl.rgb, vec3(3.0))); }
+  vec3 disk, c = clearSky(d, galLod, disk) + aur + disk; vec4 cl = cloudMap(d); float az = atan(d.z, d.x) * 0.15915494;
+  if (uAshB.x > 0.0 && d.y > 0.0 && d.y < 0.62) { // 火山灰云带：横着拉开的几条，底缘被熔岩与斜阳映成橙
+    float n = textureLod(tW, vec2(az * 3.0 + uTime * 0.0008, d.y * 2.1 + 0.2), 0.0).a * 0.62 + textureLod(tW, vec2(az * 9.0 + uTime * 0.0015, d.y * 5.0), 0.0).a * 0.38, y = d.y + (n - 0.5) * 0.10, k = smoothstep(0.66 - 0.32 * uAshB.x, 0.86 - 0.30 * uAshB.x, n) * smoothstep(0.045, 0.13, y) * (1.0 - smoothstep(0.24, 0.50, y));
+    float lo = 1.0 - smoothstep(0.06, 0.26, y); vec3 g = mix(uAshB.yzw, atmosCol(d) * vec3(1.15, 0.80, 0.72), 0.25 + 0.55 * lo * lo); c = mix(c, g, k * min(1.0, 0.35 + uAshB.x * 0.6)); }
+  if (uFlash + uSheet.w > 0.0) { // 闪电从云里透出来：薄处亮、离落点近处亮。片闪只点亮一小团云
+    vec3 q = normalize(vec3(d.x, max(d.y, 0.02) * 0.6, d.z)); float k = (1.0 - cl.a) * (0.25 + dot(cl.rgb, vec3(3.0)));
+    if (uFlash > 0.0) { float f = max(dot(q, uFlashDir), 0.0); cl.rgb += uFlashCol * uFlash * (0.07 + 1.25 * pow(f, 22.0) + 0.34 * pow(f, 4.0)) * k; }
+    if (uSheet.w > 0.0) cl.rgb += mix(uFlashCol, vec3(0.55, 0.36, 1.0), 0.35) * uSheet.w * pow(max(dot(q, uSheet.xyz), 0.0), 70.0) * k * 1.2; }
   if (uMet.w > 0.0) { vec3 a = uMet.xyz, b = uMet2.xyz, ab = b - a; float t = clamp(dot(d - a, ab) / dot(ab, ab), 0.0, 1.0); vec3 e = d - a - ab * t; float w = 0.0009 * (0.35 + t); c += vec3(0.85, 0.95, 1.0) * exp(-dot(e, e) / (w * w)) * t * t * t * uMet.w * 5.0; }
   c = c * cl.a + cl.rgb;
   float h = hazeT(d); c = mix(c, atmosCol(d), h);
-  if (uRainFar > 0.0 && d.y > -0.02) { // 天边的雨幕：云底垂下的几道宽帘，近地融进霾里
-    vec2 q = vec2(atan(d.z, d.x) * 0.9 + d.y * 0.16 + uTime * 0.0012, d.y * 0.05); float s = textureLod(tW, q, 1.0).a * 0.65 + textureLod(tW, q * vec2(3.0, 1.0) + 0.3, 1.0).a * 0.35; s = smoothstep(0.36, 0.78, s) * (1.0 - smoothstep(0.05, 0.30, d.y)) * smoothstep(-0.01, 0.05, d.y); c = mix(c, min(c, uFogCol) * 0.55, s * uRainFar * 0.6); }
+  if (uRainFar > 0.0 && d.y > -0.02) { // 天边的雨幕：云底垂下的几道宽帘，近地融进霾里。方位系数取整数，背后才没有接缝
+    vec2 q = vec2(az * 6.0 + d.y * 0.22 + uTime * 0.0012, d.y * 0.05); float s = textureLod(tW, q, 1.0).a * 0.6 + textureLod(tW, q * vec2(3.0, 1.0) + 0.3, 1.0).a * 0.4; s = smoothstep(0.40, 0.72, s) * (1.0 - smoothstep(0.06, 0.34, d.y)) * smoothstep(-0.01, 0.04, d.y); c = mix(c, min(c, uFogCol) * 0.55, s * uRainFar * 0.65); }
+  if (uBow.w > 0.0) c += bow(d) * uBow.w * (0.35 + 0.65 * dot(uFogCol, vec3(0.2126, 0.7152, 0.0722))) * smoothstep(-0.01, 0.05, d.y);
   return c;
 }`;
 

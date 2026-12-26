@@ -1,6 +1,6 @@
 // 各视图模块对外接口。实现者必须满足；调用者（game / 其他视图）只依赖这里。
 import type * as THREE from 'three';
-import type { EnvState, FishLook, RegionDef, SeaLook, SkyLook, Species } from '../core/types';
+import type { EnvState, FishLook, RegionDef, SchoolId, SeaLook, SkyLook, Species } from '../core/types';
 import type { FishAnim } from '../sim/fight/api';
 import type { Engine, FrameInfo } from './engine';
 
@@ -16,6 +16,8 @@ export interface WaveSample { h: number; nx: number; ny: number; nz: number }
  * 分水镜按「假想潜水罩」实现：每像素 p = uCam + 视线 × D，under = p.y < H(p.xz)，D = mix(near*1.5, split.dist, split.on)；水面片元距相机 < D 时丢弃。
  * under 像素做水体雾、光束、悬浮粒；水线画暗边、亮边与折射错位。每帧写 U.uUnder。
  */
+/** 声波花纹（ART §1.1 第 3 条）。col 线性 RGB，张力色或风格色，缺省用 style 的颜色；note 为 MIDI 音高，决定几重对称与疏密 */
+export interface CymOpt { r?: number; note?: number; /** 强度 0..1，可随张力与弦振幅走 */ k?: number; style?: SchoolId; col?: readonly [number, number, number]; /** >0：一次性外推一圈（PERFECT），缺省推到 13 米 */ ring?: number; /** >0：一次性绽放（BREAK），缺省半径 30 米 */ bloom?: number }
 export interface OceanApi {
   /** 分水镜，由游戏层写。on 0..1，dist 默认 0.7 */
   split: { on: number; dist: number };
@@ -33,6 +35,8 @@ export interface OceanApi {
   foam(x: number, z: number, r: number, amt: number): void;
   /** 冰封：以该点为心把海面冻住（霜天派、霜门），amt 0..1 */
   ice(x: number, z: number, r: number, amt: number): void;
+  /** 海面显影。持续图案每帧调用一次（停调 0.15 秒后自己散去）；ring 与 bloom 是一次性的，触发那一帧调用一次即可 */
+  cym?(x: number, z: number, o: CymOpt): void;
   /** 云海里被船压出的浅窝；不填则自动找场景里名为 boat 的物体 */
   hull?: { x: number; z: number; r: number };
   setVisible(v: boolean): void; dispose(): void;

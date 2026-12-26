@@ -3,6 +3,7 @@ import type { ChainLink, FightEvent, FightInput, FightState, FishInstance, Loado
 import type { EnvState, FishLook, QualityLevel, RegionDef, RegionId, Species, SpeciesId, Tech } from '../core/types';
 import type { Cmd, PEvent, Progress } from '../sim/progress/api';
 import type { AudioApi } from '../audio/api';
+import type { LiveString } from './string';
 export type Pt = [x: number, y: number, visible: number];
 export interface TouchState { lean: [number, number]; reel: boolean; give: boolean; amt: number; strike: boolean; strikeAt: number; skill: 0 | 1 | 2 | 3 | 4 | 5; bait: boolean; throttle: number; steer: number; act: string | null; /** 「顿」正按着（长按代替连点用） */ held?: boolean; /** 航行：手指正拉着帆位杆 */ haul?: boolean; /** 航行：空白处拖过的像素与两指开合（等同滚轮格数），读后清零 */ look?: [number, number]; pinch?: number }
 export type PanelId = 'fishshop' | 'gear' | 'forge' | 'school' | 'soul' | 'loadout' | 'ship' | 'dex' | 'quest' | 'board' | 'chart' | 'home' | 'pond' | 'expedition' | 'records' | 'settings' | 'pause' | 'save' | 'help' | 'calib';
@@ -26,7 +27,15 @@ export interface UiApi {
   /** 字幕：不停战、不拦输入，浮在弦的上方，一句接一句排队。sec 为每句秒数，缺省按字数 2.2 秒起；放完才 resolve。传空数组 = 立刻清场 */
   subtitle(lines: DialogLine[], sec?: number): Promise<void>;
   toast(text: string, kind?: 'info' | 'good' | 'bad' | 'gold' | 'quest'): void;
-  banner(title: string, sub?: string, kind?: 'region' | 'giant' | 'chapter' | 'chain' | 'soul'): void;
+  banner(title: string, sub?: string, kind?: 'region' | 'giant' | 'chapter' | 'chain' | 'soul' | /** 9 阶 Headliner 登场 */ 'lord'): void;
+  /** 新东西：小的进右上角队列；big 独占一屏、按一下才走（不在搏鱼中弹，会攒着） */
+  unlock?(i: UnlockInfo): Promise<void>;
+  /** 换海时把主色、弦色换成那片海的 */
+  sea?(r: RegionId): void;
+  /** 整屏载入：弦随真实进度绷紧。p 为 0~1，null 收走 */
+  loading?(p: number | null, label?: string): void;
+  /** 最后一次输入设备，根元素上同步有 in-keys / in-mouse / in-pad / in-touch */
+  readonly device?: Device;
   fade(v: number, sec: number, color?: string): Promise<void>;
   /** 输入合成：键鼠与触屏合并成搏鱼输入由 game/input 负责，这里只提供 touch */
   readonly fightInput?: Partial<FightInput>;
@@ -86,7 +95,11 @@ export interface UiSettings {
   latency: number;  // 对拍校准，秒 → FightSetup.latency
   mouseLean: boolean; // 倾竿改用鼠标位置
   haptic: boolean;
+  /** 大面积闪光：soft 压到四分之一并去掉色散，off 全关。系统开了减弱动态时缺省 soft */ flashes: 'full' | 'soft' | 'off';
+  units: 'metric' | 'imperial';
 }
+export type Device = 'keys' | 'mouse' | 'pad' | 'touch';
+export interface UnlockInfo { title: string; text?: string; icon?: string; /** 标题上方的小标，如 'LEVEL 8' */ tag?: string; big?: boolean; /** 往盒子里放一段 3 秒演示，返回每帧更新 */ demo?: (box: HTMLElement) => ((dt: number) => void) | void }
 export interface FightHudInit { loadout: Loadout; /** 该鱼种精通尾数 */ known?: number; fam?: Partial<Record<Tech, number>>; /** 远航等场景标题 */ note?: string }
 export interface HarborHudInfo { name: string; sub?: string; env: EnvState; items: { act: string; label: string; note?: string; npc?: string; badge?: 'new' | 'quest' | 'ready' | null; off?: string | null }[] }
 export interface CatchCardInfo { fish: FishInstance; quality: number; events: PEvent[]; value?: number; chain?: ChainLink[]; chainName?: string; perfect?: boolean; ship?: string; actions?: { id: string; label: string; main?: boolean }[] }
@@ -97,10 +110,12 @@ export interface SlotInfo { slot: number; empty: boolean; name: string; lv?: num
 export interface TitleInfo { slots: SlotInfo[]; current: number | null }
 export interface SaveHooks { list(): SlotInfo[]; save(slot: number): boolean; load(slot: number): void; del(slot: number): void; /** 云端副本的近况，一句话；没有云端时为 null */ note?(): string | null; exportText?(): string; importText?(t: string): string | null }
 // ───── 面板框架（实现与用法见 ui/dom-panel.ts 文件头） ─────
-export type PanelSize = 'full' | 'wide' | 'side' | 'small';
+export type PanelSize = 'full' | 'free' | 'wide' | 'side' | 'small';
 export interface PanelCtx {
   readonly ui: UiApi; readonly progress: Progress; readonly audio: AudioApi; readonly arg: unknown;
   readonly body: HTMLElement; readonly foot: HTMLElement; readonly root: HTMLElement;
+  /** 页头横贯全宽的那根弦：成交、换件、出错时拨它一下，c.string.pluck(0.7, 1) */ string: LiveString;
+  /** sub 是给第一次来的人的一句白话，写在标题牌里，如 'Passive powers from fish' */
   title(t: string, sub?: string): void;
   /** 页签。pick 在切换时调用（首次也会调用一次）；Q/E 或 [ ] 切换 */
   tabs(list: { id: string; name: string; badge?: boolean }[], pick: (id: string) => void, at?: string): void;
@@ -114,6 +129,6 @@ export interface PanelCtx {
   close(): void;
 }
 /** 工厂返回值：全部可选。key 返回 true 表示已处理该键（在框架导航之前调用） */
-export interface PanelView { size?: PanelSize; tick?(dt: number): void; key?(code: string): boolean | void; refresh?(): void; close?(): void }
+export interface PanelView { size?: PanelSize; /** 遮住场景的墨有多浓，0~1，缺省 .84 */ veil?: number; tick?(dt: number): void; key?(code: string): boolean | void; refresh?(): void; close?(): void }
 export type PanelFactory = (c: PanelCtx) => PanelView | void;
 export type { FishLook, SpeciesId };

@@ -1,4 +1,5 @@
 // 最小 DOM 工具：h() 建元素；txt/sty/cls 带缓存，每帧随便调也只在值变时才碰 DOM。
+import { T, locale } from '../i18n';
 import './theme.css'; // 放在最底层，保证它先于各处样式：复位规则与「.x button」同权重，谁后到谁赢
 type Kid = Node | string | number | null | undefined | false | Kid[];
 type Props = { [k: string]: unknown; class?: string; style?: string | Partial<Record<string, string | number>> };
@@ -32,14 +33,25 @@ export const empty = (e: Element) => { e.textContent = ''; return e; };
 /** 重放 CSS 动画 */
 export function replay(e: HTMLElement | SVGElement, c: string) { e.classList.remove(c); void (e as HTMLElement).offsetWidth; e.classList.add(c); }
 export const wait = (sec: number) => new Promise<void>((r) => setTimeout(r, sec * 1000));
-/** 千分位；万以上写成「3.2 万」 */
-export const num = (n: number) => (Math.abs(n) >= 1e5 ? `${(n / 1e4).toFixed(n >= 1e6 ? 0 : 1)} 万` : Math.round(n).toLocaleString('en-US'));
-/** 体长、体重的读法随量级换单位 */
-export const lenText = (m: number) => (m < 1 ? `${Math.round(m * 100)} 厘米` : m < 100 ? `${m.toFixed(m < 10 ? 2 : 1)} 米` : m < 2000 ? `${Math.round(m)} 米` : `${(m / 500).toFixed(m < 5000 ? 1 : 0)} 里`);
-export const massText = (kg: number) => (kg < 1 ? `${Math.max(1, Math.round(kg * 1000))} 克` : kg < 1000 ? `${kg.toFixed(kg < 10 ? 2 : 1)} 公斤` : kg < 1e7 ? `${num(kg / 1000)} 吨` : `${(kg / 1e7).toFixed(1)} 万吨`);
-export const pctText = (x: number) => `${Math.round(x * 100)}%`;
-/** 把 24 小时制换成时辰：子时从 23 点起 */
-export const shichen = (t: number) => '子丑寅卯辰巳午未申酉戌亥'[Math.floor(((t + 1) % 24) / 2)] + '时';
+/** 千分位；十万以上收成 128K 这样的短写，按当前语言 */
+let nfL = '', nfC: Intl.NumberFormat | null = null, nfN: Intl.NumberFormat | null = null;
+export const num = (n: number) => { if (nfL !== locale()) { nfL = locale(); nfC = new Intl.NumberFormat(nfL, { notation: 'compact', maximumFractionDigits: 1 }); nfN = new Intl.NumberFormat(nfL, { maximumFractionDigits: 0, useGrouping: 'min2' } as Intl.NumberFormatOptions); } return (Math.abs(n) >= 1e5 ? nfC! : nfN!).format(Math.abs(n) < 0.5 ? 0 : n); };
+/** 长度与重量的单位由设置决定，index.ts 在设置变化时改 */
+let imperial = false; export const setUnits = (u: 'metric' | 'imperial') => { imperial = u === 'imperial'; };
+const dig = (x: number) => +(x < 10 ? x.toFixed(2) : x < 100 ? x.toFixed(1) : Math.round(x));
+export const lenText = (m: number) => {
+  if (imperial) { const i = m / 0.0254, f = i / 12, r = Math.round(i); return i < 24 ? T`${+i.toFixed(1)} in` : f < 20 ? T`${Math.floor(r / 12)} ft ${r % 12} in` : f < 5280 ? T`${num(f)} ft` : T`${dig(f / 5280)} mi`; }
+  return m < 1 ? T`${Math.round(m * 100)} cm` : m < 1000 ? T`${dig(m)} m` : T`${dig(m / 1000)} km`;
+};
+export const massText = (kg: number) => {
+  if (imperial) { const p = kg / 0.45359237; return p < 1 ? T`${Math.max(1, Math.round(p * 16))} oz` : p < 2000 ? T`${dig(p)} lb` : T`${num(p / 2000)} tons`; }
+  return kg < 1 ? T`${Math.max(1, Math.round(kg * 1000))} g` : kg < 1000 ? T`${dig(kg)} kg` : T`${num(kg / 1000)} t`;
+};
+/** 水深、距离：整数就够 */ export const depthText = (m: number) => (imperial ? T`${Math.round(m / 0.3048)} ft` : T`${Math.round(m)} m`);
+export const speedText = (ms: number) => T`${Math.round(Math.abs(ms) * 1.94384)} kn`;
+export const pctText = (x: number) => T`${Math.round(x * 100)}%`;
 export const clock = (t: number) => { const m = Math.floor((((t % 24) + 24) % 24) * 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
-export const CN = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
-export const cn = (n: number) => (n <= 10 ? CN[n]! : n < 20 ? '十' + CN[n - 10] : n < 100 ? CN[Math.floor(n / 10)] + '十' + (n % 10 ? CN[n % 10] : '') : String(n));
+/** 时长：3 h 24 min / 12 min / 45 s */
+export const spanText = (sec: number) => (sec < 60 ? T`${Math.round(sec)} s` : sec < 3600 ? T`${Math.round(sec / 60)} min` : T`${Math.floor(sec / 3600)} h ${Math.floor((sec % 3600) / 60)} min`);
+// 旧名，只为没重写完的面板能编译；新代码直接用数字与 clock()
+export const shichen = clock, cn = (n: number) => String(n), CN = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];

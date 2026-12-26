@@ -18,7 +18,7 @@ export class Bank {
     this.m.set(id, { b, loop: s.loop, midi: s.midi }); this.bytes += s.ch.length * s.ch[0]!.length * 4;
     for (let i = this.waits.length - 1; i >= 0; i--) { const w = this.waits[i]!; if (w.ids.every((x) => this.m.has(x))) { this.waits.splice(i, 1); w.f(); } }
   }
-  /** 要这些采样；front 插到队首。支持 'inst:xiao' 整件乐器 */
+  /** 要这些采样；front 插到队首。支持 'inst:saw' 整件乐器 */
   want(ids: string[], front = false) {
     const all = ids.flatMap((x) => (x.startsWith('inst:') ? instIds(x.slice(5)) : [x])).filter((x) => !this.m.has(x) && (x.startsWith('ir@') || specOf(x))), fresh = front ? all : all.filter((x) => !this.asked.has(x)); if (!fresh.length) return;
     for (const x of fresh) this.asked.add(x);
@@ -27,6 +27,8 @@ export class Bank {
   ready(ids: string[]): Promise<void> { const all = ids.flatMap((x) => (x.startsWith('inst:') ? instIds(x.slice(5)) : [x])).filter((x) => x.startsWith('ir@') || specOf(x)); this.want(all); if (all.every((x) => this.m.has(x))) return Promise.resolve(); return new Promise((f) => this.waits.push({ ids: all, f })); }
   has(ids: string[]) { return ids.every((x) => (x.startsWith('inst:') ? instIds(x.slice(5)) : [x]).every((y) => this.m.has(y))); }
   drop(ids: string[]) { for (const x of ids) { const b = this.m.get(x); this.asked.delete(x); if (b) { this.bytes -= b.b.length * b.b.numberOfChannels * 4; this.m.delete(x); } } }
+  /** 只留名单里的乐器采样，其余清掉；单发很小，不管 */
+  keep(ids: Set<string>) { for (const id of [...this.m.keys()]) { const i = id.indexOf(':'); if (i > 0 && !ids.has('inst:' + id.slice(0, i))) this.drop([id]); } }
   private kick() { if (this.timer === null) this.timer = setTimeout(() => this.slice(), 4); }
   private slice() {
     this.timer = null; const t0 = performance.now(); let last = t0;

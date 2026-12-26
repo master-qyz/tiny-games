@@ -1,0 +1,5 @@
+/* 弦。颜色由 --str（绷紧的一段）与 --str2（松着的一段）给，缺省是当前海域色与淡 foam。高度就是可用的振幅空间，放哪由使用者的盒子决定 */
+.str { display: block; width: 100%; height: 3.2rem; overflow: visible; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.str .on { stroke: var(--str, var(--live)); stroke-width: var(--sw, .3rem); } .str .sl { stroke: var(--str2, rgb(245 251 255 / .3)); stroke-width: calc(var(--sw, .3rem) * .7); }
+.str .bed { stroke: rgb(7 20 39 / .85); stroke-width: calc(var(--sw, .3rem) + .7rem); }
+.str .knot { fill: var(--foam); stroke: none; } .str .hk { stroke: var(--foam); stroke-width: .3rem; } .str .hk circle { fill: var(--ink); }

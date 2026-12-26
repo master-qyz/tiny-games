@@ -2,6 +2,7 @@
 // 又在 CPU 上直接求主光、环境光、天边颜色。两边同一份数据，远岛才能真正融进天边。
 import * as THREE from 'three';
 import { clamp, lerp } from '../../core/math';
+import { GLSL_TONEK } from './palette';
 
 export type V3 = [number, number, number];
 const RG = 6360, RT = 6460, HR = 8, HM = 1.2, TW = 128, TH = 32, MW = 24, MH = 12;
@@ -100,7 +101,7 @@ function upload(t: THREE.DataTexture, a: Float32Array) { const d = t.image.data 
 /** 长夜海域天边那一线冷光，与着色器里的 coldGlow 同式；c 为与日向的方位余弦 */
 export const coldGlow = (y: number, c: number) => Math.exp(-Math.max(y, 0) * 9) * (c * 0.5 + 0.5) ** 3;
 /** 天空表着色器：两盏光（日、月）一遍算完 */
-export const FS_SKYLUT = /* glsl */ `varying vec2 vUv; uniform sampler2D tT, tM; uniform vec3 uD0, uC0, uD1, uC1, uTint, uFloor0, uFloor1, uCold; uniform float uMie, uSat; uniform vec2 uSunAz;
+export const FS_SKYLUT = /* glsl */ `varying vec2 vUv; uniform sampler2D tT, tM; uniform vec3 uD0, uC0, uD1, uC1, uTint, uFloor0, uFloor1, uCold; uniform float uMie, uSat; uniform vec2 uSunAz; ${GLSL_TONEK}
 #define PANO_A ${PANO_A}
 const vec3 RAY = vec3(5.802e-3, 13.558e-3, 33.1e-3), OZ = vec3(${OZ.join(', ')}), MW3 = vec3(${MW3.map((v) => v.toFixed(2)).join(', ')}); const float RG = 6360.0, RT = 6460.0, HH = ${HH.toFixed(4)};
 vec3 trans(float h, float mu) { float r = RG + max(h, 0.001), rho = sqrt(max(0.0, r * r - RG * RG)), mh = -rho / r; float v = smoothstep(0.0, 1.0, (mu - mh + 0.012) / 0.018), m = max(mu, mh + 1e-4);
@@ -121,5 +122,5 @@ void main() {
     if (uC1.z > 0.0) S += lit(P, r, h, d, uD1, uC1, sr, sm);
     L += tr * S * (1.0 - st) / max(ex, vec3(1e-7)); tr *= st;
   }
-  L += mix(uFloor0, uFloor1, pow(clamp(d.y, 0.0, 1.0), 0.5)) + uCold * coldGlow(d.y, cos(a)); float l = dot(L, vec3(0.2126, 0.7152, 0.0722)); gl_FragColor = vec4(max(mix(vec3(l), L, uSat), 0.0) / (1.0 + ${COMP} * pow(max(l, 1e-6), 0.6)), 1.0);
+  L += mix(uFloor0, uFloor1, pow(clamp(d.y, 0.0, 1.0), 0.5)) + uCold * coldGlow(d.y, cos(a)); float l = dot(L, vec3(0.2126, 0.7152, 0.0722)); gl_FragColor = vec4(max(mix(vec3(l), L, uSat), 0.0) / (1.0 + ${COMP} * pow(max(l, 1e-6), 0.6)) * toneK(d.y, cos(a)), 1.0);
 }`;

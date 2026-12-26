@@ -1,5 +1,5 @@
 // 合景：正式的天、海、岛、船、鱼第一次站在一起，次序与 ARCHITECTURE「一帧的次序」一致。
-// 参数：r 海域 t 时刻 wx 天气 ship 船 q 画质 isl 目标岛 flags=a,b；view=boat|low|top|harbor|under|split|street|free
+// 参数：r 海域 t 时刻 wx 天气 ship 船 q 画质 isl 目标岛 flags=a,b；view=hero|boat|low|top|harbor|under|split|street|free（hero 是商店页机位，默认）
 //   d 离岛距离（岛半径的倍数，自岸线起算） a 方位偏移（弧度） off 船头偏离岛心的角度（正为把岛放到画面右侧） fish=0 不放鱼 boat=0 不放船 moor=1 船泊着不走
 // 页内换景不必重载：await __scene.go({ r, t, wx, view, … })，__scene.leak() 反复切画质与海域测泄漏。
 import { bench, num, P } from './harness';
@@ -24,11 +24,11 @@ interface Shot { r?: RegionId; t?: number; wx?: WeatherId; view?: string; isl?: 
 const NUM = ['t', 'd', 'a', 'off', 'h', 'ty', 'fov', 'v', 'warm', 'moor', 'boat', 'fish', 'day', 'cx', 'cy', 'cz', 'lx', 'ly', 'lz', 'back', 'side', 'dep', 'ice', 'hi'] as const;
 const first: Shot = Object.fromEntries([...P].filter(([k]) => k !== 'q').map(([k, v]) => [k, (NUM as readonly string[]).includes(k) ? Number(v) : v]));
 
-/** 每片海默认站位：哪座岛、从哪个方位、太阳在哪边，都是挑过的（宣传图机位） */
+/** 商店页机位（ART §5）：相机 1.6~2.2 米高、视场 55、船占三成在左下、地标在右上三分点。方位 a 不写就由太阳定：站到太阳在画外 20°~50° 的那一侧 */
 const HERO: Record<RegionId, Shot> = {
-  sunny: { isl: 'driftwood', t: 9.5, wx: 'clear', d: 0.75, a: 0.5, off: 0.2, ship: 'skiff' }, stacks: { isl: 'toyblocks', t: 7.4, wx: 'mist', d: 0.8, a: 0.4, off: 0.22, ship: 'sunrunner' }, ember: { isl: 'bigmama', t: 17.6, wx: 'ash', d: 0.7, a: 0.6, off: 0.2, ship: 'sunrunner' },
-  rustwater: { isl: 'threefunnels', t: 17.35, wx: 'mist', d: 0.5, a: 2.75, off: 0.2, ship: 'roadie' }, voltage: { isl: 'thunderdrum', t: 11, wx: 'storm', d: 1, a: 0.3, off: 0.25, ship: 'skimmer' }, neon: { isl: 'moonsteps', wx: 'clear', d: 0.8, a: 0.3, off: 0.2, ship: 'roadie' },
-  aurora: { isl: 'icebox', t: 22, wx: 'aurora', d: 0.7, a: 0.4, off: 0.2, ship: 'mainstage' }, hush: { isl: 'home_n', wx: 'still', d: 1.5, a: 0.4, off: 0.25, ship: 'weightless' }, skysea: { isl: 'balcony', wx: 'clear', d: 0.9, a: 0.4, off: 0.2, ship: 'weightless' },
+  sunny: { isl: 'driftwood', t: 10.6, wx: 'clear', d: 0.42, ship: 'skiff' }, stacks: { isl: 'toyblocks', t: 15.4, wx: 'clear', d: 0.95, ship: 'sunrunner' }, ember: { isl: 'bigmama', t: 16.7, wx: 'clear', d: 0.95, ship: 'sunrunner' },
+  rustwater: { isl: 'threefunnels', t: 17.0, wx: 'clear', d: 0.45, ship: 'roadie' }, voltage: { isl: 'thunderdrum', t: 11, wx: 'storm', d: 1.3, ship: 'skimmer' }, neon: { isl: 'allnight', wx: 'clear', d: 0.7, a: 0.35, ship: 'roadie' },
+  aurora: { isl: 'icebox', t: 13.6, wx: 'clear', d: 0.8, ship: 'mainstage' }, hush: { isl: 'home_n', wx: 'still', d: 1.2, a: 0.4, ship: 'weightless' }, skysea: { isl: 'balcony', wx: 'clear', d: 0.7, ship: 'weightless' },
 };
 const sky = createSky(engine), ocean = createOcean(engine), boat = createBoat(engine, (P.get('ship') as ShipId) ?? 'skiff'); boat.sea = (x, z) => ocean.heightAt(x, z);
 let region: RegionDef, land: LandView | null = null, env: EnvSimPlus, flagKey = '', S: Shot = {}, fishes: { v: FishView; r: number; y: number; w: number; p: number; cx: number; cz: number }[] = [], schools: { v: SchoolView; x: number; z: number; y: number }[] = [];
@@ -51,14 +51,20 @@ const shoreK = (d: { x: number; z: number; r: number }, ang: number) => { let k 
 
 async function go(o: Shot) {
   const id = o.r ?? region?.id ?? 'sunny'; if (o.q && o.q !== engine.q.level) engine.setQuality(o.q); await load(id, o.flags ?? (id === region?.id ? flagKey.split('|')[1]! : ''));
-  S = { ...HERO[id], ...o }; const L = land!, def = L.field.own.find((q) => q.id === S.isl)?.def ?? region.islands[0]!, pad = harborPad(def), view = S.view ?? 'boat';
+  S = { ...HERO[id], ...o }; const L = land!, def = L.field.own.find((q) => q.id === S.isl)?.def ?? region.islands[0]!, pad = harborPad(def), view = S.view ?? 'hero';
   env.setTime(S.t ?? region.sky.lockTime ?? 9.5); if (S.day) env.day = S.day; env.setWeather(S.wx ?? 'clear', 0); boat.setShip(S.ship ?? 'skiff'); const ship = SHIPS[S.ship ?? 'skiff'];
-  const ang = (pad ? def.harbor!.angle : def.seed * 0.7) + (S.a ?? 0), dist = shoreK(def, ang) + (S.d ?? 0.8) * def.r, moor = !!S.moor || view === 'harbor' || view === 'street', v = moor ? 0 : (S.v ?? ship.speed * 0.8); let bx = def.x + Math.cos(ang) * dist, bz = def.z + Math.sin(ang) * dist, yaw = Math.atan2(-(def.x - bx), -(def.z - bz)) + (S.off ?? 0);
+  const base = pad ? def.harbor!.angle : Math.atan2(-def.z, -def.x), sd = env.s.sunDir, sa = Math.atan2(sd[2], sd[0]), near = (p: number, q: number) => Math.abs(((p - q + Math.PI * 9) % (Math.PI * 2)) - Math.PI);
+  const sides = [1, -1].map((k) => sa + k * 1.32 - Math.PI), auto = near(sides[0]!, base) < near(sides[1]!, base) ? sides[0]! : sides[1]!; // 画面朝岛，太阳偏离视轴约 75°
+  const ang = view === 'hero' && S.a === undefined && !region.sky.lockTime ? auto : base + (S.a ?? 0), dist = shoreK(def, ang) + (S.d ?? 0.8) * def.r, moor = !!S.moor || view === 'harbor' || view === 'street', v = moor ? 0 : (S.v ?? ship.speed * 0.8); let bx = def.x + Math.cos(ang) * dist, bz = def.z + Math.sin(ang) * dist, yaw = Math.atan2(-(def.x - bx), -(def.z - bz)) + (view === 'hero' ? 0 : S.off ?? 0);
   if ((view === 'harbor' || view === 'street') && L.harbors.length) { const h = L.harbors.find((q) => q.id === def.id) ?? L.harbors[0]!; bx = h.berth.x; bz = h.berth.z; yaw = h.berth.yaw; }
   const warm = S.warm ?? (moor ? 1 : 3.2), bx0 = bx, bz0 = bz; bx += Math.sin(yaw) * v * warm; bz += Math.cos(yaw) * v * warm; ride.m = undefined; Object.assign(pose, { x: bx, z: bz, yaw, speed: v, throttle: v ? 0.8 : 0, sail: v ? 1 : 0.15 }); boat.object.visible = S.boat !== 0; angler.mode = S.mode ?? (moor ? 'idle' : 'steer');
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw), len = ship.len; cam.fov = S.fov ?? 50; cam.updateProjectionMatrix(); dropFish(); ocean.split.on = view === 'split' ? 1 : 0; engine.camera.near = view === 'split' || view === 'under' ? 0.1 : 0.2;
   const at = (x: number, z: number, y: number, lx: number, ly: number, lz: number) => { cam.position.set(x, y, z); cam.lookAt(lx, ly, lz); }, sea = (x: number, z: number) => ocean.heightAt(x, z);
-  if (view === 'boat') { const back = S.back ?? len * 0.95 + 5.5, hi = S.hi ?? len * 0.26 + 2.1, side = S.side ?? 0; let y = 0, f0 = true; // 船尾第三人称：高度跟着船的低频起伏，不跟每个碎浪
+  if (view === 'hero') { // 先定相机，再把船摆进左下三分点；船头斜指地标，露出一点侧脸
+    if (!S.fov) { cam.fov = 55; cam.updateProjectionMatrix(); } const half = Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect), toL = Math.atan2(def.z - bz, def.x - bx), lookA = toL - Math.atan((S.lx ?? 0.34) * Math.tan(half)), boatA = lookA - Math.atan((S.side ?? 0.33) * Math.tan(half)), back = S.back ?? len * 1.15 + 3.4;
+    const ox = -Math.cos(boatA) * back, oz = -Math.sin(boatA) * back; let y = 0, f0 = true; pose.yaw = Math.atan2(-Math.cos(toL + 0.12), -Math.sin(toL + 0.12)) + (S.off ?? 0);
+    camSet = (dt) => { eye.set(pose.x + ox, 0, pose.z + oz); const w = sea(eye.x, eye.z); y = f0 ? w : lerp(y, w, 1 - Math.exp(-3 * dt)); f0 = false; eye.y = Math.max(y + (S.hi ?? 1.9), w + 0.6) + (region.seabed.kind === 'cloud' ? 2.6 : 0); cam.position.copy(eye); cam.lookAt(eye.x + Math.cos(lookA) * 30, eye.y + 3.4 + (S.ty ?? 0), eye.z + Math.sin(lookA) * 30); }; }
+  else if (view === 'boat') { const back = S.back ?? len * 0.95 + 5.5, hi = S.hi ?? len * 0.26 + 2.1, side = S.side ?? 0; let y = 0, f0 = true; // 船尾第三人称：高度跟着船的低频起伏，不跟每个碎浪
     camSet = (dt) => { y = f0 ? pose.y : lerp(y, pose.y, 1 - Math.exp(-2.2 * dt)); f0 = false; eye.set(pose.x - fx * back - fz * side, 0, pose.z - fz * back + fx * side); eye.y = Math.max(y + hi, sea(eye.x, eye.z) + 0.9); look.set(pose.x + fx * len * 1.2, y + hi * 0.55 + (S.ty ?? 0), pose.z + fz * len * 1.2); cam.position.copy(eye); cam.lookAt(look); }; }
   else if (view === 'low') camSet = () => { const s = S.side ?? len * 0.55 + 2.4, k = S.back ?? len * 0.55 + 3, x = pose.x - fx * k - fz * s, z = pose.z - fz * k + fx * s; at(x, z, sea(x, z) + (S.h ?? (region.seabed.kind === 'cloud' ? 3.4 : 0.62)), pose.x + fx * len * 3, pose.y + 1 + (S.ty ?? 0), pose.z + fz * len * 3); };
   else if (view === 'top') camSet = () => { const k = def.r * 1.7, h = def.r * (S.h ?? 1.05); at(def.x + Math.cos(ang) * k, def.z + Math.sin(ang) * k, h, def.x + Math.cos(ang) * def.r * 0.15, 0, def.z + Math.sin(ang) * def.r * 0.15); };

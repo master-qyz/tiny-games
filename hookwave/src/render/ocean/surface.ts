@@ -102,6 +102,7 @@ export class CpuSurface {
     } else if (this.hf) h = this.hf(x, z); else return o;
     const d = -h; if (k.w < 0.5 || !t || t.ch < 2) s = d * 9; o.d += (d - o.d) * (1 - f); o.s += (s - o.s) * (1 - f); return o;
   }
+  depthAt(x: number, z: number) { return this.shore(x, z).d; }
   /** 位移写入 out（xz 水平，y 高度） */
   disp(x: number, z: number, out: { x: number; y: number; z: number }) {
     const u = this.u, sh = this.shore(x, z), f = this.fd; this.waves.sample(x, z, f); let X = f.x, Y = f.y, Z = f.z;

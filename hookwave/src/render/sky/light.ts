@@ -1,62 +1,86 @@
-// 光照：由大气模型算出主光、环境光、天边三色、云的受光。所有量都已含「人眼适应」增益，天黑下来时画面不会死黑。
+// 光照：由大气模型算出主光、环境光、天边三色、云的受光，全部已乘 palette 的天色倍率。
+// 亮度分工：天越黑，一部分由这里的 gain 抬（散射本身），其余交给末道的 adapt；两者之积才是眼睛适应，改一个必须看另一个。
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../../core/math';
-import type { EnvState, SkyLook } from '../../core/types';
+import type { EnvState, RegionId, SkyLook } from '../../core/types';
+import { sunMoon } from '../../world/env';
 import { U } from '../shared';
 import { type Atmos, type Light, type V3, coldGlow, comp, lum } from './model';
+import { type Knots, NOON, knots, toneAt, toneK } from './palette';
+import { TABLE } from './palette.table';
 
-const S0 = 3.28, KEY = 1.09;
+const S0 = 3.28, KEY = 1.09, R2D = 57.29578;
 const DIRS: V3[] = Array.from({ length: 14 }, (_, i) => { const y = Math.sqrt((i + 0.5) / 14), q = Math.sqrt(1 - y * y), a = i * 2.39996; return [Math.cos(a) * q, y, Math.sin(a) * q]; }); // 余弦加权
-const mix3 = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
-const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+export const mix3 = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+export const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+const had = (a: V3, b: V3): V3 => [a[0] * b[0], a[1] * b[1], a[2] * b[2]];
+const hueOf = (c: V3): V3 => mul(c, 1 / Math.max(lum(c), 1e-5));
 
 export interface SkyLight {
-  /** 散射用日向（永暮海域比日轮低） */ sun: V3; sat: number; moon: V3; /** 0 白天 1 夜 */ night: number; gain: number; elev: number;
-  /** 天空表用的两盏光强（已含增益） */ c0: V3; c1: V3; coldC: V3; floor0: V3; floor1: V3;
+  /** 散射用日向（永暮海域比日轮低） */ sun: V3; /** 日轮与主光的方向（日高已按海域压过） */ disk: V3; sat: number; moon: V3; /** 0 白天 1 夜 */ night: number; gain: number; elev: number;
+  /** 天空表用的两盏光强（已含增益） */ c0: V3; c1: V3; coldC: V3; floor0: V3; floor1: V3; tone: Knots;
   sunCol: V3; moonCol: V3; amb: V3; horizon: V3; zenith: V3; ground: V3;
   cloudLow: V3; cloudHigh: V3; cloudDir: V3; overcast: number; sunT: V3; moonT: V3; day: number;
+  /** 末道曝光倍率 */ adapt: number; /** 云影强度：阴天直射光本来就没了，不再叠影 */ cloudSh: number; /** 环境贴图强度：天色调亮之后把环境光拉回标尺 */ envK: number; /** 低日角的程度 0..1 */ gold: number;
+  /** 任一方向的晴空辐亮度，与天空表同式 */ at(d: V3): V3;
 }
-/** moonAmt：该海域月光强弱（无月的北冥只有星光） */
 /** 无月之夜的假想光源：高悬侧后，只为给岛影一点起伏 */
 const STAR: V3 = [-0.46, 0.74, 0.49];
+/** 月光：正午的 7%，色 #9FC4FF */
+const MOON: V3 = [0.128, 0.204, 0.37];
+const noonOf = new Map<RegionId, number>();
+/** 日高按 ART §3 等比压到该海域的正午高度；地平线以下不动，昼夜长短不变 */
+export function squash(id: RegionId, s: V3, lock: boolean): V3 {
+  const want = NOON[id]; if (lock || !want || s[1] <= 0) return s; let n = noonOf.get(id); if (!n) noonOf.set(id, n = Math.asin(sunMoon(id, 12, 0).sun[1]) * R2D);
+  const e = Math.asin(clamp(s[1], 0, 1)) * want / n, h = Math.max(1e-4, Math.hypot(s[0], s[2])), c = Math.cos(e); return [(s[0] / h) * c, Math.sin(e), (s[2] / h) * c];
+}
+/** 夜里的曝光倍率；其余时段见 adaptOf */
+const NIGHT_EV: Partial<Record<RegionId, number>> = { neon: 2.3, aurora: 2.3, hush: 1.6 };
+function adaptOf(id: RegionId, el: number, e: EnvState, lock: boolean): number {
+  const n = NOON[id] ?? 60, low = 1 - smooth(Math.min(6, n * 0.38), Math.min(20, n * 0.8), el), nt = 1 - smooth(-10, -1, el), day = Math.max(lock && el > 0 ? 1.02 : lerp(1, 1.15, low), lerp(1, 1.25, smooth(0.8, 1, e.cloud) * Math.max(e.lightning, e.rain * 0.8)));
+  return lerp(day, NIGHT_EV[id] ?? 2.4, nt);
+}
+/** moonAmt：该海域月光强弱（无月的北冥只有星光） */
 export function computeLight(at: Atmos, look: SkyLook, env: EnvState, moonAmt: number): SkyLight {
-  const lock = look.lockTime !== undefined, m = env.moonDir; let s = env.sunDir as V3, el = Math.asin(clamp(s[1], -1, 1)) * 57.29578;
+  const id = env.region, tab = TABLE[id], lock = look.lockTime !== undefined, m = env.moonDir as V3, disk = squash(id, env.sunDir as V3, lock); let s = disk, el = Math.asin(clamp(s[1], -1, 1)) * R2D; const el0 = el;
   // 永恒黄昏：日轮留在好看的高度，散射却按将落未落的日角算，霞光才够浓
-  if (lock && el > 1 && el < 12) { const e2 = 2.4 / 57.29578, h = Math.hypot(s[0], s[2]); s = [(s[0] / h) * Math.cos(e2), Math.sin(e2), (s[2] / h) * Math.cos(e2)]; el = 2.4; }
-  const sat = lerp(1.30, 1.13, smooth(3, 24, el)), me = Math.asin(clamp(m[1], -1, 1)) * 57.29578;
+  if (lock && el > 1 && el < 12) { const e2 = 2.4 / R2D, h = Math.hypot(s[0], s[2]); s = [(s[0] / h) * Math.cos(e2), Math.sin(e2), (s[2] / h) * Math.cos(e2)]; el = 2.4; }
+  const adapt = adaptOf(id, el0, env, lock), tone = toneAt(id, el0, env.time < 12 ? 1 : 0, lock && el0 > 0, knots());
+  const sat = lerp(1.30, 1.13, smooth(3, 24, el)), me = Math.asin(clamp(m[1], -1, 1)) * R2D;
   const T: V3 = [...at.trans(0.02, s[1], [0, 0, 0])], tl: V3 = [...at.trans(1.8, s[1], [0, 0, 0])], th: V3 = [...at.trans(8.5, s[1], [0, 0, 0])], tm: V3 = [...at.trans(0.02, m[1], [0, 0, 0])];
   const boost = lerp(2.4, 4.9, smooth(-2, 32, el)), L1: Light[] = [{ dir: s, col: [1, 1, 1] }];
   const av: V3 = [0, 0, 0], t: V3 = [0, 0, 0]; for (const d of DIRS) { at.sky(d, L1, t); for (let i = 0; i < 3; i++) av[i]! += t[i]! / DIRS.length; }
-  const key = S0 * ((lum(T) * Math.max(0, s[1])) / Math.PI + lum(av) * boost), gain = Math.min(70, Math.pow(KEY / Math.max(key, 1e-5), 0.68));
+  const key = S0 * ((lum(T) * Math.max(0, s[1])) / Math.PI + lum(av) * boost), gain = Math.min(70, Math.pow(KEY / Math.max(key, 1e-5), 0.68)) / adapt;
   const night = 1 - smooth(-9.5, 1.5, el), dusk = 1 - smooth(-14, -7, el), k0 = S0 * boost * gain * (1 - dusk);
-  const moonUp = smooth(-3, 6, me) * moonAmt * smooth(0.35, 1, night), cold = lock && el < -4 ? 1 : 0, veilA = 1 - 0.62 * clamp(Math.max(env.aurora, (look.milkyway ?? 0) * 0.8)), c0: V3 = [k0 * (1 - cold), k0 * (1 - cold), k0 * (1 - cold)], coldK = cold * smooth(-20, -8, el), coldC: V3 = [0.030 * coldK, 0.115 * coldK, 0.150 * coldK], // 长夜海域的天边只有一线冷光，不是日出
-    c1: V3 = [0.62 * moonUp * veilA, 0.80 * moonUp * veilA, 1.05 * moonUp * veilA]; // 极光、银河当值时月色让位
-  const fl = (0.25 + 0.75 * night) * (1 + 0.7 * night * (1 - moonUp)), // 无月的海眼睛适应得更深，岛影要看得出层次
-    floor1: V3 = [0.0040 * fl, 0.0068 * fl, 0.0155 * fl], floor0: V3 = [0.0115 * fl, 0.0185 * fl, 0.0320 * fl];
-  if (night < 0.05) floor0.fill(0), floor1.fill(0);
+  const moonUp = smooth(-3, 6, me) * moonAmt * smooth(0.35, 1, night), cold = lock && el < -4 ? 1 : 0, veilA = 1 - 0.62 * clamp(Math.max(env.aurora, (look.milkyway ?? 0) * 0.8)), k1 = k0 * (1 - cold), c0: V3 = [k1, k1, k1], coldK = cold * smooth(-20, -8, el), coldC: V3 = [0.040 * coldK, 0.062 * coldK, 0.086 * coldK], // 长夜海域的天边只有一线冷银光，不是日出
+    c1: V3 = [0.15 * moonUp * veilA, 0.20 * moonUp * veilA, 0.27 * moonUp * veilA]; // 极光、银河当值时月色让位
+  const fl = night * night * (1 + 0.25 * (1 - moonUp)), floor1 = mul(tab.nz, fl), floor0 = mul(tab.nh, fl);
   const lights: Light[] = []; if (c0[0] > 0) lights.push({ dir: s, col: c0 }); if (moonUp > 0) lights.push({ dir: m, col: c1 });
-  const at2 = (d: V3): V3 => { const o: V3 = [0, 0, 0]; if (lights.length) at.sky(d, lights, o); const f = Math.sqrt(Math.max(0, d[1])), g = coldGlow(d[1], (d[0] * s[0] + d[2] * s[2]) / Math.max(1e-3, Math.hypot(d[0], d[2]) * Math.hypot(s[0], s[2]))); for (let i = 0; i < 3; i++) o[i]! += lerp(floor0[i]!, floor1[i]!, f) + coldC[i]! * g; return comp(o, sat); };
+  const sh = Math.max(1e-3, Math.hypot(s[0], s[2]));
+  const at2 = (d: V3): V3 => { const o: V3 = [0, 0, 0]; if (lights.length) at.sky(d, lights, o); const f = Math.sqrt(Math.max(0, d[1])), c = clamp((d[0] * s[0] + d[2] * s[2]) / Math.max(1e-3, Math.hypot(d[0], d[2]) * sh), -1, 1), g = coldGlow(d[1], c); for (let i = 0; i < 3; i++) o[i]! += lerp(floor0[i]!, floor1[i]!, f) + coldC[i]! * g; comp(o, sat); const k = toneK(tone, Math.max(0, d[1]), c, [0, 0, 0]); for (let i = 0; i < 3; i++) o[i]! *= k[i]!; return o; };
   const clear: V3 = [0, 0, 0]; for (const d of DIRS) { const c = at2(d); for (let i = 0; i < 3; i++) clear[i]! += c[i]! / DIRS.length; }
   // 主光：低日角时透射率开方一点，橙而不赤；亮度封顶，免得逆光一片死白
-  let sunCol = T.map((v) => S0 * Math.pow(v, 0.88) * gain) as V3; const sl = lum(sunCol); if (sl > 3.3) sunCol = mul(sunCol, 3.3 / sl); sunCol = mul(sunCol, smooth(-1.2, 1.8, el));
-  const moonCol: V3 = [0.47, 0.60, 0.80]; for (let i = 0; i < 3; i++) moonCol[i]! *= Math.pow(tm[i]!, 0.6) * moonUp; const dark = moonAmt < 0.5, star = (dark ? 0.42 : 0.05) * night * (1 - moonUp), au = dark ? clamp(env.aurora) : 0; moonCol[0] += star * (0.7 - 0.3 * au); moonCol[1] += star * (0.85 + 0.15 * au); moonCol[2] += star * (1 - 0.1 * au); // 无月的海由银河与极光照明
-  const ov0 = smooth(0.62, 1, env.cloud) * (0.82 + 0.18 * env.lightning), overcast = ov0 + (1 - ov0) * 0.45 * smooth(0.05, 0.5, env.rain), veil = 1 - 0.18 * smooth(0.2, 0.62, env.cloud);
+  let sunCol = T.map((v) => S0 * Math.pow(v, 0.88) * gain) as V3; const sl = lum(sunCol); if (sl > 3.2) sunCol = mul(sunCol, 3.2 / sl); sunCol = mul(sunCol, smooth(-1.2, 1.8, el));
+  const moonCol = had(MOON, tm.map((v) => Math.pow(v, 0.5) * moonUp) as V3), dark = moonAmt < 0.5, star = (dark ? 0.20 : 0.03) * night * (1 - moonUp), au = clamp(env.aurora); // 无月的海由银河与极光照明，别处极光只染一层绿
+  moonCol[0] += star * (0.72 - 0.4 * au); moonCol[1] += star * (0.88 + 0.2 * au); moonCol[2] += star; if (!dark) moonCol[1] += 0.035 * au * night;
+  const ov0 = smooth(0.62, 1, env.cloud) * (0.82 + 0.18 * env.lightning), overcast = ov0 + (1 - ov0) * 0.45 * smooth(0.05, 0.5, env.rain), veil = 1 - 0.12 * smooth(0.2, 0.62, env.cloud);
   const total = (lum(sunCol) * Math.max(0.05, s[1]) + lum(moonCol) * Math.max(0.1, m[1])) / Math.PI + lum(clear), cc = look.cloudColor ?? [1, 1, 1];
-  const thick = lerp(0.62, 0.33, env.lightning) * (1 - 0.35 * env.ash) * (1 + 1.3 * night), // 阴夜的云底仍透一点月色，不然浪和船都糊成一团黑
-     hue = mix3(mul(clear, 1 / Math.max(lum(clear), 1e-5)), [1, 1, 1], 0.72), grey = hue.map((v, i) => v * total * thick * cc[i]!) as V3;
-  const amb = mix3(clear, grey, overcast * 0.92), dir = veil * (1 - overcast * 0.84) * (1 - 0.55 * env.fog) * (1 - 0.4 * env.ash);
-  const hz = (a: number): V3 => at2([(s[0] * Math.cos(a) - s[2] * Math.sin(a)) * 0.9997, 0.024, (s[2] * Math.cos(a) + s[0] * Math.sin(a)) * 0.9997].map((v, i) => (i === 1 ? v : v / Math.max(1e-3, Math.hypot(s[0], s[2])))) as V3);
+  // 阴天的天光：保留六成晴空的色相，灰是有颜色的灰；阴夜的云底仍透一点月色，不然浪和船都糊成一团黑
+  const thick = lerp(0.70, 0.40, env.lightning) * (1 - 0.25 * env.ash) * (1 + 1.1 * night), hue = mix3(hueOf(clear), [1, 1, 1], 0.42), grey = hue.map((v, i) => v * total * thick * cc[i]!) as V3;
+  // 天色调亮不等于环境光变强：正午 0.27、黄昏 0.24、夜 0.035，超出的部分由 envK 从环境贴图里扣掉
+  const want = lerp(lerp(0.24, 0.27, smooth(4, 20, el0)), 0.036, night), envK = clamp(want / Math.max(1e-4, lum(clear)), 0.45, 1.3);
+  const amb = mix3(mul(clear, envK), grey, overcast * 0.92), dir = veil * (1 - overcast * 0.84) * (1 - 0.5 * env.fog) * (1 - 0.35 * env.ash);
+  const hz = (a: number): V3 => at2([((s[0] * Math.cos(a) - s[2] * Math.sin(a)) / sh) * 0.9997, 0.024, ((s[2] * Math.cos(a) + s[0] * Math.sin(a)) / sh) * 0.9997]);
   const f0 = hz(0), f1 = hz(0.61), f2 = hz(Math.PI / 2), f3 = hz(Math.PI);
-  // 霾色：薄霾随天边，浓霾用本海域自己的颜色；夜海给的 hazeColor 本身就是夜色，不再压暗
-  const fogK = clamp(look.hazeDensity / 0.0014) * 0.62 + env.fog * 0.25 + env.ash * 0.35, w = clamp(fogK + 0.05, 0, 0.85), own = lum(look.hazeColor) < 0.12 ? 1 : lum(amb) / 0.46;
-  const warm = mix3([1, 1, 1], mul(f1, 1 / Math.max(lum(f1), 1e-4)), 0.55), hazeC = look.hazeColor.map((v, i) => v * own * warm[i]! * (1 - 0.38 * env.ash)) as V3, cover = (c: V3) => mix3(mix3(c, hazeC, w), mul(grey, 1.12), overcast * 0.72);
+  // 雾与灰只往天边色里掺本海的霾色，亮度跟着天走：雾天是发光的粉彩，不是一层灰
+  const hk = clamp(env.fog * 0.45 + env.ash * 0.6), hh = hueOf(look.hazeColor as V3), ovc = mul(grey, 1.25), cover = (c: V3) => mix3(mix3(c, mul(hh, lum(c) * lerp(1, 0.62, env.ash)), hk), ovc, overcast * 0.62);
   const F0 = cover(f0), F1 = cover(f1), F2 = cover(f2), F3 = cover(f3), rat = clamp((lum(F1) - lum(F2)) / Math.max(1e-5, lum(F0) - lum(F2)), 0.02, 0.98);
   const horizon = mix3(F1, F2, 0.6), sd = mul(sunCol, dir), md = mul(moonCol, dir), useSun = lum(sd) * 1.2 >= lum(md);
-  U.uFogSun.value.fromArray(F0); U.uFogCol.value.fromArray(F2); U.uFogBack.value.fromArray(F3); const sh = Math.max(1e-3, Math.hypot(s[0], s[2])); U.uFogDir.value.set(s[0] / sh, clamp(Math.log(rat) / Math.log(Math.cos(0.61)), 1, 24), s[2] / sh);
+  U.uFogSun.value.fromArray(F0); U.uFogCol.value.fromArray(F2); U.uFogBack.value.fromArray(F3); U.uFogDir.value.set(s[0] / sh, clamp(Math.log(rat) / Math.log(Math.cos(0.61)), 1, 24), s[2] / sh);
   const main = useSun ? sd : md, md3 = useSun ? s : dark ? STAR : m, irr = lum(main) * Math.max(0, md3[1]) / Math.PI + lum(amb);
-  U.uSunDir.value.set(...(useSun ? env.sunDir : dark ? STAR : m)); U.uSunDir.value.y = Math.max(U.uSunDir.value.y, 0.02); U.uSunDir.value.normalize(); U.uSunCol.value.fromArray(main); U.uSkyAmb.value.fromArray(amb);
+  U.uSunDir.value.set(...(useSun ? disk : dark ? STAR : m)); U.uSunDir.value.y = Math.max(U.uSunDir.value.y, 0.02); U.uSunDir.value.normalize(); U.uSunCol.value.fromArray(main); U.uSkyAmb.value.fromArray(amb);
   const ground: V3 = [irr * 0.09 + amb[0] * 0.24, irr * 0.15 + amb[1] * 0.26, irr * 0.18 + amb[2] * 0.27]; U.uGndAmb.value.fromArray(ground); U.uNight.value = night;
-  const cg = S0 * gain * smooth(-7, -1, el), cap = (c: V3, m: number) => mul(c, Math.min(1, m / Math.max(1e-5, lum(c)))), cl = useSun || el > -5 ? cap(tl.map((v) => Math.pow(v, 0.95) * cg) as V3, 3) : mul(moonCol, 0.85), ch = el > -6 ? cap(th.map((v) => Math.pow(v, 0.95) * cg) as V3, 2.6) : mul(moonCol, 0.6);
-  return { sun: s, sat, moon: m, night, gain, elev: el, c0, c1, coldC, floor0, floor1, sunCol, moonCol, amb, horizon, zenith: at2([0, 1, 0]), ground, cloudLow: cl, cloudHigh: ch, cloudDir: el > -5 ? s : m, overcast, sunT: T, moonT: tm, day: 1 - night };
+  const cg = S0 * gain * smooth(-7, -1, el), cap = (c: V3, q: number) => mul(c, Math.min(1, q / Math.max(1e-5, lum(c)))), cl = useSun || el > -5 ? cap(tl.map((v) => Math.pow(v, 0.95) * cg) as V3, 3) : mul(moonCol, 1.1), ch = el > -6 ? cap(th.map((v) => Math.pow(v, 0.95) * cg) as V3, 2.6) : mul(moonCol, 0.9);
+  return { sun: s, disk, sat, moon: m, night, gain, elev: el, c0, c1, coldC, floor0, floor1, tone, sunCol, moonCol, amb, horizon, zenith: at2([0, 1, 0]), ground, cloudLow: cl, cloudHigh: ch, cloudDir: el > -5 ? s : m, overcast, sunT: T, moonT: tm, day: 1 - night, adapt, cloudSh: (1 - smooth(0, 0.35, overcast)) * (1 - env.fog * 0.8) * lerp(0.35, 0.72, smooth(2, 14, useSun ? el0 : 0)), envK, gold: (1 - smooth(4, 16, el)) * smooth(-7, -1, el), at: at2 };
 }
 export const toV = (v: THREE.Vector3, a: V3) => v.set(a[0], a[1], a[2]);

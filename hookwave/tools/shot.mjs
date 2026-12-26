@@ -1,4 +1,4 @@
-// 无头截图：node tools/shot.mjs <页面?参数> <输出.png> [--w=960 --h=540 --frames=4 --dt=0.033 --eval="js" --wait=60000 --dpr=1 --mobile="iPad Pro 11 landscape" --max=绘制,万三角]
+// 无头截图：node tools/shot.mjs <页面?参数> <输出.png> [--w=960 --h=540 --frames=16 --dt=0.033 --eval="js" --wait=60000 --dpr=1 --mobile="iPad Pro 11 landscape" --max=绘制,万三角]
 // 例：node tools/shot.mjs "dev/ocean.html?q=mid&r=sunny" .shots/ocean.png --frames=6
 // 多组：node tools/shot.mjs "a.html" 1.png :: "b.html" 2.png --w=800     （共用一个浏览器，更快）
 // 软件渲染很慢，全机用文件锁限制同时最多 2 个截图进程；请用小尺寸、少量帧，不要并行开很多。
@@ -33,8 +33,10 @@ export async function launch({ url = 'index.html', w = 960, h = 540, dpr = 1, mo
   const ctx = await browser.newContext(mobile ? { ...devices[mobile] } : { viewport: { width: w, height: h }, deviceScaleFactor: dpr });
   const page = await ctx.newPage(); page.setDefaultTimeout(wait);
   const errors = [], logs = [];
-  page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message).slice(0, 900)));
-  page.on('console', (m) => { const t = m.text(); if (/GL_CLOSE_PATH_NV|GPU stall/.test(t)) return; if (m.type() === 'error' || /THREE\.|WebGL|shader/i.test(t)) errors.push(m.type() + ': ' + t.slice(0, 1200)); else logs.push(t.slice(0, 400)); });
+  // 同一句错误一帧能刷几百遍，只留第一次；着色器编译错先抠出「ERROR:」那几行与出错处的源码
+  const note = (t) => { const k = /ERROR: [^\n]*/.exec(t), at = /ERROR: \d+:(\d+)/.exec(t), src = at ? t.split('\n').find((l) => l.trimStart().startsWith('> ' + at[1] + ':')) ?? '' : '', m = k ? 'shader: ' + (/Material Name: *(\S*)/.exec(t)?.[1] ?? '') + ' ' + (t.match(/ERROR: [^\n]*/g) ?? []).slice(0, 4).join(' | ').slice(0, 700) + ' @ ' + src.trim().slice(0, 300) : t.slice(0, 700); if (!errors.includes(m)) errors.push(m); };
+  page.on('pageerror', (e) => note('pageerror: ' + (e.stack || e.message)));
+  page.on('console', (m) => { const t = m.text(); if (/GL_CLOSE_PATH_NV|GPU stall/.test(t)) return; if (m.type() === 'error' || /THREE\.|WebGL|shader/i.test(t)) note(m.type() + ': ' + t); else logs.push(t.slice(0, 400)); });
   const g = {
     page, errors, logs, browser, base, server,
     async open(u, r = ready) { await page.goto(base + u + (u.includes('?') ? '&' : '?') + 'shot=1', { waitUntil: 'domcontentloaded' }); if (r) await page.waitForFunction(() => globalThis.__ready || globalThis.__fail, null, { timeout: wait }); },
@@ -50,10 +52,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   let g, bad = false; const t0 = Date.now();
   for (let i = 0; i + 1 < pos.length; i += 2) {
     if (!g) g = await launch({ url: pos[i], w: +(opt.w ?? 960), h: +(opt.h ?? 540), dpr: +(opt.dpr ?? 1), mobile: opt.mobile ?? null, wait: +(opt.wait ?? 120000) }); else await g.open(pos[i]);
-    const ms = await g.page.evaluate(([n, dt]) => { const a = performance.now(); globalThis.__frames?.(n, dt); return performance.now() - a; }, [+(opt.frames ?? 4), +(opt.dt ?? 0.033)]);
+    const ms = await g.page.evaluate(([n, dt]) => { const a = performance.now(); globalThis.__frames?.(n, dt); return performance.now() - a; }, [+(opt.frames ?? 16), +(opt.dt ?? 0.033)]);
     const st = await g.page.evaluate(() => globalThis.__stats?.()); if (st) { console.log(`绘制 ${st.calls} 三角 ${(st.tris / 1e4).toFixed(1)}万 程序 ${st.programs} 纹理 ${st.textures}`); if (opt.max) { const [a, b] = opt.max.split(',').map(Number); if (st.calls > a || st.tris > b * 1e4) { console.log('!! 超出预算'); bad = true; } } }
     if (opt.eval) console.log('eval:', JSON.stringify(await g.page.evaluate(opt.eval)));
-    console.log(await g.shot(pos[i + 1]), `${(ms / +(opt.frames ?? 4)).toFixed(0)}ms/帧`);
+    console.log(await g.shot(pos[i + 1]), `${(ms / +(opt.frames ?? 16)).toFixed(0)}ms/帧`);
     for (const e of g.errors.splice(0)) { console.log('!!', e); bad = true; }
   }
   await g.close(); console.log(`用时 ${((Date.now() - t0) / 1000).toFixed(1)}s`); process.exit(bad ? 2 : 0);

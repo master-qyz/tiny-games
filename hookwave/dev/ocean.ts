@@ -1,4 +1,5 @@
 // 海洋预览页。参数：r 海域 q 画质 tod=noon|dusk|night|storm|sky（缺省随海域）split=1 under=1 feat=bulge|whirlpool|ring|trench|calm storm=1 rain=0..1 island=1 boat=1 ice=1 view=预设机位
+// cym=on|ring|bloom 声波花纹（style=八个 Style note=MIDI at=触发距截图的秒数 fx fz 位置）
 // sky=real 时改用同事的正式天空（若已就绪）。__probe() 返回 GPU / CPU 高度误差；test=1 时页面自检并在超标时报错。
 import * as THREE from 'three';
 import { bench, num, P, region } from './harness';
@@ -96,11 +97,12 @@ const V = VIEWS[view]; if (V) { cam.position.set(...V[0]); cam.lookAt(new THREE.
 if (P.has('under') && !V) { cam.position.set(0, -3, 20); cam.lookAt(0, -2, 0); } cam.updateProjectionMatrix();
 const cy0 = cam.position.y, follow = P.get('follow') !== '0' && (cy0 < 12 || P.has('split'));
 const step = (f: Parameters<Parameters<typeof b.onFrame>[0]>[0]) => {
+  if (P.has('cym')) { const cs = (P.get('style') ?? 'flow') as 'flow', cx = num('fx', 0), cz = num('fz', 0), k = f.t - t0 - num('warm', P.has('boat') ? 5 : 1.5); if (P.get('cym') !== 'bloom') ocean.cym!(cx, cz, { note: num('note', 60), k: num('k', 1), style: cs }); if (!fired && k > -num('at', 0.8)) { fired = true; if (P.get('cym') === 'bloom') ocean.cym!(cx, cz, { bloom: 1, style: cs }); if (P.get('cym') === 'ring') ocean.cym!(cx, cz, { ring: 1, style: cs }); } }
   ocean.update(env, f); if (follow) cam.position.y = cy0 + ocean.heightAt(cam.position.x, cam.position.z);
   if (P.has('boat')) { const k = f.t - tb, x = bx - Math.sin(byaw) * bv * k, z = bz - Math.cos(byaw) * bv * k, s = ocean.sample(x, z, ws); boat.position.set(x, s.h - 0.12, z); up.set(s.nx, s.ny * 1.4, s.nz).normalize(); boat.quaternion.copy(qq.setFromUnitVectors(Y, up)).multiply(qy.setFromAxisAngle(Y, byaw));
     if (bv > 0.3) { const S = num('bs', 1), fx = -Math.sin(byaw), fz = -Math.cos(byaw), v = bv / 7; ocean.disturb(x + fx * 2.6 * S, z + fz * 2.6 * S, 0.9 * S, 0.17 * v); ocean.disturb(x - fx * 1.5 * S, z - fz * 1.5 * S, 1 * S, -0.09 * v); ocean.foam(x - fx * 3 * S, z - fz * 3 * S, 1.1 * S, 0.24 * v); for (const e of [-1, 1]) ocean.foam(x + fx * 1.6 * S + fz * e * 1 * S, z + fz * 1.6 * S - fx * e * 1 * S, 0.7 * S, 0.12 * v); } }
 };
-let tb = t0; b.onFrame(step); void setLayer; void LAYER; void clamp;
+let tb = t0, fired = false; b.onFrame(step); void setLayer; void LAYER; void clamp;
 // 先跑一段时间让白沫与航迹积累（warm 秒，30 帧/秒）
 const warm = num('warm', P.has('boat') ? 5 : 1.5); tb = t0 + warm + tEnd; const w = globalThis as unknown as Record<string, unknown>;
 const sz = [engine.camera.aspect, innerWidth, innerHeight] as const; engine.resize(64, 36); for (let i = 0; i < warm * 30; i++) engine.render(1 / 30); engine.resize(sz[1], sz[2]);

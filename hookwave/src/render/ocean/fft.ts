@@ -45,7 +45,8 @@ export class GpuWaves {
       void main() { ivec2 q = ivec2(gl_FragCoord.xy), f = ivec2(q.x + uC * ${N}, q.y); vec4 a = texelFetch(t0, f, 0), b = texelFetch(t1, f, 0);
         float jx = 1.0 + uChop * b.z, jz = 1.0 + uChop * b.w, J = jx * jz - uChop * uChop * a.w * a.w; vec4 k = uFoam[uC];
         float prev = texelFetch(tP, ivec3(q, uC), 0).a, src = clamp((k.x - J) * k.y, 0.0, 1.0); // 白沫：折叠处生成，随后指数消散
-        float foam = max(prev * exp(-uDt * k.z), src); foam = max(foam - uDt * k.w, 0.0);
+        float foam = max(prev * exp(-uDt * k.z * mix(0.22, 1.7, smoothstep(0.22, 0.6, prev))), src); // 新沫一两秒就塌，剩下的薄沫还要飘近十秒
+        foam = max(foam - uDt * k.w, 0.0);
         o0 = vec4(a.x * uChop, a.z, a.y * uChop, J); o1 = vec4(b.xy / max(vec2(jx, jz), vec2(0.45)), J, foam); }`,
     { t0: { value: null }, t1: { value: null }, tP: { value: null }, uC: { value: 0 }, uChop: { value: 1 }, uDt: { value: 0 }, uFoam: { value: [0, 1, 2].map(() => new THREE.Vector4()) } });
   }

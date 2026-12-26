@@ -1,6 +1,6 @@
 // 循环铺底：海、风、雨、水下……以及鱼线持续音、线轮、混响脉冲。
 import { Biquad, Rand, Svf, TAU, bubbles, buf, burst, chunks, cl, fades, filt, grains, level, modes, sweep, wrap, type Gen, type Sample } from './core';
-import { tone } from './sustain';
+import { syn, uni } from './synth';
 import { creak } from './foley';
 type Ch2 = [Float32Array, Float32Array];
 /** 渲一段比循环略长的素材，再首尾交叠 */
@@ -29,23 +29,23 @@ export const lava = () => bed(24000, 12, -23, function* (o, c, n) { const sr = 2
 export const ice = () => bed(24000, 13, -29, function* (o, c, n) { const sr = 24000, r = new Rand(71 + c), v = new Svf(sr); let g = 0; yield* chunks(o.length, (i0, i1) => { for (let i = i0; i < i1; i++) { if ((i & 63) === 0) { const a = lfo(i, n, 2, c); v.set(1500 + 900 * a, 5); g = 0.12 + 0.3 * a * a; } v.p(r.bi()); o[i] = v.bp * g; } }); grains(o, sr, { dur: 12.5, n: 34, f: [1800, 6800], amp: 0.16, t60: [0.05, 0.4], seed: 11 + c, early: 1 }); });
 /** 沉船坟场：缆绳与龙骨隔一会儿哼一声 */
 export const wreck = () => bed(24000, 15, -28, function* (o, c, n) { const sr = 24000, r = new Rand(81 + c), a = new Biquad('lp', 170, sr, 0.7); yield* chunks(o.length, (i0, i1) => { for (let i = i0; i < i1; i++) o[i] = a.p(r.bi()) * (0.4 + 0.6 * lfo(i, n, 3, c)) * 0.8; }); for (const [t, d, f, s] of [[0.8, 1.6, 170, 2], [5.6, 1.1, 260, 5], [9.4, 2, 140, 8]] as const) { const k = yield* creak(d, 16, 40, f, s + c), x = k.ch[0]!, s0 = Math.floor((t + c * 0.05) * sr); for (let i = 0; i < x.length && s0 + i < o.length; i++) o[s0 + i]! += x[i]! * (s === 5 === (c === 1) ? 0.9 : 0.45); } });
-/** 渊：北冥的静不是没有声音，是声音太低 */
+/** 渊：静海不是没有声音，是声音太低 */
 export const abyss = () => bed(24000, 14, -23, function* (o, c, n) { const sr = 24000, r = new Rand(91 + c), v = new Svf(sr), w = new Svf(sr); let g = 0; yield* chunks(o.length, (i0, i1) => { for (let i = i0; i < i1; i++) { if ((i & 63) === 0) { v.set(58 + 10 * lfo(i, n, 1, c), 3); w.set(146.8, 24); g = lfo(i, n, 2, c * 1.4); } const x = r.bi(); v.p(x); w.p(x); o[i] = v.bp * 1.6 + w.bp * 0.5 * g; } }); filt(o, 'lp', 260, sr); });
 
-// ── 鱼线持续音：同一音高、四种张力 ──
-const L = { sr: 32000, len: 3.6, midi: 52 };
-export const lineHum = () => tone({ ...L, att: 0.3, amp: (k) => [0, 1, 0.45, 0.22, 0.09, 0.04, 0.02][k] ?? 0, voices: [[0, 1, 0], [2, 0.6, 2]], shimmer: 0.6, trem: 0.2, vib: [3.1, 9, 0.1], hiss: [260, 0.7, 0.05], loud: -20 });
-export const lineSing = () => tone({ ...L, att: 0.3, amp: (k, f) => (0.35 + 1 / (1 + Math.pow((f - 480) / 260, 2))) / Math.pow(k, 1.15) / (1 + Math.pow(f / 2600, 3)) * Math.abs(Math.sin(k * 0.52)), voices: [[0, 1, 0], [1, 0.6, 2], [-2, 0.35, 4]], shimmer: 0.45, trem: 0.06, vib: [4.4, 5, 0.1], hiss: [1500, 0.5, 0.012], loud: -20 });
-export const lineHarm = () => tone({ ...L, att: 0.3, amp: (k, f) => (k === 1 ? 0.25 : k === 2 ? 0.5 : k === 3 ? 0.8 : k === 4 ? 1 : k === 5 ? 0.35 : k === 6 ? 0.6 : k === 8 ? 0.4 : 0.03) / (1 + Math.pow(f / 2600, 4)), voices: [[0, 1, 0], [3, 0.5, 2]], shimmer: 0.7, trem: 0.15, vib: [6.1, 7, 0.1], hiss: [2300, 0.8, 0.09], loud: -20 });
-export const lineTear = () => tone({ ...L, att: 0.3, amp: (k, f) => 1 / Math.pow(k, 0.72) / (1 + Math.pow(f / 3000, 3)), voices: [[0, 1, 0], [-4, 0.8, 2], [7, 0.6, 4]], shimmer: 0.5, trem: 0.5, vib: [27, 46, 0.05], hiss: [1900, 0.6, 0.3], drive: 2.4, loud: -19 });
+// ── 鱼线持续音：同一音高的合成弦，四种张力。越紧越亮、越厚、越脏 ──
+const L = { midi: 52, sr: 32000, pre: 0.3, loop: 3.2 };
+export const lineHum = () => syn({ ...L, v: [{ k: 'tri', g: 1 }, { k: 'sin', s: 12, c: 4, g: 0.35, p: 0.6 }, { k: 'saw', c: -4, g: 0.16, p: -0.6 }], fc: () => 700, loud: -20 });
+export const lineSing = () => syn({ ...L, v: [...uni(4, 9, 0.9, 'saw'), ...uni(2, 7, 0.5, 'pul', 0.5)], fc: () => 3800, hp: 110, loud: -20 });
+export const lineHarm = () => syn({ ...L, v: [...uni(5, 13, 1, 'saw', 0.8, 12), ...uni(3, 9, 0.6, 'saw', 0.5, 19)], fc: () => 6500, hp: 260, loud: -20 });
+export const lineTear = () => syn({ ...L, v: [...uni(5, 26, 0.9, 'saw'), { k: 'sqr', s: 12, c: 9, g: 0.4, p: 0.5 }, { k: 'sqr', s: 7, c: -9, g: 0.3, p: -0.5 }], breath: [0.35, 2600, 0.7], drive: 3.2, fc: () => 5200, hp: 150, loud: -19 });
 export const ratchet = () => bed(32000, 1, -24, function* (o) { const sr = 32000, r = new Rand(3); for (let i = 0; i < 25; i++) modes(o, sr, i / 24, [[2350 + r.bi() * 160, 0.5, 0.018], [1180 + r.bi() * 60, 0.6, 0.022], [4300, 0.25, 0.01], [430, 0.4, 0.02]], 0.75 + 0.25 * ((i & 1) ^ 1)); yield; }, 1, 0.05);
 /** 放线：轮盘空转的鸣叫，越快越高 */
 export const spin = () => bed(32000, 1.5, -24, function* (o, _c, n) { const sr = 32000, r = new Rand(8), v = new Biquad('bp', 1500, sr, 3); for (let i = 0; i < 94; i++) modes(o, sr, i / 60, [[1720 + r.bi() * 90, 0.35, 0.012], [860, 0.45, 0.016], [3100, 0.15, 0.007]], 0.6 + 0.4 * r.uni()); yield; for (let i = 0; i < o.length; i++) { const u = i / n; o[i] = o[i]! + v.p(r.bi()) * 0.22 + Math.sin(TAU * 660 * i / sr + 0.5 * Math.sin(TAU * 60 * i / sr)) * 0.06 * (0.7 + 0.3 * Math.sin(TAU * 3 * u)); } }, 1, 0.05);
-/** 混响脉冲：三频段衰减，海雾里的大殿 */
-export function* impulse(sr: number, T = 2.9): Gen<Sample> {
+/** 混响脉冲：板混响，起音密、低频短、尾巴亮 */
+export function* impulse(sr: number, T = 2.2): Gen<Sample> {
   const n = Math.floor(sr * T * 0.95), ch: Ch2 = [new Float32Array(n), new Float32Array(n)];
   for (let c = 0; c < 2; c++) { const o = ch[c]!, r = new Rand(100 + c * 31), l = new Biquad('lp', 420, sr, 0.6), h = new Biquad('hp', 3200, sr, 0.6), pre = Math.floor(0.016 * sr); let e = 0;
-    yield* chunks(n - pre, (i0, i1) => { for (let i = i0; i < i1; i++) { const t = i / sr, x = r.bi(), a = l.p(x), b = h.p(x), m = x - a - b, up = 1 - Math.exp(-t / 0.022), y = (a * 0.9 * Math.exp(-6.9 * t / T) + m * Math.exp(-6.9 * t / (T * 0.82)) + b * 0.2 * Math.exp(-6.9 * t / (T * 0.3))) * up; o[i + pre] = y; e += y * y; } });
+    yield* chunks(n - pre, (i0, i1) => { for (let i = i0; i < i1; i++) { const t = i / sr, x = r.bi(), a = l.p(x), b = h.p(x), m = x - a - b, up = 1 - Math.exp(-t / 0.006), y = (a * 0.55 * Math.exp(-6.9 * t / (T * 0.7)) + m * Math.exp(-6.9 * t / T) + b * 0.42 * Math.exp(-6.9 * t / (T * 0.5))) * up; o[i + pre] = y; e += y * y; } });
     for (let k = 0; k < 9; k++) { const i = pre + Math.floor((0.004 + k * 0.0061 + r.uni() * 0.004) * sr); o[i]! += (r.bi() > 0 ? 1 : -1) * Math.sqrt(e) * 0.09 * (1 - k / 12); }
     fades(o, sr, 0, 0.25); e = 0; for (const v of o) e += v * v; const g = 1 / Math.sqrt(e); for (let i = 0; i < n; i++) o[i]! *= g; yield; }
   void cl; void buf; void sweep; return { sr, ch };

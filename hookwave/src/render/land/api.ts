@@ -5,10 +5,13 @@ import type { Rng } from '../../core/rng';
 import type { Engine, FrameInfo } from '../engine';
 import type { Quality } from '../shared';
 import type { HarborView } from '../api';
+import type { Own } from '../../world/terrain';
 export interface IslandCtx {
   engine: Engine; q: Quality; region: RegionDef; def: IslandDef; rng: Rng;
   /** 世界坐标高度与坡度（0 平 .. 1 竖直） */
   heightAt(x: number, z: number): number; slopeAt(x: number, z: number): number; normalAt(x: number, z: number, out: THREE.Vector3): THREE.Vector3;
+  /** 该岛的原始数据：岩体网格（顶缘、悬挑）与浮冰。植被往柱顶栽树、沿壁挂花都从这里取 */ own?: Own;
+  /** 地形贴图集（terrain-tex 的 TEX 层次），给瀑布一类要噪声的部件借用 */ mats?: THREE.Texture;
 }
 export interface Part { object: THREE.Object3D; update?(env: EnvState, f: FrameInfo): void; /** 离相机远时降级，d 为到岛心距离 */ lod?(d: number): void; /** 归岛建设等级 home_* 变化 */ setFlags?(flags: Record<string, number>): void; colliders?: { x: number; z: number; r: number }[]; dispose(): void }
 /** 港口台地：地形保证以该点为心、半径 pad 内平整，高度 2.2 m；从台地向外 berthOut 米处水深 ≥4 m */

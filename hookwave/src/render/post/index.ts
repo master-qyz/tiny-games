@@ -13,13 +13,14 @@ export interface PostExtra {
 }
 type M = THREE.ShaderMaterial;
 const mk = (fs: string, uniforms: Record<string, { value: unknown }>, defines: Record<string, string | number> = {}, blend = false): M => new THREE.ShaderMaterial({ uniforms, vertexShader: VS_QUAD, fragmentShader: fs, defines, depthTest: false, depthWrite: false, blending: blend ? THREE.AdditiveBlending : THREE.NoBlending, transparent: blend });
-const RT = (w: number, h: number) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, colorSpace: THREE.LinearSRGBColorSpace });
+/** small：不需要 alpha、又会被抹开的贴图用 11-11-10 浮点，带宽减半 */
+const RT = (w: number, h: number, small = false) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: small ? THREE.UnsignedInt101111Type : THREE.HalfFloatType, format: small ? THREE.RGBFormat : THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, colorSpace: THREE.LinearSRGBColorSpace });
 /** 各级泛光的权重，从细到粗，和为 1；最粗一级不超过 0.25，免得整屏蒙白 */
 const BLOOM = [[0.45, 0.33, 0.22], [0.34, 0.25, 0.18, 0.13, 0.1], [0.3, 0.23, 0.17, 0.13, 0.1, 0.07]], BLOOM_K = 4;
 const LUM = 'const vec3 LW = vec3(0.2126, 0.7152, 0.0722);';
 
 export function createPost(e: Engine) {
-  const r = e.renderer, F = e.final, dof = { on: 0, dist: 8, range: 4 }, mist = { k: 1 }; let W = 0, H = 0, bl: THREE.WebGLRenderTarget[] = [], ray: THREE.WebGLRenderTarget[] = [], half: THREE.WebGLRenderTarget[] = [], mistRt: THREE.WebGLRenderTarget | null = null, lvl = '';
+  const r = e.renderer, F = e.final, dof = { on: 0, dist: 8, range: 4 }, mist = { k: 1 }; let W = 0, H = 0, bw = 0, bh = 0, bl: THREE.WebGLRenderTarget[] = [], ray: THREE.WebGLRenderTarget[] = [], half: THREE.WebGLRenderTarget[] = [], mistRt: THREE.WebGLRenderTarget | null = null, lvl = '';
   const pass = (c: PostCtx, m: M, to: THREE.WebGLRenderTarget) => { r.setRenderTarget(to); c.quad.material = m; c.quad.render(r); };
   // ── 泛光：13 点降采样 + 帐篷升采样，首级按亮度加权防止闪点
   const uD = { a: { value: null as THREE.Texture | null }, uPx: { value: new THREE.Vector2() }, uFirst: { value: 0 }, uExp: { value: 1 } };
@@ -64,7 +65,7 @@ export function createPost(e: Engine) {
   const uX = { a: { value: null as THREE.Texture | null }, b: { value: null as THREE.Texture | null }, d: uK.d, uInvProj: U.uInvProj, uDof: uK.uDof };
   const mixD = mk(`varying vec2 vUv; uniform sampler2D a, b, d; uniform mat4 uInvProj; uniform vec4 uDof; ${COC} void main(){ vec4 g = texture2D(b, vUv); float c = coc(texture2D(d, vUv).r); gl_FragColor = vec4(mix(texture2D(a, vUv).rgb, g.rgb, smoothstep(0.02, 0.25, max(c, g.a * 0.6))), 1.0); }`, uX);
 
-  const free = () => { for (const x of [...bl, ...ray, ...half]) x.dispose(); mistRt?.dispose(); bl = []; ray = []; half = []; mistRt = null; };
+  const freeB = () => { for (const x of bl) x.dispose(); bl = []; }, free = () => { freeB(); for (const x of [...ray, ...half]) x.dispose(); mistRt?.dispose(); ray = []; half = []; mistRt = null; };
   /** 尺寸或画质变了才重建，用到哪道才建哪道 */
   const fit = (c: PostCtx) => { if (c.src.width !== W || c.src.height !== H || e.q.level !== lvl) { free(); W = c.src.width; H = c.src.height; lvl = e.q.level; fog.defines.STEPS = lvl === 'mid' ? 8 : lvl === 'high' ? 12 : 16; fog.needsUpdate = true; } };
   const p4 = new THREE.Vector4(); let rayK = 0, amt = -1; const drift = uF.uDrift.value;
@@ -79,7 +80,8 @@ export function createPost(e: Engine) {
     }, () => e.q.godrays),
     e.addPost(40, (c) => { fit(c); if (!half.length) half = [RT(W / 2, H / 2), RT(W / 2, H / 2)]; uK.uDof.value.set(dof.dist, dof.range, clamp(dof.on), 0); uK.a.value = c.src.texture; uK.d.value = c.depth; pass(c, pre, half[0]!); uG.a.value = half[0]!.texture; uG.uPx.value.set(1 / half[0]!.width, 1 / half[0]!.height).multiplyScalar(H / 1080); pass(c, gather, half[1]!); uX.a.value = c.src.texture; uX.b.value = half[1]!.texture; pass(c, mixD, c.dst); }, () => dof.on > 0.01),
     e.addPost(90, (c) => {
-      fit(c); const k = lvl === 'low' ? 4 : 2, wt = BLOOM[lvl === 'low' ? 0 : lvl === 'mid' ? 1 : 2]!; if (!bl.length) for (let i = 0, w = W / k, h = H / k; i < wt.length; i++, w /= 2, h /= 2) bl.push(RT(w, h));
+      // 泛光在上采样之后，按输出分辨率取：细线与准星也要发光，亮点经过 TAA 才不闪
+      const lo = e.q.level === 'low', k = lo ? 4 : 2, wt = BLOOM[lo ? 0 : e.q.level === 'mid' ? 1 : 2]!; if (c.src.width !== bw || c.src.height !== bh || bl.length !== wt.length) { freeB(); bw = c.src.width; bh = c.src.height; } if (!bl.length) for (let i = 0, w = bw / k, h = bh / k; i < wt.length; i++, w /= 2, h /= 2) bl.push(RT(w, h, true));
       uD.uExp.value = F.exposure * F.adapt; let s: THREE.WebGLRenderTarget = c.src; bl.forEach((t, i) => { uD.a.value = s.texture; uD.uPx.value.set(1 / s.width, 1 / s.height).multiplyScalar(i ? 1 : k / 2); uD.uFirst.value = i ? 0 : 1; pass(c, down, t); s = t; });
       // 升采样链：每一级乘上「比它细一级的权重之比」再叠回去，等价于各级按 wt 加权求和
       const ac = r.autoClear; r.autoClear = false; for (let i = bl.length - 1; i > 0; i--) { uU.a.value = bl[i]!.texture; uU.uPx.value.set(1 / bl[i]!.width, 1 / bl[i]!.height); uU.uK.value = wt[i]! / wt[i - 1]!; pass(c, up, bl[i - 1]!); } r.autoClear = ac;

@@ -28,11 +28,17 @@ export class Pen {
     this.el('path', { ...base, fill: o.f ?? 'none', stroke: o.s ?? 'none', 'stroke-width': o.w ?? 0, ...(o.dash ? { 'stroke-dasharray': o.dash, 'stroke-dashoffset': n2(o.off ?? 0) } : {}), ...(o.a !== undefined ? { opacity: n2(o.a) } : {}) }); return this;
   }
   dot(x: number, y: number, r: number, o: Sty) { return this.path(`M${n2(x - r)} ${n2(y)}a${n2(r)} ${n2(r)} 0 1 0 ${n2(r * 2)} 0a${n2(r)} ${n2(r)} 0 1 0 ${n2(-r * 2)} 0Z`, o); }
-  /** 落到 DOM：同位置同标签的节点复用 */
+  /** 落到 DOM：同位置同标签的节点复用；属性 __html 是子树的字符串 */
   commit(root: SVGElement) {
-    const k = root.childNodes; let i = 0; for (const [tag, a] of this.out) { let e = k[i] as (SVGElement & { __a?: Record<string, string | number> }) | undefined; if (!e || e.tagName !== tag) { const f = document.createElementNS(NS, tag) as SVGElement; if (e) root.replaceChild(f, e); else root.appendChild(f); e = f; }
-      const o = e.__a ?? {}; for (const x in a) if (o[x] !== a[x]) e.setAttribute(x, String(a[x])); for (const x in o) if (!(x in a)) e.removeAttribute(x); e.__a = a; i++; }
+    type N = SVGElement & { __a?: Record<string, string | number> }; const k = root.childNodes; let i = 0;
+    for (const [tag, a] of this.out) {
+      let e = k[i] as N | undefined; if (!e || e.tagName !== tag) { const f = document.createElementNS(NS, tag) as N; if (e) root.replaceChild(f, e); else root.append(f); e = f; }
+      const o = e.__a ?? {}; for (const x in a) if (o[x] !== a[x]) { if (x === '__html') e.innerHTML = String(a[x]); else e.setAttribute(x, String(a[x])); }
+      for (const x in o) if (!(x in a)) { if (x === '__html') e.innerHTML = ''; else e.removeAttribute(x); } e.__a = a; i++;
+    }
     while (root.childNodes.length > i) root.lastChild!.remove(); this.out = [];
   }
-  html() { const s = this.out.map(([t, a]) => `<${t} ${Object.entries(a).map(([k, v]) => `${k}="${v}"`).join(' ')}/>`).join(''); this.out = []; return s; }
+  html() { const s = this.out.map(([t, a]) => { const h = a.__html; return `<${t} ${Object.entries(a).filter(([k]) => k !== '__html').map(([k, v]) => `${k}="${v}"`).join(' ')}${h === undefined ? '/>' : `>${h}</${t}>`}`; }).join(''); this.out = []; return s; }
 }
+/** 字符串 → 节点。单独放在这里，图标与立绘模块就不必牵上 dom.ts 的样式表，Node 里也能跑 */
+export function toNode(src: string, cls = ''): SVGSVGElement { const t = document.createElement('template'); t.innerHTML = src.trim(); const e = t.content.firstElementChild as SVGSVGElement; if (cls) e.setAttribute('class', cls); return e; }
