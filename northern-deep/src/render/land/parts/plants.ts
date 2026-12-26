@@ -71,7 +71,7 @@ const palm = (h: number, lean: number, n0: number): Build => (g, R, d) => {
 };
 const broad = (o: { h: number; r: number; flat: number; hi: C3; lo: C3; rect: Rect; bark?: C3; n?: number; size?: number; fruit?: C3; lobes?: number; flowers?: C3; aoLo?: number }): Build => (g, R, d) => {
   const H = o.h + o.r * o.flat, nl = o.lobes ?? 6, lobes: Lobe[] = [{ c: [R.range(-0.2, 0.2) * o.r, o.h + o.r * o.flat * 0.42, R.range(-0.2, 0.2) * o.r], r: [o.r * 0.62, o.r * o.flat * 0.62, o.r * 0.62] }], a0 = R.range(0, 6);
-  for (let i = 0; i < nl; i++) { const a = a0 + (i / nl) * TAU + R.range(-0.3, 0.3), q = o.r * R.range(0.48, 0.66), s = o.r * R.range(0.38, 0.52); lobes.push({ c: [Math.cos(a) * q, o.h + R.range(-0.24, 0.16) * o.r * o.flat, Math.sin(a) * q], r: [s, s * Math.min(1, o.flat * 1.15), s] }); }
+  for (let i = 0; i < nl; i++) { const a = a0 + (i / nl) * TAU + R.range(-0.3, 0.3), q = o.r * R.range(0.48, 0.66), s = o.r * R.range(0.38, 0.52); lobes.push({ c: [Math.cos(a) * q, o.h + (i % 3 === 1 ? R.range(-0.62, -0.38) : R.range(-0.28, 0.18)) * o.r * o.flat, Math.sin(a) * q], r: [s, s * Math.min(1, o.flat * 1.15), s] }); }
   const f: V3 = [R.range(-0.4, 0.4), o.h * 0.62, R.range(-0.4, 0.4)], bk = o.bark ?? [0.12, 0.095, 0.07]; trunk(g, curve([[0, -0.7, 0], [f[0] * 0.3, o.h * 0.3, f[2] * 0.5], f], d ? 3 : 6), 0.05 * o.h + 0.05, 0.026 * o.h, H, d ? 4 : 7, bk);
   for (const l of d ? lobes.slice(0, 4) : lobes) trunk(g, curve([f, add(f, sub(l.c, f), 0.5), add(l.c, [0, -l.r[1] * 0.2, 0])], d ? 1 : 3), 0.022 * o.h, 0.04, H, d ? 3 : 4, mul3(bk, 0.75));
   crown(g, R, lobes, { rect: o.rect, n: d ? Math.round((o.n ?? 120) * 0.3) : (o.n ?? 120), size: (o.size ?? 0.42) * o.r * (d ? 1.75 : 1), hi: o.hi, lo: o.lo, H, core: d ? 1 : 2, aoLo: o.aoLo });
@@ -115,8 +115,8 @@ const S = (id: string, kind: Spec['kind'], variants: number, build: Build): Spec
 const G1: C3 = [0.115, 0.15, 0.034], G0: C3 = [0.032, 0.06, 0.018];
 export const SPECS: Record<string, Spec> = Object.fromEntries([
   S('palm', 'tree', 2, palm(9.5, 3.4, 20)), S('palmTall', 'tree', 1, palm(13, 2.2, 22)), S('palmLow', 'mid', 1, palm(3.2, 1.6, 14)),
-  S('broadA', 'tree', 1, broad({ h: 5.4, r: 4.3, flat: 0.72, hi: G1, lo: G0, rect: A.leafA, n: 150 })), S('broadB', 'tree', 1, broad({ h: 7.5, r: 4.0, flat: 0.95, hi: [0.09, 0.135, 0.04], lo: [0.026, 0.052, 0.02], rect: A.leafB, n: 160, size: 0.4 })),
-  S('fig', 'tree', 1, broad({ h: 5.2, r: 5.6, flat: 0.55, hi: [0.085, 0.12, 0.03], lo: [0.026, 0.048, 0.016], rect: A.leafB, n: 170, lobes: 8, size: 0.34 })),
+  S('broadA', 'tree', 1, broad({ h: 4.6, r: 4.1, flat: 0.95, hi: G1, lo: G0, rect: A.leafA, n: 160, lobes: 7 })), S('broadB', 'tree', 1, broad({ h: 6.4, r: 3.9, flat: 1.18, lobes: 7, hi: [0.09, 0.135, 0.04], lo: [0.026, 0.052, 0.02], rect: A.leafB, n: 160, size: 0.4 })),
+  S('fig', 'tree', 1, broad({ h: 4.9, r: 5.6, flat: 0.68, hi: [0.085, 0.12, 0.03], lo: [0.026, 0.048, 0.016], rect: A.leafB, n: 170, lobes: 8, size: 0.34 })),
   S('orange', 'mid', 1, broad({ h: 1.9, r: 1.6, flat: 0.95, hi: [0.09, 0.13, 0.03], lo: [0.03, 0.055, 0.016], rect: A.small, n: 80, fruit: [0.75, 0.24, 0.02], lobes: 5 })),
   S('plum', 'tree', 1, broad({ h: 3.4, r: 2.6, flat: 0.7, hi: [0.62, 0.24, 0.3], lo: [0.3, 0.075, 0.12], rect: A.small, n: 110, bark: [0.07, 0.05, 0.045], aoLo: 0.45 })),
   S('peach', 'tree', 1, broad({ h: 5.2, r: 4.2, flat: 0.62, hi: [0.72, 0.4, 0.44], lo: [0.36, 0.14, 0.2], rect: A.leafB, n: 150, bark: [0.1, 0.07, 0.065], aoLo: 0.45 })),

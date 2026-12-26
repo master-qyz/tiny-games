@@ -2,6 +2,7 @@
 import { svg } from './dom';
 const I: Record<string, string> = {
   // 控制
+  camera: '<path d="M3.5 8.500h4l1.600-2.500h5.800l1.600 2.500h4v10.500h-17z"/><circle cx="12" cy="13.300" r="3.300"/>',
   pause: '<path d="M9 5.5v13M15 5.5v13"/>', play: '<path d="M8 5.5v13l10.5-6.5z"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>', next: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>', check: '<path d="M5 12.8l4.4 4.2L19 7"/>',
   plus: '<path d="M12 5.5v13M5.5 12h13"/>', minus: '<path d="M5.5 12h13"/>', up: '<path d="M5.5 14.5L12 8l6.5 6.5"/>', down: '<path d="M5.5 9.5L12 16l6.5-6.5"/>', lock: '<path d="M6.5 11h11v8.5h-11zM8.8 11V8.2a3.2 3.2 0 0 1 6.4 0V11M12 14.4v2"/>', search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="M14.8 14.8L19.5 19.5"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.6v3M12 17.4v3M3.6 12h3M17.4 12h3M6.1 6.1l2.1 2.1M15.8 15.8l2.1 2.1M17.9 6.1l-2.1 2.1M8.2 15.8l-2.1 2.1"/>', trash: '<path d="M5 7.5h14M9.5 7.5V5h5v2.5M7 7.5l.8 12h8.4l.8-12M10.4 11v5M13.6 11v5"/>', sound: '<path d="M5 9.8v4.4h3l4 3.3V6.5l-4 3.3zM15 9.6a3.6 3.6 0 0 1 0 4.8M17.4 7.4a7 7 0 0 1 0 9.2"/>', help: '<path d="M8.6 9.2a3.4 3.4 0 1 1 5 3c-1.1.6-1.6 1.2-1.6 2.4"/><circle class="f" cx="12" cy="18" r=".9"/>',

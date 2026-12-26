@@ -17,7 +17,7 @@ export const QIANYU: Species[] = [
   },
   {
     id: 'tantu', name: '跳跳鱼', epithet: '下水是上班，上岸才叫日子', regions: ['qianyu'], tier: 2, rarity: 1, clan: 'bottom', len: [0.08, 0.2], k: 0.009,
-    zones: ['shore'], depth: [0, 4], times: ['dawn', 'day', 'dusk'], baits: ['worm', 'shrimp'], style: 'jumper', stat: { stam: 0.7, pull: 0.7, agility: 1.2 },
+    zones: ['shore'], depth: [0, 4], times: ['dawn', 'day', 'dusk'], baits: ['worm', 'shrimp'], eats: ['yinyu', 'taohua'], style: 'jumper', stat: { stam: 0.7, pull: 0.7, agility: 1.2 },
     moves: [{ id: 'leap', p: { hops: 2, height: 0.35, air: 0.5, landWin: 0.32 } }, { id: 'burrow', w: 0.5, p: { n: 2 } }], motif: { notes: [0, 3, 0, 3], beats: [0.25, 0.25, 0.25, 0.75], bpm: 156, timbre: 'pluck' },
     look: { body: 'fusiform', h: 0.17, w: 0.15, head: 0.26, eye: 1.8, tail: 'round', pectoral: 1.8, dorsal: { shape: 'split', size: 1.5 }, col: { back: [0.13, 0.12, 0.07], side: [0.24, 0.22, 0.14], belly: [0.55, 0.52, 0.42], fin: [0.12, 0.2, 0.26], accent: [0.08, 0.5, 0.82] }, pat: { kind: 'spots', scale: 16, amt: 0.85, col: [0.1, 0.55, 0.8] }, shine: 0.3, swim: { freq: 1.5, amp: 1.2 } },
     value: 0.9, tactic: '小步连跳，一次两下。每次离水都松手，第二次落地再顿。钻了泥洞就绷紧弦敲两下。', lore: '退潮后，它们在泥滩上为一个水洼打得不可开交。赢的那条爬进去，嫌小，又爬了出来。', schooling: 16,
@@ -39,7 +39,7 @@ export const QIANYU: Species[] = [
   },
   {
     id: 'guiyu', name: '桃花鳜', epithet: '被诗写胖了的鱼', regions: ['qianyu'], tier: 3, rarity: 2, clan: 'bottom', len: [0.4, 0.75], k: 0.02,
-    zones: ['reef', 'cave'], depth: [4, 28], times: ['dusk', 'night', 'dawn'], baits: ['live', 'shrimp', 'fish'], eats: ['silver', 'tantu'], style: 'clinger', stat: { stam: 1, pull: 1.05, speed: 0.8, posture: 1.1 },
+    zones: ['reef', 'cave'], depth: [4, 28], times: ['dusk', 'night', 'dawn'], baits: ['live', 'shrimp', 'fish'], eats: ['silver', 'tantu', 'haima', 'guiyu'], style: 'clinger', stat: { stam: 1, pull: 1.05, speed: 0.8, posture: 1.1 },
     moves: [{ id: 'burrow', p: { n: 3, gap: 0.62 } }, { id: 'reefrun', w: 0.9, p: { depth: 8 } }, { id: 'wrap', w: 0.6, p: { n: 2 } }],
     strings: [{ seq: ['reefrun', 'burrow'] }], motif: { notes: [0, 2, 0, 1], beats: [0.75, 0.25, 0.5, 1], bpm: 78, timbre: 'pluck' },
     look: { body: 'slab', h: 0.38, w: 0.18, head: 0.38, snout: 0.13, jaw: 0.6, eye: 0.9, hump: 0.45, tail: 'fan', dorsal: { shape: 'spiny', size: 1.45 }, col: { back: [0.24, 0.2, 0.05], side: [0.56, 0.48, 0.18], belly: [0.82, 0.78, 0.62], fin: [0.42, 0.34, 0.1] }, pat: { kind: 'patch', scale: 6, amt: 0.9, col: [0.1, 0.06, 0.025] }, shine: 0.2 },
@@ -47,7 +47,7 @@ export const QIANYU: Species[] = [
   },
   {
     id: 'tuanyu', name: '团鱼', epithet: '嘴硬，别处都软', regions: ['qianyu'], tier: 3, rarity: 2, clan: 'shell', len: [0.4, 0.62], k: 0.075,
-    zones: ['shore', 'deep'], depth: [1, 18], times: ['day', 'dusk'], baits: ['worm', 'blood', 'fish'], eats: ['yinyu', 'tantu'], style: 'clinger', stat: { stam: 1.1, pull: 0.95, speed: 0.55, posture: 1.25, temper: 0.9 },
+    zones: ['shore', 'deep'], depth: [1, 18], times: ['day', 'dusk'], baits: ['worm', 'blood', 'fish'], eats: ['yinyu', 'tantu', 'taohua', 'haima', 'tiantian', 'tuanyu'], style: 'clinger', stat: { stam: 1.1, pull: 0.95, speed: 0.55, posture: 1.25, temper: 0.9 },
     moves: [{ id: 'armor', p: { n: 3, gap: 0.72 } }, { id: 'headshake', w: 0.8 }, { id: 'suction', w: 0.6, p: { n: 3 } }],
     strings: [{ seq: ['headshake', 'armor'] }], motif: { notes: [-1, -1, 0], beats: [1, 1, 1], bpm: 60, timbre: 'drum' },
     look: { body: 'turtle', h: 0.24, w: 0.72, head: 0.22, snout: 0.09, eye: 0.6, tail: 'none', col: { back: [0.13, 0.15, 0.07], side: [0.22, 0.24, 0.12], belly: [0.76, 0.72, 0.58], fin: [0.17, 0.19, 0.09] }, pat: { kind: 'plain' }, shine: 0.2, swim: { freq: 0.7 } },
@@ -55,7 +55,7 @@ export const QIANYU: Species[] = [
   },
   {
     id: 'qiaozui', name: '翘嘴', epithet: '打小就不服气', regions: ['qianyu'], tier: 4, rarity: 1, clan: 'hunter', len: [0.6, 1.15], k: 0.0085,
-    zones: ['open', 'shore'], depth: [0, 10], times: ['dawn', 'dusk', 'night'], baits: ['fish', 'shiny', 'live'], eats: ['silver', 'jelly'], style: 'runner', stat: { stam: 0.9, speed: 1.2, agility: 1.25, pull: 0.95 },
+    zones: ['open', 'shore'], depth: [0, 10], times: ['dawn', 'dusk', 'night'], baits: ['fish', 'shiny', 'live'], eats: ['silver', 'jelly', 'tiantian'], style: 'runner', stat: { stam: 0.9, speed: 1.2, agility: 1.25, pull: 0.95 },
     moves: [{ id: 'cut', p: { force: 1.15 } }, { id: 'zigzag', w: 0.8 }, { id: 'leap', w: 0.6, p: { height: 0.7, air: 0.8 } }],
     strings: [{ seq: ['cut', 'leap'] }, { seq: ['zigzag', 'cut', 'leap'], from: 2 }], motif: { notes: [4, 3, 4, 6], beats: [0.25, 0.25, 0.25, 0.75], bpm: 134, timbre: 'flute' },
     look: { body: 'slab', h: 0.21, w: 0.08, head: 0.2, jaw: 1, eye: 1.2, hump: 0.2, tail: 'fork', tailSize: 1.15, dorsal: { shape: 'triangle', size: 0.8, at: 0.55 }, anal: 1.5, col: { back: [0.12, 0.18, 0.17], side: [0.74, 0.79, 0.78], belly: [0.89, 0.91, 0.9], fin: [0.28, 0.32, 0.32] }, pat: { kind: 'counter', amt: 0.7 }, shine: 0.95, irid: 0.15, swim: { freq: 1.4 } },
@@ -63,7 +63,7 @@ export const QIANYU: Species[] = [
   },
   {
     id: 'hualu', name: '花鲈', epithet: '讲究人，上钩先洗鳃', regions: ['qianyu'], tier: 4, rarity: 2, clan: 'hunter', len: [0.55, 1.15], k: 0.0108,
-    zones: ['reef', 'deep', 'shore'], depth: [2, 26], times: ['dawn', 'dusk', 'night'], weathers: ['rain', 'mist', 'cloudy'], baits: ['shrimp', 'fish', 'live', 'shiny'], eats: ['silver', 'tantu'], style: 'jumper', stat: { stam: 1, agility: 1.1, pull: 1.05 },
+    zones: ['reef', 'deep', 'shore'], depth: [2, 26], times: ['dawn', 'dusk', 'night'], weathers: ['rain', 'mist', 'cloudy'], baits: ['shrimp', 'fish', 'live', 'shiny'], eats: ['silver', 'tantu', 'guiyu', 'qiaozui', 'hualu'], style: 'jumper', stat: { stam: 1, agility: 1.1, pull: 1.05 },
     moves: [{ id: 'hookthrow', p: { landWin: 0.3 } }, { id: 'headshake', w: 0.9, p: { cycles: 2 } }, { id: 'dash', w: 0.7 }],
     strings: [{ seq: ['headshake', 'hookthrow'] }], motif: { notes: [2, 0, 2, 0, 3], beats: [0.25, 0.25, 0.25, 0.25, 1], bpm: 122, timbre: 'pluck' },
     look: { body: 'fusiform', h: 0.24, w: 0.14, head: 0.29, jaw: 0.35, tail: 'fork', tailSize: 0.9, dorsal: { shape: 'split', size: 1.2 }, col: { back: [0.13, 0.17, 0.13], side: [0.58, 0.62, 0.56], belly: [0.88, 0.88, 0.84], fin: [0.26, 0.28, 0.22] }, pat: { kind: 'spots', scale: 20, amt: 0.6, col: [0.03, 0.035, 0.03] }, shine: 0.65 },
@@ -79,7 +79,7 @@ export const QIANYU: Species[] = [
   },
   {
     id: 'huaman', name: '花鳗', epithet: '下雨天会爬山的绳子', regions: ['qianyu'], tier: 5, rarity: 3, clan: 'eel', len: [1.2, 2], k: 0.0022,
-    zones: ['cave', 'deep'], depth: [8, 60], times: ['night', 'dusk'], weathers: ['rain', 'mist', 'cloudy'], baits: ['worm', 'blood', 'fish'], eats: ['bottom', 'reef', 'shell'], style: 'spinner', stat: { stam: 1.1, pull: 1, agility: 1.1, cunning: 1.2 },
+    zones: ['cave', 'deep'], depth: [8, 60], times: ['night', 'dusk'], weathers: ['rain', 'mist', 'cloudy'], baits: ['worm', 'blood', 'fish'], eats: ['bottom', 'reef', 'shell', 'qiaozui', 'huaman'], style: 'spinner', stat: { stam: 1.1, pull: 1, agility: 1.1, cunning: 1.2 },
     moves: [{ id: 'roll', p: { turns: 2.5 } }, { id: 'burrow', w: 0.8, p: { n: 4, gap: 0.5 } }, { id: 'serpentine', from: 2, w: 0.9 }, { id: 'twist', from: 2, w: 0.7 }],
     strings: [{ seq: ['burrow', 'roll'] }, { seq: ['serpentine', 'twist'], from: 2 }], motif: { notes: [1, 0, -1, 0, 1, -2], beats: [0.5, 0.5, 0.5, 0.5, 0.5, 2], bpm: 74, timbre: 'flute' },
     look: { body: 'eel', h: 0.065, w: 0.06, head: 0.1, eye: 0.6, tail: 'pointed', dorsal: { shape: 'long', size: 0.7 }, col: { back: [0.09, 0.085, 0.03], side: [0.26, 0.24, 0.08], belly: [0.7, 0.66, 0.46], fin: [0.13, 0.12, 0.04] }, pat: { kind: 'mottle', scale: 16, amt: 0.75, col: [0.45, 0.4, 0.12] }, shine: 0.45, swim: { freq: 0.8, amp: 1.4 } },
@@ -87,7 +87,7 @@ export const QIANYU: Species[] = [
   },
   {
     id: 'huziye', name: '胡子爷', epithet: '一张嘴，半条鱼', regions: ['qianyu'], tier: 5, rarity: 2, clan: 'bottom', len: [1.2, 2.3], k: 0.0088,
-    zones: ['deep', 'shore'], depth: [6, 60], times: ['dusk', 'night'], baits: ['blood', 'live', 'worm', 'fish'], eats: ['silver', 'shell', 'jelly', 'bottom'], style: 'clinger', stat: { stam: 1.2, pull: 1.15, speed: 0.65, agility: 0.7, posture: 1.1 },
+    zones: ['deep', 'shore'], depth: [6, 60], times: ['dusk', 'night'], baits: ['blood', 'live', 'worm', 'fish'], eats: ['silver', 'shell', 'jelly', 'bottom', 'hualu'], style: 'clinger', stat: { stam: 1.2, pull: 1.15, speed: 0.65, agility: 0.7, posture: 1.1 },
     moves: [{ id: 'suction', p: { n: 5 } }, { id: 'drum', w: 0.7, p: { n: 5, bpm: 104 } }, { id: 'deadweight', from: 2 }, { id: 'sweep', from: 2, w: 0.7 }],
     strings: [{ seq: ['drum', 'suction'] }, { seq: ['sweep', 'deadweight'], from: 2 }], motif: { notes: [-2, -2, -1, -2], beats: [1, 0.5, 0.5, 2], bpm: 56, timbre: 'drum' },
     look: { body: 'catfish', h: 0.2, w: 0.22, head: 0.28, jaw: 0.3, eye: 0.35, belly: 0.4, tail: 'round', tailSize: 0.8, dorsal: { shape: 'low', size: 0.4, at: 0.3 }, anal: 2, col: { back: [0.055, 0.05, 0.04], side: [0.15, 0.13, 0.1], belly: [0.68, 0.62, 0.5], fin: [0.08, 0.07, 0.055] }, pat: { kind: 'mottle', scale: 9, amt: 0.4, col: [0.24, 0.21, 0.13] }, extras: ['barbel', 'whiskers'], shine: 0.35, swim: { freq: 0.7, amp: 1.2 } },
@@ -95,7 +95,7 @@ export const QIANYU: Species[] = [
   },
   {
     id: 'huanggan', name: '黄鳡', epithet: '水老虎，不吃素也不吃亏', regions: ['qianyu'], tier: 6, rarity: 3, clan: 'hunter', len: [1.4, 2.5], k: 0.0082, chainOnly: true,
-    zones: ['open', 'deep'], depth: [2, 45], times: ['dawn', 'day', 'dusk'], baits: ['live'], eats: ['qiaozui', 'hualu', 'yuemen', 'guiyu', 'xiangyu'], style: 'runner', stat: { stam: 1.05, pull: 1.1, speed: 1.4, temper: 1.2 },
+    zones: ['open', 'deep'], depth: [2, 45], times: ['dawn', 'day', 'dusk'], baits: ['live'], eats: ['qiaozui', 'hualu', 'yuemen', 'guiyu', 'xiangyu', 'huaman', 'huanggan'], style: 'runner', stat: { stam: 1.05, pull: 1.1, speed: 1.4, temper: 1.2 },
     moves: [{ id: 'bolt', p: { dist: 55 } }, { id: 'dash', w: 0.9, p: { dist: 18 } }, { id: 'ram', from: 2, w: 0.7 }, { id: 'tow', from: 2, w: 0.8, p: { speed: 8 } }],
     strings: [{ seq: ['dash', 'bolt'] }, { seq: ['ram', 'bolt', 'tow'], from: 2 }], motif: { notes: [0, 4, 0, 4, 7], beats: [0.25, 0.25, 0.25, 0.25, 1], bpm: 160, timbre: 'horn' },
     look: { body: 'gar', h: 0.15, w: 0.12, head: 0.24, snout: 0.1, jaw: 0.3, eye: 0.7, tail: 'fork', tailSize: 1.2, dorsal: { shape: 'triangle', size: 0.7, at: 0.56 }, col: { back: [0.14, 0.15, 0.04], side: [0.72, 0.58, 0.16], belly: [0.88, 0.84, 0.66], fin: [0.7, 0.5, 0.1], accent: [0.88, 0.66, 0.08] }, pat: { kind: 'counter', amt: 0.8 }, shine: 0.75, swim: { freq: 1.6, amp: 0.8 } },
@@ -111,7 +111,7 @@ export const QIANYU: Species[] = [
   },
   {
     id: 'zhujie', name: '竹节龙', epithet: '那排竹筏自己走了', regions: ['qianyu'], tier: 7, rarity: 4, clan: 'ancient', len: [5, 10], k: 0.0016,
-    zones: ['open', 'deep', 'reef'], depth: [0, 50], times: ['dawn', 'day'], weathers: ['mist', 'rain'], baits: ['live', 'plant'], eats: ['eel', 'reef', 'silver'], style: 'spinner', stat: { stam: 1.05, pull: 1.1, agility: 1, cunning: 1.2, temper: 0.8 },
+    zones: ['open', 'deep', 'reef'], depth: [0, 50], times: ['dawn', 'day'], weathers: ['mist', 'rain'], baits: ['live', 'plant'], eats: ['eel', 'reef', 'silver', 'huanggan', 'heye'], style: 'spinner', stat: { stam: 1.05, pull: 1.1, agility: 1, cunning: 1.2, temper: 0.8 },
     moves: [{ id: 'wrap', p: { n: 4 } }, { id: 'wallcling', w: 0.8, p: { n: 4, gap: 0.46 } }, { id: 'serpentine', from: 2 }, { id: 'tow', from: 2, w: 0.8, p: { speed: 7 } }],
     strings: [{ seq: ['wallcling', 'wrap'] }, { seq: ['serpentine', 'tow'], from: 2 }, { seq: ['wallcling', 'serpentine', 'tow'], from: 3 }], motif: { notes: [0, 2, 1, 3, 2, 4], beats: [0.5, 0.5, 0.5, 0.5, 0.5, 1.5], bpm: 88, timbre: 'flute' },
     look: { body: 'ribbon', h: 0.045, w: 0.04, head: 0.08, eye: 0.8, tail: 'pointed', dorsal: { shape: 'long', size: 0.6 }, col: { back: [0.12, 0.3, 0.06], side: [0.32, 0.5, 0.13], belly: [0.66, 0.7, 0.34], fin: [0.2, 0.42, 0.1], accent: [0.6, 0.55, 0.2] }, pat: { kind: 'bands', scale: 15, amt: 0.9, col: [0.06, 0.13, 0.03] }, extras: ['whiskers', 'moss'], shine: 0.3, swim: { freq: 0.5, amp: 1.5 } },
@@ -119,7 +119,7 @@ export const QIANYU: Species[] = [
   },
   {
     id: 'baixun', name: '白鲟', epithet: '好久不见', regions: ['qianyu'], tier: 8, rarity: 5, clan: 'ancient', len: [5, 7.8], k: 0.0042, chainOnly: true,
-    zones: ['deep'], depth: [25, 95], times: ['night', 'dawn'], baits: ['live'], eats: ['hunter', 'silver'], style: 'ghost', stat: { stam: 1.05, pull: 1.15, speed: 1.1, temper: 0.7, cunning: 1.3 },
+    zones: ['deep'], depth: [25, 95], times: ['night', 'dawn'], baits: ['live'], eats: ['hunter', 'silver', 'heye', 'zhujie'], style: 'ghost', stat: { stam: 1.05, pull: 1.15, speed: 1.1, temper: 0.7, cunning: 1.3 },
     moves: [{ id: 'listen', p: { dur1: 2.2 } }, { id: 'bolt', w: 0.8 }, { id: 'dive', w: 0.8, p: { depth: 20 } }, { id: 'sounding', from: 2 }, { id: 'tow', from: 3, w: 0.8, p: { speed: 8 } }],
     strings: [{ seq: ['listen', 'bolt'] }, { seq: ['dive', 'listen', 'sounding'], from: 2 }, { seq: ['listen', 'bolt', 'tow'], from: 3 }], motif: { notes: [4, 2, 0, -1, 0], beats: [2, 1, 1, 1, 4], bpm: 48, timbre: 'horn' },
     look: { body: 'gar', h: 0.12, w: 0.12, head: 0.36, snout: 0.28, jaw: -0.4, eye: 0.3, tail: 'hetero', tailSize: 1.2, dorsal: { shape: 'triangle', size: 0.9, at: 0.68 }, col: { back: [0.26, 0.29, 0.31], side: [0.56, 0.59, 0.6], belly: [0.89, 0.9, 0.89], fin: [0.34, 0.37, 0.39] }, pat: { kind: 'counter', amt: 0.9 }, extras: ['barbel'], shine: 0.35, swim: { freq: 0.6, amp: 0.8 } },
@@ -137,7 +137,7 @@ export const QIANYU: Species[] = [
     id: 'fuyu', name: '负屿', epithet: '你以为你靠了岸', regions: ['qianyu'], tier: 10, pow: 5, rarity: 5, clan: 'ancient', len: [560, 640], k: 0.03, chainOnly: true,
     zones: ['deep'], depth: [60, 95], baits: ['song'], style: 'tower', stat: { stam: 0.8, speed: 0.4, agility: 0.3, temper: 0.6 },
     moves: [{ id: 'wrap', p: { n: 5 } }, { id: 'wallcling', p: { n: 5 } }, { id: 'suction', p: { n: 6 } }, { id: 'deadweight', from: 2 }, { id: 'wavewall', from: 2 }, { id: 'sounding', from: 3, w: 0.8 }],
-    strings: [{ seq: ['wrap', 'suction'] }, { seq: ['wallcling', 'deadweight', 'wavewall'], from: 2 }, { seq: ['wrap', 'wallcling', 'sounding'], from: 3 }], motif: { notes: [-4, -2, -4, 0, -1], beats: [3, 1, 2, 2, 6], bpm: 44, timbre: 'horn' },
+    strings: [{ seq: ['wrap', 'suction'] }, { seq: ['wallcling', 'deadweight', 'wavewall'], from: 2 }, { seq: ['wrap', 'wallcling', 'sounding'], from: 3 }], motif: { notes: [-4, -2, -4, 0, -1], beats: [2, 1, 2, 1, 4], bpm: 52, timbre: 'horn' },
     look: { body: 'turtle', h: 0.3, w: 0.8, head: 0.2, eye: 0.3, tail: 'pointed', tailSize: 0.7, pectoral: 1.3, col: { back: [0.1, 0.13, 0.07], side: [0.2, 0.22, 0.15], belly: [0.42, 0.42, 0.32], fin: [0.13, 0.15, 0.1], eye: [0.75, 0.62, 0.2] }, pat: { kind: 'cracks', scale: 5, amt: 0.7, col: [0.05, 0.07, 0.04] }, extras: ['moss', 'armor', 'beard'], shine: 0.05, swim: { freq: 0.12, amp: 0.5 } },
     value: 5, tactic: '别想着拉动它，没人拉得动一座岛。绕住的弦扫开，贴死的地方敲开，沉下去的揭起来，一处一处来。它只是睡得太久，身上发痒。', lore: '很久以前有粒树籽落在它背上，它怕翻身压着，就没有翻。后来长了树，来了鸟，住了人，还有你在渡口拴过的那条船。它更不好意思动了。',
   },

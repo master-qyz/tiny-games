@@ -13,8 +13,8 @@ export class Judge {
     this.put(e, p, g === 'perfect' ? 0.78 : 0.62); if (combo >= 3 && g !== 'miss') this.put(h('div.j-combo.over', null, h('b.n', null, String(combo)), '连'), { x: p.x, y: p.y + 58 }, 0.72);
   }
   small(text: string, p: Pos, kind: 'gold' | 'paper' | 'hot' | 'wave' = 'gold', dy = -58) { this.put(h(`div.j-small.over.k-${kind}`, null, text), { x: p.x, y: p.y + dy }, 0.95); }
-  /** 破势：大字在鱼的上方横扫而过，鱼本身不被遮 */
-  break(p: Pos, w: number) { const x = Math.max(w * 0.24, Math.min(w * 0.76, p.x)); this.put(h('div.j-break', null, svg(STROKE), h('span.brush', null, /*brush*/ '破势')), { x, y: Math.max(150, p.y - 148) }, 1.150); if (!this.calm) { const f = h('div.j-flash'); this.el.append(f); setTimeout(() => f.remove(), 260); } }
+  /** 破势：大字横扫而过。y 由 HUD 挑，避开鱼与顶部 */
+  break(p: Pos, w: number) { const x = Math.max(w * 0.24, Math.min(w * 0.76, p.x)); this.put(h('div.j-break', null, svg(STROKE), h('span.brush', null, /*brush*/ '破势')), { x, y: p.y }, 1.150); if (!this.calm) { const f = h('div.j-flash'); this.el.append(f); setTimeout(() => f.remove(), 260); } }
   vignette(v: number) { const e = h('div.j-hurt', { style: { '--v': Math.min(1, 0.35 + v / 34).toFixed(2) } }); this.el.append(e); setTimeout(() => e.remove(), 420); }
   end(title: string, sub: string, kind: 'good' | 'bad' | 'calm') { const e = h(`div.j-end.${kind}`, null, svg(STROKE), h('span.brush', null, title), h('em', null, sub)); this.el.append(e); setTimeout(() => e.remove(), 2300); }
   clear() { this.el.textContent = ''; }

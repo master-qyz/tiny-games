@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import type { FightEvent, FightState, StatusId } from '../../sim/fight/api';
 import type { FxLoop, FxSystem } from './index';
 
-/** tip 竿梢、fish 鱼嘴（渲染层算的更准，给了就用）、boat 船头 */
-export interface FightFxOpts { tip?: THREE.Vector3; fish?: THREE.Vector3; boat?: THREE.Vector3; /** 技能 id → 特效 id（ActiveSkill.fx），缺省按前缀推断 */ skillFx?: (id: string) => string | undefined }
+/** tip 竿梢、fish 鱼嘴、body 鱼身中心（渲染层算的更准，给了就用）、boat 船头 */
+export interface FightFxOpts { tip?: THREE.Vector3; fish?: THREE.Vector3; body?: THREE.Vector3; boat?: THREE.Vector3; /** 技能 id → 特效 id（ActiveSkill.fx），缺省按前缀推断 */ skillFx?: (id: string) => string | undefined }
 /** 满层数，用来把层数折成 0..1 的浓度 */
 const FULL: Record<StatusId, number> = { chill: 10, freeze: 1, charge: 10, bleed: 10, snare: 5, drunk: 5, fear: 5, mark: 1, burn: 10, weak: 5 };
 export function createFightFx(fx: FxSystem) {
@@ -12,7 +12,7 @@ export function createFightFx(fx: FxSystem) {
   const h = (x: number, z: number) => fx.kit.h0(x, z), stop = (m: Map<unknown, FxLoop>) => { for (const l of m.values()) l.stop(); m.clear(); };
   return (s: FightState | null, ev: readonly FightEvent[], o: FightFxOpts = {}) => {
     if (!s) { stop(st); stop(pr); air?.stop(); air = null; uid = ''; return; }
-    const F = s.fish, len = F.inst.len; if (F.inst.uid !== uid) { uid = F.inst.uid; fx.setUnit(len); stop(st); } at.set(F.x, h(F.x, F.z) + F.y, F.z); if (o.fish) at.copy(o.fish); boat.copy(o.boat ?? p.set(s.boat.x, h(s.boat.x, s.boat.z) + 0.6, s.boat.z)); tip.copy(o.tip ?? p.set(s.boat.x, h(s.boat.x, s.boat.z) + 3, s.boat.z));
+    const F = s.fish, len = F.inst.len; if (F.inst.uid !== uid) { uid = F.inst.uid; fx.setUnit(len); stop(st); } at.set(F.x, h(F.x, F.z) + F.y, F.z); if (o.body ?? o.fish) at.copy((o.body ?? o.fish)!); boat.copy(o.boat ?? p.set(s.boat.x, h(s.boat.x, s.boat.z) + 0.6, s.boat.z)); tip.copy(o.tip ?? p.set(s.boat.x, h(s.boat.x, s.boat.z) + 3, s.boat.z));
     // 反馈要看得见：鱼在深处时，拆招的墨环摆在弦入水的地方
     const see = p.copy(at); const sy = h(see.x, see.z); if (see.y < sy - 0.6) see.y = sy + Math.min(1.2, 0.4 + len * 0.25); const fb = see.clone(), d = dir.copy(tip).sub(at); if (d.lengthSq() > 1e-4) d.normalize();
     for (const e of ev) switch (e.k) {

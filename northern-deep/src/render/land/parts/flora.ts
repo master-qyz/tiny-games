@@ -16,21 +16,21 @@ interface Rule {
   /** 成片噪声：频率（1/米）、阈值起止；inv 取反（林隙） */ n?: [f: number, lo: number, hi: number, inv?: 1];
   orient?: 'down' | 'wind' | 'wall' | 'normal'; tint?: [number, number, number]; sink?: number; /** 按岛高取比例上限 */ hk?: [number, number]; fixed?: 1; pad?: number;
 }
-const forest: Rule['n'] = [0.021, 0.36, 0.5];
+const forest: Rule['n'] = [0.021, 0.3, 0.44];
 const RULES: Record<Exclude<IslandKind, 'mirror'>, Rule[]> = {
   tropical: [
     { sp: [['palm', 5], ['palmTall', 2]], step: 6.4, d: 0.62, h: [1.5, 6.5], slope: [0, 0.6], s: [0.8, 1.2], n: [0.03, 0.34, 0.56], orient: 'down' },
-    { sp: [['broadA', 5], ['broadB', 3], ['fig', 2], ['palmTall', 1]], step: 5.6, d: 0.95, h: [4.6, 999], slope: [0, 1.25], s: [0.8, 1.45], n: forest },
+    { sp: [['broadA', 5], ['broadB', 3], ['fig', 2], ['palmTall', 1]], step: 4.9, d: 1.35, h: [3.8, 999], slope: [0, 1.35], s: [0.62, 1.5], n: forest },
     { sp: [['pandanus', 2], ['palmLow', 2], ['shrub', 3], ['hibiscus', 1]], step: 4.6, d: 0.5, h: [1.9, 7], slope: [0, 0.8], s: [0.8, 1.3], n: [0.045, 0.4, 0.55] },
-    { sp: [['shrub', 5], ['banana', 2], ['hibiscus', 1]], step: 5, d: 0.55, h: [4.5, 999], slope: [0, 1.7], s: [0.9, 1.7], n: [0.021, 0.28, 0.44] },
+    { sp: [['shrub', 5], ['banana', 2], ['hibiscus', 1]], step: 4.2, d: 0.95, h: [4.5, 999], slope: [0, 1.7], s: [0.9, 1.7], n: [0.021, 0.28, 0.44] },
     { sp: [['creeper', 1]], step: 2.6, d: 0.6, h: [1.0, 2.6], slope: [0, 0.4], s: [0.8, 1.5], n: [0.06, 0.46, 0.6], orient: 'normal' },
     { sp: [['grass', 6], ['fern', 3], ['wild', 1]], step: 2.3, d: 0.75, h: [2.2, 999], slope: [0, 1.1], s: [0.8, 1.6], n: [0.04, 0.3, 0.5], orient: 'normal' },
   ],
   karst: [
     { sp: [['pine', 4], ['pineBig', 2]], step: 7, d: 0.6, h: [14, 999], slope: [0.7, 5], s: [0.55, 1.05], n: [0.03, 0.36, 0.5], sink: 0.7 },
-    { sp: [['broadA', 3], ['broadB', 3], ['pine', 1]], step: 6, d: 0.95, h: [3.2, 999], slope: [0, 1.5], s: [0.7, 1.2], n: [0.024, 0.32, 0.46], tint: [0.8, 0.95, 0.95] },
+    { sp: [['broadA', 3], ['broadB', 3], ['pine', 1]], step: 5.2, d: 1.25, h: [2.8, 999], slope: [0, 1.6], s: [0.6, 1.25], n: [0.024, 0.32, 0.46], tint: [0.8, 0.95, 0.95] },
     { sp: [['bamboo', 1]], step: 4.4, d: 0.85, h: [2, 40], slope: [0, 0.9], s: [0.8, 1.25], n: [0.018, 0.5, 0.58] },
-    { sp: [['shrub', 4], ['banana', 1]], step: 4.6, d: 0.7, h: [2, 999], slope: [0, 3.2], s: [0.9, 1.9], n: [0.04, 0.34, 0.5], tint: [0.8, 0.95, 0.9] },
+    { sp: [['shrub', 4], ['banana', 1]], step: 4.2, d: 0.95, h: [2, 999], slope: [0, 3.2], s: [0.9, 1.9], n: [0.04, 0.34, 0.5], tint: [0.8, 0.95, 0.9] },
     { sp: [['vine', 1]], step: 6, d: 0.7, h: [7, 999], slope: [1.5, 99], s: [0.9, 1.8], n: [0.04, 0.38, 0.52], orient: 'wall' },
     { sp: [['fern', 3], ['grass', 3], ['wild', 1]], step: 2.4, d: 0.7, h: [1.6, 999], slope: [0, 1.5], s: [0.8, 1.5], n: [0.04, 0.32, 0.5], orient: 'normal' },
   ],
@@ -41,14 +41,14 @@ const RULES: Record<Exclude<IslandKind, 'mirror'>, Rule[]> = {
     { sp: [['strawgrass', 2], ['tussock', 1]], step: 2.8, d: 0.6, h: [1.8, 60], slope: [0, 0.9], s: [0.7, 1.3], n: [0.035, 0.48, 0.6], orient: 'normal' },
   ],
   wreck: [
-    { sp: [['deadTree', 1]], step: 13, d: 0.4, h: [3, 999], slope: [0, 0.9], s: [0.7, 1.3], n: [0.02, 0.4, 0.55] },
-    { sp: [['darkbush', 2], ['saltbush', 3]], step: 5.4, d: 0.75, h: [2, 999], slope: [0, 1.2], s: [0.8, 1.5], n: [0.03, 0.4, 0.55] },
+    { sp: [['deadTree', 1]], step: 12, d: 0.5, h: [3, 999], slope: [0, 1.0], s: [0.7, 1.3], n: [0.02, 0.4, 0.55] },
+    { sp: [['darkbush', 3], ['saltbush', 3]], step: 4.2, d: 1.5, h: [2, 999], slope: [0, 1.7], s: [0.8, 2.1], n: [0.026, 0.34, 0.5] },
     { sp: [['glasswort', 1]], step: 2.6, d: 1, h: [0.7, 3.6], slope: [0, 0.5], s: [0.8, 1.6], n: [0.04, 0.42, 0.56], orient: 'normal' },
     { sp: [['dryreed', 3], ['strawgrass', 4]], step: 2.3, d: 1.5, h: [1.1, 999], slope: [0, 1.1], s: [0.8, 1.5], n: [0.03, 0.36, 0.54], orient: 'normal' },
   ],
   storm: [
-    { sp: [['windPine', 1]], step: 7, d: 0.85, h: [3.5, 999], slope: [0, 1.6], s: [0.75, 1.5], n: [0.024, 0.34, 0.5], orient: 'wind', sink: 0.35 },
-    { sp: [['darkbush', 1]], step: 4.4, d: 0.8, h: [2.2, 999], slope: [0, 1.8], s: [0.8, 1.7], n: [0.03, 0.36, 0.52] },
+    { sp: [['windPine', 1]], step: 5.8, d: 1.2, h: [3, 999], slope: [0, 1.8], s: [0.7, 1.7], n: [0.024, 0.3, 0.46], orient: 'wind', sink: 0.35 },
+    { sp: [['darkbush', 1]], step: 4.2, d: 1.1, h: [2.2, 999], slope: [0, 2.2], s: [0.8, 1.7], n: [0.03, 0.36, 0.52] },
     { sp: [['tussock', 1]], step: 2.2, d: 1.2, h: [1.8, 999], slope: [0, 1.4], s: [0.8, 1.6], n: [0.04, 0.3, 0.5], orient: 'normal' },
   ],
   crystal: [
@@ -69,10 +69,10 @@ const RULES: Record<Exclude<IslandKind, 'mirror'>, Rule[]> = {
   ],
   home: [
     { sp: [['palm', 5], ['palmTall', 1]], step: 7, d: 0.5, h: [1.5, 5.5], slope: [0, 0.6], s: [0.8, 1.15], n: [0.03, 0.36, 0.56], orient: 'down' },
-    { sp: [['broadA', 5], ['broadB', 4], ['fig', 1], ['pine', 2]], step: 5.8, d: 0.95, h: [4.6, 999], slope: [0, 1.25], s: [0.75, 1.35], n: forest },
+    { sp: [['broadA', 5], ['broadB', 4], ['fig', 1], ['pine', 2]], step: 5, d: 1.3, h: [3.8, 999], slope: [0, 1.35], s: [0.6, 1.4], n: forest },
     { sp: [['bamboo', 1]], step: 4.6, d: 0.8, h: [3, 40], slope: [0, 0.8], s: [0.8, 1.2], n: [0.016, 0.54, 0.6] },
     { sp: [['peach', 1]], step: 8, d: 0.5, h: [3, 40], slope: [0, 0.6], s: [0.75, 1.0], n: [0.02, 0.5, 0.6] },
-    { sp: [['shrub', 4], ['hibiscus', 2], ['pandanus', 1], ['banana', 1]], step: 4.8, d: 0.5, h: [2.2, 999], slope: [0, 1.5], s: [0.8, 1.5], n: [0.03, 0.34, 0.5] },
+    { sp: [['shrub', 4], ['hibiscus', 2], ['pandanus', 1], ['banana', 1]], step: 4.2, d: 0.9, h: [2.2, 999], slope: [0, 1.5], s: [0.8, 1.5], n: [0.03, 0.34, 0.5] },
     { sp: [['creeper', 1]], step: 2.8, d: 0.5, h: [1.0, 2.6], slope: [0, 0.4], s: [0.8, 1.5], n: [0.06, 0.46, 0.6], orient: 'normal' },
     { sp: [['grass', 6], ['fern', 1], ['wild', 2]], step: 2.2, d: 0.9, h: [2.1, 999], slope: [0, 1.1], s: [0.8, 1.5], n: [0.04, 0.24, 0.42], orient: 'normal' },
   ],

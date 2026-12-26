@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>北冥有鱼</title>
+<meta name="claude:search" content="3D 出海钓鱼游戏：开一条舢板，从沙丁钓到一座岛，最后钓起天空。每种鱼有自己的脾气与拆招，留着上钩的小鱼引来更大的鱼，十二流派琴谱任意双修搭配，八片海、几百种鱼、九条天物。键鼠与触屏都能玩。">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a1a22">
+<meta name="description" content="开船出海，从一条沙丁钓到一座岛，最后钓起天空。不同的鱼要用不同的手法，电脑、平板和手机浏览器都能玩。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d2a36'/%3E%3Cpath d='M4 18c5-7 13-8 18-3l6-5c-1 4-1 7 0 11l-6-4c-5 5-13 6-18 1z' fill='%23f2b838'/%3E%3Ccircle cx='10' cy='16.500' r='1.300' fill='%230d2a36'/%3E%3C/svg%3E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="北冥有鱼">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0a1a22;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#game{position:fixed;inset:0;overflow:hidden;touch-action:none}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+#ui{position:absolute;inset:0;overflow:hidden}
+#boot{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(120% 90% at 50% 100%,#17404d,#0a1a22 62%);color:#f3ead6;font-family:"Kaiti SC",STKaiti,KaiTi,"Songti SC",serif;transition:opacity 1s;z-index:60}
+#boot.gone{opacity:0;pointer-events:none}
+#boot b{font-size:clamp(40px,9vw,84px);font-weight:400;letter-spacing:.16em;margin-right:-.16em}
+#boot em{display:block;width:min(46vw,260px);height:2px;background:rgba(243,234,214,.16);overflow:hidden}
+#boot i{display:block;height:100%;background:#f2b838;transform:scaleX(0);transform-origin:0 50%;transition:transform .3s}
+#boot span{font-size:16px;opacity:.72;max-width:80vw;text-align:center}
+#boot.bad em{display:none}
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="gl" tabindex="-1"></canvas>
+  <div id="ui"></div>
+  <div id="boot"><b>北冥有鱼</b><em><i></i></em><span>备船……</span></div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

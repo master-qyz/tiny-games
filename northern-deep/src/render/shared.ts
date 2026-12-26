@@ -25,8 +25,8 @@ export interface Quality {
 }
 export const QUALITY: Record<QualityLevel, Quality> = {
   low: { level: 'low', pixelRatio: 1, shadow: 0, fft: 64, cascades: 2, oceanGrid: 96, ssr: 0, clouds: 0, bloom: false, godrays: false, flora: 0.3, terrain: 0.5, fx: 0.4, caustics: false },
-  mid: { level: 'mid', pixelRatio: 1.25, shadow: 1024, fft: 128, cascades: 2, oceanGrid: 160, ssr: 12, clouds: 1, bloom: true, godrays: false, flora: 0.6, terrain: 0.75, fx: 0.7, caustics: true },
-  high: { level: 'high', pixelRatio: 1.5, shadow: 2048, fft: 256, cascades: 3, oceanGrid: 224, ssr: 24, clouds: 1, bloom: true, godrays: true, flora: 1, terrain: 1, fx: 1, caustics: true },
+  mid: { level: 'mid', pixelRatio: 1.25, shadow: 1024, fft: 128, cascades: 2, oceanGrid: 160, ssr: 18, clouds: 1, bloom: true, godrays: false, flora: 0.6, terrain: 0.75, fx: 0.7, caustics: true },
+  high: { level: 'high', pixelRatio: 1.5, shadow: 2048, fft: 256, cascades: 3, oceanGrid: 224, ssr: 28, clouds: 1, bloom: true, godrays: true, flora: 1, terrain: 1, fx: 1, caustics: true },
   ultra: { level: 'ultra', pixelRatio: 2, shadow: 4096, fft: 256, cascades: 3, oceanGrid: 288, ssr: 40, clouds: 2, bloom: true, godrays: true, flora: 1.4, terrain: 1.25, fx: 1.4, caustics: true },
 };
 

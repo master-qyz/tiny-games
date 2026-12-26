@@ -2,10 +2,12 @@
 //   npx tsx tools/fightlab.ts <鱼种 id> [--g 装备阶] [--lv 0|1|2|all] [--n 局数] [--pow 强度] [--trace] [--move 招式 id] [--plan perfect|good|miss|none]
 //   npx tsx tools/fightlab.ts --sweep [--g 装备阶] [--n 局数]      扫全部鱼种，列出时长与离群项
 //   npx tsx tools/fightlab.ts --moves [--g 装备阶]                  逐招看标准正解与完全不应对的代价
+//   npx tsx tools/fightlab.ts --pace [鱼种 id…] [--n 局数]         节奏体检：各阶段占时、最长空档、每分钟决策、手法构成、手上在忙什么
 //   npx tsx tools/fightlab.ts --build 流派 --lvl 等级 <鱼种 id>       用样板构筑来打
 import { MOVES } from '../src/data/moves';
 import { SPECIES, SPECIES_MAP } from '../src/data/species';
-import type { SchoolId, Species } from '../src/core/types';
+import { TECH_INFO } from '../src/core/types';
+import type { SchoolId, Species, Tech } from '../src/core/types';
 import { hash, Rng } from '../src/core/rng';
 import { TTK, type FightEvent, type FightResult, type Loadout } from '../src/sim/fight/api';
 import { bot, createFight, makeFish, plainLoadout, plainSetup } from '../src/sim/fight/index';
@@ -30,6 +32,7 @@ async function main() {
       console.log(`${s.id.padEnd(16)} ${String(s.tier).padStart(2)}级 g${g.toFixed(1)}  ×${t.map((x) => x.toFixed(2)).join(' ×')}  胜 ${w.map(pct).join(' ')}  ${out.join('、')}`); }
     console.log(`共 ${list.length} 种，离群 ${bad}`); return;
   }
+  if (flag('pace')) { pace(); return; }
   const id = A.find((x, i) => !x.startsWith('--') && !(i && A[i - 1]!.startsWith('--') && !['--trace', '--sweep', '--moves'].includes(A[i - 1]!))) ?? 'shiban', s = SPECIES_MAP.get(id); if (!s) { console.log('没有这种鱼：' + id + '\n可用：' + SPECIES.map((x) => x.id).join(' ')); return; }
   const base = makeFish(s, new Rng(1), { region: s.regions[0]!, big: false }), g = num('g', base.pow), pow = num('pow', base.pow); let load: Loadout | undefined;
   if (flag('build')) { const B = await import('../src/sim/build/index'); load = B.compileLoadout(B.sampleBuild(arg('build', 'bengshan') as SchoolId, num('lvl', B.levelFor(g)))); console.log(`构筑 ${arg('build', '')}：装备阶 ${load.gear.toFixed(1)}，被动 ${load.passives.length}，技能 ${load.actives.map((a) => a.def.name).join(' ')}`); }
@@ -48,5 +51,21 @@ function moveRow(id: string, g: number) {
       while (sim.state.move && sim.state.move.phase !== 'end' && q++ < 1200) { sim.step(b(sim.state, sim.ctx)); peak = Math.max(peak, sim.state.line.tension); } gr = sim.state.move?.grade ?? (sim.state.phase === 'broken' ? 'perfect' : '断'); got[gr] = (got[gr] ?? 0) + 1; hurt += h0 - sim.state.line.hp; hook += sim.state.line.hook - 30;
     } return `${plan} ${Object.entries(got).map(([k, v]) => k[0] + v).join('/')} 伤${(hurt / K).toFixed(1)} 钩${(hook / K).toFixed(1)} 峰${peak.toFixed(2)}`;
   }); console.log(id.padEnd(12) + cells.join('  |  '));
+}
+/** 节奏体检：把一局切成游弋、前兆、发动、收尾、破势、起鱼，看有没有大段没事干，也看各家到底在考什么 */
+const TWELVE = ['shading', 'yanyao', 'shiban', 'paodan', 'jiaji', 'jiaomo', 'yuqing', 'huangqi', 'dianyao', 'yaofen', 'jianyu', 'huangdai', 'zhousai', 'beidou', 'huijing'];
+function pace() {
+  const ids = A.filter((x) => SPECIES_MAP.has(x)), list = (ids.length ? ids : TWELVE).map((x) => SPECIES_MAP.get(x)!); console.log('鱼            法       时长  │ 游弋 前兆 发动 收尾 破势 起鱼 │ 最长空档 招/分 决策/分 │ 收   放   倾   静  顿/分 │ 斗志换段   破势  串 │ 手法');
+  for (const s of list) {
+    const N = Math.min(n, 12), T: Record<string, number> = {}, tech: Record<string, number> = {}; let time = 0, gap = 0, moves = 0, dec = 0, reel = 0, give = 0, lean = 0, idle = 0, str = 0, brk = 0, chains = 0; const st: number[] = [];
+    for (let i = 0; i < N; i++) {
+      const f = makeFish(s, new Rng(i * 97 + 13), { region: s.regions[0]!, big: false, gold: false }), sim = createFight({ ...plainSetup(f, f.pow, i * 97 + 13, { region: s.regions[0]!, known: 5 }), skipBite: true }), b = bot(num('lv', 1), i * 7 + hash(s.id)); let free = 0, was = -1, k = 0;
+      while (sim.state.phase !== 'done' && k++ < 60 * 900) { const inp = b(sim.state, sim.ctx), m = sim.state.move, w = sim.state.phase === 'fight' ? (m ? m.phase : 'roam') : sim.state.phase, key = (inp.reel ? 1 : 0) + (inp.give ? 2 : 0) + (Math.abs(inp.lean[0]) > 0.5 ? (inp.lean[0] > 0 ? 4 : 8) : 0) + (Math.abs(inp.lean[1]) > 0.5 ? (inp.lean[1] > 0 ? 16 : 32) : 0);
+        if (inp.strike) { str++; dec++; } if (key !== was) { was = key; dec++; } reel += +inp.reel; give += +inp.give; lean += +(Math.hypot(...inp.lean) > 0.5); idle += +(!inp.reel && !inp.give && !inp.strike); T[w] = (T[w] ?? 0) + 1; time++; free = w === 'roam' || w === 'end' ? free + 1 / 60 : 0; gap = Math.max(gap, free); sim.step(inp); for (const e of sim.drain()) { if (e.k === 'tell') moves++; if (e.k === 'counter') tech[e.tech] = (tech[e.tech] ?? 0) + 1; } }
+      const r = sim.result(); brk += r.breaks; chains += r.strings; r.stageTimes.slice(1).forEach((x, j) => (st[j] = (st[j] ?? 0) + x / r.time / N));
+    }
+    const p = (k: string) => pct((T[k] ?? 0) / time), min = time / 3600, all = Object.values(tech).reduce((a, b) => a + b, 0);
+    console.log(`${s.name.padEnd(5, '　')} ${String(s.tier)}级 ${s.style.padEnd(9)} ${(time / 60 / N).toFixed(0).padStart(4)}s │ ${p('roam')} ${p('tell')} ${p('act')} ${p('end')} ${p('broken')} ${p('landing')} │ ${gap.toFixed(1).padStart(5)}s ${(moves / min).toFixed(1).padStart(6)} ${(dec / min).toFixed(0).padStart(5)} │ ${pct(reel / time)} ${pct(give / time)} ${pct(lean / time)} ${pct(idle / time)} ${(str / min).toFixed(0).padStart(4)} │ ${st.map((x) => pct(x)).join(' ').padEnd(9)} ${(brk / N).toFixed(1)} ${(chains / N).toFixed(1)} │ ${Object.entries(tech).sort((a, b) => b[1] - a[1]).map(([k, v]) => TECH_INFO[k as Tech].ch + Math.round((v / all) * 100)).join(' ')}`);
+  }
 }
 void main();

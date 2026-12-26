@@ -69,7 +69,7 @@ export function physics(S: Sim, dt: number) {
   if (b.air) { vy -= b.grav * dt; } else { if (vy < (lo - f.y) * 5) vy = damp(vy, (lo - f.y) * 5, 30, dt); if (!b.vk && vy > (hi - f.y) * 6) vy = damp(vy, (hi - f.y) * 6, 22, dt); }
   if (S.shoal > 0) { S.shoal -= dt; if (ur > 0) ur *= 0.9; }
   ur = clamp(ur, -40, 40); ul = clamp(ul, -40, 40); vy = clamp(vy, -30, 30);
-  if (b.cmd < 0) { f.vx = hx * ur - hz * ul; f.vz = hz * ur + hx * ul; } f.vy = vy;
+  if (b.cmd < 0) { f.vx = hx * ur - hz * ul; f.vz = hz * ur + hx * ul; } else if (S.pulled) { f.vx -= hx * S.pulled; f.vz -= hz * S.pulled; } f.vy = vy; // 拖舟时速度按世界系存，外力也得先减后还，否则越拉越远
   f.x += f.vx * dt; f.z += f.vz * dt; f.y += (vy + (b.air ? b.grav * dt * 0.5 : 0)) * dt; if (S.pulled) { f.vx += hx * S.pulled; f.vz += hz * S.pulled; }
   // ── 弦 ──
   dx = f.x - bt.x; dz = f.z - bt.z; dh = Math.hypot(dx, dz); const D1 = Math.max(0.3, Math.hypot(dh, f.y - TIP)); S.dh = dh;

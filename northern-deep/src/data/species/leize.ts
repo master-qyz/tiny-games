@@ -24,7 +24,7 @@ export const LEIZE: Species[] = [
   },
   {
     id: 'zhanxing', name: '瞻星鱼', epithet: '一辈子仰着脸', regions: ['leize'], tier: 3, rarity: 2, clan: 'bottom', len: [0.38, 0.7], k: 0.022,
-    zones: ['reef', 'cave'], depth: [12, 70], baits: ['fish', 'shrimp', 'live', 'glow'], eats: ['silver', 'reef'], style: 'shocker', stat: { stam: 1, pull: 1.1, speed: 0.55, posture: 1.1 },
+    zones: ['reef', 'cave'], depth: [12, 70], baits: ['fish', 'shrimp', 'live', 'glow'], eats: ['silver', 'reef', 'chedian'], style: 'shocker', stat: { stam: 1, pull: 1.1, speed: 0.55, posture: 1.1 },
     moves: [{ id: 'suction', p: { n: 3 } }, { id: 'shock', w: 0.8, p: { dur1: 0.7 } }],
     strings: [{ seq: ['suction', 'shock'] }], motif: { notes: [0, 0, 4], beats: [1, 1, 2], bpm: 76, timbre: 'bell' },
     look: { body: 'catfish', h: 0.28, w: 0.36, head: 0.44, jaw: 0.8, eye: 0.5, tail: 'round', pectoral: 1.5, dorsal: { shape: 'low', size: 0.8 }, col: { back: [0.24, 0.19, 0.12], side: [0.34, 0.28, 0.19], belly: [0.64, 0.58, 0.48], fin: [0.38, 0.3, 0.16] }, pat: { kind: 'spots', scale: 9, amt: 0.85, col: [0.78, 0.74, 0.62] }, glow: { col: [0.5, 0.7, 1.3], amt: 0.5, kind: 'eyes' }, extras: ['beard'], shine: 0.05, swim: { freq: 0.5 } },
@@ -32,7 +32,7 @@ export const LEIZE: Species[] = [
   },
   {
     id: 'chedian', name: '掣电', epithet: '看见它时，它已经不在了', regions: ['leize'], tier: 3, rarity: 3, clan: 'ink', len: [0.4, 0.72], k: 0.012,
-    zones: ['open', 'deep'], depth: [0, 130], times: ['night', 'dusk', 'dawn'], baits: ['shrimp', 'glow', 'fish'], eats: ['silver', 'reef'], style: 'trickster', stat: { stam: 0.8, speed: 1.4, agility: 1.4 },
+    zones: ['open', 'deep'], depth: [0, 130], times: ['night', 'dusk', 'dawn'], baits: ['shrimp', 'glow', 'fish'], eats: ['silver', 'reef', 'chedian'], style: 'trickster', stat: { stam: 0.8, speed: 1.4, agility: 1.4 },
     moves: [{ id: 'blink' }, { id: 'ink', w: 0.6 }, { id: 'dash', w: 0.5, p: { dist: 8, turnWin: 0.38 } }],
     strings: [{ seq: ['blink', 'ink'] }], motif: { notes: [7, 0, 5], beats: [0.25, 0.25, 0.5], bpm: 168, timbre: 'glass' },
     look: { body: 'squid', h: 0.16, w: 0.15, eye: 1.5, tail: 'none', col: { back: [0.24, 0.26, 0.4], side: [0.55, 0.6, 0.78], belly: [0.82, 0.85, 0.93], fin: [0.4, 0.46, 0.74] }, pat: { kind: 'gradient', amt: 0.5, col: [0.7, 0.8, 0.95] }, glow: { col: [0.55, 0.75, 1.9], amt: 1.2, kind: 'line' }, translucent: 0.4, irid: 0.5, shine: 0.3, swim: { freq: 1.6 } },
@@ -48,7 +48,7 @@ export const LEIZE: Species[] = [
   },
   {
     id: 'bailanglu', name: '白浪鲈', epithet: '哪里浪白往哪里钻', regions: ['leize'], tier: 4, rarity: 1, clan: 'hunter', len: [0.6, 1.1], k: 0.011,
-    zones: ['reef', 'open'], depth: [0, 34], baits: ['fish', 'shrimp', 'shiny', 'live'], eats: ['silver', 'reef', 'ink'], style: 'brawler', stat: { stam: 1, agility: 1.1, temper: 1.1 },
+    zones: ['reef', 'open'], depth: [0, 34], baits: ['fish', 'shrimp', 'shiny', 'live'], eats: ['silver', 'reef', 'ink', 'fengzheng', 'bailanglu'], style: 'brawler', stat: { stam: 1, agility: 1.1, temper: 1.1 },
     moves: [{ id: 'headshake', p: { cycles: 3 } }, { id: 'hookthrow' }, { id: 'cut', w: 0.6 }],
     strings: [{ seq: ['headshake', 'hookthrow'] }], motif: { notes: [0, 1, 0, 1, 3], beats: [0.25, 0.25, 0.25, 0.25, 0.75], bpm: 132, timbre: 'drum' },
     look: { body: 'fusiform', h: 0.25, w: 0.15, head: 0.3, jaw: 0.35, eye: 1, tail: 'fork', dorsal: { shape: 'split', size: 1.1 }, col: { back: [0.11, 0.15, 0.13], side: [0.56, 0.62, 0.6], belly: [0.87, 0.89, 0.87], fin: [0.13, 0.17, 0.16] }, pat: { kind: 'stripesH', scale: 7, amt: 0.6, col: [0.06, 0.08, 0.075] }, shine: 0.7 },
@@ -72,7 +72,7 @@ export const LEIZE: Species[] = [
   },
   {
     id: 'langren', name: '浪人鲹', epithet: '没有主人，只有脾气', regions: ['leize'], tier: 5, rarity: 2, clan: 'hunter', len: [1.2, 1.75], k: 0.018,
-    zones: ['reef', 'open'], depth: [0, 60], baits: ['fish', 'squid', 'live', 'shiny'], eats: ['silver', 'ink', 'bailanglu', 'zhanxing'], style: 'brawler', stat: { stam: 1.05, pull: 1.25, speed: 1.15, temper: 1.2 },
+    zones: ['reef', 'open'], depth: [0, 60], baits: ['fish', 'squid', 'live', 'shiny'], eats: ['silver', 'ink', 'bailanglu', 'zhanxing', 'fengzheng', 'saoqing', 'langren'], style: 'brawler', stat: { stam: 1.05, pull: 1.25, speed: 1.15, temper: 1.2 },
     moves: [{ id: 'bolt', p: { dist: 38 } }, { id: 'wrap', w: 0.8, p: { n: 3, gap: 0.8 } }, { id: 'cut', p: { force: 1.25 } }, { id: 'rebound', from: 2 }],
     strings: [{ seq: ['bolt', 'wrap'] }, { seq: ['cut', 'rebound'], from: 2 }], motif: { notes: [0, -2, 1, 0], beats: [0.75, 0.25, 0.5, 1], bpm: 108, timbre: 'horn' },
     look: { body: 'slab', h: 0.42, w: 0.17, head: 0.3, hump: 0.6, jaw: 0.3, tail: 'lunate', tailSize: 1.1, dorsal: { shape: 'triangle', size: 1.2 }, col: { back: [0.05, 0.055, 0.06], side: [0.27, 0.29, 0.3], belly: [0.52, 0.54, 0.53], fin: [0.03, 0.032, 0.036] }, pat: { kind: 'spots', scale: 22, amt: 0.3, col: [0.04, 0.045, 0.05] }, shine: 0.5, swim: { freq: 1.2 } },
@@ -96,7 +96,7 @@ export const LEIZE: Species[] = [
   },
   {
     id: 'changwei', name: '长尾鲨', epithet: '一半是鲨鱼，一半是鞭子', regions: ['leize'], tier: 6, rarity: 3, clan: 'hunter', len: [2.6, 4], k: 0.004, chainOnly: true,
-    zones: ['open', 'deep'], depth: [8, 160], baits: ['live'], eats: ['hunter', 'silver', 'ray', 'eel'], style: 'brawler', stat: { stam: 1, pull: 1.1, speed: 1.15, agility: 1.25 },
+    zones: ['open', 'deep'], depth: [8, 160], baits: ['live'], eats: ['hunter', 'silver', 'ray', 'eel', 'jianyu'], style: 'brawler', stat: { stam: 1, pull: 1.1, speed: 1.15, agility: 1.25 },
     moves: [{ id: 'zigzag', p: { flip: 3 } }, { id: 'leap', w: 0.6 }, { id: 'bolt', w: 0.6 }, { id: 'sweep', from: 2 }],
     strings: [{ seq: ['zigzag', 'leap'] }, { seq: ['zigzag', 'sweep'], from: 2 }], motif: { notes: [3, 0, 3, -1], beats: [0.25, 0.25, 0.25, 1], bpm: 118, timbre: 'horn' },
     look: { body: 'shark', h: 0.17, w: 0.15, head: 0.18, eye: 1.4, tail: 'hetero', tailSize: 3, pectoral: 1.4, dorsal: { shape: 'triangle', size: 1 }, col: { back: [0.1, 0.075, 0.22], side: [0.27, 0.24, 0.44], belly: [0.88, 0.88, 0.88], fin: [0.085, 0.065, 0.19] }, pat: { kind: 'counter', amt: 0.9 }, shine: 0.35, swim: { freq: 0.9, amp: 1.4 } },
@@ -104,7 +104,7 @@ export const LEIZE: Species[] = [
   },
   {
     id: 'lanqi', name: '蓝鳍鲔', epithet: '一匹不吃草的马', regions: ['leize'], tier: 6, rarity: 2, clan: 'hunter', len: [1.9, 3.1], k: 0.018,
-    zones: ['open'], depth: [0, 120], times: ['day', 'dawn', 'dusk'], baits: ['fish', 'squid', 'live'], eats: ['silver', 'ink', 'fengzheng'], style: 'runner', stat: { stam: 1.15, pull: 1.2, speed: 1.4 },
+    zones: ['open'], depth: [0, 120], times: ['day', 'dawn', 'dusk'], baits: ['fish', 'squid', 'live'], eats: ['silver', 'ink', 'fengzheng', 'saoqing'], style: 'runner', stat: { stam: 1.15, pull: 1.2, speed: 1.4 },
     moves: [{ id: 'tow', p: { speed: 10, turnEvery: 2.6 } }, { id: 'bolt' }, { id: 'dive', w: 0.7, p: { depth: 20 } }, { id: 'sounding', from: 2, w: 0.6 }],
     strings: [{ seq: ['dive', 'bolt'] }, { seq: ['bolt', 'tow'], from: 2 }], motif: { notes: [0, 2, 0, 4, 0, 5], beats: [0.25, 0.25, 0.25, 0.25, 0.25, 0.75], bpm: 150, timbre: 'drum' },
     look: { body: 'fusiform', h: 0.29, w: 0.21, head: 0.28, eye: 0.9, tail: 'lunate', tailSize: 1.2, dorsal: { shape: 'split', size: 0.9 }, col: { back: [0.012, 0.035, 0.15], side: [0.36, 0.44, 0.54], belly: [0.87, 0.89, 0.9], fin: [0.1, 0.15, 0.26], accent: [0.86, 0.68, 0.06] }, pat: { kind: 'counter', amt: 1 }, shine: 0.8, irid: 0.2, swim: { freq: 1.6, amp: 0.5 } },
@@ -120,7 +120,7 @@ export const LEIZE: Species[] = [
   },
   {
     id: 'shaowei', name: '烧尾', epithet: '离龙只差一跳', regions: ['leize'], tier: 8, rarity: 4, clan: 'ancient', len: [8, 14], k: 0.014, chainOnly: true,
-    zones: ['deep', 'open'], depth: [0, 220], weathers: ['storm'], baits: ['live'], eats: ['hunter', 'bill'], style: 'jumper', stat: { stam: 1.05, pull: 1.2, speed: 1.1, temper: 1.1 },
+    zones: ['deep', 'open'], depth: [0, 220], weathers: ['storm'], baits: ['live'], eats: ['hunter', 'bill', 'huangdai'], style: 'jumper', stat: { stam: 1.05, pull: 1.2, speed: 1.1, temper: 1.1 },
     moves: [{ id: 'leap', p: { height: 1.6, air: 1.3 } }, { id: 'burnline', w: 0.7 }, { id: 'shock', w: 0.6 }, { id: 'triple', from: 2, p: { height: 1.4, air: 1.05 } }, { id: 'tow', from: 2, w: 0.8 }, { id: 'wavewall', from: 3 }],
     strings: [{ seq: ['shock', 'leap'] }, { seq: ['triple', 'burnline'], from: 2 }, { seq: ['burnline', 'triple', 'tow'], from: 3 }], motif: { notes: [0, 2, 4, 5, 7, -1], beats: [0.5, 0.5, 0.5, 0.5, 1, 2], bpm: 96, timbre: 'horn' },
     look: { body: 'koi', h: 0.27, w: 0.2, eye: 0.7, tail: 'fan', tailSize: 1.5, dorsal: { shape: 'long', size: 1.3 }, col: { back: [0.36, 0.04, 0.015], side: [0.74, 0.22, 0.03], belly: [0.9, 0.7, 0.3], fin: [0.035, 0.028, 0.028], accent: [0.92, 0.5, 0.08], eye: [0.9, 0.7, 0.15] }, pat: { kind: 'scales', scale: 14, amt: 0.85, col: [0.9, 0.55, 0.08] }, glow: { col: [2, 0.65, 0.12], amt: 0.8, kind: 'line' }, extras: ['whiskers', 'barbel', 'horn'], shine: 0.6, swim: { freq: 0.6 } },

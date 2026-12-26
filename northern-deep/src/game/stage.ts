@@ -1,0 +1,81 @@
+// 舞台：天、海、岛、船、特效这些常驻的东西，以及换一片海时要拆装的部分。只管「摆好」与「每帧照状态更新」，不懂规则。
+import * as THREE from 'three';
+import type { EnvState, QualityLevel, RegionDef, RegionId } from '../core/types';
+import { clamp, damp } from '../core/math';
+import { REGIONS } from '../data/regions';
+import type { ShipDef } from '../data/ids';
+import type { AnglerPose, BoatPose, GiantView, LineState } from '../render/api';
+import { createEngine, type Engine, type FrameInfo } from '../render/engine';
+import { createSky, type SkyView } from '../render/sky/index';
+import { createOcean } from '../render/ocean/index';
+import { buildLand, type LandView } from '../render/land/index';
+import { createBoat, type BoatExt } from '../render/boat/index';
+import { createFx, type FxSystem } from '../render/fx/index';
+import { createEnv } from '../world/env';
+import { createLife } from '../world/life';
+import { newRide, rideWaves } from '../world/ride';
+import { buildNav, createAutopilot, type Autopilot } from '../world/route';
+import { hullR } from '../world/sail';
+import type { EnvSimPlus, LifeSimPlus, RideState } from '../world/api';
+import type { Obstacle } from '../sim/fight/api';
+
+export interface FightLike { x: number; z: number; yaw: number; speed: number; roll: number; steer: number }
+export class Stage {
+  readonly engine: Engine; readonly sky: SkyView; readonly ocean: ReturnType<typeof createOcean>; readonly boat: BoatExt; readonly fx: FxSystem;
+  region!: RegionDef; land!: LandView; env!: EnvSimPlus; life!: LifeSimPlus; pilot!: Autopilot; giant: GiantView | null = null;
+  ship!: ShipDef; ride: RideState = newRide(); splitOn = false; /** 搏鱼时分水镜由搏鱼画面接管 */ fighting = false;
+  readonly pose: BoatPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, speed: 0, throttle: 0, steer: 0, sail: 0 };
+  readonly angler: AnglerPose = { mode: 'idle' };
+  readonly line: LineState = { on: false, end: new THREE.Vector3(), tension: 0, vib: 0 };
+  readonly tip = new THREE.Vector3();
+  /** 世界停摆时仍按真实时间起伏，这个系数只给船的随浪 */
+  private flagKey = ''; private split = 0; private wake = 0;
+  constructor(canvas: HTMLCanvasElement, q: QualityLevel) {
+    this.engine = createEngine(canvas, q); this.sky = createSky(this.engine); this.ocean = createOcean(this.engine);
+    this.boat = createBoat(this.engine, 'sanban'); this.boat.sea = (x, z) => this.ocean.heightAt(x, z); this.boat.light = this.engine.points[0];
+    this.fx = createFx(this.engine); this.engine.camera.near = 0.2; this.engine.camera.updateProjectionMatrix();
+  }
+  get loaded() { return !!this.land; }
+  async load(id: RegionId, flags: Record<string, number>, seed: number, at: { day: number; time: number }, onProgress: (k: number) => void = () => {}) {
+    const same = this.region?.id === id && this.land;
+    if (!same) {
+      this.fx.clear(); this.fx.fight(null, []); this.land?.dispose(); this.region = REGIONS[id];
+      this.land = await buildLand(this.engine, this.region, flags, onProgress); this.engine.scene.add(this.land.group);
+      this.sky.setLook(this.region.sky); this.ocean.setLook(this.region.sea, this.region.seabed.depth); this.ocean.setShore(this.land.heightTex, this.land.bounds, this.land.heightAt); this.ocean.features.length = 0;
+      this.fx.setSea(this.ocean, this.region.sea); this.fx.setBed(this.region.seabed.depth);
+      this.env = createEnv(this.region, seed + at.day); this.life = createLife(this.region, seed + at.day, { depthAt: (x, z) => this.depthAt(x, z) });
+    } else this.setFlags(flags);
+    this.env.day = at.day; this.env.setTime(at.time); this.flagKey = key(flags); this.renav(); onProgress(1);
+  }
+  setFlags(f: Record<string, number>) { const k = key(f); if (k === this.flagKey) return; this.flagKey = k; this.land.setFlags(f); setTimeout(() => this.renav(), 600); }
+  setShip(d: ShipDef, look: { rod: string; reel: string; line: string }, mods: Record<string, number>) { this.ship = d; this.boat.setShip(d.id); this.boat.setMods(mods); this.boat.setGear(look); if (this.land) this.renav(); }
+  renav() { if (!this.ship || !this.land) return; const f = this.land.field, r = hullR(this.ship); this.pilot = createAutopilot(buildNav(f, { radius: r, draft: this.ship.draft + 0.4, clear: 5, rocks: this.land.colliders(0, 0, this.region.radius * 1.1) }), this.land.colliders, r); }
+
+  depthAt = (x: number, z: number) => Math.max(0, -this.land.heightAt(x, z));
+  seaAt = (x: number, z: number) => this.ocean.heightAt(x, z);
+  obstacles = (x: number, z: number, r: number): Obstacle[] => {
+    const k = this.region.seabed.kind, kind: Obstacle['kind'] = k === 'ice' ? 'ice' : k === 'lava' ? 'lava' : this.region.id === 'chenzhou' ? 'wreck' : 'rock', out: Obstacle[] = this.land.colliders(x, z, r).map((c) => ({ ...c, kind }));
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, px = x + Math.cos(a) * r * 0.7, pz = z + Math.sin(a) * r * 0.7; if (this.depthAt(px, pz) < 0.8) out.push({ x: px + Math.cos(a) * 6, z: pz + Math.sin(a) * 6, r: 8, kind: 'reef' }); }
+    return out;
+  };
+  /** 船随浪；返回起伏记忆供水花 */
+  float(b: FightLike, dt: number, o: { throttle: number; sail: number; heel?: number }) {
+    const p = this.pose; rideWaves(this.seaAt, b.x, b.z, b.yaw, this.ship.len, this.ship.beam, dt, this.ride);
+    p.x = b.x; p.z = b.z; p.yaw = b.yaw; p.y = this.ride.y; p.pitch = this.ride.pitch; p.roll = this.ride.roll + (o.heel ?? 0); p.speed = b.speed; p.throttle = o.throttle; p.steer = b.steer; p.sail = o.sail;
+  }
+  /** 航迹、船首浪、船尾白沫 */
+  wakes(dt: number) {
+    const p = this.pose, v = Math.abs(p.speed) / 9, o = this.ocean, m = this.boat.marks, k = this.ship.beam / 2; if (v < 0.03) return;
+    this.wake += dt; const step = 1 / 60; if (this.wake < step) return; const n = Math.min(2, this.wake / step); this.wake = 0;
+    o.disturb(m.bow.x, m.bow.z, 0.55 * k + 0.4, 0.15 * v * n); o.disturb(m.stern.x, m.stern.z, 0.6 * k + 0.4, -0.09 * v * n); o.foam(m.stern.x, m.stern.z, 0.8 * k + 0.35, 0.22 * v * n);
+    if (v > 0.25) for (const q of [m.portBow, m.starBow]) o.foam(q.x, q.z, 0.35 * k + 0.35, 0.12 * v * n);
+  }
+  /** 世界的画面部分：天 → 海 → 岛。env 的推进由主循环决定 */
+  world(e: EnvState, f: FrameInfo, dt: number) { this.split = damp(this.split, this.splitOn ? 1 : 0, 6, dt); if (!this.fighting) this.ocean.split.on = this.split < 0.01 ? 0 : this.split; this.sky.update(e, f); this.ocean.update(e, f); this.land.update(e, f); }
+  get splitK() { return this.split; }
+  /** 船、人、弦 */
+  crew(f: FrameInfo) { this.boat.update(f, this.pose, this.angler, this.line); this.boat.rodTip(this.tip); }
+  project(v: THREE.Vector3, w: number, h: number, out: [number, number, number]): [number, number, number] { const p = V.copy(v).project(this.engine.camera), c = this.engine.camera; const back = W.copy(v).applyMatrix4(c.matrixWorldInverse).z > 0; out[0] = (p.x * 0.5 + 0.5) * w; out[1] = (0.5 - p.y * 0.5) * h; out[2] = back || p.x < -1.05 || p.x > 1.05 || p.y < -1.05 || p.y > 1.05 ? 0 : 1; if (back) { out[0] = w - out[0]; out[1] = clamp(out[1], 0, h); } return out; }
+}
+const V = new THREE.Vector3(), W = new THREE.Vector3();
+const key = (f: Record<string, number>) => Object.keys(f).filter((k) => f[k] && /^(ch\d|home_north|giant_|lord_|part_|sky_open|hj_)/.test(k)).sort().join();

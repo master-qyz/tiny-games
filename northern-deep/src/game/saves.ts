@@ -1,0 +1,18 @@
+// 存档位：三个槽，每槽 A/B 双写。localStorage 在沙盒 iframe 里可能不可用，退到内存并告诉玩家。
+import { REGIONS } from '../data/regions';
+import { createSaveStore, type SaveStore } from '../sim/progress/index';
+import type { Save } from '../sim/progress/api';
+import type { SlotInfo } from '../ui/api';
+const mem = new Map<string, string>();
+let real = false; try { const k = '__nd'; localStorage.setItem(k, '1'); localStorage.removeItem(k); real = true; } catch { /* 用内存 */ }
+export const storageOk = real;
+const raw = { get: (k: string) => (real ? localStorage.getItem(k) : mem.get(k) ?? null), set: (k: string, v: string) => { if (real) localStorage.setItem(k, v); else mem.set(k, v); }, remove: (k: string) => { if (real) localStorage.removeItem(k); else mem.delete(k); } };
+export const SLOTS = [1, 2, 3];
+const CUR = 'northern-deep.slot';
+const stores = new Map<number, SaveStore>();
+export const store = (n: number): SaveStore => { let s = stores.get(n); if (!s) stores.set(n, (s = createSaveStore(raw, () => Date.now(), `northern-deep.s${n}`))); return s; };
+export const currentSlot = (): number | null => { const v = Number(raw.get(CUR)); return SLOTS.includes(v) ? v : null; };
+export const setSlot = (n: number) => { try { raw.set(CUR, String(n)); } catch { /* 满了也不碍事 */ } };
+const ago = (t: number) => { const s = (Date.now() - t) / 1000; return s < 90 ? '刚才' : s < 3600 ? `${Math.round(s / 60)} 分钟前` : s < 86400 ? `${Math.round(s / 3600)} 小时前` : `${Math.round(s / 86400)} 天前`; };
+export const slotInfo = (n: number): SlotInfo => { let r: ReturnType<SaveStore['load']> = null; try { r = store(n).load(); } catch { /* 当空槽 */ } if (!r) return { slot: n, empty: true, name: '空白' }; const s: Save = r.save; return { slot: n, empty: false, name: REGIONS[s.region].name, lv: s.lv, region: s.region, day: s.day, playtime: s.playtime, dex: Object.values(s.dex).filter((d) => d.n > 0).length, when: ago(r.at) }; };
+export const listSlots = () => SLOTS.map(slotInfo);

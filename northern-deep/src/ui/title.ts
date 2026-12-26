@@ -18,7 +18,7 @@ interface Item { id: string; name: string; note?: string; go(): void }
 export class Title {
   readonly el = h('div.title'); open = false; private str = new StringView(); private items: Item[] = []; private els: HTMLElement[] = []; private cur = 0; private row = h('div.t-items'); private note = h('div.t-note.over'); private name = h('div.t-name.brush.over', null, Array.from(/*brush*/ '北冥有鱼').map((c) => h('span', null, c))); private L!: Layout; private v!: View; private idle = 0;
   constructor(private ui: UiApi, private audio: AudioApi, private onChange: () => void) { this.el.append(h('div.t-shade'), this.str.canvas, this.name, this.row, this.note); this.str.mode = 'idle'; }
-  place(L: Layout, v: View, set: UiSettings) { this.v = v; this.L = { ...L, k: v.k * (v.short ? 0.8 : 1.150), str: { x0: 0, x1: v.w, y: Math.round(v.h * (v.short ? 0.66 : 0.68)), hx: v.w } }; this.str.calm = set.calm; this.str.place(this.L, v.w, v.h, v.dpr); sty(this.row, 'top', `${this.L.str.y}px`); this.layout(); }
+  place(L: Layout, v: View, set: UiSettings) { this.v = v; this.L = { ...L, k: v.k * (v.short ? 0.8 : 1.150), str: { x0: 0, x1: v.w, tx: 0, y: Math.round(v.h * (v.short ? 0.66 : 0.68)), hx: v.w } }; this.str.calm = set.calm; this.str.place(this.L, v.w, v.h, v.dpr); sty(this.row, 'top', `${this.L.str.y}px`); this.layout(); }
   private layout() { const n = this.els.length, w = this.v?.w ?? innerWidth, a = this.v?.short ? 0.1 : 0.12, b = 1 - a; this.els.forEach((e, i) => { e.style.left = `${(n === 1 ? 0.5 : a + ((b - a) * (i + 0.5)) / n) * w}px`; }); }
   show(i: TitleInfo): Promise<Pick> {
     return new Promise((res) => {

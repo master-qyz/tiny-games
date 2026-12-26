@@ -5,6 +5,7 @@ import type { ActiveMove, FightState } from '../sim/fight/api';
 import { TECH_INFO } from '../core/types';
 import { clamp, damp, hypot2, lerp, wrapPi } from '../core/math';
 import { BRUSH, C, KAI, fit, inkText } from './theme';
+import { iconPath } from './icons';
 import type { Layout } from './touch';
 import type { Pt } from './api';
 
@@ -19,18 +20,18 @@ export interface PromptOpt { steps: boolean; touch: boolean; calm: boolean; shap
 export class PromptView {
   readonly canvas = document.createElement('canvas'); private g!: CanvasRenderingContext2D; private k = 1; private S = 150; private L!: Layout; private t = 0;
   /** 纸片中心的屏幕坐标与可见度，判定印章就盖在这里 */
-  x = 0; y = 0; a = 0; R = 40;
+  x = 0; y = 0; a = 0; R = 40; /** 下方有字幕或教学条时，整体让高这么多像素 */ lift = 0;
   private side = 1; private id: unknown = null; private pop = 0; private wasRev = false; private exh = false; private exhT = 0; private bye = 0; private byeKind: 'ok' | 'miss' | '' = ''; private discs = new Map<string, HTMLCanvasElement>(); private dpr = 1; private spin = 0; private last: ActiveMove | null = null;
   constructor() { this.canvas.className = 'prompt'; }
   place(L: Layout, dpr: number) { this.L = L; this.k = Math.max(0.86, L.k); this.dpr = dpr; this.R = (L.touch && L.k < 1.05 ? 38 : 42) * this.k; this.S = 156 * this.k; this.g = fit(this.canvas, this.S * 2, this.S * 2, dpr); this.discs.clear(); }
   reset() { this.a = 0; this.id = null; this.bye = 0; }
   /** 判定出来：纸片让位给印章 */
-  done(ok: boolean) { this.bye = 1; this.byeKind = ok ? 'ok' : 'miss'; }
+  done(ok: boolean) { if (this.a < 0.05) return; this.bye = 1; this.byeKind = ok ? 'ok' : 'miss'; }
   // ───── 位置：在鱼的外侧，跟得稳，不压鱼 ─────
-  private follow(p: Pt, key: unknown, dt: number, out = 124) {
+  private follow(p: Pt, key: unknown, dt: number, out = 128, want = 0) {
     const s = this.L.safe, cx = (s.l + s.r) / 2, vis = p[2] > 0, fx = vis ? clamp(p[0], s.l - 90, s.r + 90) : cx, fy = vis ? p[1] : (s.t + s.b) / 2, fresh = key !== this.id;
-    if (fresh) { this.id = key; const roomR = s.r - fx, roomL = fx - s.l; this.side = roomR > out * this.k + 10 && (roomR >= roomL || roomL < out * this.k) ? 1 : -1; if (Math.abs(roomR - roomL) < 60) this.side = 1; }
-    let tx = fx + this.side * out * this.k; if (tx < s.l || tx > s.r) tx = clamp(tx, s.l, s.r); const ty = clamp(fy - 26 * this.k, s.t, s.b);
+    if (fresh) { this.id = key; const ok = (d: number) => (d > 0 ? s.r - fx : fx - s.l) > out * this.k * 0.92; /* 纸片站在该用力的那一侧，箭头就朝外，不从鱼身上扫过；其余沿用上一次的边，免得眼睛来回跳 */ this.side = want && ok(want) ? want : ok(this.side) ? this.side : s.r - fx >= fx - s.l ? 1 : -1; }
+    let tx = fx + this.side * out * this.k; if (tx < s.l || tx > s.r) tx = clamp(tx, s.l, s.r); const ty = clamp(fy - 26 * this.k, s.t, Math.max(s.t, s.b - this.lift));
     if (fresh && this.a < 0.1) { this.x = tx; this.y = ty; } else { this.x = damp(this.x, tx, 7, dt); this.y = damp(this.y, ty, 7, dt); }
   }
   // ───── 笔 ─────
@@ -66,7 +67,7 @@ export class PromptView {
   private o: PromptOpt = { steps: true, touch: false, calm: false, shapes: false, hintBait: '' };
   draw(s: FightState, fish: Pt, dt: number, o: PromptOpt) {
     const g = this.g; if (!g) return; this.o = o; this.t += dt; this.spin += dt; const m = s.move, k = this.k, live = !!m && m.phase !== 'end' && s.phase === 'fight'; let show = true;
-    if (live) { this.follow(fish, m, dt); this.last = m!; } else if (this.bye > 0) this.follow(fish, this.id, dt); else if (s.phase === 'bite' && s.bite && s.bite.state !== 'wait') this.follow(fish, 'bite', dt, 96); else if (s.phase === 'broken' && s.broken) this.follow(fish, 'broken', dt); else if (s.phase === 'landing' && s.landing) this.follow(fish, 'landing', dt, 110); else show = false;
+    if (live) { const nx = m!.need?.[0] ?? 0; this.follow(fish, m, dt, 128, Math.abs(nx) > 0.3 ? Math.sign(nx) : 0); this.last = m!; } else if (this.bye > 0) this.follow(fish, this.id, dt); else if (s.phase === 'bite' && s.bite && s.bite.state !== 'wait') this.follow(fish, 'bite', dt, 96); else if (s.phase === 'broken' && s.broken) this.follow(fish, 'broken', dt); else if (s.phase === 'landing' && s.landing) this.follow(fish, 'landing', dt); else show = false;
     this.a = damp(this.a, show ? 1 : 0, show ? 26 : 16, dt); if (this.a < 0.02) { if (this.canvas.style.visibility !== 'hidden') this.canvas.style.visibility = 'hidden'; if (!show) this.id = null; return; }
     this.canvas.style.visibility = 'visible'; this.canvas.style.transform = `translate3d(${(this.x - this.S).toFixed(1)}px,${(this.y - this.S).toFixed(1)}px,0)`; g.save(); g.clearRect(0, 0, this.S * 2, this.S * 2); g.translate(this.S, this.S); g.globalAlpha = 1; this.canvas.style.opacity = this.a.toFixed(2);
     if (this.bye > 0) { this.bye = Math.max(0, this.bye - dt * 7); const f = 1 - this.bye; g.globalAlpha = 1 - f; if (this.last && this.byeKind === 'miss') { g.translate(0, f * 20 * k); g.rotate(f * 0.3); } this.paper(TECH_INFO[this.last?.shown ?? 'oppose'].ch, this.byeKind === 'ok' ? 1 + f * 0.25 : 1 - f * 0.2); if (this.bye <= 0) this.a = live ? this.a : 0; }
@@ -105,13 +106,14 @@ export class PromptView {
     const { g, k, R } = this, rr = R + 9 * k, [lx, ly] = s.rod.lean, mag = hypot2(lx, ly), at = tell ? m.t - m.tell : m.t, left = m.hitAt === undefined ? 9 : m.hitAt - at, w = Math.max(0.05, m.window), toward = (n?: V2) => (n ? (lx * n[0] + ly * n[1]) / Math.max(0.001, hypot2(n[0], n[1])) : 0);
     // 底圈：剩余时间；其上叠完成度
     if (!tell) { this.arc(rr, UP, UP + TAU * clamp(1 - m.t / m.dur), 2.600 * k, 'rgba(241,241,234,.62)'); if (m.progress > 0.01 && tech !== 'arc') this.arc(rr, UP, UP + TAU * clamp(m.progress), 6 * k, C.wave); }
-    const need = m.need, lit = toward(need) >= 0.55; let pip = true;
+    // 朝下的箭头让开步骤小签
+    const need = m.need, lit = toward(need) >= 0.55, dn = this.o.steps ? R + 54 * k : undefined; let pip = true;
     switch (tech) {
       case 'oppose': this.chev(need?.[0] || 1, need?.[1] ?? 0, lit); break;
       case 'give': if (left < 0.5 && left > -w) { if (need) this.chev(need[0], need[1], lit, undefined, 2); } else this.flow(-1, s.line.reelSpeed < -0.1); this.hit(left, w); break;
-      case 'bow': this.chev(0, -1, ly <= -0.5); if (!tell) this.hit(left, w); break;
+      case 'bow': this.chev(0, -1, ly <= -0.5, dn); if (!tell) this.hit(left, w); break;
       case 'hoist': this.chev(0, 1, ly >= 0.5); this.flow(1, s.line.reelSpeed > 0.1, true); break;
-      case 'pump': { const up = (need?.[1] ?? (ly < 0.3 ? 1 : -1)) > 0; this.chev(0, up ? 1 : -1, up ? ly > 0.4 : ly < -0.1); break; }
+      case 'pump': { const up = (need?.[1] ?? (ly < 0.3 ? 1 : -1)) > 0; this.chev(0, up ? 1 : -1, up ? ly > 0.4 : ly < -0.1, up ? undefined : dn); break; }
       case 'unwind': { const sp = m.spin ?? 1; g.save(); g.rotate(this.spin * sp * 5.200); for (const o of [0, Math.PI]) { const r = R + 25 * k; this.arc(r, o, o + 1.900, 6 * k, C.paper); const e = o + (sp > 0 ? 1.900 : 0), x = Math.cos(e) * r, y = Math.sin(e) * r, d = e + sp * Math.PI / 2; this.path([[x + Math.cos(d + 2.450) * 15 * k, y + Math.sin(d + 2.450) * 15 * k], [x, y], [x + Math.cos(d - 2.450) * 15 * k, y + Math.sin(d - 2.450) * 15 * k]], 6 * k, C.paper); } g.restore(); break; }
       case 'still': { const mv = Math.abs(s.line.reelSpeed) > 0.1, r = R + 26 * k; this.path([[-r - 16 * k, 0], [-rr - 4 * k, 0]], 4 * k, mv ? C.hot : C.wave); this.path([[rr + 4 * k, 0], [r + 16 * k, 0]], 4 * k, mv ? C.hot : C.wave); if (mv) this.word('松手', -R - 24 * k, C.hot, 26); if (m.hitAt !== undefined && !tell) this.hit(left, w); pip = false; break; }
       case 'pluck': case 'rhythm': { if (m.beats?.length) this.lane(m, at, R + 32 * k); const b = m.beats?.find((x) => x.hit === undefined); if (b && !tell) this.hit(b.at - m.t, w); pip = false; break; }

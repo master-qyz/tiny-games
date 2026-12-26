@@ -27,15 +27,16 @@ import { matLabel, setDeny } from './dom-kit';
 import { Panels, registerPanel } from './dom-panel';
 import { registerBuiltins } from './dom-settings';
 import { DIRS, OK_KEYS } from './dom-nav';
-import { Dialog, setNpcs } from './dialog';
+import { Dialog, npc, setNpcs } from './dialog';
 import { CastHud, Corner, HarborHud, SailHud } from './hud-sail';
 import { Cards } from './hud-land';
+import { PhotoHud } from './hud-photo';
 import { FightHud } from './hud-fight';
 import { StringView } from './hud-string';
 import { Title } from './title';
 import { icon } from './icons';
 import { Notices } from './toast';
-import { Touch, layout, autoStrike, type TouchMode } from './touch';
+import { Touch, layout, autoStrike, type Layout, type TouchMode } from './touch';
 import { loadSettings, measure, saveSettings, fontsReady, type View } from './theme';
 export { registerPanel, autoStrike, fontsReady };
 // 他人名下的内容用 glob 取：缺了照样能跑
@@ -47,26 +48,34 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   root.classList.add('nd'); for (const m of Object.values(NPC_MOD)) if (m.NPCS) setNpcs(m.NPCS);
   const act = (a: UiAct) => { touch.state.act = a; for (const f of actCbs) f(a); if (!actCbs.size && FALLBACK[a]) ui.open(FALLBACK[a]!); }, press = (a: UiAct) => { audio.play('ui.tap'); act(a); };
   const FALLBACK: Record<string, Parameters<UiApi['open']>[0]> = { pause: 'pause', map: 'chart', quest: 'quest', dex: 'dex', settings: 'settings', bag: 'loadout' };
-  const touch = new Touch(settings), notes = new Notices(audio), fight = new FightHud(audio, touch, () => { try { return progress.loadout(); } catch { return undefined; } }), sail = new SailHud(touch, press), cast = new CastHud(new StringView(), touch, progress, press), corner = new Corner(press, progress);
+  const touch = new Touch(settings), notes = new Notices(audio, (id) => (id === 'you' ? '你' : id && (npc(id)?.name ?? id))), fight = new FightHud(audio, touch, () => { try { return progress.loadout(); } catch { return undefined; } }), sail = new SailHud(touch, press), cast = new CastHud(new StringView(), touch, progress, press), corner = new Corner(press, progress);
   const sync = () => { const m = modal(); cls(root, 'is-modal', m); if (m) touch.release(); cls(root, 'is-talk', dialog.open); applyMode(); }, dialog = new Dialog(audio, () => sync());
-  const lock = h('div.portrait-lock', null, icon('rotate'), h('p', null, '把手机横过来'));
+  const photo = new PhotoHud(act, audio); const lock = h('div.portrait-lock', null, icon('rotate'), h('p', null, '把手机横过来'));
   const ui: UiApi = {
-    root, touch: touch.state, settings, get modal() { return modal(); }, get isTouch() { return touch.isTouch; }, mode(m) { mode = m; applyMode(); },
+    root, touch: touch.state, settings, act: press, get modal() { return modal(); }, get isTouch() { return touch.isTouch; }, mode(m) { mode = m; applyMode(); },
     sail(i, dt) { sail.update(i, dt); }, cast(i, dt) { cast.update(i, dt); }, harbor(i) { harbor.update(i); }, fight(s, ev, pts, dt) { fight.update(s, ev, pts, dt); for (const e of ev) if (e.k === 'teach') ui.teach({ tech: e.tech, title: TECH_INFO[e.tech].name, text: TECH_INFO[e.tech].tip }); touch.tick(0, s.line.reelSpeed, s.chain.hold); },
-    fightStart(i) { fight.start(i); }, open(p, arg) { panels.open(p, arg); }, close() { panels.close(); }, dialog: (l) => dialog.play(l), toast: (t, k) => notes.toast(t, k), banner: (t, s, k) => notes.banner(t, s, k), fade: (v, s, c) => notes.fade(v, s, c),
+    fightStart(i) { fight.start(i); }, open(p, arg) { panels.open(p, arg); }, close() { panels.close(); }, dialog: (l) => dialog.play(l), subtitle: (l, s) => notes.subtitle(l, s), toast: (t, k) => notes.toast(t, k), banner: (t, s, k) => notes.banner(t, s, k), fade: (v, s, c) => notes.fade(v, s, c),
     onSettings(f) { setCbs.add(f); f(settings); return () => { setCbs.delete(f); }; }, onAct(f) { actCbs.add(f); return () => { actCbs.delete(f); }; }, catchCard: (i) => cards.catchCard(i), loss: (i) => cards.loss(i), title: (i) => title.show(i), logo: (s) => notes.logo(s), countdown: (n) => notes.countdown(n), confirm: (o) => panels.confirm(o),
-    teach(o) { notes.teach(o && { ch: o.tech && TECH_INFO[o.tech as Tech].ch, title: o.title, text: o.text, sec: o.sec }); }, tick(dt) { panels.tick(dt); dialog.tick(dt); cards.tick(dt); title.tick(dt); notes.tick(dt); if (mode !== 'fight') touch.tick(dt); if ((slowT -= dt) <= 0) { slowT = 0.3; corner.tick(); corner.badge('quest', progress.quests().some((q) => q.state === 'ready')); } }, progress(ev) { show(ev); },
+    teach(o) { notes.teach(o && { ch: o.tech && TECH_INFO[o.tech as Tech].ch, title: o.title, text: o.text, sec: o.sec }); }, tick(dt) { panels.tick(dt); dialog.tick(dt); cards.tick(dt); title.tick(dt); photo.tick(dt); notes.tick(dt, modal()); if (mode !== 'fight') touch.tick(dt); if ((slowT -= dt) <= 0) { slowT = 0.3; corner.tick(); corner.badge('quest', progress.quests().some((q) => q.state === 'ready')); } }, progress(ev) { show(ev); },
   };
+  fight.onSay = (t) => notes.say(t); notes.onBand = () => { fight.prompt.lift = notes.bandH ? notes.bandH + 26 * (view?.k ?? 1) : 0; fight.teaching = notes.teachOn; cls(root, 'has-cap', notes.capOn); };
   let slowT = 0; const panels = new Panels(ui, progress, audio, root, () => sync()), cards = new Cards(ui, progress, audio, () => sync()), title = new Title(ui, audio, () => sync()), harbor = new HarborHud(press, audio, ui);
   const modal = () => panels.open_ || dialog.open || cards.open || title.open; setDeny((why) => { audio.play('ui.deny'); notes.toast(why, 'bad'); });
   const harborNav = () => Array.from(harbor.el.querySelectorAll<HTMLElement>('.h-it'));
-  root.append(fight.el, cast.el, sail.el, harbor.el, touch.el, corner.el, title.el, notes.layer, cards.el, panels.el, dialog.el, notes.toasts, notes.fader, lock);
+  root.append(fight.el, cast.el, sail.el, harbor.el, photo.el, touch.el, corner.el, title.el, notes.layer, cards.el, panels.el, dialog.el, notes.toasts, notes.fader, lock);
 
   function applyMode() {
-    const talk = dialog.open; cls(fight.el, 'on', mode === 'fight' && !talk); cls(sail.el, 'on', mode === 'sail' && !talk); cls(cast.el, 'on', mode === 'cast' && !talk); cls(harbor.el, 'on', mode === 'harbor' && !talk); corner.setMode(talk || title.open || cards.open ? 'none' : mode, touch.isTouch, !!view?.short);
-    if (mode !== 'sail' && mode !== 'cast') touch.actId = null; const m: TouchMode = modal() || (mode !== 'fight' && mode !== 'sail' && mode !== 'cast') ? 'none' : mode; touch.setMode(m); cls(root, 'm-ui-out', mode === 'fight' || mode === 'sail' || mode === 'cast');
+    const talk = dialog.open; cls(fight.el, 'on', mode === 'fight' && !talk); cls(sail.el, 'on', mode === 'sail' && !talk); cls(cast.el, 'on', mode === 'cast' && !talk); cls(harbor.el, 'on', mode === 'harbor' && !talk); photo.show(mode === 'photo' && !modal(), touch.isTouch); corner.setMode(talk || title.open || cards.open ? 'none' : mode, touch.isTouch, !!view?.short);
+    placeBand(); if (mode !== 'sail' && mode !== 'cast') touch.actId = null; if (mode !== 'fight') notes.say(null); const m: TouchMode = modal() || (mode !== 'fight' && mode !== 'sail' && mode !== 'cast') ? 'none' : mode; touch.setMode(m); cls(root, 'm-ui-out', mode === 'fight' || mode === 'sail' || mode === 'cast');
   }
-  function place() { view = measure(root, settings); const L = layout(view, touch.isTouch, settings.lefty); cls(root, 'in-keys', !touch.isTouch); cls(root, 'in-touch', touch.isTouch); touch.place(L); fight.place(L, view, settings); sail.place(L, view, settings); cast.place(L, view, settings); title.place(L, view, settings); cls(lock, 'on', touch.isTouch && view.h > view.w * 1.050 && view.w < 700); applyMode(); }
+  /** 字幕带的位置：搏鱼时在弦上方，航行、抛竿时在提示之上，两侧都让开控件 */
+  function placeBand() {
+    if (!view || !L) return; const { w, h: H, k, short } = view, T = touch.isTouch, l = settings.lefty; let x0 = w * 0.12, x1 = w * 0.88, b = (short ? 40 : 72) * k + view.safe.b;
+    if (mode === 'fight') { x0 = L.cap.x0; x1 = L.cap.x1; b = H - L.cap.y; } else if (mode === 'sail' || mode === 'cast') { b = view.safe.b + (mode === 'cast' ? (short ? 146 : 206) : short ? 70 : 92) * k; if (T) { const s = L.stick.r + 18, a = L.act.r + 14; [x0, x1] = l ? [L.act.x + a, L.stick.x - s] : [L.stick.x + s, L.act.x - a]; } } else if (mode === 'harbor') x0 = w * 0.42;
+    Object.assign(notes.band.style, { left: `${Math.round(x0)}px`, width: `${Math.round(x1 - x0)}px`, bottom: `${Math.round(b)}px` });
+  }
+  let L: Layout | undefined;
+  function place() { view = measure(root, settings); L = layout(view, touch.isTouch, settings.lefty); cls(root, 'in-keys', !touch.isTouch); cls(root, 'in-touch', touch.isTouch); touch.place(L); fight.place(L, view, settings); sail.place(L, view, settings); cast.place(L, view, settings); title.place(L, view, settings); cls(lock, 'on', touch.isTouch && view.h > view.w * 1.050 && view.w < 700); applyMode(); }
   const put = (p: Partial<UiSettings>) => { Object.assign(settings, p); saveSettings(settings); touch.settings(settings); if (p.vol) audio.setVolumes(settings.vol); if (!p.vol) place(); for (const f of setCbs) f(settings); };
   registerBuiltins({ get: () => settings, set: put, act, inFight: () => mode === 'fight' || mode === 'cast', atTitle: () => title.open });
   touch.onKind = place; touch.tap = press; addEventListener('resize', place); visualViewport?.addEventListener('resize', place); audio.setVolumes(settings.vol); place(); void fontsReady().then(place);
@@ -75,6 +84,7 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   addEventListener('keydown', (e: KeyboardEvent) => {
     const t = e.target as Element | null, typing = !!t && /^(INPUT|TEXTAREA)$/.test(t.tagName); if (typing) { if (e.code === 'Escape') (t as HTMLElement).blur(); e.stopImmediatePropagation(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (mode === 'harbor' && !modal()) { const l = harborNav(), i = l.findIndex((x) => x.classList.contains('foc')), d = DIRS[e.code]; if (d?.[1]) { root.classList.add('kbd'); const n = l[(i + d[1] + l.length) % l.length]; l.forEach((x) => cls(x, 'foc', x === n)); n?.scrollIntoView({ block: 'nearest' }); audio.play('ui.move'); e.preventDefault(); return; } if (OK_KEYS.has(e.code) && i >= 0 && !e.repeat) { l[i]!.click(); e.preventDefault(); e.stopImmediatePropagation(); } return; }
+    if (!modal() && !e.repeat && photo.key(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (!modal()) return; e.preventDefault(); e.stopImmediatePropagation(); root.classList.add('kbd'); if (e.repeat && !DIRS[e.code]) return;
     if (dialog.open) dialog.key(e.code); else if (panels.open_) panels.key(e.code); else if (cards.open) cards.key(e.code); else title.key(e.code);
   }, true);

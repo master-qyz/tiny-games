@@ -8,7 +8,7 @@ import type { ActiveMove, FightCtx, FightInput, FightState, Grade, Note } from '
 export interface BotCfg { react: number; perfect: number; miss: number; early: number; tidy: number; cast: number }
 export const BOT_LEVELS: BotCfg[] = [
   { react: 0.32, perfect: 0.2, miss: 0.4, early: 0, tidy: 0.25, cast: 0.45 },
-  { react: 0.22, perfect: 0.45, miss: 0.13, early: 0.15, tidy: 0.5, cast: 0.75 },
+  { react: 0.22, perfect: 0.45, miss: 0.17, early: 0.15, tidy: 0.5, cast: 0.75 },
   { react: 0.15, perfect: 0.8, miss: 0.03, early: 0.45, tidy: 0.95, cast: 0.95 },
 ];
 export interface BotOpt { /** 想接到第几环（缺省 0 不留饵） */ chain?: number; /** 换环时最多接受的胜算档，缺省 2 */ maxOdds?: number; skills?: boolean; /** 等口时不顿，放它走 */ skipBite?: boolean; cfg?: Partial<BotCfg>; /** 每招固定按这个评价去打，测试用 */ plan?: Grade | 'none' }

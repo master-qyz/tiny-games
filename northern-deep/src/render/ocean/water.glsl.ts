@@ -68,8 +68,9 @@ vec4 ssr(vec3 wp, vec3 R, float jit, float dist) {
   for (int i = 0; i < SSR; i++) { float t = (float(i) + 0.6 + jit * 0.4) / float(SSR); t = tm * t * mix(t, 1.0, 0.45); vec2 u = u0 + du * t; float z = 1.0 / mix(k0, k1, t), s = linZ(textureLod(uSceneDepth, u, 0.0).r), zp = 1.0 / mix(k0, k1, tp);
     if (z > s) { float th = max(1.5, (z - zp) * 1.6) + s * 0.22; if (z - s > th * 2.0) { tp = t; continue; } float cf = 1.0 - smoothstep(th, th * 2.0, z - s);
       float lo = tp, hi = t; for (int j = 0; j < 4; j++) { float m = (lo + hi) * 0.5; vec2 q = u0 + du * m; if (1.0 / mix(k0, k1, m) > linZ(textureLod(uSceneDepth, q, 0.0).r)) hi = m; else lo = m; }
-      vec2 q = u0 + du * hi; vec2 f = smoothstep(vec2(0.0), vec2(0.05), q) * (1.0 - smoothstep(vec2(0.93), vec2(1.0), q)); return vec4(textureLod(uSceneCol, q, 0.0).rgb, f.x * f.y * cf); }
+      vec2 q = u0 + du * hi; vec2 f = smoothstep(vec2(0.0), vec2(0.01), q) * (1.0 - smoothstep(vec2(0.99, 0.95), vec2(1.0), q)); return vec4(textureLod(uSceneCol, q, 0.0).rgb, f.x * f.y * cf); }
     tp = t; }
+  if (tm < 1.0 && b.y > 0.0 && u0.y + du.y * tm > 0.985) { vec2 q = vec2(u0.x + du.x * tm, 0.985); float s = textureLod(uSceneDepth, q, 0.0).r; if (s < 0.99999 && linZ(s) > 1.0 / mix(k0, k1, tm)) return vec4(textureLod(uSceneCol, q, 0.0).rgb, 0.85 * smoothstep(0.0, 0.01, q.x) * (1.0 - smoothstep(0.99, 1.0, q.x))); } // 高崖冲出画面上沿：当它继续往上长，免得倒影里凭空露出一块天
   vec4 iv = uProj * vec4(d, 0.0); if (iv.w > 0.0) { vec2 q = iv.xy / iv.w * 0.5 + 0.5; vec2 f = smoothstep(vec2(0.0), vec2(0.12), q) * (1.0 - smoothstep(vec2(0.86), vec2(0.99), q)); if (f.x * f.y > 0.0 && textureLod(uSceneDepth, q, 0.0).r > 0.99999) return vec4(textureLod(uSceneCol, q, 0.0).rgb, -f.x * f.y); }
   return vec4(0.0);
 }
@@ -152,15 +153,19 @@ void main() {
     else if (b.x == 4.0) { float x = (length(d) - b.z) / b.y; ft += exp(-2.2 * (x - 0.1) * (x - 0.1)) * sat(abs(a.w) * 0.42) * (0.45 + 0.75 * gm.b) + exp(-0.5 * (x + 2.2) * (x + 2.2)) * sat(abs(a.w) * 0.2) * 0.55 * gm.b; }
     else if (b.x == 3.0) { float v = abs(d.x * -cos(b.y) + d.y * sin(b.y)) / a.z, u = abs(dot(d, vec2(-sin(b.y), -cos(b.y)))) / b.z, e = 1.0 - smoothstep(0.6, 1.0, u); ft += exp(-9.0 * (v - 1.05) * (v - 1.05)) * 0.75 * e * (0.5 + gm.b); throat = max(throat, (1.0 - smoothstep(0.1, 0.95, v)) * 0.75 * e); } }
   body *= 1.0 - 0.82 * throat;
-  float cov = sat((fc * A + ft + fs + fld.r * 1.1) * (1.0 - ice)), fw = 0.16 + 0.34 * sat(foot * 0.45), fh, fm2 = foamMask(p0 + (vP.xz - p0) * 0.3, cov, fw, fh);
-  body += sssC * (uSunCol * 0.05 + uSkyAmb * 0.13) * sat(cov * 0.8 + fld.b * 0.55 + boil * 0.4); // 沫下气泡让水发亮发青
+  // 尾流：再厚也留着网眼，被大块噪声撕成一绺一绺，底下是打进水里的气泡，发亮发青
+  float wk = 0.0; if (fld.r > 0.003) { float wn = texture2D(uFoamT, p0 * 0.083 + 0.17).b * 0.6 + gm.b * 0.4; wk = (1.0 - exp(-fld.r * 1.5)) * (0.42 + 0.78 * smoothstep(0.32, 0.66, wn)); }
+  float cov = sat((fc * A + ft + fs + wk) * (1.0 - ice)), fw = 0.16 + 0.34 * sat(foot * 0.45), fh, fm2 = foamMask(p0 + (vP.xz - p0) * 0.3, cov, fw, fh);
+  body += sssC * (uSunCol * 0.05 + uSkyAmb * 0.13) * sat(cov * 0.8 + fld.r * 0.9 + fld.b * 0.55 + boil * 0.4); // 沫下气泡让水发亮发青
   // ── 反射 ──
   float NVr = max(dot(N, V), 0.0); vec3 Nr = normalize(N + vec3(V.x, 0.0, V.z) * sig * 0.95 * (1.0 - NVr)); vec3 R = reflect(-V, Nr); R.y = abs(R.y) + 0.004; R = normalize(R);
   float F = 0.02 + 0.98 * pow(1.0 - NVr, 5.0 * exp(-2.69 * sig)) / (1.0 + 22.7 * pow(sig, 1.5)); float rough = clamp(sqrt(alpha) * 0.72, 0.0, 0.8);
   vec3 refl = skyRefl(R, rough);
 #if SSR > 0
   if (F > 0.03) { float kf = mix(0.85, 0.5, smoothstep(15.0, 90.0, dist)); vec3 Rs = reflect(-V, normalize(vec3(-sl.x * kf, 1.0, -sl.y * kf))); Rs.y = abs(Rs.y) + 0.002; Rs = normalize(Rs); // 倒影用收敛些的法线，远处才连成片
-    vec4 s = ssr(vP + vec3(0.0, 0.03, 0.0), Rs, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), dist); if (s.a > 0.0) refl = mix(refl, s.rgb, s.a * (1.0 - smoothstep(0.55, 0.8, rough))); else refl = mix(refl, s.rgb, -s.a * (1.0 - smoothstep(0.12, 0.34, rough))); }
+    vec4 s = ssr(vP + vec3(0.0, 0.03, 0.0), Rs, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), dist);
+    vec2 od = 0.5 - mod(floor(gl_FragCoord.xy), 2.0); s += dFdx(s) * od.x; s += dFdy(s) * od.y; // 2×2 像素互相平均：四个抖动样本合一，倒影边缘不再是网点
+    if (s.a > 0.0) refl = mix(refl, s.rgb, s.a * (1.0 - smoothstep(0.55, 0.8, rough))); else refl = mix(refl, s.rgb, -s.a * (1.0 - smoothstep(0.12, 0.34, rough))); }
 #endif
   refl *= 1.0 - 0.6 * throat;
   col = mix(body, refl, F);

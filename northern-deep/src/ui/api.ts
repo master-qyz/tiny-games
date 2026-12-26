@@ -6,7 +6,12 @@ import type { AudioApi } from '../audio/api';
 export type Pt = [x: number, y: number, visible: number];
 export interface TouchState { lean: [number, number]; reel: boolean; give: boolean; amt: number; strike: boolean; strikeAt: number; skill: 0 | 1 | 2 | 3 | 4 | 5; bait: boolean; throttle: number; steer: number; act: string | null; /** 「顿」正按着（长按代替连点用） */ held?: boolean }
 export type PanelId = 'fishshop' | 'gear' | 'forge' | 'school' | 'soul' | 'loadout' | 'ship' | 'dex' | 'quest' | 'board' | 'chart' | 'home' | 'pond' | 'expedition' | 'records' | 'settings' | 'pause' | 'save' | 'help' | 'calib';
-export interface DialogLine { who?: string; text: string; mood?: string; choices?: string[] }
+export interface DialogLine {
+  who?: string; text: string; mood?: string; choices?: string[];
+  /** 与 choices 一一对应：给出字符串即「不可选」，灰着并写明原因，点了只会摇头 */ offs?: (string | null | undefined)[];
+  /** 与 choices 一一对应：右侧小注，如「花 320 金鳞币」 */ notes?: (string | null | undefined)[];
+  /** 给了标题就排成一张「奇遇卡」：标题在上，前文留在纸上不清，选项列在卡里。一批里任一句带即可 */ title?: string;
+}
 export interface SailHudInfo { region: RegionDef; env: EnvState; speed: number; throttle: number; x: number; z: number; yaw: number; zone: string | null; hint: string | null; prompt: { act: string; label: string; /** 键位小标 */ key?: string }[]; depth: number; hold: [number, number]; objective: string | null; markers: { x: number; z: number; kind: string; label?: string; main?: boolean }[]; day?: number; /** 主线目标的来路，如「主线 · 弦外之音」 */ quest?: string }
 export interface CastHudInfo { state: 'aim' | 'power' | 'fly' | 'wait'; power: number; depth: number; maxDepth: number; bait: string | null; table: { sp: string; known: boolean; p: number }[]; dist: number; /** 等口时弦的颤动 0..1；nibble 为正在试探 */ vib?: number; nibble?: boolean; zone?: string | null; kind?: string }
 export interface UiApi {
@@ -16,6 +21,8 @@ export interface UiApi {
   fight(s: FightState, ev: FightEvent[], pts: { fish: Pt; boat: Pt; tip: Pt; decoys: Pt[]; predators: Pt[] }, dt: number): void;
   open(p: PanelId, arg?: unknown): void; close(): void;
   dialog(lines: DialogLine[]): Promise<number>;
+  /** 字幕：不停战、不拦输入，浮在弦的上方，一句接一句排队。sec 为每句秒数，缺省按字数 2.2 秒起；放完才 resolve。传空数组 = 立刻清场 */
+  subtitle(lines: DialogLine[], sec?: number): Promise<void>;
   toast(text: string, kind?: 'info' | 'good' | 'bad' | 'gold' | 'quest'): void;
   banner(title: string, sub?: string, kind?: 'region' | 'giant' | 'chapter' | 'chain' | 'soul'): void;
   fade(v: number, sec: number, color?: string): Promise<void>;
@@ -27,6 +34,8 @@ export interface UiApi {
   readonly settings: Readonly<UiSettings>; onSettings(f: (s: Readonly<UiSettings>) => void): () => void;
   /** 界面上任何按钮、交互提示被点：同时写入 touch.act（轮询用）与此回调（事件用），二选一即可 */
   onAct(f: (act: UiAct) => void): () => void;
+  /** 面板往主循环发动作：等同于按下一个同名按钮 */
+  act?(a: UiAct): void;
   /** 每场搏鱼开始时调用一次；不调用则用 progress.loadout() */
   fightStart(i: FightHudInit): void;
   /** 港口模式的清单 */
@@ -54,7 +63,7 @@ export interface UiApi {
   progress(ev: PEvent[]): void;
 }
 /**
- * 界面动作 id：pause eye photo map bag quest dex settings（顶部按钮）· resume cut quit restart（暂停菜单）· cast reelin depth+ depth- baitbox（抛竿）· anchor dock（航行）
+ * 界面动作 id：pause eye photo map bag quest dex settings（顶部按钮）· resume cut quit restart（暂停菜单）· cast reelin depth+ depth- baitbox（抛竿）· photo shutter（暂停菜单进出拍照、按快门）· anchor dock（航行）
  * 加上 SailHudInfo.prompt / HarborHudInfo.items 里自带的 act。
  */
 export type UiAct = string;

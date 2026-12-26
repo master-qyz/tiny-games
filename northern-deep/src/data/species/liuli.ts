@@ -17,14 +17,14 @@ export const LIULI: Species[] = [
   },
   {
     id: 'guanyan', name: '管眼鱼', epithet: '心里想什么，都看得见', regions: ['liuli'], tier: 2, rarity: 4, clan: 'abyss', len: [0.1, 0.22], k: 0.014,
-    zones: ['deep'], depth: [90, 420], baits: ['glow', 'shrimp', 'plant'], style: 'lurker', stat: { stam: 0.8, pull: 0.6, speed: 0.6, posture: 0.9 },
+    zones: ['deep'], depth: [90, 420], baits: ['glow', 'shrimp', 'plant'], eats: ['dengyan'], style: 'lurker', stat: { stam: 0.8, pull: 0.6, speed: 0.6, posture: 0.9 },
     moves: [{ id: 'listen', p: { dur1: 1.6 } }, { id: 'dive', w: 0.6, p: { depth: 16, speed: 0.85 } }], motif: { notes: [0, 5, 0], beats: [2, 0.5, 1.5], bpm: 60, timbre: 'voice' },
     look: { body: 'fusiform', h: 0.3, w: 0.24, head: 0.44, eye: 2, tail: 'fork', pectoral: 1.8, dorsal: { shape: 'triangle', size: 0.8, at: 0.66 }, col: { back: [0.05, 0.042, 0.05], side: [0.12, 0.1, 0.11], belly: [0.1, 0.085, 0.09], fin: [0.09, 0.08, 0.09], eye: [0.1, 0.85, 0.35] }, pat: { kind: 'scales', scale: 14, amt: 0.3, col: [0.2, 0.18, 0.2] }, glow: { col: [0.2, 1.6, 0.65], amt: 0.9, kind: 'eyes' }, translucent: 0.55, shine: 0.1, swim: { freq: 0.5 } },
     value: 2, tactic: '它停着不动，是在拿两只眼睛往上看你。你也别动。它看够了会往下沉，那时再抬竿收。', lore: '脑袋是透明的，两只绿眼睛装在里头，一直朝上望。它从不撒谎，因为它一撒谎，你就能看见它在想词。',
   },
   {
     id: 'xuntun', name: '埙鲀', epithet: '一肚子气，全是调子', regions: ['liuli'], tier: 3, rarity: 2, clan: 'bottom', len: [0.4, 0.7], k: 0.032,
-    zones: ['shore', 'reef'], depth: [2, 42], baits: ['shrimp', 'worm', 'song'], eats: ['ink'], style: 'singer', stat: { stam: 0.95, pull: 0.9, speed: 0.55 },
+    zones: ['shore', 'reef'], depth: [2, 42], baits: ['shrimp', 'worm', 'song'], eats: ['ink', 'dengyan'], style: 'singer', stat: { stam: 0.95, pull: 0.9, speed: 0.55 },
     moves: [{ id: 'song', p: { hold: 1, tol: 0.12 } }, { id: 'puffup', w: 0.8, p: { cycles: 2 } }],
     strings: [{ seq: ['puffup', 'song'] }], motif: { notes: [0, 1, 3, 1], beats: [1, 1, 1.5, 1.5], bpm: 70, timbre: 'flute' },
     look: { body: 'puffer', h: 0.55, w: 0.5, eye: 1.2, jaw: -0.1, tail: 'round', tailSize: 0.6, dorsal: { shape: 'low', size: 0.6, at: 0.75 }, col: { back: [0.3, 0.12, 0.055], side: [0.5, 0.22, 0.1], belly: [0.72, 0.5, 0.34], fin: [0.56, 0.28, 0.12] }, pat: { kind: 'spots', scale: 3, amt: 1, col: [0.025, 0.018, 0.015] }, glow: { col: [1.6, 0.7, 0.25], amt: 0.35, kind: 'pattern' }, shine: 0.08, swim: { freq: 0.6, amp: 0.6 } },
@@ -32,7 +32,7 @@ export const LIULI: Species[] = [
   },
   {
     id: 'youlingxiao', name: '幽灵蛸', epithet: '名字吓人，胆子很小', regions: ['liuli'], tier: 3, rarity: 3, clan: 'ink', len: [0.36, 0.62], k: 0.015,
-    zones: ['deep'], depth: [120, 520], baits: ['glow', 'plant', 'shrimp'], eats: ['yingyou'], style: 'ghost', stat: { stam: 0.9, pull: 0.75, speed: 0.8, cunning: 1.2 },
+    zones: ['deep'], depth: [120, 520], baits: ['glow', 'plant', 'shrimp'], eats: ['yingyou', 'guanyan'], style: 'ghost', stat: { stam: 0.9, pull: 0.75, speed: 0.8, cunning: 1.2 },
     moves: [{ id: 'roll', p: { turns: 2, flip: 1 } }, { id: 'ink', w: 0.7, p: { n: 3 } }, { id: 'listen', w: 0.5 }],
     strings: [{ seq: ['ink', 'roll'] }], motif: { notes: [3, 1, 0, -2], beats: [0.5, 0.5, 1, 2], bpm: 62, timbre: 'voice' },
     look: { body: 'octo', h: 0.5, w: 0.5, eye: 2, tail: 'none', col: { back: [0.2, 0.018, 0.028], side: [0.3, 0.03, 0.04], belly: [0.05, 0.01, 0.015], fin: [0.26, 0.03, 0.045], eye: [0.3, 0.65, 0.92] }, pat: { kind: 'gradient', amt: 0.6, col: [0.08, 0.01, 0.02] }, glow: { col: [0.35, 0.8, 2], amt: 0.9, kind: 'spots' }, extras: ['spikes'], translucent: 0.2, shine: 0.1, swim: { freq: 0.5 } },
@@ -40,7 +40,7 @@ export const LIULI: Species[] = [
   },
   {
     id: 'tunman', name: '吞鳗', epithet: '嘴先到，鱼后到', regions: ['liuli'], tier: 4, rarity: 2, clan: 'eel', len: [0.65, 1.2], k: 0.002,
-    zones: ['deep'], depth: [100, 550], baits: ['fish', 'shrimp', 'glow', 'live'], eats: ['ink', 'abyss', 'reef', 'jelly', 'bottom'], style: 'lurker', stat: { stam: 0.95, pull: 0.95, agility: 0.8, temper: 1.1 },
+    zones: ['deep'], depth: [100, 550], baits: ['fish', 'shrimp', 'glow', 'live'], eats: ['ink', 'abyss', 'reef', 'jelly', 'bottom', 'yuqing'], style: 'lurker', stat: { stam: 0.95, pull: 0.95, agility: 0.8, temper: 1.1 },
     moves: [{ id: 'charge', p: { speed: 1.1 } }, { id: 'puffup', w: 0.8 }, { id: 'dive', w: 0.5 }],
     strings: [{ seq: ['charge', 'puffup'] }], motif: { notes: [0, -3, 4], beats: [1, 0.5, 1.5], bpm: 82, timbre: 'horn' },
     look: { body: 'eel', h: 0.09, w: 0.08, head: 0.32, jaw: 1, eye: 0.4, belly: 0.6, tail: 'pointed', dorsal: { shape: 'low', size: 0.4 }, col: { back: [0.02, 0.018, 0.026], side: [0.034, 0.028, 0.042], belly: [0.09, 0.045, 0.06], fin: [0.024, 0.02, 0.03], accent: [0.85, 0.16, 0.36] }, pat: { kind: 'plain' }, glow: { col: [2, 0.35, 0.8], amt: 0.9, kind: 'line' }, shine: 0.15, swim: { freq: 0.7, amp: 1.5 } },
@@ -64,7 +64,7 @@ export const LIULI: Species[] = [
   },
   {
     id: 'konghou', name: '箜篌', epithet: '背上二十三根弦', regions: ['liuli'], tier: 5, rarity: 4, clan: 'spirit', len: [1.2, 1.9], k: 0.01,
-    zones: ['reef', 'shore'], depth: [4, 45], weathers: ['clear', 'still'], baits: ['song', 'glow', 'shiny'], eats: ['ink', 'jelly', 'xuntun'], style: 'singer', stat: { stam: 1, pull: 0.9, agility: 1.1, cunning: 1.1 },
+    zones: ['reef', 'shore'], depth: [4, 45], weathers: ['clear', 'still'], baits: ['song', 'glow', 'shiny'], eats: ['ink', 'jelly', 'xuntun', 'yuqing'], style: 'singer', stat: { stam: 1, pull: 0.9, agility: 1.1, cunning: 1.1 },
     moves: [{ id: 'song' }, { id: 'cut', w: 0.7 }, { id: 'glide', from: 2 }, { id: 'chord', from: 3 }],
     strings: [{ seq: ['cut', 'song'] }, { seq: ['song', 'glide'], from: 2 }], motif: { notes: [0, 1, 2, 4, 5, 7], beats: [0.5, 0.5, 0.5, 0.5, 0.5, 1.5], bpm: 88, timbre: 'pluck' },
     look: { body: 'slab', h: 0.3, w: 0.12, head: 0.22, hump: 0.4, eye: 0.9, tail: 'lunate', tailSize: 1.4, dorsal: { shape: 'sail', size: 2.6 }, col: { back: [0.18, 0.035, 0.22], side: [0.46, 0.16, 0.48], belly: [0.88, 0.7, 0.62], fin: [0.93, 0.68, 0.2] }, pat: { kind: 'stripesV', scale: 23, amt: 0.55, col: [0.93, 0.74, 0.28] }, glow: { col: [1.9, 1.1, 0.4], amt: 0.5, kind: 'line' }, extras: ['sail', 'streamers'], irid: 0.5, shine: 0.4, swim: { freq: 0.8 } },
@@ -80,7 +80,7 @@ export const LIULI: Species[] = [
   },
   {
     id: 'jinghua', name: '镜花', epithet: '你看见的那条是影子', regions: ['liuli'], tier: 5, rarity: 4, clan: 'spirit', len: [1.2, 2], k: 0.011,
-    zones: ['shore', 'reef'], depth: [0, 26], weathers: ['still'], baits: ['plant', 'spirit', 'glow'], eats: ['ink', 'jelly', 'dengyan'], style: 'trickster', stat: { stam: 0.95, pull: 0.9, agility: 1.2, cunning: 1.8 },
+    zones: ['shore', 'reef'], depth: [0, 26], weathers: ['still'], baits: ['plant', 'spirit', 'glow'], eats: ['ink', 'jelly', 'dengyan', 'tunman', 'diqike', 'konghou'], style: 'trickster', stat: { stam: 0.95, pull: 0.9, agility: 1.2, cunning: 1.8 },
     moves: [{ id: 'falsecue' }, { id: 'blink', w: 0.8 }, { id: 'zigzag', w: 0.6, p: { flip: 1 } }, { id: 'mirage', from: 2 }],
     strings: [{ seq: ['falsecue', 'blink'] }, { seq: ['mirage', 'falsecue'], from: 2 }], motif: { notes: [0, 2, 4, 4, 2, 0], beats: [0.5, 0.5, 1, 1, 0.5, 0.5], bpm: 90, timbre: 'bell' },
     look: { body: 'koi', h: 0.29, w: 0.17, eye: 1, tail: 'veil', tailSize: 1.9, dorsal: { shape: 'long', size: 1.4 }, col: { back: [0.82, 0.36, 0.46], side: [0.92, 0.72, 0.78], belly: [0.94, 0.91, 0.93], fin: [0.93, 0.78, 0.85] }, pat: { kind: 'patch', scale: 5, amt: 0.85, col: [0.7, 0.05, 0.14] }, glow: { col: [1.2, 0.6, 0.9], amt: 0.2, kind: 'all' }, extras: ['streamers'], translucent: 0.3, irid: 0.6, shine: 0.45, swim: { freq: 0.7, amp: 1.2 } },
@@ -88,7 +88,7 @@ export const LIULI: Species[] = [
   },
   {
     id: 'zhousai', name: '皱鳃鲨', epithet: '老得海都换过几回了', regions: ['liuli'], tier: 6, rarity: 3, clan: 'ancient', len: [1.5, 2.6], k: 0.0036, chainOnly: true,
-    zones: ['deep'], depth: [180, 600], baits: ['live'], eats: ['eel', 'ink', 'spirit', 'shell'], style: 'lurker', stat: { stam: 1.15, pull: 1.15, speed: 0.8, temper: 0.8 },
+    zones: ['deep'], depth: [180, 600], baits: ['live'], eats: ['eel', 'ink', 'spirit', 'shell', 'yueyu'], style: 'lurker', stat: { stam: 1.15, pull: 1.15, speed: 0.8, temper: 0.8 },
     moves: [{ id: 'wrap', p: { n: 3, gap: 1 } }, { id: 'headshake', p: { cycles: 3, inT: 0.7, outT: 0.7 } }, { id: 'feign', w: 0.5 }, { id: 'serpentine', from: 2 }],
     strings: [{ seq: ['headshake', 'wrap'] }, { seq: ['headshake', 'wrap', 'serpentine'], from: 2 }], motif: { notes: [-2, 0, -1, -2], beats: [2, 1, 1, 3], bpm: 50, timbre: 'voice' },
     look: { body: 'eel', h: 0.1, w: 0.1, head: 0.15, snout: 0.05, jaw: 0.5, eye: 1.2, tail: 'pointed', tailSize: 1.2, dorsal: { shape: 'low', size: 0.8, at: 0.78 }, col: { back: [0.1, 0.066, 0.05], side: [0.155, 0.105, 0.08], belly: [0.2, 0.14, 0.11], fin: [0.11, 0.075, 0.055], accent: [0.6, 0.08, 0.06], eye: [0.35, 0.9, 0.6] }, pat: { kind: 'plain' }, extras: ['beard'], shine: 0.15, swim: { freq: 0.5, amp: 1.3 } },
@@ -120,7 +120,7 @@ export const LIULI: Species[] = [
   },
   {
     id: 'moxiang', name: '抹香鲸', epithet: '下去吵架，上来喘气', regions: ['liuli'], tier: 8, rarity: 4, clan: 'whale', len: [11, 18], k: 0.011, chainOnly: true,
-    zones: ['deep'], depth: [0, 600], baits: ['live'], eats: ['zhousai', 'jukou', 'yueyu'], style: 'diver', stat: { stam: 1.15, pull: 1.25, speed: 0.9, posture: 1.05 },
+    zones: ['deep'], depth: [0, 600], baits: ['live'], eats: ['zhousai', 'jukou', 'yueyu', 'beidou'], style: 'diver', stat: { stam: 1.15, pull: 1.25, speed: 0.9, posture: 1.05 },
     moves: [{ id: 'dive', p: { depth: 42, speed: 1.15 } }, { id: 'pulse', p: { n: 6, bpm: 132 } }, { id: 'listen', w: 0.8, p: { dur1: 1.8 } }, { id: 'sounding', from: 2 }, { id: 'ram', from: 2 }, { id: 'tow', from: 3, w: 0.8 }],
     strings: [{ seq: ['pulse', 'dive'] }, { seq: ['listen', 'sounding'], from: 2 }, { seq: ['pulse', 'listen', 'ram'], from: 3 }], motif: { notes: [0, 0, 0, 0, 2, -1], beats: [0.25, 0.25, 0.25, 0.25, 0.5, 2], bpm: 132, timbre: 'drum' },
     look: { body: 'whale', h: 0.22, w: 0.2, head: 0.36, snout: 0.02, jaw: -0.6, eye: 0.25, tail: 'lunate', tailSize: 1.2, pectoral: 0.6, dorsal: { shape: 'low', size: 0.5, at: 0.68 }, col: { back: [0.075, 0.07, 0.07], side: [0.12, 0.11, 0.11], belly: [0.22, 0.2, 0.19], fin: [0.07, 0.065, 0.065], accent: [0.8, 0.78, 0.74] }, pat: { kind: 'cracks', scale: 12, amt: 0.35, col: [0.5, 0.48, 0.46] }, shine: 0.12, swim: { freq: 0.35, amp: 0.8 } },
@@ -138,7 +138,7 @@ export const LIULI: Species[] = [
     id: 'xingluo', name: '星罗', epithet: '你脚下的那片天', regions: ['liuli'], tier: 10, pow: 9, rarity: 5, clan: 'ray', len: [1600, 1800], k: 0.004, chainOnly: true,
     zones: ['deep'], depth: [0, 600], baits: ['spirit'], style: 'tower', stat: { stam: 0.9, pull: 1.1, speed: 0.5, agility: 0.3, temper: 0.6 },
     moves: [{ id: 'song' }, { id: 'pulse', p: { n: 7, bpm: 60 } }, { id: 'tow', w: 0.7, p: { speed: 7, turnEvery: 3.4 } }, { id: 'glide', from: 2 }, { id: 'mirage', from: 2 }, { id: 'sounding', from: 3 }, { id: 'chord', from: 3 }],
-    strings: [{ seq: ['pulse', 'song'] }, { seq: ['mirage', 'glide'], from: 2 }, { seq: ['pulse', 'chord', 'sounding'], from: 3 }], motif: { notes: [0, 4, 7, 9, 7, 5, 4], beats: [2, 1, 1, 3, 1, 1, 5], bpm: 50, timbre: 'glass' },
+    strings: [{ seq: ['pulse', 'song'] }, { seq: ['mirage', 'glide'], from: 2 }, { seq: ['pulse', 'chord', 'sounding'], from: 3 }], motif: { notes: [0, 4, 7, 9, 7, 5, 4], beats: [2, 1, 1, 2, 1, 1, 4], bpm: 60, timbre: 'glass' },
     look: { body: 'ray', h: 0.05, w: 1.4, head: 0.14, eye: 0.3, tail: 'pointed', tailSize: 1.6, col: { back: [0.006, 0.01, 0.026], side: [0.012, 0.02, 0.05], belly: [0.05, 0.07, 0.15], fin: [0.008, 0.014, 0.036], accent: [0.8, 0.88, 0.95], eye: [0.9, 0.92, 0.95] }, pat: { kind: 'stars', scale: 60, amt: 1, col: [0.93, 0.95, 0.95] }, glow: { col: [2, 2.4, 3.4], amt: 1.2, kind: 'pattern' }, extras: ['streamers'], translucent: 0.2, shine: 0.3, swim: { freq: 0.08, amp: 1 } },
     value: 5, tactic: '不会眨的星星是倒影，会眨的才是它。对上它的音，就有一颗星停下来不眨；停够了，它自己会掀起翅膀，那时把船头对准银河最宽的地方。', lore: '水手看着星星找路，找了几千年，从没发现水里那一半是活的。它听见人们给它背上的斑点一个个起名字，觉得都挺好听，就没有纠正。',
   },

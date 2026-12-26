@@ -17,7 +17,7 @@ export const CHENZHOU: Species[] = [
   },
   {
     id: 'zaowa', name: '藻蛙', epithet: '手脚齐全，人品欠奉', regions: ['chenzhou'], tier: 2, rarity: 2, clan: 'reef', len: [0.1, 0.2], k: 0.032,
-    zones: ['weed'], depth: [0, 10], baits: ['shrimp', 'fish', 'live'], eats: ['yinhan', 'liuyeman'], style: 'trickster', stat: { stam: 0.8, pull: 0.8, speed: 0.6, cunning: 1.5 },
+    zones: ['weed'], depth: [0, 10], baits: ['shrimp', 'fish', 'live'], eats: ['yinhan', 'liuyeman', 'zaowa', 'chuanxiao'], style: 'trickster', stat: { stam: 0.8, pull: 0.8, speed: 0.6, cunning: 1.5 },
     moves: [{ id: 'falsecue' }, { id: 'weedwrap', w: 0.7, p: { n: 3, gap: 1 } }], motif: { notes: [2, -1, 3, 0], beats: [0.25, 0.5, 0.25, 0.5], bpm: 132, timbre: 'drum' },
     look: { body: 'angler', h: 0.52, w: 0.34, head: 0.45, jaw: 0.4, eye: 0.7, tail: 'round', pectoral: 1.7, dorsal: { shape: 'split', size: 1.1 }, col: { back: [0.48, 0.32, 0.04], side: [0.72, 0.48, 0.08], belly: [0.8, 0.66, 0.3], fin: [0.6, 0.42, 0.08] }, pat: { kind: 'mottle', scale: 8, amt: 0.85, col: [0.22, 0.13, 0.03] }, extras: ['lure', 'moss'], shine: 0.05, swim: { freq: 0.6 } },
     value: 1.2, tactic: '字一发青就别信它，看它身子往哪使劲，你就往哪应。偶尔会拖上一把金藻跑，顺着弧线扫干净。', lore: '它的胸鳍长成了两只手，会攀藻，会扶墙，被抓到的时候还会摊开。',
@@ -31,7 +31,7 @@ export const CHENZHOU: Species[] = [
   },
   {
     id: 'gaiyin', name: '印鱼', epithet: '终身免票', regions: ['chenzhou'], tier: 3, rarity: 1, clan: 'bottom', len: [0.4, 0.85], k: 0.006,
-    zones: ['wreck', 'open'], depth: [2, 55], baits: ['fish', 'shrimp', 'blood'], eats: ['silver', 'shell'], style: 'clinger', stat: { stam: 1, pull: 0.95, speed: 0.9 },
+    zones: ['wreck', 'open'], depth: [2, 55], baits: ['fish', 'shrimp', 'blood'], eats: ['silver', 'shell', 'zhoushi'], style: 'clinger', stat: { stam: 1, pull: 0.95, speed: 0.9 },
     moves: [{ id: 'suction', p: { n: 3 } }, { id: 'charge', w: 0.7, p: { speed: 0.9 } }, { id: 'cut', w: 0.5 }],
     strings: [{ seq: ['charge', 'suction'] }], motif: { notes: [0, 1, 0], beats: [1.5, 0.5, 1], bpm: 80, timbre: 'drum' },
     look: { body: 'fusiform', h: 0.12, w: 0.13, head: 0.27, jaw: 0.35, eye: 0.8, tail: 'fork', tailSize: 0.7, dorsal: { shape: 'low', size: 0.8, at: 0.68 }, col: { back: [0.06, 0.065, 0.075], side: [0.13, 0.14, 0.15], belly: [0.18, 0.19, 0.2], fin: [0.05, 0.055, 0.065] }, pat: { kind: 'stripesH', scale: 2, amt: 0.85, col: [0.72, 0.74, 0.72] }, extras: ['crest'], shine: 0.1 },
@@ -55,7 +55,7 @@ export const CHENZHOU: Species[] = [
   },
   {
     id: 'mozhang', name: '墨账', epithet: '专写会消失的欠条', regions: ['chenzhou'], tier: 4, rarity: 2, clan: 'ink', len: [0.4, 0.8], k: 0.02,
-    zones: ['wreck', 'weed'], depth: [4, 45], baits: ['shrimp', 'fish', 'shiny'], eats: ['silver', 'reef', 'ink'], style: 'trickster', stat: { stam: 0.9, agility: 1.2, cunning: 1.4 },
+    zones: ['wreck', 'weed'], depth: [4, 45], baits: ['shrimp', 'fish', 'shiny'], eats: ['silver', 'reef', 'ink', 'zhigeng'], style: 'trickster', stat: { stam: 0.9, agility: 1.2, cunning: 1.4 },
     moves: [{ id: 'ink' }, { id: 'blink', w: 0.6 }, { id: 'falsecue', w: 0.5 }],
     strings: [{ seq: ['ink', 'blink'] }], motif: { notes: [3, 1, 4, 0], beats: [0.25, 0.5, 0.25, 0.75], bpm: 112, timbre: 'pluck' },
     look: { body: 'squid', h: 0.32, w: 0.3, eye: 1.4, tail: 'none', col: { back: [0.3, 0.2, 0.09], side: [0.55, 0.42, 0.24], belly: [0.86, 0.8, 0.7], fin: [0.6, 0.5, 0.34] }, pat: { kind: 'stripesV', scale: 14, amt: 0.75, col: [0.07, 0.045, 0.03] }, extras: ['eyespots'], irid: 0.4, shine: 0.15, swim: { freq: 0.8 } },
@@ -71,7 +71,7 @@ export const CHENZHOU: Species[] = [
   },
   {
     id: 'hailang', name: '海狼', epithet: '一口牙，没别的爱好', regions: ['chenzhou'], tier: 5, rarity: 1, clan: 'hunter', len: [1.2, 1.9], k: 0.0065,
-    zones: ['wreck', 'weed', 'open'], depth: [0, 45], times: ['dawn', 'day', 'dusk'], baits: ['fish', 'shiny', 'live', 'blood'], eats: ['silver', 'ink', 'bottom', 'jelly'], style: 'runner', stat: { stam: 0.9, speed: 1.4, agility: 1.1, temper: 1.2 },
+    zones: ['wreck', 'weed', 'open'], depth: [0, 45], times: ['dawn', 'day', 'dusk'], baits: ['fish', 'shiny', 'live', 'blood'], eats: ['silver', 'ink', 'bottom', 'jelly', 'hailang'], style: 'runner', stat: { stam: 0.9, speed: 1.4, agility: 1.1, temper: 1.2 },
     moves: [{ id: 'dash', p: { dist: 10, turnWin: 0.32 } }, { id: 'zigzag', w: 0.8 }, { id: 'hookthrow', w: 0.6 }, { id: 'rebound', from: 2, w: 0.7 }],
     strings: [{ seq: ['dash', 'zigzag'] }, { seq: ['dash', 'rebound'], from: 2 }], motif: { notes: [0, 0, 5], beats: [0.25, 0.25, 1], bpm: 120, timbre: 'horn' },
     look: { body: 'gar', h: 0.125, w: 0.095, head: 0.3, snout: 0.15, jaw: 0.7, eye: 1.2, tail: 'fork', tailSize: 1.1, dorsal: { shape: 'split', size: 0.7 }, col: { back: [0.09, 0.15, 0.14], side: [0.58, 0.65, 0.64], belly: [0.86, 0.88, 0.86], fin: [0.07, 0.1, 0.1] }, pat: { kind: 'bands', scale: 18, amt: 0.45, col: [0.08, 0.13, 0.12] }, shine: 0.88, swim: { freq: 1.4, amp: 0.6 } },
@@ -79,7 +79,7 @@ export const CHENZHOU: Species[] = [
   },
   {
     id: 'kangji', name: '康吉鳗', epithet: '舱底的二房东', regions: ['chenzhou'], tier: 5, rarity: 2, clan: 'eel', len: [1.3, 2.6], k: 0.0035,
-    zones: ['wreck'], depth: [20, 95], times: ['night', 'dusk'], baits: ['squid', 'fish', 'blood', 'live'], eats: ['bottom', 'ink', 'zhoushi'], style: 'clinger', stat: { stam: 1.1, pull: 1.25, speed: 0.8 },
+    zones: ['wreck'], depth: [20, 95], times: ['night', 'dusk'], baits: ['squid', 'fish', 'blood', 'live'], eats: ['bottom', 'ink', 'zhoushi', 'qinghua', 'kangji'], style: 'clinger', stat: { stam: 1.1, pull: 1.25, speed: 0.8 },
     moves: [{ id: 'reefrun', p: { speed: 1.2 } }, { id: 'burrow', p: { n: 4, gap: 0.5 } }, { id: 'headshake', w: 0.6 }, { id: 'twist', from: 2, w: 0.7 }],
     strings: [{ seq: ['reefrun', 'burrow'] }, { seq: ['headshake', 'reefrun', 'burrow'], from: 2 }], motif: { notes: [-2, 0, -2, -3], beats: [1, 1, 0.5, 1.5], bpm: 64, timbre: 'drum' },
     look: { body: 'eel', h: 0.08, w: 0.08, head: 0.16, jaw: 0.3, eye: 1.1, tail: 'pointed', dorsal: { shape: 'long', size: 0.7 }, col: { back: [0.06, 0.07, 0.085], side: [0.14, 0.155, 0.175], belly: [0.58, 0.58, 0.55], fin: [0.04, 0.045, 0.055] }, pat: { kind: 'gradient', amt: 0.6, col: [0.05, 0.055, 0.07] }, shine: 0.28, swim: { freq: 0.8, amp: 1.2 } },
@@ -95,7 +95,7 @@ export const CHENZHOU: Species[] = [
   },
   {
     id: 'chuilun', name: '垂纶', epithet: '同行，还是前辈', regions: ['chenzhou'], tier: 6, rarity: 3, clan: 'abyss', len: [1.4, 2.3], k: 0.026, chainOnly: true,
-    zones: ['deep', 'wreck'], depth: [50, 320], baits: ['live'], eats: ['hunter', 'eel', 'zhigeng'], style: 'lurker', stat: { stam: 1.05, pull: 1.2, speed: 0.6, cunning: 1.5, posture: 1.1 },
+    zones: ['deep', 'wreck'], depth: [50, 320], baits: ['live'], eats: ['hunter', 'eel', 'zhigeng', 'qinghua', 'chuilun', 'fanche'], style: 'lurker', stat: { stam: 1.05, pull: 1.2, speed: 0.6, cunning: 1.5, posture: 1.1 },
     moves: [{ id: 'falsecue' }, { id: 'gulp', p: { inT: 1.3, outT: 0.8 } }, { id: 'suction', w: 0.6 }, { id: 'counterlure', from: 2 }],
     strings: [{ seq: ['falsecue', 'gulp'] }, { seq: ['counterlure', 'gulp'], from: 2 }], motif: { notes: [0, 4, 0, 4, -1], beats: [1, 1, 1, 1, 2], bpm: 72, timbre: 'bell' },
     look: { body: 'angler', h: 0.42, w: 0.5, head: 0.5, jaw: 0.75, eye: 0.5, belly: 0.4, tail: 'round', tailSize: 0.8, dorsal: { shape: 'spiny', size: 0.7 }, col: { back: [0.06, 0.05, 0.04], side: [0.13, 0.1, 0.075], belly: [0.34, 0.28, 0.22], fin: [0.075, 0.06, 0.05], accent: [0.9, 0.62, 0.25] }, pat: { kind: 'mottle', scale: 7, amt: 0.6, col: [0.035, 0.03, 0.025] }, glow: { col: [1.6, 1.05, 0.4], amt: 0.8, kind: 'spots' }, extras: ['lure', 'beard'], shine: 0.05, swim: { freq: 0.4 } },
@@ -137,7 +137,7 @@ export const CHENZHOU: Species[] = [
     id: 'dengta', name: '灯塔', epithet: '迷路的人都见过它', regions: ['chenzhou'], tier: 10, pow: 7, rarity: 5, clan: 'abyss', len: [400, 440], k: 0.022, chainOnly: true,
     zones: ['deep'], depth: [180, 400], baits: ['glow'], style: 'lurker', stat: { stam: 0.9, pull: 1.1, speed: 0.4, cunning: 1.6, agility: 0.3 },
     moves: [{ id: 'falsecue' }, { id: 'gulp', p: { cycles: 3, inT: 1.8, outT: 1.5 } }, { id: 'counterlure', from: 2 }, { id: 'mirage', from: 2 }, { id: 'vortex', from: 2 }, { id: 'sounding', from: 3 }],
-    strings: [{ seq: ['falsecue', 'gulp'] }, { seq: ['mirage', 'counterlure', 'vortex'], from: 2 }, { seq: ['counterlure', 'gulp', 'sounding'], from: 3 }], motif: { notes: [0, 4, 0, -5], beats: [3, 1, 3, 5], bpm: 44, timbre: 'bell' },
+    strings: [{ seq: ['falsecue', 'gulp'] }, { seq: ['mirage', 'counterlure', 'vortex'], from: 2 }, { seq: ['counterlure', 'gulp', 'sounding'], from: 3 }], motif: { notes: [0, 4, 0, -5], beats: [2, 1, 2, 4], bpm: 46, timbre: 'bell' },
     look: { body: 'angler', h: 0.46, w: 0.52, head: 0.52, jaw: 0.9, eye: 0.3, belly: 0.5, tail: 'round', tailSize: 0.7, dorsal: { shape: 'spiny', size: 0.6 }, col: { back: [0.03, 0.03, 0.032], side: [0.055, 0.05, 0.048], belly: [0.14, 0.11, 0.09], fin: [0.045, 0.04, 0.04], accent: [0.9, 0.7, 0.35], eye: [0.5, 0.6, 0.5] }, pat: { kind: 'mottle', scale: 9, amt: 0.6, col: [0.09, 0.085, 0.07] }, glow: { col: [4, 2.9, 1.3], amt: 1, kind: 'spots' }, extras: ['lure', 'lantern', 'moss', 'coral', 'beard'], shine: 0, swim: { freq: 0.12, amp: 0.4 } },
     value: 5, tactic: '灯扫到你的时候，什么都别碰。它吸气，海往低处流，放线；它吐气，海又涨回来，收线。灯灭的那一瞬它在换气，那一瞬才是你的。', lore: '几百年来，迷路的船都朝那盏灯开，没有一艘靠过岸。它起先只是饿。灯点得久了，连它自己也信了：雾这么大，总得有个谁亮着。',
   },

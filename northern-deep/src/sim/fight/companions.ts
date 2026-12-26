@@ -8,8 +8,10 @@ import type { Sim } from './sim';
 
 interface Priv { acc: number; guard: number; ang: number; show: number; bite: number; rest: number }
 const PRIV = new WeakMap<CompanionState, Priv>();
+/** 口劲：平均每条役鱼 7 秒内连着出手超过 free 次，每一下就轻些（伤害、架势、状态一起轻）。各种「再咬一口」会互相喂，不递减就停不下来 */
+export const CROWD = { sec: 7, free: 1.1, pow: 1 };
 const EVERY = 6, LAST = new WeakMap<Sim, Clan>();
-const power = (S: Sim, c: CompanionState) => (0.6 + 0.08 * c.lv) * S.st.companion * (c.ghost ? 0.5 : 1);
+const power = (S: Sim, c: CompanionState) => (0.66 + 0.045 * c.lv) * S.st.companion * (c.ghost ? 0.5 : 1);
 function add(S: Sim, o: { sp: SpeciesId; clan: Clan; uid: string; lv: number; dur?: number; ghost?: boolean }): CompanionState {
   const f = S.state.fish, a = S.state.companions, c: CompanionState = { clan: o.clan, sp: o.sp, uid: o.uid, lv: o.lv, x: (S.state.boat.x + f.x) / 2, y: -1.5, z: (S.state.boat.z + f.z) / 2, act: 'orbit', cd: 1.5 + a.length * 1.7, hp: 100 };
   if (o.ghost) c.ghost = true; if (o.dur) c.dur = o.dur; a.push(c); PRIV.set(c, { acc: 0, guard: CLANS[o.clan].k.guard ? 1 : 0, ang: a.length * 2.1, show: 0, bite: 0, rest: 0 }); return c;
@@ -21,7 +23,8 @@ export function summon(S: Sim, o: { sp: SpeciesId; dur: number; lv?: number; gho
 /** 冒出来的零头攒够整层再给，状态层数保持整数 */
 const whole = (p: Priv, v: number) => { p.acc += v; const k = Math.floor(p.acc + 1e-6); p.acc -= k; return k; };
 function act(S: Sim, c: CompanionState, kind: 'bite' | 'guard' | 'sing', mul = 1, as: Clan = c.clan) {
-  const p = PRIV.get(c)!, k = CLANS[as].k, q = power(S, c) * mul, X = S.ctx, src = 'comp:' + c.clan; p.show = 0.8; c.act = kind;
+  if (kind !== 'guard' && as === c.clan) S.crowd += 1 / Math.max(1, S.state.companions.length);
+  const p = PRIV.get(c)!, k = CLANS[as].k, q = power(S, c) * mul * (S.crowd > CROWD.free ? Math.pow(S.crowd / CROWD.free, -CROWD.pow) : 1), X = S.ctx, src = 'comp:' + c.clan; p.show = 0.8; c.act = kind;
   if (kind === 'guard') p.guard = 1;
   else if (k.echo) { const last = LAST.get(S); if (last && !CLANS[last].k.echo) { act(S, c, 'bite', mul * k.echo, last); return; } X.damage(0.2 * q, src, { tags: ['companion'] }); }
   else {
@@ -41,6 +44,7 @@ export function guardHit(S: Sim, v: number): number {
   return v;
 }
 export function companionsStep(S: Sim, dt: number) {
+  S.crowd *= Math.exp(-dt / CROWD.sec);
   const a = S.state.companions; if (!a.length) return; const s = S.state, f = s.fish, live = s.phase === 'fight' || s.phase === 'broken', R = 2.2 + 0.5 * Math.min(f.inst.len, 20);
   for (let i = a.length - 1; i >= 0; i--) {
     const c = a[i]!, p = PRIV.get(c)!; if (c.dur !== undefined && (c.dur -= dt) <= 0) { S.fx('spirit.burst', 0.6, c); a.splice(i, 1); continue; }

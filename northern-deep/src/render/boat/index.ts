@@ -15,6 +15,7 @@ export { LURES } from './lure';
 export { LINES, REELS, RODS } from './rod';
 /** 契约之外的接口，供集成、特效、导演镜头使用 */
 export interface BoatExt extends BoatApi {
+  /** 当前船型 id */ readonly id: string;
   /** 海面高度，接 ocean.heightAt；不接按 0 */
   sea: ((x: number, z: number) => number) | null;
   /** 弦的入水点（世界坐标），entryOn 为假时弦没入水 */
@@ -30,6 +31,8 @@ export interface BoatExt extends BoatApi {
   /** 灯火 0..1；null 随天色 */
   lampLevel: number | null;
   head(out: THREE.Vector3): THREE.Vector3;
+  /** 左手掌心：mode='land' 末段举着弦，小鱼挂在这里 */
+  palm(out: THREE.Vector3): THREE.Vector3;
   /** 弦总长与收放累计，供音画对齐 */
   readonly lineLength: number;
 }
@@ -45,7 +48,7 @@ export function createBoat(engine: Engine, shipId: string): BoatExt {
   const build = () => { u = boatUniforms(engine.q); mat = boatMaterial(u, { side: THREE.DoubleSide }); angler = new Angler(mat, object, engine.q.level === 'low' ? 0.62 : 1); rod = new RodView(mat, object); line = new LineView(object); lure = new LureView(mat, object); putShip(); setGear(); lure.set(kind); };
   const local = (x: number, y: number, z: number, o: THREE.Vector3) => o.set(x, y, z).applyMatrix4(object.matrixWorld);
   const api: BoatExt = {
-    object, get length() { return ship.model.hull.h.len; }, sea: null, entry: v(), entryOn: false, dip: 0, marks, light: null, lampLevel: null, get lineLength() { return line.length; },
+    object, get id() { return id; }, get length() { return ship.model.hull.h.len; }, sea: null, entry: v(), entryOn: false, dip: 0, marks, light: null, lampLevel: null, get lineLength() { return line.length; },
     update(f: FrameInfo, p: BoatPose, an: AnglerPose, l: LineState) {
       const dt = Math.min(Math.max(f.dt, 0), 0.05); object.position.set(p.x, p.y, p.z); object.rotation.set(p.pitch, p.yaw, p.roll); a.copy(object.position).sub(last); if (!seen || a.lengthSq() > 25) a.set(0, 0, 0); if (dt > 1e-4) vel.lerp(a.divideScalar(dt), 1 - Math.exp(-4 * dt)); last.copy(object.position); seen = true; object.updateMatrixWorld(true);
       ship.lampLevel = api.lampLevel; ship.update(f, p, vel.x, vel.z); const h = ship.model.helm.kind, sea = api.sea ?? (() => 0); let L: THREE.Vector3 | null = null, R: THREE.Vector3 | null = null;
@@ -60,7 +63,7 @@ export function createBoat(engine: Engine, shipId: string): BoatExt {
       const H = ship.model.hull, z0 = H.z(0), wl = (t: number) => H.xAt(t, 0.05), F = ship.model.fix; let bt = 0; while (bt < 0.3 && H.h.keel(bt) > 0) bt += 0.01; let st = 1; while (st > 0.7 && H.h.keel(st) > 0) st -= 0.01; local(0, 0, H.z(bt), marks.bow); local(0, 0, H.z(st), marks.stern); for (const [k, s] of [['port', -1], ['star', 1]] as const) { local(s * wl(bt + 0.08), 0, H.z(bt + 0.08), marks[`${k}Bow`]); local(s * wl(0.5), 0, 0, marks[`${k}Mid`]); local(s * wl(st - 0.06), 0, H.z(st - 0.06), marks[`${k}Aft`]); } local(F.gun[0], F.gun[1] + 0.8, F.gun[2] - 0.8, marks.gun); local(-F.tie[0], F.tie[1], F.tie[2], marks.tiePort); local(F.tie[0], F.tie[1], F.tie[2], marks.tieStar); void z0;
       const lm = ship.model.lamps[0]; if (lm) { local(lm.p[0], lm.p[1] - 0.25 * lm.s, lm.p[2], marks.lamp); if (api.light) { api.light.position.copy(marks.lamp); api.light.color.setRGB(1, 0.5, 0.18); api.light.distance = 6 + api.length * 0.6; api.light.intensity = 6 * u.uGlow.value * lm.s; } }
     },
-    rodTip: (o) => rod.tip(o), head: (o) => angler.head(o), setLure(k) { kind = k; lure.set(k); },
+    rodTip: (o) => rod.tip(o), head: (o) => angler.head(o), palm: (o) => angler.palm(o), setLure(k) { kind = k; lure.set(k); },
     setShip(s) { if (s === id) return; id = s; object.remove(ship.group); ship.dispose(); putShip(); seen = false; }, setGear(g) { gear = { ...g }; setGear(); },
     setMods(x) { const re = (x.paint ?? 0) !== (mods.paint ?? 0) || (x.sail ?? 0) !== (mods.sail ?? 0); mods = { ...x }; if (re) { object.remove(ship.group); ship.dispose(); putShip(); } else ship.setMods(mods); }, // 换漆换帆要重烤顶点色，只在港里做
     dispose() { dead = true; freeRig(); object.removeFromParent(); },

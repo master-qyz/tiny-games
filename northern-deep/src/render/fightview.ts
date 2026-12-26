@@ -1,0 +1,156 @@
+// 一场搏鱼的画面总装：FightState + 事件 → 鱼、役鱼、掠食影、真假影、船与钓手、弦、特效、海面、导演镜头。只读模拟，不反写。
+// 用法（主循环的 pre 阶段，次序固定）：ocean.update → view.update(f, s, ev, real) → 其余视图；之后读 view.pts 交给界面。
+// 镜头规矩：招式进行时镜头朝向与 s.viewYaw 相差不超过 0.4 弧度，因为界面上的「左右」以它为准；只有起鱼之后才绕到人前面去。
+import * as THREE from 'three';
+import { TAU, clamp, damp, lerp, seaY, smooth, wrapPi } from '../core/math';
+import type { FightEvent, FightState, FishInstance } from '../sim/fight/api';
+import type { Species, SpeciesId } from '../core/types';
+import type { AnglerPose, BoatPose, FishPose, FishView, LineState, OceanApi, SkyApi, SurfaceFeature } from './api';
+import type { RideState } from '../world/api';
+import { newRide, rideWaves } from '../world/ride';
+import type { Engine, FrameInfo } from './engine';
+import type { BoatExt } from './boat';
+import { createFish } from './fish';
+import type { FxSystem } from './fx';
+import { createHullFx, type HullFx } from './fx/hull';
+
+export interface FightDeps { engine: Engine; ocean: OceanApi; boat: BoatExt; fx: FxSystem; sky?: SkyApi | null; species(id: SpeciesId): Species; /** 船宽，缺省按船长估 */ beam?: number; /** 与航行共用同一份起伏状态，换场不跳 */ ride?: RideState;
+  /** 船人弦由外层统一驱动时传入：这里只读 pose、只写 angler 与 line，不再算船随浪、不调 boat.update（外层在 update 之后调） */ external?: { pose: BoatPose; angler: AnglerPose; line: LineState };
+  /** 天物战：主鱼由天物视图来画，这里只管其余 */ giant?: boolean }
+/** auto 船尾越肩并随事件运镜；split 分水镜；under 跟到水下 */
+export type Shot = 'auto' | 'split' | 'under';
+export interface FightFrame {
+  /** 真实 dt：镜头与震动用它，慢动作里镜头不变慢 */ real: number;
+  /** 下钩点（FightSetup.hook），等口时画浮漂 */ hook?: { x: number; z: number; depth: number };
+  skillFx?: (id: string) => string | undefined; /** 弦色 */ color?: THREE.ColorRepresentation;
+}
+type Pt = [number, number, number];
+export interface FightView {
+  update(f: FrameInfo, s: FightState, ev: readonly FightEvent[], o: FightFrame): void;
+  /** 屏幕坐标（CSS 像素）与可见度，直接交给 ui.fight */
+  readonly pts: { fish: Pt; boat: Pt; tip: Pt; decoys: Pt[]; predators: Pt[] };
+  shot: Shot;
+  /** 0 时不碰相机，只把目标机位写进 want（外层自有导演时用），两者之间按权重混 */ drive: number;
+  /** 本帧的目标机位（未平滑）；cutaway 0..1 为起鱼绕到人前的程度，此时不要再按玩家视角修正 */ readonly want: { pos: THREE.Vector3; look: THREE.Vector3; fov: number; cutaway: number };
+  /** 后期情绪，传了 sky 会自动写进 sky.focus */ readonly focus: SkyApi['focus'];
+  /** 船头随浪的状态，航行阶段接着用 */ readonly ride: RideState;
+  /** 主鱼视图与世界位置 */ readonly fish: FishView | null; readonly at: THREE.Vector3;
+  /** 界面卡片可以上了：起鱼的镜头已经站稳 */ readonly settled: boolean;
+  setReduced(on: boolean): void; /** 每秒震屏上限倍率 0..1 */ shakeK: number;
+  /** 下一帧直接切到目标机位，不做过渡 */ cut(): void;
+  dispose(): void;
+}
+interface Extra { v: FishView; sp: string; x: number; y: number; z: number; yaw: number; pit: number; used: boolean; k: number }
+const V = () => new THREE.Vector3();
+/** 越肩机位按船型微调：[后退, 抬高, 右移]，楼船身后就是楼，不能退太远 */
+const RIG: Record<string, [number, number, number]> = { sanban: [3.9, 1.25, 1.15], wupeng: [3.5, 1.35, 1.2], fuchuan: [4.1, 1.5, 1.3], polang: [4, 1.35, 1.2], louchuan: [4.2, 1.7, 1.4], buxizhou: [3.9, 1.25, 1.15] };
+
+export function createFightView(d: FightDeps): FightView {
+  const { engine, ocean, boat, fx } = d, cam = engine.camera, ride = d.ride ?? newRide(), hull: HullFx = createHullFx(fx, ocean);
+  const at = V(), mouth = V(), tip = V(), A = V(), F = V(), P = V(), L = V(), a = V(), b = V(), fwd = V(), right = V(), up = new THREE.Vector3(0, 1, 0), stand = V();
+  let fish: FishView | null = null, inst: FishInstance | null = null, pit = 0, hurt = 0, shade = 1, turn = 0, yaw0 = 0, trauma = 0, reduced = false, cut = false, seen = false, dead = false, wake = 0, bleedY = 0;
+  let landK = -1, over = 0, doneT = -1, gone = 0; const lineEnd = V(), hold = V(), fpos = V(); let spinA = 0, jawK = 0;
+  const cs = { pos: V(), look: V(), fov: 50, on: false }, w = { jump: 0, brk: 0, land: 0, hero: 0, under: 0, split: 0, deep: 0 }, last = V(), foc = { vignette: 0, desat: 0, chroma: 0, flash: 0, letterbox: 0 };
+  const LS: LineState = { on: true, end: V(), tension: 0, vib: 0 }, AP: AnglerPose = { mode: 'fight' }, want = { pos: P, look: L, fov: 46, cutaway: 0 };
+  const extra = new Map<string, Extra>(), bulge: SurfaceFeature = { kind: 'bulge', x: 0, z: 0, r: 1, h: 0 }, ring: SurfaceFeature = { kind: 'ring', x: 0, z: 0, r: 1, h: 0, a: 1, b: 1 }; let ringT = 9, ringH = 0, ringV = 6;
+  const pts: FightView['pts'] = { fish: [0, 0, 0], boat: [0, 0, 0], tip: [0, 0, 0], decoys: [], predators: [] };
+  const h = (x: number, z: number) => ocean.heightAt(x, z), k1 = (r: number, dt: number) => 1 - Math.exp(-r * dt);
+  const push = (q: SurfaceFeature) => { if (!ocean.features.includes(q) && ocean.features.length < 8) ocean.features.push(q); }, pull = (q: SurfaceFeature) => { const i = ocean.features.indexOf(q); if (i >= 0) ocean.features.splice(i, 1); };
+  const swap = (s: FightState) => { fish?.dispose(); inst = s.fish.inst; fish = createFish(s.fish.sp, inst.len, { gold: !!inst.gold, seed: inst.seed, detail: inst.len > 0.5 ? 2 : 1 }); engine.scene.add(fish.object); shade = s.fish.hooked ? 0 : 1; pit = 0; landK = -1; over = 0; hurt = 0; };
+  /** 掠食影、役鱼、真假影共用的小池子：按键取，没人要了就淡出再收 */
+  const show = (key: string, sp: Species, len: number, x: number, y: number, z: number, dt: number, o: { gold?: boolean; fx?: 'shadow' | 'ghost'; v?: number; jaw?: number; anim?: FishPose['anim'] }) => {
+    let e = extra.get(key); if (!e || e.sp !== sp.id) { e?.v.dispose(); const v = createFish(sp, len, { detail: len > 6 ? 1 : key[0] === 'd' ? 0 : 1, gold: o.gold }); engine.scene.add(v.object); e = { v, sp: sp.id, x, y, z, yaw: boat.object.rotation.y, pit: 0, used: true, k: 0 }; extra.set(key, e); }
+    e.used = true; e.k = Math.min(1, e.k + dt * 2.5); const vx = dt > 0 ? (x - e.x) / dt : 0, vy = dt > 0 ? (y - e.y) / dt : 0, vz = dt > 0 ? (z - e.z) / dt : 0, sp2 = Math.hypot(vx, vz), y0 = e.yaw; if (sp2 > 0.15 && sp2 < 60) { e.yaw += wrapPi(Math.atan2(-vx, -vz) - e.yaw) * k1(5, dt); e.pit += (clamp(Math.atan2(vy, sp2 + 0.4), -0.9, 0.9) - e.pit) * k1(5, dt); }
+    e.x = x; e.y = y; e.z = z; e.v.object.position.set(x, seaY(y, h(x, z)), z); e.v.object.rotation.set(e.pit, e.yaw, 0, 'YXZ'); if (o.fx) e.v.setFx(o.fx, (o.v ?? 1) * (o.fx === 'ghost' ? e.k : 1)); e.v.update({ t: 0, dt, camera: cam, frame: 0 }, { speed: Math.min(sp2, 20), turn: dt > 0 ? clamp(wrapPi(e.yaw - y0) / dt / 2, -1, 1) : 0, jaw: o.jaw ?? 0, anim: o.anim });
+  };
+  const project = (p: THREE.Vector3, o: Pt) => { a.copy(p).project(cam); const c = engine.renderer.domElement, W = c.clientWidth || innerWidth, H = c.clientHeight || innerHeight; o[0] = (a.x * 0.5 + 0.5) * W; o[1] = (0.5 - a.y * 0.5) * H; o[2] = a.z < 1 && Math.abs(a.x) < 1.05 && Math.abs(a.y) < 1.05 ? 1 : 0; return o; };
+
+  function update(f: FrameInfo, s: FightState, ev: readonly FightEvent[], o: FightFrame) {
+    if (dead) return; const dt = clamp(f.dt, 0, 0.1), real = clamp(o.real, 0, 0.1), Q = s.fish, B = s.boat; if (!fish || inst !== Q.inst) swap(s); const len = Q.inst.len, blen = boat.length, first = !seen; seen = true;
+    // ── 船 ──
+    const X = d.external; if (!X) rideWaves(h, B.x, B.z, B.yaw, blen, d.beam ?? blen * 0.28, dt, ride); const bp: BoatPose = X?.pose ?? { x: B.x, y: ride.y, z: B.z, yaw: B.yaw, pitch: ride.pitch, roll: ride.roll + B.roll, speed: B.speed, throttle: 0, steer: B.steer, sail: 0.12 };
+    // ── 事件 → 镜头情绪 ──
+    for (const e of ev) switch (e.k) {
+      case 'break': trauma = Math.min(1, trauma + 0.55); foc.flash = Math.max(foc.flash, reduced ? 0.06 : 0.22); hurt = 1; break;
+      case 'counter': hurt = Math.max(hurt, e.grade === 'perfect' ? 0.9 : e.grade === 'good' ? 0.5 : 0); if (e.grade === 'miss') trauma = Math.min(1, trauma + 0.28); break;
+      case 'strike': if (e.hit) { hurt = Math.max(hurt, 0.6); trauma = Math.min(1, trauma + 0.1 + 0.1 * e.power); } break;
+      case 'dmg': if (e.crit) hurt = Math.max(hurt, 0.7); break; case 'hurt': if (e.v > 6) trauma = Math.min(1, trauma + 0.2); break;
+      case 'crash': trauma = Math.min(1, trauma + 0.5); break;
+      case 'splash': { const m = Math.max(e.size, len * 0.7); trauma = Math.min(1, trauma + 0.05 * Math.min(6, m)); if (m > 2.5) { ring.x = e.x; ring.z = e.z; ringT = 0; ringH = Math.min(1.6, 0.09 * m); ringV = 5 + Math.sqrt(m) * 1.6; } break; }
+      case 'jump': if (s.phase === 'landing' && s.landing && s.landing.hits >= s.landing.need && landK < 0) landK = 0; break;
+      case 'bite': if (e.state === 'hooked' || e.state === 'perfect' || e.state === 'late') trauma = Math.min(1, trauma + 0.25); break;
+      case 'end': doneT = 0; break; default: break;
+    }
+    if (s.phase === 'done' && doneT < 0) doneT = 0; if (doneT >= 0) doneT += real; if (landK >= 0) landK = Math.min(1, landK + dt * (landK < 0.75 ? 0.95 : 0.55));
+    hurt = Math.max(0, hurt - dt * 2.6); if (!s.bite) shade = Math.max(0, shade - dt * 1.6); const landed = s.outcome === 'landed', lost = s.phase === 'done' && !landed;
+    // ── 鱼 ── 挂在手里的小鱼、靠在船边的大鱼都从模拟的最后位置接过去
+    const small = len < 1.35, vh = Math.hypot(Q.vx, Q.vz), fw = -Q.vx * Math.sin(Q.yaw) - Q.vz * Math.cos(Q.yaw), air = Q.y > 0.05; if (first) yaw0 = Q.yaw;
+    turn = damp(turn, dt > 0 ? clamp((wrapPi(Q.yaw - yaw0) / dt) * 0.42, -1, 1) : 0, 8, dt); yaw0 = Q.yaw; fpos.set(Q.x, seaY(Q.y, h(Q.x, Q.z)), Q.z); if (lost) { gone += dt; fpos.x -= Math.sin(Q.yaw) * gone * (3 + len * 0.5); fpos.z -= Math.cos(Q.yaw) * gone * (3 + len * 0.5); fpos.y -= gone * (1.2 + len * 0.2); }
+    pit = damp(pit, s.phase === 'broken' ? 0 : clamp(Math.atan2(Q.vy, air ? Math.max(0.6, vh) : Math.max(1.4 + len * 0.3, Math.abs(fw))), -1.25, 1.25) * (air ? 1 : 0.7), air ? 11 : 5, dt); over = damp(over, landed ? 1 : 0, 5, real);
+    const O = fish!.object, limp = s.phase === 'broken' || (landK > 0.55 && !small) ? 1 : 0; O.visible = !d.giant;
+    if (landed && small && over > 0.02) { spinA += dt * 0.7; boat.palm(hold); hold.y -= 0.16 + len * 0.42; fpos.lerp(hold, over); O.position.copy(fpos); O.rotation.set(lerp(pit, 1.45, over), Q.yaw + Math.sin(spinA) * 0.6 * over + (wrapPi(B.yaw + 1.2 - Q.yaw)) * over, 0, 'YXZ'); } // 头上尾下，慢慢转着给人看
+    else { O.position.copy(fpos); O.rotation.set(pit, Q.yaw, Q.roll, 'YXZ'); }
+    jawK = damp(jawK, s.phase === 'broken' ? 0.35 : air ? 0.4 : 0, 8, dt); fish!.setFx('shadow', shade * 0.94); fish!.setFx('gold', Q.inst.gold ? 1 : 0); const S = (id: string, n: number) => clamp((Q.statuses.find((x) => x.id === id)?.stacks ?? 0) / n); fish!.setFx('freeze', Math.max(S('freeze', 1), S('chill', 10) * 0.45)); fish!.setFx('shock', S('charge', 10)); fish!.setFx('burn', S('burn', 10));
+    fish!.update(f, { speed: landed ? 0.3 : lost ? 4 : Math.min(vh + Math.abs(Q.vy) * 0.3, 24), turn, jaw: jawK, anim: landed ? (small ? 'swim' : 'limp') : lost ? 'dash' : Q.anim, animT: landed || lost ? undefined : Q.animT, limp, hurt }); O.updateMatrixWorld(true); at.copy(fpos); if (d.giant) mouth.copy(at); else fish!.mouth(mouth);
+    // 役鱼、掠食影、真假影
+    for (const e of extra.values()) e.used = false;
+    s.companions.forEach((c) => { const sp = d.species(c.sp), l = clamp((sp.len[0] + sp.len[1]) / 2, 0.25, 9); show('c' + c.uid, sp, l, c.x, c.y, c.z, dt, { fx: 'ghost', v: c.ghost ? 1 : 0.55, anim: c.act === 'bite' ? 'charge' : c.act === 'sing' ? 'sing' : undefined }); });
+    s.chain.predators.forEach((p) => show('p' + p.inst.uid, p.sp, p.inst.len, p.x, p.y, p.z, dt, { gold: p.inst.gold, fx: 'shadow', v: 0.9 - 0.75 * p.gape, jaw: p.gape * 1.2, anim: p.gape > 0 ? 'charge' : undefined }));
+    const D = s.move?.decoys; if (D && s.move!.phase !== 'end') D.forEach((q, i) => { if (q.real) return; const x = B.x - Math.sin(q.bearing) * q.dist, z = B.z - Math.cos(q.bearing) * q.dist; show('d' + i, Q.sp, len, x, Q.y - 0.05 * i, z, dt, { fx: 'shadow', v: 0.35 }); });
+    for (const [k, e] of extra) if (!e.used) { e.k -= dt * 2.5; if (e.k <= 0) { e.v.dispose(); extra.delete(k); } }
+    // ── 弦与钓手 ──
+    const biting = s.phase === 'bite', snapped = s.outcome === 'snapped' || s.outcome === 'released', T = s.line.tension; boat.dip = damp(boat.dip, biting ? (s.bite?.state === 'take' ? 1 : s.bite?.state === 'nibble' ? 0.28 : 0) : 0, 10, dt);
+    if (biting && o.hook && s.bite?.state !== 'take') lineEnd.set(o.hook.x, h(o.hook.x, o.hook.z) - o.hook.depth, o.hook.z); else if (lost && !snapped) { boat.rodTip(tip); lineEnd.lerp(b.copy(tip).setY(tip.y - 1.6), k1(3.5, dt)); } else lineEnd.copy(mouth);
+    const ls: LineState = X?.line ?? LS, ap: AnglerPose = X?.angler ?? AP, rs = s.line.reelSpeed; ls.end.copy(lineEnd); Object.assign(ls, { on: !snapped, tension: lost ? 0.02 : landed ? 0.12 : T, vib: s.phase === 'done' ? 0.05 : s.line.vib, color: o.color, charge: s.line.shock, ice: s.line.ice, heat: s.line.heat });
+    Object.assign(ap, { mode: biting ? 'wait' : landed ? (small ? 'land' : 'cheer') : landK >= 0 ? 'land' : lost ? 'idle' : 'fight', k: landed ? 1 : Math.max(0, landK) * 0.55, lean: s.rod.lean, reel: rs > 0.15 ? clamp(rs / 2.6, 0.2, 1.3) : 0, give: rs < -0.4 || s.line.out > s.line.dist + 2, bend: s.phase === 'done' ? 0.05 : s.rod.bend, strain: smooth(0.62, 1.08, T), face: s.viewYaw });
+    if (!X) boat.update(f, bp, ap, ls); boat.rodTip(tip); boat.head(A);
+    // ── 特效与海面 ──
+    hull.update(dt, boat.marks, { speed: B.speed, yaw: B.yaw, len: blen, beam: d.beam ?? blen * 0.28, slam: ride.slam, wet: ride.wet });
+    fx.fight(s, ev, { tip, fish: mouth, body: at, boat: a.copy(boat.marks.bow).setY(ride.y + 0.7), skillFx: o.skillFx });
+    const sub = -Q.y; if (!landed && !lost && sub > -0.1 && sub < 0.45 + len * 0.45 && vh > 0.6) { wake += vh * dt; const st = 0.35 + len * 0.16; for (let i = 0; wake > st && i < 3; i++) { wake -= st; const e = 1 - sub / (0.45 + len * 0.45); ocean.disturb(Q.x + Math.sin(Q.yaw) * len * 0.3, Q.z + Math.cos(Q.yaw) * len * 0.3, 0.3 + len * 0.16, (0.1 + 0.12 * Math.min(2, len * 0.4)) * e); if (sub < 0.25 + len * 0.2 && vh > 2) ocean.foam(Q.x, Q.z, 0.4 + len * 0.18, 0.28 * e); } }
+    if (T > 0.55 && boat.entryOn && (bleedY += dt * (2 + 5 * T)) > 1) { bleedY = 0; ocean.disturb(boat.entry.x, boat.entry.z, 0.35, 0.1 + 0.12 * T); if (T > 0.8) fx.play('drip', boat.entry, { v: 0.5 }); } // 弦切着水面走，拉得越紧越响
+    if (len > 5 && !landed && !lost) { const e = smooth(3 + len * 0.7, 0.3 * len, sub) * (1 - smooth(0.2, 1.5, Q.y)); bulge.x = Q.x; bulge.z = Q.z; bulge.r = len * 0.62; bulge.h = damp(bulge.h, e * Math.min(2.2, len * 0.045) * (0.5 + 0.5 * smooth(0, 6, vh)), 2, dt); if (bulge.h > 0.02) push(bulge); else pull(bulge); } else { bulge.h = damp(bulge.h, 0, 2, dt); if (bulge.h < 0.02) pull(bulge); }
+    if (ringT < 3) { ringT += dt; ring.b = 1.5 + ringT * ringV; ring.r = ring.b; ring.a = 1.2 + ringT * 0.9; ring.h = ringH * Math.exp(-ringT * 1.1) * smooth(0, 0.15, ringT) * (1 - smooth(2.2, 3, ringT)); push(ring); } else pull(ring);
+    const sf = Math.max(blen * 0.72, 5) + (Math.hypot(Q.x - B.x, Q.z - B.z) < 14 && air ? 5 : 0); engine.setShadowFocus(B.x - Math.sin(B.yaw) * blen * 0.12, 1, B.z - Math.cos(B.yaw) * blen * 0.12, sf);
+    direct(s, real, len, blen, first); project(at, pts.fish); project(A, pts.boat); project(tip, pts.tip);
+    pts.decoys.length = D?.length ?? 0; D?.forEach((q, i) => { const x = B.x - Math.sin(q.bearing) * q.dist, z = B.z - Math.cos(q.bearing) * q.dist; b.set(q.real ? at.x : x, q.real ? at.y : seaY(Q.y, h(x, z)), q.real ? at.z : z); project(b, (pts.decoys[i] ??= [0, 0, 0])); });
+    pts.predators.length = s.chain.predators.length; s.chain.predators.forEach((p, i) => project(b.set(p.x, seaY(p.y, h(p.x, p.z)), p.z), (pts.predators[i] ??= [0, 0, 0])));
+  }
+
+  /** 导演。每个机位给出（位置、看点、视角），按权重叠上去；镜头状态相对船移动，拖舟时不会被甩开 */
+  function direct(s: FightState, dt: number, len: number, blen: number, first: boolean) {
+    const yaw = s.viewYaw, Q = s.fish, B = s.boat, id = boat.id, rig = RIG[id] ?? RIG.sanban!, big = smooth(2, 26, len), dist = Math.hypot(at.x - B.x, at.z - B.z), landed = s.outcome === 'landed', lost = s.phase === 'done' && !landed;
+    fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw)); const E = boat.entryOn ? boat.entry : at, deep = at.y < h(at.x, at.z) - 0.8 - len * 0.3;
+    const air = Q.y > 0.12 && s.phase !== 'done'; w.jump = damp(w.jump, air && landK < 0 ? 1 : 0, air ? 7 : 2.4, dt); w.brk = damp(w.brk, s.phase === 'broken' ? 1 : 0, s.phase === 'broken' ? 4.5 : 2.5, dt); w.land = damp(w.land, s.phase === 'landing' ? 1 : 0, 3, dt); w.hero = damp(w.hero, landK >= 0 || landed ? 1 : 0, 2.6, dt); w.split = damp(w.split, view.shot === 'split' && s.phase !== 'done' && landK < 0 ? 1 : 0, 5, dt); w.under = damp(w.under, view.shot === 'under' && s.phase !== 'done' && landK < 0 ? 1 : 0, 5, dt); w.deep = damp(w.deep, deep ? 1 : 0, 3, dt);
+    // 越肩：钓手压在左下三分之一，弦的入水点与鱼在右上；鱼越大退得越远、抬得越高
+    stand.copy(A); const back = rig[0] + big * 13 + smooth(9, 40, dist) * 1.6, lift = rig[1] + big * 5.5 + smooth(6, 30, dist) * 0.7, side = rig[2] + big * 3; P.copy(stand).addScaledVector(fwd, -back).addScaledVector(right, side); P.y += lift;
+    F.lerpVectors(at, E, w.deep * 0.75); L.copy(stand).addScaledVector(fwd, Math.max(6, dist)); L.lerp(F, 0.62); L.y = lerp(stand.y - 0.6, F.y, clamp(0.5 + dist * 0.012, 0.5, 0.8)); let fov = lerp(46, 38, smooth(10, 45, dist)) + big * 8;
+    const mix = (k: number, px: THREE.Vector3, lk: THREE.Vector3, fv: number) => { if (k > 0.002) { const e = k * k * (3 - 2 * k); P.lerp(px, e); L.lerp(lk, e); fov = lerp(fov, fv, e); } };
+    // 跃水：身子不动，镜头跟着抬、推近
+    if (w.jump > 0.002) { const c = a.copy(P).lerp(at, 0.24), q = c.distanceTo(at), fv = clamp((2 * Math.atan((len * 1.25 + 0.7) / q) * 180) / Math.PI, 20, 52); mix(w.jump * 0.92, c, b.copy(at).lerp(E, 0.12), fv); }
+    // 破势：贴着水面冲到它跟前
+    if (w.brk > 0.002) { const r = 2.1 + len * 1.45, th = lerp(1.35, 0.42, smooth(3, 3 + r, dist)); a.copy(at).addScaledVector(fwd, -r * Math.cos(th)).addScaledVector(right, r * Math.sin(th)); a.y = h(a.x, a.z) + 0.7 + len * 0.26; b.copy(at); b.y = Math.max(at.y, h(at.x, at.z) - 0.4) + len * 0.05; b.addScaledVector(fwd, r * 0.08); mix(w.brk, a, b, 42); } // 鱼贴着船时从舷外侧面拍，免得镜头钻进甲板
+    if (w.land > 0.002) { a.copy(stand).addScaledVector(fwd, -2.1 - big * 9).addScaledVector(right, 2.3 + big * 5 + blen * 0.03); a.y += 0.75 + big * 4; b.lerpVectors(stand, at, 0.62); b.y = lerp(stand.y - 0.8, at.y, 0.5); mix(w.land * (1 - w.hero), a, b, 44 + big * 6); }
+    // 起鱼：从舷外低处绕到人前
+    if (w.hero > 0.002) { const sm = len < 1.35, th = lerp(0.7, sm ? 2.55 : 1.35, smooth(0.25, 1, landK < 0 ? 1 : landK)), R = (sm ? 2.7 : 3.4 + len * 0.95) + blen * 0.02; a.copy(stand).addScaledVector(fwd, -Math.cos(th) * R).addScaledVector(right, Math.sin(th) * R); a.y = Math.max(stand.y - (sm ? 0.25 : 0.4) + big * 5, h(a.x, a.z) + 0.6); if (sm) { b.copy(stand); b.y -= 0.42; b.lerp(at, landK > 0.6 ? 0.42 : 0.5); } else { b.lerpVectors(stand, at, 0.6); b.y += 0.2; } mix(w.hero, a, b, sm ? 40 : 46); }
+    // 水下与分水镜：在鱼的斜后方，朝向与越肩一致，玩家的左右不会反
+    if (w.under > 0.002) { const r = 1.5 + len * 1.55; a.copy(at).addScaledVector(fwd, -r).addScaledVector(right, r * 0.36); a.y = Math.min(at.y + 0.25 + len * 0.22, h(a.x, a.z) - 0.4); b.copy(at).addScaledVector(fwd, len * 0.1); b.y += len * 0.04; mix(w.under, a, b, 50); }
+    if (w.split > 0.002) { const r = 2.6 + len * 1.9; a.copy(at).addScaledVector(fwd, -r).addScaledVector(right, r * 0.32); a.y = h(a.x, a.z) + 0.02; b.copy(at).addScaledVector(fwd, len * 0.3); b.y = lerp(a.y, at.y, 0.5); mix(w.split, a, b, 56); } ocean.split.on = w.split;
+    if (lost && doneT > 0.2) { b.copy(stand).addScaledVector(fwd, 9); b.y = stand.y - 0.5; mix(smooth(0.2, 1.6, doneT), P.clone(), b, 46); }
+    if (w.under < 0.3 && w.split < 0.3) P.y = Math.max(P.y, h(P.x, P.z) + 0.55);
+    want.fov = fov; want.cutaway = w.hero;
+    // 平滑：先跟着船平移，再趋近目标
+    const mv = a.set(B.x, 0, B.z).sub(last); last.set(B.x, 0, B.z); if (!cs.on) { cs.on = true; cs.pos.copy(cam.position); cam.getWorldDirection(b); cs.look.copy(cam.position).addScaledVector(b, Math.max(8, cam.position.distanceTo(at))); cs.fov = cam.fov; } else if (mv.lengthSq() < 100) { cs.pos.add(mv); cs.look.add(mv); }
+    if (cut) { cs.pos.copy(P); cs.look.copy(L); cs.fov = fov; cut = false; } else { const fast = Math.max(w.jump, w.brk * 0.7), kp = k1(first ? 2 : 3.2 + 1.8 * fast, dt), kl = k1(4.5 + 6 * fast, dt); cs.pos.lerp(P, kp); cs.look.lerp(L, kl); cs.fov = damp(cs.fov, fov, 4, dt); }
+    if (view.shot === 'split' && w.split > 0.6) cs.pos.y = lerp(cs.pos.y, h(cs.pos.x, cs.pos.z) + 0.02, 0.6);
+    trauma = Math.max(0, trauma - dt * 1.7); const tr = reduced ? 0 : trauma * trauma * view.shakeK, t = doneT + engine.time;
+    if (view.drive > 0) { const k = view.drive; if (k >= 1) { cam.position.copy(cs.pos); cam.fov = cs.fov; } else { cam.position.lerp(cs.pos, k); cam.fov = lerp(cam.fov, cs.fov, k); } cam.up.copy(up); cam.lookAt(cs.look); cam.rotateZ((-B.roll * 0.12 - s.rod.lean[0] * 0.012) * (1 - w.hero) + tr * 0.03 * Math.sin(t * 47)); cam.rotateX(tr * 0.028 * Math.sin(t * 61 + 1)); cam.rotateY(tr * 0.028 * Math.sin(t * 53 + 2)); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
+    // 后期情绪：破势与起鱼压上信箱边，弦快断时四角发暗
+    const fo = d.sky?.focus, hot = smooth(0.9, 1.15, s.line.tension) * (s.phase === 'fight' ? 1 : 0), low = 1 - smooth(0.08, 0.3, s.line.hp / Math.max(1, s.line.hpMax)); foc.flash *= Math.exp(-dt * 9); foc.letterbox = damp(foc.letterbox, Math.max(w.brk * 0.05, landK >= 0 ? 0.075 : 0) * (landed && doneT > 1.6 ? 0 : 1), 5, dt); foc.vignette = damp(foc.vignette, clamp(0.35 * w.brk + 0.35 * hot + (s.phase === 'fight' ? 0.4 * low : 0) + 0.2 * w.land), 5, dt); foc.desat = damp(foc.desat, lost ? 0.45 * smooth(0, 0.5, doneT) : (s.phase === 'fight' ? 0.3 * low : 0), 4, dt); foc.chroma = damp(foc.chroma, reduced ? 0 : 0.5 * hot + 0.4 * trauma * trauma, 9, dt); if (fo) Object.assign(fo, foc);
+  }
+  const view: FightView = {
+    update, pts, shot: 'auto', drive: 1, want, focus: foc, ride, get fish() { return fish; }, at, get settled() { return doneT > 1.1; }, shakeK: 1, setReduced(on) { reduced = on; }, cut() { cut = true; },
+    dispose() { if (dead) return; dead = true; fx.fight(null, []); hull.stop(); fish?.dispose(); for (const e of extra.values()) e.v.dispose(); extra.clear(); pull(bulge); pull(ring); ocean.split.on = 0; if (d.sky) Object.assign(d.sky.focus, { vignette: 0, desat: 0, chroma: 0, flash: 0, letterbox: 0 }); },
+  };
+  void TAU; return view;
+}

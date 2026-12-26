@@ -1,5 +1,5 @@
 // 平衡工具：八派 × 十四种搏法 × 鱼级，机器人真打。
-//   npx tsx tools/balance.ts heat  [--tiers=3,6,8] [--seeds=8] [--bot=1]   热力表（中位时长 ÷ TTK，括号里是胜率）
+//   npx tsx tools/balance.ts heat  [--tiers=3,6,8] [--seeds=8] [--bot=1] [--brief]   热力表（中位时长 ÷ TTK，括号里是胜率）
 //   npx tsx tools/balance.ts gate  [--seeds=16]                            三档机器人 × 十级，对照验收线
 //   npx tsx tools/balance.ts src   [--tiers=6] [--schools=tiangong]        伤害来源占比、各技能施放次数
 //   npx tsx tools/balance.ts cull  [--tiers=6]                             剔除测试：摘掉一件，时长变化多少
@@ -74,8 +74,10 @@ async function heat() {
   const S = list<Who>('schools', ['plain', ...SCHOOLS]), Y = list('styles', STYLES), T = tiers([3, 6, 8]), B = +(args.bot ?? 1), jobs: Job[] = [];
   for (const tier of T) for (const who of S) for (const style of Y) for (const seed of seeds(8)) jobs.push({ who, style, tier, seed, bot: B });
   const out = await runAll(jobs), m = group(jobs, out, (j) => `${j.tier}|${j.who}|${j.style}`), all = group(jobs, out, (j) => `${j.tier}|${j.who}`);
-  for (const t of T) { console.log(`\n${t} 级 · 机器人 ${B} · 中位时长 ÷ TTK（胜率% 只在不满时标出）`); console.log(pad('', 6) + Y.map((y) => pad(ZH[y]!, 10)).join('') + pad('合计', 11) + pad('比白板', 8)); const base = median((all.get(`${t}|plain`) ?? []).filter((x) => x.win).map((x) => x.r));
+  if (!args.brief) for (const t of T) { console.log(`\n${t} 级 · 机器人 ${B} · 中位时长 ÷ TTK（胜率% 只在不满时标出）`); console.log(pad('', 6) + Y.map((y) => pad(ZH[y]!, 10)).join('') + pad('合计', 11) + pad('比白板', 8)); const base = median((all.get(`${t}|plain`) ?? []).filter((x) => x.win).map((x) => x.r));
     for (const s of S) { const a = all.get(`${t}|${s}`)!; console.log(pad(ZH[s]!, 6) + Y.map((y) => pad(cell(m.get(`${t}|${s}|${y}`)), 10)).join('') + pad(cell(a), 11) + pad((median(a.filter((x) => x.win).map((x) => x.r)) / base).toFixed(2), 8)); } }
+  const by = group(jobs, out, (j) => `${j.who}|${j.style}`), who = group(jobs, out, (j) => j.who); console.log('\n总表（各级并在一起）。最顺最逆按「输算两倍时长」的几何均值排；验收：胜 75~92，时长 0.8~1.25，顺逆 ≥1.5 倍，最逆胜率 ≥55');
+  for (const s of S) { const q = Y.map((y) => ({ y, o: by.get(`${s}|${y}`)! })).map((x) => ({ ...x, v: mean(x.o) })).sort((a, b) => a.v - b.v), lo = q[0]!, hi = q[q.length - 1]!; console.log(pad(ZH[s]!, 6) + ' 分级 ' + T.map((t) => pad(cell(all.get(`${t}|${s}`)), 9)).join('') + `  总 ${cell(who.get(s))}`.padEnd(16) + `顺 ${q.slice(0, 3).map((x) => ZH[x.y] + x.v.toFixed(2)).join(' ')}  逆 ${q.slice(-3).reverse().map((x) => ZH[x.y] + x.v.toFixed(2)).join(' ')}  相差 ${(hi.v / lo.v).toFixed(2)}  最低胜率 ${Math.round(Math.min(...q.map((x) => winRate(x.o))) * 100)}`); }
   if (args.json) console.log(JSON.stringify([...m].map(([k, o]) => [k, score(o), winRate(o)])));
 }
 async function gate() {

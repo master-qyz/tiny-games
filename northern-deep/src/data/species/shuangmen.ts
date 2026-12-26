@@ -25,7 +25,7 @@ export const SHUANGMEN: Species[] = [
   },
   {
     id: 'beijixue', name: '北极鳕', epithet: '冰缝里的租客', regions: ['shuangmen'], tier: 2, rarity: 1, clan: 'bottom', len: [0.16, 0.36], k: 0.0078,
-    zones: ['ice'], depth: [0, 110], baits: ['shrimp', 'worm', 'cold'], eats: ['maolin', 'bingtianshi'], style: 'diver', stat: { stam: 0.8, pull: 0.85, agility: 1.1, posture: 0.75 },
+    zones: ['ice'], depth: [0, 110], baits: ['shrimp', 'worm', 'cold'], eats: ['maolin', 'bingtianshi', 'hanfei', 'beijixue'], style: 'diver', stat: { stam: 0.8, pull: 0.85, agility: 1.1, posture: 0.75 },
     moves: [{ id: 'reefrun', p: { depth: 5, speed: 1.2 } }, { id: 'burrow', w: 0.5, p: { n: 2, gap: 0.6 } }], motif: { notes: [3, 0, 3], beats: [0.5, 0.75, 0.25], bpm: 108, timbre: 'pluck' },
     look: { body: 'fusiform', h: 0.18, w: 0.12, head: 0.28, jaw: 0.35, eye: 1.4, tail: 'fork', tailSize: 0.8, dorsal: { shape: 'split', size: 0.8 }, col: { back: [0.13, 0.11, 0.1], side: [0.3, 0.27, 0.25], belly: [0.72, 0.72, 0.7], fin: [0.06, 0.055, 0.06] }, pat: { kind: 'mottle', scale: 12, amt: 0.35, col: [0.07, 0.06, 0.06] }, shine: 0.3 },
     value: 0.9, tactic: '冰底下全是它家的门。一咬钩就抬竿紧收，别让它把头塞进缝里；塞进去了就绷着弦，敲两下门。', lore: '它血里有样东西，叫水结不成冰。冬天整片海都硬了，只有它还软着，躺在冰缝里翻个身，嫌隔壁吵。', schooling: 40,
@@ -40,7 +40,7 @@ export const SHUANGMEN: Species[] = [
   },
   {
     id: 'ebing', name: '鳄冰鱼', epithet: '一身白血', regions: ['shuangmen'], tier: 3, rarity: 2, clan: 'bottom', len: [0.35, 0.68], k: 0.0065,
-    zones: ['ice', 'deep'], depth: [30, 220], baits: ['fish', 'shrimp', 'cold'], eats: ['silver', 'beijixue'], style: 'spinner', stat: { speed: 0.95, pull: 0.95 },
+    zones: ['ice', 'deep'], depth: [30, 220], baits: ['fish', 'shrimp', 'cold'], eats: ['silver', 'beijixue', 'yuanqi', 'ebing'], style: 'spinner', stat: { speed: 0.95, pull: 0.95 },
     moves: [{ id: 'frostline' }, { id: 'dash', w: 0.8, p: { dist: 12 } }, { id: 'headshake', w: 0.5 }],
     strings: [{ seq: ['dash', 'frostline'] }], motif: { notes: [4, 3, 1], beats: [0.5, 0.5, 1.5], bpm: 84, timbre: 'glass' },
     look: { body: 'gar', h: 0.15, w: 0.13, head: 0.34, snout: 0.35, jaw: 0.2, eye: 1.3, tail: 'round', dorsal: { shape: 'split', size: 1.1 }, pectoral: 1.5, col: { back: [0.42, 0.5, 0.56], side: [0.62, 0.7, 0.76], belly: [0.86, 0.9, 0.93], fin: [0.6, 0.7, 0.78] }, pat: { kind: 'bands', scale: 5, amt: 0.35, col: [0.2, 0.26, 0.32] }, translucent: 0.6, shine: 0.25 },
@@ -48,7 +48,7 @@ export const SHUANGMEN: Species[] = [
   },
   {
     id: 'hongdian', name: '红点鲑', epithet: '红着肚皮逆水走', regions: ['shuangmen'], tier: 4, rarity: 2, clan: 'hunter', len: [0.45, 0.95], k: 0.011,
-    zones: ['shore', 'ice', 'open'], depth: [0, 45], times: ['dawn', 'day', 'dusk'], baits: ['fish', 'shiny', 'shrimp', 'live'], eats: ['silver'], style: 'jumper', stat: { speed: 1.2, agility: 1.15, stam: 0.95 },
+    zones: ['shore', 'ice', 'open'], depth: [0, 45], times: ['dawn', 'day', 'dusk'], baits: ['fish', 'shiny', 'shrimp', 'live'], eats: ['silver', 'hongdian'], style: 'jumper', stat: { speed: 1.2, agility: 1.15, stam: 0.95 },
     moves: [{ id: 'leap' }, { id: 'cut' }, { id: 'dash', w: 0.6 }, { id: 'triple', from: 2, w: 0.7 }],
     strings: [{ seq: ['cut', 'leap'] }, { seq: ['dash', 'triple'], from: 2 }], motif: { notes: [2, 4, 5, 7], beats: [0.25, 0.25, 0.5, 1], bpm: 132, timbre: 'flute' },
     look: { body: 'fusiform', h: 0.23, w: 0.12, head: 0.22, jaw: 0.3, tail: 'fork', tailSize: 0.9, dorsal: { shape: 'triangle', size: 0.9, at: 0.48 }, col: { back: [0.04, 0.12, 0.13], side: [0.3, 0.2, 0.13], belly: [0.86, 0.14, 0.03], fin: [0.78, 0.16, 0.05], accent: [0.9, 0.9, 0.88] }, pat: { kind: 'spots', scale: 11, amt: 0.7, col: [0.9, 0.46, 0.36] }, shine: 0.45, swim: { freq: 1.2 } },
@@ -56,7 +56,7 @@ export const SHUANGMEN: Species[] = [
   },
   {
     id: 'diwangxie', name: '帝王蟹', epithet: '横着走，有资格', regions: ['shuangmen'], tier: 4, rarity: 2, clan: 'shell', len: [0.8, 1.7], k: 0.003,
-    zones: ['ice', 'deep'], depth: [35, 260], baits: ['fish', 'blood', 'squid'], eats: ['bottom'], style: 'brawler', stat: { speed: 0.75, pull: 1.1, posture: 1.25, stam: 0.95 },
+    zones: ['ice', 'deep'], depth: [35, 260], baits: ['fish', 'blood', 'squid'], eats: ['bottom', 'diwangxie'], style: 'brawler', stat: { speed: 0.75, pull: 1.1, posture: 1.25, stam: 0.95 },
     moves: [{ id: 'zigzag', p: { flip: 2, force: 0.85 } }, { id: 'armor', w: 0.8 }, { id: 'suction', w: 0.5, p: { n: 3 } }],
     strings: [{ seq: ['zigzag', 'armor'] }], motif: { notes: [0, 3, 0, -2], beats: [0.5, 0.5, 0.5, 1], bpm: 100, timbre: 'drum' },
     look: { body: 'crab', h: 0.24, w: 0.9, eye: 0.6, tail: 'none', col: { back: [0.4, 0.045, 0.025], side: [0.55, 0.09, 0.045], belly: [0.76, 0.6, 0.42], fin: [0.5, 0.08, 0.05] }, pat: { kind: 'mottle', scale: 9, amt: 0.4, col: [0.22, 0.02, 0.02] }, extras: ['spikes', 'crown'], shine: 0.2 },
@@ -64,7 +64,7 @@ export const SHUANGMEN: Species[] = [
   },
   {
     id: 'langyu', name: '花狼鱼', epithet: '牙口比脾气还坏', regions: ['shuangmen'], tier: 5, rarity: 2, clan: 'eel', len: [0.9, 1.8], k: 0.0085,
-    zones: ['ice', 'deep'], depth: [30, 260], baits: ['shrimp', 'squid', 'fish', 'live'], eats: ['shell', 'yuanqi', 'ebing'], style: 'brawler', stat: { speed: 0.85, pull: 1.2, temper: 1.2 },
+    zones: ['ice', 'deep'], depth: [30, 260], baits: ['shrimp', 'squid', 'fish', 'live'], eats: ['shell', 'yuanqi', 'ebing', 'yongdie'], style: 'brawler', stat: { speed: 0.85, pull: 1.2, temper: 1.2 },
     moves: [{ id: 'headshake', p: { cycles: 3, inT: 0.5, outT: 0.45 } }, { id: 'burrow', w: 0.7 }, { id: 'charge', w: 0.6 }, { id: 'ram', from: 2, w: 0.5 }],
     strings: [{ seq: ['headshake', 'burrow'] }, { seq: ['charge', 'headshake'], from: 2 }], motif: { notes: [0, -1, 0, -2], beats: [0.25, 0.25, 0.25, 1], bpm: 116, timbre: 'drum' },
     look: { body: 'eel', h: 0.17, w: 0.13, head: 0.24, jaw: 0.6, eye: 0.7, tail: 'pointed', dorsal: { shape: 'long', size: 0.9 }, pectoral: 1.5, col: { back: [0.3, 0.23, 0.1], side: [0.46, 0.36, 0.17], belly: [0.62, 0.55, 0.38], fin: [0.36, 0.28, 0.13] }, pat: { kind: 'spots', scale: 8, amt: 0.95, col: [0.025, 0.02, 0.018] }, extras: ['tusks'], shine: 0.1 },
@@ -88,7 +88,7 @@ export const SHUANGMEN: Species[] = [
   },
   {
     id: 'zhibing', name: '陟冰', epithet: '背着一块冬天上来', regions: ['shuangmen'], tier: 6, rarity: 3, clan: 'ancient', len: [1.8, 3.2], k: 0.02,
-    zones: ['ice', 'open'], depth: [10, 180], times: ['dawn', 'day'], baits: ['cold', 'plant', 'worm', 'live'], eats: ['bottom', 'hongdian'], style: 'brawler', stat: { speed: 0.9, pull: 1.15, posture: 1.2 },
+    zones: ['ice', 'open'], depth: [10, 180], times: ['dawn', 'day'], baits: ['cold', 'plant', 'worm', 'live'], eats: ['bottom', 'hongdian', 'langyu'], style: 'brawler', stat: { speed: 0.9, pull: 1.15, posture: 1.2 },
     moves: [{ id: 'charge', p: { speed: 0.9 } }, { id: 'armor', w: 0.7 }, { id: 'frostline', w: 0.6 }, { id: 'ram', from: 2 }],
     strings: [{ seq: ['armor', 'charge'] }, { seq: ['frostline', 'ram'], from: 2 }], motif: { notes: [0, 2, 1, 4], beats: [1, 1, 0.5, 1.5], bpm: 76, timbre: 'drum' },
     look: { body: 'koi', h: 0.34, w: 0.22, head: 0.26, eye: 0.8, hump: 0.5, belly: 0.2, tail: 'fan', dorsal: { shape: 'low', size: 0.6 }, col: { back: [0.16, 0.34, 0.44], side: [0.36, 0.54, 0.6], belly: [0.84, 0.88, 0.9], fin: [0.24, 0.42, 0.5], accent: [0.7, 0.9, 0.95] }, pat: { kind: 'scales', scale: 9, amt: 0.8, col: [0.08, 0.2, 0.28] }, extras: ['icicles', 'crystals', 'barbel'], shine: 0.35, irid: 0.2 },
@@ -96,7 +96,7 @@ export const SHUANGMEN: Species[] = [
   },
   {
     id: 'shizong', name: '狮鬃水母', epithet: '披头散发的太阳', regions: ['shuangmen'], tier: 6, rarity: 2, clan: 'jelly', len: [1.6, 3.6], k: 0.008,
-    zones: ['open', 'deep'], depth: [0, 130], baits: ['shrimp', 'fish', 'squid', 'glow'], eats: ['silver', 'yuanqi', 'hongdian'], style: 'spinner', stat: { speed: 0.6, pull: 1.05, stam: 1.05, posture: 0.9 },
+    zones: ['open', 'deep'], depth: [0, 130], baits: ['shrimp', 'fish', 'squid', 'glow'], eats: ['silver', 'yuanqi', 'hongdian', 'chuixiao', 'shizong'], style: 'spinner', stat: { speed: 0.6, pull: 1.05, stam: 1.05, posture: 0.9 },
     moves: [{ id: 'roll', p: { turns: 2.5 } }, { id: 'gulp', w: 0.6 }, { id: 'shock', w: 0.7 }, { id: 'twist', from: 2 }],
     strings: [{ seq: ['gulp', 'roll'] }, { seq: ['shock', 'twist'], from: 2 }], motif: { notes: [2, 3, 2, 0, 2], beats: [1, 0.5, 0.5, 1, 1], bpm: 64, timbre: 'voice' },
     look: { body: 'jelly', h: 0.45, w: 0.5, eye: 0, tail: 'none', col: { back: [0.58, 0.1, 0.02], side: [0.82, 0.28, 0.05], belly: [0.92, 0.56, 0.18], fin: [0.76, 0.3, 0.09] }, pat: { kind: 'stripesV', scale: 8, amt: 0.5, col: [0.4, 0.05, 0.02] }, translucent: 0.55, extras: ['streamers', 'beard'], swim: { freq: 0.6, amp: 1.2 } },
@@ -104,7 +104,7 @@ export const SHUANGMEN: Species[] = [
   },
   {
     id: 'shuisha', name: '睡鲨', epithet: '四百年没睡醒', regions: ['shuangmen'], tier: 7, rarity: 3, clan: 'ancient', len: [4, 6.6], k: 0.0085,
-    zones: ['deep'], depth: [60, 900], chainOnly: true, baits: ['live', 'blood'], eats: ['yongdie', 'hunter', 'eel'], style: 'lurker', stat: { speed: 0.55, pull: 1.15, stam: 1.2, temper: 0.75 },
+    zones: ['deep'], depth: [60, 900], chainOnly: true, baits: ['live', 'blood'], eats: ['yongdie', 'hunter', 'eel', 'zhibing', 'baijing'], style: 'lurker', stat: { speed: 0.55, pull: 1.15, stam: 1.2, temper: 0.75 },
     moves: [{ id: 'feign', p: { dur1: 2.2 } }, { id: 'suction', w: 0.9, p: { n: 6 } }, { id: 'headshake', w: 0.4, p: { inT: 0.9, outT: 0.9 } }, { id: 'deadweight', from: 2 }, { id: 'sounding', from: 2, w: 0.8, p: { speed: 1 } }, { id: 'tow', from: 3, p: { speed: 4.5, turnEvery: 3 } }],
     strings: [{ seq: ['suction', 'feign'] }, { seq: ['deadweight', 'feign', 'sounding'], from: 2 }, { seq: ['feign', 'tow'], from: 3 }], motif: { notes: [0, -3, -2], beats: [3, 2, 3], bpm: 44, timbre: 'horn' },
     look: { body: 'shark', h: 0.2, w: 0.18, head: 0.24, snout: 0.12, eye: 0.35, tail: 'hetero', tailSize: 0.8, dorsal: { shape: 'triangle', size: 0.35, at: 0.55 }, pectoral: 0.6, col: { back: [0.085, 0.085, 0.08], side: [0.135, 0.13, 0.12], belly: [0.2, 0.19, 0.175], fin: [0.08, 0.08, 0.075], eye: [0.5, 0.62, 0.56] }, pat: { kind: 'mottle', scale: 14, amt: 0.35, col: [0.05, 0.05, 0.048] }, shine: 0.05, swim: { freq: 0.35, amp: 0.7 } },
@@ -112,7 +112,7 @@ export const SHUANGMEN: Species[] = [
   },
   {
     id: 'baijing', name: '白鲸', epithet: '海上金丝雀', regions: ['shuangmen'], tier: 7, rarity: 3, clan: 'whale', len: [4, 5.6], k: 0.0143,
-    zones: ['deep', 'open'], depth: [0, 350], baits: ['song', 'fish', 'squid'], eats: ['yongdie', 'hongdian', 'silver'], style: 'singer', stat: { speed: 0.95, pull: 1, cunning: 1.2, temper: 0.9 },
+    zones: ['deep', 'open'], depth: [0, 350], baits: ['song', 'fish', 'squid'], eats: ['yongdie', 'hongdian', 'silver', 'chuixiao'], style: 'singer', stat: { speed: 0.95, pull: 1, cunning: 1.2, temper: 0.9 },
     moves: [{ id: 'song' }, { id: 'pulse', w: 0.8, p: { n: 5, bpm: 108 } }, { id: 'puffup', w: 0.6, p: { cycles: 2 } }, { id: 'bolt', w: 0.5 }, { id: 'glide', from: 2 }, { id: 'chord', from: 3 }],
     strings: [{ seq: ['pulse', 'song'] }, { seq: ['puffup', 'song', 'glide'], from: 2 }, { seq: ['pulse', 'chord'], from: 3 }], motif: { notes: [4, 5, 7, 9, 7, 5], beats: [0.5, 0.25, 0.5, 0.25, 0.5, 1], bpm: 104, timbre: 'voice' },
     look: { body: 'whale', h: 0.23, w: 0.22, head: 0.2, snout: 0.08, eye: 0.35, hump: 0.1, tail: 'lunate', dorsal: { shape: 'none' }, pectoral: 0.8, col: { back: [0.84, 0.87, 0.88], side: [0.88, 0.9, 0.9], belly: [0.9, 0.9, 0.88], fin: [0.78, 0.82, 0.84], eye: [0.02, 0.02, 0.03] }, pat: { kind: 'plain' }, shine: 0.2, swim: { freq: 0.7 } },
@@ -138,7 +138,7 @@ export const SHUANGMEN: Species[] = [
     id: 'xuanying', name: '玄英', epithet: '冬天本人', regions: ['shuangmen'], tier: 10, pow: 10, rarity: 5, clan: 'whale', len: [700, 760], k: 0.01,
     zones: ['deep'], depth: [0, 900], chainOnly: true, baits: ['song'], style: 'tower', stat: { speed: 0.6, pull: 1.2, temper: 0.8 },
     moves: [{ id: 'roll', p: { turns: 4 } }, { id: 'frostline', p: { turns: 3 } }, { id: 'song', w: 0.7 }, { id: 'sounding', from: 2 }, { id: 'wavewall', from: 2 }, { id: 'deadweight', from: 2 }, { id: 'glide', from: 2 }, { id: 'chord', from: 3 }],
-    strings: [{ seq: ['frostline', 'roll'] }, { seq: ['sounding', 'roll', 'wavewall'], from: 2 }, { seq: ['chord', 'deadweight'], from: 3 }], motif: { notes: [-3, -3, -1, 0, -3], beats: [4, 2, 2, 4, 6], bpm: 40, timbre: 'voice' },
+    strings: [{ seq: ['frostline', 'roll'] }, { seq: ['sounding', 'roll', 'wavewall'], from: 2 }, { seq: ['chord', 'deadweight'], from: 3 }], motif: { notes: [-3, -3, -1, 0, -3], beats: [2, 1, 1, 2, 3], bpm: 44, timbre: 'voice' },
     look: { body: 'whale', h: 0.3, w: 0.3, head: 0.34, eye: 0.12, hump: 0.8, tail: 'lunate', tailSize: 1.1, dorsal: { shape: 'none' }, col: { back: [0.6, 0.72, 0.8], side: [0.26, 0.46, 0.58], belly: [0.05, 0.16, 0.26], fin: [0.2, 0.38, 0.5], eye: [0.4, 0.8, 1] }, pat: { kind: 'cracks', scale: 3, amt: 0.8, col: [0.08, 0.32, 0.5] }, extras: ['icicles', 'crystals'], shine: 0.4, translucent: 0.2, glow: { col: [0.1, 0.45, 0.8], amt: 0.35, kind: 'belly' }, swim: { freq: 0.15 } },
     value: 4, tactic: '冰山不是冰山。线从它背上的裂隙下去，别在一处耗太久。它翻身之前歌会停，那一停就是你掉头的时候。', lore: '冬天有个别名叫玄英。它一翻身，底下那九成就见了天，全是蓝的。翻完它长长出了口气，那口气飘到南边，就是第一场雪。',
   },

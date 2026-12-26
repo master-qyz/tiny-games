@@ -11,7 +11,7 @@ export const TIANHAI: Species[] = [
   },
   {
     id: 'xuejiu', name: '学鸠', epithet: '飞不远，话不少', regions: ['tianhai'], tier: 2, rarity: 1, clan: 'silver', len: [0.15, 0.32], k: 0.008,
-    zones: ['sky', 'open'], depth: [0, 110], baits: ['worm', 'plant', 'shrimp'], eats: ['chenai'], style: 'jumper', stat: { stam: 0.75, pull: 0.7, speed: 1.2, temper: 1.2, posture: 0.7 },
+    zones: ['sky', 'open'], depth: [0, 110], baits: ['worm', 'plant', 'shrimp'], eats: ['chenai', 'xuxu'], style: 'jumper', stat: { stam: 0.75, pull: 0.7, speed: 1.2, temper: 1.2, posture: 0.7 },
     moves: [{ id: 'skyrun', p: { dist: 13 } }, { id: 'leap', w: 0.5, p: { height: 0.5, air: 0.7 } }], motif: { notes: [5, 4, 5, 2], beats: [0.25, 0.25, 0.25, 0.25], bpm: 168, timbre: 'pluck' },
     look: { body: 'flying', h: 0.22, w: 0.14, snout: 0.16, eye: 1.3, tail: 'fork', dorsal: { shape: 'low', size: 0.6, at: 0.6 }, pectoral: 1.5, col: { back: [0.3, 0.17, 0.08], side: [0.6, 0.43, 0.27], belly: [0.9, 0.84, 0.72], fin: [0.42, 0.26, 0.14] }, pat: { kind: 'spots', scale: 10, amt: 0.6, col: [0.18, 0.09, 0.04] }, extras: ['crest'], shine: 0.2, swim: { freq: 1.6 } },
     value: 0.95, tactic: '噌地起飞，没几丈就一头栽下来。放线由它飞，栽下来那一下顿住。它会说是故意的。', lore: '听说有只大鸟要飞九万里，它笑了一下午：从这朵云到那朵云，不也是飞吗？平心而论，它飞得挺开心的。', schooling: 30,
@@ -41,7 +41,7 @@ export const TIANHAI: Species[] = [
   },
   {
     id: 'dahu', name: '大瓠', epithet: '大得没处用', regions: ['tianhai'], tier: 4, rarity: 1, clan: 'bottom', len: [0.6, 1.3], k: 0.035,
-    zones: ['sky', 'open'], depth: [0, 200], baits: ['worm', 'shrimp', 'hot', 'live'], eats: ['silver', 'xuxu'], style: 'drifter', stat: { speed: 0.6, pull: 1.1, stam: 1.05, temper: 0.85 },
+    zones: ['sky', 'open'], depth: [0, 200], baits: ['worm', 'shrimp', 'hot', 'live'], eats: ['silver', 'xuxu', 'yema', 'zhaosan'], style: 'drifter', stat: { speed: 0.6, pull: 1.1, stam: 1.05, temper: 0.85 },
     moves: [{ id: 'puffup', p: { cycles: 3, inT: 0.85, outT: 0.7 } }, { id: 'headshake', w: 0.5 }, { id: 'deadweight', from: 2, w: 0.8, p: { n: 4 } }],
     strings: [{ seq: ['headshake', 'puffup'] }, { seq: ['puffup', 'deadweight'], from: 2 }], motif: { notes: [0, 1, 0, -1], beats: [1, 1, 1, 2], bpm: 66, timbre: 'horn' },
     look: { body: 'puffer', h: 0.6, w: 0.56, eye: 0.9, hump: 0.4, tail: 'fan', tailSize: 0.6, dorsal: { shape: 'low', size: 0.5, at: 0.75 }, col: { back: [0.46, 0.5, 0.12], side: [0.72, 0.72, 0.28], belly: [0.9, 0.88, 0.6], fin: [0.34, 0.46, 0.12] }, pat: { kind: 'stripesH', scale: 9, amt: 0.5, col: [0.3, 0.4, 0.08] }, shine: 0.35, swim: { freq: 0.8, amp: 0.4 } },

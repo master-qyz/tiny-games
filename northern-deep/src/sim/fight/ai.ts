@@ -156,7 +156,7 @@ export function resolve(S: Sim, r: Run, g: Grade, via: Via) {
   } else {
     const pf = g === 'perfect'; if (pf) rs.perfects++; else rs.goods++; s.combo++; rs.maxCombo = Math.max(rs.maxCombo, s.combo); S.emit({ k: 'counter', move: m.id, tech, grade: g, combo: s.combo });
     S.cleanse(); S.gainJin(pf ? JIN.perfect : JIN.good); S.unhook(pf ? -12 : -5); S.addQuality(pf ? 6 : 2.5);
-    const total = Math.min(m.tell + m.dur, (r.real.tell + r.real.dur) * 1.5); S.damage(total * (pf ? 1 : 0.45), 'counter', { tags: ['counter', tech], crit: 'roll' });
+    const total = Math.min(m.tell + m.dur, (r.real.tell + r.real.dur) * 1.5); S.damage(total * (pf ? 1 : 0.4), 'counter', { tags: ['counter', tech], crit: 'roll' });
     S.posture(def.posture[pf ? 0 : 1] * (m.early ? 1.35 : 1) * (STRIKEY.has(tech) ? 1 + (S.st.strike - 1) * 0.5 : 1), 'counter'); detonate(S, pf);
     S.recent.counters++; if (S.recent.counters % 3 === 0) refill(S);
     S.ctxs.fire1('counter', { move: def, tech, grade: g }); ai.endT = pf ? 0.5 : 0.38; ai.stagger = pf ? 0.9 : 0.45; if (pf) s.fish.open = OPEN.dur;

@@ -38,14 +38,14 @@ export const QINGLUO: Species[] = [
   },
   {
     id: 'modou', name: '墨斗', epithet: '一肚子墨水，没写过一个字', regions: ['qingluo'], tier: 2, rarity: 1, clan: 'ink', len: [0.15, 0.38], k: 0.02,
-    zones: ['reef', 'weed', 'shore'], depth: [3, 28], times: ['dusk', 'night', 'dawn'], baits: ['shrimp', 'glow', 'fish'], style: 'trickster', stat: { stam: 0.8, pull: 0.8, cunning: 1.3 },
+    zones: ['reef', 'weed', 'shore'], depth: [3, 28], times: ['dusk', 'night', 'dawn'], baits: ['shrimp', 'glow', 'fish'], eats: ['silver', 'xiaochou', 'haima', 'modou'], style: 'trickster', stat: { stam: 0.8, pull: 0.8, cunning: 1.3 },
     moves: [{ id: 'ink', p: { n: 2 } }, { id: 'dash', w: 0.6, p: { dist: 7 } }], motif: { notes: [3, 0, 4], beats: [0.5, 0.75, 0.25], bpm: 118, timbre: 'pluck' },
     look: { body: 'squid', h: 0.3, w: 0.2, eye: 1.3, tail: 'none', col: { back: [0.3, 0.13, 0.08], side: [0.5, 0.3, 0.22], belly: [0.82, 0.78, 0.72], fin: [0.7, 0.62, 0.58], eye: [0.75, 0.7, 0.3] }, pat: { kind: 'stripesV', scale: 13, amt: 0.75, col: [0.82, 0.72, 0.6] }, shine: 0.1, irid: 0.45, translucent: 0.15, swim: { freq: 0.8 } },
     value: 1, tactic: '一喷墨就别瞪着眼找了。竿慢慢扫，弦在哪一格震，它就在哪一格。', lore: '它有三颗心，八九个主意，偏偏没有骨气。骨头倒有一块，渔家晒干了，刮粉给孩子止血。',
   },
   {
     id: 'shiban', name: '青石斑', epithet: '石头成精', regions: ['qingluo'], tier: 3, rarity: 1, clan: 'bottom', len: [0.4, 0.9], k: 0.017,
-    zones: ['reef', 'wreck'], depth: [8, 40], baits: ['fish', 'squid', 'shrimp', 'live'], eats: ['reef', 'silver'], style: 'diver', stat: { pull: 1.15, speed: 0.75, stam: 1.05 },
+    zones: ['reef', 'wreck'], depth: [8, 40], baits: ['fish', 'squid', 'shrimp', 'live'], eats: ['reef', 'silver', 'modou', 'gudi'], style: 'diver', stat: { pull: 1.15, speed: 0.75, stam: 1.05 },
     moves: [{ id: 'reefrun' }, { id: 'burrow', w: 0.7 }, { id: 'headshake' }],
     strings: [{ seq: ['headshake', 'reefrun'] }], motif: { notes: [0, 0, -1], beats: [1, 0.5, 1.5], bpm: 72, timbre: 'drum' },
     look: { body: 'slab', h: 0.36, w: 0.22, head: 0.36, jaw: 0.5, eye: 0.8, belly: 0.3, tail: 'round', dorsal: { shape: 'spiny', size: 1 }, col: { back: [0.16, 0.17, 0.09], side: [0.34, 0.3, 0.17], belly: [0.55, 0.5, 0.36], fin: [0.2, 0.2, 0.12] }, pat: { kind: 'mottle', scale: 7, amt: 0.8, col: [0.09, 0.08, 0.05] }, shine: 0.05 },
@@ -77,7 +77,7 @@ export const QINGLUO: Species[] = [
   },
   {
     id: 'guitoudao', name: '鬼头刀', epithet: '海里会变脸的彩虹', regions: ['qingluo'], tier: 4, rarity: 2, clan: 'hunter', len: [0.7, 1.6], k: 0.0085,
-    zones: ['open', 'wreck'], depth: [0, 25], times: ['day', 'dusk'], baits: ['fish', 'squid', 'shiny', 'live'], eats: ['silver', 'ink'], style: 'jumper', stat: { speed: 1.25, agility: 1.2, stam: 0.95 },
+    zones: ['open', 'wreck'], depth: [0, 25], times: ['day', 'dusk'], baits: ['fish', 'squid', 'shiny', 'live'], eats: ['silver', 'ink', 'guitoudao'], style: 'jumper', stat: { speed: 1.25, agility: 1.2, stam: 0.95 },
     moves: [{ id: 'leap' }, { id: 'dash' }, { id: 'cut' }, { id: 'triple', from: 2, w: 0.6 }],
     strings: [{ seq: ['dash', 'leap'] }, { seq: ['leap', 'cut', 'leap'], from: 2 }], motif: { notes: [0, 2, 4, 5], beats: [0.5, 0.25, 0.25, 1], bpm: 126, timbre: 'flute' },
     look: { body: 'slab', h: 0.24, w: 0.1, head: 0.2, hump: 0.55, tail: 'fork', tailSize: 1.3, dorsal: { shape: 'long', size: 1.4 }, col: { back: [0.02, 0.32, 0.42], side: [0.36, 0.72, 0.18], belly: [0.9, 0.78, 0.12], fin: [0.05, 0.36, 0.6] }, pat: { kind: 'spots', scale: 18, amt: 0.5, col: [0.02, 0.25, 0.5] }, shine: 0.7, irid: 0.6, swim: { freq: 1.2 } },
@@ -85,7 +85,7 @@ export const QINGLUO: Species[] = [
   },
   {
     id: 'qianman', name: '钱鳗', epithet: '浑身是钱，一文不给', regions: ['qingluo'], tier: 4, rarity: 2, clan: 'eel', len: [0.75, 1.4], k: 0.0022,
-    zones: ['reef', 'wreck'], depth: [4, 38], times: ['dusk', 'night'], baits: ['fish', 'blood', 'squid'], eats: ['reef', 'bottom', 'ink'], style: 'spinner', stat: { stam: 1.05, speed: 0.8, cunning: 1.2, pull: 1.05 },
+    zones: ['reef', 'wreck'], depth: [4, 38], times: ['dusk', 'night'], baits: ['fish', 'blood', 'squid'], eats: ['reef', 'bottom', 'ink', 'gudi', 'eel'], style: 'spinner', stat: { stam: 1.05, speed: 0.8, cunning: 1.2, pull: 1.05 },
     moves: [{ id: 'roll' }, { id: 'burrow', w: 0.8, p: { gap: 0.6 } }, { id: 'headshake', w: 0.5 }, { id: 'twist', from: 2, w: 0.8 }],
     strings: [{ seq: ['burrow', 'roll'] }, { seq: ['headshake', 'twist'], from: 2 }], motif: { notes: [0, 1, 2, 1, 0, -1], beats: [0.5, 0.25, 0.25, 0.25, 0.25, 1.5], bpm: 92, timbre: 'pluck' },
     look: { body: 'eel', h: 0.075, w: 0.05, head: 0.12, jaw: 0.2, eye: 0.7, tail: 'pointed', dorsal: { shape: 'long', size: 0.9 }, col: { back: [0.34, 0.22, 0.04], side: [0.6, 0.44, 0.1], belly: [0.75, 0.62, 0.28], fin: [0.4, 0.27, 0.06], eye: [0.85, 0.82, 0.7] }, pat: { kind: 'rosette', scale: 11, amt: 0.95, col: [0.05, 0.03, 0.015] }, shine: 0.25, swim: { freq: 0.7, amp: 1.3 } },
@@ -93,7 +93,7 @@ export const QINGLUO: Species[] = [
   },
   {
     id: 'huangqi', name: '黄鳍', epithet: '赶路的，别挡道', regions: ['qingluo'], tier: 5, rarity: 2, clan: 'hunter', len: [1.2, 2], k: 0.0185,
-    zones: ['open', 'deep'], depth: [5, 85], times: ['dawn', 'day', 'dusk'], baits: ['fish', 'squid', 'live'], eats: ['silver', 'ink'], style: 'runner', stat: { stam: 1.1, pull: 1.1, speed: 1.3, agility: 0.85 },
+    zones: ['open', 'deep'], depth: [5, 85], times: ['dawn', 'day', 'dusk'], baits: ['fish', 'squid', 'live'], eats: ['silver', 'ink', 'guitoudao', 'huangqi'], style: 'runner', stat: { stam: 1.1, pull: 1.1, speed: 1.3, agility: 0.85 },
     moves: [{ id: 'bolt', p: { dist: 50 } }, { id: 'dive', w: 0.9, p: { depth: 18 } }, { id: 'headshake', w: 0.5 }, { id: 'vortex', from: 2, w: 0.7, p: { speed: 5 } }],
     strings: [{ seq: ['bolt', 'dive'] }, { seq: ['dive', 'headshake', 'vortex'], from: 2 }], motif: { notes: [0, 0, 2, 4, 5], beats: [0.5, 0.25, 0.25, 0.5, 1.5], bpm: 132, timbre: 'drum' },
     look: { body: 'fusiform', h: 0.27, w: 0.2, head: 0.27, eye: 0.8, tail: 'lunate', tailSize: 1.25, dorsal: { shape: 'split', size: 1.5 }, anal: 2.4, pectoral: 1.5, col: { back: [0.015, 0.04, 0.13], side: [0.5, 0.55, 0.6], belly: [0.86, 0.87, 0.88], fin: [0.9, 0.68, 0.04], accent: [0.9, 0.72, 0.08] }, pat: { kind: 'gradient', amt: 0.8 }, shine: 0.8, irid: 0.35, swim: { freq: 1.4, amp: 0.7 } },
@@ -109,7 +109,7 @@ export const QINGLUO: Species[] = [
   },
   {
     id: 'huiqingsha', name: '灰鲭鲨', epithet: '一支长了牙的箭', regions: ['qingluo'], tier: 6, rarity: 3, clan: 'hunter', len: [2.2, 3.7], k: 0.0095, chainOnly: true,
-    zones: ['open', 'deep', 'wreck'], depth: [5, 120], baits: ['live', 'blood'], eats: ['huangqi', 'guitoudao', 'yaofen', 'qianman'], style: 'brawler', stat: { stam: 1, pull: 1.2, speed: 1.4, temper: 1.3 },
+    zones: ['open', 'deep', 'wreck'], depth: [5, 120], baits: ['live', 'blood'], eats: ['huangqi', 'guitoudao', 'yaofen', 'qianman', 'huiqingsha'], style: 'brawler', stat: { stam: 1, pull: 1.2, speed: 1.4, temper: 1.3 },
     moves: [{ id: 'charge', p: { speed: 1.35 } }, { id: 'leap', w: 0.9, p: { height: 1.7, air: 1.25 } }, { id: 'bolt', w: 0.7 }, { id: 'ram', from: 2, w: 0.9 }],
     strings: [{ seq: ['charge', 'leap'] }, { seq: ['bolt', 'ram'], from: 2 }], motif: { notes: [0, -1, 0, 3], beats: [0.25, 0.25, 0.25, 1.25], bpm: 138, timbre: 'horn' },
     look: { body: 'shark', h: 0.19, w: 0.17, head: 0.26, snout: 0.15, eye: 1.1, tail: 'lunate', tailSize: 1.15, dorsal: { shape: 'triangle', size: 1, at: 0.42 }, pectoral: 1.1, col: { back: [0.03, 0.07, 0.2], side: [0.16, 0.24, 0.38], belly: [0.88, 0.89, 0.9], fin: [0.05, 0.09, 0.2], eye: [0.01, 0.01, 0.015] }, pat: { kind: 'counter', amt: 1 }, shine: 0.45, swim: { freq: 1.3, amp: 0.75 } },

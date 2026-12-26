@@ -111,7 +111,7 @@ it('全书鱼魄不重名', () => { const mine = new Set(SEAS.flatMap((s) => Obj
 
 // ───── 假 ctx ─────
 const songs: SongDef[] = [{ id: 'a', name: '甲', seq: [0, 1, 3], desc: () => '', play() {} }, { id: 'b', name: '乙', seq: [2, 4, 3], desc: () => '', play() {} }];
-const skill = (id: string, o: Partial<ActiveSkill> = {}): ActiveSkill => ({ id, name: id, school: 'jinglei', cost: 20, cd: 8, tags: [], desc: () => '', cast() {}, ai: () => 0.5, ...o });
+const skill = (id: string, o: Partial<ActiveSkill> = {}): ActiveSkill => ({ id, name: id, school: 'jinglei', cost: 20, cd: 8, tags: [], desc: () => '', cast() {}, ai: () => 0.8, ...o });
 const loadout = (passives: Loadout['passives'] = []) => plainLoadout(7, { songs, actives: [{ def: skill('s1'), lv: 1 }, { def: skill('g1', { perFight: true, charges: 2 }), lv: 1 }], passives, companions: [{ uid: 'm', sp: 'shading', clan: 'silver', tier: 2, lv: 5 }] });
 const FX = new RegExp(`^(${FX_ELEM.join('|')})\\.(${FX_FORM.join('|')})$`);
 /** 热路径里跑几百万次，expect 太慢 */
@@ -172,7 +172,7 @@ it('带进真的搏鱼里也不出岔子，三阶都有动静', { timeout: 60000
     const sim = new Sim({ fish: { uid: 'x', sp: sp.id, len, mass: sp.k * len ** 3 * 1000, tier: sp.tier, pow: 7, seed: 1 }, loadout: loadout(all.slice(q, q + 6).map((p) => ({ def: spy(p, seen), lv: 3 }))), env: { ...plainEnv('leize'), weather: 'storm', wind: 16 }, region: 'leize', seed: 11 + q + n, boat: { x: 0, z: 0, yaw: 0 }, hook: { x: 2, z: -40, depth: 24 }, floor: 60, skipBite: true });
     // 机器人只顾把弦养在正区里；隔一阵替它换个打法，让松、满、慢、快、静的条件都轮得到
     for (let i = 0; i < 60 * 90 && sim.state.phase !== 'done'; i++) {
-      const o = B(sim.state, sim.ctx), T = sim.state.line.tension, w = Math.floor(i / 420) % 5, inp: FightInput = sim.state.move ? o : w === 1 ? { ...o, reel: false, give: T > 0.25 && i % 420 < 200, strike: false } : w === 2 ? { ...o, reel: T < 0.95, give: false, lean: [i % 60 < 30 ? 1 : -1, 1] } : w === 3 ? { ...NO_INPUT, lean: [0, 0], give: T > 0.95 } : w === 4 ? { ...o, strike: i % 60 === 0, reel: T < 0.6, give: T > 0.68, amt: Math.min(1, Math.abs(T - 0.64) * 6) } : o;
+      const o = B(sim.state, sim.ctx), T = sim.state.line.tension, w = Math.floor(i / 420) % 6, u = i % 90, inp: FightInput = sim.state.move ? o : w === 1 ? { ...o, reel: false, give: T > 0.25 && i % 420 < 200, strike: false } : w === 2 ? { ...o, reel: T < 0.95, give: false, lean: [i % 60 < 30 ? 1 : -1, 1] } : w === 3 ? { ...NO_INPUT, lean: [0, 0], give: T > 0.95 } : w === 5 ? { ...NO_INPUT, reel: u < 12, give: u >= 14 && u < 26, strike: u === 30 } : w === 4 ? { ...o, strike: i % 60 === 0, reel: T < 0.6, give: T > 0.68, amt: Math.min(1, Math.abs(T - 0.64) * 6) } : o;
       sim.step(inp); sim.state.line.hp = Math.max(sim.state.line.hp, 40); sim.state.line.hook = 0; if (i % 60 === 0) sim.drain(); if (i < 4800) sim.state.fish.stamina = Math.max(sim.state.fish.stamina, sim.state.fish.staminaMax * 0.3);
     }
     const f = sim.state.fish; expect([f.x, f.y, f.z, f.stamina, sim.state.line.hp, sim.state.line.tension, sim.state.jin].every(Number.isFinite), sp.id).toBe(true);

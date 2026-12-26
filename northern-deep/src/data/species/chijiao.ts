@@ -24,7 +24,7 @@ export const CHIJIAO: Species[] = [
   },
   {
     id: 'suoyu', name: '蓑鲉', epithet: '和你一样，也披蓑衣', regions: ['chijiao'], tier: 3, rarity: 2, clan: 'reef', len: [0.38, 0.6], k: 0.014,
-    zones: ['reef', 'cave'], depth: [4, 50], times: ['dusk', 'night', 'dawn'], baits: ['shrimp', 'fish', 'live'], eats: ['silver', 'tanque'], style: 'brawler', stat: { stam: 0.95, speed: 0.6, temper: 0.9, pull: 0.9, posture: 1.1 },
+    zones: ['reef', 'cave'], depth: [4, 50], times: ['dusk', 'night', 'dawn'], baits: ['shrimp', 'fish', 'live'], eats: ['silver', 'tanque', 'jiashi'], style: 'brawler', stat: { stam: 0.95, speed: 0.6, temper: 0.9, pull: 0.9, posture: 1.1 },
     moves: [{ id: 'gulp', p: { cycles: 2, inT: 0.9, outT: 1.15 } }, { id: 'cut', w: 0.7, p: { force: 0.8 } }, { id: 'burnline', w: 0.6, p: { landWin: 0.45 } }],
     strings: [{ seq: ['cut', 'gulp'] }], motif: { notes: [3, 2, 3, 0], beats: [1, 0.5, 0.5, 1.5], bpm: 82, timbre: 'bell' },
     look: { body: 'slab', h: 0.34, w: 0.2, head: 0.36, eye: 1, tail: 'fan', pectoral: 2.8, pelvic: 1.6, dorsal: { shape: 'spiny', size: 2.2 }, col: { back: [0.4, 0.05, 0.03], side: [0.62, 0.12, 0.07], belly: [0.86, 0.72, 0.66], fin: [0.7, 0.2, 0.12] }, pat: { kind: 'stripesV', scale: 12, amt: 1, col: [0.88, 0.82, 0.76] }, extras: ['streamers', 'spikes'], shine: 0.1, swim: { freq: 0.5, amp: 0.6 } },
@@ -32,7 +32,7 @@ export const CHIJIAO: Species[] = [
   },
   {
     id: 'jiashi', name: '假石', epithet: '不是挂底，是它', regions: ['chijiao'], tier: 3, rarity: 1, clan: 'bottom', len: [0.4, 0.62], k: 0.032,
-    zones: ['reef', 'shore'], depth: [1, 30], baits: ['fish', 'live', 'shrimp', 'blood'], eats: ['tanque', 'yanli'], style: 'lurker', stat: { stam: 1.1, pull: 1, speed: 0.4, posture: 1.2, cunning: 1.2 },
+    zones: ['reef', 'shore'], depth: [1, 30], baits: ['fish', 'live', 'shrimp', 'blood'], eats: ['tanque', 'yanli', 'suoyu'], style: 'lurker', stat: { stam: 1.1, pull: 1, speed: 0.4, posture: 1.2, cunning: 1.2 },
     moves: [{ id: 'suction', p: { n: 4 } }, { id: 'wallcling', w: 0.7, p: { n: 3, gap: 0.55 } }, { id: 'feign', w: 0.4, p: { dur1: 1.4 } }],
     strings: [{ seq: ['wallcling', 'suction'] }], motif: { notes: [-1, 0, -1], beats: [2, 0.5, 1.5], bpm: 64, timbre: 'drum' },
     look: { body: 'angler', h: 0.4, w: 0.36, head: 0.48, jaw: 0.9, eye: 0.4, tail: 'round', tailSize: 0.7, dorsal: { shape: 'spiny', size: 0.8 }, col: { back: [0.09, 0.07, 0.06], side: [0.2, 0.13, 0.1], belly: [0.36, 0.28, 0.22], fin: [0.16, 0.1, 0.08] }, pat: { kind: 'mottle', scale: 6, amt: 1, col: [0.34, 0.16, 0.09] }, extras: ['moss', 'coral'], shine: 0, swim: { freq: 0.5 } },
@@ -48,7 +48,7 @@ export const CHIJIAO: Species[] = [
   },
   {
     id: 'zhijian', name: '炙鲣', epithet: '外焦里嫩，天生的', regions: ['chijiao'], tier: 4, rarity: 1, clan: 'silver', len: [0.5, 0.95], k: 0.0178,
-    zones: ['open', 'vent'], depth: [0, 60], times: ['dawn', 'day', 'dusk'], baits: ['fish', 'shiny', 'shrimp'], eats: ['tanque', 'yanli'], style: 'runner', stat: { stam: 0.9, speed: 1.35, agility: 1.05, pull: 1 },
+    zones: ['open', 'vent'], depth: [0, 60], times: ['dawn', 'day', 'dusk'], baits: ['fish', 'shiny', 'shrimp'], eats: ['tanque', 'yanli', 'zhijian'], style: 'runner', stat: { stam: 0.9, speed: 1.35, agility: 1.05, pull: 1 },
     moves: [{ id: 'dash', p: { dist: 17 } }, { id: 'zigzag', w: 0.7 }, { id: 'burnline', w: 0.4 }, { id: 'bolt', from: 2, w: 0.7, p: { dist: 38 } }],
     strings: [{ seq: ['zigzag', 'dash'] }, { seq: ['dash', 'zigzag', 'bolt'], from: 2 }], motif: { notes: [0, 2, 0, 2, 4, 2], beats: [0.25, 0.25, 0.25, 0.25, 0.5, 0.5], bpm: 164, timbre: 'drum' },
     look: { body: 'fusiform', h: 0.25, w: 0.2, head: 0.26, tail: 'lunate', tailSize: 1.1, dorsal: { shape: 'split', size: 0.9 }, col: { back: [0.1, 0.045, 0.04], side: [0.36, 0.3, 0.42], belly: [0.84, 0.82, 0.84], fin: [0.16, 0.08, 0.07], accent: [0.85, 0.3, 0.05] }, pat: { kind: 'stripesH', scale: 6, amt: 0.9, col: [0.08, 0.05, 0.08] }, shine: 0.8, irid: 0.3, swim: { freq: 1.7, amp: 0.7 } },
@@ -56,7 +56,7 @@ export const CHIJIAO: Species[] = [
   },
   {
     id: 'jiaomo', name: '焦墨', epithet: '画了八遍，都不满意', regions: ['chijiao'], tier: 4, rarity: 3, clan: 'ink', len: [0.6, 1.25], k: 0.012,
-    zones: ['cave', 'reef', 'vent'], depth: [8, 70], times: ['dusk', 'night'], baits: ['shrimp', 'shiny', 'fish'], eats: ['shell', 'reef', 'jiashi'], style: 'trickster', stat: { stam: 0.95, pull: 1.05, cunning: 1.4, speed: 0.9 },
+    zones: ['cave', 'reef', 'vent'], depth: [8, 70], times: ['dusk', 'night'], baits: ['shrimp', 'shiny', 'fish'], eats: ['shell', 'reef', 'jiashi', 'jiaji', 'jiaomo', 'xizhao'], style: 'trickster', stat: { stam: 0.95, pull: 1.05, cunning: 1.4, speed: 0.9 },
     moves: [{ id: 'ink', p: { n: 3 } }, { id: 'wallcling', w: 0.8, p: { n: 4, gap: 0.44 } }, { id: 'mirage', from: 2, w: 0.6, p: { n: 3 } }],
     strings: [{ seq: ['wallcling', 'ink'] }, { seq: ['ink', 'wallcling', 'mirage'], from: 2 }], motif: { notes: [1, 4, 0, 3, -1], beats: [0.5, 0.25, 0.75, 0.25, 1.25], bpm: 108, timbre: 'pluck' },
     look: { body: 'octo', h: 0.34, w: 0.34, eye: 1.1, tail: 'none', col: { back: [0.035, 0.028, 0.028], side: [0.12, 0.04, 0.025], belly: [0.72, 0.3, 0.14], fin: [0.2, 0.06, 0.03], eye: [0.85, 0.62, 0.1] }, pat: { kind: 'mottle', scale: 9, amt: 0.7, col: [0.36, 0.1, 0.04] }, shine: 0.15, swim: { freq: 0.7 } },
@@ -80,7 +80,7 @@ export const CHIJIAO: Species[] = [
   },
   {
     id: 'yinxian', name: '引线', epithet: '点着了就别回头', regions: ['chijiao'], tier: 5, rarity: 2, clan: 'eel', len: [1.3, 2.5], k: 0.0013,
-    zones: ['vent', 'cave'], depth: [15, 100], times: ['dusk', 'night', 'dawn'], baits: ['worm', 'hot', 'blood'], eats: ['shell', 'reef', 'bottom'], style: 'spinner', stat: { stam: 0.95, agility: 1.3, pull: 0.9, temper: 1.2 },
+    zones: ['vent', 'cave'], depth: [15, 100], times: ['dusk', 'night', 'dawn'], baits: ['worm', 'hot', 'blood'], eats: ['shell', 'reef', 'bottom', 'jiaomo', 'xizhao', 'yinxian'], style: 'spinner', stat: { stam: 0.95, agility: 1.3, pull: 0.9, temper: 1.2 },
     moves: [{ id: 'roll', p: { turns: 2.5 } }, { id: 'burnline', w: 0.9 }, { id: 'burrow', w: 0.5, p: { gap: 0.5 } }, { id: 'twist', from: 2, w: 0.9 }],
     strings: [{ seq: ['roll', 'burnline'] }, { seq: ['twist', 'burnline'], from: 2 }], motif: { notes: [0, 1, 2, 3, 4, 6], beats: [0.25, 0.25, 0.25, 0.25, 0.25, 1], bpm: 150, timbre: 'flute' },
     look: { body: 'eel', h: 0.032, w: 0.03, head: 0.07, eye: 0.9, tail: 'pointed', dorsal: { shape: 'long', size: 0.5 }, col: { back: [0.2, 0.19, 0.18], side: [0.34, 0.32, 0.3], belly: [0.5, 0.46, 0.42], fin: [0.28, 0.24, 0.22], accent: [0.9, 0.3, 0.04] }, pat: { kind: 'gradient', amt: 1, col: [0.8, 0.22, 0.03] }, glow: { col: [2, 0.55, 0.08], amt: 0.8, kind: 'line' }, shine: 0.05, swim: { freq: 1, amp: 1.5 } },
@@ -88,7 +88,7 @@ export const CHIJIAO: Species[] = [
   },
   {
     id: 'shaohuogun', name: '烧火棍', epithet: '灶王爷落水那年丢的', regions: ['chijiao'], tier: 5, rarity: 2, clan: 'hunter', len: [1.2, 1.95], k: 0.007,
-    zones: ['reef', 'open'], depth: [1, 45], times: ['day', 'dusk'], baits: ['shiny', 'fish', 'live'], eats: ['silver', 'reef'], style: 'brawler', stat: { stam: 0.95, speed: 1.35, temper: 1.35, pull: 1 },
+    zones: ['reef', 'open'], depth: [1, 45], times: ['day', 'dusk'], baits: ['shiny', 'fish', 'live'], eats: ['silver', 'reef', 'jiaomo', 'shaohuogun'], style: 'brawler', stat: { stam: 0.95, speed: 1.35, temper: 1.35, pull: 1 },
     moves: [{ id: 'charge', p: { speed: 1.3 } }, { id: 'dash', w: 0.8, p: { dist: 13 } }, { id: 'cut', w: 0.6 }, { id: 'rebound', from: 2 }],
     strings: [{ seq: ['dash', 'charge'] }, { seq: ['cut', 'rebound'], from: 2 }], motif: { notes: [4, 0, 0, 4], beats: [0.25, 0.5, 0.25, 1], bpm: 142, timbre: 'drum' },
     look: { body: 'gar', h: 0.105, w: 0.09, head: 0.27, snout: 0.13, jaw: 0.7, eye: 1, tail: 'fork', tailSize: 1.1, dorsal: { shape: 'split', size: 0.7 }, col: { back: [0.03, 0.028, 0.03], side: [0.16, 0.15, 0.16], belly: [0.6, 0.56, 0.54], fin: [0.05, 0.045, 0.045], accent: [0.85, 0.28, 0.04] }, pat: { kind: 'bands', scale: 10, amt: 0.5, col: [0.03, 0.025, 0.025] }, shine: 0.6, swim: { freq: 1.5, amp: 0.6 } },
@@ -96,7 +96,7 @@ export const CHIJIAO: Species[] = [
   },
   {
     id: 'yujin', name: '余烬', epithet: '看着熄了，先别伸手', regions: ['chijiao'], tier: 6, rarity: 4, clan: 'abyss', len: [1.4, 2.8], k: 0.019,
-    zones: ['deep', 'vent'], depth: [70, 175], times: ['night', 'dusk'], weathers: ['ash', 'cloudy', 'storm'], baits: ['glow', 'live', 'hot'], eats: ['silver', 'ink', 'eel'], style: 'lurker', stat: { stam: 1.05, pull: 1.1, cunning: 1.4, speed: 0.75 },
+    zones: ['deep', 'vent'], depth: [70, 175], times: ['night', 'dusk'], weathers: ['ash', 'cloudy', 'storm'], baits: ['glow', 'live', 'hot'], eats: ['silver', 'ink', 'eel', 'xizhao', 'nuanlu', 'chifan', 'yujin'], style: 'lurker', stat: { stam: 1.05, pull: 1.1, cunning: 1.4, speed: 0.75 },
     moves: [{ id: 'feign' }, { id: 'burnline', p: { landWin: 0.36 } }, { id: 'gulp', w: 0.6 }, { id: 'sounding', from: 2, w: 0.9 }],
     strings: [{ seq: ['feign', 'burnline'] }, { seq: ['sounding', 'feign', 'burnline'], from: 2 }], motif: { notes: [-3, -3, 0, -3], beats: [2, 2, 0.5, 2.5], bpm: 50, timbre: 'voice' },
     look: { body: 'angler', h: 0.46, w: 0.38, head: 0.46, jaw: 0.6, eye: 0.5, tail: 'round', tailSize: 0.8, dorsal: { shape: 'low', size: 0.5, at: 0.7 }, col: { back: [0.02, 0.018, 0.018], side: [0.045, 0.038, 0.036], belly: [0.1, 0.05, 0.04], fin: [0.06, 0.03, 0.025], eye: [0.9, 0.35, 0.05] }, pat: { kind: 'cracks', scale: 7, amt: 0.9, col: [0.7, 0.16, 0.02] }, glow: { col: [2.2, 0.5, 0.06], amt: 0.75, kind: 'pattern' }, extras: ['lavaCracks'], shine: 0, swim: { freq: 0.5 } },
@@ -104,7 +104,7 @@ export const CHIJIAO: Species[] = [
   },
   {
     id: 'chifan', name: '赤帆', epithet: '喊它的名字，全船都往饭桌跑', regions: ['chijiao'], tier: 6, rarity: 3, clan: 'bill', len: [2.2, 3.4], k: 0.0042,
-    zones: ['open'], depth: [0, 60], times: ['day', 'dusk'], weathers: ['clear', 'cloudy', 'ash'], baits: ['fish', 'squid', 'live', 'shiny'], eats: ['silver'], style: 'jumper', stat: { stam: 0.95, speed: 1.5, agility: 1.15, pull: 1.05 },
+    zones: ['open'], depth: [0, 60], times: ['day', 'dusk'], weathers: ['clear', 'cloudy', 'ash'], baits: ['fish', 'squid', 'live', 'shiny'], eats: ['silver', 'shaohuogun'], style: 'jumper', stat: { stam: 0.95, speed: 1.5, agility: 1.15, pull: 1.05 },
     moves: [{ id: 'leap', p: { height: 1.3, air: 1.1 } }, { id: 'hookthrow', w: 0.8 }, { id: 'skyrun', w: 0.7, p: { dist: 36 } }, { id: 'triple', from: 2, p: { height: 1.2 } }],
     strings: [{ seq: ['skyrun', 'leap'] }, { seq: ['hookthrow', 'triple'], from: 2 }], motif: { notes: [0, 2, 4, 7, 5], beats: [0.25, 0.25, 0.25, 1, 0.75], bpm: 146, timbre: 'horn' },
     look: { body: 'bill', h: 0.16, w: 0.1, head: 0.2, snout: 0.24, eye: 0.9, tail: 'lunate', tailSize: 1.3, dorsal: { shape: 'sail', size: 2 }, pelvic: 1.6, col: { back: [0.03, 0.035, 0.1], side: [0.24, 0.24, 0.34], belly: [0.84, 0.82, 0.8], fin: [0.72, 0.05, 0.02], accent: [0.88, 0.16, 0.03] }, pat: { kind: 'stripesV', scale: 14, amt: 0.4, col: [0.5, 0.42, 0.42] }, extras: ['sail'], shine: 0.7, irid: 0.35, swim: { freq: 1.5, amp: 0.7 } },
@@ -112,7 +112,7 @@ export const CHIJIAO: Species[] = [
   },
   {
     id: 'tiejiang', name: '铁匠', epithet: '在火山口里打铁的鲨', regions: ['chijiao'], tier: 7, rarity: 4, clan: 'hunter', len: [4, 6], k: 0.0062, chainOnly: true,
-    zones: ['vent', 'deep', 'open'], depth: [15, 140], weathers: ['ash', 'storm', 'cloudy'], baits: ['live'], eats: ['shaohuogun', 'chifan', 'nuanlu', 'yujin', 'zhijian'], style: 'brawler', stat: { stam: 1.05, pull: 1.2, speed: 1.05, temper: 1.2, posture: 1.1 },
+    zones: ['vent', 'deep', 'open'], depth: [15, 140], weathers: ['ash', 'storm', 'cloudy'], baits: ['live'], eats: ['shaohuogun', 'chifan', 'nuanlu', 'yujin', 'zhijian', 'tiejiang'], style: 'brawler', stat: { stam: 1.05, pull: 1.2, speed: 1.05, temper: 1.2, posture: 1.1 },
     moves: [{ id: 'drum', p: { n: 6, bpm: 112 } }, { id: 'charge', w: 0.9 }, { id: 'sweep', from: 2 }, { id: 'ram', from: 2, w: 0.9 }, { id: 'tow', from: 3, w: 0.8, p: { speed: 9 } }],
     strings: [{ seq: ['charge', 'drum'] }, { seq: ['drum', 'sweep'], from: 2 }, { seq: ['drum', 'ram', 'tow'], from: 3 }], motif: { notes: [0, 0, 3, 0, 0, 3], beats: [0.5, 0.25, 0.75, 0.5, 0.25, 0.75], bpm: 112, timbre: 'bell' },
     look: { body: 'shark', h: 0.17, w: 0.16, head: 0.22, eye: 0.8, tail: 'hetero', tailSize: 1.3, dorsal: { shape: 'triangle', size: 1.7, at: 0.36 }, col: { back: [0.13, 0.11, 0.1], side: [0.26, 0.22, 0.2], belly: [0.78, 0.74, 0.7], fin: [0.15, 0.12, 0.11], accent: [0.6, 0.22, 0.06] }, pat: { kind: 'patch', scale: 6, amt: 0.35, col: [0.34, 0.14, 0.06] }, extras: ['hammer'], shine: 0.3, swim: { freq: 0.9 } },
@@ -138,7 +138,7 @@ export const CHIJIAO: Species[] = [
     id: 'rongji', name: '熔脊', epithet: '打鼾的那座山', regions: ['chijiao'], tier: 10, pow: 6, rarity: 5, clan: 'ancient', len: [1400, 1700], k: 0.016, chainOnly: true,
     zones: ['deep'], depth: [120, 180], baits: ['song'], style: 'tower', stat: { stam: 0.85, speed: 0.45, agility: 0.3, temper: 0.9 },
     moves: [{ id: 'gulp', p: { cycles: 3, inT: 1.4, outT: 1.4 } }, { id: 'burnline' }, { id: 'dive', w: 0.7, p: { depth: 30 } }, { id: 'sweep', from: 2 }, { id: 'wavewall', from: 2 }, { id: 'deadweight', from: 3 }],
-    strings: [{ seq: ['gulp', 'burnline'] }, { seq: ['dive', 'sweep', 'wavewall'], from: 2 }, { seq: ['gulp', 'burnline', 'deadweight'], from: 3 }], motif: { notes: [-5, -5, -3, 0, -5], beats: [2, 2, 1, 1, 6], bpm: 42, timbre: 'drum' },
+    strings: [{ seq: ['gulp', 'burnline'] }, { seq: ['dive', 'sweep', 'wavewall'], from: 2 }, { seq: ['gulp', 'burnline', 'deadweight'], from: 3 }], motif: { notes: [-5, -5, -3, 0, -5], beats: [2, 1, 1, 1, 4], bpm: 46, timbre: 'drum' },
     look: { body: 'gar', h: 0.16, w: 0.17, head: 0.24, snout: 0.08, jaw: 0.4, eye: 0.25, hump: 0.8, tail: 'fan', tailSize: 0.9, dorsal: { shape: 'spiny', size: 1.8 }, col: { back: [0.035, 0.03, 0.03], side: [0.08, 0.065, 0.06], belly: [0.3, 0.1, 0.04], fin: [0.06, 0.045, 0.04], accent: [0.9, 0.34, 0.05], eye: [0.9, 0.5, 0.08] }, pat: { kind: 'cracks', scale: 6, amt: 1, col: [0.8, 0.2, 0.03] }, glow: { col: [3, 0.75, 0.09], amt: 1, kind: 'pattern' }, extras: ['lavaCracks', 'armor', 'spikes'], shine: 0, swim: { freq: 0.1, amp: 0.4 } },
     value: 5, tactic: '山吸气，海就往里退，这时放；山吐气，海往外涌，这时收。吐完必喷火，弦浸进水里。跟着它的呼吸走，别跟着你自己的心跳走。', lore: '人们一直以为山在打鼾。后来才明白，打鼾的确实是山，只是山也有做梦的时候。它梦见自己还很小，能钻进一只螺里。',
   },

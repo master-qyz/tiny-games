@@ -5,7 +5,7 @@ import { TECH_INFO } from '../core/types';
 import { MOVES } from '../data/moves';
 import { cls, h } from './dom';
 import { btn, chip, option, segs, slider, split, toggle } from './dom-kit';
-import { registerPanel } from './dom-panel';
+import { hasPanel, registerPanel } from './dom-panel';
 import { TechDemo } from './hud-demo';
 import { icon } from './icons';
 
@@ -24,12 +24,12 @@ export function registerBuiltins(S: SettingsPort) {
   });
   registerPanel('pause', (c) => {
     c.title('歇一歇'); const it = (ic: string, t: string, f: () => void, key = '') => h('button.pz-b', { 'data-f': t, onclick: f }, icon(ic), t, key && h('em.key', null, key)), go = (a: string) => () => { c.close(); S.act(a); };
-    c.body.append(h('div.pz', null, it('play', '接着来', go('resume'), 'Esc'), !S.inFight() && [it('quest', '事项', () => c.ui.open('quest')), it('book', '图鉴', () => c.ui.open('dex')), it('compass', '海图', () => c.ui.open('chart')), it('save', '存档', () => c.ui.open('save'))], it('gear', '设置', () => c.ui.open('settings')), it('help', '键位与手法', () => c.ui.open('help')), S.inFight() && it('close', '割线放它走', async () => { if (await c.confirm({ title: '割断线？', text: '这条鱼会走，弦韧不会再伤。', ok: '割断' })) go('cut')(); }), it('sail', '回到标题', async () => { if (await c.confirm({ title: '回到标题？', text: S.inFight() ? '这一竿不会留下。' : '进度已经记下。', ok: '回去' })) go('quit')(); })));
+    c.body.append(h('div.pz', null, it('play', '接着来', go('resume'), 'Esc'), !S.inFight() && [it('quest', '事项', () => c.ui.open('quest')), it('book', '图鉴', () => c.ui.open('dex')), it('compass', '海图', () => c.ui.open('chart')), it('camera', '拍张照', go('photo'), 'P'), it('save', '存档', () => c.ui.open('save'))], it('gear', '设置', () => c.ui.open('settings')), it('help', '键位与手法', () => c.ui.open('help')), S.inFight() && it('close', '割线放它走', async () => { if (await c.confirm({ title: '割断线？', text: '这条鱼会走，弦韧不会再伤。', ok: '割断' })) go('cut')(); }), it('sail', '回到标题', async () => { if (await c.confirm({ title: '回到标题？', text: S.inFight() ? '这一竿不会留下。' : '进度已经记下。', ok: '回去' })) go('quit')(); })));
     return { size: 'small', close: () => S.act('resume') };
   });
-  registerPanel('help', (c) => {
+  if (!hasPanel('help')) registerPanel('help', (c) => {
     c.title('键位与手法'); let demo: TechDemo | null = null; const tech = c.arg as Tech | undefined;
-    const K: [string, string, string][] = [['W A S D', '倾竿', '左摇杆。角音'], ['左键 / J', '收线', '轮柄下半。宫音'], ['右键 / K', '放线', '轮柄上半。商音'], ['空格', '顿竿', '「顿」。徵音，连打没有好处'], ['什么都不按', '静', '羽音。也是一个动作'], ['Q E R F', '四个技能', '轮柄外的弧'], ['X', '绝技', '弧上最大的一枚'], ['长按 C', '留饵、换环', '鱼翻白时才有'], ['V', '分水镜', '镜头贴着水面，看水下'], ['F', '互动、靠港', ''], ['M', '海图', ''], ['Esc', '暂停', '']];
+    const K: [string, string, string][] = [['W A S D', '倾竿', '左摇杆。角音'], ['左键 / J', '收线', '轮柄下半。宫音'], ['右键 / K', '放线', '轮柄上半。商音'], ['空格', '顿竿', '「顿」。徵音，连打没有好处'], ['什么都不按', '静', '羽音。也是一个动作'], ['Q E R F', '四个技能', '轮柄外的弧'], ['X', '绝技', '弧上最大的一枚'], ['长按 C', '留饵、换环', '鱼翻白时才有'], ['V', '分水镜', '镜头贴着水面，看水下'], ['F', '互动、靠港', ''], ['M', '海图', ''], ['P', '拍张照', '拖动转镜头，空格按快门'], ['Esc', '暂停', '']];
     const keys = () => [h('div.keys', null, K.map(([k, n, t]) => h('div', null, h('em.key', null, k), h('span', null, n, t && h('small', null, t)))))];
     const techs = (sel: Tech) => { const box = h('div.demo-box'), txt = h('div'), known = new Set(c.progress.s.taught), bs = new Map<Tech, HTMLElement>(); const show = (t: Tech) => { bs.forEach((b, k) => cls(b, 'on', k === t)); demo = new TechDemo(t, Math.min(300, box.clientHeight || 300), S.get().calm); box.replaceChildren(demo.el); const i = TECH_INFO[t]; txt.replaceChildren(h('h3.brush', { style: 'font-size:3rem;margin:1.6rem 0 .4rem;font-weight:400' }, i.name), h('p', { style: 'margin:0 0 1rem;font-size:var(--t3)' }, i.tip + '。'), h('div', { style: 'display:flex;flex-wrap:wrap;gap:.6rem' }, MOVES.filter((m) => m.tech === t).map((m) => chip(m.name)))); };
       const list = h('div.techs', null, (Object.keys(TECH_INFO) as Tech[]).map((t) => { const b = h('button.tc', { 'data-f': t, class: known.size && !known.has(t) ? 'dim' : '', 'aria-label': TECH_INFO[t].name, onclick: () => show(t) }, TECH_INFO[t].ch); bs.set(t, b); return b; })), el = split([list, h('p', { style: 'color:var(--ink3);margin:1.6rem 0 0' }, '圈合拢时动手。空心箭头是它要做的，实心是你要做的。')], [box, txt]); requestAnimationFrame(() => show(sel)); return [el]; };

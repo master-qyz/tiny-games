@@ -46,11 +46,13 @@ const homeMul = (s: Species, z: FishZone | null) => (z ? (s.zones.includes(z.kin
 /** 秘境里好东西多 */
 const secretMul = (s: Species, z: FishZone | null) => (z?.secret ? [0, 0.6, 0.9, 2, 3.2, 4][s.rarity]! : 1);
 const boostMul = (s: Species, b?: Record<string, number>) => (b ? (b[s.id] ?? 1) * (b[s.clan] ?? 1) * (b['*'] ?? 1) : 1);
+/** 只认地方的鱼：不在它那几个钓点、或秘境没开，就绝不露面 */
+const athome = (s: Species, z: FishZone | null, env: EnvState) => !s.spots || (!!z && s.spots.includes(z.id) && (!z.secret || secretOpen(z, env)));
 /** 抛竿就会来的鱼。只吃活饵的、海主与天物不在此列 */
 const free = (s: Species) => !s.chainOnly && s.tier <= 8;
 
 function weigh(s: Species, q: BiteQuery, dry: number): number {
-  const luck = q.stats.luck, rare = RARE[s.rarity]! * (s.rarity >= 3 ? Math.pow(luck, 0.5 + 0.25 * (s.rarity - 3)) : 1);
+  if (!athome(s, q.zone, q.env)) return 0; const luck = q.stats.luck, rare = RARE[s.rarity]! * (s.rarity >= 3 ? Math.pow(luck, 0.5 + 0.25 * (s.rarity - 3)) : 1);
   const novel = q.fresh !== false && q.seen && q.seen(s.id) === 0 ? 1.3 + Math.min(3.2, 0.14 * dry) : 1; // 没见过的鱼略微照顾；越久没见着新鱼，照顾得越多
   return rare * TIERW[s.tier]! * inZone(s, q) * inDepth(s, q.depth, q.floor) * inSlots(s, q.env) * inWeather(s, q.env) * inBait(s, q.bait) * homeMul(s, q.zone) * secretMul(s, q.zone) * boostMul(s, q.boost) * novel;
 }
@@ -93,7 +95,9 @@ export function createEcology(o: { make?: MakeFish } = {}): EcologyPlus {
   const waitOf = (tier: number, sum: number, bite: number, u: number, env: EnvState) => clamp((2.6 + 0.95 * tier) * (0.7 + 0.6 * u) * (1.35 - 0.5 * smooth(0.05, 1.6, sum)) * (1 - 0.12 * env.rain) * (env.slot === 'dawn' || env.slot === 'dusk' ? 0.88 : 1) / Math.max(0.3, bite), 3, 12);
   const why = (id: string, q: BiteQuery): WhyNot => {
     const s = SPECIES_MAP.get(id)!, z = inZone(s, q), d = inDepth(s, q.depth, q.floor), t = inSlots(s, q.env), w = inWeather(s, q.env), b = Math.min(1, inBait(s, q.bait)); let text = '条件都对，就看它饿不饿。';
+    const spot = s.spots?.map((id) => q.region.zones.find((k) => k.id === id)).find(Boolean);
     if (s.tier === 9) text = '这种大家伙不看饵，只看你弦上挂着谁。'; else if (s.chainOnly) text = '它只吃活的。先钓一条它爱吃的，留在水里。'; else if (!s.regions.includes(q.region.id)) text = `这片海里没有它，去${s.regions.map((r) => REGIONS[r].name).join('、')}找。`;
+    else if (spot && !athome(s, q.zone, q.env)) text = q.zone?.id === spot.id || !spot.secret ? `它只在${spot.name}露面，别处等不着。` : `它只认一个地方：${spot.name}。${spot.secret.hint}`;
     else { const m = Math.min(z, d, t, w, b); if (m < 0.5) text = m === z ? `它待在有${s.zones.map((k) => KIND_NAME[k]).join('、')}的地方。` : m === t ? `它${s.times!.map((x) => SLOT_NAME[x]).join('、')}才出来。` : m === w ? `得等天变，它挑天气。` : m === d ? (q.depth < s.depth[0] ? `钩子还得再下深些，大约 ${Math.round(s.depth[0])} 米往下。` : `钩子太深了，它在 ${Math.round(s.depth[1])} 米以上。`) : `饵不对胃口，它爱${s.baits.filter((x) => x !== 'live').slice(0, 2).map((x) => BAIT_NAME[x]).join('和') || '活的'}。`; }
     return { zone: z, depth: d, time: t, weather: w, bait: b, text };
   };
@@ -102,12 +106,12 @@ export function createEcology(o: { make?: MakeFish } = {}): EcologyPlus {
     roll(q) {
       const r = q.rng, tb = table(q), sum = tb.reduce((a, x) => a + x.w, 0); if (!tb.length || sum <= 0) return null;
       // 老相识：此时此地它本来就可能出现，才会回来找你
-      for (const f of q.rivals ?? []) { const s = SPECIES_MAP.get(f.sp); if (!s || !s.regions.includes(q.region.id)) continue; const fit = inZone(s, q) * inDepth(s, q.depth, q.floor) * inSlots(s, q.env) * inWeather(s, q.env); if (r.chance(0.09 * Math.min(1, fit) + 0.01)) return { fish: { ...f }, wait: waitOf(f.tier, sum, q.stats.bite, r.next(), q.env) }; }
+      for (const f of q.rivals ?? []) { const s = SPECIES_MAP.get(f.sp); if (!s || !s.regions.includes(q.region.id) || !athome(s, q.zone, q.env)) continue; const fit = inZone(s, q) * inDepth(s, q.depth, q.floor) * inSlots(s, q.env) * inWeather(s, q.env); if (r.chance(0.09 * Math.min(1, fit) + 0.01)) return { fish: { ...f }, wait: waitOf(f.tier, sum, q.stats.bite, r.next(), q.env) }; }
       const id = r.weighted(tb, (x) => x.w)!.sp, s = SPECIES_MAP.get(id)!; if (q.seen) dry = q.seen(id) === 0 ? 0 : dry + 1;
       return { fish: spawn(s, q, 0), wait: waitOf(s.tier, sum, q.stats.bite, r.next(), q.env) };
     },
     predators(chain, q, gear) {
-      const link = chain[chain.length - 1]; if (!link) return []; const prey = SPECIES_MAP.get(link.inst.sp); if (!prey) return []; const r = q.rng, all = eaters(prey, q.region.id, q.flags); if (!all.length) return [];
+      const link = chain[chain.length - 1]; if (!link) return []; const prey = SPECIES_MAP.get(link.inst.sp); if (!prey) return []; const r = q.rng, all = eaters(prey, q.region.id, q.flags).filter((s) => athome(s, q.zone, q.env)); if (!all.length) return [];
       const fit = (s: Species) => (s.tier === 9 ? 0.5 + 0.5 * inZone(s, q) : (0.25 + 0.75 * inZone(s, q)) * (0.4 + 0.6 * inSlots(s, q.env)) * (0.5 + 0.5 * inWeather(s, q.env))) * (0.35 + RARE[s.rarity]!) * (s.chainOnly ? 1.8 : 1) * (s.eats!.includes(prey.id) ? 1.5 : 1) * boostMul(s, q.boost) * (q.fresh !== false && q.seen?.(s.id) === 0 ? 1.5 : 1);
       const step = (s: Species) => (s.clan === 'whale' ? clamp(Math.round(powIn(s, q.region.id) - powIn(prey, q.region.id)), 1, 3) : clamp(s.tier - prey.tier, 0, 3)), lords = all.filter((s) => s.tier === 9), norm = all.filter((s) => s.tier < 9), out: Species[] = [], n = r.chance(0.55) ? 3 : 2;
       for (const s of lords) if (r.chance(clamp(0.35 * fit(s) + 0.12 * (chain.length - 1), 0.2, 0.75))) { out.push(s); break; }
@@ -120,7 +124,7 @@ export function createEcology(o: { make?: MakeFish } = {}): EcologyPlus {
       if (norm.length && !fish.some(ok)) { const weak = [...norm].sort((a, b) => powIn(a, q.region.id) - powIn(b, q.region.id))[0]!; let i = fish.length - 1; for (let k = 0; k < fish.length; k++) if (fish[k]!.tier < 9 && (fish[i]!.tier === 9 || fish[k]!.pow > fish[i]!.pow)) i = k; const f = make(weak, r, { region: q.region.id, big: false, gold: false, mood: null }); if (!ok(f)) { const l = weak.len[0], k = l / f.len; f.pow = Math.max(0.5, gear + 1.45 - tired); f.len = l; f.mass *= k * k * k; } if (fish.length < 3 && fish[i]!.tier === 9) fish.push(f); else fish[i] = f; }
       return fish;
     },
-    baitable: (link, q) => { const s = SPECIES_MAP.get(link.inst.sp); return !!s && eaters(s, q.region.id, q.flags).length > 0; },
+    baitable: (link, q) => { const s = SPECIES_MAP.get(link.inst.sp); return !!s && eaters(s, q.region.id, q.flags).some((x) => athome(x, q.zone, q.env)); },
     water(q): WaterRead {
       const t = table({ ...q, fresh: false }), sum = t.reduce((a, x) => a + x.w, 0) || 1, top = t.map((x) => ({ sp: x.sp, p: x.w / sum })).filter((x) => x.p > 0.004), h = hash((q.zone?.id ?? q.region.id) + q.kind), lines = [COLOR[q.kind][h % 2]!];
       const cl = new Map<Clan, number>(); let bigP = 0, avg = 0; for (const x of top) { const s = SPECIES_MAP.get(x.sp)!; cl.set(s.clan, (cl.get(s.clan) ?? 0) + x.p); if (s.tier >= 5) bigP += x.p; avg += x.p * s.tier; }
@@ -146,7 +150,7 @@ export function biteQuery(o: { region: RegionDef; x: number; z: number; field?: 
 }
 /** 每天每片海一处鱼汛：某种常见鱼在某个钓点扎堆。鱼市、茶摊都会说起 */
 export function dailyRun(r: RegionDef, day: number, seed: number): { zone: FishZone; sp: string; boost: Record<string, number>; text: string } | null {
-  const rng = new Rng(hash(r.id + day + ':' + seed)), pool = speciesIn(r.id).filter((s) => free(s) && s.rarity <= 3 && s.tier >= 2), zs = r.zones.filter((z) => !z.secret && pool.some((s) => s.zones.includes(z.kind))); if (!zs.length) return null;
+  const rng = new Rng(hash(r.id + day + ':' + seed)), pool = speciesIn(r.id).filter((s) => free(s) && !s.spots && s.rarity <= 3 && s.tier >= 2), zs = r.zones.filter((z) => !z.secret && pool.some((s) => s.zones.includes(z.kind))); if (!zs.length) return null;
   const zone = rng.pick(zs), s = rng.pick(pool.filter((x) => x.zones.includes(zone.kind))); return { zone, sp: s.id, boost: { [s.id]: 3.5 }, text: rng.pick([`听说${zone.name}这两天${s.name}扎堆，去晚了只剩水。`, `${zone.name}那边，${s.name}多得能绊船。`, `有人在${zone.name}一上午钓了半舱${s.name}，说话声音都大了。`]) };
 }
 

@@ -1,0 +1,78 @@
+// 靠港：人物站位、清单、说话。人是主角，面板从人身上点进去；归岛另有过夜、建设、鱼塘与渡口。
+import type { RegionId } from '../core/types';
+import { chapterOf, FINDS, idleOf, sameHarbor } from '../data/quests/index';
+import type { NpcDef } from '../data/quests/types';
+import { NPCS } from '../data/npcs';
+import { REGIONS } from '../data/regions';
+import { createNpc, type Npc } from '../render/land/parts/index';
+import type { HarborView } from '../render/api';
+import type { FrameInfo } from '../render/engine';
+import type { HarborHudInfo } from '../ui/api';
+import type { Game } from './game';
+
+const PANEL: Record<string, string> = { fishshop: '卖鱼买饵', gear: '看看竿弦', forge: '淬炼重斫', school: '学谱', ship: '造船改船', dex: '翻图鉴', board: '看委托', soul: '装鱼魄', chart: '看海图', pond: '看鱼塘' };
+const MET: [string, string][] = [['pangju', '喵。']];
+interface Stand { def: NpcDef; v: Npc; x: number; y: number; z: number; yaw: number }
+type Item = HarborHudInfo['items'][number];
+export class Harbor {
+  view: HarborView | null = null; private folk: Stand[] = []; private talking: Stand | null = null; private near = 0; private rev = -1; private items: Item[] = []; private busy = false; private T = 0;
+  constructor(private g: Game) {}
+  get id() { return this.view?.id ?? null; }
+  get focus() { const t = this.talking; return t ? { x: t.x, y: t.y + t.v.height * 0.62 - 1.0, z: t.z, yaw: t.yaw } : null; }
+  enter(h: HarborView) { this.view = h; this.rev = -1; this.place(); }
+  leave() { for (const f of this.folk) { f.v.object.removeFromParent(); f.v.dispose(); } this.folk = []; this.view = null; this.talking = null; }
+  /** 摆人。旗标变了（有人搬走、回来）就重摆 */
+  place() {
+    const g = this.g, h = this.view; if (!h) return; for (const f of this.folk) { f.v.object.removeFromParent(); f.v.dispose(); } this.folk = []; const list = g.story.peopleAt(g.st.region.id, h.id);
+    list.forEach((def, i) => { const n = h.spots.length, s = h.spots[i % n]!, k = Math.floor(i / n), v = createNpc(def.face, { seed: i + 3, shadow: true }), x = s.x + k * 1.3 * Math.cos(s.yaw), z = s.z - k * 1.3 * Math.sin(s.yaw); v.object.position.set(x, s.y, z); v.object.rotation.y = s.yaw; g.st.engine.scene.add(v.object); this.folk.push({ def, v, x, y: s.y, z, yaw: s.yaw }); });
+  }
+  frame(f: FrameInfo, rdt: number) {
+    const g = this.g; this.T += rdt; for (const p of this.folk) p.v.update(f, p === this.talking ? f.camera.position : null, p === this.talking && g.ui.modal ? 1 : 0);
+    if (g.progress.rev !== this.rev) { this.rev = g.progress.rev; this.items = this.build(); } if (!g.ui.modal && !this.busy) this.talking = null;
+    const e = g.env.s, s = g.progress.s; g.ui.harbor({ name: this.view!.name, sub: `第 ${s.day} 天`, env: e, items: this.items });
+  }
+  refresh() { this.rev = -1; }
+  private build(): Item[] {
+    const g = this.g, P = g.progress, s = P.s, home = sameHarbor(this.id, 'home'), out: Item[] = [], tr = P.tracked(), quest = this.finds();
+    for (const q of quest) out.push({ act: 'find:' + q.id, label: q.text, note: '就在码头边', badge: 'quest' });
+    for (const f of this.folk) { const t = P.talkable(f.def.id), badge = t.ready.length ? 'ready' : t.open.length ? 'quest' : null; out.push({ act: 'talk:' + f.def.id, label: f.def.name, note: f.def.title, npc: f.def.id, badge }); }
+    out.sort((a, b) => +(b.badge === 'ready') - +(a.badge === 'ready')); void tr;
+    const lv = (id: string) => s.home[id] ?? 0; out.push({ act: 'rest', label: '过夜', note: home ? '回屋睡一觉' : '在船上睡' });
+    if (home) { const p = P.pending(), got = p.coin > 0 || Object.keys(p.mats).length > 0; if (s.lv >= 2) out.push({ act: 'open:home', label: '归岛营造', note: got ? '晒场有东西可收' : '修一修，补一补', badge: got ? 'ready' : null }); if (lv('yutang')) out.push({ act: 'open:pond', label: '鱼塘', note: '小螺在点名' }); }
+    if (s.lv >= 2) out.push({ act: 'open:board', label: '委托板', note: `${s.board.filter((b) => b.taken).length ? '揽了 ' + s.board.filter((b) => b.taken).length + ' 份' : '看看有什么活'}`, badge: s.board.some((b) => b.taken && b.prog >= (b.want.techN ?? b.want.n)) ? 'ready' : null });
+    if (P.fx('exp') && home) out.push({ act: 'open:expedition', label: '渡口', note: '天涯远航' });
+    out.push({ act: 'open:loadout', label: '行囊', note: '竿、弦、饵、招' }); out.push({ act: 'open:chart', label: '海图', note: '看路，换海' }); out.push({ act: 'leave', label: '出海', note: `${s.hold.length} 尾在舱` }); return out;
+  }
+  /** 就在这座港口要找的东西（如井里的瓶子） */
+  private finds() { const g = this.g; return g.progress.quests().flatMap((q) => { const st = q.state === 'active' ? q.def.steps[q.step] : null; return st && st.goal.g === 'find' && st.at?.harbor && sameHarbor(st.at.harbor, this.id) && (sameHarbor(this.id, 'home') || st.at.region === g.st.region.id) ? [{ id: st.goal.id, text: st.text }] : []; }); }
+  act(a: string): boolean {
+    const g = this.g, i = a.indexOf(':'), k = i < 0 ? a : a.slice(0, i), v = i < 0 ? '' : a.slice(i + 1); if (this.busy) return true;
+    switch (k) { case 'talk': void this.talk(v); return true; case 'rest': void this.rest(); return true; case 'leave': void g.leaveHarbor(); return true; case 'open': g.ui.open(v as 'home'); return true;
+      case 'find': { const d = FINDS[v]; g.audio.play('gain.item'); if (d) g.ui.toast(d.text, 'info'); g.apply(g.progress.arrive({ kind: 'find', id: v })); return true; } } return false;
+  }
+  async talk(id: string) {
+    const g = this.g, P = g.progress, me = this.folk.find((x) => x.def.id === id); if (!me || this.busy) return; this.busy = true; this.talking = me; g.cam.to('talk:' + id, 0.7); const n = me.def, cat = !!n.face.cat;
+    try {
+      if (cat) g.audio.play('cat.meow', { v: 0.7 }); const F = () => P.s.flags as Record<string, number>;
+      for (let round = 0, said = ''; round < 40; round++) {
+        const t = P.talkable(id); if (t.ready.length) { const before = P.rev; const ev = P.run({ c: 'talk', npc: id }); await this.play(ev); if (P.rev === before) break; continue; }
+        const lines = idleOf(n, chapterOf(F()), F()); let line = lines[Math.floor(Math.random() * lines.length)] ?? '……'; if (line === said && lines.length > 1) line = lines[(lines.indexOf(line) + 1) % lines.length]!; said = line; if (id === 'zhuang' && !round && F()['bet_ch'] !== chapterOf(F()) && F().ch2) { const l = g.story.lines('zhuang_bet'); P.run({ c: 'flag', id: 'bet_ch', v: chapterOf(F()) }); if (l.length) await g.story.play(l); }
+        const opts: { text: string; note?: string; go: () => Promise<boolean> }[] = [];
+        for (const q of t.open) { const d = g.questDef(q); if (d) opts.push({ text: d.name, note: '接下这件事', go: async () => { await this.play(P.run({ c: 'accept', id: q })); return false; } }); }
+        for (const p of n.panels ?? []) opts.push({ text: PANEL[p] ?? p, go: async () => { g.ui.open(p as 'gear'); await g.closed(); return false; } });
+        opts.push({ text: '随便聊聊', go: async () => false }, { text: '回头见', go: async () => true });
+        const c = await g.ui.dialog([{ who: id, text: line, choices: opts.map((o) => o.text), notes: opts.map((o) => o.note) }]); if (await (opts[c] ?? opts[opts.length - 1]!).go()) break;
+      }
+    } finally { this.busy = false; this.talking = null; this.refresh(); if (g.mode === 'harbor') { this.place(); g.cam.to('harbor', 0.9); } g.save('talk'); }
+  }
+  /** 把一批事件里的对白当场放完，其余交给界面 */
+  private async play(ev: import('../sim/progress/api').PEvent[]) { const g = this.g; for (const e of ev) { if (e.k === 'dialog') { const l = g.progress.dialog(e.id); if (l.length) await g.story.play(l); } } g.story.events(ev.filter((e) => e.k !== 'dialog')); g.ui.progress(ev.filter((e) => e.k !== 'dialog')); }
+  async rest() {
+    const g = this.g, now = g.progress.s.time, opt = [{ t: '到天亮', h: 6 }, { t: '到晌午', h: 11.5 }, { t: '到黄昏', h: 17.2 }, { t: '到入夜', h: 20.5 }]; this.busy = true;
+    try { const c = await g.ui.dialog([{ text: g.env.say(), choices: [...opt.map((o) => o.t + (o.h <= now ? '（明天）' : '')), '不睡了'] }]); const o = opt[c]; if (!o) return; g.audio.play('ui.close'); await g.ui.fade(1, 0.8); g.env.skipTo(o.h); g.st.sky.settle(); const ev = g.progress.run({ c: 'rest', until: o.h }); await new Promise((r) => setTimeout(r, 350)); await g.ui.fade(0, 1); g.apply(ev); g.save('rest'); } finally { this.busy = false; }
+  }
+  /** 头一回见面时喊一声（猫） */
+  greet() { for (const [id] of MET) if (this.folk.some((f) => f.def.id === id) && Math.random() < 0.6) this.g.audio.play(Math.random() < 0.5 ? 'cat.short' : 'cat.purr', { v: 0.45, delay: 0.8 }); }
+  static nameOf(r: RegionId, id: string) { const d = REGIONS[r].islands.find((i) => i.id === id); return d?.harbor?.name ?? d?.name ?? id; }
+  npcName(id: string) { return NPCS[id]?.name ?? id; }
+}

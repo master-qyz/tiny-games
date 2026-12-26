@@ -139,7 +139,7 @@ export class Geo {
     const sx = R.range(0, 9), rough = o.rough ?? 0.09, st = o.strata ?? 0;
     const pts = base.p.map((d) => {
       let q: V3 = d; for (const c of pl) { const k = dot(q, c.n); if (k > c.d) q = add(q, c.n, c.d - k); }
-      const nz = noise3(d[0] * 2.3 + sx, d[1] * 2.3, d[2] * 2.3) - 0.5; q = mul3(q, 1 + nz * rough * 4);
+      const nz = noise3(d[0] * 2.3 + sx, d[1] * 2.3, d[2] * 2.3) - 0.5, nf = (o.d ?? 2) > 2 ? noise3(d[0] * 6.1, d[1] * 7.3 + sx, d[2] * 6.1) - 0.5 : 0; q = mul3(q, 1 + nz * rough * 4 + nf * rough * 1.7);
       if (st) { const yy = q[1] * ry, b = yy / st + noise3(q[0] * 1.5, sx, q[2] * 1.5) * 0.8, f = b - Math.floor(b); q = [q[0] * (1 + (f - 0.5) * 0.16), q[1], q[2] * (1 + (f - 0.5) * 0.16)]; }
       if (o.shape) q = o.shape(q);
       return [cx + q[0] * rx, cy + q[1] * ry, cz + q[2] * rz] as V3;

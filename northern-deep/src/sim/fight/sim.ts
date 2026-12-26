@@ -4,7 +4,7 @@ import { clamp, wrapPi } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { sp as species } from '../../data/species';
 import { AILMENTS, STATUS } from '../../data/statuses';
-import { BASE_STATS, JIN, OPEN, POSTURE, STEP, TTK, foldStats, powerAt, staminaAt } from './api';
+import { BASE_STATS, HURT, JIN, OPEN, REGEN, POSTURE, STEP, TTK, foldStats, powerAt, staminaAt } from './api';
 import type { BuffInst, DamageInfo, FightCtx, FightEvent, FightInput, FightResult, FightSetup, FightSimApi, FightState, FishBody, FishInstance, Grade, HurtInfo, HurtSrc, Loadout, Note, Outcome, StatMods, Stats, Zone } from './api';
 import { GAP, JOLT, SLACK, STUN, STUN_BUF, newBrain, resetBrain, setAnim, type Run } from './kit';
 import { physics, sounding } from './physics';
@@ -21,7 +21,7 @@ import { skillsInit, skillsStep, useSkill } from './skills';
 
 const fin = (x: unknown, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 /** 精力的校准：让「强度等于装备、构筑成型」的中等玩家落在 TTK 附近。按体型级 */
-const CAL = [1, 1.35, 1.45, 1.35, 1.32, 1.35, 1.29, 1.37, 1.42, 1.2, 1.2];
+const CAL = [1, 1.1, 1.35, 1.35, 1.29, 1.35, 1.29, 1.37, 1.42, 1.2, 1.2];
 const NONE: string[] = [];
 
 export class Sim implements FightSimApi {
@@ -36,7 +36,7 @@ export class Sim implements FightSimApi {
   stun = 0; buf = false; lastSwing = -9; lastEff = -9; swings = [-9, -9, -9]; fresh = 1; numb = 0;
   // ── 数值 ──
   dirty = true; hpScale = 1; readonly g: number; readonly pw: number; hurtK = 1; slackT = 0; safeT = 0; sweetT = 0; redT = 0; drainAcc = 0; drainT = 0; hurtAcc = 0; hurtT = 0; hurtSrc: HurtSrc = 'over'; snaps = 0; snapPend = false; breakPend = false; wasLow = false; heals: [number, number][] = [];
-  shatter = 0; qMul = 1; qGain = 1; started = false;
+  shatter = 0; /** 役鱼的口劲，见 companions */ crowd = 0; qMul = 1; qGain = 1; started = false;
   slows: { scale: number; left: number }[] = [];
   timers: { at: number; f: () => void }[] = [];
   // ── 统计 ──
@@ -79,7 +79,7 @@ export class Sim implements FightSimApi {
   body(inst: FishInstance, sp: Species, x: number, y: number, z: number): FishBody {
     const t = inst.tier, juan = inst.mood === 'juan' ? 0.8 : 1, sm = staminaAt(t, inst.pow) * (sp.stat.stam ?? 1) * CAL[t]! * juan * (inst.big ? 1.2 : 1), pm = POSTURE[t]! * (sp.stat.posture ?? 1);
     this.forceB = (sp.stat.pull ?? 1) * (inst.mood === 'juan' ? 0.85 : inst.mood === 'chen' ? 1.12 : 1) * (inst.big ? 1.06 : 1) * Math.pow(1.16, clamp(inst.pow - this.g, -4, 5));
-    this.hurtK = clamp(Math.pow(1.2, inst.pow - this.g), 0.5, 2.2) * (inst.mood === 'ao' ? 1.3 : 1);
+    this.hurtK = HURT[t]! * clamp(Math.pow(1.2, inst.pow - this.g), 0.5, 2.2) * (inst.mood === 'ao' ? 1.3 : 1);
     this.qGain = clamp(7 / (TTK[t]! / 6.5), 0.45, 2.6);
     return { inst, sp, x, y, z, vx: 0, vy: 0, vz: 0, yaw: this.setupYaw(), roll: 0, anim: 'swim', animT: 0, stamina: sm, staminaMax: sm, posture: pm * (inst.scar ? 0.8 : 1), postureMax: pm, stage: 1, stages: t >= 7 || inst.big ? 3 : 2, statuses: [], hooked: false };
   }
@@ -205,7 +205,7 @@ export class Sim implements FightSimApi {
     if (q === 'red' && !this.prot && !broken) { this.hurt(3 * st.redCost * dt, 'red'); this.redT += dt; if (s.quality > 0) s.quality = Math.max(0, s.quality - 0.9 * dt); } else this.redT = q === 'over' ? this.redT + dt : 0;
     if (T > 1 && !this.prot && !broken) this.hurt(22 * (1 + (T - 1) * 4) * dt, 'over');
     if (l.heat > 0.15) this.hurt(3 * l.heat * (1 - st.resHeat) * dt, 'env', ['heat']);
-    this.sweetT = q === 'sweet' ? this.sweetT + dt : 0; if (broken) this.regen(6 * dt); else if (this.sweetT > 3) this.regen(0.6 * dt);
+    this.sweetT = q === 'sweet' ? this.sweetT + dt : 0; if (broken) this.regen(REGEN.broken * dt); else if (this.sweetT > 3) this.regen(REGEN.sweet * dt);
     if (this.hurtAcc > 0 && (this.hurtT += dt) > 0.4) this.flushHurt();
     // 脱钩
     if (r && r.h.safe && r.m.phase !== 'end') this.safeT = 0.4; else this.safeT = Math.max(0, this.safeT - dt);
@@ -265,7 +265,7 @@ export class Sim implements FightSimApi {
   private regen(v: number) { const l = this.state.line; l.hp = Math.min(l.hpMax, l.hp + v); }
   heal(v: number, src = 'heal') {
     const s = this.state, l = s.line; if (this.ctxs.inMod || !(v > 0) || !Number.isFinite(v)) return; const hs = this.heals; while (hs.length && hs[0]![0] < s.t - 10) hs.shift(); let got = 0; for (const h of hs) got += h[1];
-    const full = Math.min(v, Math.max(0, 20 - got)), x = full + (v - full) * 0.3; hs.push([s.t, v]); const was = l.hp; l.hp = Math.min(l.hpMax, l.hp + x); if (l.hp > was) { this.rs.healBySrc[src] = (this.rs.healBySrc[src] ?? 0) + l.hp - was; this.emit({ k: 'heal', v: l.hp - was }); }
+    const full = Math.min(v, Math.max(0, 14 - got)), x = full + (v - full) * 0.3; hs.push([s.t, v]); const was = l.hp; l.hp = Math.min(l.hpMax, l.hp + x); if (l.hp > was) { this.rs.healBySrc[src] = (this.rs.healBySrc[src] ?? 0) + l.hp - was; this.emit({ k: 'heal', v: l.hp - was }); }
   }
   gainJin(v: number) { const s = this.state; if (Number.isFinite(v)) s.jin = clamp(s.jin + (v > 0 ? v * this.st.jinGain : v), 0, s.jinMax); }
   unhook(v: number) { const l = this.state.line; if (Number.isFinite(v)) l.hook = clamp(l.hook + v, 0, 100); }

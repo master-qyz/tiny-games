@@ -27,6 +27,13 @@ class Mesh3 {
     const base = this.p.length / 3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const a = (i / nu) * TAU, e = (j / nv) * Math.PI * 0.5, b = 1 + bump((i % nu) / nu, j / nv), x = Math.cos(a) * Math.cos(e), z = Math.sin(a) * Math.cos(e), y = Math.sin(e); this.v([cx + x * r * b, cy + y * h * b, cz + z * r * b], new THREE.Vector3(x / r, y / h, z / r).normalize().toArray() as V, lerp(k0, k1, j / nv) * (0.85 + b * 0.15)); }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = base + j * (nu + 1) + i, b = a + nu + 1; this.i.push(a, b, a + 1, a + 1, b, b + 1); }
   }
+  /** 石块：半球加三个频率的起伏与层理台阶，法线由邻点差分得出，轮廓才不是多边形 */
+  blob(cx: number, cy: number, cz: number, r: number, h: number, nu: number, nv: number, sd: number) {
+    const base = this.p.length / 3, P: V[] = [], W = nu + 1, f = (a: number, e: number): V => { const x = Math.cos(a) * Math.cos(e), z = Math.sin(a) * Math.cos(e), y = Math.sin(e), b = 1 + 0.42 * n2(x * 1.3 + sd, z * 1.3 + y * 1.7) + 0.2 * n2(x * 3.1 + y * 2.3, z * 3.1 + sd) + 0.09 * n2(x * 7 + sd, z * 7 - y * 6), st = Math.max(0, n2(y * 5 + sd, x * 0.6)) * 0.1; return [cx + x * r * (b + st), cy + y * h * b * (y > 0.7 ? 0.92 : 1), cz + z * r * (b + st) * 0.86]; };
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) P.push(f(((i % nu) / nu) * TAU, (j / nv) * Math.PI * 0.5));
+    const c0 = new THREE.Vector3(), c1 = new THREE.Vector3(); for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const a = P[j * W + ((i + 1) % nu)]!, b = P[j * W + ((i + nu - 1) % nu)]!, c = P[Math.min(nv, j + 1) * W + i]!, d = P[Math.max(0, j - 1) * W + i]!; c0.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]); c1.set(c[0] - d[0], c[1] - d[1], c[2] - d[2]).cross(c0); if (j === nv || c1.lengthSq() < 1e-9) c1.set(0, 1, 0); c1.normalize(); this.v(P[j * W + i]!, c1.toArray() as V, 0.42 + 0.6 * (j / nv)); }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = base + j * W + i, b = a + W; this.i.push(a, b, a + 1, a + 1, b, b + 1); }
+  }
   done(): THREE.InstancedBufferGeometry { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('kw', new THREE.Float32BufferAttribute(this.c, 2)); g.setIndex(this.i); return g; }
 }
 // ───── 造型（单位尺寸约 1 米，脚在原点） ─────
@@ -42,7 +49,7 @@ const MAKE: Record<Kind, (r: Rng) => THREE.InstancedBufferGeometry> = {
   wood: (r) => { const m = new Mesh3(); for (let i = 0; i < 4; i++) { const a = r.next() * TAU, l = r.range(0.5, 1.2), y = i * 0.05, c = Math.cos(a) * l * 0.5, s = Math.sin(a) * l * 0.5, o = r.range(-0.2, 0.2); m.tube([-c + o, y - 0.04, -s], [c + o, y + r.range(0, 0.35), s], 0.05, 0.045, 4, 0.6, 1); } return m.done(); },
   vent: (r) => { const m = new Mesh3(); for (let k = 0; k < 4; k++) { let a: V = k ? [Math.cos(k * 2.1) * 0.24, -0.1, Math.sin(k * 2.1) * 0.24] : [0, -0.1, 0], w = k ? 0.09 : 0.17; const H = k ? r.range(0.35, 0.7) : 1, n = k ? 4 : 7; for (let i = 0; i < n; i++) { const b: V = [a[0] + r.range(-0.04, 0.04), a[1] + H / n, a[2] + r.range(-0.04, 0.04)], q = w * r.range(0.78, 0.98); m.tube(a, b, w * r.range(1, 1.25), q, 7, 0.4 + r.range(0, 0.5), 0.5 + r.range(0, 0.7)); a = b; w = q; } m.tube(a, [a[0], a[1] - 0.06, a[2]], w, w * 0.5, 7, 1.6, 0.05); } return m.done(); },
   worms: (r) => { const m = new Mesh3(); for (let i = 0; i < 10; i++) { const a = r.next() * TAU, d = Math.sqrt(r.next()) * 0.34, x = Math.cos(a) * d, z = Math.sin(a) * d, h = r.range(0.3, 0.8), t: V = [x * 1.3, h, z * 1.3]; m.tube([x, -0.05, z], t, 0.022, 0.026, 5, 0.9, 1.1, 0, h * 0.12); m.tube(t, [t[0], h + 0.11, t[2]], 0.026, 0.045, 5, -0.7, -1.2, h * 0.12, h * 0.2); } return m.done(); },
-  rock: () => { const m = new Mesh3(); m.dome(0, -0.12, 0, 0.55, 0.5, 9, 4, (u, v) => 0.24 * n2(u * 5 + 3, v * 3), 0.55, 1); return m.done(); },
+  rock: (r) => { const m = new Mesh3(), S = r.range(0, 90); for (const [cx, cz, q, h] of [[0, 0, 0.5, 0.46], [0.42, 0.2, 0.27, 0.22], [-0.2, 0.44, 0.17, 0.13]] as const) m.blob(cx, -0.1, cz, q, h, q > 0.3 ? 16 : 10, q > 0.3 ? 7 : 4, S + cx * 9); return m.done(); },
 };
 const CORAL: RGB[] = [[0.62, 0.17, 0.25], [0.7, 0.28, 0.07], [0.6, 0.45, 0.1], [0.3, 0.14, 0.5], [0.09, 0.36, 0.34], [0.56, 0.47, 0.34], [0.5, 0.06, 0.07], [0.32, 0.45, 0.12]];
 interface Rule { k: Kind; /** 相对密度 */ w: number; d: [number, number]; s: [number, number]; /** 成片尺度 */ patch: number; col: RGB[]; flex?: number; /** 依水深拉高 */ tall?: boolean }
@@ -54,19 +61,24 @@ const RULES: Record<string, Rule[]> = {
   ice: [{ k: 'rock', w: 6, d: [1, 90], s: [0.8, 3], patch: 0, col: [[0.3, 0.38, 0.44]] }, { k: 'tubes', w: 5, d: [6, 90], s: [0.7, 1.8], patch: 0.1, col: [[0.6, 0.62, 0.6], [0.55, 0.4, 0.2]] }, { k: 'fan', w: 4, d: [8, 90], s: [0.8, 2], patch: 0.15, col: [[0.6, 0.3, 0.32], [0.6, 0.5, 0.4]] }],
 };
 const BYKIND: Record<string, string> = { sand: 'coral', coral: 'coral', weed: 'weed', lava: 'lava', mud: 'mud', ice: 'ice' };
+/** 石头上的附着物：颜色与厚度 */
+const BEDT: Record<string, [number, number, number, number]> = { sand: [0.24, 0.12, 0.1, 0.7], coral: [0.24, 0.12, 0.1, 0.7], weed: [0.1, 0.1, 0.025, 0.85], mud: [0.06, 0.11, 0.035, 0.8], lava: [0.2, 0.09, 0.03, 0.5], ice: [0.32, 0.2, 0.2, 0.35] };
 const CELLM = 24;
 interface Cell { key: number; n: number[]; m: Float32Array[]; y: number; vents: number[]; d: number }
 
 export function createSeabed(engine: Engine, region: RegionDef, field: () => LandField, land: LandUniforms): SeabedView {
-  const group = new THREE.Group(), name = BYKIND[region.seabed.kind], rules = name ? RULES[name]! : []; group.name = 'seabed'; void land;
+  const group = new THREE.Group(), name = BYKIND[region.seabed.kind], rules = name ? RULES[name]! : []; group.name = 'seabed'; 
   if (!rules.length) return { group, update() {}, reset() {}, dispose() {} };
   const q = engine.q.level, R = q === 'low' ? 44 : q === 'mid' ? 64 : 88, dens = q === 'low' ? 90 : q === 'mid' ? 230 : 340, rad = Math.ceil(R / CELLM), uR = { value: R }, glow = region.sea.glow ? 1 : 0, wsum = rules.reduce((s, r) => s + r.w, 0);
-  const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.82, side: THREE.DoubleSide }), { caustics: true, uniforms: { uR, uGlow: { value: region.sea.glow ? new THREE.Vector3(...region.sea.glow) : new THREE.Vector3() } },
+  const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.82, side: THREE.DoubleSide }), { caustics: true, uniforms: { uR, uMat: land.uMat, uBedT: { value: new THREE.Vector4(...BEDT[region.seabed.kind] ?? BEDT.sand!) }, uGlow: { value: region.sea.glow ? new THREE.Vector3(...region.sea.glow) : new THREE.Vector3() } },
     vertPars: 'attribute vec2 kw; attribute vec4 mA, mB, mC; attribute vec4 iC; uniform vec3 uCam; uniform float uR; varying vec4 vC; varying float vK;\n', // 自带 3×4 实例矩阵，免去 InstancedMesh 的整块上传
     vert: `{ float w = kw.y * iC.w; vec3 o = vec3(mA.w, mB.w, mC.w); vec3 q = transformed; q = vec3(dot(mA.xyz, q), q.y * mB.y , dot(mC.xyz, q));
       float ph = uTime * 1.1 + o.x * 0.21 + o.z * 0.17; q.xz += vec2(sin(ph) + 0.4 * sin(ph * 2.3 + 1.0), cos(ph * 0.8)) * w * 0.5; q *= 1.0 - smoothstep(mB.x * 0.72, mB.x, distance(uCam.xz, o.xz)); // mB.x：该株的消失距离，近密远疏
       transformed = o + q; vC = iC; vK = kw.x; }`,
-    fragPars: 'varying vec4 vC; varying float vK; uniform vec3 uGlow;', frag: `{ float k = abs(vK); diffuseColor.rgb = (vK < 0.0 ? vec3(0.55, 0.03, 0.02) : vC.rgb) * mix(0.35, 1.0, clamp(k, 0.0, 1.0)) * (0.6 + 0.4 * k); }`,
+    fragPars: 'varying vec4 vC; varying float vK; uniform vec3 uGlow; uniform sampler2DArray uMat; uniform vec4 uBedT; vec4 tx_;', // iC.w < 0 是石头：借地形图集做纹理，顶上长一层附着物
+    frag: `{ float k = abs(vK), rk = step(vC.w, 0.0); tx_ = texture(uMat, vec3(vWp.xz * 0.31 + vWp.y * vec2(0.23, -0.19), rk > 0.5 ? 0.0 : 7.0)); diffuseColor.rgb = (vK < 0.0 ? vec3(0.55, 0.03, 0.02) : vC.rgb) * mix(0.35, 1.0, clamp(k, 0.0, 1.0)) * (0.6 + 0.4 * k) * mix(0.72 + 0.56 * tx_.z, (0.35 + 1.3 * tx_.z) * mix(0.5, 1.1, tx_.w), rk);
+      if (rk > 0.5) { float g = texture(uMat, vec3(vWp.xz * 0.07, 3.0)).z; diffuseColor.rgb = mix(diffuseColor.rgb, uBedT.rgb * (0.4 + 1.2 * tx_.w), smoothstep(0.38, 0.66, g * 0.7 + k * 0.45 - 0.12) * uBedT.w); } }`,
+    fragNormal: 'if (vC.w <= 0.0) normal = normalize(normal + (viewMatrix * vec4(tx_.x * 2.0 - 1.0, 0.0, tx_.y * 2.0 - 1.0, 0.0)).xyz * 0.7);',
     fragEmissive: `totalEmissiveRadiance += uGlow * vC.rgb * smoothstep(0.7, 1.25, vK) * ${glow}.0 * 1.6;` });
   // 法线也要随实例旋转
   { const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey(); mat.onBeforeCompile = (s, r) => { prev.call(mat, s, r); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(vec3(dot(mA.xyz, objectNormal), objectNormal.y * mB.y, dot(mC.xyz, objectNormal)));'); }; mat.customProgramCacheKey = () => key + '|inst'; }
@@ -89,7 +101,7 @@ export function createSeabed(engine: Engine, region: RegionDef, field: () => Lan
       const ru = rules[a]!; if (dep < ru.d[0] || dep > ru.d[1]) continue; const rf = R * (0.24 + 0.76 * Math.pow(1 - (k + 0.5) / dens, 2.4)) * (ru.k === 'kelp' || ru.k === 'vent' ? 1.4 : 1); const pn = n2(x / 21 + a * 3.7, z / 21 + 5) * 0.75 + n2(x / 7, z / 7 + a) * 0.25; if (ru.patch < 0 ? pn > -ru.patch * 0.5 : pn < ru.patch - 0.12) continue;
       let s = lerp(ru.s[0], ru.s[1], sc * sc * sc * 0.6 + sc * 0.4); if (dep < 3) s = Math.min(s, (dep - 0.5) * 0.7); const sy = ru.tall ? Math.min(dep * lerp(0.45, 0.94, sc), 22) : s * lerp(0.8, 1.2, jit), sh = ru.tall ? Math.min(9, sy) * lerp(0.7, 1.1, jit) : s; if (s < 0.2) continue;
       const col = ru.col[Math.floor(clamp((n2(x / 26 + 40, z / 26) * 0.7 + 0.5) * 0.65 + cp * 0.35, 0, 0.999) * ru.col.length)]!, v = 0.75 + 0.5 * jit, c = Math.cos(yaw), q2 = Math.sin(yaw), tx = (F.groundAt(x + 1, z) - y) * -0.35, tz = (F.groundAt(x, z + 1) - y) * -0.35;
-      tmp[a]!.push(c * sh, tx * sy, q2 * sh, x, Math.min(R, rf), sy, 0, y - 0.05 * s, -q2 * sh, tz * sy, c * sh, z, col[0] * v, col[1] * v, col[2] * v, ru.flex ? 2.6 : s * 0.5); lo = Math.min(lo, y); if (a === vi && vents.length < 3 * PUFF * 4) for (let p = 0; p < PUFF; p++) vents.push(x, y + sy * 0.98, z, (p + jit) / PUFF);
+      tmp[a]!.push(c * sh, tx * sy, q2 * sh, x, Math.min(R, rf), sy, 0, y - 0.05 * s, -q2 * sh, tz * sy, c * sh, z, col[0] * v, col[1] * v, col[2] * v, ru.k === 'rock' ? 0 : ru.flex ? 2.6 : s * 0.5); lo = Math.min(lo, y); if (a === vi && vents.length < 3 * PUFF * 4) for (let p = 0; p < PUFF; p++) vents.push(x, y + sy * 0.98, z, (p + jit) / PUFF);
     }
     return { key: key(ci, cj), n: tmp.map((t) => t.length / STRIDE), m: tmp.map((t) => new Float32Array(t)), y: lo, vents, d: 0 };
   };

@@ -10,7 +10,7 @@ const R: RegionDef[] = [
     seabed: { depth: 28, kind: 'coral', color: [0.76, 0.68, 0.5] },
     mode: { root: 62, scale: '宫' }, lord: 'tunzhou',
     islands: [
-      { id: 'home', name: '归岛', x: 0, z: 340, r: 230, h: 62, kind: 'home', seed: 11, flora: 0.9, harbor: { angle: -Math.PI / 2, name: '归岛港', scale: 2 }, landmark: 'lighthouse' },
+      { id: 'home', name: '归岛', hiddenIf: 'home_north', x: 0, z: 340, r: 230, h: 62, kind: 'home', seed: 11, flora: 0.9, harbor: { angle: -Math.PI / 2, name: '归岛港', scale: 2 }, landmark: 'lighthouse' },
       { id: 'luotuo', name: '螺托', x: 620, z: -180, r: 260, h: 95, kind: 'tropical', seed: 21, flora: 0.95, harbor: { angle: Math.PI, name: '螺托村', scale: 1 }, landmark: 'arch' },
       { id: 'baisha', name: '白沙洲', x: -560, z: 60, r: 180, h: 9, kind: 'tropical', seed: 31, flora: 0.5 },
       { id: 'shuangji', name: '双髻礁', x: -300, z: -620, r: 150, h: 48, kind: 'tropical', seed: 41, flora: 0.7, landmark: 'waterfall' },

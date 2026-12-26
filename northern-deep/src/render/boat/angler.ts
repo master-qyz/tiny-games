@@ -132,6 +132,8 @@ export class Angler {
   }
   /** 头顶世界坐标，给界面与镜头用 */
   head(o: THREE.Vector3) { return o.set(0, 0.16, 0).applyQuaternion(this.headQ).add(this.headP).applyMatrix4(this.root.matrixWorld); }
+  /** 左手掌心世界坐标：起鱼时弦与鱼从这里垂下去 */
+  palm(o: THREE.Vector3) { return o.set(0, -0.09, 0).applyMatrix4(this.bones[B.haL]!.matrixWorld); }
   dispose() { this.mesh.geometry.dispose(); this.mesh.skeleton.dispose(); this.tea.geometry.dispose(); }
 }
 const p01 = (x: AnglerCtx) => (x.a.mode === 'steer' || x.a.mode === 'sit' || x.a.mode === 'idle' ? 0 : 1);

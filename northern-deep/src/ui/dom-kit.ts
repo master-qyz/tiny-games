@@ -16,7 +16,7 @@ import './dom-kit.css';
 type Kid = Parameters<typeof h>[2];
 let deny: (why: string) => void = () => {};
 /** 由 index.ts 注入：点到灰按钮时怎么提示 */
-export const setDeny = (f: typeof deny) => { deny = f; };
+export const setDeny = (f: typeof deny) => { deny = f; }; export const sayNo = (why: string) => deny(why);
 const guard = (off: string | null | undefined, f?: () => void) => () => { if (off) deny(off); else f?.(); };
 
 export interface BtnOpt { kind?: 'main' | 'seal' | 'line' | 'quiet' | 'danger'; icon?: string; off?: string | null; note?: string; block?: boolean; id?: string; first?: boolean }

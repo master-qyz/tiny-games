@@ -98,7 +98,11 @@ export const BUILD_EXPECT = [0, 1, 1.1, 1.25, 1.4, 1.6, 1.9, 2.2, 2.5, 2.8, 3.0]
 const at = (a: number[], x: number) => { const i = Math.max(1, Math.min(a.length - 1, x)), f = Math.floor(i); return a[f]! + ((a[f + 1] ?? a[f]!) - a[f]!) * (i - f); };
 export const staminaAt = (tier: number, pow: number) => at(TTK, tier) * powerAt(pow) * at(BUILD_EXPECT, pow);
 /** 完美拆招露出的破绽：秒数与消耗倍率 */
-export const OPEN = { dur: 2, mul: 2.4 };
+export const OPEN = { dur: 2, mul: 3 };
+/** 失手弦伤按体型级加码：小鱼教人，大鱼要命。同级鱼一次失手约 10~20（三级）到 20~35（八级） */
+export const HURT = [1, 0.75, 0.85, 0.95, 1.1, 1.25, 1.55, 1.8, 2, 1.8, 1.8];
+/** 弦韧自己缓过来的速度：破势时、正区稳住三秒后（每秒） */
+export const REGEN = { broken: 2.5, sweet: 0.5 };
 /** 各体型级的架势上限 */
 export const POSTURE = [0, 35, 50, 75, 100, 100, 110, 120, 130, 150, 160];
 /** 劲的收支。sweet red loose 为每秒 */

@@ -18,7 +18,7 @@ export const BEIMING: Species[] = [
   },
   {
     id: 'wangtian', name: '望天', epithet: '脑袋透明，心思也透明', regions: ['beiming'], tier: 2, rarity: 2, clan: 'abyss', len: [0.12, 0.24], k: 0.012,
-    zones: ['deep'], depth: [30, 260], baits: ['shrimp', 'glow', 'shiny'], eats: ['jelly', 'silver'], style: 'jumper', stat: { stam: 0.75, pull: 0.7, agility: 1.1, posture: 0.75 },
+    zones: ['deep'], depth: [30, 260], baits: ['shrimp', 'glow', 'shiny'], eats: ['jelly', 'silver', 'zhefu'], style: 'jumper', stat: { stam: 0.75, pull: 0.7, agility: 1.1, posture: 0.75 },
     moves: [{ id: 'leap', p: { height: 1.6, air: 1.25 } }, { id: 'dive', w: 0.4, p: { depth: 8 } }], motif: { notes: [0, 4, 9], beats: [0.5, 0.5, 2], bpm: 72, timbre: 'glass' },
     look: { body: 'slab', h: 0.36, w: 0.2, head: 0.38, snout: 0.12, eye: 1.9, tail: 'fork', dorsal: { shape: 'triangle', size: 0.6, at: 0.6 }, pectoral: 1.5, col: { back: [0.03, 0.035, 0.05], side: [0.055, 0.06, 0.08], belly: [0.1, 0.11, 0.14], fin: [0.1, 0.11, 0.14], eye: [0.1, 0.9, 0.42] }, pat: { kind: 'plain' }, translucent: 0.4, glow: { col: [0.14, 0.95, 0.45], amt: 0.8, kind: 'eyes' }, extras: ['halo'] },
     value: 1.2, tactic: '它上钩后头一件事就是往上跳，跳得比自己身子高三十倍。出水压竿松手，让它看够了，落下来再顿。', lore: '眼睛长在透明的脑壳里，一辈子朝上。水面上的星星它看了八百年，终于有根线肯带它上去，你说它挣不挣？',
@@ -48,7 +48,7 @@ export const BEIMING: Species[] = [
   },
   {
     id: 'kuyu', name: '枯鱼', epithet: '已经没什么可失去的', regions: ['beiming'], tier: 4, rarity: 2, clan: 'abyss', len: [0.5, 1], k: 0.004,
-    zones: ['deep', 'open'], depth: [10, 320], baits: ['blood', 'fish', 'spirit', 'live'], eats: ['silver', 'zhefu'], style: 'ghost', stat: { speed: 1.05, pull: 0.9, stam: 0.95, posture: 0.9 },
+    zones: ['deep', 'open'], depth: [10, 320], baits: ['blood', 'fish', 'spirit', 'live'], eats: ['silver', 'zhefu', 'piye'], style: 'ghost', stat: { speed: 1.05, pull: 0.9, stam: 0.95, posture: 0.9 },
     moves: [{ id: 'feign' }, { id: 'dash', w: 0.8 }, { id: 'headshake', w: 0.6 }, { id: 'hookthrow', from: 2, w: 0.7 }],
     strings: [{ seq: ['dash', 'feign'] }, { seq: ['headshake', 'feign'], from: 2 }], motif: { notes: [3, 1, -1, 3], beats: [1, 0.5, 1, 2], bpm: 62, timbre: 'flute' },
     look: { body: 'fusiform', h: 0.26, w: 0.07, head: 0.28, jaw: 0.4, eye: 1.2, tail: 'fork', dorsal: { shape: 'spiny', size: 1.1 }, col: { back: [0.54, 0.5, 0.4], side: [0.72, 0.68, 0.56], belly: [0.8, 0.77, 0.66], fin: [0.5, 0.46, 0.36], eye: [0.4, 0.75, 0.95] }, pat: { kind: 'stripesV', scale: 14, amt: 1, col: [0.02, 0.02, 0.025] }, extras: ['spikes'], shine: 0.05, glow: { col: [0.35, 0.7, 0.95], amt: 0.5, kind: 'eyes' } },
@@ -56,7 +56,7 @@ export const BEIMING: Species[] = [
   },
   {
     id: 'piye', name: '披夜', epithet: '披风的里子更吓人', regions: ['beiming'], tier: 4, rarity: 3, clan: 'ink', len: [0.5, 1], k: 0.012,
-    zones: ['deep'], depth: [50, 450], baits: ['squid', 'shrimp', 'glow'], eats: ['jelly', 'wangtian', 'dingzu'], style: 'trickster', stat: { speed: 0.9, pull: 1, cunning: 1.25 },
+    zones: ['deep'], depth: [50, 450], baits: ['squid', 'shrimp', 'glow'], eats: ['jelly', 'wangtian', 'dingzu', 'kuyu'], style: 'trickster', stat: { speed: 0.9, pull: 1, cunning: 1.25 },
     moves: [{ id: 'ink', p: { n: 3 } }, { id: 'armor', w: 0.7, p: { gap: 0.65 } }, { id: 'cut', w: 0.5 }, { id: 'mirage', from: 2, w: 0.8 }],
     strings: [{ seq: ['armor', 'ink'] }, { seq: ['ink', 'mirage'], from: 2 }], motif: { notes: [4, 3, 1, 0], beats: [0.5, 0.5, 0.5, 1.5], bpm: 70, timbre: 'voice' },
     look: { body: 'octo', h: 0.42, w: 0.4, eye: 1.6, tail: 'none', col: { back: [0.16, 0.014, 0.02], side: [0.26, 0.028, 0.035], belly: [0.05, 0.008, 0.014], fin: [0.2, 0.02, 0.03], eye: [0.2, 0.5, 0.95] }, pat: { kind: 'gradient', scale: 1, amt: 0.5, col: [0.04, 0.005, 0.01] }, extras: ['wings', 'spikes'], translucent: 0.15, glow: { col: [0.3, 0.7, 1], amt: 0.6, kind: 'spots' }, swim: { freq: 0.7 } },
@@ -64,7 +64,7 @@ export const BEIMING: Species[] = [
   },
   {
     id: 'wudi', name: '无底', epithet: '整条鱼都是嘴的附件', regions: ['beiming'], tier: 5, rarity: 2, clan: 'eel', len: [1, 2], k: 0.0025,
-    zones: ['deep'], depth: [40, 600], baits: ['fish', 'squid', 'shrimp', 'live'], eats: ['bottom', 'abyss', 'silver', 'ink', 'shell'], style: 'brawler', stat: { speed: 1, pull: 1.05, stam: 1.05 },
+    zones: ['deep'], depth: [40, 600], baits: ['fish', 'squid', 'shrimp', 'live'], eats: ['bottom', 'abyss', 'silver', 'ink', 'shell', 'fengjiao'], style: 'brawler', stat: { speed: 1, pull: 1.05, stam: 1.05 },
     moves: [{ id: 'charge', p: { speed: 1.1 } }, { id: 'puffup', w: 0.8 }, { id: 'dash', w: 0.5 }, { id: 'counterlure', from: 2, w: 0.8 }, { id: 'ram', from: 2 }],
     strings: [{ seq: ['puffup', 'charge'] }, { seq: ['counterlure', 'ram'], from: 2 }], motif: { notes: [-2, 0, -2, 3], beats: [0.5, 0.5, 1, 1], bpm: 88, timbre: 'drum' },
     look: { body: 'eel', h: 0.09, w: 0.08, head: 0.3, jaw: 1, eye: 0.3, tail: 'pointed', dorsal: { shape: 'long', size: 0.4 }, col: { back: [0.018, 0.016, 0.022], side: [0.028, 0.024, 0.034], belly: [0.07, 0.05, 0.06], fin: [0.03, 0.025, 0.035] }, pat: { kind: 'plain' }, extras: ['lantern'], shine: 0.15, glow: { col: [0.95, 0.14, 0.2], amt: 0.6, kind: 'line' }, swim: { freq: 0.8, amp: 1.3 } },
@@ -72,7 +72,7 @@ export const BEIMING: Species[] = [
   },
   {
     id: 'fengjiao', name: '缝鲛', epithet: '线头露在外面', regions: ['beiming'], tier: 5, rarity: 3, clan: 'ancient', len: [1, 1.9], k: 0.007,
-    zones: ['deep'], depth: [50, 600], baits: ['shrimp', 'squid', 'cold'], eats: ['shell', 'dingzu', 'piye'], style: 'spinner', stat: { speed: 0.95, pull: 1, agility: 1.1 },
+    zones: ['deep'], depth: [50, 600], baits: ['shrimp', 'squid', 'cold'], eats: ['shell', 'dingzu', 'piye', 'wudi'], style: 'spinner', stat: { speed: 0.95, pull: 1, agility: 1.1 },
     moves: [{ id: 'roll' }, { id: 'zigzag', w: 0.8, p: { flip: 3, hold: 0.45 } }, { id: 'headshake', w: 0.4 }, { id: 'twist', from: 2 }],
     strings: [{ seq: ['zigzag', 'roll'] }, { seq: ['headshake', 'twist'], from: 2 }], motif: { notes: [1, 4, 2, 4], beats: [0.5, 0.25, 0.75, 0.5], bpm: 92, timbre: 'pluck' },
     look: { body: 'shark', h: 0.24, w: 0.16, head: 0.26, snout: 0.2, eye: 1.8, tail: 'pointed', tailSize: 1.6, dorsal: { shape: 'spiny', size: 1.2, at: 0.3 }, pectoral: 2, col: { back: [0.2, 0.22, 0.26], side: [0.42, 0.45, 0.52], belly: [0.7, 0.72, 0.78], fin: [0.16, 0.18, 0.22], eye: [0.2, 0.75, 0.62] }, pat: { kind: 'net', scale: 4, amt: 0.85, col: [0.03, 0.03, 0.045] }, shine: 0.55, irid: 0.3, glow: { col: [0.2, 0.8, 0.65], amt: 0.45, kind: 'eyes' }, swim: { freq: 0.7 } },
@@ -80,7 +80,7 @@ export const BEIMING: Species[] = [
   },
   {
     id: 'wangliang', name: '罔两', epithet: '影子的影子', regions: ['beiming'], tier: 6, rarity: 4, clan: 'spirit', len: [1.6, 3], k: 0.006,
-    zones: ['deep', 'open'], depth: [0, 260], baits: ['spirit', 'glow', 'song', 'live'], eats: ['kuyu', 'piye', 'fengjiao'], style: 'ghost', stat: { speed: 1.1, pull: 0.95, cunning: 1.5, posture: 0.95 },
+    zones: ['deep', 'open'], depth: [0, 260], baits: ['spirit', 'glow', 'song', 'live'], eats: ['kuyu', 'piye', 'fengjiao', 'wudi'], style: 'ghost', stat: { speed: 1.1, pull: 0.95, cunning: 1.5, posture: 0.95 },
     moves: [{ id: 'falsecue', w: 1.2 }, { id: 'cut', w: 0.8 }, { id: 'dash', w: 0.7 }, { id: 'mirage', from: 2 }, { id: 'counterlure', from: 2, w: 0.7 }],
     strings: [{ seq: ['cut', 'falsecue'] }, { seq: ['mirage', 'falsecue'], from: 2 }], motif: { notes: [2, -2, 2, -2], beats: [0.5, 0.5, 1, 1], bpm: 74, timbre: 'flute' },
     look: { body: 'ray', h: 0.08, w: 1.1, eye: 0.5, tail: 'pointed', col: { back: [0.012, 0.012, 0.018], side: [0.018, 0.018, 0.028], belly: [0.05, 0.055, 0.08], fin: [0.014, 0.014, 0.022] }, pat: { kind: 'gradient', scale: 1, amt: 0.9, col: [0.06, 0.065, 0.1] }, translucent: 0.7, glow: { col: [0.25, 0.3, 0.55], amt: 0.18, kind: 'line' }, swim: { freq: 0.6, amp: 1.2 } },
@@ -96,7 +96,7 @@ export const BEIMING: Species[] = [
   },
   {
     id: 'shuhu', name: '倏忽', epithet: '南边一个，北边一个', regions: ['beiming'], tier: 7, rarity: 4, clan: 'bill', len: [4, 6.2], k: 0.006,
-    zones: ['deep', 'open'], depth: [0, 300], chainOnly: true, baits: ['live'], eats: ['hundun', 'eel', 'ancient'], style: 'runner', stat: { speed: 1.4, agility: 1.35, stam: 0.95, pull: 0.95 },
+    zones: ['deep', 'open'], depth: [0, 300], chainOnly: true, baits: ['live'], eats: ['hundun', 'eel', 'ancient', 'wangliang', 'xisheng'], style: 'runner', stat: { speed: 1.4, agility: 1.35, stam: 0.95, pull: 0.95 },
     moves: [{ id: 'zigzag', p: { flip: 3, hold: 0.45 } }, { id: 'blink', w: 0.8 }, { id: 'bolt', w: 0.8 }, { id: 'rebound', from: 2 }, { id: 'sweep', from: 2, w: 0.8 }, { id: 'triple', from: 3, w: 0.8 }],
     strings: [{ seq: ['blink', 'zigzag'] }, { seq: ['bolt', 'rebound', 'blink'], from: 2 }, { seq: ['zigzag', 'triple'], from: 3 }], motif: { notes: [5, 0, 5, 0, 7], beats: [0.25, 0.25, 0.25, 0.25, 1], bpm: 144, timbre: 'pluck' },
     look: { body: 'bill', h: 0.17, w: 0.1, snout: 0.4, eye: 1, tail: 'lunate', tailSize: 1.4, dorsal: { shape: 'triangle', size: 1.2, at: 0.3 }, col: { back: [0.03, 0.05, 0.16], side: [0.52, 0.6, 0.78], belly: [0.88, 0.9, 0.94], fin: [0.05, 0.08, 0.24] }, pat: { kind: 'patch', scale: 1.5, amt: 0.9, col: [0.85, 0.88, 0.95] }, shine: 0.9, irid: 0.3, glow: { col: [0.4, 0.62, 1], amt: 0.3, kind: 'line' }, swim: { freq: 1.6 } },
@@ -106,7 +106,7 @@ export const BEIMING: Species[] = [
     id: 'xisheng', name: '希声', epithet: '唱给没人听的', regions: ['beiming'], tier: 7, rarity: 3, clan: 'whale', len: [9, 13], k: 0.012,
     zones: ['deep'], depth: [0, 700], baits: ['song', 'squid'], eats: ['ink', 'silver', 'abyss', 'eel'], style: 'singer', stat: { speed: 0.8, pull: 1.1, stam: 1.05, temper: 0.85 },
     moves: [{ id: 'song', p: { hold: 1.8, tol: 0.1 } }, { id: 'listen', w: 0.7 }, { id: 'glide', from: 2 }, { id: 'offbeat', from: 2, w: 0.7 }, { id: 'sounding', from: 2, w: 0.8 }, { id: 'chord', from: 3 }],
-    strings: [{ seq: ['listen', 'song'] }, { seq: ['offbeat', 'glide', 'sounding'], from: 2 }, { seq: ['listen', 'chord'], from: 3 }], motif: { notes: [-4, -4, -3], beats: [4, 2, 6], bpm: 40, timbre: 'voice' },
+    strings: [{ seq: ['listen', 'song'] }, { seq: ['offbeat', 'glide', 'sounding'], from: 2 }, { seq: ['listen', 'chord'], from: 3 }], motif: { notes: [-4, -4, -3], beats: [3, 1, 4], bpm: 42, timbre: 'voice' },
     look: { body: 'whale', h: 0.16, w: 0.15, head: 0.24, snout: 0.1, eye: 0.25, tail: 'lunate', dorsal: { shape: 'low', size: 0.5, at: 0.72 }, pectoral: 1.6, col: { back: [0.028, 0.045, 0.072], side: [0.06, 0.09, 0.135], belly: [0.3, 0.35, 0.42], fin: [0.05, 0.075, 0.11] }, pat: { kind: 'spots', scale: 20, amt: 0.5, col: [0.5, 0.58, 0.66] }, shine: 0.3, swim: { freq: 0.35 } },
     value: 1.8, tactic: '它唱的时候你听不见，弦听得见。看弦上那道波纹，收一点放一点，对上就稳住。它停下来听你的时候，千万别出声。', lore: '它的调子和别的鲸差了一点点，唱了一辈子，没有谁应过。直到有天你的弦绷到了那个音上。它停下来，等了很久，又唱了一遍。',
   },
@@ -141,7 +141,7 @@ export const BEIMING: Species[] = [
     zones: ['deep'], depth: [0, 4000], chainOnly: true, baits: ['song'], style: 'tower', stat: { speed: 0.4, pull: 1.2, temper: 0.7 },
     // 不是对打，是叫醒：前两段只有呼吸、心跳、歌与倾听，最后才离水
     moves: [{ id: 'gulp', p: { cycles: 3, inT: 1.6, outT: 1.6 } }, { id: 'pulse', p: { n: 3, bpm: 46 } }, { id: 'song', p: { hold: 2 } }, { id: 'listen', w: 0.7 }, { id: 'glide', from: 2 }, { id: 'wavewall', from: 2, w: 0.7 }, { id: 'chord', from: 3 }, { id: 'leap', from: 3, p: { air: 2.4, height: 3 } }],
-    strings: [{ seq: ['gulp', 'pulse'] }, { seq: ['listen', 'song', 'gulp'], from: 2 }, { seq: ['chord', 'leap'], from: 3 }], motif: { notes: [0, -5, 0, 2, 4], beats: [6, 2, 4, 2, 8], bpm: 36, timbre: 'horn' },
+    strings: [{ seq: ['gulp', 'pulse'] }, { seq: ['listen', 'song', 'gulp'], from: 2 }, { seq: ['chord', 'leap'], from: 3 }], motif: { notes: [0, -5, 0, 2, 4], beats: [3, 1, 1, 1, 3], bpm: 44, timbre: 'horn' },
     look: { body: 'whale', h: 0.26, w: 0.3, head: 0.3, eye: 0.08, hump: 0.3, belly: 0.2, tail: 'lunate', tailSize: 1.4, dorsal: { shape: 'none' }, pectoral: 2.4, col: { back: [0.02, 0.03, 0.038], side: [0.03, 0.045, 0.065], belly: [0.14, 0.18, 0.24], fin: [0.022, 0.034, 0.05], eye: [0.75, 0.85, 1] }, pat: { kind: 'stars', scale: 12, amt: 0.8, col: [0.6, 0.72, 0.9] }, extras: ['wings', 'moss'], shine: 0.2, glow: { col: [0.3, 0.5, 0.85], amt: 0.35, kind: 'pattern' }, swim: { freq: 0.08 } },
     value: 5, tactic: '这一竿不是要它上来，是要它醒。它吸气你放，呼气你收，心跳响了就跟着顿。别使蛮力，没人能钓起自己脚下的地。', lore: '你吃过的饭，点过的灯，外婆坐过的石阶，都在它背上。它睡了很久，是怕翻身会吵醒你们。',
   },

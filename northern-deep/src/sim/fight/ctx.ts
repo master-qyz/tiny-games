@@ -74,7 +74,7 @@ export class Ctxs {
   /** 技能的视图：同一技能整场共用一份记忆 */
   skill(id: string): View { let v = this.skills.get(id); if (!v) { v = new View(this.S, id, this.S.setup.carry?.store?.['skill:' + id]); this.skills.set(id, v); } return v; }
   stores() { const o: Record<string, Record<string, number>> = {}; const seen = new Map<string, number>(); for (const v of this.views) { const k = seen.get(v.id) ?? 0; seen.set(v.id, k + 1); for (const _ in v.store) { o[k ? v.id + '#' + k : v.id] = { ...v.store }; break; } } for (const [id, v] of this.skills) for (const _ in v.store) { o['skill:' + id] = { ...v.store }; break; } return o; }
-  within(nest: number, v: View, f: (c: FightCtx) => void) { const n = this.nest; this.nest = Math.max(1, Math.min(3, nest)); try { f(v); } finally { this.nest = n; } }
+  within(nest: number, v: View, f: (c: FightCtx) => void) { const n = this.nest, was = v.touched; this.nest = Math.max(1, Math.min(3, nest)); v.touched = false; try { f(v); } finally { this.nest = n; } if (v.touched && this.views.includes(v)) { const p = this.S.rs.procs; p[v.id] = (p[v.id] ?? 0) + 1; } v.touched ||= was; }
   /** 以玩家动作的身份执行（施技、奏曲） */
   run<T>(f: () => T): T { this.nest++; try { return f(); } finally { this.nest--; } }
   private call(q: Entry, a: unknown, b?: unknown) {

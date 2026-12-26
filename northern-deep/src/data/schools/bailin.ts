@@ -6,8 +6,6 @@ import { absorb, active, add, broken, every, fighting, hpf, icd, lvOf, moving, p
 const S = 'bailin' as const;
 export const clans = (c: FightCtx) => new Set(c.s.companions.map((x) => x.clan)).size;
 /** 让 n 条役鱼各出一手（按场上次序轮着来） */
-/** 口劲缓过来的秒数与递减指数。同仇、鱼贯、心法和各种鱼魄会互相喂，不递减就停不下来 */
-const CROWD = { sec: 7, free: 1.35, pow: 0.85 };
 export const sic = (c: FightCtx, n = 1, act: 'bite' | 'guard' | 'sing' = 'bite', not?: string) => { const l = c.s.companions.filter((x) => x.uid !== not); let k = 0; for (let i = 0; i < Math.min(n, l.length); i++) { c.mem.turn = ((c.mem.turn ?? 0) + 1) % l.length; k += c.order(l[c.mem.turn]!.uid, act); } return k; };
 /** 每个族类挑一条代表，唤鱼灵时用；优先中等体型 */
 const envoy = (cl: Clan): SpeciesId | undefined => SPECIES.filter((s) => s.clan === cl && s.tier <= 6).sort((a, b) => b.tier - a.tier)[0]?.id;
@@ -15,20 +13,17 @@ const ghost = (c: FightCtx, sp: SpeciesId, dur: number, lv = 5) => { const g = c
 
 const core: Passive = {
   id: 'bl.core', name: '入门·默契', school: S, max: 3, tags: ['core'],
-  desc: (lv) => `役鱼每出一次手、你每拆一招，攒 1 层默契；满 8 层全体齐上一口。挤在一块儿咬，每口会轻些，缓 ${CROWD.sec} 秒就好。没带役鱼时，也有一条沙丁的鱼灵跟着你。接环时，被吃掉的活饵化作鱼灵助战 ${v(lv, [20, 28, 36])} 秒。`,
+  desc: (lv) => `役鱼每出一次手、你每拆一招，攒 1 层默契；满 8 层全体齐上一口。挤在一块儿咬，每口会轻些，缓几秒就好。没带役鱼时，也有一条沙丁的鱼灵跟着你。接环时，被吃掉的活饵化作鱼灵助战 ${v(lv, [20, 28, 36])} 秒。`,
   bot: { tension: [0.45, 0.78] },
   hooks: {
     start(c) { if (!c.loadout.companions.length) ghost(c, 'shading', 9999, 4); },
     companion(c, e) {
-      if (e.act === 'bite') c.mem.crowd = (c.mem.crowd ?? 0) + 1 / Math.max(1, c.s.companions.length);
       if (c.depth <= 1) add(c, 'mo', 1);
       if (c.buffStacks('bl.yumo')) c.heal(1);
       if (c.buffStacks('bl.sihao') && e.act === 'bite') c.status('bleed', 1);
     },
     counter(c) { add(c, 'mo', 1); },
-    modDamage(c, d) { const n = c.mem.crowd ?? 0; if (n > CROWD.free && d.src.startsWith('comp:')) d.more *= Math.pow(n / CROWD.free, -CROWD.pow); },
     tick(c, dt) {
-      c.mem.crowd = (c.mem.crowd ?? 0) * Math.exp(-dt / CROWD.sec);
       if (fighting(c) && res(c, 'mo') >= 8 && icd(c, 'all', 2)) { spend(c, 'mo'); c.order('all', 'bite'); c.fx('spirit.burst', 1); }
       if (c.buffStacks('bl.wanyu') && every(c, 'w', dt, 1.6)) c.order('all', 'bite');
     },
@@ -88,10 +83,10 @@ const wanyu = ultimate(S, 'bl.wanyu', '万鱼朝宗', 80, 45, ['companion', 'sum
 
 // ───── 被动 ─────
 const passives: Passive[] = [
-  passive(S, 'bl.daishou', '代受', (lv) => `替代解：没拆中的招，役鱼扑上来替你挡：弦伤全免、脱钩减半，挡完默契 +2。每 ${v(lv, [18, 12])} 秒一次。`, {
+  passive(S, 'bl.daishou', '代受', (lv) => `替代解：没拆中的招，役鱼扑上来替你挡：弦伤只剩两成五、脱钩减半，挡完默契 +2。每 ${v(lv, [24, 16])} 秒一次。`, {
     tags: ['alt'], bot: { tension: [0.45, 0.78] },
     hooks: {
-      modHurt(c, d, lv) { if (d.src === 'miss' && c.s.companions.length && c.s.t >= (c.mem.cd ?? 0)) { c.mem.cd = c.s.t + v(lv, [18, 12]); d.amount = 0; c.mem.did = 1; } },
+      modHurt(c, d, lv) { if (d.src === 'miss' && c.s.companions.length && c.s.t >= (c.mem.cd ?? 0)) { c.mem.cd = c.s.t + v(lv, [24, 16]); d.amount *= 0.25; c.mem.did = 1; } },
       tick(c) { if (c.mem.did) { c.mem.did = 0; sic(c, 1, 'guard'); add(c, 'mo', 2); c.unhook(-10); c.fx('spirit.shield', 1); } },
     },
   }),
