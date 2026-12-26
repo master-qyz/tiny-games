@@ -48,7 +48,8 @@ const HANG = [
   { low: ['f3', 'f14', 'f1', 'f0'], front: ['F0', 'win', 'F2', 'win', 'clock'], back: ['F3', 'F1'] },
   { low: ['f15', 'f14', 'p7', 'f4'], front: ['F15', 'win', 'clock', 'win', 'F15', 'win'], back: ['F14', 'f4', 'F15'] },
 ];
-export function buildDecor(G, pal, L, bankId, tier) {
+/** plan：摆放方案；家具、货架挡住的墙面和挂了真名画的地方不再挂东西 */
+export function buildDecor(G, pal, L, bankId, tier, plan) {
   const C = new Chunks(PicKit, tier > 1 ? 16 : 34, { ao: 0.12 }), H = HANG[bankId], dark = L.dark, frameC = ['#8a4e2c', BRASS, BRASS, '#3a2a22', BRASS, BRASS][bankId], count = { low: 0, front: 0, back: 0 };
   const WH = bankId === 5 ? '#ece2cc' : mix(pal.wall2, '#ffffff', 0.3), glass = dark ? '#33486e' : { 0: '#ffb070', 1: '#ffc890', 2: '#3c4a74', 3: '#ffd9b4', 4: '#a4bcb8', 5: '#ffc494' }[bankId];
   const frame = (k, i, w, h, y, z, c = frameC) => { for (const [a, b, s, t] of [[0, h / 2, w + 0.1, 0.075], [0, -h / 2, w + 0.1, 0.075], [w / 2, 0, 0.075, h], [-w / 2, 0, 0.075, h]]) k.add(box(s, t, 0.07, 0.02), c, c === BRASS ? 'brass' : 'polished', { x: a, y: y + b, z: z + 0.035 }); k.pic(i, w - 0.05, h - 0.05, { y, z: z + 0.03 }, [0.42, 0, 0]); };
@@ -62,18 +63,20 @@ export function buildDecor(G, pal, L, bankId, tier) {
   };
   const hang = (s, x, z, ry, y) => { const m = /^([a-zA-Z]+?)(\d*)$/.exec(s); C.at(x, z).at({ x, z, ry }, (k) => put[m[1]](k, +m[2] || 0, y)); };
   const free = (cx, cz) => { const c = G.at(cx, cz); return '.;:'.includes(c) && c !== ' ' && !(G.map.cams || []).some((m) => m[0] === cx && m[1] === cz); };
+  /** 墙面这一段前面有没有家具、货架挡着：[x0,z0,x1,z1] 是贴墙的一条，h 是要挂的东西下沿 */
+  const arts = (plan?.loot || []).filter((l) => l.kind === 'art'), bare = (x0, z0, x1, z1, h) => !arts.some((a) => a.x + 0.72 > x0 && a.x - 0.72 < x1 && a.z + 0.72 > z0 && a.z - 0.72 < z1) && !G.solids.some((o) => o.tag === 'prop' && (o.h ?? 2) > h && o.x0 < x1 && o.x1 > x0 && o.z0 < z1 && o.z1 > z0);
   for (const w of G.walls) {
     if (w.type !== '#') continue;
     if (w.dir === 'h') {
       const kind = w.tall === 1 ? 'front' : w.tall === 2 ? 'back' : 'low', y = w.tall === 1 ? 1.42 : w.tall === 2 ? 1.72 : 0.7;
       for (let i = w.a; i <= w.b; i++) {
-        if (!free(i, w.j + 1) || G.at(i, w.j) !== '#') continue; const x = G.X(i); if (x < w.x0 + 0.9 || x > w.x1 - 0.9) continue; const L2 = H[kind], n = count[kind]++; if (kind === 'low' && n % 2) continue;
+        if (!free(i, w.j + 1) || G.at(i, w.j) !== '#') continue; const x = G.X(i); if (x < w.x0 + 0.9 || x > w.x1 - 0.9) continue; if (!bare(x - (kind === 'low' ? 0.42 : 0.8), w.z1, x + (kind === 'low' ? 0.42 : 0.8), w.z1 + 0.75, y - 0.45)) continue; const L2 = H[kind], n = count[kind]++; if (kind === 'low' && n % 2) continue;
         hang(L2[(kind === 'low' ? n / 2 : n) % L2.length], x, w.z1 + (kind === 'low' ? 0.045 : -0.012), 0, y);
-        if (kind === 'front' && n % 2 === 0 && tier > 0) hang('rope', x, w.z1, 0, 0); else if (kind !== 'low' && n % 5 === 3) hang('ext', x + 0.92, w.z1, 0, 0);
+        if (kind === 'front' && n % 2 === 0 && tier > 0 && bare(x - 1.7, w.z1, x + 1.7, w.z1 + 1.1, 0)) hang('rope', x, w.z1, 0, 0); else if (kind !== 'low' && n % 5 === 3 && bare(x + 0.7, w.z1, x + 1.15, w.z1 + 0.5, 0)) hang('ext', x + 0.92, w.z1, 0, 0);
       }
     } else for (let i = w.a; i <= w.b; i++) { // 竖墙两面：隔一格挂一幅小画，斜着也看得到
       if ((i + w.j) % 2 || tier === 0) continue; const z = G.Z(i); if (z < w.z0 + 0.8 || z > w.z1 - 0.8) continue;
-      for (const s of [1, -1]) if (free(w.j + s, i) && G.at(w.j, i) === '#') { const n = count.low++; hang(H.low[n % H.low.length], (s > 0 ? w.x1 : w.x0) + s * 0.045, z, (s * PI) / 2, 0.7); }
+      for (const s of [1, -1]) if (free(w.j + s, i) && G.at(w.j, i) === '#' && bare(...(s > 0 ? [w.x1, z - 0.42, w.x1 + 0.75, z + 0.42] : [w.x0 - 0.75, z - 0.42, w.x0, z + 0.42]), 0.3)) { const n = count.low++; hang(H.low[n % H.low.length], (s > 0 ? w.x1 : w.x0) + s * 0.045, z, (s * PI) / 2, 0.7); }
     }
   }
   for (const m of G.marks.E || []) { const s = m.cx === 0 ? 1 : -1, w = G.walls.find((q) => q.dir === 'v' && q.j === m.cx && q.type === '#' && Math.abs(q.z1 - (m.z - 1)) < 0.4); if (w) C.at(m.x, w.z1).at({ x: s > 0 ? w.x1 + 0.05 : w.x0 - 0.05, y: 0.98, z: w.z1 - 0.62, ry: (s * PI) / 2 }, (k) => { k.add(box(0.72, 0.3, 0.05, 0.015), '#12603c', 'satin'); k.pic(13, 0.66, 0.26, { z: 0.028 }, [0.5, 0, dark ? 1.6 : 0.8]); }); }

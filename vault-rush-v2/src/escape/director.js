@@ -10,14 +10,14 @@ export class Plan {
   /** @param g 场景（需要 track、R、run、rng、heat、vRef） */
   constructor(g, plan) {
     this.g = g; this.sections = plan.sections; this.total = plan.total; this.body = plan.body;
-    this.items = []; this.i = 0; this.wait = [];
+    this.items = []; this.i = 0; this.wait = []; this.pits = []; // pits：车流段落里临时封住的一小截 [从, 到]
     this._cross();
     for (const x of this.sections) this['make_' + x.type]?.(x);
-    this.items.sort((a, b) => a.s - b.s);
+    this.items = this.items.filter((it) => it.kind !== 'crosser' || !this.pits.some((p) => Math.abs(p - it.s) < 34)).sort((a, b) => a.s - b.s); // 路口旁边就是封路、坡道的不放横穿车
   }
   at(s) { const L = this.sections; for (let i = 0; i < L.length; i++) if (s < L[i].s1) return L[i]; return L[L.length - 1]; }
   traffic(s) { return s < 0 || s >= this.body - 60 ? 0 : TRAFFIC[this.at(s).type] ?? 0; }
-  blocked(s) { return s > 0 && !!BLOCKED[this.at(s).type]; }
+  blocked(s) { if (s > 0 && BLOCKED[this.at(s).type]) return true; for (let i = 0; i < this.pits.length; i += 2) if (s > this.pits[i] && s < this.pits[i + 1]) return true; return false; }
   police(s) { return SECTION[this.at(clamp(s, 0, this.total)).type].police; }
 
   add(kind, s, x, o = {}) { this.items.push({ kind, s, x, ...o }); }
@@ -139,24 +139,23 @@ export class Plan {
   }
   make_rush(x) {
     const { rng, heat, track, vRef } = this.g, len = x.s1 - x.s0;
-    if (heat > 0.18) this.roadblock(x.s0 + len * 0.5, rng.pick([-0.5, 0.5]));
-    else { const s = x.s0 + len * 0.45, sd = rng.chance(0.5) ? 1 : -1, w = track.half(s); this.warn(s, '坡道 飞跃！', sd > 0 ? 'right' : 'left'); this.add('ramp', s, sd * w * 0.42); this.line(s + 13, -sd * (w - 2.2), 4.4, 'barrier'); this.pick('nitro', s + 22 + vRef * 0.5, sd * w * 0.42); }
+    if (heat > 0.18) { const s = x.s0 + len * 0.5; this.pits.push(s - 16, s + 10); this.roadblock(s, rng.pick([-0.5, 0.5])); }
+    else { const s = x.s0 + len * 0.45; this.pits.push(s - 12, s + 24); const sd = rng.chance(0.5) ? 1 : -1, w = track.half(s); this.warn(s, '坡道 飞跃！', sd > 0 ? 'right' : 'left'); this.add('ramp', s, sd * w * 0.42); this.line(s + 13, -sd * (w - 2.2), 4.4, 'barrier'); this.pick('nitro', s + 22 + vRef * 0.5, sd * w * 0.42); }
     this.pick('repair', x.s1 - vRef * 0.5, rng.range(-0.5, 0.5) * track.half(x.s1));
   }
 
   /** 触发视野内的内容 */
   update() {
     const g = this.g, front = g.van.s + 270;
-    // 障碍进入视野就生成；提示与横穿车要等到合适的时机，先挪进等待区
+    // 障碍进入视野就生成；横穿车交给车流去占路口；提示要等到合适的时机，先挪进等待区
     while (this.i < this.items.length && this.items[this.i].s < front) {
       const it = this.items[this.i++];
-      it.kind === 'warn' || it.kind === 'crosser' ? this.wait.push(it) : g.obs.spawn(it);
+      it.kind === 'warn' ? this.wait.push(it) : it.kind === 'crosser' ? g.traffic.reserve(it) : g.obs.spawn(it);
     }
     const W = this.wait;
     for (let i = W.length - 1; i >= 0; i--) {
       const it = W[i];
-      if (it.kind === 'warn' && g.van.s >= it.s) { W.splice(i, 1); g.warn(it.text, it.dir, 2.1); }
-      else if (it.kind === 'crosser' && it.s - g.van.s < Math.max(16, g.van.v) * 3.1) { W.splice(i, 1); g.traffic.crosser(it.s, it.side); }
+      if (g.van.s >= it.s) { W.splice(i, 1); g.warn(it.text, it.dir, 2.1); }
     }
   }
 }

@@ -22,11 +22,11 @@ export class Cam {
   punch(a) { this.kick = clamp(this.kick + a, -8, 9); }
 
   _chase(dt, pk) {
-    const g = this.g, van = g.van, T = g.track, sp = clamp(van.v / (van.top0 * 1.35), 0, 1.15), boost = van.boosting ? 1 : 0;
-    this.d = damp(this.d, (8.1 + g.pressure * 1.5 + boost * 1.2 + (van.air ? 1.6 : 0)) * (1 + pk * 0.42), 2.6, dt);
+    const g = this.g, van = g.van, T = g.track, sp = clamp(van.v / (van.top0 * 1.35), 0, 1.15), boost = van.boosting ? 1 : 0, tall = van.model.tall || 0; // 车改高改长了，镜头跟着抬高退远，车尾和路面都看得见
+    this.d = damp(this.d, (8.1 + tall * 1.4 + ((van.model.length || 5) - 5) * 0.4 + g.pressure * 1.5 + boost * 1.2 + (van.air ? 1.6 : 0)) * (1 + pk * 0.42), 2.6, dt);
     this.x = damp(this.x, van.x * 0.86 + van.vx * 0.05, 7, dt);
     this.h = damp(this.h, van.h, van.air ? 5 : 9, dt);
-    this.y = damp(this.y, (3.95 - sp * 0.6 + g.pressure * 0.45) * (1 + pk * 0.5), 3, dt);
+    this.y = damp(this.y, (3.95 + tall * 0.9 - sp * 0.6 + g.pressure * 0.45) * (1 + pk * 0.5), 3, dt);
     T.pos(van.s - this.d, this.x, this.y + Math.max(0, this.h) * 0.8, _p);
     T.pos(van.s + 13 + sp * 7, lerp(this.x, van.x, 0.6) * 0.9, 1.0 + pk * 2.7 + this.h * 0.75, _t); // 竖屏把地平线压低，让出上方给仪表
     const gy = T.elev(van.s - this.d) + 1.2 + Math.max(0, g.ground(van.s - this.d, this.x)); if (_p.y < gy) _p.y = gy; // 别钻进坡里

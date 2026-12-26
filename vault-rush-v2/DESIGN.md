@@ -1,6 +1,6 @@
 # 金库快搬 — 设计与模块契约
 
-一句话：**70 年代劫匪片海报 × 玩具模型质感**的 3D 增量游戏。潜入金库 → 在安保赶到前用不同手法把最值钱的东西搬上面包车 → 在"再贪一把"和"现在就走"之间做决定 → 开车甩开警察 → 数钱、升级、挑战更大的银行。
+一句话：**70 年代劫匪片海报 × 玩具模型质感**的 3D 增量游戏。倒车撞开银行大门、柜员按下警报 → 在安保赶到前用不同手法把最值钱的东西搬上面包车 → 在"再贪一把"和"现在就走"之间做决定 → 开车甩开警察 → 数钱、升级、挑战更大的银行。
 
 单局约 80 秒搬运 + 60~80 秒撤离。面向桌面键鼠与手机触屏（竖屏、横屏都要能玩），界面文案全部简体中文。
 
@@ -42,7 +42,7 @@ state.canPersist 能不能真的写入本地存档（沙箱 iframe 里常常不�
 `run` 对象字段见 `State.createRun()`，单件价值用 `state.lootValue(type, run, quality)`。
 
 ### 测试方法
-`tools/drive.mjs` 的 `launch()`。URL 参数：`debug`（跳过转场动画）、`fresh`（不读档）、`q=low|mid|high`、`noloop`（不自动跑循环，用 `__vr.fast()` 推进）、`scene=heist&bank=N&seed=N`、`scene=escape&bank=N`、`scene=hub&mode=title|hub`。
+`tools/drive.mjs` 的 `launch()`。URL 参数：`debug`（跳过转场动画）、`fresh`（不读档）、`q=low|mid|high`、`noloop`（不自动跑循环，用 `__vr.fast()` 推进）、`scene=heist&bank=N&seed=N`（调试时跳过破门演出，`intro=1` 强制演全套、`intro=short` 演短的）、`scene=escape&bank=N`、`scene=hub&mode=title|hub`。
 `__vr.input.bot = {move:{x,y}, run, action, throw, tool}` 可模拟操作。软件渲染很慢：逻辑验证用 `fast()`，只在需要看画面时 `shot()`。每个脚本控制在 1 分钟内，机器只有 4 核且多人共用，**不要同时开多个浏览器**。测试脚本放 `tools/`，临时脚本放 scratchpad。截图存 `.shots/<模块>/`（已被 git 忽略），**务必用 Read 看截图并据此改进画面**。
 
 ## 1. 文件归属（只改自己的文件；需要别人改动时写在返回结果里）
@@ -92,17 +92,30 @@ state.canPersist 能不能真的写入本地存档（沙箱 iframe 里常常不�
 
 ## 3. 金库模块 `src/heist/heist.js` 导出 `HeistScene`
 
-`enter({run})`。3/4 俯视跟随相机（俯角约 52°，墙做成半高剖面玩具屋，不挡视线；挡住玩家的物体淡出）。镜头随速度轻微前探，靠近车时拉近，警报后轻微晃动。
+`enter({run})`。3/4 俯视跟随相机（俯角约 52°，墙做成半高剖面玩具屋，不挡视线；挡住玩家的物体淡出）。镜头随速度轻微前探，靠近车时拉近，安保到了以后轻微晃动。
+故事线：倒车撞开大门 → 众人受惊 → 柜员拍下报警钮 → 安保在路上（倒计时）→ 安保赶到。**代码里的 `S.alarm` 指「安保已经到了」**，玩家看到的「警报」是开场那一下，两者别混。
 
 ### 地图
-`heist/maps.js`：六张手工 ASCII 地图（格 2m），越往后越大、分支越多、深处越值钱。每张都要有：装卸区（面包车屁股朝向装卸口，车厢门开着）、走廊、金库、深库（镇馆之宝在最深处，首次可拿，拿过后换成高价战利品）。第 1 张小而直观，一眼看懂；第 2 张起引入保管箱墙和摄像头；第 3 张激光走廊 + 展柜 + 名画；第 4 张钞票垛 + 热熔闸门 + 巡逻；第 5 张巨像 + 激光迷阵；第 6 张全都有。通道≥2 格宽以便推车。注意取舍：近处便宜、深处贵；让"跑几趟、拿什么"成为真正的决策。总价值约为满级装备也难以一次搬空的量。
-碰撞：圆 vs 格子/AABB，滑墙顺滑，不卡角。提供 BFS 寻路给队员、保安、绞盘。
+`heist/maps.js`：六张手工地图（1 格 2m，`rows` 只画墙、门、地面；货物、家具、人用小数格坐标精确摆，格式写在文件头）。每家只有一个空间点子：
+- 0 街角信用社：一道长柜台把大厅切成左近右远两条路。
+- 1 城市储蓄银行：回字形柜台岛，要么绕岛走，要么从办公区的员工门抄近路。
+- 2 珠宝交易行：展墙逼着走之字，激光门洞是捷径；金库有前后两个门。
+- 3 中央商业银行：中轴宽道推得动钞票垛但有巡逻，两侧员工窄道绕角落房间。
+- 4 皇家博物馆：大厅、画廊、巨像厅、宝库连成一整圈参观路线。
+- 5 联邦黄金储备库：环形走廊包着中央金库，垛房和像房北面是闸门，南面安检门只容人过。
+
+摆放规则（`npm test` 里的布局体检会拦）：每间金库至少两条不重合的路；货按 3.5m 聚成堆，至少 6 堆、单堆不超过三成；大厅外最空的圆半径 ≤ 2.8m；必经的路净宽 ≥ 1.6m，钞票垛和巨像从原位到车尾一路推得动；货、按钮、窄道不放在高 1.9m 的东西北侧（会被挡住 1.5m）。近处放小而快的（钱箱、现金车、钱袋），好货放深处或有人看着的地方。
+`heist/plan.js` 把 `loot` / `props` 算成位置、朝向、靠墙与碰撞盒（不依赖 three，体检和收益估算也用它）；`level.js` 只管按结果建模。改完地图跑 `node tools/layout.mjs [关卡]`：逐条列出不合格的地方，约 1 秒。
+碰撞：圆 vs AABB / 圆，滑墙顺滑，不卡角。寻路 `grid.js`：0.5m 网格，按半径各建一份，停着的钞票垛和巨像也算障碍；`path / distField / steer` 给队员、保安、绞盘和机器人共用。保安追人卡住 1.1 秒以上会穿过挡路的重货。
+中档以上的影子由替身方块投（`level.js` 的 `SHADE`、`walls.js`、金库门），新增方正的大家具时顺手加一行。
 
 ### 核心节奏
-1. 开场 2 秒镜头从金库深处扫到玩家（可跳过），横幅显示银行名与悬赏。
-2. **倒计时**（`run.time` 秒）= 安保到达时间，HUD 顶部最大的数字。所有"噪音"都从倒计时里扣秒（× `stats.noise`），飘字 `-3秒 金条塌了`。≤15 秒变红、心跳声、音乐加压。
-3. 归零：警报红灯旋转、大门撞开、保安冲进来，横幅"安保到了！"。之后每 `12*waveGap` 秒一波增援（更多/更快，后期 swat）。**每多留 15 秒 +1 通缉星（上限 5）**；同时"贪婪倍率"：警报后装车的每件价值 +20%，每 15 秒再 +10%（上限 +60%），HUD 明确显示，诱惑玩家多留。
-4. 任何时候走到驾驶座旁按住动作键 0.6 秒上车离开（警报前后都可以；车厢为空时提示）。空车开走记 `run.empty`：直接回基地，不算成功也不算失败，情报和悬赏保留。队员手里的货按正常装车规则带走。离开时关门→车轮冒烟驶出的 1.5 秒过场 → `game.finishHeist(run)`。
+1. **破门演出**（`breakin.js` 导演，`phase='intro'`，倒计时不走）：第一次来这家银行演全套（约 5.6 秒：平静的大厅 → 面包车倒着撞开大门 → 主角飞踹进来喊话、众人受惊 → 柜员拍下报警钮 → 「警报已发出，安保 N 秒后赶到」飞进倒计时），以后演短的（2.5 秒）；0.35 秒后任意键 / 点屏幕跳过。看过没看过存 `state.d.seen['bk'+bankId]`。每个镜头和动作都由时间直接算出，快进、掉帧、暂停都落在同一处。`debug` 下不演，`intro=1` 强制全套，`intro=short` 强制短的。
+   - `door.js` 正门：装在 `grid.front` 的门洞里，按银行换样式；撞开后门扇、门楣、玻璃碴躺在两侧，不参与碰撞，落点避开货和走道。
+   - `people.js` 人：读 `maps.js` 的 `people: [{role:'teller'|'clerk'|'guest', at:[cx,cz], face:'N|E|S|W', hide:[cx,cz]}]` 与 `alarm: [cx,cz,朝向]`（0 = 柜员站在南侧）。低档 4 人，极致 7 人；没有碰撞，之后蹲在 hide 处发抖、探头、被吓一缩。外形和姿势在 `art/characterCivs.js`。
+2. **倒计时**（`run.time` 秒）= 安保到达时间，HUD 顶部最大的数字。所有"噪音"都从倒计时里扣秒（× `stats.noise`），飘字 `-3秒 金条塌了`。≤15 秒变红、心跳声、音乐加压。数字下面有一辆巡逻车沿小路往银行开，开到就是安保到；剩 30 / 15 秒对讲机插话，最后 26 秒警笛由远及近，最后 12 秒正门和安保门外闪红蓝灯。
+3. 归零（安保赶到，`S.alarm=true`）：红灯旋转、大门撞开、保安冲进来，横幅"安保到了！"。之后每 `12*waveGap` 秒一波增援（更多/更快，后期 swat）。**每多留 15 秒 +1 通缉星（上限 5）**；同时"贪婪倍率"：安保到了以后装车的每件价值 +20%，每 15 秒再 +10%（上限 +60%），HUD 明确显示，诱惑玩家多留。
+4. 任何时候走到驾驶座旁按住动作键 0.6 秒上车离开（安保到没到都可以；车厢为空时提示）。空车开走记 `run.empty`：直接回基地，不算成功也不算失败，情报和悬赏保留。队员手里的货按正常装车规则带走。离开时关门→车轮冒烟驶出的 1.5 秒过场 → `game.finishHeist(run)`。
 5. 被保安抓住：手里/背包里的东西散落（可再捡，保安会没收一部分），硬直后有 2 秒无敌；用掉一次挣脱机会（`stats.hearts`）；没有机会了 → 被捕：`run.busted=true`，慢动作 + 横幅，`finishHeist`。被捕时已装车的货按保险比例保住（settle 已处理）。
 
 ### 八种搬法（每种手感必须真的不同，这是本作的灵魂）
@@ -170,7 +183,7 @@ WebAudio 全程序合成，无素材。`constructor(settings)`；`unlock()`（�
 
 音效名（全部要实现，质感要好，避免刺耳蜂鸣）：
 - UI：`click hover buy deny tab open close levelup unlock achieve count(点钞哒哒) total(收银机) prestige`
-- 金库：`cash(rate 随连击升高) gold(金条清脆碰撞) goldwobble goldfall sack throw hoop land unload(rate 递增) bagfull lockspin lockhit lockfail lockopen rare cut smash glass laser camera(被拍到) drill pickup drop bump kick winchjam hook flash grabbed breakfree guardshout alarm(一次性) doorbang tick(倒计时) heartbeat step board engineStart bust stepdone`
+- 金库：`cash(rate 随连击升高) gold(金条清脆碰撞) goldwobble goldfall sack throw hoop land unload(rate 递增) bagfull lockspin lockhit lockfail lockopen rare cut smash glass laser camera(被拍到) drill pickup drop bump kick winchjam hook flash grabbed breakfree guardshout alarm(一次性) doorbang tick(倒计时) heartbeat step board engineStart bust stepdone ram(面包车撞开大门) clank(门板落地) gasp(众人惊叫) stamp(盖章) screech(倒车急刹) slap(拍报警钮) radio(对讲机)`
 - 撤离：`crash hit scrape nitro nearmiss throwcash oil spike explode siren(一次性) horn jump landcar trainhorn bridge policespin whoosh win lose`
 - 循环：`alarm drill winch cartroll siren engine(rate=转速) nitro skid heli train wind cutting`
 曲目：`title`（慵懒放克贝斯 + 口哨/颤音琴）、`hub`（轻松 lo-fi 放克）、`heist`（踮脚尖的拨弦 + 刷鼓；intensity 随倒计时推进加入贝斯、康加鼓、铜管短句；警报后全开加速）、`escape`（高速追车放克：走动贝斯、哇音吉他、军鼓、铜管刺音）、`result`（慢悠悠胜利）。70 年代劫匪片配乐气质（Lalo Schifrin 味），循环 16 小节以上不腻，可 swing。

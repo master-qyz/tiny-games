@@ -38,7 +38,7 @@ const play = (el, name) => { const [k, duration, easing = 'ease-out'] = FX[name]
 
 export class Hud {
   constructor(S) {
-    this.S = S; this.c = {}; this.shown = 0; this.rects = []; this.body = [0, 0, 0, 0]; this._mt = 0; this.ban = 0; this._ti = 0; this._tox = this._toy = 0; this._force = -1; this._lt = 0; const run = S.run, st = run.stats;
+    this.S = S; this.c = {}; this._rt = 0; this.shown = 0; this.rects = []; this.body = [0, 0, 0, 0]; this._mt = 0; this.ban = 0; this._ti = 0; this._tox = this._toy = 0; this._force = -1; this._lt = 0; const run = S.run, st = run.stats;
     const E = (this.e = {}), num = (name, ic, cls) => h('span.hh-it' + cls, icon(ic), (E[name] = h('b.num')));
     this.root = h('div.hh',
       h('div.hh-scrim'), (E.vig = h('div.hh-vig')), (E.hurt = h('div.hh-hurt')),
@@ -46,7 +46,8 @@ export class Hud {
         (E.stars = h('div.hh-stars', { 'aria-label': '通缉星级' }, [0, 1, 2, 3, 4].map(() => icon('star')))),
         (E.hearts = num('heartN', 'vest', '.he')), (E.flash = num('flashN', 'flash', '.fl')))),
       (E.job = h('div.hh-job', icon('target'), h('span', run.jobText), (E.jobP = h('b.num')))),
-      (E.clock = h('div.hh-clock', (E.cl = h('small', '安保到达')), (this.flip = new FlipClock()).el, h('div.fuse', (E.fuse = h('i'))))),
+      (E.clock = h('div.hh-clock', (E.cl = h('small', '安保到达')), (this.flip = new FlipClock()).el, (E.road = h('div.road', h('i.ln'), h('i.bank', { html: BANK }), (E.car = h('div.tr', h('i.pc', { html: COP }))))), h('div.fuse', (E.fuse = h('i'))),
+        (E.radio = h('div.hh-radio', { hidden: true }, icon('siren'), h('i.wv', h('i'), h('i'), h('i')), (E.radioT = h('span')))))),
       (E.greed = h('div.hh-greed', { hidden: true }, h('small', '贪婪'), (E.gx = h('b.num')), (E.gn = h('i.num')))),
       (E.right = h('div.hh-right', h('small', '车上赃款'), (E.total = h('b.hh-total.num', '$0')))),
       (E.pause = h('button.hh-pause', { 'aria-label': '暂停', onclick: () => S.game.pause(true) }, icon('pause'))),
@@ -83,8 +84,10 @@ export class Hud {
     this.cls('cr', E.clock, 'hot', !al && S.time <= 15); this.cls('ca', E.clock, 'over', al); this.flip.set(al ? run.overstay : S.time, al);
     this.set('cl', E.cl, al ? '安保已到' : this._seen ? '被拍到 时间 ×3' : S.time <= 15 ? '快回车上' : '安保到达');
     const sec = Math.ceil(S.time); if (!al && sec !== this._sec) { if (sec <= 15 && this._sec !== undefined) { this.kick(E.clock, 'beat'); if (!STILL) this.kick(E.vig, 'throb'); } this._sec = sec; }
-    // 引信：警报前是剩余时间，警报后是离下一次涨倍率还有多久
-    const fz = Math.round((al ? (run.overstay % 15) / 15 : clamp(S.time / run.time, 0, 1)) * 100); if (this.c.fz !== fz) { this.c.fz = fz; E.fuse.style.transform = `translateX(${fz - 100}%)`; }
+    // 到场前：巡逻车沿着小路往银行开，开到就是安保到；到场后换成引信，走满一格涨一次倍率
+    if (!al) { const rd = Math.round((1 - clamp(S.time / run.time, 0, 1)) * 200) / 2; if (this.c.rd !== rd) { this.c.rd = rd; E.car.style.transform = `translateX(${rd}%)`; E.road.style.setProperty('--p', rd / 100); } }
+    if (this._rt > 0 && (this._rt -= dt) <= 0) E.radio.hidden = true;
+    const fz = al ? Math.round((run.overstay % 15) / 15 * 100) : 0; if (this.c.fz !== fz) { this.c.fz = fz; E.fuse.style.transform = `translateX(${fz - 100}%)`; }
     if (al) { const g = S.greed(), nx = Math.ceil(15 - (run.overstay % 15)); if (E.greed.hidden) E.greed.hidden = false; if (this.set('gx', E.gx, '×' + g.toFixed(1))) { this.kick(E.greed, 'stamp'); this.kick(E.right, 'pop'); } this.set('gn', E.gn, g >= 1.59 ? '封顶' : `${nx}秒 ↑`); }
     // 星 / 命
     const n = S.stars(); if (this.c.st !== n) { const old = this.c.st ?? n; this.c.st = n; [...E.stars.children].forEach((s, i) => { s.classList.toggle('on', i < n); if (i >= old && i < n) this.kick(s, 'star'); }); }
@@ -181,7 +184,7 @@ export class Hud {
     S.engine.project(_v.set(P.pos.x, 0, P.pos.z), S.camera, _p); const x = _p.x, y1 = _p.y; S.engine.project(_v.setY(top), S.camera, _p); const y0 = _p.y, w = 0.45 * (y1 - y0) * (1.8 / top); b[0] = x - w; b[1] = y0 - 2; b[2] = x + w; b[3] = y1 + 6;
     if ((this._mt -= dt) > 0) return; this._mt = 0.2; const L = (this.rects = []);
     const add = (el, m = 4, k = 1) => { if (el.hidden) return; const r = boxOf(el); if (r.width) L.push([r.left - m, r.top - m, r.right + m, r.bottom + m, k]); };
-    for (const el of [E.clock, E.greed, E.left, E.job, E.right, E.pause, E.tut, E.card, E.stat, ...S.ui.toasts.children]) add(el);
+    for (const el of [E.clock, E.radio, E.greed, E.left, E.job, E.right, E.pause, E.tut, E.card, E.stat, ...S.ui.toasts.children]) add(el);
     if (S.input.touch) for (const n in S.input.tb) if (!S.input.tb[n].classList.contains('off')) add(S.input.tb[n], 2, 3);
     if (S.input.touch && S.input.base) add(S.input.base, 10, 1.5);
     const n = S.ui.bannerEl; this.ban = 0; if (!n.hidden) { for (const c of n.children) if (!c.classList.contains('band')) add(c); this.ban = boxOf(n).bottom; }
@@ -253,6 +256,10 @@ export class Hud {
     S.engine.hold.vignette = m === 'alarm' ? 0.34 : m === 'hot' ? 0.12 + (1 - S.time / 15) * 0.2 : 0;
   }
   // ---------- 事件反馈 ----------
+  /** 对讲机插话：倒计时下面冒出一行，说完就收 */
+  radio(text, sec = 3.2) { const E = this.e; this.txt(E.radioT, text); E.radio.hidden = false; this._rt = sec; this.kick(E.radio, 'rise'); this.S.audio.play('radio', { vol: 0.7 }); }
+  /** 「安保 N 秒后赶到」飞进倒计时，开始读秒 */
+  armed() { this.kick(this.e.clock, 'loss'); this.S.engine.pulse('chroma', 0.4); }
   seen(on) { this._seen = on; this.cls('cs', this.e.clock, 'fast', on); }
   pop() { this.kick(this.e.hold, 'bump'); }
   flash() { this.kick(this.e.stat, 'shake'); }
@@ -276,5 +283,8 @@ export class Hud {
   }
   tick(dt) { if (this._cardT > 0 && (this._cardT -= dt) <= 0) this.e.card.hidden = true; }
 }
+/** 小图：侧面的巡逻车、银行。画在「安保还有多远」那条路上 */
+const COP = '<svg viewBox="0 0 44 24"><path class="gl" d="M14 7 18 2h11l5 5z"/><path class="bd" d="M3 19V12q0-3 4-3.500L12 8l4.500-6q.6-.8 1.700-.8h11.300q1 0 1.700.7L36 8l4 .8q2.500.5 2.500 3V19z"/><path class="wh" d="M12 9.500h20v6H12z"/><path class="wn" d="m15 8 3.700-4.800h4.300V8zM25 3.200h4L32.500 8H25z"/><circle class="ty" cx="12" cy="19" r="4"/><circle class="ty" cx="34" cy="19" r="4"/><circle class="hb" cx="12" cy="19" r="1.600"/><circle class="hb" cx="34" cy="19" r="1.600"/></svg><i class="lr"></i><i class="lb"></i>';
+const BANK = '<svg viewBox="0 0 26 26"><path d="M13 1.500 25 8.500v2.500H1V8.500z"/><path d="M3.500 12h3.600v8H3.500zM11.200 12h3.600v8h-3.600zM18.900 12h3.600v8h-3.600zM1.500 21.200h23V24.500h-23z"/></svg>';
 const S_W = (S) => S.engine.w <= 760 || S.engine.h <= 480; // 手机上卡片从上方落下，不从右侧滑入
 export { LOOT };

@@ -13,8 +13,8 @@ export class Crack {
     this.S = S; this.lock = null; this.cutting = false; this.pending = null;
     const I = S.interact, P = () => S.player;
     for (const b of S.level.boxes) I.add({
-      x: b.x, z: b.z, y: 2.45, r: 1.35, kind: 'box', mode: 'tap', touch: '开锁', b,
-      ready: (t) => { if (b.done) { t.gone = true; return 0; } if (b.claim) return 0; if (P().held) return I.busy(t, 0); t.busy = false; t.verb = '撬保管箱'; t.sub = `${S.run.stats.lockPins} 道锁`; t.val = 0; t.q = '？'; return 1; },
+      x: b.x, z: b.z, y: b.safe ? 1.7 : 2.45, r: 1.35, kind: 'box', mode: 'tap', touch: '开锁', b,
+      ready: (t) => { if (b.done) { t.gone = true; return 0; } if (b.claim) return 0; if (P().held) return I.busy(t, 0); t.busy = false; t.verb = b.safe ? '撬小保险柜' : '撬保管箱'; t.sub = `${S.run.stats.lockPins} 道锁`; t.val = 0; t.q = '？'; return 1; },
       down: () => this.start(b),
     });
     for (const c of S.level.cases) I.add({

@@ -1,0 +1,12 @@
+/* 装备页主角脚下的铭牌：平时写着称号，买下东西时翻过来念新装备的名字 */
+.gear-plate { position: absolute; left: 0; top: 0; z-index: 1; display: grid; justify-items: center; gap: 1px; min-width: 150px; max-width: 300px; padding: 7px 20px 9px; text-align: center; color: var(--ink); border-radius: 7px; pointer-events: none; opacity: 0; transition: opacity .25s;
+  background: linear-gradient(#ffeec0, #f6cf72 55%, #e9b347); box-shadow: inset 0 0 0 1.5px rgba(255, 252, 235, .75), inset 0 0 0 3px rgba(122, 70, 20, .32), 0 2px 3px rgba(30, 10, 4, .4), 0 8px 18px rgba(30, 10, 4, .3); }
+.gear-plate.on { opacity: 1; }
+.gear-plate::before, .gear-plate::after { content: ''; position: absolute; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3cf, #9a6420 70%); } .gear-plate::before { left: 7px; } .gear-plate::after { right: 7px; }
+.gear-plate b { font: 400 22px/1.15 var(--display); white-space: nowrap; } .gear-plate small { font: 700 var(--fs-1)/1.25 var(--body); color: #6b4517; white-space: nowrap; }
+.gear-plate i { display: block; width: 100%; height: 5px; margin-top: 4px; border-radius: 3px; background: linear-gradient(90deg, var(--red) calc(var(--p, 0) * 100%), rgba(90, 50, 14, .28) 0); }
+.gear-plate.news i { display: none; }
+.gear-plate.news { animation: plate-flip .42s var(--ease-pop); } @keyframes plate-flip { from { rotate: x 88deg; scale: .9; } }
+.gear-plate.stage { color: #fff6dc; background: linear-gradient(#ff7350, var(--red) 52%, #cb3316); box-shadow: inset 0 0 0 1.5px rgba(255, 224, 170, .8), inset 0 0 0 3px rgba(120, 26, 8, .45), 0 2px 3px rgba(30, 10, 4, .45), 0 0 26px rgba(255, 190, 80, .6); } .gear-plate.stage b { font-size: 27px; } .gear-plate.stage small { color: #ffe2a6; }
+.gear-plate.tight { min-width: 118px; padding: 5px 16px 6px; } .gear-plate.tight b { font-size: 18px; } .gear-plate.tight.stage b { font-size: 21px; } .gear-plate.tight small { font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .gear-plate.news { animation: none; } }

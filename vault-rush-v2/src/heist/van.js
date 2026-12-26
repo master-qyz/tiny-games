@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { LOOT } from '../data/config.js';
 import { clamp, damp, easeInOut, money } from '../core/util.js';
 import { createVan } from '../art/vehicles.js';
+import { vanLevels } from '../data/stages.js';
 import { lootMesh } from '../art/loot.js';
 import { toyTier } from '../art/toyShader.js';
 import { InstPool, pose } from './pool.js';
@@ -16,9 +17,8 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 export class VanDock {
   constructor(S) {
     this.S = S; const v = (this.at = S.grid.van), lv = (id) => S.state.lvl('up', id);
-    this.van = createVan({ level: lv('cargo') });
-    this.van.setLevel?.(lv('cargo'), { armor: lv('armor'), engine: lv('engine'), nitro: lv('nitro'), tires: lv('tires'), cargo: lv('cargo') });
-    this.root = this.van.root; this.root.position.set(v.x, 0, v.z); this.root.rotation.y = Math.PI;
+    this.van = createVan(); this.van.setLevel(0, vanLevels(S.state));
+    this.root = this.van.root; this.root.position.set(v.x, 0, v.rear + this.van.rear); this.root.rotation.y = Math.PI; // 车尾面对齐装卸口，加长的货厢往街那头伸
     S.scene.add(this.root); this.root.updateMatrixWorld(true);
     this.van.doors.open(1); this.door = 1;
     this.size = this.van.cargoSize;

@@ -71,7 +71,7 @@ export class Heavy {
   // ---------------------------------------------------------------- 推车
   grab(p) {
     const S = this.S, P = S.player, y = Math.atan2(p.x - P.pos.x, p.z - P.pos.z);
-    P.held = { kind: 'pallet', p, yaw: y, off: p.yaw - y, v: Math.hypot(p.vx, p.vz) * 0.5 }; p.held = true; P.yaw = y;
+    P.held = { kind: 'pallet', p, yaw: y, off: p.yaw - y, v: Math.hypot(p.vx, p.vz) * 0.5 }; p.held = true; this._move(p, true); P.yaw = y;
     S.audio.play('pickup', { rate: 0.7 }); S.onTake?.('pallet'); this.jack.visible = true; p.liftT = 0;
   }
   letGo(push = false) {
@@ -129,7 +129,7 @@ export class Heavy {
     const S = this.S, v = S.van.at; if (p.loaded || Math.abs(p.x - v.x) > 1.55 || p.z > v.rear + 1.95 || p.z < v.rear - 0.2 || p.refT > S.t) return;
     const r = S.van.load('pallet', { mult: 1 - p.loss, from: p.mesh.position, h: { type: 'pallet', mesh: p.mesh }, dur: 0.75, arc: 0.7, spin: 0, landed: () => { S.engine.shake(0.4); S.audio.play('land'); S.van.dipV += 1.2; } });
     if (!r) { p.refT = S.t + 2; p.vz = 1.4; if (h) h.v = -1; S.refuse(); return; }
-    p.loaded = true; p.c.on = false; if (h) this.letGo();
+    p.loaded = true; p.c.on = false; this._move(p, false); if (h) this.letGo();
     S.audio.play('unload'); S.audio.play('total'); S.floatV(`整垛装车！+${money(r.net)}`, 'gold', 1.35); S.fx.emit('confetti', _a.set(v.x, 1.6, v.rear + 0.4), 20, { speed: 4, up: 4 });
   }
 
@@ -142,8 +142,22 @@ export class Heavy {
     if (!g.los(a.x, a.z, p.x, p.z, 0.5) && h.last && Math.hypot(h.last.x - a.x, h.last.z - a.z) > 0.5) L.push({ x: h.last.x, z: h.last.z });
     (h.last ||= {}).x = p.x; h.last.z = p.z;
   }
+  /** 金像比人胖：沿着人走过的绳路，蹭墙角、撞别的重货的地方改走绕得开的线 */
+  _route(s, L) {
+    const S = this.S, g = S.grid, R = 0.78, out = []; let a = s; this._move(s, true); // 自己不挡自己
+    L = L.slice(); L.splice(L.length - 1, 0, { x: this.anchor.x, z: this.anchor.z + 1 }); // 先正对车尾，再上车
+    const n = g.nav(R); for (let i = 0; i < L.length; i++) {
+      const q = L[i], last = i === L.length - 1, k = last ? -1 : g.node(n, q.x, q.z), to = k < 0 ? q : { x: g.nodeX(n, k), z: g.nodeZ(n, k) };
+      const p = last || g._clear(n, a.x, a.z, to.x, to.z, R - 0.04) ? null : g.path(a.x, a.z, to.x, to.z, R); if (p) out.push(...p.slice(1)); else out.push(to); a = to;
+    }
+    // 人钻得过、金像钻不过的窄道会绕出很远：那就放弃绳路，直接走它自己的近路
+    const len = (q) => { let d = 0, p = s; for (const k of q) { d += Math.hypot(k.x - p.x, k.z - p.z); p = k; } return d; }, e = L[L.length - 1], alt = g.path(s.x, s.z, e.x, e.z + 1, R); if (alt) { const q = alt.slice(1).concat(e); if (len(out) > len(q) * 1.3 + 2) return q; }
+    return out;
+  }
+  /** 重货动起来 / 停下来：寻路网格跟着改，保安和队员才知道该不该绕 */
+  _move(o, on) { if (!!o.c.moving === on) return; o.c.moving = on; this.S.grid.invalidate(); this.S.vanField = null; }
   attach(s) {
-    const S = this.S, P = S.player, L = P.held.path.slice().reverse(); P.held = null; s.state = 'drag';
+    const S = this.S, P = S.player, L = this._route(s, P.held.path.slice().reverse()); P.held = null; s.state = 'drag';
     let len = 0, a = s; for (const q of L) { len += Math.hypot(q.x - a.x, q.z - a.z); a = q; }
     const jams = [0.22 + Math.random() * 0.2]; if (Math.random() < 0.6 || S.run.stats.winchSpeed < 1.2) jams.push(0.58 + Math.random() * 0.24);
     this.drag = { s, path: L, len, done: 0, jams, v: 0, boost: 0, spark: 0 };
@@ -169,8 +183,8 @@ export class Heavy {
   _loadStatue(d) {
     const S = this.S, s = d.s; this.drag = null; this.rope.count = 0; this.hook.position.set(this.anchor.x, 0.42, this.anchor.z);
     const r = S.van.load('statue', { from: s.mesh.position, h: { type: 'statue', mesh: s.mesh }, dur: 1.0, arc: 0.9, spin: 0, landed: () => { S.engine.shake(0.7); S.van.dipV += 2; S.audio.play('land', { rate: 0.7 }); } });
-    if (!r) { s.state = 'idle'; S.refuse(); return; }
-    s.state = 'loaded'; s.c.on = false; S.audio.play('total'); S.audio.play('rare'); S.floatV(`巨像到手！+${money(r.net)}`, 'gold', 1.5); S.fx.emit('confetti', _a.set(S.van.at.x, 1.8, S.van.at.rear + 0.5), 40, { speed: 5, up: 5 });
+    if (!r) { s.state = 'idle'; this._move(s, false); S.refuse(); return; }
+    s.state = 'loaded'; s.c.on = false; this._move(s, false); S.audio.play('total'); S.audio.play('rare'); S.floatV(`巨像到手！+${money(r.net)}`, 'gold', 1.5); S.fx.emit('confetti', _a.set(S.van.at.x, 1.8, S.van.at.rear + 0.5), 40, { speed: 5, up: 5 });
   }
   _drawRope(pts, y0, y1) {
     let n = 0; const R = this.rope;
@@ -185,7 +199,7 @@ export class Heavy {
   update(dt) {
     const S = this.S, P = S.player, h = P.held; let roll = h?.kind === 'pallet' ? Math.abs(h.v) / 4 : 0;
     for (const p of S.level.pallets) {
-      if (p.loaded || p.held) continue; p.liftT = Math.max(0, (p.liftT || 0) - dt * 4); const sp = Math.hypot(p.vx, p.vz); if (sp < 0.03 && !p.liftT) { if (sp) { p.vx = p.vz = 0; } continue; }
+      if (p.loaded || p.held) continue; p.liftT = Math.max(0, (p.liftT || 0) - dt * 4); const sp = Math.hypot(p.vx, p.vz); if (sp < 0.03 && !p.liftT) { if (sp) { p.vx = p.vz = 0; } this._move(p, false); continue; }
       const f = Math.max(0, 1 - (1.15 * dt) / Math.max(sp, 0.01)); p.vx *= f; p.vz *= f; p.x += p.vx * dt; p.z += p.vz * dt; this._hitWall(p, null); this._hitGuards(p); this._placePallet(p, dt); this._tryLoad(p, null); roll = Math.max(roll, sp / 4);
     }
     S.audio.loop('cartroll', clamp(roll, 0, 1), { rate: 0.8 + roll * 0.4 });

@@ -32,9 +32,9 @@ export class Tutorial {
     const shelf = (type) => S.level.shelves.filter((s) => s.type === type && s.n > 0), loose = (type) => S.items.loose.filter((l) => l.type === type && l.rest);
     const at = (list, y, ic) => { const o = this._lock(list); return o && { x: o.x, z: o.z, y, ic }; }, dock = () => ({ x: v.x, z: v.rear + 1.3, y: 1.6, ic: 'tab_van', dock: true });
     return [
-      { title: '扫钞票', text: `走到绿色钞票架前，按住${A}，把背包装满`, at: () => at(shelf('cash'), 2.6, 'bag'), ok: () => P.bag.length >= Math.min(10, P.bagCap) || (C.cash || 0) > 0, learn: 'bag' },
+      { title: '扫钞票', text: `走到绿色钞票架前，按住${A}，把背包装满`, at: () => { const L = shelf('cash'), R = L.filter((s) => s.kind === 'cash'); return at(R.length ? R : L, 2.6, 'bag'); }, ok: () => P.bag.length >= Math.min(10, P.bagCap) || (C.cash || 0) > 0, learn: 'bag' },
       { title: '送上车', text: `${t ? '摇杆拖出虚线圈就是快跑' : `按住 ${KEYCAP.run} 快跑`}，回面包车尾部的黄色装车区，会自动卸货`, at: dock, ok: () => (C.cash || 0) > 0 && !P.bag.length, lost: () => !P.bag.length && !C.cash },
-      { title: '叠金条', text: `穿过圆形金库门，按住${A}把金条叠进怀里。越高越晃，别急停！`, at: () => at(loose('gold').length ? loose('gold') : shelf('gold'), 2, 'stack'), ok: () => (P.held?.kind === 'stack' && P.held.bars.length >= Math.min(3, P.st.stackMax)) || (C.gold || 0) > 0, learn: 'stack' },
+      { title: '叠金条', text: `绕过长柜台，进圆形金库门，按住${A}把金条叠进怀里。越高越晃，别急停！`, at: () => at(loose('gold').length ? loose('gold') : shelf('gold'), 2, 'stack'), ok: () => (P.held?.kind === 'stack' && P.held.bars.length >= Math.min(3, P.st.stackMax)) || (C.gold || 0) > 0, learn: 'stack' },
       { title: '稳住，送回去', text: P.st.stackMax < 5 ? '盯住下方的水平仪，别让气泡冲进红圈；要倒了就往倒的那边挪一步' : '塔往哪边倒，就往哪边挪一步接住它', at: dock, ok: () => (C.gold || 0) > 0, lost: () => P.held?.kind !== 'stack' && !C.gold },
       { title: '抛钱袋', text: `扛起钱袋，面向车厢按住${T}蓄力，出现金色圆圈就松手投篮`, at: () => (P.held?.kind === 'sack' ? dock() : at(loose('coin'), 1.7, 'toss')), ok: () => (C.coin || 0) > 0 || this.n.thrown > 1, learn: 'toss' },
       { title: '见好就收', text: `倒计时归零保安就到。随时去驾驶座旁按住${A}上车，也可以再贪一趟`, hot: ['快上车！', `安保来了！回驾驶座旁按住${A}上车`], at: () => (S.time < 25 || S.alarm ? { x: v.door.x, z: v.door.z, y: 2.6, ic: 'tab_van' } : null), ok: () => false },

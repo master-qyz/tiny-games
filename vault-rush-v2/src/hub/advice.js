@@ -2,16 +2,14 @@
 import { BANKS, SEC, LOOT, BOX_DROPS, UPGRADES, CREW, TALENTS, runnerCap } from '../data/config.js';
 import { clamp } from '../core/util.js';
 import { MAPS } from '../heist/maps.js';
+import { stockOf } from '../heist/plan.js';
 
 const DIST = [13, 16, 19, 22, 25, 28];               // 各金库从货架到车尾的平均单程距离(米)，估算用
 /** 每家金库实际摆了多少货，直接从关卡地图数出来，地图一改估算就跟着变 */
-const STOCK = MAPS.map((m) => {
-  const n = (c) => m.rows.reduce((a, r) => a + r.split(c).length - 1, 0), f = m.fill;
-  return { cash: n('C') * f.C + n('c') * f.c, gold: n('G') * f.G, coin: n('B') * f.B + n('b'), box: n('D') * 6, jewel: n('J'), painting: n('A'), pallet: n('P'), statue: n('S') };
-});
+const STOCK = MAPS.map(stockOf);
 const SKILL = 0.7;                                   // 普通玩家相对理论搬运节奏的效率
 /** 实战系数：越往后绕路、躲激光、甩巡逻越花时间。按机器人闭环试玩的「实得 / 理论」中位数再打八折（真人没那么快，悬赏和擦车奖金也不该算进来） */
-const FIELD = [1.15, 1.05, 0.65, 0.8, 0.55, 0.45];
+const FIELD = [1.15, 1.05, 0.9, 0.9, 0.55, 0.55];
 
 /** 各家撤离路线大致需要的防弹钢板等级，低于它翻车概率明显上升 */
 const ARMOR = [0, 2, 3, 5, 7, 8];

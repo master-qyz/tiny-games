@@ -1,10 +1,11 @@
-// 角色建模：把每种角色的零件合并成一个蒙皮几何体。这里是自己人（红猫、跑腿兔、大力熊、开锁獾），保安特警路人在 characterCops.js
+// 角色建模：把每种角色的零件合并成一个蒙皮几何体。这里是自己人（跑腿兔、大力熊、开锁獾），保安特警在 characterCops.js，主角按装备拼装，见 characterGear.js
 import * as THREE from 'three';
-import { Kit, detail, arcN, fine, horn, box, taper, soft, cyl, ring, sphere, capsule, torus, tube, extrude, starPts, deform, fromTris } from './kit.js';
-import { Loft, Ball, skin, decal, ellipse, almond, pad, pipe, hoop, stitch, path } from './sculpt.js';
-import { BONES, B, HY, KINDS, INK, CREAM, RED, GOLD, TEAL, PI, H, wTorso, wArm, legs, arms, torsoSurf, collar, eyes, blush, brush, mouth, noseTip } from './characterKit.js';
+import { Kit, detail, arcN, fine, box, soft, cyl, sphere, capsule, torus, tube, extrude, starPts, deform, fromTris } from './kit.js';
+import { Loft, Ball, skin, decal, ellipse, almond, pad, pipe, hoop } from './sculpt.js';
+import { BONES, B, HY, KINDS, INK, CREAM, RED, GOLD, TEAL, PI, H, wTorso, legs, arms, torsoSurf, collar, eyes, blush, brush, mouth, noseTip } from './characterKit.js';
 import { COPS } from './characterCops.js';
 import { CREW } from './characterCrew.js';
+import { CIVS } from './characterCivs.js';
 import { toyTier } from './toyShader.js';
 import { makeRng, clamp, smooth } from '../core/util.js';
 export { BONES, B, KINDS };
@@ -12,36 +13,8 @@ export { BONES, B, KINDS };
 const bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
 const hd = { bone: B.head }, T = { bone: wTorso }, T0 = { bone: wTorso, ao: 0 };
 
-// ---------------------------------------------------------------- 背包（跟着 bag 骨骼鼓起来）
-function backpack(k, { col = TEAL, dark = '#134a47', flap = '#2b8a83', strap = '#8a5230' } = {}) {
-  const o = { bone: B.bag }, o0 = { ...o, ao: 0 }, Y = 0.605;
-  const S = new Loft([[Y, 0.12, 0.08, 0, 0, 2.6], [Y + 0.012, 0.19, 0.12, 0, 0, 2.8], [Y + 0.09, 0.212, 0.142, 0, 0, 3], [Y + 0.24, 0.205, 0.138, 0, 0.004, 3], [Y + 0.36, 0.186, 0.122, 0, 0.012, 2.8], [Y + 0.42, 0.17, 0.108, 0, 0.018, 2.6], [Y + 0.435, 0.15, 0.09, 0, 0.018, 2.4]], (a, v) => 1 + 0.012 * Math.sin(a * 6 + v * 9) * bump(v, 0.5, 0.25));
-  k.at({ z: -0.292, ry: PI }, (q) => { // 正面朝后
-    skin(q, S, col, 'cloth', { na: 22, nv: 8, ...o, zones: [{ v: [0, S.vy(Y + 0.075)], c: strap, s: 'leather' }] });
-    q.add(hoop(S, S.vy(Y + 0.078), 0.006, { h: 0.001, n: 18, rad: 3 }), dark, 'cloth', o0);
-    // 前袋：带盖，两排缝线
-    q.add(decal(S, 0, S.vy(Y + 0.165), pad(0.25, 0.15, 0.035, 3), { t: 0.034, dome: 0.018, rings: [0.5, 0.84, 0.95] }), flap, 'cloth', o); q.add(decal(S, 0, S.vy(Y + 0.225), pad(0.262, 0.062, 0.022, 3), { t: 0.05, dome: 0.004, rings: [0.6, 0.94] }), strap, 'leather', o);
-    q.add(cyl(0.017, 0.017, 0.012, 12, 0.004), GOLD, 'gold', { y: Y + 0.214, z: 0.198, rx: H, ...o0 });
-    q.add(stitch(S, path([-0.62, S.vy(Y + 0.115)], [0.62, S.vy(Y + 0.115)]), 11, { h: 0.053, w: 0.005 }), CREAM, 'matte', o0);
-    // 侧袋
-    q.both((e, s) => { e.add(decal(S, s * 1.5, S.vy(Y + 0.16), pad(0.13, 0.17, 0.035, 2), { t: 0.03, dome: 0.012 }), flap, 'cloth', o); });
-    // 顶盖：软塌塌地翻下来
-    const F = new Loft([[Y + 0.32, 0.206, 0.146, 0, 0.012, 2.8], [Y + 0.33, 0.214, 0.153, 0, 0.012, 2.8], [Y + 0.4, 0.207, 0.147, 0, 0.012, 2.7], [Y + 0.448, 0.172, 0.118, 0, 0.012, 2.5], [Y + 0.468, 0.1, 0.066, 0, 0.012, 2.2], [Y + 0.472, 0.0005, 0.0005, 0, 0.012]]);
-    skin(q, F, flap, 'cloth', { na: 22, nv: 7, ...o, zones: [{ v: [0, 0.2], c: strap, s: 'leather' }] }); q.add(stitch(F, path([-PI, 0.27], [PI, 0.27]), 34, { w: 0.005 }), CREAM, 'matte', o0);
-    // 皮带 + 铜扣
-    q.both((e, s) => { const X = 0.098 * s; e.add(tube([[X, Y + 0.468, 0.02], [X, Y + 0.446, 0.115], [X, Y + 0.385, 0.166], [X, Y + 0.31, 0.176], [X, Y + 0.255, 0.182]], 0.019, 10, 5), strap, 'leather', { ...o }); e.add(torus(0.024, 0.0065, 5, 12), GOLD, 'gold', { x: X, y: Y + 0.318, z: 0.196, ...o0 }); });
-    q.add(decal(F, 0, 0.45, ellipse(0.036, 0.036, 16), { t: 0.006, da: 0.2 }), CREAM, 'fabric', o0); q.add(decal(F, 0, 0.45, starPts(0.026, 0.012), { t: 0.004, h: 0.006, da: 0.2, rings: [0.9] }), RED, 'fabric', o0);
-    q.add(torus(0.032, 0.0095, 6, 12, PI), strap, 'leather', { y: Y + 0.468, z: -0.075, ...o }); // 提手
-  });
-  // 肩带
-  k.both((q, s) => q.add(deform(tube([[0.12 * s, 1.03, -0.17], [0.142 * s, 1.092, -0.03], [0.146 * s, 1.058, 0.09], [0.152 * s, 0.95, 0.172], [0.16 * s, 0.82, 0.198], [0.19 * s, 0.7, 0.13], [0.2 * s, 0.66, -0.05]], 0.021, 16, 5), (v) => { v.x += (v.x - 0.15 * s) * 0.5; }), dark, 'cloth', T));
-  k.both((q, s) => { q.add(box(0.066, 0.05, 0.014, 0.008), GOLD, 'gold', { x: 0.156 * s, y: 0.875, z: 0.207, rx: -0.12, ...T0 }); });
-  // 冒出来的钞票
-  const m = { bone: B.bagTop };
-  [[-0.1, 0.02, 0.3, 0.02], [0.0, 0.055, -0.1, -0.03], [0.1, 0.02, -0.38, 0.01], [-0.02, 0.0, 0.12, 0.05]].forEach(([x, y, rz, z], i) => k.at({ x, y: 1.125 + y, z: -0.3 + z, rz, rx: 0.12 * (i - 1) }, () => { k.add(box(0.15, 0.19, 0.036, 0.008), i & 1 ? '#6fbd78' : '#82cb88', 'matte', m); k.add(box(0.1, 0.13, 0.04, 0), '#a9dba4', 'matte', { ...m, ao: 0 }); k.add(box(0.156, 0.045, 0.042, 0), CREAM, 'matte', m); }));
-}
 /** 三角立耳：外壳 + 内耳 + 深色耳尖。朝向由 rz / rx 决定 */
-function pointyEar(q, s, { az = 0.6, col, tip, inner, len = 0.27, w = 0.118, surf = 'fabric', r = 0.3 }) {
+export function pointyEar(q, s, { az = 0.6, col, tip, inner, len = 0.27, w = 0.118, surf = 'fabric', r = 0.3 }) {
   q.at({ y: HY }, () => q.at({ rz: -az * s, rx: -0.08 }, () => q.at({ y: r, ry: -0.1 * s }, () => {
     const E = new Loft([[0, w, 0.06, 0, 0, 2.2], [0.05, w * 0.97, 0.056, 0, -0.004, 2.2], [len * 0.45, w * 0.76, 0.044, 0, -0.012, 2.1], [len * 0.75, w * 0.42, 0.03, 0, -0.016], [len * 0.94, w * 0.13, 0.014, 0, -0.012], [len, 0.0005, 0.0005, 0, -0.01]]);
     skin(q, E, col, surf, { na: 16, nv: 9, bone: B.ear, zones: tip ? [{ v: [E.vy(len * 0.66), 1], c: tip }] : [] });
@@ -51,42 +24,6 @@ function pointyEar(q, s, { az = 0.6, col, tip, inner, len = 0.27, w = 0.118, sur
 
 // ---------------------------------------------------------------- 各角色
 const MAKE = {
-  player(k, C) {
-    const red = C || RED, dk = '#a82612', deep = '#7c1a10';
-    const st = [[-0.42, -0.14, CREAM], [0.14, 0.42, CREAM]];
-    legs(k, { pants: red, hem: dk, stripes: st, flare: 0.3, shoeOpt: { col: CREAM, sole: '#fffaf0', toe: '#fffaf0', trim: red } });
-    arms(k, { sleeve: red, stripes: st, cuff: deep, glove: '#3a2a28', darts: '#5a433c', gloveCuff: null });
-    // 运动外套：奶油色肩片、拉链、斜插袋、罗纹下摆
-    const S = torsoSurf({ belly: 0.03 }), yY = S.vy(0.945);
-    skin(k, S, red, 'fabric', { na: 24, nv: 10, ...T, zones: [{ v: [yY, 1], c: CREAM }, { v: [yY - 0.022, yY], c: dk }, { a: [-0.028, 0.028], c: deep, s: 'matte' }] });
-    const Hm = new Loft([[0.555, 0.19, 0.152, 0, 0, 2.3], [0.56, 0.213, 0.176, 0, 0.004, 2.3], [0.598, 0.222, 0.184, 0, 0.006, 2.3], [0.61, 0.212, 0.176, 0, 0.006, 2.3]], null); skin(k, Hm, deep, 'knit', { na: 24, nv: 3, ...T });
-    k.add(pipe(S, path([0, 0.06], [0, 0.93]), 0.0065, { h: 0.001, seg: 14, rad: 5 }), GOLD, 'brass', T0); k.add(box(0.026, 0.05, 0.014, 0.006), GOLD, 'gold', { y: 0.925, z: 0.176, rx: -0.3, ...T0 });
-    k.both((q, s) => { q.add(pipe(S, [[0.42 * s, S.vy(0.77)], [0.72 * s, S.vy(0.665)]], 0.0085, { h: 0.001, seg: 5, rad: 5 }), dk, 'fabric', T0); q.add(stitch(S, [[0.36 * s, S.vy(0.765)], [0.66 * s, S.vy(0.655)]], 7), CREAM, 'matte', T0); });
-    k.add(decal(S, 0.52, S.vy(0.9), ellipse(0.032, 0.032, 16), { t: 0.005 }), GOLD, 'fabric', T0); k.add(decal(S, 0.52, S.vy(0.9), starPts(0.024, 0.011), { t: 0.004, h: 0.005, rings: [0.9] }), deep, 'fabric', T0); // 胸前徽章
-    // 帽兜：奶油色中缝从额头一直盖到后脑，俯视时一眼认出来
-    collar(k, dk, { r: 0.142, t: 0.056, y: 1.068, surf: 'fabric' });
-    const Hd = new Ball(0.338, 0.33, 0.342, { y: HY + 0.004, z: -0.036, side: true, e: 2.08, ev: 2.1 }), W = 0.036;
-    skin(k, Hd, red, 'fabric', { na: 26, nv: 14, ...hd, zones: [{ a: [-PI, -0.6], v: [0.5 - W, 0.5 + W], c: CREAM }, { a: [2.2, PI], v: [0.5 - W, 0.5 + W], c: CREAM }, { a: [-0.62, 0.86], v: [0.17, 0.83], c: null }] });
-    k.both((q, s) => q.add(stitch(Hd, path([-0.7, 0.5 + s * (W + 0.018)], [-1.6, 0.5 + s * (W + 0.018)], [-2.9, 0.5 + s * (W + 0.018)]), 26, { w: 0.005 }), '#ffb29a', 'matte', { ...hd, ao: 0 }));
-    // 面具：和帽兜之间留一道深缝，有厚度
-    const M = new Ball(0.292, 0.283, 0.262, { y: HY - 0.004, z: 0.068, e: 2.1, mod: (p) => { const t = clamp(-p.y / 0.283, 0, 1); p.x *= 1 + bump(p.y, -0.06, 0.09) * 0.045 - t * t * 0.3; if (p.z > 0) p.z += bump(p.y, -0.09, 0.08) * bump(p.x, 0, 0.09) * 0.05; if (p.y > 0.13) p.z -= (p.y - 0.13) * 0.3; } });
-    k.add(torus(detail.lite ? 0.266 : 0.277, detail.lite ? 0.031 : 0.034, 5, 24), dk, 'fabric', { y: HY + 0.002, z: 0.074, sy: 1.02, rx: -0.03, ...hd, ao: 0.4 });
-    skin(k, M, '#fff0d2', 'vinyl', { na: 24, nv: 13, a0: -1.75, a1: 1.75, ...hd });
-    // 吻部、鼻头、猫嘴、胡须点
-    const Mz = new Ball(0.098, 0.066, 0.088, { y: HY - 0.098, z: 0.302, e: 2.1, mod: (p) => { if (p.z > 0) p.x *= 1 - p.z * 2.4; p.y += Math.max(0, p.z) * 0.12; } }); skin(k, Mz, '#fffaf0', 'vinyl', { na: 16, nv: 9, ...hd });
-    noseTip(k, { y: HY - 0.058, z: 0.383, w: 0.036, h: 0.025, d: 0.024 });
-    mouth(k, Mz, [[0, 0.32], [0, -0.1], [0.25, -0.42], [0.62, -0.28], [0.9, 0.06], [1.02, 0.24]], INK, 0.0055); mouth(k, Mz, [[0, -0.1], [-0.25, -0.42], [-0.62, -0.3], [-0.85, -0.04]], INK, 0.0055); // 一边嘴角翘得更高：坏笑
-    k.add(decal(Mz, 0.44, Ball.el(-0.47), [[-0.011, 0.009], [0.011, 0.009], [0.001, -0.017]], { t: 0.005 }), '#ffffff', 'gloss', { ...hd, ao: 0 }); // 小虎牙
-    k.both((q, s) => { for (const [a, e] of [[0.62, 0.0], [0.86, 0.1], [0.8, -0.18]]) q.add(decal(Mz, a * s, Ball.el(e), ellipse(0.0055, 0.0055, 6), { t: 0.001, h: 0.001 }), '#8a4a34', 'matte', { ...hd, ao: 0 }); });
-    eyes(k, M, { a: 0.46, el: 0.045, rx: 0.07, ry: 0.073, p0: 0.02, p1: 0.42, tilt: 0.24, iris: '#ee7a12', glow: '#ffbe3c', pupil: 0.72, dome: 0.015, lid: '#3a1c16' });
-    blush(k, M, 0.7, -0.33, 0.05, '#ffad8c');
-    brush(k, M, 0.46, 0.55, 0.13, 0.046, 0.4, red, { both: false }); brush(k, M, -0.46, 0.585, 0.13, 0.046, -0.18, red, { both: false }); // 挑起一边眉毛
-    brush(k, M, 1.0, -0.1, 0.1, 0.03, 0.14, red); brush(k, M, 0.98, -0.26, 0.085, 0.027, 0.34, red);
-    k.add(decal(M, 0, Ball.el(0.62), [[-0.032, 0.06], [0, 0.078], [0.032, 0.06], [0.014, -0.03], [0, -0.062], [-0.014, -0.03]], { t: 0.006 }), red, 'vinyl', { ...hd, ao: 0 });
-    k.both((q, s) => pointyEar(q, s, { col: red, tip: '#3a2320', inner: '#ffd9bf' }));
-    backpack(k, {});
-    tail(k, [[0, 0.575, -0.1], [0.1, 0.5, -0.27], [0.25, 0.5, -0.41], [0.35, 0.63, -0.47], [0.36, 0.79, -0.44], [0.3, 0.92, -0.4]], 0.046, red, [[0.58, 0.66, dk], [0.8, 1, CREAM]]);
-  },
   runner(k, C) {
     const y = C || GOLD, dk = '#e08a14', fur = '#fff8ec', pink = '#ffb9ab';
     const st = [[-0.2, 0.2, INK]];
@@ -178,16 +115,16 @@ const MAKE = {
       k.at({ x: -0.12, y: 0.115, z: 0.158, ry: -0.65, rz: 0.22 }, () => { k.add(box(0.075, 0.11, 0.005, 0.002), '#fffaf0', 'satin', { ...hd, ao: 0 }); k.add(extrude([[0, 0.026], [0.019, 0], [0.012, -0.013], [0.004, -0.01], [0.008, -0.024], [-0.008, -0.024], [-0.004, -0.01], [-0.012, -0.013], [-0.019, 0]], 0.004, 0.001), INK, 'satin', { y: 0.012, z: 0.003, ...hd, ao: 0 }); });
     });
   },
-  ...COPS, ...CREW,
+  ...COPS, ...CREW, ...CIVS,
 };
-/** 尾巴：越往上越蓬，尖端收圆；bands 按长度分色 [[起, 止, 颜色]…] */
-function tail(k, pts, r, col, bands, surf = 'fur') {
+/** 尾巴：越往上越蓬，尖端收圆；bands 按长度分色 [[起, 止, 颜色]…]，tip 为分色处的表面 */
+export function tail(k, pts, r, col, bands, surf = 'fur', tip = surf) {
   const m = arcN(r * 1.6, 10, 5), n = detail.e > 0.003 ? (detail.lite > 1 ? 9 : 12) : 18, c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), F = c.computeFrenetFrames(n), W = (t) => r * (0.62 + 0.62 * Math.sin(Math.min(1, t * 1.15) * 1.9)) * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.82) / 0.18) ** 2));
   const cuts = bands.flatMap(([a, b]) => [a, b]).filter((t) => t < 1), at = [...Array(n + 1).keys()].map((i) => i / n).map((t) => cuts.find((q) => Math.abs(q - t) < 0.5 / n) ?? t), P = at.map((t) => c.getPointAt(t));
   for (let i = 0; i < n; i++) { // 逐段成环，颜色分界干净
     const pos = [], nor = [], tri = []; for (const j of [i, i + 1]) for (let q = 0; q < m; q++) { const w = (q / m) * PI * 2, cs = Math.cos(w), sn = Math.sin(w), N = F.normals[j], S = F.binormals[j], x = N.x * cs + S.x * sn, y = N.y * cs + S.y * sn, z = N.z * cs + S.z * sn, R = W(at[j]), e = Math.max(0, at[j] - 0.86) * 5, T = F.tangents[j]; pos.push(P[j].x + x * R, P[j].y + y * R, P[j].z + z * R); nor.push(x + T.x * e, y + T.y * e, z + T.z * e); }
     for (let q = 0; q < m; q++) { const b = (q + 1) % m; tri.push([q, m + q, m + b], [q, m + b, b]); }
-    const mid = (at[i] + at[i + 1]) / 2, z = bands.find((b) => mid > b[0] && mid < b[1]); k.add(fromTris(pos, nor, tri), z ? z[2] : col, surf, { bone: B.tail, ao: 0.4 });
+    const mid = (at[i] + at[i + 1]) / 2, z = bands.find((b) => mid > b[0] && mid < b[1]); k.add(fromTris(pos, nor, tri), z ? z[2] : col, z ? tip : surf, { bone: B.tail, ao: 0.4 });
   }
 }
 /** 数字 7：两笔贴在曲面上 */
@@ -205,12 +142,12 @@ function tubeEar(pts, w) {
 /** 车库里黑客和车神是用路人 + 专属颜色摆出来的，认颜色换成他们自己的造型 */
 const CAST = { '#5fae6b': 'hacker', '#c98b4a': 'driver' };
 const built = new Map(), KEEP = 24;
-const LOD = [{ e: 0.01, k: 0.46, lite: 2 }, { e: 0.0058, k: 0.6, lite: 1 }, { e: 0.0025, k: 1, lite: 0 }], SHADE = { e: 0.016, k: 0.34, lite: 3 };
+export const LOD = [{ e: 0.01, k: 0.46, lite: 2 }, { e: 0.0058, k: 0.6, lite: 1 }, { e: 0.0025, k: 1, lite: 0 }], SHADE = { e: 0.016, k: 0.34, lite: 3 };
 /** 保安只有肤色、发色两处随机：按长相而不是按种子缓存 */
 const looks = (seed) => { const r = makeRng(seed * 7919 + 13), n = [0, 1, 2]; return r.pick(n) + '' + r.pick(n); };
 /** 同款角色只建一次模，再来就复制一份顶点数据（几十毫秒 → 不到一毫秒） */
 export function buildCharacter(kind, color, seed = 0) {
-  if (kind === 'civ') kind = CAST[color] || kind; const lod = toyTier.lod, key = MAKE[kind] ? kind : 'civ', id = [lod, key, color || '', key === 'civ' ? seed : key === 'guard' ? looks(seed) : 0].join('|'); let g = built.get(id);
+  if (kind === 'civ') kind = CAST[color] || kind; const lod = toyTier.lod, key = MAKE[kind] ? kind : 'civ', id = [lod, key, color || '', key === 'civ' || CIVS[key] ? seed : key === 'guard' ? looks(seed) : 0].join('|'); let g = built.get(id);
   if (!g) {
     const k = new Kit({ ao: 0.22 }), run = (d) => { Object.assign(detail, d); try { MAKE[key](k, color, makeRng(seed * 7919 + 13)); } finally { Object.assign(detail, { e: 0, k: 1, lite: 0 }); } }; k.si = []; k.sw = [];
     const q = lod === 1 ? 2 : lod > 0.6 ? 1 : 0; run(LOD[q]); const n = k.idx.length; if (q) run(SHADE); g = k.geometry(); if (q) { g.setDrawRange(0, n); g.userData.shade = [n, k.idx.length - n]; } // 低档没有投影，省下替身

@@ -13,8 +13,12 @@ export const BONES = [
   ['thighL', 0, 0.115, -0.02, 0], ['shinL', 9, 0, -0.24, 0], ['footL', 10, 0, -0.22, 0],
   ['thighR', 0, -0.115, -0.02, 0], ['shinR', 12, 0, -0.24, 0], ['footR', 13, 0, -0.22, 0],
   ['bag', 1, 0, -0.08, -0.15], ['bagTop', 15, 0, 0.4, -0.12], ['ear', 2, 0, 0.5, 0], ['eyes', 2, 0, 0.3, 0.2], ['tail', 0, 0, 0.02, -0.13],
+  // 主角装备专用：rig 背架（跟胸口走，不随背包鼓起来）、dish 雷达、gyro 陀螺臂、bit 钻头、coat 外套后摆
+  ['rig', 1, 0, 0.1, -0.15], ['dish', 20, 0, 0.6, -0.3], ['gyro', 0, 0.2, 0.1, 0.12], ['bit', 1, 0.43, 0.38, 0.15], ['coat', 0, 0, 0.08, -0.1],
 ];
 export const B = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
+/** 静止姿势下各骨骼的模型空间位置 */
+export const REST = []; for (const [, p, x, y, z] of BONES) { const q = REST[p] || [0, 0, 0]; REST.push([q[0] + x, q[1] + y, q[2] + z]); }
 export const HY = 0.74 + 0.33 + 0.31; // 头球心高度
 export const KINDS = {
   player: { scale: 1, bulk: 1 }, runner: { scale: 0.93, bulk: 0.9 }, muscle: { scale: 1.16, bulk: 1.42 }, smith: { scale: 1, bulk: 0.94 },
@@ -46,11 +50,11 @@ export function shoe(k, s, x, foot, { col, sole = CREAM, toe = null, trim = INK,
   });
 }
 // ---------------------------------------------------------------- 腿
-/** shorts：短裤颜色（膝盖以上），此时 skinCol 露出来 */
+/** shorts：短裤颜色（膝盖以上），此时 skinCol 露出来；shoeOpt 传 null 不做鞋（主角的鞋另算） */
 export function legs(k, { pants, surf = 'fabric', hem = null, shoeOpt = {}, flare = 0.34, r = 0.092, stripes = null, bulk = 1, shorts = null, skinCol = '#e8b48a', knee = null, belt = null, seam = null }) {
   k.both((q, s) => {
     const x = 0.115 * (1 + (bulk - 1) * 0.5) * s, w = wLeg(s), foot = s > 0 ? B.footL : B.footR, R = r * (1 + (bulk - 1) * 0.35), f = 1 + flare;
-    shoe(q, s, x, foot, { size: 1 + (bulk - 1) * 0.35, ...shoeOpt });
+    if (shoeOpt) shoe(q, s, x, foot, { size: 1 + (bulk - 1) * 0.35, ...shoeOpt });
     const L = new Loft([[0.1, R * f * 0.94], [0.106, R * f], [0.135, R * f], [0.2, R * (1 + flare * 0.6)], [0.28, R * (1 + flare * 0.18)], [0.36, R * 1.02], [0.45, R * 1.12, R * 1.16], [0.53, R * 1.18, R * 1.24], [0.59, R * 1.0, R * 1.1]],
       (a, v) => 1 + 0.028 * Math.sin(v * 46 + a * 1.3) * (bump(v, 0.5, 0.1) + bump(v, 0.17, 0.09) * 0.8) * (0.6 + 0.4 * Math.cos(a)));
     const Z = []; if (hem) Z.push({ v: [0, L.vy(0.137)], c: hem }); if (stripes) for (const [o0, o1, c] of stripes) Z.push(...outer(s, o0, o1, { c })); if (shorts) Z.push({ v: [L.vy(0.3), 1], c: shorts }); if (knee) Z.push({ a: [-0.7, 0.7], v: [L.vy(0.27), L.vy(0.37)], c: knee, s: 'leather' });
@@ -75,7 +79,7 @@ export function hand(q, s, x, col, surf = 'leather', { darts = null, cuff = null
   });
 }
 // ---------------------------------------------------------------- 袖子
-/** short：短袖颜色；cuff：罗纹袖口；stripes [[偏移起, 止, 颜色]…]；shape 可传整套自定义截面 */
+/** short：短袖颜色；cuff：罗纹袖口；stripes [[偏移起, 止, 颜色]…]；shape 可传整套自定义截面；glove 传 null 不做手 */
 export function arms(k, { sleeve, surf = 'fabric', glove, gloveSurf = 'leather', darts = null, gloveCuff = null, r = 0.076, stripes = null, bulk = 1, short = null, cuff = null, shape = null, handSize = 1, cap = null, seam = null, na = 12 }) {
   k.both((q, s) => {
     const x = 0.235 * bulk * s, w = wArm(s), hb = s > 0 ? B.foreL : B.foreR;
@@ -88,7 +92,7 @@ export function arms(k, { sleeve, surf = 'fabric', glove, gloveSurf = 'leather',
       if (cuff) { const C = new Loft([[0.59, r * 0.55], [0.59, r * 0.9], [0.606, r * 0.96], [0.632, r * 1.0], [0.636, r * 0.9]]); skin(q, C, cuff, 'knit', { na: 14, nv: 3, bone: hb }); }
       if (seam) q.add(stitch(L, path([-s * H * 0.3, 0.1], [-s * H * 0.3, 0.75]), 12, { w: 0.006 }), seam, 'matte', { bone: w, ao: 0 });
     });
-    hand(q, s, x, glove, gloveSurf, { darts, cuff: gloveCuff, size: handSize });
+    if (glove) hand(q, s, x, glove, gloveSurf, { darts, cuff: gloveCuff, size: handSize });
   });
 }
 // ---------------------------------------------------------------- 上身

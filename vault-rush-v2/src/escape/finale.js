@@ -20,6 +20,8 @@ class Finale {
   blocks() { return null; }
   /** 收队距离：警车最多追到哪个 s；null 表示照常缠斗 */
   leash() { return null; }
+  /** 残骸和警车穿不过去的地方（墙、卷帘门、火车）：分离碰撞时每一轮都会问一遍 */
+  fence() {}
   /** 需要刹停的位置 */
   stopAt() { return null; }
   /** 车毁之后残骸与围上来的警车最多滑到哪里（卷帘门、火车、断桥） */
@@ -104,12 +106,15 @@ export class GarageFinale extends Finale {
         }
       }
     } else if (!this.torn && this.h > 0) { this.h = Math.max(0, this.h - this.slam * dt); this._door(); if (this.h === 0) { g.engine.shake(0.4); g.audio.play('doorbang'); g.fx.emit('dust', this.sd, 0, 0.2, 14, { drag: 0, speed: 5, size: 0.8 }); } }
-    if (this.passed) { // 警车撞在门上
-      for (const p of g.police.list) if (p.s + p.hl > this.sd - 0.7) {
-        p.s = this.sd - p.hl - 0.7; p.v = 0;
-        if (!p.stopped && p.mode !== 'wreck') { p.stopped = true; if (this.dents++ < 3) { g.audio.play('crash', { vol: 0.5 }); g.engine.shake(0.25); this.door.rotation.x = -0.12; } }
-      }
-      this.door.rotation.x = damp(this.door.rotation.x, 0, 8, dt);
+    if (this.passed) this.door.rotation.x = damp(this.door.rotation.x, 0, 8, dt);
+  }
+  /** 警车和残骸撞在门上、墙上 */
+  fence() {
+    const g = this.g, lim = this.sd - 0.6; if (!this.on) return;
+    for (const p of g.police.list) {
+      const h = p.hull, over = h.s + h.es - lim; if (p.gone || over <= 0 || h.s > this.sd + 3 || (!this.passed && p.mode !== 'wreck')) continue;
+      p.shift(-over, 0); if (p.mode === 'wreck') { if (p.vs > 0) p.vs *= -0.15; continue; } p.v = 0;
+      if (!p.stopped) { p.stopped = true; if (this.dents++ < 3) { g.audio.play('crash', { vol: 0.5 }); g.engine.shake(0.25); this.door.rotation.x = -0.12; g.fx.emit('spark', h.s + h.es, h.x, 0.8, 8, { drag: 0, speed: 5 }); } }
     }
   }
 }
@@ -182,6 +187,14 @@ export class TrainFinale extends Finale {
   leash(p) { return this.on && this.sc - this.g.van.s < 95 ? this.g.van.s - 9.5 - p.aim * 3.5 : null; }
   barrier() { return this.on && this.front < 60 && this.front > -this.L - 3 && this.g.van.s < this.sc ? this.sc - 5.2 : Infinity; }
   stopAt(p) { return p.phase < 2.2 || this.front < -this.L - 3 ? null : this.g.van.s > this.sc - 12 && p.s < this.sc ? this.sc - 7 - p.aim * 3 : null; } // 三成司机刹不住
+  /** 残骸被开过的列车拦住，沿车身拖出去 */
+  fence() {
+    if (!this.on || this.front > 40 || this.front < -this.L - 3) return; const { sc, side, front, L } = this;
+    for (const p of this.g.police.list) {
+      const h = p.hull, u = h.x * side; if (p.mode !== 'wreck' || p.gone || h.y0 > 3.4 || u + h.ex < front || u - h.ex > front + L) continue;
+      const d = 1.62 + h.es - Math.abs(h.s - sc); if (d <= 0) continue; const f = h.s < sc ? -1 : 1; p.shift(f * d, 0); if (p.vs * f < 0) p.vs = f * 1.5; p.vx = damp(p.vx, -side * this.sp * 0.5, 6, 0.016); p.still = false;
+    }
+  }
   blocks(p) { return this.on && p.s > this.sc - 4.5 && p.s < this.sc + 3 && this.front < 3 && this.front > -this.L - 3 ? '撞上火车' : null; }
   update(dt) {
     const g = this.g, van = g.van;
@@ -268,6 +281,11 @@ export class BridgeFinale extends Finale {
   margin(s) { return s > this.h1 - 6 && s < this.h2 + 6 ? 0 : null; }
   barrier() { return this.on && !this.jumped ? this.lip - 3.2 : Infinity; }
   hud() { const g = this.g; return this.on && !this.jumped && !g.over ? { kind: 'bridge', need: Math.round(this.need * g.van.dispK), now: Math.round(g.van.kmh), dist: Math.max(0, this.lip - g.van.s), ok: g.van.v >= this.need } : null; }
+  /** 掉下去的车撞在对岸桥墩上，不会飞过河 */
+  fence() {
+    if (!this.jumped && !this.g.over) return;
+    for (const p of this.g.police.list) { const h = p.hull; if (!p.river || p.gone) continue; const o = h.s + h.es - this.far + 0.4; if (o > 0) { p.shift(-o, 0); if (p.vs > 6) this.g.fx.emit('spark', h.s + h.es, h.x, h.y0 + 0.5, 12, { drag: 0, speed: 6 }); if (p.vs > 0) p.vs *= -0.2; } }
+  }
   update(dt) {
     const g = this.g, van = g.van;
     if (!this.on) return;
@@ -299,8 +317,9 @@ export class BridgeFinale extends Finale {
     if (this.land > 0 && !g.over) { this.land -= dt; if (this.land <= 0) g.win(this.res === 'edge' ? '挂住了！' : '飞过来了！', '警车全泡在河里', { r: 9.5, a0: 0.85, w: -0.16, y: 2.6, ty: 2.4 }); }
     // 追兵冲出断桥落水
     if (this.jumped || g.over) for (const p of g.police.list) if (!p.gone && p.mode !== 'parked' && p.s > this.lip && p.s < this.far + 2) {
-      if (p.mode !== 'wreck') { p.mode = 'wreck'; p.t = 0; p.vs = p.v * 0.8; p.vy = p.v * this.A * 0.5; p.vx = 0; p.spin = 1.6; p.dir = 0; p.y = this.ground(this.lip - 0.1); p.boomed = true; p.q.identity(); p.river = true; }
-      if (p.river && p.y <= 0.01 && !p.wet) { p.wet = true; g.splash(p.s, p.x); p.mesh.root.visible = false; }
+      if (!p.river) { p.river = p.boomed = true; const vs = Math.min((p.mode === 'wreck' ? p.vs : p.v) * 0.8, (this.gap * (0.55 + (p.phase % 1) * 0.3)) / 1.45); // 约 1.45 秒落到水面，都掉在河中间
+        if (p.mode === 'wreck') p.vs = vs; else { p.y = this.ground(this.lip - 0.1); p.t = 0; p.toss(vs, 0, 3.5, 0, 1.3); } p.floor = -12; p.still = false; } // 冲出断口：一头栽下去
+      if (p.cy < -7 && !p.wet) { p.wet = true; g.splash(p.s, p.x); g.police._free(p); }
     }
   }
 }

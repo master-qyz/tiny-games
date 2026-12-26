@@ -1,6 +1,7 @@
 // 升级条目：装备 / 车辆 / 团队 / 天赋 / 特权共用的一张票据。左边是东西，右边是可以撕下来的票根（价格按钮）。
 import { h, money, clamp } from '../core/util.js';
 import { BANKS } from '../data/config.js';
+import { STAGES, nextStage, vanNote, gearNote } from '../data/stages.js';
 import { KEYCAP } from '../core/input.js';
 import { icon } from '../ui/icons.js';
 import { pips, setPips, effLine, kick, stampMark } from '../ui/widgets.js';
@@ -46,15 +47,26 @@ const useText = (hub, def) => (!def.use ? '' : hub.ctx.input.touch ? `点「${de
 /** 还没上架的东西：只露一个剪影，写明什么时候有 */
 export const soonRow = (pic, name, text) => Object.assign(h('div.row.soon', pic, h('div.row-main', h('div.row-name', name), h('div.row-soon', icon('lock'), text))), { sync() {} });
 
+/** 下一次外形变化。再买一级就换样时整条点亮；大样子都换完了就写下一级添什么 */
+function lookLine() {
+  const tag = h('i'), text = h('b'), el = h('div.row-look', tag, text);
+  el.sync = (id, lv, max) => {
+    const n = max ? null : nextStage(id, lv), hot = !!n && n.lv === lv + 1, note = n || max ? '' : vanNote(id, lv + 1) || gearNote(id, lv + 1); el.hidden = !n && !note; if (el.hidden) return;
+    tag.textContent = hot ? '下一级变样' : n ? `Lv.${n.lv} 变样` : '下一级'; text.textContent = n ? n.name : note; el.classList.toggle('hot', hot);
+  };
+  return el;
+}
+
 /** 一行升级。hub 提供 state / tryBuy / runsFor / best；pic 为自带的插画，缺省用图标 */
 export function upgradeRow(hub, cat, def, { verb = '', firstVerb = '', pic = null } = {}) {
   const { state } = hub, listed = state.isListed(cat, def.id), at = BANKS[def.bank ?? 0].name, img = pic || h('div.row-ic', icon(def.id));
   if (!listed && !state.lvl(cat, def.id)) return soonRow(img, def.name, `攻下「${at}」后上架`); // 已经拥有的（如转生后留下的队员）照常显示
   const name = h('div.row-name', def.name), tag = h('span.tag.best', { hidden: true }, '推荐'), lvl = h('span.row-lv.num');
-  const eff = h('div.row-eff'), desc = h('div.row-desc', (def.desc || '') + useText(hub, def)), pip = def.max <= 14 ? pips(0, def.max) : null;
+  const eff = h('div.row-eff'), desc = h('div.row-desc', (def.desc || '') + useText(hub, def)), pip = def.max <= 14 ? pips(0, def.max) : null, ST = cat === 'up' && STAGES[def.id], look = ST ? lookLine() : null;
+  if (ST && pip) for (const [n] of ST) pip.children[n - 1]?.classList.add('st'); // 会换样的那几级，圆点换成大菱形
   const btn = priceButton((b) => hub.tryBuy(cat, def.id, b));
   name.append(lvl, tag);
-  const el = h('div.row' + (pic ? '.haspic' : ''), { 'data-item': def.id }, img, h('div.row-main', name, desc, eff, pip, listed || state.isMax(cat, def.id) ? null : h('div.row-soon', icon('lock'), `攻下「${at}」后可继续${verb}`)), btn);
+  const el = h('div.row' + (pic ? '.haspic' : ''), { 'data-item': def.id }, img, h('div.row-main', name, desc, eff, look, pip, listed || state.isMax(cat, def.id) ? null : h('div.row-soon', icon('lock'), `攻下「${at}」后可继续${verb}`)), btn);
   let last = -1;
   el.sync = () => {
     const lv = state.lvl(cat, def.id), max = state.isMax(cat, def.id), cost = max ? 0 : state.cost(cat, def.id), have = state.d[state.wallet(cat)];
@@ -63,7 +75,7 @@ export function upgradeRow(hub, cat, def, { verb = '', firstVerb = '', pic = nul
       last = lv;
       lvl.textContent = lv ? `Lv.${lv}` : '';
       eff.replaceChildren(effLine(def, lv, max || !listed));
-      if (pip) setPips(pip, lv);
+      if (pip) setPips(pip, lv); look?.sync(def.id, lv, max);
       el.classList.toggle('owned', lv > 0); el.classList.toggle('maxed', max);
     }
     btn.sync({ cost, have, max, locked: !listed && !max, label: lv ? verb : firstVerb || verb, runs: !max && have < cost ? hub.runsFor(cost - have) : 0 });

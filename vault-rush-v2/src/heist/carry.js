@@ -26,7 +26,7 @@ export class Carry {
     // 按下的一瞬间就给第一件；但连点不会比按住更快
     const prime = (last, rate) => { this.acc = clamp((S.t - last) * rate, 0, 1); };
     for (const sh of L.shelves) {
-      const cx = Math.cos(sh.yaw), sx = Math.sin(sh.yaw), half = sh.all ? 0.3 : 0.8;
+      const cx = Math.cos(sh.yaw), sx = Math.sin(sh.yaw), half = sh.half ?? 0.8;
       const near = (px, pz) => { const dx = px - sh.x, dz = pz - sh.z, u = clamp(dx * cx - dz * sx, -half, half); return Math.hypot(dx - u * cx, dz + u * sx); };
       if (sh.type === 'cash') I.add({
         x: sh.x, z: sh.z, y: 2.15, r: 1.45, near, auto: true, kind: 'cash', sh, touch: '扫钞',

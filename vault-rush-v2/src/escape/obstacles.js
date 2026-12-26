@@ -3,6 +3,7 @@ import { createBarricade, spikeStrip, ramp, cone, barrel } from '../art/vehicles
 import { container } from '../art/city.js';
 import { crate } from '../art/props.js';
 import * as SP from './setpieces.js';
+import { Body, OBS } from './hull.js';
 
 export const RAMP = { w: 4.4, h: 1.55, l: 7.6 };
 // dmg 伤害 / loss 掉货比例 / slow 撞后保留速度 / fly 是否飞走 / solid 撞不开
@@ -27,6 +28,9 @@ const K = {
 // 碰撞尺寸与模型外观脱钩：模型重做后差了几毫米，碰撞时机就会偏，这里固定为 V1 的数值 [宽, 高, 长]
 const SIZE = { cone: [0.46000000834465027, 0.7200000289827585, 0.46000000834465027], barrel: [0.6466872096061707, 1.125, 0.6466872096061707], barricade: [3, 1.325099991634488, 0.7249590754508972] };
 
+/** 路障也是一个车身盒；推它不会让它“有速度”，只会挪开或飞走 */
+class Prop extends Body { constructor() { super(OBS); } kick() {} }
+
 export class Obstacles {
   constructor(g) {
     this.g = g; this.list = [];
@@ -40,11 +44,11 @@ export class Obstacles {
     const g = this.g;
     if (it.kind === 'copcar') return g.police.park(it.s, it.x, it.yaw);
     const def = K[it.kind], z = this.pools[it.kind].size, sc = it.scale || 1;
-    const o = { kind: it.kind, def, pool: this.pools[it.kind], s: it.s, x: it.x, y: 0, yaw: it.yaw || 0, scale: sc, hw: (z.x / 2) * sc, hl: (z.z / 2) * sc, h: z.y * sc, dead: false, t: 0, fall: 0, vy: 0, spin: 0 };
+    const o = Object.assign(new Prop(), { kind: it.kind, def, pool: this.pools[it.kind], s: it.s, x: it.x, y: 0, yaw: it.yaw || 0, scale: sc, hw: (z.x / 2) * sc, hl: (z.z / 2) * sc, h: z.y * sc, hh: (z.y * sc) / 2, dead: false, t: 0, fall: 0, spin: 0, fixed: !!def.solid, soft: it.kind === 'cone', mass: def.heavy ? 1.2 : 0.3 });
     if (it.kind === 'spikes') o.hl = 0.7;
-    if (it.kind === 'ramp') { o.hw = RAMP.w / 2; o.hl = RAMP.l / 2; this.ramps.push(o); }
+    if (it.kind === 'ramp') { o.hw = RAMP.w / 2; o.hl = RAMP.l / 2; this.ramps.push(o); g.traffic?.clear(o.s, o.x, o.hw, o.hl); }
     if (it.kind === 'fallrock') { o.wait = true; o.y = 17; o.hw *= 0.85; o.hl *= 0.85; }
-    this.list.push(o);
+    this.list.push(o); if (!def.pick && it.kind !== 'ramp' && it.kind !== 'spikes') g.solid.add(o); // 坡道、钉刺带是开上去的，补给是捡的，不占地方
     return o;
   }
   /** 坡道顶出的高度；只有从坡脚开上来才算 */
@@ -55,19 +59,21 @@ export class Obstacles {
   pitch(s, x) { return this.ground(s, x) > 0.02 ? Math.atan(RAMP.h / RAMP.l) : 0; }
 
   update(dt) {
-    const g = this.g, van = g.van, L = this.list;
-    let n = 0;
-    for (let i = 0; i < L.length; i++) {
-      const o = L[i]; o.t += dt;
-      if (o.dead || o.s < van.s - 22) { if (o.kind === 'ramp') this.ramps = this.ramps.filter((r) => r !== o); continue; }
+    const van = this.g.van;
+    for (const o of this.list) {
+      o.t += dt; o.hit = Math.max(0, o.hit - dt);
+      if (o.s < van.s - 22) { o.dead = o.gone = true; if (o.kind === 'ramp') this.ramps = this.ramps.filter((r) => r !== o); continue; }
       const ds = o.s - van.s, dx = o.x - van.x;
       if (o.def.pick) this._pickup(o, ds, dx, dt);
-      else if (o.kind === 'fallrock') this._fall(o, ds, dx, dt);
+      else if (o.kind === 'fallrock') this._fall(o, ds, dt);
       else if (o.kind === 'ramp') this._ramp(o, ds, dx);
       else if (o.kind === 'spikes') this._spikes(o, ds, dx);
-      else if (Math.abs(ds) < o.hl + van.hl && Math.abs(dx) < o.hw + van.hw - 0.12 && van.h < o.h * 0.9) this._smash(o, ds, dx);
-      if (!o.dead) { g.dyn.put(o.pool, o.s, o.x, o.y, o.yaw, 0, 0, o.scale); L[n++] = o; }
     }
+  }
+  /** 碰撞都算完再画：这一步被撞飞的不再出现在原地 */
+  draw() {
+    const g = this.g, L = this.list; let n = 0;
+    for (const o of L) if (!o.dead) { g.dyn.put(o.pool, o.s, o.x, o.y, o.yaw, 0, 0, o.scale); L[n++] = o; }
     L.length = n;
   }
   _pickup(o, ds, dx, dt) {
@@ -75,7 +81,7 @@ export class Obstacles {
     if (ds < 60) g.fx.glow('warm', o.s, o.x, 3.4);
     if (Math.abs(ds) < 2.9 && Math.abs(dx) < 2.0 && g.van.h < 5) { o.dead = true; g.pickup(o.kind, o); }
   }
-  _fall(o, ds, dx, dt) {
+  _fall(o, ds, dt) {
     const g = this.g, van = g.van;
     if (o.wait) { if (ds < Math.max(18, van.v) * 1.75 + 6) { o.wait = false; o.vy = -2; } else { o.y = 60; return; } o.y = 17; }
     if (!o.landed) {
@@ -83,7 +89,6 @@ export class Obstacles {
       o.vy -= 20 * dt; o.y += o.vy * dt; o.yaw += dt * 4;
       if (o.y <= 0) { o.y = 0; o.landed = true; g.fx.emit('dust', o.s, o.x, 0.3, 9, { drag: 0.1, size: 0.9, speed: 4, color: '#d9a878' }); g.audio.play('land', { vol: 0.8 }); if (ds < 45) g.engine.shake(0.22); }
     }
-    if (o.y < 2 && Math.abs(ds) < o.hl + van.hl && Math.abs(dx) < o.hw + van.hw - 0.1 && van.h < o.h) this._smash(o, ds, dx);
   }
   _ramp(o, ds, dx) {
     const van = this.g.van;
@@ -96,21 +101,31 @@ export class Obstacles {
     if (o.used || van.h > 0.4 || Math.abs(ds) > o.hl + van.hl || Math.abs(dx) > o.hw + van.hw - 0.3) return;
     o.used = true; g.onSpikes(o);
   }
-  _smash(o, ds, dx) {
-    const g = this.g, van = g.van, d = o.def, sd = Math.sign(dx) || (Math.random() < 0.5 ? 1 : -1), nitro = van.boosting;
-    if (d.solid) { // 集装箱：被弹开，沿它的侧面滑过去
-      if (o.used) { van.x += (o.x - sd * (o.hw + van.hw) - van.x) * 0.35; return; }
-      o.used = true; van.vx = -sd * 11; van.push = 0.35; van.v *= d.slow;
-      return g.crash({ dmg: d.dmg, loss: d.loss, shake: 0.9, at: [van.s + van.hl, van.x + sd * 0.7, 1], side: sd, heavy: true });
-    }
-    o.dead = true;
-    van.v *= nitro ? 1 - (1 - d.slow) * 0.35 : d.slow;
-    g.bodies.add(o.pool, o.s, o.x, d.y, { vs: van.v * g.rng.range(0.75, 1.15), vx: dx * 2 + sd * g.rng.range(2, 6), vy: g.rng.range(5, 9) * (d.heavy ? 0.7 : 1), spin: d.spin, lift: Math.min(0.6, d.y), life: 2.6, scale: o.scale, yaw: o.yaw });
+  /** 撞飞一件路障：按撞它的那辆车的速度翻滚出去 */
+  fling(o, vs, vx) {
+    if (o.dead) return; const g = this.g, d = o.def; o.dead = o.gone = true;
+    g.bodies.add(o.pool, o.s, o.x, d.y, { vs: vs * g.rng.range(0.75, 1.15), vx, vy: g.rng.range(5, 9) * (d.heavy ? 0.7 : 1), spin: d.spin, lift: Math.min(0.6, d.y), life: 2.6, scale: o.scale, yaw: o.yaw });
     if (d.dust) g.fx.emit('dust', o.s, o.x, 0.6, 8, { drag: 0.5, speed: 5, color: d.dust, size: 0.5 });
     if (d.splash) g.fx.emit('glass', o.s, o.x, 0.6, 14, { drag: 0.6, speed: 6, up: 6, color: '#cfeeea', size: 0.14 });
     if (d.fruit) g.fx.emit('confetti', o.s, o.x, 1.1, 16, { drag: 0.7, speed: 6, up: 6, size: 0.2 });
+  }
+  /** 面包车撞上路障。H 的法线从面包车指向它 */
+  onVan(o, H, it) {
+    const g = this.g, van = g.van, d = o.def, sd = Math.sign(o.x - van.x) || (Math.random() < 0.5 ? 1 : -1), nitro = van.boosting;
+    if (van.h > o.h * 0.9 || o.dead) return;
+    if (d.solid) { // 集装箱：正面撞停弹开，侧面贴着滑过去
+      const side = Math.abs(H.nx) > Math.abs(H.ns);
+      if (!it && !o.hit && !g.over) {
+        const first = !o.used; o.used = true; o.hit = 0.6; if (side && !first) g.scuff(H, sd); else { van.push = 0.35; van.v *= side ? 0.7 : d.slow; g.crash({ dmg: d.dmg * (first ? (side ? 0.6 : 1) : 0.3), loss: first ? d.loss * (side ? 0.6 : 1) : 0, shake: side ? 0.6 : 0.9, at: [H.s, H.x, 1], n: H, side: sd, heavy: true }); g.debris(H.s, H.x, 0.9, 3, van.v); }
+      }
+      if (!side) { const out = Math.abs(o.x) > 1 ? -Math.sign(o.x) : -sd; van.vx = out * 11; van.push = Math.max(van.push, 0.2); } else if (!it) van.vx = -sd * Math.max(3, Math.abs(van.vx) * 0.4); // 往路中间那侧滑开，不会卡在箱子前面
+      g.solid.part(van, o, H, 0, 1); if (!side && !g.over) van.v = Math.max(van.v, 5); return; // 顶住时油门不松，滑出去就能接着跑
+    }
+    if (g.over && !o.soft && van.v < 2) return g.solid.part(van, o, H, 0, 0);
+    if (!g.over) van.v *= nitro ? 1 - (1 - d.slow) * 0.35 : d.slow;
+    this.fling(o, van.v, (o.x - van.x) * 2 + sd * g.rng.range(2, 6)); if (g.over) return;
     if (d.boom && (nitro || g.rng.chance(0.25))) g.explode(o.s, o.x, 0.7);
-    if (d.dmg) g.crash({ dmg: d.dmg * (nitro ? 0.35 : 1), loss: d.loss * (nitro ? 0.4 : 1), shake: d.heavy ? 0.65 : 0.12 + d.dmg * 0.03, at: [o.s, o.x, 0.8], side: sd, heavy: d.heavy, light: !d.heavy });
+    if (d.dmg) g.crash({ dmg: d.dmg * (nitro ? 0.35 : 1), loss: d.loss * (nitro ? 0.4 : 1), shake: d.heavy ? 0.65 : 0.12 + d.dmg * 0.03, at: [H.s, H.x, 0.8], n: H, side: sd, heavy: d.heavy, light: !d.heavy });
     else { g.audio.play('bump', { vol: 0.5, rate: 1.2, pan: sd * 0.3 }); g.engine.shake(0.05); }
   }
 }

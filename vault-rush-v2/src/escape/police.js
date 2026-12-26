@@ -4,6 +4,8 @@ import { createPolice } from '../art/vehicles.js';
 import { clamp, damp } from '../core/util.js';
 import { Mirror } from './mirror.js';
 import { mirrored } from './reflect.js';
+import { Body, COP, VAN } from './hull.js';
+import { CHUNK } from './routes.js';
 
 const KIND = {
   car: { hw: 0.98, hl: 2.25, h: 1.5, hp: 2, mass: 1, dmg: 6, loss: 0.012 },
@@ -12,7 +14,8 @@ const KIND = {
 };
 const WASH = [1, 0.6, 0.3];
 const _dummy = { aim: 1, phase: 0 };
-const _ax = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
+const _q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
+const OFFS = [-2.2, 2.2, -3.8, 3.8, -5.6, 5.6, -7.6, 7.6]; // 换线时逐个试的横向距离
 
 export class Police {
   constructor(g) {
@@ -33,12 +36,12 @@ export class Police {
 
   add(kind, o) {
     const K = KIND[kind];
-    const p = { kind, K, mesh: this._mesh(kind), hw: K.hw, hl: K.hl, hp: K.hp, s: 0, x: 0, y: 0, v: 0, vx: 0, yaw: 0, roll: 0, mode: 'tail', t: 0, side: 0, slip: 0, hit: 0, q: new THREE.Quaternion(), spin: 0, vy: 0, gone: false, phase: Math.random() * 6, aim: 1 + Math.random(), flash: 0, ...o };
+    const p = Object.assign(new Body(COP), { kind, K, mesh: this._mesh(kind), hw: K.hw, hl: K.hl, hh: K.h / 2, hp: K.hp, mass: K.mass, roll: 0, mode: 'tail', t: 0, side: 0, slip: 0, spin: 0, phase: Math.random() * 6, aim: 1 + Math.random(), flash: 0, eye: 0, av: null, room: 99, seeV: 0, blind: this.g.rng.chance(0.24), ...o }); // blind：有些司机只盯着面包车，不看前面
     p.mesh.root.visible = true; p.mesh.root.scale.setScalar(1);
-    this.list.push(p);
+    this.list.push(p); this.g.solid.add(p);
     return p;
   }
-  park(s, x, yaw) { this.add('car', { s, x, yaw, mode: 'parked' }); }
+  park(s, x, yaw) { this.add('car', { s, x, yaw, mode: 'parked', mass: 1.6 }); }
   get active() { let n = 0; for (const p of this.list) if (p.mode !== 'wreck' && p.mode !== 'parked') n++; return n; }
 
   /** 从身后、或从前方横街杀出一辆 */
@@ -46,11 +49,21 @@ export class Police {
     const g = this.g, h = g.heat, r = g.rng();
     const kind = r < (h - 0.65) * 0.5 ? 'truck' : r < (h - 0.2) * 0.7 ? 'suv' : 'car';
     const sd = g.rng.chance(0.5) ? 1 : -1;
+    const st = front ? this._street() : 0, fs = st || g.van.s + 105, fx = sd * (st ? g.track.half(fs) + 9 : g.track.half(fs) + g.margin(fs, sd) - 1.5); // 近处有横街就从街口冲出来，没有就早早停在前面路边等着
+    if (front) front = g.solid.free(null, fs, sd * g.track.half(fs), st ? 5 : 2.4, 9, 12); // 冲出来的地方得空着
+    let back = 36; if (!front) while (back < 60 && !g.solid.free(null, g.van.s - back, sd * g.track.half(g.van.s) * 0.45, 1.6, 4, 4)) back += 8;
     const p = front
-      ? this.add(kind, { s: g.van.s + 62, x: sd * (g.track.half(g.van.s + 62) + 9), v: g.van.v * 0.8, vx: -sd * 9, mode: 'join', side: sd, yaw: -sd * 1.1 })
-      : this.add(kind, { s: g.van.s - 36, x: sd * g.track.half(g.van.s) * 0.45, v: g.van.v + 17, side: sd });
+      ? this.add(kind, { s: fs, x: fx, v: st ? 3 : g.van.v * 0.5, vx: st ? -sd * 13 : 0, mode: 'join', side: sd, yaw: st ? -sd * 1.45 : 0, tx: sd * g.track.half(fs) * 0.42, fast: st ? 14 : 5.5 })
+      : this.add(kind, { s: g.van.s - back, x: sd * g.track.half(g.van.s) * 0.45, v: g.van.v + 17, side: sd });
     if (this.active <= 1 || g.rng.chance(0.3)) g.audio.play('siren', { vol: 0.7 });
     return p;
+  }
+
+  /** 前方 48~92 米内没被横穿车占着的横街，没有返回 0 */
+  _street() {
+    const g = this.g, s = g.van.s; if (!g.R.cross) return 0;
+    for (const c of g.plan.cross) { const at = c * CHUNK + 18, d = at - s; if (d > 48 && d < 92 && !g.traffic.zones.some((z) => Math.abs(z.s - at) < 20)) return at; }
+    return 0;
   }
 
   update(dt) {
@@ -62,25 +75,25 @@ export class Police {
       this.spawn(!g.rookie && g.plan.at(van.s).type === 'chase' && g.rng.chance(0.35));
       this.cool = this.active < 2 ? 1.1 : 2.5 - g.heat;
     }
-    let near = 0, close = 99, n = 0;
     for (let i = 0; i < L.length; i++) {
       const p = L[i];
       p.t += dt; p.hit = Math.max(0, p.hit - dt); p.flash = Math.max(0, p.flash - dt);
       if (p.mode === 'wreck') this._wreck(p, dt);
-      else if (p.mode === 'parked') this._parked(p);
-      else { this._think(p, dt); this._move(p, dt); this._versusVan(p); if (p.mode !== 'wreck') this._versusWorld(p); }
-      const gap = p.s - van.s;
-      if (gap < -110 || (gap < -18 && (p.mode === 'wreck' || p.mode === 'parked')) || p.t > 4.5 && p.mode === 'wreck') this._free(p);
-      if (p.gone) continue;
-      if (p.mode !== 'wreck' && p.mode !== 'parked') { const d = Math.hypot(gap * 0.7, p.x - van.x); if (d < 6.5) near++; if (Math.abs(gap) < close) close = Math.abs(gap); }
-      this._draw(p, dt);
-      L[n++] = p;
+      else if (p.mode !== 'parked') { this._think(p, dt); this._move(p, dt); const why = g.fin.blocks(p); if (why) { this.kill(p, g.fin.side ? -g.fin.side : 1, why); g.engine.shake(0.4); p.vs = 3; p.vx = -g.fin.side * 16; } else { this._above(p); this._spiked(p); } }
+      const gap = p.s - van.s; p.fit();
+      if (gap < (p.river ? -220 : -110) || (!p.river && gap < (p.mode === 'wreck' ? -26 : -18) && (p.mode === 'wreck' || p.mode === 'parked')) || (p.mode === 'wreck' && p.wt > 14)) this._free(p);
     }
-    L.length = n;
-    this._apart();
     this._oil(dt);
-    this.near = near; this.close = close;
-    this._box(dt, near);
+  }
+  /** 碰撞都算完之后：画出来、数身边有几辆、判断有没有被围住 */
+  draw(dt) {
+    const van = this.g.van, L = this.list; let near = 0, close = 99, n = 0;
+    for (let i = 0; i < L.length; i++) {
+      const p = L[i]; if (p.gone) continue;
+      if (p.mode !== 'wreck' && p.mode !== 'parked') { const gap = p.s - van.s, d = Math.hypot(gap * 0.7, p.x - van.x); if (d < 6.5) near++; if (Math.abs(gap) < close) close = Math.abs(gap); }
+      this._draw(p, dt); L[n++] = p;
+    }
+    L.length = n; this.near = near; this.close = close; this._box(dt, near);
   }
 
   // ---------- 决策 ----------
@@ -89,7 +102,7 @@ export class Police {
     if (p.slip > 0) return;
     const flankers = this.list.reduce((a, q) => a + (q !== p && (q.mode === 'flank' || q.mode === 'wind' || q.mode === 'ram')), 0);
     switch (p.mode) {
-      case 'join': if (Math.abs(p.x) < g.track.half(p.s) - 1.6 || p.t > 1.6) this._set(p, g.rng.chance(0.5 + h * 0.3) ? 'front' : 'tail'); break;
+      case 'join': if (Math.abs(p.x) < g.track.half(p.s) - 1.6 || (p.t > 2.2 && Math.abs(p.x) < g.track.half(p.s) + g.margin(p.s, p.side) - p.hw)) this._set(p, g.rng.chance(0.5 + h * 0.3) ? 'front' : 'tail'); break;
       case 'tail': { // 卡车又高又长，尾随时留在镜头后面（后视镜里看），不挡住面包车
         p.ts = van.s - (6.2 + p.aim * 1.6 + (p.kind === 'truck' ? 3.6 : 0)); p.tx = van.x + p.side * (1.9 + Math.sin(g.t * 0.9 + p.phase) * 0.9);
         if (g.rookie && (p !== this.lead || !g.ramOK)) { p.ts -= p === this.lead ? 4.5 : 11 + p.aim * 3; p.t = 0; break; } // 首次撤离：教学没播完不动手，其余警车只在后面压阵
@@ -105,9 +118,10 @@ export class Police {
       case 'flank': {
         const room = g.track.half(van.s) - van.x * p.side; // 这一侧还剩多宽
         if (room < 3.1) p.side = -p.side;
-        p.ts = van.s + 0.4; p.tx = van.x + p.side * (van.hw + p.hw + 0.95);
-        if (Math.abs(p.s - p.ts) < 2.6 && Math.abs(p.x - p.tx) < 1.7) { p.hold = (p.hold || 0) + dt; if (p.hold > (0.45 - h * 0.15) * p.aim) this._set(p, 'wind'); }
-        if (p.t > 5) this._set(p, 'tail');
+        const out = (p.x - van.x) * p.side > van.hw + p.hw + 0.12 || p.s > van.s + 3; // 先从车尾横出去，露出身位再贴上来并排
+        p.ts = van.s + (out ? 0.4 : -van.hl - p.hl - 1.2); p.tx = van.x + p.side * (van.hw + p.hw + 0.95);
+        if (Math.abs(p.s - van.s - 0.4) < 2.8 && Math.abs(p.x - p.tx) < 1.8) { p.hold = (p.hold || 0) + dt; if (p.hold > (0.4 - h * 0.13) * p.aim) this._set(p, 'wind'); }
+        if (p.t > 6.5) this._set(p, 'tail');
         break;
       }
       case 'wind': // 蓄力：先往外让一下，警灯爆闪 + 屏幕边缘警告
@@ -144,13 +158,12 @@ export class Police {
       const err = (p.ts ?? van.s - 8) - p.s, cap = van.top0 * (1.3 + g.heat * 0.08);
       let want = clamp(van.v + clamp(err * 1.7, -15, 17), 5, cap); const brake = p.stop != null && (p.stop - p.s) * 1.9 < want;
       if (brake) { want = Math.max(0, (p.stop - p.s) * 1.9); if (p.v > 6 && Math.random() < dt * 30) g.fx.emit('smoke', p.s - 1.6, p.x, 0.2, 1, { drag: 0.2, size: 0.8, up: 0.8, color: '#eadfd0' }); }
-      p.v += clamp(want - p.v, -(brake ? 62 : 30) * dt, 20 * dt);
-      const fast = p.mode === 'ram' ? 11.5 : 6.2 + g.heat * 1.4;
-      let tx = p.tx ?? p.x;
-      // 主动绕开前方障碍与车流；贴着玩家打架时会分心
-      const dodge = this._ahead(p); if (dodge) tx = p.x + dodge * 3.4;
+      const join = p.mode === 'join', fast = p.mode === 'ram' ? 11.5 : join ? p.fast : 6.2 + g.heat * 1.4, turn = (p.mode === 'ram' ? 46 : join ? 60 : 26) * dt; if (join) want = Math.max(want, van.v * 0.75);
+      const tx = this._route(p, dt, p.tx ?? p.x); // 主动绕开残骸、路障与车流；贴着玩家打架时会分心
+      if (p.room < 40) { const c = Math.sqrt(p.seeV * p.seeV + 44 * Math.max(0, p.room - 1.6)); if (c < want) { want = c; if (p.v - want > 5 && Math.random() < dt * 26) g.fx.emit('smoke', p.s - 1.6, p.x, 0.2, 1, { drag: 0.2, size: 0.8, up: 0.8, color: '#eadfd0' }); } }
+      p.v += clamp(want - p.v, -(brake ? 62 : 32) * dt, 20 * dt);
       const vx = clamp((tx - p.x) * (p.mode === 'ram' ? 9 : 2.6), -fast, fast);
-      p.vx += clamp(vx - p.vx, -(p.mode === 'ram' ? 46 : 26) * dt, (p.mode === 'ram' ? 46 : 26) * dt);
+      p.vx += clamp(vx - p.vx, -turn, turn);
       p.yaw = damp(p.yaw, Math.atan2(p.vx, Math.max(9, p.v)) * 1.15, 10, dt);
     }
     p.s += p.v * dt; p.x += p.vx * dt + o.k * p.v * p.v * 0.04 * dt;
@@ -160,91 +173,90 @@ export class Police {
     // 坡道与地形：警车也会被坡道弹起来
     const gr = g.ground(p.s, p.x); p.y = gr > p.y ? gr : Math.max(gr, p.y - 9 * dt);
   }
-  /** 返回需要让开的方向；专注撞人时有概率看不见 */
-  _ahead(p) {
-    if (p.mode === 'ram' || (p.mode === 'wind' && p.phase > 2)) return 0;
-    const g = this.g, look = 6 + p.v * 0.62;
-    const check = (o, hw) => { const ds = o.s - p.s; return ds > 0 && ds < look && Math.abs(o.x - p.x) < hw + p.hw + 0.35 ? Math.sign(p.x - o.x) || 1 : 0; };
-    if (p.blind === undefined) p.blind = g.rng.chance(0.15); // 每辆车有个"新手司机"概率
-    if (p.blind) return 0;
-    for (const o of g.obs.list) if (!o.def.pick && o.kind !== 'ramp' && o.kind !== 'cone' && o.kind !== 'spikes') { const r = check(o, o.hw); if (r) return r; }
-    for (const c of g.traffic.list) { const r = check(c, c.t.hw); if (r) return r; }
-    for (const q of this.list) if (q.mode === 'parked') { const r = check(q, 2.2); if (r) return r; }
-    return 0;
+  /** 看路：要走的线被堵就挑一条更通的；都不通就跟着刹。返回这一步该往哪条线靠 */
+  _route(p, dt, tx) {
+    if (p.blind || p.mode === 'ram' || p.mode === 'join' || (p.mode === 'wind' && p.phase > 2)) { p.room = 99; return tx; }
+    p.eye -= dt; if (p.eye > 0) return p.av ?? tx; p.eye = 0.09;
+    const g = this.g, S = g.solid, look = 7 + p.v * 0.66, hw = p.hw + 0.3, near = p.x + clamp(tx - p.x, -2.4, 2.4), own = S.probe(p, near, hw, look, p.mode === 'flank' || p.mode === 'wind' ? VAN : -1), f = S.front; p.av = null; p.room = 99;
+    if (own >= look) return tx;
+    const lim = g.track.half(p.s) + g.margin(p.s, Math.sign(p.x)) - p.hw; let best = own, bx = null;
+    for (let i = 0; i < OFFS.length; i++) { const x = p.x + OFFS[i]; if (Math.abs(x) > lim) continue; const r = Math.min(look, S.probe(p, x, hw, look, p.mode === 'flank' || p.mode === 'wind' ? VAN : -1)) - Math.abs(OFFS[i]) * 1.3 - Math.abs(x - tx) * 0.4; if (r > best) { best = r; bx = x; } }
+    if (bx !== null && !S.beside(p, Math.sign(bx - p.x), 0.2)) { p.av = bx; if (own > 7) return bx; }
+    p.room = own; p.seeV = Math.max(0, f.VS); return p.av ?? tx;
   }
 
   // ---------- 碰撞 ----------
-  _versusVan(p) {
-    const g = this.g, van = g.van, ds = p.s - van.s, dx = p.x - van.x;
-    const as = Math.abs(ds) - p.hl - van.hl, ax = Math.abs(dx) - p.hw - van.hw;
-    if (as > 0 || ax > 0 || van.h > p.K.h * 0.8 || g.over) { if (as < 0 && ax < 0 && van.h > p.K.h * 0.8 && p.hit <= 0) { p.hit = 1; this._damage(p, 2, Math.sign(dx) || 1, '从天而降'); } return; }
-    const sd = Math.sign(dx) || p.side || 1;
-    if (ax > as) { // 侧向接触
+  /** 面包车从天上落到警车头顶 */
+  _above(p) {
+    const van = this.g.van, h = p.hull; if (p.hit > 0 || this.g.over || van.h < p.K.h * 0.8 || Math.abs(p.s - van.s) > h.es + van.hl || Math.abs(p.x - van.x) > h.ex + van.hw) return;
+    p.hit = 1; this._damage(p, 2, Math.sign(p.x - van.x) || 1, '从天而降');
+  }
+  /** 自己人的钉刺带照样扎 */
+  _spiked(p) {
+    for (const o of this.g.obs.list) if (o.kind === 'spikes' && p.mode !== 'wreck' && Math.abs(o.s - p.s) < o.hl + p.hl && Math.abs(o.x - p.x) < o.hw + p.hw - 0.2 && p.y < 0.5 && !(o.cops ||= new Set()).has(p)) { o.cops.add(p); p.slip = 1.6; this._damage(p, 1, Math.sign(p.vx) || 1, '自己人的钉刺'); }
+  }
+  /** 和面包车贴上了。H 的法线从面包车指向警车 */
+  onVan(p, H, it) {
+    const g = this.g, van = g.van, S = g.solid, sd = Math.sign(p.x - van.x) || p.side || 1, side = Math.abs(H.nx) > Math.abs(H.ns);
+    if (van.h > p.K.h * 0.8) return; if (p.mode === 'parked') return this._parked(p, H, sd);
+    if (it || g.over) return S.part(van, p, H, 0, g.over ? 0.02 : side ? 0.4 : 0.1);
+    const at = [H.s, H.x, 0.9];
+    if (side) { // 侧向接触
       const into = -p.vx * sd, mine = van.vx * sd; // 各自朝对方的速度
-      van.x += sd * ax * 0.45; p.x -= sd * ax * 0.55;
-      if (p.hit > 0) return;
-      p.hit = 0.45;
+      if (p.hit > 0) return S.part(van, p, H, 0, 0.45);
       if (mine > into + 1.2 && mine > 3.2 || van.boosting && mine > 1.5) { // 玩家主动撞回去
-        p.vx = sd * (7 + mine * 0.6) / p.K.mass; van.vx = -sd * 1.5;
-        g.crash({ dmg: 1.5, loss: 0, shake: 0.4, at: [van.s, van.x + sd * 1.1, 0.9], side: sd, light: true });
+        p.hit = 0.45; S.part(van, p, H, 0, 0.45); p.vx = sd * (7 + mine * 0.6) / p.K.mass; van.vx = -sd * 1.5;
+        g.crash({ dmg: 1.5, loss: 0, shake: 0.4, at, n: H, side: sd, light: true }); g.debris(H.s, H.x, 0.9, 1, van.v);
         this._damage(p, van.boosting ? 2 : 1, sd, '反撞');
         if (p.mode !== 'wreck') this._set(p, 'tail');
       } else if (p.mode === 'ram' || into > 5) {
-        van.vx = -sd * (6.4 + p.K.mass * 1.4); van.push = 0.3; van.v *= 0.94; p.vx = sd * 3;
-        g.crash({ dmg: p.K.dmg, loss: p.K.loss, shake: 0.5 + p.K.mass * 0.12, at: [van.s + ds * 0.4, van.x + sd * 1.1, 0.9], side: sd });
+        p.hit = 0.45; S.part(van, p, H, 0, 0.45); van.vx = -sd * (6.4 + p.K.mass * 1.4); van.push = 0.3; van.v *= 0.94; p.vx = sd * 3;
+        g.crash({ dmg: p.K.dmg * 1.25, loss: p.K.loss * 1.4, shake: 0.55 + p.K.mass * 0.12, at, n: H, side: sd });
         this._set(p, 'tail');
-      } else { van.vx -= sd * 2; p.vx += sd * 3; g.audio.play('scrape', { vol: 0.4, pan: sd * 0.5 }); g.fx.emit('spark', van.s, van.x + sd * 1.05, 0.7, 4, { drag: 0.8, speed: 4 }); }
-    } else if (ds > 0) { // 追尾前车
-      van.s += as * 0.5; const rel = van.v - p.v;
-      if (p.hit > 0) { van.v = Math.min(van.v, p.v + 1); return; }
+      } else if (mine + into > 0.6) { p.hit = 0.45; S.part(van, p, H, 0, 0.45); van.vx -= sd * 2; p.vx += sd * 3; g.scuff(H, sd); } else S.part(van, p, H, 0, 0.45);
+    } else if (H.ns > 0) { // 追尾前车
+      const rel = van.v - p.v;
+      if (p.hit > 0) { S.part(van, p, H, 0, 0.35); van.v = Math.min(van.v, p.v + 1); return; }
       p.hit = 0.6;
-      if (van.boosting) { p.v = van.v * 1.15; this._damage(p, 3, Math.sign(dx) || 1, '顶飞'); van.v *= 0.96; g.engine.shake(0.4); return; }
-      van.v = p.v * 0.86; p.v += 5;
-      g.crash({ dmg: 5 + Math.max(0, rel) * 0.35, loss: 0.014, shake: 0.5, at: [van.s + van.hl, van.x, 0.9], side: sd });
+      if (van.boosting) { S.part(van, p, H, 0, 0.05); p.v = van.v * 1.15; this._damage(p, 3, Math.sign(p.x - van.x) || 1, '顶飞'); van.v *= 0.96; van.jolt(H, 0.5); g.engine.shake(0.4); g.debris(H.s, H.x, 0.9, 2, van.v); return; }
+      const v0 = van.v; S.part(van, p, H, 0, 0.35); van.v = Math.min(v0, Math.max(p.v * 0.86, v0 * 0.42)); p.v = Math.max(p.v + 5, van.v + 4); // 前车再慢也不至于把面包车钉死在原地
+      g.crash({ dmg: 6 + Math.max(0, rel) * 0.36, loss: 0.02, shake: 0.5, at, n: H, side: sd });
       this._damage(p, 1, sd, '追尾');
     } else { // 被顶屁股
-      p.s += as * 0.6; const rel = p.v - van.v; p.v = van.v * 0.94;
+      const rel = p.v - van.v; S.part(van, p, H, 0, 0.1); p.v = van.v * 0.94;
       if (p.hit > 0) return; p.hit = 0.9;
-      van.v += 2.2; g.crash({ dmg: 3 + Math.max(0, rel) * 0.15, loss: 0.013, shake: 0.35, at: [van.s - van.hl, van.x, 0.9], side: sd });
+      van.v += 2.2; g.crash({ dmg: 4 + Math.max(0, rel) * 0.2, loss: 0.018, shake: 0.35, at, n: H, side: sd });
     }
   }
-  /** 撞上障碍 / 车流就报销 */
-  _versusWorld(p) {
-    const g = this.g, why = g.fin.blocks(p);
-    if (why) { this.kill(p, g.fin.side ? -g.fin.side : 1, why); g.engine.shake(0.4); p.vs = 3; p.vx = -g.fin.side * 16; return; }
-    for (const o of g.obs.list) {
-      if (o.def.pick || o.kind === 'ramp' || o.dead) continue;
-      if (Math.abs(o.s - p.s) > o.hl + p.hl || Math.abs(o.x - p.x) > o.hw + p.hw - 0.2 || p.y > o.h || o.y > 2) continue;
-      if (o.kind === 'spikes') { if (!o.cops) o.cops = new Set(); if (!o.cops.has(p)) { o.cops.add(p); p.slip = 1.6; this._damage(p, 1, Math.sign(p.vx) || 1, '自己人的钉刺'); } if (p.mode === 'wreck') return; continue; }
-      if (!o.def.solid) { o.dead = true; g.bodies.add(o.pool, o.s, o.x, o.def.y, { vs: p.v * 0.9, vx: (o.x - p.x) * 3, vy: 6, spin: o.def.spin, scale: o.scale, lift: 0.4 }); }
-      if (o.def.dmg > 5) return this.kill(p, Math.sign(p.x - o.x) || 1, '警车撞路障');
-    }
-    for (const c of g.traffic.list) {
-      if (c.dead || Math.abs(c.s - p.s) > c.t.hl + p.hl || Math.abs(c.x - p.x) > c.t.hw + p.hw - 0.25) continue;
-      if (!c.t.big) { c.dead = true; g.bodies.add(c.t.pool, c.s, c.x, 0.4, { vs: p.v * 0.7, vx: (c.x - p.x) * 3, vy: 6, spin: 5, lift: 0.7, yaw: c.yaw, life: 3 }); }
-      const sd = Math.sign(p.x - c.x) || 1;
-      if (c.t.big || p.hp <= 1) return this.kill(p, sd, '警车撞车');
-      this._damage(p, 1, sd, '警车撞车'); p.vx = sd * 5; p.v *= 0.82; g.audio.play('hit', { vol: 0.5 }); g.fx.emit('glass', c.s, c.x, 1, 8, { drag: 0.6, speed: 5 }); return; // 皮实的警车能扛一次
-    }
-    for (const q of this.list) if (q.mode === 'parked' && Math.abs(q.s - p.s) < 3.2 && Math.abs(q.x - p.x) < 2.8) { this.kill(q, Math.sign(q.x - p.x) || 1, null); return this.kill(p, Math.sign(p.x - q.x) || 1, '撞自家路障'); }
-  }
-  _parked(p) {
-    const g = this.g, van = g.van;
-    if (Math.abs(p.s - van.s) > p.hw + van.hl || Math.abs(p.x - van.x) > p.hl + van.hw - 0.25 || van.h > 1.2) return;
-    const sd = Math.sign(p.x - van.x) || 1, nitro = van.boosting;
-    van.v *= nitro ? 0.86 : 0.45; van.vx = -sd * 5; van.push = 0.25;
-    g.crash({ dmg: nitro ? 7 : 17, loss: nitro ? 0.015 : 0.04, shake: 0.9, at: [van.s + van.hl, van.x, 1], side: sd, heavy: true });
+  /** 面包车撞上横停的警车：撞穿 */
+  _parked(p, H, sd) {
+    const g = this.g, van = g.van, nitro = van.boosting; if (g.over || van.v < 6) return g.solid.part(van, p, H, 0, 0.6);
     this.kill(p, sd, '撞穿路障');
+    van.v *= nitro ? 0.86 : 0.45; van.vx = -sd * 5; van.push = 0.25;
+    g.crash({ dmg: nitro ? 7 : 17, loss: nitro ? 0.015 : 0.04, shake: 0.9, at: [H.s, H.x, 1], n: H, side: sd, heavy: true }); g.debris(H.s, H.x, 0.9, 4, van.v);
+    g.solid.part(van, p, H, 0, 0.05);
   }
-  /** 警车互相分开；玩家变道时不至于叠成一坨 */
-  _apart() {
-    const L = this.list;
-    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-      const a = L[i], b = L[j]; if (a.mode === 'wreck' || b.mode === 'wreck' || a.mode === 'parked' || b.mode === 'parked') continue;
-      const ds = b.s - a.s, dx = b.x - a.x; if (Math.abs(ds) > 5.2 || Math.abs(dx) > 2.3) continue;
-      const sx = Math.sign(dx) || 1, px = (2.3 - Math.abs(dx)) * 0.22; a.x -= sx * px; b.x += sx * px;
-      const ss = Math.sign(ds) || 1; a.s -= ss * 0.03; b.s += ss * 0.03;
-    }
+  /** 警车撞路障。返回 true 表示警车已经报销 */
+  onObstacle(p, o, vn) {
+    const g = this.g; if (o.def.solid) { if (vn < 7) return false; this.kill(p, Math.sign(p.x - o.x) || 1, '警车撞路障'); p.vs *= 0.35; return true; }
+    g.obs.fling(o, p.v * 0.9, (o.x - p.x) * 3);
+    if (o.def.dmg > 5) this.kill(p, Math.sign(p.x - o.x) || 1, '警车撞路障'); return true;
+  }
+  /** 警车撞民用车：小车撞翻，大车撞不动；皮实的警车能扛一次。被横穿车拦腰撞上一定翻 */
+  onCar(p, c, vn, H) {
+    const g = this.g, S = g.solid, sd = Math.sign(p.x - c.x) || 1;
+    if (vn < 4.5 || p.hit > 0) { if (vn > 2) S.clash(p, c, vn, H); return S.part(c, p, H, 0); }
+    S.clash(p, c, vn, H); p.hit = 0.4;
+    if (c.cross && c.t.big) { this.kill(p, Math.sign(c.vx) || sd, '横穿车拦截'); p.vx = c.vx * 0.9; p.vs *= 0.5; c.vs += 1.5; return S.part(c, p, H, 0); }
+    if (!c.t.big) g.traffic.fling(c, c.VS + (p.v - c.VS) * 0.75, (c.x - p.x) * 3, 6, -sd);
+    if (c.t.big || p.hp <= 1) { this.kill(p, sd, '警车撞车'); return S.part(c, p, H, 0); }
+    this._damage(p, 1, sd, '警车撞车'); if (p.mode !== 'wreck') { p.vx = sd * 5; p.v *= 0.82; } S.part(c, p, H, 0);
+  }
+  /** 警车之间：并排的互相让开，撞上自家路障一起翻 */
+  onCop(a, b, vn, H) {
+    const S = this.g.solid; if ((a.mode === 'parked' || b.mode === 'parked') && a.mode !== b.mode && vn > 6) { const k = a.mode === 'parked' ? a : b, p = k === a ? b : a; this.kill(k, Math.sign(k.x - p.x) || 1, null); this.kill(p, Math.sign(p.x - k.x) || 1, '撞自家路障'); S.clash(a, b, vn, H); }
+    else if (vn > 7) S.clash(a, b, vn, H);
+    S.part(a, b, H, 0);
   }
 
   // ---------- 受损与翻车 ----------
@@ -255,24 +267,19 @@ export class Police {
   }
   kill(p, dir, why) {
     if (p.mode === 'wreck') return;
-    const g = this.g, wasParked = p.mode === 'parked', gap = p.s - g.van.s;
-    p.mode = 'wreck'; p.t = 0; p.vy = 8.5 + Math.random() * 2.5; p.vs = wasParked ? g.van.v * 0.9 : Math.max(p.v, 8) * 0.86; p.vx = dir * (4 + Math.random() * 4); p.spin = 7 + Math.random() * 3;
-    p.dir = dir; p.y = Math.max(p.y, 0.2); p.q.setFromAxisAngle(Y, -p.yaw); p.boomed = false;
+    const g = this.g, wasParked = p.mode === 'parked', gap = p.s - g.van.s, r = Math.random();
+    p.t = 0; p.boomed = false; p.y = Math.max(p.y, 0.1);
+    p.toss(wasParked ? g.van.v * 0.9 : Math.max(p.v, 8) * 0.86, dir * (4 + r * 4), 8.5 + Math.random() * 2.5, dir * (5 + r * 3), 2.4 + Math.random() * 2, dir * (Math.random() * 2.4 - 0.6));
     if (!why) { g.explode(p.s, p.x, 0.8); return; }
     this.kills++;
     if (gap > -24 && gap < 60) g.onWreck(p, why, wasParked);
     this.cool = Math.max(this.cool, 1.7 - g.heat * 0.8);
   }
   _wreck(p, dt) {
-    const g = this.g;
-    p.vy -= 20 * dt; p.y += p.vy * dt; p.s += p.vs * dt; p.x += p.vx * dt;
-    if (p.y < 0) {
-      p.y = 0;
-      if (p.vy < -3) { p.vy *= -0.4; p.spin *= 0.7; if (!p.boomed) { p.boomed = true; g.explode(p.s, p.x, 1.25); } else { g.fx.emit('spark', p.s, p.x, 0.3, 8, { drag: 0.6, speed: 6 }); g.audio.play('hit', { vol: 0.35 }); } } else p.vy = 0;
-    }
-    if (p.y === 0) { const f = Math.exp(-1.7 * dt); p.vs *= f; p.vx *= f; p.spin *= Math.exp(-3 * dt); }
-    _ax.set(0.55, 0, -p.dir).normalize(); p.q.premultiply(_q.setFromAxisAngle(_ax, p.spin * dt));
-    if (Math.random() < dt * 26) g.fx.emit(p.boomed ? 'fire' : 'smoke', p.s, p.x, p.y + 0.8, 1, { drag: p.vs / Math.max(1, g.van.v), size: 0.8, up: 2 });
+    const g = this.g, imp = p.tumble(dt);
+    if (imp > 2.6) { if (!p.boomed) { p.boomed = true; g.explode(p.s, p.x, 1.25); } else { g.fx.emit('spark', p.s, p.x, 0.3, 8, { drag: 0.6, speed: 6 }); g.audio.play('hit', { vol: 0.35 }); } }
+    if (!p.still && p.hull.y0 < 0.3 && p.vs > 5 && Math.random() < dt * 24) g.fx.emit('spark', p.s, p.x, 0.15, 1, { drag: 0.6, speed: 3 });
+    if (Math.random() < dt * (p.wt < 3 ? 26 : 12)) g.fx.emit(p.boomed && p.wt < 5 ? 'fire' : 'smoke', p.s, p.x, p.hull.y1 * 0.7, 1, { drag: p.vs / Math.max(1, g.van.v), size: 0.8, up: 2 });
   }
 
   // ---------- 漏油与撒钱 ----------
@@ -313,11 +320,11 @@ export class Police {
   _draw(p, dt) {
     const g = this.g, r = p.mesh.root, T = g.track;
     if (p.mode === 'wreck') {
-      const o = T.at(p.s); r.position.set(o.x - Math.cos(o.h) * p.x, o.y + p.y + Math.abs(Math.sin(p.t * p.spin * 0.6)) * 0.3, o.z + Math.sin(o.h) * p.x);
+      const o = T.at(p.s); r.position.set(o.x - Math.cos(o.h) * p.x, o.y + p.y, o.z + Math.sin(o.h) * p.x); r.scale.set(1, 0.93, 0.95);
       r.quaternion.copy(_q2.setFromAxisAngle(Y, o.h)).multiply(p.q);
     } else T.place(r, p.s, p.x, p.y, p.yaw, p.y > 0.2 ? 0.12 : 0, p.roll);
     p.mesh.animate(dt, { speed: p.mode === 'parked' ? 0 : p.v, steer: clamp(p.vx * 0.1, -1, 1), siren: p.mode === 'wreck' ? 0 : p.flash > 0 ? 2 : 1, wash: WASH[Math.min(2, this._rank(p))], damage: p.mode === 'wreck' ? 1 : clamp(1 - p.hp / p.K.hp, 0, 1) });
-    if (p.mode === 'wreck') return;
+    if (p.mode === 'wreck') { const h = p.hull; g.fx.blob(h.s, h.x, Math.max(0, h.y0), Math.atan2(h.n, h.c), h.hw * 2, h.hl * 2); return; }
     g.fx.blob(p.s, p.x, p.y, p.yaw, p.hw * 2, p.hl * 2);
   }
 }

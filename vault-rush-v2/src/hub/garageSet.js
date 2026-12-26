@@ -99,7 +99,7 @@ function* planBoard(flatTex, part) {
     g.fillStyle = '#c99a5f'; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 1500; i++) { g.fillStyle = i % 3 ? 'rgba(122,76,44,.22)' : 'rgba(255,236,196,.25)'; g.fillRect((i * 7919) % W, (i * 104729) % H, 4, 3); }
     // 便签与地图碎片
-    g.save(); g.translate(1170, 110); g.rotate(0.07); g.fillStyle = '#ffe08a'; g.fillRect(-90, -56, 180, 112); fitText(g, '警报响后再贪十秒？', 0, -14, 160, 24); fitText(g, '不要！', 0, 24, 160, 30, { color: '#b92f17' }); g.restore();
+    g.save(); g.translate(1170, 110); g.rotate(0.07); g.fillStyle = '#ffe08a'; g.fillRect(-90, -56, 180, 112); fitText(g, '安保来了再贪十秒？', 0, -14, 160, 24); fitText(g, '不要！', 0, 24, 160, 30, { color: '#b92f17' }); g.restore();
     g.save(); g.translate(120, 520); g.rotate(-0.06); g.fillStyle = '#dcebd8'; g.fillRect(-88, -62, 176, 124); g.strokeStyle = '#1f6f6b'; g.lineWidth = 6; g.beginPath(); g.moveTo(-80, 30); g.lineTo(-20, 20); g.lineTo(0, -50); g.moveTo(-20, 20); g.lineTo(80, 40); g.stroke(); g.strokeStyle = '#ef4a2a'; g.setLineDash([12, 9]); g.beginPath(); g.moveTo(-80, 46); g.lineTo(40, 8); g.lineTo(60, -40); g.stroke(); g.setLineDash([]); g.restore();
     const top = st.topBank();
     // 红线

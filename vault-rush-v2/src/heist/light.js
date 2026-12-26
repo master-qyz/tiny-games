@@ -22,7 +22,7 @@ const _c = new THREE.Color(), _v = new THREE.Vector3(), _u = new THREE.Vector3()
 export class Rig {
   /** L：looks.js 里的一条（停电时先过 darkLook） */
   constructor(S, L) {
-    this.S = S; this.L = L; this.t = 0; this.al = 0; this.flash = 0; const { scene, engine } = S;
+    this.S = S; this.L = L; this.t = 0; this.al = 0; this.torchK = 1; /* 手电强弱：柜员特写时压低，免得把柜台照成一片白 */ this.panic = 0; /* 报警钮刚按下时的红光，0~1，由破门演出推 */ this.flash = 0; const { scene, engine } = S;
     const base = setupLight(scene, engine, { hemi: L.hemi[2], sky: L.hemi[0], ground: L.hemi[1], env: L.env, reflect: L.reflect }); scene.remove(base.group); base.light.dispose(); // 主光换成带灯光图的
     this.hemi = base.hemi; this.sky = new THREE.Color(L.hemi[0]); this.sun0 = new THREE.Color('#ffffff'); /* 主光本身是白的，颜色都在灯光图里：窗光可以很暖，暗处仍然偏冷 */ this.look = engine.setLook({ ...L.look, dof: { focus: 21, span: 5, near: 9, far: 13, max: 0.55 } }); // 移轴：看着像桌上的模型
      this.look0 = { vignette: this.look.vignette, exposure: this.look.exposure, saturation: this.look.saturation };
@@ -34,7 +34,7 @@ export class Rig {
   }
   /** 关卡建好以后再布光：要知道货架、柜子、门在哪 */
   build(level) {
-    this.level = level; this.grid = level.grid; this._sun(); this._paint(); this._beacon(); this._shafts(); this._glow(); if (this.L.dark) this._torch(); this.quality();
+    this.level = level; this.grid = level.grid; this._sun(); this._paint(); this._beacon(); this._shafts(); this._glow(); this._cops(); if (this.L.dark) this._torch(); this.quality();
     onRebake('cookie', () => { this.rt.dispose(); this._paint(); });
   }
   get tier() { return this.S.engine.tier; }
@@ -156,6 +156,12 @@ export class Rig {
     const c2 = document.createElement('canvas'); c2.width = c2.height = 64; const q = c2.getContext('2d'), r = q.createRadialGradient(32, 32, 0, 32, 32, 32); q.fillStyle = '#000'; q.fillRect(0, 0, 64, 64); r.addColorStop(0, '#fff'); r.addColorStop(0.35, '#8a8a8a'); r.addColorStop(1, '#000'); q.fillStyle = r; q.fillRect(0, 0, 64, 64);
     this.flare = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.flare.visible = false; this.flare.renderOrder = 4; this.S.scene.add(this.flare);
   }
+  /** 巡逻车快到了：正门和每扇安保门外照进来的红蓝灯，两片网格轮流亮；平时不画 */
+  _cops() {
+    const f = this.grid.front, P = [[f.x, f.z + 0.1, 0, 1, f.w * 1.5, 7.5], ...this.level.entries.map((e) => [e.x + e.s * 0.2, e.z, e.s, 0, 4.2, 6])], pos = [], uv = [], idx = []; for (const [x, z, dx, dz, w, l] of P) for (const o of [0, 1]) { const n = pos.length / 3; for (const [a, b] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) { pos.push(x + dz * a * w + dx * b * l, 0.06 + o * 0.9 * (1 - b), z + dx * a * w + dz * b * l); uv.push(a + 0.5, 1 - b); } idx.push(n, n + 2, n + 1, n, n + 3, n + 2, n, n + 1, n + 2, n, n + 2, n + 3); if (!this.tier) break; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    this.cops = ['#ff2412', '#2a5cff'].map((c) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.spill.material.map, color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.visible = false; m.renderOrder = 4; m.frustumCulled = false; this.S.scene.add(m); return m; });
+  }
   /** 从门口往 dir（±1 = ±Z）方向泼出一片光。w 门宽，len 多远，k 亮度，dur 秒 */
   burst(x, z, dir, w, len, k = 1, color = '#ffdc9a', dur = 1.6) { const m = this.spill; m.visible = true; m.position.set(x, 0.05, z); m.rotation.y = dir > 0 ? 0 : Math.PI; m.scale.set(w * 1.7, 1, len); m.material.color.set(color).multiplyScalar(Math.max(1, k)); this.fl = { t: 0, dur, k: Math.min(1, k) }; this.flare.visible = false; }
   /** 墙上的小门（保管箱）弹开：箱口亮一团，再泼到面前的地上。yaw 为箱门朝向，0 = +Z */
@@ -167,20 +173,21 @@ export class Rig {
     if (this.beams) this.beams.visible = t > 0; if (this.motes) { this.motes.visible = t > 0; this.motes.geometry.setDrawRange(0, t > 1 ? 260 : 90); } if (this.level) { this.level.floor.quality(t); this.level.street.quality(t); this.level.ceiling.visible = !!this.S.engine.cfg.reflect; }
   }
   /** 镜面倒影里不画这些 */
-  hideIn(rf) { rf.hide.push(this.haze, this.spill, this.flare); if (this.beams) rf.hide.push(this.beams, this.motes); if (this.cone) rf.hide.push(this.cone); }
+  hideIn(rf) { rf.hide.push(...this.cops, this.haze, this.spill, this.flare); if (this.beams) rf.hide.push(this.beams, this.motes); if (this.cone) rf.hide.push(this.cone); }
   update(dt) {
     const S = this.S, L = this.L, P = S.player, c = S.cam.t, E = S.engine; this.t += dt;
-    const on = S.alarm && S.phase !== 'intro'; this.al = damp(this.al, on ? 1 : 0, 2.6, dt); const a = this.al, puls = 0.5 + 0.5 * Math.sin(this.t * 6.8);
+    const on = S.alarm && S.phase !== 'intro'; this.al = damp(this.al, on ? 1 : this.panic, on ? 2.6 : 9, dt); const a = this.al, puls = 0.5 + 0.5 * Math.sin(this.t * 6.8);
     // 警报：天光压暗、染成暗红，主光退到四成，让旋转的红光说话。红灯强度卡在显影曲线开始褪色之前（漫反射 ≈ 0.8），再亮就会发粉
     this.hemi.intensity = L.hemi[2] * (1 - a * (0.52 + 0.1 * puls)); S.scene.environmentIntensity = this.env0 * (1 - a * 0.6); this.hemi.color.copy(this.sky).lerp(_c.setRGB(0.8, 0.2, 0.3), a * 0.7); this.sun.color.copy(this.sun0).lerp(_c.setRGB(1, 0.36, 0.38), a * 0.7); this.sun.intensity = L.sun.k * (1 - a * (L.dim ?? 0.8));
     follow.value.set(P.pos.x, 3.1, P.pos.z + 0.9, a * (P.hidden ? 0 : 2.6)); // 主角周围留一圈奶白的追光：红帽兜不会融进红地板
     if (a !== this.al0) { this.al0 = a < 0.001 ? 0 : a; this.level.floor.alarm(this.al0); this.level.street.alarm(this.al0); for (const m of this.level.ceiling.children) m.material.color.setRGB(1 - 0.62 * a, 1 - 0.84 * a, 1 - 0.82 * a); /* 地面倒影里的天花灯也暗下去 */ }
+    const near = S.phase !== 'play' ? 0 : S.alarm ? Math.max(0, 1 - S.run.overstay / 6) : clamp((12 - S.time) / 9, 0, 1); for (let i = 0; i < 2; i++) { const m = this.cops[i]; if (!(m.visible = near > 0.01)) continue; const u = (this.t * 1.5 + i * 0.5) % 1; m.material.opacity = near * (u < 0.5 ? 0.4 + 0.6 * Math.abs(Math.sin(u * 4 * Math.PI)) : 0.04); }
     const r = this.red; r.intensity = a * 5; if (a > 0.01) { const w = this.t * 3.3; r.position.set(P.pos.x, 7.5, P.pos.z); r.target.position.set(P.pos.x, 0, P.pos.z); r.shadow.camera.up.set(Math.cos(w), 0, Math.sin(w)); this.haze.visible = true; this.haze.position.set(P.pos.x, 1.5, P.pos.z); this.haze.rotation.y = -w + Math.PI / 2; this.haze.material.opacity = a * (this.tier ? 0.07 : 0.36); /* 低档没有那盏红灯，全靠这片 */ } else this.haze.visible = false;
     this.look.vignette = this.look0.vignette + a * (0.16 + 0.06 * puls); this.look.saturation = this.look0.saturation + a * 0.06; if (this.look.dof) this.look.dof.focus = S.cam.d;
     if (this.beams) this.beams.material.uniforms.k.value = 1 - a * 0.6; if (this.motes) { const u = this.motes.material.uniforms; u.t.value = this.t; u.px.value = E.ph / (2 * Math.tan(((S.cam.cam.fov / 2) * Math.PI) / 180)); u.k.value = 1 - a * 0.5; }
     // 剔除用的假太阳跟着镜头走
     const m = this.probe; m.target.matrixWorld.setPosition(c.x, 0, c.z); m.matrixWorld.setPosition(c.x + this.L3.x * 20, this.L3.y * 20, c.z + this.L3.z * 20); m.shadow.camera.right = S.cam.d * 0.78; if (S.phase === 'leaving') m.target.matrixWorld.setPosition(c.x, 0, S.van.root.position.z);
-    if (this.torch) { const f = this.torch, sx = Math.sin(P.yaw), sz = Math.cos(P.yaw); f.position.set(P.pos.x + sx * 0.3, 1.95, P.pos.z + sz * 0.3); f.target.position.set(P.pos.x + sx * 5.2, 0.1, P.pos.z + sz * 5.2); f.intensity = P.hidden ? 0 : 60 * (1 - (Math.sin(this.t * 13) > 0.985 ? 0.3 : 0)); this.moon.position.set(P.pos.x - 0.7, 2.5, P.pos.z + 1.5); this.cone.visible = !P.hidden && this.tier > 0; this.cone.position.copy(f.position); this.cone.lookAt(f.target.position); }
+    if (this.torch) { const f = this.torch, sx = Math.sin(P.yaw), sz = Math.cos(P.yaw); f.position.set(P.pos.x + sx * 0.3, 1.95, P.pos.z + sz * 0.3); f.target.position.set(P.pos.x + sx * 5.2, 0.1, P.pos.z + sz * 5.2); f.intensity = P.hidden ? 0 : 60 * this.torchK * (1 - (Math.sin(this.t * 13) > 0.985 ? 0.3 : 0)); this.moon.position.set(P.pos.x - 0.7, 2.5, P.pos.z + 1.5); this.cone.visible = !P.hidden && this.tier > 0; this.cone.position.copy(f.position); this.cone.lookAt(f.target.position); }
     if (this.fl) { const f = this.fl; f.t += dt; const u = f.t / f.dur; if (u >= 1) { this.fl = null; this.spill.visible = this.flare.visible = false; } else { this.spill.material.opacity = f.k * Math.min(1, u * 7) * (1 - u) ** 1.4; this.flare.material.opacity = this.spill.material.opacity * (1 - u); } }
   }
   dispose() { this.S.engine.onQuality.delete(this._q); for (const l of [this.sun, this.torch]) dropShadow(l); onRebake('cookie', null); setMetalShine(1); follow.value.w = 0; this.rt?.dispose(); this.red?.map.dispose(); this.torch?.map.dispose(); }

@@ -9,6 +9,7 @@ import { createVan, createPolice } from '../art/vehicles.js';
 import { toyTier } from '../art/toyShader.js';
 import { Kit, cyl, sphere } from '../art/kit.js';
 import { lootMesh, goldGeo, goldMat } from '../art/loot.js';
+import { gearLevels, vanLevels } from '../data/stages.js';
 import { Rig } from './rig.js';
 import { posterSky, skyline, streetBlock, wetRoad, BLOCK, SUN, HAZE } from './posterSet.js';
 import { glow, motes, reuseEnv } from './surfaces.js';
@@ -18,6 +19,9 @@ const BARS = 8, BILLS = 64, NEAR = 7, SPEED = 6.4;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
 /** 贴着镜头飘过的大钞票：[横, 竖, 离镜头几米, 大小, 转速]，横竖以空白区半宽 / 半高为 1，避开标题字和按钮 */
 const FRONT = [[0.95, -0.72, 2.3, 1.05, 0.7], [0.62, 1.05, 2.9, 0.9, -0.5], [-0.55, 0.98, 3.6, 0.8, 0.6], [1.12, 0.34, 3.0, 0.85, -0.8], [-0.62, -0.98, 3.4, 0.8, 0.5], [0.2, 1.2, 4.2, 0.9, 0.9], [0.35, -1.1, 2.7, 0.8, -0.6]];
+
+/** 还没买过东西的新存档，海报上先穿这一身：红运动服、登山包、放大镜 */
+const DEMO = { backpack: 4, gloves: 1, shoes: 1, pick: 4 }, KEYVAN = { cargo: 1, engine: 1, armor: 1 }, some = (o) => Object.values(o).some((v) => v > 0);
 
 /** 环境反射：落日 + 两侧长灯带，金条和车漆映出的就是这条街 */
 const ENV = { key: 'title', top: '#8a5a50', mid: '#f0a45c', bottom: '#b86a34', ground: '#3a2226', k: 0.85, light: '#ffedd0', sun: { dir: [SUN.x, SUN.y + 0.08, SUN.z], color: '#ffc070', size: 0.3, k: 16 }, strips: [[3, 13, 16, [-9, 4, -7]], [3, 13, 20, [9, 4, -7]], [7, 3, 3, [-4, 7, 8]], [3, 8, 2.2, [9, 3, 7]], [12, 2, 1, [0, 0.6, 11], '#3a201c']] };
@@ -39,8 +43,14 @@ export class Poster {
     this.dust = motes(110, [[-7, 0.1, -12], [7, 5.5, 8]], { color: '#ffb866', size: 0.034, k: 1.3, drift: [0.12, 0.1, -0.9] }); s.add(this.dust);
     addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { this.px = e.clientX / innerWidth - 0.5; this.py = e.clientY / innerHeight - 0.5; } }, { passive: true });
   }
+  /** 海报上的主角和车就是玩家自己现在这副样子 */
+  wear() {
+    const st = this.ctx.state, gear = gearLevels(st), van = vanLevels(st), k = JSON.stringify(van); this.hero.c.setGear(some(gear) ? gear : DEMO);
+    if (k !== this.vanKey) { if (some(van)) this.van.setLevel(0, van); else if (this.vanKey) this.van.setLevel(0, KEYVAN); this.vanKey = k; this.relite = 2; }
+  }
   /** 进场时设定画面基调与泛光 */
   look() {
+    this.wear();
     const E = this.ctx.engine; reuseEnv(E, this.scene, ENV); E.bloom = { strength: 0.26, radius: 0.6, threshold: 1.25, haze: 0.02 };
     E.setLook({
       exposure: 1.02, contrast: 1.14, saturation: 1.1, warmth: 0.12, shadow: '#1c3540', shadowAmt: 0.2, light: '#ffcf8a', lightAmt: 0.08, vignette: 0.34, vignetteColor: '#260a12', grain: 0.03,
@@ -73,7 +83,8 @@ export class Poster {
     const dk = new Kit({ ao: 0 }); dk.add(sphere(0.52, 8, 6), '#000', 'matte', { y: 1.42 }); dk.add(cyl(0.4, 0.3, 0.75, 8, 0), '#000', 'matte', { y: 0.78 }); dk.both((q, s) => q.add(cyl(0.11, 0.13, 0.55, 6, 0), '#000', 'matte', { x: s * 0.15, y: 0.26, z: s * 0.22, rx: s * -0.5 })); const dg = dk.geometry(), dm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     for (const a of guards) { a.c.mesh.castShadow = a.c.mesh.receiveShadow = false; const m = new THREE.Mesh(dg, dm); m.castShadow = true; a.c.root.add(m); this.rf.hide.push(a.c.root); }
     this.cast = [this.hero, runner, muscle, smith, ...guards];
-    const van = (this.van = createVan({ level: 2 })); van.root.position.set(3.75, 0, -3.4); van.root.rotation.y = -0.14; van.setLoad(1, { pile: false }); s.add(van.root); // 车厢里的钱堆在这个角度看不见，不画
+    const van = (this.van = createVan()); van.setLevel(0, KEYVAN); // 新存档的海报用奶白配朱红的送奶车，加车顶架和防撞杠
+    van.root.position.set(3.75, 0, -3.4); van.root.rotation.y = -0.14; van.setLoad(1, { pile: false }); s.add(van.root); // 车厢里的钱堆在这个角度看不见，不画
     this.lite = () => { van.root.traverse((o) => { if (o.name === 'caster') o.visible = true; else if (o.isMesh) o.castShadow = false; }); }; this.ctx.engine.onQuality.add(() => { this.relite = 2; }); this.relite = 2; // 车身影子也用替身
     // 两辆警车亮着大灯追上来，警灯把雾染成一红一蓝
     this.cops = [[-3.1, -14.5, 0.08], [1.7, -19, -0.03]].map(([x, z, yaw], i) => {

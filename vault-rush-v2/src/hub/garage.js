@@ -16,7 +16,6 @@ import { GearShow } from './gearShow.js';
 import { vanLevels, gearLevels } from '../data/stages.js';
 
 const CASH_MAX = 460, GOLD_MAX = 150;
-const VAN_YAW = -0.62;
 /** 各标签页的镜头：看哪里、从哪个角度、要装下多大范围 */
 const SHOTS = {
   job:    { look: [-1.35, 2.3, -5.9], yaw: -0.2, pitch: 0.16, w: 7.2, h: 5.0, near: 13 },
@@ -109,7 +108,7 @@ const pileCount = (cash) => { const l = Math.log10(Math.max(1, cash)); return [c
 
 /** 镜头会到的所有位置（凸包顶点，留了余量） */
 function eyes() {
-  const o = []; for (const k in SHOTS) { if (k === 'prize') continue; const s = SHOTS[k], w = k === 'van' ? 0.85 : 0.14; for (const y of [s.yaw - w, s.yaw, s.yaw + w]) for (const p of [s.pitch - 0.05, s.pitch + 0.05]) for (const d of [2.6, s.near * 1.04]) for (const x of [-1, 1]) o.push([s.look[0] + x + Math.sin(y) * Math.cos(p) * d, s.look[1] + Math.sin(p) * d + x * 0.4, s.look[2] + Math.cos(y) * Math.cos(p) * d]); }
+  const o = []; for (const k in SHOTS) { if (k === 'prize') continue; const s = SHOTS[k], w = k === 'van' ? 0.3 : 0.14; for (const y of [s.yaw - w, s.yaw, s.yaw + w]) for (const p of [s.pitch - 0.05, s.pitch + (k === 'van' ? 0.22 : 0.05)]) for (const d of [2.6, s.near * 1.04]) for (const x of [-1, 1]) o.push([s.look[0] + x + Math.sin(y) * Math.cos(p) * d, s.look[1] + Math.sin(p) * d + x * 0.4, s.look[2] + Math.cos(y) * Math.cos(p) * d]); }
   return o.concat(o.map(([x, y, z]) => [x, -y, z])); // 地面倒影是从地板下往上看
 }
 
@@ -127,13 +126,14 @@ export class Garage {
     this.gold = new Pile(goldGeo, goldMat, heap(4, 7, 8, 0.44, 0.132, 0.215, 0.006, 9).slice(0, GOLD_MAX), [px - 0.75, 0.005, pz + 2.25], 0.12);
     s.add(this.cash.mesh, this.gold.mesh);
     // 面包车
-    this.van = createVan({ level: 0 }); this.van.root.position.set(...SPOT.van); this.van.root.rotation.y = VAN_YAW; s.add(this.van.root); this.vanKick = 0; this.vanGo = 0;
+    this.van = createVan({ split: true }); this.van.root.position.set(...SPOT.van); s.add(this.van.root); // 停车角度归 vanShow 的转盘管
+    this.vanKick = 0; this.vanGo = 0;
     this.fx = new Particles(260); s.add(this.fx.object);
     this.player = new Walker('player', undefined, 'board'); s.add(this.player.root);
     this.crew = {}; this.trophies = {}; this.shops = [];
     this.stage = prizeStage(); this.prize = this.stage.group; this.prizeSpin = this.stage.spin; s.add(this.prize);
     this.set.room.rf.hide.push(this.fx.object, this.prize);
-    this.tab = 'job'; this.key = {}; this.outcome = 'result'; this.orbit = 0; this.t = 0;
+    this.tab = 'job'; this.key = {}; this.outcome = 'result'; this.t = 0;
     this.vanShow = new VanShow(this); this.gearShow = new GearShow(this);
     this.refresh(true);
   }
@@ -144,7 +144,7 @@ export class Garage {
   look(outcome = 'result') { this.outcome = outcome; this.mood.attach(); }
   focus(tab, now = false) {
     const was = this.tab; this.tab = tab; if (tab === 'result') tab = this.outcome; this.mood.set(tab, now); this.set.group.visible = tab !== 'prize'; this.set.seat.visible = this.outcome !== 'result' && this.tab === 'result'; const s = SHOTS[tab]; this.prize.visible = tab === 'prize';
-    this.rig.rate = tab === 'prize' || now ? 99 : 3.4; this.rig.aim({ ...s }, now || tab === 'prize'); this.orbit = 0;
+    this.rig.rate = tab === 'prize' || now ? 99 : 3.4; this.rig.aim({ ...s }, now || tab === 'prize');
     this.vanShow.focus(this.tab); this.gearShow.focus(this.tab);
     if (this.tab === 'result') this.gather(); else { if (was === 'result' && tab !== 'prize') this.dismiss(); if (PLAYER_AT[tab]) this.player.goto(PLAYER_AT[tab], 4.4); }
   }
@@ -197,8 +197,7 @@ export class Garage {
   react(cat, id, first) {
     if (cat === 'up') (this.state.def('up', id).tab === 'van' ? this.vanShow : this.gearShow).react(id, this.state.lvl('up', id));
     const P = (x, y, z) => _p.set(x, y, z), at = this.player.root.position;
-    if (cat === 'up' && this.state.def('up', id).tab === 'van') { this.vanKick = 1; this.rig.kick(0.07); this.fx.emit('spark', P(SPOT.van[0], 1.2, SPOT.van[2] + 1), 26, { speed: 4, up: 3 }); this.fx.emit('smoke', P(SPOT.van[0], 0.3, SPOT.van[2]), 8, { speed: 2, up: 0.6 }); }
-    else if (cat === 'up') { this.player.do('cheer', 1.1); this.rig.kick(0.05); this.fx.emit('star', P(at.x, 1.4, at.z), 12, { speed: 2.4, up: 3 }); }
+    if (cat === 'up') this.rig.kick(this.state.def('up', id).tab === 'van' ? 0.015 : 0.03); // 货车与主角的演出在 vanShow / gearShow 里
     else if (cat === 'crew') { const h = HOME[id]; this.rig.kick(0.05); this.fx.emit(first ? 'confetti' : 'star', P(h.at[0], 1.6, h.at[1]), first ? 34 : 12, { speed: 2.6, up: 4 }); this.crew[id]?.do('cheer', 1.2); }
     else if (cat === 'biz') { const i = BIZ.findIndex((b) => b.id === id), m = this.shops[i]; if (m) { m.pop = 0; this.fx.emit('coin', P(m.m.position.x, 1.5, m.m.position.z), 10, { speed: 1.4, up: 2.6, size: 0.07 }); } }
     else if (cat === 'talent' || cat === 'perk') { this.player.do('cheer', 1.2); this.fx.emit('star', P(at.x, 1.5, at.z), 16, { speed: 2.6, up: 3.2 }); this.rig.kick(0.05); }
@@ -227,9 +226,8 @@ export class Garage {
     // 车
     this.vanKick = damp(this.vanKick, 0, 4, dt); const r = this.van.root, k = this.vanKick;
     r.scale.set(1 + Math.sin(k * 14) * 0.03 * k, 1 - Math.sin(k * 14) * 0.05 * k, 1 + Math.sin(k * 14) * 0.03 * k);
-    let sp = 0; if (this.vanGo) { this.vanGo += dt; sp = this.vanGo * this.vanGo * 26; r.position.x += Math.sin(VAN_YAW) * sp * dt; r.position.z += Math.cos(VAN_YAW) * sp * dt; if (Math.random() < dt * 40) this.fx.emit('smoke', _p.set(r.position.x - Math.sin(VAN_YAW) * 2.4, 0.3, r.position.z - Math.cos(VAN_YAW) * 2.4), 1, { speed: 1, up: 1 }); }
-    this.van.animate(dt, { speed: sp, steer: 0, damage: 0 });
-    if (this.tab === 'van') { this.orbit += dt; this.rig.to.yaw = SHOTS.van.yaw + Math.sin(this.orbit * 0.22) * 0.75; }
+    let sp = 0; if (this.vanGo) { this.vanGo += dt; sp = this.vanGo * this.vanGo * 26; const y = r.rotation.y; r.position.x += Math.sin(y) * sp * dt; r.position.z += Math.cos(y) * sp * dt; if (Math.random() < dt * 40) this.fx.emit('smoke', _p.set(r.position.x - Math.sin(y) * 2.4, 0.3, r.position.z - Math.cos(y) * 2.4), 1, { speed: 1, up: 1 }); }
+    this.van.animate(dt, { speed: sp, boost: this.vanShow.burn > 0 });
     // 沙盘与奖杯
     this.shops.forEach((s) => { if (s.pop < 1) { s.pop = Math.min(1, s.pop + dt * 2.8); s.m.scale.setScalar(Math.max(0.01, easeOutBack(s.pop))); } });
     for (const i in this.trophies) if (this.trophies[i].own) this.trophies[i].m.rotation.y = Math.sin(t * 0.6 + +i) * 0.5;
@@ -249,5 +247,5 @@ export class Garage {
     }
   }
   /** 车开走之后回来时复位 */
-  reset() { this.vanGo = 0; this.van.root.position.set(...SPOT.van); this.fx.clear?.(); this.freeze = false; this.prize.visible = false; this.set.group.visible = true; }
+  reset() { this.vanGo = 0; this.vanShow.pose(); this.fx.clear?.(); this.freeze = false; this.prize.visible = false; this.set.group.visible = true; }
 }

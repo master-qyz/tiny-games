@@ -29,9 +29,10 @@ export async function play({ bank, tier, star, skill, seed, first = false, stopA
       const ov = o.hw + 1.25 - Math.abs(o.x - x), near = 1 + 1.6 * (1 - ds / (v.v * T + 7));
       if (o.def.pick) { if (ov > 0) k -= 2.2; } else if (o.kind === 'ramp') { if (Math.abs(o.x - x) < 1.4) k -= 2; else if (ov > 0) k += 3; } else if (ov > 0) k += near * (o.kind === 'cone' ? 0.3 : o.kind === 'spikes' ? 6 : 5);
     }
+    for (const w of [...c.traffic.list, ...c.police.list]) if (w.mode === 'wreck' && w.hull) { const ds = w.hull.s - v.s, t = ds / Math.max(3, v.v - w.vs); if (ds > -2 && t < T && w.hull.y0 < 2) { const ov = w.hull.ex + 1.3 - Math.abs(w.hull.x + w.vx * Math.min(t, 0.5) - x); if (ov > 0) k += 4 + 3 * (1 - t / T); } } // 残骸也得躲
     for (const p of c.police.list) if (p.mode === 'parked') { const ds = p.s - v.s; if (ds > -2 && ds < v.v * T + 8 && 2.3 + 1.2 > Math.abs(p.x - x)) k += 9; }
     for (const a of c.traffic.list) {
-      const rel = v.v - a.v * a.dir, ds = a.s - v.s, t = ds / Math.max(3, rel); if (ds < -a.t.hl || t > T) continue;
+      if (a.mode === 'wreck' || (a.tail && !a.go)) continue; const rel = v.v - a.v * a.dir, ds = a.s - v.s, t = ds / Math.max(3, rel); if (ds < -a.t.hl || t > T) continue;
       const ax = a.x + a.vx * t * (a.cross ? 1 : 0.4), hw = a.cross ? a.t.hl : a.t.hw; const ov = hw + 1.3 - Math.abs(ax - x); if (ov > 0) k += 6 + 4 * (1 - t / T);
     }
     if (c.heli.on && c.heli.lock > 0.3 && Math.abs(c.heli.sx - x) < 3) k += 2.5;

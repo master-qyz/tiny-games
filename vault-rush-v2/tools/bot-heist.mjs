@@ -61,7 +61,7 @@ export function install() {
         if (!this.allow(kind) || (this.plan?.length && kind !== this.plan[0]) || (this.avoid.get(o) || 0) > S.t) return; const a = S.grid.dist(f, x, z), b = S.grid.dist(vf, x, z); if (!isFinite(a) || !isFinite(b)) return;
         const t = a / 4.2 + work + (b / 3.4) * pen; if (t > left) return; const s = (val / (t + 0.8)) * (this.nov ? 0.55 + this.r() * 0.9 : 1); if (s > bs) { bs = s; best = { kind, o, x, z }; }
       };
-      const side = (o, d) => { let q = [o.x, o.z - d], bd = 1e9; for (const [ex, ez] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) { const x = o.x + ex * d, z = o.z + ez * d, n = S.grid.node(f.nav, x, z), nx = S.grid.ox + (n % f.nav.NW) + 0.5, nz = S.grid.oz + ((n / f.nav.NW) | 0) + 0.5; if (n < 0 || Math.hypot(nx - x, nz - z) > 0.95 || !S.grid.los(nx, nz, x, z, 0.38)) continue; const k = S.grid.dist(f, x, z); if (k < bd) { bd = k; q = [x, z]; } } return q; };
+      const side = (o, d) => { let q = [o.x, o.z - d], bd = 1e9; for (const [ex, ez] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) { const x = o.x + ex * d, z = o.z + ez * d, n = S.grid.node(f.nav, x, z), nx = S.grid.nodeX(f.nav, n), nz = S.grid.nodeZ(f.nav, n); if (n < 0 || Math.hypot(nx - x, nz - z) > 0.95 || !S.grid.los(nx, nz, x, z, 0.38)) continue; const k = S.grid.dist(f, x, z); if (k < bd) { bd = k; q = [x, z]; } } return q; };
       if (this.nov && this.plan === undefined) this.plan = this.o.only ? [] : ['cash', 'gold', 'coin']; // 新手照着教学顺序各来一趟
       const front = (o, d = 0.75) => [o.x + Math.sin(o.yaw || 0) * d, o.z + Math.cos(o.yaw || 0) * d];
       for (const s of L.shelves) if (s.n > 0) {

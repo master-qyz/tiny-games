@@ -42,7 +42,7 @@ export class Hazards {
   _cams() {
     const S = this.S, g = S.grid, off = S.run.intel.noCams || !S.run.bank.features.includes('camera');
     for (const [cx, cz, d, half, period] of S.level.map.cams) {
-      const yaw = DIR[d], w = g.wallNear(cx, cz, { N: 'S', S: 'N', E: 'W', W: 'E' }[d] + 'NWES') || { dx: 0, dz: -1, off: 1.65, h: 1.25 };
+      const yaw = DIR[d], w = g.wallNear(Math.round(cx), Math.round(cz), { N: 'S', S: 'N', E: 'W', W: 'E' }[d] + 'NWES') || { dx: 0, dz: -1, off: 1.65, h: 1.25 };
       const x = g.X(cx) + w.dx * (w.off + 0.1), z = g.Z(cz) + w.dz * (w.off + 0.1), o = securityCam(); o.position.set(x, w.h > 2 ? 1.9 : w.h - 0.02, z); if (w.h > 2) { o.position.x -= w.dx * 0.25; o.position.z -= w.dz * 0.25; } S.scene.add(o);
       const c = { o, x: g.X(cx) + w.dx * (w.off - 0.15), z: g.Z(cz) + w.dz * (w.off - 0.15), base: yaw, amp: (half * Math.PI) / 180, period, t: Math.random() * period, yaw, off, blind: 0, sees: false, fan: new Fan(S.scene, { range: 8.5, half: 0.36 }) };
       this.cams.push(c); c.o.userData.setLed?.(off ? 'off' : 'green');

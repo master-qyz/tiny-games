@@ -3,6 +3,7 @@ import { h, money, fmt, pct } from '../core/util.js';
 import {
   BANKS, UPGRADES, CREW, TALENTS, BRANCHES, BIZ, IDLE, PERKS, PRESTIGE, ACHIEVEMENTS, METHODS, METHOD_ORDER, MASTERY,
 } from '../data/config.js';
+import { vanRank, gearRank, vanLevels, gearLevels, VAN_RANKS, GEAR_RANKS } from '../data/stages.js';
 import { icon } from '../ui/icons.js';
 import { bankImage } from '../ui/bankart.js';
 import { crewPic, shopPic, trophyPic } from '../ui/portraits.js';
@@ -18,16 +19,27 @@ const afford = (hub, cat, test) => () => { const n = hub.state.affordable(cat, t
 
 // ============================================================ 装备 / 车库
 const NOTE = { 搬运: '拿得多、拿得快', 工具: '新玩意儿，新搬法', 对抗安保: '多争取几秒' };
+/** 称号进度：五档称号一条线，圆牌就是那一档的配色。底下一行写还差几次换样 */
+function rankLine(label, table, cols, rank, levels) {
+  const name = h('b'), next = h('span'), dots = table.map((t, i) => h('i', { style: { '--a': cols[i][0], '--b': cols[i][1] }, title: t[1] })), el = h('div.rank', h('small', label), name, next, h('div.rk', dots)); let last = -1;
+  el.sync = (state) => {
+    const r = rank(levels(state)); if (r.points === last) return; if (last >= 0 && r.name !== name.textContent) kick(el, 'up'); last = r.points;
+    name.textContent = r.name; next.textContent = r.next ? `再换 ${r.next.need} 次新样，升为${r.next.name}` : '全部换齐，顶级配色'; el.style.setProperty('--p', (r.rank + r.k * (r.next ? 1 : 0)) / (table.length - 1)); dots.forEach((d, i) => { d.classList.toggle('on', i <= r.rank); d.classList.toggle('now', i === r.rank); });
+  };
+  return el;
+}
+const VAN_COL = [['#fbecc9', '#e8401f'], ['#fff3d6', '#12847a'], ['#e2291a', '#241a1b'], ['#74837f', '#ffc21f'], ['#1b1412', '#ffc647']], GEAR_COL = [['#e8401f', '#c19a66'], ['#e8401f', '#1f8f87'], ['#ea432a', '#43343c'], ['#dc3a24', '#1d5552'], ['#a5161a', '#ffc23a']];
+
 export function gearPanel(hub) {
   const items = UPGRADES.filter((u) => u.tab === 'gear'), rows = items.map((u) => upgradeRow(hub, 'up', u, { firstVerb: '购买', verb: '升级' }));
-  const groups = [...new Set(items.map((u) => u.group))];
-  return { title: '装备', sub: '好工具就是好收成', body: groups.map((g) => group(g, NOTE[g], h('div.rows', rows.filter((_, i) => items[i].group === g)))), note: afford(hub, 'up', (x) => x.tab === 'gear'), sync: () => rows.forEach((r) => r.sync()) };
+  const groups = [...new Set(items.map((u) => u.group))], rank = rankLine('行头', GEAR_RANKS, GEAR_COL, gearRank, gearLevels);
+  return { title: '装备', sub: '好工具就是好收成', body: [rank, ...groups.map((g) => group(g, NOTE[g], h('div.rows', rows.filter((_, i) => items[i].group === g))))], note: afford(hub, 'up', (x) => x.tab === 'gear'), sync: () => { rank.sync(hub.state); rows.forEach((r) => r.sync()); } };
 }
 
 export function vanPanel(hub) {
   const { state } = hub, items = UPGRADES.filter((u) => u.tab === 'van');
   const rows = items.map((u) => upgradeRow(hub, 'up', u, { firstVerb: '加装', verb: '改装' }));
-  const spec = [
+  const rank = rankLine('车况', VAN_RANKS, VAN_COL, vanRank, vanLevels), spec = [
     ['载重', (s) => s.vanCap, (v) => fmt(v) + ' kg', 0, (v) => Math.log(v / 100) / Math.log(4500 / 100)],
     ['极速', (s) => s.topSpeed, (v) => pct(v), 1, (v) => (v - 0.6) / 0.8],
     ['耐久', (s) => s.armorHP, (v) => fmt(v), 2, (v) => v / 320],
@@ -36,8 +48,8 @@ export function vanPanel(hub) {
   ].map(([n, get, f, , k]) => { const b = bar(''), v = h('b.num'); const el = h('div.spec', h('span', n), v, b); el.sync = (s) => { v.textContent = f(get(s)); b.set(k(get(s))); }; return el; });
   return {
     title: '车库', sub: '它看起来像送牛奶的，这就对了', note: afford(hub, 'up', (x) => x.tab === 'van'),
-    body: [h('div.specs', spec), h('div.rows', rows)],
-    sync: () => { const s = state.stats(); spec.forEach((x) => x.sync(s)); rows.forEach((r) => r.sync()); },
+    body: [rank, h('div.specs', spec), h('div.rows', rows)],
+    sync: () => { const s = state.stats(); rank.sync(state); spec.forEach((x) => x.sync(s)); rows.forEach((r) => r.sync()); },
   };
 }
 
@@ -62,7 +74,7 @@ export function skillPanel(hub) {
 // ============================================================ 团队
 export function crewPanel(hub) {
   const rows = CREW.map((c) => upgradeRow(hub, 'crew', c, { firstVerb: '雇佣', verb: '培训', pic: h('div.row-pic', crewPic(c.id, c.name)) }));
-  return { title: '团队', sub: '他们会跟你一起进金库，警报响了也不停手', body: [h('div.rows', rows)], note: () => { const n = CREW.filter((c) => hub.state.lvl('crew', c.id)).length; return n ? `${n} 人在编` : '还没有人手'; }, sync: () => rows.forEach((r) => r.sync()) };
+  return { title: '团队', sub: '他们会跟你一起冲进银行，安保来了也不停手', body: [h('div.rows', rows)], note: () => { const n = CREW.filter((c) => hub.state.lvl('crew', c.id)).length; return n ? `${n} 人在编` : '还没有人手'; }, sync: () => rows.forEach((r) => r.sync()) };
 }
 
 // ============================================================ 生意

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { LOOT } from '../data/config.js';
 import { clamp, damp, dampAngle, wrapAngle } from '../core/util.js';
 import { createCharacter } from '../art/characters.js';
+import { gearLevels } from '../data/stages.js';
 
 const _p = new THREE.Vector3();
 export const slotsOf = (t) => LOOT[t].slots || 1;
@@ -10,7 +11,7 @@ export const slotsOf = (t) => LOOT[t].slots || 1;
 export class Player {
   constructor(S) {
     this.S = S; this.st = S.run.stats;
-    this.ch = createCharacter({ kind: 'player' }); S.scene.add(this.ch.root);
+    this.ch = createCharacter({ kind: 'player', gear: gearLevels(S.state) }); S.scene.add(this.ch.root); // 基地里买的装备全穿在身上
     this.r = 0.4;
     this.pos = this.ch.root.position; this.pos.set(S.grid.start.x, 0, S.grid.start.z);
     this.vx = this.vz = 0; this.ax = this.az = 0; this.yaw = Math.PI; this.speed = 0; this.turn = 0;

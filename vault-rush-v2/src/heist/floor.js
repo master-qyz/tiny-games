@@ -8,6 +8,7 @@ import { CELL } from './grid.js';
 import { tileSet } from './tiles.js';
 import { mix, floorLook } from './looks.js';
 import { follow, FOLLOW } from '../art/toyShader.js';
+import { layMarks, stencils, wear } from './marks.js';
 export { mix };
 
 // 大厅砖 4 米一张：1024 = 每米 256 点，只有大厅值得；其余 512 已经比屏幕细
@@ -60,9 +61,9 @@ export const flat = (k, x0, z0, x1, z1, y, c, surf = 'gloss') => { const g = new
 
 /**
  * @returns { group, meshes, mats, quality(tier), dispose() }
- * rf：Reflection，可空
+ * rf：Reflection，可空；plan：摆放方案，地毯、货位、编号跟着它走（marks.js）
  */
-export function buildFloor(grid, S, rf) {
+export function buildFloor(grid, S, rf, plan = { loot: [], props: [] }) {
   const { W, H } = grid, E = S.engine, id = S.run.bankId, pal = S.run.bank.pal, F = floorLook(id, pal), q = E.quality, R = E.renderer, junk = [];
   const kind = (cx, cz) => (cx < 0 || cz < 0 || cx >= W || cz >= H ? ' ' : grid.floor[cz * W + cx]);
   // 墙格按象限归属邻近房间
@@ -79,7 +80,7 @@ export function buildFloor(grid, S, rf) {
   }
   // 痕迹贴图两张：全场一张低密度的（污渍、阴影），院子一张高密度的（标线、字）
   const box = [grid.ox, grid.oz, W * CELL, H * CELL], p1 = PPM[q], cvA = canvas(box[2] * p1, box[3] * p1), yb = [yx0, yz0, yx1 - yx0, yz1 - yz0], p2 = Math.min(YPPM[q], 2000 / yb[2]), cvY = canvas(yb[2] * p2, yb[3] * p2);
-  paintInside(cvA.getContext('2d'), p1, grid, kind); paintYard(cvY.getContext('2d'), p2, yb, grid, S); const an = E.tier > 1 ? 8 : 1, tA = traceTex(cvA, an), tY = traceTex(cvY, an); junk.push(tA, tY);
+  paintInside(cvA.getContext('2d'), p1, grid, kind, plan); paintYard(cvY.getContext('2d'), p2, yb, grid, S); const an = E.tier > 1 ? 8 : 1, tA = traceTex(cvA, an), tY = traceTex(cvY, an); junk.push(tA, tY);
 
   const group = new THREE.Group(), mats = {}, meshes = [];
   for (const k in parts) {
@@ -88,7 +89,7 @@ export function buildFloor(grid, S, rf) {
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.name = 'floor' + k; group.add(mesh); meshes.push(mesh);
   }
   // 镶边、门槛、徽章
-  const k = new Kit({ ao: 0 }); borders(k, grid, kind, F, pal); sills(k, grid); yardIron(k, grid, yb); const em = emblem(k, grid, pal, id, rf); if (em) { group.add(em); meshes.push(em); junk.push(em.material.map); }
+  const k = new Kit({ ao: 0 }); borders(k, grid, kind, F, pal); sills(k, grid); yardIron(k, grid, yb); const text = stencils(layMarks(k, grid, plan, id, E.tier), E.tier, an); if (text) { group.add(text); junk.push(text.material.map, text.material, text.geometry); } const em = emblem(k, grid, pal, id, rf); if (em) { group.add(em); meshes.push(em); junk.push(em.material.map); }
   const pad = loadPad(grid, q, an); group.add(pad); junk.push(pad.material.map, pad.material, pad.geometry);
   const inlay = k.mesh({ cast: false }); inlay.name = 'inlay'; group.add(inlay); meshes.push(inlay);
   return {
@@ -102,7 +103,7 @@ export function buildFloor(grid, S, rf) {
 
 // ---------------------------------------------------------------- 痕迹
 const shadeOf = (g, D) => (x0, y0, x1, y1, blur, a, off = 0, c = '46,26,30') => { g.save(); g.shadowColor = `rgba(${c},${a})`; g.shadowBlur = blur; g.shadowOffsetX = D; g.shadowOffsetY = off; g.fillStyle = '#000'; g.fillRect(x0 - D, y0, x1 - x0, y1 - y0); g.restore(); };
-function paintInside(g, ppm, grid, kind) {
+function paintInside(g, ppm, grid, kind, plan) {
   const { W, H } = grid, S = CELL * ppm, rng = makeRng(77), X = (x) => (x - grid.ox) * ppm, Z = (z) => (z - grid.oz) * ppm, shade = shadeOf(g, g.canvas.width + 400);
   // 每块砖一点深浅，免得看出平铺
   for (let cz = 0; cz < H * 2; cz++) for (let cx = 0; cx < W * 2; cx++) { const k = kind(cx >> 1, cz >> 1); if (k !== '.' && k !== ':') continue; const v = rng() - 0.5; g.fillStyle = v > 0 ? `rgba(255,248,232,${v * 0.12})` : `rgba(120,70,40,${-v * 0.12})`; g.fillRect((cx * S) / 2, (cz * S) / 2, S / 2, S / 2); }
@@ -110,6 +111,7 @@ function paintInside(g, ppm, grid, kind) {
   for (let i = 0; i < W * H * 0.16; i++) { const cx = rng() * W, cz = rng() * H, k = kind(cx | 0, cz | 0); if (k === ' ' || k === ',' || k === '#') continue; const x = cx * S, y = cz * S, r = (0.8 + rng() * 2) * ppm, gr = g.createRadialGradient(x, y, 0, x, y, r), c = rng() < 0.4 ? '120,72,44' : '255,248,230'; gr.addColorStop(0, `rgba(${c},${0.04 + rng() * 0.05})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
   // 地毯四周的影子（毯子有厚度）
   for (let cz = 0; cz < H; cz++) for (let cx = 0; cx < W; cx++) if (kind(cx, cz) === ';') for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (kind(cx + dx, cz + dz) === '.') { const x = cx * S, y = cz * S, w = 0.16 * ppm; g.fillStyle = 'rgba(40,20,14,.3)'; if (dx) g.fillRect(dx > 0 ? x + S : x - w, y, w, S); else g.fillRect(x, dz > 0 ? y + S : y - w, S, w); }
+  wear(g, ppm, grid, plan, X, Z);
   // 墙角变暗：宽的一层是环境，窄的一层是踢脚线积灰
   for (const w of grid.walls) { shade(X(w.x0), Z(w.z0), X(w.x1), Z(w.z1), 1.3 * ppm, 0.28); shade(X(w.x0), Z(w.z0), X(w.x1), Z(w.z1), 0.35 * ppm, 0.4); }
   for (const s of grid.solids) if (s.tag === 'prop') { shade(X(s.x0), Z(s.z0), X(s.x1), Z(s.z1), 0.8 * ppm, 0.42); shade(X(s.x0), Z(s.z0), X(s.x1), Z(s.z1), 0.25 * ppm, 0.45); }
@@ -198,7 +200,7 @@ function emblem(k, grid, pal, id, rf) {
   for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.2832, r = i & 1 ? 0.62 : 0.74, w = 0.15; g.fillStyle = i & 1 ? mid : deep; g.beginPath(); g.moveTo(h + Math.cos(a - w) * h * 0.36, h + Math.sin(a - w) * h * 0.36); g.lineTo(h + Math.cos(a) * h * r, h + Math.sin(a) * h * r); g.lineTo(h + Math.cos(a + w) * h * 0.36, h + Math.sin(a + w) * h * 0.36); g.fill(); } g.fillStyle = deep; g.beginPath(); g.arc(h, h, h * 0.42, 0, 7); g.fill();
   // 石纹
   g.save(); g.beginPath(); g.arc(h, h, h, 0, 7); g.clip(); for (let i = 0; i < 60; i++) { let a = rng() * N, b = rng() * N, t = rng() * 6.28; g.strokeStyle = rng() < 0.6 ? `rgba(255,250,238,${0.05 + rng() * 0.1})` : `rgba(30,18,14,${0.05 + rng() * 0.09})`; g.lineWidth = 0.6 + rng() * 2; g.beginPath(); g.moveTo(a, b); for (let j = 0; j < 9; j++) { t += (rng() - 0.5) * 1.1; a += Math.cos(t) * 24; b += Math.sin(t) * 24; g.lineTo(a, b); } g.stroke(); } g.restore();
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; const geo = new THREE.CircleGeometry(R, 56); geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.24 })); m.position.set(x, 0.006, z); m.receiveShadow = true; if (rf) rf.apply(m.material, { strength: 0.24, edge: 0.65, blur: 1.4, gloss: 0.6, warp: 0.3 });
-  const hoop = (r, w, y = 0.006) => k.add(ring(r + w / 2, r - w / 2, 0.012, 56, 0.004), '#e6ae45', 'gold', { x, y, z, ao: 0 }); hoop(R, 0.07); hoop(R * 0.94, 0.03); hoop(R * 0.79, 0.045); hoop(R * 0.42, 0.045); k.add(extrude(starPts(R * 0.36, R * 0.15), 0.03, 0.012), '#f0b848', 'gold', { x, y: 0.012, z, rx: -Math.PI / 2, ao: 0 });
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; const geo = new THREE.CircleGeometry(R, 56); geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.24 })); m.position.set(x, 0.016, z); m.receiveShadow = true; if (rf) rf.apply(m.material, { strength: 0.24, edge: 0.65, blur: 1.4, gloss: 0.6, warp: 0.3 });
+  const hoop = (r, w, y = 0.016) => k.add(ring(r + w / 2, r - w / 2, 0.012, 56, 0.004), '#e6ae45', 'gold', { x, y, z, ao: 0 }); hoop(R, 0.07); hoop(R * 0.94, 0.03); hoop(R * 0.79, 0.045); hoop(R * 0.42, 0.045); k.add(extrude(starPts(R * 0.36, R * 0.15), 0.03, 0.012), '#f0b848', 'gold', { x, y: 0.022, z, rx: -Math.PI / 2, ao: 0 });
   return m;
 }

@@ -72,7 +72,7 @@ export class Guards {
       if ((this.waveT -= dt) <= 0) this._waveSpawn();
       for (let i = this.queue.length - 1; i >= 0; i--) if ((this.queue[i].t -= dt) <= 0) this._enter(this.queue.splice(i, 1)[0]);
     }
-    if ((this.ft -= dt) <= 0 && this.list.length) { this.ft = 0.2; if (Math.hypot(P.pos.x - this.fx, P.pos.z - this.fz) > 0.4 || !this.field) { this.fx = P.pos.x; this.fz = P.pos.z; this.field = S.grid.distField(this.fx, this.fz, 0.42, this.field); } }
+    if ((this.ft -= dt) <= 0 && this.list.length) { this.ft = 0.2; if (Math.hypot(P.pos.x - this.fx, P.pos.z - this.fz) > 0.4 || !this.field) { this.fx = P.pos.x; this.fz = P.pos.z; this.field = S.grid.distField(this.fx, this.fz, 0.42, this.field); this.bare = false; } }
     let lunging = 0; for (const g of this.list) if (g.state === 'windup' || g.state === 'lunge') lunging++;
     for (let i = 0; i < this.list.length; i++) {
       const g = this.list[i]; g.t += dt; g.cool = Math.max(0, g.cool - dt); const dx = P.pos.x - g.x, dz = P.pos.z - g.z, d = Math.hypot(dx, dz); let action = 'none', lean = 0;
@@ -87,10 +87,11 @@ export class Guards {
           if (g.way && !S.alarm && (g.left -= dt) <= 0 && !(d < 5 && S.grid.los(g.x, g.z, P.pos.x, P.pos.z, 0.1))) { g.state = 'patrol'; g.see = 0; g.fan.mesh.visible = true; break; }
           if ((g.think -= dt) <= 0) { // 重新选路：半数保安预判拦截
             g.think = 0.16 + g.id * 0.1; const lead = g.id > 0.5 && d > 3 ? 0.55 : 0; _g.x = P.pos.x + P.vx * lead; _g.z = P.pos.z + P.vz * lead;
-            const o = S.grid.los(g.x, g.z, _g.x, _g.z, 0.38) ? _g : S.grid.steer(this.field, g.x, g.z, 0.38, _o, P.pos) ? _o : P.pos; g.tx = o.x; g.tz = o.z;
+            const o = S.grid.los(g.x, g.z, _g.x, _g.z, 0.38) ? _g : S.grid.steer(this.field, g.x, g.z, 0.38, _o, P.pos) || S.grid.steer(this._bare(), g.x, g.z, 0.38, _o, P.pos) ? _o : P.pos; g.tx = o.x; g.tz = o.z;
           }
           moveAgent(S, g, g.tx, g.tz, sp * (P.grab ? 0.3 : 1), dt);
           if (Math.hypot(g.x - g.tx, g.z - g.tz) < 0.3) g.think = 0;
+          if (g.moved < 0.7 && d > 1.7) { g.still = (g.still || 0) + dt; if (g.still > 0.5) { g.side = -(g.side || 1); g.ghost = g.still > 1.1; } } else if (g.moved > 1.6) { g.still = 0; g.ghost = false; } // 被推车堵死就翻过去
           if (d < 1.55 && g.cool <= 0 && P.inv <= 0 && !P.grab && lunging < 2 && S.grid.los(g.x, g.z, P.pos.x, P.pos.z, 0.05)) { g.state = 'windup'; g.t = 0; lunging++; g.wt = 0.26 + (S.grid.isYard(P.pos.x, P.pos.z) ? 0.16 : 0); }
           break;
         }
@@ -108,11 +109,13 @@ export class Guards {
       g.ch.animate(dt, { speed: g.state === 'stun' ? 0 : Math.hypot(g.vx, g.vz), carry: 'none', action, stun: g.state === 'stun', scared: false, lean });
     }
   }
+  /** 路被钞票垛堵死时用的场：当它不存在，走到跟前再翻过去 */
+  _bare() { if (!this.bare) { this.bare = true; this.field2 = this.S.grid.distField(this.fx, this.fz, 0.42, this.field2, true); } return this.field2; }
   _patrol(g, dt, d) {
     const S = this.S, P = S.player, w = g.way[g.wi];
     if (g.wait > 0) { g.wait -= dt; g.vx = g.vz = 0; g.yaw += Math.sin(g.wait * 2.6) * 1.1 * dt; }
     else {
-      if ((g.think -= dt) <= 0) { g.think = 0.5; g.pf = S.grid.distField(w.x, w.z, 0.42, g.pf); S.grid.steer(g.pf, g.x, g.z, 0.38, _o, w); g.tx = _o.x; g.tz = _o.z; }
+      if ((g.think -= dt) <= 0) { g.think = 0.5; if (!w.f || w.ver !== S.grid.ver) { w.ver = S.grid.ver; w.f = S.grid.distField(w.x, w.z, 0.42, w.f); } S.grid.steer(w.f, g.x, g.z, 0.38, _o, w); g.tx = _o.x; g.tz = _o.z; }
       moveAgent(S, g, g.tx, g.tz, 1.9, dt); if (Math.hypot(g.x - w.x, g.z - w.z) < 0.7) { g.wi = (g.wi + 1) % g.way.length; g.wait = 1 + g.id; g.think = 0; } else if (Math.hypot(g.x - g.tx, g.z - g.tz) < 0.3) g.think = 0;
     }
     g.fan.mesh.visible = true; g.fan.update(S.grid, g.x, g.z, g.yaw);

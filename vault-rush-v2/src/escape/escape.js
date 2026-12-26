@@ -9,7 +9,7 @@ import { palette, skyDome } from '../art/city.js';
 import { bakeSky } from '../art/sky.js';
 import { cashGeo, goldGeo, cashMat, goldMat } from '../art/loot.js';
 import { makeLight } from './looks.js';
-import { railWall, setLean } from './setpieces.js';
+import { railWall, setLean, carBumper, carWheel, carPanel } from './setpieces.js';
 import { ROUTES, planSections, CHUNK } from './routes.js';
 import { Track } from './track.js';
 import { Road } from './road.js';
@@ -23,6 +23,7 @@ import { Deco } from './deco.js';
 import { Ambient } from './ambient.js';
 import { Effects } from './effects.js';
 import { Dyn, Bodies } from './bodies.js';
+import { Solids } from './solids.js';
 import { Plan } from './director.js';
 import { Obstacles } from './obstacles.js';
 import { Traffic } from './traffic.js';
@@ -39,6 +40,7 @@ import { RoadReflection, mirrored } from './reflect.js';
 
 const _p = new THREE.Vector3();
 const INTRO = 1.9;
+const BITS = [['bit_bumper', carBumper], ['bit_wheel', carWheel], ['bit_panel', carPanel]];
 const RING = [[-9, 1.2], [8.5, 3.4], [-4.5, 5.4], [-13.5, -1.6], [13, 0.4], [-15, 3.6]]; // 收尾时警车停的位置 [前后, 朝路中间]：离面包车和彼此都留出车身
 const MIRRORED = /^(b|cont|lamp|line|wash|gate|crane|car|pylon|cables|stall|neon|gantry|tlight)\d*$/; // 湿路面上映得出的街景
 const BEHIND = /^(b|cont|rock|tree|lamp|pylon|cables)\d*$/; // 后视镜里要看到的街景
@@ -61,7 +63,7 @@ export class EscapeScene {
     this.t = 0; this.over = null; this.loseKind = null; this.extraCops = 0; this.slowT = 0; this.slowK = 1; this.pressure = 0;
     // 第 1 关放宽受伤；从没成功撤离过的玩家再加一层保护（受伤减半、只有一辆警车能贴身、教学播完才开始侧撞）
     this.rookie = run.bankId === 0 && !this.state.d.stat.success; this.ease = this.rookie ? 0.5 : run.bankId === 0 && !run.sec ? 0.66 : 1; this.idle = 0;
-    this.scrape = this.scrT = 0; this.sir = 0; this.lastSlow = -9; this.rams = 0; this.heliDone = this.rained = false;
+    this.scrape = this.scrT = this.scufT = 0; this.sir = 0; this.kick = { s: 0, x: 0, y: 0, r: 0, vs: 0, vx: 0, vy: 0, vr: 0 }; this.lastSlow = -9; this.rams = 0; this.heliDone = this.rained = false;
     this.throwCd = 0; this.throwMax = 3; this.sprint = false; this.noSpawn = true; this.noWalls = false; this.guard = false; this.launchK = null; this.camFloor = 0;
     this.oilLeft = run.stats.oil; this.finished = false; this.inTunnel = false; this.tunnelK = 0;
     this.gross = Math.max(1, run.cargo.reduce((a, c) => a + c.value, 0));
@@ -81,9 +83,9 @@ export class EscapeScene {
     this.track = new Track(R, plan, this.rng);
     const st = run.stats; this.vRef = R.speed * (1 + (st.topSpeed - 1) * 0.62) * (1 - st.loadPenalty * Math.min(1, run.loadRatio)) * 0.95;
     this.introT = INTRO; this.dyn = new Dyn(this.scene, this.track);
-    this.bodies = new Bodies(this);
+    this.bodies = new Bodies(this); this.bits = BITS.map(([n, make]) => this.dyn.def(n, make, 14)); // 撞下来的保险杠、轮子、车门板
     this.fx = new Effects(this);
-    this.van = new Van(this);
+    this.solid = new Solids(this); this.van = new Van(this); this.solid.add(this.van);
     this.police = new Police(this);
     this.obs = new Obstacles(this);
     this.plan = new Plan(this, plan);
@@ -185,12 +187,14 @@ export class EscapeScene {
     this.plan.update();
     this._helicopter(dt);
     this.obs.update(dt); this.traffic.update(dt); this.police.update(dt); this.bodies.update(dt); this.fin.update(dt); this.crowd.update(dt);
+    // 大家都动完了：把压在一起的分开、结算撞击，再照最终位置画出来
+    this.solid.resolve(); van.pose(dt); this.obs.draw(); this.traffic.draw(); this.police.draw(dt);
     // 压迫感：贴身警车数量与距离，驱动镜头、音乐
     this.pressure = damp(this.pressure, this.over ? 0 : clamp(this.police.near * 0.4 + this.police.bust, 0, 1), 2.4, dt);
     this.fx.update(dt); this.fx.endFrame(); this.dyn.end();
     this.road.update(van.s);
     this._ambience(dt);
-    this.cam.update(dt, raw);
+    this.cam.update(dt, raw); this._knock(dt);
     this.track.pos(van.s + (this.engine.tier > 1 ? 24 : 12), 0, 0, _p); this.light.follow(_p.x, _p.z, _p.y); this.light.air.base(_p.y);
     this._surface(); this.amb?.update(dt); this.rf?.aim(); this.sky.position.copy(this.camera.position); this.backdrop.update(dt, this); this.mirror.update(raw);
     this._sound(dt);
@@ -267,11 +271,11 @@ export class EscapeScene {
   }
 
   /** 统一的受撞入口 */
-  crash({ dmg = 0, loss = 0, shake = 0.4, at, side = 1, heavy = false, light = false, boom }) {
+  crash({ dmg = 0, loss = 0, shake = 0.4, at, n, side = 1, heavy = false, light = false }) {
     if (this.over) return;
-    const van = this.van, st = this.run.stats;
+    const van = this.van; if (n) { van.jolt(n, clamp(shake * 1.5, 0.2, 1.3)); this.knock(n, shake); }
     if (at) { this.fx.emit('spark', at[0], at[1], at[2], heavy ? 22 : 10, { drag: 0.7, speed: heavy ? 9 : 6, up: 4 }); if (heavy) { this.fx.emit('smoke', at[0], at[1], at[2], 6, { drag: 0.6, speed: 3, size: 1 }); this.fx.emit('glass', at[0], at[1], at[2] + 0.4, 12, { drag: 0.7, speed: 6 }); } }
-    this.engine.shake(shake); this.audio.play(heavy ? 'crash' : light ? 'bump' : 'hit', { vol: light ? 0.7 : 1, pan: side * 0.35 });
+    this.engine.shake(n ? shake * 0.8 : shake); this.audio.play(heavy ? 'crash' : light ? 'bump' : 'hit', { vol: light ? 0.55 + Math.min(0.35, shake) : 0.75 + Math.min(0.25, shake * 0.4), pan: side * 0.35, rate: heavy ? 1.08 - Math.min(0.16, shake * 0.16) : 1 });
     if (heavy) this.slow(0.22, 0.1);
     if (this.guard) return;
     const soft = van.inv > 0 ? 0.3 : 1; // 刚被撞过：短暂减伤，避免连环车祸一下带走
@@ -280,6 +284,21 @@ export class EscapeScene {
     if (dmg > 3) { this.count.hits++; this.hud.hurt(heavy); this.traffic.combo = 0; this.cam.punch(heavy ? -5 : -2); }
     if (loss > 0) this.loseCargo(loss * this.hurtK * soft, null, side);
     if (van.hp <= 0) { van.hp = 0; this.lose('wreck'); }
+  }
+  /** 镜头挨一下：朝被撞开的方向弹出去再弹回来，不是乱抖 */
+  knock(n, k) { const K = this.kick; K.vx -= n.nx * 9 * k; K.vs -= n.ns * 12 * k; K.vr -= n.nx * 0.5 * k; K.vy -= Math.abs(n.ns) * 2.6 * k; }
+  _knock(dt) {
+    const K = this.kick, c = this.camera, h = this.track.at(this.van.s).h, d = Math.exp(-9 * dt), W = 170 * dt;
+    K.vx = (K.vx - K.x * W) * d; K.vs = (K.vs - K.s * W) * d; K.vr = (K.vr - K.r * W) * d; K.vy = (K.vy - K.y * W) * d; K.x += K.vx * dt; K.s += K.vs * dt; K.r += K.vr * dt; K.y += K.vy * dt;
+    if (Math.abs(K.x) + Math.abs(K.s) + Math.abs(K.r) + Math.abs(K.y) < 1e-3) return; const sn = Math.sin(h), cs = Math.cos(h), q = this.engine.shakeScale ?? 1;
+    c.position.x += (sn * K.s - cs * K.x) * q; c.position.z += (cs * K.s + sn * K.x) * q; c.position.y += K.y * q; c.rotateZ(K.r * q);
+  }
+  /** 蹭了一下：只有火花和刮擦声，不扣血 */
+  scuff(H, sd) { if (this.t < (this.scufT || 0)) return; this.scufT = this.t + 0.22; this.audio.play('scrape', { vol: 0.4, pan: sd * 0.5 }); this.fx.emit('spark', H.s, H.x, 0.7, 5, { drag: 0.85, speed: 4 }); this.engine.shake(0.05); this.knock(H, 0.08); }
+  /** 撞下来的零件：保险杠、轮子、车门板 */
+  debris(s, x, y, n, v) {
+    if (!this.engine.tier) n = Math.min(n, 2);
+    for (let i = 0; i < n; i++) this.bodies.add(this.bits[(Math.random() * 3) | 0], s + (Math.random() - 0.5), x + (Math.random() - 0.5), y, { vs: v * (0.75 + Math.random() * 0.5), vx: (Math.random() - 0.5) * 13, vy: 4 + Math.random() * 6, spin: 9 + Math.random() * 6, life: 2.4, lift: 0.14, bounce: 0.5 });
   }
   /** 掉货：只累计 run.lost，画面上真的飞出来 */
   loseCargo(frac, label, side = 0) {
@@ -292,7 +311,9 @@ export class EscapeScene {
     this.floatVan((label ? label + ' ' : '') + '-' + money(amt), 'bad', 0.8 + Math.min(0.6, frac * 9));
     if (frac > 0.008) this.audio.play('drop', { vol: 0.7 });
   }
-  wallHit(sd, into) { this.crash({ dmg: (into - 3) * 0.75, loss: into > 6 ? 0.006 : 0, shake: 0.12 + into * 0.03, at: [this.van.s + 1.4, this.van.x + sd * 1.1, 0.8], side: sd }); }
+  wallHit(sd, into) { this.crash({ dmg: (into - 3) * 0.75, loss: into > 6 ? 0.006 : 0, shake: 0.12 + into * 0.03, at: [this.van.s + 1.4, this.van.x + sd * 1.1, 0.8], n: this._wn(sd), side: sd }); }
+  /** 路边护栏的法线（与碰撞结果同一格式） */
+  _wn(sd) { const w = (this._wall ||= { ns: 0, nx: 1, s: 0, x: 0 }), v = this.van; w.nx = sd; w.s = v.s + 1.4; w.x = v.x + sd * 1.1; return w; }
   scraping(sd, dt) {
     const van = this.van; van.hp -= 3.6 * dt * this.hurtK; this.scrT = (this.scrT || 0) - dt; this.scrape = (this.scrape || 0) + dt;
     if (Math.random() < dt * 45) this.fx.emit('spark', van.s + (Math.random() * 3 - 1.5), van.x + sd * 1.08, 0.7, 2, { drag: 0.8, speed: 4, up: 3, side: -sd * 3 });
@@ -323,6 +344,7 @@ export class EscapeScene {
     this.stunt(why, parked ? 0.8 : 2, p.x);
   }
   explode(s, x, k = 1) {
+    this.debris(s, x, 0.8, Math.round(2 * k), 6);
     this.fx.emit('fire', s, x, 0.6, Math.round(16 * k), { drag: 0.55, speed: 6 * k, up: 6, size: 1.0 * k, life: 0.7 }); this.fx.emit('smoke', s, x, 1, Math.round(9 * k), { drag: 0.5, speed: 3, up: 4, size: 1.6 * k, life: 1.4, color: '#4a3a38' }); this.fx.emit('spark', s, x, 0.6, 14, { drag: 0.6, speed: 11, up: 8 });
     const gap = Math.abs(s - this.van.s); if (gap < 60) { this.engine.shake(0.4 * k * (1 - gap / 80)); this.audio.play('explode', { vol: clamp(1 - gap / 90, 0.2, 1) }); }
     for (const p of this.police.list) if (p.mode !== 'wreck' && Math.abs(p.s - s) < 5 && Math.abs(p.x - x) < 3.5) this.police._damage(p, 2, Math.sign(p.x - x) || 1, '炸翻');
@@ -433,6 +455,6 @@ export class EscapeScene {
     this.finished = true; this.audio.stopLoops?.(); this.game.timeScale = 1;
     if (this.scene) { this.scene.remove(this.camera); for (const c of [...this.camera.children]) { this.camera.remove(c); disposeTree(c); } this.scene.traverse((o) => o.shadow?.dispose()); disposeTree(this.scene); } // 灯光的阴影贴图不归 disposeTree 管
     this.mirror?.dispose(); this.mirror = null; this.rf?.dispose(); this.rf = null;
-    this.hud = this.road = this.props = this.dyn = this.bodies = this.fx = this.police = this.traffic = this.obs = this.heli = this.crowd = this.fin = this.backdrop = this.amb = this.surf = this.light = this.dresser = this.cam = this.oilDecals = null; this._ft = null; this.orbit = null; this._mus = undefined;
+    this.hud = this.road = this.props = this.dyn = this.bodies = this.solid = this.bits = this.fx = this.police = this.traffic = this.obs = this.heli = this.crowd = this.fin = this.backdrop = this.amb = this.surf = this.light = this.dresser = this.cam = this.oilDecals = null; this._ft = null; this.orbit = null; this._mus = undefined;
   }
 }

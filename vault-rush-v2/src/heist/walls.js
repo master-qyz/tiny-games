@@ -52,7 +52,11 @@ export function buildWalls(G, pal, L, bankId, tier) {
       globes.push({ x, z });
     }
   }
-  const group = new THREE.Group(); group.add(...C.meshes()); for (const m of group.children) m.name = 'walls'; return { group, globes };
+  const group = new THREE.Group(); group.add(...C.meshes(undefined, { cast: !tier }));
+  if (tier) { // 中档以上的墙影由藏在墙芯里的方块投：轮廓一样，省两三万个三角形
+    const k = new Kit(); for (const w of G.walls) k.add(new THREE.BoxGeometry(w.x1 - w.x0 - (w.dir === 'h' ? 0.006 : 0.12), w.h - 0.06, w.z1 - w.z0 - (w.dir === 'h' ? 0.12 : 0.006)), body, 'satin', { x: (w.x0 + w.x1) / 2, y: w.h / 2 - 0.02, z: (w.z0 + w.z1) / 2 }); group.add(k.mesh());
+  }
+  for (const m of group.children) m.name = 'walls'; return { group, globes };
 }
 
 /** 金库门洞两侧的重型门框：三级台阶状钢框 + 黄铜箍 + 状态灯。side = ±1 朝向门洞外侧 */

@@ -7,6 +7,8 @@ const FLOORY = '.:;,@VOX';
 export const isWall = (c) => WALLISH.includes(c);
 const isVoid = (c) => c === ' ';
 const THICK = { '#': 0.7, '%': 1.1 };
+export const STEP = 0.5, RES = CELL / STEP; // 寻路网格
+const FAR = 1e9, BUCK = Array.from({ length: 8 }, () => []);
 
 export class Grid {
   constructor(map) {
@@ -194,88 +196,101 @@ export class Grid {
     return true;
   }
 
-  // ---------- 寻路（1m 网格） ----------
-  nav(r = 0.42) {
-    let n = this.navs.get(r);
-    if (!n) { n = this._buildNav(r); this.navs.set(r, n); }
+  // ---------- 寻路（0.5m 网格，结点落在半米线上：格心、格边都有，2m 的门洞推车也过得去） ----------
+  nav(r = 0.42, bare = false) { // bare：不把停着的钞票垛、巨像算作障碍
+    const key = bare ? -r : r; let n = this.navs.get(key);
+    if (!n) { n = this._buildNav(r, bare); this.navs.set(key, n); }
     return n;
   }
-  invalidate() { this.navs.clear(); }
-  _buildNav(r) {
-    const NW = this.W * 2, NH = this.H * 2, free = new Uint8Array(NW * NH);
-    const save = this.circles; this.circles = [];
-    for (let j = 0; j < NH; j++) for (let i = 0; i < NW; i++) {
-      const x = this.ox + i + 0.5, z = this.oz + j + 0.5, c = this.at(i >> 1, j >> 1);
-      if (isVoid(c) || c === 'E') continue;
-      let ok = 1;
-      for (const s of this.near(x, z)) {
-        if (!s.on) continue;
-        const qx = clamp(x, s.x0, s.x1), qz = clamp(z, s.z0, s.z1);
-        if ((x - qx) ** 2 + (z - qz) ** 2 < r * r) { ok = 0; break; }
-      }
-      free[j * NW + i] = ok;
+  invalidate() { this.navs.clear(); this.ver = (this.ver || 0) + 1; }
+  /** 可走结点：先全开，再按每个碰撞盒把离它不到 r 的结点抹掉（比逐点查快得多） */
+  _buildNav(r, bare) {
+    const NW = this.W * RES, NH = this.H * RES, free = new Uint8Array(NW * NH).fill(1), rr = r * r - 1e-6, { ox, oz } = this;
+    const cut = (x0, z0, x1, z1) => {
+      const i0 = Math.max(0, Math.ceil((x0 - r - ox) / STEP)), i1 = Math.min(NW - 1, Math.floor((x1 + r - ox) / STEP)), j0 = Math.max(0, Math.ceil((z0 - r - oz) / STEP)), j1 = Math.min(NH - 1, Math.floor((z1 + r - oz) / STEP));
+      for (let j = j0; j <= j1; j++) { const z = oz + j * STEP, dz = z < z0 ? z0 - z : z > z1 ? z - z1 : 0; for (let i = i0; i <= i1; i++) { const x = ox + i * STEP, dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0; if (dx * dx + dz * dz < rr) free[j * NW + i] = 0; } }
+    };
+    for (const s of this.solids) if (s.on) cut(s.x0, s.z0, s.x1, s.z1);
+    for (let cz = 0; cz < this.H; cz++) for (let cx = 0; cx < this.W; cx++) { const c = this.at(cx, cz); if (isVoid(c) || c === 'E') cut(ox + cx * CELL, oz + cz * CELL, ox + (cx + 1) * CELL, oz + (cz + 1) * CELL); }
+    if (!bare) for (const c of this.circles) if (c.on && !c.moving) { // 停着的重货：绕着走
+      const R = c.r + r, i0 = Math.max(0, Math.ceil((c.x - R - ox) / STEP)), i1 = Math.min(NW - 1, Math.floor((c.x + R - ox) / STEP)), j0 = Math.max(0, Math.ceil((c.z - R - oz) / STEP)), j1 = Math.min(NH - 1, Math.floor((c.z + R - oz) / STEP));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if ((ox + i * STEP - c.x) ** 2 + (oz + j * STEP - c.z) ** 2 < R * R) free[j * NW + i] = 0;
     }
-    this.circles = save;
-    return { r, NW, NH, free, field: new Map() };
+    const B = 1e3; cut(-B, -B, B, oz); cut(-B, -oz, B, B); cut(-B, -B, ox, B); cut(-ox, -B, B, B); // 地图外
+    return { r, NW, NH, free, bare };
   }
-  node(n, x, z) { // 最近的可走结点
-    const i = clamp(Math.floor(x - this.ox), 0, n.NW - 1), j = clamp(Math.floor(z - this.oz), 0, n.NH - 1);
+  nodeX(n, k) { return this.ox + (k % n.NW) * STEP; }
+  nodeZ(n, k) { return this.oz + ((k / n.NW) | 0) * STEP; }
+  node(n, x, z) { // 最近的可走结点；挡在薄隔断另一侧的不算
+    const i = clamp(Math.round((x - this.ox) / STEP), 0, n.NW - 1), j = clamp(Math.round((z - this.oz) / STEP), 0, n.NH - 1);
     if (n.free[j * n.NW + i]) return j * n.NW + i;
     let best = -1, bd = 1e9;
-    for (let R = 1; R < 6 && best < 0; R++) for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) {
+    for (let R = 1; R < 13 && (best < 0 || bd > (R - 0.5) ** 2 * STEP * STEP); R++) for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a += Math.abs(b) === R ? 1 : 2 * R) {
       const u = i + a, v = j + b;
       if (u < 0 || v < 0 || u >= n.NW || v >= n.NH || !n.free[v * n.NW + u]) continue;
-      const d = (this.ox + u + 0.5 - x) ** 2 + (this.oz + v + 0.5 - z) ** 2;
+      const px = this.ox + u * STEP, pz = this.oz + v * STEP, d = (px - x) ** 2 + (pz - z) ** 2 + (R < 5 && !this.los(x, z, px, pz, 0) ? 9 : 0);
       if (d < bd) { bd = d; best = v * n.NW + u; }
     }
     return best;
   }
-  /** 从 (x,z) 出发的距离场（Dial 桶队列，直 10 斜 14）。out 可复用 */
-  distField(x, z, r = 0.42, out = null) {
-    const n = this.nav(r), N = n.NW * n.NH, f = out && out.length === N ? out : new Int32Array(N);
-    f.fill(1e9); f.nav = n;
+  /** 从 (x,z) 出发的距离场（环形桶队列，直 5 斜 7，单位 0.1 米）。out 可复用 */
+  distField(x, z, r = 0.42, out = null, bare = false) {
+    const n = this.nav(r, bare), N = n.NW * n.NH, f = out && out.length === N ? out : new Int32Array(N);
+    f.fill(FAR); f.nav = n;
     const s = this.node(n, x, z);
     if (s < 0) return f;
-    f[s] = 0;
-    const Q = [[s]]; const { NW, NH, free } = n;
-    for (let d = 0; d < Q.length; d++) {
-      const q = Q[d]; if (!q) continue;
+    f[s] = 0; const { NW, NH, free } = n;
+    for (const q of BUCK) q.length = 0;
+    BUCK[0].push(s);
+    for (let d = 0, idle = 0; idle < 8; d++) {
+      const q = BUCK[d & 7]; if (!q.length) { idle++; continue; } idle = 0;
       for (let k = 0; k < q.length; k++) {
         const c = q[k]; if (f[c] !== d) continue;
-        const ci = c % NW, cj = (c / NW) | 0;
-        for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
-          if (!a && !b) continue;
-          const u = ci + a, v = cj + b; if (u < 0 || v < 0 || u >= NW || v >= NH) continue;
-          const m = v * NW + u; if (!free[m]) continue;
-          if (a && b && (!free[cj * NW + u] || !free[v * NW + ci])) continue;
-          const nd = d + (a && b ? 14 : 10);
-          if (nd < f[m]) { f[m] = nd; (Q[nd] ||= []).push(m); }
-        }
+        const ci = c % NW, cj = (c / NW) | 0, w = ci > 0 && free[c - 1], e = ci < NW - 1 && free[c + 1], u = cj > 0 && free[c - NW], v = cj < NH - 1 && free[c + NW], a = d + 5, b = d + 7;
+        if (w && a < f[c - 1]) { f[c - 1] = a; BUCK[a & 7].push(c - 1); }
+        if (e && a < f[c + 1]) { f[c + 1] = a; BUCK[a & 7].push(c + 1); }
+        if (u && a < f[c - NW]) { f[c - NW] = a; BUCK[a & 7].push(c - NW); }
+        if (v && a < f[c + NW]) { f[c + NW] = a; BUCK[a & 7].push(c + NW); }
+        // 斜走要两边都空，免得蹭角
+        if (u && w && free[c - NW - 1] && b < f[c - NW - 1]) { f[c - NW - 1] = b; BUCK[b & 7].push(c - NW - 1); }
+        if (u && e && free[c - NW + 1] && b < f[c - NW + 1]) { f[c - NW + 1] = b; BUCK[b & 7].push(c - NW + 1); }
+        if (v && w && free[c + NW - 1] && b < f[c + NW - 1]) { f[c + NW - 1] = b; BUCK[b & 7].push(c + NW - 1); }
+        if (v && e && free[c + NW + 1] && b < f[c + NW + 1]) { f[c + NW + 1] = b; BUCK[b & 7].push(c + NW + 1); }
       }
-      Q[d] = null;
+      q.length = 0;
     }
     return f;
   }
   /** 距离（米）。不可达返回 Infinity */
-  dist(f, x, z) { const k = this.node(f.nav, x, z); return k < 0 || f[k] >= 1e9 ? Infinity : f[k] / 10; }
+  dist(f, x, z) { const k = this.node(f.nav, x, z); return k < 0 || f[k] >= FAR ? Infinity : f[k] / 10; }
+  /** 直线上有没有停着的重货挡路 */
+  _heavy(ax, az, bx, bz, r) {
+    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+    for (const c of this.circles) { if (!c.on || c.moving) continue; const t = clamp(((c.x - ax) * dx + (c.z - az) * dz) / l2, 0, 1), ex = ax + dx * t - c.x, ez = az + dz * t - c.z, R = c.r + r; if (ex * ex + ez * ez < R * R && (ax - c.x) ** 2 + (az - c.z) ** 2 > ex * ex + ez * ez + 1e-4) return true; }
+    return false;
+  }
+  _clear(n, ax, az, bx, bz, r) { return this.los(ax, az, bx, bz, r) && (n.bare || !this._heavy(ax, az, bx, bz, r)); }
+  /** 距离场上更近一步的邻居；没有返回自己 */
+  _down(f, c) {
+    const { NW, NH, free } = f.nav, ci = c % NW, cj = (c / NW) | 0; let b = c;
+    for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
+      const i = ci + u, j = cj + v; if (i < 0 || j < 0 || i >= NW || j >= NH) continue;
+      const m = j * NW + i; if (f[m] >= f[b] || (u && v && (!free[cj * NW + i] || !free[j * NW + ci]))) continue;
+      b = m;
+    }
+    return b;
+  }
   /** 沿距离场朝目标走：返回可直达的最远引导点（写入 out） */
   steer(f, x, z, r, out, goal) {
-    const n = f.nav, { NW, NH } = n;
-    if (goal && this.los(x, z, goal.x, goal.z, r)) { out.x = goal.x; out.z = goal.z; return true; }
+    const n = f.nav;
+    if (goal && this._clear(n, x, z, goal.x, goal.z, r)) { out.x = goal.x; out.z = goal.z; return true; }
     let c = this.node(n, x, z);
-    if (c < 0 || f[c] >= 1e9) return false;
-    out.x = this.ox + (c % NW) + 0.5; out.z = this.oz + ((c / NW) | 0) + 0.5;
-    for (let s = 0; s < 14 && f[c] > 0; s++) {
-      const ci = c % NW, cj = (c / NW) | 0; let b = c;
-      for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
-        const i = ci + u, j = cj + v; if (i < 0 || j < 0 || i >= NW || j >= NH) continue;
-        const m = j * NW + i; if (f[m] >= f[b]) continue;
-        if (u && v && (!n.free[cj * NW + i] || !n.free[j * NW + ci])) continue;
-        b = m;
-      }
-      if (b === c) break; c = b;
-      const px = this.ox + (c % NW) + 0.5, pz = this.oz + ((c / NW) | 0) + 0.5;
-      if (s > 0 && !this.los(x, z, px, pz, r)) break;
+    if (c < 0 || f[c] >= FAR) return false;
+    out.x = this.nodeX(n, c); out.z = this.nodeZ(n, c);
+    for (let s = 0; s < 28 && f[c] > 0; s++) {
+      const b = this._down(f, c); if (b === c) break; c = b;
+      const px = this.nodeX(n, c), pz = this.nodeZ(n, c);
+      if (s > 0 && !this._clear(n, x, z, px, pz, r)) break;
       out.x = px; out.z = pz;
     }
     return true;
@@ -283,25 +298,15 @@ export class Grid {
   /** A→B 的完整折线（已拉直）。不可达返回 null */
   path(ax, az, bx, bz, r = 0.42) {
     const f = this.distField(bx, bz, r, (this._pf ||= null)); this._pf = f;
-    const n = f.nav, { NW, NH } = n;
-    let c = this.node(n, ax, az);
-    if (c < 0 || f[c] >= 1e9) return null;
+    const n = f.nav; let c = this.node(n, ax, az);
+    if (c < 0 || f[c] >= FAR) return null;
     const raw = [{ x: ax, z: az }];
-    while (f[c] > 0) {
-      const ci = c % NW, cj = (c / NW) | 0; let b = c;
-      for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
-        const i = ci + u, j = cj + v; if (i < 0 || j < 0 || i >= NW || j >= NH) continue;
-        const m = j * NW + i; if (f[m] >= f[b] || (u && v && (!n.free[cj * NW + i] || !n.free[j * NW + ci]))) continue;
-        b = m;
-      }
-      if (b === c) break; c = b;
-      raw.push({ x: this.ox + (c % NW) + 0.5, z: this.oz + ((c / NW) | 0) + 0.5 });
-    }
+    while (f[c] > 0) { const b = this._down(f, c); if (b === c) break; c = b; raw.push({ x: this.nodeX(n, c), z: this.nodeZ(n, c) }); }
     raw.push({ x: bx, z: bz });
     const out = [raw[0]]; let i = 0;
     while (i < raw.length - 1) {
       let k = i + 1;
-      for (let j = Math.min(raw.length - 1, i + 24); j > i + 1; j--) if (this.los(raw[i].x, raw[i].z, raw[j].x, raw[j].z, r)) { k = j; break; }
+      for (let j = Math.min(raw.length - 1, i + 48); j > i + 1; j--) if (this._clear(n, raw[i].x, raw[i].z, raw[j].x, raw[j].z, r)) { k = j; break; }
       out.push(raw[k]); i = k;
     }
     return out;
