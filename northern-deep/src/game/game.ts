@@ -31,6 +31,7 @@ import { omen } from './perks';
 import { Voyage } from './voyage';
 import { guess, Perf } from './perf';
 import { Photo } from './photo';
+import { Cloud } from './cloud';
 import { currentSlot, listSlots, setSlot, storageOk, store } from './saves';
 import { Sailing } from './sailing';
 import { Stage } from './stage';
@@ -50,14 +51,16 @@ export class Game {
   questDef(id: string) { return QUEST_MAP.get(id); }
 
   // ───── 启动 ─────
+  readonly cloud = new Cloud(() => (this.mode === 'boot' || this.mode === 'title' ? null : this.slot));
   async start(o: { quality?: 'low' | 'mid' | 'high' | 'ultra' } = {}) {
     this.boot.set(0.04, '备船'); await tick(); this.audio = createAudio(); this.progress = createProgress(undefined, { quests: QUESTS, bottles: BOTTLES }); this.ui = createUi(this.uiRoot, this.progress, this.audio);
     const q = this.ui.settings.quality, lv = o.quality ?? (q === 'auto' ? guess(this.ui.isTouch) : q); this.boot.set(0.1, '起风'); await tick(); const st = (this.st = new Stage(this.canvas, lv)); this.perf = new Perf(st.engine); this.cam = new Director(st); this.input = new Input(() => this.ui, this.canvas); this.story = new Story(this); this.sailing = new Sailing(this); this.angling = new Angling(this); this.harbor = new Harbor(this); this.cine = new Cine(this); this.photo = new Photo(this);
     setPanelWorld(() => ({ field: this.st.land.field, env: this.st.env.s, forecast: this.st.env.forecast(24), boat: { x: this.sail.s.x, z: this.sail.s.z, yaw: this.sail.s.yaw }, canSail: !this.angling.fighting && this.mode !== 'cine' && this.mode !== 'title' }));
-    this.ui.portrait = portrait; this.ui.portraitInto = portraitInto; this.ui.onAct((a) => this.act(a)); this.ui.saves = { list: listSlots, save: (n) => { this.stash(); const e = store(n).write(this.progress.s as Save); if (e) this.ui.toast(e, 'bad'); else { this.slot = n; setSlot(n); } return !e; }, load: (n) => { void this.loadSlot(n); }, del: (n) => store(n).clear(), exportText: () => store(this.slot).exportText(this.progress.s as Save), importText: (t) => { try { const s = store(this.slot).importText(t); void this.adopt(s); return null; } catch (e) { return e instanceof Error ? e.message : '读不出来'; } } };
+    this.ui.portrait = portrait; this.ui.portraitInto = portraitInto; this.ui.onAct((a) => this.act(a)); this.ui.saves = { list: listSlots, save: (n) => { this.stash(); const e = store(n).write(this.progress.s as Save); if (e) this.ui.toast(e, 'bad'); else { this.slot = n; setSlot(n); this.cloud.touch(n, true); } return !e; }, load: (n) => { void this.loadSlot(n); }, del: (n) => { store(n).clear(); this.cloud.drop(n); }, note: () => this.cloud.note, exportText: () => store(this.slot).exportText(this.progress.s as Save), importText: (t) => { try { const s = store(this.slot).importText(t); if (this.mode !== 'title') { void this.adopt(s).then(() => this.save('import')); return null; } const free = listSlots().find((x) => x.empty); if (!free) return '三册都写满了，先撕掉一册'; const e = store(free.slot).write(s); if (e) return e; this.cloud.touch(free.slot, true); setSlot(free.slot); this.cloud.onChange?.('抄本读进了空册'); return null; } catch (e) { return e instanceof Error ? e.message : '读不出来'; } } };
     let firstSet = true; this.ui.onSettings((s) => { this.cam.shake = s.shake && !s.calm; this.cam.calm = s.calm; st.fx.setReduced(s.calm); this.perf.auto = s.quality === 'auto'; if (!firstSet) this.perf.set(s.quality === 'auto' ? guess(this.ui.isTouch) : s.quality); firstSet = false; });
     const size = () => { st.engine.resize(this.canvas.clientWidth || innerWidth, this.canvas.clientHeight || innerHeight); }; size(); addEventListener('resize', size); new ResizeObserver(size).observe(this.canvas); this.guards();
     st.engine.addPre(-1000, (f) => this.frame(f)); this.slot = currentSlot() ?? 1; const cur = store(this.slot).load(); if (cur) this.progress.load(cur.save); await this.enterWorld(this.progress.s.region, (k) => this.boot.set(0.15 + 0.75 * k, k < 0.5 ? '堆岛' : '灌水')); void fontsReady();
+    if (this.cloud.state === 'wait' && listSlots().every((s) => s.empty)) { this.boot.set(0.93, '找旧账'); await Promise.race([this.cloud.ready, new Promise((ok) => setTimeout(ok, 4000))]); }
     this.boot.set(0.95, '点灯'); this.titlePose(); this.audio.scene('title'); this.mode = 'title'; this.ui.mode('title'); for (let i = 0; i < 3; i++) { st.engine.render(1 / 30); await tick(); } this.boot.done(); requestAnimationFrame((t) => { this.last = t; this.loop(t); }); void this.title();
   }
   private loop = (ms: number) => { requestAnimationFrame(this.loop); const d = ms - this.last; this.last = ms; if (this.hidden || this.manual) return; this.step(Math.min(0.1, Math.max(0.001, d / 1000))); this.perf.frame(d); };
@@ -75,8 +78,8 @@ export class Game {
   private titlePose() { const h = this.st.land.harbors[0], s = this.progress.s, r = this.st.region; let x = 60, z = 60, yaw = 0.4; if (h) { const o = this.offing(h.id, 96); x = o.x; z = o.z; yaw = o.yaw + 2.5; } void s; void r; this.sail.place(x, z, yaw); this.st.angler.mode = 'sit'; this.st.line.on = false; this.cam.to('title', 0); }
   private async title(): Promise<void> {
     for (;;) {
-      const r = await this.ui.title({ slots: listSlots(), current: currentSlot() }); if (this.inject) { const s = this.inject; this.inject = null; await this.adopt(s); return; } if (r.act === 'del') { store(r.slot).clear(); continue; }
-      this.audio.unlock(); this.slot = r.slot; setSlot(r.slot); if (r.act === 'new') { await this.ui.fade(1, 0.8); const s = newSave((Math.random() * 2 ** 31) >>> 0); this.progress.load(s); if (!storageOk) this.ui.toast('这个页面存不了档，关掉就没了', 'bad'); await this.enterWorld('qingluo'); await this.opening(); return; }
+      const r = await Promise.race([this.ui.title({ slots: listSlots(), current: currentSlot() }), new Promise<'cloud'>((ok) => { this.cloud.onChange = (t) => { this.ui.close(); this.ui.toast(t, 'gold'); ok('cloud'); }; })]); this.cloud.onChange = (t) => this.ui.toast(t, 'gold'); if (this.inject) { const s = this.inject; this.inject = null; await this.adopt(s); return; } if (r === 'cloud') continue; if (r.act === 'del') { store(r.slot).clear(); this.cloud.drop(r.slot); continue; }
+      this.audio.unlock(); this.slot = r.slot; setSlot(r.slot); if (r.act === 'new') { await this.ui.fade(1, 0.8); const s = newSave((Math.random() * 2 ** 31) >>> 0); this.progress.load(s); if (!storageOk) this.ui.toast(this.cloud.state === 'off' ? '这个页面存不了档，关掉就没了' : '本机存不了档，全靠云端那一份', 'bad'); await this.enterWorld('qingluo'); await this.opening(); return; }
       if (await this.loadSlot(r.slot)) return; this.ui.toast('这一册读不出来', 'bad');
     }
   }
@@ -87,7 +90,7 @@ export class Game {
     const v = this.progress.s; if (v.docked && this.st.land.harbors.some((h) => sameHarbor(h.id, v.docked))) { this.enterHarbor(this.st.land.harbors.find((h) => sameHarbor(h.id, v.docked))!.id, true); } else { const p = v.pos, ok = this.st.depthAt(p.x, p.z) > this.st.ship.draft + 0.5; if (ok) this.sail.place(p.x, p.z, p.yaw); else { const o = this.offing(this.st.land.harbors[0]?.id); this.sail.place(o.x, o.z, o.yaw); } this.toSail(true); }
     if (away > 600) this.apply(this.progress.arrive({ kind: 'offline', id: '', v: away })); await this.ui.fade(0, 1);
   }
-  save(_why = '') { if (this.mode === 'boot' || this.mode === 'title') return; if (!this.progress.s.flags.opening_done) return; if (!this.voyage.on) this.stash(); this.autoT = 0; const e = store(this.slot).write(this.progress.s as Save); if (e) this.ui.toast(e, 'bad'); }
+  save(_why = '') { if (this.mode === 'boot' || this.mode === 'title') return; if (!this.progress.s.flags.opening_done) return; if (!this.voyage.on) this.stash(); this.autoT = 0; const e = store(this.slot).write(this.progress.s as Save); if (e) this.ui.toast(e, 'bad'); this.cloud.touch(this.slot, _why === 'hide' || _why === 'lost'); }
   private stash() { const b = this.sail.s; (this.progress.s as Save).pos = { x: b.x, z: b.z, yaw: b.yaw }; }
 
   // ───── 换海 ─────

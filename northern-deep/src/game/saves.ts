@@ -6,7 +6,7 @@ import type { SlotInfo } from '../ui/api';
 const mem = new Map<string, string>();
 let real = false; try { const k = '__nd'; localStorage.setItem(k, '1'); localStorage.removeItem(k); real = true; } catch { /* 用内存 */ }
 export const storageOk = real;
-const raw = { get: (k: string) => (real ? localStorage.getItem(k) : mem.get(k) ?? null), set: (k: string, v: string) => { if (real) localStorage.setItem(k, v); else mem.set(k, v); }, remove: (k: string) => { if (real) localStorage.removeItem(k); else mem.delete(k); } };
+export const raw = { get: (k: string) => (real ? localStorage.getItem(k) : mem.get(k) ?? null), set: (k: string, v: string) => { if (real) localStorage.setItem(k, v); else mem.set(k, v); }, remove: (k: string) => { if (real) localStorage.removeItem(k); else mem.delete(k); } };
 export const SLOTS = [1, 2, 3];
 const CUR = 'northern-deep.slot';
 const stores = new Map<number, SaveStore>();

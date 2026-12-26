@@ -91,7 +91,7 @@ export interface CatchCardInfo { fish: FishInstance; quality: number; events: PE
 export interface LossInfo { outcome: Outcome; fish: FishInstance; chain: ChainLink[]; events: PEvent[]; checkpoint?: { phase: number; phases: number; /** 再战时弦韧还剩几成，0~1 */ hp?: number }; /** 败因一句话，缺省按 outcome 取 */ tip?: string }
 export interface SlotInfo { slot: number; empty: boolean; name: string; lv?: number; region?: RegionId; day?: number; playtime?: number; dex?: number; when?: string }
 export interface TitleInfo { slots: SlotInfo[]; current: number | null }
-export interface SaveHooks { list(): SlotInfo[]; save(slot: number): boolean; load(slot: number): void; del(slot: number): void; exportText?(): string; importText?(t: string): string | null }
+export interface SaveHooks { list(): SlotInfo[]; save(slot: number): boolean; load(slot: number): void; del(slot: number): void; /** 云端副本的近况，一句话；没有云端时为 null */ note?(): string | null; exportText?(): string; importText?(t: string): string | null }
 // ───── 面板框架（实现与用法见 ui/dom-panel.ts 文件头） ─────
 export type PanelSize = 'full' | 'wide' | 'side' | 'small';
 export interface PanelCtx {
