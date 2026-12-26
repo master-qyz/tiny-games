@@ -164,12 +164,16 @@ export interface Species {
   tactic: string;
   lore: string;
   schooling?: number; // 群游数量，影响环境鱼群展示与「连竿」
+  /** 只在这些有名钓点（FishZone.id）里咬钩，秘境专属鱼用；秘境没开时它也不来。缺省不限 */
+  spots?: string[];
 }
 
 // ───────────── 环境 ─────────────
 /** 世界每帧的环境状态：由 world/env 计算，渲染与模拟只读 */
 export interface EnvState {
   region: RegionId; time: number; // 0..24
+  /** 真实钟点 0..24。lockTime 海域里 time 恒为锁定时刻（天色不动），潮口、秘境、日历仍按 clock 走；其余海域两者相同。缺省按 time */
+  clock?: number;
   sunDir: [number, number, number]; moonDir: [number, number, number];
   weather: WeatherId; next: WeatherId; mix: number;
   cloud: number; rain: number; snow: number; fog: number; lightning: number; aurora: number; ash: number;

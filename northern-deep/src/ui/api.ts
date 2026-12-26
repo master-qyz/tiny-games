@@ -1,12 +1,14 @@
 // 界面契约（DOM 覆盖层）。界面只读 Progress 状态，经 can/run 改存档；投影坐标由游戏层算好传入。
-import type { FightEvent, FightInput, FightState } from '../sim/fight/api';
-import type { EnvState, RegionDef } from '../core/types';
+import type { ChainLink, FightEvent, FightInput, FightState, FishInstance, Loadout, Outcome } from '../sim/fight/api';
+import type { EnvState, FishLook, QualityLevel, RegionDef, RegionId, Species, SpeciesId, Tech } from '../core/types';
+import type { Cmd, PEvent, Progress } from '../sim/progress/api';
+import type { AudioApi } from '../audio/api';
 export type Pt = [x: number, y: number, visible: number];
-export interface TouchState { lean: [number, number]; reel: boolean; give: boolean; amt: number; strike: boolean; strikeAt: number; skill: 0 | 1 | 2 | 3 | 4 | 5; bait: boolean; throttle: number; steer: number; act: string | null }
-export type PanelId = 'fishshop' | 'gear' | 'forge' | 'school' | 'soul' | 'loadout' | 'ship' | 'dex' | 'quest' | 'board' | 'chart' | 'home' | 'pond' | 'expedition' | 'records' | 'settings' | 'pause' | 'save' | 'help';
+export interface TouchState { lean: [number, number]; reel: boolean; give: boolean; amt: number; strike: boolean; strikeAt: number; skill: 0 | 1 | 2 | 3 | 4 | 5; bait: boolean; throttle: number; steer: number; act: string | null; /** 「顿」正按着（长按代替连点用） */ held?: boolean }
+export type PanelId = 'fishshop' | 'gear' | 'forge' | 'school' | 'soul' | 'loadout' | 'ship' | 'dex' | 'quest' | 'board' | 'chart' | 'home' | 'pond' | 'expedition' | 'records' | 'settings' | 'pause' | 'save' | 'help' | 'calib';
 export interface DialogLine { who?: string; text: string; mood?: string; choices?: string[] }
-export interface SailHudInfo { region: RegionDef; env: EnvState; speed: number; throttle: number; x: number; z: number; yaw: number; zone: string | null; hint: string | null; prompt: { act: string; label: string }[]; depth: number; hold: [number, number]; objective: string | null; markers: { x: number; z: number; kind: string; label?: string; main?: boolean }[] }
-export interface CastHudInfo { state: 'aim' | 'power' | 'fly' | 'wait'; power: number; depth: number; maxDepth: number; bait: string | null; table: { sp: string; known: boolean; p: number }[]; dist: number }
+export interface SailHudInfo { region: RegionDef; env: EnvState; speed: number; throttle: number; x: number; z: number; yaw: number; zone: string | null; hint: string | null; prompt: { act: string; label: string; /** 键位小标 */ key?: string }[]; depth: number; hold: [number, number]; objective: string | null; markers: { x: number; z: number; kind: string; label?: string; main?: boolean }[]; day?: number; /** 主线目标的来路，如「主线 · 弦外之音」 */ quest?: string }
+export interface CastHudInfo { state: 'aim' | 'power' | 'fly' | 'wait'; power: number; depth: number; maxDepth: number; bait: string | null; table: { sp: string; known: boolean; p: number }[]; dist: number; /** 等口时弦的颤动 0..1；nibble 为正在试探 */ vib?: number; nibble?: boolean; zone?: string | null; kind?: string }
 export interface UiApi {
   readonly root: HTMLElement; readonly modal: boolean; readonly touch: TouchState; readonly isTouch: boolean;
   mode(m: 'none' | 'title' | 'sail' | 'cast' | 'fight' | 'harbor' | 'photo' | 'cine'): void;
@@ -19,4 +21,84 @@ export interface UiApi {
   fade(v: number, sec: number, color?: string): Promise<void>;
   /** 输入合成：键鼠与触屏合并成搏鱼输入由 game/input 负责，这里只提供 touch */
   readonly fightInput?: Partial<FightInput>;
+
+  // ───── 以下为界面模块追加 ─────
+  /** 全局设置，界面负责存取（localStorage）；改动后回调 onSettings，注册时立即回调一次 */
+  readonly settings: Readonly<UiSettings>; onSettings(f: (s: Readonly<UiSettings>) => void): () => void;
+  /** 界面上任何按钮、交互提示被点：同时写入 touch.act（轮询用）与此回调（事件用），二选一即可 */
+  onAct(f: (act: UiAct) => void): () => void;
+  /** 每场搏鱼开始时调用一次；不调用则用 progress.loadout() */
+  fightStart(i: FightHudInit): void;
+  /** 港口模式的清单 */
+  harbor(i: HarborHudInfo): void;
+  /** 起鱼卡片。resolve 为 'ok' 或 actions 里的 id。3 级以下 0.35 秒后可一键跳过 */
+  catchCard(i: CatchCardInfo): Promise<string>;
+  /** 断线、脱钩等之后的界面。retry 仅在给了 checkpoint 时出现 */
+  loss(i: LossInfo): Promise<'retry' | 'again' | 'leave'>;
+  /** 标题画面（序章之后、每次重进时） */
+  title(i: TitleInfo): Promise<{ act: 'continue' | 'new' | 'load' | 'del'; slot: number }>;
+  /** 序章断弦后黑场出片名，演完自动收 */
+  logo(sec?: number): Promise<void>;
+  /** 页面隐藏后回来倒数三拍 */
+  countdown(n?: number): Promise<void>;
+  confirm(o: { title: string; text?: string; ok?: string; no?: string; danger?: boolean }): Promise<boolean>;
+  /** 一句话教学（首次见到手法时由 teach 事件自动触发，也可手动） */
+  teach(o: { tech?: Tech; title: string; text: string; sec?: number } | null): void;
+  /** 鱼立绘来源（render/fish 的 portrait）；不设则用界面自带的剪影 */
+  portrait?: (sp: Pick<Species, 'id' | 'look' | 'tier' | 'clan'>, w: number, h: number, opts?: { shadow?: boolean; gold?: boolean }) => string;
+  /** 存档面板的后端，由主循环提供；不设则存档页显示为不可用 */
+  saves?: SaveHooks;
+  /** 每帧调用一次（任何模式），驱动横幅、面板动画。真实 dt */
+  tick(dt: number): void;
+  /** 依次把进度事件演成提示与横幅 */
+  progress(ev: PEvent[]): void;
 }
+/**
+ * 界面动作 id：pause eye photo map bag quest dex settings（顶部按钮）· resume cut quit restart（暂停菜单）· cast reelin depth+ depth- baitbox（抛竿）· anchor dock（航行）
+ * 加上 SailHudInfo.prompt / HarborHudInfo.items 里自带的 act。
+ */
+export type UiAct = string;
+export interface UiSettings {
+  vol: { master: number; music: number; sfx: number; ambient: number };
+  quality: 'auto' | QualityLevel;
+  /** 慢弦：判定窗口 +40%（FightSetup.assist = 1.4，触屏缺省 1.2） */
+  slow: boolean;
+  /** 长按代替连点：按住「顿」时由 autoStrike()（ui/touch.ts）在拍点上代打 */
+  hold: boolean;
+  calm: boolean;    // 减弱动态
+  shake: boolean;   // 震屏
+  shapes: boolean;  // 色弱形状：分区加纹理、判定加符号
+  font: 0 | 1 | 2; scale: number; lefty: boolean;
+  hints: 'full' | 'half' | 'none';
+  latency: number;  // 对拍校准，秒 → FightSetup.latency
+  mouseLean: boolean; // 倾竿改用鼠标位置
+  haptic: boolean;
+}
+export interface FightHudInit { loadout: Loadout; /** 该鱼种精通尾数 */ known?: number; fam?: Partial<Record<Tech, number>>; /** 远航等场景标题 */ note?: string }
+export interface HarborHudInfo { name: string; sub?: string; env: EnvState; items: { act: string; label: string; note?: string; npc?: string; badge?: 'new' | 'quest' | 'ready' | null; off?: string | null }[] }
+export interface CatchCardInfo { fish: FishInstance; quality: number; events: PEvent[]; value?: number; chain?: ChainLink[]; chainName?: string; perfect?: boolean; ship?: string; actions?: { id: string; label: string; main?: boolean }[] }
+export interface LossInfo { outcome: Outcome; fish: FishInstance; chain: ChainLink[]; events: PEvent[]; checkpoint?: { phase: number; phases: number }; /** 败因一句话，缺省按 outcome 取 */ tip?: string }
+export interface SlotInfo { slot: number; empty: boolean; name: string; lv?: number; region?: RegionId; day?: number; playtime?: number; dex?: number; when?: string }
+export interface TitleInfo { slots: SlotInfo[]; current: number | null }
+export interface SaveHooks { list(): SlotInfo[]; save(slot: number): boolean; load(slot: number): void; del(slot: number): void; exportText?(): string; importText?(t: string): string | null }
+// ───── 面板框架（实现与用法见 ui/dom-panel.ts 文件头） ─────
+export type PanelSize = 'full' | 'wide' | 'side' | 'small';
+export interface PanelCtx {
+  readonly ui: UiApi; readonly progress: Progress; readonly audio: AudioApi; readonly arg: unknown;
+  readonly body: HTMLElement; readonly foot: HTMLElement; readonly root: HTMLElement;
+  title(t: string, sub?: string): void;
+  /** 页签。pick 在切换时调用（首次也会调用一次）；Q/E 或 [ ] 切换 */
+  tabs(list: { id: string; name: string; badge?: boolean }[], pick: (id: string) => void, at?: string): void;
+  /** 执行命令：不可行时弹出原因并返回 null；成功则演出事件、刷新钱袋，返回事件 */
+  run(c: Cmd): PEvent[] | null;
+  confirm: UiApi['confirm']; toast: UiApi['toast'];
+  /** 鱼立绘（自动退回剪影），known=false 时为剪影 */
+  fish(sp: Pick<Species, 'id' | 'look' | 'tier' | 'clan'>, w: number, h: number, known?: boolean): HTMLElement;
+  /** 重新计算键盘焦点（大块重绘之后调用） */
+  focus(el?: HTMLElement | null): void;
+  close(): void;
+}
+/** 工厂返回值：全部可选。key 返回 true 表示已处理该键（在框架导航之前调用） */
+export interface PanelView { size?: PanelSize; tick?(dt: number): void; key?(code: string): boolean | void; refresh?(): void; close?(): void }
+export type PanelFactory = (c: PanelCtx) => PanelView | void;
+export type { FishLook, SpeciesId };

@@ -97,6 +97,8 @@ export const TTK = [0, 10, 18, 30, 45, 65, 95, 140, 200, 330, 600];
 export const BUILD_EXPECT = [0, 1, 1.1, 1.25, 1.4, 1.6, 1.9, 2.2, 2.5, 2.8, 3.0];
 const at = (a: number[], x: number) => { const i = Math.max(1, Math.min(a.length - 1, x)), f = Math.floor(i); return a[f]! + ((a[f + 1] ?? a[f]!) - a[f]!) * (i - f); };
 export const staminaAt = (tier: number, pow: number) => at(TTK, tier) * powerAt(pow) * at(BUILD_EXPECT, pow);
+/** 完美拆招露出的破绽：秒数与消耗倍率 */
+export const OPEN = { dur: 2, mul: 2.4 };
 /** 各体型级的架势上限 */
 export const POSTURE = [0, 35, 50, 75, 100, 100, 110, 120, 130, 150, 160];
 /** 劲的收支。sweet red loose 为每秒 */
@@ -197,7 +199,15 @@ export interface ActiveMove {
   /** 属于哪个连段的第几招 */
   string?: { i: number; n: number };
   grade?: Grade;
+  /**
+   * 替代解，被动在 move 钩子里追加：hold=发动段张力 ≥ 满区下沿累计过半；parry=发动那一刻顿（只认一次）；其余手法名=发动段保持该手法的姿势。
+   * 替代解化解线 60%、完美线 85%（hold 为 50% / 80%），都除以 ease。
+   */
   alts?: (Tech | 'parry' | 'hold')[]; ease?: number;
+  /** 合：鱼在前兆里先唱的示范，at 为相对前兆开始的秒数，note 为五声音级（同 Motif.notes） */
+  demo?: { at: number; note: number }[];
+  /** 驭：船头应对准的世界 yaw（拖舟=鱼的航向，推浪=浪来的方向），随时更新 */
+  heading?: number;
 }
 
 // ───────────── 状态快照（渲染 / UI / 音频只读） ─────────────
@@ -206,6 +216,7 @@ export interface FishBody {
   /** 世界坐标；y 为相对海面高度（水下为负，跃起为正） */
   x: number; y: number; z: number; vx: number; vy: number; vz: number;
   yaw: number; roll: number;
+  /** animT：当前动作已播秒数（慢动作下随之变慢），换动作归零。有蓄势的动作（见 kit.ts 的 WIND）在前兆里只播到蓄满，发动那一刻正好放开 */
   anim: FishAnim; animT: number;
   stamina: number; staminaMax: number;
   posture: number; postureMax: number;  // 剩余架势，归零破势
@@ -213,6 +224,8 @@ export interface FishBody {
   statuses: StatusInst[];
   /** 咬钩阶段：试探中 / 已咬 */
   hooked: boolean;
+  /** 破绽剩余秒数：完美拆招后它会愣一下，其间消耗 ×OPEN.mul */
+  open?: number;
 }
 export interface ChainLink { inst: FishInstance; quality: number }
 export interface PredatorShadow { inst: FishInstance; sp: Species; x: number; y: number; z: number; interest: number; /** 0..1 张口进度，>0 时可顿竿 */ gape: number; pest?: boolean; /** 胜算：0 从容 1 相当 2 吃力 3 搏命 4 送死 */ odds: 0 | 1 | 2 | 3 | 4 }
@@ -251,7 +264,10 @@ export interface FightState {
   move?: ActiveMove;
   chain: { n: number; links: ChainLink[]; predators: PredatorShadow[]; hold: number; ready: boolean };
   bite?: { t: number; state: 'wait' | 'nibble' | 'take' | 'miss'; nibbles: number; takeAt: number; motif: Motif };
-  landing?: { t: number; dur: number; hits: number; need: number };
+  /** t 走到 dur 的那一刻顿；可为负（还没开始收圈）。hits===need 后是出水上船的收尾 */
+  landing?: { t: number; dur: number; hits: number; need: number; window?: number };
+  /** 破势剩余；spent 表示精力已尽，翻白不再醒 */
+  broken?: { t: number; dur: number; spent?: boolean };
   obstacles: Obstacle[]; companions: CompanionState[]; props: Prop[];
   /** 游弋时鱼最可能出的下一招（精通 3 尾后由界面显示） */
   hint?: { move: MoveId; p: number };
@@ -291,7 +307,9 @@ export type FightEvent =
   | { k: 'landing' } | { k: 'landed'; perfect: boolean }
   | { k: 'end'; outcome: Outcome }
   | { k: 'giant'; id: string; what: string; v?: number }
-  | { k: 'teach'; tech: Tech };
+  | { k: 'teach'; tech: Tech }
+  /** 鱼唱出一个音（合的示范与应和、定的目标音）。note 为五声音级；demo 表示示范，听着就好 */
+  | { k: 'sing'; i: number; note: number; demo?: boolean };
 
 // ───────────── 构筑接口 ─────────────
 export interface DamageInfo { readonly amount: number; src: string; tags: string[]; crit: boolean; inc: number; more: number }
@@ -346,6 +364,7 @@ export interface FightCtx {
   lineFx(k: 'heat' | 'ice' | 'shock', v: number): void;
   time(scale: number, dur: number): void;
   readonly input: Readonly<FightInput>; readonly depth: number;
+  /** 跨场带走（carry.store）；mem 只活一场 */
   store: Record<string, number>;
   summon(o: { sp: SpeciesId; dur: number; lv?: number; ghost?: boolean }): CompanionState | null;
   order(who: string | 'all' | Clan, act: 'bite' | 'guard' | 'sing', n?: number): number;
@@ -400,6 +419,8 @@ export interface Passive {
 }
 export interface ActiveSkill {
   id: string; name: string; school: SchoolId; icon?: string; ult?: boolean; max?: number;
+  /** 第三级甲、乙两种变招的名字（nodes 记 3 / 4） */
+  forms?: [string, string];
   cost: number; cd: number; charges?: number; tags: string[];
   desc(lv: number): string;
   /** 返回 false 表示当前不可用（不扣劲、不进冷却） */
@@ -419,6 +440,8 @@ export interface Loadout {
   /** 未含战斗内 buff 的面板；战斗内以 mods + buff 重算 */
   stats: Stats; mods: StatMods[]; uncapped?: boolean;
   songs: SongDef[];
+  /** 与 mods 逐项对齐的来源名，界面用 explain(loadout) 列出「这点属性从哪来」 */
+  srcs?: { id: string; name: string; kind: 'gear' | 'temper' | 'bait' | PassiveKind }[];
   actives: { def: ActiveSkill; lv: number }[]; // ≤4
   ult?: { def: ActiveSkill; lv: number };
   passives: { def: Passive; lv: number }[];
@@ -475,7 +498,16 @@ export interface FightModule {
   /** 精力归零时调用；返回 true 表示未结束（进入下一阶段） */
   exhausted?(sim: FightSimApi): boolean;
 }
+/** 模块接管（drive 返回 true）时可写的驱动量；每步先复位成温和的默认值。模块也可以直接改 fish.x/y/z，此时位置以模块为准，张力只由 pull 与收放决定 */
+export interface FishDrive {
+  /** 锁线时的稳态张力（1 = 弦强极限，未除弦强） */ pull: number;
+  /** 每 m/s 径向相对速度产生的张力；越小冲得越快，自由游速 = pull / drag */ drag: number;
+  /** 横向速度（>0 屏幕右）、竖向速度 m/s */ lat: number; vert: number;
+  /** 钉在原地不被拉动，张力只看线长 */ hold: boolean;
+  anim: FishAnim;
+}
 export interface FightSimApi {
+  drive: FishDrive;
   readonly state: FightState; readonly ctx: FightCtx; readonly setup: FightSetup; readonly rng: Rng; readonly loadout: Loadout;
   step(input: FightInput): void; // 固定 1/60 秒
   drain(): FightEvent[];
@@ -497,6 +529,8 @@ export interface FightResult {
   songs: number; crashes: number; breaks: number; earlies: number; strings: number; stageTimes: number[];
   /** 断线时到达的阶段（海主、天物再战用） */
   phase?: number;
+  /** 没留住的那条（断线、脱钩、惊走），老相识用 */
+  lost?: FishInstance;
   end: { hp: number; hpMax: number; jin: number; res: Record<string, number>; store: Record<string, Record<string, number>> };
 }
 export const STEP = 1 / 60;

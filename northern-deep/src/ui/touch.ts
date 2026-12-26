@@ -1,0 +1,122 @@
+// 触屏：一层透明板收全部指针事件，按几何归属分派（不靠各按钮自己的事件），所以多指、滑入、抬起都可靠。
+// 输出 TouchState：lean reel give amt bait throttle steer 为持续量；strike skill act 为「置位即留」，由消费者读后清零
+// （game/input：if (t.strike) { …; t.strike = false; }）。strikeAt 为 performance.now()/1000。
+import type { FightState } from '../sim/fight/api';
+import type { TouchState, UiSettings } from './api';
+import { clamp, hypot2 } from '../core/math';
+import { cls, h, sty } from './dom';
+import { icon } from './icons';
+import type { View } from './theme';
+import './touch.css';
+
+interface Disc { x: number; y: number; r: number }
+/** 一场搏鱼所需的全部位置（css 像素）。HUD 与触控共用，保证画在哪就按在哪 */
+export interface Layout {
+  touch: boolean; k: number; stick: Disc; wheel: { x: number; y: number; w: number; h: number }; strike: Disc; skills: Disc[]; bait: Disc; act: Disc; throttle: { x: number; y: number; w: number; h: number };
+  jin: { x: number; y: number; r: number; a0: number; a1: number } | null;
+  /** 弦：刻度区两端与静止高度；hx 为钩与下招提示的右端 */
+  str: { x0: number; x1: number; y: number; hx: number };
+  /** 招式提示允许出现的范围（中心点） */
+  safe: { l: number; t: number; r: number; b: number };
+}
+const RAD = Math.PI / 180;
+export function layout(v: View, touch: boolean, lefty: boolean): Layout {
+  const { w, h: H, safe: s } = v, flip = (x: number) => (lefty ? w - x : x);
+  if (!touch) {
+    const k = v.k, half = Math.min(310 * k, w * 0.27), y = H - s.b - 132 * k, R = w - s.r - 28 * k, by = H - s.b - 52 * k;
+    return { touch, k, stick: { x: -999, y: -999, r: 0 }, wheel: { x: -999, y: -999, w: 0, h: 0 }, strike: { x: -999, y: -999, r: 0 }, throttle: { x: -999, y: -999, w: 0, h: 0 }, act: { x: -999, y: -999, r: 0 },
+      skills: [3, 2, 1, 0].map((i) => ({ x: R - 60 * k - 9 * k - 25 * k - i * 58 * k, y: by, r: 25 * k })).concat([{ x: R - 30 * k, y: by, r: 30 * k }]), bait: { x: w / 2, y: H - s.b - 48 * k, r: 30 * k }, jin: null,
+      str: { x0: w / 2 - half, x1: w / 2 + half, y, hx: w / 2 + half }, safe: { l: 250 * k, r: w - 210 * k, t: 176 * k, b: y - 150 * k } };
+  }
+  const W = w - s.r, B = H - s.b, k = clamp((B - s.t - 10) / 350, 0.82, 1) * Math.min(v.k, clamp(w / 900, 0.9, 1.35)), cx = W - 82 * k, cy = B - 116 * k, at = (a: number, r = 32): Disc => ({ x: flip(cx + 210 * k * Math.cos(a * RAD)), y: cy - 210 * k * Math.sin(a * RAD), r: r * k });
+  const x0 = s.l + 178 * k, hiX = W - 362 * k, high = hiX - x0 >= 470 * k, x1 = high ? hiX : W - 276 * k, y = high ? B - 138 * k : B - 46 * k, m = (a: number, b: number): [number, number] => (lefty ? [w - b, w - a] : [a, b]), [sx0, sx1] = m(x0, x1);
+  return { touch, k, stick: { x: flip(s.l + 100 * k), y: B - 106 * k, r: 62 * k }, wheel: { x: flip(cx), y: cy, w: 132 * k, h: 200 * k }, strike: { x: flip(W - 206 * k), y: B - 74 * k, r: 52 * k },
+    skills: [at(180), at(159), at(138), at(117), at(94, 38)], bait: { x: flip(s.l + 206 * k), y: B - 190 * k, r: 38 * k }, act: { x: flip(W - 150 * k), y: B - 84 * k, r: 46 * k }, throttle: { x: flip(W - 54 * k), y: B - 138 * k, w: 76 * k, h: 236 * k },
+    jin: { x: flip(cx), y: cy, r: 253 * k, a0: 185, a1: v.short ? 110 : 80 }, str: { x0: sx0, x1: sx1, y, hx: high ? sx1 : lefty ? sx1 : hiX - 8 * k }, safe: lefty ? { l: w - hiX + 60 * k, r: w - s.l - 150 * k, t: 134 * k, b: y - 128 * k } : { l: s.l + 150 * k, r: hiX - 60 * k, t: 134 * k, b: y - 128 * k } };
+}
+
+type Role = 'stick' | 'wheel' | 'strike' | 'skill' | 'bait' | 'throttle' | 'act' | 'blank';
+interface Ptr { role: Role; x: number; y: number; ox: number; oy: number; inStrike: boolean; skill: number }
+export type TouchMode = 'none' | 'fight' | 'sail' | 'cast';
+export class Touch {
+  readonly state: TouchState = { lean: [0, 0], reel: false, give: false, amt: 1, strike: false, strikeAt: 0, skill: 0, bait: false, throttle: 0, steer: 0, act: null, held: false };
+  readonly el = h('div.touch'); isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; onKind: ((touch: boolean) => void) | null = null;
+  /** 可用性由 HUD 写入：灰着的键不响应 */
+  baitOn = false; actLabel: string | null = null; actId: string | null = null; actKey = '';
+  private ptr = new Map<number, Ptr>(); private L!: Layout; private mode: TouchMode = 'none'; private set: UiSettings; private roll = 0;
+  private stick = h('div.t-stick', null, h('i')); private wheel = h('div.t-wheel', null, h('i.reel'), h('u'), h('b.g.brush', null, /*brush*/ '放'), h('b.r.brush', null, /*brush*/ '收')); private strike = h('div.t-strike.brush', null, /*brush*/ '顿'); private bait = h('div.t-bait', null, h('i'), icon('bait'), h('span', null, '留饵')); private thr = h('div.t-thr', null, h('i'), h('b'), h('span.a', null, '帆'), h('span.c', null, '倒')); private act = h('div.t-act', null, h('span'));
+  constructor(s: UiSettings) {
+    this.set = s; this.el.append(this.stick, this.wheel, this.strike, this.bait, this.thr, this.act); const e = this.el, opt = { passive: false } as const;
+    e.addEventListener('pointerdown', (ev) => { if (ev.pointerType === 'mouse') return; ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch { /* 指针已失效 */ } this.down(ev.pointerId, ev.clientX, ev.clientY); }, opt);
+    e.addEventListener('pointermove', (ev) => { if (!this.ptr.has(ev.pointerId)) return; const l = ev.getCoalescedEvents?.() ?? []; for (const c of l.length ? l : [ev]) this.move(ev.pointerId, c.clientX, c.clientY); }, opt);
+    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) e.addEventListener(k, (ev) => this.up(ev.pointerId));
+    for (const k of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart', 'dblclick', 'selectstart']) e.addEventListener(k, (ev: Event) => ev.preventDefault(), opt);
+    // 最近一次输入是手指还是鼠标决定显示哪套控件；触屏合成的鼠标事件不算
+    addEventListener('pointerdown', (ev: PointerEvent) => this.kind(ev.pointerType === 'touch' || ev.pointerType === 'pen'), true); addEventListener('keydown', () => this.kind(false), true);
+    addEventListener('blur', () => this.release()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.release(); });
+  }
+  private kind(t: boolean) { if (t === this.isTouch) return; this.isTouch = t; this.release(); this.onKind?.(t); }
+  settings(s: UiSettings) { this.set = s; }
+  setMode(m: TouchMode) { if (m === this.mode) return; const thr = this.state.throttle; this.release(); this.mode = m; if (m === 'sail') this.state.throttle = thr; for (const x of ['none', 'fight', 'sail', 'cast']) cls(this.el, 'm-' + x, x === m); }
+  place(L: Layout) {
+    this.L = L; const put = (e: HTMLElement, x: number, y: number, w: number, ht = w) => { Object.assign(e.style, { left: `${x - w / 2}px`, top: `${y - ht / 2}px`, width: `${w}px`, height: `${ht}px` }); e.style.setProperty('--k', String(L.k)); };
+    put(this.stick, L.stick.x, L.stick.y, L.stick.r * 2); put(this.wheel, L.wheel.x, L.wheel.y, L.wheel.w, L.wheel.h); put(this.strike, L.strike.x, L.strike.y, L.strike.r * 2); put(this.bait, L.bait.x, L.bait.y, L.bait.r * 2); put(this.thr, L.throttle.x, L.throttle.y, L.throttle.w, L.throttle.h); put(this.act, L.act.x, L.act.y, L.act.r * 2);
+  }
+  release() { this.ptr.clear(); const s = this.state; s.lean[0] = s.lean[1] = 0; s.reel = s.give = s.bait = s.held = false; s.steer = 0; s.strike = false; s.skill = 0; this.paint(); }
+  private hit(x: number, y: number, d: Disc, pad = 0) { return hypot2(x - d.x, y - d.y) <= d.r + pad; }
+  private down(id: number, x: number, y: number) {
+    const L = this.L, m = this.mode, p: Ptr = { role: 'blank', x, y, ox: x, oy: y, inStrike: false, skill: 0 }; if (m === 'none') return; const left = this.set.lefty ? x > innerWidth * 0.6 : x < innerWidth * 0.4, has = (r: Role) => [...this.ptr.values()].some((q) => q.role === r);
+    if (m === 'fight') {
+      const w = L.wheel, si = L.skills.findIndex((d) => this.hit(x, y, d, 5 * L.k));
+      if (this.baitOn && this.hit(x, y, L.bait, 10 * L.k)) { p.role = 'bait'; this.state.bait = true; }
+      else if (si >= 0) { p.role = 'skill'; this.cast(p, si + 1); }
+      else if (this.hit(x, y, L.strike, 6 * L.k)) { p.role = 'strike'; this.hitStrike(p); }
+      else if (Math.abs(x - w.x) < w.w / 2 + 14 * L.k && Math.abs(y - w.y) < w.h / 2 + 14 * L.k && !has('wheel')) p.role = 'wheel';
+    } else if (m === 'sail') { const t = L.throttle; if (Math.abs(x - t.x) < t.w / 2 + 12 && Math.abs(y - t.y) < t.h / 2 + 14) p.role = 'throttle'; else if (this.actId && this.hit(x, y, L.act, 8)) { p.role = 'act'; this.state.act = this.actId; this.tap?.(this.actId); } }
+    else if (m === 'cast') { if (this.actId && this.hit(x, y, L.act, 14)) { p.role = 'act'; this.state.reel = true; } }
+    // 摇杆是浮动的：左侧空白处按哪里就以哪里为心，但贴边时往里收，免得推不满
+    if (p.role === 'blank' && left && y > innerHeight * 0.3 && !has('stick')) { p.role = 'stick'; const r = L.stick.r, v = innerWidth; p.ox = clamp(x, r * 0.9, v - r * 0.9); p.oy = clamp(y, r, innerHeight - r * 0.8); }
+    this.ptr.set(id, p); this.move(id, x, y);
+  }
+  /** 提示键被点时的回调（航行交互） */
+  tap: ((id: string) => void) | null = null;
+  private hitStrike(p: Ptr) { p.inStrike = true; const s = this.state; s.strike = true; s.strikeAt = performance.now() / 1000; s.held = true; cls(this.strike, 'hit', false); void this.strike.offsetWidth; cls(this.strike, 'hit', true); this.buzz(12); }
+  private cast(p: Ptr, n: number) { p.skill = n; this.state.skill = n as 1; this.onSkill?.(n); this.buzz(8); }
+  onSkill: ((slot: number) => void) | null = null;
+  buzz(ms: number | number[]) { if (this.set.haptic && this.isTouch) try { navigator.vibrate?.(ms); } catch { /* 不支持就算了 */ } }
+  private move(id: number, x: number, y: number) {
+    const p = this.ptr.get(id); if (!p) return; const L = this.L, s = this.state; p.x = x; p.y = y;
+    if (p.role === 'stick') {
+      const dx = (x - p.ox) / L.stick.r, dy = (y - p.oy) / L.stick.r, m = hypot2(dx, dy), q = m < 0.12 ? 0 : Math.min(1, (m - 0.12) / 0.8) / m;
+      if (this.mode === 'fight') { s.lean[0] = dx * q; s.lean[1] = -dy * q; } else { s.steer = clamp(dx * q * 1.05, -1, 1); s.lean[0] = dx * q; s.lean[1] = -dy * q; }
+    } else if (p.role === 'throttle') { const t = L.throttle, f = clamp(1 - (y - (t.y - t.h / 2 + 18 * L.k)) / (t.h - 36 * L.k)), v = f < 0.24 ? -0.35 * (1 - f / 0.24) : (f - 0.24) / 0.76; s.throttle = Math.abs(v) < 0.06 ? 0 : v; }
+    else if (this.mode === 'fight') {
+      const inS = this.hit(x, y, L.strike, p.inStrike ? 12 * L.k : -3 * L.k);
+      if (!inS && p.inStrike) { p.inStrike = false; s.held = false; } else if (inS && !p.inStrike && (p.role === 'wheel' || p.role === 'strike' || p.role === 'blank')) this.hitStrike(p);
+      if (p.role === 'blank') { const i = L.skills.findIndex((d) => this.hit(x, y, d, -6 * L.k)); if (i >= 0) { p.role = 'skill'; this.cast(p, i + 1); } }
+    }
+    this.sync();
+  }
+  private up(id: number) { const p = this.ptr.get(id); if (!p) return; this.ptr.delete(id); const s = this.state; if (p.role === 'stick') { s.lean[0] = s.lean[1] = 0; s.steer = 0; } if (p.role === 'bait') s.bait = false; if (p.role === 'act') s.reel = false; if (p.inStrike) s.held = false; this.sync(); }
+  /** 轮柄：离中线越远力度越大（0.35→1），拇指不抬就能滑换收放；滑到「顿」上时先停手 */
+  private sync() {
+    const s = this.state; if (this.mode === 'fight') { s.reel = s.give = false; for (const p of this.ptr.values()) if (p.role === 'wheel' && !p.inStrike) { const w = this.L.wheel, d = (p.y - w.y) / (w.h / 2), a = Math.abs(d); if (a > 0.05) { s.reel = d > 0; s.give = d < 0; s.amt = 0.35 + 0.65 * clamp((a - 0.08) / 0.77); } } } this.paint();
+  }
+  private paint() {
+    if (!this.L) return; const s = this.state, st = [...this.ptr.values()].find((p) => p.role === 'stick'), L = this.L, k = this.stick.firstElementChild as HTMLElement; cls(this.stick, 'on', !!st);
+    if (st) { const dx = st.x - st.ox, dy = st.y - st.oy, m = hypot2(dx, dy), f = m > L.stick.r ? L.stick.r / m : 1; sty(this.stick, 'translate', `${st.ox - L.stick.x}px ${st.oy - L.stick.y}px`); sty(k, 'translate', `${dx * f}px ${dy * f}px`); } else { sty(this.stick, 'translate', '0px 0px'); sty(k, 'translate', '0px 0px'); }
+    const v = s.reel ? s.amt : s.give ? -s.amt : 0; cls(this.wheel, 'reel', s.reel); cls(this.wheel, 'give', s.give); sty(this.wheel, '--v', Math.abs(v).toFixed(2)); cls(this.strike, 'down', !!s.held); cls(this.bait, 'down', s.bait);
+    const f = s.throttle < 0 ? 0.24 * (1 + s.throttle / 0.35) : 0.24 + s.throttle * 0.76; sty(this.thr, '--f', f.toFixed(3));
+  }
+  /** 每帧：轮子随收放滚动、留饵进度、交互键文字 */
+  tick(dt: number, reel = 0, baitHold = 0) {
+    if (this.mode === 'fight') { this.roll = (this.roll + reel * dt * 22) % 1200; sty(this.wheel, '--roll', `${this.roll.toFixed(1)}px`); cls(this.bait, 'on', this.baitOn); sty(this.bait, '--p', clamp(baitHold).toFixed(3)); }
+    cls(this.act, 'on', !!this.actId); if (this.actLabel) { const t = this.act.firstElementChild!; if (t.textContent !== this.actLabel) t.textContent = this.actLabel; }
+  }
+}
+/** 「长按代替连点」：按住顿时在拍点上代打。游戏层每帧调用，返回 true 则本帧送出一次 strike。mem 由调用者保存 */
+export function autoStrike(s: FightState, held: boolean, mem: { last: number }): boolean {
+  if (!held) { mem.last = -9; return false; } const m = s.move, gap = s.t - mem.last; if (gap < 0.4) return false;
+  if (m && m.phase === 'act') { const b = m.beats?.find((x) => x.hit === undefined && x.at >= m.t - 0.06); if (b) { if (Math.abs(b.at - m.t) < 0.05) { mem.last = s.t; return true; } return false; } if (m.hitAt !== undefined) { if (Math.abs(m.hitAt - m.t) < 0.05) { mem.last = s.t; return true; } return false; } }
+  return false;
+}

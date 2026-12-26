@@ -8,6 +8,8 @@ export interface GearDef {
   /** 获取方式：商店价 或 配方（材料 id → 数量） */
   price?: number; craft?: Record<string, number>; from?: string; // from：剧情/海主等来源说明
   look?: string; // 船模块据此换竿/轮/弦外观
+  /** 器性随有效阶成长：等级 = ceil(有效阶 / 10 × trait.max)。外婆的老弦用 */
+  grow?: boolean;
 }
 export interface BaitDef { id: string; name: string; tags: BaitTag[]; tier: Tier; price?: number; craft?: Record<string, number>; desc: string; mods?: StatMods; reusable?: boolean; /** 吸引倍率按级别 */ size?: [min: Tier, max: Tier] }
 /**
@@ -17,7 +19,7 @@ export interface BaitDef { id: string; name: string; tags: BaitTag[]; tier: Tier
  */
 export interface SkillNode { id: string; school: SchoolId; kind: 'active' | 'passive' | 'heart' | 'ult'; row: number; col: number; need: number; max: number }
 export const SLOT_LV = { actives: [1, 1, 4, 10], hearts: [8, 45], ult: 12, bond: 20, souls: [1, 5, 12, 22, 34, 46], companions: [6, 18, 40] } as const;
-export interface SchoolDef { id: SchoolId; name: string; motto: string; desc: string; color: string; ink: string; nodes: SkillNode[] }
+export interface SchoolDef { id: SchoolId; name: string; motto: string; desc: string; color: string; ink: string; nodes: SkillNode[]; /** 入门：本派投 1 点即得，不占技能格；≥8、≥16 点各升一级。本派的流派资源由它产生 */ core?: Passive; /** 最怕什么（界面与图鉴提示用） */ fear?: string; /** 两三条走得通的极限路线：名字与关键件 */ routes?: { name: string; text: string; core: string[] }[] }
 /** 一套方案（存档里存 5 套） */
 export interface Preset {
   name: string;
@@ -34,7 +36,7 @@ export interface BuildInput {
   /** 重斫：稀有以上装备的阶可提到更高；有效阶 = max(def.tier, forge[id]) */
   forge?: Record<string, Tier>;
   /** 远航：把装备阶与等级归一 */
-  norm?: { gear: number; level: number }; uncapped?: boolean;
+  norm?: { gear: number; level: number; /** 归一时仍保留器性（缺省不保留） */ trait?: boolean }; uncapped?: boolean;
   soulRank: (sp: SpeciesId) => 0 | 1 | 2 | 3; // 鱼魄阶
   companions: CompanionInst[];                // 已按 preset 选出的役鱼
   extra?: { def: Passive; lv: number }[];     // 船、归岛、远航灵机

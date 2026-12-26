@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { LAYER, QUALITY, U, type Quality } from './shared';
+import { VS_QUAD as FS, createFinal, type FinalPass } from './post/final';
 import type { QualityLevel } from '../core/types';
 
 export interface FrameInfo { t: number; dt: number; camera: THREE.PerspectiveCamera; frame: number }
@@ -17,10 +18,13 @@ export interface Engine {
   time: number;
   /** 次序表见 ARCHITECTURE「一帧的次序」。order<0 在相机矩阵写入 U 之前（逻辑与镜头），≥0 在之后（FFT、环境贴图等 GPU 预计算） */
   addPre(order: number, f: (f: FrameInfo) => void): () => void;
-  addPost(order: number, f: (c: PostCtx) => void, enabled?: () => boolean): () => void;
+  /** f 把结果写进 c.dst；若只读不写（例如只生成泛光贴图）返回 false，下一道继续用同一张 src，省一次全屏往返 */
+  addPost(order: number, f: (c: PostCtx) => void | false, enabled?: () => boolean): () => void;
+  /** 末道合成的参数：曝光、调色、泛光贴图、特写效果。由天空模块驱动 */
+  final: FinalPass;
   /** 阴影关注点与半径 */
   setShadowFocus(x: number, y: number, z: number, r: number): void;
-  setQuality(l: QualityLevel): void; onQuality(f: (q: Quality) => void): void;
+  setQuality(l: QualityLevel): void; /** 返回注销函数 */ onQuality(f: (q: Quality) => void): () => void;
   resize(w: number, h: number): void;
   /** 动态分辨率倍率 0.5..1 */
   renderScale: number;
@@ -28,7 +32,6 @@ export interface Engine {
   dispose(): void;
 }
 
-const FS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'high'): Engine {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
   renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = false; renderer.info.autoReset = false;
@@ -39,19 +42,14 @@ export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'h
   const points: [THREE.PointLight, THREE.PointLight] = [new THREE.PointLight(0xffffff, 0, 60, 1.8), new THREE.PointLight(0xffffff, 0, 60, 1.8)];
   for (const l of [sun, hemi, ...points]) l.layers.enableAll(); // three 收集灯光时按图层过滤，不开全层则水面与特效层全黑
   scene.add(sun, sun.target, hemi, ...points); scene.matrixWorldAutoUpdate = false;
-  const pres: { o: number; f: (f: FrameInfo) => void }[] = [], posts: { o: number; f: (c: PostCtx) => void; on?: () => boolean }[] = [], qcbs: ((q: Quality) => void)[] = [];
+  const pres: { o: number; f: (f: FrameInfo) => void }[] = [], posts: { o: number; f: (c: PostCtx) => void | false; on?: () => boolean }[] = [], qcbs: ((q: Quality) => void)[] = [];
   const quad = new FullScreenQuad();
   let q = QUALITY[level], W = 1, H = 1, scale = 1, frame = 0, t = 0;
   let rtA!: THREE.WebGLRenderTarget, rtB!: THREE.WebGLRenderTarget, p0!: THREE.WebGLRenderTarget, p1!: THREE.WebGLRenderTarget, ldr!: THREE.WebGLRenderTarget;
-  const fxaa = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(FXAAShader.uniforms), vertexShader: FXAAShader.vertexShader, fragmentShader: FXAAShader.fragmentShader, depthTest: false, depthWrite: false });
+  const fxaa = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(FXAAShader.uniforms), vertexShader: FXAAShader.vertexShader, fragmentShader: FXAAShader.fragmentShader.replace('_SubpixelBlending = 1.0', '_SubpixelBlending = 0.45'), depthTest: false, depthWrite: false });
   const focus = { x: 0, y: 0, z: 0, r: 60 };
   const blit = new THREE.ShaderMaterial({ uniforms: { a: { value: null }, d: { value: null } }, vertexShader: FS, fragmentShader: 'varying vec2 vUv; uniform sampler2D a, d; void main(){ gl_FragColor = texture2D(a, vUv); gl_FragDepth = texture2D(d, vUv).r; }', depthWrite: true, depthTest: false });
-  const final = new THREE.ShaderMaterial({
-    uniforms: { a: { value: null } }, vertexShader: FS, depthTest: false, depthWrite: false,
-    fragmentShader: `varying vec2 vUv; uniform sampler2D a;
-    vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
-    void main(){ vec3 c = aces(texture2D(a, vUv).rgb); c = mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c)); gl_FragColor = vec4(c, 1.0); }`,
-  });
+  const final = createFinal();
   const alloc = () => {
     for (const r of [rtA, rtB, p0, p1, ldr]) r?.dispose();
     const pr = Math.min(globalThis.devicePixelRatio || 1, q.pixelRatio) * scale, w = Math.max(2, Math.round(W * pr)), h = Math.max(2, Math.round(H * pr));
@@ -65,15 +63,28 @@ export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'h
     fxaa.uniforms.resolution!.value.set(1 / w, 1 / h);
     U.uRes.value.set(w, h);
   };
-  const applyQ = () => { renderer.shadowMap.enabled = q.shadow > 0; sun.castShadow = q.shadow > 0; if (q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; } sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.4; };
+  // 阴影稳定：半径按 1.25 倍分级、光向按 0.2° 分级、焦点按纹素取整，三者任一连续变化都会让阴影边爬行
+  const sDir = new THREE.Vector3(0, 1, 0), sx = new THREE.Vector3(), sy = new THREE.Vector3(); let sR = 0;
+  const placeSun = () => {
+    const d = U.uSunDir.value; if (sDir.dot(d) < 0.999994) sDir.copy(d);
+    const lv = Math.log(focus.r) / Math.log(1.25); if (!sR || focus.r > sR || focus.r < sR / 1.6) sR = 1.25 ** Math.ceil(lv);
+    const texel = (2 * sR) / (q.shadow || 1024);
+    sx.set(sDir.z, 0, -sDir.x); if (sx.lengthSq() < 1e-6) sx.set(1, 0, 0); sx.normalize(); sy.crossVectors(sDir, sx);
+    const F = sun.target.position.set(focus.x, focus.y, focus.z), a = F.dot(sx), b = F.dot(sy);
+    F.addScaledVector(sx, Math.round(a / texel) * texel - a).addScaledVector(sy, Math.round(b / texel) * texel - b);
+    sun.position.copy(F).addScaledVector(sDir, sR * 3); sun.updateMatrixWorld(); sun.target.updateMatrixWorld();
+    const c = U.uSunCol.value; sun.color.setRGB(c.x, c.y, c.z); sun.intensity = 1;
+    const sc = sun.shadow.camera; if (sc.right !== sR || sun.shadow.normalBias !== texel * 1.4) { sc.left = sc.bottom = -sR; sc.right = sc.top = sR; sc.near = 0.5; sc.far = sR * 5; sc.updateProjectionMatrix(); sun.shadow.normalBias = texel * 1.4; sun.shadow.bias = -0.35 * texel / (sR * 5); }
+  };
+  const applyQ = () => { renderer.shadowMap.enabled = q.shadow > 0; sun.castShadow = q.shadow > 0; if (q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; } sun.shadow.radius = 2.2; };
   applyQ();
   const e: Engine = {
-    renderer, scene, camera, get q() { return q; }, sun, hemi, points, get time() { return t; }, set time(v) { t = v; },
+    renderer, scene, camera, final, get q() { return q; }, sun, hemi, points, get time() { return t; }, set time(v) { t = v; },
     addPre(o, f) { const it = { o, f }; pres.push(it); pres.sort((a, b) => a.o - b.o); return () => { pres.splice(pres.indexOf(it), 1); }; },
     addPost(o, f, on) { const it = { o, f, on }; posts.push(it); posts.sort((a, b) => a.o - b.o); return () => { posts.splice(posts.indexOf(it), 1); }; },
     setShadowFocus(x, y, z, r) { Object.assign(focus, { x, y, z, r }); },
     setQuality(l) { q = QUALITY[l]; applyQ(); alloc(); for (const f of qcbs) f(q); },
-    onQuality(f) { qcbs.push(f); },
+    onQuality(f) { qcbs.push(f); return () => { const i = qcbs.indexOf(f); if (i >= 0) qcbs.splice(i, 1); }; },
     resize(w, h) { W = w; H = h; camera.aspect = w / h; camera.updateProjectionMatrix(); alloc(); },
     get renderScale() { return scale; }, set renderScale(v) { if (Math.abs(v - scale) > 0.02) { scale = v; alloc(); } },
     render(dt) {
@@ -84,10 +95,8 @@ export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'h
       scene.updateMatrixWorld(); camera.updateMatrixWorld();
       U.uCam.value.setFromMatrixPosition(camera.matrixWorld); U.uNear.value = camera.near; U.uFar.value = camera.far;
       U.uProj.value.copy(camera.projectionMatrix); U.uInvProj.value.copy(camera.projectionMatrixInverse); U.uView.value.copy(camera.matrixWorldInverse); U.uInvView.value.copy(camera.matrixWorld);
-      const sd = U.uSunDir.value; sun.target.position.set(focus.x, focus.y, focus.z); sun.position.copy(sun.target.position).addScaledVector(sd, focus.r * 4); sun.updateMatrixWorld(); sun.target.updateMatrixWorld();
-      sun.color.setRGB(U.uSunCol.value.x, U.uSunCol.value.y, U.uSunCol.value.z); sun.intensity = 1;
-      const sc = sun.shadow.camera; if (sc.right !== focus.r) { sc.left = sc.bottom = -focus.r; sc.right = sc.top = focus.r; sc.near = 0.5; sc.far = focus.r * 8; sc.updateProjectionMatrix(); }
-      hemi.color.setRGB(U.uSkyAmb.value.x, U.uSkyAmb.value.y, U.uSkyAmb.value.z); hemi.groundColor.setRGB(U.uGndAmb.value.x, U.uGndAmb.value.y, U.uGndAmb.value.z); hemi.intensity = scene.environment ? 0 : 1; // 有环境贴图时半球光会重复计算
+      placeSun();
+      hemi.color.setRGB(U.uSkyAmb.value.x, U.uSkyAmb.value.y, U.uSkyAmb.value.z); hemi.groundColor.setRGB(U.uGndAmb.value.x, U.uGndAmb.value.y, U.uGndAmb.value.z); hemi.intensity = scene.environment ? 0 : Math.PI; // uSkyAmb 是平均辐亮度，半球光要的是辐照度；有环境贴图时不再重复计算
       for (const p of pres) if (p.o >= 0) p.f(f);
       camera.layers.set(LAYER.WORLD); renderer.setRenderTarget(rtA); renderer.clear(); renderer.render(scene, camera);
       U.uSceneCol.value = rtA.texture; U.uSceneDepth.value = rtA.depthTexture;
@@ -96,8 +105,8 @@ export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'h
       camera.layers.set(LAYER.WATER); renderer.render(scene, camera); camera.layers.set(LAYER.FX); renderer.render(scene, camera);
       scene.background = bg; renderer.shadowMap.autoUpdate = sh; camera.layers.enableAll();
       let src = rtB, dst = p0;
-      for (const p of posts) { if (p.on && !p.on()) continue; p.f({ src, dst, depth: rtB.depthTexture!, quad, frame: f }); src = dst; dst = src === p0 ? p1 : p0; }
-      renderer.setRenderTarget(ldr); final.uniforms.a!.value = src.texture; quad.material = final; quad.render(renderer);
+      for (const p of posts) { if (p.on && !p.on()) continue; if (p.f({ src, dst, depth: rtB.depthTexture!, quad, frame: f }) === false) continue; src = dst; dst = src === p0 ? p1 : p0; }
+      renderer.setRenderTarget(ldr); final.mat.uniforms.a!.value = src.texture; final.sync(U.uRes.value.x, U.uRes.value.y, frame); quad.material = final.mat; quad.render(renderer);
       renderer.setRenderTarget(null); fxaa.uniforms.tDiffuse!.value = ldr.texture; quad.material = fxaa; quad.render(renderer);
     },
     dispose() { for (const r of [rtA, rtB, p0, p1, ldr]) r?.dispose(); renderer.dispose(); },

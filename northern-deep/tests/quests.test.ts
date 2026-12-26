@@ -1,0 +1,236 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { TECH_INFO } from '../src/core/types';
+import type { RegionId, SpeciesId, Tech } from '../src/core/types';
+import { BOTTLES, bottleFlag, nextBottle } from '../src/data/bottles';
+import { BANNERS, DIALOGS, say } from '../src/data/dialogs';
+import { HOME_IDS } from '../src/data/home';
+import { SHIPS, SHIP_IDS } from '../src/data/ids';
+import { FISH_KEEPER, NPCS, NPC_LIST } from '../src/data/npcs';
+import { CHAPTERS, chapterOf, countCatch, FINDS, flagOk, goalNeed, idleOf, L, MAIN, npcAt, playLines, QUEST_MAP, QUESTS, sameHarbor, SIDE } from '../src/data/quests';
+import type { Goal, Line, QuestDef } from '../src/data/quests';
+import { ask, jump, when } from '../src/data/quests/text';
+import { REGIONS, REGION_LIST } from '../src/data/regions';
+import { SPECIES, SPECIES_MAP } from '../src/data/species';
+import { createProgress, newSave, useBuild } from '../src/sim/progress';
+import type { Progress, Save } from '../src/sim/progress';
+import { eaters } from '../src/world/ecology';
+import { at as rodAt, BUILD, fish, result } from './progress.fixture';
+
+const zoneOf = (r: RegionId, z: string) => REGIONS[r].zones.find((x) => x.id === z);
+const isleOf = (r: RegionId, h: string) => REGIONS[r].islands.find((x) => x.id === h && x.harbor);
+const talks: [string, Line[]][] = [
+  ...QUESTS.flatMap((q): [string, Line[]][] => [[q.id + ':intro', q.intro ?? []], [q.id + ':outro', q.outro ?? []], ...q.steps.map((s, i): [string, Line[]] => [`${q.id}:${i}`, s.lines ?? []])]),
+  ...Object.entries(DIALOGS),
+];
+const LORDS = SPECIES.filter((s) => s.tier === 9), GIANTS = SPECIES.filter((s) => s.tier === 10);
+const main = (n: number) => MAIN.filter((q) => q.chapter === n);
+
+describe('任务：引用与依赖', () => {
+  it('数量与章节', () => {
+    expect(MAIN.length).toBeGreaterThanOrEqual(58); expect(SIDE.length).toBeGreaterThanOrEqual(76);
+    for (let n = 1; n <= 9; n++) { expect(main(n).length, `第${n}章`).toBeGreaterThanOrEqual(6); expect(main(n).length).toBeLessThanOrEqual(8); }
+    expect(CHAPTERS.map((c) => c.region)).toEqual(REGION_LIST.map((r) => r.id)); expect(QUEST_MAP.size).toBe(QUESTS.length);
+  });
+  it('人、地、鱼、船、物件都存在', () => {
+    const bad: string[] = [];
+    for (const q of QUESTS) {
+      const no = (x: string) => bad.push(`${q.id} ${x}`);
+      if (q.giver && !NPCS[q.giver]) no('giver ' + q.giver); if (!q.steps.length) no('没有步骤');
+      if (q.reward.ship && !(SHIP_IDS as readonly string[]).includes(q.reward.ship)) no('船'); if (q.reward.soul && !SPECIES_MAP.has(q.reward.soul)) no('魄'); if (q.reward.unlock && !REGIONS[q.reward.unlock]) no('海域');
+      for (const s of q.steps) {
+        const g = s.goal as Goal & { sp?: string; end?: string; region?: RegionId; zone?: string; harbor?: string };
+        for (const id of [g.sp, g.end]) if (id && !SPECIES_MAP.has(id)) no('鱼 ' + id);
+        if (g.g === 'talk' && !NPCS[g.npc]) no('人 ' + g.npc); if (g.g === 'find' && !FINDS[g.id]) no('物 ' + g.id); if (g.g === 'ship' && !(g.id in SHIPS)) no('船 ' + g.id); if (g.g === 'build' && !(HOME_IDS as readonly string[]).includes(g.id)) no('建筑 ' + g.id); if (g.g === 'tech' && !(g.tech in TECH_INFO)) no('手法');
+        const r = g.region ?? s.at?.region ?? q.region; if (g.zone && !zoneOf(s.at?.region ?? r, g.zone)) no('钓点 ' + g.zone); if (g.harbor && !isleOf(r, g.harbor)) no('港 ' + g.harbor);
+        if (s.at?.zone && !zoneOf(s.at.region, s.at.zone)) no('标记钓点 ' + s.at.zone); if (s.at?.harbor && !isleOf(s.at.region, s.at.harbor)) no('标记港 ' + s.at.harbor);
+        if (!s.text || [...s.text].length > 24) no('步骤提示过长：' + s.text);
+      }
+    }
+    expect(bad).toEqual([]);
+    const used = new Set(QUESTS.flatMap((q) => q.steps.flatMap((s) => (s.goal.g === 'find' ? [s.goal.id] : [])))); expect(Object.keys(FINDS).filter((k) => !used.has(k))).toEqual([]);
+  });
+  it('指定的鱼，指定的地方、时辰里真的有', () => {
+    const bad: string[] = [];
+    for (const q of QUESTS) for (const s of q.steps) {
+      const g = s.goal; if (g.g !== 'catch' && g.g !== 'free' && g.g !== 'giant') continue; const id = g.sp, r = s.at?.region ?? q.region;
+      if (id) {
+        const d = SPECIES_MAP.get(id)!; if (!d.regions.includes(r)) bad.push(`${q.id} ${d.name} 不在 ${r}`); const z = s.at?.zone && zoneOf(r, s.at.zone); if (z && d.zones?.length && !d.zones.includes(z.kind) && d.tier < 10) bad.push(`${q.id} ${d.name} 不在 ${z.name}（${z.kind} / ${d.zones.join(' ')}）`);
+        if ('sizeMin' in g && g.sizeMin && d.len[1] < g.sizeMin) bad.push(q.id + ' 尺寸太大'); if ('sizeMax' in g && g.sizeMax && d.len[0] > g.sizeMax) bad.push(q.id + ' 尺寸太小');
+      } else if (g.g === 'catch' || g.g === 'free') { const pool = SPECIES.filter((d) => d.regions.includes(r) && d.tier < 9 && d.tier >= (g.tierMin ?? 0) && d.tier <= ((g as { tierMax?: number }).tierMax ?? 99) && (!g.clan || d.clan === g.clan) && (!g.sizeMax || d.len[0] < g.sizeMax)); if (pool.length < ('kinds' in g && g.kinds ? g.n + 1 : 2)) bad.push(`${q.id} 可选的鱼太少 ${pool.length}`); }
+    }
+    expect(bad).toEqual([]);
+  });
+  it('依赖指向真实任务且无环；旗标都有来处', () => {
+    const state = new Map<string, number>(), walk = (id: string, path: string[]) => {
+      const q = QUEST_MAP.get(id); expect(q, `${path.join('→')}→${id}`).toBeTruthy(); if (state.get(id) === 2) return; expect(state.get(id), '有环 ' + [...path, id].join('→')).not.toBe(1);
+      state.set(id, 1); for (const d of q!.need?.done ?? []) walk(d, [...path, id]); state.set(id, 2);
+    };
+    for (const q of QUESTS) walk(q.id, []);
+    const set = new Set<string>(['opening_done', ...LORDS.concat(GIANTS).map((s) => 'giant_' + s.id), ...BOTTLES.map(bottleFlag), ...QUESTS.flatMap((q) => q.reward.flags ?? []), ...talks.flatMap(([, ls]) => ls.flatMap((l) => (l.choices ?? []).flatMap((c) => (c.flag ? [c.flag.split('=')[0]!] : []))))]);
+    const want: [string, string][] = [
+      ...QUESTS.flatMap((q) => (q.need?.flags ?? []).map((f): [string, string] => [q.id, f])), ...BOTTLES.flatMap((b): [string, string][] => (b.need ? [[b.id, b.need]] : [])),
+      ...talks.flatMap(([id, ls]) => ls.flatMap((l) => (l.if ?? '').split(' ').filter(Boolean).map((f): [string, string] => [id, f]))),
+      ...NPC_LIST.flatMap((n) => [...(n.idleBy ?? []).map((x) => x.flag), ...(n.moves ?? []).map((x) => x.flag)].flatMap((f) => (f ?? '').split(' ').filter(Boolean)).map((f): [string, string] => [n.id, f])),
+    ];
+    expect(want.filter(([, f]) => !set.has(f.replace('!', '')))).toEqual([]);
+  });
+  it('每章都有新东西到手，每海都能依次打开', () => {
+    for (let n = 1; n <= 9; n++) expect(main(n).some((q) => q.reward.unlock || q.reward.ship || q.reward.soul || q.reward.flags?.some((f) => /^part_|^ending|^debt/.test(f))), `第${n}章`).toBe(true);
+    expect(MAIN.flatMap((q) => q.reward.unlock ?? [])).toEqual(REGION_LIST.slice(1).map((r) => r.id));
+    for (const l of LORDS) expect(MAIN.some((q) => q.steps.some((s) => s.goal.g === 'catch' && s.goal.sp === l.id)), l.name).toBe(true);
+    for (const l of GIANTS) expect(MAIN.some((q) => q.steps.some((s) => s.goal.g === 'giant' && s.goal.sp === l.id)), l.name).toBe(true);
+  });
+  it('支线不是换皮：要的数量少，花样多', () => {
+    for (const q of SIDE) for (const s of q.steps) if (s.goal.g === 'catch' || s.goal.g === 'free') expect(s.goal.n, q.id).toBeLessThanOrEqual(3);
+    const kinds = new Set(SIDE.flatMap((q) => q.steps.map((s) => s.goal.g))); expect(kinds.size).toBeGreaterThanOrEqual(8);
+    const plain = SIDE.filter((q) => q.steps.every((s) => s.goal.g === 'catch' && Object.keys(s.goal).length <= 3)); expect(plain.map((q) => q.id)).toEqual([]);
+    const lines = new Map<string, number>(); for (const q of SIDE) if (q.line) lines.set(q.line, (lines.get(q.line) ?? 0) + 1); expect([...lines.values()].filter((v) => v >= 3).length).toBeGreaterThanOrEqual(8);
+  });
+});
+
+/** 海主要由活饵请出，且受剧情旗标把门：任务点名时必须真的会来 */
+const eatersOpen = (p: Progress, lord: SpeciesId, r: RegionId) => SPECIES.some((prey) => prey.tier < 9 && prey.regions.includes(r) && eaters(prey, r, p.seaFlags()).some((x) => x.id === lord));
+/** 照着任务提示一步步做：能走到的地方、见得着的人、钓得到的鱼，才算数 */
+function act(p: Progress, q: QuestDef, step: number, late = false) {
+  const s = q.steps[step]!, g = s.goal, S = p.s as Save, region = ('region' in g && g.region) || s.at?.region || q.region, zone = ('zone' in g && g.zone) || s.at?.zone;
+  expect(S.unlocked, `${q.id}:${step} 要去还没开的 ${region}`).toContain(region);
+  if (g.g === 'talk') {
+    const w = npcAt(NPCS[g.npc]!, S.flags); expect(w, `${q.id}:${step} ${g.npc} 不在任何港口`).toBeTruthy(); expect(S.unlocked, `${q.id}:${step} 见不到 ${g.npc}`).toContain(w!.region);
+    if (s.at?.harbor && !late) { expect(sameHarbor(w!.harbor, s.at.harbor), `${q.id}:${step} ${g.npc} 在 ${w!.harbor}，提示写着 ${s.at.harbor}`).toBe(true); expect(w!.region === s.at.region || sameHarbor(w!.harbor, s.at.harbor)).toBe(true); }
+    p.run({ c: 'talk', npc: g.npc }); return;
+  }
+  const hours = 'hours' in g ? g.hours : undefined, h = hours ? (hours[0] + (hours[1] > hours[0] ? (hours[1] - hours[0]) / 2 : 0.1)) % 24 : 12; S.time = h; S.region = region;
+  const env = { time: h, weather: ('weather' in g && g.weather?.[0]) || ('clear' as const) }, at = rodAt(region, zone, { region, ...env });
+  const pool = SPECIES.filter((d) => d.regions.includes(region) && d.tier < 9);
+  switch (g.g) {
+    case 'catch': case 'free': {
+      if (g.sp && SPECIES_MAP.get(g.sp)!.tier === 9) expect(eatersOpen(p, g.sp, region), `${q.id} 要钓 ${g.sp}，生态却不放它出来`).toBe(true);
+      const c = g as Extract<Goal, { g: 'catch' }>, ok = pool.filter((d) => d.tier >= (c.tierMin ?? 0) && d.tier <= (c.tierMax ?? 9) && (!c.clan || d.clan === c.clan)), left = g.g === 'free' && g.how === 'left';
+      for (let i = 0; i < g.n; i++) {
+        const d = g.sp ? SPECIES_MAP.get(g.sp)! : ok[i % ok.length]!, f = fish(d.id, { len: Math.max(d.len[0], c.sizeMin ?? 0, Math.min(d.len[1], c.sizeMax ?? 99) * 0.98), gold: c.gold, big: c.big, scar: c.scar ? 1 : undefined, mood: c.mood as never });
+        const n = Math.max(c.rings ?? 1, c.ringsMin ?? 1), chain = [...Array(n - 1).keys()].map(() => fish(pool[0]!.id)), t = c.tech ? { [c.tech]: { perfect: 0, good: c.techN ?? 1, miss: 0 } } : {};
+        p.addCatch(result(left ? [] : [...chain, f], { time: c.atLeast ?? c.within ?? 40, misses: 0, techs: t, earlies: c.early ?? 0, songs: c.songs ?? 0, strings: c.strings ?? 0, minLineHp: 96 }, c.qualityMin ?? 80, left ? 'left' : g.g === 'free' ? 'released' : 'landed'), { ...at, ...(left ? { fish: f } : {}) });
+      } break;
+    }
+    case 'chain': for (let i = 0; i < (g.times ?? 1); i++) p.addCatch(result([...Array(g.n - 1).keys()].map(() => fish(pool[0]!.id)).concat(fish(g.end ?? pool[1]!.id))), at); break;
+    case 'giant': p.addCatch(result([fish(g.sp)], {}, 80, 'released'), at); break;
+    case 'tech': p.addCatch(result([fish(pool[0]!.id)], { techs: { [g.tech]: { perfect: g.n, good: 0, miss: 0 } } as Partial<Record<Tech, { perfect: number; good: number; miss: number }>> }), at); break;
+    case 'go': p.arrive(g.harbor ? { kind: 'dock', id: g.harbor } : { kind: 'zone', id: g.zone!, env: at.env }); break;
+    case 'find': for (let i = 0; i < goalNeed(g); i++) p.arrive({ kind: 'find', id: g.id }); break;
+    case 'watch': for (let i = 0; i < g.sec; i++) p.arrive({ kind: 'find', id: 'watch:' + g.zone, v: 1 }); break;
+    case 'rest': p.arrive({ kind: 'dock', id: s.at!.harbor! }); for (let i = 0; i < g.n; i++) p.run({ c: 'rest', until: 6 }); break;
+    case 'flag': p.run({ c: 'flag', id: g.id, v: g.v ?? 1 }); break;
+    case 'have': if (g.mat) S.mats[g.mat] = g.n; else S.bag = { ...S.bag, [g.item!]: g.n }; p.run({ c: 'flag', id: 'tmp', v: 1 }); break;
+    case 'coin': S.coin = Math.max(S.coin, g.n); p.run({ c: 'flag', id: 'tmp', v: 1 }); break;
+    case 'level': S.lv = Math.max(S.lv, g.n); p.run({ c: 'flag', id: 'tmp', v: 1 }); break;
+    case 'dex': pool.slice(0, g.n).forEach((d) => p.addCatch(result([fish(d.id)]), at)); break;
+    case 'soul': case 'learn': case 'temper': case 'ship': {
+      if (g.g === 'learn') { S.lv = Math.max(S.lv, 5); for (const node of ['bengshan.a1', 'bengshan.a1', 'bengshan.p1', 'bengshan.p1'].slice(0, g.n)) p.run({ c: 'learn', node }); } else if (g.g === 'temper') S.gear.rod1 = { plus: g.lv }; else if (g.g === 'ship' && !(S.ships as string[]).includes(g.id)) S.ships.push(g.id as never);
+      p.run({ c: 'flag', id: 'tmp', v: 1 }); break;
+    }
+    default: throw new Error('走查没有覆盖目标 ' + g.g);
+  }
+}
+describe('任务：真引擎走查', () => {
+  beforeAll(() => useBuild(BUILD));
+  it('从第一竿走到结局，沿途把支线全做完', () => {
+    const p = createProgress(newSave(7), { quests: QUESTS, bottles: BOTTLES }), S = p.s as Save, order: RegionId[] = [], seenAt = new Map<string, number>(); let guard = 0;
+    const drive = (id: string) => { const q = QUEST_MAP.get(id)!; for (let k = 0; k < 12 && !S.done.includes(id); k++) { const st = S.quests.find((x) => x.id === id); expect(st, id + ' 没在进行').toBeTruthy(); const before = st!.step; act(p, q, before); expect(S.done.includes(id) || S.quests.find((x) => x.id === id)!.step > before, `${id}:${before}「${q.steps[before]!.text}」做了却没有前进`).toBe(true); } expect(S.done).toContain(id); };
+    while (guard++ < 400) {
+      const m = S.quests.find((q) => QUEST_MAP.get(q.id)!.kind === 'main'); if (!m) break; drive(m.id);
+      for (const r of S.unlocked) if (!order.includes(r)) order.push(r);
+      for (let again = true; again;) { again = false; for (const v of p.quests()) if (v.state === 'open') { const w = npcAt(NPCS[v.def.giver!]!, S.flags); expect(w && S.unlocked.includes(w.region), `${v.def.id} 的交付人 ${v.def.giver} 找不到`).toBeTruthy(); p.run({ c: 'accept', id: v.def.id }); drive(v.def.id); seenAt.set(v.def.id, chapterOf(S.flags)); again = true; } }
+    }
+    expect(MAIN.filter((q) => !S.done.includes(q.id)).map((q) => q.id)).toEqual([]); expect(SIDE.filter((q) => !S.done.includes(q.id)).map((q) => q.id)).toEqual([]);
+    expect(S.flags.ending).toBe(1); expect(order).toEqual(REGION_LIST.map((r) => r.id)); expect(S.ships).toContain('buxizhou'); expect(chapterOf(S.flags)).toBe(9);
+    for (const q of SIDE) expect(seenAt.get(q.id)!, q.id + ' 出现得比所属章还早').toBeGreaterThanOrEqual(q.chapter - 1);
+  });
+  it('通关之后回头补支线，一条也不会卡住', () => {
+    const p = createProgress(newSave(8), { quests: QUESTS, bottles: BOTTLES }), S = p.s as Save; const run = (id: string) => { for (let k = 0; k < 12 && !S.done.includes(id); k++) act(p, QUEST_MAP.get(id)!, S.quests.find((x) => x.id === id)!.step, true); expect(S.done).toContain(id); };
+    for (let k = 0; k < 99 && S.quests.length; k++) run(S.quests[0]!.id);
+    for (let k = 0; k < 200; k++) { const v = p.quests().find((x) => x.state === 'open'); if (!v) break; expect(npcAt(NPCS[v.def.giver!]!, S.flags), v.def.id + ' 的交付人走了').toBeTruthy(); p.run({ c: 'accept', id: v.def.id }); run(v.def.id); }
+    expect(SIDE.filter((q) => !S.done.includes(q.id)).map((q) => q.id)).toEqual([]);
+  });
+  it('只做主线也走得通', () => {
+    const p = createProgress(newSave(9), { quests: MAIN, bottles: BOTTLES }), S = p.s as Save; for (let k = 0; k < 400 && S.quests.length; k++) act(p, QUEST_MAP.get(S.quests[0]!.id)!, S.quests[0]!.step); expect(S.done.length).toBe(MAIN.length);
+  });
+});
+
+describe('文字', () => {
+  const all: [string, string][] = [...talks.flatMap(([id, ls]) => ls.flatMap((l): [string, string][] => [[id, l.text], ...(l.choices ?? []).map((c): [string, string] => [id, c.text])])), ...NPC_LIST.flatMap((n) => [...n.idle, ...(n.idleBy ?? []).flatMap((x) => x.lines)].map((t): [string, string] => [n.id, t])), ...QUESTS.flatMap((q): [string, string][] => [[q.id, q.name], ...q.steps.map((s): [string, string] => [q.id, s.text])]), ...BOTTLES.flatMap((b): [string, string][] => [[b.id, b.title], [b.id, b.text]]), ...Object.entries(BANNERS).flatMap(([k, b]): [string, string][] => [[k, b.title], [k, b.sub]]), ...Object.values(FINDS).flatMap((f): [string, string][] => [[f.id, f.name], [f.id, f.text]])];
+  it('每句不超过四十五字，没有外文、表情与禁语', () => {
+    const lines = [...talks.flatMap(([id, ls]) => ls.map((l) => [id, l.text] as const)), ...NPC_LIST.flatMap((n) => n.idle.map((t) => [n.id, t] as const))]; expect(lines.filter(([, t]) => [...t].length > 45)).toEqual([]);
+    expect(all.filter(([, t]) => !t.trim() || /[A-Za-z]|少年|命运的齿轮|\p{Extended_Pictographic}|["']|undefined/u.test(t))).toEqual([]);
+  });
+  it('一次说话不啰嗦；说话的人都存在；跳转与选项不越界', () => {
+    const bad: string[] = [];
+    for (const [id, ls] of talks) {
+      if (ls.length > 14) bad.push(`${id} 太长 ${ls.length}`);
+      ls.forEach((l, i) => { if (l.who && l.who !== 'you' && !NPCS[l.who]) bad.push(`${id} 谁是 ${l.who}`); for (const t of [l.next, ...(l.choices ?? []).map((c) => c.to)]) if (t !== undefined && t !== -1 && (t <= i || t >= ls.length)) bad.push(`${id}#${i} 跳到 ${t}`); });
+    }
+    expect(bad).toEqual([]);
+    const len = talks.filter(([id, l]) => id.includes(':') && l.length).map(([, l]) => l.length), avg = len.reduce((a, b) => a + b, 0) / len.length; expect(avg).toBeLessThan(6.5);
+  });
+  it('每条分支都说得到头，没有永远说不到的句子', async () => {
+    const dead: string[] = [];
+    for (const [id, ls] of talks) {
+      const conds = [...new Set(ls.flatMap((l) => (l.if ?? '').split(' ').filter(Boolean).map((f) => f.replace('!', ''))))], picks = ls.filter((l) => l.choices).length, seen = new Set<string>();
+      for (let m = 0; m < 1 << Math.min(8, conds.length); m++) for (let c = 0; c < 4 ** Math.min(2, picks); c++) {
+        let k = c; await playLines(ls, Object.fromEntries(conds.map((f, i) => [f, (m >> i) & 1])), async (b) => { b.forEach((x) => seen.add(x.text)); const n = b[b.length - 1]!.choices?.length; const v = n ? (k % 4) % n : -1; k = Math.floor(k / 4); return v; }, () => {});
+      }
+      for (const l of ls) if (!seen.has(l.text)) dead.push(`${id} ${l.text}`);
+    }
+    expect(dead).toEqual([]);
+  });
+});
+
+describe('人物', () => {
+  it('住处、头像、闲话', () => {
+    for (const n of NPC_LIST) {
+      if (!n.voice) expect(isleOf(n.home.region, n.home.harbor), n.id).toBeTruthy(); for (const m of n.moves ?? []) if (!m.gone) expect(isleOf(m.region ?? n.home.region, m.harbor ?? n.home.harbor), n.id + ' 搬家').toBeTruthy();
+      expect(n.face.cloth, n.id).toBeTruthy(); if (!n.voice) expect(n.idle.length + (n.idleBy ?? []).reduce((a, g) => a + g.lines.length, 0), n.id).toBeGreaterThanOrEqual(6); for (let c = 1; c <= 9; c++) if (!n.voice) expect(idleOf(n, c, {}).length, n.id).toBeGreaterThan(0);
+    }
+    for (const id of ['shendeng', 'axian', 'ludajiao', 'pangju', 'zhuang', 'xiaoluo', 'hanjiang']) expect(new Set([1, 3, 5, 7, 9].map((c) => idleOf(NPCS[id]!, c, {})[0])).size, id + ' 的闲话随章变化').toBeGreaterThanOrEqual(3);
+    for (const r of REGION_LIST) if (FISH_KEEPER[r.id]) expect(NPCS[FISH_KEEPER[r.id]!]).toBeTruthy();
+  });
+});
+
+describe('漂流瓶', () => {
+  it('六十封以上，每海都有外婆的信，编号越往北越早', () => {
+    expect(BOTTLES.length).toBeGreaterThanOrEqual(60); expect(new Set(BOTTLES.map((b) => b.id)).size).toBe(BOTTLES.length); expect(new Set(BOTTLES.map((b) => b.kind)).size).toBe(9);
+    for (const r of REGION_LIST) { const b = BOTTLES.filter((x) => x.region === r.id); expect(b.length, r.name).toBeGreaterThanOrEqual(6); expect(b.some((x) => x.kind === 'waipo'), r.name).toBe(true); }
+    const days = BOTTLES.filter((b) => /^w_\d+$/.test(b.id)).map((b) => +b.id.slice(2)); expect(days).toEqual([...days].sort((a, b) => b - a));
+  });
+  it('一只一只漂来，前一封没捡到，后一封不来', () => {
+    const f: Record<string, number> = {}; let n = 0; for (let b = nextBottle('qingluo', f); b; b = nextBottle('qingluo', f)) { if (b.need) expect(f[b.need]).toBeTruthy(); f[bottleFlag(b)] = 1; n++; } expect(n).toBe(BOTTLES.filter((b) => b.region === 'qingluo').length);
+  });
+});
+
+describe('节点对白', () => {
+  it('每片海、每位海主与天物都有词有题字', () => {
+    const need = [...REGION_LIST.map((r) => 'region_enter_' + r.id), ...LORDS.flatMap((s) => ['lord_intro_', 'lord_lose_', 'lord_after_'].map((k) => k + s.id).concat(`lord_phase_${s.id}_2`, `lord_phase_${s.id}_3`)), ...GIANTS.flatMap((s) => ['giant_intro_', 'giant_lose_', 'giant_after_'].map((k) => k + s.id).concat([1, 2, 3].map((n) => `giant_phase_${s.id}_${n}`))), ...Object.keys(TECH_INFO).map((t) => 'tech_' + t)];
+    expect(need.filter((id) => !say(id).length)).toEqual([]);
+    const b = [...REGION_LIST.map((r) => 'region_' + r.id), ...LORDS.flatMap((s) => ['lord_' + s.id, 'done_' + s.id]), ...GIANTS.flatMap((s) => ['giant_' + s.id, 'done_' + s.id])]; expect(b.filter((id) => !BANNERS[id])).toEqual([]);
+    expect(say('没有这个')).toEqual([]);
+  });
+  it('字幕短到不挡视线', () => { for (const [id, ls] of Object.entries(DIALOGS)) if (/_phase_|_lose_|^tech_|^opening_(?!home)/.test(id)) expect(ls.length, id).toBeLessThanOrEqual(3); });
+  it('每条天物放手时都说「可以了」', () => { for (const s of GIANTS) if (s.id !== 'peng') expect([...say('giant_after_' + s.id), ...(s.id === 'kun' ? say('ending_leap') : [])].some((l) => l.who === 'you' && l.text.includes('可以了')), s.name).toBe(true); });
+  it('清单与 STORY.md 一致', async () => {
+    const { readFileSync } = await import('node:fs'), md = readFileSync(new URL('../docs/STORY.md', import.meta.url), 'utf8'); const stem = (id: string) => id.replace(/_(?:\d+)$/, '').replace(/^(region_enter|lord_(?:intro|phase|lose|after)|giant_(?:intro|phase|lose|after)|hanjiang_sea|tech|home_ch|lose|shenjiu)(?:_.*|\d)?$/, '$1');
+    expect([...new Set(Object.keys(DIALOGS).map(stem))].filter((k) => !md.includes(k))).toEqual([]);
+  });
+});
+
+describe('对白播放与计数', () => {
+  it('条件、选项、跳转', async () => {
+    const ls: Line[] = [...L('axian|一'), ask('axian|选', ['甲', 2, 'a'], ['乙', 3, 'b=2']), jump('|甲路', -1), when('b', '|乙路'), when('!b', '|不该出现')]; const out: string[] = [], set: [string, number][] = [];
+    await playLines(ls, {}, async (b) => { out.push(...b.map((x) => x.text)); return b[b.length - 1]!.choices ? 1 : -1; }, (id, v) => set.push([id, v])); expect(out).toEqual(['一', '选', '乙路']); expect(set).toEqual([['b', 2]]);
+    expect(flagOk('a !b', { a: 1 })).toBe(true); expect(flagOk('a !b', { a: 1, b: 1 })).toBe(false);
+  });
+  it('一竿的各种条件', () => {
+    const f = (sp: SpeciesId) => fish(sp), at = rodAt('qingluo', 'q2'); const C = (g: Goal, r = result([f('shading')])) => countCatch(g, r, at);
+    expect(C({ g: 'catch', n: 1, noMiss: true })).toBe(0); expect(C({ g: 'catch', n: 1, noMiss: true }, result([f('shading')], { misses: 0 }))).toBe(1); expect(C({ g: 'catch', n: 1, zone: 'q1' })).toBe(0); expect(C({ g: 'catch', n: 1, hours: [11, 13] })).toBe(1); expect(C({ g: 'catch', n: 1, hours: [22, 4] })).toBe(0);
+    const three = result([f('shading'), f('qing'), f('guitoudao')]); expect(C({ g: 'chain', n: 3, exact: true }, three)).toBe(1); expect(C({ g: 'chain', n: 2, exact: true }, three)).toBe(0); expect(C({ g: 'chain', n: 2, end: 'guitoudao' }, three)).toBe(1); expect(C({ g: 'catch', n: 3, kinds: true }, three)).toBe(3);
+    expect(C({ g: 'free', n: 1, how: 'released' })).toBe(0); expect(C({ g: 'free', n: 1, how: 'released' }, result([f('shading')], {}, 60, 'released'))).toBe(1); expect(C({ g: 'giant', sp: 'fuyu' }, result([f('fuyu')], {}, 60, 'released'))).toBe(1);
+  });
+});

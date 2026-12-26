@@ -45,6 +45,10 @@ export const U = {
   uFlash: { value: 0 },                              // 闪电瞬时亮度
   // 空气透视
   uFogCol: { value: v3(0.6, 0.72, 0.85) }, uFogSun: { value: v3(0.9, 0.75, 0.55) }, uFogDen: { value: 0.00015 }, uFogHeight: { value: 400 },
+  /** 天边颜色的方位变化：uFogDir.xz 指向日落（出）方位，y 为朝日光瓣的锐度；uFogBack 是背日一侧。由天空写入，atmosCol() 使用 */
+  uFogDir: { value: v3(0, 6, 0) }, uFogBack: { value: v3(0.6, 0.72, 0.85) },
+  /** 全天景（含云、月、极光与银河，方位 × 仰角，带 mip），倒影可直接取：见 GLSL_SKYPANO */
+  uSkyPano: { value: null as THREE.Texture | null },
   // 天气
   uWind: { value: new THREE.Vector2(1, 0) },         // 方向 × 强度（m/s）
   uWet: { value: 0 }, uSnow: { value: 0 }, uAsh: { value: 0 },
@@ -58,18 +62,26 @@ export const U = {
 };
 export type SharedUniforms = typeof U;
 
-/** 空气透视：任何自写材质最后都应过一遍 atmos()。仅对水面以上的片元生效（水下的介质由水面 shader 与水下后期处理） */
+/**
+ * 空气透视：任何自写材质最后都应过一遍 atmos()。仅对水面以上的片元生效（水下的介质由水面 shader 与水下后期处理）。
+ * 天空在地平线处用的是同一个 atmosCol()，所以远岛、海面与天边必然同色收口。
+ */
 export const GLSL_ATMOS = /* glsl */ `
-uniform vec3 uCam, uSunDir, uFogCol, uFogSun; uniform float uFogDen, uFogHeight;
+uniform vec3 uCam, uSunDir, uFogCol, uFogSun, uFogBack, uFogDir; uniform float uFogDen, uFogHeight;
+vec3 atmosCol(vec3 rd) {
+  float c = dot(rd.xz, uFogDir.xz) / max(length(rd.xz), 1e-3);
+  return c > 0.0 ? mix(uFogCol, uFogSun, pow(c, max(uFogDir.y, 1.0))) : mix(uFogCol, uFogBack, c * c);
+}
 vec3 atmos(vec3 col, vec3 wp) {
-  vec3 d = wp - uCam; float l = length(d); vec3 rd = d / max(l, 1e-3);
-  float a = uCam.y, b = wp.y, k = 1.0 / uFogHeight;
-  float dy = b - a; // 指数高度雾沿视线积分
-  float f = abs(dy) < 0.5 ? exp(-max(a, 0.0) * k) : (exp(-max(a, 0.0) * k) - exp(-max(b, 0.0) * k)) / (dy * k);
-  float t = 1.0 - exp(-l * uFogDen * clamp(f, 0.0, 1.0));
-  float s = pow(max(dot(rd, uSunDir), 0.0), 8.0);
-  return mix(col, mix(uFogCol, uFogSun, s * 0.7), clamp(t, 0.0, 1.0));
+  vec3 d = wp - uCam; float l = length(d);
+  float a = max(uCam.y, 0.0), k = 1.0 / uFogHeight, dy = max(wp.y, 0.0) - a; // 指数高度雾沿视线积分
+  float ea = exp(-a * k), f = abs(dy) < 0.5 ? ea : (ea - exp(-(a + dy) * k)) / (dy * k);
+  return mix(col, atmosCol(d / max(l, 1e-3)), 1.0 - exp(-l * uFogDen * clamp(f, 0.0, 1.0)));
 }`;
+/** 水面倒影取天色：skyPano(反射方向, lod)。lod 0 最清楚，粗糙水面用 2~4；d.y<0 自动按地平线取 */
+export const GLSL_SKYPANO = /* glsl */ `
+uniform sampler2D uSkyPano;
+vec3 skyPano(vec3 d, float lod) { float e = clamp(asin(clamp(d.y, 0.0, 1.0)) * 0.63661977, 0.0, 1.0); return textureLod(uSkyPano, vec2(atan(d.z, d.x) * 0.15915494 + 0.5, (sqrt(0.1225 + 2.6 * e) - 0.35) / 1.3), lod).rgb; }`;
 /** 焦散：水面以下的受光表面用 caustics(wp, n) 乘到直射光上 */
 export const GLSL_CAUSTICS = /* glsl */ `
 uniform sampler2D uCaustics; uniform float uCausticsAmt;

@@ -1,0 +1,93 @@
+// 经济与经验的唯一出处：售价、经验曲线、淬炼与重斫花费、任务与委托的报酬标尺。
+// 思路：先定「每小时该挣多少、每级该花多久」，再反推数字，而不是逐项拍脑袋。
+import { REGION_ORDER } from '../../core/types';
+import type { MatId, RegionId, Species, Tier } from '../../core/types';
+import { clamp } from '../../core/math';
+import { TTK } from '../fight/api';
+import type { FishInstance, Mood } from '../fight/api';
+import type { GearDef } from '../build/api';
+import type { Cost } from './api';
+
+export const MAX_LV = 60;
+/** 锚点插值：xs 递增 */
+const curve = (xs: number[], ys: number[]) => (x: number) => {
+  if (x <= xs[0]!) return ys[0]!; const n = xs.length; if (x >= xs[n - 1]!) return ys[n - 1]!;
+  let i = 1; while (xs[i]! < x) i++; const t = (x - xs[i - 1]!) / (xs[i]! - xs[i - 1]!); return ys[i - 1]! + (ys[i]! - ys[i - 1]!) * t;
+};
+const LVS = [1, 8, 15, 23, 31, 39, 47, 54, 60];
+/** 该等级通常面对的强度阶 */
+export const powOfLv = curve(LVS, [1.2, 2.9, 4.2, 5.2, 6.2, 7.2, 8.2, 9.2, 10]);
+/** 该等级通常钓的体型级（越往后越少见小鱼，但 7 级以上仍是少数） */
+export const tierOfLv = curve(LVS, [1, 2.8, 3.7, 4.4, 4.9, 5.3, 5.6, 5.8, 6]);
+const ttk = (t: number) => { const f = Math.floor(clamp(t, 1, 10)); return TTK[f]! + ((TTK[f + 1] ?? TTK[f]!) - TTK[f]!) * (t - f); };
+/** 体型级折算的工作量：大鱼费时，但单位时间略亏，留给链与任务去补 */
+export const tierWeight = (tier: number) => Math.pow(ttk(tier) / 10, 0.86);
+
+// ───────────── 售价 ─────────────
+export const COIN_POW = 1.6;
+export const baseValue = (tier: number, pow: number) => 9 * tierWeight(tier) * Math.pow(COIN_POW, pow - 1);
+export const MOOD_VALUE: Record<Mood, number> = { lie: 1.3, ao: 1.2, chen: 1.15, jing: 1.1, juan: 0.75 };
+/** 品相 → 星级 0..5 */
+export const stars = (q: number) => (q >= 95 ? 5 : q >= 80 ? 4 : q >= 60 ? 3 : q >= 40 ? 2 : q >= 20 ? 1 : 0);
+/** 连钓倍率：hops 为换环次数（两条鱼的链 = 1），bonus 为 stats.chain */
+export const chainMul = (hops: number, bonus = 0) => 1 + (0.35 + bonus) * hops + 0.05 * hops * hops;
+/** 个体售价，未含行情、鱼市与 stats.coin */
+export function fishValue(sp: Species, f: FishInstance & { q: number; cm?: number }): number {
+  const size = clamp((f.len - sp.len[0]) / Math.max(1e-6, sp.len[1] - sp.len[0]), 0, 1.5);
+  const v = baseValue(f.tier, f.pow) * sp.value * (0.8 + 0.4 * size) * (0.7 + 0.6 * clamp(f.q / 100)) * (f.q >= 95 ? 1.1 : 1)
+    * (f.big ? 1.6 : 1) * (f.gold ? 5 : 1) * (f.mood ? MOOD_VALUE[f.mood] : 1) * (1 + 0.3 * Math.min(4, f.scar ?? 0)) * (f.cm ?? 1);
+  return Math.max(1, v);
+}
+
+// ───────────── 经验 ─────────────
+export const XP_POW = 1.3;
+export const baseXp = (tier: number, pow: number) => 6 * tierWeight(tier) * Math.pow(XP_POW, pow - 1);
+/** 装备远超此鱼时经验递减，不鼓励回头刷沙丁 */
+export const staleMul = (lv: number, pow: number) => clamp(1 - 0.22 * (powOfLv(lv) - pow - 1.6), 0.2, 1);
+export const FIRST_XP = 3;
+/** 精通升到第 r 阶时额外得几份该鱼经验 */
+export const RANK_XP = [0, 0, 1.5, 3, 5, 9];
+/** 同一种鱼越钓越没长进：精通满了之后经验递减，免得守着一处刷 */
+export const knownMul = (n: number, tier: number) => (tier >= 7 ? clamp(1.2 - 0.05 * n, 0.4, 1) : n < 15 ? 1 : n < 30 ? 0.6 : 0.3);
+export const fishXp = (f: FishInstance, q: number, lv: number) => baseXp(f.tier, f.pow) * (0.85 + 0.3 * clamp(q / 100)) * (f.big ? 1.5 : 1) * (f.gold ? 2 : 1) * staleMul(lv, f.pow);
+/** 一尾之外的平均开销（找鱼、抛竿、等口、起鱼） */
+const CYCLE = 62;
+/** 标尺：该等级的玩家每小时上钩并起获的条数、挣的钱、得的经验（只算钓鱼） */
+export const perHour = (lv: number) => {
+  const t = tierOfLv(lv), p = powOfLv(lv), n = (3600 * 0.62) / (ttk(t) * 1.15 + 34 + (CYCLE - 34) * clamp((t - 1) / 2));
+  return { n, coin: n * baseValue(t, p) * 1.15, xp: n * baseXp(t, p) };
+};
+/** 每升一级预期的小时数：8 分钟到 3 级，约 2 小时到 8 级，60 级约 32 小时 */
+export const lvHours = (lv: number) => [0, 0.055, 0.08, 0.24, 0.33, 0.38, 0.42, 0.46][lv] ?? curve([8, 15, 23, 31, 39, 47, 54, 59], [0.48, 0.52, 0.54, 0.56, 0.6, 0.66, 0.72, 0.8])(lv);
+/** 钓鱼之外的经验（任务、委托、首见、升阶）约占四成半 */
+const XP_SIDE = 1.8;
+export const xpNeed = (lv: number) => (lv >= MAX_LV ? Infinity : Math.round((perHour(lv).xp * lvHours(lv) * XP_SIDE) / 5) * 5 || 5);
+/** 满级后溢出的经验折成钱 */
+export const XP_TO_COIN = 0.6;
+
+// ───────────── 报酬标尺 ─────────────
+/** 「相当于 minutes 分钟钓鱼」的报酬。任务作者请用它定 reward：主线小任务 6~10 分钟、章末 30 分钟、支线 8~15 分钟 */
+export function questReward(lv: number, minutes: number): { coin: number; xp: number } {
+  const h = perHour(lv), k = minutes / 60; const nice = (v: number) => { const m = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, v))) - 1)) * 5; return Math.max(5, Math.round(v / m) * m); };
+  return { coin: nice(h.coin * k), xp: nice(h.xp * k) };
+}
+/** 海域章节的代表等级（带中点） */
+export const chapterLv = (ch: number) => [1, 4, 11, 18, 26, 34, 42, 50, 57, 59][clamp(ch, 0, 9)]!;
+
+// ───────────── 器 ─────────────
+/** 阶对应的产地海域，重斫与高阶改装按它要精魄 */
+export const regionOfTier = (t: number): RegionId => REGION_ORDER[clamp(Math.round(t) - 3, 0, 7)]!;
+export const gearPriceRef = (tier: number) => 80 * Math.pow(2.25, tier - 1);
+/** 淬炼到 +n（n 为目标值 1..10）。不会失败，只会心疼 */
+export function temperCost(def: Pick<GearDef, 'tier' | 'rarity'>, eff: number, n: number, off = 0): Cost {
+  const t = Math.max(def.tier, eff), c = gearPriceRef(t) * 0.16 * (0.6 + 0.4 * n) * (0.85 + 0.1 * def.rarity) * (1 - off);
+  const mats: Partial<Record<MatId, number>> = { iron: 1 + Math.floor(n * 0.8) };
+  if (n >= 4) mats[`core:${regionOfTier(t)}`] = n - 3;
+  return { coin: Math.max(5, Math.round(c / 5) * 5), mats, pearl: n >= 9 ? n - 8 : undefined };
+}
+/** 重斫：把有效阶提到 to */
+export function forgeCost(def: Pick<GearDef, 'rarity'>, to: number, off = 0): Cost {
+  return { coin: Math.round((gearPriceRef(to) * 0.75 * (1 - off)) / 10) * 10, mats: { silk: 2 + Math.floor(to / 2), [`core:${regionOfTier(to)}`]: 2 + def.rarity - 3 + Math.floor(to / 3) }, pearl: Math.max(1, def.rarity - 2) };
+}
+/** 舱位占用：大鱼绑在船舷也算数；9 级以上放归，不占 */
+export const holdCost = (tier: Tier | number) => (tier >= 9 ? 0 : tier >= 7 ? 3 : tier >= 5 ? 2 : 1);

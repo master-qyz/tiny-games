@@ -18,4 +18,8 @@ export interface AudioApi {
   /** 直接喂搏鱼事件，内部映射为声音与音乐层次 */
   fight(ev: FightEvent, s: FightState): void;
   suspend(): void; resume(): void;
+  /** 估计的输出延迟秒数（采样排上到耳朵听见）。可作为 FightSetup.latency 的缺省值；蓝牙耳机仍以「对拍校准」为准 */
+  readonly latency?: number;
+  /** 当前曲子的拍位；无曲时 null。供界面与镜头跟拍 */
+  beat?(): { bpm: number; phase: number; bar: number } | null;
 }
