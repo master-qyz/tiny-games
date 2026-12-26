@@ -121,3 +121,5 @@
 - `coach` 只写「此刻手上该怎么做」，跟玩家从画面上看得到的一样多：没给玩家看见的，不许写进去。`k` 换了就是新的一回，机器人会重新反应一次，也可能看漏。
 - 平衡旋钮依次是：规矩里的数、`stat`、`hurt`（失手多疼）、`stam`（打多久）。`d` 留在 0.2~0.8。
 - `step` 返回 true 时鱼不再自己选招，要出招得自己 `n.play()`。
+- `n.fx(id)` 同时管特效和声音。词表：`元素.形状`，元素 `thunder ice water fire wind blood ink gold spirit sound iron wood`，形状 `burst ring beam rain field shield trail mark shatter chain`；只要声音就用 `src/audio/sfx.ts` 里的名字（`splash.m`、`bell.temple`、`note.0`~`note.4` 等）。
+- 试跑浏览器：`flock .shots/gl.lock node tools/play.mjs named --id=<id> --solo --q=low --at=8,20,40 --out=.shots/<自己的目录>`，一次只许一个人开浏览器。

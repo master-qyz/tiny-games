@@ -19,12 +19,12 @@ const zhanggui = (): Rule => {
       if (e < 0) { if (n.idle && (q -= dt) <= 0) { e = 0; done = false; no++; const L = clamp(Math.hypot(f.x - n.boat.x, f.z - n.boat.z), 8, 15); cx = n.boat.x + hx * L; cz = n.boat.z + hz * L; slots = n.rng.shuffle([0, 1, 2, 3, 4]); swaps = n.left < 0.5 ? 3 : 2; n.say('换位了，看线'); } return; }
       // 换位的戏：散开 → 对调几回 → 停住
       n.hush(1.2); n.safe(); const was = e; e += dt; const T0 = 0.8, T1 = T0 + swaps * 0.62;
-      for (let k = 0; k < swaps; k++) if (was < T0 + k * 0.62 && e >= T0 + k * 0.62) { const a = n.rng.int(1, FREE), b = slots[0]!; slots[0] = slots[a]!; slots[a] = b; if (n.rng.chance(0.6)) { const c = n.rng.int(1, FREE), d = n.rng.int(1, FREE), t = slots[c]!; slots[c] = slots[d]!; slots[d] = t; } n.fx('swap', 0.4, { x: cx, y: -0.2, z: cz }); }
+      for (let k = 0; k < swaps; k++) if (was < T0 + k * 0.62 && e >= T0 + k * 0.62) { const a = n.rng.int(1, FREE), b = slots[0]!; slots[0] = slots[a]!; slots[a] = b; if (n.rng.chance(0.6)) { const c = n.rng.int(1, FREE), d = n.rng.int(1, FREE), t = slots[c]!; slots[c] = slots[d]!; slots[d] = t; } n.fx('water.ring', 0.4, { x: cx, y: -0.2, z: cz }); }
       for (let i = 0; i <= FREE; i++) { const v = FIVE[slots[i]!]!; at[i] = { x: cx + rx * v[0] * 4 + hx * (v[1] * 3.4 - 0.8), z: cz + rz * v[0] * 4 + hz * (v[1] * 3.4 - 0.8) }; if (i) move(i - 1, at[i]!.x, cy, at[i]!.z, 7); }
       const p = at[0]!, k = 1 - Math.exp(-7 * dt); f.x += (p.x - f.x) * k; f.z += (p.z - f.z) * k; f.y = damp(f.y, cy, 5, dt); f.yaw = Math.atan2(-hx, -hz) + 1.4; n.S.b.pull = 0.42;
       const dir = FIVE[slots[0]!]!, open = e >= T1 + 0.18; if (open) n.st.coach = { k: 'p' + no, lean: dir, keep: [0.4, 0.62], at: n.s.t - (e - T1 - 0.18) + SET, win: 0.3 };
       for (let i = 0; i <= FREE; i++) n.mark('r' + i, { kind: 'ring', x: at[i]!.x, y: 0.02, z: at[i]!.z, r: 0.9, a: open ? 0.7 : 0.18, hue: 'white', v: open ? clamp(1 - (e - T1 - 0.18) / HOLD) : 1 });
-      if (e >= T1 + 0.18 + HOLD || done) { if (!done) { n.punish(1.3); n.say('它数完人，走了'); n.fx('splash', 0.5, { x: f.x, y: 0, z: f.z }); } e = -1; q = n.rng.range(3.6, 5.2); n.noMark('r*'); }
+      if (e >= T1 + 0.18 + HOLD || done) { if (!done) { n.punish(1.3); n.say('它数完人，走了'); n.fx('splash.m', 0.5, { x: f.x, y: 0, z: f.z }); } e = -1; q = n.rng.range(3.6, 5.2); n.noMark('r*'); }
       return true;
     },
     event(n, ev) {
@@ -42,13 +42,13 @@ const santuishuan = (): Rule => {
   return {
     init(n) { show(n); n.guard = 0.5; },
     step(n, dt) {
-      if (free > 0) { free -= dt; n.vul = 2.3; n.guard = 1.3; if (free <= 0) { open = 0; round++; n.say(round > 1 ? '又锁上了。手上慢了些' : '咔、咔、咔。又锁上了'); n.fx('clank', 1); show(n); } else if (free < 2.5) show(n); }
+      if (free > 0) { free -= dt; n.vul = 2.3; n.guard = 1.3; if (free <= 0) { open = 0; round++; n.say(round > 1 ? '又锁上了。手上慢了些' : '咔、咔、咔。又锁上了'); n.fx('iron.ring', 1); show(n); } else if (free < 2.5) show(n); }
       else { n.vul = 0.1; n.guard = 0.5; }
       const f = n.fish, left = free > 0 ? 0 : 3 - Math.floor(open); for (let i = 0; i < 3; i++) { const on = i < left; if (on) n.mark('b' + i, { kind: 'post', x: f.x, y: f.y + 0.35 + i * 0.16, z: f.z, r: 0.3, yaw: f.yaw, a: 0.95, hue: open % 1 && i === left - 1 ? 'red' : 'gold' }); else n.noMark('b' + i); }
     },
     judged(n, e) {
       if (e.grade === 'miss') { if (free <= 0 && open % 1 && n.ease < 1.3) { open = Math.floor(open); n.say('撬开一半，又弹回去了'); show(n); } return; } if (free > 0) return;
-      const was = Math.floor(open); open = Math.min(3, open + (e.grade === 'perfect' ? 1 : 0.5)); if (Math.floor(open) > was) { n.fx('clank', 1); n.slow(0.45, 0.35); n.chip(0.03); n.say(['', '开了一道', '开了两道', '门开了，快'][Math.floor(open)]!); } else n.say('松了一半');
+      const was = Math.floor(open); open = Math.min(3, open + (e.grade === 'perfect' ? 1 : 0.5)); if (Math.floor(open) > was) { n.fx('iron.ring', 1); n.slow(0.45, 0.35); n.chip(0.03); n.say(['', '开了一道', '开了两道', '门开了，快'][Math.floor(open)]!); } else n.say('松了一半');
       if (open >= 3) { free = (9.5 - round) * n.ease; n.posture(22); n.jin(15); n.fx('gold.ring', 1.4); } show(n);
     },
   };
