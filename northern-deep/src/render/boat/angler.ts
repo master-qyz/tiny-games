@@ -33,9 +33,9 @@ export class Angler {
   private pos = new THREE.Vector3(1e9, 0, 0); private face = 0; private walk = 0; private yawV = 0; private cape = Array.from({ length: NCAPE + 4 }, () => ({ p: V(), v: V(), on: false })); private chestQ = Q(); private chestP = V(); private pelQ = Q(); private pelP = V(); private headQ = Q(); private headP = V();
   private lean = [0, 0]; private bend = 0; private bendV = 0; private wob = V(); private wobV = V(); private tipPrev = V(); private lineDir = new THREE.Vector3(0, -1, 0); private mode = ''; private since = 0; private jig = 0;
   tris = 0;
-  constructor(mat: THREE.Material, parent: THREE.Object3D, det: number) {
+  constructor(mat: THREE.Material, /** 蒙皮与普通网格要各用各的材质，共用会让 three 每帧重取程序 */ skin: THREE.Material, parent: THREE.Object3D, det: number) {
     const m = anglerMesh(det); this.tris = m.tris; const g = m.build(); for (let i = 0; i < NBONE; i++) { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrix.makeTranslation(...REST[i]!); this.bones.push(b); this.root.add(b); }
-    this.mesh = new THREE.SkinnedMesh(g, mat); this.mesh.bind(new THREE.Skeleton(this.bones, REST.map((r) => new THREE.Matrix4().makeTranslation(-r[0], -r[1], -r[2]))), new THREE.Matrix4()); this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true; this.root.add(this.mesh); this.root.matrixAutoUpdate = false; parent.add(this.root);
+    this.mesh = new THREE.SkinnedMesh(g, skin); this.mesh.bind(new THREE.Skeleton(this.bones, REST.map((r) => new THREE.Matrix4().makeTranslation(-r[0], -r[1], -r[2]))), new THREE.Matrix4()); this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true; this.root.add(this.mesh); this.root.matrixAutoUpdate = false; parent.add(this.root);
     // 茶具：杯随手，壶在脚边，只在坐着时出现
     const c = new Mesher('tea'); c.use(paint(K.PLAIN, [0.46, 0.45, 0.4], 0.2)); c.lathe([[0, -0.028], [0.02, -0.028], [0.022, -0.022], [0.034, 0.0], [0.038, 0.026], [0.035, 0.026], [0.03, 0.004], [0, -0.008]], 12); c.use(paint(K.PLAIN, [0.13, 0.05, 0.01], 0.05)); c.with(xf(0, 0.013, 0), () => c.lathe([[0.034, 0], [0, 0.0006]], 10)); this.tea = new THREE.Mesh(c.build(), mat); this.tea.castShadow = true; this.tea.matrixAutoUpdate = false; this.root.add(this.tea);
   }

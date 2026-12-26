@@ -43,7 +43,7 @@ const say = (c: Core, id: string, l?: Line[]) => { if (l?.length) c.emit({ k: 'd
 function enter(c: Core, d: QuestDef, q: QuestState) { const st = stepOf(d, q); q.prog = st ? [0] : []; delete q.seen; if (st) here(c, q, st.goal); }
 /** 「去某处」：接到时可能人已经在那儿，也可能到了却时辰不对，所以每秒复查 */
 function here(c: Core, q: QuestState, g: Goal, env?: EnvState) {
-  if (g.g !== 'go' || c.s.region !== g.region || !inHours(env?.time ?? c.s.time, g.hours) || (env && g.weather && !g.weather.includes(env.weather))) return;
+  if (g.g !== 'go' || c.s.region !== g.region || !inHours(env?.clock ?? env?.time ?? c.s.time, g.hours) || (env && g.weather && !g.weather.includes(env.weather))) return;
   if (g.zone ? c.zone === g.zone : !g.harbor || sameHarbor(c.s.docked, g.harbor)) q.prog[0] = 1;
 }
 export function whereabouts(c: Core, env?: EnvState) { for (const q of c.s.quests) { const d = c.qmap.get(q.id), st = d && stepOf(d, q); if (st) here(c, q, st.goal, env); } }

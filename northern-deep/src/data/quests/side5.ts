@@ -112,7 +112,7 @@ export const SIDE5: QuestDef[] = [
     'hanjiang|你替我钓一竿。按我的规矩：不用技，不失手。',
     'you|你在哪儿看？',
     'hanjiang|你船上。'] },
-    st('带着寒江，不用技、不失手，钓一条四级以上的鱼', { g: 'catch', region: R, tierMin: 4, noSkill: true, noMiss: true, n: 1 }, 'l1'),
+    st('带着寒江，不用技、不失手，钓一条四阶以上的鱼', { g: 'catch', region: R, tierMin: 4, noSkill: true, noMiss: true, n: 1 }, 'l1'),
     talk('hanjiang', '送他回旧寨', '-',
       '|他头一回坐在别人船上。坐得很直。',
       'hanjiang|原来你是这样钓的。',

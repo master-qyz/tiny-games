@@ -100,7 +100,7 @@ export const SHUANGMEN: Species[] = [
     moves: [{ id: 'roll', p: { turns: 2.5 } }, { id: 'gulp', w: 0.6 }, { id: 'shock', w: 0.7 }, { id: 'twist', from: 2 }],
     strings: [{ seq: ['gulp', 'roll'] }, { seq: ['shock', 'twist'], from: 2 }], motif: { notes: [2, 3, 2, 0, 2], beats: [1, 0.5, 0.5, 1, 1], bpm: 64, timbre: 'voice' },
     look: { body: 'jelly', h: 0.45, w: 0.5, eye: 0, tail: 'none', col: { back: [0.58, 0.1, 0.02], side: [0.82, 0.28, 0.05], belly: [0.92, 0.56, 0.18], fin: [0.76, 0.3, 0.09] }, pat: { kind: 'stripesV', scale: 8, amt: 0.5, col: [0.4, 0.05, 0.02] }, translucent: 0.55, extras: ['streamers', 'beard'], swim: { freq: 0.6, amp: 1.2 } },
-    value: 1.2, tactic: '触手打着旋缠上来，反着它转，转够了再收；后头它会转到一半变卦。伞边一亮就是要蜇人，什么都别碰。', lore: '触手能拖出三十多米，比大多数船都长。它没有脑子，没有心，也没有恶意。被蜇过的人都说，最后这条最气人。',
+    value: 1.2, tactic: '触手打着旋缠上来，反着它转，转够了再收；后头它会转到一半变卦。伞边一亮就是要蜇人，什么都别碰。', lore: '触手能拖出三十多米，比大多数船都长。被蜇过的人想找它讲理，绕着它划了一整圈，没找着脸。',
   },
   {
     id: 'shuisha', name: '睡鲨', epithet: '四百年没睡醒', regions: ['shuangmen'], tier: 7, rarity: 3, clan: 'ancient', len: [4, 6.6], k: 0.0085,

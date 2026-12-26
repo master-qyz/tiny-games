@@ -85,7 +85,7 @@ export const SIDE6: QuestDef[] = [
     'hanjiang|比静。',
     'hanjiang|钓上来，弦上一点伤没有。',
     'hanjiang|别跟它较劲。它走，你就让它走一段。'] },
-    st('弦韧始终九成以上，钓一条四级以上的鱼', { g: 'catch', region: R, tierMin: 4, hpMin: 0.9, n: 1 }, 'n2'),
+    st('弦韧始终九成以上，钓一条四阶以上的鱼', { g: 'catch', region: R, tierMin: 4, hpMin: 0.9, n: 1 }, 'n2'),
     talk('hanjiang', '找寒江', '-',
       'hanjiang|你赢。',
       'you|你的呢？',

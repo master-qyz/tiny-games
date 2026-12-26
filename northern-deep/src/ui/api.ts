@@ -9,7 +9,7 @@ export type PanelId = 'fishshop' | 'gear' | 'forge' | 'school' | 'soul' | 'loado
 export interface DialogLine {
   who?: string; text: string; mood?: string; choices?: string[];
   /** 与 choices 一一对应：给出字符串即「不可选」，灰着并写明原因，点了只会摇头 */ offs?: (string | null | undefined)[];
-  /** 与 choices 一一对应：右侧小注，如「花 320 金鳞币」 */ notes?: (string | null | undefined)[];
+  /** 与 choices 一一对应：右侧小注，如「花 320 铜钱」 */ notes?: (string | null | undefined)[];
   /** 给了标题就排成一张「奇遇卡」：标题在上，前文留在纸上不清，选项列在卡里。一批里任一句带即可 */ title?: string;
 }
 export interface SailHudInfo { region: RegionDef; env: EnvState; speed: number; throttle: number; x: number; z: number; yaw: number; zone: string | null; hint: string | null; prompt: { act: string; label: string; /** 键位小标 */ key?: string }[]; depth: number; hold: [number, number]; objective: string | null; markers: { x: number; z: number; kind: string; label?: string; main?: boolean }[]; day?: number; /** 主线目标的来路，如「主线 · 弦外之音」 */ quest?: string }

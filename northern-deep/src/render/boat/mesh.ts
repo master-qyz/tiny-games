@@ -138,7 +138,10 @@ export class Mesher {
   }
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(), nv = this.p.length / 3, n8 = new Int8Array(nv * 4);
-    for (let i = 0; i < nv; i++) { _n.set(this.n[i * 3]!, this.n[i * 3 + 1]!, this.n[i * 3 + 2]!).normalize(); n8[i * 4] = Math.round(_n.x * 127); n8[i * 4 + 1] = Math.round(_n.y * 127); n8[i * 4 + 2] = Math.round(_n.z * 127); }
+    const flat = new Map<number, number>(); for (let i = 0; i < nv; i++) if (Math.hypot(this.n[i * 3]!, this.n[i * 3 + 1]!, this.n[i * 3 + 2]!) < 1e-6) flat.set(i, -1);
+    if (flat.size) this.ix.forEach((v, k) => { if (flat.has(v)) flat.set(v, k - (k % 3)); }); // 收尖处法线会抵消成零，着色器一归一化就是坏像素：借所在三角的面法线
+    const at = (v: number, o: THREE.Vector3) => o.set(this.p[v * 3]!, this.p[v * 3 + 1]!, this.p[v * 3 + 2]!);
+    for (let i = 0; i < nv; i++) { _n.set(this.n[i * 3]!, this.n[i * 3 + 1]!, this.n[i * 3 + 2]!); const t = flat.get(i); if (t !== undefined) { if (t >= 0) { const a = at(this.ix[t]!, new THREE.Vector3()); _n.crossVectors(at(this.ix[t + 1]!, _b).sub(a), at(this.ix[t + 2]!, _c).sub(a)); } if (_n.lengthSq() < 1e-16) _n.set(0, 1, 0); } _n.normalize(); n8[i * 4] = Math.round(_n.x * 127); n8[i * 4 + 1] = Math.round(_n.y * 127); n8[i * 4 + 2] = Math.round(_n.z * 127); }
     const u8 = (a: number[]) => Uint8Array.from(a, (x) => Math.max(0, Math.min(255, Math.round(x * 255))));
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(n8, 4, true));
     g.setAttribute('aC', new THREE.BufferAttribute(u8(this.c), 4, true)); g.setAttribute('aM', new THREE.BufferAttribute(u8(this.m), 4, true)); g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(this.t), 2));

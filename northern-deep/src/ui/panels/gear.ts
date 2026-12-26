@@ -12,7 +12,7 @@ import { type Kid, GEAR_NAME, RARITY, diff, diffLine, diffList, filter, keeper, 
 import './town.css';
 
 const SLOTS: GearSlot[] = ['rod', 'reel', 'line', 'hook'];
-const ROLE = { rod: '管伤害、弹韧与倾竿', reel: '管收线、曳力与放线', line: '管弦韧、弦强与线长', hook: '管咬钩、顿竿与品相' } as const;
+const ROLE = { rod: '管缓冲、顿竿与倾竿', reel: '管收线、放线与弦长', line: '管弦韧、弦强与张力', hook: '管咬钩、破势与连钓' } as const;
 /** 小图：形随部位，色随稀有度。真模型在手里，这里只要一眼分得清 */
 export function gearArt(d: GearDef, tier: number, size = 44) {
   const col = ['', '#6d7a72', '#2f7a6b', '#2f6c9a', '#7a4aa6', '#a8681a'][d.rarity]!, n = Math.min(5, 1 + Math.floor(tier / 2));
@@ -64,7 +64,7 @@ function gearPanel(c: PanelCtx, mode: 'gear' | 'forge') {
         h('section.fg-s', null, h('h4', null, h('b.brush', null, '重斫'), h('small', null, '整件拆开重做，往上提一阶。只有稀有以上值得')), d.rarity < 3 ? h('p.txt', null, `「${d.name}」是${RARITY[d.rarity]}货，阿弦看了看，没有伸手。`) : t >= 10 ? h('p.txt', null, '十阶了，再往上没有更好的木头。') : [h('div.fg-t', null, h('span', null, tierText(t)), icon('next'), h('b', null, tierText(t + 1))), diffList(D2.slice(0, 6)), h('div.btns', null, price(P.price('forge:' + sel), P.s), btn(`重斫到${tierText(t + 1)}`, async () => { if (!(await c.confirm({ title: '拆开重做？', text: `「${d.name}」提到${tierText(t + 1)}，淬炼与器性都保留，花掉的料不退。`, ok: '动手' }))) return; if (c.run({ c: 'forge', id: sel })) { flash = `重新上了漆。${d.name}现在是${tierText(t + 1)}`; draw(); } }, { kind: 'seal', id: 'reforge', off: can2 })), can2 && h('p.dim', null, can2)])));
   }
   c.tabs(SLOTS.map((s) => ({ id: s, name: GEAR_NAME[s] })), (id) => { slot = id as GearSlot; sel = mode === 'forge' ? eq()[slot] ?? '' : ''; flash = ''; draw(); }, SLOTS.includes(c.arg as GearSlot) ? (c.arg as string) : 'rod');
-  c.foot.replaceChildren(h('div.foot-l', null, h('span.dim', null, '装备阶 '), h('b.n', null, P.loadout().gear.toFixed(2)), h('span.dim', null, '竿轮弦钩折算出来的底子，弦强与力道都跟着它。比鱼低一阶就吃力，低两阶别硬来')), fog ? btn('走了', () => c.close(), { kind: 'quiet' }) : mode === 'gear' ? btn('淬炼与重斫', () => c.ui.open('forge', slot), { icon: 'up' }) : btn('回铺子', () => c.close(), { kind: 'quiet' }));
+  c.foot.replaceChildren(h('div.foot-l', null, h('span.dim', null, '装备阶 '), h('b.n', null, P.loadout().gear.toFixed(2)), h('span.dim', null, '竿轮弦钩折算出来的底子，弦强与伤害都跟着它。比鱼低一阶就吃力，低两阶别硬来')), fog ? btn('走了', () => c.close(), { kind: 'quiet' }) : mode === 'gear' ? btn('淬炼与重斫', () => c.ui.open('forge', slot), { icon: 'up' }) : btn('回铺子', () => c.close(), { kind: 'quiet' }));
   return { size: 'full' as const, refresh: () => { draw(); c.foot.querySelector('b.n')!.textContent = P.loadout().gear.toFixed(2); }, key: (k: string) => popKey(c, k) };
 }
 registerPanel('gear', (c) => gearPanel(c, 'gear')); registerPanel('forge', (c) => gearPanel(c, 'forge'));

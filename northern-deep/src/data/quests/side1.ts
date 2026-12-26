@@ -24,7 +24,7 @@ export const SIDE1: QuestDef[] = [
     'laotian|胖橘涨价了。它说这叫封口费。',
     'laotian|你给我弄两条，要小的，别太精神。',
     'laotian|太好了她不信。她知道我什么水平。'] },
-    st('钓两条不到三十五厘米的鱼，不是沙丁', { g: 'catch', region: R, tierMin: 2, sizeMax: 0.35, n: 2 }, 'q2'),
+    st('钓两条二阶以上、不到三十五厘米的鱼', { g: 'catch', region: R, tierMin: 2, sizeMax: 0.35, n: 2 }, 'q2'),
     talk('laotian', '悄悄交给老田', null,
       'laotian|对对对，就这个丑劲儿。',
       '|他把鱼往身上蹭了蹭，闻了闻自己。',

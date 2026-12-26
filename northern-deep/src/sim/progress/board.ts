@@ -46,10 +46,10 @@ function draft(c: Core, rg: RegionId, g: Rng): Draft | null {
     d = { w: { sp: x.id, n: 1, sizeMin }, r: `一条 ${cnLen(sizeMin)}以上的${x.name}`, kind: 'n', min: oneMin(x.tier) * (1.8 + 0.6 * x.rarity) * Math.min(5, 0.8 / (1 - q)), hard: 1 + q * 2, tail };
   } else if (kind === 'quality') {
     const tm = clamp(topTier - g.int(0, 2), 2, 6), n = g.int(1, 3), qm = g.pick(hardOk ? [60, 70, 80, 90] : [50, 60, 70]);
-    d = { w: { tierMin: tm, n, qualityMin: qm }, r: `${cn(n)}条${cn(tm)}级往上、品相过${cn(qm)}的鱼`, kind: 'n', min: n * oneMin(tm + 0.7) * (1 + (qm - 40) / 45), hard: (qm - 40) / 14, tail };
+    d = { w: { tierMin: tm, n, qualityMin: qm }, r: `${cn(n)}条${cn(tm)}阶往上、品相过${cn(qm)}的鱼`, kind: 'n', min: n * oneMin(tm + 0.7) * (1 + (qm - 40) / 45), hard: (qm - 40) / 14, tail };
   } else if (kind === 'chain') {
     const n = lv < 6 ? 2 : g.int(2, hardOk ? (lv >= 30 ? 5 : 4) : 3), tm = g.chance(0.4) ? clamp(topTier - 1, 3, 7) : undefined;
-    d = { w: { n: 1, chainMin: n, tierMin: tm }, r: tm ? `一条${cn(n)}环以上的链，末了那条要${cn(tm)}级往上` : `一条${cn(n)}环以上的链`, kind: 'c', min: 2 + n * oneMin(topTier - 0.5) * 1.35, hard: n - 1, tail };
+    d = { w: { n: 1, chainMin: n, tierMin: tm }, r: tm ? `一条${cn(n)}环以上的链，末了那条要${cn(tm)}阶往上` : `一条${cn(n)}环以上的链`, kind: 'c', min: 2 + n * oneMin(topTier - 0.5) * 1.35, hard: n - 1, tail };
   } else if (kind === 'tech') {
     const ts = [...new Set(pool.filter((q) => q.tier <= topTier + 1).flatMap((q) => q.moves.map((m) => MOVE_MAP.get(m.id)!.tech)))].filter((t) => t !== 'steer' || G >= 4); if (!ts.length) return null; const t = g.pick(ts), n = g.int(5, 9) + Math.floor(lv / 12);
     const v = [`把「${TECH_INFO[t].ch}」字诀使对${cn(n)}次`, `用${TECH_INFO[t].name}拆下${cn(n)}招`];
@@ -57,7 +57,7 @@ function draft(c: Core, rg: RegionId, g: Rng): Draft | null {
   } else if (kind === 'mood') {
     const m = g.pick(Object.keys(MOOD_INFO) as Mood[]), n = g.int(1, 3); d = { w: { mood: m, n, tierMin: Math.max(1, topTier - 2) }, r: `${cn(n)}条带「${MOOD_INFO[m].ch}」脾气的鱼`, kind: 'n', min: n * oneMin(topTier - 1) * 5, hard: 1.4, tail };
   } else {
-    const tm = clamp(topTier - g.int(0, 1), 2, 7), n = g.int(2, 4); d = { w: { tierMin: tm, n }, r: `${cn(n)}条${cn(tm)}级往上的鱼`, kind: 'n', min: n * oneMin(tm + 0.4) * 1.3, hard: 0.6, tail };
+    const tm = clamp(topTier - g.int(0, 1), 2, 7), n = g.int(2, 4); d = { w: { tierMin: tm, n }, r: `${cn(n)}条${cn(tm)}阶往上的鱼`, kind: 'n', min: n * oneMin(tm + 0.4) * 1.3, hard: 0.6, tail };
   }
   // 附加条件：等级越高越爱刁难，最多两条，且不与主体打架
   const add: [string, number][] = d.kind === 't' ? [] : [['slot', 1.4], ['noSkill', lv >= 4 ? 1.2 : 0], ['noMiss', lv >= 6 ? 1 : 0], ['tech', d.w.sp ? 1.2 : 0], ['within', lv >= 8 && d.kind === 'n' ? 1 : 0], ['weather', d.w.sp ? 0 : 0.8], ['early', lv >= 10 ? 0.8 : 0], ['strings', lv >= 12 && (d.w.tierMin ?? 0) >= 3 ? 0.7 : 0]];

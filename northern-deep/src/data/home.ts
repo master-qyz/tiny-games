@@ -60,7 +60,7 @@ export const HOME: HomeDef[] = [
   ] },
   { id: 'shaichang', name: '晒场', keeper: 'pangju', ch: '晒', blurb: '竹竿、麻绳、好太阳，以及一只看守鱼干的猫。它监守自盗。', levels: [
     L(4, 220, { wood: 12 }, '支起竹竿：不在的时候，鱼干也在替你挣钱。最多攒 6 小时。', { dryCoin: 2, dryBait: 1, capHours: 6, offRate: 0.5 }),
-    L(13, 2300, { wood: 24, 'core:qianyu': 3 }, '多占一片沙：产量加倍，附带木料铁料，攒 10 小时。', { dryCoin: 3, dryBait: 1.5, dryMat: 1, capHours: 10, offRate: 0.6 }),
+    L(13, 2300, { wood: 24, 'core:qianyu': 3 }, '多占一片沙：晒得更多，附带木料铁料，攒 10 小时。', { dryCoin: 3, dryBait: 1.5, dryMat: 1, capHours: 10, offRate: 0.6 }),
     L(24, 9800, { wood: 38, silk: 10, 'core:chenzhou': 5 }, '学会看云：攒 14 小时，离线也有七成产出。', { dryCoin: 4, dryBait: 2, dryMat: 2, capHours: 14, offRate: 0.7 }),
     L(35, 39000, { wood: 60, silk: 22, 'core:liuli': 6 }, '夜里点篝火接着烘：攒 20 小时，离线八成五。', { dryCoin: 5, dryBait: 3, dryMat: 3, capHours: 20, offRate: 0.85 }),
     L(49, 128000, { wood: 90, silk: 40, 'core:shuangmen': 8 }, '晒场大到能在上面放风筝：离线不打折，攒 30 小时。猫胖了一圈。', { dryCoin: 7, dryBait: 4, dryMat: 5, capHours: 30, offRate: 1 }, undefined, 3),
@@ -104,8 +104,8 @@ export const TEAS: TeaDef[] = [
   { id: 'jiang', name: '姜枣茶', coin: 1, desc: '暖到指尖。弦韧上限 +8。', mods: { lineHp: { add: 8 } } },
   { id: 'he', name: '荷叶茶', coin: 1.5, desc: '有水面的味道。鱼来得快 15%。', mods: { bite: { mul: 1.15 } } },
   { id: 'cha', name: '炒青', coin: 1.5, desc: '一口下去只想干活。劲多得 10%。', mods: { jinGain: { mul: 1.1 } } },
-  { id: 'yan', name: '岩茶', coin: 2, desc: '石头的脾气。弦强 6%。', mods: { strength: { mul: 1.06 } } },
-  { id: 'lei', name: '雷后新芽', coin: 2.5, desc: '打过雷才肯冒头。架势伤 10%。', mods: { posture: { mul: 1.1 } } },
+  { id: 'yan', name: '岩茶', coin: 2, desc: '石头的脾气。弦强多 6%。', mods: { strength: { mul: 1.06 } } },
+  { id: 'lei', name: '雷后新芽', coin: 2.5, desc: '打过雷才肯冒头。架势伤多 10%。', mods: { posture: { mul: 1.1 } } },
   { id: 'yue', name: '月下白', coin: 3, desc: '据说金色的东西都爱闻。金鳞率加五成。', mods: { gold: { mul: 1.5 } } },
   { id: 'wu', name: '无名茶', coin: 4, desc: '摊主也说不上来。什么都好了一点点。', mods: { power: { mul: 1.05 }, window: { mul: 1.03 }, quality: { mul: 1.1 }, xp: { mul: 1.05 } } },
 ];

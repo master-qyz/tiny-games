@@ -84,7 +84,7 @@ export const SIDE7: QuestDef[] = [
     'pangju|你去找。走路轻一点。它尾巴长。'] },
     find('xuetuan', '在浮冰汀附近找雪团', 's1', 1, '|你踩到一堆雪。雪「嗷」了一声。'),
     talk('xuetuan', '跟它说老板在找它', null,
-      'xuetuan|我写了信。每个月都写。',
+      'xuetuan|我写了信。每天都写。',
       '|它推过来一叠纸。雪白的，一个字也没有。',
       'xuetuan|用的雪水。省墨。'),
     talk('pangju', '交差', null,

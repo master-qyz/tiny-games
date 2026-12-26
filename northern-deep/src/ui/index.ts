@@ -88,7 +88,7 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   }, true);
 
   // ───── 进度事件 → 提示与横幅。小额的钱与经验由起鱼卡片呈现，这里只报大事 ─────
-  const itemName = (id: string) => GEAR_MAP.get(id)?.name ?? BAIT_MAP.get(id)?.name ?? ({ coin: '金鳞币', pearl: '珍珠' } as Record<string, string>)[id] ?? null;
+  const itemName = (id: string) => GEAR_MAP.get(id)?.name ?? BAIT_MAP.get(id)?.name ?? ({ coin: '铜钱', pearl: '珍珠' } as Record<string, string>)[id] ?? null;
   function show(ev: PEvent[]) {
     const mats = new Map<string, number>(), items = new Map<string, number>(); let coin = 0;
     for (const e of ev) switch (e.k) {
@@ -101,7 +101,7 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
       case 'flag': { const n = /^ch([2-9])$/.exec(e.id); if (n && e.v) { const c = CHAPTERS[+n[1]! - 1]; if (c) { const [no, nm] = c.name.split(' '); notes.banner(nm ?? c.name, no, 'chapter'); } } break; } case 'chain': { const c = CHAINS.find((x) => x.id === e.name || x.name === e.name); notes.banner(c?.name ?? e.name, e.first ? c?.poem ?? '第一次连成' : undefined, 'chain'); break; }
       case 'rival': notes.toast(`${SPECIES_MAP.get(e.sp)?.name ?? '它'}记住你了`, 'info'); break; case 'full': notes.toast('舱满了', 'bad'); break; case 'ach': notes.toast(e.name, 'gold'); break; case 'home': notes.toast(`${HOME_MAP.get(e.id)?.name ?? '归岛'}　${cn(e.lv)}级`, 'good'); break; case 'note': notes.toast(e.text, 'info'); break; case 'record': notes.toast(`${SPECIES_MAP.get(e.sp)?.name ?? ''}新纪录　${lenText(e.len)}`, 'gold'); break; default: break;
     }
-    if (coin) notes.toast(`${coin > 0 ? '+' : ''}${num(coin)} 金鳞币`, coin > 0 ? 'good' : 'info'); const join = [...[...mats].map(([k, n]) => `${matLabel(k as Parameters<typeof matLabel>[0])} ${n > 0 ? '+' : ''}${n}`), ...[...items].map(([k, n]) => { const s = itemName(k); return s && `${s}${n === 1 ? '' : ` ×${n}`}`; }).filter((x): x is string => !!x)]; if (join.length) notes.toast(join.slice(0, 4).join('　') + (join.length > 4 ? ' 等' : ''), 'good');
+    if (coin) notes.toast(`${coin > 0 ? '+' : ''}${num(coin)} 铜钱`, coin > 0 ? 'good' : 'info'); const join = [...[...mats].map(([k, n]) => `${matLabel(k as Parameters<typeof matLabel>[0])} ${n > 0 ? '+' : ''}${n}`), ...[...items].map(([k, n]) => { const s = itemName(k); return s && `${s}${n === 1 ? '' : ` ×${n}`}`; }).filter((x): x is string => !!x)]; if (join.length) notes.toast(join.slice(0, 4).join('　') + (join.length > 4 ? ' 等' : ''), 'good');
   }
   return ui;
 }

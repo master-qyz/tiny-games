@@ -184,7 +184,7 @@ export const SOULS_SHUANGMEN: Record<SpeciesId, Passive> = Object.fromEntries([
       },
     }, { tags: ['great'] }),
   soul('xuanying', '冰山', 'damage', 'capsize', 'any',
-    (lv) => `你露出来的本事只是冰山一角：所有伤害另有 ${v(lv, [10, 13, 16])}% 沉到水下存着（至多 10 秒的消耗）。鱼一破势，冰山翻身，全数砸下。` + (lv >= 3 ? '每场一次，弦将断时冰山抢先翻身：替你挡下这一断，弦韧回 20，水下的伤双倍砸出。' : ''), {
+    (lv) => `你露出来的本事只是冰山一角：所有伤害另有 ${v(lv, [10, 13, 16])}% 沉到水下存着（至多存到伤 10）。鱼一破势，冰山翻身，全数砸下。` + (lv >= 3 ? '每场一次，弦将断时冰山抢先翻身：替你挡下这一断，弦韧回 20，水下的伤双倍砸出。' : ''), {
       modDamage(c, d, lv) { if (d.src !== 'soul:xuanying') c.mem.bank = Math.min(10, get(c, 'bank') + (d.amount / unit(c)) * v(lv, [0.1, 0.13, 0.16])); },
       break: (c) => c.after(0.3, (k) => { const b = get(k, 'bank'); k.mem.bank = 0; if (b > 0.05) { hit(k, 'xuanying', b, true); k.fx('ice.burst', 1 + b * 0.1); } }),
       snap(c, lv) { if (lv < 3 || get(c, 'used')) return; c.mem.used = 1; c.after(0.02, (k) => { k.heal(20); const b = get(k, 'bank') * 2; k.mem.bank = 0; if (b > 0) hit(k, 'xuanying', b, true); k.fx('ice.burst', 2); k.time(0.4, 0.6); }); return true; },

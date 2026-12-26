@@ -59,7 +59,7 @@ export const CHENZHOU: Species[] = [
     moves: [{ id: 'ink' }, { id: 'blink', w: 0.6 }, { id: 'falsecue', w: 0.5 }],
     strings: [{ seq: ['ink', 'blink'] }], motif: { notes: [3, 1, 4, 0], beats: [0.25, 0.5, 0.25, 0.75], bpm: 112, timbre: 'pluck' },
     look: { body: 'squid', h: 0.32, w: 0.3, eye: 1.4, tail: 'none', col: { back: [0.3, 0.2, 0.09], side: [0.55, 0.42, 0.24], belly: [0.86, 0.8, 0.7], fin: [0.6, 0.5, 0.34] }, pat: { kind: 'stripesV', scale: 14, amt: 0.75, col: [0.07, 0.045, 0.03] }, extras: ['eyespots'], irid: 0.4, shine: 0.15, swim: { freq: 0.8 } },
-    value: 1.3, tactic: '一团墨出来先别慌，竿挨个指过去，弦抖得实在的那个才是它。墨还没散它就会换到另一边，别在原地等。', lore: '用它的墨写借据，当天乌黑，隔年再看，白纸一张。帆墓集的当铺为此倒过四家，四家的掌柜都姓善。',
+    value: 1.3, tactic: '一团墨出来先别慌，竿挨个指过去，弦抖得实在的那个才是它。墨还没散它就会换到另一边，别在原地等。', lore: '用它的墨写借据，当天乌黑，隔几天再看，白纸一张。帆墓集的当铺为此倒过四家，四家的掌柜都姓善。',
   },
   {
     id: 'sengmao', name: '僧帽', epithet: '一顶会蜇人的帽子', regions: ['chenzhou'], tier: 4, rarity: 2, clan: 'jelly', len: [0.6, 1.2], k: 0.004,

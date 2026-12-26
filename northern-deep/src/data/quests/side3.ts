@@ -80,7 +80,7 @@ export const SIDE3: QuestDef[] = [
     'huolian|这是我打的第一枚钩！你看像不像个问号？',
     'huolian|师父说没鱼会上这种钩。你拿去试试！',
     'huolian|要是没钓上，你就说是鱼太大。'] },
-    st('用火镰的钩，钓一条四级以上的鱼', { g: 'catch', region: R, tierMin: 4, n: 1 }, 'c2'),
+    st('用火镰的钩，钓一条四阶以上的鱼', { g: 'catch', region: R, tierMin: 4, n: 1 }, 'c2'),
     talk('tiegu', '拿去给铁姑看', null,
       '|钩被鱼拽直了。笔直的。',
       'huolian|……是、是鱼太大！',

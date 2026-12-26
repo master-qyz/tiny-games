@@ -28,7 +28,7 @@ function chart(v: View): HTMLElement {
 /** 这条鱼是谁、什么天、多学了什么 */
 export function foeInfo(v: View, f: Foe, gift?: string): Kid {
   const { c, r } = v, sp = SPECIES_MAP.get(f.sp)!, seen = (c.progress.s.dex[f.sp]?.seen ?? 0) > 0, big = f.kind !== 'lord' && f.kind !== 'giant' && !!f.fish.big, heat = r.heat;
-  return [h('h4.xf-n', null, h('b.brush', null, seen ? sp.name : f.kind === 'giant' ? '一座山' : '没见过的'), h('small', null, seen ? sp.epithet : '只看得见影子')), h('div.xf-c', null, chip(f.kind === 'lord' ? '海主' : f.kind === 'giant' ? '天物' : `${cn(sp.tier)}级`), big && chip('巨物', { col: 'var(--cin)' }), seen && f.kind !== 'giant' && chip(lenText(f.fish.len)), chip(`${SLOT_NAME[slotOf(f.time)]} · ${WEATHER_NAME[f.weather]}`, { icon: f.weather in WEATHER_NAME ? f.weather : undefined }), f.fog && chip('大雾，手法字不显', { col: 'var(--cin)' })),
+  return [h('h4.xf-n', null, h('b.brush', null, seen ? sp.name : f.kind === 'giant' ? '一座山' : '没见过的'), h('small', null, seen ? sp.epithet : '只看得见影子')), h('div.xf-c', null, chip(f.kind === 'lord' ? '海主' : f.kind === 'giant' ? '天物' : `${cn(sp.tier)}阶`), big && chip('巨物', { col: 'var(--cin)' }), seen && f.kind !== 'giant' && chip(lenText(f.fish.len)), chip(`${SLOT_NAME[slotOf(f.time)]} · ${WEATHER_NAME[f.weather]}`, { icon: f.weather in WEATHER_NAME ? f.weather : undefined }), f.fog && chip('大雾，手法字不显', { col: 'var(--cin)' })),
     f.moves.length > 0 && h('p.xf-m', null, '新学了 ', f.moves.map((m) => MOVE_MAP.get(m.id)?.name ?? m.id).join('、')), gift && GIFT[gift] && f.kind !== 'giant' && h('p.xf-g', null, h('b.brush', null, GIFT[gift]![0]), GIFT[gift]![1]), heat.stam > 1 && f.kind === 'giant' && h('p.dim', null, '天阶高了，影子也厚了。')];
 }
 /** 没选站的时候，侧栏认字 */

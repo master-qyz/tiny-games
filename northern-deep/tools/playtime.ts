@@ -137,7 +137,7 @@ function see(ev: PEvent[]) {
     case 'ach': news('成就', e.id, e.name, false); break;
     case 'home': news('归岛', e.id + e.lv, `${HOME.find((h) => h.id === e.id)!.name} ${e.lv} 级`); break;
     case 'rival': news('老相识', 'x', '头一条老相识'); break;
-    case 'quest': if (e.state === 'new') { const q = QUESTS.find((x) => x.id === e.id)!; news(q.kind === 'main' ? '主线' : '支线', e.id, q.name); if (q.kind === 'main') { chapter = q.chapter; if (DUMP) writeFileSync(`${DUMP}/${q.id}.json`, p.serialize()); } log(`接：${q.name}`); } if (e.state === 'done') note(`交差：${QUESTS.find((x) => x.id === e.id)!.name}`); if (e.state === 'done') log(`成：${QUESTS.find((x) => x.id === e.id)!.name} lv${S.lv} 文${S.coin} 阶${p.loadout().gear.toFixed(1)}`); break;
+    case 'quest': if (e.state === 'new') { const q = QUESTS.find((x) => x.id === e.id)!; news(q.kind === 'main' ? '主线' : '支线', e.id, q.name); if (q.kind === 'main') { chapter = q.chapter; if (DUMP) writeFileSync(`${DUMP}/${q.id}.json`, p.serialize()); } log(`接：${q.name}`); } if (e.state === 'step') { const q = QUESTS.find((x) => x.id === e.id)!, st = S.quests.find((x) => x.id === e.id); note(`下一步：${q.steps[st?.step ?? 0]?.text ?? ''}`); } if (e.state === 'done') note(`交差：${QUESTS.find((x) => x.id === e.id)!.name}`); if (e.state === 'done') log(`成：${QUESTS.find((x) => x.id === e.id)!.name} lv${S.lv} 文${S.coin} 阶${p.loadout().gear.toFixed(1)}`); break;
     case 'dialog': say(e.id); break;
   }
 }
@@ -150,10 +150,11 @@ function say(id: string) {
 // ───── 地理 ─────
 const geo = (r: RegionId) => { let g = fields.get(r); if (!g) { const f = buildField(REGIONS[r], S.flags); fields.set(r, (g = { f, nav: buildNav(f, { radius: REGIONS[r].radius, draft: 0.8 }), d: new Map() })); } return g; };
 const harborPos = (r: RegionDef, id: string) => { const i = r.islands.find((x) => x.id === id) ?? r.islands.find((x) => x.harbor)!, a = i.harbor?.angle ?? 0; return { x: i.x + Math.cos(a) * (i.r + 12), z: i.z + Math.sin(a) * (i.r + 12), id: i.id }; };
+const placeOf = (id: string) => REGIONS[S.region].zones.find((q) => q.id === id)?.name ?? REGIONS[S.region].islands.find((q) => q.id === id)?.name ?? id;
 function sail(x: number, z: number, id: string) {
   if (pos.id === id) return; const g = geo(S.region), k = `${pos.id}>${id}`; let d = g.d.get(k); if (d === undefined) { const r = findRoute(g.nav, pos.x, pos.z, x, z); d = r ? r.len : Math.hypot(x - pos.x, z - pos.z) * 1.25; g.d.set(k, d); }
   const sec = d / (p.shipNow().speed * T.sailK) + T.sailPad; if (S.docked) { see(p.arrive({ kind: 'sea', id: S.region, env: env().s })); pass(T.dock / 2, '港里'); }
-  for (let left = sec; left > 0; left -= 15) { const s = Math.min(15, left); pass(s, '航行'); if (pacer.tick(s, true)) encounter(); } pos = { x, z, id };
+  if (sec > 45) note(`  航行 ${Math.round(sec)} 秒 → ${placeOf(id)}`); for (let left = sec; left > 0; left -= 15) { const s = Math.min(15, left); pass(s, '航行'); if (pacer.tick(s, true)) encounter(); } pos = { x, z, id };
 }
 const encCtx = () => ({ region: REGIONS[S.region], env: env().s, flags: S.flags, lv: S.lv, day: S.day });
 function encounter() {
@@ -227,13 +228,13 @@ function port() {
   const w = wants(); wantLog.push({ h: clock / 3600, n: w.length, what: w, coin: S.coin });
 }
 function buyShip(id: ShipId) { if (run({ c: 'buyShip', id }, T.build)) { news('新船', id, SHIPS[id].name); log('买船 ' + SHIPS[id].name); } }
-const mainQ = () => p.quests().find((q) => q.def.kind === 'main' && (q.state === 'active' || q.state === 'ready')), goalOf = () => { const q = mainQ(); return q ? q.def.steps[q.step]?.goal : undefined; };
+const beaten: Record<string, number> = {}; const mainQ = () => p.quests().find((q) => q.def.kind === 'main' && (q.state === 'active' || q.state === 'ready')), goalOf = () => { const q = mainQ(); return q ? q.def.steps[q.step]?.goal : undefined; };
 /** 主线眼下或同章稍后要的船，早点攒 */
 function shipWanted(): ShipId | null { const q = mainQ(); if (!q) return null; for (const st of q.def.steps.slice(q.step)) if (st.goal.g === 'ship' && !S.ships.includes(st.goal.id as ShipId)) return st.goal.id as ShipId; return null; }
 
 // ───── 钓 ─────
 type Want = (s: Species) => number; // 想要的程度，0 为不相干
-interface Hunt { want: Want; zone?: string; region: RegionId; done: () => boolean; chain?: { n: number; end?: string; exact?: boolean }; cond?: RodCond; free?: 'released' | 'left'; maxMin: number; why: string; main?: boolean }
+interface Hunt { want: Want; zone?: string; /** 任务标记指着的钓点：多半人先去那儿 */ near?: string; region: RegionId; done: () => boolean; chain?: { n: number; end?: string; exact?: boolean }; cond?: RodCond; free?: 'released' | 'left'; maxMin: number; why: string; main?: boolean }
 /** 买得起八枚才算备选：没钱就空钩，不为一把饵来回跑码头 */
 function baitsFor(r: RegionId) { const have = [...registry.baits.values()].filter((b) => (S.baits[b.id] ?? 0) > 0 || (!!b.price && b.price * (b.reusable ? 1 : 8) <= S.coin * 0.3 && (b.reusable || b.price <= Math.max(6, perHour(S.lv).coin * 0.012)))); void r; return have; }
 /** 在本海域挑「钓点 × 饵 × 水层」，使想要的鱼占比最高 */
@@ -242,8 +243,8 @@ function plan(h: Hunt) {
   for (const z of R.zones) {
     if (h.zone && z.id !== h.zone) continue; if (z.secret && !h.zone && !S.flags['zone:' + z.id]) continue; const floor = Math.max(3, f.depthAt(z.x, z.z) || z.depth), d0 = Math.hypot(z.x - pos.x, z.z - pos.z) / (p.shipNow().speed * T.sailK);
     for (const b of [null, ...baitsFor(h.region)]) for (const dp of [0.25, 0.6, 0.92]) {
-      const q = biteQuery({ region: R, x: z.x, z: z.z, floor, depth: floor * dp, bait: b ? { id: b.id, tags: b.tags, size: b.size } : null, env: e, stats: st, flags: sf, rng, seen: (k) => S.dex[k]?.n ?? 0 }), t = eco.table(q), sum = t.reduce((a, x) => a + x.w, 0); if (!sum) continue;
-      let v = 0; for (const x of t) { const s = SPECIES_MAP.get(x.sp)!; const w = Math.max(h.chain || s.chainOnly || s.tier >= 9 ? 0 : h.want(s), preyFor(h, s)); v += (x.w / sum) * w; } v = (v * Math.min(1, 0.3 + sum)) / (1 + d0 / 240); if (z.id === pos.id) v *= 1.3; if (v > best.v) best = { v, zone: z.id, bait: b?.id ?? null, depth: floor * dp, floor };
+      const q = biteQuery({ region: R, x: z.x, z: z.z, floor, depth: floor * dp, bait: b ? { id: b.id, tags: b.tags, size: b.size } : null, env: e, stats: st, flags: sf, rng, seen: (k) => S.dex[k]?.n ?? 0, want: asked() }), t = eco.table(q), sum = t.reduce((a, x) => a + x.w, 0); if (!sum) continue;
+      let v = 0; for (const x of t) { const s = SPECIES_MAP.get(x.sp)!; const w = Math.max(h.chain || s.chainOnly || s.tier >= 9 ? 0 : h.want(s), preyFor(h, s)); v += (x.w / sum) * w; } v = (v * Math.min(1, 0.3 + sum)) / (1 + d0 / 240); if (z.id === pos.id) v *= 1.3; if (z.id === h.near) v *= 1.8; if (b && !S.docked && !S.baits[b.id]) v *= 0.6; if (v > best.v) best = { v, zone: z.id, bait: b?.id ?? null, depth: floor * dp, floor };
     }
   }
   return best;
@@ -267,11 +268,13 @@ function bout(fish: FishInstance, depth: number, h: Hunt | null, floor = 25, aga
     const last = links[links.length - 1]!, s = SPECIES_MAP.get(last.inst.sp)!; if (links.length >= 7 || !eco.baitable(last, bk)) return false; if (!h || w0 === 0) return links.length < limit;
     if (h.chain) return links.length < h.chain.n && (!h.chain.end || preyFor(h, s) > 0); return h.want(s) > 0 && s.tier < 9 && !s.chainOnly && preyFor(h, s) === 0 ? false : preyFor(h, s) > 0; } });
   if (w0 > 0) { if (lo.gear > baitGear + 0.8) { baitGear = lo.gear; for (const q in baitTry) delete baitTry[q]; } const b = (baitTry[fish.sp] ??= [0, 0]); b[0]++; if (r.links.length > 1 || (r.links.length === 1 && r.lost)) b[1]++; }
+  const nameOf = (f: FishInstance) => SPECIES_MAP.get(f.sp)!.name; note(`  竿：${r.links.map((l) => nameOf(l.inst)).join('→')}${r.lost ? `${r.links.length ? '→' : ''}${nameOf(r.lost)}跑了` : ''} ${Math.round(r.time)} 秒${r.links.length ? '，品相 ' + Math.round(r.links[r.links.length - 1]!.quality) : ''}`);
   bouts++; const k = `${fish.tier}`, x = (stat[k] ??= { n: 0, w: 0, t: 0 }), won = r.outcome === 'landed' || r.outcome === 'released'; x.n++; if (won) { x.w++; wins++; } x.t += r.time; streak = won ? 0 : streak + 1; pass(r.time, won ? '搏斗' : '失败'); if (LOG && ((h && preyChain(h)) || fish.tier >= 9 || [...r.links.map((l) => l.inst), ...(r.lost ? [r.lost] : [])].some((f) => f.tier >= 9))) log(`  · 引大鱼 ${r.outcome} ${r.links.map((l) => SPECIES_MAP.get(l.inst.sp)!.name).join('→')}${r.lost ? ' ✗' + SPECIES_MAP.get(r.lost.sp)!.name : ''} ${Math.round(r.time)}s 阶段${r.phase ?? '-'} 阶${lo.gear.toFixed(1)}`);
   if (h?.free === 'released' && won) r.outcome = 'released'; if (h?.main && won) for (const l of r.links) if (h.want(SPECIES_MAP.get(l.inst.sp)!) > 0) { mainCatch[l.inst.sp] = (mainCatch[l.inst.sp] ?? 0) + 1; if (speciesIn(h.region).filter((x) => h.want(x) > 0).length <= 2) needCatch[l.inst.sp] = (needCatch[l.inst.sp] ?? 0) + 1; } if (won) for (const l of r.links) landedBy[l.inst.sp] = (landedBy[l.inst.sp] ?? 0) + 1; else failLog[fish.sp] = (failLog[fish.sp] ?? 0) + 1;
   for (const t of Object.keys(r.techs) as Tech[]) if (!S.taught.includes(t)) news('新手法', t, t); const X0 = xpBy['钓'] ?? 0, nm = S.chains.length; see(p.addCatch(r, { region: S.region, zone: h?.zone ?? pos.id, env: env().s, fish })); const X1 = (xpBy['钓'] ?? 0) - X0; xpTop[r.links.length > 1 ? (S.chains.length > nm ? '新链名' : '连钓') : fish.tier >= 9 ? '海主' : won ? '单钓' : '失手'] = (xpTop[r.links.length > 1 ? (S.chains.length > nm ? '新链名' : '连钓') : fish.tier >= 9 ? '海主' : won ? '单钓' : '失手'] ?? 0) + X1; if (LOG && X1 > perHour(S.lv).xp * 0.25) log(`  + 一竿 ${Math.round(X1)} 经（${(X1 / perHour(S.lv).xp * 60).toFixed(0)} 分钟的量）${r.links.map((l) => SPECIES_MAP.get(l.inst.sp)!.name + l.inst.tier + '@' + l.inst.pow.toFixed(1)).join('→')} lv${S.lv}`); pass(won ? T.result + r.links.length : T.fail, won ? '看东西' : '失败');
   if (won && r.links.some((l) => l.inst.tier >= 9)) news('海主', fish.sp + r.links[r.links.length - 1]!.inst.sp, SPECIES_MAP.get(r.links[r.links.length - 1]!.inst.sp)!.name);
   // 输给海主：结算页有「再战」，从倒下的那一段接着打，不必重新引。连输四回就收竿去攒本事
+  if (!won && r.lost && r.lost.tier >= 9) beaten[r.lost.sp] = lo.gear;
   if (!won && r.lost && r.lost.tier >= 9 && S.checkpoint?.sp === r.lost.sp && again < 4) { pass(T.retry, '失败'); streak = 0; retries++; return bout(r.lost, depth, h, floor, again + 1); } return r;
 }
 let retries = 0; const xpTop: Record<string, number> = {}; const giantLog: string[] = [];
@@ -284,9 +287,11 @@ function giant(sp: string): boolean {
     else r = realFight({ fish, lo: p.loadout(), region: S.region, floor: 400, depth: 12, env: env().s, seed: rng.int(1, 2 ** 30), known: 0, slow: false, maxOdds: 9, fam: S.fam, taught: new Set(S.taught), preds: () => [], bait: () => false, giant: true, resume: S.checkpoint?.sp === sp ? S.checkpoint.phase : undefined });
     const won = r.outcome === 'landed' || r.outcome === 'released'; sec += r.time; pass(r.time, '天物'); see(p.addCatch(r, at)); if (won) { giantLog.push(`${def.name} ${k + 1} 战 ${f1(sec / 60)} 分`); pass(T.giantOut, '天物'); return true; } pass(T.retry, '失败');
   }
-  giantLog.push(`${def.name} 五战不胜`); return false;
+  giantLog.push(`${def.name} 五战不胜`); beaten[sp] = p.loadout().gear; return false; // 连输五回，长了四分之一阶再来
 }
 const preyChain = (h: Hunt) => ladder(h).size > 0 && speciesIn(h.region).some((x) => h.want(x) > 0 && (x.chainOnly || x.tier >= 9)), lastQ = { v: null as ReturnType<typeof biteQuery> | null };
+/** 任务点名的鱼，条件对了保底露面，与 src/game/angling.ts 同口径 */
+const asked = () => p.quests().flatMap((v) => { const t = v.state === 'active' ? v.def.steps[v.step]?.goal : null; return t && (t.g === 'catch' || t.g === 'free') && t.sp ? [t.sp] : []; });
 const biteAt = (h: Hunt | null) => { void h; const z = REGIONS[S.region].zones.find((x) => x.id === pos.id) ?? REGIONS[S.region].zones[0]!; return lastQ.v ?? biteQuery({ region: REGIONS[S.region], x: z.x, z: z.z, floor: z.depth, depth: z.depth * 0.5, env: env().s, rng, flags: p.seaFlags() }); };
 /** 去钓，直到目的达成或时间用完。返回是否达成 */
 function hunt(h: Hunt): boolean {
@@ -294,9 +299,9 @@ function hunt(h: Hunt): boolean {
   while (!h.done()) {
     if (clock - t0 > h.maxMin * 60) return false; if (p.holdUsed() >= p.holdMax() - 1) { gotoHarbor(h.region, nearHarbor(h.region)); }
     if (dry % 5 === 0 || !pl.zone) pl = plan(h); if (pl.v <= 0) { if (!h.zone && !S.docked) { wait(1.5); dry = 0; pl = plan(h); if (pl.v <= 0) { wait(4); return false; } } else { wait(3); if (++dry > 6) return false; continue; } }
-    if (h.cond?.hours && !within(env().s.time, h.cond.hours)) waitTo(h.cond.hours[0]); if (h.cond?.slot && env().s.slot !== h.cond.slot) waitTo({ dawn: 5.2, day: 9, dusk: 17.3, night: 20.5 }[h.cond.slot]); if (h.cond?.weather && !h.cond.weather.includes(env().s.weather)) { wait(1); if (++dry > 60) return false; continue; }
-    if (pos.id !== pl.zone) gotoZone(h.region, pl.zone); useBait(pl.bait);
-    const z = REGIONS[h.region].zones.find((x) => x.id === pl.zone)!, b = S.presets[S.preset]!.bait ? registry.baits.get(S.presets[S.preset]!.bait!) : undefined, q = biteQuery({ region: REGIONS[h.region], x: z.x, z: z.z, floor: pl.floor, depth: pl.depth, bait: b ? { id: b.id, tags: b.tags, size: b.size } : null, env: env().s, stats: p.loadout().stats, flags: p.seaFlags(), rng, rivals: p.rivalsIn(h.region), seen: (k) => S.dex[k]?.n ?? 0 }); lastQ.v = q;
+    if (h.cond?.hours && !within(env().s.clock ?? env().s.time, h.cond.hours)) waitTo(h.cond.hours[0]); if (h.cond?.slot && env().s.slot !== h.cond.slot) waitTo({ dawn: 5.2, day: 9, dusk: 17.3, night: 20.5 }[h.cond.slot]); if (h.cond?.weather && !h.cond.weather.includes(env().s.weather)) { wait(1); if (++dry > 60) return false; continue; }
+    useBait(pl.bait); if (pos.id !== pl.zone) gotoZone(h.region, pl.zone); // 先在港里把饵备好再出海
+    const z = REGIONS[h.region].zones.find((x) => x.id === pl.zone)!, b = S.presets[S.preset]!.bait ? registry.baits.get(S.presets[S.preset]!.bait!) : undefined, q = biteQuery({ region: REGIONS[h.region], x: z.x, z: z.z, floor: pl.floor, depth: pl.depth, bait: b ? { id: b.id, tags: b.tags, size: b.size } : null, env: env().s, stats: p.loadout().stats, flags: p.seaFlags(), rng, rivals: p.rivalsIn(h.region), seen: (k) => S.dex[k]?.n ?? 0, want: asked() }); lastQ.v = q;
     const o = eco.roll(q); if (!o) { pass(T.cast + 10, '等口'); dry++; continue; } pass(T.cast + o.wait, '等口'); const s = SPECIES_MAP.get(o.fish.sp)!, w = Math.max(h.chain?.end ? 0 : h.want(s), preyFor(h, s)), od = oddsOf(o.fish.pow, p.loadout().gear);
     if (h.free === 'left' && w > 0) { see(p.addCatch({ ...EMPTY, outcome: 'left' }, { region: h.region, zone: pl.zone, env: env().s, fish: o.fish })); pass(T.let, '等口'); continue; }
     // 听得出体型与族类：打不过的不碰；不相干的小鱼六成放走，没见过的总要会一会
@@ -309,10 +314,10 @@ const EMPTY: FightResult = { outcome: 'left', time: 0, links: [], quality: 0, pe
 const within = (t: number, h: [number, number]) => (h[0] <= h[1] ? t >= h[0] && t < h[1] : t >= h[0] || t < h[1]);
 function wait(hours: number) { pass(hours * 60, '等口'); }
 /** 等到某个钟点：两小时以内就在水上钓着玩，再久就靠港睡一觉 */
-function waitTo(h: number) { const d = (((h - env().s.time) % 24) + 24) % 24; if (d < 2) return wait(d + 0.05); gotoHarbor(S.region, nearHarbor(S.region)); sleep(h); }
+function waitTo(h: number) { const d = (((h - (env().s.clock ?? env().s.time)) % 24) + 24) % 24; if (d < 2) return wait(d + 0.05); gotoHarbor(S.region, nearHarbor(S.region)); sleep(h); }
 function sleep(h: number) { if (p.can({ c: 'rest', until: h })) return; see(p.run({ c: 'rest', until: h })); env().skipTo(h); pass(T.rest, '港里'); }
 function useBait(id: string | null) {
-  const cur = S.presets[S.preset]!.bait ?? null; if (id === cur && (id === null || S.baits[id])) return; if (id && !S.baits[id]) { if (S.docked || true) { const back = { ...pos }; if (!S.docked && (S.count?.casts ?? 0) > 3) { gotoHarbor(S.region, nearHarbor(S.region)); } const n = registry.baits.get(id)!.reusable ? 1 : Math.max(6, Math.min(20, Math.floor((S.coin * 0.12) / Math.max(1, registry.baits.get(id)!.price ?? 1)))); run({ c: 'buy', id, n }, T.bait); if (back.id !== pos.id && !back.id.startsWith('gate')) { sail(back.x, back.z, back.id); see(p.arrive({ kind: 'zone', id: back.id, env: env().s })); } } }
+  const cur = S.presets[S.preset]!.bait ?? null; if (id === cur && (id === null || S.baits[id])) return; if (id && !S.baits[id]) { if (!S.docked && (S.count?.casts ?? 0) > 3) gotoHarbor(S.region, nearHarbor(S.region)); const n = registry.baits.get(id)!.reusable ? 1 : Math.max(6, Math.min(20, Math.floor((S.coin * 0.12) / Math.max(1, registry.baits.get(id)!.price ?? 1)))); run({ c: 'buy', id, n }, T.bait); }
   if (id && S.baits[id]) see(p.run({ c: 'bait', id })); else see(p.run({ c: 'bait', id: null }));
 }
 
@@ -353,17 +358,17 @@ function progress(q: QuestDef) { const v = S.quests.find((x) => x.id === q.id); 
 function pursue(g: Goal, at: QuestDef['steps'][number]['at'], q: QuestDef, maxMin = 22): boolean {
   const before = progress(q), step = S.quests.find((x) => x.id === q.id)?.step ?? -1, over = () => { const v = S.quests.find((x) => x.id === q.id); return !v || v.step !== step; }, r = at?.region ?? (has2(g, 'region') as RegionId | undefined) ?? q.region, main = q.kind === 'main';
   switch (g.g) {
-    case 'catch': case 'free': hunt({ want: want(g), region: g.region ?? r, zone: g.zone, done: over, cond: g, maxMin, why: q.name, main, free: g.g === 'free' ? (g.how ?? 'left') : undefined, chain: g.ringsMin || g.rings ? { n: g.ringsMin ?? g.rings! } : undefined }); break;
-    case 'chain': hunt({ want: (s) => (g.end ? (s.id === g.end ? 1 : 0) : s.tier < 9 ? 1 : 0), region: r, zone: g.zone, done: over, chain: { n: g.n, end: g.end, exact: g.exact }, maxMin, why: q.name, main: main && !!g.end }); break;
-    case 'tech': hunt({ want: (s) => (s.tier >= 9 ? 0 : s.moves.filter((m) => MOVE_MAP.get(m.id)!.tech === g.tech).length / Math.max(1, s.moves.length)), region: g.region ?? r, done: over, maxMin, why: q.name }); break;
+    case 'catch': case 'free': hunt({ want: want(g), region: g.region ?? r, near: at?.zone, zone: g.zone, done: over, cond: g, maxMin, why: q.name, main, free: g.g === 'free' ? (g.how ?? 'left') : undefined, chain: g.ringsMin || g.rings ? { n: g.ringsMin ?? g.rings! } : undefined }); break;
+    case 'chain': hunt({ want: (s) => (g.end ? (s.id === g.end ? 1 : 0) : s.tier < 9 ? 1 : 0), region: r, near: at?.zone, zone: g.zone, done: over, chain: { n: g.n, end: g.end, exact: g.exact }, maxMin, why: q.name, main: main && !!g.end }); break;
+    case 'tech': hunt({ want: (s) => (s.tier >= 9 ? 0 : s.moves.filter((m) => MOVE_MAP.get(m.id)!.tech === g.tech).length / Math.max(1, s.moves.length)), region: g.region ?? r, near: at?.zone, done: over, maxMin, why: q.name }); break;
     case 'talk': meet(g.npc); as('任务', () => see(p.run({ c: 'talk', npc: g.npc }))); break;
-    case 'go': if (g.harbor) gotoHarbor(g.region, g.harbor); else { if (g.hours && !within(env().s.time, g.hours)) waitTo(g.hours[0]); gotoZone(g.region, g.zone!); pass(3, '看东西'); } break;
+    case 'go': if (g.harbor) gotoHarbor(g.region, g.harbor); else { if (g.hours && !within(env().s.clock ?? env().s.time, g.hours)) waitTo(g.hours[0]); gotoZone(g.region, g.zone!); pass(3, '看东西'); } break;
     case 'find': if (at?.zone) gotoZone(at.region, at.zone); else if (at?.harbor) gotoHarbor(at.region, at.harbor); for (let i = 0; i < (g.n ?? 1); i++) { pass(T.find + (i ? 14 : 0), '航行'); see(p.arrive({ kind: 'find', id: g.id, env: env().s })); } break;
-    case 'watch': if (g.hours && !within(env().s.time, g.hours)) waitTo(g.hours[0]); gotoZone(g.region, g.zone); for (let i = 0; i < g.sec + 5 && !over(); i++) { pass(1, '看东西'); see(p.arrive({ kind: 'find', id: 'watch:' + g.zone, v: 1, env: env().s })); } break;
+    case 'watch': if (g.hours && !within(env().s.clock ?? env().s.time, g.hours)) waitTo(g.hours[0]); gotoZone(g.region, g.zone); for (let i = 0; i < g.sec + 5 && !over(); i++) { pass(1, '看东西'); see(p.arrive({ kind: 'find', id: 'watch:' + g.zone, v: 1, env: env().s })); } break;
     case 'rest': gotoHarbor(r, at?.harbor ?? nearHarbor(r)); for (let i = 0; i < g.n; i++) sleep(6); break;
     case 'ship': case 'build': case 'temper': case 'learn': case 'soul': case 'pond': case 'have': case 'coin': case 'level': case 'sell': prepare(g, r); break;
-    case 'dex': hunt({ want: (s) => (S.dex[s.id]?.n || s.tier >= 9 ? 0 : 1), region: g.region ?? r, done: over, maxMin, why: q.name }); break;
-    case 'giant': if (at?.zone) gotoZone(at.region, at.zone); else if (at) gotoHarbor(at.region, at.harbor ?? 'home'); if (p.loadout().gear < (SPECIES_MAP.get(g.sp)?.pow ?? 10) - 2.2) { prepare({ g: 'level', n: S.lv + 1 }, S.region); break; } if (!giant(g.sp)) break; see(p.arrive({ kind: 'giant', id: g.sp, env: env().s })); news('天物', g.sp, SPECIES_MAP.get(g.sp)!.name); break;
+    case 'dex': hunt({ want: (s) => (S.dex[s.id]?.n || s.tier >= 9 ? 0 : 1), region: g.region ?? r, near: at?.zone, done: over, maxMin, why: q.name }); break;
+    case 'giant': if (at?.zone) gotoZone(at.region, at.zone); else if (at) gotoHarbor(at.region, at.harbor ?? 'home'); if (p.loadout().gear < Math.max((SPECIES_MAP.get(g.sp)?.pow ?? 10) - 2.2, (beaten[g.sp] ?? -9) + 0.25)) { prepare({ g: 'level', n: S.lv + 1 }, S.region); break; } if (!giant(g.sp)) break; see(p.arrive({ kind: 'giant', id: g.sp, env: env().s })); news('天物', g.sp, SPECIES_MAP.get(g.sp)!.name); break;
     case 'flag': if (g.id === 'opening_done') { opening(); break; } if (at?.zone) gotoZone(at.region, at.zone); pass(40, '对白'); see(p.run({ c: 'flag', id: g.id, v: g.v ?? 1 })); break;
     case 'expedition': pass(38 * 60, '搏斗'); S.expedition.best = Math.max(S.expedition.best, g.tier); p.tick(1.1); see(p.drain()); break;
   }
@@ -410,8 +415,8 @@ function mainStory() {
     const c0 = clock; tail = () => { qSec[q.def.id] = (qSec[q.def.id] ?? 0) + clock - c0; }; if (q.state === 'ready') { finish(q.def); continue; }
     const st = q.def.steps[q.step]!, key = q.def.id + ':' + progress(q.def); same = key === last ? same + 1 : 0; last = key;
     // 海主与指定鱼打不过时先攒装备；平时也会顺路做点别的
-    const sp = st.goal.g === 'catch' && st.goal.sp ? SPECIES_MAP.get(st.goal.sp) : undefined, need = sp?.pow ?? (sp ? sp.tier : 0), short = need > 0 && need - p.loadout().gear > 1.5;
-    if (short || same >= 2) { if (same % 3 === 2) log(`卡在「${st.text}」第 ${same} 次，lv${S.lv} 阶${p.loadout().gear.toFixed(1)}`); gotoRegion(bestSea()); if (!(SIDE && sideQuest(1))) within2('攒本事', () => work(short ? 18 : 12)); lastPort = -1e9; if (short && same < 5 && need - p.loadout().gear > 1.5) continue; }
+    const sp = st.goal.g === 'catch' && st.goal.sp ? SPECIES_MAP.get(st.goal.sp) : undefined, need = sp?.pow ?? (sp ? sp.tier : 0), g0 = p.loadout().gear, short = need > 0 && (need - g0 > 2.4 || (need - g0 > 1.2 && g0 < (beaten[sp!.id] ?? -9) + 0.25)); // 先去碰一碰；碰输了，长了四分之一阶再来
+    if (short || same >= 2) { if (same % 3 === 2) log(`卡在「${st.text}」第 ${same} 次，lv${S.lv} 阶${p.loadout().gear.toFixed(1)}`); gotoRegion(bestSea()); if (!(SIDE && sideQuest(1))) within2('攒本事', () => work(short ? 18 : 12)); lastPort = -1e9; if (short && same < 5 && p.loadout().gear < g0 + 0.25) continue; }
     pursue(st.goal, st.at, q.def); if (S.done.length > sideAt) { if (SIDE && S.lv >= 3) for (let k = 0; k < SIDE; k++) if (rng.chance(0.75)) sideQuest(1); for (let k = 0; k < 4 && poor(); k++) within2('攒本事', () => { gotoRegion(bestSea()); work(10); }); sideAt = S.done.length; }
   }
   marks.push({ ch, h: clock / 3600, lv: S.lv, gear: p.loadout().gear, earned: S.count!.earned ?? 0 }); return true;

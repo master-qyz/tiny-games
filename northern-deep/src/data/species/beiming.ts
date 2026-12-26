@@ -17,7 +17,7 @@ export const BEIMING: Species[] = [
     value: 1.2, tactic: '伞一张一合，就三拍，跟着它的气口顿。唱完偶尔放一下电，那时候别动。', lore: '书上说朝菌活不过一个早晨。北冥的天停在天亮之前，早晨一直没来，它就一直没死成。今年大概一千多岁，还在收拾遗物。', schooling: 60,
   },
   {
-    id: 'wangtian', name: '望天', epithet: '脑袋透明，心思也透明', regions: ['beiming'], tier: 2, rarity: 2, clan: 'abyss', len: [0.12, 0.24], k: 0.012,
+    id: 'wangtian', name: '望天', epithet: '天窗开在脑门上', regions: ['beiming'], tier: 2, rarity: 2, clan: 'abyss', len: [0.12, 0.24], k: 0.012,
     zones: ['deep'], depth: [30, 260], baits: ['shrimp', 'glow', 'shiny'], eats: ['jelly', 'silver', 'zhefu'], style: 'jumper', stat: { stam: 0.75, pull: 0.7, agility: 1.1, posture: 0.75 },
     moves: [{ id: 'leap', p: { height: 1.6, air: 1.25 } }, { id: 'dive', w: 0.4, p: { depth: 8 } }], motif: { notes: [0, 4, 9], beats: [0.5, 0.5, 2], bpm: 72, timbre: 'glass' },
     look: { body: 'slab', h: 0.36, w: 0.2, head: 0.38, snout: 0.12, eye: 1.9, tail: 'fork', dorsal: { shape: 'triangle', size: 0.6, at: 0.6 }, pectoral: 1.5, col: { back: [0.03, 0.035, 0.05], side: [0.055, 0.06, 0.08], belly: [0.1, 0.11, 0.14], fin: [0.1, 0.11, 0.14], eye: [0.1, 0.9, 0.42] }, pat: { kind: 'plain' }, translucent: 0.4, glow: { col: [0.14, 0.95, 0.45], amt: 0.8, kind: 'eyes' }, extras: ['halo'] },

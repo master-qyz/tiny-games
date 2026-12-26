@@ -34,7 +34,7 @@ const core: Passive = {
 
 // ───── 主动 ─────
 const hanchao = active(S, 'st.hanchao', '寒潮', ['倒春寒', '凛冽'], 20, 8, ['chill'],
-  (lv) => (lv === 3 ? '已经冻过它也不要紧：本次不受抗寒影响，直接挂上 7 层寒、伤 0.5，8 秒内它每出一招再挨 1 层。' : lv === 4 ? '挂 3 层寒、伤 0.6；7 秒内你每顿一次竿，就再抖落一点寒气（约每三次添 2 层）。手勤，它就冷。' : `一阵冷风压过水面，添 ${v(lv, [3, 4])} 层寒、伤 ${v(lv, [0.9, 1.1])}。`),
+  (lv) => (lv === 3 ? '已经冻过它也不要紧：这一次添寒不打折，直接挂上 7 层寒、伤 0.5，8 秒内它每出一招再挨 1 层。' : lv === 4 ? '挂 3 层寒、伤 0.6；7 秒内你每顿一次竿，就再抖落一点寒气（约每三次添 2 层）。手勤，它就冷。' : `一阵冷风压过水面，添 ${v(lv, [3, 4])} 层寒、伤 ${v(lv, [0.9, 1.1])}。`),
   (c, lv) => {
     if (lv === 3) { const to = Math.min(10, c.stacks('chill') + 7); for (let i = 0; i < 12 && !frozen(c) && c.stacks('chill') < to - 0.01; i++) { const was = c.stacks('chill'); c.status('chill', Math.max(0.5, to - was)); if (c.stacks('chill') <= was) break; } } else c.status('chill', v(lv, [3, 4, 7, 3])); c.damage(v(lv, [0.9, 1.1, 0.5, 0.6]), 'st.hanchao', { tags: [S, 'skill', 'ice'] });
     if (lv === 3) c.buff('st.daochun', '倒春寒', 8); if (lv === 4) c.buff('st.linlie', '凛冽', 7);
@@ -43,7 +43,7 @@ const hanchao = active(S, 'st.hanchao', '寒潮', ['倒春寒', '凛冽'], 20, 8
   (c) => (frozen(c) || broken(c) ? 0.05 : 0.45 + 0.05 * c.stacks('chill')), { fx: 'ice.ring' });
 
 const bingfeng = active(S, 'st.bingfeng', '冰封', ['三尺', '薄冰'], 35, 16, ['field', 'chill', 'control'],
-  (lv) => `水面结冰 ${v(lv, [9, 11, 16, 11])} 秒：它跃不出来，一头撞在冰上（招式作废，伤 ${lv === 4 ? 2 : 1.5}、架势 ${lv === 4 ? 14 : 8}）；冰下每 2 秒添 1 层寒，每 3 秒蹭掉 0.3 的伤。`
+  (lv) => `水面结冰 ${v(lv, [9, 11, 16, 11])} 秒：它跃不出来，一头撞在冰上（招式作废，伤 ${lv === 4 ? 2 : 1.5}、架势 ${lv === 4 ? 14 : 8}）；冰下每 2 秒添 1 层寒，每 3 秒蹭着冰面伤 0.3。`
     + (lv === 3 ? '冰冻三尺：冰面更久，其间它也别想远走，每 3 秒缚 1 层。' : lv === 4 ? '如履薄冰：故意冻得薄。它撞破冰面那一下，伤 1.6、架势 14，冰也随之碎掉。专治爱跳的。' : ''),
   (c, lv) => { const d = v(lv, [9, 11, 16, 11]); c.buff('st.bing', '冰封', d); c.prop('icefield', d, undefined, 1, { follow: 'fish', every: 3, pulse: (k) => { k.damage(0.3, 'st.bingfeng', { tags: [S, 'skill', 'ice'] }); if (lv === 3) k.status('snare', 1); } }); c.status('chill', 2); c.fx('ice.field', 1.5); },
   (c) => (field(c) ? 0 : has(moving(c), 'air') ? 0.95 : broken(c) ? 0.05 : c.s.fish.sp.style === 'jumper' ? 0.75 : 0.55), { fx: 'ice.field' });
@@ -114,7 +114,7 @@ const passives: Passive[] = [
   passive(S, 'st.suibing', '碎冰', (lv) => `冻结化开的一刻冰面崩裂：伤 ${v(lv, [0.9, 1.6])}、架势 ${v(lv, [4, 7])}。`, {
     hooks: { tick(c, _d, lv) { const f = frozen(c) ? 1 : 0; if (c.mem.f && !f && fighting(c)) { c.damage(v(lv, [0.9, 1.6]), 'st.suibing', { tags: [S, 'ice'], crit: 'roll' }); if (!broken(c)) c.posture(v(lv, [4, 7]), 'st.suibing'); c.fx('ice.shatter', 1); } c.mem.f = f; } },
   }),
-  passive(S, 'st.buhua', '经冬不化', (lv) => `冻过一回，它以为没事了：之后 6 秒里每 ${v(lv, [1.5, 1])} 秒回 1 层寒，等于抹平抗寒。`, {
+  passive(S, 'st.buhua', '经冬不化', (lv) => `冻过一回，它以为没事了：之后 6 秒里每 ${v(lv, [1.5, 1])} 秒回 1 层寒，正好补上冻过之后打的折。`, {
     hooks: { frozen(c) { c.mem.u = c.s.t + 9; }, tick(c, dt, lv) { if ((c.mem.u ?? 0) > c.s.t && !frozen(c) && every(c, 'b', dt, v(lv, [1.5, 1]))) c.status('chill', 1); } },
   }),
 ];

@@ -38,6 +38,7 @@ ${GLSL_ATMOS}
 ${GLSL_MEDIUM}
 ${GLSL_SKYPANO}
 uniform float uPanoOn; uniform highp sampler2D uSceneDepth; uniform sampler2D uSceneCol, uFoamT; uniform samplerCube uEnv; uniform float uEnvLod;
+vec3 scn(vec2 q) { vec3 c = textureLod(uSceneCol, q, 0.0).rgb; return c.r + c.g + c.b < 1e5 ? c : vec3(0.0); } // 不透明层偶有溢出的坏像素（桅杆边缘），折射或倒影取到它会被泛光扩成一团白
 uniform mat4 uProj, uInvProj, uView, uInvView; uniform vec2 uRes; uniform float uTime, uNear, uFar, uClip, uRain, uAniso, uTexel; uniform float uVar[16];
 uniform vec4 uSea; // 白沫量 镜面 风速 高光（阴云下减弱）
 uniform vec4 uWnd; // 风向xz 漂移量
@@ -69,10 +70,10 @@ vec4 ssr(vec3 wp, vec3 R, float dist) { // 步进不加抖动：没有时域累�
   for (int i = 0; i < SSR; i++) { float t = (float(i) + 1.0) / float(SSR); t = tm * t * mix(t, 1.0, 0.45); vec2 u = u0 + du * t; float z = 1.0 / mix(k0, k1, t), s = linZ(textureLod(uSceneDepth, u, 0.0).r), zp = 1.0 / mix(k0, k1, tp);
     if (z > s) { float th = 1.5 + s * 0.22, bh = zp - s; if (bh > th * 2.0) { tp = t; continue; } float cf = 1.0 - smoothstep(th, th * 2.0, bh); // 末步一跨几百米：以上一步的深度判断是撞上了，还是早就从它背后绕过去了
       float lo = tp, hi = t; for (int j = 0; j < 4; j++) { float m = (lo + hi) * 0.5; vec2 q = u0 + du * m; if (1.0 / mix(k0, k1, m) > linZ(textureLod(uSceneDepth, q, 0.0).r)) hi = m; else lo = m; }
-      vec2 q = u0 + du * hi; vec2 f = smoothstep(vec2(0.0), vec2(0.01), q) * (1.0 - smoothstep(vec2(0.99, 0.95), vec2(1.0), q)); return vec4(textureLod(uSceneCol, q, 0.0).rgb, f.x * f.y * cf); }
+      vec2 q = u0 + du * hi; vec2 f = smoothstep(vec2(0.0), vec2(0.01), q) * (1.0 - smoothstep(vec2(0.99, 0.95), vec2(1.0), q)); return vec4(scn(q), f.x * f.y * cf); }
     tp = t; }
-  if (tm < 1.0 && b.y > 0.0 && u0.y + du.y * tm > 0.985) { vec2 q = vec2(u0.x + du.x * tm, 0.985); float s = textureLod(uSceneDepth, q, 0.0).r, sz = linZ(s); vec3 pv = vec3((q * 2.0 - 1.0) * sz / vec2(uProj[0][0], uProj[1][1]), -sz); if (s < 0.99999 && sz > 1.0 / mix(k0, k1, tm) && uCam.y + dot(uView[1].xyz, pv) > 3.0) return vec4(textureLod(uSceneCol, q, 0.0).rgb, 0.85 * smoothstep(0.0, 0.01, q.x) * (1.0 - smoothstep(0.99, 1.0, q.x))); } // 高崖冲出画面上沿：当它继续往上长，免得倒影里凭空露出一块天；俯视时上沿是海床，不算
-  vec4 iv = uProj * vec4(d, 0.0); if (iv.w > 0.0) { vec2 q = iv.xy / iv.w * 0.5 + 0.5; vec2 f = smoothstep(vec2(0.0), vec2(0.12), q) * (1.0 - smoothstep(vec2(0.86), vec2(0.99), q)); if (f.x * f.y > 0.0 && textureLod(uSceneDepth, q, 0.0).r > 0.99999) return vec4(textureLod(uSceneCol, q, 0.0).rgb, -f.x * f.y); }
+  if (tm < 1.0 && b.y > 0.0 && u0.y + du.y * tm > 0.985) { vec2 q = vec2(u0.x + du.x * tm, 0.985); float s = textureLod(uSceneDepth, q, 0.0).r, sz = linZ(s); vec3 pv = vec3((q * 2.0 - 1.0) * sz / vec2(uProj[0][0], uProj[1][1]), -sz); if (s < 0.99999 && sz > 1.0 / mix(k0, k1, tm) && uCam.y + dot(uView[1].xyz, pv) > 3.0) return vec4(scn(q), 0.85 * smoothstep(0.0, 0.01, q.x) * (1.0 - smoothstep(0.99, 1.0, q.x))); } // 高崖冲出画面上沿：当它继续往上长，免得倒影里凭空露出一块天；俯视时上沿是海床，不算
+  vec4 iv = uProj * vec4(d, 0.0); if (iv.w > 0.0) { vec2 q = iv.xy / iv.w * 0.5 + 0.5; vec2 f = smoothstep(vec2(0.0), vec2(0.12), q) * (1.0 - smoothstep(vec2(0.86), vec2(0.99), q)); if (f.x * f.y > 0.0 && textureLod(uSceneDepth, q, 0.0).r > 0.99999) return vec4(scn(q), -f.x * f.y); }
   return vec4(0.0);
 }
 #endif
@@ -114,9 +115,9 @@ void main() {
   if (under) { // ── 从水下看水面：斯涅尔窗与全反射 ──
     vec3 I = -V, Nd = -N; float ci = max(dot(V, Nd), 0.0), s2 = 1.777 * (1.0 - ci * ci), dep = max(0.0, -uCam.y); vec3 Rr = reflect(I, Nd); Rr.y = -abs(Rr.y);
     vec3 tir = mediumCol(Rr, dep) * 0.95; { float t = max(vM.w, 0.5) / max(-Rr.y, 0.06); vec4 c = uProj * uView * vec4(vP + Rr * t, 1.0); vec2 q = c.xy / max(c.w, 1e-3) * 0.5 + 0.5; // 全反射里映着海床：一次取样的近似倒影
-      vec2 f = smoothstep(vec2(0.0), vec2(0.1), q) * (1.0 - smoothstep(vec2(0.9), vec2(1.0), q)); if (c.w > 0.0) tir = mix(tir, textureLod(uSceneCol, clamp(q, 0.0, 1.0), 0.0).rgb * 0.9 + tir * 0.3, f.x * f.y * exp(-t * 0.16)); } float F = 1.0; vec3 tr = vec3(0.0);
+      vec2 f = smoothstep(vec2(0.0), vec2(0.1), q) * (1.0 - smoothstep(vec2(0.9), vec2(1.0), q)); if (c.w > 0.0) tir = mix(tir, scn(clamp(q, 0.0, 1.0)) * 0.9 + tir * 0.3, f.x * f.y * exp(-t * 0.16)); } float F = 1.0; vec3 tr = vec3(0.0);
     if (s2 < 1.0) { float ct = sqrt(1.0 - s2), rs = (1.333 * ci - ct) / (1.333 * ci + ct), rp = (ci - 1.333 * ct) / (ci + 1.333 * ct); F = 0.5 * (rs * rs + rp * rp); vec3 T = normalize(1.333 * I + (1.333 * ci - ct) * Nd); T.y = abs(T.y);
-      tr = env(T, 0.12); vec2 q = uv + (mat3(uView) * vec3(sl.x, 0.0, sl.y)).xy * 0.06; float zq = textureLod(uSceneDepth, q, 0.0).r; if (zq < 0.99999 && linZ(zq) > wz) { vec3 c = textureLod(uSceneCol, q, 0.0).rgb; tr = mix(tr, c, 0.9); }
+      tr = env(T, 0.12); vec2 q = uv + (mat3(uView) * vec3(sl.x, 0.0, sl.y)).xy * 0.06; float zq = textureLod(uSceneDepth, q, 0.0).r; if (zq < 0.99999 && linZ(zq) > wz) { vec3 c = scn(q); tr = mix(tr, c, 0.9); }
       float sd = max(dot(T, uSunDir), 0.0); tr += uSunCol * (pow(sd, 900.0) * 22.0 + pow(sd, 60.0) * 0.5); }
     F = mix(F, 1.0, smoothstep(0.93, 1.02, s2)); col = mix(tr, tir, F); col += uGlow * (fld.g * 0.8 + d1.a * 0.4) * uNight;
     float fo = sat(fld.r + (d0.a + d1.a) * uSea.x * A); col = mix(col, Lt * vec3(0.5, 0.62, 0.66) * 0.6, fo * 0.6); gl_FragColor = vec4(min(col, vec3(40.0)), 1.0); return;
@@ -126,7 +127,7 @@ void main() {
   float z0 = linZ(textureLod(uSceneDepth, uv, 0.0).r); float th0 = max(0.0, z0 / cosF - dist); vec2 dv = (mat3(uView) * vec3(sl.x, 0.0, sl.y)).xy * vec2(uProj[0][0], uProj[1][1]);
   vec2 ruv = clamp(uv - dv * min(th0, 5.0) * 0.16 / max(dist, 1.0) * smoothstep(0.0, 0.5, th0), 0.001, 0.999); float zr = linZ(textureLod(uSceneDepth, ruv, 0.0).r); if (zr < wz + 0.02) { ruv = uv; zr = z0; }
   float th = max(0.0, zr / cosF - dist), vert = th * max(abs(V.y), 0.03), dep = min(vert, max(vM.w, vert * 0.6) + 4.0);
-  vec3 bed = textureLod(uSceneCol, ruv, 0.0).rgb; bed *= mix(0.6, 1.0, smoothstep(0.0, 0.1, vert)); // 薄薄一层水下的湿沙
+  vec3 bed = scn(ruv); bed *= mix(0.6, 1.0, smoothstep(0.0, 0.1, vert)); // 薄薄一层水下的湿沙
   float path = th * 0.88 + vert * 1.05; vec3 S = uScatter * Lt * mix(vec3(1.0, 1.05, 1.0), vec3(0.6, 0.72, 1.1), smoothstep(5.0, 32.0, min(vert, vM.w + 6.0))); vec3 T = exp(-uAbsorb * path);
   float turb = 1.0 + 0.25 * (gn.b - 0.5) + 0.12 * (gm.b - 0.5);
   vec3 body = bed * T + S * turb * (1.0 - exp(-(uAbsorb * 1.7 + 0.012) * path));

@@ -90,7 +90,7 @@ const passives: Passive[] = [
     },
   }),
   passive(S, 'cf.zhangfan', '张帆', (lv) => `风势攒得快 ${pct(v(lv, [0.3, 0.55]))}，开场自带 ${v(lv, [20, 40])} 点。`, { hooks: { start(c, lv) { add(c, 'feng', v(lv, [20, 40])); } } }),
-  passive(S, 'cf.wenduo', '稳舵', (lv) => `船更稳（稳性 +${pct(v(lv, [0.2, 0.4]))}），触礁的伤减半，失手的弦伤 -${pct(v(lv, [0.18, 0.3]))}；弦强 +${pct(v(lv, [0.04, 0.07]))}，竿的缓冲 +${pct(v(lv, [0.08, 0.15]))}。`, {
+  passive(S, 'cf.wenduo', '稳舵', (lv) => `船更稳（船稳 +${pct(v(lv, [0.2, 0.4]))}），触礁的伤减半，失手的弦伤 -${pct(v(lv, [0.18, 0.3]))}；弦强 +${pct(v(lv, [0.04, 0.07]))}，竿的缓冲 +${pct(v(lv, [0.08, 0.15]))}。`, {
     mods: (lv) => ({ tow: { mul: 1 + v(lv, [0.2, 0.4]) }, strength: { mul: 1 + v(lv, [0.04, 0.07]) }, elastic: { mul: 1 + v(lv, [0.08, 0.15]) } }), hooks: { modHurt(_c, d, lv) { if (d.src === 'crash') d.amount *= 0.5; else if (d.src === 'miss') d.amount *= 1 - v(lv, [0.18, 0.3]); } },
   }),
   passive(S, 'cf.zuofeng', '坐北朝南', (lv) => `占住风水：风势过半时伤害 +${pct(v(lv, [0.05, 0.09]))}，收线 +${pct(v(lv, [0.06, 0.12]))}。`, {
@@ -116,7 +116,7 @@ const passives: Passive[] = [
   }),
 ];
 
-const heart = passive(S, 'cf.heart', '御六气', () => '乘天地之正，御六气之辩：你和它之间只要距离在变，不论谁拽谁，每秒每米的相对速度都化作 0.07 的伤（最多算 12 米）。它跑得越快、你收得越快，它越疼。', {
+const heart = passive(S, 'cf.heart', '御六气', () => '乘天地之正，御六气之辩：你和它之间只要距离在变，不论谁拽谁，每秒每变一米就伤 0.07（最多算 12 米）。它跑得越快、你收得越快，它越疼。', {
   tags: ['heart'], max: 1, bot: { wind: true, tension: [0.42, 0.8] },
   hooks: { tick(c, dt) { const d = c.s.line.dist, sp = c.mem.d === undefined ? 0 : clamp(Math.abs(d - c.mem.d) / Math.max(1e-3, dt), 0, 12); c.mem.d = d; if (!fighting(c)) return; c.mem.s = (c.mem.s ?? 0) + sp * 0.07 * dt; if (c.mem.s >= 0.25) { c.damage(c.mem.s, 'cf.heart', { tags: [S, 'heart'] }); c.mem.s = 0; } } },
 });

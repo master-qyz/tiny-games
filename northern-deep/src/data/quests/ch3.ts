@@ -51,7 +51,7 @@ export const CH3 = chapter(3, 'chijiao', 'm2_7', [
       'you|不知道。',
       'tiegu|再憋，就是一口大的。镇子在它脸上。')],
   ['m3_6', '画漏了的钩', 22, { giver: 'tiegu', reward: { flags: ['lord_chilinlu', 'part_gou'], pearl: 1 } },
-    st('有条大鳐把镇上的炉火吞了，找它要回来', { g: 'catch', sp: 'chilinlu', n: 1 }, 'c3'),
+    st('大鳐吞了镇上的炉火。拿「暖炉」做活饵引它', { g: 'catch', sp: 'chilinlu', n: 1 }, 'c3'),
     talk('tiegu', '炉子着了', null,
       'huolian|师父！着了！打针吗！',
       'tiegu|打什么针。打钩。',

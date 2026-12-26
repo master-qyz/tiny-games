@@ -37,7 +37,7 @@ export function cloudMaterial(u: Uni, grid: Uni, tex: THREE.Texture, casc: numbe
       float linZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
       float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
       void main() { vec3 toC = uCam - vP; float dist = length(toC); vec3 V = toC / dist; vec2 px = dFdx(vP.xz), py = dFdy(vP.xz); float foot = max(min(length(px), length(py)), max(length(px), length(py)) * 0.2), lod = log2(max(foot * 7.6, 1.0)); if (dist < uClip) discard;
-        vec2 uv = gl_FragCoord.xy / uRes; vec3 fwd = -vec3(uView[0].z, uView[1].z, uView[2].z); float cf = max(dot(-V, fwd), 0.05), sd = linZ(textureLod(uSceneDepth, uv, 0.0).r) / cf; vec3 scene = textureLod(uSceneCol, uv, 0.0).rgb;
+        vec2 uv = gl_FragCoord.xy / uRes; vec3 fwd = -vec3(uView[0].z, uView[1].z, uView[2].z); float cf = max(dot(-V, fwd), 0.05), sd = linZ(textureLod(uSceneDepth, uv, 0.0).r) / cf; vec3 scene = textureLod(uSceneCol, uv, 0.0).rgb; if (!(scene.r + scene.g + scene.b < 1e5)) scene = vec3(0.0);
         float hd = length(vP.xz - uCam.xz), lane = vQ.w, far = smoothstep(30.0, 260.0, hd), band = mix(1.6, 7.0, far);
         // 法线：由云高差分得到，阳光方向再探两步做自阴影
         float e = max(0.9, foot * 1.3), h0 = puffH(vP.xz, hd, lod); vec2 g = vec2(puffH(vP.xz + vec2(e, 0.0), hd, lod) - h0, puffH(vP.xz + vec2(0.0, e), hd, lod) - h0) / e; vec3 N = normalize(vec3(-g.x, 1.0, -g.y));

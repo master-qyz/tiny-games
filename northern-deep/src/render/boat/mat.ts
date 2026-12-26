@@ -43,7 +43,7 @@ bK = int(vM.x * 255.0 + 0.5); bMe = vM.z; bX = vM.w; bAo = vC.a;
 const NRM = /* glsl */ `
 metalnessFactor = bK == 10 || bK == 3 ? 0.0 : bMe;
 { vec3 P = -vViewPosition, sx = dFdx(P), sy = dFdy(P), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
-  normal = normalize(abs(det) * normal - sign(det) * (dot(bG, bDx) * r1 + dot(bG, bDy) * r2)); }
+  vec3 bn = abs(det) * normal - sign(det) * (dot(bG, bDx) * r1 + dot(bG, bDy) * r2); float bl = dot(bn, bn); if (bl > 1e-26) normal = bn * inversesqrt(bl); } // 侧立的细面导数会归零，硬归一化就是坏像素
 vec3 bN = inverseTransformDirection(normal, viewMatrix);
 if (uSnow > 0.0 && bK != 10) { float s = uSnow * smoothstep(0.45, 0.8, bN.y) * bAo; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.82, 0.88), s); roughnessFactor = mix(roughnessFactor, 0.8, s); }`;
 const EMI = (n: number) => /* glsl */ `

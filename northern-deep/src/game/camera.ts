@@ -56,7 +56,7 @@ export class Director {
   apply(dt: number, t: number, free = false) {
     const c = this.cur, w = this.want; if (this.k < 1) this.k = Math.min(1, this.k + dt / this.T); if (this.k >= 1 || this.cut) this.copy(c, w); else { const e = this.k * this.k * (3 - 2 * this.k); c.pos.lerpVectors(this.from.pos, w.pos, e); c.look.lerpVectors(this.from.look, w.look, e); c.fov = lerp(this.from.fov, w.fov, e); }
     this.cut = false; const cam = this.st.engine.camera, P = cam.position; P.copy(c.pos);
-    if (!free && !this.st.splitOn) { const g = this.st.land ? this.st.land.heightAt(P.x, P.z) + 1.1 : -99, h = this.st.seaAt(P.x, P.z) + 0.75; if (P.y < g) P.y = g; if (P.y < h) P.y = h; }
+    if (!free && !this.st.splitOn) { const g = this.st.land ? this.st.land.heightAt(P.x, P.z) + 1.1 : -99, h = this.st.seaAt(P.x, P.z) + (this.st.region.id === 'tianhai' ? 3 : 0.75); /* 云面蓬松，贴太近会扎进去 */ if (P.y < g) P.y = g; if (P.y < h) P.y = h; }
     this.tr = Math.max(0, this.tr - dt * 1.5); const q = this.tr * this.tr; cam.up.set(0, 1, 0); cam.lookAt(c.look);
     if (q > 1e-4) { const n = (a: number) => Math.sin(t * 31 + a * 7.1) * 0.6 + Math.sin(t * 47 + a * 3.3) * 0.4; cam.rotateX(n(1) * q * 0.03); cam.rotateY(n(2) * q * 0.03); cam.rotateZ(n(3) * q * 0.035); P.y += n(4) * q * 0.25; }
     if (Math.abs(cam.fov - c.fov) > 0.01) { cam.fov = c.fov; cam.updateProjectionMatrix(); }

@@ -19,7 +19,7 @@ export const CH9 = chapter(9, 'tianhai', 'm8_8', [
       '|云底下，几条很大的影子慢慢游过去。',
       '|你全都认得。有一条在喘气，喘得很舒服。')],
   ['m9_3', '全是对的', 12, { giver: 'xiaoluo' },
-    st('替小螺认五种天上的鱼', { g: 'dex', region: 'tianhai', n: 5 }, 't2'),
+    st('替小螺认八种天上的鱼', { g: 'dex', region: 'tianhai', n: 8 }, 't2'),
     talk('xiaoluo', '把图鉴还给小螺', 'home_s',
       '|封面上原来写着「全是错的」。有人把「错」字涂掉了。',
       'xiaoluo|庄先生改的。他说要拜我为师。',

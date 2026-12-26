@@ -44,7 +44,7 @@ export const CH5 = chapter(5, 'leize', 'm4_7', [
       '|一顶斗笠。是寒江的。',
       '|头一回，他不在你前面。')],
   ['m5_5', '夔', 24, { giver: 'shisan', reward: { flags: ['lord_kui', 'hj_saved'], pearl: 1 } },
-    st('一声一雷。它不许任何东西靠近风眼', { g: 'catch', sp: 'kui', n: 1 }, 'l4'),
+    st('断桥涡底下，一声一雷。拿剑鱼做活饵引它', { g: 'catch', sp: 'kui', n: 1 }, 'l4'),
     talk('hanjiang', '寒江躺在旧寨，手里攥着半截绳子', 'jiuzhai',
       'shisan|掰都掰不开。',
       'hanjiang|船呢。',

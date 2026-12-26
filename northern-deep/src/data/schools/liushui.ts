@@ -68,7 +68,7 @@ const chaoxin = active(S, 'ls.chaoxin', '潮信', ['钱塘', '平潮'], 35, 14, 
   (c) => { const h = res(c, 'chao'), l = lvOf(c, 'ls.chaoxin'); return h < 20 ? 0 : clamp((broken(c) ? 0.45 : 0.05) + h / (l === 4 ? 70 : 105)); }, { fx: 'water.burst' });
 
 const suhui = active(S, 'ls.suhui', '溯洄', ['从之', '中坻'], 20, 9, ['pull', 'control'],
-  (lv) => `水在它身下打了个转，${v(lv, [4, 5, 6, 5])} 秒内每秒把它往回带 1.1 米、磨掉 0.25 的伤，虚 1 层。`
+  (lv) => `水在它身下打了个转，${v(lv, [4, 5, 6, 5])} 秒内每秒把它往回带 1.1 米、伤 0.25，虚 1 层。`
     + (lv === 3 ? '道阻且长也不要紧：其间放线，它反而会更快地游回来。' : lv === 4 ? '水把它托在当中：正在下潜的招立刻作废，6 秒内再想往深处扎都要先吃 6 点架势伤。' : ''),
   (c, lv) => {
     for (let i = 1; i <= v(lv, [4, 5, 6, 5]); i++) c.after(i, (k) => { k.pull(1.1); k.damage(0.25, 'ls.suhui', { tags: [S, 'skill', 'tide'] }); k.status('weak', 1); });

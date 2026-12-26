@@ -7,7 +7,7 @@ export type ModKind = 'fan' | 'shen' | 'cang' | 'tai';
 export const MOD_KINDS: ModKind[] = ['fan', 'shen', 'cang', 'tai'];
 export const MOD_INFO: Record<ModKind, { ch: string; name: string; tip: string }> = {
   fan: { ch: '帆', name: '帆具', tip: '每级航速 +5%，起步 +6%' },
-  shen: { ch: '身', name: '船身', tip: '每级被拖行时更稳 +8%，转舵 +4%' },
+  shen: { ch: '身', name: '船身', tip: '每级船稳 +8%，转舵 +4%' },
   cang: { ch: '舱', name: '舱室', tip: '每级舱位 +15%（至少两格），三级起活舱多一格' },
   tai: { ch: '台', name: '钓台', tip: '每级弦长 +6 米，弦韧上限 +2；三级得看家本事，五级再进一层' },
 };
@@ -32,7 +32,7 @@ const T: Record<ShipId, { [K in ModKind]: [name: string, line: string] } & { per
   },
   louchuan: {
     fan: ['三桅满帆', '全升起来的时候，后面的船会以为天黑了。'], shen: ['裹铁船腰', '冰撞上来，冰先道歉。'], cang: ['第四层', '图纸上只有三层。先别告诉别人。'], tai: ['绞盘钓台', '两个人推的绞盘，一个人用，因为只有一个人。'],
-    perk: ['泰山不动', (d) => `船重压得住：弦韧上限 +${7 * d}，弦强 ${4 * d}%。`, (d) => ({ lineHp: { add: 7 * d }, strength: { mul: 1 + 0.04 * d } })],
+    perk: ['泰山不动', (d) => `船重压得住：弦韧上限 +${7 * d}，弦强多 ${4 * d}%。`, (d) => ({ lineHp: { add: 7 * d }, strength: { mul: 1 + 0.04 * d } })],
   },
   buxizhou: {
     fan: ['无帆', '拆了帆，反而更快。鲁大脚想不通，蹲在岸上抽了一宿烟。'], shen: ['无钉', '一颗钉子也没有，靠木头自己愿意。'], cang: ['虚舱', '空的，所以装得下。'], tai: ['无座', '站着，坐着，躺着，都行。'],

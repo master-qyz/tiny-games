@@ -40,7 +40,7 @@ const juding = active(S, 'bs.juding', '举鼎', ['鼎沸', '掷鼎'], 20, 8, ['r
 
 const P = { dmg: [2.1, 2.6, 1.9, 1.75], cost: 5, per: 0.26 };
 const pishan = active(S, 'bs.pishan', '劈山', ['开山', '连斧'], 35, 14, ['damage', 'red'],
-  (lv) => `耗 ${P.cost} 弦韧，顺着弦劈下一斧，伤 ${num(v(lv, P.dmg))}，随张力从五成涨到一成二。`
+  (lv) => `耗 ${P.cost} 弦韧，顺着弦劈下一斧，伤 ${num(v(lv, P.dmg))}，张力低时只有五成，绷得越紧越疼，最多加两成。`
     + (lv === 3 ? `连崩劲一起劈出去，每层再加 ${P.per}。` : lv === 4 ? '在满区劈中，冷却立刻少 8 秒并还 8 点劲，可以一斧接一斧。' : ''),
   (c, lv) => {
     const red = inRed(c), t = clamp(c.s.line.tension / 0.85, 0.5, 1.2);
@@ -118,7 +118,7 @@ const passives: Passive[] = [
     bot: { strikeEvery: 1.6 },
     hooks: { strike(c, e, lv) { if (!e.broken && inRed(c) && icd(c, 'k', 1.2)) { c.posture(v(lv, [2.2, 3.6]), 'bs.qiaoshan'); if (res(c, 'beng') >= 5) c.status('fear', 1); } } },
   }),
-  passive(S, 'bs.pofu', '破釜沉舟', (lv) => `破势时补上伤 ${v(lv, [0.6, 1.1])}、弦韧 ${v(lv, [3, 6])}，崩劲直接加 ${v(lv, [3, 5])} 层；破势多维持 ${pct(v(lv, [0.08, 0.15]))}。`, {
+  passive(S, 'bs.pofu', '破釜沉舟', (lv) => `破势时再伤 ${v(lv, [0.6, 1.1])}，回 ${v(lv, [3, 6])} 弦韧，崩劲直接加 ${v(lv, [3, 5])} 层；破势多维持 ${pct(v(lv, [0.08, 0.15]))}。`, {
     mods: (lv) => ({ breakDur: { mul: 1 + v(lv, [0.08, 0.15]) } }),
     hooks: { break(c, lv) { add(c, 'beng', v(lv, [3, 5])); c.damage(v(lv, [0.6, 1.1]), 'bs.pofu', { tags: [S] }); c.heal(v(lv, [3, 6])); c.fx('iron.burst', 1); } },
   }),

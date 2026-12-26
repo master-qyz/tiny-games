@@ -32,7 +32,7 @@ bond('bengshan', 'shuangtian', '冰川', (lv) => `弦越紧，寒走得越快：
   tick(c, dt, lv) { if (inRed(c) && fighting(c) && every(c, 'c', dt, v(lv, [1.5, 1.1]))) c.status('chill', 1); },
   frozen(c, lv) { const n = res(c, 'beng'); if (n < 1) return; spend(c, 'beng', n / 2); D(c, n * v(lv, [0.22, 0.34]), 'bingchuan', ['ice']); P(c, n * v(lv, [0.8, 1.2]), 'bingchuan'); c.fx('ice.shatter', 1.4); },
 });
-bond('bengshan', 'bailin', '驱虎吞狼', (lv) => `弦在满区时，役鱼跟着红了眼：出手时再撕下伤 ${v(lv, [0.22, 0.36])}，并攒 0.5 层崩劲（隔 0.5 秒）。绷着弦的力气它们也分担，满区耗弦 -${pct(v(lv, [0.12, 0.2]))}。`, {
+bond('bengshan', 'bailin', '驱虎吞狼', (lv) => `弦在满区时，役鱼跟着红了眼：出手时再撕一口，伤 ${v(lv, [0.22, 0.36])}，并攒 0.5 层崩劲（隔 0.5 秒）。绷着弦的力气它们也分担，满区耗弦 -${pct(v(lv, [0.12, 0.2]))}。`, {
   companion(c, _e, lv) { if ((inRed(c) || broken(c)) && icd(c, 'q', 0.5)) { D(c, v(lv, [0.22, 0.36]), 'quhu', ['companion']); add(c, 'beng', 0.5); } },
 }, (lv) => ({ redCost: { mul: 1 - v(lv, [0.12, 0.2]) } }));
 bond('bengshan', 'chengfeng', '山雨欲来', (lv) => `弦鸣引风：满区每秒攒 ${v(lv, [4, 6])} 点风势。风势过 80 时山雨骤至，耗 40 点，伤 ${v(lv, [0.9, 1.4])}、架势 ${v(lv, [4, 7])}、崩劲 +3。`, {

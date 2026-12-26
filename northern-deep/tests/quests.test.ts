@@ -14,6 +14,7 @@ import { SPECIES, SPECIES_MAP } from '../src/data/species';
 import { createProgress, newSave, useBuild } from '../src/sim/progress';
 import type { Progress, Save } from '../src/sim/progress';
 import { eaters } from '../src/world/ecology';
+import { slotOf } from '../src/world/env';
 import { at as rodAt, BUILD, fish, result } from './progress.fixture';
 
 const zoneOf = (r: RegionId, z: string) => REGIONS[r].zones.find((x) => x.id === z);
@@ -58,6 +59,15 @@ describe('任务：引用与依赖', () => {
         if ('sizeMin' in g && g.sizeMin && d.len[1] < g.sizeMin) bad.push(q.id + ' 尺寸太大'); if ('sizeMax' in g && g.sizeMax && d.len[0] > g.sizeMax) bad.push(q.id + ' 尺寸太小');
       } else if (g.g === 'catch' || g.g === 'free') { const pool = SPECIES.filter((d) => d.regions.includes(r) && d.tier < 9 && d.tier >= (g.tierMin ?? 0) && d.tier <= ((g as { tierMax?: number }).tierMax ?? 99) && (!g.clan || d.clan === g.clan) && (!g.sizeMax || d.len[0] < g.sizeMax)); if (pool.length < ('kinds' in g && g.kinds ? g.n + 1 : 2)) bad.push(`${q.id} 可选的鱼太少 ${pool.length}`); }
     }
+    expect(bad).toEqual([]);
+  });
+  it('时辰与天气等得到：锁了天色的海，不许要别的时辰', () => {
+    const bad: string[] = [];
+    for (const q of QUESTS) q.steps.forEach((s, i) => {
+      const g = s.goal as Goal & { slot?: string; weather?: string[]; region?: RegionId; cond?: { slot?: string; weather?: string[] } }, R = REGIONS[g.region ?? s.at?.region ?? q.region], c = { ...g.cond, ...(g.slot && { slot: g.slot }), ...(g.weather && { weather: g.weather }) }, lock = R.sky.lockTime;
+      if (c.weather && !c.weather.some((w) => R.weather.some((x) => x.id === w))) bad.push(`${q.id}:${i} ${R.name}没有这种天气`);
+      if (lock !== undefined && c.slot && slotOf(lock) !== c.slot) bad.push(`${q.id}:${i} ${R.name}天色锁在 ${lock} 点`); // 钟点按 clock 走，锁海里也等得到
+    });
     expect(bad).toEqual([]);
   });
   it('依赖指向真实任务且无环；旗标都有来处', () => {

@@ -3,7 +3,7 @@ import type { EnvState, RegionId, Tech } from '../../core/types';
 import type { FightResult, FishInstance } from '../../sim/fight/api';
 import { SPECIES_MAP } from '../species';
 import type { Goal, RodCond } from './types';
-export interface RodAt { region: RegionId; zone?: string; env?: Pick<EnvState, 'time' | 'slot' | 'weather'> }
+export interface RodAt { region: RegionId; zone?: string; env?: Pick<EnvState, 'time' | 'clock' | 'slot' | 'weather'> }
 export const inHours = (t: number, h?: [number, number]) => !h || (h[0] <= h[1] ? t >= h[0] && t < h[1] : t >= h[0] || t < h[1]);
 /** 目标总数（进度条分母） */
 export function goalNeed(g: Goal): number {
@@ -16,7 +16,7 @@ export function goalNeed(g: Goal): number {
 /** 整竿的条件 */
 export function rodOk(c: RodCond, r: FightResult, at: RodAt): boolean {
   if (c.zone && c.zone !== at.zone) return false;
-  if (at.env) { if (c.slot && c.slot !== at.env.slot) return false; if (!inHours(at.env.time, c.hours)) return false; if (c.weather && !c.weather.includes(at.env.weather)) return false; }
+  if (at.env) { if (c.slot && c.slot !== at.env.slot) return false; if (!inHours(at.env.clock ?? at.env.time, c.hours)) return false; if (c.weather && !c.weather.includes(at.env.weather)) return false; }
   if (c.rings !== undefined && r.links.length !== c.rings) return false;
   if (c.ringsMin !== undefined && r.links.length < c.ringsMin) return false;
   if (c.noMiss && r.misses > 0) return false;

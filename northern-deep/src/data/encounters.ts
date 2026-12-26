@@ -134,7 +134,7 @@ export const ENCOUNTERS: Encounter[] = [
   { id: 't_net2', title: '还礼', on: 'turtle', w: 8, once: true, need: [{ flag: 'enc_turtle', days: 3 }], text: ['还是它，前鳍上有一圈浅浅的旧痕。背上稳稳驮着一只大蚌，走得比平时还慢，怕掉。'], choices: [
     c('双手接过来', o('蚌自己张开，里面三颗珍珠挤在一起。龟闭了闭眼，办完了一件大事。', { pearl: 3, xp: 4 })),
     c('摸摸它的头，把蚌留给它', o('它想了很久，转身游走。第二天清早，船头放着那只蚌，外加一棵海草。', { pearl: 3, xp: 6, reveal: true })) ] },
-  { id: 't_isle', title: '背上的草', on: 'turtle', once: true, regions: ['qingluo', 'qianyu'], text: ['这只龟背上长着草，草里有花，花上停着一只蝴蝶。它潜下去之前会先等蝴蝶飞走。', '小螺说过：岛都是这么长大的。你当时笑了他。'], choices: [
+  { id: 't_isle', title: '背上的草', on: 'turtle', once: true, regions: ['qingluo', 'qianyu'], text: ['这只龟背上长着草，草里有花，花上停着一只蝴蝶。它潜下去之前会先等蝴蝶飞走。', '小螺说过：岛都是这么长大的。你当时笑了她。'], choices: [
     c('量一量它有多大', o('两臂半。你记在图鉴边上，又加了一句：明年再量。', { xp: 5, flags: { enc_isle: 1 } })),
     c('撒一把种子', o('是上个月舱底筛出来的菜籽。也许很多年后，有人会在这座岛上摘菜。', { xp: 5, flags: { enc_isle: 1 } })) ] },
   { id: 't_race', title: '同路', on: 'turtle', gap: 8, text: ['一只海龟跟你走同一个方向，不快不慢，正好在船头边上。'], choices: [
@@ -169,7 +169,7 @@ export const ENCOUNTERS: Encounter[] = [
     c('闻一闻就走', o('你闻到了八岁那年夏天，下午，外婆收衣服之前的那阵风。', { xp: 4 })) ] },
   { id: 'm_cake', title: '炸糕', on: 'mirage', gap: 4, text: ['香味是真的，锅是真的，滋啦声也是真的。只有卖糕的人淡得能看见身后的船。', '「趁热。雾散了就不收钱了，也没有糕了。」'], choices: [
     n('现吃', { coin: 0.5 }, o('甜的，烫的，芝麻粘在牙上。你说不清是不是真的吃了，但确实饱了。', { coin: -0.5, buff: { name: '热乎的', min: 20, mods: { lineHp: { add: 5 }, resCold: { add: 0.05 } } } })),
-    n('带两个走', { coin: 1 }, o('雾一散，纸包里是两团热沙子。留给胖橘了，他说口感不错，就是有点像沙子。', { coin: -1, xp: 5 })) ] },
+    n('带两个走', { coin: 1 }, o('雾一散，纸包里是两团热沙子。你留给了胖橘。它说口感不错，就是有点像沙子。', { coin: -1, xp: 5 })) ] },
   { id: 'm_you', title: '旧物摊', on: 'mirage', once: true, lv: 8, text: ['摊上摆着你小时候丢的东西：半截风筝线、一颗牙、一条木头小船，船底刻着歪歪扭扭的「舟」字。', '摊主说：「丢了的都归海，海归我管这一小块。」'], choices: [
     n('把小船买回来', { coin: 3 }, o('外婆削的，左舷比右舷厚一点。放进水里，它还是往左偏。', { coin: -3, xp: 6, mats: { wood: 4 }, flags: { enc_toy: 1 } })),
     c('「这是我的。」', o('「那你说说，是哪天丢的？」你说了。你竟然都记得。他把小船推过来，没收钱。', { xp: 5, mats: { wood: 4 }, flags: { enc_toy: 1 } })),
@@ -193,7 +193,7 @@ export const ENCOUNTERS: Encounter[] = [
     c('打开', o('屋里只有一只箱子，挂着一把锁。箱子上贴着字条：「钥匙在七把锁里面，我怕自己忍不住。」里面是船长攒的，给水手们的工钱，一份没少。', { coin: 9, pearl: 2, xp: 5 })),
     c('把钥匙从门缝塞进去', o('屋里传来脚步声，停在门后。过了很久，有人说：「谢谢。我找了它……今年是哪年？」', { pearl: 2, xp: 8 })) ] },
   { id: 'g_watch', title: '代一班', on: 'ghostship', w: 5, once: true, need: [{ flag: 'enc_ghost', days: 2 }], text: ['舵轮上挂着块木牌：「累了，谁路过帮忙看一会儿。往北就行。」'], choices: [
-    c('替他掌一会儿舵', o('你站了三个钟头。星星在桅杆间一格一格地走，谁也没有来催。换班的时候，手里多了一枚旧银元，还是热的。', { hours: 3, coin: 7, xp: 6 })),
+    c('替他掌一会儿舵', o('你站了三个钟头。星星在桅杆间一格一格地走，谁也没有来催。换班的时候，手里多了一小块旧银子，还是热的。', { hours: 3, coin: 7, xp: 6 })),
     c('把木牌翻到背面', o('背面写着：「不用了？那也谢谢。」你又翻回来，还是站了一会儿。', { hours: 1, xp: 4 })) ] },
   { id: 'g_dance', title: '甲板上的琴', on: 'ghostship', regions: ['chenzhou', 'leize', 'beiming'], text: ['一把胡琴自己在拉，拉的是喜事的调子。甲板上有很多脚步声，没有脚。'], choices: [
     c('用弦跟一段', o('一曲终了，四下里响起掌声，稀稀拉拉，然后越来越多。', { xp: 5, boost: { mul: { spirit: 3, abyss: 2 }, sec: 300 } })),
@@ -216,7 +216,7 @@ export const ENCOUNTERS: Encounter[] = [
     c('「还有吗？」', o('他想了想，把自己刚坐热的位置指给你，划走了。', { boost: { mul: { '*': 1.35, hunter: 1.5 }, sec: 260 } })),
     c('扔给他一个馒头', o('他接住，掰了一半扔回来。两条船就着海风吃完，谁也没说谢。', { xp: 4, buff: { name: '半个馒头', min: 15, mods: { lineHp: { add: 4 }, window: { mul: 1.03 } } } })),
     c('比一竿', o('「行。」他把帽檐压低。水里忽然就有了动静，像是专门给你们留的。', { fight: { tier: 1, mood: 'ao' }, xp: 2 })) ] },
-  { id: 'e_granny', title: '搭船的老太太', on: 'sea', once: true, regions: ['qianyu'], text: ['一位老太太站在礁石上朝你招手，要去负屿看女儿。', '「昨天那岛还在东边，」她系紧包袱，「今天又跑西边去了。年纪大了，不安分。」'], choices: [
+  { id: 'e_granny', title: '搭船的老太太', on: 'sea', once: true, regions: ['qianyu'], text: ['一位老太太站在礁石上朝你招手，要去负屿看老姐妹。', '「昨天那岛还在东边，」她系紧包袱，「今天又跑西边去了。年纪大了，不安分。」'], choices: [
     c('送她过去', o('你按海图划，岛不在。按她指的划，岛在。她下船时拍拍地面：「别动啊，等我住完这几天。」', { hours: 1, xp: 5, flags: { enc_granny: 1 } })),
     c('问她说的是岛还是人', o('「都一样。」她说，「在一个地方待久了，都得翻个身。」', { xp: 4, flags: { enc_granny: 1 } })) ] },
   { id: 'e_ducks', title: '木鸭子', on: 'sea', once: true, not: ['beiming', 'tianhai'], text: ['一百只木鸭子排着队从你船头漂过去，漆色鲜亮，神情坚定，好像知道要去哪儿。'], choices: [
@@ -228,11 +228,11 @@ export const ENCOUNTERS: Encounter[] = [
   { id: 'e_hat', title: '斗笠飞了', on: 'sea', once: true, weathers: ['cloudy', 'rain', 'storm', 'clear'], text: ['一阵风把斗笠掀了起来，贴着浪尖一跳一跳地跑，像是早就想走了。'], choices: [
     c('追', o('追出半里地，它往水里一钻，不见了。水面上浮起一圈气泡，像笑。', { flags: { enc_hat: 1 }, xp: 2 })),
     c('挥挥手', o('跟了你这么久，也该出去见见世面。', { flags: { enc_hat: 1 }, xp: 3 })) ] },
-  { id: 'e_lamp', title: '灯语', on: 'sea', once: true, regions: ['chenzhou'], slots: ['night', 'dusk'], text: ['远处那盏灯朝你一明一暗，长短分明，是灯语。', '你翻着手册拼出来：「过、来、暖、和。」'], choices: [
-    c('回：「你是谁」', o('灯停了一会儿，回：「你、是、谁。」你又问，它又学。学到第三遍，灯光里有了一点口水声。', { xp: 5, flags: { enc_lamp: 1 } })),
+  { id: 'e_lamp', title: '灯语', on: 'sea', once: true, regions: ['chenzhou'], slots: ['night', 'dusk'], text: ['远处那盏灯朝你一明一暗，有长有短，是灯语。', '你数了三遍也没看懂。看着像有人在敲门。'], choices: [
+    c('照样学着闪一遍', o('灯停了一会儿，忽然亮了好多。它又打了一遍，这回很慢，像怕你跟不上。', { xp: 5, flags: { enc_lamp: 1 } })),
     c('掉头', o('你划出很远才敢回头。那盏灯没有追，只是把光调暗了些，像人垂下眼睛。', { xp: 4, flags: { enc_lamp: 1 }, boost: { mul: { abyss: 2.5 }, sec: 300 } })) ] },
-  { id: 'e_breath', title: '岛的鼾声', on: 'sea', once: true, regions: ['qingluo'], slots: ['night'], text: ['夜里停船，把耳朵贴在船板上，能听见归岛那边传来很慢的声音，一涨，一落，隔得很匀。', '沈灯说是潮水。可今晚没有潮。'], choices: [
-    c('数一数间隔', o('一百二十七下心跳一次。你记在本子上，第二天去问沈灯，他说：「嗯，比上个月慢了些。」然后就不肯说了。', { xp: 5, flags: { enc_breath: 1 } })),
+  { id: 'e_breath', title: '岛的鼾声', on: 'sea', once: true, regions: ['qingluo'], slots: ['night'], text: ['夜里停船，把耳朵贴在船板上，能听见归岛那边传来很慢的声音，一涨，一落，隔得很匀。', '沈灯说是潮水。可潮水不打鼾。'], choices: [
+    c('数一数间隔', o('九百三十七下心跳一次。你记在本子上，第二天去问沈灯，他说：「嗯，比上个月慢了些。」然后就不肯说了。', { xp: 5, flags: { enc_breath: 1 } })),
     c('跟着它呼吸', o('你就这么睡着了。醒来时船漂了一点，朝北。', { hours: 5, xp: 4, flags: { enc_breath: 1 }, buff: { name: '睡得很好', min: 25, mods: { jinGain: { mul: 1.06 }, lineHp: { add: 4 } } } })) ] },
   { id: 'e_rain', title: '下鱼了', on: 'sea', gap: 7, weathers: ['storm', 'rain'], not: ['beiming'], text: ['有什么东西砸在船板上，啪。又一下，啪。你抬头，被一条小鱼正中脑门。', '龙卷在别处吸了一肚子鱼，走到这儿，忍不住了。'], choices: [
     c('张开帆接', o('接了小半舱，帆上全是鳞，太阳一照像披了甲。', { coin: 4, bait: { tag: 'fish', n: 6 } })),

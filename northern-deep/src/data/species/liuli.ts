@@ -132,7 +132,7 @@ export const LIULI: Species[] = [
     moves: [{ id: 'song', p: { tol: 0.085 } }, { id: 'pulse', p: { n: 6, bpm: 66 } }, { id: 'shock', w: 0.8 }, { id: 'glide', from: 2 }, { id: 'offbeat', from: 2 }, { id: 'mirage', from: 2, w: 0.8 }, { id: 'chord', from: 3 }],
     strings: [{ seq: ['song', 'pulse'] }, { seq: ['glide', 'shock'], from: 2 }, { seq: ['mirage', 'offbeat', 'chord'], from: 3 }], motif: { notes: [0, 4, 2, 7, 4], beats: [2, 1, 1, 3, 3], bpm: 56, timbre: 'glass' },
     look: { body: 'jelly', h: 0.7, w: 0.68, eye: 0.5, tail: 'none', col: { back: [0.5, 0.56, 0.78], side: [0.62, 0.68, 0.86], belly: [0.9, 0.88, 0.78], fin: [0.6, 0.66, 0.88], accent: [0.92, 0.9, 0.78] }, pat: { kind: 'gradient', amt: 0.6, col: [0.3, 0.34, 0.62] }, glow: { col: [3, 2.8, 2.2], amt: 1.6, kind: 'belly' }, extras: ['halo', 'streamers', 'whiskers'], translucent: 0.8, irid: 0.6, shine: 0.3, swim: { freq: 0.2 } },
-    value: 3, tactic: '它唱什么音，弦就调到什么音。月亮在它嘴里亮一下是一拍，拍子错开时，落在两声中间。后来海上会有五个月亮，只有一个有分量，竿指过去，弦知道。', lore: '很久以前，月亮掉进海里，是它接住的。合嘴怕咬碎，张嘴怕掉了，就这么含着，唱了一万年含糊的歌。',
+    value: 3, tactic: '它唱什么音，弦就调到什么音。月亮在它嘴里亮一下是一拍，拍子错开时，落在两声中间。后来海上会有五个月亮，只有一个有分量，竿指过去，弦知道。', lore: '月亮掉进海里那晚，是它接住的。合嘴怕咬碎，张嘴怕掉了，就这么含着，天天哼一支含含糊糊的歌。',
   },
   {
     id: 'xingluo', name: '星罗', epithet: '你脚下的那片天', regions: ['liuli'], tier: 10, pow: 9, rarity: 5, clan: 'ray', len: [1600, 1800], k: 0.004, chainOnly: true,

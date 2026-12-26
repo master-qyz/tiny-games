@@ -42,7 +42,7 @@ export const CH8 = chapter(8, 'beiming', 'm7_7', [
     st('它掉头冲船来，拼命收线：「追」', { g: 'tech', tech: 'chase', n: 3, region: 'beiming' }, 'b2'),
     st('把手艺从头过一遍：三种北冥的鱼', { g: 'catch', region: 'beiming', kinds: true, n: 3 }, 'b3')],
   ['m8_4', '最后一页', 30, { giver: 'xiaoluo', reward: { flags: ['lord_wuming'], pearl: 2 } },
-    st('会会那条没名字的', { g: 'catch', sp: 'wuming', n: 1 }, 'b4'),
+    st('会会那条没名字的。拿「千我」做活饵引它', { g: 'catch', sp: 'wuming', n: 1 }, 'b4'),
     talk('xiaoluo', '小螺翻到图鉴最后一页', 'home_n',
       ask('xiaoluo|这页空着。它叫什么？', ['就叫无名', 1, 'name_wuming=1'], ['差一点', 2, 'name_wuming=2'], ['我', 3, 'name_wuming=3']),
       jump('xiaoluo|没名字也算名字啊。行，我写小一点。', 4),

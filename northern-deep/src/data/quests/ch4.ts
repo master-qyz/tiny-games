@@ -50,7 +50,7 @@ export const CH4 = chapter(4, 'chenzhou', 'm3_7', [
       'you|你怎么也在这儿？',
       'hanjiang|我认得灯。每回都知道不是，每回都来看一眼。')],
   ['m4_5', '算退', 24, { giver: 'laoqiao', reward: { flags: ['lord_baihai', 'name_xuan'], pearl: 1 } },
-    st('有只背着沉船走路的大蟹，壳里有口钟', { g: 'catch', sp: 'baihai', n: 1 }, 'h5'),
+    st('背着沉船走路的大蟹。拿康吉鳗做活饵引它', { g: 'catch', sp: 'baihai', n: 1 }, 'h5'),
     talk('laoqiao', '钟捞上来了，叫阿谁来', null,
       'laoqiao|规矩，上船先把名字刻进钟里。摸吧，闭上眼。',
       '|他摸了很久，停在最小的两个字上。',

@@ -2,7 +2,7 @@
 import { HOME } from './home';
 export interface UnlockDef { lv: number; id: string; text: string; /** 1 大事，单独演出 */ big?: 1 }
 const FIX: UnlockDef[] = [
-  { lv: 2, id: 'dex', text: '小螺的图鉴归你保管了，他说画错的地方不许改' },
+  { lv: 2, id: 'dex', text: '小螺的图鉴归你保管了，她说画错的地方不许改' },
   { lv: 2, id: 'board', text: '茶摊委托板：有人出钱，有人出力，你是后面那个' },
   { lv: 3, id: 'schools', text: '八派琴谱全部翻开，想学哪派学哪派', big: 1 },
   { lv: 3, id: 'temper', text: '淬炼：给竿子、弦线再加一把火' },
