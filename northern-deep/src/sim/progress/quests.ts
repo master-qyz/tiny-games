@@ -22,7 +22,7 @@ function live(c: Core, g: Goal): number | null {
     case 'have': return g.mat ? (g.mat === 'pearl' ? s.pearl : s.mats[g.mat] ?? 0) : g.item ? c.have(g.item) : 0;
     case 'coin': return s.coin; case 'level': return s.lv; case 'build': return s.home[g.id] ?? 0; case 'ship': return (s.ships as string[]).includes(g.id) ? 1 : 0;
     case 'learn': return Math.max(...s.presets.map((p) => pointsUsed(p.nodes)));
-    case 'soul': return new Set([...Object.keys(s.dex), ...Object.keys(s.soulGift)].filter((k) => c.soulRank(k) > 0)).size;
+    case 'soul': return Math.max(...s.presets.map((p) => p.souls.filter(Boolean).length)); // 得了不算，装上竿才算
     case 'dex': return Object.entries(s.dex).filter(([k, d]) => d.n > 0 && (!g.region || c.sp(k).regions.includes(g.region))).length;
     case 'giant': return s.flags['giant_' + g.sp] || (s.dex[g.sp]?.n ?? 0) > 0 ? 1 : 0;
     case 'expedition': return s.expedition.best; case 'flag': return g.id === 'helped' ? Math.max(s.flags.helped ?? 0, s.count?.sideDone ?? 0) : s.flags[g.id] ?? 0; // helped：前后办成几件支线

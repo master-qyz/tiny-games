@@ -109,7 +109,7 @@ export const SIDE3: QuestDef[] = [
     'ayan|东池老周嫁女儿，要一条加吉。',
     'ayan|这鱼上钩会叩三个头，吉利。',
     'ayan|可得好好请上来，磕破了脑门，新娘子要哭的。'] },
-    st('钓一条品相六十以上的加吉', { g: 'catch', sp: 'jiaji', qualityMin: 60, n: 1 }, 'c2'),
+    st('钓一条品相五十五以上的加吉', { g: 'catch', sp: 'jiaji', qualityMin: 55, n: 1 }, 'c2'),
     talk('ayan', '送到喜宴上', null,
       '|鱼摆在正中，新郎对着它叩了三个头。',
       'ayan|反了反了！',

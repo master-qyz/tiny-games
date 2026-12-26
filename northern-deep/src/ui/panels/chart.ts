@@ -98,7 +98,7 @@ registerPanel('chart', (c) => {
 
   // ───── 九海 ─────
   /** 九片海沿一条向北的折线排开，像北斗，也像一条鱼的侧线 */
-  const NODE: Record<RegionId, [number, number]> = { qingluo: [15, 88], qianyu: [31, 78], chijiao: [47, 84], chenzhou: [62, 73], leize: [79, 59], liuli: [61, 48], shuangmen: [44, 38], beiming: [29, 24], tianhai: [54, 12] };
+  const NODE: Record<RegionId, [number, number]> = { qingluo: [12, 80], qianyu: [33, 75], chijiao: [55, 80], chenzhou: [79, 74], leize: [88, 45], liuli: [65, 47], shuangmen: [42, 42], beiming: [19, 36], tianhai: [47, 11] };
   function world() {
     const pts = REGION_ORDER.map((r) => NODE[r]), box = h('div.wd'), open = (r: RegionId) => s.unlocked.includes(r); const n0 = REGION_ORDER.filter(open).length; let p = `M${pts[0]![0]} ${pts[0]![1]}`, done = p; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1]!, b = pts[i]!; p += `Q${(a[0] + b[0]) / 2 + (b[1] - a[1]) * 0.14} ${(a[1] + b[1]) / 2 - (b[0] - a[0]) * 0.14} ${b[0]} ${b[1]}`; if (i < n0) done = p; }
     box.append(svg(`<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${p}" class="l0"/><path d="${done}" class="l1"/></svg>`));

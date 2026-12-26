@@ -32,7 +32,7 @@ export const CH1 = chapter(1, 'qingluo', null, [
       'xiaoluo|借你。见着一样，就盖一个章。'),
     st('在浅滩外再钓两条沙丁', { g: 'catch', sp: 'shading', n: 2 }, 'q1')],
   ['m1_4', '一环套一环', 6, { giver: 'zhuang' },
-    st('把沙丁的鱼魄装到竿上', { g: 'soul', n: 1 }),
+    st('翻开行囊，把沙丁的鱼魄装到竿上', { g: 'soul', n: 1 }),
     talk('zhuang', '有个老头想看你的断弦', null,
       'zhuang|小友，网漏吞舟之鱼。书上六个字，你船底下二十多米。',
       'zhuang|它不吃你的饵。它吃的是，吃你饵的那位。',

@@ -137,7 +137,7 @@ function act(p: Progress, q: QuestDef, step: number, late = false) {
     case 'level': S.lv = Math.max(S.lv, g.n); p.run({ c: 'flag', id: 'tmp', v: 1 }); break;
     case 'dex': pool.slice(0, g.n).forEach((d) => p.addCatch(result([fish(d.id)]), at)); break;
     case 'soul': case 'learn': case 'temper': case 'build': case 'ship': {
-      if (g.g === 'learn') { S.lv = Math.max(S.lv, 5); for (const node of ['bengshan.a1', 'bengshan.a1', 'bengshan.p1', 'bengshan.p1'].slice(0, g.n)) p.run({ c: 'learn', node }); } else if (g.g === 'temper') S.gear.rod1 = { plus: g.lv }; else if (g.g === 'build') S.home[g.id] = Math.max(S.home[g.id] ?? 0, g.lv); else if (g.g === 'ship' && !(S.ships as string[]).includes(g.id)) S.ships.push(g.id as never);
+      if (g.g === 'learn') { S.lv = Math.max(S.lv, 5); for (const node of ['bengshan.a1', 'bengshan.a1', 'bengshan.p1', 'bengshan.p1'].slice(0, g.n)) p.run({ c: 'learn', node }); } else if (g.g === 'soul') { S.soulGift = { ...S.soulGift, shading: 1 }; p.run({ c: 'slot', kind: 'soul', i: 0, id: 'shading' }); } else if (g.g === 'temper') S.gear.rod1 = { plus: g.lv }; else if (g.g === 'build') S.home[g.id] = Math.max(S.home[g.id] ?? 0, g.lv); else if (g.g === 'ship' && !(S.ships as string[]).includes(g.id)) S.ships.push(g.id as never);
       p.run({ c: 'flag', id: 'tmp', v: 1 }); break;
     }
     default: throw new Error('走查没有覆盖目标 ' + g.g);

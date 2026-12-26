@@ -23,8 +23,9 @@ const HOW: Record<Tech, [string, string]> = {
 };
 const KEYS: [string, [string, string, string][]][] = [
   ['搏鱼', [['左键 / J', '收线', '轮柄往下'], ['右键 / K', '放线', '轮柄往上'], ['W A S D', '倾竿', '摇杆'], ['空格', '顿竿', '「顿」键'], ['什么都不按', '静', '也算一个动作'], ['Q E R F', '四个技能', '轮柄外侧的弧'], ['X', '绝技', '弧上最大那枚'], ['长按 C', '留作活饵', '鱼翻白时才亮']]],
-  ['行船', [['W S', '进退', '「帆」杆'], ['A D', '转舵', '摇杆'], ['拖动 滚轮', '看四周、拉远近', '空处拖动、两指开合'], ['F', '互动、靠港', '屏上的提示'], ['V', '分水镜', '看水面以下'], ['M', '海图', ''], ['P', '拍张照', ''], ['Esc', '暂停', '']]],
+  ['行船', [['W S', '进退', '「帆」杆'], ['A D', '转舵', '摇杆'], ['拖动 滚轮', '看四周', '空处拖、两指捏'], ['F H N', '互动、靠港', '屏上的提示'], ['X', '停船', ''], ['V', '分水镜', '看水面以下'], ['M B J G', '海图 行囊 事项 图鉴', ''], ['P', '拍张照', ''], ['Esc', '暂停', '']]],
   ['翻册子', [['↑ ↓ ← →', '挪动', ''], ['回车', '按下', ''], ['Q E', '换页签', ''], ['Esc', '合上', '左上的箭头']]],
+  ['手柄', [['右扳机', '收线、往前开', ''], ['左扳机', '放线、往后退', ''], ['左杆', '倾竿、掌舵', ''], ['A', '抛竿、顿竿、确认', ''], ['X Y B 左肩', '四个技能', ''], ['右肩', '绝技', ''], ['十字上', '留作活饵', ''], ['X Y', '行船时互动', ''], ['B', '停船、返回', ''], ['右杆', '看四周，按下是分水镜', ''], ['菜单键', '暂停', '']]],
 ];
 
 registerPanel('help', (c) => {
@@ -57,7 +58,7 @@ registerPanel('help', (c) => {
       h('ol', null, ([['打到它翻白', '架势削光那几秒，鱼的精力也得掉到六成以下。'], ['长按留饵', '按住半秒多。它不上船，留在水里扑腾，你的弦韧回一点。'], ['看影子', '两三道大影子循声过来，旁边写着胜算：从容、相当、吃力、搏命、送死。倾竿能把活饵往想要的那道影子引。'], ['一口吞下，顿', '大鱼张嘴时顿竿，新的一环开始。弦韧和劲都带过去，但弦韧上限每环少一截。'], ['见好就收', '等影子的时候按住收线，现在就起鱼。一断线，整条链都没了，不过每一环照样记进图鉴。']] as const).map(([a, b]) => h('li', null, h('b', null, a), h('p', null, b))))),
       h('div.scroll', null, h('h3.nmb', null, '有名字的链', h('small', null, `应验 ${got} / ${CHAINS.length}`)), CHAINS.slice(0, 40).filter((x) => P.s.chains.includes(x.id)).slice(0, 5).map((x) => h('p.txt', null, h('b', null, x.name), `　${x.poem}`)), h('p.dim', null, '谁吃了谁、吃出了什么形状，老渔人都起过名字。头一回应验有赏。'), h('div.btns', null, btn('翻链名录', () => c.ui.open('dex', 'chain'), { id: 'chains', icon: 'book' })), h('p.note', { style: { marginTop: '2rem' } }, '有些鱼只吃活饵。死的它看都不看。')));
   }
-  const keys = (): Kid => h('div.hp-y', null, KEYS.map(([t, l]) => h('div', null, h('span.lab', { style: { marginTop: '0' } }, t), l.map(([k, n, touch]) => h('div.ky', null, h('kbd', null, k), h('b', null, n), h('small', null, touch))))), h('p.dim', null, '右边一列是触屏上的位置。左手拿竿的，去设置里换边。'));
+  const keys = (): Kid => h('div.hp-y', null, KEYS.map(([t, l]) => h('div', { class: t === '手柄' ? 'pad' : '' }, h('span.lab', { style: { marginTop: '0' } }, t), l.map(([k, n, touch]) => h('div.ky', null, h('kbd', null, k), h('b', null, n), h('small', null, touch))))), h('p.dim', null, '右边一列是触屏上的位置。左手拿竿的，去设置里换边。'));
   const page: Record<string, () => Kid> = { tech: techs, line, school: schools, chain, keys }; let tab = 'tech'; const draw = () => { demo = null; const k = page[tab]!(); c.body.replaceChildren(...(Array.isArray(k) ? (k as Node[]) : [k as Node])); };
   c.tabs([{ id: 'tech', name: '十六手' }, { id: 'line', name: '弦' }, { id: 'school', name: '八派' }, { id: 'chain', name: '连钓' }, { id: 'keys', name: '键位' }], (id) => { tab = id; draw(); refocus(c); }, typeof c.arg === 'string' && c.arg in page ? c.arg : 'tech');
   return { size: 'full', refresh: draw, tick: (dt) => demo?.tick(dt) };
