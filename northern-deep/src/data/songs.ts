@@ -36,7 +36,7 @@ export const SONGS: SongDef[] = [
   song('pingsha', '平沙落雁', [4, 2, 3], (k) => `静、倾、顿。雁落平沙，伤架势 ${x(8, k)}。`, (c, p) => { if (broken(c)) hurt(c, 0.9 * p, 'pingsha'); else pos(c, 8 * p, 'pingsha'); }),
   song('xiaoxiang', '潇湘水云', [1, 1, 4], (k) => `长放之后静下来。云水苍茫，弦韧 +${x(5, k)}。`, (c, p) => { c.heal(5 * p); }, 'water.rain'),
   song('youlan', '幽兰', [4, 4, 4], (k) => `一动不动。空谷里没人听，也照样香：解开身上的负面，劲 +${x(12, k)}。`, (c, p) => { for (const b of [...c.s.buffs]) if (b.bad) c.unbuff(b.id); c.jin(12 * p); }, 'wood.ring'),
-  song('liushuiqu', '流水', [1, 0, 1, 3], (k) => `放、收、放、顿。洋洋乎若江河，拉近 ${x(10, k)} 米，缚 1 层。`, (c, p) => { c.pull(10 * p); c.status('snare', 1); hurt(c, 0.4 * p, 'liushuiqu'); }, 'water.beam'),
+  song('liushuiqu', '流水', [1, 0, 1, 3], (k) => `放、收、放、顿。洋洋乎若江河，拉近 ${x(10, k)} 米，缚 1 层，顺手伤 ${x(0.4, k)}。`, (c, p) => { c.pull(10 * p); c.status('snare', 1); hurt(c, 0.4 * p, 'liushuiqu'); }, 'water.beam'),
   song('meihua', '梅花三弄', [2, 4, 2, 4], (k) => `倾、静，反复。一弄叫月，二弄穿云：寒 ${x(4, k)} 层，伤 ${x(0.5, k)}。`, (c, p) => { c.status('chill', Math.max(1, Math.round(4 * p))); hurt(c, 0.5 * p, 'meihua'); }, 'ice.rain'),
   song('jiukuang', '酒狂', [2, 3, 2, 3], (k) => `倾、顿，反复。步子越乱越对：醉 ${x(3, k)} 层，伤 ${x(0.6, k)}。`, (c, p) => { c.status('drunk', Math.max(1, Math.round(3 * p))); hurt(c, 0.6 * p, 'jiukuang'); }, 'ink.burst'),
   song('yanluo', '雁落', [0, 2, 4, 3], (k) => `收、倾、静、顿。一箭落双雁，伤架势 ${x(13, k)}。`, (c, p) => { if (broken(c)) hurt(c, 1.6 * p, 'yanluo'); else pos(c, 13 * p, 'yanluo'); }, 'sound.beam'),

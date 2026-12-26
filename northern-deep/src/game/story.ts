@@ -52,8 +52,8 @@ export class Story {
   chapter() { return chapterOf(this.flags); }
   enterRegion(r: RegionId) { this.banner('region_' + r) || this.g.ui.banner(REGIONS[r].name, REGIONS[r].sub, 'region'); if (!this.seen('region_enter_' + r)) this.push(() => new Promise<void>((ok) => setTimeout(ok, 3000))); this.talk('region_enter_' + r); }
   docked(harbor: string) { if (!sameHarbor(harbor, 'home')) return; const c = this.chapter(); if (c >= 2 && !this.seen('home_ch' + c)) this.talk('home_ch' + c); }
-  /** 此刻在这座港口能见到的人 */
-  peopleAt(region: RegionId, harbor: string) { return Object.values(NPCS).filter((n) => { const a = npcAt(n, this.flags); return !!a && sameHarbor(a.harbor, harbor) && (sameHarbor(harbor, 'home') || a.region === region); }); }
+  /** 此刻在这座港口能见到的人。行踪不明的人，任务写明在哪儿等你，就在哪儿 */
+  peopleAt(region: RegionId, harbor: string) { const wait = new Map(this.g.progress.quests().flatMap((q) => { const st = q.state === 'active' ? q.def.steps[q.step] : null; return st?.goal.g === 'talk' && st.at?.harbor && st.at.region ? [[st.goal.npc, { region: st.at.region, harbor: st.at.harbor }] as const] : []; })); return Object.values(NPCS).filter((n) => { const a = npcAt(n, this.flags) ?? wait.get(n.id); return !!a && sameHarbor(a.harbor, harbor) && (sameHarbor(harbor, 'home') || a.region === region); }); }
 
   // ───── 搏鱼里的节点 ─────
   fightStart(sp: SpeciesId) { this.phase = 0; if (isLord(sp) || isGiant(sp)) this.meet(sp); }

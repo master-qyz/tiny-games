@@ -23,7 +23,7 @@ function live(c: Core, g: Goal): number | null {
     case 'soul': return new Set([...Object.keys(s.dex), ...Object.keys(s.soulGift)].filter((k) => c.soulRank(k) > 0)).size;
     case 'dex': return Object.entries(s.dex).filter(([k, d]) => d.n > 0 && (!g.region || c.sp(k).regions.includes(g.region))).length;
     case 'giant': return s.flags['giant_' + g.sp] || (s.dex[g.sp]?.n ?? 0) > 0 ? 1 : 0;
-    case 'expedition': return s.expedition.best; case 'flag': return s.flags[g.id] ?? 0;
+    case 'expedition': return s.expedition.best; case 'flag': return g.id === 'helped' ? Math.max(s.flags.helped ?? 0, s.count?.sideDone ?? 0) : s.flags[g.id] ?? 0; // helped：前后办成几件支线
     case 'pond': return s.pond.filter((f) => (!g.sp || g.sp === f.sp) && (!g.clan || c.sp(f.sp).clan === g.clan)).length;
     case 'temper': return Math.max(0, ...Object.values(s.gear).map((x) => x.plus));
     default: return null;

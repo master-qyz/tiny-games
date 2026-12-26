@@ -105,7 +105,8 @@ function act(p: Progress, q: QuestDef, step: number, late = false) {
   const s = q.steps[step]!, g = s.goal, S = p.s as Save, region = ('region' in g && g.region) || s.at?.region || q.region, zone = ('zone' in g && g.zone) || s.at?.zone;
   expect(S.unlocked, `${q.id}:${step} 要去还没开的 ${region}`).toContain(region);
   if (g.g === 'talk') {
-    const w = npcAt(NPCS[g.npc]!, S.flags); expect(w, `${q.id}:${step} ${g.npc} 不在任何港口`).toBeTruthy(); expect(S.unlocked, `${q.id}:${step} 见不到 ${g.npc}`).toContain(w!.region);
+    // 行踪不明的人（gone）只在任务写明的那座港口等你，见 game/story.ts 的 peopleAt
+    const w = npcAt(NPCS[g.npc]!, S.flags) ?? (s.at?.region && s.at.harbor ? { region: s.at.region, harbor: s.at.harbor } : null); expect(w, `${q.id}:${step} ${g.npc} 不在任何港口`).toBeTruthy(); expect(S.unlocked, `${q.id}:${step} 见不到 ${g.npc}`).toContain(w!.region);
     if (s.at?.harbor && !late) { expect(sameHarbor(w!.harbor, s.at.harbor), `${q.id}:${step} ${g.npc} 在 ${w!.harbor}，提示写着 ${s.at.harbor}`).toBe(true); expect(w!.region === s.at.region || sameHarbor(w!.harbor, s.at.harbor)).toBe(true); }
     p.run({ c: 'talk', npc: g.npc }); return;
   }

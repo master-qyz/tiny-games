@@ -83,7 +83,7 @@ const N: NpcDef[] = [
       { chapter: 8, lines: ['第一页。我就说这三个字。', '它的尾巴在那边。很远。我画不下，拐了个弯。'] },
       { chapter: 9, lines: ['庄先生今天画了一条鱼，像鞋。', '鸟往南飞了！它们头一回自己飞！'] }] },
   { id: 'hanjiang', name: '寒江', title: '独钓客', home: { region: 'qingluo', harbor: 'luotuo' },
-    moves: [{ flag: 'ch2', region: 'qianyu', harbor: 'fuyu_isle' }, { flag: 'ch3', region: 'chijiao', harbor: 'yanchi' }, { flag: 'ch4', region: 'chenzhou', harbor: 'maozhong' }, { flag: 'ch5', region: 'leize', harbor: 'jiuzhai' }, { flag: 'ch6', region: 'liuli', harbor: 'shuijing' }, { flag: 'ch7', region: 'shuangmen', harbor: 'dongling' }, { flag: 'hj_home', region: 'qingluo', harbor: 'home' }],
+    moves: [{ flag: 'ch2', region: 'qianyu', harbor: 'fuyu_isle' }, { flag: 'ch3', region: 'chijiao', harbor: 'yanchi' }, { flag: 'ch4', region: 'chenzhou', harbor: 'maozhong' }, { flag: 'ch5', gone: true }, { flag: 'hj_saved', region: 'leize', harbor: 'jiuzhai' }, { flag: 'ch6', region: 'liuli', harbor: 'shuijing' }, { flag: 'ch7', region: 'shuangmen', harbor: 'dongling' }, { flag: 'hj_home', region: 'qingluo', harbor: 'home' }],
     face: { skin: '#cfa27c', hat: 'douli', hair: 'long', hairColor: '#16181c', cloth: '#2f3b4c', age: 'young', extra: ['stubble', 'rod', 'scarf'] }, color: '#3d5a7c',
     idle: ['来了。', '这儿钓过了。', '你每晚都回家？', '……', '风要变。', '大的谁都会。', '钓不上来的，才记得住。'],
     idleBy: [
@@ -91,7 +91,7 @@ const N: NpcDef[] = [
       { chapter: 2, lines: ['这岛站着不踏实。你没觉得？', '你又回去睡觉了。所以慢。'] },
       { chapter: 3, lines: ['山憋气，人也憋气。都不好受。', '我？没有港。'] },
       { chapter: 4, lines: ['有一年雾里有第二盏灯，很远，一明一暗，打的是我家的灯语。', '追了一夜。没追上。'] },
-      { chapter: 5, lines: ['船没了。十三娘借我一条破的。够用。', '手不攥着东西，不习惯。'] },
+      { flag: 'hj_saved', lines: ['船没了。十三娘借我一条破的。够用。', '手不攥着东西，不习惯。'] },
       { chapter: 6, lines: ['松开也有松开的钓法。以前不知道。', '这儿没有白天。适合我。'] },
       { chapter: 7, lines: ['再往北就没有了。', '冷才好。冷了，什么都不化。'] },
       { flag: 'hj_home', lines: ['青碗是我七岁那年磕的。', '他夜里起来三回，看我在不在。', '今天不出门。……明天也不一定。', '你先走。我吃完再来。'] },

@@ -340,7 +340,7 @@ function work(minutes: number): void {
 function any(minutes: number) { const t0 = clock, g = p.loadout().gear; hunt({ want: (s) => (s.tier > g + 1.6 ? 0 : (S.dex[s.id]?.n ? 0.4 : 1.4) * s.value * Math.pow(1.4, s.tier)), region: S.region, done: () => clock - t0 > minutes * 60, maxMin: minutes + 2, why: '闲钓' }); }
 const sideQuest = (maxTry = 1): boolean => within2('支线', () => sideQuest0(maxTry));
 function sideQuest0(maxTry: number): boolean {
-  let did = false; for (const q of p.quests().filter((x) => x.def.kind === 'side' && (x.state === 'open' || x.state === 'active') && S.unlocked.includes(x.def.region) && !stuck.has(x.def.id)).slice(0, maxTry)) {
+  let did = false; for (const q of p.quests().filter((x) => x.def.kind === 'side' && (x.state === 'open' || x.state === 'active') && S.unlocked.includes(x.def.region) && !stuck.has(x.def.id)).sort((a, b) => +(b.state === 'active') - +(a.state === 'active') || +(b.def.region === S.region) - +(a.def.region === S.region)).slice(0, maxTry)) { // 接着的先办完，再挑眼前这片海的
     if (q.state === 'open') { if (q.def.giver && !NPCS[q.def.giver]?.voice) meet(q.def.giver); if (!run({ c: 'accept', id: q.def.id }, 3)) continue; }
     for (let k = 0; k < 14; k++) { const v = p.quests().find((x) => x.def.id === q.def.id); if (!v || v.state === 'done') break; if (v.state === 'ready') { finish(v.def); break; } const g = v.def.steps[v.step]!; if (!pursue(g.goal, g.at, v.def, 16)) { stuck.add(q.def.id); break; } did = true; }
   } return did;
@@ -369,7 +369,7 @@ function pursue(g: Goal, at: QuestDef['steps'][number]['at'], q: QuestDef, maxMi
     case 'ship': case 'build': case 'temper': case 'learn': case 'soul': case 'pond': case 'have': case 'coin': case 'level': case 'sell': prepare(g, r); break;
     case 'dex': hunt({ want: (s) => (S.dex[s.id]?.n || s.tier >= 9 ? 0 : 1), region: g.region ?? r, near: at?.zone, done: over, maxMin, why: q.name }); break;
     case 'giant': if (at?.zone) gotoZone(at.region, at.zone); else if (at) gotoHarbor(at.region, at.harbor ?? 'home'); if (p.loadout().gear < Math.max((SPECIES_MAP.get(g.sp)?.pow ?? 10) - 2.2, (beaten[g.sp] ?? -9) + 0.25)) { prepare({ g: 'level', n: S.lv + 1 }, S.region); break; } if (!giant(g.sp)) break; see(p.arrive({ kind: 'giant', id: g.sp, env: env().s })); news('天物', g.sp, SPECIES_MAP.get(g.sp)!.name); break;
-    case 'flag': if (g.id === 'opening_done') { opening(); break; } if (at?.zone) gotoZone(at.region, at.zone); pass(40, '对白'); see(p.run({ c: 'flag', id: g.id, v: g.v ?? 1 })); break;
+    case 'flag': if (g.id === 'opening_done') { opening(); break; } if (g.id === 'helped') { for (let k = 0; k < 12 && !over(); k++) if (!sideQuest(1)) { within2('攒本事', () => { gotoRegion(bestSea()); work(12); }); stuck.clear(); } break; } if (at?.zone) gotoZone(at.region, at.zone); pass(40, '对白'); see(p.run({ c: 'flag', id: g.id, v: g.v ?? 1 })); break;
     case 'expedition': pass(38 * 60, '搏斗'); S.expedition.best = Math.max(S.expedition.best, g.tier); p.tick(1.1); see(p.drain()); break;
   }
   return progress(q) !== before;

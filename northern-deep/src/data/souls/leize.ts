@@ -9,9 +9,9 @@ const wet = (c: FightCtx) => c.env.weather === 'rain' || c.env.weather === 'stor
 const sail = (c: FightCtx) => Math.min(10, c.s.boat.speed);
 
 export const SOULS_LEIZE: Record<SpeciesId, Passive> = Object.fromEntries([
-  soul('yuding', '冰雹', 'counter', 'hail', 'shuangtian', (lv, t) => `每拆一招，天上掉下 ${at(lv, [4.3, 5.7, 7.1])} 粒冻硬的雨丁，每粒伤 ${n2(at(lv, [0.07, 0.09, 0.1]))}，一阵叠寒 1 层，下雨天叠 2 层。${t('鱼若冻着，每一粒都砸得实：各加架势 2.8。')}`, {
+  soul('yuding', '冰雹', 'counter', 'hail', 'shuangtian', (lv, t) => `每拆一招，天上掉下 ${at(lv, [5, 6, 8])} 粒冻硬的雨丁，每粒伤 ${n2(at(lv, [0.07, 0.09, 0.1]))}，一阵叠寒 1 层，下雨天叠 2 层。${t('鱼若冻着，每一粒都砸得实：各加架势 2.8。')}`, {
     counter(c, _e, lv) {
-      const n = at(lv, [4.3, 5.7, 7.1]), cold = c.stacks('freeze') > 0; c.fx('ice.rain', 0.8); c.status('chill', wet(c) ? 2 : 1);
+      const n = at(lv, [5, 6, 8]), cold = c.stacks('freeze') > 0; c.fx('ice.rain', 0.8); c.status('chill', wet(c) ? 2 : 1);
       for (let i = 0; i < n; i++) c.after(0.12 + 0.09 * i, (k) => { hit(k, 'yuding', at(lv, [0.07, 0.09, 0.1]), 'ice'); if (lv >= 3 && cold) crack(k, 'yuding', 2.8); });
     },
   }),

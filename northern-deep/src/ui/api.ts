@@ -88,7 +88,7 @@ export interface UiSettings {
 export interface FightHudInit { loadout: Loadout; /** 该鱼种精通尾数 */ known?: number; fam?: Partial<Record<Tech, number>>; /** 远航等场景标题 */ note?: string }
 export interface HarborHudInfo { name: string; sub?: string; env: EnvState; items: { act: string; label: string; note?: string; npc?: string; badge?: 'new' | 'quest' | 'ready' | null; off?: string | null }[] }
 export interface CatchCardInfo { fish: FishInstance; quality: number; events: PEvent[]; value?: number; chain?: ChainLink[]; chainName?: string; perfect?: boolean; ship?: string; actions?: { id: string; label: string; main?: boolean }[] }
-export interface LossInfo { outcome: Outcome; fish: FishInstance; chain: ChainLink[]; events: PEvent[]; checkpoint?: { phase: number; phases: number }; /** 败因一句话，缺省按 outcome 取 */ tip?: string }
+export interface LossInfo { outcome: Outcome; fish: FishInstance; chain: ChainLink[]; events: PEvent[]; checkpoint?: { phase: number; phases: number; /** 再战时弦韧还剩几成，0~1 */ hp?: number }; /** 败因一句话，缺省按 outcome 取 */ tip?: string }
 export interface SlotInfo { slot: number; empty: boolean; name: string; lv?: number; region?: RegionId; day?: number; playtime?: number; dex?: number; when?: string }
 export interface TitleInfo { slots: SlotInfo[]; current: number | null }
 export interface SaveHooks { list(): SlotInfo[]; save(slot: number): boolean; load(slot: number): void; del(slot: number): void; exportText?(): string; importText?(t: string): string | null }

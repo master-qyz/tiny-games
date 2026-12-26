@@ -53,7 +53,7 @@ registerPanel('help', (c) => {
   }
   function chain(): Kid {
     const got = P.s.chains.length, N = [1, 2, 3, 4, 5];
-    return h('div.cols.hp-lk', null, h('div.scroll', null, h('div.cn', null, N.map((n) => h('div', null, svg(`<svg viewBox="0 0 60 26" style="width:${3.4 + n * 1.5}rem"><path d="M2 13Q18 1 40 10L56 3Q52 13 56 23L40 16Q18 25 2 13Z"/></svg>`), h('b.n', null, `×${chainMul(n - 1).toFixed(2)}`), h('small', null, n === 1 ? '一条' : `${'〇一二三四五'[n]}环`)))), h('p.dim', null, '整条链上每条鱼的卖价和经验一起乘。'),
+    return h('div.cols.hp-lk', null, h('div.scroll', null, h('div.cn', null, N.map((n) => h('div', null, svg(`<svg viewBox="0 0 60 26" style="width:${3.4 + n * 1.5}rem"><path d="M2 13Q18 1 40 10L56 3Q52 13 56 23L40 16Q18 25 2 13Z"/></svg>`), h('b.n', null, `×${chainMul(n - 1).toFixed(2)}`), h('small', null, n === 1 ? '一条' : `${'〇一二三四五'[n]}环`)))), h('p.dim', null, '卖价和经验都按这个倍数算在最后上船的那条头上，被吃掉的几条只剩个零头。老拿同一种鱼接，倍数涨得慢。'),
       h('ol', null, ([['打到它翻白', '架势削光那几秒，鱼的精力也得掉到六成以下。'], ['长按留饵', '按住半秒多。它不上船，留在水里扑腾，你的弦韧回一点。'], ['看影子', '两三道大影子循声过来，旁边写着胜算：从容、相当、吃力、搏命、送死。倾竿能把活饵往想要的那道影子引。'], ['一口吞下，顿', '大鱼张嘴时顿竿，新的一环开始。弦韧和劲都带过去，但弦韧上限每环少一截。'], ['见好就收', '等影子的时候按住收线，现在就起鱼。一断线，整条链都没了，不过每一环照样记进图鉴。']] as const).map(([a, b]) => h('li', null, h('b', null, a), h('p', null, b))))),
       h('div.scroll', null, h('h3.nmb', null, '有名字的链', h('small', null, `应验 ${got} / ${CHAINS.length}`)), CHAINS.slice(0, 40).filter((x) => P.s.chains.includes(x.id)).slice(0, 5).map((x) => h('p.txt', null, h('b', null, x.name), `　${x.poem}`)), h('p.dim', null, '谁吃了谁、吃出了什么形状，老渔人都起过名字。头一回应验有赏。'), h('div.btns', null, btn('翻链名录', () => c.ui.open('dex', 'chain'), { id: 'chains', icon: 'book' })), h('p.note', { style: { marginTop: '2rem' } }, '有些鱼只吃活饵。死的它看都不看。')));
   }

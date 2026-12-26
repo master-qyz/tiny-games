@@ -199,7 +199,7 @@ const R: RegionDef[] = [
     ],
     zones: [
       { id: 't1', name: '云脚', x: 0, z: 480, r: 220, kind: 'sky', depth: 60 }, { id: 't2', name: '扶胥根', x: -420, z: -60, r: 200, kind: 'sky', depth: 120 },
-      { id: 't3', name: '瑶台下', x: 520, z: -340, r: 200, kind: 'sky', depth: 160 }, { id: 't4', name: '虹脊', x: -40, z: -1150, r: 260, kind: 'sky', depth: 300 },
+      { id: 't3', name: '瑶台下', x: 520, z: -340, r: 200, kind: 'sky', depth: 160 }, { id: 't4', name: '虹脊', x: 150, z: -1290, r: 260, kind: 'sky', depth: 300 },
     ],
     blurb: '海没有消失，只是换了个地方蓝。',
   },

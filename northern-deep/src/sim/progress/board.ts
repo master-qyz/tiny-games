@@ -81,7 +81,7 @@ export function makeContract(c: Core, g: Rng, avoid: { text: string; giver: stri
   for (let tries = 0; tries < 24; tries++) {
     const rg = g.chance(0.68) && regs.includes(s.region) ? s.region : g.pick(regs.slice(-3)); const d = draft(c, rg, g); if (!d) continue;
     const key = JSON.stringify([d.w.sp, d.w.clan, d.w.tech, d.kind]); if (tries < 16 && avoid.some((a) => a.key === key)) continue;
-    const vs = VOICES.filter((v) => (!v.at || v.at === rg) && (v[d.kind]?.length ?? 0) > 0 && (tries > 10 || !avoid.some((a) => a.giver === v.id))); if (!vs.length) continue;
+    const vs = VOICES.filter((v) => (!v.at || v.at === rg) && !(v.until && s.flags[v.until]) && (v[d.kind]?.length ?? 0) > 0 && (tries > 10 || !avoid.some((a) => a.giver === v.id))); if (!vs.length) continue;
     const v = g.weighted(vs, (x) => (x.at ? 1.5 : 1))!, tpl = g.pick(v[d.kind]!), z = v.z && g.chance(0.6) ? g.pick(v.z) : '';
     const extra = d.tail.length ? (d.tail.length > 1 ? `${d.tail[0]}，还有，${d.tail[1]}。` : `${d.tail[0]}。`) : '';
     const text = tpl.split('{r}').join(d.r) + extra + z;

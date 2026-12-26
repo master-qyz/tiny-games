@@ -149,7 +149,7 @@ export class Angling {
     }
     if (r.outcome === 'released') { done(); g.ui.progress(ev.filter((e) => e.k !== 'dialog')); if (isGiant(spId)) { g.story.landed(spId); this.leave(); } else { g.story.sub('first_free'); this.again(); } return; } // 天物没有抄起这回事，松手就是赢
     if (r.outcome === 'left' || r.outcome === 'spooked') { done(); g.ui.progress(ev); g.ui.toast(r.outcome === 'left' ? '它走了' : '惊走了', 'info'); this.again(); return; }
-    g.story.lost(spId, r.outcome === 'snapped'); const ck = g.progress.s.checkpoint, lost = r.lost ?? this.lastFish!, sp = SPECIES_MAP.get(lost.sp)!, pick = await g.ui.loss({ outcome: r.outcome, fish: lost, chain: r.links, events: ev, checkpoint: ck && ck.sp === lost.sp ? { phase: ck.phase, phases: s.giant ? Math.max(3, s.giant.phase) : 3 } : undefined }); void sp;
+    g.story.lost(spId, r.outcome === 'snapped'); const ck = g.progress.s.checkpoint, lost = r.lost ?? this.lastFish!, sp = SPECIES_MAP.get(lost.sp)!, pick = await g.ui.loss({ outcome: r.outcome, fish: lost, chain: r.links, events: ev, checkpoint: ck && ck.sp === lost.sp ? { phase: ck.phase, phases: s.giant ? Math.max(3, s.giant.phase) : 3, hp: Math.min(1, g.progress.fx('resume')) } : undefined }); void sp;
     done(); g.ui.progress(ev); if (pick === 'retry' && ck) { this.start(lost, { ...o, skipBite: true, resume: ck.phase }); return; } if (pick === 'leave') this.leave(); else this.again();
   }
   odds(f: FishInstance) { return oddsOf(f.pow, this.g.progress.loadout().gear); }

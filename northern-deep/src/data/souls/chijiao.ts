@@ -94,9 +94,9 @@ export const SOULS_CHIJIAO: Record<SpeciesId, Passive> = {
     },
     strike(c, _e, lv) { if (lv < 3 || !c.buffStacks('soul.tiejiang') || !biting(c)) return; const f = fresh(c); c.damage(0.65 * f, 'soul:tiejiang', { tags: ['soul', 'heat'] }); if (f > 0.6) c.status('burn', 1); c.fx('fire.trail', 0.6); },
   }),
-  huijing: soul('huijing', '灰雷', 'tick', 'plume', 'jinglei', (lv, t) => `每 ${v(lv, [9, 10, 8])} 秒喷一柱灰，灰里带电：电荷 ${v(lv, [1, 2, 2])} 层，虚 1 层。${t('电荷攒到 8 层，灰柱里自己打起雷来：不用等拆招，每层伤 0.34、架势 1.1，顺带打断它。')}`, {
+  huijing: soul('huijing', '灰雷', 'tick', 'plume', 'jinglei', (lv, t) => `每 ${v(lv, [9, 9, 8])} 秒喷一柱灰，灰里带电：电荷 ${v(lv, [1, 2, 2])} 层，虚 1 层。${t('电荷攒到 8 层，灰柱里自己打起雷来：不用等拆招，每层伤 0.34、架势 1.1，顺带打断它。')}`, {
     tick(c, dt, lv) {
-      if (!fighting(c)) return; if (every(c, 'p', dt, v(lv, [9, 10, 8]))) { c.status('charge', v(lv, [1, 2, 2])); c.status('weak', 1); c.fx('thunder.field', 0.7); }
+      if (!fighting(c)) return; if (every(c, 'p', dt, v(lv, [9, 9, 8]))) { c.status('charge', v(lv, [1, 2, 2])); c.status('weak', 1); c.fx('thunder.field', 0.7); }
       if (lv >= 3 && c.stacks('charge') >= 8 && c.s.phase === 'fight' && icd(c, 'cd', 8)) { const n = c.consume('charge'); c.damage(n * 0.34, 'soul:huijing', { tags: ['soul', 'thunder'] }); c.posture(n * 1.1, 'soul:huijing'); c.interrupt('cancel'); c.fx('thunder.beam', 1.4); }
     },
   }),

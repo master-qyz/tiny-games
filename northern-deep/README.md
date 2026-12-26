@@ -6,7 +6,7 @@
 
 浏览器单机游戏，3D，简体中文。键鼠、iPad、手机横屏都能玩，进度存在本机。
 
-- **在线玩**：<https://master-qyz.github.io/tiny-games/northern-deep/>（合并到默认分支并开启 Pages 后可用）
+- **在线玩**：<https://master-qyz.github.io/tiny-games/northern-deep/>（构建产物在仓库根的 `docs/northern-deep/`，并入 Pages 所用的分支后可用）
 - **本地玩**：`npm install && npm run dev`，或 `npm run build` 后直接打开 `dist/index.html`（单文件，可离线）
 
 ## 它和别的钓鱼游戏哪儿不一样
