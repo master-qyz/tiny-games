@@ -9,7 +9,7 @@ const FIVE: [number, number][] = [[-1, 0], [-0.72, 0.7], [0, 1], [0.72, 0.7], [1
 
 /** 掌柜的：隔几秒整群换一次位，停住的一瞬，竿指着带线那条再顿 */
 const zhanggui = (): Rule => {
-  const FREE = 4, SET = 0.9; let HOLD = 1.35; let q = 3.2, e = -1, slots: number[] = [], swaps = 0, cx = 0, cz = 0, cy = -1.4, done = false, no = 0; const at: { x: number; z: number }[] = [];
+  const FREE = 4, SET = 0.9; let HOLD = 1.35; let q = 3.2, e = -1, slots: number[] = [], swaps = 0, cx = 0, cz = 0, cy = -0.4, done = false, no = 0; const at: { x: number; z: number }[] = [];
   return {
     init(n) { HOLD *= n.ease; for (let i = 0; i < FREE + 7; i++) n.echo('s' + i, { sp: 'shading', len: 0.16 + (i % 4) * 0.02, x: n.fish.x, y: -1.5, z: n.fish.z, yaw: 0, a: 1, speed: 2 }); n.gauge('ok', '认对', 'pips', 0, 5); },
     step(n, dt) {

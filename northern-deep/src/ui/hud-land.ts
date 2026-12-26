@@ -56,7 +56,8 @@ export class Cards {
     const bar = card.querySelector<HTMLElement>('.ls-bar')!; this.audio.play('ui.loss');
     return this.show(card, (done) => { const c = i.checkpoint; if (c) bar.append(btn(`从第${cn(c.phase)}段再战`, () => done('retry'), { kind: 'seal', first: true, note: '前头的不用重打' + (c.hp === undefined || c.hp >= 0.995 ? '' : `，弦韧只剩${Math.round(c.hp * 100) % 10 ? cn(Math.floor(c.hp * 10)) + '成半' : cn(Math.round(c.hp * 10)) + '成'}`) })); bar.append(btn('再抛一竿', () => done('again'), { kind: c ? 'line' : 'main', first: !c }), btn('收竿', () => done('leave'), { kind: 'quiet' })); return () => true; }, 0.5, 'again') as Promise<'retry' | 'again' | 'leave'>;
   }
-  private show(card: HTMLElement, fill: (done: (id: string) => void) => () => boolean, minT: number, def: string): Promise<string> {
+  /** 名鱼卡（named-card.ts）也借这一套：模态、键盘、点穿防护 */
+  show(card: HTMLElement, fill: (done: (id: string) => void) => () => boolean, minT: number, def: string): Promise<string> {
     return new Promise((res) => { const lay = h('div.cl-one', null, card), done = (id: string) => { if (!this.live || this.live.nav !== nav) return; this.live = null; lay.classList.add('bye'); setTimeout(() => lay.remove(), 180); this.audio.play('ui.tap'); this.onChange(); res(id); }, full = fill(done); this.el.append(lay); const nav = new Nav(lay, () => this.audio.play('ui.move')); this.t = 0; this.minT = minT; this.live = { nav, done, full }; this.def = def; nav.fix(); this.onChange(); lay.addEventListener('click', /* 不用 pointerdown：卡片先没了，抬手那一下就点到底下的按钮上 */ (e) => { if (!(e.target as Element).closest('button')) this.tap(); }); });
   }
   private def = 'ok';

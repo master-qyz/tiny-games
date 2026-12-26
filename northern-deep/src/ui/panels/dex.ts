@@ -20,12 +20,14 @@ import { type Kid, RANK, act, filter, keeper, leader, pic, pips, popKey, regionN
 import { shipShape } from './ship';
 import { PAINT_MAP, PAINTS } from '../../data/shop';
 import { clue } from './soul';
+import { BOOK_TAB, bookOpen, namedBook } from './named';
 import './dex.css';
 
 registerPanel('dex', (c) => {
   const P = c.progress; let tab = '', sel = '', miss: 'all' | 'no' | 'near' = 'all'; c.title('图鉴', '一条一条拓下来的');
   const dex = (id: string) => P.s.dex[id], rk = (id: string) => P.mastery(id).rank, arg = typeof c.arg === 'string' ? c.arg : '', argSp = SPECIES_MAP.get(arg), open = REGION_ORDER.filter((r) => P.s.unlocked.includes(r) || SPECIES.some((s) => s.regions[0] === r && dex(s.id)?.n));
-  const draw = () => { const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); c.body.replaceChildren(tab === 'chain' ? chains() : region(tab as RegionId)); c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = top[i] ?? 0; }); refocus(c); };
+  const draw = () => { const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); const was = c.body.querySelector<HTMLElement>('.nb-b')?.dataset.at; c.body.replaceChildren(tab === 'chain' ? chains() : tab === BOOK_TAB.id ? book.view() : region(tab as RegionId)); const same = c.body.querySelector<HTMLElement>('.nb-b')?.dataset.at === was; c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = i && !same ? 0 : top[i] ?? 0; }); refocus(c); };
+  const named = bookOpen(c), toBook = named && /^named(:|$)/.test(arg), book = namedBook(c, () => draw(), toBook ? arg.slice(6) : undefined);
   function region(r: RegionId) {
     const all = speciesIn(r).slice().sort((a, b) => a.tier - b.tier || a.len[1] - b.len[1]), known = all.filter((s) => rk(s.id)), done = all.filter((s) => rk(s.id) >= 3).length, list = all.filter((s) => miss === 'all' || (miss === 'no' ? !rk(s.id) : rk(s.id) > 0 && rk(s.id) < 5 && P.mastery(s.id).next - P.mastery(s.id).n <= 3));
     if (!list.some((s) => s.id === sel)) sel = (list.find((s) => rk(s.id)) ?? list[0])?.id ?? '';
@@ -51,7 +53,7 @@ registerPanel('dex', (c) => {
     const got = new Set(P.s.chains);
     return h('div.scroll.cn-w', null, h('p.txt', null, `接出名堂的连钓会记在这里。现在 ${got.size} / ${CHAINS.length}。没接出来的只给一句线索。`), h('div.cn-g', null, CHAINS.map((x) => h('article', { class: got.has(x.id) ? 'on' : '' }, h('h4.brush', null, got.has(x.id) ? x.name : h('span.unk', null, '　'.repeat(x.name.length))), h('p', null, got.has(x.id) ? x.poem : x.hint), h('small', null, got.has(x.id) ? x.hint : [x.pearl ? `${x.pearl} 颗珍珠` : '头一次有赏'])))));
   }
-  c.tabs([...open.map((r) => ({ id: r, name: regionName(r) })), { id: 'chain', name: '链名录' }], (id) => { tab = id; sel = argSp?.regions.includes(id as RegionId) ? argSp.id : ''; draw(); }, arg === 'chain' ? 'chain' : argSp ? argSp.regions.find((r) => open.includes(r)) ?? open[0] : open.includes(arg as RegionId) ? arg : P.s.region);
+  c.tabs([...open.map((r) => ({ id: r, name: regionName(r) })), ...(named ? [BOOK_TAB] : []), { id: 'chain', name: '链名录' }], (id) => { tab = id; sel = argSp?.regions.includes(id as RegionId) ? argSp.id : ''; draw(); }, toBook ? BOOK_TAB.id : arg === 'chain' ? 'chain' : argSp ? argSp.regions.find((r) => open.includes(r)) ?? open[0] : open.includes(arg as RegionId) ? arg : P.s.region);
   c.foot.replaceChildren(h('div.foot-l', null, h('span', null, `天下 ${SPECIES.length} 种，识得 ${SPECIES.filter((s) => rk(s.id)).length}`), h('span.dim', null, `得魄 ${SPECIES.filter((s) => rk(s.id) >= 3).length}　三阶 ${SPECIES.filter((s) => rk(s.id) >= 5).length}`)), btn('观海阁', () => c.ui.open('records'), { id: 'rec', icon: 'crown' }));
   return { size: 'full', refresh: draw, key: (k) => popKey(c, k) };
 });

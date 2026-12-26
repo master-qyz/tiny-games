@@ -23,6 +23,9 @@
 /* 左手模式：触控换边，左上与右上的东西也跟着换，免得弧上的技能压住它们 */
 .is-lefty.in-touch.m-ui-out .corner { right: auto; left: calc(1.8rem + env(safe-area-inset-left, 0px)); justify-items: start; } .is-lefty.in-touch.m-ui-out .k-btn { flex-direction: row-reverse; } .is-lefty.in-touch .s-left, .is-lefty.in-touch .c-left { left: auto; right: calc(2rem + env(safe-area-inset-right, 0px)); text-align: right; } .is-lefty.in-touch .s-when { justify-content: flex-end; } .is-lefty.in-touch .c-f { flex-direction: row-reverse; } .is-lefty.in-touch .c-f i { transform-origin: right; } .is-lefty.in-touch .c-right { right: auto; left: calc(3rem + env(safe-area-inset-left, 0px)); } .is-lefty.in-touch .hud-cast::after { left: auto; right: 0; transform: scaleX(-1); }
 
+/* 有名字的那位就在底下：写明还缺哪样，齐了转金 */
+.c-named { left: 50%; translate: -50% 0; bottom: calc(21.4rem + env(safe-area-inset-bottom, 0px)); display: none; align-items: baseline; justify-content: center; gap: 1.4rem; width: max-content; max-width: min(76rem, 70vw); padding: .5rem 4.4rem .6rem 3.4rem; background: linear-gradient(to right, transparent, rgba(9, 16, 20, .66) 16% 84%, transparent); font-size: calc(1.8rem * var(--fs, 1)); line-height: 1.4; } .c-named.on { display: flex; animation: fade-in .25s both; } .c-named b { flex: none; font-size: 2.6rem; line-height: 1.1; } .c-named span { text-wrap: balance; } .c-named.ok { color: var(--gold); }
+.is-short .c-named { bottom: calc(15.4rem + env(safe-area-inset-bottom, 0px)); max-width: 50vw; gap: 1rem; padding: .25rem 2.4rem .3rem 1.8rem; font-size: calc(1.6rem * var(--fs, 1)); } .is-short .c-named b { font-size: 2.1rem; } .has-cap .c-named { opacity: 0; }
 .c-tip:empty { display: none; }
 /* 开场：屏上只有抛竿 */
 .hud-cast.bare > .c-left, .hud-cast.bare > .c-right, .hud-cast.bare > .c-bar, .hud-cast.bare::after { display: none; }

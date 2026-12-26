@@ -32,6 +32,7 @@ import { namedCard } from './named-card';
 import { CastHud, Corner, HarborHud, SailHud } from './hud-sail';
 import { Cards } from './hud-land';
 import { FightHud } from './hud-fight';
+import { NamedHud } from './hud-named';
 import { HANDS } from './hud-prompt';
 import { StringView } from './hud-string';
 import { Title } from './title';
@@ -54,12 +55,13 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   const lock = h('div.portrait-lock', null, icon('rotate'), h('p', null, '把手机横过来'));
   const ui: UiApi = {
     root, touch: touch.state, settings, act: press, get modal() { return modal(); }, get isTouch() { return touch.isTouch; }, mode(m) { if (m === 'harbor' && mode !== m) harbor.top(); mode = m; applyMode(); },
-    sail(i, dt) { sail.update(i, dt); }, cast(i, dt) { cast.update(i, dt); }, harbor(i) { harbor.update(i); }, fight(s, ev, pts, dt) { fight.update(s, ev, pts, dt); for (const e of ev) if (e.k === 'teach') ui.teach({ tech: e.tech, title: TECH_INFO[e.tech].name, text: TECH_INFO[e.tech].tip + (touch.isTouch || !HANDS[e.tech] ? '' : `　（${HANDS[e.tech]}）`) }); touch.tick(0, s.line.reelSpeed, s.chain.hold); },
-    fightStart(i) { fight.start(i); }, open(p, arg) { panels.open(p, arg); }, close() { panels.close(); }, dialog: (l) => dialog.play(l), subtitle: (l, s) => notes.subtitle(l, s), toast: (t, k) => notes.toast(t, k), banner: (t, s, k) => notes.banner(t, s, k), fade: (v, s, c) => notes.fade(v, s, c),
-    onSettings(f) { setCbs.add(f); f(settings); return () => { setCbs.delete(f); }; }, onAct(f) { actCbs.add(f); return () => { actCbs.delete(f); }; }, catchCard: (i) => cards.catchCard(i), named: (i) => namedCard(root, i), loss: (i) => cards.loss(i), title: (i) => title.show(i), logo: (s) => notes.logo(s), countdown: (n) => notes.countdown(n), confirm: (o) => panels.confirm(o),
+    sail(i, dt) { sail.update(i, dt); }, cast(i, dt) { cast.update(i, dt); }, harbor(i) { harbor.update(i); }, fight(s, ev, pts, dt) { fight.update(s, ev, pts, dt); rule.update(s, dt); for (const e of ev) if (e.k === 'teach') ui.teach({ tech: e.tech, title: TECH_INFO[e.tech].name, text: TECH_INFO[e.tech].tip + (touch.isTouch || !HANDS[e.tech] ? '' : `　（${HANDS[e.tech]}）`) }); touch.tick(0, s.line.reelSpeed, s.chain.hold); },
+    fightStart(i) { fight.start(i); rule.start(); }, open(p, arg) { panels.open(p, arg); }, close() { panels.close(); }, dialog: (l) => dialog.play(l), subtitle: (l, s) => notes.subtitle(l, s), toast: (t, k) => notes.toast(t, k), banner: (t, s, k) => notes.banner(t, s, k), fade: (v, s, c) => notes.fade(v, s, c),
+    onSettings(f) { setCbs.add(f); f(settings); return () => { setCbs.delete(f); }; }, onAct(f) { actCbs.add(f); return () => { actCbs.delete(f); }; }, catchCard: (i) => cards.catchCard(i), named: (i) => namedCard({ ui, audio, progress, show: (...a) => cards.show(...a) }, i), loss: (i) => cards.loss(i), title: (i) => title.show(i), logo: (s) => notes.logo(s), countdown: (n) => notes.countdown(n), confirm: (o) => panels.confirm(o),
     teach(o) { notes.teach(o && { ch: o.tech && TECH_INFO[o.tech as Tech].ch, title: o.title, text: o.text, sec: o.sec }); }, tick(dt) { panels.tick(dt); dialog.tick(dt); cards.tick(dt); title.tick(dt); notes.tick(dt, modal()); if (mode !== 'fight') touch.tick(dt); if ((slowT -= dt) <= 0) { slowT = 0.3; corner.tick(); corner.badge('quest', progress.quests().some((q) => q.state === 'ready')); } }, progress(ev) { show(ev); },
   };
   fight.onSay = (t) => notes.say(t); notes.onBand = () => { fight.prompt.lift = notes.bandH ? notes.bandH + 26 * (view?.k ?? 1) : 0; fight.teaching = notes.teachOn; cls(root, 'has-cap', notes.capOn); };
+  const rule = new NamedHud(); notes.band.append(rule.el); fight.el.prepend(rule.rule); /* 压在招式纸片底下 */ rule.onSize = () => { notes.bandH = notes.band.offsetHeight; notes.onBand?.(); };
   let slowT = 0; const panels = new Panels(ui, progress, audio, root, () => sync()), cards = new Cards(ui, progress, audio, () => sync()), title = new Title(ui, audio, () => sync()), harbor = new HarborHud(press, audio, ui);
   const modal = () => panels.open_ || dialog.open || cards.open || title.open; setDeny((why) => { audio.play('ui.deny'); notes.toast(why, 'bad'); });
   const harborNav = () => Array.from(harbor.el.querySelectorAll<HTMLElement>('.h-it'));
@@ -67,7 +69,7 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
 
   function applyMode() {
     const talk = dialog.open; cls(fight.el, 'on', mode === 'fight' && !talk); cls(sail.el, 'on', mode === 'sail' && !talk); cls(cast.el, 'on', mode === 'cast' && !talk); cls(harbor.el, 'on', mode === 'harbor' && !talk); corner.setMode(talk || title.open || cards.open ? 'none' : mode, touch.isTouch, !!view?.short, touch.isTouch && view?.h < 372);
-    placeBand(); if (mode !== 'sail' && mode !== 'cast') touch.actId = null; if (mode !== 'fight') notes.say(null); const m: TouchMode = modal() || (mode !== 'fight' && mode !== 'sail' && mode !== 'cast') ? 'none' : mode; touch.setMode(m); cls(root, 'm-ui-out', mode === 'fight' || mode === 'sail' || mode === 'cast');
+    placeBand(); if (mode !== 'sail' && mode !== 'cast') touch.actId = null; if (mode !== 'fight') { notes.say(null); rule.clear(); } const m: TouchMode = modal() || (mode !== 'fight' && mode !== 'sail' && mode !== 'cast') ? 'none' : mode; touch.setMode(m); cls(root, 'm-ui-out', mode === 'fight' || mode === 'sail' || mode === 'cast');
   }
   /** 字幕带的位置：搏鱼时在弦上方，航行、抛竿时在提示之上，两侧都让开控件 */
   function placeBand() {

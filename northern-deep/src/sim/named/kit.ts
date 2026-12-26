@@ -98,7 +98,7 @@ export class Named {
   }
   tick(dt: number, inp: FightInput) {
     const f = this.s.fish; if (this.s.phase === 'done' || this.s.phase === 'landing') return; if (!this.s.broken?.spent) {
-      const lost = this.was - f.stamina; if (lost > 0) f.stamina = Math.max(this.floor, this.was - lost * (this.busy > 0 ? 0 : this.vul)); this.was = f.stamina; if (this.s.phase === 'fight') { const p = this.pwas - f.posture; if (p > 0 && this.guard !== 1) f.posture = Math.min(f.postureMax, this.pwas - p * this.guard); } this.pwas = f.posture;
+      const lost = this.was - f.stamina; if (lost > 0) f.stamina = Math.max(this.floor, this.was - lost * (this.busy > 0 ? 0 : this.vul)); if (lost > 0 && this.vul > 0 && this.busy <= 0 && f.stamina < this.floor + this.total * 5e-4) f.stamina = this.floor; /* 倍率不到 1 时，最后一丝只会越削越薄，永远削不完 */ this.was = f.stamina; if (this.s.phase === 'fight') { const p = this.pwas - f.posture; if (p > 0 && this.guard !== 1) f.posture = Math.min(f.postureMax, this.pwas - p * this.guard); } this.pwas = f.posture;
       if (this.rule.phases && this.phase < this.rule.phases.length - 1 && f.stamina <= this.floor + this.total * 1e-4 && this.busy <= 0) this.next(); } this.rule.after?.(this, dt, inp);
   }
   event(e: FightEvent) { if (e.k === 'counter') this.rule.judged?.(this, e); this.rule.event?.(this, e); }

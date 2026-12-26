@@ -152,10 +152,16 @@
 - 人：`name_xuan` 阿谁想起名字、`hj_saved` 寒江获救、`hj_home` 寒江回家、`home_north` 归岛现身北冥、`taps` 那头回了三下、`debt_paid` 胖橘销账。
 - 支线收尾：`lt_done` 老田、`gd_done` 韦大嗓、`yl_done` 阿盐、`dg_done` 当归、`gl_done` 葛老电、`ss_done` 十三娘、`ls_done` 漏先生、`cx_done` 尺先生、`an_home` 许安奶奶、`bell_back` 铃铛。
 - 玩家起的名字（只影响口吻）：`pick_*` 开场选的脾气、`name_wuming`、`ship_name`、`lyric`、`star`、`lamp`、`blank`、`wish`、`prints`、`weida_fish`。
+- 结局之后：`named_open` 开门（`s10_open`），`nm_<海域>_<1|2|3>` / `yx_<海主>` 见成次数（主循环置，不由任务置），`named_again` 再会，`book_last` 最后一页写了哪一句（1~4，句子在 `quests/side11.ts` 的 `LAST_PAGE`，下标即旗标值，0 空着）。
+- 「后来」各件收尾（各管一两组闲话）：`seed_home` 果核种在归岛院里、`three_pages` 老田的三页信、`chain_bell` 铁链打成铃、`coat` 胖橘的小袄、`good_hook` 火镰的钩上了墙、`salt_snow` 煤球见过「雪」、`half_rice` 平安号那锅饭、`many_lamps` 灯下挂起十几盏灯、`two_homes` 葛老电单日双日两头住、`one_more` 最抠门的那位回来了、`bicker` 漏先生接着拌嘴、`window_open` 怕黑的萤火虫、`post_home` 桩子立回归岛、`pot_moved` 汤锅挪了一步半、`letter_read` 写给鲲的信、`mooring` 北冥的浮桩、`no_hurry` 云伢养着小咸、`bit_it` 帚公六十年前那一口。
 
 ## 10. 支线分组
 
 长线：老田的谎（1）、荷叶底下（2，韦大嗓与白苎）、阿盐的舌头（3）、死当（4）、第一万声（5）、八十副碗（5→7）、三点一刻（6）、一寸（7）、两本全是错的书（9）。
 贯穿各章：小螺的图鉴、胖橘的账本、寒江的较量（不失手 → 慢 → 停 → 替他钓 → 静 → 不比 → 不比了，钓鱼）、庄先生抬杠（那三文钱欠了六章，霜门还清）。
+结局之后（设计见 `POSTGAME.md`）：
+- **有名字的鱼**（`side10.ts` 二十七件，加 `side11.ts` 首尾 `s10_open`、`s10_last`）：听说 → 弄明白它在的办法 → 会它 → 回去说一声。每条鱼让说起它的人想起自己的一件小事。
+- **后来的它们**（`side11.ts` 八件，`s10_yx_<海主>`）：那片海三条都见过了才来。
+- **后来**（`side12.ts` 十八件，每海两件）：只收正文里真实留着的尾巴，出处写在各件上方的注里。葛老电「搬去琉璃夜海」的结果是单日住雷泽、双日住琉璃，所以港口里他仍在避雷崖。
 
 头像词汇表写在 `src/data/npcs.ts` 文件头。

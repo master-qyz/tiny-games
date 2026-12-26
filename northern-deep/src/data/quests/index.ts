@@ -2,9 +2,10 @@
 import type { ChapterDef, QuestDef } from './types';
 import { CH1 } from './ch1'; import { CH2 } from './ch2'; import { CH3 } from './ch3'; import { CH4 } from './ch4'; import { CH5 } from './ch5'; import { CH6 } from './ch6'; import { CH7 } from './ch7'; import { CH8 } from './ch8'; import { CH9 } from './ch9';
 import { SIDE1 } from './side1'; import { SIDE2 } from './side2'; import { SIDE3 } from './side3'; import { SIDE4 } from './side4'; import { SIDE5 } from './side5'; import { SIDE6 } from './side6'; import { SIDE7 } from './side7'; import { SIDE8 } from './side8'; import { SIDE9 } from './side9';
+import { SIDE10 } from './side10'; import { SIDE11 } from './side11'; import { SIDE12 } from './side12';
 import { weave } from './more';
 export const MAIN: QuestDef[] = [...CH1, ...CH2, ...CH3, ...CH4, ...CH5, ...CH6, ...CH7, ...CH8, ...CH9].map(weave);
-export const SIDE: QuestDef[] = [...SIDE1, ...SIDE2, ...SIDE3, ...SIDE4, ...SIDE5, ...SIDE6, ...SIDE7, ...SIDE8, ...SIDE9];
+export const SIDE: QuestDef[] = [...SIDE1, ...SIDE2, ...SIDE3, ...SIDE4, ...SIDE5, ...SIDE6, ...SIDE7, ...SIDE8, ...SIDE9, ...SIDE10, ...SIDE11, ...SIDE12];
 export const QUESTS: QuestDef[] = [...MAIN, ...SIDE];
 export const QUEST_MAP: Map<string, QuestDef> = new Map(QUESTS.map((q) => [q.id, q]));
 /** 章名：每章第一个任务出现时出字（ui.banner kind='chapter'） */
