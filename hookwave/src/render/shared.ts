@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import type { QualityLevel } from '../core/types';
 import { hash } from '../core/rng';
 
-/** 图层：0 不透明世界（含水下的鱼、气泡等半透明，先于水绘制）；1 水面；2 水面之后的特效与半透明 */
-export const LAYER = { WORLD: 0, WATER: 1, FX: 2 } as const;
+/** 图层：0 不透明世界（含水下的鱼、气泡等半透明，先于水绘制）；1 水面；2 水面之后的特效与半透明；3 上采样之后按输出分辨率画的细线（鱼线、准星、雨丝，片元里自己比 uSceneDepth） */
+export const LAYER = { WORLD: 0, WATER: 1, FX: 2, CRISP: 3 } as const;
 /** three 的图层不传给子节点，设图层一律用它 */
 export const setLayer = <T extends THREE.Object3D>(o: T, l: number): T => { o.traverse((c) => c.layers.set(l)); return o; };
 
@@ -22,12 +22,13 @@ export interface Quality {
   terrain: number;          // 地形网格密度倍率
   fx: number;               // 粒子倍率
   caustics: boolean;
+  lights: 4 | 8 | 12 | 16;  // 局部灯盏数
 }
 export const QUALITY: Record<QualityLevel, Quality> = {
-  low: { level: 'low', pixelRatio: 1, shadow: 0, fft: 64, cascades: 2, oceanGrid: 96, ssr: 0, clouds: 0, bloom: false, godrays: false, flora: 0.3, terrain: 0.5, fx: 0.4, caustics: false },
-  mid: { level: 'mid', pixelRatio: 1.25, shadow: 1024, fft: 128, cascades: 2, oceanGrid: 160, ssr: 18, clouds: 1, bloom: true, godrays: false, flora: 0.6, terrain: 0.75, fx: 0.7, caustics: true },
-  high: { level: 'high', pixelRatio: 1.5, shadow: 2048, fft: 256, cascades: 3, oceanGrid: 224, ssr: 28, clouds: 1, bloom: true, godrays: true, flora: 1, terrain: 1, fx: 1, caustics: true },
-  ultra: { level: 'ultra', pixelRatio: 2, shadow: 4096, fft: 256, cascades: 3, oceanGrid: 288, ssr: 40, clouds: 2, bloom: true, godrays: true, flora: 1.4, terrain: 1.25, fx: 1.4, caustics: true },
+  low: { level: 'low', pixelRatio: 1, shadow: 0, fft: 64, cascades: 2, oceanGrid: 96, ssr: 0, clouds: 0, bloom: false, godrays: false, flora: 0.3, terrain: 0.5, fx: 0.4, caustics: false, lights: 4 },
+  mid: { level: 'mid', pixelRatio: 1.25, shadow: 1024, fft: 128, cascades: 2, oceanGrid: 160, ssr: 18, clouds: 1, bloom: true, godrays: false, flora: 0.6, terrain: 0.75, fx: 0.7, caustics: true, lights: 8 },
+  high: { level: 'high', pixelRatio: 1.5, shadow: 2048, fft: 256, cascades: 3, oceanGrid: 224, ssr: 28, clouds: 1, bloom: true, godrays: true, flora: 1, terrain: 1, fx: 1, caustics: true, lights: 12 },
+  ultra: { level: 'ultra', pixelRatio: 2, shadow: 4096, fft: 256, cascades: 3, oceanGrid: 288, ssr: 40, clouds: 2, bloom: true, godrays: true, flora: 1.4, terrain: 1.25, fx: 1.4, caustics: true, lights: 16 },
 };
 
 /** 同时起作用的局部灯上限（按画质少取）；场景里可以登记任意多盏 */

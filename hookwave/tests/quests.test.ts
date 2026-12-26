@@ -168,7 +168,7 @@ describe('任务：真引擎走查', () => {
     for (const q of L) {
       const f = q.later!.flag; expect(MAIN.some((m) => m.reward.flags?.includes(f)), q.id).toBe(true); const n = defNow(q, { [f]: 1 }); expect(defNow(q, {})).toBe(q); expect(defNow(q, { [f]: 1 })).toBe(n); expect(n.steps.length).toBe(q.steps.length); for (const i of Object.keys(q.later!.steps ?? {})) expect(q.steps[+i], q.id + ':' + i).toBeTruthy(); q.steps.forEach((s, i) => expect(n.steps[i]!.goal.g, `${q.id}:${i} 换版不换目标种类`).toBe(s.goal.g));
     }
-    const p = createProgress(newSave(7), { quests: QUESTS }), S = p.s as Save; S.flags.giant_mossback = 1; S.unlocked.push('stacks'); S.docked = 'zhushan'; S.done.push('m2_1', 's1_pj'); S.quests.push({ id: 's2_pj', step: 1, prog: 0 } as never);
+    const p = createProgress(newSave(7), { quests: QUESTS }), S = p.s as Save; S.flags.giant_mossback = 1; S.unlocked.push('stacks'); S.docked = 'treetop'; S.done.push('m2_1', 's1_pj'); S.quests.push({ id: 's2_pj', step: 1, prog: 0 } as never);
     const v = p.quests().find((q) => q.def.id === 's2_pj')!; expect(v.text).toContain('白苎'); expect(v.away).toBeUndefined(); expect(p.talkable('odile').open).toEqual([]); p.run({ c: 'talk', npc: 'wren' }); expect(S.done.includes('s2_pj') || S.quests.find((q) => q.id === 's2_pj')!.step === 2).toBe(true); expect(p.dialog('s2_pj:1').some((l) => l.who === 'wren')).toBe(true);
   });
   it('主线走到哪儿，能办的支线都有着落：人在港里，或写明了去向', () => {

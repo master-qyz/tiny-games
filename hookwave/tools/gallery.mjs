@@ -2,16 +2,16 @@
 // 每片海只载入一次，页内换景。文件名 <海域>-<名目>.png。打印绘制、三角与载入耗时；超出 250 / 90 万或控制台报错时退出码非零。
 import { launch } from './shot.mjs';
 export const SHOTS = {
-  sunny: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'home' }, top: { view: 'top', isl: 'luotuo' }, under: { view: 'under' }, split: { view: 'split' }, dusk: { t: 18.1, sun: 1 }, night: { t: 22.5 }, rain: { wx: 'rain', t: 14 },
+  sunny: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'home' }, top: { view: 'top', isl: 'driftwood' }, under: { view: 'under' }, split: { view: 'split' }, dusk: { t: 18.1, sun: 1 }, night: { t: 22.5 }, rain: { wx: 'rain', t: 14 },
     'home-day': { view: 'harbor', isl: 'home', t: 10.5 }, 'home-dusk': { view: 'harbor', isl: 'home', t: 18.1 }, 'home-night': { view: 'harbor', isl: 'home', t: 21.5 } },
-  stacks: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'zhushan' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split' }, clear: { wx: 'clear', t: 9 }, night: { wx: 'clear', t: 22 } },
-  ember: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'tielu' }, top: { view: 'top', isl: 'jiaotu' }, under: { view: 'under' }, split: { view: 'split' }, night: { t: 21 }, storm: { wx: 'storm', t: 14 } },
-  rustwater: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'fanmu' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split' }, night: { t: 23 } },
-  voltage: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'bixie' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split' }, night: { t: 22 } },
-  neon: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'liulizhen' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split' } },
-  aurora: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'nuanwu' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split', a: 1.1, t: 11, wx: 'clear' }, day: { wx: 'clear', t: 11 }, snow: { wx: 'snow', t: 13 } },
+  stacks: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'treetop' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split' }, clear: { wx: 'clear', t: 9 }, night: { wx: 'clear', t: 22 } },
+  ember: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'forgetown' }, top: { view: 'top', isl: 'toast_isle' }, under: { view: 'under' }, split: { view: 'split' }, night: { t: 21 }, storm: { wx: 'storm', t: 14 } },
+  rustwater: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'scrapharbor' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split' }, night: { t: 23 } },
+  voltage: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'conductor' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split' }, night: { t: 22 } },
+  neon: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'allnight' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split' } },
+  aurora: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'warmup' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split', a: 1.1, t: 11, wx: 'clear' }, day: { wx: 'clear', t: 11 }, snow: { wx: 'snow', t: 13 } },
   hush: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'home_n' }, top: { view: 'top' }, split: { view: 'split', a: 0.9 }, open: { isl: 'home_n', d: 6, off: 2.6 } },
-  skysea: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'yaotai' }, top: { view: 'top' }, open: { d: 3 } },
+  skysea: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'balcony' }, top: { view: 'top' }, open: { d: 3 } },
 };
 const opt = Object.fromEntries(process.argv.slice(2).map((a) => { const m = /^--([\w-]+)=?([\s\S]*)$/.exec(a); return m ? [m[1], m[2] || '1'] : [a, '1']; }));
 const pick = (opt.only ?? '').split(',').filter(Boolean).map((s) => s.split(':')), want = (r, n) => !pick.length || pick.some(([a, b]) => a === r && (!b || b === n)), q = opt.q ?? 'mid', out = opt.out ?? '.shots/gallery', extra = opt.set ? JSON.parse(opt.set) : {};

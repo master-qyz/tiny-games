@@ -10,7 +10,7 @@ export const CH9 = chapter(9, 'skysea', 'm8_8', [
     st('在云上抛一竿', { g: 'catch', region: 'skysea', n: 1 }, 't1',
       '|鱼线落进云里，很久才听见「扑」的一声。')],
   ['m9_2', '四十年的跟头', 10, { giver: 'odile' },
-    talk('odile', '瑶台边上停着一座竹屋', 'yaotai',
+    talk('odile', '瑶台边上停着一座竹屋', 'balcony',
       'odile|来得正好，帮我收被子。',
       'you|婆婆，您怎么也上来了？',
       'odile|房东要来，我能不来？你看它，翻一早上跟头了。',

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
-import { LAYER, MAX_LIGHTS, QUALITY, U, type Quality } from './shared';
+import { LAYER, QUALITY, U, type Quality } from './shared';
 import { VS_QUAD as FS, createFinal, type FinalPass } from './post/final';
 import type { QualityLevel } from '../core/types';
 
@@ -87,7 +87,7 @@ export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'h
   const lights: LightPool = { all: lit, add(l) { const x: LocalLight = { k: 1, beat: 0, prio: 1, ...l }; lit.add(x); return x; }, remove(l) { lit.delete(l); } };
   const pickLights = () => {
     rank.length = 0; const c = U.uCam.value; for (const l of lit) { if (l.k <= 0) continue; const d = Math.hypot(l.x - c.x, l.y - c.y, l.z - c.z), w = ((l.prio ?? 1) * l.k * (l.col[0] + l.col[1] + l.col[2]) * l.r) / (l.r + Math.max(0, d - l.r)) ** 2; rank.push({ l, w }); }
-    rank.sort((a, b) => b.w - a.w); const n = Math.min(MAX_LIGHTS, rank.length); U.uLightN.value = n; for (let i = 0; i < n; i++) { const l = rank[i]!.l; U.uLightPos.value[i]!.set(l.x, l.y, l.z, l.r); U.uLightCol.value[i]!.set(l.col[0] * l.k, l.col[1] * l.k, l.col[2] * l.k, l.beat ?? 0); }
+    rank.sort((a, b) => b.w - a.w); const n = Math.min(q.lights, rank.length); U.uLightN.value = n; for (let i = 0; i < n; i++) { const l = rank[i]!.l; U.uLightPos.value[i]!.set(l.x, l.y, l.z, l.r); U.uLightCol.value[i]!.set(l.col[0] * l.k, l.col[1] * l.k, l.col[2] * l.k, l.beat ?? 0); }
   };
   const e: Engine = {
     lights, renderer, scene, camera, final, get q() { return q; }, sun, hemi, points, get time() { return t; }, set time(v) { t = v; },

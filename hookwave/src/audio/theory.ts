@@ -1,10 +1,10 @@
 // 乐理：五声调式、海域定调、简谱解析、和声音池。纯函数。
 import type { Motif, RegionDef } from '../core/types';
 export type ModeName = RegionDef['mode']['scale'];
-/** 五声各调式的半音阶，从主音数起 */
-export const SCALES: Record<ModeName, number[]> = { 宫: [0, 2, 4, 7, 9], 商: [0, 2, 5, 7, 10], 角: [0, 3, 5, 8, 10], 徵: [0, 2, 5, 7, 9], 羽: [0, 3, 5, 7, 10] };
-/** 主音比「宫」高几个半音 */
-const ABOVE: Record<ModeName, number> = { 宫: 0, 商: 2, 角: 4, 徵: 7, 羽: 9 };
+/** 每种调式的「五音」：九和弦的五个音，落在一个八度内。五个动作、弦音、鱼的 riff 都从这里取，随便按也好听 */
+export const SCALES: Record<ModeName, number[]> = { major: [0, 2, 4, 7, 11], lydian: [0, 2, 6, 7, 11], mixolydian: [0, 2, 4, 7, 10], dorian: [0, 3, 5, 9, 10], minor: [0, 2, 3, 7, 10], phrygian: [0, 1, 3, 7, 10] };
+/** 主音比首调的 do 高几个半音 */
+const ABOVE: Record<ModeName, number> = { major: 0, dorian: 2, phrygian: 4, lydian: 5, mixolydian: 7, minor: 9 };
 const fold = (m: number, lo: number) => lo + ((((m - lo) % 12) + 12) % 12);
 export interface Key { root: number; scale: ModeName; /** 首调的 do，落在 55~66 */ do: number; /** 主音，落在 50~61，五音与动机以它为准 */ tonic: number; /** 鱼线持续音的主音，落在 43~54 */ line: number }
 export function keyOf(m: RegionDef['mode']): Key { return { root: m.root, scale: m.scale, do: fold(m.root - ABOVE[m.scale], 55), tonic: fold(m.root, 50), line: fold(m.root, 43) }; }

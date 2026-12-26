@@ -43,7 +43,7 @@ export interface FightView {
 interface Extra { v: FishView; sp: string; x: number; y: number; z: number; yaw: number; pit: number; used: boolean; k: number }
 const V = () => new THREE.Vector3();
 /** 越肩机位按船型微调：[后退, 抬高, 右移]，楼船身后就是楼，不能退太远 */
-const RIG: Record<string, [number, number, number]> = { skiff: [3.9, 0.95, 1.2], sunliner: [3.5, 1.1, 1.25], roadie: [4.1, 1.2, 1.35], skipjack: [4, 1.1, 1.25], headliner: [4.2, 1.4, 1.45], weightless: [3.9, 0.95, 1.2] };
+const RIG: Record<string, [number, number, number]> = { skiff: [3.9, 0.95, 1.2], sunrunner: [3.5, 1.1, 1.25], roadie: [4.1, 1.2, 1.35], skimmer: [4, 1.1, 1.25], mainstage: [4.2, 1.4, 1.45], weightless: [3.9, 0.95, 1.2] };
 
 /** 拎得起来的长度（米），再长就靠在船边 */
 const HELD = 1.6;

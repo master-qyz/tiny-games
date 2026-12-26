@@ -105,5 +105,5 @@ export const CH1 = chapter(1, 'sunny', null, [
       'tunde|我这儿有条乌篷，结实！叫「不沉二号」！',
       'you|一号呢？',
       'tunde|……咱们聊聊价钱。'),
-    st('买下乌篷「不沉二号」', { g: 'ship', id: 'sunliner' }, 'home')],
+    st('买下乌篷「不沉二号」', { g: 'ship', id: 'sunrunner' }, 'home')],
 ]);

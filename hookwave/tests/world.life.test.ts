@@ -18,7 +18,7 @@ describe('海上活物', () => {
     for (const r of REGION_LIST) {
       const f = mockField(r), nav = buildNav(f, { radius: r.radius, draft: 0.9 }), win: number[] = []; let most = 0;
       for (let seed = 1; seed <= 4; seed++) {
-        const env = createEnv(r, seed), life = createLife(r, seed, { depthAt: f.depthAt }), s = createSail('sunliner'), ap = createAutopilot(nav), rng = new Rng(seed), at: number[] = []; env.setTime(seed * 4.7); let z = r.zones[0]!; s.place(z.x, z.z, 0);
+        const env = createEnv(r, seed), life = createLife(r, seed, { depthAt: f.depthAt }), s = createSail('sunrunner'), ap = createAutopilot(nav), rng = new Rng(seed), at: number[] = []; env.setTime(seed * 4.7); let z = r.zones[0]!; s.place(z.x, z.z, 0);
         for (let T = 0; T < 720; T += 1 / 12) {
           if (!ap.active) { z = rng.pick(r.zones.filter((k) => k !== z)); ap.goto(s.s, z.x, z.z); } env.tick(1 / 12); s.tick(1 / 12, ap.drive(s.s, 1 / 12, s.vmax), { depthAt: f.depthAt, collide: () => null, env: env.s, radius: r.radius }); life.tick(1 / 12, s.s, env.s); most = Math.max(most, life.ents.length);
           for (const e of life.drain()) { if (e.k === 'notice') { at.push(T); all[e.ent.kind] = (all[e.ent.kind] ?? 0) + 1; expect(e.text).toMatch(/^(正前方|左前方|右前方|左舷|右舷|船后)，.+。$/); } }
@@ -55,7 +55,7 @@ describe('奇遇', () => {
   });
   it('负屿走了，就没人再要搭船去负屿，灯塔也照不到负屿渡', () => {
     const meet = (flags: Record<string, number>) => { const rng = new Rng(5); let k = 0; for (let i = 0; i < 1500; i++) if (pickEncounter('sea', ctx({ region: REGIONS.stacks, env: createEnv('stacks', 1).s, lv: 20, flags }), rng)?.id === 'e_granny') k++; return k; }; expect(meet({})).toBeGreaterThan(0); expect(meet({ giant_mossback: 1 })).toBe(0); for (const e of ENCOUNTERS) if (e.until) expect(REGION_LIST.some((r) => r.islands.some((i) => i.hiddenIf === e.until)), e.id).toBe(true);
-    const s = (giant_mossback: number) => ({ region: 'ember' as const, unlocked: ['sunny', 'stacks', 'ember'] as const as never, flags: { 'dock:mossback_isle': 1, 'dock:zhushan': 1, giant_mossback } }); expect(beaconOk(3, s(0), 'stacks', 'mossback_isle')).toBe(true); expect(beaconOk(3, s(1), 'stacks', 'mossback_isle')).toBe(false); expect(beaconOk(3, s(1), 'stacks', 'zhushan')).toBe(true);
+    const s = (giant_mossback: number) => ({ region: 'ember' as const, unlocked: ['sunny', 'stacks', 'ember'] as const as never, flags: { 'dock:mossback_isle': 1, 'dock:treetop': 1, giant_mossback } }); expect(beaconOk(3, s(0), 'stacks', 'mossback_isle')).toBe(true); expect(beaconOk(3, s(1), 'stacks', 'mossback_isle')).toBe(false); expect(beaconOk(3, s(1), 'stacks', 'treetop')).toBe(true);
   });
   it('文案干净：无英文字母、无英文标点、不堆「的」', () => { const all = [...ENCOUNTERS.flatMap((e) => [e.title, ...e.text, ...e.choices.flatMap((c) => [c.text, ...c.outs.map((o) => o.text)])]), ...TRINKETS.bottle.map((o) => o.text), ...TRINKETS.crate.map((o) => o.text)]; for (const t of all) { expect(t).not.toMatch(/[A-Za-z,;:!?"]/); expect(t).not.toMatch(/的的|的[^，。、；：！？「」…—]{0,3}的[^，。、；：！？「」…—]{0,3}的/); expect(t.length).toBeLessThan(140); } expect(new Set(all.filter((t) => t.length > 12)).size).toBe(all.filter((t) => t.length > 12).length); });
   it('连锁按日子接上；只来一次的不重来；每段都真能遇到', () => {

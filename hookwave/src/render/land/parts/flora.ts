@@ -26,7 +26,7 @@ const RULES: Record<Exclude<IslandKind, 'mirror'>, Rule[]> = {
     { sp: [['creeper', 1]], step: 2.6, d: 0.6, h: [1.0, 2.6], slope: [0, 0.4], s: [0.8, 1.5], n: [0.06, 0.46, 0.6], orient: 'normal' },
     { sp: [['grass', 6], ['fern', 3], ['wild', 1]], step: 2.3, d: 0.75, h: [2.2, 999], slope: [0, 1.1], s: [0.8, 1.6], n: [0.04, 0.3, 0.5], orient: 'normal' },
   ],
-  karst: [
+  mesa: [
     { sp: [['pine', 4], ['pineBig', 2]], step: 7, d: 0.6, h: [14, 999], slope: [0.7, 5], s: [0.55, 1.05], n: [0.03, 0.36, 0.5], sink: 0.7 },
     { sp: [['broadA', 3], ['broadB', 3], ['pine', 1]], step: 5.2, d: 1.25, h: [2.8, 999], slope: [0, 1.6], s: [0.6, 1.25], n: [0.024, 0.32, 0.46], tint: [0.8, 0.95, 0.95] },
     { sp: [['bamboo', 1]], step: 4.4, d: 0.85, h: [2, 40], slope: [0, 0.9], s: [0.8, 1.25], n: [0.018, 0.5, 0.58] },
@@ -110,7 +110,7 @@ export function buildFlora(c: IslandCtx): Part {
   };
   const blocked = (x: number, z: number, m: number) => {
     if (pad) { const px = x - (pad.x - def.x), pz = z - (pad.z - def.z), f = px * pad.dir[0] + pz * pad.dir[1], s = Math.abs(px * pad.dir[1] - pz * pad.dir[0]); if (Math.hypot(px, pz) < pad.pad + m) return true; if (f > 0 && s < pad.pad * 0.8 + m && f < pad.pad * 2.4) return true; if (f < 0 && s < 2.4 && def.kind === 'home') return true; }
-    return !!lm && Math.hypot(x - (lm.x - def.x), z - (lm.z - def.z)) < (def.landmark === 'terrace' || def.landmark === 'stiltvillage' ? 32 : def.landmark === 'waterfall' ? 19 : 15) + m * 0.5;
+    return !!lm && Math.hypot(x - (lm.x - def.x), z - (lm.z - def.z)) < (def.landmark === 'pools' || def.landmark === 'stiltvillage' ? 32 : def.landmark === 'waterfall' ? 19 : 15) + m * 0.5;
   };
   RULES[kind].forEach((ru, ri) => {
     const ground = SPECS[ru.sp[0]![0]]!.kind === 'ground', ql = ground ? Math.min(1, q.flora) : 0.45 + 0.55 * Math.min(1, q.flora), step = ru.step * (def.r > 350 ? 1.5 : 1) * (ground && q.level === 'low' ? 1.6 : 1), n = Math.ceil((2 * ext) / step), big = 1 + (1 - ql) * 0.35, tot = ru.sp.reduce((a, b) => a + b[1], 0);
@@ -129,7 +129,7 @@ export function buildFlora(c: IslandCtx): Part {
   });
   // 港口两侧的框景树：让全景镜头总有近景与边框
   if (pad && dens > 0.12) {
-    const F: Partial<Record<IslandKind, string[]>> = { home: ['pineBig', 'plum', 'palm'], tropical: ['palmTall', 'palm', 'fig'], karst: ['bamboo', 'pineBig', 'broadA'], volcano: ['deadTree', 'burnt', 'burnt'], wreck: ['deadTree', 'deadTree', 'deadTree'], storm: ['windPine', 'windPine', 'windPine'], crystal: ['willow', 'willow', 'shroomBig'], sky: ['cloudPine', 'peach', 'peach'] };
+    const F: Partial<Record<IslandKind, string[]>> = { home: ['pineBig', 'plum', 'palm'], tropical: ['palmTall', 'palm', 'fig'], mesa: ['bamboo', 'pineBig', 'broadA'], volcano: ['deadTree', 'burnt', 'burnt'], wreck: ['deadTree', 'deadTree', 'deadTree'], storm: ['windPine', 'windPine', 'windPine'], crystal: ['willow', 'willow', 'shroomBig'], sky: ['cloudPine', 'peach', 'peach'] };
     const f = F[def.kind]; if (f) { const fx = pad.dir[0], fz = pad.dir[1], rx = fz, rz = -fx, X0 = pad.x - def.x, Z0 = pad.z - def.z, P2 = pad.pad;
       for (const [a, b, id, s] of [[-0.99, 0.1, 0, 1.15], [-0.82, -0.55, 1, 1], [0.95, -0.25, 1, 1.05], [0.72, -0.72, 0, 1.2], [1.02, 0.2, 2, 1], [-0.45, -0.96, 2, 1.1], [0.3, -1.02, 0, 0.95], [-1.05, -0.2, 2, 0.9]] as [number, number, number, number][]) { const x = X0 + (rx * a + fx * b) * P2, z = Z0 + (rz * a + fz * b) * P2, h = H(x, z); if (h > 0.9) put(f[id]!, 0, x, h - 0.25, z, def.kind === 'storm' ? wd : R.range(0, 6.28), s, [1, 1, 1]); } }
   }

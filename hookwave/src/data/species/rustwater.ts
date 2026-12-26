@@ -2,35 +2,35 @@
 import type { Species } from '../../core/types';
 export const RUSTWATER: Species[] = [
   {
-    id: 'silverside', name: '银汉鱼', epithet: '天上那条河漏下来的', regions: ['rustwater'], tier: 1, rarity: 1, clan: 'silver', len: [0.06, 0.14], k: 0.007,
+    id: 'silverside', name: 'Silverside', epithet: '天上那条河漏下来的', regions: ['rustwater'], tier: 1, rarity: 1, clan: 'silver', len: [0.06, 0.14], k: 0.007,
     zones: ['weed', 'open'], depth: [0, 14], baits: ['worm', 'shrimp', 'shiny'], style: 'schooler', stat: { stam: 0.6, pull: 0.6, agility: 1.2, posture: 0.6 },
     moves: [{ id: 'mingle', p: { n: 2 } }], motif: { notes: [4, 5, 4], beats: [0.25, 0.25, 0.5], bpm: 152, timbre: 'glass' },
     look: { body: 'fusiform', h: 0.15, w: 0.085, eye: 1.3, tail: 'fork', dorsal: { shape: 'split', size: 0.5 }, col: { back: [0.2, 0.28, 0.14], side: [0.66, 0.74, 0.66], belly: [0.88, 0.9, 0.86], fin: [0.5, 0.56, 0.46] }, pat: { kind: 'stripesH', scale: 1, amt: 0.75, col: [0.9, 0.93, 0.95] }, shine: 0.9, translucent: 0.35, swim: { freq: 1.7 } },
     value: 0.8, tactic: '它只有一招：往自家兄弟堆里一扎。竿子指过去，弦抖得最别扭的那条就是它，嘴里叼着钩，谁都别扭。', lore: '身侧一道银线，从头描到尾。沉舟海的老人说，有一年天河决了口，漏下来一群，到现在也没人来认领。', schooling: 170,
   },
   {
-    id: 'glasseel', name: '柳叶鳗', epithet: '还没决定长成谁', regions: ['rustwater'], tier: 1, rarity: 3, clan: 'eel', len: [0.06, 0.16], k: 0.0016,
+    id: 'glasseel', name: 'Glass Eel', epithet: '还没决定长成谁', regions: ['rustwater'], tier: 1, rarity: 3, clan: 'eel', len: [0.06, 0.16], k: 0.0016,
     zones: ['weed', 'deep'], depth: [0, 70], times: ['night', 'dawn'], baits: ['plant', 'worm', 'glow'], style: 'drifter', stat: { stam: 0.65, pull: 0.4, speed: 0.6, cunning: 1.2, posture: 0.7 },
     moves: [{ id: 'listen', p: { dur1: 1.2 } }, { id: 'roll', w: 0.5, p: { turns: 1 } }], motif: { notes: [5, 4, 7], beats: [1, 1, 2], bpm: 66, timbre: 'glass' },
     look: { body: 'eel', h: 0.2, w: 0.02, head: 0.06, eye: 1.4, tail: 'pointed', dorsal: { shape: 'low', size: 0.4 }, col: { back: [0.6, 0.66, 0.62], side: [0.72, 0.78, 0.76], belly: [0.8, 0.85, 0.83], fin: [0.7, 0.76, 0.74], eye: [0.02, 0.02, 0.02] }, pat: { kind: 'stripesV', scale: 26, amt: 0.18, col: [0.45, 0.5, 0.48] }, translucent: 0.93, shine: 0.3, irid: 0.25, swim: { freq: 0.7, amp: 1.3 } },
     value: 1.6, tactic: '弦上忽然一空，别急着收，它没走，在听你。松开手，等它听完，再轻轻带上来。', lore: '天下的河里都有鳗鱼，却没有一条河见过它们小时候。它们全生在这片海，长得像一片玻璃柳叶，然后漂上几年，去找一条从没见过的河。',
   },
   {
-    id: 'frogfish', name: '藻蛙', epithet: '手脚齐全，人品欠奉', regions: ['rustwater'], tier: 2, rarity: 2, clan: 'reef', len: [0.1, 0.2], k: 0.032,
+    id: 'frogfish', name: 'Frogfish', epithet: '手脚齐全，人品欠奉', regions: ['rustwater'], tier: 2, rarity: 2, clan: 'reef', len: [0.1, 0.2], k: 0.032,
     zones: ['weed'], depth: [0, 10], baits: ['shrimp', 'fish', 'live'], eats: ['silverside', 'glasseel', 'frogfish', 'papernautilus'], style: 'trickster', stat: { stam: 0.8, pull: 0.8, speed: 0.6, cunning: 1.5 },
     moves: [{ id: 'falsecue' }, { id: 'weedwrap', w: 0.7, p: { n: 3, gap: 1 } }], motif: { notes: [2, -1, 3, 0], beats: [0.25, 0.5, 0.25, 0.5], bpm: 132, timbre: 'drum' },
     look: { body: 'angler', h: 0.52, w: 0.34, head: 0.45, jaw: 0.4, eye: 0.7, tail: 'round', pectoral: 1.7, dorsal: { shape: 'split', size: 1.1 }, col: { back: [0.48, 0.32, 0.04], side: [0.72, 0.48, 0.08], belly: [0.8, 0.66, 0.3], fin: [0.6, 0.42, 0.08] }, pat: { kind: 'mottle', scale: 8, amt: 0.85, col: [0.22, 0.13, 0.03] }, extras: ['lure', 'moss'], shine: 0.05, swim: { freq: 0.6 } },
     value: 1.2, tactic: '字一发青就别信它，看它身子往哪使劲，你就往哪应。偶尔会拖上一把金藻跑，顺着弧线扫干净。', lore: '它的胸鳍长成了两只手，会攀藻，会扶墙，被抓到的时候还会摊开。',
   },
   {
-    id: 'papernautilus', name: '船蛸', epithet: '自备舟船，不劳搭载', regions: ['rustwater'], tier: 2, rarity: 3, clan: 'shell', len: [0.12, 0.28], k: 0.021,
+    id: 'papernautilus', name: 'Paper Nautilus', epithet: '自备舟船，不劳搭载', regions: ['rustwater'], tier: 2, rarity: 3, clan: 'shell', len: [0.12, 0.28], k: 0.021,
     zones: ['open', 'weed'], depth: [0, 16], weathers: ['still', 'cloudy'], baits: ['shrimp', 'shiny', 'plant'], style: 'drifter', stat: { stam: 0.8, pull: 0.6, agility: 0.9, posture: 1.3 },
     moves: [{ id: 'armor', p: { n: 3, gap: 0.55 } }, { id: 'skyrun', w: 0.6, p: { dist: 12 } }], motif: { notes: [2, 4, 2, 5], beats: [0.5, 0.5, 0.5, 1], bpm: 104, timbre: 'flute' },
     look: { body: 'nautilus', h: 0.66, w: 0.26, eye: 1.2, tail: 'none', col: { back: [0.9, 0.86, 0.78], side: [0.88, 0.82, 0.72], belly: [0.92, 0.9, 0.86], fin: [0.72, 0.26, 0.24], accent: [0.2, 0.42, 0.6] }, pat: { kind: 'stripesV', scale: 14, amt: 0.4, col: [0.58, 0.46, 0.34] }, extras: ['sail'], translucent: 0.35, irid: 0.5, shine: 0.3, swim: { freq: 0.6 } },
     value: 1.6, tactic: '壳薄得像纸，还是得按节拍敲，隔着壳顿三下。它会张开两只臂当帆贴水滑走，那时放线由它漂，落稳了再顿。', lore: '壳是它自己造的，薄得透光，只为装下它的孩子。孩子们走了，它就把船弃在海上。沉舟海里最小的那些沉船，都是它的。',
   },
   {
-    id: 'remora', name: '印鱼', epithet: '终身免票', regions: ['rustwater'], tier: 3, rarity: 1, clan: 'bottom', len: [0.4, 0.85], k: 0.006,
+    id: 'remora', name: 'Remora', epithet: '终身免票', regions: ['rustwater'], tier: 3, rarity: 1, clan: 'bottom', len: [0.4, 0.85], k: 0.006,
     zones: ['wreck', 'open'], depth: [2, 55], baits: ['fish', 'shrimp', 'blood'], eats: ['silver', 'shell', 'pilotfish'], style: 'clinger', stat: { stam: 1, pull: 0.95, speed: 0.9 },
     moves: [{ id: 'suction', p: { n: 3 } }, { id: 'charge', w: 0.7, p: { speed: 0.9 } }, { id: 'cut', w: 0.5 }],
     strings: [{ seq: ['charge', 'suction'] }], motif: { notes: [0, 1, 0], beats: [1.5, 0.5, 1], bpm: 80, timbre: 'drum' },
@@ -38,7 +38,7 @@ export const RUSTWATER: Species[] = [
     value: 0.9, tactic: '它会冲过来贴你的船底。冲的时候拼命收，贴上以后抬竿、落竿，只在落的时候收，三个来回就揭下来了。', lore: '头顶一枚印，见谁盖谁。鲨鱼、海龟、鲸、渡船，都盖过。它一辈子没自己赶过路，去过的地方却比谁都多。',
   },
   {
-    id: 'pilotfish', name: '舟鰤', epithet: '等开船的小厮', regions: ['rustwater'], tier: 3, rarity: 2, clan: 'silver', len: [0.38, 0.65], k: 0.013,
+    id: 'pilotfish', name: 'Pilotfish', epithet: '等开船的小厮', regions: ['rustwater'], tier: 3, rarity: 2, clan: 'silver', len: [0.38, 0.65], k: 0.013,
     zones: ['open', 'wreck'], depth: [0, 30], times: ['dawn', 'day', 'dusk'], baits: ['shrimp', 'fish', 'shiny'], eats: ['silverside', 'glasseel'], style: 'runner', stat: { stam: 0.9, speed: 1.2, agility: 1.15 },
     moves: [{ id: 'charge' }, { id: 'cut', p: { flip: 1 } }, { id: 'dash', w: 0.6, p: { dist: 9 } }],
     strings: [{ seq: ['cut', 'charge'] }], motif: { notes: [0, 2, 3, 2], beats: [0.25, 0.25, 0.25, 0.25], bpm: 138, timbre: 'pluck' },
@@ -46,7 +46,7 @@ export const RUSTWATER: Species[] = [
     value: 1.1, tactic: '横着切一刀，转头就往你船边跑。它不咬人，是认错了主人。收线别断，到眼前松手、侧身。', lore: '它一辈子跟着大家伙游。跟过鲨鱼，跟过商船。商船沉了好些年，它还在原地绕圈，等着开船。', schooling: 9,
   },
   {
-    id: 'nightwatch', name: '值更', epithet: '船沉了，更没停', regions: ['rustwater'], tier: 4, rarity: 2, clan: 'bottom', len: [0.45, 0.85], k: 0.022,
+    id: 'nightwatch', name: 'Night Watch', epithet: '船沉了，更没停', regions: ['rustwater'], tier: 4, rarity: 2, clan: 'bottom', len: [0.45, 0.85], k: 0.022,
     zones: ['wreck'], depth: [18, 80], times: ['dusk', 'night'], baits: ['shrimp', 'worm', 'squid'], eats: ['reef', 'shell', 'remora'], style: 'singer', stat: { stam: 1, pull: 1.05, speed: 0.6, posture: 1.1 },
     moves: [{ id: 'drum', p: { n: 5, bpm: 84 } }, { id: 'burrow', w: 0.7 }, { id: 'headshake', w: 0.5 }],
     strings: [{ seq: ['burrow', 'drum'] }], motif: { notes: [0, 0, 0, -2, 0], beats: [0.5, 0.25, 0.25, 1, 1], bpm: 84, timbre: 'drum' },
@@ -54,7 +54,7 @@ export const RUSTWATER: Species[] = [
     value: 1.2, tactic: '先躲进舱里，再在里头敲更。弦绷紧，顺着颤动连顿三下，把它震出来；一出来它就敲，五下，跟着敲，别抢。', lore: '腹下一排亮点，像水手服上的铜扣。整船人都走了，只有它每晚准点敲更，报的还是沉船那天的时辰。',
   },
   {
-    id: 'inkjet', name: '墨账', epithet: '专写会消失的欠条', regions: ['rustwater'], tier: 4, rarity: 2, clan: 'ink', len: [0.4, 0.8], k: 0.02,
+    id: 'inkjet', name: 'Inkjet', epithet: '专写会消失的欠条', regions: ['rustwater'], tier: 4, rarity: 2, clan: 'ink', len: [0.4, 0.8], k: 0.02,
     zones: ['wreck', 'weed'], depth: [4, 45], baits: ['shrimp', 'fish', 'shiny'], eats: ['silver', 'reef', 'ink', 'nightwatch'], style: 'trickster', stat: { stam: 0.9, agility: 1.2, cunning: 1.4 },
     moves: [{ id: 'ink' }, { id: 'blink', w: 0.6 }, { id: 'falsecue', w: 0.5 }],
     strings: [{ seq: ['ink', 'blink'] }], motif: { notes: [3, 1, 4, 0], beats: [0.25, 0.5, 0.25, 0.75], bpm: 112, timbre: 'pluck' },
@@ -62,7 +62,7 @@ export const RUSTWATER: Species[] = [
     value: 1.3, tactic: '一团墨出来先别慌，竿挨个指过去，弦抖得实在的那个才是它。墨还没散它就会换到另一边，别在原地等。', lore: '用它的墨写借据，当天乌黑，隔几天再看，白纸一张。帆墓集的当铺为此倒过四家，四家的掌柜都姓善。',
   },
   {
-    id: 'manowar', name: '僧帽', epithet: '一顶会蜇人的帽子', regions: ['rustwater'], tier: 4, rarity: 2, clan: 'jelly', len: [0.6, 1.2], k: 0.004,
+    id: 'manowar', name: "Man o' War", epithet: '一顶会蜇人的帽子', regions: ['rustwater'], tier: 4, rarity: 2, clan: 'jelly', len: [0.6, 1.2], k: 0.004,
     zones: ['open', 'weed'], depth: [0, 8], weathers: ['still', 'cloudy', 'mist'], baits: ['shrimp', 'fish', 'glow'], eats: ['reef', 'pilotfish'], style: 'spinner', stat: { stam: 0.95, pull: 0.65, speed: 0.5, posture: 1.2 },
     moves: [{ id: 'roll', p: { turns: 2.5 } }, { id: 'shock', w: 0.7, p: { dur1: 0.8 } }],
     strings: [{ seq: ['roll', 'shock'] }], motif: { notes: [4, 2, 1, 2], beats: [1, 0.5, 0.5, 1], bpm: 78, timbre: 'voice' },
@@ -70,7 +70,7 @@ export const RUSTWATER: Species[] = [
     value: 1.2, tactic: '它自己不使劲，是触手把弦越缠越紧。反着画圈，两圈半解开；解到头它必蜇一下，看见亮就松手。', lore: '它不是一只，是一群。管漂的、管吃的、管打架的，各司其职，从不开会，也从没走散过。',
   },
   {
-    id: 'barracuda', name: '海狼', epithet: '一口牙，没别的爱好', regions: ['rustwater'], tier: 5, rarity: 1, clan: 'hunter', len: [1.2, 1.9], k: 0.0065,
+    id: 'barracuda', name: 'Barracuda', epithet: '一口牙，没别的爱好', regions: ['rustwater'], tier: 5, rarity: 1, clan: 'hunter', len: [1.2, 1.9], k: 0.0065,
     zones: ['wreck', 'weed', 'open'], depth: [0, 45], times: ['dawn', 'day', 'dusk'], baits: ['fish', 'shiny', 'live', 'blood'], eats: ['silver', 'ink', 'bottom', 'jelly', 'barracuda'], style: 'runner', stat: { stam: 0.9, speed: 1.4, agility: 1.1, temper: 1.2 },
     moves: [{ id: 'dash', p: { dist: 10, turnWin: 0.32 } }, { id: 'zigzag', w: 0.8 }, { id: 'hookthrow', w: 0.6 }, { id: 'rebound', from: 2, w: 0.7 }],
     strings: [{ seq: ['dash', 'zigzag'] }, { seq: ['dash', 'rebound'], from: 2 }], motif: { notes: [0, 0, 5], beats: [0.25, 0.25, 1], bpm: 120, timbre: 'horn' },
@@ -78,7 +78,7 @@ export const RUSTWATER: Species[] = [
     value: 1, tactic: '它冲得快，停得也快，放线别放过头，劲一尽马上顿，接着就得左右换边压。后半场先窜再掉头，放完立刻改收。', lore: '它能一动不动悬上半天，像一根生锈的桅杆。小鱼成群游过去，桅杆少了一根，小鱼也少了一半。', schooling: 5,
   },
   {
-    id: 'conger', name: '康吉鳗', epithet: '舱底的二房东', regions: ['rustwater'], tier: 5, rarity: 2, clan: 'eel', len: [1.3, 2.6], k: 0.0035,
+    id: 'conger', name: 'Conger', epithet: '舱底的二房东', regions: ['rustwater'], tier: 5, rarity: 2, clan: 'eel', len: [1.3, 2.6], k: 0.0035,
     zones: ['wreck'], depth: [20, 95], times: ['night', 'dusk'], baits: ['squid', 'fish', 'blood', 'live'], eats: ['bottom', 'ink', 'pilotfish', 'graffitisole', 'conger'], style: 'clinger', stat: { stam: 1.1, pull: 1.25, speed: 0.8 },
     moves: [{ id: 'reefrun', p: { speed: 1.2 } }, { id: 'burrow', p: { n: 4, gap: 0.5 } }, { id: 'headshake', w: 0.6 }, { id: 'twist', from: 2, w: 0.7 }],
     strings: [{ seq: ['reefrun', 'burrow'] }, { seq: ['headshake', 'reefrun', 'burrow'], from: 2 }], motif: { notes: [-2, 0, -2, -3], beats: [1, 1, 0.5, 1.5], bpm: 64, timbre: 'drum' },
@@ -86,7 +86,7 @@ export const RUSTWATER: Species[] = [
     value: 1.2, tactic: '船舱是它家，门朝哪开它最清楚。甩头是在找方向，甩完必回家，抢在前头抬竿猛收；真进去了，绷紧弦连顿四下。', lore: '一条船沉下去，头一年归锈，第二年归藻，第三年它搬进来，从此见谁都收租。',
   },
   {
-    id: 'graffitisole', name: '青花', epithet: '席上多出来的那只盘子', regions: ['rustwater'], tier: 5, rarity: 5, clan: 'spirit', len: [1.2, 1.7], k: 0.012, spots: ['h7'],
+    id: 'graffitisole', name: 'Graffiti Sole', epithet: '席上多出来的那只盘子', regions: ['rustwater'], tier: 5, rarity: 5, clan: 'spirit', len: [1.2, 1.7], k: 0.012, spots: ['h7'],
     zones: ['wreck'], depth: [12, 34], times: ['night'], weathers: ['mist'], baits: ['spirit', 'shiny', 'song', 'glow'], style: 'ghost', stat: { stam: 1, pull: 0.9, speed: 0.7, cunning: 1.7, posture: 1.15 },
     moves: [{ id: 'feign', p: { dur1: 2 } }, { id: 'suction', w: 0.8, p: { n: 5 } }, { id: 'falsecue', w: 0.6 }, { id: 'counterlure', from: 2 }],
     strings: [{ seq: ['feign', 'suction'] }, { seq: ['counterlure', 'feign'], from: 2 }], motif: { notes: [0, 2, 4, 7, 4], beats: [1, 0.5, 0.5, 1.5, 1], bpm: 60, timbre: 'bell' },
@@ -94,7 +94,7 @@ export const RUSTWATER: Species[] = [
     value: 2.8, tactic: '它会装成一只盘子，怎么看都没有气。别收，等它眼珠一转再顿，顿完它还要贴底，得一寸寸揭。后半场端到你面前的那口饵，千万别碰，那是请你入席。', lore: '雾最浓的半夜，沉船里还摆着一桌菜。椅子十四把，碗筷十四副，盘子十五只。',
   },
   {
-    id: 'monkfish', name: '垂纶', epithet: '同行，还是前辈', regions: ['rustwater'], tier: 6, rarity: 3, clan: 'abyss', len: [1.4, 2.3], k: 0.026, chainOnly: true,
+    id: 'monkfish', name: 'Monkfish', epithet: '同行，还是前辈', regions: ['rustwater'], tier: 6, rarity: 3, clan: 'abyss', len: [1.4, 2.3], k: 0.026, chainOnly: true,
     zones: ['deep', 'wreck'], depth: [50, 320], baits: ['live'], eats: ['hunter', 'eel', 'nightwatch', 'graffitisole', 'monkfish', 'molamola'], style: 'lurker', stat: { stam: 1.05, pull: 1.2, speed: 0.6, cunning: 1.5, posture: 1.1 },
     moves: [{ id: 'falsecue' }, { id: 'gulp', p: { inT: 1.3, outT: 0.8 } }, { id: 'suction', w: 0.6 }, { id: 'counterlure', from: 2 }],
     strings: [{ seq: ['falsecue', 'gulp'] }, { seq: ['counterlure', 'gulp'], from: 2 }], motif: { notes: [0, 4, 0, 4, -1], beats: [1, 1, 1, 1, 2], bpm: 72, timbre: 'bell' },
@@ -102,7 +102,7 @@ export const RUSTWATER: Species[] = [
     value: 1.6, tactic: '你垂一根线，它也垂一根。它吸气时水都往嘴里去，放；吐气短，抓紧收。看见另一盏小灯晃到眼前，手离开竿，什么也别碰。', lore: '它钓了一辈子鱼，没空过手，也没站起来过。问起雾里那座灯塔，它把灯灭了，说是远亲，不大走动。',
   },
   {
-    id: 'molamola', name: '翻车鱼', epithet: '只有半条，却有两吨', regions: ['rustwater'], tier: 6, rarity: 2, clan: 'ancient', len: [1.8, 3.1], k: 0.085,
+    id: 'molamola', name: 'Mola Mola', epithet: '只有半条，却有两吨', regions: ['rustwater'], tier: 6, rarity: 2, clan: 'ancient', len: [1.8, 3.1], k: 0.085,
     zones: ['open', 'deep'], depth: [0, 60], times: ['day', 'dawn'], weathers: ['still', 'cloudy'], baits: ['squid', 'shrimp', 'glow'], eats: ['jelly'], style: 'drifter', stat: { stam: 1.15, pull: 1.15, speed: 0.45, posture: 0.9 },
     moves: [{ id: 'leap', p: { air: 0.85, height: 0.5, landWin: 0.42 } }, { id: 'feign', w: 0.8 }, { id: 'deadweight', from: 2 }, { id: 'cut', w: 0.5, p: { force: 0.8, hold: 0.6 } }],
     strings: [{ seq: ['feign', 'leap'] }, { seq: ['deadweight', 'leap'], from: 2 }], motif: { notes: [0, 1, 2], beats: [2, 2, 3], bpm: 54, timbre: 'horn' },
@@ -110,7 +110,7 @@ export const RUSTWATER: Species[] = [
     value: 1.2, tactic: '躺在水面不动，多半是装的，等它眼睛转过来再顿。它跳得矮、摔得响，出水时压竿松手，落水那一拍的空当很大，顿实了。后半场只管往下坠，抽提。', lore: '它躺在海面上，是请海鸟替它啄虫。鸟啄一下，它舒服得拍一下鳍，过路的水手便以为它在招手，也朝它招手。',
   },
   {
-    id: 'mantaray', name: '旧帆', epithet: '有风就走，没风就等', regions: ['rustwater'], tier: 7, rarity: 4, clan: 'ray', len: [4.4, 7], k: 0.012,
+    id: 'mantaray', name: 'Manta Ray', epithet: '有风就走，没风就等', regions: ['rustwater'], tier: 7, rarity: 4, clan: 'ray', len: [4.4, 7], k: 0.012,
     zones: ['open', 'deep'], depth: [0, 90], weathers: ['mist', 'cloudy', 'rain'], baits: ['shrimp', 'plant', 'spirit', 'song'], eats: ['jelly', 'spirit'], style: 'ghost', stat: { stam: 1.05, pull: 1.05, speed: 1.15, agility: 0.8 },
     moves: [{ id: 'cut', p: { force: 1.4, hold: 0.65 } }, { id: 'skyrun', w: 0.7 }, { id: 'tow', w: 0.8, p: { speed: 7.5, turnEvery: 2.4, dense: 0.6 } }, { id: 'mirage', from: 2, w: 0.8, p: { n: 3 } }, { id: 'deadweight', from: 2, w: 0.5 }],
     strings: [{ seq: ['cut', 'skyrun'] }, { seq: ['mirage', 'cut'], from: 2 }, { seq: ['cut', 'skyrun', 'tow'], from: 3 }], motif: { notes: [2, 0, 1, -1], beats: [2, 1, 1, 3], bpm: 58, timbre: 'flute' },
@@ -118,7 +118,7 @@ export const RUSTWATER: Species[] = [
     value: 1.7, tactic: '它兜住水，就像帆兜住风：先往一边压，压足了再贴着浪滑出去。船被它带走时别犟，船头对准它，对正了收。雾里若多出几张帆，弦会告诉你哪张是它。', lore: '据说是最后一艘沉船的主帆，不肯跟着沉，自己游走了。背上的补丁一针一线，是船长的娘缝的。',
   },
   {
-    id: 'giantsquid', name: '大王乌贼', epithet: '十条胳膊，没一条闲着', regions: ['rustwater'], tier: 8, rarity: 3, clan: 'ink', len: [8, 14], k: 0.0004, chainOnly: true,
+    id: 'giantsquid', name: 'Giant Squid', epithet: '十条胳膊，没一条闲着', regions: ['rustwater'], tier: 8, rarity: 3, clan: 'ink', len: [8, 14], k: 0.0004, chainOnly: true,
     zones: ['deep'], depth: [120, 400], times: ['night', 'dusk'], baits: ['live'], eats: ['abyss', 'ancient', 'hunter', 'ink', 'ray'], style: 'brawler', stat: { stam: 1.05, pull: 1.2, agility: 1.1, cunning: 1.2, posture: 1.1 },
     moves: [{ id: 'wrap', p: { n: 4, gap: 0.8 } }, { id: 'ink', p: { n: 3 } }, { id: 'suction', w: 0.6 }, { id: 'serpentine', from: 2 }, { id: 'mirage', from: 2, w: 0.7 }, { id: 'tow', from: 2, w: 0.8 }],
     strings: [{ seq: ['ink', 'wrap'] }, { seq: ['mirage', 'serpentine'], from: 2 }, { seq: ['ink', 'wrap', 'tow'], from: 3 }], motif: { notes: [0, -3, 1, -3, 2], beats: [1.5, 0.5, 1.5, 0.5, 2], bpm: 56, timbre: 'horn' },
@@ -126,7 +126,7 @@ export const RUSTWATER: Species[] = [
     value: 2, tactic: '墨一放，胳膊就到。先认准哪个是真身，再顺着它的胳膊一段段扫竿，把弦从吸盘里绕出来。后半场它会缠上就跑，留点弦韧给拖船那一程。', lore: '它的眼睛有船上的舷窗那么大。沉船里有几扇舷窗，其实是它在往外看。',
   },
   {
-    id: 'heavymetal', name: '百骸', epithet: '背着一座坟场散步', regions: ['rustwater'], tier: 9, pow: 6.5, rarity: 5, clan: 'shell', len: [38, 46], k: 0.03, chainOnly: true,
+    id: 'heavymetal', name: 'Heavy Metal', epithet: '背着一座坟场散步', regions: ['rustwater'], tier: 9, pow: 6.5, rarity: 5, clan: 'shell', len: [38, 46], k: 0.03, chainOnly: true,
     zones: ['wreck'], depth: [30, 90], baits: ['live'], eats: ['conger', 'molamola', 'mantaray', 'giantsquid', 'monkfish'], style: 'brawler', stat: { stam: 0.9, pull: 1.1, speed: 0.6, cunning: 1.3, posture: 1.15 },
     moves: [{ id: 'armor', p: { n: 4, gap: 0.65 } }, { id: 'falsecue' }, { id: 'suction', w: 0.7, p: { n: 5 } }, { id: 'sweep', from: 2 }, { id: 'mirage', from: 2 }, { id: 'counterlure', from: 2, w: 0.7 }, { id: 'ram', from: 3 }],
     strings: [{ seq: ['armor', 'suction'] }, { seq: ['falsecue', 'sweep'], from: 2 }, { seq: ['mirage', 'sweep', 'ram'], from: 3 }], motif: { notes: [0, -1, -3, 0, -3], beats: [2, 1, 1, 2, 4], bpm: 52, timbre: 'horn' },
@@ -134,7 +134,7 @@ export const RUSTWATER: Species[] = [
     value: 3, tactic: '先敲壳。船板裂开的地方就是它，按着节拍顿四下。它会把旁边的沉船也摇起来装成自己，别看，弦会告诉你哪条船里有心跳。字发青时多半要扫尾，早早压住反侧。', lore: '身上没有一根船骨是它自己的，也没有一根舍得还。夜里它替那些船翻个身，船板吱呀一声，像在问：到港了没有？它便答：快了。',
   },
   {
-    id: 'lighthouse', name: '灯塔', epithet: '迷路的人都见过它', regions: ['rustwater'], tier: 10, pow: 7, rarity: 5, clan: 'abyss', len: [400, 440], k: 0.022, chainOnly: true,
+    id: 'lighthouse', name: 'The Lighthouse', epithet: '迷路的人都见过它', regions: ['rustwater'], tier: 10, pow: 7, rarity: 5, clan: 'abyss', len: [400, 440], k: 0.022, chainOnly: true,
     zones: ['deep'], depth: [180, 400], baits: ['glow'], style: 'lurker', stat: { stam: 0.9, pull: 1.1, speed: 0.4, cunning: 1.6, agility: 0.3 },
     moves: [{ id: 'falsecue' }, { id: 'gulp', p: { cycles: 3, inT: 1.8, outT: 1.5 } }, { id: 'counterlure', from: 2 }, { id: 'mirage', from: 2 }, { id: 'vortex', from: 2 }, { id: 'sounding', from: 3 }],
     strings: [{ seq: ['falsecue', 'gulp'] }, { seq: ['mirage', 'counterlure', 'vortex'], from: 2 }, { seq: ['counterlure', 'gulp', 'sounding'], from: 3 }], motif: { notes: [0, 4, 0, -5], beats: [2, 1, 2, 4], bpm: 46, timbre: 'bell' },

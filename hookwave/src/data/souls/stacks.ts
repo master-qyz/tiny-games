@@ -21,7 +21,7 @@ export const SOULS_STACKS: Record<SpeciesId, Passive> = {
       if (lv >= 3 && c.stacks('snare') >= 3 && icd(c, 'cd', 12)) { c.damage(2.1, 'soul:glassfish', { tags: ['soul'] }); c.pull(4); c.fx('spirit.beam', 1); }
     },
   }),
-  petaljelly: soul('petaljelly', '不争', 'note', 'chill', 'frost', (lv, t) => `什么都不按，记一个羽音时，水凉一分：寒 ${v(lv, [1, 1, 2])} 层，弦韧 +${v(lv, [2.1, 3.1, 4.2])}。${t('它一冻住，水里就开一朵花：弦韧 +4，钩子重新咬牢。')}`, {
+  confettijelly: soul('confettijelly', '不争', 'note', 'chill', 'frost', (lv, t) => `什么都不按，记一个羽音时，水凉一分：寒 ${v(lv, [1, 1, 2])} 层，弦韧 +${v(lv, [2.1, 3.1, 4.2])}。${t('它一冻住，水里就开一朵花：弦韧 +4，钩子重新咬牢。')}`, {
     note(c, n, lv) { if (n !== 4 || !fighting(c)) return; c.status('chill', v(lv, [1, 1, 2])); c.heal(v(lv, [2.1, 3.1, 4.2])); c.fx('ice.ring', 0.3); },
     frozen(c, lv) { if (lv < 3) return; c.heal(4); c.unhook(-100); c.fx('ice.shatter', 1); },
   }),
@@ -39,10 +39,10 @@ export const SOULS_STACKS: Record<SpeciesId, Passive> = {
     counter(c, e, lv) { if (lv < 3 || !c.mem.grudge) return; c.mem.grudge = 0; if (e.tech === 'chase') { c.posture(18, 'soul:sweetfish'); c.fx('water.shatter', 1); } },
     fail(c) { c.mem.grudge = 0; },
   }),
-  lilykoi: soul('lilykoi', '采莲', 'tick', 'compass', 'remix', (lv, t) => `竿子把左、上、右、下都指过一遍，就采到一朵：伤 ${v(lv, [1.3, 2, 2.5])}，劲 +${v(lv, [3, 4, 5])}，每 6 秒最多一朵。${t('采到的那一刻它若正要出招，那一招直接算你化解，每 14 秒一次。')}`, {
+  lilyperch: soul('lilyperch', '采莲', 'tick', 'compass', 'remix', (lv, t) => `竿子把左、上、右、下都指过一遍，就采到一朵：伤 ${v(lv, [1.3, 2, 2.5])}，劲 +${v(lv, [3, 4, 5])}，每 6 秒最多一朵。${t('采到的那一刻它若正要出招，那一招直接算你化解，每 14 秒一次。')}`, {
     tick(c, _dt, lv) {
       if (!fighting(c)) return; const [x, y] = c.input.lean, b = dirBit(x, y); if (b) c.mem.b = (c.mem.b ?? 0) | b; if (c.mem.b !== 15 || !icd(c, 'cd', 6)) return;
-      c.mem.b = 0; c.damage(v(lv, [1.3, 2, 2.5]), 'soul:lilykoi', { tags: ['soul', 'music'] }); c.jin(v(lv, [3, 4, 5])); c.fx('wood.ring', 0.8);
+      c.mem.b = 0; c.damage(v(lv, [1.3, 2, 2.5]), 'soul:lilyperch', { tags: ['soul', 'music'] }); c.jin(v(lv, [3, 4, 5])); c.fx('wood.ring', 0.8);
       if (lv >= 3 && telling(c) && icd(c, 'cd2', 14)) c.interrupt('counter', 'good');
     },
   }),
@@ -66,8 +66,8 @@ export const SOULS_STACKS: Record<SpeciesId, Passive> = {
   stripedbass: soul('stripedbass', '洗鳃', 'tick', 'rinse', 'flow', (lv, t) => `脱钩涨到 ${v(lv, [24, 20, 16])} 时洗一次鳃：脱钩清零，身上的烫、绞、冰、草、麻一并洗掉，每 ${v(lv, [14, 12, 10])} 秒一次。${t('甩掉多少还它多少：每 10 点脱钩变成架势 7.5。')}`, {
     tick(c, _dt, lv) { const h = c.s.line.hook; if (!fighting(c) || h < v(lv, [24, 20, 16]) || !icd(c, 'cd', v(lv, [14, 12, 10]))) return; c.unhook(-h); cleanse(c); c.fx('water.ring', 1); if (lv >= 3 && !broken(c)) c.posture(h * 0.75, 'soul:stripedbass'); },
   }),
-  hurdlekoi: soul('hurdlekoi', '龙门', 'counter', 'gate', 'any', (lv, t) => `一连拆中 ${v(lv, [5, 4, 4])} 招不失手，就跃过一道门：伤害 +${v(lv, [18, 22, 25])}%，持续 8 秒。${t('过门的那一刻，所有技能的冷却也一起跃过去，立刻能用。')}`, {
-    counter(c, _e, lv) { c.mem.n = (c.mem.n ?? 0) + 1; if (c.mem.n < v(lv, [5, 4, 4])) return; c.mem.n = 0; c.buff('soul.hurdlekoi', '跃门', 8, { mods: { power: { mul: 1 + v(lv, [0.18, 0.22, 0.25]) } } }); c.fx('gold.beam', 1); if (lv >= 3) c.cooldown('all', 60); },
+  hurdlemullet: soul('hurdlemullet', '龙门', 'counter', 'gate', 'any', (lv, t) => `一连拆中 ${v(lv, [5, 4, 4])} 招不失手，就跃过一道门：伤害 +${v(lv, [18, 22, 25])}%，持续 8 秒。${t('过门的那一刻，所有技能的冷却也一起跃过去，立刻能用。')}`, {
+    counter(c, _e, lv) { c.mem.n = (c.mem.n ?? 0) + 1; if (c.mem.n < v(lv, [5, 4, 4])) return; c.mem.n = 0; c.buff('soul.hurdlemullet', '跃门', 8, { mods: { power: { mul: 1 + v(lv, [0.18, 0.22, 0.25]) } } }); c.fx('gold.beam', 1); if (lv >= 3) c.cooldown('all', 60); },
     fail(c) { c.mem.n = 0; },
   }),
   marbleeel: soul('marbleeel', '缠身', 'counter', 'snare', 'flow', (lv, t) => `拆中横切、绕缠、赖着不走的招（逆、引、绕、挑、抽），反过来缠它：缚 1 层，${v(lv, [5, 6, 7])} 秒，架势 ${v(lv, [9, 13, 16])}，拉近 ${v(lv, [0.5, 1, 1.5])} 米。${t('缚满 3 层便绞：伤 4.3、架势 29，缚就此解开。')}`, {
@@ -93,9 +93,9 @@ export const SOULS_STACKS: Record<SpeciesId, Passive> = {
       c.prop('net', v(lv, [5, 6, 7]), { x: f.x, y: f.y, z: f.z }, 1, { follow: 'fish', every: 1, pulse: (k) => { k.damage(d, 'soul:leafray', { tags: ['soul', 'gadget'] }); k.unhook(-4); }, end: (k) => { if (lv >= 3) { k.charge('gadget', 1); k.status('snare', 2); } } }); c.fx('wood.field', 1);
     },
   }),
-  vineserpent: soul('vineserpent', '弯节', 'modTension', 'bend', 'drift', (lv, t) => `张力冲破满弦时，竿像竹子先弯 ${v(lv, [0.8, 1.1, 1.4])} 秒，这段里崩不了；弹回来抽它一记：架势 ${v(lv, [6, 8, 10])}。每 9 秒弯一次。${t('这一弹把船也送出去：顺势冲向它，拉近 4 米。')}`, {
+  ziplineeel: soul('ziplineeel', '弯节', 'modTension', 'bend', 'drift', (lv, t) => `张力冲破满弦时，竿像竹子先弯 ${v(lv, [0.8, 1.1, 1.4])} 秒，这段里崩不了；弹回来抽它一记：架势 ${v(lv, [6, 8, 10])}。每 9 秒弯一次。${t('这一弹把船也送出去：顺势冲向它，拉近 4 米。')}`, {
     modTension(c, t, lv) { const now = c.s.t; if (now < (c.mem.till ?? -1)) return Math.min(t, 0.99); if (t <= 1 || !fighting(c) || !icd(c, 'cd', 9)) return t; c.mem.till = now + v(lv, [0.8, 1.1, 1.4]); c.mem.bent = 1; return 0.99; },
-    tick(c, _dt, lv) { if (!c.mem.bent || c.s.t < (c.mem.till ?? 0)) return; c.mem.bent = 0; if (!fighting(c)) return; if (!broken(c)) c.posture(v(lv, [6, 8, 10]), 'soul:vineserpent'); c.fx('wood.beam', 1); if (lv >= 3) { c.boat({ thrust: 1.6 }); c.pull(4); } },
+    tick(c, _dt, lv) { if (!c.mem.bent || c.s.t < (c.mem.till ?? 0)) return; c.mem.bent = 0; if (!fighting(c)) return; if (!broken(c)) c.posture(v(lv, [6, 8, 10]), 'soul:ziplineeel'); c.fx('wood.beam', 1); if (lv >= 3) { c.boat({ thrust: 1.6 }); c.pull(4); } },
   }),
   paddlefish: soul('paddlefish', '绝响', 'stage', 'elegy', 'remix', (lv, t) => `鱼每进一段新斗志，远处有谁应一声：弦韧 +${v(lv, [10, 15, 21])}，劲 +${v(lv, [6, 8, 10])}，身上的负面都散了。${t('弦要断的那一刻，它替你应最后一声：弦韧回到 15。这一场，此后再也听不见它。')}`, {
     stage(c, e, lv) { if (e.stage < 2 || c.mem.gone) return; c.heal(v(lv, [10, 15, 21]), true); c.jin(v(lv, [6, 8, 10])); cleanse(c); c.fx('sound.ring', 1); },

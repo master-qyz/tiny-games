@@ -2,7 +2,7 @@
 import type { NamedFish } from './types';
 export const NM_STACKS: NamedFish[] = [
   {
-    id: 'nm_stacks_1', name: '状元', epithet: '考了九年，今年题又偏了', by: 'hollis', region: 'stacks', spot: 'y4', sp: 'hurdlekoi', len: 2.6, tier: 5, mood: 'ao',
+    id: 'nm_stacks_1', name: '状元', epithet: '考了九年，今年题又偏了', by: 'hollis', region: 'stacks', spot: 'y4', sp: 'hurdlemullet', len: 2.6, tier: 5, mood: 'ao',
     over: { stat: { pull: 1, speed: 1, cunning: 1 }, moves: [{ id: 'wrap', p: { n: 3 } }, { id: 'cut' }, { id: 'headshake', w: 0.6 }], look: { col: { back: [0.5, 0.05, 0.02], side: [0.86, 0.2, 0.05], belly: [0.95, 0.75, 0.3], fin: [0.9, 0.1, 0.03], accent: [0.95, 0.75, 0.2] }, shine: 0.8 } },
     d: 0.5, sec: 100, stam: 0.95, hurt: 1, when: { weather: ['rain'] }, call: { bait: 'plant', depth: [0, 10] },
     clue: '下雨天，落瀑潭，十米以内，挂素的。赶考的人吃得清淡。',
@@ -22,7 +22,7 @@ export const NM_STACKS: NamedFish[] = [
     page: '香鱼守一块石头，它守两块，所以一天到晚在两头跑。没人偷它的，它也不信。白苎说这叫避嫌，说完看了一眼隔壁那堵没了的墙，脸红了。', seal: '避嫌',
   },
   {
-    id: 'nm_stacks_3', name: '排头', epithet: '后头还有四十七米', by: 'tomas', region: 'stacks', spot: 'y6', sp: 'vineserpent', len: 48, tier: 8, mood: 'juan',
+    id: 'nm_stacks_3', name: '排头', epithet: '后头还有四十七米', by: 'tomas', region: 'stacks', spot: 'y6', sp: 'ziplineeel', len: 48, tier: 8, mood: 'juan',
     over: { stat: { speed: 0.7, pull: 1, temper: 0.8, agility: 0.7 }, moves: [{ id: 'wallcling', p: { n: 3, gap: 0.5 } }, { id: 'wrap', p: { n: 3 } }, { id: 'dive', w: 0.6, p: { depth: 12, speed: 0.7 } }], strings: [{ seq: ['wallcling', 'wrap'] }] },
     d: 0.4, sec: 170, stam: 1.3, hurt: 0.55, when: { slot: ['dawn'], weather: ['mist', 'cloudy'] }, call: { depth: [0, 20], still: 10 },
     clue: '清晨有雾或多云，负屿影，停船等十秒再下钩，二十米以内。',

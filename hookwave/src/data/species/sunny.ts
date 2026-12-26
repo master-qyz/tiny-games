@@ -2,49 +2,49 @@
 import type { Species } from '../../core/types';
 export const SUNNY: Species[] = [
   {
-    id: 'sardine', name: '沙丁', epithet: '一口一个，一网一海', regions: ['sunny', 'stacks'], tier: 1, rarity: 1, clan: 'silver', len: [0.08, 0.2], k: 0.009,
+    id: 'sardine', name: 'Sardine', epithet: '一口一个，一网一海', regions: ['sunny', 'stacks'], tier: 1, rarity: 1, clan: 'silver', len: [0.08, 0.2], k: 0.009,
     zones: ['shore', 'open'], depth: [0, 10], baits: ['worm', 'shrimp', 'shiny'], style: 'schooler', stat: { stam: 0.6, pull: 0.7, posture: 0.6 },
     moves: [{ id: 'cut', p: { hold: 0.4 } }], motif: { notes: [0, 2], beats: [0.5, 0.5], bpm: 140, timbre: 'pluck' },
     look: { body: 'fusiform', h: 0.19, w: 0.1, tail: 'fork', dorsal: { shape: 'triangle', size: 0.7, at: 0.45 }, col: { back: [0.06, 0.16, 0.26], side: [0.62, 0.7, 0.76], belly: [0.9, 0.93, 0.95], fin: [0.35, 0.42, 0.46] }, pat: { kind: 'spots', scale: 14, amt: 0.35, col: [0.05, 0.1, 0.16] }, shine: 0.95, irid: 0.3, swim: { freq: 1.6 } },
     value: 0.8, tactic: '力气小，只会横切一下。连着钓最划算；留在水里，什么大鱼都爱吃。', lore: '一条沙丁不叫鱼，叫零钱。一万条沙丁叫天气。', schooling: 220,
   },
   {
-    id: 'clownfish', name: '小丑鱼', epithet: '脾气比个头大', regions: ['sunny'], tier: 1, rarity: 2, clan: 'reef', len: [0.06, 0.14], k: 0.018,
+    id: 'clownfish', name: 'Clownfish', epithet: '脾气比个头大', regions: ['sunny'], tier: 1, rarity: 2, clan: 'reef', len: [0.06, 0.14], k: 0.018,
     zones: ['reef'], depth: [2, 14], baits: ['shrimp', 'worm'], style: 'diver', stat: { stam: 0.7, pull: 0.6, temper: 1.3 },
     moves: [{ id: 'reefrun', p: { speed: 1.1, depth: 4 } }, { id: 'charge', w: 0.4, p: { speed: 0.7 } }], motif: { notes: [4, 2, 4], beats: [0.25, 0.25, 0.5], bpm: 150, timbre: 'pluck' },
     look: { body: 'slab', h: 0.42, w: 0.17, eye: 1.15, tail: 'round', dorsal: { shape: 'long', size: 0.8 }, col: { back: [0.9, 0.32, 0.04], side: [0.92, 0.38, 0.05], belly: [0.92, 0.52, 0.15], fin: [0.9, 0.34, 0.05], accent: [0.02, 0.02, 0.02] }, pat: { kind: 'bands', scale: 3, amt: 1, col: [0.88, 0.9, 0.92] }, shine: 0.1 },
     value: 1.3, tactic: '一上钩就往海葵里钻，竿要抬得快。急了会反冲过来咬线，那时只管收。', lore: '它守着巴掌大一丛海葵，认为那是世界的全部，并且愿意为此跟船打架。', schooling: 4,
   },
   {
-    id: 'flyingfish', name: '燕鳐', epithet: '替浪尖送信的', regions: ['sunny'], tier: 2, rarity: 1, clan: 'silver', len: [0.2, 0.4], k: 0.009,
+    id: 'flyingfish', name: 'Flying Fish', epithet: '替浪尖送信的', regions: ['sunny'], tier: 2, rarity: 1, clan: 'silver', len: [0.2, 0.4], k: 0.009,
     zones: ['open'], depth: [0, 6], times: ['dawn', 'day', 'night'], baits: ['shrimp', 'worm', 'glow'], style: 'jumper', stat: { stam: 0.75, pull: 0.7, speed: 1.3 },
     moves: [{ id: 'skyrun', p: { dist: 18 } }, { id: 'leap', w: 0.4, p: { height: 0.5, air: 0.8 } }], motif: { notes: [0, 4, 5, 7], beats: [0.25, 0.25, 0.25, 1.25], bpm: 144, timbre: 'flute' },
     look: { body: 'flying', h: 0.15, w: 0.12, eye: 1.4, tail: 'fork', tailSize: 1.1, pectoral: 2.8, pelvic: 1.5, dorsal: { shape: 'low', size: 0.6, at: 0.75 }, col: { back: [0.02, 0.06, 0.24], side: [0.3, 0.42, 0.62], belly: [0.88, 0.9, 0.92], fin: [0.24, 0.34, 0.5] }, pat: { kind: 'counter', amt: 0.9 }, shine: 0.7, irid: 0.25, extras: ['wings'], swim: { freq: 1.7, amp: 0.8 } },
     value: 0.9, tactic: '它不往下跑，往天上跑。放线让它滑，眼看要落水了，竿往回一带，顿。', lore: '顺风时它能贴着浪滑出四百米。落水以后会愣一下，像是忘了刚才为什么要飞。', schooling: 30,
   },
   {
-    id: 'seahorse', name: '醉海马', epithet: '抱着海草不撒手', regions: ['sunny', 'stacks'], tier: 2, rarity: 3, clan: 'reef', len: [0.12, 0.3], k: 0.006,
+    id: 'seahorse', name: 'Seahorse', epithet: '抱着海草不撒手', regions: ['sunny', 'stacks'], tier: 2, rarity: 3, clan: 'reef', len: [0.12, 0.3], k: 0.006,
     zones: ['reef', 'weed'], depth: [3, 18], times: ['dawn', 'dusk'], baits: ['shrimp', 'plant'], style: 'spinner', stat: { stam: 0.8, pull: 0.5, agility: 0.7, cunning: 1.3 },
     moves: [{ id: 'weedwrap', p: { n: 3 } }, { id: 'roll', p: { turns: 1.5 } }], motif: { notes: [2, 1, 2, 4, 2], beats: [0.5, 0.25, 0.25, 0.5, 1], bpm: 96, timbre: 'bell' },
     look: { body: 'horse', h: 0.22, w: 0.12, snout: 0.5, tail: 'none', dorsal: { shape: 'low', size: 0.8 }, col: { back: [0.62, 0.42, 0.1], side: [0.85, 0.62, 0.18], belly: [0.9, 0.8, 0.45], fin: [0.9, 0.82, 0.6] }, pat: { kind: 'bands', scale: 12, amt: 0.4, col: [0.4, 0.24, 0.06] }, extras: ['crest'], shine: 0.15 },
     value: 1.8, tactic: '它尾巴卷着海草，硬拉只会扯断。顺着弧线把草绕开，再反着画圈。', lore: '一对海马每天清晨要跳一支舞，跳完才去上班。钓到落单的那条，请放回去。',
   },
   {
-    id: 'pufferfish', name: '刺鲀', epithet: '气鼓鼓是它唯一的武功', regions: ['sunny'], tier: 2, rarity: 2, clan: 'reef', len: [0.16, 0.38], k: 0.028,
+    id: 'pufferfish', name: 'Pufferfish', epithet: '气鼓鼓是它唯一的武功', regions: ['sunny'], tier: 2, rarity: 2, clan: 'reef', len: [0.16, 0.38], k: 0.028,
     zones: ['reef', 'shore'], depth: [2, 20], times: ['day', 'dusk', 'night'], baits: ['shrimp', 'worm'], style: 'brawler', stat: { stam: 0.9, pull: 0.7, speed: 0.5, temper: 1.2 },
     moves: [{ id: 'puffup', p: { cycles: 2, inT: 0.85, outT: 0.8 } }, { id: 'cut', w: 0.4, p: { hold: 0.4, force: 0.6 } }], motif: { notes: [1, 0, 1, 0], beats: [0.75, 0.25, 0.75, 1.25], bpm: 84, timbre: 'drum' },
     look: { body: 'puffer', h: 0.44, w: 0.42, head: 0.36, eye: 1.6, tail: 'round', tailSize: 0.6, dorsal: { shape: 'low', size: 0.5, at: 0.78 }, col: { back: [0.36, 0.25, 0.09], side: [0.6, 0.47, 0.22], belly: [0.88, 0.87, 0.82], fin: [0.68, 0.52, 0.2], eye: [0.2, 0.55, 0.5] }, pat: { kind: 'spots', scale: 8, amt: 0.8, col: [0.1, 0.06, 0.03] }, extras: ['spikes'], shine: 0.1, swim: { freq: 1.8, amp: 0.4 } },
     value: 1.2, tactic: '它吸一口气胀成球，拽着像拽个锚，这时要放。瘪下去的那一刻猛收，一胀一瘪，两三回就泄气了。', lore: '鼓起来是为了显得不好惹，可惜一鼓起来就不会游了，只能气呼呼地漂着，等自己消气。',
   },
   {
-    id: 'reefsquid', name: '墨斗', epithet: '一肚子墨水，没写过一个字', regions: ['sunny'], tier: 2, rarity: 1, clan: 'ink', len: [0.15, 0.38], k: 0.02,
+    id: 'reefsquid', name: 'Reef Squid', epithet: '一肚子墨水，没写过一个字', regions: ['sunny'], tier: 2, rarity: 1, clan: 'ink', len: [0.15, 0.38], k: 0.02,
     zones: ['reef', 'weed', 'shore'], depth: [3, 28], times: ['dusk', 'night', 'dawn'], baits: ['shrimp', 'glow', 'fish'], eats: ['silver', 'clownfish', 'seahorse', 'reefsquid'], style: 'trickster', stat: { stam: 0.8, pull: 0.8, cunning: 1.3 },
     moves: [{ id: 'ink', p: { n: 2 } }, { id: 'dash', w: 0.6, p: { dist: 7 } }], motif: { notes: [3, 0, 4], beats: [0.5, 0.75, 0.25], bpm: 118, timbre: 'pluck' },
     look: { body: 'squid', h: 0.3, w: 0.2, eye: 1.3, tail: 'none', col: { back: [0.3, 0.13, 0.08], side: [0.5, 0.3, 0.22], belly: [0.82, 0.78, 0.72], fin: [0.7, 0.62, 0.58], eye: [0.75, 0.7, 0.3] }, pat: { kind: 'stripesV', scale: 13, amt: 0.75, col: [0.82, 0.72, 0.6] }, shine: 0.1, irid: 0.45, translucent: 0.15, swim: { freq: 0.8 } },
     value: 1, tactic: '一喷墨就别瞪着眼找了。竿慢慢扫，弦在哪一格震，它就在哪一格。', lore: '它有三颗心，八九个主意，偏偏没有骨气。骨头倒有一块，渔家晒干了，刮粉给孩子止血。',
   },
   {
-    id: 'grouper', name: '青石斑', epithet: '石头成精', regions: ['sunny'], tier: 3, rarity: 1, clan: 'bottom', len: [0.4, 0.9], k: 0.017,
+    id: 'grouper', name: 'Grouper', epithet: '石头成精', regions: ['sunny'], tier: 3, rarity: 1, clan: 'bottom', len: [0.4, 0.9], k: 0.017,
     zones: ['reef', 'wreck'], depth: [8, 40], baits: ['fish', 'squid', 'shrimp', 'live'], eats: ['reef', 'silver', 'reefsquid', 'trumpetfish'], style: 'diver', stat: { pull: 1.15, speed: 0.75, stam: 1.05 },
     moves: [{ id: 'reefrun' }, { id: 'burrow', w: 0.7 }, { id: 'headshake' }],
     strings: [{ seq: ['headshake', 'reefrun'] }], motif: { notes: [0, 0, -1], beats: [1, 0.5, 1.5], bpm: 72, timbre: 'drum' },
@@ -52,7 +52,7 @@ export const SUNNY: Species[] = [
     value: 1.1, tactic: '开场三秒定胜负：抬竿猛收，不让它进洞。进了洞就绷紧弦，按颤动顿三下。', lore: '渔人说它一辈子只搬三次家，每次都是因为上一个洞胖不下了。',
   },
   {
-    id: 'mackerel', name: '花鲭', epithet: '忙，一直在忙', regions: ['sunny'], tier: 3, rarity: 1, clan: 'silver', len: [0.4, 0.62], k: 0.0095,
+    id: 'mackerel', name: 'Mackerel', epithet: '忙，一直在忙', regions: ['sunny'], tier: 3, rarity: 1, clan: 'silver', len: [0.4, 0.62], k: 0.0095,
     zones: ['open', 'shore'], depth: [0, 32], baits: ['worm', 'shiny', 'fish'], eats: ['sardine'], style: 'schooler', stat: { stam: 0.9, speed: 1.2, agility: 1.2, pull: 0.9 },
     moves: [{ id: 'zigzag' }, { id: 'mingle', w: 0.7, p: { n: 3 } }, { id: 'dash', w: 0.6, p: { dist: 10 } }],
     strings: [{ seq: ['zigzag', 'mingle'] }], motif: { notes: [0, 1, 0, 1, 2], beats: [0.25, 0.25, 0.25, 0.25, 0.5], bpm: 152, timbre: 'pluck' },
@@ -60,7 +60,7 @@ export const SUNNY: Species[] = [
     value: 0.9, tactic: '左一下右一下，跟着它换边压。晃完两下必往鱼群里扎，这时找弦在震的那条。', lore: '花鲭没有鳔，一停就往下沉，连睡觉都得游着睡。村里管闲不下来的人叫花鲭，夸人骂人都用得上。', schooling: 90,
   },
   {
-    id: 'triggerfish', name: '炮弹鱼', epithet: '门一闩，谁叫都不开', regions: ['sunny'], tier: 3, rarity: 2, clan: 'reef', len: [0.4, 0.72], k: 0.022,
+    id: 'triggerfish', name: 'Triggerfish', epithet: '门一闩，谁叫都不开', regions: ['sunny'], tier: 3, rarity: 2, clan: 'reef', len: [0.4, 0.72], k: 0.022,
     zones: ['reef'], depth: [5, 35], times: ['day', 'dawn', 'dusk'], baits: ['shrimp', 'squid', 'worm'], eats: ['shell', 'pufferfish'], style: 'clinger', stat: { stam: 0.95, speed: 0.85, temper: 1.35, posture: 1.1 },
     moves: [{ id: 'burrow', p: { n: 3, gap: 0.5 } }, { id: 'charge', w: 0.8, p: { speed: 0.9 } }, { id: 'reefrun', w: 0.5, p: { depth: 7 } }],
     strings: [{ seq: ['charge', 'burrow'] }], motif: { notes: [2, 2, 0], beats: [0.5, 0.25, 0.75], bpm: 112, timbre: 'drum' },
@@ -68,7 +68,7 @@ export const SUNNY: Species[] = [
     value: 1.2, tactic: '先冲过来咬你一口，再回家锁门。冲的时候拼命收，进了缝就绷紧弦连顿三下，把门闩震开。', lore: '它背上第一根刺是门闩，第二根是钥匙。护巢的时候连潜水的人都追，追出十丈远，再回去接着生气。',
   },
   {
-    id: 'trumpetfish', name: '骨笛', epithet: '替一头鲸唱完剩下的歌', regions: ['sunny'], tier: 3, rarity: 4, clan: 'spirit', len: [0.4, 0.8], k: 0.004, spots: ['q7'],
+    id: 'trumpetfish', name: 'Trumpetfish', epithet: '替一头鲸唱完剩下的歌', regions: ['sunny'], tier: 3, rarity: 4, clan: 'spirit', len: [0.4, 0.8], k: 0.004, spots: ['q7'],
     zones: ['reef'], depth: [1, 10], times: ['dawn'], baits: ['song', 'shrimp', 'glow'], style: 'singer', stat: { stam: 0.85, pull: 0.6, cunning: 1.2, temper: 0.8 },
     moves: [{ id: 'pulse', p: { n: 4, bpm: 84 } }, { id: 'song', w: 0.6, p: { hold: 1.1, tol: 0.12 } }, { id: 'cut', w: 0.4, p: { force: 0.7 } }],
     strings: [{ seq: ['pulse', 'song'] }], motif: { notes: [0, 2, 3, 4, 2, 0], beats: [1, 0.5, 0.5, 1.5, 0.5, 2], bpm: 66, timbre: 'flute' },
@@ -76,7 +76,7 @@ export const SUNNY: Species[] = [
     value: 2.4, tactic: '它先吹一遍，你再顿一遍，拍子别抢。吹完还会拖一个长音，收收放放把弦调到同一个音上，稳住。', lore: '鲸死去很久以后，骨头里还存着一点歌。天亮退潮时，它钻进骨缝替它吹两声。没人知道那头鲸叫什么，但听过的人都觉得认识。',
   },
   {
-    id: 'mahi', name: '鬼头刀', epithet: '海里会变脸的彩虹', regions: ['sunny'], tier: 4, rarity: 2, clan: 'hunter', len: [0.7, 1.6], k: 0.0085,
+    id: 'mahi', name: 'Mahi-Mahi', epithet: '海里会变脸的彩虹', regions: ['sunny'], tier: 4, rarity: 2, clan: 'hunter', len: [0.7, 1.6], k: 0.0085,
     zones: ['open', 'wreck'], depth: [0, 25], times: ['day', 'dusk'], baits: ['fish', 'squid', 'shiny', 'live'], eats: ['silver', 'ink', 'mahi'], style: 'jumper', stat: { speed: 1.25, agility: 1.2, stam: 0.95 },
     moves: [{ id: 'leap' }, { id: 'dash' }, { id: 'cut' }, { id: 'triple', from: 2, w: 0.6 }],
     strings: [{ seq: ['dash', 'leap'] }, { seq: ['leap', 'cut', 'leap'], from: 2 }], motif: { notes: [0, 2, 4, 5], beats: [0.5, 0.25, 0.25, 1], bpm: 126, timbre: 'flute' },
@@ -84,7 +84,7 @@ export const SUNNY: Species[] = [
     value: 1.2, tactic: '爱跳。出水那一刻压低竿、松手，落水瞬间顿它一下，它会愣住。', lore: '离水后一分钟里会变七种颜色。渔人不忍心看，通常第三种颜色时就放了。',
   },
   {
-    id: 'moray', name: '钱鳗', epithet: '浑身是钱，一文不给', regions: ['sunny'], tier: 4, rarity: 2, clan: 'eel', len: [0.75, 1.4], k: 0.0022,
+    id: 'moray', name: 'Moray', epithet: '浑身是钱，一文不给', regions: ['sunny'], tier: 4, rarity: 2, clan: 'eel', len: [0.75, 1.4], k: 0.0022,
     zones: ['reef', 'wreck'], depth: [4, 38], times: ['dusk', 'night'], baits: ['fish', 'blood', 'squid'], eats: ['reef', 'bottom', 'ink', 'trumpetfish', 'eel'], style: 'spinner', stat: { stam: 1.05, speed: 0.8, cunning: 1.2, pull: 1.05 },
     moves: [{ id: 'roll' }, { id: 'burrow', w: 0.8, p: { gap: 0.6 } }, { id: 'headshake', w: 0.5 }, { id: 'twist', from: 2, w: 0.8 }],
     strings: [{ seq: ['burrow', 'roll'] }, { seq: ['headshake', 'twist'], from: 2 }], motif: { notes: [0, 1, 2, 1, 0, -1], beats: [0.5, 0.25, 0.25, 0.25, 0.25, 1.5], bpm: 92, timbre: 'pluck' },
@@ -92,7 +92,7 @@ export const SUNNY: Species[] = [
     value: 1.1, tactic: '一进缝就震它出来，出来必打滚：看清旋向，反着画圈。伤重了会滚到一半倒着转，眼睛别离开它。', lore: '它咬人要咬两次：嘴里一副牙，喉咙里还藏着一副。挣不脱时就把身子打个结，拿结去顶石头。论系绳扣，它是船老大的师父。',
   },
   {
-    id: 'yellowfin', name: '黄鳍', epithet: '赶路的，别挡道', regions: ['sunny'], tier: 5, rarity: 2, clan: 'hunter', len: [1.2, 2], k: 0.0185,
+    id: 'yellowfin', name: 'Yellowfin Tuna', epithet: '赶路的，别挡道', regions: ['sunny'], tier: 5, rarity: 2, clan: 'hunter', len: [1.2, 2], k: 0.0185,
     zones: ['open', 'deep'], depth: [5, 85], times: ['dawn', 'day', 'dusk'], baits: ['fish', 'squid', 'live'], eats: ['silver', 'ink', 'mahi', 'yellowfin'], style: 'runner', stat: { stam: 1.1, pull: 1.1, speed: 1.3, agility: 0.85 },
     moves: [{ id: 'bolt', p: { dist: 50 } }, { id: 'dive', w: 0.9, p: { depth: 18 } }, { id: 'headshake', w: 0.5 }, { id: 'vortex', from: 2, w: 0.7, p: { speed: 5 } }],
     strings: [{ seq: ['bolt', 'dive'] }, { seq: ['dive', 'headshake', 'vortex'], from: 2 }], motif: { notes: [0, 0, 2, 4, 5], beats: [0.5, 0.25, 0.25, 0.5, 1.5], bpm: 132, timbre: 'drum' },
@@ -100,7 +100,7 @@ export const SUNNY: Species[] = [
     value: 1.3, tactic: '头一口气别拦，放它跑，轮子叫完了再扭头。之后必往下扎，抬竿顶住。快没力气时它绕着船打圈，船头往圈外拨。', lore: '黄鳍的血是热的，跑起来比海水还暖。老渔人说它不是在逃，是在赶路，只是你碰巧把线拴在了它的行李上。', schooling: 12,
   },
   {
-    id: 'eagleray', name: '鹞鲼', epithet: '披星斗篷的沙地掘客', regions: ['sunny'], tier: 5, rarity: 3, clan: 'ray', len: [1.2, 2.3], k: 0.012,
+    id: 'eagleray', name: 'Eagle Ray', epithet: '披星斗篷的沙地掘客', regions: ['sunny'], tier: 5, rarity: 3, clan: 'ray', len: [1.2, 2.3], k: 0.012,
     zones: ['shore', 'open'], depth: [2, 30], times: ['day', 'dusk'], weathers: ['clear', 'cloudy'], baits: ['shrimp', 'worm', 'squid'], eats: ['shell', 'pufferfish', 'grouper'], style: 'jumper', stat: { stam: 1, pull: 1.15, speed: 1.05, agility: 0.9 },
     moves: [{ id: 'leap', p: { air: 1.35, height: 1.2, landWin: 0.38 } }, { id: 'cut', w: 0.8, p: { force: 1.1 } }, { id: 'suction', w: 0.6, p: { n: 3 } }, { id: 'sweep', from: 2, w: 0.7 }],
     strings: [{ seq: ['cut', 'leap'] }, { seq: ['suction', 'sweep'], from: 2 }], motif: { notes: [4, 3, 2, 0], beats: [1, 0.5, 0.5, 2], bpm: 76, timbre: 'horn' },
@@ -108,7 +108,7 @@ export const SUNNY: Species[] = [
     value: 1.4, tactic: '翅膀一侧就是要横着走，压住反边；接着必定起飞，压竿松手，它在天上待得久，别急着顿。', lore: '成年的鹞鲼会忽然跃出水面，拍下来的声响半里外都听得见。学问人列了七种缘由。小螺说：它高兴呀。',
   },
   {
-    id: 'mako', name: '灰鲭鲨', epithet: '一支长了牙的箭', regions: ['sunny'], tier: 6, rarity: 3, clan: 'hunter', len: [2.2, 3.7], k: 0.0095, chainOnly: true,
+    id: 'mako', name: 'Mako', epithet: '一支长了牙的箭', regions: ['sunny'], tier: 6, rarity: 3, clan: 'hunter', len: [2.2, 3.7], k: 0.0095, chainOnly: true,
     zones: ['open', 'deep', 'wreck'], depth: [5, 120], baits: ['live', 'blood'], eats: ['yellowfin', 'mahi', 'eagleray', 'moray', 'mako'], style: 'brawler', stat: { stam: 1, pull: 1.2, speed: 1.4, temper: 1.3 },
     moves: [{ id: 'charge', p: { speed: 1.35 } }, { id: 'leap', w: 0.9, p: { height: 1.7, air: 1.25 } }, { id: 'bolt', w: 0.7 }, { id: 'ram', from: 2, w: 0.9 }],
     strings: [{ seq: ['charge', 'leap'] }, { seq: ['bolt', 'ram'], from: 2 }], motif: { notes: [0, -1, 0, 3], beats: [0.25, 0.25, 0.25, 1.25], bpm: 138, timbre: 'horn' },
@@ -116,7 +116,7 @@ export const SUNNY: Species[] = [
     value: 1.6, tactic: '它不逃，它来找你。弦一软就玩命收，贴船那一刻松手侧身；撞空了会整条飞起来，立刻改压竿。', lore: '海里跑得最快的鲨，牙朝里弯，咬住了自己也松不开。有人在它肚里找到半支桨、一顶草帽，和一封没拆的信。信是寄给隔壁村的。',
   },
   {
-    id: 'whaleshark', name: '鲸鲨', epithet: '一片会散步的星空', regions: ['sunny'], tier: 8, rarity: 4, clan: 'whale', len: [7, 12], k: 0.0105, chainOnly: true,
+    id: 'whaleshark', name: 'Whale Shark', epithet: '一片会散步的星空', regions: ['sunny'], tier: 8, rarity: 4, clan: 'whale', len: [7, 12], k: 0.0105, chainOnly: true,
     zones: ['deep', 'open'], depth: [0, 90], times: ['dawn', 'dusk', 'night'], baits: ['live'], eats: ['silver'], style: 'drifter', stat: { stam: 0.9, pull: 1.25, speed: 0.6, temper: 0.55, agility: 0.5 },
     moves: [{ id: 'tow', p: { speed: 5, dense: 0.35, turnEvery: 3 } }, { id: 'gulp', w: 0.9, p: { cycles: 3, inT: 1.4, outT: 1.3 } }, { id: 'dive', w: 0.6, p: { depth: 20, speed: 0.7 } }, { id: 'deadweight', from: 2, w: 0.9 }],
     strings: [{ seq: ['gulp', 'tow'] }, { seq: ['dive', 'deadweight'], from: 2 }, { seq: ['gulp', 'deadweight', 'tow'], from: 3 }], motif: { notes: [-3, 0, 2, 0], beats: [2, 1, 1, 3], bpm: 54, timbre: 'voice' },
@@ -124,7 +124,7 @@ export const SUNNY: Species[] = [
     value: 1.8, tactic: '它没生气，只是在散步，船跟着走就好：船头对准它，对正了收。张嘴喝水时放，合上了再收。最后它会整个沉下来，一提一放慢慢揭。', lore: '名字里有鲸又有鲨，听着吓人，其实张着门板大的嘴，只喝虾米汤。每一头背上的星点都不一样。外婆说，那是它自己的星图，它认路从来不看天。',
   },
   {
-    id: 'gulliver', name: '吞舟', epithet: '网漏吞舟之鱼', regions: ['sunny'], tier: 9, pow: 3, rarity: 5, clan: 'ancient', len: [22, 26], k: 0.02,
+    id: 'gulliver', name: 'Gulliver', epithet: '网漏吞舟之鱼', regions: ['sunny'], tier: 9, pow: 3, rarity: 5, clan: 'ancient', len: [22, 26], k: 0.02,
     zones: ['wreck'], depth: [20, 40], baits: ['live'], chainOnly: true, eats: ['hunter'], style: 'brawler', stat: { stam: 0.6 },
     moves: [{ id: 'reefrun' }, { id: 'ram' }, { id: 'headshake' }, { id: 'tow', from: 2 }, { id: 'deadweight', from: 2 }, { id: 'sweep', from: 3 }],
     strings: [{ seq: ['headshake', 'reefrun'] }, { seq: ['ram', 'headshake', 'tow'], from: 2 }, { seq: ['sweep', 'deadweight'], from: 3 }], motif: { notes: [0, -2, 0, -3], beats: [2, 1, 1, 4], bpm: 60, timbre: 'horn' },

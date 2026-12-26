@@ -1,6 +1,6 @@
 // 杂项实测：暂停、照片模式、分屏水下眼、切后台、存读档一致
 export default async ({ enter, ev, step, shot, until, log, page, opt }) => {
-  await enter({ r: 'sunny', t: 17.4, lv: 24, coin: 52000, flags: ['ch2', 'ch3', 'ch4'], patch: { ship: 'sunliner', ships: ['skiff', 'sunliner'] } }); await step(2); await ev(() => __game.story.clear()); await step(1);
+  await enter({ r: 'sunny', t: 17.4, lv: 24, coin: 52000, flags: ['ch2', 'ch3', 'ch4'], patch: { ship: 'sunrunner', ships: ['skiff', 'sunrunner'] } }); await step(2); await ev(() => __game.story.clear()); await step(1);
   // 分屏
   await ev(() => __game.act('eye')); await step(1.5, { small: false, dt: 1 / 10 }); await shot('split'); await ev(() => __game.act('eye')); await step(1);
   // 暂停：时间不走

@@ -39,7 +39,7 @@ export function closeExpedition(p: Progress): void { settle(p); delete p.s.exped
 
 // ───── 天涯令 ─────
 /** 只在远航里才遇得到的魄：海主与灵一级的，别处要熬很久 */
-export const SOUL_GOODS: { sp: SpeciesId; token: number }[] = [{ sp: 'trumpetfish', token: 8 }, { sp: 'pixelfish', token: 12 }, { sp: 'fairkoi', token: 12 }, { sp: 'graffitisole', token: 12 }, { sp: 'gulliver', token: 16 }, { sp: 'kickdrum', token: 20 }, { sp: 'mirrorball', token: 20 }, { sp: 'icebreaker', token: 22 }].filter((q) => registryHas(q.sp));
+export const SOUL_GOODS: { sp: SpeciesId; token: number }[] = [{ sp: 'trumpetfish', token: 8 }, { sp: 'pixelfish', token: 12 }, { sp: 'fairweather', token: 12 }, { sp: 'graffitisole', token: 12 }, { sp: 'gulliver', token: 16 }, { sp: 'kickdrum', token: 20 }, { sp: 'mirrorball', token: 20 }, { sp: 'icebreaker', token: 22 }].filter((q) => registryHas(q.sp));
 export interface TokenGood { id: string; name: string; text: string; cost?: string; token: number; group: '行竿' | '奇物' | '魄'; owned: boolean; sp?: SpeciesId; look?: string; ch?: string }
 export function tokenGoods(p: Progress): TokenGood[] {
   return [

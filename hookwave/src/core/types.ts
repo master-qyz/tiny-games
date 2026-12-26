@@ -9,6 +9,7 @@
 //  水深（floor、depthAt、hook.depth）为正 = -heightAt；FishBody.y 水下为负。声像 pan -1 左 +1 右。
 
 // ───────────── 海域 ─────────────
+export type ScaleName = 'major' | 'lydian' | 'mixolydian' | 'dorian' | 'minor' | 'phrygian';
 export type RegionId = 'sunny' | 'stacks' | 'ember' | 'rustwater' | 'voltage' | 'neon' | 'aurora' | 'hush' | 'skysea';
 export const REGION_ORDER: RegionId[] = ['sunny', 'stacks', 'ember', 'rustwater', 'voltage', 'neon', 'aurora', 'hush', 'skysea'];
 export type WeatherId = 'clear' | 'cloudy' | 'mist' | 'rain' | 'storm' | 'snow' | 'aurora' | 'ash' | 'still';
@@ -43,7 +44,7 @@ export interface SkyLook {
   /** 调色：色温偏移、饱和、对比 */
   grade?: { temp?: number; tint?: number; sat?: number; contrast?: number; lift?: RGB };
 }
-export type IslandKind = 'tropical' | 'karst' | 'volcano' | 'wreck' | 'storm' | 'crystal' | 'ice' | 'mirror' | 'sky' | 'home';
+export type IslandKind = 'tropical' | 'mesa' | 'volcano' | 'wreck' | 'storm' | 'crystal' | 'ice' | 'mirror' | 'sky' | 'home';
 export interface IslandDef {
   id: string; name: string; x: number; z: number;
   /** 岛屿大致半径与最高点（米） */
@@ -57,7 +58,7 @@ export interface IslandDef {
   /** 剧情开关：为真时隐藏（负屿离开后，该岛消失） */
   hiddenIf?: string; shownIf?: string;
 }
-export type LandmarkId = 'lighthouse' | 'arch' | 'shrine' | 'bigtree' | 'shipwreck' | 'crater' | 'obelisk' | 'whalebone' | 'stiltvillage' | 'pagoda' | 'icespire' | 'stonecircle' | 'waterfall' | 'giantlamp' | 'bell' | 'terrace';
+export type LandmarkId = 'lighthouse' | 'arch' | 'bandshell' | 'bigtree' | 'shipwreck' | 'crater' | 'coil' | 'whalebone' | 'stiltvillage' | 'gondola' | 'icespire' | 'soundstones' | 'waterfall' | 'giantlamp' | 'bell' | 'pools' | 'ferriswheel' | 'dome' | 'cranes';
 export type ZoneKind = 'shore' | 'reef' | 'open' | 'deep' | 'wreck' | 'weed' | 'cave' | 'ice' | 'vent' | 'sky';
 /** 有名字的钓点。普通开阔水面按水深归入 open/deep/shore */
 export interface FishZone { id: string; name: string; x: number; z: number; r: number; kind: ZoneKind; depth: number; secret?: { time?: [number, number]; weather?: WeatherId[]; hint: string } }
@@ -69,8 +70,10 @@ export interface RegionDef {
   weather: { id: WeatherId; w: number }[];
   seabed: { depth: number; kind: 'sand' | 'coral' | 'lava' | 'weed' | 'mud' | 'ice' | 'void' | 'cloud'; color: RGB };
   islands: IslandDef[]; zones: FishZone[];
-  /** 五声调式：主音 MIDI 与调式名，供音频与弦音使用 */
-  mode: { root: number; scale: '宫' | '商' | '角' | '徵' | '羽' };
+  /** 这片海的歌：主音 MIDI、调式、速度、曲风。鱼的 riff、弦音、界面音都落在它的五音和弦上（见 audio/theory） */
+  mode: { root: number; scale: ScaleName; bpm: number; genre: string };
+  /** 正午（或锁定时刻）屏幕目标色，sRGB 十六进制：浅水、深水、天顶、天边、两个独占点缀色。渲染、界面、海图共用 */
+  pal: { shallow: string; deep: string; zenith: string; horizon: string; a: string; b: string };
   lord?: SpeciesId; giant?: SpeciesId;
   level: [number, number]; // 建议等级
   blurb: string;

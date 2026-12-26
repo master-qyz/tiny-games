@@ -68,7 +68,7 @@ export const SOULS_NEON: Record<SpeciesId, Passive> = Object.fromEntries([
       let b = -1, w = 0; c.s.cds.forEach((x, i) => { if (x.t > w) { w = x.t; b = i; } }); if (b >= 0) c.cooldown(b, w);
     },
   }),
-  soul('holokoi', '镜中影', 'skill', 'echo', 'any', (lv, t) => `水面底下那个你也会这一手：每第 ${at(lv, [6, 5, 4])} 次施展技能，影子免费再施一遍（绝技它学不来）。${t('影子施过技，还替你在水下站着：下一次失手，由它去失。')}`, {
+  soul('holotang', '镜中影', 'skill', 'echo', 'any', (lv, t) => `水面底下那个你也会这一手：每第 ${at(lv, [6, 5, 4])} 次施展技能，影子免费再施一遍（绝技它学不来）。${t('影子施过技，还替你在水下站着：下一次失手，由它去失。')}`, {
     skill(c, e, lv) {
       if (c.depth > 0 || c.loadout.ult?.def.id === e.id) return; const n = get(c, 'n') + 1; if (n < at(lv, [6, 5, 4])) { c.mem.n = n; return; } c.mem.n = 0; const id = e.id;
       c.after(0.6, (k) => { if (!live(k)) return; k.fx('spirit.ring', 1.2); k.cast(id, true); }); if (lv >= 3) c.mem.guard = 1;

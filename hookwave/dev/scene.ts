@@ -26,9 +26,9 @@ const first: Shot = Object.fromEntries([...P].filter(([k]) => k !== 'q').map(([k
 
 /** 每片海默认站位：哪座岛、从哪个方位、太阳在哪边，都是挑过的（宣传图机位） */
 const HERO: Record<RegionId, Shot> = {
-  sunny: { isl: 'luotuo', t: 9.5, wx: 'clear', d: 0.75, a: 0.5, off: 0.2, ship: 'skiff' }, stacks: { isl: 'jimu', t: 7.4, wx: 'mist', d: 0.8, a: 0.4, off: 0.22, ship: 'sunliner' }, ember: { isl: 'huomu', t: 17.6, wx: 'ash', d: 0.7, a: 0.6, off: 0.2, ship: 'sunliner' },
-  rustwater: { isl: 'sanwei', t: 17.35, wx: 'mist', d: 0.5, a: 2.75, off: 0.2, ship: 'roadie' }, voltage: { isl: 'thunderdrum', t: 11, wx: 'storm', d: 1, a: 0.3, off: 0.25, ship: 'skipjack' }, neon: { isl: 'yuejie', wx: 'clear', d: 0.8, a: 0.3, off: 0.2, ship: 'roadie' },
-  aurora: { isl: 'bingcheng', t: 22, wx: 'aurora', d: 0.7, a: 0.4, off: 0.2, ship: 'headliner' }, hush: { isl: 'home_n', wx: 'still', d: 1.5, a: 0.4, off: 0.25, ship: 'weightless' }, skysea: { isl: 'yaotai', wx: 'clear', d: 0.9, a: 0.4, off: 0.2, ship: 'weightless' },
+  sunny: { isl: 'driftwood', t: 9.5, wx: 'clear', d: 0.75, a: 0.5, off: 0.2, ship: 'skiff' }, stacks: { isl: 'toyblocks', t: 7.4, wx: 'mist', d: 0.8, a: 0.4, off: 0.22, ship: 'sunrunner' }, ember: { isl: 'bigmama', t: 17.6, wx: 'ash', d: 0.7, a: 0.6, off: 0.2, ship: 'sunrunner' },
+  rustwater: { isl: 'threefunnels', t: 17.35, wx: 'mist', d: 0.5, a: 2.75, off: 0.2, ship: 'roadie' }, voltage: { isl: 'thunderdrum', t: 11, wx: 'storm', d: 1, a: 0.3, off: 0.25, ship: 'skimmer' }, neon: { isl: 'moonsteps', wx: 'clear', d: 0.8, a: 0.3, off: 0.2, ship: 'roadie' },
+  aurora: { isl: 'icebox', t: 22, wx: 'aurora', d: 0.7, a: 0.4, off: 0.2, ship: 'mainstage' }, hush: { isl: 'home_n', wx: 'still', d: 1.5, a: 0.4, off: 0.25, ship: 'weightless' }, skysea: { isl: 'balcony', wx: 'clear', d: 0.9, a: 0.4, off: 0.2, ship: 'weightless' },
 };
 const sky = createSky(engine), ocean = createOcean(engine), boat = createBoat(engine, (P.get('ship') as ShipId) ?? 'skiff'); boat.sea = (x, z) => ocean.heightAt(x, z);
 let region: RegionDef, land: LandView | null = null, env: EnvSimPlus, flagKey = '', S: Shot = {}, fishes: { v: FishView; r: number; y: number; w: number; p: number; cx: number; cz: number }[] = [], schools: { v: SchoolView; x: number; z: number; y: number }[] = [];

@@ -70,26 +70,26 @@ function addTowers(d: IslandDef, r: Rng, pad: HarborPad | null, lm: { x: number;
   const ok = (x: number, z: number, R: number) => { if (pad) { if (Math.hypot(x - pad.x, z - pad.z) < pad.pad + R * 1.3 + 9) return false; const a = (x - pad.x) * pad.dir[0] + (z - pad.z) * pad.dir[1], b = Math.abs((x - pad.x) * pad.dir[1] - (z - pad.z) * pad.dir[0]); if (a > -10 && b < pad.pad + R * 1.3 + 14) return false; } return !lm || Math.hypot(x - lm.x, z - lm.z) > 17 + R * 1.25; };
   const put = (dx: number, dz: number, R: number, H: number, o: Partial<Mono> = {}) => { out.push({ kind: 'tower', x: d.x + dx, z: d.z + dz, y0: -Math.max(16, 8 + R * 0.4), y1: H, r: R, seed: r.int(1, 9999), ax: r.range(0.78, 1.28), rot: r.range(0, TAU), a: r.range(0.2, 0.42), lean: [r.range(-0.07, 0.07) * H, r.range(-0.07, 0.07) * H], ...o }); };
   const S: Record<string, [number, number, number, number, Partial<Mono>?][]> = {
-    tianzhu: [[4, -4, 34, 1, { a: 0.14, ax: 1.08, lean: [9, -6] }], [-52, 26, 24, 0.46], [44, 42, 20, 0.3], [-20, 60, 17, 0.22]],
-    mending: [[-58, -10, 38, 1, { ax: 0.8, rot: 0.2, lean: [12, 0] }], [40, -34, 42, 0.86, { ax: 0.86, lean: [-12, 4] }], [74, 40, 26, 0.5], [-92, 48, 22, 0.36]],
-    xiaotian: [[-44, -14, 50, 0.92, { ax: 0.66, rot: 0.12, a: 0.16 }], [40, 16, 54, 1, { ax: 0.62, rot: 0.1, a: 0.18 }], [112, -46, 30, 0.45], [-124, 40, 34, 0.55], [-88, -86, 24, 0.33]],
-    jigong: [[0, 0, 32, 0.9, { lean: [18, -6], a: 0.16 }], [16, -16, 15, 1, { lean: [16, -4], a: 0.12 }], [-46, 30, 22, 0.4], [40, 44, 16, 0.24]],
-    laoweng: [[-6, 6, 62, 1, { a: 0.62, ax: 1.2, rot: 0.4, lean: [16, 4] }], [54, -36, 38, 0.6, { a: 0.5 }], [-70, -40, 26, 0.34]],
+    drumstick: [[4, -4, 34, 1, { a: 0.14, ax: 1.08, lean: [9, -6] }], [-52, 26, 24, 0.46], [44, 42, 20, 0.3], [-20, 60, 17, 0.22]],
+    keyhole: [[-58, -10, 38, 1, { ax: 0.8, rot: 0.2, lean: [12, 0] }], [40, -34, 42, 0.86, { ax: 0.86, lean: [-12, 4] }], [74, 40, 26, 0.5], [-92, 48, 22, 0.36]],
+    slotcanyon: [[-44, -14, 50, 0.92, { ax: 0.66, rot: 0.12, a: 0.16 }], [40, 16, 54, 1, { ax: 0.62, rot: 0.1, a: 0.18 }], [112, -46, 30, 0.45], [-124, 40, 34, 0.55], [-88, -86, 24, 0.33]],
+    bigmushroom: [[0, 0, 32, 0.9, { lean: [18, -6], a: 0.16 }], [16, -16, 15, 1, { lean: [16, -4], a: 0.12 }], [-46, 30, 22, 0.4], [40, 44, 16, 0.24]],
+    slouch: [[-6, 6, 62, 1, { a: 0.62, ax: 1.2, rot: 0.4, lean: [16, 4] }], [54, -36, 38, 0.6, { a: 0.5 }], [-70, -40, 26, 0.34]],
   };
   for (const [x, z, R, h, o] of S[d.id] ?? []) if (ok(d.x + x, d.z + z, R)) put(x, z, R, d.h * h, o);
-  const want = d.id === 'jimu' ? 17 : Math.round(d.r / 11); let first = !S[d.id];
+  const want = d.id === 'toyblocks' ? 17 : Math.round(d.r / 11); let first = !S[d.id];
   for (let i = 0; i < 420 && out.length < want; i++) {
     const a = r.next() * TAU, q = first ? r.range(0, 0.3) : Math.sqrt(r.next()), H = first ? d.h : d.h * lerp(0.8, 0.2, clamp(q * r.range(0.6, 1.3))) * r.range(0.8, 1.1), R = clamp(H * r.range(0.2, 0.42), 10, d.r * 0.26), x = Math.cos(a) * q * (d.r * 0.84 - R), z = Math.sin(a) * q * (d.r * 0.84 - R);
     if (!ok(d.x + x, d.z + z, R) || out.some((m) => Math.hypot(m.x - d.x - x, m.z - d.z - z) < (m.r + R) * 0.62)) continue;
-    put(x, z, R, H, d.id === 'jimu' ? { sq: 0.75, a: 0.2, rot: r.range(-0.2, 0.2), ax: r.range(0.8, 1.25) } : {}); first = false;
+    put(x, z, R, H, d.id === 'toyblocks' ? { sq: 0.75, a: 0.2, rot: r.range(-0.2, 0.2), ax: r.range(0.8, 1.25) } : {}); first = false;
   }
 }
 function addIce(d: IslandDef, r: Rng, pad: HarborPad | null, lm: { x: number; z: number } | null, out: Mono[]) {
   const back = pad ? [-pad.dir[0], -pad.dir[1]] : [0, 0], R = d.r, sh = pad ? Math.max(0, pad.pad + 20 + R * 0.62 - R * 0.8) : 0, bx = d.x + back[0]! * sh, bz = d.z + back[1]! * sh, big = d.r > 300;
   const flat = (H: number): Mono['flat'] => (lm ? [lm.x, lm.z, 15, H + 3] : undefined), sl = (x: number, z: number, r0: number, H: number, o: Partial<Mono> = {}) => out.push({ kind: 'slab', x, z, y0: -46, y1: H, r: r0, seed: r.int(1, 9999), ax: 1, rot: 0, ...o }), sp = (x: number, z: number, r0: number, H: number, o: Partial<Mono> = {}) => out.push({ kind: 'spire', x, z, y0: 6, y1: H, r: r0, seed: r.int(1, 9999), ax: r.range(0.8, 1.3), rot: r.range(0, 3), ...o });
-  if (d.id === 'lanmen') { sl(d.x - 88, d.z + 6, 92, 64, { ax: 0.72 }); sl(d.x + 92, d.z - 14, 84, 52, { ax: 0.8, flat: flat(52) }); sp(d.x - 100, d.z + 10, 58, d.h, { ax: 0.8 }); sp(d.x + 104, d.z - 44, 34, d.h * 0.62); }
+  if (d.id === 'bluegate') { sl(d.x - 88, d.z + 6, 92, 64, { ax: 0.72 }); sl(d.x + 92, d.z - 14, 84, 52, { ax: 0.8, flat: flat(52) }); sp(d.x - 100, d.z + 10, 58, d.h, { ax: 0.8 }); sp(d.x + 104, d.z - 44, 34, d.h * 0.62); }
   else if (big) { sl(d.x, d.z, R * 0.86, 46, { ax: 1.3, rot: 0.5, flat: flat(46) }); for (const [x, z, q, h, a] of [[-84, 46, 128, 1, 1.35], [92, -56, 104, 0.72, 1.3], [-190, 112, 66, 0.42, 1.2], [196, -112, 60, 0.36, 1.2], [-20, 110, 56, 0.4, 1]] as const) sp(d.x + x, d.z + z, q, d.h * h, { ax: a, rot: 0.5, y0: 30 }); }
-  else { const H = clamp(d.h * 0.3, 20, 48); sl(bx, bz, R * 0.66, H, { ax: r.range(0.9, 1.2), rot: r.range(0, 3), flat: flat(H) }); const n = d.id === 'bingcheng' ? 6 : 3;
+  else { const H = clamp(d.h * 0.3, 20, 48); sl(bx, bz, R * 0.66, H, { ax: r.range(0.9, 1.2), rot: r.range(0, 3), flat: flat(H) }); const n = d.id === 'icebox' ? 6 : 3;
     for (let i = 0, k = 0; i < 90 && k < n; i++) { const a = r.next() * TAU, q = R * r.range(0.1, 0.42), x = bx + Math.cos(a) * q, z = bz + Math.sin(a) * q, h = k ? d.h * r.range(0.45, 0.8) : d.h, w = clamp(h * 0.42, 16, 60); if ((lm && Math.hypot(x - lm.x, z - lm.z) < w * 1.2 + 20) || out.some((m) => m.kind === 'spire' && Math.hypot(m.x - x, m.z - z) < (m.r + w) * 0.72)) continue; sp(x, z, w, h, { y0: H * 0.6 }); k++; } }
   for (let i = 0; i < (big ? 9 : 6); i++) { const a = r.next() * TAU, q = R * r.range(1.02, 1.3), x = d.x + Math.cos(a) * q, z = d.z + Math.sin(a) * q; if (pad && (x - pad.x) * pad.dir[0] + (z - pad.z) * pad.dir[1] > -40 && Math.abs((x - pad.x) * pad.dir[1] - (z - pad.z) * pad.dir[0]) < pad.pad + 70) continue; r.chance(0.5) ? sl(x, z, r.range(16, 34), r.range(7, 20), { y0: -30 }) : sp(x, z, r.range(12, 24), r.range(14, 34), { y0: -22 }); }
 }
@@ -101,7 +101,7 @@ function addStorm(d: IslandDef, r: Rng, pad: HarborPad | null, lm: { x: number; 
     if ((pad && (hit(pad.x, pad.z, pad.pad + 6) || hit(pad.x + pad.dir[0] * pad.pad * 2, pad.z + pad.dir[1] * pad.pad * 2, pad.pad + 6))) || (lm && hit(lm.x, lm.z, 18))) { if (!k && i > 60) k = 1; continue; }
     out.push({ kind: 'blade', x, z, y0: -14, y1: H, r: L, ax: 1, rot: rot + flip + r.range(-0.09, 0.09), a: dip, seed: r.int(1, 9999) }); k++;
   }
-  if (d.id === 'thunderdrum' || d.id === 'jiuzhai' || d.id === 'bixie') { const a = pad ? d.harbor!.angle + 1.25 : 0.9; out.push({ kind: 'arch', x: d.x + Math.cos(a) * d.r * 0.86, z: d.z + Math.sin(a) * d.r * 0.86, y0: -14, y1: 40, r: 25, a: 8, rot: a + 0.3, seed: r.int(1, 999) }); }
+  if (d.id === 'thunderdrum' || d.id === 'oldcoil' || d.id === 'conductor') { const a = pad ? d.harbor!.angle + 1.25 : 0.9; out.push({ kind: 'arch', x: d.x + Math.cos(a) * d.r * 0.86, z: d.z + Math.sin(a) * d.r * 0.86, y0: -14, y1: 40, r: 25, a: 8, rot: a + 0.3, seed: r.int(1, 999) }); }
   for (let i = 0; i < 5; i++) { const a = r.next() * TAU, q = d.r * r.range(0.86, 1.12), x = d.x + Math.cos(a) * q, z = d.z + Math.sin(a) * q, H = r.range(10, 34); if (pad && Math.hypot(x - pad.x - pad.dir[0] * 40, z - pad.z - pad.dir[1] * 40) < pad.pad + 70) continue; out.push({ kind: 'blade', x, z, y0: -14, y1: H, r: H * r.range(0.9, 1.5), ax: 1, rot: rot + flip, a: 1.12, seed: r.int(1, 9999), res: 0.7 }); }
 }
 
@@ -123,8 +123,8 @@ function shapeCoarse(own: Own): Coarse {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const X = x0 + i * cell, Z = z0 + j * cell; let x = X - d.x, z = Z - d.z; const wx = fbm(X / (r * 0.8) + s, Z / (r * 0.8), 3), wz = fbm(X / (r * 0.8), Z / (r * 0.8) + s + 40, 3); let v: number;
     if (k === 'home') { x += wx * 26; z += wz * 26; v = homeOutline(x, z, r); }
-    else if (d.id === 'baisha') { x += wx * 26; z += wz * 26; const a = Math.atan2(z + 26, x - 14), q = Math.hypot(x - 14, z + 26), t = Math.abs(((a - 1.9 + Math.PI * 3) % TAU) - Math.PI); v = lerp(34, -26, smooth(1.35, 2.35, t)) + 14 * Math.cos(a * 2 + 1) - Math.abs(q - r * 0.56) * 0.9; }
-    else if (k === 'karst' || k === 'storm') { v = -60; for (let t = 0; t < towers.length; t++) { const m = towers[t]!, blade = m.kind === 'blade'; if (blade) { const c = Math.cos(m.rot!), q = Math.sin(m.rot!), dx = X - m.x, dz = Z - m.z, u = dx * c - dz * q, w = dx * q + dz * c, e = Math.sqrt(clamp(1 - (u / m.r) ** 2)); v = Math.max(v, Math.min(m.r * 1.04 - Math.abs(u), 13 - Math.max(-w - m.y1 * 0.5 * e, w - m.y1 * 0.24 * e)) + wx * 22); } else if (skirt[t]) v = smax(v, m.r * 1.1 + 13 + wx * 30 - Math.hypot(X - m.x, Z - m.z), 12); } if (k === 'storm') v = smax(v, r * 0.5 - Math.hypot(x, z) + wx * 40, 10); }
+    else if (d.id === 'sugarspit') { x += wx * 26; z += wz * 26; const a = Math.atan2(z + 26, x - 14), q = Math.hypot(x - 14, z + 26), t = Math.abs(((a - 1.9 + Math.PI * 3) % TAU) - Math.PI); v = lerp(34, -26, smooth(1.35, 2.35, t)) + 14 * Math.cos(a * 2 + 1) - Math.abs(q - r * 0.56) * 0.9; }
+    else if (k === 'mesa' || k === 'storm') { v = -60; for (let t = 0; t < towers.length; t++) { const m = towers[t]!, blade = m.kind === 'blade'; if (blade) { const c = Math.cos(m.rot!), q = Math.sin(m.rot!), dx = X - m.x, dz = Z - m.z, u = dx * c - dz * q, w = dx * q + dz * c, e = Math.sqrt(clamp(1 - (u / m.r) ** 2)); v = Math.max(v, Math.min(m.r * 1.04 - Math.abs(u), 13 - Math.max(-w - m.y1 * 0.5 * e, w - m.y1 * 0.24 * e)) + wx * 22); } else if (skirt[t]) v = smax(v, m.r * 1.1 + 13 + wx * 30 - Math.hypot(X - m.x, Z - m.z), 12); } if (k === 'storm') v = smax(v, r * 0.5 - Math.hypot(x, z) + wx * 40, 10); }
     else if (ice || k === 'sky') v = -60;
     else if (k === 'wreck') { x += wx * r * 0.5; z += wz * r * 0.5; const q = Math.hypot(x, z), a = Math.atan2(z, x); v = r * (0.6 + 0.16 * Math.sin(a * 2 + s) + 0.1 * Math.sin(a * 3 + s * 2)) - q + n2(X / 38 + s, Z / 38) * 15; v = smax(v, (0.05 * r * (1 + n2(X / 60, Z / 60 + s)) - Math.abs(q - r * (0.88 + 0.07 * Math.sin(a * 2 + 1)))) * 0.7 - 30 * smooth(0.1, 0.5, Math.abs(((a - s + Math.PI * 40) % TAU) - Math.PI) - 0.75), 6); }
     else { x += wx * r * (k === 'volcano' ? 0.16 : 0.3); z += wz * r * (k === 'volcano' ? 0.16 : 0.3); const q = Math.hypot(x, z), a = Math.atan2(z, x), ca = Math.cos(a), sa = Math.sin(a); v = r * (0.8 + (k === 'tropical' ? 0.17 : 0.09) * n2(ca * 1.2 + s, sa * 1.2) + 0.07 * n2(ca * 3 + s, sa * 3 + 7)) - q; }
@@ -133,11 +133,11 @@ function shapeCoarse(own: Own): Coarse {
     f[j * n + i] = i === 0 || j === 0 || i === n - 1 || j === n - 1 ? -20 : v;
   }
   const D = signedDist(f, n, cell), e = new Float32Array(N), fl = new Float32Array(N);
-  if (k === 'karst') { for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let u = -400; for (const t of towers) { const q = Math.hypot(x0 + i * cell - t.x, z0 + j * cell - t.z) - t.r * 1.05; u = Math.max(u, -4.6 - Math.max(0, q) * 0.17 - Math.max(0, q - 60) * 0.3); } e[j * n + i] = u; } } // 石峰脚下的水深
-  if (k === 'karst' || k === 'storm' || ice || k === 'sky') return { n, cell, x0, z0, d: D, e, fl };
+  if (k === 'mesa') { for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let u = -400; for (const t of towers) { const q = Math.hypot(x0 + i * cell - t.x, z0 + j * cell - t.z) - t.r * 1.05; u = Math.max(u, -4.6 - Math.max(0, q) * 0.17 - Math.max(0, q - 60) * 0.3); } e[j * n + i] = u; } } // 石峰脚下的水深
+  if (k === 'mesa' || k === 'storm' || ice || k === 'sky') return { n, cell, x0, z0, d: D, e, fl };
   const U = new Float32Array(N), P: [number, number, number, number][] = []; // 山峰 [x, z, 半径, 权]
   if (k === 'home') { P.push([lm!.x, lm!.z, 74, 1]); for (const [u, w, q] of [[0.52, 0.42, 46], [0.24, 0.62, 54], [-0.05, 0.74, 56], [-0.3, 0.66, 50]] as const) P.push([d.x + 10 * Math.sin(u * 9), d.z - u * r, q, w]); } // 一节一节的背脊
-  else if (d.id === 'shuangji') P.push([d.x - 40, d.z + 8, 42, 1], [d.x + 34, d.z - 14, 38, 0.86]);
+  else if (d.id === 'doubletop') P.push([d.x - 40, d.z + 8, 42, 1], [d.x + 34, d.z - 14, 38, 0.86]);
   else { const c = k === 'tropical' ? 5 : 3; for (let i = 0; i < c; i++) { const a = s + i * 2.4, q = r * (i ? 0.16 + 0.1 * i : 0.05); P.push([d.x + Math.cos(a) * q, d.z + Math.sin(a) * q, r * rg.range(0.24, 0.4), i ? rg.range(0.4, 0.8) : 1]); } }
   const crater = d.landmark === 'crater', cone = k === 'volcano', rough = k === 'wreck' ? 1 : 0;
   for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
@@ -153,7 +153,7 @@ function shapeCoarse(own: Own): Coarse {
   if (d.id === 'home' || k === 'home') { const q = Math.round((lm!.z - z0) / cell) * n + Math.round((lm!.x - x0) / cell); const add = d.h - 2 - e[q]!; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const X = x0 + i * cell, Z = z0 + j * cell, t = ((X - lm!.x) ** 2 + (Z - lm!.z) ** 2) / (62 * 62), c = j * n + i; if (D[c]! < 0) e[c]! += add * Math.exp(-t * 1.3) * smooth(0, 40, -D[c]!); } } // 灯塔山头必须是全岛最高处
   return { n, cell, x0, z0, d: D, e, fl };
 }
-const lavaAng = (d: IslandDef) => (d.id === 'huomu' ? Math.atan2(-360, -440) : hashN(d) % TAU);
+const lavaAng = (d: IslandDef) => (d.id === 'bigmama' ? Math.atan2(-360, -440) : hashN(d) % TAU);
 /** 三次 B 样条放大到细格（分两轴，二阶连续，不留粗格折痕） */
 function upsample(c: Coarse, src: Float32Array, t: { ix: number; iz: number }): Float32Array {
   const n = c.n, idx = new Int32Array(TN * 4), jdx = new Int32Array(TN * 4), W = new Float32Array(TN * 4), V = new Float32Array(TN * 4), out = new Float32Array(TN * TN), row = new Float32Array(TN * n);
@@ -178,7 +178,7 @@ function cellFn(own: Own): CellFn {
   };
   switch (D.kind) {
     case 'tropical': case 'home': return (x, z, d, e, fl, o) => {
-      const home = D.kind === 'home', sand = D.id === 'baisha' || D.id === 'bigrib' ? 1 : smooth(-0.22, 0.12, n2(x / 150 + s, z / 150) + (home ? 0.2 : D.h > 110 ? -0.06 : 0.08)), di = -d; o.m = fl;
+      const home = D.kind === 'home', sand = D.id === 'sugarspit' || D.id === 'bigrib' ? 1 : smooth(-0.22, 0.12, n2(x / 150 + s, z / 150) + (home ? 0.2 : D.h > 110 ? -0.06 : 0.08)), di = -d; o.m = fl;
       if (d >= 0) { o.g = lagoon(x, z, d, sand); return; }
       const beach = 0.078 * di + Math.max(0, di - 30) ** 2 * 0.018 + 0.25 * Math.exp(-(((di - 17) / 6) ** 2)), rock = di * 1.7 + ridge(x / 20, z / 20 + s, 3) * 5 * smooth(0, 8, di), amp = smooth(3, 30, e) * (home ? 0.35 : 1);
       const land = e + (fbm(x / 34 + s, z / 34, 3) * 4.2 + (ridge(x / 26, z / 26 + s, 3) - 0.5) * 5 * (1 - fl)) * amp + 1.4 * smooth(0, 26, di) + n2(x / 11, z / 11) * 0.35 * smooth(20, 45, di);
@@ -191,7 +191,7 @@ function cellFn(own: Own): CellFn {
       if (h < 100) ch = 9; // 只有大火山还淌着熔岩
       const cl = ridge(x / 9 + s, z / 9, 3), rock = 3 + di * 1.5 + ridge(x / 26, z / 26 + s, 2) * 9 * smooth(0, 10, di), beach = 0.1 * di + Math.max(0, di - 26) ** 2 * 0.03, amp = smooth(4, 40, e), flow = smooth(0.2, 0.62, n2(x / 70 + s * 2, z / 160) + 0.2);
       let g = e * 1.0 + 1.5 * smooth(0, 20, di) + (cl - 0.45) * lerp(1.2, 3.4, flow) * amp + (ridge(x / 46 + s, z / 46, 3) - 0.5) * 9 * amp * (1 - fl * 0.8); const lv = smooth(1, 0.35, ch); g += (smooth(2.1, 1.1, ch) - lv * 1.7) * 2.2; // 熔岩沟槽两侧堆起的堤
-      if (D.id === 'yanchi') g = lerp(g, terrace(g, 3.4, 0.3), 0.85); if (D.landmark === 'terrace') g = lerp(g, terrace(g, 8, 0.35), 0.6 * smooth(6, 16, g));
+      if (D.id === 'saltpans') g = lerp(g, terrace(g, 3.4, 0.3), 0.85); if (D.landmark === 'pools') g = lerp(g, terrace(g, 8, 0.35), 0.6 * smooth(6, 16, g));
       o.g = smin(g, lerp(rock, beach, sand), 2 * smooth(0, 8, di) + 0.01); o.m = Math.max(lv, D.landmark === 'crater' ? smooth(66, 20, q) * smooth(0.3, 0.75, ridge(x / 17 + s, z / 17, 2)) * smooth(17, 24, q) : 0) * smooth(0, 5, di);
     };
     case 'wreck': return (x, z, d, e, fl, o) => {
@@ -237,16 +237,16 @@ function stamp(own: Own, m: MonoMesh, free: boolean) {
 export function buildOwn(def: IslandDef, region: RegionDef): Own {
   const pad = harborPad(def), big = def.r > 300, sp = def.landmark ? landmarkSpot(def) : null, al = (v: number) => Math.round((v - ORG) / CELL / 64) * 64, cx = al(def.x), cz = al(def.z), h = big ? 512 : 256, r = new Rng(def.seed * 1009 + 3);
   const own: Own = { id: def.id, def, pad, lm: sp && { ...sp, y: 0 }, cx: ORG + cx * CELL, cz: ORG + cz * CELL, half: h * CELL, tiles: [], monos: [], meshes: [], floes: [] }, M = own.monos;
-  if (def.kind === 'karst') addTowers(def, r, pad, sp, M); else if (def.kind === 'ice') addIce(def, r, pad, sp, M); else if (def.kind === 'storm') addStorm(def, r, pad, sp, M);
+  if (def.kind === 'mesa') addTowers(def, r, pad, sp, M); else if (def.kind === 'ice') addIce(def, r, pad, sp, M); else if (def.kind === 'storm') addStorm(def, r, pad, sp, M);
   const c = shapeCoarse(own), at = (src: Float32Array, x: number, z: number) => { const i = clamp((x - c.x0) / c.cell, 0, c.n - 1.001), j = clamp((z - c.z0) / c.cell, 0, c.n - 1.001), a = Math.floor(i), b = Math.floor(j), u = i - a, v = j - b, k = b * c.n + a; return lerp(lerp(src[k]!, src[k + 1]!, u), lerp(src[k + c.n]!, src[k + c.n + 1]!, u), v); };
   // 需要知道岸线才能落位的岩体：海蚀柱、柱状节理、晶簇、火山颈
   const coast = (a: number, off: number): [number, number] => { let q = def.r * 1.25; while (q > 5 && at(c.d, def.x + Math.cos(a) * q, def.z + Math.sin(a) * q) > off) q -= 3; return [def.x + Math.cos(a) * q, def.z + Math.sin(a) * q]; };
   const clear = (x: number, z: number, R: number) => (!pad || (Math.hypot(x - pad.x, z - pad.z) > pad.pad + R + 12 && !((x - pad.x) * pad.dir[0] + (z - pad.z) * pad.dir[1] > 0 && Math.abs((x - pad.x) * pad.dir[1] - (z - pad.z) * pad.dir[0]) < pad.pad + R + 26))) && (!sp || Math.hypot(x - sp.x, z - sp.z) > 18 + R);
   if (def.kind === 'tropical' || def.kind === 'home') { const n = def.h < 12 ? 0 : def.kind === 'home' ? 3 : 5; for (let i = 0; i < n; i++) { const [x, z] = coast(r.next() * TAU, r.range(6, 26)), H = r.range(7, clamp(def.h * 0.26, 10, 24)), R = H * r.range(0.42, 0.7); if (clear(x, z, R)) M.push({ kind: 'tower', x, z, y0: -9, y1: H, r: R, seed: r.int(1, 9999), ax: r.range(0.8, 1.3), rot: r.next() * 3, a: 0.34, lean: [r.range(-1, 1), r.range(-1, 1)], res: 0.8 }); } }
   if (def.kind === 'volcano') { for (let i = 0; i < 6; i++) { const [x, z] = coast(r.next() * TAU, r.range(-9, 3)), R = r.range(13, 24), H = r.range(12, 30); if (clear(x, z, R)) M.push({ kind: 'columns', x, z, y0: -6, y1: H, r: R, seed: r.int(1, 9999) }); }
-    if (def.id === 'heiya') M.push({ kind: 'spire', x: def.x - 34, z: def.z + 14, y0: 10, y1: def.h, r: 46, seed: 5, ax: 0.8, lean: [10, 6] }, { kind: 'spire', x: def.x + 22, z: def.z + 62, y0: 4, y1: def.h * 0.52, r: 30, seed: 9 }, { kind: 'spire', x: def.x - 84, z: def.z - 20, y0: 0, y1: def.h * 0.34, r: 22, seed: 15 });
-    if (def.id === 'duanjiao') M.push({ kind: 'spire', x: def.x - 40, z: def.z - 40, y0: 10, y1: def.h, r: 44, seed: 8, lean: [26, 14] }); }
-  if (def.kind === 'crystal') { const n = def.id === 'shuijing' ? 15 : 9; for (let i = 0, k = 0; i < 60 && k < n; i++) { const [x, z] = k % 3 ? coast(r.next() * TAU, r.range(-60, 6)) : coast(r.next() * TAU, r.range(-4, 16)), H = r.range(8, 22) * (def.id === 'shuijing' && k < 4 ? 2.3 : 1), R = H * 0.42, g = Math.max(-3, at(c.e, x, z) * 0.9); if (!clear(x, z, R)) continue; M.push({ kind: 'crystals', x, z, y0: g - 2.5, y1: g + H, r: R, seed: r.int(1, 9999) }); k++; } }
+    if (def.id === 'blackfang') M.push({ kind: 'spire', x: def.x - 34, z: def.z + 14, y0: 10, y1: def.h, r: 46, seed: 5, ax: 0.8, lean: [10, 6] }, { kind: 'spire', x: def.x + 22, z: def.z + 62, y0: 4, y1: def.h * 0.52, r: 30, seed: 9 }, { kind: 'spire', x: def.x - 84, z: def.z - 20, y0: 0, y1: def.h * 0.34, r: 22, seed: 15 });
+    if (def.id === 'chippedtooth') M.push({ kind: 'spire', x: def.x - 40, z: def.z - 40, y0: 10, y1: def.h, r: 44, seed: 8, lean: [26, 14] }); }
+  if (def.kind === 'crystal') { const n = def.id === 'prismcaves' ? 15 : 9; for (let i = 0, k = 0; i < 60 && k < n; i++) { const [x, z] = k % 3 ? coast(r.next() * TAU, r.range(-60, 6)) : coast(r.next() * TAU, r.range(-4, 16)), H = r.range(8, 22) * (def.id === 'prismcaves' && k < 4 ? 2.3 : 1), R = H * 0.42, g = Math.max(-3, at(c.e, x, z) * 0.9); if (!clear(x, z, R)) continue; M.push({ kind: 'crystals', x, z, y0: g - 2.5, y1: g + H, r: R, seed: r.int(1, 9999) }); k++; } }
   const fn = cellFn(own), o = { g: 0, m: 0 }, bs = { w: 0, y: 0 }, Z = region.zones;
   let top: SkyTop | undefined;
   if (def.kind === 'sky') { const rim = 17, s = hashN(def), pk = Array.from({ length: 4 }, (_, i) => { const a = s + i * 2.1, q = def.r * (0.1 + 0.13 * i); return [def.x + Math.cos(a) * q, def.z + Math.sin(a) * q, def.r * r.range(0.16, 0.3), (def.h - rim) * (i ? r.range(0.25, 0.6) : 0.96)] as const; });
@@ -256,8 +256,8 @@ export function buildOwn(def: IslandDef, region: RegionDef): Own {
   if (def.kind === 'ice') for (let i = 0; i < 46; i++) { const a = r.next() * TAU, R = r.range(3, 13), q = def.r * r.range(1.02, 1.5); const x = def.x + Math.cos(a) * q, z = def.z + Math.sin(a) * q; if (!clear(x, z, R) || own.floes.some((f) => Math.hypot(f.x - x, f.z - z) < f.r + R + 3) || M.some((m) => Math.hypot(m.x - x, m.z - z) < m.r * 1.25 + R)) continue; own.floes.push({ x, z, r: R, k: r.int(0, 3), yaw: r.next() * TAU }); }
   own.meshes = M.map((m) => buildMono(m, m.x === def.x && m.z === def.z ? top : undefined));
   const eval1 = (x: number, z: number) => { fn(x, z, at(c.d, x, z), at(c.e, x, z), at(c.fl, x, z), o); return o.g; };
-  if (own.lm) own.lm.y = def.kind === 'sky' || (def.kind === 'ice' && M[0]?.flat) ? 0 : Math.max(def.kind === 'karst' ? 3 : 2.6, def.landmark === 'crater' ? eval1(own.lm.x, own.lm.z) : (eval1(own.lm.x, own.lm.z) + eval1(own.lm.x + 8, own.lm.z) + eval1(own.lm.x, own.lm.z + 8)) / 3);
-  const lm = own.lm && own.lm.y > 0 ? own.lm : null, lr = def.kind === 'karst' ? 20 : 26;
+  if (own.lm) own.lm.y = def.kind === 'sky' || (def.kind === 'ice' && M[0]?.flat) ? 0 : Math.max(def.kind === 'mesa' ? 3 : 2.6, def.landmark === 'crater' ? eval1(own.lm.x, own.lm.z) : (eval1(own.lm.x, own.lm.z) + eval1(own.lm.x + 8, own.lm.z) + eval1(own.lm.x, own.lm.z + 8)) / 3);
+  const lm = own.lm && own.lm.y > 0 ? own.lm : null, lr = def.kind === 'mesa' ? 20 : 26;
   for (let tj = 0; tj < (big ? 2 : 1); tj++) for (let ti = 0; ti < (big ? 2 : 1); ti++) {
     const t: Tile = { ix: cx - h + ti * TC, iz: cz - h + tj * TC, g: new Float32Array(TN * TN), t: new Float32Array(0), m: new Uint8Array(TN * TN) }, D = upsample(c, c.d, t), E = upsample(c, c.e, t), F = upsample(c, c.fl, t);
     const near = Z.filter((q) => Math.abs(q.x - own.cx) < own.half + q.r && Math.abs(q.z - own.cz) < own.half + q.r);

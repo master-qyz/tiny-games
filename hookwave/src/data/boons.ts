@@ -111,7 +111,7 @@ export const MATES: SpeciesId[] = ['sardine', 'mahi', 'grouper', 'sweetfish', 't
 
 // ───── 魄 ─────
 /** 玩家的魄不够时垫底的一批：各派都有，全是一到四级的小家伙 */
-export const BASE_SOULS: SpeciesId[] = ['sardine', 'clownfish', 'flyingfish', 'seahorse', 'pufferfish', 'reefsquid', 'grouper', 'mackerel', 'triggerfish', 'mahi', 'moray', 'glassfish', 'petaljelly', 'mudskipper', 'sweetfish', 'peacockbass', 'snapturtle', 'snook', 'stripedbass', 'hurdlekoi', 'cinderfly', 'saltshiner', 'ironsnail', 'lionfish', 'stonefish', 'redsnapper', 'hotskipjack', 'scorchoctopus', 'pilotfish', 'yellowfin', 'marbleeel', 'leafray', 'sailfish', 'nightwatch', 'inkjet', 'torpedoray'];
+export const BASE_SOULS: SpeciesId[] = ['sardine', 'clownfish', 'flyingfish', 'seahorse', 'pufferfish', 'reefsquid', 'grouper', 'mackerel', 'triggerfish', 'mahi', 'moray', 'glassfish', 'confettijelly', 'mudskipper', 'sweetfish', 'peacockbass', 'snapturtle', 'snook', 'stripedbass', 'hurdlemullet', 'cinderfly', 'saltshiner', 'ironsnail', 'lionfish', 'stonefish', 'redsnapper', 'hotskipjack', 'scorchoctopus', 'pilotfish', 'yellowfin', 'marbleeel', 'leafray', 'sailfish', 'nightwatch', 'inkjet', 'torpedoray'];
 
 // ───── 相应：从说明文字里认出一张卡的路数 ─────
 export const THEMES: { ch: string; name: string; re: RegExp }[] = [

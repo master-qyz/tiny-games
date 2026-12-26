@@ -3,35 +3,35 @@
 import type { Species } from '../../core/types';
 export const HUSH: Species[] = [
   {
-    id: 'speck', name: '芥舟', epithet: '一杯水里的远洋船', regions: ['hush'], tier: 1, rarity: 1, clan: 'silver', len: [0.03, 0.07], k: 0.009,
+    id: 'speck', name: 'Speck', epithet: '一杯水里的远洋船', regions: ['hush'], tier: 1, rarity: 1, clan: 'silver', len: [0.03, 0.07], k: 0.009,
     zones: ['deep', 'open'], depth: [0, 90], baits: ['worm', 'plant', 'shiny'], style: 'runner', stat: { stam: 0.5, pull: 0.5, speed: 1.3, posture: 0.6 },
     moves: [{ id: 'dash', p: { dist: 8, turnWin: 0.5 } }, { id: 'skyrun', w: 0.5, p: { dist: 12 } }], motif: { notes: [0, 7], beats: [0.25, 0.75], bpm: 120, timbre: 'glass' },
     look: { body: 'fusiform', h: 0.24, w: 0.13, eye: 1.2, tail: 'pointed', dorsal: { shape: 'sail', size: 1.9, at: 0.42 }, col: { back: [0.32, 0.26, 0.05], side: [0.74, 0.6, 0.12], belly: [0.9, 0.82, 0.38], fin: [0.8, 0.66, 0.2] }, pat: { kind: 'plain' }, extras: ['sail'], shine: 0.35, translucent: 0.25, swim: { freq: 1.6 } },
     value: 0.9, tactic: '小归小，窜起来像被谁吹了一口气。放线由它跑，那口气一尽就顿。别使大力，杯子会翻。', lore: '往地上的小坑里倒一杯水，一粒芥子就能当船。北冥的水倒了不知多少万杯，它还是那么大，只是航程远了些。', schooling: 120,
   },
   {
-    id: 'blinkjelly', name: '朝菌', epithet: '误了自己的死期', regions: ['hush'], tier: 1, rarity: 2, clan: 'jelly', len: [0.05, 0.12], k: 0.02,
+    id: 'blinkjelly', name: 'Blink Jelly', epithet: '误了自己的死期', regions: ['hush'], tier: 1, rarity: 2, clan: 'jelly', len: [0.05, 0.12], k: 0.02,
     zones: ['deep', 'open'], depth: [0, 130], baits: ['glow', 'plant', 'spirit', 'cold'], style: 'drifter', stat: { stam: 0.6, pull: 0.4, speed: 0.6, posture: 0.65 },
     moves: [{ id: 'pulse', p: { n: 3, bpm: 72 } }, { id: 'shock', w: 0.5, p: { dur1: 0.8 } }], motif: { notes: [2, 3, 2], beats: [1, 1, 2], bpm: 60, timbre: 'bell' },
     look: { body: 'jelly', h: 0.6, w: 0.62, eye: 0, tail: 'none', col: { back: [0.46, 0.36, 0.58], side: [0.68, 0.58, 0.78], belly: [0.82, 0.76, 0.88], fin: [0.7, 0.6, 0.8] }, pat: { kind: 'stripesV', scale: 10, amt: 0.3, col: [0.3, 0.2, 0.45] }, translucent: 0.8, glow: { col: [0.6, 0.4, 0.95], amt: 0.4, kind: 'all' }, swim: { freq: 0.8 } },
     value: 1.2, tactic: '伞一张一合，就三拍，跟着它的气口顿。唱完偶尔放一下电，那时候别动。', lore: '书上说朝菌活不过一个早晨。北冥的天停在天亮之前，早晨一直没来，它就一直没死成。今年大概一千多岁，还在收拾遗物。', schooling: 60,
   },
   {
-    id: 'hatchetfish', name: '望天', epithet: '天窗开在脑门上', regions: ['hush'], tier: 2, rarity: 2, clan: 'abyss', len: [0.12, 0.24], k: 0.012,
+    id: 'hatchetfish', name: 'Hatchetfish', epithet: '天窗开在脑门上', regions: ['hush'], tier: 2, rarity: 2, clan: 'abyss', len: [0.12, 0.24], k: 0.012,
     zones: ['deep'], depth: [30, 260], baits: ['shrimp', 'glow', 'shiny'], eats: ['jelly', 'silver', 'puddlecarp'], style: 'jumper', stat: { stam: 0.75, pull: 0.7, agility: 1.1, posture: 0.75 },
     moves: [{ id: 'leap', p: { height: 1.6, air: 1.25 } }, { id: 'dive', w: 0.4, p: { depth: 8 } }], motif: { notes: [0, 4, 9], beats: [0.5, 0.5, 2], bpm: 72, timbre: 'glass' },
     look: { body: 'slab', h: 0.36, w: 0.2, head: 0.38, snout: 0.12, eye: 1.9, tail: 'fork', dorsal: { shape: 'triangle', size: 0.6, at: 0.6 }, pectoral: 1.5, col: { back: [0.03, 0.035, 0.05], side: [0.055, 0.06, 0.08], belly: [0.1, 0.11, 0.14], fin: [0.1, 0.11, 0.14], eye: [0.1, 0.9, 0.42] }, pat: { kind: 'plain' }, translucent: 0.4, glow: { col: [0.14, 0.95, 0.45], amt: 0.8, kind: 'eyes' }, extras: ['halo'] },
     value: 1.2, tactic: '它上钩后头一件事就是往上跳，跳得比自己身子高三十倍。出水压竿松手，让它看够了，落下来再顿。', lore: '眼睛长在透明的脑壳里，一辈子朝上。水面上的星星它看了八百年，终于有根线肯带它上去，你说它挣不挣？',
   },
   {
-    id: 'puddlecarp', name: '辙鲋', epithet: '借过一斗水的那位', regions: ['hush'], tier: 2, rarity: 1, clan: 'bottom', len: [0.18, 0.36], k: 0.019,
+    id: 'puddlecarp', name: 'Puddle Carp', epithet: '借过一斗水的那位', regions: ['hush'], tier: 2, rarity: 1, clan: 'bottom', len: [0.18, 0.36], k: 0.019,
     zones: ['deep', 'open'], depth: [0, 100], baits: ['worm', 'plant', 'shrimp'], eats: ['speck', 'blinkjelly'], style: 'lurker', stat: { stam: 0.85, pull: 0.85, speed: 0.85, posture: 0.75 },
     moves: [{ id: 'gulp', p: { cycles: 2, inT: 0.9, outT: 0.9 } }, { id: 'cut', w: 0.5 }], motif: { notes: [1, 0, 1, -1], beats: [0.5, 1, 0.5, 1], bpm: 78, timbre: 'pluck' },
     look: { body: 'koi', h: 0.38, w: 0.18, eye: 0.95, tail: 'fork', tailSize: 0.8, dorsal: { shape: 'long', size: 0.7 }, col: { back: [0.1, 0.065, 0.025], side: [0.36, 0.25, 0.08], belly: [0.62, 0.5, 0.28], fin: [0.2, 0.12, 0.05] }, pat: { kind: 'scales', scale: 12, amt: 0.8, col: [0.12, 0.08, 0.03] }, shine: 0.5 },
     value: 0.95, tactic: '渴怕了的鱼，一张嘴就想把海喝干。它吸你放，它吐你收，两个来回它就饱了。', lore: '当年困在车辙里，向过路人借一斗水，那人说等他去南边引大江来。后来它自己走到了北冥。见了水，还是先道一声谢。',
   },
   {
-    id: 'blackpearl', name: '玄珠', epithet: '谁找它，它就不在', regions: ['hush'], tier: 3, rarity: 4, clan: 'shell', len: [0.3, 0.55], k: 0.05,
+    id: 'blackpearl', name: 'Black Pearl', epithet: '谁找它，它就不在', regions: ['hush'], tier: 3, rarity: 4, clan: 'shell', len: [0.3, 0.55], k: 0.05,
     zones: ['deep'], depth: [60, 400], spots: ['b3'], baits: ['shrimp', 'spirit', 'squid'], eats: ['silver', 'abyss'], style: 'diver', stat: { speed: 0.8, pull: 1.05, posture: 1.15, cunning: 1.2 },
     moves: [{ id: 'dive', p: { depth: 20, speed: 1.15 } }, { id: 'blink', w: 0.6 }, { id: 'armor', w: 0.6 }],
     strings: [{ seq: ['blink', 'dive'] }], motif: { notes: [-1, -1, 4], beats: [1, 0.5, 2.5], bpm: 58, timbre: 'bell' },
@@ -39,7 +39,7 @@ export const HUSH: Species[] = [
     value: 2, tactic: '你盯着它，它就往下沉。先听弦音从哪边来，把竿指过去；它一露面就抬竿紧收，赶在沉到四成以前顶住。', lore: '有位大人物把它丢在了水边，派聪明的去找，派眼尖的去找，派能说会道的去找，都空手回来。最后捡到它的，是个忘了要找什么的人。',
   },
   {
-    id: 'tripodfish', name: '鼎足', epithet: '站着等了一辈子', regions: ['hush'], tier: 3, rarity: 1, clan: 'abyss', len: [0.3, 0.6], k: 0.006,
+    id: 'tripodfish', name: 'Tripodfish', epithet: '站着等了一辈子', regions: ['hush'], tier: 3, rarity: 1, clan: 'abyss', len: [0.3, 0.6], k: 0.006,
     zones: ['deep'], depth: [70, 500], baits: ['shrimp', 'worm', 'fish'], eats: ['silver', 'hatchetfish'], style: 'clinger', stat: { speed: 0.6, pull: 0.95, temper: 0.8 },
     moves: [{ id: 'suction', p: { n: 3 } }, { id: 'listen', w: 0.7 }, { id: 'cut', w: 0.4 }],
     strings: [{ seq: ['listen', 'suction'] }], motif: { notes: [0, 0, 0], beats: [1, 1, 2], bpm: 50, timbre: 'drum' },
@@ -47,7 +47,7 @@ export const HUSH: Species[] = [
     value: 1, tactic: '三根长鳍撑在底下，站得比桌子还稳。它静你也静；它往下坠，就抬竿停手、落竿收线，三个来回端起来。', lore: '三根鳍撑在水底，迎着水流站着，等吃的自己撞上来。它等了六年，等来一只虾。它说：看，我就知道。',
   },
   {
-    id: 'fossilfish', name: '枯鱼', epithet: '已经没什么可失去的', regions: ['hush'], tier: 4, rarity: 2, clan: 'abyss', len: [0.5, 1], k: 0.004,
+    id: 'fossilfish', name: 'Fossil Fish', epithet: '已经没什么可失去的', regions: ['hush'], tier: 4, rarity: 2, clan: 'abyss', len: [0.5, 1], k: 0.004,
     zones: ['deep', 'open'], depth: [10, 320], baits: ['blood', 'fish', 'spirit', 'live'], eats: ['silver', 'puddlecarp', 'vampiresquid'], style: 'ghost', stat: { speed: 1.05, pull: 0.9, stam: 0.95, posture: 0.9 },
     moves: [{ id: 'feign' }, { id: 'dash', w: 0.8 }, { id: 'headshake', w: 0.6 }, { id: 'hookthrow', from: 2, w: 0.7 }],
     strings: [{ seq: ['dash', 'feign'] }, { seq: ['headshake', 'feign'], from: 2 }], motif: { notes: [3, 1, -1, 3], beats: [1, 0.5, 1, 2], bpm: 62, timbre: 'flute' },
@@ -55,7 +55,7 @@ export const HUSH: Species[] = [
     value: 1.3, tactic: '一窜就翻肚皮。它是副骨头，本来就没气，装得比谁都像。别收，等眼窝里那点光一转，立刻顿。', lore: '过河的时候它哭过一回，给亲戚写信，劝他们进出小心。如今吃什么漏什么，三餐还是按时，说这是做鱼的体面。',
   },
   {
-    id: 'vampiresquid', name: '披夜', epithet: '披风的里子更吓人', regions: ['hush'], tier: 4, rarity: 3, clan: 'ink', len: [0.5, 1], k: 0.012,
+    id: 'vampiresquid', name: 'Vampire Squid', epithet: '披风的里子更吓人', regions: ['hush'], tier: 4, rarity: 3, clan: 'ink', len: [0.5, 1], k: 0.012,
     zones: ['deep'], depth: [50, 450], baits: ['squid', 'shrimp', 'glow'], eats: ['jelly', 'hatchetfish', 'tripodfish', 'fossilfish'], style: 'trickster', stat: { speed: 0.9, pull: 1, cunning: 1.25 },
     moves: [{ id: 'ink', p: { n: 3 } }, { id: 'armor', w: 0.7, p: { gap: 0.65 } }, { id: 'cut', w: 0.5 }, { id: 'mirage', from: 2, w: 0.8 }],
     strings: [{ seq: ['armor', 'ink'] }, { seq: ['ink', 'mirage'], from: 2 }], motif: { notes: [4, 3, 1, 0], beats: [0.5, 0.5, 0.5, 1.5], bpm: 70, timbre: 'voice' },
@@ -63,7 +63,7 @@ export const HUSH: Species[] = [
     value: 1.6, tactic: '它喷的不是墨，是一把碎光，越亮的那个越假。信弦。披风翻过来满是刺，那是纸糊的，隔着敲三下就散。', lore: '遇到麻烦，它就把披风从头顶翻过来，里子朝外，满身是刺。那些刺其实软得很，它自己也知道，所以总要背过身去再翻。',
   },
   {
-    id: 'bottomless', name: '无底', epithet: '整条鱼都是嘴的附件', regions: ['hush'], tier: 5, rarity: 2, clan: 'eel', len: [1, 2], k: 0.0025,
+    id: 'bottomless', name: 'Bottomless', epithet: '整条鱼都是嘴的附件', regions: ['hush'], tier: 5, rarity: 2, clan: 'eel', len: [1, 2], k: 0.0025,
     zones: ['deep'], depth: [40, 600], baits: ['fish', 'squid', 'shrimp', 'live'], eats: ['bottom', 'abyss', 'silver', 'ink', 'shell', 'patchwork'], style: 'brawler', stat: { speed: 1, pull: 1.05, stam: 1.05 },
     moves: [{ id: 'charge', p: { speed: 1.1 } }, { id: 'puffup', w: 0.8 }, { id: 'dash', w: 0.5 }, { id: 'counterlure', from: 2, w: 0.8 }, { id: 'ram', from: 2 }],
     strings: [{ seq: ['puffup', 'charge'] }, { seq: ['counterlure', 'ram'], from: 2 }], motif: { notes: [-2, 0, -2, 3], beats: [0.5, 0.5, 1, 1], bpm: 88, timbre: 'drum' },
@@ -71,7 +71,7 @@ export const HUSH: Species[] = [
     value: 1.2, tactic: '它张着大嘴冲船来，弦会一下子软掉。拼命收，看得见它喉咙了再松手侧身。吞空了会胀成个球，胀就放，瘪就收。', lore: '它吞过比自己大的鱼，吞过一只锚，还吞过一段钟声。夜里贴着它的肚子听，里面还在当、当地响。',
   },
   {
-    id: 'patchwork', name: '缝鲛', epithet: '线头露在外面', regions: ['hush'], tier: 5, rarity: 3, clan: 'ancient', len: [1, 1.9], k: 0.007,
+    id: 'patchwork', name: 'Patchwork', epithet: '线头露在外面', regions: ['hush'], tier: 5, rarity: 3, clan: 'ancient', len: [1, 1.9], k: 0.007,
     zones: ['deep'], depth: [50, 600], baits: ['shrimp', 'squid', 'cold'], eats: ['shell', 'tripodfish', 'vampiresquid', 'bottomless'], style: 'spinner', stat: { speed: 0.95, pull: 1, agility: 1.1 },
     moves: [{ id: 'roll' }, { id: 'zigzag', w: 0.8, p: { flip: 3, hold: 0.45 } }, { id: 'headshake', w: 0.4 }, { id: 'twist', from: 2 }],
     strings: [{ seq: ['zigzag', 'roll'] }, { seq: ['headshake', 'twist'], from: 2 }], motif: { notes: [1, 4, 2, 4], beats: [0.5, 0.25, 0.75, 0.5], bpm: 92, timbre: 'pluck' },
@@ -79,7 +79,7 @@ export const HUSH: Species[] = [
     value: 1.5, tactic: '身上那几道不是花纹，是缝线。左一针右一针，竿跟着压反边；一打滚就反着绕，绕到一半它会回针，你也得回。', lore: '比多数山都老的鱼，浑身是缝。有人说它早就散过架，是自己把自己缝回来的。手艺一般，所以总在改。',
   },
   {
-    id: 'shadowray', name: '罔两', epithet: '影子的影子', regions: ['hush'], tier: 6, rarity: 4, clan: 'spirit', len: [1.6, 3], k: 0.006,
+    id: 'shadowray', name: 'Shadow Ray', epithet: '影子的影子', regions: ['hush'], tier: 6, rarity: 4, clan: 'spirit', len: [1.6, 3], k: 0.006,
     zones: ['deep', 'open'], depth: [0, 260], baits: ['spirit', 'glow', 'song', 'live'], eats: ['fossilfish', 'vampiresquid', 'patchwork', 'bottomless'], style: 'ghost', stat: { speed: 1.1, pull: 0.95, cunning: 1.5, posture: 0.95 },
     moves: [{ id: 'falsecue', w: 1.2 }, { id: 'cut', w: 0.8 }, { id: 'dash', w: 0.7 }, { id: 'mirage', from: 2 }, { id: 'counterlure', from: 2, w: 0.7 }],
     strings: [{ seq: ['cut', 'falsecue'] }, { seq: ['mirage', 'falsecue'], from: 2 }], motif: { notes: [2, -2, 2, -2], beats: [0.5, 0.5, 1, 1], bpm: 74, timbre: 'flute' },
@@ -87,7 +87,7 @@ export const HUSH: Species[] = [
     value: 1.9, tactic: '字一发颤就是假的，它学的是你想看见的那一招。别看字，看身子往哪使劲。影子分成好几个的时候，闭上眼听弦。', lore: '光照着你，有了影子；影子边上还有一圈更淡的，就是它。它埋怨影子没主见，一会儿坐一会儿站，害它也跟着。影子说，这话你跟我说没用。',
   },
   {
-    id: 'whitenoise', name: '浑沌', epithet: '没有嘴，但它上钩了', regions: ['hush'], tier: 6, rarity: 4, clan: 'spirit', len: [1.5, 2.8], k: 0.05,
+    id: 'whitenoise', name: 'White Noise', epithet: '没有嘴，但它上钩了', regions: ['hush'], tier: 6, rarity: 4, clan: 'spirit', len: [1.5, 2.8], k: 0.05,
     zones: ['deep'], depth: [0, 400], spots: ['b4'], baits: ['spirit', 'song'], style: 'clinger', stat: { speed: 0.5, pull: 1.15, stam: 1.05, temper: 0.75, posture: 1.25 },
     moves: [{ id: 'armor', p: { n: 7, gap: 0.6 } }, { id: 'listen', w: 0.6 }, { id: 'roll', w: 0.5, p: { turns: 1.5 } }, { id: 'deadweight', from: 2 }],
     strings: [{ seq: ['listen', 'armor'] }, { seq: ['roll', 'deadweight'], from: 2 }], motif: { notes: [0, 0], beats: [4, 4], bpm: 40, timbre: 'voice' },
@@ -95,7 +95,7 @@ export const HUSH: Species[] = [
     value: 2, tactic: '浑身没一个窟窿。绷紧弦，一下一下凿，连顿七下，中间不能断气。它只是沉，不会跑，急的是你。', lore: '从前有两位朋友，嫌它没有眼睛耳朵，好心替它凿，一天一窍。凿到第六天，它头一回看见星星。所以第七下，请你轻一点。',
   },
   {
-    id: 'blinkmarlin', name: '倏忽', epithet: '南边一个，北边一个', regions: ['hush'], tier: 7, rarity: 4, clan: 'bill', len: [4, 6.2], k: 0.006,
+    id: 'blinkmarlin', name: 'Blink Marlin', epithet: '南边一个，北边一个', regions: ['hush'], tier: 7, rarity: 4, clan: 'bill', len: [4, 6.2], k: 0.006,
     zones: ['deep', 'open'], depth: [0, 300], chainOnly: true, baits: ['live'], eats: ['whitenoise', 'eel', 'ancient', 'shadowray', 'quietwhale'], style: 'runner', stat: { speed: 1.4, agility: 1.35, stam: 0.85, pull: 0.92 },
     moves: [{ id: 'zigzag', p: { flip: 3, hold: 0.45 } }, { id: 'blink', w: 0.8 }, { id: 'bolt', w: 0.8 }, { id: 'rebound', from: 2 }, { id: 'sweep', from: 2, w: 0.8 }, { id: 'triple', from: 3, w: 0.8 }],
     strings: [{ seq: ['blink', 'zigzag'] }, { seq: ['bolt', 'rebound', 'blink'], from: 2 }, { seq: ['zigzag', 'triple'], from: 3 }], motif: { notes: [5, 0, 5, 0, 7], beats: [0.25, 0.25, 0.25, 0.25, 1], bpm: 144, timbre: 'pluck' },
@@ -103,7 +103,7 @@ export const HUSH: Species[] = [
     value: 2, tactic: '刚在左边，已经在右边。它换边你也换，别贪，每边压住一会儿就行。忽然没影了，先听弦，再指竿。', lore: '倏在南海，忽在北海，常在中间那位家里碰头。主人死后，它俩就长到了一处，来得快，去得也快，从不提凿窍的事。',
   },
   {
-    id: 'quietwhale', name: '希声', epithet: '唱给没人听的', regions: ['hush'], tier: 7, rarity: 3, clan: 'whale', len: [9, 13], k: 0.012,
+    id: 'quietwhale', name: 'Quiet Whale', epithet: '唱给没人听的', regions: ['hush'], tier: 7, rarity: 3, clan: 'whale', len: [9, 13], k: 0.012,
     zones: ['deep'], depth: [0, 700], baits: ['song', 'squid'], eats: ['ink', 'silver', 'abyss', 'eel'], style: 'singer', stat: { speed: 0.8, pull: 1.02, stam: 0.92, temper: 0.85 },
     moves: [{ id: 'song', p: { hold: 1.8, tol: 0.1 } }, { id: 'listen', w: 0.7 }, { id: 'glide', from: 2 }, { id: 'offbeat', from: 2, w: 0.7 }, { id: 'sounding', from: 2, w: 0.8 }, { id: 'chord', from: 3 }],
     strings: [{ seq: ['listen', 'song'] }, { seq: ['offbeat', 'glide', 'sounding'], from: 2 }, { seq: ['listen', 'chord'], from: 3 }], motif: { notes: [-4, -4, -3], beats: [3, 1, 4], bpm: 42, timbre: 'voice' },
@@ -111,7 +111,7 @@ export const HUSH: Species[] = [
     value: 1.8, tactic: '它唱的时候你听不见，弦听得见。看弦上那道波纹，收一点放一点，对上就稳住。它停下来听你的时候，千万别出声。', lore: '它的调子和别的鲸差了一点点，唱了一辈子，没有谁应过。直到有天你的弦绷到了那个音上。它停下来，等了很久，又唱了一遍。',
   },
   {
-    id: 'choir', name: '千我', epithet: '一条鱼，正在开会', regions: ['hush'], tier: 8, rarity: 3, clan: 'jelly', len: [13, 19], k: 0.0012,
+    id: 'choir', name: 'The Choir', epithet: '一条鱼，正在开会', regions: ['hush'], tier: 8, rarity: 3, clan: 'jelly', len: [13, 19], k: 0.0012,
     zones: ['deep'], depth: [40, 900], baits: ['glow', 'shrimp', 'spirit', 'live'], eats: ['shadowray', 'abyss', 'ink', 'eel'], style: 'drifter', stat: { speed: 0.75, pull: 1.05, stam: 1.05, agility: 0.8 },
     moves: [{ id: 'wrap', p: { n: 4, gap: 0.85 } }, { id: 'shock', w: 0.8 }, { id: 'mingle', w: 0.7 }, { id: 'serpentine', from: 2, p: { n: 6 } }, { id: 'stormshock', from: 2, w: 0.8 }, { id: 'offbeat', from: 3 }],
     strings: [{ seq: ['shock', 'wrap'] }, { seq: ['mingle', 'serpentine', 'stormshock'], from: 2 }, { seq: ['offbeat', 'serpentine'], from: 3 }], motif: { notes: [0, 1, 2, 3, 4, 3, 2], beats: [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 1], bpm: 96, timbre: 'glass' },
@@ -119,7 +119,7 @@ export const HUSH: Species[] = [
     value: 1.7, tactic: '身子太长，头已经拐弯了尾巴还不知道。顺着弧线一格一格扫，它绕你也绕。从头亮到尾是要放电：亮就松，灭就收。', lore: '不是一条，是一千个小东西手拉着手，有的专管游，有的专管吃，有的专管亮。你问它是谁，它说要先表决一下。',
   },
   {
-    id: 'coelacanth', name: '若鱼', epithet: '五十头牛的饵，还没消化', regions: ['hush'], tier: 8, rarity: 5, clan: 'ancient', len: [14, 20], k: 0.014,
+    id: 'coelacanth', name: 'Coelacanth', epithet: '五十头牛的饵，还没消化', regions: ['hush'], tier: 8, rarity: 5, clan: 'ancient', len: [14, 20], k: 0.014,
     zones: ['deep', 'open'], depth: [0, 600], chainOnly: true, baits: ['live'], eats: ['blinkmarlin', 'quietwhale', 'eel', 'whitenoise'], style: 'tower', stat: { speed: 1.1, pull: 1.12, stam: 1.05 },
     moves: [{ id: 'tow', p: { speed: 11, turnEvery: 1.9 } }, { id: 'headshake', w: 0.7 }, { id: 'bolt', w: 0.8, p: { dist: 60 } }, { id: 'wavewall', from: 2, w: 0.7 }, { id: 'sounding', from: 2 }, { id: 'ram', from: 3 }],
     strings: [{ seq: ['headshake', 'tow'] }, { seq: ['sounding', 'bolt', 'wavewall'], from: 2 }, { seq: ['ram', 'tow'], from: 3 }], motif: { notes: [0, 2, -3, 0, 2], beats: [1, 0.5, 2, 1, 2], bpm: 64, timbre: 'horn' },
@@ -127,7 +127,7 @@ export const HUSH: Species[] = [
     value: 2.5, tactic: '它拖着你跑，船头咬死它的方向，对正了收线，不正就别收。扎一次，窜一次，接着必是一堵浪，正面骑过去。', lore: '有位公子拿五十头牛作饵，蹲在山上钓了一年才钓到一条，晒成鱼干，半个天下都吃饱了。这是没被钓走的那条，钩还挂在嘴边。',
   },
   {
-    id: 'feedback', name: '无名', epithet: '它认得你的手', regions: ['hush'], tier: 9, pow: 10.5, rarity: 5, clan: 'spirit', len: [70, 88], k: 0.012,
+    id: 'feedback', name: 'Feedback', epithet: '它认得你的手', regions: ['hush'], tier: 9, pow: 10.5, rarity: 5, clan: 'spirit', len: [70, 88], k: 0.012,
     zones: ['deep'], depth: [0, 4000], chainOnly: true, baits: ['live'], eats: ['coelacanth', 'choir', 'blinkmarlin'], style: 'ghost', stat: { cunning: 1.6, agility: 1.1, posture: 1.05 },
     // 十六法各一招；挑哪招由海主脚本按玩家最弱的手法加权，这里只给均匀的底
     moves: [{ id: 'falsecue', w: 0.8 }, { id: 'cut', w: 0.7 }, { id: 'dash', w: 0.7 }, { id: 'leap', w: 0.7 }, { id: 'dive', w: 0.7 }, { id: 'wallcling', w: 0.7 }, { id: 'roll', w: 0.7 }, { id: 'listen', w: 0.7 }, { id: 'headshake', w: 0.7 }, { id: 'blink', w: 0.7 },
@@ -137,7 +137,7 @@ export const HUSH: Species[] = [
     value: 3.2, tactic: '别想着用拿手的招，它专挑你手生的来。这一路上你最怕哪种手法，就先回去练哪种。练到没有最怕的，它也就没招了。', lore: '见过它的人，每个说的样子都不同，却都像自己绕开过的那条鱼。它不是没有名字，是在等你开口叫。',
   },
   {
-    id: 'atlas', name: '鲲', epithet: '不知其几千里也', regions: ['hush'], tier: 10, pow: 11, rarity: 5, clan: 'ancient', len: [4000, 4400], k: 0.012,
+    id: 'atlas', name: 'Atlas', epithet: '不知其几千里也', regions: ['hush'], tier: 10, pow: 11, rarity: 5, clan: 'ancient', len: [4000, 4400], k: 0.012,
     zones: ['deep'], depth: [0, 4000], chainOnly: true, baits: ['song'], style: 'tower', stat: { speed: 0.4, pull: 1.2, temper: 0.7 },
     // 不是对打，是叫醒：前两段只有呼吸、心跳、歌与倾听，最后才离水
     moves: [{ id: 'gulp', p: { cycles: 3, inT: 1.6, outT: 1.6 } }, { id: 'pulse', p: { n: 3, bpm: 46 } }, { id: 'song', p: { hold: 2 } }, { id: 'listen', w: 0.7 }, { id: 'glide', from: 2 }, { id: 'wavewall', from: 2, w: 0.7 }, { id: 'chord', from: 3 }, { id: 'leap', from: 3, p: { air: 2.4, height: 3 } }],

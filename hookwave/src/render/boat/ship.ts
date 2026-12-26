@@ -10,10 +10,10 @@ import { K, Mesher, curve, paint, xf, type V3 } from './mesh';
 import { COL, MT, RP, WD, lantern } from './parts';
 import { SailSet } from './sails';
 import { sternDecal } from './decal';
-import { weightless, skiff, sunliner, type Rope, type RopeEnd, type ShipModel } from './ships';
-import { roadie, headliner, skipjack } from './ships2';
+import { weightless, skiff, sunrunner, type Rope, type RopeEnd, type ShipModel } from './ships';
+import { roadie, mainstage, skimmer } from './ships2';
 
-const BUILD: Record<string, (det: number) => ShipModel> = { skiff, sunliner, roadie, skipjack, headliner, weightless };
+const BUILD: Record<string, (det: number) => ShipModel> = { skiff, sunrunner, roadie, skimmer, mainstage, weightless };
 /** 漆色与帆色，setMods({ paint, sail }) 的取值即下标，0 为本色 */
 export const PAINTS: (RGB | null)[] = [null, [0.4, 0.05, 0.026], [0.03, 0.14, 0.15], [0.4, 0.37, 0.3], [0.03, 0.033, 0.04], [0.5, 0.3, 0.07], [0.09, 0.06, 0.2], [0.05, 0.16, 0.06]];
 export const DYES: (RGB | null)[] = [null, [0.44, 0.075, 0.04], [0.05, 0.17, 0.19], [0.5, 0.47, 0.4], [0.055, 0.055, 0.065], [0.5, 0.3, 0.08], [0.12, 0.08, 0.24], [0.08, 0.2, 0.09]];

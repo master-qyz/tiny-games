@@ -2,7 +2,7 @@
 import type { NamedFish } from './types';
 export const NM_SKYSEA: NamedFish[] = [
   {
-    id: 'nm_skysea_1', name: '竹实', epithet: '不落地，也不吃你的', by: 'puff', region: 'skysea', spot: 't2', sp: 'phoenixkoi', len: 4, tier: 6,
+    id: 'nm_skysea_1', name: '竹实', epithet: '不落地，也不吃你的', by: 'puff', region: 'skysea', spot: 't2', sp: 'firebird', len: 4, tier: 6,
     over: { stat: { speed: 0.9, agility: 1, pull: 0.85, temper: 0.8 }, moves: [{ id: 'leap', p: { air: 1.1, height: 1.2 } }, { id: 'skyrun', p: { dist: 22 } }, { id: 'gulp' }], strings: undefined },
     d: 0.4, sec: 110, hurt: 0.9, call: { bait: 'plant', depth: [0, 12] },
     clue: '扶胥根，那棵大树底下，挂一样素的，十二米以内。它不吃荤。',

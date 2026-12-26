@@ -66,10 +66,10 @@ export const SOULS_VOLTAGE: Record<SpeciesId, Passive> = Object.fromEntries([
       c.mem.low = -9; hit(c, 'gianttrevally', at(lv, [1.4, 2.1, 2.8])); crack(c, 'gianttrevally', 10); c.fx('iron.trail', 1.1); if (lv >= 3 && telling(c)) c.interrupt('cancel');
     },
   }),
-  soul('fairkoi', '风眼', 'tick', 'calm', 'drift', (lv, t) => `每 ${at(lv, [13, 11, 9])} 秒，扫出一小片晴天，罩住你 3 秒：张力轻两成，满弦、过线、烫伤都不磨弦韧。${t('乌云扫给谁？扫给它。风眼里每秒伤它 0.4，拖近 1 米。')}`, {
+  soul('fairweather', '风眼', 'tick', 'calm', 'drift', (lv, t) => `每 ${at(lv, [13, 11, 9])} 秒，扫出一小片晴天，罩住你 3 秒：张力轻两成，满弦、过线、烫伤都不磨弦韧。${t('乌云扫给谁？扫给它。风眼里每秒伤它 0.4，拖近 1 米。')}`, {
     tick(c, dt, lv) {
       if (!live(c)) return; if (every(c, 'w', dt, at(lv, [13, 11, 9]))) { until(c, 'eye', 3); c.mem.b = 0; c.fx('wind.field', 1.4); }
-      if (lv >= 3 && within(c, 'eye') && every(c, 'b', dt, 0.5)) { hit(c, 'fairkoi', 0.2, 'wind'); c.pull(0.5); }
+      if (lv >= 3 && within(c, 'eye') && every(c, 'b', dt, 0.5)) { hit(c, 'fairweather', 0.2, 'wind'); c.pull(0.5); }
     },
     modTension: (c, t) => (within(c, 'eye') ? t * 0.8 : t),
     modHurt(c, d) { if (within(c, 'eye') && (d.src === 'red' || d.src === 'over' || d.src === 'env')) d.amount = 0; },
@@ -90,9 +90,9 @@ export const SOULS_VOLTAGE: Record<SpeciesId, Passive> = Object.fromEntries([
   soul('oarfish', '先兆', 'move', 'omen', 'any', (lv, t) => `它要出招之前，水里总有点动静，你比谁都先觉得不对：前兆长 ${n2(at(lv, [0.14, 0.2, 0.26]))} 秒，趁它起势先递一下：架势 ${n2(at(lv, [5.5, 7.7, 9.9]))}。${t('同一招见到第二回，你已经知道它要做什么，手没动就占了先机。')}`, {
     move(c, m, lv) { m.tell += at(lv, [0.14, 0.2, 0.26]); crack(c, 'oarfish', at(lv, [5.5, 7.7, 9.9])); if (lv < 3) return; const k = 'm_' + m.id, n = get(c, k) + 1; c.mem[k] = n; if (n >= 2 && !m.early) { m.early = true; c.fx('spirit.mark', 0.8); } },
   }),
-  soul('rocketkoi', '烧尾', 'stage', 'ascend', 'any', (lv, t) => `鱼每换一次斗志，你也跃一道门：得劲 ${at(lv, [14, 20, 26])}，所有冷却快 ${at(lv, [3, 4, 5])} 秒，尾巴上的火给它，灼 5 层。${t('跃过最后一道门，你有 12 秒是龙：每拆一招，天上补一道雷，伤 1.3、电荷 3 层。')}`, {
-    stage(c, e, lv) { c.jin(at(lv, [14, 20, 26])); c.cooldown('all', at(lv, [3, 4, 5])); c.status('burn', 5); c.fx('fire.ring', 1.2); if (lv >= 3 && e.stage >= c.s.fish.stages) { until(c, 'long', 12); c.buff('soul.rocketkoi', '化龙', 12); c.fx('fire.beam', 1.6); } },
-    counter(c) { if (!within(c, 'long')) return; hit(c, 'rocketkoi', 1.3, 'thunder'); c.status('charge', 3); c.fx('thunder.beam', 1.3); },
+  soul('bottlerocket', '烧尾', 'stage', 'ascend', 'any', (lv, t) => `鱼每换一次斗志，你也跃一道门：得劲 ${at(lv, [14, 20, 26])}，所有冷却快 ${at(lv, [3, 4, 5])} 秒，尾巴上的火给它，灼 5 层。${t('跃过最后一道门，你有 12 秒是龙：每拆一招，天上补一道雷，伤 1.3、电荷 3 层。')}`, {
+    stage(c, e, lv) { c.jin(at(lv, [14, 20, 26])); c.cooldown('all', at(lv, [3, 4, 5])); c.status('burn', 5); c.fx('fire.ring', 1.2); if (lv >= 3 && e.stage >= c.s.fish.stages) { until(c, 'long', 12); c.buff('soul.bottlerocket', '化龙', 12); c.fx('fire.beam', 1.6); } },
+    counter(c) { if (!within(c, 'long')) return; hit(c, 'bottlerocket', 1.3, 'thunder'); c.status('charge', 3); c.fx('thunder.beam', 1.3); },
   }),
   soul('kickdrum', '一足', 'strike', 'thunder', 'volt', (lv, t) => `你顿一下竿，天上就跳下一只脚：伤 ${n2(at(lv, [0.45, 0.55, 0.65]))}，电荷 1 层，隔 ${n2(at(lv, [4, 3.6, 3.2]))} 秒落一次；每第五脚踩实，伤 2.2，架势 10。${t('雷声没散的 1.2 秒里，它不敢起招，起了也不算（每 10 秒至多一次）。')}`, {
     strike(c, e, lv) {

@@ -57,13 +57,13 @@ export function skiff(det: number): ShipModel {
   };
 }
 
-export function sunliner(det: number): ShipModel {
+export function sunrunner(det: number): ShipModel {
   const h = new Hull({
     len: 8, th: 0.04, planks: 9, nt: Math.round(36 * det),
     beam: prof([[0, 0.15], [0.1, 0.44], [0.25, 0.82], [0.5, 1.1], [0.75, 1.0], [0.92, 0.62], [1, 0.34]]), sheer: prof([[0, 1.42], [0.08, 1.06], [0.2, 0.8], [0.5, 0.64], [0.8, 0.76], [0.93, 1.06], [1, 1.3]]), keel: prof([[0, 1.16], [0.06, 0.64], [0.15, 0.1], [0.3, -0.3], [0.5, -0.38], [0.7, -0.32], [0.86, 0.02], [0.95, 0.6], [1, 1.0]]),
     sec: round(() => 0.62, (t) => 0.95 + 0.4 * Math.abs(t - 0.5)),
   });
-  const m = new Mesher('sunliner'), blk: RGB = [0.03, 0.026, 0.023], wood: RGB = [0.105, 0.064, 0.038];
+  const m = new Mesher('sunrunner'), blk: RGB = [0.03, 0.026, 0.023], wood: RGB = [0.105, 0.064, 0.038];
   h.shell(m, (j) => PK(j === 7 ? [0.034, 0.03, 0.027] : blk, 0, 0.44, 0.62), PK(wood, 0, 0.75)); h.rail(m, 0.085, 0.055, WD([0.05, 0.03, 0.02], 0.42, 0.4)); h.rail(m, 0.03, 0.035, paint(K.PLAIN, COL.cinnabar, 0.5), { s: 0.93, out: 0.008, dy: 0 });
   for (const t of [0, 1]) { const y = h.h.sheer(t), b = h.h.beam(t) + 0.05, z = h.z(t) + (t ? -0.03 : 0.03); m.use(WD(COL.dark, 0.5)); m.beam([-b, y, z], [b, y, z], 0.11, 0.1); m.use(MT(COL.gold, 0.35)); for (const s of [-1, 1]) m.beam([s * b, y, z], [s * (b + 0.02), y, z], 0.115, 0.105); }
   const dk = PK([0.17, 0.108, 0.064], 0.13, 0.7); h.deck(m, () => 0.55, 0.125, 0.355, dk, 0.012, Math.round(10 * det)); h.wall(m, 0.355, -0.1, 0.545, PK(wood, 0.14)); h.deck(m, () => 0.05, 0.355, 0.77, PK(mulc(COL.honey, 0.8), 0.16), 0, Math.round(12 * det)); h.wall(m, 0.77, 0.05, 0.595, PK(wood, 0.14)); h.deck(m, () => 0.6, 0.77, 0.945, dk, 0.01, 7); h.ribs(m, [0.4, 0.47, 0.54, 0.61, 0.68, 0.74], 0.045, 0.04, WD(mulc(wood, 0.8)), 0.06, 0.96);

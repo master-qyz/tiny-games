@@ -22,7 +22,7 @@ export const NM_AURORA: NamedFish[] = [
     page: '尺先生每年量它一回。它一年长一指宽，推回去是四百零一岁。今年去量，倒短了半指。他没说是尺子的事，也没说是鱼的事，只写：今年睡得香，缩起来了。', seal: '四百零一',
   },
   {
-    id: 'nm_aurora_3', name: '黑白子', epithet: '下了一辈子，没分输赢', by: 'howl', region: 'aurora', spot: 's3', sp: 'orca', len: 9.5, tier: 8,
+    id: 'nm_aurora_3', name: '黑白子', epithet: '下了一辈子，没分输赢', by: 'kit', region: 'aurora', spot: 's3', sp: 'orca', len: 9.5, tier: 8,
     over: { stat: { speed: 1, pull: 0.9, agility: 1.05, temper: 0.95 }, moves: [{ id: 'cut' }, { id: 'leap', w: 0.4, p: { height: 1.1 } }, { id: 'dash', p: { dist: 14 } }, { id: 'sweep', from: 2, w: 0.7 }, { id: 'charge', w: 0.7 }], strings: undefined },
     d: 0.5, sec: 160, stam: 1.3, hurt: 0.68, when: { slot: ['dawn', 'dusk'] }, call: { bait: 'cold', depth: [0, 10] },
     clue: '天要亮没亮、要黑没黑的时候，蓝门流，十米以内，挂个冰的。',

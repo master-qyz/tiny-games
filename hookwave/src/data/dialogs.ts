@@ -167,7 +167,7 @@ export const DIALOGS: Record<string, Line[]> = {
     '|弦颤了三下。阿弦按住了弦。',
     'juno|第四下。在底下。你们没听见？'),
 
-  giant_intro_whiteout: L('|那座最高的冰山，没有人见过它动。', '|阿呜吹了一声骨号。鲸歌停了。', 'howl|（呜。）', 'inch|他说，它太久没翻身了，底下压着东西，不敢翻。', 'inch|……他真的只呜了一声。'),
+  giant_intro_whiteout: L('|那座最高的冰山，没有人见过它动。', '|阿呜吹了一声骨号。鲸歌停了。', 'kit|（呜。）', 'inch|他说，它太久没翻身了，底下压着东西，不敢翻。', 'inch|……他真的只呜了一声。'),
   giant_phase_whiteout_1: L('|冰裂了一道缝。缝里是蓝的，很深很深的蓝。'),
   giant_phase_whiteout_2: L('|歌停了。它要翻身了，又停在一半。'),
   giant_phase_whiteout_3: L('rook|底下是码头。它压着的，是我家的码头。', '|它转过来一只眼睛。它在问你，行不行。'),
@@ -285,7 +285,7 @@ export const DIALOGS: Record<string, Line[]> = {
   tech_still: L('watts|松手！全松！装死！'),
   tech_tune: L('juno|停在它那个音上。多一点少一点，它都听得出来。'),
   tech_rhythm: L('lumi|跟着它一下，一下。别抢。'),
-  tech_unwind: L('howl|（呜。）', '|反着转。'),
+  tech_unwind: L('kit|（呜。）', '|反着转。'),
   tech_chase: L('rook|它冲你来了。收，别停。'),
 
   // ═════════ 头一回 ═════════

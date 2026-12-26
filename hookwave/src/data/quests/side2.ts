@@ -35,7 +35,7 @@ export const SIDE2: QuestDef[] = [
     'hollis|是墙自己倒的！我就靠了一下！',
     'wren|他靠了一下。用排。',
     'wren|你有木料没有？钉厚一点。要听不见他的。'] },
-    st('带八块木料来修墙', { g: 'have', mat: 'wood', n: 8, take: true }, 'zhushan'),
+    st('带八块木料来修墙', { g: 'have', mat: 'wood', n: 8, take: true }, 'treetop'),
     talk('hollis', '去隔壁敲敲墙', null,
       'hollis|钉那么厚干嘛！',
       'you|她说要听不见你。',

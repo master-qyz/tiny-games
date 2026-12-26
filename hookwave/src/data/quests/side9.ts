@@ -49,7 +49,7 @@ export const SIDE9: QuestDef[] = [
       '|瓶子挂在树枝上，系着活扣。底下坠着张纸条。',
       'nana|「咸了点，你省着放。鱼籽要是来拿，别让空着手走。」',
       '|瓶子旁边，还挂着一包鱼干。'),
-    talk('odile', '拿回来', 'yaotai',
+    talk('odile', '拿回来', 'balcony',
       'odile|她就知道我会支使你。',
       'odile|鱼干分我一半。')),
   side(9, R, 's9_hj', '不比', 9, { giver: 'rook', line: '寒江的较量', need: { done: ['m9_4'] }, intro: [

@@ -57,12 +57,12 @@ export const SOULS_SKYSEA: Record<SpeciesId, Passive> = Object.fromEntries([
         if (lv >= 3 && c.mem.q >= 3 && icd(c, 'cd', 16)) { c.status('freeze', 1); c.fx('ice.field', 0.9); }
       },
     }),
-  soul('phoenixkoi', '不将就', 'perfect', 'purist', 'volt',
+  soul('firebird', '不将就', 'perfect', 'purist', 'volt',
     (lv) => `非完美不食。完美拆招伤 ${t(v(lv, [0.6, 0.85, 1.1]))}，连着完美每次再加两成半（至多加一倍）；只是化解则倒扣 3 点劲，从头数起。` + (lv >= 3 ? '连着五次完美，它终于肯落脚：架势 30，然后重新开始挑剔。' : ''), {
       judge(c, e, lv) {
         if (e.grade !== 'perfect') { c.mem.n = 0; if (e.grade === 'good') c.jin(-3); return; }
-        c.mem.n = get(c, 'n') + 1; hit(c, 'phoenixkoi', v(lv, [0.6, 0.85, 1.1]) * (1 + Math.min(1, 0.25 * (c.mem.n - 1)))); c.fx('fire.trail', 0.5);
-        if (lv >= 3 && c.mem.n >= 5) { c.mem.n = 0; crack(c, 'phoenixkoi', 30); c.fx('fire.burst', 1.3); }
+        c.mem.n = get(c, 'n') + 1; hit(c, 'firebird', v(lv, [0.6, 0.85, 1.1]) * (1 + Math.min(1, 0.25 * (c.mem.n - 1)))); c.fx('fire.trail', 0.5);
+        if (lv >= 3 && c.mem.n >= 5) { c.mem.n = 0; crack(c, 'firebird', 30); c.fx('fire.burst', 1.3); }
       },
     }),
   soul('glider', '旬五', 'cycle', 'repay', 'flow',
@@ -89,13 +89,13 @@ export const SOULS_SKYSEA: Record<SpeciesId, Passive> = Object.fromEntries([
       modHurt(c, d) { if (d.src === 'over' && (c.s.t < get(c, 'till', -1) || c.s.t >= get(c, 'cd', -1))) d.amount = 0; },
       counter(c, _e, lv) { if (lv < 3 || c.s.t >= get(c, 'till', -1)) return; c.mem.till = c.mem.cd = -1; hit(c, 'updraft', 4.5); tug(c, 'updraft', 4); c.fx('wind.burst', 1.3); },
     }),
-  soul('prismdragon', '虹吸', 'level', 'siphon', 'any',
+  soul('prismeel', '虹吸', 'level', 'siphon', 'any',
     (lv) => `你的弦韧与它的精力成了一根管子的两头，每 2 秒往低处淌一次：它的比例高，就淌给你 ${t(v(lv, [0.3, 0.4, 0.5]))} 弦韧，并伤它 0.08；你的高，就淌掉你 0.4 弦韧，伤它 ${t(v(lv, [0.2, 0.25, 0.3]))}。弦韧不到三成时只进不出。` + (lv >= 3 ? '两头恰好齐平（相差不到百分之四）时虹现 6 秒：两头一起往你这边淌（每 18 秒一次）。' : ''), {
       tick(c, dt, lv) {
         if (!live(c)) return; const d = stamf(c) - hpf(c), h = v(lv, [0.3, 0.4, 0.5]), x = v(lv, [0.2, 0.25, 0.3]);
         if (lv >= 3 && Math.abs(d) < 0.04 && icd(c, 'cd', 18)) { c.mem.till = c.s.t + 6; c.fx('spirit.beam', 1.4); }
         if (!every(c, 'g', dt, c.s.t < get(c, 'till', -1) ? 1 : 2)) return;
-        if (c.s.t < get(c, 'till', -1)) { c.heal(h); hit(c, 'prismdragon', x); } else if (d > 0) { c.heal(h); hit(c, 'prismdragon', 0.08); } else if (hpf(c) > 0.3) { c.hurt(0.4, 'cost', ['soul']); hit(c, 'prismdragon', x); }
+        if (c.s.t < get(c, 'till', -1)) { c.heal(h); hit(c, 'prismeel', x); } else if (d > 0) { c.heal(h); hit(c, 'prismeel', 0.08); } else if (hpf(c) > 0.3) { c.hurt(0.4, 'cost', ['soul']); hit(c, 'prismeel', x); }
       },
     }),
   soul('crescendo', '同飞', 'breakEnd', 'soar', 'any',

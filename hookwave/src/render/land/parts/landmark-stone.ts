@@ -5,14 +5,14 @@ import { at, lampPost, lantern, sail, stairs, stoneLamp } from './kit';
 import { basalt, crystal, ribs } from './rocks';
 
 const STONE: Record<string, { c: C3; l: number; moss: number; strata: number; fl: number; k: number }> = {
-  tropical: { c: [0.24, 0.205, 0.16], l: L.ROCK, moss: 0.45, strata: 2.4, fl: 0.14, k: 1 }, karst: { c: [0.21, 0.212, 0.195], l: L.ROCK, moss: 0.8, strata: 4, fl: 0.24, k: 1 }, volcano: { c: [0.068, 0.058, 0.055], l: L.ROCK2, moss: 0.25, strata: 3, fl: 0.2, k: 1 }, storm: { c: [0.105, 0.112, 0.122], l: L.ROCK, moss: 0.4, strata: 1.4, fl: 0.16, k: 1 },
+  tropical: { c: [0.24, 0.205, 0.16], l: L.ROCK, moss: 0.45, strata: 2.4, fl: 0.14, k: 1 }, mesa: { c: [0.21, 0.212, 0.195], l: L.ROCK, moss: 0.8, strata: 4, fl: 0.24, k: 1 }, volcano: { c: [0.068, 0.058, 0.055], l: L.ROCK2, moss: 0.25, strata: 3, fl: 0.2, k: 1 }, storm: { c: [0.105, 0.112, 0.122], l: L.ROCK, moss: 0.4, strata: 1.4, fl: 0.16, k: 1 },
   ice: { c: [0.42, 0.56, 0.64], l: L.ICE, moss: 0, strata: 3, fl: 0.1, k: 1.1 }, sky: { c: [0.42, 0.4, 0.37], l: L.ROCK, moss: 0.65, strata: 3, fl: 0.14, k: 1 }, crystal: { c: [0.1, 0.095, 0.15], l: L.ROCK, moss: 0.35, strata: 2, fl: 0.12, k: 1 }, wreck: { c: [0.15, 0.135, 0.105], l: L.ROCK2, moss: 0.5, strata: 2, fl: 0.1, k: 1 }, home: { c: [0.2, 0.19, 0.17], l: L.ROCK, moss: 0.6, strata: 2, fl: 0.14, k: 1 },
 };
 const st = (s: Site) => STONE[s.kind] ?? STONE.tropical!;
 
 /** 天然拱门：一条腿粗一条腿细，顶上长树，腿根堆着崩落的石头 */
 export function arch(s: Site) {
-  const { K, H, kind } = s, { g, R } = K, M = st(s), low = s.c.q.level === 'low', span = kind === 'sky' ? 27 : 23, top = kind === 'karst' ? 46 : kind === 'sky' ? 50 : 39, sd = s.c.def.seed; g.pen(M.c, M.l, { z: M.moss, jit: 0.03 });
+  const { K, H, kind } = s, { g, R } = K, M = st(s), low = s.c.q.level === 'low', span = kind === 'sky' ? 27 : 23, top = kind === 'mesa' ? 46 : kind === 'sky' ? 50 : 39, sd = s.c.def.seed; g.pen(M.c, M.l, { z: M.moss, jit: 0.03 });
   const nu = low ? 14 : 22, nv = low ? 34 : 56, lean = 0.12;
   const f = (u: number, v: number): V3 => {
     const b = (v - 0.5) * 2, a = b * 1.72, A = u * 6.2832, side = b < 0 ? 1 : 0, sx = Math.sin(a) * span * (1 + 0.07 * Math.abs(b)), leg = Math.abs(a) > 1.35 ? (Math.abs(a) - 1.35) * 34 : 0, cy = Math.cos(Math.min(1.5, Math.abs(a))) ** 0.72 * top * 0.94 - leg - (1 - Math.abs(b)) * 0 + noise3(b * 3 + sd, 1, 2) * 3 - 1;
@@ -33,7 +33,7 @@ export function arch(s: Site) {
 export function topTrees(s: Site, n: number, pos: (i: number) => V3, leaf: number, sc = 1) { const { K } = s, { g, R } = K; for (let i = 0; i < n; i++) { const [x, y, z] = pos(i), h = R.range(4, 7.5) * sc, lx = R.range(-0.5, 0.5) * h; g.pen(leaf ? [0.11, 0.08, 0.055] : [0.03, 0.025, 0.024], L.BARK); g.tube([[x, y - 0.8, z], [x + lx * 0.3, y + h * 0.4, z], [x + lx, y + h * 0.8, z + 0.4]], [0.4 * sc, 0.27 * sc, 0.12 * sc], 6); for (let k = 0; k < 3; k++) { const a = k * 2.1 + i; g.tube([[x + lx * 0.4, y + h * (0.42 + k * 0.1), z], [x + lx * 0.7 + Math.cos(a) * h * 0.4, y + h * (0.65 + k * 0.1), z + Math.sin(a) * h * 0.4]], [0.15 * sc, 0.05 * sc], 5); } if (leaf) puffs(s, [x + lx, y + h * 0.85, z + 0.4], h * 0.55, 34); } }
 import { crown } from './plants';
 import { A } from './tex';
-export function puffs(s: Site, c: V3, r: number, n: number, hi: C3 = [0.085, 0.12, 0.032], lo: C3 = [0.022, 0.042, 0.016]) { const { R } = s.K; crown(s.plant, R, [0, 1, 2].map((i) => ({ c: [c[0] + Math.cos(i * 2.1) * r * 0.55, c[1] + (i - 1) * r * 0.18, c[2] + Math.sin(i * 2.1) * r * 0.55] as V3, r: [r * 0.72, r * 0.42, r * 0.72] as V3 })), { rect: s.kind === 'karst' || s.kind === 'storm' ? A.needle : A.leafB, n, size: r * 0.62, hi, lo, H: 90, flut: 0.4, core: 1 }); }
+export function puffs(s: Site, c: V3, r: number, n: number, hi: C3 = [0.085, 0.12, 0.032], lo: C3 = [0.022, 0.042, 0.016]) { const { R } = s.K; crown(s.plant, R, [0, 1, 2].map((i) => ({ c: [c[0] + Math.cos(i * 2.1) * r * 0.55, c[1] + (i - 1) * r * 0.18, c[2] + Math.sin(i * 2.1) * r * 0.55] as V3, r: [r * 0.72, r * 0.42, r * 0.72] as V3 })), { rect: s.kind === 'mesa' || s.kind === 'storm' ? A.needle : A.leafB, n, size: r * 0.62, hi, lo, H: 90, flut: 0.4, core: 1 }); }
 
 /** 大钟：船材或石柱作架，铜绿垂痕 */
 export function bell(s: Site) {

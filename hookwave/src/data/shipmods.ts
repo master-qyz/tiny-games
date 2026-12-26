@@ -18,7 +18,7 @@ const T: Record<ShipId, { [K in ModKind]: [name: string, line: string] } & { per
     fan: ['床单帆', '原来是床单。洗过了。'], shen: ['补丁船底', '补丁比船底多，所以现在补丁才是船底。'], cang: ['加高木桶', '往上摞，不倒就算容量。'], tai: ['小马扎', '坐得低，离水近，听得清。'],
     perk: ['轻舟', (d) => `船小浪不欺：咬钩快 ${10 * d}%，品相多得 ${6 * d}%。`, (d) => ({ bite: { mul: 1 + 0.1 * d }, quality: { mul: 1 + 0.06 * d } })],
   },
-  sunliner: {
+  sunrunner: {
     fan: ['新蒲席', '蒲席吃风，也吃过老鼠。现在没有老鼠了，大概。'], shen: ['双层竹骨', '竹子会弯，弯了就不断。人也一样。'], cang: ['篷下暗格', '藏鱼的地方。以前藏过别的，不提了。'], tai: ['船头软垫', '跪着钓鱼的人，膝盖会感谢你。'],
     perk: ['篷里听雨', (d) => `隔着篷子听弦：判定窗口宽 ${4 * d}%，劲多得 ${4 * d}%。`, (d) => ({ window: { mul: 1 + 0.04 * d }, jinGain: { mul: 1 + 0.04 * d } })],
   },
@@ -26,11 +26,11 @@ const T: Record<ShipId, { [K in ModKind]: [name: string, line: string] } & { per
     fan: ['硬帆换新竹', '一格一格地升，声音像在打算盘。'], shen: ['加厚龙骨', '龙骨是请来的，花了三坛酒。'], cang: ['水密隔舱', '撞穿一间，还有十二间。鲁大脚试过。'], tai: ['尾楼钓座', '高，看得远，风也大，帽子系紧。'],
     perk: ['大富大贵', (d) => `船尾的鹢鸟开了光：卖价多 ${5 * d}%，掉落多 ${8 * d}%。`, (d) => ({ coin: { mul: 1 + 0.05 * d }, luck: { mul: 1 + 0.08 * d } })],
   },
-  skipjack: {
+  skimmer: {
     fan: ['斜桁快帆', '吃满风的时候，船会哼歌。'], shen: ['铁皮剖浪首', '专门用来跟浪讲道理。'], cang: ['网兜舱', '东西不会滚，因为全吊着。'], tai: ['绑腿桩', '人绑在船上，鱼绑在线上，谁也别想先走。'],
     perk: ['骑浪', (d) => `船跟着鱼跑：拖舟更稳 ${10 * d}%，收线快 ${4 * d}%。`, (d) => ({ tow: { mul: 1 + 0.1 * d }, reel: { mul: 1 + 0.04 * d } })],
   },
-  headliner: {
+  mainstage: {
     fan: ['三桅满帆', '全升起来的时候，后面的船会以为天黑了。'], shen: ['裹铁船腰', '冰撞上来，冰先道歉。'], cang: ['第四层', '图纸上只有三层。先别告诉别人。'], tai: ['绞盘钓台', '两个人推的绞盘，一个人用，因为只有一个人。'],
     perk: ['泰山不动', (d) => `船重压得住：弦韧上限 +${7 * d}，弦强多 ${4 * d}%。`, (d) => ({ lineHp: { add: 7 * d }, strength: { mul: 1 + 0.04 * d } })],
   },
@@ -42,8 +42,8 @@ const T: Record<ShipId, { [K in ModKind]: [name: string, line: string] } & { per
 export interface ShipModDef { id: string; ship: ShipId; kind: ModKind; name: string; line: string; tip: string }
 export const SHIPMODS: ShipModDef[] = SHIP_IDS.flatMap((ship) => MOD_KINDS.map((kind) => ({ id: `${ship}:${kind}`, ship, kind, name: T[ship][kind][0], line: T[ship][kind][1], tip: MOD_INFO[kind].tip })));
 export const SHIPMOD_MAP: Map<string, ShipModDef> = new Map(SHIPMODS.map((m) => [m.id, m]));
-const BASE_COIN: Record<ShipId, number> = { skiff: 60, sunliner: 260, roadie: 1000, skipjack: 3400, headliner: 9500, weightless: 16000 };
-const CORE: Record<ShipId, RegionId> = { skiff: 'sunny', sunliner: 'stacks', roadie: 'ember', skipjack: 'voltage', headliner: 'neon', weightless: 'hush' };
+const BASE_COIN: Record<ShipId, number> = { skiff: 60, sunrunner: 260, roadie: 1000, skimmer: 3400, mainstage: 9500, weightless: 16000 };
+const CORE: Record<ShipId, RegionId> = { skiff: 'sunny', sunrunner: 'stacks', roadie: 'ember', skimmer: 'voltage', mainstage: 'neon', weightless: 'hush' };
 /** 升到 lv 级的花费（未打折） */
 export function modCost(id: string, lv: number): { coin: number; mats: Partial<Record<MatId, number>> } {
   const d = SHIPMOD_MAP.get(id)!, main: MatId = d.kind === 'fan' ? 'silk' : d.kind === 'shen' ? 'iron' : 'wood';

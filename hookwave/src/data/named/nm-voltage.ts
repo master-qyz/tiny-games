@@ -22,7 +22,7 @@ export const NM_VOLTAGE: NamedFish[] = [
     page: '当年旧寨八十个人，人人输给过它，都是自己先动的手。门柱上的剑痕一人一道。寨子散了，它还来点一下柱子才走。燕十三娘天天擦那根柱子，说是擦灰。',
   },
   {
-    id: 'nm_voltage_3', name: '还差一跳', epithet: '跳了两百年，还在热身', by: 'fuzz', region: 'voltage', spot: 'l5', sp: 'rocketkoi', len: 33, tier: 8,
+    id: 'nm_voltage_3', name: '还差一跳', epithet: '跳了两百年，还在热身', by: 'fuzz', region: 'voltage', spot: 'l5', sp: 'bottlerocket', len: 33, tier: 8,
     over: { stat: { speed: 1, pull: 0.88, temper: 0.75 }, moves: [{ id: 'leap', p: { height: 1.3, air: 1.2 } }, { id: 'burnline', w: 0.8 }, { id: 'dive', w: 0.6, p: { depth: 14 } }, { id: 'shock', w: 0.5, from: 2 }], strings: undefined },
     d: 0.5, sec: 165, stam: 1.03, hurt: 0.58, call: { prey: 'surfbass', depth: [0, 15] },
     clue: '舱里留一条白浪鲈，去龙脊浪，十五米以内。它看见鲈鱼就来劲。',

@@ -17,7 +17,7 @@ describe('驾船', () => {
       const s = createSail(id); go(s, 1, { throttle: 1, steer: 0 }); expect(s.s.speed, id).toBeLessThan(SHIPS[id].speed * 0.45); go(s, 30, { throttle: 1, steer: 0 }); expect(s.s.speed).toBeCloseTo(SHIPS[id].speed, 0);
       let z = s.s.z; go(s, 2, { throttle: 0, steer: 0 }); expect(s.s.speed).toBeGreaterThan(SHIPS[id].speed * 0.5); go(s, 30, { throttle: 1, steer: 0 }); z = s.s.z; go(s, 4, { throttle: 0, steer: 0, anchor: true }); expect(s.s.speed).toBeLessThan(0.3); expect(z - s.s.z).toBeLessThan(15);
       go(s, 30, { throttle: 1, steer: 1 }); const fast = Math.abs(s.s.speed / s.s.rate!); expect(s.s.rate!, '右舵 yaw 减小').toBeLessThan(0); expect(s.s.heel!, '右转左倾').toBeGreaterThan(0); expect(s.s.drift, '甩向弯外').toBeLessThan(0);
-      go(s, 30, { throttle: 0.3, steer: 1 }); expect(Math.abs(s.s.speed / s.s.rate!), id).toBeLessThan(fast * 0.6); if (id === 'skiff') last = fast; if (id === 'headliner') expect(fast).toBeGreaterThan(last * 2);
+      go(s, 30, { throttle: 0.3, steer: 1 }); expect(Math.abs(s.s.speed / s.s.rate!), id).toBeLessThan(fast * 0.6); if (id === 'skiff') last = fast; if (id === 'mainstage') expect(fast).toBeGreaterThan(last * 2);
     }
   });
   it('顺风快、逆风慢，但不过两成', () => { expect(windMul(0, 12, 0)).toBeGreaterThan(1.1); expect(windMul(0, 12, Math.PI)).toBeGreaterThan(0.8); expect(windMul(0, 12, Math.PI)).toBeLessThan(0.9); expect(windMul(1, 0.2, 0)).toBeCloseTo(1, 2); });
@@ -31,10 +31,10 @@ describe('驾船', () => {
     for (const id of SHIP_IDS) { const s = createSail(id); let bump = 0; go(s, 40, { throttle: 1, steer: 0 }, w, () => { bump = Math.max(bump, s.s.bump!); expect(Math.hypot(s.s.x - rock.x, s.s.z - rock.z)).toBeGreaterThan(rock.r); }); expect(bump, id).toBeGreaterThan(1); expect(s.s.z, id + ' 应能自己擦过去').toBeLessThan(-70); }
   });
   it('边界柔性推回并给出方向', () => {
-    for (const a of [0, 1, 2.5, 4]) { const s = createSail('skipjack'), w = { ...open, radius: 1800 }; s.place(-Math.sin(a) * 1600, -Math.cos(a) * 1600, a); let far = 0, hint = ''; go(s, 90, { throttle: 1, steer: 0 }, w, () => { far = Math.max(far, Math.hypot(s.s.x, s.s.z)); if (s.s.hint?.includes('掉头往')) hint = s.s.hint; }); expect(far).toBeLessThan(1800 * 1.03); expect(hint).toContain('掉头往'); expect(Math.hypot(s.s.x, s.s.z)).toBeLessThan(1790); }
+    for (const a of [0, 1, 2.5, 4]) { const s = createSail('skimmer'), w = { ...open, radius: 1800 }; s.place(-Math.sin(a) * 1600, -Math.cos(a) * 1600, a); let far = 0, hint = ''; go(s, 90, { throttle: 1, steer: 0 }, w, () => { far = Math.max(far, Math.hypot(s.s.x, s.s.z)); if (s.s.hint?.includes('掉头往')) hint = s.s.hint; }); expect(far).toBeLessThan(1800 * 1.03); expect(hint).toContain('掉头往'); expect(Math.hypot(s.s.x, s.s.z)).toBeLessThan(1790); }
     expect(compass(bearing(0, 0, 0, -10))).toBe('北'); expect(compass(bearing(0, 0, 10, 0))).toBe('东'); expect(compass(bearing(0, 0, -10, 10))).toBe('西南');
   });
-  it('帧率不同，航迹相近', () => { const a = createSail('sunliner'), b = createSail('sunliner'); for (let k = 0; k < 1200; k++) a.tick(1 / 120, { throttle: 1, steer: 0.4 }, open); for (let k = 0; k < 300; k++) b.tick(1 / 30, { throttle: 1, steer: 0.4 }, open); expect(Math.hypot(a.s.x - b.s.x, a.s.z - b.s.z)).toBeLessThan(2); });
+  it('帧率不同，航迹相近', () => { const a = createSail('sunrunner'), b = createSail('sunrunner'); for (let k = 0; k < 1200; k++) a.tick(1 / 120, { throttle: 1, steer: 0.4 }, open); for (let k = 0; k < 300; k++) b.tick(1 / 30, { throttle: 1, steer: 0.4 }, open); expect(Math.hypot(a.s.x - b.s.x, a.s.z - b.s.z)).toBeLessThan(2); });
 });
 /** 四列涌浪加十四列风浪（振幅按列数折算，总能量不变） */
 function sea(H: number, L: number, wind: number, seed: number) {
@@ -58,7 +58,7 @@ describe('自动航行', () => {
   it('绕开陆地，从任一钓点开到任一钓点', () => {
     for (const id of ['sunny', 'ember', 'voltage'] as const) {
       const r = REGIONS[id], f = mockField(r), nav = buildNav(f, { radius: r.radius, draft: 0.9 }), e = createEnv(r, 2);
-      for (let i = 0; i < r.zones.length; i++) { const a = r.zones[i]!, b = r.zones[(i * 3 + 2) % r.zones.length]!; if (a === b) continue; const s = createSail('skipjack'), ap = createAutopilot(nav); s.place(a.x, a.z, i); const q = ap.goto(s.s, b.x, b.z); expect(q, a.name + b.name).toBeTruthy(); let T = 0; for (; T < 900 && ap.active; T += 1 / 30) { e.tick(1 / 30); s.tick(1 / 30, ap.drive(s.s, 1 / 30, s.vmax), { depthAt: f.depthAt, collide: () => null, env: e.s, radius: r.radius }); expect(f.heightAt(s.s.x, s.s.z)).toBeLessThan(0); } expect(ap.active, `${a.name}→${b.name}`).toBe(false); expect(Math.hypot(s.s.x - b.x, s.s.z - b.z)).toBeLessThan(45); }
+      for (let i = 0; i < r.zones.length; i++) { const a = r.zones[i]!, b = r.zones[(i * 3 + 2) % r.zones.length]!; if (a === b) continue; const s = createSail('skimmer'), ap = createAutopilot(nav); s.place(a.x, a.z, i); const q = ap.goto(s.s, b.x, b.z); expect(q, a.name + b.name).toBeTruthy(); let T = 0; for (; T < 900 && ap.active; T += 1 / 30) { e.tick(1 / 30); s.tick(1 / 30, ap.drive(s.s, 1 / 30, s.vmax), { depthAt: f.depthAt, collide: () => null, env: e.s, radius: r.radius }); expect(f.heightAt(s.s.x, s.s.z)).toBeLessThan(0); } expect(ap.active, `${a.name}→${b.name}`).toBe(false); expect(Math.hypot(s.s.x - b.x, s.s.z - b.z)).toBeLessThan(45); }
     }
   });
   it('主循环用的那一份航线：九片海里任何两处钓点都到得了', () => {
@@ -72,7 +72,7 @@ describe('自动航行', () => {
     let t = 0, done = false; for (; t < 60 && !done; t += 1 / 30) { const d = ap.drive(s.s, 1 / 30, s.vmax); done = d.done; if (!done) s.tick(1 / 30, d, open); } expect(done).toBe(true); expect(Math.hypot(s.s.x, s.s.z - 57)).toBeLessThan(27);
   });
   it('看得见高度场里没有的礁石', () => {
-    const f = { region: 'sunny' as const, n: 2, x0: -900, z0: -900, size: 1800, h: new Float32Array(4).fill(-30), sdf: new Float32Array(4).fill(500), heightAt: () => -30, depthAt: () => 30 }, rocks = [{ x: 1, z: -150, r: 7 }, { x: -9, z: -260, r: 6 }], nav = buildNav(f, { radius: 800 }), ap = createAutopilot(nav, (x, z, r) => rocks.filter((k) => Math.hypot(k.x - x, k.z - z) < r + k.r)), s = createSail('sunliner');
+    const f = { region: 'sunny' as const, n: 2, x0: -900, z0: -900, size: 1800, h: new Float32Array(4).fill(-30), sdf: new Float32Array(4).fill(500), heightAt: () => -30, depthAt: () => 30 }, rocks = [{ x: 1, z: -150, r: 7 }, { x: -9, z: -260, r: 6 }], nav = buildNav(f, { radius: 800 }), ap = createAutopilot(nav, (x, z, r) => rocks.filter((k) => Math.hypot(k.x - x, k.z - z) < r + k.r)), s = createSail('sunrunner');
     ap.goto(s.s, 0, -420); let min = 1e9; for (let k = 0; k < 6000 && ap.active; k++) { s.tick(1 / 60, ap.drive(s.s, 1 / 60, s.vmax), open); for (const q of rocks) min = Math.min(min, Math.hypot(q.x - s.s.x, q.z - s.s.z) - q.r); } expect(ap.active).toBe(false); expect(min).toBeGreaterThan(1);
   });
 });

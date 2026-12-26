@@ -3,28 +3,28 @@
 import type { Species } from '../../core/types';
 export const SKYSEA: Species[] = [
   {
-    id: 'dustmote', name: '尘埃', epithet: '一呼一吸之间', regions: ['skysea'], tier: 1, rarity: 1, clan: 'silver', len: [0.02, 0.05], k: 0.01,
+    id: 'dustmote', name: 'Dust Mote', epithet: '一呼一吸之间', regions: ['skysea'], tier: 1, rarity: 1, clan: 'silver', len: [0.02, 0.05], k: 0.01,
     zones: ['sky', 'open'], depth: [0, 140], baits: ['shiny', 'glow', 'worm'], style: 'schooler', stat: { stam: 0.6, pull: 0.4, speed: 1.1, posture: 0.6 },
     moves: [{ id: 'mingle', p: { n: 3 } }, { id: 'cut', w: 0.5, p: { hold: 0.4, force: 0.6 } }], motif: { notes: [4, 5], beats: [0.25, 0.25], bpm: 160, timbre: 'glass' },
     look: { body: 'fusiform', h: 0.22, w: 0.12, eye: 1.2, tail: 'fork', dorsal: { shape: 'triangle', size: 0.6 }, col: { back: [0.72, 0.52, 0.2], side: [0.88, 0.74, 0.42], belly: [0.92, 0.86, 0.66], fin: [0.9, 0.78, 0.5] }, pat: { kind: 'plain' }, shine: 1, irid: 0.3, glow: { col: [1, 0.82, 0.45], amt: 0.35, kind: 'all' }, swim: { freq: 1.8 } },
     value: 0.9, tactic: '一口气吹来，几百条都长一样。竿慢慢扫，弦跳得最厉害的那格就是它，停半拍。', lore: '日光照进窗缝时看得见的那些，就是它们。没人钓的时候，它们靠彼此的呼吸飘着。', schooling: 300,
   },
   {
-    id: 'sparrowfish', name: '学鸠', epithet: '飞不远，话不少', regions: ['skysea'], tier: 2, rarity: 1, clan: 'silver', len: [0.15, 0.32], k: 0.008,
+    id: 'sparrowfish', name: 'Sparrowfish', epithet: '飞不远，话不少', regions: ['skysea'], tier: 2, rarity: 1, clan: 'silver', len: [0.15, 0.32], k: 0.008,
     zones: ['sky', 'open'], depth: [0, 110], baits: ['worm', 'plant', 'shrimp'], eats: ['dustmote', 'daydream'], style: 'jumper', stat: { stam: 0.75, pull: 0.7, speed: 1.2, temper: 1.2, posture: 0.7 },
     moves: [{ id: 'skyrun', p: { dist: 13 } }, { id: 'leap', w: 0.5, p: { height: 0.5, air: 0.7 } }], motif: { notes: [5, 4, 5, 2], beats: [0.25, 0.25, 0.25, 0.25], bpm: 168, timbre: 'pluck' },
     look: { body: 'flying', h: 0.22, w: 0.14, snout: 0.16, eye: 1.3, tail: 'fork', dorsal: { shape: 'low', size: 0.6, at: 0.6 }, pectoral: 1.5, col: { back: [0.3, 0.17, 0.08], side: [0.6, 0.43, 0.27], belly: [0.9, 0.84, 0.72], fin: [0.42, 0.26, 0.14] }, pat: { kind: 'spots', scale: 10, amt: 0.6, col: [0.18, 0.09, 0.04] }, extras: ['crest'], shine: 0.2, swim: { freq: 1.6 } },
     value: 0.95, tactic: '噌地起飞，没几丈就一头栽下来。放线由它飞，栽下来那一下顿住。它会说是故意的。', lore: '听说有只大鸟要飞九万里，它笑了一下午：从这朵云到那朵云，不也是飞吗？平心而论，它飞得挺开心的。', schooling: 30,
   },
   {
-    id: 'daydream', name: '栩栩', epithet: '说不清是谁在梦谁', regions: ['skysea'], tier: 2, rarity: 3, clan: 'reef', len: [0.14, 0.28], k: 0.012,
+    id: 'daydream', name: 'Daydream', epithet: '说不清是谁在梦谁', regions: ['skysea'], tier: 2, rarity: 3, clan: 'reef', len: [0.14, 0.28], k: 0.012,
     zones: ['sky'], depth: [0, 130], baits: ['spirit', 'glow', 'song'], eats: ['dustmote'], style: 'trickster', stat: { stam: 0.75, pull: 0.55, agility: 1.3, cunning: 1.4, posture: 0.7 },
     moves: [{ id: 'falsecue' }, { id: 'roll', w: 0.7, p: { turns: 1.5 } }, { id: 'cut', w: 0.6 }], motif: { notes: [7, 5, 7, 9, 7], beats: [0.5, 0.5, 0.25, 0.25, 1], bpm: 84, timbre: 'flute' },
     look: { body: 'disc', h: 0.95, w: 0.1, eye: 0.9, tail: 'fan', dorsal: { shape: 'sail', size: 1.2 }, anal: 1.6, col: { back: [0.03, 0.04, 0.14], side: [0.08, 0.28, 0.86], belly: [0.92, 0.58, 0.12], fin: [0.1, 0.34, 0.9], accent: [0.9, 0.9, 0.95] }, pat: { kind: 'net', scale: 6, amt: 0.7, col: [0.015, 0.015, 0.05] }, extras: ['wings', 'eyespots'], shine: 0.35, irid: 0.85, swim: { freq: 0.9, amp: 0.7 } },
     value: 1.8, tactic: '它扇一下翅膀，弦上就冒出个字来，发青发颤的别信。看它身子：侧着就压反边，打转就反着绕。', lore: '有人梦见自己变成了它，醒来怔了半天。它也怔着：昨晚它梦见自己变成一个人，还欠着房租。', schooling: 8,
   },
   {
-    id: 'cloudhorse', name: '野马', epithet: '云上跑的热气', regions: ['skysea'], tier: 3, rarity: 2, clan: 'spirit', len: [0.4, 0.9], k: 0.006,
+    id: 'cloudhorse', name: 'Cloud Horse', epithet: '云上跑的热气', regions: ['skysea'], tier: 3, rarity: 2, clan: 'spirit', len: [0.4, 0.9], k: 0.006,
     zones: ['sky', 'open'], depth: [0, 160], weathers: ['clear', 'cloudy'], baits: ['hot', 'shiny', 'worm', 'live'], eats: ['silver', 'daydream'], style: 'runner', stat: { speed: 1.25, agility: 1.1, pull: 0.95 },
     moves: [{ id: 'zigzag' }, { id: 'dash', w: 0.8, p: { dist: 18 } }, { id: 'gulp', w: 0.5, p: { cycles: 2, inT: 0.7, outT: 0.7 } }],
     strings: [{ seq: ['dash', 'zigzag'] }], motif: { notes: [0, 2, 0, 2, 4], beats: [0.25, 0.25, 0.25, 0.25, 0.5], bpm: 138, timbre: 'drum' },
@@ -32,7 +32,7 @@ export const SKYSEA: Species[] = [
     value: 1.2, tactic: '跑起来左一蹄右一蹄，竿跟着往反边压，别抢在它前头。冲出去那一下放线，由它撒欢。', lore: '春天地面上那层抖动的热气，古人叫它野马。地上的只能看，云上的能钓。成群跑过时，云会发烫。', schooling: 30,
   },
   {
-    id: 'coinflip', name: '朝三', epithet: '总数没变，就是不高兴', regions: ['skysea'], tier: 4, rarity: 3, clan: 'shell', len: [0.4, 0.85], k: 0.03,
+    id: 'coinflip', name: 'Coin Flip', epithet: '总数没变，就是不高兴', regions: ['skysea'], tier: 4, rarity: 3, clan: 'shell', len: [0.4, 0.85], k: 0.03,
     zones: ['sky'], depth: [0, 120], spots: ['t2'], baits: ['plant', 'shrimp', 'worm'], eats: ['reef', 'sparrowfish'], style: 'clinger', stat: { speed: 0.8, pull: 1.05, temper: 1.25, posture: 1.1 },
     moves: [{ id: 'burrow', p: { n: 3, gap: 0.55 } }, { id: 'wallcling', p: { n: 4, gap: 0.42 } }, { id: 'cut', w: 0.5 }],
     strings: [{ seq: ['burrow', 'wallcling'] }, { seq: ['wallcling', 'burrow'], from: 2 }], motif: { notes: [0, 0, 0, 3, 3, 3, 3], beats: [0.25, 0.25, 0.5, 0.25, 0.25, 0.25, 0.5], bpm: 112, timbre: 'drum' },
@@ -40,7 +40,7 @@ export const SKYSEA: Species[] = [
     value: 1.5, tactic: '先来三下，再来四下，它嫌少；改成先四后三，它就满意了。绷紧弦数清楚，总共七下，一下都不多。', lore: '喂它栗子，早上三颗晚上四颗，它生气；早上四颗晚上三颗，它高兴得直转圈。笑它的人，领月钱的时候也差不多。',
   },
   {
-    id: 'blimp', name: '大瓠', epithet: '大得没处用', regions: ['skysea'], tier: 4, rarity: 1, clan: 'bottom', len: [0.6, 1.3], k: 0.035,
+    id: 'blimp', name: 'Blimp', epithet: '大得没处用', regions: ['skysea'], tier: 4, rarity: 1, clan: 'bottom', len: [0.6, 1.3], k: 0.035,
     zones: ['sky', 'open'], depth: [0, 200], baits: ['worm', 'shrimp', 'hot', 'live'], eats: ['silver', 'daydream', 'cloudhorse', 'coinflip'], style: 'drifter', stat: { speed: 0.6, pull: 1.1, stam: 1.05, temper: 0.85 },
     moves: [{ id: 'puffup', p: { cycles: 3, inT: 0.85, outT: 0.7 } }, { id: 'headshake', w: 0.5 }, { id: 'deadweight', from: 2, w: 0.8, p: { n: 4 } }],
     strings: [{ seq: ['headshake', 'puffup'] }, { seq: ['puffup', 'deadweight'], from: 2 }], motif: { notes: [0, 1, 0, -1], beats: [1, 1, 1, 2], bpm: 66, timbre: 'horn' },
@@ -48,7 +48,7 @@ export const SKYSEA: Species[] = [
     value: 1, tactic: '一鼓气，大得吓人，里头全是风。胀你就放，瘪你就收，三个来回它自己就漏气了。', lore: '有人嫌它太大：装水提不动，剖成瓢又没有那么大的缸，气得要砸。另一个人说，你怎么不绑在腰上，漂着去看江湖？',
   },
   {
-    id: 'parasol', name: '姑射', epithet: '只喝风，不吃饭', regions: ['skysea'], tier: 5, rarity: 4, clan: 'jelly', len: [1.2, 2.4], k: 0.01,
+    id: 'parasol', name: 'Parasol', epithet: '只喝风，不吃饭', regions: ['skysea'], tier: 5, rarity: 4, clan: 'jelly', len: [1.2, 2.4], k: 0.01,
     zones: ['sky'], depth: [20, 170], spots: ['t3'], baits: ['song', 'spirit', 'glow'], style: 'drifter', stat: { speed: 0.7, pull: 0.95, stam: 1, temper: 0.8 },
     moves: [{ id: 'listen', p: { dur1: 2.4 } }, { id: 'frostline', w: 0.8 }, { id: 'shock', w: 0.5 }, { id: 'glide', from: 2, p: { hold: 1.8, drift: 0.12 } }],
     strings: [{ seq: ['listen', 'frostline'] }, { seq: ['glide', 'listen'], from: 2 }], motif: { notes: [9, 7, 5, 7], beats: [2, 1, 1, 3], bpm: 54, timbre: 'glass' },
@@ -56,7 +56,7 @@ export const SKYSEA: Species[] = [
     value: 2.1, tactic: '它停下来看你，你也停下来看它，手里什么都别碰。过一会儿冷气上线，反着画圈抖掉。急脾气的人钓不到它。', lore: '住在很远的山上，不吃五谷，吸风饮露。它经过的云，来年都不生虫。听的人说这话也太狂了，它没有解释。',
   },
   {
-    id: 'phoenixkoi', name: '鹓雏', epithet: '挑食挑了三千年', regions: ['skysea'], tier: 5, rarity: 4, clan: 'hunter', len: [1.4, 2.8], k: 0.007,
+    id: 'firebird', name: 'Firebird', epithet: '挑食挑了三千年', regions: ['skysea'], tier: 5, rarity: 4, clan: 'hunter', len: [1.4, 2.8], k: 0.007,
     zones: ['sky'], depth: [0, 180], baits: ['plant'], eats: ['cloudhorse'], style: 'jumper', stat: { speed: 1.25, agility: 1.2, stam: 0.88, pull: 0.95 },
     moves: [{ id: 'leap', p: { air: 1.2, height: 1.3 } }, { id: 'skyrun', w: 0.7 }, { id: 'triple', from: 2 }, { id: 'bolt', from: 2, w: 0.7 }],
     strings: [{ seq: ['skyrun', 'leap'] }, { seq: ['bolt', 'triple'], from: 2 }], motif: { notes: [4, 7, 9, 11, 9], beats: [0.5, 0.25, 0.25, 1, 1], bpm: 108, timbre: 'flute' },
@@ -64,15 +64,15 @@ export const SKYSEA: Species[] = [
     value: 2.1, tactic: '它落一次脚，先要跳上几回，每回都挑一片更干净的云。出水躬身，最后一落顿死它。饵别乱换，它只吃素，野马跑得太香时偶尔破例。', lore: '从南海飞到北海，不是梧桐不歇，不是竹米不吃。路上有只猫头鹰护着一只死老鼠，抬头冲它喊了声「吓」。它想了一路，没想明白那是在吓谁。',
   },
   {
-    id: 'glider', name: '泠然', epithet: '出门十五天，准时回来', regions: ['skysea'], tier: 6, rarity: 3, clan: 'ray', len: [2, 3.8], k: 0.012,
-    zones: ['sky', 'open'], depth: [0, 260], baits: ['shiny', 'fish', 'song', 'live'], eats: ['cloudhorse', 'coinflip', 'blimp', 'phoenixkoi', 'parasol'], style: 'runner', stat: { speed: 1.2, pull: 1.05, agility: 1.1 },
+    id: 'glider', name: 'Glider', epithet: '出门十五天，准时回来', regions: ['skysea'], tier: 6, rarity: 3, clan: 'ray', len: [2, 3.8], k: 0.012,
+    zones: ['sky', 'open'], depth: [0, 260], baits: ['shiny', 'fish', 'song', 'live'], eats: ['cloudhorse', 'coinflip', 'blimp', 'firebird', 'parasol'], style: 'runner', stat: { speed: 1.2, pull: 1.05, agility: 1.1 },
     moves: [{ id: 'charge', p: { speed: 1.15 } }, { id: 'skyrun', w: 0.8, p: { dist: 36 } }, { id: 'gulp', w: 0.4 }, { id: 'rebound', from: 2 }],
     strings: [{ seq: ['skyrun', 'charge'] }, { seq: ['gulp', 'rebound'], from: 2 }], motif: { notes: [2, 4, 5, 4, 2], beats: [0.5, 0.5, 1, 0.5, 1.5], bpm: 90, timbre: 'flute' },
     look: { body: 'ray', h: 0.1, w: 1.35, eye: 0.6, tail: 'pointed', col: { back: [0.24, 0.42, 0.56], side: [0.45, 0.62, 0.74], belly: [0.9, 0.92, 0.93], fin: [0.34, 0.54, 0.68] }, pat: { kind: 'stripesH', scale: 6, amt: 0.35, col: [0.85, 0.92, 0.96] }, extras: ['streamers'], translucent: 0.2, shine: 0.3, irid: 0.35, swim: { freq: 0.55, amp: 1.2 } },
     value: 1.5, tactic: '它乘着风出去，放线别心疼；风一转，它直直冲船回来，这时候拼命收，到眼前松手侧身。出去多远，回来多快。', lore: '它驾着风出门，轻得很，玩够十五天才回家。人人夸它自在，它摇头说：还是得等风。',
   },
   {
-    id: 'pipeorgan', name: '天籁', epithet: '满身是洞，洞洞不同声', regions: ['skysea'], tier: 7, rarity: 3, clan: 'shell', len: [4.5, 8], k: 0.03,
+    id: 'pipeorgan', name: 'Pipe Organ', epithet: '满身是洞，洞洞不同声', regions: ['skysea'], tier: 7, rarity: 3, clan: 'shell', len: [4.5, 8], k: 0.03,
     zones: ['sky'], depth: [40, 300], baits: ['song', 'spirit', 'shiny', 'live'], eats: ['ray', 'jelly', 'hunter'], style: 'singer', stat: { speed: 0.75, pull: 1.04, posture: 1.1, temper: 0.9, stam: 0.92 },
     moves: [{ id: 'song' }, { id: 'gulp', w: 0.7 }, { id: 'pulse', w: 0.8, p: { n: 5, bpm: 88 } }, { id: 'glide', from: 2 }, { id: 'offbeat', from: 2, w: 0.8 }, { id: 'chord', from: 3 }],
     strings: [{ seq: ['gulp', 'song'] }, { seq: ['pulse', 'glide', 'offbeat'], from: 2 }, { seq: ['song', 'chord'], from: 3 }], motif: { notes: [0, 4, 2, 5, 3, 7], beats: [1, 0.5, 0.5, 1, 0.5, 2], bpm: 72, timbre: 'voice' },
@@ -80,7 +80,7 @@ export const SKYSEA: Species[] = [
     value: 1.8, tactic: '风从它身上的洞里过，每个洞一个音。它唱哪个，弦就收放到哪个，对上别动。唱到后来三个连着来，一个一个应。', lore: '大洞呜呜，小洞咝咝，风一停就都空了。你问是谁在吹，它说：每个洞都觉得是自己在唱。',
   },
   {
-    id: 'updraft', name: '扶摇', epithet: '一阵站起来的风', regions: ['skysea'], tier: 8, rarity: 4, clan: 'eel', len: [10, 17], k: 0.0025,
+    id: 'updraft', name: 'Updraft', epithet: '一阵站起来的风', regions: ['skysea'], tier: 8, rarity: 4, clan: 'eel', len: [10, 17], k: 0.0025,
     zones: ['sky', 'open'], depth: [0, 300], chainOnly: true, baits: ['live'], eats: ['ray', 'jelly', 'hunter'], style: 'spinner', stat: { speed: 1.25, pull: 1.15, agility: 1.2 },
     moves: [{ id: 'tow', p: { speed: 12, dense: 0.4 } }, { id: 'roll', w: 0.8, p: { turns: 3 } }, { id: 'bolt', w: 0.7 }, { id: 'vortex', from: 2, p: { speed: 8 } }, { id: 'twist', from: 2 }],
     strings: [{ seq: ['roll', 'tow'] }, { seq: ['bolt', 'twist', 'vortex'], from: 2 }, { seq: ['twist', 'tow'], from: 3 }], motif: { notes: [0, 2, 4, 5, 7, 9], beats: [0.5, 0.5, 0.25, 0.25, 0.25, 1], bpm: 132, timbre: 'horn' },
@@ -88,7 +88,7 @@ export const SKYSEA: Species[] = [
     value: 2.2, tactic: '它转着圈往上拔，先反着绕开，再打舵往外侧走，别被卷进风眼。船头对正了它就收，一把一把地收。', lore: '大鹏要上九万里，得先等它来。它从不觉得自己有什么了不起：扶一把的事。',
   },
   {
-    id: 'prismdragon', name: '饮虹', epithet: '两头都在喝水', regions: ['skysea'], tier: 8, rarity: 5, clan: 'ancient', len: [13, 20], k: 0.004,
+    id: 'prismeel', name: 'Prism Eel', epithet: '两头都在喝水', regions: ['skysea'], tier: 8, rarity: 5, clan: 'ancient', len: [13, 20], k: 0.004,
     zones: ['sky'], depth: [0, 300], chainOnly: true, baits: ['live'], eats: ['pipeorgan', 'parasol', 'glider'], style: 'drifter', stat: { speed: 0.95, pull: 1.08, stam: 1.05, agility: 1.05 },
     moves: [{ id: 'wrap', p: { n: 5, gap: 0.85 } }, { id: 'gulp', w: 0.8, p: { cycles: 3 } }, { id: 'leap', w: 0.6, p: { air: 1.5, height: 1.4 } }, { id: 'serpentine', from: 2, p: { n: 7, gap: 0.72 } }, { id: 'glide', from: 2, w: 0.8 }, { id: 'mirage', from: 2, w: 0.7, p: { n: 6 } }, { id: 'tow', from: 3, p: { speed: 9 } }],
     strings: [{ seq: ['gulp', 'wrap'] }, { seq: ['glide', 'mirage', 'serpentine'], from: 2 }, { seq: ['leap', 'gulp', 'tow'], from: 3 }], motif: { notes: [0, 1, 2, 3, 4, 5, 6], beats: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 2], bpm: 100, timbre: 'bell' },
@@ -96,7 +96,7 @@ export const SKYSEA: Species[] = [
     value: 2.7, tactic: '身子一拱就是一道弧，从这头扫到那头，别漏了格；拱出云面那一下，压竿松手。它低头喝水吸得凶：吸就放，吐就收。', lore: '雨后它从云里探下来，一头扎进这片海，一头扎进那片海，同时喝水。两个头从没见过面，但都知道对方渴不渴。',
   },
   {
-    id: 'crescendo', name: '鹏', epithet: '怒而飞', regions: ['skysea'], tier: 10, pow: 11, rarity: 5, clan: 'ancient', len: [4200, 4600], k: 0.004,
+    id: 'crescendo', name: 'Crescendo', epithet: '怒而飞', regions: ['skysea'], tier: 10, pow: 11, rarity: 5, clan: 'ancient', len: [4200, 4600], k: 0.004,
     zones: ['sky'], depth: [0, 500], chainOnly: true, baits: ['song'], style: 'tower', stat: { speed: 1.2, pull: 1.1, temper: 0.9 },
     moves: [{ id: 'skyrun', p: { dist: 60 } }, { id: 'gulp', p: { cycles: 3, inT: 1.4, outT: 1.4 } }, { id: 'tow', p: { speed: 14, dense: 0 } }, { id: 'song', w: 0.6 }, { id: 'wavewall', from: 2 }, { id: 'glide', from: 2 }, { id: 'vortex', from: 2, p: { speed: 10 } }, { id: 'chord', from: 3 }],
     strings: [{ seq: ['gulp', 'skyrun'] }, { seq: ['glide', 'gulp', 'vortex'], from: 2 }, { seq: ['chord', 'tow'], from: 3 }], motif: { notes: [4, 2, 0, 5, 9], beats: [2, 1, 1, 2, 6], bpm: 60, timbre: 'flute' },

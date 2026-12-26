@@ -3,35 +3,35 @@
 import type { Species } from '../../core/types';
 export const AURORA: Species[] = [
   {
-    id: 'capelin', name: '毛鳞鱼', epithet: '成群结队来搁浅', regions: ['aurora'], tier: 1, rarity: 1, clan: 'silver', len: [0.11, 0.2], k: 0.006,
+    id: 'capelin', name: 'Capelin', epithet: '成群结队来搁浅', regions: ['aurora'], tier: 1, rarity: 1, clan: 'silver', len: [0.11, 0.2], k: 0.006,
     zones: ['shore', 'ice', 'open'], depth: [0, 40], baits: ['shrimp', 'worm', 'shiny'], style: 'schooler', stat: { stam: 0.6, pull: 0.6, posture: 0.6 },
     moves: [{ id: 'mingle', p: { n: 2 } }, { id: 'cut', w: 0.5, p: { hold: 0.4, force: 0.7 } }], motif: { notes: [0, 2, 1], beats: [0.25, 0.25, 0.5], bpm: 152, timbre: 'glass' },
     look: { body: 'fusiform', h: 0.14, w: 0.09, jaw: 0.25, tail: 'fork', dorsal: { shape: 'triangle', size: 0.6, at: 0.52 }, col: { back: [0.07, 0.2, 0.13], side: [0.64, 0.74, 0.7], belly: [0.88, 0.92, 0.92], fin: [0.4, 0.46, 0.42] }, pat: { kind: 'stripesH', scale: 5, amt: 0.4, col: [0.05, 0.15, 0.12] }, shine: 0.9, irid: 0.25, swim: { freq: 1.7 } },
     value: 0.75, tactic: '一上钩就往鱼群里钻，满水都是它。别追最快的那条，找游得最别扭的，竿指过去停半拍。', lore: '每年开冰那几天，它们几万条一起冲上沙滩产卵，退潮时再一起回去。总有几条聊得太高兴，没赶上那趟浪。', schooling: 260,
   },
   {
-    id: 'seaangel', name: '冰海天使', epithet: '吃相请勿观看', regions: ['aurora'], tier: 1, rarity: 3, clan: 'jelly', len: [0.04, 0.09], k: 0.02,
+    id: 'seaangel', name: 'Sea Angel', epithet: '吃相请勿观看', regions: ['aurora'], tier: 1, rarity: 3, clan: 'jelly', len: [0.04, 0.09], k: 0.02,
     zones: ['ice', 'open'], depth: [5, 70], times: ['dawn', 'dusk', 'night'], baits: ['shrimp', 'glow', 'cold'], style: 'trickster', stat: { stam: 0.6, pull: 0.4, cunning: 1.4, posture: 0.65 },
     moves: [{ id: 'falsecue' }, { id: 'headshake', w: 0.8, p: { cycles: 1 } }, { id: 'cut', w: 0.5, p: { hold: 0.4, force: 0.6 } }], motif: { notes: [5, 7, 9], beats: [0.5, 0.5, 1], bpm: 88, timbre: 'glass' },
     look: { body: 'squid', h: 0.3, w: 0.26, eye: 0.3, tail: 'pointed', col: { back: [0.72, 0.8, 0.88], side: [0.8, 0.86, 0.92], belly: [0.88, 0.92, 0.95], fin: [0.82, 0.9, 0.95], accent: [0.95, 0.32, 0.06] }, pat: { kind: 'gradient', scale: 1, amt: 0.6, col: [0.9, 0.3, 0.05] }, translucent: 0.85, glow: { col: [1, 0.45, 0.12], amt: 0.35, kind: 'belly' }, extras: ['wings'], swim: { freq: 1.4, amp: 0.5 } },
     value: 1.9, tactic: '它摆出来的架势好看，全是假的。字发颤的时候别信字，看它头往哪摆：甩头就一松一紧，侧身就压反边。', lore: '远看是提着灯的小天使。近看它在吃饭：头顶裂开，伸出六条钩子。暖屋的孩子都会画它，只画前一半。', schooling: 24,
   },
   {
-    id: 'herring', name: '寒鲱', epithet: '话多，且不用嘴说', regions: ['aurora'], tier: 2, rarity: 1, clan: 'silver', len: [0.2, 0.38], k: 0.008,
+    id: 'herring', name: 'Herring', epithet: '话多，且不用嘴说', regions: ['aurora'], tier: 2, rarity: 1, clan: 'silver', len: [0.2, 0.38], k: 0.008,
     zones: ['open', 'ice', 'shore'], depth: [5, 120], times: ['dusk', 'night', 'dawn'], baits: ['shrimp', 'worm', 'shiny'], eats: ['seaangel'], style: 'schooler', stat: { stam: 0.75, pull: 0.8, speed: 1.1, posture: 0.7 },
     moves: [{ id: 'pulse', p: { n: 3, bpm: 132 } }, { id: 'dash', w: 0.7, p: { dist: 9 } }], motif: { notes: [2, 2, 3, 2], beats: [0.25, 0.25, 0.25, 0.75], bpm: 136, timbre: 'drum' },
     look: { body: 'fusiform', h: 0.23, w: 0.09, jaw: 0.3, eye: 1.1, belly: 0.25, tail: 'fork', tailSize: 1.1, dorsal: { shape: 'triangle', size: 0.7, at: 0.5 }, col: { back: [0.03, 0.09, 0.22], side: [0.58, 0.68, 0.8], belly: [0.9, 0.92, 0.94], fin: [0.25, 0.32, 0.42] }, pat: { kind: 'counter', scale: 1, amt: 0.7 }, shine: 1, irid: 0.45, swim: { freq: 1.4 } },
     value: 0.85, tactic: '它先噗噗噗放一串泡，那就是拍子；轮到你，跟着顿三下。冲出去时别拦，放两丈线它就累了。', lore: '寒鲱夜里靠放屁聊天，一串泡泡就是一句话。有支水师听见水下密语，屏息跟踪了半个月，最后截获三万条鲱鱼。', schooling: 200,
   },
   {
-    id: 'arcticcod', name: '北极鳕', epithet: '冰缝里的租客', regions: ['aurora'], tier: 2, rarity: 1, clan: 'bottom', len: [0.16, 0.36], k: 0.0078,
+    id: 'arcticcod', name: 'Arctic Cod', epithet: '冰缝里的租客', regions: ['aurora'], tier: 2, rarity: 1, clan: 'bottom', len: [0.16, 0.36], k: 0.0078,
     zones: ['ice'], depth: [0, 110], baits: ['shrimp', 'worm', 'cold'], eats: ['capelin', 'seaangel', 'herring', 'arcticcod'], style: 'diver', stat: { stam: 0.8, pull: 0.85, agility: 1.1, posture: 0.75 },
     moves: [{ id: 'reefrun', p: { depth: 5, speed: 1.2 } }, { id: 'burrow', w: 0.5, p: { n: 2, gap: 0.6 } }], motif: { notes: [3, 0, 3], beats: [0.5, 0.75, 0.25], bpm: 108, timbre: 'pluck' },
     look: { body: 'fusiform', h: 0.18, w: 0.12, head: 0.28, jaw: 0.35, eye: 1.4, tail: 'fork', tailSize: 0.8, dorsal: { shape: 'split', size: 0.8 }, col: { back: [0.13, 0.11, 0.1], side: [0.3, 0.27, 0.25], belly: [0.72, 0.72, 0.7], fin: [0.06, 0.055, 0.06] }, pat: { kind: 'mottle', scale: 12, amt: 0.35, col: [0.07, 0.06, 0.06] }, shine: 0.3 },
     value: 0.9, tactic: '冰底下全是它家的门。一咬钩就抬竿紧收，别让它把头塞进缝里；塞进去了就绷着弦，敲两下门。', lore: '它血里有样东西，叫水结不成冰。冬天整片海都硬了，只有它还软着，躺在冰缝里翻个身，嫌隔壁吵。', schooling: 40,
   },
   {
-    id: 'lumpsucker', name: '圆鳍鱼', epithet: '长了吸盘的皮球', regions: ['aurora'], tier: 3, rarity: 2, clan: 'bottom', len: [0.28, 0.55], k: 0.042,
+    id: 'lumpsucker', name: 'Lumpsucker', epithet: '长了吸盘的皮球', regions: ['aurora'], tier: 3, rarity: 2, clan: 'bottom', len: [0.28, 0.55], k: 0.042,
     zones: ['ice', 'shore'], depth: [2, 60], baits: ['shrimp', 'worm', 'plant'], eats: ['jelly'], style: 'clinger', stat: { speed: 0.6, pull: 1.05, posture: 1.1 },
     moves: [{ id: 'wallcling', p: { n: 4, gap: 0.48 } }, { id: 'puffup', w: 0.6, p: { cycles: 2 } }, { id: 'cut', w: 0.4 }],
     strings: [{ seq: ['puffup', 'wallcling'] }], motif: { notes: [0, 0, 2, 0], beats: [1, 0.5, 0.5, 1], bpm: 80, timbre: 'drum' },
@@ -39,7 +39,7 @@ export const AURORA: Species[] = [
     value: 1.2, tactic: '肚皮一贴冰就拔不动。弦绷紧，不急不慢顿四下，跟拔火罐一个道理。它鼓气时放，瘪了再收。', lore: '当爹的守着一窝卵，吸在石头上一个多月不吃不喝，浪打不走，海鸟啄也不走。等孩子都游出去了，它才想起来自己饿。',
   },
   {
-    id: 'icefish', name: '鳄冰鱼', epithet: '一身白血', regions: ['aurora'], tier: 3, rarity: 2, clan: 'bottom', len: [0.35, 0.68], k: 0.0065,
+    id: 'icefish', name: 'Icefish', epithet: '一身白血', regions: ['aurora'], tier: 3, rarity: 2, clan: 'bottom', len: [0.35, 0.68], k: 0.0065,
     zones: ['ice', 'deep'], depth: [30, 220], baits: ['fish', 'shrimp', 'cold'], eats: ['silver', 'arcticcod', 'lumpsucker', 'icefish'], style: 'spinner', stat: { speed: 0.95, pull: 0.95 },
     moves: [{ id: 'frostline' }, { id: 'dash', w: 0.8, p: { dist: 12 } }, { id: 'headshake', w: 0.5 }],
     strings: [{ seq: ['dash', 'frostline'] }], motif: { notes: [4, 3, 1], beats: [0.5, 0.5, 1.5], bpm: 84, timbre: 'glass' },
@@ -47,7 +47,7 @@ export const AURORA: Species[] = [
     value: 1.3, tactic: '它往外一窜，冷气跟着就顺线爬上来。竿头反着它的旋向画圈，两圈，把冰碴抖干净再收。慢了，线就脆。', lore: '它的血是透明的，没有一点红。冻铃的老渔婆说，颜色也是要花力气烧的，它把力气全省下来过冬了。',
   },
   {
-    id: 'arcticchar', name: '红点鲑', epithet: '红着肚皮逆水走', regions: ['aurora'], tier: 4, rarity: 2, clan: 'hunter', len: [0.45, 0.95], k: 0.011,
+    id: 'arcticchar', name: 'Arctic Char', epithet: '红着肚皮逆水走', regions: ['aurora'], tier: 4, rarity: 2, clan: 'hunter', len: [0.45, 0.95], k: 0.011,
     zones: ['shore', 'ice', 'open'], depth: [0, 45], times: ['dawn', 'day', 'dusk'], baits: ['fish', 'shiny', 'shrimp', 'live'], eats: ['silver', 'arcticchar'], style: 'jumper', stat: { speed: 1.2, agility: 1.15, stam: 0.95 },
     moves: [{ id: 'leap' }, { id: 'cut' }, { id: 'dash', w: 0.6 }, { id: 'triple', from: 2, w: 0.7 }],
     strings: [{ seq: ['cut', 'leap'] }, { seq: ['dash', 'triple'], from: 2 }], motif: { notes: [2, 4, 5, 7], beats: [0.25, 0.25, 0.5, 1], bpm: 132, timbre: 'flute' },
@@ -55,7 +55,7 @@ export const AURORA: Species[] = [
     value: 1.3, tactic: '横着切一下，紧跟着就是跳。出水那刻压竿松手，等它肚皮拍在水上再顿。急了会连跳三回，每回都得躬身。', lore: '它在河里出生，到海里发胖，年年秋天又红着肚子跳回河里去。问它图什么，它说瀑布上头那个小水坑，是它家。',
   },
   {
-    id: 'kingcrab', name: '帝王蟹', epithet: '横着走，有资格', regions: ['aurora'], tier: 4, rarity: 2, clan: 'shell', len: [0.8, 1.7], k: 0.003,
+    id: 'kingcrab', name: 'King Crab', epithet: '横着走，有资格', regions: ['aurora'], tier: 4, rarity: 2, clan: 'shell', len: [0.8, 1.7], k: 0.003,
     zones: ['ice', 'deep'], depth: [35, 260], baits: ['fish', 'blood', 'squid'], eats: ['bottom', 'kingcrab'], style: 'brawler', stat: { speed: 0.75, pull: 1.1, posture: 1.25, stam: 0.95 },
     moves: [{ id: 'zigzag', p: { flip: 2, force: 0.85 } }, { id: 'armor', w: 0.8 }, { id: 'suction', w: 0.5, p: { n: 3 } }],
     strings: [{ seq: ['zigzag', 'armor'] }], motif: { notes: [0, 3, 0, -2], beats: [0.5, 0.5, 0.5, 1], bpm: 100, timbre: 'drum' },
@@ -63,7 +63,7 @@ export const AURORA: Species[] = [
     value: 1.6, tactic: '它只会横着走，左两步右两步，竿就跟着往反边压。走累了缩成一团，隔着壳敲三下，它自己会开门。', lore: '每年要脱一回壳。脱壳那几天软得像豆腐，见谁都客气。新壳一硬，又开始横着走。',
   },
   {
-    id: 'wolffish', name: '花狼鱼', epithet: '牙口比脾气还坏', regions: ['aurora'], tier: 5, rarity: 2, clan: 'eel', len: [0.9, 1.8], k: 0.0085,
+    id: 'wolffish', name: 'Wolffish', epithet: '牙口比脾气还坏', regions: ['aurora'], tier: 5, rarity: 2, clan: 'eel', len: [0.9, 1.8], k: 0.0085,
     zones: ['ice', 'deep'], depth: [30, 260], baits: ['shrimp', 'squid', 'fish', 'live'], eats: ['shell', 'lumpsucker', 'icefish', 'halibut'], style: 'brawler', stat: { speed: 0.85, pull: 1.2, temper: 1.2 },
     moves: [{ id: 'headshake', p: { cycles: 3, inT: 0.5, outT: 0.45 } }, { id: 'burrow', w: 0.7 }, { id: 'charge', w: 0.6 }, { id: 'ram', from: 2, w: 0.5 }],
     strings: [{ seq: ['headshake', 'burrow'] }, { seq: ['charge', 'headshake'], from: 2 }], motif: { notes: [0, -1, 0, -2], beats: [0.25, 0.25, 0.25, 1], bpm: 116, timbre: 'drum' },
@@ -71,7 +71,7 @@ export const AURORA: Species[] = [
     value: 1.2, tactic: '咬住就甩头，咚咚咚三下，劲来你松，劲去你收。甩完往石缝里退，绷紧弦把它敲出来。手指别往它嘴边送。', lore: '专嚼螃蟹和海胆，一年嚼坏一口牙，冬天全掉光，躲在洞里喝汤等新牙。夫妻俩守一个洞，一守就是一辈子。',
   },
   {
-    id: 'halibut', name: '庸鲽', epithet: '一扇会跑的门板', regions: ['aurora'], tier: 5, rarity: 2, clan: 'bottom', len: [1.2, 2.6], k: 0.0115,
+    id: 'halibut', name: 'Halibut', epithet: '一扇会跑的门板', regions: ['aurora'], tier: 5, rarity: 2, clan: 'bottom', len: [1.2, 2.6], k: 0.0115,
     zones: ['deep', 'open', 'ice'], depth: [50, 500], baits: ['fish', 'squid', 'live'], eats: ['silver', 'icefish', 'arcticchar'], style: 'clinger', stat: { speed: 0.75, pull: 1.3, stam: 1.1 },
     moves: [{ id: 'suction', p: { n: 4 } }, { id: 'dive', w: 0.8, p: { depth: 16 } }, { id: 'sweep', from: 2, w: 0.7 }, { id: 'deadweight', from: 2 }],
     strings: [{ seq: ['dive', 'suction'] }, { seq: ['sweep', 'deadweight'], from: 2 }], motif: { notes: [-2, 0, -2], beats: [2, 1, 2], bpm: 56, timbre: 'horn' },
@@ -79,7 +79,7 @@ export const AURORA: Species[] = [
     value: 1.35, tactic: '别死拽，它吸在海底比船还重。抬竿时停手，落竿时收线，四个来回揭起一个角，剩下的自己就跟上来了。', lore: '名字里那个「庸」字，据说是它自己要的。活了四十年，长到一扇门那么大，逢人还说自己平平无奇。',
   },
   {
-    id: 'auroraribbon', name: '垂霄', epithet: '极光的线头', regions: ['aurora'], tier: 5, rarity: 5, clan: 'spirit', len: [2.4, 3.9], k: 0.0009,
+    id: 'auroraribbon', name: 'Aurora Ribbon', epithet: '极光的线头', regions: ['aurora'], tier: 5, rarity: 5, clan: 'spirit', len: [2.4, 3.9], k: 0.0009,
     zones: ['ice'], depth: [0, 90], spots: ['s7'], weathers: ['aurora'], baits: ['glow', 'song', 'spirit', 'shiny'], style: 'drifter', stat: { pull: 0.75, speed: 1.05, agility: 1.3, cunning: 1.2 },
     moves: [{ id: 'wrap', p: { n: 4, gap: 0.85 } }, { id: 'song', w: 0.7 }, { id: 'serpentine', from: 2 }, { id: 'glide', from: 2, w: 0.8 }],
     strings: [{ seq: ['song', 'wrap'] }, { seq: ['serpentine', 'glide'], from: 2 }], motif: { notes: [7, 5, 4, 2, 4], beats: [1, 0.5, 0.5, 1, 2], bpm: 66, timbre: 'glass' },
@@ -87,7 +87,7 @@ export const AURORA: Species[] = [
     value: 2.6, tactic: '它绕着线走，一格一格，顺着光扫竿，别抢。唱起来就把弦调到那个音上稳住。抓得太紧，它会散成天上那种光。', lore: '极光垂到海面的那一点，其实是系着的。有人剪断过一根，从此每年冬天，北边的天总少一块绿。',
   },
   {
-    id: 'snowplow', name: '陟冰', epithet: '背着一块冬天上来', regions: ['aurora'], tier: 6, rarity: 3, clan: 'ancient', len: [1.8, 3.2], k: 0.02,
+    id: 'snowplow', name: 'Snowplow', epithet: '背着一块冬天上来', regions: ['aurora'], tier: 6, rarity: 3, clan: 'ancient', len: [1.8, 3.2], k: 0.02,
     zones: ['ice', 'open'], depth: [10, 180], times: ['dawn', 'day'], baits: ['cold', 'plant', 'worm', 'live'], eats: ['bottom', 'arcticchar', 'wolffish'], style: 'brawler', stat: { speed: 0.9, pull: 1.15, posture: 1.2 },
     moves: [{ id: 'charge', p: { speed: 0.9 } }, { id: 'armor', w: 0.7 }, { id: 'frostline', w: 0.6 }, { id: 'ram', from: 2 }],
     strings: [{ seq: ['armor', 'charge'] }, { seq: ['frostline', 'ram'], from: 2 }], motif: { notes: [0, 2, 1, 4], beats: [1, 1, 0.5, 1.5], bpm: 76, timbre: 'drum' },
@@ -95,7 +95,7 @@ export const AURORA: Species[] = [
     value: 1.6, tactic: '它从底下顶着冰往船上撞。弦一松就拼命收，看见冰块到跟前了松手侧身。背上那块冰替它挡着，敲三下才露出鱼来。', lore: '立春那几天，冰底下的鱼嫌闷，就把冰背起来往上走。春天不是自己来的，是它们一条一条顶上来的。',
   },
   {
-    id: 'lionsmane', name: '狮鬃水母', epithet: '披头散发的太阳', regions: ['aurora'], tier: 6, rarity: 2, clan: 'jelly', len: [1.6, 3.6], k: 0.008,
+    id: 'lionsmane', name: "Lion's Mane", epithet: '披头散发的太阳', regions: ['aurora'], tier: 6, rarity: 2, clan: 'jelly', len: [1.6, 3.6], k: 0.008,
     zones: ['open', 'deep'], depth: [0, 130], baits: ['shrimp', 'fish', 'squid', 'glow'], eats: ['silver', 'lumpsucker', 'arcticchar', 'auroraribbon', 'lionsmane'], style: 'spinner', stat: { speed: 0.6, pull: 1.05, stam: 1.05, posture: 0.9 },
     moves: [{ id: 'roll', p: { turns: 2.5 } }, { id: 'gulp', w: 0.6 }, { id: 'shock', w: 0.7 }, { id: 'twist', from: 2 }],
     strings: [{ seq: ['gulp', 'roll'] }, { seq: ['shock', 'twist'], from: 2 }], motif: { notes: [2, 3, 2, 0, 2], beats: [1, 0.5, 0.5, 1, 1], bpm: 64, timbre: 'voice' },
@@ -103,7 +103,7 @@ export const AURORA: Species[] = [
     value: 1.2, tactic: '触手打着旋缠上来，反着它转，转够了再收；后头它会转到一半变卦。伞边一亮就是要蜇人，什么都别碰。', lore: '触手能拖出三十多米，比大多数船都长。被蜇过的人想找它讲理，绕着它划了一整圈，没找着脸。',
   },
   {
-    id: 'greenlandshark', name: '睡鲨', epithet: '四百年没睡醒', regions: ['aurora'], tier: 7, rarity: 3, clan: 'ancient', len: [4, 6.6], k: 0.0085,
+    id: 'greenlandshark', name: 'Greenland Shark', epithet: '四百年没睡醒', regions: ['aurora'], tier: 7, rarity: 3, clan: 'ancient', len: [4, 6.6], k: 0.0085,
     zones: ['deep'], depth: [60, 900], chainOnly: true, baits: ['live', 'blood'], eats: ['halibut', 'hunter', 'eel', 'snowplow', 'beluga'], style: 'lurker', stat: { speed: 0.55, pull: 1.08, stam: 1.08, temper: 0.75 },
     moves: [{ id: 'feign', p: { dur1: 2.2 } }, { id: 'suction', w: 0.9, p: { n: 6 } }, { id: 'headshake', w: 0.4, p: { inT: 0.9, outT: 0.9 } }, { id: 'deadweight', from: 2 }, { id: 'sounding', from: 2, w: 0.8, p: { speed: 1 } }, { id: 'tow', from: 3, p: { speed: 4.5, turnEvery: 3 } }],
     strings: [{ seq: ['suction', 'feign'] }, { seq: ['deadweight', 'feign', 'sounding'], from: 2 }, { seq: ['feign', 'tow'], from: 3 }], motif: { notes: [0, -3, -2], beats: [3, 2, 3], bpm: 44, timbre: 'horn' },
@@ -111,7 +111,7 @@ export const AURORA: Species[] = [
     value: 1.6, tactic: '它翻白肚的时候先别乐，十回有九回是睡着了。手停住，看它眼睛，一转就立刻顿。沉下去的时候上下提，别死拉。', lore: '一年长一指宽，能活四百年。身上那枚鱼叉锈得看不出字号，暖屋的人说是太爷爷的太爷爷丢的，让它先留着。',
   },
   {
-    id: 'beluga', name: '白鲸', epithet: '海上金丝雀', regions: ['aurora'], tier: 7, rarity: 3, clan: 'whale', len: [4, 5.6], k: 0.0143,
+    id: 'beluga', name: 'Beluga', epithet: '海上金丝雀', regions: ['aurora'], tier: 7, rarity: 3, clan: 'whale', len: [4, 5.6], k: 0.0143,
     zones: ['deep', 'open'], depth: [0, 350], baits: ['song', 'fish', 'squid'], eats: ['halibut', 'arcticchar', 'silver', 'auroraribbon'], style: 'singer', stat: { speed: 0.95, pull: 1, cunning: 1.2, temper: 0.9 },
     moves: [{ id: 'song' }, { id: 'pulse', w: 0.8, p: { n: 5, bpm: 108 } }, { id: 'puffup', w: 0.6, p: { cycles: 2 } }, { id: 'bolt', w: 0.5 }, { id: 'glide', from: 2 }, { id: 'chord', from: 3 }],
     strings: [{ seq: ['pulse', 'song'] }, { seq: ['puffup', 'song', 'glide'], from: 2 }, { seq: ['pulse', 'chord'], from: 3 }], motif: { notes: [4, 5, 7, 9, 7, 5], beats: [0.5, 0.25, 0.5, 0.25, 0.5, 1], bpm: 104, timbre: 'voice' },
@@ -119,7 +119,7 @@ export const AURORA: Species[] = [
     value: 1.6, tactic: '它唱一个音，你就把弦收到那个音上，稳住别抖。吐泡泡换调的时候，吐就放，停就收。它高兴了会连唱三个考你。', lore: '一声能拐七个弯。它学风，学船橹，还学会了冻铃渔婆喊孙子吃饭。孙子出海那年，它每天傍晚替她喊一遍。', schooling: 5,
   },
   {
-    id: 'orca', name: '逆戟', epithet: '黑白两道，通吃', regions: ['aurora'], tier: 8, rarity: 4, clan: 'hunter', len: [6.8, 9.4], k: 0.0125,
+    id: 'orca', name: 'Orca', epithet: '黑白两道，通吃', regions: ['aurora'], tier: 8, rarity: 4, clan: 'hunter', len: [6.8, 9.4], k: 0.0125,
     zones: ['open', 'deep', 'ice'], depth: [0, 400], chainOnly: true, baits: ['live'], eats: ['whale', 'snowplow', 'greenlandshark', 'lionsmane'], style: 'runner', stat: { speed: 1.25, pull: 1.04, agility: 1.15, cunning: 1.35 },
     moves: [{ id: 'tow', p: { speed: 10.5, turnEvery: 1.8 } }, { id: 'leap', w: 0.7, p: { height: 1.2 } }, { id: 'bolt', w: 0.8 }, { id: 'wavewall', from: 2 }, { id: 'sweep', from: 2, w: 0.8 }, { id: 'ram', from: 3 }],
     strings: [{ seq: ['leap', 'tow'] }, { seq: ['bolt', 'sweep', 'wavewall'], from: 2 }, { seq: ['ram', 'tow'], from: 3 }], motif: { notes: [0, 4, 0, 5, 3], beats: [0.5, 0.25, 0.5, 0.25, 1], bpm: 120, timbre: 'horn' },
@@ -127,7 +127,7 @@ export const AURORA: Species[] = [
     value: 2.1, tactic: '跳完就跑，船头始终冲着它，对正了才收线。尾巴一拍是要推浪掀你，正面骑上去。它轻易不撞船，除非你露了侧舷。', lore: '一家四口排成一排，推浪把浮冰上的海豹冲下来，冲下来又放回去，再冲一遍。看了半天才明白，是在教小的。', schooling: 4,
   },
   {
-    id: 'icebreaker', name: '玄冰犀', epithet: '一角破开北边的门', regions: ['aurora'], tier: 9, pow: 9.5, rarity: 5, clan: 'whale', len: [48, 60], k: 0.012,
+    id: 'icebreaker', name: 'Icebreaker', epithet: '一角破开北边的门', regions: ['aurora'], tier: 9, pow: 9.5, rarity: 5, clan: 'whale', len: [48, 60], k: 0.012,
     zones: ['deep'], depth: [0, 900], chainOnly: true, baits: ['live'], eats: ['orca', 'greenlandshark'], style: 'tower', stat: { stam: 0.95, pull: 1.15, posture: 1.1 },
     moves: [{ id: 'charge' }, { id: 'frostline', p: { turns: 3 } }, { id: 'song', w: 0.7 }, { id: 'ram', from: 2 }, { id: 'sounding', from: 2 }, { id: 'wavewall', from: 2 }, { id: 'twist', from: 2, w: 0.8 }, { id: 'tow', from: 3, p: { speed: 10 } }, { id: 'chord', from: 3 }],
     strings: [{ seq: ['frostline', 'charge'] }, { seq: ['sounding', 'ram', 'wavewall'], from: 2 }, { seq: ['chord', 'twist', 'tow'], from: 3 }], motif: { notes: [0, -2, 0, 3, -2], beats: [2, 1, 1, 2, 4], bpm: 52, timbre: 'horn' },
@@ -135,7 +135,7 @@ export const AURORA: Species[] = [
     value: 3, tactic: '它撞船之前，线先结霜：先把圈画完，再收线迎它。沉下去就抬竿顶住，浮上来那一下推浪最凶。角尖发亮时，别站在它正前方。', lore: '角是冰的，每年冬天长一寸，开春也不化。它用角在冰原上划出水道，各族的鱼跟在后头过冬。霜门的门，就是它开的。',
   },
   {
-    id: 'whiteout', name: '玄英', epithet: '冬天本人', regions: ['aurora'], tier: 10, pow: 10, rarity: 5, clan: 'whale', len: [700, 760], k: 0.01,
+    id: 'whiteout', name: 'Whiteout', epithet: '冬天本人', regions: ['aurora'], tier: 10, pow: 10, rarity: 5, clan: 'whale', len: [700, 760], k: 0.01,
     zones: ['deep'], depth: [0, 900], chainOnly: true, baits: ['song'], style: 'tower', stat: { speed: 0.6, pull: 1.2, temper: 0.8 },
     moves: [{ id: 'roll', p: { turns: 4 } }, { id: 'frostline', p: { turns: 3 } }, { id: 'song', w: 0.7 }, { id: 'sounding', from: 2 }, { id: 'wavewall', from: 2 }, { id: 'deadweight', from: 2 }, { id: 'glide', from: 2 }, { id: 'chord', from: 3 }],
     strings: [{ seq: ['frostline', 'roll'] }, { seq: ['sounding', 'roll', 'wavewall'], from: 2 }, { seq: ['chord', 'deadweight'], from: 3 }], motif: { notes: [-3, -3, -1, 0, -3], beats: [2, 1, 1, 2, 3], bpm: 44, timbre: 'voice' },
