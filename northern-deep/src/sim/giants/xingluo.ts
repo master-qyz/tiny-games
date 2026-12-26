@@ -41,7 +41,7 @@ const DEF: GiantDef = {
       },
       judged(g, e) { reward(g, e, { tune: 0.26, rhythm: 0.24, still: 0.12 }); }, broke(g, i) { lit(g, i); g.busy = i === 4 ? 4.5 : 3.2; } },
     { share: 0.32, gap: [2.4, 3.8], parts: ['翼一', '翼二', '翼三', '翼四'].map((id) => ({ id, r: 6 })),
-      enter(g) { g.busy = 7; g.emit('wing'); g.d.lit1 = 5; g.say('那不是倒影', 5); },
+      enter(g) { g.busy = 7; g.emit('wing'); g.d.lit1 = 5; },
       step(g, dt) {
         const d = g.d, w = 0.35 + 0.65 * ((g.pi + (1 - g.left)) / 4); d.wing = step(d.wing!, w, g.busy > 0 ? 0.09 : 0.03, dt); d.flap = Math.max(0, (d.flap ?? 0) - dt * 0.45); // 翅膀越抬越高，星空跟着斜
         face(g, -1.17, g.busy > 0 ? 0.07 : 0.03, dt); d.broll = to(d.broll!, -0.1 * d.wing!, 0.4, dt); d.by = to(d.by!, -5, 0.3, dt);
@@ -50,7 +50,7 @@ const DEF: GiantDef = {
       },
       judged(g, e) { reward(g, e, { tune: 0.24, rhythm: 0.22, track: 0.2, steer: 0.16 }); if (e.tech === 'steer') g.rock(g.move ? 1.6 : 1); }, broke(g, i) { lit(g, i); g.busy = i === 3 ? 4 : 3.4; } },
     { share: 0.38, gap: [2.2, 3.6], parts: ['津一', '津二', '津三', '津四', '津五'].map((id) => ({ id, r: 6 })),
-      enter(g) { Object.assign(g.d, { lit1: 5, lit2: 4, wing: Math.max(g.d.wing!, 0.6) }); g.busy = 9; g.emit('galaxy'); g.say('水从两边往下淌', 6); },
+      enter(g) { Object.assign(g.d, { lit1: 5, lit2: 4, wing: Math.max(g.d.wing!, 0.6) }); g.busy = 9; g.emit('galaxy'); },
       step(g, dt) {
         const d = g.d; d.wing = step(d.wing!, 0.24 + 0.12 * Math.sin(g.t * 0.22), 0.12, dt); d.rise = step(d.rise!, 1, 0.1, dt); d.gal = step(d.gal!, 0.35 + 0.65 * ((g.pi + 1 - g.left) / 5), 0.12, dt); face(g, 0.32, g.busy > 0 ? 0.09 : 0.03, dt); d.broll = to(d.broll!, 0.03 * Math.sin(g.t * 0.3), 0.6, dt); d.by = to(d.by!, -2.6, 0.4, dt); d.bpitch = to(d.bpitch!, 0.012, 0.3, dt);
         sway(g, { dist: 19, depth: -1.2, amp: 1.6, om: 0.4 }); if (g.guide(wrapPi(d.byaw! + 1.42 + 0.5 * Math.sin(g.t * 0.5)))) d.rush = to(d.rush ?? 0, 1, 1.5, dt); else d.rush = to(d.rush ?? 0, 0, 1, dt); carry(g, dt, g.busy > 0 ? 1.1 : d.rush! > 0.2 ? 0.5 : 4);

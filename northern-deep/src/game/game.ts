@@ -27,7 +27,8 @@ import { Director } from './camera';
 import { Cine } from './cine';
 import { Harbor } from './harbor';
 import { Input } from './input';
-import { dream, omen } from './perks';
+import { omen } from './perks';
+import { Voyage } from './voyage';
 import { guess, Perf } from './perf';
 import { Photo } from './photo';
 import { currentSlot, listSlots, setSlot, storageOk, store } from './saves';
@@ -86,14 +87,14 @@ export class Game {
     const v = this.progress.s; if (v.docked && this.st.land.harbors.some((h) => sameHarbor(h.id, v.docked))) { this.enterHarbor(this.st.land.harbors.find((h) => sameHarbor(h.id, v.docked))!.id, true); } else { const p = v.pos, ok = this.st.depthAt(p.x, p.z) > this.st.ship.draft + 0.5; if (ok) this.sail.place(p.x, p.z, p.yaw); else { const o = this.offing(this.st.land.harbors[0]?.id); this.sail.place(o.x, o.z, o.yaw); } this.toSail(true); }
     if (away > 600) this.apply(this.progress.arrive({ kind: 'offline', id: '', v: away })); await this.ui.fade(0, 1);
   }
-  save(_why = '') { if (this.mode === 'boot' || this.mode === 'title') return; if (!this.progress.s.flags.opening_done) return; this.stash(); this.autoT = 0; const e = store(this.slot).write(this.progress.s as Save); if (e) this.ui.toast(e, 'bad'); }
+  save(_why = '') { if (this.mode === 'boot' || this.mode === 'title') return; if (!this.progress.s.flags.opening_done) return; if (!this.voyage.on) this.stash(); this.autoT = 0; const e = store(this.slot).write(this.progress.s as Save); if (e) this.ui.toast(e, 'bad'); }
   private stash() { const b = this.sail.s; (this.progress.s as Save).pos = { x: b.x, z: b.z, yaw: b.yaw }; }
 
   // ───── 换海 ─────
   /** 近海一个能停的点：离港口 d 米，船头对着岛 */
   offing(id?: string, d = 150) { const h = this.st.land.harbors.find((x) => x.id === id) ?? this.st.land.harbors[0]; if (!h) return { x: 0, z: this.st.region.radius * 0.5, yaw: 0 }; const def = this.st.region.islands.find((i) => i.id === h.id)!, a0 = Math.atan2(h.berth.z - def.z, h.berth.x - def.x); let best = { x: h.berth.x, z: h.berth.z, yaw: h.berth.yaw }; for (const da of [0, 0.4, -0.4, 0.8, -0.8]) for (let r = d; r > 25; r -= 15) { const x = h.berth.x + Math.cos(a0 + da) * r, z = h.berth.z + Math.sin(a0 + da) * r; if (Math.hypot(x, z) < this.st.region.radius * 0.94 && this.st.depthAt(x, z) > 5 && !this.st.land.collide(x, z, 12)) return { x, z, yaw: Math.atan2(-(def.x - x), -(def.z - z)) + 0.22 }; best = { x, z, yaw: best.yaw }; } return best; }
-  private async enterWorld(id: RegionId, onProgress?: (k: number) => void) {
-    this.busy = true; const s = this.progress.s; this.sailing.reset(); this.harbor.leave(); await this.st.load(id, s.flags as Record<string, number>, s.seed, { day: s.day, time: s.time }, onProgress); this.audio.setRegion(this.st.region); this.shipKey = ''; this.sync(); this.st.sky.settle(); this.perf?.rest(5); this.busy = false;
+  async enterWorld(id: RegionId, onProgress?: (k: number) => void, over: Record<string, number> = {}) {
+    this.busy = true; const s = this.progress.s; this.sailing.reset(); this.harbor.leave(); await this.st.load(id, { ...this.landFlags(), ...over }, s.seed, { day: s.day, time: s.time }, onProgress); this.audio.setRegion(this.st.region); this.shipKey = ''; this.sync(); this.st.sky.settle(); this.perf?.rest(5); this.busy = false;
   }
   /** 去另一片海。to 为港口 id 时直接靠过去 */
   async travel(id: RegionId, to?: string) {
@@ -106,7 +107,10 @@ export class Game {
   private beacon(region: RegionId, harbor: string) { if (!this.beaconOk(region, harbor) || (this.mode !== 'sail' && this.mode !== 'cast') || this.angling.fighting) { this.ui.toast('灯光照不到那儿', 'bad'); return; } if (this.mode === 'cast') this.angling.leave(); this.audio.play('horn.light', { v: 0.7 }); if (region === this.st.region.id) this.enterHarbor(harbor); else void this.travel(region, harbor); }
   /** 装备与船变了就换模型 */
   private sync() { setSecretSlack(this.progress.fx('secretHour')); const s = this.progress.s, d = this.progress.shipNow(), G = s.presets[s.preset]!.gear, look = (id: string | undefined, d0: string) => GEAR_MAP.get(id ?? '')?.look ?? d0, gear = { rod: look(G.rod, 'bamboo'), reel: look(G.reel, 'wood'), line: look(G.line, 'silk') }, k = [s.ship, JSON.stringify(s.shipMods), gear.rod, gear.reel, gear.line, d.speed, s.paint].join('|'); if (k === this.shipKey) return; this.shipKey = k; this.sail.setShip(d, s.shipMods); this.st.setShip(d, gear, s.shipMods); }
-  worldFlags() { if (this.st?.land) { this.st.setFlags(this.progress.s.flags as Record<string, number>); if (this.harbor.view) this.harbor.place(); } }
+  readonly voyage = new Voyage(this);
+  /** 海岛画面要看的开关：剧情开关，加归岛各处修到几级 */
+  private landFlags(): Record<string, number> { const s = this.progress.s; return { ...(s.flags as Record<string, number>), ...Object.fromEntries(Object.entries(s.home).map(([k, v]) => ['home_' + k, v])) }; }
+  worldFlags() { if (this.st?.land && !this.voyage.on) { this.st.setFlags(this.landFlags()); if (this.harbor.view) this.harbor.place(); } }
 
   // ───── 状态切换 ─────
   toSail(cut = false) { this.mode = 'sail'; this.ui.mode('sail'); this.input.setMode('sail'); this.input.stopGear(); this.cam.to('sail', cut ? 0 : 1); if (cut) this.cam.snap(); this.audio.scene(this.seaMusic()); this.st.angler.mode = 'idle'; this.st.line.on = false; }
@@ -144,7 +148,7 @@ export class Game {
       case 'resume': this.ui.close(); return; case 'eye': this.st.splitOn = !this.st.splitOn; this.audio.play(this.st.splitOn ? 'water.dive' : 'water.surface', { v: 0.6 }); return; case 'photo': this.photoToggle(); return;
       case 'quit': this.ui.close(); this.save('quit'); setTimeout(() => location.reload(), 60); return; case 'baitbox': this.ui.open('loadout', { slot: 'bait' }); return; case 'anchor': this.input.stopGear(); this.audio.play('boat.anchor'); return;
     }
-    if (a === 'omen') { void omen(this); return; } if (a.startsWith('replay:')) { dream(this, a.slice(7)); return; }
+    if (a === 'omen') { void omen(this); return; } if (a.startsWith('replay:')) { void this.voyage.dream(a.slice(7)); return; } if (a === 'expedition:fight') { void this.voyage.fight(); return; } if (a === 'expedition:home') { void this.voyage.home(true); return; }
     const [k, ...r] = a.split(':'); if (k === 'beacon') { this.beacon(r[0] as RegionId, r[1]!); return; } if (k === 'travel') { const [reg, h] = r; void this.travel(reg as RegionId, h); return; }
     if (this.mode === 'cast' && this.angling.act(a)) return; if (this.mode === 'harbor') { if (this.harbor.act(a)) return; if (k === 'goto' || k === 'dock') { void this.leaveHarbor().then(() => this.sailing.act(a)); return; } } if (this.mode === 'sail' || (this.mode === 'cast' && !this.angling.fighting)) { if (this.mode === 'cast' && (k === 'goto' || k === 'dock')) this.angling.leave(); if (this.sailing.act(a)) return; }
   }

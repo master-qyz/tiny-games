@@ -65,10 +65,10 @@ const DEF: GiantDef = {
     Object.assign(g.d, { bx: KUN.ix, bz: KUN.iz, by: 0, byaw: Math.PI, stand: 1, sx: STAND[0], sy: STAND[1], sz: STAND[2], rise: 0, eye: 0, items: 0, sink: 0, heart: 0, fin: -1 }); // stand=1：人站在灯塔上，船不在画里
   },
   phases: [
-    seg(1, 0.22, 0.06, 0, [2.8, 4.4], (g) => { g.busy = 16; g.d.sink = 1e-3; g.emit('sink'); g.say('钩落下去，很久很久', 8); for (let i = 1; i <= 3; i++) g.after(9 + i * 1.1, () => { g.emit('knock', i); g.S.vibK = 0.9; }); g.after(14.6, () => { g.emit('answer', 3); g.S.vibK = 1; g.d.lurch = 0.012; }); }),
-    seg(2, 0.24, 0.42, 0.06, [2.6, 4.2], (g) => { g.busy = 12; g.emit('well'); g.after(2.5, () => { g.emit('rise'); g.d.lurch = 0.06; }); g.after(8, () => g.say('远处的海抬起来了', 5)); }),
+    seg(1, 0.22, 0.06, 0, [2.8, 4.4], (g) => { g.busy = 16; g.d.sink = 1e-3; g.emit('sink'); for (let i = 1; i <= 3; i++) g.after(9 + i * 1.1, () => { g.emit('knock', i); g.S.vibK = 0.9; }); g.after(14.6, () => { g.emit('answer', 3); g.S.vibK = 1; g.d.lurch = 0.012; }); }),
+    seg(2, 0.24, 0.42, 0.06, [2.6, 4.2], (g) => { g.busy = 12; g.emit('well'); g.after(2.5, () => { g.emit('rise'); g.d.lurch = 0.06; }); }),
     seg(3, 0.12, 0.5, 1, [2.6, 4], (g) => { g.busy = 14; g.after(1.5, () => g.emit('eye')); g.after(11, () => g.emit('look')); }),
-    seg(4, 0.24, 0.55, 0.5, [2.4, 3.8], (g) => { g.busy = 10; g.emit('doze'); g.after(5, () => g.emit('call')); g.after(6, () => g.say('有人在很深的地方，倒着哼那支曲子', 6)); }),
+    seg(4, 0.24, 0.55, 0.5, [2.4, 3.8], (g) => { g.busy = 10; g.emit('doze'); g.after(5, () => g.emit('call')); }),
     seg(5, 0.18, 0.85, 0.9, [2, 3.4], (g) => { g.busy = 9; g.d.rope = 1; g.emit('rope'); g.after(3, () => { g.emit('rise'); g.d.lurch = 0.05; }); }),
   ],
   release(g, dt, k) {

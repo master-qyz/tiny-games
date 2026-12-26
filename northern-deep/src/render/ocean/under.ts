@@ -34,8 +34,9 @@ export class Under {
         vec3 src = textureLod(tSrc, duv, 0.0).rgb; float under = 1.0 - smoothstep(-0.7, 0.7, e / w);
         float dz = textureLod(tDepth, duv, 0.0).r, dist = min(linZ(dz) / max(-rc.z, 0.05), 4000.0), L = max(0.0, dist - uD); if (dz > 0.99999) L = 4000.0;
         float cd = max(0.0, -(uCam.y + rd.y * uD)); vec3 wp = uCam + rd * dist; float od = clamp(-wp.y, 0.0, 200.0);
-        vec3 K = mediumK(), T = exp(-K * L), fog = mediumCol(rd, cd + min(L, uClarity * 0.5) * max(-rd.y, 0.0) * 0.45);
-        vec3 c = src * T * exp(-uAbsorb * od * 0.45) + fog * (1.0 - T);
+        float Lv = L * L / (L + 4.5); // 近处少隔一层水：几米内的鱼和珊瑚要留得住本色
+        vec3 K = mediumK(), T = exp(-K * Lv), fog = mediumCol(rd, cd + min(L, uClarity * 0.5) * max(-rd.y, 0.0) * 0.45);
+        vec3 c = src * T * exp(-uAbsorb * od * 0.34) + fog * (1.0 - T);
         #if ${steps} > 0
         { vec3 sr = normalize(vec3(uSunDir.x, max(uSunDir.y, 0.3) * 1.5, uSunDir.z)); float mx = max(min(L, uClarity * 0.85), 1e-3), acc = 0.0, j = ign(gl_FragCoord.xy + 5.588 * floor(mod(uTime * 30.0, 32.0)));
           for (int i = 0; i < ${steps}; i++) { float t = mx * (float(i) + 0.22 + 0.56 * j) / ${steps}.0; t = t * (0.3 + 0.7 * t / mx); vec3 p = uCam + rd * (uD + t); if (p.y > 0.0) continue; vec2 q = p.xz - sr.xz / sr.y * p.y; // 沿折射后的阳光投影回水面取焦散，亮处就是光柱

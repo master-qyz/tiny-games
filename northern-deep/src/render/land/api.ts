@@ -10,7 +10,7 @@ export interface IslandCtx {
   /** 世界坐标高度与坡度（0 平 .. 1 竖直） */
   heightAt(x: number, z: number): number; slopeAt(x: number, z: number): number; normalAt(x: number, z: number, out: THREE.Vector3): THREE.Vector3;
 }
-export interface Part { object: THREE.Object3D; update?(env: EnvState, f: FrameInfo): void; /** 离相机远时降级，d 为到岛心距离 */ lod?(d: number): void; colliders?: { x: number; z: number; r: number }[]; dispose(): void }
+export interface Part { object: THREE.Object3D; update?(env: EnvState, f: FrameInfo): void; /** 离相机远时降级，d 为到岛心距离 */ lod?(d: number): void; /** 归岛建设等级 home_* 变化 */ setFlags?(flags: Record<string, number>): void; colliders?: { x: number; z: number; r: number }[]; dispose(): void }
 /** 港口台地：地形保证以该点为心、半径 pad 内平整，高度 2.2 m；从台地向外 berthOut 米处水深 ≥4 m */
 export interface HarborPad { x: number; z: number; pad: number; y: number; /** 朝海方向 */ dir: [number, number]; berthOut: number }
 export function harborPad(d: IslandDef): HarborPad | null {
@@ -22,6 +22,6 @@ export function harborPad(d: IslandDef): HarborPad | null {
 export function landmarkSpot(d: IslandDef): { x: number; z: number } { const a = d.seed * 2.399, k = d.r * (d.landmark === 'lighthouse' ? 0.62 : d.landmark === 'crater' || d.landmark === 'icespire' ? 0 : 0.35); return { x: d.x + Math.cos(a) * k, z: d.z + Math.sin(a) * k }; }
 // parts/index.ts 需导出：
 export type BuildFlora = (c: IslandCtx) => Part;
-export type BuildHarbor = (c: IslandCtx, pad: HarborPad) => Part & { view: HarborView };
-export type BuildLandmark = (c: IslandCtx) => Part | null;
+export type BuildHarbor = (c: IslandCtx, pad: HarborPad, flags?: Record<string, number>) => Part & { view: HarborView };
+export type BuildLandmark = (c: IslandCtx, flags?: Record<string, number>) => Part | null;
 export type BuildRocks = (c: IslandCtx) => Part;

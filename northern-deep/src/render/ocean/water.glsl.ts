@@ -61,16 +61,17 @@ vec2 rainGrad(vec2 p) { vec2 g = vec2(0.0);
 /** 屏幕空间反射。返回 rgb + 置信度；a<0 表示屏幕内看到的是天空 */
 vec4 ssr(vec3 wp, vec3 R, float dist) { // 步进不加抖动：没有时域累积来抹平，抖动只会变成满海的椒盐点；漏掉的细节交给四次折半细化
   vec3 o = (uView * vec4(wp, 1.0)).xyz, d = mat3(uView) * R; if (d.z > 0.85) return vec4(0.0);
-  float len = min(1600.0, 320.0 + dist * 30.0); if (o.z + d.z * len > -uNear) len = (-uNear - o.z) / d.z * 0.98; vec3 e = o + d * len;
+  float len = 1800.0; // 步子按屏幕距离走，射线放长不会变稀；短了近处水面就照不见远峰
+  if (o.z + d.z * len > -uNear) len = (-uNear - o.z) / d.z * 0.98; vec3 e = o + d * len;
   vec4 a = uProj * vec4(o, 1.0), b = uProj * vec4(e, 1.0); float k0 = 1.0 / a.w, k1 = 1.0 / b.w; vec2 u0 = a.xy * k0 * 0.5 + 0.5, u1 = b.xy * k1 * 0.5 + 0.5, du = u1 - u0;
   vec2 lim = mix((vec2(0.0) - u0) / du, (vec2(1.0) - u0) / du, step(0.0, du)); float tm = min(1.0, min(lim.x, lim.y)); if (tm <= 0.0) return vec4(0.0);
   float tp = 0.0;
-  for (int i = 0; i < SSR; i++) { float t = (float(i) + 0.8) / float(SSR); t = tm * t * mix(t, 1.0, 0.45); vec2 u = u0 + du * t; float z = 1.0 / mix(k0, k1, t), s = linZ(textureLod(uSceneDepth, u, 0.0).r), zp = 1.0 / mix(k0, k1, tp);
-    if (z > s) { float th = max(1.5, (z - zp) * 1.6) + s * 0.22; if (z - s > th * 2.0) { tp = t; continue; } float cf = 1.0 - smoothstep(th, th * 2.0, z - s);
+  for (int i = 0; i < SSR; i++) { float t = (float(i) + 1.0) / float(SSR); t = tm * t * mix(t, 1.0, 0.45); vec2 u = u0 + du * t; float z = 1.0 / mix(k0, k1, t), s = linZ(textureLod(uSceneDepth, u, 0.0).r), zp = 1.0 / mix(k0, k1, tp);
+    if (z > s) { float th = 1.5 + s * 0.22, bh = zp - s; if (bh > th * 2.0) { tp = t; continue; } float cf = 1.0 - smoothstep(th, th * 2.0, bh); // 末步一跨几百米：以上一步的深度判断是撞上了，还是早就从它背后绕过去了
       float lo = tp, hi = t; for (int j = 0; j < 4; j++) { float m = (lo + hi) * 0.5; vec2 q = u0 + du * m; if (1.0 / mix(k0, k1, m) > linZ(textureLod(uSceneDepth, q, 0.0).r)) hi = m; else lo = m; }
       vec2 q = u0 + du * hi; vec2 f = smoothstep(vec2(0.0), vec2(0.01), q) * (1.0 - smoothstep(vec2(0.99, 0.95), vec2(1.0), q)); return vec4(textureLod(uSceneCol, q, 0.0).rgb, f.x * f.y * cf); }
     tp = t; }
-  if (tm < 1.0 && b.y > 0.0 && u0.y + du.y * tm > 0.985) { vec2 q = vec2(u0.x + du.x * tm, 0.985); float s = textureLod(uSceneDepth, q, 0.0).r; if (s < 0.99999 && linZ(s) > 1.0 / mix(k0, k1, tm)) return vec4(textureLod(uSceneCol, q, 0.0).rgb, 0.85 * smoothstep(0.0, 0.01, q.x) * (1.0 - smoothstep(0.99, 1.0, q.x))); } // 高崖冲出画面上沿：当它继续往上长，免得倒影里凭空露出一块天
+  if (tm < 1.0 && b.y > 0.0 && u0.y + du.y * tm > 0.985) { vec2 q = vec2(u0.x + du.x * tm, 0.985); float s = textureLod(uSceneDepth, q, 0.0).r, sz = linZ(s); vec3 pv = vec3((q * 2.0 - 1.0) * sz / vec2(uProj[0][0], uProj[1][1]), -sz); if (s < 0.99999 && sz > 1.0 / mix(k0, k1, tm) && uCam.y + dot(uView[1].xyz, pv) > 3.0) return vec4(textureLod(uSceneCol, q, 0.0).rgb, 0.85 * smoothstep(0.0, 0.01, q.x) * (1.0 - smoothstep(0.99, 1.0, q.x))); } // 高崖冲出画面上沿：当它继续往上长，免得倒影里凭空露出一块天；俯视时上沿是海床，不算
   vec4 iv = uProj * vec4(d, 0.0); if (iv.w > 0.0) { vec2 q = iv.xy / iv.w * 0.5 + 0.5; vec2 f = smoothstep(vec2(0.0), vec2(0.12), q) * (1.0 - smoothstep(vec2(0.86), vec2(0.99), q)); if (f.x * f.y > 0.0 && textureLod(uSceneDepth, q, 0.0).r > 0.99999) return vec4(textureLod(uSceneCol, q, 0.0).rgb, -f.x * f.y); }
   return vec4(0.0);
 }

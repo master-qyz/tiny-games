@@ -48,7 +48,7 @@ export class Harbor {
   private finds() { const g = this.g; return g.progress.quests().flatMap((q) => { const st = q.state === 'active' ? q.def.steps[q.step] : null; return st && st.goal.g === 'find' && st.at?.harbor && sameHarbor(st.at.harbor, this.id) && (sameHarbor(this.id, 'home') || st.at.region === g.st.region.id) ? [{ id: st.goal.id, text: st.text }] : []; }); }
   act(a: string): boolean {
     const g = this.g, i = a.indexOf(':'), k = i < 0 ? a : a.slice(0, i), v = i < 0 ? '' : a.slice(i + 1); if (this.busy) return true;
-    switch (k) { case 'talk': void this.talk(v); return true; case 'rest': void this.rest(); return true; case 'leave': void g.leaveHarbor(); return true; case 'giant': { const h = this.view!, o = g.offing(h.id, 80); g.sail.place(o.x, o.z, o.yaw + Math.PI); g.sailing.callGiant(v); return true; } case 'open': g.ui.open(v as 'home'); return true;
+    switch (k) { case 'talk': void this.talk(v); return true; case 'rest': void this.rest(); return true; case 'leave': void g.leaveHarbor(); return true; case 'giant': { const h = this.view!, o = g.offing(h.id, 80); g.sail.place(o.x, o.z, o.yaw + Math.PI); g.sailing.callGiant(v); return true; } case 'open': if (v !== 'expedition' || !g.story.talk('first_expedition', { after: () => g.ui.open('expedition') })) g.ui.open(v as 'home'); return true;
       case 'find': { const d = FINDS[v]; g.audio.play('gain.item'); if (d) g.ui.toast(d.text, 'info'); g.apply(g.progress.arrive({ kind: 'find', id: v })); return true; } } return false;
   }
   async talk(id: string) {

@@ -39,7 +39,7 @@ const DEF: GiantDef = {
       },
       judged(g, e) { reward(g, e, { unwind: 0.18, pluck: 0.18, steer: 0.13, still: 0.1 }); if (e.tech === 'unwind' && e.grade !== 'miss') g.d.turn! += 0.012 * PI; }, broke(g, i) { g.busy = 5.5; g.emit('crack', i + 1); calve(g); g.d.hz = ANCHOR[0]![Math.min(2, i + 1)]!; } },
     { share: 0.32, gap: [2.6, 4], parts: ['歌一', '歌二'].map((id) => ({ id, r: 8 })),
-      enter(g) { Object.assign(g.d, { hz: ANCHOR[1]![0]!, frost: 0, drift: 0 }); g.busy = 10; g.d.heave = 1; g.emit('hush'); g.after(4, () => g.emit('heave')); g.after(7, () => g.say('歌停了。替它把调子接上', 6)); },
+      enter(g) { Object.assign(g.d, { hz: ANCHOR[1]![0]!, frost: 0, drift: 0 }); g.busy = 10; g.d.heave = 1; g.emit('hush'); g.after(4, () => g.emit('heave')); g.after(7, () => g.say('替它把调子接上', 6)); },
       step(g, dt) {
         const d = g.d; base(g, dt, 1.32 + 0.28 * ((g.pi + 1 - g.left) / 2), -22); d.ice = to(d.ice!, 0.55, 0.12, dt); d.pier = step(d.pier!, 0.7, 0.05, dt); sway(g, { dist: 23, depth: -2, amp: 0.8, om: 0.35, home: home(g) });
         if (g.busy > 0 || g.rel >= 0) return; const m = g.move, stuck = d.stuck === 1; if (!stuck) d.frost = clamp(d.frost! + dt * (m?.tech === 'tune' ? 0.004 : 0.017));
@@ -52,7 +52,7 @@ const DEF: GiantDef = {
       },
       broke(g, i) { g.busy = 5.5; g.d.frost = 0; g.d.stuck = 0; g.emit('answer', i + 1); g.d.hz = ANCHOR[1]![Math.min(1, i + 1)]!; } },
     { share: 0.36, gap: [2.2, 3.8], parts: ['转一', '转二', '转三'].map((id) => ({ id, r: 9 })),
-      enter(g) { Object.assign(g.d, { hz: ANCHOR[2]![0]!, frost: 0, stuck: 0, drift: 0, pier: 1 }); g.busy = 10; g.d.heave = 1; g.emit('heave'); g.after(5.5, () => { g.emit('eye'); g.say('它在问你，行不行', 6); }); },
+      enter(g) { Object.assign(g.d, { hz: ANCHOR[2]![0]!, frost: 0, stuck: 0, drift: 0, pier: 1 }); g.busy = 10; g.d.heave = 1; g.emit('heave'); g.after(5.5, () => { g.emit('eye'); }); },
       step(g, dt) {
         const d = g.d; base(g, dt, 1.72 + 0.24 * ((g.pi + 1 - g.left) / 3), -8); d.ice = to(d.ice!, 0.12, 0.1, dt); if (g.t > 5) d.eye = step(d.eye!, 1, 0.14, dt); sway(g, { dist: 25, depth: -2.2, amp: 1.1, om: 0.4, home: home(g) });
         if (deal(g, dt, [{ id: 'twist', w: 3, p: { turns: 3 } }, { id: 'roll', w: 2, p: { turns: 4 } }, { id: 'wavewall', then: ['wavewall', 'wavewall'], w: 1.8, cd: 36 }, { id: 'sounding', w: 1.6, p: { depth: 30 }, cd: 20 }, { id: 'deadweight', w: 1.4, cd: 22 }, { id: 'chord', w: 1.8, cd: 22 }, { id: 'song', w: 1, p: { hold: 1.8 } }], NAMES) && g.move!.id === 'wavewall') { calve(g); g.d.heave = 0.8; }

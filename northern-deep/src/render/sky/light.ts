@@ -49,7 +49,7 @@ export function computeLight(at: Atmos, look: SkyLook, env: EnvState, moonAmt: n
   const f0 = hz(0), f1 = hz(0.61), f2 = hz(Math.PI / 2), f3 = hz(Math.PI);
   // 霾色：薄霾随天边，浓霾用本海域自己的颜色；夜海给的 hazeColor 本身就是夜色，不再压暗
   const fogK = clamp(look.hazeDensity / 0.0014) * 0.62 + env.fog * 0.25 + env.ash * 0.35, w = clamp(fogK + 0.05, 0, 0.85), own = lum(look.hazeColor) < 0.12 ? 1 : lum(amb) / 0.46;
-  const warm = mix3([1, 1, 1], mul(f1, 1 / Math.max(lum(f1), 1e-4)), 0.55), hazeC = look.hazeColor.map((v, i) => v * own * warm[i]!) as V3, cover = (c: V3) => mix3(mix3(c, hazeC, w), mul(grey, 1.12), overcast * 0.72);
+  const warm = mix3([1, 1, 1], mul(f1, 1 / Math.max(lum(f1), 1e-4)), 0.55), hazeC = look.hazeColor.map((v, i) => v * own * warm[i]! * (1 - 0.38 * env.ash)) as V3, cover = (c: V3) => mix3(mix3(c, hazeC, w), mul(grey, 1.12), overcast * 0.72);
   const F0 = cover(f0), F1 = cover(f1), F2 = cover(f2), F3 = cover(f3), rat = clamp((lum(F1) - lum(F2)) / Math.max(1e-5, lum(F0) - lum(F2)), 0.02, 0.98);
   const horizon = mix3(F1, F2, 0.6), sd = mul(sunCol, dir), md = mul(moonCol, dir), useSun = lum(sd) * 1.2 >= lum(md);
   U.uFogSun.value.fromArray(F0); U.uFogCol.value.fromArray(F2); U.uFogBack.value.fromArray(F3); const sh = Math.max(1e-3, Math.hypot(s[0], s[2])); U.uFogDir.value.set(s[0] / sh, clamp(Math.log(rat) / Math.log(Math.cos(0.61)), 1, 24), s[2] / sh);

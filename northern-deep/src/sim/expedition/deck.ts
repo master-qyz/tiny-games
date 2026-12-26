@@ -14,7 +14,7 @@ export const GEAR = [3, 5, 7];
 /** 行囊：远航不带主线的淬炼、鱼魄与归岛加成，这里补一截底子。数是机器人跑出来的 */
 export const PACK: StatMods[] = [{ power: { more: 1.14 } }, { power: { more: 1.28 } }, { power: { more: 1.5 } }];
 /** 各派行囊厚薄不同：靠凑齐一套才转得起来的（天工、知音、乘风）多带一点，开局就稳的（霜天）少带一点。more 是伤害，soft 是挨的弦伤 */
-export const KIT: Record<SchoolId, { more: number; soft: number }> = { bengshan: { more: 1.1, soft: 0.86 }, liushui: { more: 1.03, soft: 0.97 }, jinglei: { more: 1.05, soft: 0.95 }, shuangtian: { more: 0.94, soft: 1.06 }, bailin: { more: 0.98, soft: 1 }, chengfeng: { more: 1.14, soft: 0.9 }, tiangong: { more: 1.24, soft: 0.84 }, zhiyin: { more: 1.12, soft: 0.88 } };
+export const KIT: Record<SchoolId, { more: number; soft: number }> = { bengshan: { more: 1.08, soft: 0.93 }, liushui: { more: 1.03, soft: 0.97 }, jinglei: { more: 1.05, soft: 0.92 }, shuangtian: { more: 0.95, soft: 1.28 }, bailin: { more: 0.96, soft: 1.08 }, chengfeng: { more: 1.14, soft: 0.81 }, tiangong: { more: 1.22, soft: 0.84 }, zhiyin: { more: 1.1, soft: 0.96 } };
 const NODE = (id: string) => id.slice(2);
 export const kindOf = (id: string): BoonKind => ({ n: 'node', f: 'form', s: 'soul', r: 'relic', b: 'bond', m: 'mate', g: 'goods', c: 'curse' } as Record<string, BoonKind>)[id[0]!]!;
 const formOf = (id: string) => { const [, node, f] = id.split(':'); return { node: node!, f: Number(f) as 3 | 4 }; };
@@ -31,6 +31,8 @@ const k2s = (node: string): SchoolId => { const s = nodeDef(node)?.school; retur
 export const activesIn = (deck: readonly Owned[]) => deck.filter((d) => d.id[0] === 'n' && kindOfNode(NODE(d.id)) === 'active').map((d) => NODE(d.id));
 const has = (deck: readonly Owned[], k: 'heart' | 'ult') => deck.filter((d) => d.id[0] === 'n' && kindOfNode(NODE(d.id)) === k).map((d) => NODE(d.id));
 
+/** 卡面大字：首字太常见或撞了同派别的牌时，换名字里更认得出的那个字 */
+const CH: Record<string, string> = { 'zy.quburikou': '口', 'bs.jieli': '挨', 'bs.heart': '崩', 'bs.tiesuo': '锁', 'jl.heart': '海', 'jl.yinlei': '针', 'ls.yirang': '让', 'ls.yiyi': '逸', 'cf.yichuan': '船', 'zy.yiqu': '曲', 'ls.shuidi': '滴', 'ls.heart': '善', 'tg.shangyou': '油', 'jl.jianwei': '微', 'tg.chazhen': '插', 'jl.dianche': '掣', 'jl.leiting': '钧', 'st.hanqi': '气', 'st.bingjia': '甲', 'st.suibing': '冰', 'st.bingfeng': '封', 'zy.juexiang': '绝', 'bl.heart': '龙', 'bl.yuguan': '贯', 'tg.yupao': '炮', 'cf.jiezhuang': '撞', 'cf.wanli': '噫', 'tg.heart': '算', 'tg.zilun': '轮', 'zy.sandie': '叠', 'st.heart': '千', 'tg.shuilei': '雷', 'st.fengzhao': '招' };
 /** 当前这手灵机编译成面板。影子战另给 thin（你的伤害倍率）与 soft（它的手劲倍率） */
 export function compileRun(run: RunState, thin = 1, soft = 1): Loadout {
   const p = defaultPreset(), rule = rulesOf(run), rod = EXP_ROD_MAP.get(run.rod) ?? EXP_ROD_MAP.get('qingzhu')!, heat = heatOf(run.tier), extra: { def: Passive; lv: number }[] = [];
@@ -79,7 +81,7 @@ export function viewCard(run: RunState, c: Card, blind = false): BoonView {
   if (kind === 'relic' && RELIC_MAP.get(c.id)!.for?.includes(run.school)) syn.push('正合本派'); if (kind === 'mate') syn.push('百鳞的伙计'); if (kind === 'bond') syn.push('两派都练到了');
   if (syn.length < 2) { const T = deckThemes(run); for (const t of themesOf(base.text)) { if (syn.length >= 2) break; const who = T.get(t); if (who && who !== base.name && t !== '破' && t !== '缚') syn.push(`与「${who}」相应`); } }
   const act = nk === 'active' || nk === 'ult' ? registry.actives.get(node) : undefined, type = nk ? `${TYPE[nk]}${act ? (act.perFight ? ' · 按次数' : ` · ${act.cost} 劲`) : c.lv > 1 && nk === 'passive' ? '二级' : ''}` : kind === 'soul' ? `${['', '一', '二', '三'][c.lv]}阶魄 · ${spName(sp!)}` : kind === 'relic' ? '奇物' : kind === 'bond' ? '双修共鸣' : kind === 'mate' ? '役鱼' : kind === 'curse' ? '晦气' : '杂货';
-  return { id: c.id, lv: c.lv, from, max: maxOf(c.id), name: base.name, type, desc: base.text, ...(from && kind !== 'relic' ? { was: textOf(kind === 'form' ? 'n:' + node : c.id, from).text.replace(/^〔[^〕]+〕/, '') } : {}), ...(kind === 'relic' && RELIC_MAP.get(c.id)!.cost ? { cost: RELIC_MAP.get(c.id)!.cost } : {}), rarity: rarityOf(c.id, c.lv), kind, ...(school ? { school } : {}), ...(sp ? { sp } : {}), ch: kind === 'relic' ? RELIC_MAP.get(c.id)!.ch : kind === 'goods' ? GOODS[c.id]!.ch : kind === 'curse' ? CURSE_MAP.get(c.id)!.ch : base.name[0]!, syn, ...(blind ? { blind: true } : {}) };
+  return { id: c.id, lv: c.lv, from, max: maxOf(c.id), name: base.name, type, desc: base.text, ...(from && kind !== 'relic' ? { was: textOf(kind === 'form' ? 'n:' + node : c.id, from).text.replace(/^〔[^〕]+〕/, '') } : {}), ...(kind === 'relic' && RELIC_MAP.get(c.id)!.cost ? { cost: RELIC_MAP.get(c.id)!.cost } : {}), rarity: rarityOf(c.id, c.lv), kind, ...(school ? { school } : {}), ...(sp ? { sp } : {}), ch: kind === 'relic' ? RELIC_MAP.get(c.id)!.ch : kind === 'goods' ? GOODS[c.id]!.ch : kind === 'curse' ? CURSE_MAP.get(c.id)!.ch : (node && CH[node]) || base.name[0]!, syn, ...(blind ? { blind: true } : {}) };
 }
 
 // ───── 抽 ─────

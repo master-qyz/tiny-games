@@ -12,7 +12,7 @@ import { RELIC_MAP } from '../../data/boons';
 /** 一场跑到底。限时防挂死 */
 export function autoFight(setup: FightSetup, level: 0 | 1 | 2, seed: number, chain = 0): FightResult {
   const sim = createFight(setup), b = bot(level, seed, { chain }); let n = 0; const cap = 60 * 900;
-  while (sim.state.phase !== 'done' && n++ < cap) { sim.step(b(sim.state, sim.ctx)); if (n % 30 === 0) sim.drain(); } return sim.result();
+  while (sim.state.phase !== 'done' && n++ < cap) { const i = b(sim.state, sim.ctx); if ((sim.state.giant?.d?.release ?? 0) > 0) { i.give = true; i.reel = i.strike = false; } /* 天物收尾要松手，通用机器人不认得 */ sim.step(i); if (n % 30 === 0) sim.drain(); } return sim.result();
 }
 /** 卡面打分：本派、相应、稀有度，带一点手气 */
 export function scoreCard(run: Pick<RunState, 'school' | 'side' | 'deck' | 'slots'>, v: BoonView, g: Rng): number {

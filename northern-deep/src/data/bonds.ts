@@ -32,8 +32,8 @@ bond('bengshan', 'shuangtian', '冰川', (lv) => `弦越紧，寒走得越快：
   tick(c, dt, lv) { if (inRed(c) && fighting(c) && every(c, 'c', dt, v(lv, [1.5, 1.1]))) c.status('chill', 1); },
   frozen(c, lv) { const n = res(c, 'beng'); if (n < 1) return; spend(c, 'beng', n / 2); D(c, n * v(lv, [0.22, 0.34]), 'bingchuan', ['ice']); P(c, n * v(lv, [0.8, 1.2]), 'bingchuan'); c.fx('ice.shatter', 1.4); },
 });
-bond('bengshan', 'bailin', '驱虎吞狼', (lv) => `弦在满区时，役鱼跟着红了眼：每次出手再撕下伤 ${v(lv, [0.22, 0.36])}，并攒 0.5 层崩劲。绷着弦的力气它们也分担，满区耗弦 -${pct(v(lv, [0.12, 0.2]))}。`, {
-  companion(c, _e, lv) { if (inRed(c) || broken(c)) { D(c, v(lv, [0.22, 0.36]), 'quhu', ['companion']); add(c, 'beng', 0.5); } },
+bond('bengshan', 'bailin', '驱虎吞狼', (lv) => `弦在满区时，役鱼跟着红了眼：出手时再撕下伤 ${v(lv, [0.22, 0.36])}，并攒 0.5 层崩劲（隔 0.5 秒）。绷着弦的力气它们也分担，满区耗弦 -${pct(v(lv, [0.12, 0.2]))}。`, {
+  companion(c, _e, lv) { if ((inRed(c) || broken(c)) && icd(c, 'q', 0.5)) { D(c, v(lv, [0.22, 0.36]), 'quhu', ['companion']); add(c, 'beng', 0.5); } },
 }, (lv) => ({ redCost: { mul: 1 - v(lv, [0.12, 0.2]) } }));
 bond('bengshan', 'chengfeng', '山雨欲来', (lv) => `弦鸣引风：满区每秒攒 ${v(lv, [4, 6])} 点风势。风势过 80 时山雨骤至，耗 40 点，伤 ${v(lv, [0.9, 1.4])}、架势 ${v(lv, [4, 7])}、崩劲 +3。`, {
   tick(c, dt, lv) { if (!fighting(c)) return; if (inRed(c)) add(c, 'feng', v(lv, [4, 6]) * dt); if (res(c, 'feng') >= 80 && icd(c, 'y', 6)) { spend(c, 'feng', 40); D(c, v(lv, [0.9, 1.4]), 'shanyu', ['wind']); P(c, v(lv, [4, 7]), 'shanyu'); add(c, 'beng', 3); c.fx('wind.rain', 1); } },
@@ -80,8 +80,8 @@ bond('jinglei', 'zhiyin', '瓦釜雷鸣', (lv) => `曲里每有一个徵音，�
   song(c, e, lv) { if (e.echo) return; const n = (c.loadout.songs.find((s) => s.id === e.id)?.seq ?? []).filter((x) => x === 3).length, k = whole(c, 'z', n * v(lv, [1.5, 2.5])); if (n) D(c, n * v(lv, [0.2, 0.34]), 'wafu', ['thunder', 'music']); if (k) c.status('charge', k); },
   counter(c, _e, lv) { const s = lastSong(c); if (s && icd(c, 'e', 5)) c.after(0.3, (k) => echo(k, s, v(lv, [0.42, 0.62]))); },
 });
-bond('shuangtian', 'bailin', '冰下有鱼', (lv) => `冰面下不止它一条。役鱼每出手 ${v(lv, [3, 2])} 次添 1 层寒；冻住它的一刻，全体齐上，冻着时每一口多伤 ${v(lv, [0.2, 0.32])}。`, {
-  companion(c, _e, lv) { if (frozen(c)) D(c, v(lv, [0.2, 0.32]), 'bingxia', ['companion']); if (whole(c, 'n', 1 / v(lv, [3, 2]))) c.status('chill', 1); }, frozen(c) { c.order('all', 'bite'); c.fx('spirit.burst', 1); },
+bond('shuangtian', 'bailin', '冰下有鱼', (lv) => `冰面下不止它一条。役鱼每出手 ${v(lv, [3, 2])} 次添 1 层寒；冻住它的一刻，全体齐上，冻着时咬上去多伤 ${v(lv, [0.24, 0.38])}（隔 0.5 秒）。`, {
+  companion(c, _e, lv) { if (frozen(c) && icd(c, 'q', 0.5)) D(c, v(lv, [0.24, 0.38]), 'bingxia', ['companion']); if (whole(c, 'n', 1 / v(lv, [3, 2]))) c.status('chill', 1); }, frozen(c) { c.order('all', 'bite'); c.fx('spirit.burst', 1); },
 });
 bond('shuangtian', 'chengfeng', '朔风', (lv) => `北风卷地。风势过四成时，每 ${v(lv, [1.9, 1.3])} 秒吹去 1 层寒；冻住它时风势 +${v(lv, [15, 25])}，冰碴子跟着风再刮一遍，伤 ${v(lv, [1.8, 2.8])}。`, {
   tick(c, dt, lv) { if (fighting(c) && res(c, 'feng') >= 40 && every(c, 'c', dt, v(lv, [1.9, 1.3]))) c.status('chill', 1); }, frozen(c, lv) { add(c, 'feng', v(lv, [15, 25])); D(c, v(lv, [1.8, 2.8]), 'shuofeng', ['ice', 'wind']); c.fx('wind.rain', 1); },

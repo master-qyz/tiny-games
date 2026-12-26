@@ -63,7 +63,7 @@ export const yinglong = () => giantFight({
     },
     { // ── 解结 ──
       share: 0.33, force: 0.8, hurt: 0.62, gap: [1.4, 2.2], parts: [{ id: 'left', r: 16 }, { id: 'right', r: 16 }],
-      enter(g) { const d = g.d; settle(g, 0, 142); d.mix = Math.max(d.mix!, 0); d.to = 1; d.k1 = d.k2 = 0; g.busy = 8; g.emit('move'); g.after(3, () => { g.emit('knot'); g.rock(2); }); g.say('左边那圈压着右边的，先松左边', 8); },
+      enter(g) { const d = g.d; settle(g, 0, 142); d.mix = Math.max(d.mix!, 0); d.to = 1; d.k1 = d.k2 = 0; g.busy = 8; g.emit('move'); g.after(3, () => { g.emit('knot'); g.rock(2); }); g.say('顺着弧线绕，绕对一回松一点', 8); },
       step(g, dt) {
         const d = g.d, side = g.pi ? 1 : -1; d.mix = Math.min(1, d.mix! + dt / 6.5); thunder(g, dt); const u = near(g, side); yinglongSpine(d, u, P); g.hook(P.x, Math.max(1, P.y - 8), P.z, dt, 1.3); lobe(g, side, Q); g.station(Q.x, Q.z, dt, 9, headingTo(g.boat.x, g.boat.z, P.x, P.z));
         const k = side < 0 ? 'k1' : 'k2', to = 0.85 * (1 - g.left); d[k] = d[k]! + (Math.max(to, d[k + 'j'] ?? 0) - d[k]!) * (1 - Math.exp(-0.8 * dt)); if (!g.pi) d.k2 = 0; g.vul = d.loose! > 0 ? 1.4 : 0.8; d.loose = Math.max(0, (d.loose ?? 0) - dt); g.deal(dt, knots);
@@ -73,7 +73,7 @@ export const yinglong = () => giantFight({
     },
     { // ── 活扣 ──
       share: 0.37, force: 0.95, hurt: 0.85, gap: [1.2, 1.9], parts: [{ id: 'noose', r: 16 }, { id: 'beard', hp: 0.9, r: 9 }],
-      enter(g) { const d = g.d; settle(g, 0, 26); d.k1 = d.k2 = 1; d.k3 = 0; d.mix = Math.max(1, d.mix!); d.to = 2; g.busy = 8.5; g.emit('move'); g.after(3.5, () => { g.emit('eye'); g.emit('calm'); }); g.after(5.2, () => g.emit('roar')); g.say('最后一个扣了，轻轻的', 8); },
+      enter(g) { const d = g.d; settle(g, 0, 26); d.k1 = d.k2 = 1; d.k3 = 0; d.mix = Math.max(1, d.mix!); d.to = 2; g.busy = 8.5; g.emit('move'); g.after(3.5, () => { g.emit('eye'); g.emit('calm'); }); g.after(5.2, () => g.emit('roar')); g.say('它只唱低音。弦放松些，对它的音', 8); },
       step(g, dt) {
         const d = g.d; if (!d.leap) d.mix = clamp(d.mix! + dt / 6.5, 1, 2); d.eye = clamp(d.eye! + dt / 6); thunder(g, dt); const u = g.pi ? 0.13 : 0.2; yinglongSpine(d, u, P); const [fx, fz] = fwd(headingTo(g.boat.x, g.boat.z, P.x, P.z)), D = 30; g.hook(g.boat.x + fx * D, 3 + 1.5 * Math.sin(g.t * 0.7), g.boat.z + fz * D, dt, 1.2);
         bodyAt(d, 0, 14, Q); g.station(Q.x, Q.z, dt, 5, d.byaw!); d.k3 = d.k3! + ((g.pi ? 0.5 + 0.5 * (1 - g.left) : 0.5 * (1 - g.left)) - d.k3!) * (1 - Math.exp(-0.6 * dt)); g.vul = 1; if (g.deal(dt, eye) && g.move?.tech === 'tune' && g.move.target! > 0.5) g.move.target = 0.3 + 0.16 * g.rng.next(); // 它只唱低音：轻轻的

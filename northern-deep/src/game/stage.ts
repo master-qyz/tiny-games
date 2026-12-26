@@ -78,4 +78,4 @@ export class Stage {
   project(v: THREE.Vector3, w: number, h: number, out: [number, number, number]): [number, number, number] { const p = V.copy(v).project(this.engine.camera), c = this.engine.camera; const back = W.copy(v).applyMatrix4(c.matrixWorldInverse).z > 0; out[0] = (p.x * 0.5 + 0.5) * w; out[1] = (0.5 - p.y * 0.5) * h; out[2] = back || p.x < -1.05 || p.x > 1.05 || p.y < -1.05 || p.y > 1.05 ? 0 : 1; if (back) { out[0] = w - out[0]; out[1] = clamp(out[1], 0, h); } return out; }
 }
 const V = new THREE.Vector3(), W = new THREE.Vector3();
-const key = (f: Record<string, number>) => Object.keys(f).filter((k) => f[k] && /^(ch\d|home_north|giant_|lord_|part_|sky_open|hj_)/.test(k)).sort().join();
+const key = (f: Record<string, number>) => Object.keys(f).filter((k) => f[k] && /^(ch\d|home_|giant_|lord_|part_|sky_open|hj_)/.test(k)).map((k) => k + (k.startsWith('home_') ? f[k] : '')).sort().join();

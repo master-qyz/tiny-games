@@ -30,18 +30,21 @@ export class Story {
   // ───── 三种放法 ─────
   play(lines: Line[]) { return playLines(lines, this.flags, (b) => this.g.ui.dialog(b), (id, v) => this.flag(id, v)); }
   /** 对话框：停下来逐句点 */
-  talk(id: string, o: { always?: boolean; fight?: boolean; after?: () => void } = {}) { if (!o.always && this.seen(id)) return false; const l = say(id); if (!l.length) { o.after?.(); return false; } this.push(async () => { if (!o.always) this.first(id); await this.play(l); o.after?.(); }, o.fight); return true; }
+  /** 远航与梦里：剧情一概不出声，也不算说过 */
+  mute = false;
+  talk(id: string, o: { always?: boolean; fight?: boolean; after?: () => void } = {}) { if (this.mute || (!o.always && this.seen(id))) return false; const l = say(id); if (!l.length) { o.after?.(); return false; } this.push(async () => { if (!o.always) this.first(id); await this.play(l); o.after?.(); }, o.fight); return true; }
   /** 字幕：不停战 */
-  sub(id: string, o: { always?: boolean; sec?: number } = {}) { if (!o.always && !this.first(id)) return false; const l = this.live(say(id)); if (!l.length) return false; this.g.subtitle(l, o.sec); return true; }
+  sub(id: string, o: { always?: boolean; sec?: number } = {}) { if (this.mute || (!o.always && !this.first(id))) return false; const l = this.live(say(id)); if (!l.length) return false; this.g.subtitle(l, o.sec); return true; }
   lines(id: string) { return say(id); }
   live(l: Line[]): { who?: string; text: string }[] { const f = this.flags; return l.filter((x) => !x.if || x.if.split(' ').every((k) => (k[0] === '!' ? !f[k.slice(1)] : !!f[k]))).map((x) => ({ who: x.who, text: x.text })); }
-  banner(id: string) { const b = BANNERS[id]; if (b) this.g.ui.banner(b.title, b.sub, b.kind); return !!b; }
+  banner(id: string) { if (this.mute) return false; const b = BANNERS[id]; if (b) this.g.ui.banner(b.title, b.sub, b.kind); return !!b; }
 
   // ───── 进度事件 ─────
   /** 把任务对白排进队列；其余提示交给界面 */
   events(ev: PEvent[]) {
     for (const e of ev) {
       if (e.k === 'dialog') { const l = this.g.progress.dialog(e.id); if (l.length) this.push(() => this.play(l)); }
+      if (e.k === 'home') this.g.worldFlags();
       if (e.k === 'flag') { if (/^ch\d$/.test(e.id) || e.id === 'home_north' || e.id === 'sky_open') this.g.worldFlags(); if (e.id === 'ending' && this.first('ending_roll')) this.push(() => this.g.finale()); }
       if (e.k === 'pond' && e.lv === 1 && !this.seen('first_pond')) this.talk('first_pond');
     }

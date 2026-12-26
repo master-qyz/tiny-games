@@ -14,7 +14,7 @@ export const TUNE = {
   tier: { fish: [[3, 4], [4, 5], [5, 6]], elite: [5, 6, 7] } as { fish: [number, number][]; elite: number[] },
   pow: { fish: [-0.35, 0, 0.1], elite: [0.2, 0.35, 0.3], lord: [0.3, 0.5, 0.6], giant: 0.6 },
   /** 海主与影子的标准时长（秒），按它折算「影」有多虚 */
-  sec: { lord: [130, 150, 160], giant: 195 }, /** 你挨的弦伤倍率：越往后越实在 */ soft: { fish: [0.9, 0.86, 0.86], elite: [0.74, 0.7, 0.74], lord: [0.6, 0.64, 0.66], giant: [1.35, 1.35, 1.35] } as Record<Foe['kind'], number[]>,
+  sec: { lord: [135, 158, 165], giant: 208 }, /** 你挨的弦伤倍率：越往后越实在 */ soft: { fish: [0.9, 0.86, 0.86], elite: [0.75, 0.72, 0.77], lord: [0.61, 0.66, 0.69], giant: [1.35, 1.35, 1.35] } as Record<Foe['kind'], number[]>,
 };
 /** 可以多学的招，前半简单后半刁钻 */
 const EXTRA = ['cut', 'dash', 'leap', 'dive', 'charge', 'headshake', 'roll', 'reefrun', 'gulp', 'pulse', 'shock', 'zigzag', 'burrow', 'ink', 'wrap', 'song', 'sweep', 'hookthrow', 'bolt', 'twist', 'feign', 'falsecue', 'mirage', 'rebound', 'offbeat', 'glide', 'triple', 'stormshock', 'counterlure', 'serpentine'];
@@ -28,7 +28,7 @@ export function makeFoe(kind: Foe['kind'], rng: Rng, o: FoeOpt): Foe {
   if (kind === 'lord') s = SPECIES_MAP.get(R.lord ?? REGIONS.qingluo.lord!)!;
   else if (kind === 'giant') s = SPECIES_MAP.get(R.giant!)!;
   else { const [lo, hi] = kind === 'elite' ? [TUNE.tier.elite[layer]!, TUNE.tier.elite[layer]!] : TUNE.tier.fish[layer]!; let list = catchable(o.region, lo, hi); if (!list.length) list = catchable(o.region, lo - 1, hi + 1); const fresh = list.filter((x) => !o.avoid?.includes(x.id)); s = rng.pick(fresh.length ? fresh : list); }
-  const big = kind === 'elite' || (kind === 'lord' && !!heat.lordBig) || (kind === 'fish' && !!o.big), pow = GEAR[layer]! + heat.pow + (kind === 'giant' ? TUNE.pow.giant : TUNE.pow[kind][layer]!);
+  const big = kind === 'elite' || (kind === 'lord' && !!heat.lordBig) || (kind === 'fish' && !!o.big), pow = GEAR[layer]! + heat.pow + (kind === 'elite' ? heat.elitePow : kind === 'fish' ? 0 : heat.lordPow) + (kind === 'giant' ? TUNE.pow.giant : TUNE.pow[kind][layer]!);
   const fish: FishInstance = { ...makeFish(s, rng, { region: o.region, big, gold: kind === 'fish' ? undefined : false, ...(heat.mood && kind === 'fish' ? { mood: rng.pick(['lie', 'jing', 'chen', 'ao', 'juan'] as const) } : {}) }), pow };
   // 精力按本级时长与底子折算；影子只有真身的一小截
   const thin = kind === 'lord' || kind === 'giant' ? (TTK[s.tier]! * (s.stat.stam ?? 1) * (big ? 1.15 : 1)) / (kind === 'lord' ? TUNE.sec.lord[layer]! : TUNE.sec.giant) : 1;

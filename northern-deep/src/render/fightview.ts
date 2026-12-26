@@ -107,7 +107,7 @@ export function createFightView(d: FightDeps): FightView {
     for (const e of extra.values()) e.used = false;
     s.companions.forEach((c) => { const sp = d.species(c.sp), l = clamp((sp.len[0] + sp.len[1]) / 2, 0.25, 9); show('c' + c.uid, sp, l, c.x, c.y, c.z, dt, { fx: 'ghost', v: c.ghost ? 1 : 0.55, anim: c.act === 'bite' ? 'charge' : c.act === 'sing' ? 'sing' : undefined }); });
     s.chain.predators.forEach((p) => show('p' + p.inst.uid, p.sp, p.inst.len, p.x, p.y, p.z, dt, { gold: p.inst.gold, fx: 'shadow', v: 0.9 - 0.75 * p.gape, jaw: p.gape * 1.2, anim: p.gape > 0 ? 'charge' : undefined }));
-    const D = s.move?.decoys; if (D && s.move!.phase !== 'end') D.forEach((q, i) => { if (q.real) return; const x = B.x - Math.sin(q.bearing) * q.dist, z = B.z - Math.cos(q.bearing) * q.dist; show('d' + i, Q.sp, len, x, Q.y - 0.05 * i, z, dt, { fx: 'shadow', v: 0.35 }); });
+    const D = d.giant ? undefined : s.move?.decoys; /* 天物的真假由它自己的视图画 */ if (D && s.move!.phase !== 'end') D.forEach((q, i) => { if (q.real) return; const x = B.x - Math.sin(q.bearing) * q.dist, z = B.z - Math.cos(q.bearing) * q.dist; show('d' + i, Q.sp, len, x, Q.y - 0.05 * i, z, dt, { fx: 'shadow', v: 0.35 }); });
     for (const [k, e] of extra) if (!e.used) { e.k -= dt * 2.5; if (e.k <= 0) { e.v.dispose(); extra.delete(k); } }
     // ── 弦与钓手 ──
     const biting = s.phase === 'bite', snapped = s.outcome === 'snapped' || s.outcome === 'released', T = s.line.tension; boat.dip = damp(boat.dip, biting ? (s.bite?.state === 'take' ? 1 : s.bite?.state === 'nibble' ? 0.28 : 0) : 0, 10, dt);

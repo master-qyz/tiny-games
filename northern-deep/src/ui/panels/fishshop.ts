@@ -7,6 +7,7 @@ import { holdCost, stars as starOf } from '../../sim/progress/economy';
 import { registry } from '../../sim/build';
 import { CLANS } from '../../data/clans';
 import { SHOPS } from '../../data/shop';
+import { sameHarbor } from '../../data/quests/text';
 import { SPECIES_MAP } from '../../data/species';
 import { BAIT_NAME } from '../../world/ecology';
 import { hash } from '../../core/rng';
@@ -19,7 +20,7 @@ import './town.css';
 
 type Held = FishInstance & { q: number; cm?: number };
 registerPanel('fishshop', (c) => {
-  const P = c.progress, shop = SHOPS[P.s.region], home = P.s.docked === 'home', picked = new Set<string>(); let tab = '', sort: 'pay' | 'new' | 'q' = 'pay', cur: string | null = null, sold: { n: number; coin: number } | null = null;
+  const P = c.progress, shop = SHOPS[P.s.region], home = sameHarbor(P.s.docked, 'home'), picked = new Set<string>(); let tab = '', sort: 'pay' | 'new' | 'q' = 'pay', cur: string | null = null, sold: { n: number; coin: number } | null = null;
   c.title(shop.name.replace(/（.*/, ''), P.s.docked ? '' : '你还在海上，只能看看');
   const val = (f: Held) => P.sellValue(f), spOf = (f: { sp: string }) => SPECIES_MAP.get(f.sp)!;
   const draw = () => { const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); c.body.replaceChildren(...(tab === 'sell' ? sell() : goods(tab as 'bait' | 'mat'))); c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = top[i] ?? 0; }); foot(); refocus(c); };

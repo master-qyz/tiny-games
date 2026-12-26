@@ -71,7 +71,7 @@ export class Run implements Expedition {
     const s = this.s; if (s.phase !== 'fight' || !s.foe) throw new Error('眼下没有要打的鱼'); const f = this.dress(s.foe), region = s.regions[s.layer]!, scene = sceneOf(f, region), big = f.kind === 'lord' || f.kind === 'giant', env = createEnv(region, f.seed); env.setTime(f.time); env.setWeather(f.weather, 0);
     const loadout = compileRun(s, f.thin, TUNE.soft[f.kind][s.layer]), out = 12 + Math.min(14, f.fish.len * 1.5), mod = f.kind === 'giant' ? giantModule(f.sp) : null;
     const setup: FightSetup = {
-      fish: f.fish, loadout, env: clone(env.s), region, seed: f.seed, boat: { x: scene.at.x, z: scene.at.z, yaw: 0 }, hook: { x: scene.at.x + 2, z: scene.at.z - out, depth: Math.min(6, scene.depth * 0.5) }, floor: scene.depth, moves: f.moves as MoveRef[], hints: f.fog || this.rule().hush ? 'none' : 'half',
+      fish: f.fish, loadout, env: clone(env.s), region, seed: f.seed + (s.retry ?? 0) * 7919, boat: { x: scene.at.x, z: scene.at.z, yaw: 0 }, hook: { x: scene.at.x + 2, z: scene.at.z - out, depth: Math.min(6, scene.depth * 0.5) }, floor: scene.depth, moves: f.moves as MoveRef[], hints: f.fog || this.rule().hush ? 'none' : 'half',
       carry: { hp: s.hp, jin: s.jin, res: { ...s.res }, store: clone(s.store) }, ...(big ? { skipBite: true } : {}), ...(mod ? { modules: [mod] } : {}),
       ...(f.kind === 'fish' ? { predators: (chain, rng) => (chain.length > 3 ? [] : comers(chain[chain.length - 1]!.inst.sp, region, rng, f.fish.pow + 0.25 * chain.length)) } : {}),
     };
@@ -83,9 +83,10 @@ export class Run implements Expedition {
     if (r.outcome === 'snapped') { s.hp = 0; this.log(f.kind, '弦断了', f, r.time); this.finish('snapped', f.sp); return; }
     if (!win) {
       t.lost++; s.hp -= ECON.flee; this.log(f.kind, `${spName(f.sp)}跑了`, f, r.time); if (s.hp <= 0) { s.hp = 0; this.finish('snapped', f.sp); return; }
-      if (f.kind !== 'lord' && f.kind !== 'giant') { delete s.foe; delete s.foeGift; this.next(); } this.bump(); return; // 海主与影子不让绕：原地再战
+      if ((f.kind === 'lord' || f.kind === 'giant') && (s.retry = (s.retry ?? 0) + 1) < 3) { this.bump(); return; } // 海主与影子不让绕：原地再战，三回还不成影子就散了
+      delete s.foe; delete s.foeGift; delete s.retry; if (f.kind === 'giant') { this.finish('quit'); return; } this.next(); this.bump(); return;
     }
-    const chain = Math.max(1, r.links.length), gift = s.foeGift, layer = s.layer; delete s.foe; delete s.foeGift; if (f.kind === 'elite') t.elites++; if (f.kind === 'lord') t.lords++; t.chain = Math.max(t.chain, chain); if (f.fish.big) t.big++;
+    const chain = Math.max(1, r.links.length), gift = s.foeGift, layer = s.layer; delete s.foe; delete s.foeGift; delete s.retry; if (f.kind === 'elite') t.elites++; if (f.kind === 'lord') t.lords++; t.chain = Math.max(t.chain, chain); if (f.fish.big) t.big++;
     const coin = Math.round((ECON.coin[f.kind]![layer]! * (1 + ECON.link * (chain - 1)) + (r.misses === 0 ? ECON.clean : 0) + (gift === 'qian' ? ECON.giftCoin : 0)) * rule.coin); s.coin += coin; t.coin += coin; if (gift === 'xian' && !rule.noMend) s.hp += ECON.giftHp; s.hp += rule.winHeal; this.rev++;
     this.log(f.kind, chain > 1 ? `${chain} 环连钓，末环${spName(r.links[chain - 1]!.inst.sp)}` : `起获${spName(f.sp)}`, f, r.time);
     if (f.kind === 'giant') { this.finish('win'); return; }

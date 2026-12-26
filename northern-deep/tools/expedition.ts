@@ -7,13 +7,28 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { SCHOOLS, type SchoolId } from '../src/core/types';
 import { countBoons } from '../src/data/boons';
-import { autoRun, botStart, viewCard } from '../src/sim/expedition';
+import { autoFight, autoRun, botStart, heatOf, viewCard } from '../src/sim/expedition';
+import { RELICS } from '../src/data/boons';
+import { Rng } from '../src/core/rng';
+import { rollCards, take } from '../src/sim/expedition/deck';
+import { makeFoe } from '../src/sim/expedition/foes';
 import { registry } from '../src/sim/build';
 
 interface Job { school: SchoolId; seed: number; tier: number; lv: 0 | 1 | 2 }
 interface Res { school: SchoolId; seed: number; win: boolean; why: string; layer: number; min: number; fights: number; fightMin: number; token: number; picks: number; hist: [number, string, string, number, string, number, number][]; seen: Record<string, number>; took: Record<string, number>; deck: string[]; ms: number }
 const one = (j: Job): Res => { const t = performance.now(), a = autoRun(botStart(j.school, j.seed, j.tier), j.lv), s = a.run.s; return { school: j.school, seed: j.seed, win: !!s.over?.win, why: s.over?.why ?? 'stuck:' + s.phase, layer: s.layer, min: a.minutes, fights: a.fights.length, fightMin: a.fights.reduce((x, f) => x + f.sec, 0) / 60, token: s.over?.token ?? 0, picks: s.tally.picks, hist: a.fights.map((f) => [f.layer, f.kind, f.sp, f.sec, f.out, f.hp, f.min]), seen: a.seen, took: a.took, deck: s.deck.map((d) => d.id + '@' + d.lv), ms: performance.now() - t }; };
-if (process.env.EXP_WORKER) { process.on('disconnect', () => process.exit(0)); process.on('message', (j: Job | 'bye') => { if (j === 'bye') process.exit(0); process.send!(one(j)); }); }
+/** 单件奇物的分量：同一副中局牌，带与不带各打四场，看剩多少弦韧、快了多少 */
+interface RJob { relic: string; school: SchoolId } interface RRes extends RJob { hp: number; sec: number; n: number }
+function relicOne(j: RJob): RRes {
+  let hp = 0, sec = 0, n = 0; for (let seed = 1; seed <= 3; seed++) { const r = botStart(j.school, 300 + seed), s = r.s, g = new Rng(seed * 97); for (let i = 0; i < 8; i++) { const c = rollCards(s, g, 3, 0.3).filter((x) => x.id[0] !== 'r' && x.id[0] !== 'g'); if (c[0]) take(s, c.sort((a, b) => viewCard(s, b).syn.length - viewCard(s, a).syn.length)[0]!, g); } if (j.relic) take(s, { id: j.relic, lv: 1 }, g); s.coin = 160; s.layer = 1; s.phase = 'fight'; if (j.relic === 'r:fangsheng') s.store['r:fangsheng'] = { vow: 2 }; r.rev++;
+    for (const k of ['elite', 'lord'] as const) { s.foe = makeFoe(k, new Rng(seed * 13), { layer: 1, region: s.regions[1]!, heat: heatOf(1) }); s.hp = r.hpMax * 0.85; const q = autoFight(r.fightSetup().setup, 1, seed * 5); hp += q.outcome === 'snapped' ? -0.3 : q.end.hp / r.hpMax; sec += q.time; n++; } }
+  return { ...j, hp: hp / n, sec: sec / n, n };
+}
+if (process.env.RELIC) { // RELIC=<第几份>/<共几份> LOG=文件：分几个进程跑，最后 RELIC=sum 汇总
+  const log = process.env.LOG!, S: SchoolId[] = ['bengshan', 'liushui', 'jinglei', 'shuangtian', 'bailin', 'chengfeng', 'tiangong', 'zhiyin'], all: RJob[] = ['', ...RELICS.map((r) => r.id)].flatMap((relic) => S.map((school) => ({ relic, school }))), had = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as RRes) : [];
+  if (process.env.RELIC === 'sum') { const base = new Map(had.filter((r) => !r.relic).map((r) => [r.school, r])); for (const o of RELICS.map((r) => { const a = had.filter((x) => x.relic === r.id && base.has(x.school)); return { r, n: a.length, dh: a.reduce((q, x) => q + x.hp - base.get(x.school)!.hp, 0) / Math.max(1, a.length), dt: a.reduce((q, x) => q + base.get(x.school)!.sec / x.sec, 0) / Math.max(1, a.length) }; }).sort((a, b) => b.dt + b.dh - a.dt - a.dh)) console.log(`${o.r.name}\t快 ×${o.dt.toFixed(2)}\t弦韧 ${o.dh >= 0 ? '+' : ''}${(o.dh * 100).toFixed(0)}%\t${o.n} 派`); }
+  else { const [a, b] = process.env.RELIC.split('/').map(Number) as [number, number], t0 = Date.now(), key = new Set(had.map((r) => r.relic + r.school)); for (const [i, j] of all.entries()) if (i % b === a && !key.has(j.relic + j.school)) { if (Date.now() - t0 > (Number(process.env.MAXSEC) || 90) * 1000) break; appendFileSync(log, JSON.stringify(relicOne(j)) + '\n'); } }
+} else if (process.env.EXP_WORKER) { process.on('disconnect', () => process.exit(0)); process.on('message', (j: Job | 'bye') => { if (j === 'bye') process.exit(0); process.send!(one(j)); }); }
 else {
   const [n = 20, tier = 1, lv = 1] = process.argv.slice(2, 5).map(Number), who = (process.argv[5]?.split(',') ?? SCHOOLS) as SchoolId[], jobs: Job[] = []; for (let i = 0; i < n; i++) for (const s of who) jobs.push({ school: s, seed: 1000 + i * 37 + (Number(process.env.SEED) || 0), tier, lv: lv as 0 | 1 | 2 });
   const log = process.env.LOG, out: Res[] = log && existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as Res).filter((r) => who.includes(r.school)) : [], had0 = new Set(out.map((r) => r.school + r.seed)), todo = jobs.filter((j) => !had0.has(j.school + j.seed)), t0 = Date.now(), w = Math.min(availableParallelism(), Number(process.env.JOBS) || 4); let next = 0;

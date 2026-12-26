@@ -40,7 +40,7 @@ export interface RunState {
   phase: Phase; hp: number; coin: number; deck: Owned[]; /** 上场的主动技，最多 4 */ slots: string[]; /** 永久加减的弦韧上限 */ hpAdd: number;
   jin: number; res: Record<string, number>; store: Record<string, Record<string, number>>;
   /** 本局入池的魄与天涯令换来的奇物 */ souls: SpeciesId[]; extra: string[];
-  /** 等着打的那条（奇遇里约的架也放这儿） */ foe?: Foe; foeGift?: Gift;
+  /** 等着打的那条（奇遇里约的架也放这儿） */ foe?: Foe; foeGift?: Gift; /** 同一位海主或影子跑了几回 */ retry?: number;
   /** 三选一的队列，先看第一份 */ offers: Offer[];
   shop?: { wares: Ware[]; mend: number; swap: number; wash: number; mended?: boolean; ticket?: boolean };
   event?: { id: string; /** 选过之后的结果文字 */ out?: string; got?: string[] };
@@ -73,7 +73,7 @@ export interface Expedition {
   view(c: Card): BoonView;
   /** 去这个节点；非法则抛错 */ choose(id: string): void;
   fightSetup(): ExpFight;
-  /** 交回战果：起获则发潮钱与三选一，弦断即归航，跑鱼则空手过站 */ afterFight(r: FightResult): void;
+  /** 交回战果：起获则发潮钱与三选一，弦断即归航，跑鱼则空手过站（海主与影子原地再战，连跑三回就散了，影子散了即归航） */ afterFight(r: FightResult): void;
   /** 三选一：第 i 张；skip 换成一点潮钱；reroll 重掷 */
   pick(i: number): void; skip(): void; reroll(): string | null;
   /** 海市：货架第 i 件 / 补弦 / 把手上一张换成同等的另一张（换曲）/ 洗掉一件晦气。返回不能的原因 */

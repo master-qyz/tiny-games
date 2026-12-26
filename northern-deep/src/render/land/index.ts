@@ -50,7 +50,7 @@ export async function buildLand(engine: Engine, region: RegionDef, flags: Record
   for (let i = 0; i < isles.length; i++) {
     const s = isles[i]!, d = s.own.def, pad = harborPad(d), c: IslandCtx = { engine, q: engine.q, region, def: d, rng: new Rng(d.seed * 733 + 11), heightAt: (x, z) => field.heightAt(x, z), slopeAt: (x, z) => 1 - nrm(x, z, tmp).y, normalAt: nrm };
     if (mod) { const add = (p: Part | null | undefined, nm: string) => { if (p) { p.object.name = nm; s.parts.push(p); group.add(p.object); } return p; };
-      add(mod.buildRocks?.(c), 'rocks'); await breathe(); add(mod.buildFlora?.(c), 'flora'); await breathe(); add(mod.buildLandmark?.(c), 'landmark'); if (pad && mod.buildHarbor) s.harbor = (add(mod.buildHarbor(c, pad), 'harbor') as ReturnType<BuildHarbor>).view; await breathe(); }
+      add(mod.buildRocks?.(c), 'rocks'); await breathe(); add(mod.buildFlora?.(c), 'flora'); await breathe(); add(mod.buildLandmark?.(c, flags), 'landmark'); if (pad && mod.buildHarbor) s.harbor = (add(mod.buildHarbor(c, pad, flags), 'harbor') as ReturnType<BuildHarbor>).view; await breathe(); }
     if (pad && !s.harbor) s.harbor = fallbackHarbor(d.id, d.harbor!.name ?? d.name, pad); onProgress(0.8 + (0.2 * (i + 1)) / isles.length);
   }
   field = live;
@@ -61,6 +61,8 @@ export async function buildLand(engine: Engine, region: RegionDef, flags: Record
   refresh(); onProgress(1);
   const colliders = (x: number, z: number, r: number) => { const out = new Set<{ x: number; z: number; r: number }>(); for (let j = Math.floor((z - r) / GRID); j <= Math.floor((z + r) / GRID); j++) for (let i = Math.floor((x - r) / GRID); i <= Math.floor((x + r) / GRID); i++) for (const c of cells.get(i * 4096 + j) ?? []) if (Math.hypot(c.x - x, c.z - z) < c.r + r) out.add(c); return [...out]; };
   let busy = false;
+  /** 归岛建设等级：露着的岛才改，藏着的等它现身 */
+  const levels = (fl: Record<string, number>) => { const v = visible(); for (const s of isles) if (v.has(s.own.id)) for (const p of s.parts) p.setFlags?.(fl); };
   const api: LandView = {
     group, harbors, field, heightAt: (x, z) => field.heightAt(x, z), heightTex: terrain.heightTex, bounds: terrain.bounds, colliders,
     collide(x, z, r) {
@@ -70,7 +72,7 @@ export async function buildLand(engine: Engine, region: RegionDef, flags: Record
       return hit ? { x: ox, z: oz } : null;
     },
     update(env: EnvState, f: FrameInfo) { terrain.update(f.camera, f.t); bed.update(env, f); const v = visible(), cp = f.camera.position; for (const s of isles) { if (!v.has(s.own.id)) continue; const d = Math.hypot(cp.x - s.own.def.x, cp.y, cp.z - s.own.def.z); for (const p of s.parts) { p.lod?.(d); p.update?.(env, f); } } },
-    setFlags(fl) { const next = compose(region, own, fl); if (next.owners.join() === field.owners.join() || busy) { if (busy) pending = fl; return; } busy = true; void terrain.setField(next).then(() => { field = next; api.field = next; bed.reset(); refresh(); busy = false; if (pending) { const p = pending; pending = null; api.setFlags(p); } }); },
+    setFlags(fl) { levels(fl); const next = compose(region, own, fl); if (next.owners.join() === field.owners.join() || busy) { if (busy) pending = fl; return; } busy = true; void terrain.setField(next).then(() => { field = next; api.field = next; bed.reset(); refresh(); levels(fl); busy = false; if (pending) { const p = pending; pending = null; api.setFlags(p); } }); },
     sunTex: () => terrain.u.uSunH.value!, stats: () => ({ tiles: field.tiles.length, isles: isles.length }),
     dispose() { for (const s of isles) for (const p of s.parts) p.dispose(); bed.dispose(); terrain.dispose(); group.removeFromParent(); },
   };
