@@ -59,6 +59,7 @@ varying vec3 vObj; uniform mediump sampler3D tNoise;
 #endif`;
 // 颜色之后、粗糙度之前：认出类别，取一次细噪声、一次大块噪声
 const FRAG_COLOR = `
+  diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.)); // 抗锯齿边缘会把顶点色外推成负数，后面开方会得到 NaN
   tKind = vPbr.z < 0. ? floor(.5 - vPbr.z) : 0.; tMetal = metalness * vPbr.y;
   float tRough = roughness * vPbr.x, tRv = .3;
   #ifdef TOY_HI
@@ -95,7 +96,7 @@ const FRAG_NORMAL = `
 // 直射光：清漆第二层高光 + 搪胶 / 皮肤在明暗交界处透出更饱和的本色
 const DIRECT = `
   #ifdef TOY_HI
-  { vec3 dc = material.diffuseContribution; dc /= max(max(dc.r, max(dc.g, dc.b)), .001);
+  { vec3 dc = max(material.diffuseContribution, vec3(0.)); dc /= max(max(dc.r, max(dc.g, dc.b)), .001);
     irradiance *= mix(mix(vec3(1.), dc * vec3(1.32, 1.14, 1.04), 1. - tMetal), vec3(1.), smoothstep(0., .5, dotNL));
     if (tCoat > .01) { vec3 hh = normalize(directLight.direction + geometryViewDir); float ca = tCoatR * tCoatR, nh = saturate(dot(geometryNormal, hh)), nvc = saturate(dot(geometryNormal, geometryViewDir));
       tCoatSpec += dotNL * directLight.color * tCoat * F_Schlick(.05, 1., saturate(dot(geometryViewDir, hh))) * min(V_GGX_SmithCorrelated(ca, dotNL, nvc) * D_GGX(ca, nh), 40.); } }

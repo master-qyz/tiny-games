@@ -29,7 +29,7 @@ export class ToyMaterial extends THREE.MeshStandardMaterial {
   onBeforeRender(r, scene) { this.envMapIntensity = scene.environmentIntensity ?? 0.32; }
   onBeforeCompile(sh) {
     Object.assign(sh.uniforms, { uMetalEnv: metalEnv, uGlow: this.glow, uDef: this.def, uTilt: this.tilt });
-    if (toyTier.hi) sh.uniforms.tNoise = noiseTex();
+    sh.uniforms.tNoise = noiseTex(); // 不分档都要给：three 换回旧程序时沿用当时的参数表，缺了它整批物体画不出来
     patchToy(sh, toyTier.hi);
   }
   customProgramCacheKey() { return toyTier.hi ? 'toy3h' : 'toy3'; }

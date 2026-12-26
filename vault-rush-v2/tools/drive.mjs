@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-export async function launch({ params = 'debug&q=low&noloop', w = 960, h = 600, mobile = null, dist = false, hmr = false, scale = 1 } = {}) {
+export async function launch({ params = 'debug&q=low&noloop', w = 960, h = 600, mobile = null, dist = false, hmr = false, scale = 1, init = null } = {}) {
   let url, server;
   if (dist) url = 'file://' + resolve(ROOT, 'dist/index.html');
   else {
@@ -26,12 +26,12 @@ export async function launch({ params = 'debug&q=low&noloop', w = 960, h = 600, 
   const browser = await chromium.launch({ proxy, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext(mobile ? { ...devices[mobile] } : { viewport: { width: w, height: h }, deviceScaleFactor: scale });
   const page = await ctx.newPage();
-  page.setDefaultTimeout(45000);
+  page.setDefaultTimeout(45000); if (init) await page.addInitScript(init);
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message).slice(0, 700)));
   page.on('console', (m) => { if (m.type() === 'error' && !/ERR_|Failed to load resource/.test(m.text())) errors.push('console: ' + m.text().slice(0, 500)); });
   await page.goto(url + '?' + params, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => globalThis.__vr?.cur && !__vr.switching && !document.getElementById('boot') || document.querySelector('#boot span')?.textContent.startsWith('启动失败'), null, { timeout: 25000 });
+  await page.waitForFunction(() => globalThis.__vr?.cur && !__vr.switching && !document.getElementById('boot') || document.querySelector('#boot span')?.textContent.startsWith('启动失败'), null, { timeout: 90000 }).catch((e) => { console.log('启动超时', errors); throw e; });
   return {
     page, errors, browser, url,
     async shot(path) {

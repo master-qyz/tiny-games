@@ -78,7 +78,7 @@ class CityMaterial extends ToyMaterial {
         { cDt = det(cUv, cLay); float b = det(cUv * TL[int(cLay)] / vec2(17., 11.), 8.).r; if (cLay > .5) diffuseColor.rgb *= cDt.r * 2. * mix(1., b * 2., .75) * mix(.72, 1., smoothstep(-.2, 2.2, vCp.y)); }` : ''} diffuseColor.rgb *= 1. - .26 * uCity.x;`],
       ['float metalnessFactor = tMetal;', 'float metalnessFactor = tMetal; roughnessFactor = clamp(roughnessFactor * cDt.a * 2. * (1. - .5 * uCity.x), .03, 1.);'],
       ['#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse += diffuseColor.rgb * uWash * exp(-vCp.y * vCp.y / (uCity.y * uCity.y)) * (.3 + .7 * max(0., vCn.z));']];
-    if (toyTier.hi) f.push(['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (cLay > .5) normal = bumpBy(normal, -vViewPosition, cUv, (cDt.gb * 2. - 1.) * .8 * smoothstep(60., 10., length(vViewPosition)));']);
+    if (toyTier.hi && mode) f.push(['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (cLay > .5) normal = bumpBy(normal, -vViewPosition, cUv, (cDt.gb * 2. - 1.) * .8 * smoothstep(60., 10., length(vViewPosition)));']);
     let s = sh.fragmentShader; for (const [a, b] of f) { if (!s.includes(a)) console.warn('楼房材质：着色器里找不到', a); s = s.replace(a, b); } sh.fragmentShader = s;
   }
   customProgramCacheKey() { return super.customProgramCacheKey() + 'city' + mode; }

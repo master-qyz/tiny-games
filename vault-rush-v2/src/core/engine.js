@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { Post, LOOK } from './post.js';
 import { makeEnv } from './envs.js';
 
-// pr 像素比上限；map 阴影贴图；msaa 抗锯齿；ao 采样数；bloom 级数；rays 光束；dof 景深；reflect 倒影分辨率倍数
+// pr 像素比上限；mp 总像素上限（百万，触屏设备 / 电脑），大屏平板全开会吃光显存和填充率；map 阴影贴图；msaa 抗锯齿；ao 采样数；bloom 级数；rays 光束；dof 景深；reflect 倒影分辨率倍数；slim 场景缓冲用省一半的格式；lean 合成时不锐化
 const Q = {
-  low:   { pr: 1,   shadow: false, map: 0,    msaa: 4, ao: 0,  bloom: 0, rays: 0, dof: 0, reflect: 0 },
-  mid:   { pr: 1.5, shadow: true,  map: 1024, msaa: 4, ao: 0,  bloom: 4, rays: 0, dof: 0, reflect: 0 },
-  high:  { pr: 2,   shadow: true,  map: 2048, msaa: 4, ao: 9,  bloom: 5, rays: 1, dof: 1, reflect: 0.4 },
-  ultra: { pr: 2.5, shadow: true,  map: 4096, msaa: 4, ao: 18, bloom: 6, rays: 1, dof: 1, reflect: 0.75 },
+  low:   { slim: 1, lean: 1, pr: 1,   mp: [1.2, 2.2], shadow: false, map: 0,    msaa: 4, ao: 0,  bloom: 0, rays: 0, dof: 0, reflect: 0 },
+  mid:   { slim: 1, pr: 1.5, mp: [1.8, 3.2], shadow: true,  map: 1024, msaa: 4, ao: 0,  bloom: 4, rays: 0, dof: 0, reflect: 0 },
+  high:  { pr: 2,   mp: [2.8, 4.6], shadow: true,  map: 2048, msaa: 4, ao: 9,  bloom: 5, rays: 1, dof: 1, reflect: 0.4 },
+  ultra: { pr: 2.5, mp: [4.5, 8.3], shadow: true,  map: 4096, msaa: 4, ao: 18, bloom: 6, rays: 1, dof: 1, reflect: 0.75 },
 };
 export const TIERS = ['low', 'mid', 'high', 'ultra'];
 const SCALES = [1, 0.85, 0.7]; // 自动档掉帧时先降内部分辨率，再降画质档
@@ -30,7 +30,7 @@ export class Engine {
     /** 瞬时画面效果，每帧自动衰减：speed 速度模糊 0~1，chroma 边缘色散 0~1，flash 闪白 0~1，gray 褪色 0~1，vignette 额外暗角 0~1 */
     this.kick = this.post.kick; this.hold = { speed: 0, chroma: 0, flash: 0, gray: 0, vignette: 0 }; // hold：持续值，由场景每帧写
     this.onResize = new Set(); this.onQuality = new Set();
-    this.scale = 1; this._fps = { t: 0, n: 0, bad: 0, good: 0 };
+    this.calm = 0; this.scale = 1; this._fps = { t: 0, n: 0, bad: 0, good: 0 };
     this.setQuality(quality);
     addEventListener('resize', () => this.resize());
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
@@ -40,7 +40,7 @@ export class Engine {
   /** 'auto' | 'low' | 'mid' | 'high' | 'ultra' */
   setQuality(q) {
     this.auto = q === 'auto';
-    const coarse = matchMedia?.('(pointer: coarse)').matches, big = Math.min(screen.width, screen.height) >= 700;
+    const coarse = (this.coarse = !!matchMedia?.('(pointer: coarse)').matches), big = Math.min(screen.width, screen.height) >= 700;
     this.quality = this.auto ? (TIERS.includes(this.learned) ? this.learned : coarse && !big ? 'mid' : 'high') : TIERS.includes(q) ? q : 'high';
     this.capped = !!this.learned; this.scale = 1; Object.assign(this._fps, { t: 0, n: 0, bad: 0, good: 0 });
     this._apply();
@@ -63,7 +63,7 @@ export class Engine {
     const p = this.canvas.parentElement, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight);
     if (!force && w === this.w && h === this.h) return;
     this.w = w; this.h = h;
-    const pr = Math.min(devicePixelRatio || 1, this.cfg.pr) * this.scale; this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false);
+    const pr = Math.min(devicePixelRatio || 1, this.cfg.pr, Math.sqrt((this.cfg.mp[this.coarse ? 0 : 1] * 1e6) / (w * h))) * this.scale; this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false);
     this.pw = this.canvas.width; this.ph = this.canvas.height; this.post.size(this.pw, this.ph);
     this.onResize.forEach((f) => f(w, h));
   }
@@ -116,20 +116,20 @@ export class Engine {
     await Promise.race([Promise.allSettled(jobs), new Promise((r) => setTimeout(r, 1500))]);
   }
   /** 自动档：上一段一直很流畅的触屏设备，趁转场黑幕升一档；升上去又掉下来就记住，不再试 */
-  _promote() { const f = this._fps; if (this.auto && !this.capped && this.quality === 'mid' && this.scale === 1 && f.good >= 5) { this.quality = 'high'; f.good = 0; this._apply(); this.onlearn?.('high'); } f.t = f.n = f.bad = 0; }
+  _promote() { const f = this._fps; if (this.auto && !this.capped && this.quality === 'mid' && this.scale === 1 && f.good >= 5) { this.quality = 'high'; f.good = 0; this._apply(); this.onlearn?.('high'); } f.t = f.n = f.bad = 0; this.calm = performance.now() + 4000; }
   _adapt(dt) {
     if (!this.auto || document.hidden || this.frozen) return;
     const f = this._fps;
     f.t += dt; f.n++;
-    if (f.t > 2.5) {
+    if (f.t > 2.5 || (f.t > 1.2 && f.n < 30)) { // 卡得厉害时不等满一个观察窗
       const fps = f.n / f.t;
       f.t = f.n = 0;
       if (fps < 47) f.bad++; else f.bad = 0;
       f.good = fps > 57 ? f.good + 1 : 0;
-      if (f.bad < 2 && fps > 24) return; if (f.bad < 1) return;
+      if (f.bad < 2 && fps > 24) return; if (f.bad < 1 || performance.now() < this.calm) return;
       f.bad = 0; const i = TIERS.indexOf(this.quality), s = SCALES.indexOf(this.scale);
       if (s < SCALES.length - 1 && (fps > 30 || i === 0)) { this.scale = SCALES[s + 1]; this.resize(true); }
-      else if (i > 0) { this.quality = TIERS[i - 1]; this.scale = 1; this.capped = true; this._apply(); this.onlearn?.(this.quality); }
+      else if (i > 0) { this.calm = performance.now() + 2500; this.quality = TIERS[i - 1]; this.scale = 1; this.capped = true; this._apply(); this.onlearn?.(this.quality); }
     }
   }
   /** 世界坐标 → 屏幕像素（相对画布），z>1 表示在相机背后 */
