@@ -16,6 +16,16 @@ const STEPS: Record<Tech, string[]> = {
   oppose: ['压住反侧'], give: ['放线', '侧倾加顿'], bow: ['压竿松手', '落水顿'], hoist: ['抬竿', '收线'], pluck: ['绷紧', '按拍顿'], pump: ['抬竿 不收', '落竿 收线'], unwind: ['反向画圈'], still: ['松开一切'],
   rhythm: ['跟拍顿'], tune: ['收', '放'], track: ['指向在震的'], chase: ['拼命收', '松手侧倾'], breath: ['放', '收'], arc: ['依次扫竿'], steer: ['打舵对正'], doubt: ['别信字'],
 };
+/** 键鼠玩家每一步该按哪儿，与 STEPS 一一对应；逆压的左右要看鱼往哪边切，见 step() */
+const KEYS: Record<Tech, string[]> = {
+  oppose: [''], give: ['右键', '空格'], bow: ['S', '空格'], hoist: ['W', '左键'], pluck: ['左键', '空格'], pump: ['W', 'S 加左键'], unwind: ['W A S D'], still: [''],
+  rhythm: ['空格'], tune: ['左键', '右键'], track: ['W A S D'], chase: ['左键', 'A D'], breath: ['右键', '左键'], arc: ['W A S D'], steer: ['A D'], doubt: [''],
+};
+/** 教学条后面跟的一行键位 */
+export const HANDS: Record<Tech, string> = {
+  oppose: 'A D 倾竿', give: '右键放线　空格顿', bow: 'S 压竿　空格顿', hoist: 'W 抬竿　左键收线', pluck: '左键收线　空格顿', pump: 'W S 抬落　左键收线', unwind: 'W A S D 依次按', still: '键鼠都松开',
+  rhythm: '空格顿', tune: '左键收线　右键放线', track: 'W A S D 指过去', chase: '左键收线　A D 侧倾', breath: '右键放线　左键收线', arc: 'W A S D 依次扫', steer: 'A D 打舵', doubt: '',
+};
 export interface PromptOpt { steps: boolean; touch: boolean; calm: boolean; shapes: boolean; hintBait: string }
 export class PromptView {
   readonly canvas = document.createElement('canvas'); private g!: CanvasRenderingContext2D; private k = 1; private S = 150; private L!: Layout; private t = 0;
@@ -80,7 +90,7 @@ export class PromptView {
     if (!rev) { g.beginPath(); g.arc(0, 0, R * 0.98, 0, TAU); g.fillStyle = INK + '.42)'; g.fill(); this.omen(m); if (m.early) this.word('先机', R + 26 * k, C.gold, 26); return; }
     const tech = m.shown; this.act(s, m, tech, tell); const e = 1 - Math.pow(1 - this.pop, 3); this.paper(info.ch, this.o.calm ? 1 : lerp(0.4, 1, e) + Math.sin(e * Math.PI) * 0.16, m.fake ? 'fake' : 'paper');
     if (m.string && m.string.n > 1) for (let i = 0; i < m.string.n; i++) this.dot((i - (m.string.n - 1) / 2) * 13 * k, -R - 15 * k, 4 * k, i <= m.string.i ? C.hot : 'rgba(241,241,234,.45)');
-    const lane = tech === 'pluck' || tech === 'rhythm'; if (this.o.steps && tech !== 'tune') { const [l, c] = this.step(s, m, tech); this.chips(l, c, R + (lane ? 66 : 34) * k); }
+    const lane = tech === 'pluck' || tech === 'rhythm'; if (this.o.steps && tech !== 'tune') { const [l, c] = this.step(s, m, tech), nx = m.need?.[0] ?? 0, key = (i: number) => (this.o.touch ? '' : tech === 'oppose' ? (nx > 0 ? 'D' : 'A') : KEYS[tech][i] ?? ''); this.chips(l.map((x, i) => (key(i) ? `${x}　${key(i)}` : x)), c, R + (lane ? 66 : 34) * k); }
   }
   private step(s: FightState, m: ActiveMove, tech: Tech): [string[], number] {
     const l = STEPS[tech], act = m.phase === 'act', close = act && m.hitAt !== undefined && m.hitAt - m.t < 0.5; if (tech === 'tune') return [l, m.target !== undefined && s.line.tension > m.target ? 1 : 0]; if (tech === 'breath') return [l, m.exhale ? 1 : 0]; if (tech === 'pump') return [l, (m.need?.[1] ?? 1) > 0 ? 0 : 1]; if (tech === 'hoist') return [l, s.rod.lean[1] >= 0.5 ? 1 : 0]; if (tech === 'pluck') return [l, s.line.tension >= 0.6 ? 1 : 0]; if (tech === 'still' && m.hitAt !== undefined) return [[l[0]!, '顿'], close ? 1 : 0]; return [l, l.length > 1 && close ? 1 : 0];
@@ -144,13 +154,13 @@ export class PromptView {
   }
   private bite(s: FightState) {
     const b = s.bite!, { k, R } = this; if (b.state === 'nibble') { this.g.beginPath(); this.g.arc(0, 0, R * 0.8, 0, TAU); this.g.fillStyle = INK + '.42)'; this.g.fill(); for (let i = 0; i < 2; i++) { const q = (this.t * 0.8 + i * 0.5) % 1; this.arc(R * (0.8 + q * 0.7), 0, TAU, 2.500 * k, C.paper, 1 - q); } const g = this.g; g.save(); g.translate(0, Math.sin(this.t * 22) * 2.500 * k); g.scale(2 * k, 2 * k); g.translate(-12, -12); g.lineWidth = 1.700; g.strokeStyle = C.paper; g.stroke(iconPath('hook')); g.restore(); this.word(/*brush*/ '在试探', R + 22 * k, C.paper, 25); this.chips(['先别动'], -1, R + 48 * k); }
-    else if (b.state === 'take') { const d = this.t * 8; this.arc(R + (10 + 5 * Math.sin(d)) * k, 0, TAU, 8 * k, C.gold); this.paper(/*brush*/ '顿', 1.120 + 0.05 * Math.sin(d), 'hot'); }
+    else if (b.state === 'take') { const d = this.t * 8; this.arc(R + (10 + 5 * Math.sin(d)) * k, 0, TAU, 8 * k, C.gold); this.paper(/*brush*/ '顿', 1.120 + 0.05 * Math.sin(d), 'hot'); if (!this.o.touch) this.chips(['空格'], 0, R + 40 * k); }
   }
   private broken(s: FightState, o: PromptOpt) {
-    const b = s.broken!, { k, R } = this, q = b.spent ? 1 : clamp(1 - b.t / b.dur), hold = s.chain.hold, lit = s.line.reelSpeed > 0.1; this.arc(R + 9 * k, UP, UP + TAU * q, 7 * k, !b.spent && q < 0.3 ? C.hot : C.gold); if (hold > 0) this.arc(R + 21 * k, UP, UP + TAU * clamp(hold), 7 * k, C.hot); else this.flow(1, lit); this.paper(hold > 0 ? /*brush*/ '留' : /*brush*/ '收', 1, 'hot'); if (b.spent) this.chips(['精力已尽 收到船边'], 0, R + 34 * k); else this.chips(s.chain.ready && o.hintBait ? ['收线三倍', o.hintBait] : ['收线三倍'], hold > 0 ? 1 : 0, R + 34 * k);
+    const b = s.broken!, { k, R } = this, q = b.spent ? 1 : clamp(1 - b.t / b.dur), hold = s.chain.hold, lit = s.line.reelSpeed > 0.1; this.arc(R + 9 * k, UP, UP + TAU * q, 7 * k, !b.spent && q < 0.3 ? C.hot : C.gold); if (hold > 0) this.arc(R + 21 * k, UP, UP + TAU * clamp(hold), 7 * k, C.hot); else this.flow(1, lit); this.paper(hold > 0 ? /*brush*/ '留' : /*brush*/ '收', 1, 'hot'); const L = o.touch ? '' : '左键　'; if (b.spent) this.chips([L + '精力已尽 收到船边'], 0, R + 34 * k); else this.chips(s.chain.ready && o.hintBait ? [L + '收线三倍', o.hintBait] : [L + '收线三倍'], hold > 0 ? 1 : 0, R + 34 * k);
   }
   /** 起鱼的最后一搏：一圈一顿，need 下 */
   private landing(s: FightState) {
-    const l = s.landing!, { k, R } = this, done = l.hits >= l.need, left = l.dur - l.t; for (let i = 0; i < l.need; i++) { const gap = 0.14, a = UP + (i / l.need) * TAU + gap / 2, b = UP + ((i + 1) / l.need) * TAU - gap / 2; this.arc(R + 11 * k, a, b, 8 * k, i < l.hits ? C.gold : 'rgba(241,241,234,.4)'); } if (!done) { const q = clamp(left / 0.9), now = Math.abs(left) < (l.window ?? 0.2) * 0.8; if (left < 1.200) this.arc(R + 20 * k + q * 66 * k, 0, TAU, (now ? 8 : 4) * k, C.gold, 1 - q * 0.6); } this.paper(done ? /*brush*/ '起' : /*brush*/ '顿', done ? 1.250 : 1, 'hot'); if (!done) this.chips(['圈合上的一刻顿'], 0, R + 50 * k);
+    const l = s.landing!, { k, R } = this, done = l.hits >= l.need, left = l.dur - l.t; for (let i = 0; i < l.need; i++) { const gap = 0.14, a = UP + (i / l.need) * TAU + gap / 2, b = UP + ((i + 1) / l.need) * TAU - gap / 2; this.arc(R + 11 * k, a, b, 8 * k, i < l.hits ? C.gold : 'rgba(241,241,234,.4)'); } if (!done) { const q = clamp(left / 0.9), now = Math.abs(left) < (l.window ?? 0.2) * 0.8; if (left < 1.200) this.arc(R + 20 * k + q * 66 * k, 0, TAU, (now ? 8 : 4) * k, C.gold, 1 - q * 0.6); } this.paper(done ? /*brush*/ '起' : /*brush*/ '顿', done ? 1.250 : 1, 'hot'); if (!done) this.chips([this.o.touch ? '圈合上的一刻顿' : '圈合上的一刻　空格'], 0, R + 50 * k);
   }
 }

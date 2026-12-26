@@ -9,6 +9,9 @@ import { createFight, copyView, lerpView, makeView, STEP_ } from './fightdeps';
 import type { FightEvent, FightModule, FightResult, FightSetup, FightSimApi, FightState, FishInstance, Loadout } from '../sim/fight/api';
 import { oddsOf } from '../sim/fight/index';
 import { giantModule } from '../sim/giants/index';
+import { namedModule } from '../sim/named/index';
+import { NAMED_MAP, isNamed } from '../data/named/index';
+import { createNamedView, type NamedView } from '../render/named';
 import { KUN } from '../sim/giants/kun';
 import type { FrameInfo } from '../render/engine';
 import type { BiteQuery } from '../world/api';
@@ -25,8 +28,8 @@ import { isGiant, isLord } from './story';
 export type CastPhase = 'aim' | 'power' | 'fly' | 'wait' | 'fight' | 'end';
 export interface FightOpts { modules?: FightModule[]; skipBite?: boolean; noChain?: boolean; onEnd?: (r: FightResult, s: FightState) => boolean | Promise<boolean>; assist?: number; resume?: number; env?: EnvState; loadout?: Loadout; note?: string; predators?: FightSetup['predators']; moves?: FightSetup['moves']; carry?: FightSetup['carry']; at?: { x: number; z: number }; music?: string; hints?: FightSetup['hints']; seed?: number; /** 不带主线的手法熟练与图鉴熟悉 */ bare?: boolean }
 export class Angling {
-  phase: CastPhase = 'aim'; yaw = 0; depth = 4; power = 0; dist = 12; sim: FightSimApi | null = null; view: FightView | null = null; giant: GiantView | null = null; private evs: FightEvent[] = []; private skillFx = new Map<string, string>();
-  private t = 0; private dir = 1; private hold = false; private hook = new THREE.Vector3(); private wait = 0; private pending: FishInstance | null = null; private q: BiteQuery | null = null; private prev = makeView(); private shown = makeView(); private acc = 0; private opt: FightOpts = {}; private rng = new Rng(7); private endT = 0; private carry: FightSetup['carry']; private tableT = 0; private table: { sp: string; known: boolean; p: number }[] = []; private from = new THREE.Vector3(); private closing = false; private ripple = 0; private lastFish: FishInstance | null = null; private cut = false; tier = 0;
+  phase: CastPhase = 'aim'; yaw = 0; depth = 4; power = 0; dist = 12; sim: FightSimApi | null = null; view: FightView | null = null; giant: GiantView | null = null; rule: NamedView | null = null; private evs: FightEvent[] = []; private skillFx = new Map<string, string>();
+  private t = 0; private dir = 1; private hold = false; private hook = new THREE.Vector3(); private wait = 0; private pending: FishInstance | null = null; private q: BiteQuery | null = null; private prev = makeView(); private shown = makeView(); private acc = 0; private opt: FightOpts = {}; private rng = new Rng(7); private endT = 0; private carry: FightSetup['carry']; private tableT = 0; private table: { sp: string; known: boolean; p: number }[] = []; private from = new THREE.Vector3(); private closing = false; private ripple = 0; private lastFish: FishInstance | null = null; private cut = false; private stolen = false; tier = 0;
   constructor(private g: Game) {}
   private get floor() { return this.g.st.depthAt(this.hook.x, this.hook.z); }
   private hookPos(yaw: number, d: number) { const b = this.g.sail.s; return { x: b.x - Math.sin(yaw) * d, z: b.z - Math.cos(yaw) * d }; }
@@ -37,9 +40,9 @@ export class Angling {
     this.look(true);
   }
   again() { this.cv?.cancel(); this.phase = 'aim'; this.power = 0; this.hold = true; this.closing = false; this.tableT = 0; this.g.ui.mode('cast'); this.g.input.setMode('cast'); this.g.cam.to('cast', 0.8); this.g.st.line.on = false; this.g.st.boat.setLure('none'); this.g.audio.scene(this.g.seaMusic()); }
-  leave() { this.drop(); this.g.toSail(); }
+  leave() { this.drop(); if (this.g.prologue) this.again(); else this.g.toSail(); }
   /** 收掉一场搏鱼的画面 */
-  drop() { const g = this.g, st = g.st; this.awe = 0; this.cv?.cancel(); this.phase = 'aim'; this.pending = null; if (this.view) { this.view.dispose(); this.view = null; g.cam.grab(); } this.giant?.dispose(); this.giant = null; this.sim = null; st.fighting = false; st.line.on = false; st.boat.dip = 0; st.boat.setLure('none'); st.boat.hullOn = true; this.lift = 0; this.hushed = false; g.audio.line(false); st.ocean.features.length = 0; }
+  drop() { const g = this.g, st = g.st; this.awe = 0; this.cv?.cancel(); this.phase = 'aim'; this.pending = null; if (this.view) { this.view.dispose(); this.view = null; g.cam.grab(); } this.giant?.dispose(); this.giant = null; this.rule?.dispose(); this.rule = null; this.sim = null; st.fighting = false; st.line.on = false; st.boat.dip = 0; st.boat.setLure('none'); st.boat.hullOn = true; this.lift = 0; this.hushed = false; g.audio.line(false); st.ocean.features.length = 0; }
   get fighting() { return this.phase === 'fight' || this.phase === 'end'; }
   /** 一份此刻此地的咬钩条件 */
   query(rng = this.rng): BiteQuery {
@@ -55,20 +58,20 @@ export class Angling {
   /** 直接开打（剧情、奇遇、天物、远航）。hook 缺省在船前 */
   start(fish: FishInstance, o: FightOpts = {}) {
     const g = this.g, b = g.sail.s, s = g.progress.s, set = g.ui.settings; this.opt = o; this.lastFish = fish; if (o.at) this.hook.set(o.at.x, 0, o.at.z); else if (!this.q || !this.fighting && this.phase !== 'wait') { const p = this.hookPos(this.yaw || b.yaw, 14); this.hook.set(p.x, 0, p.z); }
-    const lo = o.loadout ?? g.progress.loadout(g.buffs()), floor = Math.max(1, this.floor), q = this.q ?? this.query(), mod = giantModule(fish.sp), modules = [...(mod ? [mod] : []), ...(o.modules ?? [])];
-    const setup: FightSetup = { fish, loadout: lo, env: o.env ?? { ...g.env.s }, region: g.st.region.id, seed: o.seed ?? this.rng.int(1, 1e9), boat: { x: b.x, z: b.z, yaw: b.yaw }, hook: { x: this.hook.x, z: this.hook.z, depth: clamp(this.depth, 0.5, floor) }, floor, skipBite: o.skipBite, predators: this.extra?.chain ?? o.predators ?? (o.noChain || mod ? undefined : (chain, rng) => g.eco.predators(chain, { ...q, rng, env: g.env.s }, lo.gear)),
+    const lo = o.loadout ?? g.progress.loadout(g.buffs()), floor = Math.max(1, this.floor), q = this.q ?? this.query(), mod = giantModule(fish.sp), nm = namedModule(fish.sp), modules = [...(mod ? [mod] : []), ...(nm ? [nm] : []), ...(o.modules ?? [])];
+    const setup: FightSetup = { fish, loadout: lo, env: o.env ?? { ...g.env.s }, region: g.st.region.id, seed: o.seed ?? this.rng.int(1, 1e9), boat: { x: b.x, z: b.z, yaw: b.yaw }, hook: { x: this.hook.x, z: this.hook.z, depth: clamp(this.depth, 0.5, floor) }, floor, skipBite: o.skipBite, predators: this.extra?.chain ?? o.predators ?? (o.noChain || mod || nm ? undefined : (chain, rng) => g.eco.predators(chain, { ...q, rng, env: g.env.s }, lo.gear)),
       obstacles: g.st.obstacles, depthAt: g.st.depthAt, assist: this.extra?.assist ?? o.assist ?? (set.slow ? 1.4 : g.ui.isTouch ? 1.2 : 1), latency: set.latency || g.audio.latency || 0, hints: o.hints === 'none' ? 'none' : set.hints, fam: o.bare ? {} : s.fam, known: o.bare ? 0 : g.progress.mastery(fish.sp).n, moves: o.moves, carry: o.carry ?? this.carry, resume: o.resume ? { phase: o.resume, hp: g.progress.fx('resume') || undefined } : undefined, taught: new Set(s.taught), modules };
-    this.sim = createFight(setup); this.acc = 0; this.prev = makeView(); this.shown = makeView(); copyView(this.prev, this.sim.state); this.phase = 'fight'; this.endT = 0; this.closing = false; this.cut = false; this.tier = fish.tier;
+    this.sim = createFight(setup); this.acc = 0; this.prev = makeView(); this.shown = makeView(); copyView(this.prev, this.sim.state); this.phase = 'fight'; this.endT = 0; this.closing = false; this.cut = this.stolen = false; this.tier = fish.tier;
     this.skillFx.clear(); for (const a of [...lo.actives, ...(lo.ult ? [lo.ult] : [])]) if (a.def.fx) this.skillFx.set(a.def.id, a.def.fx);
-    this.view?.dispose(); this.giant?.dispose(); this.giant = mod ? createGiantView(fish.sp, { engine: g.st.engine, ocean: g.st.ocean, sky: g.st.sky, land: g.st.land, fx: g.st.fx, region: g.st.region, createFish }) : null; g.st.fighting = true;
-    this.view = createFightView({ engine: g.st.engine, ocean: g.st.ocean, boat: g.st.boat, fx: g.st.fx, sky: g.st.sky, beam: g.st.ship.beam, ride: g.st.ride, species: (id) => SPECIES_MAP.get(id)!, external: { pose: g.st.pose, angler: g.st.angler, line: g.st.line }, giant: !!this.giant }); this.view.setReduced(set.calm); this.view.shakeK = set.shake ? 1 : 0; this.view.shot = g.st.splitOn ? 'split' : 'auto'; this.hookAt = setup.hook;
-    g.ui.fightStart({ loadout: lo, known: setup.known, fam: s.fam, note: o.note }); g.ui.mode('fight'); g.input.setMode('fight'); g.cam.to('fight', 0); 
+    this.view?.dispose(); this.giant?.dispose(); this.rule?.dispose(); this.rule = nm ? createNamedView({ engine: g.st.engine, ocean: g.st.ocean, fx: g.st.fx, createFish, species: (id) => SPECIES_MAP.get(id)! }) : null; this.giant = mod ? createGiantView(fish.sp, { engine: g.st.engine, ocean: g.st.ocean, sky: g.st.sky, land: g.st.land, fx: g.st.fx, region: g.st.region, createFish }) : null; g.st.fighting = true;
+    this.view = createFightView({ engine: g.st.engine, ocean: g.st.ocean, boat: g.st.boat, fx: g.st.fx, sky: g.st.sky, beam: g.st.ship.beam, ride: g.st.ride, species: (id) => SPECIES_MAP.get(id)!, external: { pose: g.st.pose, angler: g.st.angler, line: g.st.line }, giant: !!this.giant, skim: g.st.region.sea.cloudSea ? 3 : undefined }); this.view.setReduced(set.calm); this.view.shakeK = set.shake ? 1 : 0; this.view.shot = g.st.splitOn ? 'split' : 'auto'; this.hookAt = setup.hook;
+    g.ui.fightStart({ loadout: lo, known: setup.known, fam: s.fam, note: o.note ?? NAMED_MAP.get(fish.sp)?.rule }); g.ui.mode('fight'); g.input.setMode('fight'); g.cam.to('fight', 0); 
     g.story.fightStart(fish.sp); if (!isLord(fish.sp) && !isGiant(fish.sp) && o.skipBite) this.music(fish);
   }
   private music(f: FishInstance) { this.g.audio.scene((this.opt.music as 'fight') ?? (f.tier >= 9 ? 'lord' : f.tier >= 6 || f.big ? 'big' : 'fight')); }
 
   frame(f: FrameInfo, rdt: number) {
-    const g = this.g, st = g.st, live = !g.ui.modal; this.tableT -= rdt;
+    const g = this.g, st = g.st, live = !g.ui.modal && !g.holding; this.tableT -= rdt;
     if (this.phase === 'fight' || this.phase === 'end') return this.fightFrame(f, rdt, live);
     // 船锚着，随浪晃
     const b = g.sail.s; if (live) { g.sail.tick(rdt, { throttle: 0, steer: 0, anchor: true }, g.sailWorld()); g.st.life.tick(rdt, { x: b.x, z: b.z, speed: 0 }, g.env.s); } st.float({ x: b.x, z: b.z, yaw: b.yaw, speed: b.speed, roll: 0, steer: 0 }, f.dt, { throttle: 0, sail: 0 }); const a = st.angler, L = st.line, i = live ? g.input.cast() : { x: 0, y: 0, hold: false }; a.face = this.yaw; a.lean = [0, 0]; a.reel = 0; a.bend = 0; a.strain = 0; if (!i.hold) this.hold = false;
@@ -76,7 +79,7 @@ export class Angling {
     const canAim = this.phase === 'aim'; if (canAim) { this.yaw = wrapPi(this.yaw - i.x * 1.5 * rdt); if (i.y) { const fl = Math.max(1, this.floor); this.depth = clamp(this.depth - i.y * (1 + fl * 0.35) * rdt, 0.6, Math.max(0.7, fl - 0.3)); this.tableT = Math.min(this.tableT, 0.25); } if (g.input.wheel) this.act(g.input.wheel > 0 ? 'depth+' : 'depth-'); }
     this.t += rdt; const lo = 7, hi = 24 + st.ship.len * 0.5 + 10 * clamp((g.progress.s.lv - 1) / 20);
     switch (this.phase) {
-      case 'aim': a.mode = 'idle'; a.k = 0; L.on = false; if (i.hold && !this.hold && !g.input.dragX) { this.phase = 'power'; this.power = 0; this.dir = 1; this.t = 0; g.audio.play('cast.windup'); } if (live && g.input.pressed('KeyR', 'Escape', 'KeyF')) { this.leave(); return; } this.look(); break;
+      case 'aim': a.mode = 'idle'; a.k = 0; L.on = false; if (i.hold && !this.hold && !g.input.dragX) { this.phase = 'power'; this.power = 0; this.dir = 1; this.t = 0; g.audio.play('cast.windup'); } if (live && g.input.pressed('KeyR', 'Escape', 'KeyF')) { if (!g.prologue) { this.leave(); return; } if (g.input.pressed('Escape')) g.act('pause'); } this.look(); break;
       case 'power':  this.power = clamp(this.power + this.dir * rdt * 0.95); if (this.power >= 1) this.dir = -1; else if (this.power <= 0) this.dir = 1; this.caster.charge(this.power); this.caster.update(rdt, a, L); this.dist = lerp(lo, hi, this.power); this.look(); if (!i.hold) this.throw(); break;
       case 'fly': if (this.caster.update(f.dt, a, L) === 'sink') this.splash(); break;
       case 'wait': { if (this.caster.phase === 'sink') this.caster.update(f.dt, a, L); else { a.mode = 'wait'; a.k = 1; L.on = true; L.end.set(this.hook.x, st.seaAt(this.hook.x, this.hook.z) - this.depth, this.hook.z); L.tension = 0.18; } L.vib = 0.03; st.boat.dip = 0; if (!live) break; this.wait -= rdt * (g.idleFast ? 3 : 1);
@@ -86,7 +89,7 @@ export class Angling {
     }
     g.cam.aim(this.yaw, this.phase === 'aim' ? 15 : this.dist, rdt, this.phase === 'power' ? this.power : this.phase === 'wait' ? 0.55 : 0);
     const bait = g.progress.loadout().bait, fl = Math.max(0.6, this.floor), z = zoneAt(st.region, this.hook.x, this.hook.z, g.env.s);
-    g.ui.cast({ state: this.phase as 'aim', power: this.power, depth: Math.min(this.depth, fl), maxDepth: fl, bait: bait ? BAIT_MAP.get(bait.id)?.name ?? null : null, table: this.table, dist: this.dist, zone: z?.name ?? null, vib: this.phase === 'wait' ? 0.05 : 0 }, rdt);
+    g.ui.cast({ state: this.phase as 'aim', power: this.power, depth: Math.min(this.depth, fl), maxDepth: fl, bait: bait ? BAIT_MAP.get(bait.id)?.name ?? null : null, table: this.table, dist: this.dist, zone: z?.name ?? null, vib: this.phase === 'wait' ? 0.05 : 0, bare: g.prologue, named: this.phase === 'aim' || this.phase === 'power' ? g.named.hint(this.q) : null }, rdt);
   }
   private cv: CastView | null = null;
   private get caster() { return (this.cv ??= createCastView(this.g.st.boat, this.g.st.ocean, this.g.st.fx)); }
@@ -97,7 +100,7 @@ export class Angling {
   /** 巨物现名时冻住搏鱼的余下秒数 */ awe = 0;
   private splash() { const g = this.g; this.phase = 'wait'; this.t = 0; g.audio.play('cast.plop'); this.bite(false); if (g.progress.quests().some((q) => q.def.id === 'm9_6' && q.state === 'active')) { g.story.sub('ending_three', { sec: 3 }); this.wait += 9; } }
   private bite(retry: boolean) {
-    const g = this.g; this.q = this.query(); const forced = g.nextFish?.(this.q) ?? null; if (forced) { this.pending = forced.fish; this.wait = forced.wait; return; }
+    const g = this.g; this.q = this.query(); const forced = g.nextFish ? g.nextFish(this.q) : g.named.next(this.q); if (forced) { this.pending = forced.fish; this.wait = forced.wait; return; }
     const r = g.eco.roll(this.q); if (!r) { this.wait = 6; this.pending = null; if (retry) g.ui.toast('半天没动静。换个深浅，或者换个饵', 'info'); return; } this.pending = r.fish; this.wait = Math.max(0.8, (r.wait - 1.6) * (this.power > 0.94 ? 0.75 : 1)); this.rng.next();
   }
 
@@ -113,9 +116,9 @@ export class Angling {
     const s = lerpView(this.prev, sim.state, clamp(this.acc / STEP_), this.shown), set = g.ui.settings; g.timeScale = live ? sim.state.timeScale : 1;
     st.float({ x: s.boat.x, z: s.boat.z, yaw: s.boat.yaw, speed: s.boat.speed, roll: s.boat.roll, steer: s.boat.steer }, f.dt, { throttle: 0, sail: 0, heel: s.boat.roll });
     const G = s.giant?.d ?? null; this.perch(G, s, f.dt);
-    v.setReduced(set.calm); v.shakeK = set.shake ? 1 : 0; v.shot = st.splitOn ? 'split' : 'auto'; this.giant?.update(f, s); v.drive = 1;
+    v.setReduced(set.calm); v.shakeK = set.shake ? 1 : 0; v.shot = st.splitOn ? 'split' : 'auto'; this.giant?.update(f, s); this.rule?.update(f, s); v.drive = 1;
     v.update(f, s, ev, { real: rdt, hook: this.hookAt, skillFx: (id) => this.skillFx.get(id), color: g.lineColor }); if (G?.noline) st.line.on = false; if (G?.alt) st.angler.mode = 'steer'; const hush = (G?.fin ?? -1) > 0 && isGiant(s.fish.sp.id) && (s.fish.sp.id === 'kun' || s.fish.sp.id === 'peng'); if (hush !== this.hushed) { this.hushed = hush; g.ui.mode(hush ? 'cine' : 'fight'); } const h = this.giant?.cam; if (h && h.w > 0.001) { const c = st.engine.camera; TC.position.copy(h.pos); TC.lookAt(h.look); c.position.lerp(h.pos, h.w); c.quaternion.slerp(TC.quaternion, h.w); c.fov = lerp(c.fov, h.fov ?? c.fov, h.w); if (h.shake && set.shake && !set.calm) { c.position.x += Math.sin(f.t * 37) * h.shake * 0.12; c.position.y += Math.sin(f.t * 43 + 1) * h.shake * 0.1; } c.updateProjectionMatrix(); c.updateMatrixWorld(); } this.evs = ev; this.shownS = s;
-    for (const e of ev) { g.story.fight(e, sim.state); if (e.k === 'baitStart') g.audio.play('chain.keep'); if (e.k === 'bite' && (e.state === 'hooked' || e.state === 'perfect' || e.state === 'late') && !isLord(s.fish.sp.id) && !isGiant(s.fish.sp.id)) this.music(s.fish.inst); if (e.k === 'giant') g.onGiant(e, sim); this.onEvent?.(e, sim); }
+    for (const e of ev) { g.story.fight(e, sim.state); if (e.k === 'baitStart') g.audio.play('chain.keep'); if (e.k === 'baitStolen') this.stolen = true; if (e.k === 'bite' && (e.state === 'hooked' || e.state === 'perfect' || e.state === 'late') && !isLord(s.fish.sp.id) && !isGiant(s.fish.sp.id)) this.music(s.fish.inst); if (e.k === 'giant') g.onGiant(e, sim); this.onEvent?.(e, sim); }
     g.story.phases(sim.state); this.script?.(sim, rdt);
     if (sim.state.phase === 'done') { if (this.phase === 'fight') { this.phase = 'end'; this.endT = sim.state.outcome === 'landed' ? 0.45 : sim.state.outcome === 'snapped' ? 1.1 : 0.7; } this.endT -= rdt; if (this.endT <= 0 && !this.closing) { this.closing = true; void this.finish(sim); } }
   }
@@ -140,16 +143,17 @@ export class Angling {
     const g = this.g, r = sim.result(), s = sim.state, b = s.boat, o = this.opt; g.timeScale = 1; g.sail.place(b.x, b.z, b.yaw); this.yaw = s.viewYaw; this.carry = { jin: r.end.jin * (g.progress.fx('keepJin') || 0.5), res: Object.fromEntries(Object.entries(r.end.res).map(([k, v]) => [k, v * 0.5])) };
     const done = () => this.drop();
     if (o.onEnd) { if (await o.onEnd(r, s)) { done(); return; } }
+    if (isNamed(s.fish.sp.id)) { const fish = s.fish.inst, x = await g.named.done(r, s, done); if (x.then === 'retry') this.start(fish, { ...o, skipBite: true, resume: x.phase }); else if (x.then === 'leave') this.leave(); else this.again(); return; }
     const at = { region: g.st.region.id, zone: locate(g.st.region, this.hook.x, this.hook.z, this.floor, g.env.s).zone?.id, env: g.env.s, fish: this.lastFish ?? undefined }, ev = g.progress.addCatch(r, at); g.story.events(ev); g.save('catch');
     const top = r.links[r.links.length - 1], spId = (top?.inst ?? r.lost ?? this.lastFish)?.sp ?? '';
     if (r.outcome === 'landed' && top) {
       const c = ev.find((e) => e.k === 'chain'), held = g.progress.s.hold.find((h) => h.uid === top.inst.uid), can = !!held && top.inst.tier < 9;
-      const pick = await g.ui.catchCard({ fish: top.inst, quality: top.quality, events: ev, value: held ? g.progress.sellValue(held) : undefined, chain: r.links, chainName: c?.k === 'chain' ? c.name : undefined, perfect: r.misses === 0, ship: g.progress.s.ship, actions: [{ id: 'again', label: '再抛', main: true }, { id: 'leave', label: '收竿' }, ...(can ? [{ id: 'free', label: '放归' }] : [])] });
+      const pick = await g.ui.catchCard({ fish: top.inst, quality: top.quality, events: ev, value: held ? g.progress.sellValue(held) : undefined, chain: r.links, chainName: c?.k === 'chain' ? c.name : undefined, perfect: r.misses === 0, ship: g.progress.s.ship, actions: [{ id: 'again', label: '再抛', main: true }, ...(g.prologue ? [] : [{ id: 'leave', label: '收竿' }]), ...(can ? [{ id: 'free', label: '放归' }] : [])] });
       done(); g.ui.progress(ev.filter((e) => e.k !== 'dialog')); if (pick === 'free') { const e = g.progress.run({ c: 'free', uid: top.inst.uid }); g.apply(e); g.audio.play('release'); g.st.fx.play('splash', V.set(b.x + 2, g.st.seaAt(b.x + 2, b.z), b.z), { v: 0.6 }); g.story.sub('first_free'); } g.story.landed(spId); if (pick === 'leave') this.leave(); else this.again(); return;
     }
     if (r.outcome === 'released') { done(); g.ui.progress(ev.filter((e) => e.k !== 'dialog')); if (isGiant(spId)) { g.story.landed(spId); this.leave(); } else { g.story.sub('first_free'); this.again(); } return; } // 天物没有抄起这回事，松手就是赢
     if (r.outcome === 'left' || r.outcome === 'spooked') { done(); g.ui.progress(ev); g.ui.toast(r.outcome === 'left' ? '它走了' : '惊走了', 'info'); this.again(); return; }
-    g.story.lost(spId, r.outcome === 'snapped'); const ck = g.progress.s.checkpoint, lost = r.lost ?? this.lastFish!, sp = SPECIES_MAP.get(lost.sp)!, pick = await g.ui.loss({ outcome: r.outcome, fish: lost, chain: r.links, events: ev, checkpoint: ck && ck.sp === lost.sp ? { phase: ck.phase, phases: s.giant ? Math.max(3, s.giant.phase) : 3, hp: Math.min(1, g.progress.fx('resume')) } : undefined }); void sp;
+    g.story.lost(spId, r.outcome === 'snapped'); const ck = g.progress.s.checkpoint, lost = r.lost ?? this.lastFish!, sp = SPECIES_MAP.get(lost.sp)!, pick = await g.ui.loss({ outcome: r.outcome, fish: lost, chain: r.links, events: ev, checkpoint: ck && ck.sp === lost.sp ? { phase: ck.phase, phases: s.giant ? Math.max(3, s.giant.phase) : 3, hp: Math.min(1, g.progress.fx('resume')) } : undefined, stolen: this.stolen }); void sp;
     done(); g.ui.progress(ev); if (pick === 'retry' && ck) { this.start(lost, { ...o, skipBite: true, resume: ck.phase }); return; } if (pick === 'leave') this.leave(); else this.again();
   }
   odds(f: FishInstance) { return oddsOf(f.pow, this.g.progress.loadout().gear); }

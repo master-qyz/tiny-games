@@ -83,7 +83,7 @@ const N: NpcDef[] = [
       { chapter: 8, lines: ['第一页。我就说这三个字。', '它的尾巴在那边。很远。我画不下，拐了个弯。'] },
       { chapter: 9, lines: ['庄先生今天画了一条鱼，像鞋。', '鸟往南飞了！它们头一回自己飞！'] }] },
   { id: 'hanjiang', name: '寒江', title: '独钓客', home: { region: 'qingluo', harbor: 'luotuo' },
-    moves: [{ flag: 'ch2', region: 'qianyu', harbor: 'fuyu_isle' }, { flag: 'ch3', region: 'chijiao', harbor: 'yanchi' }, { flag: 'ch4', region: 'chenzhou', harbor: 'maozhong' }, { flag: 'ch5', gone: true }, { flag: 'hj_saved', region: 'leize', harbor: 'jiuzhai' }, { flag: 'ch6', region: 'liuli', harbor: 'shuijing' }, { flag: 'ch7', region: 'shuangmen', harbor: 'dongling' }, { flag: 'hj_home', region: 'qingluo', harbor: 'home' }],
+    moves: [{ flag: 'ch2', region: 'qianyu', harbor: 'fuyu_isle' }, { flag: 'ch3', region: 'chijiao', harbor: 'yanchi' }, { flag: 'ch4', region: 'chenzhou', harbor: 'maozhong' }, { flag: 'ch5', gone: true, say: '寒江进了雷泽，一直没靠过岸' }, { flag: 'hj_saved', region: 'leize', harbor: 'jiuzhai' }, { flag: 'ch6', region: 'liuli', harbor: 'shuijing' }, { flag: 'ch7', region: 'shuangmen', harbor: 'dongling' }, { flag: 'hj_home', region: 'qingluo', harbor: 'home' }],
     face: { skin: '#cfa27c', hat: 'douli', hair: 'long', hairColor: '#16181c', cloth: '#2f3b4c', age: 'young', extra: ['stubble', 'rod', 'scarf'] }, color: '#3d5a7c',
     idle: ['来了。', '这儿钓过了。', '你每晚都回家？', '……', '风要变。', '大的谁都会。', '钓不上来的，才记得住。'],
     idleBy: [
@@ -117,7 +117,7 @@ const N: NpcDef[] = [
   { id: 'weida', name: '韦大嗓', title: '撑排的', home: { region: 'qianyu', harbor: 'zhushan' }, face: { skin: '#b07c52', hat: 'toujin', hair: 'messy', hairColor: '#1f1a17', cloth: '#4f7a8a', age: 'young', extra: ['rosy', 'ropebelt'] }, color: '#4c8296',
     idle: ['隔壁那姑娘，算盘打得跟放炮一样！', '你懂唱歌不？……我随便问问！', '这片水我撑了十年，就没见过两天一样的！', '我嗓门大？你去听听归岛那个造船的！', '夜里？夜里我睡觉！我睡得可早了！', '撑排靠腰！唱歌也靠腰！……我不唱歌！'],
     idleBy: [{ flag: 'gd_done', lines: ['墙没了，风大，凉快！就是凉快！', '她今天跟我说了两句话！没吵架的那种！'] }] },
-  { id: 'shipo', name: '石婆婆', title: '负屿唯一的住户', home: { region: 'qianyu', harbor: 'fuyu_isle' }, moves: [{ flag: 'giant_fuyu', gone: true }, { flag: 'ch9', region: 'tianhai', harbor: 'yaotai' }], face: { skin: '#c49a74', hat: 'toujin', hair: 'bun', hairColor: '#e2dfd7', cloth: '#7b6a8c', age: 'old', extra: ['quilt', 'tooth'] }, color: '#8f7da3',
+  { id: 'shipo', name: '石婆婆', title: '负屿唯一的住户', home: { region: 'qianyu', harbor: 'fuyu_isle' }, moves: [{ flag: 'giant_fuyu', gone: true, say: '婆婆随负屿远游去了，日后再见' }, { flag: 'ch9', region: 'tianhai', harbor: 'yaotai' }], face: { skin: '#c49a74', hat: 'toujin', hair: 'bun', hairColor: '#e2dfd7', cloth: '#7b6a8c', age: 'old', extra: ['quilt', 'tooth'] }, color: '#8f7da3',
     idle: ['坐。别坐那儿，那儿明天在水里。', '晒被子看的不是天，是它的脸色。', '太阳从哪边出来？那要看它想朝哪边睡。', '我一个人？我哪是一个人。', '那棵歪树？长得没用，谁也不砍它，它就活到现在。', '老了好啊，去哪儿都不用跟人说。'],
     idleBy: [{ chapter: 9, lines: ['被子晒在云上，收回来是甜的。', '你外婆？前几天还来借过酱油。往南去了。', '我寄的那些信你收着没有？邮钱可贵了。'] }] },
 

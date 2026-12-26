@@ -23,7 +23,7 @@ export interface EncChoice { text: string; /** 不满足时灰掉。coin 单位�
 export interface Encounter {
   id: string; title: string; on: EncOn; w?: number;
   regions?: RegionId[]; not?: RegionId[]; slots?: TimeSlot[]; weathers?: WeatherId[]; lv?: number;
-  /** 要求的旗标；days 为该旗标立起后至少过几天 */ need?: { flag: string; days?: number }[];
+  /** 要求的旗标；days 为该旗标立起后至少过几天 */ need?: { flag: string; days?: number }[]; /** 这个旗标立起后就不再发生 */ until?: string;
   /** 只发生一次；否则隔 gap 天可再遇（缺省 5） */ once?: true; gap?: number; /** 只能由 next 翻到 */ inner?: true;
   text: string[]; choices: EncChoice[];
 }
@@ -216,7 +216,7 @@ export const ENCOUNTERS: Encounter[] = [
     c('「还有吗？」', o('他想了想，把自己刚坐热的位置指给你，划走了。', { boost: { mul: { '*': 1.35, hunter: 1.5 }, sec: 260 } })),
     c('扔给他一个馒头', o('他接住，掰了一半扔回来。两条船就着海风吃完，谁也没说谢。', { xp: 4, buff: { name: '半个馒头', min: 15, mods: { lineHp: { add: 4 }, window: { mul: 1.03 } } } })),
     c('比一竿', o('「行。」他把帽檐压低。水里忽然就有了动静，像是专门给你们留的。', { fight: { tier: 1, mood: 'ao' }, xp: 2 })) ] },
-  { id: 'e_granny', title: '搭船的老太太', on: 'sea', once: true, regions: ['qianyu'], text: ['一位老太太站在礁石上朝你招手，要去负屿看老姐妹。', '「昨天那岛还在东边，」她系紧包袱，「今天又跑西边去了。年纪大了，不安分。」'], choices: [
+  { id: 'e_granny', title: '搭船的老太太', on: 'sea', once: true, regions: ['qianyu'], until: 'giant_fuyu', text: ['一位老太太站在礁石上朝你招手，要去负屿看老姐妹。', '「昨天那岛还在东边，」她系紧包袱，「今天又跑西边去了。年纪大了，不安分。」'], choices: [
     c('送她过去', o('你按海图划，岛不在。按她指的划，岛在。她下船时拍拍地面：「别动啊，等我住完这几天。」', { hours: 1, xp: 5, flags: { enc_granny: 1 } })),
     c('问她说的是岛还是人', o('「都一样。」她说，「在一个地方待久了，都得翻个身。」', { xp: 4, flags: { enc_granny: 1 } })) ] },
   { id: 'e_ducks', title: '木鸭子', on: 'sea', once: true, not: ['beiming', 'tianhai'], text: ['一百只木鸭子排着队从你船头漂过去，漆色鲜亮，神情坚定，好像知道要去哪儿。'], choices: [

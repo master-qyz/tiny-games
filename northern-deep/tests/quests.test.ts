@@ -8,19 +8,20 @@ import { SHIPS, SHIP_IDS } from '../src/data/ids';
 import { FISH_KEEPER, NPCS, NPC_LIST } from '../src/data/npcs';
 import { CHAPTERS, chapterOf, countCatch, FINDS, flagOk, goalNeed, idleOf, L, MAIN, npcAt, playLines, QUEST_MAP, QUESTS, sameHarbor, SIDE } from '../src/data/quests';
 import type { Goal, Line, QuestDef } from '../src/data/quests';
-import { ask, jump, when } from '../src/data/quests/text';
-import { REGIONS, REGION_LIST } from '../src/data/regions';
+import { ask, awayText, defNow, jump, when } from '../src/data/quests/text';
+import { isleUp, REGIONS, REGION_LIST } from '../src/data/regions';
 import { SPECIES, SPECIES_MAP } from '../src/data/species';
 import { createProgress, newSave, useBuild } from '../src/sim/progress';
 import type { Progress, Save } from '../src/sim/progress';
 import { eaters } from '../src/world/ecology';
 import { slotOf } from '../src/world/env';
+import { bucket, createPrologue } from '../src/game/prologue';
 import { at as rodAt, BUILD, fish, result } from './progress.fixture';
 
 const zoneOf = (r: RegionId, z: string) => REGIONS[r].zones.find((x) => x.id === z);
 const isleOf = (r: RegionId, h: string) => REGIONS[r].islands.find((x) => x.id === h && x.harbor);
 const talks: [string, Line[]][] = [
-  ...QUESTS.flatMap((q): [string, Line[]][] => [[q.id + ':intro', q.intro ?? []], [q.id + ':outro', q.outro ?? []], ...q.steps.map((s, i): [string, Line[]] => [`${q.id}:${i}`, s.lines ?? []])]),
+  ...QUESTS.flatMap((q): [string, Line[]][] => [[q.id + ':intro', q.intro ?? []], [q.id + ':outro', q.outro ?? []], ...q.steps.map((s, i): [string, Line[]] => [`${q.id}:${i}`, s.lines ?? []]), ...(q.later ? [[q.id + ':intro:later', q.later.intro ?? []] as [string, Line[]], ...Object.entries(q.later.steps ?? {}).map(([i, s]): [string, Line[]] => [`${q.id}:${i}:later`, s.lines ?? []])] : [])]),
   ...Object.entries(DIALOGS),
 ];
 const LORDS = SPECIES.filter((s) => s.tier === 9), GIANTS = SPECIES.filter((s) => s.tier === 10);
@@ -34,7 +35,7 @@ describe('任务：引用与依赖', () => {
   });
   it('人、地、鱼、船、物件都存在', () => {
     const bad: string[] = [];
-    for (const q of QUESTS) {
+    for (const q of [...QUESTS, ...QUESTS.filter((x) => x.later).map((x) => defNow(x, { [x.later!.flag]: 1 }))]) {
       const no = (x: string) => bad.push(`${q.id} ${x}`);
       if (q.giver && !NPCS[q.giver]) no('giver ' + q.giver); if (!q.steps.length) no('没有步骤');
       if (q.reward.ship && !(SHIP_IDS as readonly string[]).includes(q.reward.ship)) no('船'); if (q.reward.soul && !SPECIES_MAP.has(q.reward.soul)) no('魄'); if (q.reward.unlock && !REGIONS[q.reward.unlock]) no('海域');
@@ -102,7 +103,7 @@ describe('任务：引用与依赖', () => {
 const eatersOpen = (p: Progress, lord: SpeciesId, r: RegionId) => SPECIES.some((prey) => prey.tier < 9 && prey.regions.includes(r) && eaters(prey, r, p.seaFlags()).some((x) => x.id === lord));
 /** 照着任务提示一步步做：能走到的地方、见得着的人、钓得到的鱼，才算数 */
 function act(p: Progress, q: QuestDef, step: number, late = false) {
-  const s = q.steps[step]!, g = s.goal, S = p.s as Save, region = ('region' in g && g.region) || s.at?.region || q.region, zone = ('zone' in g && g.zone) || s.at?.zone;
+  const s = defNow(q, p.s.flags).steps[step]!, g = s.goal, S = p.s as Save, region = ('region' in g && g.region) || s.at?.region || q.region, zone = ('zone' in g && g.zone) || s.at?.zone;
   expect(S.unlocked, `${q.id}:${step} 要去还没开的 ${region}`).toContain(region);
   if (g.g === 'talk') {
     // 行踪不明的人（gone）只在任务写明的那座港口等你，见 game/story.ts 的 peopleAt
@@ -161,6 +162,26 @@ describe('任务：真引擎走查', () => {
     for (let k = 0; k < 99 && S.quests.length; k++) run(S.quests[0]!.id);
     for (let k = 0; k < 200; k++) { const v = p.quests().find((x) => x.state === 'open'); if (!v) break; expect(npcAt(NPCS[v.def.giver!]!, S.flags), v.def.id + ' 的交付人走了').toBeTruthy(); p.run({ c: 'accept', id: v.def.id }); run(v.def.id); }
     expect(SIDE.filter((q) => !S.done.includes(q.id)).map((q) => q.id)).toEqual([]);
+  });
+  it('天物走后换一版说法：步数与顺序不变，旗标真有，换了版就不再指向走掉的人和岛', () => {
+    const L = QUESTS.filter((q) => q.later); expect(L.length).toBeGreaterThanOrEqual(6);
+    for (const q of L) {
+      const f = q.later!.flag; expect(MAIN.some((m) => m.reward.flags?.includes(f)), q.id).toBe(true); const n = defNow(q, { [f]: 1 }); expect(defNow(q, {})).toBe(q); expect(defNow(q, { [f]: 1 })).toBe(n); expect(n.steps.length).toBe(q.steps.length); for (const i of Object.keys(q.later!.steps ?? {})) expect(q.steps[+i], q.id + ':' + i).toBeTruthy(); q.steps.forEach((s, i) => expect(n.steps[i]!.goal.g, `${q.id}:${i} 换版不换目标种类`).toBe(s.goal.g));
+    }
+    const p = createProgress(newSave(7), { quests: QUESTS }), S = p.s as Save; S.flags.giant_fuyu = 1; S.unlocked.push('qianyu'); S.docked = 'zhushan'; S.done.push('m2_1', 's1_pj'); S.quests.push({ id: 's2_pj', step: 1, prog: 0 } as never);
+    const v = p.quests().find((q) => q.def.id === 's2_pj')!; expect(v.text).toContain('白苎'); expect(v.away).toBeUndefined(); expect(p.talkable('shipo').open).toEqual([]); p.run({ c: 'talk', npc: 'baizhu' }); expect(S.done.includes('s2_pj') || S.quests.find((q) => q.id === 's2_pj')!.step === 2).toBe(true); expect(p.dialog('s2_pj:1').some((l) => l.who === 'baizhu')).toBe(true);
+  });
+  it('主线走到哪儿，能办的支线都有着落：人在港里，或写明了去向', () => {
+    const p = createProgress(newSave(9), { quests: MAIN, bottles: BOTTLES }), S = p.s as Save, bad = new Set<string>(), gone = new Set<string>();
+    for (let k = 0; k < 400 && S.quests.length; k++) {
+      const m = S.quests[0]!; act(p, QUEST_MAP.get(m.id)!, m.step); const F = S.flags, on = S.quests[0]; if (!on) break;
+      for (const raw of SIDE) {
+        if ((raw.need?.done ?? []).some((d) => d[0] === 'm' && !S.done.includes(d)) || !flagOk((raw.need?.flags ?? []).filter((f) => /^!?(giant_|lord_|part_|ch\d)/.test(f)).join(' '), F)) continue; const q = defNow(raw, F);
+        const see = (npc: string, at: { region: RegionId; harbor?: string } | undefined, where: string) => { const n = NPCS[npc]!; if (npcAt(n, F) || (at?.harbor && (sameHarbor(at.harbor, 'home') || isleUp(at.region, at.harbor, F)))) return; const a = awayText(n, F); if (a && n.moves?.some((x) => x.say === a)) gone.add(`${npc} ${on.id.slice(0, 2)}`); else bad.add(`${where} 找不到 ${npc}（${on.id}）`); };
+        if (q.giver) see(q.giver, undefined, q.id + ' 交付人'); q.steps.forEach((s, i) => { const at = s.at as { region: RegionId; harbor?: string } | undefined; if (s.goal.g === 'talk') see(s.goal.npc, at, `${q.id}:${i}`); else if (at?.harbor && !sameHarbor(at.harbor, 'home') && !isleUp(at.region, at.harbor, F)) bad.add(`${q.id}:${i} 港没了 ${at.harbor}（${on.id}）`); });
+      }
+    }
+    expect([...bad]).toEqual([]); expect([...gone]).toEqual(['hanjiang m5']); // 只有寒江，雷泽那一章他失踪，去向写在任务簿上
   });
   it('只做主线也走得通', () => {
     const p = createProgress(newSave(9), { quests: MAIN, bottles: BOTTLES }), S = p.s as Save; for (let k = 0; k < 400 && S.quests.length; k++) act(p, QUEST_MAP.get(S.quests[0]!.id)!, S.quests[0]!.step); expect(S.done.length).toBe(MAIN.length);
@@ -243,5 +264,19 @@ describe('对白播放与计数', () => {
     expect(C({ g: 'catch', n: 1, noMiss: true })).toBe(0); expect(C({ g: 'catch', n: 1, noMiss: true }, result([f('shading')], { misses: 0 }))).toBe(1); expect(C({ g: 'catch', n: 1, zone: 'q1' })).toBe(0); expect(C({ g: 'catch', n: 1, hours: [11, 13] })).toBe(1); expect(C({ g: 'catch', n: 1, hours: [22, 4] })).toBe(0);
     const three = result([f('shading'), f('qing'), f('guitoudao')]); expect(C({ g: 'chain', n: 3, exact: true }, three)).toBe(1); expect(C({ g: 'chain', n: 2, exact: true }, three)).toBe(0); expect(C({ g: 'chain', n: 2, end: 'guitoudao' }, three)).toBe(1); expect(C({ g: 'catch', n: 3, kinds: true }, three)).toBe(3);
     expect(C({ g: 'free', n: 1, how: 'released' })).toBe(0); expect(C({ g: 'free', n: 1, how: 'released' }, result([f('shading')], {}, 60, 'released'))).toBe(1); expect(C({ g: 'giant', sp: 'fuyu' }, result([f('fuyu')], {}, 60, 'released'))).toBe(1);
+  });
+});
+
+describe('开场的账', () => {
+  const open = () => { useBuild(BUILD); const p = createProgress(newSave(3), { quests: QUESTS, bottles: BOTTLES }); p.tick(0.1); return p; };
+  it('头一尾就留饵、一条没收上来过的人，落幕后照样拿着沙丁去找胖橘', () => {
+    const p = open(), r = result([fish('shading'), fish('guitoudao')], {}, 60, 'fled'); expect(p.s.hold).toHaveLength(0);
+    bucket(p, r, fish('shading', { len: 0.14 }), rodAt()); expect(p.s.hold.map((f) => f.sp)).toEqual(['shading']); expect(p.s.fam).toEqual({});
+    p.run({ c: 'flag', id: 'opening_done', v: 1 }); expect(p.s.done).toContain('m1_1'); expect(p.quests().some((q) => q.def.id === 'm1_2' && q.state === 'active')).toBe(true);
+    bucket(p, r, fish('shading'), rodAt()); expect(p.s.hold).toHaveLength(1); // 桶里有了就不再补
+  });
+  it('饵老被偷也走得下去：满两回鬼头刀自己来咬', () => {
+    const stolen = createPrologue(); expect(stolen.next().sp).toBe('shading'); stolen.over('stolen'); expect(stolen.next().sp).toBe('shading'); stolen.over('stolen'); expect(stolen.next().sp).toBe('guitoudao');
+    const kept = createPrologue(); for (const how of ['landed', 'landed', 'landed'] as const) { expect(kept.next().sp).toBe('shading'); kept.over(how); } expect(kept.next().sp).toBe('guitoudao'); // 头一尾收上来是教学，不算
   });
 });

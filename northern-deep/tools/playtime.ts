@@ -1,10 +1,11 @@
 // 时长验证：一名中等玩家从开局钓到终章，用真实模块（生态、环境、航路、构筑、成长、任务、搏鱼机器人）逐竿推演。
-// 用法：npx tsx tools/playtime.ts [--seed 1] [--bot 1] [--school bengshan] [--mode main|all] [--side 1] [--table] [--stub] [--log]
+// 用法：npx tsx tools/playtime.ts [--seed 1] [--bot 1] [--school bengshan] [--mode main|all|exp] [--side 1] [--table] [--stub] [--log]
 //   --bot   机器人水平 0 生手 1 中等 2 高手（见 sim/fight/bot.ts）
 //   --side  主线期间顺路做多少闲事：0 只追主线，1 每办完一件主线做一两件委托或支线（缺省）
 //   --table 先跑「级 × 强度差」胜率时长表再查表抽样，快但拿不到构筑差异；缺省逐竿真打
 //   --dump 目录 / --load 存档.json 在每个主线任务开始时存一份 / 从某份接着跑，查问题用
 //   --stub  强制用替身搏鱼、天物与远航（快，只看流程通不通；数字别引用）
+//   --mode exp 不推主线，只跑远航（每个天阶 --exp 局，缺省 32，约一分钟）
 //   --open  打印前 65 分钟逐条流水；--exp N 每个天阶用中等机器人跑 N 局远航估时长（缺省 0 不跑）
 // 时间假设都写在 T 里，报告原样打印；想让数字好看请改数值，不要改这里。
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -32,6 +33,8 @@ import { perHour, regionOfTier } from '../src/sim/progress/economy';
 import { biteQuery, createEcology, eaters } from '../src/world/ecology';
 import { makeFish, oddsOf } from '../src/sim/fight/fish';
 import { giantModule } from '../src/sim/giants';
+import { NAMED_MAP, namedFish } from '../src/data/named';
+import { namedModule } from '../src/sim/named';
 import { autoRun, botStart } from '../src/sim/expedition';
 import { createEnv } from '../src/world/env';
 import { buildField } from '../src/world/terrain';
@@ -77,7 +80,7 @@ let FM = has('stub') ? null : await load<FightMod>('../src/sim/fight/index.ts', 
 if (!FM) stand.push('天物战：按 10 分钟一场、赢面一半估');
 
 // ───── 搏鱼 ─────
-interface Bout { fish: FishInstance; lo: Loadout; region: RegionId; floor: number; depth: number; env: EnvSimPlus['s']; seed: number; bait: (links: ChainLink[]) => boolean; preds: (c: ChainLink[], r: Rng) => FishInstance[]; known: number; slow: boolean; maxOdds: number; fam: Partial<Record<Tech, number>>; taught: Set<Tech>; resume?: number; giant?: boolean }
+interface Bout { fish: FishInstance; lo: Loadout; region: RegionId; floor: number; depth: number; env: EnvSimPlus['s']; seed: number; bait: (links: ChainLink[]) => boolean; preds: (c: ChainLink[], r: Rng) => FishInstance[]; known: number; slow: boolean; maxOdds: number; fam: Partial<Record<Tech, number>>; taught: Set<Tech>; resume?: number; giant?: boolean; /** 有名字的鱼 */ called?: boolean; /** 委托人说了一个技能也别放 */ noSkill?: boolean }
 const odds = (pow: number, gear: number) => pow - gear;
 /** 替身：时长取 TTK，胜率随强度差与机器人水平走 */
 function stubFight(b: Bout): FightResult {
@@ -93,13 +96,16 @@ function stubFight(b: Bout): FightResult {
 const wantSp = new Set<string>(); // 眼下想要的鱼，留饵时优先挑它
 let steps = 0, fightMs = 0;
 function realFight(b: Bout): FightResult {
-  const t0 = performance.now(), M = FM!, sim = M.createFight({ fish: b.fish, loadout: b.lo, env: b.env, region: b.region, seed: b.seed, boat: { x: 0, z: 0, yaw: 0 }, hook: { x: 0, z: -14, depth: b.depth }, floor: b.floor, predators: b.preds, hints: 'half', fam: b.fam, known: b.known, taught: b.taught, ...(b.resume ? { skipBite: true, resume: { phase: b.resume, hp: p.fx('resume') || 0.85 } } : {}), ...(b.giant ? { skipBite: true, predators: undefined, modules: [giantModule(b.fish.sp)!] } : {}) });
-  const opt = { chain: 0, maxOdds: b.maxOdds }, bot = M.bot(BOT, b.seed, opt); let n = 0, keep: boolean | undefined; const max = 60 * 60 * 25;
+  const t0 = performance.now(), M = FM!, sim = M.createFight({ fish: b.fish, loadout: b.lo, env: b.env, region: b.region, seed: b.seed, boat: { x: 0, z: 0, yaw: 0 }, hook: { x: 0, z: -14, depth: b.depth }, floor: b.floor, predators: b.preds, hints: 'half', fam: b.fam, known: b.known, taught: b.taught, ...(b.resume ? { skipBite: true, resume: { phase: b.resume, hp: p.fx('resume') || 0.85 } } : {}), ...(b.giant ? { skipBite: true, predators: undefined, modules: [giantModule(b.fish.sp)!] } : {}), ...(b.called ? { predators: undefined, modules: [namedModule(b.fish.sp)!] } : {}) });
+  const opt = { chain: 0, maxOdds: b.maxOdds, ...(b.noSkill ? { skills: false } : {}) }, bot = M.bot(BOT, b.seed, opt); let n = 0, keep: boolean | undefined; const max = 60 * 60 * 25;
   while (sim.state.phase !== 'done' && n++ < max) { const s = sim.state; if (s.phase === 'broken' && s.chain.ready) { keep ??= b.bait([...s.chain.links, { inst: s.fish.inst, quality: s.quality }]); opt.chain = keep ? 9 : 0; } else if (s.phase === 'fight') keep = undefined; // 要不要留饵由玩家的目的定
     const i = bot(s, sim.ctx); if (b.slow && s.phase === 'bite' && s.bite) (i as { strike: boolean }).strike = s.bite.state === 'take' && s.bite.t - s.bite.takeAt >= 0.42; // 想留饵时故意慢半拍，免得「一竿起」直接飞上船
     sim.step(i); sim.drain(); }
   steps += n; fightMs += performance.now() - t0; if (sim.state.phase !== 'done') sim.end('fled'); return sim.result();
 }
+const crashes: string[] = [];
+/** 天物脚本若抛错：记一笔、换个种子重打，免得整局推演作废。报告里会写明 */
+function giantTry(b: Bout): FightResult { for (let k = 0; ; k++) try { return realFight({ ...b, seed: b.seed + k * 7919 }); } catch (e) { crashes.push(`${SPECIES_MAP.get(b.fish.sp)!.name}：${String((e as Error).stack).split('\n').slice(0, 2).join(' ').replace(/\s+/g, ' ').slice(0, 180)}`); if (k > 4) throw e; } }
 const table = new Map<string, FightResult[]>();
 /** 查表：同级、同强度差（半阶一档）的真打结果里抽一条，鱼换成眼前这条 */
 function tableFight(b: Bout): FightResult {
@@ -112,7 +118,7 @@ const fight = has('table') ? tableFight : FM ? realFight : stubFight;
 interface Fresh { t: number; kind: string; text: string }
 type Cat = '航行' | '等口' | '搏斗' | '失败' | '港里' | '对白' | '奇遇' | '天物' | '看东西';
 const LOADF = arg('load', ''), DUMP = arg('dump', ''), p = createProgress(LOADF ? (JSON.parse(readFileSync(LOADF, 'utf8')) as Save) : newSave(SEED), { quests: QUESTS }), S = p.s as Save, eco = createEcology({ make: makeFish }), pacer = createSeaPacer(SEED);
-let clock = 0, chapter = 1; const cat: Record<string, number> = {}, chSec: Record<number, number> = {}, chCat: Record<number, Record<string, number>> = {}, fresh: Fresh[] = [], log = (s: string) => { if (LOG) console.log(`${(clock / 3600).toFixed(2)}h ${s}`); };
+let clock = 0, chapter = 1; const cat: Record<string, number> = {}, chSec: Record<number, number> = {}, chCat: Record<number, Record<string, number>> = {}, fresh: Fresh[] = [], log = (s: string) => { if (LOG) console.log(`${(clock / 3600).toFixed(2)}h ${s}`); }; if (LOADF && arg('mode', '') === 'all') clock = S.playtime; // 从通关存档接着跑全收集：钟也接着走
 const envs = new Map<RegionId, EnvSimPlus>(), fields = new Map<RegionId, { f: HeightField; nav: NavGrid; d: Map<string, number> }>();
 const env = () => { let e = envs.get(S.region); if (!e) envs.set(S.region, (e = createEnv(S.region, SEED))); return e; };
 let pos = { x: REGIONS[S.region].islands[0]!.x, z: REGIONS[S.region].islands[0]!.z - 260, id: 'start' };
@@ -234,7 +240,7 @@ function shipWanted(): ShipId | null { const q = mainQ(); if (!q) return null; f
 
 // ───── 钓 ─────
 type Want = (s: Species) => number; // 想要的程度，0 为不相干
-interface Hunt { want: Want; zone?: string; /** 任务标记指着的钓点：多半人先去那儿 */ near?: string; region: RegionId; done: () => boolean; chain?: { n: number; end?: string; exact?: boolean }; cond?: RodCond; free?: 'released' | 'left'; maxMin: number; why: string; main?: boolean }
+interface Hunt { want: Want; zone?: string; /** 任务标记指着的钓点：多半人先去那儿 */ near?: string; region: RegionId; done: () => boolean; chain?: { n: number; end?: string; exact?: boolean }; cond?: RodCond; free?: 'released' | 'left'; /** 任务点了名的鱼 */ named?: boolean; maxMin: number; why: string; main?: boolean }
 /** 买得起八枚才算备选：没钱就空钩，不为一把饵来回跑码头 */
 function baitsFor(r: RegionId) { const have = [...registry.baits.values()].filter((b) => (S.baits[b.id] ?? 0) > 0 || (!!b.price && b.price * (b.reusable ? 1 : 8) <= S.coin * 0.3 && (b.reusable || b.price <= Math.max(6, perHour(S.lv).coin * 0.012)))); void r; return have; }
 /** 在本海域挑「钓点 × 饵 × 水层」，使想要的鱼占比最高 */
@@ -263,20 +269,23 @@ const baitTry: Record<string, [n: number, ok: number]> = {}; let baitGear = 1;
 const preyFor = (h: Hunt, s: Species) => (ladder(h).get(s.id) ?? 0) * (baitTry[s.id] ? (baitTry[s.id]![1] + 1) / (baitTry[s.id]![0] + 1) : 1);
 let streak = 0, bouts = 0, wins = 0; const stat: Record<string, { n: number; w: number; t: number }> = {};
 function bout(fish: FishInstance, depth: number, h: Hunt | null, floor = 25, again = 0): FightResult {
+  const cd = h?.cond as { qualityMin?: number; atLeast?: number; techN?: number } | undefined, picky = !!(cd?.qualityMin || cd?.atLeast || cd?.techN) && h!.want(SPECIES_MAP.get(fish.sp)!) > 0; // 要品相、要陪够时辰、要拆招的，故意慢半拍，不让它「一竿起」
   const lo = p.loadout(), bk = biteAt(h), sp = SPECIES_MAP.get(fish.sp)!, taught = new Set<Tech>(S.taught), w0 = h ? preyFor(h, sp) : 0, limit = w0 > 0 ? 9 : S.lv >= 3 ? rng.weighted([1, 2, 3, 4], (n) => [0, 0.62, 0.24, 0.1, 0.04][n]!)! : 1; // 没有目的的时候：四成的竿顺手赌一两环
-  const r = fight({ fish, lo, region: S.region, floor, depth, env: env().s, seed: rng.int(1, 2 ** 30), known: S.dex[fish.sp]?.n ?? 0, slow: limit > 1, maxOdds: h && preyChain(h) ? 3 : 2, fam: S.fam, taught, ...(again ? { resume: S.checkpoint!.phase } : {}), preds: (c, g) => eco.predators(c, { ...bk, rng: g }, lo.gear), bait: (links) => {
-    const last = links[links.length - 1]!, s = SPECIES_MAP.get(last.inst.sp)!; if (links.length >= 7 || !eco.baitable(last, bk)) return false; if (!h || w0 === 0) return links.length < limit;
+  const r = fight({ fish, lo, region: S.region, floor, depth, env: env().s, seed: rng.int(1, 2 ** 30), known: S.dex[fish.sp]?.n ?? 0, slow: limit > 1 || picky, noSkill: !!h?.cond?.noSkill && (!h.want || h.want(sp) > 0), maxOdds: h && preyChain(h) ? 3 : 2, fam: S.fam, taught, ...(again ? { resume: S.checkpoint!.phase } : {}), preds: (c, g) => eco.predators(c, { ...bk, rng: g }, lo.gear), bait: (links) => {
+    const last = links[links.length - 1]!, s = SPECIES_MAP.get(last.inst.sp)!; if (links.length >= 7 || !eco.baitable(last, bk)) return false; if (h && h.want(s) > 0 && (h.free || h.named)) return false; if (!h || w0 === 0) return links.length < limit; // 点名要的那条到手就收，不拿它去赌
     if (h.chain) return links.length < h.chain.n && (!h.chain.end || preyFor(h, s) > 0); return h.want(s) > 0 && s.tier < 9 && !s.chainOnly && preyFor(h, s) === 0 ? false : preyFor(h, s) > 0; } });
   if (w0 > 0) { if (lo.gear > baitGear + 0.8) { baitGear = lo.gear; for (const q in baitTry) delete baitTry[q]; } const b = (baitTry[fish.sp] ??= [0, 0]); b[0]++; if (r.links.length > 1 || (r.links.length === 1 && r.lost)) b[1]++; }
-  const nameOf = (f: FishInstance) => SPECIES_MAP.get(f.sp)!.name; note(`  竿：${r.links.map((l) => nameOf(l.inst)).join('→')}${r.lost ? `${r.links.length ? '→' : ''}${nameOf(r.lost)}跑了` : ''} ${Math.round(r.time)} 秒${r.links.length ? '，品相 ' + Math.round(r.links[r.links.length - 1]!.quality) : ''}`);
+  const tried = Math.max(1, r.links.length + (r.lost && r.links.length ? 1 : 0)); const nameOf = (f: FishInstance) => SPECIES_MAP.get(f.sp)!.name; note(`  竿：${r.links.map((l) => nameOf(l.inst)).join('→')}${r.lost ? `${r.links.length ? '→' : ''}${nameOf(r.lost)}跑了` : ''} ${Math.round(r.time)} 秒${r.links.length ? '，品相 ' + Math.round(r.links[r.links.length - 1]!.quality) : ''}`);
   bouts++; const k = `${fish.tier}`, x = (stat[k] ??= { n: 0, w: 0, t: 0 }), won = r.outcome === 'landed' || r.outcome === 'released'; x.n++; if (won) { x.w++; wins++; } x.t += r.time; streak = won ? 0 : streak + 1; pass(r.time, won ? '搏斗' : '失败'); if (LOG && ((h && preyChain(h)) || fish.tier >= 9 || [...r.links.map((l) => l.inst), ...(r.lost ? [r.lost] : [])].some((f) => f.tier >= 9))) log(`  · 引大鱼 ${r.outcome} ${r.links.map((l) => SPECIES_MAP.get(l.inst.sp)!.name).join('→')}${r.lost ? ' ✗' + SPECIES_MAP.get(r.lost.sp)!.name : ''} ${Math.round(r.time)}s 阶段${r.phase ?? '-'} 阶${lo.gear.toFixed(1)}`);
   if (h?.free === 'released' && won) r.outcome = 'released'; if (h?.main && won) for (const l of r.links) if (h.want(SPECIES_MAP.get(l.inst.sp)!) > 0) { mainCatch[l.inst.sp] = (mainCatch[l.inst.sp] ?? 0) + 1; if (speciesIn(h.region).filter((x) => h.want(x) > 0).length <= 2) needCatch[l.inst.sp] = (needCatch[l.inst.sp] ?? 0) + 1; } if (won) for (const l of r.links) landedBy[l.inst.sp] = (landedBy[l.inst.sp] ?? 0) + 1; else failLog[fish.sp] = (failLog[fish.sp] ?? 0) + 1;
-  for (const t of Object.keys(r.techs) as Tech[]) if (!S.taught.includes(t)) news('新手法', t, t); const X0 = xpBy['钓'] ?? 0, nm = S.chains.length; see(p.addCatch(r, { region: S.region, zone: h?.zone ?? pos.id, env: env().s, fish })); const X1 = (xpBy['钓'] ?? 0) - X0; xpTop[r.links.length > 1 ? (S.chains.length > nm ? '新链名' : '连钓') : fish.tier >= 9 ? '海主' : won ? '单钓' : '失手'] = (xpTop[r.links.length > 1 ? (S.chains.length > nm ? '新链名' : '连钓') : fish.tier >= 9 ? '海主' : won ? '单钓' : '失手'] ?? 0) + X1; if (LOG && X1 > perHour(S.lv).xp * 0.25) log(`  + 一竿 ${Math.round(X1)} 经（${(X1 / perHour(S.lv).xp * 60).toFixed(0)} 分钟的量）${r.links.map((l) => SPECIES_MAP.get(l.inst.sp)!.name + l.inst.tier + '@' + l.inst.pow.toFixed(1)).join('→')} lv${S.lv}`); pass(won ? T.result + r.links.length : T.fail, won ? '看东西' : '失败');
+  for (const t of Object.keys(r.techs) as Tech[]) if (!S.taught.includes(t)) news('新手法', t, t); const X0 = xpBy['钓'] ?? 0, nm = S.chains.length; const V0 = holdWorth(); see(p.addCatch(r, { region: S.region, zone: h?.zone ?? pos.id, env: env().s, fish })); if (fish.tier < 9 && !r.links.some((l) => l.inst.tier >= 9)) { const key = `${S.lv < 20 ? '20 级前' : S.lv < 45 ? '20~44 级' : '45 级后'}|${Math.min(4, tried)}`, y = (rodPay[key] ??= { n: 0, w: 0, v: 0, t: 0 }); y.n++; y.w += +won; y.v += won ? Math.max(0, holdWorth() - V0) : 0; y.t += r.time + T.cast + 12 + (won ? T.result : T.fail); } const X1 = (xpBy['钓'] ?? 0) - X0; xpTop[r.links.length > 1 ? (S.chains.length > nm ? '新链名' : '连钓') : fish.tier >= 9 ? '海主' : won ? '单钓' : '失手'] = (xpTop[r.links.length > 1 ? (S.chains.length > nm ? '新链名' : '连钓') : fish.tier >= 9 ? '海主' : won ? '单钓' : '失手'] ?? 0) + X1; if (LOG && X1 > perHour(S.lv).xp * 0.25) log(`  + 一竿 ${Math.round(X1)} 经（${(X1 / perHour(S.lv).xp * 60).toFixed(0)} 分钟的量）${r.links.map((l) => SPECIES_MAP.get(l.inst.sp)!.name + l.inst.tier + '@' + l.inst.pow.toFixed(1)).join('→')} lv${S.lv}`); pass(won ? T.result + r.links.length : T.fail, won ? '看东西' : '失败');
   if (won && r.links.some((l) => l.inst.tier >= 9)) news('海主', fish.sp + r.links[r.links.length - 1]!.inst.sp, SPECIES_MAP.get(r.links[r.links.length - 1]!.inst.sp)!.name);
   // 输给海主：结算页有「再战」，从倒下的那一段接着打，不必重新引。连输四回就收竿去攒本事
   if (!won && r.lost && r.lost.tier >= 9) beaten[r.lost.sp] = lo.gear;
   if (!won && r.lost && r.lost.tier >= 9 && S.checkpoint?.sp === r.lost.sp && again < 4) { pass(T.retry, '失败'); streak = 0; retries++; return bout(r.lost, depth, h, floor, again + 1); } return r;
 }
+/** 每一竿值多少：按打算赌到第几环分（断了的也算在它想赌的那一档里） */
+const rodPay: Record<string, { n: number; w: number; v: number; t: number }> = {}; const holdWorth = () => S.hold.reduce((a, f) => a + p.sellValue(f), 0);
 let retries = 0; const xpTop: Record<string, number> = {}; const giantLog: string[] = [];
 /** 天物：真打，输了从检查点再来；连输五回去攒本事 */
 function giant(sp: string): boolean {
@@ -284,7 +293,7 @@ function giant(sp: string): boolean {
   for (let k = 0; k < 5; k++) {
     const fish = makeFish(def, rng, { region: S.region, mood: null }), at = { region: S.region, zone: pos.id, env: env().s, fish }; let r: FightResult;
     if (!FM || has('stub')) { const win = rng.chance(0.5); r = { ...EMPTY, outcome: win ? 'released' : 'snapped', time: 600 * (win ? 1 : 0.6), links: win ? [{ inst: fish, quality: 60 }] : [], phase: 2, ...(win ? {} : { lost: fish }) }; }
-    else r = realFight({ fish, lo: p.loadout(), region: S.region, floor: 400, depth: 12, env: env().s, seed: rng.int(1, 2 ** 30), known: 0, slow: false, maxOdds: 9, fam: S.fam, taught: new Set(S.taught), preds: () => [], bait: () => false, giant: true, resume: S.checkpoint?.sp === sp ? S.checkpoint.phase : undefined });
+    else r = giantTry({ fish, lo: p.loadout(), region: S.region, floor: 400, depth: 12, env: env().s, seed: rng.int(1, 2 ** 30), known: 0, slow: false, maxOdds: 9, fam: S.fam, taught: new Set(S.taught), preds: () => [], bait: () => false, giant: true, resume: S.checkpoint?.sp === sp ? S.checkpoint.phase : undefined });
     const won = r.outcome === 'landed' || r.outcome === 'released'; sec += r.time; pass(r.time, '天物'); see(p.addCatch(r, at)); if (won) { giantLog.push(`${def.name} ${k + 1} 战 ${f1(sec / 60)} 分`); pass(T.giantOut, '天物'); return true; } pass(T.retry, '失败');
   }
   giantLog.push(`${def.name} 五战不胜`); beaten[sp] = p.loadout().gear; return false; // 连输五回，长了四分之一阶再来
@@ -315,7 +324,22 @@ const within = (t: number, h: [number, number]) => (h[0] <= h[1] ? t >= h[0] && 
 function wait(hours: number) { pass(hours * 60, '等口'); }
 /** 等到某个钟点：两小时以内就在水上钓着玩，再久就靠港睡一觉 */
 function waitTo(h: number) { const d = (((h - (env().s.clock ?? env().s.time)) % 24) + 24) % 24; if (d < 2) return wait(d + 0.05); gotoHarbor(S.region, nearHarbor(S.region)); sleep(h); }
+/** 挑钟点的地方：睡到前一个半钟点出海，到了等它开 */
+function early(r: RegionId, z: string, h?: [number, number]) { const now = () => env().s.clock ?? env().s.time; if (h && !within(now(), h)) { gotoRegion(r); gotoHarbor(r, nearHarbor(r)); sleep((h[0] + 22.5) % 24); } gotoZone(r, z); if (h) { const d = (h[0] - now() + 24) % 24; if (d < 12) wait(d + 0.03); } }
 function sleep(h: number) { if (p.can({ c: 'rest', until: h })) return; see(p.run({ c: 'rest', until: h })); env().skipTo(h); pass(T.rest, '港里'); }
+/** 有名字的鱼：按名册上的条件一样样办齐（等天气、等时辰、备饵备活饵、停船守着），再真打；输了接着来 */
+function called(id: string): void {
+  const n = NAMED_MAP.get(id)!, c = n.call, now = () => env().s.clock ?? env().s.time, near = () => gotoHarbor(n.region, nearHarbor(n.region)), SLOT = { dawn: 5.2, day: 9, dusk: 17.6, night: 21 } as const;
+  if (c.freed) { const sp = c.freed; if (!S.hold.some((f) => f.sp === sp)) hunt({ want: (s) => +(s.id === sp), region: SPECIES_MAP.get(sp)!.regions.includes(n.region) ? n.region : SPECIES_MAP.get(sp)!.regions[0]!, done: () => S.hold.some((f) => f.sp === sp), named: true, maxMin: 20, why: n.name }); const f = S.hold.find((x) => x.sp === sp); if (!f) return; if (n.when) { gotoRegion(n.region); } run({ c: 'free', uid: f.uid }, 3); }
+  if (c.prey && !S.hold.some((f) => f.sp === c.prey)) { const sp = c.prey; hunt({ want: (s) => +(s.id === sp), region: SPECIES_MAP.get(sp)!.regions.includes(n.region) ? n.region : SPECIES_MAP.get(sp)!.regions[0]!, done: () => S.hold.some((f) => f.sp === sp), named: true, maxMin: 20, why: n.name }); if (!S.hold.some((f) => f.sp === sp)) return; }
+  gotoRegion(n.region); if (n.when?.weather) { for (let k = 0; k < 14 && !n.when.weather.includes(env().s.weather); k++) { near(); sleep(Math.floor((now() + 6) % 24)); } if (!n.when.weather.includes(env().s.weather)) return; }
+  if (n.when?.slot && !n.when.slot.includes(env().s.slot)) { const h = Math.min(...n.when.slot.map((x) => (SLOT[x] - now() + 24) % 24)); if (h < 1.5) wait(h + 0.05); else { near(); sleep((now() + h + 0.1) % 24); } } early(n.region, n.spot, n.when?.hours);
+  if (c.bait) useBait(registry.baits.has(c.bait) ? c.bait : baitsFor(n.region).find((b) => b.tags.includes(c.bait as never))?.id ?? null); pass((c.still ?? 0) + n.meet.length * 2.6, '看东西');
+  for (let k = 0; k < 6; k++) {
+    const lo = p.loadout(), fish = namedFish(id, lo.gear, rng), r = realFight({ fish, lo, region: n.region, floor: Math.max(6, REGIONS[n.region].zones.find((z) => z.id === n.spot)!.depth), depth: c.depth ? (c.depth[0] + c.depth[1]) / 2 : 5, env: env().s, seed: rng.int(1, 2 ** 30), known: 5, slow: false, maxOdds: 9, fam: S.fam, taught: new Set(S.taught), preds: () => [], bait: () => false, called: true }), won = r.outcome === 'landed' || r.outcome === 'released';
+    pass(T.cast + 6, '等口'); pass(r.time, won ? '搏斗' : '失败'); see(p.arrive({ kind: 'named', id, ok: won, v: r.time, q: r.quality })); if (won) { pass(T.result + n.after.length * 2.9, '看东西'); news(id.startsWith('yx_') ? '海主再来' : '有名字的鱼', id, n.name); return; } pass(T.fail, '失败'); if (k === 2) stuck.add(id);
+  }
+}
 function useBait(id: string | null) {
   const cur = S.presets[S.preset]!.bait ?? null; if (id === cur && (id === null || S.baits[id])) return; if (id && !S.baits[id]) { if (!S.docked && (S.count?.casts ?? 0) > 3) gotoHarbor(S.region, nearHarbor(S.region)); const n = registry.baits.get(id)!.reusable ? 1 : Math.max(6, Math.min(20, Math.floor((S.coin * 0.12) / Math.max(1, registry.baits.get(id)!.price ?? 1)))); run({ c: 'buy', id, n }, T.bait); }
   if (id && S.baits[id]) see(p.run({ c: 'bait', id })); else see(p.run({ c: 'bait', id: null }));
@@ -358,18 +382,18 @@ function progress(q: QuestDef) { const v = S.quests.find((x) => x.id === q.id); 
 function pursue(g: Goal, at: QuestDef['steps'][number]['at'], q: QuestDef, maxMin = 22): boolean {
   const before = progress(q), step = S.quests.find((x) => x.id === q.id)?.step ?? -1, over = () => { const v = S.quests.find((x) => x.id === q.id); return !v || v.step !== step; }, r = at?.region ?? (has2(g, 'region') as RegionId | undefined) ?? q.region, main = q.kind === 'main';
   switch (g.g) {
-    case 'catch': case 'free': hunt({ want: want(g), region: g.region ?? r, near: at?.zone, zone: g.zone, done: over, cond: g, maxMin, why: q.name, main, free: g.g === 'free' ? (g.how ?? 'left') : undefined, chain: g.ringsMin || g.rings ? { n: g.ringsMin ?? g.rings! } : undefined }); break;
+    case 'catch': case 'free': hunt({ want: want(g), region: g.region ?? r, near: at?.zone, zone: g.zone, done: over, cond: g, maxMin, why: q.name, main, named: !!g.sp, free: g.g === 'free' ? (g.how ?? 'left') : undefined, chain: g.ringsMin || g.rings ? { n: g.ringsMin ?? g.rings! } : g.g === 'catch' && g.atLeast ? { n: 5 } : undefined }); break; // 要溜满多久的：本事大了一条撑不到，就一环环陪下去
     case 'chain': hunt({ want: (s) => (g.end ? (s.id === g.end ? 1 : 0) : s.tier < 9 ? 1 : 0), region: r, near: at?.zone, zone: g.zone, done: over, chain: { n: g.n, end: g.end, exact: g.exact }, maxMin, why: q.name, main: main && !!g.end }); break;
     case 'tech': hunt({ want: (s) => (s.tier >= 9 ? 0 : s.moves.filter((m) => MOVE_MAP.get(m.id)!.tech === g.tech).length / Math.max(1, s.moves.length)), region: g.region ?? r, near: at?.zone, done: over, maxMin, why: q.name }); break;
     case 'talk': meet(g.npc); as('任务', () => see(p.run({ c: 'talk', npc: g.npc }))); break;
-    case 'go': if (g.harbor) gotoHarbor(g.region, g.harbor); else { if (g.hours && !within(env().s.clock ?? env().s.time, g.hours)) waitTo(g.hours[0]); gotoZone(g.region, g.zone!); pass(3, '看东西'); } break;
+    case 'go': if (g.harbor) gotoHarbor(g.region, g.harbor); else { early(g.region, g.zone!, g.hours); pass(3, '看东西'); } break;
     case 'find': if (at?.zone) gotoZone(at.region, at.zone); else if (at?.harbor) gotoHarbor(at.region, at.harbor); for (let i = 0; i < (g.n ?? 1); i++) { pass(T.find + (i ? 14 : 0), '航行'); see(p.arrive({ kind: 'find', id: g.id, env: env().s })); } break;
-    case 'watch': if (g.hours && !within(env().s.clock ?? env().s.time, g.hours)) waitTo(g.hours[0]); gotoZone(g.region, g.zone); for (let i = 0; i < g.sec + 5 && !over(); i++) { pass(1, '看东西'); see(p.arrive({ kind: 'find', id: 'watch:' + g.zone, v: 1, env: env().s })); } break;
+    case 'watch': early(g.region, g.zone, g.hours); for (let i = 0; i < g.sec + 5 && !over(); i++) { pass(1, '看东西'); see(p.arrive({ kind: 'find', id: 'watch:' + g.zone, v: 1, env: env().s })); } break;
     case 'rest': gotoHarbor(r, at?.harbor ?? nearHarbor(r)); for (let i = 0; i < g.n; i++) sleep(6); break;
     case 'ship': case 'build': case 'temper': case 'learn': case 'soul': case 'pond': case 'have': case 'coin': case 'level': case 'sell': prepare(g, r); break;
     case 'dex': hunt({ want: (s) => (S.dex[s.id]?.n || s.tier >= 9 ? 0 : 1), region: g.region ?? r, near: at?.zone, done: over, maxMin, why: q.name }); break;
     case 'giant': if (at?.zone) gotoZone(at.region, at.zone); else if (at) gotoHarbor(at.region, at.harbor ?? 'home'); if (p.loadout().gear < Math.max((SPECIES_MAP.get(g.sp)?.pow ?? 10) - 2.2, (beaten[g.sp] ?? -9) + 0.25)) { prepare({ g: 'level', n: S.lv + 1 }, S.region); break; } if (!giant(g.sp)) break; see(p.arrive({ kind: 'giant', id: g.sp, env: env().s })); news('天物', g.sp, SPECIES_MAP.get(g.sp)!.name); break;
-    case 'flag': if (g.id === 'opening_done') { opening(); break; } if (g.id === 'helped') { for (let k = 0; k < 12 && !over(); k++) if (!sideQuest(1)) { within2('攒本事', () => { gotoRegion(bestSea()); work(12); }); stuck.clear(); } break; } if (at?.zone) gotoZone(at.region, at.zone); pass(40, '对白'); see(p.run({ c: 'flag', id: g.id, v: g.v ?? 1 })); break;
+    case 'flag': if (g.id === 'opening_done') { opening(); break; } if (g.id === 'helped') { let no = 0; /* 一件办不成就换一件，三件都不成才去干活 */ for (let k = 0; k < 14 && !over(); k++) if (!sideQuest(1) && ++no % 3 === 0) { within2('攒本事', () => { gotoRegion(bestSea()); work(12); }); stuck.clear(); } break; } if (NAMED_MAP.has(g.id)) { called(g.id); break; } if (at?.zone) gotoZone(at.region, at.zone); pass(40, '对白'); see(p.run({ c: 'flag', id: g.id, v: g.v ?? 1 })); break;
     case 'expedition': pass(38 * 60, '搏斗'); S.expedition.best = Math.max(S.expedition.best, g.tier); p.tick(1.1); see(p.drain()); break;
   }
   return progress(q) !== before;
@@ -421,26 +445,48 @@ function mainStory() {
   }
   marks.push({ ch, h: clock / 3600, lv: S.lv, gear: p.loadout().gear, earned: S.count!.earned ?? 0 }); return true;
 }
-/** 全收集：支线清空 → 图鉴见全 → 每种得魄 → 归岛满级 → 链名录 */
+/** 图鉴会说它几点出来、挑什么天、认哪个地方：照着去等。睡到对的天气为止，睡十觉还不来就先去找别的 */
+function seek(s: Species, n: number, maxMin: number, also: (x: Species) => number) {
+  const r = s.regions[0] as RegionId, R = REGIONS[r], z = s.spots?.map((id) => R.zones.find((k) => k.id === id)).find(Boolean), lock = R.sky.lockTime !== undefined, wx = s.chainOnly ? undefined : z?.secret?.weather ?? s.weathers, hours = z?.secret?.time as [number, number] | undefined, now = () => env().s.clock ?? env().s.time; gotoRegion(r);
+  const go = (cond: Hunt['cond'], min: number) => hunt({ want: (x) => (x.id === s.id ? 1 : also(x)), region: r, zone: z?.id, named: true, done: () => (S.dex[s.id]?.n ?? 0) >= n, cond, maxMin: min, why: '图鉴' });
+  if (hours) { // 秘境一天只开两个钟点：在港里睡到前一个半钟点，划过去守着，开了就抛，关了收工，隔天再来
+    for (let k = 0; k < 6 && (S.dex[s.id]?.n ?? 0) < n; k++) { gotoHarbor(r, nearHarbor(r)); sleep((hours[0] + 22.5) % 24); gotoZone(r, z!.id); const d = (hours[0] - now() + 24) % 24; if (d < 12) wait(d + 0.03); if (wx && !wx.includes(env().s.weather)) continue; go(undefined, ((hours[1] - hours[0] + 24) % 24) + 0.2); } return;
+  }
+  if (wx) { for (let k = 0; k < 10 && !wx.includes(env().s.weather); k++) { gotoHarbor(r, nearHarbor(r)); sleep(Math.floor((now() + 6) % 24)); } if (!wx.includes(env().s.weather)) return; }
+  const slot = lock || s.chainOnly || !s.times?.length || s.times.length > 3 ? undefined : s.times.includes(env().s.slot) ? env().s.slot : s.times[0]; go(slot ? { slot } : undefined, maxMin);
+}
+/** 全收集分两层。一层：支线清空、图鉴见全（海主八位、天物八位、满级与六十七个谱点主线里就齐了）；二层是愿意接着玩的：每种得魄、链名录、归岛满级 */
 function collectAll() {
-  const mark: Record<string, number> = {}, t = (k: string, f: () => void) => { const a = clock; f(); mark[k] = (clock - a) / 3600; }; chapter = 10; stuck.clear();
-  t('支线', () => { for (let k = 0; k < 400 && sideQuest(1); k++); for (const id of [...stuck]) stuck.delete(id); for (let k = 0; k < 60 && sideQuest(1); k++); });
-  const all = SPECIES.filter((s) => s.tier <= 9), target = (n: (s: Species) => number, cap: number) => { for (let pass2 = 0; pass2 < cap; pass2++) { const left = all.filter((s) => (S.dex[s.id]?.n ?? 0) < n(s)); if (!left.length || clock > CAP * 3600) break; for (const r of REGION_ORDER) { const mine = left.filter((s) => s.regions[0] === r); for (const s of mine) hunt({ want: (x) => (x.id === s.id ? 1 : mine.includes(x) && (S.dex[x.id]?.n ?? 0) < n(x) ? 0.5 : 0), region: r, done: () => (S.dex[s.id]?.n ?? 0) >= n(s), maxMin: 14, why: '图鉴' }); } } return all.filter((s) => (S.dex[s.id]?.n ?? 0) < n(s)); };
-  let miss: Species[] = []; t('图鉴全见', () => { miss = target(() => 1, 6); }); t('每种得魄', () => { target((s) => (s.tier >= 7 ? 2 : 6), 6); });
-  t('链名录', () => { for (const c of CHAINS) { if (S.chains.includes(c.id) || !feasibleChain(c, SPECIES, (s) => makeFish(s, rng, { region: s.regions[0]! }))) continue; const t0 = clock; for (let k = 0; k < 8 && !S.chains.includes(c.id) && clock - t0 < 40 * 60; k++) { gotoRegion(S.unlocked[rng.int(2, Math.min(7, S.unlocked.length - 1))]!); hunt({ want: (s) => +(s.tier < 9), region: S.region, done: () => S.chains.includes(c.id), chain: { n: rng.int(2, 5) }, maxMin: 5, why: c.name }); } } });
-  t('归岛满级', () => { for (let k = 0; k < 200 && clock < CAP * 3600; k++) { const left = HOME.filter((h) => (S.home[h.id] ?? 0) < 5); if (!left.length) break; const [r, h] = homeRegion(); gotoHarbor(r, h); lastPort = -1e9; port(); for (const x of left) run({ c: 'build', id: x.id }, T.build); const l2 = HOME.filter((x) => (S.home[x.id] ?? 0) < 5); if (!l2.length) break; gotoRegion('beiming'); work(20); } });
-  console.log('\n【全收集】主线之后又花了：' + Object.entries(mark).map(([k, v]) => `${k} ${v.toFixed(1)}h`).join('，') + `；图鉴 ${Object.values(S.dex).filter((d) => d.n > 0).length}/${SPECIES.length}` + (miss.length ? `（没钓到：${miss.map((s) => s.name).join('、')}）` : '') + `，得魄 ${all.filter((s) => p.soulRank(s.id) > 0).length}/${all.length}，链名 ${S.chains.length}/${CHAINS.length}，成就 ${S.ach!.length}`);
-  return mark;
+  const mark: [string, number][] = [], t = (k: string, f: () => void) => { const a = clock; f(); mark.push([k, ((clock - a) / 3600) * idle]); }; chapter = 10; stuck.clear(); fresh.length = 0; const from = clock, side = () => QUESTS.filter((q) => q.kind === 'side' && S.done.includes(q.id)).length, sides = QUESTS.filter((q) => q.kind === 'side').length;
+  t('清支线', () => { for (let round = 0; round < 6 && side() < sides && clock < CAP * 3600; round++) { stuck.clear(); for (let k = 0; k < 400 && sideQuest(90); k++); if (stuck.size) work(12); } }); // 一件办不成就换下一件，整轮都没进展才去攒本事
+  const all = SPECIES.filter((s) => s.tier <= 9), target = (n: (s: Species) => number, cap: number) => { for (let k = 0; k < cap; k++) { const left = () => all.filter((s) => (S.dex[s.id]?.n ?? 0) < n(s)); if (!left().length || clock > CAP * 3600) break; for (const r of REGION_ORDER) for (const s of left().filter((x) => x.regions[0] === r)) if ((S.dex[s.id]?.n ?? 0) < n(s)) seek(s, n(s), 14, (x) => (x.tier < 9 && (S.dex[x.id]?.n ?? 0) < n(x) ? 0.5 : 0)); } return all.filter((s) => (S.dex[s.id]?.n ?? 0) < n(s)); };
+  const had = Object.values(S.dex).filter((d) => d.n > 0).length; let miss: Species[] = []; t('补图鉴', () => { miss = target(() => 1, 8); });
+  const pt = p.points(), big = SPECIES.filter((s) => s.tier >= 9), core = clock, seenN = Object.values(S.dex).filter((d) => d.n > 0).length;
+  console.log(`\n【全收集】通关之后又花了：${mark.map(([k, v]) => `${k} ${v.toFixed(1)}h`).join('，')}；支线 ${side()}/${sides}${stuck.size ? `（没办成：${[...stuck].join('、')}）` : ''}，图鉴 ${had} → ${seenN}/${SPECIES.length}${miss.length ? `（没钓到：${miss.map((s) => s.name).join('、')}）` : ''}，海主与天物 ${big.filter((s) => (S.dex[s.id]?.n ?? 0) > 0).length}/${big.length}，${S.lv} 级、谱点 ${pt.total}/67`);
+  console.log(`【全收集合计】${f1((core / 3600) * idle)} 小时（含发呆；不含得魄、链名、归岛满级、远航）`); const m1 = mark.length;
+  if (has('more')) {
+    t('每种得魄', () => { target((s) => (s.tier >= 9 ? 1 : s.tier >= 7 ? 2 : 6), 8); });
+    t('链名录', () => { for (const c of CHAINS) { if (S.chains.includes(c.id) || !feasibleChain(c, SPECIES, (s) => makeFish(s, rng, { region: s.regions[0]! }))) continue; const t0 = clock; for (let k = 0; k < 8 && !S.chains.includes(c.id) && clock - t0 < 40 * 60; k++) { gotoRegion(S.unlocked[rng.int(2, Math.min(7, S.unlocked.length - 1))]!); hunt({ want: (s) => +(s.tier < 9), region: S.region, done: () => S.chains.includes(c.id), chain: { n: rng.int(2, 5) }, maxMin: 5, why: c.name }); } } });
+    t('归岛满级', () => { for (let k = 0; k < 200 && clock < CAP * 3600; k++) { const left = HOME.filter((h) => (S.home[h.id] ?? 0) < 5); if (!left.length) break; const [r, h] = homeRegion(); gotoHarbor(r, h); lastPort = -1e9; port(); for (const x of left) { const c = p.price('build:' + x.id) as Cost | null; if (Object.keys(c?.mats ?? {}).some((m) => m.startsWith('core:') && (S.mats[m as never] ?? 0) < (c!.mats as Record<string, number>)[m]!)) cores(c); if (S.region !== r) gotoHarbor(r, h); if (stock(c)) run({ c: 'build', id: x.id }, T.build); } if (HOME.every((x) => (S.home[x.id] ?? 0) >= 5)) break; gotoRegion('beiming'); work(20); } });
+    console.log(`【再往后】${mark.slice(m1).map(([k, v]) => `${k} ${v.toFixed(1)}h`).join('，')}；得魄 ${all.filter((s) => p.soulRank(s.id) > 0).length}/${all.length}，链名 ${S.chains.length}/${CHAINS.length}，归岛 ${HOME.reduce((a, h) => a + (S.home[h.id] ?? 0), 0)}/50，成就 ${S.ach!.length}；至此合计 ${f1((clock / 3600) * idle)} 小时`);
+  }
+  const S2 = fresh.filter((x) => !x.kind.startsWith('·')), end = has('more') ? clock : core, H = Math.floor((end - from) / 3600), n = Array.from({ length: H }, (_, i) => S2.filter((x) => x.t >= from + i * 3600 && x.t < from + (i + 1) * 3600)); console.log(`  通关之后每小时的新东西：${n.map((b, i) => `${i + 1}h ${b.length}`).join('  ')}`);
 }
 
+function voyage(EXP_N: number) {
+  let sum = 0; const rows: string[] = [], S4 = SCHOOLS, pts = [1, 5, 10, 15, 20].map((t) => { let m = 0, w = 0, wm = 0; for (let i = 0; i < EXP_N; i++) { const a = autoRun(botStart(S4[i % S4.length]!, SEED * 1000 + t * 50 + i, t), (t >= 10 ? 2 : 1) as 1 | 2); m += a.minutes; if (a.run.s.over?.win) { w++; wm += a.minutes; } } rows.push(`天阶${t} 通关率 ${Math.round((w / EXP_N) * 100)}% 均 ${f1(m / EXP_N)} 分（通关局 ${w ? f1(wm / w) : '-'}）`); return { t, h: m / EXP_N / Math.max(w / EXP_N, 0.5 / EXP_N) / 60 }; });
+  for (let t = 1; t <= 20; t++) { let i = 1; while (pts[i]!.t < t) i++; const a = pts[i - 1]!, b = pts[i]!; sum += a.h + ((b.h - a.h) * (t - a.t)) / (b.t - a.t); } console.log(`\n【远航】每档 ${EXP_N} 局，天阶 10 以下用中等机器人、以上用高手机器人（那时玩家已经练出来了）：${rows.join('；')}\n  一到二十阶各通一次约 ${f1(sum)} 小时，另计`);
+}
 // ───── 报告 ─────
-const wall = performance.now(), f1 = (x: number) => x.toFixed(1), ok = mainStory(), mainSec = clock, idle = 1 + T.idle;
+const f1 = (x: number) => x.toFixed(1); if (MODE === 'exp') { voyage(+arg('exp', '32')); process.exit(0); }
+const wall = performance.now(), ok = mainStory(), mainSec = clock, idle = 1 + T.idle;
 console.log(`══ 《北冥有鱼》时长推演 seed ${SEED} · 机器人 ${BOT} · ${SCHOOL} · 闲事 ${SIDE} ══`);
 console.log(`真模块：生态 环境 航路 奇遇 构筑 成长 任务 ${QUESTS.length} 个${FM ? ' 搏鱼+机器人' : ''}`); console.log('替身或估计：' + stand.join('；')); console.log('时间假设（秒）：' + JSON.stringify(T));
 console.log(`\n【主线】${ok ? '通关' : '未通关'}，${f1((mainSec / 3600) * idle)} 小时（含发呆 ${T.idle * 100}%），等级 ${S.lv}，装备 ${f1(p.loadout().gear)} 阶，完成主线 ${S.done.filter((x) => QUESTS.find((q) => q.id === x)?.kind === 'main').length} 支线 ${S.done.filter((x) => QUESTS.find((q) => q.id === x)?.kind === 'side').length}`);
 let prev = 0; for (const m of marks) { const c = chCat[m.ch] ?? {}; console.log(`  第${m.ch}章 ${f1((m.h - prev) * idle)}h 到 lv${m.lv} 装备${f1(m.gear)} 累计收入${m.earned}  ` + Object.entries(c).map(([k, v]) => `${k}${Math.round(v / 60)}`).join(' ')); prev = m.h; }
 const tot = Object.values(cat).reduce((a, b) => a + b, 0); console.log('  时间去向：' + Object.entries(cat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round((v / tot) * 100)}%`).join('  ') + `；对白合计 ${f1(talkSec / 60)} 分钟`);
-console.log('  忙哪一摊：' + Object.entries(doSec).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${f1(v / 3600)}h`).join('  ')); console.log('  钓鱼经验按竿分：' + pct(xpTop)); console.log(`  天物：${giantLog.join('；') || '未遇'}；海主再战 ${retries} 次`); console.log('  主线每件用时（分）：' + Object.entries(qSec).map(([k, v]) => `${k.slice(1)} ${Math.round(v / 60)}`).join('  ')); console.log('  搏斗：' + Object.entries(stat).sort((a, b) => +a[0] - +b[0]).map(([k, x]) => `${k}级 ${x.n}场 胜${Math.round((x.w / x.n) * 100)}% 均${Math.round(x.t / x.n)}s`).join('；')); console.log(`  共 ${bouts} 场，胜 ${Math.round((wins / Math.max(1, bouts)) * 100)}%`);
+console.log('  忙哪一摊：' + Object.entries(doSec).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${f1(v / 3600)}h`).join('  ')); { const g: Record<string, string[]> = {}; for (const k of Object.keys(rodPay).sort()) { const [b, n] = k.split('|') as [string, string], y = rodPay[k]!, one = rodPay[b + '|1'], ph = (q: { v: number; t: number }) => (q.v / q.t) * 3600; (g[b] ??= []).push(`${n}${n === '4' ? '+' : ''}环 ${y.n}竿 成${Math.round((100 * y.w) / y.n)}% 每小时${Math.round(ph(y))}文（×${one ? (ph(y) / ph(one)).toFixed(2) : '-'}）`); } for (const [b, l] of Object.entries(g)) console.log(`  收成 ${b}：${l.join('  ')}`); }
+  console.log('  钓鱼经验按竿分：' + pct(xpTop)); console.log(`  天物：${giantLog.join('；') || '未遇'}；海主再战 ${retries} 次${crashes.length ? `；脚本抛错 ${crashes.length} 次（${crashes[0]}）` : ''}`); console.log('  主线每件用时（分）：' + Object.entries(qSec).map(([k, v]) => `${k.slice(1)} ${Math.round(v / 60)}`).join('  ')); console.log('  搏斗：' + Object.entries(stat).sort((a, b) => +a[0] - +b[0]).map(([k, x]) => `${k}级 ${x.n}场 胜${Math.round((x.w / x.n) * 100)}% 均${Math.round(x.t / x.n)}s`).join('；')); console.log(`  共 ${bouts} 场，胜 ${Math.round((wins / Math.max(1, bouts)) * 100)}%`);
 console.log('  金钱曲线：' + coinLog.filter((_, i) => i % 4 === 0).map((c) => `${f1(c.h)}h lv${c.lv} ${c.coin}文 ${f1(c.gear)}阶`).join(' | '));
 function pct(o: Record<string, number>) { const a = Object.values(o).reduce((x, y) => x + y, 0) || 1; return Object.entries(o).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k}${Math.round((v / a) * 100)}%`).join(' '); } console.log(`  经验来源：${pct(xpBy)}；钱来源：${pct(coinBy)}`); console.log('  升级时刻（小时）：' + [3, 5, 8, 12, 16, 20, 25, 30, 35, 40, 45, 50, 55, 60].filter((l) => lvAt[l]).map((l) => `lv${l} ${lvAt[l]!.toFixed(2)}`).join(' | '));
 const top = Object.entries(needCatch).sort((a, b) => b[1] - a[1]).slice(0, 8); console.log('  主线步子里（不点名，钓什么都行）实际上来最多的：' + Object.entries(mainCatch).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${SPECIES_MAP.get(k)!.name}${v}`).join(' ')); console.log('  为推进主线非它不可的鱼（条）：' + (top.map(([k, v]) => `${SPECIES_MAP.get(k)!.name}${v}`).join(' ') || '无') + `；最多 ${top[0]?.[1] ?? 0}`); console.log('  全程钓得最多：' + Object.entries(landedBy).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${SPECIES_MAP.get(k)!.name}${v}`).join(' '));
@@ -449,13 +495,11 @@ const strong = fresh.filter((x) => !x.kind.startsWith('·') && x.t <= mainSec), 
 console.log(`\n【每 60 分钟的新东西】最少的一小时 ${Math.min(...bins.slice(0, -1).map((b) => b.length))} 件；相邻两件最长隔 ${f1(gap / 60)} 分钟（第 ${f1(gapAt / 3600)} 小时）`);
 const plain = (b: Fresh[]) => { const g: Record<string, string[]> = {}; for (const x of b) (g[x.kind] ??= []).push(x.text); return Object.entries(g).map(([k, v]) => `${k}×${v.length}（${v.slice(0, 3).join('、')}${v.length > 3 ? '…' : ''}）`).join(' '); }; bins.forEach((b, i) => console.log(`  ${i}~${i + 1}h：${b.length} 件 ${plain(b)}`));
 const noFish = bins.slice(0, -1).map((b) => b.filter((x) => x.kind !== '新鱼').length); console.log(`  若不算新鱼，最少的一小时 ${Math.min(...noFish)} 件`);
-if (MODE === 'all' && ok) { collectAll(); console.log(`【全收集合计】${f1((clock / 3600) * idle)} 小时（不含金鳞、三阶魄、远航）`); }
 { // 任何时点都有两件想买的东西
   const L = wantLog.filter((x) => x.h > 0.2 && x.h * 3600 <= mainSec), low = L.filter((x) => x.n < 2), sp = Object.values(spent).reduce((x, y) => x + y, 0) || 1; console.log(`\n【想买的东西】离港 ${L.length} 次，两小时内攒得到的「值得买」最少 ${Math.min(...L.map((x) => x.n))} 件、中位 ${[...L].sort((a, b) => a.n - b.n)[L.length >> 1]?.n ?? 0} 件；不足两件的有 ${low.length} 次${low.length ? '，如 ' + low.slice(0, 4).map((x) => `${f1(x.h)}h（${x.what.join('、') || '无'}，手里 ${x.coin}）`).join('；') : ''}；手里最少 ${Math.min(...L.map((x) => x.coin))} 文`); console.log('  钱花在：' + Object.entries(spent).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${VERB[k] ?? k} ${Math.round((v / sp) * 100)}%`).join('  ')); }
 if (has('open')) { console.log('\n【前 65 分钟流水】'); for (const x of flow) console.log(`  ${String(Math.floor(x.t / 60)).padStart(2, '0')}:${String(Math.floor(x.t % 60)).padStart(2, '0')} ${x.text}`); }
+if (DUMP && ok) writeFileSync(`${DUMP}/end.json`, p.serialize());
+if (MODE === 'all' && ok) collectAll();
 /** 远航：每个天阶真跑 N 局，含失败的局；天阶逐级打通所需时长 = 一局均时 ÷ 通关率 */
-const EXP_N = +arg('exp', '0'); if (EXP_N) {
-  let sum = 0; const rows: string[] = [], S4 = SCHOOLS, pts = [1, 5, 10, 15, 20].map((t) => { let m = 0, w = 0, wm = 0; for (let i = 0; i < EXP_N; i++) { const a = autoRun(botStart(S4[i % S4.length]!, SEED * 1000 + t * 50 + i, t), (t >= 10 ? 2 : 1) as 1 | 2); m += a.minutes; if (a.run.s.over?.win) { w++; wm += a.minutes; } } rows.push(`天阶${t} 通关率 ${Math.round((w / EXP_N) * 100)}% 均 ${f1(m / EXP_N)} 分（通关局 ${w ? f1(wm / w) : '-'}）`); return { t, h: m / EXP_N / Math.max(w / EXP_N, 0.5 / EXP_N) / 60 }; });
-  for (let t = 1; t <= 20; t++) { let i = 1; while (pts[i]!.t < t) i++; const a = pts[i - 1]!, b = pts[i]!; sum += a.h + ((b.h - a.h) * (t - a.t)) / (b.t - a.t); } console.log(`\n【远航】每档 ${EXP_N} 局，天阶 10 以下用中等机器人、以上用高手机器人（那时玩家已经练出来了）：${rows.join('；')}\n  一到二十阶各通一次约 ${f1(sum)} 小时，另计`);
-}
+if (+arg('exp', '0') && MODE !== 'exp') voyage(+arg('exp', '0'));
 void goalNeed; void regionOfTier; console.log(`\n推演用时 ${f1((performance.now() - wall) / 1000)}s${FM ? `，真打 ${steps} 步 ${f1(fightMs / 1000)}s` : ''}`);

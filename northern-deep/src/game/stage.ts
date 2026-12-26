@@ -4,7 +4,9 @@ import type { EnvState, QualityLevel, RegionDef, RegionId } from '../core/types'
 import { clamp, damp } from '../core/math';
 import { REGIONS } from '../data/regions';
 import type { ShipDef } from '../data/ids';
-import type { AnglerPose, BoatPose, GiantView, LineState } from '../render/api';
+import { SPECIES_MAP } from '../data/species';
+import type { AnglerPose, BoatPose, FishView, GiantView, LineState } from '../render/api';
+import { createFish } from '../render/fish/index';
 import { createEngine, type Engine, type FrameInfo } from '../render/engine';
 import { createSky, type SkyView } from '../render/sky/index';
 import { createOcean } from '../render/ocean/index';
@@ -15,7 +17,7 @@ import { createFx, type FxSystem } from '../render/fx/index';
 import { createEnv } from '../world/env';
 import { createLife } from '../world/life';
 import { newRide, rideWaves } from '../world/ride';
-import { buildNav, createAutopilot, type Autopilot } from '../world/route';
+import { seaPilot, type Autopilot } from '../world/route';
 import { hullR } from '../world/sail';
 import type { EnvSimPlus, LifeSimPlus, RideState } from '../world/api';
 import type { Obstacle } from '../sim/fight/api';
@@ -51,7 +53,14 @@ export class Stage {
   }
   setFlags(f: Record<string, number>) { const k = key(f); if (k === this.flagKey) return; this.flagKey = k; this.land.setFlags(f); setTimeout(() => this.renav(), 600); }
   setShip(d: ShipDef, look: { rod: string; reel: string; line: string }, mods: Record<string, number>) { this.ship = d; this.boat.setShip(d.id); this.boat.setMods(mods); this.boat.setGear(look); if (this.land) this.renav(); }
-  renav() { if (!this.ship || !this.land) return; const f = this.land.field, r = hullR(this.ship); this.pilot = createAutopilot(buildNav(f, { radius: r, draft: this.ship.draft + 0.4, clear: 5, rocks: this.land.colliders(0, 0, this.region.radius * 1.1) }), this.land.colliders, r); }
+  renav() { if (!this.ship || !this.land) return; this.pilot = seaPilot(this.land.field, { radius: this.region.radius, draft: this.ship.draft, hull: hullR(this.ship), near: this.land.colliders }); }
+
+  /** 搏鱼要用的着色器先编好，免得头一次开打当场卡住。黑幕里叫；编过的再叫只是走一遍场景。特效的网格平时藏着，compile 照样编；鱼要真画一帧，才轮到阴影与烘图 */
+  warm() {
+    this.dummy?.v.dispose(); const e = this.engine, v = createFish(SPECIES_MAP.get('shading')!, 0.2, { detail: 1 }); v.object.traverse((o) => { o.frustumCulled = false; }); v.object.position.y = -400; e.scene.add(v.object); v.object.updateMatrixWorld(true); this.dummy = { v, n: 0 };
+    e.renderer.compile(e.scene, e.camera);
+  }
+  private dummy: { v: FishView; n: number } | null = null;
 
   depthAt = (x: number, z: number) => Math.max(0, -this.land.heightAt(x, z));
   seaAt = (x: number, z: number) => this.ocean.heightAt(x, z);
@@ -74,7 +83,7 @@ export class Stage {
   world(e: EnvState, f: FrameInfo, dt: number) { this.split = damp(this.split, this.splitOn ? 1 : 0, 6, dt); if (!this.fighting) this.ocean.split.on = this.split < 0.01 ? 0 : this.split; this.sky.update(e, f); this.ocean.update(e, f); if (!this.swapping) this.land.update(e, f); }
   get splitK() { return this.split; }
   /** 船、人、弦 */
-  crew(f: FrameInfo) { if (!this.waked) this.hull?.stop(); this.waked = false; this.boat.update(f, this.pose, this.angler, this.line); this.boat.rodTip(this.tip); }
+  crew(f: FrameInfo) { if (this.dummy && ++this.dummy.n > 2) { this.dummy.v.dispose(); this.dummy = null; } if (!this.waked) this.hull?.stop(); this.waked = false; this.boat.update(f, this.pose, this.angler, this.line); this.boat.rodTip(this.tip); }
   project(v: THREE.Vector3, w: number, h: number, out: [number, number, number]): [number, number, number] { const p = V.copy(v).project(this.engine.camera), c = this.engine.camera; const back = W.copy(v).applyMatrix4(c.matrixWorldInverse).z > 0; out[0] = (p.x * 0.5 + 0.5) * w; out[1] = (0.5 - p.y * 0.5) * h; out[2] = back || p.x < -1.05 || p.x > 1.05 || p.y < -1.05 || p.y > 1.05 ? 0 : 1; if (back) { out[0] = w - out[0]; out[1] = clamp(out[1], 0, h); } return out; }
 }
 const V = new THREE.Vector3(), W = new THREE.Vector3();

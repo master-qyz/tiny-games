@@ -35,7 +35,7 @@ export interface Engine {
 export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'high'): Engine {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
   renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = false; renderer.info.autoReset = false;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; renderer.debug.checkShaderErrors = !import.meta.env?.PROD; /* 取编译日志会逼着驱动当场编完，正式版不取 */
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.1, 20000);
   camera.position.set(0, 6, 20);
   const sun = new THREE.DirectionalLight(0xffffff, 3), hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
@@ -44,14 +44,14 @@ export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'h
   scene.add(sun, sun.target, hemi, ...points); scene.matrixWorldAutoUpdate = false;
   const pres: { o: number; f: (f: FrameInfo) => void }[] = [], posts: { o: number; f: (c: PostCtx) => void | false; on?: () => boolean }[] = [], qcbs: ((q: Quality) => void)[] = [];
   const quad = new FullScreenQuad();
-  let q = QUALITY[level], W = 1, H = 1, scale = 1, frame = 0, t = 0;
+  let q = QUALITY[level], W = 1, H = 1, scale = 1, frame = 0, t = 0; /** 尺寸变了只记账，下一帧画之前才真改：改画布大小会清空画布，画完再改就黑着上屏一帧 */ let stale = true;
   let rtA!: THREE.WebGLRenderTarget, rtB!: THREE.WebGLRenderTarget, p0!: THREE.WebGLRenderTarget, p1!: THREE.WebGLRenderTarget, ldr!: THREE.WebGLRenderTarget;
   const fxaa = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(FXAAShader.uniforms), vertexShader: FXAAShader.vertexShader, fragmentShader: FXAAShader.fragmentShader.replace('_SubpixelBlending = 1.0', '_SubpixelBlending = 0.45'), depthTest: false, depthWrite: false });
   const focus = { x: 0, y: 0, z: 0, r: 60 };
   const blit = new THREE.ShaderMaterial({ uniforms: { a: { value: null }, d: { value: null } }, vertexShader: FS, fragmentShader: 'varying vec2 vUv; uniform sampler2D a, d; void main(){ vec4 c = texture2D(a, vUv); if (!(c.r + c.g + c.b < 1e5)) c = vec4(0.0, 0.0, 0.0, 1.0); /* 一个坏像素会被泛光扩成一团 */ gl_FragColor = c; gl_FragDepth = texture2D(d, vUv).r; }', depthWrite: true, depthTest: false });
   const final = createFinal();
   const alloc = () => {
-    for (const r of [rtA, rtB, p0, p1, ldr]) r?.dispose();
+    stale = false; for (const r of [rtA, rtB, p0, p1, ldr]) r?.dispose();
     const pr = Math.min(globalThis.devicePixelRatio || 1, q.pixelRatio) * scale, w = Math.max(2, Math.round(W * pr)), h = Math.max(2, Math.round(H * pr));
     renderer.setPixelRatio(1); renderer.setSize(w, h, false);
     const o = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, colorSpace: THREE.LinearSRGBColorSpace, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter } as const;
@@ -83,12 +83,12 @@ export function createEngine(canvas: HTMLCanvasElement, level: QualityLevel = 'h
     addPre(o, f) { const it = { o, f }; pres.push(it); pres.sort((a, b) => a.o - b.o); return () => { pres.splice(pres.indexOf(it), 1); }; },
     addPost(o, f, on) { const it = { o, f, on }; posts.push(it); posts.sort((a, b) => a.o - b.o); return () => { posts.splice(posts.indexOf(it), 1); }; },
     setShadowFocus(x, y, z, r) { Object.assign(focus, { x, y, z, r }); },
-    setQuality(l) { q = QUALITY[l]; applyQ(); alloc(); for (const f of qcbs) f(q); },
+    setQuality(l) { q = QUALITY[l]; applyQ(); stale = true; for (const f of qcbs) f(q); },
     onQuality(f) { qcbs.push(f); return () => { const i = qcbs.indexOf(f); if (i >= 0) qcbs.splice(i, 1); }; },
-    resize(w, h) { W = w; H = h; camera.aspect = w / h; camera.updateProjectionMatrix(); alloc(); },
-    get renderScale() { return scale; }, set renderScale(v) { if (Math.abs(v - scale) > 0.02) { scale = v; alloc(); } },
+    resize(w, h) { W = w; H = h; camera.aspect = w / h; camera.updateProjectionMatrix(); stale = true; },
+    get renderScale() { return scale; }, set renderScale(v) { if (Math.abs(v - scale) > 0.02) { scale = v; stale = true; } },
     render(dt) {
-      t += dt; frame++;
+      if (stale) alloc(); t += dt; frame++;
       const f: FrameInfo = { t, dt, camera, frame };
       renderer.info.reset(); U.uTime.value = t;
       for (const p of pres) if (p.o < 0) p.f(f);

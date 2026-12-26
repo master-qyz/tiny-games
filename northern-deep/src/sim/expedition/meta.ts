@@ -1,5 +1,6 @@
 // 远航与成长之间：开局取什么、结束记什么、天涯令能换什么。
 import type { RegionId, SchoolId, SpeciesId } from '../../core/types';
+import { clamp } from '../../core/math';
 import { hash } from '../../core/rng';
 import type { Progress } from '../progress/api';
 import { EXP_RODS, RELICS, registryHas, spName } from '../../data/boons';
@@ -31,7 +32,7 @@ export function startExpedition(p: Progress, o: { school: SchoolId; second?: Sch
 /** 结算入账，只记一次。通关才推天阶 */
 export function settle(p: Progress): void {
   const r = expeditionOf(p), v = r?.s.over; if (!r || !v || r.s.paid) return; const e = p.s.expedition; r.s.paid = true; if (v.win) { e.wins++; e.best = Math.max(e.best, r.s.tier); }
-  p.run({ c: 'gain', token: v.token, ...(v.win ? { pearl: 1 + Math.floor(r.s.tier / 4) } : {}), xp: Math.round(60 * (v.layer + 1) * (v.win ? 2 : 1)), flags: { exp_runs: e.runs, exp_best: e.best } });
+  p.run({ c: 'gain', token: v.token, ...(v.win ? { pearl: 1 + Math.floor(r.s.tier / 4) } : {}), xp: Math.round(60 * (v.layer + 1) * (v.win ? 2 : 1) * clamp((r.s.tally.fights - r.s.tally.lost - +(v.why === 'snapped')) / 4, 0, 1)) /* 赢满四场才给足：解了缆就掉头，什么也没有 */, flags: { exp_runs: e.runs, exp_best: e.best } });
 }
 /** 收起结算页，这一趟就此归档 */
 export function closeExpedition(p: Progress): void { settle(p); delete p.s.expedition.run; live.delete(p); }

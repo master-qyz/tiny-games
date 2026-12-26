@@ -1,6 +1,6 @@
 // 流水：以退为进。放线积潮，收线时一浪一浪涌回去；让着它，它自己累垮。
 import type { FightCtx, Passive } from '../../sim/fight/api';
-import { active, add, broken, cool, every, fighting, has, icd, inRed, isTech, lvOf, moving, num, pack, passive, pct, plv, res, spend, ultimate, v } from './_kit';
+import { active, add, broken, cool, every, fighting, has, icd, inRed, isTech, lvOf, moving, num, pack, passive, pct, plv, res, spend, telling, ultimate, v } from './_kit';
 import { clamp } from '../../core/math';
 const S = 'liushui' as const;
 export const giving = (c: FightCtx) => c.s.line.reelSpeed < -0.2;
@@ -13,7 +13,7 @@ const settle = (c: FightCtx) => {
   const n = c.mem.na ?? 0, l = c.mem.on; c.mem.na = 0; c.mem.on = 0;
   add(c, 'chao', n * 1.5);
   if (l === 3) { c.damage(Math.min(6, 1 + n * 0.1), 'ls.haina', { tags: [S, 'skill'] }); c.pull(4); c.fx('water.burst', 1.4); }
-  if (l === 4) c.heal(Math.min(18, 4 + n * 0.35));
+  if (l === 4) c.heal(Math.min(18, 4 + n * 0.35), true);
 };
 const core: Passive = {
   id: 'ls.core', name: '入门·潮', school: S, max: 3, tags: ['core'],
@@ -102,10 +102,11 @@ const tianshang = ultimate(S, 'ls.tianshang', '天上来', 80, 45, ['tide', 'pul
 
 // ───── 被动 ─────
 const passives: Passive[] = [
-  passive(S, 'ls.yirang', '以让代解', (lv) => `替代解：横切、扎底、吐纳、缠礁这几类招，放线让它过去也算拆中（发动段放线七成以上），它扑个空，伤 ${v(lv, [0.6, 0.9])}。${lv > 1 ? '另得 14 点潮、4 点劲。' : ''}`, {
+  passive(S, 'ls.yirang', '以让代解', (lv) => `替代解：横切、扎底、吐纳、缠礁这几类招，放线让它过去也算拆中（发动段放线六成以上）；只是前兆里得先住一住手，一路放着不停的不算让。它扑个空，伤 ${v(lv, [0.6, 0.9])}。${lv > 1 ? '另得 14 点潮、4 点劲。' : ''}`, {
     tags: ['alt'], bot: { give: 0.4 },
     hooks: {
-      move(_c, m) { if (isTech(m, 'oppose', 'hoist', 'breath', 'arc', 'pump') && !has(m, 'fake')) (m.alts ??= []).push('give'); },
+      // 让，是看见它来了才让：前兆里收过手，发动时再放才算
+      tick(c) { const m = telling(c); if (m && !giving(c) && isTech(m, 'oppose', 'hoist', 'breath', 'arc', 'pump') && !has(m, 'fake') && !m.alts?.includes('give')) (m.alts ??= []).push('give'); },
       judge(c, e, lv) { if (e.via !== 'give' || e.grade === 'miss' || e.m.tech === 'give') return; c.damage(v(lv, [0.6, 0.9]), 'ls.yirang', { tags: [S] }); if (lv > 1) { add(c, 'chao', 14); c.jin(4); } },
     },
   }),

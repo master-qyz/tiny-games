@@ -4,6 +4,7 @@ import { chapterOf, FINDS, idleOf, sameHarbor } from '../data/quests/index';
 import type { NpcDef } from '../data/quests/types';
 import { NPCS } from '../data/npcs';
 import { REGIONS } from '../data/regions';
+import { contractNeed } from '../sim/progress';
 import { createNpc, type Npc } from '../render/land/parts/index';
 import type { HarborView } from '../render/api';
 import type { FrameInfo } from '../render/engine';
@@ -40,7 +41,7 @@ export class Harbor {
     out.sort((a, b) => +(b.badge === 'ready') - +(a.badge === 'ready')); void tr;
     const lv = (id: string) => s.home[id] ?? 0; out.push({ act: 'rest', label: '过夜', note: home ? '回屋睡一觉' : '在船上睡' });
     if (home) { const p = P.pending(), got = p.coin > 0 || Object.keys(p.mats).length > 0; if (s.lv >= 2) out.push({ act: 'open:home', label: '归岛营造', note: got ? '晒场有东西可收' : '修一修，补一补', badge: got ? 'ready' : null }); if (lv('yutang')) out.push({ act: 'open:pond', label: '鱼塘', note: '小螺在点名' }); }
-    if (s.lv >= 2) out.push({ act: 'open:board', label: '委托板', note: `${s.board.filter((b) => b.taken).length ? '揽了 ' + s.board.filter((b) => b.taken).length + ' 份' : '看看有什么活'}`, badge: s.board.some((b) => b.taken && b.prog >= (b.want.techN ?? b.want.n)) ? 'ready' : null });
+    if (s.lv >= 2) out.push({ act: 'open:board', label: '委托板', note: `${s.board.filter((b) => b.taken).length ? '揽了 ' + s.board.filter((b) => b.taken).length + ' 份' : '看看有什么活'}`, badge: s.board.some((b) => b.taken && b.prog >= contractNeed(b.want)) ? 'ready' : null });
     if (P.fx('exp') && home) out.push({ act: 'open:expedition', label: '渡口', note: '天涯远航' });
     out.push({ act: 'open:loadout', label: '行囊', note: '竿、弦、饵、招' }); out.push({ act: 'open:chart', label: '海图', note: '看路，换海' }); out.push({ act: 'leave', label: '出海', note: `${s.hold.length} 尾在舱` }); return out;
   }
@@ -48,7 +49,7 @@ export class Harbor {
   private finds() { const g = this.g; return g.progress.quests().flatMap((q) => { const st = q.state === 'active' ? q.def.steps[q.step] : null; return st && st.goal.g === 'find' && st.at?.harbor && sameHarbor(st.at.harbor, this.id) && (sameHarbor(this.id, 'home') || st.at.region === g.st.region.id) ? [{ id: st.goal.id, text: st.text }] : []; }); }
   act(a: string): boolean {
     const g = this.g, i = a.indexOf(':'), k = i < 0 ? a : a.slice(0, i), v = i < 0 ? '' : a.slice(i + 1); if (this.busy) return true;
-    switch (k) { case 'talk': void this.talk(v); return true; case 'rest': void this.rest(); return true; case 'leave': void g.leaveHarbor(); return true; case 'giant': { const h = this.view!, o = g.offing(h.id, 80); g.sail.place(o.x, o.z, o.yaw + Math.PI); g.sailing.callGiant(v); return true; } case 'open': if (v !== 'expedition' || !g.story.talk('first_expedition', { after: () => g.ui.open('expedition') })) g.ui.open(v as 'home'); return true;
+    switch (k) { case 'talk': void this.talk(v); return true; case 'rest': void this.rest(); return true; case 'leave': void g.leaveHarbor(); return true; case 'giant': { const h = this.view!; void g.sailing.callGiant(v, () => { const o = g.offing(h.id, 80); g.sail.place(o.x, o.z, o.yaw + Math.PI); }); return true; } case 'open': if (v !== 'expedition' || !g.story.talk('first_expedition', { after: () => g.ui.open('expedition') })) g.ui.open(v as 'home'); return true;
       case 'find': { const d = FINDS[v]; g.audio.play('gain.item'); if (d) g.ui.toast(d.text, 'info'); g.apply(g.progress.arrive({ kind: 'find', id: v })); return true; } } return false;
   }
   async talk(id: string) {
@@ -62,7 +63,7 @@ export class Harbor {
         for (const q of t.open) { const d = g.questDef(q); if (d) opts.push({ text: d.name, note: '接下这件事', go: async () => { await this.play(P.run({ c: 'accept', id: q })); return false; } }); }
         for (const p of n.panels ?? []) opts.push({ text: PANEL[p] ?? p, go: async () => { g.ui.open(p as 'gear'); await g.closed(); return false; } });
         opts.push({ text: '随便聊聊', go: async () => false }, { text: '回头见', go: async () => true });
-        const c = await g.ui.dialog([{ who: id, text: line, choices: opts.map((o) => o.text), notes: opts.map((o) => o.note) }]); if (await (opts[c] ?? opts[opts.length - 1]!).go()) break;
+        const c = await g.ui.dialog([{ who: id, text: line, choices: opts.map((o) => o.text), notes: opts.map((o) => o.note), esc: opts.length - 1 }]); if (await (opts[c] ?? opts[opts.length - 1]!).go()) break;
       }
     } finally { this.busy = false; this.talking = null; this.refresh(); if (g.mode === 'harbor') { this.place(); g.cam.to('harbor', 0.9); } g.save('talk'); }
   }
@@ -70,7 +71,7 @@ export class Harbor {
   private async play(ev: import('../sim/progress/api').PEvent[]) { const g = this.g; for (const e of ev) { if (e.k === 'dialog') { const l = g.progress.dialog(e.id); if (l.length) await g.story.play(l); } } g.story.events(ev.filter((e) => e.k !== 'dialog')); g.ui.progress(ev.filter((e) => e.k !== 'dialog')); }
   async rest() {
     const g = this.g, now = g.progress.s.time, opt = [{ t: '到天亮', h: 6 }, { t: '到晌午', h: 11.5 }, { t: '到黄昏', h: 17.2 }, { t: '到入夜', h: 20.5 }]; this.busy = true;
-    try { const c = await g.ui.dialog([{ text: g.env.say(), choices: [...opt.map((o) => o.t + (o.h <= now ? '（明天）' : '')), '不睡了'] }]); const o = opt[c]; if (!o) return; g.audio.play('ui.close'); await g.ui.fade(1, 0.8); g.env.skipTo(o.h); g.st.sky.settle(); const ev = g.progress.run({ c: 'rest', until: o.h }); await new Promise((r) => setTimeout(r, 350)); await g.ui.fade(0, 1); g.apply(ev); g.save('rest'); } finally { this.busy = false; }
+    try { const c = await g.ui.dialog([{ text: g.env.say(), choices: [...opt.map((o) => o.t + (o.h <= now ? '（明天）' : '')), '不睡了'], esc: opt.length }]); const o = opt[c]; if (!o) return; g.audio.play('ui.close'); await g.ui.fade(1, 0.8); g.env.skipTo(o.h); g.st.sky.settle(); const ev = g.progress.run({ c: 'rest', until: o.h }); await new Promise((r) => setTimeout(r, 350)); await g.ui.fade(0, 1); g.apply(ev); g.save('rest'); } finally { this.busy = false; }
   }
   /** 头一回见面时喊一声（猫） */
   greet() { for (const [id] of MET) if (this.folk.some((f) => f.def.id === id) && Math.random() < 0.6) this.g.audio.play(Math.random() < 0.5 ? 'cat.short' : 'cat.purr', { v: 0.45, delay: 0.8 }); }

@@ -78,6 +78,9 @@ describe('刷不出漏洞', () => {
     // 七条一样值钱的鱼：一条条单抛得 7 份，接成一串得 (0.1×6 + 1) × 倍率，还得担断一次全没的险
     const pot = (n: number) => (EATEN * (n - 1) + 1) * chainMul(n - 1); expect(pot(7)).toBeLessThan(7); expect(pot(2)).toBeGreaterThan(1); for (let n = 2; n < 7; n++) expect(pot(n + 1)).toBeGreaterThan(pot(n));
   });
+  it('体型越大越值钱这条不破：同一片海里，七八级的裸价收过之后仍不低于五六级的均价', () => {
+    for (const r of REGION_ORDER) { const mean = (lo: number, hi: number) => { const L = SPECIES.filter((s) => s.regions[0] === r && s.tier >= lo && s.tier <= hi); let v = 0, n = 0; for (const s of L) for (let i = 0; i < 12; i++) { v += fishValue(s, { ...makeFish(s.id, new Rng(i + 1), { region: r, mood: null, big: false, gold: false }), q: 60 }); n++; } return n ? v / n : null; }; const mid = mean(5, 6), top = mean(7, 8); if (mid && top) expect(top, REGIONS[r].name).toBeGreaterThan(mid); }
+  });
   it('报酬标尺压得住：一件十分钟的差事，不顶一级的四成', () => { for (let lv = 8; lv < 60; lv += 4) expect(questReward(lv, 10).xp / xpNeed(lv), `lv${lv}`).toBeLessThan(0.4); });
 });
 

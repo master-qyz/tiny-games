@@ -94,7 +94,7 @@ export const powerAt = (g: number) => 10 * Math.pow(1.45, g - 1);
 /** 各体型级的标准击败时长（秒）；海主、天物含演出，可操作时间不低于 75% */
 export const TTK = [0, 10, 18, 30, 45, 65, 95, 140, 200, 330, 600];
 /** 成型构筑的预期增伤，按强度阶 */
-export const BUILD_EXPECT = [0, 1, 1.1, 1.25, 1.55, 1.92, 2.4, 2.8, 3.15, 3.5, 3.8];
+export const BUILD_EXPECT = [0, 1, 1.07, 1.14, 1.4, 1.71, 2.14, 2.3, 2.54, 2.95, 3.27];
 const at = (a: number[], x: number) => { const i = Math.max(1, Math.min(a.length - 1, x)), f = Math.floor(i); return a[f]! + ((a[f + 1] ?? a[f]!) - a[f]!) * (i - f); };
 export const staminaAt = (tier: number, pow: number) => at(TTK, tier) * powerAt(pow) * at(BUILD_EXPECT, pow);
 /** 完美拆招露出的破绽：秒数与消耗倍率 */
@@ -106,8 +106,8 @@ export const HURT = [1, 0.75, 0.85, 0.95, 1.1, 1.25, 1.55, 1.8, 1.9, 1.4, 1.1];
  * 没有它，缚、冻、弦强、拉近这些「制住它」的本事反而会让弦变松、越打越慢。
  */
 export const CLOSE = { near: 5, far: 16, sweet: 0.35, loose: 0.3, held: 0.75 };
-/** 弦韧自己缓过来的速度：破势时、正区稳住三秒后（每秒） */
-export const REGEN = { broken: 2.5, sweet: 0.5 };
+/** 弦韧自己缓过来的速度：破势时、正区稳住三秒后（每秒）；wound：失手后多少秒内正区不回——弦上带着伤，光稳着是养不回来的 */
+export const REGEN = { broken: 2.5, sweet: 0.5, wound: 8 };
 /** 各体型级的架势上限 */
 export const POSTURE = [0, 35, 50, 75, 100, 100, 110, 120, 130, 150, 160];
 /** 劲的收支。sweet red loose 为每秒 */
@@ -203,6 +203,8 @@ export interface ActiveMove {
   shown: Tech; fake?: boolean;
   /** 前兆开始后多少秒才显示手法字；之前只给来势（身体动作、动机音、朝向箭头） */
   reveal: number;
+  /** 先机截止：前兆开始后多少秒之前摆好架势才算抢先。缺省同 reveal；全示、地听只让字早露面，不动它 */
+  lead?: number;
   /** 先机：手法字出现前就做出了对应起手 */
   early?: boolean;
   /** 属于哪个连段的第几招 */
@@ -284,6 +286,8 @@ export interface FightState {
   timeScale: number;
   /** 天物 / 海主脚本写入的自定义状态，对应视图读取 */
   giant?: { id: string; phase: number; t: number; parts: Record<string, { hp: number; max: number; x: number; y: number; z: number; r: number; on: boolean }>; d: Record<string, number>; say?: string };
+  /** 有名字的鱼：规矩写给画面、界面与机器人看的东西，见 sim/named/kit.ts */
+  named?: import('../named/kit').NamedState;
 }
 
 // ───────────── 事件（每步产生，外层 drain） ─────────────
@@ -331,8 +335,8 @@ export interface HurtInfo { amount: number; src: HurtSrc; tags: string[] }
  * 1. 每个被动 / 技能拿到自己的 ctx 视图，mem store 互不相干；after 与 prop 回调沿用注册者的视图。
  * 2. depth：玩家动作直接引发为 0，钩子里再触发 +1；≥3 不再派发；同一被动的同一钩子不可重入。depth≥1 的伤害不能暴击。
  * 3. modDamage / modHurt / modTension 里禁止调用 damage hurt cast status 等会再派发的方法。
- * 4. snap 每场总共最多挡下 2 次；heal 每 10 秒内超过 20 的部分按三成计。
- * 5. interrupt('cancel') 后同一招 10 秒内不可再被取消。pull 同时缩短弦长与鱼距。
+ * 4. snap 每场总共最多挡下 2 次；heal 每 10 秒内超过 14 的部分按三成计（full 除外）。
+ * 5. interrupt('cancel') 后同一招 10 秒内不可再被取消；场上一直横着的东西（冰面、连桶）用 'wall'，次次都拦得住，收益由调用者自己递减。pull 同时缩短弦长与鱼距。
  * 6. 换环（连钓）：start 不重跑，只派发 chain；弦韧、劲、冷却、mem、役鱼保留，流派资源留 50%，正面 buff 续存，负面与鱼身状态清空。
  * 7. 伤害 = v × powerAt(g) × power × (1+inc) × more × 暴击 × 破势；raw 只乘 powerAt(g)。
  */
@@ -341,7 +345,8 @@ export interface FightCtx {
   damage(v: number, src: string, opt?: { tags?: string[]; crit?: boolean | 'roll'; raw?: boolean }): number;
   posture(v: number, src: string): number;
   hurt(v: number, src: HurtSrc, tags?: string[]): void;
-  heal(v: number): void;
+  /** full：不走「10 秒内超过 14 点按三成计」，也不占那份额度。只给每场屈指可数的保命与换段回弦用 */
+  heal(v: number, full?: boolean): void;
   jin(v: number): void;
   /** 正数让钩更松，负数修复 */
   unhook(v: number): void;
@@ -356,8 +361,8 @@ export interface FightCtx {
   addRes(id: string, v: number): number; // 返回加完后的值
   /** 把鱼拉近（正）或推远（负）若干米 */
   pull(m: number): void;
-  /** 打断当前招式。kind='counter' 时按 grade 结算为拆招 */
-  interrupt(kind: 'cancel' | 'counter', grade?: Grade): boolean;
+  /** 打断当前招式。kind='counter' 时按 grade 结算为拆招；'wall' 同 cancel 但不受 10 秒限制 */
+  interrupt(kind: 'cancel' | 'counter' | 'wall', grade?: Grade): boolean;
   /** 让鱼强制出一招（钓法用） */
   provoke(move?: MoveId): void;
   quality(v: number): void;
@@ -540,6 +545,7 @@ export interface FightResult {
   phase?: number;
   /** 没留住的那条（断线、脱钩、惊走），老相识用 */
   lost?: FishInstance;
+  /** 打完时已经教过的手法（开局给了 taught 才有）。假字背后的真手法不算教过 */ taught?: Tech[];
   end: { hp: number; hpMax: number; jin: number; res: Record<string, number>; store: Record<string, Record<string, number>> };
 }
 export const STEP = 1 / 60;

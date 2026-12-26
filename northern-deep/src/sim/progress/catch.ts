@@ -70,7 +70,7 @@ export function addCatch(c: Core, r: FightResult, at: CatchAt, st: Stats, holdMa
   c.count('casts'); if (r.outcome !== 'left') useBait(c);
   if (!links.length && (r.outcome === 'left' || r.outcome === 'spooked')) { if (who) entry(s, who.sp).seen++; c.count(r.outcome); questCatch(c, who && r.outcome === 'left' ? { ...r, links: [{ inst: who, quality: 0 }] } : r, rod); return; }
   c.count('fights'); c.count('fightSec', Math.round(r.time)); c.count('perfects', r.perfects); c.count('strings', r.strings); c.count('earlies', r.earlies); c.count('breaks', r.breaks);
-  const fam = c.fx('famMul'); for (const [k, v] of Object.entries(r.techs) as [Tech, { perfect: number; good: number; miss: number }][]) { if (v.perfect + v.good) s.fam[k] = (s.fam[k] ?? 0) + (v.perfect + v.good) * fam; if (!s.taught.includes(k)) s.taught.push(k); }
+  const fam = c.fx('famMul'); for (const [k, v] of Object.entries(r.techs) as [Tech, { perfect: number; good: number; miss: number }][]) { if (v.perfect + v.good) s.fam[k] = (s.fam[k] ?? 0) + (v.perfect + v.good) * fam; if (!r.taught && !s.taught.includes(k)) s.taught.push(k); } for (const k of r.taught ?? []) if (!s.taught.includes(k)) s.taught.push(k);
   let xp = 0; const hops = Math.max(0, links.length - 1), mul = chainMul(hopsOf(links.map((l) => l.inst.sp)), st.chain);
   if (landed) {
     const top = last!.inst; if (top.tier >= 9) c.flag('giant_' + top.sp);
@@ -81,7 +81,7 @@ export function addCatch(c: Core, r: FightResult, at: CatchAt, st: Stats, holdMa
     if (s.flags['sea:tianhai'] && at.region === 'qingluo' && links.some((l) => l.inst.sp === 'shading')) c.count('homeagain');
     c.count('landed');
   } else if (r.outcome === 'released') { // 溜赢了又放走：认得它了，钱不要，经验照给七成
-    if (last) { xp += learn(c, last.inst, last.quality, 0.7); if (last.inst.tier >= 2) c.count('freed'); }
+    if (last) { xp += learn(c, last.inst, last.quality, 0.7); c.freed(last.inst.sp, last.inst.tier); }
   } else {
     for (const l of links) xp += learn(c, l.inst, l.quality, 0.5); // links 是已经溜赢、挂在水里当饵的前几环
     c.count(r.outcome); if (links.length) c.count('chainLost');

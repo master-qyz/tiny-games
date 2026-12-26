@@ -90,7 +90,7 @@ function species(lib: Lib, r: THREE.WebGLRenderer, sp: Spec, v: number): Species
   const mk = (d: 0 | 1) => { const g = new Plant(hash(sp.id) + v * 977); sp.build(g, new Rng(hash(sp.id) * 3 + v * 131), d); const n = g.idx.length; if (sp.kind !== 'ground') for (let i = 0; i + 6 <= n; i += 18) for (let k = 0; k < 6; k++) g.idx.push(g.idx[i + k]!); const b = g.build({ norm: true }); b.userData.n = n; b.userData.s = g.idx.length - n; b.setDrawRange(0, n); return b; }; // 索引尾部附一份三分之一的叶片，专给阴影用
   const low = lib.q.level === 'low' && sp.kind !== 'ground', g0 = mk(low ? 1 : 0), g1 = sp.kind === 'tree' ? (low ? g0 : mk(1)) : null, b = g0.boundingBox!, size = Math.max(b.max.y, 2 * Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z)) * 1.02;
   let slot = -1; const wall = b.max.y < 1.5 && b.min.y < -3; // 垂藤原点在上，替身不适用，直接用近档淡出
-  if (sp.kind !== 'ground' && !wall && lib.slots.size < 16) { slot = lib.slots.size; lib.slots.set(key, slot); capture(lib, r, low ? mk(0) : g0, slot, size); }
+  if (sp.kind !== 'ground' && !wall && lib.slots.size < 16) { slot = lib.slots.size; lib.slots.set(key, slot); const g = low ? mk(0) : g0; capture(lib, r, g, slot, size); if (low) g.dispose(); }
   const o: SpeciesGeo = { g0, g1, slot, size, dispose() { g0.dispose(); g1?.dispose(); } }; lib.store.set(key, o); return o;
 }
 function capture(lib: Lib, r: THREE.WebGLRenderer, g: THREE.BufferGeometry, slot: number, S: number) {

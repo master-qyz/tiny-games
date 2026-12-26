@@ -98,14 +98,15 @@ export const SOULS_QIANYU: Record<SpeciesId, Passive> = {
     tick(c, _dt, lv) { if (!c.mem.bent || c.s.t < (c.mem.till ?? 0)) return; c.mem.bent = 0; if (!fighting(c)) return; if (!broken(c)) c.posture(v(lv, [6, 8, 10]), 'soul:zhujie'); c.fx('wood.beam', 1); if (lv >= 3) { c.boat({ thrust: 1.6 }); c.pull(4); } },
   }),
   baixun: soul('baixun', '绝响', 'stage', 'elegy', 'zhiyin', (lv, t) => `鱼每进一段新斗志，远处有谁应一声：弦韧 +${v(lv, [10, 15, 21])}，劲 +${v(lv, [6, 8, 10])}，身上的负面都散了。${t('弦要断的那一刻，它替你应最后一声：弦韧回到 15。这一场，此后再也听不见它。')}`, {
-    stage(c, e, lv) { if (e.stage < 2 || c.mem.gone) return; c.heal(v(lv, [10, 15, 21])); c.jin(v(lv, [6, 8, 10])); cleanse(c); c.fx('sound.ring', 1); },
-    snap(c, lv) { if (lv < 3 || c.mem.gone) return false; c.mem.gone = 1; c.heal(15); c.time(0.35, 1.4); c.fx('sound.shatter', 2); return true; },
+    stage(c, e, lv) { if (e.stage < 2 || c.mem.gone) return; c.heal(v(lv, [10, 15, 21]), true); c.jin(v(lv, [6, 8, 10])); cleanse(c); c.fx('sound.ring', 1); },
+    snap(c, lv) { if (lv < 3 || c.mem.gone) return false; c.mem.gone = 1; c.heal(15, true); c.time(0.35, 1.4); c.fx('sound.shatter', 2); return true; },
   }),
-  wuliqing: soul('wuliqing', '雾里', 'move', 'fog', 'any', (lv, t) => `雾从弦上漫出去。它每出到第 ${v(lv, [5, 4, 3])} 招，必定扑进雾里打空，算你化解。${t('打空的这一招算你完美拆中，雾散时它还要愣一下，醉 2 层。')}`, {
+  wuliqing: soul('wuliqing', '雾里', 'move', 'fog', 'any', (lv, t) => `雾从弦上漫出去。你每亲手拆中 ${v(lv, [4, 3, 2])} 招，它下一招必定扑进雾里打空，算你化解。${t('打空的这一招算你完美拆中，雾散时它还要愣一下，醉 2 层。')}`, {
     move(c, m, lv) {
-      c.mem.n = (c.mem.n ?? 0) + 1; if (c.mem.n < v(lv, [5, 4, 3])) return; c.mem.n = 0; const id = m.id; c.fx('ink.field', 1.2);
+      if ((c.mem.n ?? 0) < v(lv, [4, 3, 2])) return; c.mem.n = 0; const id = m.id; c.fx('ink.field', 1.2);
       c.after(m.tell * 0.75, (k) => { if (telling(k)?.id !== id) return; if (k.interrupt('counter', lv >= 3 ? 'perfect' : 'good') && lv >= 3) k.status('drunk', 2); k.fx('water.field', 1); });
     },
+    judge(c, e) { if (e.grade !== 'miss' && e.via !== 'gadget' && e.via !== 'song') c.mem.n = (c.mem.n ?? 0) + 1; },
   }, { great: true }),
   fuyu: soul('fuyu', '背岛', 'tick', 'island', 'chengfeng', (lv, t) => `你船底也长了一座岛，谁都拖不快你。它每往外挣 ${v(lv, [12, 11, 10])} 米，岛就沉一沉：架势 ${v(lv, [5, 7, 9])}，缚 1 层。${t('沉满 10 回，岛翻一次身：必定破势，把它拽回 15 米。')}`, {
     tick(c, dt, lv) {

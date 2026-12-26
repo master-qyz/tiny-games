@@ -1,6 +1,6 @@
 // 乘风：船也是武器。借风、抛锚、抢上风，把鱼的拖力原样还给它。
 import type { FightCtx, Passive } from '../../sim/fight/api';
-import { active, add, broken, every, fighting, has, icd, isTech, lvOf, moving, num, pack, passive, pct, plv, res, spend, ultimate, v, windAlong, windPow } from './_kit';
+import { active, add, broken, cool, every, fighting, has, icd, isTech, lvOf, moving, num, pack, passive, pct, plv, res, spend, ultimate, v, windAlong, windPow } from './_kit';
 import { clamp } from '../../core/math';
 const S = 'chengfeng' as const;
 const locked = (c: FightCtx) => c.buffStacks('cf.qi') > 0 || c.buffStacks('cf.wanli') > 0;
@@ -24,6 +24,7 @@ const core: Passive = {
     },
     modDamage(c, d, lv) { d.inc += v(lv, [0.009, 0.0115, 0.014]) * res(c, 'feng') / 10; },
     modHurt(c, d) { if (d.src === 'miss' && c.buffStacks('cf.caochuan')) { d.amount *= 0.5; c.mem.jian = 1; } },
+    counter(c) { if (c.buffStacks('cf.zhi')) { add(c, 'feng', 15); c.damage(0.6, 'cf.qiangshang', { tags: [S, 'skill'] }); cool(c, 'cf.qiangshang', 3); } },
     fail(c) { if (c.mem.jian) { c.mem.jian = 0; c.jin(10); c.damage(0.8, 'cf.jiefeng', { tags: [S, 'skill'] }); } },
   },
 };

@@ -206,3 +206,5 @@ const R: RegionDef[] = [
 ];
 export const REGIONS: Record<RegionId, RegionDef> = Object.fromEntries(R.map((r) => [r.id, r])) as Record<RegionId, RegionDef>;
 export const REGION_LIST = R;
+/** 这座岛（港）此刻还在不在：有的岛是天物的背，走了就没了 */
+export const isleUp = (r: RegionId, id: string, f: Readonly<Record<string, number>>): boolean => { const d = REGIONS[r].islands.find((i) => i.id === id); return !!d && !(d.hiddenIf && f[d.hiddenIf]) && !(d.shownIf && !f[d.shownIf]); };

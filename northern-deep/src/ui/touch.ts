@@ -41,7 +41,7 @@ type Role = 'stick' | 'wheel' | 'strike' | 'skill' | 'bait' | 'throttle' | 'act'
 interface Ptr { role: Role; x: number; y: number; ox: number; oy: number; inStrike: boolean; skill: number }
 export type TouchMode = 'none' | 'fight' | 'sail' | 'cast';
 export class Touch {
-  readonly state: TouchState = { lean: [0, 0], reel: false, give: false, amt: 1, strike: false, strikeAt: 0, skill: 0, bait: false, throttle: 0, steer: 0, act: null, held: false };
+  readonly state: TouchState = { lean: [0, 0], reel: false, give: false, amt: 1, strike: false, strikeAt: 0, skill: 0, bait: false, throttle: 0, steer: 0, act: null, held: false, haul: false, look: [0, 0], pinch: 0 };
   readonly el = h('div.touch'); isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; onKind: ((touch: boolean) => void) | null = null;
   /** 可用性由 HUD 写入：灰着的键不响应 */
   baitOn = false; actLabel: string | null = null; actId: string | null = null; /** 抛竿时亮出摇杆：左右转向、上下调深浅 */ set aiming(v: boolean) { cls(this.el, 'aiming', v); }
@@ -67,7 +67,7 @@ export class Touch {
     this.L = L; const put = (e: HTMLElement, x: number, y: number, w: number, ht = w) => { Object.assign(e.style, { left: `${x - w / 2}px`, top: `${y - ht / 2}px`, width: `${w}px`, height: `${ht}px` }); e.style.setProperty('--k', String(L.k)); };
     put(this.stick, L.stick.x, L.stick.y, L.stick.r * 2); put(this.wheel, L.wheel.x, L.wheel.y, L.wheel.w, L.wheel.h); put(this.strike, L.strike.x, L.strike.y, L.strike.r * 2); put(this.bait, L.bait.x, L.bait.y, L.bait.r * 2); put(this.thr, L.throttle.x, L.throttle.y, L.throttle.w, L.throttle.h); put(this.act, L.act.x, L.act.y, L.act.r * 2);
   }
-  release() { this.ptr.clear(); const s = this.state; s.lean[0] = s.lean[1] = 0; s.reel = s.give = s.bait = s.held = false; s.steer = 0; s.strike = false; s.skill = 0; this.paint(); }
+  release() { this.ptr.clear(); const s = this.state; s.lean[0] = s.lean[1] = 0; s.reel = s.give = s.bait = s.held = false; s.steer = 0; s.strike = false; s.skill = 0; s.haul = false; s.look = [0, 0]; s.pinch = 0; this.paint(); }
   private hit(x: number, y: number, d: Disc, pad = 0) { return hypot2(x - d.x, y - d.y) <= d.r + pad; }
   private down(id: number, x: number, y: number) {
     const L = this.L, m = this.mode, p: Ptr = { role: 'blank', x, y, ox: x, oy: y, inStrike: false, skill: 0 }; if (m === 'none') return; const left = this.set.lefty ? x > this.box.w * 0.6 : x < this.box.w * 0.4, has = (r: Role) => [...this.ptr.values()].some((q) => q.role === r);
@@ -77,7 +77,7 @@ export class Touch {
       else if (si >= 0) { p.role = 'skill'; this.cast(p, si + 1); }
       else if (this.hit(x, y, L.strike, 6 * L.k)) { p.role = 'strike'; this.hitStrike(p); }
       else if (Math.abs(x - w.x) < w.w / 2 + 14 * L.k && Math.abs(y - w.y) < w.h / 2 + 14 * L.k && !has('wheel')) p.role = 'wheel';
-    } else if (m === 'sail') { const t = L.throttle; if (Math.abs(x - t.x) < t.w / 2 + 12 && Math.abs(y - t.y) < t.h / 2 + 14) p.role = 'throttle'; else if (this.actId && this.hit(x, y, L.act, 8)) { p.role = 'act'; this.state.act = this.actId; this.tap?.(this.actId); } }
+    } else if (m === 'sail') { const t = L.throttle; if (Math.abs(x - t.x) < t.w / 2 + 12 && Math.abs(y - t.y) < t.h / 2 + 14) p.role = 'throttle', this.state.haul = true; else if (this.actId && this.hit(x, y, L.act, 8)) { p.role = 'act'; this.state.act = this.actId; this.tap?.(this.actId); } }
     else if (m === 'cast') { if (this.actId && this.hit(x, y, L.act, 14)) { p.role = 'act'; this.state.reel = true; } }
     // 摇杆是浮动的：左侧空白处按哪里就以哪里为心，但贴边时往里收，免得推不满
     if (p.role === 'blank' && left && y > this.box.h * 0.3 && !has('stick')) { p.role = 'stick'; const r = L.stick.r, v = this.box.w; p.ox = clamp(x, r * 0.9, v - r * 0.9); p.oy = clamp(y, r, this.box.h - r * 0.8); }
@@ -90,19 +90,21 @@ export class Touch {
   onSkill: ((slot: number) => void) | null = null;
   buzz(ms: number | number[]) { if (this.set.haptic && this.isTouch && navigator.userActivation?.hasBeenActive !== false) try { navigator.vibrate?.(ms); } catch { /* 不支持就算了 */ } }
   private move(id: number, x: number, y: number) {
-    const p = this.ptr.get(id); if (!p) return; const L = this.L, s = this.state; p.x = x; p.y = y;
+    const p = this.ptr.get(id); if (!p) return; const L = this.L, s = this.state, was = [p.x, p.y] as const; p.x = x; p.y = y;
     if (p.role === 'stick') {
       const dx = (x - p.ox) / L.stick.r, dy = (y - p.oy) / L.stick.r, m = hypot2(dx, dy), q = m < 0.12 ? 0 : Math.min(1, (m - 0.12) / 0.8) / m;
       if (this.mode === 'fight') { s.lean[0] = dx * q; s.lean[1] = -dy * q; } else { s.steer = clamp(dx * q * 1.05, -1, 1); s.lean[0] = dx * q; s.lean[1] = -dy * q; }
     } else if (p.role === 'throttle') { const t = L.throttle, f = clamp(1 - (y - (t.y - t.h / 2 + 18 * L.k)) / (t.h - 36 * L.k)), v = f < 0.24 ? -0.35 * (1 - f / 0.24) : (f - 0.24) / 0.76; s.throttle = Math.abs(v) < 0.06 ? 0 : v; }
-    else if (this.mode === 'fight') {
+    else if (this.mode === 'sail' && p.role === 'blank') { // 空白处：一指转镜头，两指拉远近
+      const o = [...this.ptr.values()].find((q) => q !== p && q.role === 'blank'); if (!o) s.look = [(s.look?.[0] ?? 0) + x - was[0], (s.look?.[1] ?? 0) + y - was[1]]; else { const a = hypot2(was[0] - o.x, was[1] - o.y), b = hypot2(x - o.x, y - o.y); if (a > 20 && b > 20) s.pinch = (s.pinch ?? 0) + Math.log(a / b) / 0.09; }
+    } else if (this.mode === 'fight') {
       const inS = this.hit(x, y, L.strike, p.inStrike ? 12 * L.k : -3 * L.k);
       if (!inS && p.inStrike) { p.inStrike = false; s.held = false; } else if (inS && !p.inStrike && (p.role === 'wheel' || p.role === 'strike' || p.role === 'blank')) this.hitStrike(p);
       if (p.role === 'blank') { const i = L.skills.findIndex((d) => this.hit(x, y, d, -6 * L.k)); if (i >= 0) { p.role = 'skill'; this.cast(p, i + 1); } }
     }
     this.sync();
   }
-  private up(id: number) { const p = this.ptr.get(id); if (!p) return; this.ptr.delete(id); const s = this.state; if (p.role === 'stick') { s.lean[0] = s.lean[1] = 0; s.steer = 0; } if (p.role === 'bait') s.bait = false; if (p.role === 'act') s.reel = false; if (p.inStrike) s.held = false; this.sync(); }
+  private up(id: number) { const p = this.ptr.get(id); if (!p) return; this.ptr.delete(id); const s = this.state; if (p.role === 'stick') { s.lean[0] = s.lean[1] = 0; s.steer = 0; } if (p.role === 'bait') s.bait = false; if (p.role === 'throttle') s.haul = false; if (p.role === 'act') s.reel = false; if (p.inStrike) s.held = false; this.sync(); }
   /** 轮柄：离中线越远力度越大（0.35→1），拇指不抬就能滑换收放；滑到「顿」上时先停手 */
   private sync() {
     const s = this.state; if (this.mode === 'fight') { s.reel = s.give = false; for (const p of this.ptr.values()) if (p.role === 'wheel' && !p.inStrike) { const w = this.L.wheel, d = (p.y - w.y) / (w.h / 2), a = Math.abs(d); if (a > 0.05) { s.reel = d > 0; s.give = d < 0; s.amt = 0.35 + 0.65 * clamp((a - 0.08) / 0.77); } } } this.paint();
@@ -122,6 +124,7 @@ export class Touch {
 /** 「长按代替连点」：按住顿时在拍点上代打。游戏层每帧调用，返回 true 则本帧送出一次 strike。mem 由调用者保存 */
 export function autoStrike(s: FightState, held: boolean, mem: { last: number }): boolean {
   if (!held) { mem.last = -9; return false; } const m = s.move, gap = s.t - mem.last; if (gap < 0.4) return false;
-  if (m && m.phase === 'act') { const b = m.beats?.find((x) => x.hit === undefined && x.at >= m.t - 0.06); if (b) { if (Math.abs(b.at - m.t) < 0.05) { mem.last = s.t; return true; } return false; } if (m.hitAt !== undefined) { if (Math.abs(m.hitAt - m.t) < 0.05) { mem.last = s.t; return true; } return false; } }
+  if (s.phase === 'baiting') { if (!s.chain.predators.some((p) => p.gape >= 0.5)) return false; mem.last = s.t; return true; }
+  if (m && m.phase === 'act') { const b = m.tech === 'still' ? undefined : m.beats?.find((x) => x.hit === undefined && x.at >= m.t - 0.06); /* 诈死的节拍是「静」的分段，要顿的只有 hitAt 那一下 */ if (b) { if (Math.abs(b.at - m.t) < 0.05) { mem.last = s.t; return true; } return false; } if (m.hitAt !== undefined) { if (Math.abs(m.hitAt - m.t) < 0.05) { mem.last = s.t; return true; } return false; } }
   return false;
 }

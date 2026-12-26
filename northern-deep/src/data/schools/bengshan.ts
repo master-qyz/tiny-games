@@ -123,7 +123,7 @@ const passives: Passive[] = [
     hooks: { break(c, lv) { add(c, 'beng', v(lv, [3, 5])); c.damage(v(lv, [0.6, 1.1]), 'bs.pofu', { tags: [S] }); c.heal(v(lv, [3, 6])); c.fx('iron.burst', 1); } },
   }),
   passive(S, 'bs.juechu', '绝处逢生', (lv) => `每场一次：弦将断未断时死死咬住，回 ${v(lv, [12, 24])} 弦韧，${v(lv, [3, 5])} 秒内刀枪不入，崩劲立刻满层。`, {
-    hooks: { snap(c, lv) { if (c.mem.used) return false; c.mem.used = 1; c.after(0.02, (k) => { k.heal(v(lv, [12, 24])); }); c.buff('bs.shengji', '绝处逢生', v(lv, [3, 5])); add(c, 'beng', 10); c.fx('iron.shield', 1.5); return true; } },
+    hooks: { snap(c, lv) { if (c.mem.used) return false; c.mem.used = 1; c.after(0.02, (k) => { k.heal(v(lv, [12, 24]), true); }); c.buff('bs.shengji', '绝处逢生', v(lv, [3, 5])); add(c, 'beng', 10); c.fx('iron.shield', 1.5); return true; } },
   }),
   passive(S, 'bs.shipo', '石破天惊', (lv) => `崩劲满 10 层时自行炸开：伤 ${v(lv, [1.2, 2])}、架势 ${v(lv, [5, 9])}，余下 4 层。`, {
     hooks: { tick(c, _dt, lv) { if (res(c, 'beng') >= 9.99 && icd(c, 'b', 1)) { spend(c, 'beng', 6); c.damage(v(lv, [1.2, 2]), 'bs.shipo', { tags: [S], crit: 'roll' }); c.posture(v(lv, [5, 9]), 'bs.shipo'); c.fx('iron.shatter', 0.7); } } },

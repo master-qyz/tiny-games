@@ -6,8 +6,9 @@ export const frozen = (c: FightCtx) => c.stacks('freeze') > 0;
 const field = (c: FightCtx) => c.buffStacks('st.bing') > 0;
 /** 冰面从下面撞上来：跃水作废，并把这份力气还给它 */
 const iceHit = (c: FightCtx, thin: boolean) => {
-  if (!c.interrupt('cancel')) return;
-  c.damage(thin ? 2 : 1.5, 'st.bingfeng', { tags: [S, 'ice'] }); c.posture(thin ? 14 : 8, 'st.bingfeng'); c.status('chill', 2); c.fx('ice.shatter', thin ? 1.5 : 0.7);
+  const id = c.s.move!.id; if (!c.interrupt('wall')) return; // 冰面一直横在那儿，次次都拦得住；只是十秒内同一招再撞，力气小了一半
+  const key = 'ice:' + id, k = !thin && c.s.t < (c.mem[key] ?? -1) ? 0.5 : 1; c.mem[key] = c.s.t + 10;
+  c.damage((thin ? 2 : 1.5) * k, 'st.bingfeng', { tags: [S, 'ice'] }); c.posture((thin ? 14 : 8) * k, 'st.bingfeng'); c.status('chill', 2 * k); c.fx('ice.shatter', thin ? 1.5 : 0.7);
   if (thin) c.unbuff('st.bing'); if (plv(c, 'st.core') > 1) rise(c);
 };
 const core: Passive = {
@@ -43,8 +44,8 @@ const hanchao = active(S, 'st.hanchao', '寒潮', ['倒春寒', '凛冽'], 20, 8
   (c) => (frozen(c) || broken(c) ? 0.05 : 0.45 + 0.05 * c.stacks('chill')), { fx: 'ice.ring' });
 
 const bingfeng = active(S, 'st.bingfeng', '冰封', ['三尺', '薄冰'], 35, 16, ['field', 'chill', 'control'],
-  (lv) => `水面结冰 ${v(lv, [9, 11, 16, 11])} 秒：它跃不出来，一头撞在冰上（招式作废，伤 ${lv === 4 ? 2 : 1.5}、架势 ${lv === 4 ? 14 : 8}）；冰下每 2 秒添 1 层寒，每 3 秒蹭着冰面伤 0.3。`
-    + (lv === 3 ? '冰冻三尺：冰面更久，其间它也别想远走，每 3 秒缚 1 层。' : lv === 4 ? '如履薄冰：故意冻得薄。它撞破冰面那一下，伤 1.6、架势 14，冰也随之碎掉。专治爱跳的。' : ''),
+  (lv) => `水面结冰 ${v(lv, [9, 11, 16, 11])} 秒：它跃不出来，一头撞在冰上（招式作废，伤 ${lv === 4 ? 2 : 1.5}、架势 ${lv === 4 ? 14 : 8}${lv === 4 ? '' : '，十秒内同一招再撞减半'}）；冰下每 2 秒添 1 层寒，每 3 秒蹭着冰面伤 0.3。`
+    + (lv === 3 ? '冰冻三尺：冰面更久，其间它也别想远走，每 3 秒缚 1 层。' : lv === 4 ? '如履薄冰：故意冻得薄。它撞破冰面那一下格外疼，冰也随之碎掉。专治爱跳的。' : ''),
   (c, lv) => { const d = v(lv, [9, 11, 16, 11]); c.buff('st.bing', '冰封', d); c.prop('icefield', d, undefined, 1, { follow: 'fish', every: 3, pulse: (k) => { k.damage(0.3, 'st.bingfeng', { tags: [S, 'skill', 'ice'] }); if (lv === 3) k.status('snare', 1); } }); c.status('chill', 2); c.fx('ice.field', 1.5); },
   (c) => (field(c) ? 0 : has(moving(c), 'air') ? 0.95 : broken(c) ? 0.05 : c.s.fish.sp.style === 'jumper' ? 0.75 : 0.55), { fx: 'ice.field' });
 
@@ -80,7 +81,7 @@ const xuanbing = active(S, 'st.xuanbing', '悬冰百丈', ['百丈', '冰桥'], 
   (lv) => (lv === 4 ? `水下竖起一排冰柱，伤 ${Z.dmg[3]}。12 秒内它一往下扎就磕在冰上：招式作废，架势 6，再添 2 层寒。` : `百丈悬冰砸下来，一秒后落水：伤 ${v(lv, Z.dmg)}、架势 ${v(lv, [7, 9, 9])}、寒 3 层。`)
     + (lv === 3 ? '砸中正冻着的，或架势不足四成的，当场破势。' : ''),
   (c, lv) => {
-    if (lv === 4) { c.damage(Z.dmg[3]!, 'st.xuanbing', { tags: [S, 'skill', 'ice'], crit: 'roll' }); c.buff('st.qiao', '冰桥', 12); c.prop('ice', 12, undefined, 1, { follow: 'fish', every: 0.2, pulse: (k) => { const m = moving(k); if (m?.phase === 'act' && has(m, 'deep') && k.interrupt('cancel')) { k.posture(6, 'st.xuanbing'); k.status('chill', 2); k.fx('ice.shatter', 0.8); } } }); c.fx('ice.chain', 1); return; }
+    if (lv === 4) { c.damage(Z.dmg[3]!, 'st.xuanbing', { tags: [S, 'skill', 'ice'], crit: 'roll' }); c.buff('st.qiao', '冰桥', 12); c.prop('ice', 12, undefined, 1, { follow: 'fish', every: 0.2, pulse: (k) => { const m = moving(k); if (m?.phase === 'act' && has(m, 'deep') && k.interrupt('wall')) { k.posture(6, 'st.xuanbing'); k.status('chill', 2); k.fx('ice.shatter', 0.8); } } }); c.fx('ice.chain', 1); return; }
     c.after(1, (k) => { const ice = frozen(k) || postLeft(k) < 0.4; k.damage(v(lv, Z.dmg), 'st.xuanbing', { tags: [S, 'skill', 'ice'], crit: 'roll' }); if (!broken(k)) k.posture(lv === 3 && ice ? 999 : v(lv, [7, 9, 9]), 'st.xuanbing'); k.status('chill', 3); k.fx('ice.shatter', 2); });
     c.fx('ice.mark', 1);
   },
@@ -122,7 +123,7 @@ const passives: Passive[] = [
 core.hooks!.move = (c) => { if (c.buffStacks('st.daochun')) c.status('chill', 1); };
 core.hooks!.status = (c, e) => { if (e.id === 'chill' && c.buffStacks('st.jin') && c.depth < 2) c.consume('chill'); };
 
-const heart = passive(S, 'st.heart', '千里冰封', () => '满海成冰，它再也跃不出水面（撞冰作废，伤 1.5、架势 8，也算得势）。破势时冰面连环炸裂三次，每次伤 1.1；冻着破势，每次再加六成。', {
+const heart = passive(S, 'st.heart', '千里冰封', () => '满海成冰，它再也跃不出水面（撞冰作废，伤 1.5、架势 8，十秒内同一招再撞减半，也算得势）。破势时冰面连环炸裂三次，每次伤 1.1；冻着破势，每次再加六成。', {
   tags: ['heart'], max: 1, bot: { tension: [0.45, 0.76] },
   hooks: {
     start(c) { c.buff('st.bing', '千里冰封', 9999); c.prop('icefield', 9999, undefined, 0.7, { follow: 'fish' }); },

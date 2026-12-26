@@ -60,7 +60,7 @@ export class Giant {
   /** 伤害倍率：缠住时调低，露出要害时调高 */ vul = 1;
   /** 放手进度 */ rel = -1; private slack = 0;
   private was = 0; private floor = 0; private eps = 1; private cd = new Map<string, number>(); private last = ''; private cues: { at: number; f: () => void }[] = []; private sayT = 0; private total: number;
-  private own = false; private hk = 1;
+  private own = false; private hk = 1; /** 本段拆中与失手几回 */ private hits = 0; private slips = 0;
   constructor(readonly sim: FightSimApi, readonly def: GiantDef) {
     this.S = sim as Sim; this.rng = sim.rng.fork(def.id); this.s = sim.state; const f = this.s.fish;
     this.total = f.staminaMax *= def.stam ?? 1; f.stamina = this.total; f.stages = Math.min(3, def.phases.length) as 2 | 3; this.hk = this.S.hurtK * (def.hurt ?? 1);
@@ -85,7 +85,7 @@ export class Giant {
     const s = this.s, G = s.giant!; this.phase = n; this.S.hurtK = this.hk * (this.ph.hurt ?? [0.75, 1, 1.15][n - 1] ?? 1.15); G.phase = n; this.t = 0; this.pi = 0; this.vul = 1; this.cool = first ? 2.2 : 2.6; this.cues.length = 0; this.cd.clear(); this.last = ''; s.obstacles.length = 0;
     let a = this.total; for (let i = 0; i < n - 1; i++) a -= this.total * this.def.phases[i]!.share; s.fish.stamina = this.was = a;
     for (const k in G.parts) delete G.parts[k]; const w = this.ph.parts.reduce((t, p) => t + (p.hp ?? 1), 0); for (const p of this.ph.parts) { const hp = (this.total * this.ph.share * (p.hp ?? 1)) / w; G.parts[p.id] = { hp, max: hp, x: s.fish.x, y: s.fish.y, z: s.fish.z, r: p.r ?? 6, on: false }; }
-    if (!first) { this.stop(); s.line.hook = 0; this.S.heal(22); this.S.cleanse(); enterStage(this.S, Math.min(3, n) as 1 | 2 | 3); this.busy = Math.max(this.busy, 3); } else { s.fish.stage = Math.min(3, n) as 1 | 2 | 3; this.busy = 2; }
+    if (!first) { this.stop(); s.line.hook = 0; this.relief(22); this.hits = this.slips = 0; this.S.cleanse(); enterStage(this.S, Math.min(3, n) as 1 | 2 | 3); this.busy = Math.max(this.busy, 3); } else { s.fish.stage = Math.min(3, n) as 1 | 2 | 3; this.busy = 2; }
     this.aim(); this.emit('phase', n); this.ph.enter?.(this);
   }
   private aim() { let f = this.total; for (let i = 0; i < this.phase; i++) f -= this.total * this.def.phases[i]!.share; const P = this.ph.parts, G = this.s.giant!.parts; for (let i = P.length - 1; i > this.pi; i--) f += G[P[i]!.id]!.max; this.floor = Math.max(0, f); for (let i = 0; i < P.length; i++) G[P[i]!.id]!.on = i === this.pi; }
@@ -95,7 +95,7 @@ export class Giant {
   /** 当前部位剩余 0..1 */
   get left() { const p = this.part(this.partId); return clamp(p.hp / p.max); }
   private crack() {
-    const i = this.pi, P = this.ph.parts, p = this.part(P[i]!.id); p.hp = 0; p.on = false; this.stop(); this.busy = 2.6; this.S.time(0.35, 0.5); this.S.heal(9); this.emit('part', i); this.pi++;
+    const i = this.pi, P = this.ph.parts, p = this.part(P[i]!.id); p.hp = 0; p.on = false; this.stop(); this.busy = 2.6; this.S.time(0.35, 0.5); this.relief(9); this.emit('part', i); this.pi++;
     const last = this.pi >= P.length; this.ph.broke?.(this, i); if (!last) { this.aim(); return; }
     if (this.phase < this.def.phases.length) this.goto(this.phase + 1); else this.let();
   }
@@ -157,7 +157,9 @@ export class Giant {
     const f = this.s.fish; if (this.s.phase === 'done') return; let lost = this.was - f.stamina; if (lost > 0) { lost *= this.busy > 0 || this.rel >= 0 ? 0 : this.vul; f.stamina = Math.max(this.floor, this.was - lost); } if (this.rel >= 0) f.stamina = Math.max(f.stamina, this.total * 1e-4); this.was = f.stamina;
     if (this.rel < 0) { const p = this.part(this.partId); p.hp = clamp(f.stamina - this.floor, 0, p.max); p.x = f.x; p.y = f.y; p.z = f.z; if (p.hp <= p.max * 1e-4 && this.busy <= 0) this.crack(); }
   }
-  event(e: FightEvent) { if (e.k === 'counter') this.ph.judged?.(this, e); else this.ph.event?.(this, e); }
+  event(e: FightEvent) { if (e.k === 'counter') { if (e.grade === 'miss') this.slips++; else this.hits++; } if (e.k === 'counter') this.ph.judged?.(this, e); else this.ph.event?.(this, e); }
+  /** 过一处、换一段回的弦韧，按这一段拆中的几成给：光扛着不拆，喘不过气来 */
+  private relief(v: number) { const n = this.hits + this.slips; this.S.heal(n ? (v * this.hits) / n : v, 'giant'); }
   get ended() { return this.own; }
 }
 const key = (e: Deal) => e.id + (e.then ? '>' + e.then.join('>') : '');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { compass, bearing, createSail, GEARS, shiftGear, windMul } from '../src/world/sail';
+import { compass, bearing, createSail, GEARS, hullR, shiftGear, windMul } from '../src/world/sail';
 import { freeboard, newRide, rideWaves } from '../src/world/ride';
-import { buildNav, createAutopilot } from '../src/world/route';
+import { buildNav, createAutopilot, seaPilot } from '../src/world/route';
 import { createEnv } from '../src/world/env';
 import { REGIONS } from '../src/data/regions';
 import { SHIPS, SHIP_IDS } from '../src/data/ids';
@@ -60,6 +60,16 @@ describe('自动航行', () => {
       const r = REGIONS[id], f = mockField(r), nav = buildNav(f, { radius: r.radius, draft: 0.9 }), e = createEnv(r, 2);
       for (let i = 0; i < r.zones.length; i++) { const a = r.zones[i]!, b = r.zones[(i * 3 + 2) % r.zones.length]!; if (a === b) continue; const s = createSail('polang'), ap = createAutopilot(nav); s.place(a.x, a.z, i); const q = ap.goto(s.s, b.x, b.z); expect(q, a.name + b.name).toBeTruthy(); let T = 0; for (; T < 900 && ap.active; T += 1 / 30) { e.tick(1 / 30); s.tick(1 / 30, ap.drive(s.s, 1 / 30, s.vmax), { depthAt: f.depthAt, collide: () => null, env: e.s, radius: r.radius }); expect(f.heightAt(s.s.x, s.s.z)).toBeLessThan(0); } expect(ap.active, `${a.name}→${b.name}`).toBe(false); expect(Math.hypot(s.s.x - b.x, s.s.z - b.z)).toBeLessThan(45); }
     }
+  });
+  it('主循环用的那一份航线：九片海里任何两处钓点都到得了', () => {
+    for (const r of Object.values(REGIONS)) for (const id of [SHIP_IDS[0]!, SHIP_IDS[SHIP_IDS.length - 1]!]) {
+      const f = mockField(r), p = seaPilot(f, { radius: r.radius, draft: SHIPS[id].draft, hull: hullR(SHIPS[id]), near: () => [] }), s = createSail(id);
+      for (const a of r.zones) for (const b of r.zones) if (a !== b) { s.place(a.x, a.z, 0); expect(p.goto(s.s, b.x, b.z, 26), `${r.name} ${id} ${a.name}→${b.name}`).toBeTruthy(); }
+    }
+  });
+  it('背对着近处的目标起步：掉头的工夫不算到了', () => {
+    const f = { region: 'qingluo' as const, n: 2, x0: -900, z0: -900, size: 1800, h: new Float32Array(4).fill(-30), sdf: new Float32Array(4).fill(500), heightAt: () => -30, depthAt: () => 30 }, ap = createAutopilot(buildNav(f, { radius: 800, draft: 0.6 })), s = createSail('sanban'); s.place(0, 0, 0); ap.goto(s.s, 0, 57, 26);
+    let t = 0, done = false; for (; t < 60 && !done; t += 1 / 30) { const d = ap.drive(s.s, 1 / 30, s.vmax); done = d.done; if (!done) s.tick(1 / 30, d, open); } expect(done).toBe(true); expect(Math.hypot(s.s.x, s.s.z - 57)).toBeLessThan(27);
   });
   it('看得见高度场里没有的礁石', () => {
     const f = { region: 'qingluo' as const, n: 2, x0: -900, z0: -900, size: 1800, h: new Float32Array(4).fill(-30), sdf: new Float32Array(4).fill(500), heightAt: () => -30, depthAt: () => 30 }, rocks = [{ x: 1, z: -150, r: 7 }, { x: -9, z: -260, r: 6 }], nav = buildNav(f, { radius: 800 }), ap = createAutopilot(nav, (x, z, r) => rocks.filter((k) => Math.hypot(k.x - x, k.z - z) < r + k.r)), s = createSail('wupeng');

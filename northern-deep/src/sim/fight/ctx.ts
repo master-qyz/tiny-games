@@ -23,7 +23,7 @@ export class View implements FightCtx {
   damage(v: number, src: string, opt?: { tags?: string[]; crit?: boolean | 'roll'; raw?: boolean }) { return this.ok() ? this.S.damage(v, src, opt) : 0; }
   posture(v: number, src: string) { return this.ok() ? this.S.posture(v, src) : 0; }
   hurt(v: number, src: HurtSrc, tags?: string[]) { if (this.ok()) this.S.hurt(v, src, tags); }
-  heal(v: number) { if (this.ok()) this.S.heal(v, this.id); }
+  heal(v: number, full = false) { if (this.ok()) this.S.heal(v, this.id, full); }
   jin(v: number) { if (this.ok()) this.S.gainJin(v); }
   unhook(v: number) { if (this.ok()) this.S.unhook(v); }
   status(id: StatusId, stacks: number, dur?: number) { if (this.ok()) addStatus(this.S, id, stacks, dur); }
@@ -38,7 +38,7 @@ export class View implements FightCtx {
   }
   addRes(id: string, v: number) { for (const r of this.S.state.resources) if (r.id === id) { if (Number.isFinite(v)) { this.touched = true; r.v = clamp(r.v + v, 0, r.max); } return r.v; } return 0; }
   pull(m: number) { if (this.ok() && Number.isFinite(m)) this.S.pullQ = clamp(this.S.pullQ + m, -40, 40); }
-  interrupt(kind: 'cancel' | 'counter', grade?: Grade) { if (!this.ok()) return false; const r = this.S.run; if (!r || r.m.phase === 'end') return false; if (kind === 'counter') { this.S.counter(grade ?? 'good', this.id.startsWith('song:') ? 'song' : 'gadget'); return true; } return cancelMove(this.S); }
+  interrupt(kind: 'cancel' | 'counter' | 'wall', grade?: Grade) { if (!this.ok()) return false; const r = this.S.run; if (!r || r.m.phase === 'end') return false; if (kind === 'counter') { this.S.counter(grade ?? 'good', this.id.startsWith('song:') ? 'song' : 'gadget'); return true; } return cancelMove(this.S, kind === 'wall'); }
   provoke(move?: MoveId) { if (this.ok()) provoke(this.S, move); }
   quality(v: number) { if (this.ok()) this.S.addQuality(v); }
   cooldown(slot: number | 'all', sec: number) { if (!this.ok() || !Number.isFinite(sec)) return; const c = this.S.state.cds; for (let i = 0; i < c.length; i++) if (slot === 'all' || slot === i) c[i]!.t = clamp(c[i]!.t - sec, 0, Math.max(c[i]!.dur, c[i]!.t)); }

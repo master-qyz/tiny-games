@@ -46,7 +46,7 @@ const DEF: GiantDef = {
         const d = g.d, w = 0.35 + 0.65 * ((g.pi + (1 - g.left)) / 4); d.wing = step(d.wing!, w, g.busy > 0 ? 0.09 : 0.03, dt); d.flap = Math.max(0, (d.flap ?? 0) - dt * 0.45); // 翅膀越抬越高，星空跟着斜
         face(g, -1.17, g.busy > 0 ? 0.07 : 0.03, dt); d.broll = to(d.broll!, -0.1 * d.wing!, 0.4, dt); d.by = to(d.by!, -5, 0.3, dt);
         sway(g, { dist: 20, depth: -1.4, amp: 1.8, om: 0.45 }); carry(g, dt, g.busy > 0 ? 1.1 : 4);
-        if (deal(g, dt, [{ id: 'song', w: 2, p: { hold: 1.6 } }, { id: 'glide', w: 2, p: { hold: 2.2 } }, { id: 'offbeat', w: 1.4, p: { bpm: 72 } }, { id: 'mirage', w: 1.8, p: { n: 5 }, cd: 16 }, { id: 'wavewall', w: 1.6, cd: 26 }, { id: 'pulse', w: 1.2, p: { n: 6, bpm: 66 } }], names) && g.s.move!.id === 'wavewall') { d.flap = 1.6; g.emit('slap'); }
+        if (deal(g, dt, [{ id: 'song', w: 2, p: { hold: 1.6 } }, { id: 'glide', w: 2, p: { hold: 2.2 } }, { id: 'offbeat', w: 1.4, p: { bpm: 72 } }, { id: 'mirage', w: 1.8, p: { n: 5 }, cd: 16 }, { id: 'wavewall', w: 1.6, cd: 26 }, { id: 'pulse', w: 1.2, p: { n: 6, bpm: 66 } }], names) && g.s.move?.id === 'wavewall') { d.flap = 1.6; g.emit('slap'); }
       },
       judged(g, e) { reward(g, e, { tune: 0.24, rhythm: 0.22, track: 0.2, steer: 0.16 }); if (e.tech === 'steer') g.rock(g.move ? 1.6 : 1); }, broke(g, i) { lit(g, i); g.busy = i === 3 ? 4 : 3.4; } },
     { share: 0.38, gap: [2.2, 3.6], parts: ['津一', '津二', '津三', '津四', '津五'].map((id) => ({ id, r: 6 })),

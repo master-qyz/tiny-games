@@ -26,8 +26,12 @@ const bought = (c: Core, id: string) => (c.s.shopDay === c.s.day ? c.s.shopBuy[i
 
 /** 雾里的货担：竿轮弦钩各两三件，来路不明。常有越级货，价钱看他心情 */
 function fogShelf(c: Core): ShopItem[] {
-  const s = c.s, def = SHOPS[s.region], g = c.dayRng('fog:' + s.region), out: ShopItem[] = [], pool = [...build().registry.gear.values()].filter((x) => x.price && x.price > 0 && !s.gear[x.id] && x.tier >= def.gear[0] && x.tier <= def.gear[1] + 2 && x.rarity >= 2);
-  for (const slot of ['rod', 'reel', 'line', 'hook'] as const) { const L = pool.filter((x) => x.slot === slot); for (let i = 0; i < 3 && L.length; i++) { const x = L.splice(g.int(0, L.length - 1), 1)[0]!, k = x.tier > def.gear[1] ? g.pick([1, 1.15, 1.3]) : g.pick([0.55, 0.65, 0.8]); out.push({ id: x.id, kind: 'gear', name: x.name, desc: x.desc, cost: { coin: Math.round((x.price! * k) / 5) * 5 }, today: true, left: Math.max(0, 1 - bought(c, x.id)) }); } }
+  const s = c.s, def = SHOPS[s.region], g = c.dayRng('fog:' + s.region), out: ShopItem[] = [], pool = [...build().registry.gear.values()].filter((x) => x.price && x.price > 0 && x.tier >= def.gear[0] && x.tier <= def.gear[1] + 2 && x.rarity >= 2);
+  // 当天的货序与价钱先定死，今天买走的仍占着位子：否则买一件就等于重抽一回货架
+  for (const slot of ['rod', 'reel', 'line', 'hook'] as const) {
+    const L = pool.filter((x) => x.slot === slot);
+    for (let n = 0; n < 3 && L.length; ) { const x = L.splice(g.int(0, L.length - 1), 1)[0]!, k = x.tier > def.gear[1] ? g.pick([1, 1.15, 1.3]) : g.pick([0.55, 0.65, 0.8]), got = bought(c, x.id); if (s.gear[x.id] && !got) continue; n++; out.push({ id: x.id, kind: 'gear', name: x.name, desc: x.desc, cost: { coin: Math.round((x.price! * k) / 5) * 5 }, today: true, owned: !!s.gear[x.id], left: Math.max(0, 1 - got) }); }
+  }
   return out;
 }
 export function shelf(c: Core): ShopItem[] {

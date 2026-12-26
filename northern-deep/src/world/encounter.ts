@@ -22,7 +22,7 @@ export const chartFlag = (zone: string) => 'chart:' + zone;
 export function fits(e: Encounter, c: EncCtx): boolean {
   if (e.inner || (e.regions && !e.regions.includes(c.region.id)) || e.not?.includes(c.region.id) || (e.lv ?? 0) > c.lv) return false;
   if (e.slots && !e.slots.includes(c.env.slot)) return false; if (e.weathers && !e.weathers.includes(c.env.weather)) return false;
-  const seen = c.flags[SEEN(e.id)]; if (seen && (e.once || c.day - (seen - 1) < (e.gap ?? 5))) return false;
+  if (e.until && c.flags[e.until]) return false; const seen = c.flags[SEEN(e.id)]; if (seen && (e.once || c.day - (seen - 1) < (e.gap ?? 5))) return false;
   return (e.need ?? []).every((n) => !!c.flags[n.flag] && c.day - (c.flags[STAMP(n.flag)] ?? 0) >= (n.days ?? 0));
 }
 /** 挑一段奇遇；没有合适的返回 null（瓶与箱改用 trinket） */

@@ -107,7 +107,7 @@ const passives: Passive[] = [
   passive(S, 'jl.tingjin', '霆劲', (lv) => `顿竿本身也回劲，每次 ${v(lv, [0.9, 1.6])} 点（连打打折）。`, {
     hooks: { strike(c, _e, lv) { const f = fresh(c); if (taut(c)) c.jin(v(lv, [0.9, 1.6]) * f); } },
   }),
-  passive(S, 'jl.yunqi', '云起', (lv) => `雨天雷天里电荷再多 ${v(lv, [0.22, 0.4])} 层。天晴也不怕：每 16 秒自己带来一片雨云，停 ${v(lv, [6, 8])} 秒。`, {
+  passive(S, 'jl.yunqi', '云起', (lv) => `雨天雷天里，每次顿竿再多 ${v(lv, [0.3, 0.55])} 层电荷。天晴也不怕：每 16 秒自己带来一片雨云，停 ${v(lv, [6, 8])} 秒。`, {
     hooks: { tick(c, dt, lv) { if (wet(c) || !fighting(c)) return; if (every(c, 'y', dt, 16)) { c.buff('jl.yunqi', '云起', v(lv, [6, 8])); c.fx('thunder.rain', 0.6); } }, start(c) { c.mem.y = 11; } },
   }),
   passive(S, 'jl.ganying', '感应', (lv) => `每层电荷让暴击 +${pct(v(lv, [0.006, 0.011]))}，暴击时再加 1 层电荷（每秒至多一次）。`, {
@@ -116,9 +116,9 @@ const passives: Passive[] = [
       crit(c) { if (c.s.t > (c.mem.i ?? -1)) { c.mem.i = c.s.t + 1; c.status('charge', 1); } },
     },
   }),
-  passive(S, 'jl.cuiku', '摧枯', (lv) => `引爆时电荷满 7 层，再震掉 ${v(lv, [3, 5])} 架势；满 14 层加倍。`, {
+  passive(S, 'jl.cuiku', '摧枯', (lv) => `引爆时（化解也算）电荷满 7 层，再震掉 ${v(lv, [3, 5])} 架势；满 14 层加倍。`, {
     hooks: {
-      tick(c) { c.mem.p = c.mem.n ?? 0; c.mem.n = c.stacks('charge'); if (c.mem.p - c.mem.n >= 5 && !broken(c)) { const n = c.mem.p, lv = plv(c, 'jl.cuiku'); if (n >= 7) { c.posture(v(lv, [3, 5]) * (n >= 14 ? 2 : 1), 'jl.cuiku'); c.fx('thunder.shatter', 0.6); } } },
+      tick(c) { c.mem.p = c.mem.n ?? 0; c.mem.n = c.stacks('charge'); if (c.mem.p - c.mem.n >= Math.floor(c.mem.p / 2) && !broken(c)) { const n = c.mem.p, lv = plv(c, 'jl.cuiku'); if (n >= 7) { c.posture(v(lv, [3, 5]) * (n >= 14 ? 2 : 1), 'jl.cuiku'); c.fx('thunder.shatter', 0.6); } } },
     },
   }),
   passive(S, 'jl.dianche', '电掣', (lv) => `拆中后 4 秒内手快如电：顿竿架势 +${pct(v(lv, [0.22, 0.38]))}，每顿再伤 ${v(lv, [0.08, 0.14])}，冷却恢复 +${pct(v(lv, [0.1, 0.18]))}。`, {

@@ -47,7 +47,7 @@ export class ShipView {
       this.sails = new SailSet(defs, det); const sm = boatMaterial(u, { side: THREE.DoubleSide }); this.mats.push(sm); this.sailMesh = add(new THREE.Mesh(this.sails.geo, sm)); this.sailMesh.frustumCulled = false;
     }
     // 灯笼与灯晕
-    const lm = new Mesher('lamp'); lantern(lm, s.lampShape, s.lampCol); this.lamps = new THREE.InstancedMesh(lm.build(), mat, s.lamps.length); this.lamps.frustumCulled = false; this.lamps.castShadow = false; this.group.add(this.lamps);
+    const lm = new Mesher('lamp'); lantern(lm, s.lampShape, s.lampCol); const im = boatMaterial(u); this.mats.push(im); /* 实例网格与普通网格共用一份材质，每帧要来回重取两次着色器程序 */ this.lamps = new THREE.InstancedMesh(lm.build(), im, s.lamps.length); this.lamps.frustumCulled = false; this.lamps.castShadow = false; this.group.add(this.lamps);
     const hg = new THREE.CircleGeometry(1, 20); const hm = haloMaterial(u); this.mats.push(hm); hg.setAttribute('aS', new THREE.InstancedBufferAttribute(new Float32Array(s.lamps.map((l) => l.s * 0.95)), 1)); this.halo = new THREE.InstancedMesh(hg, hm, s.lamps.length); this.halo.frustumCulled = false; this.halo.layers.set(LAYER.FX); this.group.add(this.halo);
     if (s.lampCol) u.uLampCol.value.set(0.75, 0.86, 0.72); else u.uLampCol.value.set(1, 0.47, 0.16);
     // 封口：先于水面写深度

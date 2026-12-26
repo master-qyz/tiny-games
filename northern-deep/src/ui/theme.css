@@ -70,7 +70,7 @@
 .is-short .cap { font-size: calc(1.700rem * var(--fs, 1)); padding: .3rem 2.400rem .4rem; line-height: 1.4; }
 .teach { display: flex; align-items: center; gap: 1.6rem; padding: 1.1rem 2.4rem 1.1rem 1.2rem; background: var(--paper); color: var(--ink); max-width: min(64rem, 100%); animation: fade-up .3s var(--out) both; box-shadow: 0 .6rem 2.4rem rgba(8, 14, 17, .35); }
 .teach .c { width: 5.6rem; height: 5.6rem; flex: none; display: grid; place-items: center; font: 400 4rem/1 var(--brush); color: var(--paper); background: var(--ink); border-radius: 50%; } .teach b { display: block; font-weight: 400; color: var(--cin); font-size: var(--t2); } .teach span { font-size: var(--t3); line-height: 1.4; }
-.is-short .teach { padding: .6rem 1.6rem .6rem .8rem; gap: 1rem; } .is-short .teach .c { width: 4rem; height: 4rem; font-size: 2.8rem; } .is-short .teach span { font-size: var(--t2); }
+.is-short .teach ~ .cap:not(.say) { display: none; } .is-short .teach { padding: .6rem 1.6rem .6rem .8rem; gap: 1rem; } .is-short .teach .c { width: 4rem; height: 4rem; font-size: 2.8rem; } .is-short .teach span { font-size: var(--t2); }
 .portrait-lock { position: absolute; inset: 0; z-index: 60; display: none; place-content: center; justify-items: center; gap: 2rem; background: #0f181b; pointer-events: auto; font-size: var(--t3); text-align: center; } .portrait-lock .ico { width: 8rem; height: 8rem; animation: tilt 2.4s ease-in-out infinite; } .portrait-lock.on { display: grid; }
 @keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 /* 减弱动态：位移与缩放全去掉，只留淡入 */

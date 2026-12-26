@@ -45,10 +45,12 @@ export class Story {
     for (const e of ev) {
       if (e.k === 'dialog') { const l = this.g.progress.dialog(e.id); if (l.length) this.push(() => this.play(l)); }
       if (e.k === 'home') this.g.worldFlags();
-      if (e.k === 'flag') { if (/^ch\d$/.test(e.id) || e.id === 'home_north' || e.id === 'sky_open') this.g.worldFlags(); if (e.id === 'ending' && this.first('ending_roll')) this.push(() => this.g.finale()); }
+      if (e.k === 'flag') { if (/^ch\d$/.test(e.id) || e.id === 'home_north' || e.id === 'sky_open') this.g.worldFlags(); if (e.id === 'ending' && !this.seen('ending_roll')) this.push(() => this.g.finale()); }
       if (e.k === 'pond' && e.lv === 1 && !this.seen('first_pond')) this.talk('first_pond');
     }
   }
+  /** 读档进来：最后一竿之后没等到片尾就关了页面，收尾的话和片尾补上 */
+  resume() { if (!this.flags.ending || this.seen('ending_roll')) return; const l = this.g.progress.dialog('m9_6:outro'); if (l.length) this.push(() => this.play(l)); this.push(() => this.g.finale()); }
   chapter() { return chapterOf(this.flags); }
   enterRegion(r: RegionId) { this.banner('region_' + r) || this.g.ui.banner(REGIONS[r].name, REGIONS[r].sub, 'region'); if (!this.seen('region_enter_' + r)) this.push(() => new Promise<void>((ok) => setTimeout(ok, 3000))); this.talk('region_enter_' + r); }
   docked(harbor: string) { if (!sameHarbor(harbor, 'home')) return; const c = this.chapter(); if (c >= 2 && !this.seen('home_ch' + c)) this.talk('home_ch' + c); }

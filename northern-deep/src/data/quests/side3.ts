@@ -40,7 +40,16 @@ export const SIDE3: QuestDef[] = [
       'ayan|原来她也放多了。',
       '|他坐在坛子边上，笑一会儿，擦一会儿脸。')),
   // ── 长线 ──
-  side(3, R, 's3_xl', '会喘气的山', 6, { giver: 'xiaoluo', line: '小螺的图鉴', need: { done: ['m3_1', 's2_xl'] }, intro: [
+  side(3, R, 's3_xl', '会喘气的山', 6, { giver: 'xiaoluo', line: '小螺的图鉴', need: { done: ['m3_1', 's2_xl'] }, later: { flag: 'giant_rongji', intro: [
+    'xiaoluo|第三页，会喘气的山。鱼类。肚子里点着灯。',
+    'xiaoluo|他们说山就是山。可它都打过呼了！你去听听，它喘得匀不匀。'], steps: {
+    0: watch('c4', 40, '在熔流入海的地方停一会儿，听', {},
+      '|石头缝里，很轻很轻，一下，隔一会儿，又一下。',
+      '|不急。像睡熟了的人。'),
+    1: talk('xiaoluo', '告诉小螺', null,
+      'xiaoluo|它还难受吗？',
+      'you|不难受了。',
+      '|小螺在山的旁边画了一床被子。') } }, intro: [
     'xiaoluo|第三页，会喘气的山。鱼类。肚子里点着灯。',
     'xiaoluo|他们说山就是山。你去摸摸它，看它热不热。'] },
     watch('c4', 40, '在熔流入海的地方停一会儿，听', {},
@@ -100,7 +109,7 @@ export const SIDE3: QuestDef[] = [
     'ayan|东池老周嫁女儿，要一条加吉。',
     'ayan|这鱼上钩会叩三个头，吉利。',
     'ayan|可得好好请上来，磕破了脑门，新娘子要哭的。'] },
-    st('钓一条品相七十以上的加吉', { g: 'catch', sp: 'jiaji', qualityMin: 70, n: 1 }, 'c2'),
+    st('钓一条品相六十以上的加吉', { g: 'catch', sp: 'jiaji', qualityMin: 60, n: 1 }, 'c2'),
     talk('ayan', '送到喜宴上', null,
       '|鱼摆在正中，新郎对着它叩了三个头。',
       'ayan|反了反了！',

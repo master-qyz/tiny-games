@@ -32,6 +32,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a1a22;overscroll-beh
   <div id="ui"></div>
   <div id="boot"><b>北冥有鱼</b><em><i></i></em><span>备船……</span></div>
 </div>
+<script>
+// 主程序用的语法旧浏览器读不懂，读不懂就整段不跑，连报错的话也说不出来，只能在这里用老写法兜底
+addEventListener('load', function () { if (window.__game) return; var b = document.getElementById('boot'); if (!b) return; b.className = 'bad'; b.getElementsByTagName('span')[0].textContent = '这个浏览器太旧，开不了船。iPad 和 iPhone 要把系统升到 16.4 以上，电脑请换新版的浏览器'; });
+</script>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // 逆：横切时把竿压向反侧。引：顺着弧线一段段扫。
 import { clamp } from '../../../core/math';
 import { speedOf } from '../ai';
-import { DIR8, ease, jab, surge, type Handler } from '../kit';
+import { DIR8, ease, jab, lax, surge, type Handler } from '../kit';
 import type { Sim } from '../sim';
 
 const dot = (S: Sim, n: [number, number]) => S.inp.lean[0] * n[0] + S.inp.lean[1] * n[1];
@@ -16,7 +16,7 @@ export const oppose: Handler = {
     const seg = clamp(x * n - k), hold = p.hold ?? 0.55; r.ok = dot(S, m.need!) >= 0.6; if (r.ok) r.okT += dt; if (S.state.line.zone === 'sweet') r.sweetT += dt; if (S.inp.reel) r.reelT += dt;
     b.lat = side * (speedOf(S) * 1.15 + 1.6) * F * (0.35 + 0.65 * surge(seg, 0.2, 0.2)) * (0.5 + 0.5 * r.k); b.agil = 5.5; b.turn = 7; b.fo = 0.5; b.fl = side * 2.6; b.pull = (0.78 + 0.32 * jab(m.t, (k + 0.35) * (m.dur / n), n > 1 ? 0.45 : 0.75)) * Math.pow(p.force ?? 1, 0.15) * r.k; b.slip = 1.2;
     m.progress = clamp(r.okT / (m.dur * 0.8)); if (m.t < m.dur) return 0;
-    const q = r.okT / m.dur; return q >= Math.max(0.8, Math.min(0.92, hold + 0.12)) - 1e-6 && r.sweetT >= m.dur * 0.5 && r.reelT >= m.dur * 0.12 ? 'perfect' : q >= hold ? 'good' : 'miss';
+    const q = r.okT / m.dur, W = r.w; return q >= lax(Math.max(0.8, Math.min(0.92, hold + 0.12)), W) - 1e-6 && r.sweetT >= m.dur * lax(0.5, W) && r.reelT >= m.dur * lax(0.12, W) ? 'perfect' : q >= lax(hold, W) ? 'good' : 'miss';
   },
 };
 const TOL = Math.cos((40 * Math.PI) / 180);

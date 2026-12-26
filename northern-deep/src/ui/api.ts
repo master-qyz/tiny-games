@@ -4,16 +4,17 @@ import type { EnvState, FishLook, QualityLevel, RegionDef, RegionId, Species, Sp
 import type { Cmd, PEvent, Progress } from '../sim/progress/api';
 import type { AudioApi } from '../audio/api';
 export type Pt = [x: number, y: number, visible: number];
-export interface TouchState { lean: [number, number]; reel: boolean; give: boolean; amt: number; strike: boolean; strikeAt: number; skill: 0 | 1 | 2 | 3 | 4 | 5; bait: boolean; throttle: number; steer: number; act: string | null; /** 「顿」正按着（长按代替连点用） */ held?: boolean }
+export interface TouchState { lean: [number, number]; reel: boolean; give: boolean; amt: number; strike: boolean; strikeAt: number; skill: 0 | 1 | 2 | 3 | 4 | 5; bait: boolean; throttle: number; steer: number; act: string | null; /** 「顿」正按着（长按代替连点用） */ held?: boolean; /** 航行：手指正拉着帆位杆 */ haul?: boolean; /** 航行：空白处拖过的像素与两指开合（等同滚轮格数），读后清零 */ look?: [number, number]; pinch?: number }
 export type PanelId = 'fishshop' | 'gear' | 'forge' | 'school' | 'soul' | 'loadout' | 'ship' | 'dex' | 'quest' | 'board' | 'chart' | 'home' | 'pond' | 'expedition' | 'records' | 'settings' | 'pause' | 'save' | 'help' | 'calib';
 export interface DialogLine {
   who?: string; text: string; mood?: string; choices?: string[];
   /** 与 choices 一一对应：给出字符串即「不可选」，灰着并写明原因，点了只会摇头 */ offs?: (string | null | undefined)[];
   /** 与 choices 一一对应：右侧小注，如「花 320 铜钱」 */ notes?: (string | null | undefined)[];
   /** 给了标题就排成一张「奇遇卡」：标题在上，前文留在纸上不清，选项列在卡里。一批里任一句带即可 */ title?: string;
+  /** 按 Esc 等于选了 choices 的第几项。只给「走开」这类没有后果的选项；剧情里的抉择别给 */ esc?: number;
 }
 export interface SailHudInfo { region: RegionDef; env: EnvState; speed: number; throttle: number; x: number; z: number; yaw: number; zone: string | null; hint: string | null; prompt: { act: string; label: string; /** 键位小标 */ key?: string }[]; depth: number; hold: [number, number]; objective: string | null; markers: { x: number; z: number; kind: string; label?: string; main?: boolean }[]; day?: number; /** 主线目标的来路，如「主线 · 弦外之音」 */ quest?: string }
-export interface CastHudInfo { state: 'aim' | 'power' | 'fly' | 'wait'; power: number; depth: number; maxDepth: number; bait: string | null; table: { sp: string; known: boolean; p: number }[]; dist: number; /** 等口时弦的颤动 0..1；nibble 为正在试探 */ vib?: number; nibble?: boolean; zone?: string | null; kind?: string }
+export interface CastHudInfo { state: 'aim' | 'power' | 'fly' | 'wait'; power: number; depth: number; maxDepth: number; bait: string | null; table: { sp: string; known: boolean; p: number }[]; dist: number; /** 等口时弦的颤动 0..1；nibble 为正在试探 */ vib?: number; nibble?: boolean; zone?: string | null; kind?: string; /** 开场：只留抛竿，水情、深浅、饵与收竿都收起 */ bare?: boolean; /** 此处住着有名字的鱼：还缺哪几样；miss 为空就是万事俱备 */ named?: { name: string; miss: string[] } | null }
 export interface UiApi {
   readonly root: HTMLElement; readonly modal: boolean; readonly touch: TouchState; readonly isTouch: boolean;
   mode(m: 'none' | 'title' | 'sail' | 'cast' | 'fight' | 'harbor' | 'photo' | 'cine'): void;
@@ -21,6 +22,7 @@ export interface UiApi {
   fight(s: FightState, ev: FightEvent[], pts: { fish: Pt; boat: Pt; tip: Pt; decoys: Pt[]; predators: Pt[] }, dt: number): void;
   open(p: PanelId, arg?: unknown): void; close(): void;
   dialog(lines: DialogLine[]): Promise<number>;
+  named(i: NamedCardInfo): Promise<string>;
   /** 字幕：不停战、不拦输入，浮在弦的上方，一句接一句排队。sec 为每句秒数，缺省按字数 2.2 秒起；放完才 resolve。传空数组 = 立刻清场 */
   subtitle(lines: DialogLine[], sec?: number): Promise<void>;
   toast(text: string, kind?: 'info' | 'good' | 'bad' | 'gold' | 'quest'): void;
@@ -48,7 +50,7 @@ export interface UiApi {
   title(i: TitleInfo): Promise<{ act: 'continue' | 'new' | 'load' | 'del'; slot: number }>;
   /** 序章断弦后黑场出片名，演完自动收 */
   logo(sec?: number): Promise<void>;
-  /** 页面隐藏后回来倒数三拍 */
+  /** 页面隐藏后回来倒数三拍。再调一次会顶掉上一次；传 0 只清场 */
   countdown(n?: number): Promise<void>;
   confirm(o: { title: string; text?: string; ok?: string; no?: string; danger?: boolean }): Promise<boolean>;
   /** 一句话教学（首次见到手法时由 teach 事件自动触发，也可手动） */
@@ -88,7 +90,9 @@ export interface UiSettings {
 export interface FightHudInit { loadout: Loadout; /** 该鱼种精通尾数 */ known?: number; fam?: Partial<Record<Tech, number>>; /** 远航等场景标题 */ note?: string }
 export interface HarborHudInfo { name: string; sub?: string; env: EnvState; items: { act: string; label: string; note?: string; npc?: string; badge?: 'new' | 'quest' | 'ready' | null; off?: string | null }[] }
 export interface CatchCardInfo { fish: FishInstance; quality: number; events: PEvent[]; value?: number; chain?: ChainLink[]; chainName?: string; perfect?: boolean; ship?: string; actions?: { id: string; label: string; main?: boolean }[] }
-export interface LossInfo { outcome: Outcome; fish: FishInstance; chain: ChainLink[]; events: PEvent[]; checkpoint?: { phase: number; phases: number; /** 再战时弦韧还剩几成，0~1 */ hp?: number }; /** 败因一句话，缺省按 outcome 取 */ tip?: string }
+export interface LossInfo { outcome: Outcome; fish: FishInstance; chain: ChainLink[]; events: PEvent[]; checkpoint?: { phase: number; phases: number; /** 再战时弦韧还剩几成，0~1 */ hp?: number }; /** 败因一句话，缺省按 outcome 取 */ tip?: string; /** 留的饵被偷走了，不是玩家放走的 */ stolen?: boolean }
+/** 会过一条有名字的鱼：拓一张，收进名册。返回 'again' 再抛 / 'leave' 收竿 / 'book' 翻名册 */
+export interface NamedCardInfo { id: string; sec: number; quality: number; /** 头一回见成 */ first: boolean; events: PEvent[] }
 export interface SlotInfo { slot: number; empty: boolean; name: string; lv?: number; region?: RegionId; day?: number; playtime?: number; dex?: number; when?: string }
 export interface TitleInfo { slots: SlotInfo[]; current: number | null }
 export interface SaveHooks { list(): SlotInfo[]; save(slot: number): boolean; load(slot: number): void; del(slot: number): void; /** 云端副本的近况，一句话；没有云端时为 null */ note?(): string | null; exportText?(): string; importText?(t: string): string | null }

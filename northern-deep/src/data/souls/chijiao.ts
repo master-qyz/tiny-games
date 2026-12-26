@@ -75,7 +75,7 @@ export const SOULS_CHIJIAO: Record<SpeciesId, Passive> = {
     modHurt(c, d, lv) { if (lv >= 3 && d.src === 'red' && c.stacks('burn') >= 3) d.amount = 0; },
   }),
   yujin: soul('yujin', '复燃', 'snap', 'rekindle', 'any', (lv, t) => `弦要断的那一刻，灰里翻出一点红：弦韧回到 ${v(lv, [28, 42, 56])}，灼 ${v(lv, [4, 6, 8])} 层，每场一次。${t('复燃后 5 秒，弦伤打在你身上全变成火，还到它身上：每 5 点灼 1 层。')}`, {
-    snap(c, lv) { if (c.mem.used) return false; c.mem.used = 1; c.heal(v(lv, [28, 42, 56])); c.status('burn', v(lv, [4, 6, 8])); c.unhook(-40); if (lv >= 3) c.mem.till = c.s.t + 5; c.time(0.4, 1); c.fx('fire.field', 2); return true; },
+    snap(c, lv) { if (c.mem.used) return false; c.mem.used = 1; c.heal(v(lv, [28, 42, 56]), true); c.status('burn', v(lv, [4, 6, 8])); c.unhook(-40); if (lv >= 3) c.mem.till = c.s.t + 5; c.time(0.4, 1); c.fx('fire.field', 2); return true; },
     modHurt(c, d) { if (c.s.t < (c.mem.till ?? -1) && d.src !== 'cost' && d.src !== 'debt') { c.mem.eat = (c.mem.eat ?? 0) + d.amount; d.amount = 0; } },
     tick(c) { const n = Math.floor((c.mem.eat ?? 0) / 5); if (n > 0) { c.mem.eat! -= n * 5; c.status('burn', n); } },
   }),

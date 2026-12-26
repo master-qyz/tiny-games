@@ -8,6 +8,11 @@ import { compileLoadout, sampleBuild } from '../src/sim/build';
 import { TTK, type FightInput, type FightSimApi } from '../src/sim/fight/api';
 import { bot, createFight, makeFish, plainSetup } from '../src/sim/fight/index';
 import { FIX, fishOf, median, play } from './fight.fixture';
+import { SPECIES_MAP } from '../src/data/species';
+import { SOULS } from '../src/data/souls';
+import { giantModule } from '../src/sim/giants';
+import { autoStrike } from '../src/ui/touch';
+import type { Sim } from '../src/sim/fight/sim';
 
 /** 让它使出指定的一招，按固定的打法应对，量弦韧与脱钩的净变化 */
 function drill(id: string, plan: 'perfect' | 'none', seed: number) {
@@ -54,4 +59,53 @@ describe('结实', () => {
   it('慢动作：完美那一下放慢，转眼就回来，时间照实走', () => { let slow = 0, n = 0, end = 1; const p = play('fx4a', 2, 9, { each: (sim) => { n++; if (sim.state.timeScale < 0.98) slow++; end = sim.state.timeScale; expect(sim.state.timeScale).toBeGreaterThan(0.1); } }); expect(slow).toBeGreaterThan(5); expect(slow / n).toBeLessThan(0.35); expect(p.sim.state.t).toBeLessThan(n / 60 + 0.01); expect(end).toBeGreaterThan(0); });
   it('换环：上一条成了链里的一环，弦韧与劲接着用', () => { let ok = 0; for (let i = 0; i < 6; i++) { let before = -1, after = -1, n = 0; const p = play('fx3b', 2, 5 + i, { gear: 3.5, opt: { chain: 1 }, setup: { predators: (_c, r) => [makeFish('fx5b' as never, r, { region: 'qingluo', big: false })] }, keep: true, each: (sim) => { const s = sim.state; if (s.phase === 'baiting') before = s.line.hp; else if (before >= 0 && after < 0 && s.chain.n > n) { after = s.line.hp; n = s.chain.n; } } }); if (p.r.links.length > 1 && p.r.outcome === 'landed') { ok++; expect(p.r.links[0]!.inst.sp).toBe('fx3b'); expect(p.r.links.at(-1)!.inst.sp).toBe('fx5b'); expect(p.ev.some((e) => e.k === 'chain')).toBe(true); expect(after).toBeLessThanOrEqual(before + 1); } } expect(ok).toBeGreaterThanOrEqual(3); }, 60000);
   it('单步开销在百分之几毫秒的量级', () => { const L = compileLoadout(sampleBuild('bailin', 48)); play('fx8a', 1, 3, { setup: { loadout: L } }); const t = performance.now(); let n = 0; for (let i = 0; i < 4; i++) n += play('fx8a', 1, 20 + i, { setup: { loadout: L } }).steps; expect((performance.now() - t) / n).toBeLessThan(0.25); }, 60000); // 实测 0.02 上下，留足余量给忙碌的机器
+});
+
+/** 终审里查实过的毛病，各留一条看着它别再回来 */
+describe('旧账', () => {
+  const IDLE: FightInput = { lean: [0, 0], reel: false, give: false, strike: false, skill: 0, bait: false };
+  /** 弦绷到正区、手上没招，随时可以指定它出哪一招 */
+  const ready = (o: Parameters<typeof plainSetup>[3] = {}, f = fishOf('fx4b', 3), gear = 4) => { const sim = createFight(plainSetup(f, gear, 9, { skipBite: true, ...o })) as FightSimApi & Sim; for (let i = 0; i < 90; i++) { sim.ai.next = 999; sim.step({ ...IDLE, reel: sim.state.line.tension < 0.6 }); } sim.drain(); return sim; };
+  /** 一招从前兆演到出结果，返回评价；手由 hand 给 */
+  const act = (sim: FightSimApi & Sim, id: string, hand: (sim: FightSimApi) => FightInput) => { sim.startMove(id); for (let n = 0; n < 1500 && sim.state.phase === 'fight'; n++) { sim.ai.next = 999; sim.step(hand(sim)); if (!sim.state.move || sim.state.move.phase === 'end') break; } return sim.state.move?.grade; };
+
+  it('拆中要出反制伤，完美比化解疼', () => { const by = (plan: 'perfect' | 'good') => { let v = 0; for (let s = 1; s <= 4; s++) v += play('fx5b', 2, s, { opt: { plan, skills: false } }).r.damageBySrc.counter ?? 0; return v; }; const a = by('perfect'), b = by('good'); expect(b).toBeGreaterThan(0); expect(a).toBeGreaterThan(b); });
+  it('虚：满弦那一截真的软下来', () => { const top = (weak: boolean) => { const sim = ready(), b = bot(2, 4, { plan: 'none', skills: false }); let m = 0; act(sim, 'dive', () => { if (weak) sim.ctx.status('weak', 5); m = Math.max(m, sim.state.line.tension); return b(sim.state, sim.ctx); }); return m; }; const a = top(false); expect(a).toBeGreaterThan(1); expect(top(true)).toBeLessThan(a - 0.03); });
+  it('贴底、结霜愣着不动：吃亏，但一招磨不断一根好弦', () => {
+    for (const [sp, id, gear] of [['铁甲螺', 'suction', 2], ['团鱼', 'suction', 3], ['假石', 'suction', 3], ['鳄冰鱼', 'frostline', 3]] as const) for (let s = 1; s <= 3; s++) { const S = SPECIES.find((x) => x.name === sp)!, sim = ready({}, makeFish(S, new Rng(s), { region: S.regions[0]!, big: false, gold: false, mood: null }), gear), h = sim.state.line.hp; expect(act(sim, id, () => IDLE), sp).toBe('miss'); expect(sim.state.line.hp, sp).toBeGreaterThan(h * 0.4); expect(sim.state.line.hp, sp).toBeLessThan(h); }
+  });
+  it('慢弦、判定窗口对每一种手法都有用', () => {
+    const rank = { miss: 0, good: 1, perfect: 2 }, gain: Record<string, number> = {};
+    for (const id of ['headshake', 'cut', 'roll', 'ink', 'suction', 'counterlure']) for (let s = 1; s <= 10; s++) {
+      const go = (assist: number) => { const sim = ready({ assist }), b = bot(s % 2, s, { skills: false, cfg: { react: 0.25 } }), late = (s % 5) * (id === 'ink' ? 0.8 : 0.35); return rank[act(sim, id, (q) => { const o = b(q.state, q.ctx), m = q.state.move; return m?.phase === 'act' && m.t < late ? (id === 'counterlure' ? { ...IDLE, reel: m.t < late * 0.3 } : IDLE) : o; }) ?? 'miss']; };
+      gain[id] = (gain[id] ?? 0) + go(1.8) - go(1);
+    }
+    for (const id in gain) expect(gain[id], id).toBeGreaterThan(0);
+  });
+  it('长按代替连点：诈死等到它蹬那一下才顿，留饵时张口也替你顿', () => {
+    const sim = ready(), b = bot(2, 3, { plan: 'perfect', skills: false }), mem = { last: -9 }; expect(act(sim, 'feign', (q) => ({ ...b(q.state, q.ctx), strike: autoStrike(q.state, true, mem) }))).not.toBe('miss');
+    const p = { gape: 0.3 }, s = { phase: 'baiting', t: 5, chain: { predators: [p] } } as unknown as FightSimApi['state']; expect(autoStrike(s, true, { last: -9 })).toBe(false); p.gape = 0.55; expect(autoStrike(s, true, { last: -9 })).toBe(true); expect(autoStrike(s, false, { last: -9 })).toBe(false);
+  });
+  it('解了麻手，手就真能动', () => { const sim = ready(); sim.ail('numb'); sim.step({ ...IDLE, reel: true }); expect(sim.inp.reel).toBe(false); sim.unbuff('numb'); sim.step({ ...IDLE, reel: true }); sim.step({ ...IDLE, reel: true }); expect(sim.inp.reel).toBe(true); });
+  it('弦将断时写了回多少就回多少，平日的回弦才打折', () => { const sim = ready(); sim.state.line.hp = 1; sim.heal(56, 'a', true); expect(sim.state.line.hp).toBeCloseTo(Math.min(57, sim.state.line.hpMax)); sim.state.line.hp = 1; sim.heal(40, 'b'); expect(sim.state.line.hp).toBeCloseTo(1 + 14 + 26 * 0.3); });
+  it('第一次碰上假字，教的是「疑」，不是那个假手法', () => { let n = 0; for (let s = 1; s <= 6; s++) { const known = MOVES.map((m) => m.tech).filter((t) => t !== 'doubt'), sim = ready({ taught: new Set(known.filter((t, i) => i % 2 === s % 2)) }); sim.startMove('falsecue'); for (const e of sim.drain()) if (e.k === 'teach') { n++; expect(e.tech).toBe('doubt'); } } expect(n).toBeGreaterThan(0); });
+  it('字早早露面（全示），手快照样抢得到先机', () => { const sim = ready({ hints: 'full' }), b = bot(2, 1, { plan: 'perfect', skills: false, cfg: { react: 0.05, early: 1 } }); sim.startMove('cut'); let early = false; for (let i = 0; i < 90; i++) { sim.ai.next = 999; sim.step(b(sim.state, sim.ctx)); early ||= !!sim.state.move?.early; } expect(early).toBe(true); });
+  it('以让代解：看见它来了再放才算，一路按住放不算', () => {
+    const L = compileLoadout(sampleBuild('liushui', 30)); if (!L.passives.some((p) => p.def.id === 'ls.yirang')) return expect.fail('样板流水没点以让代解');
+    const go = (lazy: boolean) => act(ready({ loadout: L }), 'dive', (q) => { const m = q.state.move; return { ...IDLE, give: lazy || (m?.phase === 'tell' ? m.t > m.tell * 0.5 : true) }; }); expect(go(true)).toBe('miss'); expect(go(false)).not.toBe('miss');
+  });
+  it('之字：上风里每拆中一招都有赚头', () => { const L = compileLoadout(sampleBuild('chengfeng', 30)), sim = ready({ loadout: L }), b = bot(2, 2, { plan: 'perfect', skills: false }); sim.addBuff('cf.zhi', '之字', 60, {}); act(sim, 'cut', (q) => b(q.state, q.ctx)); expect(sim.result().damageBySrc['cf.qiangshang'] ?? 0).toBeGreaterThan(0); });
+  it('冰面：十秒里连着跃两回，两回都撞在冰上，第二回力气减半', () => {
+    const L = compileLoadout(sampleBuild('shuangtian', 30)), sim = ready({ loadout: L }), hit: number[] = [], raw = sim.damage.bind(sim); sim.addBuff('st.bing', '冰封', 60, {}); // 看下手的力道：寒层越叠越疼，最后的伤数不好比
+    sim.damage = (x, src, ...o) => { if (src === 'st.bingfeng') hit.push(x); return raw(x, src, ...o); };
+    for (let k = 0; k < 2; k++) { let up = -9; act(sim, 'leap', () => { up = Math.max(up, sim.state.fish.y); return IDLE; }); expect(sim.state.move).toBeUndefined(); expect(up).toBeLessThan(0.6); for (let i = 0; i < 100; i++) { sim.ai.next = 999; sim.step({ ...IDLE, reel: sim.state.line.tension < 0.6 }); } }
+    expect(hit).toHaveLength(2); expect(hit[1]).toBeCloseTo(hit[0]! / 2);
+  });
+  it('枯骨拖不成不死身，以彼之道不会替你打完整场', () => {
+    const bone = ready({ loadout: { ...compileLoadout(sampleBuild('bengshan', 30)), passives: [{ def: SOULS.kuyu!, lv: 3 }] } }); bone.state.jin = 100; bone.state.line.hp = bone.state.line.hpMax * 0.2; bone.wasLow = false; bone.hurt(1, 'miss'); let on = 0; const mem = () => (bone.ctxs as unknown as { views: { id: string; mem: Record<string, number> }[] }).views.find((v) => v.id === 'soul:kuyu')!.mem; for (let i = 0; i < 60 * 60; i++) { bone.ai.next = 999; bone.state.jin = Math.min(100, bone.state.jin + 5 / 60); bone.step({ ...IDLE, reel: bone.state.line.tension < 0.6 }); if ((mem().on ?? 0) > 0) on++; } expect(on / 60).toBeGreaterThan(11); expect(on / 60).toBeLessThan(30);
+    const ways = ready({ loadout: { ...compileLoadout(sampleBuild('bengshan', 30)), passives: [{ def: SOULS.wuming!, lv: 3 }] } }), g: string[] = []; for (let k = 0; k < 3; k++) { ways.state.line.hp = 100; ways.state.fish.stamina = ways.state.fish.staminaMax; ways.state.fish.posture = ways.state.fish.postureMax; g.push(act(ways, 'dive', () => IDLE) ?? '-'); for (let i = 0; i < 60 * 9; i++) { ways.ai.next = 999; ways.step({ ...IDLE, reel: ways.state.line.tension < 0.6 }); } } expect(g).toEqual(['miss', 'perfect', 'miss']);
+  });
+  it('天物面前，满级也不能只按住收线', () => {
+    for (const id of ['dengta', 'xuanying', 'rongji']) { const sp = SPECIES_MAP.get(id)!, L = compileLoadout(sampleBuild('bengshan', 60, { souls: false })), sim = createFight(plainSetup(makeFish(sp, new Rng(1), { region: sp.regions[0]!, big: false, gold: false, mood: null }), 0, 1, { loadout: L, skipBite: true, region: sp.regions[0]!, modules: [giantModule(id)!] })); for (let i = 0; i < 60 * 600 && sim.state.phase !== 'done'; i++) sim.step((sim.state.giant?.d.release ?? 0) > 0 ? { ...IDLE, give: true } : { ...IDLE, reel: true }); expect(sim.state.outcome, id).toBe('snapped'); }
+  }, 60000);
 });

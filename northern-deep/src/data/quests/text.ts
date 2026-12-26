@@ -1,5 +1,5 @@
 // 对白的简写与播放小工具（纯逻辑）。
-import type { Line, NpcDef } from './types';
+import type { Line, NpcDef, QuestDef } from './types';
 /** 简写：'谁|话'、'谁:心情|话'、'|旁白'。对象原样通过 */
 export const L = (...a: (string | Line)[]): Line[] => a.map((s) => {
   if (typeof s !== 'string') return s;
@@ -43,6 +43,14 @@ export const npcAt = (n: NpcDef, f: Flags): { region: NpcDef['home']['region']; 
   let at: { region: NpcDef['home']['region']; harbor: string } | null = n.voice ? null : n.home;
   for (const m of n.moves ?? []) if (flagOk(m.flag, f)) at = m.gone ? null : { region: m.region ?? n.home.region, harbor: m.harbor ?? n.home.harbor };
   return at && HOME.has(at.harbor) ? homeAt(f) : at;
+};
+/** 哪座港口都找不到他时，去向怎么说；在的人返回 null */
+export const awayText = (n: NpcDef, f: Flags): string | null => { if (n.voice || npcAt(n, f)) return null; let s = ''; for (const m of n.moves ?? []) if (m.gone && m.say && flagOk(m.flag, f)) s = m.say; return s || `${n.name}眼下不在任何港口，日后再见`; };
+/** 任务此刻该按哪一版办：later 的旗标立起后换成事后版 */
+const late = new WeakMap<QuestDef, QuestDef>();
+export const defNow = (d: QuestDef, f: Flags): QuestDef => {
+  const l = d.later; if (!l || !flagOk(l.flag, f)) return d; let o = late.get(d);
+  if (!o) late.set(d, (o = { ...d, ...(l.giver ? { giver: l.giver } : {}), ...(l.intro ? { intro: l.intro } : {}), steps: d.steps.map((s, i) => l.steps?.[i] ?? s) })); return o;
 };
 /** 当前可说的闲话：常驻的加上满足条件的最后一组 */
 export const idleOf = (n: NpcDef, chapter: number, f: Flags): string[] => {

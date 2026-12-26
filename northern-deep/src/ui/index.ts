@@ -28,9 +28,11 @@ import { Panels, registerPanel } from './dom-panel';
 import { registerBuiltins } from './dom-settings';
 import { DIRS, OK_KEYS } from './dom-nav';
 import { Dialog, npc, setNpcs } from './dialog';
+import { namedCard } from './named-card';
 import { CastHud, Corner, HarborHud, SailHud } from './hud-sail';
 import { Cards } from './hud-land';
 import { FightHud } from './hud-fight';
+import { HANDS } from './hud-prompt';
 import { StringView } from './hud-string';
 import { Title } from './title';
 import { icon } from './icons';
@@ -45,16 +47,16 @@ type Mode = Parameters<UiApi['mode']>[0];
 export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi): UiApi {
   const settings: UiSettings = loadSettings(), setCbs = new Set<(s: Readonly<UiSettings>) => void>(), actCbs = new Set<(a: UiAct) => void>(); let mode: Mode = 'none', view: View;
   root.classList.add('nd'); for (const m of Object.values(NPC_MOD)) if (m.NPCS) setNpcs(m.NPCS);
-  const act = (a: UiAct) => { touch.state.act = a; for (const f of actCbs) f(a); if (!actCbs.size && FALLBACK[a]) ui.open(FALLBACK[a]!); }, press = (a: UiAct) => { audio.play('ui.tap'); act(a); };
+  const act = (a: UiAct) => { touch.state.act = a; for (const f of actCbs) f(a); if (!actCbs.size && FALLBACK[a]) ui.open(FALLBACK[a]!); }, press = (a: UiAct) => { (document.activeElement as HTMLElement | null)?.blur?.(); /* 不留焦点：否则合上面板后按回车，浏览器会替人再点一次刚才那颗钮 */ audio.play('ui.tap'); act(a); };
   const FALLBACK: Record<string, Parameters<UiApi['open']>[0]> = { pause: 'pause', map: 'chart', quest: 'quest', dex: 'dex', settings: 'settings', bag: 'loadout' };
   const touch = new Touch(settings), notes = new Notices(audio, (id) => (id === 'you' ? '你' : id && (npc(id)?.name ?? id))), fight = new FightHud(audio, touch, () => { try { return progress.loadout(); } catch { return undefined; } }), sail = new SailHud(touch, press), cast = new CastHud(new StringView(), touch, progress, press), corner = new Corner(press, progress);
   const sync = () => { const m = modal(); cls(root, 'is-modal', m); if (m) touch.release(); cls(root, 'is-talk', dialog.open); applyMode(); }, dialog = new Dialog(audio, () => sync());
   const lock = h('div.portrait-lock', null, icon('rotate'), h('p', null, '把手机横过来'));
   const ui: UiApi = {
-    root, touch: touch.state, settings, act: press, get modal() { return modal(); }, get isTouch() { return touch.isTouch; }, mode(m) { mode = m; applyMode(); },
-    sail(i, dt) { sail.update(i, dt); }, cast(i, dt) { cast.update(i, dt); }, harbor(i) { harbor.update(i); }, fight(s, ev, pts, dt) { fight.update(s, ev, pts, dt); for (const e of ev) if (e.k === 'teach') ui.teach({ tech: e.tech, title: TECH_INFO[e.tech].name, text: TECH_INFO[e.tech].tip }); touch.tick(0, s.line.reelSpeed, s.chain.hold); },
+    root, touch: touch.state, settings, act: press, get modal() { return modal(); }, get isTouch() { return touch.isTouch; }, mode(m) { if (m === 'harbor' && mode !== m) harbor.top(); mode = m; applyMode(); },
+    sail(i, dt) { sail.update(i, dt); }, cast(i, dt) { cast.update(i, dt); }, harbor(i) { harbor.update(i); }, fight(s, ev, pts, dt) { fight.update(s, ev, pts, dt); for (const e of ev) if (e.k === 'teach') ui.teach({ tech: e.tech, title: TECH_INFO[e.tech].name, text: TECH_INFO[e.tech].tip + (touch.isTouch || !HANDS[e.tech] ? '' : `　（${HANDS[e.tech]}）`) }); touch.tick(0, s.line.reelSpeed, s.chain.hold); },
     fightStart(i) { fight.start(i); }, open(p, arg) { panels.open(p, arg); }, close() { panels.close(); }, dialog: (l) => dialog.play(l), subtitle: (l, s) => notes.subtitle(l, s), toast: (t, k) => notes.toast(t, k), banner: (t, s, k) => notes.banner(t, s, k), fade: (v, s, c) => notes.fade(v, s, c),
-    onSettings(f) { setCbs.add(f); f(settings); return () => { setCbs.delete(f); }; }, onAct(f) { actCbs.add(f); return () => { actCbs.delete(f); }; }, catchCard: (i) => cards.catchCard(i), loss: (i) => cards.loss(i), title: (i) => title.show(i), logo: (s) => notes.logo(s), countdown: (n) => notes.countdown(n), confirm: (o) => panels.confirm(o),
+    onSettings(f) { setCbs.add(f); f(settings); return () => { setCbs.delete(f); }; }, onAct(f) { actCbs.add(f); return () => { actCbs.delete(f); }; }, catchCard: (i) => cards.catchCard(i), named: (i) => namedCard(root, i), loss: (i) => cards.loss(i), title: (i) => title.show(i), logo: (s) => notes.logo(s), countdown: (n) => notes.countdown(n), confirm: (o) => panels.confirm(o),
     teach(o) { notes.teach(o && { ch: o.tech && TECH_INFO[o.tech as Tech].ch, title: o.title, text: o.text, sec: o.sec }); }, tick(dt) { panels.tick(dt); dialog.tick(dt); cards.tick(dt); title.tick(dt); notes.tick(dt, modal()); if (mode !== 'fight') touch.tick(dt); if ((slowT -= dt) <= 0) { slowT = 0.3; corner.tick(); corner.badge('quest', progress.quests().some((q) => q.state === 'ready')); } }, progress(ev) { show(ev); },
   };
   fight.onSay = (t) => notes.say(t); notes.onBand = () => { fight.prompt.lift = notes.bandH ? notes.bandH + 26 * (view?.k ?? 1) : 0; fight.teaching = notes.teachOn; cls(root, 'has-cap', notes.capOn); };
@@ -76,12 +78,12 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   let L: Layout | undefined;
   function place() { view = measure(root, settings); L = layout(view, touch.isTouch, settings.lefty); cls(root, 'in-keys', !touch.isTouch); cls(root, 'in-touch', touch.isTouch); touch.place(L); fight.place(L, view, settings); sail.place(L, view, settings); cast.place(L, view, settings); title.place(L, view, settings); cls(lock, 'on', touch.isTouch && view.h > view.w * 1.050 && view.w < 700); applyMode(); }
   const put = (p: Partial<UiSettings>) => { Object.assign(settings, p); saveSettings(settings); touch.settings(settings); if (p.vol) audio.setVolumes(settings.vol); if (!p.vol) place(); for (const f of setCbs) f(settings); };
-  registerBuiltins({ get: () => settings, set: put, act, inFight: () => mode === 'fight' || mode === 'cast', atTitle: () => title.open });
+  registerBuiltins({ get: () => settings, set: put, act, inFight: () => mode === 'fight' || mode === 'cast', hooked: () => mode === 'fight', atTitle: () => title.open });
   touch.onKind = place; touch.tap = press; addEventListener('resize', place); visualViewport?.addEventListener('resize', place); audio.setVolumes(settings.vol); place(); void fontsReady().then(place);
   addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
   // 键盘：有界面开着就全部吃掉，游戏层听不到。按住不放的重复事件只放行方向键，免得刚抛竿的空格把卡片点掉
   addEventListener('keydown', (e: KeyboardEvent) => {
-    const t = e.target as Element | null, typing = !!t && /^(INPUT|TEXTAREA)$/.test(t.tagName); if (typing) { if (e.code === 'Escape') (t as HTMLElement).blur(); e.stopImmediatePropagation(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target as Element | null, typing = !!t && /^(INPUT|TEXTAREA)$/.test(t.tagName); if (typing) { if (t!.tagName === 'INPUT' && !e.isComposing && e.keyCode !== 229 && (e.key === 'Enter' || e.key === 'Escape')) return; /* 单行框的回车与退出归它自己管，拼音选字时除外 */ if (e.code === 'Escape') (t as HTMLElement).blur(); e.stopImmediatePropagation(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (mode === 'harbor' && !modal()) { const l = harborNav(), i = l.findIndex((x) => x.classList.contains('foc')), d = DIRS[e.code]; if (d?.[1]) { root.classList.add('kbd'); const n = l[(i + d[1] + l.length) % l.length]; l.forEach((x) => cls(x, 'foc', x === n)); n?.scrollIntoView({ block: 'nearest' }); audio.play('ui.move'); e.preventDefault(); return; } if (OK_KEYS.has(e.code) && i >= 0 && !e.repeat) { l[i]!.click(); e.preventDefault(); e.stopImmediatePropagation(); } return; }
     if (!modal()) return; e.preventDefault(); e.stopImmediatePropagation(); root.classList.add('kbd'); if (e.repeat && !DIRS[e.code]) return;
     if (dialog.open) dialog.key(e.code); else if (panels.open_) panels.key(e.code); else if (cards.open) cards.key(e.code); else title.key(e.code);

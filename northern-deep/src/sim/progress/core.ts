@@ -5,6 +5,7 @@ import type { MatId, RegionId, Species, SpeciesId } from '../../core/types';
 import type { FightResult, FishInstance } from '../fight/api';
 import type { EnvState } from '../../core/types';
 import type { QuestDef } from '../../data/quests/types';
+import { defNow } from '../../data/quests/text';
 import { HOME, HOME_BASE } from '../../data/home';
 import type { HomeFx } from '../../data/home';
 import { PAINT_MAP } from '../../data/shop';
@@ -24,6 +25,8 @@ export const RANKS = [1, 3, 6, 15, 30], RANKS_BIG = [1, 1, 2, 4, 7];
 export class Core {
   ev: PEvent[] = []; rev = 0; /** 当前所在钓点，不进存档 */ zone: string | null = null; qmap: Map<string, QuestDef>;
   constructor(public s: FullSave, public quests: QuestDef[]) { this.qmap = new Map(quests.map((q) => [q.id, q])); }
+  /** 任务一律从这里取：天物走后要换成事后版 */
+  def(id: string): QuestDef | undefined { const d = this.qmap.get(id); return d && defNow(d, this.s.flags); }
   emit(e: PEvent) { this.ev.push(e); }
   drain(): PEvent[] { const e = this.ev; this.ev = []; return e; }
   /** 每次取用都往前走一格，读档重来结果不变 */
@@ -45,6 +48,8 @@ export class Core {
   }
   mat(id: MatId, n: number) { if (!n) return; this.s.mats[id] = Math.max(0, (this.s.mats[id] ?? 0) + n); if (n > 0) this.emit({ k: 'mat', id, n }); }
   mats(m: Partial<Record<MatId, number>> | undefined, sign = 1) { for (const [k, v] of Object.entries(m ?? {})) if (v) { if (k === 'pearl') this.pearl(v * sign); else this.mat(k as MatId, v * sign); } }
+  /** 放走一条：计数，并记下今天放过谁（请名鱼用） */
+  freed(sp: SpeciesId, tier: number) { const s = this.s; if (tier >= 2) this.count('freed'); if (s.freedDay?.day !== s.day) s.freedDay = { day: s.day, sp: [] }; if (!s.freedDay.sp.includes(sp)) s.freedDay.sp.push(sp); }
   flag(id: string, v = 1) { if (this.s.flags[id] === v) return; this.s.flags[id] = v; this.emit({ k: 'flag', id, v }); }
   /** 按 id 归类入库：饵、装备、船、涂装，认不出的进剧情包 */
   item(id: string, n = 1) {

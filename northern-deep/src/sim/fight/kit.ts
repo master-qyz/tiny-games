@@ -39,9 +39,10 @@ export interface Run {
   y0: number; d0: number; noise: number; okAt: number; acc: number; gap: number; free: boolean; s: number; hd: number;
   /** 替代解累计、弹开结果 */ alt: number[]; parry: Grade | 0; stash: boolean; prep: number;
   /** 弦伤是否已因此招结算过（避免重复） */ done: boolean;
+  /** 时限被窗口放宽了几倍；反制伤按原长算，不因此变多 */ ext: number;
 }
 export const newRun = (m: ActiveMove, def: MoveDef, real: MoveDef, h: Handler, p: Record<string, number>): Run => ({
-  m, def, real, h, p, side: 1, ok: false, k: 1, w: 1, okT: 0, reelT: 0, sweetT: 0, giveT: 0, n: 0, bad: 0, q: 0, t0: 0, last: -9, hit: 0, y0: 0, d0: 0, noise: -1, okAt: -9, acc: 0, gap: 0, free: false, s: 0, hd: 0, alt: [], parry: 0, stash: false, prep: 0, done: false,
+  m, def, real, h, p, side: 1, ok: false, k: 1, w: 1, okT: 0, reelT: 0, sweetT: 0, giveT: 0, n: 0, bad: 0, q: 0, t0: 0, last: -9, hit: 0, y0: 0, d0: 0, noise: -1, okAt: -9, acc: 0, gap: 0, free: false, s: 0, hd: 0, alt: [], parry: 0, stash: false, prep: 0, done: false, ext: 1,
 });
 
 /** 一种手法的判定器。act 每步写 S.b（鱼怎么动）并在出结果时返回评价；超时由各自负责返回 */
@@ -60,6 +61,10 @@ export interface Handler {
 }
 
 export const gradeAt = (d: number, w: number): Grade => { const a = Math.abs(d); return a <= w * 0.3 + 1e-6 ? 'perfect' : a <= w + 1e-6 ? 'good' : 'miss'; };
+/** 不靠一个时间点、靠「做到几成」来判的手法，窗口折成要求的松紧：倍率 1 时不变 */
+export const wide = (w: number) => clamp(w, 0.6, 1.8);
+export const lax = (q: number, w: number) => clamp(1 - (1 - q) * wide(w), q * 0.6, Math.max(q, 0.97));
+export const extend = (r: Run) => { r.ext = wide(r.w); r.m.dur *= r.ext; };
 /** 0→1→0 的平滑鼓包 */
 export const bump = (x: number) => { x = clamp(x); return Math.sin(Math.PI * x) ** 2; };
 /** 不应对时的那一下重拽：t 秒时起，约 0.35 秒越过弦强 */

@@ -12,7 +12,7 @@ export const STATUS: Record<StatusId, StatusRule> = {
   fear: R('fear', '惧', '惧', '#8a86a8', 3, 8, '每层受架势伤 +10%，但更爱逃窜', { posture: 0.1, flee: 2 }),
   mark: R('mark', '标记', '标', '#ffd166', 5, 12, '下一次技能或顿竿耗尽，每层 +20% 伤', { amp: 0.2 }),
   burn: R('burn', '灼', '灼', '#ff8a4c', 10, 8, '每层每秒伤 0.06，每秒掉 1 层，潜过 15 米即熄', { dps: 0.06, decay: 1, douse: 15 }),
-  weak: R('weak', '虚', '虚', '#b8b0a0', 5, 8, '每层张力冲击 -6%', { jolt: 0.06 }),
+  weak: R('weak', '虚', '虚', '#b8b0a0', 5, 8, '弦绷过八成之后，再往上冲的那一截每层减 6%', { jolt: 0.06 }),
 };
 /** 跨派反应：寒遇灼互消；冻时引爆电荷；血遇惧 */
 export const REACT = { chillBurn: 0.3, frozenCharge: 1.5, bleedFear: 1.5 };

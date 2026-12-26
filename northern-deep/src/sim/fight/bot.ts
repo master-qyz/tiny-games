@@ -19,7 +19,7 @@ export function bot(level: 0 | 1 | 2 | number, seed: number, opt: BotOpt = {}): 
   const cfg: BotCfg = { ...BOT_LEVELS[clamp(Math.round(level), 0, 2)]!, ...opt.cfg }, idle = new Rng((seed >>> 0) ^ 0x1b873593), hist = new Float64Array(N); let hi = 0, seen = 0, nth = 0, rng = new Rng((seed >>> 0) ^ 0x5bd1e995);
   const o: FightInput & { lean: [number, number] } = { lean: [0, 0], reel: false, give: false, strike: false, skill: 0, bait: false };
   let want: [number, number] = [0, 0], cur: ActiveMove | null = null, act = false, plan: Grade | 'none' = 'good', know = 0, off = 0, k = 0, last = -9, alt = '', ph = 0, pick = -1, sat = 0, tidy = true, tidyT = 0, castT = 0, biteAt = -1, seg = -1, landAt = 0, landHits = -1, giveT = 0, song = -1, note = 0, noteT = 0, wrong = 0, baitT = 0;
-  let hints: { lo: number; hi: number; every: number; give: number; notes: Note[][]; wind: boolean } | null = null, strikeT = 0;
+  let hints: { lo: number; hi: number; every: number; give: number; notes: Note[][]; wind: boolean } | null = null, strikeT = 0; const cue = { k: '', t: 0, on: false, off: 0, hit: false };
   const readHints = (c: FightCtx) => {
     const h = { lo: 0.5, hi: 0.76, every: 0, give: 0, notes: [] as Note[][], wind: false }; let w = 0;
     for (const { def, lv } of c.loadout.passives) { const b = def.bot; if (!b) continue; if (b.tension && lv >= w) { w = lv; h.lo = b.tension[0]; h.hi = b.tension[1]; } if (b.strikeEvery) h.every = h.every ? Math.min(h.every, b.strikeEvery) : b.strikeEvery; if (b.give) h.give = Math.max(h.give, b.give); if (b.notes) for (const n of b.notes) h.notes.push(n); if (b.wind) h.wind = true; }
@@ -103,6 +103,13 @@ export function bot(level: 0 | 1 | 2 | number, seed: number, opt: BotOpt = {}): 
     if (bi && idle.chance(cfg.cast)) o.skill = bi as FightInput['skill'];
   }
 
+  /** 有名字的鱼：照规矩的提示做。每一回重新反应，也可能看漏 */
+  function heed(s: FightState, C: NonNullable<NonNullable<FightState['named']>['coach']>) {
+    if (C.k !== cue.k) { cue.k = C.k; cue.t = s.t + cfg.react * idle.range(0.7, 1.3); cue.on = opt.plan ? opt.plan !== 'none' && opt.plan !== 'miss' : !idle.chance(cfg.miss); cue.off = idle.chance(cfg.perfect) ? idle.gauss() * 0.12 : idle.range(-0.75, 0.75); cue.hit = false; }
+    if (!cue.on || s.t < cue.t) return; if (C.lean) lean(C.lean[0], C.lean[1]); if (C.keep) keep(C.keep[0], C.keep[1]); if (C.hand) { o.reel = C.hand === 'reel'; o.give = C.hand === 'give'; }
+    if (C.at !== undefined) { o.strike = false; if (!cue.hit && s.t >= C.at + cue.off * (C.win ?? 0.2) - 0.004) { cue.hit = true; hit(s, 0.3); } }
+  }
+
   return (s, c) => {
     dts = s.timeScale / 60; hints ??= readHints(c); hi = (hi + 1) % N; hist[hi] = s.line.tension; seen++; o.strike = false; o.skill = 0; o.bait = false; o.cut = false; const m = s.move; want[0] = 0; want[1] = 0; const reel = o.reel; o.give = false; o.reel = false;
     switch (s.phase) {
@@ -122,6 +129,7 @@ export function bot(level: 0 | 1 | 2 | number, seed: number, opt: BotOpt = {}): 
         } else { cur = null; if (m && m.phase === 'end' && opt.plan === 'none') break; o.reel = reel; roam(s, c); skills(s, c); }
       }
     }
+    if (s.named?.coach && (s.phase === 'fight' || s.phase === 'broken')) heed(s, s.named.coach);
     o.lean[0] = want[0]; o.lean[1] = want[1]; if ((s.giant?.d.release ?? 0) > 0) { o.reel = o.strike = false; o.give = true; o.lean[0] = o.lean[1] = 0; } /* 天物收尾要松手 */ if (o.give) o.reel = false; return o;
   };
 }

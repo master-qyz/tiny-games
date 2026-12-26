@@ -1,7 +1,7 @@
 // 挑：绷住弦按节拍顿，像推秋千。绕：反着旋向画圈。
 import { clamp, wrapPi } from '../../../core/math';
 import { speedOf } from '../ai';
-import { TAIL, bump, jab, type Handler } from '../kit';
+import { TAIL, bump, extend, jab, lax, wide, type Handler } from '../kit';
 export const pluck: Handler = {
   tech: 'pluck',
   setup(S, r) { r.n = Math.max(1, Math.round(r.p.n ?? 3)); r.gap = Math.max(0.5, r.p.gap ?? 0.55); r.m.beats = Array.from({ length: r.n }, (_, i) => ({ at: 0.6 + i * r.gap })); r.free = true; void S; },
@@ -26,13 +26,13 @@ export const unwind: Handler = {
   setup(S, r) { r.m.spin = S.rng.chance(0.5) ? 1 : -1; r.side = r.m.spin; r.n = r.p.turns ?? 2; r.y0 = NaN; r.t0 = -1; r.m.window = 0; },
   tell(S, r, dt) { const b = S.b; b.pull = 0.42; b.lat = r.side; b.spin = -r.m.spin! * 5 * clamp(r.m.t / r.m.tell); track(S, r, dt); r.acc = Math.min(r.acc, TURN * 0.35); r.bad = 0; },
   prep: (_S, r) => r.acc > 0.9,
-  begin(_S, r) { r.t0 = r.acc > 0.5 ? 0 : -1; r.acc = Math.min(r.acc, TURN * 0.2); r.gap = r.p.flip ? 1 : 0; r.d0 = -9; },
+  begin(_S, r) { r.t0 = r.acc > 0.5 ? 0 : -1; r.acc = Math.min(r.acc, TURN * 0.2); r.gap = r.p.flip ? 1 : 0; r.d0 = -9; extend(r); },
   act(S, r, dt) {
     const { m } = r, b = S.b; if (r.t0 < 0 && r.acc > 0.4) r.t0 = m.t - 0.1; const v = track(S, r, dt); r.s += (v - r.s) * (1 - Math.exp(-6 * dt)); // 平滑转速，圈/秒
     const turns = r.acc / TURN; if (r.gap && turns >= r.n / 2) { r.gap = 0; m.spin = -m.spin! as 1 | -1; r.side = m.spin; r.d0 = m.t; r.last = 0; S.vibK = 0.9; S.emit({ k: 'fx', id: 'flip', v: m.spin }); }
-    r.ok = r.s > 0.3 || m.t < 0.2 || m.t - r.d0 < 0.45; b.spin = -m.spin! * (5 + 4 * bump(m.t * 0.7)); b.pull = (0.72 + 0.1 * bump((m.t * 0.8) % 1) + 0.28 * jab(m.t, 0.9)) * r.k; b.slip = 1.2; b.lat = r.side * speedOf(S) * 0.5; b.vert = Math.sin(m.t * 3) * 0.6; if (r.p.frost) { const l = S.state.line; l.ice = clamp(l.ice + (r.ok ? 0.05 : 0.45) * dt * (1 - S.st.resCold)); }
-    m.progress = clamp(turns / r.n); if (turns >= r.n) { const avg = r.n / Math.max(0.1, m.t - Math.max(0, r.t0)); if (r.p.frost) S.state.line.ice *= 0.3; return avg >= 0.8 && avg <= 1.6 && r.bad < 0.6 ? 'perfect' : 'good'; }
-    if (m.t < m.dur * 1.08) return 0; return turns >= r.n * 0.85 ? 'good' : 'miss';
+    r.ok = r.s > 0.3 || m.t < 0.2 || m.t - r.d0 < 0.45; b.spin = -m.spin! * (5 + 4 * bump(m.t * 0.7)); b.pull = (0.72 + 0.1 * bump((m.t * 0.8) % 1) + 0.28 * jab(m.t, 0.9)) * r.k; b.slip = r.ok ? 0.98 : 0.95 + 0.25 * jab((m.t - 0.8) % 2.4, 0, 0.8); b.lat = r.side * speedOf(S) * 0.5; b.vert = Math.sin(m.t * 3) * 0.6; if (r.p.frost) { const l = S.state.line; l.ice = clamp(l.ice + (r.ok ? 0.05 : 0.45) * dt * (1 - S.st.resCold)); }
+    m.progress = clamp(turns / r.n); if (turns >= r.n) { const avg = r.n / Math.max(0.1, m.t - Math.max(0, r.t0)); if (r.p.frost) S.state.line.ice *= 0.3; const W = wide(r.w); return avg >= 0.8 / W && avg <= 1.6 * W && r.bad < 0.6 * W ? 'perfect' : 'good'; }
+    if (m.t < m.dur * 1.08) return 0; return turns >= r.n * lax(0.85, r.w) ? 'good' : 'miss';
   },
 };
 /** 竿头转过的角度累计（顺着应转方向为正），返回瞬时转速；倒转记到 bad 里 */

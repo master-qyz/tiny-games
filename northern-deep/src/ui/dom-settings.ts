@@ -9,7 +9,7 @@ import { hasPanel, registerPanel } from './dom-panel';
 import { TechDemo } from './hud-demo';
 import { icon } from './icons';
 
-export interface SettingsPort { get(): UiSettings; set(p: Partial<UiSettings>): void; act(id: string): void; inFight(): boolean; atTitle(): boolean }
+export interface SettingsPort { get(): UiSettings; set(p: Partial<UiSettings>): void; act(id: string): void; inFight(): boolean; /** 线上真有鱼 */ hooked(): boolean; atTitle(): boolean }
 export function registerBuiltins(S: SettingsPort) {
   registerPanel('settings', (c) => {
     c.title('设置'); const s = S.get(), put = (p: Partial<UiSettings>) => S.set(p), T = (k: 'slow' | 'hold' | 'calm' | 'shake' | 'shapes' | 'lefty' | 'mouseLean' | 'haptic', n: string, note: string | null) => option(n, note, toggle(S.get()[k], (v) => put({ [k]: v }), n));
@@ -24,7 +24,7 @@ export function registerBuiltins(S: SettingsPort) {
   });
   registerPanel('pause', (c) => {
     c.title('歇一歇'); const it = (ic: string, t: string, f: () => void, key = '') => h('button.pz-b', { 'data-f': t, onclick: f }, icon(ic), t, key && h('em.key', null, key)), go = (a: string) => () => { c.close(); S.act(a); };
-    c.body.append(h('div.pz', null, it('play', '接着来', go('resume'), 'Esc'), !S.inFight() && [it('quest', '事项', () => c.ui.open('quest')), it('book', '图鉴', () => c.ui.open('dex')), it('compass', '海图', () => c.ui.open('chart')), it('camera', '拍张照', go('photo'), 'P'), it('save', '存档', () => c.ui.open('save'))], it('gear', '设置', () => c.ui.open('settings')), it('help', '键位与手法', () => c.ui.open('help')), S.inFight() && it('close', '割线放它走', async () => { if (await c.confirm({ title: '割断线？', text: '这条鱼会走，弦韧不会再伤。', ok: '割断' })) go('cut')(); }), it('sail', '回到标题', async () => { if (await c.confirm({ title: '回到标题？', text: S.inFight() ? '这一竿不会留下。' : '进度已经记下。', ok: '回去' })) go('quit')(); })));
+    c.body.append(h('div.pz', null, it('play', '接着来', go('resume'), 'Esc'), !S.inFight() && [it('quest', '事项', () => c.ui.open('quest')), it('book', '图鉴', () => c.ui.open('dex')), it('compass', '海图', () => c.ui.open('chart')), it('camera', '拍张照', go('photo'), 'P'), it('save', '存档', () => c.ui.open('save'))], it('gear', '设置', () => c.ui.open('settings')), it('help', '键位与手法', () => c.ui.open('help')), S.hooked() && it('close', '割线放它走', async () => { if (await c.confirm({ title: '割断线？', text: '这条鱼会走，弦韧不会再伤。', ok: '割断' })) go('cut')(); }), it('sail', '回到标题', async () => { if (await c.confirm({ title: '回到标题？', text: S.inFight() ? '这一竿不会留下。' : '进度已经记下。', ok: '回去' })) go('quit')(); })));
     return { size: 'small', close: () => S.act('resume') };
   });
   if (!hasPanel('help')) registerPanel('help', (c) => {

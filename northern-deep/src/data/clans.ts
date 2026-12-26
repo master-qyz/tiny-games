@@ -1,4 +1,4 @@
-// 族类：名称、役鱼出手（百鳞流与随行）、鳞材料。基准每 6 秒出手一次，强度 ×(0.6+0.08·lv)×companion，鱼灵 ×0.5。
+// 族类：名称、役鱼出手（百鳞流与随行）、鳞材料。基准每 6 秒出手一次，强度 ×(0.5+0.03·lv)×companion，鱼灵 ×0.5。
 import type { Clan } from '../core/types';
 export interface ClanDef { id: Clan; name: string; act: string; k: Record<string, number> }
 export const CLANS: Record<Clan, ClanDef> = {

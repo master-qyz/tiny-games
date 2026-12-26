@@ -2,7 +2,7 @@
 import type { MoveId, Tech } from '../../core/types';
 import { clamp, damp } from '../../core/math';
 import { MOVE_MAP } from '../../data/moves';
-import { JIN, OPEN } from './api';
+import { JIN, OPEN, REGEN } from './api';
 import type { ActiveMove, Grade, MoveDef } from './api';
 import { WIND, bump, ease, newRun, setAnim, type Run } from './kit';
 import { HANDLERS } from './moves/index';
@@ -100,9 +100,10 @@ export function beginMove(S: Sim, id: MoveId, over?: Record<string, number>): bo
   let tell = (p.tell ?? Math.max(real.tell, def.tell)) * chainTell * clamp(1.12 - 0.12 * agi, 0.8, 1.2) * (f.inst.mood === 'lie' ? 0.92 : 1) * (f.stage === 3 ? 0.92 : 1); if (i > 0) tell = Math.max(0.45, tell);
   const m: ActiveMove = { id, def, tech: real.tech, phase: 'tell', t: 0, tell, dur: p.dur ?? real.dur, progress: 0, window: 0, shown: fake ?? real.tech, reveal: 0 }; if (fake) m.fake = true; if (ai.str) m.string = { i, n: ai.str.seq.length };
   const r = newRun(m, def, real, h, p); r.side = S.rng.chance(0.5) ? 1 : -1; r.d0 = s.line.dist; r.y0 = f.y; r.w = winOf(S, false); S.run = r; h.setup(S, r);
-  const su = S.setup, taught = su.taught, first = !!taught && !taught.has(m.shown);
-  m.reveal = su.hints === 'full' || first ? 0 : su.hints === 'none' ? 99 : m.tell * (REVEAL[0]! + (REVEAL[1]! - REVEAL[0]!) * clamp((su.fam?.[m.tech] ?? 0) / 10));
-  if (first) { taught.add(m.shown); S.emit({ k: 'teach', tech: m.shown }); S.time(0.3, 1.4); }
+  const su = S.setup, taught = su.taught, lesson: Tech = fake ? 'doubt' : m.tech, first = !!taught && !taught.has(lesson);
+  // 字几时露面与先机几时截止是两回事：全示、地听让字早早亮出来，手快照样抢得到先机
+  m.lead = su.hints === 'none' ? 99 : m.tell * (REVEAL[0]! + (REVEAL[1]! - REVEAL[0]!) * (su.hints === 'full' ? 0 : clamp((su.fam?.[m.tech] ?? 0) / 10))); m.reveal = su.hints === 'full' || first ? 0 : m.lead;
+  if (first) { taught.add(lesson); S.emit({ k: 'teach', tech: lesson }); S.time(0.3, 1.4); }
   ai.cd.set(id, s.t + m.tell + m.dur + def.cd); s.move = m; setAnim(S, real.anim, true); S.vibK = Math.min(1, S.vibK + 0.4); S.emit(fake ? { k: 'tell', move: id, tech: m.shown, fake: true } : { k: 'tell', move: id, tech: m.tech }); S.ctxs.fire1('move', m); return true;
 }
 /** 判定窗口倍率：装备 × 宽松度 × 醉 × 先机 */
@@ -113,7 +114,7 @@ export function moveStep(S: Sim, dt: number) {
   if (m.phase === 'tell') {
     const wd = WIND[r.real.anim]; if (wd) s.fish.animT = wd * ease(m.t / m.tell);
     b.pull = 0.34; b.vert = 0; b.lat = 0; b.agil = 3; b.slip = 1; r.h.tell?.(S, r, dt); const pr = m.t > 0.05 && r.h.prep(S, r); S.prot = pr; // 架子摆对了，前兆里就护着你
-    if (!m.early && m.t < m.reveal && m.t > 0.08) { if (pr) { r.prep += dt; if (r.prep > 0.1) { m.early = true; S.rs.earlies++; S.gainJin(6); S.emit({ k: 'early', move: m.id }); } } else r.prep = 0; }
+    if (!m.early && m.t < (m.lead ?? m.reveal) && m.t > 0.08) { if (pr) { r.prep += dt; if (r.prep > 0.1) { m.early = true; S.rs.earlies++; S.gainJin(6); S.emit({ k: 'early', move: m.id }); } } else r.prep = 0; }
     if (r.parry) { resolve(S, r, r.parry, 'parry'); return; }
     if (m.t >= m.tell) { m.t -= m.tell; m.phase = 'act'; r.w = winOf(S, !!m.early); s.fish.animT = WIND[r.real.anim] ?? s.fish.animT; r.h.begin?.(S, r); S.emit({ k: 'act', move: m.id, tech: m.tech }); }
     if (m.phase === 'tell') return;
@@ -138,8 +139,8 @@ export function moveStrike(S: Sim, age: number): boolean {
   if (m.phase !== 'act') { r.noise = m.t; return false; } return r.h.strike?.(S, r, at) ?? false;
 }
 export function dropMove(S: Sim) { if (!S.run) return; S.run = null; delete S.state.move; }
-export function cancelMove(S: Sim): boolean {
-  const r = S.run, ai = S.ai, t = S.state.t; if (!r || r.m.phase === 'end' || (ai.noCancel.get(r.m.id) ?? -1) > t) return false; ai.noCancel.set(r.m.id, t + 10); dropMove(S); ai.str = null; ai.next = S.rng.range(0.8, 1.3); ai.stagger = 0.5; return true;
+export function cancelMove(S: Sim, wall = false): boolean {
+  const r = S.run, ai = S.ai, t = S.state.t; if (!r || r.m.phase === 'end' || (!wall && (ai.noCancel.get(r.m.id) ?? -1) > t)) return false; ai.noCancel.set(r.m.id, t + 10); dropMove(S); ai.str = null; ai.next = S.rng.range(0.8, 1.3); ai.stagger = 0.5; return true;
 }
 
 // ───── 结算 ─────
@@ -152,13 +153,14 @@ export function resolve(S: Sim, r: Run, g: Grade, via: Via) {
   const tl = (rs.techs[tech] ??= { perfect: 0, good: 0, miss: 0 }); tl[g]++; if (m.fake && tech !== 'doubt') (rs.techs.doubt ??= { perfect: 0, good: 0, miss: 0 })[g]++;
   S.ctxs.fire1('judge', { m, grade: g, via }); if (s.phase !== 'fight') return; const last = !ai.str || ai.str.i >= ai.str.seq.length - 1;
   if (g === 'miss') {
-    rs.misses++; s.combo = 0; S.addQuality(-7); S.emit({ k: 'counter', move: m.id, tech, grade: g, combo: 0 }); const F = def.fail;
-    if (F.hook) S.unhook(F.hook / S.st.hook); if (F.run) { ai.runV = F.run / 0.8; ai.runT = 0.8; } if (F.status) S.ail(F.status); if (F.hurt) S.hurt(F.hurt * S.hurtK, 'miss', [m.id, ...(def.tags ?? [])]);
+    S.woundT = s.t + REGEN.wound; S.slips++; rs.misses++; s.combo = 0; S.addQuality(-7); S.emit({ k: 'counter', move: m.id, tech, grade: g, combo: 0 }); const F = def.fail;
+    if (F.hook) S.unhook(F.hook / S.st.hook); if (F.run) { ai.runV = F.run / 0.8; ai.runT = 0.8; } if (F.status) S.ail(F.status); if (F.hurt) S.hurt(F.hurt * S.hurtK * S.nag, 'miss', [m.id, ...(def.tags ?? [])]);
     if (ai.str) { ai.str = null; S.emit({ k: 'string', ok: false }); } S.ctxs.fire1('fail', { move: def, tech }); ai.endT = 0.8;
   } else {
-    const pf = g === 'perfect'; if (pf) rs.perfects++; else rs.goods++; s.combo++; rs.maxCombo = Math.max(rs.maxCombo, s.combo); S.emit({ k: 'counter', move: m.id, tech, grade: g, combo: s.combo });
+    if (via !== 'gadget' && via !== 'song') S.slips = 0; const pf = g === 'perfect'; if (pf) rs.perfects++; else rs.goods++; s.combo++; rs.maxCombo = Math.max(rs.maxCombo, s.combo); S.emit({ k: 'counter', move: m.id, tech, grade: g, combo: s.combo });
     S.cleanse(); S.gainJin(pf ? JIN.perfect : JIN.good); S.unhook(pf ? -12 : -5); S.addQuality(pf ? 6 : 2.5);
-    const total = Math.min(m.tell + m.dur * cut, (r.real.tell + r.real.dur) * 1.5); // 反制伤补的是陪它演完这一招的时间；前兆里就弹掉的，省下的时间已经是赚头 S.damage(total * (pf ? 1 : 0.4), 'counter', { tags: ['counter', tech], crit: 'roll' });
+    const total = Math.min(m.tell + (m.dur / r.ext) * cut, (r.real.tell + r.real.dur) * 1.5); // 反制伤补的是陪它演完这一招的时间；前兆里就弹掉的，省下的时间已经是赚头
+    S.damage(total * (pf ? 1 : 0.45), 'counter', { tags: ['counter', tech], crit: 'roll' });
     S.posture(def.posture[pf ? 0 : 1] * (m.early ? 1.35 : 1) * (STRIKEY.has(tech) ? 1 + (S.st.strike - 1) * 0.5 : 1), 'counter'); detonate(S, pf);
     S.recent.counters++; if (S.recent.counters % 3 === 0) refill(S);
     S.ctxs.fire1('counter', { move: def, tech, grade: g }); ai.endT = pf ? 0.5 : 0.38; ai.stagger = pf ? 0.9 : 0.45; if (pf) s.fish.open = OPEN.dur;

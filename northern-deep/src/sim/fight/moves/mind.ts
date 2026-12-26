@@ -1,6 +1,6 @@
 // 辨：竿指向谁，弦就替你摸一摸它的真假。
 import { clamp, wrapPi } from '../../../core/math';
-import { type Handler, type Run } from '../kit';
+import { extend, wide, type Handler, type Run } from '../kit';
 import type { Sim } from '../sim';
 const D5: [number, number][] = [[-1, 0], [-0.7071, 0.7071], [0, 1], [0.7071, 0.7071], [1, 0]], ANG = [0.62, 0.34, 0, -0.34, -0.62], FAR = [0.92, 1.1, 1.22, 1.1, 0.92]; // 左、左上、上、右上、右
 const CONFIRM = 0.5;
@@ -15,13 +15,13 @@ export const track: Handler = {
   setup(_S, r) { r.q = Math.round(r.p.swaps ?? 0); r.side = 1; r.n = -1; r.last = 0; if (r.p.jump) r.q = 0; r.m.dur = Math.max(r.m.dur, 1.9 + 0.95 * r.q); },
   tell(S, r) { const b = S.b; b.pull = 0.36; if (r.m.t > r.m.tell * 0.45 && !r.m.decoys && !r.p.jump) { lay(S, r); S.fx('ink.burst', 1); } if (r.m.decoys) go(S, r); },
   prep: (S, r) => !!r.m.decoys && point(S, r) >= 0 && r.m.decoys[point(S, r)]!.real,
-  begin(S, r) { if (!r.m.decoys) lay(S, r); r.t0 = 0.55; r.acc = 0; r.n = -1; if (r.p.jump) S.fx('ink.burst', 0.6); },
+  begin(S, r) { if (!r.m.decoys) lay(S, r); r.t0 = 0.55; r.acc = 0; r.n = -1; extend(r); if (r.p.jump) S.fx('ink.burst', 0.6); },
   act(S, r, dt) {
     const { m } = r, b = S.b, D = m.decoys!; go(S, r); b.anim = r.real.anim; b.pull = 0.62 * r.k;
     if (r.q > 0 && m.t >= r.t0) { r.q--; r.t0 = m.t + 0.9; swap(S, r); r.acc = 0; }
     const sl = SLOTS.get(r)!.slot; for (let i = 0; i < D.length; i++) { const d = D[i]!, s = sl[i]!; d.bearing = wrapPi(d.bearing + clamp(wrapPi(S.state.viewYaw + ANG[s]! + 0.03 * Math.sin(m.t * 3 + i * 2) - d.bearing), -4 * dt, 4 * dt)); d.dist += (r.d0 * FAR[s]! - d.dist) * Math.min(1, 6 * dt); }
     const k = point(S, r); if (k !== r.n) { r.n = k; r.acc = 0; } const hit = k >= 0 && D[k]!.real; S.vibF = k < 0 ? 0.3 : hit ? 0.92 : 0.1; r.ok = hit || m.t < 0.35 || (k >= 0 && r.acc < 0.25);
-    if (k >= 0 && !(r.free && !hit)) { r.acc += dt; m.progress = clamp(r.acc / CONFIRM); if (r.acc >= CONFIRM) { S.emit({ k: 'beat', i: k, grade: hit ? 'perfect' : 'miss' }); if (hit) return r.bad || (r.p.jump && m.t > 1.1) ? 'good' : 'perfect'; r.bad++; r.acc = 0; m.dur = Math.max(m.dur, m.t + 1.3); D.splice(k, 1); sl.splice(k, 1); r.n = -1; if (r.bad >= 2) return 'miss'; } } else { r.acc = 0; m.progress = 0; }
+    if (k >= 0 && !(r.free && !hit)) { r.acc += dt; const need = hit ? CONFIRM : CONFIRM * wide(r.w); m.progress = clamp(r.acc / need); if (r.acc >= need) { S.emit({ k: 'beat', i: k, grade: hit ? 'perfect' : 'miss' }); if (hit) return r.bad || (r.p.jump && m.t > 1.1 * wide(r.w)) ? 'good' : 'perfect'; r.bad++; r.acc = 0; m.dur = Math.max(m.dur, m.t + 1.3); D.splice(k, 1); sl.splice(k, 1); r.n = -1; if (r.bad >= 2) return 'miss'; } } else { r.acc = 0; m.progress = 0; }
     return m.t < m.dur ? 0 : 'miss';
   },
 };

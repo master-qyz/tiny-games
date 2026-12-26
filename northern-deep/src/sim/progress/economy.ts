@@ -27,7 +27,9 @@ export const tierWeight = (tier: number) => { const t = clamp(tier, 1, 10), f = 
 
 // ───────────── 售价 ─────────────
 export const COIN_POW = 1.6;
-export const baseValue = (tier: number, pow: number) => 6 * tierWeight(tier) * Math.pow(COIN_POW, pow - 1);
+/** 七、八级的鱼几乎都只吃活饵：一路接上来已经乘过连钓倍率，卖价不再按体型足额翻，否则 45 级后接一串顶单抛三到六倍（tools/economy.ts rate），没人肯再单抛一竿。只收卖价，经验照旧 */
+export const topCut = (tier: number) => clamp(1 - 0.25 * (tier - 6), 0.5, 1);
+export const baseValue = (tier: number, pow: number) => 6 * tierWeight(tier) * topCut(tier) * Math.pow(COIN_POW, pow - 1);
 export const MOOD_VALUE: Record<Mood, number> = { lie: 1.3, ao: 1.2, chen: 1.15, jing: 1.1, juan: 0.75 };
 /** 品相 → 星级 0..5 */
 export const stars = (q: number) => (q >= 95 ? 5 : q >= 80 ? 4 : q >= 60 ? 3 : q >= 40 ? 2 : q >= 20 ? 1 : 0);

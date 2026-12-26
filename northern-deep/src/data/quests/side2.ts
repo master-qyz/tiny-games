@@ -64,7 +64,14 @@ export const SIDE2: QuestDef[] = [
       '|他把手搭在弦上，闭着眼。鱼甩了一下尾巴。',
       'miye|听见了！',
       '|他笑得像掉了牙的孩子。他本来就掉了牙。')),
-  side(2, R, 's2_xl', '岛有脚', 7, { giver: 'xiaoluo', line: '小螺的图鉴', need: { done: ['m2_3', 's1_xl'] }, intro: [
+  // 负屿一走（giant_fuyu），岛、树、石婆婆都不在原处：下面四件各备一份 later，石婆婆的事由白苎代收
+  side(2, R, 's2_xl', '岛有脚', 7, { giver: 'xiaoluo', line: '小螺的图鉴', need: { done: ['m2_3', 's1_xl'] }, later: { flag: 'giant_fuyu', intro: [
+    'xiaoluo|第二页，负屿。鱼类。有四只脚。',
+    'xiaoluo|他们说岛怎么会有脚。没有脚，那它是怎么走的？',
+    'xiaoluo|你去它趴过的地方看看！一大早去，水清！'], steps: { 0: watch('y6', 40, '清晨去负屿趴过的地方，往水底下看', { hours: [4.5, 8] },
+      '|沙底上有几个坑，又大又圆，小鱼在里头睡觉。',
+      '|一只，两只，三只，四只。',
+      '|第四个坑边上，沙子乱糟糟的，像抽过筋。') } }, intro: [
     'xiaoluo|第二页，负屿。鱼类。有四只脚。',
     'xiaoluo|他们说岛怎么会有脚。你去看看！天刚亮它要伸懒腰！'] },
     watch('y6', 40, '清晨在负屿影停船，看着岛根', { hours: [4.5, 8] },
@@ -76,7 +83,10 @@ export const SIDE2: QuestDef[] = [
       'you|四只。',
       'xiaoluo|哼。',
       '|小螺把「有四只脚」描粗了一遍。')),
-  side(2, R, 's2_pj', '收不回来的账', 8, { giver: 'pangju', line: '胖橘的账本', need: { done: ['m2_1', 's1_pj'] }, intro: [
+  side(2, R, 's2_pj', '收不回来的账', 8, { giver: 'pangju', line: '胖橘的账本', need: { done: ['m2_1', 's1_pj'] }, later: { flag: 'giant_fuyu', steps: { 1: talk('baizhu', '婆婆随鱼走了，账托给了白苎', null,
+      'baizhu|她走之前交代过。垫子一个，猫窝一个，冬天的小袄一件。',
+      'baizhu|我替她算了一遍。十条鱼，还不够抵的。',
+      '|你也算了算。好像是分号欠她的。') } }, intro: [
     'pangju|千屿分号，一个月赔了四十文。',
     'pangju|竹节那小子，谁挠它肚皮它就给谁赊账。',
     'pangju|你去把账收回来。别挠它。'] },
@@ -92,7 +102,14 @@ export const SIDE2: QuestDef[] = [
       'pangju|小袄？什么色的？',
       'you|蓝的。',
       'pangju|……坏账，销了。你问问她，还有没有布。')),
-  side(2, R, 's2_zz', '没用的树', 7, { giver: 'zhuang', line: '庄先生抬杠', need: { done: ['m2_3', 's1_zz'] }, intro: [
+  side(2, R, 's2_zz', '没用的树', 7, { giver: 'zhuang', line: '庄先生抬杠', need: { done: ['m2_3', 's1_zz'] }, later: { flag: 'giant_fuyu', intro: [
+    'zhuang|负屿上原来有棵大树，歪得做不了船，空得烧不了火。',
+    'zhuang|篾爷说它没用。我说没用才好。他没听见。',
+    'zhuang|如今树跟着鱼走了。你去问问白苎，石婆婆当初怎么说的。'], steps: { 0: talk('baizhu', '婆婆随鱼走了，去问埠头的白苎', null,
+      'baizhu|她说过。晾被子，猫睡午觉，鸟下蛋，都在那棵树上。',
+      'baizhu|她还说，它要是直一点，早没了。',
+      '|白苎拨着算盘，忽然停下来。',
+      'baizhu|现在它在海上走呢。哪棵有用的树，走过这么远？') } }, intro: [
     'zhuang|负屿上那棵大树，歪得做不了船，空得烧不了火。',
     'zhuang|篾爷说它没用。我说没用才好。他没听见。',
     'zhuang|你去问问石婆婆，谁对。'] },
@@ -117,7 +134,14 @@ export const SIDE2: QuestDef[] = [
       '|他说完就走了。竿梢上还滴着水。',
       'you|……你每次都走这么快，去哪儿？',
       'hanjiang|前面。')),
-  side(2, R, 's2_quilt', '被子飞了', 6, { giver: 'shipo', need: { done: ['m2_3'] }, intro: [
+  side(2, R, 's2_quilt', '被子飞了', 6, { giver: 'shipo', need: { done: ['m2_3'] }, later: { flag: 'giant_fuyu', giver: 'baizhu', intro: [
+    'baizhu|负屿走的那天，一高兴，抖掉石婆婆两床被子。',
+    'baizhu|花的那床是她出嫁时候的。还漂在那一带。',
+    'baizhu|你捞上来，有往北的船，我托人捎给她。'], steps: { 1: talk('baizhu', '婆婆随鱼走了，被子交给白苎', null,
+      '|她把被子抖开，晾在两家中间那根竹竿上。',
+      'weida|谁出嫁！',
+      'baizhu|石婆婆！',
+      '|隔壁好一会儿没出声。') } }, intro: [
     'shipo|它昨晚打了个喷嚏。',
     'shipo|我三床被子，一床在树上，两床在海里。',
     'shipo|花的那床是我出嫁时候的。你给我捞回来。'] },

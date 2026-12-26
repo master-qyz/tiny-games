@@ -11,7 +11,7 @@ export interface NpcDef {
   /** 随剧情更换的闲话：取满足条件的最后一组，用 text.ts 的 idleOf() */
   idleBy?: { chapter?: number; flag?: string; lines: string[] }[];
   /** 搬家：取 flag 成立的最后一条；gone 表示不在任何港口。用 npcAt() */
-  moves?: { flag: string; region?: RegionId; harbor?: string; gone?: boolean }[];
+  moves?: { flag: string; region?: RegionId; harbor?: string; gone?: boolean; /** 不在期间，任务簿上写的去向 */ say?: string }[];
   /** 点开人物后能进的面板（ui/api.ts PanelId） */
   panels?: string[];
   /** 只闻其声，港口里没有这个人 */
@@ -59,6 +59,8 @@ export interface QuestDef {
   self?: boolean;
   /** 支线分组名，任务簿里归在一起 */
   line?: string;
+  /** flag 立起后（天物走了、人搬走了）改用的一版：换交付人、开场、某几步的说明目标与对白。步数不变，进度照旧。取用一律经 text.ts 的 defNow() */
+  later?: { flag: string; giver?: NpcId; intro?: Line[]; steps?: Record<number, QuestDef['steps'][number]> };
 }
 export interface Bottle {
   id: string; region: RegionId; title: string; text: string;

@@ -78,7 +78,7 @@ export function physics(S: Sim, dt: number) {
   if (S.prot && T > 0.98) { T = 0.98; L = Math.max(L, D1 + off - 0.98 / k); } else if (T > b.slip) { T = b.slip; L = Math.max(L, D1 + off - b.slip / k); } // 泄力：轮子打滑
   L = clamp(L, minL * 0.9, Math.min(D1 + off + 2.5, Math.max(l.max, 1))); if (L < D1 + off - 1.6 / k) L = D1 + off - 1.6 / k;
   S.T = T; l.reelSpeed = damp(l.reelSpeed, b.cmd >= 0 ? (l.out - L) / dt : -Ld, 20, dt); l.out = L; l.dist = D1;
-  S.jolt *= Math.exp(-6 * dt); let show = T + S.jolt / el + S.weedT; show = S.modTension(show); if (S.prot) show = Math.min(show, 0.98);
+  S.jolt *= Math.exp(-6 * dt); let show = T + S.jolt / el + S.weedT; if (show > 0.8) show = 0.8 + (show - 0.8) * S.soft; show = S.modTension(show); if (S.prot) show = Math.min(show, 0.98);
   l.tension = clamp(damp(l.tension, show, 32, dt), 0, 2);
   s.rod.bend = damp(s.rod.bend, clamp(l.tension * 0.8 + Math.max(0, rl[1]) * 0.1, 0, 1.2), 14, dt);
   // ── 朝向：头指着想去的地方，不是被拉去的地方 ──

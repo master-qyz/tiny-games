@@ -65,7 +65,7 @@ const LX = { heal: [2, 3, 4, 5, 6], pow: [0.02, 0.035, 0.05, 0.065, 0.08], win: 
 export const LINES: GearDef[] = [
   { ...line('laoxian', '外婆的老弦', 1, 5, 'old', { lineHp: A(5) }, { f: '外婆留下的。断过一次，阿弦接上了，说接头反而更结实' }, '旧得发亮的一根弦。它好像记得很多事，但只在鱼咬钩时说。', {
     n: '她的手法', max: 5, d: (lv) => `每拆中 3 招，弦上响起她哼过的半句调子：弦韧 +${v(lv, LX.heal)}、劲 +${2 + lv}，10 秒内伤害 +${pct(v(lv, LX.pow))}、判定窗口 +${pct(v(lv, LX.win))}。${lv >= 3 ? '调子响起时，若正赶上破势，再伤 1。' : ''}${lv >= 5 ? '断线前的一瞬，它会替你撑住一次。' : '会随她的故事一起变长。'}`,
-    h: { counter(c, _e, lv) { c.mem.n = (c.mem.n ?? 0) + 1; if (c.mem.n < 3) return; c.mem.n = 0; c.heal(v(lv, LX.heal)); c.jin(2 + lv); c.buff('tr.laoxian', '她的手法', 10, { mods: { power: X(1 + v(lv, LX.pow)), window: X(1 + v(lv, LX.win)) } }); if (lv >= 3) c.mem.b = 1; c.fx('sound.trail', 0.8); }, break(c, lv) { if (lv >= 3 && c.mem.b) { c.mem.b = 0; D(c, 1, 'laoxian'); } }, snap(c, lv) { if (lv < 5 || c.mem.s) return false; c.mem.s = 1; c.after(0.02, (k) => k.heal(25)); c.fx('gold.shield', 1.5); return true; } },
+    h: { counter(c, _e, lv) { c.mem.n = (c.mem.n ?? 0) + 1; if (c.mem.n < 3) return; c.mem.n = 0; c.heal(v(lv, LX.heal)); c.jin(2 + lv); c.buff('tr.laoxian', '她的手法', 10, { mods: { power: X(1 + v(lv, LX.pow)), window: X(1 + v(lv, LX.win)) } }); if (lv >= 3) c.mem.b = 1; c.fx('sound.trail', 0.8); }, break(c, lv) { if (lv >= 3 && c.mem.b) { c.mem.b = 0; D(c, 1, 'laoxian'); } }, snap(c, lv) { if (lv < 5 || c.mem.s) return false; c.mem.s = 1; c.after(0.02, (k) => k.heal(25, true)); c.fx('gold.shield', 1.5); return true; } },
   }), grow: true },
   line('mianxian', '棉线', 1, 1, 'cotton', {}, { f: '缝纫篮子里翻出来的' }, '缝被子剩下的。鱼要是知道，会很没面子。'),
   line('zhuma', '苎麻线', 1, 1, 'hemp', { lineHp: A(10), window: X(0.97) }, { p: 50 }, '粗，涩，结实。优点说完了。'),

@@ -30,7 +30,7 @@ export const SOULS_BEIMING: Record<SpeciesId, Passive> = Object.fromEntries([
       snap(c, lv) { if (get(c, 'used')) return; c.mem.used = 1; c.mem.on = v(lv, [5, 6, 7]); c.time(0.5, 0.6); c.fx('spirit.shield', 1.2); return true; },
       modHurt(c, d) { if (get(c, 'on') > 0 && !owed(d.src)) d.amount = 0; },
       counter(c) { if (get(c, 'on') > 0) { c.heal(8); c.fx('spirit.mark', 0.7); } },
-      break(c, lv) { if (lv >= 3 && get(c, 'on') > 0) { c.mem.on = 0; c.heal(20); c.fx('spirit.ring', 1); } },
+      break(c, lv) { if (lv >= 3 && get(c, 'on') > 0) { c.mem.on = 0; c.heal(20, true); c.fx('spirit.ring', 1); } },
       tick(c, dt) { if (get(c, 'on') <= 0) return; c.mem.on = get(c, 'on') - dt; if (c.mem.on <= 0 && live(c)) c.hurt(8, 'debt', ['soul']); },
     }),
   soul('wangtian', '看星星', 'shallow', 'stargaze', 'any',
@@ -70,14 +70,14 @@ export const SOULS_BEIMING: Record<SpeciesId, Passive> = Object.fromEntries([
       modHurt(c, d) { if ((d.src === 'red' || d.src === 'over') && c.s.t < get(c, 'till', -1)) d.amount *= 0.5; },
     }),
   soul('kuyu', '枯骨', 'low', 'boneless', 'bengshan',
-    (lv) => `弦韧头一回跌破三成时，化作枯骨 ${v(lv, [7, 9, 11])} 秒：骨头不怕疼，弦伤全免，改从劲里扣，每挡 10 点扣 ${v(lv, [6, 5, 4])} 点；你的伤害 +${v(lv, [10, 14, 18])}%。劲一见底就散架。` + (lv >= 3 ? '时辰到了也不必散，只要每秒肯付 5 点劲，这副骨头就一直站着。' : ''), {
+    (lv) => `弦韧头一回跌破三成时，化作枯骨 ${v(lv, [7, 9, 11])} 秒：骨头不怕疼，弦伤全免，改从劲里扣，每挡 10 点扣 ${v(lv, [6, 5, 4])} 点；你的伤害 +${v(lv, [10, 14, 18])}%。劲一见底就散架。` + (lv >= 3 ? '时辰到了也不必散：每秒付 5 点劲就还能站着，往后每一秒都比上一秒多要 2 点。' : ''), {
       low(c, lv) { if (get(c, 'used')) return; c.mem.used = 1; c.mem.on = v(lv, [7, 9, 11]); c.fx('spirit.shield', 1); },
       modHurt(c, d, lv) { if (get(c, 'on') > 0 && !owed(d.src)) { c.mem.pay = get(c, 'pay') + d.amount * v(lv, [0.6, 0.5, 0.4]); d.amount = 0; } },
       modDamage(c, d, lv) { if (get(c, 'on') > 0) d.inc += v(lv, [0.1, 0.14, 0.18]); },
       tick(c, dt, lv) {
         if (get(c, 'on') <= 0) return; const p = get(c, 'pay'), dry = p > c.s.jin; if (p > 0) { c.mem.pay = 0; c.jin(-p); }
         c.mem.on = dry ? 0 : get(c, 'on') - dt; if (c.mem.on > 0) return;
-        if (lv >= 3 && live(c) && c.s.jin >= 5) { c.jin(-5); c.mem.on = 1; } else c.fx('spirit.shatter', 0.8);
+        const due = 5 + 2 * get(c, 'over'); if (lv >= 3 && live(c) && c.s.jin >= due) { c.jin(-due); c.mem.over = get(c, 'over') + 1; c.mem.on = 1; } else c.fx('spirit.shatter', 0.8);
       },
     }),
   soul('piye', '翻面', 'zone', 'flip', 'liushui',
@@ -163,17 +163,18 @@ export const SOULS_BEIMING: Record<SpeciesId, Passive> = Object.fromEntries([
       },
     }),
   soul('wuming', '以彼之道', 'fail', 'steal', 'any',
-    (lv) => `你在哪种手法上失过手，无名就把它学走。那种手法再来时由它替你出手，${lv >= 2 ? '必成完美' : '必能化解'}，收你 ${v(lv, [5, 4, 4])} 点弦韧。` + (lv >= 3 ? '学到的整场不忘，来一次替一次（每 7 秒至多一次）：每个毛病，只许你犯一回。' : '替一次就忘，再错再学。'), {
+    (lv) => `你在哪种手法上失过手，无名就把它学走。那种手法再来时由它替你出手，${lv >= 2 ? '必成完美' : '必能化解'}，收你 ${v(lv, [5, 4, 4])} 点弦韧。` + (lv >= 3 ? '学到的整场不忘。只是它替过一回，就要看你亲手拆中一招，才肯再替下一回（每 7 秒至多一次）。' : '替一次就忘，再错再学。'), {
       fail(c, e) { c.mem[LEARN + e.tech] = 1; c.fx('ink.mark', 0.6); },
+      judge(c, e) { if (e.grade !== 'miss' && e.via !== 'gadget' && e.via !== 'song') c.mem.owe = 0; },
       move(c, m, lv) {
-        if (!get(c, LEARN + m.tech) || c.s.t < get(c, 'cd', -1)) return;
-        c.after(m.tell + 0.2, (k) => { if (!same(k, m) || !k.interrupt('counter', lv >= 2 ? 'perfect' : 'good')) return; k.mem.cd = k.s.t + (lv >= 3 ? 7 : 0); if (lv < 3) k.mem[LEARN + m.tech] = 0; k.hurt(v(lv, [5, 4, 4]), 'cost', ['soul']); k.fx('ink.burst', 1.2); });
+        if (!get(c, LEARN + m.tech) || c.s.t < get(c, 'cd', -1) || get(c, 'owe')) return;
+        c.after(m.tell + 0.2, (k) => { if (!same(k, m) || !k.interrupt('counter', lv >= 2 ? 'perfect' : 'good')) return; k.mem.cd = k.s.t + (lv >= 3 ? 7 : 0); if (lv < 3) k.mem[LEARN + m.tech] = 0; else k.mem.owe = 1; k.hurt(v(lv, [5, 4, 4]), 'cost', ['soul']); k.fx('ink.burst', 1.2); });
       },
     }, { tags: ['great'] }),
   soul('kun', '鲲背', 'stage', 'turnover', 'any',
     (lv) => `鱼每进入新的斗志，你脚下的鲲就翻一次身：弦韧回 20，全部冷却清零，鱼被掀出水面，架势 ${v(lv, [25, 34, 42])}，拉近 8 米（近了折成架势）。` + (lv >= 3 ? '翻身后 12 秒，弦就搭在鲲背上：无论你怎么收放，张力都只在正区里走。' : ''), {
       stage(c, e, lv) {
-        if (e.stage < 2) return; c.heal(20); c.cooldown('all', 99); crack(c, 'kun', v(lv, [25, 34, 42])); tug(c, 'kun', 8); c.mem.till = c.s.t + 12; c.time(0.35, 1); c.fx('water.field', 2.5); c.fx('spirit.ring', 2);
+        if (e.stage < 2) return; c.heal(20, true); c.cooldown('all', 99); crack(c, 'kun', v(lv, [25, 34, 42])); tug(c, 'kun', 8); c.mem.till = c.s.t + 12; c.time(0.35, 1); c.fx('water.field', 2.5); c.fx('spirit.ring', 2);
       },
       modTension: (c, x, lv) => (lv >= 3 && c.s.t < get(c, 'till', -1) && c.s.phase === 'fight' ? Math.min(0.78, Math.max(0.42, x)) : x),
     }, { tags: ['great'] }),

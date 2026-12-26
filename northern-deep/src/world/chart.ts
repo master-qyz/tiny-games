@@ -1,5 +1,5 @@
 // 海图数据：把高度场变成界面能直接画的东西——等高轮廓多边形，或一张灰度小图。只出数组，不碰画布。
-import { REGIONS } from '../data/regions';
+import { REGIONS, isleUp } from '../data/regions';
 import { homeAt, sameHarbor } from '../data/quests/text';
 import { clamp, lerp, smooth } from '../core/math';
 import type { EnvState, FishZone, RegionDef, RegionId } from '../core/types';
@@ -95,6 +95,6 @@ export function zoneAt(r: RegionDef, x: number, z: number, env?: EnvState, any =
 
 /** 循灯返港：灯塔 1 级回本海大港，2 级从哪儿都能回归岛，3 级去任何到过的港 */
 export function beaconOk(lv: number, s: { region: RegionId; unlocked: RegionId[]; flags: Record<string, number> }, region: RegionId, harbor: string): boolean {
-  const isle = REGIONS[region].islands.find((i) => i.id === harbor); if (!lv || !isle?.harbor) return false; const home = sameHarbor(harbor, 'home'); if (home && homeAt(s.flags).region !== region) return false;
+  const isle = REGIONS[region].islands.find((i) => i.id === harbor); if (!lv || !isle?.harbor || !isleUp(region, harbor, s.flags)) return false; const home = sameHarbor(harbor, 'home'); if (home && homeAt(s.flags).region !== region) return false;
   return (region === s.region && (isle.harbor.scale ?? 1) >= 2) || (lv >= 2 && home) || (lv >= 3 && s.unlocked.includes(region) && !!s.flags['dock:' + harbor]);
 }

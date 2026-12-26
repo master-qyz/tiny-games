@@ -74,12 +74,14 @@ export interface Autopilot {
   /** 每帧取代玩家输入；到达后返回 done */
   drive(s: SailState, dt: number, vmax: number): SailInput & { done: boolean; eta: number };
 }
+/** 一片海配一条船的自动航行。radius 是海域半径，hull 是船身半径：两个都叫半径，别传反 */
+export function seaPilot(f: HeightField, o: { radius: number; draft: number; hull: number; near(x: number, z: number, r: number): Rock[] }): Autopilot { return createAutopilot(buildNav(f, { radius: o.radius, draft: o.draft + 0.4, clear: 5, rocks: o.near(0, 0, o.radius * 1.1) }), o.near, o.hull); }
 /** near 传 LandApi.colliders 即可绕开高度场里没有的礁石 */
 export function createAutopilot(g: NavGrid, near?: (x: number, z: number, r: number) => Rock[], hull = 2): Autopilot {
-  let route: Route | null = null, at = 1, left = 0, arrive = 14, stuck = 0, back = 0, side = 1, goal = { x: 0, z: 0 }, tries = 0, best = 1e9, idle = 0;
+  let route: Route | null = null, at = 1, left = 0, arrive = 14, stuck = 0, back = 0, side = 1, goal = { x: 0, z: 0 }, tries = 0, best = 1e9, idle = 0, from = 0;
   const api: Autopilot = {
     get route() { return route; }, get active() { return !!route; }, get left() { return left; },
-    goto(s, x, z, r = 14) { goal = { x, z }; route = findRoute(g, s.x, s.z, x, z); at = 1; arrive = r; stuck = back = tries = idle = 0; best = 1e9; left = route?.len ?? 0; return route; },
+    goto(s, x, z, r = 14) { goal = { x, z }; route = findRoute(g, s.x, s.z, x, z); at = 1; arrive = r; stuck = back = tries = idle = 0; best = 1e9; from = left = route?.len ?? 0; return route; },
     cancel() { route = null; left = 0; },
     drive(s, dt, vmax) {
       if (!route) return { throttle: 0, steer: 0, done: true, eta: 0 };
@@ -89,7 +91,7 @@ export function createAutopilot(g: NavGrid, near?: (x: number, z: number, r: num
       left = Math.hypot(b.x - s.x, b.z - s.z); for (let k = at + 1; k < P.length; k++) left += Math.hypot(P[k]!.x - P[k - 1]!.x, P[k]!.z - P[k - 1]!.z);
       const dEnd = Math.hypot(end.x - s.x, end.z - s.z);
       if (left < best - 3) { best = left; idle = 0; } else idle += dt;
-      if (at === P.length - 1 && (dEnd < arrive || (dEnd < arrive * 2.2 && idle > 6))) { route = null; left = 0; return { throttle: 0, steer: 0, done: true, eta: 0 }; }
+      if (at === P.length - 1 && (dEnd < arrive || (dEnd < arrive * 2.2 && idle > 6 && best < from - 3))) { route = null; left = 0; return { throttle: 0, steer: 0, done: true, eta: 0 }; }
       let want = bearing(s.x, s.z, tx, tz); // 避礁：前方扇形里有石头就往空的一边偏
       if (near) for (const k of near(s.x, s.z, 14 + v * 3.2)) {
         const dx = k.x - s.x, dz = k.z - s.z, fw = -Math.sin(s.yaw) * dx - Math.cos(s.yaw) * dz, rt = Math.cos(s.yaw) * dx - Math.sin(s.yaw) * dz, m = k.r + hull + 4;

@@ -5,7 +5,7 @@ import { createSail } from '../src/world/sail';
 import { buildNav, createAutopilot } from '../src/world/route';
 import { blocked, createSeaPacer, fits, openFind, pickEncounter, resolve, type EncCtx } from '../src/world/encounter';
 import { ENCOUNTERS, ENCOUNTER_MAP, TRINKETS } from '../src/data/encounters';
-import { buildChart, contours, grayMap, sounding, toChart } from '../src/world/chart';
+import { beaconOk, buildChart, contours, grayMap, sounding, toChart } from '../src/world/chart';
 import { REGIONS, REGION_LIST } from '../src/data/regions';
 import { SPECIES_MAP } from '../src/data/species';
 import { BASE_STATS } from '../src/sim/fight/api';
@@ -52,6 +52,10 @@ describe('奇遇', () => {
       if (e.on !== 'sea') expect(LIFE[e.on].touch, `${e.id} 的触发物不可互动`).toBeTruthy(); if (e.inner) expect(ENCOUNTERS.some((x) => x.choices.some((c) => c.outs.some((o) => o.fx?.next === e.id)))).toBe(true);
       for (const c of e.choices) { expect(c.outs.length).toBeGreaterThan(0); for (const o of c.outs) { if (o.fx?.next) expect(ENCOUNTER_MAP.has(o.fx.next)).toBe(true); if ((o.fx?.coin ?? 0) < 0) expect(c.need?.coin ?? 0, `${e.id} 花钱要先看钱袋`).toBeGreaterThanOrEqual(-o.fx!.coin!); for (const k in o.fx?.buff?.mods) expect(k in BASE_STATS, `${e.id} buff ${k}`).toBe(true); for (const k in o.fx?.boost?.mul) expect(k === '*' || ['silver', 'reef', 'hunter', 'bill', 'eel', 'ray', 'bottom', 'shell', 'ink', 'jelly', 'abyss', 'whale', 'ancient', 'spirit'].includes(k)).toBe(true); } }
     }
+  });
+  it('负屿走了，就没人再要搭船去负屿，灯塔也照不到负屿渡', () => {
+    const meet = (flags: Record<string, number>) => { const rng = new Rng(5); let k = 0; for (let i = 0; i < 1500; i++) if (pickEncounter('sea', ctx({ region: REGIONS.qianyu, env: createEnv('qianyu', 1).s, lv: 20, flags }), rng)?.id === 'e_granny') k++; return k; }; expect(meet({})).toBeGreaterThan(0); expect(meet({ giant_fuyu: 1 })).toBe(0); for (const e of ENCOUNTERS) if (e.until) expect(REGION_LIST.some((r) => r.islands.some((i) => i.hiddenIf === e.until)), e.id).toBe(true);
+    const s = (giant_fuyu: number) => ({ region: 'chijiao' as const, unlocked: ['qingluo', 'qianyu', 'chijiao'] as const as never, flags: { 'dock:fuyu_isle': 1, 'dock:zhushan': 1, giant_fuyu } }); expect(beaconOk(3, s(0), 'qianyu', 'fuyu_isle')).toBe(true); expect(beaconOk(3, s(1), 'qianyu', 'fuyu_isle')).toBe(false); expect(beaconOk(3, s(1), 'qianyu', 'zhushan')).toBe(true);
   });
   it('文案干净：无英文字母、无英文标点、不堆「的」', () => { const all = [...ENCOUNTERS.flatMap((e) => [e.title, ...e.text, ...e.choices.flatMap((c) => [c.text, ...c.outs.map((o) => o.text)])]), ...TRINKETS.bottle.map((o) => o.text), ...TRINKETS.crate.map((o) => o.text)]; for (const t of all) { expect(t).not.toMatch(/[A-Za-z,;:!?"]/); expect(t).not.toMatch(/的的|的[^，。、；：！？「」…—]{0,3}的[^，。、；：！？「」…—]{0,3}的/); expect(t.length).toBeLessThan(140); } expect(new Set(all.filter((t) => t.length > 12)).size).toBe(all.filter((t) => t.length > 12).length); });
   it('连锁按日子接上；只来一次的不重来；每段都真能遇到', () => {

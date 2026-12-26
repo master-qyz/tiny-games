@@ -5,6 +5,7 @@ import { CLANS } from '../../data/clans';
 import { HOME, TEAS } from '../../data/home';
 import type { HomeFx } from '../../data/home';
 import { matName } from '../../data/ids';
+import { NAMED_MAP } from '../../data/named';
 import { REGIONS } from '../../data/regions';
 import { shipPassive, shipStats } from '../../data/shipmods';
 import { SPECIALS } from '../../data/shop';
@@ -86,6 +87,11 @@ export function createProgress(save?: Save, opt: ProgressOpt = {}): Progress {
           else if (!e.id.startsWith('watch:')) c.count('find:' + e.id, e.v ?? 1); onFind(c, e.id, e.v ?? 1); break;
         }
         case 'giant': c.flag('giant_' + e.id); break;
+        case 'named': {
+          const n = NAMED_MAP.get(e.id); if (!n) break; const book = (v.named ??= {}), r = (book[e.id] ??= { day: 0, sec: 0, tries: 0 }); r.tries++; if (!e.ok) break;
+          const first = !v.flags[e.id]; c.flag(e.id, (v.flags[e.id] ?? 0) + 1); if (v.flags.named_again) c.flag('named_again', 0); if (first || (e.v ?? 1e9) < r.sec) r.sec = e.v ?? 0; r.q = Math.max(r.q ?? 0, e.q ?? 0); c.emit({ k: 'named', id: e.id, first }); if (!first) break;
+          r.day = v.day; const boss = e.id.startsWith('yx_'), p = questReward(v.lv, boss ? 14 : 7); c.xp(p.xp); c.pearl(n.reward?.pearl ?? (boss ? 6 : 2)); c.mats(n.reward?.mats); break;
+        }
         case 'offline': { const sec = Math.max(0, Math.min(72 * 3600, e.v ?? 0)); c.count('offline', sec * c.fx('offRate')); grow(); break; }
       }
       return commit();
@@ -102,7 +108,7 @@ export function createProgress(save?: Save, opt: ProgressOpt = {}): Progress {
     holdMax: () => ship().hold, holdUsed: () => c.s.hold.reduce((a, f) => a + holdCost(f.tier), 0),
     serialize: () => JSON.stringify(c.s), shop: () => shelf(c), tokenShop: () => tokens(c), fx: (k) => c.fx(k as HomeFx), shipNow: ship,
     dialog: (id) => lines(c, id), talkable: (n) => talkable(c, n), rivalsIn: (r): FishInstance[] => c.s.rivals.filter((f) => (f.region ? f.region === r : c.sp(f.sp).regions.includes(r))),
-    seaFlags() { const f = { ...c.s.flags }; for (const q of c.s.quests) { const g = c.qmap.get(q.id)?.steps[q.step]?.goal; if (g?.g === 'catch' && g.sp && SPECIES_MAP.get(g.sp)?.tier === 9) f['lord_' + g.sp] = 1; } for (const [k, d] of Object.entries(c.s.dex)) if (d.n && SPECIES_MAP.get(k)?.tier === 9) f['lord_' + k] = 1; return f; },
+    seaFlags() { const f = { ...c.s.flags }; for (const q of c.s.quests) { const g = c.def(q.id)?.steps[q.step]?.goal; if (g?.g === 'catch' && g.sp && SPECIES_MAP.get(g.sp)?.tier === 9) f['lord_' + g.sp] = 1; } for (const [k, d] of Object.entries(c.s.dex)) if (d.n && SPECIES_MAP.get(k)?.tier === 9) f['lord_' + k] = 1; return f; },
     pending: () => pending(c), market: () => market(c),
     load(x) { c.s = repair(x); c.ev = []; c.zone = null; cache = null; settle(c); c.rev++; },
   };

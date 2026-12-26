@@ -23,11 +23,11 @@ export const find = (id: string, text: string, where: string, n = 1, ...lines: L
 /** 只看不钓 */
 export const watch = (zone: string, sec: number, text: string, o: { hours?: [number, number] }, ...lines: Lines): Step => { const w = at(zone); return st(text, { g: 'watch', region: w.region, zone, sec, ...o }, zone, ...lines); };
 type Extra = Omit<QuestDef['reward'], 'coin' | 'xp'>;
-interface Opt { giver?: string; need?: QuestDef['need']; intro?: Lines; outro?: Lines; reward?: Extra; line?: string; coin?: number }
+interface Opt { giver?: string; need?: QuestDef['need']; intro?: Lines; outro?: Lines; reward?: Extra; line?: string; coin?: number; later?: { flag: string; giver?: string; intro?: Lines; steps?: Record<number, Step> } }
 const build = (kind: 'main' | 'side', ch: number, region: RegionId, id: string, name: string, lv: number, min: number, o: Opt, steps: Step[]): QuestDef => {
   const p = questReward(lv, min);
   return { id, name, kind, chapter: ch, region, ...(o.giver ? { giver: o.giver } : {}), ...(o.need ? { need: o.need } : {}), ...(o.intro ? { intro: L(...o.intro) } : {}), ...(o.outro ? { outro: L(...o.outro) } : {}), steps,
-    reward: { coin: o.coin ?? p.coin, xp: p.xp, ...o.reward }, self: true, ...(kind === 'main' ? { auto: true } : {}), ...(o.line ? { line: o.line } : {}) };
+    reward: { coin: o.coin ?? p.coin, xp: p.xp, ...o.reward }, self: true, ...(kind === 'main' ? { auto: true } : {}), ...(o.line ? { line: o.line } : {}), ...(o.later ? { later: { ...o.later, intro: o.later.intro && L(...o.later.intro) } } : {}) };
 };
 /** 一章主线：按次序自动串起来，报酬等级随进度在本海等级带里爬升 */
 export function chapter(ch: number, region: RegionId, prev: string | null, list: [id: string, name: string, min: number, o: Opt, ...steps: Step[]][]): QuestDef[] {

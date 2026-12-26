@@ -11,6 +11,8 @@ import { refill } from './skills';
 import type { Sim } from './sim';
 
 const HOLD = 0.6, WAIT = 14, GAPE = 0.9;
+/** 张口那一下有多久：宽松度与窗口加成同样算数 */
+const gapeT = (S: Sim) => GAPE * clamp((S.setup.assist ?? 1) * Math.min(1.5, S.st.window), 0.8, 1.8);
 export function baitHold(S: Sim, dt: number) {
   const s = S.state, c = s.chain, f = s.fish; c.ready = s.phase === 'broken' && f.stamina < f.staminaMax * 0.6 && !!S.setup.predators && !S.setup.modules?.length && c.links.length < 9;
   if (c.ready && S.inp.bait) { c.hold = Math.min(1, c.hold + dt / HOLD); if (c.hold >= 1) start(S); } else c.hold = Math.max(0, c.hold - dt * 3);
@@ -35,7 +37,7 @@ export function chainStep(S: Sim, dt: number) {
   if (S.inp.reel) { if (C.quit) C.reel += dt; } else { C.quit = 1; C.reel = Math.max(0, C.reel - dt * 2); } s.chain.hold = clamp(C.reel / 1.2); if (C.reel >= 1.2) { cash(S); return; }
   for (let i = 0; i < a.length; i++) {
     const p = a[i]!, dx = f.x - p.x, dz = f.z - p.z, d = Math.hypot(dx, dz), lunge = C.sel === i;
-    if (lunge) { p.gape += dt / GAPE; const k = p.gape < 0.5 ? 3 : 6; p.x = damp(p.x, f.x - (dx / Math.max(0.1, d)) * p.inst.len * 0.5, k, dt); p.z = damp(p.z, f.z - (dz / Math.max(0.1, d)) * p.inst.len * 0.5, k, dt); p.y = damp(p.y, f.y - 0.3, k, dt); S.vibK = Math.max(S.vibK, 0.7 * p.gape); if (p.gape >= 1) { p.gape = 0; C.sel = -1; if (p.pest || ++C.tries >= 2) { steal(S); return; } p.interest = 0.35; S.hurt(3, 'pest'); S.fx('splash', 1); } continue; }
+    if (lunge) { p.gape += dt / gapeT(S); const k = p.gape < 0.5 ? 3 : 6; p.x = damp(p.x, f.x - (dx / Math.max(0.1, d)) * p.inst.len * 0.5, k, dt); p.z = damp(p.z, f.z - (dz / Math.max(0.1, d)) * p.inst.len * 0.5, k, dt); p.y = damp(p.y, f.y - 0.3, k, dt); S.vibK = Math.max(S.vibK, 0.7 * p.gape); if (p.gape >= 1) { p.gape = 0; C.sel = -1; if (p.pest || ++C.tries >= 2) { steal(S); return; } p.interest = 0.35; S.hurt(3, 'pest'); S.fx('splash', 1); } continue; }
     // 兴趣随距离涨：把饵送到它嘴边，它就先来；拖开，它就先等着
     p.interest = clamp(p.interest + dt * (0.05 + 0.34 * clamp(1 - d / 17) ** 1.2) * (C.t > 9 ? 1.6 : 1), 0, 1); const ang = (C.ang[i] = C.ang[i]! + dt * (0.22 + 0.06 * i) * (i % 2 ? -1 : 1)), R = (15 + p.inst.len * 0.4) * (1 - 0.45 * p.interest), hx = s.boat.x + S.hx * 14, hz = s.boat.z + S.hz * 14, tx = hx + Math.cos(ang) * R, tz = hz + Math.sin(ang) * R, m = Math.max(0.1, Math.hypot(tx - p.x, tz - p.z)), sp = Math.min(3 + p.inst.len * 0.2, m * 1.2); p.x += ((tx - p.x) / m) * sp * dt; p.z += ((tz - p.z) / m) * sp * dt; p.y = damp(p.y, Math.max(S.lo, -3 - p.inst.len * 0.15 + 2 * p.interest), 0.8, dt);
     if (p.interest >= 1 && C.sel < 0) { C.sel = i; p.gape = 0.001; }
@@ -46,9 +48,9 @@ export function chainStep(S: Sim, dt: number) {
 function cash(S: Sim) { const s = S.state; s.chain.predators.length = 0; s.chain.hold = 0; s.fish.stamina = 0; S.chain.sel = -1; landStart(S, false); }
 function steal(S: Sim) { const s = S.state; S.emit({ k: 'baitStolen' }); S.hurt(6, 'pest'); if (s.line.hp <= 0) return; S.stolen = true; S.end(s.chain.links.length ? 'landed' : 'fled'); }
 export function chainStrike(S: Sim, age: number) {
-  const s = S.state, C = S.chain, a = s.chain.predators, p = a[C.sel]; void age; if (!p) { S.emit({ k: 'strike', hit: false, power: 0 }); for (const q of a) q.interest = Math.max(0, q.interest - 0.25); return; }
+  const s = S.state, C = S.chain, a = s.chain.predators, p = a[C.sel]; if (!p) { S.emit({ k: 'strike', hit: false, power: 0 }); for (const q of a) q.interest = Math.max(0, q.interest - 0.25); return; }
   if (p.pest) { a.splice(C.sel, 1); C.ang.splice(C.sel, 1); C.sel = -1; S.emit({ k: 'strike', hit: true, power: 1 }); S.fx('splash', 1); return; } // 一竿子把捣乱的抽走
-  if (p.gape < 0.22) { p.gape = 0; p.interest = 0.45; C.sel = -1; S.emit({ k: 'strike', hit: false, power: 0 }); return; } take(S, p, p.gape >= 0.5 && p.gape <= 0.95 ? 'perfect' : 'good');
+  const g = p.gape - age / gapeT(S); if (g < 0.22) { p.gape = 0; p.interest = 0.45; C.sel = -1; S.emit({ k: 'strike', hit: false, power: 0 }); return; } take(S, p, g >= 0.5 && g <= 0.95 ? 'perfect' : 'good');
 }
 /** 换环：弦韧、劲、冷却、记忆、役鱼都留着，流派资源留一半，负面清空 */
 function take(S: Sim, p: PredatorShadow, g: Grade) {

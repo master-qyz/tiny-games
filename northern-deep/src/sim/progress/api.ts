@@ -33,6 +33,8 @@ export interface Save {
   soulGift?: Record<SpeciesId, 1 | 2 | 3>; // 任务或早得规则直接给的鱼魄阶
   shopDay?: number; shopBuy?: Record<string, number>; /** 正站在雾里游商的货担前；主循环开关，不必存 */ fogShop?: boolean; // 今日货架上已买的数量
   tea?: { id: string; day: number } | null;
+  /** 名册：见过的那一回。见没见过以 flags[id] 为准 */ named?: Record<string, { day: number; sec: number; tries: number; /** 见成时的品相 */ q?: number }>;
+  /** 今天放走过的鱼种（换日清空） */ freedDay?: { day: number; sp: SpeciesId[] };
 }
 export type Cmd =
   | { c: 'sell'; uids: string[] | 'all' } | { c: 'keep'; uid: string /* 入塘 */ } | { c: 'free'; uid: string }
@@ -59,11 +61,12 @@ export type PEvent =
   | { k: 'quest'; id: string; state: 'new' | 'step' | 'ready' | 'done' } | { k: 'contract'; id: string; state: 'step' | 'ready' | 'done' }
   | { k: 'region'; id: RegionId } | { k: 'flag'; id: string; v: number } | { k: 'chain'; name: string; first: boolean } | { k: 'rival'; sp: SpeciesId } | { k: 'full' } | { k: 'dialog'; id: string }
   // 追加
+  | { k: 'named'; id: string; first: boolean } /* 名册添了一页 */
   | { k: 'ach'; id: string; name: string } | { k: 'home'; id: string; lv: number } | { k: 'pond'; uid: string; lv: number } | { k: 'note'; text: string } | { k: 'checkpoint'; sp: SpeciesId; phase: number };
 /** 价目：price() 与货架共用 */
 export interface Cost { coin?: number; mats?: Partial<Record<MatId, number>>; pearl?: number; token?: number }
 export interface ShopItem { id: string; kind: 'gear' | 'bait' | 'mat' | 'paint' | 'special'; name: string; desc: string; cost: Cost; /** 今日剩余，缺省不限 */ left?: number; /** 今日特供 */ today?: boolean; owned?: boolean }
-export interface QuestView { def: QuestDef; state: 'open' | 'active' | 'ready' | 'done'; step: number; text: string; prog: [number, number][]; at?: { region: RegionId; x?: number; z?: number; harbor?: string } }
+export interface QuestView { def: QuestDef; state: 'open' | 'active' | 'ready' | 'done'; step: number; text: string; prog: [number, number][]; at?: { region: RegionId; x?: number; z?: number; harbor?: string }; /** 要见的人眼下哪儿都找不到：他的去向（text 也换成这句，at 留空） */ away?: string }
 export interface Progress {
   readonly s: Readonly<Save>;
   /** 返回不可执行的原因（中文），可执行为 null */
@@ -72,7 +75,7 @@ export interface Progress {
   /** 结算一竿（含断线：每环计精通与半经验，可能留下老相识与检查点） */
   addCatch(r: FightResult, at: { region: RegionId; zone?: string; env: EnvState; /** 追加：咬钩的那条（FightSetup.fish），left 时结果里没有它，请补上 */ fish?: FishInstance }): PEvent[];
   /** 时间、位置推进：到港、入海域、秘境、过夜 */
-  arrive(e: { kind: 'dock' | 'sea' | 'zone' | 'day' | 'find' | 'giant' | /* 追加：离线 v 秒 */ 'offline'; id: string; v?: number; /** 追加：给了才能判 go / watch 目标的天气 */ env?: EnvState }): PEvent[];
+  arrive(e: { kind: 'dock' | 'sea' | 'zone' | 'day' | 'find' | 'giant' | /* 追加：离线 v 秒 */ 'offline' | /* 追加：会过一条有名字的鱼。ok 见成了没有，v 用时，q 品相 */ 'named'; id: string; v?: number; ok?: boolean; q?: number; /** 追加：给了才能判 go / watch 目标的天气 */ env?: EnvState }): PEvent[];
   tick(dt: number): void;
   loadout(extra?: { def: Passive; lv: number }[]): Loadout;
   soulRank(sp: SpeciesId): 0 | 1 | 2 | 3;

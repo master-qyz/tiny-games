@@ -21,7 +21,7 @@ import { skillsInit, skillsStep, useSkill } from './skills';
 
 const fin = (x: unknown, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 /** 精力的校准：让「强度等于装备、构筑成型」的中等玩家落在 TTK 附近。按体型级 */
-const CAL = [1, 1.1, 1.36, 1.4, 1.34, 1.42, 1.35, 1.52, 1.46, 1.24, 1.24];
+const CAL = [1, 1.19, 1.52, 1.75, 1.58, 1.76, 1.65, 1.97, 1.94, 1.55, 1.55];
 const NONE: string[] = [];
 
 export class Sim implements FightSimApi {
@@ -31,11 +31,11 @@ export class Sim implements FightSimApi {
   readonly inp: Required<Pick<FightInput, 'amt' | 'strikeAge' | 'cut'>> & FightInput = { lean: [0, 0], reel: false, give: false, amt: 1, strike: false, strikeAge: 0, skill: 0, bait: false, cut: false };
   // ── 物理 ──
   T = 0; jolt = 0; hx = 0; hz = -1; dh = 10; bvx = 0; bvz = 0; byr = 0; rollV = 0; reelV = 0; pullQ = 0; pullV = 0; pulled = 0; thrust = 0; anchorT = 0; helm = false; aground = false; shoreT = 0;
-  floor = 20; floorTo = 20; floorT = 0; shoal = 0; lo = -20; hi = -0.2; yawR = 0; viewR = 0; vibK = 0; vibF = -1; weedT = 0; prot = false; slow = 1; force = 1; forceB = 1;
+  floor = 20; floorTo = 20; floorT = 0; shoal = 0; lo = -20; hi = -0.2; yawR = 0; viewR = 0; vibK = 0; vibF = -1; weedT = 0; prot = false; slow = 1; force = 1; forceB = 1; /** 虚：满弦那一截还剩几成 */ soft = 1;
   // ── 手 ──
   stun = 0; buf = false; lastSwing = -9; lastEff = -9; swings = [-9, -9, -9]; fresh = 1; numb = 0;
   // ── 数值 ──
-  dirty = true; hpScale = 1; readonly g: number; readonly pw: number; hurtK = 1; slackT = 0; safeT = 0; sweetT = 0; redT = 0; drainAcc = 0; drainT = 0; hurtAcc = 0; hurtT = 0; hurtSrc: HurtSrc = 'over'; snaps = 0; snapPend = false; breakPend = false; wasLow = false; heals: [number, number][] = [];
+  dirty = true; hpScale = 1; readonly g: number; readonly pw: number; hurtK = 1; woundT = -1; /** 连着失手几回；亲手拆中一招才清，鱼魄代拆的不算 */ slips = 0; slackT = 0; safeT = 0; sweetT = 0; redT = 0; drainAcc = 0; drainT = 0; hurtAcc = 0; hurtT = 0; hurtSrc: HurtSrc = 'over'; snaps = 0; snapPend = false; breakPend = false; wasLow = false; heals: [number, number][] = [];
   shatter = 0; /** 役鱼的口劲，见 companions */ crowd = 0; qMul = 1; qGain = 1; started = false;
   slows: { scale: number; left: number }[] = [];
   timers: { at: number; f: () => void }[] = [];
@@ -164,10 +164,10 @@ export class Sim implements FightSimApi {
 
   /** 拉力系数：强度差、脾气、弦强、缚与虚 */
   private forces() {
-    const s = this.state; let snare = 0, chill = 0, freeze = false; for (const x of s.fish.statuses) { if (x.id === 'snare') snare = x.stacks; else if (x.id === 'chill') chill = x.stacks; else if (x.id === 'freeze') freeze = true; }
+    const s = this.state; let snare = 0, chill = 0, weak = 0, freeze = false; for (const x of s.fish.statuses) { if (x.id === 'snare') snare = x.stacks; else if (x.id === 'chill') chill = x.stacks; else if (x.id === 'weak') weak = x.stacks; else if (x.id === 'freeze') freeze = true; }
     if (this.pendHook) { const g = this.pendHook; this.pendHook = null; this.ctxs.fire1('hooked', { grade: g }); }
     const q = this.st.status * (s.fish.inst.tier >= 9 ? 0.6 : 1); this.slow = freeze ? 0.08 : Math.max(0.35, 1 - STATUS.chill.k.slow! * chill * q);
-    this.force = clamp((this.forceB / this.st.strength) * Math.max(0.4, 1 - STATUS.snare.k.pull! * snare * q) * (1 + 0.15 * s.line.ice * (1 - this.st.resCold)), 0.3, 2.6) * (freeze ? 0.35 : 1);
+    this.soft = Math.max(0.4, 1 - STATUS.weak.k.jolt! * weak * q); this.force = clamp((this.forceB / this.st.strength) * Math.max(0.4, 1 - STATUS.snare.k.pull! * snare * q) * (1 + 0.15 * s.line.ice * (1 - this.st.resCold)), 0.3, 2.6) * (freeze ? 0.35 : 1);
   }
   private limp() {
     const b = this.b, f = this.state.fish; b.anim = 'limp'; b.pull = 0.16; b.drag = 0.05; b.vert = clamp((-0.5 - f.y) * 0.5, -0.4, 1.6); b.roll = 2.75 + 0.18 * Math.sin(this.state.t * 2.1); b.fo = -1; b.fl = 0.25; b.turn = 1.4;
@@ -205,7 +205,7 @@ export class Sim implements FightSimApi {
     if (q === 'red' && !this.prot && !broken) { this.hurt(3 * st.redCost * dt, 'red'); this.redT += dt; if (s.quality > 0) s.quality = Math.max(0, s.quality - 0.9 * dt); } else this.redT = q === 'over' ? this.redT + dt : 0;
     if (T > 1 && !this.prot && !broken) this.hurt(22 * (1 + (T - 1) * 4) * dt, 'over');
     if (l.heat > 0.15) this.hurt(3 * l.heat * (1 - st.resHeat) * dt, 'env', ['heat']);
-    this.sweetT = q === 'sweet' ? this.sweetT + dt : 0; if (broken) this.regen(REGEN.broken * dt); else if (this.sweetT > 3) this.regen(REGEN.sweet * dt);
+    this.sweetT = q === 'sweet' ? this.sweetT + dt : 0; if (broken) this.regen(REGEN.broken * dt); else if (this.sweetT > 3 && s.t > this.woundT) this.regen(REGEN.sweet * dt);
     if (this.hurtAcc > 0 && (this.hurtT += dt) > 0.4) this.flushHurt();
     // 脱钩
     if (r && r.h.safe && r.m.phase !== 'end') this.safeT = 0.4; else this.safeT = Math.max(0, this.safeT - dt);
@@ -262,10 +262,12 @@ export class Sim implements FightSimApi {
     if (!this.wasLow && l.hp < l.hpMax * 0.3) { this.wasLow = true; this.ctxs.fire0('low'); } if (l.hp <= 0) { l.hp = 0; this.snapPend = true; }
   }
   private flushHurt() { this.emit({ k: 'hurt', v: this.hurtAcc, src: this.hurtSrc }); this.hurtAcc = 0; this.hurtT = 0; }
-  private regen(v: number) { const l = this.state.line; l.hp = Math.min(l.hpMax, l.hp + v); }
-  heal(v: number, src = 'heal') {
+  /** 七级往上的鱼不陪一根筋的人耗：连着失手，从第三下起一下比一下重，回弦也按同样的倍数打折，最多四倍 */
+  get nag() { return this.state.fish.inst.tier >= 7 ? 1 + 0.4 * clamp(this.slips - 2, 0, 7.5) : 1; }
+  private regen(v: number) { const l = this.state.line; l.hp = Math.min(l.hpMax, l.hp + v / this.nag); }
+  heal(v: number, src = 'heal', full = false) {
     const s = this.state, l = s.line; if (this.ctxs.inMod || !(v > 0) || !Number.isFinite(v)) return; const hs = this.heals; while (hs.length && hs[0]![0] < s.t - 10) hs.shift(); let got = 0; for (const h of hs) got += h[1];
-    const full = Math.min(v, Math.max(0, 14 - got)), x = full + (v - full) * 0.3; hs.push([s.t, v]); const was = l.hp; l.hp = Math.min(l.hpMax, l.hp + x); if (l.hp > was) { this.rs.healBySrc[src] = (this.rs.healBySrc[src] ?? 0) + l.hp - was; this.emit({ k: 'heal', v: l.hp - was }); }
+    const top = full ? v : Math.min(v, Math.max(0, 14 - got)), x = (top + (v - top) * 0.3) / (full ? 1 : this.nag); if (!full) hs.push([s.t, v]); const was = l.hp; l.hp = Math.min(l.hpMax, l.hp + x); if (l.hp > was) { this.rs.healBySrc[src] = (this.rs.healBySrc[src] ?? 0) + l.hp - was; this.emit({ k: 'heal', v: l.hp - was }); }
   }
   gainJin(v: number) { const s = this.state; if (Number.isFinite(v)) s.jin = clamp(s.jin + (v > 0 ? v * this.st.jinGain : v), 0, s.jinMax); }
   unhook(v: number) { const l = this.state.line; if (Number.isFinite(v)) l.hook = clamp(l.hook + v, 0, 100); }
@@ -294,7 +296,7 @@ export class Sim implements FightSimApi {
     else { const max = Math.max(1, o.max ?? n); b = { id, name, stacks: Math.min(max, n), max, t: 0, dur }; if (o.mods) b.mods = o.mods; if (o.bad) b.bad = true; if (o.icon) b.icon = o.icon; bs.push(b); this.emit({ k: 'buff', id, on: true }); }
     if (b.mods) this.dirty = true;
   }
-  unbuff(id: string) { const a = this.state.buffs; for (let i = 0; i < a.length; i++) if (a[i]!.id === id) { const b = a[i]!; a.splice(i, 1); if (b.mods) this.dirty = true; if (id === 'weed') this.weedT = 0; if (id === 'burrowed') this.ai.burrow = 0; this.emit({ k: 'buff', id, on: false }); return; } }
+  unbuff(id: string) { const a = this.state.buffs; for (let i = 0; i < a.length; i++) if (a[i]!.id === id) { const b = a[i]!; a.splice(i, 1); if (b.mods) this.dirty = true; if (id === 'weed') this.weedT = 0; if (id === 'burrowed') this.ai.burrow = 0; if (id === 'numb') this.numb = 0; this.emit({ k: 'buff', id, on: false }); return; } }
   hasBuff(id: string) { for (const b of this.state.buffs) if (b.id === id) return b.stacks; return 0; }
   ail(id: string) {
     const a = AILMENTS[id]; if (!a) return; const st = this.st, res = id === 'heat' ? st.resHeat : id === 'ice' ? st.resCold : id === 'numb' ? st.resShock : 0, dur = a.dur * (1 - res);
@@ -323,7 +325,7 @@ export class Sim implements FightSimApi {
     const s = this.state, r = this.rs, won = outcome === 'landed' || outcome === 'released', res: Record<string, number> = {}; for (const x of s.resources) res[x.id] = x.v;
     const links = [...s.chain.links], beaten = !this.stolen && (won || this.lastPhase === 'baiting'); if (beaten) links.push({ inst: s.fish.inst, quality: this.quality() });
     const o: FightResult = { ...r, outcome, time: s.t - this.t0, links, quality: this.quality(), phase: s.giant?.phase ?? s.fish.stage, end: { hp: Math.max(0, s.line.hp), hpMax: s.line.hpMax, jin: s.jin, res, store: this.ctxs.stores() } };
-    if (!won && s.fish.hooked && !beaten && !this.stolen) o.lost = s.fish.inst; return o;
+    if (!won && s.fish.hooked && !beaten && !this.stolen) o.lost = s.fish.inst; if (this.setup.taught) o.taught = [...this.setup.taught]; return o;
   }
   private lastPhase: FightState['phase'] = 'bite';
   quality() { return clamp(this.state.quality * this.qMul, 0, 100); }

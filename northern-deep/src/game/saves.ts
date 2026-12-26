@@ -11,6 +11,8 @@ export const SLOTS = [1, 2, 3];
 const CUR = 'northern-deep.slot';
 const stores = new Map<number, SaveStore>();
 export const store = (n: number): SaveStore => { let s = stores.get(n); if (!s) stores.set(n, (s = createSaveStore(raw, () => Date.now(), `northern-deep.s${n}`))); return s; };
+/** 本机存储里的这个键是哪一册的；不是存档就返回 0 */
+export const slotOfKey = (k: string | null): number => +(/^northern-deep\.s(\d)\.[ab]$/.exec(k ?? '')?.[1] ?? 0);
 export const currentSlot = (): number | null => { const v = Number(raw.get(CUR)); return SLOTS.includes(v) ? v : null; };
 export const setSlot = (n: number) => { try { raw.set(CUR, String(n)); } catch { /* 满了也不碍事 */ } };
 const ago = (t: number) => { const s = (Date.now() - t) / 1000; return s < 90 ? '刚才' : s < 3600 ? `${Math.round(s / 60)} 分钟前` : s < 86400 ? `${Math.round(s / 3600)} 小时前` : `${Math.round(s / 86400)} 天前`; };

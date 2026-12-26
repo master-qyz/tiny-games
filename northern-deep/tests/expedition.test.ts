@@ -86,5 +86,6 @@ describe('远航：海市与归岛', () => {
     rush(r); expect(r.s.over!.win).toBe(true); settle(p); settle(p); expect(p.s.expedition).toMatchObject({ best: 1, wins: 1 }); expect(p.s.token).toBe(r.s.over!.token); expect(r.s.over!.token).toBeGreaterThanOrEqual(12); closeExpedition(p); expect(expeditionOf(p)).toBeNull();
     const g = tokenGoods(p).filter((x) => x.token <= p.s.token)[0]!, had = p.s.token; expect(buyToken(p, g.id)).toBeNull(); expect(p.s.token).toBe(had - g.token); expect(buyToken(p, g.id)).toBe('你已经有了'); expect(tokenGoods(p).find((x) => x.id === g.id)!.owned).toBe(true);
     const lost = startExpedition(p, { school: 'bengshan', tier: 2, seed: 6 }); expect(lost.s.tier).toBe(2); rush(lost, 2); expect(lost.s.over!.why).toBe('snapped'); closeExpedition(p); expect(p.s.expedition.best).toBe(1);
+    const q = createProgress(), x0 = q.s.xp, l0 = q.s.lv; for (let i = 0; i < 5; i++) { const e = startExpedition(q, { school: 'bengshan', seed: 7 + i }); if (i > 1) e.choose(e.choices()[0]!.id); e.end(); closeExpedition(q); } expect(q.s.expedition.runs).toBe(5); expect([q.s.xp, q.s.lv, q.s.token], '解缆就归航，不能当经验刷').toEqual([x0, l0, 0]);
   });
 });

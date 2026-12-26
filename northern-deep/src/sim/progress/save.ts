@@ -12,7 +12,7 @@ import { MAX_LV } from './economy';
 import { packText, unpackText, unwrap, wrap } from './codec';
 import type { Save, SaveStorage } from './api';
 
-type Added = 'bag' | 'count' | 'ach' | 'track' | 'paints' | 'soulGift' | 'shopDay' | 'shopBuy' | 'tea';
+type Added = 'bag' | 'count' | 'ach' | 'track' | 'paints' | 'soulGift' | 'shopDay' | 'shopBuy' | 'tea' | 'named';
 /** 运行时的存档：追加字段一定在 */
 export type FullSave = Save & Required<Pick<Save, Added>>;
 export const PRESETS = 5;
@@ -27,7 +27,7 @@ export function newSave(seed = 1): FullSave {
     gear, baits: base.bait ? { [base.bait]: 20 } : {}, mats: {}, ships: ['sanban'], ship: 'sanban', shipMods: {}, paint: 'plain',
     presets, preset: 0, dex: {}, hold: [], pond: [], home: {}, homeAt: 0, quests: [], done: [], flags: {}, board: [], boardDay: 0, rivals: [],
     fam: {}, taught: [], chains: [], records: {}, expedition: { best: 0, runs: 0, wins: 0, unlocks: [] },
-    bag: {}, count: {}, ach: [], track: null, paints: ['plain'], soulGift: {}, shopDay: 0, shopBuy: {}, tea: null,
+    bag: {}, count: {}, ach: [], track: null, paints: ['plain'], soulGift: {}, shopDay: 0, shopBuy: {}, tea: null, named: {},
   };
 }
 
@@ -71,6 +71,9 @@ export function repair(raw: unknown): FullSave {
   s.tea = isObj(o.tea) && typeof o.tea.id === 'string' ? { id: o.tea.id, day: num(o.tea.day, 0) } : null;
   const x = isObj(o.expedition) ? o.expedition : {}; s.expedition = { best: num(x.best, 0), runs: num(x.runs, 0), wins: num(x.wins, 0), unlocks: strs(x.unlocks), ...(x.run ? { run: x.run } : {}) };
   if (isObj(o.checkpoint) && typeof o.checkpoint.sp === 'string') s.checkpoint = { sp: o.checkpoint.sp, phase: num(o.checkpoint.phase, 0) }; else delete s.checkpoint;
+  delete s.fogShop; // 站没站在货担前由主循环说了算
+  s.named = {}; if (isObj(o.named)) for (const [k, e] of Object.entries(o.named)) if (isObj(e)) s.named[k] = { day: num(e.day, 0), sec: num(e.sec, 0), tries: num(e.tries, 0), ...(typeof e.q === 'number' ? { q: num(e.q, 0, 0, 100) } : {}) };
+  if (isObj(o.freedDay)) s.freedDay = { day: num(o.freedDay.day, 0), sp: strs(o.freedDay.sp) }; else delete s.freedDay;
   return s;
 }
 function fixPreset(raw: unknown, d: Preset, s: Pick<Save, 'gear'>): Preset {

@@ -114,6 +114,7 @@ describe('任务', () => {
     let p = g({ g: 'watch', region: 'qingluo', zone: 'q1', sec: 5 }); for (let i = 0; i < 5; i++) p.arrive({ kind: 'find', id: 'watch:q1', v: 1 }); expect(p.s.done).toEqual(['z']);
     p = g({ g: 'go', region: 'qingluo', zone: 'q7', hours: [4, 7] }); p.arrive({ kind: 'zone', id: 'q7' }); expect(p.s.done).toEqual([]); W(p).time = 5; p.tick(1.1); expect(p.s.done).toEqual(['z']);
     p = g({ g: 'rest', n: 1 }); p.arrive({ kind: 'dock', id: 'home' }); const d = p.s.day; ok(p, { c: 'rest', until: 6 }); expect(p.s.day).toBe(d + 1); expect(p.s.done).toEqual(['z']);
+    p = g({ g: 'rest', n: 1 }); p.arrive({ kind: 'dock', id: 'home' }); W(p).time = 1.5; const d2 = p.s.day; ok(p, { c: 'rest', until: 6 }); expect(p.s.day).toBe(d2); expect(p.s.done, '后半夜才睡也算一夜').toEqual(['z']); p = g({ g: 'rest', n: 1 }); p.arrive({ kind: 'dock', id: 'home' }); W(p).time = 9; ok(p, { c: 'rest', until: 17.2 }); expect(p.s.done, '白天打盹不算').toEqual([]);
     p = g({ g: 'level', n: 5 }); expect(p.s.done).toEqual(['z']); p = g({ g: 'find', id: 'plate', n: 2 }); p.arrive({ kind: 'find', id: 'plate' }); p.arrive({ kind: 'find', id: 'plate' }); expect(p.s.done).toEqual(['z']);
     p = g({ g: 'free', n: 1, sp: 'shiban' }); p.addCatch(result([fish('shiban')], {}, 60, 'released'), at()); expect(p.s.done).toEqual(['z']); p = g({ g: 'free', n: 1 }); p.addCatch(result([fish('shiban')]), at()); ok(p, { c: 'free', uid: p.s.hold[0]!.uid }); expect(p.s.done).toEqual(['z']);
   });
@@ -129,6 +130,11 @@ describe('买卖与养成', () => {
     const p = rich((s) => { s.home = { qinfang: 3 }; }); p.arrive({ kind: 'dock', id: 'home' }); W(p).hold = [{ ...fish('shiban'), q: 50 }]; const v = p.sellValue(p.s.hold[0]!), c0 = p.s.coin; ok(p, { c: 'sell', uids: 'all' }); expect(p.s.coin).toBe(c0 + v); expect(p.s.ach).toContain('sell1');
     ok(p, { c: 'buy', id: 'rod3' }); expect(p.can({ c: 'buy', id: 'rod3' })).toMatch(/已经有/); expect(p.can({ c: 'equip', slot: 'reel', id: 'rod3' })).toBeTruthy(); const g0 = p.loadout().gear; ok(p, { c: 'equip', slot: 'rod', id: 'rod3' }); expect(p.loadout().gear).toBeGreaterThan(g0);
     for (let i = 0; i < 7; i++) ok(p, { c: 'temper', id: 'rod3' }); expect(p.can({ c: 'temper', id: 'rod3' })).toMatch(/炉火/); expect(p.can({ c: 'forge', id: 'rod2' })).toBeTruthy(); ok(p, { c: 'forge', id: 'rod3' }); expect(p.s.gear.rod3!.forge).toBe(4); ok(p, { c: 'craft', id: 'rod4' }); expect(p.s.gear.rod4).toBeTruthy();
+  });
+  it('换船先看舱：装不下就不让换，买新船也不倒掉一条鱼', () => {
+    const p = rich((s) => { s.ships = ['sanban', 'wupeng', 'louchuan']; s.ship = 'louchuan'; }); p.arrive({ kind: 'dock', id: 'home' }); const small = () => { W(p).ship = 'sanban'; const n = p.holdMax(); W(p).ship = 'louchuan'; return n; }, n = small(); expect(p.holdMax()).toBeGreaterThan(n + 1); W(p).hold = Array.from({ length: n + 1 }, () => ({ ...fish('shading'), q: 50 }));
+    expect(p.can({ c: 'ship', id: 'sanban' })).toMatch(/装不下/); p.run({ c: 'ship', id: 'sanban' }); expect(p.s.ship).toBe('louchuan'); W(p).hold = W(p).hold.slice(1); ok(p, { c: 'ship', id: 'sanban' }); p.addCatch(result([], {}, 60, 'left'), at()); expect(p.s.hold).toHaveLength(n);
+    const b = rich((s) => { s.ships = ['sanban', 'louchuan']; s.ship = 'louchuan'; for (const k in s.gear) s.gear[k] = { plus: 10, forge: 9 }; }); W(b).hold = Array.from({ length: b.holdMax() }, () => ({ ...fish('shading'), q: 50 })); const full = b.holdMax(); b.arrive({ kind: 'dock', id: 'home' }); const e = ok(b, { c: 'buyShip', id: 'wupeng' }); expect(b.s.ships).toContain('wupeng'); expect(b.s.ship).toBe('louchuan'); expect(has(e, 'note')).toBe(true); expect(b.s.hold).toHaveLength(full);
   });
   it('学谱：层数门槛、变招二选一、洗点会摘技能', () => {
     const p = rich(); ok(p, { c: 'learn', node: 'bengshan.a1' }); expect(p.can({ c: 'learn', node: 'bengshan.p2' })).toMatch(/3 点/); ok(p, { c: 'learn', node: 'bengshan.a1' }); expect(p.can({ c: 'learn', node: 'bengshan.a1' })).toMatch(/二选一/); ok(p, { c: 'learn', node: 'bengshan.a1', variant: 4 }); expect(p.points().used).toBe(3); ok(p, { c: 'learn', node: 'bengshan.a1', variant: 3 }); expect(p.points().used).toBe(3);
@@ -152,6 +158,10 @@ describe('买卖与养成', () => {
 });
 
 describe('雾里的货担', () => {
+  it('买走一件不等于重抽货架：余下的货与价钱当天不变，买光为止', () => {
+    const p = createProgress(newSave(4)); p.run({ c: 'gain', coin: 1e7, xp: 0 }); const s = p.s as { docked: string | null; fogShop?: boolean }; s.docked = null; s.fogShop = true; const sig = () => p.shop().map((x) => `${x.id}:${x.cost.coin}`), was = sig(); let n = 0;
+    for (; n < 40; n++) { const it0 = p.shop().find((x) => !p.can({ c: 'buy', id: x.id })); if (!it0) break; p.run({ c: 'buy', id: it0.id }); expect(sig()).toEqual(was); } expect(n).toBe(was.length);
+  });
   it('海上没靠岸也能买，收摊后就买不成', () => {
     const p = createProgress(newSave(3)); p.run({ c: 'gain', coin: 1e6, xp: 0 }); const s = p.s as { docked: string | null; fogShop?: boolean }; s.docked = null; s.fogShop = true;
     const L = p.shop(); expect(L.length).toBeGreaterThanOrEqual(2); const it0 = L[0]!; expect(p.can({ c: 'buy', id: it0.id })).toBeNull(); p.run({ c: 'buy', id: it0.id }); expect(p.s.gear[it0.id]).toBeTruthy();

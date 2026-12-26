@@ -13,7 +13,7 @@ import { SLOT_LV } from '../build/api';
 import type { Preset, SkillNode } from '../build/api';
 import { contractNeed, payout, refill, TAKE_MAX } from './board';
 import { build } from './deps';
-import { baseXp, forgeCost, perHour, questReward, temperCost } from './economy';
+import { baseXp, forgeCost, holdCost, perHour, questReward, temperCost } from './economy';
 import type { Cmd, Cost, ShopItem } from './api';
 import type { Core } from './core';
 import { collect, feedXp, growFish, pending } from './home';
@@ -72,6 +72,8 @@ function checkSlot(e: Env, x: Extract<Cmd, { c: 'slot' }>): string | null {
   }
 }
 
+/** 舱里现有的鱼，换到这条船上装不装得下 */
+const fitsHold = (c: Core, id: ShipId) => c.s.hold.reduce((a, f) => a + holdCost(f.tier), 0) <= shipStats(id, c.s.shipMods, c.fx('hold')).hold;
 export function check(e: Env, x: Cmd): string | null {
   const { c } = e, s = c.s, r = build().registry;
   switch (x.c) {
@@ -95,15 +97,15 @@ export function check(e: Env, x: Cmd): string | null {
     case 'slot': return checkSlot(e, x);
     case 'preset': return x.i < 0 || x.i >= s.presets.length ? '没有这套方案' : x.i && !isOpen('preset', s.lv) ? '七级之后才能换方案' : null;
     case 'presetName': return s.presets[x.i] ? (x.name.trim() ? null : '总得有个名字') : '没有这套方案';
-    case 'ship': return docked(c) ?? (s.ships.includes(x.id) ? null : '你没有这艘船');
+    case 'ship': return docked(c) ?? (!s.ships.includes(x.id) ? '你没有这艘船' : fitsHold(c, x.id) ? null : '舱里的鱼装不下，先去卖掉几尾');
     case 'buyShip': { const d = docked(c); if (d) return d; const h = SHIPS[x.id]; if (!h) return '没有这艘船'; if (s.ships.includes(x.id)) return '你已经有了'; if (!h.price) return '这艘船不卖'; if (e.gear() < h.gearReq - 0.01) return `鲁大脚摇头：装备到 ${h.gearReq} 阶再来开它`; return c.lack(costOf(c, x.id)!); }
     case 'mod': { const d = docked(c); if (d) return d; const m = SHIPMOD_MAP.get(x.id), lv = s.shipMods[x.id] ?? 0; if (!m) return '没有这项改装'; if (!s.ships.includes(m.ship)) return '你没有这艘船'; if (lv >= MOD_MAX) return '已经改到顶了'; if (lv >= c.fx('modCap')) return '归岛的船坞还得再扩一级'; return c.lack(costOf(c, 'mod:' + x.id)!); }
     case 'paint': return s.paints.includes(x.id) ? null : '你还没有这桶漆';
     case 'build': { const d = atHome(c); if (d) return d; const b = buildCost(c, x.id); if (!b) return HOME_MAP.has(x.id) ? '已经修到顶了' : '没有这座建筑'; return s.lv < b.lv ? `${b.lv} 级才能动工` : c.lack(b.cost); }
     case 'collect': { const d = atHome(c); if (d) return d; const p = pending(c); return p.coin || Object.keys(p.mats).length || Object.keys(p.baits).length ? null : '还没攒下什么'; }
-    case 'accept': { const b = s.board.find((q) => q.id === x.id); if (b) return b.taken ? '已经揽下了' : s.board.filter((q) => q.taken).length >= TAKE_MAX ? `一次最多揽 ${TAKE_MAX} 份` : null; const q = c.qmap.get(x.id); return q && available(c, q) ? null : '现在接不了'; }
+    case 'accept': { const b = s.board.find((q) => q.id === x.id); if (b) return b.taken ? '已经揽下了' : s.board.filter((q) => q.taken).length >= TAKE_MAX ? `一次最多揽 ${TAKE_MAX} 份` : null; const q = c.def(x.id); return q && available(c, q) ? null : '现在接不了'; }
     case 'turnin': { const b = s.board.find((q) => q.id === x.id); if (b) return !b.taken ? '还没揽下呢' : b.prog < contractNeed(b.want) ? '还没做完' : docked(c); return canTurnin(c, x.id) ? null : '还没做完'; }
-    case 'drop': { if (s.board.some((q) => q.id === x.id && q.taken)) return null; const q = c.qmap.get(x.id); return !q || !s.quests.some((z) => z.id === x.id) ? '你没有接这件事' : q.kind === 'main' ? '这件事放不下' : null; }
+    case 'drop': { if (s.board.some((q) => q.id === x.id && q.taken)) return null; const q = c.def(x.id); return !q || !s.quests.some((z) => z.id === x.id) ? '你没有接这件事' : q.kind === 'main' ? '这件事放不下' : null; }
     case 'refreshBoard': return docked(c) ?? c.lack(costOf(c, 'refreshBoard')!);
     case 'talk': case 'flag': return null;
     case 'gain': return (x.coin ?? 0) < 0 && s.coin < -x.coin! ? '钱不够' : null;
@@ -131,7 +133,7 @@ export function exec(e: Env, x: Cmd) {
     case 'keep': { const f = s.hold.find((q) => q.uid === x.uid)!; s.hold = s.hold.filter((q) => q !== f); const { q: _q, cm: _m, ...rest } = f; void _q; void _m; s.pond.push({ ...rest, lv: 1, xp: 0 }); c.emit({ k: 'pond', uid: f.uid, lv: 1 }); break; }
     case 'free': {
       const f = s.hold.find((q) => q.uid === x.uid) ?? s.pond.find((q) => q.uid === x.uid)!; s.hold = s.hold.filter((q) => q.uid !== x.uid); s.pond = s.pond.filter((q) => q.uid !== x.uid);
-      for (const p of s.presets) p.companions = p.companions.map((q) => (q === x.uid ? null : q)); if (f.tier >= 2) c.count('freed'); c.xp(baseXp(f.tier, f.pow) * 0.3); onFree(c, f.sp, f.tier, f.mood); break;
+      for (const p of s.presets) p.companions = p.companions.map((q) => (q === x.uid ? null : q)); c.freed(f.sp, f.tier); c.xp(baseXp(f.tier, f.pow) * 0.3); onFree(c, f.sp, f.tier, f.mood); break;
     }
     case 'feed': { const f = s.pond.find((q) => q.uid === x.uid)!, m = s.hold.find((q) => q.uid === x.food)!; s.hold = s.hold.filter((q) => q !== m); growFish(c, f, feedXp(m.tier, m.pow, m.q)); break; }
     case 'buy': take(c, shelf(c).find((q) => q.id === x.id)!, x.n ?? 1); break;
@@ -148,23 +150,23 @@ export function exec(e: Env, x: Cmd) {
     case 'preset': s.preset = x.i; break;
     case 'presetName': s.presets[x.i]!.name = x.name.trim().slice(0, 12); break;
     case 'ship': s.ship = x.id; break;
-    case 'buyShip': c.pay(costOf(c, x.id)!); c.item(x.id); s.ship = x.id; break;
+    case 'buyShip': c.pay(costOf(c, x.id)!); c.item(x.id); if (fitsHold(c, x.id)) s.ship = x.id; else c.emit({ k: 'note', text: '船买下了，舱里的鱼装不下，先不换' }); break;
     case 'mod': c.pay(costOf(c, 'mod:' + x.id)!); s.shipMods[x.id] = (s.shipMods[x.id] ?? 0) + 1; c.count('modded'); break;
     case 'paint': if (PAINT_MAP.has(x.id)) s.paint = x.id; break;
     case 'build': { c.pay(costOf(c, 'build:' + x.id)!); const lv = (s.home[x.id] ?? 0) + 1; if (x.id === 'shaichang' && lv === 1) s.homeAt = s.playtime + c.n('offline'); s.home[x.id] = lv; c.emit({ k: 'home', id: x.id, lv }); if (x.id === 'chatan') refill(c); break; }
     case 'collect': collect(c); break;
-    case 'accept': { const b = s.board.find((q) => q.id === x.id); if (b) b.taken = true; else begin(c, c.qmap.get(x.id)!); break; }
-    case 'turnin': { const b = s.board.find((q) => q.id === x.id); if (b) payout(c, b); else finish(c, c.qmap.get(x.id)!); break; }
+    case 'accept': { const b = s.board.find((q) => q.id === x.id); if (b) b.taken = true; else begin(c, c.def(x.id)!); break; }
+    case 'turnin': { const b = s.board.find((q) => q.id === x.id); if (b) payout(c, b); else finish(c, c.def(x.id)!); break; }
     case 'drop': if (s.board.some((q) => q.id === x.id)) s.board = s.board.filter((q) => q.id !== x.id); else { s.quests = s.quests.filter((q) => q.id !== x.id); if (s.track === x.id) s.track = null; } break;
     case 'refreshBoard': c.pay(costOf(c, 'refreshBoard')!); mark(c, 'refresh'); refill(c, true); break;
-    case 'talk': { onTalk(c, x.npc); for (const q of [...s.quests]) { const d = c.qmap.get(q.id); if (d?.giver === x.npc && canTurnin(c, q.id)) finish(c, d); } break; }
+    case 'talk': { onTalk(c, x.npc); for (const q of [...s.quests]) { const d = c.def(q.id); if (d?.giver === x.npc && canTurnin(c, q.id)) finish(c, d); } break; }
     case 'choose': { const o = choiceOf(c, x.quest, x.choice)!; if (o.flag) { const [id, v] = o.flag.split('='); c.flag(id!, v ? +v : 1); } break; }
     case 'flag': c.flag(x.id, x.v); break;
     case 'gain': {
       c.coin(x.coin ?? 0); c.xp(x.xp ?? 0); c.pearl(x.pearl ?? 0); c.token(x.token ?? 0); c.mats(x.mats); for (const [k, v] of Object.entries(x.baits ?? {})) c.item(k, v); for (const [k, v] of Object.entries(x.flags ?? {})) c.flag(k, v);
       if (x.hours) { s.time += x.hours; while (s.time >= 24) { s.time -= 24; s.day++; e.newDay(); } } break;
     }
-    case 'rest': { const next = x.until <= s.time; s.time = x.until; if (next) { s.day++; onRest(c); e.newDay(); } break; }
+    case 'rest': { const next = x.until <= s.time, night = next || (s.time < 5 && x.until >= 5); /* 过了子时才睡，也是一夜 */ s.time = x.until; if (next) s.day++; if (night) onRest(c); if (next) e.newDay(); break; }
     case 'unlockToken': { const it = tokens(c).find((q) => q.id === x.id)!; take(c, it, 1); if (!s.expedition.unlocks.includes(x.id)) s.expedition.unlocks.push(x.id); break; }
     case 'track': s.track = x.id; break;
     case 'tea': { const i = TEAS.findIndex((t) => t.id === x.id); c.pay({ coin: teaCost(c, i) }); s.tea = { id: x.id, day: s.day }; if (!s.flags['tea:' + x.id]) { s.flags['tea:' + x.id] = 1; c.count('teakinds'); } break; }

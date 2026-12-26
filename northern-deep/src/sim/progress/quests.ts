@@ -4,9 +4,11 @@
 // need.flags 里以 ! 开头表示「不得有此旗标」。计数类目标从接取那刻算起，状态类目标（等级、图鉴、建筑……）看当下。
 import { countCatch, goalNeed as need, inHours } from '../../data/quests/goals';
 import type { RodAt } from '../../data/quests/goals';
-import { sameHarbor } from '../../data/quests/text';
+import { awayText, defNow, sameHarbor } from '../../data/quests/text';
+import { NPCS } from '../../data/npcs';
+import { isleUp } from '../../data/regions';
 import type { Goal, Line, QuestDef } from '../../data/quests/types';
-import type { EnvState, MatId, SpeciesId } from '../../core/types';
+import type { EnvState, MatId, RegionId, SpeciesId } from '../../core/types';
 import type { FightResult } from '../fight/api';
 import type { QuestState, QuestView } from './api';
 import type { Core } from './core';
@@ -46,7 +48,7 @@ function here(c: Core, q: QuestState, g: Goal, env?: EnvState) {
   if (g.g !== 'go' || c.s.region !== g.region || !inHours(env?.clock ?? env?.time ?? c.s.time, g.hours) || (env && g.weather && !g.weather.includes(env.weather))) return;
   if (g.zone ? c.zone === g.zone : !g.harbor || sameHarbor(c.s.docked, g.harbor)) q.prog[0] = 1;
 }
-export function whereabouts(c: Core, env?: EnvState) { for (const q of c.s.quests) { const d = c.qmap.get(q.id), st = d && stepOf(d, q); if (st) here(c, q, st.goal, env); } }
+export function whereabouts(c: Core, env?: EnvState) { for (const q of c.s.quests) { const d = c.def(q.id), st = d && stepOf(d, q); if (st) here(c, q, st.goal, env); } }
 export function begin(c: Core, d: QuestDef) {
   const q: QuestState = { id: d.id, step: 0, prog: [0], at: c.s.playtime }; c.s.quests.push(q); c.emit({ k: 'quest', id: d.id, state: 'new' }); say(c, d.id + ':intro', d.intro);
   if (d.kind === 'main') c.s.track = d.id; else c.s.track ??= d.id; enter(c, d, q);
@@ -63,7 +65,7 @@ export function settle(c: Core) {
   for (let guard = 0; guard < 200; guard++) {
     let moved = false;
     for (const q of [...c.s.quests]) {
-      const d = c.qmap.get(q.id); if (!d || isReady(d, q)) continue; const st = stepOf(d, q)!, g = st.goal; if (cur(c, q, g) < need(g)) continue;
+      const d = c.def(q.id); if (!d || isReady(d, q)) continue; const st = stepOf(d, q)!, g = st.goal; if (cur(c, q, g) < need(g)) continue;
       if (g.g === 'coin' && g.take) c.coin(-g.n);
       if (g.g === 'have' && g.take) { if (g.mat) c.mats({ [g.mat]: g.n } as Partial<Record<MatId, number>>, -1); else if (g.item) c.item(g.item, -g.n); }
       say(c, `${d.id}:${q.step}`, st.lines);
@@ -76,7 +78,7 @@ export function settle(c: Core) {
 }
 /** 计数类目标：f 返回该目标这次加多少 */
 export function bump(c: Core, f: (g: Goal, q: QuestState) => number) {
-  for (const q of c.s.quests) { const d = c.qmap.get(q.id), st = d && stepOf(d, q); if (!st) continue; const v = f(st.goal, q); if (v) q.prog = [Math.min(need(st.goal), (q.prog[0] ?? 0) + v)]; }
+  for (const q of c.s.quests) { const d = c.def(q.id), st = d && stepOf(d, q); if (!st) continue; const v = f(st.goal, q); if (v) q.prog = [Math.min(need(st.goal), (q.prog[0] ?? 0) + v)]; }
 }
 export function onCatch(c: Core, r: FightResult, at: RodAt) {
   bump(c, (g, q) => { const seen = g.g === 'catch' && g.kinds ? new Set(q.seen) : undefined, v = countCatch(g, r, at, seen); if (seen) q.seen = [...seen]; return v; });
@@ -92,29 +94,33 @@ const ROD = ['zone', 'slot', 'hours', 'weather', 'rings', 'ringsMin', 'noMiss', 
 const hasRod = (g: object) => ROD.some((k) => k in g);
 
 export function lines(c: Core, id: string): Line[] {
-  const k = id.lastIndexOf(':'), d = c.qmap.get(id.slice(0, k)), part = id.slice(k + 1); if (!d) return [];
+  const k = id.lastIndexOf(':'), d = c.def(id.slice(0, k)), part = id.slice(k + 1); if (!d) return [];
   return (part === 'intro' ? d.intro : part === 'outro' ? d.outro : d.steps[+part]?.lines) ?? [];
 }
 /** 选项：把一段对白里所有选项按行次序铺平，choice 是铺平后的下标。quest 可传对白 id 或任务 id（后者按当前步、开场、收尾的次序找第一段有选项的） */
 export function choiceOf(c: Core, quest: string, choice: number) {
-  const q = c.s.quests.find((x) => x.id === quest), ids = c.qmap.has(quest) ? [...(q ? [`${quest}:${q.step}`] : []), `${quest}:intro`, `${quest}:outro`, ...c.qmap.get(quest)!.steps.map((_, i) => `${quest}:${i}`)] : [quest];
+  const q = c.s.quests.find((x) => x.id === quest), ids = c.qmap.has(quest) ? [...(q ? [`${quest}:${q.step}`] : []), `${quest}:intro`, `${quest}:outro`, ...c.def(quest)!.steps.map((_, i) => `${quest}:${i}`)] : [quest];
   for (const id of ids) { const all = lines(c, id).flatMap((l) => l.choices ?? []); if (all.length) return all[choice] ?? null; } return null;
 }
-export const canTurnin = (c: Core, id: string) => { const q = c.s.quests.find((x) => x.id === id), d = c.qmap.get(id); return !!q && !!d && isReady(d, q); };
+export const canTurnin = (c: Core, id: string) => { const q = c.s.quests.find((x) => x.id === id), d = c.def(id); return !!q && !!d && isReady(d, q); };
 export function talkable(c: Core, npc: string) {
-  const open = c.quests.filter((d) => !d.auto && d.giver === npc && available(c, d)).map((d) => d.id);
-  const ready = c.s.quests.filter((q) => { const d = c.qmap.get(q.id); if (!d) return false; if (isReady(d, q)) return d.giver === npc; const g = stepOf(d, q)!.goal; return g.g === 'talk' && g.npc === npc; }).map((q) => q.id);
+  const open = c.quests.filter((d) => !d.auto && defNow(d, c.s.flags).giver === npc && available(c, d)).map((d) => d.id);
+  const ready = c.s.quests.filter((q) => { const d = c.def(q.id); if (!d) return false; if (isReady(d, q)) return d.giver === npc; const g = stepOf(d, q)!.goal; return g.g === 'talk' && g.npc === npc; }).map((q) => q.id);
   return { open, ready };
+}
+/** 要找的人此刻哪座港口都没有、也没约好在哪儿等：返回他的去向。约好的那座岛自己走了，也算见不着 */
+function away(c: Core, npc: string | undefined, at?: { region: RegionId; harbor?: string }): string | null {
+  const n = npc && NPCS[npc], t = n ? awayText(n, c.s.flags) : null; return t && !(at?.harbor && (sameHarbor(at.harbor, 'home') || isleUp(at.region, at.harbor, c.s.flags))) ? t : null;
 }
 export function views(c: Core): QuestView[] {
   const o: QuestView[] = [];
   for (const q of c.s.quests) {
-    const d = c.qmap.get(q.id); if (!d) continue;
-    if (isReady(d, q)) { o.push({ def: d, state: 'ready', step: q.step, text: '回去交差', prog: [], at: d.giver ? { region: d.region } : undefined }); continue; }
+    const d = c.def(q.id); if (!d) continue;
+    if (isReady(d, q)) { const w = away(c, d.giver); o.push({ def: d, state: 'ready', step: q.step, text: w ?? '回去交差', prog: [], at: d.giver && !w ? { region: d.region } : undefined, ...(w ? { away: w } : {}) }); continue; }
     const st = stepOf(d, q)!, g = st.goal, n = need(g); const at = st.at ?? (g.g === 'go' || g.g === 'watch' ? { region: g.region, zone: g.zone, harbor: g.g === 'go' ? g.harbor : undefined } : undefined);
-    o.push({ def: d, state: 'active', step: q.step, text: st.text, prog: [[Math.min(n, Math.floor(cur(c, q, g))), n]], at });
+    const w = g.g === 'talk' ? away(c, g.npc, at) : null; o.push({ def: d, state: 'active', step: q.step, text: w ?? st.text, prog: [[Math.min(n, Math.floor(cur(c, q, g))), n]], at: w ? undefined : at, ...(w ? { away: w } : {}) });
   }
-  for (const d of c.quests) if (!d.auto && available(c, d)) o.push({ def: d, state: 'open', step: 0, text: d.steps[0]?.text ?? '', prog: [], at: { region: d.region } });
-  for (const id of c.s.done) { const d = c.qmap.get(id); if (d) o.push({ def: d, state: 'done', step: d.steps.length, text: '已了结', prog: [] }); }
+  for (const x of c.quests) if (!x.auto && available(c, x)) { const d = defNow(x, c.s.flags), w = away(c, d.giver); o.push({ def: d, state: 'open', step: 0, text: w ?? d.steps[0]?.text ?? '', prog: [], at: w ? undefined : { region: d.region }, ...(w ? { away: w } : {}) }); }
+  for (const id of c.s.done) { const d = c.def(id); if (d) o.push({ def: d, state: 'done', step: d.steps.length, text: '已了结', prog: [] }); }
   return o;
 }

@@ -35,7 +35,7 @@ const futong = gad('tg.futong', '浮桶', ['连桶', '爆桶'], 2, 9, ['control'
     + (lv === 3 ? '三只连成一串，它再也沉不下去：下潜的招一露头就作废，伤架势 4。' : lv === 4 ? '桶里装的不是空气。到点就炸，伤 0.9、架势 7。' : ''),
   (c, lv) => { const d = v(lv, [10, 12, 14, 7]), x = v(lv, [0.14, 0.18, 0.15, 0.14]); if (lv === 3) c.buff('tg.lianzhuang', '连桶', d);
     c.prop('buoy', d, undefined, lv === 3 ? 3 : 1, { follow: 'fish', every: 2, pulse: (k) => { hit(k, x, 0, 'tg.futong'); k.status('snare', 1); }, end: lv === 4 ? (k) => { if (!fighting(k)) return; hit(k, 0.9, 7, 'tg.futong'); k.fx('fire.burst', 1.2); } : undefined });
-    if (lv === 3) for (let i = 1; i < d * 2; i++) c.after(i / 2, (k) => { const m = k.s.move; if (m && m.phase !== 'end' && has(m, 'deep') && !m.grade) k.interrupt('cancel'); });
+    if (lv === 3) for (let i = 1; i < d * 2; i++) c.after(i / 2, (k) => { const m = k.s.move; if (m && m.phase !== 'end' && has(m, 'deep') && !m.grade) k.interrupt('wall'); });
     c.fx('wood.chain', 0.8); },
   (c) => (c.s.props.some((p) => p.kind === 'buoy') || stamLeft(c) < 0.1 ? 0 : has(moving(c), 'deep') ? 0.85 : 0.6),
   (c) => !c.s.props.some((p) => p.kind === 'buoy') && c.s.phase === 'fight', 'wood.chain');
