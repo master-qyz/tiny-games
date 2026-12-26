@@ -177,8 +177,8 @@ export class HubUI {
       if (!seen.firstBuy && can.length) {
         const pick = can.find((x) => x.def.tab === this.tab) || can[0];
         if (this.tab === pick.def.tab) { target = this.body.querySelector(`[data-item="${pick.id}"] .pb`); text = '点这里，买下它'; if (target && !this.coached) { this.coached = true; this.center(target); } }
-        else { target = this.tabBtns[pick.def.tab]; text = '钱到手了，先买件装备'; side = 'tab'; }
-      } else if (this.tab !== 'job') { target = this.tabBtns.job; text = seen.firstBuy ? '装备升级了，再干一单' : '再干一单攒钱'; side = 'tab'; }
+        else { target = this.tabBtns[pick.def.tab]; text = pick.def.tab === 'van' ? '钱到手了，先改装面包车' : '钱到手了，先买件装备'; side = 'tab'; }
+      } else if (this.tab !== 'job') { target = this.tabBtns.job; text = seen.firstBuy ? '升级好了，再干一单' : '再干一单攒钱'; side = 'tab'; }
       else { target = this.foot.querySelector('.go-btn'); text = '准备好就出发'; }
     }
     this.coachTarget = target; c.hidden = !target;
@@ -194,7 +194,11 @@ export class HubUI {
     c.style.visibility = vis && (r.bottom < vis.top + 10 || r.top > vis.bottom - 10) ? 'hidden' : '';
     const rail = c.dataset.side === 'tab' && o.width >= o.height;
     // 横屏：贴着标签，但不压面板标题；竖屏：在标签上方，再让开“出发”按钮。箭头始终指着标签
-    if (rail) { const m = r.top - o.top + r.height / 2, y = Math.max(m - ch / 2, Math.min(m - 14, boxOf(this.head).bottom - o.top + 8)); c.dataset.arrow = 'left'; c.style.left = r.right - o.left + 12 + 'px'; c.style.top = y + 'px'; c.style.setProperty('--ay', clamp(m - y, 14, ch - 14) + 'px'); return; }
+    if (rail) {
+      const m = r.top - o.top + r.height / 2, lo = m - ch + 14, hi = m - 14, n = this.body.querySelector('.photo-t h2'), b = n && boxOf(n); let y = Math.max(m - ch / 2, Math.min(hi, boxOf(this.head).bottom - o.top + 8));
+      if (b) { const over = (v) => Math.min(v + ch, b.bottom - o.top) - Math.max(v, b.top - o.top); if (over(y) > 0) for (const v of [lo, hi]) if (over(v) < over(y) && v > boxOf(this.head).bottom - o.top) y = v; } // 尽量不盖住银行名
+      c.dataset.arrow = 'left'; c.style.left = r.right - o.left + 12 + 'px'; c.style.top = y + 'px'; c.style.setProperty('--ay', clamp(m - y, 14, ch - 14) + 'px'); return;
+    }
     const cx = r.left + r.width / 2 - o.left, x = clamp(cx - cw / 2, 8, o.width - cw - 8);
     c.dataset.arrow = 'down'; c.style.left = x + 'px'; const go = c.dataset.side === 'tab' && this.foot.firstChild ? boxOf(this.foot).top : r.top; c.style.top = Math.min(r.top, go) - o.top - ch - 12 + 'px'; c.style.setProperty('--al', Math.max(0, r.top - go) + 'px'); c.style.setProperty('--ax', clamp(cx - x, 16, cw - 16) + 'px');
   }

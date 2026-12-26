@@ -175,8 +175,8 @@ export class HubUI {
       if (!seen.firstBuy && can.length) {
         const pick = can.find((x) => x.def.tab === this.tab) || can[0];
         if (this.tab === pick.def.tab) { target = this.body.querySelector(`[data-item="${pick.id}"] .pb`); text = '点这里，买下它'; if (target && !this.coached) { this.coached = true; this.center(target); } }
-        else { target = this.tabBtns[pick.def.tab]; text = '钱到手了，先买件装备'; side = 'tab'; }
-      } else if (this.tab !== 'job') { target = this.tabBtns.job; text = seen.firstBuy ? '装备升级了，再干一单' : '再干一单攒钱'; side = 'tab'; }
+        else { target = this.tabBtns[pick.def.tab]; text = pick.def.tab === 'van' ? '钱到手了，先改装面包车' : '钱到手了，先买件装备'; side = 'tab'; }
+      } else if (this.tab !== 'job') { target = this.tabBtns.job; text = seen.firstBuy ? '升级好了，再干一单' : '再干一单攒钱'; side = 'tab'; }
       else { target = this.foot.querySelector('.go-btn'); text = '准备好就出发'; }
     }
     this.coachTarget = target; c.hidden = !target;
