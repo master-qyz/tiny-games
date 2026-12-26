@@ -7,6 +7,7 @@ import { Kit, extrude, starPts, ring } from '../art/kit.js';
 import { CELL } from './grid.js';
 import { tileSet } from './tiles.js';
 import { mix, floorLook } from './looks.js';
+import { follow, FOLLOW } from '../art/toyShader.js';
 export { mix };
 
 // 大厅砖 4 米一张：1024 = 每米 256 点，只有大厅值得；其余 512 已经比屏幕细
@@ -18,7 +19,7 @@ export function tileMat(set, trace, box, { rough = 1, metal = 0, wet = 0 }) {
   const m = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal }), U = { fA: { value: set.a }, fN: { value: set.n }, fD: { value: trace }, fM: { value: 1 / set.m }, fBox: { value: new THREE.Vector4(box[0], box[1], 1 / box[2], 1 / box[3]) }, fWet: { value: wet }, fT: { value: new THREE.Vector3(1, 1, 1) } }; m.userData.tint = U.fT.value;
   m.defines = { STANDARD: '' }; if (set.n) m.defines.FLOOR_N = ''; if (wet) m.defines.FLOOR_WET = ''; m.userData.tile = (R) => { if (U.fN.value) return; const s = tileSet(R, set.kind, set.colors, set.size, true); U.fA.value = s.a; U.fN.value = s.n; }; // 中低档进场时没烘法线，升档时补上
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFP;').replace('#include <project_vertex>', '#include <project_vertex>\n vFP = (modelMatrix * vec4(transformed, 1.)).xz;');
+    Object.assign(sh.uniforms, U); sh.uniforms.uFollow = follow; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFP;').replace('#include <project_vertex>', '#include <project_vertex>\n vFP = (modelMatrix * vec4(transformed, 1.)).xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFP; uniform sampler2D fA, fN, fD; uniform float fM, fWet; uniform vec4 fBox; uniform vec3 fT;\n#ifdef FLOOR_WET\nfloat wh(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }\nfloat wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wh(i), wh(i + vec2(1., 0.)), f.x), mix(wh(i + vec2(0., 1.)), wh(i + 1.), f.x), f.y); }\n#endif')
       .replace('#include <map_fragment>', /* glsl */`
         vec4 fa = texture2D(fA, vFP * fM); vec4 fd = texture2D(fD, vec2((vFP.x - fBox.x) * fBox.z, 1. - (vFP.y - fBox.y) * fBox.w)); vec3 fc = fa.rgb * (1. - fd.a) + fd.rgb; float fr = fa.a + fd.a * .18 * (1. - fa.a);
@@ -32,7 +33,7 @@ export function tileMat(set, trace, box, { rough = 1, metal = 0, wet = 0 }) {
         #endif
         fc *= fT; diffuseColor.rgb = fc * (fc * (fc * .305306011 + .682171111) + .012522878);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * fr;')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.4));') // 灯在抛光地面上的倒影不许过曝成白点
+      .replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + FOLLOW).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n if (uFollow.w > .001) reflectedLight.directDiffuse += followLit(normal, diffuseColor.rgb);\n reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.4));') // 灯在抛光地面上的倒影不许过曝成白点
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(fs.x, sqrt(max(0., 1. - dot(fs, fs))), fs.y, 0.)).xyz);');
   };
   m.customProgramCacheKey = () => 'vfloor'; return m;

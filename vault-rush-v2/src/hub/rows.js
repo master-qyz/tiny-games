@@ -17,20 +17,19 @@ export function priceButton(onclick) {
       fill.style.transform = 'scaleX(0)'; top.hidden = low.hidden = true; price.replaceChildren(icon('lock')); shown = ''; return;
     }
     el.classList.remove('locked');
-    const can = !max && have >= cost, lack = can || max ? '' : fmt(cost - have);
-    const k = [can, max, cost, label, can || max ? 0 : Math.round((have / cost) * 60), lack].join();
+    const can = !max && have >= cost, lack = can || max ? '' : fmt(cost - have), far = lack && runs ? (runs > 99 ? '还差很多单' : `再干约 ${runs} 单`) : '';
+    const k = [can, max, cost, far || label, can || max ? 0 : Math.round((have / cost) * 60), lack].join();
     if (k === key) return;
     key = k;
     el.classList.toggle('can', can); el.classList.toggle('max', max);
     el.setAttribute('aria-disabled', !can);
     fill.style.transform = `scaleX(${can || max ? 0 : clamp(have / cost, 0, 1)})`;
-    top.textContent = max ? '' : label;
+    top.textContent = max ? '' : far || label; // 买不起时换成大约还要干几单，平板上没有悬停提示
     const text = max ? owned : fmt(cost);
     if (text !== shown) { price.textContent = text; if (shown) kick(price, 'tick'); shown = text; } // 价格换了就像里程表一样翻上来
     low.textContent = lack ? `还差 ${lack}` : '';
     low.hidden = !lack; top.hidden = !top.textContent;
-    el.title = lack && runs ? `大约再干 ${runs} 单` : '';
-    el.setAttribute('aria-label', max ? owned : `${label || '升级'} ${fmt(cost)}${can ? '' : `，还差 ${lack}`}`);
+    el.setAttribute('aria-label', max ? owned : `${label || '升级'} ${fmt(cost)}${can ? '' : `，还差 ${lack}${far ? `，${far}` : ''}`}`);
   };
   return el;
 }

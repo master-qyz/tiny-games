@@ -1,6 +1,7 @@
 // 地面砖样：水磨石、大理石、拼木、花砖、防滑钢板、地毯、沥青、人行道砖。
 // 用着色器一次烘出两张可无缝平铺的贴图：A = 颜色(显示空间) + 粗糙度，N = 法线 xz（放大 2 倍存，保住细微倾斜）+ 高度。只在进场时烘，按配方缓存。
 import * as THREE from 'three';
+import { onRebake } from '../core/rebake.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 const HEAD = /* glsl */`
@@ -108,12 +109,16 @@ export function tileSet(renderer, kind, colors, size = 1024, nrm = true) {
   const key = kind + colors.join() + size + nrm, old = cache.get(key); if (old) { cache.delete(key); cache.set(key, old); return old; }
   const [m, src] = KIND[kind], U = { M: { value: m } }; for (let i = 0; i < 5; i++) U['c' + i] = { value: srgb(colors[i] || '#888888') };
   const rt = new THREE.WebGLRenderTarget(size, size, { count: nrm ? 2 : 1, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: size > 512 ? 8 : 2 });
-  const q = new FullScreenQuad(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, vertexShader: 'in vec3 position; in vec2 uv; out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: HEAD + src + TAIL, defines: nrm ? { NRM: '' } : {}, depthTest: false, depthWrite: false }));
-  renderer.setRenderTarget(rt); q.render(renderer); renderer.setRenderTarget(null); q.material.dispose(); q.dispose();
-  const s = { a: rt.textures[0], n: rt.textures[1] || null, m, rt, kind, colors, size }; for (const t of rt.textures) t.userData = { shared: true };
+  const paint = (R) => {
+    const q = new FullScreenQuad(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, vertexShader: 'in vec3 position; in vec2 uv; out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: HEAD + src + TAIL, defines: nrm ? { NRM: '' } : {}, depthTest: false, depthWrite: false }));
+    R.setRenderTarget(rt); q.render(R); R.setRenderTarget(null); q.material.dispose(); q.dispose();
+  };
+  paint(renderer);
+  const s = { a: rt.textures[0], n: rt.textures[1] || null, m, rt, paint, kind, colors, size }; for (const t of rt.textures) t.userData = { shared: true };
   cache.set(key, s); if (cache.size > KEEP) { const [k0, r0] = cache.entries().next().value; cache.delete(k0); r0.rt.dispose(); }
   return s;
 }
+onRebake('tiles', (R) => { for (const s of cache.values()) s.paint(R); });
 const _c = new THREE.Color();
 /** 颜色按显示空间的数值传给着色器（贴花也在显示空间里混合） */
 const srgb = (c) => { _c.set(c).convertLinearToSRGB(); return new THREE.Vector3(_c.r, _c.g, _c.b); };

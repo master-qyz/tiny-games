@@ -26,7 +26,7 @@ export const MOODS = {
   biz: { key: [5.4, 5.2, 1.6], at: [7.3, 0.9, -2.0], ki: 10, ang: 0.42, rim: [5, 5, -8], rc: '#ffb878', ri: 2.4, fill: [7.3, 2.3, -2.0], fc: '#ffc880', fi: 4.5, lit: '#b8bab4', sp: 1.25, nr: 1.5, fr: 2.1, mx: 0.72, vig: 0.42 },
   trophy: { key: [5.0, 4.8, -1.0], at: [7.4, 1.8, -6.5], ki: 11, ang: 0.45, rim: [-5, 5, -3], ri: 1.4, fill: [7.0, 3.0, -3.3], fc: '#ffcb80', fi: 6, lit: '#d6cfc6', sp: 1.0, nr: 1.6, fr: 4, mx: 0.45, vig: 0.4, bs: 0.36 },
   legend: { key: [3.4, 7.6, 11], at: [0.4, 0.4, 0], ki: 15, ang: 0.8, rim: [-3, 6, -9], rc: '#ff9a50', ri: 2.4, fill: [3.8, 3.2, -4.6], fc: '#ff6a2a', fi: 9, sp: 6, nr: 5, fr: 14, mx: 0.28, warm: 0.04 },
-  result: { key: [2.2, 5.6, 7.8], at: [6.4, 0.7, 2.9], ki: 15, ang: 0.55, rim: [5, 5, -7], rc: '#ffb070', ri: 2.8, fill: [8.4, 2.4, 0.2], fc: '#ffc488', fi: 5, sp: 1.8, nr: 2.2, fr: 5, mx: 0.45, bs: 0.36, warm: 0.04 },
+  result: { key: [2.2, 5.6, 7.8], at: [6.4, 0.9, 2.4], ki: 17, ang: 0.76, rim: [5, 5, -7], rc: '#ffb070', ri: 2.8, fill: [6.2, 3.0, 4.6], fc: '#ffd6a4', fi: 11, exp: 1.14, lit: '#fff0e0', sp: 1.8, nr: 2.2, fr: 5, mx: 0.45, bs: 0.36, warm: 0.04 },
   // 翻车：门外警灯在转，屋里只剩冷光
   bust: { key: [9.0, 3.6, 5.0], at: [4.6, 0.6, 3.6], kc: '#8fb4d8', ki: 9, ang: 0.8, rim: [7, 4, -4], rc: '#ff3a24', ri: 3, fill: [8.7, 1.0, 2.4], fc: '#ff2a1a', fi: 16, hemi: 0.5, lit: '#5c748a', sun: 0.12, neon: 0.35, cone: 0.35, gap: '#ff3018', exp: 0.98, con: 1.16, sat: 0.94, warm: -0.18, shA: 0.3, vig: 0.5, sp: 1.8, nr: 2.2, fr: 5, mx: 0.45 },
   // 空车：灯只亮一盏，空荡荡的托盘
@@ -48,9 +48,8 @@ export class Mood {
     const L = setupLight(scene, engine, { env: 0.36, hemi: 0.42, sky: '#9cc4c8', ground: '#7a5038', color: '#ffb070', intensity: 1.5, dir: [-4, 5, -8], size: 6,
       reflect: ENV });
     this.scene = scene; this.hemi = L.hemi; this.rim = L.light; this.rim.castShadow = false;
-    const k = (this.key = new THREE.SpotLight('#ffd2a0', 13, 0, 0.62, 0.75, 1)); k.castShadow = true; k.shadow.mapSize.setScalar(engine.shadowMapSize); k.shadow.camera.near = 0.8; k.shadow.camera.far = 24; k.shadow.bias = -0.0005; k.shadow.normalBias = 0.025; k.shadow.radius = 3.5; scene.add(k, k.target);
+    const k = (this.key = new THREE.SpotLight('#ffd2a0', 13, 0, 0.62, 0.75, 1)); k.castShadow = true; k.shadow.mapSize.setScalar(engine.shadowMapSize); k.shadow.camera.near = 0.8; k.shadow.camera.far = 24; k.shadow.bias = -0.0005; k.shadow.normalBias = 0.025; k.shadow.radius = 3.5; k.userData.tiered = true; scene.add(k, k.target); // 阴影贴图尺寸跟画质档走，由引擎统一管
     this.fill = new THREE.PointLight('#5fa8a0', 3, 9, 1.4); scene.add(this.fill);
-    engine.onQuality.add(() => { const z = engine.shadowMapSize; if (k.shadow.mapSize.x !== z) { k.shadow.mapSize.setScalar(z); k.shadow.map?.dispose(); k.shadow.map = null; } });
     this.look = null; this.dof = { focus: 10, span: 2, near: 3, far: 8, max: 0.4 };
   }
   /** 进场：把画面基调接过来（标题和行动各有自己的一套） */

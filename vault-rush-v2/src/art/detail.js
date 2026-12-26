@@ -1,6 +1,7 @@
 // 细节纹理：一张多层贴图（sampler2DArray），每层一种材料，路面、路肩、楼房、岩壁共用。
 // 一次采样拿到全部信息：R 明暗（0.5 为不变） G B 法线 xy  A 粗糙度倍数（0.5 为不变）。全部由下面的小函数算出来，无外部素材。
 import * as THREE from 'three';
+import { onRebake } from '../core/rebake.js';
 import { makeRng } from '../core/util.js';
 
 /** 层号；TILE 为每层一格对应的真实米数 */
@@ -48,6 +49,12 @@ const cache = new Map();
 /** size 每层边长：高画质 512，低画质 256 */
 export function detailTex(size = 512) {
   let t = cache.get(size); if (t) return t;
+  t = new THREE.DataArrayTexture(paint(size), size, size, N); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = size > 256 ? 8 : 2; t.needsUpdate = true; t.userData.shared = true;
+  t.onUpdate = free; cache.set(size, t); return t;
+}
+const free = (t) => { t.image.data = null; t.onUpdate = null; }; // 上传后释放内存里的副本
+onRebake('detail', () => { for (const [n, t] of cache) { t.image.data = paint(n); t.onUpdate = free; t.needsUpdate = true; } });
+function paint(size) {
   const n = size, px = n * n, big = new Uint8Array(px * 4 * N), A = fractal(n, 31, 6, 6), G = fractal(n, 77, n >> 3, 3), H = new Float32Array(px), hi = (n / 512);
   const S = (k, o) => { const s = Math.round(o * 97) * 7; return A[((((Y * k + s) | 0) % n) * n) + (((X * k + s * 3) | 0) % n)]; }; let X = 0, Y = 0;
   const F = (o) => { const s = Math.round(o * 97) * 5; return G[((Y + s) % n) * n + ((X + s * 3) % n)]; };
@@ -58,9 +65,7 @@ export function detailTex(size = 512) {
     const k = bump * 5 * hi * 12;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, dx = H[y * n + ((x + 1) % n)] - H[y * n + ((x + n - 1) % n)], dy = H[((y + 1) % n) * n + x] - H[((y + n - 1) % n) * n + x]; const a = -dx * k * 0.1, b = -dy * k * 0.1, q = 1 / Math.sqrt(1 + a * a + b * b); big[B + i * 4 + 1] = 127.5 + a * q * 127; big[B + i * 4 + 2] = 127.5 + b * q * 127; }
   }
-  t = new THREE.DataArrayTexture(big, n, n, N); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = size > 256 ? 8 : 2; t.needsUpdate = true; t.userData.shared = true;
-  t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; // 上传后释放内存里的副本
-  cache.set(size, t); return t;
+  return big;
 }
 /** 片段着色器公用：采样、由导数求切线把细节法线贴到任意表面 */
 export const DETAIL_GLSL = /* glsl */`

@@ -12,6 +12,7 @@ import { ResultUI } from './result.js';
 import { Poster } from './poster.js';
 import { Garage } from './garage.js';
 import { run } from './surfaces.js';
+import { releaseScene } from '../core/shadow.js';
 
 export class HubScene {
   constructor(ctx) {
@@ -34,7 +35,8 @@ export class HubScene {
     else if (mode === 'result' && summary) this.openResult(summary);
     else this.openHub({ tab, item, bank });
   }
-  exit() { this.ctx.engine.onResize.delete(this._resize); this.view?.dispose(); this.view = null; this.mode = null; }
+  /** 离场时把标题和基地占的显存让出来：阴影贴图、画布贴图下次用到会自动重建 */
+  exit() { this.ctx.engine.onResize.delete(this._resize); this.view?.dispose(); this.view = null; this.mode = null; for (const s of [this._poster, this._garage]) if (s) releaseScene(s.scene); }
 
   /** 让 3D 主体始终落在界面留出的空白里 */
   layout(now = false) { const e = this.ctx.engine; if (this.view) this.set.frame(e.w, e.h, this.view.freeRect(e.w, e.h), now); }
@@ -80,9 +82,10 @@ export class HubScene {
     game.offline = null;
     if (o.cash >= state.d.cash * 0.01 && !ui.stack.length) this.showOffline(o); else ui.toast(`门店进账 +${money(o.cash)}`, 'good');
   }
-  /** 浏览器存不了档：干完第一单提醒一次 */
+  /** 存档提醒，各一次：从主屏幕图标第一次打开（进度带没带过来）；浏览器存不了档 */
   saveHint() {
-    const { state, ui } = this.ctx, d = state.d;
+    const { state, ui, screen, game } = this.ctx, d = state.d;
+    if (screen.ios && screen.app && !d.seen.homeHint) { d.seen.homeHint = 1; if (game.carried) ui.toast('已带入浏览器里的进度', 'good', 5000); else if (!d.stat.runs) ui.toast('在浏览器里玩过？去「设置 → 备份 / 导入」粘贴存档码就能接着玩', 'gold', 7000); }
     if (state.canPersist || d.seen.saveHint || !d.stat.runs) return;
     d.seen.saveHint = 1; ui.toast('这个页面存不了档，关掉前去「设置」复制存档码', 'gold', 6500);
   }

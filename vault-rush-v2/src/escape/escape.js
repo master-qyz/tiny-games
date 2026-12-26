@@ -8,7 +8,7 @@ import { initMaterials } from '../art/materials.js';
 import { palette, skyDome } from '../art/city.js';
 import { bakeSky } from '../art/sky.js';
 import { cashGeo, goldGeo, cashMat, goldMat } from '../art/loot.js';
-import { makeLight, leanShadow } from './looks.js';
+import { makeLight } from './looks.js';
 import { railWall, setLean } from './setpieces.js';
 import { ROUTES, planSections, CHUNK } from './routes.js';
 import { Track } from './track.js';
@@ -39,6 +39,7 @@ import { RoadReflection, mirrored } from './reflect.js';
 
 const _p = new THREE.Vector3();
 const INTRO = 1.9;
+const RING = [[-9, 1.2], [8.5, 3.4], [-4.5, 5.4], [-13.5, -1.6], [13, 0.4], [-15, 3.6]]; // 收尾时警车停的位置 [前后, 朝路中间]：离面包车和彼此都留出车身
 const MIRRORED = /^(b|cont|lamp|line|wash|gate|crane|car|pylon|cables|stall|neon|gantry|tlight)\d*$/; // 湿路面上映得出的街景
 const BEHIND = /^(b|cont|rock|tree|lamp|pylon|cables)\d*$/; // 后视镜里要看到的街景
 
@@ -121,7 +122,7 @@ export class EscapeScene {
       for (const o of [this.sky, this.van.root, this.fin.root, ...this.backdrop.meshes]) mirrored(o); for (const [n, p] of [...this.props.pools, ...this.dyn.map]) if (MIRRORED.test(n)) p.meshes.forEach(mirrored);
       this.scene.userData.reflect = rf;
     }
-    const { props, dyn, crowd } = this; cullBeforeRender(this.scene, this.camera, this.light.light, (visit) => { for (const m of [props.pools, dyn.map]) for (const p of m.values()) visit(p.cull, p.n); for (const p of crowd.pools) visit(p.cull, p.n); });
+    const { props, dyn, crowd } = this; cullBeforeRender(this.scene, this.camera, this.light.light, (visit) => { for (const m of [props.pools, dyn.map]) for (const p of m.values()) visit(p.cull, p.n); for (const p of crowd.pools) visit(p.cull, p.n); }, () => this.engine.tier);
     this.rf?.cullWith(this.scene, [...props.pools, ...dyn.map].filter(([n, p]) => p.cull && MIRRORED.test(n)).map(([, p]) => p));
     this._q = () => this._quality(); this.engine.onQuality.add(this._q);
     this.audio.music('escape', 0.35); this.audio.play('engineStart'); this.audio.play('policespin', { vol: 0.7 });
@@ -383,7 +384,7 @@ export class EscapeScene {
         const lim = this.R.half - 1.2; if (Math.abs(van.x) > lim) { van.x = damp(van.x, Math.sign(van.x) * lim, 5, dt); van.vx *= -0.3; } }
       van.hold(dt); if (van.tumble && Math.random() < dt * 24) this.fx.emit('smoke', van.s, van.x, 1.4, 1, { drag: 0.2, up: 3, size: 1.1, color: '#5a4844' });
       // 警车围上来停成一圈
-      let i = 0; for (const p of this.police.list) if (p.mode !== 'wreck' && p.mode !== 'parked') { const a = (i++ * 2.1 + 0.9), ts = Math.min(wall, van.s + Math.cos(a) * 7), tx = clamp(van.x + Math.sin(a) * 6.5, -this.R.half, this.R.half); p.mode = 'halt'; p.ts = ts; p.tx = tx; p.v = clamp((ts - p.s) * 2, -6, 30); }
+      let i = 0; for (const p of this.police.list) if (p.mode !== 'wreck' && p.mode !== 'parked') { const [ds, dx] = RING[i++ % RING.length], ts = Math.min(wall, van.s + ds), sd = van.x > 0 ? -1 : 1, tx = clamp(van.x + dx * sd, -this.R.half + 0.6, this.R.half - 0.6); p.mode = 'halt'; p.ts = ts; p.tx = tx; p.v = clamp((ts - p.s) * 2, -6, 30); }
       if (k > 3.0) this._finish();
     }
   }
@@ -424,13 +425,13 @@ export class EscapeScene {
   /** 跑动中切换画质：材质重编译成对应档，高画质专属的小物、雾、落叶收起或放出 */
   _quality() {
     const t = this.engine.tier, T = this.pal.T; setCityLook(T, t); if (t) this.surf.tDet.value = detailTex(t > 1 ? 512 : 256);
-    leanShadow(this.light.light, this.engine); this.road.roadMat.setTier(t); this.road.sideMat.setTier(t); this.dresser.deco?.show(t > 1); this.amb?.show(t > 1);
+    this.road.roadMat.setTier(t); this.road.sideMat.setTier(t); this.dresser.deco?.show(t > 1); this.amb?.show(t > 1);
   }
   exit() {
     if (this._q) { this.engine.onQuality.delete(this._q); this._q = null; }
     if (this.over && !this.finished) this.state.settle(this.run); // 演出没播完就从暂停页退出：到手的照常入账
     this.finished = true; this.audio.stopLoops?.(); this.game.timeScale = 1;
-    if (this.scene) { this.scene.remove(this.camera); for (const c of [...this.camera.children]) { this.camera.remove(c); c.geometry?.dispose(); c.material?.dispose(); } this.scene.traverse((o) => o.shadow?.dispose()); disposeTree(this.scene); } // 灯光的阴影贴图不归 disposeTree 管
+    if (this.scene) { this.scene.remove(this.camera); for (const c of [...this.camera.children]) { this.camera.remove(c); disposeTree(c); } this.scene.traverse((o) => o.shadow?.dispose()); disposeTree(this.scene); } // 灯光的阴影贴图不归 disposeTree 管
     this.mirror?.dispose(); this.mirror = null; this.rf?.dispose(); this.rf = null;
     this.hud = this.road = this.props = this.dyn = this.bodies = this.fx = this.police = this.traffic = this.obs = this.heli = this.crowd = this.fin = this.backdrop = this.amb = this.surf = this.light = this.dresser = this.cam = this.oilDecals = null; this._ft = null; this.orbit = null; this._mus = undefined;
   }

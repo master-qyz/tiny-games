@@ -1,7 +1,7 @@
 // 共享材质。所有材质都标 userData.shared，disposeTree 不会释放它们。着色器在 toyShader.js
 import * as THREE from 'three';
 import { fontCss, fontState } from '../core/fonts.js';
-import { patchToy, toyTier, noiseTex } from './toyShader.js';
+import { patchToy, toyTier, noiseTex, follow } from './toyShader.js';
 
 const share = (x) => { x.userData.shared = true; return x; };
 const studioUsers = new Set(); // 需要场景环境反射的材质
@@ -28,7 +28,7 @@ export class ToyMaterial extends THREE.MeshStandardMaterial {
   // 普通塑料部分跟随场景的环境光强度
   onBeforeRender(r, scene) { this.envMapIntensity = scene.environmentIntensity ?? 0.32; }
   onBeforeCompile(sh) {
-    Object.assign(sh.uniforms, { uMetalEnv: metalEnv, uGlow: this.glow, uDef: this.def, uTilt: this.tilt });
+    Object.assign(sh.uniforms, { uMetalEnv: metalEnv, uGlow: this.glow, uDef: this.def, uTilt: this.tilt, uFollow: follow });
     sh.uniforms.tNoise = noiseTex(); // 不分档都要给：three 换回旧程序时沿用当时的参数表，缺了它整批物体画不出来
     patchToy(sh, toyTier.hi);
   }
@@ -174,7 +174,8 @@ const drawIngot = (mode) => (g, w, h) => {
   g.font = `800 96px ${F}`; g.fillText('999.9', w / 2, H * 1.51); for (const q of [-1, 1]) { g.beginPath(); g.arc(w / 2 + q * 142, H * 1.5, 17, 0, 7); g.fill(); } g.lineWidth = 6; g.beginPath(); g.moveTo(20, H * 1.8); g.lineTo(w - 20, H * 1.8); g.moveTo(20, H * 1.2); g.lineTo(w - 20, H * 1.2); g.stroke();
 };
 /** 金条，配 loot.js 的 goldGeo */
-export const goldMat = share(new ToyMaterial({ vertexColors: false, color: '#ffc638', roughness: 0.2, metalness: 1, map: share(canvasTex(512, 512, drawIngot('c'))), normalMap: normalTex(512, 512, drawIngot('h'), 2.2, (u, v) => (Math.sin(u * 13 + Math.sin(v * 21) * 1.7) + Math.sin(u * 7 - v * 31)) * 0.12) }, { ...PLAIN, tilt: 0.1 }));
+// 自带一点暖色底光：金库里的环境反射很暗，全靠反射会发褐。金子必须比背景亮
+export const goldMat = share(new ToyMaterial({ vertexColors: false, color: '#ffd24a', emissive: '#ffb52a', emissiveIntensity: 0.3, roughness: 0.24, metalness: 0.9, map: share(canvasTex(512, 512, drawIngot('c'))), normalMap: normalTex(512, 512, drawIngot('h'), 2.2, (u, v) => (Math.sin(u * 13 + Math.sin(v * 21) * 1.7) + Math.sin(u * 7 - v * 31)) * 0.12) }, { ...PLAIN, tilt: 0.1 }));
 
 /** 单张钞票（双面，用于飘钞） */
 export const billMat = share(new ToyMaterial({ vertexColors: false, roughness: 0.78, metalness: 0, side: THREE.DoubleSide, map: share(canvasTex(256, 128, (g, w, h) => drawBill(g, 0, 0, w, h))) }, PLAIN));

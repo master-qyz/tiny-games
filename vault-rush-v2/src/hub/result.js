@@ -18,6 +18,7 @@ const headline = (s) => {
   return ['得手了', '安全回到车库'];
 };
 
+const nb = (t) => h('span.nb', t); // 金额和单位不拆行
 export class ResultUI {
   /** done({tab,item,bank}) 进入基地；again() 直接再来一单 */
   constructor(ctx, garage, sum, { done, again }) {
@@ -126,9 +127,9 @@ export class ResultUI {
     const { state } = this.ctx, list = suggestions(state), first = !this.s.empty && !state.d.seen.guide && state.d.stat.runs <= 1, tips = [];
     for (const x of list) {
       if (x.kind === 'bank') tips.push(this.tip('tab_job', '钱够了', `解锁「${BANKS[x.id].name}」`, { tab: 'job', bank: x.id }, 'hot'));
-      else if (x.kind === 'buy') tips.push(this.tip(x.id, '买得起', `${x.name} ${money(x.cost)}${x.more ? `，另有 ${x.more} 件` : ''}`, { tab: x.tab, item: x.id }, 'hot'));
+      else if (x.kind === 'buy') tips.push(this.tip(x.id, '买得起', [x.name + ' ', nb(money(x.cost)), x.more ? ['，', nb(`另有 ${x.more} 件`)] : ''], { tab: x.tab, item: x.id }, 'hot'));
       else if (x.kind === 'talent') tips.push(this.tip('tab_skill', '别忘了', `${x.n} 点技能还没用`, { tab: 'skill' }));
-      else if (x.kind === 'almost') tips.push(this.tip(x.id, '就差一点', `再赚 ${money(x.need)} 就能买${x.name}`, { tab: x.tab, item: x.id }));
+      else if (x.kind === 'almost') tips.push(this.tip(x.id, '就差一点', ['再赚 ', nb(money(x.need)), ` 就能买${x.name}`], { tab: x.tab, item: x.id }));
       else if (x.kind === 'legend') tips.push(this.tip('tab_legend', '传奇', `现在退休可得 ${fmt(x.n)} 点`, { tab: 'legend' }));
     }
     const sv = list.find((x) => x.kind === 'save');

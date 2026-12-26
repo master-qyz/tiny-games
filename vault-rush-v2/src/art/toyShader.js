@@ -4,6 +4,10 @@ import * as THREE from 'three';
 
 /** 当前编译的是哪一套：hi = 高 / 极致画质；lod = 角色曲面的细分倍率 */
 export const toyTier = { hi: true, lod: 1 };
+/** 追光：跟着主角走的一小团奶白光 [世界坐标 x y z, 强度]。写在着色器里，不是真的灯：不占灯的名额，也不引起重编译。地砖（heist/floor.js）共用 */
+export const follow = { value: new THREE.Vector4() };
+/** 片元里算追光：n 为视空间法线，c 为本色 */
+export const FOLLOW = `uniform vec4 uFollow;\nvec3 followLit(vec3 n, vec3 c){ vec3 d = (viewMatrix * vec4(uFollow.xyz, 1.)).xyz + vViewPosition; float r = dot(d, d), f = max(0., 1. - r / 26.); return c * vec3(1., .95, .87) * uFollow.w * f * f * (.15 + .85 * saturate(dot(n, d) * inversesqrt(r + .001))); }\n`;
 /** 表面类别编号：写在顶点属性 pbr.z 里（取负）。木头分三个走向，Kit 会按零件最长边自动挑 */
 export const KIND = { cloth: 1, velvet: 2, woodX: 3, woodY: 4, woodZ: 5, rubber: 6, vinyl: 7, leather: 8, gem: 9, fur: 10 };
 
@@ -104,6 +108,7 @@ const DIRECT = `
 const FRAG_FINAL = `
   { float nv = saturate(dot(nonPerturbedNormal, geometryViewDir)), f1 = 1. - nv, f3 = f1 * f1 * f1; vec3 dc = diffuseColor.rgb;
     float up = transformNormalByInverseViewMatrix(nonPerturbedNormal, viewMatrix).y;
+    if (uFollow.w > .001) totalDiffuse += followLit(normal, dc) * (1. - .5 * tMetal);
     vec3 sky = irradiance * RECIPROCAL_PI; // 场景天光：半球光 + 环境反射的漫反射部分
     // 金属：暗处的反射再染一遍本色，金子的阴影是蜜糖色而不是灰
     // 灯带的高光收一收，留住形状、不糊成一团光晕
@@ -138,6 +143,7 @@ export function patchToy(sh, hi) {
   v = sub(v, '#include <beginnormal_vertex>', '#include <beginnormal_vertex>' + VERT_NORMAL);
   sh.vertexShader = sub(v, '#include <begin_vertex>', '#include <begin_vertex>' + VERT_POS);
   f = sub(f, '#include <common>', def + '#include <common>' + FRAG_PARS);
+  f = sub(f, '#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + FOLLOW);
   f = sub(f, '#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replaceAll('* envMapIntensity', '* mix(envMapIntensity, uMetalEnv, tEnv)'));
   f = sub(f, '#include <lights_physical_pars_fragment>', sub(THREE.ShaderChunk.lights_physical_pars_fragment, 'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );', DIRECT + '\n  reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );'));
   f = sub(f, '#include <color_fragment>', '#include <color_fragment>' + FRAG_COLOR);

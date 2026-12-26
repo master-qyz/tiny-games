@@ -28,6 +28,7 @@ export class InstCull {
       const s2 = Math.max(A[o] * A[o] + A[o + 1] * A[o + 1] + A[o + 2] * A[o + 2], A[o + 4] * A[o + 4] + A[o + 5] * A[o + 5] + A[o + 6] * A[o + 6], A[o + 8] * A[o + 8] + A[o + 9] * A[o + 9] + A[o + 10] * A[o + 10]);
       if (s2 < 1e-10) continue; // 已回收的空位
       const x = A[o] * cx + A[o + 4] * cy + A[o + 8] * cz + A[o + 12], y = A[o + 1] * cx + A[o + 5] * cy + A[o + 9] * cz + A[o + 13], z = A[o + 2] * cx + A[o + 6] * cy + A[o + 10] * cz + A[o + 14], r = this.r * Math.sqrt(s2);
+      const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z; if (tiny && r * r < tiny * tiny * (dx * dx + dy * dy + dz * dz)) continue; // 远到只剩一两个像素
       if (sun && this.casts && sun.hit(x, y, z, r)) { S[k++] = i; continue; }
       let ok = true; for (let j = 0; ok && j < 6; j++) { const p = planes[j], q = p.normal; ok = q.x * x + q.y * y + q.z * z + p.constant >= -r; }
       if (ok) F[f++] = i;
@@ -47,14 +48,18 @@ export class InstCull {
 }
 
 const _fr = new THREE.Frustum(), _m = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), T = new THREE.Vector3();
-let half = 0;
-const SUN = { hit(x, y, z, r) { const a = x - T.x, b = y - T.y, c = z - T.z, R = half + r; return Math.abs(a * X.x + b * X.y + c * X.z) < R && Math.abs(a * Y.x + b * Y.y + c * Y.z) < R; } };
+let half = 0, tiny = 0, reach = 1; const eye = new THREE.Vector3();
+/** 按画质档：多小就不画（半径 / 距离），多远就不投影（占阴影范围的比例；小物件更近） */
+const TINY = [0.013, 0.0085, 0.004, 0.0025], REACH = [0.4, 0.62, 0.8, 1];
+const SUN = { hit(x, y, z, r) { const a = x - T.x, b = y - T.y, c = z - T.z, R = Math.min(half * reach, reach < 1 && r < 1.6 ? 8 + r * 11 : 999) + r; return Math.abs(a * X.x + b * X.y + c * X.z) < R && Math.abs(a * Y.x + b * Y.y + c * Y.z) < R; } };
 /**
  * 挂在 scene.onBeforeRender 上：每次渲染（主镜头、后视镜）前各筛一遍。
  * @param sun 投影的平行光  @param each (visit) => 对每个池子调用 visit(cull, 实例数)
+ * @param tier () => 画质档。给了就按档省掉远处的小东西和它们的影子，局内降档立刻见效
  */
-export function cullBeforeRender(scene, camera, sun, each) {
+export function cullBeforeRender(scene, camera, sun, each, tier = null) {
   scene.onBeforeRender = (r, _s, cam) => {
+    const q = tier ? tier() : -1; tiny = q < 0 ? 0 : TINY[q] * (cam === camera ? 1 : 2.2); reach = q < 0 ? 1 : REACH[q]; eye.setFromMatrixPosition(cam.matrixWorld);
     const main = cam === camera, shadow = main && r.shadowMap.enabled && sun.castShadow;
     _fr.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     if (shadow) { T.setFromMatrixPosition(sun.target.matrixWorld); Z.setFromMatrixPosition(sun.matrixWorld).sub(T).normalize(); X.set(0, 1, 0).cross(Z).normalize(); Y.crossVectors(Z, X); half = sun.shadow.camera.right; }

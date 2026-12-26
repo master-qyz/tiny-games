@@ -114,12 +114,12 @@ export class Post {
       void main(){
         vec2 q = vUv - .5; float r2 = dot(q * vec2(aspect, 1.), q * vec2(aspect, 1.)) / (aspect * aspect * .25 + .25);
         float fx = 1. - step(hole.x, vUv.x) * step(vUv.x, hole.z) * step(hole.y, vUv.y) * step(vUv.y, hole.w); // 后视镜之类的画中画不吃屏幕特效
-        vec3 c = safe(texture2D(t, vUv).rgb, 1e4);
+        vec3 c = safe(texture2D(t, vUv).rgb, 1e4), c0 = c;
         #ifdef SHARP
         if (sharp > 0.) { vec2 e = 1. / res; vec3 a = texture2D(t, vUv + vec2(e.x, 0.)).rgb, b = texture2D(t, vUv - vec2(e.x, 0.)).rgb, d = texture2D(t, vUv + vec2(0., e.y)).rgb, f = texture2D(t, vUv - vec2(0., e.y)).rgb; vec3 lo = min(c, min(min(a, b), min(d, f))), hi = max(c, max(max(a, b), max(d, f))); c = clamp(c + (c - (a + b + d + f) * .25) * sharp, lo, hi); }
         #endif
         if (speed * fx > .002) { vec2 dir = q * speed * (.02 + r2 * .11) * fx; float w = 1.; for (int i = 1; i < 8; i++) { float k = 1. - float(i) / 9.; c += texture2D(t, vUv - dir * (float(i) + ign(gl_FragCoord.xy) - .5) / 7.).rgb * k; w += k; } c /= w; }
-        if (chroma * fx > .001) { vec2 d = q * r2 * chroma * .006; c.r = texture2D(t, vUv + d).r; c.b = texture2D(t, vUv - d).b; }
+        if (chroma * fx > .001) { vec2 d = q * r2 * chroma * .006; c.r = max(0., c.r + texture2D(t, vUv + d).r - c0.r); c.b = max(0., c.b + texture2D(t, vUv - d).b - c0.b); } // 只加偏移的差值：速度模糊过的画面不会冒出清晰的红蓝边
         #ifdef DOF
         if (dofK > 0.) { vec4 d = texture2D(tDof, vUv); c = mix(c, d.rgb, smoothstep(.05, .45, d.a) * fx); }
         #endif

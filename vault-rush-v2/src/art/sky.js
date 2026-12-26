@@ -1,6 +1,7 @@
 // 天空：进场时（黑幕还盖着）把云、星、霞光一次烤进一张贴图（昂贵的计算只做一次），之后每帧只是贴图采样 + 一枚日月。
 // 贴图是 8 位 RGBA：颜色开方后除以 2 存（可到 4 倍亮），加半级抖动，看不出色带，显存只有半精度浮点的一半。
 import * as THREE from 'three';
+import { onRebake } from '../core/rebake.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { cachedGeo } from './kit.js';
 import { makeRng } from '../core/util.js';
@@ -80,13 +81,15 @@ function skyMat(T) {
   });
   m.userData.shared = true; m.userData.T = T; mats.set(T.id, m); return m;
 }
+let quad = null;
 function bake(r, m, w) {
   const T = m.userData.T, C = (c) => ({ value: new THREE.Color(c) }), rt = new THREE.WebGLRenderTarget(w, w / 4, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, generateMipmaps: false });
-  const q = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: BAKE,
-    uniforms: { tN: { value: noiseTex() }, top: C(T.top), mid: C(T.mid), bot: C(T.bottom), away: C(T.fog[0]), lit1: C(T.cloud[0]), shade: C(T.cloud[1]), discC: C(T.disc[0]), sunD: { value: new THREE.Vector3(...T.discDir) }, sun: m.uniforms.sun, lit: m.uniforms.lit, cov: { value: new THREE.Vector4(T.cloud[2], T.cloud[3], 0, 0) }, night: { value: T.night ? 1 : 0 }, wet: { value: T.wet ? 1 : 0 }, discR: { value: T.disc[1] }, band: { value: new THREE.Vector2(...(T.band || [0.12, 0.72])) }, steps: { value: w > 2000 ? 14 : 9 } } }));
-  const old = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; r.setRenderTarget(rt); q.render(r); r.setRenderTarget(old); r.autoClear = ac; q.material.dispose(); q.dispose();
-  if (live) { live.rt.dispose(); live.m.uniforms.t.value = null; live.m.userData.w = 0; } live = { rt, m }; m.uniforms.t.value = rt.texture; m.userData.w = w;
+  const U = { tN: { value: noiseTex() }, top: C(T.top), mid: C(T.mid), bot: C(T.bottom), away: C(T.fog[0]), lit1: C(T.cloud[0]), shade: C(T.cloud[1]), discC: C(T.disc[0]), sunD: { value: new THREE.Vector3(...T.discDir) }, sun: m.uniforms.sun, lit: m.uniforms.lit, cov: { value: new THREE.Vector4(T.cloud[2], T.cloud[3], 0, 0) }, night: { value: T.night ? 1 : 0 }, wet: { value: T.wet ? 1 : 0 }, discR: { value: T.disc[1] }, band: { value: new THREE.Vector2(...(T.band || [0.12, 0.72])) }, steps: { value: w > 2000 ? 14 : 9 } };
+  const q = (quad ||= new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: BAKE, uniforms: U }))); for (const n in U) q.material.uniforms[n].value = U[n].value; // 留着重复用，下次烤天空不必重编
+  const old = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false; r.setRenderTarget(rt); q.render(r); r.setRenderTarget(old); r.autoClear = ac;
+  if (live) { live.rt.dispose(); live.m.uniforms.t.value = null; live.m.userData.w = 0; } live = { rt, m, w }; m.uniforms.t.value = rt.texture; m.userData.w = w;
 }
+onRebake('sky', (r) => { if (live) bake(r, live.m, live.m.userData.w || live.w); });
 /** 天空穹顶。每帧 position.copy(camera.position) 跟随相机。tier 决定贴图精度 */
 export function skyDome(time = 'dusk', key = '', tier = 2) {
   const m = new THREE.Mesh(cachedGeo('skydome', () => new THREE.SphereGeometry(380, 48, 24)), skyMat(timeOf(time, key))), w = tier > 1 ? 3072 : tier ? 1536 : 1024; m.userData.w = w;

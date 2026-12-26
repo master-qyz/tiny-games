@@ -10,6 +10,7 @@ const KIND = {
   suv: { hw: 1.05, hl: 2.45, h: 2.0, hp: 3, mass: 1.35, dmg: 8, loss: 0.016 },
   truck: { hw: 1.25, hl: 3.1, h: 2.7, hp: 5, mass: 2.1, dmg: 12, loss: 0.022 },
 };
+const WASH = [1, 0.6, 0.3];
 const _dummy = { aim: 1, phase: 0 };
 const _ax = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
 
@@ -306,13 +307,16 @@ export class Police {
     if (this.bust >= 1) g.lose('box');
   }
 
+  /** 比它离面包车更近的警车有几辆：扫光逐辆减弱，几辆叠在一起时路面才不会糊成一片品红 */
+  _rank(p) { const s = this.g.van.s, d = Math.abs(p.s - s); let n = 0; for (const o of this.list) if (o !== p && o.mode !== 'wreck' && Math.abs(o.s - s) < d) n++; return n; }
+
   _draw(p, dt) {
     const g = this.g, r = p.mesh.root, T = g.track;
     if (p.mode === 'wreck') {
       const o = T.at(p.s); r.position.set(o.x - Math.cos(o.h) * p.x, o.y + p.y + Math.abs(Math.sin(p.t * p.spin * 0.6)) * 0.3, o.z + Math.sin(o.h) * p.x);
       r.quaternion.copy(_q2.setFromAxisAngle(Y, o.h)).multiply(p.q);
     } else T.place(r, p.s, p.x, p.y, p.yaw, p.y > 0.2 ? 0.12 : 0, p.roll);
-    p.mesh.animate(dt, { speed: p.mode === 'parked' ? 0 : p.v, steer: clamp(p.vx * 0.1, -1, 1), siren: p.mode === 'wreck' ? 0 : p.flash > 0 ? 2 : 1, damage: p.mode === 'wreck' ? 1 : clamp(1 - p.hp / p.K.hp, 0, 1) });
+    p.mesh.animate(dt, { speed: p.mode === 'parked' ? 0 : p.v, steer: clamp(p.vx * 0.1, -1, 1), siren: p.mode === 'wreck' ? 0 : p.flash > 0 ? 2 : 1, wash: WASH[Math.min(2, this._rank(p))], damage: p.mode === 'wreck' ? 1 : clamp(1 - p.hp / p.K.hp, 0, 1) });
     if (p.mode === 'wreck') return;
     g.fx.blob(p.s, p.x, p.y, p.yaw, p.hw * 2, p.hl * 2);
   }

@@ -42,7 +42,7 @@ void main(){
   else if (vK < 1.5) { float w = 1. - smoothstep(.1, 1., r); o.rgb = vC * (.25 + .75 * uNight) * w * w * (.35 + .65 * exp(-r * r * 5.)); }
   else if (vK < 2.5) { // 警灯转起来：红蓝两束对着转，灯下留一团散光
     float a = atan(vQ.x, vQ.y), w = 1. - smoothstep(.12, 1., r); w *= w; float t = uT * 7.; vec2 L = vec2(cos(a - t), cos(a - t + 3.1416)); L = pow(max(L, 0.), vec2(9.)) * smoothstep(.04, .3, r);
-    o.rgb = (vec3(1., .07, .03) * (L.x * 1.5 + uCh[3] * .55 * exp(-r * r * 3.)) + vec3(.04, .2, 1.) * (L.y * 1.7 + uCh[4] * .6 * exp(-r * r * 3.))) * w * vC.r * uNight; }
+    o.rgb = (vec3(1., .07, .03) * (L.x * 1.5 + uCh[3] * .55 * exp(-r * r * 3.)) + vec3(.04, .2, 1.) * (L.y * 1.7 + uCh[4] * .6 * exp(-r * r * 3.))) * w * vC.r * uNight * .55; o.rgb /= 1. + max(o.r, o.b); }
   else if (vK < 3.5) { float w = max(0., 1. - r); o.rgb = vC * (exp(-r * r * 26.) * 1.1 + .16 * w * w * w * (1. + .9 / (.12 + r * 3.)) + .22 * exp(-abs(vQ.y) * 34.) * w * w); }
   else { float x = vQ.x, a = exp(-x * x * 3.4) * (1. - x * x), l = 1. - vR; o.rgb = vC * a * l * l * smoothstep(0., .06, vR); }
   #ifdef USE_FOG

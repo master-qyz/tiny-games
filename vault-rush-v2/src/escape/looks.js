@@ -1,5 +1,6 @@
 // 撤离场景的光：主光、天光、环境反射、调色、光束，按时间成套给出。先定光影，材质和细节都服从它。
 import * as THREE from 'three';
+import { leanShadow } from '../core/shadow.js';
 import { setupLight } from '../core/engine.js';
 import { makeAir } from './atmos.js';
 
@@ -20,17 +21,6 @@ const STRIPS = {
   night: (c, wet) => [...[-9, -3, 3, 9].map((z) => [3, 0.8, 26, [z * 0.4, 9, z], c]), [14, 1.6, 5, [-12, 1.8, 1], '#ff9a4c'], [14, 1.6, 4, [12, 1.8, -1], '#ffc06a'], ...(wet ? [[3, 5, 1.6, [-11, 6, 6], '#ffb870'], [3, 5, 1.6, [11, 6, 5], '#8fc8c0']] : [[3, 5, 4, [-11, 6, 6], '#ff4a3a'], [3, 5, 3.2, [11, 6, 5], '#3fd0b6']])],
 };
 
-/**
- * 自备阴影贴图：three 默认给每盏灯一张 RGBA 颜色图 + 24 位深度，2048 见方要 32MB。颜色图根本没人读，换成单通道；
- * 深度用 16 位（150 米量程约 2 毫米一级，远小于阴影偏移），一共 12MB。贴图被引擎清掉（切画质）后要再调一次
- */
-export function leanShadow(light, engine) {
-  const s = light.shadow; if (!engine.cfg.shadow || s.map) return; const w = s.mapSize.x, h = s.mapSize.y;
-  s.map = new THREE.WebGLRenderTarget(w, h, { format: THREE.RedFormat, generateMipmaps: false });
-  const d = (s.map.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedShortType)); d.name = 'escape.shadowMap'; d.format = THREE.DepthFormat; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
-  const r = engine.renderer, old = r.getRenderTarget(); r.setRenderTarget(s.map); r.clear(); r.setRenderTarget(old); // 先建好并清成最远：倒影和后视镜可能比第一次阴影绘制更早用到它
-}
-
 /** 布光。返回 setupLight 的结果 + { air, tiltFollow(x,z,y) } */
 export function makeLight(g, pal) {
   const { engine, scene } = g, T = pal.T, time = T.time, key = g.route.key, big = engine.tier > 1, size = big ? 46 : 34, D = T.keyDir, dist = 60;
@@ -43,7 +33,7 @@ export function makeLight(g, pal) {
   // 影子贴图跟着车走时按像素取整，边缘不再爬动
   const X = new THREE.Vector3(0, 1, 0).cross(_z.set(...D)).normalize(), Y = new THREE.Vector3().crossVectors(_z, X).normalize(), Z = _z.clone(), t = new THREE.Vector3(), f = L.follow;
   L.follow = (x, z, y = 0) => { const px = (size * 2) / engine.shadowMapSize; t.set(x, y, z); const a = Math.round(t.dot(X) / px) * px, b = Math.round(t.dot(Y) / px) * px, c = t.dot(Z); t.set(0, 0, 0).addScaledVector(X, a).addScaledVector(Y, b).addScaledVector(Z, c); f(t.x, t.z, t.y); };
-  L.air = makeAir(scene, T); leanShadow(L.light, engine);
+  L.air = makeAir(scene, T); if (engine.cfg.shadow) leanShadow(L.light, engine.renderer);
   const G = { ...GRADE[time], ...GRADE[T.id] }, R = RAYS[time], B = BLOOM[time];
   engine.setLook({ ...G, grain: 0.022, ao: { radius: 0.9, power: 1.25, color: T.night || T.wet ? '#0c2026' : '#3a2028', far: 70, k: 1 }, rays: R ? { dir: T.discDir, color: R[0], strength: R[1], length: R[2] } : null });
   engine.bloom = { strength: B[0], radius: 0.6, threshold: B[1], haze: B[2] };

@@ -67,7 +67,7 @@ function policeLights(P, body) {
   return q.build(body);
 }
 /**
- * kind: car | suv | truck → {root, size, animate(dt,{speed,steer,siren,damage}), setLights({head,beam,shadow})}。siren: 0 关 / 1 开 / 2 更急促
+ * kind: car | suv | truck → {root, size, animate(dt,{speed,steer,siren,damage}), setLights({head,beam,shadow})}。siren: 0 关 / 1 开 / 2 更急促；wash 地面扫光强弱 0~1
  * 自带警灯的地面红蓝扫光与接触阴影；外面已经画了影子时 setLights({shadow:0}) 关掉这里的
  */
 export function createPolice({ kind = 'car' } = {}) {
@@ -79,7 +79,7 @@ export function createPolice({ kind = 'car' } = {}) {
   return { root, body, size: P.size, kind, setLights(o) { Object.assign(L, o); if (o.shadow !== undefined) lights.geometry.setDrawRange(o.shadow ? 0 : 6, Infinity); }, animate(dt, st = {}) {
     drive(dt, st); const sr = +(st.siren ?? 0); t += dt * (sr > 1 ? 1.8 : 1); on += ((sr ? 1 : 0) - on) * Math.min(1, dt * 12); const w = t * 7, dead = (st.damage || 0) >= 1 ? 0 : 1;
     // 灯鼓在转：对着镜头的那一下最亮，红蓝错开半圈
-    const pulse = (a) => 0.16 + 0.84 * Math.max(0, Math.sin(a)) ** 3; c[CH.red] = on * pulse(w); c[CH.blue] = on * pulse(w + PI); c[CH.siren] = on; c[CH.on] = dead; L.head = dead; if (!dead) L.beam = 0; L.u.uT.value = t % 62.83;
+    const pulse = (a) => 0.16 + 0.84 * Math.max(0, Math.sin(a)) ** 3; c[CH.red] = on * pulse(w); c[CH.blue] = on * pulse(w + PI); c[CH.siren] = on * (st.wash ?? 1); c[CH.on] = dead; L.head = dead; if (!dead) L.beam = 0; L.u.uT.value = t % 62.83;
   } };
 }
 

@@ -5,6 +5,7 @@ import { UI } from './core/ui.js';
 import { State } from './game/state.js';
 import { fontCssIn } from './core/fonts.js';
 import { createScreen } from './core/screen.js';
+import { takeCarried } from './core/carry.js';
 import { syncFull, toggleFull } from './ui/fullscreen.js';
 
 const Q = new URLSearchParams(location.search);
@@ -33,6 +34,7 @@ class Game {
     if (!Q.has('fresh')) {
       const loaded = this.state.load(), kept = (await hotData(hot))?.save, alt = kept && new State(null);
       if (alt?.load(kept) && (!loaded || alt.d.last > this.state.d.last)) this.state.load(kept); // 两份都有时取较新的
+      const code = takeCarried(); if (code && !loaded && !kept) this.carried = this.state.importCode(code); // 第一次从主屏幕图标打开
     }
     try { hot?.snapshot?.(() => { this.state.d.last = Date.now(); return { save: JSON.stringify(this.state.d) }; }); this.state.hot = !!hot?.snapshot; } catch { /* 宿主不支持 */ }
     const set = this.state.d.settings;
@@ -48,14 +50,14 @@ class Game {
     } catch (e) { console.warn('audio 不可用', e); this.audio = new Proxy({}, { get: () => () => {} }); }
     const unlock = () => this.audio.unlock();
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, unlock, { passive: true });
-    this.screen = createScreen({ stage: root, onchange: (s) => syncFull(s.on), onleave: () => this.pause(true) }); // 按 Esc 或下滑手势退出全屏：顺便暂停
+    this.screen = createScreen({ stage: root, onchange: (s) => syncFull(s.on), onleave: () => this.pause(true) }); // 按 Esc 或被系统退出全屏：顺便暂停
     addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('textarea,input:not([type=range])')) { e.preventDefault(); toggleFull(this.ctx); } });
     this.ctx = { game: this, screen: this.screen, engine: this.engine, input: this.input, ui: this.ui, audio: this.audio, state: this.state, debug };
     this.scenes = {};
     this.timeScale = 1;
     this.paused = false;
     this.input.blocked = () => this.paused || this.switching || this.ui.stack.length > 0;
-    this._watchAway();
+    this._watchAway(); this._watchGpu();
     globalThis.__vr = this;
 
     this.offline = this.state.claimOffline(); // 待展示的离开期间收入，由基地领走
@@ -92,11 +94,11 @@ class Game {
       const Cls = await LOAD[name]();
       await this.ui.wipe(async () => {
         this.warming = true; // 从释放旧场景到预编译完新场景都不渲染，免得把已释放的贴图又传回显存
-        this.cur?.exit?.(); this.audio.stopLoops?.();
+        this.engine.keepPrograms(); this.cur?.exit?.(); this.audio.stopLoops?.();
         this.ui.hud.replaceChildren(); this.ui.screen.replaceChildren();
         this.input.setLayout(null); this.input.bot = null;
         this.timeScale = 1; this.paused = false; this.engine.trauma = 0;
-        this.cur = this.scenes[name] ||= new Cls(this.ctx);
+        this.engine.rest(); this.cur = this.scenes[name] ||= new Cls(this.ctx);
         this.name = name; this.root.dataset.scene = name;
         await this.cur.enter(params);
         this.cur.update(0.0001, 0.0001); // 保证首帧相机就位
@@ -109,6 +111,16 @@ class Game {
   }
 
   // ---------- 离开与回来 ----------
+  /** 显卡上下文被系统收走（iPad 切后台太久、内存紧张）：先存档、暂停；还回来后，在基地就干脆重开页面，行动中则原地重画，这一单不丢 */
+  _watchGpu() {
+    const c = this.engine.canvas; let was = false;
+    c.addEventListener('webglcontextlost', () => { was = this.warming; this.warming = true; this.state.save(); this.pause(true); });
+    c.addEventListener('webglcontextrestored', () => {
+      this.warming = was; const last = +sessionStore('vr-gpu') || 0;
+      if (this.name === 'hub' && !this.switching && this.state.canPersist && Date.now() - last > 60000) { sessionStore('vr-gpu', Date.now()); location.reload(); return; }
+      if (this.cur?.scene) this.engine.restore(this.cur.scene);
+    });
+  }
   _watchAway() {
     this._wall = Date.now(); this._away = false;
     addEventListener('visibilitychange', () => { if (document.hidden) { this._wall = Date.now(); this.state.save(); this.pause(true); } else this.catchUp(); });
@@ -182,5 +194,8 @@ class Game {
     return run;
   }
 }
+
+/** 沙箱里 sessionStorage 可能不能用 */
+function sessionStore(k, v) { try { return v === undefined ? sessionStorage.getItem(k) : sessionStorage.setItem(k, v); } catch { return null; } }
 
 new Game().boot().catch((e) => { console.error(e); const s = document.querySelector('#boot span'); if (s) s.textContent = '启动失败：' + e.message; });

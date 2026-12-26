@@ -83,9 +83,11 @@ class CityMaterial extends ToyMaterial {
   }
   customProgramCacheKey() { return super.customProgramCacheKey() + 'city' + mode; }
 }
+/** 中低档镜头远、分辨率低，图集边长减半，显存省四分之三 */
+const atlas = () => { const k = look > 1 ? 1 : 0.5, t = textTex(AW * k, AH * k, (g) => { g.save(); g.scale(k, k); drawAtlas(g); g.restore(); }); t.userData.shared = true; t.userData.k = k; return t; };
 /** 楼房材质，给 InstancedMesh / 合并网格用 */
 export function cityMat() {
-  if (!mat) { const t = textTex(AW, AH, drawAtlas); t.userData.shared = true; mat = new CityMaterial({ map: t }); mat.userData.shared = true; }
+  if (!mat) { mat = new CityMaterial({ map: atlas() }); mat.userData.shared = true; }
   return mat;
 }
 let look = 2;
@@ -95,5 +97,6 @@ export const cityTier = () => look;
 export function setCityLook(T, tier) {
   look = tier ?? 2;
   U.uWash.value.set(T.night ? '#ffbe80' : T.wet ? '#ffd09a' : '#000000').multiplyScalar(T.night ? 0.75 : 0.5); U.uCity.value.set(T.wet ? 1 : 0, T.night ? 5.2 : 4, 0, 0);
+  if (mat && mat.map.userData.k !== (look > 1 ? 1 : 0.5)) { const old = mat.map; mat.map = atlas(); old.dispose(); }
   const m = tier ? (tier > 1 ? 2 : 1) : 0; if (m) U.tDet.value = detailTex(m > 1 ? 512 : 256); if (m !== mode) { mode = m; cityMat().needsUpdate = true; }
 }

@@ -45,6 +45,8 @@ const EDGES = {
     // 山体外壳：从洞口外看过去是一座小山
   ],
 };
+// 岩壁的抖动幅度跟着边走：里侧那条边用前一条带的幅度，两条带才接得上，不漏天光
+for (const list of Object.values(EDGES)) list.forEach((t, i) => { t[5] = { ...t[5], j0: list[i - 1]?.[5]?.j ?? 0 }; });
 const HILL = [[2.5, 0, 3, 9, 'rock'], [3, 9, 0, 10, 'ground', { f1: 0 }], [2.5, 0, 26, -1, 'ground']];
 /** 颜色键 → 细节层 */
 const LAYER = { gutter: D.concrete, curb: D.concrete, walk: D.paving, walk2: D.paving, ground: D.grass, ground2: D.grass, road: D.asphalt, gravel: D.gravel, rock: D.rock, rock2: D.rock, rock3: D.rock, tile: D.tile, tileD: D.tile, vault: D.concrete, vault2: D.concrete, rail: D.concrete };
@@ -118,7 +120,7 @@ export class Road {
         if (op.j) tmp.multiplyScalar(1 + 0.05 * jitter(r + ci * 10, x1));
         for (let e = 0; e < 2; e++) {
           const s = ci * CHUNK + (r + e) * SEG; this.track.at(s);
-          const j0 = op.j && x0 > 3 ? jitter(s, x0) * op.j : 0, j1 = op.j ? jitter(s, x1) * op.j : 0;
+          const j0 = op.j0 ? jitter(s, x0) * op.j0 : 0, j1 = op.j ? jitter(s, x1) * op.j : 0;
           const ax = sg * (o.w * f0 + x0 + j0), bx = sg * (o.w * f1 + x1 + j1), ay = y0 + j0 * 0.3, by = y1 + j1 * 0.3;
           const cx = -Math.cos(o.h), cz = Math.sin(o.h);
           pos.push(o.x + cx * ax, o.y + ay, o.z + cz * ax, o.x + cx * bx, o.y + by, o.z + cz * bx);
@@ -162,9 +164,14 @@ export class Road {
     const flat = (sa, sb, xa, xb, y, key, k) => quad(sg, [sa, xa, y], [sa, xb, y], [sb, xa, y], [sb, xb, y], UP, key, k);
     for (const f of [1, -1]) { // 近侧、远侧
       const at = (d) => s0 + 18 - f * d, face = (d, xa, xb, y0, y1) => quad(sg, [at(d), xa, y0], [at(d), xb, y0], [at(d), xa, y1], [at(d), xb, y1], [0, 0, f], 'curb', [0.55, 0.55, 1, 1]);
-      face(5.1, 0.45, 41, 0, 0.19); flat(at(5.1), at(5.4), 0.45, 41, 0.19, 'curb'); // 路缘
-      flat(at(5.4), at(6), 0.46, 4.7, 0.19, 'walk'); flat(at(5.4), at(7.5), 4.7, 41, 0.2, 'walk', f > 0 ? [1, 1, 0.7, 0.7] : [1, 1, 0.7, 0.7]);
-      flat(at(4.75), at(5.1), 0.6, 41, 0.035, 'gutter', [0.95, 0.95, 0.6, 0.6]);
+      // 转角切一刀斜边：顶面、朝主路和斜着的立面、跟着拐弯的水沟
+      const Q = (A, B, C, E, n, key, k) => quad(sg, ...[A, B, C, E].map(([d, x, y]) => [at(d), x, y]), n, key, k), G = 0.035;
+      Q([6, 0.42, 0.18], [6, 0.95, 0.19], [5.55, 0.42, 0.18], [5.1, 0.95, 0.19], UP, 'curb');
+      Q([6, 0.42, 0], [5.55, 0.42, 0], [6, 0.42, 0.18], [5.55, 0.42, 0.18], [-1, 0, 0], 'curb', [0.55, 0.55, 1, 1]); Q([5.55, 0.42, 0], [5.1, 0.95, 0], [5.55, 0.42, 0.18], [5.1, 0.95, 0.19], [-0.65, 0, 0.76 * f], 'curb', [0.55, 0.55, 1, 1]);
+      Q([6, 0, G], [6, 0.42, G], [5.4, 0.06, G], [5.55, 0.42, G], UP, 'gutter', [0.95, 0.62, 0.95, 0.62]); Q([5.4, 0.06, G], [5.55, 0.42, G], [4.75, 0.78, G], [5.1, 0.95, G], UP, 'gutter', [0.95, 0.62, 0.95, 0.62]);
+      face(5.1, 0.95, 41, 0, 0.19); flat(at(5.1), at(5.4), 0.95, 41, 0.19, 'curb'); // 路缘
+      flat(at(5.4), at(6), 0.95, 4.7, 0.19, 'walk'); flat(at(5.4), at(7.5), 4.7, 41, 0.2, 'walk', [1, 1, 0.7, 0.7]);
+      flat(at(4.75), at(5.1), 0.78, 41, G, 'gutter', [0.95, 0.95, 0.6, 0.6]);
       flat(s0 + 18 - f * 0.35, s0 + 18 - f * 0.18, 6.6, 40, 0.05, 'center'); // 双黄线
     }
     for (let d = -4.2; d < 4.4; d += 1.2) flat(s0 + 18 + d, s0 + 18 + d + 0.6, 1.3, 3.9, 0.04, 'line', SOFT); // 横街上的斑马线

@@ -193,8 +193,9 @@ export class HubUI {
     const vis = this.body.contains(t) ? boxOf(this.body) : null;
     c.style.visibility = vis && (r.bottom < vis.top + 10 || r.top > vis.bottom - 10) ? 'hidden' : '';
     const rail = c.dataset.side === 'tab' && o.width >= o.height;
-    if (rail) { c.dataset.arrow = 'left'; c.style.left = r.right - o.left + 12 + 'px'; c.style.top = r.top - o.top + r.height / 2 - ch / 2 + 'px'; return; }
+    // 横屏：贴着标签，但不压面板标题；竖屏：在标签上方，再让开“出发”按钮。箭头始终指着标签
+    if (rail) { const m = r.top - o.top + r.height / 2, y = Math.max(m - ch / 2, Math.min(m - 14, boxOf(this.head).bottom - o.top + 8)); c.dataset.arrow = 'left'; c.style.left = r.right - o.left + 12 + 'px'; c.style.top = y + 'px'; c.style.setProperty('--ay', clamp(m - y, 14, ch - 14) + 'px'); return; }
     const cx = r.left + r.width / 2 - o.left, x = clamp(cx - cw / 2, 8, o.width - cw - 8);
-    c.dataset.arrow = 'down'; c.style.left = x + 'px'; c.style.top = r.top - o.top - ch - 12 + 'px'; c.style.setProperty('--ax', clamp(cx - x, 16, cw - 16) + 'px');
+    c.dataset.arrow = 'down'; c.style.left = x + 'px'; const go = c.dataset.side === 'tab' && this.foot.firstChild ? boxOf(this.foot).top : r.top; c.style.top = Math.min(r.top, go) - o.top - ch - 12 + 'px'; c.style.setProperty('--al', Math.max(0, r.top - go) + 'px'); c.style.setProperty('--ax', clamp(cx - x, 16, cw - 16) + 'px');
   }
 }

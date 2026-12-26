@@ -1,5 +1,6 @@
 // 粒子：软的（烟、尘、火、火花、水、星光）走 fxSprites.js 的面片，一次绘制；硬的（钞票、硬币、碎玻璃、彩纸）各一个 InstancedMesh。运行时零分配。
 import * as THREE from 'three';
+import { clamp } from '../core/util.js';
 import { cachedGeo, box, lathe } from './kit.js';
 import { toyInst, billMat, ToyMaterial } from './materials.js';
 import { Sprites, SP } from './fxSprites.js';
@@ -40,7 +41,7 @@ const R = Math.random;
 /** 粒子池。object 放进场景；emit 之后每帧 update(dt) */
 export class Particles {
   constructor(max = 400) {
-    this.max = max; this.object = new THREE.Group(); this.object.name = 'fx'; this.n = 0; this.cur = 0; this.mesh = {};
+    this.max = max; this.eye = null; this.object = new THREE.Group(); this.object.name = 'fx'; this.n = 0; this.cur = 0; this.mesh = {};
     this.p = Array.from({ length: max }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, bx: 0, by: 0, bz: 0, ax: 0, ay: 1, az: 0, a: 0, w: 0, t: 0, life: 1, size: 1, g: 0, r: 1, gg: 1, b: 1, fl: -1e9, ph: 0, al: 1, K: null }));
     // 网格一次建齐：后视镜登记得到、第一次喷发也不会卡在编译上。烟在下，火和火花在上
     for (const s in SHAPE) this._mesh(s); this.soft = new Sprites(max); this.hot = new Sprites(max); this.hot.mesh.renderOrder = 11; this.object.add(this.soft.mesh, this.hot.mesh);
@@ -65,7 +66,7 @@ export class Particles {
     }
   }
   update(dt) {
-    const P = this.p, M = this.mesh, S = this.soft, H = this.hot; dt = Math.min(dt, 0.05); S.begin(); H.begin();
+    const P = this.p, M = this.mesh, S = this.soft, H = this.hot, E = this.eye; dt = Math.min(dt, 0.05); S.begin(); H.begin();
     for (const k in M) M[k].count = 0;
     for (let i = 0; i < this.n; i++) {
       const q = P[i]; q.t += dt; if (q.t >= q.life) { const e = P[--this.n]; P[this.n] = q; P[i] = e; i--; continue; }
@@ -74,7 +75,9 @@ export class Particles {
       q.x += (q.vx + q.bx) * dt; q.y += (q.vy + q.by) * dt; q.z += (q.vz + q.bz) * dt; if (K.flut) { q.x += Math.sin(q.ph + q.t * 5) * 0.7 * dt; q.z += Math.cos(q.ph + q.t * 4.1) * 0.7 * dt; }
       if (K.g > 0 && q.y < q.fl + 0.02) { if (K === KIND.water) { q.t = q.life; continue; } q.y = q.fl + 0.02; if (K.b && q.vy < -0.8) { q.vy *= -K.b; q.vx *= 0.7; q.vz *= 0.7; q.w *= 0.6; } else { q.vy = 0; q.vx *= 0.8; q.vz *= 0.8; q.bx *= 0.8; q.bz *= 0.8; q.w *= 0.7; } }
       q.a += q.w * dt;
-      const [g0, gp, g1] = K.grow; let s = gp > 0 && u < gp ? g0 + (1 - g0) * Math.sin((u / gp) * 1.5708) : gp > 0 && gp < 1 ? 1 + (g1 - 1) * ((u - gp) / (1 - gp)) ** 1.6 : g0 + (g1 - g0) * u; if (g1 === 1) s *= Math.min(1, (1 - u) * 6); s *= q.size; if (s < 1e-4) continue;
+      const [g0, gp, g1] = K.grow; let s = gp > 0 && u < gp ? g0 + (1 - g0) * Math.sin((u / gp) * 1.5708) : gp > 0 && gp < 1 ? 1 + (g1 - 1) * ((u - gp) / (1 - gp)) ** 1.6 : g0 + (g1 - g0) * u; if (g1 === 1) s *= Math.min(1, (1 - u) * 6); s *= q.size;
+      if (E && K.shape) s *= clamp((Math.hypot(q.x - E.x, q.y - E.y, q.z - E.z) - 0.8) / 3.2, 0, 1); // 快贴上镜头的纸片收小，不然一张钞票糊住半个屏幕
+      if (s < 1e-4) continue;
       if (K.sp !== undefined) { // 软面片：烟尘按 4 段淡入淡出，其余靠自身形状
         const fade = K.sp === SP.puff ? Math.min(1, u * 9) * (1 - u) ** 0.8 : K.sp === SP.streak ? 1 - u * u : 1, sd = q.ph * 0.159;
         (K.sp === SP.puff ? S : H).push(K.sp, q.x, q.y, q.z, s * K.big, q.r, q.gg, q.b, K.a * fade * q.al, u, sd, q.vx + q.bx, q.vy + q.by, q.vz + q.bz, q.fl, q.a); continue;
@@ -97,7 +100,7 @@ export class Particles {
  */
 export class CashRain {
   constructor({ count = 120, area = [12, 8, 8], size = 0.42 } = {}) {
-    this.n = count; this.area = area; this.size = size; this.on = false; const m = (this.object = new THREE.InstancedMesh(billGeo(), billMat, count)); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = count; m.visible = false; m.name = 'cashrain';
+    this.n = count; this.eye = null; this.area = area; this.size = size; this.on = false; const m = (this.object = new THREE.InstancedMesh(billGeo(), billMat, count)); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = count; m.visible = false; m.name = 'cashrain';
     this.p = Array.from({ length: count }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ph: R() * 6.28, f: 0.7 + R() * 0.6, t: 0, rest: 0 })); this._o = new THREE.Object3D(); this.cur = 0;
   }
   _spawn(q, any) { const [w, h, d] = this.area; q.on = true; q.x = (R() - 0.5) * w; q.y = any ? R() * h : h + R() * 1.5; q.z = (R() - 0.5) * d; q.vx = q.vz = 0; q.vy = -1; q.rest = 0; q.t = R() * 9; }
@@ -112,7 +115,7 @@ export class CashRain {
       if (q.on) {
         q.t += dt; const d = Math.exp(-1.7 * dt); q.vx *= d; q.vz *= d; q.vy = Math.max(q.vy - 7 * dt, -1.5 * q.f);
         if (q.y > 0.03) { q.x += (q.vx + Math.sin(q.t * 2.1 * q.f + q.ph) * 0.9) * dt; q.z += (q.vz + Math.cos(q.t * 1.7 * q.f + q.ph) * 0.7) * dt; q.y = Math.max(0.03, q.y + (q.vy + Math.sin(q.t * 4.2 * q.f) * 0.5) * dt); o.rotation.set(Math.sin(q.t * 3.1 * q.f + q.ph) * 1.1 - 1.2, q.ph + q.t * 1.3 * q.f, Math.cos(q.t * 2.6 * q.f) * 0.7); q.rx = o.rotation.x; q.ry = o.rotation.y; } else { q.rest += dt; o.rotation.set(-Math.PI / 2, 0, q.ph); if (q.rest > 1.6) q.on = false; }
-        o.position.set(q.x, q.y, q.z); o.scale.setScalar(this.size * Math.min(1, (1.6 - q.rest) * 4)); live++;
+        o.position.set(q.x, q.y, q.z); const E = this.eye, w = this.object.position; o.scale.setScalar(this.size * Math.min(1, (1.6 - q.rest) * 4) * (E ? clamp((Math.hypot(q.x + w.x - E.x, q.y + w.y - E.y, q.z + w.z - E.z) - 0.8) / 3.2, 0, 1) : 1)); live++;
       } else { o.position.set(0, -99, 0); o.scale.setScalar(0); }
       o.updateMatrix(); this.object.setMatrixAt(i, o.matrix);
     });

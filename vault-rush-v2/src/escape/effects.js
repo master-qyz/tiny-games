@@ -10,14 +10,14 @@ const NONE = { meshes: [], begin() {}, end() {}, push() {} }; // 警灯的光晕
 /** 各车型灯的位置 [前灯 x, y, 尾灯 x, y] */
 const LAMP = { sedan: [0.64, 0.62, 0.71, 0.69], taxi: [0.65, 0.62, 0.72, 0.69], pickup: [0.67, 0.77, 0.74, 0.82], bus: [0.84, 0.96, 0.94, 0.94], van: [0.7, 0.84, 0.77, 0.94] };
 const NIGHT = { night: 1, rain: 0.85, dusk: 0.5, sunset: 0.25, dawn: 0.12 };
-const HEAD = new THREE.Color('#ffe2a8'), TAIL = new THREE.Color('#ff2410'), FIRE = new THREE.Color('#ff8a30'), RED = new THREE.Color('#ff2a12'), BLUE = new THREE.Color('#2a62ff');
+const HEAD = new THREE.Color('#ffe2a8'), TAIL = new THREE.Color('#ff2410'), FIRE = new THREE.Color('#ff8a30'), RED = new THREE.Color('#ff5a40'), BLUE = new THREE.Color('#5c86ff');
 
 export class Effects {
   constructor(g) {
     this.g = g;
     const tier = g.engine.tier ?? (g.engine.quality === 'low' ? 0 : 2), low = tier < 1;
     this.track = g.track; this.tier = tier; this.t = 0;
-    this.parts = new Particles(low ? 260 : 520);
+    this.parts = new Particles(low ? 260 : 520); this.parts.eye = g.camera.position;
     g.scene.add(this.parts.object);
     this._opt = { vel: [0, 0, 0] };
     this._streaks(g, tier); this._rain(g, tier); this._skids(g);
@@ -106,7 +106,7 @@ export class Effects {
   _light(dt, night) {
     const b = this.boom; b.t += dt; const l = this.lamp; if (!l) return; if (b.t < 0.55) { l.position.set(b.x, b.y, b.z); l.color.copy(FIRE); l.intensity = 170 * b.k * (1 - b.t / 0.55) ** 2; return; }
     const g = this.g, van = g.van; let best = null, bd = 30; for (const p of g.police?.list || []) { if (p.mode === 'wreck') continue; const d = Math.abs(p.s - van.s) + Math.abs(p.x - van.x) * 0.5; if (d < bd) { bd = d; best = p; } } if (!best) { l.intensity = 0; return; }
-    const w = Math.sin(this.t * 7 * (best.flash > 0 ? 1.8 : 1)), a = Math.abs(w) ** 1.5; this.track.pos(best.s + 0.4, best.x, best.y + 2.1, l.position); l.color.copy(w > 0 ? RED : BLUE); l.intensity = a * (14 + 34 * night) * clamp((30 - bd) / 8, 0, 1);
+    const w = Math.sin(this.t * 7 * (best.flash > 0 ? 1.8 : 1)), a = Math.abs(w) ** 1.5; this.track.pos(best.s + 0.4, best.x, best.y + 2.1, l.position); l.color.copy(w > 0 ? RED : BLUE); l.intensity = a * (5 + 12 * night) * clamp((30 - bd) / 8, 0, 1) * (0.3 + 0.7 * clamp((bd - 2) / 5, 0, 1)); // 贴身时收一收：奶油白的车身不能被染成粉紫
   }
 
   // ---------- 轮胎印：带胎纹，起头收尾渐隐 ----------

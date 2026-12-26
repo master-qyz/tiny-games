@@ -36,7 +36,7 @@ function settingRows(ctx) {
     slider('音乐', set.music, vol('music'), { ic: 'music' }),
     slider('音效', set.sfx, vol('sfx'), { ic: 'sound' }),
     slider('镜头震动', set.shake, (v, done) => { set.shake = v; engine.shakeScale = v; if (done) { engine.shake(0.6); state.save(); } }, { ic: 'siren', max: 1.5, step: 0.1 }),
-    segment('画质', [['auto', '自动'], ['low', '低'], ['mid', '中'], ['high', '高'], ['ultra', '极致']], set.quality, (v) => { set.quality = v; engine.setQuality(v); audio.play('click'); state.save(); }, 'apprais'),
+    segment('画质', [['auto', '自动'], ['low', '低'], ['mid', '中'], ['high', '高'], ['ultra', '极致']], set.quality, (v) => { set.quality = v; engine.setQuality(v, true); audio.play('click'); state.save(); }, 'apprais'),
     full && h('div.set-row', h('span.set-name', icon('full'), '全屏'), full));
 }
 

@@ -1,7 +1,9 @@
 // 渲染引擎：渲染器、画质分级、动态分辨率、镜头震动、环境反射。后期在 post.js，地面倒影在 reflect.js
 import * as THREE from 'three';
 import { Post, LOOK } from './post.js';
-import { makeEnv } from './envs.js';
+import { makeEnv, remakeEnvs } from './envs.js';
+import { dropShadow, leanShadow } from './shadow.js';
+import { onRebake, rebakeAll } from './rebake.js';
 
 // pr 像素比上限；mp 总像素上限（百万，触屏设备 / 电脑），大屏平板全开会吃光显存和填充率；map 阴影贴图；msaa 抗锯齿；ao 采样数；bloom 级数；rays 光束；dof 景深；reflect 倒影分辨率倍数；slim 场景缓冲用省一半的格式；lean 合成时不锐化
 const Q = {
@@ -12,9 +14,10 @@ const Q = {
 };
 export const TIERS = ['low', 'mid', 'high', 'ultra'];
 const SCALES = [1, 0.85, 0.7]; // 自动档掉帧时先降内部分辨率，再降画质档
+const TOP = 2; // 自动档最高用到 high，极致只给手动选
 
 export class Engine {
-  /** learned：上次自动档最后稳定在哪一档；onlearn(档位)：自动档变动时回报，由存档记住 */
+  /** learned：以前自动档稳定在哪一档（只当起点）；onlearn(档位)：在一档上稳定跑了一阵后回报，由存档记住 */
   constructor(canvas, { quality = 'auto', learned = null, onlearn = null } = {}) {
     this.canvas = canvas; this.learned = learned; this.onlearn = onlearn;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // 抗锯齿在离屏的 HDR 目标上做
@@ -30,19 +33,21 @@ export class Engine {
     /** 瞬时画面效果，每帧自动衰减：speed 速度模糊 0~1，chroma 边缘色散 0~1，flash 闪白 0~1，gray 褪色 0~1，vignette 额外暗角 0~1 */
     this.kick = this.post.kick; this.hold = { speed: 0, chroma: 0, flash: 0, gray: 0, vignette: 0 }; // hold：持续值，由场景每帧写
     this.onResize = new Set(); this.onQuality = new Set();
-    this.calm = 0; this.scale = 1; this._fps = { t: 0, n: 0, bad: 0, good: 0 };
+    this.calm = 0; this.scale = 1; this._fps = { t: 0, n: 0, bad: 0, good: 0, sum: 0 };
+    onRebake('env', (R) => { const swap = remakeEnvs(R), s = this.scene; if (s?.environment) s.environment = swap.get(s.environment) || s.environment; this.env = swap.get(this.env) || this.env; this.onEnv?.(this.env); });
     this.setQuality(quality);
     addEventListener('resize', () => this.resize());
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
     this.resize();
   }
 
-  /** 'auto' | 'low' | 'mid' | 'high' | 'ultra' */
-  setQuality(q) {
-    this.auto = q === 'auto';
+  /** 'auto' | 'low' | 'mid' | 'high' | 'ultra'。fresh：玩家亲手选的，忘掉以前自动降档的结论，从头试 */
+  setQuality(q, fresh = false) {
+    this.auto = q === 'auto'; if (fresh) { this.learned = null; if (this.auto) this.onlearn?.(null); }
     const coarse = (this.coarse = !!matchMedia?.('(pointer: coarse)').matches), big = Math.min(screen.width, screen.height) >= 700;
     this.quality = this.auto ? (TIERS.includes(this.learned) ? this.learned : coarse && !big ? 'mid' : 'high') : TIERS.includes(q) ? q : 'high';
-    this.capped = !!this.learned; this.scale = 1; Object.assign(this._fps, { t: 0, n: 0, bad: 0, good: 0 });
+    this.scale = 1; Object.assign(this._fps, { t: 0, n: 0, bad: 0, good: 0, sum: 0 });
+    this.fails = this.learned ? { [this.tier * 3 + 5]: 1 } : {}; this.fall = null; this.locked = false; // fails：每一级掉下来过几次；fall：这一轮连续下降从哪儿开始；locked：系统把帧率锁在 30（省电模式）
     this._apply();
   }
   /** 0 低 … 3 极致 */
@@ -53,12 +58,19 @@ export class Engine {
     this.shadowMapSize = c.map || 1024;
     this.post.setup(c);
     if (this.w) this.resize(true);
-    this.scene?.traverse?.((o) => {
-      if (o.isDirectionalLight && o.castShadow && o.shadow.mapSize.x !== this.shadowMapSize) { o.shadow.mapSize.setScalar(this.shadowMapSize); o.shadow.map?.dispose(); o.shadow.map = null; }
-      if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true;
-    });
+    this.shadows();
+    this.scene?.traverse?.((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
     this.onQuality.forEach((f) => f(this.quality));
   }
+  /** 按画质档备好（或放掉）场景里各盏灯的阴影贴图。聚光灯要跟档走的，标 userData.tiered */
+  shadows(scene = this.scene) {
+    scene?.traverse?.((o) => {
+      if (!o.castShadow || !o.shadow) return; const n = o.isDirectionalLight || o.userData.tiered ? this.shadowMapSize : o.shadow.mapSize.x;
+      if (this.cfg.shadow) leanShadow(o, this.renderer, n); else dropShadow(o);
+    });
+  }
+  /** 显卡上下文丢失又恢复：把只存在于显存里的东西全部重画一遍 */
+  restore(scene) { this.scene = scene; this.post.warm = false; rebakeAll(this.renderer); this._apply(); }
   resize(force) {
     const p = this.canvas.parentElement, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight);
     if (!force && w === this.w && h === this.h) return;
@@ -94,7 +106,7 @@ export class Engine {
     }
     const K = this.kick, d = Math.exp(-dt * 5.5), tr = this.trauma ** 2 * this.shakeScale;
     for (const k in K) K[k] = Math.max(this.hold[k], K[k] * d < 0.002 ? 0 : K[k] * d);
-    const c0 = K.chroma; K.chroma = Math.max(c0, tr * 0.9);
+    const c0 = K.chroma; K.chroma = Math.max(c0, tr * 0.35);
     scene.userData.reflect?.render(scene, camera);
     this.post.render(scene, camera, this.look, this.bloom, dt, this.scale);
     K.chroma = c0;
@@ -106,31 +118,45 @@ export class Engine {
    * views：额外的离屏镜头 [[camera, renderTarget]]；最多等 1.5 秒，没编完就留给首帧
    */
   async warm(scene, camera, views = []) {
-    const R = this.renderer, jobs = [], rf = scene.userData.reflect;
-    this._promote();
+    const R = this.renderer, jobs = [], rf = scene.userData.reflect; this.scene = scene; this.shadows();
     try {
       if (!this.post.warm) { this.post.compile(); }
       const list = [[camera, this.post.rt], ...views]; if (rf && this.cfg.reflect) { rf.render(new THREE.Scene(), camera); if (rf.rt) list.push([rf.cam, rf.rt]); }
       for (const [cam, rt] of list) { R.setRenderTarget(rt); jobs.push(R.compileAsync(scene, cam)); }
     } catch (e) { console.warn('着色器预编译失败', e); } finally { R.setRenderTarget(null); }
     await Promise.race([Promise.allSettled(jobs), new Promise((r) => setTimeout(r, 1500))]);
+    this.calm = performance.now() + 4000; const f = this._fps; f.t = f.n = f.bad = 0;
   }
-  /** 自动档：上一段一直很流畅的触屏设备，趁转场黑幕升一档；升上去又掉下来就记住，不再试 */
-  _promote() { const f = this._fps; if (this.auto && !this.capped && this.quality === 'mid' && this.scale === 1 && f.good >= 5) { this.quality = 'high'; f.good = 0; this._apply(); this.onlearn?.('high'); } f.t = f.n = f.bad = 0; this.calm = performance.now() + 4000; }
+  /** 离场前调用：场景的材质一释放，three 会把没人用的着色器也删掉，下次进场又得整批重编。多记一次引用，让它们留着 */
+  keepPrograms() { const P = this.renderer.info.programs || []; for (const p of P) if (!p.held && P.length < 300) { p.held = true; p.usedTimes++; } }
+  // ---------- 自动画质 ----------
+  // 级：画质档 × 3 + 分辨率档，数字越大画面越好
+  get level() { return this.tier * 3 + (2 - SCALES.indexOf(this.scale)); }
+  _level(l, calm = 2500) {
+    const t = Math.floor(l / 3), was = this.quality; this.quality = TIERS[t]; this.scale = SCALES[2 - (l % 3)]; this.calm = performance.now() + calm; Object.assign(this._fps, { bad: 0, good: 0, sum: 0 });
+    if (was !== this.quality) this._apply(); else this.resize(true);
+  }
+  /** 转场时调用（新场景还没搭，模型会按新档建）：上一段一直流畅就升回一级；同一级掉下来两次就不再试 */
+  rest() {
+    const f = this._fps, l = this.level, up = l % 3 < 2 ? l - (l % 3) + 2 : l + 3;
+    if (this.auto && f.good >= 5 && up <= TOP * 3 + 2 && (this.fails[up] || 0) < 2) { this.fall = null; this._level(up); }
+    f.t = f.n = f.bad = f.good = 0;
+  }
   _adapt(dt) {
     if (!this.auto || document.hidden || this.frozen) return;
-    const f = this._fps;
-    f.t += dt; f.n++;
-    if (f.t > 2.5 || (f.t > 1.2 && f.n < 30)) { // 卡得厉害时不等满一个观察窗
-      const fps = f.n / f.t;
-      f.t = f.n = 0;
-      if (fps < 47) f.bad++; else f.bad = 0;
-      f.good = fps > 57 ? f.good + 1 : 0;
-      if (f.bad < 2 && fps > 24) return; if (f.bad < 1 || performance.now() < this.calm) return;
-      f.bad = 0; const i = TIERS.indexOf(this.quality), s = SCALES.indexOf(this.scale);
-      if (s < SCALES.length - 1 && (fps > 30 || i === 0)) { this.scale = SCALES[s + 1]; this.resize(true); }
-      else if (i > 0) { this.calm = performance.now() + 2500; this.quality = TIERS[i - 1]; this.scale = 1; this.capped = true; this._apply(); this.onlearn?.(this.quality); }
-    }
+    const f = this._fps; f.t += dt; f.n++;
+    if (f.t < 1.2 || (f.t < 2.5 && f.n >= 30)) return; // 卡得厉害时不等满一个观察窗
+    const fps = f.n / f.t, bad = fps < 47, l = this.level; f.t = f.n = 0; if (performance.now() < this.calm) return;
+    f.good = fps > 57 ? f.good + 1 : 0; f.bad = bad ? f.bad + 1 : 0;
+    if (this.locked) { if (fps > 40) this.locked = false; else if (fps > 26) return; }
+    // 在一档上安稳跑了半分钟，才值得记进存档
+    f.sum = bad && l ? 0 : f.sum + 1; if (f.sum === 12 && this.learned !== this.quality) { this.learned = this.quality; this.onlearn?.(this.quality); }
+    if (!bad) { this.fall = null; return; } if (f.bad < 2 && fps > 24) return;
+    const half = fps > 27 && fps < 33; if (!this.fall || (half && !this.fall.half)) this.fall = { from: l, half }; const F = this.fall; F.half &&= half;
+    // 一路从 30 帧降下来，分辨率降了、画质档也降了，还是 30：不是显卡慢，是系统锁了帧率（省电模式）。画质还给玩家
+    if (F.half && l < F.from && (F.from - l >= 3 || !l)) { this.fall = null; this.locked = true; this.fails = {}; this._level(F.from); return; }
+    if (!l) return; this.fails[l] = (this.fails[l] || 0) + 1;
+    const s = l % 3; this._level(fps < 26 && l > 2 ? l - s - 1 : half && s ? l - s : l - 1); // 太慢就直接换档；卡在 30 帧上时一步降到最低分辨率，早点见分晓
   }
   /** 世界坐标 → 屏幕像素（相对画布），z>1 表示在相机背后 */
   project(v, camera, out = {}) {
@@ -170,6 +196,13 @@ export function setupLight(scene, engine, { env = 0.32, hemi = 0.75, sky = '#fff
   return { ...sun, hemi: hl };
 }
 
+/** 自定义着色器每种源码留一份不释放：全放掉的话，three 下次会给同一段源码发新编号，keepPrograms 留着的程序就认不出来了 */
+const stayed = new Set();
+function stay(m) {
+  if (!m.isShaderMaterial) return false; const k = m.vertexShader + m.fragmentShader; if (stayed.has(k)) return false; stayed.add(k);
+  m.uniforms = Object.fromEntries(Object.entries(m.uniforms).map(([n, u]) => [n, u.value?.isTexture ? { value: null } : u])); return true; // 只占着源码，不占贴图
+}
+
 /** 释放一棵场景树（几何体、材质、贴图）。带 userData.shared 的资源跳过 */
 export function disposeTree(root) {
   root.traverse((o) => {
@@ -177,7 +210,7 @@ export function disposeTree(root) {
     if (o.material) for (const m of [].concat(o.material)) {
       if (m.userData?.shared) continue;
       for (const k in m) if (m[k]?.isTexture && !m[k].userData?.shared && m[k] !== root.environment) m[k].dispose();
-      m.dispose();
+      if (!stay(m)) m.dispose();
     }
     if (o.isInstancedMesh) o.dispose();
   });

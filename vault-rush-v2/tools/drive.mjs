@@ -30,6 +30,7 @@ export async function launch({ params = 'debug&q=low&noloop', w = 960, h = 600, 
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message).slice(0, 700)));
   page.on('console', (m) => { if (m.type() === 'error' && !/ERR_|Failed to load resource/.test(m.text())) errors.push('console: ' + m.text().slice(0, 500)); });
+  page.on('console', (m) => { if (m.type() === 'warning' && /GL_INVALID|INVALID_OPERATION/.test(m.text())) errors.push('显卡警告: ' + m.text().slice(0, 300)); }); // 画面可能照常，但说明有绘制被驱动拒绝
   await page.goto(url + '?' + params, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => globalThis.__vr?.cur && !__vr.switching && !document.getElementById('boot') || document.querySelector('#boot span')?.textContent.startsWith('启动失败'), null, { timeout: 90000 }).catch((e) => { console.log('启动超时', errors); throw e; });
   return {

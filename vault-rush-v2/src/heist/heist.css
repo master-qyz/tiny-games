@@ -167,4 +167,12 @@
   .hh-edge > b { font-size: 19px; } .hh-edge.mark > b { font-size: 16px; } .hh-lock .hcue { font-size: 17px; line-height: 36px; border-radius: 18px; }
   #ui:has(.hh) .toasts { bottom: calc(132px + var(--sb)); } #ui:has(.hh) .toast { font-size: 17px; } #ui:has(.hh) .banner { top: calc(118px + var(--st)); } #ui:has(.hh) .banner span { font-size: 17px; }
 }
+/* 横幅落在教学卡下面：第 6 步“快上车”和“安保到了”同时出现，两样都要看得见 */
+@media (min-width: 761px) and (min-height: 481px) { #ui:has(.hh) .banner { top: calc(212px + var(--st)); } .hh.lk .hh-card { top: auto; bottom: calc(112px + var(--sb)); } }
+@media (pointer: coarse) and (min-width: 761px) and (min-height: 700px), (min-width: 1600px) and (min-height: 860px) { #ui:has(.hh) .banner { top: calc(262px + var(--st)); } .hh.tch.lk .hh-card { bottom: calc(330px + var(--sb)); } }
+/* 平板竖屏：钟、卡片、赃款都挤在上沿。卡片让到引信以下，贪婪金印挪到赃款下面 */
+@media (max-aspect-ratio: 1/1) and (min-width: 761px) and (min-height: 700px) {
+  .hh-tut, .hh-card { top: calc(130px + var(--st)); } .hh-tut { width: min(380px, 50vw - 24px); } .hh-card { width: min(356px, 50vw - 24px); } #ui:has(.hh) .banner { top: calc(300px + var(--st)); }
+  .hh-total { font-size: 44px; } .hh-greed { margin-left: 0; left: auto; right: calc(76px + var(--sr)); top: calc(72px + var(--st)); width: 55px; height: 55px; } .hh-greed b { font-size: 25px; }
+}
 @media (prefers-reduced-motion: reduce) { .hh *, .hh *::before, .hh *::after { animation: none !important; } .hh-vig[data-m=alarm]::before, .hh-vig[data-m=alarm]::after { opacity: .5; } }

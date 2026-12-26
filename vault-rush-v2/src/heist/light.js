@@ -5,6 +5,9 @@ import * as THREE from 'three';
 import { setupLight } from '../core/engine.js';
 import { damp, clamp } from '../core/util.js';
 import { setMetalShine } from '../art/materials.js';
+import { follow } from '../art/toyShader.js';
+import { dropShadow, leanShadow } from '../core/shadow.js';
+import { onRebake } from '../core/rebake.js';
 import { CELL } from './grid.js';
 import { mix } from './looks.js';
 
@@ -15,12 +18,6 @@ import { mix } from './looks.js';
 }
 const DIST = 64, MARGIN = 13, MAP = { low: 1024, mid: 1024, high: 2048, ultra: 4096 }, COOKIE = { low: 640, mid: 896, high: 1280, ultra: 1536 };
 const _c = new THREE.Color(), _v = new THREE.Vector3(), _u = new THREE.Vector3();
-
-/** 自己备好阴影贴图：three 默认配一张没人看的 RGBA8 颜色 + 32 位深度，2048 的要 32MB；换成 R8 + 16 位深度只要 12MB */
-export function slimShadow(l, n) {
-  const s = l.shadow; if (s.map && s.map.width === n) return; s.map?.depthTexture?.dispose(); s.map?.dispose(); s.mapSize.setScalar(n);
-  const d = new THREE.DepthTexture(n, n, THREE.UnsignedShortType), m = (s.map = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, generateMipmaps: false })); d.format = THREE.DepthFormat; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; m.depthTexture = d;
-}
 
 export class Rig {
   /** L：looks.js 里的一条（停电时先过 darkLook） */
@@ -38,6 +35,7 @@ export class Rig {
   /** 关卡建好以后再布光：要知道货架、柜子、门在哪 */
   build(level) {
     this.level = level; this.grid = level.grid; this._sun(); this._paint(); this._beacon(); this._shafts(); this._glow(); if (this.L.dark) this._torch(); this.quality();
+    onRebake('cookie', () => { this.rt.dispose(); this._paint(); });
   }
   get tier() { return this.S.engine.tier; }
 
@@ -165,7 +163,7 @@ export class Rig {
 
   // ---------------------------------------------------------------- 每帧
   quality() {
-    const t = this.tier, n = MAP[this.S.engine.quality]; for (const l of [this.sun, this.torch]) if (l) { if (l.castShadow) slimShadow(l, l === this.torch ? (t > 1 ? 1024 : 512) : n); l.shadow.radius = t < 2 ? 1.6 : 2.4; }
+    const t = this.tier, n = MAP[this.S.engine.quality]; for (const l of [this.sun, this.torch]) if (l) { if (l.castShadow) leanShadow(l, this.S.engine.renderer, l === this.torch ? (t > 1 ? 1024 : 512) : n); l.shadow.radius = t < 2 ? 1.6 : 2.4; }
     if (this.beams) this.beams.visible = t > 0; if (this.motes) { this.motes.visible = t > 0; this.motes.geometry.setDrawRange(0, t > 1 ? 260 : 90); } if (this.level) { this.level.floor.quality(t); this.level.street.quality(t); this.level.ceiling.visible = !!this.S.engine.cfg.reflect; }
   }
   /** 镜面倒影里不画这些 */
@@ -174,7 +172,8 @@ export class Rig {
     const S = this.S, L = this.L, P = S.player, c = S.cam.t, E = S.engine; this.t += dt;
     const on = S.alarm && S.phase !== 'intro'; this.al = damp(this.al, on ? 1 : 0, 2.6, dt); const a = this.al, puls = 0.5 + 0.5 * Math.sin(this.t * 6.8);
     // 警报：天光压暗、染成暗红，主光退到四成，让旋转的红光说话。红灯强度卡在显影曲线开始褪色之前（漫反射 ≈ 0.8），再亮就会发粉
-    this.hemi.intensity = L.hemi[2] * (1 - a * (0.52 + 0.1 * puls)); S.scene.environmentIntensity = this.env0 * (1 - a * 0.6); this.hemi.color.copy(this.sky).lerp(_c.setRGB(0.8, 0.2, 0.3), a * 0.7); this.sun.color.copy(this.sun0).lerp(_c.setRGB(1, 0.36, 0.38), a * 0.7); this.sun.intensity = L.sun.k * (1 - a * 0.8);
+    this.hemi.intensity = L.hemi[2] * (1 - a * (0.52 + 0.1 * puls)); S.scene.environmentIntensity = this.env0 * (1 - a * 0.6); this.hemi.color.copy(this.sky).lerp(_c.setRGB(0.8, 0.2, 0.3), a * 0.7); this.sun.color.copy(this.sun0).lerp(_c.setRGB(1, 0.36, 0.38), a * 0.7); this.sun.intensity = L.sun.k * (1 - a * (L.dim ?? 0.8));
+    follow.value.set(P.pos.x, 3.1, P.pos.z + 0.9, a * (P.hidden ? 0 : 2.6)); // 主角周围留一圈奶白的追光：红帽兜不会融进红地板
     if (a !== this.al0) { this.al0 = a < 0.001 ? 0 : a; this.level.floor.alarm(this.al0); this.level.street.alarm(this.al0); for (const m of this.level.ceiling.children) m.material.color.setRGB(1 - 0.62 * a, 1 - 0.84 * a, 1 - 0.82 * a); /* 地面倒影里的天花灯也暗下去 */ }
     const r = this.red; r.intensity = a * 5; if (a > 0.01) { const w = this.t * 3.3; r.position.set(P.pos.x, 7.5, P.pos.z); r.target.position.set(P.pos.x, 0, P.pos.z); r.shadow.camera.up.set(Math.cos(w), 0, Math.sin(w)); this.haze.visible = true; this.haze.position.set(P.pos.x, 1.5, P.pos.z); this.haze.rotation.y = -w + Math.PI / 2; this.haze.material.opacity = a * (this.tier ? 0.07 : 0.36); /* 低档没有那盏红灯，全靠这片 */ } else this.haze.visible = false;
     this.look.vignette = this.look0.vignette + a * (0.16 + 0.06 * puls); this.look.saturation = this.look0.saturation + a * 0.06; if (this.look.dof) this.look.dof.focus = S.cam.d;
@@ -184,7 +183,7 @@ export class Rig {
     if (this.torch) { const f = this.torch, sx = Math.sin(P.yaw), sz = Math.cos(P.yaw); f.position.set(P.pos.x + sx * 0.3, 1.95, P.pos.z + sz * 0.3); f.target.position.set(P.pos.x + sx * 5.2, 0.1, P.pos.z + sz * 5.2); f.intensity = P.hidden ? 0 : 60 * (1 - (Math.sin(this.t * 13) > 0.985 ? 0.3 : 0)); this.moon.position.set(P.pos.x - 0.7, 2.5, P.pos.z + 1.5); this.cone.visible = !P.hidden && this.tier > 0; this.cone.position.copy(f.position); this.cone.lookAt(f.target.position); }
     if (this.fl) { const f = this.fl; f.t += dt; const u = f.t / f.dur; if (u >= 1) { this.fl = null; this.spill.visible = this.flare.visible = false; } else { this.spill.material.opacity = f.k * Math.min(1, u * 7) * (1 - u) ** 1.4; this.flare.material.opacity = this.spill.material.opacity * (1 - u); } }
   }
-  dispose() { this.S.engine.onQuality.delete(this._q); for (const l of [this.sun, this.torch]) if (l?.shadow.map) { l.shadow.map.depthTexture?.dispose(); l.shadow.map.dispose(); l.shadow.map = null; } setMetalShine(1); this.rt?.dispose(); this.red?.map.dispose(); this.torch?.map.dispose(); }
+  dispose() { this.S.engine.onQuality.delete(this._q); for (const l of [this.sun, this.torch]) dropShadow(l); onRebake('cookie', null); setMetalShine(1); follow.value.w = 0; this.rt?.dispose(); this.red?.map.dispose(); this.torch?.map.dispose(); }
 }
 
 /** 光柱材质：su = (横向 0~1, 高度 0 地面 ~ 1 顶)，sc = 颜色 + 强度；有法线的（光锥）按视角把轮廓虚化 */

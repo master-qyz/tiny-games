@@ -2,9 +2,40 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>tiny-games</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="0; url=vault-rush/">
+<title>金库快搬</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="赶在安保到来前搬空金库，再开着面包车甩掉警察。3D 增量劫案游戏，打开网页就能玩。">
+<meta name="theme-color" content="#f3e3c3">
+<link rel="icon" href="vault-rush/icon-180.png">
+<style>
+  :root { --paper: #f3e3c3; --card: #fff8e8; --ink: #2a1d1a; --soft: #6d5648; --red: #d8401f; --teal: #0f4a47; }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100dvh; display: grid; align-content: center; justify-items: center; gap: 28px; padding: max(28px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    background: var(--paper); color: var(--ink); font: 16px/1.6 "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; }
+  h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.15; font-weight: 800; text-align: center; }
+  header p { margin-top: 8px; color: var(--soft); text-align: center; text-wrap: balance; }
+  main { width: 100%; max-width: 1080px; display: grid; gap: 24px; grid-template-columns: 1.55fr 1fr; align-items: end; }
+  a { display: block; color: inherit; text-decoration: none; background: var(--card); border-radius: 14px; padding: 10px; box-shadow: 0 1px 2px #6b3f1f40, 0 14px 30px -12px #6b3f1f66; transition: transform .2s ease, box-shadow .2s ease; }
+  a:hover { transform: translateY(-3px); box-shadow: 0 2px 4px #6b3f1f40, 0 22px 40px -14px #6b3f1f80; }
+  a:active { transform: translateY(0); }
+  a:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+  img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #7a2a18; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 14px 8px 8px; }
+  h2 { font-size: 20px; line-height: 1.3; }
+  .row p { font-size: 14px; line-height: 1.5; color: var(--soft); }
+  .go { margin-left: auto; flex: none; min-height: 44px; display: grid; place-items: center; padding: 0 20px; border-radius: 10px; font-weight: 700; background: var(--red); color: #fff8e8; }
+  .old .go { background: none; color: var(--teal); box-shadow: inset 0 0 0 2px var(--teal); }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { a { transition: none; } }
+</style>
 </head>
-<body><a href="vault-rush/">金库快搬</a></body>
+<body>
+<header><h1>金库快搬</h1><p>赶在安保到来前搬空金库，再开着面包车甩掉警察</p></header>
+<main>
+  <a href="vault-rush-v2/"><img src="covers/v2.jpg" width="1280" height="720" alt="V2 标题画面：夕阳街道上，红猫抱着一摞金条领头狂奔">
+    <div class="row"><div><h2>V2 画质版</h2><p>画面和界面全面重做，自动带入 V1 存档</p></div><span class="go">开始玩</span></div></a>
+  <a class="old" href="vault-rush/"><img src="covers/v1.jpg" width="1280" height="720" alt="V1 标题画面">
+    <div class="row"><div><h2>V1 原版</h2><p>更省性能，适合老设备</p></div><span class="go">玩原版</span></div></a>
+</main>
+</body>
 </html>

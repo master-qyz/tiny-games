@@ -37,7 +37,7 @@ function city(S, r, R, h, H, c, win, skip) { // 一圈楼群
 }
 function hills(S, r, R, h, H, c, n = 9, o = {}) { // 一圈连绵的山
   const N = n * 10, f = Array.from({ length: 5 }, () => [r.int(1, n), r.range(0, 6), r.range(0.3, 1)]); const y = (i) => { const a = (i / N) * PI * 2; let v = 0, s = 0; for (const [k, p, m] of f) { v += m * (0.5 + 0.5 * Math.sin(a * k + p)); s += m; } return H * (0.25 + 0.75 * (v / s) ** 1.6) * (1 + 0.1 * Math.sin(i * 2.7) * (o.rough ?? 1)); };
-  S.at(R, 0, { c, h }); const L = (PI * 2 * R) / N; for (let i = 0; i < N; i++) S.ridge([[i * L, y(i)], [(i + 1) * L, y(i + 1)]], -40, 0.93 + 0.09 * Math.sin(i * 1.9), o);
+  S.at(R, 0, { c, h }); const L = (PI * 2 * R) / N; for (let i = 0; i < N; i++) S.ridge([[i * L, y(i)], [(i + 1) * L, y(i + 1)]], -40, 0.94 + (o.facet ?? 0.09) * Math.sin(i * 1.9), o);
 }
 
 // ---------------------------------------------------------------- 各路线
@@ -61,7 +61,7 @@ const PLACE = {
   },
   /** 高速：层层青山、雪峰、三只热气球、山脊上的风车 */
   highway(S, r, P) {
-    hills(S, r, 340, 0.62, 96, P.far, 7, { rough: 1.6 }); hills(S, r, 315, 0.5, 54, P.mid[0], 9); hills(S, r, 285, 0.36, 27, P.near[0], 12); hills(S, r, 262, 0.2, 11, P.near[1], 14);
+    hills(S, r, 340, 0.62, 96, P.far, 7, { rough: 1.6 }); hills(S, r, 315, 0.5, 54, P.mid[0], 9, { facet: 0.05 }); hills(S, r, 285, 0.36, 27, P.near[0], 12, { facet: 0.02 }); hills(S, r, 262, 0.2, 11, P.near[1], 14, { facet: 0.015 });
     for (const [a, y, s, c, d] of [[0.13, 74, 1, '#d8452a', '#ffd9a0'], [-0.3, 96, 0.72, '#1f8a80', '#fff0cc'], [0.62, 62, 0.6, '#f0a52c', '#c8412a']]) { S.at(255, a, { c, h: 0.26, bob: 2.4 }); for (let i = 0; i < 5; i++) { const x0 = -1 + i * 0.4, x1 = x0 + 0.4, Z = 11 * s; for (let j = 0; j < 6; j++) { const t0 = -0.5 * PI + (j / 6) * PI, t1 = t0 + PI / 6, w = (t) => Math.cos(t) * (t < 0 ? 1 - 0.32 * Math.sin(-t) : 1); S.quad([[x0 * w(t0) * Z, y + Math.sin(t0) * Z * 1.12], [x1 * w(t0) * Z, y + Math.sin(t0) * Z * 1.12], [x1 * w(t1) * Z, y + Math.sin(t1) * Z * 1.12], [x0 * w(t1) * Z, y + Math.sin(t1) * Z * 1.12]], 1.1 - i * 0.11, { c: i & 1 ? d : c }); } } S.box(0, y - 18 * s, 4 * s, 3.2 * s, { c: '#8a5a34' }); for (const e of [-1, 1]) S.quad([[e * 1.8 * s, y - 14.8 * s], [e * 1.8 * s + 0.2, y - 14.8 * s], [e * 3.4 * s + 0.2, y - 11 * s], [e * 3.4 * s, y - 11 * s]], 0.6, { c: '#5a4434' }); }
     for (let i = 0; i < 7; i++) { S.at(300, -0.8 + i * 0.09, { c: '#f4f0e2', h: 0.5 }); const y = 48 + (i % 3) * 5; S.trap(0, 0, 1.3, 0.6, y, 1); for (let j = 0; j < 3; j++) { const t = i * 0.7 + (j * PI * 2) / 3, n = [-Math.sin(t) * 0.55, Math.cos(t) * 0.55]; S.quad([[n[0], y + n[1]], [-n[0], y - n[1]], [Math.cos(t) * 13, y + Math.sin(t) * 13], [Math.cos(t) * 13, y + Math.sin(t) * 13]], 1); } }
   },

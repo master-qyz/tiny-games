@@ -82,6 +82,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .modal { width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 0 26px 22px; animation: modal-in .28s var(--ease); touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #cdb98a transparent; }
 .modal h2 { position: relative; margin: 0 -26px 18px; padding: 17px 26px 19px; font: 400 32px/1.1 var(--display); letter-spacing: .02em; color: #ffd98a; text-shadow: .05em .05em 0 rgba(239, 74, 42, .85); background: linear-gradient(var(--gold), var(--gold)) 0 100% / 100% 3px no-repeat, linear-gradient(var(--red), var(--red)) 0 calc(100% - 3px) / 100% 3px no-repeat, var(--wave) 60% 50% / auto 60px repeat-x, linear-gradient(100deg, #1a5f5c, var(--teal-d)); }
 .modal-btns { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; } .modal-btns .btn { flex: 1 1 140px; }
+@media (max-height: 480px) { .modal-btns { position: sticky; bottom: -22px; z-index: 2; margin: 10px -26px -22px; padding: 9px 26px 13px; background: linear-gradient(rgba(253, 246, 227, 0), #fdf6e3 10px); } }
 .fits { touch-action: none !important; } /* 内容没溢出：不让手势漏给外层页面（见 ui.js watchFit） */
 @keyframes fade { from { opacity: 0; } }
 @keyframes modal-in { from { opacity: 0; transform: translateY(18px) scale(.97); } }
