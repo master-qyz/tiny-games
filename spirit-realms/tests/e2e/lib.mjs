@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 export const ROOT = resolve(fileURLToPath(import.meta.url), '../../..');
 export const OUT = process.env.E2E_OUT ?? join(tmpdir(), 'spirit-e2e');
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** 构建一次并返回目录；已设 E2E_DIST 则直接用 */

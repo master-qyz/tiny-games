@@ -62,7 +62,7 @@ export function Formation({ app }: { app: App }) {
 /** 触屏：以普攻为圆心的扇形按键 */
 export function TouchPad({ app }: { app: App }) {
   const lo = app.store.loadout.value; if (!lo) return null; const b = lo.compiled.basic, hot = app.store.hotSel.value, it = hot >= 0 ? app.store.hot.value[hot] : null;
-  return <div class="pad" data-touch-keys>
+  return <div class="pad" data-touch-keys data-raw>
     <div class="tb atk on" style={{ '--c': ELEMENT_INFO[b.element].color }} {...hold(app, 'attack')} aria-label="攻击">{it ? <ItemIcon id={it} size={44} /> : <WeaponMark type={b.type} size={40} />}</div>
     {ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} tk />)}<Core app={app} tk /><Combo app={app} tk />
     <div class="tb jump on" {...hold(app, 'jump')} aria-label="跳跃"><Ico id="jump" size={24} /></div><div class="tb dodge on" {...hold(app, 'dodge')} aria-label="闪避"><Ico id="dash" size={24} /></div>
@@ -79,6 +79,6 @@ export function Hotbar({ app }: { app: App }) {
   const cur = sel >= 0 ? s.hot.value[sel] : null, d = cur ? getItem(cur) : undefined, size = compact.value ? 38 : 48, w = s.loadout.value?.compiled.basic.type;
   return <div class="hotbar">
     {!compact.value && <div class={cx('held', !d && 'brief')} key={d?.id ?? w}>{d ? <><b>{d.name}</b>{d.use && <span>{USE[d.use]}</span>}</> : w ? <><b>{WEAPONS[w].name}</b><span>左键普攻</span></> : null}</div>}
-    <div class="cells">{Array.from({ length: 8 }, (_, i) => { const id = s.hot.value[i], n = id ? count.get(id) ?? 0 : 0; return <div key={i} class={cx('hb on', i === sel && 'sel', id && !n && 'none')} style={{ width: size, height: size }} onClick={() => { s.hotSel.value = sel === i ? -1 : i; }} {...(id ? tipProps(() => <ItemTip id={id} />) : {})}>{id && <ItemIcon id={id} size={size * 0.76} />}{!touch.value && <em>{i + 1}</em>}{id && n !== 1 && <b>{n}</b>}</div>; })}</div>
+    <div class="cells">{Array.from({ length: 8 }, (_, i) => { const id = s.hot.value[i], n = id ? count.get(id) ?? 0 : 0; return <div key={i} data-tap class={cx('hb on', i === sel && 'sel', id && !n && 'none')} style={{ width: size, height: size }} onClick={() => { s.hotSel.value = sel === i ? -1 : i; }} {...(id ? tipProps(() => <ItemTip id={id} />) : {})}>{id && <ItemIcon id={id} size={size * 0.76} />}{!touch.value && <em>{i + 1}</em>}{id && n !== 1 && <b>{n}</b>}</div>; })}</div>
   </div>;
 }

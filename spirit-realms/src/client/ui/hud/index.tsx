@@ -3,6 +3,7 @@ import './hud.css';
 import type { App } from '../../app';
 import type { PanelId } from '../../contract';
 import { cx } from '../kit';
+import { canFull, FullBtn } from '../full';
 import { Ico } from '../icons';
 import { chatOpen, compact, portrait, route, touch } from '../local';
 import { Allies, BuffRow, Vitals } from './vitals';
@@ -25,7 +26,7 @@ export function Hud({ app }: { app: App }) {
   return <div class={cx('hud', compact.value && 'compact', portrait.value && 'tall', tch && 'touch', !!route.value && 'busy', staging.value && 'stage', HUSH.has(route.value?.id ?? '') && 'hush', !!app.ctl.hud.build.value && 'building', !!app.store.realm.value && 'inrealm')}>
     <Edges app={app} /><Pins app={app} />{!down && <><Crosshair app={app} /><Prompt app={app} /></>}<Leaving app={app} />
     <div class="h-tl"><Vitals app={app} /><BuffRow app={app} /><Allies app={app} />{!down && <Coach app={app} />}{!compact.value && <Discoveries app={app} species />}{compact.value && <Chat app={app} />}</div>
-    <div class="h-tr"><Minimap app={app} /><Status app={app} /><RealmSide app={app} /><Tracker app={app} /></div>
+    <div class="h-tr"><Minimap app={app} /><Status app={app} /><RealmSide app={app} /><Tracker app={app} />{tch && canFull() && <FullBtn app={app} class="fs" icon />}</div>
     <div class="h-tc"><RealmTop app={app} /><BossBar app={app} /><LobbyBar app={app} /></div>
     {!compact.value && <div class="h-bl"><Chat app={app} /></div>}<Loots />
     <div class="h-bc"><EmoteBar app={app} /><Hotbar app={app} />{tch && <Dock app={app} />}</div>

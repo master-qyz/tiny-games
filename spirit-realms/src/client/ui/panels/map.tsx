@@ -54,7 +54,7 @@ export function MapPanel({ app, close }: { app: App; data?: any; close: () => vo
     cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => ps.delete(e.pointerId)); cv.addEventListener('wheel', wheel, { passive: false }); return () => cancelAnimationFrame(raf);
   }, [w, side]);
   const wp = waypoint.value, mine = wp?.key === w.key, near = mine && Math.hypot(wp.x - s.me.x, wp.z - s.me.z) < 240, mates = s.party.value.length > 1, row = (p: Place, i: number) => { const d = Math.hypot(p.x - s.me.x, p.z - s.me.z); return <button key={i} class="pl" onClick={() => { focus(p.x, p.z); waypoint.value = { key: w.key, x: p.x, z: p.z }; app.audio.ui('click'); }}><i style={{ color: p.color }}><Ico id={p.icon} size={17} /></i><span><b>{p.name}</b>{p.note && <em>{p.note}</em>}</span><u>{bearing(p.x - s.me.x, p.z - s.me.z)} {Math.round(d)}米</u></button>; };
-  return <div class="atlas on" ref={box}><canvas ref={cvs} style={{ fontFamily: 'var(--title)' }} />
+  return <div class="atlas on" ref={box}><canvas ref={cvs} data-raw style={{ fontFamily: 'var(--title)' }} />
     {side && <aside class="scroll"><div class="hd"><h2>{w.def.name}</h2><p>{w.def.title}</p></div>
       <div class="facts"><span>{realm ? '秘境' : `第 ${s.day.value} 日　${shichen(s.time.value)} ${clockText(s.time.value)}`}</span>{!realm && <span>{WEATHER_NAME[s.weather.value]}</span>}<span>灵兽 Lv.{w.def.lv[0]}~{w.def.lv[1]}</span><span>已探明 {seenPct}%</span></div>
       {!realm && <Tabs items={[['here', '此地'], ['worlds', '八界']]} value={tab} onChange={setTab} />}

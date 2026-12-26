@@ -26,7 +26,7 @@ export function sourceOf(req: IncomingMessage, trust: boolean): string {
   if (!ip.includes(':')) return ip; const [a, b] = ip.split('%')[0].split('::'), l = a ? a.split(':') : [], r = b ? b.split(':') : []; return [...l, ...(b === undefined ? [] : Array<string>(Math.max(0, 8 - l.length - r.length)).fill('0')), ...r].slice(0, 4).map(x => x.replace(/^0+(?=.)/, '')).join(':');
 }
 
-const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
+const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 const br = promisify(brotliCompress), gz = promisify(gzip);
 export interface Sent { status: number; type: string; etag: string; cache: string; body: Buffer; enc?: string }
 /** 静态文件：首次请求时压缩一次，之后直接从内存发。文件名带内容哈希的可长期缓存，index.html 每次核对 */

@@ -9,6 +9,7 @@ import type { RoomInfo } from '../../shared/protocol';
 import type { GameSave } from '../../shared/types';
 import { delSave, getLocal, getSave, listSaves, putSave, savesPersist, setLocal, type SaveMeta } from '../net/saves';
 import { been, carryText, invite, readCarry, remember, takeInvite } from '../net/been';
+import { looksSave, pack, unpack } from '../net/carry';
 import { outdated, refresh, takeGoal, takeNews } from '../net/fresh';
 import { LOOKS, SKINS } from '../render/models/human/body';
 import { writeLogo } from './brush';
@@ -20,6 +21,7 @@ import { badAddress, canRetry, fetchFail, lost, netText } from './neterr';
 import { SettingsPanel } from './panels/settings';
 import { HelpPanel } from './panels/help';
 import { HumanStage, type Look } from './stage';
+import { FullBtn } from './full';
 import { showcase } from '../render/world/title';
 import { getSpecies } from '../../shared/data';
 import { ELEMENT_INFO, SLOT_INFO } from '../../shared/data/elements';
@@ -53,6 +55,7 @@ export function Title({ app }: { app: App }) {
       <Item onClick={click('online')}>联机</Item><Item onClick={click('settings')}>设置</Item><Item onClick={click('help')}>玩法与按键</Item>
     </nav>}
     {view === 'home' && !own && <Show />}
+    {view === 'home' && <FullBtn app={app} class="fsb" />}
     {notice.value && <div class="notice" role="alert"><span>{notice.value}{retry.value > 0 && <b>　正在自动重连（第 {retry.value} 次）……</b>}</span>{lost.value && <Btn sm onClick={() => { const l = lost.value!; notice.value = ''; if (l.ask) promptAsk(`「${l.name || l.code}」需要口令`, '', v => joinRoom(app, l.server, l.code, v, l.name)); else joinRoom(app, l.server, l.code, l.pw, l.name); }}>{lost.value.ask ? '重输口令' : '重新加入'}</Btn>}<button class="x" aria-label="知道了" onClick={() => { notice.value = ''; lost.value = null; }}><Ico id="close" size={16} /></button></div>}
     {view === 'saves' && <Saves app={app} list={saves ?? []} reload={reload} onNew={click('new')} close={home} resume={resume} />}
     {view === 'new' && <Create app={app} close={() => go(saves?.length ? 'saves' : 'home')} />}{view === 'look' && <Create app={app} lookOnly close={() => go('online')} />}
@@ -67,20 +70,12 @@ function Show() {
 }
 
 // ───── 存档 ─────
-const MAGIC = 'SR1.';
-/** 导出为文字：gzip + base64；浏览器没有压缩接口或压缩迟迟不出结果时直接给出原文，导入两种都认 */
-async function pack(s: GameSave) { const raw = JSON.stringify(s); try { return await Promise.race([zip(s), new Promise<string>((_, no) => setTimeout(() => no(new Error('slow')), 6000))]); } catch { return raw; } }
-async function zip(s: GameSave) { const b = new Uint8Array(await new Response(new Blob([JSON.stringify(s)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return MAGIC + btoa(t); }
-async function unpack(t: string): Promise<GameSave> {
-  t = t.trim(); let j = t; if (t.startsWith(MAGIC)) j = await new Response(new Blob([Uint8Array.from(atob(t.slice(MAGIC.length).replace(/\s/g, '')), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-  const s = JSON.parse(j) as GameSave; if (s?.v !== 1 || typeof s.seed !== 'number' || !s.players || !Array.isArray(s.worlds)) throw new Error('bad'); return { ...s, name: String(s.name ?? '导入的存档').slice(0, 20) };
-}
 const fileOf = (text: string, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 function Saves({ app, list, reload, onNew, close, resume }: { app: App; list: SaveMeta[]; reload: () => void; onNew: () => void; close: () => void; resume: (id: string) => Promise<void> }) {
   const [io, setIo] = useState<{ mode: 'out' | 'in'; name: string; text: string; tried?: boolean } | null>(null), [err, setErr] = useState(''), box = useRef<HTMLTextAreaElement>(null), [keep, setKeep] = useState(true), [busy, setBusy] = useState(false), file = useRef<HTMLInputElement>(null);
   useEffect(() => { void savesPersist().then(setKeep); }, []);
   const out = async (m: SaveMeta) => { setIo({ mode: 'out', name: m.name, text: '' }); const s = await getSave(m.id), text = s ? await pack(s) : ''; if (!s) toast('存档读取失败', 'bad'); setIo(o => o?.mode === 'out' && o.name === m.name ? s ? { ...o, text } : null : o); },
-    copy = async () => { if (!await copyText(io!.text, `已复制，共 ${io!.text.length} 字`, '浏览器不让复制，请在框里按 Ctrl+C')) { box.current?.focus(); box.current?.select(); } }, imp = async (t: string) => { if (busy) return; setErr(''); setBusy(true); try { const s = await unpack(t); s.id = uid(); await putSave(s); setIo(null); setErr(''); toast(`已导入「${s.name}」`, 'good'); reload(); } catch { setErr(t.trim().startsWith(MAGIC) || t.trim().startsWith('{') ? '这份存档不完整，请从头到尾重新复制一次。' : '这不是灵幻万界的存档文字。导出的文字以 SR1. 开头。'); } setBusy(false); };
+    copy = async () => { if (!await copyText(io!.text, `已复制，共 ${io!.text.length} 字`, '浏览器不让复制，请在框里按 Ctrl+C')) { box.current?.focus(); box.current?.select(); } }, imp = async (t: string) => { if (busy) return; setErr(''); setBusy(true); try { const s = await unpack(t); s.id = uid(); await putSave(s); setIo(null); setErr(''); toast(`已导入「${s.name}」`, 'good'); reload(); } catch { setErr(looksSave(t) ? '这份存档不完整，请从头到尾重新复制一次。' : '这不是灵幻万界的存档文字。导出的文字以 SR1. 开头。'); } setBusy(false); };
   if (io) return <Panel title={io.mode === 'out' ? '导出存档' : '导入存档'} sub={io.mode === 'out' ? io.name : undefined} width={620} onClose={() => { setIo(null); setErr(''); }}><div class="col io">
     <p class="mute">{io.mode === 'out' ? '复制下面整段文字，存到备忘录或发给自己；换设备后点「导入存档」粘贴即可继续。' : '在框里粘贴导出的存档文字，或选择存档文件。'}</p><textarea ref={box} class="input" rows={8} spellcheck={false} placeholder={io.mode === 'in' ? 'SR1.……' : '正在整理存档……'} readOnly={io.mode === 'out'} value={io.text} onFocus={e => io.mode === 'out' && (e.target as HTMLTextAreaElement).select()} onInput={e => { setErr(''); setIo({ ...io, text: (e.target as HTMLTextAreaElement).value }); }} />{err && <p class="bad">{err}</p>}
     <div class="row wrap">{io.mode === 'out' ? <><Btn kind="pri" disabled={!io.text} onClick={() => void copy()}><Ico id="copy" size={16} /> 复制文字</Btn><Btn disabled={!io.text} onClick={() => { try { fileOf(io.text, `灵幻万界-${io.name}.txt`); } catch { /* 沙盒内不可下载 */ } setIo({ ...io, tried: true }); }}><Ico id="download" size={16} /> 存为文件</Btn>{io.tried && <span class="mute">没有弹出下载？当前网页不允许存文件，请改用「复制文字」。</span>}</> : <><Btn kind="pri" disabled={!io.text.trim() || busy} onClick={() => void imp(io.text)}>{busy ? '正在读取……' : '导入'}</Btn><Btn onClick={() => file.current?.click()}><Ico id="upload" size={16} /> 选择文件</Btn><input ref={file} type="file" accept=".txt,.json" hidden onChange={e => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void f.text().then(imp); }} /></>}</div></div></Panel>;
@@ -150,7 +145,7 @@ function Online({ app, saves, close, onLook }: { app: App; saves: SaveMeta[]; cl
   const ask = (r: RoomInfo) => r.locked ? promptAsk(`「${r.name}」需要口令`, '', v => join(r.code, v, r.name)) : join(r.code, undefined, r.name), byCode = async (to = code) => { const c = to.trim().toUpperCase(); setMiss(''); setBusy(true); try { const r = (await api<{ rooms: RoomInfo[] }>(server, undefined, [c])).rooms.find(x => x.code === c); if (r) ask(r); else setMiss(`这台服务器上没有房间 ${c}，请核对房间码。`); } catch (e) { setMiss((e as Error).message); } setBusy(false); };
   const create = async () => { setBusy(true); setMkErr(''); try { const s = f.save ? await getSave(f.save) : undefined, r = await api<{ code: string }>(server, { name: f.name.trim() || `${name}的小队`, password: f.password, difficulty: f.difficulty, pvp: f.pvp, save: s, token: identity().token, listed: f.open }), nm = f.name.trim() || `${name}的小队`; if (gone.current) { remember({ server: siteOf(server), code: r.code, name: nm }); toast(`房间开好了，房间码 ${r.code}，在「联机」里的「去过的」能找到`, 'good'); } else join(r.code, f.password, nm); } catch (e) { setMkErr((e as Error).message); } setBusy(false); }, start = () => f.open && !f.password && f.save ? confirmAsk('这份存档会开成公开房间，任何陌生人都能进来，也能拆掉建筑、拿走箱子里的东西。确定不设口令吗？', () => void create(), '就这样开') : void create();
   const mine = new Set(been(siteOf(server)).map(b => b.code)), hall = rooms?.filter(r => !mine.has(r.code)), old = rooms?.filter(r => mine.has(r.code)), Room = ({ r }: { r: RoomInfo }) => <button class="rm1" onClick={() => ask(r)} disabled={r.players >= r.max}><b>{r.name}</b><span>第 {r.day} 日</span><u>{r.code}</u><em class={cx(r.players > 0 && 'live')}>{r.players}/{r.max}</em>{r.locked && <Ico id="lock" size={15} />}</button>;
-  return <Panel title="联机" width={860} onClose={() => { invite.value = ''; close(); }} right={<Btn sm onClick={onLook}>仪容</Btn>}><div class="online">
+  return <Panel title="联机" width={860} onClose={() => { invite.value = ''; close(); }} right={<><FullBtn app={app} class="btn sm" /><Btn sm onClick={onLook}>仪容</Btn></>}><div class="online">
     {__SINGLE__ && <div class="tipbox"><h4>这是单文件试玩版</h4><p>它自身不带服务器。想与朋友同游，请在一台电脑上运行服务器版：安装 Node 后在项目目录执行 <code>npm install</code> 与 <code>npm run serve</code>，然后让大家用浏览器打开终端里显示的地址；或在下方填入已有服务器的地址。详见项目 README 的联机一节。</p></div>}
     <div class="srv"><label class="fl"><span>名号</span><input class="input" value={name} maxLength={12} onInput={e => setName((e.target as HTMLInputElement).value)} /></label><label class="fl grow"><span>服务器地址</span><input class="input" value={server} placeholder={location.protocol.startsWith('http') ? `留空即为本站 ${location.host}` : 'http://192.168.1.8:8787'} onInput={e => setServer((e.target as HTMLInputElement).value)} onKeyDown={e => { if (e.key === 'Enter') void load(); }} /></label><Btn onClick={() => { setLocal('net', { server, code }); void load(); }} disabled={busy}>{busy ? '连接中' : '刷新'}</Btn></div>
     {invite.value && <div class="tipbox inv"><p>朋友邀你前往房间 <b>{invite.value}</b>。填好名号就可以进去了。</p><Btn kind="pri" disabled={busy} onClick={() => void byCode(invite.value)}>加入</Btn>{miss && <p class="bad">{miss}</p>}</div>}

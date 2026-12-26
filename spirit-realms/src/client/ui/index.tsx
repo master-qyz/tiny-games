@@ -7,6 +7,7 @@ import type { RiftData } from '../../shared/protocol';
 import { isRealm } from '../../shared/data';
 import './frame.css';
 import { installBrush } from './brush';
+import { FullGuide, installFull } from './full';
 import { ConfirmLayer, hideTip, TipLayer } from './kit';
 import { beat, chatOpen, discoveries, lobby, loot, marks, net, nextKey, notice, resetLocal, result, route, saveId, savePrefs, sweep, titleView, toast, ui as prefs, veil, vh, vw, type Route } from './local';
 import { flushFog } from './hud/mapdata';
@@ -60,7 +61,7 @@ const OWN = new Set<string>(['map', 'menu', 'settings', 'help', 'party', 'dialog
 function Veil() { const v = veil.value; return v && <div key={v.k} class={'veil' + (v.busy ? ' busy' : '')}><div class="ink" /><h1>{v.name}</h1><p>{v.title}</p></div>; }
 function Root({ app }: { app: App }) {
   const w = app.store.world.value, r = route.value, P = r && PANELS[r.id];
-  return <>{w && !veil.value?.busy ? <><Hud app={app} />{P && <div class={'layer l-' + r.id + (OWN.has(r.id) ? ' fw' : '')}><P key={r.at} app={app} data={r.data} id={r.eid} close={() => app.ui.close()} /></div>}</> : !w && !veil.value && <Title app={app} />}<Veil /><Toasts /><TipLayer /><ConfirmLayer /></>;
+  return <>{w && !veil.value?.busy ? <><Hud app={app} />{P && <div class={'layer l-' + r.id + (OWN.has(r.id) ? ' fw' : '')}><P key={r.at} app={app} data={r.data} id={r.eid} close={() => app.ui.close()} /></div>}</> : !w && !veil.value && <Title app={app} />}<Veil /><Toasts /><TipLayer /><ConfirmLayer /><FullGuide app={app} /></>;
 }
 
 export function createUi(app: App, root: HTMLElement): UiApi {
@@ -112,6 +113,8 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   });
   const goTitle = (why: string) => { leftRoom(why, net.peek()); batch(() => { titleView.value = why && net.peek() ? 'online' : 'home'; resetLocal(); resetGuide(); net.value = null; saveId.value = ''; veil.value = null; notice.value = why && netText(why); }); first = true; clearTimeout(veilT); flushFog(); app.world.showTitle?.(); if ((/连接已断开|网络过慢|没有回应|正在更新/.test(why) || retrying() && /人数已满|同一网络的连接过多/.test(why)) && lost.peek()) rejoinSoon(app); else stopRetry(); };
   app.onEnd = goTitle; resumeAfterUpdate(app);
+  // 被 Esc 或系统手势退出了全屏：顺便打开菜单（单机即暂停）。同一下 Esc 已经关过界面、开过菜单时不重复
+  installFull(app, () => { if (s.info && !route.peek() && !chatOpen.peek() && performance.now() - escAt > 700 && performance.now() - closedAt > 700) api.open('menu'); });
   // ───── 状态联动 ─────
   installAutoHot(app);
   effect(() => { const v = s.vit.value?.downed !== undefined, r = route.peek(); if (v && r?.id !== 'death') go({ id: 'death' }); else if (!v && r?.id === 'death') go(null); });
