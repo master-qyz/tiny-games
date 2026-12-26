@@ -21,7 +21,8 @@ const FIELD = /* glsl */ `
 uniform sampler2D uCloudT; uniform vec4 uWnd; uniform float uTime;
 /** 云絮相对基准面的高度。近处收敛，免得埋住船；远处堆成山 */
 float puffH(vec2 p, float dist, float lod) { float far = smoothstep(30.0, 260.0, dist); vec2 d = uWnd.zw * 0.6; vec4 a = textureLod(uCloudT, (p - d) * 0.0043, max(0.0, lod - 1.0)), b = textureLod(uCloudT, (p - d * 1.35) * 0.0149 + 0.37, lod);
-  return (a.g - 0.56) * mix(4.2, 26.0, far) + (b.r - 0.56) * mix(4.6, 10.0, far) * (0.35 + 1.0 * a.g); }
+  return ((a.g - 0.56) * mix(4.2, 26.0, far) + (b.r - 0.56) * mix(4.6, 10.0, far) * (0.35 + 1.0 * a.g)) * mix(mix(0.12, 1.0, smoothstep(2.0, 20.0, dist)), 1.0, smoothstep(4.0, 11.0, uCam.y)); } // 镜头贴着云面时把脚边的云团压平，免得一头扎进云里只剩一片空
+
 `;
 export function cloudMaterial(u: Uni, grid: Uni, tex: THREE.Texture, casc: number, steps: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({

@@ -44,9 +44,12 @@ function loadoutOf(j: Job): Loadout {
   if (j.bare && j.who !== 'plain') { const power = { power: { mul: BUILD_EXPECT[j.tier]! } }, mods = [...L.mods.filter((_, i) => L!.srcs![i]!.kind !== 'gear' && L!.srcs![i]!.kind !== 'trait'), power]; L = { ...L, passives: L.passives.filter((p) => !p.def.id.startsWith('tr.')), mods, stats: foldStats(BASE_STATS, mods.map((m) => ({ m }))) }; }
   L = { ...L, gear: j.tier }; cache.set(key, L); if (cache.size > 400) cache.delete(cache.keys().next().value!); return L;
 }
+/** 小鱼的精力、架势系数只有 0.6，拔高到六八级来测会显得格外好打；离本级两级以上的收回到 1 附近，量的才是搏法 */
+const even = (s: Species, tier: number, k: 'stam' | 'posture') => { const x = s.stat[k] ?? 1; return Math.abs(s.tier - tier) < 2 ? 1 : (1 + (x - 1) * 0.2) / x; };
 export function trial(j: Job): Out {
   const pool = speciesFor(j.style, j.tier), sp = pool[j.seed % pool.length]!, region = sp.regions[0]!, f = makeFish(sp, new Rng(1000 + j.seed * 31), { region, big: false, gold: false, mood: null }); f.tier = j.tier as typeof f.tier; f.pow = j.tier;
   const env = { ...plainEnv(region), windDir: (j.seed * 1.7) % 6.28, wind: 6 }, sim = createFight({ fish: f, loadout: loadoutOf(j), env, region, seed: 7 + j.seed, boat: { x: 0, z: 0, yaw: 0 }, hook: { x: 2, z: -16, depth: 5 }, floor: Math.max(16, Math.min(60, sp.depth[1] + 6)), skipBite: true });
+  const fk = sim.state.fish, ks = even(sp, j.tier, 'stam'), kp = even(sp, j.tier, 'posture'); fk.staminaMax *= ks; fk.stamina *= ks; fk.postureMax *= kp; fk.posture *= kp;
   const b = bot(j.bot, j.seed * 13 + 1), cap = TTK[j.tier]! * 4, l = sim.state.line; let n = 0, saves = 0; while (sim.state.phase !== 'done' && sim.state.t < cap) { sim.step(b(sim.state, sim.ctx)); if (++n % 300 === 0) sim.drain(); if (j.keep) { if (l.hp < l.hpMax * 0.2) { l.hp = l.hpMax * 0.7; saves++; } if (l.hook > 80) l.hook = 40; } }
   const q: FightResult = sim.result(); return { saves, win: q.outcome === 'landed', r: q.time / TTK[j.tier]!, why: sim.state.phase === 'done' ? q.outcome : 'timeout', perf: q.perfects / Math.max(1, q.perfects + q.goods + q.misses), hp: q.minLineHp, brk: q.breaks, src: q.damageBySrc, casts: q.casts, procs: q.procs };
 }

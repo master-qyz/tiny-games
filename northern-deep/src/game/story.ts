@@ -42,7 +42,7 @@ export class Story {
   events(ev: PEvent[]) {
     for (const e of ev) {
       if (e.k === 'dialog') { const l = this.g.progress.dialog(e.id); if (l.length) this.push(() => this.play(l)); }
-      if (e.k === 'flag') { if (/^ch\d$/.test(e.id) || e.id === 'home_north' || e.id === 'sky_open') this.g.worldFlags(); }
+      if (e.k === 'flag') { if (/^ch\d$/.test(e.id) || e.id === 'home_north' || e.id === 'sky_open') this.g.worldFlags(); if (e.id === 'ending' && this.first('ending_roll')) this.push(() => this.g.finale()); }
       if (e.k === 'soul' && this.g.progress.s.fam) { /* 横幅由界面演 */ }
     }
   }
@@ -73,7 +73,7 @@ export class Story {
   landed(sp: SpeciesId) {
     const g = isGiant(sp), id = (g ? 'giant_after_' : 'lord_after_') + sp; if (!g && !isLord(sp)) return;
     const end = () => { if (g) for (let i = 0; i < 3; i++) setTimeout(() => this.g.audio.note(([0, 2, 0] as const)[i]!, 0.8), 500 + i * 620); this.banner('done_' + sp); };
-    this.talk(id, { after: end }) || end();
+    this.talk(id, { after: end }) || end(); if (sp === 'kun' && !this.flags['sea:tianhai']) this.push(async () => { await this.g.travel('tianhai', 'home_s'); this.enterRegion('tianhai'); });
   }
   lost(sp: SpeciesId, snapped: boolean) {
     if (isGiant(sp)) { this.sub('giant_lose_' + sp, { always: true }); return; } if (isLord(sp)) { this.sub('lord_lose_' + sp, { always: true }); return; }

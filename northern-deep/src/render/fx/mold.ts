@@ -35,19 +35,20 @@ export function moldMat(): THREE.MeshStandardMaterial {
   if (mat) return mat;
   mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide }), {
     caustics: true, vertPars: 'attribute vec2 aMt; varying vec2 vMt; varying vec3 vOb;', vert: 'vMt = aMt; vOb = position;',
-    fragPars: `varying vec2 vMt; varying vec3 vOb;
+    fragPars: `varying vec2 vMt; varying vec3 vOb; float mMet = 0.0;
 float h3(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.5); }
 float n3(vec3 p) { vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`,
     frag: `float mk = floor(vMt.x + 0.5), nA = n3(vOb * 9.0), nB = n3(vOb * 31.0);
 if (mk < 0.5) { float gr = n3(vOb * vec3(46.0, 5.0, 46.0)); diffuseColor.rgb *= 0.62 + 0.5 * gr + 0.22 * nA; roughnessFactor = 0.62 + 0.25 * gr; }
-else if (mk < 1.5) { float pat = smoothstep(0.5, 0.74, nA * 0.7 + nB * 0.3); diffuseColor.rgb = mix(diffuseColor.rgb * (0.7 + 0.5 * nB), vec3(0.09, 0.27, 0.21), pat * 0.75); metalnessFactor = 0.85 * (1.0 - pat); roughnessFactor = mix(0.32, 0.85, pat); }
-else if (mk < 2.5) { float ru = smoothstep(0.52, 0.8, nA * 0.6 + nB * 0.4); diffuseColor.rgb = mix(diffuseColor.rgb * (0.75 + 0.4 * nB), vec3(0.16, 0.065, 0.03), ru * 0.8); metalnessFactor = 0.8 * (1.0 - ru); roughnessFactor = mix(0.45, 0.92, ru); }
+else if (mk < 1.5) { float pat = smoothstep(0.5, 0.74, nA * 0.7 + nB * 0.3); diffuseColor.rgb = mix(diffuseColor.rgb * (0.7 + 0.5 * nB), vec3(0.09, 0.27, 0.21), pat * 0.75); mMet = 0.85 * (1.0 - pat); roughnessFactor = mix(0.32, 0.85, pat); }
+else if (mk < 2.5) { float ru = smoothstep(0.52, 0.8, nA * 0.6 + nB * 0.4); diffuseColor.rgb = mix(diffuseColor.rgb * (0.75 + 0.4 * nB), vec3(0.16, 0.065, 0.03), ru * 0.8); mMet = 0.8 * (1.0 - ru); roughnessFactor = mix(0.45, 0.92, ru); }
 else if (mk < 3.5) { float wr = smoothstep(0.62, 0.8, nB * 0.5 + nA * 0.5); diffuseColor.rgb *= mix(1.0, 0.45, wr) * (0.85 + 0.25 * nA); roughnessFactor = mix(0.28, 0.8, wr); }
 else if (mk < 4.5) { float tw = 0.5 + 0.5 * sin((vOb.x + vOb.y + vOb.z) * 160.0); diffuseColor.rgb *= 0.6 + 0.35 * tw + 0.25 * nA; roughnessFactor = 0.95; }
 else if (mk < 5.5) { diffuseColor.rgb *= 0.75 + 0.45 * nA; roughnessFactor = 0.12 + 0.35 * smoothstep(0.45, 0.7, nB); }
 else if (mk < 6.5) { diffuseColor.rgb *= 0.55 + 0.6 * nA + 0.25 * (nB - 0.5); roughnessFactor = 0.92; }
 else { diffuseColor.rgb *= 0.88 + 0.2 * nA; roughnessFactor = 0.85; }`,
-    fragEmissive: `float fl = 0.82 + 0.18 * sin(uTime * 5.1 + sin(uTime * 3.3) * 1.7); totalEmissiveRadiance += vColor * vMt.y * fl; if (floor(vMt.x + 0.5) == 5.0) { float rm = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.0); totalEmissiveRadiance += vec3(0.05, 0.2, 0.28) * (0.35 + rm); }`,
+    fragNormal: 'metalnessFactor = mMet;', // 这一处注入点在金属度声明之后
+    fragEmissive: `float fl = 0.82 + 0.18 * sin(uTime * 5.1 + sin(uTime * 3.3) * 1.7); totalEmissiveRadiance += vColor.rgb * vMt.y * fl; if (floor(vMt.x + 0.5) == 5.0) { float rm = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.0); totalEmissiveRadiance += vec3(0.05, 0.2, 0.28) * (0.35 + rm); }`,
   });
   return mat;
 }

@@ -144,7 +144,7 @@ export function cancelMove(S: Sim): boolean {
 type Via = Tech | 'parry' | 'hold' | 'song' | 'gadget';
 const STRIKEY = new Set<Tech>(['give', 'bow', 'pluck', 'rhythm']);
 export function resolve(S: Sim, r: Run, g: Grade, via: Via) {
-  const m = r.m, s = S.state, ai = S.ai, rs = S.rs, tech = m.tech, def = r.def, cut = m.phase === 'tell' ? 0.35 : 1; if (m.phase === 'end') return;
+  const m = r.m, s = S.state, ai = S.ai, rs = S.rs, tech = m.tech, def = r.def, cut = m.phase === 'tell' ? 0.2 : 1; if (m.phase === 'end') return;
   if (m.fake && g !== 'miss' && via === tech) g = m.early ? 'perfect' : 'good'; // 识破假字还得快，才算完美
   m.grade = g; m.phase = 'end'; m.t = 0; S.prot = false; if (g !== 'miss') m.progress = 1;
   const tl = (rs.techs[tech] ??= { perfect: 0, good: 0, miss: 0 }); tl[g]++; if (m.fake && tech !== 'doubt') (rs.techs.doubt ??= { perfect: 0, good: 0, miss: 0 })[g]++;

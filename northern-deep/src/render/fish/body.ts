@@ -26,6 +26,8 @@ export class Body {
   /** 鳃盖后缘（向后凸的弧） */
   gillEdge(phi: number) { const g = this.S.gill; return g * (0.93 + 0.13 * Math.cos(clamp((phi - 1.75) * 1.25, -PI / 2, PI / 2))); }
   mouthPhi(s: number) { const m = this.S.mouth; if (s <= m.sj) return m.f0; const t = clamp((s - m.sj) / (m.jc - m.sj)), k = m.f0 > 3 ? Math.pow(t, 0.42) : t; return s <= m.jc ? lerp(m.f0, m.f1, k) : lerp(m.f1, PI / 2, smooth(m.jc, m.jc + 0.16, s)); }
+  /** 鼓胀时这一处撑开多少；河豚的脸不跟着鼓，眼睛与刺也按同一条曲线走才不会陷进去 */
+  puff(s: number, phi: number) { const p = this.S.plan, u = p === 'puffer'; return (u ? 1 : 0.35) * smooth(u ? 0.05 : 0.02, u ? 0.34 : 0.2, s) * (1 - smooth(0.55, 0.8, s)) * (u || p === 'angler' ? 1 : smooth(1.1, 2.2, phi)); }
   bony() { const p = this.S.plan; return !(p === 'shark' || p === 'ray' || p === 'whale' || p === 'eel' || p === 'horse' || p === 'puffer' || p === 'box'); }
   disp(r: Ring, phi: number): number {
     const S = this.S, R = (r.T + r.B) * 0.5, e = S.eye; if (S.detail === 0 || r.s > S.gill * 1.6 + 0.05) return this.extra(r, phi, R); let d = 0;
@@ -67,7 +69,7 @@ export function loft(g: Geo, b: Body): void {
     const r = rs[i], p = b.at(r, phi, sd), a = b.arcAt(r, phi), s = r.s, ed = b.gillEdge(phi), m = S.mouth;
     if (lower && S.jaw > 0 && s < m.jc) p[2] -= S.jaw * 0.045 * S.gill * smooth(m.jc, 0, s); // 地包天
     if (tailed && s > S.end - 0.06) { const e = smooth(S.end - 0.06, S.end, s), q = Math.sin(phi); p[2] += 0.02 * e * q * q; p[0] *= 1 - 0.72 * e * e; p[1] = r.C + (p[1] - r.C) * (1 - 0.1 * e * e); } // 尾柄收薄成圆弧，套住尾鳍根
-    g.s = s; g.flex = (S.plan === 'puffer' ? 1 : 0.35) * smooth(0.02, 0.2, s) * (1 - smooth(0.55, 0.8, s)) * (S.plan === 'puffer' || S.plan === 'angler' ? 1 : smooth(1.1, 2.2, phi));
+    g.s = s; g.flex = b.puff(s, phi);
     g.bx = b.jawW(s, phi, lower); g.bw = b.bony() ? smooth(ed - S.gill * 0.5, ed, s) * (s <= ed + 0.004 ? 1 : 0) * smooth(0.6, 1.2, phi) * (1 - smooth(2.7, 3.1, phi)) : 0;
     g.kx = s; g.ky = a * sd; const av = (0.5 * a) / Math.max(1e-6, r.half); g.du = r.q * k; g.dv = (sd > 0 ? av : 1 - av) * k;
     g.dk = scaled ? S.tile[2] * smooth(ed - 0.012, ed + 0.02, s) + S.tile[2] * 0.35 * smooth(S.eye.s + S.eye.r, ed - 0.03, s) * (s < ed - 0.012 ? 1 : 0) : S.tile[2];
@@ -111,13 +113,13 @@ function teeth(g: Geo, b: Body): void {
   }
 }
 /** 一对眼。pt(ψ, ρ) 给出距眼心 ρ 倍眼径处的皮肤点，用来让眼眶与头皮接缝 */
-export function eyeball(g: Geo, D: number, P: V3, N: V3, r: number, sd: number, s: number, o: { skin?: (psi: number, rho: number) => { p: V3; set: () => void }; bulge?: number; pupil?: number; up?: V3; mat3?: number } = {}): void {
+export function eyeball(g: Geo, D: number, P: V3, N: V3, r: number, sd: number, s: number, o: { skin?: (psi: number, rho: number) => { p: V3; set: () => void }; bulge?: number; pupil?: number; up?: V3; mat3?: number; flex?: number } = {}): void {
   const y = norm(sub(o.up ?? [0, 1, 0], mul(N, (o.up ?? [0, 1, 0])[0] * N[0] + (o.up ?? [0, 1, 0])[1] * N[1] + (o.up ?? [0, 1, 0])[2] * N[2]))), z = mul(cross(N, y), sd), R = r * 1.12, bul = o.bulge ?? 0.42, c = mad(P, N, -R * (1 - bul)), tm = Math.acos(clamp(1 - bul - 0.14, -0.9, 0.95));
-  const [nr, na] = ([[1, 6], [4, 10], [9, 22]] as const)[D];
-  g.part(MAT.eye, 96, 96, 'eye'); g.s = s; g.m2 = o.pupil ?? 0;
+  const [nr, na] = ([[1, 6], [4, 10], [10, 30]] as const)[D];
+  g.part(MAT.eye, D === 2 ? 180 : 96, D === 2 ? 180 : 96, 'eye'); g.s = s; g.flex = o.flex ?? 0; g.m2 = o.pupil ?? 0;
   g.grid(nr, na, (u, v) => { const th = tm * Math.pow(u, 0.8), a = v * PI * 2, sn = Math.sin(th), d = add(mul(N, Math.cos(th)), add(mul(y, sn * Math.cos(a)), mul(z, sn * Math.sin(a)))); g.kx = u * Math.cos(a); g.ky = u * Math.sin(a) * sd; g.m1 = sd; const q = mad(c, d, R); g.vert(q[0], q[1], q[2], 0.5 + 0.5 * g.kx * 0.98, 0.5 + 0.5 * Math.sin(a) * u * 0.98); }, sd < 0);
   if (!o.skin || D === 0) return;
-  const er = R * Math.sin(tm), en = c, ey = R * Math.cos(tm); g.part(MAT.skin, 64, 32, 'rim' + sd); g.s = s;
+  const er = R * Math.sin(tm), en = c, ey = R * Math.cos(tm); g.part(MAT.skin, 64, 32, 'rim' + sd); g.s = s; g.flex = o.flex ?? 0;
   g.grid(D === 2 ? 6 : 3, na, (u, v) => { const a = v * PI * 2, rho = lerp(1.75, 1, u) * (er / r), sk = o.skin!(a, rho), pl = add(mad(en, N, ey), add(mul(y, Math.cos(a) * rho * r), mul(z, Math.sin(a) * rho * r))), w = smooth(0, 1, u); const q = mad(mix3(sk.p, pl, w), N, r * (0.2 * Math.sin(Math.min(1, u * 1.15) * PI) - 0.1 * smooth(0.8, 1, u))); sk.set(); g.dk *= 0.3; g.m3 = 1; g.vert(q[0], q[1], q[2], v, u); }, sd > 0);
 }
 function eyes(g: Geo, b: Body): void {
@@ -125,7 +127,7 @@ function eyes(g: Geo, b: Body): void {
   const one = (s: number, phi: number, sd: number, r: number) => {
     const f = b.frame(s, phi, sd), R = Math.max(0.004, (f.r.T + f.r.B) * 0.5), N = norm([f.n[0], f.n[1] * 0.6 + 0.04, f.n[2] * 0.5 - (S.plan === 'puffer' || S.plan === 'box' ? 0.12 : 0.05)]);
     if (S.plan === 'ray') { N[1] = Math.max(N[1], 0.5); N[0] = sd * Math.abs(N[0]) + sd * 0.45; const l = Math.hypot(...N); N[0] /= l; N[1] /= l; N[2] /= l; }
-    eyeball(g, S.detail, S.plan === 'ray' ? mad(f.p, N, r * 0.45) : f.p, N, r, sd, s, { bulge: S.plan === 'ray' || S.plan === 'flat' ? 0.75 : S.plan === 'puffer' ? 0.5 : 0.4, pupil: S.plan === 'shark' || S.plan === 'ray' ? 1 : 0, skin: (a, rho) => { const s2 = Math.max(0.003, s + Math.sin(a) * rho * r), p2 = clamp(phi - (Math.cos(a) * rho * r) / R, 0.01, PI - 0.01), rr = b.ring(s2); return { p: b.at(rr, p2, sd), set: () => { g.kx = s2; g.ky = b.arcAt(rr, p2) * sd; g.m1 = p2 / PI; g.m2 = s2 - b.gillEdge(p2); } }; } });
+    eyeball(g, S.detail, S.plan === 'ray' ? mad(f.p, N, r * 0.45) : f.p, N, r, sd, s, { flex: b.puff(s, phi), bulge: S.plan === 'ray' || S.plan === 'flat' ? 0.75 : S.plan === 'puffer' ? 0.5 : 0.4, pupil: S.plan === 'shark' || S.plan === 'ray' ? 1 : 0, skin: (a, rho) => { const s2 = Math.max(0.003, s + Math.sin(a) * rho * r), p2 = clamp(phi - (Math.cos(a) * rho * r) / R, 0.01, PI - 0.01), rr = b.ring(s2); return { p: b.at(rr, p2, sd), set: () => { g.kx = s2; g.ky = b.arcAt(rr, p2) * sd; g.m1 = p2 / PI; g.m2 = s2 - b.gillEdge(p2); } }; } });
   };
   if (S.plan === 'flat') { one(e.s, e.phi, 1, e.r); one(e.s - 0.028, e.phi - 0.52, 1, e.r); return; } // 比目鱼：两眼都在朝上的那一面
   for (const sd of [1, -1]) one(e.s, e.phi, sd, e.r);

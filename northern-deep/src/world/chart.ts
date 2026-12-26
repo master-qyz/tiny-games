@@ -78,9 +78,12 @@ export function sounding(f: HeightField, x: number, z: number, yaw: number, rang
 
 // ───── 钓点 ─────
 /** 秘境此刻是否开着（按真实钟点与天气；天气过渡过半即算） */
+let slack = 0;
+/** 灯塔修好后，秘境的时段前后各放宽几小时 */
+export const setSecretSlack = (h: number) => { slack = h; };
 export function secretOpen(z: FishZone, env: EnvState): boolean {
   const s = z.secret; if (!s) return true; const h = env.clock ?? env.time, w = env.mix > 0.5 ? env.next : env.weather;
-  if (s.time) { const [a, b] = s.time; if (!(a <= b ? h >= a && h < b : h >= a || h < b)) return false; }
+  if (s.time) { const a = (s.time[0] - slack + 24) % 24, b = (s.time[1] + slack) % 24 || 24; if (!(s.time[0] === s.time[1] || slack * 2 >= 24 || (a <= b ? h >= a && h < b : h >= a || h < b))) return false; }
   return !s.weather || s.weather.includes(w);
 }
 /** 所在钓点。秘境没开时返回 null，除非 any */

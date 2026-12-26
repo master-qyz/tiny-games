@@ -9,8 +9,8 @@ export const SHOTS = {
   chenzhou: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'fanmu' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split' }, night: { t: 23 } },
   leize: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'bixie' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split' }, night: { t: 22 } },
   liuli: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'liulizhen' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split' } },
-  shuangmen: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'nuanwu' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split' }, day: { wx: 'clear', t: 11 }, snow: { wx: 'snow', t: 13 } },
-  beiming: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'home_n' }, top: { view: 'top' }, split: { view: 'split' }, open: { isl: 'home_n', d: 6, off: 2.6 } },
+  shuangmen: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'nuanwu' }, top: { view: 'top' }, under: { view: 'under' }, split: { view: 'split', a: 1.1, t: 11, wx: 'clear' }, day: { wx: 'clear', t: 11 }, snow: { wx: 'snow', t: 13 } },
+  beiming: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'home_n' }, top: { view: 'top' }, split: { view: 'split', a: 0.9 }, open: { isl: 'home_n', d: 6, off: 2.6 } },
   tianhai: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'yaotai' }, top: { view: 'top' }, open: { d: 3 } },
 };
 const opt = Object.fromEntries(process.argv.slice(2).map((a) => { const m = /^--([\w-]+)=?([\s\S]*)$/.exec(a); return m ? [m[1], m[2] || '1'] : [a, '1']; }));

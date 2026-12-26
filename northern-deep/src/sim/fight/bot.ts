@@ -34,7 +34,7 @@ export function bot(level: 0 | 1 | 2 | number, seed: number, opt: BotOpt = {}): 
 
   function begin(m: ActiveMove) {
     cur = m; act = false; rng = new Rng(((seed >>> 0) ^ 0x5bd1e995) + ++nth * 0x3779b1); const r = rng.next(); /* 第几招打成什么样只看种子：换套构筑，手还是那双手，才比得出构筑的好坏 */ plan = opt.plan ?? (r < cfg.miss ? 'miss' : r < cfg.miss + cfg.perfect ? 'perfect' : 'good'); const quick = rng.chance(cfg.early); know = quick ? cfg.react : Math.max(cfg.react, Math.min(m.reveal, m.tell * 0.8) + cfg.react * 0.8);
-    off = rng.gauss() * 0.11; k = 0; ph = 0; seg = -1; wrong = 0; alt = ''; pick = -1; sat = 0; if (m.alts?.length && opt.plan === undefined && cfg.early > 0 && rng.chance(0.5)) alt = m.alts[rng.int(0, m.alts.length - 1)]!;
+    off = rng.gauss() * 0.11; k = 0; ph = 0; seg = -1; wrong = 0; alt = ''; pick = -1; sat = 0; if (m.alts?.length && opt.plan === undefined && plan !== 'miss' && cfg.early > 0 && rng.chance(0.5)) alt = m.alts[rng.int(0, m.alts.length - 1)]!;
   }
   /** 起手势：看懂来势后先摆好架子 */
   function ready(s: FightState, m: ActiveMove, t: Tech) {
@@ -54,7 +54,7 @@ export function bot(level: 0 | 1 | 2 | number, seed: number, opt: BotOpt = {}): 
   function answer(s: FightState, m: ActiveMove) {
     const t = m.t, T = m.hitAt ?? m.dur, w = m.window, p = plan, pf = p === 'perfect', n = m.need;
     if (p === 'none') { if (m.tech === 'still' || m.tech === 'doubt') o.reel = true; return; } // 不应对：照旧，该收还在收
-    if (alt) { if (alt === 'parry') { keep(0.45, 0.75); if (!k && t >= Math.max(0, off * 0.5)) { k = 1; hit(s); } return; } if (alt === 'hold') { const h = 0.88; o.reel = T0(s) < h; o.give = T0(s) > 0.97; if (n && m.tech === 'oppose') lean(n[0], 0); return; } if (alt !== m.tech) { pose(s, m, alt as Tech); return; } }
+    if (alt) { if (alt === 'parry') { keep(0.45, 0.75); if (!k && t >= (pf ? Math.max(0, off * 0.5) : 0.6 * 0.26 * clamp(w || 1, 0.7, 1.2))) { k = 1; hit(s); } return; } if (alt === 'hold') { const h = 0.88; o.reel = T0(s) < h; o.give = T0(s) > 0.97; if (n && m.tech === 'oppose') lean(n[0], 0); return; } if (alt !== m.tech) { pose(s, m, alt as Tech); return; } }
     if (p === 'miss') { // 慌了：手还在按老样子收放，方向和时机都不对
       if (m.tech === 'still' || m.tech === 'doubt') { if (t > 0.1) o.reel = true; return; } if (m.tech === 'chase') { o.give = T0(s) > 0.6; return; } if (m.tech === 'tune' || m.tech === 'track') { const far = (m.target ?? 0.7) > 0.55; keep(far ? 0.25 : 0.62, far ? 0.42 : 0.8); return; } if (m.tech === 'steer') { lean(0.3 * Math.sin(t * 1.3), 0); keep(0.5, 0.8); return; } if (m.tech === 'breath') { o.reel = !m.exhale; if (T0(s) > 0.95) { o.reel = false; } return; }
       if ((m.tech === 'bow' || m.tech === 'give') && !k && t > T * 0.45) { k = 1; hit(s); } lean(0, 0); keep(0.5, 0.8); return;

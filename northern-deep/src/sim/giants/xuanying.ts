@@ -22,7 +22,7 @@ const home = (g: Giant) => { const [rx, rz] = right(g.d.byaw!); return Math.atan
 const icy = (g: Giant) => { g.say('船冻住了', 5); g.emit('freeze'); g.play({ id: 'armor', p: { n: 4, gap: 0.62 } }); rename(g, NAMES); };
 
 const DEF: GiantDef = {
-  id: 'xuanying', stam: 2, hurt: 0.95,
+  id: 'xuanying', stam: 2, hurt: 0.76,
   init(g) {
     const S = g.S, f = g.s.fish, b = g.s.boat, isle = REGIONS.shuangmen.islands.find((i) => i.id === 'xuanying_isle')!, near = S.setup.region === 'shuangmen' && Math.hypot(isle.x - b.x, isle.z - b.z) < 900;
     const beta = near ? headingTo(b.x, b.z, isle.x, isle.z) : Math.atan2(-S.hx, -S.hz), d = g.d; d.byaw = Math.atan2(-Math.cos(beta), Math.sin(beta)); // 身体横在面前，头在右手

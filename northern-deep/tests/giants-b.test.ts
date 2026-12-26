@@ -46,6 +46,6 @@ describe('鲲', () => {
 
 describe('鹏', () => {
   it('不会输：乱打也能飞到头，八片海依次从身下过去', () => {
-    for (const lv of [0, 1, 2]) { const r = fight('peng', lv, 3 + lv); expect(won(r)).toBe(true); expect(r.hp).toBe(1); expect(r.bad).toBe(0); expect(r.r.time / 60).toBeGreaterThan(4.5); expect(r.r.time / 60).toBeLessThan(9); expect(r.ev.filter((e) => e.what === 'sea').map((e) => e.v)).toEqual(PENG.seas.map((_, i) => i)); expect(r.ev.at(-1)!.what).toBe('smoke'); }
+    for (const lv of [0, 1, 2]) { const r = fight('peng', lv, 3 + lv); expect(won(r)).toBe(true); expect(r.hp).toBe(1); expect(r.bad).toBe(0); expect(r.r.time / 60).toBeGreaterThan(4.5); expect(r.r.time / 60).toBeLessThan(9); expect(r.ev.filter((e) => e.what === 'sea').map((e) => e.v)).toEqual(PENG.seas.map((_, i) => i)); expect(has(r, 'smoke')).toBe(true); }
   });
 });

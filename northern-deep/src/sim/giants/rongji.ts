@@ -38,7 +38,7 @@ function erupt(g: Giant, vent: number) {
 function lane(g: Giant): boolean { const c = paths.get(g); if (!c || !g.helm) return false; g.guide(c.aim(g.boat.x, g.boat.z)); c.step(g, (ok) => { g.emit('gate', ok ? 1 : 0); if (ok) g.chip(0.02, 'gate'); else { g.S.hurt(5, 'crash', ['lava']); g.sim.ctx.lineFx('heat', 0.35); g.rock(2); } }); return true; }
 
 export const rongji = () => giantFight({
-  id: 'rongji', stam: 1.22, hurt: 0.62,
+  id: 'rongji', stam: 1.22, hurt: 0.54,
   init(g) { const f = g.s.fish, b = g.boat, dir = headingTo(b.x, b.z, f.x, f.z), d = g.d; d.byaw = wrapPi(dir + Math.PI / 2); d.bx = b.x; d.bz = b.z; Object.assign(d, { press: 0.4, breath: 0, vent: 0, warn: 0, erupt: 0, jaw: 0, head: 0, hot: 0, ash: 0, leak: 0, wind: 0 }); seat(g, RONGJI.gills.x - 46, RONGJI.gills.z0 + 42); },
   phases: [
     { // ── 憋着 ──
@@ -65,7 +65,7 @@ export const rongji = () => giantFight({
       broke(g, i) { g.busy = 6; g.s.obstacles.length = 0; paths.delete(g); g.d.warn = 0; g.d.next = 10; g.d.erupt = 1; g.emit('eruption', i); g.rock(2.5); },
     },
     { // ── 吐吧 ──
-      share: 0.37, force: 0.94, gap: [1.2, 2], parts: [{ id: 'jaw', r: 16 }, { id: 'heart', hp: 0.85, r: 12 }],
+      share: 0.35, force: 0.87, hurt: 0.92, gap: [1.2, 2], parts: [{ id: 'jaw', r: 16 }, { id: 'heart', hp: 0.85, r: 12 }],
       enter(g) { const d = g.d; d.press = 1; d.jaw = 0; d.head = 0; d.warn = 0; d.hot = 1; g.s.obstacles.length = 0; seat(g, -26, RONGJI.snout - 34, true); g.busy = 7.5; g.after(0.6, () => g.emit('surface')); g.after(2.6, () => { g.emit('roar'); g.rock(4); }); g.after(3.4, () => { d.erupt = 1; g.emit('eruption', 9); }); g.say('它抬头了，嘴里是红的', 7); },
       step(g, dt) {
         const d = g.d; breathe(g, dt, 1); d.head = clamp(d.head! + dt / 6); d.erupt = Math.max(g.pi ? 0.35 : 0.15, d.erupt! - dt / 10); d.press = clamp(d.press! + 0.01 * dt, 0.3, 1); const open = 0.42 + 0.3 * Math.max(0, -d.breath!) + 0.22 * g.pi; d.jaw = d.jaw! + (open * ease(d.head!) - d.jaw!) * (1 - Math.exp(-1.6 * dt));

@@ -10,13 +10,13 @@ export const bolt = (c: FightCtx, dmg: number, pos: number, src: string, tags: s
 
 const core: Passive = {
   id: 'jl.core', name: '入门·电荷', school: S, max: 3, tags: ['core'],
-  desc: (lv) => `弦绷着时顿竿，给它添 ${v(lv, [0.35, 0.45, 0.55])} 层电荷（连打会打折）；下雨打雷时多添 0.3 层。电荷在拆招时自动引爆。`,
+  desc: (lv) => `弦绷着时顿竿，给它添 ${v(lv, [0.35, 0.45, 0.55])} 层电荷（连打会打折）；下雨打雷时多添 0.3 层。电荷在拆招时自动引爆。水是导体：它沉到 6 米以下，电荷多添六成。`,
   bot: { strikeEvery: 1.1 },
   hooks: {
     strike(c, _e, lv) {
       const f = c.buffStacks('jl.leichi') ? 1 : fresh(c);
       if (!taut(c) && !broken(c)) return;
-      zap(c, (v(lv, [0.35, 0.45, 0.55]) + [0, 0.25, 0.45][plv(c, 'jl.xudian')]! + (stormy(c) ? 0.3 + [0, 0.3, 0.55][plv(c, 'jl.yunqi')]! : 0)) * f);
+      zap(c, (v(lv, [0.35, 0.45, 0.55]) + [0, 0.25, 0.45][plv(c, 'jl.xudian')]! + (stormy(c) ? 0.3 + [0, 0.3, 0.55][plv(c, 'jl.yunqi')]! : 0)) * f * (c.s.fish.y < -6 ? 1.6 : 1));
       const n = c.buffStacks('jl.jingzhe');
       if (n) { const l = lvOf(c, 'jl.jingzhe'); c.unbuff('jl.jingzhe'); if (l === 3 && n > 1) c.buff('jl.jingzhe', '春雷', 6, { stacks: n - 1, max: 3 }); c.status('charge', v(l || 2, [2, 3, 1, 3])); bolt(c, v(l || 2, [0.6, 0.8, 0.4, 0.5]), l === 3 ? 2 : 3, 'jl.jingzhe', ['skill'], 0.6); }
       if (c.buffStacks('jl.wulei')) { c.unbuff('jl.wulei'); c.damage(0.6, 'jl.leiting', { tags: [S, 'skill', 'thunder'] }); if (!broken(c)) c.posture(3, 'jl.leiting'); }
@@ -141,7 +141,8 @@ const heart = passive(S, 'jl.heart', '引雷入海', () => '每次完美拆招�
 export const JINGLEI = pack(S, {
   name: '惊雷', motto: '雷不等人，手别等雷。', color: '#7d6bd6', ink: '#2b2250',
   desc: '顿竿派。绷着弦顿，给鱼叠「电荷」；拆招的一瞬全部引爆。会抢拍子的人，海面上一直在打雷。',
-  fear: '听音、诈死、放电：这些招最恨你手痒。贴底不动的鱼也难缠，它不出招，电荷就没处响。',
+  like: ['hoist', 'breath', 'unwind'], hate: ['bow', 'still', 'tune', 'doubt'],
+  fear: '放电、跃水、贴浪飞：电一离了水就断。听音、诈死最恨你手痒。水越深，雷越响。',
   routes: [
     { name: '抢拍', text: '抢先手弹一切，电光石火补漏，电掣加快手速，心法把每次完美变成一道雷。', core: ['jl.qiangxian', 'jl.dianguang', 'jl.dianche', 'jl.heart'] },
     { name: '满电', text: '蓄电、云起、引雷针把电荷堆到二十层，感应吃暴击，破势时一发霹雳。', core: ['jl.xudian', 'jl.ganying', 'jl.pili', 'jl.yudian'] },

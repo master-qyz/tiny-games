@@ -3,4 +3,5 @@ import type { GiantViewFactory } from './index';
 import { xingluoView } from './xingluo';
 import { xuanyingView } from './xuanying';
 import { kunView } from './kun';
-export const VIEWS_B: Record<string, GiantViewFactory> = { xingluo: xingluoView, xuanying: xuanyingView, kun: kunView };
+import { pengView } from './peng';
+export const VIEWS_B: Record<string, GiantViewFactory> = { xingluo: xingluoView, xuanying: xuanyingView, kun: kunView, peng: pengView };

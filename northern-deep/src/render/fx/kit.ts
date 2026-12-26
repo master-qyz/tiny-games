@@ -25,6 +25,8 @@ export class Kit {
     this.p = new Particles(scene, c[0], q, sea); this.r = new Ribbons(scene, c[1], q); this.d = new Decals(scene, c[2], q, sea); this.s = new Sheets(scene, c[3], q); this.h = new Shards(scene, c[4], q, sea);
     this.p.onDrip = (x, y, z, s, t) => this.dripRing(x, y, z, Math.max(0.05, Math.min(1.2, s * 1.4)), t - this.now);
   }
+  /** 水下那几层网格：相机入水时要挪到介质之后补画 */
+  get wet(): THREE.Object3D[] { return [this.p.meshes[1]!.mesh, this.r.meshes[1]!.mesh, this.d.meshes[1]!.mesh]; }
   h0(x: number, z: number) { return this.sea.heightAt(x, z); }
   /** n 按画质缩放；f 里写每颗的位置与速度，k 为 0..1 的序 */
   emit(n: number, base: Partial<Q>, f?: (q: Q, k: number, i: number) => void, exact = false) {

@@ -94,13 +94,13 @@ export const powerAt = (g: number) => 10 * Math.pow(1.45, g - 1);
 /** 各体型级的标准击败时长（秒）；海主、天物含演出，可操作时间不低于 75% */
 export const TTK = [0, 10, 18, 30, 45, 65, 95, 140, 200, 330, 600];
 /** 成型构筑的预期增伤，按强度阶 */
-export const BUILD_EXPECT = [0, 1, 1.1, 1.25, 1.4, 1.6, 1.9, 2.2, 2.5, 2.8, 3.0];
+export const BUILD_EXPECT = [0, 1, 1.1, 1.25, 1.45, 1.75, 2.15, 2.5, 2.8, 3.1, 3.4];
 const at = (a: number[], x: number) => { const i = Math.max(1, Math.min(a.length - 1, x)), f = Math.floor(i); return a[f]! + ((a[f + 1] ?? a[f]!) - a[f]!) * (i - f); };
 export const staminaAt = (tier: number, pow: number) => at(TTK, tier) * powerAt(pow) * at(BUILD_EXPECT, pow);
 /** 完美拆招露出的破绽：秒数与消耗倍率 */
 export const OPEN = { dur: 2, mul: 3 };
 /** 失手弦伤按体型级加码：小鱼教人，大鱼要命。同级鱼一次失手约 10~20（三级）到 20~35（八级） */
-export const HURT = [1, 0.75, 0.85, 0.95, 1.1, 1.25, 1.55, 1.8, 2, 1.8, 1.8];
+export const HURT = [1, 0.75, 0.85, 0.95, 1.1, 1.25, 1.55, 1.8, 2, 1.4, 1.1];
 /**
  * 离船越近越磨得动：far 米外不加成，near 米内满加成。sweet 为正区满区的加成，loose 为柔区系数从 0.35 往上添的量，按着收线（提着它贴舷压住）则添 held。
  * 没有它，缚、冻、弦强、拉近这些「制住它」的本事反而会让弦变松、越打越慢。
@@ -490,7 +490,7 @@ export interface FightSetup {
   /** 跨场携带（远航；日常连竿只带一半劲与资源） */
   carry?: { hp?: number; hpMax?: number; jin?: number; res?: Record<string, number>; store?: Record<string, Record<string, number>> };
   /** 从检查点再战 */
-  resume?: { phase: number };
+  resume?: { phase: number; /** 弦韧倍率，缺省 0.85 */ hp?: number };
   /** 首见手法时触发教学慢动作 */
   taught?: Set<Tech>;
   /** 天物 / 海主 / 剧情脚本 */

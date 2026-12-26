@@ -56,7 +56,7 @@ registerPanel('school', (c) => {
   };
   const glyph = (id: string | null, cls = '') => { if (!id) return h('i.gl.none', { class: cls }); const b = registry.bonds.get(id), n = NODES.get(id), s = b ? ([] as SchoolId[]).concat(b.school ?? [])[0]! : n!.school; return h('i.gl', { class: `${b ? 'bond' : n!.kind} ${cls}`, style: { '--sc': schoolInk(s) } }, (b ?? defOf(id)).name[0]!); };
   function foot() {
-    const { total, used } = P.points(), left = total - used, dock = h('div.dock', null, slots().map((s) => { const e = h('button', { class: `${s.kind} ${s.open ? '' : 'shut'} ${s.id && s.id === sel ? 'cur' : ''}`, 'data-f': `slot-${s.kind}${s.i}`, 'aria-label': `${label[s.kind]}格`, onclick: () => pick(s) }, s.open ? (s.id ? glyph(s.id) : h('i.gl.none', null, s.kind === 'active' ? String(s.i + 1) : { ult: '绝', heart: '心', bond: '鸣' }[s.kind])) : h('i.gl.none', null, `${s.need}级`)); return s.id ? tip(e, `[${(defOf(s.id) ?? registry.bonds.get(s.id)).name}]\n${s.kind === 'bond' ? registry.bonds.get(s.id)!.desc(bondRank(s.id, pts()) || 1) : strip(defOf(s.id).desc(pre().nodes[s.id] ?? 1))}`) : e; }));
+    const { total, used } = P.points(), left = total - used, dock = h('div.dock', null, slots().map((s) => { const e = h('button', { class: `${s.kind} ${s.open ? '' : 'shut'} ${s.id && s.id === sel ? 'cur' : ''}`, 'data-f': `slot-${s.kind}${s.i}`, 'aria-label': s.open ? `${label[s.kind]}格` : `${s.need} 级开${label[s.kind]}格`, onclick: () => pick(s) }, s.open ? (s.id ? glyph(s.id) : h('i.gl.none', null, s.kind === 'active' ? String(s.i + 1) : { ult: '绝', heart: '心', bond: '鸣' }[s.kind])) : h('i.gl.none', null, String(s.need))); return s.id ? tip(e, `[${(defOf(s.id) ?? registry.bonds.get(s.id)).name}]\n${s.kind === 'bond' ? registry.bonds.get(s.id)!.desc(bondRank(s.id, pts()) || 1) : strip(defOf(s.id).desc(pre().nodes[s.id] ?? 1))}`) : e; }));
     c.foot.replaceChildren(h('div.foot-l', null, dock), h('div.pts', { class: left ? 'has' : '' }, h('b.n', null, String(left)), h('span', null, '余点', h('small', null, `已投 ${used} / ${total}`))),
       btn('照谱点', plan, { id: 'plan', off: tab === 'bond' || tab === 'song' ? '先翻到某一派' : left ? null : '谱点用完了，升级或打倒海主再来' }), btn('洗点', wash, { id: 'wash', kind: 'quiet', off: P.can({ c: 'respec' }) }));
   }
@@ -73,18 +73,18 @@ registerPanel('school', (c) => {
   // ───── 一派 ─────
   function school(s: SchoolId) {
     const d = registry.schools.get(s)!, ink = schoolInk(s), n = pts()[s] ?? 0;
-    return h('div.cols.scx', { style: { '--sc': ink } }, h('div.scroll.sk-intro', null, intro(s)), h('div.scroll.sk-tree', null, tree(s, n)), h('div.scroll.sk-det', null, sel && NODES.get(sel)?.school === s ? detail(NODES.get(sel)!) : [h('div.only-s', null, intro(s)), h('div.no-s', null, h('p.dim', null, '点一枚看它做什么。圆的是主动技，方的是被动，朱印是心法，双圈是绝技。')), h('span.lab', null, `${d.name}入门`), coreRows(s, n)]));
+    return h('div.cols.scx', { style: { '--sc': ink } }, h('div.scroll.sk-intro', null, intro(s)), h('div.scroll.sk-tree', null, tree(s, n)), h('div.scroll.sk-det', null, sel && NODES.get(sel)?.school === s ? detail(NODES.get(sel)!) : [h('div.only-s', null, intro(s, 's')), h('div.no-s', null, h('p.dim', null, '点一枚看它做什么。圆的是主动技，方的是被动，朱印是心法，双圈是绝技。')), h('span.lab', null, `${d.name}入门`), coreRows(s, n)]));
   }
   function coreRows(s: SchoolId, n: number) {
     const k = registry.passives.get(NODES_CORE(s))!, r = n >= 16 ? 3 : n >= 8 ? 2 : n ? 1 : 0;
     return h('div.core', null, h('p', null, k.desc(Math.max(1, r))), h('div.core-t', null, [1, 8, 16].map((x, i) => h('span', { class: r > i ? 'on' : '' }, `${x} 点`, h('small', null, i ? '更强' : '即得')))));
   }
-  function intro(s: SchoolId) {
+  function intro(s: SchoolId, k = '') {
     const d = registry.schools.get(s)!, rs = Object.values(RES).find((r) => r.school === s), n = pts()[s] ?? 0, off = P.can({ c: 'learn', node: d.nodes[0]!.id });
     return [h('div.sk-motto.brush', null, Array.from(d.motto.replace(/[。]$/, '')).join('').split('，').map((x) => h('span', null, x))), h('p.txt', null, d.desc), !n && off && !/谱点|顶/.test(off) && h('p.note.cin', null, off),
       rs && h('div.sk-res', null, h('span', null, `攒「${rs.name}」`), h('i', null, Array.from({ length: Math.min(10, rs.max) }, (_, i) => h('b', { style: { opacity: String(0.25 + i * 0.075) } }))), h('small.n', null, `满 ${rs.max}`)),
       d.fear && [h('span.lab', null, '最怕'), h('p.txt', null, d.fear)],
-      d.routes?.length ? [h('span.lab', null, '走得通的路，点一条看关键件'), h('div.routes', null, d.routes.map((r, i) => h('button', { class: route === i ? 'on' : '', 'data-f': 'route' + i, onclick: () => { route = route === i ? -1 : i; draw(); } }, h('b', null, r.name, h('small.n', null, `${r.core.filter((x) => pre().nodes[x]).length}/${r.core.length}`)), h('span', null, r.text))))] : null];
+      d.routes?.length ? [h('span.lab', null, '走得通的路，点一条看关键件'), h('div.routes', null, d.routes.map((r, i) => h('button', { class: route === i ? 'on' : '', 'data-f': 'route' + k + i, onclick: () => { route = route === i ? -1 : i; draw(); } }, h('b', null, r.name, h('small.n', null, `${r.core.filter((x) => pre().nodes[x]).length}/${r.core.length}`)), h('span', null, r.text))))] : null];
   }
   /** 点数 → 绳子沉到第几行（带小数） */
   const depth = (n: number) => { let i = 0; while (i < 4 && n >= DEPTH[i + 1]!) i++; return i + Math.min(1, (n - DEPTH[i]!) / (DEPTH[i + 1]! - DEPTH[i]!)); };

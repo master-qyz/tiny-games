@@ -29,7 +29,8 @@ export function computeLight(at: Atmos, look: SkyLook, env: EnvState, moonAmt: n
   const night = 1 - smooth(-9.5, 1.5, el), dusk = 1 - smooth(-14, -7, el), k0 = S0 * boost * gain * (1 - dusk);
   const moonUp = smooth(-3, 6, me) * moonAmt * smooth(0.35, 1, night), cold = lock && el < -4 ? 1 : 0, veilA = 1 - 0.62 * clamp(Math.max(env.aurora, (look.milkyway ?? 0) * 0.8)), c0: V3 = [k0 * (1 - cold), k0 * (1 - cold), k0 * (1 - cold)], coldK = cold * smooth(-20, -8, el), coldC: V3 = [0.030 * coldK, 0.115 * coldK, 0.150 * coldK], // 长夜海域的天边只有一线冷光，不是日出
     c1: V3 = [0.62 * moonUp * veilA, 0.80 * moonUp * veilA, 1.05 * moonUp * veilA]; // 极光、银河当值时月色让位
-  const fl = 0.25 + 0.75 * night, floor1: V3 = [0.0040 * fl, 0.0068 * fl, 0.0155 * fl], floor0: V3 = [0.0115 * fl, 0.0185 * fl, 0.0320 * fl];
+  const fl = (0.25 + 0.75 * night) * (1 + 0.7 * night * (1 - moonUp)), // 无月的海眼睛适应得更深，岛影要看得出层次
+    floor1: V3 = [0.0040 * fl, 0.0068 * fl, 0.0155 * fl], floor0: V3 = [0.0115 * fl, 0.0185 * fl, 0.0320 * fl];
   if (night < 0.05) floor0.fill(0), floor1.fill(0);
   const lights: Light[] = []; if (c0[0] > 0) lights.push({ dir: s, col: c0 }); if (moonUp > 0) lights.push({ dir: m, col: c1 });
   const at2 = (d: V3): V3 => { const o: V3 = [0, 0, 0]; if (lights.length) at.sky(d, lights, o); const f = Math.sqrt(Math.max(0, d[1])), g = coldGlow(d[1], (d[0] * s[0] + d[2] * s[2]) / Math.max(1e-3, Math.hypot(d[0], d[2]) * Math.hypot(s[0], s[2]))); for (let i = 0; i < 3; i++) o[i]! += lerp(floor0[i]!, floor1[i]!, f) + coldC[i]! * g; return comp(o, sat); };

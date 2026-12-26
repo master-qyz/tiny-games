@@ -27,11 +27,11 @@ function hail(g: Giant, reps: number): boolean {
 function lamp(g: Giant, on: boolean, sec: number) { const d = g.d; d.lampT = sec; if ((d.lit! > 0) === on) return; d.lit = on ? 1 : 0; g.emit(on ? 'lamp_on' : 'lamp_off'); if (on) g.say('灯亮了，别看它的牙，收', 3); else g.say('灯灭了。它这会儿说的，别信', 4); }
 
 export const dengta = () => giantFight({
-  id: 'dengta', stam: 1.32, hurt: 0.53,
+  id: 'dengta', stam: 1.18, hurt: 0.58,
   init(g) { const f = g.s.fish, b = g.boat, d = g.d; d.byaw = wrapPi(headingTo(b.x, b.z, f.x, f.z) + Math.PI); Object.assign(d, { n: 3, sure: 0, lit: 1, lampT: 99, lampY: 0, gape: 0.25, suck: 0, show: 0, friend: 0, eyes: 0, fake: 1 }); seat(g, 0, DENGTA.lamp.z - 36); },
   phases: [
     { // ── 找灯 ──
-      share: 0.28, force: 0.84, gap: [1.7, 2.6], parts: [{ id: 'lamp1', r: 7 }, { id: 'lamp2', r: 7 }],
+      share: 0.29, force: 0.84, gap: [1.7, 2.6], parts: [{ id: 'lamp1', r: 7 }, { id: 'lamp2', r: 7 }],
       enter(g) { Object.assign(g.d, { n: 3, sure: 0, lit: 1, lampY: 0, gape: 0.25, show: 0 }); g.say('雾里好几盏灯。真的那盏：长，长，短', 7); g.after(1, () => g.emit('lamp_on')); },
       step(g, dt) {
         const d = g.d, L = DENGTA.lamp; d.sure = Math.max(0, d.sure! - dt); d.fake = d.fake! + ((d.sure > 0 ? 0 : 1) - d.fake!) * (1 - Math.exp(-1.5 * dt)); suck(g, dt, 0.35); local(g, L.x, 0, L.z - 5); g.hook(P.x, 2 + Math.sin(g.t * 0.6), P.z, dt, 1.5); local(g, 0, 0, L.z - 38 + 9 * d.suck!, Q); g.station(Q.x, Q.z, dt, 6, headingTo(g.boat.x, g.boat.z, P.x, P.z));

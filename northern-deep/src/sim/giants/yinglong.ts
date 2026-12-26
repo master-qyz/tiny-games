@@ -41,9 +41,9 @@ function gate(d: D, a: number): Gate { const yaw = yinglongTrack(d, a, A); retur
 function thunder(g: Giant, dt: number) { const d = g.d, m = g.move; d.charge = Math.max(0, d.charge! - dt * 1.8); if (m && m.tech === 'still' && m.phase === 'act' && m.beats) { for (let i = 0; i < m.beats.length; i++) if (m.t >= m.beats[i]!.at && i >= d.bolt!) { d.bolt = i + 1; d.charge = 1; g.emit('bolt', i); } } else d.bolt = 0; if (m && m.tech === 'still' && m.phase === 'tell') d.charge = Math.max(d.charge!, 0.5 * (m.t / m.tell)); }
 
 export const yinglong = () => giantFight({
-  id: 'yinglong', stam: 1.55, hurt: 0.48,
+  id: 'yinglong', stam: 1.42, hurt: 0.66,
   init(g) { // 船在圈上，面朝切线
-    const f = g.s.fish, b = g.boat, d = g.d, dir = headingTo(b.x, b.z, f.x, f.z), s = g.rng.chance(0.5) ? 1 : -1; d.rs = s; d.ra = wrapPi(dir - (s > 0 ? -Math.PI / 2 : Math.PI / 2)); d.rx = b.x - Math.sin(d.ra) * Y.ring; d.rz = b.z - Math.cos(d.ra) * Y.ring; Object.assign(d, { adv: 3.4, mix: 0, k1: 0, k2: 0, k3: 0, charge: 0, bolt: 0, leap: 0, gate: 0, eye: 0 }); d.byaw = dir; d.bx = b.x; d.bz = b.z;
+    const f = g.s.fish, b = g.boat, d = g.d, dir = headingTo(b.x, b.z, f.x, f.z), s = g.rng.chance(0.5) ? 1 : -1; d.rs = s; d.ra = wrapPi(dir - (s > 0 ? -Math.PI / 2 : Math.PI / 2)); d.rx = b.x - Math.sin(d.ra) * Y.ring; d.rz = b.z - Math.cos(d.ra) * Y.ring; Object.assign(d, { adv: 3.7, mix: 0, k1: 0, k2: 0, k3: 0, charge: 0, bolt: 0, leap: 0, gate: 0, eye: 0 }); d.byaw = dir; d.bx = b.x; d.bz = b.z;
   },
   phases: [
     { // ── 过桥 ──
@@ -52,7 +52,7 @@ export const yinglong = () => giantFight({
       step(g, dt) {
         const d = g.d, c = lanes.get(g)!, b = g.boat; thunder(g, dt); const yaw = c.next ? c.aim(b.x, b.z) : b.yaw;
         c.step(g, (ok, i) => { d.gate = i + 1; g.emit('arch', ok ? 1 : 0); if (ok) g.chip(0.035, 'arch'); else { g.S.hurt(7, 'crash', ['arch']); g.rock(3.5); } c.gates.push(gate(d, i + 1 + Y.gates)); });
-        d.adv = d.adv! + (d.gate! + 3.45 + 0.1 * Math.sin(g.t * 0.5) - d.adv!) * (1 - Math.exp(-0.7 * dt)); const [fx, fz] = fwd(yaw); g.hook(b.x + fx * 27, 1.5 + Math.sin(g.t * 0.9), b.z + fz * 27, dt, 2.4);
+        d.adv = d.adv! + (d.gate! + 3.8 + 0.08 * Math.sin(g.t * 0.5) - d.adv!) * (1 - Math.exp(-0.7 * dt)); const [fx, fz] = fwd(yaw); g.hook(b.x + fx * 27, 1.5 + Math.sin(g.t * 0.9), b.z + fz * 27, dt, 2.4);
         if (!g.guide(yaw) && !g.helm) { const w = yinglongTrack(d, d.gate! + 0.42, Q); void w; g.station(Q.x, Q.z, dt, 6, yaw); } g.vul = 1; d.since = (d.since ?? 0) + (g.move ? 0 : dt);
         if (!g.move && g.busy <= 0 && g.cool <= dt && (d.last !== 1)) { d.last = 1; if (g.play({ id: 'tow', p: { speed: 13, dense: 0, dur: 10, turnEvery: 1e6, align: 0.4, tell: 1.3 } })) return; } if (g.deal(dt, p1)) d.last = 0;
       },

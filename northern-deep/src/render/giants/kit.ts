@@ -94,10 +94,10 @@ export function hide(o: HideOpts = {}): Hide {
   const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.rough ?? 0.85, metalness: o.metal ?? 0, side: o.side ?? THREE.FrontSide }), {
     uniforms: { uTile: { value: tileTex() }, uTs: { value: v3(1 / s[0], 1 / s[1], 1 / s[2]) }, uTb: { value: v3(...b) }, uGl: u.glow, uWe: u.wet, uPo: u.pour, uFa: u.fade, uHz: u.haze, uMo: u.moss, uLa: u.lava, ...SEAH_UNI, ...o.uniforms },
     vertPars: `attribute vec4 aM; varying vec4 vM; varying vec3 vOp, vOn, vWn; varying float vSea; ${GLSL_SEAH} ${o.vertPars ?? ''}`,
-    vert: `vM = aM; vOp = position * vec3(1.0, ${(o.ys ?? 1).toFixed(3)}, 1.0); vOn = normal; ${o.vert ?? ''} { vec3 wq_ = (modelMatrix * vec4(transformed, 1.0)).xyz; vSea = seaH(wq_.xz); } vWn = normalize(mat3(modelMatrix) * objectNormal);`,
-    fragPars: `uniform sampler2D uTile; uniform vec3 uTs, uTb, uMo, uLa; uniform float uGl, uWe, uPo, uFa, uHz; uniform mat3 normalMatrix; varying vec4 vM; varying vec3 vOp, vOn, vWn; varying float vSea; vec3 gN = vec3(0.0); float gCk = 1.0, gFb = 0.0, gH = 0.5, gPo = 0.0;
+    vert: `vM = aM; vOp = position * vec3(1.0, ${(o.ys ?? 1).toFixed(3)}, 1.0); vOn = normal; ${o.vert ?? ''} { vec4 wq_ = vec4(transformed, 1.0); vec3 wn_ = objectNormal;\n#ifdef USE_INSTANCING\n wq_ = instanceMatrix * wq_; wn_ = mat3(instanceMatrix) * wn_;\n#endif\n vSea = seaH((modelMatrix * wq_).xz); vWn = normalize(mat3(modelMatrix) * wn_); }`,
+    fragPars: `uniform sampler2D uTile; uniform vec3 uTs, uTb, uMo, uLa; uniform float uGl, uWe, uPo, uFa, uHz; uniform mat3 normalMatrix; varying vec4 vM; varying vec3 vOp, vOn, vWn; varying float vSea; vec3 gN = vec3(0.0), gOn; float gCk = 1.0, gFb = 0.0, gH = 0.5, gPo = 0.0;
       vec2 tri(vec3 p, vec3 w, float k, float amp) { vec4 a = texture2D(uTile, p.zy * k), b = texture2D(uTile, p.xz * k), c = texture2D(uTile, p.xy * k); vec4 q = a * w.x + b * w.y + c * w.z; a = (a - 0.5) * w.x; b = (b - 0.5) * w.y; c = (c - 0.5) * w.z; gN -= amp * vec3(b.b + c.b, a.a + c.a, a.b + b.a); return q.rg; } ${o.fragPars ?? ''}`,
-    frag: `{ vec3 w_ = pow(abs(normalize(vOn)), vec3(4.0)); w_ /= w_.x + w_.y + w_.z; float ds_ = length(vWp - uCam), near_ = 1.0 - smoothstep(90.0, 420.0, ds_);
+    frag: `{ gOn = vOn; vec3 w_ = pow(abs(normalize(vOn)), vec3(4.0)); w_ /= w_.x + w_.y + w_.z; float ds_ = length(vWp - uCam), near_ = 1.0 - smoothstep(90.0, 420.0, ds_);
       vec2 a_ = tri(vOp, w_, uTs.x, uTb.x), b_ = tri(vOp + 3.7, w_, uTs.y, uTb.y), c_ = tri(vOp + 9.1, w_, uTs.z, uTb.z * near_); gH = a_.x * 0.4 + b_.x * 0.35 + mix(0.5, c_.x, near_) * 0.25;
       gCk = mix(1.0, smoothstep(0.02, 0.2, a_.y) * (0.45 + 0.55 * smoothstep(0.0, 0.16, b_.y)), vM.x); diffuseColor.rgb *= (0.42 + 1.16 * gH) * mix(0.3, 1.0, gCk);
       float up_ = normalize(vWn).y, hy_ = vWp.y - vSea, mo_ = smoothstep(0.3, 0.72, up_ + (b_.x - 0.5) * 0.9) * vM.y * smoothstep(1.5, 7.0, hy_ + b_.x * 5.0); diffuseColor.rgb = mix(diffuseColor.rgb, uMo * (0.45 + 1.1 * mix(b_.x, c_.x, 0.5 * near_)), mo_);
@@ -106,7 +106,7 @@ export function hide(o: HideOpts = {}): Hide {
         gPo = smoothstep(0.62, 0.8, st_ + uPo * 0.34 - 0.18) * uPo * (1.0 - smoothstep(0.75, 0.98, up_)) * smoothstep(-0.65, -0.2, up_);
         float n_ = texture2D(uTile, vWp.xz * 0.05 + uTime * 0.02).r + 0.6 * texture2D(uTile, vec2(sx_ * 0.17, vWp.y * 0.15 - uTime * 0.05)).r; gFb = (1.0 - smoothstep(0.2, 3.4 + 2.0 * n_, hy_ + 0.6)) * smoothstep(0.45, 1.0, n_ + 0.2) * smoothstep(-5.0, -0.5, hy_) * (1.0 - smoothstep(0.55, 0.9, up_)); }
       float wh_ = clamp(gPo + gFb, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.7), wh_); roughnessFactor = mix(roughnessFactor, 0.7, wh_); gN *= 1.0 - 0.7 * wh_; ${o.frag ?? ''} }`,
-    fragNormal: 'normal = normalize(normal + normalMatrix * (gN - vOn * dot(gN, vOn)) * 2.2);',
+    fragNormal: 'normal = normalize(normal + normalMatrix * (gN - gOn * dot(gN, gOn)) * 2.2);',
     fragEmissive: `totalEmissiveRadiance += uLa * uGl * vM.z * (pow(1.0 - gCk, 2.0) * 1.3 + 0.12 * (1.0 - gH)) * (0.75 + 0.35 * sin(uTime * 0.7 + vOp.x * 0.05 + vOp.z * 0.03)); ${o.emissive ?? ''}`,
   });
   const base = mat.onBeforeCompile, k0 = mat.customProgramCacheKey(); // 末尾多乘一层透视与贴水的薄雾：越大的东西脚下越淡
@@ -125,10 +125,10 @@ const fxMesh = (g: THREE.BufferGeometry, m: THREE.Material, order = 0) => { cons
 
 /** 从岸沿、壳沿、眼窝倾泻的瀑布。给出局部坐标的落点、宽与朝外方向，高度由它离海面多高自动决定 */
 export class Falls {
-  mesh: THREE.Mesh; amt = { value: 1 }; private g: THREE.InstancedBufferGeometry;
+  mesh: THREE.Mesh; amt = { value: 1 }; private g: THREE.InstancedBufferGeometry; private A: THREE.InstancedBufferAttribute; private B: THREE.InstancedBufferAttribute;
   constructor(src: { p: V3; w: number; out: [number, number]; k?: number }[]) {
     const g = (this.g = quads(src.length, 5, 12)), a = new Float32Array(src.length * 4), b = new Float32Array(src.length * 4); src.forEach((s, i) => { a.set([...s.p, s.w], i * 4); b.set([s.out[0], s.out[1], s.k ?? 1, hash2(i, 3, 9)], i * 4); });
-    g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(b, 4));
+    g.setAttribute('iA', (this.A = new THREE.InstancedBufferAttribute(a, 4))); g.setAttribute('iB', (this.B = new THREE.InstancedBufferAttribute(b, 4)));
     const m = new THREE.ShaderMaterial({ ...PRE, side: THREE.DoubleSide, uniforms: uni({ uAmt: this.amt, uTile: { value: tileTex() }, ...SEAH_UNI }), vertexShader: `attribute vec4 iA, iB; uniform float uAmt; varying vec2 vUv; varying vec4 vI; varying vec3 vWp; varying float vD; ${GLSL_SEAH}
       void main() { vec3 o = (modelMatrix * vec4(iA.xyz, 1.0)).xyz, n = normalize(mat3(modelMatrix) * vec3(iB.x, 0.0, iB.y)); vec3 t = normalize(vec3(-n.z, 0.0, n.x)); float s = seaH(o.xz), d = max(o.y - s, 0.0), v = 1.0 - uv.y; vD = d; vUv = vec2(uv.x, v); vI = iB; float k = step(1.0, d) * step(0.02, uAmt * iB.z);
         vec3 p = o + t * position.x * iA.w * (0.75 + 0.5 * v) * (0.4 + 0.6 * uAmt) + n * (sqrt(v * d) * 0.9 + 0.6 + 1.2 * cos(position.x * 5.0 + iB.w * 9.0)); p.y -= d * v * v * 0.55 + d * v * 0.45; vWp = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0) * k; }`,
@@ -138,6 +138,8 @@ export class Falls {
         vec3 c = (uSunCol * (0.1 + 0.16 * pow(max(dot(normalize(vWp - uCam), uSunDir), 0.0), 3.0)) + uSkyAmb * 0.75) * (0.6 + 0.55 * n) + uFlash * 0.3; gl_FragColor = vec4(atmos(c, vWp) * a, a); }` });
     this.mesh = fxMesh(g, m, 2); this.mesh.name = 'falls';
   }
+  /** 会动的身子：每帧改第 i 道的落点、朝外方向与水量 */
+  move(i: number, x: number, y: number, z: number, w: number, ox: number, oz: number, k: number) { this.A.setXYZW(i, x, y, z, w); this.B.setXYZW(i, ox, oz, k, this.B.getW(i)); this.A.needsUpdate = this.B.needsUpdate = true; }
   dispose() { this.mesh.removeFromParent(); this.g.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
 
@@ -249,6 +251,11 @@ export class Isle {
   dispose() { for (const p of this.parts) p.dispose(); this.group.removeFromParent(); }
 }
 
+/** 原来那座岛让位（它就是眼前这条鱼）：开战时按 hiddenIf 把真岛藏掉，返回收场时的复原函数；赢了主循环会自己再设一遍 */
+export function makeWay(d: ViewDeps, isle: string): () => void {
+  const land = d.land as typeof d.land & { field?: { owners: string[] } }, own = land.field?.owners, def = d.region.islands.find((i) => i.id === isle); if (!own?.includes(isle) || !def?.hiddenIf) return () => {};
+  const fl: Record<string, number> = {}; for (const i of d.region.islands) { if (i.shownIf && own.includes(i.id)) fl[i.shownIf] = 1; if (i.hiddenIf && !own.includes(i.id)) fl[i.hiddenIf] = 1; } d.land.setFlags({ ...fl, [def.hiddenIf]: 1 }); return () => d.land.setFlags(fl);
+}
 // ───────────── 海面隆起 ─────────────
 /** 只维护自己那几个 feature；别人（主循环、特效）放进去的不动。全场上限 8 */
 export class Swells {

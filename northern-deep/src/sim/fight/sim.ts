@@ -68,7 +68,7 @@ export class Sim implements FightSimApi {
     this.rs = { outcome: 'left', time: 0, links: [], quality: 0, perfects: 0, goods: 0, misses: 0, maxCombo: 0, techs: {}, minLineHp: 100, damageBySrc: {}, postureBySrc: {}, healBySrc: {}, procs: {}, casts: {}, songs: 0, crashes: 0, breaks: 0, earlies: 0, strings: 0, stageTimes: [], end: { hp: 0, hpMax: 0, jin: 0, res: {}, store: {} } };
     this.ctxs = new Ctxs(this); this.ctx = this.ctxs.root;
     const c = setup.carry, base = this.fold();
-    this.hpScale = (c?.hpMax ? c.hpMax / base.lineHp : 1) * (setup.resume ? 0.85 : 1); this.refresh();
+    this.hpScale = (c?.hpMax ? c.hpMax / base.lineHp : 1) * (setup.resume ? setup.resume.hp ?? 0.85 : 1); this.refresh();
     this.state.line.hp = clamp(c?.hp ?? this.state.line.hpMax, 1, this.state.line.hpMax); this.state.jin = clamp(c?.jin ?? 0, 0, this.st.jinMax); this.rs.minLineHp = this.state.line.hp;
     skillsInit(this); companionsInit(this);
     sounding(this, 0); const f = this.state.fish, D = Math.hypot(d, f.y - 1.5); this.state.line.dist = D; this.state.line.out = Math.min(D, this.state.line.max); this.state.line.max = Math.max(this.st.lineLen, D + 5);

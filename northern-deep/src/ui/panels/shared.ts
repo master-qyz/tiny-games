@@ -2,7 +2,7 @@
 //
 // 面板 → 主循环的动作（ui.onAct 收）：
 //   goto:<x>,<z>        本海内自动航行到该点（世界坐标，整米）
-//   dock:<岛 id>        航行并靠上本海的港口     travel:<海域 id>   启程去别的海域
+//   dock:<岛 id>        航行并靠上本海的港口     travel:<海域 id>[:<岛 id>]   启程去别的海域；去过的海才带岛 id，直接靠岸
 //   rest                歇息，挑时辰由主循环问   omen               问天换天气（灯塔四级）
 //   replay:<鱼种 id>    梦钓（听潮台四级）
 // 发出后面板会自行全部关掉。主循环在启动时调用 setPanelWorld() 告诉面板此刻的海面，海图与任务簿靠它。
@@ -48,13 +48,14 @@ const queue: (() => void)[] = []; let busy = false;
 /** 真立绘要走一趟渲染器，一帧只出一两张；界面先出来，鱼随后游到 */
 function pump() { if (busy) return; busy = true; const run = () => { const t = performance.now(); while (queue.length && performance.now() - t < 7) queue.shift()!(); if (queue.length) requestAnimationFrame(run); else busy = false; }; requestAnimationFrame(run); }
 let io: IntersectionObserver | null = null; const wants = new WeakMap<Element, () => void>();
-/** 惰性鱼像：滚进视野才画 */
+const drawn = new Set<string>();
+/** 惰性鱼像：滚进视野才画；画过的（渲染器有缓存）立刻给，重绘面板时不闪 */
 export function pic(c: PanelCtx, sp: SpeciesId | Pick<Species, 'id' | 'look' | 'tier' | 'clan'>, w: number, ht: number, o: { known?: boolean; gold?: boolean } = {}) {
   const s = typeof sp === 'string' ? SPECIES_MAP.get(sp) : sp, e = h('div.fishpic', { style: { width: `${w / 10}rem`, height: `${ht / 10}rem` } }); if (!s) return e;
-  const go = () => { const p = fishPic(c.ui, s, w, ht, o); e.replaceChildren(...Array.from(p.childNodes)); };
-  if (!c.ui.portrait) { go(); return e; }
+  const go = () => { const p = fishPic(c.ui, s, w, ht, o); e.className = p.className; e.classList.toggle('sil', o.known === false && !c.ui.portrait); e.replaceChildren(...Array.from(p.childNodes)); };
+  const k = `${s.id}|${w}|${ht}|${o.known ?? 1}|${o.gold ?? 0}`; if (drawn.has(k)) { go(); return e; }
   io ??= new IntersectionObserver((l) => { for (const x of l) if (x.isIntersecting) { io!.unobserve(x.target); const f = wants.get(x.target); if (f) { queue.push(f); pump(); } } }, { rootMargin: '120px' });
-  wants.set(e, go); io.observe(e); return e;
+  wants.set(e, () => { drawn.add(k); go(); }); io.observe(e); return e;
 }
 
 // ───── 试算 ─────

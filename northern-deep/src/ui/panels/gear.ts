@@ -27,7 +27,7 @@ const wayOf = (d: GearDef) => (d.from ? d.from : d.price ? '各港铺子有卖' 
 
 function gearPanel(c: PanelCtx, mode: 'gear' | 'forge') {
   const P = c.progress; let slot: GearSlot = 'rod', sel = '', show: 'own' | 'buy' | 'craft' = 'own', fresh_ = '', flash = '';
-  c.title(mode === 'gear' ? '斫琴铺' : '淬炼台', '竿是琴身，弦是琴弦');
+  const fog = (c.arg as { at?: string } | undefined)?.at === 'mirage'; c.title(fog ? '雾里的货担' : mode === 'gear' ? '斫琴铺' : '淬炼台', fog ? '雾散之前' : '竿是琴身，弦是琴弦');
   const eq = () => presetOf(P.s).gear, plus = (id: string) => P.s.gear[id]?.plus ?? 0, tierOf = (d: GearDef) => (P.s.gear[d.id]?.forge ? Math.max(d.tier, P.s.gear[d.id]!.forge!) : effTier(d));
   const shopCost = (id: string) => P.shop().find((x) => x.id === id && x.kind === 'gear');
   const nm = (d: GearDef) => [d.name, plus(d.id) > 0 && h('b.plus', null, `+${plus(d.id)}`)];
@@ -42,7 +42,7 @@ function gearPanel(c: PanelCtx, mode: 'gear' | 'forge') {
   // ───── 买与换 ─────
   function shopBody() {
     const L = lists(), list = L[show]; if (!list.some((d) => d.id === sel)) sel = list[0]?.id ?? ''; const d = sel ? registry.gear.get(sel) : undefined;
-    return h('div.cols.gr', null, h('div.fs-l', null, keeper(c, 'axian', `${GEAR_NAME[slot]}${ROLE[slot]}。${['别看名字，先掂分量。', '换之前想想你手上那招吃什么。', '贵的不一定合手，合手的一般都贵。'][P.s.day % 3]}`), filter([['own', '手上的', L.own.length], ['buy', '铺里的', L.buy.length], ['craft', '能做的', L.craft.length]], show, (v) => { show = v; sel = ''; draw(); }),
+    return h('div.cols.gr', null, h('div.fs-l', null, fog ? keeper(c, 'shenjiu', ['都是有人丢了的东西。不问来路。', '原主人想不起来自己丢过它。', '您看得上哪件，它就是哪件。'][P.s.day % 3]!) : keeper(c, 'axian', `${GEAR_NAME[slot]}${ROLE[slot]}。${['别看名字，先掂分量。', '换之前想想你手上那招吃什么。', '贵的不一定合手，合手的一般都贵。'][P.s.day % 3]}`), filter([['own', '手上的', L.own.length], ['buy', '铺里的', L.buy.length], ['craft', '能做的', L.craft.length]], show, (v) => { show = v; sel = ''; draw(); }),
       h('div.scroll', null, list.length ? rows(list.map((x) => { const on = eq()[slot] === x.id, D = on ? [] : tryOn(x); return h('button.row', { class: sel === x.id ? 'on' : '', 'data-f': x.id, 'data-first': sel === x.id, onclick: () => { sel = x.id; flash = ''; draw(); } }, h('div.lead', null, gearArt(x, tierOf(x))), h('div', null, h('div.nm', null, nm(x), rarity(x.rarity), on && chip('用着', { fill: true }), x.id === fresh_ && fresh()), h('div.nt', null, on ? (x.trait ? `器性「${x.trait.name}」` : '没有器性') : diffLine(D, 3))), h('div.rt', null, h('b.tr-n', null, tierText(tierOf(x))), show === 'buy' ? price(shopCost(x.id)?.cost ?? null, P.s) : show === 'craft' ? h('small', { class: P.can({ c: 'craft', id: x.id }) ? 'dim' : 'delta-up' }, P.can({ c: 'craft', id: x.id }) ? '料不够' : '可以做') : null)); })) : blank(show === 'buy' ? '这个港的铺子没有你缺的了，去下一片海看看' : show === 'craft' ? '眼下没有做得动的方子' : '空的'))),
       h('div.scroll', null, d ? detail(d) : null));
   }

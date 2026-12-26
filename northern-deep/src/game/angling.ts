@@ -54,7 +54,7 @@ export class Angling {
     const g = this.g, b = g.sail.s, s = g.progress.s, set = g.ui.settings; this.opt = o; this.lastFish = fish; if (o.at) this.hook.set(o.at.x, 0, o.at.z); else if (!this.q || !this.fighting && this.phase !== 'wait') { const p = this.hookPos(this.yaw || b.yaw, 14); this.hook.set(p.x, 0, p.z); }
     const lo = o.loadout ?? g.progress.loadout(g.buffs()), floor = Math.max(1, this.floor), q = this.q ?? this.query(), mod = giantModule(fish.sp), modules = [...(mod ? [mod] : []), ...(o.modules ?? [])];
     const setup: FightSetup = { fish, loadout: lo, env: o.env ?? { ...g.env.s }, region: g.st.region.id, seed: this.rng.int(1, 1e9), boat: { x: b.x, z: b.z, yaw: b.yaw }, hook: { x: this.hook.x, z: this.hook.z, depth: clamp(this.depth, 0.5, floor) }, floor, skipBite: o.skipBite, predators: this.extra?.chain ?? o.predators ?? (o.noChain || mod ? undefined : (chain, rng) => g.eco.predators(chain, { ...q, rng, env: g.env.s }, lo.gear)),
-      obstacles: g.st.obstacles, depthAt: g.st.depthAt, assist: this.extra?.assist ?? o.assist ?? (set.slow ? 1.4 : g.ui.isTouch ? 1.2 : 1), latency: set.latency || g.audio.latency || 0, hints: set.hints, fam: s.fam, known: g.progress.mastery(fish.sp).n, moves: o.moves, carry: o.carry ?? this.carry, resume: o.resume ? { phase: o.resume } : undefined, taught: new Set(s.taught), modules };
+      obstacles: g.st.obstacles, depthAt: g.st.depthAt, assist: this.extra?.assist ?? o.assist ?? (set.slow ? 1.4 : g.ui.isTouch ? 1.2 : 1), latency: set.latency || g.audio.latency || 0, hints: set.hints, fam: s.fam, known: g.progress.mastery(fish.sp).n, moves: o.moves, carry: o.carry ?? this.carry, resume: o.resume ? { phase: o.resume, hp: g.progress.fx('resume') || undefined } : undefined, taught: new Set(s.taught), modules };
     this.sim = createFight(setup); this.acc = 0; this.prev = makeView(); this.shown = makeView(); copyView(this.prev, this.sim.state); this.phase = 'fight'; this.endT = 0; this.closing = false; this.cut = false; this.tier = fish.tier;
     this.skillFx.clear(); for (const a of [...lo.actives, ...(lo.ult ? [lo.ult] : [])]) if (a.def.fx) this.skillFx.set(a.def.id, a.def.fx);
     this.view?.dispose(); this.giant?.dispose(); this.giant = mod ? createGiantView(fish.sp, { engine: g.st.engine, ocean: g.st.ocean, sky: g.st.sky, land: g.st.land, fx: g.st.fx, region: g.st.region, createFish }) : null; g.st.fighting = true;
@@ -89,7 +89,7 @@ export class Angling {
     const g = this.g; let d = this.dist; for (; d > 5; d -= 1.5) { const p = this.hookPos(this.yaw, d); if (g.st.depthAt(p.x, p.z) > 0.7) break; } if (d <= 5) { g.ui.toast('前面是岸', 'bad'); this.phase = 'aim'; this.hold = true; return; }
     this.dist = d; const p = this.hookPos(this.yaw, d); this.hook.set(p.x, 0, p.z); this.depth = Math.min(this.depth, Math.max(0.6, this.floor - 0.3)); this.from.copy(g.st.tip); this.phase = 'fly'; this.t = 0; g.audio.play('cast.whoosh', { v: 0.6 + 0.4 * this.power }); g.audio.play('cast.fly', { delay: 0.1 }); g.st.boat.setLure('float');
   }
-  private splash() { const g = this.g, h = g.st.seaAt(this.hook.x, this.hook.z); this.phase = 'wait'; this.t = 0; g.audio.play('cast.plop'); g.st.fx.play('splash', V.set(this.hook.x, h, this.hook.z), { v: 0.35 }); g.st.ocean.disturb(this.hook.x, this.hook.z, 0.4, 0.3); this.bite(false); }
+  private splash() { const g = this.g, h = g.st.seaAt(this.hook.x, this.hook.z); this.phase = 'wait'; this.t = 0; g.audio.play('cast.plop'); g.st.fx.play('splash', V.set(this.hook.x, h, this.hook.z), { v: 0.35 }); g.st.ocean.disturb(this.hook.x, this.hook.z, 0.4, 0.3); this.bite(false); if (g.progress.quests().some((q) => q.def.id === 'm9_6' && q.state === 'active')) { g.story.sub('ending_three', { sec: 3 }); this.wait += 9; } }
   private bite(retry: boolean) {
     const g = this.g; this.q = this.query(); const forced = g.nextFish?.(this.q) ?? null; if (forced) { this.pending = forced.fish; this.wait = forced.wait; return; }
     const r = g.eco.roll(this.q); if (!r) { this.wait = 6; this.pending = null; if (retry) g.ui.toast('半天没动静。换个深浅，或者换个饵', 'info'); return; } this.pending = r.fish; this.wait = Math.max(0.8, (r.wait - 1.6) * (this.power > 0.94 ? 0.75 : 1)); this.rng.next();
@@ -105,8 +105,8 @@ export class Angling {
     }
     const s = lerpView(this.prev, sim.state, clamp(this.acc / STEP_), this.shown), set = g.ui.settings; g.timeScale = live ? sim.state.timeScale : 1;
     st.float({ x: s.boat.x, z: s.boat.z, yaw: s.boat.yaw, speed: s.boat.speed, roll: s.boat.roll, steer: s.boat.steer }, f.dt, { throttle: 0, sail: 0, heel: s.boat.roll });
-    v.setReduced(set.calm); v.shakeK = set.shake ? 1 : 0; v.shot = st.splitOn ? 'split' : 'auto'; this.giant?.update(f, s); v.drive = this.giant?.cam ? 1 - this.giant.cam.w : 1;
-    v.update(f, s, ev, { real: rdt, hook: this.hookAt, skillFx: (id) => this.skillFx.get(id), color: g.lineColor }); this.evs = ev; this.shownS = s;
+    v.setReduced(set.calm); v.shakeK = set.shake ? 1 : 0; v.shot = st.splitOn ? 'split' : 'auto'; this.giant?.update(f, s); v.drive = 1;
+    v.update(f, s, ev, { real: rdt, hook: this.hookAt, skillFx: (id) => this.skillFx.get(id), color: g.lineColor }); const h = this.giant?.cam; if (h && h.w > 0.001) { const c = st.engine.camera; TC.position.copy(h.pos); TC.lookAt(h.look); c.position.lerp(h.pos, h.w); c.quaternion.slerp(TC.quaternion, h.w); c.fov = lerp(c.fov, h.fov ?? c.fov, h.w); if (h.shake && set.shake && !set.calm) { c.position.x += Math.sin(f.t * 37) * h.shake * 0.12; c.position.y += Math.sin(f.t * 43 + 1) * h.shake * 0.1; } c.updateProjectionMatrix(); c.updateMatrixWorld(); } this.evs = ev; this.shownS = s;
     for (const e of ev) { g.story.fight(e, sim.state); if (e.k === 'baitStart') g.audio.play('chain.keep'); if (e.k === 'bite' && (e.state === 'hooked' || e.state === 'perfect' || e.state === 'late') && !isLord(s.fish.sp.id) && !isGiant(s.fish.sp.id)) this.music(s.fish.inst); if (e.k === 'giant') g.onGiant(e, sim); this.onEvent?.(e, sim); }
     g.story.phases(sim.state); this.script?.(sim, rdt);
     if (sim.state.phase === 'done') { if (this.phase === 'fight') { this.phase = 'end'; this.endT = sim.state.outcome === 'landed' ? 0.45 : sim.state.outcome === 'snapped' ? 1.1 : 0.7; } this.endT -= rdt; if (this.endT <= 0 && !this.closing) { this.closing = true; void this.finish(sim); } }
@@ -139,4 +139,4 @@ export class Angling {
   /** 开场等脚本：固定来吃饵的是谁、判定放宽多少 */
   extra: { chain(): FishInstance[]; assist: number } | null = null;
 }
-const V = new THREE.Vector3();
+const V = new THREE.Vector3(), TC = new THREE.PerspectiveCamera();

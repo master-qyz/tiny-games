@@ -9,9 +9,9 @@ import type { Sim } from './sim';
 interface Priv { acc: number; guard: number; ang: number; show: number; bite: number; rest: number }
 const PRIV = new WeakMap<CompanionState, Priv>();
 /** 口劲：平均每条役鱼 7 秒内连着出手超过 free 次，每一下就轻些（伤害、架势、状态一起轻）。各种「再咬一口」会互相喂，不递减就停不下来 */
-export const CROWD = { sec: 7, free: 1.3, pow: 0.7 };
+export const CROWD = { sec: 7, free: 1.2, pow: 0.85 };
 const EVERY = 6, LAST = new WeakMap<Sim, Clan>();
-const power = (S: Sim, c: CompanionState) => (0.66 + 0.045 * c.lv) * S.st.companion * (c.ghost ? 0.5 : 1);
+const power = (S: Sim, c: CompanionState) => (0.5 + 0.03 * c.lv) * S.st.companion * (c.ghost ? 0.5 : 1);
 function add(S: Sim, o: { sp: SpeciesId; clan: Clan; uid: string; lv: number; dur?: number; ghost?: boolean }): CompanionState {
   const f = S.state.fish, a = S.state.companions, c: CompanionState = { clan: o.clan, sp: o.sp, uid: o.uid, lv: o.lv, x: (S.state.boat.x + f.x) / 2, y: -1.5, z: (S.state.boat.z + f.z) / 2, act: 'orbit', cd: 1.5 + a.length * 1.7, hp: 100 };
   if (o.ghost) c.ghost = true; if (o.dur) c.dur = o.dur; a.push(c); PRIV.set(c, { acc: 0, guard: CLANS[o.clan].k.guard ? 1 : 0, ang: a.length * 2.1, show: 0, bite: 0, rest: 0 }); return c;
@@ -40,7 +40,7 @@ export function order(S: Sim, who: string, kind: 'bite' | 'guard' | 'sing', n: n
 }
 /** 单次弦伤先由护着的役鱼吃掉一截 */
 export function guardHit(S: Sim, v: number): number {
-  for (const c of S.state.companions) { const p = PRIV.get(c)!; if (!p.guard || v <= 0 || p.rest > 0) continue; const g = (CLANS[c.clan].k.guard ?? 8) * Math.max(0.6, power(S, c)), k = Math.min(g, v); p.guard = 0; c.cd = EVERY; c.act = 'guard'; p.show = 0.8; v -= k; c.hp -= k * 1.6; if (c.hp <= 0) { c.hp = 0; p.rest = 20; c.act = 'rest'; } S.fx('spirit.shield', 0.7, c); }
+  for (const c of S.state.companions) { const p = PRIV.get(c)!; if (!p.guard || v <= 0 || p.rest > 0) continue; const g = (CLANS[c.clan].k.guard ?? 8) * Math.max(0.5, 0.7 * power(S, c)), k = Math.min(g, v); p.guard = 0; c.cd = EVERY * 3; c.act = 'guard'; p.show = 0.8; v -= k; c.hp -= k * 1.6; if (c.hp <= 0) { c.hp = 0; p.rest = 20; c.act = 'rest'; } S.fx('spirit.shield', 0.7, c); }
   return v;
 }
 export function companionsStep(S: Sim, dt: number) {

@@ -9,6 +9,7 @@ import { LureView, type LureKind } from './lure';
 import { ROD, RodView, lineLook } from './rod';
 import { ShipView } from './ship';
 import { SHIPS, type ShipId } from '../../data/ids';
+import { subPass } from '../fx/sub';
 
 export { DYES, PAINTS } from './ship';
 export { LURES } from './lure';
@@ -42,10 +43,11 @@ export function createBoat(engine: Engine, shipId: string): BoatExt {
   let u!: BoatUniforms, mat!: THREE.Material, ship!: ShipView, angler!: Angler, rod!: RodView, line!: LineView, lure!: LureView, id = shipId, mods: Record<string, number> = {}, gear = { rod: 'bamboo', reel: 'wood', line: 'silk' }, kind = 'none', dead = false;
   const v = () => new THREE.Vector3(), marks = Object.fromEntries((['bow', 'stern', 'portBow', 'starBow', 'portMid', 'starMid', 'portAft', 'starAft', 'gun', 'tiePort', 'tieStar', 'lamp'] as const).map((k) => [k, v()])) as BoatExt['marks'];
   const last = v(), vel = v(), path = Array.from({ length: 10 }, v), tip = v(), gl = v(), gr = v(), stand = v(), helm = v(), rp = v(), rd = v(), sd = v(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), a = v(), b = v(), one = new THREE.Vector3(1, 1, 1); let seen = false;
-  const freeRig = () => { ship?.dispose(); angler?.dispose(); rod?.dispose(); line?.dispose(); lure?.dispose(); mat?.dispose(); object.clear(); };
+  const sub = subPass(engine); // 水下那截弦：相机入水时挪到介质之后补画
+  const freeRig = () => { ship?.dispose(); angler?.dispose(); rod?.dispose(); if (line) { sub.remove(line.below); line.dispose(); } lure?.dispose(); mat?.dispose(); object.clear(); };
   const setGear = () => { const l = lineLook(gear.line); rod.set(gear.rod, gear.reel, l.c); line.setLook(l); };
   const putShip = () => { ship = new ShipView(id, engine.q, u, mods); object.add(ship.group); const h = ship.model, d = SHIPS[id as ShipId] ?? SHIPS.sanban; stand.set(...d.stand); helm.set(...h.helm.p); rp.set(...h.rack.p); rd.set(...h.rack.d); ship.lampLevel = api.lampLevel; };
-  const build = () => { u = boatUniforms(engine.q); mat = boatMaterial(u, { side: THREE.DoubleSide }); angler = new Angler(mat, object, engine.q.level === 'low' ? 0.62 : 1); rod = new RodView(mat, object); line = new LineView(object); lure = new LureView(mat, object); putShip(); setGear(); lure.set(kind); };
+  const build = () => { u = boatUniforms(engine.q); mat = boatMaterial(u, { side: THREE.DoubleSide }); angler = new Angler(mat, object, engine.q.level === 'low' ? 0.62 : 1); rod = new RodView(mat, object); line = new LineView(object); sub.add(line.below); lure = new LureView(mat, object); putShip(); setGear(); lure.set(kind); };
   const local = (x: number, y: number, z: number, o: THREE.Vector3) => o.set(x, y, z).applyMatrix4(object.matrixWorld);
   const api: BoatExt = {
     object, get id() { return id; }, get length() { return ship.model.hull.h.len; }, sea: null, entry: v(), entryOn: false, dip: 0, marks, light: null, lampLevel: null, get lineLength() { return line.length; },

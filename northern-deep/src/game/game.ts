@@ -15,16 +15,19 @@ import { Rng } from '../core/rng';
 import { clamp, damp } from '../core/math';
 import { createUi, fontsReady } from '../ui/index';
 import type { UiApi } from '../ui/api';
+import { setPanelWorld } from '../ui/panels/shared';
 import { portrait } from '../render/fish/index';
 import type { FrameInfo } from '../render/engine';
 import { createSail, type SailSimPlus } from '../world/sail';
 import { createEcology } from '../world/ecology';
+import { setSecretSlack } from '../world/chart';
 import type { BiteQuery, EcologyPlus } from '../world/api';
 import { Angling } from './angling';
 import { Director } from './camera';
 import { Cine } from './cine';
 import { Harbor } from './harbor';
 import { Input } from './input';
+import { dream, omen } from './perks';
 import { guess, Perf } from './perf';
 import { Photo } from './photo';
 import { currentSlot, listSlots, setSlot, storageOk, store } from './saves';
@@ -49,6 +52,7 @@ export class Game {
   async start(o: { quality?: 'low' | 'mid' | 'high' | 'ultra' } = {}) {
     this.boot.set(0.04, '备船'); await tick(); this.audio = createAudio(); this.progress = createProgress(undefined, { quests: QUESTS, bottles: BOTTLES }); this.ui = createUi(this.uiRoot, this.progress, this.audio);
     const q = this.ui.settings.quality, lv = o.quality ?? (q === 'auto' ? guess(this.ui.isTouch) : q); this.boot.set(0.1, '起风'); await tick(); const st = (this.st = new Stage(this.canvas, lv)); this.perf = new Perf(st.engine); this.cam = new Director(st); this.input = new Input(() => this.ui, this.canvas); this.story = new Story(this); this.sailing = new Sailing(this); this.angling = new Angling(this); this.harbor = new Harbor(this); this.cine = new Cine(this); this.photo = new Photo(this);
+    setPanelWorld(() => ({ field: this.st.land.field, env: this.st.env.s, forecast: this.st.env.forecast(24), boat: { x: this.sail.s.x, z: this.sail.s.z, yaw: this.sail.s.yaw }, canSail: !this.angling.fighting && this.mode !== 'cine' && this.mode !== 'title' }));
     this.ui.portrait = portrait; this.ui.onAct((a) => this.act(a)); this.ui.saves = { list: listSlots, save: (n) => { this.stash(); const e = store(n).write(this.progress.s as Save); if (e) this.ui.toast(e, 'bad'); else { this.slot = n; setSlot(n); } return !e; }, load: (n) => { void this.loadSlot(n); }, del: (n) => store(n).clear(), exportText: () => store(this.slot).exportText(this.progress.s as Save), importText: (t) => { try { const s = store(this.slot).importText(t); void this.adopt(s); return null; } catch (e) { return e instanceof Error ? e.message : '读不出来'; } } };
     let firstSet = true; this.ui.onSettings((s) => { this.cam.shake = s.shake && !s.calm; this.cam.calm = s.calm; st.fx.setReduced(s.calm); this.perf.auto = s.quality === 'auto'; if (!firstSet) this.perf.set(s.quality === 'auto' ? guess(this.ui.isTouch) : s.quality); firstSet = false; });
     const size = () => { st.engine.resize(this.canvas.clientWidth || innerWidth, this.canvas.clientHeight || innerHeight); }; size(); addEventListener('resize', size); new ResizeObserver(size).observe(this.canvas); this.guards();
@@ -98,12 +102,16 @@ export class Game {
     if (to) { this.enterHarbor(to, true); await this.ui.fade(0, 1); } else { const o = this.offing(undefined, 190); this.sail.place(o.x, o.z, o.yaw); this.toSail(true); await this.ui.fade(0, 1.2); this.audio.play('region'); if (first) this.story.enterRegion(id); else this.ui.banner(REGIONS[id].name, REGIONS[id].sub, 'region'); } this.save('sea');
   }
   /** 装备与船变了就换模型 */
-  private sync() { const s = this.progress.s, d = this.progress.shipNow(), G = s.presets[s.preset]!.gear, look = (id: string | undefined, d0: string) => GEAR_MAP.get(id ?? '')?.look ?? d0, gear = { rod: look(G.rod, 'bamboo'), reel: look(G.reel, 'wood'), line: look(G.line, 'silk') }, k = [s.ship, JSON.stringify(s.shipMods), gear.rod, gear.reel, gear.line, d.speed, s.paint].join('|'); if (k === this.shipKey) return; this.shipKey = k; this.sail.setShip(d, s.shipMods); this.st.setShip(d, gear, s.shipMods); }
+  private sync() { setSecretSlack(this.progress.fx('secretHour')); const s = this.progress.s, d = this.progress.shipNow(), G = s.presets[s.preset]!.gear, look = (id: string | undefined, d0: string) => GEAR_MAP.get(id ?? '')?.look ?? d0, gear = { rod: look(G.rod, 'bamboo'), reel: look(G.reel, 'wood'), line: look(G.line, 'silk') }, k = [s.ship, JSON.stringify(s.shipMods), gear.rod, gear.reel, gear.line, d.speed, s.paint].join('|'); if (k === this.shipKey) return; this.shipKey = k; this.sail.setShip(d, s.shipMods); this.st.setShip(d, gear, s.shipMods); }
   worldFlags() { if (this.st?.land) { this.st.setFlags(this.progress.s.flags as Record<string, number>); if (this.harbor.view) this.harbor.place(); } }
 
   // ───── 状态切换 ─────
   toSail(cut = false) { this.mode = 'sail'; this.ui.mode('sail'); this.input.setMode('sail'); this.input.stopGear(); this.cam.to('sail', cut ? 0 : 1); if (cut) this.cam.snap(); this.audio.scene(this.seaMusic()); this.st.angler.mode = 'idle'; this.st.line.on = false; }
   toCast() { if (this.busy || this.mode === 'cast') return; const b = this.sail.s; if (this.st.depthAt(b.x, b.z) < 0.8) { this.ui.toast('水太浅', 'bad'); return; } if (this.progress.holdUsed() >= this.progress.holdMax()) this.ui.toast('舱满了，再钓只能放回去', 'bad'); this.st.pilot.cancel(); this.mode = 'cast'; this.audio.play('boat.anchor'); this.angling.enter(); }
+  /** 不经抛竿直接开战（天物、奇遇） */
+  fightFrom(start: () => void) { this.st.pilot.cancel(); if (this.mode === 'harbor') this.harbor.leave(); this.mode = 'cast'; this.angling.enter(); start(); }
+  /** 片尾：放完回到原处接着玩 */
+  async finale() { const back = this.mode; this.mode = 'cine'; this.ui.mode('cine'); this.input.setMode('none'); this.angling.drop(); this.audio.scene('ending', 2); await this.cine.roll(); await this.ui.fade(1, 1.6); await this.ui.logo(); this.cam.snap(); if (back === 'harbor' && this.harbor.view) { this.mode = 'harbor'; this.ui.mode('harbor'); } else this.toSail(true); await this.ui.fade(0, 1.6); this.save('ending'); }
   enterHarbor(id: string, cut = false) {
     const h = this.st.land.harbors.find((x) => x.id === id) ?? this.st.land.harbors.find((x) => sameHarbor(x.id, id)); if (!h) return; this.st.pilot.cancel(); const go = () => { this.sail.place(h.berth.x, h.berth.z, h.berth.yaw); this.mode = 'harbor'; this.input.setMode('none'); this.ui.mode('harbor'); this.harbor.enter(h); this.cam.to('harbor', cut ? 0 : 0); this.cam.snap(); this.audio.scene(sameHarbor(h.id, 'home') ? 'home' : 'harbor'); this.apply(this.progress.arrive({ kind: 'dock', id: h.id, env: this.st.env.s })); this.story.docked(h.id); this.harbor.greet(); this.save('dock'); };
     if (cut) { go(); return; } this.busy = true; this.audio.play('boat.dock'); void this.ui.fade(1, 0.35).then(() => { go(); this.busy = false; return this.ui.fade(0, 0.6); });
@@ -120,7 +128,8 @@ export class Game {
   subtitle(l: { who?: string; text: string }[], sec?: number) { void this.ui.subtitle(l, sec); }
   seaMusic(): MusicScene { return 'sail'; }
   taught(_t: Tech) { /* 熟悉度由结算写入 */ }
-  onGiant(_e: Extract<FightEvent, { k: 'giant' }>, _s: FightSimApi) { /* 天物视图自己听事件，这里留给剧情 */ }
+  /** 天物视图自己听事件，这里只管剧情字幕 */
+  onGiant(e: Extract<FightEvent, { k: 'giant' }>, _s: FightSimApi) { if (e.id === 'kun') { if (e.what === 'release') this.story.sub('ending_release'); if (e.what === 'leap') this.story.sub('ending_leap'); if (e.what === 'sky') this.story.sub('ending_sky'); } }
   /** 等面板都关上 */
   closed() { return new Promise<void>((r) => { this.closers.push(r); }); }
 
@@ -132,6 +141,7 @@ export class Game {
       case 'resume': this.ui.close(); return; case 'eye': this.st.splitOn = !this.st.splitOn; this.audio.play(this.st.splitOn ? 'water.dive' : 'water.surface', { v: 0.6 }); return; case 'photo': this.photoToggle(); return;
       case 'quit': this.ui.close(); this.save('quit'); setTimeout(() => location.reload(), 60); return; case 'baitbox': this.ui.open('loadout', { slot: 'bait' }); return; case 'anchor': this.input.stopGear(); this.audio.play('boat.anchor'); return;
     }
+    if (a === 'omen') { void omen(this); return; } if (a.startsWith('replay:')) { dream(this, a.slice(7)); return; }
     const [k, ...r] = a.split(':'); if (k === 'travel') { const [reg, h] = r; void this.travel(reg as RegionId, h); return; }
     if (this.mode === 'cast' && this.angling.act(a)) return; if (this.mode === 'harbor') { if (this.harbor.act(a)) return; if (k === 'goto' || k === 'dock') { void this.leaveHarbor().then(() => this.sailing.act(a)); return; } } if (this.mode === 'sail' || (this.mode === 'cast' && !this.angling.fighting)) { if (this.mode === 'cast' && (k === 'goto' || k === 'dock')) this.angling.leave(); if (this.sailing.act(a)) return; }
   }

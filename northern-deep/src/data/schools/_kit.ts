@@ -1,7 +1,7 @@
 // 流派内容的公共小件：资源登记、节点布局、时机判断。各派文件只写自己的规则。
 import type { ActiveSkill, FightCtx, Passive, ActiveMove, Hooks, StatMods, BotHint, HurtInfo } from '../../sim/fight/api';
 import type { SchoolDef, SkillNode } from '../../sim/build/api';
-import type { SchoolId, Tech } from '../../core/types';
+import { TECH_INFO, type SchoolId, type Tech } from '../../core/types';
 import { clamp } from '../../core/math';
 
 export interface SchoolPack { def: SchoolDef; core: Passive; actives: ActiveSkill[]; passives: Passive[]; heart: Passive; ult: ActiveSkill }
@@ -89,5 +89,17 @@ export function layout(school: SchoolId, a: ActiveSkill[], p: Passive[], heart: 
     N(p[7]!.id, 'passive', 4, 1), N(a[4]!.id, 'active', 4, 2), N(p[8]!.id, 'passive', 4, 3),
   ];
 }
+/** 得势与失势：每派都有顺手的招和别扭的招，换一条鱼就该想想换不换流派。只有主修那派算数，双修不叠 */
+export const SHI = { sec: 9, up: 1.45, down: 0.66, upPos: 1.3, downPos: 0.75 };
+/** 立刻得势：给「没拆就作废了」的打法用（冰面撞、封招、机关代劳） */
+export const rise = (c: FightCtx) => { c.unbuff('shi.down'); c.buff('shi.up', '得势', SHI.sec, { mods: { power: { more: SHI.up }, posture: { more: SHI.upPos } } }); };
+const main = (c: FightCtx, core: Passive) => { let b: Passive | undefined, n = 0; for (const p of c.loadout.passives) if (p.def.tags?.includes('core') && p.lv > n) { n = p.lv; b = p.def; } return b === core; };
+function withShi(core: Passive, like: Tech[], hate: Tech[]): Passive {
+  const h = (core.hooks ??= {}), move = h.move, counter = h.counter, text = core.desc, zh = (a: Tech[]) => a.map((t) => TECH_INFO[t].name).join('、').replace(/、([^、]+)$/, '或$1');
+  core.desc = (lv) => `${text(lv)}得势：靠${zh(like)}拆中一招，${SHI.sec} 秒内伤害 +${pct(SHI.up - 1)}、架势 +${pct(SHI.upPos - 1)}。失势：它逼你${zh(hate)}时，${SHI.sec} 秒内伤害 -${pct(1 - SHI.down)}。`;
+  h.counter = (c, e, lv) => { counter?.(c, e, lv); if (like.includes(e.tech) && main(c, core)) rise(c); };
+  h.move = (c, m, lv) => { move?.(c, m, lv); if (hate.includes(m.tech) && main(c, core)) { c.unbuff('shi.up'); c.buff('shi.down', '失势', SHI.sec, { bad: true, mods: { power: { more: SHI.down }, posture: { more: SHI.downPos } } }); } };
+  return core;
+}
 export const pack = (id: SchoolId, info: Omit<SchoolDef, 'id' | 'nodes' | 'core'>, core: Passive, actives: ActiveSkill[], passives: Passive[], heart: Passive, ult: ActiveSkill): SchoolPack =>
-  ({ def: { id, ...info, nodes: layout(id, actives, passives, heart, ult), core }, core, actives, passives, heart, ult });
+  ({ def: { id, ...info, nodes: layout(id, actives, passives, heart, ult), core: info.like ? withShi(core, info.like, info.hate ?? []) : core }, core, actives, passives, heart, ult });

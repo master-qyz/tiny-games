@@ -1,14 +1,14 @@
 // 霜天：减速、冰封、敲碎。把一片海冻住，鱼跃不起也潜不下。
 import type { FightCtx, Passive } from '../../sim/fight/api';
-import { active, broken, every, fighting, has, icd, isTech, lvOf, moving, pack, passive, pct, plv, postLeft, ultimate, v, whole } from './_kit';
+import { active, broken, every, fighting, has, icd, isTech, lvOf, moving, pack, passive, pct, plv, postLeft, rise, ultimate, v, whole } from './_kit';
 const S = 'shuangtian' as const;
 export const frozen = (c: FightCtx) => c.stacks('freeze') > 0;
 const field = (c: FightCtx) => c.buffStacks('st.bing') > 0;
 /** 冰面从下面撞上来：跃水作废，并把这份力气还给它 */
 const iceHit = (c: FightCtx, thin: boolean) => {
   if (!c.interrupt('cancel')) return;
-  c.damage(thin ? 1.6 : 0.5, 'st.bingfeng', { tags: [S, 'ice'] }); c.posture(thin ? 14 : 5, 'st.bingfeng'); c.status('chill', 2); c.fx('ice.shatter', thin ? 1.5 : 0.7);
-  if (thin) c.unbuff('st.bing');
+  c.damage(thin ? 2 : 1.5, 'st.bingfeng', { tags: [S, 'ice'] }); c.posture(thin ? 14 : 8, 'st.bingfeng'); c.status('chill', 2); c.fx('ice.shatter', thin ? 1.5 : 0.7);
+  if (thin) c.unbuff('st.bing'); if (plv(c, 'st.core') > 1) rise(c);
 };
 const core: Passive = {
   id: 'st.core', name: '入门·寒意', school: S, max: 3, tags: ['core'],
@@ -25,7 +25,7 @@ const core: Passive = {
     strike(c) { if (c.buffStacks('st.linlie')) c.status('chill', whole(c, 'll', 0.7)); },
     modHurt(c, d) {
       if (d.src === 'miss' && c.buffStacks('st.guzhou')) { d.amount = 0; c.mem.gz = 1; }
-      if (d.src === 'miss' && c.buffStacks('st.binjia')) d.amount *= 0.4;
+      if (d.src === 'miss' && c.buffStacks('st.binjia')) d.amount *= 0.75;
     },
     fail(c) { if (c.mem.gz) { c.mem.gz = 0; c.unbuff('st.guzhou'); c.status('chill', 5); c.fx('ice.shield', 1); } },
   },
@@ -42,7 +42,7 @@ const hanchao = active(S, 'st.hanchao', '寒潮', ['倒春寒', '凛冽'], 20, 8
   (c) => (frozen(c) || broken(c) ? 0.05 : 0.45 + 0.05 * c.stacks('chill')), { fx: 'ice.ring' });
 
 const bingfeng = active(S, 'st.bingfeng', '冰封', ['三尺', '薄冰'], 35, 16, ['field', 'chill', 'control'],
-  (lv) => `水面结冰 ${v(lv, [9, 11, 16, 11])} 秒：它跃不出来，一头撞在冰上（招式作废，架势 ${lv === 4 ? 14 : 5}）；冰下每 2 秒添 1 层寒，每 3 秒蹭掉 0.3 的伤。`
+  (lv) => `水面结冰 ${v(lv, [9, 11, 16, 11])} 秒：它跃不出来，一头撞在冰上（招式作废，伤 ${lv === 4 ? 2 : 1.5}、架势 ${lv === 4 ? 14 : 8}）；冰下每 2 秒添 1 层寒，每 3 秒蹭掉 0.3 的伤。`
     + (lv === 3 ? '冰冻三尺：冰面更久，其间它也别想远走，每 3 秒缚 1 层。' : lv === 4 ? '如履薄冰：故意冻得薄。它撞破冰面那一下，伤 1.6、架势 14，冰也随之碎掉。专治爱跳的。' : ''),
   (c, lv) => { const d = v(lv, [9, 11, 16, 11]); c.buff('st.bing', '冰封', d); c.prop('icefield', d, undefined, 1, { follow: 'fish', every: 3, pulse: (k) => { k.damage(0.3, 'st.bingfeng', { tags: [S, 'skill', 'ice'] }); if (lv === 3) k.status('snare', 1); } }); c.status('chill', 2); c.fx('ice.field', 1.5); },
   (c) => (field(c) ? 0 : has(moving(c), 'air') ? 0.95 : broken(c) ? 0.05 : c.s.fish.sp.style === 'jumper' ? 0.75 : 0.55), { fx: 'ice.field' });
@@ -92,17 +92,17 @@ const guanghan = ultimate(S, 'st.guanghan', '广寒', 80, 45, ['ice', 'control',
 
 // ───── 被动 ─────
 const passives: Passive[] = [
-  passive(S, 'st.fengzhao', '封招', (lv) => `替代解：它身上寒满 ${v(lv, [6, 5])} 层时，跃水与下潜的招还没出来就冻散了，每封一次耗 ${v(lv, [4, 3])} 层寒，伤架势 ${v(lv, [5, 8])}。`, {
+  passive(S, 'st.fengzhao', '封招', (lv) => `替代解：它身上寒满 ${v(lv, [6, 5])} 层时，跃水与下潜的招还没出来就冻散了，每封一次耗 ${v(lv, [4, 3])} 层寒，伤 ${v(lv, [0.7, 1.1])}、架势 ${v(lv, [5, 8])}。`, {
     tags: ['alt'], bot: { tension: [0.45, 0.76] },
-    hooks: { tick(c, _d, lv) { const m = c.s.move; if (!m || m.phase !== 'tell' || m.t < m.tell * 0.5 || !has(m, 'air', 'deep') || has(m, 'tow') || c.stacks('chill') < v(lv, [6, 5])) return; if (c.interrupt('cancel')) { c.consume('chill', v(lv, [4, 3])); c.posture(v(lv, [5, 8]), 'st.fengzhao'); c.fx('ice.shatter', 0.8); } } },
+    hooks: { tick(c, _d, lv) { const m = c.s.move; if (!m || m.phase !== 'tell' || m.t < m.tell * 0.5 || !has(m, 'air', 'deep') || has(m, 'tow') || c.stacks('chill') < v(lv, [6, 5])) return; if (c.interrupt('cancel')) { c.consume('chill', v(lv, [4, 3])); c.damage(v(lv, [0.7, 1.1]), 'st.fengzhao', { tags: [S, 'ice'] }); c.posture(v(lv, [5, 8]), 'st.fengzhao'); c.fx('ice.shatter', 0.8); } } },
   }),
   passive(S, 'st.hanqi', '寒气入弦', (lv) => `沿线送寒快 ${pct(v(lv, [0.18, 0.32]))}，抗寒 +${pct(v(lv, [0.15, 0.3]))}（结冰的弦也不脆）。`, { mods: (lv) => ({ resCold: { add: v(lv, [0.15, 0.3]) } }) }),
   passive(S, 'st.ningzhi', '凝滞', (lv) => `它每有 1 层寒，受伤 +${pct(v(lv, [0.013, 0.022]))}；冻住时按 10 层算。`, { hooks: { modDamage(c, d, lv) { d.inc += v(lv, [0.013, 0.022]) * (frozen(c) ? 10 : c.stacks('chill')); } } }),
-  passive(S, 'st.lengyan', '冷眼', (lv) => `它慢，你就看得清：寒满 5 层时判定窗口 +${pct(v(lv, [0.1, 0.18]))}；完美拆招再添 ${v(lv, [1, 2])} 层寒。`, {
-    hooks: { tick(c) { if (c.stacks('chill') >= 5 || frozen(c)) { if (icd(c, 'w', 0.9)) c.buff('st.lengyan', '冷眼', 1.2, { mods: { window: { mul: 1 + v(plv(c, 'st.lengyan'), [0.1, 0.18]) } } }); } }, counter(c, e, lv) { if (e.grade === 'perfect') c.status('chill', v(lv, [1, 2])); } },
+  passive(S, 'st.lengyan', '冷眼', (lv) => `它慢，你就看得清：寒满 5 层时判定窗口 +${pct(v(lv, [0.07, 0.12]))}；完美拆招再添 ${v(lv, [1, 2])} 层寒。`, {
+    hooks: { tick(c) { if (c.stacks('chill') >= 5 || frozen(c)) { if (icd(c, 'w', 0.9)) c.buff('st.lengyan', '冷眼', 1.2, { mods: { window: { mul: 1 + v(plv(c, 'st.lengyan'), [0.07, 0.12]) } } }); } }, counter(c, e, lv) { if (e.grade === 'perfect') c.status('chill', v(lv, [1, 2])); } },
   }),
-  passive(S, 'st.bingjia', '冰甲', (lv) => `每次冻住它，弦上也结一层薄甲：${v(lv, [6, 9])} 秒内失手的弦伤减六成，并回 ${v(lv, [2, 4])} 弦韧。`, {
-    hooks: { frozen(c, lv) { c.buff('st.binjia', '冰甲', v(lv, [6, 9])); c.heal(v(lv, [2, 4])); } },
+  passive(S, 'st.bingjia', '冰甲', (lv) => `每次冻住它，弦上也结一层薄甲：${v(lv, [6, 9])} 秒内失手的弦伤减两成五，并回 ${v(lv, [1, 2])} 弦韧。`, {
+    hooks: { frozen(c, lv) { c.buff('st.binjia', '冰甲', v(lv, [6, 9])); c.heal(v(lv, [1, 2])); } },
   }),
   passive(S, 'st.shuangjiang', '霜降', (lv) => `换斗志阶段与破势结束时，立刻落霜：寒 ${v(lv, [3, 5])} 层、伤 ${v(lv, [0.5, 0.9])}。`, {
     hooks: { breakEnd(c, lv) { c.status('chill', v(lv, [3, 5])); c.damage(v(lv, [0.5, 0.9]), 'st.shuangjiang', { tags: [S, 'ice'] }); c.fx('ice.rain', 0.8); }, stage(c, _e, lv) { c.status('chill', v(lv, [3, 5])); c.damage(v(lv, [0.5, 0.9]), 'st.shuangjiang', { tags: [S, 'ice'] }); } },
@@ -121,7 +121,7 @@ const passives: Passive[] = [
 core.hooks!.move = (c) => { if (c.buffStacks('st.daochun')) c.status('chill', 1); };
 core.hooks!.status = (c, e) => { if (e.id === 'chill' && c.buffStacks('st.jin') && c.depth < 2) c.consume('chill'); };
 
-const heart = passive(S, 'st.heart', '千里冰封', () => '满海成冰，它再也跃不出水面（撞冰作废，架势 5）。破势时冰面连环炸裂三次，每次伤 1.1；冻着破势，每次再加六成。', {
+const heart = passive(S, 'st.heart', '千里冰封', () => '满海成冰，它再也跃不出水面（撞冰作废，伤 1.5、架势 8，也算得势）。破势时冰面连环炸裂三次，每次伤 1.1；冻着破势，每次再加六成。', {
   tags: ['heart'], max: 1, bot: { tension: [0.45, 0.76] },
   hooks: {
     start(c) { c.buff('st.bing', '千里冰封', 9999); c.prop('icefield', 9999, undefined, 0.7, { follow: 'fish' }); },
@@ -133,7 +133,8 @@ const heart = passive(S, 'st.heart', '千里冰封', () => '满海成冰，它�
 export const SHUANGTIAN = pack(S, {
   name: '霜天', motto: '孤舟蓑笠翁，独钓寒江雪。', color: '#7fc4e8', ink: '#17364a',
   desc: '一层层添寒，满十层冻住，再一声敲碎。冰面上的鱼跃不起、潜不下，慢得能数清鳞片。',
-  fear: '带火的鱼会把寒烤化；海主天物体大，冻的时间减半。冻过几回它就皮实了。',
+  like: ['bow', 'give'], hate: ['still', 'rhythm', 'tune'],
+  fear: '放电的、喷火的、爱唱的，一嗓子就把寒震散。海主天物体大，冻的时间减半。跃水的鱼最怕你：冰面不讲情面。',
   routes: [
     { name: '长冬', text: '经冬不化、立雪、广寒轮着冻，它大半场都醒不过来。伤害不高，稳如冰山。', core: ['st.buhua', 'st.lixue', 'st.bingjia', 'st.guanghan'] },
     { name: '碎冰', text: '攒寒只为一敲：玉碎、碎冰、百丈悬冰，配心法在破势时连环炸。', core: ['st.suiyu', 'st.suibing', 'st.xuanbing', 'st.heart'] },

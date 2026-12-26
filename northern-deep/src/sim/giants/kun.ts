@@ -59,7 +59,7 @@ const seg = (n: number, share: number, rise: number, eye: number, gap: [number, 
 };
 
 const DEF: GiantDef = {
-  id: 'kun', stam: 4.6, hurt: 0.95,
+  id: 'kun', stam: 4.6, hurt: 0.72,
   init(g) {
     const S = g.S, f = g.s.fish, b = g.s.boat; b.x = KUN.x; b.z = KUN.z; b.yaw = KUN.yaw; g.s.viewYaw = KUN.yaw; S.bvx = S.bvz = 0; f.x = KUN.x + KUN.dx * 96; f.z = KUN.z + KUN.dz * 96; f.y = -2; S.hx = KUN.dx; S.hz = KUN.dz; const D = Math.hypot(96, 3.5); g.s.line.out = g.s.line.dist = D; g.s.line.max = Math.max(g.s.line.max, D + 60);
     Object.assign(g.d, { bx: KUN.ix, bz: KUN.iz, by: 0, byaw: Math.PI, stand: 1, sx: STAND[0], sy: STAND[1], sz: STAND[2], rise: 0, eye: 0, items: 0, sink: 0, heart: 0, fin: -1 }); // stand=1：人站在灯塔上，船不在画里

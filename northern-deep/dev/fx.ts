@@ -1,10 +1,11 @@
 // 特效预览。?id=thunder.burst&k=0.4 定格；ks=0.1,0.3,0.6 一排多个时刻；ids=a,b,c 一次多种；cols=列数 gap=间距 v=强度 under=1 水下 cam=远近
-// 其余：atlas=1 图集；props=1 物件；life=birds,whale；lens=1 镜头水珠；ocean=1 用真海（若已完成）
+// 其余：atlas=1 图集；拼图 props=1 物件；life=1 或 birds,whale 活物；status=1 状态循环；lens=1 镜头水珠（见 fx.sheet.ts）
 import * as THREE from 'three';
 import { bench, num, P, region, stubSky } from './harness';
 import { U, LAYER } from '../src/render/shared';
 import { createAtlas, TEX_N } from '../src/render/fx/atlas';
 import { createFx } from '../src/render/fx/index';
+import { fxSheet } from './fx.sheet';
 const b = bench(), { engine } = b;
 const W = globalThis as unknown as Record<string, unknown>;
 
@@ -12,7 +13,7 @@ const W = globalThis as unknown as Record<string, unknown>;
 const amp = num('amp', 0.18), WV = [[0.9, 0.44, 0.21, 1], [-0.5, 0.87, 0.47, 0.42], [0.3, -0.95, 0.93, 0.2], [1, 0.1, 1.7, 0.09]];
 const heightAt = (x: number, z: number) => { let h = 0; for (const [a, c, k, m] of WV) h += Math.sin((x * a! + z * c!) * k! + engine.time * Math.sqrt(9.8 * k!)) * m! * amp; return h; };
 function stubSea() {
-  const g = new THREE.PlaneGeometry(260, 260, 260, 260).rotateX(-Math.PI / 2), wave = `float H(vec2 p){ float h = 0.0; ${WV.map(([a, c, k, m]) => `h += sin((p.x*${a!.toFixed(3)}+p.y*${c!.toFixed(3)})*${k!.toFixed(3)}+uTime*${Math.sqrt(9.8 * k!).toFixed(5)})*${(m! * amp).toFixed(5)};`).join('')} return h; }`;
+  const g = new THREE.PlaneGeometry(P.has('life') ? 900 : 260, P.has('life') ? 900 : 260, 300, 300).rotateX(-Math.PI / 2), wave = `float H(vec2 p){ float h = 0.0; ${WV.map(([a, c, k, m]) => `h += sin((p.x*${a!.toFixed(3)}+p.y*${c!.toFixed(3)})*${k!.toFixed(3)}+uTime*${Math.sqrt(9.8 * k!).toFixed(5)})*${(m! * amp).toFixed(5)};`).join('')} return h; }`;
   const m = new THREE.ShaderMaterial({ uniforms: U, transparent: false, vertexShader: `uniform float uTime; varying vec3 w; ${wave} void main(){ vec4 q = modelMatrix * vec4(position, 1.0); q.y = H(q.xz); w = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }`, fragmentShader: `varying vec3 w; uniform float uTime, uNear, uFar; uniform vec3 uCam, uSunDir, uSunCol, uSkyAmb, uAbsorb, uScatter; uniform sampler2D uSceneCol, uSceneDepth; uniform vec2 uRes; ${wave}
     float n2(vec2 p){ return sin(p.x*3.1+uTime*2.0+sin(p.y*2.3))*0.5+sin(p.y*4.3-uTime*2.6+sin(p.x*3.7))*0.5+sin((p.x+p.y)*9.0+uTime*4.0)*0.25; }
     void main(){ float e = 0.12; vec3 n = normalize(vec3(H(w.xz-vec2(e,0))-H(w.xz+vec2(e,0)) + (n2(w.xz-vec2(e,0))-n2(w.xz+vec2(e,0)))*0.012, 2.0*e, H(w.xz-vec2(0,e))-H(w.xz+vec2(0,e)) + (n2(w.xz-vec2(0,e))-n2(w.xz+vec2(0,e)))*0.012));
@@ -31,6 +32,7 @@ function main() {
   const sky = stubSky(engine, new THREE.Vector3(num('sx', -0.35), num('sy', 0.5), num('sz', -0.6)).normalize()); // 略逆光，水雾才透亮
   U.uAbsorb.value.set(...region.sea.absorb); U.uScatter.value.set(...region.sea.scatter); U.uWind.value.set(num('wx', 2), num('wz', 0.5)); stubSea();
   if (P.has('night')) { night(); (sky.material as THREE.ShaderMaterial).fragmentShader = 'varying vec3 d; void main(){ vec3 r = normalize(d); gl_FragColor = vec4(mix(vec3(0.03,0.05,0.09), vec3(0.004,0.008,0.02), pow(max(r.y, 0.0), 0.5)), 1.0); }'; }
+  if (['props', 'life', 'status', 'lens'].some((k) => P.has(k))) { const fx = createFx(engine, 2); fx.setSea({ heightAt }, region.sea); fxSheet(engine, b.env, fx, heightAt); b.ready(); return; }
     const FORMS = 'burst,ring,beam,rain,field,shield,trail,mark,shatter,chain', ids = (P.get('elem') ? P.get('elem')!.split(',').flatMap((e) => (P.get('forms') ?? FORMS).split(',').map((f) => `${e}.${f}`)) : (P.get('ids') ?? P.get('id') ?? 'splash').split(',')), ks = (P.get('ks') ?? P.get('k') ?? '')
     .split(',').filter(Boolean).map(Number), vs = (P.get('v') ?? '1').split(',').map(Number);
   const KD: Record<string, number> = { burst: 0.14, ring: 0.3, beam: 0.18, rain: 0.8, field: 1.4, shield: 0.7, trail: 0.24, mark: 0.7, shatter: 0.22, chain: 0.3 }; // 各形最有代表性的时刻

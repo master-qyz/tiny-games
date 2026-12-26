@@ -15,10 +15,12 @@ import { FORM_T, LOOPS, type LoopState } from './loops';
 import { PAL } from './style';
 import { createProps, type PropView } from './props';
 import { createFightFx, type FightFxOpts } from './fight';
+import { subPass } from './sub';
 import { createLens, type Lens } from './lens';
 import { createLifeView, type LifeDeps, type LifeView } from './life';
 import type { LifeKind } from '../../world/api';
 
+export { createHullFx, type HullFx, type HullMarks, type HullPose } from './hull';
 export interface FxLoop { at: THREE.Vector3; to?: THREE.Vector3; v: number; stop(): void }
 export interface PlayOpt { v?: number; to?: THREE.Vector3; color?: THREE.ColorRepresentation; dir?: THREE.Vector3 }
 export interface FxSystem extends FxApi {
@@ -61,14 +63,14 @@ interface Live extends FxLoop { id: string; col: C3 | null; acc: number; dead: b
 
 export function createFx(engine: Engine, capK = 1): FxSystem { // capK 只给预览页的总览用：几十种特效同屏时放大容量
   const atlas = createAtlas(engine.renderer, engine.q.level === 'low' ? 128 : 256); FXU.uAtlas.value = atlas.texture;
-  const mk = () => new Kit(engine.scene, engine.q, engine.points, capK); let kit = mk(), epoch = 0, unit = 1.6, unitV = 1.6, reduced = false; const loops: Live[] = [];
+  const sub = subPass(engine), mk = () => { const k = new Kit(engine.scene, engine.q, engine.points, capK); for (const m of k.wet) sub.add(m); return k; }, drop = (k: Kit) => { for (const m of k.wet) sub.remove(m); k.dispose(); }; let kit = mk(), epoch = 0, unit = 1.6, unitV = 1.6, reduced = false; const loops: Live[] = [];
   const props = createProps(engine, () => kit), lens = createLens(engine);
   const clampU = (l: number) => Math.min(14, Math.max(0.55, l * 0.62));
   const ctx = (id: string, at: THREE.Vector3, v = 1, o: PlayOpt = {}, col: C3 | null = null): C => {
     const sea = kit.h0(at.x, at.z), fish = /^(splash|spray|bow|breach|drip|bubbles|foam|spout|blow|dive|crest|bite|nibble)$/.test(id); // 这些按 v 自定尺度，与鱼长无关
     return { x: at.x, y: at.y, z: at.z, sea, under: at.y < sea - 0.05, v, S: (fish ? 1 : unit) * Math.pow(Math.max(v, 0.05), 0.6), to: (o.to ?? at).clone(), hasTo: !!o.to, dir: o.dir ? o.dir.clone().normalize() : new THREE.Vector3(), col: o.color !== undefined ? hex(o.color) : col, id };
   };
-  const offQ = engine.onQuality(() => { const sea = kit.sea; kit.dispose(); kit = mk(); kit.sea = sea; setR(); });
+  const offQ = engine.onQuality(() => { const sea = kit.sea; drop(kit); kit = mk(); kit.sea = sea; setR(); });
   const setR = () => { kit.reduced = reduced; kit.mulN = engine.q.fx * (reduced ? 0.55 : 1); };
   const fx: FxSystem = {
     get kit() { return kit; }, lens,
@@ -96,7 +98,7 @@ export function createFx(engine: Engine, capK = 1): FxSystem { // capK 只给预
     },
     fight: (s, ev, o) => fightFx(s, ev, o), createProp: (k) => props.create(k), createLifeView: (k, d) => createLifeView(engine, fx, k, d),
     clear() { for (const L of loops) L.stop(); loops.length = 0; fightFx(null, []); props.clear(); kit.clear(); lens.clear(); },
-    dispose() { offQ(); fx.clear(); props.dispose(); lens.dispose(); kit.dispose(); atlas.dispose(); },
+    dispose() { offQ(); fx.clear(); props.dispose(); lens.dispose(); drop(kit); atlas.dispose(); },
   };
   const fightFx = createFightFx(fx); seedFx(7); setR(); void U;
   return fx;

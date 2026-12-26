@@ -25,7 +25,7 @@ export function createLens(engine: Engine): Lens {
     fragmentShader: `varying vec2 v; uniform sampler2D a, n; uniform float uFilm, uTime; uniform vec3 uSkyAmb; uniform vec2 uRes;
     float vn(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(12.9, 78.2)), dot(i + vec2(1, 0), vec2(12.9, 78.2)), dot(i + vec2(0, 1), vec2(12.9, 78.2)), dot(i + 1.0, vec2(12.9, 78.2)))) * 43758.5); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
     void main() { vec2 uv = v; float shade = 1.0; vec3 add = vec3(0.0);
-      if (uFilm > 0.003) { vec2 p = v * vec2(uRes.x / uRes.y, 1.0); float e = 0.02, t = uTime * 1.4; vec2 k = vec2(p.x * 7.0 + 0.7 * vn(p * 5.0), p.y * 1.8 + t); float h = vn(k) + 0.5 * vn(k * 2.3), hx = vn(k + vec2(7.0 * e, 0.0)) + 0.5 * vn(k * 2.3 + vec2(16.0 * e, 0.0)), hy = vn(k + vec2(0.0, 1.8 * e)) + 0.5 * vn(k * 2.3 + vec2(0.0, 4.0 * e)); float m = smoothstep(1.5 - uFilm * 1.7, 1.9 - uFilm * 1.7, h + 0.25 * (1.0 - v.y)); uv += vec2(hx - h, hy - h) * 0.16 * m; add += uSkyAmb * 0.05 * m; }
+      if (uFilm > 0.003) { vec2 p = v * vec2(uRes.x / uRes.y, 1.0); float e = 0.02, t = uTime * 1.4; vec2 k = vec2(p.x * 7.0 + 0.7 * vn(p * 5.0), p.y * 1.8 + t); float h = vn(k) + 0.5 * vn(k * 2.3), hx = vn(k + vec2(7.0 * e, 0.0)) + 0.5 * vn(k * 2.3 + vec2(16.0 * e, 0.0)), hy = vn(k + vec2(0.0, 1.8 * e)) + 0.5 * vn(k * 2.3 + vec2(0.0, 4.0 * e)); float m = smoothstep(1.5 - uFilm * 1.7, 1.9 - uFilm * 1.7, h + 0.25 * (1.0 - v.y)); uv += vec2(hx - h, hy - h) * 0.085 * m; add += uSkyAmb * 0.05 * m; }
       vec4 d = texture2D(n, v); if (d.a > 0.01) { vec2 g = (d.xy - 0.5) * 2.0; uv = mix(uv, v - g * (0.05 + 0.1 * length(g)), d.a); float ed = smoothstep(0.55, 0.0, d.z); shade = 1.0 - 0.26 * ed * d.a; add += uSkyAmb * d.a * (smoothstep(0.75, 0.95, dot(normalize(vec3(g, d.z + 0.2)), normalize(vec3(-0.5, 0.65, 0.6)))) * 1.1 + 0.12 * smoothstep(0.3, 1.0, g.y)); }
       vec4 c = texture2D(a, clamp(uv, 0.001, 0.999)); gl_FragColor = vec4(c.rgb * shade + add, c.a); }` });
   const on = () => !reduced && (list.length > 0 || film > 0.01);
@@ -37,7 +37,7 @@ export function createLens(engine: Engine): Lens {
   const put = (r: number, o: Partial<Bead> = {}) => { if (list.length >= N) list.shift(); list.push({ x: rs() * 1.05, y: rs() * 1.05, r, v: 0, t: 0, life: rr(1.6, 4.2), sl: 0, w: rnd() * 9, run: r > 0.042 && rnd() < 0.6, ...o }); };
   const L: Lens = {
     rain: 0, setReduced(v) { reduced = v; if (v) L.clear(); },
-    hit(v) { if (reduced) return; const n = Math.round((6 + 26 * v) * Math.min(1, engine.q.fx + 0.3)); for (let i = 0; i < n; i++) put(0.012 + 0.075 * Math.pow(rnd(), 2.6) * (0.6 + 0.7 * v), { life: rr(1, 3.2) }); if (v > 0.65) film = Math.max(film, v * 0.7); },
+    hit(v) { if (reduced) return; const n = Math.round((6 + 26 * v) * Math.min(1, engine.q.fx + 0.3)); for (let i = 0; i < n; i++) put(0.012 + 0.075 * Math.pow(rnd(), 2.6) * (0.6 + 0.7 * v), { life: rr(1, 3.2) }); if (v > 0.65) film = Math.max(film, v * 0.5); },
     film(v = 1) { if (!reduced) { film = Math.max(film, v); L.hit(0.7 * v); } },
     update(f) {
       const dt = Math.min(0.05, Math.max(0, f.dt)), under = U.uUnder.value; if (!first && was > 0.5 && under <= 0.5) L.film(1); if (under > 0.5) { list.length = 0; film = 0; } was = under; first = false;

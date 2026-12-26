@@ -8,7 +8,7 @@ import { clamp } from '../../core/math';
 import type { CameraHint, GiantView, ViewDeps } from '../api';
 import type { FrameInfo } from '../engine';
 import { LAYER, U, setLayer } from '../shared';
-import { Birds, Cam, Eyeball, Falls, fbm, flesh, Follow, Halos, hide, Isle, mix, mixc, Mold, overBoat, pose, Puffs, ridge, sstep, Swells, v3, type Dab, type V3 } from './kit';
+import { Birds, Cam, Eyeball, Falls, fbm, flesh, Follow, Halos, makeWay, hide, Isle, mix, mixc, Mold, overBoat, pose, Puffs, ridge, sstep, Swells, v3, type Dab, type V3 } from './kit';
 
 const TAU = Math.PI * 2, HX = FUYU.half, HZ = 214, ROCK: V3 = [0.205, 0.2, 0.172], PALE: V3 = [0.33, 0.31, 0.26], DEEP: V3 = [0.075, 0.088, 0.078], SAND: V3 = [0.33, 0.29, 0.21];
 /** 主山与几处山包：[x, z, 半径, 高]。坡要缓，林子才长得住；陡的都交给石峰 */
@@ -59,7 +59,7 @@ function head(): THREE.BufferGeometry {
 const P: P3 = { x: 0, y: 0, z: 0 }, LANE = FUYU.lane;
 
 export function fuyuView(d: ViewDeps): GiantView {
-  const { engine, ocean, sky } = d, lv = engine.q.level === 'low' ? 0.62 : engine.q.level === 'mid' ? 0.85 : 1, root = new THREE.Group(), body = new THREE.Group(), sw = new Swells(ocean), cam = new Cam(ocean), fo = new Follow(); engine.scene.add(root); root.add(body);
+  const { engine, ocean, sky } = d, lv = engine.q.level === 'low' ? 0.62 : engine.q.level === 'mid' ? 0.85 : 1, root = new THREE.Group(), body = new THREE.Group(), sw = new Swells(ocean), cam = new Cam(ocean), fo = new Follow(), back = makeWay(d, 'fuyu_isle'); engine.scene.add(root); root.add(body);
   const rock = hide({ size: [52, 11, 2.2], bump: [0.95, 0.72, 0.5], ys: 0.4, moss: [0.034, 0.058, 0.018] }), skin = hide({ size: [40, 9, 1.7], bump: [0.7, 0.9, 0.5], rough: 0.62, moss: [0.03, 0.045, 0.02] });
   const mk = (g: THREE.BufferGeometry, m: THREE.Material, p: THREE.Object3D) => { const o = setLayer(new THREE.Mesh(g, m), LAYER.WORLD); o.castShadow = o.receiveShadow = engine.q.shadow > 0; p.add(o); return o; };
   const isleMesh = mk(island(lv), rock.mat, body); isleMesh.castShadow = false; const hd = new THREE.Group(); hd.position.set(...NECK); body.add(hd); mk(head(), skin.mat, hd); const fins = FUYU.fins.map((f, i) => { const g = new THREE.Group(); g.position.set(f.x, -9, f.z); g.rotation.order = 'ZYX'; g.add(mk(fin(i ? 84 : 112, i ? 40 : 52, i * 5), skin.mat, g)); body.add(g); return g; });
@@ -85,7 +85,7 @@ export function fuyuView(d: ViewDeps): GiantView {
     cam: cam.hint,
     update(f: FrameInfo, s: FightState) {
       const G = s.giant!; if (!G) return; const D = G.d, dt = Math.min(f.dt, 0.05), ph = G.phase, night = U.uNight.value; if (!isle) { isle = new Isle(d, D.byaw!, ground, { flora: { r: 176, h: 100, seed: 52, flora: 1 }, landmark: { r: 60, h: 100, seed: 52, landmark: 'bigtree' }, harbor: { r: 104, h: 60, seed: 52, harbor: { angle: Math.PI - 0.42, name: '负屿渡', scale: 1 } } }); root.add(isle.group); }
-      const lift = D.up ?? 0, st = ph === 3 ? (D.release! > 1 ? 5 : D.eye! > 0.02 ? 4 : 3) : ph; if (st !== last) { shots(s, st); last = st; if (ph >= 2 && snapT < 0) snapT = f.t; } void cut;
+      const lift = D.up ?? 0, st = ph === 3 ? (D.release! > 1 ? 5 : D.eye! > 0.02 ? 4 : 3) : ph; if (st !== last) { if (last || G.t < 6) shots(s, st); last = st; if (ph >= 2 && snapT < 0) snapT = f.t; } void cut;
       wob += dt; pose(body, D); body.position.y += Math.sin(f.t * 0.55) * 0.35; body.updateMatrixWorld(true); isle.update(f, body, night);
       const up = fo.to('up', ph === 1 ? 0 : ph === 2 ? 0.35 + 0.65 * lift : D.release! > 1 ? 0.7 : 0.35 * Math.exp(-G.t * 0.02), 0.8, dt); falls.amt.value = up; rock.u.pour.value = skin.u.pour.value = fo.to('pour', ph === 1 ? 0 : ph === 2 ? 0.5 + 0.5 * lift : D.eye! > 0 ? 0.9 : 0.6, 0.6, dt); rock.u.wet.value = ph === 1 ? 0 : 0.15; mist.amt.value = fo.to('mist', ph === 1 ? 0.35 : 0.55 + 0.45 * up, 1, dt); mist.col.value.setScalar(mix(0.85, 0.25, night)); cloud.col.value.setScalar(mix(0.8, 0.2, night));
       // 头与眼
@@ -102,7 +102,7 @@ export function fuyuView(d: ViewDeps): GiantView {
       // 海：它往前挪，水从壳沿鼓起来；水道段整片背上的水是隆起的
       sw.begin(); const b = s.boat; if (ph === 1) { W(s, -205, 0, -150, A); sw.add('bulge', A.x, A.z, 46, 1.4 * clamp(G.t / 8)); } else if (ph === 2) { W(s, -150, 0, -60, A); sw.add('bulge', A.x, A.z, 120, 2.6 + 2.4 * lift); W(s, -190, 0, G.parts.fin1?.on ? -150 : 130, A); sw.add('ring', A.x, A.z, 9, 1.8 * lift, undefined, 40 + ((f.t * 9) % 40)); if (D.slam) { const k = sstep(0, 1, 1); W(s, -186, 0, -140, A); sw.add('bulge', A.x, A.z, 40, 5 * k); } } else { W(s, -110, 0, -20, A); sw.add('calm', b.x, b.z, 90, 0.45); if (D.eye! > 0) { W(s, -40, 0, -262, A); sw.add('bulge', A.x, A.z, 60, 3.5 * hk); } if (D.release! > 1) { W(s, 0, 0, 0, A); sw.add('ring', A.x, A.z, 30, 3.5, undefined, 150 + (D.release! - 1) * 60); } } sw.end();
       if (f.frame % 3 === 0) for (let i = 0; i < 3; i++) { const q = src[(f.frame * 7 + i * 11) % src.length]!; W(s, q.p[0] * 1.03, 0, q.p[2] * 1.03, A); ocean.foam(A.x, A.z, 5 + 6 * up, 0.12 + 0.5 * up); }
-      if (up > 0.5 && f.frame % 9 === 0) { const q = src[(f.frame * 5) % src.length]!; W(s, q.p[0] * 1.02, 0, q.p[2] * 1.02, A); A.y = ocean.heightAt(A.x, A.z); d.fx.play('spray', A, { v: 1.6 }); }
+      if (up > 0.5 && f.frame % 9 === 0) { const q = src[(f.frame * 5) % src.length]!; W(s, q.p[0] * 1.02, 0, q.p[2] * 1.02, A); A.y = ocean.heightAt(A.x, A.z); d.fx.play('spray', A, { v: 0.5 }); }
       sky.focus.letterbox = Math.max(sky.focus.letterbox * 0.9, cam.playing ? 0.55 : 0);
       cam.update(f, s, (p, l) => {
         const sea = ocean.heightAt(b.x, b.z); if (ph === 1) { overBoat(s, sea, 50, 13, 9, { x: s.fish.x, y: 25, z: s.fish.z }, 38, p, l); return 58; } if (ph === 2) { overBoat(s, sea, 92, 17, 26, { x: s.fish.x, y: 30 + 8 * lift, z: s.fish.z }, 92, p, l); return 58; }
@@ -112,7 +112,7 @@ export function fuyuView(d: ViewDeps): GiantView {
         const zb = lz + 44, zf = lz - 52; W(s, mix(on(zb), lx, 0.35), 0, zb, p); p.y = sea + 15; W(s, on(zf), 0, zf, l); l.y = 13; return 62;
       });
     },
-    dispose() { if (dead) return; dead = true; sw.clear(); isle?.dispose(); for (const x of [falls, drips, brow, mist, cloud, birds, lamp, eye]) x.dispose(); root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); rock.mat.dispose(); skin.mat.dispose(); (chain.material as THREE.Material).dispose(); (coil.o.material as THREE.Material).dispose(); root.removeFromParent(); if (engine.points[1].distance === 60) engine.points[1].intensity = 0; sky.focus.letterbox = 0; },
+    dispose() { if (dead) return; dead = true; back(); sw.clear(); isle?.dispose(); for (const x of [falls, drips, brow, mist, cloud, birds, lamp, eye]) x.dispose(); root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); rock.mat.dispose(); skin.mat.dispose(); (chain.material as THREE.Material).dispose(); (coil.o.material as THREE.Material).dispose(); root.removeFromParent(); if (engine.points[1].distance === 60) engine.points[1].intensity = 0; sky.focus.letterbox = 0; },
   };
   return view; void Q;
 }

@@ -66,7 +66,7 @@ export const fuyu = () => giantFight({
       enter(g) {
         const d = g.d; d.lift = 0; d.fin = 0; d.lane = 0; d.eye = 0; d.wrap = 0; d.broll = 0; d.bpitch = 0; d.spd = 0; d.by = -6; const L = FUYU.lane, gates: Gate[] = []; for (let i = 1; i < L.length; i++) gates.push({ x: 0, z: 0, yaw: 0, r: FUYU.laneHalf });
         const obs = fuyuLane().map((o) => ({ x: 0, z: 0, r: o.r, lx: o.x, lz: o.z, kind: 'rock' as const })); _course.set(g, { c: new Course(gates), obs }); g.s.obstacles.push(...obs); put(g); // 从尾巴那头进去
-        local(g, L[0]![0] + 4, 0, L[0]![1] + 34, Q); g.boat.x = Q.x; g.boat.z = Q.z; g.boat.yaw = d.byaw!; g.s.viewYaw = d.byaw!; local(g, L[1]![0], 0, L[1]![1], P); g.hook(P.x, 2, P.z, 0, 0); g.busy = 7; g.say('它游起来了。看准石峰中间的水路', 8); g.after(0.4, () => g.emit('surface')); g.after(3.2, () => g.emit('roar'));
+        d.byaw = g.boat.yaw; d.bx = d.bz = 0; local(g, L[0]![0] + 4, 0, L[0]![1] + 34, Q); d.bx = g.boat.x - Q.x; d.bz = g.boat.z - Q.z; g.s.viewYaw = d.byaw; local(g, L[1]![0], 0, L[1]![1], P); g.hook(P.x, 2, P.z, 0, 0); g.busy = 7; g.say('它游起来了。看准石峰中间的水路', 8); g.after(0.4, () => g.emit('surface')); g.after(3.2, () => g.emit('roar'));
       },
       step(g, dt) {
         const d = g.d, K = _course.get(g)!, c = K.c, b = g.boat; d.by = -6 + 1.2 * Math.sin(g.t * 0.5); d.broll = 0.03 * Math.sin(g.t * 0.31); put(g);

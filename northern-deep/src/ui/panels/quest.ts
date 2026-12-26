@@ -32,7 +32,7 @@ export function destOf(c: PanelCtx, q: QuestView): Dest | null {
 /** 「带我去」：同海自动航行，异海启程；已经在那儿就不出按钮 */
 export function goButton(c: PanelCtx, d: Dest | null, id = 'go'): HTMLElement | null {
   if (!d) return null; const s = c.progress.s, busy = panelWorld().canSail === false ? '眼下走不开' : null;
-  if (d.region !== s.region) return btn(`启程去${regionName(d.region)}`, () => act(c, `travel:${d.region}`), { id, icon: 'sail', kind: 'main', off: busy ?? (s.unlocked.includes(d.region) ? null : '那片海还没开') });
+  if (d.region !== s.region) return btn(`启程去${regionName(d.region)}`, () => act(c, `travel:${d.region}${d.harbor && s.flags['sea:' + d.region] ? ':' + d.harbor : ''}`), { id, icon: 'sail', kind: 'main', off: busy ?? (s.unlocked.includes(d.region) ? null : '那片海还没开') });
   if (d.harbor && sameHarbor(s.docked, d.harbor)) return h('span.dim.here', null, `就在${d.name}，下船走两步`); if (d.harbor) return btn(`驶向${d.name}`, () => act(c, `dock:${d.harbor}`), { id, icon: 'sail', kind: 'main', off: busy }); if (d.x === undefined) return null;
   return btn(`自动航行到${d.name}`, () => act(c, `goto:${Math.round(d.x!)},${Math.round(d.z!)}`), { id, icon: 'sail', kind: 'main', off: busy });
 }

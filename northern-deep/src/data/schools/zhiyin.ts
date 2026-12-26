@@ -84,8 +84,8 @@ const passives: Passive[] = [
     hooks: { song(c, e, lv) { if (e.echo) return; const h = c.loadout.songs.findIndex((s) => s.id === e.id) + 1, a = c.mem.a ?? 0, b = c.mem.b ?? 0; c.mem.b = a; c.mem.a = h; if (!a || h === a) return; const k = b && b !== h && b !== a ? 2 : 1; c.damage(v(lv, [0.12, 0.21]) * k, 'zy.heming', { tags: [S, 'song'] }); if (!broken(c)) c.posture(v(lv, [1, 2]) * k, 'zy.heming'); } },
   }),
   passive(S, 'zy.yiyin', '太古遗音', (lv) => `习得长曲：胡笳十八拍${lv > 1 ? '、神人畅' : ''}。`, { bot: { notes: [[2, 1, 2, 1, 3, 3]] } }),
-  passive(S, 'zy.xianwai', '弦外之音', (lv) => `以徵收尾的曲追加伤 ${v(lv, [0.13, 0.22])}；以羽收尾的曲回 ${v(lv, [0.9, 1.6])} 弦韧。`, {
-    hooks: { song(c, e, lv) { if (e.echo) return; const s = c.loadout.songs.find((q) => q.id === e.id); if (!s) return; if (s.seq[s.seq.length - 1] === 3) c.damage(v(lv, [0.13, 0.22]), 'zy.xianwai', { tags: [S, 'song'] }); else c.heal(v(lv, [0.9, 1.6])); } },
+  passive(S, 'zy.xianwai', '弦外之音', (lv) => `以徵收尾的曲追加伤 ${v(lv, [0.13, 0.22])}；以羽收尾的曲回 ${v(lv, [0.7, 1.2])} 弦韧。`, {
+    hooks: { song(c, e, lv) { if (e.echo) return; const s = c.loadout.songs.find((q) => q.id === e.id); if (!s) return; if (s.seq[s.seq.length - 1] === 3) c.damage(v(lv, [0.13, 0.22]), 'zy.xianwai', { tags: [S, 'song'] }); else c.heal(v(lv, [0.7, 1.2])); } },
   }),
   passive(S, 'zy.sandie', '三叠', (lv) => `余韵攒满 5 层时，下一首曲以 ${pct(v(lv, [0.45, 0.75]))} 的力道自动叠奏一遍，余韵减 3 层。`, {
     hooks: { song(c, e, lv) { if (e.echo || res(c, 'yun') < 5) return; spend(c, 'yun', 3); c.after(0.7, (k) => echo(k, e.id, v(lv, [0.45, 0.75]))); } },
@@ -100,7 +100,8 @@ const heart = passive(S, 'zy.heart', '高山流水', () => '子期不在，海�
 export const ZHIYIN = pack(S, {
   name: '知音', motto: '洋洋乎若江河。', color: '#b3823f', ink: '#3a2610',
   desc: '收是宫、放是商、倾是角、顿是徵、静是羽。溜鱼的手法顺着曲式来，曲就响了。会作曲的人，一条鱼能钓出一整套琴谱。',
-  fear: '放电、听音逼你停手；定音占着你的弦。曲谱一断，三秒就忘。',
+  like: ['rhythm', 'tune', 'doubt'], hate: ['still', 'hoist'],
+  fear: '放电、听音逼你停手；扎底的逼你一直抬竿，曲子不成调。爱唱的鱼最好，那叫合奏。',
   routes: [
     { name: '百曲', text: '短曲换着奏，和鸣、弦外之音、曲不离口，手上没有一个音是浪费的。', core: ['zy.heming', 'zy.xianwai', 'zy.quburikou', 'zy.shimian'] },
     { name: '长歌', text: '太古遗音与神奇秘谱，移宫一步补满两音，泛音双弹，余音绕梁三日不绝。', core: ['zy.yiyin', 'zy.miyin', 'zy.tiaozhen', 'zy.raoliang'] },

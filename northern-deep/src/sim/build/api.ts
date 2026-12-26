@@ -1,5 +1,5 @@
 // 构筑契约。sim/build 实现 compileLoadout 与内容注册表；progress / ui / expedition 使用。
-import type { BaitTag, GearSlot, SchoolId, SpeciesId, Tier } from '../../core/types';
+import type { BaitTag, GearSlot, SchoolId, SpeciesId, Tech, Tier } from '../../core/types';
 import type { ActiveSkill, CompanionInst, Loadout, Passive, SongDef, StatMods } from '../fight/api';
 
 export interface GearDef {
@@ -19,7 +19,7 @@ export interface BaitDef { id: string; name: string; tags: BaitTag[]; tier: Tier
  */
 export interface SkillNode { id: string; school: SchoolId; kind: 'active' | 'passive' | 'heart' | 'ult'; row: number; col: number; need: number; max: number }
 export const SLOT_LV = { actives: [1, 1, 4, 10], hearts: [8, 45], ult: 12, bond: 20, souls: [1, 5, 12, 22, 34, 46], companions: [6, 18, 40] } as const;
-export interface SchoolDef { id: SchoolId; name: string; motto: string; desc: string; color: string; ink: string; nodes: SkillNode[]; /** 入门：本派投 1 点即得，不占技能格；≥8、≥16 点各升一级。本派的流派资源由它产生 */ core?: Passive; /** 最怕什么（界面与图鉴提示用） */ fear?: string; /** 两三条走得通的极限路线：名字与关键件 */ routes?: { name: string; text: string; core: string[] }[] }
+export interface SchoolDef { id: SchoolId; name: string; motto: string; desc: string; color: string; ink: string; nodes: SkillNode[]; /** 入门：本派投 1 点即得，不占技能格；≥8、≥16 点各升一级。本派的流派资源由它产生 */ core?: Passive; /** 最怕什么（界面与图鉴提示用） */ fear?: string; /** 得势 / 失势的手法：拆中 like 类招 9 秒内更凶，它出 hate 类招 9 秒内施展不开 */ like?: Tech[]; hate?: Tech[]; /** 两三条走得通的极限路线：名字与关键件 */ routes?: { name: string; text: string; core: string[] }[] }
 /** 一套方案（存档里存 5 套） */
 export interface Preset {
   name: string;

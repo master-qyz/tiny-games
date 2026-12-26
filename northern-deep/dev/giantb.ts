@@ -39,6 +39,9 @@ function stepSim() { // 放手段松开一切，其余交给机器人
   for (const e of sim!.drain()) if (e.k === 'giant' && e.what !== 'heart') { log.push(`${s.t.toFixed(1)} ${e.what}${e.v ?? ''}`); }
   s.line.hp = s.line.hpMax; s.line.hook = 0; Object.assign(s.giant!.d, forced);
 }
+let hid: import('three').Object3D | null = null; const box = new THREE.Box3();
+/** 船体那一组：boat.object 里最长的那个孩子 */
+const hull = () => { if (hid?.parent === boat.object) return hid; let m = 0; for (const c of boat.object.children) { if (!(c as { isGroup?: boolean }).isGroup) continue; const l = box.setFromObject(c).getSize(look.clone()).length(); if (l > m) { m = l; hid = c; } } return hid; };
 async function go(n: Spec) {
   S = { ...n }; const id = S.id ?? 'xingluo', H = HOME[id]!, def = REGIONS[H.r]; view?.dispose(); view = null; log.length = 0;
   if (cur !== H.r) { land?.dispose(); land = await buildLand(engine, def, H.flags); engine.scene.add(land.group); sky.setLook(def.sky); ocean.setLook(def.sea, def.seabed.depth); ocean.setShore(land.heightTex, land.bounds, land.heightAt); fx.setSea(ocean, def.sea); fx.setBed(def.seabed.depth); cur = H.r; }
@@ -57,10 +60,10 @@ b.onFrame((f) => {
   const e = env.s, s = sim.state, g = s.giant!, d = g.d, B = s.boat, F = s.fish; env.tick(f.dt); if (S.t ?? HOME[S.id ?? 'xingluo']!.t) env.setTime(S.t ?? HOME[S.id ?? 'xingluo']!.t); sky.update(e, f); ocean.update(e, f); land.update(e, f);
   const sh = SHIPS[S.ship ?? HOME[S.id ?? 'xingluo']!.ship]; rideWaves((x, z) => ocean.heightAt(x, z), B.x, B.z, B.yaw, sh.len, sh.beam, f.dt, ride); Object.assign(pose, { x: B.x, y: ride.y, z: B.z, yaw: B.yaw, pitch: ride.pitch, roll: ride.roll + B.roll * 0.5, speed: B.speed, steer: B.steer });
   // 主循环要照做的两条：站灯塔（stand）与飞在天上（alt）
-  const ship = boat.object.children[0]; if (d.stand) { Object.assign(pose, { x: d.sx, y: d.sy ?? 24, z: d.sz, pitch: 0, roll: 0, speed: 0, yaw: s.viewYaw }); } else if (d.alt) Object.assign(pose, { y: d.alt, pitch: d.pitch, roll: d.bank, speed: 0 });
+  const ship = d.stand ? hull() : null; if (d.stand) { const q = sh.stand, c = Math.cos(s.viewYaw), n = Math.sin(s.viewYaw); Object.assign(pose, { x: d.sx! - (q[0] * c + q[2] * n), y: d.sy! - q[1], z: d.sz! - (q[2] * c - q[0] * n), pitch: 0, roll: 0, speed: 0, yaw: s.viewYaw }); } else if (d.alt) Object.assign(pose, { y: d.alt, pitch: d.pitch, roll: d.bank, speed: 0 });
   if (!d.stand && !d.alt && pose.speed > 0.3) { const m = boat.marks, v = pose.speed / 9, k = sh.beam / 2; ocean.disturb(m.bow.x, m.bow.z, 0.55 * k + 0.4, 0.15 * v); ocean.foam(m.stern.x, m.stern.z, 0.8 * k + 0.35, 0.22 * v); }
   view.update(f, s); const y = F.y > 0 ? F.y + ocean.heightAt(F.x, F.z) : ocean.heightAt(F.x, F.z) + F.y; line.on = !d.noline && s.phase !== 'done'; line.end.set(F.x, y, F.z); line.tension = s.line.tension; line.vib = s.line.vib; line.ice = s.line.ice; line.heat = s.line.heat; angler.lean = s.rod.lean; angler.bend = s.rod.bend; angler.strain = s.line.tension; angler.face = s.viewYaw; angler.reel = s.line.reelSpeed; if (d.alt) angler.mode = 'steer'; else angler.mode = 'fight';
-  boat.object.visible = S.boat !== 0; boat.update(f, pose, angler, line); if (ship) ship.visible = !d.stand; fx.update(f);
+  boat.object.visible = S.boat !== 0; boat.update(f, pose, angler, line); if (ship) ship.visible = false; else if (hid) { hid.visible = true; hid = null; } fx.update(f);
   // 常规越肩机位 × (1-w) + hint × w
   const a = s.viewYaw, fx0 = -Math.sin(a), fz0 = -Math.cos(a), L = sh.len; eye.set(B.x - fx0 * (3.6 + L * 0.2 + 26) + Math.cos(a) * 4, pose.y + 12, B.z - fz0 * (3.6 + L * 0.2 + 26) - Math.sin(a) * 4); look.set(B.x + fx0 * 30, 0, B.z + fz0 * 30); let fov = 53; const c = view.cam; if (c) { const k = clamp(c.w); eye.lerp(c.pos, k); look.lerp(c.look, k); fov = lerp(fov, c.fov ?? fov, k); }
   if (S.cam === 'free') { eye.set(S.cx ?? 0, S.cy ?? 6, S.cz ?? 30); look.set(S.lx ?? 0, S.ly ?? 2, S.lz ?? 0); fov = S.fov ?? 50; } cam.position.copy(eye); cam.up.set(0, 1, 0); cam.lookAt(look); if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }

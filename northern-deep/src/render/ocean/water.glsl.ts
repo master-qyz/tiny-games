@@ -61,7 +61,7 @@ vec2 rainGrad(vec2 p) { vec2 g = vec2(0.0);
 /** 屏幕空间反射。返回 rgb + 置信度；a<0 表示屏幕内看到的是天空 */
 vec4 ssr(vec3 wp, vec3 R, float dist) { // 步进不加抖动：没有时域累积来抹平，抖动只会变成满海的椒盐点；漏掉的细节交给四次折半细化
   vec3 o = (uView * vec4(wp, 1.0)).xyz, d = mat3(uView) * R; if (d.z > 0.85) return vec4(0.0);
-  float len = min(1400.0, 60.0 + dist * 14.0); if (o.z + d.z * len > -uNear) len = (-uNear - o.z) / d.z * 0.98; vec3 e = o + d * len;
+  float len = min(1600.0, 320.0 + dist * 30.0); if (o.z + d.z * len > -uNear) len = (-uNear - o.z) / d.z * 0.98; vec3 e = o + d * len;
   vec4 a = uProj * vec4(o, 1.0), b = uProj * vec4(e, 1.0); float k0 = 1.0 / a.w, k1 = 1.0 / b.w; vec2 u0 = a.xy * k0 * 0.5 + 0.5, u1 = b.xy * k1 * 0.5 + 0.5, du = u1 - u0;
   vec2 lim = mix((vec2(0.0) - u0) / du, (vec2(1.0) - u0) / du, step(0.0, du)); float tm = min(1.0, min(lim.x, lim.y)); if (tm <= 0.0) return vec4(0.0);
   float tp = 0.0;
@@ -154,9 +154,9 @@ void main() {
     else if (b.x == 3.0) { float v = abs(d.x * -cos(b.y) + d.y * sin(b.y)) / a.z, u = abs(dot(d, vec2(-sin(b.y), -cos(b.y)))) / b.z, e = 1.0 - smoothstep(0.6, 1.0, u); ft += exp(-9.0 * (v - 1.05) * (v - 1.05)) * 0.75 * e * (0.5 + gm.b); throat = max(throat, (1.0 - smoothstep(0.1, 0.95, v)) * 0.75 * e); } }
   body *= 1.0 - 0.82 * throat;
   // 尾流：再厚也留着网眼，被大块噪声撕成一绺一绺，底下是打进水里的气泡，发亮发青
-  float wk = 0.0; if (fld.r > 0.003) { float wn = texture2D(uFoamT, p0 * 0.083 + 0.17).b * 0.6 + gm.b * 0.4; wk = (1.0 - exp(-fld.r * 1.5)) * (0.42 + 0.78 * smoothstep(0.32, 0.66, wn)); }
+  float wk = 0.0; if (fld.r > 0.003) { float wn = texture2D(uFoamT, p0 * 0.083 + 0.17).b * 0.6 + gm.b * 0.4; wk = (1.0 - exp(-fld.r * 1.5)) * (0.42 + 0.78 * smoothstep(0.32, 0.66, wn)) * (1.0 - 0.8 * uSea.y * uSea.y); }
   float cov = sat((fc * A + ft + fs + wk) * (1.0 - ice)), fw = 0.16 + 0.34 * sat(foot * 0.45), fh, fm2 = foamMask(p0 + (vP.xz - p0) * 0.3, cov, fw, fh);
-  body += sssC * (uSunCol * 0.05 + uSkyAmb * 0.13) * sat(cov * 0.8 + fld.r * 0.9 + fld.b * 0.55 + boil * 0.4); // 沫下气泡让水发亮发青
+  body += sssC * (uSunCol * 0.05 + uSkyAmb * 0.13) * sat(cov * 0.8 + (fld.r * 0.9 + fld.b * 0.55) * (1.0 - 0.85 * uSea.y * uSea.y) + boil * 0.4); // 沫下气泡让水发亮发青
   // ── 反射 ──
   float NVr = max(dot(N, V), 0.0); vec3 Nr = normalize(N + vec3(V.x, 0.0, V.z) * sig * 0.95 * (1.0 - NVr)); vec3 R = reflect(-V, Nr); R.y = abs(R.y) + 0.004; R = normalize(R);
   float F = 0.02 + 0.98 * pow(1.0 - NVr, 5.0 * exp(-2.69 * sig)) / (1.0 + 22.7 * pow(sig, 1.5)); float rough = clamp(sqrt(alpha) * 0.72, 0.0, 0.8);

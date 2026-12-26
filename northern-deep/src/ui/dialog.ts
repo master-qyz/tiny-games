@@ -23,7 +23,7 @@ export class Dialog {
     // 奇遇卡先按写满的样子量一次高，免得字一句句出来时纸一截截长
     if (this.enc) { this.nm.textContent = this.enc; this.prev.append(...l.slice(0, -1).map((x) => h('p', null, x.text))); this.text.textContent = l[l.length - 1]!.text; if (ask) this.options(ask); this.box.style.minHeight = `${this.box.offsetHeight}px`; empty(this.prev); } this.onChange(); this.show(); }
   private show() {
-    const l = this.lines[this.i]!, d = npc(l.who), you = l.who === 'you' || (!l.who && !!l.choices), mood = (l.mood ?? 'calm') as MoodId; empty(this.face); empty(this.ch); cls(this.box, 'you', you); cls(this.box, 'plain', !d); cls(this.box, 'narr', !l.who); if (d) this.face.append(svg(faceSvg(d.face, mood, d.color))); if (this.enc && this.i) this.prev.append(h('p', null, this.lines[this.i - 1]!.text)); this.nm.textContent = this.enc || (d ? d.name : l.who === 'you' ? '你' : l.who ?? ''); if (d?.title && !this.enc) this.nm.append(h('small', null, d.title));
+    const l = this.lines[this.i]!, d = npc(l.who), you = l.who === 'you' || (!l.who && !!l.choices), mood = (l.mood ?? 'calm') as MoodId; empty(this.face); empty(this.ch); cls(this.el, 'asking', false); cls(this.box, 'you', you); cls(this.box, 'plain', !d); cls(this.box, 'narr', !l.who); if (d) this.face.append(svg(faceSvg(d.face, mood, d.color))); if (this.enc && this.i) this.prev.append(h('p', null, this.lines[this.i - 1]!.text)); this.nm.textContent = this.enc || (d ? d.name : l.who === 'you' ? '你' : l.who ?? ''); if (d?.title && !this.enc) this.nm.append(h('small', null, d.title));
     this.full = Array.from(l.text); empty(this.text); this.spans = this.full.map((c) => { const s = h('span', null, c); this.text.append(s); return s; }); this.n = 0; this.acc = 0; this.typing = true; this.guard = 0.12; cls(this.more, 'on', false); if (this.skipping) this.fast();
   }
   private fast() { if (this.typing) { for (const s of this.spans) s.className = 'v'; this.n = this.spans.length; this.typed(); } else if (this.skipping) this.next(); }
@@ -32,7 +32,7 @@ export class Dialog {
   }
   /** 列出选项，返回第一个能选的 */
   private options(l: DialogLine): number {
-    empty(this.ch); let ok = -1; l.choices!.forEach((c, i) => { const off = l.offs?.[i], note = off || l.notes?.[i], b = h('button.d-opt', { 'data-f': 'c' + i, class: off ? 'no' : '', 'aria-disabled': !!off, onclick: () => { if (off) { this.audio.play('ui.deny'); replay(b, 'shake'); sayNo(off); return; } this.audio.play('ui.tap'); this.pick = i; this.next(true); } }, h('em.key', null, String(i + 1)), h('span', null, c), note && h('small', null, note)); if (!off && ok < 0) ok = i; this.ch.append(b); });
+    empty(this.ch); cls(this.ch, 'many', l.choices!.length > 4 && !this.enc); cls(this.el, 'asking', true); let ok = -1; l.choices!.forEach((c, i) => { const off = l.offs?.[i], note = off || l.notes?.[i], b = h('button.d-opt', { 'data-f': 'c' + i, class: off ? 'no' : '', 'aria-disabled': !!off, onclick: () => { if (off) { this.audio.play('ui.deny'); replay(b, 'shake'); sayNo(off); return; } this.audio.play('ui.tap'); this.pick = i; this.next(true); } }, h('em.key', null, String(i + 1)), h('span', null, c), note && h('small', null, note)); if (!off && ok < 0) ok = i; this.ch.append(b); });
     // 全都选不了时给一条退路，免得人困在这一页上
     if (ok < 0) { ok = l.choices!.length; this.ch.append(h('button.d-opt', { 'data-f': 'c' + ok, onclick: () => { this.audio.play('ui.tap'); this.pick = -1; this.next(true); } }, h('em.key', null, String(ok + 1)), h('span', null, '算了'))); } return ok;
   }

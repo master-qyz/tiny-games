@@ -35,12 +35,13 @@ export class Stage {
     this.boat = createBoat(this.engine, 'sanban'); this.boat.sea = (x, z) => this.ocean.heightAt(x, z); this.boat.light = this.engine.points[0];
     this.fx = createFx(this.engine); this.engine.camera.near = 0.2; this.engine.camera.updateProjectionMatrix();
   }
+  /** 换海途中旧岛已释放、新岛未建好，这段时间不碰岛的画面 */ private swapping = false;
   get loaded() { return !!this.land; }
   async load(id: RegionId, flags: Record<string, number>, seed: number, at: { day: number; time: number }, onProgress: (k: number) => void = () => {}) {
     const same = this.region?.id === id && this.land;
     if (!same) {
-      this.fx.clear(); this.fx.fight(null, []); this.land?.dispose(); this.region = REGIONS[id];
-      this.land = await buildLand(this.engine, this.region, flags, onProgress); this.engine.scene.add(this.land.group);
+      this.fx.clear(); this.fx.fight(null, []); this.swapping = true; if (this.land) { this.land.group.removeFromParent(); this.land.dispose(); } this.region = REGIONS[id];
+      this.land = await buildLand(this.engine, this.region, flags, onProgress); this.engine.scene.add(this.land.group); this.swapping = false;
       this.sky.setLook(this.region.sky); this.ocean.setLook(this.region.sea, this.region.seabed.depth); this.ocean.setShore(this.land.heightTex, this.land.bounds, this.land.heightAt); this.ocean.features.length = 0;
       this.fx.setSea(this.ocean, this.region.sea); this.fx.setBed(this.region.seabed.depth);
       this.env = createEnv(this.region, seed + at.day); this.life = createLife(this.region, seed + at.day, { depthAt: (x, z) => this.depthAt(x, z) });
@@ -71,7 +72,7 @@ export class Stage {
     if (v > 0.25) for (const q of [m.portBow, m.starBow]) o.foam(q.x, q.z, 0.35 * k + 0.35, 0.12 * v * n);
   }
   /** 世界的画面部分：天 → 海 → 岛。env 的推进由主循环决定 */
-  world(e: EnvState, f: FrameInfo, dt: number) { this.split = damp(this.split, this.splitOn ? 1 : 0, 6, dt); if (!this.fighting) this.ocean.split.on = this.split < 0.01 ? 0 : this.split; this.sky.update(e, f); this.ocean.update(e, f); this.land.update(e, f); }
+  world(e: EnvState, f: FrameInfo, dt: number) { this.split = damp(this.split, this.splitOn ? 1 : 0, 6, dt); if (!this.fighting) this.ocean.split.on = this.split < 0.01 ? 0 : this.split; this.sky.update(e, f); this.ocean.update(e, f); if (!this.swapping) this.land.update(e, f); }
   get splitK() { return this.split; }
   /** 船、人、弦 */
   crew(f: FrameInfo) { this.boat.update(f, this.pose, this.angler, this.line); this.boat.rodTip(this.tip); }

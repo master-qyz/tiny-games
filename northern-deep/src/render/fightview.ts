@@ -65,6 +65,13 @@ export function createFightView(d: FightDeps): FightView {
   };
   const project = (p: THREE.Vector3, o: Pt) => { a.copy(p).project(cam); const c = engine.renderer.domElement, W = c.clientWidth || innerWidth, H = c.clientHeight || innerHeight; o[0] = (a.x * 0.5 + 0.5) * W; o[1] = (0.5 - a.y * 0.5) * H; o[2] = a.z < 1 && Math.abs(a.x) < 1.05 && Math.abs(a.y) < 1.05 ? 1 : 0; return o; };
 
+  /** 模拟里的鱼是一个点，贴到船边时画面上几米长的身子会插进船舱。把它沿船舷推到外侧；从龙骨底下穿过去的不管 */
+  const off = V(); let sideK = 1;
+  const clearHull = (x: number, z: number, yaw: number, y: number, len: number, blen: number, beam: number, dt: number, now: boolean) => {
+    const c = Math.cos(yaw), q = Math.sin(yaw), lx = x * c - z * q, lz = x * q + z * c, hb = beam * 0.5 + 0.3 + len * 0.13, hl = blen * 0.5 + 0.4 + len * 0.3, u = lz / hl; if (lx * sideK < -0.3 * hb) sideK = -sideK;
+    const lim = Math.abs(u) < 1 ? hb * Math.sqrt(1 - u * u) : 0, k = (1 - smooth(1 + beam * 0.2, 2 + beam * 0.35 + len * 0.15, -y)) * Math.max(0, lim - lx * sideK) * sideK, r = now ? 1 : k1(7, dt); off.x += (k * c - off.x) * r; off.z += (-k * q - off.z) * r;
+  };
+
   function update(f: FrameInfo, s: FightState, ev: readonly FightEvent[], o: FightFrame) {
     if (dead) return; const dt = clamp(f.dt, 0, 0.1), real = clamp(o.real, 0, 0.1), Q = s.fish, B = s.boat; if (!fish || inst !== Q.inst) swap(s); const len = Q.inst.len, blen = boat.length, first = !seen; seen = true;
     // ── 船 ──
@@ -85,7 +92,7 @@ export function createFightView(d: FightDeps): FightView {
     hurt = Math.max(0, hurt - dt * 2.6); if (!s.bite) shade = Math.max(0, shade - dt * 1.6); const landed = s.outcome === 'landed', lost = s.phase === 'done' && !landed;
     // ── 鱼 ── 挂在手里的小鱼、靠在船边的大鱼都从模拟的最后位置接过去
     const small = len < 1.35, vh = Math.hypot(Q.vx, Q.vz), fw = -Q.vx * Math.sin(Q.yaw) - Q.vz * Math.cos(Q.yaw), air = Q.y > 0.05; if (first) yaw0 = Q.yaw;
-    turn = damp(turn, dt > 0 ? clamp((wrapPi(Q.yaw - yaw0) / dt) * 0.42, -1, 1) : 0, 8, dt); yaw0 = Q.yaw; fpos.set(Q.x, seaY(Q.y, h(Q.x, Q.z)), Q.z); if (lost) { gone += dt; fpos.x -= Math.sin(Q.yaw) * gone * (3 + len * 0.5); fpos.z -= Math.cos(Q.yaw) * gone * (3 + len * 0.5); fpos.y -= gone * (1.2 + len * 0.2); }
+    turn = damp(turn, dt > 0 ? clamp((wrapPi(Q.yaw - yaw0) / dt) * 0.42, -1, 1) : 0, 8, dt); yaw0 = Q.yaw; clearHull(Q.x - B.x, Q.z - B.z, B.yaw, Q.y, len, blen, d.beam ?? blen * 0.28, dt, first); const fx0 = Q.x + off.x, fz0 = Q.z + off.z; fpos.set(fx0, seaY(Q.y, h(fx0, fz0)), fz0); if (lost) { gone += dt; fpos.x -= Math.sin(Q.yaw) * gone * (3 + len * 0.5); fpos.z -= Math.cos(Q.yaw) * gone * (3 + len * 0.5); fpos.y -= gone * (1.2 + len * 0.2); }
     pit = damp(pit, s.phase === 'broken' ? 0 : clamp(Math.atan2(Q.vy, air ? Math.max(0.6, vh) : Math.max(1.4 + len * 0.3, Math.abs(fw))), -1.25, 1.25) * (air ? 1 : 0.7), air ? 11 : 5, dt); over = damp(over, landed ? 1 : 0, 5, real);
     const O = fish!.object, limp = s.phase === 'broken' || (landK > 0.55 && !small) ? 1 : 0; O.visible = !d.giant;
     if (landed && small && over > 0.02) { spinA += dt * 0.7; boat.palm(hold); hold.y -= 0.16 + len * 0.42; fpos.lerp(hold, over); O.position.copy(fpos); O.rotation.set(lerp(pit, 1.45, over), Q.yaw + Math.sin(spinA) * 0.6 * over + (wrapPi(B.yaw + 1.2 - Q.yaw)) * over, 0, 'YXZ'); } // 头上尾下，慢慢转着给人看
@@ -102,7 +109,7 @@ export function createFightView(d: FightDeps): FightView {
     const biting = s.phase === 'bite', snapped = s.outcome === 'snapped' || s.outcome === 'released', T = s.line.tension; boat.dip = damp(boat.dip, biting ? (s.bite?.state === 'take' ? 1 : s.bite?.state === 'nibble' ? 0.28 : 0) : 0, 10, dt);
     if (biting && o.hook && s.bite?.state !== 'take') lineEnd.set(o.hook.x, h(o.hook.x, o.hook.z) - o.hook.depth, o.hook.z); else if (lost && !snapped) { boat.rodTip(tip); lineEnd.lerp(b.copy(tip).setY(tip.y - 1.6), k1(3.5, dt)); } else lineEnd.copy(mouth);
     const ls: LineState = X?.line ?? LS, ap: AnglerPose = X?.angler ?? AP, rs = s.line.reelSpeed; ls.end.copy(lineEnd); Object.assign(ls, { on: !snapped, tension: lost ? 0.02 : landed ? 0.12 : T, vib: s.phase === 'done' ? 0.05 : s.line.vib, color: o.color, charge: s.line.shock, ice: s.line.ice, heat: s.line.heat });
-    Object.assign(ap, { mode: biting ? 'wait' : landed ? (small ? 'land' : 'cheer') : landK >= 0 ? 'land' : lost ? 'idle' : 'fight', k: landed ? 1 : Math.max(0, landK) * 0.55, lean: s.rod.lean, reel: rs > 0.15 ? clamp(rs / 2.6, 0.2, 1.3) : 0, give: rs < -0.4 || s.line.out > s.line.dist + 2, bend: s.phase === 'done' ? 0.05 : s.rod.bend, strain: smooth(0.62, 1.08, T), face: s.viewYaw });
+    Object.assign(ap, { mode: biting ? 'wait' : landed ? (small ? 'land' : 'cheer') : landK >= 0 ? 'land' : lost ? 'idle' : 'fight', k: landed ? 1 : Math.max(0, landK) * 0.55, lean: s.rod.lean, reel: rs > 0.15 ? clamp(rs / 2.6, 0.2, 1.3) : 0, give: rs < -0.4 || s.line.out > s.line.dist + 2, bend: s.phase === 'done' ? 0.05 : s.rod.bend, strain: smooth(0.62, 1.08, T), face: s.viewYaw + clamp(wrapPi(Math.atan2(A.x - mouth.x, A.z - mouth.z) - s.viewYaw), -1.3, 1.3) * (seen && !landed ? 1 - smooth(3 + blen * 0.35, 8 + blen * 0.4, Math.hypot(mouth.x - A.x, mouth.z - A.z)) : 0) }); // 鱼到船边时人朝着它，竿梢才伸得出舷外
     if (!X) boat.update(f, bp, ap, ls); boat.rodTip(tip); boat.head(A);
     // ── 特效与海面 ──
     hull.update(dt, boat.marks, { speed: B.speed, yaw: B.yaw, len: blen, beam: d.beam ?? blen * 0.28, slam: ride.slam, wet: ride.wet });
@@ -134,14 +141,14 @@ export function createFightView(d: FightDeps): FightView {
     // 起鱼：从舷外低处绕到人前
     if (w.hero > 0.002) { const sm = len < 1.35, th = lerp(0.7, sm ? 2.55 : 1.35, smooth(0.25, 1, landK < 0 ? 1 : landK)), R = (sm ? 2.7 : 3.4 + len * 0.95) + blen * 0.02; a.copy(stand).addScaledVector(fwd, -Math.cos(th) * R).addScaledVector(right, Math.sin(th) * R); a.y = Math.max(stand.y - (sm ? 0.25 : 0.4) + big * 5, h(a.x, a.z) + 0.6); if (sm) { b.copy(stand); b.y -= 0.42; b.lerp(at, landK > 0.6 ? 0.42 : 0.5); } else { b.lerpVectors(stand, at, 0.6); b.y += 0.2; } mix(w.hero, a, b, sm ? 40 : 46); }
     // 水下与分水镜：在鱼的斜后方，朝向与越肩一致，玩家的左右不会反
-    if (w.under > 0.002) { const r = 1.5 + len * 1.55; a.copy(at).addScaledVector(fwd, -r).addScaledVector(right, r * 0.36); a.y = Math.min(at.y + 0.25 + len * 0.22, h(a.x, a.z) - 0.4); b.copy(at).addScaledVector(fwd, len * 0.1); b.y += len * 0.04; mix(w.under, a, b, 50); }
+    if (w.under > 0.002) { const r = 1.15 + len * 1.3; a.copy(at).addScaledVector(fwd, -r).addScaledVector(right, r * 0.42); a.y = Math.min(at.y + 0.25 + len * 0.22, h(a.x, a.z) - 0.4); b.copy(at).addScaledVector(fwd, len * 0.1); b.y += len * 0.04; mix(w.under, a, b, 50); }
     if (w.split > 0.002) { const r = 2.6 + len * 1.9; a.copy(at).addScaledVector(fwd, -r).addScaledVector(right, r * 0.32); a.y = h(a.x, a.z) + 0.02; b.copy(at).addScaledVector(fwd, len * 0.3); b.y = lerp(a.y, at.y, 0.5); mix(w.split, a, b, 56); } ocean.split.on = w.split;
     if (lost && doneT > 0.2) { b.copy(stand).addScaledVector(fwd, 9); b.y = stand.y - 0.5; mix(smooth(0.2, 1.6, doneT), P.clone(), b, 46); }
     if (w.under < 0.3 && w.split < 0.3) P.y = Math.max(P.y, h(P.x, P.z) + 0.55);
     want.fov = fov; want.cutaway = w.hero;
     // 平滑：先跟着船平移，再趋近目标
     const mv = a.set(B.x, 0, B.z).sub(last); last.set(B.x, 0, B.z); if (!cs.on) { cs.on = true; cs.pos.copy(cam.position); cam.getWorldDirection(b); cs.look.copy(cam.position).addScaledVector(b, Math.max(8, cam.position.distanceTo(at))); cs.fov = cam.fov; } else if (mv.lengthSq() < 100) { cs.pos.add(mv); cs.look.add(mv); }
-    if (cut) { cs.pos.copy(P); cs.look.copy(L); cs.fov = fov; cut = false; } else { const fast = Math.max(w.jump, w.brk * 0.7), kp = k1(first ? 2 : 3.2 + 1.8 * fast, dt), kl = k1(4.5 + 6 * fast, dt); cs.pos.lerp(P, kp); cs.look.lerp(L, kl); cs.fov = damp(cs.fov, fov, 4, dt); }
+    if (cut) { cs.pos.copy(P); cs.look.copy(L); cs.fov = fov; cut = false; } else { const fast = Math.max(w.jump, w.brk * 0.7), kp = k1(first ? 2 : 3.2 + 3.4 * fast, dt), kl = k1(4.5 + 6 * fast, dt); cs.pos.lerp(P, kp); cs.look.lerp(L, kl); cs.fov = damp(cs.fov, fov, 4 + 5 * fast, dt); }
     if (view.shot === 'split' && w.split > 0.6) cs.pos.y = lerp(cs.pos.y, h(cs.pos.x, cs.pos.z) + 0.02, 0.6);
     trauma = Math.max(0, trauma - dt * 1.7); const tr = reduced ? 0 : trauma * trauma * view.shakeK, t = doneT + engine.time;
     if (view.drive > 0) { const k = view.drive; if (k >= 1) { cam.position.copy(cs.pos); cam.fov = cs.fov; } else { cam.position.lerp(cs.pos, k); cam.fov = lerp(cam.fov, cs.fov, k); } cam.up.copy(up); cam.lookAt(cs.look); cam.rotateZ((-B.roll * 0.12 - s.rod.lean[0] * 0.012) * (1 - w.hero) + tr * 0.03 * Math.sin(t * 47)); cam.rotateX(tr * 0.028 * Math.sin(t * 61 + 1)); cam.rotateY(tr * 0.028 * Math.sin(t * 53 + 2)); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }

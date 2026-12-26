@@ -33,11 +33,11 @@ const HERO: Record<RegionId, Shot> = {
 const sky = createSky(engine), ocean = createOcean(engine), boat = createBoat(engine, (P.get('ship') as ShipId) ?? 'sanban'); boat.sea = (x, z) => ocean.heightAt(x, z);
 let region: RegionDef, land: LandView | null = null, env: EnvSimPlus, flagKey = '', S: Shot = {}, fishes: { v: FishView; r: number; y: number; w: number; p: number; cx: number; cz: number }[] = [], schools: { v: SchoolView; x: number; z: number; y: number }[] = [];
 const ride = newRide(), pose: BoatPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, speed: 0, throttle: 0, steer: 0, sail: 1 }, angler: AnglerPose = { mode: 'steer' }, line: LineState = { on: false, end: new THREE.Vector3(), tension: 0, vib: 0 };
-const look = new THREE.Vector3(), eye = new THREE.Vector3(); let camSet: ((dt: number) => void) | null = null, loadMs = 0; const marks: number[] = [];
+const look = new THREE.Vector3(), eye = new THREE.Vector3(); let camSet: ((dt: number) => void) | null = null, loadMs = 0; const marks: [k: number, ms: number][] = [];
 
 async function load(id: RegionId, flags: string) {
   const key = id + '|' + flags; if (key === flagKey) return; flagKey = key; const fl: Record<string, number> = Object.fromEntries(flags.split(',').filter(Boolean).map((s) => { const [k, v] = s.split(':'); return [k!, Number(v ?? 1)]; })); if (id === 'beiming' && !('home_north' in fl)) fl.home_north = 1;
-  land?.dispose(); region = REGIONS[id]; env = createEnv(region, 7); marks.length = 0; const t0 = performance.now(); land = await buildLand(engine, region, fl, (k) => marks.push(k)); loadMs = performance.now() - t0; engine.scene.add(land.group);
+  land?.dispose(); region = REGIONS[id]; env = createEnv(region, 7); marks.length = 0; const t0 = performance.now(); land = await buildLand(engine, region, fl, (k) => marks.push([Math.round(k * 100) / 100, Math.round(performance.now() - t0)])); loadMs = performance.now() - t0; engine.scene.add(land.group);
   sky.setLook(region.sky); ocean.setLook(region.sea, region.seabed.depth); ocean.setShore(land.heightTex, land.bounds, land.heightAt);
 }
 const dropFish = () => { for (const f of fishes) f.v.dispose(); for (const s of schools) s.v.dispose(); fishes = []; schools = []; };
@@ -85,7 +85,7 @@ b.onFrame((f) => {
   camSet(dt); const near = S.view === 'top' || S.view === 'harbor'; cam.getWorldDirection(look); if (near) engine.setShadowFocus(cam.position.x + look.x * 70, 4, cam.position.z + look.z * 70, 75); else engine.setShadowFocus(lerp(cam.position.x, pose.x, 0.7) + look.x * 22, 2, lerp(cam.position.z, pose.z, 0.7) + look.z * 22, 38);
 });
 W.__scene = {
-  go, get ms() { return loadMs; }, marks, U, get land() { return land; }, get env() { return env?.s; }, ocean, sky, boat, pose,
+  go, get ms() { return loadMs; }, marks, U, engine, get land() { return land; }, get env() { return env?.s; }, ocean, sky, boat, pose,
   info: () => { const i = engine.renderer.info; return { calls: i.render.calls, tris: Math.round(i.render.triangles / 1e3) / 10, programs: i.programs?.length ?? 0, tex: i.memory.textures, geo: i.memory.geometries }; },
   async leak(rs: RegionId[] = ['qianyu', 'qingluo'], qs: QualityLevel[] = ['low', 'mid']) { const out: unknown[] = [], i = engine.renderer.info; for (let k = 0; k < 3; k++) { for (const r of rs) { await go({ r, warm: 0.1 }); engine.render(0.03); } for (const q of qs) { engine.setQuality(q); engine.render(0.03); engine.render(0.03); } out.push([i.memory.textures, i.memory.geometries, i.programs?.length]); } return out; },
 };

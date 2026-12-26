@@ -145,6 +145,7 @@ const heart = passive(S, 'ls.heart', '上善若水', () => '放线也是在打�
 export const LIUSHUI = pack(S, {
   name: '流水', motto: '抽刀断水水更流。', color: '#3f9fb5', ink: '#123c47',
   desc: '以退为进。放线积「潮」，收线时一浪一浪涌回去。它越想跑，你手里的潮越满。',
+  like: ['give', 'oppose'], hate: ['pluck', 'pump', 'chase'],
   fear: '冲船和贴底：它不往外跑，就没有潮可积。遇上小鱼，潮还没涨它先上船了。',
   routes: [
     { name: '远线', text: '退潮把鱼放到五十米开外，源远流长吃满八段，上善若水边放边磨，一次也不急着收。', core: ['ls.yinchao', 'ls.yuanliu', 'ls.yiyi', 'ls.heart'] },

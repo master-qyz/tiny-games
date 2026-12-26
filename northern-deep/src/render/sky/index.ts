@@ -100,7 +100,7 @@ export function createSky(engine: Engine): SkyView {
   }
   function weather(e: EnvState, dt: number, now: boolean) {
     const k = (v: number, t: number, s: number) => (now ? t : damp(v, t, s, dt));
-    const mist = e.fog; U.uFogDen.value = k(U.uFogDen.value, look.hazeDensity * (1 - 0.25 * e.rain) + mist * mist * 0.0034 + e.rain * 0.0004 + e.snow * 0.0016 + e.ash * 0.0007, 0.8);
+    const mist = e.fog; U.uFogDen.value = k(U.uFogDen.value, look.hazeDensity * (1 - 0.25 * e.rain) + mist * mist * 0.0034 + e.rain * 0.0004 + e.snow * 0.0012 + e.ash * 0.00025, 0.8);
     U.uFogHeight.value = k(U.uFogHeight.value, lerp(lerp(420, 85, Math.max(e.rain, e.snow * 0.5)), 58, smooth(0.1, 0.8, mist) * (1 - e.rain)), 0.8);
     U.uWind.value.set(-Math.sin(e.windDir) * e.wind, -Math.cos(e.windDir) * e.wind);
     U.uWet.value = k(U.uWet.value, clamp(e.rain * 1.6), e.rain > 0.05 ? 0.25 : 0.03); U.uSnow.value = k(U.uSnow.value, clamp((e.region === 'shuangmen' ? 0.55 : 0) + e.snow * 0.7), 0.05); U.uAsh.value = k(U.uAsh.value, clamp((e.region === 'chijiao' ? 0.25 : 0) + e.ash), 0.05);

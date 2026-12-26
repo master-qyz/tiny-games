@@ -153,7 +153,7 @@ export function buildFlora(c: IslandCtx): Part {
     fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const push = (b: Bin, i: number) => { const o = i * 16, s = Math.hypot(b.mat[o]!, b.mat[o + 2]!), k = ni * 4, c0 = i * 3; iP.array[k] = b.mat[o + 12]!; iP.array[k + 1] = b.mat[o + 13]!; iP.array[k + 2] = b.mat[o + 14]!; iP.array[k + 3] = s * b.size; iD.array[k] = b.imp; iD.array[k + 1] = b.col[c0]! * (b.mat[o]! > 0 ? 1 : -1); iD.array[k + 2] = b.col[c0 + 1]!; iD.array[k + 3] = b.col[c0 + 2]!; ni++; };
     for (const b of bins) {
-      const m0 = b.m0!, m1 = b.m1, g = b.spec.kind === 'ground', out0 = (g ? gd : f1) + 4, in1 = f1 * 0.85 - 4, out1 = f2 + 4, inI = (b.m1 ? f2 * 0.88 : f1 * 0.85) - 4; let n0 = 0, n1 = 0; const c0 = m0.instanceMatrix.count, c1 = m1?.instanceMatrix.count ?? 0;
+      const m0 = b.m0!, m1 = b.m1, g = b.spec.kind === 'ground', out0 = (g ? gd : f1) + 4, in1 = f1 * 0.92 - 4, out1 = f2 + 4, inI = (b.m1 ? f2 * 0.94 : f1 * 0.92) - 4; let n0 = 0, n1 = 0; const c0 = m0.instanceMatrix.count, c1 = m1?.instanceMatrix.count ?? 0;
       if (far) { if (b.imp >= 0) for (let i = 0; i < b.n; i++) push(b, i); }
       else for (const e of b.cells) {
         const d = Math.hypot(e.x - cx, e.y - cy, e.z - cz), dn = d - e.r, dx = d + e.r; if (g && dn > gd) continue; if (dn > inI && b.imp < 0 && !g && dn > out0) continue;

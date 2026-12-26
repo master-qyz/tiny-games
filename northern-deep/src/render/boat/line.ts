@@ -4,14 +4,15 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../../core/math';
 import { GLSL_ATMOS, LAYER, U } from '../shared';
 import type { LineState } from '../api';
+import { GLSL_SUB, SUB } from '../fx/sub';
 
 const NA = 60, NB = 26;
 const VS = /* glsl */ `
-attribute vec4 aT; attribute vec2 aU; uniform vec3 uCam, uSunDir; uniform vec2 uRes; uniform float uTime, uVib, uAmp, uRad, uTen; uniform vec4 uFx;
+attribute vec4 aT; attribute vec2 aU; uniform vec3 uCam, uSunDir; uniform vec2 uRes; uniform float uTime, uVib, uAmp, uRad, uTen, uSub; uniform vec4 uFx;
 varying vec3 vWp; varying vec4 vX; varying vec4 vK; varying float vS;
 void main(){
   vec3 t = normalize(aT.xyz), f = normalize(uCam - position), S = normalize(cross(t, f)); vec4 c = projectionMatrix * viewMatrix * vec4(position, 1.0);
-  float px = 2.0 * max(c.w, 0.05) / (projectionMatrix[1][1] * uRes.y), u = aU.x, res = uRes.y / 540.0;
+  float px = 2.0 * max(c.w, 0.05) / (projectionMatrix[1][1] * uRes.y), u = aU.x, res = uRes.y / (uSub > 0.5 ? 1100.0 : 540.0);
   float s1 = sin(3.14159 * u), s2 = sin(6.28318 * u), s3 = sin(9.42478 * u), s5 = sin(15.708 * u);
   float env = uVib * uAmp * (0.72 * s1 + 0.3 * abs(s2) + 0.16 * abs(s3)); // 驻波包络，越紧高次谐波越亮
   float d = uVib * uAmp * (s1 * 0.66 * sin(uTime * 41.0) + s2 * 0.3 * sin(uTime * 67.0 + 1.0) + s3 * 0.16 * sin(uTime * 97.0 + 2.0) + s5 * 0.06 * uTen * sin(uTime * 131.0));
@@ -20,21 +21,22 @@ void main(){
   vec3 h = normalize(uSunDir + f); float th = dot(t, h); vS = pow(max(0.0, 1.0 - th * th), 60.0); gl_Position = projectionMatrix * viewMatrix * vec4(vWp, 1.0);
 }`;
 const FS = /* glsl */ `
-${GLSL_ATMOS} uniform vec3 uSunCol, uSkyAmb, uCol, uGlowC; uniform float uTime, uTen, uVib, uWater; uniform vec4 uFx;
+${GLSL_ATMOS}${GLSL_SUB} uniform highp sampler2D uSubD; uniform vec2 uRes; uniform vec3 uAbsorb; uniform vec3 uSunCol, uSkyAmb, uCol, uGlowC; uniform float uTime, uTen, uVib, uWater; uniform vec4 uFx;
 varying vec3 vWp; varying vec4 vX; varying vec4 vK; varying float vS;
 float h1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
 float ns(float x){ float i = floor(x), f = fract(x); return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
 void main(){
   float L = vK.y, over = max(uTen - 1.0, 0.0), x = vX.x - vX.y; if (uFx.x > 0.0) x += (ns(L * 9.0 + uTime * 37.0) - 0.5) * 9.0 * uFx.x * (0.4 + ns(L * 2.0 - uTime * 11.0));
-  float ax = abs(x), core = vX.w * (1.0 + uFx.y * (0.9 * step(0.45, h1(floor(L * 7.0))) + 0.5)), a = (1.0 - smoothstep(core - 0.5, core + 0.6, ax)) * mix(vK.z, 1.0, 0.45);
-  float e = vX.z, gh = e > 1.0 ? smoothstep(0.6, 3.0, e) * 0.2 / sqrt(max(1.0 - pow(min(abs(vX.x) / e, 1.0), 2.0), 0.05)) * step(abs(vX.x), e) : 0.0;
-  vec3 lit = uCol * (uSunCol * (0.16 + vS * 1.5) + uSkyAmb * 0.75);
+  float ax = abs(x), core = vX.w * (1.0 + uFx.y * (0.9 * step(0.45, h1(floor(L * 7.0))) + 0.5)), a = (1.0 - smoothstep(core - 0.5, core + 0.6, ax)) * mix(vK.z, 1.0, 0.65);
+  float e = vX.z, gh = e > 1.0 ? smoothstep(0.6, 3.0, e) * 0.15 * (1.0 - pow(min(abs(vX.x) / e, 1.0), 4.0)) * step(abs(vX.x), e) : 0.0;
+  vec3 lit = uCol * (uSunCol * (0.2 + vS * 1.5) + uSkyAmb * 0.95);
   float g1 = smoothstep(0.32, 0.85, uTen), g2 = smoothstep(0.78, 1.02, uTen); vec3 gc = mix(vec3(1.0, 0.66, 0.3), vec3(1.25, 0.2, 0.06), g2); float fl = 1.0 + over * 5.0 * (ns(uTime * 23.0) - 0.3); gc = mix(gc, vec3(1.7, 0.62, 0.42), clamp(over * 3.5, 0.0, 1.0) * ns(uTime * 31.0 + L));
   float run = pow(0.5 + 0.5 * sin(L * 2.4 - uTime * (6.0 + 9.0 * uTen)), 6.0); // 沿弦奔走的亮点，指向鱼
   vec3 gl = gc * (g1 * (0.32 + 0.9 * uTen * uTen) * (0.75 + 0.6 * run) * fl) + uGlowC * (0.35 + 0.5 * uTen);
   gl += uFx.x * vec3(0.75, 0.8, 2.4) * (0.7 + 2.0 * step(0.8, ns(L * 3.0 - uTime * 19.0))) + uFx.y * vec3(0.25, 0.6, 0.9) * 0.6 + uFx.z * vec3(2.0, 0.55, 0.1) * (0.5 + 0.9 * ns(L * 4.0 - uTime * 5.0));
   float h = exp(-ax / max(vK.w * 0.3, 0.4)); float bk = floor(L * 3.0 - uTime * 0.25), bd = abs(fract(L * 3.0 - uTime * 0.25) - 0.5) / 3.0; float dew = step(0.72, h1(bk)) * (1.0 - smoothstep(0.0, 0.012, bd)) * (1.0 - smoothstep(core, core + 1.6, ax)) * (1.0 - g1) * uWater;
   vec3 col = lit * a + gl * (a * 1.15 + h * 0.34) + (gl * 0.8 + lit * 0.5) * gh + uSunCol * dew * 0.5; float al = clamp(a * (1.0 - 0.6 * g1) + gh * 0.35, 0.0, 1.0);
+  if (uSub > 0.5) { if (texture2D(uSubD, gl_FragCoord.xy / uRes).r < gl_FragCoord.z) discard; vec3 k; vec4 w = subFog(length(vWp - uCam), uSunCol, uSkyAmb, uAbsorb, k); col = col * 0.75 * k * w.w + w.rgb * al; }
   gl_FragColor = vec4(uWater > 0.5 ? atmos(col, vWp) * 1.0 : col, al); if (al + dot(col, vec3(1.0)) < 0.002) discard;
 }`;
 
@@ -43,7 +45,7 @@ export class LineView {
   above: THREE.Mesh; below: THREE.Mesh; ripple: THREE.Mesh; /** 入水点（世界坐标）与是否入水 */ entry = new THREE.Vector3(); inWater = false; length = 0;
   private u: Record<string, THREE.IUniform>; private pts = Array.from({ length: NA + NB + 4 }, () => new THREE.Vector3()); private vibS = 0; private tenS = 0; private look = { c: [0.8, 0.8, 0.8], r: 0.0026, glow: [0, 0, 0] };
   constructor(parent: THREE.Object3D) {
-    this.u = { ...(U as unknown as Record<string, THREE.IUniform>), uVib: { value: 0 }, uAmp: { value: 0.1 }, uRad: { value: 0.0026 }, uTen: { value: 0 }, uCol: { value: new THREE.Vector3(0.8, 0.8, 0.8) }, uGlowC: { value: new THREE.Vector3() }, uFx: { value: new THREE.Vector4() } };
+    this.u = { ...(U as unknown as Record<string, THREE.IUniform>), ...SUB, uVib: { value: 0 }, uAmp: { value: 0.1 }, uRad: { value: 0.0026 }, uTen: { value: 0 }, uCol: { value: new THREE.Vector3(0.8, 0.8, 0.8) }, uGlowC: { value: new THREE.Vector3() }, uFx: { value: new THREE.Vector4() } };
     const mk = (n: number, water: number, layer: number) => {
       const g = new THREE.BufferGeometry(), ix: number[] = []; for (const [k, s] of [['position', 3], ['aT', 4], ['aU', 2]] as const) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 2 * s), s).setUsage(THREE.DynamicDrawUsage)); for (let i = 0; i < n - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(ix);
       const m = new THREE.ShaderMaterial({ uniforms: { ...this.u, uWater: { value: water } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }); // 预乘：线身遮挡、辉光加色
@@ -70,7 +72,7 @@ export class LineView {
     const uE = wet ? dA / Math.max(0.1, dA + E.distanceTo(end)) : 1; const lA = this.write(this.above, 0, NA, NA, (i) => (i < nTip ? 0 : ((i - nTip) / (nA - 1)) * uE), 0);
     this.below.visible = wet; if (wet) { const b0 = NA; for (let i = 0; i < NB; i++) { const f = i / (NB - 1), p = P[b0 + i]!.lerpVectors(E, end, f); const c = slack * Math.min(1.2, E.distanceTo(end) * 0.1) * 4 * f * (1 - f); if (o.float) { p.x += Math.sin(f * 3 + t * 0.7) * 0.05 * f * slack; } else p.y -= c; } P[b0 + NB - 1]!.copy(end); this.write(this.below, b0, NB, NB, (i) => uE + (1 - uE) * (i / (NB - 1)), lA); }
     if (wet) { this.inWater = true; this.ripple.visible = true; const s = lerp(0.9, 2.2, clamp(ten * 0.6 + this.vibS * 0.7)); this.ripple.matrix.makeScale(s, 1, s).setPosition(E.x, E.y + 0.03, E.z); this.ripple.matrixWorld.copy(this.ripple.matrix); }
-    const L = this.look; u.uTen!.value = ten; u.uVib!.value = this.vibS * (0.35 + 0.65 * smooth(0.08, 0.5, ten)); u.uAmp!.value = Math.min(0.3, 0.035 + len * 0.0075); u.uRad!.value = L.r; (u.uFx!.value as THREE.Vector4).set(l.charge ?? 0, l.ice ?? 0, l.heat ?? 0, 0); const c = u.uCol!.value as THREE.Vector3; if (l.color !== undefined) { const q = new THREE.Color(l.color); c.set(q.r, q.g, q.b); } else c.set(L.c[0]!, L.c[1]!, L.c[2]!); (u.uGlowC!.value as THREE.Vector3).set(L.glow[0]!, L.glow[1]!, L.glow[2]!).multiplyScalar(0.55);
+    const L = this.look; u.uTen!.value = ten; u.uVib!.value = this.vibS * (0.35 + 0.65 * smooth(0.08, 0.5, ten)); u.uAmp!.value = Math.min(0.14, 0.02 + len * 0.0035); u.uRad!.value = L.r; (u.uFx!.value as THREE.Vector4).set(l.charge ?? 0, l.ice ?? 0, l.heat ?? 0, 0); const c = u.uCol!.value as THREE.Vector3; if (l.color !== undefined) { const q = new THREE.Color(l.color); c.set(q.r, q.g, q.b); } else c.set(L.c[0]!, L.c[1]!, L.c[2]!); (u.uGlowC!.value as THREE.Vector3).set(L.glow[0]!, L.glow[1]!, L.glow[2]!).multiplyScalar(0.55);
   }
   dispose() { for (const o of [this.above, this.below, this.ripple]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }
 }

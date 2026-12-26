@@ -1,6 +1,7 @@
 // 特效公共件：uniform、着色器片段、材质工厂、随机与向量小工具。
 import * as THREE from 'three';
 import { GLSL_ATMOS, U } from '../shared';
+import { GLSL_SUB, SUB } from './sub';
 
 export type V3 = THREE.Vector3;
 export type C3 = [number, number, number];
@@ -10,6 +11,9 @@ export const FXU = { uNow: { value: 0 }, uAtlas: { value: null as THREE.Texture 
 export const GLSL_LIGHT = /* glsl */ `
 uniform vec3 uSunCol, uSkyAmb, uGndAmb, uAbsorb; uniform float uFlash, uUnder, uBed;
 ${GLSL_ATMOS}
+#ifdef UNDER
+${GLSL_SUB}
+#endif
 // 白水、雾气的受光：环境 + 漫射 + 迎光时透亮。返回反照率为 1 时的出射亮度
 vec3 fxLight(vec3 wp, float fwd) {
   float k = max(dot(normalize(wp - uCam), uSunDir), 0.0); k *= k; k *= k;
@@ -22,6 +26,7 @@ vec3 fxLight(vec3 wp, float fwd) {
 // 水面着色按背后海床的深度吸收；水下特效没有深度，这里预先补回一部分，否则深水里的技能全看不见
 vec3 fxComp(vec3 wp) {
 #ifdef UNDER
+  if (uSub > 0.5) { vec3 k; subFog(length(wp - uCam), uSunCol, uSkyAmb, uAbsorb, k); return k; }
   return mix(exp(uAbsorb * clamp((uBed + wp.y) * 0.8, 0.0, 14.0)), vec3(1.0), uUnder);
 #else
   return vec3(1.0);
@@ -30,7 +35,7 @@ vec3 fxComp(vec3 wp) {
 // xyz 雾色 × 雾量，w 透过率
 vec4 fxFog(vec3 wp) {
 #ifdef UNDER
-  return vec4(0.0, 0.0, 0.0, 1.0);
+  vec3 k; return uSub > 0.5 ? subFog(length(wp - uCam), uSunCol, uSkyAmb, uAbsorb, k) : vec4(0.0, 0.0, 0.0, 1.0);
 #else
   vec3 a = atmos(vec3(0.0), wp); return vec4(a, clamp(atmos(vec3(1.0), wp).g - a.g, 0.0, 1.0));
 #endif
@@ -39,6 +44,9 @@ export const GLSL_SOFT = /* glsl */ `
 #ifdef SOFT
 uniform highp sampler2D uSceneDepth; uniform vec2 uRes; uniform float uNear, uFar;
 float fxSoft(float viewZ, float range) { float d = texture2D(uSceneDepth, gl_FragCoord.xy / uRes).r; float z = uNear * uFar / (uFar - d * (uFar - uNear)); return clamp((z - viewZ) / range, 0.0, 1.0); }
+#elif defined(UNDER)
+uniform highp sampler2D uSubD; uniform float uSub, uNear, uFar; uniform vec2 uRes;
+float fxSoft(float viewZ, float range) { if (uSub < 0.5) return 1.0; float d = texture2D(uSubD, gl_FragCoord.xy / uRes).r; float z = uNear * uFar / (uFar - d * (uFar - uNear)); return clamp((z - viewZ) / range + 0.5, 0.0, 1.0); }
 #else
 float fxSoft(float viewZ, float range) { return 1.0; }
 #endif`;
@@ -46,7 +54,7 @@ float fxSoft(float viewZ, float range) { return 1.0; }
 export const PREMUL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const;
 export function fxMaterial(under: boolean, soft: boolean, vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform> = {}, extra: THREE.ShaderMaterialParameters = {}): THREE.ShaderMaterial {
   const defines: Record<string, number> = {}; if (under) defines.UNDER = 1; else if (soft) defines.SOFT = 1; // 水下层绘制时场景深度正绑在帧缓冲上，读它会形成反馈环
-  return new THREE.ShaderMaterial({ ...PREMUL, side: THREE.DoubleSide, defines, uniforms: { ...U, ...FXU, ...uniforms }, vertexShader, fragmentShader, ...extra });
+  return new THREE.ShaderMaterial({ ...PREMUL, side: THREE.DoubleSide, defines, uniforms: { ...U, ...FXU, ...SUB, ...uniforms }, vertexShader, fragmentShader, ...extra });
 }
 /** 行宽为整数个记录的浮点数据纹理，只上传改动过的行段 */
 export class DataTex {

@@ -30,7 +30,7 @@ const SONG = { song: ['定星', '收放之间调到同一个音，稳住，它�
 const names = SONG as unknown as Parameters<typeof deal>[3];
 
 const DEF: GiantDef = {
-  id: 'xingluo', stam: 1.38, hurt: 1.6,
+  id: 'xingluo', stam: 1.38, hurt: 1.3,
   init(g) { Object.assign(g.d, { byaw: g.rng.range(-0.5, 0.5), wing: 0, rise: 0, gal: 0, by: -9, hum: 0 }); },
   phases: [
     { share: 0.3, gap: [2.6, 4], parts: ['枢', '璇', '玑', '权', '衡'].map((id) => ({ id, r: 5 })),

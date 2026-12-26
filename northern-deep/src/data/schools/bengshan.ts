@@ -1,5 +1,5 @@
 // 崩山：贴着红线打。满区攒崩劲，张力越高打得越疼，拿弦韧换输出。
-import type { Passive } from '../../sim/fight/api';
+import type { FightCtx, Passive } from '../../sim/fight/api';
 import { active, add, broken, cool, fighting, has, hpf, icd, inRed, isTech, lvOf, moving, num, pack, passive, pct, postLeft, res, spend, telling, ultimate, v, every } from './_kit';
 import { clamp } from '../../core/math';
 const S = 'bengshan' as const;
@@ -144,7 +144,8 @@ const heart = passive(S, 'bs.heart', '弦断山崩', () => '张力过了十成�
 export const BENGSHAN = pack(S, {
   name: '崩山', motto: '弦要断的那一刻，最响。', color: '#c8452e', ink: '#5a1a10',
   desc: '贴着红线打。弦在满区时攒「崩劲」，张力越高打得越疼；代价是弦韧一直在掉，什么时候松手全看胆量。',
-  fear: '跃水、放电、听音这些逼你松手的招；手一松，崩劲就散。',
+  like: ['pluck', 'pump', 'breath'], hate: ['bow', 'still', 'track'],
+  fear: '跃水、放电、听音这些逼你松手的招；手一松，崩劲就散。反过来，越是赖着不动的，越合你胃口。',
   routes: [
     { name: '长吃红线', text: '举鼎·鼎沸接老茧、千钧，配心法一直待在九成以上，石破天惊自己会响。', core: ['bs.juding', 'bs.laojian', 'bs.shipo', 'bs.heart'] },
     { name: '残弦一击', text: '故意把弦韧压到三成以下，背水翻倍，天柱折一头撞过去，绝处逢生兜底。', core: ['bs.buzhou', 'bs.beishui', 'bs.juechu', 'bs.jieli'] },
