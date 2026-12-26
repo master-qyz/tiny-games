@@ -1,0 +1,11 @@
+import { Game } from './game/game';
+import { createScreen } from './game/screen';
+import type { QualityLevel } from './core/types';
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, stage = $('game'), canvas = $<HTMLCanvasElement>('gl'), bootEl = $('boot'), bar = bootEl.querySelector<HTMLElement>('i')!, word = bootEl.querySelector<HTMLElement>('span')!;
+const fail = (t: string) => { bootEl.classList.add('bad'); word.textContent = t; };
+const screen = createScreen({ stage, onchange: () => dispatchEvent(new Event('nd-screen')), onleave: () => { if (game.mode === 'cast' && !game.ui.modal) game.ui.open('pause'); } });
+const P = new URLSearchParams(location.search);
+const game = new Game(canvas, $('ui'), { set(k, t) { bar.style.transform = `scaleX(${k})`; if (t) word.textContent = t + '……'; }, done() { bootEl.classList.add('gone'); setTimeout(() => bootEl.remove(), 1200); } });
+Object.assign(globalThis as object, { __game: game, __screen: screen });
+if (P.has('manual')) game.manual = true;
+game.start({ quality: (P.get('q') as QualityLevel | null) ?? undefined }).then(() => { (globalThis as { __ready?: boolean }).__ready = true; }, (e: unknown) => { console.error(e); fail(/webgl/i.test(String(e)) ? '这台设备的浏览器开不了 WebGL2，换个新一点的浏览器试试' : '没能启动，刷新一下再试'); });

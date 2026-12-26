@@ -1,0 +1,26 @@
+/* 顶上那一行规矩：咬钩前居中大字，上了钩退到顶部面板下面，留几秒自己走 */
+.n-rule { position: absolute; left: 50%; top: calc(9.4rem + env(safe-area-inset-top, 0px)); translate: -50% 0; display: flex; align-items: center; justify-content: center; gap: 1.8rem; width: max-content; max-width: min(78rem, 74vw); padding: 1.1rem 6rem 1.2rem 5rem; opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s, top .4s var(--out); background: linear-gradient(to right, transparent, rgba(9, 16, 20, .74) 14% 86%, transparent); }
+.n-rule.on { opacity: 1; visibility: visible; } .is-modal .n-rule { opacity: 0; } .n-rule.in > * { animation: ink-in .55s var(--out) both; } .n-rule.in > p { animation-delay: .22s; }
+.n-rule b { flex: none; display: grid; place-items: center; width: 3.2rem; height: 4.8rem; font-size: 2rem; line-height: 1; writing-mode: vertical-rl; white-space: nowrap; color: #fff8f0; text-shadow: none; background: var(--cin); clip-path: polygon(3% 5%, 42% 0, 97% 4%, 100% 52%, 96% 97%, 50% 100%, 4% 95%, 0 46%); }
+.n-rule p { margin: 0; font-size: calc(2.5rem * var(--fs, 1)); line-height: 1.42; text-wrap: balance; }
+.n-rule.low { top: calc(11.6rem + env(safe-area-inset-top, 0px)); }
+.is-short .n-rule { top: calc(4.4rem + env(safe-area-inset-top, 0px)); gap: 1.1rem; padding: .5rem 3.4rem .6rem 2.6rem; max-width: 66vw; } .is-short .n-rule.low { top: calc(6.2rem + env(safe-area-inset-top, 0px)); } .is-short .n-rule b { width: 2.6rem; height: 4rem; font-size: 1.65rem; } .is-short .n-rule p { font-size: calc(1.9rem * var(--fs, 1)); }
+/* 弦正上方：数与短话 */
+/* 一行放得下就并排，话在左数在右；放不下话摞在上头 */
+.n-hud { order: 9; display: none; flex-wrap: wrap-reverse; justify-content: center; align-items: stretch; align-content: flex-end; gap: .4rem .8rem; max-width: 100%; } .n-hud.on { display: flex; }
+.n-say { display: none; margin: 0; padding: .2rem 1.6rem .3rem 2.6rem; font-size: calc(2rem * var(--fs, 1)); line-height: 1.35; text-align: center; text-wrap: balance; color: #ffe9b8; background: linear-gradient(to right, transparent, rgba(9, 16, 20, .72) 22%); } .n-say.on { display: block; } .n-say.in { animation: cap-in .24s var(--out) both; }
+.n-row { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem .8rem; } .n-row:empty { display: none; }
+.n-g { display: flex; align-items: center; gap: .9rem; min-height: 3rem; padding: .3rem 1.3rem; background: rgba(9, 16, 20, .72); color: var(--paper); --c: var(--gold); clip-path: polygon(.5rem 0, 100% 0, calc(100% - .5rem) 100%, 0 100%); } .n-l { font-size: var(--t2); line-height: 1.2; white-space: nowrap; color: rgba(241, 241, 234, .86); } .n-b { display: flex; align-items: center; gap: .55rem; }
+/* 珠子 */
+.n-g.pips i { position: relative; width: 1.35rem; height: 1.35rem; rotate: 45deg; border-radius: .2rem; box-shadow: inset 0 0 0 .18rem rgba(241, 241, 234, .5); overflow: hidden; } .n-g.pips i::before { content: ""; position: absolute; inset: 0; background: var(--c); opacity: calc(var(--f, 0) * .55); } .n-g.pips i.on { box-shadow: 0 0 0 .1rem rgba(9, 16, 20, .7); } .n-g.pips i.on::before { opacity: 1; } .n-g.many .n-b { gap: .42rem; } .n-g.many i { width: 1.1rem; height: 1.1rem; }
+.n-g.pips i.pop { animation: n-pop .42s var(--out); } @keyframes n-pop { 0% { scale: 2.3; background: #fff; } 40% { scale: .86; } 100% { scale: 1; } } .n-g.pips i.drop { animation: n-drop .4s ease-out; } @keyframes n-drop { 0% { background: var(--hot); scale: 1.5; } }
+/* 长条 */
+.n-g.bar .n-b { width: 13rem; height: 1rem; background: rgba(241, 241, 234, .2); box-shadow: 0 0 0 .14rem rgba(241, 241, 234, .34); } .n-g.bar i { width: 100%; height: 100%; background: var(--c); transform-origin: left; } .n-g.bar.full .n-b { box-shadow: 0 0 0 .16rem var(--c); }
+/* 一串字：走过的淡下去，眼下的放大 */
+.n-g.seq .n-b, .n-g.turn .n-b { gap: .3rem; } .n-g b { font-weight: 400; display: grid; place-items: center; min-width: 2.6rem; font-size: 2.3rem; line-height: 1.15; opacity: .62; transition: opacity .12s; } .n-g.seq b.past { opacity: .95; color: var(--gold); } .n-g b.now { opacity: 1; color: #17130a; background: var(--c); }
+/* 轮流 */
+.n-g.turn .n-b { gap: 0; box-shadow: inset 0 0 0 .14rem rgba(241, 241, 234, .3); } .n-g.turn b { min-width: 3.2rem; font-size: 2.2rem; } .n-g.turn b:not(.now) { opacity: .5; }
+.n-g.warn { --c: var(--hot); background: rgba(78, 20, 10, .8); animation: n-shake .28s linear infinite; } .n-g.warn .n-l { color: #ffd9cc; } @keyframes n-shake { 0%, 100% { translate: 0 0; } 25% { translate: -.16rem .06rem; } 75% { translate: .16rem -.06rem; } } .is-calm .n-g.warn { animation: none; } .is-shapes .n-g.warn .n-l::before { content: "！"; }
+.is-short .n-say { font-size: calc(1.7rem * var(--fs, 1)); padding: .1rem 1rem .2rem 1.6rem; } .is-short .n-hud { gap: .3rem .4rem; } .is-short .n-row { gap: .3rem .4rem; } .is-short .n-g { min-height: 2.6rem; padding: .15rem 1rem; gap: .7rem; } .is-short .n-g.bar .n-b { width: 9rem; height: .9rem; } .is-short .n-g b { min-width: 2.2rem; font-size: 1.95rem; } .is-short .n-g.turn b { min-width: 2.7rem; font-size: 1.9rem; }
+/* 教学条在时短话先让一让，数还留着 */
+.is-short .teach ~ .n-hud .n-say { display: none; }

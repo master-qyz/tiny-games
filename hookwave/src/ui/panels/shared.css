@@ -1,0 +1,29 @@
+/* 面板公用样式 */
+.panel .meter.seg { display: block; box-shadow: none; border-radius: 0; overflow: visible; }
+.panel p { margin: 0; } .panel .dim, .pop .dim { color: var(--ink3); font-size: var(--t1); }
+.panel h3.nmb { margin: 0; font: 400 calc(3.2rem * var(--fs, 1))/1.15 var(--brush); display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap; } .panel h3.nmb small { font: 400 var(--t1)/1.3 var(--kai); color: var(--ink3); }
+.is-short .panel h3.nmb { font-size: 2.4rem; gap: .8rem; }
+.panel .lab { display: block; font-size: var(--t1); color: var(--ink3); margin: 1.6rem 0 .5rem; } .is-short .panel .lab { margin-top: 1rem; }
+.panel .txt { font-size: var(--t2); line-height: 1.6; } .panel .txt.big { font-size: var(--t3); line-height: 1.5; }
+.keeper { display: flex; align-items: center; gap: 1.2rem; margin-bottom: 1.4rem; min-width: 0; } .keeper .kf { width: 5.6rem; height: 5.6rem; flex: none; margin: -.4rem 0; } .keeper .kf svg { width: 100%; height: 100%; display: block; } .keeper p { font-size: var(--t2); line-height: 1.45; position: relative; padding-left: 1.2rem; border-left: 1px solid var(--rule2); } .keeper p span { display: block; font-size: var(--t1); color: var(--ink3); line-height: 1.3; }
+.is-short .keeper { margin-bottom: .8rem; } .is-short .keeper .kf { width: 4rem; height: 4rem; }
+.face-s { display: inline-grid; width: 3.6rem; height: 3.6rem; flex: none; } .face-s svg { width: 100%; height: 100%; }
+/* 前后对照 */
+.diff { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0 2.4rem; } .diff > div { display: flex; justify-content: space-between; align-items: center; min-height: 3rem; border-bottom: 1px solid var(--rule); font-size: var(--t2); white-space: nowrap; } .diff > div > span:first-child { color: var(--ink3); } .diff > div > span + span { display: flex; align-items: center; font-variant-numeric: tabular-nums; } .diff b { display: flex; align-items: center; }
+.diff s, .chg s { text-decoration: none; color: var(--ink3); opacity: .8; } .diff s::after, .chg s::after { content: "→"; margin: 0 .35em; opacity: .7; } .diff b, .chg b { font-weight: 400; } .diff .ico { display: inline-block; width: 1.4rem; height: 1.4rem; vertical-align: -.2rem; margin-left: .2rem; }
+.chg b { color: var(--sea); background: linear-gradient(transparent 68%, rgba(23, 112, 124, .22) 68%); } .dline { display: inline-flex; flex-wrap: wrap; gap: 0 1.2rem; font-size: var(--t1); font-variant-numeric: tabular-nums; }
+/* 筛选条：下划一线，选中者有墨点 */
+.flt { display: flex; flex-wrap: wrap; gap: .2rem 1.8rem; margin: -.6rem 0 1rem; } .flt button { position: relative; min-height: 4.4rem; min-width: 4.4rem; text-align: center; color: var(--ink3); font-size: var(--t2); white-space: nowrap; } .flt button small { font-size: 13px; margin-left: .4rem; opacity: .75; font-variant-numeric: tabular-nums; } .flt button.on { color: var(--ink); } .flt button.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: .8rem; height: .2rem; background: var(--ink); }
+.is-short .flt { margin: -1rem 0 .4rem; }
+.pips { display: inline-flex; gap: .35rem; vertical-align: middle; } .pips i { width: .7rem; height: .7rem; border-radius: 50%; border: .13rem solid currentColor; } .pips i.on { background: currentColor; }
+.lead-l { display: flex; align-items: baseline; gap: .8rem; line-height: 1.9; } .lead-l i { flex: 1; border-bottom: .15rem dotted var(--rule2); translate: 0 -.4rem; }
+.sch { display: inline-flex; align-items: center; gap: .3rem; color: var(--sc); font-size: var(--t1); white-space: nowrap; } .panel h3 .sch { font-family: var(--kai); } .sch .ico { width: 1.7rem; height: 1.7rem; } .sch.any { color: var(--ink3); }
+/* 浮层选单 */
+.pop { position: absolute; inset: 0; z-index: 6; display: flex; justify-content: flex-end; background: rgba(23, 33, 37, .22); animation: fade-in .14s both; } .pop-b { width: min(46rem, 88%); height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 1.2rem 2rem 1.6rem 2.4rem; background: var(--paper); box-shadow: -1rem 0 3rem rgba(8, 14, 17, .22); animation: pop-in .2s var(--out) both; } .pop-b header { display: flex; align-items: center; gap: 1.2rem; border-bottom: 1px solid var(--ink); margin-bottom: .6rem; } .pop-b h4 { margin: 0; font-size: 2.6rem; font-weight: 400; } .pop-b header small { font-size: var(--t1); color: var(--ink3); } .pop-b header .p-x { margin: 0 -1rem 0 auto !important; }
+@keyframes pop-in { from { opacity: 0; transform: translateX(3rem); } } .is-calm .pop-b { animation: none; }
+/* 三栏骨架：各自滚动 */
+.cols { display: grid; height: 100%; gap: 3rem; } .cols > * { min-height: 0; min-width: 0; } .cols > * + * { border-left: 1px solid var(--rule); padding-left: 2.6rem; } .is-short .cols { gap: 1.6rem; } .is-short .cols > * + * { padding-left: 1.4rem; }
+.scroll { padding-right: .4rem; } .scroll > :last-child { margin-bottom: 1rem; }
+.foot-l { margin-right: auto; display: flex; align-items: center; gap: 1.2rem; min-width: 0; font-size: var(--t2); } .btns { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1.6rem; } .is-short .btn { min-height: 44px; }
+.stamp { display: inline-grid; place-items: center; min-width: 2.6rem; height: 2.6rem; padding: 0 .5rem; font: 400 1.8rem/1 var(--brush); color: #fff8f0; background: var(--cin); border-radius: .3rem; }
+.note { padding: 1rem 1.3rem; border-left: .25rem solid var(--ink3); background: rgba(23, 33, 37, .045); font-size: var(--t2); line-height: 1.55; } .note.sea { border-color: var(--sea); } .note.cin { border-color: var(--cin); } .note b { font-weight: 400; color: var(--sea); }
