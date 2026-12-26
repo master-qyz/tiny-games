@@ -70,8 +70,8 @@ registerPanel('records', (c) => {
         h('div', null, h('span.lab', null, '一路上'), leader('出竿', `${num(C.casts ?? 0)} 次`), leader('起鱼', `${num(C.landed ?? 0)} 竿`), leader('断线', `${num(C.snapped ?? 0)} 次`), leader('破势', `${num(C.breaks ?? 0)} 次`), leader('拆完整的连段', `${num(C.strings ?? 0)} 串`), leader('先机', `${num(C.earlies ?? 0)} 次`)), h('div', null, h('span.lab', null, '账本'), leader('卖出', `${num(C.sold ?? 0)} 条`), leader('放生', `${num(C.freed ?? 0)} 条`), leader('最贵一条', num(R.bestsale ?? 0)), leader('交过的委托', `${num(C.contracts ?? 0)} 份`), leader('出海', `第 ${s.day} 天`), leader('在水上', hours(s.playtime))))];
   }
   function ach(): Kid {
-    const got = new Set(s.ach ?? []), list = ACHIEVEMENTS.filter((a) => show === 'all' || got.has(a.id) === (show === 'got'));
-    return [filter<typeof show>([['all', '全部', ACHIEVEMENTS.length], ['got', '得了的', got.size], ['no', '还没的', ACHIEVEMENTS.length - got.size]], show, (v) => { show = v; put('ach'); }), h('div.ac-g', null, list.map((a) => { const ok = got.has(a.id), hid = !ok && a.hide; return h('div', { class: ok ? 'on' : '' }, h('i', null, ok ? icon('check') : ''), h('div', null, h('b', null, hid ? '？？？' : a.name), h('p', null, hid ? '有些事得碰巧做了才知道' : a.desc)), a.pearl && h('small', null, icon('pearl'), String(a.pearl))); }))];
+    const got = new Set(s.ach ?? []), all = ACHIEVEMENTS.filter((a) => !a.after || s.flags[a.after] || got.has(a.id)), list = all.filter((a) => show === 'all' || got.has(a.id) === (show === 'got'));
+    return [filter<typeof show>([['all', '全部', all.length], ['got', '得了的', got.size], ['no', '还没的', all.length - got.size]], show, (v) => { show = v; put('ach'); }), h('div.ac-g', null, list.map((a) => { const ok = got.has(a.id), hid = !ok && a.hide; return h('div', { class: ok ? 'on' : '' }, h('i', null, ok ? icon('check') : ''), h('div', null, h('b', null, hid ? '？？？' : a.name), h('p', null, hid ? '有些事得碰巧做了才知道' : a.desc)), a.pearl && h('small', null, icon('pearl'), String(a.pearl))); }))];
   }
   /** 体型对照：从小到大排在同一条地平线上，拉远一点，小的就缩到角落里去 */
   function sizes(): Kid {

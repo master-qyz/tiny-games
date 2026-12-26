@@ -4,12 +4,14 @@ import type { FightResult, FishInstance } from '../sim/fight/api';
 import type { Save } from '../sim/progress/api';
 import { CHAINS } from './chains';
 import { HOME } from './home';
+import { AGAIN, NAMED, NAMED_REGIONS, namedIn } from './named';
 import { REGION_LIST } from './regions';
 export interface AchCatch { r: FightResult; f: FishInstance; sp: Species; region: RegionId; zone?: string; env: EnvState; landed: boolean; gear: number }
 export interface AchEnv { s: Save; n: (k: string) => number; /** 该鱼种精通 0..5 */ rank: (sp: string) => number; sp: (id: string) => Species | undefined }
-export interface AchDef { id: string; name: string; desc: string; hide?: boolean; pearl?: number; caught?: (c: AchCatch, e: AchEnv) => boolean; state?: (e: AchEnv) => boolean }
+export interface AchDef { id: string; name: string; desc: string; hide?: boolean; /** 立起这面旗之前，单子上不列它 */ after?: string; pearl?: number; caught?: (c: AchCatch, e: AchEnv) => boolean; state?: (e: AchEnv) => boolean }
 const K = (id: string, name: string, desc: string, caught: AchDef['caught'], pearl?: number, hide?: boolean): AchDef => ({ id, name, desc, caught, pearl, hide });
 const S = (id: string, name: string, desc: string, state: AchDef['state'], pearl?: number, hide?: boolean): AchDef => ({ id, name, desc, state, pearl, hide });
+const N = (id: string, name: string, desc: string, state: AchDef['state'], pearl?: number): AchDef => ({ id, name, desc, state, pearl, after: 'named_open' });
 const dexN = (e: AchEnv) => Object.values(e.s.dex).filter((d) => d.n > 0).length;
 const land = (f: (c: AchCatch, e: AchEnv) => boolean) => (c: AchCatch, e: AchEnv) => c.landed && f(c, e);
 const quality = (c: AchCatch) => c.r.links[c.r.links.length - 1]?.quality ?? c.r.quality;
@@ -107,6 +109,17 @@ export const ACHIEVEMENTS: AchDef[] = [
   S('exp10', '天涯若比邻', '走过第十重天阶', (e) => e.s.expedition.best >= 10, 4),
   S('exp20', '没有更远了', '走过第二十重天阶', (e) => e.s.expedition.best >= 20, 10),
   S('kun', '化而为鸟', '把鲲唤醒', (e) => !!e.s.flags['giant_kun'], 10),
+  // ── 有名字的鱼 ──
+  N('nm1', '有名有姓', '见过一条有名字的鱼。它也见过你了', (e) => NAMED.some((n) => e.s.flags[n.id]), 1),
+  N('nm3', '一桌坐齐', '一片海里三条有名字的，都见过', (e) => NAMED_REGIONS.some((r) => namedIn(r).length > 0 && namedIn(r).every((n) => e.s.flags[n.id])), 2),
+  N('nm9', '一照面就懂', '有九条，头一回照面就见成了', (e) => NAMED.filter((n) => e.s.flags[n.id] && e.s.named?.[n.id]?.tries === 1).length >= 9, 4),
+  N('nm27', '名册写满了', '二十七条，一条不差', (e) => NAMED.length > 0 && NAMED.every((n) => e.s.flags[n.id]), 10),
+  N('nmfriend', '老地方见', '同一条有名字的鱼，会过五回', (e) => NAMED.some((n) => (e.s.flags[n.id] ?? 0) >= 5), 2),
+  N('nmhard', '它也佩服你', '同一条有名字的鱼，败给它五回，还是见成了', (e) => NAMED.some((n) => e.s.flags[n.id] && (e.s.named?.[n.id]?.tries ?? 0) - e.s.flags[n.id]! >= 5), 2),
+  N('yx1', '别来无恙', '海主换了个样子回来，你认出来了', (e) => AGAIN.some((n) => e.s.flags[n.id]), 2),
+  N('yx8', '八位都来过了', '八位海主，各见了第二回', (e) => AGAIN.length > 0 && AGAIN.every((n) => e.s.flags[n.id]), 8),
+  N('later18', '后来呢', '十八件「后来」，都有了下文', (e) => e.s.done.filter((id) => id.startsWith('s12_')).length >= 18, 5),
+  N('booklast', '最后一页', '庄先生把笔递给了你', (e) => !!e.s.flags['book_last'], 5),
   S('stay', '再抛一竿', '天海开了以后，回青螺湾钓一条沙丁', (e) => e.n('homeagain') > 0, 1, true),
 ];
 export const ACH_MAP: Map<string, AchDef> = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));
