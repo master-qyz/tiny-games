@@ -21,7 +21,7 @@ import { skillsInit, skillsStep, useSkill } from './skills';
 
 const fin = (x: unknown, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 /** 精力的校准：让「强度等于装备、构筑成型」的中等玩家落在 TTK 附近。按体型级 */
-const CAL = [1, 1.1, 1.35, 1.35, 1.29, 1.35, 1.29, 1.37, 1.42, 1.2, 1.2];
+const CAL = [1, 1.1, 1.36, 1.4, 1.34, 1.42, 1.35, 1.52, 1.46, 1.24, 1.24];
 const NONE: string[] = [];
 
 export class Sim implements FightSimApi {
@@ -103,7 +103,7 @@ export class Sim implements FightSimApi {
     switch (this.phaseNow()) {
       case 'bite': biteStep(this, dt); break;
       case 'fight': baitHold(this, dt); aiStep(this, dt, driven); if (this.run) moveStep(this, dt); break;
-      case 'broken': baitHold(this, dt); this.prot = true; if (!driven) this.limp(); this.brokenStep(dt); break;
+      case 'broken': baitHold(this, dt); if (this.phaseNow() !== 'broken') break; /* 刚转进留饵：翻白已经结束，别再往下走，否则会被打回 fight */ this.prot = true; if (!driven) this.limp(); this.brokenStep(dt); break;
       case 'baiting': chainStep(this, dt); break;
       case 'landing': landStep(this, dt); break;
     }

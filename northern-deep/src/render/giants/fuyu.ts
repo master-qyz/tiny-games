@@ -10,7 +10,7 @@ import type { FrameInfo } from '../engine';
 import { LAYER, U, setLayer } from '../shared';
 import { Birds, Cam, Eyeball, Falls, fbm, flesh, Follow, Halos, makeWay, hide, Isle, mix, mixc, Mold, overBoat, pose, Puffs, ridge, sstep, Swells, v3, type Dab, type V3 } from './kit';
 
-const TAU = Math.PI * 2, HX = FUYU.half, HZ = 214, ROCK: V3 = [0.205, 0.2, 0.172], PALE: V3 = [0.33, 0.31, 0.26], DEEP: V3 = [0.075, 0.088, 0.078], SAND: V3 = [0.33, 0.29, 0.21];
+const LANE = FUYU.lane, TAU = Math.PI * 2, HX = FUYU.half, HZ = 214, ROCK: V3 = [0.205, 0.2, 0.172], PALE: V3 = [0.33, 0.31, 0.26], DEEP: V3 = [0.075, 0.088, 0.078], SAND: V3 = [0.33, 0.29, 0.21];
 /** 主山与几处山包：[x, z, 半径, 高]。坡要缓，林子才长得住；陡的都交给石峰 */
 const HILLS: [number, number, number, number][] = [[34, 24, 96, 58], [26, -66, 62, 34], [38, 108, 64, 36], [-14, 74, 40, 24]];
 interface Thorn { x: number; z: number; h: number; r: number; lean: number; sd: number; q: number }
@@ -29,8 +29,9 @@ const THORNS: Thorn[] = (() => {
   for (let i = 0; i < 8; i++) { const u = i / 7, z = -168 + u * 344, k = Math.sin(Math.PI * (0.14 + 0.78 * u)), x = 34 + Math.sin(i * 2.4) * 9; T.push({ x, z, h: top(x, z) + 22 + 58 * k, r: 8 + 8 * k, lean: 0.2, sd: i * 5.3 + 50, q: 0.8 }); }
   for (let i = 0; i < 12; i++) { const a = -1.3 + i * 0.4 + (i > 6 ? 0.5 : 0), k0 = 0.965 / sup(Math.cos(a), Math.sin(a), HX, HZ), x = Math.cos(a) * k0, z = Math.sin(a) * k0; if (x > -60) T.push({ x, z, h: 24 + ((i * 7) % 5) * 9, r: 6 + (i % 3) * 1.8, lean: 0.1, sd: i + 90, q: 0.5 }); } return T;
 })();
+const laneD = (x: number, z: number) => { let m = 1e9; for (let i = 1; i < LANE.length; i++) { const [ax, az] = LANE[i - 1]!, dx = LANE[i]![0] - ax, dz = LANE[i]![1] - az, k = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)); m = Math.min(m, Math.hypot(x - ax - dx * k, z - az - dz * k)); } return m; };
 /** 给林子用的地面：石峰顶也算地，松树和藤都长得上去 */
-const ground = (x: number, z: number) => { if (sup(x, z, HX, HZ) > 1.08) return -13; let h = sup(x, z, HX, HZ) > 1.01 ? -13 : top(x, z); for (const t of THORNS) { const dx = (x - t.x) / 0.82, dz = (z - t.z - t.lean * (t.h + 13) * 0.93) / 1.1, d = Math.hypot(dx, dz) / t.r; if (d < 0.8) h = Math.max(h, t.h * (0.985 - 0.09 * d * d)); } return h; };
+const ground = (x: number, z: number) => { if (sup(x, z, HX, HZ) > 1.08) return -13; const clear = laneD(x, z) < 25; let h = clear || sup(x, z, HX, HZ) > 1.01 ? -13 : top(x, z); for (const t of THORNS) { const dx = (x - t.x) / 0.82, dz = (z - t.z - t.lean * (t.h + 13) * 0.93) / 1.1, d = Math.hypot(dx, dz) / t.r; if (d < 0.8) h = Math.max(h, t.h * (0.985 - 0.09 * d * d)); } return h; };
 /** 一座石峰：竖沟、层理、圆顶，向尾巴弯 */
 function thorn(m: Mold, t: Thorn) {
   const { x, z, r, lean, sd } = t, y0 = Math.min(-13, top(x, z) - 10), h = t.h - y0, nv = Math.round(14 + 18 * t.q), nu = Math.round(16 + 20 * t.q);
@@ -56,7 +57,7 @@ function head(): THREE.BufferGeometry {
     (p, u, v) => { const s = Math.sin(v * TAU), n = fbm(p.x * 0.07, p.y * 0.07, p.z * 0.07, 3, 14), bel = sstep(-0.05, -0.5, s); return { c: mixc(mixc(DEEP, [0.17, 0.175, 0.14], sstep(0.4, 0.7, n)), [0.36, 0.34, 0.27], bel * 0.7), plate: 0.9, moss: 0.75 * sstep(0.1, 0.8, s), wet: 0.55 }; }, { wrap: true, flip: true });
   const R = (i: number, k: number) => fbm(i * 3.7, k * 9.1, 2, 1, 44); for (let i = 0; i < 26; i++) { const t = 0.25 + 0.62 * R(i, 1), a = 0.35 + 2.4 * R(i, 2), x = Math.cos(a) * W(t) * 0.98, y = Math.sin(a) * Hh(t) + 4 * t, r = 1.2 + 2.4 * R(i, 3); m.grid(5, 9, (u, v, o) => o.set(x + Math.cos(v * TAU) * r * (1 - u * 0.55), y - 1 + u * r * 1.2, -t * 122 + Math.sin(v * TAU) * r * (1 - u * 0.55)), (_p, u) => ({ c: [0.42, 0.4, 0.34], plate: 0.3, wet: 0.4, moss: u * 0.3 }), { wrap: true, flip: true }); } return m.build();
 }
-const P: P3 = { x: 0, y: 0, z: 0 }, LANE = FUYU.lane;
+const P: P3 = { x: 0, y: 0, z: 0 };
 
 export function fuyuView(d: ViewDeps): GiantView {
   const { engine, ocean, sky } = d, lv = engine.q.level === 'low' ? 0.62 : engine.q.level === 'mid' ? 0.85 : 1, root = new THREE.Group(), body = new THREE.Group(), sw = new Swells(ocean), cam = new Cam(ocean), fo = new Follow(), back = makeWay(d, 'fuyu_isle'); engine.scene.add(root); root.add(body);
@@ -79,13 +80,13 @@ export function fuyuView(d: ViewDeps): GiantView {
     if (ph === 2) cam.play({ dur: 6.2, cut: true, fov: 62, shake: 0.5, f: (p, l, k) => { W(s, -262 + 14 * k, 7, -40 - 40 * k, p); p.y = 5 + 3 * k; W(s, -120, 26 + 20 * k, -60 - 20 * k, l); } });
     if (ph === 3) cam.play({ dur: 6.8, cut: true, fov: 56, f: (p, l, k) => { const q = k * k * (3 - 2 * k); W(s, mix(-250, -150, q), mix(190, 24, q), mix(330, 262, q), p); W(s, mix(-20, -128, q), mix(20, 16, q), mix(-60, 90, q), l); } });
     if (ph === 4) cam.play({ dur: 6.4, cut: true, fov: 44, f: (p, l, k) => { W(s, -128 + 16 * k, 9 + 6 * k, -330 + 26 * k, p); W(s, -30, 10 + 14 * k, -266, l); } });
-    if (ph === 5) cam.play({ dur: 99, cut: true, fov: 50, f: (p, l, k, t) => { W(s, -330 - 9 * t, 30, -420 + 6 * t, p); p.y = 26 + 2 * t; W(s, -30, 0, -90, l); l.y = 26; } });
+    if (ph === 5) { const a = v3(s.boat.x, 0, s.boat.z); cam.play({ dur: 99, cut: true, fov: 52, f: (p, l, _k, t) => { W(s, 0, 0, 0, l); const dx = l.x - a.x, dz = l.z - a.z, q = Math.hypot(dx, dz) || 1; p.set(a.x - (dx / q) * (40 + 14 * t) + (dz / q) * 26, 9 + 4.5 * t, a.z - (dz / q) * (40 + 14 * t) - (dx / q) * 26); l.y = 34; } }); }
   };
   const view: GiantView = {
     cam: cam.hint,
     update(f: FrameInfo, s: FightState) {
       const G = s.giant!; if (!G) return; const D = G.d, dt = Math.min(f.dt, 0.05), ph = G.phase, night = U.uNight.value; if (!isle) { isle = new Isle(d, D.byaw!, ground, { flora: { r: 176, h: 100, seed: 52, flora: 1 }, landmark: { r: 60, h: 100, seed: 52, landmark: 'bigtree' }, harbor: { r: 104, h: 60, seed: 52, harbor: { angle: Math.PI - 0.42, name: '负屿渡', scale: 1 } } }); root.add(isle.group); }
-      const lift = D.up ?? 0, st = ph === 3 ? (D.release! > 1 ? 5 : D.eye! > 0.02 ? 4 : 3) : ph; if (st !== last) { if (last || G.t < 6) shots(s, st); last = st; if (ph >= 2 && snapT < 0) snapT = f.t; } void cut;
+      const lift = D.up ?? 0, st = ph === 3 ? (D.release! > 1 ? 5 : D.eye! > 0.02 ? 4 : 3) : ph; if (st !== last) { if (last || G.t < 6) shots(s, st); last = st; if (ph >= 2 && snapT < 0) snapT = ph > 2 ? f.t - 99 : f.t; } void cut;
       wob += dt; pose(body, D); body.position.y += Math.sin(f.t * 0.55) * 0.35; body.updateMatrixWorld(true); isle.update(f, body, night);
       const up = fo.to('up', ph === 1 ? 0 : ph === 2 ? 0.35 + 0.65 * lift : D.release! > 1 ? 0.7 : 0.35 * Math.exp(-G.t * 0.02), 0.8, dt); falls.amt.value = up; rock.u.pour.value = skin.u.pour.value = fo.to('pour', ph === 1 ? 0 : ph === 2 ? 0.5 + 0.5 * lift : D.eye! > 0 ? 0.9 : 0.6, 0.6, dt); rock.u.wet.value = ph === 1 ? 0 : 0.15; mist.amt.value = fo.to('mist', ph === 1 ? 0.35 : 0.55 + 0.45 * up, 1, dt); mist.col.value.setScalar(mix(0.85, 0.25, night)); cloud.col.value.setScalar(mix(0.8, 0.2, night));
       // 头与眼
@@ -106,7 +107,7 @@ export function fuyuView(d: ViewDeps): GiantView {
       sky.focus.letterbox = Math.max(sky.focus.letterbox * 0.9, cam.playing ? 0.55 : 0);
       cam.update(f, s, (p, l) => {
         const sea = ocean.heightAt(b.x, b.z); if (ph === 1) { overBoat(s, sea, 50, 13, 9, { x: s.fish.x, y: 25, z: s.fish.z }, 38, p, l); return 58; } if (ph === 2) { overBoat(s, sea, 92, 17, 26, { x: s.fish.x, y: 30 + 8 * lift, z: s.fish.z }, 92, p, l); return 58; }
-        if (D.eye! > 0) { overBoat(s, sea, 58, 8, 15, { x: s.fish.x, y: 17, z: s.fish.z }, 48, p, l); return 54; }
+        if (D.eye! > 0) { overBoat(s, sea, 50, 7, -21, { x: s.fish.x, y: 17, z: s.fish.z }, 46, p, l); return 56; }
         // 水道里镜头跟着弯道走，不穿石头
         bodyPoint({ ...D, by: 0, broll: 0, bpitch: 0 }, 0, 0, 0, P); const c = Math.cos(D.byaw!), n = Math.sin(D.byaw!), lx = (b.x - D.bx!) * c - (b.z - D.bz!) * n, lz = (b.x - D.bx!) * n + (b.z - D.bz!) * c, on = (z: number) => { if (z > LANE[0]![1]) return LANE[0]![0]; for (let i = 1; i < LANE.length; i++) if (z >= LANE[i]![1]) { const a = LANE[i - 1]!, q = LANE[i]!, u = (z - q[1]) / (a[1] - q[1]); return mix(q[0], a[0], u); } return LANE[LANE.length - 1]![0]; };
         const zb = lz + 44, zf = lz - 52; W(s, mix(on(zb), lx, 0.35), 0, zb, p); p.y = sea + 15; W(s, on(zf), 0, zf, l); l.y = 13; return 62;

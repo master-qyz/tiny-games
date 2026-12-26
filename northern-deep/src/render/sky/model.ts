@@ -75,10 +75,10 @@ export class Atmos {
   private ms(h: number, mu: number, o: V3) { return bil(this.M, MW, MH, clamp((mu + 0.3) / 1.3), Math.sqrt(clamp(h / 60)), o); }
   /** 站在海面向 d 看去的天空辐亮度（无云），与 GPU 天空表同式 */
   sky(d: V3, lights: Light[], o: V3): V3 {
-    const y = Math.max(d[1], 0.0), r0 = RG + 0.05, tm = -r0 * y + Math.sqrt(r0 * r0 * (y * y - 1) + RT * RT), tr: V3 = [1, 1, 1], e: V3 = [0, 0, 0], T: V3 = [0, 0, 0], M: V3 = [0, 0, 0]; let p = 0; o[0] = o[1] = o[2] = 0;
+    const y = Math.max(d[1], 0.0), r0 = RG + 0.05, tm = -r0 * y + Math.sqrt(r0 * r0 * (y * y - 1) + RT * RT), tr: V3 = [1, 1, 1], e: V3 = [0, 0, 0], T: V3 = [0, 0, 0], M: V3 = [0, 0, 0], st: V3 = [0, 0, 0]; let p = 0; o[0] = o[1] = o[2] = 0;
     for (let k = 0; k < 16; k++) {
       const b = ((k + 1) / 16) ** 2 * tm, t = p + (b - p) * 0.4, ds = b - p; p = b; const X = d[0] * t, Y = r0 + y * t, Z = d[2] * t, r = Math.sqrt(X * X + Y * Y + Z * Z), h = Math.max(0, r - RG);
-      this.ext(h, e); const R = Math.exp(-h / HR), Mi = Math.exp(-h / HM) * this.mie * MIE_S, st = e.map((v) => Math.exp(-v * ds)) as V3;
+      this.ext(h, e); const R = Math.exp(-h / HR), Mi = Math.exp(-h / HM) * this.mie * MIE_S; for (let i = 0; i < 3; i++) st[i] = Math.exp(-e[i]! * ds);
       for (const l of lights) {
         const ms = (X * l.dir[0] + Y * l.dir[1] + Z * l.dir[2]) / r, c = d[0] * l.dir[0] + y * l.dir[1] + d[2] * l.dir[2]; this.trans(h, ms, T); this.ms(h, ms, M); const pr = 0.0596831 * (1 + c * c), pm = hg(c);
         for (let i = 0; i < 3; i++) { const sr = RAY[i]! * R, sm = Mi * MW3[i]! * this.tint[i]!; o[i]! += tr[i]! * ((sr * pr + sm * pm) * T[i]! + (sr + sm) * M[i]!) * l.col[i]! * ((1 - st[i]!) / Math.max(e[i]!, 1e-7)); }

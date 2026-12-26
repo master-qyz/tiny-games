@@ -95,7 +95,7 @@ export const QIANYU: Species[] = [
   },
   {
     id: 'huanggan', name: '黄鳡', epithet: '水老虎，不吃素也不吃亏', regions: ['qianyu'], tier: 6, rarity: 3, clan: 'hunter', len: [1.4, 2.5], k: 0.0082, chainOnly: true,
-    zones: ['open', 'deep'], depth: [2, 45], times: ['dawn', 'day', 'dusk'], baits: ['live'], eats: ['qiaozui', 'hualu', 'yuemen', 'guiyu', 'xiangyu', 'huaman', 'huanggan'], style: 'runner', stat: { stam: 1.05, pull: 1.1, speed: 1.4, temper: 1.2 },
+    zones: ['open', 'deep'], depth: [2, 45], times: ['dawn', 'day', 'dusk'], baits: ['live'], eats: ['qiaozui', 'hualu', 'yuemen', 'guiyu', 'xiangyu', 'huaman', 'huanggan'], style: 'runner', stat: { stam: 0.98, pull: 1.1, speed: 1.4, temper: 1.2 },
     moves: [{ id: 'bolt', p: { dist: 55 } }, { id: 'dash', w: 0.9, p: { dist: 18 } }, { id: 'ram', from: 2, w: 0.7 }, { id: 'tow', from: 2, w: 0.8, p: { speed: 8 } }],
     strings: [{ seq: ['dash', 'bolt'] }, { seq: ['ram', 'bolt', 'tow'], from: 2 }], motif: { notes: [0, 4, 0, 4, 7], beats: [0.25, 0.25, 0.25, 0.25, 1], bpm: 160, timbre: 'horn' },
     look: { body: 'gar', h: 0.15, w: 0.12, head: 0.24, snout: 0.1, jaw: 0.3, eye: 0.7, tail: 'fork', tailSize: 1.2, dorsal: { shape: 'triangle', size: 0.7, at: 0.56 }, col: { back: [0.14, 0.15, 0.04], side: [0.72, 0.58, 0.16], belly: [0.88, 0.84, 0.66], fin: [0.7, 0.5, 0.1], accent: [0.88, 0.66, 0.08] }, pat: { kind: 'counter', amt: 0.8 }, shine: 0.75, swim: { freq: 1.6, amp: 0.8 } },

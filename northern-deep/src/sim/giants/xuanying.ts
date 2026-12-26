@@ -10,7 +10,7 @@ import { deal, fightOf, rename, reward, shift, step, sway, to, type Names } from
 /** 体长与半径（米），水线处冰壁离中轴的距离，钩点离中轴的距离 */
 export const XY = { len: 730, r: 108, wall: 116, out: 138 };
 /** 各段钩点沿身体的位置（局部 z，负为头侧） */
-export const ANCHOR: number[][] = [[44, -22, -86], [-86, -28], [-40, -96, -150]];
+export const ANCHOR: number[][] = [[44, -22, -86], [-86, -28], [-118, -146, -168]];
 /** 眼睛的局部坐标 */
 export const XY_EYE: [number, number, number] = [84, 46, -200];
 const PI = Math.PI, NAMES: Names = {

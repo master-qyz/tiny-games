@@ -108,9 +108,9 @@ fEmit = (abs(vFd.w - 2.0) < 0.5 ? uGlowB.rgb * uGlowB.a : uGlowA.rgb * uGlowA.a)
 if (uFa.x + uFa.y + uFa.z + uFb.x + uFb.y > 0.0) {
   vec4 fx = texture2D(uFxT, vFd.xy * 0.31 + vFade.y * 0.7), fz = texture2D(uFxT, vFd.xy * 0.17 + vec2(uTime * 0.07, -uTime * 0.11));
   if (uFb.y > 0.0) { // 金鳞：明暗折成金的色阶，逐鳞闪动，一道流光从头走到尾
-    float l = clamp(dot(alb, vec3(0.3, 0.55, 0.15)) * 1.7 + 0.12, 0.0, 1.0); vec3 g = mix(vec3(0.34, 0.105, 0.012), vec3(1.0, 0.6, 0.13), smoothstep(0.0, 0.55, l)); g = mix(g, vec3(1.0, 0.86, 0.5), smoothstep(0.5, 1.0, l));
+    float l = clamp(dot(alb, vec3(0.3, 0.55, 0.15)) * 1.7 + 0.12, 0.0, 1.0); vec3 g = mix(vec3(0.34, 0.105, 0.012), vec3(1.0, 0.6, 0.13), smoothstep(0.0, 0.55, l)); g = mix(g, vec3(1.0, 0.75, 0.32), smoothstep(0.5, 1.0, l));
     float band = pow(0.5 + 0.5 * sin(vFade.y * 9.0 - uTime * 1.7 + fz.g * 3.0), 9.0), tw = pow(0.5 + 0.5 * sin(uTime * (1.4 + fTl.a * 2.2) + fTl.a * 40.0), 14.0) * vFd.z;
-    alb = mix(alb, g, uFb.y); if (!isFin) { fMetal = mix(fMetal, 0.92, uFb.y); roughnessFactor = mix(roughnessFactor, 0.2 + 0.14 * fTl.a, uFb.y); } fEmit += uFb.y * vec3(1.0, 0.62, 0.16) * (band * 0.55 * (0.35 + 0.65 * fTl.b) + tw * 1.1) * (isFin ? 0.5 : 1.0);
+    alb = mix(alb, g, uFb.y); if (!isFin) { fMetal = mix(fMetal, 0.92, uFb.y); roughnessFactor = mix(roughnessFactor, 0.2 + 0.14 * fTl.a, uFb.y); } fEmit += uFb.y * vec3(1.0, 0.62, 0.16) * (0.13 + band * 0.55 * (0.35 + 0.65 * fTl.b) + tw * 1.1) * (isFin ? 0.5 : 1.0);
   }
   if (uFa.z > 0.0) { float e = smoothstep(0.62, 0.95, fz.g * 0.6 + fx.r * 0.55 + uFa.z * 0.25); alb = mix(alb, vec3(0.03, 0.02, 0.018), uFa.z * 0.65 * fx.g); fEmit += uFa.z * mix(vec3(2.6, 0.35, 0.03), vec3(4.5, 1.9, 0.35), e) * e * (0.75 + 0.25 * sin(uTime * 9.0 + vFade.y * 20.0)); }
   if (uFa.x > 0.0) { float m = smoothstep(1.02 - uFa.x * 1.05, 1.15 - uFa.x * 0.55, fx.g + 0.12 * fTl.b), c = smoothstep(0.8, 0.97, fx.r) * m; alb = mix(alb, mix(vec3(0.24, 0.46, 0.64), vec3(0.6, 0.78, 0.88), fx.g), m * 0.88); alb = mix(alb, vec3(0.93, 0.97, 1.0), c); fMetal *= 1.0 - 0.7 * m; roughnessFactor = mix(roughnessFactor, mix(0.22, 0.6, fx.g), m); fEmit += vec3(0.1, 0.24, 0.34) * (m * 0.18 + c * 0.35) * uFa.x; fAlpha = mix(fAlpha, 1.0, m * 0.6); }
@@ -150,9 +150,12 @@ const FINAL = /* glsl */ `
 export function skinMaterial(u: FishUniforms): THREE.MeshStandardMaterial {
   const m = patchMaterial(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: true, roughness: 0.4, metalness: 0 }), { caustics: true, vertPars: 'uniform vec3 uCamV; uniform vec2 uResV;' + VPARS, vert: VERT(false), fragPars: FPARS, frag: FRAG, fragNormal: FNORM, fragEmissive: FEMIT, uniforms: { ...u, uCamV: U.uCam, uResV: U.uRes } });
   m.forceSinglePass = true; const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
-  m.onBeforeCompile = (s, r) => { prev.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', FINAL).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + AMB); };
+  m.onBeforeCompile = (s, r) => { m.userData.live = true; prev.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', FINAL).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + AMB); };
   m.customProgramCacheKey = () => key + '|fish'; return m;
 }
+const rest = new Map<string, THREE.Material>();
+/** 鱼退场时最近一份材质留着不销毁：three 在最后一个使用者离开时会删掉着色器程序，下一条上钩又得现编，真机上会顿一下 */
+export function retire(m: THREE.Material | undefined, kind: string): void { if (!m) return; if (kind !== 'depth' && !m.userData.live) { m.dispose(); return; } rest.get(kind)?.dispose(); rest.set(kind, m); }
 export function depthMaterial(u: FishUniforms): THREE.MeshDepthMaterial {
   const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u, { uCamV: U.uCam, uResV: U.uRes }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uCamV; uniform vec2 uResV;' + VPARS).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT(true)); };

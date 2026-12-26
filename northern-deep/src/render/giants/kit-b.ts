@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Engine } from '../engine';
 import { hash2 } from '../../core/rng';
 import { GLSL_ATMOS, LAYER, U, setLayer } from '../shared';
-import { GLSL_SEAH, SEAH_UNI } from './kit';
+import { GLSL_SEAH, Puffs, SEAH_UNI } from './kit';
 
 export const uni = (o: Record<string, { value: unknown }>) => ({ ...(U as unknown as Record<string, THREE.IUniform>), ...(o as Record<string, THREE.IUniform>) });
 export const COMMON = `${GLSL_ATMOS} uniform float uTime, uNight, uFlash; uniform vec3 uSunCol, uSkyAmb, uGndAmb;`;
@@ -55,3 +55,9 @@ export class Edge { private m = new Map<string, number>(); /** 值比上次大�
 export class SeaLevel { y = 0; uni = { uSwA: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uSwB: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 100, 0)) }, uSeaY: { value: 0 } }; /** 夜里的水幕要自己带一点光 */ amb = { value: new THREE.Vector3() }; set(y: number) { this.y = y; this.uni.uSeaY.value = y; this.uni.uSwA.value[0]!.w = y; } bind(m: THREE.Mesh) { Object.assign((m.material as THREE.ShaderMaterial).uniforms, { uSwA: this.uni.uSwA, uSwB: this.uni.uSwB, uSkyAmb: this.amb }); return m; } /** k 天光放大几倍，再垫一层底色 */ light(k: number, r: number, g: number, b: number) { this.amb.value.copy(U.uSkyAmb.value as unknown as THREE.Vector3).multiplyScalar(k); this.amb.value.x += r; this.amb.value.y += g; this.amb.value.z += b; } }
 /** hide 材质的雾只在海平面以上算；海退了，分界也得跟着退（材质里要有 uSeaY） */
 export function lowSea(m: THREE.Material, tag: string, y0 = 60) { const base = m.onBeforeCompile, k0 = m.customProgramCacheKey(); m.onBeforeCompile = (sh, r) => { base.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('if (vWp.y > -1.0)', 'if (vWp.y > uSeaY - 1.0)').replace('exp(-max(vWp.y, 0.0) / 38.0)', `exp(-max(vWp.y - uSeaY, 0.0) / ${y0.toFixed(1)})`); }; m.customProgramCacheKey = () => tag + k0; }
+/** 挂身的水按身体自己的坐标往下淌：kit 用世界坐标算横向，离原点一远，法线稍一转就成了等高线 */
+export function pourBy(m: THREE.Material, tag: string, expr: string) { const base = m.onBeforeCompile, k0 = m.customProgramCacheKey(); m.onBeforeCompile = (sh, r) => { base.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('float sx_ = dot(vWp.xz, t_)', `float sx_ = ${expr}`); }; m.customProgramCacheKey = () => tag + k0; }
+/** 噪声高的地方 kit 的雾团在方片边上还没淡完，会露出一个方框；这里收一圈，贴脸的也淡掉 */
+export class Mist extends Puffs {
+  constructor(...a: ConstructorParameters<typeof Puffs>) { super(...a); const m = this.mesh.material as THREE.ShaderMaterial; m.fragmentShader = m.fragmentShader.replace('* uSoft * min(1.0, uAmt * 1.5);', '* uSoft * min(1.0, uAmt * 1.5) * pow(max(0.0, 1.0 - r * r), 1.3) * smoothstep(vH * 0.35, vH * 1.5, 1.0 / gl_FragCoord.w);'); }
+}

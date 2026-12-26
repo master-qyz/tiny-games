@@ -7,9 +7,9 @@ import { bodyPoint } from '../../sim/giants/kit';
 import type { FightState } from '../../sim/fight/api';
 import type { GiantView, ViewDeps } from '../api';
 import type { FrameInfo } from '../engine';
-import { Cam, Falls, Follow, Halos, Mold, Puffs, Swells, hide, overBoat, pose, rng, v3, type V3 } from './kit';
+import { Cam, Falls, Follow, Halos, Mold, Swells, hide, overBoat, pose, rng, v3, type V3 } from './kit';
 import { LAYER, setLayer } from '../shared';
-import { COMMON, Edge, GLSL_BULGE, Lines, Sparks, camRoll, fxMesh, kill, uni, type Spark } from './kit-b';
+import { COMMON, Edge, GLSL_BULGE, Lines, Sparks, Mist, camRoll, fxMesh, kill, uni, type Spark } from './kit-b';
 import { GLSL_SEAH, SEAH_UNI, tileTex } from './kit';
 
 /** 魟的轮廓：给定沿身体的 z，返回半展。头在 -820，尾根 +640 */
@@ -52,7 +52,7 @@ export function xingluoView(d: ViewDeps): GiantView {
   const S = new Sparks(back, { sea: true }); root.add(S.mesh);
   const skin = hide({ size: [620, 140, 17], bump: [0.1, 0.05, 0.03], rough: 0.5, haze: 0.00005, side: THREE.DoubleSide, vertPars: 'attribute vec2 aW; varying vec2 vW;', vert: 'vW = aW;', fragPars: 'varying vec2 vW;', // 膜翼：一根根软骨从根放射到梢，边上一线荧光
     emissive: '{ float ed_ = min(vW.y, 1.0 - vW.y), rb_ = abs(fract(vW.y * 15.0 + 0.25 * sin(vW.x * 5.0)) - 0.5) * 2.0, wv_ = 0.5 + 0.5 * sin(uTime * 1.1 - vW.x * 9.0); vec3 k_ = vec3(0.10, 0.36, 0.75); totalEmissiveRadiance += k_ * (exp(-ed_ * 46.0) * 0.55 + exp(-(1.0 - vW.x) * 26.0) * 0.4 + smoothstep(0.9, 1.0, rb_) * 0.07 * smoothstep(0.02, 0.25, ed_) + 0.035 * gH * vW.x) * (0.55 + 0.75 * uGl * wv_) + vec3(0.09, 0.05, 0.16) * pow(gH, 3.0) * 0.5; }' }), W = ([1, -1] as const).map((s) => { const q = wing(s), g = new THREE.Group(), mesh = setLayer(new THREE.Mesh(q.g, skin.mat), LAYER.WORLD), sp = new Sparks(q.P), fa = new Falls(q.F); g.position.set(-s * ROOT, -8, 0); g.add(mesh, sp.mesh, fa.mesh); root.add(g); return { g, sp, fa, s }; });
-  const mist = new Puffs(Array.from({ length: low ? 10 : 22 }, (_, i) => ({ p: [(i % 2 ? 1 : -1) * (ROOT + 20 + 60 * r.next()), 0, -420 + 42 * i] as V3, s: 70 + 60 * r.next(), up: 26, life: 9, grow: 1.1 })), { sea: true, soft: 0.42, per: 1 }); root.add(mist.mesh);
+  const mist = new Mist(Array.from({ length: low ? 10 : 22 }, (_, i) => ({ p: [(i % 2 ? 1 : -1) * (ROOT + 20 + 60 * r.next()), 0, -420 + 42 * i] as V3, s: 70 + 60 * r.next(), up: 26, life: 9, grow: 1.1 })), { sea: true, soft: 0.42, per: 1 }); root.add(mist.mesh);
   const nodes = STARS.flatMap((f, i) => f.at.map((p, j) => ({ f: i, j, p, k: 0 }))), H = new Halos(nodes.length + 1, { star: 1 }), segs = STARS.flatMap((f, i) => f.line.map((l) => ({ f: i, a: l[0], b: l[1], k: 0 }))), L = new Lines(segs.length, { px: 1.1, min: 0.1 }), rays = new Lines(4, { px: 5, min: 0.8 }); E.scene.add(H.mesh, L.mesh, rays.mesh);
   const at = (p: readonly [number, number], o: THREE.Vector3, gd: Record<string, number>) => { bodyPoint(gd, p[0], 0, p[1], o); o.y = d.ocean.heightAt(o.x, o.z) + 0.5; return o; }, a = v3(), b = v3(), hot = v3(), fly: { p: THREE.Vector3; t: number }[] = []; let night = 0;
   const view: GiantView = {

@@ -120,7 +120,7 @@ export const LEIZE: Species[] = [
   },
   {
     id: 'shaowei', name: '烧尾', epithet: '离龙只差一跳', regions: ['leize'], tier: 8, rarity: 4, clan: 'ancient', len: [8, 14], k: 0.014, chainOnly: true,
-    zones: ['deep', 'open'], depth: [0, 220], weathers: ['storm'], baits: ['live'], eats: ['hunter', 'bill', 'huangdai'], style: 'jumper', stat: { stam: 1.05, pull: 1.2, speed: 1.1, temper: 1.1 },
+    zones: ['deep', 'open'], depth: [0, 220], weathers: ['storm'], baits: ['live'], eats: ['hunter', 'bill', 'huangdai'], style: 'jumper', stat: { stam: 0.95, pull: 1.08, speed: 1.1, temper: 1 },
     moves: [{ id: 'leap', p: { height: 1.6, air: 1.3 } }, { id: 'burnline', w: 0.7 }, { id: 'shock', w: 0.6 }, { id: 'triple', from: 2, p: { height: 1.4, air: 1.05 } }, { id: 'tow', from: 2, w: 0.8 }, { id: 'wavewall', from: 3 }],
     strings: [{ seq: ['shock', 'leap'] }, { seq: ['triple', 'burnline'], from: 2 }, { seq: ['burnline', 'triple', 'tow'], from: 3 }], motif: { notes: [0, 2, 4, 5, 7, -1], beats: [0.5, 0.5, 0.5, 0.5, 1, 2], bpm: 96, timbre: 'horn' },
     look: { body: 'koi', h: 0.27, w: 0.2, eye: 0.7, tail: 'fan', tailSize: 1.5, dorsal: { shape: 'long', size: 1.3 }, col: { back: [0.36, 0.04, 0.015], side: [0.74, 0.22, 0.03], belly: [0.9, 0.7, 0.3], fin: [0.035, 0.028, 0.028], accent: [0.92, 0.5, 0.08], eye: [0.9, 0.7, 0.15] }, pat: { kind: 'scales', scale: 14, amt: 0.85, col: [0.9, 0.55, 0.08] }, glow: { col: [2, 0.65, 0.12], amt: 0.8, kind: 'line' }, extras: ['whiskers', 'barbel', 'horn'], shine: 0.6, swim: { freq: 0.6 } },

@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import { clamp, damp, lerp, smooth } from '../core/math';
 import { SPECIES_MAP } from '../data/species';
 import { createFish } from '../render/fish/index';
-import type { FishView, SurfaceFeature } from '../render/api';
+import { createBoat } from '../render/boat/index';
+import type { AnglerPose, BoatPose, FishView, LineState, SurfaceFeature } from '../render/api';
 import type { FrameInfo } from '../render/engine';
 import type { Game } from './game';
 
+const HV = new THREE.Vector3();
 export type Beat = (t: number, dt: number, f: FrameInfo) => void;
 export class Cine {
   private fn: Beat | null = null; private t = 0; private dur = 0; private done: (() => void) | null = null; private marks: { at: number; f: () => void }[] = [];
@@ -53,13 +55,16 @@ export class Cine {
 
   /** 片尾：钓过的鱼从云里一条条游过，一句一屏 */
   async roll() {
-    const g = this.g, st = g.st, lines = g.story.live(g.story.lines('ending_roll')), dex = Object.entries(g.progress.s.dex).filter(([, d]) => d.n > 0).map(([k]) => SPECIES_MAP.get(k)!).filter(Boolean).sort((a, b) => a.tier - b.tier), pick = dex.filter((_, i) => i % Math.max(1, Math.floor(dex.length / 26)) === 0), dur = Math.max(20, lines.length * 4 + 4), b = st.pose, fish: { v: FishView; t0: number; y: number; d: number; k: number; len: number }[] = [];
-    g.audio.scene('ending', 2); const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw), rx = Math.cos(b.yaw), rz = -Math.sin(b.yaw), eye = new THREE.Vector3(), look = new THREE.Vector3(); let made = 0; void g.ui.subtitle(lines, 4); st.angler.mode = 'sit'; st.line.on = false;
+    const g = this.g, st = g.st, lines = g.story.live(g.story.lines('ending_roll')), dex = Object.entries(g.progress.s.dex).filter(([, d]) => d.n > 0).map(([k]) => SPECIES_MAP.get(k)!).filter(Boolean).sort((a, b) => a.tier - b.tier), pick = dex.filter((_, i) => i % Math.max(1, Math.floor(dex.length / 26)) === 0), dur = Math.max(20, lines.length * 4 + 4) + 10, b = st.pose, fish: { v: FishView; t0: number; y: number; d: number; k: number; len: number }[] = [];
+    g.audio.scene('ending', 2); const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw), rx = Math.cos(b.yaw), rz = -Math.sin(b.yaw), eye = new THREE.Vector3(), look = new THREE.Vector3(); let made = 0; st.angler.mode = 'sit'; st.line.on = false;
+    // 云边那条小船：灯先亮，船再近一点，有人抬了抬斗笠
+    const HAT = 10, far = createBoat(st.engine, 'wupeng'), fp: BoatPose = { x: 0, y: 0, z: 0, yaw: b.yaw + 0.5, pitch: 0, roll: 0, speed: 0.4, throttle: 0, steer: 0, sail: 0 }, fa: AnglerPose = { mode: 'sit' }, fl: LineState = { on: false, end: new THREE.Vector3(), tension: 0, vib: 0 }; far.sea = st.seaAt; far.lampLevel = 0; void g.ui.subtitle(g.story.live(g.story.lines('ending_hat')), 3.5).then(() => g.ui.subtitle(lines, 4));
     await this.run(dur, (t, dt, f) => {
-      st.sky.focus.letterbox = damp(st.sky.focus.letterbox, 0.11, 1.5, dt); if (made < pick.length && t > 1.5 + (made / pick.length) * (dur - 9)) { const sp = pick[made]!, len = Math.min(26, (sp.len[0] + sp.len[1]) / 2 * (sp.tier < 4 ? 3 : 1)), v = createFish(sp, len, { seed: made, detail: 1 }); st.engine.scene.add(v.object); fish.push({ v, t0: t, y: 3 + (made % 4) * 2.6 + len * 0.3, d: 20 + (made % 3) * 9 + len * 1.3, k: made % 2 ? 1 : -1, len }); made++; }
+      st.sky.focus.letterbox = damp(st.sky.focus.letterbox, 0.11, 1.5, dt); { const k = smooth(0.6, 3, t), d = 40 - Math.min(9, t * 0.5) + smooth(HAT, HAT + 14, t) * 60; fp.x = b.x + fx * d + rx * 9; fp.z = b.z + fz * d + rz * 9; fp.y = st.seaAt(fp.x, fp.z); fp.roll = Math.sin(t * 0.7) * 0.03; far.lampLevel = k * (0.92 + 0.08 * Math.sin(t * 7)); fa.mode = t > 4.6 && t < 7.4 ? 'cheer' : 'sit'; fa.face = Math.atan2(-(b.x - fp.x), -(b.z - fp.z)); far.object.visible = t < HAT + 13; if (far.object.visible) far.update(f, fp, fa, fl); }
+      if (made < pick.length && t > HAT + 1.5 + (made / pick.length) * (dur - HAT - 9)) { const sp = pick[made]!, len = Math.min(26, (sp.len[0] + sp.len[1]) / 2 * (sp.tier < 4 ? 3 : 1)), v = createFish(sp, len, { seed: made, detail: 1 }); st.engine.scene.add(v.object); fish.push({ v, t0: t, y: 3 + (made % 4) * 2.6 + len * 0.3, d: 20 + (made % 3) * 9 + len * 1.3, k: made % 2 ? 1 : -1, len }); made++; }
       for (const q of [...fish]) { const u = (t - q.t0) * (3.6 + q.len * 0.12), s = q.k * (u - 22 - q.len), w = Math.sin(t * 0.9 + q.t0) * 0.7; q.v.object.position.set(b.x + fx * q.d + rx * s, b.y + q.y + w, b.z + fz * q.d + rz * s); q.v.object.rotation.set(Math.cos(t * 0.9 + q.t0) * 0.12, b.yaw - (q.k * Math.PI) / 2, 0, 'YXZ'); q.v.update(f, { speed: 3, turn: 0 }); if (u > 52 + q.len * 2) { st.engine.scene.remove(q.v.object); q.v.dispose(); fish.splice(fish.indexOf(q), 1); } }
-      st.float({ x: b.x, z: b.z, yaw: b.yaw, speed: 0, roll: 0, steer: 0 }, dt, { throttle: 0, sail: 0 }); const s = Math.sin(t * 0.03) * 3; eye.set(b.x - fx * (7 + t * 0.06) + rx * (2 + s), b.y + 2.6 + t * 0.03, b.z - fz * (7 + t * 0.06) + rz * (2 + s)); look.set(b.x + fx * 20, b.y + 5.5, b.z + fz * 20); g.cam.put(eye, look, 52); if (t < 0.1) g.cam.grab();
+      st.float({ x: b.x, z: b.z, yaw: b.yaw, speed: 0, roll: 0, steer: 0 }, dt, { throttle: 0, sail: 0 }); const s = Math.sin(t * 0.03) * 3, near = 1 - smooth(HAT - 2, HAT + 5, t); eye.set(b.x - fx * (7 + t * 0.06) + rx * (2 + s), b.y + 2.6 + t * 0.03, b.z - fz * (7 + t * 0.06) + rz * (2 + s)); look.set(b.x + fx * 20, b.y + 5.5, b.z + fz * 20); look.lerp(HV.set(fp.x, fp.y + 1.6, fp.z), near * 0.75); g.cam.put(eye, look, 52 - 24 * near); if (t < 0.1) g.cam.grab();
     });
-    for (const q of fish) { st.engine.scene.remove(q.v.object); q.v.dispose(); } this.clearFocus();
+    far.dispose(); for (const q of fish) { st.engine.scene.remove(q.v.object); q.v.dispose(); } this.clearFocus();
   }
 }

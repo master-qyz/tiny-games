@@ -8,7 +8,7 @@ import { blank, btn, chip, fresh, price, rarity, row, rows } from '../dom-kit';
 import { registerPanel } from '../dom-panel';
 import { icon } from '../icons';
 import type { PanelCtx } from '../api';
-import { type Kid, GEAR_NAME, RARITY, diff, diffLine, diffList, filter, keeper, leader, popKey, presetOf, tierText, trial } from './shared';
+import { type Kid, GEAR_NAME, RARITY, diff, diffLine, diffList, filter, keeper, leader, popKey, presetOf, tierText, trial, refocus } from './shared';
 import './town.css';
 
 const SLOTS: GearSlot[] = ['rod', 'reel', 'line', 'hook'];
@@ -26,7 +26,7 @@ export const modRows = (m: StatMods) => (Object.keys(m) as StatKey[]).map((k) =>
 const wayOf = (d: GearDef) => (d.from ? d.from : d.price ? '各港铺子有卖' : d.craft ? '凑齐材料，阿弦给你做' : '来路不明');
 
 function gearPanel(c: PanelCtx, mode: 'gear' | 'forge') {
-  const P = c.progress; let slot: GearSlot = 'rod', sel = '', show: 'own' | 'buy' | 'craft' = 'own', fresh_ = '', flash = '';
+  const P = c.progress; let slot: GearSlot = 'rod', sel = '', show: 'own' | 'buy' | 'craft' = (c.arg as { at?: string } | undefined)?.at === 'mirage' ? 'buy' : 'own', fresh_ = '', flash = '';
   const fog = (c.arg as { at?: string } | undefined)?.at === 'mirage'; c.title(fog ? '雾里的货担' : mode === 'gear' ? '斫琴铺' : '淬炼台', fog ? '雾散之前' : '竿是琴身，弦是琴弦');
   const eq = () => presetOf(P.s).gear, plus = (id: string) => P.s.gear[id]?.plus ?? 0, tierOf = (d: GearDef) => (P.s.gear[d.id]?.forge ? Math.max(d.tier, P.s.gear[d.id]!.forge!) : effTier(d));
   const shopCost = (id: string) => P.shop().find((x) => x.id === id && x.kind === 'gear');
@@ -37,12 +37,12 @@ function gearPanel(c: PanelCtx, mode: 'gear' | 'forge') {
     return { own: own.sort((a, b) => (b.id === eq()[slot] ? 1 : 0) - (a.id === eq()[slot] ? 1 : 0) || tierOf(b) - tierOf(a) || b.rarity - a.rarity), buy: all.filter((d) => stock.has(d.id) && !P.s.gear[d.id]).sort((a, b) => b.tier - a.tier), craft: all.filter((d) => d.craft && !P.s.gear[d.id] && d.tier <= top + 2).sort((a, b) => a.tier - b.tier) };
   }
   const draw = () => {
-    const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); c.body.replaceChildren(mode === 'gear' ? shopBody() : forgeBody()); c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = top[i] ?? 0; }); c.focus();
+    const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); c.body.replaceChildren(mode === 'gear' ? shopBody() : forgeBody()); c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = top[i] ?? 0; }); refocus(c);
   };
   // ───── 买与换 ─────
   function shopBody() {
     const L = lists(), list = L[show]; if (!list.some((d) => d.id === sel)) sel = list[0]?.id ?? ''; const d = sel ? registry.gear.get(sel) : undefined;
-    return h('div.cols.gr', null, h('div.fs-l', null, fog ? keeper(c, 'shenjiu', ['都是有人丢了的东西。不问来路。', '原主人想不起来自己丢过它。', '您看得上哪件，它就是哪件。'][P.s.day % 3]!) : keeper(c, 'axian', `${GEAR_NAME[slot]}${ROLE[slot]}。${['别看名字，先掂分量。', '换之前想想你手上那招吃什么。', '贵的不一定合手，合手的一般都贵。'][P.s.day % 3]}`), filter([['own', '手上的', L.own.length], ['buy', '铺里的', L.buy.length], ['craft', '能做的', L.craft.length]], show, (v) => { show = v; sel = ''; draw(); }),
+    return h('div.cols.gr', null, h('div.fs-l', null, fog ? keeper(c, 'shenjiu', ['都是有人丢了的东西。不问来路。', '原主人想不起来自己丢过它。', '您看得上哪件，它就是哪件。'][P.s.day % 3]!) : keeper(c, 'axian', `${GEAR_NAME[slot]}${ROLE[slot]}。${['别看名字，先掂分量。', '换之前想想你手上那招吃什么。', '贵的不一定合手，合手的一般都贵。'][P.s.day % 3]}`), filter([['own', '手上的', L.own.length], ['buy', fog ? '担子里' : '铺里的', L.buy.length], ...(fog ? [] : [['craft', '能做的', L.craft.length] as ['craft', string, number]])], show, (v) => { show = v; sel = ''; draw(); }),
       h('div.scroll', null, list.length ? rows(list.map((x) => { const on = eq()[slot] === x.id, D = on ? [] : tryOn(x); return h('button.row', { class: sel === x.id ? 'on' : '', 'data-f': x.id, 'data-first': sel === x.id, onclick: () => { sel = x.id; flash = ''; draw(); } }, h('div.lead', null, gearArt(x, tierOf(x))), h('div', null, h('div.nm', null, nm(x), rarity(x.rarity), on && chip('用着', { fill: true }), x.id === fresh_ && fresh()), h('div.nt', null, on ? (x.trait ? `器性「${x.trait.name}」` : '没有器性') : diffLine(D, 3))), h('div.rt', null, h('b.tr-n', null, tierText(tierOf(x))), show === 'buy' ? price(shopCost(x.id)?.cost ?? null, P.s) : show === 'craft' ? h('small', { class: P.can({ c: 'craft', id: x.id }) ? 'dim' : 'delta-up' }, P.can({ c: 'craft', id: x.id }) ? '料不够' : '可以做') : null)); })) : blank(show === 'buy' ? '这个港的铺子没有你缺的了，去下一片海看看' : show === 'craft' ? '眼下没有做得动的方子' : '空的'))),
       h('div.scroll', null, d ? detail(d) : null));
   }
@@ -51,7 +51,7 @@ function gearPanel(c: PanelCtx, mode: 'gear' | 'forge') {
     return [h('div.g-head', null, gearArt(d, tierOf(d), 84), h('div', null, h('h3.nmb', null, nm(d)), h('p.dim', null, `${tierText(tierOf(d))}${own?.forge ? `（原${tierText(d.tier)}，重斫过）` : ''}　${RARITY[d.rarity]}　${GEAR_NAME[d.slot]}`))), flash && h('p.said', null, flash), h('p.g-desc', null, d.desc),
       d.trait && h('div.trait', null, h('b', null, icon('star'), `器性　${d.trait.name}${(d.trait.max ?? 1) > 1 ? `　${cn(tl)}级` : ''}`), h('p', null, d.trait.desc(tl || 1)), d.grow && h('small', null, '它跟着阶一起长')),
       h('span.lab', null, '本身的脾气'), modRows(d.mods), !on && [h('span.lab', null, `换下「${now.name}」会怎样`), diffList(D, '面板一样，差的是器性')], !own && h('p.dim', { style: { marginTop: '1.2rem' } }, `来路：${wayOf(d)}`),
-      h('div.btns.stick', null, own ? (on ? [btn('去淬炼', () => c.ui.open('forge', slot), { id: 'to-forge', icon: 'up' })] : btn('换上', () => { if (c.run({ c: 'equip', slot, id: d.id })) { flash = `「${d.name}」上手了`; draw(); } }, { kind: 'main', id: 'wear' })) : null, buy && [price(buy, P.s), btn('买下', () => { if (c.run({ c: 'buy', id: d.id })) { fresh_ = d.id; show = 'own'; sel = d.id; flash = '归你了。掂一掂，再决定换不换'; draw(); } }, { kind: 'main', id: 'buy', off: P.can({ c: 'buy', id: d.id }) })], craft && [price(craft, P.s), btn('请阿弦做', () => { if (c.run({ c: 'craft', id: d.id })) { fresh_ = d.id; show = 'own'; sel = d.id; flash = '做好了。阿弦在竿尾刻了个很小的字'; draw(); } }, { kind: buy ? 'line' : 'main', id: 'craft', off: P.can({ c: 'craft', id: d.id }) })])];
+      h('div.btns.stick', null, own ? (on ? fog ? null : [btn('去淬炼', () => c.ui.open('forge', slot), { id: 'to-forge', icon: 'up' })] : btn('换上', () => { if (c.run({ c: 'equip', slot, id: d.id })) { flash = `「${d.name}」上手了`; draw(); } }, { kind: 'main', id: 'wear' })) : null, buy && [price(buy, P.s), btn('买下', () => { if (c.run({ c: 'buy', id: d.id })) { fresh_ = d.id; show = 'own'; sel = d.id; flash = '归你了。掂一掂，再决定换不换'; draw(); } }, { kind: 'main', id: 'buy', off: P.can({ c: 'buy', id: d.id }) })], craft && [price(craft, P.s), btn('请阿弦做', () => { if (c.run({ c: 'craft', id: d.id })) { fresh_ = d.id; show = 'own'; sel = d.id; flash = '做好了。阿弦在竿尾刻了个很小的字'; draw(); } }, { kind: buy ? 'line' : 'main', id: 'craft', off: P.can({ c: 'craft', id: d.id }) })])];
   }
   // ───── 淬炼与重斫 ─────
   function forgeBody() {
@@ -64,7 +64,7 @@ function gearPanel(c: PanelCtx, mode: 'gear' | 'forge') {
         h('section.fg-s', null, h('h4', null, h('b.brush', null, '重斫'), h('small', null, '整件拆开重做，往上提一阶。只有稀有以上值得')), d.rarity < 3 ? h('p.txt', null, `「${d.name}」是${RARITY[d.rarity]}货，阿弦看了看，没有伸手。`) : t >= 10 ? h('p.txt', null, '十阶了，再往上没有更好的木头。') : [h('div.fg-t', null, h('span', null, tierText(t)), icon('next'), h('b', null, tierText(t + 1))), diffList(D2.slice(0, 6)), h('div.btns', null, price(P.price('forge:' + sel), P.s), btn(`重斫到${tierText(t + 1)}`, async () => { if (!(await c.confirm({ title: '拆开重做？', text: `「${d.name}」提到${tierText(t + 1)}，淬炼与器性都保留，花掉的料不退。`, ok: '动手' }))) return; if (c.run({ c: 'forge', id: sel })) { flash = `重新上了漆。${d.name}现在是${tierText(t + 1)}`; draw(); } }, { kind: 'seal', id: 'reforge', off: can2 })), can2 && h('p.dim', null, can2)])));
   }
   c.tabs(SLOTS.map((s) => ({ id: s, name: GEAR_NAME[s] })), (id) => { slot = id as GearSlot; sel = mode === 'forge' ? eq()[slot] ?? '' : ''; flash = ''; draw(); }, SLOTS.includes(c.arg as GearSlot) ? (c.arg as string) : 'rod');
-  c.foot.replaceChildren(h('div.foot-l', null, h('span.dim', null, '装备阶 '), h('b.n', null, P.loadout().gear.toFixed(2)), h('span.dim', null, '竿轮弦钩折算出来的底子，弦强与力道都跟着它。比鱼低一阶就吃力，低两阶别硬来')), mode === 'gear' ? btn('淬炼与重斫', () => c.ui.open('forge', slot), { icon: 'up' }) : btn('回铺子', () => c.close(), { kind: 'quiet' }));
+  c.foot.replaceChildren(h('div.foot-l', null, h('span.dim', null, '装备阶 '), h('b.n', null, P.loadout().gear.toFixed(2)), h('span.dim', null, '竿轮弦钩折算出来的底子，弦强与力道都跟着它。比鱼低一阶就吃力，低两阶别硬来')), fog ? btn('走了', () => c.close(), { kind: 'quiet' }) : mode === 'gear' ? btn('淬炼与重斫', () => c.ui.open('forge', slot), { icon: 'up' }) : btn('回铺子', () => c.close(), { kind: 'quiet' }));
   return { size: 'full' as const, refresh: () => { draw(); c.foot.querySelector('b.n')!.textContent = P.loadout().gear.toFixed(2); }, key: (k: string) => popKey(c, k) };
 }
 registerPanel('gear', (c) => gearPanel(c, 'gear')); registerPanel('forge', (c) => gearPanel(c, 'forge'));

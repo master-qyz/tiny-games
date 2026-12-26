@@ -7,7 +7,7 @@ import { CONTRACT_MAX, contractNeed } from '../../sim/progress';
 import { registry } from '../../sim/build';
 import { CLANS } from '../../data/clans';
 import { NPCS } from '../../data/npcs';
-import { CHAPTERS, MAIN, QUESTS, chapterOf, npcAt, sameHarbor } from '../../data/quests';
+import { CHAPTERS, MAIN, QUESTS, chapterOf, homeAt, npcAt, sameHarbor } from '../../data/quests';
 import { REGIONS } from '../../data/regions';
 import { SHIPS, type ShipId } from '../../data/ids';
 import { SOULS } from '../../data/souls';
@@ -18,7 +18,7 @@ import { blank, btn, chip, matLabel } from '../dom-kit';
 import { registerPanel } from '../dom-panel';
 import { icon } from '../icons';
 import type { PanelCtx } from '../api';
-import { type Kid, act, face, hoursText, keeper, npcName, panelWorld, popKey, regionName, tierText } from './shared';
+import { type Kid, act, face, hoursText, keeper, npcName, panelWorld, popKey, regionName, tierText, refocus } from './shared';
 import './quest.css';
 
 export interface Dest { region: RegionId; x?: number; z?: number; zone?: string; harbor?: string; name: string }
@@ -27,7 +27,7 @@ const harborAt = (region: RegionId, harbor: string): Dest => { const i = REGIONS
 export function destOf(c: PanelCtx, q: QuestView): Dest | null {
   const st = q.def.steps[q.step], who = q.state === 'open' || q.state === 'ready' ? q.def.giver : st?.goal.g === 'talk' ? st.goal.npc : undefined;
   if (who && NPCS[who]) { const at = npcAt(NPCS[who]!, c.progress.s.flags); if (at) return harborAt(at.region, at.harbor); }
-  const a = q.at; if (!a) return null; if (a.harbor) return harborAt(a.region, a.harbor); const zid = st?.at?.zone, z = REGIONS[a.region].zones.find((o) => o.id === zid) ?? (a.x === undefined ? undefined : REGIONS[a.region].zones.find((o) => Math.hypot(o.x - a.x!, o.z - a.z!) < 1)); return { region: a.region, x: a.x ?? z?.x, z: a.z ?? z?.z, zone: z?.id, name: z?.name ?? regionName(a.region) };
+  const a = q.at; if (!a) return null; if (a.harbor) { const o = sameHarbor(a.harbor, 'home') ? homeAt(c.progress.s.flags) : { region: a.region, harbor: a.harbor }; return harborAt(o.region, o.harbor); } const zid = st?.at?.zone, z = REGIONS[a.region].zones.find((o) => o.id === zid) ?? (a.x === undefined ? undefined : REGIONS[a.region].zones.find((o) => Math.hypot(o.x - a.x!, o.z - a.z!) < 1)); return { region: a.region, x: a.x ?? z?.x, z: a.z ?? z?.z, zone: z?.id, name: z?.name ?? regionName(a.region) };
 }
 /** 「带我去」：同海自动航行，异海启程；已经在那儿就不出按钮 */
 export function goButton(c: PanelCtx, d: Dest | null, id = 'go'): HTMLElement | null {
@@ -47,7 +47,7 @@ const waitFor = (lv: number, done: readonly string[]) => { const nx = MAIN.find(
 registerPanel('quest', (c) => {
   const P = c.progress; let tab = '', sel = typeof c.arg === 'string' ? c.arg : ''; c.title('任务簿', '记着，省得海忘了');
   const list = () => P.quests(), of = (k: string): QuestView[] => { const q = list(); return k === 'main' ? q.filter((x) => x.def.kind === 'main' && x.state !== 'done') : k === 'side' ? q.filter((x) => x.def.kind === 'side' && x.state !== 'done').sort((a, b) => ORD[a.state] - ORD[b.state]) : q.filter((x) => x.state === 'done'); };
-  const ORD = { ready: 0, active: 1, open: 2, done: 3 } as const, draw = () => { const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); c.body.replaceChildren(tab === 'board' ? h('div.scroll.bd-w', null, slips(c, true, draw)) : body()); c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = top[i] ?? 0; }); c.focus(); };
+  const ORD = { ready: 0, active: 1, open: 2, done: 3 } as const, draw = () => { const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); c.body.replaceChildren(tab === 'board' ? h('div.scroll.bd-w', null, slips(c, true, draw)) : body()); c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = top[i] ?? 0; }); refocus(c); };
   function body() {
     if (tab === 'done') { const ids = new Set(P.s.done), all = QUESTS.filter((q) => ids.has(q.id)); return h('div.scroll.qd', null, all.length ? CHAPTERS.filter((k) => all.some((q) => q.chapter === k.n)).map((k) => h('section', null, h('h4.brush', null, k.name.replace(/^第.章 /, ''), h('small', null, `${k.sub}　${k.verse}`)), h('p', null, all.filter((q) => q.chapter === k.n).map((q) => h('span', { class: q.kind }, q.name))))) : blank('一件都还没了结。先钓鱼')); }
     const L = of(tab), tr = P.tracked(); if (!L.some((q) => q.def.id === sel)) sel = L.find((q) => q.def.id === tr?.def.id)?.def.id ?? L[0]?.def.id ?? ''; const q = L.find((x) => x.def.id === sel), ch = CHAPTERS[chapterOf(P.s.flags) - 1]!;
@@ -82,6 +82,6 @@ function slips(c: PanelCtx, mine: boolean, draw: () => void): Kid {
 }
 registerPanel('board', (c) => {
   const P = c.progress; c.title('委托板', '谁都能贴，谁都能揭');
-  const draw = () => { const t = c.body.scrollTop, k = P.price('refreshBoard')?.coin ?? 0; c.body.replaceChildren(h('div.bd-h', null, keeper(c, 'zhuang', ['字写得丑的，鱼要得急。', '揭之前看看日子。', '这张我替他改过三个错字。'][P.s.day % 3])), slips(c, false, draw) as HTMLElement); c.body.scrollTop = t; c.foot.replaceChildren(h('div.foot-l', null, `手上 ${P.s.board.filter((b) => b.taken).length} / ${CONTRACT_MAX} 份`), btn('换一批', () => { if (c.run({ c: 'refreshBoard' })) draw(); }, { id: 'refresh', icon: 'rotate', note: k ? `${num(k)} 铜钱` : '今天头一次，不收钱', off: P.can({ c: 'refreshBoard' }) })); c.focus(); };
+  const draw = () => { const t = c.body.scrollTop, k = P.price('refreshBoard')?.coin ?? 0; c.body.replaceChildren(h('div.bd-h', null, keeper(c, 'zhuang', ['字写得丑的，鱼要得急。', '揭之前看看日子。', '这张我替他改过三个错字。'][P.s.day % 3])), slips(c, false, draw) as HTMLElement); c.body.scrollTop = t; c.foot.replaceChildren(h('div.foot-l', null, `手上 ${P.s.board.filter((b) => b.taken).length} / ${CONTRACT_MAX} 份`), btn('换一批', () => { if (c.run({ c: 'refreshBoard' })) draw(); }, { id: 'refresh', icon: 'rotate', note: k ? `${num(k)} 铜钱` : '今天头一次，不收钱', off: P.can({ c: 'refreshBoard' }) })); refocus(c); };
   draw(); return { size: 'full', refresh: draw, key: (k) => popKey(c, k) };
 });

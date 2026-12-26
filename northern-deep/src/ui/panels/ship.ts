@@ -6,7 +6,7 @@ import { PAINTS, PAINT_MAP, type PaintDef } from '../../data/shop';
 import { h, svg } from '../dom';
 import { btn, chip, price, segs } from '../dom-kit';
 import { registerPanel } from '../dom-panel';
-import { type Kid, diff, diffLine, keeper, leader, popKey, trial } from './shared';
+import { type Kid, diff, diffLine, keeper, leader, popKey, trial, refocus } from './shared';
 import './ship.css';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0'), dark = (n: number, k: number) => `rgb(${[16, 8, 0].map((b) => Math.round(((n >> b) & 255) * k)).join(',')})`;
@@ -29,7 +29,7 @@ registerPanel('ship', (c) => {
   const P = c.progress; let tab = '', cur: ShipId = P.s.ship, paint = P.s.paint ?? 'plain'; const pt = (id = paint) => PAINT_MAP.get(id) ?? PAINTS[0]!;
   c.title('船坞', '鲁大脚：我造的船都浮得起来，大部分');
   const has = (id: ShipId) => P.s.ships.includes(id), stat = (id: ShipId) => shipStats(id, P.s.shipMods, id === P.s.ship ? P.holdMax() - shipStats(id, P.s.shipMods).hold : 0), lvOf = (k: string) => P.s.shipMods[`${cur}:${k}`] ?? 0;
-  const draw = () => { const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); c.body.replaceChildren(tab === 'ship' ? ships() : tab === 'mod' ? mods() : paints()); c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = top[i] ?? 0; }); c.focus(); };
+  const draw = () => { const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); c.body.replaceChildren(tab === 'ship' ? ships() : tab === 'mod' ? mods() : paints()); c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = top[i] ?? 0; }); refocus(c); };
   /** 六船同泊，一米一格。看中哪条点哪条 */
   function quay() {
     let x = 3; const at = SHIP_IDS.map((id) => { const o = x; x += SHIPS[id].len + 3.2; return o; }), W = x, e = h('div.quay', { style: { maxWidth: `${(34 * W) / 30}vh` } }), s = svg(`<svg viewBox="0 -24 ${W} 30"><path d="M0 1.2H${W}" stroke="#17707c" stroke-width=".18" fill="none"/>${Array.from({ length: Math.floor(W / 5) + 1 }, (_, i) => `<path d="M${i * 5} 4V${i % 2 ? 3.4 : 2.9}" stroke="#5d6c70" stroke-width=".1"/>${i % 2 ? '' : `<text x="${i * 5 + 0.3}" y="4.9" font-size="1.25" fill="#5d6c70">${i * 5}${i ? '' : ' 米'}</text>`}`).join('')}${SHIP_IDS.map((id, i) => `<g data-i="${id}" transform="translate(${at[i]} 1) scale(${SHIPS[id].len / 100})" opacity="${has(id) ? 1 : 0.42}">${shipShape(id, has(id) ? pt(id === P.s.ship ? P.s.paint : 'plain') : pt('mo'))}</g>`).join('')}</svg>`); e.append(s);

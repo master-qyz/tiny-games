@@ -2,7 +2,7 @@
 import type { FishZone, RGB, RegionId } from '../../core/types';
 import { REGION_ORDER } from '../../core/types';
 import type { ForecastItem } from '../../world/api';
-import { buildChart, secretOpen, toChart, type ChartData } from '../../world/chart';
+import { beaconOk, buildChart, secretOpen, toChart, type ChartData } from '../../world/chart';
 import { WEATHER_NAME } from '../../world/env';
 import { KIND_NAME } from '../../world/ecology';
 import { buildField } from '../../world/terrain';
@@ -14,7 +14,7 @@ import { clock, h, svg } from '../dom';
 import { btn } from '../dom-kit';
 import { registerPanel } from '../dom-panel';
 import { icon } from '../icons';
-import { type Kid, act, hoursText, leader, npcName, panelWorld, pic, popKey, regionName } from './shared';
+import { type Kid, act, hoursText, leader, npcName, panelWorld, pic, popKey, regionName, refocus } from './shared';
 import { type Dest, destOf } from './quest';
 import './chart.css';
 
@@ -55,7 +55,7 @@ registerPanel('chart', (c) => {
     /** 标注互相让位：重要的先占；下面摆不开就试上面，再不行先不写，放大自然会出来 */
     const declutter = () => {
       const used: [number, number, number, number][] = marks.filter((m) => m.w === undefined || m.pr! >= 3).map((m) => [X(m.u) - 11, Y(m.v) - 11, 22, 22]), hit = (a: [number, number, number, number]) => used.some((q) => a[0] < q[0] + q[2] && q[0] < a[0] + a[2] && a[1] < q[1] + q[3] && q[1] < a[1] + a[3]);
-      for (const m of marks.filter((q) => q.pr).sort((a, q) => (q.e.classList.contains('on') ? 9 : q.pr!) - (a.e.classList.contains('on') ? 9 : a.pr!))) { const x = X(m.u) - m.w! / 2, y = Y(m.v), dn: [number, number, number, number] = [x, y + 11, m.w!, 16], up: [number, number, number, number] = [x, y - 29, m.w!, 16], q = m.pr === 5 ? up : !hit(dn) ? dn : !hit(up) ? up : m.e.classList.contains('on') ? dn : null; m.e.classList.toggle('nl', !q); m.e.classList.toggle('up', q === up && m.pr !== 5); if (q) used.push(q); }
+      for (const m of marks.filter((q) => q.pr).sort((a, q) => (q.e.classList.contains('on') ? 9 : q.pr!) - (a.e.classList.contains('on') ? 9 : a.pr!))) { const x = X(m.u) - m.w! / 2, y = Y(m.v), dn: [number, number, number, number] = [x, y + (m.pr === 3 ? 14 : 10), m.w!, 17], up: [number, number, number, number] = [x, y - (m.pr === 5 ? 51 : 29), m.w!, 17], q = m.pr === 5 ? up : !hit(dn) ? dn : !hit(up) ? up : m.e.classList.contains('on') ? dn : null; m.e.classList.toggle('nl', !q); m.e.classList.toggle('up', q === up && m.pr !== 5); if (q) used.push(q); }
     };
     const sync = () => { for (const m of marks) { m.e.style.transform = `translate(${X(m.u).toFixed(1)}px, ${Y(m.v).toFixed(1)}px)`; m.e.classList.toggle('on', !!at && (m.e as unknown as { spot?: Spot }).spot?.x === at.x && (m.e as unknown as { spot?: Spot }).spot?.z === at.z); } declutter(); if (at) { const [u, v] = toChart(d, at.x, at.z); cross.style.display = ''; cross.style.transform = `translate(${X(u).toFixed(1)}px, ${Y(v).toFixed(1)}px)`; } else cross.style.display = 'none'; pins.classList.toggle('near', zoom > 1.9); };
     paint = () => {
@@ -73,7 +73,7 @@ registerPanel('chart', (c) => {
     box.addEventListener('pointerdown', (e) => { if ((e.target as Element).closest('button')) return; pt.set(e.pointerId, [e.clientX, e.clientY]); box.setPointerCapture(e.pointerId); moved = 0; gap = 0; });
     box.addEventListener('pointermove', (e) => { const p = pt.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy); if (pt.size === 1) { cx -= dx / S(); cy -= dy / S(); } else { const [a, q] = [...pt.values()] as [[number, number], [number, number]], n = Math.hypot(a[0] - q[0], a[1] - q[1]); if (gap) zoom = clamp((zoom * n) / gap, 0.4, 6); gap = n; } if (moved > 5) paint?.(); });
     const up = (e: PointerEvent) => { if (!pt.delete(e.pointerId) || moved > 8 || e.type === 'pointercancel') return; const r = box.getBoundingClientRect(), x = d.x + d.size * (cx + (e.clientX - r.left - W / 2) / S()), z = d.z + d.size * (cy + (e.clientY - r.top - H / 2) / S()); if (Math.hypot(x, z) > d.radius) { c.toast('再往外是雾，船自己会掉头', 'info'); return; } at = { x, z, name: '海面上一处' }; info(side); sync(); };
-    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up); box.addEventListener('wheel', (e) => { e.preventDefault(); const r = box.getBoundingClientRect(), u = cx + (e.clientX - r.left - W / 2) / S(), v = cy + (e.clientY - r.top - H / 2) / S(), z = clamp(zoom * Math.exp(-e.deltaY * 0.0016), 0.4, 6), f = zoom / z; cx = u - (u - cx) * f; cy = v - (v - cy) * f; zoom = z; paint?.(); }, { passive: false }); c.focus();
+    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up); box.addEventListener('wheel', (e) => { e.preventDefault(); const r = box.getBoundingClientRect(), u = cx + (e.clientX - r.left - W / 2) / S(), v = cy + (e.clientY - r.top - H / 2) / S(), z = clamp(zoom * Math.exp(-e.deltaY * 0.0016), 0.4, 6), f = zoom / z; cx = u - (u - cx) * f; cy = v - (v - cy) * f; zoom = z; paint?.(); }, { passive: false }); refocus(c);
   }
   function forecast(l: ForecastItem[]): Kid {
     return [h('span.lab', { style: { marginTop: '0' } }, `往后一天${P.fx('omen') ? '（灯塔看得准）' : ''}`), h('div.fc', null, l.slice(0, 7).map((f) => h('div', { style: { flexGrow: String(Math.max(1.6, Math.min(f.hours, 8))) }, class: f.sure < 0.65 ? 'un' : '' }, icon(f.id), h('b', null, WEATHER_NAME[f.id]), h('small', null, f.at < 0.01 ? '现在' : clock(f.hour)))))];
@@ -86,11 +86,11 @@ registerPanel('chart', (c) => {
         sec && [h('p.note', null, h('b', null, hid ? '传闻　' : '秘境　'), sec.hint), !hid && h('p.dim', { style: { marginTop: '.6rem' } }, [sec.time && hoursText(...sec.time), sec.weather && sec.weather.map((x) => WEATHER_NAME[x]).join('、')].filter(Boolean).join('，'), w.env && (secretOpen(z!, w.env) ? '。此刻开着' : '。此刻没开'))],
         z && !hid && [h('span.lab', null, '在这儿见过的'), fishAt(z)]);
       const near = jobs().filter((j) => j.d!.region === s.region && !o.quest && j.d!.x !== undefined && Math.hypot(j.d!.x! - o.x, j.d!.z! - o.z) < 90); if (near.length) out.push(h('span.lab', null, '手上的事'), near.map((j) => h('p.txt', null, `「${j.q.def.name}」${j.q.text}`)));
-      out.push(h('div.btns.stick', null, btn('不选了', () => { at = null; info(side); paint?.(); }, { id: 'clear', kind: 'quiet' }), here ? h('span.dim.here', null, '你就在这儿') : btn(o.harbor ? '驶过去靠岸' : '自动航行', () => act(c, sail), { kind: 'main', id: 'sail', icon: 'sail', off: busy ?? (hid ? '传闻里没说清在哪儿，自己去找' : null) })));
+      out.push(h('div.btns.stick', null, btn('不选了', () => { at = null; info(side); paint?.(); }, { id: 'clear', kind: 'quiet' }), !here && o.harbor && beaconOk(P.fx('beacon'), s, s.region, o.harbor) && btn('循着灯光回', () => act(c, `beacon:${s.region}:${o.harbor}`), { id: 'beacon', icon: 'star', off: busy }), here ? h('span.dim.here', null, '你就在这儿') : btn(o.harbor ? '驶过去靠岸' : '自动航行', () => act(c, sail), { kind: 'main', id: 'sail', icon: 'sail', off: busy ?? (hid ? '传闻里没说清在哪儿，自己去找' : null) })));
     } else {
       const tr = P.tracked(), d = tr && destOf(c, tr); out.push(h('span.lab', null, '追踪中'), tr ? h('button.ch-q', { 'data-f': 'tracked', onclick: () => { if (d?.region === s.region && d.x !== undefined) { at = { x: d.x, z: d.z!, name: d.name, quest: tr.def.id, ...(d.harbor ? { harbor: d.harbor } : {}) }; if (data) { [cx, cy] = toChart(data, at.x, at.z); zoom = Math.max(zoom, 1.7); } info(side); paint?.(); } else c.ui.open('quest', tr.def.id); } }, h('b', null, tr.def.name), h('span', null, tr.text), h('small', null, d ? `${regionName(d.region)}　${d.name}` : '')) : h('p.dim', null, '没有追踪的事。随便走走也行'),
         h('span.lab', null, `钓点　去过 ${R.zones.filter(known).length} / ${R.zones.length}`), h('div.ch-z', null, R.zones.filter((z) => !z.secret || known(z)).map((z) => h('button', { class: known(z) ? '' : 'far', 'data-f': 'z-' + z.id, onclick: () => { at = { x: z.x, z: z.z, name: z.name, zone: z }; info(side); paint?.(); } }, h('b', null, z.name), h('small', null, `${KIND_NAME[z.kind]}　${z.depth} 米`)))), h('p.dim', { style: { marginTop: '1rem' } }, '点海面任何一处，船自己过去。滚轮或双指放大。'));
-    } side.replaceChildren(...flat(out)); side.scrollTop = 0; c.focus();
+    } side.replaceChildren(...flat(out)); side.scrollTop = 0; refocus(c);
   }
   const flat = (k: Kid[]): Node[] => Array.from(h('div', null, k).childNodes);
   function fishAt(z: FishZone): Kid { const l = speciesIn(s.region).filter((x) => (x.spots ? x.spots.includes(z.id) : x.zones.includes(z.kind)) && x.depth[0] <= z.depth), k = l.filter((x) => s.dex[x.id]?.n); return h('div.ch-f', null, k.map((x) => h('button', { 'data-f': 'sp-' + x.id, onclick: () => c.ui.open('dex', x.id) }, pic(c, x, 64, 32), h('small', null, x.name))), l.length > k.length && h('p.dim', null, `还有 ${l.length - k.length} 种没见过`)); }
@@ -103,11 +103,13 @@ registerPanel('chart', (c) => {
     box.append(svg(`<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${p}" class="l0"/><path d="${done}" class="l1"/></svg>`));
     REGION_ORDER.forEach((r, i) => { const d = REGIONS[r], ok = open(r), all = speciesIn(r), n = all.filter((x) => s.dex[x.id]?.n).length, job = jobs().some((j) => j.d!.region === r); box.append(h('button', { class: `${r === sea ? 'on' : ''} ${ok ? '' : 'no'} ${r === s.region ? 'here' : ''}`, 'data-f': 'r-' + r, 'data-first': r === sea, style: { left: `${NODE[r][0]}%`, top: `${NODE[r][1]}%` }, onclick: () => { sea = r; worldDraw(); } }, h('i', { style: { background: ok ? `radial-gradient(circle at 36% 30%, ${css(shalOf(r), 1.15)}, ${css(deepOf(r), 1.3)} 82%)` : '' } }, ok ? '' : icon('lock')), h('b', null, d.name, job && h('em')), h('small', null, ok ? (r === s.region ? '你在这儿' : `${n}/${all.length} 种`) : `${d.level[0]} 级起`), i === 0 && h('span'))); }); return box;
   }
-  const worldDraw = () => { c.body.replaceChildren(h('div.cols.ch.w', null, world(), h('div.scroll', null, seaInfo(sea)))); c.focus(); };
+  const worldDraw = () => { c.body.replaceChildren(h('div.cols.ch.w', null, world(), h('div.scroll', null, seaInfo(sea)))); refocus(c); };
+  const ports = (r: RegionId) => REGIONS[r].islands.filter((i) => i.harbor && beaconOk(P.fx('beacon'), s, r, i.id));
   function seaInfo(r: RegionId): Kid {
     const d = REGIONS[r], ok = s.unlocked.includes(r), all = speciesIn(r), got = all.filter((x) => s.dex[x.id]?.n), key = MAIN.find((q) => q.reward.unlock === r), lord = d.lord ? SPECIES_MAP.get(d.lord) : undefined, won = lord && s.dex[lord.id]?.n, lv = s.lv, prev = REGION_ORDER[REGION_ORDER.indexOf(r) - 1], js = jobs().filter((j) => j.d!.region === r);
     return [h('div.wd-s', { style: { background: ok ? `linear-gradient(${css(d.sky.hazeColor, 0.6)}, ${css(d.sky.hazeColor)} 45%, ${css(deepOf(r), 1.5)} 45.5%, ${css(shalOf(r))} 92%)` : '' } }, !ok && icon('lock')), h('h3.nmb', null, d.name, h('small', null, d.sub)), h('p.g-desc', null, d.blurb), leader('建议等级', h('span', { class: lv < d.level[0] ? 'delta-dn' : '' }, `${d.level[0]} ~ ${d.level[1]}（你 ${lv}）`)), ok && leader('图鉴', `${got.length} / ${all.length}`), leader('海主', won ? lord!.name : lord ? '还没碰上' : '没听说有'), ok && leader('秘境', `找到 ${d.zones.filter((z) => z.secret && known(z)).length} / ${d.zones.filter((z) => z.secret).length}`), ok && leader('常见天气', d.weather.slice().sort((a, b) => b.w - a.w).slice(0, 3).map((x) => WEATHER_NAME[x.id]).join('、')),
       !ok && h('p.note.cin', { style: { marginTop: '1.4rem' } }, key ? [`得先把「${key.name}」办完`, prev && `（${regionName(prev)}那边${key.giver ? `，${npcName(key.giver)}的事` : '的主线'}）`, '。海图才会接着往北画。'] : '还不知道怎么去。'), ok && lv < d.level[0] && r !== s.region && h('p.note', { style: { marginTop: '1.4rem' } }, `那边的鱼比你高一截。${lv + 4 < d.level[0] ? '去看看可以，别硬拉。' : '带够弦韧再去。'}`), js.length > 0 && [h('span.lab', null, '那边有事'), js.slice(0, 4).map((j) => h('p.txt', null, `「${j.q.def.name}」${j.q.text}`))],
+      r !== s.region && ports(r).length > 0 && [h('span.lab', null, '灯塔照得到的港'), h('div.btns', null, ports(r).map((i) => btn(i.harbor!.name ?? i.name, () => act(c, `beacon:${r}:${i.id}`), { id: 'bc-' + i.id, icon: 'star', off: busy })))],
       h('div.btns.stick', null, got.length > 0 && btn('翻图鉴', () => c.ui.open('dex', r), { id: 'dex', kind: 'quiet' }), r === s.region ? btn('看本海', () => c.root.querySelector<HTMLElement>('[data-f="tab-here"]')?.click(), { id: 'loc' }) : btn(`启程去${d.name}`, () => act(c, `travel:${r}`), { kind: 'main', id: 'travel', icon: 'sail', off: busy ?? (ok ? null : '那片海还没开') }))];
   }
   c.tabs([{ id: 'here', name: R.name }, { id: 'all', name: '八海' }], (id) => { tab = id; paint = null; if (id === 'here') local(); else worldDraw(); }, arg.region && arg.region !== s.region ? 'all' : 'here');

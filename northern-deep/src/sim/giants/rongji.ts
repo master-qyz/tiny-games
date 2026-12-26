@@ -38,7 +38,7 @@ function erupt(g: Giant, vent: number) {
 function lane(g: Giant): boolean { const c = paths.get(g); if (!c || !g.helm) return false; g.guide(c.aim(g.boat.x, g.boat.z)); c.step(g, (ok) => { g.emit('gate', ok ? 1 : 0); if (ok) g.chip(0.02, 'gate'); else { g.S.hurt(5, 'crash', ['lava']); g.sim.ctx.lineFx('heat', 0.35); g.rock(2); } }); return true; }
 
 export const rongji = () => giantFight({
-  id: 'rongji', stam: 1.22, hurt: 0.54,
+  id: 'rongji', stam: 1.22, slack: 5, hurt: 0.54,
   init(g) { const f = g.s.fish, b = g.boat, dir = headingTo(b.x, b.z, f.x, f.z), d = g.d; d.byaw = wrapPi(dir + Math.PI / 2); d.bx = b.x; d.bz = b.z; Object.assign(d, { press: 0.4, breath: 0, vent: 0, warn: 0, erupt: 0, jaw: 0, head: 0, hot: 0, ash: 0, leak: 0, wind: 0 }); seat(g, RONGJI.gills.x - 46, RONGJI.gills.z0 + 42); },
   phases: [
     { // ── 憋着 ──

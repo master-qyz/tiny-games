@@ -33,7 +33,7 @@ const GRIP = [1.45, 0.62, 0.45, 0.34];
 const _course: WeakMap<Giant, { c: Course; obs: { x: number; z: number; r: number; lx: number; lz: number; hit?: boolean; kind: 'rock' }[] }> = new WeakMap();
 
 export const fuyu = () => giantFight({
-  id: 'fuyu', stam: 1.25, hurt: 1.32,
+  id: 'fuyu', stam: 1.25, slack: 5.5, hurt: 1.32,
   init(g) { // 岛在钩子那一侧，左舷对着船；头在画面左边
     const f = g.s.fish, b = g.boat, dir = headingTo(b.x, b.z, f.x, f.z), D = 206; g.d.byaw = wrapPi(dir + Math.PI / 2); g.d.bx = b.x - Math.sin(dir) * D; g.d.bz = b.z - Math.cos(dir) * D; g.d.by = 0; g.d.wrap = 2; g.d.lift = 0; g.d.eye = 0; g.d.lane = 0; g.d.spd = 0; g.d.dive = 0; g.d.up = 0;
   },
@@ -64,12 +64,12 @@ export const fuyu = () => giantFight({
     { // ── 峰间水道，然后是那只眼睛 ──
       share: 0.39, gap: [1.3, 2.1], parts: [{ id: 'lane', hp: 1.15, r: 15 }, { id: 'eye', hp: 1, r: 8 }],
       enter(g) {
-        const d = g.d; d.lift = 0; d.fin = 0; d.lane = 0; d.eye = 0; d.wrap = 0; d.broll = 0; d.bpitch = 0; d.spd = 0; d.by = -6; const L = FUYU.lane, gates: Gate[] = []; for (let i = 1; i < L.length; i++) gates.push({ x: 0, z: 0, yaw: 0, r: FUYU.laneHalf });
+        const d = g.d; d.lift = 0; d.fin = 0; d.lane = 0; d.eye = 0; d.wrap = 0; d.broll = 0; d.bpitch = 0; d.spd = 0; d.by = -0.8; const L = FUYU.lane, gates: Gate[] = []; for (let i = 1; i < L.length; i++) gates.push({ x: 0, z: 0, yaw: 0, r: FUYU.laneHalf });
         const obs = fuyuLane().map((o) => ({ x: 0, z: 0, r: o.r, lx: o.x, lz: o.z, kind: 'rock' as const })); _course.set(g, { c: new Course(gates), obs }); g.s.obstacles.push(...obs); put(g); // 从尾巴那头进去
         d.byaw = g.boat.yaw; d.bx = d.bz = 0; local(g, L[0]![0] + 4, 0, L[0]![1] + 34, Q); d.bx = g.boat.x - Q.x; d.bz = g.boat.z - Q.z; g.s.viewYaw = d.byaw; local(g, L[1]![0], 0, L[1]![1], P); g.hook(P.x, 2, P.z, 0, 0); g.busy = 7; g.say('它游起来了。看准石峰中间的水路', 8); g.after(0.4, () => g.emit('surface')); g.after(3.2, () => g.emit('roar'));
       },
       step(g, dt) {
-        const d = g.d, K = _course.get(g)!, c = K.c, b = g.boat; d.by = -6 + 1.2 * Math.sin(g.t * 0.5); d.broll = 0.03 * Math.sin(g.t * 0.31); put(g);
+        const d = g.d, K = _course.get(g)!, c = K.c, b = g.boat; d.by = -0.8 + 0.7 * Math.sin(g.t * 0.5); d.broll = 0.03 * Math.sin(g.t * 0.31); put(g);
         if (g.pi === 0) { // 一次拖行穿两三扇门；没走完就继续拖，走完了在头后面等着打完
           const yaw = c.aim(b.x, b.z); d.lane = c.i; c.step(g, (ok, i) => { g.emit('gate', ok ? 1 : 0); if (ok) g.chip(0.055, 'gate'); else { g.S.hurt(6, 'crash', ['rock']); g.rock(2.5); } if (i >= FUYU.lane.length - 2) g.emit('lane_end'); });
           const hx = b.x - Math.sin(yaw) * 26, hz = b.z - Math.cos(yaw) * 26; g.hook(hx, 1.2 + Math.sin(g.t) * 0.6, hz, dt, 2.2); if (!g.guide(yaw) && !g.helm) { local(g, ...lanePt(c.i, -0.42), Q); g.station(Q.x, Q.z, dt, 5, yaw); }
@@ -81,8 +81,8 @@ export const fuyu = () => giantFight({
       broke(g, i) { if (i === 0) { g.s.obstacles.length = 0; g.busy = 7.5; g.after(1.6, () => { g.emit('eye'); g.say('它在看你', 5); }); } },
     },
   ],
-  release(g, dt, k) { // 憋住气，慢慢地，把头放进水里
-    const d = g.d, e = FUYU.eye; d.dive = k; d.eye = 1 - 0.35 * k; d.head = 1 - 0.3 * ease(k); d.by = -6 - 10 * ease(k) - (d.release! > 1 ? 26 * ease((d.release! - 1) / 1.6) : 0); d.bpitch = -0.05 * ease(k); local(g, e.x - 3, e.y + 15 * d.head, e.z, P); g.hook(P.x, P.y, P.z, dt, 1.5); local(g, e.x - 40, 0, e.z + 6, Q); g.station(Q.x, Q.z, dt, 6);
+  release(g, dt, k) { // 慢慢地，把头放进水里：背上有人家，它不敢潜
+    const d = g.d, e = FUYU.eye; d.dive = k; d.eye = 1 - 0.35 * k; d.head = 1 - 0.3 * ease(k); d.by = -0.8 - 0.6 * ease(k); d.bpitch = -0.018 * ease(k); local(g, e.x - 3, e.y + 15 * d.head, e.z, P); g.hook(P.x, P.y, P.z, dt, 1.5); if (d.release! > 1) { d.spd = Math.min(13, d.spd! + 4 * dt); glide(g, dt); return; } local(g, e.x - 40, 0, e.z + 6, Q); g.station(Q.x, Q.z, dt, 6); // 松了：它驮着村子游开，灯还亮着，人还在背上
   },
 });
 /** 整座岛慢慢往前挪：船觉不出来，看石峰才知道 */

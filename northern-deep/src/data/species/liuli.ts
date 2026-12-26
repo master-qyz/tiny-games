@@ -112,7 +112,7 @@ export const LIULI: Species[] = [
   },
   {
     id: 'jukou', name: '巨口鲨', epithet: '天黑上来，天亮下去', regions: ['liuli'], tier: 7, rarity: 3, clan: 'abyss', len: [4.2, 6.2], k: 0.009,
-    zones: ['deep'], depth: [12, 260], baits: ['shrimp', 'glow', 'squid'], eats: ['ink', 'jelly', 'silver'], style: 'lurker', stat: { stam: 1.2, pull: 1.2, speed: 0.65, temper: 0.75 },
+    zones: ['deep'], depth: [12, 260], baits: ['shrimp', 'glow', 'squid'], eats: ['ink', 'jelly', 'silver'], style: 'lurker', stat: { stam: 1.05, pull: 1.12, speed: 0.65, temper: 0.75 },
     moves: [{ id: 'gulp', p: { cycles: 3, inT: 1.7, outT: 1.1 } }, { id: 'dive', p: { depth: 34, speed: 0.8 } }, { id: 'counterlure', from: 2, w: 0.8 }, { id: 'deadweight', from: 2 }, { id: 'sounding', from: 3 }],
     strings: [{ seq: ['gulp', 'dive'] }, { seq: ['counterlure', 'gulp'], from: 2 }, { seq: ['gulp', 'deadweight', 'sounding'], from: 3 }], motif: { notes: [-3, -1, 0, -1, -3], beats: [2, 1, 2, 1, 3], bpm: 46, timbre: 'voice' },
     look: { body: 'shark', h: 0.23, w: 0.24, head: 0.34, snout: 0.02, jaw: 0.9, eye: 0.6, tail: 'hetero', tailSize: 1.4, pectoral: 1.3, dorsal: { shape: 'triangle', size: 0.6 }, col: { back: [0.05, 0.042, 0.04], side: [0.11, 0.09, 0.085], belly: [0.52, 0.48, 0.45], fin: [0.07, 0.058, 0.055], accent: [0.85, 0.82, 0.78] }, pat: { kind: 'gradient', amt: 0.6, col: [0.3, 0.27, 0.25] }, glow: { col: [1, 1.5, 1.8], amt: 0.9, kind: 'belly' }, shine: 0.05, swim: { freq: 0.35, amp: 0.8 } },

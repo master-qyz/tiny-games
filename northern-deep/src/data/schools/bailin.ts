@@ -13,7 +13,7 @@ const ghost = (c: FightCtx, sp: SpeciesId, dur: number, lv = 5) => { const g = c
 
 const core: Passive = {
   id: 'bl.core', name: '入门·默契', school: S, max: 3, tags: ['core'],
-  desc: (lv) => `役鱼每出一次手、你每拆一招，攒 1 层默契；满 8 层全体齐上一口。挤在一块儿咬，每口会轻些，缓几秒就好；它缩壳、贴底、放电时，役鱼不敢近身，口劲减半。没带役鱼时，也有一条沙丁的鱼灵跟着你。接环时，被吃掉的活饵化作鱼灵助战 ${v(lv, [20, 28, 36])} 秒。`,
+  desc: (lv) => `役鱼每出一次手、你每拆一招，攒 1 层默契；满 8 层全体齐上一口。挤在一块儿咬，每口会轻些，缓几秒就好；鱼多线乱，失手的弦伤 +25%；它缩壳、贴底、放电、吞吐时，役鱼不敢近身，口劲只剩三成五。没带役鱼时，也有一条沙丁的鱼灵跟着你。接环时，被吃掉的活饵化作鱼灵助战 ${v(lv, [20, 28, 36])} 秒。`,
   bot: { tension: [0.45, 0.78] },
   hooks: {
     start(c) { if (!c.loadout.companions.length) ghost(c, 'shading', 9999, 4); },
@@ -27,9 +27,10 @@ const core: Passive = {
       if (fighting(c) && res(c, 'mo') >= 8 && icd(c, 'all', 2)) { spend(c, 'mo'); c.order('all', 'bite'); c.fx('spirit.burst', 1); }
       if (c.buffStacks('bl.wanyu') && every(c, 'w', dt, 1.6)) c.order('all', 'bite');
     },
-    modDamage(c, d) { if (d.src.startsWith('comp:') && isTech(moving(c), 'pluck', 'pump', 'still')) d.more *= 0.5; },
+    modDamage(c, d) { if (d.src.startsWith('comp:') && isTech(moving(c), 'pluck', 'pump', 'still', 'breath')) d.more *= 0.35; },
     chain(c, e, lv) { ghost(c, e.eaten.id, plv(c, 'bl.fanbu') ? 9999 : v(lv, [20, 28, 36]), 5 + 3 * plv(c, 'bl.fanbu')); },
     modHurt(c, d) {
+      if (d.src === 'miss') d.amount *= 1.25;
       if (d.src === 'cost' || d.src === 'debt' || !c.buffStacks('bl.yuli')) return;
       const k = absorb(d, c.mem.sh ?? 0); c.mem.sh = (c.mem.sh ?? 0) - k; if (k > 1) c.mem.hit = 1;
     },

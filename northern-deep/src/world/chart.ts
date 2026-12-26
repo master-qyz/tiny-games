@@ -1,6 +1,8 @@
 // 海图数据：把高度场变成界面能直接画的东西——等高轮廓多边形，或一张灰度小图。只出数组，不碰画布。
+import { REGIONS } from '../data/regions';
+import { homeAt, sameHarbor } from '../data/quests/text';
 import { clamp, lerp, smooth } from '../core/math';
-import type { EnvState, FishZone, RegionDef } from '../core/types';
+import type { EnvState, FishZone, RegionDef, RegionId } from '../core/types';
 import type { HeightField } from './api';
 
 /** 一条等值线围成的闭环或开口折线。pts 为 x,z,x,z… 世界坐标；高处总在前进方向的同一侧 */
@@ -89,4 +91,10 @@ export function secretOpen(z: FishZone, env: EnvState): boolean {
 /** 所在钓点。秘境没开时返回 null，除非 any */
 export function zoneAt(r: RegionDef, x: number, z: number, env?: EnvState, any = false): FishZone | null {
   let best: FishZone | null = null, bd = 1; for (const k of r.zones) { const d = Math.hypot(k.x - x, k.z - z) / k.r; if (d < bd && (any || !env || secretOpen(k, env))) { bd = d; best = k; } } return best;
+}
+
+/** 循灯返港：灯塔 1 级回本海大港，2 级从哪儿都能回归岛，3 级去任何到过的港 */
+export function beaconOk(lv: number, s: { region: RegionId; unlocked: RegionId[]; flags: Record<string, number> }, region: RegionId, harbor: string): boolean {
+  const isle = REGIONS[region].islands.find((i) => i.id === harbor); if (!lv || !isle?.harbor) return false; const home = sameHarbor(harbor, 'home'); if (home && homeAt(s.flags).region !== region) return false;
+  return (region === s.region && (isle.harbor.scale ?? 1) >= 2) || (lv >= 2 && home) || (lv >= 3 && s.unlocked.includes(region) && !!s.flags['dock:' + harbor]);
 }

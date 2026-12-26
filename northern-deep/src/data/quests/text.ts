@@ -37,10 +37,12 @@ export async function playLines(lines: Line[] | undefined, f: Flags, show: (batc
 /** 归岛在三片海里是同一座岛 */
 const HOME = new Set(['home', 'home_n', 'home_s']);
 export const sameHarbor = (a: string | null | undefined, b: string | null | undefined) => a === b || (!!a && !!b && HOME.has(a) && HOME.has(b));
+/** 归岛此刻在哪片海：先在青螺湾，第八章现身北冥，第九章起浮在天海 */
+export const homeAt = (f: Flags): { region: NpcDef['home']['region']; harbor: string } => (f.ch9 ? { region: 'tianhai', harbor: 'home_s' } : f.home_north ? { region: 'beiming', harbor: 'home_n' } : { region: 'qingluo', harbor: 'home' });
 export const npcAt = (n: NpcDef, f: Flags): { region: NpcDef['home']['region']; harbor: string } | null => {
   let at: { region: NpcDef['home']['region']; harbor: string } | null = n.voice ? null : n.home;
   for (const m of n.moves ?? []) if (flagOk(m.flag, f)) at = m.gone ? null : { region: m.region ?? n.home.region, harbor: m.harbor ?? n.home.harbor };
-  return at;
+  return at && HOME.has(at.harbor) ? homeAt(f) : at;
 };
 /** 当前可说的闲话：常驻的加上满足条件的最后一组 */
 export const idleOf = (n: NpcDef, chapter: number, f: Flags): string[] => {

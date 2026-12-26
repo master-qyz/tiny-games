@@ -45,6 +45,8 @@ const V = () => new THREE.Vector3();
 /** 越肩机位按船型微调：[后退, 抬高, 右移]，楼船身后就是楼，不能退太远 */
 const RIG: Record<string, [number, number, number]> = { sanban: [3.9, 0.95, 1.2], wupeng: [3.5, 1.1, 1.25], fuchuan: [4.1, 1.2, 1.35], polang: [4, 1.1, 1.25], louchuan: [4.2, 1.4, 1.45], buxizhou: [3.9, 0.95, 1.2] };
 
+/** 拎得起来的长度（米），再长就靠在船边 */
+const HELD = 1.6;
 export function createFightView(d: FightDeps): FightView {
   const { engine, ocean, boat, fx } = d, cam = engine.camera, ride = d.ride ?? newRide(), hull: HullFx = createHullFx(fx, ocean);
   const at = V(), mouth = V(), tip = V(), A = V(), F = V(), P = V(), L = V(), a = V(), b = V(), fwd = V(), right = V(), up = new THREE.Vector3(0, 1, 0), stand = V();
@@ -66,10 +68,10 @@ export function createFightView(d: FightDeps): FightView {
   const project = (p: THREE.Vector3, o: Pt) => { a.copy(p).project(cam); const c = engine.renderer.domElement, W = c.clientWidth || innerWidth, H = c.clientHeight || innerHeight; o[0] = (a.x * 0.5 + 0.5) * W; o[1] = (0.5 - a.y * 0.5) * H; o[2] = a.z < 1 && Math.abs(a.x) < 1.05 && Math.abs(a.y) < 1.05 ? 1 : 0; return o; };
 
   /** 模拟里的鱼是一个点，贴到船边时画面上几米长的身子会插进船舱。把它沿船舷推到外侧；从龙骨底下穿过去的不管 */
-  const off = V(); let sideK = 1;
-  const clearHull = (x: number, z: number, yaw: number, y: number, len: number, blen: number, beam: number, dt: number, now: boolean) => {
-    const c = Math.cos(yaw), q = Math.sin(yaw), lx = x * c - z * q, lz = x * q + z * c, hb = beam * 0.5 + 0.3 + len * 0.13, hl = blen * 0.5 + 0.4 + len * 0.3, u = lz / hl; if (lx * sideK < -0.3 * hb) sideK = -sideK;
-    const lim = Math.abs(u) < 1 ? hb * Math.sqrt(1 - u * u) : 0, k = (1 - smooth(1 + beam * 0.2, 2 + beam * 0.35 + len * 0.15, -y)) * Math.max(0, lim - lx * sideK) * sideK, r = now ? 1 : k1(7, dt); off.x += (k * c - off.x) * r; off.z += (-k * q - off.z) * r;
+  const off = V(); let sideK = 1, along = 0, flip = 0;
+  const clearHull = (x: number, z: number, yaw: number, y: number, len: number, girth: number, rel: number, blen: number, beam: number, dt: number, now: boolean) => {
+    const c = Math.cos(yaw), q = Math.sin(yaw), lx = x * c - z * q, lz = x * q + z * c, sn = Math.abs(Math.sin(rel)), cs = Math.abs(Math.cos(rel)), hb = beam * 0.5 + 0.25 + girth * cs + len * 0.46 * sn, hl = blen * 0.5 + 0.4 + girth * sn + len * 0.36 * cs, /* 横着量身厚，顶着量半身长 */ u = lz / hl; if (lx * sideK < -0.3 * hb) sideK = -sideK;
+    const lim = Math.abs(u) < 1 ? hb * Math.sqrt(1 - u * u) : 0, k = (1 - smooth(1 + beam * 0.2 + girth * 0.5, 2 + beam * 0.35 + girth * 1.5, -y)) * Math.max(0, lim - lx * sideK) * sideK, r = now ? 1 : k1(7, dt); off.x += (k * c - off.x) * r; off.z += (-k * q - off.z) * r;
   };
 
   function update(f: FrameInfo, s: FightState, ev: readonly FightEvent[], o: FightFrame) {
@@ -91,12 +93,14 @@ export function createFightView(d: FightDeps): FightView {
     if (s.phase === 'done' && doneT < 0) doneT = 0; if (doneT >= 0) doneT += real; if (landK >= 0) landK = Math.min(1, landK + dt * (landK < 0.75 ? 0.95 : 0.55));
     hurt = Math.max(0, hurt - dt * 2.6); if (!s.bite) shade = Math.max(0, shade - dt * 1.6); const landed = s.outcome === 'landed', lost = s.phase === 'done' && !landed;
     // ── 鱼 ── 挂在手里的小鱼、靠在船边的大鱼都从模拟的最后位置接过去
-    const small = len < 1.35, vh = Math.hypot(Q.vx, Q.vz), fw = -Q.vx * Math.sin(Q.yaw) - Q.vz * Math.cos(Q.yaw), air = Q.y > 0.05; if (first) yaw0 = Q.yaw;
-    turn = damp(turn, dt > 0 ? clamp((wrapPi(Q.yaw - yaw0) / dt) * 0.42, -1, 1) : 0, 8, dt); yaw0 = Q.yaw; clearHull(Q.x - B.x, Q.z - B.z, B.yaw, Q.y, len, blen, d.beam ?? blen * 0.28, dt, first); const fx0 = Q.x + off.x, fz0 = Q.z + off.z; fpos.set(fx0, seaY(Q.y, h(fx0, fz0)), fz0); if (lost) { gone += dt; fpos.x -= Math.sin(Q.yaw) * gone * (3 + len * 0.5); fpos.z -= Math.cos(Q.yaw) * gone * (3 + len * 0.5); fpos.y -= gone * (1.2 + len * 0.2); }
+    const small = len < HELD, vh = Math.hypot(Q.vx, Q.vz), fw = -Q.vx * Math.sin(Q.yaw) - Q.vz * Math.cos(Q.yaw), air = Q.y > 0.05; if (first) yaw0 = Q.yaw;
+    turn = damp(turn, dt > 0 ? clamp((wrapPi(Q.yaw - yaw0) / dt) * 0.42, -1, 1) : 0, 8, dt); yaw0 = Q.yaw; // 起鱼时大鱼顺着船舷靠过来，不拿头顶着船
+    const near = !small && landed ? 1 : !small && s.phase === 'landing' ? 0.75 : 0; if (along < 0.02) flip = Math.abs(wrapPi(Q.yaw - B.yaw)) > Math.PI / 2 ? Math.PI : 0; along = first ? 0 : damp(along, near, 2.2, dt); const yawD = Q.yaw + wrapPi(B.yaw + flip - Q.yaw) * along, lk = Q.sp.look, girth = len * 0.5 * lerp(lk.w ?? 0.13, Math.max(lk.h ?? 0.22, lk.w ?? 0.13), landed ? over : Math.abs(Math.sin(Q.roll))) + len * 0.03;
+    clearHull(Q.x - B.x, Q.z - B.z, B.yaw, Q.y, len, girth, yawD - B.yaw, blen, d.beam ?? blen * 0.28, dt, first); const fx0 = Q.x + off.x, fz0 = Q.z + off.z; fpos.set(fx0, seaY(Q.y, h(fx0, fz0)), fz0); if (lost) { gone += dt; fpos.x -= Math.sin(Q.yaw) * gone * (3 + len * 0.5); fpos.z -= Math.cos(Q.yaw) * gone * (3 + len * 0.5); fpos.y -= gone * (1.2 + len * 0.2); }
     pit = damp(pit, s.phase === 'broken' ? 0 : clamp(Math.atan2(Q.vy, air ? Math.max(0.6, vh) : Math.max(1.4 + len * 0.3, Math.abs(fw))), -1.25, 1.25) * (air ? 1 : 0.7), air ? 11 : 5, dt); over = damp(over, landed ? 1 : 0, 5, real);
     const O = fish!.object, limp = s.phase === 'broken' || (landK > 0.55 && !small) ? 1 : 0; O.visible = !d.giant;
     if (landed && small && over > 0.02) { spinA += dt * 0.7; boat.palm(hold); hold.y -= 0.16 + len * 0.42; fpos.lerp(hold, over); O.position.copy(fpos); O.rotation.set(lerp(pit, 1.45, over), Q.yaw + Math.sin(spinA) * 0.6 * over + (wrapPi(B.yaw + 1.2 - Q.yaw)) * over, 0, 'YXZ'); } // 头上尾下，慢慢转着给人看
-    else { O.position.copy(fpos); O.rotation.set(pit, Q.yaw, Q.roll, 'YXZ'); }
+    else { O.position.copy(fpos); O.rotation.set(pit, yawD, Q.roll, 'YXZ'); }
     jawK = damp(jawK, s.phase === 'broken' ? 0.35 : air ? 0.4 : 0, 8, dt); fish!.setFx('shadow', shade * 0.94); fish!.setFx('gold', Q.inst.gold ? 1 : 0); const S = (id: string, n: number) => clamp((Q.statuses.find((x) => x.id === id)?.stacks ?? 0) / n); fish!.setFx('freeze', Math.max(S('freeze', 1), S('chill', 10) * 0.45)); fish!.setFx('shock', S('charge', 10)); fish!.setFx('burn', S('burn', 10));
     fish!.update(f, { speed: landed ? 0.3 : lost ? 4 : Math.min(vh + Math.abs(Q.vy) * 0.3, 24), turn, jaw: jawK, anim: landed ? (small ? 'swim' : 'limp') : lost ? 'dash' : Q.anim, animT: landed || lost ? undefined : Q.animT, limp, hurt }); O.updateMatrixWorld(true); at.copy(fpos); if (d.giant) mouth.copy(at); else fish!.mouth(mouth);
     // 役鱼、掠食影、真假影
@@ -131,7 +135,7 @@ export function createFightView(d: FightDeps): FightView {
     const air = Q.y > 0.12 && s.phase !== 'done'; w.jump = damp(w.jump, air && landK < 0 ? 1 : 0, air ? 7 : 2.4, dt); w.brk = damp(w.brk, s.phase === 'broken' ? 1 : 0, s.phase === 'broken' ? 4.5 : 2.5, dt); w.land = damp(w.land, s.phase === 'landing' ? 1 : 0, 3, dt); w.hero = damp(w.hero, landK >= 0 || landed ? 1 : 0, 2.6, dt); w.split = damp(w.split, view.shot === 'split' && s.phase !== 'done' && landK < 0 ? 1 : 0, 5, dt); w.under = damp(w.under, view.shot === 'under' && s.phase !== 'done' && landK < 0 ? 1 : 0, 5, dt); w.deep = damp(w.deep, deep ? 1 : 0, 3, dt);
     // 越肩：钓手压在左下三分之一，弦的入水点与鱼在右上；鱼越大退得越远、抬得越高
     stand.copy(A); const back = rig[0] + big * 13 + smooth(9, 40, dist) * 1.6, lift = rig[1] + big * 5.5 + smooth(6, 30, dist) * 0.7, side = rig[2] + big * 3; P.copy(stand).addScaledVector(fwd, -back).addScaledVector(right, side); P.y += lift;
-    F.lerpVectors(at, E, w.deep * 0.75); L.copy(stand).addScaledVector(fwd, Math.max(6, dist)); L.lerp(F, 0.62); L.y = lerp(stand.y - 0.35, F.y, clamp(0.42 + dist * 0.012, 0.42, 0.75)); let fov = lerp(46, 38, smooth(10, 45, dist)) + big * 8;
+    F.lerpVectors(at, E, w.deep * 0.75); L.copy(stand).addScaledVector(fwd, Math.max(6, dist)); L.lerp(F, 0.62); L.y = lerp(stand.y - 0.35, F.y, clamp(0.42 + dist * 0.012, 0.42, 0.75)); L.addScaledVector(fwd, Math.max(0, blen * 0.4 - dist) * 0.8); L.y = Math.max(L.y, P.y - Math.hypot(L.x - P.x, L.z - P.z) * (0.25 + big * 0.1)); /* 俯角封顶：鱼钻到船底下时镜头不跟着栽进甲板，天际线始终在画面里 */ let fov = lerp(46, 38, smooth(10, 45, dist)) + big * 8;
     const mix = (k: number, px: THREE.Vector3, lk: THREE.Vector3, fv: number) => { if (k > 0.002) { const e = k * k * (3 - 2 * k); P.lerp(px, e); L.lerp(lk, e); fov = lerp(fov, fv, e); } };
     // 跃水：身子不动，镜头跟着抬、推近
     if (w.jump > 0.002) { const c = a.copy(P).lerp(at, lerp(0.56, 0.16, big)), q = c.distanceTo(at); c.y = Math.max(c.y, h(c.x, c.z) + 0.9); const fv = clamp((2 * Math.atan((len * 1.5 + 0.7) / q) * 180) / Math.PI, 24, 56); mix(w.jump * 0.92, c, b.copy(at).lerp(E, 0.12), fv); }
@@ -139,7 +143,7 @@ export function createFightView(d: FightDeps): FightView {
     if (w.brk > 0.002) { const r = 2.1 + len * 1.45, th = lerp(1.35, 0.42, smooth(3, 3 + r, dist)); a.copy(at).addScaledVector(fwd, -r * Math.cos(th)).addScaledVector(right, r * Math.sin(th)); a.y = h(a.x, a.z) + 0.7 + len * 0.26; b.copy(at); b.y = Math.max(at.y, h(at.x, at.z) - 0.4) + len * 0.05; b.addScaledVector(fwd, r * 0.08); mix(w.brk, a, b, 42); } // 鱼贴着船时从舷外侧面拍，免得镜头钻进甲板
     if (w.land > 0.002) { a.copy(stand).addScaledVector(fwd, -2.1 - big * 9).addScaledVector(right, 2.3 + big * 5 + blen * 0.03); a.y += 0.75 + big * 4; b.lerpVectors(stand, at, 0.62); b.y = lerp(stand.y - 0.8, at.y, 0.5); mix(w.land * (1 - w.hero), a, b, 44 + big * 6); }
     // 起鱼：从舷外低处绕到人前
-    if (w.hero > 0.002) { const sm = len < 1.35, th = lerp(0.7, sm ? 2.55 : 1.35, smooth(0.25, 1, landK < 0 ? 1 : landK)), R = (sm ? 2.7 : 3.4 + len * 0.95) + blen * 0.02; a.copy(stand).addScaledVector(fwd, -Math.cos(th) * R).addScaledVector(right, Math.sin(th) * R); a.y = Math.max(stand.y - (sm ? 0.25 : 0.4) + big * 5, h(a.x, a.z) + 0.6); if (sm) { b.copy(stand); b.y -= 0.42; b.lerp(at, landK > 0.6 ? 0.42 : 0.5); } else { b.lerpVectors(stand, at, 0.6); b.y += 0.2; } mix(w.hero, a, b, sm ? 40 : 46); }
+    if (w.hero > 0.002) { const sm = len < HELD, th = lerp(0.7, sm ? 2.55 : 1.35, smooth(0.25, 1, landK < 0 ? 1 : landK)), R = (sm ? 2.7 : 3.4 + len * 0.95) + blen * 0.02; a.copy(stand).addScaledVector(fwd, -Math.cos(th) * R).addScaledVector(right, Math.sin(th) * R); a.y = Math.max(stand.y - (sm ? 0.25 : 0.4) + big * 5, h(a.x, a.z) + 0.6); if (sm) { b.copy(stand); b.y -= 0.42; b.lerp(at, landK > 0.6 ? 0.42 : 0.5); } else { b.lerpVectors(stand, at, 0.6); b.y += 0.2; } mix(w.hero, a, b, sm ? 40 : 46); }
     // 水下与分水镜：在鱼的斜后方，朝向与越肩一致，玩家的左右不会反
     if (w.under > 0.002) { const r = 1.15 + len * 1.3; a.copy(at).addScaledVector(fwd, -r).addScaledVector(right, r * 0.42); a.y = Math.min(at.y + 0.25 + len * 0.22, h(a.x, a.z) - 0.4); b.copy(at).addScaledVector(fwd, len * 0.1); b.y += len * 0.04; mix(w.under, a, b, 50); }
     if (w.split > 0.002) { const r = 2.6 + len * 1.9; a.copy(at).addScaledVector(fwd, -r).addScaledVector(right, r * 0.32); a.y = h(a.x, a.z) + 0.02; b.copy(at).addScaledVector(fwd, len * 0.3); b.y = lerp(a.y, at.y, 0.5); mix(w.split, a, b, 56); } ocean.split.on = w.split;

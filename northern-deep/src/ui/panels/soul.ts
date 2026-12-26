@@ -14,7 +14,7 @@ import { btn, blank, tip } from '../dom-kit';
 import { registerPanel } from '../dom-panel';
 import { icon } from '../icons';
 import type { PanelCtx } from '../api';
-import { type Diff, type Kid, GEAR_NAME, change, diff, diffLine, diffList, filter, pic, pop, popKey, presetOf, regionName, roman, schoolInk, schoolName, schoolTag, tierText, trial } from './shared';
+import { type Diff, type Kid, GEAR_NAME, change, diff, diffLine, diffList, filter, pic, pop, popKey, presetOf, regionName, roman, schoolInk, schoolName, schoolTag, tierText, trial, refocus } from './shared';
 import { gearArt } from './gear';
 import './soul.css';
 
@@ -32,7 +32,7 @@ registerPanel('soul', (c) => {
   if (typeof c.arg === 'string' && SOULS[c.arg]) sel = c.arg; else if (typeof c.arg === 'number') slot = c.arg;
   const put = (i: number, id: string | null) => { if (c.run({ c: 'slot', kind: 'soul', i, id })) { slot = -1; draw(); } };
   const wear = (id: string) => { const open = SLOT_LV.souls.filter((n) => P.s.lv >= n).length, free = slot >= 0 ? slot : souls().findIndex((x, i) => i < open && !x); if (free >= 0) { put(free, id); return; } pop(c, '替下哪一枚', (shut) => souls().slice(0, open).map((x, i) => h('button.row', { 'data-f': 'rs' + i, onclick: () => { shut(); put(i, id); } }, h('div.lead', null, pic(c, x!, 60, 34)), h('div', null, h('div.nm', null, SOULS[x!]!.name, h('small.dim', null, `${roman(rank(x!))}阶`)), h('div.nt', null, SOULS[x!]!.desc(rank(x!) || 1))), h('div.rt', null, `第${roman(i + 1)}位`)))); };
-  const draw = () => { const top = c.body.querySelectorAll('.scroll')[0]?.scrollTop ?? 0; c.body.replaceChildren(body()); const s = c.body.querySelectorAll('.scroll')[0]; if (s) s.scrollTop = top; c.focus(); };
+  const draw = () => { const top = c.body.querySelectorAll('.scroll')[0]?.scrollTop ?? 0; c.body.replaceChildren(body()); const s = c.body.querySelectorAll('.scroll')[0]; if (s) s.scrollTop = top; refocus(c); };
   function body() {
     const inRegion = SPECIES.filter((s) => region === 'all' || s.regions[0] === region || s.regions.includes(region)), all = inRegion.filter((s) => (own === 'own') === rank(s.id) > 0), fit = (id: string) => who === 'all' || SOULS[id]?.sig?.for === who, list = all.filter((s) => fit(s.id)).sort((a, b) => (own === 'own' ? rank(b.id) - rank(a.id) || b.tier - a.tier : a.tier - b.tier));
     if (!list.some((s) => s.id === sel)) sel = souls().find((x) => x && list.some((s) => s.id === x)) ?? list[0]?.id ?? ''; const got = SPECIES.filter((s) => rank(s.id)).length;
@@ -54,7 +54,7 @@ registerPanel('soul', (c) => {
 // ───── 总览 ─────
 registerPanel('loadout', (c) => {
   const P = c.progress, TEMPER: string[] = ['攻', '守', '巧', '运']; let open = '', grp = ''; c.title('行装', '同一根竿，换一身打法');
-  const draw = () => { const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); c.body.replaceChildren(h('div.cols.lo', null, h('div.scroll', null, left()), h('div.scroll', null, right()))); c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = top[i] ?? 0; }); c.focus(); };
+  const draw = () => { const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); c.body.replaceChildren(h('div.cols.lo', null, h('div.scroll', null, left()), h('div.scroll', null, right()))); c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = top[i] ?? 0; }); refocus(c); };
   const schoolsOf = (p: Preset) => Object.entries(schoolPoints(p.nodes)).sort((a, b) => b[1]! - a[1]!) as [SchoolId, number][];
   const go = (id: 'gear' | 'school' | 'soul' | 'pond', arg?: unknown) => () => c.ui.open(id, arg);
   function left(): Kid {

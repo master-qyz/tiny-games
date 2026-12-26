@@ -15,11 +15,14 @@ const Y = YINGLONG;
 const turn = (d: D, a: number) => d.ra! + (d.rs! * a * Y.gap) / Y.ring;
 /** 航路上第 a 座桥（可取小数）的位置与航向 */
 export function yinglongTrack(d: D, a: number, out: P3): number { const t = turn(d, a), s = d.rs!; out.x = d.rx! + Math.sin(t) * Y.ring; out.z = d.rz! + Math.cos(t) * Y.ring; out.y = 0; return wrapPi(t + (s > 0 ? -Math.PI / 2 : Math.PI / 2)); }
+/** 结里留给脖子的那一截 */
+const NECK = 0.13;
 const A: P3 = { x: 0, y: 0, z: 0 };
-const knot = (d: D, u: number, o: P3) => { // 三叶结：两瓣朝着船，松开哪瓣哪瓣就张大沉下去
-  const t = u * TAU * 0.965 + 0.38, k = 58, l1 = d.k1 ?? 0, l2 = d.k2 ?? 0, x = Math.sin(t) + 2 * Math.sin(2 * t), z = Math.cos(t) - 2 * Math.cos(2 * t), y = -Math.sin(3 * t), lx = clamp(-x / 2.2), rx = clamp(x / 2.2), g = 1 + 0.5 * (l1 * lx + l2 * rx); o.x = x * k * g; o.z = z * k * 0.8 * g; o.y = 13 + y * 27 * (1 - 0.35 * (l1 * lx + l2 * rx)) - 13 * (l1 * lx + l2 * rx); };
+const knot = (d: D, u: number, o: P3) => { // 结是立起来的：左右两个大圈竖在浪上，中间压着；头从水里另探出来看你。松开哪边，哪边的圈就垮进海里
+  if (u < NECK) { const q = 1 - u / NECK; o.x = lerp(25, 2, q); o.y = -45 + 101 * Math.sin(Math.min(q * 1.62, 1.75)); o.z = 12 + 50 * Math.pow(q, 1.3); return; }
+  const t = Math.PI + 0.2 + ((u - NECK) / (1 - NECK)) * (TAU - 0.4), l1 = d.k1 ?? 0, l2 = d.k2 ?? 0, x = Math.sin(t) + 2 * Math.sin(2 * t), v = Math.cos(t) - 2 * Math.cos(2 * t), k = clamp(l1 * clamp(-x / 1.5) + l2 * clamp(x / 1.5)), y = 41 + 30 * v; o.x = x * 44 * (1 + 0.3 * k); o.z = -Math.sin(3 * t) * 22 + 26 * k; o.y = y > 0 ? y * (1 - 0.86 * ease(k)) : y; };
 const noose = (d: D, u: number, o: P3) => { // 活扣：一个圈把船围在中间，头尾在前面交叉着翘起来
-  const s = 1 + 0.35 * (d.k3 ?? 0), a = (u - 0.5) * TAU * 1.16, R = (92 + 26 * Math.abs(u - 0.5)) * s, e = clamp(Math.abs(u - 0.5) * 2 - 0.72) / 0.28; o.x = Math.sin(a) * R; o.z = Math.cos(a) * R; o.y = 7 + 11 * Math.sin(a * 3 + 0.6) + (u < 0.5 ? 74 : 40) * e * e; };
+  const s = 1 + 0.35 * (d.k3 ?? 0), a = (u - 0.5) * TAU * 1.16, R = (84 + 28 * Math.abs(u - 0.5)) * s, e = clamp(Math.abs(u - 0.5) * 2 - 0.72) / 0.28; o.x = Math.sin(a) * R; o.z = Math.cos(a) * R; o.y = 7 + 11 * Math.sin(a * 3 + 0.6) + (u < 0.5 ? 92 : 44) * e * e; };
 const leap = (d: D, u: number, o: P3) => { // 松开：整条身子从船头顶上跃过去
   const q = (d.leap ?? 0) * 1.5 - 0.25 + (0.5 - u) * 0.95, x = (q - 0.5) * 760; o.x = x; o.z = -46 + 30 * Math.sin(u * 5); o.y = 168 - (x / 380) ** 2 * 205; };
 /** 身体中线：u 0 头 .. 1 尾，世界坐标。mix：0 过桥 1 结 2 活扣 3 跃起，小数为变形途中。画面与模拟共用 */
@@ -41,7 +44,7 @@ function gate(d: D, a: number): Gate { const yaw = yinglongTrack(d, a, A); retur
 function thunder(g: Giant, dt: number) { const d = g.d, m = g.move; d.charge = Math.max(0, d.charge! - dt * 1.8); if (m && m.tech === 'still' && m.phase === 'act' && m.beats) { for (let i = 0; i < m.beats.length; i++) if (m.t >= m.beats[i]!.at && i >= d.bolt!) { d.bolt = i + 1; d.charge = 1; g.emit('bolt', i); } } else d.bolt = 0; if (m && m.tech === 'still' && m.phase === 'tell') d.charge = Math.max(d.charge!, 0.5 * (m.t / m.tell)); }
 
 export const yinglong = () => giantFight({
-  id: 'yinglong', stam: 1.42, hurt: 0.66,
+  id: 'yinglong', stam: 1.42, slack: 5.2, hurt: 0.66,
   init(g) { // 船在圈上，面朝切线
     const f = g.s.fish, b = g.boat, d = g.d, dir = headingTo(b.x, b.z, f.x, f.z), s = g.rng.chance(0.5) ? 1 : -1; d.rs = s; d.ra = wrapPi(dir - (s > 0 ? -Math.PI / 2 : Math.PI / 2)); d.rx = b.x - Math.sin(d.ra) * Y.ring; d.rz = b.z - Math.cos(d.ra) * Y.ring; Object.assign(d, { adv: 3.7, mix: 0, k1: 0, k2: 0, k3: 0, charge: 0, bolt: 0, leap: 0, gate: 0, eye: 0 }); d.byaw = dir; d.bx = b.x; d.bz = b.z;
   },
@@ -84,6 +87,6 @@ export const yinglong = () => giantFight({
 const bodyAt = (d: D, x: number, z: number, o: P3) => { const c = Math.cos(d.byaw!), s = Math.sin(d.byaw!); o.x = d.bx! + x * c + z * s; o.z = d.bz! - x * s + z * c; o.y = 0; };
 /** 结的中心摆到船前面：船在局部 (x,z) */
 function settle(g: Giant, x: number, z: number) { const d = g.d; d.byaw = g.s.viewYaw; d.bx = 0; d.bz = 0; bodyAt(d, x, z, Q); d.bx = g.boat.x - Q.x; d.bz = g.boat.z - Q.z; }
-/** 朝船那一侧、左或右瓣上最贴水的地方 */
-function near(g: Giant, side: number): number { return side < 0 ? 0.555 : 0.262; }
+/** 左、右圈贴着交叉处往下垂的那一段：够得着，也是压着的地方 */
+function near(g: Giant, side: number): number { return side < 0 ? 0.514 : 0.616; }
 function lobe(g: Giant, side: number, o: P3) { const d = g.d; yinglongSpine(d, near(g, side), o); const dx = d.bx! - o.x, dz = d.bz! - o.z, l = Math.hypot(dx, dz) || 1, [bx, bz] = fwd(d.byaw!); o.x += -bx * 30 - (dx / l) * 6; o.z += -bz * 30 - (dz / l) * 6; }

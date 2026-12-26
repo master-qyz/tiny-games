@@ -35,7 +35,7 @@ export interface GiantDef {
   /** 开场只做一次：定出身体的世界位置 */
   init?(g: Giant): void;
   /** 放手阶段每步调用；k 为放手进度 0..1 */
-  release?(g: Giant, dt: number, k: number): void;
+  release?(g: Giant, dt: number, k: number): void; /** 松开之后再演几秒才算完（收尾的大镜头），默认 1.6 */ slack?: number;
 }
 /** 身体局部坐标（头朝 -z，+x 右，+y 上）→ 世界坐标。旋转次序 YXZ，与全项目一致 */
 export function bodyPoint(d: D, x: number, y: number, z: number, out: P3): P3 {
@@ -111,7 +111,7 @@ export class Giant {
     if (this.rel < 1) {
       S.drive.pull = 0.97 / Math.max(0.3, S.force); this.rel = clamp(this.rel + (inp.give ? dt / RELEASE : !inp.reel && !inp.strike ? (dt * 0.6) / RELEASE : -dt / RELEASE)); this.d.release = Math.max(1e-3, this.rel); // 越拽越紧，松开才动
       if (this.rel >= 1) { this.emit('release'); this.S.time(0.5, 1); }
-    } else { this.slack += dt; S.b.pull = 0; S.b.slip = Math.max(0, 0.9 - this.slack); this.d.release = 1 + this.slack; if (this.slack >= SLACKEN) { this.own = true; this.sim.end('released'); return; } }
+    } else { this.slack += dt; S.b.pull = 0; S.b.slip = Math.max(0, 0.9 - this.slack); this.d.release = 1 + this.slack; if (this.slack >= (this.def.slack ?? SLACKEN)) { this.own = true; this.sim.end('released'); return; } }
     this.def.release?.(this, dt, this.rel);
   }
 

@@ -175,7 +175,7 @@ const R: RegionDef[] = [
     seabed: { depth: 4000, kind: 'void', color: [0.01, 0.012, 0.02] },
     mode: { root: 38, scale: '宫' }, lord: 'wuming', giant: 'kun',
     islands: [
-      { id: 'home_n', name: '归岛', shownIf: 'home_north', x: 0, z: 900, r: 230, h: 62, kind: 'home', seed: 11, flora: 0.9, harbor: { angle: -Math.PI / 2, name: '归岛港', scale: 2 }, landmark: 'lighthouse' },
+      { id: 'home_n', name: '归岛', shownIf: 'home_north', hiddenIf: 'ch9', x: 0, z: 900, r: 230, h: 62, kind: 'home', seed: 11, flora: 0.9, harbor: { angle: -Math.PI / 2, name: '归岛港', scale: 2 }, landmark: 'lighthouse' },
     ],
     zones: [
       { id: 'b1', name: '第一重静', x: 0, z: 420, r: 260, kind: 'deep', depth: 1200 }, { id: 'b2', name: '第二重静', x: -760, z: -160, r: 280, kind: 'deep', depth: 2400 },

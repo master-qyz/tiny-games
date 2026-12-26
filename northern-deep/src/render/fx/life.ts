@@ -5,6 +5,8 @@ import type { Engine, FrameInfo } from '../engine';
 import type { CreateFish, FishView } from '../api';
 import type { FishLook, Species } from '../../core/types';
 import type { LifeEnt, LifeKind } from '../../world/api';
+import { createSchool } from '../fish/school';
+import type { SchoolView } from '../api';
 import { LAYER, U, patchMaterial } from '../shared';
 import { FXU, GLSL_LIGHT, GLSL_SOFT, fxMaterial, rnd, rr, rs, type C3 } from './core';
 import type { FxLoop, FxSystem } from './index';
@@ -38,7 +40,7 @@ void main() { vU = uv; vec3 c = modelMatrix[3].xyz, d = c - uCam; vec3 r = norma
 const NOISE = 'float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float ns(vec2 p){ vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); } float bx(vec2 p, vec2 c, vec2 h){ vec2 d = abs(p - c) - h; return max(d.x, d.y); }';
 /** 海市：水气里的楼台与舟市，抖成一条条；上方还有一层倒像 */
 const MIRAGE = /* glsl */ `in vec2 vU; in vec3 vWp; in vec4 vFog; in vec3 vL; in float vZ; uniform float uTime, uA, uNearK, uNight; ${NOISE}
-float roof(vec2 p, float x, float y, float w, float h){ float dx = abs(p.x - x) / w; float t = (p.y - y) / h; return (t > 0.0 && t < 1.0 && dx < 1.0 - t * 0.72 + 0.16 * pow(max(dx, 0.0), 4.0) * (1.0 - t)) ? 1.0 : 0.0; }
+float roof(vec2 p, float x, float y, float w, float h){ float dx = abs(p.x - x) / w; float t = (p.y - y) / h; return (t > 0.0 && t < 1.0 && dx < 1.0 - t * 0.72 + 0.16 * pow(min(dx, 1.0), 4.0) * (1.0 - t)) ? 1.0 : 0.0; }
 vec2 city(vec2 p){ float m = 0.0, l = 0.0; for (int i = 0; i < 9; i++) { float fi = float(i), q = h1(vec2(fi, 3.0)), x = -1.65 + fi * 0.41 + 0.1 * q, w = 0.085 + 0.06 * q; int n = i == 4 ? 5 : 1 + int(q * 2.6); float y = 0.03; for (int j = 0; j < 5; j++) { if (j >= n) break; float ww = w * (1.0 - 0.14 * float(j)); m = max(m, step(bx(p, vec2(x, y + 0.035), vec2(ww * 0.72, 0.036)), 0.0)); m = max(m, roof(p, x, y + 0.066, ww * 1.28, 0.055)); vec2 wn = vec2(abs(p.x - x) - ww * 0.32, p.y - y - 0.036); l += (1.0 - smoothstep(0.0, 0.018, length(wn))) * step(0.3, h1(vec2(fi, float(j) + 7.0))); y += 0.1; } if (i == 4) m = max(m, step(bx(p, vec2(x, y + 0.05), vec2(0.004, 0.06)), 0.0)); }
   for (int i = 0; i < 7; i++) { float fi = float(i), q = h1(vec2(fi, 9.0)), x = -1.7 + fi * 0.56 + 0.2 * q, dx = (p.x - x) / 0.13; m = max(m, step(abs(dx), 1.0) * step(p.y, 0.028 + 0.03 * dx * dx) * step(0.0, p.y)); m = max(m, step(bx(p, vec2(x, 0.1), vec2(0.0035, 0.09)), 0.0)); float sl = (p.y - 0.05) / 0.13; m = max(m, step(0.0, sl) * step(sl, 1.0) * step(x, p.x) * step(p.x, x + 0.08 * (1.0 - sl * 0.6)) * step(0.35, q)); l += (1.0 - smoothstep(0.0, 0.014, length(p - vec2(x - 0.07, 0.055)))) * 0.8; } return vec2(m, l); }
 void main() { vec2 p = vec2((vU.x - 0.5) * 4.0, vU.y); float y = p.y, sh = (1.0 - uNearK * 0.75); p.x += sh * 0.03 * (ns(vec2(y * 46.0, uTime * 1.6)) - 0.5) * (1.0 + 2.0 * y) + sh * 0.012 * sin(y * 90.0 + uTime * 5.0); p.y += sh * 0.012 * sin(p.x * 9.0 + uTime * 1.3);
@@ -124,8 +126,10 @@ export function createLifeView(engine: Engine, fx: FxSystem, kind: LifeKind, dep
       const tu = kind === 'turtle', L = tu ? SEA_LOOK('turtle') : null; let v: FishView | null | undefined; return view((e, f, k) => { const sp = e.sp ? deps.species?.(e.sp) : undefined, len = tu ? L!.len : e.data?.len ?? 4; if (v === undefined) { v = tu || sp ? fish(tu ? undefined : sp, L, len) : null; if (v && !tu) v.setFx('shadow', 1); } const d = e.data?.depth ?? (tu ? 0.25 : 3), y0 = h(e.x, e.z), [sx, cz] = fwd(e); if (v) { v.object.visible = k > 0.05; pose(v, f, e.x, y0 - d - (1 - k) * 3, e.z, (e.heading ?? 0) + Math.PI, tu ? 0.12 : 0, tu ? 0.4 : 0.5); }
         else if (beat(f.dt, 0.12)) fx.kit.emit(1, { x: e.x, y: y0 + 0.02, z: e.z, tex: TEX.koi, ori: ORI.flat, c0: [0.005, 0.02, 0.028], glow: 1, a: 0.14 * k, s0: len * 0.55, s1: len * 0.55, asp: 0.62, rot: Math.atan2(sx, -cz), life: 0.6, fin: 0.3, fout: 0.5 }, undefined, true); if (rnd() < f.dt * (tu ? 0.7 : 0.35)) fx.kit.decal({ x: e.x + sx * len * 0.3, y: y0, z: e.z + cz * len * 0.3, map: 3, r0: 0.2, r1: len * (tu ? 0.9 : 0.6), w0: 0.08, w1: 0.2, life: 2, a: 0.3 * k, rep: 1 }); });
     }
-    case 'school': default: return view((e, f, k) => { // 鱼群的身体由 createSchool 画；这里只有水面的躁动：细圈、银光、偶尔弹起的一两尾
-      if (!beat(f.dt, 0.09) || k < 0.1) return; const sc = e.data?.scatter ?? 0, kit = K(), a = rnd() * T, r = e.r * 0.55 * Math.sqrt(rnd()) * (1 + sc), x = e.x + Math.cos(a) * r, z = e.z + Math.sin(a) * r, y = h(x, z); if (rnd() < 0.55) kit.dripRing(x, y, z, rr(0.25, 0.7), 0); else if (rnd() < 0.7) glint(kit, x, y + 0.05, z, rr(0.25, 0.6), [1.3, 1.4, 1.35], 0, 0.25); else if (rnd() < 0.35 + sc) splash(kit, C0(x, y, z), rr(0.12, 0.3), { quiet: true }); });
+    case 'school': default: { let v: SchoolView | null | undefined; return view((e, f, k) => { // 水下是成群的鱼，水面是它们搅出来的细圈、银光、偶尔弹起的一两尾
+      if (v === undefined) { const sp = e.sp ? deps.species?.(e.sp) : undefined; if (sp) { const low = engine.q.level === 'low', n = Math.max(low ? 40 : 70, Math.min((e.n ?? 40) * 1.6, low ? 45 : 120)), len = Math.max(0.4, sp.len[0] * 0.6 + sp.len[1] * 0.4); /* 船上隔着十几米看，寸把长的小鱼只剩几个点：略放大、挤紧，才是黑压压一团 */ v = createSchool(sp, n, Math.min(6, Math.max(1.3, len * Math.cbrt(n) * 1.25)), e.id, len); } else v = null; if (v) { root.add(v.object); own.push(v); } }
+      if (v) { v.object.visible = k > 0.02; v.center.set(e.x, h(e.x, e.z) - (0.9 + (e.data?.depth ?? 2) * 0.45) - (1 - k) * 5, e.z); v.scatter = e.data?.scatter ?? 0; if (v.object.visible) v.update(f); }
+      if (!beat(f.dt, 0.09) || k < 0.1) return; const sc = e.data?.scatter ?? 0, kit = K(), a = rnd() * T, r = e.r * 0.55 * Math.sqrt(rnd()) * (1 + sc), x = e.x + Math.cos(a) * r, z = e.z + Math.sin(a) * r, y = h(x, z); if (rnd() < 0.55) kit.dripRing(x, y, z, rr(0.25, 0.7), 0); else if (rnd() < 0.7) glint(kit, x, y + 0.05, z, rr(0.25, 0.6), [1.3, 1.4, 1.35], 0, 0.25); else if (rnd() < 0.35 + sc) splash(kit, C0(x, y, z), rr(0.12, 0.3), { quiet: true }); }); }
   }
 }
 void U;

@@ -33,6 +33,9 @@ export const panelWorld = () => world();
 /** 发动作并收起全部面板 */
 export function act(c: PanelCtx, a: UiAct, keep = false) { if (!keep) for (let i = 0; i < 8 && c.ui.root.querySelector('.panel:not(.bye)'); i++) c.ui.close(); if (c.ui.act) c.ui.act(a); else c.ui.touch.act = a; }
 
+/** 重画之后找回焦点。面板没指定首选时，落在内容的第一个可点处，而不是「返回」 */
+export function refocus(c: PanelCtx) { if (!c.body.querySelector('[data-first]')) c.body.querySelector('[data-f]')?.setAttribute('data-first', ''); c.focus(); }
+
 // ───── 人 ─────
 /** 掌柜搭话：头像加一句。line 不给就取这人当下的闲话，同一天里不变 */
 export function keeper(c: PanelCtx, id: string, line?: string | null, mood: MoodId = 'calm') {
@@ -54,7 +57,7 @@ export function pic(c: PanelCtx, sp: SpeciesId | Pick<Species, 'id' | 'look' | '
   const s = typeof sp === 'string' ? SPECIES_MAP.get(sp) : sp, e = h('div.fishpic', { style: { width: `${w / 10}rem`, height: `${ht / 10}rem` } }); if (!s) return e;
   const go = () => { const p = fishPic(c.ui, s, w, ht, o); e.className = p.className; e.classList.toggle('sil', o.known === false && !c.ui.portrait); e.replaceChildren(...Array.from(p.childNodes)); };
   const k = `${s.id}|${w}|${ht}|${o.known ?? 1}|${o.gold ?? 0}`; if (drawn.has(k)) { go(); return e; }
-  io ??= new IntersectionObserver((l) => { for (const x of l) if (x.isIntersecting) { io!.unobserve(x.target); const f = wants.get(x.target); if (f) { queue.push(f); pump(); } } }, { rootMargin: '120px' });
+  io ??= new IntersectionObserver((l) => { for (const x of l) if (x.isIntersecting) { io!.unobserve(x.target); const f = wants.get(x.target); if (f) { if (x.boundingClientRect.width > 180) queue.unshift(f); else queue.push(f); pump(); } } }, { rootMargin: '120px' });
   wants.set(e, () => { drawn.add(k); go(); }); io.observe(e); return e;
 }
 

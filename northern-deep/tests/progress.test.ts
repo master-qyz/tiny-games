@@ -149,3 +149,11 @@ describe('买卖与养成', () => {
   it('方案：七级前不能换，改名截断', () => { const p = mk((s) => { s.lv = 3; }, []); expect(p.can({ c: 'preset', i: 1 })).toBeTruthy(); const q = rich(); ok(q, { c: 'preset', i: 1 }); ok(q, { c: 'presetName', i: 1, name: '雷泽专用的那一套很长很长的名字' }); expect(q.s.presets[1]!.name.length).toBeLessThanOrEqual(12); });
   it('两套档互不影响；同一档同样操作结果一致', () => { const run = () => { const p = mk(); for (let i = 0; i < 8; i++) p.addCatch(result([{ ...fish('shiban'), uid: 'k' + i, seed: i }]), at()); p.arrive({ kind: 'dock', id: 'home' }); p.run({ c: 'sell', uids: 'all' }); return p.serialize(); }; expect(run()).toBe(run()); });
 });
+
+describe('雾里的货担', () => {
+  it('海上没靠岸也能买，收摊后就买不成', () => {
+    const p = createProgress(newSave(3)); p.run({ c: 'gain', coin: 1e6, xp: 0 }); const s = p.s as { docked: string | null; fogShop?: boolean }; s.docked = null; s.fogShop = true;
+    const L = p.shop(); expect(L.length).toBeGreaterThanOrEqual(2); const it0 = L[0]!; expect(p.can({ c: 'buy', id: it0.id })).toBeNull(); p.run({ c: 'buy', id: it0.id }); expect(p.s.gear[it0.id]).toBeTruthy();
+    delete s.fogShop; expect(p.can({ c: 'buy', id: L[1]!.id })).toMatch(/靠了岸/);
+  });
+});

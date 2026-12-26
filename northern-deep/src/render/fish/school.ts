@@ -9,7 +9,7 @@ import { LAYER, setLayer } from '../shared';
 import { type SpLike, acquire, release } from './model';
 import { Motion } from './motion';
 import { fillLook } from './look';
-import { makeUniforms, skinMaterial } from './skin';
+import { makeUniforms, retire, skinMaterial } from './skin';
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export function createSchool(sp: SpLike & Partial<Pick<Species, 'len'>>, n: number, radius: number, seed = 1, len = sp.len ? lerp(sp.len[0], sp.len[1], 0.4) : 0.25): SchoolView {
   n = Math.max(1, Math.min(400, Math.round(n))); const rng = new Rng(seed + 31), m = acquire(sp, len, 0), S = m.S, u = makeUniforms(S.tile[0]); fillLook(u, m, false);
@@ -53,7 +53,7 @@ export function createSchool(sp: SpLike & Partial<Pick<Species, 'len'>>, n: numb
       }
       mesh.instanceMatrix.needsUpdate = true; aI.needsUpdate = true; mesh.boundingSphere!.radius = R * (1.9 + 3.2 * sc) + len;
     },
-    dispose() { if (dead) return; dead = true; object.removeFromParent(); mesh.dispose(); mat.dispose(); geo.deleteAttribute('aI'); release(m); },
+    dispose() { if (dead) return; dead = true; object.removeFromParent(); mesh.dispose(); retire(mat, 'school'); geo.deleteAttribute('aI'); release(m); },
   };
   return view;
 }

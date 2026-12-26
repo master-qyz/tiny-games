@@ -5,7 +5,7 @@ import type { Sim } from './sim';
 
 export function landStart(S: Sim, auto: boolean) {
   const s = S.state, f = s.fish, t = f.inst.tier, L = S.land; s.phase = 'landing'; delete s.broken; delete s.move; delete s.hint; S.run = null; s.chain.ready = false; s.chain.hold = 0; s.line.hook = Math.min(60, s.line.hook);
-  L.miss = 0; L.perf = true; L.lift = -1; L.auto = auto; const need = auto ? 0 : t <= 3 ? 1 : t <= 6 ? 2 : 3; s.landing = { t: auto ? 0 : -0.35, dur: auto ? 0.01 : 0.95, hits: 0, need, window: 0.24 * clamp(S.st.window * (S.setup.assist ?? 1), 0.6, 2) }; L.win = s.landing.window!;
+  L.miss = 0; L.perf = true; L.lift = -1; L.auto = auto; const need = auto ? 0 : t <= 3 ? 1 : t <= 6 ? 2 : 3; s.landing = { t: auto ? 0 : -0.35, dur: auto ? 0.01 : t <= 2 ? 0.75 : 0.95, hits: 0, need, window: 0.24 * clamp(S.st.window * (S.setup.assist ?? 1), 0.6, 2) }; L.win = s.landing.window!;
   if (!auto) S.time(0.55, 0.5); S.emit({ k: 'landing' }); S.ctxs.fire0('landing'); setAnim(S, 'shake', true); if (auto) lift(S);
 }
 export function landStep(S: Sim, dt: number) {

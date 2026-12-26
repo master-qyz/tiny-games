@@ -40,7 +40,7 @@ export const SONGS: SongDef[] = [
   song('meihua', '梅花三弄', [2, 4, 2, 4], (k) => `倾、静，反复。一弄叫月，二弄穿云：寒 ${x(4, k)} 层，伤 ${x(0.5, k)}。`, (c, p) => { c.status('chill', Math.max(1, Math.round(4 * p))); hurt(c, 0.5 * p, 'meihua'); }, 'ice.rain'),
   song('jiukuang', '酒狂', [2, 3, 2, 3], (k) => `倾、顿，反复。步子越乱越对：醉 ${x(3, k)} 层，伤 ${x(0.6, k)}。`, (c, p) => { c.status('drunk', Math.max(1, Math.round(3 * p))); hurt(c, 0.6 * p, 'jiukuang'); }, 'ink.burst'),
   song('yanluo', '雁落', [0, 2, 4, 3], (k) => `收、倾、静、顿。一箭落双雁，伤架势 ${x(13, k)}。`, (c, p) => { if (broken(c)) hurt(c, 1.6 * p, 'yanluo'); else pos(c, 13 * p, 'yanluo'); }, 'sound.beam'),
-  song('guangling', '广陵散', [3, 3, 0, 3], (k) => `顿、顿、收、顿。聂政刺韩，伤 ${x(1.8, k)}，自己的弦也去 4。`, (c, p) => { c.hurt(4, 'cost', ['zhiyin']); hurt(c, 1.8 * p, 'guangling'); }, 'blood.beam'),
+  song('guangling', '广陵散', [3, 3, 0, 3], (k) => `顿、顿、收、顿。聂政刺韩，伤 ${x(1.8, k)}，自己的弦也去 6。`, (c, p) => { c.hurt(6, 'cost', ['zhiyin']); hurt(c, 1.8 * p, 'guangling'); }, 'blood.beam'),
   song('yangguan', '阳关三叠', [0, 1, 2, 3, 4], (k) => `五音各一遍。劝君更尽一杯酒：伤 ${x(2.2, k)}、弦韧 +${x(5, k)}、劲 +${x(14, k)}。`, (c, p) => { hurt(c, 2.2 * p, 'yangguan'); c.heal(5 * p); c.jin(14 * p); }, 'gold.ring'),
   // 以下四首更长，来自两部琴谱
   song('yuqiao', '渔樵问答', [0, 2, 0, 2, 4], (k) => `一收一倾，一问一答，最后都不说话。伤 ${x(1.6, k)}、架势 ${x(6, k)}，标记 3 层；它被问住了，6 秒内你的窗口宽两成。`, (c, p) => { hurt(c, 1.6 * p, 'yuqiao'); pos(c, 6 * p, 'yuqiao'); c.status('mark', 3); c.buff('song.yuqiao', '渔樵问答', 6, { mods: { window: { mul: 1.2 } } }); }, 'wood.burst'),

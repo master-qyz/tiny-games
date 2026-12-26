@@ -13,7 +13,7 @@ import { makeUniforms, skinMaterial } from './skin';
 type Opts = { shadow?: boolean; gold?: boolean };
 /** 机位：偏航（头朝左并略转向镜头）、俯视角、身体弯曲 */
 const VIEW: Partial<Record<BodyPlan, [yaw: number, elev: number, turn: number]>> = { ray: [2.3, 0.78, 0], flat: [1.95, 0.95, 0.2], crab: [2.75, 0.62, 0], turtle: [2.2, 0.55, 0.15], whale: [2.02, 0.06, 0.12], octo: [1.9, 0.2, 0.2], squid: [1.95, 0.2, 0.1], jelly: [1.9, 0.02, 0], horse: [1.85, 0.02, 0], eel: [2.0, 0.28, 0.75], ribbon: [2.0, 0.14, 0.45], dragon: [2.05, 0.24, 0.6], angler: [2.2, 0.08, 0.1], shark: [2.1, 0.08, 0.35], nautilus: [1.8, 0.04, 0] };
-interface Studio { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; env: THREE.WebGLRenderTarget; out: HTMLCanvasElement; ctx: CanvasRenderingContext2D }
+interface Studio { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; env: THREE.WebGLRenderTarget; out: HTMLCanvasElement; ctx: CanvasRenderingContext2D; /** 留一份材质不销毁：three 会在最后一个使用者离开时删掉着色器程序，否则每张立绘都要重编一遍 */ keep?: THREE.Material }
 let st: Studio | null = null, idle = 0; const cache = new Map<string, string>(), queue: { key: string; run: () => void }[] = []; let busy = false;
 const KEY = new THREE.Vector3(-0.42, 0.78, 0.62).normalize();
 function studio(): Studio {
@@ -26,7 +26,7 @@ function studio(): Studio {
   const pm = new THREE.PMREMGenerator(r), env = pm.fromScene(box, 0.02); pm.dispose(); box.traverse((o) => { const q = o as THREE.Mesh; q.geometry?.dispose(); (q.material as THREE.Material | undefined)?.dispose(); }); scene.environment = env.texture; scene.environmentIntensity = 0.85;
   const out = document.createElement('canvas'); return (st = { r, scene, cam: new THREE.PerspectiveCamera(16, 1, 0.1, 100), env, out, ctx: out.getContext('2d')! });
 }
-function free(): void { if (!st) return; st.env.dispose(); st.r.dispose(); st.r.forceContextLoss(); st = null; }
+function free(): void { if (!st) return; st.keep?.dispose(); st.env.dispose(); st.r.dispose(); st.r.forceContextLoss(); st = null; }
 /** 画的时候借用全局 uniform，画完原样放回 */
 function borrow<T>(f: () => T): T {
   const u = U as unknown as Record<string, { value: unknown }>, keep = Object.keys(u).map((k) => { const v = u[k].value as { clone?: () => unknown; isTexture?: boolean } | number | null; return [k, v, v && typeof v === 'object' && !v.isTexture && v.clone ? v.clone() : null] as const; });
@@ -52,7 +52,7 @@ function shoot(sp: SpLike & Partial<Pick<Species, 'len'>>, w: number, h: number,
       m.bake.ensure(s.r); s.r.clear(); s.r.render(s.scene, c); s.out.width = W; s.out.height = H; const x = s.ctx; x.globalCompositeOperation = 'source-over'; x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.clearRect(0, 0, W, H); x.drawImage(s.r.domElement, 0, 0, W, H);
       if (o.shadow) { x.globalCompositeOperation = 'source-in'; const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#22343c'); gr.addColorStop(1, '#0f1b21'); x.fillStyle = gr; x.fillRect(0, 0, W, H); }
       return s.out.toDataURL('image/png');
-    } finally { s.scene.remove(g); mat.dispose(); release(m); clearTimeout(idle); idle = globalThis.setTimeout(free, 45000) as unknown as number; }
+    } finally { s.scene.remove(g); if (s.keep) mat.dispose(); else s.keep = mat; release(m); clearTimeout(idle); idle = globalThis.setTimeout(free, 45000) as unknown as number; }
   });
 }
 const put = (k: string, v: string) => { cache.set(k, v); if (cache.size > 360) cache.delete(cache.keys().next().value!); return v; };
@@ -63,4 +63,10 @@ function pump(): void { if (busy || !queue.length) return; busy = true; later(()
 export function portraitAsync(sp: SpLike, w: number, h: number, o: Opts & { signal?: AbortSignal } = {}): Promise<string> {
   const key = keyOf(sp, w, h, o), c = cache.get(key); if (c) return Promise.resolve(c);
   return new Promise((ok, no) => { queue.push({ key, run: () => { if (o.signal?.aborted) { no(new DOMException('aborted', 'AbortError')); return; } try { ok(portrait(sp, w, h, o)); } catch (e) { no(e); } } }); pump(); });
+}
+/** 界面最省事的用法：有缓存立刻显示，没有就排队，画好了淡入；图片已离开页面则跳过不画 */
+export function portraitInto(img: HTMLImageElement, sp: SpLike, w: number, h: number, o: Opts = {}): void {
+  const key = keyOf(sp, w, h, o), c = cache.get(key); if (c) { img.src = c; return; }
+  img.style.opacity = '0'; img.style.transition = 'opacity .25s'; const show = (u: string) => { img.src = u; img.style.opacity = '1'; };
+  queue.push({ key, run: () => { if (img.isConnected) try { show(portrait(sp, w, h, o)); } catch { /* 上下文丢了就留白，下次翻到再画 */ } } }); pump();
 }

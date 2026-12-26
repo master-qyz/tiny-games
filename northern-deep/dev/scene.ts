@@ -27,7 +27,7 @@ const first: Shot = Object.fromEntries([...P].filter(([k]) => k !== 'q').map(([k
 /** 每片海默认站位：哪座岛、从哪个方位、太阳在哪边，都是挑过的（宣传图机位） */
 const HERO: Record<RegionId, Shot> = {
   qingluo: { isl: 'luotuo', t: 9.5, wx: 'clear', d: 0.75, a: 0.5, off: 0.2, ship: 'sanban' }, qianyu: { isl: 'jimu', t: 7.4, wx: 'mist', d: 0.8, a: 0.4, off: 0.22, ship: 'wupeng' }, chijiao: { isl: 'huomu', t: 17.6, wx: 'ash', d: 0.7, a: 0.6, off: 0.2, ship: 'wupeng' },
-  chenzhou: { isl: 'sanwei', t: 16.8, wx: 'mist', d: 0.5, a: 0.2, off: 0.2, ship: 'fuchuan' }, leize: { isl: 'leigu', t: 11, wx: 'storm', d: 1, a: 0.3, off: 0.25, ship: 'polang' }, liuli: { isl: 'yuejie', wx: 'clear', d: 0.8, a: 0.3, off: 0.2, ship: 'fuchuan' },
+  chenzhou: { isl: 'sanwei', t: 17.35, wx: 'mist', d: 0.5, a: 2.75, off: 0.2, ship: 'fuchuan' }, leize: { isl: 'leigu', t: 11, wx: 'storm', d: 1, a: 0.3, off: 0.25, ship: 'polang' }, liuli: { isl: 'yuejie', wx: 'clear', d: 0.8, a: 0.3, off: 0.2, ship: 'fuchuan' },
   shuangmen: { isl: 'bingcheng', t: 22, wx: 'aurora', d: 0.7, a: 0.4, off: 0.2, ship: 'louchuan' }, beiming: { isl: 'home_n', wx: 'still', d: 1.5, a: 0.4, off: 0.25, ship: 'buxizhou' }, tianhai: { isl: 'yaotai', wx: 'clear', d: 0.9, a: 0.4, off: 0.2, ship: 'buxizhou' },
 };
 const sky = createSky(engine), ocean = createOcean(engine), boat = createBoat(engine, (P.get('ship') as ShipId) ?? 'sanban'); boat.sea = (x, z) => ocean.heightAt(x, z);

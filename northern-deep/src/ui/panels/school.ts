@@ -14,7 +14,7 @@ import { btn, chip, tip } from '../dom-kit';
 import { registerPanel } from '../dom-panel';
 import { icon } from '../icons';
 import { NOTES, NOTE_COL } from '../theme';
-import { change, diff, diffList, pop, popKey, presetOf, roman, schoolInk, schoolName, schoolTag, trial } from './shared';
+import { change, diff, diffList, pop, popKey, presetOf, roman, schoolInk, schoolName, schoolTag, trial, refocus } from './shared';
 import './school.css';
 
 const KIND = { active: '主动技', passive: '被动', heart: '心法', ult: '绝技' } as const;
@@ -33,7 +33,7 @@ registerPanel('school', (c) => {
   c.title('谱', '阿弦：先挑一派像你的，再挑一派管你的');
   const draw = () => {
     const el = c.body, keep = Array.from(el.querySelectorAll('.scroll')).map((x) => x.scrollTop);
-    el.replaceChildren(tab === 'bond' ? bonds() : tab === 'song' ? songs() : school(tab as SchoolId)); el.querySelectorAll('.scroll').forEach((x, i) => { x.scrollTop = keep[i] ?? 0; }); foot(); c.focus();
+    el.replaceChildren(tab === 'bond' ? bonds() : tab === 'song' ? songs() : school(tab as SchoolId)); el.querySelectorAll('.scroll').forEach((x, i) => { x.scrollTop = keep[i] ?? 0; }); foot(); refocus(c);
   };
   const run = (x: Cmd, note = '') => { if (!c.run(x)) return false; said = note; draw(); return true; };
 

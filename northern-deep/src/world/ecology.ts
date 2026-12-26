@@ -112,10 +112,11 @@ export function createEcology(o: { make?: MakeFish } = {}): EcologyPlus {
     },
     predators(chain, q, gear) {
       const link = chain[chain.length - 1]; if (!link) return []; const prey = SPECIES_MAP.get(link.inst.sp); if (!prey) return []; const r = q.rng, all = eaters(prey, q.region.id, q.flags).filter((s) => athome(s, q.zone, q.env)); if (!all.length) return [];
-      const fit = (s: Species) => (s.tier === 9 ? 0.5 + 0.5 * inZone(s, q) : (0.25 + 0.75 * inZone(s, q)) * (0.4 + 0.6 * inSlots(s, q.env)) * (0.5 + 0.5 * inWeather(s, q.env))) * (0.35 + RARE[s.rarity]!) * (s.chainOnly ? 1.8 : 1) * (s.eats!.includes(prey.id) ? 1.5 : 1) * boostMul(s, q.boost) * (q.fresh !== false && q.seen?.(s.id) === 0 ? 1.5 : 1);
+      const had = (s: Species) => chain.some((l) => l.inst.sp === s.id); // 一条链里别老是同一张脸
+      const fit = (s: Species) => (s.tier === 9 ? 0.5 + 0.5 * inZone(s, q) : (0.25 + 0.75 * inZone(s, q)) * (0.4 + 0.6 * inSlots(s, q.env)) * (0.5 + 0.5 * inWeather(s, q.env))) * (0.35 + RARE[s.rarity]!) * (s.chainOnly ? 1.8 : 1) * (s.eats!.includes(prey.id) ? 1.5 : 1) * boostMul(s, q.boost) * (q.fresh !== false && q.seen?.(s.id) === 0 ? 1.5 : 1) * (had(s) ? 0.25 : 1);
       const step = (s: Species) => (s.clan === 'whale' ? clamp(Math.round(powIn(s, q.region.id) - powIn(prey, q.region.id)), 1, 3) : clamp(s.tier - prey.tier, 0, 3)), lords = all.filter((s) => s.tier === 9), norm = all.filter((s) => s.tier < 9), out: Species[] = [], n = r.chance(0.55) ? 3 : 2;
       for (const s of lords) if (r.chance(clamp(0.35 * fit(s) + 0.12 * (chain.length - 1), 0.2, 0.75))) { out.push(s); break; }
-      const pickOne = (a: Species[]) => { const d = r.weighted([0, 1, 2, 3].filter((k) => a.some((s) => step(s) === k)), (k) => STEPW[k]!); if (d === undefined) return undefined; const c = a.filter((s) => step(s) === d), fresh = c.filter((s) => !out.includes(s)); return r.weighted(fresh.length ? fresh : c, fit); }; // 先定级差再挑鱼，同一种来两条也行
+      const pickOne = (a: Species[]) => { const d = r.weighted([0, 1, 2, 3].filter((k) => a.some((s) => step(s) === k)), (k) => STEPW[k]! * (a.some((s) => step(s) === k && !had(s)) ? 1 : 0.3)); if (d === undefined) return undefined; const c = a.filter((s) => step(s) === d), fresh = c.filter((s) => !out.includes(s)); return r.weighted(fresh.length ? fresh : c, fit); }; // 先定级差再挑鱼，同一种来两条也行
       while (out.length < n && norm.length) { const s = pickOne(norm); if (!s) break; out.push(s); }
       if (!out.length) out.push(...lords.slice(0, 1));
       const fish = out.map((s) => spawn(s, q, chain.length));

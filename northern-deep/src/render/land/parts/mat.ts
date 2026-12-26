@@ -86,7 +86,7 @@ const LEAF_FP = /* glsl */ `
 uniform sampler2D uLeaf; uniform float uNight, uAsh, uSnowMin, uLeafPx; varying vec4 kC; varying vec4 kM; varying vec2 kUv; varying vec2 kF; varying float kD; float kSh, kTr, kWax; vec2 kNt; ${IGN}
 vec4 leafTex(vec2 uv) { vec4 t = texture2D(uLeaf, uv); vec2 px = fwidth(uv) * uLeafPx; float m = max(0.0, 0.5 * log2(max(dot(px, px), 1e-6))); t.rgb /= max(t.a, 0.02); t.a *= 1.0 + m * 0.24; return t; }`;
 const LEAF_F = /* glsl */ `
-{ float dn_ = ign_(gl_FragCoord.xy); if (dn_ > kF.y || dn_ <= 1.0 - kF.x) discard; }
+{ float dn_ = ign_(gl_FragCoord.xy); if (dn_ > kF.y * 2.0 || dn_ <= 1.0 - kF.x * 2.0) discard; }
 vec4 lt_ = leafTex(kUv); if (lt_.a < 0.42) discard;
 float ao_ = kM.z; diffuseColor.rgb = kC.rgb * (0.28 + lt_.r * 1.35) * mix(vec3(1.0), vec3(1.16, 1.08, 0.7), max(lt_.r - 0.62, 0.0) * 1.6);
 kNt = lt_.gb * 2.0 - 1.0; kSh = mix(0.32, 1.0, ao_); kTr = 0.55 * ao_; kWax = kC.a; roughnessFactor = 0.8;
@@ -108,7 +108,7 @@ const IMP_V = /* glsl */ `
 const IMP_FP = /* glsl */ `
 uniform sampler2D uImpA, uImpN; uniform float uNight, uAsh, uSnowMin; varying vec2 kUv; varying vec2 kF; varying vec3 kR, kB; varying vec3 kTi; varying float kD; float kSh, kTr, kWax, ao_; vec3 kNw; ${IGN}`;
 const IMP_F = /* glsl */ `
-if (ign_(gl_FragCoord.xy) <= 1.0 - kF.x) discard;
+if (ign_(gl_FragCoord.xy) <= 1.0 - kF.x * 2.0) discard; // 前半程新的先长齐，后半程旧的才退：两套轮廓不全同，同时抖会透出天光
 vec4 ia_ = texture2D(uImpA, kUv); vec2 px_ = fwidth(kUv) * 1024.0; float cov_ = ia_.a * (1.0 + 0.3 * max(0.0, 0.5 * log2(max(dot(px_, px_), 1e-6)))); if (cov_ < 0.42) discard;
 vec4 in_ = texture2D(uImpN, kUv); float ina_ = 1.0 / max(ia_.a, 0.02); vec3 ab_ = ia_.rgb * ina_; ab_ *= ab_; vec3 nn_ = in_.rgb * ina_ * 2.0 - 1.0; ao_ = clamp(in_.a * ina_, 0.0, 1.0);
 diffuseColor.rgb = ab_ * kTi * mix(1.0, 0.7, uWet); kNw = normalize(kR * nn_.x + vec3(0.0, nn_.y, 0.0) + kB * nn_.z); roughnessFactor = 0.8; kSh = mix(0.32, 1.0, ao_); kTr = 0.5 * ao_; kWax = 0.4;

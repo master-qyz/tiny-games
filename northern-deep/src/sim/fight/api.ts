@@ -98,9 +98,9 @@ export const BUILD_EXPECT = [0, 1, 1.1, 1.25, 1.45, 1.75, 2.15, 2.5, 2.8, 3.1, 3
 const at = (a: number[], x: number) => { const i = Math.max(1, Math.min(a.length - 1, x)), f = Math.floor(i); return a[f]! + ((a[f + 1] ?? a[f]!) - a[f]!) * (i - f); };
 export const staminaAt = (tier: number, pow: number) => at(TTK, tier) * powerAt(pow) * at(BUILD_EXPECT, pow);
 /** 完美拆招露出的破绽：秒数与消耗倍率 */
-export const OPEN = { dur: 2, mul: 3 };
+export const OPEN = { dur: 2, mul: 3.8 };
 /** 失手弦伤按体型级加码：小鱼教人，大鱼要命。同级鱼一次失手约 10~20（三级）到 20~35（八级） */
-export const HURT = [1, 0.75, 0.85, 0.95, 1.1, 1.25, 1.55, 1.8, 2, 1.4, 1.1];
+export const HURT = [1, 0.75, 0.85, 0.95, 1.1, 1.25, 1.55, 1.8, 1.9, 1.4, 1.1];
 /**
  * 离船越近越磨得动：far 米外不加成，near 米内满加成。sweet 为正区满区的加成，loose 为柔区系数从 0.35 往上添的量，按着收线（提着它贴舷压住）则添 held。
  * 没有它，缚、冻、弦强、拉近这些「制住它」的本事反而会让弦变松、越打越慢。

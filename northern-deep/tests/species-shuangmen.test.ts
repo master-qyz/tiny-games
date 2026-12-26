@@ -1,14 +1,15 @@
 // 三片北海（霜门、北冥、天海）的鱼种与鱼魄自检：数量、字段、连段、食物链、鱼魄规矩，钩子用假 ctx 全触发一遍。
 import { describe, expect, it } from 'vitest';
-import type { MoveId, RegionId, Species, Tech } from '../src/core/types';
+import { SCHOOLS, type MoveId, type RegionId, type Species, type Tech } from '../src/core/types';
 import { Rng } from '../src/core/rng';
 import { BASE_STATS, type ActiveMove, type DamageInfo, type FightCtx, type FightState, type HurtInfo, type Passive, type Prop, type PropHooks, type StatusId, type Zone } from '../src/sim/fight/api';
 import { MOVES, MOVE_MAP } from '../src/data/moves';
 import { REGIONS } from '../src/data/regions';
 import { FX_ELEM, FX_FORM, PROP_KINDS } from '../src/data/ids';
 import { bot, createFight, makeFish, plainLoadout, plainSetup } from '../src/sim/fight';
-import { compileLoadout, sampleBuild } from '../src/sim/build';
+import { compileLoadout, levelFor, sampleBuild } from '../src/sim/build';
 import { chainPath } from '../src/world/ecology';
+import { SPECIES_MAP } from '../src/data/species';
 import { SHUANGMEN } from '../src/data/species/shuangmen';
 import { BEIMING } from '../src/data/species/beiming';
 import { TIANHAI } from '../src/data/species/tianhai';
@@ -156,12 +157,12 @@ describe('鱼魄钩子', () => {
 
 // ───── 接上真的搏鱼模拟与生态 ─────
 const duel = (id: string, seed: number, gear: number, o: Parameters<typeof plainSetup>[3] = {}, sec = 600) => {
-  const f = makeFish(id, new Rng(seed), { region: 'beiming', mood: null, big: false }), sim = createFight(plainSetup(f, gear, seed, { region: 'beiming', skipBite: true, floor: 80, ...o })), b = bot(1, seed);
+  const region = SPECIES_MAP.get(id)!.regions[0]!, f = makeFish(id, new Rng(seed), { region, mood: null, big: false }), sim = createFight(plainSetup(f, gear, seed, { region, skipBite: true, floor: 80, ...o })), b = bot(1, seed);
   for (let i = 0; i < 60 * sec && sim.state.phase !== 'done'; i++) { sim.step(b(sim.state, sim.ctx)); sim.drain(); } return sim;
 };
 describe('真模拟', () => {
   it('只吃活饵的与两位海主，都能从抛竿钓到的鱼接上来', () => { for (const s of ALL) if ((s.chainOnly || s.tier === 9) && s.tier <= 9) expect(chainPath(s), s.id).toBeTruthy(); });
-  it('装备相当的中等玩家，八级以下每种鱼都钓得起来', () => { for (const s of ALL) if (s.tier <= 8) { const g = makeFish(s, new Rng(1), { region: s.regions[0]! }).pow; let ok = false; for (let i = 1; i <= 4 && !ok; i++) ok = duel(s.id, 40 + i, g).result().outcome === 'landed'; expect(ok, s.id).toBe(true); } }, 60000);
+  it('装备相当的中等玩家，八级以下每种鱼都钓得起来（七级起带上流派）', () => { for (const s of ALL) if (s.tier <= 8) { const g = makeFish(s, new Rng(1), { region: s.regions[0]! }).pow; let ok = false; for (let i = 1; i <= (s.tier < 7 ? 4 : 8) && !ok; i++) ok = duel(s.id, 40 + i, g, s.tier < 7 ? {} : { loadout: { ...compileLoadout(sampleBuild(SCHOOLS[i % 8]!, levelFor(g))), gear: g } }).result().outcome === 'landed'; expect(ok, s.id).toBe(true); } }, 60000);
   it('每个魄装进成型构筑里打一场，不抛错，数值不飞', () => {
     const cache = new Map<string, ReturnType<typeof plainLoadout>>();
     for (const [id, p] of SOUL) {

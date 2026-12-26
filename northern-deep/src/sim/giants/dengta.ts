@@ -27,7 +27,7 @@ function hail(g: Giant, reps: number): boolean {
 function lamp(g: Giant, on: boolean, sec: number) { const d = g.d; d.lampT = sec; if ((d.lit! > 0) === on) return; d.lit = on ? 1 : 0; g.emit(on ? 'lamp_on' : 'lamp_off'); if (on) g.say('灯亮了，别看它的牙，收', 3); else g.say('灯灭了。它这会儿说的，别信', 4); }
 
 export const dengta = () => giantFight({
-  id: 'dengta', stam: 1.18, hurt: 0.58,
+  id: 'dengta', stam: 1.18, slack: 5.5, hurt: 0.58,
   init(g) { const f = g.s.fish, b = g.boat, d = g.d; d.byaw = wrapPi(headingTo(b.x, b.z, f.x, f.z) + Math.PI); Object.assign(d, { n: 3, sure: 0, lit: 1, lampT: 99, lampY: 0, gape: 0.25, suck: 0, show: 0, friend: 0, eyes: 0, fake: 1 }); seat(g, 0, DENGTA.lamp.z - 36); },
   phases: [
     { // ── 找灯 ──

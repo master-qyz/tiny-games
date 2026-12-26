@@ -16,7 +16,7 @@ import { h, lenText, massText, num, svg } from '../dom';
 import { btn, rarity, slider } from '../dom-kit';
 import { registerPanel } from '../dom-panel';
 import { icon } from '../icons';
-import { type Kid, RANK, act, filter, keeper, leader, pic, pips, popKey, regionName, schoolTag, tierText } from './shared';
+import { type Kid, RANK, act, filter, keeper, leader, pic, pips, popKey, regionName, schoolTag, tierText, refocus } from './shared';
 import { shipShape } from './ship';
 import { PAINT_MAP, PAINTS } from '../../data/shop';
 import { clue } from './soul';
@@ -25,7 +25,7 @@ import './dex.css';
 registerPanel('dex', (c) => {
   const P = c.progress; let tab = '', sel = '', miss: 'all' | 'no' | 'near' = 'all'; c.title('图鉴', '一条一条拓下来的');
   const dex = (id: string) => P.s.dex[id], rk = (id: string) => P.mastery(id).rank, arg = typeof c.arg === 'string' ? c.arg : '', argSp = SPECIES_MAP.get(arg), open = REGION_ORDER.filter((r) => P.s.unlocked.includes(r) || SPECIES.some((s) => s.regions[0] === r && dex(s.id)?.n));
-  const draw = () => { const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); c.body.replaceChildren(tab === 'chain' ? chains() : region(tab as RegionId)); c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = top[i] ?? 0; }); c.focus(); };
+  const draw = () => { const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); c.body.replaceChildren(tab === 'chain' ? chains() : region(tab as RegionId)); c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = top[i] ?? 0; }); refocus(c); };
   function region(r: RegionId) {
     const all = speciesIn(r).slice().sort((a, b) => a.tier - b.tier || a.len[1] - b.len[1]), known = all.filter((s) => rk(s.id)), done = all.filter((s) => rk(s.id) >= 3).length, list = all.filter((s) => miss === 'all' || (miss === 'no' ? !rk(s.id) : rk(s.id) > 0 && rk(s.id) < 5 && P.mastery(s.id).next - P.mastery(s.id).n <= 3));
     if (!list.some((s) => s.id === sel)) sel = (list.find((s) => rk(s.id)) ?? list[0])?.id ?? '';
@@ -81,6 +81,6 @@ registerPanel('records', (c) => {
     const place = (z: number) => { const W = box.clientWidth || 900, ends = [-9, -9, -9], wide = 10 ** z, px = W / wide; all.forEach((o, i) => { const e = els[i]!, w = o.len * px, l = at[i]! * px, vis = w > 5 && l < W; e.style.display = vis ? '' : 'none'; if (!vis) return; e.style.transform = `translateX(${l.toFixed(1)}px)`; e.style.width = `${w.toFixed(1)}px`; { const half = (o.name.length * 13 + 8) / 2, mid = l + w / 2, lv = w < 26 ? -1 : ends.findIndex((v) => mid - half > v); e.classList.toggle('t', lv < 0); if (lv >= 0) { ends[lv] = mid + half; e.style.setProperty('--lv', String(lv)); } } const pc = e.querySelector<HTMLElement>('.fishpic'); if (pc) { pc.style.width = `${w}px`; pc.style.height = `${w / 2}px`; } }); rule.textContent = `这一屏宽 ${lenText(wide)}`; };
     const z0 = Math.min(max, Math.log10(sh.len * 3.4)); requestAnimationFrame(() => place(z0)); return [h('p.txt', null, '同一条地平线，按真实长短。往右拉远，直到你和船都缩成一点。'), box, h('div.sz-s', null, icon('minus'), slider(z0, place, { min: min, max, step: 0.01, label: '拉远', text: () => '' }), icon('plus'), rule)];
   }
-  const put = (id: string) => { c.body.replaceChildren(h('div.scroll.rc', null, id === 'rec' ? book() : id === 'ach' ? ach() : sizes())); c.focus(); };
+  const put = (id: string) => { c.body.replaceChildren(h('div.scroll.rc', null, id === 'rec' ? book() : id === 'ach' ? ach() : sizes())); refocus(c); };
   let cur = ''; c.tabs([{ id: 'rec', name: '纪录' }, { id: 'ach', name: '成就' }, { id: 'size', name: '体型对照' }], (id) => { cur = id; put(id); }, typeof c.arg === 'string' ? c.arg : 'rec'); return { size: 'full', refresh: () => put(cur) };
 });

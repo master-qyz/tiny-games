@@ -90,14 +90,14 @@ const passives: Passive[] = [
     },
   }),
   passive(S, 'cf.zhangfan', '张帆', (lv) => `风势攒得快 ${pct(v(lv, [0.3, 0.55]))}，开场自带 ${v(lv, [20, 40])} 点。`, { hooks: { start(c, lv) { add(c, 'feng', v(lv, [20, 40])); } } }),
-  passive(S, 'cf.wenduo', '稳舵', (lv) => `船更稳（稳性 +${pct(v(lv, [0.2, 0.4]))}），触礁的伤减半，失手的弦伤 -${pct(v(lv, [0.12, 0.2]))}；弦强 +${pct(v(lv, [0.04, 0.07]))}，竿的缓冲 +${pct(v(lv, [0.08, 0.15]))}。`, {
-    mods: (lv) => ({ tow: { mul: 1 + v(lv, [0.2, 0.4]) }, strength: { mul: 1 + v(lv, [0.04, 0.07]) }, elastic: { mul: 1 + v(lv, [0.08, 0.15]) } }), hooks: { modHurt(_c, d, lv) { if (d.src === 'crash') d.amount *= 0.5; else if (d.src === 'miss') d.amount *= 1 - v(lv, [0.12, 0.2]); } },
+  passive(S, 'cf.wenduo', '稳舵', (lv) => `船更稳（稳性 +${pct(v(lv, [0.2, 0.4]))}），触礁的伤减半，失手的弦伤 -${pct(v(lv, [0.18, 0.3]))}；弦强 +${pct(v(lv, [0.04, 0.07]))}，竿的缓冲 +${pct(v(lv, [0.08, 0.15]))}。`, {
+    mods: (lv) => ({ tow: { mul: 1 + v(lv, [0.2, 0.4]) }, strength: { mul: 1 + v(lv, [0.04, 0.07]) }, elastic: { mul: 1 + v(lv, [0.08, 0.15]) } }), hooks: { modHurt(_c, d, lv) { if (d.src === 'crash') d.amount *= 0.5; else if (d.src === 'miss') d.amount *= 1 - v(lv, [0.18, 0.3]); } },
   }),
   passive(S, 'cf.zuofeng', '坐北朝南', (lv) => `占住风水：风势过半时伤害 +${pct(v(lv, [0.05, 0.09]))}，收线 +${pct(v(lv, [0.06, 0.12]))}。`, {
     hooks: { modDamage(c, d, lv) { if (res(c, 'feng') >= 50) d.inc += v(lv, [0.05, 0.09]); }, tick(c, _d, lv) { if (res(c, 'feng') >= 50 && icd(c, 'b', 0.9)) c.buff('cf.zuofeng', '坐北朝南', 1.2, { mods: { reel: { mul: 1 + v(lv, [0.06, 0.12]) } } }); } },
   }),
-  passive(S, 'cf.shunshou', '搭便船', (lv) => `它拖着你跑的时候，你就当搭便船：每秒得 ${v(lv, [1.5, 2.6])} 点劲、回 ${v(lv, [0.7, 1.2])} 弦韧。其余时候船每被拽动一下，也有三成。`, {
-    hooks: { tick(c, dt, lv) { if (c.s.phase !== 'fight') return; const k = c.s.boat.towed ? 1 : c.s.boat.speed > 0.6 || c.s.line.reelSpeed < -1.5 ? 0.3 : 0; if (k && every(c, 't', dt, 1)) { c.jin(v(lv, [1.5, 2.6]) * k); c.heal(v(lv, [0.7, 1.2]) * k); } } },
+  passive(S, 'cf.shunshou', '搭便船', (lv) => `它拖着你跑的时候，你就当搭便船：每秒得 ${v(lv, [1.5, 2.6])} 点劲、回 ${v(lv, [0.8, 1.4])} 弦韧。其余时候船每被拽动一下，也有四成。`, {
+    hooks: { tick(c, dt, lv) { if (c.s.phase !== 'fight') return; const k = c.s.boat.towed ? 1 : c.s.boat.speed > 0.6 || c.s.line.reelSpeed < -1.5 ? 0.4 : 0; if (k && every(c, 't', dt, 1)) { c.jin(v(lv, [1.5, 2.6]) * k); c.heal(v(lv, [0.8, 1.4]) * k); } } },
   }),
   passive(S, 'cf.jiezhuang', '借撞', (lv) => `船和它、它和礁石，撞上了都算你的：伤架势 ${v(lv, [9, 15])}、伤 ${v(lv, [0.6, 1])}。冲船与让线类的招拆中时，也有五成。`, {
     hooks: { crash(c, _e, lv) { if (icd(c, 'c', 1.5)) { c.posture(v(lv, [9, 15]), 'cf.jiezhuang'); c.damage(v(lv, [0.6, 1]), 'cf.jiezhuang', { tags: [S] }); c.fx('wood.burst', 1); } }, counter(c, e, lv) { if (e.tech === 'chase' || e.tech === 'give' || e.tech === 'steer') { c.posture(v(lv, [9, 15]) * 0.5, 'cf.jiezhuang'); c.damage(v(lv, [0.6, 1]) * 0.5, 'cf.jiezhuang', { tags: [S] }); } } },

@@ -11,7 +11,7 @@ import { btn } from '../dom-kit';
 import { registerPanel } from '../dom-panel';
 import { TechDemo } from '../hud-demo';
 import { icon } from '../icons';
-import { type Kid, presetOf, schoolInk } from './shared';
+import { type Kid, presetOf, schoolInk, refocus } from './shared';
 import './help.css';
 
 /** 化解做到哪里、完美多做了什么。与 DESIGN §2.3 的判定表同一套标准 */
@@ -59,6 +59,6 @@ registerPanel('help', (c) => {
   }
   const keys = (): Kid => h('div.hp-y', null, KEYS.map(([t, l]) => h('div', null, h('span.lab', { style: { marginTop: '0' } }, t), l.map(([k, n, touch]) => h('div.ky', null, h('kbd', null, k), h('b', null, n), h('small', null, touch))))), h('p.dim', null, '右边一列是触屏上的位置。左手拿竿的，去设置里换边。'));
   const page: Record<string, () => Kid> = { tech: techs, line, school: schools, chain, keys }; let tab = 'tech'; const draw = () => { demo = null; const k = page[tab]!(); c.body.replaceChildren(...(Array.isArray(k) ? (k as Node[]) : [k as Node])); };
-  c.tabs([{ id: 'tech', name: '十六手' }, { id: 'line', name: '弦' }, { id: 'school', name: '八派' }, { id: 'chain', name: '连钓' }, { id: 'keys', name: '键位' }], (id) => { tab = id; draw(); c.focus(); }, typeof c.arg === 'string' && c.arg in page ? c.arg : 'tech');
+  c.tabs([{ id: 'tech', name: '十六手' }, { id: 'line', name: '弦' }, { id: 'school', name: '八派' }, { id: 'chain', name: '连钓' }, { id: 'keys', name: '键位' }], (id) => { tab = id; draw(); refocus(c); }, typeof c.arg === 'string' && c.arg in page ? c.arg : 'tech');
   return { size: 'full', refresh: draw, tick: (dt) => demo?.tick(dt) };
 });

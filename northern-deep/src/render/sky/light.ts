@@ -38,7 +38,7 @@ export function computeLight(at: Atmos, look: SkyLook, env: EnvState, moonAmt: n
   // 主光：低日角时透射率开方一点，橙而不赤；亮度封顶，免得逆光一片死白
   let sunCol = T.map((v) => S0 * Math.pow(v, 0.88) * gain) as V3; const sl = lum(sunCol); if (sl > 3.3) sunCol = mul(sunCol, 3.3 / sl); sunCol = mul(sunCol, smooth(-1.2, 1.8, el));
   const moonCol: V3 = [0.47, 0.60, 0.80]; for (let i = 0; i < 3; i++) moonCol[i]! *= Math.pow(tm[i]!, 0.6) * moonUp; const star = 0.05 * night * (1 - moonUp); moonCol[0] += star * 0.7; moonCol[1] += star * 0.85; moonCol[2] += star;
-  const overcast = smooth(0.62, 1, env.cloud) * (0.82 + 0.18 * env.lightning), veil = 1 - 0.18 * smooth(0.2, 0.62, env.cloud);
+  const ov0 = smooth(0.62, 1, env.cloud) * (0.82 + 0.18 * env.lightning), overcast = ov0 + (1 - ov0) * 0.45 * smooth(0.05, 0.5, env.rain), veil = 1 - 0.18 * smooth(0.2, 0.62, env.cloud);
   const total = (lum(sunCol) * Math.max(0.05, s[1]) + lum(moonCol) * Math.max(0.1, m[1])) / Math.PI + lum(clear), cc = look.cloudColor ?? [1, 1, 1];
   const thick = lerp(0.62, 0.33, env.lightning) * (1 - 0.35 * env.ash), hue = mix3(mul(clear, 1 / Math.max(lum(clear), 1e-5)), [1, 1, 1], 0.72), grey = hue.map((v, i) => v * total * thick * cc[i]!) as V3;
   const amb = mix3(clear, grey, overcast * 0.92), dir = veil * (1 - overcast * 0.84) * (1 - 0.55 * env.fog) * (1 - 0.4 * env.ash);

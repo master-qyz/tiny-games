@@ -31,7 +31,7 @@ export interface Save {
   track?: string | null;             // 追踪中的任务
   paints?: string[];                 // 已有涂装
   soulGift?: Record<SpeciesId, 1 | 2 | 3>; // 任务或早得规则直接给的鱼魄阶
-  shopDay?: number; shopBuy?: Record<string, number>; // 今日货架上已买的数量
+  shopDay?: number; shopBuy?: Record<string, number>; /** 正站在雾里游商的货担前；主循环开关，不必存 */ fogShop?: boolean; // 今日货架上已买的数量
   tea?: { id: string; day: number } | null;
 }
 export type Cmd =

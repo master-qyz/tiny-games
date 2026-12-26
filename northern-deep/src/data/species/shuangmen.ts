@@ -104,7 +104,7 @@ export const SHUANGMEN: Species[] = [
   },
   {
     id: 'shuisha', name: '睡鲨', epithet: '四百年没睡醒', regions: ['shuangmen'], tier: 7, rarity: 3, clan: 'ancient', len: [4, 6.6], k: 0.0085,
-    zones: ['deep'], depth: [60, 900], chainOnly: true, baits: ['live', 'blood'], eats: ['yongdie', 'hunter', 'eel', 'zhibing', 'baijing'], style: 'lurker', stat: { speed: 0.55, pull: 1.15, stam: 1.2, temper: 0.75 },
+    zones: ['deep'], depth: [60, 900], chainOnly: true, baits: ['live', 'blood'], eats: ['yongdie', 'hunter', 'eel', 'zhibing', 'baijing'], style: 'lurker', stat: { speed: 0.55, pull: 1.08, stam: 1.08, temper: 0.75 },
     moves: [{ id: 'feign', p: { dur1: 2.2 } }, { id: 'suction', w: 0.9, p: { n: 6 } }, { id: 'headshake', w: 0.4, p: { inT: 0.9, outT: 0.9 } }, { id: 'deadweight', from: 2 }, { id: 'sounding', from: 2, w: 0.8, p: { speed: 1 } }, { id: 'tow', from: 3, p: { speed: 4.5, turnEvery: 3 } }],
     strings: [{ seq: ['suction', 'feign'] }, { seq: ['deadweight', 'feign', 'sounding'], from: 2 }, { seq: ['feign', 'tow'], from: 3 }], motif: { notes: [0, -3, -2], beats: [3, 2, 3], bpm: 44, timbre: 'horn' },
     look: { body: 'shark', h: 0.2, w: 0.18, head: 0.24, snout: 0.12, eye: 0.35, tail: 'hetero', tailSize: 0.8, dorsal: { shape: 'triangle', size: 0.35, at: 0.55 }, pectoral: 0.6, col: { back: [0.085, 0.085, 0.08], side: [0.135, 0.13, 0.12], belly: [0.2, 0.19, 0.175], fin: [0.08, 0.08, 0.075], eye: [0.5, 0.62, 0.56] }, pat: { kind: 'mottle', scale: 14, amt: 0.35, col: [0.05, 0.05, 0.048] }, shine: 0.05, swim: { freq: 0.35, amp: 0.7 } },
@@ -120,7 +120,7 @@ export const SHUANGMEN: Species[] = [
   },
   {
     id: 'niji', name: '逆戟', epithet: '黑白两道，通吃', regions: ['shuangmen'], tier: 8, rarity: 4, clan: 'hunter', len: [6.8, 9.4], k: 0.0125,
-    zones: ['open', 'deep', 'ice'], depth: [0, 400], chainOnly: true, baits: ['live'], eats: ['whale', 'zhibing', 'shuisha', 'shizong'], style: 'runner', stat: { speed: 1.25, pull: 1.1, agility: 1.15, cunning: 1.35 },
+    zones: ['open', 'deep', 'ice'], depth: [0, 400], chainOnly: true, baits: ['live'], eats: ['whale', 'zhibing', 'shuisha', 'shizong'], style: 'runner', stat: { speed: 1.25, pull: 1.04, agility: 1.15, cunning: 1.35 },
     moves: [{ id: 'tow', p: { speed: 10.5, turnEvery: 1.8 } }, { id: 'leap', w: 0.7, p: { height: 1.2 } }, { id: 'bolt', w: 0.8 }, { id: 'wavewall', from: 2 }, { id: 'sweep', from: 2, w: 0.8 }, { id: 'ram', from: 3 }],
     strings: [{ seq: ['leap', 'tow'] }, { seq: ['bolt', 'sweep', 'wavewall'], from: 2 }, { seq: ['ram', 'tow'], from: 3 }], motif: { notes: [0, 4, 0, 5, 3], beats: [0.5, 0.25, 0.5, 0.25, 1], bpm: 120, timbre: 'horn' },
     look: { body: 'whale', h: 0.25, w: 0.22, head: 0.24, snout: 0.05, eye: 0.35, tail: 'lunate', tailSize: 1.2, dorsal: { shape: 'triangle', size: 2.3, at: 0.42 }, pectoral: 1.3, col: { back: [0.014, 0.015, 0.02], side: [0.02, 0.021, 0.027], belly: [0.88, 0.9, 0.9], fin: [0.014, 0.015, 0.02], accent: [0.9, 0.92, 0.92] }, pat: { kind: 'patch', scale: 2, amt: 1, col: [0.88, 0.9, 0.9] }, shine: 0.45 },

@@ -20,7 +20,7 @@ import { portrait } from '../render/fish/index';
 import type { FrameInfo } from '../render/engine';
 import { createSail, type SailSimPlus } from '../world/sail';
 import { createEcology } from '../world/ecology';
-import { setSecretSlack } from '../world/chart';
+import { beaconOk, setSecretSlack } from '../world/chart';
 import type { BiteQuery, EcologyPlus } from '../world/api';
 import { Angling } from './angling';
 import { Director } from './camera';
@@ -101,6 +101,9 @@ export class Game {
     const first = !s.flags['sea:' + id]; if (id !== this.st.region.id) { this.angling.drop(); this.harbor.leave(); const ev = this.progress.arrive({ kind: 'sea', id }); await this.enterWorld(id); this.apply(ev); } this.busy = false;
     if (to) { this.enterHarbor(to, true); await this.ui.fade(0, 1); } else { const o = this.offing(undefined, 190); this.sail.place(o.x, o.z, o.yaw); this.toSail(true); await this.ui.fade(0, 1.2); this.audio.play('region'); if (first) this.story.enterRegion(id); else this.ui.banner(REGIONS[id].name, REGIONS[id].sub, 'region'); } this.save('sea');
   }
+  /** 循灯返港：灯塔修到几级，就能不走海路直接回到哪些港 */
+  beaconOk(region: RegionId, harbor: string) { return beaconOk(this.progress.fx('beacon'), this.progress.s, region, harbor); }
+  private beacon(region: RegionId, harbor: string) { if (!this.beaconOk(region, harbor) || (this.mode !== 'sail' && this.mode !== 'cast') || this.angling.fighting) { this.ui.toast('灯光照不到那儿', 'bad'); return; } if (this.mode === 'cast') this.angling.leave(); this.audio.play('horn.light', { v: 0.7 }); if (region === this.st.region.id) this.enterHarbor(harbor); else void this.travel(region, harbor); }
   /** 装备与船变了就换模型 */
   private sync() { setSecretSlack(this.progress.fx('secretHour')); const s = this.progress.s, d = this.progress.shipNow(), G = s.presets[s.preset]!.gear, look = (id: string | undefined, d0: string) => GEAR_MAP.get(id ?? '')?.look ?? d0, gear = { rod: look(G.rod, 'bamboo'), reel: look(G.reel, 'wood'), line: look(G.line, 'silk') }, k = [s.ship, JSON.stringify(s.shipMods), gear.rod, gear.reel, gear.line, d.speed, s.paint].join('|'); if (k === this.shipKey) return; this.shipKey = k; this.sail.setShip(d, s.shipMods); this.st.setShip(d, gear, s.shipMods); }
   worldFlags() { if (this.st?.land) { this.st.setFlags(this.progress.s.flags as Record<string, number>); if (this.harbor.view) this.harbor.place(); } }
@@ -142,7 +145,7 @@ export class Game {
       case 'quit': this.ui.close(); this.save('quit'); setTimeout(() => location.reload(), 60); return; case 'baitbox': this.ui.open('loadout', { slot: 'bait' }); return; case 'anchor': this.input.stopGear(); this.audio.play('boat.anchor'); return;
     }
     if (a === 'omen') { void omen(this); return; } if (a.startsWith('replay:')) { dream(this, a.slice(7)); return; }
-    const [k, ...r] = a.split(':'); if (k === 'travel') { const [reg, h] = r; void this.travel(reg as RegionId, h); return; }
+    const [k, ...r] = a.split(':'); if (k === 'beacon') { this.beacon(r[0] as RegionId, r[1]!); return; } if (k === 'travel') { const [reg, h] = r; void this.travel(reg as RegionId, h); return; }
     if (this.mode === 'cast' && this.angling.act(a)) return; if (this.mode === 'harbor') { if (this.harbor.act(a)) return; if (k === 'goto' || k === 'dock') { void this.leaveHarbor().then(() => this.sailing.act(a)); return; } } if (this.mode === 'sail' || (this.mode === 'cast' && !this.angling.fighting)) { if (this.mode === 'cast' && (k === 'goto' || k === 'dock')) this.angling.leave(); if (this.sailing.act(a)) return; }
   }
   private photoToggle() { if (this.photo.on) { this.photo.close(); this.mode = this.photoFrom; this.ui.mode(this.angling.fighting ? 'fight' : (this.mode as 'sail')); this.input.setMode(this.angling.fighting ? 'fight' : this.mode === 'cast' ? 'cast' : this.mode === 'sail' ? 'sail' : 'none'); return; } if (this.mode !== 'sail' && this.mode !== 'cast' && this.mode !== 'harbor') return; this.ui.close(); this.photoFrom = this.mode; this.mode = 'photo'; this.ui.mode('photo'); this.input.setMode('none'); this.photo.open(); }

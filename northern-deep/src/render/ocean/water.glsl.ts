@@ -124,7 +124,7 @@ void main() {
   // ── 折射 ──
   float z0 = linZ(textureLod(uSceneDepth, uv, 0.0).r); float th0 = max(0.0, z0 / cosF - dist); vec2 dv = (mat3(uView) * vec3(sl.x, 0.0, sl.y)).xy * vec2(uProj[0][0], uProj[1][1]);
   vec2 ruv = clamp(uv - dv * min(th0, 5.0) * 0.16 / max(dist, 1.0) * smoothstep(0.0, 0.5, th0), 0.001, 0.999); float zr = linZ(textureLod(uSceneDepth, ruv, 0.0).r); if (zr < wz + 0.02) { ruv = uv; zr = z0; }
-  float th = max(0.0, zr / cosF - dist), vert = th * abs(V.y), dep = min(vert, max(vM.w, vert * 0.6) + 4.0);
+  float th = max(0.0, zr / cosF - dist), vert = th * max(abs(V.y), 0.03), dep = min(vert, max(vM.w, vert * 0.6) + 4.0);
   vec3 bed = textureLod(uSceneCol, ruv, 0.0).rgb; bed *= mix(0.6, 1.0, smoothstep(0.0, 0.1, vert)); // 薄薄一层水下的湿沙
   float path = th * 0.88 + vert * 1.05; vec3 S = uScatter * Lt * mix(vec3(1.0, 1.05, 1.0), vec3(0.6, 0.72, 1.1), smoothstep(5.0, 32.0, min(vert, vM.w + 6.0))); vec3 T = exp(-uAbsorb * path);
   float turb = 1.0 + 0.25 * (gn.b - 0.5) + 0.12 * (gm.b - 0.5);
@@ -141,7 +141,7 @@ void main() {
   if (sh.x < 6.0 && uShoreB.w > 0.5) {
     float ph = shoreWave(p0, sh).y, n = shoreNoise(p0), age = fract((ph - 1.15) / 6.2831853), brk = (1.0 - smoothstep(0.7, 2.1 + 0.5 * n, sh.x)) * smoothstep(-0.5, 0.15, sh.x);
     float roll = exp(-age * 3.4) * smoothstep(0.0, 0.05, age) + smoothstep(0.93, 1.0, age); fs = brk * roll * (0.82 + 0.25 * n) * smoothstep(0.02, 0.2, uShoreK.x);
-    fs += (1.0 - smoothstep(0.0, 0.045 + 0.05 * uShoreK.x, vert)) * 0.95 + (1.0 - smoothstep(0.02, 0.34, vert)) * 0.34 * (0.6 + 0.5 * sin(ph)); }
+    float n1 = 0.5 + 0.5 * n; fs += ((1.0 - smoothstep(0.0, 0.07 + 0.09 * n1 + 0.05 * uShoreK.x, vert)) * 0.5 + (1.0 - smoothstep(0.2, 1.3 + 1.7 * n1, sh.x)) * 0.5 * (0.72 + 0.34 * sin(ph + 0.6))) * (1.0 - 0.55 * uSea.y); } // 贴岸是一带碎沫而不是一条白线：远看只剩一像素宽的硬线会断成虚线
   float on = texture2D(uFoamT, p0 * 0.11 + uWnd.zw * 0.03).b, os = 0.5 + 0.5 * sin(uTime * 0.9 + p0.x * 0.35 + p0.y * 0.3), obj = (1.0 - smoothstep(0.0, 0.12 + 0.75 * smoothstep(0.35, 0.72, on * 0.7 + os * 0.3), vert)) * smoothstep(0.5, 1.3, sh.x); fs += obj * (0.34 + 0.5 * on * (0.6 + 0.6 * os)) * mix(1.0, 0.25, uSea.y); // 礁石、船舷贴水处
   float ft = 0.0, throat = 0.0, boil = 0.0;
   for (int i = 0; i < ${8}; i++) { if (i >= uFeatN) break; vec4 a = uFeatA[i], b = uFeatB[i]; vec2 d = p0 - a.xy; float q = length(d) / a.z; if (q > 2.4) continue;
@@ -154,7 +154,7 @@ void main() {
     else if (b.x == 3.0) { float v = abs(d.x * -cos(b.y) + d.y * sin(b.y)) / a.z, u = abs(dot(d, vec2(-sin(b.y), -cos(b.y)))) / b.z, e = 1.0 - smoothstep(0.6, 1.0, u); ft += exp(-9.0 * (v - 1.05) * (v - 1.05)) * 0.75 * e * (0.5 + gm.b); throat = max(throat, (1.0 - smoothstep(0.1, 0.95, v)) * 0.75 * e); } }
   body *= 1.0 - 0.82 * throat;
   // 尾流：再厚也留着网眼，被大块噪声撕成一绺一绺，底下是打进水里的气泡，发亮发青
-  float wk = 0.0; if (fld.r > 0.003) { float wn = texture2D(uFoamT, p0 * 0.083 + 0.17).b * 0.6 + gm.b * 0.4; wk = (1.0 - exp(-fld.r * 1.5)) * (0.42 + 0.78 * smoothstep(0.32, 0.66, wn)) * (1.0 - 0.8 * uSea.y * uSea.y); }
+  float wk = 0.0; if (fld.r > 0.003) { float wn = texture2D(uFoamT, p0 * 0.083 + 0.17).b * 0.6 + gm.b * 0.4; wk = (1.0 - exp(-fld.r * 1.5)) * (0.34 + 0.52 * smoothstep(0.32, 0.66, wn) + 0.3 * smoothstep(1.0, 2.6, fld.r)) * (1.0 - 0.8 * uSea.y * uSea.y); }
   float cov = sat((fc * A + ft + fs + wk) * (1.0 - ice)), fw = 0.16 + 0.34 * sat(foot * 0.45), fh, fm2 = foamMask(p0 + (vP.xz - p0) * 0.3, cov, fw, fh);
   body += sssC * (uSunCol * 0.05 + uSkyAmb * 0.13) * sat(cov * 0.8 + (fld.r * 0.9 + fld.b * 0.55) * (1.0 - 0.85 * uSea.y * uSea.y) + boil * 0.4); // 沫下气泡让水发亮发青
   // ── 反射 ──
@@ -173,7 +173,7 @@ void main() {
   float vis = 0.5 / (NL * sqrt(NV * NV * (1.0 - a2) + a2) + NV * sqrt(NL * NL * (1.0 - a2) + a2) + 1e-4), Fh = 0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0);
   vec3 spec = uSunCol * uSea.w * min(D * vis * Fh * NL, 26.0) * (1.0 - fm2); col += spec;
   // ── 白沫着色 ──
-  { vec3 Nf = normalize(N + vec3((fh - 0.5) * 0.5, 0.0, (gm.r - 0.5) * 0.4)); float nl = max(dot(Nf, uSunDir), 0.0) * 0.8 + 0.2 * max(uSunDir.y, 0.0); vec3 fcol = vec3(0.84, 0.88, 0.9) * (uSunCol * nl * 0.3183 + uSkyAmb * 0.92 + uFlash * 0.5) * mix(0.72, 1.06, sat(fh * 1.3)); col = mix(col, fcol, fm2 * 0.96); }
+  { vec3 Nf = normalize(N + vec3((fh - 0.5) * 0.5, 0.0, (gm.r - 0.5) * 0.4)); float nl = max(dot(Nf, uSunDir), 0.0) * 0.8 + 0.2 * max(uSunDir.y, 0.0); vec3 fcol = vec3(0.84, 0.88, 0.9) * (uSunCol * nl * 0.3183 + uSkyAmb * 0.92 + uFlash * 0.5) * mix(0.52, 1.1, sat(fh * 1.25)); col = mix(col, fcol, fm2 * 0.96); }
   // ── 荧光 ──  越受搅动越亮：暗处深蓝、亮处青白，里面嵌着一粒粒的闪
   if (uGlow.b > 0.0) { float g1 = texture2D(uFoamT, p0 * 0.29 + sl * 0.06).g, g2 = texture2D(uFoamT, p0 * 0.067 - uWnd.zw * 0.02).b, g3 = texture2D(uFoamT, p0 * 0.93 + sl * 0.1).g, g4 = fh;
     float ex = fld.g * (0.14 + 1.15 * g4 * g4 + 0.22 * g1) + min(ripV, 1.3) * 0.55 * (0.12 + 0.95 * g4 * g4 + 0.25 * g1) + ((d1.a + d2.a) * 0.8 + d0.a) * A * smoothstep(0.4, 0.62, g2) + fs * 0.75 * (0.3 + g4) + ft * 0.8 + fld.b * 0.05 * g1;

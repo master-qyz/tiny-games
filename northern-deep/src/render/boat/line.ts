@@ -14,8 +14,8 @@ void main(){
   vec3 t = normalize(aT.xyz), f = normalize(uCam - position), S = normalize(cross(t, f)); vec4 c = projectionMatrix * viewMatrix * vec4(position, 1.0);
   float px = 2.0 * max(c.w, 0.05) / (projectionMatrix[1][1] * uRes.y), u = aU.x, res = uRes.y / (uSub > 0.5 ? 1100.0 : 540.0);
   float s1 = sin(3.14159 * u), s2 = sin(6.28318 * u), s3 = sin(9.42478 * u), s5 = sin(15.708 * u);
-  float env = uVib * uAmp * (0.72 * s1 + 0.3 * abs(s2) + 0.16 * abs(s3)); // 驻波包络，越紧高次谐波越亮
-  float d = uVib * uAmp * (s1 * 0.66 * sin(uTime * 41.0) + s2 * 0.3 * sin(uTime * 67.0 + 1.0) + s3 * 0.16 * sin(uTime * 97.0 + 2.0) + s5 * 0.06 * uTen * sin(uTime * 131.0));
+  float vb = uVib * uAmp * (uSub > 0.5 ? 0.25 : 1.0); /* 水里阻尼大，抖不开 */ float env = vb * (0.72 * s1 + 0.3 * abs(s2) + 0.16 * abs(s3)); // 驻波包络，越紧高次谐波越亮
+  float d = vb * (s1 * 0.66 * sin(uTime * 41.0) + s2 * 0.3 * sin(uTime * 67.0 + 1.0) + s3 * 0.16 * sin(uTime * 97.0 + 2.0) + s5 * 0.06 * uTen * sin(uTime * 131.0));
   float core = max(uRad, 0.75 * px), halo = (3.0 + 9.0 * uTen * uTen) * res * px, w = env + core + halo;
   vWp = position + S * aT.w * w; vX = vec4(aT.w * w, d, env, core) / px; vK = vec4(aU, min(1.0, uRad / (0.75 * px)), halo / px);
   vec3 h = normalize(uSunDir + f); float th = dot(t, h); vS = pow(max(0.0, 1.0 - th * th), 60.0); gl_Position = projectionMatrix * viewMatrix * vec4(vWp, 1.0);

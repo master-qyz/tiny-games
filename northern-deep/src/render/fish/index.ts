@@ -5,8 +5,8 @@ import { LAYER, setLayer } from '../shared';
 import { fillLook } from './look';
 import { type SpLike, acquire, release } from './model';
 import { Motion } from './motion';
-import { depthMaterial, makeUniforms, skinMaterial } from './skin';
-export { portrait, portraitAsync } from './portrait';
+import { depthMaterial, makeUniforms, retire, skinMaterial } from './skin';
+export { portrait, portraitAsync, portraitInto } from './portrait';
 export { createSchool } from './school';
 export const createFish: CreateFish = (sp, len, opts = {}) => {
   const detail = opts.detail ?? (len > 3 ? 2 : 1), m = acquire(sp, len, detail), u = makeUniforms(m.S.tile[0]); fillLook(u, m, !!opts.gold);
@@ -19,7 +19,7 @@ export const createFish: CreateFish = (sp, len, opts = {}) => {
     update(f, p) { mo.update(f.dt, p); u.uFa.value.set(fx.freeze, fx.shock, fx.burn, fx.shadow); const b = u.uFb.value; b.x = Math.max(fx.glow, mo.cur.glow); b.y = fx.gold; b.z = fx.ghost; if (fx.freeze > 0.6) mesh.position.x = 0; },
     mouth(out) { inner.updateWorldMatrix(true, false); return mo.point(m.mouth.s, m.mouth.p, out).applyMatrix4(inner.matrixWorld); },
     setFx(k, v) { fx[k] = Math.min(1, Math.max(0, v)); },
-    dispose() { if (dead) return; dead = true; object.removeFromParent(); mat.dispose(); mesh.customDepthMaterial?.dispose(); release(m); },
+    dispose() { if (dead) return; dead = true; object.removeFromParent(); retire(mat, 'fish'); retire(mesh.customDepthMaterial, 'depth'); release(m); },
   };
   return view;
 };

@@ -25,7 +25,7 @@ const LOOK0: SeaLook = { absorb: [0.3, 0.062, 0.045], scatter: [0.012, 0.115, 0.
 
 export function createOcean(engine: Engine): OceanApi & OceanDebug {
   const r = engine.renderer, gpu = new Gpu(r), cpu = new CpuSurface(), foamT = foamTexture(gpu, engine.q.level === 'low' ? 256 : 512);
-  let look = LOOK0, bed = 28, wind = -1, dir = 0, first = true, sp: SpecParams | null = null, specKey = '', visible = true, surf = 0, chop = 1, still = 0;
+  let look = LOOK0, bed = 28, wind = -1, dir = 0, first = true, sp: SpecParams | null = null, specKey = NaN, visible = true, surf = 0, chop = 1, still = 0;
   const own = { uFoamT: { value: foamT.texture }, uEnv: { value: null as THREE.Texture | null }, uEnvLod: { value: 5 }, uPanoOn: { value: 0 }, uClip: { value: 0.2 }, uRain: { value: 0 }, uAniso: { value: 4 }, uTexel: { value: 0.5 }, uVar: { value: new Float32Array(16) },
     uSea: { value: new THREE.Vector4() }, uWnd: { value: new THREE.Vector4() }, uGlow: { value: new THREE.Vector3() }, uKind: { value: new THREE.Vector4() } };
   const build = (q: Quality): Gear => {
@@ -35,7 +35,7 @@ export function createOcean(engine: Engine): OceanApi & OceanDebug {
     const under = new Under(gpu, n, q); under.setFoamTex(foamT.texture); engine.scene.add(under.motes);
     const ex = new Extras(n, q, own as unknown as Uni); engine.scene.add(ex.weed, ex.spray);
     const fields = new Fields(gpu, q.level === 'low' ? 128 : q.level === 'ultra' ? 384 : 256);
-    own.uAniso.value = q.level === 'low' ? 1.6 : q.level === 'mid' ? 3 : 6; own.uTexel.value = (waves.L[n - 1]! / q.fft) * 1.3; specKey = '';
+    own.uAniso.value = q.level === 'low' ? 1.6 : q.level === 'mid' ? 3 : 6; own.uTexel.value = (waves.L[n - 1]! / q.fft) * 1.3; specKey = NaN;
     for (let i = 0; i < 3; i++) waves.cascVec(i, S.uCasc.value[i]!);
     return { waves, fields, grid, under, caust: q.caustics ? new Caustics(gpu, q.level === 'mid' ? 256 : 384) : null, mat, cloud: null, uni: uniforms, ex, q };
   };
@@ -61,11 +61,11 @@ export function createOcean(engine: Engine): OceanApi & OceanDebug {
   let under = false;
   const api: OceanApi & OceanDebug = {
     split: { on: 0, dist: 0.7 }, features: [] as SurfaceFeature[],
-    setLook(l, d) { look = l; bed = d; first = true; specKey = ''; pick(); },
+    setLook(l, d) { look = l; bed = d; first = true; specKey = NaN; pick(); },
     setShore(tex, b, hf) { cpu.setShore(tex, b, hf); },
     update(env, f) {
       const mir = look.mirror ?? 0, tw = Math.max(0.5, env.wind); if (first) { wind = tw; dir = env.windDir; cpu.setSwell(look, dir); first = false; } else { wind = damp(wind, tw, 0.35, f.dt); dir = dampAngle(dir, env.windDir, 0.2, f.dt); }
-      const key = `${wind.toFixed(2)}|${dir.toFixed(3)}`; // 风变时每帧重算谱幅值，浪渐渐长起来而不是跳变
+      const key = Math.round(wind * 25) * 1e4 + Math.round(dir * 100); // 风变了才重算谱幅值；步子够细，浪是渐渐长起来的
       if (key !== specKey) { specKey = key; sp = specParams(wind, dir, bed, mir); if (look.cloudSea) { sp.gain = 0; still = 3; } // 云面没有短浪：把级联清平后就不再更新 
         g.waves.setParams(sp); cpu.waves.setParams(sp, g.waves.bands[0]![1]); slopeVariance(sp, own.uVar.value);
         const k = clamp((wind - 3) / 22), F = look.foam; g.waves.setFoam(0, 0.5 + 0.2 * k, 2.4, 0.2, 0.03); g.waves.setFoam(1, 0.36 + 0.3 * k, 2.0, 0.42, 0.05); g.waves.setFoam(2, 0.2 + 0.4 * k, 1.6, 1.1, 0.1); own.uSea.value.x = F; }

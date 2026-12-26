@@ -57,7 +57,7 @@ export const TIANHAI: Species[] = [
   },
   {
     id: 'yuanchu', name: '鹓雏', epithet: '挑食挑了三千年', regions: ['tianhai'], tier: 5, rarity: 4, clan: 'hunter', len: [1.4, 2.8], k: 0.007,
-    zones: ['sky'], depth: [0, 180], baits: ['plant'], eats: ['yema'], style: 'jumper', stat: { speed: 1.25, agility: 1.2, stam: 0.95, pull: 0.95 },
+    zones: ['sky'], depth: [0, 180], baits: ['plant'], eats: ['yema'], style: 'jumper', stat: { speed: 1.25, agility: 1.2, stam: 0.88, pull: 0.95 },
     moves: [{ id: 'leap', p: { air: 1.2, height: 1.3 } }, { id: 'skyrun', w: 0.7 }, { id: 'triple', from: 2 }, { id: 'bolt', from: 2, w: 0.7 }],
     strings: [{ seq: ['skyrun', 'leap'] }, { seq: ['bolt', 'triple'], from: 2 }], motif: { notes: [4, 7, 9, 11, 9], beats: [0.5, 0.25, 0.25, 1, 1], bpm: 108, timbre: 'flute' },
     look: { body: 'koi', h: 0.24, w: 0.13, eye: 0.8, tail: 'veil', tailSize: 2, dorsal: { shape: 'sail', size: 1.3 }, pectoral: 2, col: { back: [0.7, 0.08, 0.025], side: [0.9, 0.38, 0.05], belly: [0.94, 0.8, 0.28], fin: [0.86, 0.18, 0.2], accent: [0.95, 0.85, 0.3] }, pat: { kind: 'scales', scale: 14, amt: 0.5, col: [0.95, 0.7, 0.12] }, extras: ['crest', 'streamers', 'wings'], shine: 0.6, irid: 0.5, swim: { freq: 0.9, amp: 1.1 } },
@@ -73,7 +73,7 @@ export const TIANHAI: Species[] = [
   },
   {
     id: 'tianlai', name: '天籁', epithet: '满身是洞，洞洞不同声', regions: ['tianhai'], tier: 7, rarity: 3, clan: 'shell', len: [4.5, 8], k: 0.03,
-    zones: ['sky'], depth: [40, 300], baits: ['song', 'spirit', 'shiny', 'live'], eats: ['ray', 'jelly', 'hunter'], style: 'singer', stat: { speed: 0.75, pull: 1.1, posture: 1.1, temper: 0.9 },
+    zones: ['sky'], depth: [40, 300], baits: ['song', 'spirit', 'shiny', 'live'], eats: ['ray', 'jelly', 'hunter'], style: 'singer', stat: { speed: 0.75, pull: 1.04, posture: 1.1, temper: 0.9, stam: 0.92 },
     moves: [{ id: 'song' }, { id: 'gulp', w: 0.7 }, { id: 'pulse', w: 0.8, p: { n: 5, bpm: 88 } }, { id: 'glide', from: 2 }, { id: 'offbeat', from: 2, w: 0.8 }, { id: 'chord', from: 3 }],
     strings: [{ seq: ['gulp', 'song'] }, { seq: ['pulse', 'glide', 'offbeat'], from: 2 }, { seq: ['song', 'chord'], from: 3 }], motif: { notes: [0, 4, 2, 5, 3, 7], beats: [1, 0.5, 0.5, 1, 0.5, 2], bpm: 72, timbre: 'voice' },
     look: { body: 'nautilus', h: 0.85, w: 0.45, eye: 0.7, tail: 'none', col: { back: [0.74, 0.32, 0.17], side: [0.88, 0.76, 0.6], belly: [0.92, 0.88, 0.8], fin: [0.8, 0.5, 0.42] }, pat: { kind: 'bands', scale: 11, amt: 0.8, col: [0.46, 0.11, 0.06] }, shine: 0.6, irid: 0.55, swim: { freq: 0.4 } },
@@ -89,7 +89,7 @@ export const TIANHAI: Species[] = [
   },
   {
     id: 'yinhong', name: '饮虹', epithet: '两头都在喝水', regions: ['tianhai'], tier: 8, rarity: 5, clan: 'ancient', len: [13, 20], k: 0.004,
-    zones: ['sky'], depth: [0, 300], chainOnly: true, baits: ['live'], eats: ['tianlai', 'guye', 'lingran'], style: 'drifter', stat: { speed: 0.95, pull: 1.15, stam: 1.05, agility: 1.05 },
+    zones: ['sky'], depth: [0, 300], chainOnly: true, baits: ['live'], eats: ['tianlai', 'guye', 'lingran'], style: 'drifter', stat: { speed: 0.95, pull: 1.08, stam: 1.05, agility: 1.05 },
     moves: [{ id: 'wrap', p: { n: 5, gap: 0.85 } }, { id: 'gulp', w: 0.8, p: { cycles: 3 } }, { id: 'leap', w: 0.6, p: { air: 1.5, height: 1.4 } }, { id: 'serpentine', from: 2, p: { n: 7, gap: 0.72 } }, { id: 'glide', from: 2, w: 0.8 }, { id: 'mirage', from: 2, w: 0.7, p: { n: 6 } }, { id: 'tow', from: 3, p: { speed: 9 } }],
     strings: [{ seq: ['gulp', 'wrap'] }, { seq: ['glide', 'mirage', 'serpentine'], from: 2 }, { seq: ['leap', 'gulp', 'tow'], from: 3 }], motif: { notes: [0, 1, 2, 3, 4, 5, 6], beats: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 2], bpm: 100, timbre: 'bell' },
     look: { body: 'dragon', h: 0.08, w: 0.07, head: 0.1, eye: 0.7, tail: 'veil', dorsal: { shape: 'long', size: 1.2 }, col: { back: [0.72, 0.08, 0.08], side: [0.88, 0.7, 0.1], belly: [0.12, 0.4, 0.82], fin: [0.4, 0.16, 0.7] }, pat: { kind: 'stripesH', scale: 7, amt: 0.9, col: [0.08, 0.6, 0.28] }, extras: ['antler', 'whiskers', 'streamers'], translucent: 0.35, shine: 0.4, irid: 1, glow: { col: [0.9, 0.7, 0.5], amt: 0.4, kind: 'line' }, swim: { freq: 0.5, amp: 1.4 } },

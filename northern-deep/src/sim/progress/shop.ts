@@ -24,7 +24,14 @@ export function sellValue(c: Core, f: FishInstance & { q: number; cm?: number },
 const corePrice = (r: RegionId) => Math.round((baseValue(4, REGION_G[r]) * CORE_FISH) / 5) * 5;
 const bought = (c: Core, id: string) => (c.s.shopDay === c.s.day ? c.s.shopBuy[id] ?? 0 : 0);
 
+/** 雾里的货担：竿轮弦钩各两三件，来路不明。常有越级货，价钱看他心情 */
+function fogShelf(c: Core): ShopItem[] {
+  const s = c.s, def = SHOPS[s.region], g = c.dayRng('fog:' + s.region), out: ShopItem[] = [], pool = [...build().registry.gear.values()].filter((x) => x.price && x.price > 0 && !s.gear[x.id] && x.tier >= def.gear[0] && x.tier <= def.gear[1] + 2 && x.rarity >= 2);
+  for (const slot of ['rod', 'reel', 'line', 'hook'] as const) { const L = pool.filter((x) => x.slot === slot); for (let i = 0; i < 3 && L.length; i++) { const x = L.splice(g.int(0, L.length - 1), 1)[0]!, k = x.tier > def.gear[1] ? g.pick([1, 1.15, 1.3]) : g.pick([0.55, 0.65, 0.8]); out.push({ id: x.id, kind: 'gear', name: x.name, desc: x.desc, cost: { coin: Math.round((x.price! * k) / 5) * 5 }, today: true, left: Math.max(0, 1 - bought(c, x.id)) }); } }
+  return out;
+}
 export function shelf(c: Core): ShopItem[] {
+  if (c.s.fogShop && !c.s.docked) return fogShelf(c);
   const s = c.s, rg = s.region, def = SHOPS[rg], ord = REGION_ORDER.indexOf(rg), r = build().registry, out: ShopItem[] = [], home = rg === 'qingluo' || rg === 'beiming' || rg === 'tianhai';
   const push = (o: ShopItem) => { if (!out.some((x) => x.id === o.id)) { const lim = o.left; out.push(lim === undefined ? o : { ...o, left: Math.max(0, lim - bought(c, o.id)) }); } };
   const gearCost = (p: number): Cost => ({ coin: Math.round((p * (1 - c.fx('craftOff') * 0.5)) / 5) * 5 });

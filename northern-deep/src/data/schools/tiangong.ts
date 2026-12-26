@@ -14,12 +14,13 @@ const gad = (id: string, name: string, forms: [string, string], charges: number,
 
 const core: Passive = {
   id: 'tg.core', name: '入门·机关', school: S, max: 3, tags: ['core'],
-  desc: (lv) => `机关按次数用，不耗劲，同一件歇几秒才能再用。每拆中 3 次、每接一环、每进新斗志阶段，各件机关补 1 次。机关都拴在船上：它在 6 米内威力 +30%，跑出 16 米就只剩一半${lv > 1 ? `；开场另多 1 次备用零件，留给「机关应招」` : ''}${lv > 2 ? '，机关威力 +6%' : ''}。`,
+  desc: (lv) => `机关按次数用，不耗劲，同一件歇几秒才能再用。每拆中 3 次、每接一环、每进新斗志阶段，各件机关补 1 次。机关都拴在船上：它在 6 米内威力 +30%，跑出 16 米就只剩一半。船上堆满家什，躲闪不开：失手的弦伤 +30%${lv > 1 ? `；开场另多 1 次备用零件，留给「机关应招」` : ''}${lv > 2 ? '，机关威力 +6%' : ''}。`,
   bot: { tension: [0.45, 0.78] }, mods: (lv) => (lv > 2 ? { gadget: { mul: 1.06 } } : {}),
   hooks: {
     start(c, lv) { add(c, 'liao', lv > 1 ? 2 : 1); },
     // 每拆中三次、接一环、换阶段的回充由搏鱼模拟统一处理，这里不重复
     skill(c, e) { if (!e.tags.includes('gadget')) return; add(c, 'liao', 0.5); if (c.buffStacks('tg.huisheng') && e.id !== 'tg.diting') { c.unbuff('tg.huisheng'); hit(c, 0.8, 5, 'tg.diting'); } },
+    modHurt(_c, d) { if (d.src === 'miss') d.amount *= 1.3; },
     tick(c, dt) {
       if (c.buffStacks('tg.zilun') && fighting(c) && !isTech(moving(c), 'still', 'bow')) c.pull(v(lvOf(c, 'tg.zilun') || 2, [0.7, 0.9, 0.9, 0.7]) * Math.min(1.6, G(c)) * dt);
       if (c.buffStacks('tg.muniu') && every(c, 'm', dt, 2.2)) { hit(c, 0.42, 3, 'tg.yanshi', ['ult']); c.fx('wood.burst', 0.7); }

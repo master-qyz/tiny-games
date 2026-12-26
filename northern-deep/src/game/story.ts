@@ -43,11 +43,11 @@ export class Story {
     for (const e of ev) {
       if (e.k === 'dialog') { const l = this.g.progress.dialog(e.id); if (l.length) this.push(() => this.play(l)); }
       if (e.k === 'flag') { if (/^ch\d$/.test(e.id) || e.id === 'home_north' || e.id === 'sky_open') this.g.worldFlags(); if (e.id === 'ending' && this.first('ending_roll')) this.push(() => this.g.finale()); }
-      if (e.k === 'soul' && this.g.progress.s.fam) { /* 横幅由界面演 */ }
+      if (e.k === 'pond' && e.lv === 1 && !this.seen('first_pond')) this.talk('first_pond');
     }
   }
   chapter() { return chapterOf(this.flags); }
-  enterRegion(r: RegionId) { this.banner('region_' + r) || this.g.ui.banner(REGIONS[r].name, REGIONS[r].sub, 'region'); this.talk('region_enter_' + r); }
+  enterRegion(r: RegionId) { this.banner('region_' + r) || this.g.ui.banner(REGIONS[r].name, REGIONS[r].sub, 'region'); if (!this.seen('region_enter_' + r)) this.push(() => new Promise<void>((ok) => setTimeout(ok, 3000))); this.talk('region_enter_' + r); }
   docked(harbor: string) { if (!sameHarbor(harbor, 'home')) return; const c = this.chapter(); if (c >= 2 && !this.seen('home_ch' + c)) this.talk('home_ch' + c); }
   /** 此刻在这座港口能见到的人 */
   peopleAt(region: RegionId, harbor: string) { return Object.values(NPCS).filter((n) => { const a = npcAt(n, this.flags); return !!a && sameHarbor(a.harbor, harbor) && (sameHarbor(harbor, 'home') || a.region === region); }); }

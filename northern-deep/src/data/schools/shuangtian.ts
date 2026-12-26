@@ -12,7 +12,7 @@ const iceHit = (c: FightCtx, thin: boolean) => {
 };
 const core: Passive = {
   id: 'st.core', name: '入门·寒意', school: S, max: 3, tags: ['core'],
-  desc: (lv) => `弦在正区时，每 ${v(lv, [2.4, 2.1, 1.8])} 秒沿线送去 1 层寒。寒让它变慢，满 10 层冻住。`,
+  desc: (lv) => `弦在正区时，每 ${v(lv, [2.4, 2.1, 1.8])} 秒沿线送去 1 层寒。寒让它变慢，满 10 层冻住。天冷弦也脆：失手的弦伤 +25%。`,
   bot: { tension: [0.45, 0.76] },
   hooks: {
     tick(c, dt, lv) {
@@ -24,6 +24,7 @@ const core: Passive = {
     },
     strike(c) { if (c.buffStacks('st.linlie')) c.status('chill', whole(c, 'll', 0.7)); },
     modHurt(c, d) {
+      if (d.src === 'miss') d.amount *= 1.25;
       if (d.src === 'miss' && c.buffStacks('st.guzhou')) { d.amount = 0; c.mem.gz = 1; }
       if (d.src === 'miss' && c.buffStacks('st.binjia')) d.amount *= 0.75;
     },
@@ -92,9 +93,9 @@ const guanghan = ultimate(S, 'st.guanghan', '广寒', 80, 45, ['ice', 'control',
 
 // ───── 被动 ─────
 const passives: Passive[] = [
-  passive(S, 'st.fengzhao', '封招', (lv) => `替代解：它身上寒满 ${v(lv, [6, 5])} 层时，跃水与下潜的招还没出来就冻散了，每封一次耗 ${v(lv, [4, 3])} 层寒，伤 ${v(lv, [0.7, 1.1])}、架势 ${v(lv, [5, 8])}。`, {
+  passive(S, 'st.fengzhao', '封招', (lv) => `替代解：它身上寒满 ${v(lv, [6, 5])} 层时，跃水与下潜的招还没出来就冻散了，每封一次耗 ${v(lv, [4, 3])} 层寒，伤 ${v(lv, [0.7, 1.1])}、架势 ${v(lv, [5, 8])}，也算得势。`, {
     tags: ['alt'], bot: { tension: [0.45, 0.76] },
-    hooks: { tick(c, _d, lv) { const m = c.s.move; if (!m || m.phase !== 'tell' || m.t < m.tell * 0.5 || !has(m, 'air', 'deep') || has(m, 'tow') || c.stacks('chill') < v(lv, [6, 5])) return; if (c.interrupt('cancel')) { c.consume('chill', v(lv, [4, 3])); c.damage(v(lv, [0.7, 1.1]), 'st.fengzhao', { tags: [S, 'ice'] }); c.posture(v(lv, [5, 8]), 'st.fengzhao'); c.fx('ice.shatter', 0.8); } } },
+    hooks: { tick(c, _d, lv) { const m = c.s.move; if (!m || m.phase !== 'tell' || m.t < m.tell * 0.5 || !has(m, 'air', 'deep') || has(m, 'tow') || c.stacks('chill') < v(lv, [6, 5])) return; if (c.interrupt('cancel')) { c.consume('chill', v(lv, [4, 3])); c.damage(v(lv, [0.7, 1.1]), 'st.fengzhao', { tags: [S, 'ice'] }); c.posture(v(lv, [5, 8]), 'st.fengzhao'); if (plv(c, 'st.core') > 1) rise(c); c.fx('ice.shatter', 0.8); } } },
   }),
   passive(S, 'st.hanqi', '寒气入弦', (lv) => `沿线送寒快 ${pct(v(lv, [0.18, 0.32]))}，抗寒 +${pct(v(lv, [0.15, 0.3]))}（结冰的弦也不脆）。`, { mods: (lv) => ({ resCold: { add: v(lv, [0.15, 0.3]) } }) }),
   passive(S, 'st.ningzhi', '凝滞', (lv) => `它每有 1 层寒，受伤 +${pct(v(lv, [0.013, 0.022]))}；冻住时按 10 层算。`, { hooks: { modDamage(c, d, lv) { d.inc += v(lv, [0.013, 0.022]) * (frozen(c) ? 10 : c.stacks('chill')); } } }),

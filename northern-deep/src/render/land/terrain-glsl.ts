@@ -119,7 +119,7 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
   vec3 n = normalize(N + dn * (LAND_MONO == 1 ? 0.85 : 0.75)); float up = n.y;
   float sn = max(uSnow * smoothstep(0.45, 0.8, up + (hh - 0.5) * 0.35) * smoothstep(0.4, 1.8, y), uKind.x * step(0.5, isIce) * aux.y * smoothstep(0.55, 0.8, up)); if (uKind.x > 0.5) sn = max(sn, (1.0 - under) * smoothstep(0.62, 0.86, up + (hh - 0.5) * 0.3) * (1.0 - beach * wetL));
   if (sn > 0.0) { vec3 sc = vec3(0.80, 0.86, 0.93) * (0.9 + 0.18 * tone); col = mix(col, sc, sn); rough = mix(rough, 0.8, sn); o.e *= 1.0 - sn; n = normalize(mix(n, normalize(N + dn * 0.25), sn)); }
-  float as = uAsh * smoothstep(0.35, 0.85, up) * step(0.0, y); col = mix(col, vec3(0.10, 0.095, 0.092) * (0.7 + 0.6 * tone), as * 0.75);
+  float as = uAsh * smoothstep(0.62, 0.94, up + (tone - 0.5) * 0.3) * step(0.0, y); col = mix(col, vec3(0.085, 0.082, 0.082) * (0.7 + 0.6 * tone), as * 0.6); // 灰只积在平处和沟底，陡坡仍是黑岩
   float wt = uWet * step(0.0, y) * (1.0 - sn); col *= 1.0 - 0.38 * wt; rough = mix(rough, rough * 0.55, wt * (0.5 + 0.5 * up));
   // 岸线湿带：干湿交界收得窄，贴水处近乎镜面
   float wb = wetL * (1.0 - under) * (1.0 - sn * 0.7); col *= mix(1.0, 0.5, wb); rough = mix(rough, 0.17, wb * wb * 0.9); n = normalize(mix(n, N, wb * (1.0 - rockW) * 0.6)); col *= mix(1.0, 0.72, under);

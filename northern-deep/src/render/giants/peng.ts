@@ -1,14 +1,14 @@
 // 鹏的画面：不打，只飞。先是云海上一片追得上的影子，再是压在头顶的翅膀，最后并排，低头看见走过的每一片海。
 // 身体与鲲收尾是同一张网格（uMorph=1）。船的高度、侧倾由主循环按 d.alt / d.bank / d.pitch 摆。
 import * as THREE from 'three';
-import { TAU, clamp, wrapPi } from '../../core/math';
-import { PENG, pengPath } from '../../sim/giants/peng';
+import { TAU, clamp } from '../../core/math';
+import { pengPath } from '../../sim/giants/peng';
 import type { FightState } from '../../sim/fight/api';
 import type { GiantView, ViewDeps } from '../api';
 import type { FrameInfo } from '../engine';
 import { LAYER, patchMaterial, setLayer } from '../shared';
-import { Birds, Cam, Follow, Halos, Puffs, rng, sstep, tileTex, v3, type V3 } from './kit';
-import { COMMON, Edge, Lines, camRoll, fxMesh, uni } from './kit-b';
+import { Birds, Cam, Follow, Halos, rng, sstep, tileTex, v3, type V3 } from './kit';
+import { COMMON, Edge, Lines, Mist, camRoll, fxMesh, uni } from './kit-b';
 import { EYE_BIRD, Leviathan } from './leviathan';
 
 /** 云窗里的八片海：深水、浅水、岛、岛上的光（自发光）、样子（0 岛群 1 环礁 2 火山 3 桅影 4 雷暴 5 星海 6 浮冰 7 黑镜） */
@@ -40,18 +40,18 @@ export function pengView(d: ViewDeps): GiantView {
   const eyeU = { uLid: { value: 1 }, uLk: { value: new THREE.Vector2() } }, eyeM = patchMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.12 }), { uniforms: eyeU, vertPars: 'varying vec3 vE;', vert: 'vE = position;', fragPars: 'varying vec3 vE; uniform float uLid; uniform vec2 uLk;', frag: 'vec2 q_ = vE.zy * vec2(sign(vE.x), 1.0) - uLk * 0.3; float k_ = length(q_), an_ = atan(q_.y, q_.x), li_ = uLid * 0.78 * sqrt(max(0.0, 1.0 - vE.z * vE.z)) - abs(vE.y + 0.02), st_ = 0.75 + 0.25 * sin(an_ * 34.0 + sin(an_ * 9.0) * 3.0); vec3 e_ = mix(vec3(0.95, 0.52, 0.10), vec3(0.45, 0.16, 0.03), smoothstep(0.34, 0.66, k_)) * st_; e_ = mix(vec3(0.006), e_, smoothstep(0.25, 0.28, k_)); e_ = mix(e_, vec3(0.03, 0.022, 0.018), smoothstep(0.6, 0.66, k_)); diffuseColor.rgb = mix(vec3(0.05, 0.038, 0.032), e_, smoothstep(0.0, 0.025, li_)); roughnessFactor = mix(0.7, 0.08, smoothstep(0.0, 0.025, li_));', fragEmissive: 'totalEmissiveRadiance += e_ * 0.55 * smoothstep(0.0, 0.025, li_);' });
   for (const s of [1, -1]) { const e = setLayer(new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), eyeM), LAYER.WORLD); e.position.set(s * (EYE_BIRD[0] - 14), EYE_BIRD[1], EYE_BIRD[2]); e.scale.set(20, 30, 34); G.add(e); }
   const W = [windowSea(), windowSea()]; for (const w of W) scene.add(w.o); const wind = new Lines(low ? 14 : 26, { px: 1.1, min: 0.05 }), shaft = new Lines(3, { px: 6, min: 3 }), glow = new Halos(3, { depth: true }), flock = new Birds(low ? 14 : 34, 26, 10, 1.1, 0xfff2e0); scene.add(wind.mesh, shaft.mesh, glow.mesh, flock.mesh);
-  const wisps = Array.from({ length: wind.n }, () => ({ u: r.next(), x: r.gauss() * 26, y: r.range(-6, 20), l: r.range(14, 40), v: r.range(0.7, 1.3) })), puffs = new Puffs(Array.from({ length: low ? 8 : 18 }, () => ({ p: [0, 0, 0] as V3, s: 60 + 70 * r.next(), up: 3, life: 11, grow: 0.7 })), { soft: 0.4 }); puffs.col.value.set(1.1, 1.02, 0.98); scene.add(puffs.mesh);
+  const wisps = Array.from({ length: wind.n }, () => ({ u: r.next(), x: r.gauss() * 26, y: r.range(-6, 20), l: r.range(14, 40), v: r.range(0.7, 1.3) })), puffs = new Mist(Array.from({ length: low ? 8 : 18 }, () => ({ p: [0, 0, 0] as V3, s: 60 + 70 * r.next(), up: 3, life: 11, grow: 0.7 })), { soft: 0.4 }); puffs.col.value.set(1.1, 1.02, 0.98); scene.add(puffs.mesh);
   const box = Array.from({ length: puffs.src.length }, () => ({ u: r.next(), x: (r.next() < 0.5 ? -1 : 1) * r.range(70, 330), y: r.range(-70, 60) })); let seaK0 = 0, cur = -1;
 
   const view: GiantView = {
     update(f: FrameInfo, s: FightState) {
       const g = s.giant!, gd = g.d, dt = Math.min(0.1, f.dt), ph = g.phase, alt = gd.alt ?? 14, prog = clamp((1 - s.fish.stamina / s.fish.staminaMax) * 3 - (ph - 1)), k = gd.k ?? 0, yaw = pengPath(k).yaw, B = s.boat, fin = gd.fin ?? -1, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), at = (side: number, y: number, ahead: number, o: THREE.Vector3) => o.set(B.x + rx * side + fx * ahead, y, B.z + rz * side + fz * ahead), th = TAU * (gd.wing ?? 0) - Math.PI / 2;
       // 真身：高天上的一道影 → 压在头顶 → 与船并排
-      const near = (gd.want ?? 0) - (gd.off ?? 0); if (ph === 1) b.set(1100 - 700 * prog, 1350 - 250 * prog, 4300 - 1500 * prog); else if (ph === 2) b.set(980 + near * 0.6, 60 - 30 * prog, -150); else b.set(455 - 50 * (gd.look ?? 0) + near * 0.5, -70, -1470 - 130 * (gd.look ?? 0)); if (fin > 6) { const e = fin - 6; b.x += 26 * e * e; b.y += 22 * e * e; b.z += 40 * e * e; }
+      const near = (gd.want ?? 0) - (gd.off ?? 0); if (ph === 1) b.set(1100 - 700 * prog, 1350 - 250 * prog, 4300 - 1500 * prog); else if (ph === 2) b.set(980 + near * 0.6, 60 - 30 * prog, -150); else b.set(440 - 60 * (gd.look ?? 0) + near * 0.5, -70, -1600 - 60 * (gd.look ?? 0)); if (fin > 6) { const e = fin - 6; b.x += 26 * e * e; b.y += 22 * e * e; b.z += 40 * e * e; }
       off.x = F.to('ox', b.x, 0.55, dt); off.y = F.to('oy', b.y, 0.55, dt); off.z = F.to('oz', b.z, 0.5, dt); at(off.x, alt + off.y + 12 * Math.sin(f.t * 0.5), off.z, a); const bk = F.to('bk', (ph === 2 ? 0.02 : ph === 3 ? 0.05 : 0) + (gd.bank ?? 0) * 0.5 - (fin > 6 ? 0.45 : 0), 0.6, dt); G.position.copy(a); G.rotation.set(F.to('pt', fin > 6 ? 0.35 : ph === 2 ? 0.05 : 0.02, 0.5, dt), yaw + 0.02 * Math.sin(f.t * 0.2), bk); G.updateMatrixWorld(true); L.u.flap.value.set(F.to('fa', ph === 2 ? 0.34 : ph === 3 ? 0.42 : 0.5, 0.5, dt), th); L.u.fold.value = 0;
-      eyeU.uLid.value = F.to('lid', 0.82 + 0.18 * (gd.look ?? 0), 2, dt) * (Math.sin(f.t * 0.61) > 0.992 ? 0.1 : 1); eyeU.uLk.value.set(0.35 * (gd.look ?? 0), -0.2 * (gd.look ?? 0));
+      eyeU.uLid.value = F.to('lid', 0.82 + 0.18 * (gd.look ?? 0), 2, dt) * (Math.sin(f.t * 0.61) > 0.992 ? 0 : 1); eyeU.uLk.value.set(0.35 * (gd.look ?? 0), -0.2 * (gd.look ?? 0));
       // 影子：一段里小得能追，追着追着就铺满了
-      const grow = F.to('grow', ph === 1 ? 0.026 + 0.022 * prog : ph === 2 ? 0.25 : 1, ph === 1 ? 2 : 0.25, dt), sa = F.to('sa', ph === 1 ? 0.66 : alt > 130 ? 0.3 : 0, 0.9, dt), q = pengPath(k + 52, gd.want ?? 0), big = sstep(0.05, 0.6, grow), S = L.shadow; S.position.set(THREE.MathUtils.lerp(q.x, a.x, big), 60 * grow + 6, THREE.MathUtils.lerp(q.z, a.z, big)); S.rotation.set(0, yaw, 0); S.scale.setScalar(grow); (S.material as THREE.Material).depthTest = ph !== 1; L.cast(d.ocean.heightAt(S.position.x, S.position.z) + 3 + 26 * big, sa, up);
+      const grow = F.to('grow', ph === 1 ? 0.026 + 0.022 * prog : ph === 2 ? 0.25 : 1, ph === 1 ? 2 : 0.25, dt), sa = F.to('sa', ph === 1 ? 1 : alt > 130 ? 0.82 : 0, 0.9, dt), q = pengPath(k + 52, gd.want ?? 0), big = sstep(0.05, 0.6, grow), S = L.shadow; S.position.set(THREE.MathUtils.lerp(q.x, a.x, big), 60 * grow + 6, THREE.MathUtils.lerp(q.z, a.z, big)); S.rotation.set(0, yaw, 0); S.scale.setScalar(grow); L.cast(d.ocean.heightAt(S.position.x, S.position.z) + 3 + 26 * big, sa, up, 16 + 60 * big);
       // 风：该待的那条道上，丝丝缕缕往后跑
       const lane = gd.want ?? 0, base = ph === 1 ? 3 : alt - 2; for (let i = 0; i < wisps.length; i++) { const w = wisps[i]!; w.u -= dt * w.v * (ph === 1 ? 0.16 : 0.26); if (w.u < 0) { w.u += 1; w.x = r.gauss() * (ph === 1 ? 8 : 12); } const z = -30 + 200 * w.u, p0 = pengPath(k + z, lane + w.x), p1 = pengPath(k + z + w.l, lane + w.x * 0.9), y = base + w.y * (ph === 1 ? 0.35 : 0.8), e = 0.85 * Math.sin(w.u * Math.PI) * (fin > 6 ? 0.3 : 1); a.set(p0.x, y, p0.z); b.set(p1.x, y + 1.2 * Math.sin(f.t + i), p1.z); wind.set(i, a, b, 1, 0.9 * e, 0.8 * e, 0.62 * e); }
       // 二段：翼羽间漏下来的一束光，就是该钻的地方
@@ -65,10 +65,9 @@ export function pengView(d: ViewDeps): GiantView {
       if (ed.up('ph', ph) || F.get('in') === 0) { F.set('in', 1); if (ph === 1) cam.play({ f: (p, l, e) => { rel(70, 26, 26 + 8 * e, p); l.set(B.x + sx * 900, alt + 330 * (1 - e) + 10, B.z + sz * 900); }, dur: 6, fov: 62 }); else if (ph === 2) cam.play({ f: (p, l, e) => { rel(46, -16, -7, p); l.set(B.x + sx * 320 + qx * 60, alt + 120 - 40 * e, B.z + sz * 320 + qz * 60); }, dur: 6.5, fov: 72 }); else cam.play({ f: (p, l, e) => { rel(110 + 60 * e, -70 - 40 * e, 24 + 16 * e, p); l.set(B.x + sx * 60 + qx * 190, alt + 10, B.z + sz * 60 + qz * 190); }, dur: 7, fov: 60 }); }
       if (fin >= 0 && F.get('fin') === 0) { F.set('fin', 1); cam.play({ f: (p, l, _k, t) => { rel(44, -20, 6, p); c.set(EYE_BIRD[0] * -1, EYE_BIRD[1], EYE_BIRD[2]).applyMatrix4(G.matrixWorld); l.set(B.x + sx * 60 + qx * 60, alt + 14, B.z + sz * 60 + qz * 60); l.lerp(c, 0.65); if (t > 7) { const e = sstep(7, 12, t); l.lerp(G.position, e * 0.7); } }, dur: 40, fov: 52 }); }
       view.cam = cam.update(f, s, (p, l) => { if (ph === 1) { rel(40, 5, 17, p); l.set(B.x + sx * 60, alt - 4, B.z + sz * 60); return 60; } if (ph === 2) { rel(40, -7, 3, p); l.set(B.x + sx * 120 + qx * 20, alt + 40, B.z + sz * 120 + qz * 12); return 70; } rel(56, -24, 24, p); l.set(B.x + sx * 90 + qx * 44, alt - 14, B.z + sz * 90 + qz * 44); return 66; });
-      roll.v = F.to('rl', -(gd.bank ?? 0) * 0.35, 2, dt); void wrapPi;
+      roll.v = F.to('rl', -(gd.bank ?? 0) * 0.35, 2, dt);
     },
     dispose() { roll.dispose(); L.dispose(); eyeM.dispose(); G.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); for (const w of W) { w.o.removeFromParent(); w.o.geometry.dispose(); (w.o.material as THREE.Material).dispose(); } for (const q of [wind, shaft, glow, flock, puffs]) q.dispose(); },
   };
   return view;
 }
-void PENG;

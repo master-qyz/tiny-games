@@ -4,7 +4,7 @@ import type { Species } from '../../core/types';
 export const BEIMING: Species[] = [
   {
     id: 'jiezhou', name: '芥舟', epithet: '一杯水里的远洋船', regions: ['beiming'], tier: 1, rarity: 1, clan: 'silver', len: [0.03, 0.07], k: 0.009,
-    zones: ['deep', 'open'], depth: [0, 90], baits: ['worm', 'plant', 'shiny'], style: 'runner', stat: { stam: 0.6, pull: 0.5, speed: 1.3, posture: 0.6 },
+    zones: ['deep', 'open'], depth: [0, 90], baits: ['worm', 'plant', 'shiny'], style: 'runner', stat: { stam: 0.5, pull: 0.5, speed: 1.3, posture: 0.6 },
     moves: [{ id: 'dash', p: { dist: 8, turnWin: 0.5 } }, { id: 'skyrun', w: 0.5, p: { dist: 12 } }], motif: { notes: [0, 7], beats: [0.25, 0.75], bpm: 120, timbre: 'glass' },
     look: { body: 'fusiform', h: 0.24, w: 0.13, eye: 1.2, tail: 'pointed', dorsal: { shape: 'sail', size: 1.9, at: 0.42 }, col: { back: [0.32, 0.26, 0.05], side: [0.74, 0.6, 0.12], belly: [0.9, 0.82, 0.38], fin: [0.8, 0.66, 0.2] }, pat: { kind: 'plain' }, extras: ['sail'], shine: 0.35, translucent: 0.25, swim: { freq: 1.6 } },
     value: 0.9, tactic: '小归小，窜起来像被谁吹了一口气。放线由它跑，那口气一尽就顿。别使大力，杯子会翻。', lore: '往地上的小坑里倒一杯水，一粒芥子就能当船。北冥的水倒了不知多少万杯，它还是那么大，只是航程远了些。', schooling: 120,
@@ -96,7 +96,7 @@ export const BEIMING: Species[] = [
   },
   {
     id: 'shuhu', name: '倏忽', epithet: '南边一个，北边一个', regions: ['beiming'], tier: 7, rarity: 4, clan: 'bill', len: [4, 6.2], k: 0.006,
-    zones: ['deep', 'open'], depth: [0, 300], chainOnly: true, baits: ['live'], eats: ['hundun', 'eel', 'ancient', 'wangliang', 'xisheng'], style: 'runner', stat: { speed: 1.4, agility: 1.35, stam: 0.95, pull: 0.95 },
+    zones: ['deep', 'open'], depth: [0, 300], chainOnly: true, baits: ['live'], eats: ['hundun', 'eel', 'ancient', 'wangliang', 'xisheng'], style: 'runner', stat: { speed: 1.4, agility: 1.35, stam: 0.85, pull: 0.92 },
     moves: [{ id: 'zigzag', p: { flip: 3, hold: 0.45 } }, { id: 'blink', w: 0.8 }, { id: 'bolt', w: 0.8 }, { id: 'rebound', from: 2 }, { id: 'sweep', from: 2, w: 0.8 }, { id: 'triple', from: 3, w: 0.8 }],
     strings: [{ seq: ['blink', 'zigzag'] }, { seq: ['bolt', 'rebound', 'blink'], from: 2 }, { seq: ['zigzag', 'triple'], from: 3 }], motif: { notes: [5, 0, 5, 0, 7], beats: [0.25, 0.25, 0.25, 0.25, 1], bpm: 144, timbre: 'pluck' },
     look: { body: 'bill', h: 0.17, w: 0.1, snout: 0.4, eye: 1, tail: 'lunate', tailSize: 1.4, dorsal: { shape: 'triangle', size: 1.2, at: 0.3 }, col: { back: [0.03, 0.05, 0.16], side: [0.52, 0.6, 0.78], belly: [0.88, 0.9, 0.94], fin: [0.05, 0.08, 0.24] }, pat: { kind: 'patch', scale: 1.5, amt: 0.9, col: [0.85, 0.88, 0.95] }, shine: 0.9, irid: 0.3, glow: { col: [0.4, 0.62, 1], amt: 0.3, kind: 'line' }, swim: { freq: 1.6 } },
@@ -104,7 +104,7 @@ export const BEIMING: Species[] = [
   },
   {
     id: 'xisheng', name: '希声', epithet: '唱给没人听的', regions: ['beiming'], tier: 7, rarity: 3, clan: 'whale', len: [9, 13], k: 0.012,
-    zones: ['deep'], depth: [0, 700], baits: ['song', 'squid'], eats: ['ink', 'silver', 'abyss', 'eel'], style: 'singer', stat: { speed: 0.8, pull: 1.1, stam: 1.05, temper: 0.85 },
+    zones: ['deep'], depth: [0, 700], baits: ['song', 'squid'], eats: ['ink', 'silver', 'abyss', 'eel'], style: 'singer', stat: { speed: 0.8, pull: 1.02, stam: 0.92, temper: 0.85 },
     moves: [{ id: 'song', p: { hold: 1.8, tol: 0.1 } }, { id: 'listen', w: 0.7 }, { id: 'glide', from: 2 }, { id: 'offbeat', from: 2, w: 0.7 }, { id: 'sounding', from: 2, w: 0.8 }, { id: 'chord', from: 3 }],
     strings: [{ seq: ['listen', 'song'] }, { seq: ['offbeat', 'glide', 'sounding'], from: 2 }, { seq: ['listen', 'chord'], from: 3 }], motif: { notes: [-4, -4, -3], beats: [3, 1, 4], bpm: 42, timbre: 'voice' },
     look: { body: 'whale', h: 0.16, w: 0.15, head: 0.24, snout: 0.1, eye: 0.25, tail: 'lunate', dorsal: { shape: 'low', size: 0.5, at: 0.72 }, pectoral: 1.6, col: { back: [0.028, 0.045, 0.072], side: [0.06, 0.09, 0.135], belly: [0.3, 0.35, 0.42], fin: [0.05, 0.075, 0.11] }, pat: { kind: 'spots', scale: 20, amt: 0.5, col: [0.5, 0.58, 0.66] }, shine: 0.3, swim: { freq: 0.35 } },
