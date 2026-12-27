@@ -14,10 +14,10 @@ void stormGlow(vec3 d, inout vec4 cl) {
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = i + vec2(x, y); float r = sh1(c + 3.7), r2 = sh1(c + 19.1), w = 0.5 + 0.5 * sin(uTime * (0.55 + 0.5 * r2) + r * 6.2832); w *= w; w *= w; vec2 e = vec2(x, y) + 0.2 + 0.6 * vec2(r2, r) - f + (vec2(n, m) - 0.5) * 0.9; float g = dot(e, e);
       vec3 h = mix(vec3(0.40, 0.07, 1.0), vec3(0.06, 0.42, 1.0), smoothstep(0.35, 0.65, sh1(c + 41.3))); cl.rgb += h * (exp(-g * 9.0) * 1.0 + exp(-g * 2.6) * 0.22) * w * (0.35 + 1.9 * smoothstep(0.32, 0.68, m)) * body * uStorm.x * (k == 0 ? 0.62 : 0.34); } }
 }
-/** 天边的亮缝与漏下的几道光 */
+/** 天边的亮缝与漏下的几道光：朝太阳一道，侧后方再裂一道窄的，转到哪边都望得见出路 */
 vec3 stormGap(vec3 d) {
-  if (uGap.z <= 0.0 || d.y < -0.03 || d.y > 0.5) return vec3(0.0); float l = max(length(d.xz), 1e-3), a = acos(clamp(dot(d.xz / l, uGap.xy), -1.0, 1.0)), n = textureLod(tW, vec2(a * 0.42, d.y * 1.3 + 0.2), 0.0).a, y = d.y + (n - 0.5) * 0.045;
-  float slit = exp(-pow(a / 0.62, 2.0)) * smoothstep(-0.02, 0.012, y) * (1.0 - smoothstep(0.035, 0.085, y)), halo = exp(-pow(a / 0.85, 2.0)) * exp(-max(d.y, 0.0) * 6.5) * 0.30, sx = dot(d.xz / l, vec2(-uGap.y, uGap.x));
+  if (uGap.z <= 0.0 || d.y < -0.03 || d.y > 0.5) return vec3(0.0); float l = max(length(d.xz), 1e-3), a = min(acos(clamp(dot(d.xz / l, uGap.xy), -1.0, 1.0)), 0.32 + acos(clamp(dot(d.xz / l, vec2(-uGap.y, uGap.x) * 0.866 - uGap.xy * 0.5), -1.0, 1.0))), n = textureLod(tW, vec2(a * 0.42, d.y * 1.3 + 0.2), 0.0).a, y = d.y + (n - 0.5) * 0.045;
+  float slit = exp(-pow(a / 0.72, 2.0)) * smoothstep(-0.02, 0.012, y) * (1.0 - smoothstep(0.035, 0.085, y)), halo = exp(-pow(a / 0.85, 2.0)) * exp(-max(d.y, 0.0) * 6.5) * 0.30, sx = dot(d.xz / l, vec2(-uGap.y, uGap.x));
   float ray = textureLod(tW, vec2((sx + (d.y - 0.1) * 0.9) * 1.9, 0.37), 0.0).a; ray = smoothstep(0.5, 0.72, ray) * exp(-pow(a / 0.5, 2.0)) * smoothstep(0.0, 0.05, d.y) * (1.0 - smoothstep(0.08, 0.34, d.y));
   return (mix(vec3(0.62, 0.92, 1.0), vec3(1.0, 0.86, 0.56), uGap.w * smoothstep(0.09, 0.0, y)) * (slit * 1.15 + ray * 0.22) + vec3(0.30, 0.52, 0.74) * halo) * uGap.z;
 }`;

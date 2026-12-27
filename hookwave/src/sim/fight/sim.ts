@@ -256,7 +256,7 @@ export class Sim implements FightSimApi {
   }
   private readonly hInfo: HurtInfo = { amount: 0, src: 'over', tags: NONE };
   hurt(v: number, src: HurtSrc, tags: string[] = NONE) {
-    const s = this.state, l = s.line; if (this.ctxs.inMod || !(v > 0) || !Number.isFinite(v) || s.phase === 'done') return; if (this.grip && src === 'miss') v *= clamp(1 + this.grip * (l.hp / l.hpMax - s.fish.stamina / s.fish.staminaMax), 0.25, 3);
+    const s = this.state, l = s.line; if (this.ctxs.inMod || !(v > 0) || !Number.isFinite(v) || s.phase === 'done') return; if (this.grip && src === 'miss') v = Math.min(l.hpMax * 0.4, v * clamp(1 + this.grip * (l.hp / l.hpMax - s.fish.stamina / s.fish.staminaMax), 0.25, 3)); // 封顶四成：领先再多，一下也打不死
     const cont = src === 'over' || src === 'red' || (src === 'env' && v < 1), d: HurtInfo = cont ? this.hInfo : { amount: 0, src, tags }; d.amount = v; d.src = src; d.tags = tags; this.ctxs.mod('modHurt', d);
     if (src === 'cost' || src === 'debt') d.amount = Math.max(d.amount, v); else if (!cont) d.amount = guardHit(this, d.amount);
     if (!(d.amount > 0)) return; l.hp -= d.amount; this.rs.minLineHp = Math.max(0, Math.min(this.rs.minLineHp, l.hp));

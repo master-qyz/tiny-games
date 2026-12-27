@@ -65,13 +65,13 @@ registerPanel('gear', (c) => {
     const own = P.s.gear[d.id], on = eq()[slot] === d.id, D = on ? [] : tryOn(d);
     text.replaceChildren(h('div.gr-h', null, h('h3.tt', null, gearName(P, d)), h('p.gr-m', null, h('b', null, tierText(tier(d))), rarity(d.rarity), h('span', null, RARITY[d.rarity]), made === d.id && fresh())),
       h('div.gr-d', null, said ? h('p.gr-say', null, said) : h('p.mute', null, d.desc), d.trait && h('p.gr-tr', null, icon('star'), h('span', null, h('b', null, d.trait.name), ' ', rich(d.trait.desc(traitLv(d, tier(d)) || 1)))), !on && diffList(D), !own && d.from && h('p.mute', null, d.from),
-        own && !fog && btn(plusOf(P, d.id) ? T`Tuned to +${plusOf(P, d.id)}` : t('Tune it up'), () => c.ui.open('forge', d.id), { kind: 'quiet', id: 'to-forge', icon: 'gear' })));
+        own && !fog && !c.ui.root.matches('.bp-phone, .bp-small') && btn(plusOf(P, d.id) ? T`Tuned to +${plusOf(P, d.id)}` : t('Tune it up'), () => c.ui.open('forge', d.id), { kind: 'quiet', id: 'to-forge', icon: 'gear' })));
   }
   function act(d: GearDef) {
     const own = P.s.gear[d.id], on = eq()[slot] === d.id, buy = !own ? cost(d.id) : undefined, make = !own && !buy && d.craft ? P.price('craft:' + d.id) : null;
     const got = (m: string) => { made = d.id; said = m; c.string.pluck(0.7, 1.4); draw(); };
     const main = own ? (on ? null : btn(t('Equip|~gear'), () => { if (c.run({ c: 'equip', slot, id: d.id })) { said = ''; c.string.pluck(SPOT[slot][0], 1.4); draw(); } }, { kind: 'main', id: 'wear' })) : buy ? btn(t('Buy'), () => { if (c.run({ c: 'buy', id: d.id })) got(t('Yours. Now put it on the rod.')); }, { kind: 'main', id: 'buy', off: P.can({ c: 'buy', id: d.id }) }) : make ? btn(t('Make it'), () => { if (c.run({ c: 'craft', id: d.id })) got(t("Done. Juno scratched something tiny into the handle. She won't say what.")); }, { kind: 'main', id: 'craft', off: P.can({ c: 'craft', id: d.id }) }) : null;
-    c.foot.replaceChildren(...real((buy || make) && h('div.gr-pr', null, price(buy ?? make, P.s)), fog ? null : bestBtn(c, () => { sel = eq()[slot]; draw(); }), main));
+    c.foot.replaceChildren(...real((buy || make) && h('div.gr-pr', null, price(buy ?? make, P.s)), /* 矮屏的说明栏放不下，调音搬到页脚 */ own && !fog && c.ui.root.matches('.bp-phone, .bp-small') && btn(t('Tune it up'), () => c.ui.open('forge', d.id), { kind: 'quiet', id: 'to-forge', icon: 'gear' }), fog ? null : bestBtn(c, () => { sel = eq()[slot]; draw(); }), main));
   }
   bench.append(str.el); c.tabs(SLOTS.map((s) => ({ id: s, name: TABS[s] })), (id) => { slot = id as GearSlot; sel = ''; said = ''; bench.replaceChildren(); draw(); }, SLOTS.includes(c.arg as GearSlot) ? (c.arg as string) : 'rod');
   return { size: 'free', veil: 0, refresh: draw };

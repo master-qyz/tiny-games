@@ -87,7 +87,7 @@ const buzhou = active(S, 'bs.buzhou', 'Stage Rush', ['Running on Empty', 'Throug
   },
   (c) => { const l = lvOf(c, 'bs.buzhou'); if (hpf(c) < 0.15) return 0; if (l === 4 && !broken(c)) return postLeft(c) <= 0.35 ? 1 : 0.2; return broken(c) ? 1 : l === 3 && hpf(c) < 0.5 ? 0.75 : 0.35; }, { fx: 'iron.shatter' });
 
-const bashan = ultimate(S, 'bs.bashan', 'Wall of Sound', 80, 45, ['red', 'stance'],
+const bashan = ultimate(S, 'bs.bashan', 'Wall of Sound', 60, 45, ['red', 'stance'],
   (lv) => T`${v(lv, [6, 8])}s: the Red costs 10% as much {line} and hits +${pct(v(lv, [0.5, 0.6]))}. Each second: ${v(lv, [0.7, 0.85])} damage, 2.5 {guard} damage, +1 Grit.`,
   (c, lv) => { c.buff('bs.bawang', t('Wall of Sound'), v(lv, [6, 8]), { mods: { redMul: { add: v(lv, [0.5, 0.6]) }, strength: { mul: 0.8 } } }); c.time(0.5, 0.5); c.fx('iron.field', 1.5); },
   (c) => (isTech(moving(c), 'still', 'bow', 'tune') ? 0 : broken(c) ? 0.8 : 0.6), 'iron.field');

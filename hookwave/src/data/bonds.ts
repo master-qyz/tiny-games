@@ -29,9 +29,9 @@ bond('heavy', 'flow', 'Rock the Boat', (lv) => T`{give}: every 0.5s, 1 Grit turn
 bond('heavy', 'volt', 'Loud and Live', (lv) => T`{strike} in the Red: 1 Grit becomes ${v(lv, [2, 3])} Charge and a small bolt, ${v(lv, [0.48, 0.76])} damage. Once a second.`, {
   strike(c, _e, lv) { if ((inRed(c) || broken(c)) && res(c, 'beng') >= 1 && icd(c, 's', 1)) { spend(c, 'beng', 1); c.status('charge', v(lv, [2, 3])); D(c, v(lv, [0.48, 0.76]), 'benglei', ['thunder']); c.fx('thunder.burst', 0.5); } },
 });
-bond('heavy', 'frost', 'Cold Hard Rock', (lv) => T`The Red adds 1 Chill every ${v(lv, [1.5, 1.1])}s. When it freezes, each Grit does ${v(lv, [0.22, 0.34])} damage, ${v(lv, [0.8, 1.2])} {guard} damage. Half stays.`, {
-  tick(c, dt, lv) { if (inRed(c) && fighting(c) && every(c, 'c', dt, v(lv, [1.5, 1.1]))) c.status('chill', 1); },
-  frozen(c, lv) { const n = res(c, 'beng'); if (n < 1) return; spend(c, 'beng', n / 2); D(c, n * v(lv, [0.22, 0.34]), 'bingchuan', ['ice']); G(c, n * v(lv, [0.8, 1.2]), 'bingchuan'); c.fx('ice.shatter', 1.4); },
+bond('heavy', 'frost', 'Cold Hard Rock', (lv) => T`The Red adds 1 Chill every ${v(lv, [1.2, 0.9])}s. When it freezes, each Grit does ${v(lv, [0.32, 0.48])} damage, ${v(lv, [0.8, 1.2])} {guard} damage. Half stays.`, {
+  tick(c, dt, lv) { if (inRed(c) && fighting(c) && every(c, 'c', dt, v(lv, [1.2, 0.9]))) c.status('chill', 1); },
+  frozen(c, lv) { const n = res(c, 'beng'); if (n < 1) return; spend(c, 'beng', n / 2); D(c, n * v(lv, [0.32, 0.48]), 'bingchuan', ['ice']); G(c, n * v(lv, [0.8, 1.2]), 'bingchuan'); c.fx('ice.shatter', 1.4); },
 });
 bond('heavy', 'crew', 'Mosh Pit', (lv) => T`In the Red, Bandmates bite again: ${v(lv, [0.22, 0.36])} damage, +0.5 Grit, every 0.5s. The Red costs ${pct(v(lv, [0.12, 0.2]))} less {line}.`, {
   companion(c, _e, lv) { if ((inRed(c) || broken(c)) && icd(c, 'q', 0.5)) { D(c, v(lv, [0.22, 0.36]), 'quhu', ['companion']); add(c, 'beng', 0.5); } },
@@ -87,8 +87,8 @@ bond('frost', 'crew', 'Snowball Squad', (lv) => T`Every ${v(lv, [3, 2])} Bandmat
 bond('frost', 'drift', 'Wind Chill', (lv) => T`At 40 Tailwind: 1 Chill every ${v(lv, [1.9, 1.3])}s. When the fish freezes: ${v(lv, [1.8, 2.8])} damage and +${v(lv, [15, 25])} Tailwind.`, {
   tick(c, dt, lv) { if (fighting(c) && res(c, 'feng') >= 40 && every(c, 'c', dt, v(lv, [1.9, 1.3]))) c.status('chill', 1); }, frozen(c, lv) { add(c, 'feng', v(lv, [15, 25])); D(c, v(lv, [1.8, 2.8]), 'shuofeng', ['ice', 'wind']); c.fx('wind.rain', 1); },
 });
-bond('frost', 'rig', 'Ice Fishing', (lv) => T`Gadgets do +${v(lv, [0.1, 0.15])} damage per Chill on the fish (Frozen counts as 12) and add ${v(lv, [1, 2])} Chill.`, {
-  skill(c, e, lv) { if (!isGad(e.tags)) return; const n = frozen(c) ? 12 : c.stacks('chill'); if (n) D(c, n * v(lv, [0.1, 0.15]), 'zaobing', ['gadget', 'ice']); c.status('chill', v(lv, [1, 2])); },
+bond('frost', 'rig', 'Ice Fishing', (lv) => T`Gadgets do +${v(lv, [0.15, 0.22])} damage per Chill on the fish (Frozen counts as 12) and add ${v(lv, [1, 2])} Chill.`, {
+  skill(c, e, lv) { if (!isGad(e.tags)) return; const n = frozen(c) ? 12 : c.stacks('chill'); if (n) D(c, n * v(lv, [0.15, 0.22]), 'zaobing', ['gadget', 'ice']); c.status('chill', v(lv, [1, 2])); },
 });
 bond('frost', 'remix', 'Chillwave', (lv) => T`Every Riff: ${v(lv, [1, 2])} Chill. If it's Frozen, the Riff plays again at ${pct(v(lv, [0.5, 0.75]))}. Freezing it replays your last one at ${pct(v(lv, [0.3, 0.45]))}.`, {
   song(c, e, lv) { if (e.echo) return; if (frozen(c)) c.after(0.4, (k) => echo(k, e.id, v(lv, [0.5, 0.75]))); else c.status('chill', v(lv, [1, 2])); }, frozen(c, lv) { const s = lastSong(c); if (s) c.after(0.3, (k) => echo(k, s, v(lv, [0.3, 0.45]))); },
@@ -96,21 +96,21 @@ bond('frost', 'remix', 'Chillwave', (lv) => T`Every Riff: ${v(lv, [1, 2])} Chill
 bond('crew', 'drift', 'Frequent Fliers', (lv) => T`Every Bandmate turn: +${v(lv, [2.5, 4])} Tailwind. At 85, spend 35: everybody bites, plus ${v(lv, [0.3, 0.45])} damage per Bandmate.`, {
   companion(c, _e, lv) { if (c.depth <= 1) add(c, 'feng', v(lv, [2.5, 4])); }, tick(c, _d, lv) { if (fighting(c) && res(c, 'feng') >= 85 && icd(c, 'a', 5)) { spend(c, 'feng', 35); c.order('all', 'bite'); D(c, v(lv, [0.3, 0.45]) * Math.min(5, c.s.companions.length), 'yuyan', ['companion', 'wind']); c.fx('wind.chain', 1); } },
 });
-bond('crew', 'rig', 'Robot Fish', (lv) => T`With a gadget out: one bonk every ${v(lv, [4.5, 3.2])}s, ${v(lv, [0.45, 0.65])} damage, +1 Sync. Use a gadget and a Bandmate bites too.`, {
-  tick(c, dt, lv) { if (fighting(c) && gadgetsOn(c).length && every(c, 'k', dt, v(lv, [4.5, 3.2]))) { D(c, v(lv, [0.45, 0.65]), 'muyu', ['companion', 'gadget']); add(c, 'mo', 1); c.fx('wood.ring', 0.6); } }, skill(c, e) { if (isGad(e.tags)) sic(c, 1); },
+bond('crew', 'rig', 'Robot Fish', (lv) => T`With a gadget out: one bonk every ${v(lv, [4.5, 3.2])}s, ${v(lv, [0.6, 0.85])} damage, +1 Sync. Use a gadget and a Bandmate bites too.`, {
+  tick(c, dt, lv) { if (fighting(c) && gadgetsOn(c).length && every(c, 'k', dt, v(lv, [4.5, 3.2]))) { D(c, v(lv, [0.6, 0.85]), 'muyu', ['companion', 'gadget']); add(c, 'mo', 1); c.fx('wood.ring', 0.6); } }, skill(c, e) { if (isGad(e.tags)) sic(c, 1); },
 });
 bond('crew', 'remix', 'Karaoke Night', (lv) => plus(P(v(lv, [1, 2]), 'Every Riff gets {0} Bandmate to bite.', 'Every Riff gets {0} Bandmates to bite.'), T`It also does ${v(lv, [0.12, 0.19])} damage per fish family on your side.`), {
   song(c, e, lv) { if (e.echo) return; sic(c, v(lv, [1, 2])); D(c, 0.1 + clans(c) * v(lv, [0.12, 0.19]), 'chuting', ['song', 'companion']); },
 });
-bond('drift', 'rig', 'Wind-Up Toys', (lv) => T`Every ${v(lv, [70, 50])} Tailwind you build is +1 use on every gadget. At 50 or more, gadgets do +${v(lv, [0.8, 1.25])} damage.`, {
-  tick(c, _d, lv) { const now = res(c, 'feng'), g = Math.max(0, now - (c.mem.f ?? now)); c.mem.f = now; const k = whole(c, 'm', g / v(lv, [70, 50])); if (k) c.charge('gadget', k); }, skill(c, e, lv) { if (isGad(e.tags) && res(c, 'feng') >= 50) { D(c, v(lv, [0.8, 1.25]), 'liuma', ['gadget', 'wind']); c.fx('wood.trail', 0.6); } },
+bond('drift', 'rig', 'Wind-Up Toys', (lv) => T`Every ${v(lv, [55, 40])} Tailwind you build is +1 use on every gadget. At 50 or more, gadgets do +${v(lv, [1.2, 1.8])} damage.`, {
+  tick(c, _d, lv) { const now = res(c, 'feng'), g = Math.max(0, now - (c.mem.f ?? now)); c.mem.f = now; const k = whole(c, 'm', g / v(lv, [55, 40])); if (k) c.charge('gadget', k); }, skill(c, e, lv) { if (isGad(e.tags) && res(c, 'feng') >= 50) { D(c, v(lv, [1.2, 1.8]), 'liuma', ['gadget', 'wind']); c.fx('wood.trail', 0.6); } },
 });
 bond('drift', 'remix', 'Windows Down', (lv) => T`Every Riff: +${v(lv, [7, 11])} Tailwind. At 50 or more it also does ${v(lv, [0.5, 0.8])} damage and pulls 1.5 m.`, {
   song(c, e, lv) { if (e.echo) return; if (add(c, 'feng', v(lv, [7, 11])) >= 50) { D(c, v(lv, [0.5, 0.8]), 'rusong', ['song', 'wind']); c.pull(1.5); c.fx('wind.ring', 0.8); } },
 });
-bond('rig', 'remix', 'Drum Machine', (lv) => T`Every ${v(lv, [3, 2])} Riffs: +1 use on every gadget. Every gadget use plays the next note of your Riff and does ${v(lv, [0.28, 0.45])} damage.`, {
+bond('rig', 'remix', 'Drum Machine', (lv) => T`Every ${v(lv, [3, 2])} Riffs: +1 use on every gadget. Every gadget use plays the next note of your Riff and does ${v(lv, [0.42, 0.65])} damage.`, {
   song(c, e, lv) { if (e.echo) return; c.mem.n = (c.mem.n ?? 0) + 1; if (c.mem.n >= v(lv, [3, 2])) { c.mem.n = 0; c.charge('gadget', 1); c.fx('gold.ring', 0.6); } },
-  skill(c, e, lv) { if (!isGad(e.tags)) return; D(c, v(lv, [0.28, 0.45]), 'bianzhong', ['gadget', 'song']); const m = missing(c, 5); c.note(m ? m[0]! : 3); },
+  skill(c, e, lv) { if (!isGad(e.tags)) return; D(c, v(lv, [0.42, 0.65]), 'bianzhong', ['gadget', 'song']); const m = missing(c, 5); c.note(m ? m[0]! : 3); },
 });
 export const BONDS = B;
 export const BOND_NEED = [8, 16] as const;

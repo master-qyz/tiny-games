@@ -85,4 +85,4 @@ async function main() {
 }
 if (has('worker')) { process.on('message', (i: number) => process.send!(run(i))); process.send!('up'); }
 else if (has('one')) { const r = run(num('one', 0), (t, e) => { if (!['dmg', 'posture', 'note', 'heal', 'beat', 'zone'].includes(e.k)) console.log(t.toFixed(1).padStart(7), e.k, Object.entries(e).filter(([k]) => k !== 'k').map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(2) : typeof v === 'object' ? '…' : v}`).join(' ')); }); console.log(r); }
-else void main();
+else if (process.argv[1]?.includes('soak.ts')) void main();

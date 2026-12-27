@@ -27,7 +27,8 @@ export interface NamedFish {
   /** 比你当前的装备高几阶：Legends  0.2~0.8，Deluxe 0.6~1.0。不写死绝对值，因为通关后各人装备不齐 */ d: number;
   /** 中等手的目标时长（秒）：Legends  70~200，Deluxe 210~300 */ sec: number;
   /** 校准用：精力再乘这个数，由 tools/namedlab.ts 跑出来 */ stam?: number;
-  /** 校准用：失手伤害再乘这个数 */ hurt?: number;
+  /** 校准用：失手伤害再乘这个数。超过 2 就别再往上加了，改 pace：一两下要命的鱼不好玩 */ hurt?: number;
+  /** 校准用：规矩的时窗与宽限乘这个数，小于 1 更紧 */ pace?: number;
   when?: NamedWhen; call: NamedCall;
   /** 名册上的线索：一行，照着做就能办到 */ clue: string;
   /** 开打时出的一行字：这一条的规矩，一句话说清机制，≤ 82 字符 */ rule: string;

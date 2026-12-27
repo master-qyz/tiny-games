@@ -6,5 +6,5 @@ import { R_SUNNY } from './sunny'; import { R_STACKS } from './stacks'; import {
 import { R_LORDS } from './lords';
 export const RULES: Record<string, () => Rule> = { ...R_SUNNY, ...R_STACKS, ...R_EMBER, ...R_RUSTWATER, ...R_VOLTAGE, ...R_NEON, ...R_AURORA, ...R_HUSH, ...R_SKYSEA, ...R_LORDS };
 /** 每次开打取一份新的 */
-export const namedModule = (id: string): FightModule | null => { const r = RULES[id]; return r ? namedFight(id, r, { hurt: NAMED_MAP.get(id)?.hurt }) : null; };
+export const namedModule = (id: string): FightModule | null => { const r = RULES[id]; return r ? namedFight(id, r, NAMED_MAP.get(id)) : null; };
 export type { Coach, Echo, Gauge, Mark, NamedState, Rule } from './kit';

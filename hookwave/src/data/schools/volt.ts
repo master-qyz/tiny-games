@@ -88,7 +88,7 @@ const leiting = active(S, 'jl.leiting', 'Thunderclap', ['Drum Solo', 'Spare Batt
   },
   (c) => (lvOf(c, 'jl.leiting') === 4 ? (c.stacks('charge') > 8 ? 0 : 0.65) : broken(c) ? 0.95 : 0.4), { fx: 'thunder.mark' });
 
-const leichi = ultimate(S, 'jl.leichi', 'Thunder Floor', 80, 45, ['thunder', 'strike'],
+const leichi = ultimate(S, 'jl.leichi', 'Thunder Floor', 60, 45, ['thunder', 'strike'],
   (lv) => T`${v(lv, [7, 9])}s: every {strike} calls a real bolt, 0.8 damage and 2.5 {guard} damage. Mash all you like. Charge builds by itself.`,
   (c, lv) => { c.buff('jl.leichi', t('Thunder Floor'), v(lv, [7, 9]), { mods: { elastic: { mul: 1.3 } } }); c.time(0.5, 0.5); c.fx('thunder.field', 2); },
   (c) => (isTech(moving(c), 'still', 'bow') ? 0 : broken(c) ? 0.9 : 0.55), 'thunder.field');

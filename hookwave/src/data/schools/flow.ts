@@ -95,10 +95,10 @@ const haina = active(S, 'ls.haina', 'Big Sponge', ['Splashback', 'Soak It Up'], 
   (c, lv) => { c.buff('ls.haina', t('Big Sponge'), v(lv, [5, 7, 7, 7])); add(c, 'chao', v(lv, [25, 32, 25, 25])); c.damage(1.4, 'ls.haina', { tags: [S, 'skill'] }); c.fx('water.shield', 1.3); },
   (c) => { const m = moving(c); return broken(c) ? 0.05 : has(m, 'heavy') ? 0.9 : c.s.line.hp < c.s.line.hpMax * 0.5 ? 0.75 : m ? 0.5 : 0.2; }, { fx: 'water.shield' });
 
-const tianshang = ultimate(S, 'ls.tianshang', 'Floodgates', 80, 45, ['tide', 'pull'],
+const tianshang = ultimate(S, 'ls.tianshang', 'Floodgates', 60, 45, ['tide', 'pull'],
   (lv) => T`${v(lv, [7, 9])}s: Tide keeps rising and crashes in even if you don't {reel}. 5 Winded, 0.32 damage a second, 30% faster {reel}.`,
   (c, lv) => { const d = v(lv, [7, 9]); c.buff('ls.tianshang', t('Floodgates'), d, { mods: { reel: { mul: 1.3 } } }); add(c, 'chao', 40); c.status('weak', 5); for (let i = 1; i <= d; i++) c.after(i, (k) => { k.damage(0.32, 'ls.tianshang', { tags: [S, 'ult', 'tide'] }); if (i % 3 === 0) k.status('weak', 3); }); c.time(0.5, 0.5); c.fx('water.rain', 2); },
-  (c) => (broken(c) ? 0.9 : 0.5), 'water.rain');
+  (c) => (broken(c) ? 0.9 : 0.62), 'water.rain');
 
 // ───── 被动 ─────
 const passives: Passive[] = [

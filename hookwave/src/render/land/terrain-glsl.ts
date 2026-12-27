@@ -71,8 +71,8 @@ vec2 wallTap(vec3 p, vec3 N, float l, float s, out vec3 nn) {
 // 浪蚀沙纹：尖脊圆沟。两组走向、波长略有出入的长脊按斑块接班，接缝处脊线自然分叉；幅度随片起落。返回脊高 0..1 与斜率
 float ripple(vec2 p, float px, out vec2 nd) {
   float s0 = sin(p.x * 0.19 + 1.9 * sin(p.y * 0.083 + 0.7)), s1 = sin(p.y * 0.23 + 1.6 * sin(p.x * 0.097 + 2.1)); vec2 q = p + vec2(s1, s0) * 0.85 + vec2(sin(p.y * 1.31 + s0 * 2.0), sin(p.x * 1.17 + s1 * 2.0)) * 0.07;
-  const vec2 da = vec2(0.94, 0.34), db = vec2(0.985, 0.17); float a = dot(q, da) * 8.6, b = dot(q, db) * 7.4 + 1.3, w = smoothstep(-0.12, 0.12, sin(p.x * 0.61 + 2.2 * s1) * sin(p.y * 0.47 + 1.7 * s0) + 0.12 * sin(p.x * 2.3 + p.y * 1.9)); // 半角：周期约 0.37 / 0.42 米
-  vec2 S = sin(vec2(a, b)), C = cos(vec2(a, b)), R = sqrt(S * S + 0.03), h = 1.0 - R, dh = -S * C / R; float amp = (0.55 + 0.45 * s0 * s1) * (1.0 - smoothstep(0.05, 0.2, px));
+  const vec2 da = vec2(0.94, 0.34), db = vec2(0.985, 0.17); float a = dot(q, da) * 12.0, b = dot(q, db) * 10.4 + 1.3, w = smoothstep(-0.12, 0.12, sin(p.x * 0.61 + 2.2 * s1) * sin(p.y * 0.47 + 1.7 * s0) + 0.12 * sin(p.x * 2.3 + p.y * 1.9)); // 半角：周期约 0.26 / 0.30 米
+  vec2 S = sin(vec2(a, b)), C = cos(vec2(a, b)), R = sqrt(S * S + 0.03), h = 1.0 - R, dh = -S * C / R; float amp = (0.55 + 0.45 * s0 * s1) * (1.0 - smoothstep(0.035, 0.14, px));
   nd = -(da * dh.x * (1.0 - w) + db * dh.y * w) * 0.62 * amp; return mix(0.55, mix(h.x, h.y, w), amp); }
 // 远影：每格存「高于此处才照得到太阳」的高度，岩壁与植被、山影投海都共用
 float farSun(vec3 p, vec3 N) { vec2 uv = (p.xz + N.xz * 7.5 - uSunB.xy) * uSunB.z; float S = texture2D(uSunH, uv).r; return 1.0 - uSunB.w * smoothstep(1.2, 6.5, S - p.y); }

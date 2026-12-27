@@ -10,7 +10,7 @@ import type { Kid } from './shared';
 
 export interface Spot { x: number; z: number; name: string; zone?: FishZone; harbor?: string; quest?: string }
 export interface Pin { o: Spot; cls: string; ic?: Kid; label: string; /** 抢位次序，大的先占 */ pr: number; id: string }
-export interface MapOpt { r: RegionId; d: ChartData; pins: Pin[]; boat?: { x: number; z: number; yaw: number } | null; pick(o: Spot): void; /** 点到图外 */ far(): void; /** 被信息卡遮住的一边，取景时让开（像素） */ pad(): { l: number; b: number } }
+export interface MapOpt { r: RegionId; d: ChartData; pins: Pin[]; boat?: { x: number; z: number; yaw: number } | null; pick(o: Spot): void; /** 点到图外 */ far(): void; /** 被信息卡遮住的一边，取景时让开（像素） */ pad(): { l: number; b: number }; /** 图上还压着别的东西（右边那列钮）：名字绕开写 */ taken?(): DOMRect[] }
 export interface MapView { el: HTMLElement; zoom(k: number): void; select(o: Spot | null): void; at(x: number, z: number, min?: number): void; /** 整片海刚好放进看得见的那一块，k 再放大几倍 */ fit(k?: number, x?: number, z?: number): void; draw(): void; off(): void; pins: Pin[] }
 
 const rgb = (hex: string): [number, number, number] => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -42,7 +42,7 @@ export function chartMap(q: MapOpt): MapView {
   /** 字号、图标跟着界面大小走，量一次真的，别拿像素猜 */
   const size = () => { sized = true; for (const m of marks) { const i = m.e.querySelector<HTMLElement>(':scope > i'), l = m.e.querySelector<HTMLElement>(':scope > b'); if (i) { const h = i.offsetWidth / 2 + 3, dy = m.p?.o.quest ? i.offsetWidth * 0.86 : 0; m.ic = [-h, -h - dy, h * 2, h * 2]; } if (l) { m.w = l.offsetWidth; m.h = l.offsetHeight; } } };
   function declutter() {
-    if (!sized) size(); const rank = (m: M) => (m.p!.o === sel ? 9 : m.p!.pr), pin = marks.map((m): B => [X(m.u) + m.ic[0], Y(m.v) + m.ic[1], m.ic[2], m.ic[3]]), pad = q.pad(), room: B = [pad.l, 0, W - pad.l, H - pad.b], names: B[] = [], place = ['', 'up', 'rt', 'lf'] as const;
+    if (!sized) size(); const rank = (m: M) => (m.p!.o === sel ? 9 : m.p!.pr), pin = marks.map((m): B => [X(m.u) + m.ic[0], Y(m.v) + m.ic[1], m.ic[2], m.ic[3]]), pad = q.pad(), room: B = [pad.l, 0, W - pad.l, H - pad.b], names: B[] = (q.taken?.() ?? []).map((r): B => { const o = el.getBoundingClientRect(); return [r.left - o.left - 4, r.top - o.top - 4, r.width + 8, r.height + 8]; }), place = ['', 'up', 'rt', 'lf'] as const;
     for (const m of marks.filter((x) => x.p?.label).sort((a, b) => rank(b) - rank(a))) {
       const x = X(m.u), y = Y(m.v), [ix, iy, iw, ih] = m.ic, at: B[] = [[x - m.w / 2, y + iy + ih, m.w, m.h], [x - m.w / 2, y + iy - m.h, m.w, m.h], [x + ix + iw + 2, y + iy + ih / 2 - m.h / 2, m.w, m.h], [x + ix - m.w - 2, y + iy + ih / 2 - m.h / 2, m.w, m.h]];
       const me = marks.indexOf(m), cost = at.map((a) => names.reduce((s, b) => s + lap(a, b) * 3, 0) + pin.reduce((s, b, i) => s + (i === me ? 0 : lap(a, b)), 0) + a[2] * a[3] - lap(a, room)), order = m.p!.pr === 5 ? [1, 0, 2, 3] : [0, 1, 2, 3]; let k = order.find((i) => cost[i]! < 4) ?? -1;

@@ -79,7 +79,7 @@ vec3 ph; float csA;
 vec3 shade(float od, float s, float h, float edge) {
   float pw = 1.0 - 0.75 * exp(-od * 1.5 - s * 1.1); // 粉糖效应：迎光面边缘略暗，鼓包的层次才出得来
   // 云底的薄边最先被透亮，又紧挨着压暗的云腹，会勾出一道硬亮线：贴底处把直射那一级收住
-  vec3 L = uLC * (exp(-od) * ph.x * mix(0.38, 1.0, smoothstep(0.02, 0.30, h)) * mix(pw, 1.0, clamp(csA * 0.5 + 0.5, 0.0, 1.0)) * 1.12 + exp(-od * 0.34) * ph.y * 0.56 + exp(-od * 0.09) * ph.z * 0.17) * 4.7;
+  vec3 L = uLC * (exp(-od) * ph.x * mix(0.2, 1.0, smoothstep(0.02, 0.40, h)) * mix(pw, 1.0, clamp(csA * 0.5 + 0.5, 0.0, 1.0)) * 1.12 + exp(-od * 0.34) * ph.y * 0.56 + exp(-od * 0.09) * ph.z * 0.17) * 4.7;
   L += uLC * uMisc.x * exp(-od * 0.12) * (1.0 - smoothstep(0.0, 0.45, h)) * (0.10 + 0.25 * (csA * 0.5 + 0.5)); // 云底燃烧
   L *= mix(0.62, 1.0, smoothstep(0.0, 0.42, h)); // 云底压暗，平底才看得出来
   return L + mix(uAB, uAT, pow(clamp(h, 0.0, 1.0), 0.55)) * (0.34 + 0.66 * exp(-s * 1.8 * (1.0 - h))) * edge; }

@@ -3,7 +3,7 @@
 //   npx tsx tools/namedlab.ts --schools [id…] [--n 局数]                     八派满级样板各打一遍：规矩专克哪一派时看得出来（缺省是没有流派的白板）
 //                                                                            加 --hush：不主动 Strike，只在它点名要的时候敲（机器人不读「别敲」那种规矩）
 //   npx tsx tools/namedlab.ts --matrix [id…] [--n 60] [--jobs 3] [--out 文件]  全表：每条 × 八派，中等手；列出低于 35%、高于 92% 的格子与败因。--out 存 JSON
-//   npx tsx tools/namedlab.ts --cal [id…] [--aim 0.72] [--n 10] [--rounds 5] [--jobs 3]     校准：八派一起打，来回调 hurt 与 stam，让平均胜率落在 aim、中位时长落在 sec。只打印建议，自己抄回 data/named
+//   npx tsx tools/namedlab.ts --cal [id…] [--aim 0.72] [--n 10] [--rounds 5] [--jobs 3]     校准：八派一起打，来回调 hurt（到顶就改 pace）与 stam，让平均胜率落在 aim、中位时长落在 sec。只打印建议，自己抄回 data/named
 //   npx tsx tools/namedlab.ts --lazy [id…]                                  只按住收 / 只按住放 / 不管规矩（照常打，不看 coach）
 //   npx tsx tools/namedlab.ts --trace <id> [--lv 1] [--seed 1] [--flow 等流派] [--hush]              一局的事件流水，看规矩有没有按说的走
 import { writeFileSync } from 'node:fs';
@@ -54,15 +54,15 @@ async function matrix() {
   const i = A.indexOf('--out'); if (i >= 0) writeFileSync(A[i + 1]!, JSON.stringify(out));
 }
 /** 一条鱼的校准。每轮八派各打 n 局：胜率走对数几率，时长走比例；步子越来越小，免得追着噪声跑 */
-interface Fit { id: string; per: string; hurt: number; stam: number; win: number; lo: number; hi: number; t: number; log: string }
+interface Fit { id: string; per: string; pace: number; hurt: number; stam: number; win: number; lo: number; hi: number; t: number; log: string }
 function calibrate(n: NamedFish): Fit {
-  const sp = SPECIES_MAP.get(n.id)!, stat = sp.stat as { stam?: number }, base = stat.stam! / (n.stam ?? 1), aim = arg('aim', 0.72), lg = (p: number) => Math.log(p / (1 - p)), R = arg('rounds', 5); let hurt = n.hurt ?? 1, stam = n.stam ?? 1, log = '', best: Fit | null = null, off = Infinity;
+  const sp = SPECIES_MAP.get(n.id)!, stat = sp.stat as { stam?: number }, base = stat.stam! / (n.stam ?? 1), aim = arg('aim', 0.72), lg = (p: number) => Math.log(p / (1 - p)), R = arg('rounds', 5); let hurt = n.hurt ?? 1, pace = n.pace ?? 1, stam = n.stam ?? 1, log = '', best: Fit | null = null, off = Infinity;
   for (let k = 0; k < R; k++) {
-    n.hurt = hurt; stat.stam = base * stam; const q = SCHOOLS.map((s) => cell(n, s, N, k * N)), win = q.reduce((a, x) => a + x.win, 0) / 8, t = med(q.map((x) => x.t)), lo = Math.min(...q.map((x) => x.win)), hi = Math.max(...q.map((x) => x.win)); log += ` ${hurt.toFixed(2)}/${stam.toFixed(2)}→${(win * 100).toFixed(0)}% ${t.toFixed(0)}s`;
-    const d = Math.abs(lg(clamp(win, 0.02, 0.98)) - lg(aim)) + Math.abs(Math.log(t / n.sec)); if (d < off) { off = d; best = { id: n.id, per: SCHOOLS.map((c, i) => `${c} ${(q[i]!.win * 100).toFixed(0)}`).join(' '), hurt, stam, win, lo, hi, t, log }; } const s = [1, 0.8, 0.6, 0.45, 0.35][k] ?? 0.3;
-    hurt *= Math.exp(s * 0.42 * (lg(clamp(win, 0.02, 0.98)) - lg(aim))); stam *= (n.sec / t) ** (s * 0.8);
+    n.hurt = hurt; n.pace = pace; stat.stam = base * stam; const q = SCHOOLS.map((s) => cell(n, s, N, k * N)), win = q.reduce((a, x) => a + x.win, 0) / 8, t = med(q.map((x) => x.t)), lo = Math.min(...q.map((x) => x.win)), hi = Math.max(...q.map((x) => x.win)); log += ` ${hurt.toFixed(2)}/${pace.toFixed(2)}/${stam.toFixed(2)}→${(win * 100).toFixed(0)}% ${t.toFixed(0)}s`;
+    const d = Math.abs(lg(clamp(win, 0.02, 0.98)) - lg(aim)) + Math.abs(Math.log(t / n.sec)); if (d < off) { off = d; best = { id: n.id, pace, per: SCHOOLS.map((c, i) => `${c} ${(q[i]!.win * 100).toFixed(0)}`).join(' '), hurt, stam, win, lo, hi, t, log }; } const s = [1, 0.8, 0.6, 0.45, 0.35][k] ?? 0.3;
+    const push = s * 0.42 * (lg(clamp(win, 0.02, 0.98)) - lg(aim)); hurt *= Math.exp(push * (hurt >= 1.6 && push > 0 ? 0.4 : 1)); if ((hurt >= 1.6 && push > 0) || (pace < 1 && push < 0)) pace = clamp(pace * Math.exp(-push * 0.4), 0.6, 1); hurt = Math.min(hurt, 2.2); /* 伤加到头就改紧时窗 */ stam *= (n.sec / t) ** (s * 0.8);
   } best!.log = log; return best!;
 }
 if (flag('fit')) { process.on('message', (id: string) => process.send!(calibrate(NAMED_MAP.get(id)!))); process.send!('up'); }
-else if (flag('cal')) { let at = 0; void Promise.all(Array.from({ length: Math.min(arg('jobs', 3), list.length) }, () => new Promise<void>((ok) => { const p = fork(fileURLToPath(import.meta.url), ['--fit', ...A.filter((x) => x !== '--cal')], { execArgv: process.execArgv }), next = () => { const j = list[at++]; if (j) p.send(j.id); else { p.disconnect(); ok(); } }; p.on('message', (m: Fit | 'up') => { if (m !== 'up') console.log(`${m.id.padEnd(15)} hurt ${m.hurt.toFixed(2)} stam ${m.stam.toFixed(2)}　胜 ${(m.win * 100).toFixed(0)}%（${(m.lo * 100).toFixed(0)}~${(m.hi * 100).toFixed(0)}）${m.t.toFixed(0)}s / 目标 ${NAMED_MAP.get(m.id)!.sec}s｜${m.per}｜${m.log}`); next(); }); }))); }
+else if (flag('cal')) { let at = 0; void Promise.all(Array.from({ length: Math.min(arg('jobs', 3), list.length) }, () => new Promise<void>((ok) => { const p = fork(fileURLToPath(import.meta.url), ['--fit', ...A.filter((x) => x !== '--cal')], { execArgv: process.execArgv }), next = () => { const j = list[at++]; if (j) p.send(j.id); else { p.disconnect(); ok(); } }; p.on('message', (m: Fit | 'up') => { if (m !== 'up') console.log(`${m.id.padEnd(15)} hurt ${m.hurt.toFixed(2)} pace ${m.pace.toFixed(2)} stam ${m.stam.toFixed(2)}　胜 ${(m.win * 100).toFixed(0)}%（${(m.lo * 100).toFixed(0)}~${(m.hi * 100).toFixed(0)}）${m.t.toFixed(0)}s / 目标 ${NAMED_MAP.get(m.id)!.sec}s｜${m.per}｜${m.log}`); next(); }); }))); }
 else if (flag('cell')) { process.on('message', (j: { id: string; s: SchoolId }) => process.send!(cell([...NAMED, ...AGAIN].find((n) => n.id === j.id)!, j.s, N, arg('from', 0)))); process.send!('up'); } else if (flag('matrix')) void matrix(); else main();

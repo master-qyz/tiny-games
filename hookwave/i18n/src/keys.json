@@ -10653,7 +10653,7 @@
 {"k":"Needs materials","at":"src/ui/panels/gear.ts:59"},
 {"k":"Ready to make","at":"src/ui/panels/gear.ts:59"},
 {"k":"Tuned to +{0}","at":"src/ui/panels/gear.ts:68"},
-{"k":"Tune it up","at":"src/ui/panels/gear.ts:68"},
+{"k":"Tune it up","at":"src/ui/panels/gear.ts:68","also":["src/ui/panels/gear.ts:74"]},
 {"k":"Equip|~gear","at":"src/ui/panels/gear.ts:73"},
 {"k":"Yours. Now put it on the rod.","at":"src/ui/panels/gear.ts:73"},
 {"k":"Make it","at":"src/ui/panels/gear.ts:73"},

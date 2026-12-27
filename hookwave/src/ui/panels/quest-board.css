@@ -20,3 +20,7 @@
 :is(.bp-phone, .bp-small) .gg-a { justify-content: flex-start; } .bp-phone .gg-a > svg { width: 5rem; height: 5rem; margin: 0; } .bp-phone .gg-a > b { font-size: 3rem; line-height: 1; }
 /* 手机：谁贴的、还剩几天挪到左栏，撕条只留一道齿，字就多出三四行 */
 .bp-phone .gg { width: 38rem; grid-template: minmax(0, 1fr) auto auto 1.2rem / 10.4rem minmax(0, 1fr); } .bp-phone .gg-a { grid-area: 1 / 1; } .bp-phone .gg-b { grid-area: 1 / 2 / 3 / 3; } .bp-phone .gg-f { grid-area: 2 / 1 / 4 / 2; display: grid; align-content: end; gap: .3rem; padding: 0 0 .8rem 1.2rem; } .bp-phone .gg-f p { flex: none; } .bp-phone .gg-f em { font-size: 1.5rem; } .bp-phone .gg-p { grid-area: 3 / 2; padding: .4rem 1.2rem .8rem 1rem; } .bp-phone .gg-st { grid-area: 4 / 1 / 5 / 3; } .bp-phone .gg-st span { display: none; } .bp-phone .gg-t { font-size: 14px; } .bp-phone .gg-b { padding-bottom: .4rem; }
+/* 小屏的撕条：只写数，不挤图标 */
+.bp-small .gg { grid-template-rows: minmax(0, 1fr) auto auto 3rem; } .bp-small .gg-st span { font-size: 12.5px; } .bp-small .gg-st .gl { display: none; }
+/* 字长的语言：剩几天可以折行，写不下就落到第二行，别把人名挤成一列单字 */
+.gg-f { flex-wrap: wrap; } .gg-f p { flex: 1 1 8rem; min-width: 8rem; } .gg-f em { flex: 0 1 auto; margin-left: auto; text-align: right; text-wrap: balance; } .bp-phone .gg-f em { margin-left: 0; text-align: left; }

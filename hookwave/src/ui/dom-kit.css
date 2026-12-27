@@ -71,3 +71,5 @@ button.row { transition: background .1s; } .row + .row::before { content: ""; po
 
 .bp-phone .btn { font-size: calc(2rem * var(--head-k) * var(--fs)); min-height: 48px; padding: .4rem 1.8rem; } .bp-phone .btn.main { font-size: calc(2.6rem * var(--head-k) * var(--fs)); min-height: 50px; padding: .4rem 3rem 1.2rem; min-width: 14rem; } .bp-phone .btn.danger { padding: .3rem 1rem .9rem 1.6rem; } .bp-phone .btn.main .b-s { height: 1.1rem; bottom: .3rem; }
 .bp-phone .row { min-height: 48px; padding: .5rem 1rem; gap: 1rem; } .bp-phone .split { gap: 2rem; } .bp-phone .o-c .sld { width: 24rem; } .bp-phone .opt { min-height: 5.2rem; padding: .4rem 0; }
+/* 手机上钮的两行都写不下时，先舍小字那行 */
+.bp-phone .btn.tight .b-t small { display: none; }

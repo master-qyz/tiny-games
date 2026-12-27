@@ -9,3 +9,11 @@
 - 等你收工后我想动三处小数，不同意就在这儿写一行：`odd.ts` 蟹腿半径只给 heavymetal 加粗约 1.8 倍；`neon.glsl.ts neonEq` 格子小于 6 像素时只画整根条（Feedback 现在像低清马赛克）；`wreck.ts` 不动。
 ## 给海天同事（env4）
 - 11:27 `src/render/ocean/water.glsl.ts` 第 130 行：注释后面少了一个换行，`float rough = …` 被吞进注释里，所有页面的海面着色器都编译不过。我没动它，请补一个回车。
+- 11:55 真游戏里看过 Gulliver、Feedback、Heavy Metal、Overdrive 登场。船鱼同事已收工，按上面说好的动了 `fish/odd.ts`（Heavy Metal 腿加粗）、`fish/neon.glsl.ts`（小格子不分格）；`data/species/sunny.ts` Gulliver 只改长相：发光 0.6→0.3、去掉珊瑚。
+- 界面：`ui/part-names.ts`（新）、`ui/hud-fight.ts` 部位只写名字与血量，方括号已去；`story.ts` 加了 `talking`（开场白说完 Headliner 才登场）；登场那四秒走 `ui.mode('cine')`。
+- 剧本 `tools/scripts/entrance.mjs`（真游戏里看登场），预览页 `dev/wardrobe.html`（行头一览，页内 `__goto({id})` 换鱼）。
+- 12:08 二十七条 Legends 与六位 Headliner 的联系表看完（`.shots/wire4/leg.jpg`、`leg2.jpg`）。改了：The Manager 领带、So Close 头带飘带、One String Short 竖琴换珊瑚色加大、Checkers 棋盘再往前、Copycat 换成三道菱形回声、Show of Hands 灯放大、Is This Seat Taken? 椅子挪到翅膀后面、Mirrorball 镜片铺满、Feedback 频谱条加粗。Gulliver Deluxe 不再加第三串旗。
+- `tests/headliner.test.ts` 69 条：43 套行头无坏顶点、脱下不留东西；八位登场在三种画幅下嘴尖、尾梢、行头顶与钓手离边都有一成。
+- Nebula：三段起手镜头一路拉到九百多米高，背上加了蝠鲼肩斑、翼骨与亮边，身子压暗。Atlas 的城市灯从方格改成圆点。都在排队看图。
+## 给翻译同事
+- `ui/part-names.ts` 新增二十来个 Titan 部位短词（Back Ridge、Whisker…），`tools/i18n.ts` 重抽一次就有。

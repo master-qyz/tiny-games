@@ -123,10 +123,11 @@ const envs = new Map<RegionId, EnvSimPlus>(), fields = new Map<RegionId, { f: He
 const env = () => { let e = envs.get(S.region); if (!e) envs.set(S.region, (e = createEnv(S.region, SEED))); return e; };
 let pos = { x: REGIONS[S.region].islands[0]!.x, z: REGIONS[S.region].islands[0]!.z - 260, id: 'start' };
 /** 手头在忙哪一摊：时间按它再分一次账 */
+/** 各章为等级或装备不够而停下来攒本事的秒数：就是「主线卡人」 */ const chGrind: Record<number, number> = {};
 let doing = '主线'; const doSec: Record<string, number> = {}, within2 = <X>(k: string, f: () => X): X => { const o = doing; doing = k; try { return f(); } finally { doing = o; } };
 const flow: { t: number; text: string }[] = [], note = (text: string) => { if (clock < 65 * 60) flow.push({ t: clock, text }); };
 function pass(sec: number, c: Cat) {
-  clock += sec; doSec[doing] = (doSec[doing] ?? 0) + sec; cat[c] = (cat[c] ?? 0) + sec; chSec[chapter] = (chSec[chapter] ?? 0) + sec; const m = (chCat[chapter] ??= {}); m[c] = (m[c] ?? 0) + sec;
+  clock += sec; doSec[doing] = (doSec[doing] ?? 0) + sec; cat[c] = (cat[c] ?? 0) + sec; chSec[chapter] = (chSec[chapter] ?? 0) + sec; const m = (chCat[chapter] ??= {}); m[c] = (m[c] ?? 0) + sec; if (doing === '攒本事') chGrind[chapter] = (chGrind[chapter] ?? 0) + sec;
   for (let left = sec; left > 0; left -= 20) { const d = Math.min(20, left); p.tick(d); env().tick(d); } see(p.drain());
 }
 const seen = new Set<string>(); const news = (kind: string, id: string, text: string, strong = true) => { if (seen.has(kind + id)) return; seen.add(kind + id); fresh.push({ t: clock, kind: strong ? kind : '·' + kind, text }); note(`${kind}：${text}`); if (strong) pass(T.pose, '看东西'); };
@@ -436,13 +437,13 @@ const bestSea = (): RegionId => { const g = p.loadout().gear; let r: RegionId = 
 function poor(): boolean { const q = mainQ(); if (!q) return false; const r = q.def.region; return S.lv < REGIONS[r].level[0] || p.loadout().gear < (r === 'skysea' ? 9 : REGION_ORDER.indexOf(r) + (r === 'sunny' ? 1 : 3)) - 1.5; }
 // ───── 主循环 ─────
 function snapshot() { coinLog.push({ h: clock / 3600, lv: S.lv, coin: S.coin, gear: p.loadout().gear, ch: chapter }); }
-const qSec: Record<string, number> = {}; const marks: { ch: number; h: number; lv: number; gear: number; earned: number }[] = [];
+const qSec: Record<string, number> = {}; const marks: { ch: number; h: number; lv: number; gear: number; earned: number; coin: number }[] = [];
 function mainStory() {
   see(p.drain()); let last = '', same = 0, ch = 1, sideAt = 0;
   let tail = () => {}; for (let guard = 0; guard < 4000; guard++) { tail(); tail = () => {};
     if (clock > CAP * 3600) { console.log(`！超过 ${CAP} 小时仍未通关，停在 ${mainQ()?.def.id} ${mainQ()?.text}`); return false; }
     if (coinLog.length <= clock / 1800) snapshot(); const q = mainQ(); if (!q) { const left = QUESTS.filter((x) => x.kind === 'main' && !S.done.includes(x.id)); if (!left.length) break; console.log('！主线断了，接不上：' + left[0]!.id + ' 要求 ' + JSON.stringify(left[0]!.need)); return false; }
-    if (q.def.chapter !== ch) { marks.push({ ch, h: clock / 3600, lv: S.lv, gear: p.loadout().gear, earned: S.count!.earned ?? 0 }); ch = q.def.chapter; }
+    if (q.def.chapter !== ch) { marks.push({ ch, h: clock / 3600, lv: S.lv, gear: p.loadout().gear, earned: S.count!.earned ?? 0, coin: S.coin }); ch = q.def.chapter; }
     const c0 = clock; tail = () => { qSec[q.def.id] = (qSec[q.def.id] ?? 0) + clock - c0; }; if (q.state === 'ready') { finish(q.def); continue; }
     const st = q.def.steps[q.step]!, key = q.def.id + ':' + progress(q.def); same = key === last ? same + 1 : 0; last = key;
     // Headliner与指定鱼打不过时先攒装备；平时也会顺路做点别的
@@ -450,7 +451,7 @@ function mainStory() {
     if (short || same >= 2) { if (same % 3 === 2) log(`卡在「${st.text}」第 ${same} 次，lv${S.lv} 阶${p.loadout().gear.toFixed(1)}`); gotoRegion(bestSea()); if (!(SIDE && sideQuest(1))) within2('攒本事', () => work(short ? 18 : 12)); lastPort = -1e9; if (short && same < 5 && p.loadout().gear < g0 + 0.25) continue; }
     pursue(st.goal, st.at, q.def); if (S.done.length > sideAt) { if (SIDE && S.lv >= 3) for (let k = 0; k < SIDE; k++) if (rng.chance(0.75)) sideQuest(1); for (let k = 0; k < 4 && poor(); k++) within2('攒本事', () => { gotoRegion(bestSea()); work(10); }); sideAt = S.done.length; }
   }
-  marks.push({ ch, h: clock / 3600, lv: S.lv, gear: p.loadout().gear, earned: S.count!.earned ?? 0 }); return true;
+  marks.push({ ch, h: clock / 3600, lv: S.lv, gear: p.loadout().gear, earned: S.count!.earned ?? 0, coin: S.coin }); return true;
 }
 /** 图鉴会说它几点出来、挑什么天、认哪个地方：照着去等。睡到对的天气为止，睡十觉还不来就先去找别的 */
 function seek(s: Species, n: number, maxMin: number, also: (x: Species) => number) {
@@ -490,7 +491,7 @@ const wall = performance.now(), ok = mainStory(), mainSec = clock, idle = 1 + T.
 console.log(`══ HOOKWAVE 时长推演 seed ${SEED} · 机器人 ${BOT} · ${SCHOOL} · 闲事 ${SIDE} ══`);
 console.log(`真模块：生态 环境 航路 奇遇 构筑 成长 任务 ${QUESTS.length} 个${FM ? ' 搏鱼+机器人' : ''}`); console.log('替身或估计：' + stand.join('；')); console.log('时间假设（秒）：' + JSON.stringify(T));
 console.log(`\n【主线】${ok ? '通关' : '未通关'}，${f1((mainSec / 3600) * idle)} 小时（含发呆 ${T.idle * 100}%），等级 ${S.lv}，装备 ${f1(p.loadout().gear)} 阶，完成主线 ${S.done.filter((x) => QUESTS.find((q) => q.id === x)?.kind === 'main').length} 支线 ${S.done.filter((x) => QUESTS.find((q) => q.id === x)?.kind === 'side').length}`);
-let prev = 0; for (const m of marks) { const c = chCat[m.ch] ?? {}; console.log(`  第${m.ch}章 ${f1((m.h - prev) * idle)}h 到 lv${m.lv} 装备${f1(m.gear)} 累计收入${m.earned}  ` + Object.entries(c).map(([k, v]) => `${k}${Math.round(v / 60)}`).join(' ')); prev = m.h; }
+let prev = 0, er = 0, had = 0; for (const m of marks) { const c = chCat[m.ch] ?? {}, inn = m.earned - er, out = inn - (m.coin - had); er = m.earned; had = m.coin; console.log(`  第${m.ch}章 ${f1((m.h - prev) * idle)}h 到 lv${m.lv} 装备${f1(m.gear)} 进账${inn} 花掉${out}（${Math.round((out / Math.max(1, inn)) * 100)}%） 手里${m.coin} 攒本事${Math.round((chGrind[m.ch] ?? 0) / 60)}分  ` + Object.entries(c).map(([k, v]) => `${k}${Math.round(v / 60)}`).join(' ')); prev = m.h; }
 const tot = Object.values(cat).reduce((a, b) => a + b, 0); console.log('  时间去向：' + Object.entries(cat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round((v / tot) * 100)}%`).join('  ') + `；对白合计 ${f1(talkSec / 60)} 分钟`);
 console.log('  忙哪一摊：' + Object.entries(doSec).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${f1(v / 3600)}h`).join('  ')); { const g: Record<string, string[]> = {}; for (const k of Object.keys(rodPay).sort()) { const [b, n] = k.split('|') as [string, string], y = rodPay[k]!, one = rodPay[b + '|1'], ph = (q: { v: number; t: number }) => (q.v / q.t) * 3600; (g[b] ??= []).push(`${n}${n === '4' ? '+' : ''}环 ${y.n}竿 成${Math.round((100 * y.w) / y.n)}% 每小时${Math.round(ph(y))} Clams（×${one ? (ph(y) / ph(one)).toFixed(2) : '-'}）`); } for (const [b, l] of Object.entries(g)) console.log(`  收成 ${b}：${l.join('  ')}`); }
   console.log('  钓鱼经验按竿分：' + pct(xpTop)); console.log(`  Titan：${giantLog.join('；') || '未遇'}；Headliner再战 ${retries} 次${crashes.length ? `；脚本抛错 ${crashes.length} 次（${crashes[0]}）` : ''}`); console.log('  主线每件用时（分）：' + Object.entries(qSec).map(([k, v]) => `${k.slice(1)} ${Math.round(v / 60)}`).join('  ')); console.log('  搏斗：' + Object.entries(stat).sort((a, b) => +a[0] - +b[0]).map(([k, x]) => `${k}级 ${x.n}场 胜${Math.round((x.w / x.n) * 100)}% 均${Math.round(x.t / x.n)}s`).join('；')); console.log(`  共 ${bouts} 场，胜 ${Math.round((wins / Math.max(1, bouts)) * 100)}%`);

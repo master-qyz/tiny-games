@@ -85,7 +85,7 @@ const guojiang = active(S, 'bl.guojiang', 'Feeding Frenzy', ['Nibble Nibble', 'L
   (c) => (broken(c) ? 0.95 : lvOf(c, 'bl.guojiang') === 4 && stamLeft(c) < 0.4 ? 0.9 : 0.35), { fx: 'spirit.rain' });
 
 const ROLL: Clan[] = ['hunter', 'eel', 'bill', 'ray', 'whale', 'silver', 'bottom'];
-const wanyu = ultimate(S, 'bl.wanyu', 'Full Lineup', 80, 45, ['companion', 'summon'],
+const wanyu = ultimate(S, 'bl.wanyu', 'Full Lineup', 60, 45, ['companion', 'summon'],
   (lv) => T`${v(lv, [2, 3])} Echoes from different fish families join in. For ${v(lv, [9, 11])}s the whole band goes every 1.6s.`,
   (c, lv) => { const d = v(lv, [9, 11]), own = new Set(c.s.companions.map((x) => x.clan)); let n = v(lv, [2, 3]); for (const cl of ROLL) { if (!n) break; const sp = own.has(cl) ? undefined : envoy(cl); if (sp && ghost(c, sp, d + 1, 8)) n--; } while (n-- > 0) ghost(c, 'sardine', d + 1, 8); c.buff('bl.wanyu', t('Full Lineup'), d); c.time(0.5, 0.5); c.fx('spirit.field', 2); },
   (c) => (broken(c) ? 0.9 : 0.55), 'spirit.field');

@@ -15,7 +15,7 @@ export const HAND: Record<Hand, string> = { reel: tr('REEL|~action'), give: tr('
 /** 轮流的两边：鱼与你 */ export const sides = () => [tr('Fish|~whose turn'), tr('You|~whose turn')];
 
 /** 各派在 Legends 身上失手有多疼。规矩占掉了不少本来用来放技能的时间：靠红线硬吃的 Heavy 几乎不受影响，要一直放线、连着敲、等人帮忙的几派吃亏大。按点数占比摊，混搭的摊到中间；没点流派的是 1。数是 namedlab --matrix 量出来的 */
-const TOLL: Partial<Record<SchoolId, number>> = { heavy: 1.55, remix: 1.15, flow: 0.72, volt: 0.8, crew: 0.9 };
+const TOLL: Partial<Record<SchoolId, number>> = { heavy: 1.9, remix: 1.15, rig: 1.05, drift: 1.4, crew: 0.97, frost: 0.88, volt: 0.76, flow: 0.64 };
 const toll = (p: Partial<Record<SchoolId, number>>) => { let n = 0, x = 0; for (const k in p) { const v = p[k as SchoolId] ?? 0; n += v; x += v * Math.log(TOLL[k as SchoolId] ?? 1); } return Math.exp(x / Math.max(n, 30)); };
 
 /** 屏幕上的数。pips 几颗珠子；bar 一条；seq 一串词，v 为走到第几个；turn 两边轮流，v 为 0/1 */
@@ -51,10 +51,10 @@ export class Named {
   readonly S: Sim; readonly s: FightState; readonly st: NamedState; readonly rng: Rng; readonly d: Record<string, number> = {};
   /** 伤害倍率：上闩、缩壳时调低，露出要害时调高。0 为刀枪不入。架势另算 */ vul = 1; guard = 1;
   /** 0 起的段号 */ phase = 0; /** 段内秒数 */ t = 0; /** 过场剩余：不出招、不掉血、弦受保护 */ busy = 0;
-  /** 放宽几倍：慢弦 1.4，触屏 1.2，平常 1。规矩自己的时窗、宽限都要乘上它 */ readonly ease: number;
+  /** 放宽几倍：慢弦 1.4，触屏 1.2，平常 1，再乘这条鱼的 pace。规矩自己的时窗、宽限都要乘上它 */ readonly ease: number;
   private was: number; private pwas: number; private sayT = 0; private cues: { at: number; f: () => void }[] = []; private total: number;
-  constructor(readonly sim: FightSimApi, readonly id: string, readonly rule: Rule, o: { hurt?: number } = {}) {
-    this.S = sim as Sim; this.s = sim.state; this.rng = sim.rng.fork(id); this.ease = clamp(this.S.setup.assist ?? 1, 1, 1.8); this.S.hurtK *= (o.hurt ?? 1) * toll(this.S.setup.loadout.schools) / this.ease ** 1.6; this.S.grip = 2.6; this.st = this.s.named = { id, t: 0, gauges: [], marks: [], echoes: [], d: this.d };
+  constructor(readonly sim: FightSimApi, readonly id: string, readonly rule: Rule, o: { hurt?: number; pace?: number } = {}) {
+    this.S = sim as Sim; this.s = sim.state; this.rng = sim.rng.fork(id); const kind = clamp(this.S.setup.assist ?? 1, 1, 1.8); this.ease = kind * (o.pace ?? 1); this.S.hurtK *= (o.hurt ?? 1) * toll(this.S.setup.loadout.schools) / kind ** 1.6; this.S.grip = 2.6; this.st = this.s.named = { id, t: 0, gauges: [], marks: [], echoes: [], d: this.d };
     this.total = this.s.fish.staminaMax; this.was = this.s.fish.stamina; this.pwas = this.s.fish.posture; const r = this.S.setup.resume?.phase ?? 1; rule.init?.(this); if (rule.phases) { this.phase = clamp(r - 1, 0, rule.phases.length - 1); this.was = this.s.fish.stamina = this.top(this.phase); this.s.fish.stage = Math.min(this.s.fish.stages, this.phase + 1) as 1 | 2 | 3; rule.phase?.(this, this.phase); }
   }
   get fish() { return this.s.fish; } get line() { return this.s.line; } get boat() { return this.s.boat; } get move() { return this.s.move; }
@@ -117,7 +117,7 @@ export class Named {
 }
 
 /** 把一份规矩包成搏鱼模块 */
-export const namedFight = (id: string, rule: () => Rule, o: { hurt?: number } = {}): FightModule => {
+export const namedFight = (id: string, rule: () => Rule, o: { hurt?: number; pace?: number } = {}): FightModule => {
   let n: Named | null = null, busy = false; const R = rule(), m: FightModule = {
     id: 'named:' + id, init(sim) { n = new Named(sim, id, R, o); }, drive: (_s, dt, inp) => n!.drive(dt, inp), tick: (_s, dt, inp) => n!.tick(dt, inp),
     event(_s, e) { if (!n || busy) return; busy = true; try { n.event(e); } finally { busy = false; } },

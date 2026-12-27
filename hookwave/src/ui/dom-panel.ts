@@ -76,7 +76,7 @@ export class Panels {
     view = f(c) ?? {}; const size = view.size ?? 'full'; el.classList.add(size); if (view.veil !== undefined) el.style.setProperty('--veil-a', String(view.veil)); if (size === 'small') wal.remove(); if (size === 'full' || size === 'wide') body.classList.add('scroll');
     if (this.top) this.top.el.classList.add('under');
     this.stack.push({ id, el, view, nav, wallet: wal.refresh, place, shift: (d) => { if (tabs?.shift(d)) this.audio.play('ui.tab'); }, tick: (dt) => view.tick?.(dt) });
-    this.el.append(el); place(); requestAnimationFrame(place); this.audio.play('ui.open'); c.string.pluck(0.12, 1.2); nav.fix(); this.sync();
+    this.el.append(el); place(); requestAnimationFrame(place); /* 换页签、换选中的东西，底栏会变高变矮甚至整条收掉，铺满屏的面板得跟着让 */ if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (el.isConnected) el.style.setProperty('--pb', `${bot.offsetHeight}px`); }).observe(bot); this.audio.play('ui.open'); c.string.pluck(0.12, 1.2); nav.fix(); this.sync();
   }
   close() {
     const o = this.stack.pop(); if (!o) return; o.view.close?.(); o.el.classList.add('bye'); setTimeout(() => o.el.remove(), 170); this.audio.play('ui.close');

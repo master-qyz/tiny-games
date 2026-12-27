@@ -17,7 +17,7 @@ export class Under {
     this.patch = rt(96, 96); const S = SURF_UNIFORMS as unknown as Uni; this.casc = casc;
     this.mPatch = pass(`precision highp float; precision highp int; precision highp sampler2DArray; ${surfGlsl(casc)} ${INV} uniform vec4 uPB; out vec4 o; void main() { vec2 p = uPB.xy + (gl_FragCoord.xy / 96.0 - 0.5) * uPB.z; float h = surfH(p);
       if (uRipB.w > 0.0) h += textureLod(uRip, (p - uRipB.xy) * uRipB.z + 0.5, 0.0).x; o = vec4(h - uPB.w, 0.0, 0.0, 1.0); }`, { ...S, ...this.pu });
-    const steps = q.level === 'low' ? 0 : q.level === 'mid' ? 7 : q.level === 'high' ? 12 : 18;
+    const steps = q.level === 'low' ? 0 : q.level === 'mid' ? 12 : q.level === 'high' ? 16 : 22;
     this.mPost = pass(`precision highp float;
       #define texture2D texture
       ${GLSL_ATMOS} ${GLSL_MEDIUM}
@@ -28,9 +28,9 @@ export class Under {
       float fb(vec2 p) { return textureLod(uFoamT, p, 0.0).b; }
       // 云海底下：头顶是透光的云底，脚下还有三层云甲板，层与层之间的缝里亮着霞光
       vec3 cloudDeep(vec3 rd) { vec3 w = vec3(0.3, 0.5, 0.2); float lg = dot(uSunCol, w) * 0.17 + dot(uSkyAmb, w) * 0.9, az = 0.5 + 0.5 * dot(normalize(rd.xz + 1e-4), normalize(uSunDir.xz + 1e-4)); az *= az;
-        vec3 c = mix(vec3(0.055, 0.075, 0.36), vec3(0.42, 0.33, 0.90), smoothstep(-0.95, 0.05, rd.y)); c = mix(c, vec3(1.0, 0.78, 0.92), smoothstep(0.02, 0.75, rd.y) * 0.75); c += mix(vec3(0.55, 0.22, 0.62), vec3(1.5, 0.66, 0.34), az) * exp(-pow((rd.y + 0.05) / 0.12, 2.0)) * (0.35 + 0.75 * az);
+        vec3 c = mix(vec3(0.02, 0.035, 0.24), vec3(0.30, 0.24, 0.80), smoothstep(-0.8, 0.05, rd.y)); c = mix(c, vec3(0.92, 0.66, 0.90), smoothstep(0.02, 0.75, rd.y) * 0.62); c += mix(vec3(0.55, 0.22, 0.62), vec3(1.5, 0.66, 0.34), az) * exp(-pow((rd.y + 0.05) / 0.12, 2.0)) * (0.35 + 0.75 * az);
         if (rd.y < -0.012) for (int i = 2; i >= 0; i--) { float t = (-62.0 - 74.0 * float(i) - uCam.y) / rd.y; if (t <= 0.0) continue; vec2 p = uCam.xz + rd.xz * t + uTime * (0.6 + float(i)); float n = fb(p * 0.0017 + float(i) * 0.31) * 0.62 + fb(p * 0.0071 + 0.2) * 0.38, n2 = fb((p + normalize(uSunDir.xz) * 26.0) * 0.0017 + float(i) * 0.31) * 0.62 + fb((p + normalize(uSunDir.xz) * 9.0) * 0.0071 + 0.2) * 0.38, k = clamp(0.42 + (n - n2) * 7.0, 0.0, 1.0);
-          c = mix(c, mix(vec3(0.22, 0.17, 0.62), mix(vec3(1.05, 0.62, 0.82), vec3(1.35, 0.86, 0.60), az), k), smoothstep(0.44, 0.60, n) * exp(-t / 760.0) * 0.92); }
+          c = mix(c, mix(vec3(0.10, 0.08, 0.44), mix(vec3(0.86, 0.42, 0.72), vec3(1.30, 0.74, 0.46), az), k * k), smoothstep(0.46, 0.60, n) * exp(-t / 620.0) * 0.88); }
         return c * lg; }
       void main() { vec2 uv = gl_FragCoord.xy / uRes; vec4 v = uInvProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0); vec3 rc = normalize(v.xyz / v.w), rd = normalize(mat3(uInvView) * rc);
         float s = level(rd), px = max(length(vec2(dFdx(s), dFdy(s))), 1e-6), w = uRes.y / 540.0, e = s / px; // e：到水线的有符号像素距离，正为水上
@@ -41,14 +41,15 @@ export class Under {
         vec4 s4 = textureLod(tSrc, duv, 0.0); vec3 src = s4.rgb; float under = 1.0 - smoothstep(-0.7, 0.7, e / w);
         float dz = textureLod(tDepth, duv, 0.0).r, dist = min(linZ(dz) / max(-rc.z, 0.05), 4000.0), L = max(0.0, dist - uD); if (dz > 0.99999) L = 4000.0;
         float cd = max(0.0, -(uCam.y + rd.y * uD)); vec3 wp = uCam + rd * dist; float od = clamp(-wp.y, 0.0, 200.0);
-        float Lv = L * L / (L + 4.5); // 近处少隔一层水：几米内的鱼和珊瑚要留得住本色
+        float Lv = L * L / (L + 8.0); // 近处少隔一层水：几米内的鱼和珊瑚要留得住本色
         vec3 K = uCloudy > 0.0 ? vec3(0.0062, 0.0056, 0.0046) : uAbsorb * vec3(0.2, 0.4, 0.4) + 1.15 / uClarity, T = exp(-K * Lv), fog = uCloudy > 0.0 ? cloudDeep(rd) * 1.16 : mediumCol(rd, cd + min(L, uClarity * 0.5) * max(-rd.y, 0.0) * 0.45);
+        if (uCloudy <= 0.0) fog *= mix(vec3(0.30, 0.46, 0.72), vec3(1.14, 1.12, 1.04), smoothstep(-0.7, 0.4, rd.y)); // 往下看沉进蓝黑，往上看亮起来：深浅要分层，不能一整块匀色
         vec3 c = src * T * (uCloudy > 0.0 ? vec3(1.0) : exp(-uAbsorb * vec3(0.16, 0.3, 0.3) * od)) + fog * 0.86 * (1.0 - T);
         #if ${steps} > 0
-        { vec3 sr = normalize(vec3(uSunDir.x, max(uSunDir.y, 0.3) * 1.5, uSunDir.z)); float mx = max(min(L, uClarity * 0.85), 1e-3), acc = 0.0, j = fract(texelFetch(uBlue, ivec2(gl_FragCoord.xy) & 127, 0).r + uFrame * 0.618034); // 黄金比逐帧错开：时域一平均就匀了，不留颗粒
+        { vec3 sr = normalize(vec3(uSunDir.x, max(uSunDir.y, 0.3) * 1.5, uSunDir.z)); float mx = max(min(L, uClarity * 0.85), 1e-3), acc = 0.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFrame * 0.618034); // 这种噪声在三乘三里就能平均掉，再按黄金比逐帧错开：抗锯齿一解就匀了，不留颗粒
           for (int i = 0; i < ${steps}; i++) { float t = mx * (float(i) + j) / ${steps}.0; t = t * (0.3 + 0.7 * t / mx); vec3 p = uCam + rd * (uD + t); if (p.y > 0.0) continue; vec2 q = p.xz - sr.xz / sr.y * p.y; // 沿折射后的阳光投影回水面取焦散，亮处就是光柱
             if (uCloudy > 0.0) { acc += pow(smoothstep(0.52, 0.30, fb(q * 0.0113 + uTime * 0.0007) * 0.6 + fb(q * 0.031) * 0.4), 1.5) * exp(-t * 0.012) * exp(p.y * 0.022) * 2.4; continue; }
-            float a = textureLod(uCaustics, q * 0.031 + uTime * 0.004, 2.0).r, a2 = textureLod(uCaustics, q * 0.0113 - uTime * 0.0023, 1.5).r; acc += 1.7 * smoothstep(0.24, 0.62, a * (0.35 + 1.5 * a2)) * exp(-t * K.g * 0.9) * exp(p.y * 0.05) * smoothstep(0.0, 1.2, t); }
+            float a = textureLod(uCaustics, q * 0.031 + uTime * 0.004, 2.0).r, a2 = textureLod(uCaustics, q * 0.0113 - uTime * 0.0023, 1.5).r; acc += 1.7 * smoothstep(0.20, 0.70, a * (0.35 + 1.5 * a2)) * exp(-t * K.g * 0.9) * exp(p.y * 0.05) * smoothstep(0.0, 1.2, t); }
           if (uCloudy > 0.0) c += uSunCol * vec3(1.0, 0.76, 0.56) * acc / ${steps}.0 * (0.10 + 0.30 * pow(max(dot(rd, sr) * 0.5 + 0.5, 0.0), 4.0)) * min(1.0, mx * 0.03);
           else { float ph = 0.42 + 2.0 * pow(max(dot(rd, sr) * 0.5 + 0.5, 0.0), 5.0); c += (uScatter * 2.4 + 0.016) * vec3(0.85, 1.0, 1.0) * uSunCol * uCausticsAmt * acc / ${steps}.0 * ph * 1.25 * min(1.0, mx * 0.12); } }
         #else
@@ -63,8 +64,8 @@ export class Under {
     // 悬浮颗粒：随相机取模环绕的点云，放世界层先于水面画
     const n = Math.round(900 * q.fx), pos = new Float32Array(n * 3), r = new Rng(5); for (let i = 0; i < n * 3; i++) pos[i] = r.next(); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.motes = setLayer(new THREE.Points(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...(U as unknown as Uni), uPB: this.pu.uPB, tPatch: { value: this.patch.texture }, uD: this.mPost.uniforms.uD!, uMoteA: { value: new THREE.Vector3() }, uMoteB: { value: new THREE.Vector3() } },
-      vertexShader: `uniform vec3 uCam, uMoteA, uMoteB; varying vec3 g; uniform float uTime, uD; uniform vec2 uRes; varying float a; void main() { vec3 h = position; float lum = step(0.0001, uMoteA.g + uMoteB.b) * step(0.45, h.z), k = 1.0 + 1.6 * lum; vec3 B = vec3(16.0, 9.0, 16.0) * k; // 发光海里过半的颗粒是活的：铺得更开、更大，一明一灭 vec3 p = h * B + vec3(uTime * 0.12 + sin(uTime * 0.3 + h.y * 40.0) * 0.3, -uTime * 0.05, sin(uTime * 0.23 + h.x * 50.0) * 0.35); p = mod(p - uCam, B) - B * 0.5; float l = length(p); vec3 w = uCam + p; vec4 v = viewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * v;
-        float s = (0.007 + 0.022 * h.x * h.x * h.x) * (1.0 + 1.5 * lum) * projectionMatrix[1][1] * uRes.y / max(-v.z, 0.1); gl_PointSize = clamp(s, 1.2, 26.0); g = mix(uMoteA, uMoteB, smoothstep(0.3, 0.7, fract(h.x * 7.0 + h.y * 3.0))) * lum * (0.25 + 0.75 * pow(0.5 + 0.5 * sin(uTime * (0.5 + h.y) + h.x * 60.0), 2.0)); a = (1.0 - smoothstep(4.0 * k, 7.5 * k, l)) * smoothstep(uD, uD + 0.6, l) * (1.0 - smoothstep(-0.5, -0.05, w.y)) * min(1.0, s / 1.2) * (0.35 + 0.65 * h.z) * (s > 9.0 ? 9.0 / s * 0.8 : 1.0); }`,
+      vertexShader: `uniform vec3 uCam, uMoteA, uMoteB; varying vec3 g; uniform float uTime, uD; uniform vec2 uRes; varying float a; void main() { vec3 h = position; float lum = step(0.0001, uMoteA.g + uMoteB.b) * step(0.45, h.z), k = 1.0 + 0.9 * lum; vec3 B = vec3(16.0, 9.0, 16.0) * k; /* 发光海里过半的颗粒是活的：铺得更开、更大，一明一灭 */ vec3 p = h * B + vec3(uTime * 0.12 + sin(uTime * 0.3 + h.y * 40.0) * 0.3, -uTime * 0.05, sin(uTime * 0.23 + h.x * 50.0) * 0.35); p = mod(p - uCam, B) - B * 0.5; float l = length(p); vec3 w = uCam + p; vec4 v = viewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * v;
+        float s = (0.007 + 0.022 * h.x * h.x * h.x) * (1.0 + 2.2 * lum) * projectionMatrix[1][1] * uRes.y / max(-v.z, 0.1); gl_PointSize = clamp(s, 1.2, 26.0); g = mix(uMoteA, uMoteB, smoothstep(0.3, 0.7, fract(h.x * 7.0 + h.y * 3.0))) * lum * (0.25 + 0.75 * pow(0.5 + 0.5 * sin(uTime * (0.5 + h.y) + h.x * 60.0), 2.0)); a = (1.0 - smoothstep(4.0 * k, 7.5 * k, l)) * smoothstep(uD, uD + 0.6, l) * (1.0 - smoothstep(-0.5, -0.05, w.y)) * min(1.0, s / 1.2) * (0.35 + 0.65 * h.z) * (s > 9.0 ? 9.0 / s * 0.8 : 1.0); }`,
       fragmentShader: `uniform vec3 uSunCol, uSkyAmb, uScatter; varying vec3 g; varying float a; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; gl_FragColor = vec4((uSunCol * 0.16 + uSkyAmb * 0.3) * (vec3(0.5) + uScatter * 2.0) * a * (1.0 - d) + g * a * (exp(-d * 5.0) * 1.6 + 0.35 * (1.0 - d) * (1.0 - d)), 1.0); }` })), LAYER.WORLD);
     this.motes.frustumCulled = false; this.motes.visible = false; this.motes.renderOrder = 50;
   }

@@ -30,3 +30,4 @@
 :is(.bp-phone, .bp-small) .ch-i { max-height: calc(100% - var(--pb) - 1.8rem); }
 .bp-phone .ch-i > div + div .ch-j { margin-top: .5rem; }
 .bp-small .ch-p li u.dot { left: 1rem; top: 1.6rem; }
+/* 图钉的热区跟着图钉往上挪，底下那座港口自己也点得着 */ .mp-p.j::before { translate: 0 -2.4rem; }

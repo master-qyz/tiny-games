@@ -25,3 +25,5 @@
 
 .bp-phone .p-head { min-height: 5.6rem; gap: 1.2rem; padding-top: calc(.6rem + var(--st)); padding-bottom: .4rem; } .bp-phone .p-title { padding: .4rem 1.6rem .3rem; font-size: calc(2.6rem * var(--head-k)); } .bp-phone .p-sub { margin-top: .1rem; } .bp-phone .has-tabs .p-sub { display: none; } .bp-phone .hook { font-size: calc(1.8rem * var(--head-k) * var(--fs)); padding: 0 1rem; } .bp-phone .tabs-t .hook { font-size: calc(1.6rem * var(--head-k) * var(--fs)); padding: 0 .6rem; }
 .bp-phone .panel > .p-body { padding-top: 2.4rem; padding-bottom: 1rem; } .bp-phone .panel.has-tabs > .p-body { padding-top: 3.8rem; } .bp-phone .panel.free > .p-body { padding: 0; } .bp-phone .p-bot { padding-top: .4rem; padding-bottom: calc(1rem + var(--sb)); } .bp-phone .p-bot:has(.p-foot:empty) { display: none; } .bp-phone .p-keys { display: none; } .bp-phone .ask .box { padding: 2rem 2.4rem; } .bp-phone .ask .bt { margin-top: 1.8rem; }
+/* 整屏的面板开着时，底下的 HUD 收掉：半透的面板（暂停、设置）后面只留风景，不留另一层字 */
+.hw:has(.panels .panel:is(.free, .full, .wide):not(.bye)) :is(.hud, .corner) { opacity: 0; pointer-events: none; transition: opacity .12s; }
