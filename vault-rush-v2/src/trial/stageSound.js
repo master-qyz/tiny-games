@@ -9,8 +9,8 @@ const gong = (x, t, d, r, g) => {
 /** 音效：[名字, 响度, 合成, 选项]。K 是 sfx.js 里现成的零件 */
 export function trialSfx(def, K) {
   const { thud, metal, shards, creak, whooshy, play } = K;
-  // 刚抱起来：底座弹簧“嗒”地一松，后面就没声了
-  def('ck_hush', -24, (r) => { const x = buf(0.7); metal(x, 0, r, 1450, 5, 0.06, 0.5); ring(x, 0.004, [[212, 0.5, 0.09], [430, 0.3, 0.06]], 0.8, 0.0008); metal(x, 0.085, r, 980, 4, 0.05, 0.3); tone(x, 0.06, 0.6, { f: slide(74, 41, 0.2), env: hump(0.05, 0.05, 0.45), g: 0.2 }); return fade(x, 0.0005, 0.2); }, { poly: 1, gap: 0.4, room: 1 });
+  // 刚抱起来：底座弹簧“嗒”地一松，后面就没声了。低音只留一点点垫底：戴耳机时再重就成了嗡嗡声，不像静下来
+  def('ck_hush', -24, (r) => { const x = buf(0.7); metal(x, 0, r, 1450, 5, 0.06, 0.5); ring(x, 0.004, [[212, 0.5, 0.09], [430, 0.3, 0.06]], 0.8, 0.0008); metal(x, 0.085, r, 980, 4, 0.05, 0.3); tone(x, 0.06, 0.6, { f: slide(74, 41, 0.2), env: hump(0.05, 0.05, 0.45), g: 0.02 }); return fade(x, 0.0005, 0.2); }, { poly: 1, gap: 0.4, room: 1 });
   // 铃的头一声：先是一记重锤，再接着响，后面由循环声接上
   def('ck_bell', -13.5, (r) => { const x = buf(2.1); ring(x, 0, [[294, 0.6, 0.9], [587, 0.5, 0.8], [591, 0.3, 0.7], [1415, 0.2, 0.3], [2270, 0.08, 0.16]], 1, 0.0006); thud(x, 0, r, { f: 88, d: 0.2, g: 0.7, nz: 0.4 }); gong(x, 0.0625, 1.1, r, 0.62); return fade(filt(x, 'lp', 4600, 0.7), 0.0006, 0.6); }, { poly: 1, gap: 0.8, room: 2, duck: [0.5, 0.5] });
   // 卷闸往下掉：钢片哗啦啦，越来越快
@@ -48,7 +48,8 @@ export class StageSound {
     this.S = S; this.st = stage; this.duckT = 0; const old = S._sound;
     S._sound = () => { const p = stage.mode; if (!p) return old.call(S); this._tick(p); };
   }
-  dispose() { delete this.S._sound; }
+  /** 压着配乐的那半秒里也可能暂停、退出：放开它，不然回到开始页音乐只剩一丝 */
+  dispose() { delete this.S._sound; this.music(1, 0.2); }
   play(name, o) { this.S.audio.play(name, o); }
   /** 按离玩家多远定音量和左右 */
   at(name, x, z, { near = 1, far = 0.45, rate = 1, delay = 0 } = {}) { const p = this.S.player.pos, d = Math.hypot(x - p.x, z - p.z); this.S.audio.play(name, { vol: far + (near - far) * Math.max(0, 1 - d / 18), pan: Math.max(-0.7, Math.min(0.7, (x - p.x) / 14)), rate, delay }); }

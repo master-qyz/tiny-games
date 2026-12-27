@@ -9,6 +9,7 @@ import { follow } from '../art/toyShader.js';
 import { dropShadow, leanShadow } from '../core/shadow.js';
 import { onRebake } from '../core/rebake.js';
 import { CELL } from './grid.js';
+import { TRIAL } from '../trial/flag.js';
 import { mix } from './looks.js';
 
 // 灯光图之外的地方沿用边缘的亮度（three 默认是图外全亮）。只有挂了 map 的聚光灯会走到这一句
@@ -179,10 +180,10 @@ export class Rig {
     const on = S.alarm && S.phase !== 'intro'; this.al = damp(this.al, on ? 1 : this.panic, on ? 2.6 : 9, dt); const a = this.al, puls = 0.5 + 0.5 * Math.sin(this.t * 6.8);
     // 警报：天光压暗、染成暗红，主光退到四成，让旋转的红光说话。红灯强度卡在显影曲线开始褪色之前（漫反射 ≈ 0.8），再亮就会发粉
     this.hemi.intensity = L.hemi[2] * (1 - a * (0.52 + 0.1 * puls)); S.scene.environmentIntensity = this.env0 * (1 - a * 0.6); this.hemi.color.copy(this.sky).lerp(_c.setRGB(0.8, 0.2, 0.3), a * 0.7); this.sun.color.copy(this.sun0).lerp(_c.setRGB(1, 0.36, 0.38), a * 0.7); this.sun.intensity = L.sun.k * (1 - a * (L.dim ?? 0.8));
-    follow.value.set(P.pos.x, 3.1, P.pos.z + 0.9, a * (P.hidden ? 0 : 2.6)); // 主角周围留一圈奶白的追光：红帽兜不会融进红地板
+    follow.value.set(P.pos.x, 3.1, P.pos.z + 0.9, a * (P.hidden ? 0 : TRIAL ? 3.6 : 2.6)); // 主角周围留一圈奶白的追光：红帽兜不会融进红地板
     if (a !== this.al0) { this.al0 = a < 0.001 ? 0 : a; this.level.floor.alarm(this.al0); this.level.street.alarm(this.al0); for (const m of this.level.ceiling.children) m.material.color.setRGB(1 - 0.62 * a, 1 - 0.84 * a, 1 - 0.82 * a); /* 地面倒影里的天花灯也暗下去 */ }
     const near = S.phase !== 'play' ? 0 : S.alarm ? Math.max(0, 1 - S.run.overstay / 6) : clamp((12 - S.time) / 9, 0, 1); for (let i = 0; i < 2; i++) { const m = this.cops[i]; if (!(m.visible = near > 0.01)) continue; const u = (this.t * 1.5 + i * 0.5) % 1; m.material.opacity = near * (u < 0.5 ? 0.4 + 0.6 * Math.abs(Math.sin(u * 4 * Math.PI)) : 0.04); }
-    const r = this.red; r.intensity = a * 5; if (a > 0.01) { const w = this.t * 3.3; r.position.set(P.pos.x, 7.5, P.pos.z); r.target.position.set(P.pos.x, 0, P.pos.z); r.shadow.camera.up.set(Math.cos(w), 0, Math.sin(w)); this.haze.visible = true; this.haze.position.set(P.pos.x, 1.5, P.pos.z); this.haze.rotation.y = -w + Math.PI / 2; this.haze.material.opacity = a * (this.tier ? 0.07 : 0.36); /* 低档没有那盏红灯，全靠这片 */ } else this.haze.visible = false;
+    const r = this.red; r.intensity = a * (TRIAL ? 3.4 : 5); if (a > 0.01) { const w = this.t * 3.3; r.position.set(P.pos.x, 7.5, P.pos.z); r.target.position.set(P.pos.x, 0, P.pos.z); r.shadow.camera.up.set(Math.cos(w), 0, Math.sin(w)); this.haze.visible = true; this.haze.position.set(P.pos.x, 1.5, P.pos.z); this.haze.rotation.y = -w + Math.PI / 2; this.haze.material.opacity = a * (TRIAL ? (this.tier ? 0.05 : 0.25) : this.tier ? 0.07 : 0.36); /* 低档没有那盏红灯，全靠这片 */ } else this.haze.visible = false;
     this.look.vignette = this.look0.vignette + a * (0.16 + 0.06 * puls); this.look.saturation = this.look0.saturation + a * 0.06; if (this.look.dof) this.look.dof.focus = S.cam.d;
     if (this.beams) this.beams.material.uniforms.k.value = 1 - a * 0.6; if (this.motes) { const u = this.motes.material.uniforms; u.t.value = this.t; u.px.value = E.ph / (2 * Math.tan(((S.cam.cam.fov / 2) * Math.PI) / 180)); u.k.value = 1 - a * 0.5; }
     // 剔除用的假太阳跟着镜头走

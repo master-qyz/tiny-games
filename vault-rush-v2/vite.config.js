@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
@@ -31,7 +31,10 @@ const trialPage = {
     return html;
   } },
   /** 两份应用清单写的都是 V2 的名字和地址，这里用不上，别带到隐藏地址去；图标留着，主屏幕要用 */
-  configResolved(c) { trialOut = c.command === 'build' ? resolve(c.root, c.build.outDir) : ''; },
+  configResolved(c) {
+    trialOut = c.command === 'build' ? resolve(c.root, c.build.outDir) : '';
+    if (basename(trialOut) === 'vault-rush-v2') throw new Error('小试玩开关 VITE_TRIAL 开着，不能往正式版的目录里构建：那会把线上的 V2 整个换掉。要发小试玩用 npm run build:chase');
+  },
   closeBundle() { if (trialOut) for (const f of ['manifest.webmanifest', 'home.webmanifest', 'icon-512.png']) rmSync(resolve(trialOut, f), { force: true }); },
 };
 

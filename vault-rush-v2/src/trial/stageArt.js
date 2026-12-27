@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Kit, box, cyl, sphere, extrude, cachedGeo } from '../art/kit.js';
 import { textTex, fitText, texMat, toyMat2, toyInst, glassMat } from '../art/materials.js';
 import { clamp, makeRng, smooth } from '../core/util.js';
+import { CUTS, WINDOW } from './map.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const PI = 3.141592653589793, BRASS = '#d9a441', YEL = '#ffc02e', INK = '#1a1210';
@@ -40,8 +41,13 @@ const signTex = () => textTex(888, 326, (c, w, hh) => {
   c.fillStyle = '#c3261b'; c.beginPath(); c.arc(163, hh / 2, 146, 0, 7); c.fill(); c.lineWidth = 13; c.strokeStyle = '#fff6e4'; c.stroke(); c.fillStyle = '#fff6e4'; c.beginPath(); c.roundRect(163 - 94, hh / 2 - 29, 188, 58, 10); c.fill();
   c.fillStyle = '#1d1715'; c.beginPath(); c.roundRect(338, 30, 534, hh - 60, 34); c.fill(); fitText(c, '已封锁', 605, hh / 2 + 9, 490, 226, { color: '#ffd43a', spacing: 6 });
 });
-/** 警灯外罩和它的光晕、扫在地上的光，共用一份“亮度”：u.k 0~1 */
-/** 左右两盏合成一个网格画：k.x 左边那盏多亮，k.y 右边 */
+/** 侧窗上的小绿牌：左边一个翻出去的小人，右边两个字 */
+const winTex = () => textTex(620, 210, (c, w, hh) => {
+  c.fillStyle = '#fff6e4'; c.beginPath(); c.roundRect(4, 4, w - 8, hh - 8, 40); c.fill(); c.fillStyle = '#138a5c'; c.beginPath(); c.roundRect(16, 16, w - 32, hh - 32, 30); c.fill();
+  c.strokeStyle = c.fillStyle = '#fff6e4'; c.lineWidth = 11; c.strokeRect(48, 44, 118, 122); c.lineCap = c.lineJoin = 'round'; c.lineWidth = 17; c.beginPath(); c.arc(158, 62, 15, 0, 7); c.fill(); c.beginPath(); c.moveTo(142, 88); c.lineTo(112, 122); c.lineTo(76, 132); c.moveTo(112, 122); c.lineTo(136, 148); c.lineTo(126, 176); c.moveTo(142, 88); c.lineTo(178, 104); c.lineTo(204, 88); c.stroke();
+  fitText(c, '侧窗', 408, hh / 2 + 8, 330, 156, { color: '#fff6e4', spacing: 10 });
+});
+/** 警灯外罩和它的光晕共用一份“亮度”，左右两盏合成一个网格画：k.x 左边那盏多亮，k.y 右边，0~1 */
 const PAIRV = 'uniform vec2 k; varying vec2 v; varying float q; void main(){ v = uv; q = position.x < 0. ? k.x : k.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
 const GLOW = 'varying float q; void main(){ float d = length(v - .5) * 2., a = pow(max(0., 1. - d), 2.4) * q; gl_FragColor = vec4(vec3(1.5, .06, .03) * a, a * .25); }';
 const DOME = 'varying float q; void main(){ gl_FragColor = vec4(.12 + q * 1.9, .012 + q * .05, .008 + q * .02, 1.); }';
@@ -59,10 +65,10 @@ export class Shutter {
     S.add(box(W, 0.05, 0.16, 0.01), INK, [0.7, 0, 0], { y: H - 0.02, ao: 0 }); // 顶盖做成深色：镜头从上往下看，顶面最显眼，亮色会抢过底下的牌子
     for (let i = 0; i < 3; i++) S.add(box(0.34, 0.12, 0.02, 0), i & 1 ? INK : YEL, [0.45, 0, 0], { x: (i - 1) * 0.34, y: by, z: 0.235, ao: 0 });
     S.both((q, s) => {
-      if (o.rail) { q.add(box(0.24, H, 0.34, 0.025), '#46565a', steel(), { x: s * (W / 2 + 0.05), y: H / 2 }); for (let i = 0; i < 5; i++) q.add(box(0.242, 0.13, 0.02, 0), i & 1 ? INK : YEL, [0.45, 0, 0], { x: s * (W / 2 + 0.05), y: 0.2 + i * 0.13, z: 0.175, ao: 0 }); }
+      if (o.rail) { q.add(box(0.24, H, 0.34, 0.025), '#93a5a8', steel(), { x: s * (W / 2 + 0.05), y: H / 2 }); q.add(box(0.07, H, 0.05, 0), INK, [0.7, 0, 0], { x: s * (W / 2 + 0.02), y: H / 2, z: 0.165, ao: 0 }); for (let i = 0; i < 5; i++) q.add(box(0.242, 0.13, 0.02, 0), i & 1 ? INK : YEL, [0.45, 0, 0], { x: s * (W / 2 + 0.05), y: 0.2 + i * 0.13, z: 0.195, ao: 0 }); } // 导轨中间一条黑槽：帘子就是顺着它下来的
       q.add(cyl(0.17, 0.15, 0.08, 16, 0.02), '#2c383c', steel(), { x: s * (bw / 2 - 0.32), y: this.top + 0.04 });
     });
-    const m = S.mesh(); m.name = 'shutter-box'; G.add(m);
+    const m = S.mesh({ cast: false }); m.name = 'shutter-box'; /* 箱子贴着墙顶，影子落在墙自己身上，看不出来，省两次绘制 */ G.add(m);
     // 会落下来的：钢片（顶端挂在箱口，往下拉长）和压在最底下的黄黑挡板。钢片落地前是压扁的，三分之一秒里看不出来
     const c = new Kit({ ao: 0.1 }), bar = 0.42, n = Math.round((H - bar) / 0.2), sh = (H - bar) / n;
     for (let i = 0; i < n; i++) { const y = -(H - bar) + sh * (i + 0.5); c.add(cyl(sh * 0.62, sh * 0.62, W, 8, 0), i & 1 ? '#aebdbf' : '#cbd6d6', [0.4, 0.45, 0], { y, rz: PI / 2, sz: 0.6, ao: 0 }); c.add(box(W, 0.026, 0.12, 0), '#4d5d61', steel(), { y: y + sh / 2, z: 0.02, ao: 0 }); }
@@ -70,16 +76,19 @@ export class Shutter {
     const b = new Kit({ ao: 0 }); HAZ(b, W, bar / 2, bar, 0.02, 0.24); this.bar = b.mesh({ cast: false }); G.add(this.bar);
     const sw = o.sign, sh2 = sw * 0.35; this.sign = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh2), texMat('ck_sign', signTex, { transparent: true, polygonOffset: true, rough: 0.75, emissive: 0.36 })); this.sign.position.set(0, bar + (H - bar) * 0.5, 0.15); G.add(this.sign);
     // 警灯：两盏轮流闪；光晕朝着镜头；地上一片转着的红光
-    const lx = bw / 2 - 0.32, ly = this.top + 0.19, uk = (this.lk = { value: new THREE.Vector2() }), dm = sheet(DOME, { k: uk }, PAIRV); dm.transparent = false; dm.depthWrite = true; dm.blending = THREE.NoBlending;
+    const lx = bw / 2 - 0.32, ly = this.top + 0.19, uk = (this.lk = { value: new THREE.Vector2(0.24, 0.24) }), dm = sheet(DOME, { k: uk }, PAIRV); dm.transparent = false; dm.depthWrite = true; dm.blending = THREE.NoBlending;
     this.dome = new THREE.Mesh(pair(new THREE.SphereGeometry(0.145, 14, 9).scale(1, 1.15, 1), lx, ly, 0), dm); this.halo = new THREE.Mesh(pair(new THREE.PlaneGeometry(2.5, 2.5).rotateX(-0.87), lx, ly, 0.3), sheet(GLOW, { k: uk }, PAIRV)); this.halo.renderOrder = 7; G.add(this.dome, this.halo);
     this.sweep = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-PI / 2), sheet(SWEEP, { t: { value: 0 }, k: { value: 0 } })); this.sweep.position.set(0, 0.05, 0.4); this.sweep.renderOrder = 2; G.add(this.sweep);
-    this.late = [this.slats, this.bar, this.sign, this.halo, this.sweep]; this.lamp = 0;
+    this.late = [this.slats, this.sign, this.halo, this.sweep]; this.lamp = 0; this._put(0); // 挡板不藏：平时从箱口探出一截黄黑边，一看就知道门上有闸
   }
   hide() { for (const m of this.late) m.visible = false; }
-  slam() { if (this.t >= 0) return; this.t = 0; this.hit = false; this.slats.visible = this.bar.visible = true; this.sign.visible = false; this._put(0.02); this.lamps(); }
+  slam() { if (this.t >= 0) return; this.t = 0; this.hit = false; this.slats.visible = true; this.sign.visible = false; this._put(0); this.lamps(); }
   /** 只亮警灯不落闸（这一单断的是另一处，或者没有断路） */
   lamps() { if (this.lamp) return; this.lamp = 1; this.halo.visible = true; this.sweep.visible = this.t >= 0; }
-  _put(k) { const { h: H } = this.o; this.k = k; this.slats.scale.y = Math.max(0.01, k); this.bar.position.y = this.drop * (1 - k); this.bar.visible = k > 0; this.sign.position.y = H - this.drop * 0.5 * k; }
+  /** 落下多少：0 只探出 PEEK 那么一截，1 到地 */
+  _put(k) { const { h: H } = this.o, y = (H - PEEK) * (1 - k); this.k = k; this.bar.position.y = y; this.slats.scale.y = Math.max(0.01, (this.drop - y) / this.drop); this.sign.position.y = H - this.drop * 0.5 * k; }
+  /** 没响铃时两盏灯一起微微地喘，说明通着电 */
+  idle(t) { const a = 0.24 + 0.1 * Math.sin(t * 2.2); this.lk.value.set(a, a); }
   /** 返回这一帧有没有砸到地 */
   update(dt, t) {
     if (this.lamp) { // 两盏交替，亮的时候超过 1，带得动泛光
@@ -87,16 +96,17 @@ export class Shutter {
       if (this.sweep.visible) { this.sweep.material.uniforms.t.value = t * 5.2; this.sweep.material.uniforms.k.value = Math.min(1, this.sweep.material.uniforms.k.value + dt * 3); }
     }
     if (this.t < 0) return false; this.t += dt; const u = this.t / FALL;
-    if (u < 1) { this._put(Math.max(0.02, u ** 1.9)); return false; }
+    if (u < 1) { this._put(u ** 1.9); return false; }
     const j = this.t - FALL; if (j < 0.5) this._put(1 - Math.abs(Math.sin(j * 17)) * 0.07 * Math.exp(-j * 9)); else if (this.k !== 1) this._put(1); // 落地弹两下
     if (this.hit) return false; this.hit = true; this.sign.visible = true; return true;
   }
 }
 /** 卷闸落到底要多久（秒） */
-export const FALL = 0.34;
+export const FALL = 0.34, PEEK = 0.2; // PEEK：平时挡板露出箱口多少米
 
 // ---------------------------------------------------------------- 侧窗
-const W = 2.0, H = 1.92, FR = '#1f8086', SF = [0.34, 0, 0.05], CR = '#ffe7c0', LW = 0.88, LH = H - 0.26, HINGE = W / 2 - 0.1;
+const W = 2.0, H = 1.92, SILL = 0.66, FR = '#1f8086', SF = [0.34, 0, 0.05], CR = '#ffe7c0', LW = 0.88, LH = H - SILL - 0.2, HINGE = W / 2 - 0.1; // SILL：窗台多高。没这道墙，落地的两扇玻璃怎么看都是门
+const FALLOUT = 0.26; // 窗台墙往外倒平要几秒
 const U = 14, V = 12; // 窗帘网格
 /** 关着的时候是一扇看得出玻璃的窗（青玻璃、映着晚霞、两道斜反光）；开了以后变成一片往里涌的光 */
 const PANE = `uniform float k; void main(){ vec2 q = v; float s = q.x * 1.25 + q.y; float gl = dn(0., .05, abs(fract(s * .82 + .1) - .5) - .07) * .28 + dn(0., .02, abs(fract(s * .82 + .1) - .72) - .012) * .22;
@@ -110,12 +120,17 @@ export class SideWindow {
   constructor(x, z) {
     const G = (this.root = new THREE.Group()), k = new Kit({ ao: 0.14 }), r = makeRng(77); G.position.set(x, 0, z); G.name = 'window'; this.x = x; this.z = z; this.t = -1; this.blow = 0; this.clock = 0; this.sph = new THREE.Sphere(new THREE.Vector3(x, 1.1, z + 0.6), 2.6);
     k.both((q, s) => { q.add(box(0.16, H, 0.5, 0.02), CR, 'satin', { x: s * (W / 2 - 0.02), y: H / 2 }); q.add(box(0.05, H, 0.56, 0.01), BRASS, 'brass', { x: s * (W / 2 - 0.1), y: H / 2 }); });
-    k.add(box(W + 0.3, 0.2, 0.6, 0.03), FR, SF, { y: H + 0.06 }); k.add(box(W + 0.4, 0.06, 0.68, 0.02), BRASS, 'brass', { y: H + 0.18 }); k.add(box(W, 0.08, 0.66, 0.02), BRASS, 'brass', { y: 0.03 });
+    k.add(box(W + 0.3, 0.2, 0.6, 0.03), FR, SF, { y: H + 0.06 }); k.add(box(W + 0.4, 0.06, 0.68, 0.02), BRASS, 'brass', { y: H + 0.18 }); k.add(box(W, 0.05, 0.5, 0.02), BRASS, 'brass', { y: 0.02 });
     k.add(cyl(0.035, 0.035, W + 1.5, 10, 0), BRASS, 'brass', { y: H + 0.02, z: 0.56, rz: PI / 2 }); k.both((q, s) => q.add(sphere(0.075, 12, 8), BRASS, 'brass', { x: s * (W / 2 + 0.78), y: H + 0.02, z: 0.56 })); G.add(k.mesh());
+    // 窗台墙：和两边的墙裙一个颜色，压一条宽窗台板。整块是一个网格，转轴在脚底靠外那条边：炸开时往外倒平，正好当踏板
+    const p = new Kit({ ao: 0.12 }), pw = W - 0.2, pz = 0.12; p.add(box(pw, SILL, 0.1, 0.01), '#176b72', 'satin', { y: SILL / 2, z: pz }); p.add(box(pw, 0.12, 0.13, 0.01), '#0f4148', 'gloss', { y: 0.07, z: pz }); for (const u of [-0.45, 0.45]) p.add(box(0.76, SILL - 0.32, 0.03, 0.012), '#2e7d80', 'satin', { x: u, y: SILL / 2 + 0.04, z: pz + 0.055 });
+    p.add(box(pw + 0.1, 0.08, 0.44, 0.02), CR, 'satin', { y: SILL + 0.02, z: pz + 0.02 }); p.add(box(pw + 0.1, 0.03, 0.03, 0.005), BRASS, 'brass', { y: SILL - 0.03, z: pz + 0.23 }); this.sill = p.mesh({ cast: false }); this.sill.position.z = -0.1; G.add(this.sill);
+    // 门楣上一块小牌：平时就告诉人这儿是扇窗、出得去
+    const tag = (this.tag = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.42), texMat('ck_win', winTex, { transparent: true, polygonOffset: true, rough: 0.75, emissive: 0.7 }))); tag.position.set(0, H + 0.42, 0.3); tag.rotation.x = -0.5; G.add(tag);
     // 两扇窗扇：框一直在，整玻璃和尖茬二选一
     this.sash = []; for (const s of [-1, 1]) {
-      const g = new THREE.Group(); g.position.set(s * HINGE, 0.12, 0.1); g.rotation.y = s < 0 ? 0 : PI; const f = new Kit({ ao: 0.08 }), b = 0.12, B = (w, h, x, y) => f.add(box(w, h, 0.09, 0.014), FR, SF, { x, y });
-      B(b, LH, b / 2, LH / 2); B(b, LH, LW - b / 2, LH / 2); B(LW, b, LW / 2, b / 2); B(LW, b, LW / 2, LH - b / 2); B(0.05, LH - 0.1, LW / 2, LH / 2); B(LW - 0.1, 0.05, LW / 2, LH * 0.52); for (const zz of [0.075, -0.075]) f.add(sphere(0.045, 10, 8), BRASS, 'brass', { x: LW - 0.06, y: LH * 0.5, z: zz }); g.add(f.mesh());
+      const g = new THREE.Group(); g.position.set(s * HINGE, SILL + 0.08, 0.1); g.rotation.y = s < 0 ? 0 : PI; const f = new Kit({ ao: 0.08 }), b = 0.12, B = (w, h, x, y) => f.add(box(w, h, 0.09, 0.014), FR, SF, { x, y });
+      B(b, LH, b / 2, LH / 2); B(b, LH, LW - b / 2, LH / 2); B(LW, b, LW / 2, b / 2); B(LW, b, LW / 2, LH - b / 2); B(0.05, LH - 0.1, LW / 2, LH / 2); B(LW - 0.1, 0.05, LW / 2, LH * 0.52); g.add(f.mesh({ cast: false }));
       const e = new Kit(); for (const [u, w] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x0 = b + u * (LW / 2 - b + 0.03), y0 = b + w * (LH * 0.52 - 0.06), pw = LW / 2 - b - 0.03, ph = LH * (w ? 0.48 : 0.52) - b - 0.04; for (let i = 0; i < 5; i++) { const sd = i % 4, L = 0.1 + r() * 0.22, a = 0.06 + r() * 0.09, t = 0.15 + r() * 0.7; e.add(extrude([[-a, 0], [a, 0], [(r() - 0.5) * a, L]], 0.014, 0), '#c9f0ea', 'glassy', { x: x0 + (sd === 1 ? pw : sd === 3 ? 0 : t * pw), y: y0 + (sd === 2 ? ph : sd === 0 ? 0 : t * ph), rz: [0, PI / 2, PI, -PI / 2][sd], ao: 0 }); } }
       const jag = e.mesh({ cast: false }), gl = new THREE.Mesh(new THREE.PlaneGeometry(LW - b, LH - b), glassMat); gl.position.set(LW / 2, LH / 2, 0); gl.renderOrder = 3; g.add(jag, gl); G.add(g); this.sash.push({ g, jag, gl, s });
     }
@@ -140,7 +155,7 @@ export class SideWindow {
       const ph = e * 0.8;
       for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { // PlaneGeometry 的顺序：从上往下、从左往右
         const u = i / U, v = j / V, o = b0 + (j * row + i) * 3, b = v ** 1.7 * B, w = 0.56 + b * 0.24, wave = Math.sin(t * 5.4 - v * 4.2 + u * 1.7 + ph), wv2 = Math.sin(t * 3.3 - v * 2.6 + u * 3.1 + ph * 2);
-        A[o] = e * (W / 2 - 0.12 + 0.46 * b + u * w + 0.07 * b * wv2); A[o + 1] = H + 0.01 - v * (2.02 - b * 0.78) + b * 0.1 * wave; A[o + 2] = 0.57 + b * (0.95 - 0.35 * u) + b * 0.2 * wave + Math.sin(u * 19 + v * 1.4) * (0.042 + 0.03 * v) + sl * wv2 * v;
+        A[o] = e * (W / 2 - 0.12 + 0.46 * b + u * w + 0.07 * b * wv2); A[o + 1] = H + 0.01 - v * (1.42 - b * 0.3) + b * 0.1 * wave; A[o + 2] = 0.57 + b * (0.95 - 0.35 * u) + b * 0.2 * wave + Math.sin(u * 19 + v * 1.4) * (0.042 + 0.03 * v) + sl * wv2 * v;
       }
       for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { // 法线用相邻点的差，不走 computeVertexNormals（它每次都新建一堆向量）；左边那幅是镜像的，法线跟着三角形的朝向走，别再翻一次
         const o = b0 + (j * row + i) * 3, l = i ? o - 3 : o, r = i < U ? o + 3 : o, up = j ? o - row * 3 : o, dn = j < V ? o + row * 3 : o;
@@ -158,6 +173,7 @@ export class SideWindow {
     this.clock += dt; if (this.t < 0) { if (seen && (this._idle = !this._idle)) this._cloth(0.07 + 0.03 * Math.sin(this.clock * 1.3)); return; } // 没开窗时只有一点点动，隔帧算一次
     this.t += dt; const t = this.t, open = 1 - Math.exp(-t * 11) * Math.cos(t * 13), gust = Math.sin(this.clock * 1.9) * 0.5 + Math.sin(this.clock * 4.3) * 0.3; // 窗扇甩开会过头再荡回来，之后被风推着轻轻晃
     for (const s of this.sash) { const a = (s.s < 0 ? 1.62 : 1.74) * open + gust * 0.045; s.g.rotation.y = s.s < 0 ? -a : PI + a; s.g.rotation.z = s.s > 0 ? 0.05 * Math.min(1, t * 4) : 0; } // 右边那扇掉了个合页，歪一点
+    const f = Math.min(1, t / FALLOUT), hop = t > FALLOUT ? Math.abs(Math.sin((t - FALLOUT) * 19)) * 0.1 * Math.exp(-(t - FALLOUT) * 9) : 0; this.sill.rotation.x = -(PI / 2) * f * f + hop; // 落地弹一下
     this.up.value = Math.min(1, t * 7); this.uk.value = smooth(Math.min(1, t * 2.2)) * (1 + 0.04 * gust);
     if (t < 1.1) { this._chips(t); this._land = false; } else if (!this._land) { this._land = true; this._chips(9); }
     if (seen) this._cloth(1 + 0.16 * gust + 0.75 * Math.exp(-t * 3.2) * Math.min(1, t * 14) - Math.exp(-t * 14));
@@ -175,5 +191,27 @@ export class LeapPad {
   update(dt, t, show, can) { const u = this.u; u.k.value = clamp(u.k.value + (show ? dt : -dt) * 2.5, 0, 1); this.root.visible = u.k.value > 0; u.t.value = t; u.on.value += ((can ? 1 : 0) - u.on.value) * Math.min(1, dt * 9); }
 }
 
+/**
+ * 车旁地上的字：抱着镇店货逃命时，“装车”换成“扑上车”，驾驶门前那块红圆牌“上车”盖掉——它最红最亮，会把人往坐不进去的地方带。
+ * 两张图都借装车牌的材质画，不多一种着色器；新图进场时就传进显卡
+ */
+export class Plates {
+  constructor(S) {
+    const pad = (this.pad = S.level.floor.group.getObjectByName('loadpad')), v = S.grid.van, old = (this.old = pad.material.map), R = S.engine.renderer; this.on = false; this.k = 0;
+    const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = old.anisotropy; R?.initTexture(t); return t; };
+    this.leap = tex(old.image.width, old.image.height, (g, w, h) => { const M = w / 3.9; g.drawImage(old.image, 0, 0); g.fillStyle = '#2c2324'; g.fillRect(0.4 * M, h - 1.5 * M, w - 0.8 * M, 1.12 * M); fitText(g, '扑上车', w / 2, h - 0.88 * M, w - 0.86 * M, 1.02 * M, { color: '#ffd257' }); });
+    const m = pad.material.clone(); m.opacity = 0; m.map = tex(128, 128, (g, w) => { const q = g.createRadialGradient(w / 2, w / 2, w * 0.41, w / 2, w / 2, w * 0.5), r = makeRng(5); g.fillStyle = 'rgb(96,102,107)'; g.fillRect(0, 0, w, w); for (let i = 0; i < 900; i++) { g.fillStyle = r() < 0.5 ? 'rgba(58,62,68,.28)' : 'rgba(140,148,150,.22)'; g.fillRect(r() * w, r() * w, 1.6, 1.6); } q.addColorStop(0, 'rgba(0,0,0,1)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.globalCompositeOperation = 'destination-in'; g.fillStyle = q; g.fillRect(0, 0, w, w); }); m.roughness = 0.95; // 和旁边的柏油地一个颜色（响铃后地面压暗过，这里照压暗后的调）
+    this.root = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 1.62).rotateX(-PI / 2), m); this.root.position.set(v.door.x, 0.013, v.door.z); this.root.receiveShadow = true; this.root.renderOrder = -1; this.root.name = 'plate-cover'; this.late = [this.root];
+  }
+  hide() { this.root.visible = false; }
+  update(dt, on) {
+    if (on !== this.on) { this.on = on; this.pad.material.map = on ? this.leap : this.old; } if (this.k === (on ? 1 : 0)) return;
+    this.k = clamp(this.k + (on ? dt : -dt) * 4, 0, 1); this.root.material.opacity = this.k; this.root.visible = this.k > 0;
+  }
+  dispose() { this.pad.material.map = this.old; this.leap.dispose(); this.root.material.map.dispose(); }
+}
+
+/** 外墙夹在侧窗和正门中间的那一小段：从侧窗出来贴着它跑到车尾，正常高度会把人的下半身和爪印全挡住 */
+export const lowWall = (G) => { for (const w of G.walls) if (w.dir === 'h' && w.j === WINDOW.cz && w.a > WINDOW.cx && w.b < CUTS.front.cx0) { w.h = 1.12; w.tall = 0; } };
 /** 正门的残骸别落在这些地方：侧窗里外、窗到车尾的那条路、正门卷闸底下。[x0, z0, x1, z1] */
 export const wreckKeepOut = (G, win) => { const f = G.front, x = G.X(win.cx), z = f.z; return [[x - 1.5, z - 3.4, x + 1.5, z + 3.6], [x - 1.2, z - 3.2, f.x0 + 0.6, z - 1.2], [f.x0 - 0.2, z - 0.4, f.x1 + 0.2, z + 0.8]]; };

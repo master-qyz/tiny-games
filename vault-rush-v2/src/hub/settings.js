@@ -7,7 +7,7 @@ import { icon } from '../ui/icons.js';
 import { slider, segment } from '../ui/widgets.js';
 import { fullButton } from '../ui/fullscreen.js';
 import { TRIAL } from '../trial/flag.js';
-import { keyTable, ruleList } from '../trial/help.js';
+import { iconList, keyTable, ruleList } from '../trial/help.js';
 
 const cap = (t) => h('kbd.cap', t);
 /** 操作说明表。scene: 'heist' | 'escape' */
@@ -118,7 +118,7 @@ export function openPause(ctx, { onresume, onquit }) {
     title: '先别动', cls: 'pause', onclose: null,
     body: h('div',
       h('div.pause-cols', h('section', h('h3', '操作'), TRIAL ? keyTable(ctx) : controls(ctx, scene)), h('section', h('h3', '设置'), settingRows(ctx))),
-      TRIAL ? [h('h3', '这次试的是'), ruleList(ctx.input.touch)] : scene === 'heist' ? [h('h3', '八种搬法'), howto()] : null),
+      TRIAL ? [h('h3', '怎么玩'), ruleList(ctx.input.touch), h('h3', '左上角的图标'), iconList()] : scene === 'heist' ? [h('h3', '八种搬法'), howto()] : null),
     buttons: [
       { text: '继续行动', act: () => { audio.play('close'); onresume(); } },
       {

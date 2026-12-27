@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:pages": "vite build --outDir ../docs/vault-rush-v2 --emptyOutDir",
+    "build:pages": "VITE_TRIAL= vite build --outDir ../docs/vault-rush-v2 --emptyOutDir",
     "build:chase": "VITE_TRIAL=chase vite build --outDir ../docs/vault-rush-chase --emptyOutDir",
     "preview": "vite preview",
     "test": "node --test tools/*.test.mjs"

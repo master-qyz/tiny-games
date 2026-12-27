@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { sheet } from './stageArt.js';
 
 const MAX = 84, STEP = 0.74, PTS = 220, GAP = 0.36; // 最多几个爪印、隔多远一个（米）；折线最多几个点、点距（米）
+const OUT = 1.6; // 院子里的爪印离外墙中线多远（米）
 const SPEED = 27; // 亮起来往前跑得多快（米/秒）：四十米的路一秒半亮完
 const FRAG = `varying float e; uniform float len, head, me, t, k; float el(vec2 p, vec2 c, vec2 r){ return length((p - c) / r) - 1.; }
   void main(){ vec2 p = v * 2. - 1.; float d = el(p, vec2(0., -.20), vec2(.34, .27)); d = min(d, el(p, vec2(-.40, .10), vec2(.125, .17))); d = min(d, el(p, vec2(.40, .10), vec2(.125, .17))); d = min(d, el(p, vec2(-.155, .37), vec2(.13, .18))); d = min(d, el(p, vec2(.155, .37), vec2(.13, .18)));
@@ -14,7 +15,9 @@ const FRAG = `varying float e; uniform float len, head, me, t, k; float el(vec2 
 const VERT = 'attribute float ak; varying vec2 v; varying float e; void main(){ v = uv; e = ak; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
 
 export class Paws {
-  constructor() {
+  /** @param yard {z 外墙中线, wx 侧窗, vx 车尾}：院子里那一段往外挪，别贴着墙根 */
+  constructor(yard = null) {
+    this.yard = yard;
     const g = (this.geo = new THREE.BufferGeometry()), uv = new Float32Array(MAX * 8), ix = new Uint16Array(MAX * 6); this.pos = new Float32Array(MAX * 12); this.ak = new Float32Array(MAX * 4);
     for (let i = 0; i < MAX; i++) { uv.set([0, 0, 1, 0, 1, 1, 0, 1], i * 8); const o = i * 4; ix.set([o, o + 1, o + 2, o, o + 2, o + 3], i * 6); }
     this.aPos = new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage); this.aK = new THREE.BufferAttribute(this.ak, 1).setUsage(THREE.DynamicDrawUsage);
@@ -31,8 +34,14 @@ export class Paws {
     let m = 0, x = points[0].x, z = points[0].z, left = GAP; const P = this.px, Q = this.pz; P[0] = x; Q[0] = z; m = 1;
     for (let i = 1; i < points.length && m < PTS - 1; i++) { let dx = points[i].x - x, dz = points[i].z - z, l = Math.hypot(dx, dz); while (l >= left && m < PTS - 1) { x += (dx / l) * left; z += (dz / l) * left; P[m] = x; Q[m++] = z; left = GAP; dx = points[i].x - x; dz = points[i].z - z; l = Math.hypot(dx, dz); } left -= l; x = points[i].x; z = points[i].z; }
     const L = points[points.length - 1]; if (Math.hypot(L.x - P[m - 1], L.z - Q[m - 1]) > 0.05) { P[m] = L.x; Q[m++] = L.z; }
+    if (this.yard) this._off(m);
     for (let k = 0; k < 3; k++) { for (let i = 1; i < m - 1; i++) { this.qx[i] = (P[i - 1] + P[i] * 2 + P[i + 1]) / 4; this.qz[i] = (Q[i - 1] + Q[i] * 2 + Q[i + 1]) / 4; } for (let i = 1; i < m - 1; i++) { P[i] = this.qx[i]; Q[i] = this.qz[i]; } }
     this.m = m; this._place(); const same = near < 1.6 && Math.hypot(P[m - 1] - ox, Q[m - 1] - oz) < 1; this.u.len.value = this.len; this.u.head.value = same ? this.len + 9 : 0; this.u.me.value = this.len; this.on = true; this.root.visible = true;
+  }
+  /** 寻路贴着墙根走最近，可外墙正好挡在镜头和墙根之间，爪印和人的下半身都看不见。画的时候往院子里挪，两头慢慢接回去 */
+  _off(m) {
+    const { z, wx, vx } = this.yard, P = this.px, Q = this.pz, s = Math.sign(vx - wx) || 1, far = z - OUT;
+    for (let i = 0; i < m; i++) { if (Q[i] > z - 0.35 || Q[i] < far) continue; const u = Math.min(1, Math.max(0, (P[i] - wx) * s / 1.3)); Q[i] += (far - Q[i]) * u; }
   }
   /** 爪印从终点往回数着摆：起点跟着玩家变的时候，前面的爪印不会跟着滑动 */
   _place() {

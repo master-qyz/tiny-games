@@ -5,7 +5,7 @@ import {
   METHOD_ORDER, MASTERY, masteryNeed, xpNeed, seedCash, prestigeGain,
 } from '../data/config.js';
 import { TRIAL } from '../trial/flag.js';
-import { KEY as TRIAL_KEY, dress, loadTrial, trialRun } from '../trial/log.js'; // 追逐小试玩用自己的存档和固定条件；开关关着时整段不进成品
+import { KEY as TRIAL_KEY, dress, loadTrial, sync, trialRun } from '../trial/log.js'; // 追逐小试玩用自己的存档和固定条件；开关关着时整段不进成品
 
 const KEY = TRIAL ? TRIAL_KEY : 'vault-rush-save-v2', OLD = 'vault-rush-save-v1'; // V2 用自己的存档；第一次打开时把 V1 的进度抄过来，V1 那份不动
 const byId = (arr) => Object.fromEntries(arr.map((x) => [x.id, x]));
@@ -71,6 +71,7 @@ export class State {
     } catch { return false; }
   }
   save() {
+    if (TRIAL) sync(this); // 别的标签页打得更新，就先换成那一本
     this.d.last = Date.now();
     try { this.storage?.setItem(KEY, JSON.stringify(this.d)); } catch { this.canPersist = false; /* 沙箱环境可能禁用存储，或配额已满 */ }
   }

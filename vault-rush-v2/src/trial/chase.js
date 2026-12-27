@@ -19,8 +19,11 @@ export const TUNE = {
   far: 4, brink: 2, longer: 6, ratio: 2.2,                 // 断路：抱起那一刻离人至少多远、真砸下时至少多远；至少多绕几米、最多是原路几倍
   stray: 4, again: 1,                                      // 偏离脚印这么远就重算，两次至少隔多久
   wave: 12,                                                // 铃响后第几秒来下一波，之后每波隔多久（和正式版一样）
-  chaser: { speed: 0.95, upto: 0.6, pace: 0.9, lag: { front: 0.8, vault: 0.8 }, min: 0.4, max: 7 }, // 追人的：速度倍率；在新路的前 upto 段里总比人慢 lag 秒（按人走 pace 成速度算，真人会犹豫、蹭墙）；最早、最晚进门
-  post: { front: 2.2, window: 1.6, delay: 0.3, look: 9, see: 3.9, wind: 0.46, again: 0.8, bored: { front: 15, window: 11 }, wake: { front: 0.95, window: 0 } }, // 守门的：站在墙里侧几米（两个出口）、几秒后进场、看得见多远、多近就扑、起手多久、扑空后歇多久、站多久没见人就去找、人从别处出去了愣多久才追
+  chaser: { speed: 0.95, upto: 0.6, pace: 0.9, lag: { front: 0.8, vault: 0.8 }, min: 0.4, max: 7, knock: 13 }, // 追人的：速度倍率；在新路的前 upto 段里总比人慢 lag 秒（按人走 pace 成速度算，真人会犹豫、蹭墙）；最早、最晚进门；断圆门时最晚撞到第几秒就得绕过去追
+  knock: { every: 1.3, hit: 0.12, away: 0.6, run: 0.86 },  // 断圆门：追人的先冲到卷闸外面撞，几秒一轮；一轮里撞完停到几秒、退到几秒、几秒起冲
+  startle: 1.1,                                            // 钟先走完才去抱：在场的保安愣多久
+  calm: 2,                                                 // 抱起后要掉头，铃响后这么久以内不算急转；卷闸刚落下这么久以内撞上去不算磕碰。大字亮了，人还要一秒多才转得过来，短了就成了刚叫他掉头又罚他掉头
+  post: { front: 2.2, window: 1.6, delay: 0.3, look: 9, see: 3.9, wind: 0.46, again: 0.8, bored: { front: 15, window: 11 }, wake: { front: { min: 0.8, max: 2, lead: 1.5 }, window: 0 } }, // 守门的：站在墙里侧几米（两个出口）、几秒后进场、看得见多远、多近就扑、起手多久、扑空后歇多久、站多久没见人就去找、人从别处出去了愣多久才追（人还要几秒到车尾，减去 lead，夹在 min 和 max 之间）
   leap: { r: 2.2, safe: 6, hold: 0.4, pre: 0.25, fly: 0.34 }, // 扑车：离车尾多近、多近没保安要按住、按住多久、提前按多久也算、飞多久
   linger: 0.7,                                             // 铃响后抱着镇店货进装卸区，等多久才自动装
   close: { r: 2.5, slow: 0.6, rate: 0.35, bonus: 0.05 },   // 差一点：保安多近、慢动作几秒（真实时间）、慢到几倍、镇店货多值几成
@@ -44,7 +47,7 @@ export class Chase {
     this.phase = 'quiet'; this.cut = null; this.guarded = null; this.t = 0; this.since = 0; this.near = 99; this.route = []; this.shieldLeft = 1; this.canLeap = false;
     this.ways = new Ways(S.grid, TUNE); this.bars = this.ways.bars; this.exits = this.ways.exits;
     // —— 自己记的
-    this.item = null; this.out = false; this.clockT = 0; this.cutT = 0; this.step = 9; this.plan = null; this.againT = 0; this.zoneT = 0; this.reT = 0; this.resT = 0; this.grabbed = null; this.slowT = 0; this.pre = 0; this.clean = false; this.tap = false; this.flyT = 0; this.fx = this.fz = 0; this.leaped = false;
+    this.item = null; this.out = false; this.clockT = 0; this.cutT = 0; this.step = 9; this.plan = null; this.againT = 0; this.zoneT = 0; this.reT = 0; this.resT = 0; this.grabbed = null; this.slowT = 0; this.pre = 0; this.clean = false; this.tap = false; this.flyT = 0; this.fx = this.fz = 0; this.leaped = false; this.slamT = 1e9;
     this.squad = new Squad(this); this._target(); this._fresh();
     this.stage = new ChaseStage(S, this);
   }
@@ -65,12 +68,12 @@ export class Chase {
   /** 刚抱起镇店货。断哪里现在就定：等到砸下来再量，人已经往门口跑出去两米了 */
   take() {
     const S = this.S, P = S.player; this.item = P.held.item; this.rec.took = true; this.t = 0; this.step = 0; this.plan = this.ways.choose(S.run.plan.cut, P.pos.x, P.pos.z); this._fresh();
-    if (S.alarm) this.cutT = -TUNE.late; else { this.phase = 'hush'; this.stage.hush(); }
+    if (S.alarm) { this.cutT = -TUNE.late; this.squad.startle(); } else { this.phase = 'hush'; this.stage.hush(); }
   }
   /** 响铃。byClock：钟自己走完的（保安来，但不断路） */
   ring(byClock) {
     const S = this.S, D = S.guards; S.alarm = true; this.phase = 'run'; this.since = 0; this.rec.clock = byClock; this.rec.bellAt = r1(this.clockT);
-    if (byClock) { S.time = 0; this.out = true; D.startAlarm(); S.ui.banner('安保到了！', '还能接着搬，现在装的货多值 20%', 'bad', 2200); }
+    if (byClock) { S.time = 0; this.out = true; D.startAlarm(); S.ui.banner('安保到了！', '还能接着搬。现在装的货多值 20%，镇店货不加', 'bad', 2400); }
     else { D.wave = 1; D.waveT = TUNE.wave; this.cutT = 0; } // 头两个由 squad 派，第 12 秒起照常一波一波来
     S.people.arrive(); S.hud.hurt(); S.engine.shake(0.8); this.stage.bell();
   }
@@ -86,7 +89,7 @@ export class Chase {
     const S = this.S, P = S.player.pos, W = this.ways; let p = this.plan; if (p.cut && W.gap(p.cut, P.x, P.z) < TUNE.brink) p = W.choose(p.cut === 'front' ? 'vault' : 'front', P.x, P.z);
     this.cut = this.rec.cut = p.cut; this.guarded = p.guarded; if (p.cut) { this.bars[p.cut].on = true; this.squad.clear(this.bars[p.cut]); }
     this.bars.window.on = false; this._fresh(); this.route = this._way() || []; const L = this._loose(); if (L?.rest) S.items._settle(L); // 窗的碰撞盒跟卷闸一起换，画面上它晚一拍弹开，人离得远看不出来
-    if (p.cut) this.stage.slam(p.cut); this.squad.assign(p.guarded);
+    this.slamT = this.t; if (p.cut) this.stage.slam(p.cut); this.squad.assign(p.guarded);
   }
   /** 从玩家脚下回车尾的新路。正门有人守着就当它堵住，脚印指向没人守的侧窗 */
   _way() { const P = this.S.player.pos, shut = this.guarded === 'front' && this.cut !== 'front' && P.z > this.exits.front.z ? 'front' : null; return this.ways.path(P.x, P.z, shut) || (shut && this.ways.path(P.x, P.z)); }
@@ -96,7 +99,7 @@ export class Chase {
   /** 接管响铃以后的钟（heist.js 的 _clock 调）。原来的钟接着走，走完那一刻起才加价。返回 true：这一帧归我管 */
   clock(dt) {
     const S = this.S; if (this.phase === 'quiet') return false;
-    if (!this.out) { S.time = Math.max(0, S.time - dt); if (S.time > 0 || !S.alarm) return true; this.out = true; S.ui.toast('原来的钟走完了，现在装的货多值 20%', 'gold', 2200); }
+    if (!this.out) { S.time = Math.max(0, S.time - dt); if (S.time > 0 || !S.alarm) return true; this.out = true; S.ui.toast('原来的钟走完了，现在装的货多值 20%，镇店货不加', 'gold', 2400); }
     S.run.overstay += dt; return true;
   }
   greed() { return this.out && this.S.alarm ? Math.min(1.6, 1.2 + 0.1 * Math.floor(this.S.run.overstay / 15)) : 1; }
@@ -120,6 +123,11 @@ export class Chase {
   }
 
   // ---------------------------------------------------------------- 被扑、被抓、捡回来
+  /** 这一下不掉成色（carry.js 的 hurtArt 调）：抱起来头两三秒谁都得掉头，卷闸又是突然砸到眼前的，躲不开的不罚。label 是磕碰，没有就是急转 */
+  spare(label) {
+    if (!this.carrying) return false; if (!label) return this.t < TUNE.hush + TUNE.calm; const P = this.S.player.pos;
+    return !!this.cut && this.t - this.slamT < TUNE.calm && this.ways.gap(this.cut, P.x, P.z) < 0.9;
+  }
   /** 被扑中时手里有镇店货：货替人挡一下，不算被抓。每单一次（player.js 的 caught 调） */
   block(g) {
     if (!this.shieldLeft || !this.carrying) return false; const S = this.S, P = S.player, T = TUNE.shield; this.shieldLeft = 0; this.rec.shield = 1;
@@ -148,7 +156,7 @@ export class Chase {
     const S = this.S, V = S.van.at, T = TUNE.leap;
     this.leapT = {
       x: V.x, z: V.rear, y: 2.75, r: T.r, pri: 0, mode: 'tap', kind: 'leap', touch: '上车', prog: 0, val: 0, near: (x, z) => this._tail(x, z),
-      ready: (t) => { if (!this.canLeap) return 0; t.mode = this.tap ? 'tap' : 'hold'; t.auto = this.clean; t.verb = '扑上车！'; t.sub = this.carrying ? '抱着镇店货一起走' : S.run.cargo.length || S.player.held || S.player.bag.length ? `已装 ${money(S.van.value)}` : '车厢还是空的'; return 1; },
+      ready: (t) => { if (!this.canLeap) return 0; t.mode = this.tap ? 'tap' : 'hold'; t.auto = this.clean; t.verb = '扑上车！'; t.sub = this.carrying ? '抱着镇店货一起走' : S.player.held || S.player.bag.length ? '身上的货一起走' : S.run.cargo.length ? `已装 ${money(S.van.value)}` : '车厢还是空的'; return 1; },
       down: (t) => { t.prog = 0; if (this.tap) this.leap(); }, up: (t) => { t.prog = 0; },
       hold: (t, dt) => { if (this.phase === 'leap' || S.phase !== 'play') return; t.prog += dt / T.hold; if (this.tap || t.prog >= 1) this.leap(); },
     };
@@ -158,7 +166,7 @@ export class Chase {
     const S = this.S, P = S.player, b = S.input.btn('action'), I = S.interact; this.pre = Math.max(0, this.pre - dt);
     if (I.active && I.active !== this.leapT) { this.pre = 0; this.clean = false; }
     if (P.grab) { this.pre = 0; this.clean = false; } else if (b.pressed) { this.pre = TUNE.leap.pre; this.clean = true; } else if (!b.down) this.clean = false;
-    this.tap = this.near < TUNE.leap.safe; this.canLeap = this.phase === 'run' && !P.grab && !P.busy?.lock && this._tail(P.pos.x, P.pos.z) <= TUNE.leap.r;
+    this.tap = Math.min(this.near, this.squad.down) < TUNE.leap.safe; /* 躺着的也算：货刚替人挡一下、刚丢完闪光弹，正是最该一点就走的时候 */ this.canLeap = this.phase === 'run' && !P.grab && !P.busy?.lock && this._tail(P.pos.x, P.pos.z) <= TUNE.leap.r;
   }
   /** Interact 挑完目标后问一声：地上有能捡的货就让着它，否则扑车优先（手里占着的灰提示也让开） */
   prefer(best) {
@@ -168,7 +176,7 @@ export class Chase {
   }
   /** 扑！手里、背上的东西一起进车厢，人飞进去，车马上开 */
   leap() {
-    if (this.phase !== 'run') return; const S = this.S, P = S.player, C = TUNE.close, g = this.squad.nearest(), near = !!g && this.squad.nd <= C.r; this.phase = 'leap'; this.canLeap = false; this.leaped = true; this.flyT = 0; this.fx = P.pos.x; this.fz = P.pos.z; this.pre = 0;
+    if (this.phase !== 'run') return; const S = this.S, P = S.player, C = TUNE.close, g = this.squad.nearest(), near = !!g && this.squad.nd <= C.r && S.grid.los(g.x, g.z, P.pos.x, P.pos.z, 0.05); this.phase = 'leap'; this.canLeap = false; this.leaped = true; this.flyT = 0; this.fx = P.pos.x; this.fz = P.pos.z; this.pre = 0;
     S.cancelBusy(); P.busy = { lock: true, yaw: Math.PI, action: 'throw' }; P.inv = 9; P.vx = P.vz = 0; this._board();
     if (near) {
       this.rec.close = true; const c = S.run.cargo.find((q) => q.trophy); if (c) { const v = Math.round(c.value * C.bonus); c.value += v; S.van.value += v; }

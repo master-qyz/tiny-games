@@ -6,7 +6,7 @@ import { registerHooks } from 'node:module';
 
 registerHooks({ load: (url, ctx, next) => (/\.css(\?|$)/.test(url) ? { format: 'module', source: 'export default ""', shortCircuit: true } : next(url, ctx)) }); // 样式文件在 node 里当空模块
 stubDom();
-const [{ Grid }, { planLevel }, { FURN }, { chaseMap, CUTS, WINDOW }, { Ways, pathLen, offPath, chaserDelay }, { Chase, TUNE, prepareRun }] = await Promise.all(['heist/grid.js', 'heist/plan.js', 'heist/furn.js', 'trial/map.js', 'trial/route.js', 'trial/chase.js'].map((f) => import('../src/' + f)));
+const [{ Grid }, { planLevel }, { FURN }, { chaseMap, CUTS, WINDOW }, { Ways, pathLen, offPath, chaserDelay }, { Chase, TUNE, prepareRun }, { Squad }] = await Promise.all(['heist/grid.js', 'heist/plan.js', 'heist/furn.js', 'trial/map.js', 'trial/route.js', 'trial/chase.js', 'trial/squad.js'].map((f) => import('../src/' + f)));
 
 /** 场景里头几个模块一加载就画贴图：垫一个什么都能调、什么都能读的假 DOM */
 function stubDom() {
@@ -21,11 +21,16 @@ function bank(spot) {
 }
 const RIGHT = bank('right'), LEFT = bank('left'), B = { right: RIGHT, left: LEFT };
 
-for (const spot of ['right', 'left']) for (const cut of ['front', 'vault']) test(`断路：镇店货在${spot === 'right' ? '圆门右下' : '金库左后'}，断${CUTS[cut].name}`, () => {
+for (const spot of ['right', 'left']) for (const cut of ['front', 'vault']) test(`断路：镇店货在${spot === 'right' ? '圆门正下' : '金库左后'}，断${CUTS[cut].name}`, () => {
   const { W, at } = B[spot], c = W.choose(cut, at.x, at.z), T = TUNE;
   assert.equal(c.cut, cut, `该断${CUTS[cut].name}，实际断了 ${c.cut}：${W.judge(cut, at.x, at.z).why}`); assert.equal(c.guarded, cut === 'front' ? 'window' : 'front', '守的是断了以后还开着的那个出口');
   assert.ok(W.gap(cut, at.x, at.z) >= T.far, '离人够远'); assert.ok(c.len - c.base >= T.longer, `多绕 ${(c.len - c.base).toFixed(1)} 米`); assert.ok(c.len <= c.base * T.ratio, `${(c.len / c.base).toFixed(2)} 倍`);
   const want = { 'right-front': 34, 'right-vault': 42, 'left-front': 36, 'left-vault': 37 }[`${spot}-${cut}`]; assert.ok(Math.abs(c.len - want) < 3.5, `新路 ${c.len.toFixed(1)} 米，说明里写的是 ${want} 米`);
+});
+
+test('断圆门：不管从展台哪一面抱起，新路都不超过 47 米（再长，走得慢的人 18 秒回不来）', () => {
+  for (const spot of ['right', 'left']) { const { W, G } = B[spot], t = chaseMap(spot).loot.find((l) => l[0] === 'trophy'), X = G.X(t[1]), Z = G.Z(t[2]); let n = 0;
+    for (const [a, b] of [[0, -1.2], [0, 1.2], [1.2, 0], [-1.2, 0]]) { if (!G.los(X + a, Z + b, X + a, Z + b + 0.001, 0.55)) continue; const c = W.choose('vault', X + a, Z + b); n++; assert.equal(c.cut, 'vault', `${spot} ${a},${b}`); assert.ok(c.len <= 47, `${spot} 站在 ${a},${b}：${c.len.toFixed(1)} 米`); } assert.ok(n >= 2); }
 });
 
 test('断路不改动现场：算完以后三个碰撞盒还是原来的样子', () => {
@@ -87,3 +92,54 @@ test('记账：扑上车', () => {
 });
 test('记账：没碰镇店货，没响铃就从驾驶门开走', () => { const { C, run } = fake(); run.cargo = [{ type: 'cash', value: 500, weight: 1 }]; C.settle(true); assert.deepEqual([run.chase.secs, run.chase.how, run.chase.home, run.chase.near, run.chase.van, run.chase.took], [null, 'door', false, null, 500, false]); });
 test('记账：失手；慢动作里收场也要把快慢还回去', () => { const { S, C, run } = fake(); S.alarm = true; C.slowT = 0.3; S.game.timeScale = TUNE.close.rate; C.settle(false); assert.equal(run.chase.how, 'busted'); assert.equal(S.game.timeScale, 1); });
+
+// ---------------------------------------------------------------- 扑车、掉成色、保安（不搭场景）
+/** 站在车尾前 dz 米、手里抱着镇店货 */
+function atTail(o = {}) {
+  const { S, C } = fake(), item = { type: 'trophy', trophy: true, q: 1 }; Object.assign(S.player, { pos: { x: 4, y: 0, z: 1.2 }, held: { kind: 'art', item }, bag: [], grab: null, busy: null });
+  S.van.at = { x: 4, rear: 0 }; S.input = { btn: () => ({ pressed: false, down: false }) }; S.interact = { active: null }; S.guards = { list: o.guards || [] }; S.grid = o.grid || { los: () => true };
+  C.item = item; C.phase = 'run'; C.pre = 0; C.t = 9; C.squad = Object.assign(Object.create(Squad.prototype), { C, S, T: TUNE, nd: 99, down: 99 }); C.squad.nearest(); C.near = C.squad.nd; C._target(); return { S, C, item };
+}
+test('扑上车：身边 6 米内有保安，点一下就走；躺着的也算；一个都没有才要按住', () => {
+  for (const [stun, dist, tap] of [[0, 4, true], [2, 4, true], [2, 7, false], [0, 7, false]]) { const { C } = atTail({ guards: [{ x: 4 + dist, z: 1.2, stun }] }); C._press(1 / 60); assert.equal(C.canLeap, true); assert.equal(C.tap, tap, `保安${stun ? '躺着' : '醒着'}，${dist} 米`); }
+  const { C } = atTail(); C._press(1 / 60); assert.equal(C.tap, false);
+});
+test('扑上车：隔着墙、隔着卷闸的保安，不算差一点；躺着的也不算', () => {
+  for (const [los, stun, close] of [[true, 0, true], [false, 0, false], [true, 2, false]]) {
+    const { S, C } = atTail({ guards: [{ x: 4, z: 3, stun, state: 'chase' }], grid: { los: () => los } }); S.cancelBusy = () => {}; S.run.cargo = []; C._board = () => {}; C.stage = { leap() {} }; C.leap(); assert.equal(C.phase, 'leap'); assert.equal(!!C.rec.close, close, `看得见 ${los}，躺着 ${!!stun}`); assert.equal(S.game.timeScale, close ? TUNE.close.rate : 1);
+  }
+});
+test('扑上车的提示：没抱镇店货、身上有货，不写“已装 $0”', () => {
+  const { S, C } = atTail(); C.canLeap = true; const t = C.leapT; t.ready(t); assert.equal(t.sub, '抱着镇店货一起走'); S.player.held = null; S.player.bag = [{ type: 'cash' }]; t.ready(t); assert.equal(t.sub, '身上的货一起走');
+  S.player.bag = []; t.ready(t); assert.equal(t.sub, '车厢还是空的'); S.run.cargo = [{ value: 5 }]; S.van.value = 5000; t.ready(t); assert.match(t.sub, /^已装 \$/);
+});
+test('成色：抱起后要掉头，铃响两秒内急转不掉；卷闸刚砸下来撞上去不掉；过了就照掉', () => {
+  const { C } = atTail(); C.ways = { gap: () => 0.3 }; C.cut = 'vault'; C.slamT = 0.58;
+  C.t = 0.2; assert.equal(C.spare(), true, '静半秒里'); C.t = 2.4; assert.equal(C.spare(), true); assert.equal(C.spare('磕到了'), true); C.t = 2.7; assert.equal(C.spare(), false); assert.equal(C.spare('磕到了'), false);
+  C.t = 1; C.ways.gap = () => 3; assert.equal(C.spare('磕到了'), false, '撞的是别处的墙'); C.item = null; assert.equal(C.spare(), false, '抱的不是镇店货');
+});
+/** 断了圆门的现场，和一个派好人的 Squad */
+function vaultCut(fn) {
+  const { W, G, at } = RIGHT; W.bars.vault.on = true; W.bars.window.on = false; G.invalidate();
+  try {
+    const { S, C } = fake(), said = []; S.grid = G; S.player = { pos: { x: at.x, z: at.z }, st: { moveSpeed: 4 }, speedMult: () => 0.8, speed: 3.2 }; S.level = { entries: [{ x: 16, z: 5, in: { x: 13, z: 5 }, s: 1 }] }; S.ui.floatAt = (_p, _c, t) => said.push(t); S.guards = { wave: 1, waveT: 12, base: 4.8, queue: [], list: [] };
+    C.ways = W; C.bars = W.bars; C.cut = 'vault'; C.guarded = 'front'; C.route = W.path(at.x, at.z, 'front'); C._way = () => W.path(S.player.pos.x, S.player.pos.z, 'front'); const Q = new Squad(C); C.squad = Q; Q.assign('front'); fn({ S, C, Q, G, W, at, said });
+  } finally { W.bars.vault.on = false; W.bars.window.on = true; G.invalidate(); }
+}
+test('断圆门：追人的一响铃就进门，先去卷闸外头砸；人快绕出来了，他才离开去追', () => vaultCut(({ S, C, Q, G, W }) => {
+  const q = S.guards.queue.find((x) => x.first); assert.ok(q.t <= 0.5, `${q.t} 秒进门`); const k = q.knock; assert.ok(k.z < W.bars.vault.z0 && k.z > W.bars.vault.z0 - 1, '贴着闸外面'); assert.ok(isFinite(G.dist(G.distField(13, 5, 0.42), k.x, k.z)), '走得到');
+  Q.tick(0.1); assert.ok(q.t <= 0.5, '他进门之前不改时间'); const g = { x: k.x, z: k.z, state: 'knock', stun: 0 }; S.guards.queue = []; S.guards.list.push(g); Q.entered(g, q); assert.equal(g.knock, k);
+  for (let i = 0; i < 8; i++) Q.tick(0.25); assert.ok(g.knock, '人还在金库里，他接着砸'); assert.equal(g.state, 'knock');
+  const p = C.route, far = p.find((v) => v.z < 5); S.player.pos = { x: far.x, z: far.z }; Q.tick(0.3); assert.equal(g.knock, null, '人已经绕到走廊里了'); assert.equal(g.state, 'chase'); assert.equal(Q.late, null);
+}));
+test('断圆门：人一直躲着不出来，他砸到点也会绕过去', () => vaultCut(({ S, Q }) => { const q = S.guards.queue.find((x) => x.first), g = { x: q.knock.x, z: q.knock.z, state: 'knock', stun: 0 }; S.guards.queue = []; S.guards.list.push(g); Q.entered(g, q); S.player.speedMult = () => 0.05; let t = 0; while (g.knock && t < 20) { Q.tick(0.25); t += 0.25; } assert.ok(t <= TUNE.chaser.knock + 0.5, `${t} 秒`); }));
+test('撞闸的保安：贴着门镜头看不见他，所以每轮都要退开一米以上；不能冲进闸里，也不能把自己关在里面', () => vaultCut(({ S, C, Q, W }) => {
+  const q = S.guards.queue.find((x) => x.first), k = q.knock, b = W.bars.vault, bangs = []; assert.ok(k.back > 1, `能退 ${k.back} 米`); S.audio = { play: (n) => n === 'doorbang' && bangs.push(1) }; S.engine = { shake() {} }; S.fx = { emit() {} };
+  const g = { x: k.x, z: k.z - 0.2, vx: 0, vz: 0, yaw: 0, state: 'chase', stun: 0, speed: 1, cool: 0, t: 0 }; Q.entered(g, q); let lo = 9, hi = -9;
+  for (let i = 0; i < 60 * 6; i++) { assert.ok(Q.drive(g, 1 / 60, 9), '这几秒都归这里管'); assert.equal(g.state, 'knock'); if (i > 30) { lo = Math.min(lo, g.z); hi = Math.max(hi, g.z); } }
+  assert.ok(hi <= b.z0 - 0.36, `最近到 ${hi.toFixed(2)}，闸在 ${b.z0}`); assert.ok(hi - lo > 1, `来回 ${(hi - lo).toFixed(2)} 米`); assert.ok(bangs.length >= 4 && bangs.length <= 6, `六秒响 ${bangs.length} 声`);
+  g.state = 'stun'; assert.equal(Q.drive(g, 1 / 60, 9), null, '被闪晕了就走平常那一套');
+}));
+test('起手和收势时滑进卷闸的保安，会被推回原来那一边', () => vaultCut(({ Q, W }) => { const b = W.bars.vault; for (const [z, side] of [[b.z0 + 0.05, -1], [b.z1 - 0.05, 1]]) { const g = { x: 3, z, state: 'recover' }; Q.drive(g, 1 / 60, 5); assert.ok(side < 0 ? g.z <= b.z0 - 0.3 : g.z >= b.z1 + 0.3, `z ${z} → ${g.z}`); } }));
+test('钟先走完才抱：在场的保安一齐愣住，躺着的、正进门的不管', () => vaultCut(({ S, Q, said }) => { S.guards.list = [{ state: 'chase', stun: 0 }, { state: 'windup', stun: 0 }, { state: 'stun', stun: 2 }, { state: 'enter', stun: 0 }]; said.length = 0; Q.startle(); assert.deepEqual(S.guards.list.map((g) => g.state), ['alert', 'alert', 'stun', 'enter']); assert.ok(Math.abs(0.55 - S.guards.list[0].t - TUNE.startle) < 1e-9, 'alert 站满 0.55 秒才追，见 guards.js'); assert.equal(said.length, 2); }));
+test('守正门的：人从侧窗出去以后愣多久，跟着人的脚程走，但有上下限', () => vaultCut(({ S, Q }) => { const k = TUNE.post.wake.front, w = (z, speed) => { S.player.pos = { x: -4, z }; S.player.speed = speed; return Q._wake('front'); }; const fast = w(-8, 3.4), slow = w(-8, 2.4); assert.ok(slow > fast, `慢 ${slow.toFixed(2)}，快 ${fast.toFixed(2)}`); for (const v of [fast, slow, w(-8, 0.1), w(-10, 9)]) assert.ok(v >= k.min && v <= k.max); assert.equal(Q._wake('window'), 0); }));

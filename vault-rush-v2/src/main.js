@@ -8,7 +8,7 @@ import { createScreen } from './core/screen.js';
 import { takeCarried } from './core/carry.js';
 import { syncFull, toggleFull } from './ui/fullscreen.js';
 import { TRIAL } from './trial/flag.js';
-import { record } from './trial/log.js';
+import { record, sync } from './trial/log.js';
 
 const Q = new URLSearchParams(location.search);
 const debug = Q.has('debug');
@@ -80,7 +80,7 @@ class Game {
   }
   /** heist 结束（开车离开或被捕）时调用 */
   async finishHeist(run) {
-    if (TRIAL) { record(this.state.d.chase, run); this.state.save(); return this.go('hub', { mode: 'result' }); } // 先落账再转场：转场时关掉网页也不丢这一单
+    if (TRIAL) { sync(this.state); record(this.state.d.chase, run); this.state.save(); return this.go('hub', { mode: 'result' }); } // 先落账再转场：转场时关掉网页也不丢这一单
     if (run.busted) return this.showResult(run);
     if (!run.cargo.length) { run.empty = true; return this.showResult(run); } // 空车开走：不算成功也不算失败
     await this.go('escape', { run });

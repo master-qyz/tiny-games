@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { Kit } from '../art/kit.js';
 import { box, sphere, cyl, lathe } from './lite.js';
 import { mix } from './looks.js';
+import { TRIAL } from '../trial/flag.js';
+import { lowWall } from '../trial/stageArt.js';
 
 /** 按 16m 分块的合并器：一块一个网格，镜头外的整块剔掉 */
 export class Chunks {
@@ -19,6 +21,7 @@ export function buildWalls(G, pal, L, bankId, tier) {
   const body = pal.wall, deep = mix(pal.wall, '#1a1210', bankId === 5 ? 0.86 : 0.42), panel = mix(pal.wall, bankId === 5 ? '#b9a88c' : '#fff0d0', bankId === 5 ? 0.35 : 0.1), rail = pal.trim, top = mix(pal.wall2, '#d8c4a0', 0.25), inset = mix(pal.wall, '#161010', bankId === 5 ? 0.8 : 0.48), upper = pal.wall2, stripe = mix(pal.wall2, pal.wall, 0.14);
   const pale = bankId === 5 ? '#e2d6c0' : mix(pal.wall2, '#ffffff', 0.2), cap5 = bankId === 5 ? '#cfc2a8' : top;
   const steel = mix('#8fa3a2', pal.wall, 0.14), steelD = mix('#46565a', pal.wall, 0.16), steelT = mix('#b9c6c4', pal.wall, 0.08), STEEL = [0.42, 0.55, 0], TUBE = dark ? [0.6, 0, 0] : 'glow', solid = (c) => c !== undefined && c !== ' ' && c !== '#' && c !== '%';
+  if (TRIAL) lowWall(G); // 侧窗和正门之间那段外墙压低，别挡住沿墙往车尾跑的人
   for (const w of G.walls) {
     const H = w.dir === 'h', len = H ? w.x1 - w.x0 : w.z1 - w.z0, T = H ? w.z1 - w.z0 : w.x1 - w.x0, cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2, e = H ? 0 : -0.004, h = w.h;
     // 局部坐标：u 沿墙，v 垂直墙面（横墙 v>0 朝镜头）

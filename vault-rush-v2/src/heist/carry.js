@@ -265,7 +265,7 @@ export class Carry {
   }
   /** label：立刻飘字（磕碰）；why：持续掉损，约每秒合并飘一次 */
   hurtArt(d, label, why) {
-    const S = this.S, h = S.player.held; if (h?.kind !== 'art') return; const q0 = h.item.q; h.item.q = Math.max(0.3, q0 - d); if (h.item.q === q0) return;
+    const S = this.S, h = S.player.held; if (h?.kind !== 'art') return; if (TRIAL && S.chase.spare(label)) return; const q0 = h.item.q; h.item.q = Math.max(0.3, q0 - d); if (h.item.q === q0) return;
     if (!label) h.acc = (h.acc || 0) + q0 - h.item.q;
     if (label) { S.hud?.flash('art'); S.floatP(`${label} -${Math.max(1, Math.round((q0 - h.item.q) * 100))}%`, 'bad', 0.95); }
     else if (h.warn <= 0 && h.acc > 0.012) { h.warn = TRIAL && S.alarm ? 3 : 1; S.hud?.flash('art'); S.floatP(`${why} -${Math.max(1, Math.round(h.acc * 100))}%`, 'bad', 0.95); h.acc = 0; S.audio.play('goldwobble', { vol: 0.35, rate: 1.5 }); }

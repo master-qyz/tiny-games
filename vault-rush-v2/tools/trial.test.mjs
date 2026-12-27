@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 globalThis.__TRIAL__ = 'chase'; // 小试玩开关，得赶在 state.js 之前立起来，所以下面用动态 import
 const { State } = await import('../src/game/state.js');
-const { KEY, GEAR, PLAY, WAYS, TEN, freshBook, nextPlan, record, firstTen, extras, judge, verdict, copyText } = await import('../src/trial/log.js');
+const { KEY, GEAR, PLAY, WAYS, TEN, freshBook, nextPlan, record, firstTen, extras, judge, verdict, copyText, prizeText, rate, renew, sync } = await import('../src/trial/log.js');
 const REAL = 'vault-rush-save-v2', OLD = 'vault-rush-save-v1';
 
 // ---------- 工具 ----------
@@ -87,12 +87,36 @@ test('标准：只看前十单，加玩的不算', () => {
 test('复制：没打、打一半、打满、加玩，都是看得懂的纯文字', () => {
   const book = freshBook(); assert.match(copyText(book), /打了 0 \/ 10 单[\s\S]*还没有打过/);
   done(book, { secs: 12.4, rate: 'tell' }); done(book, { busted: true }); done(book, { take: false, secs: null, how: 'door' });
-  let t = copyText(book, '（触屏）'); assert.match(t, /打了 3 \/ 10 单/); assert.match(t, /第 1 单，封正门，12\.4 秒扑上车，没被抓，镇店货到手 80%，保安最近 2\.4 米，带走 \$10万，想讲给别人听/); assert.match(t, /第 2 单，.*失手，被抓 4 次，镇店货丢了/); assert.match(t, /第 3 单，没封路，没响铃，驾驶门开走/); assert.match(t, /（触屏）$/);
-  for (let i = 3; i < 12; i++) done(book); t = copyText(book); assert.match(t, /十单打完/); assert.match(t, /加玩的，不算进上面四条：\n第 11 单/);
+  let t = copyText(book, '（触屏）'); assert.match(t, /打了 3 \/ 10 单/); assert.ok(!/标准|过了|没过|还没定/.test(t), '没打满十单不给看标准'); assert.match(t, /第 1 单，封正门，12\.4 秒扑上车，没被抓，镇店货到手 80%，保安最近 2\.4 米，带走 \$10万，想讲给别人听/); assert.match(t, /第 2 单，.*失手，被抓 4 次，镇店货丢了/); assert.match(t, /第 3 单，没封路，没响铃，驾驶门开走/); assert.match(t, /（触屏）$/);
+  for (let i = 3; i < 12; i++) done(book); t = copyText(book); assert.match(t, /十单打完/); assert.equal(t.match(/（标准：/g).length, 4); assert.match(t, /加玩的，不算进上面四条：\n第 11 单/);
   for (const bad of ['undefined', 'null', 'NaN', '[object', '<', 'trophy', '宝物', '镇馆之宝']) assert.ok(!t.includes(bad), `不该出现 ${bad}`);
 });
 
+test('失手那一单，镇店货已经在车上：不写“到手”，写保住六成', () => {
+  const book = freshBook(), r = done(book, { busted: true, home: true }); assert.equal(r.home, true); assert.equal(prizeText(r), '在车上，保住六成'); const t = copyText(book); assert.match(t, /镇店货在车上，保住六成/); assert.ok(!t.includes('到手'));
+});
+test('钟先走完才去拿的单子：标准照旧，旁边另写从抱起算有几单在时限里', () => {
+  const book = freshBook(); done(book, { secs: 22, takeSecs: 12, clock: true }); done(book, { secs: 30, takeSecs: 20, clock: true }); for (let i = 0; i < 8; i++) done(book, { secs: 12, takeSecs: 12.5 });
+  const x = of(book, 'secs'); assert.equal(x.n, 8); assert.match(x.note, /有 2 单.*1 单在 8 到 18 秒里/); assert.match(copyText(book), /有 2 单是钟先走完才去拿的/); const none = freshBook(); done(none); assert.equal(of(none, 'secs').note, '');
+});
+test('评价：再点一下是收回', () => { const book = freshBook(), r = done(book), v = book.rev; rate(book, r, 'ok'); assert.equal(r.rate, 'ok'); rate(book, r, 'tell'); assert.equal(r.rate, 'tell'); rate(book, r, 'tell'); assert.equal(r.rate, null); assert.equal(book.rev, v + 3, '每改一回都记一笔，别的标签页才认得出哪边新'); });
+
 // ---------- 存档 ----------
+/** 同一个浏览器里开两个标签页：两份 State 共用一个存储 */
+function tabs() { const store = new SpyStore(), a = new State(store), b = new State(store); a.load(); b.load(); return { a, b, kept: () => JSON.parse(store.m.get(KEY)).chase }; }
+const oneMore = (s) => { sync(s); done(s.d.chase); s.save(); }; // main.js 的 finishHeist 就是这么三步
+test('两个标签页：旧页自动存盘，不会把新页打的几单盖掉，还会跟着换成新的', () => {
+  const { a, b, kept } = tabs(); oneMore(a); assert.equal(kept().n, 1); for (let i = 0; i < 3; i++) oneMore(b); assert.equal(kept().n, 4); assert.equal(a.d.chase.n, 1);
+  a.save(); assert.equal(kept().n, 4, '旧页存一次盘，四单还在'); assert.equal(a.d.chase.n, 4, '旧页手里也换成新的了'); oneMore(a); assert.equal(kept().n, 5); assert.deepEqual(kept().runs.map((r) => r.i), [1, 2, 3, 4, 5]);
+});
+test('两个标签页：一边打完一单，另一边正好也打完，两单都记上', () => { const { a, b, kept } = tabs(); oneMore(a); oneMore(b); assert.deepEqual(kept().runs.map((r) => r.i), [1, 2]); });
+test('两个标签页：清掉重来以后，旧页那本盖不回来；评价也不会被盖掉', () => {
+  const { a, b, kept } = tabs(); for (let i = 0; i < 3; i++) oneMore(b); a.save(); rate(b.d.chase, b.d.chase.runs[2], 'tell'); b.save(); a.save(); assert.equal(kept().runs[2].rate, 'tell');
+  renew(b.d.chase); b.save(); assert.equal(kept().n, 0); a.save(); assert.equal(kept().n, 0, '旧页还捏着三单，存盘时换成清空后的'); assert.equal(a.d.chase.n, 0); oneMore(a); assert.equal(kept().n, 1);
+});
+test('两个标签页：老版本留下的账本没有这两个数，也读得了、比得出', () => {
+  const store = new SpyStore({ [KEY]: '{"v":1,"settings":{},"seen":{},"chase":{"v":1,"n":0,"runs":[],"queue":["vault-left"],"last":null}}' }), a = new State(store), b = new State(store); a.load(); b.load(); oneMore(b); a.save(); assert.equal(JSON.parse(store.m.get(KEY)).chase.n, 1);
+});
 const real = JSON.stringify({ v: 1, cash: 987654, level: 9, up: { backpack: 1 }, biz: { a: 3 }, seen: { door_1: true }, settings: { music: 0.2, sfx: 0.3, quality: 'low', tier: 'low', shake: 0.5, junk: 7 }, last: 5 });
 test('存档：从头玩到尾，一次都不写正式存档，也不碰 V1', () => {
   const store = new SpyStore({ [REAL]: real, [OLD]: '{"v":1,"cash":5}' }), s = new State(store); s.load();
@@ -128,4 +152,9 @@ test('开单：不管要哪家银行，都是同一套固定条件', () => {
 // ---------- 正式版不受影响 ----------
 test('src/trial 里被正式文件引用的模块，顶层只写字面量（否则开关关着时成品会变）', () => {
   for (const f of ['log.js', 'help.js']) for (const line of readFileSync(new URL(`../src/trial/${f}`, import.meta.url), 'utf8').split('\n')) if (/^(export )?const \w+ = /.test(line) && !/=>/.test(line)) assert.ok(!/\w\(|\bnew /.test(line.replace(/\/\/.*$/, '').replace(/'[^']*'/g, "''")), `${f}: ${line.slice(0, 80)}`);
+});
+test('打包：开关开着时不许往正式版的目录里构建；build:pages 自己会把开关关掉', async () => {
+  process.env.VITE_TRIAL = 'chase'; const { default: conf } = await import('../vite.config.js'), page = conf.plugins.find((p) => p.name === 'trial-page'), root = new URL('..', import.meta.url).pathname, go = (outDir) => page.configResolved({ command: 'build', root, build: { outDir } });
+  assert.throws(() => go('../docs/vault-rush-v2'), /不能往正式版的目录里构建/); assert.throws(() => go('/tmp/x/vault-rush-v2/'), /不能/); go('../docs/vault-rush-chase'); go('dist'); page.configResolved({ command: 'serve', root, build: { outDir: 'dist' } });
+  const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')); assert.match(scripts['build:pages'], /^VITE_TRIAL= vite build /); assert.match(scripts['build:chase'], /^VITE_TRIAL=chase .*vault-rush-chase/);
 });
