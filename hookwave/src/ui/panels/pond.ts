@@ -28,7 +28,7 @@ registerPanel('pond', (c) => {
   /** Pip 给每条都起了名，都叫 Steve */
   const steve = (i: number) => (i ? T`Steve ${i + 1}` : t('Steve'));
   function stock() {
-    const A = all(), key = A.map((f) => f.uid).join(); if (key === drawn) return; drawn = key; const big = Math.max(1, ...A.map((x) => x.len)), k = phone() ? 0.31 : 1;
+    const A = all(), key = A.map((f) => f.uid).join(); if (key === drawn) return; drawn = key; const big = Math.max(1, ...A.map((x) => x.len)), k = phone() ? 0.42 : document.querySelector('.bp-small') ? 0.62 : 1;
     swim = A.map((f, i) => { const w = Math.round((110 + 190 * Math.sqrt(f.len / big)) * k), o = swim.find((q) => q.uid === f.uid), body = h('span', null, pic(c, f.sp, w, w / 2, { gold: f.gold })), e = h('button.aq-f', { 'data-f': f.uid, 'data-first': f.uid === sel, 'aria-label': `${SPECIES_MAP.get(f.sp)!.name}, ${steve(i)}`, onclick: () => { sel = f.uid; joy = 0.8; c.string.pluck(0.5, 0.7); draw(); } }, body, h('small', null, h('b', null, steve(i)))); const r = (i * 0.618 + 0.21) % 1; return { e, body, uid: f.uid, x: o?.x ?? 0.12 + 0.76 * ((i * 0.38 + 0.18) % 1), y: o?.y ?? 0.16 + 0.62 * r, v: (0.028 + 0.018 * ((i * 0.77) % 1)) * (i % 2 ? -1 : 1), face: i % 2 ? -1 : 1, z: 0.62 + 0.38 * ((i * 0.47 + 0.3) % 1), w, p: i * 1.7 }; });
     water.replaceChildren(...swim.map((q) => q.e)); place(0);
   }

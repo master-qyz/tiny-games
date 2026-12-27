@@ -8,7 +8,7 @@ export const COVER_GLOW = /* glsl */ `
     float e2 = ex / (1.0 + 0.35 * ex); col = mix(col, col * 0.35, fm2 * uNight); col += (uGlow * vec3(0.35, 0.42, 1.0) * e2 * 0.55 + uGlow * e2 * e2 * 1.15 + vec3(0.6, 0.9, 1.0) * pow(e2, 5.0) * 0.35) * mix(0.06, 1.0, uNight); }
   if (uKind.w > 0.0 && sh.y < 60.0) { // 静海的岸线：贴岸一道细亮的荧光，往外散成一层薄青，跟着小节慢慢明暗
     float q = max(sh.y, 0.0) + (gm.b - 0.5) * 7.0, g1 = texture2D(uFoamT, p0 * 0.21 + sl * 0.05).g, g2 = texture2D(uFoamT, p0 * 0.051 + uWnd.zw * 0.01).b, pul = 0.72 + 0.28 * sin(uTime * 0.7 - sh.y * 0.16 + g2 * 5.0);
-    float e = exp(-max(q, 0.0) * 0.55) * (0.5 + 0.9 * g1) + exp(-max(q, 0.0) * 0.085) * (0.05 + 0.4 * smoothstep(0.45, 0.8, g2) * g1); col += vec3(0.05, 0.62, 0.55) * e * pul * uKind.w; }
+    float e = exp(-max(q, 0.0) * 0.55) * (0.5 + 0.9 * g1) + exp(-max(q, 0.0) * 0.032) * (1.0 - smoothstep(30.0, 60.0, q)) * (0.15 + 0.45 * smoothstep(0.42, 0.78, g2) * g1); col += vec3(0.05, 0.62, 0.55) * e * pul * uKind.w; }
 `;
 
 /** 冰封（霜天派、霜门）：三层裂纹做视差，透出下面的水色；雪粉按噪声堆积，边缘有厚度亮边 */

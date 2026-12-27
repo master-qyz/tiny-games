@@ -90,7 +90,7 @@ export function createSeabed(engine: Engine, region: RegionDef, field: () => Lan
     fragEmissive: `totalEmissiveRadiance += uGlow * vC.rgb * smoothstep(0.7, 1.25, vK) * ${glow}.0 * (vC.w <= 0.0 ? 0.25 : 1.6) ; totalEmissiveRadiance += diffuseColor.rgb * diffuseColor.rgb * uFl * (vC.w > 0.0 ? 0.2 : 0.06);` });
   // 法线也要随实例旋转
   { const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey(); mat.onBeforeCompile = (s, r) => { prev.call(mat, s, r); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(vec3(dot(mA.xyz, objectNormal), objectNormal.y * mB.y, dot(mC.xyz, objectNormal)));'); }; mat.customProgramCacheKey = () => key + '|inst'; }
-  const seed = new Rng(region.order * 97), cap = q === 'low' ? 260 : q === 'mid' ? 560 : 1100, STRIDE = 16;
+  const seed = new Rng(region.order * 97), cap = q === 'low' ? 260 : q === 'mid' ? 560 : 1100, STRIDE = 16, far = q === 'low' || q === 'mid' ? 0.75 : 1; // 中低档铺近一些：铺到老远会把实例上限占满，截断又不分远近，反而让脚下秃一块
   const layers = rules.map((r) => { const g = MAKE[r.k](seed.fork(r.k), q === 'high' || q === 'ultra'), buf = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * STRIDE), STRIDE, 1); buf.setUsage(THREE.DynamicDrawUsage); for (const [n, o] of [['mA', 0], ['mB', 4], ['mC', 8], ['iC', 12]] as const) g.setAttribute(n, new THREE.InterleavedBufferAttribute(buf, 4, o)); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = false; m.name = r.k; m.visible = false; group.add(m); return { r, g, buf, m }; });
   // 热泉的烟
   const vi = rules.findIndex((r) => r.k === 'vent'), PUFF = 9, pg = new THREE.InstancedBufferGeometry(), pb = new THREE.InstancedBufferAttribute(new Float32Array(40 * PUFF * 4), 4); let plume: THREE.Mesh | null = null;
@@ -119,7 +119,7 @@ export function createSeabed(engine: Engine, region: RegionDef, field: () => Lan
     group,
     update(_env, f) {
       const cam = f.camera, cx = cam.position.x, cz = cam.position.z, ci = Math.floor(cx / CELLM), cj = Math.floor(cz / CELLM); if (cam.position.y > 90) { for (const l of layers) l.m.visible = false; if (plume) plume.visible = false; sig = -1; return; }
-      const vk = lerp(1, 0.55, clamp((cam.position.y - 0.4) / 2)); uR.value = vk; // 眼睛在水面上时隔着水看，远处的省掉
+      const vk = lerp(1, 0.55, clamp((cam.position.y - 0.4) / 2)) * far; uR.value = vk; // 眼睛在水面上时隔着水看，远处的省掉
       fr.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); let budget = f.frame < 3 ? 400 : 2, h = 17; const vis: Cell[] = [];
       for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) { const X = (ci + i + 0.5) * CELLM, Z = (cj + j + 0.5) * CELLM; if (Math.hypot(X - cx, Z - cz) > R + 12) continue; const k = key(ci + i, cj + j); let c = cells.get(k); if (!c) { if (budget-- <= 0) continue; c = make(ci + i, cj + j); cells.set(k, c); } if (c.n.every((v) => !v)) continue; sph.center.set(X, c.y * 0.6, Z); sph.radius = 18 - c.y * 0.5; if (!fr.intersectsSphere(sph)) continue; const dx = Math.max(0, Math.abs(X - cx) - 12), dz = Math.max(0, Math.abs(Z - cz) - 12); c.d = Math.max(0, Math.hypot(dx, dz) - 2); vis.push(c); h = Math.imul(h, 31) + (k & 0xffffff); } h = Math.imul(h, 31) + Math.round(cx / 2) * 4099 + Math.round(cz / 2) + Math.round(vk * 20) * 7919; vis.sort((a, b) => a.d - b.d);
       if (cells.size > 420) for (const [k] of cells) { cells.delete(k); if (cells.size <= 300) break; }

@@ -13,13 +13,13 @@ export class Targets {
   constructor(private d: ViewDeps, hush: boolean) {
     this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage); this.g.setAttribute('iA', this.a); this.g.setAttribute('iB', this.b);
     this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: uni({ uC: { value: hush ? new THREE.Vector3(1, 0.05, 0.09) : new THREE.Vector3(0.93, 1, 0.05) } }),
-      vertexShader: 'attribute vec4 iA; attribute vec3 iB; varying vec2 vUv; varying vec3 vB; void main() { vUv = (uv * 2.0 - 1.0) * 1.7; vB = iB; vec4 v = viewMatrix * vec4(iA.xyz, 1.0); v.xy += (uv * 2.0 - 1.0) * 1.7 * max(iA.w, -v.z * 0.022); gl_Position = projectionMatrix * v * step(0.004, iB.x); }',
+      vertexShader: 'attribute vec4 iA; attribute vec3 iB; varying vec2 vUv; varying vec3 vB; void main() { vUv = (uv * 2.0 - 1.0) * 1.7; vB = iB; vec4 v = viewMatrix * vec4(iA.xyz, 1.0); v.xy += (uv * 2.0 - 1.0) * 1.7 * clamp(iA.w, -v.z * 0.022, -v.z * 0.075); gl_Position = projectionMatrix * v * step(0.004, iB.x); }',
       // iB：x 显隐，y 剩多少血，z 打掉后散开到哪儿（0~1）
       fragmentShader: `${COMMON} uniform vec4 uBeat; uniform vec3 uC; varying vec2 vUv; varying vec3 vB;
       float ln(float d, float w) { float f = fwidth(d); return 1.0 - smoothstep(w, w + f * 1.4, abs(d)); }
       void main() { float r = length(vUv), an = atan(vUv.y, vUv.x), R = 1.0 + 0.6 * vB.z; float da = abs(fract(an * 1.2732 + uTime * 0.35) - 0.5), dash = smoothstep(0.34, 0.3, da), hp = step(fract(0.25 - an * 0.159155), vB.y);
-        float k = ln(r - R, 0.045) * mix(dash, 1.0, vB.z) + ln(r - R * 0.84, 0.022) * hp * (1.0 - vB.z) + 0.1 * exp(-pow((r - R) * 7.0, 2.0)); k *= vB.x * (1.0 - vB.z); if (k < 0.004) discard;
-        float a = min(1.0, k); gl_FragColor = vec4(uC * k * mix(3.4, 1.7, uNight) * (0.86 + 0.14 * sin(uTime * 2.4) + 0.14 * uBeat.x), a * 0.85); }` });
+        float k = ln(r - R, 0.022) * mix(dash, 1.0, vB.z) + ln(r - R * 0.86, 0.01) * hp * (1.0 - vB.z) + 0.07 * exp(-pow((r - R) * 8.0, 2.0)); k *= vB.x * (1.0 - vB.z); if (k < 0.004) discard;
+        float a = min(1.0, k); gl_FragColor = vec4(uC * k * mix(2.4, 1.5, uNight) * (0.86 + 0.14 * sin(uTime * 2.4) + 0.14 * uBeat.x), a * 0.85); }` });
     this.o = fxMesh(this.g, this.m, 8); this.o.name = 'targets'; this.o.visible = false; d.engine.scene.add(this.o);
   }
   update(f: FrameInfo, s: FightState) {

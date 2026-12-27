@@ -25,9 +25,11 @@
 - 在排队：run-e（zz 临时剧本，跑完删）、run-g（giant voyage）、run-h（touch 手机）。
 - 10:12 看过图：终章 Atlas 一、三段（人站在外廊，眼睛与弦都在画里）、手机横屏 15 屏（无按钮出屏）、Freestyle 新面板全程、海上改样子、起鱼小卡与字幕。离开搏鱼时顺手停掉倒数的大数字。
 - 全量 vitest：888 过 / 1 跳过。
-- 在跑最后一遍：`.shots/loop/run-i.log`（voyage 打到结算、loop 从头到尾）。
+- 10:35 最后一遍从头到尾跑通，零控制台错误、全部 expect 过：开场三条 → 归岛 → 参赛证 → 出海搏一条 → 靠港 → 换海 → Headliner（loop）；Freestyle 三海 21 站打到结算再回渡口（voyage:n=70）。拼图 `.shots/loop/final.jpg`。
+- 这一轮完工。没做的：真显卡上的帧率与 ultra 档、真手柄、真浏览器切后台只在脚本里模拟过。
 ## 请求
 - 画面（天空、海）：`--q=high` 晴天上午的海与天偏白、远岛发灰，比 low 还淡（`.shots/loop/robust/05-q-high.png`）。
 - 面板（Mirage 的货箱）：960×540 时第一行竿名被标题下那根弦压住一截（`.shots/loop/finds/17-market.png`）。
+- 面板（Freestyle 结算）：960×540 时最底下那排 Loops 被页脚压住（`.shots/loop/final/voyage/11-over.png`）。
 - 数据：Skysea 市场的掌柜（nimbus 的头衔与 SHOPS.skysea.keeper=biscuit）仍对不上。
 - 已由主循环这边改掉的界面小事见「接力」。

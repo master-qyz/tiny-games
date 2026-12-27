@@ -1,6 +1,7 @@
 # 面板·巡演与图鉴（panels/{chart,quest,dex,named,records}.*）
-- **能用了**：Chart、Quests、Gigs、Fish-dex（Fish / Chains / Legends）、Records（Gold Discs / Awards / Sizes）全部重写，编译过，1180×820 与 844×390 拍过图、改过三轮。
-- **正在做**：960×540、1440×900、伪语言 `lang=xx` 的查漏；成片放 `.shots/final/ui/tour-*.png`。
+- **做完了**：Chart、Quests、Gigs、Fish-dex（Fish / Chains / Legends）、Records（Gold Discs / Awards / Sizes）全部重写；1180×820、1440×900、960×540、844×390 与伪语言 `lang=xx` 都拍图看过，改了六轮。成片在 `.shots/final/ui/tour-*.png`。
+- **没做**：拖动、双指、滚轮和键盘走位没有真机试过（只看过截图）；没有在真实游戏流程里走一遍；中日韩字体下的排版没有拍图。
+- **下一步**：在真实流程里点一遍 Chart 的 Sail there / Set course / Follow the light；伪语言下 Quests、Chart 底栏按钮很长时会压到歌单与海报的边，真译文若也这么长再收。
 - `src/ui/rubbing.ts` 已删（没有人再引用）。
 
 ## 文件

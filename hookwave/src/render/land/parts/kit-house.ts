@@ -92,6 +92,11 @@ export function awning(K: Kit, x: number, y: number, z: number, w: number, d: nu
 }
 // ───────────── 屋顶 ─────────────
 export interface RoofO { k: RoofKind; c: C3; l: number; pitch?: number; over?: number; trim: C3; /** 山墙色 */ wall?: C3; wallL?: number; thick?: number; turn?: boolean; deck?: boolean; gwin?: boolean }
+/** 厚雪：坡屋顶上半截盖一床雪被，下沿波浪、边上鼓起来，露出一截彩色屋檐。局部坐标同 roof()，q(x,t,up) 给屋面上的点 */
+function snowRoof(K: Kit, X: number, q: (x: number, t: number, up: number) => V3, th: number, seed: number) {
+  const { g } = K, nu = K.low ? 6 : Math.max(8, Math.round(X * 3)), nv = 5, a = seed * 6.28, lo = (x: number) => 0.2 + 0.075 * Math.sin(x * 1.9 + a) + 0.05 * Math.sin(x * 4.3 + a * 2.7); g.pen(hx('#F4FAFF', 0.86), M.SNOW, { jit: 0 });
+  g.grid(nu, nv, (u, v) => { const x = (u - 0.5) * 2 * (X - 0.06), l = lo(x), j = Math.round(v * nv), t = l + (1 - l) * [0, 0.05, 0.16, 0.5, 0.8, 1][j]!, e = Math.min(1, (j === 0 ? 0 : j === 1 ? 0.72 : 1) * Math.min(1, 0.35 + Math.min(u, 1 - u) * nu * 0.65)); return q(x, t, th + 0.02 + 0.3 * e); }, { su: X * 2, sv: 4 });
+}
 /** 平顶矩形 w×d，檐口在 y=0。返回最高处 */
 export function roof(K: Kit, w: number, d: number, o: RoofO): number {
   const { g } = K, ov = o.over ?? 0.45, th = o.thick ?? 0.16, P = o.pitch ?? 0.6;
@@ -99,7 +104,7 @@ export function roof(K: Kit, w: number, d: number, o: RoofO): number {
   if (o.turn) { let r = 0; at(K, 0, 0, 0, Math.PI / 2, () => { r = roof(K, d, w, { ...o, turn: false }); }); return r; }
   const slope = (a: V3, b: V3, c: V3, e: V3) => { g.pen(o.c, o.l, { jit: 0.02 }); g.sheet(a, b, c, e, 1.8); };
   if (o.k === 'gable') { const D = d / 2 + ov, h = (d / 2) * P, X = w / 2 + ov * 0.8, ye = -ov * P;
-    for (const s of [1, -1]) { const q = (x: number, t: number, up: number): V3 => [x * s, ye + (h - ye) * t + up, s * D * (1 - t)]; slope(q(-X, 0, th), q(X, 0, th), q(X, 1, th), q(-X, 1, th)); g.pen(mul3(o.trim, 0.8), M.PAINT); g.poly([q(X, 0, 0), q(-X, 0, 0), q(-X, 1, 0), q(X, 1, 0)]); g.pen(o.trim, M.PAINT, { jit: 0 }); g.beam(q(-X, 0, th * 0.4), q(X, 0, th * 0.4), 0.14, 0.24); }
+    for (const s of [1, -1]) { const q = (x: number, t: number, up: number): V3 => [x * s, ye + (h - ye) * t + up, s * D * (1 - t)]; slope(q(-X, 0, th), q(X, 0, th), q(X, 1, th), q(-X, 1, th)); g.pen(mul3(o.trim, 0.8), M.PAINT); g.poly([q(X, 0, 0), q(-X, 0, 0), q(-X, 1, 0), q(X, 1, 0)]); g.pen(o.trim, M.PAINT, { jit: 0 }); g.beam(q(-X, 0, th * 0.4), q(X, 0, th * 0.4), 0.14, 0.24); if (K.S.id === 'aurora') snowRoof(K, X, q, th, K.R.next()); }
     g.pen(o.trim, M.PAINT, { jit: 0 }); for (const e of [1, -1]) for (const s of [1, -1]) g.beam([e * X, ye + th * 0.4, s * D], [e * X, h + th * 0.4, 0], 0.13, 0.3); g.pen(mul3(o.c, 0.8), M.PAINT); g.beam([-X - 0.04, h + th + 0.03, 0], [X + 0.04, h + th + 0.03, 0], 0.26, 0.14);
     for (const e of [1, -1]) { g.pen(o.wall ?? o.trim, o.wallL ?? M.SIDING, { jit: 0 }); g.push(); g.move((e * w) / 2, 0, 0); g.rotY((e * Math.PI) / 2); const n = 4; for (let i = -n; i < n; i++) { const a = (i / n) * (d / 2), b = ((i + 1) / n) * (d / 2), ha = h * (1 - Math.abs(i / n)), hb = h * (1 - Math.abs((i + 1) / n)); const p: V3[] = [[a, 0, 0], [b, 0, 0]]; if (hb > 0.01) p.push([b, hb, 0]); if (ha > 0.01) p.push([a, ha, 0]); g.poly(p, { along: [1, 0, 0], off: [a, 0] }); } if (o.gwin !== false && h > 1.5) { const r = Math.min(0.55, h * 0.22); g.pen(K.S.glass, M.GLASS, { glow: night(K.S.glow), z: K.R.next() }); g.at(0, h * 0.42, 0.03, 0, () => g.poly(Array.from({ length: 12 }, (_, i) => [Math.cos((i / 12) * 6.2832) * r, Math.sin((i / 12) * 6.2832) * r, 0] as V3))); g.pen(o.trim, M.PAINT); g.torus(0, h * 0.42, 0.04, r, 0.06, 12, 4); g.box(0, h * 0.42 - r, 0.05, 0.045, r * 2, 0.04, 51); } g.pop(); }
     return h + th; }

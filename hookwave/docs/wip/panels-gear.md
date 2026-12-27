@@ -1,8 +1,9 @@
 # 面板·装备构筑（panels/{fishshop,gear,loadout,school,soul,ship,shared,practice} 与 gear-art / ship-art / stock-art / school-pick）
 随改随更新。
-- 1180×820 八个面板与全部子页都看过图、改过三轮；844×390 看过一轮并改过，正在看 1440×900、960×540、`?lang=` 长文字。
-- 这一轮改掉的：Workshop 说明搬到左边暗处、不再盖住竿与轮（各件镜头远近不同，见 `ZOOM`）；Loadout 牌子不压竿；三选一换成满色三条；唱机放大、船伸出水面；冰桶里的鱼与猫放大；Sound Check 屏幕有海、一打开就在演示。
-- 下一步：成片放 `.shots/final/ui/gear-*.png`。
+- 八个面板与全部子页都看过图、改过六轮：1180×820、1440×900、960×540、844×390，1920×1080 抽查 Loadout 与 Boatyard，`?lang=xx` 查过 1180×820 全部与 844×390 四屏。成片在 `.shots/final/ui/gear-<宽>-*.png`。
+- `node .shots/pg-act.mjs` 真点一遍：练习开始、换预设、装采样、三选一、买与装、一键最好、淬炼、改装、换漆、卖鱼，命令都生效、无报错。
+- 没做完：手机与 960 宽的调音台旋钮只有约 45×41，够不到 48；伪语言在手机 Workshop 说明区会挤（页签折成两行时）；真词典、实体手柄、真触屏没试。
+- 给别人的提醒：`gl()` 小图标的宽高是写在元素上的 em，CSS 里写 width 不管用，要改 `font-size`。
 
 ## 接口
 - Sound Check 面板 id：`soundcheck`。`arg` = 手法名，或成绩 `{ tech, speed, hits, tries, best }`（打完再打开时带上，会显示这一轮几对几）。开始时关掉所有面板并发 `act('practice:<手法>:<slow|mid|full>')`，陪练由主控接。
