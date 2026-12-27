@@ -59,7 +59,7 @@ function hand(api) {
     async tapXY(x, y) { if (how === 'touch') { await touch('touchStart', [[x, y]]); await wait(30); await touch('touchEnd', []); } else { await page.mouse.move(x, y); await page.mouse.down(); await wait(20); await page.mouse.up(); } await step(0.1); await wait(60); },
     /** 按 data-f 按一个钮。键盘与手柄沿方向键一步步走过去再确认 */
     async press(f, { hold = 0, opt: soft = false } = {}) {
-      const s = await ev((f) => __U.spot(f), f); if (!s) { if (!soft) K.say(false, `找不到「${f}」：${(await ev(() => __U.ids())).slice(0, 40).join(' ')}`); return false; }
+      let s = await ev((f) => __U.spot(f), f); for (let i = 0; !s && !soft && i < 10; i++) { await wait(120); s = await ev((f) => __U.spot(f), f); } /* 机器忙的时候进场动画还停在透明的第一帧 */ if (!s) { if (!soft) K.say(false, `找不到「${f}」：${(await ev(() => __U.ids())).slice(0, 40).join(' ')}`); return false; }
       if (how === 'keys' || how === 'pad') {
         for (let i = 0; i < 60; i++) { const n = await ev((f) => __U.toward(f), f); if (n === '') break; if (!n) { K.say(false, `方向键走不到「${f}」`); return false; } await K.key(n); }
         if ((await ev((f) => __U.toward(f), f)) !== '') { K.say(false, `方向键没走到「${f}」`); return false; }

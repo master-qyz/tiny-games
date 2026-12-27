@@ -13,7 +13,7 @@ const stay = (n: Named, o: { x: number; z: number; on: boolean }, y: number, dt:
 
 /** Put It on My Tab：平时随便赊，月底一笔一笔盖章 */
 const qianzhe = (): Rule => {
-  const TOP = 8, MONTH = 17; let K = 1, owe = 0, credit = 0, day = 0, st = 0, t = 0, no = 0, i = 0, N = 0, gap = 0.8, WIN = 0.21, bad = 0, treat = 0, last = false, paid = false; const O = { x: 0, z: 0, on: false };
+  const TOP = 8, MONTH = 15; let K = 1, owe = 0, credit = 0, day = 0, st = 0, t = 0, no = 0, i = 0, N = 0, gap = 0.8, WIN = 0.21, bad = 0, treat = 0, last = false, paid = false; const O = { x: 0, z: 0, on: false };
   const book = (n: Named) => n.gauge('owe', tr('Tab'), 'pips', owe, TOP, { warn: owe >= 6 });
   const pay = (n: Named, v: number) => { n.S.hurtK = K; n.punish(v); n.S.hurtK = 0; };
   const open = (n: Named, end = false) => { st = 1; t = 0; i = 0; bad = 0; no++; O.on = false; last = end; N = Math.max(1, Math.min(TOP, owe)); gap = (N > 5 ? 0.66 : 0.76) * (1 + (n.ease - 1) * 0.6); n.noGauge('day'); n.say(end ? PP(N, 'Last bill! Strike {0} stamp.', 'Last bill! Strike {0} stamps.') : PP(N, 'Bill time! Strike {0} stamp.', 'Bill time! Strike {0} stamps.'), 3); n.fx('coin.many'); };
@@ -21,18 +21,18 @@ const qianzhe = (): Rule => {
   return {
     init(n) { K = n.S.hurtK; n.S.hurtK = 0; WIN *= n.ease; book(n); },
     step(n, dt, inp) {
-      const f = n.fish, b = n.S.b; n.vul = st ? 0 : treat > 0 ? 1.7 : 0.5; if (treat > 0) treat -= dt; if (n.s.phase !== 'fight') { if (st && !last) { st = 0; n.noMark('z*'); n.noGauge('bill'); } return; }
+      const f = n.fish, b = n.S.b; n.vul = st ? 0 : treat > 0 ? 1.6 : 0.4; if (treat > 0) treat -= dt; if (n.s.phase !== 'fight') { if (st && !last) { st = 0; n.noMark('z*'); n.noGauge('bill'); } return; }
       if (!st) {
         if (treat <= 0) day += dt; n.gauge('day', tr('Bill due'), 'bar', clamp(day / MONTH), 1, { warn: day > MONTH - 3 });
-        if (inp.reel && n.idle && owe < TOP && (credit += dt) > 1.25) { credit = 0; owe++; n.chip(0.016); book(n); n.fx('coin.one'); n.fx('ink.mark', 0.6, { x: f.x, y: 0.6, z: f.z }); n.say([tr('Take now, pay later.'), tr('Put it on the tab.'), tr('Written down. No rush.')][owe % 3]!, 2); }
+        if (inp.reel && owe < TOP && (credit += dt) > 1.6) { credit = 0; owe++; n.chip(0.016); book(n); n.fx('coin.one'); n.fx('ink.mark', 0.6, { x: f.x, y: 0.6, z: f.z }); n.say([tr('Take now, pay later.'), tr('Put it on the tab.'), tr('Written down. No rush.')][owe % 3]!, 2); }
         if (n.idle && owe >= 5) n.st.coach = { k: `e${no}_${owe}`, hand: 'free' };
-        if (!n.idle || (day < MONTH && owe < TOP)) return; if (!owe) { day = 0; treat = 5; n.chip(0.05); n.posture(20); n.fx('gold.ring', 1.2); n.say(tr('You owe nothing?! It needs a minute.')); return; } open(n);
+        if (!n.idle || (day < MONTH && owe < TOP)) return; if (!owe) { day = 0; treat = 2; n.chip(0.02); n.posture(20); n.fx('gold.ring', 1.2); n.say(tr('You owe nothing?! It needs a minute.')); return; } open(n);
       }
       // 月底：一章一章落下来，圈合拢就顿
       n.hush(1.4); n.safe(); t += dt; const at = 1.35 + i * gap; b.pull = 0.5; stay(n, O, -1.2, dt); b.anim = 'swim'; n.gauge('bill', tr('Stamps'), 'pips', i, N);
       const [rx, rz] = n.right; for (let k = 0; k < N; k++) { const v = (k - (N - 1) / 2) * 1.5, x = f.x + rx * v, z = f.z + rz * v; if (k < i) { n.mark('z' + k, { kind: 'glyph', ch: tr('PAID'), x, y: 1.4, z, r: 0.55, a: 0.75, hue: 'red' }); n.noMark('zr' + k); continue; } n.mark('z' + k, { kind: 'glyph', ch: tr('OWED'), x, y: 1.4, z, r: 0.55, a: k === i ? 1 : 0.4, hue: 'ink' }); if (k === i) { const u = clamp(1 - (at - t) / (i ? gap : 1.35)); n.mark('zr', { kind: 'ring', x, y: 1.4, z, r: 0.7 + 1.9 * (1 - u), a: 1, hue: Math.abs(t - at) < WIN ? 'gold' : 'white', v: u }); } }
       n.st.coach = { k: `z${no}_${i}`, at: n.s.t + at - t, win: WIN, lean: [0, 0], hand: 'free' };
-      if (t > at + WIN) { bad++; pay(n, 0.85); n.fx('ink.burst', 0.9); n.say(tr('Missed a stamp. Plus interest!')); i++; } if (i >= N) {
+      if (t > at + WIN) { bad++; pay(n, 1.1); n.fx('ink.burst', 0.9); n.say(tr('Missed a stamp. Plus interest!')); i++; } if (i >= N) {
         const clean = !bad; n.fx('ui.stamp'); if (last) { paid = true; close(n); n.vul = 1; n.say(tr('All square.')); n.chip(1); return true; } n.chip(clean ? 0.05 + N * 0.01 : 0.02); n.posture(clean ? 22 : 8); n.jin(12); n.heal(clean ? 4 : 1); treat = clean ? 3.6 : 0; n.say(clean ? tr("All square. It'll miss you.") : tr('Paid. It checks the book twice.')); close(n);
       }
       return true;

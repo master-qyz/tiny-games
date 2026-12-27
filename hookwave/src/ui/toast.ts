@@ -39,10 +39,10 @@ export class Notices {
   say(s: string | null) { if ((s ?? '') === this.sayT) return; this.sayT = s ?? ''; this.sayEl?.remove(); this.sayEl = null; if (s) { this.sayEl = h('p.subt.say.over', null, h('span', null, rich(s))); this.band.insertBefore(this.sayEl, this.capEl); } this.resize(); }
 
   // ───── 右上角队列 ─────
-  /** 有人在说话就先不出声，说完再一条一条来；刚贴出来就有人开口的，收回去排在最前。面板里的（买到了、买不起）是对手指的回话，照旧当场弹；面板刚打开那一瞬到的是上一段剧情的，等面板合上 */
-  private line: [string, Kind, string?][] = []; private hold = false; private inPanel = false; private since = 0; private fresh = new Map<HTMLElement, { a: [string, Kind, string?]; at: number }>();
+  /** 有人在说话就先不出声，说完再一条一条来；贴出来还没读完就有人开口的，收回去排在最前。面板里的（买到了、买不起）是对手指的回话，照旧当场弹；面板刚打开那一瞬到的是上一段剧情的，等面板合上 */
+  private line: [string, Kind, string?][] = []; private hold = false; private inPanel = false; private since = 0; private fresh = new Map<HTMLElement, { a: [string, Kind, string?]; at: number; ms: number }>();
   room(talk: boolean, panel: boolean) {
-    const was = this.hold || this.inPanel; if (panel && !this.inPanel) this.since = performance.now(); this.inPanel = panel; if (talk && !this.hold) for (const [e, x] of [...this.fresh].reverse()) if (performance.now() - x.at < 1500) { this.line.unshift(x.a); this.fresh.delete(e); e.remove(); }
+    const was = this.hold || this.inPanel; if (panel && !this.inPanel) this.since = performance.now(); this.inPanel = panel; if (talk && !this.hold) for (const [e, x] of [...this.fresh].reverse()) { if (performance.now() - x.at < x.ms * 0.6) this.line.unshift(x.a); this.fresh.delete(e); e.remove(); }
     this.hold = talk; if (was && !talk && !panel) setTimeout(() => this.flow(), 320);
   }
   private flow() { if (this.hold || this.inPanel || this.quiet || !this.line.length || this.toasts.querySelector('.toast:not(.bye)')) return; const n = this.line.shift()!; this.show(...n); }
@@ -55,7 +55,7 @@ export class Notices {
   }
   private show(text: string, kind: Kind, ic?: string) {
     const e = h(`div.toast.${kind}`, { 'data-t': text }, icon(ic ?? ICON[kind]), h('span', null, rich(text))); this.toasts.append(e); while (this.toasts.childElementCount > 5) this.toasts.firstElementChild!.remove();
-    if (kind !== 'bad' && !this.inPanel) this.fresh.set(e, { a: [text, kind, ic], at: performance.now() }); this.audio.play('ui.toast.' + kind); setTimeout(() => { this.fresh.delete(e); e.classList.add('bye'); setTimeout(() => e.remove(), 230); this.flow(); }, (this.line.length ? 1100 : 1700) + readTime(plain(text)) * 1000); // 后面还排着队就少留半秒
+    const ms = (this.line.length ? 1100 : 1700) + readTime(plain(text)) * 1000; /* 后面还排着队就少留半秒 */ if (kind !== 'bad' && !this.inPanel) this.fresh.set(e, { a: [text, kind, ic], at: performance.now(), ms }); this.audio.play('ui.toast.' + kind); setTimeout(() => { this.fresh.delete(e); e.classList.add('bye'); setTimeout(() => e.remove(), 230); this.flow(); }, ms);
   }
 
   // ───── 横幅 ─────

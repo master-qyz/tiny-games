@@ -41,7 +41,7 @@ export const DEFAULTS: UiSettings = {
 };
 const media = (q: string) => typeof matchMedia === 'function' && matchMedia(q).matches;
 export function loadSettings(): UiSettings {
-  const calm = media('(prefers-reduced-motion: reduce)'), us = typeof navigator !== 'undefined' && /^en-US/i.test(navigator.language);
+  const calm = media('(prefers-reduced-motion: reduce)'), us = typeof navigator !== 'undefined' && /^en-US/i.test(navigator.language) && /^en/i.test(document.documentElement.lang); // 选了别的语言就用公制，哪怕浏览器是美式英文
   const d: UiSettings = { ...DEFAULTS, vol: { ...DEFAULTS.vol }, calm, flashes: calm ? 'soft' : 'full', units: us ? 'imperial' : 'metric' };
   try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<UiSettings>; return { ...d, ...s, vol: { ...d.vol, ...s.vol } }; } catch { return d; }
 }

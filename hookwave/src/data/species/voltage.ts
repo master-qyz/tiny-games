@@ -120,7 +120,7 @@ export const VOLTAGE: Species[] = [
     value: 1.9, tactic: 'It stops to listen first. HANDS OFF. Then it winds around the line, and one turn of that body takes a while. LEAN along with it, piece by piece. If it sinks, LEAN back, REEL down.', lore: 'People say that when an oarfish comes up, an earthquake is next. The oarfish says it has a very long cousin downstairs who kicks in its sleep. It only came up for some rest.',
   },
   {
-    id: 'bottlerocket', name: 'Bottle Rocket', epithet: 'Light tail, stand back', /* tl: 仿烟花包装上的「点燃引线，快退开」，把引线换成尾巴 */ regions: ['voltage'], tier: 8, rarity: 4, clan: 'ancient', len: [8, 14], k: 0.014, chainOnly: true,
+    id: 'bottlerocket', name: 'Bottle Rocket', epithet: 'Light tail, stand back', /* tl: 仿烟花包装上的「点燃引线，快退开」，把引线换成尾巴 */ regions: ['voltage'], tier: 8, pow: 7, rarity: 4, clan: 'ancient', len: [8, 14], k: 0.014, chainOnly: true,
     zones: ['deep', 'open'], depth: [0, 220], weathers: ['storm'], baits: ['live'], eats: ['hunter', 'bill', 'oarfish'], style: 'jumper', stat: { stam: 0.95, pull: 1.08, speed: 1.1, temper: 1 },
     moves: [{ id: 'leap', p: { height: 1.6, air: 1.3 } }, { id: 'burnline', w: 0.7 }, { id: 'shock', w: 0.6 }, { id: 'triple', from: 2, p: { height: 1.4, air: 1.05 } }, { id: 'tow', from: 2, w: 0.8 }, { id: 'wavewall', from: 3 }],
     strings: [{ seq: ['shock', 'leap'] }, { seq: ['triple', 'burnline'], from: 2 }, { seq: ['burnline', 'triple', 'tow'], from: 3 }], motif: { notes: [0, 2, 4, 5, 7, -1], beats: [0.5, 0.5, 0.5, 0.5, 1, 2], bpm: 96, timbre: 'horn' },

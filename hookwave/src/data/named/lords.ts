@@ -5,7 +5,7 @@ export const YIXIANG: NamedFish[] = [
     // 上回：吐出十一条船里的六条，合上了嘴。这回：嘴好了，礼数也来了
     id: 'yx_gulliver', name: 'Gulliver (Deluxe)', epithet: 'Now with free delivery', by: 'rosa', region: 'sunny', spot: 'q8', sp: 'gulliver', len: 24,
     over: { look: { jaw: 0.35, extras: ['moss', 'coral', 'streamers'], shine: 0.2, col: { back: [0.1, 0.15, 0.12], side: [0.27, 0.32, 0.22], belly: [0.62, 0.58, 0.42], fin: [0.5, 0.05, 0.035], accent: [0.8, 0.1, 0.05], eye: [1, 0.78, 0.25] } }, moves: [{ id: 'headshake' }, { id: 'ram' }], strings: undefined },
-    d: 0.8, sec: 250, stam: 1.59, hurt: 1.54, bias: { heavy: 0.36, flow: 1.94, volt: 1.94, frost: 0.79, crew: 0.74, drift: 1.47 }, when: { slot: ['dawn', 'dusk'] }, call: { bare: true, depth: [4, 16] },
+    d: 0.8, sec: 250, stam: 1.59, hurt: 1.3, bias: { heavy: 0.36, flow: 1.94, volt: 1.94, frost: 0.79, crew: 0.74, drift: 1.47 }, when: { slot: ['dawn', 'dusk'] }, call: { bare: true, depth: [4, 16] },
     clue: "Dawn or dusk, Gulliver's Lunch, bare hook, 4 to 16 m. It isn't here to eat.",
     rule: 'It is carrying your boat. Point the rod, and it goes that way.', tip: 'Aim for the gates. When it bites down too hard, Give. In the big rings, Strike.',
     meet: ['A huge mouth comes up and closes around the front of your boat.', "It doesn't hurt. It is holding you like an egg.", 'The boat starts to move.'],
@@ -16,7 +16,7 @@ export const YIXIANG: NamedFish[] = [
     // 上回：替 Mossback 遮着，最后把雾收走了。这回：没了雾，自己不会躲了
     id: 'yx_fogmachine', name: 'Fog Machine (Deluxe)', epithet: 'No fog. Nowhere to hide.', by: 'quill', region: 'stacks', spot: 'y4', sp: 'fogmachine', len: 30,
     over: { look: { translucent: 0.3, irid: 0.9, shine: 0.85, col: { back: [0.3, 0.55, 0.56], side: [0.62, 0.8, 0.78], belly: [0.95, 0.96, 0.9], fin: [0.55, 0.78, 0.76], accent: [0.95, 0.9, 0.6], eye: [0.95, 0.9, 0.55] }, pat: { kind: 'scales', scale: 11, amt: 0.9, col: [0.95, 0.96, 0.86] }, glow: { col: [1.5, 1.7, 1.4], amt: 0.5, kind: 'line' } }, moves: [{ id: 'wrap', p: { n: 4 } }, { id: 'wallcling' }, { id: 'cut' }, { id: 'deadweight', w: 0.7 }], strings: [{ seq: ['wrap', 'wallcling'], from: 2 }] },
-    d: 0.8, sec: 250, stam: 2.07, hurt: 0.52, rush: 0.85, bias: { heavy: 1.45, flow: 2.42, volt: 1.28, drift: 0.67, rig: 1.29, remix: 0.48, crew: 0.72 }, when: { slot: ['day'], weather: ['clear'] }, call: { bait: 'plant', depth: [0, 12] },
+    d: 0.8, sec: 250, stam: 2.07, hurt: 0.6, rush: 0.85, bias: { heavy: 1.45, flow: 2.42, volt: 1.28, drift: 0.67, rig: 1.29, remix: 0.48, crew: 0.72 }, when: { slot: ['day'], weather: ['clear'] }, call: { bait: 'plant', depth: [0, 12] },
     clue: 'Splash Basin on a bright, clear day, top 12 m, with a veggie bait.',
     rule: 'Forget the bright ones. Find the one with a shadow. Point your rod at the shadow.', tip: 'Wherever the shadow is, that is where it is. Same thing when it jumps.',
     meet: ['No fog at all. You can count every rock in The Stacks.', 'The water is so bright it hurts. Somebody in there is panicking.'],
@@ -49,7 +49,7 @@ export const YIXIANG: NamedFish[] = [
     // 上回：用一只鳍挡着风眼，轻轻把 Rook 推给你。这回：不用挡了，另一只鳍放下来了，肚皮一响变成两响
     id: 'yx_kickdrum', name: 'Kickdrum (Deluxe)', epithet: 'Now in stereo', by: 'thirteen', region: 'voltage', spot: 'l4', sp: 'kickdrum', len: 36,
     over: { look: { pelvic: 5, col: { back: [0.07, 0.1, 0.11], side: [0.16, 0.2, 0.2], belly: [0.55, 0.5, 0.38], fin: [0.3, 0.2, 0.07], accent: [0.95, 0.75, 0.3], eye: [0.95, 0.85, 0.45] }, pat: { kind: 'cracks', scale: 5, amt: 0.6, col: [0.8, 0.62, 0.28] }, glow: { col: [2.4, 1.7, 0.6], amt: 0.7, kind: 'pattern' } }, moves: [{ id: 'sweep' }, { id: 'drum', w: 0.7, p: { n: 4, bpm: 84 } }, { id: 'wavewall', from: 2 }, { id: 'stormshock', from: 3, w: 0.7 }], strings: undefined },
-    d: 0.8, sec: 250, stam: 1.44, hurt: 0.92, bias: { heavy: 6, volt: 0.71, drift: 1.29, remix: 0.57 }, when: { weather: ['rain', 'cloudy'] }, call: { still: 8, depth: [0, 30] },
+    d: 0.8, sec: 250, stam: 1.44, hurt: 0.92, bias: { heavy: 6, volt: 1.51, drift: 1.29, remix: 0.57 }, when: { weather: ['rain', 'cloudy'] }, call: { still: 8, depth: [0, 30] },
     clue: 'Bridge Whirl, in rain or cloud, but no storm. Park for 8 seconds, then cast, top 30 m.',
     rule: 'Two booms now. White is a fake. When the blue one lands, hands off.', tip: 'Blue light? Let go of everything. The rest of the time, carry on Reeling.',
     meet: ['Boom.', 'You wait for the thunder.', 'Boom. That one came from the other side.'],
@@ -71,7 +71,7 @@ export const YIXIANG: NamedFish[] = [
     // 上回：绕着空海转了十二年，停下来，把 BACKBEAT 的牌子给你。这回：不用守着了，角也肯化了
     id: 'yx_icebreaker', name: 'Icebreaker (Deluxe)', epithet: 'The spring edit', by: 'inch', region: 'aurora', spot: 's6', sp: 'icebreaker', len: 54,
     over: { look: { extras: ['horn', 'moss'], shine: 0.35, col: { back: [0.07, 0.17, 0.17], side: [0.15, 0.32, 0.31], belly: [0.62, 0.72, 0.66], fin: [0.1, 0.27, 0.2], accent: [0.66, 0.9, 0.7], eye: [0.6, 0.95, 0.8] }, pat: { kind: 'cracks', scale: 4, amt: 0.45, col: [0.5, 0.8, 0.66] }, glow: { col: [0.3, 0.8, 0.6], amt: 0.25, kind: 'pattern' } }, moves: [{ id: 'frostline', p: { turns: 2 } }, { id: 'sweep' }, { id: 'song', w: 0.6 }, { id: 'sounding', from: 2, w: 0.7 }, { id: 'wavewall', from: 2 }], strings: undefined },
-    d: 0.8, sec: 250, stam: 1.45, hurt: 0.76, bias: { heavy: 1.38, flow: 1.24, rig: 0.44 }, when: { slot: ['dawn'] }, call: { bait: 'hot', depth: [5, 60] },
+    d: 0.8, sec: 250, stam: 1.45, hurt: 0.94, bias: { heavy: 1.38, flow: 1.24, rig: 0.44 }, when: { slot: ['dawn'] }, call: { bait: 'hot', depth: [5, 60] },
     clue: 'Dawn, Quiet Shadow, 5 to 60 m, with a hot bait. It is spring. It wants to feel it.',
     rule: 'It charges from one side. Lean to that side, and hide behind the ice.', tip: 'No ice left on that side? Lean the other way. And keep the line loose.',
     meet: ['Out on the empty sea, the ice is cracking its knuckles.', '"Three fingers shorter!" yells Mr. Inch. "The horn! THREE!"', 'It seems to have just noticed. It pokes everything, to check.'],
@@ -82,7 +82,7 @@ export const YIXIANG: NamedFish[] = [
     // 上回：你伸手，它伸手，水面上只有你自己。这回：它在等你叫它
     id: 'yx_feedback', name: 'Feedback (Deluxe)', epithet: 'All your best moves, in one fish', by: 'pip', region: 'hush', spot: 'b4', sp: 'feedback', len: 78,
     over: { look: { translucent: 0.1, col: { back: [0.02, 0.024, 0.04], side: [0.045, 0.05, 0.08], belly: [0.3, 0.26, 0.16], fin: [0.06, 0.055, 0.05], accent: [0.95, 0.78, 0.35], eye: [1, 0.86, 0.45] }, pat: { kind: 'runes', scale: 5, amt: 0.9, col: [0.95, 0.76, 0.32] }, glow: { col: [2.2, 1.6, 0.6], amt: 0.9, kind: 'pattern' } }, strings: undefined },
-    d: 0.8, sec: 250, stam: 1.52, hurt: 1.05, bias: { volt: 0.52, frost: 0.69, drift: 1.35 }, call: { bare: true, still: 12, depth: [0, 60] },
+    d: 0.8, sec: 250, stam: 1.52, hurt: 1.05, bias: { volt: 0.52, frost: 0.69, drift: 1.35, crew: 1.41, rig: 1.41 }, call: { bare: true, still: 12, depth: [0, 60] },
     clue: 'The Middle of It, bare hook. Park for 12 seconds, then cast, top 60 m. Just say hi.',
     rule: 'It plays the moves you do best. Three of them in a row is its name.', tip: "You're good at all of these. Later on, lean at a move, and that is the one it plays.",
     meet: ["Your reflection is down there. You lift a hand. It doesn't.", 'It is waiting for you to say something first.'],

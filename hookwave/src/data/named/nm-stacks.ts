@@ -4,7 +4,7 @@ export const NM_STACKS: NamedFish[] = [
   {
     id: 'nm_stacks_1', name: 'So Close', epithet: 'Nine years, one waterfall', by: 'hollis', region: 'stacks', spot: 'y4', sp: 'hurdlemullet', len: 2.6, tier: 5, mood: 'ao',
     over: { stat: { pull: 1, speed: 1, cunning: 1 }, moves: [{ id: 'wrap', p: { n: 3 } }, { id: 'cut' }, { id: 'headshake', w: 0.6 }], look: { col: { back: [0.5, 0.05, 0.02], side: [0.86, 0.2, 0.05], belly: [0.95, 0.75, 0.3], fin: [0.9, 0.1, 0.03], accent: [0.95, 0.75, 0.2] }, shine: 0.8 } },
-    d: 1.05, sec: 100, stam: 0.56, hurt: 2.2, pace: 0.75, rush: 2.06, bias: { heavy: 1.38, flow: 3.72, volt: 0.74, frost: 0.51, drift: 1.55, rig: 1.95 }, when: { weather: ['rain'] }, call: { bait: 'plant', depth: [0, 10] },
+    d: 1.05, sec: 100, stam: 0.56, hurt: 2.2, pace: 0.75, rush: 2.06, bias: { heavy: 1.38, flow: 3.72, volt: 0.74, frost: 0.32, drift: 1.55, rig: 1.95 }, when: { weather: ['rain'] }, call: { bait: 'plant', depth: [0, 10] },
     clue: 'Splash Basin in the rain, top 10 m. A veggie bait. It eats light before a big jump.',
     rule: 'Three jumps, each one longer. Lean down while it flies, Strike on the splash.', tip: 'Stay low. Watch the ring on the water, and Strike when it closes.',
     meet: ['Rain on the pool. Something red is pacing up and down under the waterfall.', 'It looks at the waterfall. It looks at you.', "You're parked on its run-up."],
@@ -14,7 +14,7 @@ export const NM_STACKS: NamedFish[] = [
   {
     id: 'nm_stacks_2', name: 'Neighborhood Watch', epithet: 'It saw that', by: 'wren', region: 'stacks', spot: 'y2', sp: 'sweetfish', len: 0.9, tier: 4, mood: 'lie',
     over: { stat: { speed: 1.2, temper: 1, pull: 1 }, moves: [{ id: 'charge', p: { speed: 1.15 } }], strings: undefined, look: { shine: 0.8, col: { back: [0.1, 0.2, 0.04], side: [0.62, 0.68, 0.3], belly: [0.9, 0.9, 0.78], fin: [0.9, 0.5, 0.06], accent: [0.95, 0.8, 0.05] } } },
-    d: 0.62, sec: 90, stam: 0.68, hurt: 2.2, pace: 0.77, bias: { flow: 1.43, drift: 0.65, rig: 0.32, remix: 3.74, heavy: 1.34 }, when: { slot: ['day'] }, call: { bare: true, depth: [0, 8] },
+    d: 0.62, sec: 90, stam: 0.68, hurt: 2.2, pace: 0.77, bias: { flow: 1.43, drift: 0.65, rig: 0.32, remix: 3.74, heavy: 2.44 }, when: { slot: ['day'] }, call: { bare: true, depth: [0, 8] },
     clue: 'Daytime, Under Keyhole, top 8 m, bare hook. Carry nothing, so nobody can say you took it.',
     rule: 'Lead it into the ring with your rod. Once it is in, hands off.', tip: 'Ring closer than the fish? Reel. Farther? Give. Off to one side? Lean. In? Touch nothing.',
     meet: ['One sweetfish, two rocks. It swims from one to the other. Left. Right. Left.', 'It is watching your hands.', 'You hold them up. Empty.'],

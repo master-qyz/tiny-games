@@ -11,5 +11,5 @@ uniform vec4 uGlowA[${GLOWS}], uGlowC[${GLOWS}];
 /** 从 o 沿 rd 走 L 米，一路收进来的光；K 为每米衰减 */
 vec3 waterGlow(vec3 o, vec3 rd, float L, vec3 K) { vec3 s = vec3(0.0); for (int i = 0; i < ${GLOWS}; i++) { vec4 a = uGlowA[i], c = uGlowC[i]; if (a.w <= 0.0) continue; vec3 q = o - a.xyz;
     if (c.w < 0.5) { float b = dot(q, rd), h = sqrt(max(dot(q, q) - b * b, 0.0) + a.w * a.w * 0.06); s += c.rgb * (atan((L + b) / h) - atan(b / h)) / h * a.w * 0.12 * exp(-K * clamp(-b, 0.0, 60.0)); }
-    else { float l = max(length(rd.xz), 1e-3), t = clamp(-dot(q.xz, rd.xz) / (l * l), 0.0, L); vec3 p = q + rd * t; float y = o.y + rd.y * t, d = length(p.xz) / a.w; s += c.rgb * exp(-d * d * 1.6) * min(1.0 / l, 2.5) * smoothstep(0.0, 3.0, t) * (1.0 - smoothstep(-0.6, 0.0, y)) * exp(y * 0.022) * exp(-K * t); } }
+    else { float l = max(length(rd.xz), 1e-3), t = clamp(-dot(q.xz, rd.xz) / (l * l), 0.0, L); vec3 p = q + rd * t; float y = o.y + rd.y * t, d = length(p.xz) / a.w; s += c.rgb * exp(-d * d * 1.6) * min(1.0 / l, 2.5) * smoothstep(0.0, 3.0, t) * smoothstep(0.0, 5.0, -y) * exp(y * 0.022) * exp(-K * t); } }
   return s; }`;

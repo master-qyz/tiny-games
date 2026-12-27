@@ -4,7 +4,7 @@ export const NM_VOLTAGE: NamedFish[] = [
   {
     id: 'nm_voltage_1', name: 'Left Sock', epithet: "So that's where they go", by: 'watts', region: 'voltage', spot: 'l1', sp: 'kiteray', len: 3.2, tier: 5,
     over: { stat: { speed: 1.15, agility: 1.2, temper: 0.8 }, moves: [{ id: 'skyrun', p: { dist: 14 } }, { id: 'cut' }, { id: 'zigzag', w: 0.6 }], strings: undefined, look: { col: { back: [0.05, 0.12, 0.3], side: [0.82, 0.8, 0.74], belly: [0.9, 0.88, 0.84], fin: [0.6, 0.06, 0.04], accent: [0.86, 0.6, 0.06] } } },
-    d: 1.64, sec: 126, stam: 0.96, hurt: 2.2, pace: 0.75, rush: 3.5, bias: { remix: 2.86, flow: 1.23, drift: 1.23 }, when: { weather: ['storm'] }, call: { bait: 'shiny', depth: [0, 4] },
+    d: 1.64, sec: 126, stam: 0.96, hurt: 2.2, pace: 0.75, rush: 3.5, bias: { remix: 4.02, flow: 1.23, drift: 1.73, heavy: 1.41, rig: 1.41 }, when: { weather: ['storm'] }, call: { bait: 'shiny', depth: [0, 4] },
     clue: 'Cliff Eddy in a storm, top 4 m, something shiny. Take your washing in first.',
     rule: 'Stay tight to charge up. When the cloud flashes, Give. The fish takes the zap.', tip: "Ducking isn't enough. Fill up the charge first, then let go when the cloud flashes.",
     meet: ['A sock blows down off the cliff. Then another one. They are all left socks.', 'A pole stands up out of the water. It is wearing one more.'],
@@ -14,7 +14,7 @@ export const NM_VOLTAGE: NamedFish[] = [
   {
     id: 'nm_voltage_2', name: 'After You', epithet: 'Has never once gone first', by: 'thirteen', region: 'voltage', spot: 'l2', sp: 'swordfish', len: 8.5, tier: 7,
     over: { stat: { speed: 1.1, pull: 0.78, temper: 0.6 }, moves: [{ id: 'dash', p: { dist: 14 } }, { id: 'cut' }, { id: 'leap', w: 0.6 }, { id: 'sweep', from: 2, w: 0.6 }], strings: [{ seq: ['dash', 'cut'], from: 2 }] },
-    d: 0.5, sec: 120, stam: 1.18, hurt: 2.13, bias: { heavy: 0.57, volt: 0.58, crew: 0.59, drift: 2.2, rig: 2.46, remix: 0.5 }, when: { slot: ['dusk', 'night'] }, call: { still: 15, depth: [8, 30] },
+    d: 0.5, sec: 120, stam: 1.18, hurt: 1.69, bias: { heavy: 0.57, volt: 0.58, crew: 0.59, drift: 2.2, rig: 2.46, remix: 0.4, flow: 0.63 }, when: { slot: ['dusk', 'night'] }, call: { still: 15, depth: [8, 30] },
     clue: 'After sunset, Strike Alley. Park for 15 seconds, then cast, 8 to 30 m down.',
     rule: 'Whoever moves first loses. Hands off. Strike when it reaches the boat.', tip: 'The first twitch is a fake. Wait until its nose turns gold.',
     meet: ['The waves go flat in one spot. It stops there, its nose pointing at your nose.', "You don't move. It doesn't move."],

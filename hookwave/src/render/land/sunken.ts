@@ -27,7 +27,7 @@ const JELLY: Partial<Record<RegionId, { a: RGB3; b: RGB3; n: number; r: [number,
 };
 export interface SunkenView { group: THREE.Group; update(f: FrameInfo): void; dispose(): void }
 
-const PILLAR: RGB3 = [0.24, 0.46, 0.58], HALO_P: RGB3 = [0.03, 0.24, 0.22], HALO_V: RGB3 = [0.26, 0.13, 0.80], BOX = 42;
+const PILLAR: RGB3 = [0.09, 0.25, 0.30], HALO_P: RGB3 = [0.03, 0.24, 0.22], HALO_V: RGB3 = [0.26, 0.13, 0.80], BOX = 42;
 export function createSunken(engine: Engine, region: RegionDef, field: () => LandField): SunkenView | null {
   const id = region.id, D = PROPS[id], J = JELLY[id]; if (!D && !J) return null;
   const group = new THREE.Group(), fine = engine.q.level !== 'low', rng = new Rng(region.order * 577 + 21), free: (() => void)[] = []; group.name = 'sunken'; group.visible = false;
@@ -36,7 +36,7 @@ export function createSunken(engine: Engine, region: RegionDef, field: () => Lan
     const geo = id === 'hush' ? pianoGeo(rng.fork('piano'), fine) : coilGeo(rng.fork('coil'), fine), mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.34, side: THREE.DoubleSide }), { rim: 1.1, react: 0.12, uniforms: { uKey: key },
       vertPars: 'attribute vec2 kw; varying float vK; varying vec3 vO; varying float vS;\n',
       // 电丝的扭动由几个互不成比例的频率叠出来：一直在爬，但亮度不跳
-      vert: '{ vK = kw.x; vO = position; vS = float(gl_InstanceID); float m = floor(kw.x + 0.001), p = uTime * 0.7 + vS * 1.9 + position.y * 1.7; if (m > 8.5 && m < 9.5) { vec3 q = position * 2.6 + vS * 3.0; float t = uTime * 2.1; transformed += vec3(sin(q.y * 2.3 + t) + 0.6 * sin(q.z * 4.1 - t * 1.7), sin(q.x * 2.7 - t * 1.3) + 0.5 * sin(q.z * 5.0 + t * 0.9), sin(q.x * 2.1 + t * 1.1) + 0.6 * sin(q.y * 4.7 - t)) * kw.y * 0.34; } else transformed.xz += vec2(sin(p), cos(p * 0.8)) * kw.y * 0.3; }',
+      vert: '{ vK = kw.x; vO = position; vS = float(gl_InstanceID); float m = floor(kw.x + 0.001), p = uTime * 0.7 + vS * 1.9 + position.y * 1.7; if (m > 8.5 && m < 9.5) { vec3 q = position * 2.6 + vS * 3.0; float t = uTime * 1.15; transformed += vec3(sin(q.y * 2.3 + t) + 0.6 * sin(q.z * 4.1 - t * 1.7), sin(q.x * 2.7 - t * 1.3) + 0.5 * sin(q.z * 5.0 + t * 0.9), sin(q.x * 2.1 + t * 1.1) + 0.6 * sin(q.y * 4.7 - t)) * kw.y * 0.34; } else transformed.xz += vec2(sin(p), cos(p * 0.8)) * kw.y * 0.3; }',
       fragPars: 'varying float vK; varying vec3 vO; varying float vS; uniform vec4 uBeat, uKey;',
       frag: `{ float m = floor(vK + 0.001), h = vK - m; vec3 c = vec3(0.86, 0.87, 0.92);
         if (m > 0.5) c = m < 1.5 ? vec3(0.95, 0.62, 0.18) : m < 2.5 ? vec3(0.02, 0.02, 0.03) : m < 3.5 ? mix(vec3(0.05), vec3(0.95, 0.93, 0.86), smoothstep(0.03, 0.09, abs(fract((vO.x + 0.67) / 0.047857) - 0.5) * -1.0 + 0.5)) : m < 4.5 ? vec3(0.1, 0.4, 0.4) : m < 5.5 ? mix(vec3(0.03, 0.03, 0.035), vec3(1.0, 0.70, 0.02), smoothstep(-0.08, 0.08, sin(atan(vO.z, vO.x) * 8.0 + vO.y * 6.5))) : m < 6.5 ? mix(vec3(0.30, 0.09, 0.03), vec3(0.98, 0.44, 0.16), smoothstep(-0.5, 0.6, sin(vO.y * 46.0))) : m < 7.5 ? vec3(0.62, 0.68, 0.78) : m < 8.5 ? mix(vec3(0.24, 0.13, 0.08), vec3(0.5, 0.32, 0.12), 0.5 + 0.5 * sin(vO.y * 7.0 + vO.x * 5.0)) : m < 9.5 ? vec3(0.1) : m < 10.5 ? vec3(0.04, 0.22, 0.2) : vec3(0.95, 0.9, 0.78);

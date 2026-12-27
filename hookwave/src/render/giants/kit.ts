@@ -80,7 +80,7 @@ export class Mold {
 }
 
 // ───────────── 巨物之皮 ─────────────
-export interface HideOpts {
+export interface HideOpts { /** 天光轮廓光，缺省 0.7。大片平的侧面斜着看会整片发白，那种给小一点 */ rim?: number;
   /** 三层细节的尺寸（米）与起伏强度：大块、中块、近看 */ size?: V3; bump?: V3;
   /** 纹理竖向压缩：<1 拉成竖纹（石柱、瀑蚀岩壁） */ ys?: number; moss?: V3; /** 裂缝里的自发光颜色（强度由 aM.z × uni.glow） */ lava?: V3; rough?: number; metal?: number;
   /** 跟拍的发光纹 */ neon?: Neon; /** 珠光：掠射角上偏向的颜色 */ sheen?: V3;
@@ -93,7 +93,7 @@ export const GLSL_SEAH = 'uniform vec4 uSwA[4], uSwB[4]; float seaH(vec2 p) { fl
 export const SEAH_UNI = { uSwA: SURF_UNIFORMS.uSwA, uSwB: SURF_UNIFORMS.uSwB };
 export function hide(o: HideOpts = {}): Hide {
   const s = o.size ?? [70, 13, 2.2], b = o.bump ?? [0.9, 0.8, 0.5], u: Hide['u'] = { neon: { value: o.neon ? 1 : 0 }, glow: { value: 0 }, wet: { value: 0 }, pour: { value: 0 }, fade: { value: 0 }, haze: { value: o.haze ?? 0 }, dim: { value: 1 }, moss: { value: v3(...(o.moss ?? [0.035, 0.06, 0.02])) }, lava: { value: v3(...(o.lava ?? [3, 0.8, 0.12])) } };
-  const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.rough ?? 0.85, metalness: o.metal ?? 0, side: o.side ?? THREE.FrontSide }), { wrap: 0.25, rim: 0.7, gloss: true, react: 0.5,
+  const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.rough ?? 0.85, metalness: o.metal ?? 0, side: o.side ?? THREE.FrontSide }), { wrap: 0.25, rim: o.rim ?? 0.7, gloss: true, react: 0.5,
     uniforms: { uNe: u.neon, uNeA: { value: v3(...(o.neon?.a ?? [0, 0, 0])) }, uNeB: { value: v3(...(o.neon?.b ?? o.neon?.a ?? [0, 0, 0])) }, uNeS: { value: o.neon?.size ?? 10 }, uNeP: { value: o.ys ?? 1 }, uNeK: { value: new THREE.Vector4(o.neon?.base ?? 0, o.neon?.amp ?? 10, o.neon?.w ?? (o.neon?.amp ?? 10) * 0.07, 0) }, uShn: { value: v3(...(o.sheen ?? [0, 0, 0])) }, uTile: { value: tileTex() }, uTs: { value: v3(1 / s[0], 1 / s[1], 1 / s[2]) }, uTb: { value: v3(...b) }, uGl: u.glow, uWe: u.wet, uPo: u.pour, uFa: u.fade, uHz: u.haze, uDi: u.dim, uMo: u.moss, uLa: u.lava, ...SEAH_UNI, ...o.uniforms },
     vertPars: `attribute vec4 aM; varying vec4 vM; varying vec3 vOp, vOn, vWn; varying float vSea; ${GLSL_SEAH} ${o.vertPars ?? ''}`,
     vert: `vM = aM; vOp = position * vec3(1.0, ${(o.ys ?? 1).toFixed(3)}, 1.0); vOn = normal; ${o.vert ?? ''} { vec4 wq_ = vec4(transformed, 1.0); vec3 wn_ = objectNormal;\n#ifdef USE_INSTANCING\n wq_ = instanceMatrix * wq_; wn_ = mat3(instanceMatrix) * wn_;\n#endif\n vSea = seaH((modelMatrix * wq_).xz); vWn = normalize(mat3(modelMatrix) * wn_); }`,
