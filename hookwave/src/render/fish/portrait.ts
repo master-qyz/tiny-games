@@ -13,7 +13,7 @@ import { makeUniforms, skinMaterial } from './skin';
 /** bg：true 按鱼的配色铺一张鲜亮渐变底（含光晕与圆点），也可自己给上下两色；不给就是透明底 */
 type Opts = { shadow?: boolean; gold?: boolean; bg?: boolean | [string, string] };
 /** 机位：偏航（头朝左并略转向镜头）、俯视角、身体弯曲 */
-const VIEW: Partial<Record<BodyPlan, [yaw: number, elev: number, turn: number]>> = { ray: [2.5, 0.66, 0], flat: [1.95, 0.95, 0.2], crab: [2.75, 0.62, 0], turtle: [2.2, 0.55, 0.15], whale: [2.12, 0.3, 0.2], octo: [1.9, 0.2, 0.2], squid: [1.95, 0.2, 0.1], jelly: [1.9, 0.02, 0], horse: [1.85, 0.02, 0], eel: [2.0, 0.28, 0.75], ribbon: [2.0, 0.14, 0.45], angler: [2.42, 0.1, 0.15], shark: [2.1, 0.08, 0.35], nautilus: [1.8, 0.04, 0] };
+const VIEW: Partial<Record<BodyPlan, [yaw: number, elev: number, turn: number]>> = { ray: [2.5, 0.66, 0], flat: [1.95, 0.95, 0.2], crab: [2.75, 0.62, 0], turtle: [2.2, 0.55, 0.15], whale: [2.12, 0.3, 0.2], octo: [1.9, 0.2, 0.2], squid: [1.95, 0.2, 0.1], jelly: [1.9, 0.02, 0], horse: [1.85, 0.02, 0], eel: [2.35, 0.34, 1.15], ribbon: [2.4, 0.24, 1.0], angler: [2.42, 0.1, 0.15], shark: [2.1, 0.08, 0.35], nautilus: [1.8, 0.04, 0] };
 interface Studio { r: THREE.WebGLRenderer; scene: THREE.Scene; /** 两盏轮廓光，颜色随鱼换 */ rim: THREE.DirectionalLight; kick: THREE.DirectionalLight; cam: THREE.PerspectiveCamera; env: THREE.WebGLRenderTarget; out: HTMLCanvasElement; ctx: CanvasRenderingContext2D; /** 留一份材质不销毁：three 会在最后一个使用者离开时删掉着色器程序，否则每张立绘都要重编一遍 */ keep?: THREE.Material }
 let st: Studio | null = null, idle = 0; const cache = new Map<string, string>(), queue: { key: string; run: () => void }[] = []; let busy = false;
 const KEY = new THREE.Vector3(-0.42, 0.78, 0.62).normalize();

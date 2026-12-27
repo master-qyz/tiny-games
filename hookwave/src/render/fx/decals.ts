@@ -1,4 +1,4 @@
-// 水面贴花：涟漪、冲击环、墨环、霜花、裂纹、符印。4×4 的海面高度由 CPU 每帧采样，贴着浪走；也可指定法线作空中圆环。
+// 水面贴花：涟漪、冲击环、均衡器环、音波环、霜花、裂纹、唱片。4×4 的海面高度由 CPU 每帧采样，贴着浪走；也可指定法线作空中圆环。
 import * as THREE from 'three';
 import { LAYER, type Quality } from '../shared';
 import { GLSL_LIGHT, GLSL_POP, GLSL_SOFT, fxMaterial, type C3 } from './core';

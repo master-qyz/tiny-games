@@ -2,8 +2,9 @@
 状态：进行中。**新船、新人、新竿、新弦已切换进 createBoat，旧文件已删**（mesh mat hull parts sails ship ships ships2 decal detail anglergeo angler rod line lure）。
 
 做完：六艘船（fleet1~3.ts）、涂装与贴纸（art.ts）、着色器（skin.ts）、钓手（dude.ts 几何 6 肤 8 发型、rider.ts 动作）、电吉他竿（axe.ts，13 种琴身）、螺旋电缆（cable.ts）、发光弦（strings.ts）、饵与浮漂（bait.ts）、风筝帆（kite.ts）。
-正在做：合景里看图校色（日 / 夜 / 雾），调灯位与亮度。
-下一步：mid / low / caps=ipad 验收、look.py、最终图 .shots/final/boat/。
+看过图：合景 sunny / stacks / neon / hush / voltage 的 hero，真搏鱼一张；尾板单独画了涂装（追尾镜头一直看着的那面），夜里涂装亮色条会发光。
+正在做：风筝帆、夜里的大船、全套动作在真渲染里过一遍。
+下一步：low / caps=ipad 验收、look.py、最终图 .shots/final/boat/。
 
 接口（src/render/boat/index.ts，旧接口全保留）：
 - `createBoat(engine, id, {look?, paint?})`；`boat.setLook({skin 0..5, hair 0..7, tint 0..7})`；`boat.setPaint({hull, trim, a?, b?} | null)`（数字或 '#hex'）。

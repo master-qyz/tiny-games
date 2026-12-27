@@ -135,7 +135,7 @@ const STERNS: Record<string, (s: Stern) => void> = {
   },
   sunrunner: ({ c, b, p, text }) => {
     const cs = [p.b, '#FF9A3D', p.a, PINK, GRAPE]; band(c, -b, b, -1, 3, p.hull); cs.forEach((col, i) => band(c, -b, b, -0.2, 0.62 - i * 0.12, col)); band(c, -b, b, -1, 0.05, p.bottom); band(c, -b, b, 0.05, 0.1, FOAM);
-    c.save(); c.beginPath(); c.rect(-b, 0.1, b * 2, 2); c.clip(); circle(c, 0, 0.3, 0.42, FOAM); circle(c, 0, 0.3, 0.38, SUN); for (let i = 0; i < 4; i++) band(c, -0.5, 0.5, 0.12 + i * 0.085, 0.14 + i * 0.085, CORAL); c.restore(); text('SUNRUNNER', 0, 0.795, 0.15, { fill: NAVY, w: 1.6, skew: 0.2 });
+    c.save(); c.beginPath(); c.rect(-b, 0.1, b * 2, 2); c.clip(); circle(c, 0, 0.3, 0.42, FOAM); circle(c, 0, 0.3, 0.38, SUN); for (let i = 0; i < 4; i++) band(c, -0.5, 0.5, 0.12 + i * 0.085, 0.14 + i * 0.085, CORAL); c.restore(); text('SUNRUNNER', 0, 0.795, 0.15, { fill: CORAL, w: 1.6, skew: 0.2 });
   },
   roadie: ({ c, b, p, text }) => {
     band(c, -b, b, -2, 4, p.hull); const cs = [p.a, '#FF7A5C', p.b, VOLT, AQUA, '#19A9E8']; bars(c, -b * 0.96, b * 0.96, 25, (i) => 0.16 + 0.62 * Math.pow(Math.cos(((i - 12) / 12) * 1.35), 2) * (0.6 + 0.4 * Math.abs(Math.sin(i * 1.9))), (i) => cs[Math.min(5, Math.floor(Math.abs(i - 12) / 2.1))], 0.62, 0.32, false);
@@ -144,7 +144,7 @@ const STERNS: Record<string, (s: Stern) => void> = {
   skimmer: ({ c, b, p, text }) => { band(c, -b, b, -2, 3, p.trim); band(c, -b, b, -2, 0.08, p.bottom); text('09', 0, 0.55, 0.36, { fill: p.hull, w: 1.8, skew: 0.3, fit: b * 1.3 }); },
   mainstage: ({ c, b, p, text, mark, y1 }) => {
     band(c, -b, b, -3, 6, p.hull); const cs = [p.a, SUN, VOLT, AQUA, GRAPE, PINK]; for (const s of [-1, 1]) cs.forEach((col, i) => { c.beginPath(); const o = i * 0.17; c.moveTo(s * b * 1.02, 2.75 - o * 0.2 + (i - 3) * 0.17); c.bezierCurveTo(s * b * 0.7, 2.4 + (i - 3) * 0.17, s * (b * 0.42 + (3 - i) * 0.17), 1.6, s * (b * 0.24 + (3 - i) * 0.17), -0.4); c.strokeStyle = col; c.lineWidth = 0.18; c.stroke(); });
-    band(c, -b, b, -3, 0.2, p.bottom); band(c, -b, b, 0.2, 0.34, FOAM); mark(0, 1.02, 0.62, (g) => hookMark(g, FOAM, 0.2)); text('HOOKWAVE', 0, Math.min(2.05, y1 - 0.6), 0.5, { fill: FOAM, w: 1.6, skew: 0.2, fit: b * 1.05 });
+    band(c, -b, b, -3, 0.2, p.bottom); band(c, -b, b, 0.2, 0.34, FOAM); mark(0, 1.02, 0.62, (g) => hookMark(g, SUN, 0.2)); text('HOOKWAVE', 0, Math.min(2.05, y1 - 0.6), 0.5, { fill: AQUA, w: 1.6, skew: 0.2, fit: b * 1.05 });
   },
 };
 /** 画布自上而下三条：右舷、左舷、尾板；贴图坐标 v 相应是 2/3~1、1/3~2/3、0~1/3 */

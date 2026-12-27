@@ -12,7 +12,7 @@ import { Kit, type C, type Sea } from './kit';
 import { bow, bubbles, crest, dive, drape, drip, splash, spout } from './water';
 import { ELEMS, FEED } from './feedback';
 import { FORM_T, LOOPS, type LoopState } from './loops';
-import { dots, flat, fling, PAL, PAPER, seaEq, seaSonic, sonic, TEX } from './style';
+import { AQUA, dots, flat, fling, PAL, PAPER, seaEq, seaSonic, sonic, TEX } from './style';
 import { createProps, type PropView } from './props';
 import { Ambient } from './ambient';
 import { DROPS } from './drops';
@@ -48,6 +48,8 @@ export interface FxSystem extends FxApi {
 type Play = (k: Kit, c: C) => void;
 const PLAY: Record<string, Play> = {
   splash: (k, c) => splash(k, c, c.v), ...FEED,
+  /** 入水点：海面跟着响一下，两圈音波环推出去 */
+  entry: (k, c) => { const q = { ...c, y: c.sea, under: false }, R = 0.6 + c.v * 0.9; seaSonic(k, q, R * 0.5, R * 2.4, AQUA, { t0: 0.1, life: 0.9, a: 0.85 }, 26); seaSonic(k, q, R * 0.4, R * 1.8, PAPER, { t0: 0.24, life: 0.8, a: 0.7, spin: -0.5 }, 18); },
   spray: (k, c) => bow(k, c.x, Math.max(c.y, c.sea), c.z, c.dir.x || 1, c.dir.z, c.v, 14), bow: (k, c) => { const u = k.under; splash(k, { ...c, y: c.sea, dir: c.dir.clone().multiplyScalar(1.7) }, c.v); k.under = u; bow(k, c.x, c.sea, c.z, c.dir.x || 1, c.dir.z, Math.min(1.5, 0.5 + c.v * 0.3), 16); },
   foam: (k, c) => { for (let i = 0; i < 3; i++) LOOPS.foam!.beat(k, c, ZERO); },
   breach: (k, c) => { splash(k, { ...c, y: c.sea }, c.v); drape(k, c.x, c.y, c.z, c.v, [c.dir.x * 3, 4 * Math.sqrt(c.v), c.dir.z * 3], 46); }, drip: (k, c) => drip(k, c.x, c.y, c.z, 6), bubbles: (k, c) => bubbles(k, c, 22, 0.3 + 0.3 * c.v, 0.8 + 0.2 * c.v),

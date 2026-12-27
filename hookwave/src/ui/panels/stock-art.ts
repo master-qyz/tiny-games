@@ -36,6 +36,22 @@ export function matArt(id: MatId | string, cls = 'st-a') {
               : c(32, 32, 24, h1) + c(32, 32, 17, '#fff', 'opacity=".28"') + p('M32 18l4 10 10 1-8 7 3 10-9-6-9 6 3-10-8-7 10-1z', INK, 'opacity=".7"');
   return svg(`<svg viewBox="0 0 64 64" aria-hidden="true">${d}</svg>`, cls);
 }
+const SP: Record<string, string> = {
+  gourd: p('M24 6h16v8H24z', '#FF4D5E') + p('M20 16q0-3 4-3h16q4 0 4 3l3 8v30q0 5-5 5H22q-5 0-5-5V24z', '#6EC8FF') + p('M17 34q8-4 15 0t15 0v20q0 5-5 5H22q-5 0-5-5z', '#1B7FC4') + l('M23 24v24', '#fff', 3, 'opacity=".6"'),
+  hat: p('M14 40Q14 12 32 12T50 40Z', '#FFD23F') + p('M22 38Q22 16 32 12Q14 12 14 40Z', '#fff', 'opacity=".35"') + p('M4 44Q32 30 60 44Q58 52 32 52T4 44Z', '#FFB300') + l('M14 38Q32 30 50 38', '#C97A00', 3),
+  glove: p('M18 58V40L10 30q-3-5 1-7t7 3l4 5V12q0-4 4-4t4 4v14-16q0-4 4-4t4 4v17-13q0-4 4-4t4 4v26q0 6-4 11v7z', '#FF7A2F') + p('M16 48h32v12H16z', '#C93A1E') + l('M22 54h20', '#FFC08A', 2.6),
+  bell: c(32, 10, 4, '#C97A00') + p('M32 12C46 12 46 28 48 38L54 46H10L16 38C18 28 18 12 32 12Z', '#FFC933') + p('M26 14C18 18 20 34 17 44H10L16 38C18 28 18 14 26 14Z', '#fff', 'opacity=".4"') + c(32, 51, 5.5, '#E5552F'),
+  nail: p('M6 22h12v20H6zM46 22h12v20H46z', '#B9C8D6') + p('M18 25h28v14H18z', '#CFF6FF') + l('M19 32Q26 26 32 32T45 32', '#FF4D5E', 3) + l('M20 28h20', '#fff', 2) + l('M30 14l4-8M40 15l7-6M21 15l-6-5', '#FFC933', 3),
+  prism: c(32, 32, 26, '#33507A') + c(32, 32, 20, '#0E2240') + c(32, 32, 15, '#19E3FF') + c(32, 32, 9, '#0B5CAD') + c(26, 25, 5, '#fff', 'opacity=".85"') + l('M12 32a20 20 0 0 1 6-14', '#fff', 2.4, 'opacity=".5"'),
+  ember: p('M14 14h36v42H14z', '#E8344E') + p('M14 14h36v8H14z', '#FF8A7A') + p('M20 28h24v20H20z', '#33111C') + l('M24 33h16M24 38h16M24 43h16', '#FFB300', 3) + l('M24 9q3-4 0-7M32 9q3-4 0-7M40 9q3-4 0-7', '#FF8A5C', 2.4),
+  mirror: p('M6 14q26-8 52 0l-3 22q-23 8-46 0z', '#33507A') + p('M11 18q21-6 42 0l-2 15q-19 6-38 0z', '#CFF6FF') + p('M14 32L28 15h8L22 34z', '#fff', 'opacity=".8"') + l('M32 40v16', '#8FA3B6', 5) + c(32, 57, 4, '#33507A'),
+  pearlbox: p('M8 22L32 10L56 22V46L32 58L8 46Z', '#C98F4E') + p('M8 22L32 34V58L8 46Z', '#E3B878') + p('M8 22L32 10L56 22L32 34Z', '#F3D9A8') + `<text x="20" y="46" font-size="20" font-weight="900" fill="${INK}" text-anchor="middle" transform="skewY(26)" style="transform-origin:20px 40px">?</text>`,
+  bait: p('M12 22h40l4 34q-24 6-48 0z', '#5BD66E') + p('M12 22h14l-6 36q-6 0-12-2z', '#fff', 'opacity=".28"') + l('M22 22q0-14 10-14t10 14', '#1E7A4C', 4) + c(32, 40, 9, '#F5FBFF') + l('M28 38q4-5 8 0t-4 7', '#1E7A4C', 3),
+  drum: p('M8 20v26q24 14 48 0V20z', '#FF2BD6') + `<ellipse cx="32" cy="20" rx="24" ry="9" fill="#F5FBFF"/>` + l('M8 46q24 14 48 0M8 20v26M20 28v26M32 30v26M44 28v26M56 20v26', '#FFC933', 2.6) + l('M22 20q5-5 8 0t8-1', INK, 2),
+  knot: l('M10 44C10 14 54 14 54 34S26 54 26 34S50 20 44 50', '#1FE0D2', 8) + l('M10 44C10 14 54 14 54 34S26 54 26 34S50 20 44 50', '#C8FFF8', 2),
+  letter: p('M6 16h52v34H6z', '#F5FBFF') + p('M6 16l26 20 26-20z', '#CFE0EE') + l('M6 16l26 20 26-20', '#8FA3B6', 2) + p('M32 42c-9-6-9-13-4-13 3 0 4 3 4 3s1-3 4-3c5 0 5 7-4 13z', '#FF4D5E'),
+};
+export const wareArt = (id: string, cls = 'st-a') => (SP[id.replace('sp:', '')] ? svg(`<svg viewBox="0 0 64 64" aria-hidden="true">${SP[id.replace('sp:', '')]}</svg>`, cls) : matArt(id, cls));
 let ice = '';
 /** 碎冰：抖动网格上的不规则冰块，每块三个亮面。只画一次，存成背景图 */
 export function iceUrl(): string {

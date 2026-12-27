@@ -35,7 +35,7 @@ export default async ({ log, enter, ev, opt, shot, g, expect }) => {
       switch (L.g) {
         case 'talk': return npcGo(L.npc);
         case 'go': if (L.harbor ? toHarbor(L.harbor) : L.zone ? toZone(L.zone) : false) return; env(at, L); return;
-        case 'find': if (at.harbor) { if (toHarbor(at.harbor)) return; G.act('find:' + L.id); return; } if (toZone(at.zone)) return; { const F = [...G.sailing.finds.values()].find((x) => x.id === L.id); if (!F) return; G.sail.place(F.x + 3, F.z + 3, 0); const p = G.sailing.prompts().find((x) => x.act.startsWith('pick:')); if (p) G.act(p.act); else say('? 没出拾取提示'); } return;
+        case 'find': if (at.harbor) { if (toHarbor(at.harbor)) return; G.act('find:' + L.id); return; } if (toZone(at.zone)) return; if (G.mode === 'cast') { G.angling.leave(); return; } { const F = [...G.sailing.finds.values()].find((x) => x.id === L.id); if (!F) return; G.sail.place(F.x + 3, F.z + 3, 0); const p = G.sailing.prompts().find((x) => x.act.startsWith('pick:')); if (p) G.act(p.act); else say('? 没出拾取提示'); } return;
         case 'watch': { const w = zoneOf(L.zone)?.secret?.weather; if (w && !w.includes(G.env.s.weather)) G.env.setWeather(w[0], 0); } if (toZone(L.zone)) return; env(at, L); return;
         case 'giant': if (at.harbor ? toHarbor(at.harbor) : toZone(at.zone)) return; if (!at.harbor && !G.sailing.giantAt()) return; say('开战', L.sp); G.act('giant:' + L.sp); return;
         case 'catch': case 'chain': case 'tech': case 'free': case 'dex': {

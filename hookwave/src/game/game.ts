@@ -230,7 +230,7 @@ export class Game {
     await this.ui.fade(0, 2.2); g.sub('opening_radio');
   }
   private async openingEnd(at: { x: number; z: number; yaw: number }, small: { sp: string; len: number }) {
-    const A = this.angling, r = A.sim!.result(); this.nextFish = null; A.onEvent = A.script = null; A.extra = null; const b = A.sim!.state.boat; this.sail.place(b.x, b.z, b.yaw); this.cam.grab(); A.drop(); this.timeScale = 1; this.mode = 'cine'; this.ui.mode('cine'); this.input.setMode('none'); await this.cine.opening(at, small);
+    const A = this.angling, r = A.sim!.result(); this.nextFish = null; A.onEvent = A.script = null; A.extra = null; const b = A.sim!.state.boat; this.sail.place(b.x, b.z, b.yaw); this.cam.grab(); A.drop(); this.timeScale = 1; this.mode = 'cine'; this.ui.mode('cine'); this.input.setMode('none'); void this.ui.subtitle([]); await this.cine.opening(at, small);
     void this.ui.subtitle([]); await this.ui.logo(); await this.skipCine(); const s = this.progress.s; this.story.events(bucket(this.progress, r, { ...makeFish(SPECIES_MAP.get('sardine')!, new Rng(s.seed + 1), { region: 'sunny', len: 0.14, mood: null, big: false, gold: false }), scar: undefined }, { region: 'sunny', env: this.st.env.s })); const h = this.st.land.harbors.find((x) => x.id === 'home')!; this.st.env.skipTo(19.6); this.settle(); this.story.flag('opening_done'); this.story.push(async () => { await this.ui.fade(0, 1.6); }); this.enterHarbor(h.id, true); this.apply(this.progress.run({ c: 'rest', until: 19.6 }).filter((e) => e.k !== 'note')); this.story.talk('opening_home'); this.story.push(async () => { this.ui.open('look' as 'save', { first: true }); await this.closed(); }); this.save('open');
   }
   private async skipCine() { this.cine.clearFocus(); }

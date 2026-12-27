@@ -16,9 +16,9 @@ import * as W from './landmark-wild';
 
 export const DRAW: Record<string, Draw> = { arch: W.arch, bigtree: W.bigtree, crater: W.crater, whalebone: W.whalebone, soundstones: W.soundstones, waterfall: W.waterfall, pools: W.pools, icespire: W.icespire, lighthouse: B.lighthouse, bandshell: B.bandshell, shipwreck: B.shipwreck, coil: B.coilTower, stiltvillage: B.stiltvillage, gondola: B.gondola, giantlamp: B.giantlamp, bell: B.bell, ferriswheel: B.ferriswheel, dome: B.dome, cranes: B.cranes };
 /** 放大倍数：地标立在岛腹地，四周是十来米高的树。按离岸七十米、眼高四米能看见一半以上定的，用 .shots/ar/sea.ts 量过 */
-const BIG: Record<string, number> = { arch: 1.7, bandshell: 2.5, bigtree: 1.7, shipwreck: 1.35, crater: 1.5, coil: 1.35, whalebone: 1.9, stiltvillage: 1.35, gondola: 1.2, icespire: 1.5, soundstones: 2.1, waterfall: 1.4, giantlamp: 1.3, bell: 1.6, pools: 1.7, ferriswheel: 1.9, dome: 2.3, cranes: 1.15, lighthouse: 1.2 };
+const BIG: Record<string, number> = { arch: 2, bandshell: 2.5, bigtree: 1.7, shipwreck: 1.35, crater: 1.5, coil: 1.35, whalebone: 2.2, stiltvillage: 1.35, gondola: 1.2, icespire: 1.5, soundstones: 2.1, waterfall: 1.6, giantlamp: 1.3, bell: 1.6, pools: 1.7, ferriswheel: 1.9, dome: 2.3, cranes: 1.15, lighthouse: 1.4 };
 /** 摆放：放大倍数与抬升。抬升让大基座不被上坡埋掉，下坡一侧由基座自己砌下去 */
-export function stand(id: string, r: number, H: (x: number, z: number) => number) { const k = Math.min(BIG[id] ?? 1, Math.max(1, r / 100)); let up = 0; for (let i = 0; i < 16; i++) for (const q of [9, 14]) { const h = H(Math.sin(i * 0.3927) * q * k, Math.cos(i * 0.3927) * q * k); if (h > 0 && h < q * k * 0.55) up += h / 32; } return { k, up: id === 'crater' || id === 'waterfall' ? 0 : Math.min(7, up * 1.5) }; }
+export function stand(id: string, r: number, H: (x: number, z: number) => number) { const k = Math.min(BIG[id] ?? 1, Math.max(1, r / 85)); let up = 0; for (let i = 0; i < 16; i++) for (const q of [9, 14]) { const h = H(Math.sin(i * 0.3927) * q * k, Math.cos(i * 0.3927) * q * k); if (h > 0 && h < q * k * 0.55) up += h / 32; } return { k, up: id === 'crater' || id === 'waterfall' ? 0 : Math.min(7, up * 1.5) }; }
 export type LandmarkPart = Part & { /** 归岛灯塔随 home_beacon 等级变化 */ setFlags(flags: Record<string, number>): void };
 export function buildLandmark(c: IslandCtx, flags: Record<string, number> = {}): LandmarkPart | null {
   const id = c.def.landmark; if (!id || !DRAW[id]) return null;
