@@ -35,7 +35,7 @@ export class Stage {
   private flagKey = ''; private split = 0; private wake = 0;
   constructor(canvas: HTMLCanvasElement, q: QualityLevel) {
     this.engine = createEngine(canvas, q); this.sky = createSky(this.engine); this.ocean = createOcean(this.engine);
-    this.boat = createBoat(this.engine, 'skiff'); this.boat.sea = (x, z) => this.ocean.heightAt(x, z); this.boat.light = this.engine.points[0];
+    this.boat = createBoat(this.engine, 'skiff'); this.boat.sea = (x, z) => this.ocean.heightAt(x, z);
     this.fx = createFx(this.engine); this.engine.camera.near = 0.2; this.engine.camera.updateProjectionMatrix();
   }
   /** 换海途中旧岛已释放、新岛未建好，这段时间不碰岛的画面 */ private swapping = false;
@@ -52,7 +52,8 @@ export class Stage {
     this.env.day = at.day; this.env.setTime(at.time); this.flagKey = key(flags); this.renav(); onProgress(1);
   }
   setFlags(f: Record<string, number>) { const k = key(f); if (k === this.flagKey) return; this.flagKey = k; this.land.setFlags(f); setTimeout(() => this.renav(), 600); }
-  setShip(d: ShipDef, look: { rod: string; reel: string; line: string }, mods: Record<string, number>) { this.ship = d; this.boat.setShip(d.id); this.boat.setMods(mods); this.boat.setGear(look); if (this.land) this.renav(); }
+  /** 船与改件的指纹：船身换了样子才变 */ shipKey = '';
+  setShip(d: ShipDef, look: { rod: string; reel: string; line: string }, mods: Record<string, number>) { this.ship = d; this.shipKey = d.id + JSON.stringify(mods); this.boat.setShip(d.id); this.boat.setMods(mods); this.boat.setGear(look); if (this.land) this.renav(); }
   renav() { if (!this.ship || !this.land) return; this.pilot = seaPilot(this.land.field, { radius: this.region.radius, draft: this.ship.draft, hull: hullR(this.ship), near: this.land.colliders }); }
 
   /** 搏鱼要用的着色器先编好，免得头一次开打当场卡住。黑幕里叫；编过的再叫只是走一遍场景。特效的网格平时藏着，compile 照样编；鱼要真画一帧，才轮到阴影与烘图 */

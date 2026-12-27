@@ -42,9 +42,10 @@ const pilot = () => bot(num('lv', 2), seed, { skills: P.has('school') }); let st
 (globalThis as unknown as Record<string, unknown>).__tl = tl;
 const sim = createFight(setup), B = pilot(), prev = makeView(), view = makeView(), W = SHIPS[ship] ?? SHIPS.skiff, fv = createFightView({ engine, ocean, boat, fx, sky, beam: W.beam, species: (id) => SPECIES.find((s) => s.id === id)! }); fv.shot = S('cam', 'auto') as Shot; fv.shakeK = num('shake', 1);
 engine.camera.position.set(X0 + Math.sin(yaw) * 12, 5, Z0 + Math.cos(yaw) * 12); engine.camera.lookAt(X0, 2, Z0);
+/** inj=技能号 或 snap：定格前 off 秒往事件流里塞一条（机器人很少放绝技、也很少断线） */ const inj = S('inj', ''), injAt = stop - Math.round(num('off', 0.3) * 60); let injd = !inj;
 let n = 0, acc = 0, live = false, warming = false; const step = (evs: FightEvent[]) => { copyView(prev, sim.state); sim.step(B(sim.state, sim.ctx)); evs.push(...sim.drain()); n++; };
 b.onFrame((f) => {
-  const real = live ? f.dt / Math.max(0.05, sim.state.timeScale) : warming ? 1 / 30 : f.dt, evs: FightEvent[] = []; if (live) { acc += Math.min(0.1, real); while (acc >= 1 / 60) { step(evs); acc -= 1 / 60; } } else if (warming) { step(evs); step(evs); }
+  const real = live ? f.dt / Math.max(0.05, sim.state.timeScale) : warming ? 1 / 30 : f.dt, evs: FightEvent[] = []; if (live) { acc += Math.min(0.1, real); while (acc >= 1 / 60) { step(evs); acc -= 1 / 60; } } else if (warming) { step(evs); step(evs); } if (!injd && n >= injAt) { injd = true; evs.push(inj === 'snap' ? { k: 'end', outcome: 'snapped' } as FightEvent : { k: 'skill', id: inj, slot: 0 }); }
   lerpView(prev, sim.state, live ? acc * 60 : 1, view); sky.update(env, f); ocean.update(env, f); fv.update(f, view, evs, { real, hook: setup.hook, skillFx: (id) => skill.get(id) }); fx.lens.rain = env.rain; fx.update(f);
 });
 // 预热：先把模拟快进到差几秒，再用极小画面一帧帧走，航迹与粒子的历史才是真的

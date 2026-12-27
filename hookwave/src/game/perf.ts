@@ -8,6 +8,8 @@ const ask = () => { try { const c = document.createElement('canvas'), g = c.getC
 export function guess(touch: boolean): QualityLevel {
   const n = (gpu ??= ask()); if (/swiftshader|llvmpipe|software|basic render/i.test(n)) return 'low'; if (/mali-[gt]?[0-6]\d\b|adreno.*[3-5]\d\d|powervr|intel.*(hd|uhd) graphics [2-6]/i.test(n)) return 'low'; if (/apple m\d|rtx|radeon (rx|pro)|geforce (gtx|rtx)|arc/i.test(n)) return touch ? 'mid' : 'high'; return 'mid';
 }
+/** 自动档最高爬到哪：旗舰显卡先从 high 起步，宽裕几分钟后趁开面板时升到 ultra，压不住照样自己退回来 */
+export function crest(touch: boolean): QualityLevel { const n = (gpu ??= ask()), g = guess(touch); return !touch && g === 'high' && /rtx\s*(30[789]0|40[6-9]0|50[6-9]0|[a-z]?\d{4} ada)|apple m\d+ (pro|max|ultra)|radeon.*(6[89]\d0|7[789]\d0|90[67]0)/i.test(n) ? 'ultra' : g; }
 export class Perf {
   private n = 0; private sum = 0; private sq = 0; private good = 0; private hold = 4; auto = true; onLevel: ((l: QualityLevel) => void) | null = null;
   /** 压不住的倍率，往回加时不碰它；隔 wait 秒才再试一次，每失败一次等得加倍 */ private cap = 9; private wait = 60; private left = 0; private rose = false;
@@ -15,6 +17,7 @@ export class Perf {
   /** 本来该在的档，降下去之后宽裕了还要升回来 */ private top: QualityLevel; private climb = 180; private lifted = false; private want: QualityLevel | null = null;
   /** 此刻换档合不合适：0 不行（搏鱼、过场），1 只许降，2 升降都行（黑幕、面板、港里） */ quiet: () => 0 | 1 | 2 = () => 2;
   constructor(private e: Engine) { this.top = e.q.level; }
+  /** 开局就是自动档：把上限放到这块显卡配得上的地方 */ aim(touch: boolean) { if (this.auto) this.top = crest(touch); }
   /** 换海、回前台之后先不评；fresh 为换了海，轻重都变了，压不住的倍率重新认 */
   rest(sec = 3, fresh = false) { this.hold = Math.max(this.hold, sec); this.n = this.sum = this.sq = 0; if (this.probe) { this.e.renderScale = this.probe.scale; this.probe = null; } if (fresh) { this.cap = 9; this.wait = 60; } }
   frame(ms: number) {
@@ -40,5 +43,5 @@ export class Perf {
   }
   set(l: QualityLevel) { if (this.e.q.level === l) return; this.e.setQuality(l); this.onLevel?.(l); this.rest(4); }
   /** 玩家在设置里改了画质 */
-  choose(q: 'auto' | QualityLevel, touch: boolean) { this.auto = q === 'auto'; this.want = null; this.rest(1, true); const l = (this.top = q === 'auto' ? guess(touch) : q); if (l !== this.e.q.level) { this.e.renderScale = 1; this.set(l); } }
+  choose(q: 'auto' | QualityLevel, touch: boolean) { this.auto = q === 'auto'; this.want = null; this.rest(1, true); const l = q === 'auto' ? guess(touch) : q; this.top = q === 'auto' ? crest(touch) : q; if (l !== this.e.q.level) { this.e.renderScale = 1; this.set(l); } }
 }

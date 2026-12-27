@@ -95,12 +95,17 @@ void main() {
   a *= mix(1.0, 0.66, smoothstep(0.3, 6.0, vC.w)) * seen(vZ, 0.3 + 0.02 * vZ + min(vC.w, 3.0)); o *= a; if (o.a + o.r + o.g + o.b < 0.004) discard; gl_FragColor = vec4(o.rgb * vFog.w + vFog.rgb * o.a, o.a);
 }`;
 
-/** 字：毛笔写进一张小图，红通道是字、绿通道是外圈。十六格，用旧的先让出来 */
+const CELL = 256;
+/** 字：写进一张小图，红通道是字、绿通道是外圈。十六格，用旧的先让出来 */
 class Glyphs {
   tex: THREE.CanvasTexture; private g: CanvasRenderingContext2D; private at = new Map<string, number>(); private use: number[] = Array(16).fill(-1); private n = 0;
-  constructor() { const c = document.createElement('canvas'); c.width = c.height = 512; this.g = c.getContext('2d')!; this.g.fillStyle = '#000'; this.g.fillRect(0, 0, 512, 512); this.tex = new THREE.CanvasTexture(c); this.tex.flipY = false; this.tex.minFilter = THREE.LinearFilter; this.tex.generateMipmaps = false; this.tex.colorSpace = THREE.NoColorSpace; }
+  constructor() { const c = document.createElement('canvas'); c.width = c.height = CELL * 4; this.g = c.getContext('2d')!; this.g.fillStyle = '#000'; this.g.fillRect(0, 0, CELL * 4, CELL * 4); this.tex = new THREE.CanvasTexture(c); this.tex.flipY = false; this.tex.minFilter = THREE.LinearFilter; this.tex.generateMipmaps = false; this.tex.colorSpace = THREE.NoColorSpace; }
+  /** 记号是整个词，译文长短不一：量着宽缩放，带空格的长词折成两行；字体跟界面标题走 */
   get(ch: string): number {
-    this.n++; let i = this.at.get(ch); if (i === undefined) { i = this.use.indexOf(Math.min(...this.use)); for (const [k, v] of this.at) if (v === i) this.at.delete(k); this.at.set(ch, i); const g = this.g, x = (i % 4) * 128, y = Math.floor(i / 4) * 128; g.save(); g.beginPath(); g.rect(x, y, 128, 128); g.clip(); g.fillStyle = '#000'; g.fillRect(x, y, 128, 128); g.font = `400 ${ch.length > 1 ? 58 : 98}px "ND Brush","ND Kai",STKaiti,KaiTi,serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#0f0'; g.lineWidth = 13; g.shadowColor = '#0f0'; g.shadowBlur = 7; g.strokeText(ch, x + 64, y + 68); g.shadowBlur = 0; g.globalCompositeOperation = 'lighter'; g.fillStyle = '#f00'; g.fillText(ch, x + 64, y + 68); g.restore(); this.tex.needsUpdate = true; } this.use[i] = this.n; return i;
+    this.n++; let i = this.at.get(ch); if (i !== undefined) { this.use[i] = this.n; return i; }
+    i = this.use.indexOf(Math.min(...this.use)); for (const [k, v] of this.at) if (v === i) this.at.delete(k); this.at.set(ch, i); const g = this.g, S = CELL, x = (i % 4) * S, y = Math.floor(i / 4) * S, word = ch.toUpperCase(), gap = word.length > 6 ? word.indexOf(' ', Math.floor(word.length / 2) - 2) : -1, rows = gap > 0 ? [word.slice(0, gap), word.slice(gap + 1)] : [word], fam = getComputedStyle(document.documentElement).getPropertyValue('--f-head').trim() || 'system-ui, sans-serif', font = (px: number) => { g.font = `900 ${px.toFixed(1)}px ${fam}`; };
+    g.save(); g.beginPath(); g.rect(x, y, S, S); g.clip(); g.fillStyle = '#000'; g.fillRect(x, y, S, S); font(100); const w = Math.max(...rows.map((r) => g.measureText(r).width)), px = Math.min(S * 0.7, (S * 0.8) / rows.length, ((S * 0.84) / Math.max(1, w)) * 100); font(px); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#0f0'; g.lineWidth = Math.max(8, px * 0.16); g.shadowColor = '#0f0';
+    const at = (k: number) => y + S * 0.52 + (k - (rows.length - 1) / 2) * px * 0.94; g.shadowBlur = 12; rows.forEach((r, k) => g.strokeText(r, x + S / 2, at(k))); g.shadowBlur = 0; g.globalCompositeOperation = 'lighter'; g.fillStyle = '#f00'; rows.forEach((r, k) => g.fillText(r, x + S / 2, at(k))); g.restore(); this.tex.needsUpdate = true; this.use[i] = this.n; return i;
   }
 }
 interface Batch { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; buf: THREE.InstancedInterleavedBuffer; n: number }
@@ -133,7 +138,7 @@ export function createNamedView(d: NamedViewDeps): NamedView {
     if (f !== undefined) { const hs = m.kind === 'ring' ? (m.r / 0.82) * (1 + 0.22 * bye) : m.kind === 'ink' ? m.r * 1.25 * (0.72 + 0.28 * g.k) : m.r * 1.08; if (g.y > 0.8 && m.kind !== 'gust') putFlat(f + 10, g.x, wy, g.z, hs, g.v, a, 0, c); else putFlat(f, g.x, g.y + (m.kind === 'gust' ? 0.25 : 0.03), g.z, hs, g.v, a, m.yaw ?? 0, c); return; }
     const K = TALL[m.kind]!;
     if (m.kind === 'lamp') { const bob = calmU.value ? 0 : 0.06 * Math.sin(engine.time * 1.3 + g.seed * 7); if (g.y > -0.6 && g.y < 3) putFlat(POOL, g.x, 0.02, g.z, m.r * 4.5, 1, a, 0, c); putTall(K, g.x, wy + (g.y > -0.3 ? m.r * 0.45 + bob : 0), g.z, m.r * 2.2, 0, 0, 0, a, c, g.v, g.seed, 0, deep); }
-    else if (m.kind === 'glyph') putTall(K, g.x, wy, g.z, m.r, 0, 0, 0, a, c, g.v, g.seed, glyphs!.get(m.ch ?? '？'), deep);
+    else if (m.kind === 'glyph') putTall(K, g.x, wy, g.z, m.r, 0, 0, 0, a, c, g.v, g.seed, glyphs!.get(m.ch ?? '?'), deep);
     else if (m.kind === 'post') { // 短的、带朝向的是闩：横着，总让人看得见长的那一面；其余是立着的桩
       if (m.yaw !== undefined && m.r < 1) { const cm = engine.camera.matrixWorld.elements, l = Math.hypot(cm[0]!, cm[2]!) || 1, rx = (cm[0]! / l) * m.r, rz = (cm[2]! / l) * m.r; putTall(K, g.x - rx, wy, g.z - rz, m.r * 0.17, g.x + rx, wy, g.z + rz, a, c, g.v, g.seed, 0, deep); } else putTall(K, g.x, wy, g.z, Math.max(0.07, m.r * 0.05), g.x, wy + m.r * g.v, g.z, a, c, g.v, g.seed, 0, deep); }
     else if (m.kind === 'beam') { if (g.y > -2) putFlat(POOL, g.x, 0.02, g.z, m.r * 2.6, 1, a * 0.9, 0, c); putTall(K, g.x, wy, g.z, m.r * 1.25, g.x, wy + (9 + m.r * 5) * Math.max(0.03, g.v), g.z, a, c, g.v, g.seed, 0, deep); }
@@ -166,7 +171,7 @@ export function createNamedView(d: NamedViewDeps): NamedView {
 
   return {
     update(f, s) {
-      if (dead) return; const dt = clamp(f.dt, 0, 0.1), N = s.named; if (!glyphs) build(); if ((calmT -= dt) <= 0) { calmT = 0.5; calmU.value = (d.calm ? d.calm() : !!document.querySelector('.nd.is-calm')) ? 1 : 0; }
+      if (dead) return; const dt = clamp(f.dt, 0, 0.1), N = s.named; if (!glyphs) build(); if ((calmT -= dt) <= 0) { calmT = 0.5; calmU.value = (d.calm ? d.calm() : !!document.querySelector('.hw.is-calm')) ? 1 : 0; }
       const over = s.phase === 'done', quiet = over || s.phase === 'landing'; for (const g of marks.values()) g.live = false; for (const b of bodies.values()) b.live = false;
       if (N && !quiet) for (const m of N.marks) {
         const id = m.k + '|' + m.kind; let g = marks.get(id); if (!g) { if (marks.size >= CAP) continue; g = { m, k: m.kind === 'bolt' ? 0.8 : 0, a: m.a, x: m.x, y: m.y, z: m.z, v: m.v ?? 1, tx: m.to?.x ?? m.x, ty: m.to?.y ?? m.y, tz: m.to?.z ?? m.z, seed: (++seq * 0.381966) % 1, live: true }; marks.set(id, g); }

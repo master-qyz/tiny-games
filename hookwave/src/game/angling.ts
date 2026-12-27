@@ -68,7 +68,7 @@ export class Angling {
       obstacles: g.st.obstacles, depthAt: g.st.depthAt, assist: this.extra?.assist ?? o.assist ?? (set.slow ? 1.4 : g.ui.isTouch ? 1.2 : 1), latency: set.latency || g.audio.latency || 0, hints: o.hints === 'none' ? 'none' : set.hints, fam: o.bare ? {} : s.fam, known: o.bare ? 0 : g.progress.mastery(fish.sp).n, moves: o.moves, carry: o.carry ?? this.carry, resume: o.resume ? { phase: o.resume, hp: g.progress.fx('resume') || undefined } : undefined, taught: new Set(s.taught), modules };
     this.sim = createFight(setup); this.feel.reset(); this.feel.calm = set.calm; this.slow = 1; this.inp = null; g.audio.calm?.(false); g.st.boat.sweet?.set(lo.stats.sweetLo, lo.stats.sweetHi); this.acc = 0; this.prev = makeView(); this.shown = makeView(); copyView(this.prev, this.sim.state); this.phase = 'fight'; this.endT = 0; this.closing = false; this.cut = this.stolen = false; this.tier = fish.tier;
     this.skillFx.clear(); for (const a of [...lo.actives, ...(lo.ult ? [lo.ult] : [])]) if (a.def.fx) this.skillFx.set(a.def.id, a.def.fx);
-    this.view?.dispose(); this.giant?.dispose(); this.rule?.dispose(); this.rule = nm ? createNamedView({ engine: g.st.engine, ocean: g.st.ocean, fx: g.st.fx, createFish, species: (id) => SPECIES_MAP.get(id)! }) : null; this.giant = mod ? createGiantView(fish.sp, { engine: g.st.engine, ocean: g.st.ocean, sky: g.st.sky, land: g.st.land, fx: g.st.fx, region: g.st.region, createFish }) : null; g.st.fighting = true;
+    this.view?.dispose(); this.giant?.dispose(); this.rule?.dispose(); this.rule = nm ? createNamedView({ engine: g.st.engine, ocean: g.st.ocean, fx: g.st.fx, createFish, species: (id) => SPECIES_MAP.get(id)!, calm: () => g.ui.settings.calm }) : null; this.giant = mod ? createGiantView(fish.sp, { engine: g.st.engine, ocean: g.st.ocean, sky: g.st.sky, land: g.st.land, fx: g.st.fx, region: g.st.region, createFish }) : null; g.st.fighting = true;
     this.view = createFightView({ engine: g.st.engine, ocean: g.st.ocean, boat: g.st.boat, fx: g.st.fx, sky: g.st.sky, beam: g.st.ship.beam, ride: g.st.ride, species: (id) => SPECIES_MAP.get(id)!, external: { pose: g.st.pose, angler: g.st.angler, line: g.st.line }, giant: !!this.giant, skim: g.st.region.sea.cloudSea ? 3 : undefined }); this.view.setReduced(set.calm); this.view.shakeK = set.shake ? 1 : 0; this.view.shot = g.st.splitOn ? 'split' : 'auto'; this.hookAt = setup.hook; this.tutor.known(s.fam);
     g.ui.fightStart({ loadout: lo, known: setup.known, fam: s.fam, parts: o.bare ? undefined : this.tutor.start(g.prologue, Object.values(s.dex).reduce((n, d) => n + d.n, 0)), note: o.note ?? NAMED_MAP.get(fish.sp)?.rule }); g.ui.mode('fight'); g.input.setMode('fight'); g.cam.to('fight', 0); 
     g.story.fightStart(fish.sp); if (!isLord(fish.sp) && !isGiant(fish.sp) && o.skipBite) this.music(fish);
@@ -114,7 +114,7 @@ export class Angling {
     if (g.input.pressed('KeyV')) g.act('eye');
     if (this.awe > 0) this.awe -= rdt; // 巨物现名：名字没退场之前不出招
     if (live && this.phase === 'fight' && this.awe <= 0) {
-      this.acc = Math.min(this.acc + rdt * this.slow, 0.1); const inp = g.input.fight(sim.state); inp.strikeAge = (inp.strikeAge ?? 0) * this.slow; if (this.cut) { inp.cut = true; } if (g.autoplay) Object.assign(inp, g.autoplay(sim, inp)); this.inp = { ...inp }; let n = 0;
+      this.acc = Math.min(this.acc + rdt * this.slow, 0.1); const inp = g.input.fight(sim.state); inp.strikeAge = (inp.strikeAge ?? 0) * this.slow; if (this.cut) { inp.cut = true; } if (g.autoplay && this.acc >= STEP_) Object.assign(inp, g.autoplay(sim, inp)); this.inp = { ...inp }; let n = 0;
       while (this.acc >= STEP_) { copyView(this.prev, sim.state); sim.step(n++ ? { ...inp, strike: false, skill: 0 } : inp); this.acc -= STEP_; if (sim.state.phase === 'done') break; } if (n) { g.input.ate(); this.cut = false; }
       ev = sim.drain();
     }
@@ -129,7 +129,7 @@ export class Angling {
   }
   /** 正式机位定下来之后：不让岛和礁挡在中间，再把命中那一下的推镜叠上去 */
   private lens(rdt: number, s: FightState, own: number) {
-    const st = this.g.st, v = this.view!, c = st.engine.camera, D = s.giant?.d; if (!D?.stand && !D?.alt && own < 0.4) { c.getWorldDirection(V); const p = c.position, f = v.at, b = st.pose, near = Math.min(Math.max(2.5, (f.x - p.x) * V.x + (f.y - p.y) * V.y + (f.z - p.z) * V.z), Math.max(2.5, (b.x - p.x) * V.x + (b.z - p.z) * V.z)); this.g.cam.guard(rdt, near * 0.8 - 1); }
+    const st = this.g.st, v = this.view!, c = st.engine.camera, D = s.giant?.d; if (!D?.stand && !D?.alt && own < 0.4) { c.getWorldDirection(V); const p = c.position, f = v.at, b = st.pose, near = Math.min(Math.max(2.5, (f.x - p.x) * V.x + (f.y - p.y) * V.y + (f.z - p.z) * V.z), Math.max(2.5, (b.x - p.x) * V.x + (b.z - p.z) * V.z)); this.g.cam.guard(rdt, near * 0.8 - 1); if (!st.splitOn) this.g.cam.overDeck(rdt, near); }
     const q = this.feel.punch; if (q > 0) { c.fov *= 1 - 0.075 * q; c.rotateZ(this.feel.jolt * 0.03); c.updateProjectionMatrix(); } c.updateMatrixWorld();
   }
   private readonly pts: Parameters<Game['ui']['fight']>[2] & { head?: Pt; parts?: Record<string, Pt>; spot?: Pt } = { fish: [0, 0, 0], boat: [0, 0, 0], tip: [0, 0, 0], decoys: [], predators: [] }; private slots: Record<string, Pt> = {}; private headP: Pt = [0, 0, 0]; private spotP: Pt = [0, 0, 0];

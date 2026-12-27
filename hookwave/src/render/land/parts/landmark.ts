@@ -15,6 +15,10 @@ import type { Draw, Site } from './landmark-site';
 import * as W from './landmark-wild';
 
 export const DRAW: Record<string, Draw> = { arch: W.arch, bigtree: W.bigtree, crater: W.crater, whalebone: W.whalebone, soundstones: W.soundstones, waterfall: W.waterfall, pools: W.pools, icespire: W.icespire, lighthouse: B.lighthouse, bandshell: B.bandshell, shipwreck: B.shipwreck, coil: B.coilTower, stiltvillage: B.stiltvillage, gondola: B.gondola, giantlamp: B.giantlamp, bell: B.bell, ferriswheel: B.ferriswheel, dome: B.dome, cranes: B.cranes };
+/** 放大倍数：地标立在岛腹地，四周是十来米高的树。按离岸七十米、眼高四米能看见一半以上定的，用 .shots/ar/sea.ts 量过 */
+const BIG: Record<string, number> = { arch: 1.7, bandshell: 2.5, bigtree: 1.7, shipwreck: 1.35, crater: 1.5, coil: 1.35, whalebone: 1.9, stiltvillage: 1.35, gondola: 1.2, icespire: 1.5, soundstones: 2.1, waterfall: 1.4, giantlamp: 1.3, bell: 1.6, pools: 1.7, ferriswheel: 1.9, dome: 2.3, cranes: 1.15, lighthouse: 1.2 };
+/** 摆放：放大倍数与抬升。抬升让大基座不被上坡埋掉，下坡一侧由基座自己砌下去 */
+export function stand(id: string, r: number, H: (x: number, z: number) => number) { const k = Math.min(BIG[id] ?? 1, Math.max(1, r / 100)); let up = 0; for (let i = 0; i < 16; i++) for (const q of [9, 14]) { const h = H(Math.sin(i * 0.3927) * q * k, Math.cos(i * 0.3927) * q * k); if (h > 0 && h < q * k * 0.55) up += h / 32; } return { k, up: id === 'crater' || id === 'waterfall' ? 0 : Math.min(7, up * 1.5) }; }
 export type LandmarkPart = Part & { /** 归岛灯塔随 home_beacon 等级变化 */ setFlags(flags: Record<string, number>): void };
 export function buildLandmark(c: IslandCtx, flags: Record<string, number> = {}): LandmarkPart | null {
   const id = c.def.landmark; if (!id || !DRAW[id]) return null;
@@ -25,9 +29,12 @@ export function buildLandmark(c: IslandCtx, flags: Record<string, number> = {}):
   const root = new THREE.Group(); let built!: Built, fx: Fx[] = [], lv = -1, beams: THREE.Object3D[] = [], reach = 40;
   const clear = () => { built?.dispose(); for (const f of fx) { f.object.removeFromParent(); f.dispose(); } fx = []; beams = []; };
   const make = (l: number) => {
-    clear(); lv = l; const K = kit(STYLE[home ? 'home' : c.region.id], c.def.seed * 977 + 13, c.q.level === 'low'), ang = orient(K, dir), s: Site = { K, c, H, y0, shore, rg: c.region.id, lv: l, puffs: [], beams: [] };
-    DRAW[id]!(s); reach = s.reach ?? 40; const wp = (p: V3): V3 => K.g.world(p); built = build(c, lib, K, org, { ang, cell: s.cell ?? 0.9, dist: s.dist, smokes: s.puffs.map((p) => ({ ...p, p: wp(p.p) })) }); root.add(built.group);
-    for (const b of s.beams) { const f = beam({ ...b, p: wp(b.p) }); f.object.position.add(built.group.position); root.add(f.object); fx.push(f); beams.push(f.object); }
+    clear(); lv = l; const K = kit(STYLE[home ? 'home' : c.region.id], c.def.seed * 977 + 13, c.q.level === 'low'), ang = orient(K, dir), { k, up } = stand(id, c.def.r, H), Hs = (x: number, z: number) => (H(x * k, z * k) - up) / k, s: Site = { K, c, H: Hs, y0: (y0 + up) / k, shore: shore / k, rg: c.region.id, lv: l, puffs: [], beams: [] };
+    const at: V3 = [org[0], y0 + up, org[2]]; K.ground = Hs; K.g.scale(k); K.k.scale(k); DRAW[id]!(s); reach = (s.reach ?? 40) * k;
+    // 照度按距离平方掉：几何放大多少，灯也要跟多少
+    for (const l of K.lights) { l.r *= k; l.k *= k * k; } for (const l of [...K.g.lamps, ...K.k.lamps]) { l.r *= k; l.i *= k * k; l.halo *= k; }
+    const wp = (p: V3): V3 => K.g.world(p); built = build(c, lib, K, at, { ang, scale: k, cell: (s.cell ?? 0.9) * k, dist: s.dist && s.dist * k, smokes: s.puffs.map((p) => ({ ...p, p: wp(p.p), s: p.s * k, rise: p.rise && p.rise * k, spread: p.spread && p.spread * k })) }); root.add(built.group);
+    for (const b of s.beams) { const f = beam({ ...b, p: wp(b.p), len: b.len * k, r0: b.r0 * k, r1: b.r1 * k }); f.object.position.add(built.group.position); root.add(f.object); fx.push(f); beams.push(f.object); }
   };
   const lvOf = (f: Record<string, number>) => (home ? Math.max(0, Math.min(5, f.home_beacon ?? 0)) : 0); make(lvOf(flags));
   return {

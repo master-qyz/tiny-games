@@ -62,10 +62,10 @@ export class Story {
   /** 海主、天物露面 */
   meet(sp: SpeciesId) { const name = (id: string) => { if (this.banner(id)) this.g.angling.awe = 2.9; }; const k = isGiant(sp) ? 'giant' : 'lord'; this.g.audio.scene(sp === 'atlas' ? 'atlas' : sp === 'crescendo' ? 'crescendo' : k); if (k === 'lord') { if (this.first('first_lord_sign')) { const l = say('first_lord_sign'); if (l.length) this.g.subtitle(this.live(l)); } this.talk('lord_intro_' + sp, { fight: true, after: () => name('lord_' + sp) }) || name('lord_' + sp); } else this.talk('giant_intro_' + sp, { fight: true, after: () => name('giant_' + sp) }) || name('giant_' + sp); }
   fight(e: FightEvent, s: FightState) {
-    const sp = s.fish.sp.id;
+    const sp = s.fish.sp.id; if (this.g.prologue) return; // 开场有自己的几句，旁人的指点留到之后头一回再遇见时说
     switch (e.k) {
       case 'stage': if (e.stage > 1 && isLord(sp)) this.sub(`lord_phase_${sp}_${e.stage}`); break;
-      case 'teach': this.sub('tech_' + (e.tech as Tech)); break;
+      case 'tell': if (!e.fake) this.sub('tech_' + (e.tech as Tech)); break;
       case 'counter': if (e.grade === 'perfect') this.sub('first_perfect'); break;
       case 'song': this.sub('first_song'); break;
       case 'chain': if (e.n >= 3) this.sub('first_chain3'); { const n = s.fish.sp; if (isLord(n.id)) this.meet(n.id); } break;

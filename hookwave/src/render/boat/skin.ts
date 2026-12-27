@@ -42,6 +42,7 @@ bK = int(vM.x * 255.0 + 0.5); bMe = vM.z; bX = vM.w; bAo = vC.a; bEm = vec3(0.0)
     float g = smoothstep(0.18, 0.4, dot(al, vec3(0.2126, 0.7152, 0.0722))) * smoothstep(0.55, 0.85, (hi - lo) / max(hi, 1e-3)); bEm = al * al * g * uGlow * uNight * (0.75 + 0.35 * uBeat.x * (0.5 + 0.5 * sin(vLp.z * 1.7))); }
   vec4 d = textureGrad(uDet, vec3(t, float(lay)), bDx, bDy); vec2 sl = (d.ba * 2.0 - 1.0) * BS[lay]; vec4 mac = texture(uDet, vec3(vec2(vLp.z + vLp.y * 0.31, vLp.y - vLp.x * 0.83) * 0.31, 0.0)); mac_ = mac.r;
   if (bK == 0 || bK == 1 || bK == 8 || bK == 9 || bK == 15) { amt = 0.3; if (bK == 0) { bClr = bX; } else { bClr = 1.0; if (bK == 1 && bMe > 0.0) { float s = bh(floor(vLp.x * 260.0) + floor(vLp.y * 260.0) * 7.0 + floor(vLp.z * 260.0) * 57.0); al *= 1.0 + bMe * (s - 0.4) * 0.5; } } }
+  if (bK == 11) al *= vec3(1.08, 0.97, 0.86); // 皮肤偏暖，蓝天的环境光才不会把脸照成灰的
   if (bK == 1 || bK == 9) { // 漆：旧船蹭花的地方发乌，新船几乎看不出
     float sc = smoothstep(0.62, 0.7, mac.r + (d.r - 0.5) * 0.4) * vM.y; ro += sc * 0.5; }
   if (bK == 4) { float f = abs(fract(vT.y) - 0.5) * 2.0, w = fwidth(vT.y) * 2.0 + 1e-4, g = smoothstep(0.90 - w, 0.96 + w * 0.3, f) * min(1.0, 0.1 / w); al = mix(al, bMe > 0.5 ? vec3(0.62) : al * 0.32, g); ro = mix(ro, 0.9, g); bG.y = 0.0; }
@@ -71,6 +72,7 @@ if (uSnow > 0.0 && bK != 10 && bK != 15) { float s = uSnow * smoothstep(0.45, 0.
 const EMI = /* glsl */ `
 { totalEmissiveRadiance += bEm;
   if (bK == 10) { int m = int(bMe * 255.0 + 0.5); float k = m == 0 ? uGlow : m == 1 ? 1.0 : 0.62 + 0.38 * (m == 2 ? uBeat.x : m == 3 ? uBeat.y : m == 4 ? uBeat.z : uBeat.w); diffuseColor.rgb *= 0.55; totalEmissiveRadiance += diffuseColor.rgb * bX * 14.0 * k * mix(0.55, 1.0, max(uGlow, 0.0)); }
+  else if (bK == 11) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.52, 0.36) * (dot(uSkyAmb, vec3(0.333)) * 0.55 + dot(uSunCol, vec3(0.333)) * hwSun_ * 0.09); // 皮下透出来的暖光
   else if (bK == 3 && bX > 0.0) totalEmissiveRadiance += diffuseColor.rgb * bX * (uSunCol * hwSun_ * max(dot(-bN, uSunDir), 0.0) * 0.3 + uSkyAmb * 0.12);
   else if (bK == 16 && bX > 0.0) totalEmissiveRadiance += vec3(1.0, 0.62, 0.26) * bX * uGlow * uGlow * 1.6; }`;
 /** kind：hull 船与道具（高光吃局部灯）；man 人（包裹漫反射与轮廓光） */

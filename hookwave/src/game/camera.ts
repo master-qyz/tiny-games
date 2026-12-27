@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clamp, damp, dampAngle, lerp, smooth, wrapPi } from '../core/math';
 import type { HarborView } from '../render/api';
+import { Deck } from './deck';
 import type { Stage } from './stage';
 
 export interface Shot { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
@@ -49,6 +50,8 @@ export class Director {
     const w = this.want; this.fresh = false; if (focus) { const fx = -Math.sin(focus.yaw), fz = -Math.cos(focus.yaw), rx = Math.cos(focus.yaw), rz = -Math.sin(focus.yaw); w.pos.set(focus.x + fx * 2.7 + rx * 0.9, focus.y + 1.62, focus.z + fz * 2.7 + rz * 0.9); w.look.set(focus.x - rx * 0.35, focus.y + 1.28, focus.z - rz * 0.35); w.fov = 42; return; }
     const k = this.calm ? 0 : 1; w.pos.set(h.cam.pos[0] + Math.sin(t * 0.07) * 1.6 * k, h.cam.pos[1] + Math.sin(t * 0.11) * 0.35 * k, h.cam.pos[2] + Math.cos(t * 0.06) * 1.2 * k); w.look.set(...h.cam.look); w.fov = 48;
   }
+  /** 正脸半身像：人站在画面左边三分之一，右边留给面板 */
+  portrait() { const w = this.want, h = this.st.boat.head(A), y = this.st.pose.yaw + 0.42, fx = -Math.sin(y), fz = -Math.cos(y), rx = -fz, rz = fx; this.fresh = false; w.pos.set(h.x + fx * 2.5, h.y + 0.12, h.z + fz * 2.5); w.look.set(h.x - rx * 0.62, h.y - 0.2, h.z - rz * 0.62); w.fov = 38; }
   /** 任意摆拍 */
   put(pos: THREE.Vector3, look: THREE.Vector3, fov = 50) { this.fresh = false; this.want.pos.copy(pos); this.want.look.copy(look); this.want.fov = fov; }
 
@@ -57,11 +60,17 @@ export class Director {
     const c = this.cur, w = this.want; if (this.k < 1) this.k = Math.min(1, this.k + dt / this.T); if (this.k >= 1 || this.cut) this.copy(c, w); else { const e = this.k * this.k * (3 - 2 * this.k); c.pos.lerpVectors(this.from.pos, w.pos, e); c.look.lerpVectors(this.from.look, w.look, e); c.fov = lerp(this.from.fov, w.fov, e); }
     const cam = this.st.engine.camera, P = cam.position; if (this.cut && (P.distanceToSquared(c.pos) > 1 || cam.getWorldDirection(B).dot(D.copy(c.look).sub(c.pos).normalize()) < 0.97)) this.st.engine.cut(); this.cut = false; P.copy(c.pos); // 演出里每帧都在「硬切」，画面真跳了才清时间历史
     if (!free && !this.st.splitOn) { const g = this.st.land ? this.st.land.heightAt(P.x, P.z) + 1.1 : -99, h = this.st.seaAt(P.x, P.z) + (this.st.region.id === 'skysea' ? 3 : 0.75); /* 云面蓬松，贴太近会扎进去 */ if (P.y < g) P.y = g; if (P.y < h) P.y = h; }
-    this.tr = Math.max(0, this.tr - dt * 1.5); const q = this.tr * this.tr; cam.up.set(0, 1, 0); cam.lookAt(c.look); if (!free && !this.st.splitOn && this.name !== 'harbor' && !this.name.startsWith('talk')) this.guard(dt, c.pos.distanceTo(c.look) * 0.5);
+    this.tr = Math.max(0, this.tr - dt * 1.5); const q = this.tr * this.tr; cam.up.set(0, 1, 0); cam.lookAt(c.look); if (!free && !this.st.splitOn && this.name !== 'harbor' && !this.name.startsWith('talk')) this.guard(dt, c.pos.distanceTo(c.look) * 0.5); if (this.name === 'cast' && !this.st.splitOn) this.overDeck(dt, c.pos.distanceTo(c.look));
     if (q > 1e-4) { const n = (a: number) => Math.sin(t * 31 + a * 7.1) * 0.6 + Math.sin(t * 47 + a * 3.3) * 0.4; cam.rotateX(n(1) * q * 0.03); cam.rotateY(n(2) * q * 0.03); cam.rotateZ(n(3) * q * 0.035); P.y += n(4) * q * 0.25; }
     if (Math.abs(cam.fov - c.fov) > 0.01) { cam.fov = c.fov; cam.updateProjectionMatrix(); }
   }
-  private near = 0;
+  private near = 0; private up = 0; readonly deck = new Deck();
+  /** 自己的船顶挡住了人：把镜头抬到刚好越过去，仍看着原来那一点 */
+  overDeck(dt: number, dist: number, now = false) {
+    const st = this.st, cam = st.engine.camera, P = cam.position, boat = st.boat; if (!boat.hullOn) { this.up = 0; return; } this.deck.fit(boat.object, st.shipKey, st.ship.len, st.ship.beam); boat.object.updateWorldMatrix(true, false);
+    const want = this.deck.lift(boat.object.worldToLocal(A.copy(P)), boat.object.worldToLocal(boat.head(B))); this.up = now ? want : damp(this.up, want, want > this.up ? 7 : 1.8, dt); if (this.up < 0.02) return;
+    cam.getWorldDirection(D); A.copy(P).addScaledVector(D, Math.max(4, dist)); M1.lookAt(P, A, UP); Q1.setFromRotationMatrix(M1).invert(); P.y += this.up; M1.lookAt(P, A, UP); Q2.setFromRotationMatrix(M1); cam.quaternion.premultiply(Q1).premultiply(Q2);
+  }
   /** 岛、礁、港里的楼挡在镜头和主角之间，就沿视线往前推，推到挡不着为止；退回去要慢，免得擦着岸走时一伸一缩。free 是最多能推多远（米） */
   guard(dt: number, free: number, now = false) {
     const st = this.st, cam = st.engine.camera, P = cam.position, land = st.land; if (!land) return; cam.getWorldDirection(D); const sea = st.seaAt(P.x, P.z);
@@ -73,4 +82,4 @@ export class Director {
   /** 阴影关注点：镜头与主角之间偏前 */
   shadow(near: boolean) { const c = this.st.engine.camera, p = this.st.pose; c.getWorldDirection(B); if (near) this.st.engine.setShadowFocus(c.position.x + B.x * 60, 4, c.position.z + B.z * 60, 70); else this.st.engine.setShadowFocus(lerp(c.position.x, p.x, 0.7) + B.x * 20, 2, lerp(c.position.z, p.z, 0.7) + B.z * 20, 34 + this.st.ship.len); }
 }
-const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3();
+const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), M1 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion();

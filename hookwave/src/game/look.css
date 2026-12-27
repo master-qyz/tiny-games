@@ -1,0 +1,6 @@
+.hw:has(.lk) :is(.hud, .corner) { opacity: 0; pointer-events: none; }
+.lk { display: grid; gap: 1.3rem; } .lk h4 { margin: 0 0 .5rem; } .lk section { transition: opacity .2s; } .lk section.off { opacity: .35; }
+.lk-r { display: flex; flex-wrap: wrap; gap: .8rem; }
+.lk-d { width: 4.6rem; height: 4.6rem; min-width: 44px; min-height: 44px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 .3rem rgb(255 255 255 / .16); transition: scale .14s; }
+.lk-d.on { scale: 1.08; box-shadow: 0 0 0 .3rem var(--ink), 0 0 0 .6rem var(--foam); }
+.lk-h { min-height: 44px; padding: .5rem 1.5rem; border-radius: 99rem; background: rgb(255 255 255 / .1); color: var(--foam); font-weight: 700; } .lk-h.on { background: var(--foam); color: var(--ink); }

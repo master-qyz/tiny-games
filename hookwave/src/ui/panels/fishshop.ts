@@ -1,78 +1,88 @@
-// 鱼市：左边一舱鱼过秤，右边一张小票。另两页是饵料与杂货的货架。
-import type { Clan } from '../../core/types';
-import type { ShopItem } from '../../sim/progress/api';
+// Biscuit's Market：俯视一只冰桶，鱼躺在碎冰上，点一条它就翻过来露出价签，翻过来的就是要卖的。另两页：饵是钓具盒，杂货是码头货架。
+import type { Clan, MatId } from '../../core/types';
 import type { FishInstance } from '../../sim/fight/api';
 import { MOOD_INFO } from '../../sim/fight/api';
+import type { ShopItem } from '../../sim/progress/api';
 import { holdCost, stars as starOf } from '../../sim/progress/economy';
 import { registry } from '../../sim/build';
 import { CLANS } from '../../data/clans';
 import { SHOPS } from '../../data/shop';
-import { sameHarbor } from '../../data/quests/text';
 import { SPECIES_MAP } from '../../data/species';
 import { BAIT_NAME } from '../../world/ecology';
 import { hash } from '../../core/rng';
-import { h, lenText, massText, num } from '../dom';
-import { blank, btn, chip, fresh, matLabel, meter, price, row, rows, section, stars, stepper } from '../dom-kit';
+import { P as plural, T, t } from '../../i18n';
+import { h, lenText, massText, num, svg } from '../dom';
+import { btn, chip, gl, matLabel, meter, price, rich, stars, stepper } from '../dom-kit';
 import { registerPanel } from '../dom-panel';
 import { icon } from '../icons';
-import { filter, keeper, leader, pic, popKey, presetOf, tierText, refocus } from './shared';
-import './town.css';
+import { type MoodId, personSvg } from '../portrait';
+import { type Kid, act, filter, pic, popKey, presetOf, real, redraw, tierText, refocus } from './shared';
+import { baitSize } from './loadout';
+import { baitArt, iceUrl, matArt } from './stock-art';
+import './fishshop.css';
 
 type Held = FishInstance & { q: number; cm?: number };
+type Good = { id: string; item?: ShopItem };
 registerPanel('fishshop', (c) => {
-  const P = c.progress, shop = SHOPS[P.s.region], home = sameHarbor(P.s.docked, 'home'), picked = new Set<string>(); let tab = '', sort: 'pay' | 'new' | 'q' = 'pay', cur: string | null = null, sold: { n: number; coin: number } | null = null;
-  c.title(shop.name.replace(/（.*/, ''), P.s.docked ? '' : '你还在海上，只能看看');
-  const val = (f: Held) => P.sellValue(f), spOf = (f: { sp: string }) => SPECIES_MAP.get(f.sp)!;
-  const draw = () => { const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); c.body.replaceChildren(...(tab === 'sell' ? sell() : goods(tab as 'bait' | 'mat'))); c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = top[i] ?? 0; }); foot(); refocus(c); };
+  const P = c.progress, shop = SHOPS[P.s.region], picked = new Set<string>(), amount = new Map<string, number>(); let tab = '', sort: 'pay' | 'q' | 'new' = 'pay', cur: string | null = null, sold: { n: number; coin: number } | null = null, good: Record<string, string> = {}, said = '';
+  c.title(shop.name, P.s.docked ? '' : t('You are at sea, so this is just looking.'));
+  const val = (f: Held) => P.sellValue(f), sp = (f: { sp: string }) => SPECIES_MAP.get(f.sp)!, hold = () => P.s.hold as Held[];
+  const draw = () => { redraw(c, h('div.fm', { class: 'k-' + tab }, tab === 'sell' ? sell() : goods())); foot(); refocus(c); };
+  /** 店主趴在桶沿上，话写在旁边 */
+  const cat = (line: string, mood: MoodId = 'calm') => h('div.fm-c', null, h('div.fm-cf', null, svg(personSvg(shop.keeper, mood, { bust: true }))), h('p', null, rich(line)));
 
-  // ───── 过秤 ─────
-  function sell() {
-    const m = P.market(), hold = P.s.hold as Held[]; for (const u of [...picked]) if (!hold.some((f) => f.uid === u)) picked.delete(u);
-    const list = hold.map((f, i) => ({ f, i, v: val(f), hot: spOf(f).clan === m.hot, cold: spOf(f).clan === m.cold })); if (sort === 'pay') list.sort((a, b) => b.v - a.v); else if (sort === 'q') list.sort((a, b) => b.f.q - a.f.q); else list.reverse();
-    const head = h('div.mk', null, keeper(c, shop.keeper, shop.hello[hash('fs' + P.s.day) % shop.hello.length]), h('div.mk-p', null, h('span', null, '今日行情'), h('b.up', null, CLANS[m.hot as Clan]?.name ?? '', h('small', null, '抢手')), h('b.dn', null, CLANS[m.cold as Clan]?.name ?? '', h('small', null, '积压'))));
-    if (!list.length) return [head, sold ? h('div', null, slip([], true)) : blank('舱是空的。猫看了一眼舱，又看了一眼你')];
-    return [h('div.cols.fs', null, h('div.fs-l', null, head, filter<typeof sort>([['pay', '按价钱'], ['q', '按品相'], ['new', '刚钓的']], sort, (v) => { sort = v; draw(); }), h('div.scroll', null, rows(list.map(({ f, v, hot, cold }) => line(f, v, hot, cold))))), h('div.scroll', null, slip(list.filter((x) => picked.has(x.f.uid)).map((x) => x.f), false)))];
+  // ───── 冰桶 ─────
+  function sell(): Kid {
+    const m = P.market(), H = hold(); for (const u of [...picked]) if (!H.some((f) => f.uid === u)) picked.delete(u); if (cur && !H.some((f) => f.uid === cur)) cur = null;
+    const list = H.map((f) => ({ f, v: val(f) })); if (sort === 'new') list.reverse(); else list.sort((a, b) => (sort === 'pay' ? b.v - a.v : b.f.q - a.f.q));
+    const hello = sold ? T`${plural(sold.n, '{0} fish', '{0} fish')}, ${num(sold.coin)} clams. Pleasure.` : said || (H.length ? shop.hello[hash('fs' + P.s.day) % shop.hello.length]! : t('The tub is empty. So am I.'));
+    return [h('div.fm-tub', { style: { '--ice': iceUrl() } }, h('i.hd'), h('i.hd.r'), h('div.fm-ice.scroll', { class: list.length ? '' : 'none' }, list.length ? list.map(({ f, v }) => fish(f, v, m)) : h('div.fm-0', null, h('p.tt', null, t('No fish on ice')), P.s.docked && btn(t('Go catch some'), () => act(c, 'sail'), { id: 'sail', icon: 'rod' })))),
+      h('div.fm-r', null, cat(hello, sold ? 'happy' : 'calm'), h('div.fm-mk', null, [[m.hot, 1], [m.cold, 0]].map(([k, up]) => h('div', { class: up ? 'up' : 'dn' }, h('small', null, up ? t('Paying extra') : t('Paying less')), h('b.tt', null, icon(up ? 'up' : 'down'), CLANS[k as Clan]?.name ?? '')))), cur ? one(H.find((f) => f.uid === cur)!) : h('p.fm-tip', null, H.length ? t('Tap a fish to flip it. Flipped fish get sold.') : t('Fish you keep in the Aquarium are never for sale.')))];
   }
-  function line(f: Held, v: number, hot: boolean, cold: boolean) {
-    const s = spOf(f), on = picked.has(f.uid);
-    return h('button.row.fish-r', { class: on ? 'on' : '', 'data-f': 'f-' + f.uid, 'aria-pressed': String(on), onclick: () => { if (on) picked.delete(f.uid); else picked.add(f.uid); cur = f.uid; sold = null; draw(); } }, h('div.lead', null, h('i.tick', { class: on ? 'on' : '' }, on && icon('check')), pic(c, s, 84, 40, { gold: f.gold })),
-      h('div', null, h('div.nm', null, s.name, f.gold && chip('金鳞', { col: 'var(--gold-ink)' }), f.big && chip('巨物', { col: 'var(--cin)' }), f.mood && chip(MOOD_INFO[f.mood].ch), f.scar && chip('老相识')), h('div.nt', null, `${lenText(f.len)}　${massText(f.mass)}`, f.cm && f.cm > 1 && `　连钓 ×${f.cm.toFixed(2)}`)),
-      h('div.rt', null, h('div.pay', null, num(v), hot && h('i.up', { title: '抢手' }, icon('up')), cold && h('i.dn', { title: '积压' }, icon('down'))), stars(starOf(f.q))));
+  function fish(f: Held, v: number, m: { hot: string; cold: string }) {
+    const s = sp(f), on = picked.has(f.uid), k = hash(f.uid), big = holdCost(f.tier) > 1 || f.big;
+    // 价钱怎么来的：最多三条，写最有分量的
+    const why = [f.gold && [t('Golden'), '×5'], (f.cm ?? 1) > 1.01 && [t('Chain|~sale bonus'), `×${f.cm!.toFixed(2)}`], f.big && [t('XXL'), '×1.6'], s.clan === m.hot && [t('Hot today'), icon('up')], s.clan === m.cold && [t('Cold today'), icon('down')], [t('Quality'), stars(starOf(f.q))], [t('Size|~fish'), massText(f.mass)]].filter((x): x is [string, string | SVGSVGElement] => !!x).slice(0, 3);
+    return h('button.fm-f', { class: `${on ? 'on' : ''} ${big ? 'big' : ''} ${f.gold ? 'gold' : ''}`, 'data-f': 'f-' + f.uid, 'aria-pressed': String(on), 'aria-label': T`${s.name}, ${num(v)} clams`, style: { '--r': `${((k % 13) - 6) * 1.6}deg`, '--dy': `${((k >> 4) % 9) - 4}px`, '--tr': `${(((k >> 7) % 9) - 4) * 1.3}deg` }, onclick: () => flip(f.uid) },
+      h('span.a', null, pic(c, s, big ? 210 : 150, big ? 92 : 66, { gold: f.gold }), (f.gold || f.big || f.scar) && h('em', null, f.gold ? t('Golden') : f.big ? t('XXL') : t('Grudge')), h('i.tg', null, h('b', null, num(v)))),
+      h('span.b', null, h('b.fm-pn', null, num(v)), why.map(([a, b]) => h('small', null, h('span', null, a), h('span', null, b)))));
   }
-  /** 小票：没勾就是今天的合计与说明，勾了就是要卖的那几条 */
-  function slip(go: Held[], done: boolean) {
-    if (sold && !go.length) return h('div.slip', null, h('h4.brush', null, '钱货两清'), leader('卖出', `${sold.n} 条`), leader('入账', num(sold.coin)), h('p.dim', null, '猫把钱推过来，爪子没有立刻收回去。'));
-    if (done) return null; const f = cur ? go.find((x) => x.uid === cur) : undefined, sum = go.reduce((a, x) => a + val(x), 0);
-    if (!go.length) return h('div.slip', null, h('h4.brush', null, '小票'), h('p.txt', null, '点鱼勾选，一条一条卖；或者什么都不挑，底下一句「全卖了」。'), h('span.lab', null, '价钱怎么来的'), leader('体型与海域', '底价'), leader('品相', '七成到一倍三'), leader('个头', '八成到一倍二'), leader('连钓的尾鱼', '每环加三成五'), leader('金鳞', '五倍'), leader('巨物', '一倍六'), h('p.dim', { style: { marginTop: '1rem' } }, '塘里养着的不会被卖掉。没见过的鱼，卖之前图鉴已经记下了。'));
-    const s = f && spOf(f), n = f ? P.s.dex[f.sp]?.n ?? 0 : 0;
-    return [f && s && h('div.fs-one', null, h('h3.nmb', null, s.name, h('small', null, tierText(f.tier), '　', CLANS[s.clan].name)), h('div.fs-pic', null, pic(c, s, 300, 120, { gold: f.gold })), h('p.dim', null, s.epithet, n > 1 ? `。你钓过 ${n} 条` : '。头一条'),
-      h('div.btns', null, btn('放进鱼塘', () => { const nm = s.name; if (c.run({ c: 'keep', uid: f.uid })) { c.toast(`${nm}进了塘，慢慢养`); draw(); } }, { id: 'keep', off: P.can({ c: 'keep', uid: f.uid }) }), btn('放生', async () => { if ((f.gold || f.tier >= 5 || val(f) > sum * 0.5 && val(f) > 200) && !(await c.confirm({ title: `放了这条${s.name}？`, text: `少收 ${num(val(f))} 铜钱，得一点经验和一个好名声。`, ok: '放' }))) return; if (c.run({ c: 'free', uid: f.uid })) { c.toast('它回头看了你一眼。也可能没有'); draw(); } }, { id: 'free', kind: 'quiet' }))),
-    h('div.slip', null, h('h4.brush', null, '小票'), go.slice(0, 9).map((x) => leader(spOf(x).name, num(val(x)))), go.length > 9 && leader(`另外 ${go.length - 9} 条`, num(go.slice(9).reduce((a, x) => a + val(x), 0))), h('div.sum', null, h('span', null, `共 ${go.length} 条`), h('b.n', null, num(sum))))];
+  /** 只翻这一条，不重排整桶，翻面的动画才看得见 */
+  function flip(uid: string) {
+    const on = !picked.has(uid); if (on) picked.add(uid); else picked.delete(uid); cur = on ? uid : picked.size ? [...picked].at(-1)! : null; const was = sold; sold = null; said = ''; c.audio.play(on ? 'ui.pick' : 'ui.back');
+    const e = c.body.querySelector<HTMLElement>(`[data-f="f-${CSS.escape(uid)}"]`); if (!e || was) { draw(); return; } e.classList.toggle('on', on); e.setAttribute('aria-pressed', String(on)); const f = hold().find((x) => x.uid === cur); c.body.querySelector('.fm-r > :last-child')?.replaceWith(f ? one(f) : h('p.fm-tip', null, t('Tap a fish to flip it. Flipped fish get sold.'))); foot();
+  }
+  function one(f: Held) {
+    const s = sp(f), n = P.s.dex[f.sp]?.n ?? 0, v = val(f);
+    return h('div.fm-o', null, h('h3.tt.bal', null, s.name), h('p.fm-om', null, h('span', null, tierText(f.tier)), h('span', null, lenText(f.len)), h('span', null, massText(f.mass)), h('span', null, stars(starOf(f.q))), f.mood && h('span', null, MOOD_INFO[f.mood].ch)), h('p', null, n > 1 ? T`${s.epithet}. You have landed ${n}.` : T`${s.epithet}. Your first one.`),
+      h('div.fm-ob', null, btn(t('Keep in Aquarium'), () => { if (c.run({ c: 'keep', uid: f.uid })) { picked.delete(f.uid); cur = null; said = T`${s.name}, huh? Fine. Visit it.`; draw(); } }, { id: 'keep', off: P.can({ c: 'keep', uid: f.uid }) }), btn(t('Let it go|~fish'), async () => { if ((f.gold || f.tier >= 5 || v > 200) && !(await c.confirm({ title: T`Let ${s.name} go?`, text: T`You give up ${num(v)} clams for a little XP and a good name.`, ok: t('Let it go|~fish') }))) return; if (c.run({ c: 'free', uid: f.uid })) { picked.delete(f.uid); cur = null; said = t('It looked back at you. Or it did not.'); draw(); } }, { id: 'free', kind: 'quiet' })));
   }
 
-  // ───── 货架 ─────
-  const amount = new Map<string, number>();
-  function goods(kind: 'bait' | 'mat') {
-    const all = P.shop(), list = all.filter((x) => (kind === 'bait' ? x.kind === 'bait' : x.kind === 'mat' || x.kind === 'special')), today = kind === 'bait' ? [] : list.filter((x) => x.kind === 'special' || x.today), rest = list.filter((x) => !today.includes(x));
-    if (!list.length) return [blank('这家铺子今天只收鱼')]; const using = presetOf(P.s).bait;
-    if (kind === 'mat') return [today.length ? section('今日特供', '一天一换', rows(today.map(item))) : null, section('材料', '每天的货有数', rows(rest.map(item)))].filter((x): x is HTMLElement => !!x);
-    const craft = [...registry.baits.values()].filter((b) => b.craft && !P.can({ c: 'craft', id: b.id }) || b.craft && (P.s.baits[b.id] ?? 0) > 0);
-    return [section('饵', '阶数对得上，鱼才张得开嘴', rows(rest.map((x) => baitRow(x, using)))), ...(craft.length ? [section('自己做', '材料够就行，不收手工钱', rows(craft.map((b) => row({ id: 'mk-' + b.id, lead: icon('bait'), name: [b.name, baitTag(b.id)], note: b.desc, right: [price(P.price('craft:' + b.id), P.s), btn('做五份', () => { if (c.run({ c: 'craft', id: b.id, n: b.reusable ? 1 : 5 })) draw(); }, { id: 'c-' + b.id, off: P.can({ c: 'craft', id: b.id, n: b.reusable ? 1 : 5 }) })] }))))] : [])];
+  // ───── 钓具盒与货架 ─────
+  function goods(): Kid {
+    const all = P.shop(), using = presetOf(P.s).bait, isB = tab === 'bait', list: Good[] = isB ? [...all.filter((x) => x.kind === 'bait').map((x) => ({ id: x.id, item: x })), ...[...registry.baits.values()].filter((b) => !all.some((x) => x.id === b.id) && ((P.s.baits[b.id] ?? 0) > 0 || (b.craft && !P.can({ c: 'craft', id: b.id })))).map((b) => ({ id: b.id }))] : all.filter((x) => x.kind === 'special' || x.kind === 'mat').sort((a, b) => Number(b.kind === 'special') - Number(a.kind === 'special') || Number(!!b.today) - Number(!!a.today)).map((x) => ({ id: x.id, item: x }));
+    if (!list.length) return [cat(t('Only fish today. Bring fish.'))]; if (!list.some((x) => x.id === good[tab])) good[tab] = (isB && using && list.some((x) => x.id === using) ? using : list[0]!.id); const pick = list.find((x) => x.id === good[tab])!;
+    const cell = (x: Good) => { const b = isB ? registry.baits.get(x.id)! : null, have = isB ? P.s.baits[x.id] ?? 0 : x.item!.kind === 'mat' ? P.s.mats[x.id as MatId] ?? 0 : 0, gone = x.item?.owned || x.item?.left === 0, nm = b?.name ?? (x.item!.kind === 'mat' ? matLabel(x.id as MatId) : x.item!.name);
+      return h('button', { class: `${pick.id === x.id ? 'on' : ''} ${gone ? 'gone' : ''} ${isB && !have ? 'none' : ''}`, 'data-f': 'g-' + x.id, 'data-first': pick.id === x.id, onclick: () => { good[tab] = x.id; said = ''; draw(); } }, isB ? baitArt(x.id) : x.item!.kind === 'mat' ? matArt(x.id) : icon('star', 'st-a'), h('b', null, nm), h('small', null, isB ? (using === x.id ? t('On the hook') : b!.reusable ? (have ? t('Yours|~bait') : [gl('clam'), num(x.item?.cost.coin ?? 0)]) : have ? T`×${num(have)}` : x.item ? [gl('clam'), num(x.item.cost.coin ?? 0)] : t('Make it|~bait')) : x.item!.owned ? t('Yours|~item') : x.item!.left === 0 ? t('Sold out') : x.item!.cost.pearl ? [gl('pearl'), num(x.item!.cost.pearl)] : [gl('clam'), num(x.item!.cost.coin ?? 0)])); };
+    return [h('div', { class: isB ? 'fm-tray scroll' : 'fm-shf scroll' }, list.map(cell)), h('div.fm-r', null, isB ? bait(pick, using) : ware(pick.item!))];
   }
-  const baitTag = (id: string) => { const b = registry.baits.get(id)!; return [b.tags.map((t) => chip(BAIT_NAME[t])), b.size && h('small.dim', null, `钓 ${b.size[0]} 到 ${b.size[1]} 阶`), b.reusable && chip('用不完', { col: 'var(--sea)' })]; };
-  function baitRow(x: ShopItem, using: string | null | undefined) {
-    const n = amount.get(x.id) ?? 10, b = registry.baits.get(x.id)!, have = P.s.baits[x.id] ?? 0, one = !!b.reusable, k = one ? 1 : n, own = one && have > 0;
-    return row({ lead: icon('bait'), name: [x.name, baitTag(x.id), using === x.id && fresh('用着')], note: x.desc, right: h('div.buy.g', null, h('small.dim', null, one ? '' : `存 ${have}`), one ? h('i') : stepper(n, (v) => { amount.set(x.id, v); draw(); }, { min: 1, max: 50, id: 'n-' + x.id }), own ? h('small.dim', null, '已有') : price({ coin: (x.cost.coin ?? 0) * k }, P.s), have > 0 && using !== x.id ? btn('挂上', () => { if (c.run({ c: 'bait', id: x.id })) draw(); }, { id: 'use-' + x.id, kind: 'quiet' }) : h('i'), !own && btn('买', () => { if (c.run({ c: 'buy', id: x.id, n: k })) draw(); }, { id: 'b-' + x.id, off: P.can({ c: 'buy', id: x.id, n: k }) })) });
+  const step = (id: string, d: number, max: number) => { const n = Math.min(max, amount.get(id) ?? d); return [n, stepper(n, (v) => { amount.set(id, v); foot(); }, { min: 1, max, id: 'n' })] as const; };
+  function bait(x: Good, using: string | null | undefined): Kid {
+    const b = registry.baits.get(x.id)!, have = P.s.baits[x.id] ?? 0;
+    return [h('div.fm-bi', null, baitArt(x.id)), h('h3.tt.bal', null, b.name), h('p.fm-om', null, b.tags.map((k) => chip(BAIT_NAME[k])), b.size && h('span', null, baitSize(b.size)), b.reusable && h('span', null, t('Never runs out'))), h('p', null, rich(b.desc)), h('p.mute', null, b.reusable ? (have ? t('You own this one.') : '') : T`You have ${num(have)}`), b.craft && h('div.fm-mkb', null, h('span.lb', null, b.reusable ? t('Make one yourself') : t('Make five yourself')), price(P.price('craft:' + b.id), P.s), btn(t('Make it|~bait'), () => { if (c.run({ c: 'craft', id: b.id, n: b.reusable ? 1 : 5 })) draw(); }, { id: 'craft', off: P.can({ c: 'craft', id: b.id, n: b.reusable ? 1 : 5 }) })), !!x.item && !(b.reusable && have) && !b.reusable && step(x.id, 10, 50)[1], using === x.id && chip(t('On the hook'), { fill: true })];
   }
-  function item(x: ShopItem) {
-    const mat = x.kind === 'mat', n = mat ? Math.min(amount.get(x.id) ?? 5, Math.max(1, x.left ?? 99)) : 1, cost = { coin: (x.cost.coin ?? 0) * n, pearl: (x.cost.pearl ?? 0) * n };
-    return row({ lead: icon(mat ? 'crate' : 'star'), name: [mat ? matLabel(x.id as never) : x.name, x.left !== undefined && h('small.dim', null, x.left ? `今天剩 ${x.left}` : '卖完了')], note: mat ? `手里有 ${P.s.mats[x.id as never] ?? 0}。${x.desc}` : x.desc, dim: x.owned || x.left === 0, right: h('div.buy', null, mat && (x.left ?? 9) > 0 && stepper(n, (v) => { amount.set(x.id, v); draw(); }, { min: 1, max: Math.min(50, x.left ?? 50), id: 'n-' + x.id }), price(cost, P.s), x.owned ? h('small.dim', null, '已有') : btn('买', () => { if (c.run({ c: 'buy', id: x.id, n })) draw(); }, { id: 'b-' + x.id, off: P.can({ c: 'buy', id: x.id, n }) })) });
-  }
+  const ware = (x: ShopItem): Kid => { const mat = x.kind === 'mat'; return [h('div.fm-bi', null, mat ? matArt(x.id) : icon('star', 'st-a')), h('h3.tt.bal', null, mat ? matLabel(x.id as MatId) : x.name), h('p.fm-om', null, x.today && chip(t('Today only'), { fill: true }), !x.owned && x.left !== undefined && h('span', null, x.left ? T`${x.left} left today` : t('Sold out today')), mat && h('span', null, T`You have ${num(P.s.mats[x.id as MatId] ?? 0)}`)), h('p', null, rich(x.desc)), mat && (x.left ?? 9) > 0 && step(x.id, 5, Math.max(1, Math.min(50, x.left ?? 50)))[1]]; };
+
   function foot() {
-    const used = P.holdUsed(), max = P.holdMax(), hold = P.s.hold as Held[], go = picked.size ? hold.filter((f) => picked.has(f.uid)) : hold, sum = go.reduce((a, f) => a + val(f), 0);
-    const doSell = async () => { const rare = go.filter((f) => f.gold || f.tier >= 7); if (!picked.size && rare.length && !(await c.confirm({ title: '里头有难得的', text: `${rare.slice(0, 3).map((f) => (f.gold ? '金鳞' : '') + spOf(f).name).join('、')}也一起卖？`, ok: '都卖' }))) return; const n = go.length; if (c.run({ c: 'sell', uids: picked.size ? [...picked] : 'all' })) { sold = { n, coin: sum }; picked.clear(); cur = null; c.audio.play('ui.coin'); draw(); } };
-    c.foot.replaceChildren(h('div.foot-l', null, h('div', { style: { width: '22rem' } }, meter('鱼舱', used, max, { right: `${used} / ${max}` })), hold.length > 0 && h('small.dim', null, `大鱼占地方，${hold.filter((f) => holdCost(f.tier) > 1).length} 条占了不止一格`)), ...((tab === 'sell' ? [picked.size ? btn('全不要了', () => { picked.clear(); draw(); }, { id: 'none', kind: 'quiet' }) : null, btn(picked.size ? `卖这 ${picked.size} 条` : '全卖了', () => { void doSell(); }, { kind: 'main', id: 'sell', first: true, note: go.length ? num(sum) : undefined, off: P.can({ c: 'sell', uids: 'all' }) })] : []) as (HTMLElement | null)[]).filter((x): x is HTMLElement => !!x));
+    const H = hold(), used = P.holdUsed(), max = P.holdMax();
+    if (tab === 'sell') {
+      const go = picked.size ? H.filter((f) => picked.has(f.uid)) : H, sum = go.reduce((a, f) => a + val(f), 0);
+      const doSell = async () => { const rare = go.filter((f) => f.gold || f.tier >= 7); if (!picked.size && rare.length && !(await c.confirm({ title: t('Some of these are special'), text: T`Sell ${rare.slice(0, 3).map((f) => sp(f).name).join(', ')} too?`, ok: t('Sell them all') }))) return; if (c.run({ c: 'sell', uids: picked.size ? [...picked] : 'all' })) { sold = { n: go.length, coin: sum }; picked.clear(); cur = null; c.audio.play('ui.coin'); c.string.pluck(0.5, 1.5); draw(); } };
+      c.foot.replaceChildren(...real(h('div.foot-l', null, H.length > 1 && filter<typeof sort>([['pay', t('Price|~sort')], ['q', t('Quality')], ['new', t('Newest')]], sort, (v) => { sort = v; draw(); }), h('div.fm-h', null, meter(t('Hold|~boat'), used, max, { right: `${used}/${max}` }))), H.length > 0 && h('span.fm-sum', null, gl('clam'), h('b.n', null, num(sum))), H.length > 0 && btn(picked.size ? T`Sell ${picked.size}` : t('Sell all'), () => void doSell(), { kind: 'main', id: 'sell', first: !picked.size, off: P.can({ c: 'sell', uids: 'all' }) }))); return;
+    }
+    const x = P.shop().find((q) => q.id === good[tab]), isB = tab === 'bait', b = isB ? registry.baits.get(good[tab]!) : null, have = b ? P.s.baits[b.id] ?? 0 : 0, multi = isB ? !b?.reusable : x?.kind === 'mat', n = multi ? Math.min(amount.get(good[tab]!) ?? (isB ? 10 : 5), Math.max(1, x?.left ?? 50)) : 1, own = b?.reusable ? have > 0 : x?.owned;
+    c.foot.replaceChildren(...real(b && have > 0 && presetOf(P.s).bait !== b.id && btn(t('Use this bait'), () => { if (c.run({ c: 'bait', id: b.id })) draw(); }, { id: 'use' }), x && !own && x.left !== 0 && price({ coin: (x.cost.coin ?? 0) * n, pearl: (x.cost.pearl ?? 0) * n }, P.s), x && !own && x.left !== 0 && btn(multi ? T`Buy ${n}` : t('Buy'), () => { if (c.run({ c: 'buy', id: x.id, n })) { c.audio.play('ui.coin'); draw(); } }, { kind: 'main', id: 'buy', off: P.can({ c: 'buy', id: x.id, n }) })));
   }
-  c.tabs([{ id: 'sell', name: '卖鱼' }, { id: 'bait', name: '饵料' }, { id: 'mat', name: home ? '杂货与特供' : '杂货' }], (id) => { tab = id; draw(); }, typeof c.arg === 'string' && c.arg ? c.arg : 'sell');
-  return { size: 'full', refresh: draw, key: (k) => popKey(c, k) };
+  c.tabs([{ id: 'sell', name: t('Sell|~tab') }, { id: 'bait', name: t('Bait') }, { id: 'mat', name: t('Supplies') }], (id) => { tab = id; said = ''; draw(); }, typeof c.arg === 'string' && c.arg ? c.arg : 'sell');
+  return { size: 'free', veil: 0, refresh: draw, key: (k) => popKey(c, k) };
 });

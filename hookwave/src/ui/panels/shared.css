@@ -18,3 +18,5 @@
 /* 几个版式小词，旧面板与新面板都用 */
 .panel .lab { display: block; font: 800 calc(var(--t1) * 1.28)/1.05 var(--f-title); text-transform: uppercase; letter-spacing: .03em; color: var(--mute); margin: 1.8rem 0 .7rem; } .panel .dim { color: var(--mute); font-size: var(--t1); } .panel .txt { line-height: 1.45; text-wrap: pretty; } .btns { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem 1.6rem; } .foot-l { margin-right: auto; display: flex; align-items: center; gap: 1.6rem; min-width: 0; }
 .cols { display: grid; height: 100%; gap: 3.2rem; } .cols > * { min-height: 0; min-width: 0; }
+/* 饵与材料的小画 */
+.st-a { width: 3.8rem; height: 3.8rem; flex: none; }

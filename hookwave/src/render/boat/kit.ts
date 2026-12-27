@@ -34,9 +34,9 @@ export class Kit {
 
   /** 喇叭单元：折环、纸盆、防尘帽；随底鼓前后动 */
   cone(R: number, cc: RGB = C.tar, cap: RGB = C.cream, o: { ring?: RGB; disp?: number; mode?: 'kick' } = {}) {
-    const m = this.m, yaw = m.yaw, D = (o.disp ?? 0.16) * R, S = this.n(R > 0.18 ? 25 : 12, 9), lite = R < 0.2;
+    const m = this.m, yaw = m.yaw, D = (o.disp ?? 0.16) * R, S = this.n(R > 0.18 ? 25 : R > 0.12 ? 12 : 10, 7), drop = R > 0.18 ? [] : R > 0.16 ? [2, 4, 8] : [1, 2, 4, 7, 8];
     m.use(MT(o.ring ?? C.steel, 0.3)); const F = R * 0.2; m.grid(S, 2, (u, v) => { const a = u * Math.PI * 2, r = R * (v > 0.75 ? 1 : 1.09), z = v < 0.25 ? 0 : F; return [Math.cos(a) * r, Math.sin(a) * r, z]; }, { wrapU: true, flip: true }); // 盆架高出面板，纸盆就不会陷进箱体里被挡住
-    const pr: [number, number, number, RGB][] = [[1, 0, 0, C.tar], [0.95, 0.055, 0.45, C.tar], [0.88, 0.01, 0.95, C.tar], [0.87, -0.01, 1, cc], [0.6, -0.1, 1, mulc(cc, 0.86)], [0.36, -0.18, 1, mulc(cc, 0.6)], [0.35, -0.17, 1, cap], [0.24, -0.08, 1, cap], [0.1, -0.04, 1, cap], [0, -0.03, 1, cap]], q = lite ? pr.filter((_, i) => ![2, 4, 8].includes(i)) : pr, n = q.length - 1;
+    const pr: [number, number, number, RGB][] = [[1, 0, 0, C.tar], [0.95, 0.055, 0.45, C.tar], [0.88, 0.01, 0.95, C.tar], [0.87, -0.01, 1, cc], [0.6, -0.1, 1, mulc(cc, 0.86)], [0.36, -0.18, 1, mulc(cc, 0.6)], [0.35, -0.17, 1, cap], [0.24, -0.08, 1, cap], [0.1, -0.04, 1, cap], [0, -0.03, 1, cap]], q = pr.filter((_, i) => !drop.includes(i)), n = q.length - 1;
     m.use(paint(K.CONE, cc, 0.62)); m.grid(S, n, (u, v) => { const p = q[Math.round(v * n)], a = u * Math.PI * 2; return [Math.cos(a) * p[0] * R, Math.sin(a) * p[0] * R, F * 0.96 + p[1] * R]; }, { wrapU: true, uv: (_, v) => [yaw, q[Math.round(v * n)][2] * D], col: (_, v) => q[Math.round(v * n)][3], tint: (_, v) => (q[Math.round(v * n)][0] === 0.36 ? 0.45 : 1) });
   }
   /** 号角高音 */

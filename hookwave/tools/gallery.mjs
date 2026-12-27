@@ -1,5 +1,5 @@
 // 全套宣传图与回归样张：node tools/gallery.mjs [--only=sunny:boat,voltage] [--w=960 --h=540] [--q=mid] [--out=.shots/gallery] [--ipad] [--strict]
-// 每片海只载入一次，页内换景。文件名 <海域>-<名目>.png。打印绘制、三角与载入耗时；超出 250 / 90 万或控制台报错时退出码非零。
+// 每片海只载入一次，页内换景。文件名 <海域>-<名目>.png。打印绘制、三角与载入耗时；超出 300 / 110 万（ARCHITECTURE §8）或控制台报错时退出码非零。
 import { launch } from './shot.mjs';
 export const SHOTS = {
   sunny: { boat: {}, low: { view: 'low' }, harbor: { view: 'harbor', isl: 'home' }, top: { view: 'top', isl: 'driftwood' }, under: { view: 'under' }, split: { view: 'split' }, dusk: { t: 18.1, sun: 1 }, night: { t: 22.5 }, rain: { wx: 'rain', t: 14 },
@@ -21,7 +21,7 @@ for (const [r, set] of Object.entries(SHOTS)) {
   const url = `dev/scene.html?r=${r}&q=${q}&warm=0.1${opt.ipad ? '&caps=ipad' : ''}`; if (g) await g.open(url); else g = await launch({ url, w: +(opt.w ?? 960), h: +(opt.h ?? 540), wait: 300000 });
   console.log(`── ${r} 载入 ${Math.round(await g.page.evaluate(() => __scene.ms))}ms`);
   for (const [n, s] of list) {
-    const i = await g.page.evaluate(async ([o, k]) => { await __scene.go(o); __frames(k, 0.033); return __scene.info(); }, [{ r, ...s, ...extra }, +(opt.frames ?? 4)]), over = i.calls > 250 || i.tris > 90; if (over && opt.strict) bad = true;
+    const i = await g.page.evaluate(async ([o, k]) => { await __scene.go(o); __frames(k, 0.033); return __scene.info(); }, [{ r, ...s, ...extra }, +(opt.frames ?? 4)]), over = i.calls > 300 || i.tris > 110; if (over && opt.strict) bad = true;
     await g.shot(`${out}/${r}-${n}.png`); console.log(`${r}-${n}  绘制 ${i.calls} 三角 ${i.tris}万 程序 ${i.programs} 纹理 ${i.tex}${over ? '  !! 超预算' : ''}`); for (const e of g.errors.splice(0)) { console.log('!!', e.slice(0, 600)); bad = true; }
   }
 }

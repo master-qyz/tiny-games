@@ -8,7 +8,7 @@ import type { RoofKind, Style } from './kit-style';
 
 /** 登记到引擎灯池的灯（局部坐标，装配时换成世界坐标） */
 export interface Glow { p: V3; r: number; col: C3; k: number; beat: 0 | 1 | 2 | 3 | 4; prio: number }
-export interface Kit { /** 实心 */ g: AGeo; /** 布、旗、贴花、叶：双面镂空 */ k: AGeo; S: Style; R: Rng; lights: Glow[]; /** 会动的大件：缆车、摩天轮、塔吊、雷达 */ mov: Mover[]; /** 低画质少画细件 */ low: boolean }
+export interface Kit { /** 实心 */ g: AGeo; /** 布、旗、贴花、叶：双面镂空 */ k: AGeo; S: Style; R: Rng; lights: Glow[]; /** 会动的大件：缆车、摩天轮、塔吊、雷达 */ mov: Mover[]; /** 低画质少画细件 */ low: boolean; /** 局部坐标的地面高；有它，基座会一直砌到地里 */ ground?: (x: number, z: number) => number }
 /** 自己一张网格的活动件。p 为挂点（局部坐标），f 每帧摆姿势；b 是四频段能量 */
 export interface Mover { K: Kit; p: V3; f(o: THREE.Object3D, t: number, b: THREE.Vector4): void }
 export const kit = (S: Style, seed: number, low = false): Kit => { const R = new Rng(seed); return { g: new AGeo(new Rng(seed + 1)), k: new AGeo(new Rng(seed + 2)), S, R, lights: [], mov: [], low }; };

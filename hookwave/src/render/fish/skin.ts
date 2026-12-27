@@ -103,7 +103,7 @@ const FRAG = /* glsl */ `
 #define DAY_0 0.55
 #define DAY_K 0.0
 #else
-#define DAY_0 0.6
+#define DAY_0 0.5
 #define DAY_K 1.5
 #endif
 vec4 t0 = texture2D(uT0, vFuv); fT1 = texture2D(uT1, vFuv); fTl = texture2D(uTile, vFd.xy); vec3 alb = t0.rgb * t0.rgb;
@@ -145,7 +145,7 @@ const FEMIT = /* glsl */ `
   { float th = max(fThin, 0.1), b = isFin ? abs(dot(normal, L)) : max(dot(-normal, L), 0.0); totalEmissiveRadiance += diffuseColor.rgb * (uSunCol * hwSun_ * th * (0.12 + 0.42 * pow(max(dot(-V, L), 0.0), 3.0)) * b + uSkyAmb * th * 0.12); }
   float uw = 1.0 - smoothstep(-0.5, 0.05, vWp.y);
   if (uw > 0.0) { vec3 wl = uScatter / max(max(uScatter.r, max(uScatter.g, uScatter.b)), 1e-3); totalEmissiveRadiance += uw * (wl * 0.75 + 0.25 + diffuseColor.rgb * 0.8) * (dot(uSunCol, vec3(0.33)) * max(uSunDir.y, 0.12) * 0.3 + dot(uSkyAmb, vec3(0.33)) * 0.8 + 0.01) * pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 2.2) * exp(vWp.y * 0.05) * (isFin ? 0.25 : 0.75); } // 水下的亮边：六米内先读出轮廓，再看花纹
-  totalEmissiveRadiance += fEmit;
+  totalEmissiveRadiance += fEmit * (isFin ? 1.0 : 0.38 + 0.85 * clamp(dot(normal, V), 0.0, 1.0)); // 正对的地方亮、边上暗：发光也要有体积，不能是一张剪纸
   if (uFb.x > 0.0) totalEmissiveRadiance += uFb.x * mix(uGlowA.rgb, vec3(0.6, 0.85, 1.0), uGlowA.a > 0.0 ? 0.0 : 1.0) * (rim * 2.6 + 0.22);
   totalEmissiveRadiance += uFb.w * (diffuseColor.rgb * 0.5 + (diffuseColor.rgb + vec3(0.7, 0.5, 0.4)) * rim * 1.3); }`;
 // 环境光按朝向折一折：腹下暗；水下只有头顶是亮的（斯涅尔窗），四周映的是水色，银鳞侧翻时才会一闪

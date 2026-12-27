@@ -90,11 +90,11 @@ async function run(name, opt, print) {
     /** 等黑幕退尽、把冒出来的话都收掉 */
     async calm(max = 20) { for (let i = 0; i < max; i++) { const ok = await page.evaluate(() => { const q = __H.quiet(); return q && __game.story.idle; }); if (ok && i) return true; await api.step(0.4); } return false; },
     async cast(sec = 0.55) { await page.keyboard.down('Space'); await api.step(sec); await page.keyboard.up('Space'); await api.step(0.1); },
-    /** 有对话就一直点第 pick 个选项（'esc' 是退路），一路按回车，直到什么都不剩 */
+    /** 有对话就一直点第 pick 个选项（'esc' 是退路），一路按回车，直到什么都不剩；说完弹出面板就停在面板前 */
     async talk(pick = 0, max = 60) {
       for (let i = 0; i < max; i++) {
-        const m = await page.evaluate((pick) => { if (!__game.ui.modal) return 0; const c = __H.all('.dlg .d-opt:not(.no)'); if (c.length) { if (pick === 'esc') __H.leave(); else (c[pick] ?? c[0]).click(); return 2; } return 1; }, pick);
-        if (!m) { await api.step(0.4); if (!(await page.evaluate(() => __game.ui.modal))) return i; } if (m === 1) await page.keyboard.press('Enter'); await api.step(0.3);
+        const m = await page.evaluate((pick) => { if (!__game.ui.modal) return 0; if (__H.all('.panels .panel').length && !__H.all('.dlg.on').length) return -1; const c = __H.all('.dlg .d-opt:not(.no)'); if (c.length) { if (pick === 'esc') __H.leave(); else (c[pick] ?? c[0]).click(); return 2; } return 1; }, pick);
+        if (m < 0) return i; if (!m) { await api.step(0.4); if (!(await page.evaluate(() => __game.ui.modal))) return i; } if (m === 1) await page.keyboard.press('Enter'); await api.step(0.3);
       } return max;
     },
   };
@@ -102,6 +102,7 @@ async function run(name, opt, print) {
   try { if (!opt.keep) await page.evaluate(helpers); await mod.default(api); } catch (e) { print('剧本出错', e.stack ?? e); bad = true; }
   flush(); print(`${bad ? '✗' : '✓'} ${name} 用时 ${((Date.now() - t0) / 1000).toFixed(0)}s`); return bad;
 }
+const line = (x) => x.map((v) => (typeof v === 'string' ? v : JSON.stringify(v))).join(' ');
 /** 一串剧本。头一个可以用刚打开的页面，之后每个都重新载入 */
 async function all({ opt, pos }, print, fresh) {
   let bad = false; const l = pos.length ? pos : ['boot'];
@@ -110,17 +111,17 @@ async function all({ opt, pos }, print, fresh) {
     try {
       if (i && Date.now() - since > TURN) { unlock(); unlock = await lock(); since = Date.now(); }
       if (!opt.mobile && (v.w || !v.keep)) await page.setViewportSize({ width: +(v.w ?? 960), height: +(v.h ?? 540) });
-      if (!v.keep && (i || !fresh)) { g.errors.length = 0; g.server.moduleGraph.invalidateAll(); const t = Date.now(); if (v.fresh !== '0') await page.evaluate(() => localStorage.clear()); await g.open(url(v)); print(`载入 ${((Date.now() - t) / 1000).toFixed(0)}s`); }
+      if (!v.keep && (i || !fresh)) { g.errors.length = 0; g.server.moduleGraph.invalidateAll(); const t = Date.now(); if (v.fresh !== '0') await page.evaluate(() => { localStorage.clear(); Storage.prototype.setItem = () => {}; /* 离开页面时游戏会再存一次，得堵住 */ }); await g.open(url(v)); print(`载入 ${((Date.now() - t) / 1000).toFixed(0)}s`); }
       if (await run(name, v, print)) bad = true;
     } catch (e) { print('出错', e.stack ?? String(e)); bad = true; }
   }
   return bad;
 }
-if (!serve) { const bad = await all({ opt: opt0, pos: pos0 }, console.log, true); await g.close(); unlock(); process.exit(bad ? 2 : 0); }
+if (!serve) { const bad = await all({ opt: opt0, pos: pos0 }, (...x) => console.log(line(x)), true); await g.close(); unlock(); process.exit(bad ? 2 : 0); }
 unlock(); let q = Promise.resolve();
 http.createServer((req, res) => {
   let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => { q = q.then(async () => {
-    const a = parse(JSON.parse(b)); res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', trailer: 'x-bad' }); const print = (...x) => res.write(x.map((v) => (typeof v === 'string' ? v : JSON.stringify(v))).join(' ') + '\n');
+    const a = parse(JSON.parse(b)); res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', trailer: 'x-bad' }); const print = (...x) => res.write(line(x) + '\n');
     if (a.pos[0] === 'quit') { res.end('bye\n'); await g.close(); process.exit(0); }
     let bad = true; unlock = await lock(); since = Date.now(); try { bad = await all(a, print, false); } finally { unlock(); }
     res.addTrailers({ 'x-bad': bad ? '1' : '0' }); res.end();

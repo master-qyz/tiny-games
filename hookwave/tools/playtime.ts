@@ -217,8 +217,8 @@ function gearUp(keep: number) {
 function wants(): string[] {
   const out: string[] = [], cap = S.coin + perHour(S.lv).coin * 2, g = S.presets[S.preset]!.gear, slots = new Set<string>();
   for (const d of registry.gear.values()) if (d.price && !S.gear[d.id] && d.price <= cap && (d.tier > eff(g[d.slot]) || (d.rarity >= 3 && d.tier >= eff(g[d.slot]) - 1)) && d.tier <= p.loadout().gear + 2.5 && !slots.has(d.slot)) { slots.add(d.slot); out.push(d.name); }
-  for (const s of Object.keys(g) as GearSlot[]) { const b = p.price('forge:' + g[s]); if (b && (b.coin ?? 0) <= cap && !/阶|稀有|上限/.test(p.can({ c: 'forge', id: g[s] }) ?? '')) { out.push('Rebuild' + registry.gear.get(g[s])!.name); break; } }
-  if ((Object.keys(g) as GearSlot[]).some((s) => { const a = p.price('temper:' + g[s]); return a && (a.coin ?? 0) <= cap && !/上限|到顶|坊/.test(p.can({ c: 'temper', id: g[s] }) ?? ''); })) out.push('Tune up');
+  for (const s of Object.keys(g) as GearSlot[]) { const b = p.price('forge:' + g[s]); if (b && (b.coin ?? 0) <= cap && !barred({ c: 'forge', id: g[s] }, b)) { out.push('Rebuild' + registry.gear.get(g[s])!.name); break; } }
+  if ((Object.keys(g) as GearSlot[]).some((s) => { const a = p.price('temper:' + g[s]); return a && (a.coin ?? 0) <= cap && !barred({ c: 'temper', id: g[s] }, a); })) out.push('Tune up');
   for (const h of HOME) { const n = S.home[h.id] ?? 0, l = h.levels[n]; if (l && l.lv <= S.lv && l.cost.coin <= cap) out.push(`${h.name}${n + 1}级`); }
   for (const x of Object.values(SHIPS)) if (x.price && !S.ships.includes(x.id) && x.price <= cap) out.push(x.name);
   return out;

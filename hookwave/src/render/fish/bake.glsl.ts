@@ -101,10 +101,10 @@ Sur skin(vec3 P, vec2 K, vec3 M) {
   if (gk == 1) { // 发光点：本来就有斑点的鱼让斑心亮；另在体侧下缘排一列圆灯，疏密大小随鱼而变，不再是一口拉链牙
     int kd = int(uPat.x + 0.5); float e = kd == 4 || kd == 13 ? pm.x * 0.75 : 0.0, r0 = fract(uFm.w * 7.31), n_ = 9.0 + floor(r0 * 8.0), x3 = s * n_, i_ = floor(x3); vec2 q = vec2((fract(x3) - 0.5) / n_, (t - 0.6 - 0.12 * r0 - 0.05 * sin(s * 6.0 + r0 * 9.0)) * 0.24);
     float d_, rr = 0.0075 + 0.0075 * h2(ivec2(int(i_), 5), int(uFm.w * 91.0)) * ss(0.95, 0.4, s); d_ = length(q); e = max(e, ss(rr, rr * 0.55, d_) * ss(0.1, 0.16, s) * ss(0.9, 0.82, s)); o.e = max(o.e, e); c = mix(c, vec3(0.03), ss(rr * 1.7, rr * 1.3, d_) * ss(rr * 0.9, rr * 1.1, d_) * 0.6); }
-  if (gk == 2) { float l = abs(t - 0.45 - 0.04 * sin(s * 5.0)); float e = exp(-l * l * 2600.0) + 0.25 * exp(-l * l * 120.0); o.e = max(o.e, e * ss(0.06, 0.16, s)); }
+  if (gk == 2) { float l = abs(t - 0.45 - 0.04 * sin(s * 5.0)); float e = exp(-l * l * 2600.0) + 0.1 * exp(-l * l * 160.0); o.e = max(o.e, e * ss(0.06, 0.16, s)); }
   if (gk == 3) o.e = max(o.e, ss(0.56, 0.9, t) * (0.55 + 0.6 * n) * ss(0.04, 0.2, s) * ss(0.95, 0.75, s));
   if (gk == 5) o.e = max(o.e, 0.22 + 0.78 * ss(0.3, 0.75, n) * (0.6 + 0.6 * n2));
-  if (gk == 6 && !live) o.e = max(o.e, uPat.x < 0.5 ? ss(0.5, 0.62, n) : uPat.x > 17.5 ? pm.y * ss(0.9, 0.7, pt) * 0.8 + 0.12 * pm.x : uPat.x > 16.5 ? pm.x + 0.45 * pm.z : pm.x * (uPat.x < 3.5 || uPat.x > 7.5 && uPat.x < 10.5 ? 0.5 : 1.0)); // 条纹、色带占去半个身子，亮度减半，黑夜里才不会糊成一团白
+  if (gk == 6 && !live) o.e = max(o.e, uPat.x < 0.5 ? ss(0.5, 0.62, n) : uPat.x > 5.5 && uPat.x < 6.5 && uPat.y > 25.0 ? (1.0 - pm.x) * 0.35 : uPat.x > 17.5 ? pm.y * ss(0.9, 0.7, pt) * 0.8 + 0.12 * pm.x : uPat.x > 16.5 ? pm.x + 0.45 * pm.z : pm.x * (uPat.x < 3.5 || uPat.x > 7.5 && uPat.x < 10.5 ? 0.3 : 1.0)); // 条纹、色带占去半个身子，亮度只给三成，黑夜里才不会糊成一团白
   o.c = c; return o;
 }
 Sur fin(vec3 P, vec2 K, vec3 M) {

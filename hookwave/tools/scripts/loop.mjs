@@ -1,0 +1,19 @@
+// 主循环从头走到尾：开场 → 参赛证 → 出海 → 抛竿 → 搏一条 → 靠港 → 换海 → Headliner。Freestyle 接着跑 voyage。
+// 前半段（开场）直接用 open.mjs；--skip=1 跳过开场，从一份过了开场的存档起；--to=stacks 换去哪片海；--lord=物种 id
+import open from './open.mjs';
+export default async (api) => {
+  const { shot, step, ev, log, state, until, page, opt, enter, calm, expect, talk, pilot, cast, key, travel } = api, r = opt.to ?? 'stacks';
+  if (opt.skip) { await enter({ t: 9, lv: 1 }); await calm(); await ev(() => __game.enterHarbor('home', true)); await step(1); await calm(); await ev(() => __game.act('open:look')); } else await open(api);
+  for (let i = 0; i < 30 && !(await ev(() => __H.all('.panel [data-f="hair-2"]').length)); i++) { if ((await talk('esc', 1)) === 0) await step(0.5); }
+  if (expect(await ev(() => __H.tap('hair-2')), '参赛证面板')) { await ev(() => { __H.tap('skin-4'); __H.tap('tint-5'); }); await step(1.6); await shot('look'); await ev(() => __H.tap('ok')); await step(0.5); expect((await ev(() => __game.progress.s.flags.look_hair)) === 2, '发型记住了'); }
+  await calm(); await step(1.4); await shot('home-day'); await ev(() => __H.tap('leave')); expect((await until(() => __game.mode === 'sail', 30)) >= 0, '解缆'); await calm(); await page.keyboard.down('KeyW'); await step(6); await shot('sail'); await page.keyboard.up('KeyW');
+  // 照玩家的路子抛一竿：等口、打完、看结算
+  await pilot(1); await ev(() => { const G = __game, z = G.st.region.zones[0]; G.sail.place(z.x, z.z, 0); G.toSail(true); G.toCast(); }); await step(0.8); await shot('aim'); await cast(); expect((await until(() => __game.angling.phase === 'fight', 40)) >= 0, '有鱼咬'); await step(2); await shot('bite');
+  expect((await until(() => __game.angling.sim?.state.phase === 'fight', 30)) >= 0, '钩住了'); await step(4); await shot('fight'); log('这条', await until(() => __game.angling.phase !== 'fight', 240), await ev(() => { const x = __game.angling.sim?.result(); return x && [x.outcome, x.links.map((l) => l.inst.sp)]; })); await step(1.8); await shot('result'); for (let i = 0; i < 12 && (await state()).cast !== 'aim'; i++) { await key('Enter'); await step(0.6); } await ev(() => { __H.quiet(); __game.angling.leave(); }); await step(1);
+  await ev(() => __game.act('dock:' + __game.st.land.harbors[0].id)); { const t = await until(() => __game.mode === 'harbor', 260, { dt: 0.1 }); expect(t >= 0, '自动靠港'); } await step(1.5); await shot('dock'); await calm();
+  await ev((r) => { const s = __game.progress.s; if (!s.unlocked.includes(r)) s.unlocked.push(r); s.lv = Math.max(s.lv, 14); }, r); log('换海', await travel(r)); await step(2); await shot('sea-' + r);
+  // Headliner：不走活饵链，直接请出来
+  const lord = await ev(async ([r, want]) => { const { SPECIES, SPECIES_MAP } = await import('/src/data/species/index.ts'), { makeFish } = await import('/src/sim/fight/index.ts'), { Rng } = await import('/src/core/rng.ts'), sp = want ? SPECIES_MAP.get(want) : SPECIES.find((s) => s.tier === 9 && s.regions.includes(r)); if (!sp) return null; const G = __game, z = G.st.region.zones.at(-1); G.sail.place(z.x, z.z, 0); G.fightFrom(() => G.angling.start(makeFish(sp, new Rng(5), { region: r, mood: null }), { skipBite: true })); return sp.id; }, [r, opt.lord]);
+  if (expect(!!lord, r + ' 有 Headliner')) { await pilot(2); await step(1); await shot('lord-in'); await talk(0, 20); await step(7); await shot('lord'); expect(await ev(() => __game.angling.fighting), 'Headliner 打起来了'); await step(14); await shot('lord2'); await ev(() => { const s = __game.angling.sim?.state; if (s) { s.fish.stamina = 1; } }); await until(() => __game.angling.sim?.state.phase === 'broken' || __game.angling.phase !== 'fight', 60); await step(0.5); await shot('lord-break'); await until(() => __game.angling.phase !== 'fight', 200); await step(2); await shot('lord-end'); await talk(0, 30); }
+  await ev(() => __H.quiet()); await step(1); log(await state());
+};
