@@ -49,9 +49,9 @@ vec4 ssr(vec3 wp, vec3 R, float dist) { // 步进不加抖动：没有时域累�
       float lo = tp, hi = t; for (int j = 0; j < 4; j++) { float m = (lo + hi) * 0.5; vec2 q = u0 + du * m; if (1.0 / mix(k0, k1, m) > linZ(textureLod(uSceneDepth, q, 0.0).r)) hi = m; else lo = m; }
       vec2 q = u0 + du * hi; vec2 f = smoothstep(vec2(0.0), vec2(0.07, 0.01), q) * (1.0 - smoothstep(vec2(0.93, 0.95), vec2(1.0), q)); float hz = 1.0 / mix(k0, k1, hi) + o.z; vec2 w = 1.7 / vec2(textureSize(uSceneCol, 0));
       vec3 c = scn(q) * 0.4 + (scn(clamp(q + vec2(w.x, w.y * 0.6), 0.001, 0.999)) + scn(clamp(q + vec2(-w.x, w.y * 0.3), 0.001, 0.999)) + scn(clamp(q - vec2(0.0, w.y), 0.001, 0.999))) * 0.2; // 树梢与天的交界一个像素一个样，不匀一下就是满海的椒盐边
-      return vec4(c, f.x * f.y * cf * mix(1.0, max(smoothstep(5.0, 20.0, dist), 1.0 - smoothstep(10.0, 40.0, hz)), smoothstep(2.5, 5.0, uSea.z))); } // 脚边的水只照得见近处的船舷；有风时远山在这里碎成一块块斑，不如让给天色
+      return vec4(c, f.x * f.y * cf * mix(1.0, max(smoothstep(3.0, 12.0, dist), 1.0 - smoothstep(10.0, 40.0, hz)), smoothstep(2.5, 5.0, uSea.z))); } // 脚边的水只照得见近处的船舷；有风时远山在这里碎成一块块斑，不如让给天色
     tp = t; }
-  if (tm < 1.0 && b.y > 0.0 && u0.y + du.y * tm > 0.985) { vec2 q = vec2(u0.x + du.x * tm, 0.985); float s = textureLod(uSceneDepth, q, 0.0).r, sz = linZ(s); vec3 pv = vec3((q * 2.0 - 1.0) * sz / vec2(uProj[0][0], uProj[1][1]), -sz); if (s < 0.99999 && sz > 1.0 / mix(k0, k1, tm) && uCam.y + dot(uView[1].xyz, pv) > 3.0) return vec4(scn(q), 0.85 * smoothstep(0.0, 0.01, q.x) * (1.0 - smoothstep(0.99, 1.0, q.x))); } // 高崖冲出画面上沿：当它继续往上长，免得倒影里凭空露出一块天；俯视时上沿是海床，不算
+  if (tm < 1.0 && uCam.y < 40.0 && b.y > 0.0 && u0.y + du.y * tm > 0.985) { vec2 q = vec2(u0.x + du.x * tm, 0.985); float s = textureLod(uSceneDepth, q, 0.0).r, sz = linZ(s); vec3 pv = vec3((q * 2.0 - 1.0) * sz / vec2(uProj[0][0], uProj[1][1]), -sz); if (s < 0.99999 && sz > 1.0 / mix(k0, k1, tm) && uCam.y + dot(uView[1].xyz, pv) > 3.0) return vec4(scn(q), 0.85 * smoothstep(0.0, 0.01, q.x) * (1.0 - smoothstep(0.99, 1.0, q.x))); } // 高崖冲出画面上沿：当它继续往上长，免得倒影里凭空露出一块天；俯视时上沿是海床，不算
   vec4 iv = uProj * vec4(d, 0.0); if (iv.w > 0.0) { vec2 q = iv.xy / iv.w * 0.5 + 0.5; vec2 f = smoothstep(vec2(0.0), vec2(0.12), q) * (1.0 - smoothstep(vec2(0.86), vec2(0.99), q)); if (f.x * f.y > 0.0 && textureLod(uSceneDepth, q, 0.0).r > 0.99999) return vec4(scn(q), -f.x * f.y); }
   return vec4(0.0);
 }

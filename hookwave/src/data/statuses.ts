@@ -9,7 +9,7 @@ export const STATUS: Record<StatusId, StatusRule> = {
   charge: R('charge', t('Charge|~status'), 'EL', '#d4ff3a', 20, 12, 'Answer a move and it goes off: 0.25 damage and 1 Guard per stack. A GOOD sets off only half.', { dmg: 0.25, posture: 1 }),
   bleed: R('bleed', t('Rattled|~status'), 'RA', '#ff7fce', 10, 10, 'Notes shake loose: 0.04 damage per second per stack. Double while your line is in the Red.', { dps: 0.04, redMul: 2 }),
   snare: R('snare', t('Tangled|~status'), 'TA', '#2fd980', 3, 6, 'Pulls 12% weaker per stack.', { pull: 0.12 }),
-  drunk: R('drunk', t('Dizzy|~status'), 'DZ', '#ffb23a', 5, 8, 'Stars round its head. Your timing windows are 6% wider per stack.', { window: 0.06 }),
+  drunk: R('drunk', t('Dizzy|~status'), 'DZ', '#ffb23a', 5, 8, 'Stars around its head. Your timing windows are 6% wider per stack.', { window: 0.06 }),
   fear: R('fear', t('Stage Fright|~status'), 'SF', '#b79bff', 3, 8, 'Takes 10% more Guard damage per stack, but tries to run more often.', { posture: 0.1, flee: 2 }),
   mark: R('mark', t('Marked|~status'), 'MK', '#ffe14a', 5, 12, 'Your next skill or Strike uses it all up for +20% damage per stack.', { amp: 0.2 }),
   burn: R('burn', t('Heated|~status'), 'HT', '#ff7a2f', 10, 8, '0.06 damage per second per stack. Loses 1 stack a second. Diving below 15 m cools it off.', { dps: 0.06, decay: 1, douse: 15 }),

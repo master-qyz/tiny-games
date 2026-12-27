@@ -95,7 +95,7 @@ export type Tech = 'oppose' | 'give' | 'bow' | 'hoist' | 'pluck' | 'pump' | 'unw
 /** ch 是没有图标时的兜底缩写；手法名只在命中后、图鉴与任务里出现，单词都带语境 */
 export const TECH_INFO: Record<Tech, { ch: string; name: string; tip: string }> = {
   oppose: { ch: 'CO', name: t('Counter|~technique'), tip: t('Lean the opposite way it runs, and hold.') },
-  give: { ch: 'GV', name: t('Give|~technique'), tip: t('Give while it runs. Strike when it slows, and its head comes round.') },
+  give: { ch: 'GV', name: t('Give|~technique'), tip: t('Give while it runs. Strike when it slows, and its head comes around.') },
   bow: { ch: 'DP', name: t('Dip|~technique'), tip: t('Lean down and go hands off while it jumps. Strike on the splash.') },
   hoist: { ch: 'LF', name: t('Lift|~technique'), tip: t('Lean up and Reel. Get its head up before it finds a hole.') },
   pluck: { ch: 'PK', name: t('Pluck|~technique'), tip: t('Keep the line tight and Strike on the beat until it pops loose.') },

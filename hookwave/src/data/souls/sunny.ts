@@ -29,7 +29,7 @@ const cloak = (c: FightCtx, lv: number) => { c.interrupt('cancel'); c.buff('soul
 const cannon = (c: FightCtx, lv: number) => { c.damage(v(lv, [0.7, 1, 1.2]), 'soul:triggerfish', { tags: ['soul', 'gadget'] }); if (!broken(c)) c.posture(3, 'soul:triggerfish'); c.fx('iron.beam', 0.8); };
 
 export const SOULS_SUNNY: Record<SpeciesId, Passive> = {
-  sardine: soul('sardine', 'Double Tap', 'strike', 'shoal', 'volt', (lv, x3) => T`Strike on a tight line and 2 little echoes follow it in for ${v(lv, [0.09, 0.12, 0.15])} damage each. Rapid Strikes hit softer.` + x3(t('The echoes save up. After 12 Strikes, they take the Line damage from one miss for you.')), {
+  sardine: soul('sardine', 'Double Tap', /* tl: 连点两下 */ 'strike', 'shoal', 'volt', (lv, x3) => T`Strike on a tight line and 2 little echoes follow it in for ${v(lv, [0.09, 0.12, 0.15])} damage each. Rapid Strikes hit softer.` + x3(t('The echoes save up. After 12 Strikes, they take the Line damage from one miss for you.')), {
     strike(c, _e, lv) {
       if (!biting(c)) return; const d = v(lv, [0.09, 0.12, 0.15]) * fresh(c);
       for (let i = 0; i < 2; i++) c.after(0.12 + 0.13 * i, (k) => { k.damage(d, 'soul:sardine', { tags: ['soul', 'shoal'] }); });
@@ -38,7 +38,7 @@ export const SOULS_SUNNY: Record<SpeciesId, Passive> = {
     modHurt(c, d, lv) { if (lv >= 3 && d.src === 'miss' && (c.mem.g ?? 0) >= 12) { d.amount = 0; c.mem.g = 0; c.mem.show = 1; } },
     tick(c) { if (c.mem.show) { c.mem.show = 0; c.fx('spirit.shield', 1); } },
   }, { bot: { strikeEvery: 2.2 } }),
-  clownfish: soul('clownfish', 'House Band', 'start', 'summon', 'crew', (lv, x3) => T`At the start, and at every Chain link, a clownfish guards your boat for ${v(lv, [25, 35, 45])} seconds and blocks small hits.` + x3(t("While it's here it takes on anything that charges the boat. That move counts as a GOOD, once every 20 seconds.")), {
+  clownfish: soul('clownfish', 'House Band', /* tl: 驻场乐队 */ 'start', 'summon', 'crew', (lv, x3) => T`At the start, and at every Chain link, a clownfish guards your boat for ${v(lv, [25, 35, 45])} seconds and blocks small hits.` + x3(t("While it's here it takes on anything that charges the boat. That move counts as a GOOD, once every 20 seconds.")), {
     start(c, lv) { c.summon({ sp: 'clownfish', dur: v(lv, [25, 35, 45]), lv: v(lv, [2, 4, 6]) }); },
     chain(c, _e, lv) { c.summon({ sp: 'clownfish', dur: v(lv, [25, 35, 45]), lv: v(lv, [2, 4, 6]) }); },
     move(c, m, lv) {
@@ -46,7 +46,7 @@ export const SOULS_SUNNY: Record<SpeciesId, Passive> = {
       const id = m.id; c.after(m.tell * 0.7, (k) => { if (telling(k)?.id === id && k.interrupt('counter', 'good')) k.fx('spirit.burst', 1); });
     },
   }),
-  flyingfish: soul('flyingfish', 'Glide FM', 'jump', 'glide', 'drift', (lv, x3) => T`Reel ${v(lv, [4, 6, 8])}% faster. When the fish leaves the water, your boat surfs in ${v(lv, [3, 4.5, 6])} m closer.` + x3(t("While it's in the air, your line can't snap.")), {
+  flyingfish: soul('flyingfish', 'Glide FM', /* tl: 像一个电台名：滑翔台 */ 'jump', 'glide', 'drift', (lv, x3) => T`Reel ${v(lv, [4, 6, 8])}% faster. When the fish leaves the water, your boat surfs in ${v(lv, [3, 4.5, 6])} m closer.` + x3(t("While it's in the air, your line can't snap.")), {
     jump(c, lv) { c.pull(v(lv, [3, 4.5, 6])); c.boat({ thrust: 0.8 }); c.fx('wind.trail', 0.8); },
     modTension: (c, t, lv) => (lv >= 3 && c.s.fish.y > 0 ? Math.min(t, 0.95) : t),
   }, { mods: (lv) => ({ reel: { mul: 1 + v(lv, [0.04, 0.06, 0.08]) } }) }),
@@ -57,18 +57,18 @@ export const SOULS_SUNNY: Record<SpeciesId, Passive> = {
       if (lv >= 3 && telling(c) && c.stacks('drunk') >= 5 && c.interrupt('cancel')) { c.consume('drunk'); c.fx('water.ring', 1); }
     },
   }),
-  pufferfish: soul('pufferfish', 'Fuzz Ball', 'fail', 'thorns', 'heavy', (lv, x3) => T`Miss a move and you puff up too: ${v(lv, [7, 10, 13])} Guard damage and ${v(lv, [3, 4, 5])} Rattled.` + x3(t('Answer a move within 6 seconds and you win back half the Line you just lost.')), {
+  pufferfish: soul('pufferfish', 'Fuzz Ball', /* tl: 毛球；fuzz 也是吉他的失真音色 */ 'fail', 'thorns', 'heavy', (lv, x3) => T`Miss a move and you puff up too: ${v(lv, [7, 10, 13])} Guard damage and ${v(lv, [3, 4, 5])} Rattled.` + x3(t('Answer a move within 6 seconds and you win back half the Line you just lost.')), {
     fail(c, _e, lv) { c.posture(v(lv, [7, 10, 13]), 'soul:pufferfish'); c.status('bleed', v(lv, [3, 4, 5])); c.mem.till = c.s.t + 6; c.fx('blood.burst', 0.7); },
     modHurt(c, d) { if (d.src === 'miss') c.mem.lost = d.amount; },
     counter(c, _e, lv) { if (lv >= 3 && c.s.t < (c.mem.till ?? -1) && (c.mem.lost ?? 0) > 0) { c.heal(Math.min(12, c.mem.lost! * 0.5)); c.mem.lost = 0; c.mem.till = -1; } },
   }),
-  reefsquid: soul('reefsquid', 'Fade Out', 'low', 'cloak', 'any', (lv, x3) => T`The first time your Line drops below 30%, you fade: its move is canceled, Slip drops by 20, and you take half damage for ${v(lv, [5, 6, 7])} seconds.` + x3(t('Every new Verse loads one more Fade Out.')), {
+  reefsquid: soul('reefsquid', 'Fade Out', /* tl: 曲终渐弱，也是渐隐 */ 'low', 'cloak', 'any', (lv, x3) => T`The first time your Line drops below 30%, you fade: its move is canceled, Slip drops by 20, and you take half damage for ${v(lv, [5, 6, 7])} seconds.` + x3(t('Every new Verse loads one more Fade Out.')), {
     low(c, lv) { cloak(c, lv); },
     stage(c, _e, lv) { if (lv >= 3) c.mem.bag = 1; },
     tick(c, _dt, lv) { if (c.mem.bag && fighting(c) && hpf(c) < 0.3 && !c.buffStacks('soul.reefsquid')) { c.mem.bag = 0; cloak(c, lv); } },
     modHurt(c, d) { if (payable(d.src) && c.buffStacks('soul.reefsquid')) d.amount *= 0.5; },
   }),
-  grouper: soul('grouper', 'Room Reverb', 'tick', 'burrow', 'rig', (lv, x3) => T`While the fish dives or hides in a hole, it gets 1 Marked a second. When it comes out, each second in there costs it ${v(lv, [0.44, 0.62, 0.81])} damage and 3.7 Guard damage.` + x3(t("You can send it in yourself. While it's resting, lean down and Give for 1 second, once every 18 seconds.")), {
+  grouper: soul('grouper', 'Room Reverb', /* tl: 房间混响 */ 'tick', 'burrow', 'rig', (lv, x3) => T`While the fish dives or hides in a hole, it gets 1 Marked a second. When it comes out, each second in there costs it ${v(lv, [0.44, 0.62, 0.81])} damage and 3.7 Guard damage.` + x3(t("You can send it in yourself. While it's resting, lean down and Give for 1 second, once every 18 seconds.")), {
     tick(c, dt, lv) {
       const inside = c.buffStacks('burrowed') > 0 || isTech(moving(c), 'hoist', 'pluck');
       if (inside) { c.mem.sec = Math.min(8, (c.mem.sec ?? 0) + dt); if (every(c, 'h', dt, 1)) c.status('mark', 1); }
@@ -77,7 +77,7 @@ export const SOULS_SUNNY: Record<SpeciesId, Passive> = {
       c.mem.p = (c.mem.p ?? 0) + dt; if (c.mem.p >= 1 && icd(c, 'cd', 18)) { c.mem.p = 0; c.provoke('burrow'); c.fx('gold.mark', 1); }
     },
   }),
-  mackerel: soul('mackerel', 'Cold Open', 'break', 'chill', 'frost', (lv, x3) => T`On a BREAK, add ${v(lv, [3, 4, 5])} Chill and deal ${v(lv, [1.2, 2, 2.8])} damage.` + x3(t('When it gets back up, it stays Frozen for another 1.5 seconds.')), {
+  mackerel: soul('mackerel', 'Cold Open', /* tl: 不报幕直接开演；也有「冷」的意思 */ 'break', 'chill', 'frost', (lv, x3) => T`On a BREAK, add ${v(lv, [3, 4, 5])} Chill and deal ${v(lv, [1.2, 2, 2.8])} damage.` + x3(t('When it gets back up, it stays Frozen for another 1.5 seconds.')), {
     break(c, lv) { c.status('chill', v(lv, [3, 4, 5])); c.damage(v(lv, [1.2, 2, 2.8]), 'soul:mackerel', { tags: ['soul', 'cold'] }); c.fx('ice.field', 0.8); },
     breakEnd(c, lv) { if (lv >= 3) c.status('freeze', 1, 1.5); },
   }),
@@ -85,7 +85,7 @@ export const SOULS_SUNNY: Record<SpeciesId, Passive> = {
     counter(c, _e, lv) { c.mem.n = (c.mem.n ?? 0) + 1; if (c.mem.n < v(lv, [4, 4, 3])) return; c.mem.n = 0; if (c.charge('gadget', 1) <= 0) cannon(c, lv); else c.fx('iron.mark', 0.6); },
     strike(c, _e, lv) { if (lv >= 3 && inRed(c) && icd(c, 'cd', 9)) cannon(c, lv); },
   }),
-  trumpetfish: soul('trumpetfish', 'Call and Response', 'note', 'refrain', 'remix', (lv, x3) => T`Play 3 different actions in a row and the old bones answer: ${v(lv, [0.18, 0.27, 0.36])} damage and +1 Hype.` + x3(t('On the 7th answer the whole whale joins in. The fish stops to listen, its move is canceled, and it takes 0.5 damage.')), {
+  trumpetfish: soul('trumpetfish', 'Call and Response', /* tl: 一领一和的唱法 */ 'note', 'refrain', 'remix', (lv, x3) => T`Play 3 different actions in a row and the old bones answer: ${v(lv, [0.18, 0.27, 0.36])} damage and +1 Hype.` + x3(t('On the 7th answer the whole whale joins in. The fish stops to listen, its move is canceled, and it takes 0.5 damage.')), {
     note(c, n, lv) {
       const a = c.mem.a ?? -1, b = c.mem.b ?? -1; c.mem.a = b; c.mem.b = n; if (!fighting(c) || a < 0 || b < 0 || a === b || b === n || a === n) return;
       c.mem.a = c.mem.b = -1; c.damage(v(lv, [0.18, 0.27, 0.36]), 'soul:trumpetfish', { tags: ['soul', 'music'] }); c.jin(1); c.fx('sound.ring', 0.4);
@@ -102,13 +102,13 @@ export const SOULS_SUNNY: Record<SpeciesId, Passive> = {
     };
     return { jump: turn, break: turn, tick: (c: FightCtx) => settle(c, 'soul:mahi') };
   })()),
-  moray: soul('moray', 'Slapback', 'strike', 'rebite', 'volt', (lv, x3) => T`Strike on a tight line and a second bite lands half a second later: ${v(lv, [0.15, 0.22, 0.3])} damage and ${v(lv, [2, 2.8, 3.5])} Guard damage. Rapid Strikes hit softer.` + x3(t('The second bite holds on: 1 Tangled and 1 m closer, once every 8 seconds.')), {
+  moray: soul('moray', 'Slapback', /* tl: 一种很短的回声 */ 'strike', 'rebite', 'volt', (lv, x3) => T`Strike on a tight line and a second bite lands half a second later: ${v(lv, [0.15, 0.22, 0.3])} damage and ${v(lv, [2, 2.8, 3.5])} Guard damage. Rapid Strikes hit softer.` + x3(t('The second bite holds on: 1 Tangled and 1 m closer, once every 8 seconds.')), {
     strike(c, _e, lv) {
       if (!biting(c)) return; const f = fresh(c);
       c.after(0.5, (k) => { if (!fighting(k)) return; k.damage(v(lv, [0.15, 0.22, 0.3]) * f, 'soul:moray', { tags: ['soul'] }); if (!broken(k)) k.posture(v(lv, [2, 2.8, 3.5]) * f, 'soul:moray'); k.fx('blood.mark', 0.4); if (lv >= 3 && icd(k, 'cd', 8)) { k.status('snare', 1); k.pull(1); } });
     },
   }, { bot: { strikeEvery: 2.2 } }),
-  yellowfin: soul('yellowfin', 'Tape Rewind', 'tick', 'distance', 'flow', (lv, x3) => T`Records up to ${v(lv, [20, 25, 30])} m of the line it runs out. For every 6 m you reel back in, it takes ${v(lv, [0.68, 1, 1.3])} damage.` + x3(t('When the tape is full, its move is canceled and it gets 3 Winded, once every 15 seconds.')), {
+  yellowfin: soul('yellowfin', 'Tape Rewind', /* tl: 磁带倒带 */ 'tick', 'distance', 'flow', (lv, x3) => T`Records up to ${v(lv, [20, 25, 30])} m of the line it runs out. For every 6 m you reel back in, it takes ${v(lv, [0.68, 1, 1.3])} damage.` + x3(t('When the tape is full, its move is canceled and it gets 3 Winded, once every 15 seconds.')), {
     tick(c, _dt, lv) {
       const D = c.s.line.dist, d = D - (c.mem.d ?? D), cap = v(lv, [20, 25, 30]); c.mem.d = D; if (!fighting(c) || Math.abs(d) > 30) return;
       if (d > 0) { const was = c.mem.far ?? 0; c.mem.far = Math.min(cap, was + d); if (lv >= 3 && was < cap && c.mem.far >= cap && icd(c, 'cd', 15)) { c.interrupt('cancel'); c.status('weak', 3); c.fx('wind.shatter', 1); } }
@@ -120,11 +120,11 @@ export const SOULS_SUNNY: Record<SpeciesId, Passive> = {
     splash(c, lv) { if (!broken(c)) c.posture(v(lv, [13, 18, 22]), 'soul:eagleray'); c.pull(v(lv, [1.5, 2.5, 3.5])); c.fx('water.burst', 1); },
     strike(c, _e, lv) { if (lv >= 3 && c.s.phase === 'fight' && !moving(c) && c.s.fish.y > -3 && c.input.lean[1] >= 0.5 && icd(c, 'cd', 12)) { c.provoke('leap'); c.fx('water.beam', 0.8); } },
   }),
-  mako: soul('mako', 'Shredder', 'break', 'bleed', 'heavy', (lv, x3) => T`On a BREAK, shake ${v(lv, [4, 6, 8])} Rattled out of it. Rattled hurts double while you're in the Red.` + x3(t("As long as it's Rattled, the Red costs you no Line.")), {
+  mako: soul('mako', 'Shredder', /* tl: 弹琴极快的吉他手；也是碎纸机 */ 'break', 'bleed', 'heavy', (lv, x3) => T`On a BREAK, shake ${v(lv, [4, 6, 8])} Rattled out of it. Rattled hurts double while you're in the Red.` + x3(t("As long as it's Rattled, the Red costs you no Line.")), {
     break(c, lv) { c.status('bleed', v(lv, [4, 6, 8])); c.fx('blood.burst', 1); },
     modHurt(c, d, lv) { if (lv >= 3 && d.src === 'red' && c.stacks('bleed') > 0) d.amount = 0; },
   }),
-  whaleshark: soul('whaleshark', 'Low-Pass Filter', 'zone', 'filter', 'any', (lv, x3) => T`When the line eases off to Easy, take a big gulp: +${v(lv, [2, 3, 4])} Hype and -${v(lv, [5, 6, 8])} Slip, once every 3.5 seconds.` + x3(t('After 5 gulps a sardine falls out and bites for you for 12 seconds.')), {
+  whaleshark: soul('whaleshark', 'Low-Pass Filter', /* tl: 低通滤波器；它靠滤水吃饭 */ 'zone', 'filter', 'any', (lv, x3) => T`When the line eases off to Easy, take a big gulp: +${v(lv, [2, 3, 4])} Hype and -${v(lv, [5, 6, 8])} Slip, once every 3.5 seconds.` + x3(t('After 5 gulps a sardine falls out and bites for you for 12 seconds.')), {
     zone(c, e, lv) {
       if (e.to !== 'loose' || e.from === 'slack' || !fighting(c) || !icd(c, 'cd', 3.5)) return;
       c.jin(v(lv, [2, 3, 4])); c.unhook(-v(lv, [5, 6, 8])); c.fx('water.ring', 0.5); if (lv < 3) return;

@@ -81,7 +81,7 @@ export function createSky(engine: Engine): SkyView {
   let adaptT = 1, envK = 1;
   function shade(e: EnvState) {
     const lock = look.lockTime !== undefined, moonAmt = look.moon ?? (lock ? 0 : 1); light = computeLight(at, look, e, moonAmt);
-    adaptT = light.adapt; envK = light.envK;
+    adaptT = light.adapt; envK = light.envK; envMap.want((light.amb[0] * 0.2126 + light.amb[1] * 0.7152 + light.amb[2] * 0.0722) / envK);
     const L = light, el = L.elev, nn = L.night * L.night, starK = lock ? Math.max(nn, 0.5) : nn;
     // 天空表
     const sh = Math.max(1e-3, Math.hypot(L.sun[0], L.sun[2])); lutU.uSunAz.value.set(L.sun[0] / sh, L.sun[2] / sh); toV(lutU.uD0.value, L.sun); toV(lutU.uC0.value, L.c0); toV(lutU.uD1.value, L.moon); toV(lutU.uC1.value, L.c1); toV(lutU.uFloor0.value, L.floor0); toV(lutU.uFloor1.value, L.floor1); toV(lutU.uCold.value, L.coldC); lutU.uMie.value = at.mie; lutU.uSat.value = L.sat; toV(lutU.uTint.value, at.tint); toV(lutU.uKz.value, L.tone.z); toV(lutU.uKm.value, L.tone.m); toV(lutU.uKh.value, L.tone.h); toV(lutU.uKb.value, L.tone.b);

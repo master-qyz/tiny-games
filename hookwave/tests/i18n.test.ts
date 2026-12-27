@@ -4,7 +4,7 @@ import { deflateRawSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LANGS, P, T, TEXT_KEYS, guess, install, isText, list, localize, missing, settle, t } from '../src/i18n';
+import { LANGS, P, T, TEXT_KEYS, english, guess, install, isText, list, localize, missing, settle, t } from '../src/i18n';
 import { SEP, hash, unpack } from '../src/i18n/pack';
 import { pseudo, pseudoDict } from '../src/i18n/pseudo';
 import { TABLES } from '../src/i18n/tables';
@@ -25,6 +25,8 @@ describe('取词', () => {
   it('并列按语言', () => { expect(list(['A', 'B', 'C'], 'or')).toBe('A, B, or C'); install('de', {}); expect(list(['A', 'B', 'C'], 'or')).toBe('A, B oder C'); });
   it('按浏览器语言猜，只在有译文的里面挑', () => { expect(guess(['pt-BR', 'en'])).toBe('pt'); expect(guess(['sw', 'zh-Hant-TW'])).toBe('zh'); expect(guess(['zh-CN', 'de'], ['en', 'de'])).toBe('de'); expect(guess(['sw'])).toBe('en'); });
 });
+
+describe('按源文跑', () => { it('english() 里取到的是英文，出来以后照旧', () => { install('de', { 'Chill the fish': 'Kühle den Fisch' }); settle(); const f = () => t('Chill the fish'); expect(english(f)).toBe('Chill the fish'); expect(f()).toBe('Kühle den Fisch'); }); });
 
 describe('数据表替换', () => {
   it('只动约定的字段；id、函数、数字原样；同一个对象只换一次', () => {
@@ -75,6 +77,7 @@ describe('抽取', () => {
     expect(s.calls.map((c) => c.v)).toEqual(['Save', 'Hi {0}, {1}!', '{0} fish|{0} fishes', 'On', 'Off', 'Iron', 'Wood']); expect(s.calls[0]!.note).toBe('动词'); expect(s.calls[1]!.note).toBe('下一行都算'); expect(s.calls[2]!.note).toBe('下一行都算'); expect(s.calls[3]!.note).toBe('下一行都算'); expect(s.bad).toEqual([]);
   });
   it('抓得住拼接、手写单复数、不是字面量的', () => { const s = run(`${head}const a = tr('Level') + ' ' + n, b = \`\${tr('Won')} by \${n}\`, c = tr(n === 1 ? 'fish' : 'fishes'), d = tr(x.name), ok = tr('Map') + ' · ' + tr('Bag'), html = \`<b class="x">\${tr('Bold')}</b>\`;`); expect(s.bad.map((b) => b.what)).toEqual(['concat', 'concat', 'plural', 'dynamic']); });
+  it('整句接整句放行；拿名字做判断的点出来', () => { const s = run(`${head}const a = T\`Deals \${n} damage.\` + x3(tr('Then it naps.')), b = z.name.startsWith(s.name), c = /ice/.test(d.desc), ok = d.id.startsWith('x');`); expect(s.bad.map((b) => b.what)).toEqual(['logic', 'logic']); });
 });
 
 describe('译文检查', () => {

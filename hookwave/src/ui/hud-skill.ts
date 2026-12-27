@@ -8,6 +8,7 @@ import { gl } from './rich';
 import { cap } from './dom-kit';
 import { iconSvg } from './icons';
 import { burst } from './icons/tech';
+import { keyName, type KeyId } from './keymap';
 
 /** 每个技能一张图：字母开头的是现成图标，M 开头的是这里画的 24 网格线稿 */
 const ART: Record<string, string> = {
@@ -22,18 +23,18 @@ const ART: Record<string, string> = {
 };
 export function skillIcon(d: Pick<ActiveSkill, 'id' | 'icon' | 'school'>): SVGSVGElement { const a = d.icon ?? ART[d.id] ?? d.school; return svg(a[0] === 'M' && a.length > 12 ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${a}"/></svg>` : iconSvg(a), 'ico'); }
 
-const KEYS: [string, string][] = [['Q', 'X'], ['E', 'Y'], ['R', 'B'], ['F', 'LB'], ['X', 'RB']], TEETH = burst(0, 0, 50, 0, 20, 0.86), NS = 'http://www.w3.org/2000/svg';
+const KEYS: [KeyId, string][] = [['s1', 'X'], ['s2', 'Y'], ['s3', 'B'], ['s4', 'LB'], ['drop', 'RB']], TEETH = burst(0, 0, 50, 0, 20, 0.86), NS = 'http://www.w3.org/2000/svg';
 interface Key { el: HTMLElement; ic: HTMLElement; pie: SVGPathElement; need: SVGPathElement; pips: HTMLElement; def: ActiveSkill | null; ready: boolean; q: number }
 export class SkillRing {
   readonly el = h('div.f-keys'); private arc = svg(`<svg class="f-hype" aria-hidden="true"><path class="u"/><path class="b"/><path class="v" pathLength="100"/><g class="tk"></g></svg>`); private keys: Key[] = []; private dial = h('div.f-dial', null, gl('hype'), h('b.tt.n')); private v = 0; private poor = 0; private L!: Layout; private lo?: Loadout; private tick = '';
   constructor() {
     KEYS.forEach(([a, b], i) => {
-      const s = svg(`<svg viewBox="-50 -50 100 100" aria-hidden="true"><path class="te" d="${TEETH}"/><circle class="pn" r="41"/><path class="nb" d="M0 -38A38 38 0 1 1 -.01 -38"/><path class="nd" pathLength="100" d="M0 -38A38 38 0 1 1 -.01 -38"/></svg>`), pie = document.createElementNS(NS, 'path'), ic = h('span.sk-i'), top = svg('<svg viewBox="-50 -50 100 100" aria-hidden="true"></svg>'), pips = h('span.sk-p'), el = h('div.sk', { class: i === 4 ? 'ult' : '' }, s, ic, top, pips, cap(a, b)); pie.setAttribute('class', 'pi'); top.append(pie); this.keys.push({ el, ic, pie, need: s.querySelector('.nd')!, pips, def: null, ready: false, q: -1 });
+      const s = svg(`<svg viewBox="-50 -50 100 100" aria-hidden="true"><path class="saw" d="${TEETH}"/><circle class="pn" r="41"/><path class="nb" d="M0 -38A38 38 0 1 1 -.01 -38"/><path class="nd" pathLength="100" d="M0 -38A38 38 0 1 1 -.01 -38"/></svg>`), pie = document.createElementNS(NS, 'path'), ic = h('span.sk-i'), top = svg('<svg viewBox="-50 -50 100 100" aria-hidden="true"></svg>'), pips = h('span.sk-p'), el = h('div.sk', { class: i === 4 ? 'ult' : '' }, s, ic, top, pips, cap(keyName(a), b)); pie.setAttribute('class', 'pi'); top.append(pie); this.keys.push({ el, ic, pie, need: s.querySelector('.nd')!, pips, def: null, ready: false, q: -1 });
     }); this.el.append(this.arc, this.dial, ...this.keys.map((k) => k.el));
   }
   bind(lo: Loadout | undefined) { this.lo = lo; this.keys.forEach((k, i) => { const a = i === 4 ? lo?.ult : lo?.actives[i], d = a?.def ?? null; if (k.def === d) return; k.def = d; k.ready = false; cls(k.el, 'none', !d); empty(k.ic); if (d) { k.ic.append(skillIcon(d)); sty(k.el, '--sc', `var(--s-${d.school})`); attr(k.el, 'aria-label', d.name); } }); this.tick = ''; }
   place(L: Layout) {
-    this.L = L; this.keys.forEach((k, i) => { const d = L.skills[i]!; Object.assign(k.el.style, { left: `${d.x - d.r}px`, top: `${d.y - d.r}px`, width: `${d.r * 2}px`, height: `${d.r * 2}px`, fontSize: `${d.r}px` }); }); for (const p of ['u', 'b', 'v']) attr(this.arc.querySelector('.' + p)!, 'd', L.hype); sty(this.arc, '--hw', `${(L.dial ? 8 : 8) * L.k}px`);
+    this.L = L; this.keys.forEach((k, i) => txt(k.el.querySelector('.c-key')!, keyName(KEYS[i]![0]))); this.keys.forEach((k, i) => { const d = L.skills[i]!; Object.assign(k.el.style, { left: `${d.x - d.r}px`, top: `${d.y - d.r}px`, width: `${d.r * 2}px`, height: `${d.r * 2}px`, fontSize: `${d.r}px` }); }); for (const p of ['u', 'b', 'v']) attr(this.arc.querySelector('.' + p)!, 'd', L.hype); sty(this.arc, '--hw', `${(L.dial ? 8 : 8) * L.k}px`);
     const d = L.dial; cls(this.dial, 'on', !!d); if (d) Object.assign(this.dial.style, { left: `${d.x - d.r}px`, top: `${d.y - d.r}px`, width: `${d.r * 2}px`, height: `${d.r * 2}px`, fontSize: `${d.r}px` }); this.tick = '';
   }
   /** 每个技能要多少 Hype，就在弧上切一道口 */

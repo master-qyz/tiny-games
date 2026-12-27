@@ -42,7 +42,7 @@ export class CastHud {
     this.string_(i, dt); this.water_(i, dt);
     const b = i.bait ?? t('Bare hook'); txt(this.bait.lastElementChild!, b);
     const N = i.named, all = !!N && !N.miss.length; cls(this.nm, 'on', !!N && !i.bare && (aim || (all && pow))); if (N) { txt(this.nm.children[1]!, N.name); txt(this.nm.lastElementChild!, all ? t('Everything is right. Cast now.') : T`Still needs: ${N.miss.join(', ')}`); cls(this.nm, 'ok', all); }
-    const k = wait ? (i.nibble ? 'nib' : 'wait') : aim ? 'aim' : '', key = k + Tc; if (key !== this.tipK) { this.tipK = key; this.tip.replaceChildren(...(k === 'aim' ? (Tc ? rich(t('Hold {strike} to wind up. Let go to cast.')) : [cap(keyName('strike'), 'A'), h('span', null, t('Hold to wind up. Let go to cast.'))]) : k === 'wait' ? [h('span', null, t('Feel the line'))] : k === 'nib' ? [h('span', null, t('Just a nibble. Wait.'))] : [])); }
+    const k = wait ? (i.nibble ? 'nib' : 'wait') : aim ? 'aim' : '', key = k + Tc; if (key !== this.tipK) { this.tipK = key; this.tip.replaceChildren(...(k === 'aim' ? (Tc ? [h('span', null, rich(t('Hold {strike} to wind up. Let go to cast.')))] : [cap(keyName('strike'), 'A'), h('span', null, t('Hold to wind up. Let go to cast.'))]) : k === 'wait' ? [h('span', null, t('Feel the line'))] : k === 'nib' ? [h('span', null, t('Just a nibble. Wait.'))] : [])); }
     this.touch.actId = aim || pow ? 'cast' : null; this.touch.actLabel = t('CAST|~button'); this.touch.aiming = aim || pow; txt(this.back.children[1]!, aim ? t('Back to the boat') : t('Reel in'));
   }
   /** 屏下那根弦：蓄力越满拉得越弯，满格处变 sun；松手后带阻尼弹回 */

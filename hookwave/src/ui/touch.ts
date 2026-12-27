@@ -7,6 +7,7 @@ import { clamp, hypot2 } from '../core/math';
 import { t } from '../i18n';
 import { cls, h, replay, sty, svg, txt } from './dom';
 import { icon, keycap, type Act } from './icons';
+import { KEYS, keyName, type KeyId } from './keymap';
 import type { View } from './theme';
 import { KNOB, STICK, STRIKE, THROTTLE, THUMB, WHEEL, ghostAt, ghostKeys, type GhostCtl, type GhostKey, type GhostPath } from './touch-art';
 import './touch.css';
@@ -139,7 +140,7 @@ export class Touch {
   /** ghost('stick', 'left')、ghost('reel', 'swap')、ghost('strike', 'tap', { loop: false })。返回收走它的函数；不循环时演完自己走，done 会被调用 */
   ghost(control: GhostCtl | null, path: GhostPath = 'tap', o: { loop?: boolean; done?: () => void } = {}): () => void {
     const stop = () => { if (this.gk !== g) return; this.gk = null; this.gv = null; cls(this.thumb, 'on', false); if (this.L) this.paint(); }; const g = control && { c: control, k: ghostKeys(path), t: 0, loop: o.loop ?? true, end: () => { stop(); o.done?.(); } }; this.gk = g; this.gv = null; if (!g) { cls(this.thumb, 'on', false); if (this.L) this.paint(); return () => {}; }
-    const key = (GHOST_KEY[typeof path === 'string' && control === 'stick' ? path : control] ?? 'Space').split(' '); this.thumb.lastElementChild!.replaceChildren(...key.map((k) => keycap(k))); return stop;
+    const key = (GHOST_KEY[typeof path === 'string' && control === 'stick' ? path : control] ?? 'strike').split(' '); this.thumb.lastElementChild!.replaceChildren(...key.map((k) => keycap(k in KEYS ? keyName(k as KeyId) : k))); return stop;
   }
   get ghosting() { return !!this.gk; }
   private spot(c: GhostCtl): { x: number; y: number; w: number; h: number } {
@@ -155,7 +156,7 @@ export class Touch {
     cls(this.act, 'on', !!this.actId); if (this.actLabel) { const [a, b] = this.actLabel.split(/　|\n/); txt(this.act.firstElementChild!, a!); txt(this.act.lastElementChild!, b ?? ''); }
   }
 }
-const GHOST_KEY: Record<string, string> = { left: 'A', right: 'D', up: 'W', down: 'S', cw: 'W D S A', ccw: 'W A S D', reel: 'LMB', give: 'RMB', strike: 'Space', skill1: 'Q', skill2: 'E', skill3: 'R', skill4: 'F', skill5: 'X', bait: 'C', act: 'Space' };
+const GHOST_KEY: Record<string, string> = { left: 'left', right: 'right', up: 'up', down: 'down', cw: 'up right down left', ccw: 'up left down right', reel: 'LMB', give: 'RMB', strike: 'strike', skill1: 's1', skill2: 's2', skill3: 's3', skill4: 's4', skill5: 'drop', bait: 'live', act: 'strike' };
 /** 「长按代替连点」：按住顿时在拍点上代打。游戏层每帧调用，返回 true 则本帧送出一次 strike。mem 由调用者保存 */
 export function autoStrike(s: FightState, held: boolean, mem: { last: number }): boolean {
   if (!held) { mem.last = -9; return false; } const m = s.move, gap = s.t - mem.last; if (gap < 0.4) return false;

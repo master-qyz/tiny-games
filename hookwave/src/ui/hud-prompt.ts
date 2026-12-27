@@ -9,6 +9,7 @@ import { T, t } from '../i18n';
 import { cls, h, replay, sty, txt } from './dom';
 import { icon, keycap, omenIcon, padkey, techIcon, type Act, type OmenNode, type TechNode } from './icons';
 import { Pen, n2 } from './icons/pen';
+import { KEYS, keyName, type KeyId } from './keymap';
 import { ACTS } from './theme';
 
 const TAU = Math.PI * 2, UP = -Math.PI / 2, DOWN = Math.PI / 2, N = 72, FR = 42, OUT = 58;
@@ -16,11 +17,13 @@ const FOAM = 'var(--foam)', VOLT = 'var(--volt)', SUN = 'var(--sun)', CORAL = 'v
 type V2 = [number, number];
 const WORD: Record<'lean' | 'reel' | 'give' | 'strike' | 'off', string> = { reel: ACTS[0].name, give: ACTS[1].name, lean: ACTS[2].name, strike: ACTS[3].name, off: ACTS[4].name };
 type Word = keyof typeof WORD;
-/** 教学条后面跟的一行键位（键鼠） */
-export const HANDS: Record<Tech, string> = {
-  oppose: 'A D', give: t('RMB, then Space'), bow: t('S, then Space'), hoist: t('W and LMB'), pluck: t('LMB, then Space'), pump: t('W, then S and LMB'), unwind: 'W A S D', still: '',
-  rhythm: t('Space|~key'), tune: t('LMB or RMB'), track: 'W A S D', chase: t('LMB, then A or D'), breath: t('RMB, then LMB'), arc: 'W A S D', steer: 'A D', doubt: '',
+/** 教学条后面跟的一行键位（键鼠）。玩家会改键，所以每次读都现取 */
+const K = keyName, wasd = () => `${K('up')} ${K('left')} ${K('down')} ${K('right')}`, sides = () => `${K('left')} ${K('right')}`, then = (a: string, b: string) => T`${a}, then ${b}`, both = (a: string, b: string) => T`${a} and ${b}`, or = (a: string, b: string) => T`${a} or ${b}`;
+const HAND: Record<Tech, () => string> = {
+  oppose: sides, give: () => then('RMB', K('strike')), bow: () => then(K('down'), K('strike')), hoist: () => both(K('up'), 'LMB'), pluck: () => then('LMB', K('strike')), pump: () => then(K('up'), both(K('down'), 'LMB')), unwind: wasd, still: () => '',
+  rhythm: () => K('strike'), tune: () => or('LMB', 'RMB'), track: wasd, chase: () => then('LMB', or(K('left'), K('right'))), breath: () => then('RMB', 'LMB'), arc: wasd, steer: sides, doubt: () => '',
 };
+export const HANDS = Object.defineProperties({}, Object.fromEntries(Object.entries(HAND).map(([k, get]) => [k, { get, enumerable: true }]))) as Record<Tech, string>;
 
 // ───── 框：72 个方向上的半径。形状之间直接插值，框就会在 120 毫秒里长成下一个 ─────
 type Shape = Float32Array; const CO = Float32Array.from({ length: N }, (_, i) => Math.cos((i / N) * TAU)), SI = Float32Array.from({ length: N }, (_, i) => Math.sin((i / N) * TAU));
@@ -47,7 +50,7 @@ export class PromptView {
   private U = 1; private k = 1; private L!: Layout; private t = 0; private side = 1; private id: unknown = null; private f: Shape = new Float32Array(N).fill(FR); private g: Shape = new Float32Array(N); private pen = new Pen(); private hot = 0; private flash = 0; private bye = 0; private byeOk = true; private ang = 0;
   private techs = new Map<string, TechNode>(); private omens = new Map<string, OmenNode>(); private ghostOmen: OmenNode | null = null; private shown: Element | null = null; private wk = ''; private kk = ''; private exh = false; private exhT = 0; private off = 0; private offA = 0; private wasRev = false; private okT = 0;
   constructor() { this.bk.setAttribute('class', 'pr-b'); this.bk.setAttribute('viewBox', '-150 -150 300 300'); this.bk.setAttribute('aria-hidden', 'true'); }
-  place(L: Layout, _dpr?: number) { this.L = L; this.k = L.k; this.U = (L.touch && L.k < 1.02 ? 0.95 : 1.07) * L.k; this.R = 45 * this.U; sty(this.el, '--u', `${this.U.toFixed(3)}px`); sty(this.el, '--pk', this.k.toFixed(3)); }
+  place(L: Layout, _dpr?: number) { this.L = L; this.kk = '-'; this.k = L.k; this.U = (L.touch && L.k < 1.02 ? 0.95 : 1.07) * L.k; this.R = 45 * this.U; sty(this.el, '--u', `${this.U.toFixed(3)}px`); sty(this.el, '--pk', this.k.toFixed(3)); }
   reset() { this.a = 0; this.id = null; this.bye = 0; this.cue = null; }
   /** 判定出来：盘子让位给判定字 */
   done(ok: boolean) { if (this.a < 0.05) return; this.bye = 1; this.byeOk = ok; }
@@ -75,7 +78,7 @@ export class PromptView {
       case 'unwind': p.act = 'ring'; p.ok = mag > 0.5; break;
       case 'still': p.act = p.word = 'off'; p.ok = Math.abs(rs) < 0.1; if (left !== undefined && L < 0.5) { p.act = p.word = 'strike'; } break;
       case 'tune': { const d = (m.target ?? 0.5) - s.line.tension; p.ok = Math.abs(d) <= (m.tol ?? 0.09); p.act = d > 0 ? 'reel' : 'give'; p.step = d > 0 ? 0 : 1; p.word = p.ok ? null : p.act; p.v = clamp(-d / 0.4, -1, 1); break; }
-      case 'track': { p.ang = mag > 0.35 ? Math.atan2(-ly, lx) : UP; const D = m.decoys ?? []; const j = mag > 0.4 ? D.findIndex((d) => lx * d.dir[0] + ly * d.dir[1] > 0.86 * mag) : -1; p.ok = j >= 0 && !!D[j]!.real; p.i = mag > 0.35 ? (lx < -0.35 ? 0 : lx > 0.35 ? 2 : 1) : -1; break; }
+      case 'track': { p.ang = mag > 0.35 ? Math.atan2(-ly, lx) : UP; const D = m.decoys ?? []; const j = mag > 0.4 ? D.findIndex((d) => lx * d.dir[0] + ly * d.dir[1] > 0.86 * mag) : -1; p.ok = j >= 0 && !!D[j]!.real; p.i = mag > 0.35 ? (lx < -0.35 ? 0 : lx > 0.35 ? 2 : 1) : 1; break; }
       case 'chase': if (L < 0.45) { p.step = 1; p.ok = to(need) >= 0.55; } else { p.act = p.word = 'reel'; p.ok = rs > 0.1; } break;
       case 'breath': { if (m.exhale !== this.exh) { this.exh = !!m.exhale; this.exhT = m.t; } const d = m.def.p?.[m.exhale ? 'outT' : 'inT'] ?? 1, q = clamp((m.t - this.exhT) / d); p.act = p.word = m.exhale ? 'reel' : 'give'; p.step = m.exhale ? 1 : 0; p.v = m.exhale ? 1 - q : q; p.ok = m.exhale ? rs > 0.1 : rs < -0.1; break; }
       case 'arc': { const P = m.path ?? [], i = Math.min(P.length - 1, m.pathAt ?? 0), d = P[i]; p.ang = dir(d); p.ok = to(d) > 0.7; p.i = Math.round((i / Math.max(1, P.length - 1)) * 4); break; }
@@ -97,11 +100,11 @@ export class PromptView {
   /** 换图：同一时刻盘里只有一张 */
   private put(e: Element | null, wide = false) { if (this.shown !== e) { this.shown = e; this.art.replaceChildren(...(e ? [e] : [])); } cls(this.art, 'wide', wide); }
   private say(w: string, keys = '', sub = '', fake = false) {
-    if (w !== this.wk) { this.wk = w; txt(this.wd, w); if (w) replay(this.wd, 'in'); } cls(this.wd, 'fake', fake); const kk = keys + sub; if (kk !== this.kk) { this.kk = kk; const K = (x: string) => x.split(' ').filter(Boolean).map((c) => { const [a, b] = c.split('/'); return [a ? keycap(a, 'k') : null, b ? padkey(b, 'p') : null]; }).flat().filter((e): e is SVGSVGElement => !!e); this.keys.replaceChildren(...K(keys)); this.sub.replaceChildren(...(sub ? [...K(sub), h('span.lb', null, t('Go Live'))] : [])); }
+    if (w !== this.wk) { this.wk = w; txt(this.wd, w); if (w) replay(this.wd, 'in'); } cls(this.wd, 'fake', fake); const kk = keys + sub; if (kk !== this.kk) { this.kk = kk; const key = (x: string) => x.split(' ').filter(Boolean).map((c) => { const [a, b] = c.split('/'); return [a ? keycap(a in KEYS ? keyName(a as KeyId) : a, 'k') : null, b ? padkey(b, 'p') : null]; }).flat().filter((e): e is SVGSVGElement => !!e); this.keys.replaceChildren(...key(keys)); this.sub.replaceChildren(...(sub ? [...key(sub), h('span.lb', null, t('Go Live'))] : [])); }
   }
   /** 键鼠与手柄的键：'键/手柄键'，同一枚手柄键不重复 */
   private capsOf(p: Plan): string {
-    const lean = (a: number) => { const x = Math.cos(a), y = Math.sin(a), l: string[] = []; if (y < -0.4) l.push('W'); if (y > 0.4) l.push('S'); if (x < -0.4) l.push('A'); if (x > 0.4) l.push('D'); return l.map((c, i) => c + (i ? '' : '/ls')).join(' '); }, one = (a: Act | undefined) => (a === 'lean' ? lean(p.ang) : a === 'reel' ? 'LMB/rt' : a === 'give' ? 'RMB/lt' : a === 'strike' ? 'Space/a' : a === 'ring' ? (p.spin > 0 ? 'W/ls D S A' : 'W/ls A S D') : ''); return p.word === null ? '' : `${one(p.act)} ${one(p.also)}`.trim();
+    const lean = (a: number) => { const x = Math.cos(a), y = Math.sin(a), l: string[] = []; if (y < -0.4) l.push('up'); if (y > 0.4) l.push('down'); if (x < -0.4) l.push('left'); if (x > 0.4) l.push('right'); return l.map((c, i) => c + (i ? '' : '/ls')).join(' '); }, one = (a: Act | undefined) => (a === 'lean' ? lean(p.ang) : a === 'reel' ? 'LMB/rt' : a === 'give' ? 'RMB/lt' : a === 'strike' ? 'strike/a' : a === 'ring' ? (p.spin > 0 ? 'up/ls right down left' : 'up/ls left down right') : ''); return p.word === null ? '' : `${one(p.act)} ${one(p.also)}`.trim();
   }
   /** 盘身：底、外描边、框线，再把该动的那一段换成 volt */
   private frame(act: Act, ang: number, dt: number, o: { hollow?: boolean; also?: Act; now?: boolean; ok?: boolean; k?: number; snap?: boolean } = {}) {
@@ -155,16 +158,16 @@ export class PromptView {
   private icons = new Map<string, SVGSVGElement>(); private ic(id: string) { let e = this.icons.get(id); if (!e) this.icons.set(id, (e = icon(id, 'pr-i'))); return e; }
   private bite(s: FightState, dt: number) {
     txt(this.big, ''); cls(this.art, 'inv', s.bite!.state === 'take'); cls(this.el, 'lane', false); if (s.bite!.state === 'nibble') { this.frame('off', 0, dt); this.put(this.ic('hook')); this.say(WORD.off); this.cue = { act: 'off', ang: 0, close: -1, now: false, ok: true, spin: 1 }; }
-    else { const q = 0.5 + 0.5 * Math.sin(this.t * 16); this.ring(q * 0.22, SUN, 6); this.frame('strike', 0, dt, { now: true }); this.put(this.ic('strike')); this.say(WORD.strike, 'Space/a'); this.cue = { act: 'strike', ang: 0, close: q * 0.22, now: true, ok: false, spin: 1 }; }
+    else { const q = 0.5 + 0.5 * Math.sin(this.t * 16); this.ring(q * 0.22, SUN, 6); this.frame('strike', 0, dt, { now: true }); this.put(this.ic('strike')); this.say(WORD.strike, 'strike/a'); this.cue = { act: 'strike', ang: 0, close: q * 0.22, now: true, ok: false, spin: 1 }; }
   }
   /** 破防：大一号的 REEL×3 胶囊，外圈是还剩多久；能留饵时下面多一行 */
   private broken(s: FightState, dt: number) {
     const b = s.broken!, q = b.spent ? 1 : clamp(1 - b.t / b.dur), hold = clamp(s.chain.hold), ok = s.line.reelSpeed > 0.1, k = 1.16; cls(this.el, 'lane', false); cls(this.art, 'inv', false); this.pen.path(trace(this.f, 0, N, k, 9), { s: INK, w: 9, u: 0, a: 0.85 }); this.frame('reel', 0, dt, { ok, k }); const c = idx(UP), w = (q * N) / 2; this.pen.path(trace(this.f, c - w, c + w, k, 9), { s: hold > 0 ? 'var(--aqua)' : FOAM, w: 5, u: 0 }); if (hold > 0) { const j = (hold * N) / 2; this.pen.path(trace(this.f, idx(DOWN) - j, idx(DOWN) + j, k, 9), { s: 'var(--aqua)', w: 9, u: 2 }); }
-    for (let i = 0; i < 2; i++) { const y = 17 + i * 11 + ((this.t * 14) % 11) * (ok ? 1 : 0.4); this.pen.path(`M-9 ${n2(y - 5)}L0 ${n2(y + 3)}L9 ${n2(y - 5)}`, { s: VOLT, w: 5, u: 0, a: i ? 0.55 : 1 }); } this.put(null); txt(this.big, b.spent ? '' : '×3'); this.say(WORD.reel, 'LMB/rt', s.chain.ready ? 'C/dpad' : ''); this.cue = { act: 'reel', ang: 0, close: -1, now: false, ok, spin: 1 };
+    for (let i = 0; i < 2; i++) { const y = 17 + i * 11 + ((this.t * 14) % 11) * (ok ? 1 : 0.4); this.pen.path(`M-9 ${n2(y - 5)}L0 ${n2(y + 3)}L9 ${n2(y - 5)}`, { s: VOLT, w: 5, u: 0, a: i ? 0.55 : 1 }); } this.put(null); txt(this.big, b.spent ? '' : '×3'); this.say(WORD.reel, 'LMB/rt', s.chain.ready ? 'live/dpad' : ''); this.cue = { act: 'reel', ang: 0, close: -1, now: false, ok, spin: 1 };
   }
   /** 起鱼的最后一搏：一圈一顿，need 下 */
   private landing(s: FightState, dt: number) {
     const l = s.landing!, done = l.hits >= l.need, left = l.dur - l.t, now = !done && Math.abs(left) < (l.window ?? 0.2) * 0.85, close = !done && left < 0.95 ? clamp(left / 0.95) : -1; cls(this.el, 'lane', false); if (close >= 0) this.ring(close, SUN, 4.6); this.frame('strike', 0, dt, { now: now || done }); cls(this.art, 'inv', now || done); this.put(this.ic(done ? 'check' : 'strike')); txt(this.big, '');
-    for (let i = 0; i < l.need; i++) { const x = (i - (l.need - 1) / 2) * 17, y = -FR - 17; this.pen.dot(x, y, 5.6, { f: i < l.hits ? SUN : INK, s: i < l.hits ? SUN : FOAM, w: 2.6, u: 2.4 }); } this.say(done ? '' : WORD.strike, done ? '' : 'Space/a'); this.cue = done ? null : { act: 'strike', ang: 0, close, now, ok: false, spin: 1 };
+    for (let i = 0; i < l.need; i++) { const x = (i - (l.need - 1) / 2) * 17, y = -FR - 17; this.pen.dot(x, y, 5.6, { f: i < l.hits ? SUN : INK, s: i < l.hits ? SUN : FOAM, w: 2.6, u: 2.4 }); } this.say(done ? '' : WORD.strike, done ? '' : 'strike/a'); this.cue = done ? null : { act: 'strike', ang: 0, close, now, ok: false, spin: 1 };
   }
 }

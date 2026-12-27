@@ -77,7 +77,7 @@ describe('钓点', () => {
 
 describe('任务点名的鱼', () => {
   it('水情与饵都对了至少占一成多，差一样照旧不来', () => {
-    const R = REGIONS.sunny, z = R.zones.find((k) => k.name === '花礁园')!, env = createEnv(R, 3), eco = createEcology(), s = SPECIES_MAP.get('seahorse')!; env.setWeather('clear', 0); env.setTime(6);
+    const R = REGIONS.sunny, z = R.zones.find((k) => k.id === 'q2')!, env = createEnv(R, 3), eco = createEcology(), s = SPECIES_MAP.get('seahorse')!; env.setWeather('clear', 0); env.setTime(6);
     const share = (want: string[], bait: BaitTag) => { const t = eco.table(biteQuery({ region: R, x: z.x, z: z.z, floor: z.depth, depth: z.depth * 0.7, env: env.s, rng: new Rng(1), want, bait: { id: 'x', tags: [bait] } })), sum = t.reduce((a, x) => a + x.w, 0); return (t.find((x) => x.sp === 'seahorse')?.w ?? 0) / sum; };
     expect(share(['seahorse'], s.baits[0]!)).toBeGreaterThan(0.12); expect(share(['seahorse'], s.baits[0]!)).toBeGreaterThanOrEqual(share([], s.baits[0]!)); expect(share(['seahorse'], TAGS.flat().find((t) => !s.baits.includes(t))!)).toBeLessThan(0.05); expect(share(['whitenoise'], 'spirit')).toBe(share([], 'spirit'));
   });

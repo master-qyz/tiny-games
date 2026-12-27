@@ -7,7 +7,7 @@ import './system.css';
 export type SystemKind = 'lost' | 'stale' | 'full';
 const TEXT: Record<SystemKind, () => [string, string, string]> = {
   lost: () => [t('The picture is gone'), t('Your device took the graphics away. Your game is saved.'), t('Reload')],
-  stale: () => [t('Open in another tab'), t('This game has moved on in another tab. This tab has stopped saving.'), t('Load the newer game')],
+  stale: () => [t('Playing in another tab'), t('This game has moved on in another tab. This tab has stopped saving.'), t('Load the newer game')],
   full: () => [t('Could not save'), t('The browser storage is full or blocked. Copy your save so you do not lose it.'), t('Open saves')],
 };
 let on: HTMLElement | null = null;

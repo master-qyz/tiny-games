@@ -35,7 +35,7 @@ export class Under {
         float cd = max(0.0, -(uCam.y + rd.y * uD)); vec3 wp = uCam + rd * dist; float od = clamp(-wp.y, 0.0, 200.0);
         float Lv = L * L / (L + 4.5); // 近处少隔一层水：几米内的鱼和珊瑚要留得住本色
         vec3 K = uAbsorb * vec3(0.2, 0.4, 0.4) + 1.15 / uClarity, T = exp(-K * Lv), fog = mediumCol(rd, cd + min(L, uClarity * 0.5) * max(-rd.y, 0.0) * 0.45);
-        vec3 c = src * T * exp(-uAbsorb * vec3(0.16, 0.3, 0.3) * od) + fog * (1.0 - T);
+        vec3 c = src * T * exp(-uAbsorb * vec3(0.16, 0.3, 0.3) * od) + fog * 0.86 * (1.0 - T);
         #if ${steps} > 0
         { vec3 sr = normalize(vec3(uSunDir.x, max(uSunDir.y, 0.3) * 1.5, uSunDir.z)); float mx = max(min(L, uClarity * 0.85), 1e-3), acc = 0.0, j = texelFetch(uBlue, (ivec2(gl_FragCoord.xy) + ivec2(uFrame * 5.0, uFrame * 7.0)) & 127, 0).r;
           for (int i = 0; i < ${steps}; i++) { float t = mx * (float(i) + 0.22 + 0.56 * j) / ${steps}.0; t = t * (0.3 + 0.7 * t / mx); vec3 p = uCam + rd * (uD + t); if (p.y > 0.0) continue; vec2 q = p.xz - sr.xz / sr.y * p.y; // 沿折射后的阳光投影回水面取焦散，亮处就是光柱

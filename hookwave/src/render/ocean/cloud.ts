@@ -52,8 +52,8 @@ export function cloudMaterial(u: Uni, grid: Uni, tex: THREE.Texture, casc: numbe
         dep = w > 0.0 ? dep / w / band : 0.0; float crest = smoothstep(-0.9, 0.9, h0 / band), wrap = clamp(NL * 0.72 + 0.28, 0.0, 1.0), hg = 0.36 / pow(1.36 - 1.2 * c, 1.5);
         // 三种颜色分工：受光面暖白粉，背光面薰衣草，深谷天蓝；亮度跟着日月走，色相不变，所以什么时辰都是这片海
         vec3 sun = uSunCol * 0.318, amb = uSkyAmb; float lg = dot(sun, vec3(0.3, 0.5, 0.2)) * 0.42 + dot(amb, vec3(0.3, 0.5, 0.2)) * 0.95, k = clamp(wrap * mix(0.06, 1.0, sh) * mix(0.5, 1.12, crest) * mix(0.84, 1.16, relief), 0.0, 1.0);
-        vec3 sn = mix(sun, vec3(dot(sun, vec3(0.3, 0.5, 0.2))), 0.62), lit = vec3(1.0, 0.89, 0.95) * (sn * 1.0 + vec3(dot(amb, vec3(0.3, 0.5, 0.2))) * 0.6), shade = mix(vec3(0.26, 0.36, 0.92), vec3(0.46, 0.37, 0.86), crest) * lg * mix(0.72, 1.1, crest * (0.4 + 0.6 * N.y));
-        vec3 col = mix(shade, lit, k);
+        vec3 sn = mix(sun, vec3(dot(sun, vec3(0.3, 0.5, 0.2))), 0.62), lit = vec3(0.93, 0.75, 0.86) * (sn * 1.0 + vec3(dot(amb, vec3(0.3, 0.5, 0.2))) * 0.6), shade = mix(vec3(0.26, 0.36, 0.92), vec3(0.46, 0.37, 0.86), crest) * lg * mix(0.72, 1.1, crest * (0.4 + 0.6 * N.y));
+        vec3 col = mix(shade * vec3(0.85, 0.79, 1.04), lit, k * k * (3.0 - 2.0 * k));
         col += uSunCol * hg * 0.16 * exp(-dep * 1.6) * mix(0.35, 1.0, sh) * (0.4 + 0.6 * crest); // 逆光时薄处透亮，勾出银边
         col += uSunCol * vec3(1.0, 0.5, 0.62) * 0.05 * (1.0 - sh) * crest; col *= 1.0 + 0.12 * lane;
         if (!gl_FrontFacing) col = mediumCol(-V, max(0.0, -uCam.y) * 0.3) * 0.9;

@@ -113,7 +113,9 @@ export function buildFlora(c: IslandCtx): Part {
     if (pad) { const px = x - (pad.x - def.x), pz = z - (pad.z - def.z), f = px * pad.dir[0] + pz * pad.dir[1], s = Math.abs(px * pad.dir[1] - pz * pad.dir[0]); if (Math.hypot(px, pz) < pad.pad + m) return true; if (f > 0 && s < pad.pad * 0.8 + m && f < pad.pad * 2.4) return true; if (f < 0 && s < 2.4 && def.kind === 'home') return true; }
     return !!lm && Math.hypot(x - (lm.x - def.x), z - (lm.z - def.z)) < (def.landmark === 'pools' || def.landmark === 'stiltvillage' ? 32 : def.landmark === 'waterfall' ? 19 : 15) + m * 0.5;
   };
+  const islet = def.kind === 'tropical' && def.h < 30; // 小沙洲只长椰子和花，杂木一盖就成了一条暗绿
   RULES[kind].forEach((ru, ri) => {
+    if (islet && ru.sp.some(([a]) => a === 'broadA')) return;
     const ground = SPECS[ru.sp[0]![0]]!.kind === 'ground', ql = ground ? Math.min(1, q.flora) : 0.45 + 0.55 * Math.min(1, q.flora), step = ru.step * (def.r > 350 ? 1.5 : 1) * (ground && q.level === 'low' ? 1.6 : 1), n = Math.ceil((2 * ext) / step), big = 1 + (1 - ql) * 0.35, tot = ru.sp.reduce((a, b) => a + b[1], 0);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = -ext + (i + R.next()) * step, z = -ext + (j + R.next()) * step, k = R.next(), pk = R.next(), sc = R.next(), yw = R.next(), v3 = R.next(); if (x * x + z * z > ext * ext) continue;

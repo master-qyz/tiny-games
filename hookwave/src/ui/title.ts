@@ -27,9 +27,10 @@ export class Title {
       const corner = h('div.t-corner', null, cur && iconBtn('save', t('Saves'), () => this.ui.open('save', { title: i, done })), iconBtn('globe', t('Language'), () => this.ui.open('lang' as 'settings')), !cur && iconBtn('gear', t('Settings'), () => this.ui.open('settings')));
       const fresh = () => { if (free) done({ act: 'new', slot: free.slot }); else this.ui.open('save', { title: i, done }); };
       cls(this.el, 'first', !cur);
-      if (!cur) this.el.replaceChildren(h('button.t-play', { 'data-f': 'play', 'data-first': true, 'aria-label': t('PLAY|~button'), onclick: fresh }, h('i'), h('i'), icon('play'), h('span.t-hand', null, icon('touch')), h('b.tt.over', null, t('PLAY|~button'))), corner);
+      if (!cur) this.el.replaceChildren(h('button.t-play.t-it', { 'data-f': 'play', 'data-first': true, 'aria-label': t('PLAY|~button'), onclick: fresh }, h('i'), h('i'), icon('play'), h('span.t-hand', null, icon('touch')), h('b.tt.over', null, t('PLAY|~button'))), corner);
       else {
         const go = btn(t('Continue'), () => done({ act: 'continue', slot: cur.slot }), { kind: 'main', id: 'go', first: true, key: ['Enter', 'A'] }), note = h('p.t-note', null, h('b', null, cur.name), h('span', null, slotLine(cur)), h('span', null, spanText(cur.playtime ?? 0)));
+        go.classList.add('t-it'); // 试玩脚本（tools/play.mjs）靠这个类名进游戏
         this.el.replaceChildren(h('div.t-shade'), h('div.t-str', null, this.str.el), h('div.t-in', null, h('h1.t-logo', { 'aria-label': 'HOOKWAVE' }, logo('wide', { plate: true })), h('div.t-menu', null, h('div.t-go', null, go, note), btn(t('New Game'), fresh, { id: 'new', note: free ? undefined : t('All saves are full. Pick one to clear.') }), btn(t('Settings'), () => this.ui.open('settings'), { id: 'set' }))), corner);
         setTimeout(() => this.str.pluck(0.3, 1.8), 420);
       }

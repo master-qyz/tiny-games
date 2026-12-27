@@ -39,17 +39,18 @@ registerPanel('pads', (c) => {
     const boxes = WHERE[at].map((id) => [id, boxOf(L, id)] as const); for (const [id, b] of boxes) { const e = els.get(id)!; put(e, b); cls(e, 'on', id === sel); cls(e, 'hit', boxes.some(([o, q]) => o !== id && hits(b, q)) || (id !== 'wheel' && at === 'fight' && L.skills.some((k) => hits(b, { x: k.x, y: k.y, w: k.r * 1.6, h: k.r * 1.6 })))); }
     L.skills.forEach((k, i) => { const e = skills[i]; if (e) { put(e, { x: k.x, y: k.y, w: k.r * 2, h: k.r * 2 }); sty(e, 'display', at === 'fight' ? 'grid' : 'none'); } }); return L;
   };
-  const save = () => port.set({ pads: Object.keys(pads).length ? { ...pads } : undefined }), stage = h('div.te'), tool = h('div.te-tool');
-  const tools = () => { const cur = pads[sel] ?? [0, 0, 1]; tool.replaceChildren(h('b.tt', null, NAME[sel]), slider(cur[2], (v) => { const p = pads[sel] ?? [0, 0, 1]; pads[sel] = [p[0], p[1], v]; place(); save(); }, { min: 0.7, max: 1.4, step: 0.05, text: (v) => `${Math.round(v * 100)}%`, label: t('Size|~control') })); };
+  const swap = btn(t('Swap sides'), () => { port.set({ lefty: !port.get().lefty }); place(); }, { icon: 'swap', id: 'swap' }), reset = btn(t('Reset|~to default'), () => { pads = {}; save(); tools(); place(); }, { kind: 'quiet', id: 'reset' });
+  const save = () => port.set({ pads: Object.keys(pads).length ? { ...pads } : undefined }), stage = h('div.pe'), tool = h('div.pe-tool');
+  const tools = () => { const cur = pads[sel] ?? [0, 0, 1]; tool.replaceChildren(h('b.tt', null, NAME[sel]), slider(cur[2], (v) => { const p = pads[sel] ?? [0, 0, 1]; pads[sel] = [p[0], p[1], v]; place(); save(); }, { min: 0.7, max: 1.4, step: 0.05, text: (v) => `${Math.round(v * 100)}%`, label: t('Size|~control') }), h('span.pe-b', null, swap, reset)); };
   const draw = () => {
     els = new Map(); skills = []; const make = (id: PadId) => {
-      const e = h('button.te-d', { 'data-f': 'pad-' + id, 'aria-label': NAME[id], onclick: () => { sel = id; tools(); place(); } }, icon(ICON[id])); let o: [number, number, number, number] | null = null;
+      const e = h('button.pe-d', { 'data-f': 'pad-' + id, 'aria-label': NAME[id], onclick: () => { sel = id; tools(); place(); } }, icon(ICON[id])); let o: [number, number, number, number] | null = null;
       e.addEventListener('pointerdown', (ev) => { e.setPointerCapture(ev.pointerId); const p = pads[id] ?? [0, 0, 1]; o = [ev.clientX, ev.clientY, p[0], p[1]]; sel = id; tools(); place(); });
       e.addEventListener('pointermove', (ev) => { if (!o) return; const v = view(), base = layout(v, true, port.get().lefty), k = base.k, dir = port.get().lefty ? -1 : 1, s = pads[id]?.[2] ?? 1, b = boxOf(base, id), nx = clamp(b.x + o[2] * k * dir + ev.clientX - o[0], (b.w * s) / 2, v.w - (b.w * s) / 2) - b.x, ny = clamp(b.y + o[3] * k + ev.clientY - o[1], (b.h * s) / 2, v.h - (b.h * s) / 2) - b.y; pads[id] = [+((nx * dir) / k).toFixed(1), +(ny / k).toFixed(1), s]; place(); });
       for (const x of ['pointerup', 'pointercancel']) e.addEventListener(x, () => { if (o) save(); o = null; }); els.set(id, e); return e;
     };
-    for (let i = 0; i < 5; i++) skills.push(h('i.te-s', null, icon(i === 4 ? 'drop' : 'star'))); stage.replaceChildren(...skills, ...WHERE[at].map(make)); if (!WHERE[at].includes(sel)) sel = WHERE[at][1]!; tools(); place();
+    for (let i = 0; i < 5; i++) skills.push(h('i.pe-s', null, icon(i === 4 ? 'drop' : 'star'))); stage.replaceChildren(...skills, ...WHERE[at].map(make)); if (!WHERE[at].includes(sel)) sel = WHERE[at][1]!; tools(); place();
   };
-  c.body.append(stage, tool); c.foot.append(btn(t('Swap sides'), () => { port.set({ lefty: !port.get().lefty }); place(); }, { icon: 'swap', id: 'swap' }), btn(t('Reset|~to default'), () => { pads = {}; save(); tools(); place(); }, { kind: 'quiet', id: 'reset' }));
+  c.body.append(stage, tool);
   c.tabs([{ id: 'fight', name: t('In a fight') }, { id: 'sail', name: t('Sailing') }], (id) => { at = id as 'fight'; draw(); }); return { size: 'free', veil: 0.62, refresh: draw };
 });

@@ -27,6 +27,20 @@ export function smoke(lib: Lib, src: { p: V3; s: number; c?: C3; rise?: number; 
     gl_FragColor = vec4(atmos(vC.rgb * (uSunCol * 0.26 * lt + uSkyAmb * 0.9), vW), a); }` });
   const o = mesh(quads(n, { iA: [a, 4], iB: [b, 4], iC: [d, 4] }, c, rr), m, 3); return { object: o, dispose() { o.geometry.dispose(); m.dispose(); } };
 }
+export interface Puff { p: V3; s: number; c?: C3; /** 上升米数 */ rise?: number; /** 横向散开 */ spread?: number; a?: number; rate?: number }
+/** 烟囱烟、蒸汽、瀑布水雾：只借一张二维噪声，不必建整套地貌贴图 */
+export function puffs(noise: THREE.Texture, fxq: number, src: Puff[], per = 9): Fx | null {
+  if (!src.length) return null; per = Math.max(4, Math.round(per * Math.min(1, fxq + 0.25))); const n = src.length * per, a = new Float32Array(n * 4), b = new Float32Array(n * 4), d = new Float32Array(n * 4), R = new Rng(5); let i = 0, rr = 0; const c: V3 = src[0]!.p;
+  for (const s of src) { rr = Math.max(rr, Math.hypot(s.p[0] - c[0], s.p[1] - c[1], s.p[2] - c[2]) + 60 * s.s); for (let k = 0; k < per; k++, i++) { a.set([s.p[0], s.p[1], s.p[2], s.s], i * 4); b.set([(k + R.next() * 0.5) / per, Math.floor(R.next() * 50) + (s.rate ?? 0.11) * R.range(0.85, 1.15), s.rise ?? 9, s.spread ?? 0], i * 4); d.set([...(s.c ?? ([0.5, 0.5, 0.54] as C3)), s.a ?? 0.42], i * 4); } }
+  const m = fxMat({ uniforms: { uNs: { value: noise } }, vertexShader: /* glsl */ `attribute vec4 iA, iB, iC; uniform vec3 uCam; uniform float uTime; uniform vec2 uWind; varying vec2 q; varying vec3 vW; varying vec4 vC; varying float vL, vS;
+    void main(){ float rt = fract(iB.y), sd = floor(iB.y); float l = fract(uTime * rt + iB.x); vL = l; vS = sd; float w = min(length(uWind), 18.0); vec2 wd = uWind / max(length(uWind), 0.1);
+    vec3 o = iA.xyz + vec3(0.0, iB.z * iA.w * (1.0 - pow(1.0 - l, 1.6)), 0.0); o.xz += wd * w * l * l * 1.3 * iA.w + vec2(sin(sd + l * 5.0), cos(sd * 1.7 + l * 4.0)) * 0.5 * l * iA.w + vec2(sin(sd * 3.1), cos(sd * 2.3)) * iB.w * (0.35 + l * 0.65);
+    float s = iA.w * (0.35 + 2.3 * l + iB.w * 0.35); float a = sd + l * 1.2; vec2 p = mat2(cos(a), -sin(a), sin(a), cos(a)) * position.xy; q = p; vec4 mv = viewMatrix * modelMatrix * vec4(o, 1.0); mv.xy += p * s; vW = (modelMatrix * vec4(o, 1.0)).xyz; vC = iC; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: /* glsl */ `uniform sampler2D uNs; uniform float uTime, uNight; uniform vec3 uSunCol, uSkyAmb; varying vec2 q; varying vec3 vW; varying vec4 vC; varying float vL, vS; ${GLSL_ATMOS}
+    void main(){ float r = length(q); if (r > 1.0) discard; float n = texture2D(uNs, q * 0.24 + vS * 0.37 + vec2(0.0, vL * 0.1)).r; float a = (1.0 - smoothstep(0.1, 1.0, r + (0.5 - n) * 1.3)) * smoothstep(0.0, 0.08, vL) * pow(1.0 - vL, 1.4) * vC.a; float lt = 0.55 + 0.45 * clamp(q.y * 0.7 + dot(uSunDir.xz, q.xx) * 0.3 + 0.3, 0.0, 1.0);
+    gl_FragColor = vec4(atmos(vC.rgb * (uSunCol * 0.26 * lt + uSkyAmb * 0.9), vW), a); }` });
+  const o = mesh(quads(n, { iA: [a, 4], iB: [b, 4], iC: [d, 4] }, c, rr), m, 3); return { object: o, dispose() { o.geometry.dispose(); m.dispose(); } };
+}
 /** 灯晕：夜里每盏灯一团光，远看就是一串灯火。屏幕上不小于 1.5 像素 */
 export function halos(ls: Lamp[]): Fx | null {
   const l = ls.filter((x) => x.halo > 0), n = l.length; if (!n) return null; const a = new Float32Array(n * 4), b = new Float32Array(n * 4), c = l[0]!.p; let r = 5; l.forEach((x, i) => { a.set([...x.p, x.halo], i * 4); b.set([...x.c, i * 1.7], i * 4); r = Math.max(r, Math.hypot(x.p[0] - c[0], x.p[1] - c[1], x.p[2] - c[2]) + 5); });

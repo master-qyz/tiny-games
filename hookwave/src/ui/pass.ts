@@ -21,6 +21,7 @@ export interface PassOpt { /** 没见过：只有剪影与问号 */ known?: bool
 /** 尺寸由外层 font-size 定：卡宽 = 26em。做成按钮时外面自己包 */
 export function pass(ui: Pick<UiApi, 'portrait' | 'portraitInto'>, n: NamedFish, o: PassOpt = {}): HTMLElement {
   const sp = SPECIES_MAP.get(n.id) ?? SPECIES_MAP.get(n.sp)!, known = o.known ?? true, no = [...NAMED, ...AGAIN].indexOf(n) + 1, deluxe = n.id.startsWith('yx_'), long = [...n.name].length > 14;
+  const pic = fishPic(ui, sp, 640, 360, { known }); pic.removeAttribute('style'); // 大小归样式管
   return h('div.pass', { class: `${deluxe ? 'dx ' : ''}${known ? '' : 'un'}`, style: { '--pc': seaCol(n.region), '--p1': REGIONS[n.region].pal.shallow, '--p2': REGIONS[n.region].pal.deep }, role: 'img', 'aria-label': known ? n.name : t('Not met yet') }, !o.bare && h('i.ps-strap'), !o.bare && h('i.ps-clip'),
-    h('div.ps-card', null, h('i.ps-slot'), h('div.ps-top', null, h('b.tt', null, deluxe ? t('DELUXE|~backstage pass') : t('BACKSTAGE|~backstage pass')), h('span.tt.n', null, T`No. ${String(no).padStart(2, '0')}`)), h('div.ps-art', null, fishPic(ui, sp, 520, 320, { known })), h('div.ps-in', null, h('b.ps-n.tt', { class: long ? 'long' : '' }, known ? n.name : t('???|~unknown fish')), h('span.ps-r', null, REGIONS[n.region].name), riffBars(sp)), o.stamp && h('em.ps-st.tt', null, o.stamp)));
+    h('div.ps-card', null, h('i.ps-slot'), h('div.ps-top', null, h('b.tt', null, deluxe ? t('DELUXE|~backstage pass') : t('BACKSTAGE|~backstage pass')), h('span.tt.n', null, T`No. ${String(no).padStart(2, '0')}`)), h('div.ps-art', null, pic), h('div.ps-in', null, h('b.ps-n.tt', { class: long ? 'long' : '' }, known ? n.name : t('???|~unknown fish')), h('span.ps-r', null, REGIONS[n.region].name), riffBars(sp)), o.stamp && h('em.ps-st.tt', null, o.stamp)));
 }

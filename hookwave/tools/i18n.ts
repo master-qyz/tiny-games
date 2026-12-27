@@ -4,7 +4,7 @@
 //   npx tsx tools/i18n.ts todo de [--part 2/6] [--all]   把缺译的条目（带出处、说话人、注释、旧译文、相关术语）打成 JSON 给译者
 //   npx tsx tools/i18n.ts put de 译文.json     并入译文（键→译文 的对象，或 [{k,v}]），不合格的退回并说明原因，合格的照收
 //   npx tsx tools/i18n.ts pack [--force]      压成 src/i18n/packs/*.ts；译全 98% 以上的语言才进包，--force 不管
-//   npx tsx tools/i18n.ts bare [路径]         找没走词典的界面文字、拼接的句子、手写的单复数
+//   npx tsx tools/i18n.ts bare [路径]         找没走词典的界面文字、拼接的句子、手写的单复数、拿文字做判断的代码
 import { deflateRawSync } from 'node:zlib';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -20,7 +20,7 @@ export interface Entry {
   /** 英文源文，就是键 */ k: string; /** 出处 文件:行 */ at: string; /** 还在哪儿用到 */ also?: string[]; /** 数据表里的路径，如 quests.m1.intro.3.text */ p?: string;
   /** 说话的人 */ who?: string; /** 给译者的话 */ note?: string; /** 1 = 带数量，译文按复数类别用 | 分开 */ n?: 1; /** 英文字数上限 */ max?: number; /** 同一个位置上一版的源文，旧译文可参考 */ was?: string;
 }
-export interface Bad { at: string; what: 'concat' | 'plural' | 'dynamic' | 'bare'; text: string }
+export interface Bad { at: string; what: 'concat' | 'plural' | 'dynamic' | 'bare' | 'logic'; text: string }
 interface Lit { v: string; file: string; line: number; pos: number; note?: string }
 
 const str = (n: Node | undefined): string | null => { if (!n) return null; if (n.type === 'Literal' && typeof n.value === 'string') return n.value; if (n.type === 'TemplateLiteral' && !(n.expressions as Node[]).length) return (n.quasis as { value: { cooked: string } }[])[0]!.value.cooked; return null; };
@@ -58,6 +58,9 @@ export function scanFile(path: string): Scan {
       const a = sum(n), i = a.findIndex((x) => callee(x)); if (i >= 0 && a.length > 1 && !a.some((x) => /^\s*[·|/]\s*$|^\n+$/.test(str(x) ?? '')) && a.some((x, j) => j !== i && (str(x) === null ? true : /[\p{L}\s.,:!?…]/u.test(str(x)!))) && !a.every(whole)) bad('concat', n, src.slice(n.start, n.end));
     }
     if (n.type === 'TemplateLiteral' && !used.has(n) && (n.expressions as Node[]).some((x) => callee(x))) { const rest = cooked(n).join('\u0000').replace(/<[^>]*>/g, ''); if (/\p{L}/u.test(rest)) bad('concat', n, src.slice(n.start, n.end)); }
+    // 拿给人看的字做判断：换了语言就不灵
+    if (n.type === 'CallExpression') { const c0 = n.callee as Node, prop = (x: Node | undefined) => (x?.type === 'MemberExpression' ? String((x.property as { name?: string }).name) : ''), m = prop(c0), shown = (x: Node | undefined) => /^(name|text|desc|title|tip|hint)$/.test(prop(x));
+      if (/^(split|startsWith|endsWith|includes|indexOf|match|matchAll|replace|search)$/.test(m) && shown(c0.object as Node) || /^(test|exec)$/.test(m) && shown((n.arguments as Node[])[0])) bad('logic', n, src.slice(n.start, n.end)); }
     const s = str(n); if (s && !used.has(n)) out.lits.push({ v: s, file, line: at(n.start), pos: n.start }); return undefined;
   });
   // 给译者的话：同一行里跟在哪条后面就归哪条；自己占一行的归下一行全部
@@ -78,7 +81,7 @@ async function run() {
   install('xx', { get: () => undefined }); try { await import('../src/i18n/tables'); } finally { probe.on = null; install('en', null); }
   const order = new Map([...scans.keys()].map((f, i) => [f, i])), byLit = new Map<string, Lit[]>(), push = (k: string, l: Lit) => { const a = byLit.get(k); if (a) a.push(l); else byLit.set(k, [l]); };
   // 对白写成 '谁:心情|话'，源文是竖线后面那段
-  for (const s of scans.values()) for (const l of s.lits) { push(l.v, l); const i = l.v.indexOf('|'); if (i >= 0 && i < 24 && /^[\w:]*$/.test(l.v.slice(0, i))) push(l.v.slice(i + 1), l); }
+  for (const [f, s] of scans) if (/^src\/(data|sim|world|core)\//.test(f)) for (const l of s.lits) { push(l.v, l); const i = l.v.indexOf('|'); if (i >= 0 && i < 24 && /^[\w:]*$/.test(l.v.slice(0, i))) push(l.v.slice(i + 1), l); }
   const m = new Map<string, Entry & { sort: number }>();
   const put = (k: string, locs: Lit[], extra: Partial<Entry>) => {
     const l = locs[0], at = l ? `${l.file}:${l.line}` : `(${extra.p ?? '?'})`, also = locs.slice(1, 4).map((x) => `${x.file}:${x.line}`).filter((x) => x !== at), note = locs.map((x) => x.note).filter(Boolean)[0], old = m.get(k);
@@ -150,7 +153,7 @@ async function main() {
   if (cmd === 'extract') { await extract(); return; }
   if (cmd === 'bare') {
     const { entries, bad, scans } = await collect(), where = a.filter((x) => !x.startsWith('--')), known = new Set(entries.map((e) => e.k)), all = [...bad, ...bare(scans, known)].filter((b) => !where.length || where.some((w) => b.at.startsWith(w)));
-    for (const [w, name] of [['concat', '拼接的句子（译文次序会变，改成一条 T`…`）'], ['plural', '手写的单复数（改用 P）'], ['dynamic', 't() 里不是字面量（抽不出来；数据表里的字已经换过，不用再包）'], ['bare', '像是没走词典的字（靠猜，有误报）']] as const) { const r = all.filter((b) => b.what === w); console.log(`\n${name}：${r.length} 处`); for (const b of r) console.log(`  ${b.at}  ${b.text}`); } return;
+    for (const [w, name] of [['concat', '拼接的句子（译文次序会变，改成一条 T`…`）'], ['plural', '手写的单复数（改用 P）'], ['dynamic', 't() 里不是字面量（抽不出来；数据表里的字已经换过，不用再包）'], ['logic', '拿文字内容做判断或切分（换了语言就不灵，改用 id 或单独的字段；非认关键词不可的用 english()）'], ['bare', '像是没走词典的字（靠猜，有误报）']] as const) { const r = all.filter((b) => b.what === w); console.log(`\n${name}：${r.length} 处`); for (const b of r) console.log(`  ${b.at}  ${b.text}`); } return;
   }
   if (cmd === 'check') {
     const keys = await extract(), terms = loadTerms(), src: (Issue & { e: Entry })[] = keys.flatMap((e) => lint(e).map((i) => ({ ...i, e }))); const kinds = new Map<string, number>(); for (const i of src) kinds.set(i.rule, (kinds.get(i.rule) ?? 0) + 1);

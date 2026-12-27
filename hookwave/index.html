@@ -29,9 +29,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#071427;overscroll-beh
 #boot em i{display:none}
 @keyframes run{to{transform:translateX(-480px)}}
 #boot span{position:absolute;left:10vw;right:10vw;top:calc(50% + 72px);text-align:center;text-wrap:balance}
-#boot button{display:none;position:absolute;left:50%;top:calc(50% + 140px);transform:translateX(-50%) skewX(-8deg);min-width:200px;min-height:60px;padding:0 32px;border:0;border-radius:6px;background:#ff4d5e;color:#071427;font:800 20px/1 inherit;font-family:inherit;cursor:pointer}
+#boot button{display:none;position:absolute;left:50%;top:calc(50% + 140px);transform:translateX(-50%) skewX(-8deg);min-width:200px;min-height:60px;padding:0 32px;border:0;border-radius:6px;background:#ff4d5e;color:#071427;font-family:inherit;font-weight:800;font-size:20px;cursor:pointer}
 #boot.bad em svg{animation:none;transform:scaleY(.12);stroke:#35507c}
 #boot.bad em u+u{clip-path:inset(0 100% 0 0)}
+#boot span{font-size:17px}
 #boot.bad span{font-size:20px;top:calc(50% + 40px);max-width:32em;margin:0 auto}
 #boot.bad button{display:block}
 @media (prefers-reduced-motion:reduce){#boot em svg{animation:none}}

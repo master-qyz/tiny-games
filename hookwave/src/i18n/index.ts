@@ -44,6 +44,8 @@ export function P(n: number, one: string, other: string, ...a: unknown[]): strin
   const f = v.split('|'), order = RANK.filter((c) => rules.resolvedOptions().pluralCategories.includes(c)); return out(fill(f[Math.min(f.length - 1, order.indexOf(rules.select(n)))]!, all));
 }
 export const RANK: Intl.LDMLPluralRule[] = ['zero', 'one', 'two', 'few', 'many', 'other'];
+/** 不管当前什么语言，按英文源文跑一遍 f。给「从说明文字里认关键词」这类逻辑用：译文千变万化，只能认源文。数据表里的字启动后已经换掉，所以要在模块顶层就算好存起来，别等用到再算 */
+export const english = <R>(f: () => R): R => { const d = dict; dict = null; try { return f(); } finally { dict = d; } };
 /** 并列几个名字，按语言加逗号与「和 / 或」 */
 export const list = (a: readonly string[], how: 'and' | 'or' = 'and'): string => new Intl.ListFormat(tag, { type: how === 'or' ? 'disjunction' : 'conjunction' }).format(a);
 /** 数据表里装着给玩家看的文字的字段。新增这类字段就加到这里，提取工具与替换都以它为准 */

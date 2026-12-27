@@ -10,17 +10,18 @@ import { SPECIES_MAP } from '../data/species';
 import { cls, empty, h, sty, svg, txt } from './dom';
 import { icon, keycap, padkey } from './icons';
 import { Pen, n2 } from './icons/pen';
+import { keyName } from './keymap';
 import { ACTS } from './theme';
 import { fishSvg } from './portrait-fish';
 /** 胜算五档：图标格数、词、颜色一起变 */
 export const ODDS = [t('EASY|~odds'), t('EVEN|~odds'), t('TOUGH|~odds'), t('BRUTAL|~odds'), t('NO WAY|~odds')] as const;
 const TINT = ['var(--aqua)', 'var(--foam)', 'var(--foam)', 'var(--coral)', 'var(--coral)'], BODY = 'M-12 0C-8.500 -7.600 3 -7.600 8 -1.800L15 -7.400Q12.200 0 15 7.400L8 1.800C3 7.600 -8.500 7.600 -12 0Z';
 export class LiveHud {
-  private sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); private pen = new Pen(); private word = h('b.pr-w.tt.over'); private keys = h('div.pr-k', null, keycap('Space', 'k'), padkey('a', 'p'));
+  private sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); private pen = new Pen(); private word = h('b.pr-w.tt.over'); private keys = h('div.pr-k');
   readonly disc = h('div.pr.lv-d', null, this.sv, h('div.pr-t', null, this.word, this.keys)); readonly tags = h('div.lv-tags'); readonly chain = h('div.lv-chain');
   private key = ''; private ck = '-'; private t = 0; private a = 0; private x = 0; private y = 0; private U = 1; private L!: Layout; cue: Cue | null = null; /** 倍率加成，来自构筑 */ bonus = 0;
   constructor() { this.sv.setAttribute('viewBox', '-150 -150 300 300'); this.sv.setAttribute('class', 'pr-b'); this.sv.setAttribute('aria-hidden', 'true'); }
-  place(L: Layout) { this.L = L; this.U = (L.touch && L.k < 1.02 ? 0.95 : 1.07) * L.k; sty(this.disc, '--u', `${this.U.toFixed(3)}px`); sty(this.disc, '--pk', L.k.toFixed(3)); }
+  place(L: Layout) { this.L = L; this.U = (L.touch && L.k < 1.02 ? 0.95 : 1.07) * L.k; sty(this.disc, '--u', `${this.U.toFixed(3)}px`); sty(this.disc, '--pk', L.k.toFixed(3)); this.keys.replaceChildren(keycap(keyName('strike'), 'k'), padkey('a', 'p')); }
   update(s: FightState, pts: { fish: Pt; predators: Pt[] }, dt: number, w: number) {
     this.links(s); this.t += dt; this.cue = null; const on = s.phase === 'baiting', P = on ? s.chain.predators : [], key = P.map((p) => p.inst.uid).join(); if (key !== this.key) { this.key = key; empty(this.tags); for (const p of P) this.tags.append(this.tag(p)); }
     this.a = damp(this.a, on ? 1 : 0, 14, dt); sty(this.disc, 'visibility', this.a < 0.02 ? 'hidden' : 'visible'); if (this.a < 0.02) return; sty(this.disc, 'opacity', this.a.toFixed(2));

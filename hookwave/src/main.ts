@@ -5,7 +5,7 @@ import { Game } from './game/game';
 import { createScreen } from './game/screen';
 import type { QualityLevel } from './core/types';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, stage = $('game'), canvas = $<HTMLCanvasElement>('gl'), bootEl = $('boot'), bar = bootEl.querySelector<HTMLElement>('i')!, word = bootEl.querySelector<HTMLElement>('span')!;
-const fail = (s: string) => { bootEl.classList.add('bad'); word.textContent = s; };
+const fail = (s: string) => { bootEl.classList.add('bad'); word.textContent = s; bootEl.querySelector('button')!.textContent = t('Reload'); };
 const screen = createScreen({ stage, onchange: () => dispatchEvent(new Event('nd-screen')), onleave: () => { if (game.mode === 'cast' && !game.ui.modal) game.ui.open('pause'); } });
 const P = new URLSearchParams(location.search);
 const game = new Game(canvas, $('ui'), { set(k, s) { bar.style.transform = `scaleX(${k})`; if (s) word.textContent = `${s}…`; }, done() { bootEl.classList.add('gone'); setTimeout(() => bootEl.remove(), 1200); } });
