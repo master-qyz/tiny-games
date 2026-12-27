@@ -15,7 +15,7 @@ export const HAND: Record<Hand, string> = { reel: tr('REEL|~action'), give: tr('
 /** 轮流的两边：鱼与你 */ export const sides = () => [tr('Fish|~whose turn'), tr('You|~whose turn')];
 
 /** 各派在 Legends 身上失手有多疼。规矩占掉了不少本来用来放技能的时间：靠红线硬吃的 Heavy 几乎不受影响，要一直放线、连着敲、等人帮忙的几派吃亏大。按点数占比摊，混搭的摊到中间；没点流派的是 1。数是 namedlab --matrix 量出来的 */
-const TOLL: Partial<Record<SchoolId, number>> = { heavy: 2.5, remix: 1.25, rig: 1.1, drift: 2.1, crew: 1, frost: 0.88, volt: 0.66, flow: 0.54 };
+const TOLL: Partial<Record<SchoolId, number>> = { heavy: 3.71, remix: 1.38, rig: 0.9, drift: 3.04, crew: 1.11, frost: 0.76, volt: 0.48, flow: 0.41 };
 const toll = (p: Partial<Record<SchoolId, number>>, bias?: Partial<Record<SchoolId, number>>) => { let n = 0, x = 0; for (const k in p) { const v = p[k as SchoolId] ?? 0; n += v; x += v * Math.log((TOLL[k as SchoolId] ?? 1) * (bias?.[k as SchoolId] ?? 1)); } return Math.exp(x / Math.max(n, 30)); };
 
 /** 时窗再急也只急到这儿，再紧真人跟不上 */ const EASE = 0.65;

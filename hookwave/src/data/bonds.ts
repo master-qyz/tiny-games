@@ -102,8 +102,8 @@ bond('crew', 'rig', 'Robot Fish', (lv) => T`With a gadget out: one bonk every ${
 bond('crew', 'remix', 'Karaoke Night', (lv) => plus(P(v(lv, [1, 2]), 'Every Riff gets {0} Bandmate to bite.', 'Every Riff gets {0} Bandmates to bite.'), T`It also does ${v(lv, [0.12, 0.19])} damage per fish family on your side.`), {
   song(c, e, lv) { if (e.echo) return; sic(c, v(lv, [1, 2])); D(c, 0.1 + clans(c) * v(lv, [0.12, 0.19]), 'chuting', ['song', 'companion']); },
 });
-bond('drift', 'rig', 'Wind-Up Toys', (lv) => T`Every ${v(lv, [55, 40])} Tailwind you build is +1 use on every gadget. At 50 or more, gadgets do +${v(lv, [1.2, 1.8])} damage.`, {
-  tick(c, _d, lv) { const now = res(c, 'feng'), g = Math.max(0, now - (c.mem.f ?? now)); c.mem.f = now; const k = whole(c, 'm', g / v(lv, [55, 40])); if (k) c.charge('gadget', k); }, skill(c, e, lv) { if (isGad(e.tags) && res(c, 'feng') >= 50) { D(c, v(lv, [1.2, 1.8]), 'liuma', ['gadget', 'wind']); c.fx('wood.trail', 0.6); } },
+bond('drift', 'rig', 'Wind-Up Toys', (lv) => T`Every ${v(lv, [45, 32])} Tailwind you build is +1 use on every gadget. At 50 or more, gadgets do +${v(lv, [1.7, 2.5])} damage.`, {
+  tick(c, _d, lv) { const now = res(c, 'feng'), g = Math.max(0, now - (c.mem.f ?? now)); c.mem.f = now; const k = whole(c, 'm', g / v(lv, [45, 32])); if (k) c.charge('gadget', k); }, skill(c, e, lv) { if (isGad(e.tags) && res(c, 'feng') >= 50) { D(c, v(lv, [1.7, 2.5]), 'liuma', ['gadget', 'wind']); c.fx('wood.trail', 0.6); } },
 });
 bond('drift', 'remix', 'Windows Down', (lv) => T`Every Riff: +${v(lv, [7, 11])} Tailwind. At 50 or more it also does ${v(lv, [0.5, 0.8])} damage and pulls 1.5 m.`, {
   song(c, e, lv) { if (e.echo) return; if (add(c, 'feng', v(lv, [7, 11])) >= 50) { D(c, v(lv, [0.5, 0.8]), 'rusong', ['song', 'wind']); c.pull(1.5); c.fx('wind.ring', 0.8); } },

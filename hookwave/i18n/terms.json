@@ -32,7 +32,7 @@
 "Gold Record": {"note": "闯关里的奇物", "zh": "金唱片", "ja": "ゴールドディスク", "ko": "골드 레코드", "es": "disco de oro", "pt": "disco de ouro", "fr": "disque d'or/disque d’or", "de": "Goldene Schallplatte/Goldenen Schallplatte", "ru": "золот"},
 "Encore": {"note": "闯关难度", "zh": "返场", "ja": "アンコール", "ko": "앙코르", "es": "bis", "pt": "bis", "fr": "rappel", "de": "Zugabe", "ru": "бис"},
 "The Afterparty": {"note": "雾里的流动夜市", "zh": "余兴派对", "ja": "アフターパーティー", "ko": "애프터파티", "es": "Afterparty", "pt": "Afterparty", "fr": "After", "de": "Afterparty", "ru": "афтепати/Афтепати"},
-"Gigs": {"note": "委托", "zh": "演出单/委托", "ja": "ギグ", "ko": "긱", "es": "bolos", "pt": "bicos", "fr": "cachets/contrats", "de": "Gigs", "ru": "шабашк/подработ"},
+"Gigs": {"note": "委托", "zh": "演出单/委托", "ja": "ギグ", "ko": "긱", "es": "encargos", "pt": "bicos", "fr": "cachets/contrats", "de": "Gigs", "ru": "шабашк/подработ"},
 "Grudge": {"note": "逃掉的鱼回来找你", "zh": "老冤家/旧账", "ja": "因縁", "ko": "앙금/원한", "es": "cuenta pendiente/cuentas pendientes", "pt": "rixa", "fr": "revanche/rancune", "de": "alte Rechnung/Alte Rechnung", "ru": "старые счёты/счёт"},
 "Golden": {"zh": "金色", "ja": "ゴールデン", "ko": "황금", "es": "dorad", "pt": "dourad", "fr": "dor", "de": "Golden/golden", "ru": "золот"},
 "Headliner": {"note": "每片海压轴的大鱼", "zh": "压轴大咖", "ja": "ヘッドライナー", "ko": "헤드라이너", "es": "cabeza de cartel/cabezas de cartel", "pt": "atração principal", "fr": "tête d'affiche/tête d’affiche/têtes d", "de": "Headliner", "ru": "хедлайнер"},

@@ -9,11 +9,16 @@ import { flows } from './ui4-act.mjs';
 import { hud } from './ui4-hud.mjs';
 
 export default async (api) => {
+  const { ev, opt, page, log } = api, bad = []; opt.plain = '1'; await stock(api); await ev(helpers); if (/^(zh|ja)/.test(opt.lang ?? '')) await ev(() => { __U.zhOk = true; });
+  const cdp = await page.context().newCDPSession(page), base = await ev(() => JSON.parse(JSON.stringify(__game.ui.settings))), names = ['do', 's', 'how', 'p', 'set', 'tag'];
+  // --plan="act/844x390/touch,pad+audit/1180x820///font:2/big"：一次载入排几趟，字段次序 do/s/how/p/set/tag，省得每趟重新等两分钟载入
+  for (const o of opt.plan ? opt.plan.split('+').map((x) => ({ ...opt, ...Object.fromEntries(x.split('/').map((v, i) => [names[i], v || undefined])) })) : [opt]) await round({ ...api, opt: o }, cdp, base, bad);
+  if (bad.length) log('合计', bad.reduce((m, x) => ({ ...m, [x[2]]: (m[x[2]] ?? 0) + x[3] }), {}));
+  await ev(() => __H.quiet());
+};
+async function round(api, cdp, base, bad) {
   const { ev, step, shot, log, calm, turn, opt, expect, page } = api, doing = (opt.do ?? 'audit').split(','), sizes = (opt.s ?? '1180x820,1440x900,960x540,844x390').split(','), only = opt.p?.split(',');
-  if (/z1/.test(opt.out ?? '')) doing.push('hud'); // TMP
-  opt.plain = '1'; await stock(api); await ev(helpers); if (/^(zh|ja)/.test(opt.lang ?? '')) await ev(() => { __U.zhOk = true; });
-  const set = Object.fromEntries((opt.set ?? '').split(';').filter(Boolean).map((x) => { const [k, v] = x.split(':'); return [k, v === 'true' || v === 'false' ? v === 'true' : Number.isFinite(+v) && v !== '' ? (['calm', 'lefty', 'slow', 'shapes'].includes(k) ? !!+v : +v) : v]; }));
-  const cdp = await page.context().newCDPSession(page), bad = [];
+  const set = { ...base, ...Object.fromEntries((opt.set ?? '').split(';').filter(Boolean).map((x) => { const [k, v] = x.split(':'); return [k, v === 'true' || v === 'false' ? v === 'true' : Number.isFinite(+v) && v !== '' ? (['calm', 'lefty', 'slow', 'shapes'].includes(k) ? !!+v : +v) : v]; })) };
   for (const size of sizes) {
     const [w, h] = size.split('x').map(Number); await page.setViewportSize({ width: w, height: h });
     if (doing.includes('audit')) for (const kind of (opt.kind ?? (w <= 1180 ? 'touch' : 'mouse')).split(',')) {
@@ -36,9 +41,8 @@ export default async (api) => {
       }
     }
   }
-  if (bad.length) log('合计', bad.reduce((m, x) => ({ ...m, [x[2]]: (m[x[2]] ?? 0) + x[3] }), {}));
   await ev(() => __H.quiet());
-};
+}
 const g_errors = (api) => api.g.errors;
 
 /** 一只手：同一句 press('buy')，四种设备各有各的按法。按之前先问这一点上面是不是真的是它，盖住了就记一笔 */

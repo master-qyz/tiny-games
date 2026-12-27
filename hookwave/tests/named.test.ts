@@ -10,6 +10,7 @@ import { Rng } from '../src/core/rng';
 import { ALL_NAMED, NAMED_OPEN, againOpen, awake, comes, nearly, parts, type CallCtx } from '../src/sim/named/call';
 import { RULES, namedModule } from '../src/sim/named';
 import { bot, createFight, plainEnv, plainLoadout, plainSetup } from '../src/sim/fight/index';
+import type { Sim } from '../src/sim/fight/sim';
 import { createProgress, newSave } from '../src/sim/progress';
 import { repair } from '../src/sim/progress/save';
 import { CJK, lint } from '../tools/textrules';
@@ -66,6 +67,11 @@ describe('记账', () => {
 });
 describe('规矩', () => {
   const play = (id: string, seed: number, hand: 'bot' | 'reel' | 'give', bare = false) => { const n = NAMED_MAP.get(id)!, G = 9.5, f = namedFish(id, G, new Rng(seed)), z = REGIONS[n.region].zones.find((q) => q.id === n.spot)!, mod = bare ? null : namedModule(id), sim = createFight(plainSetup(f, G, seed, { region: n.region, env: plainEnv(n.region), floor: Math.max(6, z.depth), skipBite: true, loadout: plainLoadout(G), modules: mod ? [mod] : [] })), b = bot(2, seed); let k = 0; while (sim.state.phase !== 'done' && k++ < 60 * 700) { sim.step(hand === 'bot' ? b(sim.state, sim.ctx) : { lean: [0, 0], reel: hand === 'reel', give: hand === 'give', strike: false, skill: 0, bait: false }); sim.drain(); } if (sim.state.phase !== 'done') sim.end('fled'); return sim.result(); };
+  it('你领先时它急、线难养；落后时照常；Chill 与触屏放宽时不急', () => {
+    const at = (assist: number, hp: number, stam: number) => { const G = 9.5, sim = createFight(plainSetup(namedFish('nm_sunny_2', G, new Rng(1)), G, 1, { region: 'sunny', env: plainEnv('sunny'), floor: 20, skipBite: true, loadout: plainLoadout(G), modules: [namedModule('nm_sunny_2')!], assist })) as Sim, s = sim.state; for (let i = 0; i < 30; i++) sim.step({ lean: [0, 0], reel: false, give: false, strike: false, skill: 0, bait: false }); s.line.hp = s.line.hpMax * hp; s.fish.stamina = s.fish.staminaMax * stam; const h = s.line.hp; sim.heal(4); return { hurry: sim.hurry, got: s.line.hp - h }; };
+    const lead = at(1, 0.8, 0.3), even = at(1, 0.5, 0.5), behind = at(1, 0.3, 0.8), chill = at(1.4, 0.8, 0.3);
+    expect(lead.hurry).toBeLessThan(0.8); expect(lead.hurry).toBeGreaterThanOrEqual(0.5); expect(even.hurry).toBe(1); expect(behind.hurry).toBe(1); expect(chill.hurry).toBe(1); expect(lead.got).toBeLessThan(even.got); expect(behind.got).toBeCloseTo(chill.got);
+  });
   it('高手打得过，只按住一个键打不过，数值始终有限', () => {
     for (const n of ALL_NAMED) { let win = 0; for (let i = 0; i < 4; i++) { const r = play(n.id, 11 + i * 7, 'bot'); expect(Number.isFinite(r.time) && Number.isFinite(r.quality), n.id).toBe(true); if (r.outcome === 'landed' || r.outcome === 'released') win++; } expect(win, n.id + ' 高手四局').toBeGreaterThanOrEqual(3); for (const h of ['reel', 'give'] as const) expect(['landed', 'released'], n.id + h).not.toContain(play(n.id, 5, h).outcome); }
   }, 120000);

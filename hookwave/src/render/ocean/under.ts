@@ -49,9 +49,10 @@ export class Under {
         vec3 c = src * T * (uCloudy > 0.0 ? vec3(1.0) : exp(-uAbsorb * vec3(0.16, 0.3, 0.3) * od)) + fog * 0.86 * (1.0 - T);
         #if ${steps} > 0
         { vec3 sr = normalize(vec3(uSunDir.x, max(uSunDir.y, 0.3) * 1.5, uSunDir.z)); float mx = max(min(L, uClarity * 0.85), 1e-3), acc = 0.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFrame * 0.618034); // 这种噪声在三乘三里就能平均掉，再按黄金比逐帧错开：抗锯齿一解就匀了，不留颗粒
+          float vq = length(rd.xz - sr.xz / sr.y * rd.y), tx = float(textureSize(uCaustics, 0).x); // 一步在光斑图上跨几个纹素，就取多糊的一级：远处光柱自然变软，不靠抖动去补
           for (int i = 0; i < ${steps}; i++) { float t = mx * (float(i) + j) / ${steps}.0; t = t * (0.3 + 0.7 * t / mx); vec3 p = uCam + rd * (uD + t); if (p.y > 0.0) continue; vec2 q = p.xz - sr.xz / sr.y * p.y; // 沿折射后的阳光投影回水面取焦散，亮处就是光柱
-            if (uCloudy > 0.0) { acc += pow(smoothstep(0.52, 0.30, fb(q * 0.0113 + uTime * 0.0007) * 0.6 + fb(q * 0.031) * 0.4), 1.5) * exp(-t * 0.012) * exp(p.y * 0.022) * 2.4; continue; }
-            float a = textureLod(uCaustics, q * 0.031 + uTime * 0.004, 2.0).r, a2 = textureLod(uCaustics, q * 0.0113 - uTime * 0.0023, 1.5).r; acc += 1.7 * smoothstep(0.20, 0.70, a * (0.35 + 1.5 * a2)) * exp(-t * K.g * 0.9) * exp(p.y * 0.05) * smoothstep(0.0, 1.2, t); }
+            if (uCloudy > 0.0) { acc += pow(smoothstep(0.52, 0.30, textureLod(uFoamT, q * 0.0113 + uTime * 0.0007, 3.0).b * 0.6 + textureLod(uFoamT, q * 0.031, 4.0).b * 0.4), 1.5) * exp(-t * 0.012) * exp(p.y * 0.022) * 2.4; continue; }
+            float ft = log2(max(vq * mx / ${steps}.0 * (0.3 + 1.4 * t / mx) * tx, 1e-3)), a = textureLod(uCaustics, q * 0.031 + uTime * 0.004, clamp(ft - 5.5, 1.5, 6.0)).r, a2 = textureLod(uCaustics, q * 0.0113 - uTime * 0.0023, clamp(ft - 7.0, 1.5, 6.0)).r; acc += 1.7 * smoothstep(0.20, 0.70, a * (0.35 + 1.5 * a2)) * exp(-t * K.g * 0.9) * exp(p.y * 0.05) * smoothstep(0.0, 1.2, t); }
           acc -= dFdx(acc) * (fract(gl_FragCoord.x * 0.5) - 0.5) * 2.0; acc -= dFdy(acc) * (fract(gl_FragCoord.y * 0.5) - 0.5) * 2.0; // 二乘二里先平均一次，剩下的颗粒交给抗锯齿
           if (uCloudy > 0.0) c += uSunCol * vec3(1.0, 0.76, 0.56) * acc / ${steps}.0 * (0.10 + 0.30 * pow(max(dot(rd, sr) * 0.5 + 0.5, 0.0), 4.0)) * min(1.0, mx * 0.03);
           else { float ph = 0.42 + 2.0 * pow(max(dot(rd, sr) * 0.5 + 0.5, 0.0), 5.0); c += (uScatter * 2.4 + 0.016) * vec3(0.85, 1.0, 1.0) * uSunCol * uCausticsAmt * acc / ${steps}.0 * ph * uMed.z * min(1.0, mx * 0.12); } }

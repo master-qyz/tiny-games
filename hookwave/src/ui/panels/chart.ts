@@ -50,7 +50,7 @@ registerPanel('chart', (c) => {
 
   // ───── 海图 ─────
   function show() {
-    map?.off(); map = null; if (!ok(sea)) { box.replaceChildren(h('div.ch-no', { style: { '--p1': REGIONS[sea].pal.shallow, '--p2': REGIONS[sea].pal.deep, '--p3': REGIONS[sea].pal.zenith } }, h('b.hero', null, String(REGION_ORDER.indexOf(sea) + 1))), card); side(); return; }
+    map?.off(); map = null; if (!ok(sea)) { box.replaceChildren(h('div.ch-no', { style: { '--p1': REGIONS[sea].pal.shallow, '--p2': REGIONS[sea].pal.deep, '--p3': REGIONS[sea].pal.zenith } }, h('b.hero', { 'aria-hidden': 'true' }, String(REGION_ORDER.indexOf(sea) + 1))), card); side(); return; }
     const k = keyOf(sea, s.flags), go = () => { if (!box.isConnected || k !== keyOf(sea, s.flags)) return; mount(chartOf(sea, s.flags)); side(); }; if (cache.has(k)) { go(); return; } const l = loader(t('Drawing the chart')); box.replaceChildren(h('div.ch-w', null, l.el), card); side(); requestAnimationFrame(() => { l.set(0.6); setTimeout(go, 16); });
   }
   function mount(d: ChartData) {

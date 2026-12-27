@@ -3427,7 +3427,7 @@
 "We make a hook.": "打钩。",
 "A lady in a yellow bucket hat ordered it thirteen years ago. I still have the drawing.": "十三年前，有位戴黄色渔夫帽的女士订的。图纸我还留着。",
 "The hook has no barb. She wrote next to it: \"Has to come out as easy as it goes in.\"": "图上的钩没有倒刺。她在旁边写着：“进去有多顺，出来就得有多顺。”",
-"My old boss said she forgot the barb. I said so too.": "师父说她忘了画倒刺。我也这么说。",
+"My old boss said he forgot the barb. I said so too.": "师父说他忘了画倒刺。我也这么说。",
 "She paid. She said she'd come back for it. You'd better take it.": "她付了钱，说会回来取。你拿着吧。",
 "Freya is coming outside with the big hammer": "芙蕾雅拎着大锤出来了",
 "I worked it out. The great furnace. My old boss built it right on top of its nose.": "我想明白了。那座大炉子，我师父正好砌在它鼻子上。",
@@ -11327,5 +11327,7 @@
 "Turn back northeast.": "往东北掉头。",
 "You're stuck on the bottom. Back up a little. The tide will help.": "搁浅了。往后倒一点，潮水会帮你。"
 },
-"old": {}
+"old": {
+"My old boss said she forgot the barb. I said so too.": "师父说她忘了画倒刺。我也这么说。"
+}
 }

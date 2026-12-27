@@ -56,7 +56,7 @@ export const CH3 = chapter(3, 'ember', 'm2_7', [
       'freya|We make a hook.',
       'freya|A lady in a yellow bucket hat ordered it thirteen years ago. I still have the drawing.',
       '|The hook has no barb. She wrote next to it: "Has to come out as easy as it goes in."',
-      'freya|My old boss said she forgot the barb. I said so too.',
+      'freya|My old boss said he forgot the barb. I said so too.',
       "freya|She paid. She said she'd come back for it. You'd better take it.")],
   ['m3_7', 'Caldera', 30, { giver: 'freya', reward: { unlock: 'rustwater', flags: ['giant_caldera', 'ch4'], pearl: 2 } },
     talk('freya', 'Freya is coming outside with the big hammer', null,

@@ -12,7 +12,7 @@ const UNDER: Record<RegionId, Under> = {
   rustwater: { fog: 0.9, lum: 0.9, rays: 1.1, zen: [1.5, 1.14, 0.8], nad: [0.4, 0.42, 0.72] },
   voltage: { fog: 0.8, lum: 0.86, rays: 1.1, zen: [1.0, 1.12, 1.06], nad: [0.9, 0.30, 0.92] },
   neon: { fog: 0.9, lum: 1, rays: 1.2, zen: [1.0, 1.1, 1.05], nad: [0.7, 0.34, 0.8] },
-  aurora: { fog: 0.62, lum: 0.74, rays: 1.25, zen: [0.9, 1.75, 1.0], nad: [2.2, 0.26, 0.55] },
+  aurora: { fog: 0.62, lum: 0.52, rays: 0.85, zen: [0.9, 2.1, 1.0], nad: [3.0, 0.22, 0.5] },
   hush: { fog: 0.8, lum: 1, rays: 1.2, zen: [0.8, 1.2, 1.1], nad: [1.0, 0.36, 0.8] },
   skysea: { fog: 1, lum: 1, rays: 1, zen: [1, 1, 1], nad: [1, 1, 1] },
 };

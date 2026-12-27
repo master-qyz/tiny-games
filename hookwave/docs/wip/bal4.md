@@ -16,7 +16,9 @@
 - playtime 种子 1、3 全收集重跑过（.shots/bal4/ptc1.txt、ptc3.txt）：55.5、58.2 小时。
 ## 正在做（第三棒）
 - Legends：第二轮微调后仍有 91 格 / 280 超出 92%（量在 .shots/bal4/m5.txt）。原因：中手一场只失手一两回、每回封顶四成，领先的流派断不了。改法：`sim.ts` 新加 `rush / hurry`——你越领先它越急（出招更密、时窗更紧，时窗最紧 .65，Chill 不管），`kit.ts` 里 `ease` 变成动态；新旋钮 `rush`、`bias`（逐派微调）；`--cal` 重写成五个旋钮一起校准，输出 JSON 行。
-- 正在跑 `.shots/bal4/k1.txt`（校准），跑完用 `.shots/bal4/put.py` 抄回 data/named，再 `mx.sh` 全表复核。
+- 五旋钮校准跑完（.shots/bal4/k2.txt）并已抄回 data/named 与 kit.ts 的 TOLL（put.py，逐派偏差收七成半）。全表复核：.shots/bal4/v1.txt（mx.sh v1 16 2000）。复核完再对出格的格子修 bias，最后换种子跑一张 n≥24 的验收表。
+- 船价：Skimmer 36000 → 32000，Mainstage 140000 → 120000（5_1、7_1 两处全程最空的一段都是攒船钱）。Wind-Up Toys 加强（28 种 Mashup 里最弱，胜率 58%）。s3_hj 不再限定海域（满级回 Ember 怎么磨也陪不满两分钟，后面五件支线跟着卡）。
+- playtime 改完重跑：.shots/bal4/pf1.txt、pf3.txt。
 - 之后：BALANCE 定稿（草稿 .shots/bal4/BAL.1.md + fill1.py，差 MASH / CASTS / NAMED / PLAY / COIN / GATEKEEP / EXP / T1~T8 / TITAN / SOAKN）；README 的 {{HOURS}}；全量测试。
 ## 请求
 - 译文：shops.skysea.hello.2 换了一句英文，三种译文要跟着重译（keys.json 已重抽）。

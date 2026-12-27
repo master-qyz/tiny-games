@@ -3426,7 +3426,7 @@
 {"k":"We make a hook.","at":"src/data/quests/ch3.ts:56","p":"quests.m3_6.steps.2.lines.1.text","who":"freya","max":90},
 {"k":"A lady in a yellow bucket hat ordered it thirteen years ago. I still have the drawing.","at":"src/data/quests/ch3.ts:57","p":"quests.m3_6.steps.2.lines.2.text","who":"freya","max":90},
 {"k":"The hook has no barb. She wrote next to it: \"Has to come out as easy as it goes in.\"","at":"src/data/quests/ch3.ts:58","p":"quests.m3_6.steps.2.lines.3.text","max":90},
-{"k":"My old boss said she forgot the barb. I said so too.","at":"src/data/quests/ch3.ts:59","p":"quests.m3_6.steps.2.lines.4.text","who":"freya","max":90},
+{"k":"My old boss said he forgot the barb. I said so too.","at":"src/data/quests/ch3.ts:59","p":"quests.m3_6.steps.2.lines.4.text","who":"freya","max":90,"was":"My old boss said she forgot the barb. I said so too."},
 {"k":"She paid. She said she'd come back for it. You'd better take it.","at":"src/data/quests/ch3.ts:60","p":"quests.m3_6.steps.2.lines.5.text","who":"freya","max":90},
 {"k":"Freya is coming outside with the big hammer","at":"src/data/quests/ch3.ts:62","p":"quests.m3_7.steps.0.text","max":110},
 {"k":"I worked it out. The great furnace. My old boss built it right on top of its nose.","at":"src/data/quests/ch3.ts:63","p":"quests.m3_7.steps.0.lines.0.text","who":"freya","max":90},

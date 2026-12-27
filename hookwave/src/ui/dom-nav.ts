@@ -5,7 +5,7 @@ export const OK_KEYS = new Set(['Enter', 'Space', 'NumpadEnter', 'KeyF', 'KeyJ']
 export class Nav {
   cur: HTMLElement | null = null;
   constructor(public root: HTMLElement, private onMove?: () => void) {}
-  list(): HTMLElement[] { return Array.from(this.root.querySelectorAll<HTMLElement>('[data-f]')).filter((e) => !e.hasAttribute('disabled') && e.offsetParent !== null); }
+  /** 面板里滑出浮层时只在浮层里走，不然方向键会钻到它背后去 */ list(): HTMLElement[] { return Array.from((this.root.querySelector('.sh-pop') ?? this.root).querySelectorAll<HTMLElement>('[data-f]')).filter((e) => !e.hasAttribute('disabled') && e.offsetParent !== null); }
   set(e: HTMLElement | null, scroll = true) {
     if (this.cur && this.cur !== e) cls(this.cur, 'foc', false);
     this.cur = e; if (!e) return; cls(e, 'foc', true); if (scroll) { e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
