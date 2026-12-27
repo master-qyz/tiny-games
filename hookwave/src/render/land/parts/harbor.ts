@@ -11,14 +11,17 @@ import { build, orient, type Built } from './kit-build';
 import { STYLE } from './kit-style';
 import { PIER_X, town, type Plan } from './harbor-town';
 import { homeTown } from './home-town';
+import { folkOf } from './harbor-folk';
+import { crowd, type Crowd } from './npc-crowd';
 
 export type HarborPart = Part & { view: HarborView; /** 归岛建设等级变化后重建（仅归岛有反应） */ setFlags(flags: Record<string, number>): void };
 export function buildHarbor(c: IslandCtx, pad: HarborPad, flags: Record<string, number> = {}): HarborPart {
-  const home = c.def.kind === 'home'; 
-  const lib = getArch(c.engine, c.region.id), s2 = (c.def.harbor?.scale ?? 1) > 1, org: V3 = [pad.x, pad.y, pad.z], root = new THREE.Group(), id = c.def.id, low = c.q.level === 'low'; let built!: Built, plan!: Plan, key = '';
+  const home = c.def.kind === 'home';
+  const lib = getArch(c.engine, c.region.id), s2 = (c.def.harbor?.scale ?? 1) > 1, org: V3 = [pad.x, pad.y, pad.z], root = new THREE.Group(), id = c.def.id, low = c.q.level === 'low'; let built!: Built, plan!: Plan, key = '', folk: Crowd | null = null;
   const level = (f: Record<string, number>) => JSON.stringify(Object.entries(f).filter(([k]) => k.startsWith('home_')).sort());
   const make = (f: Record<string, number>) => {
-    built?.dispose(); const K = kit(STYLE[home ? 'home' : c.region.id], c.def.seed * 131 + 7, low), ang = orient(K, pad.dir); plan = home ? homeTown(K, f) : town(K, c, pad.pad); built = build(c, lib, K, org, { ang, cell: s2 ? 0.62 : 0.52 }); root.add(built.group);
+    built?.dispose(); folk?.dispose(); const K = kit(STYLE[home ? 'home' : c.region.id], c.def.seed * 131 + 7, low), ang = orient(K, pad.dir); plan = home ? homeTown(K, f) : town(K, c, pad.pad); built = build(c, lib, K, org, { ang, cell: s2 ? 0.62 : 0.52 }); root.add(built.group);
+    const fs = folkOf(K, plan, pad.pad, c.def.seed, Math.round((home ? 14 : s2 ? 12 : 7) * (low ? 0.4 : 1)), low ? 1 : home ? 3 : s2 ? 2 : 1); folk = crowd(fs, c.def.seed, c.region.id === 'aurora' || c.region.id === 'hush', c.q.shadow > 0); if (folk) { folk.object.position.set(...org); folk.object.rotation.y = ang; root.add(folk.object); }
   };
   make(flags); key = level(flags);
   // 局部 → 世界
@@ -29,8 +32,8 @@ export function buildHarbor(c: IslandCtx, pad: HarborPad, flags: Record<string, 
   return {
     object: root, view, colliders: cols,
     update(_env: EnvState, f: FrameInfo) { if (root.visible) built.update(f.t); },
-    lod(d) { root.visible = d < 2600; for (const o of built.fine) o.visible = d < 1100 || (o as THREE.Mesh).renderOrder === 5; if (built.solid) built.solid.castShadow = c.q.shadow > 0 && d < 420; },
+    lod(d) { root.visible = d < 2600; if (folk) folk.object.visible = d < 260; for (const o of built.fine) o.visible = d < 1100 || (o as THREE.Mesh).renderOrder === 5; if (built.solid) built.solid.castShadow = c.q.shadow > 0 && d < 420; },
     setFlags(f) { const k = level(f); if (home && k !== key) { key = k; make(f); } },
-    dispose() { root.removeFromParent(); built.dispose(); lib.release(); },
+    dispose() { root.removeFromParent(); built.dispose(); folk?.dispose(); lib.release(); },
   };
 }

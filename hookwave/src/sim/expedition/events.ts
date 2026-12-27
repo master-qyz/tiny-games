@@ -1,5 +1,6 @@
-// 奇遇二十段：不搏鱼的站。每段至少两条路，代价与好处事先说个七八分，结果掷骰子。
-// 天涯这片水上，丢了的、没寄到的、还没发生的，都会漂过来。写的时候只让人看见东西，不替东西解释。
+// 奇遇二十二段：不搏鱼的站。每段至少两条路，代价与好处事先说个七八分，结果掷骰子。
+// 巡演路上的荒唐事：谁都一本正经，没人觉得哪儿不对。写的时候只让人看见东西，不替东西解释。
+import { abbr } from '../../data/boons';
 import type { Gift, RunState } from './api';
 export interface Fx {
   hp?: number; coin?: number; hpAdd?: number; /** 随机精进几张 */ up?: number; /** 摆一份三选一 */ offer?: { rar: number; gift?: Gift; relics?: number }; /** 沾一件晦气 */ curse?: 1; /** 洗掉一件晦气 */ wash?: 1; /** 随机丢掉一张（不丢最后两个主动技） */ lose?: 1;
@@ -10,110 +11,110 @@ export interface Choice { label: string; /** 说在前头的 */ note: string; ne
 export interface EventDef { id: string; name: string; /** 谁在场（npc id），没有人就是空水面 */ who?: string; ch: string; text: string; choices: Choice[]; /** 只在这几层出现 */ layer?: number[]; when?: (r: RunState) => boolean }
 const O = (w: number, text: string, fx: Fx = {}): Out => ({ w, text, fx });
 const Q = (label: string, note: string, out: Out[], need?: Choice['need']): Choice => ({ label, note, out, ...(need ? { need } : {}) });
-const E = (id: string, name: string, ch: string, text: string, choices: Choice[], o: Partial<EventDef> = {}): EventDef => ({ id, name, ch, text, choices, ...o });
+const E = (id: string, name: string, text: string, choices: Choice[], o: Partial<EventDef> = {}): EventDef => ({ id, name, ch: abbr(name), text, choices, ...o });
 
 export const EVENTS: EventDef[] = [
-  E('letters', /*brush*/ '没贴邮票的信', /*brush*/ '信', '水面上漂着一层信，挤得像睡莲。每封都写着「收」，没有一封写了是谁。你的船头一路把它们往两边推，沙沙响。', [
-    Q('拆一封', '六成有好东西', [O(6, '里头是半页谱，另半页大概在另一封里。你照着哼了两遍，居然通了。', { offer: { rar: 0.4, gift: 'pu' } }), O(4, '里头写着：「别拆别人的信。」墨还没干，蹭了你一手。', { curse: 1 })]),
-    Q('替它们理一理', '弦韧 +12', [O(1, '按大小理成一摞，用旧线扎好，放回水里。它们排着队漂走了，像终于知道该去哪儿。', { hp: 12 })]),
+  E('letters', 'Returned Mail', 'A whole sea of envelopes, packed as tight as a crowd. Every one of them says TO: YOU. None of them say which you.', [
+    Q('Open one', "6 in 10 it's something good", [O(6, "Half a song. The other half must be in another envelope. You hum what you've got, twice, and your hands work out the rest.", { offer: { rar: 0.4, gift: 'pu' } }), O(4, 'It says "STOP OPENING OTHER PEOPLE\'S MAIL." The ink is still wet. Now it\'s on you.', { curse: 1 })]),
+    Q('Sort them by size', '+12 Line', [O(1, 'Big ones in the back, small ones in front, like a class photo. The whole lot floats off looking proud. Somebody had to do it.', { hp: 12 })]),
   ]),
-  E('oldman', /*brush*/ '另一个钓鱼的', /*brush*/ '竿', '有人背对着你坐在一只木盆里钓鱼。盆很小，他很大。你划到跟前才看清，他的线上没有钩，也没有线。', [
-    Q('陪他坐一会儿', '不说话，回 18 弦韧', [O(1, '太阳往下挪了一指。他忽然说：「上钩了。」你低头，看见自己的肩膀松了。', { hp: 18 })]),
-    Q('问他钓什么', '精进一张，折 8 弦韧', [O(1, '他把竿递给你。你握了一下，沉得差点连人带船翻过去。手抖了半天，但是记住了那个分量。', { up: 1, hp: -8 })]),
-    Q('借他的盆', '他好像不介意', [O(5, '盆底糊着一层铜钱，坐久了压出来的。', { coin: 60 }), O(5, '盆底是漏的。他一直是漂着的，跟盆没有关系。', { hp: -9, coin: 15 })]),
+  E('oldman', 'Man in a Tub', 'Rook is fishing from a washtub. The tub is small. Rook is not. You get close enough to see that his line has no hook on it.', [
+    Q('Sit with him', 'No talking. +18 Line', [O(1, 'The sun slides down an inch. "Got one," says Rook. He means your shoulders. They were up around your ears. Now they\'re not.', { hp: 18 })]),
+    Q('Ask him how it works', 'Level up 1 Loop, -8 Line', [O(1, 'He hands you the rod. It weighs as much as a fridge. You drop it on your foot, but now your hands know what heavy feels like.', { up: 1, hp: -8 })]),
+    Q('Borrow the tub', "He doesn't say no", [O(5, 'The bottom is paved with tickets. He\'s been sitting on them for years. "Take them," says Rook. "They itch."', { coin: 60 }), O(5, "There's a hole in it. There was always a hole in it. The tub had nothing to do with the floating. That was just Rook.", { hp: -9, coin: 15 })]),
   ], { who: 'rook' }),
-  E('scale', /*brush*/ '称魂的秤', /*brush*/ '秤', '浮标上挂着一杆秤，一头空着，一头压着块写了「你」的石头。风一吹，空的那头往下沉。', [
-    Q('放上去一点弦韧', '弦韧上限 -12，得一件奇物', [O(1, '秤平了。石头翻了个面，背面写着「谢谢惠顾」。', { hpAdd: -12, offer: { rar: 1, gift: 'qi', relics: 3 } })]),
-    Q('放上去四十枚潮钱', '弦韧上限 +10', [O(1, '叮叮当当，秤头翘起来，扬了你一脸水。水是温的。', { coin: -40, hpAdd: 10, hp: 10 })], { coin: 40 }),
-    Q('把秤砣带走', '得 30 潮钱，会不会有事不好说', [O(6, '生铁的，压舱正好。没有任何事发生。', { coin: 30 }), O(4, '船从此往一边歪。你也说不上来哪儿不对，总之不对。', { coin: 30, curse: 1 })]),
+  E('scale', 'The Weigh-In', "A fish scale hangs from a buoy. On one side there's a rock with YOU written on it. The other side is empty. The empty side is heavier.", [
+    Q('Put a bit of yourself on it', '-12 max Line, pick a Gold Record', [O(1, 'It balances. A light turns green and a slot spits out a receipt: "THANK YOU. NO REFUNDS."', { hpAdd: -12, offer: { rar: 1, gift: 'qi', relics: 3 } })]),
+    Q('Put 40 tickets on it', '+10 max Line', [O(1, "Your side goes down so fast that the other side throws a bucket of water in your face. It's warm. You feel about ten percent bigger.", { coin: -40, hpAdd: 10, hp: 10 })], { coin: 40 }),
+    Q('Steal the rock', "+30 tickets. It's probably fine", [O(6, "A guy on a jet ski buys it off you in four minutes. He doesn't say why. You don't ask.", { coin: 30 }), O(4, 'You sell it to a guy on a jet ski. From then on your boat leans a little to the left. So do you.', { coin: 30, curse: 1 })]),
   ]),
-  E('cat', /*brush*/ '胖橘的表弟', /*brush*/ '猫', '一只更胖的猫蹲在漂流箱上，面前摆着算盘。它说它是胖橘的表弟，又说它不认识胖橘。箱子上贴着：概不赊账，概不退货，概不解释。', [
-    Q('买箱子', '45 潮钱，保证有灵机', [O(1, '箱子里还有一只箱子。再里头，是一张压得平平整整的谱，和一根猫毛。', { coin: -45, offer: { rar: 0.8 } })], { coin: 45 }),
-    Q('摸它', '后果自负', [O(5, '它眯起眼，尾巴在算盘上扫了一下，扫出来个七十。「看在你手法不错。」', { coin: 70 }), O(5, '它先亮了爪子，再亮了账单。', { hp: -8, coin: -10 })]),
-    Q('问它胖橘小时候的事', '下次三选一多一张', [O(1, '它讲了一个时辰。讲到最后你发现，那条被叼走的鱼就是你家的。', { hum: 1 })]),
+  E('cat', "Biscuit's Cousin", "A cat even wider than Biscuit sits on a floating crate. He says he's Biscuit's cousin. He also says he's never met Biscuit. The crate says NO REFUNDS.", [
+    Q('Buy the crate', '45 tickets, a good Loop for sure', [O(1, "There's a smaller crate inside. Inside that there's one record, perfectly flat, and about a kilo of cat hair.", { coin: -45, offer: { rar: 0.8 } })], { coin: 45 }),
+    Q('Pet him', 'At your own risk', [O(5, 'His eyes close. One paw slides a stack of tickets across the crate. "Behind the ear was good," he says. "Tell no one."', { coin: 70 }), O(5, 'First he shows you the claws. Then he shows you the bill.', { hp: -8, coin: -10 })]),
+    Q('Ask about Biscuit as a kitten', 'Next Loop pick: 1 more choice', [O(1, 'It takes an hour. There are photos. You learn a lot about Biscuit, and a bit too much about a fish that went missing from your kitchen.', { hum: 1 })]),
   ], { who: 'biscuit' }),
-  E('clock', /*brush*/ '停在三刻的钟', /*brush*/ '钟', '一口钟漂在水上，指针停在差一点整点的地方。你把耳朵贴上去，里头有人小声说：「快了快了。」', [
-    Q('推它一把', '精进一张；鱼会听见', [O(1, '当。整片水面跟着一缩。钟声往下沉，过了很久，下面有东西回了一声。', { up: 1, fight: { kind: 'fish', gift: 'bian', coin: 15 } })]),
-    Q('陪它停一会儿', '弦韧 +15', [O(1, '你们一起停在三刻。没有鱼，没有风，没有事情要做。后来你走了，它还没到。', { hp: 15 })]),
+  E('clock', 'One Minute to Midnight', "Mr. Tick has a clock pressed to his ear. It's stuck at one minute to midnight. There's a crowd inside, counting down from ten. They keep stopping at four.", [
+    Q('Give it a push', 'Level up 1 Loop. Something will hear it', [O(1, "THREE, TWO, ONE. Confetti everywhere. A long way down, something wakes up and wants to know who's having a party.", { up: 1, fight: { kind: 'fish', gift: 'bian', coin: 15 } })]),
+    Q('Wait with it', '+15 Line', [O(1, "You and Mr. Tick split a sandwich. It's one minute to midnight the whole time. Best lunch break of the tour.", { hp: 15 })]),
   ], { who: 'tick' }),
-  E('twin', /*brush*/ '对面来了一条一样的船', /*brush*/ '影', '雾里划出来一条船，跟你的一模一样，连补丁都在同一个地方。船上的人也看着你，手里的竿比你好一点。', [
-    Q('换竿', '随机丢一张灵机，换一张更好的', [O(1, '你们一人递一人接，谁也没说话。交错过去以后你回头，他也正回头。', { lose: 1, offer: { rar: 1.4 } })]),
-    Q('跟他比一场', '遇一条精英，赢了多得潮钱', [O(1, '他朝水里指了指。底下那条鱼也有两条，不过只有一条是真的。', { fight: { kind: 'elite', gift: 'qi', coin: 35 } })]),
-    Q('点个头，各走各的', '弦韧 +8', [O(1, '你点头的时候，他已经点过了。', { hp: 8 })]),
+  E('twin', 'Same Boat', "A boat comes out of the fog. It's your boat. Same dent, same sandwich on the dashboard. The person driving is you with a better haircut.", [
+    Q('Swap something', 'Lose a random Loop, pick a better one', [O(1, 'Neither of you says a word. You both sail away sure that you got the better deal.', { lose: 1, offer: { rar: 1.4 } })]),
+    Q('Race them to the next fish', 'Fight a Diva, +35 tickets', [O(1, 'You both point at the same shadow. "Mine," you both say. The shadow turns around. It heard that.', { fight: { kind: 'elite', gift: 'qi', coin: 35 } })]),
+    Q('Nod and keep going', '+8 Line', [O(1, 'You nod. They were already nodding.', { hp: 8 })]),
   ]),
-  E('market', /*brush*/ '散了场的戏台', /*brush*/ '台', '戏台搭在四条船上，戏散了，灯没灭。台下坐着一排海鸥，还在等下半场。后台的箱子开着，行头亮得晃眼。', [
-    Q('上去唱半场', '唱得好有赏，唱得差挨砸', [O(6, '你不会戏，就讲了一条鱼怎么从你手里跑掉。讲到第三遍，海鸥哭了。台上落了一层亮晶晶的东西。', { coin: 55, hum: 1 }), O(4, '唱到第二句，海鸥开始往台上扔鱼。扔得挺准。', { hp: -7, coin: 20 })]),
-    Q('翻翻行头', '换一张牌面', [O(1, '你拿走了一副髯口，留下了自己的一样东西。戏班的规矩，不能空着箱子。', { lose: 1, offer: { rar: 1 } })]),
+  E('market', 'Open Mic Night', "A stage, tied across four boats. The band went home but the lights are still on. Forty seagulls in the front row are waiting for whoever's next.", [
+    Q('Get up there', 'Could go great. Could go seagull', [O(6, 'You tell the one about the fish that got away. By the third time through, the seagulls are crying. They throw tickets. Where did they get tickets?', { coin: 55, hum: 1 }), O(4, 'You open with a joke about fries. They came here for fries. They throw fish at you, and they have excellent aim.', { hp: -7, coin: 20 })]),
+    Q('Dig through the costume trunk', 'Trade a random Loop for a good one', [O(1, "You take the silver jacket and leave something of yours. It's the rule, it's written inside the lid. The jacket fits like it was waiting.", { lose: 1, offer: { rar: 1 } })]),
   ]),
-  E('stove', /*brush*/ '没人的茶摊', /*brush*/ '茶', '礁石上支着一口炉子，水正好开。三只碗，两只扣着，一只满着。旁边立块牌子：自便。茶钱看着给。', [
-    Q('喝了，留下二十枚', '弦韧 +26', [O(1, '茶很苦，苦过了是甜的，甜过了是一点炭火味。你把碗扣好。现在三只都扣着了。', { coin: -20, hp: 26 })], { coin: 20 }),
-    Q('喝了就走', '弦韧 +26；人在做，炉子在看', [O(5, '走出去半里地，你觉得后脖颈有点热。没有人。', { hp: 26 }), O(5, '走出去半里地，水壶在你船舱里开了。', { hp: 20, curse: 1 })]),
-    Q('替它添一瓢水', '洗掉一件晦气，或回一点弦韧', [O(1, '水气往上一冒，把你从头到脚熏了一遍。身上轻了。', { wash: 1, hp: 10 })]),
+  E('stove', 'Honor System Noodles', "A noodle cart on a rock, and nobody around. The pot is boiling. One bowl is full. The sign says PAY WHAT YOU WANT. WE'LL KNOW.", [
+    Q('Eat, and leave 20 tickets', '+26 Line', [O(1, 'Spicy, then sweet, then a little bit smoky. You wash the bowl. When you look up the sign says NICE.', { coin: -20, hp: 26 })], { coin: 20 }),
+    Q('Eat and run', "+26 Line. They'll know", [O(5, 'Nobody comes after you. You look over your shoulder for an hour anyway. Great noodles, though.', { hp: 26 }), O(5, "A mile out, you hear something boiling. It's coming from your cabin. It's the pot.", { hp: 20, curse: 1 })]),
+    Q('Top up the pot', 'Wash off a Jinx, +10 Line', [O(1, 'A cloud of steam rolls right through you and out the other side. You smell like soup. Everything else is gone.', { wash: 1, hp: 10 })]),
   ]),
-  E('kid', /*brush*/ '小螺的画', /*brush*/ '画', '水面上漂来一叠画，纸角用石子压过，全是歪的。每张都画着一条谁也没见过的鱼，落款是「小螺，今天」。', [
-    Q('照着画上的样子下钩', '遇一条鱼，赢了偏给魄', [O(1, '画得比真的好看。真的那条正从船底下游过去，明显听见了。', { fight: { kind: 'fish', gift: 'po', coin: 15 } })]),
-    Q('把画晾干收好', '下次三选一多一张', [O(1, '有一张画的是你，船画得比人大。你看了很久。', { hum: 1, hp: 6 })]),
+  E('kid', 'Pip Was Here', 'A stack of drawings floats by with a pebble on top. Fish nobody has ever seen, all a bit crooked. Each one is signed: PIP, AGE 8, THIS IS REAL.', [
+    Q('Fish for the one on top', 'Fight a fish, +15 tickets. Samples more likely', [O(1, 'You hold the drawing over the side like a menu. Something down there reads it and gets offended. She got the teeth exactly right.', { fight: { kind: 'fish', gift: 'po', coin: 15 } })]),
+    Q('Dry them off and keep them', '+6 Line. Next Loop pick: 1 more choice', [O(1, "One of them is you. You're bigger than the boat, and you're smiling. You look at that one for a while.", { hum: 1, hp: 6 })]),
   ], { who: 'pip' }),
-  E('debt', /*brush*/ '赊来的潮', /*brush*/ '赊', '一位穿长衫的虾坐在账桌后头，桌子在水上，它也在水上。它说：「潮今天可以先借给你。什么时候还，潮说了算。」', [
-    Q('借', '得 110 潮钱，沾一件晦气', [O(1, '它在账上写了你的名字，字写得真好。你走远了才想起来，你没有说过自己叫什么。', { coin: 110, curse: 1 })]),
-    Q('还一笔旧的', '50 潮钱，洗一件晦气，弦韧上限 +6', [O(1, '你不记得借过。它翻开账本给你看，是真的。', { coin: -50, wash: 1, hpAdd: 6, hp: 6 })], { coin: 50 }),
-    Q('不借', '不欠谁的', [O(1, '「难得。」它说，把一枚铜钱放在你船头。「这是利息，倒过来的。」', { coin: 12 })]),
+  E('debt', /* tl: loan shark 是放高利贷的，这里真是一条鲨鱼；双关译不出就写「放贷的鲨鱼」 */ 'Loan Shark', 'A very small shark sits behind a very big desk. The desk is floating. So is the lamp. "I\'m a shark," he says. "I do loans. I don\'t see what\'s funny."', [
+    Q('Borrow some', '+110 tickets, and a Jinx', [O(1, "He writes your name in the book, very neatly. You're a mile away before you remember that you never told him your name.", { coin: 110, curse: 1 })]),
+    Q('Pay off an old one', '50 tickets: lose a Jinx, +6 max Line', [O(1, '"I\'ve never borrowed anything," you say. The shark turns the book around. It\'s your handwriting. You were four. It was for ice cream.', { coin: -50, wash: 1, hpAdd: 6, hp: 6 })], { coin: 50 }),
+    Q('No thanks', "You don't owe anybody", [O(1, '"Huh," says the shark. Nobody has ever said that to him. He gives you a few tickets, just to see how it feels.', { coin: 12 })]),
   ]),
-  E('wreck', /*brush*/ '还在开饭的沉船', /*brush*/ '船', '桅杆尖露在水面上，底下的舱房里亮着灯。你听见碗筷声，还有人喊：「添一双。」', [
-    Q('下去吃', '弦韧 +20，也许还有别的', [O(6, '一桌人，没有脸，但是很热情。鱼做得咸了一点。临走，他们往你兜里塞了东西。', { hp: 20, coin: 35 }), O(4, '你夹到了自己的浮漂。全桌都安静了。', { hp: 20, curse: 1 })]),
-    Q('敲敲桅杆，提醒他们沉了', '遇一条精英', [O(1, '底下静了一下。灯一盏一盏灭了。然后有个很大的东西，替他们上来看看是谁这么没礼貌。', { fight: { kind: 'elite', gift: 'qi', coin: 25 } })]),
-    Q('轻轻划过去', '不打扰', [O(1, '你收着桨。背后有人说：「多懂事的孩子。」', { hp: 6, coin: 10 })]),
+  E('wreck', 'Set One More Place', 'Only the tip of the mast sticks out. But there\'s light in the windows down there, and forks clinking, and somebody yelling, "Set one more place!"', [
+    Q('Go down and eat', '+20 Line, and maybe something else', [O(6, "You can see right through everybody, but they're lovely. Bit heavy on the salt. They fill your pockets on the way out.", { hp: 20, coin: 35 }), O(4, "There's something in your soup. It's your own bobber. The whole table goes quiet.", { hp: 20, curse: 1 })]),
+    Q('Knock and tell them they sank', 'Fight a Diva, +25 tickets', [O(1, "Silence. The lights go out, one window at a time. Then something very big comes up to see who's being so rude.", { fight: { kind: 'elite', gift: 'qi', coin: 25 } })]),
+    Q('Sail past on tiptoe', 'Let them eat', [O(1, '"See? Manners," says a voice under the water. Something lands in your boat. It\'s a tip.', { hp: 6, coin: 10 })]),
   ]),
-  E('quill', /*brush*/ '庄先生又在这儿', /*brush*/ '庄', '庄先生坐在一片葫芦瓢上，看起来已经漂了好几天，衣服是干的。他问你：「你看这水底下的鱼，快活不快活？」', [
-    Q('「快活。」', '精进一张', [O(1, '「你又不是鱼。」他说。你说你又不是我。他笑得瓢都歪了，顺手把你的手型掰正了一点。', { up: 1 })]),
-    Q('「上钩的不快活。」', '一份好一点的三选一，折 6 弦韧', [O(1, '他看了你好一会儿，把葫芦瓢里的东西往你船上一倒，人跟着瓢沉下去一寸。「拿去，沉。」', { offer: { rar: 0.9 }, hp: -6 })]),
-    Q('「先生您又迷路了？」', '弦韧 +14', [O(1, '「没有。我在等它迷路。」他指了指海。你们分着吃了一个饼。', { hp: 14 })]),
+  E('quill', 'Dr. Quill on a Door', 'Dr. Quill has been floating on a door for days. "Chapter nine," he reads to you. "There is no such thing as a fish in a hat." Behind him is a fish in a hat.', [
+    Q('"Look behind you."', 'Level up 1 Loop', [O(1, 'He turns around. No fish. He turns back. Fish. "Very funny," he says, and fixes your grip, because it\'s been bothering him.', { up: 1 })]),
+    Q('"You\'re right, Doc."', 'A better Loop pick, -6 Line', [O(1, "Nobody ever tells him that. He's so happy he gives you everything on the door. Then the door sinks, and you have to go in and get him.", { offer: { rar: 0.9 }, hp: -6 })]),
+    Q('"Are you lost again?"', '+14 Line', [O(1, '"I am exactly here," he says. You split a cheese sandwich. The fish gets the crust.', { hp: 14 })]),
   ], { who: 'quill' }),
-  E('mirror', /*brush*/ '平得不像话的水', /*brush*/ '镜', '这一片水平得能照见牙。你照见了自己，照见了船，照见了身后并不存在的另一个人，正帮你理线。', [
-    Q('让他理', '精进两张，沾一件晦气', [O(1, '他理得又快又好。水面起了一道纹，他不见了，理好的线留下来了，还有一点凉。', { up: 2, curse: 1 })]),
-    Q('回头看', '一个人也没有', [O(5, '没有人。线倒是真的理好了一截。', { hp: 12 }), O(5, '没有人。你转回来，水里的你没有转回来。', { hp: -6, offer: { rar: 1.2, gift: 'bian' } })]),
+  E('mirror', 'Very Flat Water', "The water's so flat you can check your teeth in it. You see you, your boat, and somebody behind you fixing your line. There's nobody behind you.", [
+    Q('Let them finish', 'Level up 2 Loops, get a Jinx', [O(1, "They're fast, and they're good at it. One ripple and they're gone. The line is perfect. The back of your neck is cold.", { up: 2, curse: 1 })]),
+    Q('Turn around', 'Nobody there. Probably', [O(5, "Nobody. But half your line is wound up neat and tidy, and there's a mint on your seat.", { hp: 12 }), O(5, "Nobody. You turn back to the water. Your reflection doesn't turn back.", { hp: -6, offer: { rar: 1.2, gift: 'bian' } })]),
   ]),
-  E('drum', /*brush*/ '雷的失物', /*brush*/ '雷', '一面小鼓在水上弹来弹去，每碰一次水就闷响一声。葛老电说过，雷也会掉东西，掉了从不回来找。', [
-    Q('敲三下', '赌一把', [O(4, '第三下，天上应了一声。你的弦亮了一亮，又暗了，但是记住了。', { offer: { rar: 1.3, gift: 'qi', relics: 1 } }), O(3, '第三下，天上应了一声，劈在你桅杆上。准得很。', { hp: -14, coin: 30 }), O(3, '第三下，没有人应。鼓不好意思地沉了。', { coin: 20 })]),
-    Q('包好放着', '得 35 潮钱', [O(1, '总有人要的。你拿布裹了三层，它在里头打嗝。', { coin: 35 })]),
+  E('drum', 'Lost Thunder', 'A little drum is bouncing over the waves. Boom. Boom. Watts says thunder drops stuff all the time and never comes back for it.', [
+    Q('Hit it three times', 'Anything could happen', [O(4, "On the third hit the sky joins in, right on the beat. Your line lights up. It's going to remember that.", { offer: { rar: 1.3, gift: 'qi', relics: 1 } }), O(3, 'On the third hit the sky joins in, right on your head. Wonderful timing. Awful manners.', { hp: -14, coin: 30 }), O(3, 'On the third hit, nothing. The drum looks embarrassed and sinks.', { coin: 20 })]),
+    Q('Wrap it up for Watts', '+35 tickets', [O(1, "Somebody's going to want this back. You wrap it in three towels. It hiccups all the way there.", { coin: 35 })]),
   ], { who: 'watts' }),
-  E('net', /*brush*/ '一张不知多大的网', /*brush*/ '网', '网从左边的天边扯到右边的天边，网眼里挂着月亮、两只靴子、半句话。你的船也在网上了，刚刚发现。', [
-    Q('割开', '折 10 弦韧，顺手摘一样', [O(1, '割到第三个结，整张网叹了一口气，松了。你摘走了那半句话。', { hp: -10, offer: { rar: 0.8 } })]),
-    Q('一个结一个结解', '精进一张；要花很久，会招鱼', [O(1, '解到半夜，手指头自己学会了。底下也围了一圈，看你解。', { up: 1, fight: { kind: 'fish', gift: 'pu', coin: 20 } })]),
-    Q('摘靴子', '两只都是左脚', [O(1, '里头有钱。这世上总有个右脚的人，此刻很不方便。', { coin: 45 })]),
+  E('net', 'The Biggest Net', 'The net goes from one end of the sky to the other. Caught in it so far: the moon, two boots, half a sentence. And, since just now, you.', [
+    Q('Cut your way out', '-10 Line, pick a good Loop', [O(1, 'At the third knot the whole net sighs and lets go. You keep the half sentence. It says, "and that\'s why you never…"', { hp: -10, offer: { rar: 0.8 } })]),
+    Q('Untie it, knot by knot', 'Level up 1 Loop, fight a fish, +20 tickets', [O(1, 'By midnight your fingers can do it on their own. A crowd has come up from below to watch. One of them wants a turn.', { up: 1, fight: { kind: 'fish', gift: 'pu', coin: 20 } })]),
+    Q('Take the boots', "They're both left boots", [O(1, "There's money in the toes. Somewhere out there is a person with two right boots, having a very long day.", { coin: 45 })]),
   ]),
-  E('shen', /*brush*/ '蜃九欠你一份', /*brush*/ '蜃', '雾里亮起一盏灯，蜃九站在灯后头。「客人，上回您落下的那一半影子，小店替您收着，收了些利息。您看是取影子，还是取利息？」', [
-    Q('取利息', '得一件奇物，弦韧上限 -8', [O(1, '他打开匣子。你挑的时候，灯把你照得薄薄的。', { offer: { rar: 1, gift: 'qi', relics: 3 }, hpAdd: -8 })]),
-    Q('取影子', '弦韧上限 +8，回 8', [O(1, '影子贴回脚跟，凉丝丝的。踩实了。', { hpAdd: 8, hp: 8 })]),
-    Q('都不取，赊给他', '65 潮钱', [O(1, '「头一回有人赊给小店。」他想了想，把灯摘下来，换成钱给你。雾里从此黑着。', { coin: 65 })]),
+  E('shen', 'Mirage Has Your Shadow', 'A light comes on in the fog. "You left half your shadow at my place," says Mirage. "I kept it warm for you. Want it back, or want what it\'s worth?"', [
+    Q('"What\'s it worth?"', 'Pick a Gold Record, -8 max Line', [O(1, 'Mirage opens a flat black case. You choose. On the way back to the boat, the light shines through you a little.', { offer: { rar: 1, gift: 'qi', relics: 3 }, hpAdd: -8 })]),
+    Q('"My shadow, please."', '+8 max Line', [O(1, "It clicks back on at the heels. It's cold, and it smells like popcorn. It had a better weekend than you did.", { hpAdd: 8, hp: 8 })]),
+    Q('"Want the other half?"', '+65 tickets', [O(1, '"Nobody has ever asked me that," says Mirage, and pays on the spot. You have no shadow now. It\'s fine. It\'s actually cooler.', { coin: 65 })]),
   ], { who: 'mirage' }),
-  E('birds', /*brush*/ '一树停在海上的鸟', /*brush*/ '鸟', '海中间立着一棵树，没有岛，只有树，落满了鸟。你的船靠过去，它们齐齐让出一根枝，刚好一人宽。', [
-    Q('爬上去坐着', '弦韧 +16，下次三选一多一张', [O(1, '高了三尺，看得见三十里。哪儿有鱼，哪儿有风，哪儿什么也没有，都清清楚楚。', { hp: 16, hum: 1 })]),
-    Q('摘一颗果子', '甜的七成，酸的三成', [O(7, '甜。核里有个小声音说谢谢。', { hpAdd: 7, hp: 7 }), O(3, '酸得你把前天的事都想起来了。', { hp: -6, up: 1 })]),
-    Q('捡鸟落下的东西', '它们收集亮的', [O(1, '铜钱，扣子，一片指甲盖大的鳞。鸟们看着你捡，像看一只不太聪明的鸟。', { coin: 40 })]),
+  E('birds', 'Tree, No Island', "A tree in the middle of the sea. No island, just the tree, full of birds. You pull up. They all shuffle over and leave one branch free. It's your size.", [
+    Q('Climb up and sit', '+16 Line. Next Loop pick: 1 more choice', [O(1, "You can see for miles. Fish over there. Wind over there. Over there, nothing at all. The bird next to you nods. It's been saying so for years.", { hp: 16, hum: 1 })]),
+    Q('Eat the fruit', "7 in 10 it's sweet", [O(7, 'Sweet. The seed says thank you in a tiny voice. You decide not to think about it.', { hpAdd: 7, hp: 7 }), O(3, 'So sour that you remember everything you did last Tuesday, including how to do this properly.', { hp: -6, up: 1 })]),
+    Q('Pick up what the birds dropped', 'They like shiny things', [O(1, "Tickets, a button, half an earring. The birds watch you dig around like you're not a very bright bird.", { coin: 40 })]),
   ]),
-  E('bottle', /*brush*/ '喝了一半的酒', /*brush*/ '酒', '瓶子漂过来，自己停在你手边。瓶口的塞子上刻着一行小字：另一半你来喝。', [
-    Q('喝', '喝多了会怎样，看酒', [O(5, '好酒。月亮下来坐了坐，又上去了。你的手稳得出奇。', { up: 1, hp: 8 }), O(5, '劲儿真大。你跟船锚讲了半宿的道理，它赢了。', { hp: 12, curse: 1 })]),
-    Q('倒进海里，算是敬了', '会有东西来谢你', [O(1, '酒化开，底下有个影子转了一圈，把一样东西顶到你船边，摇摇晃晃地走了。', { offer: { rar: 0.5, gift: 'po' } })]),
+  E('bottle', 'Half a Soda', "A bottle bobs up and stops right by your hand. Somebody drank half of it. The label says THE REST IS YOURS. IT'S VERY FIZZY.", [
+    Q('Drink it', "It's VERY fizzy", [O(5, 'You burp so hard the boat moves. A gull asks to be moved to another table. Your hands have never been this steady.', { up: 1, hp: 8 }), O(5, "You hiccup for six hours. You try to explain it to the anchor. The anchor isn't impressed.", { hp: 12, curse: 1 })]),
+    Q('Share it with the sea', 'Somebody might say thanks', [O(1, 'The whole sea burps. A shadow does one happy lap around your boat, bumps something up against the side and wobbles off.', { offer: { rar: 0.5, gift: 'po' } })]),
   ]),
-  E('signpost', /*brush*/ '写着「天涯」的木牌', /*brush*/ '涯', '水面上插着一块木牌，写着「天涯」。箭头朝前。你往前划了一刻钟，又看见它，还是那块，箭头还是朝前。', [
-    Q('把箭头拨一下', '弦韧 -5，看它带你去哪儿', [O(5, '水从牌子底下绕了个弯。你到了一个地图上没有的角落，有人在那儿放了东西，等你很久了。', { hp: -5, offer: { rar: 1.1 } }), O(5, '你到了一个地图上没有的角落。有鱼在那儿，等你很久了。', { hp: -5, fight: { kind: 'elite', gift: 'qi', coin: 30 } })]),
-    Q('在背面写一句话', '多一次重掷', [O(1, '你写：「我来过，鱼挺好。」底下已经有很多行了，最上头一行的字，有点眼熟。', { reroll: 1, hp: 6 })]),
-    Q('拔下来当柴', '弦韧 +18', [O(1, '烧起来很暖和，带一点松香。第二天早上，前头又立着一块。', { hp: 18 })]),
+  E('signpost', 'The End, 1 Mile', 'A signpost in the water says THE END, 1 MILE, with an arrow pointing ahead. You sail a mile. Same sign. The arrow is still pointing ahead.', [
+    Q('Turn the arrow', '-5 Line, and see where you end up', [O(5, "The sea takes a left. You're in a corner that isn't on any map. There's a package here with your name on it, and a lot of dust on that.", { hp: -5, offer: { rar: 1.1 } }), O(5, "The sea takes a left. You're in a corner that isn't on any map. Somebody lives here, and you didn't call first.", { hp: -5, fight: { kind: 'elite', gift: 'qi', coin: 30 } })]),
+    Q('Write something on the back', '+1 reroll, +6 Line', [O(1, 'You write "Good fish. Long drive." There are lots of notes back there. You know the handwriting on the very first one.', { reroll: 1, hp: 6 })]),
+    Q('Use it for firewood', '+18 Line', [O(1, "It burns warm and smells like pine. In the morning there's another one up ahead.", { hp: 18 })]),
   ]),
-  E('shadowfish', /*brush*/ '一条鱼的影子', /*brush*/ '影', '一个鱼的影子贴在水底慢慢走，水面上什么也没有。它绕着你的船转圈，像在等你先开口。', [
-    Q('把自己的影子给它一半', '沾一件晦气，得两份东西', [O(1, '两个影子叠在一起，厚了一层。它高兴得打了个挺，把整片水的亮都带走了，又还回来一些。', { curse: 1, offer: { rar: 1.3, gift: 'po' }, up: 1 })]),
-    Q('跟着它走', '它往深处去', [O(1, '走到最深的地方，影子停下来，鱼追上来了。原来是影子先到。', { fight: { kind: 'elite', gift: 'po', coin: 25 } })]),
-    Q('朝它挥挥手', '弦韧 +10', [O(1, '它也挥了挥。它没有手，所以挥的是全身。', { hp: 10 })]),
+  E('shadowfish', 'Shadow, No Fish', "A fish shadow slides over the sand. You look up. No fish. It circles your boat twice, like it wants to ask you something but it's shy.", [
+    Q('Give it half your shadow', 'A Loop pick, a level up, and a Jinx', [O(1, 'It tries yours on. It has legs now! It runs, really runs, all the way around your boat, and gives you everything in its pockets.', { curse: 1, offer: { rar: 1.3, gift: 'po' }, up: 1 })]),
+    Q('Follow it', 'Fight a Diva, +25 tickets', [O(1, 'It takes you to the deepest spot and stops. Ten seconds later the fish shows up, out of breath. The shadow just got here first.', { fight: { kind: 'elite', gift: 'po', coin: 25 } })]),
+    Q('Wave', '+10 Line', [O(1, "It waves back. It hasn't got hands, so it uses everything.", { hp: 10 })]),
   ], { layer: [1, 2] }),
-  E('grandma', /*brush*/ '岸上有人在晒被子', /*brush*/ '被', '前面有一小截岸，只有晒被子那么长。竹竿架着一床蓝底白花的被子，被子后头有人哼歌，只看得见一双布鞋。你喊了一声，歌停了。', [
-    Q('把船划过去', '划了很久', [O(1, '岸没有近，被子倒是飘过来了，盖了你一身太阳味。等你掀开，岸不在了，被角缝着一小截弦。', { hp: 24, hpAdd: 5 })]),
-    Q('接着哼她停下的那一句', '精进一张，下次三选一多一张', [O(1, '你不知道自己怎么会的。被子后头的人笑了一声，把剩下半句也哼完了，然后收被子，回家。', { up: 1, hum: 1 })]),
+  E('grandma', 'Laundry Day', "A bit of shore, just as long as a clothesline. Somebody's humming behind a yellow sheet. All you can see is flip-flops. You yell hi. The humming stops.", [
+    Q('Row over there', 'It takes a while', [O(1, "The shore won't get any closer, but the sheet blows off and lands on your head. It smells like sun. You fight your way out. No shore. There's string in the hem.", { hp: 24, hpAdd: 5 })]),
+    Q('Hum the next line', 'Level up 1 Loop. Next Loop pick: 1 more choice', [O(1, "You don't know how you know it. Somebody laughs behind the sheet and finishes the song with you. Then they fold the laundry and go home.", { up: 1, hum: 1 })]),
   ], { layer: [2] }),
-  E('queue', /*brush*/ '排队的螃蟹', /*brush*/ '蟹', '一百来只螃蟹在礁石上排队，横着排的。队头什么也没有，最前面那只说它也不知道，它来的时候就已经在排了。', [
-    Q('排上', '等得起就有', [O(6, '排到天黑，轮到你了。队头是个洞，洞里伸出来一只钳子，递给你一张纸，又缩回去。后头的都鼓起了掌。', { offer: { rar: 0.9, gift: 'bian' } }), O(4, '排到天黑，轮到你了。队头说今天的发完了。你拿到一个号。', { coin: 25, hum: 1 })]),
-    Q('插队', '你要想清楚', [O(3, '它们横着走，追不上竖着走的。', { offer: { rar: 0.9 } }), O(7, '一百来只，两百来把钳子。', { hp: -13, coin: 20 })]),
-    Q('在旁边卖板凳', '得 40 潮钱', [O(1, '螃蟹坐不了板凳，但是都买了。', { coin: 40 })]),
+  E('queue', 'A Hundred Crabs', "A hundred crabs are waiting in line on a reef, sideways. There's nothing at the front. The first crab says the line was already here when it came.", [
+    Q('Get in line', "You've got time", [O(6, "It's dark when your turn comes. The front of the line is a hole. A claw comes out, hands you a record and goes back in. A hundred crabs clap.", { offer: { rar: 0.9, gift: 'bian' } }), O(4, 'It\'s dark when your turn comes. "Sold out," says the hole. You get a few tickets and a number for next time.', { coin: 25, hum: 1 })]),
+    Q('Cut in line', 'Think about it', [O(3, "They run sideways. You run straight. It isn't close.", { offer: { rar: 0.9 } }), O(7, 'A hundred crabs. Two hundred claws. You do the math on your way out.', { hp: -13, coin: 20 })]),
+    Q('Sell them chairs', '+40 tickets', [O(1, "Crabs can't sit on chairs. Every single one of them buys a chair.", { coin: 40 })]),
   ]),
 ];
 export const EVENT_MAP: Map<string, EventDef> = new Map(EVENTS.map((e) => [e.id, e]));

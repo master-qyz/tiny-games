@@ -43,7 +43,7 @@ export interface RunState {
   /** 等着打的那条（奇遇里约的架也放这儿） */ foe?: Foe; foeGift?: Gift; /** 同一位海主或影子跑了几回 */ retry?: number;
   /** 三选一的队列，先看第一份 */ offers: Offer[];
   shop?: { wares: Ware[]; mend: number; swap: number; wash: number; mended?: boolean; ticket?: boolean };
-  event?: { id: string; /** 选过之后的结果文字 */ out?: string; got?: string[] };
+  event?: { id: string; /** 选过之后的结果文字 */ out?: string; got?: string[]; /** 与 got 对齐：这一条是坏事。界面据此上色，别去认文字 */ bad?: boolean[] };
   rest?: { used?: string };
   rerolls: number; /** 下一份三选一的加成（哼一段） */ hum: number; noMercy?: boolean;
   tally: { fights: number; elites: number; lords: number; sec: number; perfects: number; misses: number; chain: number; big: number; coin: number; picks: number; events: string[]; lost: number };

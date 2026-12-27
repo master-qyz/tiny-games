@@ -78,7 +78,7 @@ const yinlei = active(S, 'jl.yinlei', 'Live Wire', ['Surge Protector', 'Follow S
   (c) => (c.buffStacks('jl.zhen') || stamLeft(c) < 0.12 ? 0 : has(moving(c), 'electric') && lvOf(c, 'jl.yinlei') === 3 ? 0.95 : 0.58), { fx: 'thunder.trail' });
 
 const W = { dmg: [3.2, 3.8, 0.58, 1.8] };
-const leiting = active(S, 'jl.leiting', 'Thunderclap', ['Drum Solo', 'Power Bank'], 50, 22, ['damage', 'thunder'],
+const leiting = active(S, 'jl.leiting', 'Thunderclap', ['Drum Solo', 'Spare Battery'], 50, 22, ['damage', 'thunder'],
   (lv) => (lv === 3 ? T`5 bolts, 0.8s apart, ${W.dmg[2]!} damage each. {strike} right after one for +0.6 damage and 3 {guard} damage.`
     : lv === 4 ? T`Wait a second, then ${W.dmg[3]!} damage and a full 12 Charge. Setting it off is your job.` : T`Look up, wait a second: ${v(lv, W.dmg)} damage and ${lv === 1 ? 7 : 9} {guard} damage.`),
   (c, lv) => {
@@ -146,7 +146,7 @@ export const VOLT = pack(S, {
   like: ['hoist', 'breath', 'unwind'], hate: ['bow', 'still', 'tune', 'doubt'],
   fear: 'Jumpers and wave skippers: out of the water, nothing to zap. Singers and fakers just wait for your itchy hand.',
   routes: [
-    { name: 'Early Bird', text: 'Cut in Line answers almost everything, Snap Back gets the rest, and every PERFECT rings the Sky Hotline.', core: ['jl.qiangxian', 'jl.dianguang', 'jl.dianche', 'jl.heart'] },
+    { name: 'Called It', text: 'Cut in Line answers almost everything, Snap Back gets the rest, and every PERFECT rings the Sky Hotline.', core: ['jl.qiangxian', 'jl.dianguang', 'jl.dianche', 'jl.heart'] },
     { name: 'Fully Charged', text: 'Static Socks and Live Wire stack Charge to 20. Goosebumps crits. Blow the Fuse on the BREAK.', core: ['jl.xudian', 'jl.ganying', 'jl.pili', 'jl.yudian'] },
     { name: 'Ding-Dong Ditch', text: 'Ring the Doorbell so it never rests. More moves, more answers, more booms.', core: ['jl.jingzhe', 'jl.jianwei', 'jl.cuiku'] },
   ],

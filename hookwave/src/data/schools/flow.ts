@@ -147,7 +147,7 @@ export const FLOW = pack(S, {
   name: t('Flow|~style'), motto: "Let it run. It's only running out of breath.", color: '#3f9fb5', ink: '#123c47',
   desc: '{give} to build Tide, {reel} to send it crashing back. The harder the fish runs, the bigger your wave.',
   like: ['give', 'oppose'], hate: ['pluck', 'pump', 'chase'],
-  fear: "Fish that charge you or hug the bottom: no running, no Tide. Small fry are in the boat before the wave gets going.",
+  fear: "Fish that charge or hug the bottom: no running, no Tide. Small fry are in the boat before the wave starts.",
   routes: [
     { name: 'The Long Line', text: 'Low Tide sends the fish 50 m out. Long Way Round loves that. Go With It wears it down while you watch.', core: ['ls.yinchao', 'ls.yuanliu', 'ls.yiyi', 'ls.heart'] },
     { name: 'Surf Report', text: 'Full Moon in, Wipeout out. Second Wave tops you up. Save the Three-Wave Set for a BREAK.', core: ['ls.yinchao', 'ls.chaoxin', 'ls.houlang', 'ls.huitou'] },

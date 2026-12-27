@@ -8,20 +8,40 @@ import { createProgress } from '../src/sim/progress';
 import { registry } from '../src/sim/build';
 import { EVENTS, TIERS, autoRun, botStart, buyToken, closeExpedition, createExpedition, expeditionOf, heatOf, levelOf, makeMap, pool, restoreExpedition, settle, startExpedition, tokenGoods, viewCard, type Run, type RunState } from '../src/sim/expedition';
 import { rollCards, take } from '../src/sim/expedition/deck';
-import { makeFoe } from '../src/sim/expedition/foes';
+import { GIANT_ZONE, makeFoe } from '../src/sim/expedition/foes';
+import { GOODS, RELIC_THEMES, THEMES } from '../src/data/boons';
+import { REGIONS } from '../src/data/regions';
+import { CJK, lint } from '../tools/textrules';
 
 const result = (r: Run, o: Partial<FightResult> = {}): FightResult => ({ outcome: 'landed', time: 40, links: [{ inst: r.foe()!.fish, q: 1 }] as never, quality: 1, perfects: 3, goods: 1, misses: 1, maxCombo: 3, techs: {}, minLineHp: 50, damageBySrc: {}, postureBySrc: {}, healBySrc: {}, procs: {}, casts: {}, phase: 1, end: { hp: r.s.hp - 6, hpMax: r.hpMax, jin: 40, res: {}, store: {} }, ...o } as FightResult);
 /** 不真打，按假战果把一趟推到底 */
 const rush = (r: Run, lose = 99) => { let n = 0; return autoRun(r, 1, { fight: () => { const w = n++ < lose; return result(r, w ? {} : { outcome: 'snapped', end: { hp: 0, hpMax: 100, jin: 0, res: {}, store: {} } }); } }); };
 
+/** 占位小图标按两个字符算 */
+const wide = (x: string) => x.replace(/\{[a-z]+\}/g, '  ').length;
+const copy = (x: string, id: string, max: number) => { expect(x.length, id).toBeGreaterThan(1); expect(wide(x), `${id} 太长：${x}`).toBeLessThanOrEqual(max); expect(x, id).not.toMatch(CJK); expect(lint({ k: x, at: id }).map((q) => q.why), `${id}: ${x}`).toEqual([]); };
+
 describe('远航：内容', () => {
+  it('文字：英文、不超长、没有禁词，代价与好处说在前头', () => {
+    for (const r of RELICS) { copy(r.name, r.id, 24); copy(r.gain, r.id, 110); copy(r.cost, r.id, 110); } for (const c of CURSES) { copy(c.name, c.id, 24); copy(c.text, c.id, 110); } for (const [id, g] of Object.entries(GOODS)) { copy(g.name, id, 24); copy(g.text, id, 110); }
+    for (const d of EXP_RODS) { copy(d.name, d.id, 24); copy(d.text, d.id, 110); } for (const x of TIERS) { copy(x.name, x.name, 24); copy(x.text, x.name, 110); } for (const x of THEMES) copy(x.name, x.id, 40);
+    for (const e of EVENTS) { copy(e.name, e.id, 40); copy(e.text, e.id, 160); for (const c of e.choices) { copy(c.label, e.id, 60); copy(c.note, e.id, 60); for (const o of c.out) copy(o.text, e.id, 160); } }
+    for (const list of [RELICS, CURSES, EVENTS, TIERS]) expect(new Set(list.map((x) => x.name)).size).toBe(list.length);
+    // 好处代价写在 note 里的数字要对得上：数目固定的那些
+    for (const e of EVENTS) for (const c of e.choices) if (c.out.length === 1) { const f = c.out[0]!.fx, n = (c.note.match(/[+-]?\d+ (?=max Line|Line|tickets)/g) ?? []).map((x) => Math.abs(Number(x))), has = [f.hp, f.hpAdd, f.coin, f.fight?.coin].map((x) => Math.abs(x ?? 0)); for (const x of n) expect(has, `${e.id}: ${c.note}`).toContain(x); if (f.curse) expect(c.note, e.id).toMatch(/Jinx/); if (f.fight?.kind === 'elite') expect(c.note, e.id).toMatch(/Diva/); }
+  });
+  it('卡片的路数认得出来：奇物按源文，天物的地盘按 id', () => {
+    expect(RELIC_THEMES.get('r:hongxian')).toContain('red'); expect(RELIC_THEMES.get('r:zuizhou')).toEqual(['mind', 'tangle']); expect(RELIC_THEMES.get('r:wulun')).toContain('strike');
+    const r = createExpedition({ school: 'frost', seed: 9 }); expect(pool(r.s).filter((x) => viewCard(r.s, x.c).syn.some((q) => q.startsWith('Goes with'))).length, '相应太少，正则跟说明脱节了').toBeGreaterThan(10);
+    for (const [sp, z] of Object.entries(GIANT_ZONE)) expect(Object.values(REGIONS).some((q) => q.giant === sp && q.zones.some((k) => k.id === z && !k.secret)), sp).toBe(true);
+  });
   it('灵机、奇物、奇遇、天阶、晦气的数量与文字', () => {
     const c = countBoons(); expect(c.node + c.form).toBeGreaterThanOrEqual(45); expect(c.relic).toBeGreaterThanOrEqual(15); expect(c.total).toBeGreaterThanOrEqual(90); expect(EVENTS.length).toBeGreaterThanOrEqual(20); expect(TIERS.length).toBe(20); expect(CURSES.length).toBeGreaterThanOrEqual(5); expect(EXP_RODS.length).toBeGreaterThanOrEqual(4);
     expect(new Set(RELICS.map((r) => r.id)).size).toBe(RELICS.length); expect(new Set(EVENTS.map((r) => r.id)).size).toBe(EVENTS.length); for (const r of RELICS) { expect(r.cost.length, r.id).toBeGreaterThan(4); expect(r.gain.length, r.id).toBeGreaterThan(4); } for (const e of EVENTS) { expect(e.choices.length, e.id).toBeGreaterThanOrEqual(2); expect(e.choices.some((x) => !x.need), e.id).toBe(true); }
   });
   it('每一局的灵机池都不少于九十张，且人人看得懂', () => {
     for (const school of SCHOOLS) { const r = createExpedition({ school, seed: 5 }), ids = new Set(pool(r.s).map((x) => x.c.id)); const nodes = new Set([...ids].filter((x) => x[0] === 'n' || x[0] === 'f')).size, souls = [...ids].filter((x) => x[0] === 's').length; expect(r.s.souls.length).toBe(30); expect(souls).toBe(30); expect(ids.size, school).toBeGreaterThanOrEqual(90); expect(nodes).toBeGreaterThanOrEqual(45);
-      for (const x of pool(r.s)) { const v = viewCard(r.s, x.c); expect(v.name && v.desc && v.type && v.ch, x.c.id).toBeTruthy(); expect(v.desc).not.toMatch(/undefined|NaN/); } }
+      for (const x of pool(r.s)) { const v = viewCard(r.s, x.c); expect(v.name && v.desc && v.type && v.ch, x.c.id).toBeTruthy(); expect(v.desc).not.toMatch(/undefined|NaN/); expect(v.name + v.type + v.syn.join(), x.c.id).not.toMatch(CJK); expect(v.ch.length, x.c.id).toBeLessThanOrEqual(2); } }
   });
 });
 
@@ -78,13 +98,13 @@ describe('远航：奇物', () => {
 
 describe('远航：海市与归岛', () => {
   it('买、补、换、洗，钱不够就不行', () => {
-    const r = createExpedition({ school: 'remix', seed: 31 }); for (const n of r.s.map) if (n.row === 0) { n.kind = 'shop'; delete n.foe; } r.s.deck.push({ id: 'c:shishou', lv: 1 }); r.choose(r.choices()[0]!.id); r.s.coin = 0; expect(r.buy(0)).toBe('潮钱不够'); r.s.coin = 900; r.s.hp = 20; const n = r.s.deck.length;
-    expect(r.buy(0)).toBeNull(); expect(r.buy(0)).toBe('没有这件'); expect(r.mend()).toBeNull(); expect(r.s.hp).toBeGreaterThan(30); expect(r.mend()).toBeTruthy(); expect(r.wash('c:shishou')).toBeNull(); expect(levelOf(r.s.deck, 'c:shishou')).toBe(0); const id = r.s.deck.find((d) => d.id[0] === 'n' && registry.passives.has(d.id.slice(2)))!.id; expect(r.swap(id)).toBeNull(); expect(levelOf(r.s.deck, id)).toBe(0); expect(r.s.deck.length).toBeGreaterThanOrEqual(n - 1); r.leave(); expect(r.s.phase).toBe('map');
+    const r = createExpedition({ school: 'remix', seed: 31 }); for (const n of r.s.map) if (n.row === 0) { n.kind = 'shop'; delete n.foe; } r.s.deck.push({ id: 'c:shishou', lv: 1 }); r.choose(r.choices()[0]!.id); r.s.coin = 0; expect(r.buy(0)).toMatch(/tickets/); r.s.coin = 900; r.s.hp = 20; const n = r.s.deck.length;
+    expect(r.buy(0)).toBeNull(); expect(r.buy(0)).toBeTruthy(); expect(r.mend()).toBeNull(); expect(r.s.hp).toBeGreaterThan(30); expect(r.mend()).toBeTruthy(); expect(r.wash('c:shishou')).toBeNull(); expect(levelOf(r.s.deck, 'c:shishou')).toBe(0); const id = r.s.deck.find((d) => d.id[0] === 'n' && registry.passives.has(d.id.slice(2)))!.id; expect(r.swap(id)).toBeNull(); expect(levelOf(r.s.deck, id)).toBe(0); expect(r.s.deck.length).toBeGreaterThanOrEqual(n - 1); r.leave(); expect(r.s.phase).toBe('map');
   });
   it('存进存档、续上、结算、推天阶、换天涯令', () => {
     const p = createProgress(); expect(expeditionOf(p)).toBeNull(); const r = startExpedition(p, { school: 'flow', tier: 9, seed: 5 }); expect(r.s.tier).toBe(1); expect(p.s.expedition.runs).toBe(1); r.choose(r.choices()[0]!.id); const again = createProgress(JSON.parse(p.serialize())); expect(JSON.stringify(expeditionOf(again)!.s)).toBe(JSON.stringify(r.s));
     rush(r); expect(r.s.over!.win).toBe(true); settle(p); settle(p); expect(p.s.expedition).toMatchObject({ best: 1, wins: 1 }); expect(p.s.token).toBe(r.s.over!.token); expect(r.s.over!.token).toBeGreaterThanOrEqual(12); closeExpedition(p); expect(expeditionOf(p)).toBeNull();
-    const g = tokenGoods(p).filter((x) => x.token <= p.s.token)[0]!, had = p.s.token; expect(buyToken(p, g.id)).toBeNull(); expect(p.s.token).toBe(had - g.token); expect(buyToken(p, g.id)).toBe('你已经有了'); expect(tokenGoods(p).find((x) => x.id === g.id)!.owned).toBe(true);
+    const g = tokenGoods(p).filter((x) => x.token <= p.s.token)[0]!, had = p.s.token; expect(buyToken(p, g.id)).toBeNull(); expect(p.s.token).toBe(had - g.token); expect(buyToken(p, g.id)).toMatch(/already/); expect(tokenGoods(p).find((x) => x.id === g.id)!.owned).toBe(true);
     const lost = startExpedition(p, { school: 'heavy', tier: 2, seed: 6 }); expect(lost.s.tier).toBe(2); rush(lost, 2); expect(lost.s.over!.why).toBe('snapped'); closeExpedition(p); expect(p.s.expedition.best).toBe(1);
     const q = createProgress(), x0 = q.s.xp, l0 = q.s.lv; for (let i = 0; i < 5; i++) { const e = startExpedition(q, { school: 'heavy', seed: 7 + i }); if (i > 1) e.choose(e.choices()[0]!.id); e.end(); closeExpedition(q); } expect(q.s.expedition.runs).toBe(5); expect([q.s.xp, q.s.lv, q.s.token], '解缆就归航，不能当经验刷').toEqual([x0, l0, 0]);
   });

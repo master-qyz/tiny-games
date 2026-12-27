@@ -77,7 +77,7 @@ bond('volt', 'drift', 'Storm Chasers', (lv) => T`At 50 Tailwind, {strike} adds $
 bond('volt', 'rig', 'Do Not Touch', (lv) => T`Gadgets burn up to 6 Charge for ${v(lv, [0.2, 0.31])} damage each. A gadget in the water adds 1 Charge every ${v(lv, [3, 2])}s.`, {
   skill(c, e, lv) { if (!isGad(e.tags)) return; const n = c.consume('charge', 6); if (n) { D(c, n * v(lv, [0.2, 0.31]), 'yinxin', ['gadget', 'thunder']); c.fx('fire.burst', 0.8); } }, tick(c, dt, lv) { if (fighting(c) && gadgetsOn(c).length && every(c, 'l', dt, v(lv, [3, 2]))) c.status('charge', 1); },
 });
-bond('volt', 'remix', 'Drum and Boom', (lv) => T`Every {strike} in a Riff: ${v(lv, [0.2, 0.34])} damage, ${v(lv, [1.5, 2.5])} Charge. Answers replay your last Riff at ${pct(v(lv, [0.42, 0.62]))}, every 5s.`, {
+bond('volt', 'remix', /* tl: 仿 drum and bass（鼓打贝斯） */ 'Drum and Boom', (lv) => T`Every {strike} in a Riff: ${v(lv, [0.2, 0.34])} damage, ${v(lv, [1.5, 2.5])} Charge. Answers replay your last Riff at ${pct(v(lv, [0.42, 0.62]))}, every 5s.`, {
   song(c, e, lv) { if (e.echo) return; const n = (c.loadout.songs.find((s) => s.id === e.id)?.seq ?? []).filter((x) => x === 3).length, k = whole(c, 'z', n * v(lv, [1.5, 2.5])); if (n) D(c, n * v(lv, [0.2, 0.34]), 'wafu', ['thunder', 'music']); if (k) c.status('charge', k); },
   counter(c, _e, lv) { const s = lastSong(c); if (s && icd(c, 'e', 5)) c.after(0.3, (k) => echo(k, s, v(lv, [0.42, 0.62]))); },
 });

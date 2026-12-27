@@ -218,7 +218,7 @@ export function noise3(x: number, y: number, z: number): number {
 export const fbm2 = (x: number, y: number, s: number, o = 3) => { let a = 0, k = 0.5, t = 0; for (let i = 0; i < o; i++) { a += noise3(x, s + i * 7.3, y) * k; t += k; x = x * 2.03 + 5.1; y = y * 2.03 + 1.7; k *= 0.5; } return a / t; };
 
 /**
- * 体素光线烘焙：环境遮蔽写入 aM.w，灯笼的暖光写入 aL。屋檐下、栈桥底、巷子里的暗，和夜里灯下的一圈亮，全靠它，运行时零成本。
+ * 体素光线烘焙：环境遮蔽写入 aM.w，灯的暖光写入 aL。屋檐下、栈桥底、巷子里的暗，和夜里灯下的一圈亮，全靠它，运行时零成本。
  * ground：该高度以下视为实心（地面）
  */
 export function bake(g: Geo, o: { cell?: number; dist?: number; rays?: number; ground?: ((x: number, z: number) => number) | null; min?: number; lamps?: Lamp[]; more?: Geo[] } = {}) {

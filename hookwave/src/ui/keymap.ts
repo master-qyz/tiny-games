@@ -33,6 +33,8 @@ const NAME: Record<string, string> = { Space: t('Space|~key'), Enter: t('Enter|~
 export const codeName = (c: string) => NAME[c] ?? c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
 /** 某个动作此刻的键帽字，HUD 里的提示都该用它，改了键才跟着变 */
 export const keyName = (id: KeyId) => codeName(keyOf(id));
+/** 游戏层报来的标准键帽字（'F'、'X'）→ 玩家改过之后的样子；不归这里管的原样返回 */
+export const capOf = (std: string): string => { const id = KEY_IDS.find((k) => codeName(KEYS[k][0]) === std); return id ? keyName(id) : std; };
 /** 正在等玩家按新键：下一颗键交给它，谁也听不到 */
 let grab: ((code: string) => void) | null = null; export const grabKey = (f: typeof grab) => { grab = f; };
 if (typeof addEventListener === 'function') for (const type of ['keydown', 'keyup'] as const) addEventListener(type, (e: KeyboardEvent) => {

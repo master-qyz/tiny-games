@@ -64,7 +64,7 @@ const pobang = active(S, 'cf.pobang', 'Full Send', ['Bumper Boat', 'Slingshot'],
   },
   (c) => { const f = res(c, 'feng'), l = lvOf(c, 'cf.pobang'); return f < 25 ? 0 : clamp((broken(c) ? 0.5 : 0.05) + f / 130 + (l === 4 && c.s.boat.towed ? 0.3 : 0) + (l === 3 && c.s.line.dist <= 12 ? 0.2 : 0)); }, { fx: 'wind.beam' });
 
-const updraft = active(S, 'cf.updraft', 'Updraft', ['Big Air', 'Pet Tornado'], 50, 22, ['wind', 'damage', 'control'],
+const updraft = active(S, 'cf.updraft', 'Elevator', ['Big Air', 'Pet Tornado'], 50, 22, ['wind', 'damage', 'control'],
   (lv) => (lv === 4 ? t('A small tornado sits on it for 9s: 0.42 damage and +4 Tailwind a second. No diving allowed.')
     : plus(T`A waterspout lifts it up: ${v(lv, [3.4, 4.2, 2.6])} damage, ${lv === 1 ? 5 : 7} {guard} damage. A dive is cancelled.`, lv === 3 && t('It has to jump. For 5s: 40% wider timing, +35% {guard} damage.'))),
   (c, lv) => {
@@ -97,7 +97,7 @@ const passives: Passive[] = [
   passive(S, 'cf.zuofeng', 'Window Seat', (lv) => T`At 50 Tailwind or more: +${pct(v(lv, [0.05, 0.09]))} damage and ${pct(v(lv, [0.06, 0.12]))} faster {reel}.`, {
     hooks: { modDamage(c, d, lv) { if (res(c, 'feng') >= 50) d.inc += v(lv, [0.05, 0.09]); }, tick(c, _d, lv) { if (res(c, 'feng') >= 50 && icd(c, 'b', 0.9)) c.buff('cf.zuofeng', t('Window Seat'), 1.2, { mods: { reel: { mul: 1 + v(lv, [0.06, 0.12]) } } }); } },
   }),
-  passive(S, 'cf.shunshou', 'Free Ride', (lv) => T`While it tows you: +${v(lv, [1.5, 2.6])} {hype} and +${v(lv, [0.8, 1.4])} {line} a second. Even a small tug gives you 40% of that.`, {
+  passive(S, 'cf.shunshou', 'Hitchhiker', (lv) => T`While it tows you: +${v(lv, [1.5, 2.6])} {hype} and +${v(lv, [0.8, 1.4])} {line} a second. Even a small tug gives you 40% of that.`, {
     hooks: { tick(c, dt, lv) { if (c.s.phase !== 'fight') return; const k = c.s.boat.towed ? 1 : c.s.boat.speed > 0.6 || c.s.line.reelSpeed < -1.5 ? 0.4 : 0; if (k && every(c, 't', dt, 1)) { c.jin(v(lv, [1.5, 2.6]) * k); c.heal(v(lv, [0.8, 1.4]) * k); } } },
   }),
   passive(S, 'cf.jiezhuang', 'Fender Bender', (lv) => plus(T`Any bump with a boat or a rock costs the fish ${v(lv, [9, 15])} {guard} and ${v(lv, [0.6, 1])} damage.`, t('Give, Chase and Steer answers do half that.')), {
@@ -128,7 +128,7 @@ export const DRIFT = pack(S, {
   like: ['give', 'steer', 'chase'], hate: ['pluck', 'pump', 'still'],
   fear: "Homebodies. If it hides in a hole or sits on the bottom, there's no wind down there.",
   routes: [
-    { name: 'Joyride', text: 'For big fish that run. Free Ride fills your {hype}, Slingshot uses its own speed against it.', core: ['cf.shunshou', 'cf.pobang', 'cf.jiezhuang', 'cf.heart'] },
+    { name: 'Joyride', text: 'For big fish that run. Hitchhiker fills your {hype}, Slingshot uses its own speed against it.', core: ['cf.shunshou', 'cf.pobang', 'cf.jiezhuang', 'cf.heart'] },
     { name: 'Wide Open', text: 'Bigger Sail and Lucky Flag keep Tailwind at 100, so Liftoff and Window Seat never switch off.', core: ['cf.zhangfan', 'cf.qiangshang', 'cf.liezi', 'cf.qingping'] },
     { name: 'Parked', text: 'Drag Your Feet plus Pet Tornado and it spins in one spot. Tries to run? Whoa There.', core: ['cf.paomao', 'cf.updraft', 'cf.wenduo'] },
   ],

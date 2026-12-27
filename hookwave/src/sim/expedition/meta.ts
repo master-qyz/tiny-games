@@ -3,6 +3,7 @@ import type { RegionId, SchoolId, SpeciesId } from '../../core/types';
 import { clamp } from '../../core/math';
 import { hash } from '../../core/rng';
 import type { Progress } from '../progress/api';
+import { t } from '../../i18n';
 import { EXP_RODS, RELICS, registryHas, spName } from '../../data/boons';
 import type { RunState } from './api';
 import { Run } from './run';
@@ -40,15 +41,15 @@ export function closeExpedition(p: Progress): void { settle(p); delete p.s.exped
 // ───── 天涯令 ─────
 /** 只在远航里才遇得到的魄：海主与灵一级的，别处要熬很久 */
 export const SOUL_GOODS: { sp: SpeciesId; token: number }[] = [{ sp: 'trumpetfish', token: 8 }, { sp: 'pixelfish', token: 12 }, { sp: 'fairweather', token: 12 }, { sp: 'graffitisole', token: 12 }, { sp: 'gulliver', token: 16 }, { sp: 'kickdrum', token: 20 }, { sp: 'mirrorball', token: 20 }, { sp: 'icebreaker', token: 22 }].filter((q) => registryHas(q.sp));
-export interface TokenGood { id: string; name: string; text: string; cost?: string; token: number; group: '行竿' | '奇物' | '魄'; owned: boolean; sp?: SpeciesId; look?: string; ch?: string }
+export interface TokenGood { id: string; name: string; text: string; cost?: string; token: number; group: 'rod' | 'record' | 'sample'; owned: boolean; sp?: SpeciesId; look?: string; ch?: string }
 export function tokenGoods(p: Progress): TokenGood[] {
   return [
-    ...EXP_RODS.filter((r) => r.token).map((r): TokenGood => ({ id: 'exp:rod:' + r.id, name: r.name, text: r.text, token: r.token, group: '行竿', owned: has(p, 'exp:rod:' + r.id), look: r.look })),
-    ...RELICS.filter((r) => r.token).map((r): TokenGood => ({ id: 'exp:' + r.id, name: r.name, text: r.gain, cost: r.cost, token: r.token!, group: '奇物', owned: has(p, 'exp:' + r.id), ch: r.ch })),
-    ...SOUL_GOODS.map((q): TokenGood => ({ id: 'exp:soul:' + q.sp, name: spName(q.sp), text: '远航里能遇上它的魄。', token: q.token, group: '魄', owned: has(p, 'exp:soul:' + q.sp) || p.soulRank(q.sp) > 0, sp: q.sp })),
+    ...EXP_RODS.filter((r) => r.token).map((r): TokenGood => ({ id: 'exp:rod:' + r.id, name: r.name, text: r.text, token: r.token, group: 'rod', owned: has(p, 'exp:rod:' + r.id), look: r.look })),
+    ...RELICS.filter((r) => r.token).map((r): TokenGood => ({ id: 'exp:' + r.id, name: r.name, text: r.gain, cost: r.cost, token: r.token!, group: 'record', owned: has(p, 'exp:' + r.id), ch: r.ch })),
+    ...SOUL_GOODS.map((q): TokenGood => ({ id: 'exp:soul:' + q.sp, name: spName(q.sp), text: t('Its Sample can show up in Freestyle.'), token: q.token, group: 'sample', owned: has(p, 'exp:soul:' + q.sp) || p.soulRank(q.sp) > 0, sp: q.sp })),
   ];
 }
 /** 换一样。返回不能的原因 */
 export function buyToken(p: Progress, id: string): string | null {
-  const g = tokenGoods(p).find((x) => x.id === id); if (!g) return '没有这样东西'; if (g.owned) return '你已经有了'; if (p.s.token < g.token) return '天涯令不够'; p.run({ c: 'gain', token: -g.token }); p.s.expedition.unlocks.push(id); return null;
+  const g = tokenGoods(p).find((x) => x.id === id); if (!g) return t("That's not on the shelf."); if (g.owned) return t('You already have it.'); if (p.s.token < g.token) return t('Not enough Stamps.'); p.run({ c: 'gain', token: -g.token }); p.s.expedition.unlocks.push(id); return null;
 }

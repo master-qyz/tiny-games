@@ -45,7 +45,7 @@ export const HUSH: Species[] = [
     moves: [{ id: 'suction', p: { n: 3 } }, { id: 'listen', w: 0.7 }, { id: 'cut', w: 0.4 }],
     strings: [{ seq: ['listen', 'suction'] }], motif: { notes: [0, 0, 0], beats: [1, 1, 2], bpm: 50, timbre: 'drum' },
     look: { body: 'gar', h: 0.13, w: 0.11, head: 0.22, jaw: 0.3, eye: 0.7, tail: 'fork', tailSize: 1.2, dorsal: { shape: 'triangle', size: 0.8, at: 0.45 }, pectoral: 1.8, pelvic: 3, col: { back: [0.05, 0.055, 0.075], side: [0.5, 0.56, 0.66], belly: [0.88, 0.92, 0.95], fin: [0.8, 0.86, 0.92], accent: [0.95, 0.035, 0.07] }, pat: { kind: 'bands', scale: 3, amt: 0.8, col: [0.02, 0.022, 0.03] }, extras: ['streamers'], glow: { col: [2.8, 0.35, 0.5], amt: 0.7, kind: 'spots' }, shine: 0.5, swim: { freq: 0.4, amp: 0.4 } },
-    value: 1, tactic: 'It stands on three long fins, steadier than your kitchen table. When it goes still, HANDS OFF. When it gets heavy, LEAN back, then REEL on the way down. Three rounds and it lifts.', lore: "It stands on the bottom, faces the current, and waits for dinner to bump into it. It once waited six years for a shrimp. It says you can't rush service.",
+    value: 1, tactic: 'It stands on three long fins, steadier than your kitchen table. When it goes still, HANDS OFF. When it gets heavy, haul it up a little, REEL while the rod drops, and do it again. Third time, it lifts.', lore: "It stands on the bottom, faces the current, and waits for dinner to bump into it. It once waited six years for a shrimp. It says you can't rush service.",
   },
   {
     id: 'fossilfish', name: 'Fossil Fish', epithet: 'Nothing left to lose', regions: ['hush'], tier: 4, rarity: 2, clan: 'abyss', len: [0.5, 1], k: 0.004,
@@ -77,7 +77,7 @@ export const HUSH: Species[] = [
     moves: [{ id: 'roll' }, { id: 'zigzag', w: 0.8, p: { flip: 3, hold: 0.45 } }, { id: 'headshake', w: 0.4 }, { id: 'twist', from: 2 }],
     strings: [{ seq: ['zigzag', 'roll'] }, { seq: ['headshake', 'twist'], from: 2 }], motif: { notes: [1, 4, 2, 4], beats: [0.5, 0.25, 0.75, 0.5], bpm: 92, timbre: 'pluck' },
     look: { body: 'shark', h: 0.24, w: 0.16, head: 0.26, snout: 0.2, eye: 1.8, tail: 'pointed', tailSize: 1.6, dorsal: { shape: 'spiny', size: 1.2, at: 0.3 }, pectoral: 2, col: { back: [0.1, 0.11, 0.15], side: [0.5, 0.55, 0.65], belly: [0.88, 0.92, 0.95], fin: [0.05, 0.055, 0.075], eye: [0.9, 0.94, 0.95] }, pat: { kind: 'net', scale: 4, amt: 0.95, col: [0.95, 0.035, 0.07] }, shine: 0.55, glow: { col: [2.8, 0.3, 0.45], amt: 0.9, kind: 'pattern' }, swim: { freq: 0.7 } },
-    value: 1.5, tactic: 'Those lines on its side are seams. One stitch left, one stitch right, so LEAN against each. When it rolls, LEAN in circles the other way. Halfway through it doubles back. You do too.', lore: "Ghost sharks are older than most mountains and really do look sewn together. This one does its own sewing. It's been practicing for ages and it's still terrible, so it keeps starting over.",
+    value: 1.5, tactic: 'Those lines on its side are seams. One stitch left, one stitch right, so LEAN against each. When it rolls, LEAN in circles to unroll it. Halfway through it doubles back. You do too.', lore: "Ghost sharks are older than most mountains and really do look sewn together. This one does its own sewing. It's been practicing for ages and it's still terrible, so it keeps starting over.",
   },
   {
     id: 'shadowray', name: 'Shadow Ray', epithet: 'Filling in for your shadow', regions: ['hush'], tier: 6, rarity: 4, clan: 'spirit', len: [1.6, 3], k: 0.006,
@@ -93,7 +93,7 @@ export const HUSH: Species[] = [
     moves: [{ id: 'armor', p: { n: 7, gap: 0.6 } }, { id: 'listen', w: 0.6 }, { id: 'roll', w: 0.5, p: { turns: 1.5 } }, { id: 'deadweight', from: 2 }],
     strings: [{ seq: ['listen', 'armor'] }, { seq: ['roll', 'deadweight'], from: 2 }], motif: { notes: [0, 0], beats: [4, 4], bpm: 40, timbre: 'voice' },
     look: { body: 'puffer', h: 0.82, w: 0.82, eye: 0, jaw: 0, tail: 'round', tailSize: 0.3, dorsal: { shape: 'none' }, pectoral: 0.3, pelvic: 0, col: { back: [0.8, 0.85, 0.9], side: [0.88, 0.91, 0.94], belly: [0.93, 0.95, 0.95], fin: [0.95, 0.035, 0.07] }, pat: { kind: 'mottle', scale: 30, amt: 1, col: [0.03, 0.032, 0.045] }, shine: 0.3, irid: 0.2, glow: { col: [1.8, 2, 2.4], amt: 0.5, kind: 'pattern' }, swim: { freq: 0.3, amp: 0.3 } },
-    value: 2, tactic: "No eyes, no mouth, no way in. Keep the line tight and STRIKE seven times at one steady pace. Don't rush the last one. It only sinks, it never runs. The one in a hurry is you.", lore: 'It sounds like rain on a roof, all day long. Old Backbeat houses had one in a tub by the crib, and babies slept right through winter. Nobody has ever found its face.',
+    value: 2, tactic: "No eyes, no mouth, no way in. So no slack, and STRIKE seven times at one steady pace. Don't rush the last one. It only sinks, it never runs. The one in a hurry is you.", lore: 'It sounds like rain on a roof, all day long. Old Backbeat houses had one in a tub by the crib, and babies slept right through winter. Nobody has ever found its face.',
   },
   {
     id: 'blinkmarlin', name: 'Blink Marlin', epithet: 'Left. No, right. No, left.', regions: ['hush'], tier: 7, rarity: 4, clan: 'bill', len: [4, 6.2], k: 0.006,

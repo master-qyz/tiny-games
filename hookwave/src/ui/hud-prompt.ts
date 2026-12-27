@@ -59,7 +59,7 @@ export class PromptView {
   private follow(p: Pt, key: unknown, dt: number, out = 146, want = 0) {
     const s = this.L.safe, cx = (s.l + s.r) / 2, vis = p[2] > 0, px = vis ? p[0] : cx, py = vis ? p[1] : (s.t + s.b) / 2, fx = clamp(px, s.l - 90, s.r + 90), fresh = key !== this.id;
     if (fresh) { this.id = key; const ok = (d: number) => (d > 0 ? s.r - fx : fx - s.l) > out * this.k * 0.92; this.side = want && ok(want) ? want : ok(this.side) ? this.side : s.r - fx >= fx - s.l ? 1 : -1; }
-    const tx = clamp(fx + this.side * out * this.k, s.l, s.r), ty = clamp(py - 8 * this.k, s.t, Math.max(s.t, s.b - this.lift)); if (fresh && this.a < 0.1) { this.x = tx; this.y = ty; } else { this.x = damp(this.x, tx, 7, dt); this.y = damp(this.y, ty, 7, dt); }
+    const tx = clamp(fx + this.side * out * this.k, s.l, s.r), /* 有字幕时，盘下的词、拍点横道与键帽都要落在字幕上方 */ room = this.lift ? this.lift + (this.L.touch ? 0 : 36 + (this.el.classList.contains('lane') ? 30 : 0)) * this.k : 0, ty = clamp(py - 8 * this.k, s.t * (room ? 0.86 : 1), Math.max(s.t * (room ? 0.86 : 1), s.b - room)); if (fresh && this.a < 0.1) { this.x = tx; this.y = ty; } else { this.x = damp(this.x, tx, 7, dt); this.y = damp(this.y, ty, 7, dt); }
     // 鱼出画：盘停在屏边，长出一条指向它的尾巴
     const W = innerWidth, H = innerHeight, gone = !vis || p[0] < 8 || p[0] > W - 8 || p[1] < 8 || p[1] > H - 8; this.off = damp(this.off, gone ? 1 : 0, 12, dt); this.offA = Math.atan2(p[1] - this.y, p[0] - this.x);
   }

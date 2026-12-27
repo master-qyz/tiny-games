@@ -37,7 +37,7 @@ export function missing(c: FightCtx, max: number): Note[] | null {
 }
 
 // ───── 主动 ─────
-const tiaozhen = active(S, 'zy.tiaozhen', 'Autotune', ['Key Change', 'Locked In'], 20, 8, ['music'],
+const tiaozhen = active(S, 'zy.tiaozhen', 'Autotune', ['Perfect Pitch', 'Locked In'], 20, 8, ['music'],
   (lv) => plus(lv === 3 ? t('Plays the last 2 notes of the Riff you started. No Riff started? Nothing happens.') : t('Plays the last note of the Riff you started. No Riff started? Nothing happens.'),
     lv === 2 ? t('+5 {hype}.') : lv === 4 ? t('For 8s, repeating a Riff never makes it weaker.') : ''),
   (c, lv) => { const m = missing(c, lv === 3 ? 2 : 1); if (!m) return false; if (lv === 4) c.buff('zy.dingxian', t('Locked In'), 8); let at = 0, last = c.s.notes[c.s.notes.length - 1]; for (const n of m) { if (n === last) at += 0.27; if (at) c.after(at, (k) => k.note(n)); else c.note(n); last = n; at += 0.12; } if (lv === 2) c.jin(5); c.fx('sound.mark', 0.8); },
@@ -55,7 +55,7 @@ const raoliang = active(S, 'zy.raoliang', 'Replay', ['Stuck in Your Head', 'Oldi
   (c, lv) => { const a = lastSong(c); if (!a) return false; if (lv === 3) { for (let i = 0; i < 3; i++) c.after(0.1 + 2 * i, (k) => echo(k, a, 0.38)); } else { echo(c, a, v(lv, [0.8, 1, 0, 0.65])); const b = lastSong(c, 1); if (lv === 4 && b) c.after(0.5, (k) => echo(k, b, 0.65)); } add(c, 'yun', 1); c.fx('sound.chain', 1); },
   (c) => { const a = lastSong(c); return !a ? 0 : a === 'rainyday' ? (hpf(c) < 0.6 ? 0.8 : 0.1) : a === 'deepbreath' ? 0.15 : broken(c) ? 0.95 : ['lastcall', 'headbanger', 'longroad', 'standingovation', 'divebomb', 'callresponse'].includes(a) ? 0.8 : 0.45; }, { fx: 'sound.chain' });
 
-const shimian = active(S, 'zy.shimian', 'Shredding', ['Creepy Solo', 'Double Time'], 35, 14, ['music', 'damage'],
+const shimian = active(S, 'zy.shimian', 'Shredding', ['Creepy Solo', 'Fast Forward'], 35, 14, ['music', 'damage'],
   (lv) => plus(T`For ${v(lv, [7, 8, 8, 10])}s every note you play does ${v(lv, [0.08, 0.1, 0.08, 0.09])} damage and 0.6 {guard} damage. Starts with 0.7 damage.`,
     lv === 3 ? t('Every 4th note: 1 Stage Fright, 1 Winded.') : lv === 4 ? t('+0.8 {hype} per note.') : ''),
   (c, lv) => { c.buff('zy.shimian', t('Shredding'), v(lv, [7, 8, 8, 10])); c.damage(0.7, 'zy.shimian', { tags: [S, 'skill'] }); c.fx('sound.field', 1); },
@@ -79,7 +79,7 @@ const passives: Passive[] = [
     hooks: { song(c, e, lv) { const m = moving(c); if (e.echo || !m || m.grade || (lv < 2 && m.phase !== 'act') || c.s.t < (c.mem.cd ?? 0)) return; if (c.interrupt('counter', 'perfect')) { c.mem.cd = c.s.t + v(lv, [12, 8]); if (lv > 1) c.jin(6); c.fx('sound.shield', 1); } } },
   }),
   passive(S, 'zy.zhifa', 'Blisters', (lv) => T`Riffs are ${pct(v(lv, [0.07, 0.13]))} stronger. So are your fingers.`, {}),
-  passive(S, 'zy.miyin', 'B-Sides', (lv) => (lv > 1 ? t('Teaches two long Riffs: Call and Response, and Seagulls.') : t('Teaches a long Riff: Call and Response.')), { bot: { notes: [[0, 2, 0, 2, 4]] } }),
+  passive(S, 'zy.miyin', 'B-Sides', (lv) => (lv > 1 ? t('Teaches two long Riffs: Hey! Ho! and Seagulls.') : t('Teaches a long Riff: Hey! Ho!')), { bot: { notes: [[0, 2, 0, 2, 4]] } }),
   passive(S, 'zy.quburikou', 'On Repeat', (lv) => T`A Riff is fresh again after ${v(lv, [6, 4.5])}s instead of ${FATIGUE}s. Every Riff gives +${v(lv, [1, 2])} {hype}.`, { hooks: { song(c, e, lv) { if (!e.echo) c.jin(v(lv, [1, 2])); } } }),
   passive(S, 'zy.zhengyin', 'Good Ear', (lv) => T`${pct(v(lv, [0.07, 0.12]))} wider timing. Answering a musical move does ${v(lv, [5, 9])} extra {guard} damage.`, {
     mods: (lv) => ({ window: { mul: 1 + v(lv, [0.07, 0.12]) } }), hooks: { counter(c, e, lv) { if ((e.move.tags ?? []).includes('music')) c.posture(v(lv, [5, 9]), 'zy.zhengyin'); } },
@@ -88,7 +88,7 @@ const passives: Passive[] = [
     hooks: { song(c, e, lv) { if (e.echo) return; const h = c.loadout.songs.findIndex((s) => s.id === e.id) + 1, a = c.mem.a ?? 0, b = c.mem.b ?? 0; c.mem.b = a; c.mem.a = h; if (!a || h === a) return; const k = b && b !== h && b !== a ? 2 : 1; c.damage(v(lv, [0.12, 0.21]) * k, 'zy.heming', { tags: [S, 'song'] }); if (!broken(c)) c.posture(v(lv, [1, 2]) * k, 'zy.heming'); } },
   }),
   passive(S, 'zy.yiyin', 'Hidden Tracks', (lv) => (lv > 1 ? t('Teaches two long Riffs: Long Road, and Standing Ovation.') : t('Teaches a long Riff: Long Road.')), { bot: { notes: [[2, 1, 2, 1, 3, 3]] } }),
-  passive(S, 'zy.xianwai', 'Big Finish', (lv) => T`Riffs that end on {strike} do ${v(lv, [0.13, 0.22])} extra damage. Riffs that end on {off} give +${v(lv, [0.7, 1.2])} {line}.`, {
+  passive(S, 'zy.xianwai', 'Ta-Da!', (lv) => T`Riffs that end on {strike} do ${v(lv, [0.13, 0.22])} extra damage. Riffs that end on {off} give +${v(lv, [0.7, 1.2])} {line}.`, {
     hooks: { song(c, e, lv) { if (e.echo) return; const s = c.loadout.songs.find((q) => q.id === e.id); if (!s) return; if (s.seq[s.seq.length - 1] === 3) c.damage(v(lv, [0.13, 0.22]), 'zy.xianwai', { tags: [S, 'song'] }); else c.heal(v(lv, [0.7, 1.2])); } },
   }),
   passive(S, 'zy.sandie', 'One More Chorus', (lv) => T`At 5 Groove, your next Riff plays a second time at ${pct(v(lv, [0.45, 0.75]))} power. Uses 3 Groove.`, {
@@ -107,8 +107,8 @@ export const REMIX = pack(S, {
   like: ['rhythm', 'tune', 'doubt'], hate: ['still', 'hoist'],
   fear: 'Zappers and listeners make you stop playing. Divers keep your rod in the air. Singers? Love them. Free duet.',
   routes: [
-    { name: 'Greatest Hits', text: 'Keep switching between short Riffs. Setlist and Big Finish pay for each one. No note is wasted.', core: ['zy.heming', 'zy.xianwai', 'zy.quburikou', 'zy.shimian'] },
-    { name: 'Extended Version', text: 'B-Sides and Hidden Tracks teach the big ones. Key Change plays the last 2 notes for you.', core: ['zy.yiyin', 'zy.miyin', 'zy.tiaozhen', 'zy.raoliang'] },
+    { name: 'Greatest Hits', text: 'Keep switching between short Riffs. Setlist and Ta-Da! pay for each one. No note is wasted.', core: ['zy.heming', 'zy.xianwai', 'zy.quburikou', 'zy.shimian'] },
+    { name: 'Extended Version', text: 'B-Sides and Hidden Tracks teach the big ones. Perfect Pitch plays the last 2 notes for you.', core: ['zy.yiyin', 'zy.miyin', 'zy.tiaozhen', 'zy.raoliang'] },
     { name: 'Play It Again', text: 'Echo Chamber, One More Chorus and your Drop. One Riff, three times over.', core: ['zy.heart', 'zy.sandie', 'zy.juexiang'] },
   ],
 }, core, [tiaozhen, fanyin, raoliang, shimian, mimi], passives, heart, juexiang);

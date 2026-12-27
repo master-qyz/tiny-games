@@ -7,7 +7,7 @@ import type { BoonView, MapNode, RunState } from './api';
 import { EVENT_MAP } from './events';
 import { Run } from './run';
 import { honeable, viewCard } from './deck';
-import { RELIC_MAP } from '../../data/boons';
+import { RELIC_MAP, kindOfNode } from '../../data/boons';
 
 /** 一场跑到底。限时防挂死 */
 export function autoFight(setup: FightSetup, level: 0 | 1 | 2, seed: number, chain = 0): FightResult {
@@ -16,8 +16,8 @@ export function autoFight(setup: FightSetup, level: 0 | 1 | 2, seed: number, cha
 }
 /** 卡面打分：本派、相应、稀有度，带一点手气 */
 export function scoreCard(run: Pick<RunState, 'school' | 'side' | 'deck' | 'slots'>, v: BoonView, g: Rng): number {
-  if (v.kind === 'curse') return -9; if (v.kind === 'goods') return 0.8; const kind = v.type.slice(0, 2), acts = run.deck.filter((d) => viewLite(d.id)).length;
-  let k = 1 + v.rarity * 0.55 + v.syn.length * 0.9; if (v.kind === 'node') { if (v.school !== run.school) k -= 1; if (kind === '主动') k += run.slots.length < 3 ? 1.6 : run.slots.length < 4 ? 0.8 : -1.6; if (kind === '心法') k += 1.6; if (kind === '绝技') k += 0.9; } if (v.kind === 'form') k += 0.7; if (v.kind === 'bond') k += 1;
+  if (v.kind === 'curse') return -9; if (v.kind === 'goods') return 0.8; const kind = v.kind === 'node' ? kindOfNode(v.id.slice(2)) : '', acts = run.deck.filter((d) => viewLite(d.id)).length;
+  let k = 1 + v.rarity * 0.55 + v.syn.length * 0.9; if (v.kind === 'node') { if (v.school !== run.school) k -= 1; if (kind === 'active') k += run.slots.length < 3 ? 1.6 : run.slots.length < 4 ? 0.8 : -1.6; if (kind === 'heart') k += 1.6; if (kind === 'ult') k += 0.9; } if (v.kind === 'form') k += 0.7; if (v.kind === 'bond') k += 1;
   return k + g.range(0, 1.6) + acts * 0;
 }
 const viewLite = (id: string) => id[0] === 'n';

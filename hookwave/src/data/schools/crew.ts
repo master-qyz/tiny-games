@@ -67,7 +67,7 @@ const xiangru = active(S, 'bl.xiangru', 'Water Break', ['Goodbye Hug', 'Refill S
   (c) => { const h = hpf(c); if (h > 0.85) return 0; return lvOf(c, 'bl.xiangru') === 3 ? (res(c, 'mo') >= 6 ? 1.05 - h * 0.6 : 0) : 1.1 - h; }, { fx: 'spirit.rain' });
 
 const yinling = active(S, 'bl.yinling', 'Tribute Act', ['Double Act', 'Reunion Tour'], 35, 16, ['companion', 'summon'],
-  (lv) => (lv === 3 ? t('Two Echoes of the fish itself join you for 9s. It has no idea who to fight. 1 damage.')
+  (lv) => (lv === 3 ? t('Two Echoes join you for 9s. They look just like the fish. It has no idea who to fight. 1 damage.')
     : lv === 4 ? t('The last fish swallowed in this chain comes back grumpy for 20s and bites first. No chain? An Echo of this one. 1 damage.')
       : T`An Echo of the fish itself plays for your side for ${v(lv, [12, 15])}s. 1 damage on arrival.`),
   (c, lv) => {
@@ -78,7 +78,7 @@ const yinling = active(S, 'bl.yinling', 'Tribute Act', ['Double Act', 'Reunion T
   (c) => (stamLeft(c) < 0.12 ? 0 : 0.62), { fx: 'spirit.beam' });
 
 const F = { n: [12, 14, 14, 12], d: [0.24, 0.26, 0.22, 0.24] };
-const guojiang = active(S, 'bl.guojiang', 'Flash Mob', ['Nibble Nibble', 'Last Push'], 50, 22, ['companion', 'damage'],
+const guojiang = active(S, 'bl.guojiang', 'Feeding Frenzy', ['Nibble Nibble', 'Last Push'], 50, 22, ['companion', 'damage'],
   (lv) => plus(T`A silver cloud of small fish: ${v(lv, F.n)} bites in 5s, ${v(lv, F.d)} damage each.`,
     lv === 3 ? t('Every 3rd bite adds 1 Rattled.') : lv === 4 ? t('Under 40% {stam}, each bite does 70% more.') : ''),
   (c, lv) => { const n = v(lv, F.n); for (let i = 0; i < n; i++) c.after((5 * i) / n, (k) => { k.damage(v(lv, F.d) * (lv === 4 && stamLeft(k) < 0.4 ? 1.7 : 1) * Math.sqrt(k.stats.companion), 'bl.guojiang', { tags: [S, 'skill', 'companion'], crit: 'roll' }); if (lv === 3 && i % 3 === 0) k.status('bleed', 1); if (i % 4 === 0) k.fx('spirit.rain', 0.6); }); },
@@ -129,7 +129,7 @@ const heart = passive(S, 'bl.heart', 'Everybody Solos', () => t('A Bandmate acts
 
 export const CREW = pack(S, {
   name: t('Crew|~style'), motto: "You don't fish alone. You fish with fish.", color: '#5fae7a', ink: '#173b28',
-  desc: "Fish are in your band. They bite, guard the line and sing. In a chain, the ones that get swallowed come back to help.",
+  desc: "Fish are in your band. They bite, guard and sing. In a chain, the ones that get eaten come back to help.",
   like: ['oppose', 'track'], hate: ['pluck', 'pump', 'still', 'breath'],
   fear: 'Shells, bottom huggers and big puffers: small bites do nothing. One good zap and the whole band is on break.',
   routes: [

@@ -38,8 +38,10 @@ export function makeFoe(kind: Foe['kind'], rng: Rng, o: FoeOpt): Foe {
 function weatherFor(R: RegionDef, s: Species, rng: Rng, fog?: boolean): WeatherId { if (fog) return 'mist'; const ok = R.weather.filter((w) => !s.weathers?.length || s.weathers.includes(w.id)); return rng.weighted(ok.length ? ok : R.weather, (w) => w.w)!.id; }
 const SLOT: Record<string, [number, number]> = { dawn: [5.4, 7.6], day: [9, 16], dusk: [17.3, 19.4], night: [21, 26] };
 function timeFor(R: RegionDef, s: Species, rng: Rng): number { if (R.sky.lockTime !== undefined) return R.sky.lockTime; const [a, b] = SLOT[rng.pick(s.times?.length ? s.times : ['dawn', 'day', 'day', 'dusk', 'night'])]!; return Math.round((rng.range(a, b) % 24) * 10) / 10; }
+/** 有自己地盘的天物住哪个钓点；没写的在最深处 */
+export const GIANT_ZONE: Partial<Record<SpeciesId, string>> = { mossback: 'y6', whiteout: 's6' };
 function zoneFor(R: RegionDef, s: Species, kind: Foe['kind'], rng: Rng): string {
-  const open = R.zones.filter((z) => !z.secret), deep = [...open].sort((a, b) => b.depth - a.depth); if (kind === 'giant') return (R.zones.find((z) => z.name.startsWith(s.name)) ?? deep[0]!).id; if (kind === 'lord') return deep[0]!.id;
+  const open = R.zones.filter((z) => !z.secret), deep = [...open].sort((a, b) => b.depth - a.depth); if (kind === 'giant') return (R.zones.find((z) => z.id === GIANT_ZONE[s.id]) ?? deep[0]!).id; if (kind === 'lord') return deep[0]!.id;
   const fit = open.filter((z) => s.zones.includes(z.kind)); return rng.pick(fit.length ? fit : open).id;
 }
 export function sceneOf(f: Foe, region: RegionId): Scene { const z = REGIONS[region].zones.find((q) => q.id === f.zone) ?? REGIONS[region].zones[0]!; return { region, weather: f.weather, time: f.time, zone: z.id, at: { x: z.x, z: z.z }, depth: z.depth }; }

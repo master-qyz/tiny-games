@@ -36,7 +36,7 @@ const KIT: Record<ShipId, { [K in ModKind]: [name: string, line: string] } & { p
     perk: [t('Not Going Anywhere'), (d) => T`Too heavy to argue with: +${7 * d} max Line, and the line is ${4 * d}% stronger.`, (d) => ({ lineHp: { add: 7 * d }, strength: { mul: 1 + 0.04 * d } })],
   },
   weightless: {
-    fan: ['No Engine', 'He took it out and the boat got faster. Tunde sat on the dock all night over that.'], shen: ['No Nails', 'Not a single one. The wood just agreed to it.'], cang: ['Nothing Inside', "It's empty. That's why everything fits."], tai: ['No Seat', "Stand, sit, lie down. The boat doesn't mind."],
+    fan: ['No Engine', 'Tunde took it out and the boat got faster. He sat on the dock all night over that.'], shen: ['No Nails', 'Not a single one. The wood just agreed to it.'], cang: ['Nothing Inside', "It's empty. That's why everything fits."], tai: ['No Seat', "Stand, sit, lie down. The boat doesn't mind."],
     perk: [t('Easy Does It'), (d) => T`It never fights back: the Red costs ${8 * d}% less Line, skills reload ${5 * d}% faster.`, (d) => ({ redCost: { mul: 1 - 0.08 * d }, cdr: { mul: 1 + 0.05 * d } })],
   },
 };

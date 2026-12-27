@@ -77,7 +77,7 @@ export const AURORA: Species[] = [
     moves: [{ id: 'suction', p: { n: 4 } }, { id: 'dive', w: 0.8, p: { depth: 16 } }, { id: 'sweep', from: 2, w: 0.7 }, { id: 'deadweight', from: 2 }],
     strings: [{ seq: ['dive', 'suction'] }, { seq: ['sweep', 'deadweight'], from: 2 }], motif: { notes: [-2, 0, -2], beats: [2, 1, 2], bpm: 56, timbre: 'horn' },
     look: { body: 'flat', h: 0.42, w: 0.07, eye: 0.9, jaw: 0.3, tail: 'lunate', tailSize: 0.9, dorsal: { shape: 'long', size: 0.8 }, col: { back: [0.01, 0.34, 0.36], side: [0.03, 0.6, 0.5], belly: [0.94, 0.95, 0.93], fin: [0.95, 0.3, 0.66] }, pat: { kind: 'panels', scale: 4, amt: 0.85, col: [0.03, 0.8, 0.42] }, glow: { col: [0.4, 2.6, 1.3], amt: 0.7, kind: 'pattern' }, shine: 0.25, swim: { freq: 0.8 } },
-    value: 1.35, tactic: 'It sticks to the bottom and weighs more than your boat. LEAN back, then REEL on the way down. Four rounds and one corner peels up. After that, the rest comes along.', lore: "It's born with an eye on each side, like everybody. Then one eye packs up and moves across its face. Forty years later they're still arguing about whose side it is.",
+    value: 1.35, tactic: 'It sticks to the bottom and weighs more than your boat. LEAN back, lower the rod, REEL. Do that four times and one corner peels up. The rest comes along.', lore: "It's born with an eye on each side, like everybody. Then one eye packs up and moves across its face. Forty years later they're still arguing about whose side it is.",
   },
   {
     id: 'auroraribbon', name: 'Aurora Ribbon', epithet: 'The loose end of the sky', regions: ['aurora'], tier: 5, rarity: 5, clan: 'spirit', len: [2.4, 3.9], k: 0.0009,
@@ -101,7 +101,7 @@ export const AURORA: Species[] = [
     moves: [{ id: 'roll', p: { turns: 2.5 } }, { id: 'gulp', w: 0.6 }, { id: 'shock', w: 0.7 }, { id: 'twist', from: 2 }],
     strings: [{ seq: ['gulp', 'roll'] }, { seq: ['shock', 'twist'], from: 2 }], motif: { notes: [2, 3, 2, 0, 2], beats: [1, 0.5, 0.5, 1, 1], bpm: 64, timbre: 'voice' },
     look: { body: 'jelly', h: 0.45, w: 0.5, eye: 0, tail: 'none', col: { back: [0.95, 0.12, 0.03], side: [0.95, 0.36, 0.03], belly: [0.95, 0.76, 0.16], fin: [0.95, 0.2, 0.26] }, pat: { kind: 'stripesV', scale: 8, amt: 0.7, col: [0.95, 0.06, 0.2] }, glow: { col: [3, 1.2, 0.2], amt: 1, kind: 'line' }, translucent: 0.5, irid: 0.2, extras: ['streamers', 'whiskers'], swim: { freq: 0.6, amp: 1.2 } },
-    value: 1.2, tactic: 'The tentacles spin around your line. LEAN in circles the other way. Later it changes its mind halfway through. When the rim lights up it wants to sting. HANDS OFF.', lore: 'Its tentacles can trail out longer than a blue whale. A man from Icebox City got stung and went to complain. He swam all the way around it and never found who to talk to.',
+    value: 1.2, tactic: 'The tentacles spin around your line. LEAN in circles against the spin until it lets go. Later it changes its mind halfway through. When the rim lights up it wants to sting. HANDS OFF.', lore: 'Its tentacles can trail out longer than a blue whale. A man from Icebox City got stung and went to complain. He swam all the way around it and never found who to talk to.',
   },
   {
     id: 'greenlandshark', name: 'Greenland Shark', epithet: 'Four hundred years, mostly naps', regions: ['aurora'], tier: 7, rarity: 3, clan: 'ancient', len: [4, 6.6], k: 0.0085,

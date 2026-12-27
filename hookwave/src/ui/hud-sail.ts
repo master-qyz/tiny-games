@@ -8,7 +8,7 @@ import { T, t } from '../i18n';
 import { clock, cls, depthText, empty, h, num, sty, txt } from './dom';
 import { btn, cap, gl, rich } from './dom-kit';
 import { icon, iconPath } from './icons';
-import { keyName } from './keymap';
+import { capOf, keyName } from './keymap';
 import { strings } from './string';
 import { C, F, fit, inkText, type View } from './theme';
 import type { Layout, Touch } from './touch';
@@ -33,6 +33,11 @@ const PAD: Record<string, string> = { cast: 'A' }, PADS = ['X', 'Y'];
 export class SailHud {
   readonly el = h('div.hud.hud-sail'); private cv = h('canvas.s-tape'); private g!: CanvasRenderingContext2D; private w = 460; private k = 1; private dpr = 1; private L!: Layout;
   private place_ = h('div.s-place.tt.over'); private wx = h('span.s-wx'); private tm = h('b.n'); private windI = icon('up', 's-wa'); private wind = h('b.n'); private dep = h('b.n'); private hold = h('b.n'); private depE = h('span', null, icon('depth'), this.dep); private holdE = h('span', null, icon('crate'), this.hold);
+  /** 字幕原本居中；右下的按钮长过来（地名、别的语言）就往另一边挪开 */
+  private aside() {
+    const b = this.pr.parentElement!, W = this.el.clientWidth, n = this.hint.offsetWidth / 2, c = W / 2, left = b.offsetLeft < c / 2, gap = 24; sty(this.hint, '--hx', `${b.offsetWidth ? Math.round(left ? Math.max(0, b.offsetLeft + b.offsetWidth + gap - (c - n)) : Math.min(0, b.offsetLeft - gap - (c + n))) : 0}px`);
+  }
+  private hk = '';
   private obj = h('div.s-obj', null, h('i', null, icon('quest')), h('b.tt.n'), h('span')); private hint = h('div.s-hint.over'); private pr = h('div.s-pr'); private prKey = ''; private wxKey = ''; private spd = 0; private depthS = 0; private objT = '';
   private spdN = h('b.n'); private thr = h('div.s-thr', null, h('div.s-rail', null, h('u'), GEARS.map((g) => h('i', { style: { bottom: `${railOf(g) * 100}%` } }))), h('div.s-spd', null, this.spdN, h('small', null, t('kn|~knots, speed unit'))));
   constructor(private touch: Touch, private act: (a: string) => void) {
@@ -49,11 +54,11 @@ export class SailHud {
     txt(this.tm, clock(Math.floor(e.time * 6) / 6)); sty(this.windI, 'transform', `rotate(${((i.yaw - e.windDir) * 180 / Math.PI).toFixed(0)}deg)`); txt(this.wind, T`${Math.round(e.wind * 1.94384)} kn`);
     this.spd = damp(this.spd, Math.abs(i.speed) * 1.94384, 6, dt); this.depthS = damp(this.depthS, i.depth, 5, dt); txt(this.spdN, Math.round(this.spd)); txt(this.dep, depthText(this.depthS)); cls(this.depE, 'warn', i.depth < 2.5); txt(this.hold, `${i.hold[0]}/${i.hold[1]}`); cls(this.holdE, 'warn', i.hold[0] >= i.hold[1]);
     const f = railOf(i.throttle); sty(this.thr, '--f', f.toFixed(3)); sty(this.thr, '--f0', railOf(Math.min(0, i.throttle)).toFixed(3)); cls(this.thr, 'rev', i.throttle < -0.02);
-    const marks = pickMarks(i), main = marks.find((m) => m.main), o = i.objective ?? ''; if (o !== this.objT) { this.objT = o; this.obj.lastElementChild!.replaceChildren(...rich(o)); } txt(this.obj.children[1]!, main ? depthText(main.d) : ''); cls(this.obj, 'on', !!o); txt(this.hint, i.hint ?? ''); cls(this.hint, 'on', !!i.hint); this.tape(i, marks);
+    const marks = pickMarks(i), main = marks.find((m) => m.main), o = i.objective ?? ''; if (o !== this.objT) { this.objT = o; this.obj.lastElementChild!.replaceChildren(...rich(o)); } txt(this.obj.children[1]!, main ? depthText(main.d) : ''); cls(this.obj, 'on', !!o); txt(this.hint, i.hint ?? ''); cls(this.hint, 'on', !!i.hint); const hk = this.prKey + (i.hint ?? '') + this.w; if (hk !== this.hk) { this.hk = hk; this.aside(); } this.tape(i, marks);
     const P0 = i.prompt[0]; this.touch.actId = P0?.act ?? null; this.touch.actLabel = P0?.label ?? null; // 离开航行时会被清空，所以每帧都写，不跟着下面的缓存走
     const pk = i.prompt.map((p) => p.act + p.label + p.key).join('|') + this.L.touch; if (pk === this.prKey) return; this.prKey = pk; empty(this.pr); let n = 0;
     // 头一条是主行动：最靠近拇指、唯一的 coral；其余往上摞
-    i.prompt.forEach((p, j) => { const pad = PAD[p.act] ?? PADS[n++] ?? ''; if (this.L.touch && j === 0) return; const b = btn(p.label.replace(/\u3000/g, ' '), () => this.act(p.act), { kind: j === 0 ? 'main' : 'line', key: [p.act === 'cast' ? keyName('strike') : p.key ?? 'F', pad], id: p.act }); b.classList.add('s-b'); this.pr.prepend(b); });
+    i.prompt.forEach((p, j) => { const pad = PAD[p.act] ?? PADS[n++] ?? ''; if (this.L.touch && j === 0) return; const b = btn(p.label.replace(/\u3000/g, ' '), () => this.act(p.act), { kind: j === 0 ? 'main' : 'line', key: [p.act === 'cast' ? keyName('strike') : capOf(p.key ?? 'F'), pad], id: p.act }); b.classList.add('s-b'); this.pr.prepend(b); });
   }
   /** 罗盘：一根活的弦，正中是船头。方位刻在弦下，去处是坐在弦上的圆片，出界的贴边并带箭头 */
   private tape(i: SailHudInfo, marks: Mark[]) {

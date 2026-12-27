@@ -3,8 +3,10 @@ import type { SchoolId, SpeciesId, Tier } from '../../core/types';
 import type { Rng } from '../../core/rng';
 import { bondId, compileLoadout, defaultPreset, nodeCost, registry } from '../build';
 import type { CompanionInst, Loadout, Passive, StatMods } from '../fight/api';
-import { CURSE_MAP, EXP_ROD_MAP, GOODS, MATES, RELICS, RELIC_MAP, RULES, cursePassive, formBoons, kindOfNode, nodeBoons, nodeDef, relicPassive, spName, themesOf, type Purse, type Rules } from '../../data/boons';
+import { T, english, t } from '../../i18n';
+import { CURSE_MAP, EXP_ROD_MAP, GOODS, MATES, RELICS, RELIC_MAP, RELIC_THEMES, RULES, abbr, cursePassive, formBoons, kindOfNode, nodeBoons, nodeDef, relicPassive, spName, themesIn, type Purse, type Rules } from '../../data/boons';
 import { SPECIES_MAP } from '../../data/species';
+import { plus } from '../../data/schools/_kit';
 import { CLANS } from '../../data/clans';
 import type { BoonKind, BoonView, Card, Gift, Owned, RunState } from './api';
 import { heatOf } from './tiers';
@@ -31,18 +33,16 @@ const k2s = (node: string): SchoolId => { const s = nodeDef(node)?.school; retur
 export const activesIn = (deck: readonly Owned[]) => deck.filter((d) => d.id[0] === 'n' && kindOfNode(NODE(d.id)) === 'active').map((d) => NODE(d.id));
 const has = (deck: readonly Owned[], k: 'heart' | 'ult') => deck.filter((d) => d.id[0] === 'n' && kindOfNode(NODE(d.id)) === k).map((d) => NODE(d.id));
 
-/** 卡面大字：首字太常见或撞了同派别的牌时，换名字里更认得出的那个字 */
-const CH: Record<string, string> = { 'zy.quburikou': '口', 'bs.jieli': '挨', 'bs.heart': '崩', 'bs.tiesuo': '锁', 'jl.heart': '海', 'jl.yinlei': '针', 'ls.yirang': '让', 'ls.yiyi': '逸', 'cf.yichuan': '船', 'zy.yiqu': '曲', 'ls.shuidi': '滴', 'ls.heart': '善', 'tg.shangyou': '油', 'jl.jianwei': '微', 'tg.chazhen': '插', 'jl.dianche': '掣', 'jl.leiting': '钧', 'st.hanqi': '气', 'st.bingjia': '甲', 'st.suibing': '冰', 'st.bingfeng': '封', 'zy.juexiang': '绝', 'bl.heart': '龙', 'bl.yuguan': '贯', 'tg.yupao': '炮', 'cf.jiezhuang': '撞', 'cf.wanli': '噫', 'tg.heart': '算', 'tg.zilun': '轮', 'zy.sandie': '叠', 'st.heart': '千', 'tg.shuilei': '雷', 'st.fengzhao': '招' };
 /** 当前这手灵机编译成面板。影子战另给 thin（你的伤害倍率）与 soft（它的手劲倍率） */
 export function compileRun(run: RunState, thin = 1, soft = 1): Loadout {
   const p = defaultPreset(), rule = rulesOf(run), rod = EXP_ROD_MAP.get(run.rod) ?? EXP_ROD_MAP.get('qingzhu')!, heat = heatOf(run.tier), extra: { def: Passive; lv: number }[] = [];
-  p.name = '天涯'; p.nodes = nodesOf(run.deck);
+  p.name = t('Freestyle'); p.nodes = nodesOf(run.deck);
   if (rule.bookworm) for (const k in p.nodes) { const kind = kindOfNode(k); if (kind === 'passive') p.nodes[k] = Math.min(2, p.nodes[k]! + 1); else if (kind === 'active') p.nodes[k] = p.nodes[k]! >= 3 ? 2 : 1; }
   p.actives = [0, 1, 2, 3].map((i) => run.slots[i] ?? null); const h = has(run.deck, 'heart'); p.hearts = [h[0] ?? null, h[1] ?? null]; p.ult = has(run.deck, 'ult')[0] ?? null;
   const bond = run.deck.find((d) => d.id[0] === 'b'); p.bond = bond ? bond.id.slice(2) : null;
   const add = (id: string, name: string, mods: StatMods | undefined) => { if (mods) extra.push({ def: { id, name, desc: () => name, mods }, lv: 1 }); };
-  const kit = KIT[run.school]; soft *= kit.soft; add('exp:pack', '行囊', PACK[run.layer]); add('exp:kit', '行囊', { power: { more: kit.more } }); add('exp:rod', rod.name, rod.mods); for (const [i, m] of heat.mods.entries()) add('exp:tier' + i, '天阶', m);
-  const hp = heat.hp + run.hpAdd; if (hp) add('exp:hp', '弦的家底', { lineHp: { add: hp } }); if (heat.stam !== 1) add('exp:stam', '皮糙肉厚', { power: { more: 1 / heat.stam } }); if (thin !== 1) add('exp:thin', '只是个影子', { power: { more: thin } }); if (soft !== 1) extra.push({ def: { id: 'exp:soft', name: '影子的手劲', desc: () => '影子没有真身重。', hooks: { modHurt(_, d) { d.amount *= soft; } } }, lv: 1 });
+  const kit = KIT[run.school]; soft *= kit.soft; add('exp:pack', t('Tour Bag'), PACK[run.layer]); add('exp:kit', t('Tour Bag'), { power: { more: kit.more } }); add('exp:rod', rod.name, rod.mods); for (const [i, m] of heat.mods.entries()) add('exp:tier' + i, t('Encore|~difficulty'), m);
+  const hp = heat.hp + run.hpAdd; if (hp) add('exp:hp', t('Along the Way'), { lineHp: { add: hp } }); if (heat.stam !== 1) add('exp:stam', t('Thick Skins'), { power: { more: 1 / heat.stam } }); if (thin !== 1) add('exp:thin', t('Cover Version'), { power: { more: thin } }); if (soft !== 1) extra.push({ def: { id: 'exp:soft', name: t('Cover Version'), desc: () => t('A copy pulls softer than the real one.'), hooks: { modHurt(_, d) { d.amount *= soft; } } }, lv: 1 });
   const purse: Purse = { coin: run.coin, empty: 4 - Math.min(4, run.slots.length), vow: run.store['r:fangsheng']?.vow ?? 0 };
   for (const d of run.deck) { const k = d.id[0]; if (k === 's') { const def = registry.souls.get(d.id.slice(2)); if (def) extra.push({ def, lv: Math.min(3, d.lv) }); } else if (k === 'r') { const r = RELIC_MAP.get(d.id); if (r && (r.mods || r.hooks)) extra.push({ def: relicPassive(r, purse), lv: 1 }); } else if (k === 'c') { const c = CURSE_MAP.get(d.id); if (c) extra.push({ def: cursePassive(c), lv: 1 }); } }
   const companions: CompanionInst[] = run.deck.filter((d) => d.id[0] === 'm').flatMap((d) => { const s = SPECIES_MAP.get(d.id.slice(2)); return s ? [{ uid: d.id, sp: s.id, clan: s.clan, tier: s.tier as Tier, lv: mateLv(run.layer, d.lv) }] : []; });
@@ -52,19 +52,22 @@ export function compileRun(run: RunState, thin = 1, soft = 1): Loadout {
 export const mateLv = (layer: number, lv: number) => 2 + layer * 3 + lv * 3;
 
 // ───── 看 ─────
-/** 手上这副牌的路数，一样一次 */
+const memo = new Map<string, string[]>();
+/** 一张卡的路数。说明换了语言就认不出，所以总按英文源文认 */
+function themesOf(id: string, lv: number): string[] { const k = id + '*' + lv; let a = memo.get(k); if (!a) memo.set(k, (a = kindOf(id) === 'relic' ? RELIC_THEMES.get(id) ?? [] : english(() => themesIn(textOf(id, lv).text)))); return a; }
+/** 手上这副牌的路数 → 头一张这路的牌名 */
 export function deckThemes(run: Pick<RunState, 'deck' | 'school'>): Map<string, string> {
-  const m = new Map<string, string>(); for (const d of run.deck) { const t = textOf(d.id, d.lv); for (const c of themesOf(t.text)) if (!m.has(c)) m.set(c, t.name); } return m;
+  const m = new Map<string, string>(); for (const d of run.deck) for (const c of themesOf(d.id, d.lv)) if (!m.has(c)) m.set(c, textOf(d.id, d.lv).name); return m;
 }
-const TYPE = { active: '主动', passive: '被动', heart: '心法', ult: '绝技' } as const;
+const TYPE = { active: t('Active|~skill type'), passive: t('Passive|~skill type'), heart: t('Core|~skill type'), ult: t('Drop|~skill type') } as const;
 function textOf(id: string, lv: number): { name: string; text: string } {
   switch (kindOf(id)) {
     case 'node': { const d = nodeDef(NODE(id)); return { name: d?.name ?? id, text: d?.desc(lv) ?? '' }; }
-    case 'form': { const f = formOf(id), d = registry.actives.get(f.node)!; return { name: `${d.name}·${d.forms?.[f.f - 3] ?? ''}`, text: d.desc(f.f).replace(/^〔[^〕]+〕/, '') }; }
+    case 'form': { const f = formOf(id), d = registry.actives.get(f.node)!; return { name: `${d.name}: ${d.forms?.[f.f - 3] ?? ''}`, text: d.desc(f.f) }; }
     case 'soul': { const d = registry.souls.get(id.slice(2)); return { name: d?.name ?? id, text: d?.desc(lv) ?? '' }; }
     case 'bond': { const d = registry.bonds.get(id.slice(2)); return { name: d?.name ?? id, text: d?.desc(lv) ?? '' }; }
     case 'relic': { const r = RELIC_MAP.get(id)!; return { name: r.name, text: r.gain }; }
-    case 'mate': { const s = SPECIES_MAP.get(id.slice(2))!, c = CLANS[s.clan]; return { name: `${s.name}入伙`, text: `带一条${s.name}同行（${c.name}一族）：每六秒出手一次，${c.act}。${lv > 1 ? '越养越凶。' : ''}` }; }
+    case 'mate': { const s = SPECIES_MAP.get(id.slice(2))!, c = CLANS[s.clan]; return { name: s.name, text: plus(T`Joins the band and helps every 6s. ${c.act}.`, lv > 1 && t('Hits harder with each level.')) }; }
     case 'goods': { const g = GOODS[id]!; return { name: g.name, text: g.text }; }
     case 'curse': { const c = CURSE_MAP.get(id)!; return { name: c.name, text: c.text }; }
   }
@@ -76,12 +79,12 @@ export function rarityOf(id: string, lv: number): 1 | 2 | 3 | 4 | 5 {
 export function viewCard(run: RunState, c: Card, blind = false): BoonView {
   const kind = kindOf(c.id), base = textOf(c.id, c.lv), own = kind === 'form' ? levelOf(run.deck, 'n:' + formOf(c.id).node) : levelOf(run.deck, c.id), node = kind === 'node' ? NODE(c.id) : kind === 'form' ? formOf(c.id).node : '', nk = node ? kindOfNode(node) : null;
   const school = node ? k2s(node) : undefined, sp = kind === 'soul' || kind === 'mate' ? (c.id.slice(2) as SpeciesId) : undefined, syn: string[] = [], from = own >= c.lv ? 0 : own;
-  if (from && kind !== 'form') syn.push('精进手上的'); if (kind === 'form') syn.push('手上那招的变化');
-  if (school && (school === run.school || school === run.side[2])) syn.push('本派的谱'); const sig = sp && kind === 'soul' ? registry.souls.get(sp)?.sig?.for : undefined; if (sig && sig === run.school) syn.push('正合本派');
-  if (kind === 'relic' && RELIC_MAP.get(c.id)!.for?.includes(run.school)) syn.push('正合本派'); if (kind === 'mate') syn.push('百鳞的伙计'); if (kind === 'bond') syn.push('两派都练到了');
-  if (syn.length < 2) { const T = deckThemes(run); for (const t of themesOf(base.text)) { if (syn.length >= 2) break; const who = T.get(t); if (who && who !== base.name && t !== '破' && t !== '缚') syn.push(`与「${who}」相应`); } }
-  const act = nk === 'active' || nk === 'ult' ? registry.actives.get(node) : undefined, type = nk ? `${TYPE[nk]}${act ? (act.perFight ? ' · 按次数' : ` · ${act.cost} 劲`) : c.lv > 1 && nk === 'passive' ? '二级' : ''}` : kind === 'soul' ? `${['', '一', '二', '三'][c.lv]}阶魄 · ${spName(sp!)}` : kind === 'relic' ? '奇物' : kind === 'bond' ? '双修共鸣' : kind === 'mate' ? '役鱼' : kind === 'curse' ? '晦气' : '杂货';
-  return { id: c.id, lv: c.lv, from, max: maxOf(c.id), name: base.name, type, desc: base.text, ...(from && kind !== 'relic' ? { was: textOf(kind === 'form' ? 'n:' + node : c.id, from).text.replace(/^〔[^〕]+〕/, '') } : {}), ...(kind === 'relic' && RELIC_MAP.get(c.id)!.cost ? { cost: RELIC_MAP.get(c.id)!.cost } : {}), rarity: rarityOf(c.id, c.lv), kind, ...(school ? { school } : {}), ...(sp ? { sp } : {}), ch: kind === 'relic' ? RELIC_MAP.get(c.id)!.ch : kind === 'goods' ? GOODS[c.id]!.ch : kind === 'curse' ? CURSE_MAP.get(c.id)!.ch : (node && CH[node]) || base.name[0]!, syn, ...(blind ? { blind: true } : {}) };
+  if (from && kind !== 'form') syn.push(t('Level up')); if (kind === 'form') syn.push(t('Changes a skill you have'));
+  if (school && (school === run.school || school === run.side[2])) syn.push(t('Your style')); const sig = sp && kind === 'soul' ? registry.souls.get(sp)?.sig?.for : undefined; if (sig && sig === run.school) syn.push(t('Fits your style'));
+  if (kind === 'relic' && RELIC_MAP.get(c.id)!.for?.includes(run.school)) syn.push(t('Fits your style')); if (kind === 'mate') syn.push(from ? t('Already in the band') : t('New Bandmate')); if (kind === 'bond') syn.push(t('You play both styles'));
+  if (syn.length < 2) { const mine = deckThemes(run); for (const x of themesOf(c.id, c.lv)) { if (syn.length >= 2) break; const who = mine.get(x); if (who && who !== base.name && x !== 'break' && x !== 'tangle') syn.push(T`Goes with ${who}`); } }
+  const act = nk === 'active' || nk === 'ult' ? registry.actives.get(node) : undefined, type = nk ? [TYPE[nk], act ? (act.perFight ? t('Limited uses') : T`${act.cost} Hype`) : c.lv > 1 && nk === 'passive' && T`Lv ${c.lv}`].filter(Boolean).join(' · ') : kind === 'soul' ? [T`Sample Lv ${c.lv}`, spName(sp!)].join(' · ') : kind === 'relic' ? t('Gold Record') : kind === 'bond' ? t('Mashup') : kind === 'mate' ? t('Bandmate') : kind === 'curse' ? t('Jinx') : t('Supplies');
+  return { id: c.id, lv: c.lv, from, max: maxOf(c.id), name: base.name, type, desc: base.text, ...(from && kind !== 'relic' ? { was: textOf(kind === 'form' ? 'n:' + node : c.id, from).text } : {}), ...(kind === 'relic' && RELIC_MAP.get(c.id)!.cost ? { cost: RELIC_MAP.get(c.id)!.cost } : {}), rarity: rarityOf(c.id, c.lv), kind, ...(school ? { school } : {}), ...(sp ? { sp } : {}), ch: kind === 'relic' ? RELIC_MAP.get(c.id)!.ch : kind === 'goods' ? GOODS[c.id]!.ch : kind === 'curse' ? CURSE_MAP.get(c.id)!.ch : abbr(base.name), syn, ...(blind ? { blind: true } : {}) };
 }
 
 // ───── 抽 ─────
@@ -125,7 +128,7 @@ export function rollCards(run: RunState, rng: Rng, n: number, rar: number, gift?
 }
 
 // ───── 拿 ─────
-/** 把一张收进手里，返回收到的名字。会连带的（借寿、双头蛇）一并结清 */
+/** 把一张收进手里，返回收到的名字。会连带的（Sign Here、Two Hats）一并结清 */
 export function take(run: RunState, c: Card, rng: Rng): string[] {
   const got: string[] = [], kind = kindOf(c.id), rule = rulesOf(run);
   if (kind === 'goods') { const g = GOODS[c.id]!; run.coin += g.coin ?? 0; run.hpAdd += g.hpAdd ?? 0; run.hp += g.hp ?? 0; return [g.name]; }
