@@ -5,6 +5,7 @@ import { Director } from '../src/game/camera';
 import { Deck } from '../src/game/deck';
 import { Feel } from '../src/game/feel';
 import { Story } from '../src/game/story';
+import { Coach } from '../src/game/coach';
 import { Tutor } from '../src/game/tutor';
 import type { Game } from '../src/game/game';
 import type { Stage } from '../src/game/stage';
@@ -38,17 +39,17 @@ describe('手感', () => {
 describe('教到才出现', () => {
   const setup = () => { const shown: string[][] = [], ghosts: string[] = [], ui = { hudParts: (p: readonly string[] | null) => shown.push([...(p ?? ['*'])]), ghost: (c: string, p: string) => { ghosts.push(c + ':' + p); return () => {}; } } as unknown as UiApi; return { t: new Tutor(() => ui), shown, ghosts }; };
   it('开场第一竿只有提竿键；咬实那一刻停下来等人，按了就走', () => {
-    const { t, ghosts } = setup(); expect(t.start(true, 0)).toEqual(['strike']); const s = state(); s.phase = 'bite'; s.bite = { t: 1, state: 'take', nibbles: 0, takeAt: 1, motif: s.fish.sp.motif } as FightState['bite'];
+    const { t, ghosts } = setup(); t.coach = new Coach(() => fishOf('mahi', 4)); expect(t.start(true, -1)).toEqual(['strike']); const s = state(); s.phase = 'bite'; s.bite = { t: 1, state: 'take', nibbles: 0, takeAt: 1, motif: s.fish.sp.motif } as FightState['bite'];
     expect(t.tick(DT, s, idle())).toBeLessThan(0.1); expect(ghosts).toEqual(['strike:tap']); expect(t.tick(DT, s, { ...idle(), strike: true })).toBe(1);
   });
-  it('等人有个头：六秒没动静，时间照走', () => { const { t } = setup(); t.start(true, 0); const s = state(); s.phase = 'bite'; s.bite = { t: 1, state: 'take', nibbles: 0, takeAt: 1, motif: s.fish.sp.motif } as FightState['bite']; let sec = 0; while (t.tick(DT, s, idle()) < 1 && sec < 20) sec += DT; expect(sec).toBeGreaterThan(5.5); expect(sec).toBeLessThan(6.5); });
-  it('开场之后每钓一尾多露一样，五尾之后全开', () => { const { t } = setup(); const n = [0, 1, 2, 3, 4].map((c) => t.start(false, c)!.length); expect(n).toEqual([5, 6, 7, 8, 9]); expect(t.start(false, 5)).toBeUndefined(); expect(t.start(false, 400)).toBeUndefined(); });
+  it('等人有个头：六秒没动静，时间照走', () => { const { t } = setup(); t.coach = new Coach(() => fishOf('mahi', 4)); t.start(true, -1); const s = state(); s.phase = 'bite'; s.bite = { t: 1, state: 'take', nibbles: 0, takeAt: 1, motif: s.fish.sp.motif } as FightState['bite']; let sec = 0; while (t.tick(DT, s, idle()) < 1 && sec < 20) sec += DT; expect(sec).toBeGreaterThan(5.5); expect(sec).toBeLessThan(6.5); });
+  it('开场之后每打一条多露一样，搏鱼里的四样齐了就全开', () => { const { t } = setup(); const n = [0, 1, 2].map((c) => t.start(false, c)!.length); expect(n).toEqual([6, 7, 9]); expect(t.start(false, 3)).toBeUndefined(); expect(t.start(false, 400)).toBeUndefined(); });
   it('头一回遇到的手法停在判定点上，方向对了就放行', () => {
     const { t, ghosts } = setup(); t.start(false, 9); const s = state(); s.phase = 'fight'; s.move = { tech: 'oppose', shown: 'oppose', phase: 'act', t: 0.1, need: [-1, 0] } as unknown as FightState['move']; expect(t.tick(DT, s, idle())).toBe(1);
     t.events([{ k: 'teach', tech: 'oppose' } as FightEvent]); expect(t.tick(DT, s, idle())).toBeLessThan(0.1); expect(ghosts.at(-1)).toBe('stick:left'); expect(t.tick(DT, s, { ...idle(), lean: [-1, 0] })).toBe(1);
   });
   it('头两次失手把弦韧还回来，第三次不还；练熟了的不还', () => {
-    const go = (fam: Record<string, number>) => { const { t } = setup(); t.start(false, 9); t.known(fam); let back = 0; const sim = { ctx: { heal: (v: number) => { back += v; } } } as unknown as FightSimApi, tell = { k: 'tell', move: 'cut', tech: 'oppose' } as FightEvent, miss = { k: 'counter', move: 'cut', tech: 'oppose', grade: 'miss', combo: 0 } as FightEvent, out: number[] = []; for (let i = 0; i < 3; i++) { back = 0; t.events([tell]); t.mercy.event!(sim, { k: 'hurt', v: 7, src: 'miss' } as FightEvent); t.events([miss]); out.push(back); } return out; };
+    const go = (fam: Record<string, number>) => { const { t } = setup(); t.start(false, 9); t.known(fam); const line = { hp: 50, hpMax: 100 }, sim = { state: { line } } as unknown as FightSimApi, tell = { k: 'tell', move: 'cut', tech: 'oppose' } as FightEvent, miss = { k: 'counter', move: 'cut', tech: 'oppose', grade: 'miss', combo: 0 } as FightEvent, out: number[] = []; for (let i = 0; i < 3; i++) { line.hp = 50; t.events([tell]); t.mercy.event!(sim, { k: 'hurt', v: 7, src: 'miss' } as FightEvent); t.events([miss]); out.push(line.hp - 50); } return out; };
     expect(go({})).toEqual([7, 7, 0]); expect(go({ oppose: 3 })).toEqual([0, 0, 0]);
   });
 });

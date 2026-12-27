@@ -7,8 +7,14 @@
 - `giants/headliner.ts`：八位 Headliner 的行头与登场一跃；`yx_` 打头的 (Deluxe) 另加金箍、彩旗、飘带。
 - `giants/legends.ts`：二十七条 Legends 各一件自己的东西（领带、八张伞桌、睡帽、棋盘……），往鱼身上打射线量好再贴。
 - `named.ts`：记号从毛笔墨色换成霓虹实线；有名有姓的鱼拖一串自己颜色的光珠。
-## 正在做
-逐位截图校色，最后一轮。
+## 看过图的
+八位 Titan 各至少一段；八位 Headliner 的登场；Legends 只看了四条（Table for Eight、Checkers、Laundry Day、After You），其余二十三条只在 Node 里量过贴合与三角数，没截图。成图在 `.shots/final/giants/`。
+## 还差
+- Headliner 与 Legends 的行头还没进游戏，等下面三行接上。
+- Longwave 近处那段身子偏白；Atlas 前几段镜头固定在阳台上，左边一根灰墙挡着画面；Nebula 抬翼、Whiteout 睁眼、Crescendo 后段没逐段看。
+- 行头挂在鱼的 object 上，鱼身在着色器里扭，动作大的时候会差一点；鳗与带鱼已改成跟着嘴走。
+- 最后四处只改了数值、没再看图：Longwave 身子又压暗一档、Crescendo 去掉城市灯纹、Legends 的水帘收窄一半多、Checkers 棋盘前移避开背鳍。成图里这几张是改之前的。
+- 部位靶环与界面的方括号会叠在一起，界面同事看一眼要不要留一个。
 ## 给主循环同事：Headliner 与 Legends 要接三行（我没动你们的文件）
 `game/angling.ts`：
 - `start()` 里建 `giant` 那句后面：`this.dress?.dispose(); this.dress = createHeadliner(fish.sp, { engine: g.st.engine, ocean: g.st.ocean, fx: g.st.fx });`（八位 Headliner、它们的 Deluxe、二十七条 Legends 有，其余返回 null）

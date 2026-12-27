@@ -6,7 +6,7 @@ import * as H from './harbor-hero';
 import { quayLife, shoreLife } from './harbor-street';
 import * as G from './harbor-play';
 import * as O from './harbor-sea';
-import * as V from './harbor-volt';
+import * as V from './harbor-extra';
 import { quay, type QuayO } from './kit-quay';
 import type { Folk } from './npc-crowd';
 import { glow, house, mover, planter, pot, rail, signBox, tubeN, type HouseO, type Kit } from './kit-house';
@@ -112,7 +112,10 @@ const BUILD: Partial<Record<RegionId, (t: Town) => Partial<Plan> | void>> = {
     const { S, R } = K, g = K.g; frame1(K, P, { plaza: [C('#FFE9DE', 0.58), C('#C9B6FF', 0.62), C('#FFB8D0', 0.62)] }); at(K, -7.6, 0, 1, 0.16, () => H.skyTerrace(K)); const D = (x: number, z: number, ry: number, c: string, r: string, k: 'dome' | 'barrel' | 'flat', fl = 2, y = 0): HV => [x, y, z, ry, { w: 5.6, d: 5.2, fl, front: ['aDa', 'aba', 'ooo'], side: 'a_a', balc: [1], c: C(c), l: M.STUCCO, roof: { k, c: C(r, 0.74), l: M.SEAM }, bloom: true, lampL: true }]; terrace(K, -20, 16, -24, -9, 0, 3.4, { c: C('#E8D8E8', 0.56), l: M.STUCCO }); row(K, [D(12.4, 7.6, -0.35, '#FFD9A8', '#8D7BFF', 'dome'), D(17.4, -3, -0.5, '#FFB8D0', '#5FD0E0', 'dome'), D(-16.6, -13.4, 0.3, '#C9B6FF', '#FF8FB8', 'dome', 2, 3.4), D(6, -14.4, -0.1, '#A8E8F0', '#FFC23C', 'dome', 3, 3.4), D(-5.4, -16.6, 0.05, '#FFF4F0', '#8D7BFF', 'barrel', 2, 3.4)]);
     // 气球泊位：伸出去的圆台，拴着三只气球
     for (const [x, z, r, y, h, cs] of [[-17, P - 5, 2.4, 0.2, 11, ['#FF7AB8', '#FFF4F0', '#8D7BFF']], [21.6, P - 5.4, 2.2, 0.2, 13.5, ['#FFD93B', '#FF9A5A', '#FFF4F0', '#FF7AB8']], [-25, 9, 2, 0.2, 9, ['#5FD0E0', '#FFF4F0', '#2C7BFF']]] as const) { g.pen(WHITE, M.PAINT); g.at(x, 0, z, 0, () => { g.lathe([[r * 0.4, -3], [r * 0.9, -0.6], [r, -0.3], [r, y], [r, y], [0, y]], 20); g.pen(C('#FF7AB8'), M.PAINT); g.at(0, y + 0.02, 0, 0, () => g.lathe([[r * 0.7, 0], [r * 0.55, 0]], 20)); }); balloon(K, x, h, z, 3.5, cs.map((q) => C(q, 0.8)), { tether: [x + 0.8, y, z], glow: 0.9 }); } at(K, 1.8, 0.3, -9, 0, () => H.spillway(K, 2, 3.2));
-    strings(K, [-3, 4.6, 6.6], [9.6, 5, 9.4], {}); strings(K, [9.6, 5, 9.4], [PIER_X + 1, 2.8, P - 3], {}); bunting(K, [-15, 5, 8], [-4, 5.2, 12], { cs: ['#FF7AB8', '#FFD93B', '#5FD0E0', '#8D7BFF'].map((q) => C(q)) }); at(K, 6.6, 0, 4, 0, () => table(K, 0, 0, { par: C('#FF7AB8') })); for (let i = 0; i < 4; i++) planter(K, -1.2 + (i % 2) * 5.4, 0, 14 + (i >> 1) * 3.2, 1.8, 0.7, { h: 0.5, tall: 2 }); void R; return { look: [-2, 6.4, 2], cam: [18, 5.8, P + 24], folk: play(K, 12.6, 0.1, P - 1.6, 0, () => G.cloudNet(K, 5)) };
+    strings(K, [-3, 4.6, 6.6], [9.6, 5, 9.4], {}); strings(K, [9.6, 5, 9.4], [PIER_X + 1, 2.8, P - 3], {}); bunting(K, [-15, 5, 8], [-4, 5.2, 12], { cs: ['#FF7AB8', '#FFD93B', '#5FD0E0', '#8D7BFF'].map((q) => C(q)) }); at(K, 6.6, 0, 4, 0, () => table(K, 0, 0, { par: C('#FF7AB8') })); for (let i = 0; i < 4; i++) planter(K, -1.2 + (i % 2) * 5.4, 0, 14 + (i >> 1) * 3.2, 1.8, 0.7, { h: 0.5, tall: 2 }); void R;
+    // 云海会漫上台面：前景要靠立得高的东西撑住。彩虹门骑在栈桥根上，两侧几朵会转的大风车花
+    const RB = ['#FF4D7A', '#FF9A3C', '#FFE14A', '#3FD98A', '#3AA8FF', '#9A6BFF'].map((q) => C(q, 0.8)); at(K, PIER_X, 0.1, P - 4.4, 0.06, () => V.rainbow(K, 7.4, RB)); for (const [x, z, h, r, c, w] of [[-8.6, P - 1.4, 7.6, 2.7, ['#FF7AB8', '#FFF4F0'], 0.7], [20.6, P - 13, 9.6, 3, ['#FFD93B', '#FF9A5A'], 0.6]] as const) at(K, x, 0, z, 0.22, () => V.pinwheel(K, h, r, c.map((q) => C(q, 0.8)), w));
+    return { look: [-2, 6.4, 2], cam: [18, 5.8, P + 24], folk: play(K, 12.6, 0.1, P - 1.6, 0, () => G.cloudNet(K, 5)) };
   },
 };
 /** 按海域画港，返回镜头与站位 */

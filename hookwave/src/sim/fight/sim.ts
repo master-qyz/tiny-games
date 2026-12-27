@@ -156,11 +156,13 @@ export class Sim implements FightSimApi {
     const D = Math.hypot(f.x - s.boat.x, f.y - 1.5, f.z - s.boat.z); s.line.out = D; s.line.dist = D; s.line.max = Math.max(this.st.lineLen, D + 5);
     if (g === 'perfect') f.posture = Math.max(1, f.posture - f.postureMax * 0.3); if (g === 'miss') s.line.hook = 40;
     if (f.inst.mood) this.emit({ k: 'mood', mood: f.inst.mood });
-    const rm = this.setup.resume; if (rm && !this.setup.modules?.length && rm.phase > 1) { const n = Math.min(rm.phase, f.stages); f.stamina = f.staminaMax * (1 - (n - 1) / f.stages); f.stage = 1; for (let i = 2; i <= n; i++) enterStage(this, i as 1 | 2 | 3, true); }
+    const rm = this.setup.resume; if (rm && !this.owned && rm.phase > 1) { const n = Math.min(rm.phase, f.stages); f.stamina = f.staminaMax * (1 - (n - 1) / f.stages); f.stage = 1; for (let i = 2; i <= n; i++) enterStage(this, i as 1 | 2 | 3, true); }
     if (!silent) { if (!this.started) this.startHooks(); this.ctxs.fire1('hooked', { grade: g }); } else this.pendHook = g;
-    this.ai.next = f.inst.mood === 'jing' ? 0.7 : this.rng.range(1.2, 1.9); this.ai.bolt = f.inst.mood === 'jing' && !this.setup.modules?.length;
+    this.ai.next = f.inst.mood === 'jing' ? 0.7 : this.rng.range(1.2, 1.9); this.ai.bolt = f.inst.mood === 'jing' && !this.owned;
   }
   private pendHook: Grade | null = null;
+  /** 有剧本接管这一场（天物、名鱼、远航的规矩）；只旁听的不算 */
+  get owned() { return !!this.setup.modules?.some((m) => !m.light); }
 
   /** 拉力系数：强度差、脾气、弦强、缚与虚 */
   private forces() {

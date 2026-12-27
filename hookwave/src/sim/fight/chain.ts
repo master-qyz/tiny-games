@@ -14,7 +14,7 @@ const HOLD = 0.6, WAIT = 14, GAPE = 0.9;
 /** 张口那一下有多久：宽松度与窗口加成同样算数 */
 const gapeT = (S: Sim) => GAPE * clamp((S.setup.assist ?? 1) * Math.min(1.5, S.st.window), 0.8, 1.8);
 export function baitHold(S: Sim, dt: number) {
-  const s = S.state, c = s.chain, f = s.fish; c.ready = s.phase === 'broken' && f.stamina < f.staminaMax * 0.6 && !!S.setup.predators && !S.setup.modules?.length && c.links.length < 9;
+  const s = S.state, c = s.chain, f = s.fish; c.ready = s.phase === 'broken' && f.stamina < f.staminaMax * 0.6 && !!S.setup.predators && !S.owned && c.links.length < 9;
   if (c.ready && S.inp.bait) { c.hold = Math.min(1, c.hold + dt / HOLD); if (c.hold >= 1) start(S); } else c.hold = Math.max(0, c.hold - dt * 3);
 }
 function start(S: Sim) {

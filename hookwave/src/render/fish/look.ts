@@ -5,7 +5,7 @@ import { clamp, smooth } from '../../core/math';
 const tone = (c: readonly number[]) => { const m = Math.max(0.05, ...c); return c.map((x) => 0.15 + (0.85 * x) / m); };
 export function fillLook(u: FishUniforms, m: Model, gold: boolean): void {
   const L = m.S.look, g = L.glow, ex = m.S.ex, hot = ex.has('lavaCracks'); u.uT0.value = m.bake.t0; u.uT1.value = m.bake.t1;
-  const gc = g?.col ?? (hot ? [2.4, 0.42, 0.05] : [0, 0, 0]), lum = Math.max(0.05, ...gc); u.uGlowA.value.set(gc[0] / lum, gc[1] / lum, gc[2] / lum, (g ? g.amt * 2.6 : hot ? 2.2 : 0) * Math.min(1.6, Math.max(0.6, lum)));
+  const gc = g?.col ?? (hot ? [2.4, 0.42, 0.05] : [0, 0, 0]), lum = Math.max(0.05, ...gc); u.uGlowA.value.set(gc[0] / lum, gc[1] / lum, gc[2] / lum, (g ? g.amt * (g.kind === 'all' ? 0.65 : 2.6) /* 整身都亮的，夜里按夜曝光一乘就成了白剪纸，压到看得见花纹 */ : hot ? 2.2 : 0) * Math.min(1.6, Math.max(0.6, lum)));
   const b = g ? [gc[0] / lum, gc[1] / lum, gc[2] / lum] : ex.has('crystals') && L.col.accent ? tone(L.col.accent) : [0.45, 0.95, 1]; u.uGlowB.value.set(b[0], b[1], b[2], 2.3);
   u.uLk.value.set(L.irid ?? 0, L.translucent ?? 0, m.S.detail === 0 ? 0.5 : 1, m.S.tile[0] === 'skin' ? 0.8 : 0.4);
   const pc = L.pat?.kind === 'scales' ? (L.pat.col ?? [L.col.back[0] * 0.35, L.col.back[1] * 0.35, L.col.back[2] * 0.35]) : null; u.uEdge.value.set(pc?.[0] ?? 0, pc?.[1] ?? 0, pc?.[2] ?? 0, pc ? (L.pat?.amt ?? 0.8) : 0);

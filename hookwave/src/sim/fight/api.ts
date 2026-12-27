@@ -505,6 +505,7 @@ export interface FightSetup {
 /** 可插拔脚本：天物的分阶段机制都写在这里 */
 export interface FightModule {
   id: string;
+  /** 旁听的（教学、免扣）：不接管这一场，留饵、检查点、急性子照旧。缺省的模块都算接管 */ light?: boolean;
   init?(sim: FightSimApi): void;
   /** 在基础 AI 之前运行；返回 true 表示接管本步的鱼行为（基础走位与选招跳过） */
   drive?(sim: FightSimApi, dt: number, input: FightInput): boolean | void;

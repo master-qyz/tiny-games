@@ -153,8 +153,10 @@ const AMB = /* glsl */ `
 { vec3 W = (vec4(normal, 0.0) * viewMatrix).xyz, Rv = (vec4(reflect(-normalize(vViewPosition), normal), 0.0) * viewMatrix).xyz; float uw = 1.0 - smoothstep(-0.5, 0.1, vWp.y), g = smoothstep(-0.95, 0.7, W.y), r = Rv.y;
   vec3 wc = uScatter / max(max(uScatter.r, max(uScatter.g, uScatter.b)), 1e-3); reflectedLight.indirectDiffuse *= mix(vec3(0.42, 0.45, 0.5), vec3(1.08), g) * mix(vec3(1.0), mix(wc * 0.62 + 0.2, vec3(0.95, 1.05, 1.1), g), uw);
   vec3 lo = mix(vec3(0.5), wc * 0.66 + 0.06, uw); reflectedLight.indirectSpecular *= mix(lo, vec3(1.0 + 0.9 * uw), smoothstep(mix(-0.35, 0.25, uw), mix(0.3, 0.8, uw), r)); if (isFin) reflectedLight.indirectSpecular *= 1.0 - 0.7 * uw;
+  // 出水后背脊正对着亮天：镜面若照实加一层白，深蓝深紫的鱼背会灰掉。正对处压低并染上鱼自己的颜色，边上与太阳高光照旧，湿感不减
+  float ew_ = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 1.6), air_ = 1.0 - uw; vec3 hu_ = diffuseColor.rgb / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 0.02); reflectedLight.indirectSpecular *= mix(vec3(1.0), mix(0.35 + 0.65 * hu_, vec3(1.0), ew_) * (0.7 + 0.3 * ew_), air_);
 #ifdef USE_CLEARCOAT
-  { vec3 Rc = (vec4(reflect(-normalize(vViewPosition), clearcoatNormal), 0.0) * viewMatrix).xyz; clearcoatSpecularIndirect *= mix(lo, vec3(1.0 + 0.9 * uw), smoothstep(mix(-0.35, 0.25, uw), mix(0.3, 0.8, uw), Rc.y)); }
+  { vec3 Rc = (vec4(reflect(-normalize(vViewPosition), clearcoatNormal), 0.0) * viewMatrix).xyz; clearcoatSpecularIndirect *= mix(lo, vec3(1.0 + 0.9 * uw), smoothstep(mix(-0.35, 0.25, uw), mix(0.3, 0.8, uw), Rc.y)); clearcoatSpecularIndirect *= mix(1.0, 0.35 + 0.65 * ew_, air_); }
 #endif
 }`;
 // 影与灵改的是最终颜色，插在写出之前
@@ -163,6 +165,7 @@ const FINAL = /* glsl */ `
   if (vFd.w > 2.5) al = clamp(al * (0.45 + 1.3 * pow(rim, 1.6)), 0.0, 1.0); else if (uLk.y > 0.0 && !isFin) al *= mix(1.0, 0.34 + 0.66 * pow(rim, 1.4), uLk.y);
   if (uFa.w > 0.0) { outgoingLight = mix(outgoingLight, uScatter * 0.16 * (0.6 + 0.4 * nv) + uFa.w * fEmit * 0.25, uFa.w); al = mix(al, max(al, 0.88), uFa.w); }
   if (uFb.z > 0.0) { vec3 gc = uGlowA.a > 0.0 ? uGlowA.rgb : vec3(0.35, 0.8, 1.0); float r2 = pow(rim, 1.8); outgoingLight = mix(outgoingLight, gc * (r2 * 3.2 + 0.24 + 0.4 * fT1.b * r2) + fEmit * 0.5 + outgoingLight * 0.12, uFb.z); al = mix(al, al * clamp(0.2 + r2 * 1.3, 0.0, 1.0), uFb.z); }
+  { float l_ = dot(outgoingLight, vec3(0.25, 0.6, 0.15)); outgoingLight = max(mix(vec3(l_), outgoingLight, 1.2), 0.0); } // 提一点艳度：鱼是画面的主角
   al *= uFade; if (al < 0.015) discard;
   if (uUnder > 0.5) { // 相机在水里时，鱼身后还没有海水只有天空；薄鳍若照常半透明就会透出一片灰白。这里先与水色混好再按不透明写
     vec3 D = normalize(vWp - uCam); float up = D.y * 0.5 + 0.5; vec3 md = (uScatter * vec3(0.8, 0.95, 1.2) + 0.012 * vec3(0.25, 0.8, 1.0) * dot(uScatter, vec3(1.0))) * (uSunCol * max(uSunDir.y, 0.05) * 0.29 + uSkyAmb * 0.9) * mix(0.8, 4.2, up * up) * exp(uAbsorb * min(vWp.y, 0.0) * 0.45);

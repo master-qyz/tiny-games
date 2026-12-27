@@ -1,0 +1,43 @@
+// 新手前十分钟，真按键、真手指走一遍（docs/UI.md §4）。每到一步拍一张。
+//   node tools/play.mjs first10 --out=.shots/first10/key                       键鼠
+//   node tools/play.mjs first10 --mobile="iPhone 13 landscape" --vw=844 --vh=390   触屏（iPad：--mobile="iPad Pro 11 landscape" --vw=1180 --vh=820）
+//   how=follow|idle|mash|fail   照做 / 什么都不按 / 乱按 / 手法一直做反；  blocks=1 所有字换成方块；  to=cine|home|end 走到哪儿；  only=a,b 只拍名字里有这些的
+export default async ({ shot, step, ev, log, state, page, opt, until, expect, key, calm, talk }) => {
+  const how = opt.how ?? 'follow', touch = !!opt.mobile, cdp = touch ? await page.context().newCDPSession(page) : null; if (opt.vw) { await page.setViewportSize({ width: +opt.vw, height: +opt.vh }); await step(0.2); }
+  const only = opt.only?.split(','), snap = async (n, f) => { if (!only || only.some((o) => n.includes(o))) await shot(n, f); };
+  if (opt.blocks) await page.addStyleTag({ content: '#ui,#ui *{-webkit-text-security:square!important} #ui text{font-size:0!important}' });
+  // ───── 手：把「想做什么」变成真的按下与抬起 ─────
+  const down = new Set(), KEY = { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', bait: 'KeyC' }, fingers = new Map(); let hit = false;
+  const L = () => ev(() => { const q = (s) => { const e = document.querySelector('#ui ' + s); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }; }; return { stick: q('.t-stick'), wheel: q('.t-wheel'), strike: q('.t-strike'), bait: q('.t-bait.on'), act: q('.t-act.on') }; });
+  const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...fingers].map(([id, p]) => ({ id, x: p.x, y: p.y, radiusX: 8, radiusY: 8, force: 1 })) });
+  const finger = async (id, p) => { const o = fingers.get(id); if (!p) { if (o) { fingers.delete(id); await send('touchEnd'); } return; } if (!o) { fingers.set(id, p); await send('touchStart'); } else if (Math.hypot(o.x - p.x, o.y - p.y) > 1) { fingers.set(id, p); await send('touchMove'); } };
+  const hold = async (k, on) => { if (on === down.has(k)) return; on ? down.add(k) : down.delete(k); if (k === 'reel' || k === 'give') await page.mouse[on ? 'down' : 'up']({ button: k === 'reel' ? 'left' : 'right' }); else await page.keyboard[on ? 'down' : 'up'](KEY[k]); };
+  const act = async (o) => {
+    if (!touch) { await hold('left', o.x < -0.4); await hold('right', o.x > 0.4); await hold('up', o.y > 0.4); await hold('down', o.y < -0.4); await hold('give', !!o.give); await hold('reel', !!o.reel && !o.give); await hold('bait', !!o.bait); if (o.strike && !hit) await page.keyboard.press('Space'); hit = o.strike; return; }
+    const q = await L(), R = 46; if (q.stick && (o.x || o.y)) { if (!fingers.has(1)) await finger(1, { x: q.stick.x, y: q.stick.y }); await finger(1, { x: q.stick.x + o.x * R, y: q.stick.y - o.y * R }); } else await finger(1, null);
+    await finger(2, q.wheel && (o.reel || o.give) ? { x: q.wheel.x, y: q.wheel.y + (o.give ? -1 : 1) * q.wheel.h * 0.36 } : null); await finger(4, q.bait && o.bait ? q.bait : null); if (o.strike && !hit && q.strike) { await finger(3, q.strike); await finger(3, null); } hit = o.strike;
+  };
+  const rest = () => act({ x: 0, y: 0 }), cast = async (sec = 0.5) => { if (!touch) { await page.keyboard.down('Space'); await step(sec); await page.keyboard.up('Space'); } else { const q = await L(); if (!expect(!!q.act, '触屏的 CAST 大钮')) return; await finger(9, q.act); await step(sec); await finger(9, null); } await step(0.1); };
+  // ───── 眼：只看屏上演得出来的东西 ─────
+  const look = () => ev(() => { const A = __game.angling, s = A.sim?.state, m = s?.move; if (!s || A.phase === 'fly' || A.phase === 'wait') return { cast: A.phase }; const D = document.querySelector('#ui .t-ghost.on'); return { cast: A.phase, step: A.tutor.coach?.step ?? null, red: !!A.tutor.coach?.red, phase: s.phase, bite: s.bite?.state, T: +s.line.tension.toFixed(2), zone: s.line.zone, ready: s.chain.ready, gape: Math.max(0, ...s.chain.predators.map((p) => p.gape)), n: s.chain.predators.length, ghost: !!D, slow: +__game.timeScale.toFixed(2), sp: s.fish.sp.id, hp: +(s.line.hp / s.line.hpMax).toFixed(2), out: s.outcome, move: m ? { tech: m.tech, ph: m.phase, t: +m.t.toFixed(2), at: m.hitAt, need: m.need, reveal: m.reveal } : null, near: s.landing ? (s.landing.t >= s.landing.dur - 0.05) : false }; });
+  const think = (s) => {
+    const o = { x: 0, y: 0 }; if (how === 'idle') return o; if (how === 'mash') { const r = Math.random; return { x: r() < 0.5 ? r() * 2 - 1 : 0, y: r() < 0.5 ? r() * 2 - 1 : 0, reel: r() < 0.5, give: r() < 0.3, strike: r() < 0.35, bait: r() < 0.25 }; }
+    if (s.phase === 'bite') { o.strike = s.bite === 'take'; return o; } if (s.phase === 'baiting') { o.strike = s.gape > 0.55; return o; } if (s.phase === 'landing') { o.strike = s.near; return o; } if (s.phase === 'broken') { if (s.ready && s.step) o.bait = true; else o.reel = true; return o; }
+    o.give = s.T > 0.86; o.reel = !o.give; const m = s.move; if (m && m.ph !== 'end') { const [x, y] = m.need ?? [0, 0], k = how === 'fail' ? -1 : 1; if (m.tech === 'oppose' || m.tech === 'bow' || m.tech === 'hoist') { o.x = x * k; o.y = y * k; } if (m.tech === 'give') { o.reel = how === 'fail'; o.give = how !== 'fail' && !(m.ph === 'act' && m.t > m.at - 0.05); } if (how !== 'fail' && (m.tech === 'give' || m.tech === 'bow') && m.ph === 'act' && m.t > m.at - 0.05) o.strike = true; if (m.tech === 'chase') { o.reel = true; o.give = false; } } return o;
+  };
+  /** 打一条：每 0.1 秒看一眼、动一下；换了步、出了手影就拍 */
+  const fight = async (tag, max = 200, stop = () => false) => {
+    const seen = new Set(), T = []; let t = 0, last = ''; for (; t < max; t += 0.1) {
+      const s = await look(); if (s.cast === 'fly' || s.cast === 'wait') { await step(0.1); continue; } if (s.cast !== 'fight' || (await stop(s))) break; const k = s.step ? s.step + (s.red && s.step === 'red' ? '!' : '') : s.phase + (s.move ? '-' + s.move.tech + '-' + s.move.ph : ''), g = k + (s.ghost ? '~' : ''); if (k !== last) { T.push(`${k}@${t.toFixed(1)}`); last = k; }
+      const key2 = s.step === 'mahi' || s.step === 'counter' ? `${s.step}-${s.move?.tech ?? 'idle'}-${s.move?.ph ?? ''}${s.ghost ? '~' : ''}` : g; if (!seen.has(key2) && (s.ghost || s.phase === 'broken' || s.phase === 'baiting' || !s.step) && seen.size < (opt.many2 ?? 14)) { seen.add(key2); if (s.ghost) await step(0.45); await snap(`${tag}-${key2.replace(/[~!]/g, (c) => (c === '~' ? '-ghost' : '-red'))}`, 2); }
+      await act(think(s)); await step(0.1);
+    } await rest(); log(tag, `${t.toFixed(0)}s`, T.join(' ')); return t;
+  };
+  // ───── 0:00 ─────
+  await step(1.2); await snap('play'); const n0 = await ev(() => __H.all('.title button').map((b) => b.dataset.f)); log('标题上的钮', n0); expect(await ev(() => !!document.querySelector('.title.first .t-play')), '首启只有 PLAY 圆环');
+  if (touch) { const p = await ev(() => { const r = document.querySelector('.t-play').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await page.touchscreen.tap(...p); } else await page.mouse.click(...(await ev(() => { const r = document.querySelector('.t-play').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })));
+  expect((await until(() => __game.angling.phase === 'aim' && __game.mode === 'cast', 90)) >= 0, '开场停在抛竿'); await step(3.2); await snap('0000-cast'); log('屏上的字', await ev(() => __H.all('*').filter((e) => !e.children.length && e.textContent.trim() && getComputedStyle(e).opacity > 0.1).map((e) => e.textContent.trim()).slice(0, 14)));
+  let T = 0; for (let i = 0; i < 5 && (await state()).mode === 'cast'; i++) { await cast(0.5); if (!i) await snap('fly'); T += await fight(i ? 'again' + i : 'open'); if (await ev(() => __game.mode === 'cine')) break; if (!expect((await until(() => __game.mode !== 'cast' || __game.angling.phase === 'aim' || __game.ui.modal, 20)) >= 0, '断在半路')) break; for (let k = 0; k < 8 && (await state()).cast !== 'aim' && (await state()).mode === 'cast'; k++) { await key('Enter'); await step(0.6); } }
+  if (!expect((await state()).mode === 'cine', '到吞舟这一刻')) return; log(`搏鱼共 ${T.toFixed(0)} 秒`); await step(3.2); await snap('cine-rise'); await step(6); await snap('cine-run'); await step(5.6); await snap('cine-snap', 1); for (let i = 0; i < 14 && !(await ev(() => !!document.querySelector('.logo-card.on, .t-card.on, .brand.on'))); i++) await step(0.4); await snap('logo', 1); if (opt.to === 'cine') return;
+  expect((await until(() => __game.mode === 'harbor', 80)) >= 0, '归岛'); await step(2); await snap('home'); await talk(); await step(0.6); log(await state()); if (opt.to === 'home') return;
+};

@@ -36,6 +36,8 @@ import { omen } from './perks';
 import { Voyage } from './voyage';
 import { guess, Perf } from './perf';
 import { Photo } from './photo';
+import { Coach } from './coach';
+import { Practice } from './drill';
 import { bucket, createPrologue } from './prologue';
 import { Cloud } from './cloud';
 import { currentSlot, listSlots, setSlot, storageOk, store, slotOfKey } from './saves';
@@ -110,7 +112,7 @@ export class Game {
     const v = this.progress.s; if (v.docked && this.st.land.harbors.some((h) => sameHarbor(h.id, v.docked))) { this.enterHarbor(this.st.land.harbors.find((h) => sameHarbor(h.id, v.docked))!.id, true); } else { const p = v.pos, ok = this.st.depthAt(p.x, p.z) > this.st.ship.draft + 0.5; if (ok) this.sail.place(p.x, p.z, p.yaw); else { const o = this.offing(this.st.land.harbors[0]?.id); this.sail.place(o.x, o.z, o.yaw); } this.toSail(true); }
     if (away > 600) this.apply(this.progress.arrive({ kind: 'offline', id: '', v: away })); this.story.resume(); await this.ui.fade(0, 1);
   }
-  save(_why = '') { if (this.mode === 'boot' || this.mode === 'title') return; if (!this.progress.s.flags.opening_done) return; if (this.stale) { this.system('stale'); return; } if (!this.voyage.on) this.stash(); this.autoT = 0; const e = store(this.slot).write(this.progress.s as Save); if (e) { if (this.full) this.ui.toast(e, 'bad'); else { this.full = true; this.system('full'); } } this.cloud.touch(this.slot, _why === 'hide' || _why === 'lost'); }
+  save(_why = '') { if (this.mode === 'boot' || this.mode === 'title') return; if (!this.progress.s.flags.opening_done) return; if (this.stale) { this.system('stale'); return; } if (!this.voyage.on && !this.practice.on) this.stash(); this.autoT = 0; const e = store(this.slot).write(this.progress.s as Save); if (e) { if (this.full) this.ui.toast(e, 'bad'); else { this.full = true; this.system('full'); } } this.cloud.touch(this.slot, _why === 'hide' || _why === 'lost'); }
   private stash() { const b = this.sail.s; (this.progress.s as Save).pos = { x: b.x, z: b.z, yaw: b.yaw }; }
 
   // ───── 换海 ─────
@@ -133,7 +135,7 @@ export class Game {
   private beacon(region: RegionId, harbor: string) { if (!this.beaconOk(region, harbor) || (this.mode !== 'sail' && this.mode !== 'cast') || this.angling.fighting) { this.ui.toast(tr("You can't follow the light there right now."), 'bad'); return; } if (this.mode === 'cast') this.angling.leave(); this.audio.play('horn.light', { v: 0.7 }); if (region === this.st.region.id) this.enterHarbor(harbor); else void this.travel(region, harbor); }
   /** 装备与船变了就换模型 */
   private sync() { setSecretSlack(this.progress.fx('secretHour')); const s = this.progress.s, F = s.flags as Record<string, number>, d = this.progress.shipNow(), G = s.presets[s.preset]!.gear, look = (id: string | undefined, d0: string) => GEAR_MAP.get(id ?? '')?.look ?? d0, gear = { rod: look(G.rod, 'bamboo'), reel: look(G.reel, 'wood'), line: look(G.line, 'silk') }, k = [s.ship, JSON.stringify(s.shipMods), gear.rod, gear.reel, gear.line, d.speed, s.paint, F.look_skin, F.look_hair, F.look_tint].join('|'); if (k === this.shipKey) return; this.shipKey = k; this.sail.setShip(d, s.shipMods); this.st.setShip(d, gear, s.shipMods); const p = s.paint && s.paint !== 'plain' ? PAINT_MAP.get(s.paint) : null, b = this.st.boat; b.setPaint?.(p ? { hull: p.hull, trim: p.trim, a: p.sail } : null); b.setLook?.(lookOf(F)); }
-  readonly voyage = new Voyage(this);
+  readonly voyage = new Voyage(this); readonly practice = new Practice(this);
   /** 海岛画面要看的开关：剧情开关，加归岛各处修到几级 */
   private landFlags(): Record<string, number> { const s = this.progress.s; return { ...(s.flags as Record<string, number>), ...Object.fromEntries(Object.entries(s.home).map(([k, v]) => ['home_' + k, v])) }; }
   worldFlags() { if (this.st?.land && !this.voyage.on) { this.st.setFlags(this.landFlags()); if (this.harbor.view) this.harbor.place(); } }
@@ -187,7 +189,7 @@ export class Game {
       case 'quit': this.ui.close(); this.save('quit'); setTimeout(() => location.reload(), 60); return; case 'baitbox': this.ui.open('loadout', { slot: 'bait' }); return; case 'anchor': this.input.stopGear(); this.audio.play('boat.anchor'); return;
     }
     if (a === 'omen') { void omen(this); return; } if (a.startsWith('replay:')) { void this.voyage.dream(a.slice(7)); return; } if (a === 'expedition:fight') { void this.voyage.fight(); return; } if (a === 'expedition:home') { void this.voyage.home(true); return; }
-    const [k, ...r] = a.split(':'); if (k === 'beacon') { this.beacon(r[0] as RegionId, r[1]!); return; } if (k === 'travel') { const [reg, h] = r; void this.travel(reg as RegionId, h); return; }
+    const [k, ...r] = a.split(':'); if (k === 'beacon') { this.beacon(r[0] as RegionId, r[1]!); return; } if (k === 'practice') { void this.practice.start(r[0]!, r[1]!); return; } if (k === 'travel') { const [reg, h] = r; void this.travel(reg as RegionId, h); return; }
     if (this.mode === 'cast' && this.angling.act(a)) return; if (this.mode === 'harbor') { if (this.harbor.act(a)) return; if (k === 'goto' || k === 'dock') { void this.leaveHarbor().then(() => this.sailing.act(a)); return; } } if (this.mode === 'sail' || (this.mode === 'cast' && !this.angling.fighting)) { if (this.mode === 'cast' && (k === 'goto' || k === 'dock')) this.angling.leave(); if (this.sailing.act(a)) return; }
   }
   private photoToggle() { if (this.photo.on) { this.photo.close(); this.mode = this.photoFrom; this.ui.mode(this.angling.fighting ? 'fight' : (this.mode as 'sail')); this.input.setMode(this.angling.fighting ? 'fight' : this.mode === 'cast' ? 'cast' : this.mode === 'sail' ? 'sail' : 'none'); return; } if (this.mode !== 'sail' && this.mode !== 'cast' && this.mode !== 'harbor') return; this.ui.close(); this.photoFrom = this.mode; this.mode = 'photo'; this.ui.mode('photo'); this.input.setMode('none'); this.photo.open(); }
@@ -222,18 +224,21 @@ export class Game {
 
   // ───── 开场 ─────
   /** 还在开场里：不能走开，屏上只留抛竿 */ get prologue() { return !this.progress.s.flags.opening_done; }
-  /** 一条沙丁 → 又一条沙丁（留饵）→ 鬼头刀 → 吞舟。不扣任何东西 */
+  /** 断弦之后打过几条：搏鱼 HUD 上的东西按它一样一样露面。旧档没记过，按图鉴里的尾数算 */
+  get hudN() { const s = this.progress.s; if (this.prologue) return -1; return s.flags.hud_n ?? Object.values(s.dex).reduce((n, d) => n + d.n, 0); }
+  /** 一条沙丁教完收、放、倾、BREAK，留给大影子 → 鬼头刀 → 吞舟。不扣任何东西 */
   private async opening() {
-    const s = this.progress.s, st = this.st, g = this.story, A = this.angling, seed = s.seed; await this.ui.fade(1, 0); this.sail.place(s.pos.x, s.pos.z, s.pos.yaw); st.env.setTime(17); st.env.setWeather('clear', 0); this.settle(); this.cam.snap(); this.mode = 'cast'; A.tutor.reset(); A.enter(); A.depth = 3; let done = false; const P = createPrologue(), mk = (sp: string, len: number): FishInstance => ({ ...makeFish(SPECIES_MAP.get(sp)!, new Rng(seed + P.nth), { region: 'sunny', len, mood: null }), gold: undefined, scar: undefined }) as FishInstance, dorado = () => mk('mahi', 1.15);
+    const s = this.progress.s, st = this.st, g = this.story, A = this.angling, seed = s.seed; await this.ui.fade(1, 0); this.sail.place(s.pos.x, s.pos.z, s.pos.yaw); st.env.setTime(17); st.env.setWeather('clear', 0); this.settle(); this.cam.snap(); this.mode = 'cast'; A.tutor.reset(); A.tutor.reveal(-1); A.enter(); A.depth = 3; let done = false; const P = createPrologue(), mk = (sp: string, len: number): FishInstance => ({ ...makeFish(SPECIES_MAP.get(sp)!, new Rng(seed + P.nth), { region: 'sunny', len, mood: null }), gold: undefined, scar: undefined }) as FishInstance, dorado = () => mk('mahi', 1.15);
     this.nextFish = () => { const n = P.next(); return { fish: mk(n.sp, n.len), wait: n.wait }; };
-    A.extra = { chain: () => [dorado()], assist: 1.6 };
-    A.onEvent = (e, sim) => { const sp = sim.state.fish.sp.id; if (e.k === 'bite' && e.state === 'take' && P.nth === 1) g.sub('opening_bite', { now: true }); if (e.k === 'landed' && sp === 'sardine') { g.sub('opening_sardine'); P.over('landed'); } if (e.k === 'baitStolen') P.over('stolen'); if (e.k === 'break' && sp === 'sardine' && P.nth >= 2) g.sub('opening_hold', { always: true, now: true }); if (e.k === 'predator') g.sub('opening_shadow', { now: true }); if (sp === 'mahi' && e.k === 'act') { const m = e.tech; if (m === 'give' || m === 'pump') g.sub('opening_give', { now: true }); if (m === 'bow') g.sub('opening_bow', { now: true }); } };
-    let T = 0; A.script = (sim, dt) => { const F = sim.state; if (done || F.fish.sp.id !== 'mahi') return; T += dt; if (F.phase === 'broken' || F.phase === 'landing' || F.phase === 'done' || (T > 55 && F.phase === 'fight')) { done = true; void this.openingEnd({ x: F.fish.x, z: F.fish.z, yaw: F.fish.yaw }, { sp: 'mahi', len: F.fish.inst.len }); } };
+    const big = dorado(), coach = (A.tutor.coach = new Coach(() => big)); A.extra = { chain: () => [big], assist: 1.6 };
+    coach.onStep = (k) => { if (k === 'pull') g.sub('opening_sardine', { now: true }); if (k === 'live') { g.sub('opening_shadow', { always: true, now: true }); g.sub('opening_hold', { always: true }); } if (k === 'take' || k === 'mahi') void this.ui.subtitle([]); };
+    A.onEvent = (e, sim) => { const sp = sim.state.fish.sp.id; if (e.k === 'bite' && e.state === 'take' && P.nth === 1) g.sub('opening_bite', { now: true }); if (e.k === 'landed' && sp === 'sardine') P.over('landed'); if (e.k === 'baitStolen') P.over('stolen'); if (sp === 'mahi' && e.k === 'tell') { if (e.tech === 'give') g.sub('opening_give', { now: true }); if (e.tech === 'bow') g.sub('opening_bow', { now: true }); } };
+    let T = 0; A.script = (sim, dt) => { const F = sim.state; if (done || F.fish.sp.id !== 'mahi') return; T += dt; if (F.phase === 'broken' || F.phase === 'landing' || F.phase === 'done' || (T > 170 && F.phase === 'fight')) { done = true; void this.openingEnd({ x: F.fish.x, z: F.fish.z, yaw: F.fish.yaw }, { sp: 'mahi', len: F.fish.inst.len }); } };
     await this.ui.fade(0, 2.2); g.sub('opening_radio', { tail: () => this.mode === 'cast' && A.phase === 'aim' && P.nth <= 1 });
   }
   private async openingEnd(at: { x: number; z: number; yaw: number }, small: { sp: string; len: number }) {
-    const A = this.angling, r = A.sim!.result(); this.nextFish = null; A.onEvent = A.script = null; A.extra = null; const b = A.sim!.state.boat; this.sail.place(b.x, b.z, b.yaw); this.cam.grab(); A.drop(); this.timeScale = 1; this.mode = 'cine'; this.ui.mode('cine'); this.input.setMode('none'); void this.ui.subtitle([]); await this.cine.opening(at, small);
-    void this.ui.subtitle([]); await this.ui.logo(); await this.skipCine(); const s = this.progress.s; this.story.events(bucket(this.progress, r, { ...makeFish(SPECIES_MAP.get('sardine')!, new Rng(s.seed + 1), { region: 'sunny', len: 0.14, mood: null, big: false, gold: false }), scar: undefined }, { region: 'sunny', env: this.st.env.s })); const h = this.st.land.harbors.find((x) => x.id === 'home')!; this.st.env.skipTo(19.6); this.settle(); this.story.flag('opening_done'); this.story.push(async () => { await this.ui.fade(0, 1.6); }); this.enterHarbor(h.id, true); this.apply(this.progress.run({ c: 'rest', until: 19.6 }).filter((e) => e.k !== 'note')); this.story.talk('opening_home'); this.story.push(async () => { this.ui.open('look' as 'save', { first: true }); await this.closed(); }); this.save('open');
+    const A = this.angling, r = A.sim!.result(); this.nextFish = null; A.onEvent = A.script = null; A.extra = null; A.tutor.coach = null; const b = A.sim!.state.boat; this.sail.place(b.x, b.z, b.yaw); this.cam.grab(); A.drop(); this.timeScale = 1; this.mode = 'cine'; this.ui.mode('cine'); this.input.setMode('none'); void this.ui.subtitle([]); await this.cine.opening(at, small);
+    void this.ui.subtitle([]); await this.ui.logo(); await this.skipCine(); const s = this.progress.s; this.story.events(bucket(this.progress, r, { ...makeFish(SPECIES_MAP.get('sardine')!, new Rng(s.seed + 1), { region: 'sunny', len: 0.14, mood: null, big: false, gold: false }), scar: undefined }, { region: 'sunny', env: this.st.env.s })); const h = this.st.land.harbors.find((x) => x.id === 'home')!; this.st.env.skipTo(19.6); this.settle(); this.story.flag('opening_done'); this.story.flag('hud_n', 0); this.story.push(async () => { await this.ui.fade(0, 1.6); }); this.enterHarbor(h.id, true); this.apply(this.progress.run({ c: 'rest', until: 19.6 }).filter((e) => e.k !== 'note')); this.story.talk('opening_home'); this.story.push(async () => { this.ui.open('look' as 'save', { first: true }); await this.closed(); }); this.save('open');
   }
   private async skipCine() { this.cine.clearFocus(); }
   get frameEnv(): EnvState { return this.st.env.s; }

@@ -25,7 +25,12 @@ export class Story {
   first(id: string) { if (this.seen(id)) return false; this.g.progress.run({ c: 'flag', id: 'seen:' + id, v: 1 }); return true; }
   push(run: Job['run'], fight = false) { this.q.push({ run, fight }); }
   clear() { this.q.length = 0; }
-  pump() { if (this.busy || !this.q.length) return; const j = this.q[0]!; if (!j.fight && !this.g.canTalk()) return; if (j.fight && this.g.ui.modal) return; this.q.shift(); this.busy = true; void Promise.resolve(j.run()).catch((e) => console.error(e)).finally(() => { this.busy = false; }); }
+  /** 头一次有点数可点、人又在岸上：把三张大卡摆出来让他挑一派（docs/UI.md §4），不必自己去翻面板 */
+  private offer() {
+    const g = this.g; if (this.seen('style_pick') || g.mode !== 'harbor' || !g.canTalk() || g.progress.points().total < 1) return; this.first('style_pick'); if (g.progress.points().used > 0) return;
+    this.push(async () => { g.ui.open('school', 'pick'); await g.closed(); });
+  }
+  pump() { if (!this.busy && !this.q.length) this.offer(); if (this.busy || !this.q.length) return; const j = this.q[0]!; if (!j.fight && !this.g.canTalk()) return; if (j.fight && this.g.ui.modal) return; this.q.shift(); this.busy = true; void Promise.resolve(j.run()).catch((e) => console.error(e)).finally(() => { this.busy = false; }); }
 
   // ───── 三种放法 ─────
   play(lines: Line[]) { return playLines(lines, this.flags, (b) => this.g.ui.dialog(b), (id, v) => this.flag(id, v)); }
