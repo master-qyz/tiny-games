@@ -20,7 +20,8 @@ export const COVER_ICE = /* glsl */ `
 
 /** 金藻：浮在水面的片状覆盖层，顺风成条带，边缘清楚，覆盖 15%~25%。它是盖在上面的东西，不和水色渐变 */
 export const GLSL_WEED = /* glsl */ `
-float weedCover(vec2 k, sampler2D t) { float a = textureLod(t, k * vec2(0.0023, 0.0125) + 0.13, 0.0).b, b = textureLod(t, k * vec2(0.0105, 0.036), 0.0).b; return smoothstep(0.485, 0.6, a * 0.6 + b * 0.4); }
+float weedCover(vec2 k, sampler2D t) { vec4 w = textureLod(t, k * vec2(0.00083, 0.0011) + 0.21, 0.0); vec2 q = k + (vec2(w.b, textureLod(t, k.yx * 0.00127 + 0.6, 0.0).b) - 0.5) * vec2(120.0, 95.0); // 先弯再拉长，三层尺度互不成倍：从山顶看下去才是随风漂的带子，不是贴图的格子
+  float a = textureLod(t, mat2(0.97, 0.24, -0.24, 0.97) * q * vec2(0.0019, 0.0091) + 0.13, 0.0).b, b = textureLod(t, q * vec2(0.0067, 0.0253), 0.0).b, c = textureLod(t, k * 0.00061 + 0.7, 0.0).b; return smoothstep(0.497, 0.6, 0.5 + (a - 0.5) * 0.62 + (b - 0.5) * 0.34 + (c - 0.5) * 0.4); }
 `;
 export const COVER_WEED = /* glsl */ `
   if (uKind.x > 0.0) { vec2 wd = uWnd.xy, pw = p0 + (vP.xz - p0) * 0.5, q = vec2(dot(pw, wd), dot(pw, vec2(-wd.y, wd.x))); float n1 = texture2D(uFoamT, q * vec2(0.014, 0.034)).b, cv = weedCover(q, uFoamT) * (1.0 - 0.9 * sat(fld.b * 1.6)) * smoothstep(0.5, 2.0, sh.x);

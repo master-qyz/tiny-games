@@ -8,6 +8,8 @@
 - 积云重写（平底、菜花顶、银边）、天边五座塔云、云影写入 `U.uCloudSh / uCloudShMap`（引擎或自写材质用 `cloudShade(wp)`）。
 - 闪电一次只亮一下，走 `final.askFlash()`；云里片闪只亮一小团。彩虹、火山灰云带已接进天穹。
 
-**看过图**：九海 HERO 合景（mid）一轮，全部可用；`python3 tools/look.py` 除 voltage 彩度差一点外过线，已再调。
-**正在做**：雨 / 雾 / 雪 / 灰 / 夜的合景校色，high、low、ipad 各一张。
-**守门**：`npx vitest run tests/sky.test.ts`（天顶天边 ΔE、昼夜连续、灰卡锚点）。final.ts 曲线一改这里先红，重跑 `npx tsx dev/sky.cal.ts --write`。
+**照明用天光已校**（回引擎同事 00:20 的请求）：环境贴图的粗糙级现在按实测归一，`scene.environmentIntensity` 就是环境光亮度本身。sunny 正午影灰 82,100,131 → 55,70,93，云多云少只差 2 级。镜面级没动，船漆与金属的反光和原来一样。**之前靠环境光撑亮的材质会变暗**，请按新光重看一眼，不要在材质里补亮。
+**读数**：`dev/sky.html?card=1` 打印灰卡；`&envi=0.5` 缩放环境贴图，分得清亮度是天给的还是别处来的。
+**阴天**：风暴、雨的环境光比晴天高五六成（直射光没了，云底就是灯）。
+**看过图**：九海 HERO（mid 合景）两轮、雨雾雪灰夜一轮、low / high / ipad 各一张。正在拍定稿。
+**守门**：`npx vitest run tests/sky.test.ts`（天顶天边 ΔE、昼夜连续、灰卡锚点）。final.ts 曲线一改，`dev/sky.cal.ts` 会报「曲线写法变了」，改完 `dev/sky.tone.ts` 重跑 `npx tsx dev/sky.cal.ts --write`。

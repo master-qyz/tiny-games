@@ -1,21 +1,22 @@
-// 判定反馈：印章、飞字、破势、结局。全是短命的 DOM 元素，只动 transform / opacity；位置在招式纸片处，不压鱼。
-import type { AudioApi } from '../audio/api';
+// 判定反馈：短命的 DOM，只动 transform 与 opacity。判定字盖在提示盘原位，全亮不超过 0.35 秒；下一招的前兆已经开始，就缩到六成、让开盘位。
+import { t } from '../i18n';
 import { h, svg } from './dom';
-type Pos = { x: number; y: number };
-/** 一笔横扫的墨痕，做大字的底 */
-const STROKE = '<svg viewBox="0 0 600 120" preserveAspectRatio="none"><path d="M4 70C60 40 120 34 210 30C330 24 470 26 596 44C560 52 588 60 540 66C590 74 520 86 470 86C380 98 240 96 150 100C110 104 60 96 24 100C44 90 10 84 4 70Z"/></svg>';
+type Pos = { x: number; y: number }; type Kind = 'sun' | 'foam' | 'bad' | 'aqua' | 'volt';
+export type GradeWord = 'perfect' | 'good' | 'soon' | 'late' | 'called';
+const WORD: Record<GradeWord, [string, Kind]> = { perfect: [t('PERFECT|~judge'), 'sun'], good: [t('GOOD|~judge'), 'foam'], soon: [t('TOO SOON|~judge'), 'bad'], late: [t('TOO LATE|~judge'), 'bad'], called: [t('CALLED IT!|~judge'), 'volt'] };
+/** BREAK 的放射波形：一圈对称的刻齿，和 Sweet 的弦是同一种东西，只是炸开了 */
+const BURST = (() => { let d = ''; for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2, l = 60 + 150 * (0.5 + 0.5 * Math.sin(i * 1.7)) * (0.6 + 0.4 * Math.sin(i * 0.43 + 1)), c = Math.cos(a), s = Math.sin(a); d += `M${(210 * c).toFixed(1)} ${(210 * s).toFixed(1)}L${((210 + l) * c).toFixed(1)} ${((210 + l) * s).toFixed(1)}`; } return `<svg viewBox="-450 -450 900 900" class="bu" aria-hidden="true"><path d="${d}" class="b0"/><path d="${d}" class="b1"/></svg>`; })();
 export class Judge {
-  readonly el = h('div.judge'); calm = false; constructor(_a?: AudioApi) {}
-  private put(e: HTMLElement, p: Pos, life: number) { e.style.left = `${p.x}px`; e.style.top = `${p.y}px`; this.el.append(e); setTimeout(() => e.remove(), life * 1000); while (this.el.childElementCount > 14) this.el.firstElementChild!.remove(); return e; }
-  /** 完美：朱印盖下；化解：墨字；失手：字被划去 */
-  grade(g: 'perfect' | 'good' | 'miss', p: Pos, combo: number) {
-    const e = g === 'perfect' ? h('div.j-seal.brush', null, h('i'), h('span', null, /*brush*/ '完'), h('span', null, /*brush*/ '美')) : g === 'good' ? h('div.j-word.brush.over', null, /*brush*/ '化解') : h('div.j-word.miss.brush.over', null, /*brush*/ '失手', svg('<svg viewBox="0 0 120 20" preserveAspectRatio="none"><path d="M2 12C30 4 80 6 118 10"/></svg>'));
-    this.put(e, p, g === 'perfect' ? 0.78 : 0.62); if (combo >= 3 && g !== 'miss') this.put(h('div.j-combo.over', null, h('b.n', null, String(combo)), '连'), { x: p.x, y: p.y + 58 }, 0.72);
-  }
-  small(text: string, p: Pos, kind: 'gold' | 'paper' | 'hot' | 'wave' = 'gold', dy = -58) { this.put(h(`div.j-small.over.k-${kind}`, null, text), { x: p.x, y: p.y + dy }, 0.95); }
-  /** 破势：大字横扫而过。y 由 HUD 挑，避开鱼与顶部 */
-  break(p: Pos, w: number) { const x = Math.max(w * 0.24, Math.min(w * 0.76, p.x)); this.put(h('div.j-break', null, svg(STROKE), h('span.brush', null, /*brush*/ '破势')), { x, y: p.y }, 1.150); if (!this.calm) { const f = h('div.j-flash'); this.el.append(f); setTimeout(() => f.remove(), 260); } }
+  readonly el = h('div.judge'); calm = false; /** 正盖在盘位上的那一枚 */ private cur: HTMLElement | null = null; private curT = 0;
+  private put(e: HTMLElement, p: Pos, life: number) { e.style.left = `${p.x}px`; e.style.top = `${p.y}px`; this.el.append(e); setTimeout(() => { e.remove(); if (this.cur === e) this.cur = null; }, life * 1000); while (this.el.childElementCount > 14) this.el.firstElementChild!.remove(); return e; }
+  /** 判定。tech 是命中的手法名，当奖励字写在上面，失手不写 */
+  grade(g: GradeWord, p: Pos, tech = '') { const [w, k] = WORD[g]; this.cur?.remove(); this.cur = this.put(h(`div.j-g.k-${k}`, null, tech && h('span.tt.over', null, tech + '!'), h('b.hero.over', { style: { '--n': [...w].length } }, w)), p, 0.9); this.curT = performance.now(); }
+  /** 下一招已经来了：给提示盘腾地方 */
+  makeRoom() { if (this.cur && performance.now() - this.curT < 900) { this.cur.classList.add('away'); this.cur = null; } }
+  small(text: string, p: Pos, kind: Kind = 'foam', dy = -64) { this.put(h(`div.j-s.tt.over.k-${kind}`, null, text), { x: p.x, y: p.y + dy }, 1); }
+  /** 破防：从鱼身上炸开，四分之一秒收尾；字随后缩到胶囊上方 */
+  break(p: Pos, to: Pos) { if (!this.calm) this.put(h('div.j-b', null, svg(BURST)), p, 0.3); this.put(h('b.j-bw.hero.over', { style: { '--dx': `${(to.x - p.x).toFixed(0)}px`, '--dy': `${(to.y - p.y).toFixed(0)}px`, '--n': [...t('BREAK|~judge')].length } }, t('BREAK|~judge')), p, 1.05); if (!this.calm) { const f = h('div.j-flash'); this.el.append(f); setTimeout(() => f.remove(), 240); } }
   vignette(v: number) { const e = h('div.j-hurt', { style: { '--v': Math.min(1, 0.35 + v / 34).toFixed(2) } }); this.el.append(e); setTimeout(() => e.remove(), 420); }
-  end(title: string, sub: string, kind: 'good' | 'bad' | 'calm') { const e = h(`div.j-end.${kind}`, null, svg(STROKE), h('span.brush', null, title), h('em', null, sub)); this.el.append(e); setTimeout(() => e.remove(), 2300); }
-  clear() { this.el.textContent = ''; }
+  end(title: string, sub: string, kind: 'good' | 'bad' | 'calm') { const e = h(`div.j-end.${kind}`, null, h('b.hero.over', { style: { '--n': [...title].length } }, title), sub && h('em.over', null, sub)); this.el.append(e); setTimeout(() => e.remove(), 2300); }
+  clear() { this.el.textContent = ''; this.cur = null; }
 }

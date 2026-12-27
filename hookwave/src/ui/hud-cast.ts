@@ -49,7 +49,7 @@ export class CastHud {
   private string_(i: CastHudInfo, dt: number) {
     const pow = i.state === 'power'; this.pull = damp(this.pull, pow ? i.power : 0, pow ? 24 : 40, dt); if (i.nibble && !this.lastNib) this.kickV += 9; this.lastNib = !!i.nibble;
     if (!pow) { for (let n = 0, q = dt / 4; n < 4; n++) { this.kickV += (-this.kick * 900 - this.kickV * 5) * q; this.kick += this.kickV * q; } } else this.kick = this.kickV = 0;
-    const B = strings.bands, vib = (i.vib ?? 0) * 60 + 4, tm = this.t, A = pow ? this.pull * 150 : this.kick * 90; let d = ''; for (let n = 0; n <= 60; n++) { const u = n / 60, e = Math.sin(Math.PI * u), tri = u < 0.5 ? u * 2 : 2 - u * 2, w = pow ? 1.5 * this.pull * Math.sin(tm * 46 + u * 30) : this.calm ? 0 : vib * (B[0] * 2.4 * Math.sin(u * 9 + tm * 4) + B[1] * 2 * Math.sin(u * 22 - tm * 6) + B[3] * 1.2 * Math.sin(u * 50 + tm * 9)) * 0.7; d += `${n ? 'L' : 'M'}${(u * 1000).toFixed(0)} ${(20 + (pow ? Math.pow(tri, 1.12) : Math.sin(Math.PI * u)) * A + e * w).toFixed(1)}`; }
+    const B = strings.bands, vib = (i.vib ?? 0) * 60 + 4, tm = this.t, A = pow ? this.pull * 150 : this.kick * 90; let d = ''; for (let n = 0; n <= 60; n++) { const u = n / 60, e = Math.sin(Math.PI * u), r0 = Math.abs(u * 2 - 1), tri = 1 - (Math.sqrt(r0 * r0 + 0.004) - 0.063) / 0.939, w = pow ? 1.5 * this.pull * Math.sin(tm * 46 + u * 30) : this.calm ? 0 : vib * (B[0] * 2.4 * Math.sin(u * 9 + tm * 4) + B[1] * 2 * Math.sin(u * 22 - tm * 6) + B[3] * 1.2 * Math.sin(u * 50 + tm * 9)) * 0.7; d += `${n ? 'L' : 'M'}${(u * 1000).toFixed(0)} ${(20 + (pow ? Math.pow(clamp(tri), 1.25) : Math.sin(Math.PI * u)) * A + e * w).toFixed(1)}`; }
     for (const p of this.bow.children) p.setAttribute('d', d); cls(this.bow, 'max', pow && i.power > 0.94); txt(this.far, pow ? depthText(i.dist) : ''); cls(this.dist, 'max', pow && i.power > 0.94); sty(this.dist, '--y', `${(20 + this.pull * 150) / 2}%`);
   }
   private water_(i: CastHudInfo, dt: number) {
@@ -64,7 +64,7 @@ export class CastHud {
     const l = i.table.slice(0, this.v.short ? 4 : 5).flatMap((x) => { const sp = SPECIES_MAP.get(x.sp); if (!sp) return []; const lo = Math.min(sp.depth[0], this.maxD), hi = Math.min(sp.depth[1], this.maxD); return [{ x, sp, lo, hi, at: clamp((lo + hi) / 2 / this.maxD, 0.08, 0.92), y: 0 }]; }).sort((a, b) => a.at - b.at);
     l.forEach((q, n) => { q.y = Math.max(q.at, n ? l[n - 1]!.y + gap : gap / 2); }); let over = (l[l.length - 1]?.y ?? 0) - (1 - gap / 2); if (over > 0) for (let n = l.length - 1; n >= 0; n--) { l[n]!.y = Math.min(l[n]!.y, n === l.length - 1 ? 1 - gap / 2 : l[n + 1]!.y - gap); } void over;
     l.forEach(({ x, sp, lo, hi, y }, n) => {
-      const sil = h('div.c-sil', { style: { top: `${y * 100}%`, '--w': `${3.4 + 2.6 * Math.sqrt(x.p / top)}rem`, animationDelay: `${-n * 1.3}s` } }, svg(fishSvg(sp.look, { sil: true }))); this.water.append(sil);
+      const sil = h('div.c-sil', { style: { top: `${y * 100}%`, '--w': `${4.4 + 3 * Math.sqrt(x.p / top)}rem`, animationDelay: `${-n * 1.3}s` } }, svg(fishSvg(sp.look, { sil: true }))); this.water.append(sil);
       const e = h('div.c-f', { class: x.known ? '' : 'unk', style: { top: `${y * 100}%` } }, h('b.over', null, x.known ? sp.name : t('???|~unknown fish')), h('i', null, h('u', { style: { width: `${Math.max(8, (x.p / top) * 100)}%` } }))); this.folk.append(e); this.lay.push({ e, lo, hi });
     });
     if (!l.length && !i.bare) this.folk.append(h('div.c-f', { style: { top: '50%' } }, h('b.over', null, t('Nothing down here'))));

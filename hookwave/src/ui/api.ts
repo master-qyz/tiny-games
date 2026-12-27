@@ -19,8 +19,14 @@ export interface CastHudInfo { state: 'aim' | 'power' | 'fly' | 'wait'; power: n
 export interface UiApi {
   readonly root: HTMLElement; readonly modal: boolean; readonly touch: TouchState; readonly isTouch: boolean;
   mode(m: 'none' | 'title' | 'sail' | 'cast' | 'fight' | 'harbor' | 'photo' | 'cine'): void;
+  /** 系统态整屏卡：画面丢失 lost、存储写不进 full、别的标签页更新了存档 stale。一句话加一颗按钮；go 缺省重新载入，full 缺省打开存档面板 */
+  system?(kind: import('./system').SystemKind, go?: () => void): void;
   sail(i: SailHudInfo, dt: number): void; cast(i: CastHudInfo, dt: number): void;
-  fight(s: FightState, ev: FightEvent[], pts: { fish: Pt; boat: Pt; tip: Pt; decoys: Pt[]; predators: Pt[] }, dt: number): void;
+  /** pts 可多给：head 鱼头顶、parts 部位（键同 giant.parts）、spot 换钓位的光点，都是屏幕坐标 */
+  fight(s: FightState, ev: FightEvent[], pts: { fish: Pt; boat: Pt; tip: Pt; decoys: Pt[]; predators: Pt[]; head?: Pt; parts?: Record<string, Pt>; spot?: Pt }, dt: number): void;
+  /** 幽灵拇指：在真控件上演一遍（键鼠与手柄时改演键帽），不产生输入。control 传 null 收走；返回收走它的函数 */
+  ghost?(control: import('./touch').GhostCtl | null, path?: import('./touch').GhostPath, o?: { loop?: boolean; done?: () => void }): () => void;
+  /** 教学中途改露出的控件；null 全部 */ hudParts?(parts: readonly import('./touch').HudPart[] | null): void;
   open(p: PanelId, arg?: unknown): void; close(): void;
   dialog(lines: DialogLine[]): Promise<number>;
   named(i: NamedCardInfo): Promise<string>;
@@ -102,10 +108,10 @@ export interface UiSettings {
 }
 export type Device = 'keys' | 'mouse' | 'pad' | 'touch';
 export interface UnlockInfo { title: string; text?: string; icon?: string; /** 标题上方的小标，如 'LEVEL 8' */ tag?: string; big?: boolean; /** 往盒子里放一段 3 秒演示，返回每帧更新 */ demo?: (box: HTMLElement) => ((dt: number) => void) | void }
-export interface FightHudInit { loadout: Loadout; /** 该鱼种精通尾数 */ known?: number; fam?: Partial<Record<Tech, number>>; /** 远航等场景标题 */ note?: string }
+export interface FightHudInit { loadout: Loadout; /** 该鱼种精通尾数 */ known?: number; fam?: Partial<Record<Tech, number>>; /** 远航等场景标题 */ note?: string; /** 教学：只露出这几样，其余控件与信息不出现；缺省全部 */ parts?: readonly import('./touch').HudPart[] }
 export interface HarborHudInfo { name: string; sub?: string; env: EnvState; items: { act: string; label: string; note?: string; npc?: string; badge?: 'new' | 'quest' | 'ready' | null; off?: string | null }[] }
 export interface CatchCardInfo { fish: FishInstance; quality: number; events: PEvent[]; value?: number; chain?: ChainLink[]; chainName?: string; perfect?: boolean; ship?: string; actions?: { id: string; label: string; main?: boolean }[] }
-export interface LossInfo { outcome: Outcome; fish: FishInstance; chain: ChainLink[]; events: PEvent[]; checkpoint?: { phase: number; phases: number; /** 再战时弦韧还剩几成，0~1 */ hp?: number }; /** 败因一句话，缺省按 outcome 取 */ tip?: string; /** 留的饵被偷走了，不是玩家放走的 */ stolen?: boolean }
+export interface LossInfo { outcome: Outcome; fish: FishInstance; chain: ChainLink[]; events: PEvent[]; checkpoint?: { phase: number; phases: number; /** 再战时弦韧还剩几成，0~1 */ hp?: number }; /** 败因一句话，缺省按 outcome 取 */ tip?: string; /** 留的饵被偷走了，不是玩家放走的 */ stolen?: boolean; /** 它还剩几成精力 0~1，缺省由界面从 fight() 里自己记 */ stam?: number; /** 最伤你的那一招，缺省同上 */ worst?: Tech; /** 那一招要倾的方向（屏幕系，y>0 抬竿） */ need?: [number, number] }
 /** 会过一条有名字的鱼：拓一张，收进名册。返回 'again' 再抛 / 'leave' 收竿 / 'book' 翻名册 */
 export interface NamedCardInfo { id: string; sec: number; quality: number; /** 头一回见成 */ first: boolean; events: PEvent[] }
 export interface SlotInfo { slot: number; empty: boolean; name: string; lv?: number; region?: RegionId; day?: number; playtime?: number; dex?: number; when?: string }

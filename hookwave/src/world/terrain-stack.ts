@@ -52,7 +52,7 @@ export function tower(m: Mono): MonoMesh {
 export function arch(m: Mono): MonoMesh {
   const s = m.seed * 4.1, q = m.res ?? 1, nu = mul4(clamp(44 + m.r * 0.5, 40, 76) * q), F = 7, nw = F * 4, c = Math.cos(m.rot ?? 0), sn = Math.sin(m.rot ?? 0), H = m.y1, T = m.a ?? m.r * 0.5, W = m.r, leg = Math.max(T * 1.15, W * 0.62), hole = H * 0.7, small = H < 34;
   // 截面一圈四面：洞内壁、前脸、外壁兼顶面、背脸。前后两脸在洞沿与外沿之间拉直，条带沿拱身走
-  const g = grid(nw, nu, true, (v, u, o) => {
+  const g = grid(nw, nu, true, (v0, u, o) => { const v = 1 - v0; // 倒着走一圈，面才朝外
     const a = u * Math.PI, ca = -Math.cos(a), sa = Math.sin(a), fi = v * 4, f = Math.floor(fi) % 4, w = fi - Math.floor(fi);
     const ix = Math.sign(ca) * Math.pow(Math.abs(ca), 0.8) * W, iy = lerp(m.y0, hole, Math.pow(sa, 0.55)); // 洞沿
     const p = 1 / Math.pow(Math.pow(Math.abs(ca), 7) + Math.pow(sa, 7), 1 / 7), ex = clamp(ca * p, -1, 1) * (W + leg), ey = lerp(m.y0, H, Math.min(1, sa * p)); // 外沿是圆角方框，才有平顶

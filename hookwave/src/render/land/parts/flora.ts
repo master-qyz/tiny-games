@@ -55,8 +55,8 @@ const RULES: Record<Exclude<IslandKind, 'mirror'>, Rule[]> = {
     { sp: [['tussock', 2], ['goldtuft', 1]], step: 2.2, d: 1.2, h: [1.8, 999], slope: [0, 1.4], s: [0.8, 1.6], n: [0.04, 0.3, 0.5], orient: 'normal' },
   ],
   crystal: [
-    { sp: [['jelly', 5], ['jellyBlue', 4], ['shroomBig', 2]], step: 8.0, d: 1.0, h: [2.2, 999], slope: [0, 1.0], s: [0.75, 1.45], n: [0.022, 0.32, 0.47] },
-    { sp: [['shroom', 3], ['glowbush', 4]], step: 5, d: 0.75, h: [1.8, 999], slope: [0, 1.4], s: [0.6, 1.5], n: [0.034, 0.36, 0.52] },
+    { sp: [['jelly', 5], ['jellyBlue', 4], ['shroomBig', 2]], step: 7.6, d: 1.05, h: [2.2, 999], slope: [0, 1.7], s: [0.7, 1.45], n: [0.022, 0.26, 0.42] },
+    { sp: [['shroom', 3], ['glowbush', 4]], step: 4.4, d: 0.95, h: [1.6, 999], slope: [0, 2.0], s: [0.6, 1.5], n: [0.034, 0.36, 0.52] },
     { sp: [['glowflower', 3], ['shroomLit', 2], ['nightgrass', 6]], step: 2.3, d: 1, h: [1.3, 999], slope: [0, 1.2], s: [0.8, 1.6], n: [0.035, 0.32, 0.5], orient: 'normal' },
   ],
   ice: [

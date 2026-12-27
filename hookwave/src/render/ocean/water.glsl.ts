@@ -72,7 +72,7 @@ void main() { vec3 Lloc = vec3(0.0);
 
   if (under) { // ── 从水下看水面：斯涅尔窗与全反射 ──
     vec3 I = -V, Nd = -N; float ci = max(dot(V, Nd), 0.0), s2 = 1.777 * (1.0 - ci * ci), dep = max(0.0, -uCam.y); vec3 Rr = reflect(I, Nd); Rr.y = -abs(Rr.y);
-    vec3 tir = mediumCol(Rr, dep) * 0.95; { float t = max(vM.w, 0.5) / max(-Rr.y, 0.06); vec4 c = uProj * uView * vec4(vP + Rr * t, 1.0); vec2 q = c.xy / max(c.w, 1e-3) * 0.5 + 0.5; // 全反射里映着海床：一次取样的近似倒影
+    float shl = 1.0 - smoothstep(4.0, 26.0, vM.w); vec3 tir = mix(mediumCol(Rr, dep) * 0.95, mediumCol(normalize(vec3(Rr.x, max(Rr.y, -0.12) + 0.2, Rr.z)), dep * 0.6) * 1.35 + uShal * Lt * 0.22, shl); /* 浅水里被全反射回来的是亮沙底映出的青，不是深海的蓝 */ { float t = max(vM.w, 0.5) / max(-Rr.y, 0.06); vec4 c = uProj * uView * vec4(vP + Rr * t, 1.0); vec2 q = c.xy / max(c.w, 1e-3) * 0.5 + 0.5; // 全反射里映着海床：一次取样的近似倒影
       vec2 f = smoothstep(vec2(0.0), vec2(0.1), q) * (1.0 - smoothstep(vec2(0.9), vec2(1.0), q)); if (c.w > 0.0) tir = mix(tir, scn(clamp(q, 0.0, 1.0)) * 0.9 + tir * 0.3, f.x * f.y * exp(-t * 0.16)); } float F = 1.0; vec3 tr = vec3(0.0);
     if (s2 < 1.0) { float ct = sqrt(1.0 - s2), rs = (1.333 * ci - ct) / (1.333 * ci + ct), rp = (ci - 1.333 * ct) / (ci + 1.333 * ct); F = 0.5 * (rs * rs + rp * rp); vec3 T = normalize(1.333 * I + (1.333 * ci - ct) * Nd); T.y = abs(T.y);
       tr = env(T, 0.12); vec2 q = uv + (mat3(uView) * vec3(sl.x, 0.0, sl.y)).xy * 0.06; float zq = textureLod(uSceneDepth, q, 0.0).r; if (zq < 0.99999 && linZ(zq) > wz) { vec3 c = scn(q); tr = mix(tr, c, 0.9); }

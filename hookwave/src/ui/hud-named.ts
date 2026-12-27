@@ -5,13 +5,14 @@ import type { Gauge } from '../sim/named/kit';
 import { NAMED_MAP } from '../data/named';
 import { clamp } from '../core/math';
 import { attr, cls, h, replay, sty, txt } from './dom';
+import { t } from '../i18n';
 import './hud-named.css';
 
 interface GaugeEl { el: HTMLElement; label: HTMLElement; body: HTMLElement; key: string; kids: HTMLElement[]; v: number; style: Gauge['style'] }
 /** 咬钩之后规矩再留这么久（秒） */
 const HOLD = 8;
 export class NamedHud {
-  /** 顶上那一行规矩，挂在画面里 */ readonly rule = h('div.n-rule.over'); private ruleT = h('p'); private word = h('b.brush', null, /*brush*/ '规矩');
+  /** 顶上那一行规矩，挂在画面里 */ readonly rule = h('div.n-rule.over'); private ruleT = h('p'); private word = h('b.tt', null, t('HOUSE RULE|~named'));
   /** 挂进字幕带 */ readonly el = h('div.n-hud'); private said = h('p.n-say.over', { 'aria-live': 'polite' }); private row = h('div.n-row'); private g = new Map<string, GaugeEl>(); private t = 0; private on = false; private sayText = ''; private hgt = 0; private armed = false;
   /** 带子的高矮变了 */ onSize: (() => void) | null = null;
   constructor() { this.rule.append(this.word, this.ruleT); this.el.append(this.said, this.row); }
@@ -29,8 +30,8 @@ export class NamedHud {
     if (dirty) this.size();
   }
   private make(x: Gauge, key: string): GaugeEl {
-    const label = h('span.n-l'), body = h('span.n-b'), kids: HTMLElement[] = [], N = Math.max(1, Math.min(12, Math.round(x.max)));
-    if (x.style === 'bar') { const i = h('i'); kids.push(i); body.append(i); } else for (let k = 0; k < N; k++) { const i = x.style === 'pips' ? h('i') : h('b.brush'); kids.push(i); body.append(i); }
+    const label = h('span.n-l.lb'), body = h('span.n-b'), kids: HTMLElement[] = [], N = Math.max(1, Math.min(12, Math.round(x.max)));
+    if (x.style === 'bar') { const i = h('i'); kids.push(i); body.append(i); } else for (let k = 0; k < N; k++) { const i = x.style === 'pips' ? h('i') : h('b.tt'); kids.push(i); body.append(i); }
     return { el: h(`div.n-g.${x.style}`, { class: x.style === 'pips' && N > 6 ? 'many' : '' }, label, body), label, body, key, kids, v: x.v, style: x.style };
   }
   private put(e: GaugeEl, x: Gauge) {

@@ -96,7 +96,6 @@ W.__scene = {
   async leak(rs: RegionId[] = ['stacks', 'sunny'], qs: QualityLevel[] = ['low', 'mid']) { const out: unknown[] = [], i = engine.renderer.info; for (let k = 0; k < 3; k++) { for (const r of rs) { await go({ r, warm: 0.1 }); engine.render(0.03); } for (const q of qs) { engine.setQuality(q); engine.render(0.03); engine.render(0.03); } out.push([i.memory.textures, i.memory.geometries, i.programs?.length]); } return out; },
 };
 await go({ r: (P.get('r') ?? 'sunny') as RegionId, ...first }); void num; void clamp;
-if (P.get('mono') === 'nocast') engine.scene.traverse((o) => { if (o.name === 'mono') o.castShadow = false; }); // 查阴影用
 b.ready();
 /** 三角账本：按名字合计当前可见网格（不含阴影与倒影那几遍），给 --eval="__tri()" 用 */
 W.__tri = () => { const m = new Map<string, number>(); engine.scene.traverseVisible((o) => { const q = o as import('three').Mesh; if (!q.isMesh) return; const g = q.geometry, n = Math.min(g.drawRange.count, g.index?.count ?? g.attributes.position?.count ?? 0) / 3, k = (q as import('three').InstancedMesh).isInstancedMesh ? (q as import('three').InstancedMesh).count : (g as import('three').InstancedBufferGeometry).instanceCount ?? 1; let p: import('three').Object3D | null = o, name = ''; while (p && name.length < 24) { if (p.name) name = p.name + (name ? '/' + name : ''); p = p.parent; } m.set(name, (m.get(name) ?? 0) + n * (Number.isFinite(k) ? k : 1)); }); return [...m].sort((a, b) => b[1] - a[1]).slice(0, 16).map(([a, n]) => `${a} ${(n / 1e4).toFixed(1)}`).join(' | '); };

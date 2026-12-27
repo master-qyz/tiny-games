@@ -41,6 +41,8 @@ export class Under {
           for (int i = 0; i < ${steps}; i++) { float t = mx * (float(i) + 0.22 + 0.56 * j) / ${steps}.0; t = t * (0.3 + 0.7 * t / mx); vec3 p = uCam + rd * (uD + t); if (p.y > 0.0) continue; vec2 q = p.xz - sr.xz / sr.y * p.y; // 沿折射后的阳光投影回水面取焦散，亮处就是光柱
             float a = textureLod(uCaustics, q * 0.031 + uTime * 0.004, 1.3).r, a2 = textureLod(uCaustics, q * 0.0113 - uTime * 0.0023, 1.5).r; acc += 1.7 * smoothstep(0.24, 0.62, a * (0.35 + 1.5 * a2)) * exp(-t * K.g * 0.9) * exp(p.y * 0.05) * smoothstep(0.0, 1.2, t); }
           float ph = 0.42 + 2.0 * pow(max(dot(rd, sr) * 0.5 + 0.5, 0.0), 5.0); c += (uScatter * 2.4 + 0.016) * vec3(0.85, 1.0, 1.0) * uSunCol * uCausticsAmt * acc / ${steps}.0 * ph * 1.25 * min(1.0, mx * 0.12); }
+        #else
+        { vec3 sr = normalize(vec3(uSunDir.x, max(uSunDir.y, 0.3) * 1.5, uSunDir.z)); float mx = min(L, uClarity * 0.85); c += (uScatter * 2.4 + 0.016) * vec3(0.85, 1.0, 1.0) * uSunCol * max(uSunDir.y, 0.0) * (0.42 + 2.0 * pow(max(dot(rd, sr) * 0.5 + 0.5, 0.0), 5.0)) * 0.16 * min(1.0, mx * 0.12); } // low 不走光束，但要补上光束的平均亮度，水色才和高画质是同一片海
         #endif
         vec3 a = src; float above = 1.0 - under;
         c *= mix(uGain, 1.0, smoothstep(0.12, 0.7, dot(c, vec3(0.3, 0.5, 0.2)))); c = mix(c, a, above); // 只提暗部，自己会发光的鱼不跟着提

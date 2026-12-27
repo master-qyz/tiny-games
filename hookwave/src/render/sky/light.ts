@@ -64,7 +64,7 @@ export function computeLight(at: Atmos, look: SkyLook, env: EnvState, moonAmt: n
   const at2 = (d: V3): V3 => { const o: V3 = [0, 0, 0]; if (lights.length) at.sky(d, lights, o); const f = 1 - Math.exp(-6 * Math.max(0, d[1])), c = clamp((d[0] * s[0] + d[2] * s[2]) / Math.max(1e-3, Math.hypot(d[0], d[2]) * sh), -1, 1), g = coldGlow(d[1], c); for (let i = 0; i < 3; i++) o[i]! += lerp(floor0[i]!, floor1[i]!, f) + coldC[i]! * g; comp(o, sat); const k = toneK(tone, Math.max(0, d[1]), c, [0, 0, 0]); for (let i = 0; i < 3; i++) o[i]! *= k[i]!; return o; };
   const clear: V3 = [0, 0, 0]; for (const d of DIRS) { const c = at2(d); for (let i = 0; i < 3; i++) clear[i]! += c[i]! / DIRS.length; }
   // 主光：低日角时透射率开方一点，橙而不赤；亮度封顶，免得逆光一片死白
-  let sunCol = T.map((v) => S0 * Math.pow(v, lerp(lock ? 0.5 : 0.62, 0.9, smooth(1, 22, el))) * gain) as V3; const sl = lum(sunCol); if (sl > 3.5) sunCol = mul(sunCol, 3.5 / sl); sunCol = mul(sunCol, smooth(-1.2, 1.8, el));
+  let sunCol = T.map((v) => S0 * Math.pow(v, lerp(lock ? 0.5 : 0.62, 0.9, smooth(1, 22, el))) * gain) as V3; const sl = lum(sunCol); if (sl > 3.2) sunCol = mul(sunCol, 3.2 / sl); sunCol = mul(sunCol, 1 + 0.08 * smooth(12, 34, el)); sunCol = mul(sunCol, smooth(-1.2, 1.8, el));
   const moonCol = had(MOON, tm.map((v) => Math.pow(v, 0.5) * moonUp) as V3), dark = moonAmt < 0.5, star = (dark ? 0.20 : 0.09) * night * (1 - moonUp), au = clamp(env.aurora); // 无月的海由银河与极光照明，别处极光只染一层绿
   moonCol[0] += star * (0.72 - 0.4 * au); moonCol[1] += star * (0.88 + 0.2 * au); moonCol[2] += star; if (!dark) moonCol[1] += 0.035 * au * night;
   const ov0 = smooth(0.62, 1, env.cloud) * (0.82 + 0.18 * env.lightning), overcast = ov0 + (1 - ov0) * 0.45 * smooth(0.05, 0.5, env.rain), veil = 1 - 0.12 * smooth(0.2, 0.62, env.cloud);

@@ -53,13 +53,12 @@ export class Script {
   }
   private flush() { const e = this.ev; this.ev = []; return e; }
 }
-/** 单个手法的小演示：el 放进页面，每帧 tick(dt) */
+/** 单个手法的小演示：el 放进页面，每帧 tick(dt)。盘子按 size 自动缩放 */
 export class TechDemo {
-  readonly el: HTMLElement; private p = new PromptView(); private sc: Script;
+  readonly el: HTMLElement; private p = new PromptView(); private sc: Script; private at: number; private calm: boolean;
   constructor(readonly tech: Tech, size: number, calm = false) {
-    const id = tech === 'doubt' ? 'falsecue' : MOVES.find((m) => m.tech === tech)!.id; this.sc = new Script([id], { gap: 0.9 }); this.calm = calm; this.el = h('div.demo', { 'aria-label': TECH_INFO[tech].name, style: { width: `${size}px`, height: `${size}px` } }, this.p.canvas);
-    const L = { touch: false, k: Math.max(0.86, size / 312), safe: { l: size / 2, r: size / 2, t: size / 2, b: size / 2 } } as Layout; this.p.place(L, Math.min(devicePixelRatio || 1, 2)); this.at = size / 2;
+    const id = tech === 'doubt' ? 'falsecue' : MOVES.find((m) => m.tech === tech)!.id; this.sc = new Script([id], { gap: 0.9 }); this.calm = calm; this.at = size / 2; this.el = h('div.demo.hud-demo', { 'aria-label': TECH_INFO[tech].name, style: { width: `${size}px`, height: `${size}px` } }, this.p.el);
+    this.p.place({ touch: false, k: Math.max(0.6, size / 270), safe: { l: this.at, r: this.at, t: size * 0.42, b: size * 0.42 } } as Layout);
   }
-  private at: number; private calm: boolean;
-  tick(dt: number) { const ev = this.sc.step(dt); this.p.draw(this.sc.s, [this.at, this.at + 26, 1], dt, { steps: true, touch: false, calm: this.calm, shapes: false, hintBait: '' }); for (const e of ev) if (e.k === 'counter') this.p.done(e.grade !== 'miss'); }
+  tick(dt: number) { const ev = this.sc.step(dt); this.p.draw(this.sc.s, [this.at, this.at, 1], dt, { touch: false, calm: this.calm, shapes: false }); for (const e of ev) if (e.k === 'counter') this.p.done(e.grade !== 'miss'); }
 }

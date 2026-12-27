@@ -39,7 +39,7 @@ export class SailHud {
     this.el.append(h('div.floor'), this.cv, h('div.s-left', null, this.place_, h('div.s-bar', null, h('span', null, this.wx, this.tm), h('span', null, this.windI, this.wind), this.depE, this.holdE), this.obj), this.hint, h('div.s-act', null, this.pr), this.thr);
   }
   place(L: Layout, v: View, set: UiSettings) {
-    this.L = L; this.k = v.k; this.dpr = v.dpr; const side = (v.short ? 268 : 330) * v.k + Math.max(v.safe.l, v.safe.r); this.w = Math.max(200 * v.k, Math.min(620 * v.k, v.w - 2 * side)); this.g = fit(this.cv, this.w, 74 * v.k, v.dpr);
+    this.L = L; this.k = v.k; this.dpr = v.dpr; const side = (v.short ? 262 : 392) * v.k + Math.max(v.safe.l, v.safe.r); this.w = Math.max(200 * v.k, Math.min(640 * v.k, v.w - 2 * side)); /* 右上那排钮占这么宽，罗盘居中，两边都让开 */ this.g = fit(this.cv, this.w, 74 * v.k, v.dpr);
     cls(this.el, 'touching', L.touch); this.prKey = ''; const s = this.el.style; if (!L.touch) { for (const p of ['--tx', '--ty', '--ax', '--ay']) s.removeProperty(p); return; }
     // 触屏：滑轨和大键由触控层画，这里只把速度挂在滑轨顶上，把次要提示摞在大键上头
     const e = (x: number) => (set.lefty ? x : v.w - x), tr = L.throttle; s.setProperty('--tx', `${e(tr.x + (set.lefty ? -1 : 1) * tr.w / 2)}px`); s.setProperty('--ty', `${v.h - (tr.y - tr.h / 2) + 6}px`); s.setProperty('--ax', `${e(L.act.x + (set.lefty ? -1 : 1) * L.act.r)}px`); s.setProperty('--ay', `${v.h - (L.act.y - L.act.r) + 14}px`);
