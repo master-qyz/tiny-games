@@ -26,9 +26,9 @@ const first: Shot = Object.fromEntries([...P].filter(([k]) => k !== 'q').map(([k
 
 /** 商店页机位（ART §5）：相机 1.6~2.2 米高、视场 55、船占三成在左下、地标在右上三分点。方位 a 不写就由太阳定：站到太阳在画外 20°~50° 的那一侧 */
 const HERO: Record<RegionId, Shot> = {
-  sunny: { isl: 'driftwood', t: 14.9, wx: 'clear', d: 0.38, a: 0.6, ship: 'skiff' }, stacks: { isl: 'toyblocks', t: 15.4, wx: 'clear', d: 0.95, a: -0.72, ship: 'sunrunner' }, ember: { isl: 'bigmama', t: 16.7, wx: 'clear', d: 0.95, ship: 'sunrunner' },
-  rustwater: { isl: 'threefunnels', t: 17.0, wx: 'clear', d: 0.45, ship: 'roadie' }, voltage: { isl: 'thunderdrum', t: 11, wx: 'storm', d: 1.3, ship: 'skimmer' }, neon: { isl: 'allnight', wx: 'clear', d: 0.42, a: 0.8, ship: 'roadie' },
-  aurora: { isl: 'icebox', t: 14.6, wx: 'clear', d: 1.15, a: -1.32, ship: 'mainstage' }, hush: { isl: 'home_n', wx: 'still', d: 1.2, a: 0.4, ship: 'weightless' }, skysea: { isl: 'balcony', wx: 'clear', d: 0.7, ship: 'weightless' },
+  sunny: { isl: 'driftwood', t: 14.9, wx: 'clear', d: 0.38, a: 0.6, ship: 'skiff' }, stacks: { isl: 'toyblocks', t: 15.4, wx: 'clear', d: 1.1, a: -0.74, lx: 0.2, ship: 'sunrunner' }, ember: { isl: 'bigmama', t: 16.7, wx: 'clear', d: 0.95, ship: 'sunrunner' },
+  rustwater: { isl: 'threefunnels', t: 17.0, wx: 'clear', d: 0.45, ship: 'roadie' }, voltage: { isl: 'thunderdrum', t: 11, wx: 'storm', d: 1.0, ship: 'skimmer' }, neon: { isl: 'allnight', wx: 'clear', d: 0.42, a: 0.8, ship: 'roadie' },
+  aurora: { isl: 'icebox', t: 10.2, wx: 'clear', d: 1.5, a: -0.62, lx: 0.05, ship: 'mainstage' }, hush: { isl: 'home_n', wx: 'still', d: 1.2, a: 0.4, ship: 'weightless' }, skysea: { isl: 'balcony', wx: 'clear', d: 0.45, ship: 'weightless' },
 };
 const sky = createSky(engine), ocean = createOcean(engine), boat = createBoat(engine, (P.get('ship') as ShipId) ?? 'skiff'); boat.sea = (x, z) => ocean.heightAt(x, z);
 let region: RegionDef, land: LandView | null = null, env: EnvSimPlus, flagKey = '', S: Shot = {}, fishes: { v: FishView; r: number; y: number; w: number; p: number; cx: number; cz: number }[] = [], schools: { v: SchoolView; x: number; z: number; y: number }[] = [];

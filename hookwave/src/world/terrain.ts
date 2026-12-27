@@ -210,7 +210,7 @@ function cellFn(own: Own): CellFn {
       const cl = ridge(x / 9 + s, z / 9, 3), rock = 3 + di * 1.5 + ridge(x / 26, z / 26 + s, 2) * 9 * smooth(0, 10, di), beach = 0.1 * di + Math.max(0, di - 26) ** 2 * 0.03, amp = smooth(4, 40, e), flow = smooth(0.2, 0.62, n2(x / 70 + s * 2, z / 160) + 0.2);
       let g = e * 1.0 + 1.5 * smooth(0, 20, di) + (cl - 0.45) * lerp(1.2, 3.4, flow) * amp + (ridge(x / 46 + s, z / 46, 3) - 0.5) * 9 * amp * (1 - fl * 0.8); const lv = smooth(1, 0.35, ch); g += (smooth(2.1, 1.1, ch) - lv * 1.7) * 2.2; // 熔岩沟槽两侧堆起的堤
       if (D.id === 'saltpans') g = lerp(g, terrace(g, 3.4, 0.3), 0.85); if (D.landmark === 'pools') g = lerp(g, terrace(g, 8, 0.35), 0.6 * smooth(6, 16, g));
-      o.g = smin(g, lerp(rock, beach, sand), 2 * smooth(0, 8, di) + 0.01); o.m = Math.max(lv, D.landmark === 'crater' ? smooth(66, 20, q) * smooth(0.3, 0.75, ridge(x / 17 + s, z / 17, 2)) * smooth(17, 24, q) : 0) * smooth(0, 5, di);
+      o.g = smin(g, lerp(rock, beach, sand), 2 * smooth(0, 8, di) + 0.01); o.m = Math.max(lv, D.landmark === 'crater' ? smooth(66, 20, q) * smooth(0.3, 0.75, ridge(x / 17 + s, z / 17, 2)) * smooth(17, 24, q) : 0) * smooth(-2, 1, di);
     };
     case 'wreck': return (x, z, d, e, fl, o) => {
       const di = -d, kn = ridge(x / 13 + s, z / 13, 3); o.m = clamp(fl * 0.6 + n2(x / 30, z / 30 + s) * 0.6);

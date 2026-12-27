@@ -138,6 +138,12 @@ export function buildFlora(c: IslandCtx): Part {
       const [gx, , gz] = first && i < 1 ? [cx - def.x + (R.next() - 0.5) * src.r * 0.5, 0, cz - def.z + (R.next() - 0.5) * src.r * 0.5] : [x, 0, z]; put(id, yw > 0.5 && SPECS[id]!.variants > 1 ? 1 : 0, gx, y - 0.35, gz, yw * 6.283, (first && mesa ? Math.min(1.35, Math.max(0.7, src.r / 21)) : 0.7 + pk * 0.4) * (mesa ? 1 : 0.8), [l, l, l]);
     }
   }
+  // 拱背：挑朝上的顶点栽一溜花木，拱才不是一条秃梁
+  const ARCHED: Partial<Record<IslandKind, string[]>> = { mesa: ['umbraS', 'bougain', 'shrub', 'bigleaf', 'bougain'], tropical: ['palm', 'bougain', 'shrub', 'flame', 'bigleaf'], home: ['palm', 'bougain', 'shrub', 'flame', 'bigleaf'], wreck: ['rustTree', 'bougOr', 'goldtuft', 'goldgrass', 'bougOr'], volcano: ['bougOr', 'fireweed', 'redmoss', 'goldtuft', 'bougOr'], storm: ['gorse', 'windTree', 'tussock', 'gorse', 'tussock'] }, onArch = ARCHED[def.kind];
+  if (c.own && onArch) for (const [mi, m] of c.own.meshes.entries()) {
+    const src = c.own.monos[mi]!; if (src.kind !== 'arch') continue; const P0 = m.pos, N0 = m.nor, up0: number[] = []; for (let i = 0; i < P0.length; i += 3) if (N0[(i / 3) * 4 + 1]! > 100 && P0[i + 1]! > src.y1 * 0.72) up0.push(i); if (!up0.length) continue;
+    const got: [number, number, number][] = [], n = Math.round((src.r * 0.9 + 6) * (0.5 + 0.5 * Math.min(1, q.flora))); for (let k = 0; k < n; k++) { const i = up0[Math.floor(R.next() * up0.length)]!, x = P0[i]! - def.x + R.range(-1, 1), z = P0[i + 2]! - def.z + R.range(-1, 1), t = R.next(), id = onArch[k < n * 0.14 ? 0 : 1 + Math.floor(t * 4)]!, big = SPECS[id]!.kind === 'tree', yw = R.next(), l = 0.86 + 0.28 * t; if (got.some(([a, b, w]) => Math.hypot(a - x, b - z) < (big ? w + 5 : w * 0.5 + 1))) continue; got.push([x, z, big ? 5 : 1.6]); put(id, yw > 0.5 && SPECS[id]!.variants > 1 ? 1 : 0, x, P0[i + 1]! - 0.3, z, def.kind === 'storm' ? wd : yw * 6.283, 0.7 + 0.5 * t, [l, l, l]); }
+  }
   // 港口两侧的框景树：让全景镜头总有近景与边框
   if (pad && dens > 0.12) {
     const F: Partial<Record<IslandKind, string[]>> = { home: ['palmTall', 'flame', 'palm'], tropical: ['palmTall', 'palm', 'flame'], mesa: ['umbraS', 'palmTall', 'treeFern'], volcano: ['palm', 'burnt', 'flame'], wreck: ['rustTree', 'palm', 'rustTree'], storm: ['windTree', 'windTree', 'windTree'], crystal: ['jelly', 'jellyBlue', 'shroomBig'], sky: ['candyPink', 'candyLav', 'candyMint'] };

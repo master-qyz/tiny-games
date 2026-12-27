@@ -95,20 +95,20 @@ export function createSky(engine: Engine): SkyView {
     const ev = 1 / L.adapt; u.uStars.value = (look.stars ?? 1) * starK * (lock ? 1.9 : 1.4) * ev; u.uMilky.value = (look.milkyway ?? 0.4) * nn * (lock ? 0.75 : 0.5) * ev;
     // 云
     const c = e.cloud, W = weatherOf(e), over = W.over;
-    shape.storm = W.storm; shape.over = over; shape.cover = clamp(W.cover); shape.base = lerp(lerp(820, 760, over), 620, W.storm); shape.thick = lerp(lerp(850 + 650 * c, 1200, over), 2200, W.storm); shape.density = lerp(1, 1.2, over); shape.cirrus = clamp(W.cirrus) * (1 - over); shape.tower = W.tower; shape.anvil = clamp(e.lightning * 1.2);
+    shape.storm = W.storm; shape.over = over; shape.cover = clamp(W.cover); shape.base = lerp(lerp(820, 760, over), 620, W.storm); shape.thick = lerp(lerp(850 + 650 * c, 1200, over), 2200, W.storm); shape.density = lerp(1, 1.2, over); shape.cirrus = clamp(W.cirrus) * (1 - over) * (1 - 0.6 * e.aurora * L.night); shape.tower = W.tower; shape.anvil = clamp(e.lightning * 1.2);
     toV(cl.dir, L.cloudDir); if (cl.dir.y < 0.05) { cl.dir.y = 0.05; cl.dir.normalize(); } const oc = L.overcast;
     toV(cl.low, L.cloudLow).multiplyScalar((1 - 0.55 * oc) * lerp(1, W.lit, L.day) * (1 - 0.34 * smooth(0.05, 0.5, e.rain) * (1 - e.lightning))); toV(cl.high, L.cloudHigh);
     // 暗部用天光色，且比天本身更艳一点：灰的暗部是云最显脏的地方
-    toV(cl.ambTop, L.zenith).lerp(toV(a3, L.amb), 0.5).multiplyScalar(lerp(1.15, 0.95, oc)); toV(cl.ambBot, L.amb).lerp(toV(a3, L.horizon), 0.30).multiplyScalar(lerp(1.0, 0.42, oc));
-    const sd = W.shade; if (sd) { const k = 1 - 0.6 * oc, la = lumV(cl.ambBot), lb = lumV(cl.ambTop); cl.ambBot.lerp(toV(a3, sd).multiplyScalar(la / Math.max(1e-4, lum(sd))), 0.7 * k); cl.ambTop.lerp(toV(a3, sd).multiplyScalar(lb / Math.max(1e-4, lum(sd))), 0.5 * k); }
-    if (!look.cloudColor) cl.tint.setScalar(1).lerp(a3.set(0.74, 0.93, 1.12), oc * 0.8 * clamp(e.rain + e.snow)); else { toV(cl.tint, look.cloudColor); cl.tint.multiplyScalar(1 / Math.max(cl.tint.x, cl.tint.y, cl.tint.z)); const pw = 1 + 0.7 * oc; cl.tint.set(cl.tint.x ** pw, cl.tint.y ** (1 + 0.25 * oc), cl.tint.z).lerp(a3.setScalar(1), 0.45 * (1 - oc)); /* 阴天的云是有颜色的灰 */ cl.tint.multiplyScalar(lerp(1, Math.max(...look.cloudColor), oc)); } cl.tint.multiplyScalar(1 - 0.3 * e.ash);
+    toV(cl.ambTop, L.zenith).lerp(toV(a3, L.ambC), 0.5).multiplyScalar(lerp(1.15, 0.95, oc)); const dk = smooth(-10, -3, L.elev) * (1 - smooth(-1.5, 3, L.elev)) * (1 - oc); toV(cl.ambBot, L.ambC).lerp(toV(a3, L.horizon), 0.30 + 0.3 * dk).multiplyScalar(lerp(1.0, 0.42, oc) * (1 - 0.35 * dk)); cl.ambTop.multiplyScalar(1 - 0.45 * dk); /* 日落后云成了剪影：压暗，底下还接着一点霞 */
+    const sd = W.shade; if (sd) { const k = 1 - 0.6 * oc, la = lumV(cl.ambBot), lb = lumV(cl.ambTop); cl.ambBot.lerp(toV(a3, sd).multiplyScalar(la / Math.max(1e-4, lum(sd))), 0.7 * k * (1 - dk)); cl.ambTop.lerp(toV(a3, sd).multiplyScalar(lb / Math.max(1e-4, lum(sd))), 0.5 * k * (1 - 0.5 * dk)); }
+    if (!look.cloudColor) cl.tint.setScalar(1).lerp(a3.set(0.74, 0.93, 1.12), oc * 0.8 * clamp(e.rain + e.snow)); else { toV(cl.tint, look.cloudColor); cl.tint.multiplyScalar(1 / Math.max(cl.tint.x, cl.tint.y, cl.tint.z)); const pw = 1 + 0.7 * oc; cl.tint.set(cl.tint.x ** pw, cl.tint.y ** (1 + 0.25 * oc), cl.tint.z).lerp(a3.setScalar(1), 0.45 * (1 - oc)); /* 阴天的云是有颜色的灰 */ cl.tint.multiplyScalar(lerp(1, Math.max(...look.cloudColor), oc)); } cl.tint.lerp(a3.setScalar(1), 0.65 * L.gold); cl.tint.multiplyScalar(1 - 0.3 * e.ash);
     cl.burn = L.gold * (1 - oc * 0.7); cl.hazeCol.copy(U.uFogCol.value).lerp(U.uFogSun.value, 0.25); cl.haze = 1 / lerp(46000, 18000, clamp(look.hazeDensity / 0.001));
     clouds.speed.set(-Math.sin(e.windDir), -Math.cos(e.windDir)).multiplyScalar(6 + e.wind * 1.6);
     toV(envMap.ground, L.ground); orient(e.region, e.time);
   }
   function weather(e: EnvState, dt: number, now: boolean) {
     const k = (v: number, t: number, s: number) => (now ? t : damp(v, t, s, dt));
-    const mist = e.fog; U.uFogDen.value = k(U.uFogDen.value, look.hazeDensity * (1 - 0.25 * e.rain) * (1 - 0.5 * e.ash) + mist * mist * 0.0034 + e.rain * 0.0004 + e.snow * 0.0012 + e.ash * 0.00025, 0.8);
+    const mist = e.fog; U.uFogDen.value = k(U.uFogDen.value, look.hazeDensity * (1 - 0.25 * e.rain) * (1 - 0.5 * e.ash) + mist * mist * 0.0034 + e.rain * 0.0004 + e.snow * 0.0008 + e.ash * 0.00025, 0.8);
     U.uFogHeight.value = k(U.uFogHeight.value, lerp(lerp(230 * clamp(0.00012 / Math.max(look.hazeDensity, 1e-5), 0.45, 1), 85, Math.max(e.rain, e.snow * 0.5)), 58, smooth(0.1, 0.8, mist) * (1 - e.rain)), 0.8);
     U.uWind.value.set(-Math.sin(e.windDir) * e.wind, -Math.cos(e.windDir) * e.wind);
     U.uWet.value = k(U.uWet.value, clamp(e.rain * 1.6), e.rain > 0.05 ? 0.25 : 0.03); U.uSnow.value = k(U.uSnow.value, clamp((e.region === 'aurora' ? 0.55 : 0) + e.snow * 0.7), 0.05); U.uAsh.value = k(U.uAsh.value, clamp((e.region === 'ember' ? 0.25 : 0) + e.ash), 0.05);

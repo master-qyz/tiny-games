@@ -32,7 +32,7 @@ export interface Ctx { part: Part; /** 抛竿与等口 */ cast: boolean; speed: 
 export function layerLevel(l: Layer, m: FightMood, x: Ctx): number {
   if (l === 'fx') return 1; if (x.full) return m.hush ? (l === 'base' || l === 'pad' ? 1 : 0.4) : 1;
   if (x.part === 'v') {
-    if (x.cast) return l === 'base' ? 1.3 : l === 'pad' ? 1.6 : l === 'mel' ? 0.4 : 0;
+    if (x.cast) return l === 'base' ? 1.15 : l === 'pad' ? 1.4 : l === 'mel' ? 0.4 : 0;
     const go = Math.min(1, Math.max(0, (x.speed - 0.15) * 1.6)), dim = 1 - 0.35 * x.night;
     switch (l) { case 'base': case 'pad': return 1; case 'bass': return 0.9; case 'chd': return 0.85 * dim; case 'mel': return 0.9; case 'arp': return (0.25 + 0.75 * go) * dim; case 'hi': return 0.6 * go; case 'top': return 0; case 'dr0': return 0.45 + 0.4 * go; case 'dr1': return 0.4 + 0.4 * go; case 'dr2': return 0.6 * go; default: return 0; }
   }
@@ -48,6 +48,8 @@ interface Ch { def: Chan; in: GainNode; flt: BiquadFilterNode | null; lv: number
 const BASE = -2;
 /** 主歌层少，抬一点才不会一进副歌吓人一跳 */
 const VERSE = 1.38;
+/** 各层独奏量过之后的配平：旋律要唱在最前面，垫子别被鼓埋掉 */
+const MIX: Partial<Record<Layer, number>> = { mel: 1.28, pad: 1.35, base: 1.25, top: 1.3, chd: 1.12 };
 let CURVE: Float32Array | null = null;
 class Deck {
   sec: CSec[]; si = 0; ei = 0; /** 本段第一拍的时刻 */ t0 = 0; /** 本段第一拍的累计拍数 */ pos0 = 0; readonly spb: number; started = false; asked = 0; /** 先放四小节引子再进副歌 */ intro = false; dead = Infinity; pend: { t: number; part: Part } | null = null; ch = new Map<string, Ch>(); nodes: AudioNode[] = [];
@@ -109,7 +111,7 @@ export class Music {
     const d = this.cur; if (!d || this.gr.now < this.thaw) return; const T = this.T, f = this.fighting && !d.tr.full, ss = (a: number, b: number) => { const x = Math.max(0, Math.min(1, (T - a) / (b - a))); return x * x * (3 - 2 * x); };
     const hz = f ? 650 * Math.pow(2, 4.8 * ss(0.02, 0.42)) : this.casting ? 950 : 18000 * Math.pow(2, -0.7 * this.night); this.gr.ramp(d.lp.frequency, Math.min(18000, hz), tc); this.gr.ramp(d.dirt.gain, f ? 0.85 * ss(0.78, 1.08) : 0, tc);
   }
-  apply(tc = 0.3, at = this.gr.now) { const d = this.cur; if (!d) return; const x = this.x(d.pend?.part ?? d.part); for (const c of d.ch.values()) { const v = layerLevel(c.def.l, this.mood, x) * (x.part === 'v' && !x.full ? VERSE : 1); if (Math.abs(v - c.lv) < 0.01) continue; c.lv = v; c.in.gain.setTargetAtTime(v * Math.pow(10, c.def.g / 20) * d.trim, at, tc); } this.filter(Math.max(0.05, tc)); }
+  apply(tc = 0.3, at = this.gr.now) { const d = this.cur; if (!d) return; const x = this.x(d.pend?.part ?? d.part); for (const c of d.ch.values()) { const v = layerLevel(c.def.l, this.mood, x) * (x.part === 'v' && !x.full ? VERSE : 1) * (MIX[c.def.l] ?? 1); if (Math.abs(v - c.lv) < 0.01) continue; c.lv = v; c.in.gain.setTargetAtTime(v * Math.pow(10, c.def.g / 20) * d.trim, at, tc); } this.filter(Math.max(0.05, tc)); }
   /** 下一条 n 拍线 */
   private line(n: number) { const d = this.cur!; return d.t0 + Math.ceil((this.gr.now + 0.37 - d.t0) / d.spb / (n * METER)) * n * METER * d.spb; }
   /** 下一个网格时刻。div 为每拍几格；离得超过 max 秒则返回现在 */

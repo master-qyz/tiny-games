@@ -21,9 +21,8 @@ export class Under {
     this.mPost = pass(`precision highp float;
       #define texture2D texture
       ${GLSL_ATMOS} ${GLSL_MEDIUM}
-      uniform sampler2D tSrc, uCaustics, uFoamT; uniform highp sampler2D tDepth, tPatch; uniform vec4 uPB; uniform mat4 uInvProj, uInvView, uProj; uniform vec2 uRes; uniform float uNear, uFar, uD, uTime, uCausticsAmt, uSplit, uGain; out vec4 o;
+      uniform sampler2D tSrc, uCaustics, uFoamT, uBlue; uniform float uFrame; uniform highp sampler2D tDepth, tPatch; uniform vec4 uPB; uniform mat4 uInvProj, uInvView, uProj; uniform vec2 uRes; uniform float uNear, uFar, uD, uTime, uCausticsAmt, uSplit, uGain; out vec4 o;
       float linZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
-      float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
       float level(vec3 rd) { vec2 u = rd.xz * uD / uPB.z + 0.5; return rd.y * uD + (uCam.y - uPB.w) - textureLod(tPatch, u, 0.0).r; }
       void main() { vec2 uv = gl_FragCoord.xy / uRes; vec4 v = uInvProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0); vec3 rc = normalize(v.xyz / v.w), rd = normalize(mat3(uInvView) * rc);
         float s = level(rd), px = max(length(vec2(dFdx(s), dFdy(s))), 1e-6), w = uRes.y / 540.0, e = s / px; // e：到水线的有符号像素距离，正为水上
@@ -38,9 +37,9 @@ export class Under {
         vec3 K = uAbsorb * vec3(0.2, 0.4, 0.4) + 1.15 / uClarity, T = exp(-K * Lv), fog = mediumCol(rd, cd + min(L, uClarity * 0.5) * max(-rd.y, 0.0) * 0.45);
         vec3 c = src * T * exp(-uAbsorb * vec3(0.16, 0.3, 0.3) * od) + fog * (1.0 - T);
         #if ${steps} > 0
-        { vec3 sr = normalize(vec3(uSunDir.x, max(uSunDir.y, 0.3) * 1.5, uSunDir.z)); float mx = max(min(L, uClarity * 0.85), 1e-3), acc = 0.0, j = ign(gl_FragCoord.xy + 5.588 * floor(mod(uTime * 30.0, 32.0)));
+        { vec3 sr = normalize(vec3(uSunDir.x, max(uSunDir.y, 0.3) * 1.5, uSunDir.z)); float mx = max(min(L, uClarity * 0.85), 1e-3), acc = 0.0, j = texelFetch(uBlue, (ivec2(gl_FragCoord.xy) + ivec2(uFrame * 5.0, uFrame * 7.0)) & 127, 0).r;
           for (int i = 0; i < ${steps}; i++) { float t = mx * (float(i) + 0.22 + 0.56 * j) / ${steps}.0; t = t * (0.3 + 0.7 * t / mx); vec3 p = uCam + rd * (uD + t); if (p.y > 0.0) continue; vec2 q = p.xz - sr.xz / sr.y * p.y; // 沿折射后的阳光投影回水面取焦散，亮处就是光柱
-            float a = textureLod(uCaustics, q * 0.031 + uTime * 0.004, 1.5).r, a2 = textureLod(uCaustics, q * 0.0113 - uTime * 0.0023, 1.0).r; acc += smoothstep(0.12, 0.6, a * (0.35 + 1.5 * a2)) * exp(-t * K.g * 0.9) * exp(p.y * 0.05) * smoothstep(0.0, 1.2, t); }
+            float a = textureLod(uCaustics, q * 0.031 + uTime * 0.004, 1.3).r, a2 = textureLod(uCaustics, q * 0.0113 - uTime * 0.0023, 1.5).r; acc += 1.6 * smoothstep(0.16, 0.55, a * (0.35 + 1.5 * a2)) * exp(-t * K.g * 0.9) * exp(p.y * 0.05) * smoothstep(0.0, 1.2, t); }
           float ph = 0.42 + 2.0 * pow(max(dot(rd, sr) * 0.5 + 0.5, 0.0), 5.0); c += (uScatter * 2.4 + 0.016) * vec3(0.85, 1.0, 1.0) * uSunCol * uCausticsAmt * acc / ${steps}.0 * ph * 1.7 * min(1.0, mx * 0.12); }
         #endif
         vec3 a = src; float above = 1.0 - under;

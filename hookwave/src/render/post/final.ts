@@ -49,18 +49,18 @@ const GAP = 0.35;
 
 export function createFinal(): FinalPass {
   const gu = gradeUniforms(), u = {
-    ...gu, a: { value: null as THREE.Texture | null }, tBloom: { value: null as THREE.Texture | null }, tRays: { value: null as THREE.Texture | null },
+    ...gu, uBlue: U.uBlue, a: { value: null as THREE.Texture | null }, tBloom: { value: null as THREE.Texture | null }, tRays: { value: null as THREE.Texture | null },
     uAmt: { value: new THREE.Vector2() }, uRays: { value: new THREE.Vector3() }, uExp: { value: 1 }, uSeed: { value: 0 }, uDay: { value: new THREE.Vector2(1, 1) }, uFocus: { value: new THREE.Vector4() }, uBox: { value: 0 }, uRad: { value: new THREE.Vector4(0.5, 0.5, 0, 1) },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms: u, vertexShader: VS_QUAD, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
-    fragmentShader: /* glsl */ `varying vec2 vUv; uniform sampler2D a, tBloom, tRays; uniform vec2 uAmt, uSC, uDay; uniform vec3 uRays, uGain, uLift, uGamma, uSh; uniform vec4 uFocus, uHi, uRad; uniform float uExp, uBox, uSeed;
+    fragmentShader: /* glsl */ `varying vec2 vUv; uniform sampler2D a, tBloom, tRays, uBlue; uniform vec2 uAmt, uSC, uDay; uniform vec3 uRays, uGain, uLift, uGamma, uSh; uniform vec4 uFocus, uHi, uRad; uniform float uExp, uBox, uSeed;
     ${GLSL_TONE}
     void main(){
       vec2 q = vUv - 0.5; float r2 = dot(q, q); vec3 c;
-      if (uFocus.z + uRad.z > 0.001) { // 冲刺与 BREAK：沿径向拖 7 下，红蓝各错开一点；中心三成保持清楚
-        vec2 o = (vUv - uRad.xy) * vec2(uRad.w, 1.0); float k = smoothstep(0.12, 0.75, length(o)); vec2 d = (vUv - uRad.xy) * k; float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(0.06711056, 0.00583715)))); c = vec3(0.0); vec3 w = vec3(0.0);
-        for (int i = 0; i < 7; i++) { float t = (float(i) + j) / 7.0 - 0.5; vec3 m = vec3(max(0.0, 1.0 + 2.0 * t), 1.0 - abs(t) * 0.8, max(0.0, 1.0 - 2.0 * t)); m = mix(vec3(1.0), m, step(0.001, uFocus.z)); c += texture2D(a, vUv - d * t * (uRad.z * 0.13 + uFocus.z * 0.035)).rgb * m; w += m; } c /= w;
+      if (uFocus.z + uRad.z > 0.001) { // 冲刺与 BREAK：沿径向拖 9 下，红蓝各错开一点；中心三成保持清楚
+        vec2 o = (vUv - uRad.xy) * vec2(uRad.w, 1.0); float k = smoothstep(0.12, 0.75, length(o)); vec2 d = (vUv - uRad.xy) * k; float j = texelFetch(uBlue, (ivec2(gl_FragCoord.xy) + ivec2(uSeed * 7.0, uSeed * 11.0)) & 127, 0).b; c = vec3(0.0); vec3 w = vec3(0.0);
+        for (int i = 0; i < 9; i++) { float t = (float(i) + j) / 9.0 - 0.5; vec3 m = vec3(max(0.0, 1.0 + 2.0 * t), 1.0 - abs(t) * 0.8, max(0.0, 1.0 - 2.0 * t)); m = mix(vec3(1.0), m, step(0.001, uFocus.z)); c += texture2D(a, vUv - d * t * (uRad.z * 0.13 + uFocus.z * 0.035)).rgb * m; w += m; } c /= w;
       } else c = texture2D(a, vUv).rgb;
       if (uAmt.y > 0.0) c += texture2D(tRays, vUv).r * uRays;
       if (uAmt.x > 0.0) c += texture2D(tBloom, vUv).rgb * uAmt.x;
@@ -73,9 +73,9 @@ export function createFinal(): FinalPass {
       c = pow(filmic(c), uGamma); l = sqrt(dot(c, vec3(0.2126, 0.7152, 0.0722))); c *= mix(uSh, uHi.rgb, smoothstep(uHi.a - 0.34, uHi.a + 0.34, l));
       c = min(mix(c, vec3(1.0), clamp(uFocus.w, 0.0, 1.0)), 1.0);
       c = toSrgb(c) * step(uBox, min(vUv.y, 1.0 - vUv.y));
-      // 三角分布抖动：夜空渐变在 8 位下会有明显色带
-      vec2 p = gl_FragCoord.xy + uSeed; float n = fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))), m = fract(52.9829189 * fract(dot(p + 17.3, vec2(0.00583715, 0.06711056))));
-      gl_FragColor = vec4(c + (n - m) / 255.0, 1.0);
+      // 三角分布的蓝噪声抖动：夜空渐变在 8 位下会有明显色带；用蓝噪声是因为后面还有一道锐化，规则的花纹会被它挑出来
+      vec2 n = texelFetch(uBlue, (ivec2(gl_FragCoord.xy) + ivec2(uSeed * 7.0, uSeed * 11.0)) & 127, 0).rg;
+      gl_FragColor = vec4(c + (n.x - n.y) * 0.8 / 255.0, 1.0);
     }`,
   });
   let shown = 0, prev = 0, since = 9, ok = false, gb: number | null = null;

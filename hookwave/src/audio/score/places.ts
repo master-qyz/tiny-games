@@ -25,7 +25,7 @@ export const HOME: Track = { id: 'home', name: 'Backbeat', bpm: 88, scale: 'majo
 /** 港口：闷音吉他、走动的低音、拍手。逛街要有脚步 */
 const hbP = { ep: '=4 57-77 3579 ..x-..x---x-..x-', bass: ':33 a..a.ac.f..d.c.b', kick: FOUR, snr: BACK, hat: S16, mgt: ':62 a.ce.c.da.ce.cd.', shk: S16, prc: '#..x..x.x..x..xx.' };
 export const HARBOR: Track = { id: 'harbor', name: 'Fair Weather', bpm: 110, scale: 'dorian', swing: 0.12, sc: 0.35, full: true,
-  ch: { ep: { i: 'ep', g: -8, l: 'pad', w: 0.15 }, bass: { i: 'ebas', g: -6, l: 'bass', poly: 1 }, mgt: { i: 'mgt', g: -9, l: 'arp', w: 0.12, pan: -0.35 }, org: { i: 'org', g: -11, l: 'mel', w: 0.2, d: 0.12 }, vox: { i: 'vox', g: -10, l: 'hi', w: 0.25, d: 0.25 }, mar: { i: 'mar', g: -8, l: 'mel', w: 0.2, d: 0.15 }, ...kit('kHouse', 'clap', { k: -8, s: -11, h: -14, perc: 'conH', p: -13 }) },
+  ch: { ep: { i: 'ep', g: -8, l: 'pad', w: 0.15 }, bass: { i: 'ebas', g: -6, l: 'bass', poly: 1 }, mgt: { i: 'mgt', g: -9, l: 'arp', w: 0.12, pan: -0.35 }, org: { i: 'org', g: -11, l: 'mel', w: 0.2, d: 0.12 }, vox: { i: 'vox', g: -10, l: 'hi', w: 0.25, d: 0.25 }, mar: { i: 'mar', g: -5, l: 'mel', w: 0.2, d: 0.15 }, ...kit('kHouse', 'clap', { k: -8, s: -11, h: -14, perc: 'conH', p: -13 }) },
   form: [
     { part: 'v', n: 8, ch: '1|4|1|4', p: { ...hbP, mar: "..5-7-1'-7-5-4-..|..6-4-6---4-3-..|..5-7-1'-7-5-3-..|4---3-1---......" } },
     { part: 'v', n: 8, ch: '3|7|1|4|3|7|4|5m', p: { ...hbP, org: "3---5---7-5-....|4---2---4-7,-....|1---3---5-3-....|4-6-5-4-3-1-....|3---5---7-5-....|4---5---7-2'-....|1'-6-4-6-1'---....|7-5-2-5-7---....", vox: '........5-......' } },

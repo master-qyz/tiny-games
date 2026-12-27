@@ -20,7 +20,7 @@ const hueOf = (c: V3): V3 => mul(c, 1 / Math.max(lum(c), 1e-5));
 export interface SkyLight {
   /** 散射用日向（永暮海域比日轮低） */ sun: V3; /** 日轮与主光的方向（日高已按海域压过） */ disk: V3; sat: number; moon: V3; /** 0 白天 1 夜 */ night: number; gain: number; elev: number;
   /** 天空表用的两盏光强（已含增益） */ c0: V3; c1: V3; coldC: V3; floor0: V3; floor1: V3; tone: Knots;
-  sunCol: V3; moonCol: V3; amb: V3; horizon: V3; zenith: V3; ground: V3;
+  sunCol: V3; moonCol: V3; amb: V3; /** 没退饱和的环境光，云的暗部用 */ ambC: V3; horizon: V3; zenith: V3; ground: V3;
   cloudLow: V3; cloudHigh: V3; cloudDir: V3; overcast: number; sunT: V3; moonT: V3; day: number;
   /** 末道曝光倍率 */ adapt: number; /** 云影强度：阴天直射光本来就没了，不再叠影 */ cloudSh: number; /** 环境贴图强度：天色调亮之后把环境光拉回标尺 */ envK: number; /** 低日角的程度 0..1 */ gold: number;
   /** 任一方向的晴空辐亮度，与天空表同式 */ at(d: V3): V3;
@@ -77,7 +77,7 @@ export function computeLight(at: Atmos, look: SkyLook, env: EnvState, moonAmt: n
   const f0 = hz(0), f1 = hz(0.61), f2 = hz(Math.PI / 2), f3 = hz(Math.PI);
   // 雾是发光的粉彩，不是一层灰：朝日一侧透着暖金，背日一侧落在本海浅水的颜色里并压暗一半（天边本来就接近纸白，照抄就是一片白）。灰则掺本海霾色
   const fg = env.fog, hh = hueOf(look.hazeColor as V3), sea = hueOf(mix3(dec3(REGIONS[id].pal.shallow), [0.62, 0.78, 1.0], 0.62)), gold: V3 = hueOf([1, 0.80, 0.52]), ovc = mul(grey, 1.25);
-  const cover = (c: V3, warm: number) => { const l = lum(c), m1 = mix3(c, mul(mix3(sea, gold, warm * (1 - night)), l * lerp(0.42, 0.92, warm)), fg * 0.85), m2 = mix3(m1, mul(hh, l * 0.62), env.ash * 0.6); return mix3(m2, ovc, overcast * lerp(0.82, 0.45, warm)); }; // 阴天朝日那边留一条亮缝
+  const cover = (c: V3, warm: number) => { const l = lum(c), m1 = mix3(c, mul(mix3(sea, gold, warm * (1 - night)), l * lerp(0.42, 0.92, warm)), fg * 0.85), m2 = mix3(m1, mul(hh, l * 0.62), env.ash * 0.6); const m3 = mix3(m2, mul([0.74, 0.90, 1.55], l * 0.60), snowy * 0.75); return mix3(m3, ovc, overcast * lerp(0.82, 0.45, warm)); }; // 阴天朝日那边留一条亮缝
   const F0 = cover(f0, 1), F1 = cover(f1, 0.6), F2 = cover(f2, 0.12), F3 = cover(f3, 0), rat = clamp((lum(F1) - lum(F2)) / Math.max(1e-5, lum(F0) - lum(F2)), 0.02, 0.98);
   const horizon = mix3(F1, F2, 0.6), sd = mul(sunCol, dir), md = mul(moonCol, dir), useSun = lum(sd) * 1.2 >= lum(md);
   U.uFogSun.value.fromArray(F0); U.uFogCol.value.fromArray(F2); U.uFogBack.value.fromArray(F3); U.uFogDir.value.set(s[0] / sh, clamp(Math.log(rat) / Math.log(Math.cos(0.61)), 1, 24), s[2] / sh);
@@ -85,6 +85,6 @@ export function computeLight(at: Atmos, look: SkyLook, env: EnvState, moonAmt: n
   U.uSunDir.value.set(...(useSun ? disk : dark ? STAR : m)); U.uSunDir.value.y = Math.max(U.uSunDir.value.y, 0.02); U.uSunDir.value.normalize(); U.uSunCol.value.fromArray(main); U.uSkyAmb.value.fromArray(amb);
   const ground: V3 = [irr * 0.09 + amb[0] * 0.24, irr * 0.15 + amb[1] * 0.26, irr * 0.18 + amb[2] * 0.27]; U.uGndAmb.value.fromArray(ground); U.uNight.value = night;
   const cg = S0 * gain * smooth(-7, -1, el), cap = (c: V3, q: number) => mul(c, Math.min(1, q / Math.max(1e-5, lum(c)))), cl = useSun || el > -5 ? cap(tl.map((v) => Math.pow(v, lock ? 0.45 : 0.9) * cg) as V3, 3) : mul(moonCol, 1.1), ch = el > -6 ? cap(th.map((v) => Math.pow(v, 0.95) * cg) as V3, 2.6) : mul(moonCol, 0.9);
-  return { sun: s, disk, sat, moon: m, night, gain, elev: el, c0, c1, coldC, floor0, floor1, tone, sunCol, moonCol, amb, horizon, zenith: at2([0, 1, 0]), ground, cloudLow: cl, cloudHigh: ch, cloudDir: el > -5 ? s : m, overcast, sunT: T, moonT: tm, day: 1 - night, adapt, cloudSh: (1 - smooth(0, 0.35, overcast)) * (1 - env.fog * 0.8) * lerp(0.35, 0.72, smooth(2, 14, useSun ? el0 : 0)), envK, gold: (1 - smooth(4, 16, el)) * smooth(-7, -1, el), at: at2 };
+  return { sun: s, disk, sat, moon: m, night, gain, elev: el, c0, c1, coldC, floor0, floor1, tone, sunCol, moonCol, amb, ambC: mul(hueOf(mean), ambL), horizon, zenith: at2([0, 1, 0]), ground, cloudLow: cl, cloudHigh: ch, cloudDir: el > -5 ? s : m, overcast, sunT: T, moonT: tm, day: 1 - night, adapt, cloudSh: (1 - smooth(0, 0.35, overcast)) * (1 - env.fog * 0.8) * lerp(0.35, 0.72, smooth(2, 14, useSun ? el0 : 0)), envK, gold: (1 - smooth(4, 16, el)) * smooth(-7, -1, el), at: at2 };
 }
 export const toV = (v: THREE.Vector3, a: V3) => v.set(a[0], a[1], a[2]);

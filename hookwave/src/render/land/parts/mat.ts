@@ -94,7 +94,7 @@ diffuseColor.rgb *= mix(1.0, 0.7, uWet);`;
 const LEAF_N = /* glsl */ `
 { vec3 wn_ = normalize(vNormal); normal = normalize(wn_ + vec3(kNt, 0.0) * 0.55 * (1.0 - smoothstep(40.0, 220.0, kD) * 0.7)); vec3 up_ = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
 float sn_ = max(uSnow, uSnowMin) * smoothstep(0.15, 0.6, up_.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.76), sn_ * 0.85); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.083, 0.078), uAsh * 0.6 * smoothstep(0.1, 0.7, up_.y)); }`;
-const LEAF_E = /* glsl */ `totalEmissiveRadiance += kC.rgb * (0.4 + lt_.r) * kM.w * kM.w * 5.0 * (0.25 + 0.75 * uNight);`;
+const LEAF_E = /* glsl */ `totalEmissiveRadiance += kC.rgb * (0.4 + lt_.r) * kM.w * kM.w * 2.7 * (0.25 + 0.75 * uNight);`;
 const LEAF_AO: [string, string] = ['#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(0.3, 1.0, ao_);'];
 
 const IMP_VP = /* glsl */ `
@@ -172,7 +172,7 @@ transformed += (objectNormal * (sin(a_) + 0.4 * sin(a_ * 2.3 + 1.0)) * 0.2 + d_ 
   cutDepth.onBeforeCompile = (s) => { s.uniforms.uTiles = { value: rt.texture }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aM; varying vec2 kUv; varying float kI;').replace('#include <begin_vertex>', '#include <begin_vertex>\nkUv = uv; kI = aM.x;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uTiles; varying vec2 kUv; varying float kI;').replace('#include <map_fragment>', 'if (kI > 14.5 && texture(uTiles, vec3(kUv, 15.0)).a < 0.42) discard;'); };
   cutDepth.customProgramCacheKey = () => 'nd-cutdepth';
   const impRT = new THREE.WebGLRenderTarget(2048, 1024, { count: 2, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, colorSpace: THREE.NoColorSpace });
-  const imp = std({}, { vertPars: IMP_VP, vert: IMP_V, fragPars: IMP_FP, frag: IMP_F, fragNormal: 'normal = normalize((viewMatrix * vec4(kNw, 0.0)).xyz);', fragEmissive: 'totalEmissiveRadiance += diffuseColor.rgb * kGl * kGl * 4.0 * (0.25 + 0.75 * uNight);' }, [['#include <lights_physical_pars_fragment>', LEAF_RE], ['#include <lights_fragment_maps>', LEAF_MAPS], LEAF_AO], { uFade: { value: new THREE.Vector4(f2 * 0.975, f2, f1 * 0.96, f1) }, uImpA: { value: impRT.textures[0] }, uImpN: { value: impRT.textures[1] } });
+  const imp = std({}, { vertPars: IMP_VP, vert: IMP_V, fragPars: IMP_FP, frag: IMP_F, fragNormal: 'normal = normalize((viewMatrix * vec4(kNw, 0.0)).xyz);', fragEmissive: 'totalEmissiveRadiance += diffuseColor.rgb * kGl * kGl * 1.9 * (0.25 + 0.75 * uNight);' }, [['#include <lights_physical_pars_fragment>', LEAF_RE], ['#include <lights_fragment_maps>', LEAF_MAPS], LEAF_AO], { uFade: { value: new THREE.Vector4(f2 * 0.975, f2, f1 * 0.96, f1) }, uImpA: { value: impRT.textures[0] }, uImpN: { value: impRT.textures[1] } });
   const lib: Lib = {
     q, region, tiles: rt.texture, leaf, solid, cut, liquid, leafMat, leafBig, leafDepth, cutDepth, imp, impRT, slots: new Map(), fade, store: new Map(),
     release() { const e = m!.get(region.id); if (!e || --e.n > 0) return; m!.delete(region.id); for (const x of [solid, cut, liquid, ...leafMat, leafBig, leafDepth, cutDepth, imp, leaf, rt, impRT]) x.dispose(); for (const v of lib.store.values()) (v as { dispose?: () => void })?.dispose?.(); },

@@ -1,4 +1,5 @@
-// 命令行试渲：node dev/audio.cli.mjs <曲目id|场景|all> [--sec=36] [--part=v|c|d] [--stage=3] [--wav] [--story] [--check]
+// 命令行试渲：node dev/audio.cli.mjs <曲目id|场景|all> [--sec=36] [--part=v|c|d] [--stage=3] [--wav] [--story] [--check] [--stems]
+// --stems 逐声部独奏，量各自比全奏低多少（带 * 的是主旋律）。--sfx [前缀] 逐个量音效。
 // --check 只做谱面体检（避音、强拍和弦音比例、音域），不出声。--story 按一场钓鱼的剧情走：航行→抛竿→咬钩→三段→BREAK→起鱼。
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { Offline, Buf } from './audio.offline';
@@ -43,6 +44,7 @@ export async function main() {
   const list = ALL_TRACKS.filter((t) => ids.includes('all') || ids.includes(t.id));
   for (const t of list) {
     if (flag('check')) { check(t); continue; }
+    if (flag('stems')) { const sec = Number(flag('sec', '11')), p = (flag('part') || (t.full ? 'v' : 'c')) as Part, all = Object.entries(t.ch), lu = () => { const a = render(t, { sec, part: p, stage: 3 }), c = Math.floor(2 * a.sr); return loudness({ L: a.L.subarray(c), R: a.R.subarray(c), sr: a.sr }).lufs; }, full = lu(), o: string[] = []; for (const [n, c] of all) { for (const [m, d] of all) if (m !== n) d.g -= 100; const v = lu(); for (const [m, d] of all) if (m !== n) d.g += 100; void c; o.push(`${n}${c.l === 'mel' ? '*' : ''} ${v < -60 ? '–' : (v - full).toFixed(0)}`); } console.log(`${t.id.padEnd(15)}${p} ${full.toFixed(1)}  ${o.join('  ')}`); continue; }
     const story = !!flag('story'), parts = story || t.full ? ['v'] : flag('part') ? [flag('part')] : ['v', 'c', 'd'];
     for (const p of parts as Part[]) { const t0 = Date.now(), a = render(t, { sec: Number(flag('sec', '24')), part: p, stage: Number(flag('stage', '3')) as 3, story }), s = analyse(a), cut = Math.floor(3 * a.sr), L = a.L.subarray(cut), R = a.R.subarray(cut), l = loudness({ L, R, sr: a.sr }); console.log(`${t.id.padEnd(15)}${p} ${l.lufs.toFixed(1)} LUFS 真峰 ${Math.max(truePeak(a.L), truePeak(a.R)).toFixed(1)} 削 ${s.clips} 谱${bands(L, a.sr)} 起音 ${onsets(L, a.sr).toFixed(1)}/s 宽 ${s.width.toFixed(2)} 静 ${(s.silent * 100).toFixed(0)}% 复音 ${a.peakVoices} (${((Date.now() - t0) / 1000).toFixed(0)}s)`); if (story || flag('env')) { const w = a.sr, o: string[] = []; for (let i = 0; i + w <= a.L.length; i += w) { let e = 0; for (let k = i; k < i + w; k++) e += a.L[k]! * a.L[k]! + a.R[k]! * a.R[k]!; o.push((10 * Math.log10(e / w / 2 + 1e-9)).toFixed(0)); } console.log('   逐秒 ' + o.join(' ')); } if (flag('wav')) { mkdirSync('.shots/audio', { recursive: true }); wav(`.shots/audio/${t.id}${story ? '.story' : parts.length > 1 ? '.' + p : ''}.wav`, a.L, a.R, a.sr); } }
   }

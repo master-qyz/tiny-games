@@ -5,7 +5,7 @@ import { U, type Quality } from '../shared';
 import { VS_QUAD } from './final';
 
 const BIT = 19;
-const FS = /* glsl */ `varying vec2 vUv; uniform sampler2D a; uniform float uY; void main() { vec4 s = vec4(0.0); float w = 0.0; for (int i = -5; i <= 5; i++) { float t = float(i), k = exp(-t * t * 0.09); vec4 c = texture2D(a, vUv + vec2(0.0, t * uY)); c.rgb = min(c.rgb, vec3(40.0)); s += c * k; w += k; } gl_FragColor = s / w; }`;
+const FS = /* glsl */ `varying vec2 vUv; uniform sampler2D a; uniform float uX, uY; void main() { vec4 s = vec4(0.0); float w = 0.0; for (int i = -5; i <= 5; i++) { float t = float(i), k = exp(-t * t * 0.09); vec4 c = texture2D(a, vUv + vec2((i & 1) == 0 ? uX : -uX, t * uY)); c.rgb = min(c.rgb, vec3(40.0)); s += c * k; w += k; } gl_FragColor = s / w; }`;
 
 export interface Planar {
   /** 总开关 0..1，海在 neon 与 hush 里置 1。low 画质恒不画 */ on: number;
@@ -15,7 +15,7 @@ export interface PlanarPass extends Planar { run(quad: FullScreenQuad, scene: TH
 export function createPlanar(r: THREE.WebGLRenderer): PlanarPass {
   const cam = new THREE.PerspectiveCamera(), S = new THREE.Matrix4().makeScale(1, -1, 1), F = new THREE.Matrix4().makeScale(-1, 1, 1), B = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), pl = new THREE.Vector4(), Q = new THREE.Vector4(), inv = new THREE.Matrix4(), eye = new THREE.Vector3(), sph = new THREE.Sphere(), clr = new THREE.Color();
   cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false; cam.layers.set(BIT);
-  const u = { a: { value: null as THREE.Texture | null }, uY: { value: 0 } }, blur = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS_QUAD, fragmentShader: FS, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+  const u = { a: { value: null as THREE.Texture | null }, uX: { value: 0 }, uY: { value: 0 } }, blur = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS_QUAD, fragmentShader: FS, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
   let rt: THREE.WebGLRenderTarget[] = [], since = 99; const list: { o: THREE.Object3D; w: number }[] = [];
   const free = () => { for (const t of rt) t.dispose(); rt = []; u.a.value = null; U.uPlanar.value = null; U.uPlanarK.value = 0; since = 99; };
   const pick = (scene: THREE.Scene, max: number, dist: number) => {
@@ -39,7 +39,7 @@ export function createPlanar(r: THREE.WebGLRenderer): PlanarPass {
       pl.set(0, 1, 0, 0.05).applyMatrix4(inv.copy(cam.matrixWorld).transpose()); inv.copy(cam.projectionMatrix).invert(); const e = inv.elements, sx = Math.sign(pl.x * e[0]! + pl.w * e[3]!) || 1, sy = Math.sign(pl.y * e[5]!) || 1; Q.set(sx, sy, 1, 1).applyMatrix4(inv); const k = 2 / pl.dot(Q), m = cam.projectionMatrix.elements;
       m[2] = pl.x * k - m[3]!; m[6] = pl.y * k - m[7]!; m[10] = pl.z * k - m[11]!; m[14] = pl.w * k - m[15]!; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
       const old = r.getRenderTarget(), bg = scene.background, a = r.getClearAlpha(); r.getClearColor(clr); scene.background = null; r.setClearColor(0, 0); r.setRenderTarget(rt[0]!); r.clear(); U.uCam.value.set(eye.x, -eye.y, eye.z); r.render(scene, cam); U.uCam.value.copy(eye); r.setClearColor(clr, a); scene.background = bg;
-      u.a.value = rt[0]!.texture; u.uY.value = 2.2 / H * (H / 270); quad.material = blur; r.setRenderTarget(rt[1]!); quad.render(r); U.uPlanar.value = rt[1]!.texture; r.setRenderTarget(old);
+      u.a.value = rt[0]!.texture; u.uX.value = 0.6 / W; /* 左右错半个纹素，低分辨率的方格就看不出来了 */ u.uY.value = 2.2 / 270; quad.material = blur; r.setRenderTarget(rt[1]!); quad.render(r); U.uPlanar.value = rt[1]!.texture; r.setRenderTarget(old);
     },
   };
   return p;

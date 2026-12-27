@@ -50,7 +50,7 @@ export const more = (): [id: string, kind: 'tree' | 'mid' | 'ground', variants: 
   ['gorse', 'mid', 1, K.bush({ r: 1.25, f: 0.75, hi: [0.85, 0.72, 0.03], lo: [0.06, 0.1, 0.025], n: 40 })],
   ['rustTree', 'tree', 1, K.broad({ h: 3.4, r: 3.1, flat: 0.62, hi: [0.72, 0.24, 0.035], lo: [0.24, 0.06, 0.02], rect: A.small, n: 120, bark: [0.2, 0.15, 0.12], aoLo: 0.42 })],
   ['candyPink', 'tree', 1, candy([1, 0.4, 0.55], [0.52, 0.13, 0.33])], ['candyLav', 'tree', 1, candy([0.62, 0.45, 1], [0.27, 0.15, 0.55], 5.2, 3.7)], ['candyMint', 'tree', 1, candy([0.36, 0.85, 0.55], [0.09, 0.36, 0.3], 3.8, 3.2)],
-  ['jelly', 'tree', 1, jelly({ h: 7.6, r: 3.6, bell: [0.5, 0.07, 0.62], rim: [1, 0.1, 0.7], tip: [0.05, 0.75, 1] })], ['jellyBlue', 'tree', 1, jelly({ h: 5.4, r: 2.7, bell: [0.02, 0.36, 0.62], rim: [0.05, 0.85, 1], tip: [0.35, 0.3, 1] })],
+  ['jelly', 'tree', 1, jelly({ h: 7.6, r: 3.6, bell: [0.5, 0.07, 0.62], rim: [1, 0.03, 0.6], tip: [0.02, 0.6, 1] })], ['jellyBlue', 'tree', 1, jelly({ h: 5.4, r: 2.7, bell: [0.02, 0.36, 0.62], rim: [0.01, 0.68, 1], tip: [0.35, 0.15, 1] })],
   ['goldgrass', 'ground', 1, K.tuft({ w: 1.0, h: 1.15, n: 9, r: 0.9, hi: [0.72, 0.47, 0.09], rect: A.reed, bend: 0.4 })], ['goldtuft', 'ground', 1, K.tuft({ w: 0.95, h: 0.6, n: 8, r: 0.95, hi: [0.6, 0.42, 0.075], rect: A.grass, bend: 0.4 })],
   ['fireweed', 'ground', 1, K.tuft({ w: 0.7, h: 0.8, n: 6, r: 0.8, hi: [0.12, 0.16, 0.04], rect: A.stalk, fl: [1, 0.05, 0.42], nf: 12, fs: 0.2 })],
   ['meadow', 'ground', 1, K.tuft({ w: 0.75, h: 0.5, n: 7, r: 0.95, hi: [0.17, 0.28, 0.05], rect: A.stalk, fl: [1, 0.78, 0.12], nf: 10, fs: 0.2 })], ['meadowLav', 'ground', 1, K.tuft({ w: 0.75, h: 0.55, n: 7, r: 0.95, hi: [0.17, 0.28, 0.07], rect: A.stalk, fl: [0.6, 0.35, 1], nf: 11, fs: 0.2 })],

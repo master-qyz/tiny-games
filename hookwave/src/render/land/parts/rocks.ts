@@ -48,7 +48,7 @@ export function buildRocks(c: IslandCtx): Part {
   // 每件先记账再按尺寸排序画，drawRange 即可当 LOD
   const KL = kinds(c, H, true), jobs: { s: number; f: (g: Geo, lo: boolean) => void }[] = [], job = (k: 'rock' | 'stack' | 'boulder', x: number, y: number, z: number, s: number, big: boolean, w = 1) => { const seed = R.int(1, 1e9); jobs.push({ s: s * w, f: (g, lo) => (lo ? KL : K)[k]!(g, new Rng(seed), x, y, z, s, big) }); };
   const coll = (x: number, z: number, s: number, top: number) => { if (s > 0.9 && top > -1.4 && H(x, z) < 0.4) colliders.push({ x: def.x + x, z: def.z + z, r: s }); };
-  const qn = { low: 0.5, mid: 1, high: 1.35, ultra: 1.7 }[q.level], sc = Math.min(1.5, def.r / 180), per = sky ? 0 : Math.round((ice ? 30 : 34) * qn * sc);
+  const qn = { low: 0.5, mid: 1, high: 1.35, ultra: 1.7 }[q.level], sc = Math.min(1.5, def.r / 180), per = sky ? 0 : Math.round((ice ? 30 : 46) * qn * sc);
   // 岸线礁群：从外向内找到水深合适处，向外散开并变小
   for (let i = 0, n = 0; i < per * 8 && n < per; i++) {
     const a = R.range(0, 6.2832); let r = def.r * 1.35, h = -99; while (r > def.r * 0.45 && (h = H(Math.cos(a) * r, Math.sin(a) * r)) < -1.2) r -= 3; if (h > 2.5 || r < def.r * 0.5) continue; const cape = fbm2(a * 2.1, def.seed, 3, 2); if (cape < 0.4) continue; const ca = Math.cos(a), sa = Math.sin(a), grade = (H(ca * (r - 9), sa * (r - 9)) - H(ca * (r + 7), sa * (r + 7))) / 16, sand = !ice && (def.kind === 'tropical' || def.kind === 'home') && grade < 0.24; if (sand && !(cape > 0.6 && R.chance(0.35))) continue; // 平缓沙滩只留零星散石，礁群聚在岬角
@@ -73,7 +73,7 @@ export function buildRocks(c: IslandCtx): Part {
   return {
     object: root, colliders,
     update(_e: EnvState, f: FrameInfo) { for (const b of bob) { b.m.position.y = Math.sin(f.t * (ice ? 0.9 : 0.35) + b.p) * b.a; b.m.rotation.z = Math.sin(f.t * 0.31 + b.p) * (ice ? 0.0006 : 0.003); } },
-    lod(d) { if (main) { const e = d - def.r; if (e > 110 && far) main.geometry.setDrawRange(near, far); else main.geometry.setDrawRange(0, near); main.visible = e < 2600; main.castShadow = q.shadow > 0 && e < 90; } for (const b of bob) b.m.visible = d - def.r < 1200; },
+    lod(d) { if (main) { const e = d - def.r; if (e > (q.level === 'high' || q.level === 'ultra' ? 110 : 62) && far) main.geometry.setDrawRange(near, far); else main.geometry.setDrawRange(0, near); main.visible = e < 2600; main.castShadow = q.shadow > 0 && e < 90; } for (const b of bob) b.m.visible = d - def.r < 1200; },
     dispose() { root.removeFromParent(); for (const b of geos) b.dispose(); lib.release(); },
   };
 }

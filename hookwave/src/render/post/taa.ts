@@ -34,7 +34,7 @@ void main() {
     vec3 e = max(sd * mix(1.0, 0.75, re), 1e-4), cl = clamp(m1, lo, hi), d = h - cl, a = abs(d / e); float q = max(a.x, max(a.y, a.z)); if (q > 1.0) { h = cl + d * mix(1.0 / q, 1.0, 0.3 * (1.0 - smoothstep(0.0, 0.1, re))); n *= 0.75; bad = smoothstep(1.0, 3.0, q); } /* 静物留三成不夹：比像素还细的桅索才不会时有时无，露出背景的残影也只多活两帧 */ // 夹得动说明历史不可信，让它快点换新
   }
   // n 是攒了几帧：刚露出来的地方先快后慢地收敛，不会一上来就只信一成
-  float keep = min(mix(0.90, 0.35, re), n / (n + 1.0)), sure = smoothstep(0.6, 0.88, keep) * (1.0 - 0.7 * bad); vec3 s = mix(sW, sN, sure);
+  float keep = min(mix(0.90, 0.35, re), n / (n + 1.0)), sure = smoothstep(0.78, 0.89, keep) * (1.0 - 0.7 * bad); vec3 s = mix(sW, sN, sure);
   vec3 c = dec(mix(h, s, (1.0 - keep) * mix(1.0, clamp(peak * 1.2, 0.25, 1.0), sure))); if (!(c.r + c.g + c.b < 1e5)) c = vec3(0.0);
   gl_FragColor = vec4(c, min(n + 1.0, 16.0) / 16.0);
 }`;

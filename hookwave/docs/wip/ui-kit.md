@@ -5,7 +5,7 @@
 源码示例在 dev/ui.kit.ts，抄它。`&grow=1` 把所有字加长 45% 查溢出，`&font=2` 特大字，`&shapes=1` 色弱，`&calm=1` 减弱动态，`&touch=1` 触屏。`await __check()`（截图时 `--eval="__check()"`）查出界、字小、钮小。
 
 ## 已就位（能编译、看过图）
-theme.css 变量 · string.ts 弦 · rich() · dom-kit 部件 · dom-panel 框架 · dom-pad 菜单手柄 · toast 队列/横幅/解锁/字幕/载入 · dialog 对话。
+theme.css 变量 · string.ts 弦 · rich() · dom-kit 部件 · dom-panel 框架 · dom-pad 手柄补充（方向与 A/B 由 game/input.ts 翻成键盘事件，别再翻一遍） · toast 队列/横幅/解锁/字幕/载入 · dialog 对话。
 
 ## 三十秒写一个面板
 ```ts
@@ -59,3 +59,11 @@ registerPanel('soul', (c) => {
 - 8° 斜切只有主按钮与标题牌；不描边、不投影、不发光、圆角只有 .6rem；coral 在菜单里只给主按钮；缺钱缺料用 sun。
 - 不用 emoji，不用省略号截字，不写 `text-overflow`。不自己开 rAF：面板用 `tick(dt)`，弦用 live()。
 - 旧变量（--paper --cin --gold-ink …）与 `.nd` 已删；重写时把用到的旧 CSS 文件整个换掉。`C.paper`、`BRUSH`、`KAI`、`cn()`、`shichen()` 只是旧名垫片，别再用。
+
+## 现状与接手点
+- 看过图：1180×820、1440×900、960×540、844×390 的面板、对话、奇遇卡、横幅、提示、解锁、确认、载入、各部件页；特大字、色弱、减弱动态各抽查过一两屏；`grow=1` 加长 45% 查过面板、对话、确认、解锁、按钮。
+- 真浏览器里试过：方向键焦点、Q/E 换页签、Esc、对话点按补完/下一句/长按快进、数字选项、危险按钮长按与键盘按两次、解锁收起。**没试过**真手柄、真触屏、`?lang=` 真词典、整局游戏里跑。
+- 单测 `tests/ui-kit.test.ts`：主色对比度、断点、单位、数字。
+- 四位数不分组（4200 与 38,000 同列）是 `num()` 与 i18n 共同的 `min2` 写法，要改两处一起改。
+- 还是旧样子、等各自的人重做：`dom-settings.ts`（设置要露出 flashes、units、语言）、`panels/*`、`hud-*`、标题画面。
+- 别处要跟上：`src/render/named.ts` 169 行仍按 `.nd` 找界面根，要改 `.hw`；`src/game/photo.ts` 还在用旧字体名与宋楷；闪白特效要读 `settings.flashes`。

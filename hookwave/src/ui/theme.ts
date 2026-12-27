@@ -67,7 +67,7 @@ export function measure(root: HTMLElement, s: UiSettings): View {
 }
 
 /** 每片海一个主色：弦、标题牌、焦点都用它。九个互相认得出，对墨底对比都 ≥4.5，也不撞 coral（主按钮、危险） */
-const LIVE: Record<RegionId, 'shallow' | 'horizon' | 'a' | 'b'> = { sunny: 'shallow', stacks: 'a', ember: 'horizon', rustwater: 'a', voltage: 'a', neon: 'shallow', aurora: 'a', hush: 'b', skysea: 'b' };
+const LIVE: Record<RegionId, 'shallow' | 'horizon' | 'a' | 'b'> = { sunny: 'shallow', stacks: 'shallow', ember: 'horizon', rustwater: 'a', voltage: 'a', neon: 'a', aurora: 'a', hush: 'b', skysea: 'b' };
 export const seaCol = (r: RegionId) => REGIONS[r].pal[LIVE[r]];
 export function setSea(root: HTMLElement, r: RegionId) {
   const p = REGIONS[r].pal, s = root.style; C.live = seaCol(r); s.setProperty('--live', C.live);
