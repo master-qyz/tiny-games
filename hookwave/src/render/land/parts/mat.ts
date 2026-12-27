@@ -146,7 +146,7 @@ const LOOK: Record<string, { moss: [number, number, number]; algae: [number, num
   aurora: { moss: [0.05, 0.055, 0.035], algae: [0.03, 0.04, 0.045], tide: 0.35, snow: 0.75 }, hush: { moss: [0.04, 0.06, 0.02], algae: [0.035, 0.04, 0.02], tide: 1, snow: 0 }, skysea: { moss: [0.06, 0.09, 0.03], algae: [0.1, 0.1, 0.1], tide: 0, snow: 0 },
 };
 /** 静海没有日月可借，岛和树靠一圈冷银的边勾出形来；朝上的面多给一点，像天光从背后漏下来 */
-export const RIM: Partial<Record<string, [number, number, number]>> = { hush: [0.135, 0.105, 0.33] };
+export const RIM: Partial<Record<string, [number, number, number]>> = { hush: [0.135, 0.105, 0.33], voltage: [0.10, 0.12, 0.36] };
 const RIM_E = ' { float rm_ = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += uRimH * rm_ * rm_ * rm_ * (0.25 + 0.75 * max(dot(normal, viewMatrix[1].xyz), 0.0)); }';
 const libs = new WeakMap<Engine, Map<string, { lib: Lib; n: number }>>();
 export function getLib(engine: Engine, region: RegionDef): Lib {

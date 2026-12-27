@@ -107,7 +107,7 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   };
   const pad = new Pad((c, r) => { route(c, r); }, () => setDevice('pad'), (dy) => panels.scroll(dy));
   addEventListener('keydown', (e: KeyboardEvent) => {
-    const t = e.target as Element | null, typing = !!t && /^(INPUT|TEXTAREA)$/.test(t.tagName); if (typing) { if (t!.tagName === 'INPUT' && !e.isComposing && e.keyCode !== 229 && (e.key === 'Enter' || e.key === 'Escape')) return; /* 单行框的回车与退出归它自己管，拼音选字时除外 */ if (e.code === 'Escape') (t as HTMLElement).blur(); e.stopImmediatePropagation(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target as Element | null, typing = !!t && /^(INPUT|TEXTAREA)$/.test(t.tagName); if (typing) { if ((t!.tagName === 'INPUT' || t!.hasAttribute('data-one')) && !e.isComposing && e.keyCode !== 229 && (e.key === 'Enter' || e.key === 'Escape')) return; /* 单行框的回车与退出归它自己管，拼音选字时除外 */ if (e.code === 'Escape') (t as HTMLElement).blur(); e.stopImmediatePropagation(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (route(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
 

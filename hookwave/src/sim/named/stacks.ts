@@ -44,17 +44,19 @@ const zhuangyuan = (): Rule => {
 
 /** Neighborhood Watch：两块地方，守一块疑一块。引它到亮的圈里，到了就松手 */
 const guatian = (): Rule => {
-  const LONG = 4.4; let R = 2.2, px = 0, pz = 0, ox = 0, oz = 0, w = 0, no = 0, stay = 3.6, out = 0, home = false, set = false, sulk = 0, lost = 0;
+  const LONG = 4.4; let R = 2.2, px = 0, pz = 0, ox = 0, oz = 0, w = 0, no = 0, stay = 3.6, out = 0, home = false, set = false, sulk = 0, lost = 0, away = false;
   /** 换一块地方：换到另一边，远近也换 */
   const pick = (n: Named) => { const f = n.fish, [rx, rz] = n.right, dx = f.x - n.boat.x, dz = f.z - n.boat.z, D = Math.hypot(dx, dz), s = no % 2 ? 1 : -1, far = D < 11 ? n.rng.range(3, 5) : -n.rng.range(3, 5), L = clamp(D + far, 7.5, 17), v = s * n.rng.range(3.4, 5.4); ox = px; oz = pz; px = n.boat.x + n.S.hx * L + rx * v; pz = n.boat.z + n.S.hz * L + rz * v; };
   return {
     init(n) { R *= n.ease; n.gauge('out', tr('Away'), 'bar', 0, 1); },
     step(n, dt, inp) {
       const f = n.fish, b = n.S.b; if (!set) { set = true; px = f.x; pz = f.z; ox = px + n.right[0] * 5; oz = pz + n.right[1] * 5; n.say(tr("This is its rock. Don't touch it.")); }
+      if (n.s.phase !== 'fight' || n.S.run) away = true; else if (away) { // 它冲过来、或翻白时被你拉到船边：圈跟着挪近些。不挪的话十米外够不着，逾时又冲一回，越欠越多
+        away = false; out = Math.min(out, 1); const q = Math.hypot(px - f.x, pz - f.z); if (q > 5.2) { const u = 5.2 / q; px = f.x + (px - f.x) * u; pz = f.z + (pz - f.z) * u; const D = Math.hypot(px - n.boat.x, pz - n.boat.z), k = Math.max(1, 6.8 / Math.max(D, 0.5)); px = n.boat.x + (px - n.boat.x) * k; pz = n.boat.z + (pz - n.boat.z) * k; } }
       const [rx, rz] = n.right, dx = px - f.x, dz = pz - f.z, d = Math.hypot(dx, dz), side = dx * rx + dz * rz, deep = dx * n.S.hx + dz * n.S.hz, was = home; home = d < R + (home ? 0.5 : 0) && f.y < 0.1;
       n.mark('here', { kind: 'ring', x: px, y: 0.03, z: pz, r: R, a: 0.95, hue: home ? 'green' : 'red', v: home ? clamp(stay / 4) : 1 }); n.mark('ch', { kind: 'glyph', ch: w ? 'B' : 'A', x: px, y: 1.5, z: pz, r: 0.7, a: 1, hue: home ? 'green' : 'red' }); n.mark('there', { kind: 'ring', x: ox, y: 0.02, z: oz, r: R, a: home && stay < 1.2 ? 0.55 : 0.16, hue: 'white' });
       if (home) n.noMark('way'); else n.mark('way', { kind: 'line', x: f.x, y: 0.05, z: f.z, r: 0.12, a: 0.8, hue: 'red', to: { x: px, y: 0.05, z: pz } });
-      n.vul = home ? 1.35 : 0.2; n.gauge('out', tr('Away'), 'bar', clamp(out / (LONG * n.ease)), 1, { warn: out > LONG * 0.6 * n.ease }); if (n.s.phase !== 'fight') return; if (n.S.run) return;
+      n.vul = home ? 1.35 : 0.2; n.gauge('out', tr('Away'), 'bar', clamp(out / (LONG * n.ease)), 1, { warn: out > LONG * 0.6 * n.ease }); if (n.s.phase !== 'fight') return; if (n.S.run) return; n.plant();
       if (home) {
         if (!was && no) { n.chip(0.032); n.posture(8); n.jin(8); n.heal(2); n.fx('wood.ring', 0.8, { x: px, y: 0, z: pz }); n.say([tr('Home. Hands off!'), tr("It's calm. Hands off!"), tr('Good. Hands still.')][no % 3]!, 2.4); } out = Math.max(0, out - dt * 3);
         b.pull = 0.52 + 0.04 * Math.sin(n.st.t * 1.6); b.lat = clamp(side * 0.7, -0.7, 0.7) + inp.lean[0] * 1.8; b.vert = (-0.9 - f.y) * 0.8; b.agil = 3; n.st.coach = { k: 'h' + no, lean: [0, 0], hand: 'free' };
@@ -62,7 +64,7 @@ const guatian = (): Rule => {
         return true;
       }
       // 不在家：它乱窜，竿往哪边它才往哪边
-      out += dt; lost += dt; sulk = Math.max(0, sulk - dt); const need = Math.abs(side) > 0.9, ok = !need || inp.lean[0] * side > 0.35 * Math.abs(side); b.lat = inp.lean[0] * 3.4 + (ok ? 0 : -Math.sign(side) * 0.7) + 0.9 * Math.sin(n.st.t * 3.1); b.pull = sulk > 0 ? 0.8 : ok ? 0.5 : 0.74; b.vert = (-0.6 - f.y) * 1.2; b.agil = 5; b.anim = ok ? 'swim' : 'dash';
+      out += dt * clamp(n.S.slow, 0.35, 1); /* 被冻住、缠住的时候它想回也回不快，不算你的 */ lost += dt; sulk = Math.max(0, sulk - dt); const need = Math.abs(side) > 0.9, ok = !need || inp.lean[0] * side > 0.35 * Math.abs(side); b.lat = inp.lean[0] * 3.4 + (ok ? 0 : -Math.sign(side) * 0.7) + 0.9 * Math.sin(n.st.t * 3.1); b.pull = sulk > 0 ? 0.8 : ok ? 0.5 : 0.74; b.vert = (-0.6 - f.y) * 1.2; b.agil = 5; b.anim = ok ? 'swim' : 'dash';
       n.st.coach = { k: `g${no}_${Math.floor(lost / 2.4)}`, lean: [need ? Math.sign(side) : 0, 0], hand: deep < -0.9 ? 'reel' : deep > 0.9 ? 'give' : 'free' };
       if (out > LONG * n.ease) { out = 1; n.punish(0.9); n.say(tr('Too long away. It panics!')); n.play('charge', { speed: 1.15 }); } return true;
     },

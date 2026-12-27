@@ -8,7 +8,7 @@ export async function stock({ enter, ev, step, calm }) {
     near.filter((_, i) => i % 4).forEach(fake); for (const x of near.filter((x) => SOULS[x.id]).slice(0, 14)) { s.souls ??= {}; if (!s.souls[x.id]) s.souls[x.id] = 1; }
     const b = samplePreset('heavy', 34), p = s.presets[s.preset]; p.nodes = { ...b.nodes }; p.actives = [...b.actives]; p.hearts = [...b.hearts]; p.ult = b.ult; p.bond = b.bond;
     for (const d of GEAR_MAP.values()) if (d.tier <= 6 && !s.gear[d.id] && !/^(.*7|.*8)$/.test(d.id)) s.gear[d.id] = { plus: d.tier % 4 }; for (const [i, x] of BAITS.entries()) if (i % 3 === 0) s.baits[x.id] = 5 + i;
-    for (const q of Q.QUESTS.filter((q) => q.kind === 'main' && q.chapter < 3)) if (!s.done.includes(q.id)) s.done.push(q.id); s.rev++; P.load(s); G.apply?.([]);
+    for (const q of Q.QUESTS.filter((q) => q.kind === 'main' && q.chapter < 3)) if (!s.done.includes(q.id)) s.done.push(q.id); s.taught = [...new Set([...(s.taught ?? []), 'oppose', 'give', 'bow', 'hoist', 'pluck', 'pump', 'unwind', 'still', 'rhythm', 'track'])]; s.rev++; P.load(s); G.apply?.([]);
   });
   await step(0.5); await calm(); await ev((id) => __game.enterHarbor(id, true), 'home'); await step(1); await calm(); await ev(() => { globalThis.__stock = JSON.stringify(__game.progress.s); });
 }
@@ -30,7 +30,7 @@ export const pages = [
 
 export const helpers = () => {
   const G = __game, vis = (e) => !!e && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.getClientRects().length > 0, sleep = (n) => new Promise((r) => setTimeout(r, n)), ui = document.querySelector('#ui') ?? document.querySelector('.hw');
-  const swallow = /^(goto|dock|travel|beacon|expedition:(fight|home)|practice|replay|quit|photo|resume)/, orig = G.act.bind(G), toast = G.ui.toast.bind(G.ui);
+  const swallow = /^(goto|dock|travel|beacon|expedition:(fight|home)|practice|replay|quit|photo)/, orig = G.act.bind(G), toast = G.ui.toast.bind(G.ui);
   const U = globalThis.__U = {
     acts: [], toasts: [], real: false, padB: new Set(), padAxes: [0, 0, 0, 0],
     kind(k) { const mk = (t) => ui.dispatchEvent(new PointerEvent('pointerdown', { pointerType: t, pointerId: 77, bubbles: true, clientX: 1, clientY: 1 })) && ui.dispatchEvent(new PointerEvent('pointerup', { pointerType: t, pointerId: 77, bubbles: true, clientX: 1, clientY: 1 })); mk(k); U.kindNow = k; },
@@ -51,7 +51,12 @@ export const helpers = () => {
       if (tab) { const b = document.querySelector(`.panel:not(.under):not(.bye) [data-f="tab-${tab}"]`); if (!b) return p === 'chart' ? '' : '没有页签 ' + tab; b.click(); } for (let i = 0; i < 40 && document.querySelector('.panel .ch-w'); i++) await sleep(50); if (prep) { await sleep(120); U.PREP[prep]?.(); }
       if (prep === 'night') { G.progress.s.time = U.t0; if (G.env?.s) G.env.s.hour = U.h0; } return '';
     },
-    top: () => document.querySelector('.ask') ?? [...document.querySelectorAll('.panels .panel')].filter((e) => !e.classList.contains('under') && !e.classList.contains('bye')).at(-1) ?? [...document.querySelectorAll('.hb.on, .harbor.on, .sail.on, .title.on, .cards.on')].at(-1) ?? ui,
+    top: () => document.querySelector('.ask') ?? [...document.querySelectorAll('.panels .panel')].filter((e) => !e.classList.contains('under') && !e.classList.contains('bye')).at(-1) ?? (U.nav && G.mode === 'harbor' ? document.querySelector('.hud-harbor') : null) ?? ui,
+    /** 把这一屏的英文临时换成日文或韩文，只为看字重与行高：长度按两种字的疏密折算 */
+    sub(l) {
+      const S = { ja: '糸をゆるめて魚が走るのを待つ。動きが止まったら合わせて、拍に乗って一気に巻く。夜の港で次の大物が鳴いている', ko: '줄을 풀고 물고기가 달리게 둔다. 멈추는 순간 챔질하고 박자에 맞춰 단숨에 감는다. 밤 항구에서 다음 대물이 운다 ' }[l]; if (!S) return; document.documentElement.lang = l; dispatchEvent(new Event('resize')); let k = 0;
+      const w = document.createTreeWalker(U.top(), NodeFilter.SHOW_TEXT), L = []; while (w.nextNode()) L.push(w.currentNode); for (const n of L) { const t = n.data.trim(); if (t.length < 3 || !/[a-z]{3}/i.test(t)) continue; const m = Math.max(2, Math.round(t.length * (l === 'ja' ? 0.52 : 0.6))); let o = ''; while (o.length < m) { o += S[k++ % S.length]; } n.data = o.trim(); }
+    },
     ids: () => [...U.top().querySelectorAll('[data-f]')].filter(vis).map((e) => e.dataset.f),
     el: (f) => { const t = U.top(); return [...t.querySelectorAll('[data-f]')].find((e) => e.dataset.f === f && vis(e)) ?? (f.startsWith('.') || f.startsWith('#') ? [...t.querySelectorAll(f)].find(vis) : null) ?? null; },
     /** 这一点上最上面的是不是它（或它里头的） */
@@ -91,7 +96,8 @@ export const helpers = () => {
     },
   };
   G.act = (a) => { U.acts.push(a); if (U.real || !swallow.test(a)) return orig(a); if (/^(goto|dock|travel|beacon|expedition|practice|replay)/.test(a)) return; };
-  G.ui.toast = (t, k) => { U.toasts.push(t); return toast(t, k); };
+  // 界面自己拦下的（灰钮说为什么不行）不经过 G.ui.toast，直接看条子有没有贴出来
+  void toast; new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.textContent) U.toasts.push(n.textContent); }).observe(document.querySelector('.toasts'), { childList: true });
   const fakePad = () => (U.padOn ? [{ connected: true, id: 'fake', index: 0, mapping: 'standard', axes: U.padAxes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: U.padB.has(i), value: U.padB.has(i) ? 1 : 0, touched: false })) }] : []); Object.defineProperty(navigator, 'getGamepads', { value: fakePad, configurable: true });
   return U.graph();
 };

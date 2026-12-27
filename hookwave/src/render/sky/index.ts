@@ -117,7 +117,7 @@ export function createSky(engine: Engine): SkyView {
     // 雨后（地还湿着、太阳出来了）挂虹；云海那片天常年有一道淡的
     const L = light, sunny = L ? L.day * smooth(0, 3, L.elev) * (1 - L.overcast) : 0, want = sunny * Math.max(smooth(0.12, 0.45, U.uWet.value) * (1 - smooth(0.3, 0.6, e.rain)) * (1 - 0.7 * e.snow), e.region === 'skysea' ? 0.45 : 0); u.uBow.value.w = k(u.uBow.value.w, want < 0.02 ? 0 : want * 0.8, 0.6); if (L) { u.uBow.value.x = L.disk[0]; u.uBow.value.y = L.disk[1]; u.uBow.value.z = L.disk[2]; }
     { const st = e.region === 'voltage' ? 1 : 0.75 * e.lightning, w = clamp(smooth(0.55, 0.95, e.cloud)) * st, d = L ? L.disk : [1, 0, 0], h = Math.hypot(d[0]!, d[2]!) || 1, ev = L ? lerp(1, 0.4, L.night) : 1; // 云腹的电光与天缝：风暴海常驻，别处的雷雨借一点
-      u.uStorm.value.set(k(u.uStorm.value.x, w * (0.35 + 0.65 * e.lightning) * 0.62 * ev * (engine.final.flashes === 'off' ? 0.45 : 1), 0.6), k(u.uStorm.value.y, w * 0.9, 0.6), 0, 0); u.uGap.value.set(d[0]! / h, d[2]! / h, k(u.uGap.value.z, w * (L ? lerp(0.95, 0.10, L.night) : 0.9) * (1 - 0.75 * e.fog), 0.6), 0.8); }
+      u.uStorm.value.set(k(u.uStorm.value.x, w * (0.35 + 0.65 * e.lightning) * 1.15 * ev * (engine.final.flashes === 'off' ? 0.45 : 1), 0.6), k(u.uStorm.value.y, w * 0.9, 0.6), 0, 0); u.uGap.value.set(d[0]! / h, d[2]! / h, k(u.uGap.value.z, w * (L ? lerp(0.95, 0.10, L.night) : 0.9) * (1 - 0.75 * e.fog), 0.6), 0.8); }
     const ab = Math.max(e.ash, e.region === 'ember' ? 0.5 : 0), al = L ? lum(L.zenith) * 0.5 + lum(L.horizon) * 0.22 : 0.2; u.uAshB.value.set(k(u.uAshB.value.x, ab, 0.5), al * 0.86, al * 0.72, al * 1.05);
   }
   const offPre = [

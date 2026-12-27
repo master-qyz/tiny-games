@@ -8,10 +8,10 @@ float bump01(float x, float w, float a) { return 1.0 - smoothstep(w - a, w + a, 
 vec3 neonEq(float s, float y, float lift) {
   float n = uNe.y, u = (s - uNeR.x) / (uNeR.y - uNeR.x), x = u * n, i = floor(x), h = (uNeR.z - y) / (uNeR.z - uNeR.w), m = 8.0, v = h * m, j = floor(v);
   float ax = clamp(fwidth(x) * 0.7, 0.01, 0.5), ay = clamp(fwidth(v) * 0.7, 0.01, 0.5), in_ = step(0.0, x) * step(x, n) * step(0.0, h) * step(h, 1.0);
-  float bar = mix(bump01(abs(fract(x) - 0.5), 0.35, ax), 0.7, smoothstep(0.35, 0.9, fwidth(x))), sg = mix(bump01(abs(fract(v) - 0.5), 0.36, ay), 0.72, smoothstep(0.35, 0.9, fwidth(v)));
+  float bar = mix(bump01(abs(fract(x) - 0.5), 0.35, ax), 0.7, smoothstep(0.35, 0.9, fwidth(x))), mv = fwidth(v), whole = smoothstep(0.1, 0.17, mv), sg = mix(bump01(abs(fract(v) - 0.5), 0.36, ay), mix(1.0, 0.72, smoothstep(0.35, 0.9, mv)), whole); // 一格不到七个像素就不分格了，整根画：再分就是一片马赛克
   float r = hs1(i + uNeC.w), env = 0.62 + 0.38 * sin(3.14159 * clamp((i + 0.5) / n, 0.0, 1.0)); // 中段高、两头低，轮廓才像一段频谱而不是栅栏
   float L = clamp((0.2 + 0.62 * bandAt((i + 0.5) / n) * (0.6 + 0.8 * r) + 0.15 * sin(uTime * (1.2 + r) + i * 1.9 + uNeC.w)) * env + lift * 0.5, 0.13, 1.0);
-  float on = smoothstep(-0.4, 0.4, L * m - j - 0.5), a = bar * sg * in_; return vec3(a * on, a * (1.0 - on), in_);
+  float on = mix(smoothstep(-0.4, 0.4, L * m - j - 0.5), smoothstep(-mv, mv, L * m - v), whole), a = bar * sg * in_; return vec3(a * on, a * (1.0 - on), in_);
 }
 vec3 neonWave(float s, float y, float lift) {
   float u = (s - uNeR.x) / (uNeR.y - uNeR.x), c = (uNeR.z + uNeR.w) * 0.5, H = abs(uNeR.z - uNeR.w) * 0.5, e = smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.86, u), ph = u * uNe.y * 6.28318, lit = 0.0, dim = 0.0, aa = fwidth(y) * 0.8;

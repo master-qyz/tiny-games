@@ -2,7 +2,7 @@
 // 规矩要让人看见：世界里画的写进 marks / echoes，屏幕上的数写进 gauges，短话用 say()。这三样由 render/named.ts 与 ui/hud-named.ts 统一画，规矩里不碰 DOM 与 three。
 // 要机器人（和「提示」）照顾的事写进 coach，说清此刻手上该怎么做；没有就是照常。
 import { t as tr } from '../../i18n';
-import type { MoveId } from '../../core/types';
+import type { MoveId, SchoolId } from '../../core/types';
 import { clamp } from '../../core/math';
 import type { Rng } from '../../core/rng';
 import type { FightEvent, FightInput, FightModule, FightSimApi, FightState, Grade } from '../fight/api';
@@ -13,6 +13,10 @@ import { dropMove, enterStage } from '../fight/ai';
 export type Hand = 'reel' | 'give' | 'strike' | 'left' | 'right';
 export const HAND: Record<Hand, string> = { reel: tr('REEL|~action'), give: tr('GIVE|~action'), strike: tr('STRIKE|~action'), left: '←', right: '→' };
 /** 轮流的两边：鱼与你 */ export const sides = () => [tr('Fish|~whose turn'), tr('You|~whose turn')];
+
+/** 各派在 Legends 身上失手有多疼。规矩占掉了不少本来用来放技能的时间：靠红线硬吃的 Heavy 几乎不受影响，要一直放线、连着敲、等人帮忙的几派吃亏大。按点数占比摊，混搭的摊到中间；没点流派的是 1。数是 namedlab --matrix 量出来的 */
+const TOLL: Partial<Record<SchoolId, number>> = { heavy: 1.55, remix: 1.15, flow: 0.72, volt: 0.8, crew: 0.9 };
+const toll = (p: Partial<Record<SchoolId, number>>) => { let n = 0, x = 0; for (const k in p) { const v = p[k as SchoolId] ?? 0; n += v; x += v * Math.log(TOLL[k as SchoolId] ?? 1); } return Math.exp(x / Math.max(n, 30)); };
 
 /** 屏幕上的数。pips 几颗珠子；bar 一条；seq 一串词，v 为走到第几个；turn 两边轮流，v 为 0/1 */
 export interface Gauge { id: string; /** 一两个词 */ label: string; style: 'pips' | 'bar' | 'seq' | 'turn'; v: number; max: number; /** 变红、发颤 */ warn?: boolean; /** seq、turn 用的词，长度 = max */ chars?: string[] }
@@ -50,7 +54,7 @@ export class Named {
   /** 放宽几倍：慢弦 1.4，触屏 1.2，平常 1。规矩自己的时窗、宽限都要乘上它 */ readonly ease: number;
   private was: number; private pwas: number; private sayT = 0; private cues: { at: number; f: () => void }[] = []; private total: number;
   constructor(readonly sim: FightSimApi, readonly id: string, readonly rule: Rule, o: { hurt?: number } = {}) {
-    this.S = sim as Sim; this.s = sim.state; this.rng = sim.rng.fork(id); this.ease = clamp(this.S.setup.assist ?? 1, 1, 1.8); this.S.hurtK *= (o.hurt ?? 1) / this.ease ** 1.6; this.st = this.s.named = { id, t: 0, gauges: [], marks: [], echoes: [], d: this.d };
+    this.S = sim as Sim; this.s = sim.state; this.rng = sim.rng.fork(id); this.ease = clamp(this.S.setup.assist ?? 1, 1, 1.8); this.S.hurtK *= (o.hurt ?? 1) * toll(this.S.setup.loadout.schools) / this.ease ** 1.6; this.S.grip = 2.6; this.st = this.s.named = { id, t: 0, gauges: [], marks: [], echoes: [], d: this.d };
     this.total = this.s.fish.staminaMax; this.was = this.s.fish.stamina; this.pwas = this.s.fish.posture; const r = this.S.setup.resume?.phase ?? 1; rule.init?.(this); if (rule.phases) { this.phase = clamp(r - 1, 0, rule.phases.length - 1); this.was = this.s.fish.stamina = this.top(this.phase); this.s.fish.stage = Math.min(this.s.fish.stages, this.phase + 1) as 1 | 2 | 3; rule.phase?.(this, this.phase); }
   }
   get fish() { return this.s.fish; } get line() { return this.s.line; } get boat() { return this.s.boat; } get move() { return this.s.move; }
@@ -81,6 +85,8 @@ export class Named {
   heal(v: number) { this.S.heal(v, 'rule'); } jin(v: number) { this.S.gainJin(v); }
   posture(v: number) { return this.S.posture(v, 'rule'); }
   /** 这一步护住弦：不断线、不脱钩、不算满弦伤 */ safe() { this.S.prot = true; this.S.ai.grace = Math.max(this.S.ai.grace, 0.3); }
+  /** 远近归规矩管的时候：技能、Sample 的拖拽拉不动它，只有你手上的收放倾算数。不这样，爱拉鱼的流派会一次次把它拽过头。贴得太近就自己退到 min 米外 */
+  plant(min = 0) { const S = this.S; S.pullQ = S.pullV = 0; if (S.dh < min) S.pullQ = -Math.min(1.2, (min - S.dh) * 0.4); }
   slow(scale: number, sec: number) { this.S.time(scale, sec); }
 
   // ───── 出招 ─────

@@ -27,8 +27,9 @@ export class Nav {
       if (e === c) continue; const b = e.getBoundingClientRect();
       // 主方向取边到边的距离，副方向取区间不重叠的部分：同一行、同一列优先
       const main = dx ? (dx > 0 ? b.left - a.right : a.left - b.right) : dy > 0 ? b.top - a.bottom : a.top - b.bottom, cen = dx ? (b.left + b.width / 2 - ax) * dx : (b.top + b.height / 2 - ay) * dy;
-      if (cen <= 2 || main < -Math.min(dx ? a.width : a.height, dx ? b.width : b.height) * 0.6) continue;
       const off = dx ? Math.max(0, b.top - a.bottom, a.top - b.bottom) : Math.max(0, b.left - a.right, a.left - b.right), mid = dx ? Math.abs(b.top + b.height / 2 - ay) : Math.abs(b.left + b.width / 2 - ax);
+      // 同一排里高矮不齐的不算上下；真叠在一起的（整屏高的大卡压着页脚的钮）要算，不然永远走不过去
+      if (cen <= 2 || (off > 0 && main < -Math.min(dx ? a.width : a.height, dx ? b.width : b.height) * 0.6)) continue;
       const s = Math.max(0, main) + off * 4 + mid * 0.3; if (s < bs) { bs = s; best = e; }
     }
     return best;

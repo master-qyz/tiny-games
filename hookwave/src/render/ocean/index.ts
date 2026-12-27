@@ -26,6 +26,8 @@ export interface OceanDebug { /** 64 点 GPU / CPU 高度误差，自测用 */ p
 interface Gear { waves: GpuWaves; fields: Fields; grid: SeaGrid; under: Under; caust: Caustics | null; mat: THREE.ShaderMaterial; cloud: THREE.ShaderMaterial | null; uni: Uni; ex: Extras; fl: Floes; q: Quality }
 const LOOK0: SeaLook = { absorb: [0.3, 0.062, 0.045], scatter: [0.012, 0.115, 0.14], clarity: 55, wind: 5, swell: [0.35, 42], choppy: 0.9, foam: 0.7 };
 
+/** 各海水里会发光的浮游生物（线性色，两种一组） */
+const NONE = [0, 0, 0] as const, MOTES: Partial<Record<string, readonly (readonly number[])[]>> = { hush: [[0.02, 0.85, 0.62], [0.08, 0.3, 1.1]], neon: [[0.05, 0.8, 1], [1, 0.12, 0.7]], skysea: [[1.6, 0.9, 0.35], [1.4, 0.4, 0.9]], voltage: [[0.12, 0.45, 1.1], [0.45, 0.16, 1.1]], aurora: [[0.05, 0.5, 0.42], [0.1, 0.3, 0.7]] };
 export function createOcean(engine: Engine): OceanApi & OceanDebug {
   const r = engine.renderer, gpu = new Gpu(r), cpu = new CpuSurface(), foamT = foamTexture(gpu, engine.q.level === 'low' ? 256 : 512);
   let look = LOOK0, bed = 28, wind = -1, dir = 0, first = true, sp: SpecParams | null = null, specKey = NaN, visible = true, surf = 0, chop = 1, still = 0;
@@ -83,7 +85,7 @@ export function createOcean(engine: Engine): OceanApi & OceanDebug {
       own.uRain.value = env.rain; own.uPanoOn.value = U.uSkyPano.value ? 1 : 0; own.uSea.value.y = mir; engine.planar.on = visible && mir > 0.5 ? 1 : 0; engine.planar.max = g.q.level === 'mid' ? 26 : 60; /* 中档的三角形预算不够把整座岛再画一遍 */ own.uSea.value.z = wind; own.uSea.value.w = 1 - 0.85 * smooth(0.6, 1, env.cloud); const w = own.uWnd.value; w.x = -Math.sin(dir); w.y = -Math.cos(dir); w.z += w.x * wind * f.dt * 0.35; w.w += w.y * wind * f.dt * 0.35;
       const icy = env.region === 'aurora'; g.fl.on = visible && icy; if (look.cloudSea || icy) { if (!boat?.parent) boat = engine.scene.getObjectByName('boat') ?? null; const h = api.hull, b = boat?.position; if (h) own.uHull.value.set(h.x, h.z, h.r, 1); else if (b && boat!.visible) own.uHull.value.set(b.x, b.z, 4.2, 1); else own.uHull.value.w = 0; }
       g.ex.weed.visible = visible && env.region === 'rustwater'; g.ex.spray.visible = visible && wind > 11 && !look.cloudSea;
-      if (look.glow) own.uGlow.value.set(...look.glow); else own.uGlow.value.set(0, 0, 0); g.fields.glow = look.glow ? 1 : 0; own.uKind.value.set(env.region === 'rustwater' ? 1 : 0, env.region === 'ember' ? 1 : 0, mir > 0.5 && !U.uSkyPano.value ? U.uNight.value : 0, env.region === 'hush' ? 1 : 0);
+      { const m = MOTES[env.region]; g.under.setMotes(m ? m[0]! : NONE, m ? m[1]! : NONE); } if (look.glow) own.uGlow.value.set(...look.glow); else own.uGlow.value.set(0, 0, 0); g.fields.glow = look.glow ? 1 : 0; own.uKind.value.set(env.region === 'rustwater' ? 1 : 0, env.region === 'ember' ? 1 : 0, mir > 0.5 && !U.uSkyPano.value ? U.uNight.value : 0, env.region === 'hush' ? 1 : 0);
     },
     heightAt: (x, z) => cpu.heightAt(x, z),
     sample(x, z, out: WaveSample) { const e = 0.6, h = cpu.heightAt(x, z), a = (cpu.heightAt(x + e, z) - h) / e, b = (cpu.heightAt(x, z + e) - h) / e, l = 1 / Math.hypot(a, 1, b); out.h = h; out.nx = -a * l; out.ny = l; out.nz = -b * l; return out; },

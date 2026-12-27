@@ -35,7 +35,7 @@ export class Sim implements FightSimApi {
   // ── 手 ──
   stun = 0; buf = false; lastSwing = -9; lastEff = -9; swings = [-9, -9, -9]; fresh = 1; numb = 0;
   // ── 数值 ──
-  dirty = true; hpScale = 1; readonly g: number; readonly pw: number; hurtK = 1; woundT = -1; /** 连着失手几回；亲手拆中一招才清，鱼魄代拆的不算 */ slips = 0; slackT = 0; safeT = 0; sweetT = 0; redT = 0; drainAcc = 0; drainT = 0; hurtAcc = 0; hurtT = 0; hurtSrc: HurtSrc = 'over'; snaps = 0; snapPend = false; breakPend = false; wasLow = false; heals: [number, number][] = [];
+  dirty = true; hpScale = 1; readonly g: number; readonly pw: number; hurtK = 1; /** 你和它谁领先：Line 剩得比它的 Stamina 多，失手就更疼；落在后头，它也留点手。乘 1 + grip × 两者之差。0 不管。Legends 用：最后几下总是拉锯，厚薄不同的流派也不会一个稳赢、一个必输 */ grip = 0; woundT = -1; /** 连着失手几回；亲手拆中一招才清，鱼魄代拆的不算 */ slips = 0; slackT = 0; safeT = 0; sweetT = 0; redT = 0; drainAcc = 0; drainT = 0; hurtAcc = 0; hurtT = 0; hurtSrc: HurtSrc = 'over'; snaps = 0; snapPend = false; breakPend = false; wasLow = false; heals: [number, number][] = [];
   shatter = 0; /** 役鱼的口劲，见 companions */ crowd = 0; qMul = 1; qGain = 1; started = false;
   slows: { scale: number; left: number }[] = [];
   timers: { at: number; f: () => void }[] = [];
@@ -256,7 +256,7 @@ export class Sim implements FightSimApi {
   }
   private readonly hInfo: HurtInfo = { amount: 0, src: 'over', tags: NONE };
   hurt(v: number, src: HurtSrc, tags: string[] = NONE) {
-    const s = this.state, l = s.line; if (this.ctxs.inMod || !(v > 0) || !Number.isFinite(v) || s.phase === 'done') return;
+    const s = this.state, l = s.line; if (this.ctxs.inMod || !(v > 0) || !Number.isFinite(v) || s.phase === 'done') return; if (this.grip && src === 'miss') v *= clamp(1 + this.grip * (l.hp / l.hpMax - s.fish.stamina / s.fish.staminaMax), 0.25, 3);
     const cont = src === 'over' || src === 'red' || (src === 'env' && v < 1), d: HurtInfo = cont ? this.hInfo : { amount: 0, src, tags }; d.amount = v; d.src = src; d.tags = tags; this.ctxs.mod('modHurt', d);
     if (src === 'cost' || src === 'debt') d.amount = Math.max(d.amount, v); else if (!cont) d.amount = guardHit(this, d.amount);
     if (!(d.amount > 0)) return; l.hp -= d.amount; this.rs.minLineHp = Math.max(0, Math.min(this.rs.minLineHp, l.hp));

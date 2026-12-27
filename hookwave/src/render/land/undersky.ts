@@ -1,4 +1,4 @@
-// 天海云下的太空：一座座倒悬的小浮岛，底下垂着发光藤。按 70 米小格随镜头铺开，只在镜头潜到云下时画；云层与光柱在 ocean/under.ts。
+// 天海云下的太空：一座座倒悬的小浮岛，底下垂着发光藤。按 44 米小格随镜头铺开，只在镜头潜到云下时画；云层与光柱在 ocean/under.ts。
 import * as THREE from 'three';
 import type { Engine, FrameInfo } from '../engine';
 import type { EnvState, RegionDef } from '../../core/types';
@@ -19,13 +19,13 @@ function islet(r: Rng, fine: boolean): THREE.BufferGeometry {
   // 发光藤：从沿口与底面垂下，越往下越细，隔一段一颗亮珠
   const n = fine ? 22 : 11; for (let i = 0; i < n; i++) { const u = i / n + r.range(-0.02, 0.02), p = at(((u % 1) + 1) % 1, r.range(0.27, 0.62)), len = r.range(0.7, 2.4), hue = r.next() < 0.6 ? 0.1 : r.next() < 0.5 ? 0.4 : 0.7, pts: V[] = [0, 0.3, 0.65, 1].map((t) => [p[0] + Math.sin(t * 3 + i) * 0.05, p[1] - len * t, p[2] + Math.cos(t * 2.4 + i) * 0.05]);
     m.pipe(pts, [0.014, 0.011, 0.008, 0.005], 3, [0.9, -1 - hue, -1 - hue, -1 - hue], [0, 0.08 * len, 0.25 * len, 0.5 * len]);
-    for (let k = 1, c = Math.round(len * (fine ? 4.5 : 2.6)); k <= c; k++) { const t = k / c, q: V = [p[0] + Math.sin(t * 3 + i) * 0.05, p[1] - len * t, p[2] + Math.cos(t * 2.4 + i) * 0.05], z = r.range(0.022, 0.04) * (k === c ? 1.6 : 1); m.pipe([[q[0], q[1] + z, q[2]], [q[0], q[1], q[2]], [q[0], q[1] - z * 1.4, q[2]]], [z * 0.4, z, z * 0.3], 4, [-2 - hue, -2 - hue, -2 - hue], [0, 0, 0].map(() => 0.5 * len * t * t)); } }
+    for (let k = 1, c = Math.round(len * (fine ? 3 : 2)); k <= c; k++) { const t = k / c, q: V = [p[0] + Math.sin(t * 3 + i) * 0.05, p[1] - len * t, p[2] + Math.cos(t * 2.4 + i) * 0.05], z = r.range(0.022, 0.04) * (k === c ? 1.6 : 1); m.pipe([[q[0], q[1] + z, q[2]], [q[0], q[1], q[2]], [q[0], q[1] - z * 1.4, q[2]]], [z * 0.5, z * 1.15, z * 0.35], 3, [-2 - hue, -2 - hue, -2 - hue], [0, 0, 0].map(() => 0.5 * len * t * t)); } }
   // 顶上几丛发光的草菌
   for (let i = 0; i < (fine ? 7 : 3); i++) { const p = at(r.next(), r.range(0.04, 0.17)), h = r.range(0.1, 0.26); m.pipe([[p[0], p[1] - 0.03, p[2]], [p[0], p[1] + h, p[2]]], [0.018, 0.014], 4, [0.8, 0.9]); m.dome(p[0], p[1] + h - 0.02, p[2], h * 0.55, h * 0.38, 8, 3, () => 0, -1.7, -1.7); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(m.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(m.n, 3)); g.setAttribute('kw', new THREE.Float32BufferAttribute(m.c, 2)); g.setIndex(m.i); return g;
 }
 
-const CELL = 70, REACH = 3, KINDS = 3, CAP = 26;
+const CELL = 44, REACH = 3, KINDS = 3, CAP = 26;
 export function createUndersky(engine: Engine, region: RegionDef): SeabedView {
   const group = new THREE.Group(), fine = engine.q.level !== 'low', rng = new Rng(region.order * 131 + 9); group.name = 'undersky'; group.visible = false;
   const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }), { rim: 0.8, react: 0,
@@ -41,7 +41,7 @@ export function createUndersky(engine: Engine, region: RegionDef): SeabedView {
     update(_e: EnvState, f: FrameInfo) {
       const c = f.camera.position; group.visible = c.y < 1.5; if (!group.visible) return; const ci = Math.floor(c.x / CELL), cj = Math.floor(c.z / CELL), k = ci + ',' + cj; if (k === at) return; at = k; for (const m of mesh) m.count = 0;
       for (let j = -REACH; j <= REACH; j++) for (let i = -REACH; i <= REACH; i++) { const r = new Rng(((ci + i + 900) * 4099 + (cj + j + 900)) * 7 + 3); for (let n = 0; n < 2; n++) {
-        const x = (ci + i + r.next()) * CELL, z = (cj + j + r.next()) * CELL, s = lerp(2.6, 9.5, r.next() ** 1.6), y = -lerp(9, 66, r.next()) - s * 0.4, kind = r.int(0, KINDS - 1), yaw = r.next() * TAU, m = mesh[kind]!; if (m.count >= CAP || r.next() < 0.18 || region.islands.some((d) => Math.hypot(d.x - x, d.z - z) < d.r * 0.92 + s)) continue;
+        const x = (ci + i + r.next()) * CELL, z = (cj + j + r.next()) * CELL, s = lerp(2.6, 9.5, r.next() ** 1.6), y = -lerp(5, 58, r.next() ** 1.2) - s * 0.35, kind = r.int(0, KINDS - 1), yaw = r.next() * TAU, m = mesh[kind]!; if (m.count >= CAP || r.next() < 0.18 || region.islands.some((d) => Math.hypot(d.x - x, d.z - z) < d.r * 0.92 + s)) continue;
         M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, yaw), S.set(s, s * r.range(0.8, 1.25), s)); m.setMatrixAt(m.count++, M); } }
       for (const m of mesh) m.instanceMatrix.needsUpdate = true;
     },

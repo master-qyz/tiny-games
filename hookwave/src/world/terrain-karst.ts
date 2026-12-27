@@ -100,6 +100,6 @@ export function mushroom(m: Mono): MonoMesh {
   const foot = [0, -10, 0, r * 0.86], neck = [lx * 0.4, H * 0.3, lz * 0.4, r * R.range(0.4, 0.5)], neck2 = [lx * 0.8, H * 0.66, lz * 0.8, r * 0.62], twin = R.next() < 0.5, a = R.range(0, 6.28), tx = Math.cos(a) * r * 1.25, tz = Math.sin(a) * r * 1.25, th = H * R.range(0.38, 0.52), t0 = [tx * 0.8, -10, tz * 0.8, r * 0.5], t1 = [tx, th * 0.5, tz, r * 0.27], t2 = [tx * 1.06, th * 0.8, tz * 1.06, r * 0.56, th * 0.26, r * 0.52];
   const base: SD = (x, y, z) => { let d = smin(bone(x, y, z, foot, neck, 1), bone(x, y, z, neck, neck2, 1), r * 0.3); d = smin(d, smin(blob(x, y, z, cap), smin(blob(x, y, z, lobe), blob(x, y, z, knob), r * 0.3), r * 0.35), r * 0.22); return twin ? smin(d, smin(bone(x, y, z, t0, t1, 1), blob(x, y, z, t2), r * 0.14), r * 0.12) : d; };
   const w = r * (twin ? 2.05 : 1.45) + 2;
-  return sculpt((x, y, z) => Q(base(x, y, z), x, y, z), [-w - Math.abs(lx), m.y0 - 2, -w - Math.abs(lz), w + Math.abs(lx), H + 2, w + Math.abs(lz)], clamp(r / 8, 0.5, 0.95) / (m.res ? Math.min(1, m.res * 1.25) : 1),
+  return sculpt((x, y, z) => Q(base(x, y, z), x, y, z), [-w - Math.abs(lx), m.y0 - 2, -w - Math.abs(lz), w + Math.abs(lx), H + 2, w + Math.abs(lz)], clamp(r / 6, 0.7, 1.35) / (m.res ? Math.min(1, m.res * 1.25) : 1),
     (x, y, z, ny, o) => { const n = n2(x / 5 + s, z / 5); o[0] = smooth(0.4, 0.72, ny + n * 0.3) * smooth(H * 0.42, H * 0.6, y); o[1] = smooth(0.1, -0.5, ny) * 0.8 + 0.45 * Math.exp(-(((y - 1.4) / 1.2) ** 2)); }, (x, z) => [m.x + x * c + z * sn, m.z - x * sn + z * c], [c, sn]);
 }

@@ -8,7 +8,7 @@ export interface CloudWeather { cover: number; storm: number; over: number; cirr
 /** cover 晴天积云覆盖的基准，cirrus 卷云，tower 天边塔云个头，shade 暗部的颜色 */
 const OWN: Record<RegionId, { cover: number; cirrus: number; tower: number; shade: string; lit?: number }> = {
   sunny: { cover: 0.52, cirrus: 0.25, tower: 1, shade: '#7FA9EA' }, stacks: { cover: 0.56, cirrus: 0.3, tower: 1.3, shade: '#8E9BE4' }, ember: { cover: 0.5, cirrus: 0.45, tower: 0.8, shade: '#8C78C0' },
-  rustwater: { cover: 0.36, cirrus: 0.95, tower: 0.7, shade: '#93A6BA' }, voltage: { cover: 0.7, cirrus: 0.2, tower: 1.3, shade: '#4E7C8C' }, neon: { cover: 0.42, cirrus: 0.5, tower: 0.8, shade: '#5A3FC0' },
+  rustwater: { cover: 0.36, cirrus: 0.95, tower: 0.7, shade: '#93A6BA' }, voltage: { cover: 0.7, cirrus: 0.2, tower: 1.3, shade: '#5F6CAE' }, neon: { cover: 0.42, cirrus: 0.5, tower: 0.8, shade: '#5A3FC0' },
   aurora: { cover: 0.42, cirrus: 0.85, tower: 0.7, shade: '#86B6EE' }, hush: { cover: 0.2, cirrus: 0.15, tower: 0, shade: '#7C8CA0' }, skysea: { cover: 0.5, cirrus: 0.6, tower: 1.35, shade: '#A79BE0' },
 };
 const SHADE = {} as Partial<Record<RegionId, V3>>;

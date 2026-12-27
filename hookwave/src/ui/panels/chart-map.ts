@@ -42,10 +42,10 @@ export function chartMap(q: MapOpt): MapView {
   /** 字号、图标跟着界面大小走，量一次真的，别拿像素猜 */
   const size = () => { sized = true; for (const m of marks) { const i = m.e.querySelector<HTMLElement>(':scope > i'), l = m.e.querySelector<HTMLElement>(':scope > b'); if (i) { const h = i.offsetWidth / 2 + 3, dy = m.p?.o.quest ? i.offsetWidth * 0.86 : 0; m.ic = [-h, -h - dy, h * 2, h * 2]; } if (l) { m.w = l.offsetWidth; m.h = l.offsetHeight; } } };
   function declutter() {
-    if (!sized) size(); const rank = (m: M) => (m.p!.o === sel ? 9 : m.p!.pr), pin = marks.map((m): B => [X(m.u) + m.ic[0], Y(m.v) + m.ic[1], m.ic[2], m.ic[3]]), names: B[] = [], place = ['', 'up', 'rt', 'lf'] as const;
+    if (!sized) size(); const rank = (m: M) => (m.p!.o === sel ? 9 : m.p!.pr), pin = marks.map((m): B => [X(m.u) + m.ic[0], Y(m.v) + m.ic[1], m.ic[2], m.ic[3]]), pad = q.pad(), room: B = [pad.l, 0, W - pad.l, H - pad.b], names: B[] = [], place = ['', 'up', 'rt', 'lf'] as const;
     for (const m of marks.filter((x) => x.p?.label).sort((a, b) => rank(b) - rank(a))) {
       const x = X(m.u), y = Y(m.v), [ix, iy, iw, ih] = m.ic, at: B[] = [[x - m.w / 2, y + iy + ih, m.w, m.h], [x - m.w / 2, y + iy - m.h, m.w, m.h], [x + ix + iw + 2, y + iy + ih / 2 - m.h / 2, m.w, m.h], [x + ix - m.w - 2, y + iy + ih / 2 - m.h / 2, m.w, m.h]];
-      const me = marks.indexOf(m), cost = at.map((a) => names.reduce((s, b) => s + lap(a, b) * 3, 0) + pin.reduce((s, b, i) => s + (i === me ? 0 : lap(a, b)), 0)), order = m.p!.pr === 5 ? [1, 0, 2, 3] : [0, 1, 2, 3]; let k = order.find((i) => cost[i]! < 4) ?? -1;
+      const me = marks.indexOf(m), cost = at.map((a) => names.reduce((s, b) => s + lap(a, b) * 3, 0) + pin.reduce((s, b, i) => s + (i === me ? 0 : lap(a, b)), 0) + a[2] * a[3] - lap(a, room)), order = m.p!.pr === 5 ? [1, 0, 2, 3] : [0, 1, 2, 3]; let k = order.find((i) => cost[i]! < 4) ?? -1;
       if (k < 0 && rank(m) >= 3) k = order.reduce((a, b) => (cost[b]! < cost[a]! ? b : a)); // 港口和正在做的事一定要写出名字，挑压得最少的一边
       m.e.classList.toggle('nl', k < 0); for (const [i, c] of place.entries()) if (c) m.e.classList.toggle(c, i === k); if (k >= 0) names.push(at[k]!);
     }

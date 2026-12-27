@@ -18,13 +18,13 @@ export default async (api) => {
       for (const [name, p, arg, tab, prep] of pages) {
         if (only && !only.some((o) => name === o || name.startsWith(o + '-'))) continue; await turn();
         const r = await ev(([p, arg, tab, prep]) => __U.open(p, arg, tab, prep), [p, arg, tab, prep]); if (!expect(!r, `${name} 打得开 ${r}`)) continue;
-        await step(0.4); await page.waitForTimeout(320); const o = await ev(() => __U.audit()); if (opt.shots) await shot(`${size}-${name}${opt.tag ? '-' + opt.tag : ''}`, 1);
+        await step(0.4); await page.waitForTimeout(320); if (opt.sub) { await ev((l) => { __U.zhOk = true; __U.sub(l); }, opt.sub); await page.waitForTimeout(200); } const o = await ev(() => __U.audit()); if (opt.shots) await shot(`${size}-${name}${opt.tag ? '-' + opt.tag : ''}`, 1);
         for (const [k, l] of Object.entries(o)) if (l.length) { bad.push([size, name, k, l.length]); log(`${size} ${name} ${k}`, l); }
       }
       await ev(() => __H.quiet());
     }
     if (doing.includes('act')) for (const how of (opt.how ?? 'mouse,touch,keys,pad').split(',')) {
-      const kit = hand({ ...api, cdp, how, size, w, h }); await ev(([k, set]) => { __U.kind(k); __U.put(set); }, [how === 'touch' ? 'touch' : 'mouse', set]); await step(0.3); await calm();
+      const kit = hand({ ...api, cdp, how, size, w, h }); await ev(([k, set, nav]) => { __U.nav = nav; __U.kind(k); __U.put(set); }, [how === 'touch' ? 'touch' : 'mouse', set, how === 'keys' || how === 'pad']); await step(0.3); await calm();
       for (const [name, f] of Object.entries(flows)) {
         if (only && !only.includes(name)) continue; await turn(); const t0 = Date.now(); kit.name = `${size} ${how} ${name}`;
         try { await ev(() => { __H.quiet(); __U.reset(); }); await calm(); await f(kit); } catch (e) { expect(false, `${kit.name} 走完：${String(e.stack ?? e).split('\n').slice(0, 4).join(' | ')}`); if (opt.shots) await shot(`fail-${size}-${how}-${name}`, 1); }

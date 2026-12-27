@@ -127,7 +127,8 @@ void main() { vec3 Lloc = vec3(0.0);
   body += uSss * Lw * 0.2 * sat(cov * 0.8 + (fld.r * 0.9 + fld.b * 0.55) * (1.0 - 0.85 * uSea.y * uSea.y) + boil * 0.4); // 沫下气泡让水发亮发青
   // ── 反射 ──
   float NVr = max(dot(N, V), 0.0); float sg2 = max(sig, 0.105 * (1.0 - uSea.y) * smoothstep(12.0, 120.0, dist)); vec3 Nr = normalize(N + vec3(V.x, 0.0, V.z) * sg2 * 0.95 * (1.0 - NVr)); vec3 R = reflect(-V, Nr); R.y = abs(R.y) + 0.004; R = normalize(R);
-  float F = 0.02 + 0.98 * pow(1.0 - NVr, 5.0 * exp(-2.69 * sg2)) / (1.0 + 22.7 * pow(sg2, 1.5)); // 再平的海远处也有浪坡朝着人：照进来的是高处更蓝的天，不是天边那条白。少了这一下，风小的上午整片海发白 float rough = clamp(max(sqrt(alpha) * 0.72, 0.21 * calmK), 0.0, 0.8); // 有风的海面倒影总要糊一点：云的硬边照进来就成了一块块补丁
+  float F = 0.02 + 0.98 * pow(1.0 - NVr, 5.0 * exp(-2.69 * sg2)) / (1.0 + 22.7 * pow(sg2, 1.5)); // 再平的海远处也有浪坡朝着人：照进来的是高处更蓝的天，不是天边那条白。少了这一下，风小的上午整片海发白
+  float rough = clamp(max(sqrt(alpha) * 0.72, 0.21 * calmK), 0.0, 0.8); // 有风的海面倒影总要糊一点：云的硬边照进来就成了一块块补丁
   vec3 refl = skyRefl(R, rough); F *= uRamp.z * (1.0 - uRamp.w * 0.62 * (1.0 - smoothstep(2.0, 13.0, vM.w))); // 潟湖的浅水压住反光，见底才是卖点
   if (uPlanarK > 0.0) { vec2 ps = slr + (sl - slr) * 0.35; vec4 pl = planar(vP, normalize(vec3(-ps.x * 2.6, 1.0, -ps.y * 2.6))); refl = mix(refl, pl.rgb * (1.0 + clamp(dot(ps, V.xz) * 5.0, -0.45, 0.8)), pl.a); } // 坡度放大两倍多，招牌的倒影才会碎成一截一截的光带 // 平面反射只在黑夜的海里开，开了就不再走屏幕空间那一套
 #if SSR > 0
