@@ -37,7 +37,7 @@ export const SUIT_FIT = SUIT_BONES.map(b => { const f = FIT.find(x => x[0].test(
 const SUIT_INV = SUIT_BONES.map((b, i) => SUIT_FIT[i].clone().multiply(b.m.clone().invert()));
 
 export class Skel {
-  bones: THREE.Bone[]; map = new Map<string, THREE.Bone>(); /** 身体绑定 */ skeleton: THREE.Skeleton; /** 护甲绑定：同一批骨头 */ suit: THREE.Skeleton; root: THREE.Bone;
+  bones: THREE.Bone[]; map = new Map<string, THREE.Bone>(); /** 身体绑定 */ skeleton: THREE.Skeleton; /** 护甲绑定：同一批骨头 */ suit: THREE.Skeleton; /** 建模头比旧头大一圈：护甲的头部件随之放大(头骨局部坐标) */ big: THREE.Matrix4 | null = null; root: THREE.Bone;
   constructor() {
     this.bones = HUMAN_BONES.map(b => { const n = new THREE.Bone(); n.name = b.name; n.position.setFromMatrixPosition(b.m); if (b.parent >= 0) n.position.sub(p0.setFromMatrixPosition(HUMAN_BONES[b.parent].m)); this.map.set(b.name, n); return n; });
     HUMAN_BONES.forEach((b, i) => { if (b.parent >= 0) this.bones[b.parent].add(this.bones[i]); }); this.root = this.bones[0]; this.skeleton = new THREE.Skeleton(this.bones, HUMAN_BONES.map(b => b.m.clone().invert())); this.suit = new THREE.Skeleton(this.bones, SUIT_INV.map(m => m.clone()));

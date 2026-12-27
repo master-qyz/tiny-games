@@ -1,4 +1,5 @@
 /** 世界渲染总装：地形/流体/天空/构件/植被/天气/远景的装卸与逐帧调度，以及标题场景 */
+import { bustPending } from '../models/human/bust-load';
 import * as THREE from 'three';
 import type { Ctx, WorldView } from '../../contract';
 import type { CEnt, WorldInfo } from '../../state';
@@ -42,7 +43,7 @@ export function createWorldView(c: Ctx): WorldView {
   const drain = () => { const j = job; job = null; if (j) for (const _ of j) { /* 一次做完 */ } };
   /** 推进装配；完成后预编译着色器再揭幕。期间又换了世界则作废 */
   const start = (g: Generator<void>) => { job = g; turn++; c.engine.veil?.(true); };
-  const advance = () => { const t0 = performance.now(); while (job && performance.now() - t0 < 24) if (job.next().done) { job = null; const k = turn; busy = true; requestAnimationFrame(() => (c.engine.warm?.() ?? Promise.resolve()).then(() => { if (k !== turn) return; busy = false; if (!c.store.loading.peek()) c.engine.veil?.(false); /* 期间又要去别处则一直盖着 */ })); } };
+  const advance = () => { const t0 = performance.now(); while (job && performance.now() - t0 < 24) if (job.next().done) { job = null; const k = turn; busy = true; requestAnimationFrame(() => (bustPending() ?? Promise.resolve()) /* 建模头载好再揭幕，免得先看见旧脸 */.then(() => k === turn ? c.engine.warm?.() : undefined).then(() => { if (k !== turn) return; busy = false; if (!c.store.loading.peek()) c.engine.veil?.(false); /* 期间又要去别处则一直盖着 */ })); } };
   let busy = false;
   const v: WorldView = {
     sunDir: new THREE.Vector3(0.4, 0.8, 0.3), daylight: 1,

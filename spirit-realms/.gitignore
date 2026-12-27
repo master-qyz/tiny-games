@@ -6,3 +6,5 @@ saves/
 *.log
 .vite/
 shots/
+art/heads/out/
+__pycache__/

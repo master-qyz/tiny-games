@@ -125,7 +125,7 @@ export class Inst {
   constructor(public bp: Blueprint, o: { glow?: string; main?: string; skel?: Skel; face?: THREE.Texture; radius?: number; noMotes?: boolean } = {}) {
     this.human = o.skel; const n0 = o.skel?.bones.length ?? 0, suit = !!o.skel && bp.bones[0] === SUIT_BONES[0], all: THREE.Bone[] = o.skel ? [...o.skel.bones] : [];
     if (bp.bones.length > Math.max(1, n0)) {   // 自有骨骼；穿在人身上时，附加骨骼(眼睛/齿轮/挂饰)挂到人体骨架下
-      bp.bones.forEach((b, i) => { if (i < n0) return; const n = new THREE.Bone(); n.name = b.name; const L = b.parent < 0 ? b.m : new THREE.Matrix4().copy(bp.bones[b.parent].m).invert().multiply(b.m); if (suit && b.parent < n0) L.premultiply(SUIT_FIT[b.parent]); L.decompose(n.position, n.quaternion, n.scale); this.bones.push(n); all.push(n); this.map.set(b.name, n); this.rest.push({ p: n.position.clone(), q: n.quaternion.clone() }); if (b.parent < 0) this.root.add(n); else all[b.parent].add(n); });
+      bp.bones.forEach((b, i) => { if (i < n0) return; const n = new THREE.Bone(); n.name = b.name; const L = b.parent < 0 ? b.m : new THREE.Matrix4().copy(bp.bones[b.parent].m).invert().multiply(b.m); if (suit && b.parent < n0) L.premultiply(SUIT_FIT[b.parent]); if (suit && o.skel!.big && bp.bones[b.parent]?.name === 'head') L.premultiply(o.skel!.big); L.decompose(n.position, n.quaternion, n.scale); this.bones.push(n); all.push(n); this.map.set(b.name, n); this.rest.push({ p: n.position.clone(), q: n.quaternion.clone() }); if (b.parent < 0) this.root.add(n); else all[b.parent].add(n); });
       this.sk = new THREE.Skeleton(all, bp.bones.map((b, i) => suit && i < n0 ? o.skel!.suit.boneInverses[i].clone() : b.m.clone().invert()));
     }
     const S = this.sk ?? (suit ? o.skel!.suit : o.skel?.skeleton);

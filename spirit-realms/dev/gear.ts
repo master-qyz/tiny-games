@@ -1,4 +1,4 @@
-/** 陈列页：?v=heads|weapon|armor|wing|relic|anim|set|npc|raider|morph&sp=a,b&p=页&n=每页&t=秒 */
+/** 陈列页：?v=heads|weapon|armor|wing|relic|anim|set|npc|raider|morph|bust&sp=a,b&p=页&n=每页&t=秒 */
 import * as THREE from 'three';
 import { SPECIES } from '../src/shared/data';
 import { Rig } from '../src/client/render/models/gear/mesh';

@@ -5,6 +5,7 @@ import type { HumanModel } from '../contract';
 import type { GearView } from '../../shared/protocol';
 import type { PlayerSave } from '../../shared/types';
 import { createHuman } from '../render/models/human';
+import { bustPending } from '../render/models/human/bust-load';
 
 export type Look = PlayerSave['look'];
 interface Kit { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; user: symbol | null; raf: number }
@@ -44,11 +45,11 @@ export function useFace(look: Look | undefined, npc?: string): string {
   const k0 = look ? lookKey(look) + (npc ?? '') : '', [src, set] = useState(faces.get(k0) ?? '');
   useEffect(() => {
     if (!look) return; const hit = faces.get(k0); if (hit) { set(hit); return; }
-    const id = setTimeout(() => {
-      const k = getKit(); if (!k || k.user) return; try {
+    let off = false; const id = setTimeout(async () => {
+      const wait = bustPending(); if (wait) await wait; const k = getKit(); if (off || !k || k.user) return; try {
         const m = createHuman(look, npc ? { npc } : undefined); k.scene.add(m.root); m.root.rotation.y = 0.3; m.update(0.016, { anim: 'idle', speed: 0, t: 0.4 }); k.r.setPixelRatio(1); k.r.setSize(144, 144, false); const cam = k.cam, y = m.height * 0.9; cam.aspect = 1; const d = m.height * 0.33 / 2 / Math.tan(cam.fov * Math.PI / 360); cam.position.set(0, y + 0.02, d + 0.2); cam.lookAt(0, y, 0); cam.updateProjectionMatrix();
         k.r.render(k.scene, cam); const u = k.r.domElement.toDataURL('image/png'); k.scene.remove(m.root); m.dispose(); faces.set(k0, u); set(u);
       } catch (e) { console.warn('头像', e); }
-    }, 60); return () => clearTimeout(id);
+    }, 60); return () => { off = true; clearTimeout(id); };
   }, [k0]); return src;
 }

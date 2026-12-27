@@ -9,6 +9,7 @@ import { AuraPoints, haloMaterial } from './models/beast/material';
 import { bossHalo } from './models/beast/variant';
 import { spiritMat } from './models/gear/mat';
 import { createHuman } from './models/human';
+import { bustUse, loadBust } from './models/human/bust-load';
 import { swirlKit, tearKit } from './models/props/home';
 import { createGhost } from './models/props/bld';
 import { MAT } from './models/props/core';
@@ -51,6 +52,6 @@ function cast(): THREE.Group {
   twin(add(() => { const h = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }); h.update(0.016, { ...idle }); h.setGear({ weapon: 'leafox', relic: 'voltel' }); return h.root; }));
   for (const bone of [true, false]) for (const glass of [true, false]) twin(add(() => patch(spiritMat({ glass }), bone, true)));   // 灵装四样：随骨骼动的/硬挂着的 × 琉璃/实体，上面那身凑不齐
   for (const k in MAT) add(() => batch((patch(MAT[k as 'o'], false, true) as THREE.Mesh).geometry, MAT[k as 'o']));   // 建筑、资源点、技能唤出的台子与墙
-  g.add(...twins);
+  g.add(...twins); const pick = bustUse.pick; if (pick) void loadBust(pick.id).then(() => { const n = twins.length; twin(add(() => createHuman({ hue: 160, hair: 1, skin: 0, robe: 0 }).root)); g!.add(...twins.slice(n)); g!.traverse(o => { o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; }); });   // 建模头是后载的，载好再补一份
   g.traverse(o => { o.matrixWorldAutoUpdate = false; }); return g;
 }

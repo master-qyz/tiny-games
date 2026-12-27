@@ -47,7 +47,7 @@ export interface HumanModel extends Model {
   anchors: Record<'handR' | 'handL' | 'back' | 'head' | 'chest' | 'relic', THREE.Object3D>;
 }
 export type CreateBeast = (sp: string, o?: { shiny?: boolean; mut?: string; scale?: number; boss?: boolean; lod?: 0 | 1 }) => BeastModel;
-export type CreateHuman = (look: PlayerSave['look'], o?: { npc?: string }) => HumanModel;
+export type CreateHuman = (look: PlayerSave['look'], o?: { npc?: string; /** 建模头：'b-girl' | 'a-girl'，可带发色肤色 'b-girl,#5a7fd8,#d9a078'；空串=旧头；缺省随全局设定(bustUse) */ bust?: string }) => HumanModel;
 export type CreateGear = (slot: ActiveSlot, sp: string, shiny?: boolean) => { root: THREE.Object3D; update(dt: number, s: AnimState): void; dispose(): void };
 /** 静态/半静态物件：资源点、建筑、作物、箱子、掉落、门户、平台、NPC 以外的一切 */
 export type CreateProp = (v: EntView) => { root: THREE.Object3D; height: number; update?(dt: number, v: EntView): void; refresh?(v: EntView): void; hit?(el?: Element): void; /** 眼下任务正要采的：脚下添一圈光 */ mark?(on: boolean): void; dispose(): void };

@@ -12,6 +12,8 @@ import { createWorldView } from './render/world';
 import { createEntityView } from './render/entities';
 import { preloadBeasts } from './render/models/beast';
 import { createFx } from './render/fx';
+import { bustInk } from './render/models/human/bust';
+import { bustPending, bustUse, parseBust } from './render/models/human/bust-load';
 import { understudies } from './render/warm';
 import { createAudio } from './audio';
 import { createController } from './input';
@@ -27,11 +29,12 @@ export class App implements Ctx {
   store = new Store(); settings = settings; fps = 60; engine; world; ents; fx; audio; ctl; ui;
   session: Session | null = null; playing = false; private last = 0; private raf = 0; onEnd?: (why: string) => void;
   constructor(public canvas: HTMLCanvasElement, public uiRoot: HTMLElement) {
+    bustUse.pick = parseBust(new URLSearchParams(location.search).get('bust')); void bustPending();   // 新头预览：?bust=b-girl 或 a-girl，可再接 ,发色,肤色
     this.engine = createEngine(this, canvas); this.world = createWorldView(this); this.fx = createFx(this); this.audio = createAudio(this); this.ents = createEntityView(this); this.ctl = createController(this, canvas); this.ui = createUi(this, uiRoot);
     const s = this.store;
     s.on('world', w => { this.ents.clear(); this.fx.clear(); this.world.load(w); this.engine.scene.add(understudies(settings.quality.peek() !== 'low')); this.ctl.teleported(); this.foresee(w.def); });
     s.on('fx', e => { this.fx.event(e); this.audio.fx(e); }); s.on('kick', why => this.leave(why));
-    settings.quality.subscribe(q => { this.engine.setQuality(q); if (s.world.peek()) understudies(q !== 'low'); }); addEventListener('resize', () => this.engine.resize());
+    settings.quality.subscribe(q => { bustInk.on = q !== 'low'; this.engine.setQuality(q); if (s.world.peek()) understudies(q !== 'low'); }); addEventListener('resize', () => this.engine.resize());
     document.addEventListener('visibilitychange', () => { if (this.session?.kind === 'local') this.session.pause?.(document.hidden); if (document.hidden) this.send({ c: 'save' }); });
     addEventListener('pagehide', () => this.send({ c: 'save' })); setInterval(() => { if (this.playing) this.send({ c: 'ping', t: performance.now() }); }, 3000);
     s.slice = true; s.loading.subscribe(v => this.engine.veil(v));   // 地形就绪后由 world.load 接手遮幕，中途退出则直接揭开

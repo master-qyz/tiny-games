@@ -28,17 +28,18 @@ export function outfitOf(l: { hue: number; hair: number; skin: number; robe: num
 const tc = new Color(), LR = [['L', 1], ['R', -1]] as const;
 type Put = (g: Geo, c: Paint, o?: PutOpt) => Rig;
 /** 护甲可隐藏的身体部件 */
+/** 另有 'bust'：头脸、发、须、颈让给建模头(bust.ts) */
 export type Hide = 'sleeve' | 'skirt' | 'collar' | 'cape' | 'hat' | 'belt' | 'shoulder' | 'hood';
 export function buildBody(O: Outfit, hide: string[] = []): Blueprint {
   const un = hide.find(h => h.startsWith('under:'))?.slice(6); if (un) O = { ...O, main: un, dark: mix(un, '#120d1c', 0.4) }; const b = new Rig(HUMAN_BONES), H = new Set(hide), P: Put = (g, c, o) => b.put(g, c, o), fem = O.fem && !O.bot, slim = !!un;
   const skin = O.bot ? '#d9d2c0' : O.skin, skD = mix(skin, O.bot ? '#6a6458' : '#b8483e', 0.42), skP = mix(skin, O.bot ? '#8a8476' : '#ff7a62', 0.3), skinC = (k: number) => { k = clamp(k, 0, 1); return k < 0.6 ? tc.copy(col(skD)).lerp(col(skP), k / 0.6) : tc.copy(col(skP)).lerp(col(skin), (k - 0.6) / 0.4); };
   const flesh = (g: Geo, k = 1, off = 0.12): Paint => { const ao = g.userData.ao as number[] | undefined; return (_x, _y, _z, i) => skinC(1 + off - (1 - (ao?.[i] ?? 1)) * k); }, SK: PutOpt = { uv: SKIN_UV, glow: 0.1 };
   // ── 头颈 ──
-  b.on('head', () => { b.M.identity(); const { front, back } = faceGeo(), ao = front.userData.ao as number[]; P(front, (_x, _y, _z, i) => skinC(ao[i] + 0.02), { uv: [0, 0, 1, 1], glow: 0.12 }); P(back, (_x, _y, _z, i) => skinC((back.userData.ao as number[])[i]), SK);
+  const bare = !H.has('bust') || !!O.bot; if (bare) b.on('head', () => { b.M.identity(); const { front, back } = faceGeo(), ao = front.userData.ao as number[]; P(front, (_x, _y, _z, i) => skinC(ao[i] + 0.02), { uv: [0, 0, 1, 1], glow: 0.12 }); P(back, (_x, _y, _z, i) => skinC((back.userData.ao as number[])[i]), SK);
     if (O.bot) { for (const s of [-1, 1]) P(cyl(0.022, 0.026, 0.02, 10), O.trim, { p: [s * 0.088, 1.53, -0.01], r: [0, 0, -s * Math.PI / 2], uv: METAL_UV }); } else for (const s of [-1, 1] as const) { const e = earGeo(s); P(e, flesh(e, 1, 0), SK); if (fem) { P(sph(0.0055, 0.0055, 0.0055, 6, 5), O.trim, { p: [s * 0.098, CH + 0.077, -0.012], uv: METAL_UV }); P(sph(0.0045, 0.011, 0.0045, 6, 5), ['#7fdcb4', '#d6fff0'], { p: [s * 0.0985, CH + 0.061, -0.012], uv: METAL_UV, glow: 0.15 }); } } });
-  const nk = neckGeo(fem); P(nk, (_x, y, _z, i) => skinC(1.1 - (1 - (nk.userData.ao as number[])[i]) * 0.8 - 0.62 * st(1.37, 1.44, y) - 0.12 * st(1.34, 1.28, y)), { ...SK, skin: (x, y) => y > 1.4 ? bl('neck', 'head', (y - 1.42) / 0.05) : wTorso(x, y) });
+  if (bare) { const nk = neckGeo(fem); P(nk, (_x, y, _z, i) => skinC(1.1 - (1 - (nk.userData.ao as number[])[i]) * 0.8 - 0.62 * st(1.37, 1.44, y) - 0.12 * st(1.34, 1.28, y)), { ...SK, skin: (x, y) => y > 1.4 ? bl('neck', 'head', (y - 1.42) / 0.05) : wTorso(x, y) }); }
   if (O.bot) botBody(b, O, P); else dress(b, O, H, P, fem, slim, un);
-  if (!O.bot) { limbs(b, O, H, P, fem, slim, flesh, SK); buildHair(b, O, H.has('hood')); beard(b, O, P); } if (!H.has('hat')) hatAndMask(b, O, P); if (O.cape && !H.has('cape')) cape(b, O.cape, O); if (!O.bot) extras(b, O, H, P);
+  if (!O.bot) { limbs(b, O, H, P, fem, slim, flesh, SK); if (bare) { buildHair(b, O, H.has('hood')); beard(b, O, P); } } if (!H.has('hat')) hatAndMask(b, O, P); if (O.cape && !H.has('cape')) cape(b, O.cape, O); if (!O.bot) extras(b, O, H, P);
   return b.build();
 }
 interface Palette { main: string; dark: string; under: string; acc: string; trim: string }
@@ -46,10 +47,10 @@ interface Palette { main: string; dark: string; under: string; acc: string; trim
 function dress(b: Rig, O: Outfit, H: Set<string>, P: Put, fem: boolean, slim: boolean, un?: string) {
   const R = O.robe, wide = (R === 1 || R === 3 || R === 4) && !H.has('sleeve') && !slim, C: Palette = O, main = C.main, trimHi = mix(C.trim, '#ffffff', 0.25), white = mix(C.under, '#ffffff', 0.4);
   const top = topGeo(fem, slim ? 'slim' : wide ? 'short' : 'full', !H.has('collar') || !slim); P(top.g, aoPaint(top.g, main, 0.62, (_x, y) => -0.16 * st(1.16, 1.04, y) + 0.1 * st(1.26, 1.34, y)), { skin: (_x, _y, _z, i) => top.w[i] });
-  const BK = bust(fem, slim);
+  const BK = bust(fem, slim), loose = H.has('bust') ? fem ? 0.0155 : 0.0105 : 0;   /* 建模头的脖子粗些，领口放宽 */
   if (slim) { const sk: PutOpt['skin'] = (_x, y) => bl('chest', 'neck', 0.2 + 0.3 * st(1.36, 1.39, y)); P(hoop(fem, [[1.292, -0.006], [1.312, 0.0045], [1.342, 0.0115], [1.37, 0.0115], [1.394, 0.0095], [1.3975, 0.006], [1.392, 0.001]], 18), [C.dark, main, mix(main, '#ffffff', 0.06)], { skin: sk }); P(hoop(fem, [[1.3915, 0.0085], [1.396, 0.0118], [1.4005, 0.0055]], 18), [mix(main, '#ffffff', 0.12), mix(main, '#ffffff', 0.22)], { skin: sk }); }
   if (!H.has('collar') && !slim) {
-    const band = (side: 1 | -1, o: number, w: number, h: number, c: Paint, end: [number, number], dw = 0, prof = BAND, uv?: PutOpt['uv'], seg = 18) => P(strip(lapel(fem, side, o, end, dw), w, h, seg, prof, { wf: t => 0.82 + 0.18 * st(0.05, 0.4, t) }), c, { skin: (x, y) => y > 1.36 ? bl('chest', 'neck', 0.35) : wTorso(x, y), uv });
+    const band = (side: 1 | -1, o: number, w: number, h: number, c: Paint, end: [number, number], dw = 0, prof = BAND, uv?: PutOpt['uv'], seg = 18) => P(strip(lapel(fem, side, o, end, dw, loose), w, h, seg, prof, { wf: t => 0.82 + 0.18 * st(0.05, 0.4, t) }), c, { skin: (x, y) => y > 1.36 ? bl('chest', 'neck', 0.35) : wTorso(x, y), uv });
     const inner = [mix(white, C.dark, 0.12), white], ac: Paint = (() => { const t = tone(C.acc); return (_x: number, y: number) => t(0.42 + 0.3 * st(1.1, 1.38, y)); })();
     band(-1, 0.0005, 0.0105, 0.0035, inner, [0.01, V0 - 0.01], -0.0125, FLAT, undefined, 14); band(1, 0.0015, 0.0105, 0.0035, inner, [0.012, V0 - 0.02], -0.0125, FLAT, undefined, 15);
     band(-1, 0.003, 0.0145, 0.005, ac, [0.012, V0 - 0.014], 0.005); band(1, 0.0075, 0.0155, 0.0055, ac, [0.088, 1.09], 0.006); band(-1, 0.0055, 0.0024, 0.004, C.trim, [0.012, V0 - 0.014], 0.021, PIPE, METAL_UV, 15); band(1, 0.0105, 0.0024, 0.004, C.trim, [0.088, 1.09], 0.0225, PIPE, METAL_UV, 18);
