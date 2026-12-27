@@ -285,7 +285,7 @@ export class EscapeScene {
     if (heavy) this.slow(0.22, 0.1);
     if (this.guard) return;
     const soft = van.inv > 0 ? 0.3 : 1; // 刚被撞过：短暂减伤，避免连环车祸一下带走
-    van.inv = Math.max(van.inv, heavy ? 1.1 : 0.7);
+    van.inv = Math.max(van.inv, heavy ? 1.5 : 0.7);
     van.hp -= dmg * this.hurtK * soft * this.harsh;
     if (dmg > 3) { this.count.hits++; this.hud.hurt(heavy); this.traffic.combo = 0; this.cam.punch(heavy ? -5 : -2); }
     if (loss > 0) this.loseCargo(loss * this.hurtK * soft, null, side);

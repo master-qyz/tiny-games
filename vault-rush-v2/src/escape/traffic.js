@@ -210,7 +210,8 @@ export class Traffic {
     if (nitro) { van.v *= 0.95; g.crash({ dmg: 2, loss: 0.004, shake: 0.4, at: [H.s, H.x, 0.9], n: H, side: sd }); g.stunt('撞飞', 0.6, c.x); g.debris(H.s, H.x, 0.9, 3, v0); return S.part(van, c, H, 0, 0.05); }
     van.v *= big ? 0.42 : c.dir < 0 ? 0.58 : 0.66;
     if (!big) { van.vx -= sd * 3; van.push = 0.18; }
-    g.crash({ dmg: (big ? 15 : 10) + (c.dir < 0 ? 6 : 0) + Math.min(6, rel * 0.1), loss: big ? 0.048 : 0.032, shake: big ? 0.85 : 0.65, at: [H.s, H.x, 1], n: H, side: sd, heavy: true }); g.debris(H.s, H.x, 0.9, big ? 4 : 3, v0 * 0.7);
+    const k = clamp(0.4 + rel / 28, 0.5, 1); // 撞得多重看接近速度：贴着慢车顶一下不该和迎面对撞一样疼
+    g.crash({ dmg: ((big ? 15 : 10) + (c.dir < 0 ? 6 : 0) + Math.min(6, rel * 0.1)) * k, loss: (big ? 0.048 : 0.032) * k, shake: big ? 0.85 : 0.65, at: [H.s, H.x, 1], n: H, side: sd, heavy: true }); g.debris(H.s, H.x, 0.9, big ? 4 : 3, v0 * 0.7);
     S.part(van, c, H, 0, big ? 0.9 : 0.05);
   }
   /** 撞上横穿车：扎进侧面推着它走，再从车尾那头滑出去；蹭到车头车尾则被弹开 */
