@@ -1,72 +1,78 @@
-/* 手机用独立的触点坐标。画面缩进在触点内，按钮本身至少 44px。 */
+/* 触屏用独立的触点坐标。画面缩进在触点内，按钮本身至少 42px。
+   平板与手机同一套排法，按短边整体放大(--tk，见 input/touch.ts)：布局层先按 1/k 排，再放大回满屏；安全区同样折算。 */
+/* 各面板也套在 #ui.touch 里，同名类(core、val…)不能串过去，所以选择器都限定在 .hud 内 */
+/* 拇指区的让位(--gx/--gy，平板才有)折算到布局层 */.hud.touch{--hx:calc(var(--gx,0px)/var(--tk,1));--hy:calc(var(--gy,0px)/var(--tk,1))}
+.hud.touch{--safe-t:calc(env(safe-area-inset-top,0px)/var(--tk,1));--safe-b:calc(env(safe-area-inset-bottom,0px)/var(--tk,1));--safe-l:calc(env(safe-area-inset-left,0px)/var(--tk,1));--safe-r:calc(env(safe-area-inset-right,0px)/var(--tk,1))}
+:where(.hud).touch .hud-layout{inset:0 auto auto 0;width:calc(100%/var(--tk,1));height:calc(100%/var(--tk,1));transform:scale(var(--tk,1));transform-origin:0 0}
 .hud.touch{--e:1.5px;--fs:13px;--pad:max(8px,var(--safe-l));--top:calc(var(--safe-t) + 9px);--bottom:var(--safe-b);--right:max(12px,var(--safe-r))}
-.touch .h-tl{gap:2px;width:155px}.touch .vitals{height:auto;min-height:44px;gap:4px}
-.touch .face{width:44px;height:44px;display:grid;place-items:center}.touch .face i{width:34px;height:34px}.touch .face img{width:38px!important;height:38px!important}
-.touch .lv{font-size:11px;bottom:1px;left:2px;border-radius:4px 4px 4px 1px;box-shadow:0 0 0 1px white}
-.touch .bars{width:94px;gap:6px;padding-top:12px}.touch .bars .hp{height:8px}.touch .bars .sp{height:5px}.touch .bars .st{height:3px;margin-left:-7px}
-.touch .health{font-size:14px;top:7px}.touch .env{gap:4px;margin-left:-4px}.touch .env span{font-size:13px;box-shadow:0 0 0 1px white}.hud .env:empty{display:none}
-.touch .h-tr{top:calc(var(--top) + 5px);right:calc(var(--right) + 2px);gap:10px}.touch .status{font-size:11px;gap:5px}
-.touch .where{font-size:12px}.touch .dock{top:var(--top);left:auto;right:calc(var(--right) + 71px)}
-.touch .dock button,.touch .fs{width:44px;height:44px}.touch .dock i,.touch .fs:before{width:30px;height:30px}.touch .fs{position:absolute;right:69px;top:42px}.touch .fs:before{content:"";position:absolute;z-index:-1}
-.touch .dock em{right:5px;top:5px;width:9px;box-shadow:0 0 0 1.5px white}
-.touch .entries{inset:0 100% auto auto;padding:0 8px 12px;flex-direction:row-reverse;gap:8px}.touch .dock span{font-size:12px;top:38px}
-.touch .track .hd,.touch .track .all,.touch .coach-tab,.touch .coach-line,.touch .coach .x,.touch .lobby{min-height:44px;min-width:44px}
-.touch .track.line .goal>span{max-width:6em}.touch .track.line .hd{max-width:calc(50vw - var(--pad) - 4px);font-size:12px}
-.touch .track.expanded,.touch .coach{width:min(235px,60vw);max-width:none;padding:6px 9px;z-index:5}
-.touch .h-tc{gap:5px;top:calc(var(--top) + 6px)}.touch .foe{width:164px;font-size:14px}.touch .bb{height:7px}.touch .foe-detail>.sticker{right:-9px;bottom:-8px}
-.touch:has(.dock.open) .h-tc,.touch:has(.foe,.boss) .track.line,.touch .h-tl:has(.expanded) :is(.coach,.coach-tab,.coach-line,.allies,.buffs),.touch .h-tl:has(.coach) :is(.allies,.buffs,.track){display:none}
-.touch .h-bl{position:static}.touch .hotbar{position:absolute;bottom:calc(var(--bottom) + 5px);left:calc(50% - 132px)}
-.touch .hb{width:44px;height:44px}.touch .hb:before{inset:5px 0}.touch .hb:not([hidden]):not(:has(~.hb:not([hidden]))):before{border-radius:0 22% 22% 0}
-.touch .hb.sel:before{inset:1px 0;border-radius:22% 22% 22% 9%!important}.touch .hb.sel img{translate:none}.touch .hb b{font-size:13px;bottom:3px}
-.touch .pager{position:absolute;bottom:-5px;left:50%;translate:-50%;display:flex;gap:3px}.pager i{width:10px;height:3px;background:#fff9;box-shadow:0 0 0 1px #17153b80;transform:skew(-15deg)}.pager i.active{background:var(--sun)}
-.touch .pad{position:absolute;right:calc(var(--right) + 36px);bottom:calc(var(--bottom) + 36px)}
-.touch .pad :is(.tb,.node,.core),.hud.touch .combo{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px;border-radius:50%;font-size:13px}
-.touch .pad .atk{width:66px;height:66px;margin:-33px;color:var(--ink)}
-.touch .tb{isolation:isolate;color:white}.touch .tb:before,.touch .combo:before{content:"";position:absolute;inset:3px;z-index:-1;border-radius:50% 50% 50% 30%;background:#17153b66;border:1.5px solid white;box-shadow:0 0 0 1px #17153b88}
-.touch .atk:before{inset:-2px;border:2px solid var(--ink);box-shadow:0 0 0 2px white;border-radius:50% 50% 24% 50%;background:var(--milk)}
-.touch:not(:has(.foe,.boss)) .atk svg+svg,.touch:has(.foe,.boss) .atk svg:first-child{display:none}
-.touch .pad .jump{left:-128px;top:12px}.touch .pad .dodge{left:-179px;top:12px}
-.touch .pad .n-weapon{left:-75px;top:9px}.touch .pad .n-armor{left:-65px;top:-39px}.touch .pad .n-wing{left:-30px;top:-71px}.touch .pad .n-relic{left:14px;top:-75px}
-.touch .chip-art{inset:3px}.touch .chip-art>i,.touch .cd:before{transform:none;border-radius:50% 50% 24% 50%}.touch .cd{font-size:22px}.touch .cd:before{background:conic-gradient(var(--c) calc(var(--p)*1turn),transparent 0)}
-.touch .poor{font-size:12px;left:50%;translate:-50%;top:auto;bottom:-4px}.touch .poor svg{width:10px;height:10px}
-.touch .pad .core{left:9px;top:-143px}.touch .core b{font-size:14px}
-.hud.touch .combo{left:calc(var(--pad) + 31px);top:auto;bottom:calc(var(--bottom) + 156px);border-radius:50% 50% 24% 50%}.touch .combo:before{display:none}
+:where(.hud).touch .h-tl{gap:2px;width:155px}:where(.hud).touch .vitals{height:auto;min-height:44px;gap:4px}
+:where(.hud).touch .face{width:44px;height:44px;display:grid;place-items:center}:where(.hud).touch .face i{width:34px;height:34px}:where(.hud).touch .face img{width:38px!important;height:38px!important}
+:where(.hud).touch .lv{font-size:11px;bottom:1px;left:2px;border-radius:4px 4px 4px 1px;box-shadow:0 0 0 1px white}
+:where(.hud).touch .bars{width:94px;gap:6px;padding-top:12px}:where(.hud).touch .bars .hp{height:8px}:where(.hud).touch .bars .sp{height:5px}:where(.hud).touch .bars .st{height:3px;margin-left:-7px}
+:where(.hud).touch .health{font-size:14px;top:7px}:where(.hud).touch .env{gap:4px;margin-left:-4px}:where(.hud).touch .env span{font-size:13px;box-shadow:0 0 0 1px white}.hud .env:empty{display:none}
+:where(.hud).touch .h-tr{top:calc(var(--top) + 5px);right:calc(var(--right) + 2px);gap:10px}:where(.hud).touch .status{font-size:11px;gap:5px}
+:where(.hud).touch .where{font-size:12px}:where(.hud).touch .dock{top:var(--top);left:auto;right:calc(var(--right) + 68px);gap:0}
+:where(.hud).touch .dock button,:where(.hud).touch .fs{width:42px;min-width:0;height:46px}:where(.hud).touch .dock button{align-content:center;gap:2px}:where(.hud).touch .dock i,:where(.hud).touch .fs:before{width:29px;height:29px}:where(.hud).touch .dock span{font-size:12px;line-height:1}
+:where(.hud).touch .fs{position:absolute;right:320px;top:-5px;padding-bottom:14px}:where(.hud).touch .fs:before{content:"";position:absolute;top:1px;left:6px;z-index:-1}
+:where(.hud).touch .dock em{box-shadow:0 0 0 1.5px white}
+:where(.hud).touch .track .hd,:where(.hud).touch .track .all,:where(.hud).touch .coach-tab,:where(.hud).touch .coach-line,:where(.hud).touch .coach .x,:where(.hud).touch .lobby{min-height:44px;min-width:44px}
+:where(.hud).touch .track.line .goal>span{max-width:6em}:where(.hud).touch .track.line .hd{max-width:calc(50vw - var(--pad) - 4px);font-size:12px}
+:where(.hud).touch .track.expanded,:where(.hud).touch .coach{width:min(235px,60vw);max-width:none;padding:6px 9px;z-index:5}
+:where(.hud).touch .h-tc{gap:5px;top:calc(var(--top) + 56px)}:where(.hud).touch .hud-layout>.found{top:calc(var(--top) + 56px)}:where(.hud).touch .foe{width:164px;font-size:14px}:where(.hud).touch .bb{height:7px}:where(.hud).touch .foe-detail>.sticker{right:-9px;bottom:-8px}
+:where(.hud).touch:has(.foe,.boss) .track.line,:where(.hud).touch .h-tl:has(.expanded) :is(.coach,.coach-tab,.coach-line,.allies,.buffs),:where(.hud).touch .h-tl:has(.coach) :is(.allies,.buffs,.track){display:none}
+:where(.hud).touch .h-bl{position:static}/* 快捷栏贴着摇杆，交互键贴着攻击键：都在拇指够得着的地方 */:where(.hud).touch .hotbar{position:absolute;bottom:calc(var(--bottom) + var(--hy) + 6px);left:calc(var(--safe-l) + var(--hx) + 121px)}
+:where(.hud).touch .hb{width:44px;height:44px}:where(.hud).touch .hb:before{inset:5px 0}:where(.hud).touch .hb:not([hidden]):not(:has(~.hb:not([hidden]))):before{border-radius:0 22% 22% 0}
+:where(.hud).touch .hb.sel:before{inset:1px 0;border-radius:22% 22% 22% 9%!important}:where(.hud).touch .hb.sel img{translate:none}:where(.hud).touch .hb b{font-size:13px;bottom:3px}
+:where(.hud).touch .pager{position:absolute;bottom:-5px;left:50%;translate:-50%;display:flex;gap:3px}.pager i{width:10px;height:3px;background:#fff9;box-shadow:0 0 0 1px #17153b80;transform:skew(-15deg)}.pager i.active{background:var(--sun)}
+:where(.hud).touch .pad{position:absolute;right:calc(var(--right) + var(--hx) + 36px);bottom:calc(var(--bottom) + var(--hy) + 36px)}
+:where(.hud).touch .pad :is(.tb,.node,.core),.hud.touch .combo{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px;border-radius:50%;font-size:13px}
+:where(.hud).touch .pad .atk{width:66px;height:66px;margin:-33px;color:var(--ink)}
+:where(.hud).touch .tb{isolation:isolate;color:white}:where(.hud).touch .tb:before,:where(.hud).touch .combo:before{content:"";position:absolute;inset:3px;z-index:-1;border-radius:50% 50% 50% 30%;background:#17153b66;border:1.5px solid white;box-shadow:0 0 0 1px #17153b88}
+:where(.hud).touch .atk:before{inset:-2px;border:2px solid var(--ink);box-shadow:0 0 0 2px white;border-radius:50% 50% 24% 50%;background:var(--milk)}
+:where(.hud).touch:not(:has(.foe,.boss)) .atk svg+svg,:where(.hud).touch:has(.foe,.boss) .atk svg:first-child{display:none}
+:where(.hud).touch .pad .jump{left:-128px;top:12px}:where(.hud).touch .pad .dodge{left:-179px;top:12px}
+:where(.hud).touch .pad .n-weapon{left:-75px;top:9px}:where(.hud).touch .pad .n-armor{left:-65px;top:-39px}:where(.hud).touch .pad .n-wing{left:-30px;top:-71px}:where(.hud).touch .pad .n-relic{left:14px;top:-75px}
+:where(.hud).touch .chip-art{inset:3px}:where(.hud).touch .chip-art>i,:where(.hud).touch .cd:before{transform:none;border-radius:50% 50% 24% 50%}:where(.hud).touch .cd{font-size:22px}:where(.hud).touch .cd:before{background:conic-gradient(var(--c) calc(var(--p)*1turn),transparent 0)}
+:where(.hud).touch .poor{font-size:12px;left:50%;translate:-50%;top:auto;bottom:-4px}:where(.hud).touch .poor svg{width:10px;height:10px}
+:where(.hud).touch .pad .core{left:9px;top:-143px}:where(.hud).touch .core b{font-size:14px}
+.hud.touch .combo{left:calc(var(--pad) + var(--hx) + 31px);top:auto;bottom:calc(var(--bottom) + var(--hy) + 156px);border-radius:50% 50% 24% 50%}:where(.hud).touch .combo:before{display:none}
 .hud.tall{--top:calc(var(--safe-t) + 2px);--pad:calc(var(--safe-l) + 13px);--right:calc(var(--safe-r) + 14px)}
-.tall .h-tr{top:calc(var(--top) + 3px)}.tall .fs{right:118px;top:-3px}.tall .dock{right:calc(var(--right) + 67px)}
-.tall .entries{inset:100% 0 auto auto;padding:8px 0 14px;flex-direction:row-reverse;gap:min(2vw,8px)}
-.tall .h-tc{top:calc(var(--top) + 80px)}.tall .foe{width:172px}.tall:has(.dock.open) :is(.h-tl>*:not(.vitals),.loots){display:none}
-.tall .hotbar{bottom:calc(var(--bottom) + 138px);left:calc(var(--pad) + 1px)}.tall .cells{flex-direction:column}.tall .cells .hb:before{border-radius:22% 22% 22% 9%}
+.tall .h-tr{top:calc(var(--top) + 3px)}/* 竖屏横向不够，常用功能竖排在小地图下 */.tall .fs{right:66px;top:-3px}.tall .dock{flex-direction:column;top:calc(var(--top) + 84px);right:calc(var(--right) + 6px)}.tall .h-tr>:not(.mini,.fs){margin-right:52px}
+.tall .h-tc{top:calc(var(--top) + 80px)}.tall .foe{width:172px}
+.tall .hotbar{bottom:calc(var(--bottom) + var(--hy) + 116px);left:calc(var(--pad) + var(--hx) + 1px)}.tall .cells{flex-direction:column}.tall .cells .hb:before{border-radius:22% 22% 22% 9%}
 .tall .pager{bottom:50%;left:-6px;rotate:90deg;translate:-50% 50%}
 .tall .pad .jump{left:-118px;top:-40px}.tall .pad .dodge{left:-128px;top:12px}.tall .pad .core{top:-132px}
-.hud.tall .combo{left:calc(var(--pad) + 24px);bottom:calc(var(--bottom) + 300px)}
-.touch .aim:not(.use):not(:has(.odds)) svg:not(.hit){display:none}
-.touch .h-tc .boss{width:200px}.touch .realm{font-size:12px}.touch .rm{flex-wrap:wrap;justify-content:center}.touch .exits{font-size:11px;gap:.5em}.touch .ex,.touch .val{flex-wrap:wrap;justify-content:flex-end;max-width:119px}.touch .ex small{font-size:11px}
-.touch .coach-line{font-size:12px;max-width:100%;padding:.25em .6em}.coach-line b{margin-right:.45em}.touch .coach-line>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.touch .coach-tab{background:none;box-shadow:none;color:white}.touch .coach-tab svg{width:24px;height:24px;background:var(--glass);border-radius:50% 50% 50% 16%;box-shadow:var(--rim);padding:3px}
-.touch .coach{font-size:13px;max-height:45vh;overflow:auto}.touch .coach.hint{padding-right:41px}.touch .buffs,.touch .allies{font-size:12px;margin:3px 0}
-.touch .chat{position:absolute;left:var(--pad);bottom:calc(var(--bottom) + 117px);font-size:12px;width:135px}
+.hud.tall .combo{left:calc(var(--pad) + var(--hx) + 24px);bottom:calc(var(--bottom) + var(--hy) + 300px)}
+:where(.hud).touch .aim:not(.use):not(:has(.odds)) svg:not(.hit){display:none}
+:where(.hud).touch .h-tc .boss{width:200px}:where(.hud).touch .realm{font-size:12px}:where(.hud).touch .rm{flex-wrap:wrap;justify-content:center}:where(.hud).touch .exits{font-size:11px;gap:.5em}:where(.hud).touch .ex,:where(.hud).touch .val{flex-wrap:wrap;justify-content:flex-end;max-width:119px}:where(.hud).touch .ex small{font-size:11px}
+:where(.hud).touch .coach-line{font-size:12px;max-width:100%;padding:.25em .6em}.coach-line b{margin-right:.45em}:where(.hud).touch .coach-line>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}:where(.hud).touch .coach-tab{background:none;box-shadow:none;color:white}:where(.hud).touch .coach-tab svg{width:24px;height:24px;background:var(--glass);border-radius:50% 50% 50% 16%;box-shadow:var(--rim);padding:3px}
+:where(.hud).touch .coach{font-size:13px;max-height:45vh;overflow:auto}:where(.hud).touch .coach.hint{padding-right:41px}:where(.hud).touch .buffs,:where(.hud).touch .allies{font-size:12px;margin:3px 0}
+:where(.hud).touch .chat{position:absolute;left:var(--pad);bottom:calc(var(--bottom) + var(--hy) + 117px);font-size:12px;width:135px}
 .tall .chat{top:calc(var(--top) + 155px);bottom:auto;width:135px}
-.touch .chat.open{position:absolute;inset:auto auto calc(var(--bottom) + 8px) var(--pad);width:min(455px,var(--pw));padding:8px;z-index:10;font-size:14px}
-.touch:has(.chat.open) :is(.pad,.hotbar,.combo,.prompt,.loots,.h-tl>.coach,.h-tl>.coach-line){visibility:hidden}
-.touch .prompt.tap{left:calc(50% + 58px);bottom:calc(var(--bottom) + 8px);gap:5px;background:none;box-shadow:none;padding:0}
-.touch .prompt.tap button{background:white;border-radius:var(--rad);min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;position:relative;padding:0 .6em;box-shadow:var(--rim)}
-.touch .tap button:first-child{background:var(--sun)}.touch .tap b{position:absolute;bottom:104%;left:50%;translate:-50%;color:white;paint-order:stroke;-webkit-text-stroke:3px var(--ink)}.touch .tap small{margin-left:5px;font-size:11px}
-.hud.touch:not(.tall):has(.tap button+button) .hotbar{left:calc(var(--pad) + 120px)}
-.hud.touch:not(.tall) .prompt.tap:has(button+button){left:calc(50% - 4px)}
-/* 小屏横放：快捷栏与闪避键之间塞不下，交互键上移一排 */@media(max-width:780px){.hud.touch:not(.tall) .prompt.tap,.hud.touch:not(.tall) .prompt.tap:has(button+button){left:calc(50% - 20px);bottom:calc(var(--bottom) + 62px)}.hud.touch:not(.tall):has(.tap button+button) .hotbar{left:calc(50% - 132px)}}
-.tall .prompt.tap{bottom:calc(var(--bottom) + 306px);left:auto;right:var(--right);flex-direction:column;align-items:flex-end}
-.tall .tap b{left:auto;right:0;translate:0}.tall .tap button{white-space:normal;max-width:62px;padding:0 4px}
-.touch .prompt.tap button{white-space:normal;max-width:86px}.touch .tap small{display:block}
-.touch .h-tl:has(.coach-tab)~.h-bl .loots{left:calc(var(--pad) + 46px);top:calc(var(--top) + 99px)}
-.touch .h-tl:has(.buffs)~.h-bl .loots{top:calc(var(--top) + 157px);left:var(--pad)}
-.touch .h-tl:has(.allies)~.h-bl .loots{top:calc(var(--top) + 202px)}
-.touch .hud-layout:has(.foe,.boss) .coach-tab{opacity:.85}
-.touch .h-tl:has(.expanded,.coach){z-index:8}
-.touch .h-tl:has(.expanded,.coach)~.h-bl .chat:not(.open){visibility:hidden}.touch .prompt.build{bottom:calc(var(--bottom) + 10px)}.tall .prompt.build{bottom:calc(var(--bottom) + 182px)}
-.touch .found{font-size:12px}.touch .found .pair img{width:32px;height:32px}.touch .found.fight{bottom:calc(var(--bottom) + 65px)}
+:where(.hud).touch .chat.open{position:absolute;inset:auto auto calc(var(--bottom) + 8px) var(--pad);width:min(455px,var(--pw));padding:8px;z-index:10;font-size:14px}
+:where(.hud).touch:has(.chat.open) :is(.pad,.hotbar,.combo,.prompt,.loots,.h-tl>.coach,.h-tl>.coach-line){visibility:hidden}
+:where(.hud).touch .prompt.tap{left:auto;translate:none;right:calc(var(--right) + var(--hx) + 127px);bottom:calc(var(--bottom) + var(--hy) + 53px);flex-direction:column-reverse;align-items:flex-end;gap:7px;background:none;box-shadow:none;padding:0}
+:where(.hud).touch .prompt.tap button{background:white;border-radius:var(--rad);min-width:64px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:4px;position:relative;padding:0 .7em;box-shadow:var(--rim);font-size:14px}
+:where(.hud).touch .prompt.tap button:first-child{background:var(--sun);min-width:86px;min-height:50px;font-size:17px}:where(.hud).touch .tap b{color:white;paint-order:stroke;-webkit-text-stroke:3px var(--ink);text-align:right}:where(.hud).touch .tap small{font-size:11px}
+.tall .prompt.tap{right:calc(var(--right) + var(--hx) + 95px);bottom:calc(var(--bottom) + var(--hy) + 107px)}
+:where(.hud).touch .tap small{display:block}
+:where(.hud).touch .h-tl:has(.coach-tab)~.h-bl .loots{left:calc(var(--pad) + 46px);top:calc(var(--top) + 99px)}
+:where(.hud).touch .h-tl:has(.buffs)~.h-bl .loots{top:calc(var(--top) + 157px);left:var(--pad)}
+:where(.hud).touch .h-tl:has(.allies)~.h-bl .loots{top:calc(var(--top) + 202px)}
+:where(.hud).touch .hud-layout:has(.foe,.boss) .coach-tab{opacity:.85}
+:where(.hud).touch .h-tl:has(.expanded,.coach){z-index:8}
+:where(.hud).touch .h-tl:has(.expanded,.coach)~.h-bl .chat:not(.open){visibility:hidden}:where(.hud).touch .prompt.build{bottom:calc(var(--bottom) + 10px)}.tall .prompt.build{bottom:calc(var(--bottom) + 182px)}
+:where(.hud).touch .found{font-size:12px}:where(.hud).touch .found .pair img{width:32px;height:32px}:where(.hud).touch .found.fight{bottom:calc(var(--bottom) + 65px)}
 .tall .hud-layout>.found,.tall .debut{max-width:90%;width:max-content;top:calc(var(--top) + 90px);bottom:auto}
-.tall .realm{flex-direction:column}.tall .exits{margin-top:80px}.tall .ex{max-width:69px}
-.touch .h-bl .loots{position:absolute;font-size:13px;left:var(--pad);bottom:auto;top:calc(var(--top) + 94px);max-width:108px;flex-direction:row;flex-wrap:wrap}
-.touch .h-tl:has(.buffs,.coach-line)~.h-bl .loots{top:calc(var(--top) + 150px)}
-.touch .h-tl:has(.expanded,.coach)~.h-bl .loots{display:none}
-.touch .pad .core:not(.full,.live){display:none}
-.touch .h-tl .track.line .hd{align-items:flex-start;padding-top:4px}
+.tall .hud-layout>.found{left:var(--pad);right:calc(var(--right) + 56px);translate:none;max-width:none;width:auto}
+.tall.inrealm .coach-line{max-width:138px}.tall .realm{flex-direction:column}.tall .exits{margin-top:80px}.tall .ex{max-width:69px}
+:where(.hud).touch .h-bl .loots{position:absolute;font-size:13px;left:var(--pad);bottom:auto;top:calc(var(--top) + 94px);max-width:108px;flex-direction:row;flex-wrap:wrap}
+:where(.hud).touch .h-tl:has(.buffs,.coach-line)~.h-bl .loots{top:calc(var(--top) + 150px)}
+:where(.hud).touch .h-tl:has(.expanded,.coach)~.h-bl .loots{display:none}
+:where(.hud).touch .pad .core:not(.full,.live){display:none}
+:where(.hud).touch .h-tl .track.line .hd{align-items:flex-start;padding-top:4px}
+/* 平板竖握：两侧都往里让了，中间窄，跃、闪改成上下叠，与快捷栏隔开 */
+@media(orientation:portrait){
+.hud.touch:not(.tall) .pad .jump{left:-118px;top:-40px}.hud.touch:not(.tall) .pad .dodge{left:-128px;top:12px}
+.hud.touch:not(.tall) .prompt.tap{right:calc(var(--right) + var(--hx) + 95px);bottom:calc(var(--bottom) + var(--hy) + 107px)}.hud.touch:not(.tall) :is(.snare,.snare-note){left:7px;bottom:201px}
+}

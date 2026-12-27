@@ -1,7 +1,6 @@
 /** 游戏内 HUD 总装：四角 + 顶部中央 + 底部中央，中心只留准星与短提示。 */
 import './hud.css';
 import './phone.css';
-import { useEffect, useRef, useState } from 'preact/hooks';
 import type { App } from '../../app';
 import type { PanelId } from '../../contract';
 import { cx, Keycap } from '../kit';
@@ -18,24 +17,14 @@ import { Debut, staging } from './debut';
 import { EmoteBar } from './signal';
 import { EnemyBar, BossBar, Edges, Leaving, LobbyBar, RealmSide, RealmTop } from './top';
 
-const DOCK: [PanelId, string, string, string, string][] = [
-  ['bag', 'bag', '行囊', 'sun', 'Tab'], ['array', 'array', '灵阵', 'grape', 'K'], ['build', 'build', '营造', 'coral', 'B'], ['beasts', 'paw', '灵兽', 'mint', 'O'], ['menu', 'more', '更多', 'sky', 'Esc'],
+const DOCK: [PanelId, string, string, string][] = [
+  ['bag', 'bag', '行囊', 'Tab'], ['craft', 'craft', '制作', 'C'], ['build', 'build', '营造', 'B'], ['array', 'array', '灵阵', 'K'], ['beasts', 'paw', '灵兽', 'O'], ['menu', 'more', '更多', 'Esc'],
 ];
+/** 常用功能一直摆着，点一下就开，不必先展开菜单 */
 function Dock({ app }: { app: App }) {
-  const [mode, set] = useState<'hover' | 'click' | null>(null), open = !!mode, ref = useRef<HTMLElement>(null), tch = touch.value;
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) set(null); };
-    addEventListener('pointerdown', close, true); return () => removeEventListener('pointerdown', close, true);
-  }, [open]);
-  return <nav ref={ref} class={cx('dock', open && 'open')} aria-label="快捷菜单" onPointerLeave={e => { if (e.pointerType === 'mouse' && mode === 'hover') set(null); }}>
-    <button class="on trigger" aria-label="菜单" aria-expanded={open} onClick={() => set(mode === 'click' ? null : 'click')} onPointerEnter={e => { if (e.pointerType === 'mouse' && !tch && !open) set('hover'); }}>
-      <i><Ico id="menu" /></i>{app.store.quests.value.active.some(x => x.done) && <em />}
-    </button>
-    <div class="entries">{DOCK.map(([id, ic, name, color, key], i) => <button key={id} class="on" aria-label={name} style={{ '--c': 'var(--' + color + ')', '--i': i }} onClick={() => { set(null); app.ui.open(id); }}>
-      <i><Ico id={ic} /></i><span class="outline">{!tch && <Keycap k={key} />}{name}</span>
-    </button>)}</div>
-  </nav>;
+  return <nav class="dock" aria-label="常用功能">{DOCK.map(([id, ic, name, key]) => <button key={id} class="on" aria-label={name} onClick={() => app.ui.open(id)}>
+    <i><Ico id={ic} />{id === 'menu' && app.store.quests.value.active.some(x => x.done) && <em />}</i><span class="outline">{!touch.value && <Keycap k={key} />}{name}</span>
+  </button>)}</nav>;
 }
 
 export function Hud({ app }: { app: App }) {

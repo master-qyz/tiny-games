@@ -477,3 +477,5 @@
  .it-page.p-chest .it-half .it-grid{grid-auto-rows:max(56px,calc((100cqh - 21px)/4))}
  .it-page.p-build .it-info{min-height:44px}
 }
+/* 平板：页面随屏幕缩放，手指点的小钮保底 */
+@media(min-width:960px) and (min-height:600px){.touch .it-page :is(.it-tool,.it-sort){min-height:44px;min-width:44px}.touch .it-page .page-tabs{gap:.7em}}

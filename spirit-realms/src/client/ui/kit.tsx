@@ -34,6 +34,7 @@ export function Bar({ v, max = 1, color = 'var(--jade)', h = 8, label }: { v: nu
 export function Stepper({ v, set, min = 1, max = 99 }: { v: number; set: (n: number) => void; min?: number; max?: number }) { const c = (n: number) => set(Math.max(min, Math.min(max, n))); return <span class="row" style={{ gap: 4 }}><Btn sm onClick={() => c(v - 1)} disabled={v <= min}>−</Btn><b style={{ minWidth: 30, textAlign: 'center' }}>{v}</b><Btn sm onClick={() => c(v + 1)} disabled={v >= max}>+</Btn><Btn sm onClick={() => c(max)}>最大</Btn></span>; }
 const ask = signal<{ text: string; ok: () => void; yes: string; input?: string; max?: number } | null>(null); const askVal = signal('');
 export const confirmAsk = (text: string, ok: () => void, yes = '确定') => { ask.value = { text, ok, yes }; };
+export function cancelAsk() { if (!ask.peek()) return false; ask.value = null; return true; }
 export const promptAsk = (text: string, init: string, ok: (v: string) => void, max = 32) => { askVal.value = init; ask.value = { text, yes: '确定', input: init, max, ok: () => ok(askVal.value.trim()) }; };
 export function ConfirmLayer() { const a = ask.value; if (!a) return null; const done = (y: boolean) => { ask.value = null; if (y) a.ok(); }; return <div class="on" style={{ position: 'fixed', inset: 0, background: '#0008', zIndex: 70, display: 'grid', placeItems: 'center' }} onClick={() => done(false)}><div class="card" style={{ width: 'min(360px,90vw)', background: 'var(--milk)' }} onClick={e => e.stopPropagation()}><p style={{ margin: '4px 0 14px', whiteSpace: 'pre-wrap' }}>{a.text}</p>{a.input !== undefined && <input class="input" ref={e => { if (e && !e.dataset.on) { e.dataset.on = '1'; e.focus(); e.select(); } }} style={{ marginBottom: 14 }} value={askVal.value} maxLength={a.max} onInput={e => { askVal.value = (e.target as HTMLInputElement).value; }} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') done(true); }} />}<div class="row" style={{ justifyContent: 'flex-end' }}><Btn kind="ghost" onClick={() => done(false)}>取消</Btn><Btn kind="pri" onClick={() => done(true)}>{a.yes}</Btn></div></div></div>; }
 
@@ -60,8 +61,19 @@ export function Cost({ list, have }: { list: { id: string; n: number }[]; have: 
 
 // ── 灵兽 ──
 const cache = new Map<string, string>();
-function useImg(key: string, load: () => Promise<string>) { const [v, set] = useState(cache.get(key) ?? ''); useEffect(() => { let on = true; const c = cache.get(key); if (c) { set(c); return; } set(''); load().then(u => { if (u) cache.set(key, u); if (on) set(u); }).catch(() => {}); return () => { on = false; }; }, [key]); return v; }
+function useImg(key: string, load: () => Promise<string>, defer = false) {
+  const [v, set] = useState(cache.get(key) ?? '');
+  useEffect(() => {
+    const c = cache.get(key); if (c) { set(c); return; }
+    let on = true, timer = 0; set('');
+    const start = () => load().then(u => { if (u) cache.set(key, u); if (on) set(u); }).catch(() => {});
+    // 快速扫过候选时，避免把未见过的装备全排进 WebGL 出图队列。定住或命中缓存立即显示。
+    if (defer) timer = window.setTimeout(start, 120); else start();
+    return () => { on = false; clearTimeout(timer); };
+  }, [key,defer]);
+  return v;
+}
 /** dim=未曾得见：只显剪影，且不透露名字 */
 export function BeastPic({ sp, shiny, size = 54, dim }: { sp: string; shiny?: boolean; size?: number; dim?: boolean }) { const src = useImg(`b:${sp}:${dim ? 'd' : shiny ? 1 : 0}`, () => beastPortrait(sp, shiny, dim)), d = getSpecies(sp); return <div class="portrait" style={{ width: size, height: size }}>{src ? <Sticker src={src} size={size} alt={dim ? '未见' : d?.name ?? ''} /> : <svg class="ph" viewBox="0 0 10 10" width="100%" height="100%" aria-hidden="true"><text x="5" y="6.6" text-anchor="middle" fill="currentColor" style={{ font: '4.4px var(--title)' }}>{dim ? '？' : d?.name[0]}</text></svg>}</div>; }
-export function GearPic({ sp, slot, shiny, size = 54 }: { sp: string; slot: ActiveSlot; shiny?: boolean; size?: number }) { const src = useImg(`g:${sp}:${slot}:${shiny ? 1 : 0}`, () => gearPortrait(sp, slot, shiny)); return <div class="portrait" style={{ width: size, height: size }}>{src ? <Sticker src={src} size={size} alt="" /> : <span class="mute">{getSpecies(sp)?.forms[slot].name[0]}</span>}</div>; }
+export function GearPic({ sp, slot, shiny, size = 54, defer }: { sp: string; slot: ActiveSlot; shiny?: boolean; size?: number; defer?: boolean }) { const src = useImg(`g:${sp}:${slot}:${shiny ? 1 : 0}`, () => gearPortrait(sp, slot, shiny), defer); return <div class="portrait" style={{ width: size, height: size }}>{src ? <Sticker src={src} size={size} alt="" /> : <span class="mute">{getSpecies(sp)?.forms[slot].name[0]}</span>}</div>; }
 export const beastName = (b: BeastInst) => b.nick || getSpecies(b.sp)?.name || b.sp;

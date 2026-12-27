@@ -76,7 +76,10 @@ export class Solo extends Rover {
   async done(id, ms = 6000) { return this.until(id => window.__app.store.quests.value.done.includes(id), id, ms, `任务 ${id} 完成`); }
   /** 灵阵：点阵位，再点名册里的灵兽，直到真的装上 */
   async equip(slot, uid) {
-    await this.panel('KeyK', 'array'); await this.p.locator(`.p-array [data-slot="${slot}"]`).first().click({ timeout: 4000 }); await sleep(300); const it = this.p.locator(`.a-item[data-uid="${uid}"] button`).first(); await it.hover({ timeout: 4000 }); await sleep(200); await it.click();
+    await this.panel('KeyK', 'array'); await this.p.locator(`.p-array [data-slot="${slot}"]`).first().click({ timeout: 4000 }); await sleep(300);
+    if (!await this.p.locator('.p-array.picking').count()) await this.p.locator('.p-array .a-acts .go', { hasText: '换灵兽' }).click({ timeout: 4000 });
+    const it = this.p.locator(`.a-item[data-uid="${uid}"] button`).first(); await it.hover({ timeout: 4000 }); await sleep(200); await it.click();
+    await this.p.locator('.p-array .a-acts .go', { hasText: '放入' }).click({ timeout: 4000 });
     for (let i = 0; i < 25 && (await this.me()).lo[slot] !== uid; i++) await sleep(200); if ((await this.me()).lo[slot] !== uid) throw new Error(`没能装上「${slot}」`); await sleep(300);
   }
   /** 近处一块平整的空地 */

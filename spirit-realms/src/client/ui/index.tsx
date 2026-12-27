@@ -6,7 +6,7 @@ import type { PanelId, UiApi } from '../contract';
 import type { RiftData } from '../../shared/protocol';
 import './frame.css';
 import { FullGuide, installFull } from './full';
-import { ConfirmLayer, Dots, hideTip, Rays, TipLayer } from './kit';
+import { cancelAsk, ConfirmLayer, Dots, hideTip, Rays, TipLayer } from './kit';
 import { beat, chatOpen, discoveries, lobby, loot, marks, net, nextKey, notice, resetLocal, result, route, saveId, savePrefs, sweep, titleView, toast, ui as prefs, veil, vh, vw, type Route } from './local';
 import { flushFog } from './hud/mapdata';
 import { installAutoHot } from './hud/autohot';
@@ -121,7 +121,7 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   setInterval(() => { sweep(); if (s.info && !document.hidden) beat.value++; }, 125); setInterval(flushFog, 5000);
   addEventListener('resize', () => batch(() => { vw.value = innerWidth; vh.value = innerHeight; })); addEventListener('pagehide', flushFog);
   // 输入框内与标题画面由界面自己处理 Esc（控制器在打字时不转发）
-  window.addEventListener('keydown', (e: KeyboardEvent) => { if (e.code !== 'Escape' || !s.info || document.querySelector('.it-cover')) return; /* 页内弹层自己关 */ const a = document.activeElement as HTMLElement | null; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { a.blur(); e.preventDefault(); e.stopImmediatePropagation(); if (route.peek()) api.hotkey('Escape'); } }, true);
+  window.addEventListener('keydown', (e: KeyboardEvent) => { if (e.code !== 'Escape' || !s.info || document.querySelector('.it-cover')) return; /* 页内弹层自己关 */ if (cancelAsk()) { e.preventDefault(); e.stopImmediatePropagation(); return; } const a = document.activeElement as HTMLElement | null; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { a.blur(); e.preventDefault(); e.stopImmediatePropagation(); if (route.peek()) api.hotkey('Escape'); } }, true);
   document.addEventListener('visibilitychange', () => { const id = route.peek()?.id; if (!document.hidden && (id === 'menu' || id === 'settings' || id === 'help')) app.session?.kind === 'local' && setTimeout(() => app.session?.pause?.(true)); });
   render(<Root app={app} />, root); queueMicrotask(() => app.world.showTitle?.()); return api;
 }

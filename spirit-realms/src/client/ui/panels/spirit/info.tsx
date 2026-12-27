@@ -66,7 +66,7 @@ export function Hero({ art, title, badge, children }: { art: ComponentChildren; 
     <div class="grow"><div class="sr-name"><h2>{title}</h2>{badge}</div>{children}</div></div>;
 }
 export const elPaint: Record<SpeciesDef['element'], string> = { wood: '#81e85b', fire: '#ff7566', ice: '#88e5ff', water: '#41baff', wind: '#22dba0', shadow: '#aa83ff', rock: '#ffb351', light: '#ffdc20', thunder: '#ba91ff' };
-export function SpiritNav({ app, page }: { app: App; page: 'beasts' | 'codex' }) {
+export function SpiritNav({ app, page }: { app: App; page: 'array' | 'beasts' | 'codex' }) {
   return <nav class="sr-nav">{([['array', '灵阵', 'K'], ['beasts', '灵兽', 'O'], ['codex', '图鉴', 'L']] as const).map(([id, n, k]) =>
     <button key={id} class={cx('f-nav', id === page && 'act')} aria-current={id === page ? 'page' : undefined} onClick={() => { if (id !== page) app.ui.open(id); }}>{n}{id !== page && !touch.value && <Keycap k={k} />}</button>)}</nav>;
 }

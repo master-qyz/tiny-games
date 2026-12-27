@@ -81,7 +81,7 @@ export function Pins({ app }: { app: App }) {
         }
         ring.style.display = on ? '' : 'none';
       }
-      const rx = W * (portrait.value ? .4 : .36), ry = H * .35;
+      const rx = W * (portrait.value ? .3 : .36), ry = H * .35;
       for (const p of list) {
         const d = Math.hypot(p.x - me.x, p.z - me.z); if (hide || d < p.near) continue; live.add(p.id); let e = nodes.get(p.id);
         if (!e) { e = document.createElement('div'); e.className = p.id === 'guide' ? 'pin guide' : 'pin'; e.innerHTML = '<i></i><span></span><em></em><s></s>'; nodes.set(p.id, e); el.appendChild(e); }

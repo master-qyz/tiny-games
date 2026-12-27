@@ -33,15 +33,13 @@
 .hud .env span{--k:var(--coral);background:var(--k);gap:2px;font:800 21px/1 var(--digits);padding:.15em .4em .15em .2em;box-shadow:0 0 0 2px white;border-radius:.4em .4em .4em .1em;color:white}
 .hud .env .cold{--k:#126abd}.hud .env svg{width:1.1em;height:1.1em}
 /* 菜单 */
-.hud .dock{position:absolute;top:126px;left:44px;z-index:6}
-.hud .dock button,.hud .fs{position:relative;display:grid;place-items:center;width:38px;height:38px;--k:var(--c,var(--ink));color:var(--ink)}
-.hud .dock i,.hud .fs:before{display:grid;place-items:center;width:38px;height:38px;border-radius:32% 32% 32% 10%;background:var(--c,var(--glass));box-shadow:var(--rim)}
-.hud .dock .trigger,.hud .fs{color:white}
-.hud .dock svg{width:62%;height:62%}.hud .dock em{position:absolute;right:-6%;top:-6%;width:30%;aspect-ratio:1;border-radius:50% 50% 50% 12%;background:var(--coral);box-shadow:0 0 0 2px white}
-.hud .entries{position:absolute;top:-8px;left:100%;padding:8px 12px 32px 32px;display:flex;gap:32px;visibility:hidden}
-.hud .entries button{opacity:0;translate:-18px;transition:opacity .2s,translate .28s var(--pop)}
-.hud .dock.open .entries{visibility:visible;pointer-events:auto}.hud .dock.open .entries button{opacity:1;translate:none;transition-delay:calc(var(--i)*25ms)}
-.hud .dock span{position:absolute;top:calc(100% + 5px);display:flex;align-items:center;gap:4px;font-size:18px}
+.hud .dock{position:absolute;top:122px;left:var(--pad);z-index:3;display:flex;gap:13px}
+.hud .dock button{display:grid;justify-items:center;gap:3px;min-width:54px;color:white}
+.hud .fs{position:relative;display:grid;place-items:center;width:38px;height:38px;color:white}
+.hud .dock i,.hud .fs:before{position:relative;display:grid;place-items:center;width:38px;height:38px;border-radius:32% 32% 32% 10%;background:var(--glass);box-shadow:var(--rim)}
+.hud .dock button:hover i{background:var(--sun);color:var(--ink)}
+.hud .dock svg{width:62%;height:62%}.hud .dock em{position:absolute;right:-9%;top:-9%;width:32%;aspect-ratio:1;border-radius:50% 50% 50% 12%;background:var(--coral);box-shadow:0 0 0 2px white}
+.hud .dock span{display:flex;align-items:center;gap:3px;font-size:16px}
 /* 地图和任务 */
 .hud .mini{position:relative}.hud .mini button,.hud .mini canvas{display:block;border-radius:36% 36% 36% 11%}.hud .mini button{box-shadow:var(--rim)}
 .hud .where{position:absolute;left:50%;bottom:-.55em;translate:-50%;display:flex;align-items:center;gap:.18em}

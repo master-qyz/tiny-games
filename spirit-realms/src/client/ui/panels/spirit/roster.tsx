@@ -1,42 +1,82 @@
-/** 左栏：灵兽名册。每只灵兽按「当前选中阵位」显示它会化成什么；悬停预演，点选或拖拽上阵 */
-import type { BeastInst, LoadoutSlot, SpeciesDef } from '../../../../shared/types';
+/** 名册网格与按位候选。悬停与定住分开，拖动期间由阵位接管预演。 */
+import type { ComponentChildren } from 'preact';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import type { BeastInst, Element, LoadoutSlot } from '../../../../shared/types';
 import { getSpecies } from '../../../../shared/data';
-import { ELEMENT_INFO, SLOT_INFO } from '../../../../shared/data/elements';
+import { ELEMENT_INFO } from '../../../../shared/data/elements';
 import { masteryRank } from '../../../../shared/formulas';
-import { BeastPic, beastName, Btn, cx, rColor } from '../../kit';
-import { touch } from '../../local';
-import { useEffect, useMemo } from 'preact/hooks';
+import { BeastPic, beastName, cx } from '../../kit';
+import { vh, vw } from '../../local';
+import { Ico } from '../../icons';
 import { isActive, isRune, slotOf, unfit } from './calc';
 import { Filters, sift } from './filter';
-import { drag, filter, focusSet, grab, hover, page, sel, type Model } from './model';
-import { Memo } from './info';
-import { ROLE } from './ring';
-import { ElDot, Seal } from './shell';
+import { choose, drag, filter, filtering, focusSet, grab, hover, overlay, page, pinned, resetPreview, sel, type Model } from './model';
+import { Memo, SpiritNav } from './info';
+import { Mark, paint, ROLE } from './ring';
 
-/** 在该阵位上的称谓与招式 */
 export function asSlot(b: BeastInst, s: LoadoutSlot): [string, string] { const d = getSpecies(b.sp)!; return isActive(s) ? [d.forms[s].skill.name, d.forms[s].name] : isRune(s) ? ['灵纹 · ' + d.rune.name, d.rune.desc] : s === 'core' ? [d.ult.name, `${d.ult.dur} 秒`] : [ROLE[d.companion.role] + '随行', d.companion.desc]; }
-export function Roster({ m }: { m: Model }) {
-  live = m; useEffect(() => () => clearTimeout(wait), []); const s = sel.value, fs = focusSet.value, base = fs ? m.beasts.filter(b => fs.uids.includes(b.uid)) : m.beasts, f = filter.value, l = useMemo(() => sift(base, f, m.used, s), [m.beasts, fs, f, m.lo, s]), dg = drag.value, pv = m.plan && m.by.get(m.plan.uid);
+export function Roster({ m, pc, children }: { m: Model; pc: boolean; children: ComponentChildren }) {
+  live = m;
+  const small = !pc && vh.value > vw.value && vh.value <= 700;
+  const s = sel.value, fs = focusSet.value, f = filter.value, dg = drag.value, pick = page.value === 'pick', show = filtering.value;
+  const list = useRef<HTMLDivElement>(null), active = pinned.value ?? hover.value;
+  const l = useMemo(() => {
+    const items = sift(m.beasts.filter(b => (!fs || fs.uids.includes(b.uid)) && (!pick || b.uid !== m.lo[s])), f, m.used, s);
+    if (!pick) return [items,[]];
+    return [items.filter(b => !m.used.has(b.uid)), items.filter(b => m.used.has(b.uid))];
+  }, [m.beasts,fs,f,m.lo,s,pick]);
+  const count = l[0].length + l[1].length;
+  useLayoutEffect(() => {
+    rest(null,0); if (list.current) list.current.scrollTop = 0;
+    return () => clearTimeout(wait);
+  }, [pick,fs,f,s]);
+  useLayoutEffect(() => {
+    if (pinned.value) list.current?.querySelector('.act')?.scrollIntoView({ block:'nearest' });
+  }, [pinned.value,pick]);
+  useEffect(() => { if (pinned.value && !l.some(group => group.some(b => b.uid === pinned.value))) resetPreview(); }, [l]);
+  const rows = (group: BeastInst[]) => group.map(b => {
+    const on = slotOf(m.lo,b.uid), act = pick ? active === b.uid : on === s, bad = unfit(b), lift = dg?.uid === b.uid;
+    return <Memo key={b.uid} k={[s,on,act,bad,b.sp,b.lv,b.nick,b.shiny,masteryRank(b.mastery),lift,pick,pc].join('|')}>{() =>
+      <Item b={b} s={s} on={on} act={act} bad={bad} lift={lift} pick={pick} pc={pc} />}</Memo>;
+  });
   return <aside class={cx('a-roster', dg?.from && dg.out && 'drop')}>
-    {fs ? <div class="a-point"><span>可激活<b>「{fs.name}」</b></span><button class="f-lnk act" onClick={() => { focusSet.value = null; }}>看全部</button></div> : <Filters f={filter} sorts={['fit', 'lv', 'rare']} count={`${l.length} 只`} />}
-    <div class="a-list scroll" onPointerLeave={() => rest(null, 0)}>
-      {l.map(b => { const d = getSpecies(b.sp)!, here = m.lo[s] === b.uid, on = slotOf(m.lo, b.uid), act = hover.value === b.uid, bad = unfit(b); return <Memo key={b.uid} k={[s, here, on, act, bad, b.lv, b.nick, b.shiny, masteryRank(b.mastery), dg?.uid === b.uid, touch.value].join('|')}>{() => <Item b={b} d={d} s={s} here={here} on={on} act={act} bad={bad} lift={dg?.uid === b.uid} />}</Memo>; })}
-      {!l.length && <p class="mute a-nil">{m.beasts.length ? '没有合乎条件的灵兽。' : '囊中尚无灵兽。野外把灵兽打到虚弱，出现「收服」时投出契符即可结契。'}</p>}
+    <div class="a-lh">{pick ? <>给<Mark s={s} />换灵兽</> : <>灵兽<b>{count}</b></>}
+      <button class={cx('a-filter', (show || f.fam || f.sig || f.work || f.st) && 'act')} aria-expanded={show} onClick={() => { filtering.value = !show; if (!show) focusSet.value = null; }}><Ico id="sort" />筛选</button>
+      {!pc && <button onClick={() => choose(s)} aria-label={pick ? '取消' : '收起'}>{pick ? '取消' : <Ico id="close" />}</button>}</div>
+    {(!small || show) && <div class="a-elements" role="group" aria-label="元素">{(['', ...Object.keys(paint)] as (Element | '')[]).map(e =>
+      <button key={e} aria-label={e ? ELEMENT_INFO[e].name : '全'} aria-pressed={e === f.el} style={{ '--k':e ? paint[e] : 'white' }} onClick={() => { filter.value = { ...f,el:f.el === e ? '' : e }; }}><span>{e ? <Ico id={e} /> : '全'}</span></button>)}</div>}
+    {show && <div class="a-filters scroll">{small && <SpiritNav app={m.app} page="array" />}<Filters hideElements f={filter} sorts={['fit','lv','rare']} count={`${count} 只`} /><button onClick={() => { filtering.value = false; }}>完成</button></div>}
+    {fs && !show && <div class="a-point"><span>「{fs.name}」</span><button onClick={() => { focusSet.value = null; }}>看全部</button></div>}
+    <div ref={list} class={cx('a-list scroll',pick ? 'rows' : 'tiles')} onPointerLeave={() => rest(null,0)}>
+      {rows(l[0])}{l[1].length > 0 && <><p>已在阵中，点了互换</p>{rows(l[1])}</>}
+      {!count && <p>{m.beasts.length ? '没有合乎条件的灵兽。' : '囊中尚无灵兽。野外把灵兽打到虚弱，出现「收服」时投出契符即可结契。'}</p>}
     </div>
-    {touch.value && pv ? <div class="a-put"><Btn kind="pri" onClick={() => { m.equip(s, pv.uid); page.value = 'skill'; }}>放入「{SLOT_INFO[s].full.split(' · ')[0]}」位</Btn><Btn onClick={() => { page.value = 'skill'; }}>细看</Btn><Btn kind="ghost" onClick={() => { hover.value = null; }}>取消</Btn></div> : <p class="a-tip">{dg?.from ? (dg.out ? '松手即卸下' : '拖到别的阵位可互换，拖回此处可卸下') : touch.value ? `轻点预演在「${SLOT_INFO[s].name}」位的模样` : `悬停预演 · 点选放入「${SLOT_INFO[s].full.split(' · ')[0]}」位 · 亦可拖拽`}</p>}
+    {dg?.from && <p class="a-tip">{dg.out ? '松手即卸下' : '拖到别的阵位可互换，拖回此处可卸下'}</p>}
+    {!pc && !pick && !small && <SpiritNav app={m.app} page="array" />}{children}
   </aside>;
 }
-/** 条目只在自身样貌变化时重绘；事件里一律经 live 取最新的灵阵，不会拿到旧数据 */
 let live: Model, wait = 0;
-/** 指针稍一停留才预演：滚动或扫过名册时不反复重编整套灵阵 */
-const rest = (uid: string | null, ms = 45) => { clearTimeout(wait); if (!ms) hover.value = uid; else wait = window.setTimeout(() => { hover.value = drag.value ? null : uid; }, ms); };
-function Item({ b, d, s, here, on, act, bad, lift }: { b: BeastInst; d: SpeciesDef; s: LoadoutSlot; here: boolean; on?: LoadoutSlot; act: boolean; bad: string; lift: boolean }) {
-  const [t, sub] = asSlot(b, s), own = isActive(s) && d.signature === s, rank = masteryRank(b.mastery);
-  return <div data-uid={b.uid} class={cx('a-item', act && 'act', here && 'here', bad && 'bad-i', lift && 'lift')} style={{ '--c': ELEMENT_INFO[d.element].color }}
-    onPointerEnter={e => { if (e.pointerType === 'mouse' && !drag.value) rest(here || bad ? null : b.uid); }}>
-    <button onPointerDown={e => { if (!bad) grab(e as any, b.uid, undefined, t2 => { if (t2) { sel.value = t2; live.equip(t2, b.uid); } }); }} onClick={() => { if (touch.value) { if (bad) { live.equip(s, b.uid); return; } hover.value = act || here ? null : b.uid; live.app.audio.ui('click'); } else if (here) live.equip(s, null); else live.equip(s, b.uid); }}>
-      <span class="pic"><BeastPic sp={b.sp} shiny={b.shiny} size={50} />{on && <Seal s={on} size={19} />}</span>
-      <span class="tx"><span class="nm"><b style={{ color: rColor(d.rarity) }}>{beastName(b)}</b><em>Lv.{b.lv}</em>{b.shiny && <em class="gold">异色</em>}{rank > 1 && <em class="gold">{rank === 3 ? '三阶' : '二阶'}</em>}{bad && <em class="bad">{bad}</em>}<span class="sp" /><ElDot el={d.element} size={17} />{d.element2 && <ElDot el={d.element2} size={17} />}</span><span class="fm">{own && <i>命</i>}<b>{t}</b><span>{sub}</span></span></span>
-    </button>
-  </div>;
+const rest = (uid: string | null, ms = 45) => {
+  clearTimeout(wait); if (!ms) hover.value = uid;
+  else wait = window.setTimeout(() => { hover.value = drag.value || pinned.value ? null : uid; }, ms);
+};
+function Item({ b,s,on,act,bad,lift,pick,pc }: { b: BeastInst; s: LoadoutSlot; on?: LoadoutSlot; act: boolean; bad: string; lift: boolean; pick: boolean; pc: boolean }) {
+  const d = getSpecies(b.sp)!, [t,sub] = asSlot(b,s), own = d.signature === s, rank = masteryRank(b.mastery);
+  const click = () => {
+    rest(null,0);
+    if (!pick && on) return choose(on);
+    if (bad || !live.slots.includes(s) || (pick && pc && pinned.value === b.uid)) return live.equip(s,b.uid);
+    if (pick && !pc && pinned.value === b.uid) { overlay.value = 'preview'; return; }
+    if (pick) pinned.value = b.uid; else choose(s,true,b.uid);
+    live.app.audio.ui('click');
+  };
+  return <div data-uid={b.uid} class={cx('a-item', act && 'act', on && 'used', bad && 'bad-i', lift && 'lift')} style={{ '--e':paint[d.element] }}
+    onPointerEnter={e => { if (e.pointerType === 'mouse' && !drag.value && !pinned.value) rest((!pick && on) || bad ? null : b.uid); }}>
+    <button title={`${beastName(b)} ${b.lv}级 ${b.shiny ? '异色' : ''}${rank > 1 ? rank === 3 ? '三阶' : '二阶' : ''} ${t} · ${sub}`}
+      onPointerDown={e => { if (!bad) grab(e,b.uid,undefined,t2 => { if (t2) live.equip(t2,b.uid); }); }} onClick={click}>
+      <span class="a-face"><BeastPic sp={b.sp} shiny={b.shiny} size={100} />{!pick && <b>{b.lv}</b>}</span>
+      <span class="a-label">{beastName(b)}{pick && <small>{t}</small>}</span>
+      {pick && act && !pc && <span class="a-desc" title="再点细看">{isActive(s) ? d.forms[s].skill.desc : s === 'core' ? d.ult.desc : sub}</span>}
+      {pick && own && <i class="a-tag">本命</i>}{on && <Mark s={on} />}{bad && <i class="a-bad">{bad}</i>}
+    </button></div>;
 }

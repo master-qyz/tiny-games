@@ -1,21 +1,20 @@
 /**
- * 手机试玩：844×390 横屏与 390×844 竖屏，多点触控，模拟刘海与底部横条，把移动到种田全走一遍。
- *   node tests/e2e/touch.mjs               横竖各一遍（软件渲染约 8 分钟）
- *   node tests/e2e/touch.mjs 竖             只跑竖屏；也可写章节名里的字，如「横 营造」
+ * 触屏试玩：手机 844×390 横屏与 390×844 竖屏、平板 1180×820，多点触控，模拟刘海与底部横条，把移动到种田全走一遍。
+ *   node tests/e2e/touch.mjs               手机横竖、平板各一遍（软件渲染约 12 分钟）
+ *   node tests/e2e/touch.mjs 竖             只跑竖屏（横 / 竖 / 板）；也可写章节名里的字，如「横 营造」
  * 材料、等级与灵兽用调试命令备好，操作全是手指。每个按键点下去之前都会确认没被别的东西挡住。截图在 E2E_OUT，环境变量见 lib.mjs。
  */
 import { dist, launch, serve, sleep } from './lib.mjs';
 import { ease, takeFx } from './net-lib.mjs';
 import { NOTCH, phone } from './phone.mjs';
 
-const args = process.argv.slice(2), sides = args.filter(a => a === '横' || a === '竖'), only = args.filter(a => a !== '横' && a !== '竖'), ok = (v, why) => { if (!v) throw new Error(why); return v; };
+const args = process.argv.slice(2), SIDES = ['横', '竖', '板'], sides = args.filter(a => SIDES.includes(a)), only = args.filter(a => !SIDES.includes(a)), ok = (v, why) => { if (!v) throw new Error(why); return v; };
 const chapters = [], chapter = (name, fn) => chapters.push([name, fn]); let inset = NOTCH.land; export const setInset = v => { inset = v; };
 /** 本屏里够不着、压着刘海或小于指尖的东西；面板里允许的零碎由 skip 排除 */
 const fits = async (g, min = 34, skip = /$^/) => { const l = (await g.audit(min, inset)).filter(t => !skip.test(t)); ok(!l.length, l.slice(0, 6).join('；')); };
 const st = g => g.ev(() => { const a = window.__app, h = a.ctl.hud, m = a.store.ents.get(a.store.you); return { anim: m?.anim, build: h.build.value, focus: h.focus.value?.acts.map(x => x.label), label: h.focus.value?.label, sel: a.store.hotSel.value, lo: a.store.presets.value[a.store.profile.value?.preset ?? 0] ?? {}, blds: [...a.store.ents.values()].filter(e => e.v.k === 'bld').length }; });
 const until = async (f, why, ms = 8000) => { const t = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw new Error('等不到：' + why); await sleep(120); } };
 const dock = async (g, n) => {
-  await g.tap('.dock button[aria-label="菜单"]', undefined, { still: true, after: 420 });
   await g.tap(`.dock button[aria-label="${n}"]`, undefined, { still: true, after: 450 });
 }, shut = async g => { await g.tap('[aria-label="关闭"], .f-x', undefined, { ms: 2500 }); ok(!(await g.me()).panel, '面板没关上'); };
 /** 选中快捷栏里的物品 */
@@ -35,14 +34,15 @@ chapter('采集', async g => {
 });
 chapter('松手即停', async g => {
   /* 按住「采集」把一丛采尽，提示按钮随之消失；这时才松手，再走到下一丛旁边，不许自己采起来 */
-  const all = await g.near({ k: 'node', def: ['grass_tuft', 'bush_berry'], alive: true, r: 140 }), hp = async id => (await g.near({ id, r: 200 }))[0]?.hpp ?? 0, by = async t => { await g.cheat(`tp ${t.x + 1.1} ${t.z}`); await sleep(1200); await g.face(t.x, t.z, t.y + 0.3); return until(async () => { const f = (await g.me()).focus; return f?.id === t.id && /采集/.test(f.acts[0] ?? ''); }, t.def + ' 的采集提示', 2500).catch(() => false); };
+  /* 挥拳有范围，上一章采草可能顺带碰伤旁边的，只挑此刻完好的 */
+  const all = (await g.near({ k: 'node', def: ['grass_tuft', 'bush_berry'], alive: true, r: 140 })).filter(e => e.hpp >= 1), hp = async id => (await g.near({ id, r: 200 }))[0]?.hpp ?? 0, by = async t => { await g.cheat(`tp ${t.x + 1.1} ${t.z}`); await sleep(1200); await g.face(t.x, t.z, t.y + 0.3); return until(async () => { const f = (await g.me()).focus; return f?.id === t.id && /采集/.test(f.acts[0] ?? ''); }, t.def + ' 的采集提示', 2500).catch(() => false); };
   /* 草丛可能挨着别的东西，轮着试 */ const next = async () => { while (all.length) { const t = all.shift(), seen = await by(t); if (await hp(t.id) < 1) throw new Error(`手指没碰屏幕，${t.def} 却自己采掉了`); if (seen) return t; } throw new Error('附近没有可采的草丛'); }, a = await next(); const r = await g.spot('.prompt.tap button', undefined, { still: true }); await g.press(3, r.x, r.y); await until(async () => !(await g.near({ id: a.id, alive: true })).length || await hp(a.id) <= 0, '采尽第一丛', 12000); await sleep(500); await g.lift(3); await sleep(200);
   const b = await next(); await sleep(2500); ok(await hp(b.id) >= 1, `没按就把第二丛采了（余 ${await hp(b.id)}）`); return `${a.def} 采尽后松手，走到 ${b.def} 旁 2.5 秒没动它`;
 });
 chapter('布阵', async g => {
   await g.cheat('lv 25', 'beast all 25', 'tech all', 'time 10', 'weather clear', 'give wood 200', 'give stone 200', 'give fiber 60', 'give talisman1 30', 'give berry 20'); await sleep(5000);
   await dock(g, '灵阵'); await until(async () => (await g.me()).panel === 'array', '灵阵界面'); await sleep(500); await g.shot('灵阵'); await fits(g, 30, /a-node|兵魂|灵纹|重叠/);
-  for (const [slot, name] of [['weapon', '青叶狐'], ['wing', '岚隼'], ['armor', '石甲豚']]) { await g.tap(`.a-node[data-slot="${slot}"]`); await g.tap('.a-tabs button', '灵兽'); await g.tap('.a-item', name); await sleep(200); if (slot === 'weapon') await g.shot('灵阵-预演'); await g.tap('.a-put button', '放入'); await until(async () => (await st(g)).lo[slot], `${name} 入${slot}`); }
+  for (const [slot, name] of [['weapon', '青叶狐'], ['wing', '岚隼'], ['armor', '石甲豚']]) { await g.tap(`.a-node[data-slot="${slot}"]`); await g.tap('.a-item', name); await sleep(200); if (slot === 'weapon') await g.shot('灵阵-预演'); await g.tap('.a-put button, .p-array.pc .a-acts .go', '放入'); await until(async () => (await st(g)).lo[slot], `${name} 入${slot}`); }
   await g.shot('灵阵-装好'); await shut(g); return JSON.stringify(Object.keys((await st(g)).lo));
 });
 chapter('普攻与幻技', async g => {
@@ -80,8 +80,8 @@ chapter('收起的都点得开', async g => {
 export { chapters, fits, st, until };
 if (process.argv[1]?.endsWith('touch.mjs')) {
   const web = process.env.E2E_DIST ? await serve(dist()) : await serve(dist()), b = await launch(); let bad = 0;
-  for (const side of sides.length ? sides : ['横', '竖']) {
-    inset = side === '横' ? NOTCH.land : NOTCH.tall; const g = await phone(b, web.url, side === '横' ? { name: '横屏' } : { name: '竖屏', w: 390, h: 844 }); await g.step(side + ' 标题', async () => { await sleep(1500); await fits(g, 36); await g.shot('标题'); await g.begin('手机'); await ease(g, 900); }, true);
+  for (const side of sides.length ? sides : SIDES) {
+    inset = { 横: NOTCH.land, 竖: NOTCH.tall, 板: { top: 0, left: 0, right: 0, bottom: 0 } }[side]; const g = await phone(b, web.url, { 横: { name: '横屏' }, 竖: { name: '竖屏', w: 390, h: 844 }, 板: { name: '平板', w: 1180, h: 820, notch: false } }[side]); await g.step(side + ' 标题', async () => { await sleep(1500); await fits(g, 36); await g.shot('标题'); await g.begin('手机'); await ease(g, 900); }, true);
     for (const [n, f] of chapters) if (!only.length || only.some(o => n.includes(o))) { await g.step(`${side} ${n}`, () => f(g)); await g.lay(); await g.ev(() => { const a = window.__app; if (a.ui.current) a.ui.close(); if (a.ctl.building) a.ctl.build(null); }); }
     g.logs = g.logs.filter(x => !/KHR_parallel_shader_compile/.test(x)); bad += g.report(); await g.ctx.close();
   }

@@ -5,22 +5,26 @@ import { clamp } from '../../shared/math';
 
 export interface TouchHost { rotate(dx: number, dy: number): void; zoom(k: number): void; press(k: PressKey, down: boolean): void; tap(x: number, y: number): void; buildKey(k: string, down: boolean): void }
 const CSS = `
-.tl{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;display:none;color:#f3ead3;font-size:14px}
+.tl{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;display:none;color:#f3ead3;font-size:calc(14px*var(--tk,1))}
 .tl.tl-on{display:block}.tl.tl-off{visibility:hidden;pointer-events:none}
 .tl-base{position:absolute;width:var(--j);height:var(--j);margin:calc(var(--j)/-2) 0 0 calc(var(--j)/-2);border-radius:50%;border:1.5px solid #fff9;background:#fff1;box-sizing:border-box}
 .tl-base.tl-live{border-color:white}.tl-base.tl-run{border-color:var(--sun)}
-.tl-base i{position:absolute;inset:5px;display:flex;justify-content:center}
+.tl-base i{position:absolute;inset:calc(5px*var(--tk,1));display:flex;justify-content:center}
 .tl-base i:after{content:"";width:6px;height:6px;border:solid #fffc;border-width:2px 0 0 2px;transform:rotate(45deg)}
-.tl-stick{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px;border-radius:50%;background:#17153b40;box-sizing:border-box;border:2px solid white;display:grid;place-items:center;will-change:transform}
-.tl-stick:after{content:"";width:13px;height:13px;background:var(--sun);border-radius:50%}
-.tl-k{position:absolute;display:grid;place-items:center;box-sizing:border-box;border-radius:50%;width:52px;height:52px;background:var(--ink);border:1.5px solid white;font-weight:600;letter-spacing:.06em;transition:transform .07s,background .1s}
-.tl-k.tl-down{transform:scale(.92);background:var(--grape)}.tl-k.tl-big{width:78px;height:78px;font-size:17px;background:var(--coral);border-color:var(--sun)}
-.tl-build{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));display:none;grid-template:". . . exit" 44px "up turn place place" 52px "down wreck place place" 52px / 56px 56px 56px 56px;gap:9px}
-.tl-build .tl-k{position:static;width:100%;height:100%;border-radius:var(--rad);font-family:var(--label)}.tl-build .tl-k.tl-big{border-radius:20px;font-size:19px;background:var(--sun);color:var(--ink);border:3px solid white}
+.tl-stick{position:absolute;left:50%;top:50%;width:calc(40px*var(--tk,1));height:calc(40px*var(--tk,1));margin:calc(-20px*var(--tk,1));border-radius:50%;background:#17153b40;box-sizing:border-box;border:2px solid white;display:grid;place-items:center;will-change:transform}
+.tl-stick:after{content:"";width:calc(13px*var(--tk,1));height:calc(13px*var(--tk,1));background:var(--sun);border-radius:50%}
+.tl-k{position:absolute;display:grid;place-items:center;box-sizing:border-box;border-radius:50%;width:calc(52px*var(--tk,1));height:calc(52px*var(--tk,1));background:var(--ink);border:1.5px solid white;font-weight:600;letter-spacing:.06em;transition:transform .07s,background .1s}
+.tl-k.tl-down{transform:scale(.92);background:var(--grape)}.tl-k.tl-big{width:calc(78px*var(--tk,1));height:calc(78px*var(--tk,1));font-size:calc(17px*var(--tk,1));background:var(--coral);border-color:var(--sun)}
+.tl-build{position:absolute;right:calc(18px*var(--tk,1) + var(--gx,0px) + env(safe-area-inset-right));bottom:calc(18px*var(--tk,1) + var(--gy,0px) + env(safe-area-inset-bottom));display:none;grid-template:". . . exit" calc(44px*var(--tk,1)) "up turn place place" calc(52px*var(--tk,1)) "down wreck place place" calc(52px*var(--tk,1)) / calc(56px*var(--tk,1)) calc(56px*var(--tk,1)) calc(56px*var(--tk,1)) calc(56px*var(--tk,1));gap:calc(9px*var(--tk,1))}
+.tl-build .tl-k{position:static;width:100%;height:100%;border-radius:var(--rad);font-family:var(--label)}.tl-build .tl-k.tl-big{border-radius:calc(20px*var(--tk,1));font-size:calc(19px*var(--tk,1));background:var(--sun);color:var(--ink);border:3px solid white}
 .tl.tl-bm .tl-build{display:grid}.tl.tl-bm .tl-pad{display:none}
 /* 竖屏：收窄到摇杆右侧，免得推摇杆时碰到升降层 */@media(max-width:480px){.tl-build{right:14px;width:max(194px,70vw - 56px);grid-template-columns:repeat(4,1fr);gap:9px 6px}}
 `;
 const PAD: [PressKey, string, number, number, number][] = [['attack', '攻', 26, 26, 78], ['jump', '跃', 24, 122, 54], ['dodge', '闪', 92, 104, 54], ['weapon', '兵', 116, 40, 54], ['wing', '翼', 176, 24, 54], ['relic', '器', 158, 86, 54], ['armor', '甲', 34, 186, 54], ['combo', '合', 94, 168, 48], ['ult', '真', 152, 146, 48], ['interact', '取', 236, 30, 54]];
+/** 平板屏大、手指不变长：按短边放大触屏界面，手机恒为 1。主界面与摇杆共用(根元素上的 --tk) */
+export const touchScale = (w = innerWidth, h = innerHeight) => Math.round(clamp(Math.min(w, h) / 565, 1, 1.75) * 100) / 100;
+/** 平板是握着两侧玩的，拇指落点离角落有一段：摇杆、快捷栏与右手键群一起往里、往上让。手机横握时拇指就在角上，不让 */
+export const touchGrip = (w = innerWidth, h = innerHeight): [number, number] => { const r = clamp((Math.min(w, h) / 565 - 1) / 0.25, 0, 1); return [Math.round(w * 0.056 * r), Math.round(h * 0.135 * r)]; };
 export class TouchLayer {
   /** 摇杆输出：x 右 y 前，长度 0..1；run=推到外圈 */
   mx = 0; my = 0; run = false; el = document.createElement('div'); private style = document.createElement('style'); private base = document.createElement('div'); private stick = document.createElement('div'); private pad: HTMLElement | null = null; private wreck!: HTMLElement; private place!: HTMLElement; private offs: (() => void)[] = [];
@@ -39,7 +43,7 @@ export class TouchLayer {
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.setPointerCapture(e.pointerId); b.classList.add('tl-down'); f(true); }); const end = (e: Event) => { e.stopPropagation(); if (b.classList.contains('tl-down')) { b.classList.remove('tl-down'); f(false); } }; b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); return b;
   }
   /** 摇杆静止位：左下角，避开安全区 */
-  private rest() { this.J = 100; this.el.style.setProperty('--j', this.J + 'px'); if (this.j.id < 0) { this.base.style.left = `calc(${this.J * 0.5 + (innerWidth < innerHeight ? 20 : 9)}px + env(safe-area-inset-left))`; /* 竖屏窄，靠边放，给阵眼键让路 */ this.base.style.top = `calc(100% - ${this.J * 0.5 + 7}px - env(safe-area-inset-bottom))`; } }
+  private rest() { const k = touchScale(), [gx, gy] = touchGrip(), root = document.documentElement.style; this.J = 100 * k; root.setProperty('--tk', k + ''); root.setProperty('--gx', gx + 'px'); root.setProperty('--gy', gy + 'px'); this.el.style.setProperty('--j', this.J + 'px'); if (this.j.id < 0) { this.base.style.left = `calc(${this.J * 0.5 + (innerWidth < innerHeight && k === 1 ? 20 : 9 * k) + gx}px + env(safe-area-inset-left))`; /* 竖屏窄，靠边放，给阵眼键让路 */ this.base.style.top = `calc(100% - ${this.J * 0.5 + 7 * k + gy}px - env(safe-area-inset-bottom))`; } }
   private down(e: PointerEvent) {
     if (e.pointerType === 'mouse' && e.button === 2) { e.preventDefault(); this.h.press('weapon', true); this.h.press('weapon', false); return; } e.preventDefault(); this.el.setPointerCapture(e.pointerId); this.c.audio.unlock();
     if (this.j.id < 0 && e.clientX < innerWidth * 0.42 && e.clientY > innerHeight * 0.3) { const p = this.J * 0.5 + 8; this.j = { id: e.pointerId, x: clamp(e.clientX, p, innerWidth), y: clamp(e.clientY, p, innerHeight - p), lock: 0 }; this.base.style.left = this.j.x + 'px'; this.base.style.top = this.j.y + 'px'; this.base.classList.add('tl-live'); this.push(e.clientX, e.clientY); return; }

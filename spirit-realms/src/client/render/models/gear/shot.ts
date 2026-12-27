@@ -33,7 +33,7 @@ const coil = (i: Inst) => { const bs = i.bones.filter(b => b.name.startsWith('wh
 
 /** 成对才好认的翼 */
 const PAIR = new Set(['auroray', 'dronebee', 'starbeetle']);
-export interface GearShot { obj: THREE.Object3D; aim(cam: THREE.PerspectiveCamera): void; dispose(): void }
+export interface GearShot { obj: THREE.Object3D; /** 甲只取胸像：此高度(画面坐标 -1..1)以下裁掉，免得腿甲把主体挤小 */ floor?: number; aim(cam: THREE.PerspectiveCamera): void; dispose(): void }
 export function gearShot(slot: ActiveSlot, sp: string, shiny = false): GearShot {
   const obj = new THREE.Group(), sk = slot === 'armor' ? new Skel() : undefined, g = createGearModel(slot, sp, shiny, sk), e = newEnv(); obj.add(g.root); let man: Inst | null = null, cut = -99, pad = 1.07, win: [number, number, number] | null = null;
   e.look.set(0, 0.2, 30); e.open = 1; e.flap = 0.25; e.spread = 1; e.ground = -9;
@@ -45,9 +45,11 @@ export function gearShot(slot: ActiveSlot, sp: string, shiny = false): GearShot 
     for (const [s, q] of [['L', 1], ['R', -1]] as const) { sk!.b('arm' + s).rotation.z = q * 0.2; sk!.b('fore' + s).rotation.set(-0.2, 0, 0); } obj.rotation.set(0.06, -0.5, 0); const half = hooded ? 0.4 : Math.max(0.32, Math.min(0.37, (hy - 0.84) * 0.52)); win = [0, hooded ? Math.max(1.32, hy + 0.05 - half) : Math.min(1.17, hy + 0.05 - half), half];
   } else { lay(g.root, [0, -0.4, 0.16]); pad = 1.14; }
   for (let i = 0; i < 14; i++) { obj.updateMatrixWorld(true); e.t = 1.2 + i * 0.05; e.dt = 0.05; g.update(0.05, { anim: 'idle', speed: 0, t: e.t }, e); } if (g.kind === 'whip') coil(g.pieces[0].inst); obj.updateMatrixWorld(true);
+  obj.traverse(o => { if ((o as THREE.Points).isPoints) o.visible = false; });   // 飘散的光点会撑大取景，图标里不要
   const bx = new THREE.Box3(); if (win) bx.min.set(-win[2], win[1] - win[2], 0), bx.max.set(win[2], win[1] + win[2], 0);
   else for (const p of g.pieces) for (const m of p.inst.meshes) { const n = m.geometry.attributes.position.count, d = Math.max(1, Math.floor(n / 900)); for (let i = 0; i < n; i += d) { m.getVertexPosition(i, v); if (v.y < cut) continue; bx.expandByPoint(v.applyMatrix4(m.matrixWorld)); } }
   // 横展的大翼：取单侧特写，斜向右上，羽纹膜骨才看得清
   if (slot === 'wing' && g.wing!.style === 'back' && !PAIR.has(sp) && bx.max.x - bx.min.x > (bx.max.y - bx.min.y) * 1.75) { obj.rotation.z = 0.5; obj.updateMatrixWorld(true); bx.makeEmpty(); pad = 1.04; const o = new THREE.Matrix4().copy(g.root.matrixWorld).invert(), w = new THREE.Vector3(); for (const p of g.pieces) for (const m of p.inst.meshes) for (let i = 0, n = m.geometry.attributes.position.count; i < n; i += 2) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (w.copy(v).applyMatrix4(o).x > 0.12) bx.expandByPoint(v); } }
-  return { obj, aim(cam) { const w = bx.max.x - bx.min.x, h = bx.max.y - bx.min.y, half = Math.max(w, h) / 2 * pad, D = half / Math.tan(cam.fov * Math.PI / 360) + (win ? 0 : Math.max(0, bx.max.z)); cam.near = D * 0.1; cam.far = D * 4; cam.position.set((bx.min.x + bx.max.x) / 2, (bx.min.y + bx.max.y) / 2, D); cam.rotation.set(0, 0, 0); cam.quaternion.identity(); }, dispose() { man?.dispose(); g.dispose(); sk?.skeleton.dispose(); } };
+  return { obj, floor: win ? (Math.min(win[1] - win[2], win[2] > 0.39 ? 0.84 : 9) - win[1]) / win[2] / pad : undefined,   // 带兜帽的高，裁线放低才看得到衣身
+    aim(cam) { const w = bx.max.x - bx.min.x, h = bx.max.y - bx.min.y, half = Math.max(w, h) / 2 * pad, D = half / Math.tan(cam.fov * Math.PI / 360) + (win ? 0 : Math.max(0, bx.max.z)); cam.near = D * 0.1; cam.far = D * 4; cam.position.set((bx.min.x + bx.max.x) / 2, (bx.min.y + bx.max.y) / 2, D); cam.rotation.set(0, 0, 0); cam.quaternion.identity(); }, dispose() { man?.dispose(); g.dispose(); sk?.skeleton.dispose(); } };
 }

@@ -25,11 +25,12 @@ export function BuildPanel({ app, data, close }: P) {
   const list = (cat === 'recent' ? recent.map(x => getBuilding(x)!) : BUILDINGS.filter(b => b.cat === cat && (cat !== 'struct' || b.id.endsWith('_' + mat) || (mat === 'wood' && !/_(wood|stone|glass)$/.test(b.id))))).filter(b => !ready || (ok(b) && near.ok(b.cost))), shown = cat === 'recent' ? list : [...list].sort((a, b) => +ok(b) - +ok(a)), cur = shown.find(b => b.id === sel) ?? shown[0];
   const go = (d: BuildingDef) => { if (realm) return toast('秘境之中无法营造', 'bad'); if (!ok(d)) { setSel(d.id); return toast(`需先参悟「${getTech(d.tech!)?.name}」`, 'bad'); } if (!near.ok(d.cost) && !near.blind) { setSel(d.id); return toast('材料不足：' + d.cost.filter(c => near.have(c.id) < c.n).map(c => c.n - near.have(c.id)).length + ' 种材料还差一些', 'bad'); } setLocal('builds', [d.id, ...recent.filter(x => x !== d.id)].slice(0, 12)); close(); app.ctl.build(d.id); };
   const tabs = cat === 'struct' && <>{MATS.map(([k, name]) => <Flag key={k} active={mat === k} onClick={() => { setMat(k); setSel(null); }}>{name}</Flag>)}</>;
+  const tip = touch.value ? '动工后拖动视角选位，点放置键落成。' : '点击卡片即可动工；放置时滚轮旋转，右键收手。';
   const chips = <><button class="it-tool" aria-pressed={ready} onClick={() => setReady(!ready)}>{ready && <Ico id="check" />}只看可建</button>
     <button class="it-tool bad" disabled={realm} title="拆除返还七成材料" onClick={() => { close(); app.ctl.build('demolish'); }}><Ico id="trash" />拆除</button></>;
   const left = <><nav class="cats scroll">{CATS.map(([key, name, icon]) => <SideTab key={key} icon={<ItemIcon id={icon} size={52} />} active={cat === key}
     count={key === 'recent' ? recent.length : BUILDINGS.filter(d => d.cat === key).length} onClick={() => { setCat(key); setSel(null); }}>{name}</SideTab>)}</nav>
-    {!compact.value && <div class="it-aside"><p class="it-hint">点击卡片即可动工；放置时滚轮旋转，右键收手。</p><BoxNote near={near} /></div>}</>;
+    {!compact.value && <div class="it-aside"><p class="it-hint">{tip}</p><BoxNote near={near} /></div>}</>;
   const [detail, setDetail] = useState(false);
   const drawer = useDrawer();
   const right = cur ? <>
@@ -54,6 +55,6 @@ export function BuildPanel({ app, data, close }: P) {
     {!shown.length && <Empty icon="build" title={cat === 'recent' ? '还没有常用的建筑' : '眼下没有能建的'}>{cat === 'recent' ? '建过的会记在这里，下次更快。' : '关掉「只看可建」，看看还缺什么材料。'}</Empty>}
   </Page>{detail && cur && <Pop title={cur.name} close={() => setDetail(false)}>
     <p>{cur.desc}</p><div>{facts(cur).map(([key, v]) => <InfoRow key={key + v} label={key} value={v} />)}</div><BoxNote near={near} />
-    <p>{touch.value ? '动工后拖动视角选位，点放置键落成。' : '点击卡片即可动工；放置时滚轮旋转，右键收手。'}</p>
+    <p>{tip}</p>
   </Pop>}<Over /></>;
 }

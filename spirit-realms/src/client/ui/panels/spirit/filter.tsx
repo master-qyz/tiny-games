@@ -36,11 +36,11 @@ export function Elements({ v, set }: { v: Element | ''; set: (e: Element | '') =
       style={{ '--k': e ? elPaint[e] : 'white' }} onClick={() => set(e === v ? '' : e)}>{e ? <Ico id={e} /> : name}</button>;
   })}</div>;
 }
-export function Filters({ f, sorts, search, states, count }: { f: Signal<Filter>; sorts: SortKey[]; search?: boolean; /** 列出全部状态，否则只给「未上阵」一钮 */ states?: boolean; count?: string }) {
+export function Filters({ f, sorts, search, states, count, hideElements }: { f: Signal<Filter>; sorts: SortKey[]; search?: boolean; /** 列出全部状态，否则只给「未上阵」一钮 */ states?: boolean; count?: string; hideElements?: boolean }) {
   const v = f.value, set = (p: Partial<Filter>) => { f.value = { ...f.value, ...p }; }, dirty = v.el || v.fam || v.sig || v.work || v.st || v.q;
   return <div class="f-bar">
     {search && <input class="input" placeholder="寻名字或灵纹" value={v.q} onInput={e => set({ q: (e.target as HTMLInputElement).value })} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); }} />}
-    {states ? <Elements v={v.el} set={el => set({ el })} /> : <div class="f-els" role="group" aria-label="元素">{ELEMENTS.map(e => <button key={e} class={cx('f-el', v.el === e && 'act')} style={{ '--c': ELEMENT_INFO[e].color, '--d': ELEMENT_INFO[e].dark }} aria-pressed={v.el === e} title={ELEMENT_INFO[e].name} onClick={() => set({ el: v.el === e ? '' : e })}>{ELEMENT_INFO[e].name}</button>)}</div>}
+    {!hideElements && <Elements v={v.el} set={el => set({ el })} />}
     <div class="f-picks"><Pick label="家族" v={v.fam} opts={FAMILIES.map(k => [k, FAMILY_INFO[k].name])} on={fam => set({ fam })} /><Pick label="本命" v={v.sig} opts={ACTIVE_SLOTS.map(k => [k, SLOT_INFO[k].name + '位'])} on={sig => set({ sig })} /><Pick label="工种" v={v.work} opts={(Object.keys(WORK_INFO) as WorkKind[]).map(k => [k, WORK_INFO[k].name])} on={work => set({ work })} />{states ? <Pick label="状态" v={v.st} opts={Object.entries(STATES) as [StateKey, string][]} on={st => set({ st })} /> : <button class={cx('f-pick', v.st === 'free' && 'act')} aria-pressed={v.st === 'free'} onClick={() => set({ st: v.st === 'free' ? '' : 'free' })}><span>未上阵</span></button>}</div>
     <div class="f-sort"><span class="mute">{count}</span>{dirty ? <button class="f-lnk" onClick={() => { f.value = blank(v.sort); }}>清除筛选</button> : null}<span class="sp" /><span class="mute">{states ? '排序' : '按'}</span>{sorts.map(k => <button key={k} class={cx('f-lnk', v.sort === k && 'act')} onClick={() => set({ sort: k })}>{SORTS[k]}</button>)}</div>
   </div>;

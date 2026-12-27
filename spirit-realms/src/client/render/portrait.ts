@@ -36,20 +36,22 @@ const kept = new WeakSet<object>(), keep = (r: THREE.WebGLRenderer) => { for (co
 /** 渲染一件物体到 128px 头像：aim 负责摆放相机，deep 压暗底色(衬浅色器物)。物体由调用方释放 */
 /** 贴纸要整只露全：先拉远照一张量出轮廓，再把投影平移缩放到刚好放下，翅膀和尾巴都不被画布切掉 */
 const PEEK = 128, fitM = new THREE.Matrix4(); let peek: CanvasRenderingContext2D | null = null;
-const fitted = (b: Bench) => {
+const fitted = (b: Bench, floor?: number) => {
   const far = 4, P = b.cam.projectionMatrix; P.premultiply(fitM.makeScale(1 / far, 1 / far, 1)); b.r.render(b.scene, b.cam);
   peek ??= Object.assign(document.createElement('canvas'), { width: PEEK, height: PEEK }).getContext('2d', { willReadFrequently: true })!; peek.clearRect(0, 0, PEEK, PEEK); peek.drawImage(b.r.domElement, 0, 0, PEEK, PEEK);
   const px = peek.getImageData(0, 0, PEEK, PEEK).data; let x0 = PEEK, x1 = -1, y0 = PEEK, y1 = -1;
-  for (let y = 0; y < PEEK; y++) for (let x = 0; x < PEEK; x++) if (px[(y * PEEK + x) * 4 + 3] > 12) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  if (x1 < 0) return void P.premultiply(fitM.makeScale(far, far, 1));
+  const low = floor === undefined ? PEEK : Math.round((1 - floor / far) / 2 * PEEK);
+  for (let y = 0; y < low; y++) for (let x = 0; x < PEEK; x++) if (px[(y * PEEK + x) * 4 + 3] > 12) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) { P.premultiply(fitM.makeScale(far, far, 1)); return 1; }
   const cx = (x0 + x1 + 1) / PEEK - 1, cy = 1 - (y0 + y1 + 1) / PEEK, k = 1 / (Math.max(x1 - x0, y1 - y0) / PEEK + 2.4 / PEEK);
   P.premultiply(fitM.makeTranslation(-cx, -cy, 0)).premultiply(fitM.makeScale(k, k, 1));
+  return floor === undefined ? 1 : Math.min(1, (1 - (1 - low / PEEK * 2 - cy) * k) / 2);   // 裁线落在成图的哪一行(0..1)
 };
-export const snapshot = (obj: THREE.Object3D, el: Element, aim: (cam: THREE.PerspectiveCamera) => void, shade?: boolean, deep = 0, cutout = false): string => {
-  const b = open(); b.rim.color.set(ELEMENT_INFO[el].soft); b.scene.add(obj); try { aim(b.cam); b.cam.updateProjectionMatrix(); b.cam.updateMatrixWorld(); if (cutout) fitted(b); b.r.render(b.scene, b.cam); keep(b.r);
+export const snapshot = (obj: THREE.Object3D, el: Element, aim: (cam: THREE.PerspectiveCamera) => void, shade?: boolean, deep = 0, cutout = false, floor?: number): string => {
+  const b = open(); b.rim.color.set(ELEMENT_INFO[el].soft); b.scene.add(obj); try { aim(b.cam); b.cam.updateProjectionMatrix(); b.cam.updateMatrixWorld(); const end = cutout ? fitted(b, floor) : 1; b.r.render(b.scene, b.cam); keep(b.r);
     // 贴纸只留透明通道里的主体，尺寸也大一档，放大到详情栏仍清楚。
     if (cutout) {
-      const cv = document.createElement('canvas'), g = cv.getContext('2d')!; cv.width = cv.height = CUT; g.imageSmoothingQuality = 'high'; g.drawImage(b.r.domElement, 0, 0, CUT, CUT);
+      const cv = document.createElement('canvas'), g = cv.getContext('2d')!; cv.width = cv.height = CUT; g.imageSmoothingQuality = 'high'; g.drawImage(b.r.domElement, 0, 0, CUT, CUT); if (end < 1) g.clearRect(0, end * CUT, CUT, CUT);
       if (shade) { g.globalCompositeOperation = 'source-in'; g.fillStyle = '#17153b'; g.fillRect(0, 0, CUT, CUT); }
       return cv.toDataURL();
     }
@@ -81,5 +83,5 @@ export const beastPortrait = async (sp: string, shiny?: boolean, shade?: boolean
 
 /** 幻化装备缩略图：与灵兽头像同一工作台、同一套元素色底 */
 export const gearPortrait = async (sp: string, slot: ActiveSlot, shiny?: boolean): Promise<string> => {
-  const def = getSpecies(sp); if (!def) return ''; return queueShot(`g:${sp}:${slot}:${shiny ? 1 : 0}`, async () => { const s = gearShot(slot, sp, !!shiny); try { await warmShot(s.obj); return snapshot(s.obj, def.element, s.aim, false, 0, true); } finally { s.dispose(); } });
+  const def = getSpecies(sp); if (!def) return ''; return queueShot(`g:${sp}:${slot}:${shiny ? 1 : 0}`, async () => { const s = gearShot(slot, sp, !!shiny); try { await warmShot(s.obj); return snapshot(s.obj, def.element, s.aim, false, 0, true, s.floor); } finally { s.dispose(); } });
 };
