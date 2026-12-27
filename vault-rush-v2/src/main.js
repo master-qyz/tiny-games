@@ -7,15 +7,17 @@ import { fontCssIn } from './core/fonts.js';
 import { createScreen } from './core/screen.js';
 import { takeCarried } from './core/carry.js';
 import { syncFull, toggleFull } from './ui/fullscreen.js';
+import { TRIAL } from './trial/flag.js';
+import { record } from './trial/log.js';
 
 const Q = new URLSearchParams(location.search);
 const debug = Q.has('debug');
 
 // 场景惰性加载；构建时会内联进同一个文件
 const LOAD = {
-  hub: () => import('./hub/hub.js').then((m) => m.HubScene),
+  hub: TRIAL ? () => import('./trial/shell.js').then((m) => m.TrialScene) : () => import('./hub/hub.js').then((m) => m.HubScene), // 追逐小试玩没有基地，开始页和结果页顶上
   heist: () => import('./heist/heist.js').then((m) => m.HeistScene),
-  escape: () => import('./escape/escape.js').then((m) => m.EscapeScene),
+  escape: TRIAL ? null : () => import('./escape/escape.js').then((m) => m.EscapeScene),
 };
 const RUN = new Set(['heist', 'escape']); // 行动中的场景：可暂停、倒计时在走
 
@@ -34,7 +36,7 @@ class Game {
     if (!Q.has('fresh')) {
       const loaded = this.state.load(), kept = (await hotData(hot))?.save, alt = kept && new State(null);
       if (alt?.load(kept) && (!loaded || alt.d.last > this.state.d.last)) this.state.load(kept); // 两份都有时取较新的
-      const code = takeCarried(); if (code && !loaded && !kept) this.carried = this.state.importCode(code); // 第一次从主屏幕图标打开
+      const code = TRIAL ? null : takeCarried(); if (code && !loaded && !kept) this.carried = this.state.importCode(code); // 第一次从主屏幕图标打开
     }
     try { hot?.snapshot?.(() => { this.state.d.last = Date.now(); return { save: JSON.stringify(this.state.d) }; }); this.state.hot = !!hot?.snapshot; } catch { /* 宿主不支持 */ }
     const set = this.state.d.settings;
@@ -62,7 +64,7 @@ class Game {
 
     this.offline = this.state.claimOffline(); // 待展示的离开期间收入，由基地领走
     await fonts;
-    const start = Q.get('scene') || 'hub';
+    const start = TRIAL && Q.get('scene') !== 'heist' ? 'hub' : Q.get('scene') || 'hub';
     if (start === 'heist') await this.startHeist(+Q.get('bank') || 0, { seed: +Q.get('seed') || undefined });
     else if (start === 'escape') await this.go('escape', { run: this.fakeRun(+Q.get('bank') || 0) });
     else await this.go('hub', { mode: Q.get('mode') || 'title' });
@@ -78,6 +80,7 @@ class Game {
   }
   /** heist 结束（开车离开或被捕）时调用 */
   async finishHeist(run) {
+    if (TRIAL) { record(this.state.d.chase, run); this.state.save(); return this.go('hub', { mode: 'result' }); } // 先落账再转场：转场时关掉网页也不丢这一单
     if (run.busted) return this.showResult(run);
     if (!run.cargo.length) { run.empty = true; return this.showResult(run); } // 空车开走：不算成功也不算失败
     await this.go('escape', { run });

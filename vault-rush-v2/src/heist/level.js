@@ -19,6 +19,7 @@ import { MAPS } from './maps.js';
 import { setLite } from './lite.js';
 import { InstBatch, bakeStatic } from './pool.js';
 import { toyTier } from '../art/toyShader.js';
+import { TRIAL } from '../trial/flag.js';
 
 const DECO = { plant: P.plant, crate: P.crate, lamp: P.lamp, barrier: P.barrier };
 // 投影替身：方方正正的家具，中档以上只用一个藏在里面的方块投影，影子一样，省一半三角形。[宽, 高, 深, 颜色, 前后偏移]
@@ -194,10 +195,10 @@ export class Level {
     // 院角杂物：不挡道
     const cors = [[x0 + 0.9, zb - 0.9], [x1 - 0.9, zb - 0.9], [x0 + 0.9, z0 + 1], [x1 - 0.9, z0 + 1]].filter(([x]) => Math.abs(x - v.x) > 4);
     cors.forEach(([x, z], i) => { if (i < 2) { add(P.crate(), x, z, rng() * 0.6, 1); if (rng() < 0.6) add(P.crate(), x + (i ? -1.05 : 1.05), z, 0.2, 0.8, 0.4); } else add(P.plant(), x, z, 0, 1.15, 0.35); });
-    // 招牌：立在朝向院子的后墙上
+    // 招牌：立在朝向院子的后墙上（追逐小试玩要在 x=-4 的墙上开侧窗，招牌往左让开）
     try {
       const sg = P.sign(this.map.sign, { color: pal.trim === '#ffc23d' ? '#ef4a2a' : pal.trim }), hw = G.walls.find((w) => w.dir === 'h' && w.tall && w.z0 > v.rear);
-      if (hw) { const b = new THREE.Box3().setFromObject(sg), sc = Math.min(2.2, 4.6 / Math.max(0.1, b.max.x - b.min.x)); sg.scale.setScalar(sc); sg.position.set(clamp((hw.x0 + hw.x1) / 2, v.x - 9, v.x + 9), hw.h + 0.02, hw.z1 + 0.1); out.push(sg); }
+      if (hw) { const b = new THREE.Box3().setFromObject(sg), sc = Math.min(2.2, 4.6 / Math.max(0.1, b.max.x - b.min.x)); sg.scale.setScalar(sc); sg.position.set(TRIAL ? -8.6 : clamp((hw.x0 + hw.x1) / 2, v.x - 9, v.x + 9), hw.h + 0.02, hw.z1 + 0.1); out.push(sg); }
     } catch { /* 同上 */ }
   }
 

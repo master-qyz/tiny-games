@@ -7,6 +7,7 @@ import { vanLevels } from '../data/stages.js';
 import { lootMesh } from '../art/loot.js';
 import { toyTier } from '../art/toyShader.js';
 import { InstPool, pose } from './pool.js';
+import { TRIAL } from '../trial/flag.js';
 
 // 车厢内的占地（格数 = 0.17m）、高度、缩放
 const FOOT = { cash: [2, 1, 0.12, 1], gold: [3, 1, 0.13, 1], coin: [3, 3, 0.42, 0.95], bond: [2, 2, 0.12, 1], watch: [2, 2, 0.14, 1], ledger: [2, 2, 0.12, 1], diamond: [2, 2, 0.16, 1], jewel: [2, 2, 0.2, 1], trophy: [3, 3, 0.5, 0.9], pallet: [7, 6, 0.95, 0.74], statue: [9, 5, 0.6, 0.52] };
@@ -43,11 +44,11 @@ export class VanDock {
   load(type, opt = {}) {
     const S = this.S, run = S.run, def = LOOT[type], w = def.weight, q = opt.q ?? 1;
     const perfect = def.method === 'fragile' && q >= 0.99;
-    let value = S.level.val(type, q) * (opt.mult ?? 1) * S.greed();
+    let value = S.level.val(type, q) * (opt.mult ?? 1) * (TRIAL && type === 'trophy' ? 1 : S.greed());
     if (perfect) value *= 1.1;
     if (opt.hoop) value *= 1 + run.stats.hoopBonus;
     value = Math.round(value);
-    const plan = this._plan(w, value, opt.rest);
+    const plan = TRIAL && type === 'trophy' ? S.chase.room(w) : this._plan(w, value, opt.rest);
     if (!plan) return null;
     if (plan.pick.length) this._evict(plan.pick);
     const c = { type, value, weight: w, name: type === 'trophy' ? run.bank.trophy.name : def.name, base: S.level.val(type, 1) * (opt.mult ?? 1) };

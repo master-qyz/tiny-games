@@ -4,8 +4,10 @@ import {
   BANKS, SEC, INTEL, JOBS, LOOT, BOX_DROPS, UPGRADES, CREW, TALENTS, BIZ, IDLE, PERKS, PRESTIGE, ACHIEVEMENTS,
   METHOD_ORDER, MASTERY, masteryNeed, xpNeed, seedCash, prestigeGain,
 } from '../data/config.js';
+import { TRIAL } from '../trial/flag.js';
+import { KEY as TRIAL_KEY, dress, loadTrial, trialRun } from '../trial/log.js'; // 追逐小试玩用自己的存档和固定条件；开关关着时整段不进成品
 
-const KEY = 'vault-rush-save-v2', OLD = 'vault-rush-save-v1'; // V2 用自己的存档；第一次打开时把 V1 的进度抄过来，V1 那份不动
+const KEY = TRIAL ? TRIAL_KEY : 'vault-rush-save-v2', OLD = 'vault-rush-save-v1'; // V2 用自己的存档；第一次打开时把 V1 的进度抄过来，V1 那份不动
 const byId = (arr) => Object.fromEntries(arr.map((x) => [x.id, x]));
 const CAT = { up: byId(UPGRADES), crew: byId(CREW), talent: byId(TALENTS), biz: byId(BIZ), perk: byId(PERKS) };
 
@@ -50,12 +52,14 @@ export class State {
     this.canPersist = canWrite(this.storage);
     this.hot = false; // 宿主有热更新接口：页面换新版本时进度能带过去（main 注入）
     this.d = fresh();
+    if (TRIAL) dress(this.d);
     this._stats = null;
     this._dirty = 0;
   }
 
   // ---------- 存档 ----------
   load(raw) {
+    if (TRIAL) return loadTrial(this, raw);
     try {
       let txt = raw ?? this.storage?.getItem(KEY); if (!txt && raw === undefined && (txt = this.storage?.getItem(OLD))) this.inherited = true;
       if (!txt) return false;
@@ -228,6 +232,7 @@ export class State {
   // ---------- 行动 ----------
   /** 生成一次行动的参数包，heist / escape / settle 共用同一个对象 */
   createRun(bankId, opt = {}) {
+    if (TRIAL && !opt.bare) return trialRun(this, opt);
     const bank = BANKS[bankId], b = this.bank(bankId), st = this.stats();
     const { intel, job, jobN, jobText, jobReward } = this.intel(bankId);
     const sec = opt.sec ?? b.sec;

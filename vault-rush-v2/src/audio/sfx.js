@@ -6,6 +6,8 @@ import {
 import { INST, nearest, rawSample } from './synth.js';
 import { pitch } from './music.js';
 import { makeRng } from '../core/util.js';
+import { TRIAL } from '../trial/flag.js';
+import { trialSfx } from '../trial/stageSound.js';
 
 export const SFX = {};
 /** n 变体数 / gap 同名最小间隔 / poly 同名最大同时数 / room 混响档 0~2 / jit 音高随机 / duck [压低到, 秒] / seq 变体按顺序轮换 */
@@ -281,6 +283,7 @@ def('bust', -17, (r) => { // 手铐咔哒 + 弱音号"哇—哇—哇——"
 def('stepdone', -23, (r) => { const x = buf(0.75); hiss(x, 0, 0.05, { f: 2600, env: hump(0.01, 0.01, 0.03), g: 0.3, rng: r, rough: 0.6 }); play(x, 'pizz', 'C5', 0.02, 0.2, 0.8); play(x, 'pizz', 'F5', 0.12, 0.4, 0.9); play(x, 'vibes', 'F5', 0.12, 0.4, 0.6); play(x, 'vibes', 'A5', 0.12, 0.4, 0.4); return fade(x, 0.001, 0.15); }, { gap: 0.15, poly: 2, room: 1 });
 
 // ==================== 撤离 ====================
+if (TRIAL) trialSfx(def, { thud, metal, shards, creak, whooshy, play }); // 放在这里：排在“第一局用得到”的那一段里，进场后先合成好
 def('crash', -13, (r) => {
   const x = buf(1.15);
   thud(x, 0, r, { f: 58, d: 0.28, g: 1.2, nz: 1, nf: 700 }); hiss(x, 0, 0.42, { f: line([0, 2100], [0.42, 1000]), q: 0.45, env: perc(0.0008, 0.36), g: 1.7, rng: r, rough: 0.6, grain: 0.004 });

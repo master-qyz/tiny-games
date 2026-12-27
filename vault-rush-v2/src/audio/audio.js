@@ -8,6 +8,7 @@ import { LOOPS, LOOP_NAMES, LoopVoice, loopBuffers, loopReady, putLoop } from '.
 import { Music, TRACK_NAMES, samplesOf, warm, isWarm } from './music.js';
 import { toBuffer, track, VOICES, LAZY, putSample } from './synth.js';
 import { SR } from './dsp.js';
+import { TRIAL } from '../trial/flag.js';
 import SynthWorker from './worker.js?worker&inline';
 
 export { SFX_NAMES, LOOP_NAMES, TRACK_NAMES };
@@ -220,6 +221,7 @@ export class AudioMan {
     const mus = (n) => { for (const [i, k] of samplesOf(n)) q.push(['i', i, k]); };
     if (first) { mus(first); mus(NEXT[first]); this._q.unshift(...q); this._trim(); this._w?.postMessage(this._q); return; } // 插队：当前曲 + 下一场景的曲
     const at = SFX_NAMES.indexOf('cash'), esc = SFX_NAMES.indexOf('crash'), run = ['alarm', 'siren', 'skid', 'cartroll', 'cutting', 'drill', 'winch'];
+    if (TRIAL) run.unshift('ck_bell');
     sfx(['click', 'hover', 'tab', 'open', 'close', 'whoosh', 'board']); mus('title');
     sfx(SFX_NAMES.slice(at, esc)); loops(run); mus('heist');
     sfx(SFX_NAMES.slice(esc)); loops(LOOP_NAMES.filter((n) => !run.includes(n))); mus('escape');

@@ -5,6 +5,8 @@
 //   t.busy：手里占着别的东西（灰色提示只在停下或按键时出现）
 //   near?(px,pz) 自定义距离；auto: 按住动作键走过去即可接上（连扫）
 //   down(t) / hold(t,dt,held) / up(t,held)；prog 0..1 显示进度环
+import { TRIAL } from '../trial/flag.js';
+
 export class Interact {
   constructor(S) { this.S = S; this.list = []; this.cur = null; this.active = null; this.held = 0; this.got = false; }
   add(t) { t.pri ??= 0; t.r ??= 1.3; t.y ??= 1.8; t.mode ??= 'hold'; this.list.push(t); return t; }
@@ -33,6 +35,7 @@ export class Interact {
       const s = d - t.pri * 0.6 - ((dx * fx + dz * fz) / l) * 0.3 * Math.min(1, l) + (rd === 2 ? 2 : 0) - (t === this.cur ? 0.25 : 0);
       if (s < bs) { bs = s; best = t; best.dim = rd === 2; }
     }
+    if (TRIAL) best = S.chase.prefer(best);
     this.cur = best;
     if (!best) return;
     if (b.pressed || (b.down && best.auto && !best.dim)) {

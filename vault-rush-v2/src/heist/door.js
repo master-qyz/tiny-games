@@ -6,6 +6,9 @@ import { clamp, lerp, makeRng, smooth } from '../core/util.js';
 import { Kit, box, cyl, sphere, torus, extrude, starPts, rrect, arcPts, cachedGeo, withDetail } from '../art/kit.js';
 import { toyInst, glassMat, textTex, fitText, texMat, canvasTex } from '../art/materials.js';
 import { mix } from './looks.js';
+import { TRIAL } from '../trial/flag.js';
+import { WINDOW } from '../trial/map.js';
+import { wreckKeepOut } from '../trial/stageArt.js';
 
 const PI = Math.PI, BRASS = '#d9a441';
 export const DOOR_H = 2.02; const HEAD = 0.34; // 门扇高、门楣高
@@ -67,9 +70,10 @@ export class FrontDoor {
     const tm = texMat('fd_open', () => textTex(384, 140, (c, W, H) => fitText(c, '营业中', W / 2, H / 2 + 5, W * 0.9, 118, { color: '#fff6e0', spacing: 8 })), { transparent: true, polygonOffset: true }), tg = cachedGeo('fd_openq', () => new THREE.PlaneGeometry(0.86, 0.31)); for (const s of [1, -1]) { const q = new THREE.Mesh(tg, tm); q.position.z = s * 0.031; q.rotation.y = s > 0 ? 0 : PI; B.add(q); } this.root.add(B);
     // —— 起点与落点
     const S = this.S, G = S.grid, inz = f.z + 0.35, used = [], busy = [...S.items.loose, ...S.level.shelves, ...S.level.boxes, ...S.level.cases, ...S.level.arts, ...S.level.pallets, ...S.level.statues], folk = [...S.level.map.people.map((p) => ({ x: G.X(p.hide[0]), z: G.Z(p.hide[1]) })), ...S.crew.list.map((w) => w.home)]; // 残骸也别压在蹲着的人、等在车旁的队员身上
+    if (TRIAL) used.push(...wreckKeepOut(G, WINDOW)); // 残骸让开侧窗、脚印和卷闸落下的地方
     const clear = (x, z, w, d, yard) => { const a = [x - w / 2, z - d / 2, x + w / 2, z + d / 2], hit = (b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; for (const s of G.solids) if (hit([s.x0 + 0.02, s.z0 + 0.02, s.x1 - 0.02, s.z1 - 0.02])) return false; if (used.some(hit) || busy.some((o) => Math.abs(o.x - x) < w / 2 + 0.7 && Math.abs(o.z - z) < d / 2 + 0.7) || folk.some((o) => Math.abs(o.x - x) < w / 2 + 0.4 && Math.abs(o.z - z) < d / 2 + 0.4)) return false; if ((G.floorAt(x, z) === ',') !== yard || !G.floorAt(x, z).trim() || G.floorAt(x, z) === '#') return false; used.push(a); return true; };
     const W = this.lw, H = DOOR_H, a = 0.27, spots = (s) => { const e = s < 0 ? f.x0 : f.x1, L = []; for (const o of [0.75, 2.2, 3.8]) L.push(['lean', e + s * (o + W / 2 - 0.4), inz + 0.38, W, 0.72]); for (const [o, z] of [[1.3, 1.5], [2.9, 1.7], [0.2, 1.4], [4.6, 1.5]]) L.push(['flat', e + s * (o + W / 2 - 0.5), inz + z, W + 0.1, H * 0.8]); for (const o of [1.0, 2.8, 4.5]) L.push(['yard', e + s * (o + W / 2 - 0.4), f.z - 1.9, W, H]); return L; };
-    const pick = (s, kinds, w, d) => { for (const q of [s, -s]) for (const [k, x, z, ww, dd] of spots(q)) if (kinds.includes(k) && clear(x, z, w ?? ww, d ?? dd, k === 'yard')) return [k, x, z, q]; return ['yard', (s < 0 ? f.x0 : f.x1) + s * (1.2 + r()), f.z - 2 - r() * 0.8, s]; };
+    const pick = (s, kinds, w, d) => { for (const q of [s, -s]) for (const [k, x, z, ww, dd] of spots(q)) if (kinds.includes(k) && clear(x, z, w ?? ww, d ?? dd, k === 'yard')) return [k, x, z, q]; if (TRIAL) return ['yard', f.x1 + 1.5 + r() * 2.8, f.z - 1.9 - r() * 2.6, 1]; return ['yard', (s < 0 ? f.x0 : f.x1) + s * (1.2 + r()), f.z - 2 - r() * 0.8, s]; };
     this.body = []; const add = (mesh, i, x, y, z, to, rot, o) => this.body.push({ mesh, i, a: new THREE.Vector3(x, y, z), b: to, q: new THREE.Quaternion().setFromEuler(rot), ...o });
     for (let j = 0; j < n; j++) { // 从中间往两边分配：中间两扇飞得最远
       const i = n / 2 + (j & 1 ? -(j + 1) / 2 : j / 2), x = x0 + (i + 0.5) * W, s = i < n / 2 ? -1 : 1, mid = j < 2, [k, px, pz, sd] = pick(s, mid ? ['lean', 'flat', 'yard'] : ['flat', 'lean', 'yard']), yw = (r() - 0.5) * 0.2;

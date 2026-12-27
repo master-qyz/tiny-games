@@ -3,6 +3,8 @@ import { makeRng } from '../core/util.js';
 import { buf, SR, line, hump, perc, ring, hiss, tone, filt, drive, dc, level, loopify, SVF } from './dsp.js';
 import { alarmBell } from './sfx.js';
 import { toBuffer } from './synth.js';
+import { TRIAL } from '../trial/flag.js';
+import { trialLoops } from '../trial/stageSound.js';
 
 const TAU = Math.PI * 2;
 /** 平稳噪声段（多铺 x 秒用于首尾交叉） */
@@ -97,6 +99,7 @@ export const LOOPS = {
   // 玻璃刀：细而轻的吱吱转圈
   cutting: { lv: -31, gen: (r) => { const o = bed(1.2, r, [{ f: 2650, q: 5, g: 0.8, rough: 0.5 }, { f: 1320, q: 6, g: 0.5, rough: 0.5 }, { f: 700, q: 0.8, g: 0.18, rough: 0.7 }]); return am(loopify(o, 0.25), 5, 0.6, 1.5); } },
 };
+if (TRIAL) Object.assign(LOOPS, trialLoops(cfilt, wrap));
 export const LOOP_NAMES = Object.keys(LOOPS);
 
 const cache = new Map();

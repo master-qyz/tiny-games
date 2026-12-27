@@ -3,13 +3,16 @@ import { h } from '../core/util.js';
 import { carry } from '../core/carry.js';
 import './paper.js'; // 局内也要用纸纹变量，跟着最先加载的界面模块一起进来
 import { icon } from './icons.js';
+import { TRIAL } from '../trial/flag.js';
+import { homeGuide as trialGuide } from '../trial/help.js';
 
-const HOME = 'https://master-qyz.github.io/tiny-games/vault-rush-v2/';
+const HOME = TRIAL ? location.href.split(/[?#]/)[0] : 'https://master-qyz.github.io/tiny-games/vault-rush-v2/';
 const label = (b, on) => (on ? '退出全屏' : b.dataset.how ? '怎么全屏' : '进入全屏');
 const face = (b, on) => { b.replaceChildren(icon(on ? 'unfull' : 'full'), ...(b.dataset.text ? [h('span', label(b, on))] : [])); b.setAttribute('aria-label', label(b, on)); };
 
 /** 从主屏幕打开的三步说明 */
 function homeGuide(ctx) {
+  if (TRIAL) return trialGuide(ctx); // 小试玩不把进度挂在网址上，图标也不叫 V2
   const { state, screen: s, audio } = ctx; carry(state);
   const copy = h('button.btn.ghost', { type: 'button', onclick: async () => { let ok = true; try { await navigator.clipboard.writeText(state.exportCode()); } catch { ok = false; } audio.play(ok ? 'stepdone' : 'deny'); copy.textContent = ok ? '已复制' : '复制失败，去「设置」里手动复制'; } }, '复制存档码');
   return h('div',

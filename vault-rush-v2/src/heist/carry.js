@@ -5,6 +5,7 @@ import { clamp, damp, wrapAngle, money } from '../core/util.js';
 import { SMALL, FRONT } from './items.js';
 import { slotsOf } from './player.js';
 import { KEYCAP } from '../core/input.js';
+import { TRIAL } from '../trial/flag.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 const BAR = 0.13;
@@ -67,7 +68,7 @@ export class Carry {
     });
     loose('art', 1.4, 1.3, (l) => l.type === 'painting' || l.type === 'trophy', {
       mode: 'hold', touch: '抱起',
-      ready: (t) => { if (!t.L) return 0; const i = t.L.item; if (P().held) return busy(t, L.val(i.type, i.q)); t.busy = false; t.val = L.val(i.type, i.q); t.verb = i.type === 'trophy' ? '抱起宝物' : '抱起名画'; t.sub = `完好 ${Math.round(i.q * 100)}% · 抱着别跑别撞`; return 1; },
+      ready: (t) => { if (!t.L) return 0; const i = t.L.item; if (P().held) return busy(t, L.val(i.type, i.q)); t.busy = false; t.val = L.val(i.type, i.q); t.verb = i.type === 'trophy' ? '抱起宝物' : '抱起名画'; t.sub = `完好 ${Math.round(i.q * 100)}% · 抱着别跑别撞`; if (TRIAL && i.trophy) t.verb = '抱起镇店货'; return 1; },
       down: (t) => { t.prog = 0; }, hold: (t, dt) => { t.prog = (t.prog || 0) + dt / 0.35; P().act('grab', 0.1); if (t.prog >= 1) { t.prog = 0; const l = t.L; S.items.remove(l, true); this._takeArt(l.item, l.h.mesh); } }, up: (t) => { t.prog = 0; },
     });
     for (const a of L.arts) I.add({
@@ -80,9 +81,10 @@ export class Carry {
     const T = L.trophy;
     if (T) I.add({
       x: T.x, z: T.z, y: 2.3, r: 1.75, pri: 0.3, kind: 'trophy', touch: '取宝',
-      ready: (t) => { if (T.taken) { t.gone = true; return 0; } if (P().held) return busy(t, L.val('trophy')); t.busy = false; t.val = L.val('trophy'); t.verb = `取下「${S.run.bank.trophy.name}」`; t.sub = `抱着别跑别撞${S.alarm ? '' : ` · 惊动底座 -${Math.round(8 * S.run.stats.noise)} 秒`}`; return 1; },
+      ready: (t) => { if (T.taken) { t.gone = true; return 0; } if (P().held) return busy(t, L.val('trophy')); t.busy = false; t.val = L.val('trophy'); t.verb = `取下「${S.run.bank.trophy.name}」`; t.sub = `抱着别跑别撞${S.alarm ? '' : ` · 惊动底座 -${Math.round(8 * S.run.stats.noise)} 秒`}`; if (TRIAL) S.chase.label(t); return 1; },
       down: (t) => { t.prog = 0; }, up: (t) => { t.prog = 0; },
       hold: (t, dt) => {
+        if (TRIAL) return S.chase.lift(t, T, dt);
         t.prog += dt / 1.1; P().act('grab', 0.1);
         if (t.prog >= 1) { T.taken = true; this._takeArt({ type: 'trophy', q: 1, trophy: true }, T.mesh); S.audio.play('laser'); S.engine.shake(0.35); S.fx.emit('star', T.top, 18, { speed: 3, up: 3 }); S.ui.banner(S.run.bank.trophy.name, '镇馆之宝到手，稳稳送上车', 'gold', 1500); S.noise(8, '惊动底座', T.top); }
       },
@@ -266,7 +268,7 @@ export class Carry {
     const S = this.S, h = S.player.held; if (h?.kind !== 'art') return; const q0 = h.item.q; h.item.q = Math.max(0.3, q0 - d); if (h.item.q === q0) return;
     if (!label) h.acc = (h.acc || 0) + q0 - h.item.q;
     if (label) { S.hud?.flash('art'); S.floatP(`${label} -${Math.max(1, Math.round((q0 - h.item.q) * 100))}%`, 'bad', 0.95); }
-    else if (h.warn <= 0 && h.acc > 0.012) { h.warn = 1; S.hud?.flash('art'); S.floatP(`${why} -${Math.max(1, Math.round(h.acc * 100))}%`, 'bad', 0.95); h.acc = 0; S.audio.play('goldwobble', { vol: 0.35, rate: 1.5 }); }
+    else if (h.warn <= 0 && h.acc > 0.012) { h.warn = TRIAL && S.alarm ? 3 : 1; S.hud?.flash('art'); S.floatP(`${why} -${Math.max(1, Math.round(h.acc * 100))}%`, 'bad', 0.95); h.acc = 0; S.audio.play('goldwobble', { vol: 0.35, rate: 1.5 }); }
   }
   /** 撞墙 */
   bump(v) {
@@ -347,6 +349,7 @@ export class Carry {
       P.ch.anchors.shoulder.getWorldPosition(_a); const r = V.load('coin', { from: _a, h: h.h[h.h.length - 1], arc: 0.6, rest }); if (!r) return this._refused();
       h.h.pop(); if (!h.h.length) P.held = null; S.audio.play('unload'); S.audio.play('land', { vol: 0.5 }); this._gain(r, '+', 1); step(); this.unT = 0.18; return;
     }
+    if (TRIAL && S.chase.linger()) return; // 响铃后先等一下，让人来得及抱着扑上车
     if (h?.kind === 'art' && !h.lift) {
       const it = h.item, r = V.load(it.type, { q: it.q, trophy: it.trophy, seed: it.seed, from: h.mesh.position, h: { type: it.type, mesh: h.mesh }, dur: 0.6, arc: 0.5, spin: 0, rest }); if (!r) return this._refused();
       P.held = null; S.audio.play('unload'); S.audio.play(it.trophy ? 'rare' : it.q >= 0.99 ? 'stepdone' : 'land'); S.fx.emit('star', _a.copy(h.mesh.position), it.trophy ? 24 : 12, { speed: 3, up: 3 });

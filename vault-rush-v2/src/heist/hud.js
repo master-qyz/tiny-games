@@ -8,6 +8,8 @@ import { icon } from '../ui/icons.js';
 import { KEYCAP, MOUSECAP } from '../core/input.js';
 import { METHODS, LOOT } from '../data/config.js';
 import { FlipClock } from './clock.js';
+import { TRIAL } from '../trial/flag.js';
+import { dressHud } from '../trial/stageHud.js'; // 追逐小试玩的那一层：铃响计秒、出口标记、扑上车
 
 const _v = new THREE.Vector3(), _p = {};
 const NS = 'http://www.w3.org/2000/svg';
@@ -62,7 +64,7 @@ export class Hud {
       (E.keys = h('div.hh-keys')));
     E.flash.hidden = !st.flash; E.staV = E.sta.querySelector('.v'); for (const k of ['goal', 'arrow', 'mark']) E[k]._pt = E[k].firstChild;
     S.ui.hud.append(this.root);
-    this._buildLock(); this._holdKey = null; this._keys();
+    this._buildLock(); this._holdKey = null; this._keys(); if (TRIAL) dressHud(this);
   }
   dispose() { clearTimeout(this._lt); this.S.engine.hold.vignette = 0; this.root.remove(); }
   set(k, el, v) { if (this.c[k] === v) return false; this.c[k] = v; el.textContent = v; return true; }

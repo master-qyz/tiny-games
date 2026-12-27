@@ -5,6 +5,7 @@ import { createCharacter } from '../art/characters.js';
 import { buildCharacter } from '../art/characterParts.js';
 import { Fan } from './hazards.js';
 import { toyTier } from '../art/toyShader.js';
+import { TRIAL } from '../trial/flag.js';
 
 const _a = new THREE.Vector3(), _g = { x: 0, z: 0 };
 
@@ -55,6 +56,7 @@ export class Guards {
     const S = this.S, e = q.e, g = this.spawn(q.kind, e.x - e.s * 0.4, e.z + (Math.random() - 0.5) * 0.7); g.state = 'enter'; g.e = e; g.yaw = Math.atan2(e.s, 0); g.t = 0;
     g.speed = (1 + 0.025 * (this.wave - 1)) * (q.kind === 'swat' ? 1.05 : 0.96 + Math.random() * 0.08);
     if (e.want < 1) { e.want = 1; S.audio.play('doorbang'); S.engine.shake(0.4); S.fx.emit('dust', _a.set(e.x + e.s * 0.6, 0.6, e.z), 16, { speed: 4, up: 2 }); }
+    if (TRIAL) S.chase.squad.entered(g, q);
   }
   _chase(g) { g.state = 'alert'; g.t = 0; if (g.fan) g.fan.mesh.visible = false; this.S.audio.play('guardshout'); this.S.ui.floatAt(_a.set(g.x, 2.3, g.z), this.S.camera, '！', 'bad', 2); }
 
@@ -81,6 +83,7 @@ export class Guards {
       const g = this.list[i]; g.t += dt; g.cool = Math.max(0, g.cool - dt); const dx = P.pos.x - g.x, dz = P.pos.z - g.z, d = Math.hypot(dx, dz); let action = 'none', lean = 0;
       if (g.y > 0 || g.vy > 0) { g.vy -= 16 * dt; g.y = Math.max(0, g.y + g.vy * dt); if (g.y === 0) g.vy = 0; }
       const sp = this.base * g.speed;
+      if (TRIAL) { const p = S.chase.squad.drive(g, dt, d); if (p) { action = p.action; lean = p.lean; } } // 守门的另有一套
       switch (g.state) {
         case 'enter': moveAgent(S, g, g.e.in.x, g.e.in.z, sp, dt); if (Math.abs(g.x - g.e.x) > 1.35 || g.t > 1.4) g.state = 'chase'; break;
         case 'patrol': this._patrol(g, dt, d); break;

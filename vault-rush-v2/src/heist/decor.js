@@ -7,6 +7,8 @@ import { ToyMaterial, textTex, DISPLAY } from '../art/materials.js';
 import { makeRng } from '../core/util.js';
 import { mix } from './looks.js';
 import { Chunks } from './walls.js';
+import { TRIAL } from '../trial/flag.js';
+import { WINDOW } from '../trial/map.js';
 
 const N = 1024, Q = 256, PI = Math.PI, BRASS = '#d9a441', INK = '#2a1d1a';
 // 图集 4×4：0~3 风景 4 证书 5~7 海报 8 地图 9 钟面 10 金价牌 11 日历 12 营业时间 13 出口 14 人像 15 徽章；左上角 8px 留白
@@ -70,7 +72,7 @@ export function buildDecor(G, pal, L, bankId, tier, plan) {
     if (w.dir === 'h') {
       const kind = w.tall === 1 ? 'front' : w.tall === 2 ? 'back' : 'low', y = w.tall === 1 ? 1.42 : w.tall === 2 ? 1.72 : 0.7;
       for (let i = w.a; i <= w.b; i++) {
-        if (!free(i, w.j + 1) || G.at(i, w.j) !== '#') continue; const x = G.X(i); if (x < w.x0 + 0.9 || x > w.x1 - 0.9) continue; if (!bare(x - (kind === 'low' ? 0.42 : 0.8), w.z1, x + (kind === 'low' ? 0.42 : 0.8), w.z1 + 0.75, y - 0.45)) continue; const L2 = H[kind], n = count[kind]++; if (kind === 'low' && n % 2) continue;
+        if (!free(i, w.j + 1) || G.at(i, w.j) !== '#') continue; const x = G.X(i); if (TRIAL && w.j === WINDOW.cz && Math.abs(i - WINDOW.cx) < 2) continue; if (x < w.x0 + 0.9 || x > w.x1 - 0.9) continue; if (!bare(x - (kind === 'low' ? 0.42 : 0.8), w.z1, x + (kind === 'low' ? 0.42 : 0.8), w.z1 + 0.75, y - 0.45)) continue; const L2 = H[kind], n = count[kind]++; if (kind === 'low' && n % 2) continue;
         hang(L2[(kind === 'low' ? n / 2 : n) % L2.length], x, w.z1 + (kind === 'low' ? 0.045 : -0.012), 0, y);
         if (kind === 'front' && n % 2 === 0 && tier > 0 && bare(x - 1.7, w.z1, x + 1.7, w.z1 + 1.1, 0)) hang('rope', x, w.z1, 0, 0); else if (kind !== 'low' && n % 5 === 3 && bare(x + 0.7, w.z1, x + 1.15, w.z1 + 0.5, 0)) hang('ext', x + 0.92, w.z1, 0, 0);
       }

@@ -4,6 +4,7 @@ import { LOOT } from '../data/config.js';
 import { clamp, damp, dampAngle, wrapAngle } from '../core/util.js';
 import { createCharacter } from '../art/characters.js';
 import { gearLevels } from '../data/stages.js';
+import { TRIAL } from '../trial/flag.js';
 
 const _p = new THREE.Vector3();
 // 剪影只是一块平涂的影子：用几何体末尾附带的粗替身（和投影用的是同一份，见 art/characters.js），省下整个主角的面数
@@ -98,8 +99,8 @@ export class Player {
     const mag = Math.min(1, Math.hypot(mx, mz)), load = this.load;
     // 体力
     // 触屏摇杆推到底等于奔跑：抱着名画/宝物/金塔时不触发，免得误伤
-    const soft = inp.touch && inp.stick?.active && (this.held?.kind === 'art' || this.held?.kind === 'stack');
-    if (soft && inp.run && !this._softTold && mag > 0.9) { this._softTold = true; S.floatP('抱稳了走，先不跑', 'info', 0.8); }
+    const soft = TRIAL && S.chase.carrying ? true : inp.touch && inp.stick?.active && (this.held?.kind === 'art' || this.held?.kind === 'stack');
+    if (soft && inp.run && !this._softTold && mag > 0.9) { this._softTold = true; S.floatP(TRIAL ? '抱稳了走' : '抱稳了走，先不跑', 'info', 0.8); }
     const want = ctl && inp.run && !soft && mag > 0.3 && !this.winded && !(this.held?.charge > 0) && !this.busy;
     this.running = want && this.stamina > 0;
     if (this.running) { this.stamina -= st.staminaDrain * (1 + load / 90) * dt; if (this.stamina <= 0) { this.stamina = 0; this.winded = true; } }
@@ -141,7 +142,8 @@ export class Player {
   // ---------- 被抓 ----------
   caught(guard) {
     const S = this.S; if (this.inv > 0 || this.grab || S.phase !== 'play') return false;
-    S.run.grabs++; S.cancelBusy(); S.carry.scatter(guard);
+    if (TRIAL && S.chase.block(guard)) return false; // 镇店货替人挡了一下
+    S.run.grabs++; S.cancelBusy(); if (TRIAL) S.chase.spill(); S.carry.scatter(guard);
     S.audio.play('grabbed'); S.engine.shake(0.6); S.hitStop(0.12);
     if (this.hearts <= 0) { S.busted(guard); return true; }
     this.hearts--; this.grab = { t: 0, dur: 1.5 * this.st.stun, guard };
