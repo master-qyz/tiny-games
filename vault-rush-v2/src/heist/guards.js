@@ -4,9 +4,12 @@ import { clamp, damp, dampAngle } from '../core/util.js';
 import { createCharacter } from '../art/characters.js';
 import { buildCharacter } from '../art/characterParts.js';
 import { Fan } from './hazards.js';
+import { toyTier } from '../art/toyShader.js';
 
 const _a = new THREE.Vector3(), _g = { x: 0, z: 0 };
 
+/** 高档里成群的小人（保安、帮手）按中档建模：同屏最多十几个，镜头在二十米外，看不出差别，面数省一半。极致档照旧 */
+export const lean = (S, fn) => { const { lod } = toyTier; if (S.engine.tier === 2) toyTier.lod = 0.74; try { return fn(); } finally { toyTier.lod = lod; } };
 /** 通用小人移动：朝 (tx,tz) 走，滑墙，遇圆柱障碍侧滑 */
 export function moveAgent(S, a, tx, tz, speed, dt, skip = 'door') {
   const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz);
@@ -29,10 +32,10 @@ export class Guards {
     this._warm();
   }
   /** 趁黑幕把特警和这一关用得到的几种保安长相先建好模（同款有缓存），破门那一刻就只剩复制顶点。不碰随机数，也不进场景 */
-  _warm() { buildCharacter('swat').dispose(); const n = Math.min(10, 4 + this.S.run.bankId + Math.floor(this.S.run.sec / 4)); for (let i = 1; i <= n; i++) buildCharacter('guard', undefined, i).dispose(); }
+  _warm() { lean(this.S, () => { buildCharacter('swat').dispose(); const n = Math.min(10, 4 + this.S.run.bankId + Math.floor(this.S.run.sec / 4)); for (let i = 1; i <= n; i++) buildCharacter('guard', undefined, i).dispose(); }); }
   get alive() { return this.list.length; }
   spawn(kind, x, z) {
-    const S = this.S, ch = createCharacter({ kind, seed: this.list.length + 1 }); S.scene.add(ch.root); ch.root.position.set(x, 0, z);
+    const S = this.S, ch = lean(S, () => createCharacter({ kind, seed: this.list.length + 1 })); S.scene.add(ch.root); ch.root.position.set(x, 0, z);
     const g = { ch, kind, x, z, vx: 0, vz: 0, yaw: 0, state: 'chase', t: 0, stun: 0, y: 0, vy: 0, id: Math.random(), think: Math.random() * 0.3, tx: x, tz: z, speed: 1, cool: 0.4, bored: 0 };
     this.list.push(g); return g;
   }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp } from '../core/util.js';
 import { createCharacter } from '../art/characters.js';
 import { runnerCap } from '../data/config.js';
-import { moveAgent } from './guards.js';
+import { moveAgent, lean } from './guards.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const LINES = { runner: ['来了来了！', '这趟满载！', '腿要断了……'], muscle: ['小意思。', '再来十根！', '哼哧……'], smith: ['听，咔哒。', '老型号了。', '手感不错。'] };
@@ -17,7 +17,7 @@ export class Crew {
     if (c.smith > 0) add('smith', 1, c.smith);
   }
   _add(kind, lv, i) {
-    const S = this.S, ch = createCharacter({ kind, seed: i + 3 }), k = this.list.length, x = S.grid.van.x + 2.6 + (k % 2) * 0.9, z = S.grid.van.rear + 0.6 + Math.floor(k / 2) * 0.9; S.scene.add(ch.root);
+    const S = this.S, ch = lean(S, () => createCharacter({ kind, seed: i + 3 })), k = this.list.length, x = S.grid.van.x + 2.6 + (k % 2) * 0.9, z = S.grid.van.rear + 0.6 + Math.floor(k / 2) * 0.9; S.scene.add(ch.root);
     this.list.push({ kind, lv, ch, x, z, vx: 0, vz: 0, yaw: 0, state: 'idle', t: 0.4 + k * 0.35, bag: [], hold: [], cap: kind === 'runner' ? runnerCap(lv) : kind === 'muscle' ? 1 + Math.floor(lv / 2) : 4, speed: (kind === 'muscle' ? 3.3 : 3.9) * (1 + lv * 0.02), scare: 0, path: null, stuck: 0, home: { x, z } });
   }
   field() { const S = this.S; if (!S.vanField) S.vanField = S.grid.distField(S.grid.van.x, S.grid.van.rear + 1.4, 0.42); return S.vanField; }

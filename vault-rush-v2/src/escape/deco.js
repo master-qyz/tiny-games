@@ -62,7 +62,8 @@ export class Deco {
       for (let s = s0 + 2; s < s0 + CHUNK; s += 4) put('fence', s, sd * (T.half(s) + 13), -2.15, 0); if (rng.chance(0.5)) { const s = s0 + rng.range(6, 30), n = rng.int(1, 4); for (let i = 0; i < n; i++) put('hay', s + i * 2.6 + rng.range(-0.6, 0.6), sd * (T.half(s) + rng.range(15, 24)), -2.5, rng.range(0, 3)); }
       for (let i = 0; i < 3; i++) put(i ? 'dry' : 'shrub', s0 + rng.range(0, CHUNK), sd * (T.half(s0) + rng.range(4, 10)), -0.35 - 0.6 * i, rng.range(0, 6), rng.range(0.8, 1.6));
     } else if (key === 'harbor' && zone === 'quay') {
-      for (let s = s0 + 10; s < s0 + CHUNK; s += 18) put('rope', s, T.half(s) + 6.9, 0.02, 0); if (rng.chance(0.5)) put('barrels', s0 + rng.range(4, 36), T.half(s0) + rng.range(3, 6), 0, rng.range(0, 6)); for (let i = 0; i < 2; i++) if (rng.chance(0.4)) { const s = s0 + rng.range(4, 36); put(rng.pick(['pallet', 'barrels']), s, -(T.half(s) + 3.2), 0, rng.range(-0.3, 0.3)); }
+      const put1 = (n, s, ...a) => { if (free(s)) put(n, s, ...a); };
+      for (let s = s0 + 10; s < s0 + CHUNK; s += 18) put1('rope', s, T.half(s) + 6.9, 0.02, 0); if (rng.chance(0.5)) put1('barrels', s0 + rng.range(4, 36), T.half(s0) + rng.range(3, 6), 0, rng.range(0, 6)); for (let i = 0; i < 2; i++) if (rng.chance(0.4)) { const s = s0 + rng.range(4, 36); put1(rng.pick(['pallet', 'barrels']), s, -(T.half(s) + 3.2), 0, rng.range(-0.3, 0.3)); }
     } else if (zone === 'sea') { for (const sd of [-1, 1]) for (let s = s0 + 2; s < s0 + CHUNK; s += 4) if (this.on.brail) put('brail', s, sd * (T.half(s) + 1.15), 0.42, 0); }
     else if (key === 'canyon' && zone === 'rock') {
       for (let i = 0; i < 4; i++) put('dry', s0 + rng.range(0, CHUNK), -(T.half(s0) + rng.range(1.5, 2.6)), -0.08, rng.range(0, 6), rng.range(0.7, 1.3)); for (let i = 0; i < 2; i++) put('dry', s0 + rng.range(0, CHUNK), T.half(s0) + rng.range(1.9, 2.3), -0.12, rng.range(0, 6), rng.range(0.6, 1));

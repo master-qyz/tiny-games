@@ -203,7 +203,7 @@ export class Garage {
     else if (cat === 'talent' || cat === 'perk') { this.player.do('cheer', 1.2); this.fx.emit('star', P(at.x, 1.5, at.z), 16, { speed: 2.6, up: 3.2 }); this.rig.kick(0.05); }
     else if (cat === 'bank') { this.rig.kick(0.1); const p = this.set.board.pos(id); this.fx.emit('confetti', P(p.x, p.y + 0.8, p.z + 0.5), 60, { speed: 3.4, up: 3.4 }); this.player.do('cheer', 1.6); this.lookBank(id); }
     else if (cat === 'depart') { this.vanGo = 0.001; this.rig.kick(0.08); }
-    else if (cat === 'prestige') { this.rig.kick(0.14); this.fx.emit('confetti', P(0, 4, 0), 120, { speed: 7, up: 4 }); this.fx.emit('cash', P(SPOT.pile[0], 1, SPOT.pile[2]), 60, { speed: 6, up: 6 }); }
+    else if (cat === 'prestige') { this.rig.kick(0.14); this.vanShow.puff(26); this.fx.emit('confetti', P(0, 4, 0), 120, { speed: 7, up: 4 }); this.fx.emit('cash', P(SPOT.pile[0], 1, SPOT.pile[2]), 60, { speed: 6, up: 6 }); }
   }
   /** 结算时钞票从天上落到堆上 */
   rain(n = 4) { const [x, , z] = SPOT.pile; if (this.outcome === 'result' && this.tab === 'result' && Math.random() < 0.12) this.player.do('cheer', 1); for (let i = 0; i < n; i++) this.fx.emit('cash', _p.set(x + (Math.random() - 0.5) * 2.2, 3.6 + Math.random(), z + (Math.random() - 0.5) * 1.8), 1, { speed: 0.7, up: -0.6, life: 1.1 }); }

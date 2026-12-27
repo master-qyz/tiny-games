@@ -17,7 +17,10 @@ export class InstCull {
     }
     this.c = b.getCenter(new THREE.Vector3()); this.r = b.getSize(new THREE.Vector3()).length() / 2;
   }
-  color() { return (this.tint ||= new Float32Array(this.cap * 3).fill(1)); }
+  color() {
+    if (!this.tint) { this.tint = new Float32Array(this.cap * 3).fill(1); for (const im of this.meshes) im.instanceColor ||= tones(1); } // 先占个位：预编译要按“带颜色”的样子编，不然头一次画到时才编，会卡一下
+    return this.tint;
+  }
   /**
    * @param key 每个镜头各用一份缓冲（'main' | 'mirror' | 'reflect'），免得同一帧里改写正在用的数据
    * @param sun 有值时 sun.hit(x,y,z,r) 判断是否落在阴影贴图范围里

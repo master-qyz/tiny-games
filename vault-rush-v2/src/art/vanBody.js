@@ -26,7 +26,9 @@ export const vanSurf = (Z0) => new Loaf({ W: 1, zf: 2.5, zb: Z0 - 0.6, df: 0.62,
  */
 export function plan(L) {
   const s = (id) => stageOf(id, L[id] || 0), cs = s('cargo'), ts = s('tires'), ext = Math.min(0.9, (L.cargo || 0) * 0.07), Z0 = -2.5 - ext, R = [0.4, 0.43, 0.5, 0.5][ts], AR = [0.5, 0.52, 0.585, 0.585][ts], six = cs >= 4, z2 = Z0 + AR + 0.075;
-  return { L, cs, ts, es: s('engine'), as: s('armor'), ns: s('nitro'), os: s('oil'), ext, Z0, R, AR, ww: [0.25, 0.33, 0.41, 0.41][ts], wx: [0.85, 0.89, 0.965, 0.965][ts], lift: [0, 0.03, 0.15, 0.15][ts], ax: six ? [z2 + Math.max(0.96, 2 * R + 0.075), z2] : [-1.5 - ext * 0.75], truck: cs >= 5, tw: 1.13,
+  return { L, cs, ts, es: s('engine'), as: s('armor'), ns: s('nitro'), os: s('oil'), ext, Z0, R, AR, ww: [0.25, 0.33, 0.41, 0.41][ts], wx: [0.85, 0.89, 0.965, 0.965][ts], lift: [0, 0.03, 0.15, 0.15][ts], ax: six ? [z2 + Math.max(0.96, 2 * R + 0.075), z2] : [-1.5 - ext * 0.75], truck: cs >= 5, tw: 1.13, beam: (L.armor || 0) >= 7, cab: s('engine') < 2 && s('armor') < 5,
+    bare: s('armor') < 2, sideFree: s('engine') < 3, noseFree: s('engine') < 4, noScoop: s('engine') < 2, // 车身建模只问“这块地方空不空”，别直接读等级：车库里换别的件时车身就能原样沿用
+   
     rk0: Z0 + 0.66, rk1: 0.46, deck: cs >= 5 ? 2.72 : 2.335, sh: cs >= 5 ? 2.72 : 2.27, top: cs >= 5 ? 2.72 : cs >= 3 ? 2.67 + Math.min(2, L.cargo - 7) * 0.035 : 2.345 }; // 屋顶别再高了：追车时镜头要越过它看前面的路
 }
 const lean = (n) => (lodKey() ? n : (n + 1) >> 1); // 低画质弧线减半
@@ -55,9 +57,9 @@ export function buildShell(k, g, S, Q) {
     if (!Q.ts) for (const [i, a] of archLines(S, Q, AR + 0.012).entries()) { k.add(bead(S, f(a), { w: 0.034, h: 0.05 }), C.red, 'paint', { ao: 0 }); k.add(bead(S, f(archLines(S, Q, AR + 0.036)[i]), { w: 0.01, h: 0.036, n: 3 }), C.chr, 'chrome', { ao: 0 }); }
     // 腰线镀铬条、下沿黑胶条、冲压筋、铆钉
     k.add(bead(S, f([[Q.truck ? uB : uE, BELT], [U(1.99), BELT]]), { w: 0.026, h: 0.024, step: 0.3 }), C.chr, 'chrome', { ao: 0 });
-    for (const [a, b] of [[uE, U(Q.ax.at(-1) - AR - 0.05)], [U(Q.ax[0] + AR + 0.05), U(FR - AR - 0.06)]]) if (Math.abs(a - b) > 0.06 && Q.as < 2) k.add(bead(S, f([[a, 0.462], [b, 0.462]]), { w: 0.035, h: 0.022, step: 0.4 }), C.rub, 'rubber', { ao: 0 });
+    for (const [a, b] of [[uE, U(Q.ax.at(-1) - AR - 0.05)], [U(Q.ax[0] + AR + 0.05), U(FR - AR - 0.06)]]) if (Math.abs(a - b) > 0.06 && Q.bare) k.add(bead(S, f([[a, 0.462], [b, 0.462]]), { w: 0.035, h: 0.022, step: 0.4 }), C.rub, 'rubber', { ao: 0 });
     if (!Q.truck) for (const y of [1.335, 1.985]) k.add(bead(S, f([[uE - 0.06, y], [uB + 0.08, y]]), { w: 0.018, h: 0.009, step: 0.4 }), C.cream, 'paint', { ao: 0 });
-    if (Q.as < 2) studs(k, S, f([[uE - 0.03, 0.52], [uE - 0.03, 1.12]]), 0.12, 0.012, C.chr); if (bare) { studs(k, S, f([[uE - 0.03, 1.27], [uE - 0.03, 2.0]]), 0.12, 0.012, C.chr); studs(k, S, f([[uB + 0.03, 1.27], [uB + 0.03, 2.0]]), 0.12, 0.012, C.chr); }
+    if (Q.bare) studs(k, S, f([[uE - 0.03, 0.52], [uE - 0.03, 1.12]]), 0.12, 0.012, C.chr); if (bare) { studs(k, S, f([[uE - 0.03, 1.27], [uE - 0.03, 2.0]]), 0.12, 0.012, C.chr); studs(k, S, f([[uB + 0.03, 1.27], [uB + 0.03, 2.0]]), 0.12, 0.012, C.chr); }
     // 圆窗、门窗：胶条 + 镀铬压条 + 玻璃
     if (bare) { k.add(bead(S, f(port), { w: 0.034, h: 0.03, closed: true }), C.chr, 'chrome', { ao: 0 }); k.add(panel(S, f(circle2(U(Z0 + 0.72), 1.66, 0.205, 24)), { lift: -0.03, edge: 0 }), glassTint, 'glassy', { ao: 0 }); }
     k.add(bead(S, f(win), { w: 0.024, h: 0.016, closed: true }), C.rub, 'rubber', { ao: 0 }); g.add(panel(S, f(win), { lift: -0.018, edge: 0 }), '#ffffff', 'glassy', { ao: 0 });
@@ -65,13 +67,13 @@ export function buildShell(k, g, S, Q) {
     // 门把手、合页、油箱盖、侧灯、百叶
     k.at(mount(S, s * U(1.0), 1.06), (q) => { q.add(box(0.07, 0.045, 0.012, 0.005), C.chr, 'chrome', { ao: 0 }); q.add(tube([[-0.07, 0, 0.012], [-0.06, 0, 0.035], [0.05, 0, 0.038], [0.075, 0, 0.026]], 0.013, 8, 6), C.chr, 'chrome', { ao: 0 }); });
     for (const y of [0.98, 1.44]) k.at(mount(S, s * U(1.935), y), (q) => q.add(capsule(0.014, 0.06, 3, 7), C.chr, 'chrome', { z: 0.012, ao: 0 }));
-    if (s > 0 && Q.as < 2) k.at(mount(S, U(0.42), 1.02), (q) => { q.add(lathe([[0.082, 0], [0.082, 0.012], [0.06, 0.024], [0, 0.028]], 18, 0.004), C.chr, 'chrome', { rx: HPI, ao: 0 }); q.add(box(0.07, 0.016, 0.014, 0.004), C.ink, 'satin', { z: 0.03, rz: 0.5, ao: 0 }); });
-    k.at(mount(S, s * U(0.64), 0.72), (q) => lampDot(q, 0.032, '#ff9a1a', 'warm')); if (Q.as < 2 && Q.ax.length < 2) k.at(mount(S, s * (uE - 0.16), 0.72), (q) => lampDot(q, 0.032, '#e0200c', 'lit'));
+    if (s > 0 && Q.bare) k.at(mount(S, U(0.42), 1.02), (q) => { q.add(lathe([[0.082, 0], [0.082, 0.012], [0.06, 0.024], [0, 0.028]], 18, 0.004), C.chr, 'chrome', { rx: HPI, ao: 0 }); q.add(box(0.07, 0.016, 0.014, 0.004), C.ink, 'satin', { z: 0.03, rz: 0.5, ao: 0 }); });
+    k.at(mount(S, s * U(0.64), 0.72), (q) => lampDot(q, 0.032, '#ff9a1a', 'warm')); if (Q.bare && Q.ax.length < 2) k.at(mount(S, s * (uE - 0.16), 0.72), (q) => lampDot(q, 0.032, '#e0200c', 'lit'));
     // 镀铬圆后视镜：长臂架在门柱上
     const m = S.at(s * U(1.98), 1.3, new THREE.Vector3()); k.add(tube([[m.x, m.y, m.z], [m.x + 0.12 * s, m.y + 0.05, m.z + 0.12], [m.x + 0.22 * s, m.y + 0.26, m.z + 0.14]], 0.012, 8, 6), C.chr, 'chrome', { ao: 0 }); k.add(tube([[m.x, m.y + 0.2, m.z - 0.05], [m.x + 0.1 * s, m.y + 0.22, m.z + 0.06], [m.x + 0.22 * s, m.y + 0.24, m.z + 0.14]], 0.009, 6, 5), C.chr, 'chrome', { ao: 0 });
     k.at({ x: m.x + 0.23 * s, y: m.y + 0.33, z: m.z + 0.14, ry: -0.18 * s }, (q) => { q.add(lathe([[0, 0.05], [0.05, 0.045], [0.088, 0.02], [0.098, -0.012], [0.09, -0.02]], 18, 0, { smooth: true }), C.chr, 'chrome', { rx: HPI, ao: 0 }); q.add(cyl(0.09, 0.09, 0.006, 18, 0), '#5d7f86', 'glassy', { rx: HPI, z: -0.018, ao: 0 }); });
     // 门下踏板
-    if (Q.es < 3) k.add(box(0.12, 0.035, 0.5, 0.012), C.rub, 'rubber', { x: 0.985 * s, y: 0.44, z: 0.52 }); if (Q.es < 3) k.add(box(0.015, 0.03, 0.5, 0.004), C.chr, 'chrome', { x: 1.047 * s, y: 0.442, z: 0.52, ao: 0 });
+    if (Q.sideFree) k.add(box(0.12, 0.035, 0.5, 0.012), C.rub, 'rubber', { x: 0.985 * s, y: 0.44, z: 0.52 }); if (Q.sideFree) k.add(box(0.015, 0.03, 0.5, 0.004), C.chr, 'chrome', { x: 1.047 * s, y: 0.442, z: 0.52, ao: 0 });
   }
   // —— 车头：红脸奶油 V 字，中间不断开
   const W = uDoor, n = 18, sw = Array.from({ length: n + 1 }, (_, i) => { const u = -W + (2 * W * i) / n; return [u, swoop(u, U(2.02))]; }), hx = S.ux(0.665), lamp = (s) => circle2(s * hx, 0.86, 0.165, 22), archF = (s) => { const a0 = Math.acos((1.945 - FR) / AR), a1 = Math.asin((0.45 - AY) / AR), o = arch2(S, FR, AY, AR, a0, a1, 6); return s > 0 ? o : flip2(o).reverse(); };
@@ -89,7 +91,7 @@ export function buildShell(k, g, S, Q) {
     // 雨刷：贴着玻璃弧面
     const a = [s * 0.3, 1.36], b = [s * 0.56, 1.62]; k.at(mount(S, a[0], a[1] - 0.03, 0.02), (q) => q.add(cyl(0.02, 0.016, 0.04, 10, 0.004), C.chr, 'chrome', { rx: HPI, ao: 0 })); k.add(bead(S, [a, b], { w: 0.007, h: 0.012, lift: 0.03, n: 3 }), C.chr, 'metal', { ao: 0 }); k.add(bead(S, [[b[0] - s * 0.2, b[1] - 0.17], [b[0] + s * 0.12, b[1] + 0.14]], { w: 0.007, h: 0.02, lift: 0.008, n: 3 }), C.rub, 'rubber', { ao: 0 });
   }
-  if (Q.es < 4) k.at(mount(S, 0, 1.03, 0.006), (q) => { q.add(lathe([[0.158, 0], [0.16, 0.02], [0.145, 0.032], [0.13, 0.02], [0.125, 0]], 26, 0.003, { smooth: true }), C.gold, 'gold', { rx: HPI, ao: 0 }); q.add(cyl(0.128, 0.128, 0.02, 24, 0.002), C.red, 'gloss', { rx: HPI, ao: 0 }); q.add(box(0.028, 0.18, 0.016, 0.005), C.cream, 'gloss', { z: 0.016, ao: 0 }); q.add(tube([[0.055, 0.05, 0], [0.02, 0.072, 0], [-0.045, 0.058, 0], [-0.045, 0.012, 0], [0.045, -0.012, 0], [0.045, -0.058, 0], [-0.02, -0.072, 0], [-0.055, -0.05, 0]], 0.014, 20, 6), C.cream, 'gloss', { z: 0.018, ao: 0 }); });
+  if (Q.noseFree) k.at(mount(S, 0, 1.03, 0.006), (q) => { q.add(lathe([[0.158, 0], [0.16, 0.02], [0.145, 0.032], [0.13, 0.02], [0.125, 0]], 26, 0.003, { smooth: true }), C.gold, 'gold', { rx: HPI, ao: 0 }); q.add(cyl(0.128, 0.128, 0.02, 24, 0.002), C.red, 'gloss', { rx: HPI, ao: 0 }); q.add(box(0.028, 0.18, 0.016, 0.005), C.cream, 'gloss', { z: 0.016, ao: 0 }); q.add(tube([[0.055, 0.05, 0], [0.02, 0.072, 0], [-0.045, 0.058, 0], [-0.045, 0.012, 0], [0.045, -0.012, 0], [0.045, -0.058, 0], [-0.02, -0.072, 0], [-0.055, -0.05, 0]], 0.014, 20, 6), C.cream, 'gloss', { z: 0.018, ao: 0 }); });
   k.add(panel(S, rect2(-0.35, 0.575, 0.35, 0.735, 0.075, 5), { lift: 0.004, edge: 0.004, deep: 0.01 }), '#1c1314', 'satin', { ao: 0 }); k.add(bead(S, rect2(-0.35, 0.575, 0.35, 0.735, 0.075, 5), { w: 0.016, h: 0.022, closed: true, step: 0.08 }), C.chr, 'chrome', { ao: 0 }); for (let i = 0; i < 4; i++) k.add(bead(S, [[-0.33, 0.605 + i * 0.033], [0.33, 0.605 + i * 0.033]], { w: 0.008, h: 0.018, lift: 0.004, n: 3, step: 0.1 }), C.chr, 'chrome', { ao: 0 });
   // 遮阳帽檐：红漆，从挡风玻璃上沿挑出来
   { const n = 14, pos = [], q = new THREE.Vector3(), N = new THREE.Vector3(), W2 = S.ux(0.86); for (let i = 0; i <= n; i++) { const u = -W2 + (2 * W2 * i) / n; S.at(u, 2.035, q); S.normal(u, 2.035, N); const d = 0.2 - 0.05 * (u / W2) ** 2; pos.push([q.clone().addScaledVector(N, 0.005), q.clone().add(new THREE.Vector3(N.x * d * 0.6, -0.055, d)), N.clone()]); } const vis = new Sheet((u, v, o) => { const f = Math.min(n - 1e-4, Math.max(0, u * n)), i = f | 0, t = f - i, a = pos[i], b = pos[i + 1], e = v; o.lerpVectors(a[0], a[1], e); q.lerpVectors(b[0], b[1], e); o.lerp(q, t); o.y += 0.035 * Math.sin(e * PI); });
@@ -172,7 +174,7 @@ export function buildRoof(k, S, Q) {
   k.add(box(0.16, 0.03, 0.34, 0.012), C.chr, 'chrome', { y: 2.29, z: Z0 + 0.75, ao: 0 }); k.add(box(0.12, 0.03, 0.29, 0.012), '#ffe2a0', 'warm', { y: 2.275, z: Z0 + 0.75, ao: 0 }); // 车厢顶灯
   k.add(box(0.76, 0.05, 0.07, 0.016), C.visor, 'paint', { y: 2.335, z: Z0 + 0.03, ao: 0 }); // 尾檐示宽灯座
   // 光头送奶车：驾驶室顶上立着大奶瓶，屋顶一对蘑菇通风帽
-  if (Q.es < 2 && Q.rank === 0) k.at({ y: 2.33, z: 1.28 }, (q) => { q.add(cyl(0.2, 0.17, 0.05, 16, 0.015), C.red, 'paint', { ao: 0 }); q.add(lathe([[0.135, 0.02], [0.15, 0.06], [0.15, 0.27], [0.075, 0.4], [0.07, 0.47], [0.085, 0.49]], 18, 0.01, { smooth: true }), '#fffaf0', 'gloss', { ao: 0 }); q.add(cyl(0.09, 0.085, 0.045, 16, 0.012), C.red, 'gloss', { y: 0.51, ao: 0 }); q.add(cyl(0.1515, 0.1515, 0.07, 18, 0), C.teal, 'gloss', { y: 0.17, ao: 0 }); });
+  if (Q.noScoop && Q.rank === 0) k.at({ y: 2.33, z: 1.28 }, (q) => { q.add(cyl(0.2, 0.17, 0.05, 16, 0.015), C.red, 'paint', { ao: 0 }); q.add(lathe([[0.135, 0.02], [0.15, 0.06], [0.15, 0.27], [0.075, 0.4], [0.07, 0.47], [0.085, 0.49]], 18, 0.01, { smooth: true }), '#fffaf0', 'gloss', { ao: 0 }); q.add(cyl(0.09, 0.085, 0.045, 16, 0.012), C.red, 'gloss', { y: 0.51, ao: 0 }); q.add(cyl(0.1515, 0.1515, 0.07, 18, 0), C.teal, 'gloss', { y: 0.17, ao: 0 }); });
   if (!Q.cs) for (const z of [-0.5, -1.35]) k.at({ y: 2.35, z }, (q) => { q.add(cyl(0.1, 0.09, 0.07, 14, 0.01), C.chr, 'chrome', { ao: 0 }); q.add(lathe([[0.15, 0.03], [0.15, 0.05], [0.09, 0.09], [0, 0.1]], 16, 0.006, { smooth: true }), C.chr, 'chrome', { ao: 0 }); });
 }
 /** 屋顶涂装：条纹（几何）写进 k，图案贴字写进 list。T 为曲面（弧顶或平顶），宽 ±w，前后 [z0, z1] */
@@ -193,7 +195,7 @@ export function buildBumper(k, S, Q) {
 }
 /** 尾部：保险杠踏板 + 尾灯组（会随刹车变亮，单独一块） */
 export function buildTail(k, lit, Q) {
-  const { Z0 } = Q, z = Z0 - 0.1, i0 = k.pos.length / 3; if (Q.L.armor < 7) k.add(extrude(rrect(1.98, 0.13, 0.05, 4), 0.14, 0.03), C.chr, 'chrome', { y: 0.45, z, ao: 0 }); k.add(box(1.2, 0.02, 0.15, 0.006), C.rub, 'rubber', { y: 0.52, z, ao: 0 }); for (let i = 0; i < 6; i++) k.add(box(0.024, 0.012, 0.13, 0), '#4a3d3f', 'rubber', { x: -0.5 + i * 0.2, y: 0.533, z, ao: 0 });
+  const { Z0 } = Q, z = Z0 - 0.1, i0 = k.pos.length / 3; if (!Q.beam) k.add(extrude(rrect(1.98, 0.13, 0.05, 4), 0.14, 0.03), C.chr, 'chrome', { y: 0.45, z, ao: 0 }); k.add(box(1.2, 0.02, 0.15, 0.006), C.rub, 'rubber', { y: 0.52, z, ao: 0 }); for (let i = 0; i < 6; i++) k.add(box(0.024, 0.012, 0.13, 0), '#4a3d3f', 'rubber', { x: -0.5 + i * 0.2, y: 0.533, z, ao: 0 });
   k.both((q, s) => { q.add(box(0.05, 0.09, 0.22, 0.012), '#3a3335', 'metal', { x: 0.55 * s, y: 0.44, z: Z0 + 0.03, ao: 0 });
     // 尾灯三连：镀铬座子里红、橙、白
     q.add(box(0.33, 0.125, 0.05, 0.03), C.chr, 'chrome', { x: 0.75 * s, y: 0.6, z: Z0 - 0.055, ao: 0 });
@@ -251,8 +253,8 @@ export function decalGeo(S, Q, extra = []) {
     else out.push(flatDecal(s * 1.2335, 1.575, -0.42, s * HPI, 1.52, 1.52 * SG, 'sign'));
     if (Q.as < 5) { const d = s * U(1.26), r = rank ? 0.19 : 0.15; out.push(skinDecal(S, d - r, 0.99 - r, d + r, 0.99 + r, 'badge', { step: 0.1 })); }
     // 腰间长条：火焰从前轮拱上方往后舔，战车是警示纹，金车是卷草；装了侧甲就只留露在外面的
-    if (rank === 2) { const u0 = 0.012, u1 = U(-0.75), v0 = 0.55, v1 = 1.34, o = [[u0, 1.045], [U(0.94), 1.045], [U(0.86), 0.55], [Q.as >= 2 ? U(0.5) : u1, 0.55], [Q.as >= 2 ? U(0.5) : u1, 1.34], [u0, 1.34]]; out.push(skinDecal(S, s * u0, v0, s * u1, v1, 'strip', { back: s < 0, step: 0.12, out: s > 0 ? o : flip2(o) })); }
-    else if (rank === 4 && Q.as < 2) out.push(skinDecal(S, s * U(0.6), 0.84, s * U(Q.ax[0] + Q.AR + 0.12), 1.12, 'strip', { back: s < 0 })); else if (rank === 1 && Q.as < 2) out.push(skinDecal(S, s * U(0.72), 0.62, s * U(Q.ax[0] + Q.AR + 0.04), 1.16, 'strip', { back: s < 0 }));
+    if (rank === 2) { const u0 = 0.012, u1 = U(-0.75), v0 = 0.55, v1 = 1.34, o = [[u0, 1.045], [U(0.94), 1.045], [U(0.86), 0.55], [!Q.bare ? U(0.5) : u1, 0.55], [!Q.bare ? U(0.5) : u1, 1.34], [u0, 1.34]]; out.push(skinDecal(S, s * u0, v0, s * u1, v1, 'strip', { back: s < 0, step: 0.12, out: s > 0 ? o : flip2(o) })); }
+    else if (rank === 4 && Q.bare) out.push(skinDecal(S, s * U(0.6), 0.84, s * U(Q.ax[0] + Q.AR + 0.12), 1.12, 'strip', { back: s < 0 })); else if (rank === 1 && Q.bare) out.push(skinDecal(S, s * U(0.72), 0.62, s * U(Q.ax[0] + Q.AR + 0.04), 1.16, 'strip', { back: s < 0 }));
   }
   if (Q.as < 4) out.push(flatDecal(0, 0.485, 2.628, 0, 0.44, 0.165, 'plate')); out.push(flatDecal(0, 0.595, Z0 - 0.054, PI, 0.42, 0.158, 'plate'), flatDecal(0, 1.72, 0.745, PI, 0.66, 0.247, 'care'));
   return mergeDecals(out);

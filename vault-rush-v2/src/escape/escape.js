@@ -42,7 +42,7 @@ const _p = new THREE.Vector3();
 const INTRO = 1.9;
 const BITS = [['bit_bumper', carBumper], ['bit_wheel', carWheel], ['bit_panel', carPanel]];
 const RING = [[-9, 1.2], [8.5, 3.4], [-4.5, 5.4], [-13.5, -1.6], [13, 0.4], [-15, 3.6]]; // 收尾时警车停的位置 [前后, 朝路中间]：离面包车和彼此都留出车身
-const MIRRORED = /^(b|cont|lamp|line|wash|gate|crane|car|pylon|cables|stall|neon|gantry|tlight)\d*$/; // 湿路面上映得出的街景
+const MIRRORED = /^(b|cont|lamp|line|wash|gate|crane|car|lowcar|pylon|cables|stall|neon|gantry|tlight)\d*$/; // 湿路面上映得出的街景
 const BEHIND = /^(b|cont|rock|tree|lamp|pylon|cables)\d*$/; // 后视镜里要看到的街景
 
 export class EscapeScene {
@@ -124,8 +124,10 @@ export class EscapeScene {
       for (const o of [this.sky, this.van.root, this.fin.root, ...this.backdrop.meshes]) mirrored(o); for (const [n, p] of [...this.props.pools, ...this.dyn.map]) if (MIRRORED.test(n)) p.meshes.forEach(mirrored);
       this.scene.userData.reflect = rf;
     }
+    for (const t of this.traffic.types) t.pools.sort();
+    if (st.oil) this.oilDecals = this._oilPool();
     const { props, dyn, crowd } = this; cullBeforeRender(this.scene, this.camera, this.light.light, (visit) => { for (const m of [props.pools, dyn.map]) for (const p of m.values()) visit(p.cull, p.n); for (const p of crowd.pools) visit(p.cull, p.n); }, () => this.engine.tier);
-    this.rf?.cullWith(this.scene, [...props.pools, ...dyn.map].filter(([n, p]) => p.cull && MIRRORED.test(n)).map(([, p]) => p));
+    this.rf?.cullWith(this.scene, [...props.pools, ...dyn.map].filter(([n, p]) => p.cull && MIRRORED.test(n) && p.meshes[0].layers.test(this.rf.cam.layers)).map(([, p]) => p));
     this._q = () => this._quality(); this.engine.onQuality.add(this._q);
     this.audio.music('escape', 0.35); this.audio.play('engineStart'); this.audio.play('policespin', { vol: 0.7 });
     this.ui.banner(this.route.name, `${'★'.repeat(run.stars)} 通缉 · 甩掉警察，回到安全屋`, 'gold', 1700);
@@ -155,6 +157,9 @@ export class EscapeScene {
   /** 路边可用的余量（米）：车身外沿能超出路面多少 */
   margin(s, sd) {
     const f = this.fin?.margin(s, sd); if (f != null) return f;
+    return Math.min(this._verge(s, sd), this._verge(s + 5, sd)); // 快到洞口就先收窄，车身不蹭进门框
+  }
+  _verge(s, sd) {
     switch (this.zoneAt(s)) { case 'tunnel': return 0.35; case 'alley': return 0.35; case 'containers': return 1.2; case 'rail': return 1.55; case 'quay': return 1.25; case 'rock': return sd < 0 ? 1.7 : 1.4; case 'sea': return 0.85; default: return 0.75; }
   }
   ground(s, x) { return Math.max(this.obs.ground(s, x), this.fin.on || this.fin.h1 ? this.fin.ground(s, x) : 0) || (this.fin.h1 ? Math.min(0, this.fin.ground(s, x)) : 0); }
@@ -188,7 +193,7 @@ export class EscapeScene {
     this._helicopter(dt);
     this.obs.update(dt); this.traffic.update(dt); this.police.update(dt); this.bodies.update(dt); this.fin.update(dt); this.crowd.update(dt);
     // 大家都动完了：把压在一起的分开、结算撞击，再照最终位置画出来
-    this.solid.resolve(); van.pose(dt); this.obs.draw(); this.traffic.draw(); this.police.draw(dt);
+    this.solid.resolve(dt); van.pose(dt); this.obs.draw(); this.traffic.draw(); this.police.draw(dt);
     // 压迫感：贴身警车数量与距离，驱动镜头、音乐
     this.pressure = damp(this.pressure, this.over ? 0 : clamp(this.police.near * 0.4 + this.police.bust, 0, 1), 2.4, dt);
     this.fx.update(dt); this.fx.endFrame(); this.dyn.end();
@@ -251,6 +256,7 @@ export class EscapeScene {
   _oilPool() {
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#1a1218'; g.beginPath(); for (let i = 0; i <= 20; i++) { const a = (i / 20) * 6.283, r = 24 + Math.sin(i * 2.7) * 5; g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } g.fill();
     const tex = new THREE.CanvasTexture(c), geo = new THREE.PlaneGeometry(6.5, 7.5).rotateX(-Math.PI / 2), mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.08, metalness: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const seed = new THREE.Mesh(geo, mat); seed.visible = false; this.scene.add(seed); Mirror.show(seed); // 藏一块在场景里：着色器随转场一起编好，贴图也随场景释放
     return { add: (s, x) => { const m = new THREE.Mesh(geo, mat); this.track.place(m, s, x, 0.03); this.scene.add(m); Mirror.show(m); } };
   }
 

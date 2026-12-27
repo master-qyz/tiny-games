@@ -107,7 +107,10 @@ export class VanDock {
   }
 
   // ---------- 车厢堆叠 ----------
-  _pool(type) { return (this.pools[type] ||= new InstPool(lootMesh(type, { bankId: this.S.run.bankId }), VCAP[type], this.van.cargo, { cast: false })); }
+  _pool(type) {
+    if (this.pools[type]) return this.pools[type]; const p = (this.pools[type] = new InstPool(lootMesh(type, { bankId: this.S.run.bankId }), VCAP[type], this.van.cargo, { cast: false }));
+    for (const { im } of p.parts) { im.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, this.size.y / 2, 0), this.size.z / 2 + 1.2); im.frustumCulled = true; } return p; // 货都在车厢里：车不在画面里就整批不画
+  }
   _spot(type) {
     const [fw, fd, fh] = FOOT[type] || [2, 2, 0.15, 1], { nx, nz, hf } = this; let best = null, bs = 1e9;
     const tries = fw > 4 ? 20 : 26;

@@ -27,6 +27,19 @@ function behind(G, x, z, yaw, d, panels) {
 const solid = (G, x, z, yaw, w, d, h, o) => { const s = Math.abs(Math.sin(yaw)) > 0.5, a = (s ? d : w) / 2, b = (s ? w : d) / 2; return G.solidBox(x - a, z - b, x + a, z + b, { tag: 'prop', h, ...o }); };
 
 /**
+ * 外墙的墙中线：墙只画半截高，飞高的钱袋、倒塌的金条会翻出去再也捡不回来，items.js 拿这些线把它们挡回屋里。
+ * 每条 { k: 0 挡 x / 1 挡 z, c: 线的位置, s: 屋里在线的哪一侧, a, b: 沿墙的范围 }
+ */
+export function rimOf(G) {
+  const out = [], half = 1.001;
+  for (let cz = 0; cz < G.H; cz++) for (let cx = 0; cx < G.W; cx++) {
+    if (!'#%E'.includes(G.at(cx, cz))) continue; const x = G.X(cx), z = G.Z(cz);
+    for (const s of [-1, 1]) { if (G.at(cx - s, cz) === ' ') out.push({ k: 0, c: x, s, a: z - half, b: z + half }); if (G.at(cx, cz - s) === ' ') out.push({ k: 1, c: z, s, a: x - half, b: x + half }); }
+  }
+  return out;
+}
+
+/**
  * 算出一张地图的全部摆放，并把碰撞盒加进 grid。FURN 由调用方传入（furn.js 会带进建模代码，这里不想依赖）。
  * 返回 { loot:[{kind,x,z,yaw,n,o,…}], props:[{id,x,z,yaw,o}] }；taken：镇馆之宝已经拿过
  */

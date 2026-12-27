@@ -56,11 +56,12 @@ function openBank(hub, id, detail, foot, again) {
   const minus = h('button.step' + (rec.sec <= 0 ? '.off' : ''), { type: 'button', 'aria-label': '降低安保等级', onclick: () => setSec(-1) }, icon('minus'));
   const plus = h('button.step' + (rec.sec < rec.maxSec ? '.hot' : '.off'), { type: 'button', 'aria-label': '提高安保等级', onclick: () => setSec(1) }, icon('plus'));
   const missing = b.loot.filter((t) => (t === 'pallet' && !st.hasJack) || (t === 'statue' && !st.hasWinch));
+  const range = `${money(round2(est.lo))} – ${money(round2(est.hi)).slice(1)}`;
   fill(detail,
     h('div.file', { 'data-no': `案卷 ${NO[id]}` },
       h('div.photo', url(id, false, 1120, 240), h('div.photo-t', h('h2', b.name), h('p', rec.wins ? `得手 ${rec.wins} 次，最佳 ${money(rec.best)}` : b.sub)), rec.wins ? null : stampMark('首次行动')),
       h('div.tix',
-        h('div.tc.main', h('span', '预计收益'), h('b.num', `${money(round2(est.lo))} – ${money(round2(est.hi)).slice(1)}`)),
+        h('div.tc.main', h('span', '预计收益'), h('b.num' + (range.length > 12 ? '.long' : ''), range)),
         cell('安保到达', sec1(time)), cell('通缉', stars(est.stars)), cell('撤离', h('b', b.route.name)))),
     h('div.notes',
       h('div.memo.intel' + (intel.id === 'none' ? '.quiet' : ''), icon('intel'), h('div', h('span', '情报'), h('b', intel.name), h('p', intel.desc))),

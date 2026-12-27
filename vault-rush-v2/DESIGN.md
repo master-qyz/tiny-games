@@ -74,14 +74,20 @@ state.canPersist 能不能真的写入本地存档（沙箱 iframe 里常常不�
 - `vaultDoor()`（巨大圆形金库门，`userData.open(t)`）、`gate()`（栅栏闸门 2m 宽，`userData.open(t)`、`userData.burn(t)` 熔切光点）、`securityCam()`（`userData.head` 可转、`userData.led`）、`laserPost()`、`drillRig()`、`winchHook()`、`flashbang()`、`crate()` `plant()` `desk()` `lamp()` `sign(text,{color})` `barrier()`。
 
 `art/characters.js`
-- `createCharacter({kind, color, seed})`，kind: `'player'|'runner'|'muscle'|'smith'|'guard'|'swat'|'civ'`。返回 `{ root, anchors:{ hands, back, shoulder, head }, animate(dt, state), setBag(fill0to1) }`。
+- `createCharacter({kind, color, seed})`，kind: `'player'|'runner'|'muscle'|'smith'|'guard'|'swat'|'civ'`。返回 `{ root, anchors:{ hands, back, shoulder, head }, animate(dt, state), setBag(fill0to1), setGear(levels) }`。
   - state: `{ speed(m/s), carry:'none'|'stack'|'shoulder'|'two'|'push'|'pull', action:'none'|'grab'|'pick'|'cut'|'smash'|'throw', stun:bool, scared:bool, lean }`。走/跑步态、手臂随 carry 类型摆位、背包 fill 时鼓起、stun 头顶冒星、挥臂动作；动画全部程序化，过渡平滑。
-  - 玩家：朱红运动服、奶油色狐狸/劫匪面具、背包。跑腿=黄、大力士=大块头青绿背心、开锁匠=戴礼帽、保安=藏蓝制服大檐帽手电筒、swat=黑甲盾牌。
+  - 玩家：红帽兜的猫，其余全由装备等级决定（见下「升级的外形」）。跑腿=黄、大力士=大块头青绿背心、开锁匠=戴礼帽、保安=藏蓝制服大檐帽手电筒、swat=黑甲盾牌。
 - `anchors.hands`：怀抱位置（叠金条底部），`shoulder`：扛袋位置。
 
 `art/vehicles.js`
-- `createVan({level=0})` → `{ root, wheels[], doors:{open(t)}, cargo: Object3D(车厢内部原点), cargoSize:{x,y,z}, setLoad(ratio), setLevel(lv, {armor,engine,nitro,tires,cargo}), animate(dt,{speed, steer, boost, brake, damage}) }`。奶油+朱红双色复古面包车，长约 5、宽 2.1、高 2.3，**后门在 −Z 端**（车头朝 +Z），后门打开时从后面能看到车厢里的货。boost 时尾部喷焰，damage 0..1 冒烟、掉漆、歪保险杠。升级会改变外观（钢板、排气、宽胎、加长）。
+- `createVan({level=0})` → `{ root, wheels[], doors:{open(t)}, cargo: Object3D(车厢内部原点), cargoSize:{x,y,z}, setLoad(ratio), setLevel(lv, {armor,engine,nitro,tires,cargo}), animate(dt,{speed, steer, boost, brake, damage}) }`。奶油+朱红双色复古面包车，长约 5、宽 2.1、高 2.3，**后门在 −Z 端**（车头朝 +Z），后门打开时从后面能看到车厢里的货。boost 时尾部喷焰，damage 0..1 冒烟、掉漆、歪保险杠。升级会改变外观（见下「升级的外形」）。`animate` 的 steer 为正 = 向左打。
 - `createPolice({kind:'car'|'suv'|'truck'})` → `{root, animate(dt,{speed,steer,siren,damage})}`，红蓝警灯闪烁（emissive）；`createTraffic(seed)` 轿车/出租/皮卡/巴士（返回 `{root, size:{x,y,z}, animate}`）；`createHeli()`（`userData.spot` 聚光锥）；`createTrain(cars)`；`createBarricade()`、`spikeStrip()`、`ramp()`、`cone()`、`barrel()`、`roadSign(text)`。
+
+**升级的外形**
+- `data/stages.js` 是唯一的一张表：每件改装 / 装备到第几级换一副样子（`STAGES`），中间每一级多了什么（`vanNote / gearNote`），累计级数到多少升一档称号、全车换涂装或全身换行头（`VAN_RANKS / GEAR_RANKS`，各五档）。建模、演出、商店文案都读它；加一级或改节点，先改表再改模型。
+- 货车：`vanBody.js` 车身与占位 `plan()`、`vanMods.js` 货厢 / 装甲 / 漏油、`vanPower.js` 引擎 / 氮气 / 轮胎、`vanPaint.js` 五档配色与贴花，`van.js` 组装。车身代码要问 `plan()` 给的标志（bare、sideFree、noseFree、noScoop、beam、cab），不要自己读等级，否则车库里没变的部件无法复用，换一次要多等几十毫秒。
+- 主角：`characterGear.js` 按件缓存、拼成一张蒙皮网格；`characterOutfit.js` 行头，`characterTools.js` 装备，每件固定占身上一块地方，十四件全挂满也不打架。`setGear(levels)` 换装，只重建变了的那件。
+- 加长后的车尾位置用 `v.rear + S.van.van.rear`，不要写死。
 
 `art/city.js`
 - `makeCity(theme, rng)` → 供撤离用：`{ buildings: 工厂(返回可实例化/合并的几何体集合), sky(dome), palette }`。theme.time: dusk|sunset|night|dawn|rain；theme.key: suburb|downtown|market|highway|harbor|canyon。提供 `skyDome(time)`、`buildingMesh(seed, theme)`、`streetLamp()`、`tree()`、`billboard(text)`、`container()`、`crane()`、`palette(time)`→{sky top/bottom, fog, sun color/dir/intensity, hemi, road, ground}。夜景也要有色彩（暖橙、梅紫、青绿），不要死黑。
@@ -92,7 +98,7 @@ state.canPersist 能不能真的写入本地存档（沙箱 iframe 里常常不�
 
 ## 3. 金库模块 `src/heist/heist.js` 导出 `HeistScene`
 
-`enter({run})`。3/4 俯视跟随相机（俯角约 52°，墙做成半高剖面玩具屋，不挡视线；挡住玩家的物体淡出）。镜头随速度轻微前探，靠近车时拉近，安保到了以后轻微晃动。
+`enter({run})`。3/4 俯视跟随相机（俯角约 52°，墙做成半高剖面玩具屋，不挡视线；挡住玩家的物体淡出）。镜头随速度轻微前探，手里或包里有货、走近车尾时拉近（空手就拉开，好挑下一趟的路），安保到了以后轻微晃动。
 故事线：倒车撞开大门 → 众人受惊 → 柜员拍下报警钮 → 安保在路上（倒计时）→ 安保赶到。**代码里的 `S.alarm` 指「安保已经到了」**，玩家看到的「警报」是开场那一下，两者别混。
 
 ### 地图
@@ -110,9 +116,9 @@ state.canPersist 能不能真的写入本地存档（沙箱 iframe 里常常不�
 中档以上的影子由替身方块投（`level.js` 的 `SHADE`、`walls.js`、金库门），新增方正的大家具时顺手加一行。
 
 ### 核心节奏
-1. **破门演出**（`breakin.js` 导演，`phase='intro'`，倒计时不走）：第一次来这家银行演全套（约 5.6 秒：平静的大厅 → 面包车倒着撞开大门 → 主角飞踹进来喊话、众人受惊 → 柜员拍下报警钮 → 「警报已发出，安保 N 秒后赶到」飞进倒计时），以后演短的（2.5 秒）；0.35 秒后任意键 / 点屏幕跳过。看过没看过存 `state.d.seen['bk'+bankId]`。每个镜头和动作都由时间直接算出，快进、掉帧、暂停都落在同一处。`debug` 下不演，`intro=1` 强制全套，`intro=short` 强制短的。
+1. **破门演出**（`breakin.js` 导演，`phase='intro'`，倒计时不走）：第一次来这家银行演全套（约 5.7 秒：平静的大厅 → 面包车倒着撞开大门 → 主角飞踹进来喊话、众人受惊 → 柜员拍下报警钮 → 「警报已发出，安保 N 秒后赶到」飞进倒计时），以后演短的（约 2.7 秒，没有喊话镜头，台词在交还操作的那一刻冒出来）；0.35 秒后任意键 / 点屏幕跳过。看过没看过存 `state.d.seen['bk'+bankId]`。每个镜头和动作都由时间直接算出，快进、掉帧、暂停都落在同一处。`debug` 下不演，`intro=1` 强制全套，`intro=short` 强制短的。
    - `door.js` 正门：装在 `grid.front` 的门洞里，按银行换样式；撞开后门扇、门楣、玻璃碴躺在两侧，不参与碰撞，落点避开货和走道。
-   - `people.js` 人：读 `maps.js` 的 `people: [{role:'teller'|'clerk'|'guest', at:[cx,cz], face:'N|E|S|W', hide:[cx,cz]}]` 与 `alarm: [cx,cz,朝向]`（0 = 柜员站在南侧）。低档 4 人，极致 7 人；没有碰撞，之后蹲在 hide 处发抖、探头、被吓一缩。外形和姿势在 `art/characterCivs.js`。
+   - `people.js` 人：读 `maps.js` 的 `people: [{role:'teller'|'clerk'|'guest', at:[cx,cz], face:'N|E|S|W', hide:[cx,cz]}]` 与 `alarm: [cx,cz,朝向]`（0 = 柜员站在南侧）。低档 4 人，极致 7 人；没有碰撞，之后蹲在 hide 处发抖、探头，听到响动会一缩，主角走到跟前会往旁边让一步。外形和姿势在 `art/characterCivs.js`。
 2. **倒计时**（`run.time` 秒）= 安保到达时间，HUD 顶部最大的数字。所有"噪音"都从倒计时里扣秒（× `stats.noise`），飘字 `-3秒 金条塌了`。≤15 秒变红、心跳声、音乐加压。数字下面有一辆巡逻车沿小路往银行开，开到就是安保到；剩 30 / 15 秒对讲机插话，最后 26 秒警笛由远及近，最后 12 秒正门和安保门外闪红蓝灯。
 3. 归零（安保赶到，`S.alarm=true`）：红灯旋转、大门撞开、保安冲进来，横幅"安保到了！"。之后每 `12*waveGap` 秒一波增援（更多/更快，后期 swat）。**每多留 15 秒 +1 通缉星（上限 5）**；同时"贪婪倍率"：安保到了以后装车的每件价值 +20%，每 15 秒再 +10%（上限 +60%），HUD 明确显示，诱惑玩家多留。
 4. 任何时候走到驾驶座旁按住动作键 0.6 秒上车离开（安保到没到都可以；车厢为空时提示）。空车开走记 `run.empty`：直接回基地，不算成功也不算失败，情报和悬赏保留。队员手里的货按正常装车规则带走。离开时关门→车轮冒烟驶出的 1.5 秒过场 → `game.finishHeist(run)`。
@@ -122,7 +128,7 @@ state.canPersist 能不能真的写入本地存档（沙箱 iframe 里常常不�
 动作键 = 就近的可交互物，头顶显示提示气泡（键帽 + 动词 + 价值）。优先级清晰，不误触。
 - **扫钞 bag**：按住，钞票沿抛物线一捆捆飞进背包，速率从 grabRate 起步，连扫越来越快（comboRate），音高逐次升高；背包肉眼可见变鼓；满了提示。走路可继续扫相邻货架不断连击。
 - **叠金 stack**：按住，一根根落在怀里叠成塔（最多 stackMax），塔用弹簧摆模拟：加速度、急转、奔跑都会晃，HUD/塔身颜色提示危险，超过阈值从顶上塌几根（噪音扣时，掉在地上可捡）。叠得高时视觉上夸张地弯曲。塌之前有吱呀预警，玩家能靠反向移动救回来。
-- **抛袋 toss**：扛起钱袋明显变慢；按住 throw 蓄力（出现抛物线预览与落点圈），松开抛出，可弹地滑行；**直接落进车厢 = 投篮**，+hoopBonus 价值、彩带、专属音效；砸中保安眩晕 3 秒。可以接力抛。
+- **抛袋 toss**：扛起钱袋明显变慢；按住 throw 蓄力（出现抛物线预览与落点圈），松开抛出，可弹地滑行；**直接落进车厢 = 投篮**，+hoopBonus 价值、彩带、专属音效。落点圈变金 = 这一抛一定进；中间隔着墙时自动改成高抛越过去，怎么都过不去就不亮金圈。货不会飞出楼外，也不会停在够不着的缝里；砸中保安眩晕 3 秒。可以接力抛。
 - **开锁 pick**：原地弹出转盘小游戏（HUD 上，手机也好按）：指针旋转，亮区按动作键命中，共 lockPins 道，每道更快、换向；失败扣时并重来当前道；成功开门弹出战利品（BOX_DROPS，luck 提升好货），按稀有度给不同庆祝，进背包（背包满则掉地上可捡）。走开即取消。保安来了也能边怕边撬。
 - **破柜 glass**：按住 cutTime 秒安静切割（进度环，切完玻璃圆片被吸走）；快速点按（<0.25 秒松开）直接砸碎：立刻拿到，但噪音 −6 秒、碎玻璃飞溅。提示要让两种选项一目了然。
 - **护送 fragile**：名画/镇馆之宝双手抱持，有"完好度"条：奔跑、撞墙、急转会掉完好度（×stats.fragile），影响最终价值（quality 0.3~1）；完好 ≥0.99 装车计 perfectArt 并 +10% 价值。画会挡住视线/身体宽度变大，过窄处要侧身的感觉即可。
@@ -151,6 +157,7 @@ state.canPersist 能不能真的写入本地存档（沙箱 iframe 里常常不�
 ## 4. 撤离模块 `src/escape/escape.js` 导出 `EscapeScene`
 
 `enter({run})`。追车，尾随视角，低机位、大 FOV，随速度拉伸，竖屏拉远。**逻辑坐标系 (s, x, y)**：s 沿路前进距离，x 横向偏移，y 高度；用曲线函数把 (s,x) 映射到世界（路有弯道和起伏，弯道给横向离心力）。全部碰撞在 (s,x) 空间做，稳定简单。
+- **车是实心的**：凡是挡路的（面包车、车流、横穿车、警车、残骸、路障）都用 `hull.js` 的同一种有向盒，横过来、翻过来盒子跟着转，别处不要自己拿半宽半长算。`solids.js` 按 s 排成一列，跟车、变道、找空当只问邻居，每步最后统一分开重叠并算后果。横穿的大车提前露面，两头的车会停下让路。改完跑 `node tools/overlap.mjs` 看还有谁叠着。
 - 自动油门；左右转向；上/下 = 加速/刹车；空格(throw) = 氮气；E(action) = 撒钱；Q(tool) = 漏油。触屏：摇杆横向转向。
 - 载重比 `run.loadRatio` 降低加速/极速/转向（`stats.loadPenalty`），让"装太多"在这里付出代价。车厢里看得到货，被撞会真的飞出来。
 - 路线 = `run.bank.route`：{length, finale, time, key}，长度 1500~2800m，时长约 55~80 秒。进度条 + 距离安全屋。每条路线用不同的街景、路宽、障碍组合，难度随 bankId/星级/安保等级上升，**第 1 关要让新手稳过但刺激**：首次撤离伤害减半、侧撞推迟到三条提示播完、同时只有 1 辆警车贴身（连续 4 秒不操作恢复全额伤害）。各家受伤倍率在 `config.ESCAPE`。
@@ -168,10 +175,10 @@ state.canPersist 能不能真的写入本地存档（沙箱 iframe 里常常不�
 ## 5. 基地与界面 `src/hub/hub.js` 导出 `HubScene`
 
 `enter({mode, summary, offline})`，mode: `title` 标题画面 | `hub` 基地 | `result` 结算（看完进入 hub）。
-- 3D 背景：城郊废旧车库改的安全屋。面包车停在中间（外观随改装变化），旁边**一堆现金/金条随 `d.cash` 数量级长大**，奖杯架摆放已收集的镇馆之宝，墙上有目标银行的照片板与红线，队员雇佣后在场景里晃悠。镜头随标签页平滑推到不同角落。
+- 3D 背景：城郊废旧车库改的安全屋。面包车停在中间的转盘上（外观随改装变化），旁边**一堆现金/金条随 `d.cash` 数量级长大**，奖杯架摆放已收集的镇馆之宝，墙上有目标银行的照片板与红线，队员雇佣后在场景里晃悠。镜头随标签页平滑推到不同角落。
 - 标题画面：像一张劫匪片海报：大字"金库快搬"，3D 场景构图讲究，按钮"开始行动"（有存档时"继续"），操作简介。整页首屏必须惊艳。
 - 基地 UI：顶部栏（现金、每秒收入、等级/经验条、技能点、设置）；标签：**行动**（六家银行卡片：未解锁显示价格、情报、悬赏、安保等级 −/+、预计收益、通缉星、出发按钮）、**装备**、**车库**、**技能**（天赋三系 + 八种搬法熟练度）、**团队**、**生意**（被动收入，支持 ×1/×10/最大）、**收藏**（镇馆之宝、成就、统计）、**传奇**（攻破第六家银行后开放，转生）。买得起时标签有红点。桌面：侧边面板 + 右侧露出 3D；手机：底部标签栏 + 上半露出 3D。
-- 每个升级项：名称、说明、当前效果 → 下一级效果、价格、等级进度；买不起灰显但能看清还差多少；购买有音效、数字弹跳、3D 里相应反馈（镜头/车辆外观）。
+- 每个升级项：名称、说明、当前效果 → 下一级效果、价格、等级进度；买不起灰显但能看清还差多少；购买有音效、数字弹跳，3D 里当场装上：`vanShow.js` 把货车转到那一面、零件飞上去砸稳再试一试，`gearShow.js` 让主角在展台上换装；小级别各有自己的取景，换样子动静更大，升称号整车 / 全身重来一遍并挂横幅。连着点会合并，绝不挡着继续买。两场演出共用的横幅和「下一个新样」提示在 `showKit.js`。
 - 未上架（`!state.isListed`）的升级显示为"攻下 XX 银行后上架"的剪影，给期待感。
 - 结算：赃款逐类清点（数字滚动 + 点钞声），撤离损失、通缉加成、擦车奖金、悬赏；失败则显示保住的部分；经验条上涨、升级、熟练度提升、镇馆之宝大特写、成就、安保等级解锁。可点击跳过动画。结束时给出明确的下一步建议（"买得起：xxx"/"再赚 $xx 解锁 xx 银行"）。
 - 设置/暂停 `hub/settings.js`：`openPause(ctx,{onresume,onquit})` 返回关闭函数；`openSettings(ctx)`。音乐/音效音量、画质（自动/低/中/高）、震动强度、存档导出/导入（文本框 + 复制按钮）、重置存档（二次确认）。暂停页附操作说明与八种搬法速查。

@@ -43,7 +43,7 @@ export class HeistScene {
     initMaterials(this.engine);
     try { await Promise.race([document.fonts?.load('40px "ZCOOL QingKe HuangYou"', '装车上'), new Promise((r) => setTimeout(r, 700))]); } catch { /* 字体可缺省 */ }
     const pal = run.bank.pal, scene = (this.scene = new THREE.Scene());
-    this.run = run; this.t = 0; this.phase = 'boot'; this.alarm = false; this.time = run.time; this.hs = 0; this.vanField = null; this._refT = 0; this._tick = 99; this.sw = null;
+    this.run = run; this.t = 0; this.phase = 'boot'; this.alarm = false; this.time = run.time; this.hs = 0; this.vanField = null; this._refT = 0; this._tick = 99; this.sw = null; this._scr = false;
     run.overstay = 0;
     scene.background = new THREE.Color(mix(pal.bg, '#1a0f0c', 0.08)); scene.fog = new THREE.Fog(scene.background, 48, 96);
     const dark = !!run.intel.dark; this.dark = dark; this._bloom0 = this.engine.bloom; this.engine.bloom = { strength: dark ? 0.5 : 0.3, radius: 0.5, threshold: 1.3 };
@@ -75,7 +75,7 @@ export class HeistScene {
   hitStop(s) { this.hs = Math.max(this.hs, s); }
   /** 噪音：安保到场前扣倒计时，到场后让下一波增援提前 */
   noise(sec, text, at) {
-    const s = sec * this.run.stats.noise; _v.set(at?.x ?? this.player.pos.x, (at?.y || 0) + 2.3, at?.z ?? this.player.pos.z); const n = s < 1 ? s.toFixed(1) : String(Math.round(s * 10) / 10);
+    const s = sec * this.run.stats.noise; this.people.flinch(at?.x ?? this.player.pos.x, at?.z ?? this.player.pos.z, 9); _v.set(at?.x ?? this.player.pos.x, (at?.y || 0) + 2.3, at?.z ?? this.player.pos.z); const n = s < 1 ? s.toFixed(1) : String(Math.round(s * 10) / 10);
     if (this.alarm) { this.guards.waveT -= s; this.ui.floatAt(_v, this.camera, text, 'bad', 0.95); return; }
     this.time = Math.max(0.05, this.time - s); this.ui.floatAt(_v, this.camera, `-${n}秒 ${text}`, 'bad', 1.15); this.hud.loss();
   }
@@ -91,7 +91,7 @@ export class HeistScene {
   }
   cancelBusy() { this.player.busy?.cancel?.(); this.player.busy = null; this.interact.reset(); }
   onProjectile(L) { return this.carry.projectile(L); }
-  itemBounce(L, v) { if (v < 2.2) return; const vol = clamp(v / 9, 0.12, 0.7); if (L.type === 'coin') { this.audio.play('land', { vol }); this.puff(L, 3); if (v > 5) this.fx.emit('coin', _v.set(L.x, 0.2, L.z), 4, { speed: 2, up: 2 }); } else if (L.type === 'gold') this.audio.play('gold', { vol: vol * 0.7, rate: 0.8 + Math.random() * 0.3 }); }
+  itemBounce(L, v) { if (v < 2.2) return; if (v > 5) this.people.flinch(L.x, L.z, 4.5); const vol = clamp(v / 9, 0.12, 0.7); if (L.type === 'coin') { this.audio.play('land', { vol }); this.puff(L, 3); if (v > 5) this.fx.emit('coin', _v.set(L.x, 0.2, L.z), 4, { speed: 2, up: 2 }); } else if (L.type === 'gold') this.audio.play('gold', { vol: vol * 0.7, rate: 0.8 + Math.random() * 0.3 }); }
   onTake(type) { this.tut.took(type); }
   onHoop() { this.tut.threw(); }
   /** 搬空比例：按每件的基准价值算，不含贪婪 / 投篮 / 完好加成 */
@@ -117,7 +117,7 @@ export class HeistScene {
   _startPlay() { if (this.phase !== 'intro') return; this.phase = 'play'; this.level.vaultDoor?.set(1); this.ui.bannerEl.hidden = true; this.tut.start(); }
   startAlarm() {
     this.alarm = true; this.time = 0; this.audio.play('alarm'); this.audio.play('doorbang'); this.engine.shake(0.8); this.guards.startAlarm(); this.people.arrive(); this.hud.hurt();
-    this.ui.banner('安保到了！', '赃款价值 +20%，越贪越高，也越危险', 'bad', 2200);
+    this.ui.banner('安保到了！', '还能接着搬，赃款价值 +20%，别被抓住', 'bad', 2200);
   }
   _finalize(ok) {
     const r = this.run; r.stars = this.stars(); r.loadRatio = this.van.ratio; r.clear = this.clearRatio(); r.overstay = this.alarm ? r.overstay : 0; this.tut.finish(ok && r.cargo.length > 0);

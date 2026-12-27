@@ -126,7 +126,7 @@ export function shoes(k, { lv }) {
     const size = 1.13 + lv * 0.035;
     k.both((q, s) => { const f = s > 0 ? B.footL : B.footR, x = 0.115 * s; shoe(q, s, x, f, { col: '#1fa396', sole: '#fffaf0', toe: ORANGE, trim: ORANGE, lace: '#fffaf0', size });
       if (lv > 1) q.at({ x, z: 0.045 }, () => { skin(q, new Loft([[0, 0.088, 0.17, 0, 0, 2.5], [0.012, 0.104, 0.192, 0, -0.004, 2.5], [0.05, 0.104, 0.192, 0, -0.004, 2.5], [0.058, 0.094, 0.176, 0, 0, 2.5]]), '#fffaf0', 'rubber', { na: 16, nv: 3, bone: f, zones: [{ v: [0.5, 0.72], c: ORANGE }] }); });
-      if (lv > 2) q.at({ x, z: 0.045 }, () => q.both((e, d) => e.add(box(0.012, 0.03, 0.17, 0), '#fff27a', 'glow', { x: d * 0.093, y: 0.092, z: -0.03, rx: 0.16, bone: f }))); });
+      if (lv > 2) q.at({ x, z: 0.045 }, () => q.both((e, d) => { e.add(box(0.014, 0.05, 0.2, 0), '#fff27a', 'glow', { x: d * 0.095, y: 0.092, z: -0.03, rx: 0.16, bone: f }); if (d > 0) e.add(box(0.13, 0.05, 0.014, 0), '#fff27a', 'glow', { y: 0.1, z: -0.142, bone: f }); })); });
     return;
   }
   const jet = lv > 7, c = jet ? '#5a3040' : RED, sole = jet ? '#2b2026' : '#fffaf0', sz = 1.2 + (lv - 4) * 0.025;
@@ -137,8 +137,8 @@ export function shoes(k, { lv }) {
       const U = new Loft([[0.062, 0.094, 0.168, 0, 0, 2.5], [0.1, 0.1, 0.158, 0, -0.004, 2.4], [0.135, 0.098, 0.13, 0, -0.022, 2.3], [0.175, 0.096, 0.108, 0, -0.044, 2.2], [0.23, 0.1, 0.106, 0, -0.05], [0.275, 0.106, 0.112, 0, -0.05], [0.285, 0.095, 0.1, 0, -0.05]]);
       skin(q, U, c, jet ? 'paint' : 'vinyl', { na: 18, nv: 7, bone: w, zones: [{ a: [-0.95, 0.95], v: [0, 0.3], c: lv > 5 ? (jet ? GOLD : STEEL) : CREAM, s: lv > 5 ? 'brushed' : 'rubber' }, { v: [0.78, 2], c: jet ? GOLD : CREAM, s: jet ? 'gold' : 'knit' }] });
       for (let i = 0; i < 2; i++) q.add(box(0.15, 0.03, 0.03, 0.008), jet ? GOLD : CREAM, jet ? 'gold' : 'fabric', { y: 0.155 + i * 0.05, z: 0.074 - i * 0.016, rx: -0.5, bone: w, ao: 0 }); // 魔术贴
-      if (lv > 4 && !jet) for (let i = 0; i < 3; i++) q.both((e, d) => e.add(cyl(0.021, 0.021, 0.02, 8, 0), ORANGE, 'warm', { x: 0.1 * d, y: 0.036, z: -0.1 + i * 0.075, rz: H, ...o0 })); // 透明气柱
-      if (lv > 6) q.both((e, d) => { e.add(cyl(0.05, 0.044, 0.03, 12, 0.006), jet ? GOLD : IRON, jet ? 'gold' : 'brushed', { x: 0.104 * d, y: 0.2, z: -0.05, rz: H, bone: f - 1 }); e.add(cyl(0.024, 0.024, 0.036, 8, 0), jet ? CYAN : ORANGE, jet ? 'glow' : 'paint', { x: 0.106 * d, y: 0.2, z: -0.05, rz: H, bone: f - 1, ao: 0 }); });
+      if (lv > 4 && !jet) for (let i = 0; i < 3; i++) q.both((e, d) => e.add(cyl(0.031, 0.031, 0.024, 10, 0), CYAN, 'glow', { x: 0.1 * d, y: 0.038, z: -0.1 + i * 0.082, rz: H, ...o0 })); // 透明气柱
+      if (lv > 6) q.both((e, d) => { e.add(cyl(0.066, 0.058, 0.034, 14, 0.008), jet ? GOLD : STEEL, jet ? 'gold' : 'brushed', { x: 0.106 * d, y: 0.2, z: -0.05, rz: H, bone: f - 1 }); e.add(cyl(0.034, 0.034, 0.042, 10, 0), jet ? CYAN : ORANGE, jet ? 'glow' : 'paint', { x: 0.108 * d, y: 0.2, z: -0.05, rz: H, bone: f - 1, ao: 0 }); });
       if (jet) { // 脚跟大喷管、火舌、踝外侧小金翅
         q.at({ y: 0.15, z: -0.185, rx: 0.8 }, () => { q.add(cyl(0.082, 0.05, 0.13, 14, 0.01), '#c4ced0', 'chrome', o); q.add(torus(0.08, 0.017, 6, 16), GOLD, 'gold', { y: -0.062, rx: H, ...o0 }); q.add(cyl(0.064, 0.064, 0.02, 12, 0), '#ffd23a', 'glow', { y: -0.058, ...o0 }); q.add(cyl(0.004, 0.052, 0.15, 8, 0), '#ff8a2a', 'glow', { y: -0.14, ...o0 }); });
         for (let i = 0; i < 3; i++) q.add(taper(0.022, 0.15 - i * 0.028, 0.075, 0.012, 0.024, 0.005, 0, -0.08), i % 2 ? '#ffd870' : '#ffb726', 'gold', { x: 0.13 * s, y: 0.27 - i * 0.055, z: -0.1 - i * 0.012, rz: -0.45 * s, rx: -0.3 - i * 0.3, bone: f - 1, ao: 0 });

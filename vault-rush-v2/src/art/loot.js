@@ -1,8 +1,9 @@
 // 战利品模型。原点在底部中心，正面朝 +Z。
 import * as THREE from 'three';
-import { Kit, box, quad, taper, soft, cyl, ring, sphere, lathe, extrude, starPts, tube, torus, deform, capsule, cachedMesh, cachedGeo, hexa } from './kit.js';
+import { Kit, box, quad, taper, soft, cyl, ring, sphere, lathe, extrude, starPts, tube, torus, deform, capsule, cachedMesh, cachedGeo, hexa, withDetail } from './kit.js';
 import { Loft, skin, decal, ellipse, pad, stitch, path, stud } from './sculpt.js';
 import { cashMat, goldMat, wrapMat } from './materials.js';
+import { toyTier } from './toyShader.js';
 import { artMat } from './artworks.js';
 import { statueCat, statueBull, TROPHIES } from './treasures.js';
 export { cashMat, goldMat };
@@ -194,6 +195,8 @@ function painting(seed) {
   return g;
 }
 
+/** 按画质收细分：钱袋、首饰、巨像在低档各省一半以上的面，高档不变 */
+const lod = () => (toyTier.hi ? 2 : toyTier.lod < 0.6 ? 0 : 1), lean = (fn, hi = null) => (k) => { const l = lod(); return l > 1 ? (hi ? withDetail(hi, () => fn(k)) : fn(k)) : withDetail({ e: l ? 0.006 : 0.012, k: l ? 0.75 : 0.55, lite: 1 }, () => fn(k)); };
 /**
  * lootMesh(type, {bankId, seed}) → Object3D。type: LOOT 的键或 'box'
  * cash/gold 返回单个 Mesh（几何体与材质可直接拿去做 InstancedMesh）
@@ -202,10 +205,10 @@ export function lootMesh(type, { bankId = 0, seed = 0 } = {}) {
   const sd = Math.abs(Math.floor(seed)) || 0;
   if (type === 'cash' || type === 'gold') { const m = new THREE.Mesh(type === 'cash' ? cashGeo : goldGeo, type === 'cash' ? cashMat : goldMat); m.castShadow = m.receiveShadow = true; return m; }
   if (type === 'painting') return painting(sd);
-  if (type === 'statue') return cachedMesh('statue' + (bankId === 5 ? 5 : 4), bankId === 5 ? statueBull : statueCat);
+  if (type === 'statue') return cachedMesh('statue' + (bankId === 5 ? 5 : 4) + '_' + lod(), lean(bankId === 5 ? statueBull : statueCat, { e: 0.003, k: 0.85, lite: 0 }));
   if (type === 'trophy') return TROPHIES[bankId in TROPHIES ? bankId : 0]();
   const v = type === 'coin' ? sd % 3 : type === 'jewel' ? sd % 5 : 0;
-  const m = cachedMesh('loot_' + type + v, (k) => (BUILD[type] || BUILD.box)(k, v));
+  const m = cachedMesh('loot_' + type + v + '_' + lod(), lean((k) => (BUILD[type] || BUILD.box)(k, v), type === 'coin' || type === 'jewel' ? { e: 0.003, k: 0.85, lite: 0 } : null)); // 钱袋、首饰一屏十几件，高档也稍收
   if (type === 'pallet') { const g = new THREE.Group(), w = new THREE.Mesh(cachedGeo('loot_wrap', () => { const b = box(1.44, 1.13, 1.1, 0.05); b.translate(0, 0.7, 0); return b; }), wrapMat), c = new THREE.Mesh(palletCash(), cashMat); c.castShadow = c.receiveShadow = true; w.renderOrder = 2; g.add(m, c, w); return g; }
   return m;
 }

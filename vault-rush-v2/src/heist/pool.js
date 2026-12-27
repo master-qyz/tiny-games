@@ -52,14 +52,14 @@ export class InstPool {
 }
 const IDENT = new THREE.Matrix4();
 
-/** 一组会动但几何体相同的小部件（保管箱门）合成实例；对象不进场景图，只借它算矩阵 */
+/** 一组会动但几何体相同的小部件（保管箱门）合成实例；对象不进场景图，只借它算矩阵。size > 0 时按边长 size 米分块，镜头外的整块剔掉 */
 export class InstBatch {
-  constructor(parent) { this.parent = parent; this.groups = new Map(); this.objs = new Map(); }
+  constructor(parent, size = 0) { this.size = size; this.parent = parent; this.groups = new Map(); this.objs = new Map(); }
   add(obj) { // 先全部 add，再 build
-    const list = [];
+    const list = [], s = this.size; obj.updateWorldMatrix(true, false); const E = obj.matrixWorld.elements, cell = s ? Math.floor(E[12] / s) + ',' + Math.floor(E[14] / s) : '';
     obj.traverse((o) => {
       if (!o.isMesh) return;
-      const k = o.geometry.uuid + o.material.uuid;
+      const k = o.geometry.uuid + o.material.uuid + cell;
       const g = this.groups.get(k) || this.groups.set(k, { geo: o.geometry, mat: o.material, n: 0, cast: o.castShadow }).get(k);
       list.push({ o, g, i: g.n++ });
     });
@@ -71,6 +71,7 @@ export class InstBatch {
       this.parent.add(g.im);
     }
     for (const o of this.objs.keys()) this.refresh(o);
+    if (this.size) for (const g of this.groups.values()) { g.im.computeBoundingSphere(); g.im.boundingSphere.radius += 0.7; g.im.frustumCulled = true; } // 放宽 0.7m：门会甩开
   }
   refresh(obj) {
     obj.updateWorldMatrix(true, true);

@@ -6,6 +6,8 @@ import { createCharacter } from '../art/characters.js';
 import { gearLevels } from '../data/stages.js';
 
 const _p = new THREE.Vector3();
+// 剪影只是一块平涂的影子：用几何体末尾附带的粗替身（和投影用的是同一份，见 art/characters.js），省下整个主角的面数
+const coarse = (r, s, c, g) => { const q = g.userData.shade; if (q) { g.drawRange.start = q[0]; g.drawRange.count = q[1]; } }, fine = (r, s, c, g) => { const q = g.userData.shade; if (q) { g.drawRange.start = 0; g.drawRange.count = q[0]; } };
 export const slotsOf = (t) => LOOT[t].slots || 1;
 
 export class Player {
@@ -29,7 +31,7 @@ export class Player {
       if ([].concat(o.material)[0].transparent) continue;
       const c = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, m) : new THREE.Mesh(o.geometry, m);
       if (o.isSkinnedMesh) c.bind(o.skeleton, o.bindMatrix);
-      c.renderOrder = 1; c.castShadow = c.receiveShadow = false; c.frustumCulled = false; c.userData.sil = true;
+      c.renderOrder = 1; c.castShadow = c.receiveShadow = false; c.frustumCulled = false; c.userData.sil = true; c.onBeforeRender = coarse; c.onAfterRender = fine; this.S.rf?.hide.push(c); // 剪影不进倒影
       o.renderOrder = 2; o.add(c);
     }
     this.silMat = m;

@@ -56,6 +56,8 @@ export function estimateHaul(state, bankId, sec = state.bank(bankId).sec, intelO
   let kg = 0, gross = 0; const field = FIELD[bankId];
   for (const b of bags) { const k = Math.min(1, (st.vanCap - kg) / b.kg); if (k <= 0) break; kg += b.kg * k; gross += b.value * k; }
   gross *= field; kg *= field;
+  // 镇馆之宝还在：多半会把它抱走，按六成算进去（装备差的时候它占大头）。只影响出发前给玩家看的数；算升级划不划算时（intelOn 为假）不算这笔一次性的
+  if (intelOn && !state.d.trophies.includes(bank.key)) gross += V('trophy') * 0.6;
   const load = kg / st.vanCap;
   const stars = clamp(bank.stars + Math.floor(sec / SEC.starEvery) + (intel.stars || 0), 1, 5);
   // 撤离损失：越重越慢、星级越高损失越多，车况与操控能补回来

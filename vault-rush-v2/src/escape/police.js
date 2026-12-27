@@ -1,6 +1,7 @@
 // 警车：尾随 → 夹击 → 侧撞 / 前方别车 → 被甩翻。速度始终参照玩家做橡皮筋，压迫感与公平兼顾。
 import * as THREE from 'three';
 import { createPolice } from '../art/vehicles.js';
+import { thinCop, isNear } from './lod.js';
 import { clamp, damp } from '../core/util.js';
 import { Mirror } from './mirror.js';
 import { mirrored } from './reflect.js';
@@ -8,13 +9,12 @@ import { Body, COP, VAN } from './hull.js';
 import { CHUNK } from './routes.js';
 
 const KIND = {
-  car: { hw: 0.98, hl: 2.25, h: 1.5, hp: 2, mass: 1, dmg: 6, loss: 0.012 },
-  suv: { hw: 1.05, hl: 2.45, h: 2.0, hp: 3, mass: 1.35, dmg: 8, loss: 0.016 },
-  truck: { hw: 1.25, hl: 3.1, h: 2.7, hp: 5, mass: 2.1, dmg: 12, loss: 0.022 },
+  car: { hw: 0.98, hl: 2.31, h: 1.5, hp: 2, mass: 1, dmg: 6, loss: 0.012 },
+  suv: { hw: 1.05, hl: 2.5, h: 2.0, hp: 3, mass: 1.35, dmg: 8, loss: 0.016 },
+  truck: { hw: 1.25, hl: 3.14, h: 2.7, hp: 5, mass: 2.1, dmg: 12, loss: 0.022 },
 };
 const WASH = [1, 0.6, 0.3];
 const _dummy = { aim: 1, phase: 0 };
-const _q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
 const OFFS = [-2.2, 2.2, -3.8, 3.8, -5.6, 5.6, -7.6, 7.6]; // 换线时逐个试的横向距离
 
 export class Police {
@@ -29,7 +29,7 @@ export class Police {
   }
   _mesh(kind, warm) {
     let m = warm ? null : this.pool[kind].pop();
-    if (!m) { m = createPolice({ kind }); m.root.visible = false; this.root.add(m.root); Mirror.show(m.root); mirrored(m.root); if (warm) this.pool[kind].push(m); }
+    if (!m) { m = createPolice({ kind }); m.root.visible = false; this.root.add(m.root); Mirror.show(m.root); mirrored(m.root); m.far = thinCop(m); if (warm) this.pool[kind].push(m); }
     return m;
   }
   _free(p) { p.mesh.root.visible = false; this.pool[p.kind].push(p.mesh); p.gone = true; }
@@ -49,11 +49,11 @@ export class Police {
     const g = this.g, h = g.heat, r = g.rng();
     const kind = r < (h - 0.65) * 0.5 ? 'truck' : r < (h - 0.2) * 0.7 ? 'suv' : 'car';
     const sd = g.rng.chance(0.5) ? 1 : -1;
-    const st = front ? this._street() : 0, fs = st || g.van.s + 105, fx = sd * (st ? g.track.half(fs) + 9 : g.track.half(fs) + g.margin(fs, sd) - 1.5); // 近处有横街就从街口冲出来，没有就早早停在前面路边等着
+    const st = front ? this._street() : 0, fs = st || g.van.s + 135, fx = sd * (st ? g.track.half(fs) + 9 : g.track.half(fs) + g.margin(fs, sd) - 1.5); // 近处有横街就从街口冲出来，没有就早早停在前面路边等着
     if (front) front = g.solid.free(null, fs, sd * g.track.half(fs), st ? 5 : 2.4, 9, 12); // 冲出来的地方得空着
     let back = 36; if (!front) while (back < 60 && !g.solid.free(null, g.van.s - back, sd * g.track.half(g.van.s) * 0.45, 1.6, 4, 4)) back += 8;
     const p = front
-      ? this.add(kind, { s: fs, x: fx, v: st ? 3 : g.van.v * 0.5, vx: st ? -sd * 13 : 0, mode: 'join', side: sd, yaw: st ? -sd * 1.45 : 0, tx: sd * g.track.half(fs) * 0.42, fast: st ? 14 : 5.5 })
+      ? this.add(kind, { s: fs, x: fx, v: st ? 3 : g.van.v * 0.4, vx: st ? -sd * 13 : 0, mode: 'join', side: sd, yaw: st ? -sd * 1.45 : 0, tx: sd * g.track.half(fs) * 0.42, fast: st ? 14 : 5.5 })
       : this.add(kind, { s: g.van.s - back, x: sd * g.track.half(g.van.s) * 0.45, v: g.van.v + 17, side: sd });
     if (this.active <= 1 || g.rng.chance(0.3)) g.audio.play('siren', { vol: 0.7 });
     return p;
@@ -81,7 +81,7 @@ export class Police {
       if (p.mode === 'wreck') this._wreck(p, dt);
       else if (p.mode !== 'parked') { this._think(p, dt); this._move(p, dt); const why = g.fin.blocks(p); if (why) { this.kill(p, g.fin.side ? -g.fin.side : 1, why); g.engine.shake(0.4); p.vs = 3; p.vx = -g.fin.side * 16; } else { this._above(p); this._spiked(p); } }
       const gap = p.s - van.s; p.fit();
-      if (gap < (p.river ? -220 : -110) || (!p.river && gap < (p.mode === 'wreck' ? -26 : -18) && (p.mode === 'wreck' || p.mode === 'parked')) || (p.mode === 'wreck' && p.wt > 14)) this._free(p);
+      if (gap < (p.river ? -220 : -110) || (!p.river && gap < (g.cam?.mode !== 'chase' ? -60 : p.mode === 'wreck' ? -26 : -18) && (p.mode === 'wreck' || p.mode === 'parked')) || (p.mode === 'wreck' && p.wt > 14 && (gap < -10 || gap > 140))) this._free(p);
     }
     this._oil(dt);
   }
@@ -104,7 +104,7 @@ export class Police {
     switch (p.mode) {
       case 'join': if (Math.abs(p.x) < g.track.half(p.s) - 1.6 || (p.t > 2.2 && Math.abs(p.x) < g.track.half(p.s) + g.margin(p.s, p.side) - p.hw)) this._set(p, g.rng.chance(0.5 + h * 0.3) ? 'front' : 'tail'); break;
       case 'tail': { // 卡车又高又长，尾随时留在镜头后面（后视镜里看），不挡住面包车
-        p.ts = van.s - (6.2 + p.aim * 1.6 + (p.kind === 'truck' ? 3.6 : 0)); p.tx = van.x + p.side * (1.9 + Math.sin(g.t * 0.9 + p.phase) * 0.9);
+        p.ts = van.s - (3.7 + van.hl + p.aim * 1.6 + (p.kind === 'truck' ? 3.6 : 0)); p.tx = van.x + p.side * (1.9 + Math.sin(g.t * 0.9 + p.phase) * 0.9);
         if (g.rookie && (p !== this.lead || !g.ramOK)) { p.ts -= p === this.lead ? 4.5 : 11 + p.aim * 3; p.t = 0; break; } // 首次撤离：教学没播完不动手，其余警车只在后面压阵
         if (p.t > (1.1 - h * 0.5) * p.aim && van.s - p.s < 14 && !g.over && flankers < (h > 0.45 ? 2 : 1)) {
           // 两侧都被占就去前面别车
@@ -152,7 +152,8 @@ export class Police {
   _move(p, dt) {
     const g = this.g, van = g.van, o = g.track.at(p.s);
     if (p.slip > 0) {
-      p.slip -= dt; p.v = damp(p.v, p.cash ? 5 : 9, 2.2, dt); p.vx = damp(p.vx, Math.sin(p.t * 9 + p.phase) * 3, 3, dt); p.yaw += (p.cash ? 0 : 7) * dt * (p.phase > 3 ? 1 : -1) * Math.min(1, p.slip);
+      p.slip -= dt; if (p.slip <= 0) p.yaw = Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)); // 转了几圈就算几圈，别倒着拧回来
+      p.v = damp(p.v, p.cash ? 5 : 9, 2.2, dt); p.vx = damp(p.vx, Math.sin(p.t * 9 + p.phase) * 3, 3, dt); p.yaw += (p.cash ? 0 : 7) * dt * (p.phase > 3 ? 1 : -1) * Math.min(1, p.slip);
     } else {
       // 纵向：朝目标位置追，封顶不超过空载车速太多；玩家开氮气时就追不上
       const err = (p.ts ?? van.s - 8) - p.s, cap = van.top0 * (1.3 + g.heat * 0.08);
@@ -164,10 +165,10 @@ export class Police {
       p.v += clamp(want - p.v, -(brake ? 62 : 32) * dt, 20 * dt);
       const vx = clamp((tx - p.x) * (p.mode === 'ram' ? 9 : 2.6), -fast, fast);
       p.vx += clamp(vx - p.vx, -turn, turn);
-      p.yaw = damp(p.yaw, Math.atan2(p.vx, Math.max(9, p.v)) * 1.15, 10, dt);
+      p.yaw = damp(p.yaw, Math.atan2(p.vx, Math.max(9, p.v)) * 1.15, Math.abs(p.yaw) > 1.2 ? 5 : 10, dt);
     }
     p.s += p.v * dt; p.x += p.vx * dt + o.k * p.v * p.v * 0.04 * dt;
-    p.roll = damp(p.roll, -p.vx * 0.012, 6, dt);
+    p.roll = damp(p.roll, -p.vx * 0.007, 6, dt);
     const lim = o.w + g.margin(p.s, Math.sign(p.x)) - p.hw;
     if (Math.abs(p.x) > lim && p.mode !== 'join') { const sd = Math.sign(p.x); if (p.vx * sd > 6 && p.hit > 0) this._damage(p, 1, -sd, '警车撞墙'); p.x = sd * lim; p.vx *= -0.25; if (Math.random() < dt * 20) g.fx.emit('spark', p.s, p.x + sd * p.hw, 0.6, 2, { drag: 0.8, speed: 3 }); }
     // 坡道与地形：警车也会被坡道弹起来
@@ -318,12 +319,11 @@ export class Police {
   _rank(p) { const s = this.g.van.s, d = Math.abs(p.s - s); let n = 0; for (const o of this.list) if (o !== p && o.mode !== 'wreck' && Math.abs(o.s - s) < d) n++; return n; }
 
   _draw(p, dt) {
-    const g = this.g, r = p.mesh.root, T = g.track;
+    const g = this.g, r = p.mesh.root, T = g.track; p.mesh.far(!isNear(g, p.s - g.van.s));
     if (p.mode === 'wreck') {
-      const o = T.at(p.s); r.position.set(o.x - Math.cos(o.h) * p.x, o.y + p.y, o.z + Math.sin(o.h) * p.x); r.scale.set(1, 0.93, 0.95);
-      r.quaternion.copy(_q2.setFromAxisAngle(Y, o.h)).multiply(p.q);
-    } else T.place(r, p.s, p.x, p.y, p.yaw, p.y > 0.2 ? 0.12 : 0, p.roll);
-    p.mesh.animate(dt, { speed: p.mode === 'parked' ? 0 : p.v, steer: clamp(p.vx * 0.1, -1, 1), siren: p.mode === 'wreck' ? 0 : p.flash > 0 ? 2 : 1, wash: WASH[Math.min(2, this._rank(p))], damage: p.mode === 'wreck' ? 1 : clamp(1 - p.hp / p.K.hp, 0, 1) });
+      T.placeQ(r, p.s, p.x, p.y, p.q); r.scale.set(1, 0.93, 0.95);
+    } else T.place(r, p.s, p.x, p.y, p.yaw, p.y > 0.2 ? g.groundPitch(p.s, p.x) * Math.cos(p.yaw) : 0, p.roll);
+    p.mesh.animate(dt, { speed: p.mode === 'parked' ? 0 : p.v, steer: clamp(-p.vx * 0.1, -1, 1), siren: p.mode === 'wreck' ? 0 : p.flash > 0 ? 2 : 1, wash: WASH[Math.min(2, this._rank(p))], damage: p.mode === 'wreck' ? 1 : clamp(1 - p.hp / p.K.hp, 0, 1) });
     if (p.mode === 'wreck') { const h = p.hull; g.fx.blob(h.s, h.x, Math.max(0, h.y0), Math.atan2(h.n, h.c), h.hw * 2, h.hl * 2); return; }
     g.fx.blob(p.s, p.x, p.y, p.yaw, p.hw * 2, p.hl * 2);
   }

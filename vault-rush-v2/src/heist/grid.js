@@ -28,7 +28,7 @@ export class Grid {
     // 出入口：面包车
     const v = this.marks.V[0];
     this.van = { x: v.x, rear: v.z + 1, z: v.z + 1 - 2.5 };   // rear: 车尾平面 z；z: 车身中心
-    this.van.door = { x: v.x - 1.72, z: this.van.z - 1.35 };  // 驾驶座旁
+    this.van.door = { x: v.x - 2.02, z: this.van.z - 1.35 };  // 驾驶座旁
     this.start = this.marks['@'][0];
     this.solidBox(v.x - 1.06, this.van.z - 2.5, v.x + 1.06, this.van.rear, { tag: 'van', h: 2.3 });
     this.front = this._front();

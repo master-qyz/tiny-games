@@ -2,7 +2,8 @@
 // 换样子时动静更大，换称号时整车重新喷一遍漆。连着点就合并，绝不挡着继续买。由 garage.js 调用。
 import * as THREE from 'three';
 import './gearShow.css';
-import { stageUp, vanRank, vanNote } from '../data/stages.js';
+import { stageUp, vanRank, vanNote, VAN_IDS } from '../data/stages.js';
+import { rankBanner, nextLook } from './showKit.js';
 import { cachedMesh, cyl, ring, torus, extrude, starPts } from '../art/kit.js';
 import { toyMat } from '../art/materials.js';
 import { h, clamp, damp, smooth, wrapAngle } from '../core/util.js';
@@ -10,12 +11,12 @@ import { h, clamp, damp, smooth, wrapAngle } from '../core/util.js';
 const PI = Math.PI, LIFT = 0.055, CAM = -0.2, HOME = 0.42, R = 2.72; // HOME：镜头和车头的夹角，平时停车的样子；CAM：镜头朝向
 /** 每件改装看哪儿：转过去的角度（0 正对车头，π 正对车尾）、车身坐标里的中心、取景宽高、俯角。Z 为车尾面 */
 const LOOK = {
-  cargo:  (l, Z) => (l < 4 ? [0.95, 0, 2.1, -0.9, 5, 2.4, 0.3] : l === 10 ? [1.2, 0.5, 1.0, Z + 1.1, 4.6, 2.7, 0.08] : l < 7 ? [1.2, 0.5, 1.6, -0.8, 5, 2.7, 0.14] : l < 14 ? [1.1, 0, 2.1, -0.9, 5.6, 3, 0.24] : [1.0, 0, 1.6, -0.6, 7, 3.8, 0.14]),
-  engine: (l, Z) => (l < 3 ? [2.5, 0, 0.8, Z, 3.6, 2.2, 0.16] : l < 5 ? [0.42, 0, 2.2, 1.3, 3.6, 2.3, 0.24] : l < 8 ? [0.9, 0.2, 2.0, 0.7, 4.6, 3.2, 0.1] : l < 10 ? [0.4, 0, 1.5, 2.4, 3.6, 2.5, 0.2] : [0.85, 0.2, 1.9, 0.9, 5.2, 3.5, 0.1]),
-  armor:  (l, Z) => (l === 7 ? [2.6, 0, 0.9, Z, 3.9, 2.4, 0.16] : l === 3 || l === 4 ? [1.15, 0.6, 0.9, -0.2, 4.8, 2.5, 0.08] : l === 10 ? [0.8, 0, 1.3, 0.3, 6.6, 3.6, 0.14] : l === 5 ? [0.5, 0, 1.6, 1.9, 4, 2.5, 0.1] : [0.5, 0, 1.0, 2.5, 4.4, 2.7, 0.13]),
-  tires:  () => [1.0, 0.4, 0.95, 0, 6, 2.9, 0.06],
-  nitro:  (l, Z) => (l < 3 ? [1.95, 0.6, 1.5, Z + 0.2, 3.7, 2.5, 0.12] : l < 5 ? [2.6, 0, 0.9, Z, 3.6, 2.3, 0.12] : [2.45, 0, 1.75, Z + 0.2, 4.6, 3.3, 0.17]),
-  oil:    (l, Z) => [2.45, 0, 2.3, Z + 0.3, 3.8, 2.4, 0.28],
+  cargo:  (l, Z) => (l === 1 ? [0.95, 0, 2.1, -0.9, 5, 2.4, 0.3] : l < 4 ? [0.8, 0.1, 2.4, -0.15, 3.5, 2, 0.34] : l === 10 ? [1.2, 0.5, 1.0, Z + 1.1, 4.6, 2.7, 0.08] : l < 7 ? [1.2, 0.5, 1.6, -0.8, 5, 2.7, 0.14] : l < 14 ? [1.0, 0, 2.5, -0.9, 5, 2.7, 0.24] : [1.0, 0, 1.6, -0.6, 7, 3.8, 0.14]),
+  engine: (l, Z) => (l < 3 ? [2.6, 0, 0.6, Z, 3, 1.9, 0.14] : l === 3 ? [0.42, 0, 2.2, 1.3, 3.6, 2.3, 0.24] : l === 4 ? [0.5, 0.15, 2.3, 1.4, 2.9, 1.8, 0.24] : l < 8 ? [0.9, 0.3, 2.2, 0.7, 4.2, 2.8, 0.1] : l < 10 ? [0.42, 0, 1.45, 2.4, 3.4, 2.3, 0.2] : [0.95, 0.5, 2.0, 0.8, 4.6, 3.2, 0.08]),
+  armor:  (l, Z) => (l === 7 ? [2.6, 0, 0.8, Z, 3.6, 2.2, 0.14] : l === 3 ? [1.15, 0.6, 0.9, -0.2, 4.8, 2.5, 0.08] : l === 4 ? [1.05, 0.8, 0.7, -0.2, 3.9, 2, 0.12] : l === 10 ? [0.8, 0, 1.3, 0.3, 6.6, 3.6, 0.14] : l === 5 ? [0.5, 0, 1.6, 1.9, 4, 2.5, 0.1] : l === 1 || l === 8 ? [0.55, 0.1, 1.0, 2.2, 4.4, 2.7, 0.13] : [0.45, 0, 0.95, 2.6, 3.2, 1.9, 0.1]),
+  tires:  (l) => (l === 1 || l === 3 || l === 6 ? [1.0, 0.4, 0.95, 0, 6, 2.9, 0.06] : [0.95, 0.9, 0.75, 1.1, 3.3, 1.9, 0.06]),
+  nitro:  (l, Z) => (l < 3 ? [1.95, 0.6, 1.5, Z + 0.2, 3.4, 2.4, 0.12] : l === 3 ? [2.6, 0, 0.9, Z, 3.6, 2.3, 0.12] : l === 4 ? [2.75, 0, 0.5, Z - 0.2, 2.5, 1.6, 0.1] : l === 6 || l === 7 ? [2.3, 0, 2.45, Z + 0.3, 3.4, 2.1, l > 6 ? 0.4 : 0.16] : [2.45, 0, 1.75, Z + 0.2, 4.6, 3.3, 0.17]),
+  oil:    (l, Z) => (l === 4 ? [2.55, 0, 2.65, Z + 0.3, 2.8, 1.8, 0.24] : [2.45, 0, 2.3, Z + 0.3, 3.8, 2.4, 0.28]),
 };
 /** 从哪儿飞来：[x, y, z]，车身坐标 */
 const FROM = { cargo: [0, 2.6, 0], engine: [0, 1.9, 1.5], armor: [0, 0.5, 2.8], tires: [0, 0, 0], nitro: [0, 0.9, -2.8], oil: [0, 2.3, -1.2] };
@@ -79,7 +80,7 @@ export class VanShow {
   puff(n) { const p = this.world(_c.set(0, 0.35, this.van.rear - 0.3)); this.g.fx.emit('smoke', p, n, { speed: 1.6, up: 0.8, spread: 1 }); }
   /** 换称号：一道亮光从车头扫到车尾，扫过的地方就是新漆 */
   repaint() {
-    const g = this.g; this.sweep = { t: 0 }; this.prime = false; this.shot = null; this.want = HOME + 0.45; this.aim(false, 4); g.audio.play('levelup'); g.ctx.ui.banner(this.rk.name, '整车重新涂装，称号提升', 'gold', 2400); this.news(this.rk.name, '整车重新涂装', true, 3);
+    const g = this.g; this.sweep = { t: 0 }; this.prime = false; this.shot = null; this.want = HOME + 0.45; this.aim(false, 4); g.audio.play('levelup'); rankBanner(g, this.rk.name, '整车重新涂装，称号提升', 2400); this.news(this.rk.name, '整车重新涂装', true, 3);
   }
 
   // ---------- 逐帧 ----------
@@ -124,7 +125,7 @@ export class VanShow {
   calm() { for (const r of this.runs) this.settle(r); this.runs.length = 0; this.buys.length = 0; if (this.sweep) { this.clean(); this.sweep = null; } if (this.prime) { this.prime = false; this.clean(); } this.hold = this.burn = this.rev = 0; this.shot = null; }
 
   // ---------- 铭牌 ----------
-  title() { if (!this.rk) return; this.newsT = 0; this.el.classList.remove('news', 'stage'); this.b.textContent = this.rk.name; const n = this.rk.next; this.s.textContent = n ? `再换 ${n.need} 次新样，升为${n.name}` : '全车顶配'; this.el.style.setProperty('--p', this.rk.k); }
+  title() { if (!this.rk) return; this.newsT = 0; this.el.classList.remove('news', 'stage'); this.b.textContent = this.rk.name; const n = nextLook(this.g.state, VAN_IDS); this.s.textContent = n ? `下个新样 · ${n}` : this.rk.next ? '更多改装等新银行上架' : '全车顶配'; /* 还差几次升称号写在面板里，这儿只说下一次换什么 */ this.el.style.setProperty('--p', this.rk.k); }
   news(b, s, big, secs) { const c = this.el.classList; c.remove('news', 'stage'); void this.el.offsetWidth; this.b.textContent = b; this.s.textContent = s; c.add('news'); c.toggle('stage', !!big); this.newsT = secs; }
 
   // ---------- 镜头与转盘 ----------

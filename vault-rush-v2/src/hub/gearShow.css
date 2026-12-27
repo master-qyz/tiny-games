@@ -10,3 +10,5 @@
 .gear-plate.stage { color: #fff6dc; background: linear-gradient(#ff7350, var(--red) 52%, #cb3316); box-shadow: inset 0 0 0 1.5px rgba(255, 224, 170, .8), inset 0 0 0 3px rgba(120, 26, 8, .45), 0 2px 3px rgba(30, 10, 4, .45), 0 0 26px rgba(255, 190, 80, .6); } .gear-plate.stage b { font-size: 27px; } .gear-plate.stage small { color: #ffe2a6; }
 .gear-plate.tight { min-width: 118px; padding: 5px 16px 6px; } .gear-plate.tight b { font-size: 18px; } .gear-plate.tight.stage b { font-size: 21px; } .gear-plate.tight small { font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .gear-plate.news { animation: none; } }
+/* 称号提升：横幅只占 3D 空白区的上沿（位置由 showKit.js 给） */
+.banner.rankup { left: var(--bx); right: auto; top: var(--by); width: var(--bw); padding: 7px 0 9px; } .banner.rankup b { font-size: var(--bf); white-space: nowrap; } .banner.rankup span { margin-top: 1px; padding: 0 6px; font-size: var(--fs-2); }

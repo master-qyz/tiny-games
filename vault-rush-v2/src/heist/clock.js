@@ -23,7 +23,7 @@ export class FlipClock {
   }
   /** t 秒；plus 警报后正着走，前面加一个 + 号 */
   set(t, plus = false) {
-    const fine = !plus && t < 10; if (this.fine !== fine || this.plus !== plus) { this.fine = fine; this.plus = plus; this.el.className = 'fcs num' + (fine ? ' fine' : '') + (plus ? ' plus' : ''); }
+    const fine = !plus && t < 10; if (this.fine !== fine || this.plus !== plus) { this.fine = fine; this.plus = plus; this.el.className = 'fcs num' + (fine ? ' tenth' : '') + (plus ? ' plus' : ''); }
     if (fine) { const d = Math.min(99, Math.max(0, Math.round(t * 10))); this.b.set(String((d / 10) | 0)); this.t.set(String(d % 10), false); return; }
     const s = Math.max(0, plus ? Math.floor(t) : Math.ceil(t)); this.m.set(String(Math.min(99, (s / 60) | 0))); this.a.set(String(((s % 60) / 10) | 0)); this.b.set(String(s % 10));
   }

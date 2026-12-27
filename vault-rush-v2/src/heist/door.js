@@ -3,13 +3,13 @@
 // 飞行是写死起点和落点的抛物线：慢动作、跳过、掉帧都会停在同一个地方；落点避开家具、货物和通道，玩起来不挡路、没有碰撞。
 import * as THREE from 'three';
 import { clamp, lerp, makeRng, smooth } from '../core/util.js';
-import { Kit, box, cyl, sphere, torus, extrude, starPts, rrect, arcPts, cachedGeo } from '../art/kit.js';
+import { Kit, box, cyl, sphere, torus, extrude, starPts, rrect, arcPts, cachedGeo, withDetail } from '../art/kit.js';
 import { toyInst, glassMat, textTex, fitText, texMat, canvasTex } from '../art/materials.js';
 import { mix } from './looks.js';
 
 const PI = Math.PI, BRASS = '#d9a441';
 export const DOOR_H = 2.02; const HEAD = 0.34; // 门扇高、门楣高
-const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _a = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), ZERO = new THREE.Vector3(0, 0, 0);
+const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _a = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), ZERO = new THREE.Vector3(0, 0, 0), _fr = new THREE.Frustum();
 
 /** 每家的门：frame 门框色，lite 压条色，style 玻璃分格样式，leaf 单扇大致宽度 */
 const STYLE = [
@@ -57,17 +57,17 @@ export class FrontDoor {
   }
   // ---------------------------------------------------------------- 残骸
   _wreck(tier) {
-    const id = this.id, r = makeRng(id * 91 + 5), n = this.n, f = this.f, x0 = f.x - (this.lw * n) / 2, key = `fd${id}_${this.lw.toFixed(3)}`;
+    const id = this.id, r = makeRng(id * 91 + 5), n = this.n, f = this.f, x0 = f.x - (this.lw * n) / 2, key = `fd${id}_${this.lw.toFixed(3)}${tier < 2 ? 's' : ''}`, lean = (fn) => (k) => (tier < 2 ? withDetail({ e: 0.01, k: 1, lite: 1 }, () => fn(k)) : fn(k)); // 中低档：躺在墙边的残骸不做倒角
     const dent = (g, a, c, w) => { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i); P.setZ(i, P.getZ(i) + a * Math.exp(-(((x - c[0]) / w) ** 2) - ((y - c[1]) / w) ** 2)); } return g; }; // 中间凹进去一块：被车尾顶的
-    const leaf = cachedGeo(key + 'l', (k) => { this._leaf(k, 1, true); return dent(k.geometry(), 0.24, [0.05, -0.1], 0.5); }), head = cachedGeo(key + 'h', (k) => { this._head(k, true); return dent(k.geometry(), 0.1, [this.lw * 0.2, 0], 0.35); }), chip = cachedGeo('fd_chip', (k) => { k.add(extrude([[-0.5, -0.26], [0.12, -0.42], [0.5, -0.04], [0.2, 0.4], [-0.32, 0.24]], 0.07, 0), '#cdeee8', 'glassy', { ao: 0 }); });
+    const leaf = cachedGeo(key + 'l', lean((k) => { this._leaf(k, 1, true); return dent(k.geometry(), 0.24, [0.05, -0.1], 0.5); })), head = cachedGeo(key + 'h', lean((k) => { this._head(k, true); return dent(k.geometry(), 0.1, [this.lw * 0.2, 0], 0.35); })), chip = cachedGeo('fd_chip', (k) => { k.add(extrude([[-0.5, -0.26], [0.12, -0.42], [0.5, -0.04], [0.2, 0.4], [-0.32, 0.24]], 0.07, 0), '#cdeee8', 'glassy', { ao: 0 }); });
     const inst = (g, c, cast = true) => { const m = new THREE.InstancedMesh(g, toyInst, c); m.frustumCulled = false; m.castShadow = cast && tier > 0; m.receiveShadow = true; m.visible = false; this.root.add(m); return m; };
     this.leaves = inst(leaf, n); this.heads = inst(head, n); this.nc = [26, 40, 64, 84][tier]; this.chips = inst(chip, this.nc, false);
     // 吊牌：两面都写着「营业中」，撞飞后躺在门口
     const B = (this.board = new THREE.Group()), k = new Kit(); k.add(extrude(rrect(0.98, 0.42, 0.07), 0.05, 0.012), '#fff3d8', 'satin', {}); k.add(extrude(rrect(0.9, 0.34, 0.05), 0.056, 0.004), '#d8391f', 'satin', {}); k.both((q, s) => q.add(torus(0.03, 0.009, 6, 12), BRASS, 'brass', { x: s * 0.36, y: 0.235 })); B.add(k.mesh());
     const tm = texMat('fd_open', () => textTex(384, 140, (c, W, H) => fitText(c, '营业中', W / 2, H / 2 + 5, W * 0.9, 118, { color: '#fff6e0', spacing: 8 })), { transparent: true, polygonOffset: true }), tg = cachedGeo('fd_openq', () => new THREE.PlaneGeometry(0.86, 0.31)); for (const s of [1, -1]) { const q = new THREE.Mesh(tg, tm); q.position.z = s * 0.031; q.rotation.y = s > 0 ? 0 : PI; B.add(q); } this.root.add(B);
     // —— 起点与落点
-    const S = this.S, G = S.grid, inz = f.z + 0.35, used = [], busy = [...S.items.loose, ...S.level.shelves, ...S.level.boxes, ...S.level.cases, ...S.level.arts, ...S.level.pallets, ...S.level.statues];
-    const clear = (x, z, w, d, yard) => { const a = [x - w / 2, z - d / 2, x + w / 2, z + d / 2], hit = (b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; for (const s of G.solids) if (hit([s.x0 + 0.02, s.z0 + 0.02, s.x1 - 0.02, s.z1 - 0.02])) return false; if (used.some(hit) || busy.some((o) => Math.abs(o.x - x) < w / 2 + 0.7 && Math.abs(o.z - z) < d / 2 + 0.7)) return false; if ((G.floorAt(x, z) === ',') !== yard || !G.floorAt(x, z).trim() || G.floorAt(x, z) === '#') return false; used.push(a); return true; };
+    const S = this.S, G = S.grid, inz = f.z + 0.35, used = [], busy = [...S.items.loose, ...S.level.shelves, ...S.level.boxes, ...S.level.cases, ...S.level.arts, ...S.level.pallets, ...S.level.statues], folk = [...S.level.map.people.map((p) => ({ x: G.X(p.hide[0]), z: G.Z(p.hide[1]) })), ...S.crew.list.map((w) => w.home)]; // 残骸也别压在蹲着的人、等在车旁的队员身上
+    const clear = (x, z, w, d, yard) => { const a = [x - w / 2, z - d / 2, x + w / 2, z + d / 2], hit = (b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; for (const s of G.solids) if (hit([s.x0 + 0.02, s.z0 + 0.02, s.x1 - 0.02, s.z1 - 0.02])) return false; if (used.some(hit) || busy.some((o) => Math.abs(o.x - x) < w / 2 + 0.7 && Math.abs(o.z - z) < d / 2 + 0.7) || folk.some((o) => Math.abs(o.x - x) < w / 2 + 0.4 && Math.abs(o.z - z) < d / 2 + 0.4)) return false; if ((G.floorAt(x, z) === ',') !== yard || !G.floorAt(x, z).trim() || G.floorAt(x, z) === '#') return false; used.push(a); return true; };
     const W = this.lw, H = DOOR_H, a = 0.27, spots = (s) => { const e = s < 0 ? f.x0 : f.x1, L = []; for (const o of [0.75, 2.2, 3.8]) L.push(['lean', e + s * (o + W / 2 - 0.4), inz + 0.38, W, 0.72]); for (const [o, z] of [[1.3, 1.5], [2.9, 1.7], [0.2, 1.4], [4.6, 1.5]]) L.push(['flat', e + s * (o + W / 2 - 0.5), inz + z, W + 0.1, H * 0.8]); for (const o of [1.0, 2.8, 4.5]) L.push(['yard', e + s * (o + W / 2 - 0.4), f.z - 1.9, W, H]); return L; };
     const pick = (s, kinds, w, d) => { for (const q of [s, -s]) for (const [k, x, z, ww, dd] of spots(q)) if (kinds.includes(k) && clear(x, z, w ?? ww, d ?? dd, k === 'yard')) return [k, x, z, q]; return ['yard', (s < 0 ? f.x0 : f.x1) + s * (1.2 + r()), f.z - 2 - r() * 0.8, s]; };
     this.body = []; const add = (mesh, i, x, y, z, to, rot, o) => this.body.push({ mesh, i, a: new THREE.Vector3(x, y, z), b: to, q: new THREE.Quaternion().setFromEuler(rot), ...o });
@@ -75,7 +75,7 @@ export class FrontDoor {
       const i = n / 2 + (j & 1 ? -(j + 1) / 2 : j / 2), x = x0 + (i + 0.5) * W, s = i < n / 2 ? -1 : 1, mid = j < 2, [k, px, pz, sd] = pick(s, mid ? ['lean', 'flat', 'yard'] : ['flat', 'lean', 'yard']), yw = (r() - 0.5) * 0.2;
       const rot = k === 'lean' ? new THREE.Euler(-a, yw * 0.5, sd * (0.03 + r() * 0.05), 'YXZ') : new THREE.Euler(-PI / 2 + 0.02, yw + sd * 0.5 * r(), 0, 'YXZ'), to = k === 'lean' ? new THREE.Vector3(px, Math.cos(a) * (H / 2) + 0.03, inz + Math.sin(a) * (H / 2) + 0.1) : new THREE.Vector3(px, 0.07, pz);
       add(this.leaves, i, x, H / 2 + 0.02, f.z, to, rot, { cam: mid ? s : 0, del: mid ? 0 : 0.03 + 0.03 * (j >> 1), dur: mid ? 0.62 : 0.72 + r() * 0.14, up: mid ? 0.5 : 0.9 + r() * 0.7, ax: new THREE.Vector3(1, (r() - 0.5) * 0.8, s * (0.3 + r() * 0.5)).normalize(), sp: mid ? 1.15 : k === 'lean' ? 1 : 1.25, snd: 1 });
-      const [k2, hx, hz] = pick(-s, ['flat', 'yard'], W, 0.5); add(this.heads, i, x, H + 0.04 + HEAD / 2, f.z, new THREE.Vector3(hx, k2 === 'yard' ? 0.13 : 0.12, hz), new THREE.Euler(-PI / 2, r() * 3, 0, 'YXZ'), { cam: 0, del: 0.02 + r() * 0.05, dur: 0.8 + r() * 0.25, up: 1.6 + r() * 1.1, ax: new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), sp: 1 + (r() < 0.5 ? 1 : 0) });
+      const [k2, hx, hz] = pick(-s, ['flat', 'yard'], W, 0.5); add(this.heads, i, x, H + 0.04 + HEAD / 2, f.z, new THREE.Vector3(hx, k2 === 'yard' ? 0.13 : 0.12, hz), new THREE.Euler(-PI / 2, (r() - 0.5) * 0.9, 0, 'YXZ'), { cam: 0, del: 0.02 + r() * 0.05, dur: 0.8 + r() * 0.25, up: 1.6 + r() * 1.1, ax: new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), sp: 1 + (r() < 0.5 ? 1 : 0) });
     }
     const [, bx, bz] = pick(1, ['flat'], 1.1, 0.8); this.body.push({ obj: B, a: new THREE.Vector3(f.x, 1.62, f.z + 0.16), b: new THREE.Vector3(clamp(bx, f.x0 + 0.6, f.x1 + 1.2), 0.035, Math.min(bz, f.z + 2.4)), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-PI / 2, 0.32, 0, 'YXZ')), cam: 0, del: 0, dur: 1.15, up: 2.4, ax: new THREE.Vector3(1, 0.3, 0.1).normalize(), sp: 3 });
     // 玻璃碴：大片往里泼，落在门口一片扇形里
@@ -92,11 +92,13 @@ export class FrontDoor {
 
   // ---------------------------------------------------------------- 状态
   /** 关着门，准备开演 */
-  close() { this.t = -1; this.live = false; this.whole.visible = true; this.leaves.visible = this.heads.visible = this.chips.visible = false; this.shaft.visible = false; this.board.position.set(this.f.x, 1.62, this.f.z + 0.16); this.board.quaternion.identity(); }
+  close() { this.t = -1; this.live = false; this.bed = null; this.whole.visible = true; this.leaves.visible = this.heads.visible = this.chips.visible = false; this.shaft.visible = false; this.board.position.set(this.f.x, 1.62, this.f.z + 0.16); this.board.quaternion.identity(); }
+  /** 残骸躺稳以后记下它占的长条（放宽 1.5m 留给影子和镜头移动）：不在画面里就整堆不画。横着散了二十米，包围球太大，得用盒子 */
+  _still(on) { this.bed = null; if (!on) return; const B = (this.bed = new THREE.Box3()); for (const m of [this.leaves, this.heads, this.chips]) { m.computeBoundingBox(); B.union(m.boundingBox); } B.expandByScalar(1.5); }
   /** 撞开。cam：镜头位置，中间两扇朝它飞 */
-  blast(cam) { this.whole.visible = false; this.leaves.visible = this.heads.visible = this.chips.visible = true; this.t = 0; this.live = true; this.eye = cam; this.shaft.visible = true; for (const b of this.body) b.hit = false; this._pose(0); }
+  blast(cam) { this.whole.visible = false; this.leaves.visible = this.heads.visible = this.chips.visible = true; this.t = 0; this.live = true; this._still(false); this.eye = cam; this.shaft.visible = true; for (const b of this.body) b.hit = false; this._pose(0); }
   /** 直接摆成最后的样子（跳过、调试、断线重进） */
-  smash() { this.whole.visible = false; this.leaves.visible = this.heads.visible = this.chips.visible = true; this.t = 9; this.live = false; this.shaft.visible = false; this._pose(9); }
+  smash() { this.whole.visible = false; this.leaves.visible = this.heads.visible = this.chips.visible = true; this.t = 9; this.live = false; this.shaft.visible = false; this._pose(9); this._still(true); }
 
   /** 门还关着时，车越来越近，门扇跟着发抖 */
   rattle(k, t) { this.whole.position.x = Math.sin(t * 91) * 0.012 * k; this.whole.position.z = Math.sin(t * 73) * 0.016 * k; this.board.rotation.z = Math.sin(t * 17) * 0.12 * k; }
@@ -117,9 +119,10 @@ export class FrontDoor {
   }
   _put(b, p, q) { if (b.obj) { b.obj.position.copy(p); b.obj.quaternion.copy(q); } else b.mesh.setMatrixAt(b.i, _m.compose(p, q, ONE)); }
   update(dt) {
-    if (!this.live) return; this.t += dt; const t = this.t; this._pose(t); const S = this.S;
+    if (!this.live) { if (this.bed) { const c = this.S.camera; this.leaves.visible = this.heads.visible = this.chips.visible = _fr.setFromProjectionMatrix(_m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)).intersectsBox(this.bed); } return; }
+    this.t += dt; const t = this.t; this._pose(t); const S = this.S;
     for (const b of this.body) if (!b.hit && t > b.del + b.dur) { b.hit = true; if (b.snd || b.obj) { S.audio.play(b.obj ? 'stamp' : 'clank', { vol: 0.35 + (b.snd ? 0.15 : 0), rate: 0.85 + (b.i || 0) * 0.07 }); if (!b.cam) S.fx.emit('dust', _a.set(b.b.x, 0.12, b.b.z), 4, { speed: 1.6, up: 0.6, size: 0.3 }); } }
-    const m = this.shaft.material; m.opacity = 0.62 * Math.min(1, t * 9) * Math.exp(-t * 0.85); if (t > 2.4) { this.live = false; this.shaft.visible = false; this._pose(9); }
+    const m = this.shaft.material; m.opacity = 0.62 * Math.min(1, t * 9) * Math.exp(-t * 0.85); if (t > 2.4) { this.live = false; this.shaft.visible = false; this._pose(9); this._still(true); }
   }
 }
 let _shaft = null;

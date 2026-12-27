@@ -25,6 +25,9 @@ export class VKit extends Kit {
   }
 }
 const GLOW = new Set(['lit', 'warm', 'glow', 'hot', 'glassy']);
+/** 记账：建模函数读过 plan 的哪些数（改装等级记成 L.xxx） */
+const peek = (Q, p) => (p === 'lod' ? lodKey() : p.startsWith('L.') ? Q.L[p.slice(2)] : typeof Q[p] === 'object' ? JSON.stringify(Q[p]) : Q[p]);
+const watch = (Q, on) => { const L = new Proxy(Q.L, { get: (l, id) => { on['L.' + id] = l[id]; return l[id]; } }); return new Proxy(Q, { get: (q, p) => { if (p === 'L') return L; if (typeof p === 'string') on[p] = peek(q, p); return q[p]; } }); };
 /** 同一款的轮子、门板只建一次 */
 const cached = (key, fn) => cachedGeo(key, () => { const k = new VKit(); trim(() => fn(k)); return k.geometry(); });
 const wheelGeo = (ts, T, s, rank) => cached(['van_wheel', ts, T, s, rank, lodKey()].join('_'), (k) => { usePaint(rank); vanWheel(k, ts, T, s, rank); }); // 左右各一款，只做朝外的一面
@@ -79,7 +82,7 @@ export function createVan({ level = 0, split = false } = {}) {
   const smoke = new Sprites(14); smoke.mesh.visible = false; rig.add(smoke.mesh); const puffs = Array.from({ length: 12 }, (_, i) => ({ t: i / 12, k: 0.7 + ((i * 7) % 5) * 0.12 }));
   // 示意货堆
   const pileC = new THREE.InstancedMesh(cashGeo, cashMat, 260), pileG = new THREE.InstancedMesh(goldGeo, goldMat, 40); const pile = new THREE.Group(); pile.add(pileC, pileG); pile.visible = false; body.add(pile);
-  for (const p of [pileC, pileG]) { p.castShadow = false; p.receiveShadow = true; p.frustumCulled = false; }
+  for (const p of [pileC, pileG]) { p.castShadow = false; p.receiveShadow = true; p.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 2.4); } // 固定包围球：车不在画面里，车厢里的货就不画
   function layoutPile() {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), r = makeRng(5); let n = 0, g = 0;
     const rows = Math.floor(cargoSize.z / 0.21), spots = [];
@@ -96,22 +99,28 @@ export function createVan({ level = 0, split = false } = {}) {
     if (Object.keys(o).length) for (const id of VAN_IDS) L[id] = o[id] || 0; else if (lv) Object.assign(L, { armor: lv, engine: lv, nitro: Math.max(0, lv - 1), tires: Math.floor(lv / 2), cargo: lv });
     const key = Object.values(L).join() + '|' + lodKey(); if (key === lastKey) return van; lastKey = key;
     Q = plan(L); const rank = (Q.rank = vanRank(L).rank), J = jets(Q), tips = stackTips(Q); Z0 = Q.Z0; van.length = 5 + Q.ext; van.rear = Z0; van.tall = Math.max(0, Math.max(Q.top, Q.L.oil ? Q.deck + 0.3 : 0) + Q.lift - 2.45); van.plan = Q; van.levels = L; usePaint(rank); if (atlas !== null && atlas !== rank) vanDecals(atlas).map.dispose(); atlas = rank; // 换了涂装，旧图集的显存先放掉（别处还在用的话会自动重传）
-    for (const m of olds) { m.removeFromParent(); m.geometry.dispose(); if (m === lights || m === flame) m.material.dispose(); } olds = []; casts = []; tops = [];
+    for (const m of olds) { m.removeFromParent(); if (!m.userData.kept) m.geometry.dispose(); if (m === lights || m === flame) m.material.dispose(); } olds = []; casts = []; tops = [];
     for (const id of VAN_IDS) { van.parts[id]?.removeFromParent(); if (split) shell.add(van.parts[id] = new THREE.Group()); }
     const put = (g, m, cast, to = shell, top = false) => { const q = mesh(g, m, cast); to.add(q); olds.push(q); if (cast) casts.push(q); if (top) { tops.push(q); q.visible = roofOn; } return q; };
     // 车身 k 与车顶 r 两大块；改装件各写各的一对，合并模式下就是同一对
-    const S = vanSurf(Z0), RS = new RoofSheet(S), k = new VKit({ ao: 0.16 }), r = new VKit({ ao: 0.12 }), lit = new VKit(), bk = new VKit({ ao: 0.1 }), gl = new VKit({ ao: 0 }), mine = {}, of = (id) => (split ? (mine[id] ||= [new VKit({ ao: 0.14 }), new VKit({ ao: 0.12 })]) : [k, r]), dl = [], top = [];
-    trim(() => {
-      buildShell(k, gl, S, Q); buildTail(k, lit, Q); buildRoof(r, S, Q); buildBumper(bk, S, Q); if (rank === 4) neon(k, Q);
-      modCargo(...of('cargo'), Q, dl); modArmor(...of('armor'), Q, S, RS, top); modEngine(...of('engine'), Q, S, RS); modNitro(...of('nitro'), Q); modTires(of('tires')[0], Q, S); modOil(of('oil')[1], Q);
-      // 屋顶涂装：驾驶室顶一块、货厢顶一块（高顶和卡车换成平顶）
-      const zr = L.oil ? Q.rk0 + 0.02 : Z0 + 0.16, flat = new Sheet((u, v, p) => p.set(-u, Q.top, v)); if (Q.es < 2 && Q.as < 5) roofPaint(r, top, RS, Q, 0.62, 0.92, 1.72, { cab: false, big: false });
-      if (Q.truck) roofPaint(r, top, flat, Q, 1.0, zr + 0.06, Q.rk1 - 0.56); else if (Q.cs >= 3) roofPaint(r, top, flat, Q, 0.6, Q.rk0 + 0.16, Q.rk1 - 0.34, { big: L.cargo < 9 }); else roofPaint(r, top, RS, Q, 0.66, zr, 0.62, { big: !Q.cs });
-    });
-    put(k.geometry(), toyMat, true); put(r.geometry(), toyMat, true, shell, true); const glass = put(gl.geometry(), winMat(), false); glass.renderOrder = 1; glass.onBeforeRender = winMat; tail = put(lit.geometry(), tailMats()[0], false); bumper = put(bk.geometry(), toyMat, true);
-    for (const id in mine) for (const [i, q] of mine[id].entries()) if (q.idx.length) put(q.geometry(), toyMat, true, van.parts[id], !!i);
-    van.decals = [put(decalGeo(S, Q, dl), vanDecals(rank), false)]; if (top.length) van.decals.push(put(mergeDecals(top), vanDecals(rank), false, shell, true));
-    dmg = put(buildDamage(S, Z0), toyMat, false); dmgN = dmg.geometry.index.count; dmg.visible = false;
+    const S = vanSurf(Z0), RS = new RoofSheet(S), k = new VKit({ ao: 0.16 }), r = new VKit({ ao: 0.12 }), lit = new VKit(), bk = new VKit({ ao: 0.1 }), gl = new VKit({ ao: 0 }), dl = [], top = [];
+    const mods = { cargo: (a, b, Q, list) => modCargo(a, b, Q, list), armor: (a, b, Q, _, tops) => modArmor(a, b, Q, S, RS, tops), engine: (a, b, Q) => modEngine(a, b, Q, S, RS), nitro: (a, b, Q) => modNitro(a, b, Q), tires: (a, b, Q) => modTires(a, Q, S), oil: (a, b, Q) => modOil(b, Q) };
+    const base = (Q) => { buildShell(k, gl, S, Q); buildTail(k, lit, Q); if (rank === 4) neon(k, Q); };
+    const paint = (Q) => { // 屋顶和它的涂装：驾驶室顶一块、货厢顶一块（高顶和卡车换成平顶）
+      buildRoof(r, S, Q); const zr = Q.os ? Q.rk0 + 0.02 : Z0 + 0.16, flat = new Sheet((u, v, p) => p.set(-u, Q.top, v)); if (Q.cab) roofPaint(r, top, RS, Q, 0.62, 0.92, 1.72, { cab: false, big: false });
+      if (Q.truck) roofPaint(r, top, flat, Q, 1.0, zr + 0.06, Q.rk1 - 0.56); else if (Q.cs >= 3) roofPaint(r, top, flat, Q, 0.6, Q.rk0 + 0.16, Q.rk1 - 0.34, { big: Q.L.cargo < 9 }); else roofPaint(r, top, RS, Q, 0.66, zr, 0.62, { big: !Q.cs });
+    };
+    let geos; van.decals = []; if (!split) { trim(() => { base(Q); buildBumper(bk, S, Q); for (const id in mods) mods[id](k, r, Q, dl, top); paint(Q); }); geos = [k, gl, lit, bk, r].map((q) => q.geometry()).concat(top.length ? mergeDecals(top) : null, decalGeo(S, Q, dl), buildDamage(S, Z0)); }
+    else { // 车库里一次只买一件：每一块记下建模时读过 plan 的哪些数，那些数没变就沿用上次的网格，省掉大半重建
+      const kept = (van.kept ||= {}), keep = (id, fn) => { let e = kept[id]; if (!e || Object.keys(e.on).some((p) => e.on[p] !== peek(Q, p))) { if (e) for (const g of e.geos) g?.dispose(); e = kept[id] = { on: { rank: peek(Q, 'rank'), Z0: peek(Q, 'Z0'), lod: lodKey() } }; e.geos = fn(watch(Q, e.on)); } return e.geos; };
+      for (const id in mods) keep(id, (Q) => { const a = new VKit({ ao: 0.14 }), b = new VKit({ ao: 0.12 }), l1 = [], l2 = []; trim(() => mods[id](a, b, Q, l1, l2)); return [a, b].map((q) => (q.idx.length ? q.geometry() : null)).concat([l1, l2].map((l) => (l.length ? mergeDecals(l) : null))); })
+        .forEach((g, i) => { if (!g) return; const m = put(g, i > 1 ? vanDecals(rank) : toyMat, i < 2, van.parts[id], !!(i & 1)); m.userData.kept = true; if (i > 1) van.decals.push(m); });
+      geos = [...keep('shell', (Q) => { trim(() => base(Q)); return [k, gl, lit].map((q) => q.geometry()); }), ...keep('bumper', (Q) => { trim(() => buildBumper(bk, S, Q)); return [bk.geometry()]; }), ...keep('roof', (Q) => { trim(() => paint(Q)); return [r.geometry(), top.length ? mergeDecals(top) : null]; }), ...keep('decal', (Q) => [decalGeo(S, Q), buildDamage(S, Z0)])];
+    }
+    const [gk, gg, gt, gb, gr, gd2, gd, gm] = geos, own = (m) => { m.userData.kept = split; return m; };
+    own(put(gk, toyMat, true)); own(put(gr, toyMat, true, shell, true)); const glass = own(put(gg, winMat(), false)); glass.renderOrder = 1; glass.onBeforeRender = winMat; tail = own(put(gt, tailMats()[0], false)); bumper = own(put(gb, toyMat, true));
+    van.decals.push(own(put(gd, vanDecals(rank), false))); if (gd2) van.decals.push(own(put(gd2, vanDecals(rank), false, shell, true)));
+    dmg = own(put(gm, toyMat, false)); dmgN = dmg.geometry.index.count; dmg.visible = false;
     turret = null; if (Q.os >= 3) { const q = new VKit({ ao: 0.12 }); trim(() => buildTurret(q)); turret = put(q.geometry(), toyMat, true, split ? van.parts.oil : shell, true); turret.position.set(0, Q.deck + 0.15, Z0 + 0.33); }
     plume = null; if (tips.length) { plume = put(plumeGeo(tips), toyMat, false, split ? van.parts.engine : shell); plume.position.y = tips[0][1]; plume.visible = false; }
     hull?.removeFromParent(); hull = caster('van' + [Q.ext.toFixed(2), Q.cs > 2 ? Q.cs : 0], { w: Q.truck ? 1.08 : 0.92, y0: 0.42, y1: Q.truck ? 2.7 : 2.28, zf: 2.42, zft: Q.truck ? 0.8 : 1.75, zb: Z0 + 0.04 }, Q.cs === 3 || Q.cs === 4 ? { w: 0.72, y0: 2.28, y1: Q.top, zf: 0.5, zb: Q.rk0 } : null, true); shell.add(hull); hullHi = null; // 中低画质由它顶替车身投影（车尾敞着，光照得进车厢）

@@ -22,7 +22,7 @@ export class Track {
     this._curves(plan, rng);
     this._widths(plan);
     this._integrate(plan, rng);
-    this.o = { x: 0, y: 0, z: 0, h: 0, k: 0, w: 0, slope: 0 };
+    this.o = { x: 0, y: 0, z: 0, h: 0, k: 0, w: 0, slope: 0 }; this.tl = { y: 0, p: 0, r: 0 };
   }
   idx(s) { return clamp((s + PRE) / STEP, 0, this.n - 2); }
 
@@ -83,6 +83,11 @@ export class Track {
   half(s) { const f = this.idx(s), i = f | 0; return lerp(this.w[i], this.w[i + 1], f - i); }
   /** 路面高度（逻辑 y=0 对应的世界高度） */
   elev(s) { const f = this.idx(s), i = f | 0; return lerp(this.py[i], this.py[i + 1], f - i); }
+  /** 半长 hl、朝向 yaw 的车停在坡上：中间垫高 y、抬头 p、侧倾 r。长车取前后轴的连线，车头车尾都不扎进路面 */
+  tilt(s, yaw, hl) {
+    const c = Math.cos(yaw), d = Math.max(0.8, Math.abs(c) * hl * 0.7), a = this.elev(s + d), b = this.elev(s - d), k = Math.atan((a - b) / (2 * d)), t = this.tl;
+    t.y = (a + b) / 2 - this.elev(s); t.p = k * c; t.r = k * Math.sin(yaw); return t;
+  }
   /** 逻辑坐标 → 世界坐标 */
   pos(s, x, y, out) {
     const o = this.at(s);
@@ -92,7 +97,7 @@ export class Track {
   place(obj, s, x, y, yaw = 0, pitch = 0, roll = 0, follow = true) {
     const o = this.at(s);
     obj.position.set(o.x - Math.cos(o.h) * x, o.y + y, o.z + Math.sin(o.h) * x);
-    _e.set(-pitch - (follow ? Math.atan(o.slope) * Math.cos(yaw) : 0), o.h - yaw, roll);
+    const k = follow ? Math.atan(o.slope) : 0; _e.set(-pitch - k * Math.cos(yaw), o.h - yaw, roll + k * Math.sin(yaw));
     obj.quaternion.setFromEuler(_e);
   }
   /** 同 place，但输出矩阵（实例化用） */
@@ -103,10 +108,12 @@ export class Track {
     return m.compose(_v, _q.setFromEuler(_e), _x.set(sx, sy, sz));
   }
   /** 翻滚物体：逻辑位置 + 任意旋转四元数 */
-  matrixQ(m, s, x, y, quat, scale = 1) {
-    const o = this.at(s);
-    _v.set(o.x - Math.cos(o.h) * x, o.y + y, o.z + Math.sin(o.h) * x);
-    _q.setFromAxisAngle(_y.set(0, 1, 0), o.h);
-    return m.compose(_v, _q2.multiplyQuaternions(_q, quat), _z.setScalar(scale));
+  matrixQ(m, s, x, y, quat, scale = 1) { return m.compose(_v, this.turn(s, x, y, quat), _z.setScalar(scale)); }
+  /** 同上，直接摆物体 */
+  placeQ(obj, s, x, y, quat) { obj.quaternion.copy(this.turn(s, x, y, quat)); obj.position.copy(_v); }
+  /** 先顺着路的航向和坡度，再叠上翻滚姿态。位置写进 _v */
+  turn(s, x, y, quat) {
+    const o = this.at(s); _v.set(o.x - Math.cos(o.h) * x, o.y + y, o.z + Math.sin(o.h) * x);
+    return _q2.multiplyQuaternions(_q.setFromEuler(_e.set(-Math.atan(o.slope), o.h, 0)), quat);
   }
 }

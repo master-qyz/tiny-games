@@ -1,6 +1,7 @@
 // 巨像与六件镇馆之宝
 import * as THREE from 'three';
-import { box, quad, taper, soft, cyl, ring, sphere, lathe, extrude, rrect, starPts, tube, horn, torus, capsule, deform, cachedMesh, cachedGeo } from './kit.js';
+import { box, quad, taper, soft, cyl, ring, sphere, lathe, extrude, rrect, starPts, tube, horn, torus, capsule, deform, cachedMesh, cachedGeo, withDetail } from './kit.js';
+import { toyTier } from './toyShader.js';
 import { toyMat, texMat, textTex, fitText, drawBill } from './materials.js';
 import { Loft, Ball, skin, decal, ellipse, almond, stud, hoop, pipe } from './sculpt.js';
 import { smooth, clamp } from '../core/util.js';
@@ -73,7 +74,7 @@ function sparkles(g, r = 0.34, y = 0.38) {
   const m = new THREE.Mesh(cachedGeo('trophy_spark' + r, (k) => { for (let i = 0; i < 5; i++) { const a = i * 1.257, R = r * (0.9 + (i % 2) * 0.2); k.add(extrude(starPts(0.034 + (i % 3) * 0.008, 0.006, 4), 0.006, 0), '#fff0b8', 'hot', { x: Math.cos(a) * R, y: Math.sin(i * 2.3) * 0.2, z: Math.sin(a) * R, ry: -a + Math.PI / 2 }); } }), toyMat);
   m.position.y = y; m.castShadow = false; m.onBeforeRender = () => { const t = performance.now() / 1000; m.rotation.y = t * 0.7; m.scale.y = 1 + Math.sin(t * 3) * 0.12; }; g.add(m); return g;
 }
-const trophy = (key, build, extra) => () => { const g = new THREE.Group(); g.add(cachedMesh('trophy_' + key, build)); extra?.(g); sparkles(g); return g; };
+const trophy = (key, build, extra) => () => { const g = new THREE.Group(), low = !toyTier.hi && toyTier.lod < 0.6; g.add(low ? cachedMesh('trophy0_' + key, (k) => withDetail({ e: 0.008, k: 0.6, lite: 1 }, () => build(k))) : cachedMesh('trophy_' + key, build)); extra?.(g); sparkles(g); return g; };
 const plate = (g, key, w, h, tw, th, draw, o = {}) => { const m = new THREE.Mesh(cachedGeo('dq' + w + 'x' + h, () => new THREE.PlaneGeometry(w, h)), texMat(key, () => textTex(tw, th, draw), { rough: 0.35, transparent: true, polygonOffset: true, ...o.mat })); m.position.set(o.x || 0, o.y || 0, o.z || 0); m.rotation.set(o.rx || 0, o.ry || 0, 0); g.add(m); return m; };
 
 export const TROPHIES = {

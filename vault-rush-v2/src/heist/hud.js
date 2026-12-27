@@ -38,7 +38,7 @@ const play = (el, name) => { const [k, duration, easing = 'ease-out'] = FX[name]
 
 export class Hud {
   constructor(S) {
-    this.S = S; this.c = {}; this._rt = 0; this.shown = 0; this.rects = []; this.body = [0, 0, 0, 0]; this._mt = 0; this.ban = 0; this._ti = 0; this._tox = this._toy = 0; this._force = -1; this._lt = 0; const run = S.run, st = run.stats;
+    this.S = S; this.c = {}; this._rt = 0; this.shown = 0; this.rects = []; this.body = [0, 0, 0, 0]; this._mt = 0; this.ban = this.ckB = 0; this._ti = 0; this._tox = this._toy = 0; this._force = -1; this._lt = 0; const run = S.run, st = run.stats;
     const E = (this.e = {}), num = (name, ic, cls) => h('span.hh-it' + cls, icon(ic), (E[name] = h('b.num')));
     this.root = h('div.hh',
       h('div.hh-scrim'), (E.vig = h('div.hh-vig')), (E.hurt = h('div.hh-hurt')),
@@ -46,7 +46,7 @@ export class Hud {
         (E.stars = h('div.hh-stars', { 'aria-label': '通缉星级' }, [0, 1, 2, 3, 4].map(() => icon('star')))),
         (E.hearts = num('heartN', 'vest', '.he')), (E.flash = num('flashN', 'flash', '.fl')))),
       (E.job = h('div.hh-job', icon('target'), h('span', run.jobText), (E.jobP = h('b.num')))),
-      (E.clock = h('div.hh-clock', (E.cl = h('small', '安保到达')), (this.flip = new FlipClock()).el, (E.road = h('div.road', h('i.ln'), h('i.bank', { html: BANK }), (E.car = h('div.tr', h('i.pc', { html: COP }))))), h('div.fuse', (E.fuse = h('i'))),
+      (E.clock = h('div.hh-clock', (E.cl = h('small', '安保到达')), (this.flip = new FlipClock()).el, (E.road = h('div.road', h('i.ln'), h('i.bnk', { html: BANK }), (E.car = h('div.tr', h('i.pc', { html: COP }))))), h('div.fuse', (E.fuse = h('i'))),
         (E.radio = h('div.hh-radio', { hidden: true }, icon('siren'), h('i.wv', h('i'), h('i'), h('i')), (E.radioT = h('span')))))),
       (E.greed = h('div.hh-greed', { hidden: true }, h('small', '贪婪'), (E.gx = h('b.num')), (E.gn = h('i.num')))),
       (E.right = h('div.hh-right', h('small', '车上赃款'), (E.total = h('b.hh-total.num', '$0')))),
@@ -86,7 +86,7 @@ export class Hud {
     const sec = Math.ceil(S.time); if (!al && sec !== this._sec) { if (sec <= 15 && this._sec !== undefined) { this.kick(E.clock, 'beat'); if (!STILL) this.kick(E.vig, 'throb'); } this._sec = sec; }
     // 到场前：巡逻车沿着小路往银行开，开到就是安保到；到场后换成引信，走满一格涨一次倍率
     if (!al) { const rd = Math.round((1 - clamp(S.time / run.time, 0, 1)) * 200) / 2; if (this.c.rd !== rd) { this.c.rd = rd; E.car.style.transform = `translateX(${rd}%)`; E.road.style.setProperty('--p', rd / 100); } }
-    if (this._rt > 0 && (this._rt -= dt) <= 0) E.radio.hidden = true;
+    if (this._rt > 0 && (this._rt -= dt) <= 0) E.radio.hidden = true; if (this._rq && !this._narrow()) { this.radio(...this._rq); this._rq = null; }
     const fz = al ? Math.round((run.overstay % 15) / 15 * 100) : 0; if (this.c.fz !== fz) { this.c.fz = fz; E.fuse.style.transform = `translateX(${fz - 100}%)`; }
     if (al) { const g = S.greed(), nx = Math.ceil(15 - (run.overstay % 15)); if (E.greed.hidden) E.greed.hidden = false; if (this.set('gx', E.gx, '×' + g.toFixed(1))) { this.kick(E.greed, 'stamp'); this.kick(E.right, 'pop'); } this.set('gn', E.gn, g >= 1.59 ? '封顶' : `${nx}秒 ↑`); }
     // 星 / 命
@@ -95,7 +95,7 @@ export class Hud {
     // 车内总额
     this.shown = Math.abs(S.van.value - this.shown) < 1 ? S.van.value : damp(this.shown, S.van.value, 7, dt); if (this.set('tv', E.total, money(Math.round(this.shown))) && S.van.value !== this._tv) { if (S.van.value > (this._tv || 0)) this.kick(E.total, 'pop'); this._tv = S.van.value; }
     if ((this._lt0 = (this._lt0 || 0) - dt) <= 0) { this._lt0 = 0.1; this._load(P); }
-    this.cls('kq', E.keys, 'quiet', S.t > 26);
+    this.cls('kq', E.keys, 'quiet', S.t > 26); if (!E.radio.hidden && this._narrow()) E.radio.hidden = true;
     this._hold(P); this._measure(dt); this._stamina(P); this._tip(dt); this._edges(dt); this._edgeFx(dt);
   }
   /** 车厢这一行：已装（实）+ 手里这趟（虚）+ 还能装多少公斤 */
@@ -165,9 +165,9 @@ export class Hud {
     // 位置：默认在目标上方；会压住倒计时、卡片、按钮或玩家时，改为偏左/偏右、玩家两侧或脚下
     S.engine.project(_v.set(t.x, t.y, t.z), S.camera, _p); const W = S.engine.w, H = S.engine.h, w = this._tw, hh = this._th, b = this.body, my = (b[1] + b[3]) / 2 - hh / 2;
     let bi = 0, bs = 1e9, bx = 0, by = 0;
-    for (let i = 0; i < 6; i++) {
-      const top = i === 0 || i > 3, x = clamp(i === 0 ? _p.x - w / 2 : i === 4 ? _p.x - 26 : i === 5 ? _p.x - w + 26 : i === 1 ? b[2] + 12 : i === 2 ? b[0] - 12 - w : (b[0] + b[2] - w) / 2, 8, W - w - 8), y = clamp(top ? _p.y - hh : i === 3 ? b[3] + 14 : my, 8, H - hh - 8);
-      let sc = (i === 0 ? 0 : i > 3 ? 300 : i === 3 ? 1400 : 900) + (i === this._ti ? 0 : 700) + over(b, x, y, w, hh) * 1.3; for (const r of this.rects) sc += over(r, x, y, w, hh) * r[4];
+    for (let i = 0; i < 7; i++) { // 6：目标就在身边时抬高一点，浮在头顶上
+      const top = i === 0 || i > 3, x = clamp(i === 0 || i === 6 ? _p.x - w / 2 : i === 4 ? _p.x - 26 : i === 5 ? _p.x - w + 26 : i === 1 ? b[2] + 12 : i === 2 ? b[0] - 12 - w : (b[0] + b[2] - w) / 2, 8, W - w - 8), y = clamp(i === 6 ? Math.min(_p.y, b[1] - 6) - hh : top ? _p.y - hh : i === 3 ? b[3] + 14 : my, 8, H - hh - 8);
+      let sc = (i === 0 ? 0 : i === 6 ? 120 : i > 3 ? 300 : i === 3 ? 1000 : 900) + (i === this._ti ? 0 : 700) + over(b, x, y, w, hh) * 2.4; for (const r of this.rects) sc += over(r, x, y, w, hh) * r[4];
       if (sc < bs) { bs = sc; bi = i; bx = x; by = y; }
     }
     if (bi !== this._ti) { this._tox = (this._tx ?? bx) - bx; this._toy = (this._ty ?? by) - by; this._ti = bi; }
@@ -187,7 +187,7 @@ export class Hud {
     for (const el of [E.clock, E.radio, E.greed, E.left, E.job, E.right, E.pause, E.tut, E.card, E.stat, ...S.ui.toasts.children]) add(el);
     if (S.input.touch) for (const n in S.input.tb) if (!S.input.tb[n].classList.contains('off')) add(S.input.tb[n], 2, 3);
     if (S.input.touch && S.input.base) add(S.input.base, 10, 1.5);
-    const n = S.ui.bannerEl; this.ban = 0; if (!n.hidden) { for (const c of n.children) if (!c.classList.contains('band')) add(c); this.ban = boxOf(n).bottom; }
+    this.ckB = boxOf(E.clock).bottom || 0; const n = S.ui.bannerEl; this.ban = 0; if (!n.hidden) { for (const c of n.children) if (!c.classList.contains('band')) add(c); this.ban = boxOf(n).bottom; }
   }
   // ---------- 开锁：保险柜转盘 ----------
   _buildLock() {
@@ -216,7 +216,7 @@ export class Hud {
   }
   // ---------- 屏幕边缘指针 ----------
   _edge(el, x, z, y, label, lt, dt, force = false) {
-    const S = this.S, W = S.engine.w, H = S.engine.h, lay = this.lay; S.engine.project(_v.set(x, y, z), S.camera, _p); const pad = 46, top = Math.max(lay === 'p' ? 152 : lay === 's' ? 92 : 128, this.ban ? this.ban + 40 : 0), bot = S.input.touch && lay === 'p' ? 262 : lay === 's' ? 92 : 146;
+    const S = this.S, W = S.engine.w, H = S.engine.h, lay = this.lay; S.engine.project(_v.set(x, y, z), S.camera, _p); const pad = 46, top = Math.max(lay === 'p' ? 152 : lay === 's' ? 92 : 128, this.ckB + 30, this.ban ? this.ban + 40 : 0), bot = S.input.touch && lay === 'p' ? 262 : lay === 's' ? 92 : 146;
     const inside = _p.x > pad && _p.x < W - pad && _p.y > top - 34 && _p.y < H - bot + 30 && _p.z < 1;
     if (inside && !force) { el.hidden = true; return; }
     const cx = W / 2, cy = (top + H - bot) / 2; let dx = _p.x - cx, dy = _p.y - cy; if (_p.z > 1) { dx = -dx; dy = -dy; }
@@ -256,8 +256,10 @@ export class Hud {
     S.engine.hold.vignette = m === 'alarm' ? 0.34 : m === 'hot' ? 0.12 + (1 - S.time / 15) * 0.2 : 0;
   }
   // ---------- 事件反馈 ----------
+  /** 手机上横幅和对讲机挤在同一行：横幅在，就等它走了再说 */
+  _narrow() { const e = this.S.engine; return (e.w <= 760 || e.h <= 480) && !this.S.ui.bannerEl.hidden; }
   /** 对讲机插话：倒计时下面冒出一行，说完就收 */
-  radio(text, sec = 3.2) { const E = this.e; this.txt(E.radioT, text); E.radio.hidden = false; this._rt = sec; this.kick(E.radio, 'rise'); this.S.audio.play('radio', { vol: 0.7 }); }
+  radio(text, sec = 3.2) { const E = this.e; if (this._narrow()) { this._rq = [text, sec]; return; } this.txt(E.radioT, text); E.radio.hidden = false; this._rt = sec; this.kick(E.radio, 'rise'); this.S.audio.play('radio', { vol: 0.7 }); }
   /** 「安保 N 秒后赶到」飞进倒计时，开始读秒 */
   armed() { this.kick(this.e.clock, 'loss'); this.S.engine.pulse('chroma', 0.4); }
   seen(on) { this._seen = on; this.cls('cs', this.e.clock, 'fast', on); }

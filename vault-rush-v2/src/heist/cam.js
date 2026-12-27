@@ -22,7 +22,7 @@ export class CamRig {
   update(dt) {
     const S = this.S, P = S.player, B = this.base(); if (S.phase === 'intro') return;
     if (S.phase === 'leaving') { const v = S.van.root.position; this.t.x = damp(this.t.x, S.van.at.x, 3, dt); this.t.z = damp(this.t.z, Math.max(v.z - 1, S.van.at.z - 9), 3.4, dt); this.d = damp(this.d, B * 0.95, 2, dt); this._put(this.t.x, 0.5, this.t.z, this.d); return; }
-    const dock = S.van.inZone(P.pos.x, P.pos.z, 1.2), heavy = P.held?.kind === 'pallet';
+    const dock = (P.held || P.bag.length > 0) && S.van.inZone(P.pos.x, P.pos.z, 1.2) /* 手里有货才拉近；卸完就拉开，好挑下一趟走哪条路 */, heavy = P.held?.kind === 'pallet';
     const L = LOOK[this.lay]; this.lx = damp(this.lx, P.vx * L[0], 2.2, dt); this.lz = damp(this.lz, P.vz * L[1], 2.2, dt);
     const aim = P.held?.charge > 0 ? P.held.charge * 1.8 : 0, tx = P.pos.x + this.lx + Math.sin(P.yaw) * aim, tz = P.pos.z + this.lz + Math.cos(P.yaw) * aim + this._bias();
     this.t.x = damp(this.t.x, tx, 6, dt); this.t.z = damp(this.t.z, tz, 6, dt);

@@ -59,6 +59,15 @@ const canvas = (w, h) => { const c = document.createElement('canvas'); c.width =
 /** 平铺的薄片（镶边、铜条、标线），朝上 */
 export const flat = (k, x0, z0, x1, z1, y, c, surf = 'gloss') => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); k.add(g, c, surf, { x: (x0 + x1) / 2, y, z: (z0 + z1) / 2, ao: 0 }); };
 
+/** 把满场的镶边按边长 size 米切成几块（共用顶点，只分索引），看不见的不画 */
+function tiles(mesh, size) {
+  const g = mesh.geometry, P = g.attributes.position, I = g.index.array, by = new Map(), v = new THREE.Vector3();
+  for (let i = 0; i < I.length; i += 3) { const k = Math.floor((P.getX(I[i]) + P.getX(I[i + 1]) + P.getX(I[i + 2])) / 3 / size) + ',' + Math.floor((P.getZ(I[i]) + P.getZ(I[i + 1]) + P.getZ(I[i + 2])) / 3 / size); (by.get(k) || by.set(k, []).get(k)).push(I[i], I[i + 1], I[i + 2]); }
+  return [...by.values()].map((idx) => {
+    const q = new THREE.BufferGeometry(), b = new THREE.Box3(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.setIndex(idx); for (const i of idx) b.expandByPoint(v.fromBufferAttribute(P, i));
+    q.boundingBox = b; q.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(q, mesh.material); m.name = mesh.name; m.receiveShadow = mesh.receiveShadow; m.castShadow = false; return m;
+  });
+}
 /**
  * @returns { group, meshes, mats, quality(tier), dispose() }
  * rf：Reflection，可空；plan：摆放方案，地毯、货位、编号跟着它走（marks.js）
@@ -91,7 +100,7 @@ export function buildFloor(grid, S, rf, plan = { loot: [], props: [] }) {
   // 镶边、门槛、徽章
   const k = new Kit({ ao: 0 }); borders(k, grid, kind, F, pal); sills(k, grid); yardIron(k, grid, yb); const text = stencils(layMarks(k, grid, plan, id, E.tier), E.tier, an); if (text) { group.add(text); junk.push(text.material.map, text.material, text.geometry); } const em = emblem(k, grid, pal, id, rf); if (em) { group.add(em); meshes.push(em); junk.push(em.material.map); }
   const pad = loadPad(grid, q, an); group.add(pad); junk.push(pad.material.map, pad.material, pad.geometry);
-  const inlay = k.mesh({ cast: false }); inlay.name = 'inlay'; group.add(inlay); meshes.push(inlay);
+  const inlay = k.mesh({ cast: false }); inlay.name = 'inlay'; for (const m of tiles(inlay, E.tier > 1 ? 22 : 16)) { group.add(m); meshes.push(m); }
   return {
     group, meshes, mats, voids, box: yb,
     /** 换画质档：中低档不采法线，低档没有水洼 */

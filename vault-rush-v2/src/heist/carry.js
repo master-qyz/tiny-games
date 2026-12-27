@@ -9,6 +9,7 @@ import { KEYCAP } from '../core/input.js';
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 const BAR = 0.13;
 const G = 16; // 与 items.js 一致
+const LOBS = [[1, -0.35, 0], [1.25, -0.35, 0], [1.55, 0.25, 0.1], [1.9, 0.25, 0.1], [2.3, 0.25, 0.1]]; // 投篮的几种抛法，越往后越高：[滞空几倍, 落点离车尾多远, 出手后头几秒不蹭墙（人贴着墙根，袋子还没升过墙头）]
 
 export class Carry {
   constructor(S) {
@@ -27,7 +28,8 @@ export class Carry {
     const prime = (last, rate) => { this.acc = clamp((S.t - last) * rate, 0, 1); };
     for (const sh of L.shelves) {
       const cx = Math.cos(sh.yaw), sx = Math.sin(sh.yaw), half = sh.half ?? 0.8;
-      const near = (px, pz) => { const dx = px - sh.x, dz = pz - sh.z, u = clamp(dx * cx - dz * sx, -half, half); return Math.hypot(dx - u * cx, dz + u * sx); };
+      const mid = sh.kind === 'till' ? 0.35 : 0, nx = sh.x - sx * mid, nz = sh.z - cx * mid; // 钱箱摆在柜台正中，柜里柜外一样好够
+      const near = (px, pz) => { const dx = px - nx, dz = pz - nz, u = clamp(dx * cx - dz * sx, -half, half); return Math.hypot(dx - u * cx, dz + u * sx); };
       if (sh.type === 'cash') I.add({
         x: sh.x, z: sh.z, y: 2.15, r: 1.45, near, auto: true, kind: 'cash', sh, touch: '扫钞',
         ready: (t) => {
@@ -70,6 +72,7 @@ export class Carry {
     });
     for (const a of L.arts) I.add({
       x: a.x, z: a.z, y: 2.3, r: 1.45, kind: 'painting', touch: '取画', art: a,
+      near: (px, pz) => { const dx = px - a.x, dz = pz - a.z; return dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw) < -0.5 ? 99 : Math.hypot(dx, dz); }, // 挂在展墙上的，不能从背面隔墙摘
       ready: (t) => { if (a.taken) { t.gone = true; return 0; } if (P().held) return busy(t, L.val('painting')); t.busy = false; t.val = L.val('painting'); t.verb = '取下名画'; t.sub = '抱着别跑别撞'; return 1; },
       down: (t) => { t.prog = 0; }, up: (t) => { t.prog = 0; },
       hold: (t, dt) => { t.prog += dt / 0.6; P().act('grab', 0.1); P().busyYaw = a.yaw; if (t.prog >= 1) { a.taken = true; this._takeArt({ type: 'painting', q: 1, seed: a.seed }, a.mesh); } },
@@ -182,11 +185,25 @@ export class Carry {
   }
   _aim(h) { // 计算抛出参数：初速度 + 是否锁定车厢
     const S = this.S, P = S.player, R = P.st.throwRange * (0.22 + 0.78 * h.charge); P.ch.anchors.shoulder.getWorldPosition(_a);
-    const yaw = P.yaw; let tx = P.pos.x + Math.sin(yaw) * R, tz = P.pos.z + Math.cos(yaw) * R, ty = 0.1, lock = false;
+    const yaw = P.yaw; let tx = P.pos.x + Math.sin(yaw) * R, tz = P.pos.z + Math.cos(yaw) * R, ty = 0.1, lock = false, ghost = 0;
     S.van.hoop(_c); const hx = _c.x - P.pos.x, hz = _c.z - P.pos.z, hd = Math.hypot(hx, hz), da = Math.abs(wrapAngle(Math.atan2(hx, hz) - yaw));
     if (P.pos.z > _c.z + 0.6 && da < 0.34 && hd < P.st.throwRange + 1.5 && Math.abs(hd - R) < 1.7 && Math.abs(hx) < hd * 1.6) { tx = _c.x; tz = _c.z - 0.35; ty = 1.25; lock = true; }
-    const dx = tx - _a.x, dz = tz - _a.z, D = Math.hypot(dx, dz), T = 0.42 + D * 0.062;
-    h.v = { x: dx / T, z: dz / T, y: (ty - _a.y) / T + 0.5 * G * T, T, lock }; h.o = _a.clone(); h.land = { x: tx, y: ty, z: tz }; return h.v;
+    let dx = tx - _a.x, dz = tz - _a.z, D = Math.hypot(dx, dz), T = 0.42 + D * 0.062;
+    if (lock) { // 站在正门墙根底下：平着扔会砸墙弹回来，改成高抛（落点挪到车尾跟前）；怎么抛都过不去就不亮金圈
+      const k = LOBS.find(([q, dz1, free]) => this._flies(_a, dx, _c.z + dz1 - _a.z, ty, T * q, free));
+      if (k) { T *= k[0]; ghost = k[2]; tz = _c.z + k[1]; dz = tz - _a.z; } else { lock = false; tx = P.pos.x + Math.sin(yaw) * R; tz = P.pos.z + Math.cos(yaw) * R; ty = 0.1; dx = tx - _a.x; dz = tz - _a.z; D = Math.hypot(dx, dz); T = 0.42 + D * 0.062; }
+    }
+    h.v = { x: dx / T, z: dz / T, y: (ty - _a.y) / T + 0.5 * G * T, T, lock, ghost }; h.o = _a.clone(); h.land = { x: tx, y: ty, z: tz }; return h.v;
+  }
+  /** 从 o 出发、T 秒飞到车厢口的抛物线，路上会不会撞到墙或家具 */
+  _flies(o, dx, dz, ty, T, free) {
+    const G = this.S.grid, v = this.S.van.at, vy = (ty - o.y) / T + 8 * T, n = 48;
+    for (let i = 1; i <= n; i++) {
+      const t = (i / n) * T, x = o.x + (dx * i) / n, z = o.z + (dz * i) / n, y = o.y + vy * t - 8 * t * t - 0.12 - 0.2 * t; // 留点余量：逐帧积分会比公式低一点
+      if (z < v.rear + 0.6 && Math.abs(x - v.x) < 1) { if (y < 2.2) return y > 0.4; continue; } // 到车厢口了
+      if (t > free) for (const s of G.near(x, z)) if (s.on && y <= s.h && x > s.x0 - 0.32 && x < s.x1 + 0.32 && z > s.z0 - 0.32 && z < s.z1 + 0.32) return false;
+    }
+    return false;
   }
   _charge(dt, h, btn) {
     const S = this.S, P = S.player;
@@ -210,7 +227,7 @@ export class Carry {
   }
   _throw(h, v) {
     const S = this.S, P = S.player, q = h.h.pop(), d = Math.hypot(P.pos.x - S.van.at.x, P.pos.z - S.van.at.rear); h.charge = 0;
-    S.items.drop({ type: 'coin', q: 1 }, h.o.x, h.o.y, h.o.z, v.x, v.y, v.z, { h: q, thrown: true, spin: 7, hold: 0.45, yaw: P.yaw }).from = d;
+    S.items.drop({ type: 'coin', q: 1 }, h.o.x, h.o.y, h.o.z, v.x, v.y, v.z, { h: q, thrown: true, spin: 7, hold: 0.45, yaw: P.yaw, ghost: v.ghost }).from = d;
     P.act('throw', 0.3); S.audio.play('throw', { rate: 1.15 - h.charge * 0.2 }); if (!h.h.length) P.held = null;
     P.vx -= Math.sin(P.yaw) * 1.2; P.vz -= Math.cos(P.yaw) * 1.2;
   }

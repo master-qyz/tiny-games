@@ -8,6 +8,7 @@ import { Roll, stripes, kick } from '../ui/widgets.js';
 import { PANELS } from './panels.js';
 import { estimateHaul, rankUpgrades } from './advice.js';
 import { openSettings } from './settings.js';
+import { rankBanner } from './showKit.js';
 import { watchFit } from '../core/ui.js';
 
 export const TABS = [
@@ -140,8 +141,8 @@ export class HubUI {
     const g = this.state.prestige(); if (!g) return;
     this.sfx('prestige'); this.bankId = 0; this.state.d.seen.lastBank = 0;
     this.scene3d.react('prestige', g, true);
-    this.ui.banner('江湖再见', `带走 ${fmt(g)} 点传奇，从头再来`, 'gold', 2600);
     this.scrolls = {}; this.setTab('legend');
+    rankBanner(this.scene3d, '江湖再见', `带走 ${fmt(g)} 点传奇，车和装备都留下`, 3200); // 贴着 3D 区放：不盖住传奇点，又看得见货车变回送奶车
   }
 
   // ---------- 刷新 ----------

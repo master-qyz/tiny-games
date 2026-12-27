@@ -4,10 +4,10 @@ import { overlap, HIT, VAN, CAR, COP, OBS } from './hull.js';
 import { CHUNK } from './routes.js';
 import { clamp } from '../core/util.js';
 
-const PASS = 4, REACH = 7.5; // 每步最多分离几轮；相邻两件东西中心最远可能相距多少还碰得到
+const PASS = 4, REACH = 8.8; // 每步最多分离几轮；相邻两件东西中心最远可能相距多少还碰得到
 
 export class Solids {
-  constructor(g) { this.g = g; this.A = []; this.front = null; this.sparkT = 0; }
+  constructor(g) { this.g = g; this.A = []; this.front = null; this.sparkT = 0; this.jam = 0; }
   add(b) { b.gone = false; b.idx = this.A.length; this.A.push(b); b.fit(); return b; }
   /** 清掉离场的，按 s 重排。上一步基本有序，插入排序几乎不动 */
   sort() {
@@ -57,9 +57,9 @@ export class Solids {
   }
 
   // ---------- 分开压在一起的 ----------
-  resolve() {
+  resolve(dt) {
     const A = this.A; this.sort();
-    for (let i = 0; i < A.length; i++) { const b = A[i]; b.fit(); b.pin = 0; if (b.wreck && !b.still) this._edge(b); }
+    for (let i = 0; i < A.length; i++) { const b = A[i]; b.fit(); b.pin = 0; b.moved = 0; if (b.wreck ? !b.still : b.type === CAR) this._edge(b); }
     for (let it = 0; it < PASS; it++) {
       let any = false;
       for (let i = 0; i < A.length; i++) {
@@ -72,10 +72,20 @@ export class Solids {
       }
       this.g.fin.fence(); if (!any) break;
     }
+    const van = this.g.van; this.jam = van.v < 7 && !this.g.over && !van.air && this.g.t > 2 && this.ahead(van, 1, van.x, van.hull.hw - 0.15, 3) < 1 ? this.jam + dt : Math.max(0, this.jam - dt * 2); if (this.jam > 0.5) this._plow(van);
+  }
+  /** 被残骸和停着的车堵在身前动不了：油门到底，把正前方几件一起顶开，挤出一条路 */
+  _plow(van) {
+    this.jam = 0; const g = this.g, h = van.hull, side = van.x > 0 ? -1 : 1, wall = this.A.some((b) => b.fixed && b.hull.s > h.s && b.hull.s - h.s < 24 && Math.abs(b.hull.x - h.x) < b.hull.ex + h.ex + 1); let n = 0; // 往路中间那侧钻，把挡路的往外拨
+    for (const b of this.A) {
+      const q = b.hull, ds = q.s - h.s; if (b === van || b.type === OBS || b.fixed || b.gone || ds < 0 || ds - q.es - h.es > 5 || Math.abs(q.x - h.x) > q.ex + h.ex + 0.6) continue; const out = Math.sign(q.x - h.x - side * 0.8) || -side, k = 1 / Math.sqrt(b.mass); n++;
+      if (b.wreck) { b.vs = wall ? b.vs : Math.max(b.vs, 9 + 7 * k); b.vx = out * 8 * k; b.vy = Math.max(b.vy, 3.4 * k); b.w.z += out * 2.4 * k; b.still = false; } else if (b.cross) b.vs = Math.max(b.vs, 5); else if (b.type === CAR && !b.t.big) g.traffic.fling(b, wall ? 3 : 14, out * 6, 5, out); else { if (!wall) b.v = Math.max(b.v, 11); b.vx = out * 3; b.daze = 0.5; }
+    }
+    if (!n) return; van.v = Math.max(van.v, 9); van.vx = side * (wall ? 10 : 3); van.push = 0.3; g.engine.shake(0.22); g.audio.play('hit', { vol: 0.7, rate: 0.85 }); g.fx.emit('spark', h.s + h.hl, van.x, 0.6, 12, { drag: 0.6, speed: 6, up: 3 }); g.fx.emit('smoke', van.s - 2, van.x, 0.2, 5, { drag: 0.3, size: 1, up: 0.7, color: '#eadfd0' });
   }
   _pair(a, b, it) {
     if (b.type === VAN || (b.type < a.type && a.type !== VAN)) { const t = a; a = b; b = t; HIT.ns = -HIT.ns; HIT.nx = -HIT.nx; } // a 的种类号更小：面包车 < 车流 < 警车 < 路障
-    const H = HIT, g = this.g;
+    const H = HIT, g = this.g; if (b.fixed && !a.fixed && Math.abs(H.nx) > 0.5) this._wedge(a, b, H);
     if (a.type === VAN) { if (b.wreck) return this._vanWreck(a, b, H, it); if (b.type === CAR) return g.traffic.onVan(b, H, it); if (b.type === COP) return g.police.onVan(b, H, it); return g.obs.onVan(b, H, it); }
     const vn = (a.VS - b.VS) * H.ns + (a.vx - b.vx) * H.nx; // 正数 = 正在撞上去
     if (b.type === OBS) return this._obstacle(a, b, vn, H);
@@ -86,25 +96,34 @@ export class Solids {
     return g.police.onCop(a, b, vn, H);
   }
 
+  /** 集装箱和路边之间的缝比车还窄：往缝里挤不算数，按迎面撞上算，从前头（或后头）推出来 */
+  _wedge(a, b, H) {
+    const p = a.hull, q = b.hull, sd = -Math.sign(H.nx); if (q.x * sd < 0) return; const g = this.g, room = g.track.half(p.s) + g.margin(p.s, sd) - (q.x * sd + q.ex); if (room > p.ex * 2 - 0.1) return;
+    H.ns = q.s > p.s ? 1 : -1; H.nx = 0; H.d = Math.max(0.05, p.es + q.es - Math.abs(q.s - p.s));
+  }
   /** 按质量分摊把两个盒子推开，并抵消正在靠近的速度。e 为弹性；sa 可指定 a 承担的比例 */
   part(a, b, H, e = 0.1, sa = -1) {
     let ia = a.fixed ? 0 : 1 / a.mass, ib = b.fixed ? 0 : 1 / b.mass; if (sa >= 0) { ia = sa; ib = 1 - sa; }
     if (a.pin && Math.sign(-H.nx) === a.pin && Math.abs(H.nx) > 0.4) ia = 0; if (b.pin && Math.sign(H.nx) === b.pin && Math.abs(H.nx) > 0.4) ib = 0; // 已经被挤到墙根的不再动
     const sum = ia + ib; if (!sum) return; const d = H.d + 0.03, ka = ia / sum, kb = ib / sum;
-    if (ka) this._move(a, -H.ns * d * ka, -H.nx * d * ka); if (kb) this._move(b, H.ns * d * kb, H.nx * d * kb);
+    const hard = a.fixed || b.fixed; if (ka) this._move(a, -H.ns * d * ka, -H.nx * d * ka, hard); if (kb) this._move(b, H.ns * d * kb, H.nx * d * kb, hard);
     const vn = (a.VS - b.VS) * H.ns + (a.vx - b.vx) * H.nx; if (vn <= 0) return; const j = vn * (1 + e);
     if (ka) a.kick(-H.ns * j * ka, -H.nx * j * ka); if (kb) b.kick(H.ns * j * kb, H.nx * j * kb);
   }
   /** 挪动，顺便别挤出路边 */
-  _move(b, ds, dx) {
-    if (b.type === VAN) { const m = 0.9; ds = clamp(ds, -m, m); dx = clamp(dx, -m, m); } // 面包车一步最多让 0.9 米，镜头不跳
+  _move(b, ds, dx, hard) {
+    const d = Math.hypot(ds, dx), m = (hard ? 1.4 : 0.85) - b.moved; if (d > m) { const k = Math.max(0, m) / d; ds *= k; dx *= k; } b.moved += Math.min(d, Math.max(0, m)); // 一步最多让 0.85 米，压得再深也是几帧里推开，不会瞬移
     b.shift(ds, dx); this._edge(b);
   }
+  /** 在不在横街口那一段 */
+  _side(h) { const u = h.s % CHUNK; return !!this.g.R.cross && u > 10 && u < 26 && this.g.plan.cross.has((h.s / CHUNK) | 0); }
   /** 路边拦一下：楼墙、隧道壁、护栏。路口那一段是通的，已经滑进横街的不拽回来 */
   _edge(b) {
-    if (b.type === OBS || b.cross || b.mode === 'join' || (b.type === VAN && this.g.noWalls)) return; const g = this.g, h = b.hull, sd = h.x > 0 ? 1 : -1;
-    const o = h.x * sd - (g.track.half(h.s) + g.margin(h.s, sd) + (b.wreck ? 0.5 : b.type === CAR ? 0.9 : 0) - h.ex); if (o < 0.01 || o > (b.type === VAN ? 99 : 1.6)) return;
-    if (b.wreck && g.R.cross) { const u = h.s % CHUNK; if (u > 10 && u < 26 && g.plan.cross.has((h.s / CHUNK) | 0)) return; }
+    if (b.cross) { const h = b.hull, d = b.zone ? h.s - b.zone.s : 0, k = Math.abs(d) - 7.4 + h.es; if (k > 0 && Math.abs(h.x) > this.g.track.half(h.s) + 2) { b.shift(-Math.sign(d) * Math.min(k, 0.2), 0); if (b.vs * d > 0) b.vs *= 0.5; } return; } // 横穿车只能从横街里走
+    if (b.type === OBS || b.mode === 'join' || (b.type === VAN && this.g.noWalls)) return; const g = this.g, h = b.hull, sd = h.x > 0 ? 1 : -1;
+    if (b.wreck && h.x * sd > g.track.half(h.s) + 1 && this._side(h)) { const d = h.s - ((h.s / CHUNK) | 0) * CHUNK - 18, m = Math.max(1, 7.5 - h.es), k = Math.abs(d) - m; if (k > 0) { b.shift(-Math.sign(d) * Math.min(k, 0.6), 0); if (b.vs * d > 0) b.vs *= -0.2; } return; } // 滑进横街的：两边是楼，别扎进墙里
+    const o = h.x * sd - (g.track.half(h.s) + g.margin(h.s, sd) + (b.wreck || b.type === CAR ? 0.2 : 0) - h.ex); if (o < 0.01 || o > (b.wreck ? 1.6 : 99)) return;
+    if (b.wreck && this._side(h)) return;
     b.shift(0, -sd * o); b.pin = sd; if (b.vx * sd > 0) b.vx *= -0.2;
   }
 

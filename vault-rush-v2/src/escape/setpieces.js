@@ -26,7 +26,7 @@ export const stall = (v = 0) => build((k) => {
 export const lanternLine = (w = 16, hot = '#ff6a3a') => build((k) => {
   const pts = [], n = 9; for (let i = 0; i <= n; i++) { const t = i / n; pts.push(V((t - 0.5) * w, 6.4 - Math.sin(t * Math.PI) * 1.15, 0)); }
   k.add(tube(pts, 0.025, 14, 3), '#3a2320', 'matte');
-  for (let i = 1; i < n; i++) { const p = pts[i], c = i & 1 ? hot : '#ffcf5a'; k.add(sphere(0.3, lean ? 7 : 8, lean ? 4 : 5), c, 'glow', { x: p.x, y: p.y - 0.42, z: 0, sy: 0.86 }); if (!lean) k.add(cyl(0.12, 0.12, 0.08, 6, 0), '#ffc23d', 'satin', { x: p.x, y: p.y - 0.14 }); k.add(cyl(0.03, 0.05, 0.3, 4, 0), '#ffc23d', 'cloth', { x: p.x, y: p.y - 0.8 }); }
+  for (let i = 1; i < n; i++) { const p = pts[i], c = i & 1 ? hot : '#ffcf5a'; k.add(sphere(0.3, lean ? 7 : 8, 4), c, 'glow', { x: p.x, y: p.y - 0.42, z: 0, sy: 0.86 }); if (!lean) k.add(cyl(0.12, 0.12, 0.08, 6, 0), '#ffc23d', 'satin', { x: p.x, y: p.y - 0.14 }); k.add(cyl(0.03, 0.05, 0.3, 4, 0), '#ffc23d', 'cloth', { x: p.x, y: p.y - 0.8 }); }
 }, { cast: false });
 /** 电线 + 三角彩旗 */
 export const buntingLine = (w = 18) => build((k) => {

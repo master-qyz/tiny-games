@@ -24,6 +24,9 @@ const EDGES = {
     [0, 0, 1.3, 0, 'gutter', { k: [1, 0.7] }], [1.3, 0, 1.32, 0.24, 'hazard', { alt: 'dark' }], [1.32, 0.24, 1.75, 0.24, 'hazard', { alt: 'dark' }], [1.75, 0.24, 1.77, 0.03, 'dark'],
     [1.77, 0.03, 12, 0, 'walk', { k: [0.75, 1] }], [12, 0, 30, 0, 'walk2'], [30, 0, 46, -7, 'ground'],
   ],
+  // 码头的路口：黄黑路缘断开。陆地一侧通进堆场，临水一侧是一条伸出去的栈桥（侧壁、端头见 _dock）
+  yardway: [[0, 0, 30, 0.02, 'road'], [30, 0.02, 56, 0.04, 'walk2']],
+  jetty: [[0, 0, 56, 0.02, 'road']],
   // 码头临水侧
   wharf: [
     [0, 0, 1.3, 0, 'gutter', { k: [1, 0.7] }], [1.3, 0, 1.32, 0.24, 'hazard', { alt: 'dark' }], [1.32, 0.24, 1.75, 0.24, 'hazard', { alt: 'dark' }], [1.75, 0.24, 1.77, 0.03, 'dark'],
@@ -147,8 +150,10 @@ export class Road {
     };
     for (const sg of [-1, 1]) {
       const edge = this.o.edge(ci, sg);
-      for (const t of EDGES[edge]) if (cross && edge === 'street') { strip(t, sg, 0, 3); strip(t, sg, 6, ROWS); } else strip(t, sg, 0, ROWS);
+      const dock = cross && (edge === 'quay' || edge === 'wharf');
+      for (const t of EDGES[edge]) if (cross && edge === 'street' || dock) { strip(t, sg, 0, 3); strip(t, sg, 6, ROWS); } else strip(t, sg, 0, ROWS);
       if (cross && edge === 'street') { for (const t of EDGES.cross) strip(t, sg, 3, 6); this._cross(ci * CHUNK, sg, quad); } // 横街占中间 12 米
+      if (dock) { for (const t of EDGES[edge === 'wharf' ? 'jetty' : 'yardway']) strip(t, sg, 3, 6); this._dock(ci * CHUNK, sg, quad, edge === 'wharf'); }
       if (edge === 'tunnel') for (const t of HILL) strip(t, sg, 0, ROWS);
     }
     c.side.geometry.dispose();
@@ -158,6 +163,18 @@ export class Road {
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('rd', new THREE.Float32BufferAttribute(rd, 4)); g.setAttribute('dt', new THREE.Float32BufferAttribute(dt, 3));
     g.setIndex(idx); g.computeBoundingSphere(); c.side.castShadow = zn === 2; // 隧道的壳挡住阳光
+  }
+  /** 码头的路口：路缘断头封口、栈桥的侧壁与护轮坎、标线 */
+  _dock(s0, sg, quad, sea) {
+    const flat = (sa, sb, xa, xb, y, key, k) => quad(sg, [sa, xa, y], [sa, xb, y], [sb, xa, y], [sb, xb, y], UP, key, k);
+    for (const f of [1, -1]) { // 近侧、远侧
+      const s = s0 + 18 - f * 6, wall = (xa, xb, y0, y1, key, n = f, at = s) => quad(sg, [at, xa, y0], [at, xb, y0], [at, xa, y1], [at, xb, y1], [0, 0, n], key);
+      wall(1.32, 1.75, 0, 0.24, 'hazard');
+      if (sea) { wall(8.1, 8.6, 0, 0.3, 'curb'); wall(8.6, 56, -9, 0.02, 'dark', -f); const a = s + f * 0.05, b = s + f * 0.45; flat(a, b, 8.6, 56, 0.3, 'hazard'); wall(8.6, 56, 0, 0.3, 'hazard', f, b); wall(8.6, 56, 0, 0.3, 'dark', -f, a); }
+      flat(s0 + 18 - f * 0.35, s0 + 18 - f * 0.18, 6.6, 54, 0.05, 'center');
+    }
+    if (sea) for (let r = 0; r < 3; r++) quad(sg, [s0 + 12 + r * 4, 56, -9], [s0 + 16 + r * 4, 56, -9], [s0 + 12 + r * 4, 56, 0.02], [s0 + 16 + r * 4, 56, 0.02], [1, 0, 0], 'dark');
+    flat(s0 + 18 + (sg > 0 ? -4.5 : 0.4), s0 + 18 + (sg > 0 ? -0.4 : 4.5), 4.1, 4.5, 0.04, 'line', SOFT);
   }
   /** 横街：转角与两侧人行道、路缘、斑马线、停车线、中线，尽头一片平地（楼由 dress.js 摆） */
   _cross(s0, sg, quad) {

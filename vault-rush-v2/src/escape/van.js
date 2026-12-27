@@ -5,6 +5,7 @@ import { REFLECT_LAYER } from './reflect.js';
 import { cashGeo, goldGeo, cashMat, goldMat, lootMesh } from '../art/loot.js';
 import { clamp, damp, lerp } from '../core/util.js';
 import { Body, VAN } from './hull.js';
+import { thinVan, thick } from './lod.js';
 
 const G = 24;              // 街机重力
 export const VAN_HW = 1.05, VAN_HL = 2.45; const _b = new THREE.Box3();
@@ -32,14 +33,15 @@ export class Van extends Body {
     this._cargo();
     this.model.doors?.open?.(0.8);
   }
-  /** 量一遍车身前后伸出多远（只算会投影子的实体，灯光、贴花不算） */
+  /** 量一遍车身前后伸出多远、多宽（只算会投影子的实体，灯光、贴花不算；宽度去掉最外面 2% 的顶点，那是后视镜） */
   _size() {
-    let a = 0, b = 0; const M = this.model; M.root.position.set(0, 0, 0); M.root.rotation.set(0, 0, 0); M.root.updateMatrixWorld(true);
-    M.root.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.castShadow || !o.geometry.attributes?.position) return; let q = o.parent; while (q && q !== M.body && q !== M.root) q = q.parent; if (q !== M.body || o.parent.rotation.y) return; o.geometry.boundingBox || o.geometry.computeBoundingBox(); _b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); a = Math.max(a, _b.max.z); b = Math.min(b, _b.min.z); });
-    this.hl = clamp((a - b) / 2 - 0.12, VAN_HL, 3.35);
+    let a = 0, b = 0; const W = new Int32Array(40); let nw = 0; const M = this.model; M.root.position.set(0, 0, 0); M.root.rotation.set(0, 0, 0); M.root.updateMatrixWorld(true);
+    M.root.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.castShadow || !o.geometry.attributes?.position) return; let q = o.parent; while (q && q !== M.body && q !== M.root) q = q.parent; if (q !== M.body || o.parent.rotation.y) return; o.geometry.boundingBox || o.geometry.computeBoundingBox(); _b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); a = Math.max(a, _b.max.z); b = Math.min(b, _b.min.z);
+      const p = o.geometry.attributes.position, e = o.matrixWorld.elements; for (let i = 0; i < p.count; i++) { W[Math.min(39, (Math.abs(e[0] * p.getX(i) + e[4] * p.getY(i) + e[8] * p.getZ(i) + e[12]) / 0.04) | 0)]++; nw++; } });
+    this.hl = clamp((a - b) / 2 - 0.12, VAN_HL, 3.35); let i = 39, n = 0; while (i > 0 && (n += W[i]) < nw * 0.02) i--; this.hw = clamp((i + 1) * 0.04, this.hw, 1.22);
   }
   /** 盒子比车身略小一圈，擦着边不算撞 */
-  fit() { this.hull.set(this.s, this.x, this.yaw, this.hw - 0.06, this.hl - 0.08, this.h, this.h + 2.1); return this; }
+  fit() { this.hull.set(this.s, this.x, this.yaw + this.jy, this.hw - 0.06, this.hl - 0.08, this.h, this.h + 2.1); return this; }
   /** 从 H 的方向挨了一下（法线指向对方），k 为轻重：车身往反方向倒、车头被带偏，前后撞则点头或翘头 */
   jolt(H, k) {
     const lever = clamp((H.s - this.s) / this.hl, -1, 1); // 撞在车头还是车尾，决定甩哪边
@@ -84,10 +86,10 @@ export class Van extends Body {
     const H = this.handling, lat = (7.4 + 0.115 * this.v) * H * Math.min(1, this.v / 13) * (1 + Math.abs(this.drift) * 0.32);
     const cent = k * this.v * this.v * 0.2;
     const grip = this.air ? 0.7 : (g.wet ? 5.6 : 7.8) * Math.min(1.25, 0.55 + H * 0.45) * (this.push > 0 ? 0.35 : 1);
-    const vx0 = this.vx;
+    const vx0 = this.vl ?? this.vx; // 上一步算完操控时的横移：被挡住推不动时两步一样，车身不会一直歪着
     this.vx += (this.steer * lat + cent - this.vx) * (1 - Math.exp(-grip * dt));
     if (this.flat > 0) this.vx += Math.sin(g.t * 13) * 9 * dt;
-    this.latA = damp(this.latA, clamp((this.vx - vx0) / Math.max(dt, 1e-3), -40, 40), 7, dt);
+    this.latA = damp(this.latA, clamp((this.vx - vx0) / Math.max(dt, 1e-3), -40, 40), 7, dt); this.vl = this.vx;
     this.x += this.vx * dt;
     this.s += this.v * dt;
     // 路边：护栏 / 墙 / 路沿
@@ -109,6 +111,7 @@ export class Van extends Body {
   _yaw(dt) {
     const yawT = Math.atan2(this.vx, Math.max(9, this.v)) * 1.22 + this.steer * 0.05 + this.drift * 0.42;
     this.yaw = damp(this.yaw, yawT, 13, dt);
+    const K = 150, C = Math.exp(-9.5 * dt); this.jvy = (this.jvy - this.jy * K * dt) * C; this.jvr = (this.jvr - this.jr * K * dt) * C; this.jvp = (this.jvp - this.jp * K * dt) * C; this.jy += this.jvy * dt; this.jr += this.jvr * dt; this.jp += this.jvp * dt; // 被撞歪的角度也算进盒子，看到哪就撞到哪
   }
 
   _vertical(dt) {
@@ -138,21 +141,21 @@ export class Van extends Body {
   /** 摆模型、喷尾气、画影子。每步在碰撞结算之后调用一次 */
   pose(dt) {
     const g = this.g, T = g.track, brake = this.braking;
-    const K = 150, C = Math.exp(-9.5 * dt); this.jvy = (this.jvy - this.jy * K * dt) * C; this.jvr = (this.jvr - this.jr * K * dt) * C; this.jvp = (this.jvp - this.jp * K * dt) * C; this.jy += this.jvy * dt; this.jr += this.jvr * dt; this.jp += this.jvp * dt;
     // 悬挂弹簧
     this.wob = Math.max(0, this.wob - dt * 2);
     const bump = this.air ? 0 : (Math.sin(this.s * 0.9) * 0.012 + Math.sin(this.s * 2.3) * 0.008) * (1 + this.wob * 9);
     this.susV += (-(this.sus - bump) * 190 - this.susV * 13) * dt; this.sus = clamp(this.sus + this.susV * dt, -0.24, 0.3);
     const slope = this.air ? clamp(this.vy / Math.max(10, this.v), -0.3, 0.42) * 0.75 : g.groundPitch?.(this.s, this.x) || 0;
     this.pitch = damp(this.pitch, slope + clamp(this.acc, -22, 16) * 0.0052, this.air ? 3.5 : 14, dt);
-    this.roll = damp(this.roll, -clamp(this.latA, -30, 30) * 0.0052 - this.steer * 0.045 - this.drift * 0.05 + (this.flat > 0 ? Math.sin(g.t * 24) * 0.03 : 0), 10, dt);
+    this.roll = damp(this.roll, -clamp(this.latA, -30, 30) * 0.0052 + this.steer * 0.02 - this.drift * 0.05 + (this.flat > 0 ? Math.sin(g.t * 24) * 0.03 : 0), 10, dt);
+    let lean = this.roll + this.jr; const tight = Math.abs(lean) > 0.02 && g.solid.beside(this, Math.sign(lean), 0.5); this.tight = damp(this.tight || 0, tight ? 1 : 0, 16, dt); lean *= 1 - 0.75 * this.tight; // 那一侧贴着别的车：两米八高的车厢再歪就歪进人家车窗里了
     if (this.tumble) {
       const u = this.tumble; u.t += dt; u.vy -= 15 * dt; u.y = Math.max(0, u.y + u.vy * dt);
       if (u.y === 0 && u.vy < 0) { u.vy *= -0.38; u.wr *= 0.7; if (u.vy > 1) g.onTumble?.(); }
       u.r += u.wr * dt; if (u.y === 0 && Math.abs(u.vy) < 1.2) { u.vy = 0; const a = Math.round(u.r / (Math.PI / 2)) * (Math.PI / 2); u.r = damp(u.r, a, 6, dt); u.wr *= 1 - 5 * dt; }
       T.place(this.root, this.s, this.x, this.h + u.y + Math.abs(Math.sin(u.r)) * 0.9, this.yaw + u.r * 0.18, 0, u.r);
-    } else T.place(this.root, this.s, this.x, this.h + this.sus * 0.5 + 0.02, this.yaw + this.jy, this.pitch + this.jp, this.roll + this.jr);
-    this.model.animate(dt, { speed: this.v, steer: this.steer, boost: this.boosting ? 1 : 0, brake: brake ? 1 : 0, damage: clamp(1 - this.hp / this.maxHp, 0, 1) });
+    } else T.place(this.root, this.s, this.x, this.h + this.sus * 0.5 + 0.02, this.yaw + this.jy, this.pitch + this.jp, lean);
+    this.model.animate(dt, { speed: this.v, steer: -this.steer, boost: this.boosting ? 1 : 0, brake: brake ? 1 : 0, damage: clamp(1 - this.hp / this.maxHp, 0, 1) }); if (this.thin !== thick()) { this.thin = thick(); thinVan(this); }
     this.doorT = (this.doorT || 0) + dt * (4 + this.v * 0.2);
     this.model.doors?.open?.(clamp(0.8 + Math.sin(this.doorT) * 0.07 + Math.abs(this.sus) * 0.8 + clamp(-this.acc, 0, 20) * 0.006, 0.4, 1));
     // 车灯与影子
@@ -165,7 +168,7 @@ export class Van extends Body {
 
   /** 只管好看：车灯离地高度、镜头特效、尾气与轮下水雾 */
   _look(dt, brake) {
-    if (!this.slim) { this.slim = true; this.root.traverse((m) => { if (!m.isMesh) return; const c = (m.geometry.index || m.geometry.attributes.position).count; if (m.material.transparent && m.name !== 'carlights' && m.name !== 'nitro' || (c < 30000 && c > 6000) || m.name === 'van') m.layers.disable(REFLECT_LAYER); }); } // 湿路倒影里只留车身大件和灯
+    if (!this.slim) { this.slim = true; this.root.traverse((m) => { if (!m.isMesh) return; const c = (m.geometry.index || m.geometry.attributes.position).count; if (m.material.transparent && m.name !== 'carlights' && m.name !== 'nitro' || (c < 30000 && c > 6000) || m.name === 'van' || m.userData.loot) m.layers.disable(REFLECT_LAYER); }); } // 湿路倒影里只留车身大件和灯
     const g = this.g, E = g.engine, live = !g.over && !this.tumble, r = clamp(this.v / this.top0, 0, 1.5);
     const L = (this._lamp ||= { ground: 0, beam: null, head: 1 }); L.ground = Math.max(0, this.h - (this.air ? g.ground(this.s, this.x) : this.h)) + (this.tumble ? this.tumble.y : 0); L.head = this.tumble ? 0.35 : 1; L.beam = this.tumble ? 0 : null; this.model.setLights?.(L);
     // 氮气：画面往外拉丝 + 轻微色散；高速时也留一点点
@@ -208,6 +211,7 @@ export class Van extends Body {
     for (let i = 0; i < sacks; i++) { const m = lootMesh('coin'); m.scale.setScalar(0.62); m.position.set(((i % 3) - 1) * 0.52, hasG || nc ? 0.36 : 0.02, zf - 0.35 - Math.floor(i / 3) * 0.42); m.rotation.y = i * 1.3; grp.add(m); }
     const jw = Math.min(4, n.jewel || 0); for (let i = 0; i < jw; i++) { const m = lootMesh('jewel', { seed: i }); m.position.set(-0.5 + i * 0.34, 0.42, zb + 0.35); grp.add(m); }
     if (n.trophy) { const m = lootMesh('trophy', { bankId: run.bankId }); m.position.set(0, 0.42, zb + 0.75); grp.add(m); }
+    grp.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.userData.loot = true; } }); // 车厢里的货：不单独投影，也不进倒影
     this.model.setLoad?.(this.load);
   }
   /** 按剩余价值比例减少可见的货 */

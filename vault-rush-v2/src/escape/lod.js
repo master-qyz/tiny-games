@@ -1,0 +1,52 @@
+// 高画质省面：近处一面不少，远处和后视镜里换省面版车身（几何相同外形、少三分之二的面），影子用盒形替身投。
+import * as THREE from 'three';
+import { toyTier } from '../art/toyShader.js';
+import { caster } from '../art/carkit.js';
+import { createPolice } from '../art/vehicles.js';
+import { flatten } from './pool.js';
+import { MIRROR_LAYER } from './mirror.js';
+import { REFLECT_LAYER } from './reflect.js';
+
+/** 借省面档建模：几何按档位缓存，不会和高画质的混在一起 */
+const lean = (fn) => { const { hi, lod } = toyTier; toyTier.hi = false; toyTier.lod = 0.55; try { return fn(); } finally { toyTier.hi = hi; toyTier.lod = lod; } };
+/** 只有高画质要换；中低画质本来就是省面版 */
+export const thick = () => toyTier.hi;
+
+/** 离面包车 gap 米（正 = 在前面）的车，这一帧用不用细模。追车镜头在车后八九米，更靠后的只有后视镜看得见 */
+export const isNear = (g, gap) => gap < 46 && gap > (g.cam?.mode === 'chase' ? -11 : -46);
+
+/** 警车影子替身：下半截车身 + 上半截座舱，尺寸照 art/carBody.js 的外形收进几厘米 */
+const COP = {
+  car: [{ w: 0.85, y0: 0.33, y1: 0.9, zf: 2.1, zb: -2.12 }, { w: 0.73, wt: 0.62, y0: 0.85, y1: 1.5, zf: 0.88, zft: 0.32, zb: -1.42, zbt: -0.92 }],
+  suv: [{ w: 0.92, y0: 0.46, y1: 1.15, zf: 2.2, zb: -2.22 }, { w: 0.83, wt: 0.7, y0: 1.1, y1: 1.95, zf: 0.9, zft: 0.42, zb: -2.04, zbt: -1.92 }],
+  truck: [{ w: 1.04, y0: 0.5, y1: 1.4, zf: 2.76, zb: -2.86 }, { w: 1.02, y0: 1.35, y1: 2.62, zf: 1.9, zft: 1.4, zb: -2.86 }],
+};
+const _low = {};
+const parts = (m) => [m.body.children[0], ...m.root.children.filter((o) => o.isMesh && o.name.startsWith('pol_axle'))];
+/** 省面版警车：车身和两根车轴并成一份几何，一次画完（远处和镜子里看不出轮子转不转） */
+const lowCop = (kind) => (_low[kind] ||= lean(() => { const g = new THREE.Group(); g.add(...parts(createPolice({ kind }))); const [p] = flatten(g); p.geometry.userData.shared = true; return p.geometry; }));
+/** 高画质的警车模型（已经登记过后视镜、倒影图层）：换影子替身，镜子和倒影里换省面版。返回 far(bool)：主镜头里也换省面版 */
+export function thinCop(m) {
+  if (!toyTier.hi) return () => {};
+  const P = parts(m), [shell, ...axles] = P, decal = m.body.children[1], high = shell.geometry, geo = lowCop(m.kind), low = new THREE.Mesh(geo, shell.material), cast = caster('pol_' + m.kind, ...COP[m.kind]); let far = false;
+  for (const o of P) { o.castShadow = false; o.layers.set(0); } decal.layers.disable(REFLECT_LAYER);
+  low.layers.set(MIRROR_LAYER); low.layers.enable(REFLECT_LAYER); m.body.add(low, cast);
+  return (v) => { if (v === far) return; far = v; shell.geometry = v ? geo : high; for (const o of axles) o.visible = !v; };
+}
+/** 一种民用车的实例池。高画质三份：近处细模、远处省面版（只进主镜头），以及镜子和倒影专用的省面版 */
+export class CarPools {
+  constructor(dyn, i, make) {
+    this.pool = dyn.def('car' + i, make, 12); this.far = this.low = null; if (!toyTier.hi) return;
+    const g = lean(make), o = { cast: false }; this.far = dyn.def('farcar' + i, () => g, 12, o); this.low = dyn.def('lowcar' + i, () => g, 12, o);
+    this.low.meshes.forEach((m, j) => { m.geometry = this.far.meshes[j].geometry; }); // 两个池共用一份几何
+  }
+  /** 图层登记完之后调一次：细模和远处版只进主镜头，专用版只进镜子和倒影 */
+  sort() { if (!this.low) return; for (const p of [this.pool, this.far]) for (const m of p.meshes) m.layers.set(0); for (const m of this.low.meshes) { m.layers.disable(0); if (m.material.colorWrite === false) m.layers.mask = 0; } }
+  push(m, near) { if (this.low) { this.low.push(m); (near ? this.pool : this.far).push(m); } else this.pool.push(m); }
+}
+
+/** 面包车：高画质也用美术模块自带的影子替身；车厢里的货不投影、不进倒影 */
+export function thinVan(van) {
+  const hull = van.root.getObjectByName('caster'); if (!hull) return;
+  hull.layers.set(0); if (toyTier.hi) { hull.visible = true; van.root.traverse((o) => { if (o.isMesh && o !== hull) o.castShadow = false; }); }
+}

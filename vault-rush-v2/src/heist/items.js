@@ -4,12 +4,14 @@ import { LOOT } from '../data/config.js';
 import { clamp, lerp } from '../core/util.js';
 import { lootMesh } from '../art/loot.js';
 import { InstPool, pose } from './pool.js';
+import { rimOf } from './plan.js';
+import { STEP } from './grid.js';
 
 const CAP = { cash: 620, gold: 420, coin: 48, bond: 40, watch: 40, ledger: 40, diamond: 40, jewel: 30 };
 export const POOLED = Object.keys(CAP);
 export const SMALL = new Set(['cash', 'bond', 'watch', 'ledger', 'diamond', 'jewel']);
 const RAD = { coin: 0.3, gold: 0.18, cash: 0.14 };
-const GRAV = 16;
+const GRAV = 16, REACH = 1.05, HOP = 0.42;
 /** 绘制次序：排在玩家剪影(1)之后、本体(2)之前，拿在身前的货才不会被剪影糊成一块 */
 export const FRONT = 1.5;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
@@ -49,7 +51,7 @@ export class Items {
   /** 在地上放/抛出一件战利品。item: {type,q,trophy} */
   drop(item, x, y, z, vx = 0, vy = 0, vz = 0, o = {}) {
     const h = o.h || this.make(item.type, { seed: item.seed });
-    const L = { id: this._id++, item, type: item.type, h, x, y, z, vx, vy, vz, r: RAD[item.type] || 0.25, yaw: o.yaw ?? Math.random() * 6.28, pitch: 0, roll: 0, sp: o.spin ?? 6, rest: false, hold: o.hold ?? 0.5, t: 0, thrown: !!o.thrown, base: o.base || 0 };
+    const L = { id: this._id++, item, type: item.type, h, x, y, z, vx, vy, vz, r: RAD[item.type] || 0.25, yaw: o.yaw ?? Math.random() * 6.28, pitch: 0, roll: 0, sp: o.spin ?? 6, rest: false, hold: o.hold ?? 0.5, t: 0, thrown: !!o.thrown, ghost: o.ghost || 0, base: o.base || 0 };
     if (o.rest) { L.rest = true; L.y = y; L.sp = 0; }
     this.place(h, x, L.y, z, L.yaw);
     this.loose.push(L);
@@ -75,16 +77,17 @@ export class Items {
     for (let i = this.loose.length - 1; i >= 0; i--) {
       const L = this.loose[i]; L.t += dt; if (L.hold > 0) L.hold -= dt;
       if (L.rest) continue;
+      if (L.hop) { const q = L.hop, k = Math.min(1, (q.t += dt / HOP)); L.x = lerp(q.x, q.tx, k); L.z = lerp(q.z, q.tz, k); L.y = Math.sin(k * Math.PI) * 1.5; if (k >= 1) { L.hop = null; L.y = 0; L.rest = true; S.itemBounce?.(L, 3); } this.place(L.h, L.x, L.y, L.z, L.yaw); continue; }
       const n = Math.ceil((Math.hypot(L.vx, L.vz) * dt) / 0.2) || 1, h = dt / n;
       for (let s = 0; s < n && !L.gone; s++) {
         L.vy -= GRAV * h; L.x += L.vx * h; L.y += L.vy * h; L.z += L.vz * h;
         if (L.thrown && S.onProjectile?.(L)) break;
         _v.set(L.x, 0, L.z);
-        if (g.resolve(_v, L.r, { y: Math.max(0, L.y), circles: L.y < 1 })) {
+        if (L.ghost > 0) L.ghost -= h; else if (g.resolve(_v, L.r, { y: Math.max(0, L.y), circles: L.y < 1 })) {
           const vn = L.vx * g.nx + L.vz * g.nz;
           if (vn < 0) { L.vx -= vn * g.nx * 1.45; L.vz -= vn * g.nz * 1.45; if (vn < -2.5) S.itemBounce?.(L, -vn); }
         }
-        L.x = _v.x; L.z = _v.z;
+        L.x = _v.x; L.z = _v.z; this._rim(L);
         if (L.y <= 0) {
           L.y = 0;
           if (L.vy < -2.2) { S.itemBounce?.(L, -L.vy); L.vy *= L.type === 'coin' ? -0.26 : -0.34; L.sp *= 0.5; } else L.vy = 0;
@@ -94,10 +97,26 @@ export class Items {
       if (L.gone) continue;
       if (L.y <= 0 && L.vy === 0) { // 落地后把翻滚角收平
         const k = 1 - Math.exp(-14 * dt); L.pitch += (Math.round(L.pitch / Math.PI) * Math.PI * (L.type === 'coin' ? 2 : 1) - L.pitch) * k; L.roll *= 1 - k;
-        if (Math.hypot(L.vx, L.vz) < 0.12 && L.t > 0.3) { L.rest = true; L.pitch = 0; L.roll = 0; }
+        if (Math.hypot(L.vx, L.vz) < 0.12 && L.t > 0.3) { L.pitch = L.roll = 0; this._settle(L); }
       } else { L.pitch += L.sp * dt; L.yaw += L.sp * 0.4 * dt; }
       if (L.type === 'coin') L.pitch *= L.y <= 0 ? 1 - Math.min(1, dt * 8) : 1;
       this.place(L.h, L.x, L.y, L.z, L.yaw, L.pitch, L.roll);
+    }
+  }
+  /** 停稳。停在人够不着的缝里（雕塑背后、花坛和墙之间）就再蹦一下，落到最近一处走得到的空地 */
+  _settle(L) {
+    L.rest = true; const f = this.S.crew?.field(), G = this.S.grid; if (!f) return;
+    const { NW, NH } = f.nav, i0 = Math.round((L.x - G.ox) / STEP), j0 = Math.round((L.z - G.oz) / STEP); let b = null, bd = 1e9;
+    for (let j = Math.max(0, j0 - 7); j <= Math.min(NH - 1, j0 + 7); j++) for (let i = Math.max(0, i0 - 7); i <= Math.min(NW - 1, i0 + 7); i++) {
+      if (f[j * NW + i] >= 1e8) continue; const x = G.ox + i * STEP, z = G.oz + j * STEP, d = Math.hypot(x - L.x, z - L.z); if (d < bd) { bd = d; b = { x: L.x, z: L.z, tx: x, tz: z, t: 0 }; }
+    }
+    if (b && bd > REACH) { L.rest = false; L.hop = b; }
+  }
+  /** 飞过外墙墙头的：弹回屋里 */
+  _rim(L) {
+    for (const f of (this.rim ||= rimOf(this.S.grid))) {
+      const u = f.k ? L.x : L.z; if (u < f.a || u > f.b) continue; const pen = L.r - ((f.k ? L.z : L.x) - f.c) * f.s; if (pen <= 0 || pen > L.r + 0.3) continue;
+      if (f.k) { L.z += pen * f.s; if (L.vz * f.s < 0) L.vz *= -0.45; } else { L.x += pen * f.s; if (L.vx * f.s < 0) L.vx *= -0.45; }
     }
   }
   /** 最近的散落物（按类型过滤） */

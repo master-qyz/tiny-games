@@ -2,17 +2,18 @@
 // 再试一试新家伙。换样子时动静更大，换称号时全身重新穿一遍。由 garage.js 调用。
 import * as THREE from 'three';
 import './gearShow.css';
-import { stageUp, gearRank, gearNote } from '../data/stages.js';
+import { stageUp, stageOf, gearRank, gearNote, GEAR_IDS } from '../data/stages.js';
+import { rankBanner, nextLook } from './showKit.js';
 import { cachedMesh, cyl, sphere, torus, extrude, starPts } from '../art/kit.js';
 import { toyMat } from '../art/materials.js';
 import { h, clamp, damp, smooth, easeOutBack, wrapAngle } from '../core/util.js';
 
 const PI = Math.PI, AT = [-6.3, -1.0], LIFT = 0.07, YAW = 1.3, FULL_H = 2.42;
-/** 每件装备该看哪儿：主角侧过去多少(弧度)、看多高、取景多高、试用动作、动作时长 */
+/** 每件装备该看哪儿：主角侧过去多少(弧度，正数露出他的右侧、负数露出左侧，±π 是背面)、看多高、取景多高、试用动作、动作时长。st 为外形节点 */
 const LOOK = {
-  backpack: [2.75, 1.0, 1.75, 'hitch', 1.4], gloves: [-0.55, 0.85, 1.6, 'fists', 1.6], exo: [-0.6, 0.9, 1.9, 'flex', 1.6], harness: [0.35, 0.9, 1.5, 'proud', 1.5], shoes: [-0.75, 0.5, 1.5, 'jump', 1.5],
-  foam: [2.3, 1.05, 1.9, 'hitch', 1.4], pick: [0.4, 1.2, 1.6, 'look', 1.7], cutter: [0.5, 0.9, 1.65, 'zap', 1.6], jack: [-2.25, 1.0, 1.9, 'hitch', 1.4], winch: [1.1, 0.8, 1.8, 'reel', 1.6],
-  drill: [0.75, 1.0, 1.8, 'bore', 1.6], jammer: [-2.5, 1.35, 1.7, 'listen', 1.6], flash: [0.25, 0.95, 1.5, 'throw', 0.7], vest: [0.45, 0.85, 1.9, 'proud', 1.5],
+  backpack: () => [2.75, 1.0, 1.75, 'hitch', 1.4], gloves: () => [-0.55, 0.72, 1.4, 'fists', 1.6], exo: (st) => [-0.75, st > 2 ? 0.75 : 0.9, st > 2 ? 2 : st > 1 ? 1.65 : 1.4, 'flex', 1.6], harness: () => [0.35, 0.9, 1.5, 'proud', 1.5], shoes: () => [-0.75, 0.5, 1.5, 'jump', 1.5],
+  foam: () => [-2.5, 1.0, 1.8, 'hitch', 1.4], pick: (st) => (st < 2 ? [0.55, 0.8, 1.4, 'look', 1.7] : [0.3, 1.35, 1.5, 'look', 1.7]), cutter: () => [-0.8, 0.8, 1.4, 'zap', 1.6], jack: () => [2.35, 0.95, 1.8, 'hitch', 1.4], winch: () => [1.3, 0.66, 1.45, 'reel', 1.6],
+  drill: (st) => (st < 2 ? [1.2, 0.55, 1.5, 'bore', 1.6] : [-0.7, 1.1, 1.7, 'bore', 1.6]), jammer: (st) => (st < 2 ? [1.05, 1.5, 1.55, 'listen', 1.6] : [2.6, 1.4, 1.8, 'listen', 1.6]), flash: () => [0.25, 0.95, 1.2, 'throw', 0.7], vest: () => [0.45, 0.85, 1.9, 'proud', 1.5],
 };
 const SOUND = { backpack: 'land', gloves: 'smash', exo: 'winchjam', harness: 'hoop', shoes: 'landcar', foam: 'land', pick: 'lockhit', cutter: 'laser', jack: 'bump', winch: 'winchjam', drill: 'drill', jammer: 'step', flash: 'hook', vest: 'whoosh' };
 /** 全身重穿的先后。头、裤子、尾巴只是闪着光换颜色，其余一件件飞上来 */
@@ -76,13 +77,13 @@ export class GearShow {
 
   /** 一次购买的整套动作：转身、推近、铭牌、试用 */
   act({ id, lv, big }, up) {
-    const L = LOOK[id], g = this.g, name = g.state.def('up', id).name, pop = this.pops.find((p) => p.id === id) || this.pops[0];
+    const L = LOOK[id](stageOf(id, lv)), g = this.g, name = g.state.def('up', id).name, pop = this.pops.find((p) => p.id === id) || this.pops[0];
     this.want = up ? 0.4 : L[0]; this.hold = up ? 3.4 : big ? 2.9 : 2.2; this.spin = up ? PI * 4 : 0; this.main = pop; this.big = big; this.up = up; this.last = id;
-    this.zoom = up ? null : [L[1], big ? L[2] * 1.15 : L[2]]; this.aim(false, 6); this.walker.act = 'none'; this.walker.actT = 0;
+    const y = pop?.ok ? clamp(pop.at[1], L[1] - 0.45, L[1] + 0.45) : L[1]; this.zoom = up ? null : big ? [L[1], L[2] * 1.15] : [L[1] + (y - L[1]) * 0.6, L[2] * 0.8]; this.aim(false, 6); this.walker.act = 'none'; this.walker.actT = 0; // 小改动推得更近，对准新添的那一块
     this.try = { act: L[3], secs: L[4], at: (up ? 1.75 : pop ? pop.len : 0.3) + 0.08 };
     this.news(gearNote(id, lv), up ? `${name} Lv.${lv}` : big ? `换新样 · ${name} Lv.${lv}` : `${name} Lv.${lv}`, big, up ? 3.2 : big ? 2.8 : 2.2);
     g.audio.play('whoosh', { vol: 0.5 });
-    if (up) { g.ctx.ui.banner(this.rk.name, '全身换新，称号提升', 'gold', 2300); g.audio.play('levelup'); }
+    if (up) { rankBanner(g, this.rk.name, '全身换新，称号提升', 2300, true); g.audio.play('levelup'); }
   }
   /** 装稳的那一下 */
   land(p) {
@@ -94,7 +95,7 @@ export class GearShow {
   }
 
   // ---------- 铭牌 ----------
-  title() { if (!this.rk) return; this.newsT = 0; this.el.classList.remove('news', 'stage'); this.b.textContent = this.rk.name; const n = this.rk.next; this.s.textContent = n ? `再换 ${n.need} 次新样，升为${n.name}` : '全身顶配'; this.el.style.setProperty('--p', this.rk.k); }
+  title() { if (!this.rk) return; this.newsT = 0; this.el.classList.remove('news', 'stage'); this.b.textContent = this.rk.name; const n = nextLook(this.g.state, GEAR_IDS); this.s.textContent = n ? `下个新样 · ${n}` : this.rk.next ? '更多装备等新银行上架' : '全身顶配'; this.el.style.setProperty('--p', this.rk.k); }
   news(b, s, big, secs) { const c = this.el.classList; c.remove('news', 'stage'); void this.el.offsetWidth; this.b.textContent = b; this.s.textContent = s; c.add('news'); c.toggle('stage', !!big); this.newsT = secs; }
 
   // ---------- 镜头 ----------
@@ -107,7 +108,7 @@ export class GearShow {
   /** 主角装进空白区；下面给铭牌留一条，扁长的画面里铭牌放左边、人靠右站 */
   aim(now = false, rate = 0) {
     const r = this.g.rig.rect; if (!r) return; const wide = r.w > r.h * 1.35, ph = r.h < 330 ? 50 : 74, f = wide ? 0.04 : clamp(ph / r.h, 0, 0.3), [y, H] = this.zoom || [1.06, FULL_H], hh = H / (1 - f), side = wide ? 0.17 * hh * (r.w / r.h) : 0;
-    this.g.rig.aim({ look: [AT[0] - Math.cos(YAW) * side, y + LIFT - hh * f * 0.5, AT[1] + Math.sin(YAW) * side], yaw: YAW, pitch: 0.1, w: this.zoom ? H * 0.74 : 1.7, h: hh, fov: 30, near: 7.6, min: 2.6 }, now); if (rate) this.g.rig.rate = rate;
+    this.g.rig.aim({ look: [AT[0] - Math.cos(YAW) * side, y + LIFT - hh * f * 0.5, AT[1] + Math.sin(YAW) * side], yaw: YAW, pitch: 0.1, w: this.zoom ? H * 0.74 : 1.7, h: hh, fov: 30, near: 7.6, min: 2 }, now); if (rate) this.g.rig.rate = rate;
     this.el.classList.toggle('tight', r.h < 330 || r.w < 330); const x = wide ? r.x + 14 : r.x + r.w / 2, by = r.y + r.h - (r.h < 330 ? 9 : 18); this.el.style.translate = `calc(${x}px - ${wide ? 0 : 50}%) calc(${by}px - 100%)`;
   }
 

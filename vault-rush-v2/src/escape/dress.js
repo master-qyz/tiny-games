@@ -152,6 +152,7 @@ export class Dresser {
   }
   _harbor(s0, put, cross, zone, ci) {
     const rng = this.rng, T = this.track, tight = zone === 'containers';
+    if (cross && !tight) { const p0 = put; put = (n, s, x, ...a) => { if (n[0] === 'l' || Math.abs(s - s0 - 18) > (n[0] === 'c' ? 11.2 : 13)) p0(n, s, x, ...a); }; this._dock(s0, p0, ci); } // 路口让开：随机数照抽，只是不摆
     if (tight) {
       for (const sd of [-1, 1]) for (let s = s0 + 3.1; s < s0 + CHUNK; s += 6.3) { const n = rng.int(2, 4); for (let y = 0; y < n; y++) put('cont' + rng.int(0, 3), s, sd * (T.half(s) + 1.9 + 1.25 + rng.range(-0.06, 0.12)), y * 2.62, rng.chance(0.5) ? 0 : Math.PI); }
       return;
@@ -164,6 +165,11 @@ export class Dresser {
     if (rng.chance(0.6)) for (let i = 0, a = s0 + rng.range(5, 30); i < 3; i++) put('crate', a + i * 1.05, T.half(a) + 3.6, 0, rng.range(-0.3, 0.3), 1.1);
     if (ci % 4 === 1) put('crane', s0 + 20, T.half(s0) + 7, 0, -L);
     if (ci % 5 === 2) { const i = rng.int(0, this.b.length - 1); put('b' + i, s0 + 20, -(T.half(s0) + 26), 0, L, 1.4); }
+  }
+  /** 码头路口：近侧一排集装箱横着码出去当“街角”，车从箱子后面开出来；远侧矮一截 */
+  _dock(s0, put, ci) {
+    const T = this.track; put('zebra', s0 + 9.5, 0, 0.02); put('zebra', s0 + 26.5, 0, 0.02);
+    for (const sd of [-1, 1]) for (const f of [1, -1]) for (let i = 0; i < (sd > 0 ? 7 : 6); i++) { const h = (ci * 5 + i * 3 + (sd > 0 ? 2 : 0) + (f > 0 ? 1 : 0)) % 7, n = f > 0 ? 2 + (h % 2) : h % 3 ? 1 : 0; for (let y = 0; y < n; y++) put('cont' + ((h + y) % 4), s0 + 18 - f * 9.4, sd * (T.half(s0 + 18) + (sd > 0 ? 9.6 : 8.6) + 3.1 + i * 6.25), y * 2.62 + 0.03, L); }
   }
   _canyon(s0, put, zone, ci) {
     const rng = this.rng, T = this.track;

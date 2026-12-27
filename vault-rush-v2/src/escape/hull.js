@@ -47,7 +47,7 @@ export const VAN = 0, CAR = 1, COP = 2, OBS = 3;
 export class Body {
   constructor(type) {
     this.type = type; this.hull = new Hull(); this.s = this.x = this.y = this.yaw = 0; this.v = this.vs = this.vx = this.vy = 0; this.dir = 1; this.mode = ''; this.cross = 0;
-    this.hw = 1; this.hl = 2; this.hh = 0.8; this.mass = 1; this.fixed = this.soft = this.gone = false; this.hit = 0; this.idx = -1; this.pin = 0;
+    this.hw = 1; this.hl = 2; this.hh = 0.8; this.mass = 1; this.fixed = this.soft = this.gone = false; this.hit = 0; this.idx = -1; this.pin = 0; this.moved = 0;
     this.q = null; this.w = null; this.cs = this.cx = this.cy = 0; this.still = false; this.boomed = false;
   }
   get wreck() { return this.mode === 'wreck'; }

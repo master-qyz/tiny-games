@@ -8,6 +8,7 @@ import { KEYCAP } from '../core/input.js';
 const METHOD_OF = { cash: 'bag', gold: 'stack', coin: 'toss', box: 'pick', jewel: 'glass', painting: 'fragile', trophy: 'fragile', art: 'fragile', pallet: 'push', statue: 'winch', hook: 'winch' };
 /** 引导步骤自己会教的搬法：引导期间不再弹卡 */
 const TAUGHT = new Set(['bag', 'stack', 'toss']);
+const LATE = 20; // 还剩这么多秒时，不管教到第几步都改教「上车离开」
 
 export class Tutorial {
   constructor(S) {
@@ -37,7 +38,7 @@ export class Tutorial {
       { title: '叠金条', text: `绕过长柜台，进圆形金库门，按住${A}把金条叠进怀里。越高越晃，别急停！`, at: () => at(loose('gold').length ? loose('gold') : shelf('gold'), 2, 'stack'), ok: () => (P.held?.kind === 'stack' && P.held.bars.length >= Math.min(3, P.st.stackMax)) || (C.gold || 0) > 0, learn: 'stack' },
       { title: '稳住，送回去', text: P.st.stackMax < 5 ? '盯住下方的水平仪，别让气泡冲进红圈；要倒了就往倒的那边挪一步' : '塔往哪边倒，就往哪边挪一步接住它', at: dock, ok: () => (C.gold || 0) > 0, lost: () => P.held?.kind !== 'stack' && !C.gold },
       { title: '抛钱袋', text: `扛起钱袋，面向车厢按住${T}蓄力，出现金色圆圈就松手投篮`, at: () => (P.held?.kind === 'sack' ? dock() : at(loose('coin'), 1.7, 'toss')), ok: () => (C.coin || 0) > 0 || this.n.thrown > 1, learn: 'toss' },
-      { title: '见好就收', text: `倒计时归零保安就到。随时去驾驶座旁按住${A}上车，也可以再贪一趟`, hot: ['快上车！', `安保来了！回驾驶座旁按住${A}上车`], at: () => (S.time < 25 || S.alarm ? { x: v.door.x, z: v.door.z, y: 2.6, ic: 'tab_van' } : null), ok: () => false },
+      { title: '见好就收', text: `倒计时归零保安就到。随时去驾驶座旁按住${A}上车，也可以再贪一趟`, hot: ['快上车！', `安保来了！回驾驶座旁按住${A}上车`], at: () => (S.time < 25 || S.alarm ? ((P.held || P.bag.length) && !S.carry.zoneFull ? dock() : { x: v.door.x, z: v.door.z, y: 2.6, ic: 'tab_van' }) : null), ok: () => false }, // 手里还有货就先指车尾：抱着上车是带不走的
     ];
   }
   start() { if (!this.on) return; const k = Math.min(this.steps.length - 1, this.seen.tut || 0); this.i = (k === 1 || k === 3 ? k - 1 : k) - 1; this._next(); }
@@ -53,6 +54,7 @@ export class Tutorial {
     if (this.on && live) {
       const s = this.steps[this.i], last = this.steps.length - 1;
       if (S.alarm && !this.hot) { this.hot = true; this.doneT = 0; this.i = last - 1; this._next(); at = this.steps[last].at(); }
+      else if (!S.alarm && S.time < LATE && this.i < last && !(this.doneT > 0) && S.run.cargo.length) { this.i = last - 1; this._next(); at = this.steps[last].at(); } // 没照着教程走也没关系：时间快到了，先教怎么脱身，没学的下一单接着教
       else if (this.doneT > 0) { if ((this.doneT -= dt) <= 0) this._next(); }
       else if (s) {
         if (s.ok()) this._done(s);
