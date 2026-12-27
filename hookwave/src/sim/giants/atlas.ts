@@ -53,7 +53,7 @@ const seg = (n: number, share: number, rise: number, eye: number, gap: [number, 
     step(g, dt) {
       const d = g.d, i = Math.min(f + g.pi, 7); body(g, dt, rise * (0.8 + 0.2 * (g.pi + 1 - g.left) / ids.length)); d.eye = step(d.eye!, g.t > 1.5 ? eye : d.eye!, 0.11, dt); if (g.rel >= 0) return;
       sway(g, { dist: 96, depth: -2.5, amp: 1.3, om: 0.32, home: KUN.yaw }); if (g.guide(wrapPi(KUN.yaw + 0.55 * Math.sin(g.t * 0.62)))) d.lurch = 0;
-      if (deal(g, dt, L[i]!, N) && (g.move!.id === 'wavewall' || g.move!.id === 'ram')) { d.lurch = 0.05; g.emit('lurch'); } if (g.move?.id === 'blink') d.blink = 1;
+      if (deal(g, dt, L[i]!, N) && (g.move?.id === 'wavewall' || g.move?.id === 'ram')) { d.lurch = 0.05; g.emit('lurch'); } if (g.move?.id === 'blink') d.blink = 1;
     },
     judged(g, e) { reward(g, e, MAIN[Math.min(f + g.pi, 7)]!); },
     broke(g, k) { const i = f + k; g.d.items = i + 1; g.S.addBuff('item' + i, ITEMS[i]!, 9999, { mods: GIFT[i]! }); g.emit('item', i); g.say(LINE[i]!, 5); g.busy = 4.5; g.d.lurch = 0.02; },

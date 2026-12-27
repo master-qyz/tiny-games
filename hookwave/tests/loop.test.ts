@@ -68,4 +68,8 @@ describe('自己的船', () => {
     const d = new Deck(); d.fit(ship(), 'a', 8, 2); expect(d.at(0, 1.5)).toBeGreaterThan(2.5); expect(d.at(0, -3)).toBeCloseTo(0.5, 1); expect(d.at(5, 0)).toBeLessThan(-50); expect(d.at(0, 3)).toBeLessThan(3);
     const head = new THREE.Vector3(0, 2, -2.6); const up = d.lift(new THREE.Vector3(0.6, 2.8, 4), head); expect(up).toBeGreaterThan(0.8); expect(up).toBeLessThan(6); expect(d.lift(new THREE.Vector3(0.6, 2.8 + up + 0.01, 4), head)).toBeLessThan(0.02); expect(d.lift(new THREE.Vector3(5, 2.6, -2.6), head)).toBe(0);
   });
+  it('伞贴着头顶时绕开，不把镜头逼成俯视；让开之后不来回换边', () => {
+    const root = new THREE.Object3D(), roof = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 1.8, 12, 1, 12)); roof.position.set(0, 2.9, 1.5); root.add(roof); const d = new Deck(); d.fit(root, 'b', 4, 3); const head = new THREE.Vector3(0, 2, 0), cam = new THREE.Vector3(0.2, 3, 4.2), flat = d.lift(cam, head); expect(flat).toBeGreaterThan(1.5);
+    const a = d.swing(cam, head, 0); expect(Math.abs(a)).toBeGreaterThan(0.3); expect(d.swing(cam, head, a)).toBe(a); cam.applyAxisAngle(new THREE.Vector3(0, 1, 0), a); expect(d.lift(cam, head)).toBeLessThan(flat * 0.45); expect(d.swing(new THREE.Vector3(0, 3, -4), head, 0)).toBe(0);
+  });
 });

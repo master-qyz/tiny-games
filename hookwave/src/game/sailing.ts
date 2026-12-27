@@ -59,7 +59,7 @@ export class Sailing {
   /** 天象与活物的声画。quiet：搏鱼、抛竿时不出提示 */
   nature(quiet: boolean) {
     const g = this.g, st = g.st; for (const e of st.life.drain()) {
-      if (e.k === 'notice') { if (quiet) continue; this.say(e.text, 6); if (e.ent.kind === 'birds') g.audio.play('gull', { v: 0.6 }); if (e.ent.kind === 'mirage' && g.story.first('first_mirage')) { /* 近了再说 */ } }
+      if (e.k === 'notice') { if (quiet) continue; this.say(e.text, 6); if (e.ent.kind === 'birds') g.audio.play('gull', { v: 0.6 }); }
       else if (e.k === 'cue') { const s = g.sail.s, d = hypot2(e.x - s.x, e.z - s.z), v = clamp(1.1 - d / 260) * e.v, pan = clamp(Math.sin(g.cam.orbit.yaw + s.yaw - bearing(s.x, s.z, e.x, e.z)), -1, 1); if (v > 0.03) { const id = { blow: 'whale.blow', splash: 'splash.m', impact: 'splash.xl', brush: 'boat.creak', dolphin: 'splash.s', dive: 'gull' }[e.id]; g.audio.play(id, { v, pan, delay: Math.min(1.2, d / 340) }); if (e.id === 'dolphin' && Math.random() < 0.35) g.audio.play('dolphin', { v, pan }); } if (e.id === 'impact' || e.id === 'splash') { st.ocean.disturb(e.x, e.z, 1 + e.v * 5, 0.5 + e.v); st.ocean.foam(e.x, e.z, 1 + e.v * 5, 0.6); } if (e.id === 'brush') g.cam.kick(0.35); }
     }
     for (const e of g.env.drain()) {

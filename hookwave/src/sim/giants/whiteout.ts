@@ -36,7 +36,7 @@ const DEF: GiantDef = {
       enter(g) { g.busy = 9; g.d.drift = 1; g.emit('drift'); g.after(3, () => g.say(tr('The mountain moved.'), 5)); g.after(8.5, () => g.emit('crack', 0)); },
       step(g, dt) {
         base(g, dt, 1.2 + 0.07 * ((g.pi + 1 - g.left) / 3), -34); sway(g, { dist: 24, depth: -2, amp: 1, om: 0.4, home: home(g) });
-        if (deal(g, dt, [{ id: 'frostline', w: 3, p: { turns: 3 } }, { id: 'roll', w: 2, p: { turns: 3 } }, { id: 'wallcling', w: 2, p: { n: 4, gap: 0.5 } }, { id: 'wavewall', w: 2, cd: 26 }, { id: 'listen', w: 0.8, cd: 30 }, { id: 'frostline', then: ['roll'], w: 1, p: { turns: 2 }, cd: 30 }], NAMES) && g.move!.id === 'wavewall') calve(g);
+        if (deal(g, dt, [{ id: 'frostline', w: 3, p: { turns: 3 } }, { id: 'roll', w: 2, p: { turns: 3 } }, { id: 'wallcling', w: 2, p: { n: 4, gap: 0.5 } }, { id: 'wavewall', w: 2, cd: 26 }, { id: 'listen', w: 0.8, cd: 30 }, { id: 'frostline', then: ['roll'], w: 1, p: { turns: 2 }, cd: 30 }], NAMES) && g.move?.id === 'wavewall') calve(g);
       },
       judged(g, e) { reward(g, e, { unwind: 0.18, pluck: 0.18, steer: 0.13, still: 0.1 }); if (e.tech === 'unwind' && e.grade !== 'miss') g.d.turn! += 0.012 * PI; }, broke(g, i) { g.busy = 5.5; g.emit('crack', i + 1); calve(g); g.d.hz = ANCHOR[0]![Math.min(2, i + 1)]!; } },
     { share: 0.32, gap: [2.6, 4], parts: ['song1', 'song2'].map((id) => ({ id, r: 8 })),
@@ -45,7 +45,7 @@ const DEF: GiantDef = {
         const d = g.d; base(g, dt, 1.32 + 0.28 * ((g.pi + 1 - g.left) / 2), -22); d.ice = to(d.ice!, 0.55, 0.12, dt); d.pier = step(d.pier!, 0.7, 0.05, dt); sway(g, { dist: 23, depth: -2, amp: 0.8, om: 0.35, home: home(g) });
         if (g.busy > 0 || g.rel >= 0) return; const m = g.move, stuck = d.stuck === 1; if (!stuck) d.frost = clamp(d.frost! + dt * (m?.tech === 'tune' ? 0.004 : 0.017));
         if (d.frost! >= 1 && !m && !stuck) { d.stuck = 1; icy(g); return; } if (stuck) { g.S.bvx *= 0.9; g.S.bvz *= 0.9; if (!m && g.t > (d.again ?? 0)) icy(g); return; }
-        if (deal(g, dt, [{ id: 'song', w: 3, p: { hold: 1.8 } }, { id: 'glide', w: 2, p: { hold: 2.4 } }, { id: 'pulse', w: 2, p: { n: 5, bpm: 44, gap: 1 } }, { id: 'frostline', w: 1.6, p: { turns: 3 } }, { id: 'deadweight', w: 1.2, cd: 24 }, { id: 'wavewall', w: 1, cd: 34 }], NAMES) && g.move!.id === 'wavewall') calve(g);
+        if (deal(g, dt, [{ id: 'song', w: 3, p: { hold: 1.8 } }, { id: 'glide', w: 2, p: { hold: 2.4 } }, { id: 'pulse', w: 2, p: { n: 5, bpm: 44, gap: 1 } }, { id: 'frostline', w: 1.6, p: { turns: 3 } }, { id: 'deadweight', w: 1.2, cd: 24 }, { id: 'wavewall', w: 1, cd: 34 }], NAMES) && g.move?.id === 'wavewall') calve(g);
       },
       judged(g, e) {
         const d = g.d, ok = e.grade !== 'miss'; reward(g, e, { tune: 0.15, rhythm: 0.12, unwind: 0.1, pump: 0.1, pluck: 0.1, steer: 0.08 }); if (ok && (e.tech === 'tune' || e.tech === 'rhythm')) d.frost = Math.max(0, d.frost! - 0.4);
@@ -56,7 +56,7 @@ const DEF: GiantDef = {
       enter(g) { Object.assign(g.d, { hz: ANCHOR[2]![0]!, frost: 0, stuck: 0, drift: 0, pier: 1 }); g.busy = 10; g.d.heave = 1; g.emit('heave'); g.after(5.5, () => { g.emit('eye'); }); },
       step(g, dt) {
         const d = g.d; base(g, dt, 1.72 + 0.24 * ((g.pi + 1 - g.left) / 3), -8); d.ice = to(d.ice!, 0.12, 0.1, dt); if (g.t > 5) d.eye = step(d.eye!, 1, 0.14, dt); sway(g, { dist: 25, depth: -2.2, amp: 1.1, om: 0.4, home: home(g) });
-        if (deal(g, dt, [{ id: 'twist', w: 3, p: { turns: 3 } }, { id: 'roll', w: 2, p: { turns: 4 } }, { id: 'wavewall', then: ['wavewall', 'wavewall'], w: 1.8, cd: 36 }, { id: 'sounding', w: 1.6, p: { depth: 30 }, cd: 20 }, { id: 'deadweight', w: 1.4, cd: 22 }, { id: 'chord', w: 1.8, cd: 22 }, { id: 'song', w: 1, p: { hold: 1.8 } }], NAMES) && g.move!.id === 'wavewall') { calve(g); g.d.heave = 0.8; }
+        if (deal(g, dt, [{ id: 'twist', w: 3, p: { turns: 3 } }, { id: 'roll', w: 2, p: { turns: 4 } }, { id: 'wavewall', then: ['wavewall', 'wavewall'], w: 1.8, cd: 36 }, { id: 'sounding', w: 1.6, p: { depth: 30 }, cd: 20 }, { id: 'deadweight', w: 1.4, cd: 22 }, { id: 'chord', w: 1.8, cd: 22 }, { id: 'song', w: 1, p: { hold: 1.8 } }], NAMES) && g.move?.id === 'wavewall') { calve(g); g.d.heave = 0.8; }
       },
       judged(g, e) { reward(g, e, { unwind: 0.17, steer: 0.07, hoist: 0.14, pump: 0.14, tune: 0.16 }); if (e.tech === 'unwind' && e.grade !== 'miss') { g.d.turn! += 0.03 * PI; g.emit('turn', e.grade === 'perfect' ? 2 : 1); g.rock(0.8); } }, broke(g, i) { g.busy = i === 2 ? 0 : 5; g.d.heave = 1; g.emit('heave'); g.d.hz = ANCHOR[2]![Math.min(2, i + 1)]!; } },
   ],

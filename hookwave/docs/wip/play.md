@@ -21,11 +21,15 @@
 - 正在跑：playtime 种子 1、3 全收集重跑；剧本 story misc named night giant 在排队；下一批 touch tour voyage wake cost castcheck；再后面 walls、panels。
 
 ## 数
-- 主线（种子 1、加支线）40.0 小时，种子 3 是 38.4；旧表 32.0 / 35.4。种子之间本来差四小时，另有一部分是主线多了备料步子。
-- 全收集（种子 1，修推演者之前）74.7 小时，支线 142/145，图鉴 156/156，Headliner 与 Titan 16/16，67 点。目标 54，过线。
+- 主线加支线：种子 1 是 39.2 小时，种子 3 是 38.4（旧表 32.0 / 35.4）。
+- 全收集合计：63.6、62.5 小时（目标 54，最低 50，过线；旧表 45.8、46.8 是没有 Legends 的时候）。支线 145/145，图鉴 156/156，Headliner 与 Titan 16/16，67 点。通关后每小时新东西多在 5~13 件，最稀的一小时种子 1 有 2 件、种子 3 有 1 件。
+- Freestyle（每档 8 局，样本小）：Encore 1 / 5 / 10 / 15 / 20 通关率 63 / 13 / 88 / 88 / 50%，旧表 50 / 25 / 91 / 75 / 75%；一到二十阶各通一次约 21.7 小时。
 - balance gate / heat：白板与八派中位时长 0.80~0.96 倍标准，胜率 90~96%，与 docs/BALANCE.md 一致。
 - expedition：Encore 1 中等机器人通关 48%（旧表 50%），通关局 30~40 分钟。
 - namedlab（白板，24 局）：35 条里高手全过；中手偏高（>85%）九条，最高 nm_hush_3 96%；nm_rustwater_1、nm_voltage_3 的 Chill 胜率不到 20%。
+
+## 我动过的别人的文件
+- src/sim/giants/whiteout.ts（三处）、atlas.ts（一处）：`g.move!.id` 改 `g.move?.id`。出招当帧就被打断时 move 已经没了，搏 Titan 会直接抛错停帧。重现：改之前 `npx tsx tools/playtime.ts --seed 2 --side 0`，在 Whiteout 处崩。行为不变。
 
 ## 请求
 ### 给 Legends（src/sim/named、src/data/named）

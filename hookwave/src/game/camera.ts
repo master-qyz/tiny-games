@@ -48,7 +48,7 @@ export class Director {
   /** 港口全景，极慢地飘 */
   harbor(h: HarborView, t: number, focus?: { x: number; y: number; z: number; yaw: number } | null) {
     const w = this.want; this.fresh = false; if (focus) { const fx = -Math.sin(focus.yaw), fz = -Math.cos(focus.yaw), rx = Math.cos(focus.yaw), rz = -Math.sin(focus.yaw); w.pos.set(focus.x + fx * 2.7 + rx * 0.9, focus.y + 1.62, focus.z + fz * 2.7 + rz * 0.9); w.look.set(focus.x - rx * 0.35, focus.y + 1.28, focus.z - rz * 0.35); w.fov = 42; return; }
-    const k = this.calm ? 0 : 1; w.pos.set(h.cam.pos[0] + Math.sin(t * 0.07) * 1.6 * k, h.cam.pos[1] + Math.sin(t * 0.11) * 0.35 * k, h.cam.pos[2] + Math.cos(t * 0.06) * 1.2 * k); w.look.set(...h.cam.look); w.fov = 48;
+    const k = this.calm ? 0 : 1; w.pos.set(h.cam.pos[0] + Math.sin(t * 0.07) * 1.6 * k, h.cam.pos[1] + Math.sin(t * 0.11) * 0.35 * k, h.cam.pos[2] + Math.cos(t * 0.06) * 1.2 * k); w.look.set(...h.cam.look); A.copy(w.pos).sub(w.look); w.pos.addScaledVector(A, 0.07); w.look.y -= A.length() * 0.065; w.fov = 48; /* 底下五分之一是界面的弦：往后让一步、略低头，码头前那片水才露得出来 */
   }
   /** 正脸半身像：人站在画面左边三分之一，右边留给面板 */
   portrait() { const w = this.want, h = this.st.boat.head(A), y = this.st.pose.yaw + 0.42, fx = -Math.sin(y), fz = -Math.cos(y), rx = -fz, rz = fx; this.fresh = false; w.pos.set(h.x + fx * 2.5, h.y + 0.12, h.z + fz * 2.5); w.look.set(h.x - rx * 0.62, h.y - 0.2, h.z - rz * 0.62); w.fov = 38; }
@@ -64,10 +64,12 @@ export class Director {
     if (q > 1e-4) { const n = (a: number) => Math.sin(t * 31 + a * 7.1) * 0.6 + Math.sin(t * 47 + a * 3.3) * 0.4; cam.rotateX(n(1) * q * 0.03); cam.rotateY(n(2) * q * 0.03); cam.rotateZ(n(3) * q * 0.035); P.y += n(4) * q * 0.25; }
     if (Math.abs(cam.fov - c.fov) > 0.01) { cam.fov = c.fov; cam.updateProjectionMatrix(); }
   }
-  private near = 0; private up = 0; readonly deck = new Deck();
-  /** 自己的船顶挡住了人：把镜头抬到刚好越过去，仍看着原来那一点 */
+  private near = 0; private up = 0; private turn = 0; private side = 0; readonly deck = new Deck();
+  /** 自己的船顶挡住了人：先绕着人让开，让不开的再抬高，仍看着原来那一点 */
   overDeck(dt: number, dist: number, now = false) {
-    const st = this.st, cam = st.engine.camera, P = cam.position, boat = st.boat; if (!boat.hullOn) { this.up = 0; return; } this.deck.fit(boat.object, st.shipKey, st.ship.len, st.ship.beam); boat.object.updateWorldMatrix(true, false);
+    const st = this.st, cam = st.engine.camera, P = cam.position, boat = st.boat; if (!boat.hullOn) { this.up = this.turn = this.side = 0; return; } this.deck.fit(boat.object, st.shipKey, st.ship.len, st.ship.beam); boat.object.updateWorldMatrix(true, false);
+    this.side = this.deck.swing(boat.object.worldToLocal(A.copy(P)), boat.object.worldToLocal(boat.head(B)), this.side); this.turn = now ? this.side : damp(this.turn, this.side, 2.6, dt);
+    if (Math.abs(this.turn) > 0.004) { boat.head(B); A.copy(P).sub(B).applyAxisAngle(UP, this.turn); P.copy(B).add(A); cam.quaternion.premultiply(Q1.setFromAxisAngle(UP, this.turn * 0.72)); } // 朝向少转一点，鱼才不会被甩出画面
     const want = this.deck.lift(boat.object.worldToLocal(A.copy(P)), boat.object.worldToLocal(boat.head(B))); this.up = now ? want : damp(this.up, want, want > this.up ? 7 : 1.8, dt); if (this.up < 0.02) return;
     cam.getWorldDirection(D); A.copy(P).addScaledVector(D, Math.max(4, dist)); M1.lookAt(P, A, UP); Q1.setFromRotationMatrix(M1).invert(); P.y += this.up; M1.lookAt(P, A, UP); Q2.setFromRotationMatrix(M1); cam.quaternion.premultiply(Q1).premultiply(Q2);
   }

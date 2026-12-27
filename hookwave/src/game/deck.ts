@@ -24,4 +24,11 @@ export class Deck {
     for (let i = 1; i <= n; i++) { const d = (i / n) * D; if (d < 0.7) continue; const y = this.at(head.x + (dx * d) / D, head.z + (dz * d) / D); if (y === NONE) continue; const lim = y + 0.35; if (lim > head.y + ((cam.y - head.y) * d) / D) need = Math.max(need, head.y + ((lim - head.y) * D) / d); }
     return clamp(need - cam.y, 0, 7);
   }
+  private readonly q = new THREE.Vector3();
+  /** 绕着人转多少（弧度）最划算。只会往上抬的话，贴着头顶的遮阳伞会把镜头逼成俯视，海平线就没了。hold 是眼下转着的角度，差不多好就不换边 */
+  swing(cam: THREE.Vector3, head: THREE.Vector3, hold: number): number {
+    if (this.lift(cam, head) < 0.5 && !hold) return 0; let best = 0, low = Infinity;
+    for (let i = -5; i <= 5; i++) { const a = i * 0.16, c = Math.cos(a), s = Math.sin(a), x = cam.x - head.x, z = cam.z - head.z; this.q.set(head.x + x * c + z * s, cam.y, head.z - x * s + z * c); const v = this.lift(this.q, head) + Math.abs(a) * 1.7 - (Math.abs(a - hold) < 0.09 ? 0.35 : 0); if (v < low - 1e-6) { low = v; best = a; } }
+    return best;
+  }
 }

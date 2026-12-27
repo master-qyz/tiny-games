@@ -52,6 +52,7 @@ export class Motion {
     const a = p.anim ?? 'swim'; if (a !== this.name) { this.name = a; this.own = 0; } else this.own += dt;
     const t = p.animT ?? this.own, sg = Math.abs(p.turn) > 0.05 ? Math.sign(p.turn) : (S.seed & 1) * 2 - 1; // 横向动作的方向跟着转向走
     Object.assign(c, ZERO); const k = act(a, t, sg, c, this.long, m), K = 1 - Math.exp(-k * dt);
+    if (S.look.glow && a !== 'swim' && a !== 'limp' && a !== 'turn' && a !== 'vanish') c.glow = Math.max(c.glow, 0.45 * smooth(0, 0.35, t) * (0.35 + 0.65 * Math.exp(-Math.max(0, t - 1) * 0.9))); // 出招时发光纹跟着亮起来再缓缓落下：缓起缓落，不闪
     this.turn += (p.turn - this.turn) * (1 - Math.exp(-6 * dt)); this.speed += (p.speed - this.speed) * (1 - Math.exp(-5 * dt)); this.limp += ((p.limp ?? 0) - this.limp) * (1 - Math.exp(-3.2 * dt));
     if (a !== 'turn' && a !== 'spin' && a !== 'coil') c.bend += clamp(this.turn, -1.5, 1.5) * (this.long ? 1.1 : 0.85);
     const lp = this.limp; if (lp > 0.01) { // 翻白：脊背松下来，隔一会儿抽一下
