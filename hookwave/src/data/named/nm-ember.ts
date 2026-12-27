@@ -4,7 +4,7 @@ export const NM_EMBER: NamedFish[] = [
   {
     id: 'nm_ember_1', name: 'Draft 81', epithet: 'All eighty-one are you', by: 'dante', region: 'ember', spot: 'c2', sp: 'scorchoctopus', len: 4.5, tier: 5, mood: 'jing',
     over: { stat: { pull: 1, cunning: 1.2, speed: 0.9 }, moves: [{ id: 'ink', p: { n: 2 } }, { id: 'wallcling', w: 0.8, p: { n: 3, gap: 0.46 } }, { id: 'cut', w: 0.7 }], strings: [{ seq: ['wallcling', 'ink'] }] },
-    d: 1.62, sec: 125, stam: 0.68, hurt: 2.2, pace: 0.75, rush: 3.5, bias: { rig: 1.79, remix: 0.42, heavy: 2.64, crew: 2.64 }, when: { slot: ['dusk'] }, call: { bait: 'shiny', depth: [3, 15] },
+    d: 1.62, sec: 125, stam: 0.68, hurt: 2.2, pace: 0.75, rush: 3.5, bias: { rig: 1.79, remix: 0.42, heavy: 3.83, crew: 2.64 }, when: { slot: ['dusk'] }, call: { bait: 'shiny', depth: [3, 15] },
     clue: 'Dusk, Black Sand Step, 3 to 15 m. Something shiny. It needs good light to draw you.',
     rule: "It draws your last three moves. Strike on the one you didn't do.", tip: 'Remember the last three things you did. If all three are right, leave it alone.',
     meet: ['Two yellow eyes open in the black sand.', 'It looks at you. It draws two lines. It looks at you again.', 'You stand up a bit straighter.'],

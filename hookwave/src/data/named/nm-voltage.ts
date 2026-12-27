@@ -4,7 +4,7 @@ export const NM_VOLTAGE: NamedFish[] = [
   {
     id: 'nm_voltage_1', name: 'Left Sock', epithet: "So that's where they go", by: 'watts', region: 'voltage', spot: 'l1', sp: 'kiteray', len: 3.2, tier: 5,
     over: { stat: { speed: 1.15, agility: 1.2, temper: 0.8 }, moves: [{ id: 'skyrun', p: { dist: 14 } }, { id: 'cut' }, { id: 'zigzag', w: 0.6 }], strings: undefined, look: { col: { back: [0.05, 0.12, 0.3], side: [0.82, 0.8, 0.74], belly: [0.9, 0.88, 0.84], fin: [0.6, 0.06, 0.04], accent: [0.86, 0.6, 0.06] } } },
-    d: 1.64, sec: 126, stam: 0.96, hurt: 2.2, pace: 0.75, rush: 3.5, bias: { remix: 4.02, flow: 1.23, drift: 1.73, heavy: 1.41, rig: 1.41 }, when: { weather: ['storm'] }, call: { bait: 'shiny', depth: [0, 4] },
+    d: 1.64, sec: 126, stam: 0.96, hurt: 2.2, pace: 0.75, rush: 3.5, bias: { remix: 4.02, flow: 1.23, drift: 2.51, heavy: 1.41, rig: 1.41 }, when: { weather: ['storm'] }, call: { bait: 'shiny', depth: [0, 4] },
     clue: 'Cliff Eddy in a storm, top 4 m, something shiny. Take your washing in first.',
     rule: 'Stay tight to charge up. When the cloud flashes, Give. The fish takes the zap.', tip: "Ducking isn't enough. Fill up the charge first, then let go when the cloud flashes.",
     meet: ['A sock blows down off the cliff. Then another one. They are all left socks.', 'A pole stands up out of the water. It is wearing one more.'],

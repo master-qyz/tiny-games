@@ -29,9 +29,9 @@ export class Under {
       uniform float uCloudy; uniform vec3 uMed, uZen, uNad; // uMed：水雾浓淡、亮度、光柱强弱；上下两头各乘一种颜色
       float fb(vec2 p) { return textureLod(uFoamT, p, 0.0).b; }
       // 云海底下：头顶是透光的云底，脚下还有三层云甲板，层与层之间的缝里亮着霞光
-      vec3 cloudDeep(vec3 rd) { vec3 w = vec3(0.3, 0.5, 0.2); float lg = dot(uSunCol, w) * 0.15 + dot(uSkyAmb, w) * 0.78, az = 0.5 + 0.5 * dot(normalize(rd.xz + 1e-4), normalize(uSunDir.xz + 1e-4)); az *= az;
+      vec3 cloudDeep(vec3 rd, float L) { vec3 w = vec3(0.3, 0.5, 0.2); float lg = dot(uSunCol, w) * 0.15 + dot(uSkyAmb, w) * 0.78, az = 0.5 + 0.5 * dot(normalize(rd.xz + 1e-4), normalize(uSunDir.xz + 1e-4)); az *= az;
         vec3 c = mix(vec3(0.012, 0.03, 0.22), vec3(0.17, 0.13, 0.66), smoothstep(-0.8, 0.05, rd.y)); c = mix(c, vec3(0.80, 0.46, 0.86), smoothstep(0.02, 0.8, rd.y) * 0.5); c += mix(vec3(0.55, 0.22, 0.62), vec3(1.5, 0.66, 0.34), az) * exp(-pow((rd.y + 0.05) / 0.12, 2.0)) * (0.35 + 0.75 * az);
-        if (rd.y < -0.012) for (int i = 2; i >= 0; i--) { float t = (-62.0 - 74.0 * float(i) - uCam.y) / rd.y; if (t <= 0.0) continue; vec2 p = uCam.xz + rd.xz * t + uTime * (0.6 + float(i)); float n = fb(p * 0.0017 + float(i) * 0.31) * 0.62 + fb(p * 0.0071 + 0.2) * 0.38, n2 = fb((p + normalize(uSunDir.xz) * 26.0) * 0.0017 + float(i) * 0.31) * 0.62 + fb((p + normalize(uSunDir.xz) * 9.0) * 0.0071 + 0.2) * 0.38, k = clamp(0.42 + (n - n2) * 7.0, 0.0, 1.0);
+        if (rd.y < -0.012) for (int i = 2; i >= 0; i--) { float t = (-62.0 - 74.0 * float(i) - uCam.y) / rd.y; if (t <= 0.0 || t > L) continue; /* 挡在前面的岛后头那层云不能算进雾里，否则云纹透到岩石上，像半透明的穿帮 */ vec2 p = uCam.xz + rd.xz * t + uTime * (0.6 + float(i)); float n = fb(p * 0.0017 + float(i) * 0.31) * 0.62 + fb(p * 0.0071 + 0.2) * 0.38, n2 = fb((p + normalize(uSunDir.xz) * 26.0) * 0.0017 + float(i) * 0.31) * 0.62 + fb((p + normalize(uSunDir.xz) * 9.0) * 0.0071 + 0.2) * 0.38, k = clamp(0.42 + (n - n2) * 7.0, 0.0, 1.0);
           c = mix(c, mix(vec3(0.10, 0.08, 0.44), mix(vec3(0.86, 0.42, 0.72), vec3(1.30, 0.74, 0.46), az), k * k), smoothstep(0.46, 0.60, n) * exp(-t / 620.0) * 0.88); }
         return c * lg; }
       void main() { vec2 uv = gl_FragCoord.xy / uRes; vec4 v = uInvProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0); vec3 rc = normalize(v.xyz / v.w), rd = normalize(mat3(uInvView) * rc);
@@ -44,7 +44,7 @@ export class Under {
         float dz = textureLod(tDepth, duv, 0.0).r, dist = min(linZ(dz) / max(-rc.z, 0.05), 4000.0), L = max(0.0, dist - uD); if (dz > 0.99999) L = 4000.0;
         float cd = max(0.0, -(uCam.y + rd.y * uD)); vec3 wp = uCam + rd * dist; float od = clamp(-wp.y, 0.0, 200.0);
         float Lv = L * L / (L + 8.0); // 近处少隔一层水：几米内的鱼和珊瑚要留得住本色
-        vec3 K = uCloudy > 0.0 ? vec3(0.0062, 0.0056, 0.0046) : (uAbsorb * vec3(0.2, 0.4, 0.4) + 1.15 / uClarity) * uMed.x, T = exp(-K * Lv), fog = uCloudy > 0.0 ? cloudDeep(rd) * 1.16 : mediumCol(rd, cd + min(L, uClarity * 0.5) * max(-rd.y, 0.0) * 0.45);
+        vec3 K = uCloudy > 0.0 ? vec3(0.0062, 0.0056, 0.0046) : (uAbsorb * vec3(0.2, 0.4, 0.4) + 1.15 / uClarity) * uMed.x, T = exp(-K * Lv), fog = uCloudy > 0.0 ? cloudDeep(rd, L) * 1.16 : mediumCol(rd, cd + min(L, uClarity * 0.5) * max(-rd.y, 0.0) * 0.45);
         if (uCloudy <= 0.0) fog *= mix(uNad, uZen, smoothstep(-0.75, 0.45, rd.y)) * uMed.y; // 往下看沉进蓝黑，往上看亮起来：深浅要分层，不能一整块匀色
         vec3 c = src * T * (uCloudy > 0.0 ? vec3(1.0) : exp(-uAbsorb * vec3(0.16, 0.3, 0.3) * od)) + fog * 0.86 * (1.0 - T);
         #if ${steps} > 0

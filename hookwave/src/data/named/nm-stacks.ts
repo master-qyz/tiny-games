@@ -14,7 +14,7 @@ export const NM_STACKS: NamedFish[] = [
   {
     id: 'nm_stacks_2', name: 'Neighborhood Watch', epithet: 'It saw that', by: 'wren', region: 'stacks', spot: 'y2', sp: 'sweetfish', len: 0.9, tier: 4, mood: 'lie',
     over: { stat: { speed: 1.2, temper: 1, pull: 1 }, moves: [{ id: 'charge', p: { speed: 1.15 } }], strings: undefined, look: { shine: 0.8, col: { back: [0.1, 0.2, 0.04], side: [0.62, 0.68, 0.3], belly: [0.9, 0.9, 0.78], fin: [0.9, 0.5, 0.06], accent: [0.95, 0.8, 0.05] } } },
-    d: 0.62, sec: 90, stam: 0.68, hurt: 2.2, pace: 0.77, bias: { flow: 1.43, drift: 0.65, rig: 0.32, remix: 3.74, heavy: 2.44 }, when: { slot: ['day'] }, call: { bare: true, depth: [0, 8] },
+    d: 0.62, sec: 90, stam: 0.68, hurt: 2.2, pace: 0.77, bias: { flow: 1.43, drift: 0.65, rig: 0.25, remix: 3.74, heavy: 2.44, frost: 0.6 }, when: { slot: ['day'] }, call: { bare: true, depth: [0, 8] },
     clue: 'Daytime, Under Keyhole, top 8 m, bare hook. Carry nothing, so nobody can say you took it.',
     rule: 'Lead it into the ring with your rod. Once it is in, hands off.', tip: 'Ring closer than the fish? Reel. Farther? Give. Off to one side? Lean. In? Touch nothing.',
     meet: ['One sweetfish, two rocks. It swims from one to the other. Left. Right. Left.', 'It is watching your hands.', 'You hold them up. Empty.'],

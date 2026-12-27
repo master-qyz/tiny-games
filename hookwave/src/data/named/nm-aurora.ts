@@ -4,7 +4,7 @@ export const NM_AURORA: NamedFish[] = [
   {
     id: 'nm_aurora_1', name: 'Shut the Door', epithet: 'Closed for the winter', by: 'maple', region: 'aurora', spot: 's1', sp: 'halibut', len: 5.5, tier: 6,
     over: { stat: { speed: 0.8, pull: 1, temper: 0.8 }, moves: [{ id: 'dive', p: { depth: 10 } }, { id: 'headshake', w: 0.8 }, { id: 'sweep', from: 2, w: 0.7 }, { id: 'cut', w: 0.6 }], strings: undefined },
-    d: 1.73, sec: 115, stam: 1.18, hurt: 2.2, pace: 0.75, rush: 3.5, bias: { heavy: 1.31, flow: 0.56, volt: 0.64, frost: 3.53, rig: 0.59, remix: 3.7, drift: 2.04 }, when: { weather: ['snow'] }, call: { bait: 'fish', depth: [22, 36] },
+    d: 1.73, sec: 115, stam: 1.18, hurt: 2.2, pace: 0.75, rush: 3.5, bias: { heavy: 1.31, flow: 0.56, volt: 0.64, frost: 6, rig: 0.59, remix: 6, drift: 2.04 }, when: { weather: ['snow'] }, call: { bait: 'fish', depth: [22, 36] },
     clue: 'Floe Park in the snow, 22 m or deeper, with a fishy bait. No use knocking.',
     rule: 'One edge lifts up. Lean to that side and Reel. Pry it off the bottom.', tip: 'Pulling straight up does nothing. When it switches sides, so do you.',
     meet: ['Your hook is stuck on the bottom. You tug. The bottom tugs back.', '…The bottom is breathing.'],

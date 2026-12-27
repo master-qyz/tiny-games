@@ -6,12 +6,12 @@ type V = readonly [number, number, number];
 export interface Tune { shal: V; deep: V; lit: number; absorb: V; /** 从 shal 过渡到 deep 的水深（米） */ ramp: readonly [number, number]; /** 浪尖透光的颜色 */ sss: V; /** 倒影强度 */ refl: number; /** 潟湖：离岸百米内收浪的幅度，兼管压掉反光、让人看见底 */ lagoon: number; /** 几十厘米以下细浪的幅度：低太阳的海里它全变成噪点 */ fine: number; /** 水下：雾的浓淡、亮度、光柱强弱，往上看与往下看各乘的颜色。上下两头色相要错开，不然满屏一块匀色 */ under: Under }
 interface Under { fog: number; lum: number; rays: number; zen: V; nad: V }
 const UNDER: Record<RegionId, Under> = {
-  sunny: { fog: 0.92, lum: 0.96, rays: 1.2, zen: [1.0, 1.18, 1.02], nad: [0.30, 0.44, 0.76] },
-  stacks: { fog: 0.6, lum: 0.6, rays: 0.62, zen: [1.7, 1.24, 0.72], nad: [0.4, 0.40, 0.86] },
+  sunny: { fog: 0.8, lum: 0.92, rays: 0.82, zen: [1.0, 1.18, 1.02], nad: [0.30, 0.44, 0.76] },
+  stacks: { fog: 0.6, lum: 0.7, rays: 0.95, zen: [1.4, 1.26, 0.9], nad: [0.4, 0.40, 1.0] },
   ember: { fog: 0.95, lum: 0.9, rays: 1.1, zen: [1.3, 1.12, 0.9], nad: [0.5, 0.36, 0.78] },
   rustwater: { fog: 0.9, lum: 0.9, rays: 1.1, zen: [1.5, 1.14, 0.8], nad: [0.4, 0.42, 0.72] },
   voltage: { fog: 0.8, lum: 0.86, rays: 1.1, zen: [1.0, 1.12, 1.06], nad: [0.9, 0.30, 0.92] },
-  neon: { fog: 0.9, lum: 1, rays: 1.2, zen: [1.0, 1.1, 1.05], nad: [0.7, 0.34, 0.8] },
+  neon: { fog: 0.85, lum: 0.8, rays: 1, zen: [1.0, 1.1, 1.05], nad: [0.7, 0.34, 0.8] },
   aurora: { fog: 0.62, lum: 0.52, rays: 0.85, zen: [0.9, 2.1, 1.0], nad: [3.0, 0.22, 0.5] },
   hush: { fog: 0.8, lum: 1, rays: 1.2, zen: [0.8, 1.2, 1.1], nad: [1.0, 0.36, 0.8] },
   skysea: { fog: 1, lum: 1, rays: 1, zen: [1, 1, 1], nad: [1, 1, 1] },

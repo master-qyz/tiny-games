@@ -82,7 +82,7 @@ export const YIXIANG: NamedFish[] = [
     // 上回：你伸手，它伸手，水面上只有你自己。这回：它在等你叫它
     id: 'yx_feedback', name: 'Feedback (Deluxe)', epithet: 'All your best moves, in one fish', by: 'pip', region: 'hush', spot: 'b4', sp: 'feedback', len: 78,
     over: { look: { translucent: 0.1, col: { back: [0.02, 0.024, 0.04], side: [0.045, 0.05, 0.08], belly: [0.3, 0.26, 0.16], fin: [0.06, 0.055, 0.05], accent: [0.95, 0.78, 0.35], eye: [1, 0.86, 0.45] }, pat: { kind: 'runes', scale: 5, amt: 0.9, col: [0.95, 0.76, 0.32] }, glow: { col: [2.2, 1.6, 0.6], amt: 0.9, kind: 'pattern' } }, strings: undefined },
-    d: 0.8, sec: 250, stam: 1.52, hurt: 1.05, bias: { volt: 0.52, frost: 0.69, drift: 1.35, crew: 1.41, rig: 1.41 }, call: { bare: true, still: 12, depth: [0, 60] },
+    d: 0.8, sec: 250, stam: 1.52, hurt: 1.05, bias: { volt: 0.52, frost: 0.69, drift: 1.35, crew: 2.04, rig: 1.41, heavy: 1.45 }, call: { bare: true, still: 12, depth: [0, 60] },
     clue: 'The Middle of It, bare hook. Park for 12 seconds, then cast, top 60 m. Just say hi.',
     rule: 'It plays the moves you do best. Three of them in a row is its name.', tip: "You're good at all of these. Later on, lean at a move, and that is the one it plays.",
     meet: ["Your reflection is down there. You lift a hand. It doesn't.", 'It is waiting for you to say something first.'],

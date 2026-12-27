@@ -1,4 +1,5 @@
 /* 港口。下方一条墨带，上沿是弦，人站在弦后面 */
+.hud-harbor { isolation: isolate; /* 里头的叠放次序不外溢到面板上面 */ }
 .h-head { position: absolute; left: calc(var(--gut) + var(--sl)); top: calc(1.6rem + var(--st)); display: grid; justify-items: start; gap: .8rem; max-width: 44vw; } .h-name { font-size: calc(6rem * var(--head-k)); text-wrap: balance; }
 .h-band { position: absolute; left: 0; right: 0; bottom: 0; height: calc(10.4rem + var(--sb)); background: var(--veil2); } .h-str { position: absolute; z-index: 1; left: 0; right: 0; top: -1.6rem; height: 3.2rem; pointer-events: none; } .h-str .str { height: 100%; --sw: .4rem; }
 .h-strip { position: absolute; left: 0; right: calc(30rem + var(--sr)); bottom: 0; top: -19rem; display: flex; align-items: flex-end; gap: .4rem; padding: 0 2rem var(--sb) calc(var(--gut) + var(--sl) - 1rem); overflow: auto hidden; scrollbar-width: none; pointer-events: none; touch-action: pan-x; } .h-strip::-webkit-scrollbar { display: none; } .h-strip > * { pointer-events: auto; }

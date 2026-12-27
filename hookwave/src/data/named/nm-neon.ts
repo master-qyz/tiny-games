@@ -4,7 +4,7 @@ export const NM_NEON: NamedFish[] = [
   {
     id: 'nm_neon_1', name: 'Number One Hundred', epithet: 'Lumi only lit ninety-nine', by: 'lumi', region: 'neon', spot: 'n1', sp: 'pixelfish', len: 1.1, tier: 5,
     over: { stat: { speed: 1.35, pull: 0.95, temper: 0.8 }, moves: [{ id: 'dash', p: { dist: 14 } }, { id: 'blink', w: 0.7 }, { id: 'burnline', w: 0.7 }], strings: undefined },
-    d: 1.68, sec: 115, stam: 0.81, hurt: 2.2, pace: 0.75, rush: 3.5, bias: { heavy: 0.53, flow: 0.43, volt: 1.33, crew: 0.81, rig: 3.74, frost: 1.36, drift: 1.36, remix: 1.36 }, call: { freed: 'lavalamp', depth: [0, 6] },
+    d: 1.68, sec: 115, stam: 0.81, hurt: 2.2, pace: 0.75, rush: 3.5, bias: { heavy: 0.53, flow: 0.43, volt: 1.33, crew: 0.81, rig: 3.74, frost: 1.36, drift: 1.97, remix: 2.72 }, call: { freed: 'lavalamp', depth: [0, 6] },
     clue: 'Let a Lava Lamp go, then try Sign River the same day, top 6 m. It follows the crowd.',
     rule: 'Reel, then Give. One light blinks along with your line. Lean at it and Reel.', tip: "Don't pick the brightest one. Give, and see which light goes dim with you.",
     meet: ['There are a hundred lights on the river. Lumi says she put out ninety-nine.', 'The one next to you is trying hard to look normal.'],

@@ -33,3 +33,5 @@
 .bp-phone .s-hint { bottom: calc(1.4rem + var(--sb)); font-size: 1.6rem; max-width: min(34vw, var(--hw, 100vw)); } .bp-phone .s-b.main { min-height: 4.8rem; font-size: calc(2.4rem * var(--head-k)); padding-inline: 2.4rem; } .bp-phone .s-thr { height: 19rem; }
 /* 换海大字在的时候，左上那一叠先让开：小地名就是同一个词，任务条会被它压住 */
 .s-left { transition: opacity .25s; } .hw:has(.bn-region:not(.bye)) .s-left { opacity: 0; }
+/* 同一处有两件事可做时，第二颗钮也在触屏层底下：提上来（见 hud-cast.css 末尾） */
+.hw.in-touch:not(.is-modal) .s-b { z-index: 1; }

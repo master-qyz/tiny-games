@@ -1,11 +1,18 @@
 // 界面实测：面板以外的屏——航行、抛竿、搏鱼、字幕压着手法盘、起鱼卡、断线卡、对话。--do=hud，参数同 audit。
 export async function hud(api, { size, kind, tag, note }) {
-  const { ev, step, shot, calm, page, opt, expect } = api, wait = (n) => page.waitForTimeout(n), only = opt.p?.split(',');
+  const { ev, step, shot, calm, page, opt, expect, log } = api, wait = (n) => page.waitForTimeout(n), only = opt.p?.split(',');
   const look = async (name, img = true) => { if (only && !only.includes(name)) return; const o = await ev(() => __U.audit()); if (opt.shots && img) await shot(`${size}-hud-${name}${tag}`, 1); note('hud-' + name, o); };
   const hook = async (min) => { await ev((m) => { __game.autoplay = null; __H.fight(m); }, min); for (let i = 0; i < 40 && !(await ev(() => __game.angling.fighting)); i++) await step(0.5); await ev((k) => __U.kind(k), kind); };
   // 对话：找个人说话，有选项的停在选项上
   await ev(() => { __H.quiet(); __U.real = true; __game.enterHarbor('home', true); }); await step(0.8); await calm();
   const p = await ev(() => { const b = [...document.querySelectorAll('button.h-p:not(.no)')][1]; b?.click(); return b?.dataset.f; }); if (p) { await step(1.4); await wait(300); for (let i = 0; i < 6 && !(await ev(() => __H.all('.dlg .d-opt').length)); i++) { await page.keyboard.press('Enter'); await step(0.3); await wait(120); } await ev((k) => __U.kind(k), kind); await step(0.2); await look('talk'); await ev(() => __H.quiet()); await step(0.3); await calm(); }
+  // 右上角的提示：一次一条；没读完就有人开口的收回去，说完从头再放
+  if (!only || only.includes('notice')) {
+    const on = () => ev(() => __H.all('.toasts .toast:not(.bye)').map((e) => e.dataset.t)); for (let i = 0; i < 40 && (await on()).length; i++) await wait(250);
+    await ev(() => { __game.ui.toast('First notice, a line long enough to need a while.', 'gold'); __game.ui.toast('Second notice', 'info'); }); await wait(200); const a = await on(); expect(a.length === 1 && a[0].startsWith('First'), `${size} 提示一次一条 ${a}`);
+    await ev(() => { void __game.ui.dialog([{ who: 'barnacle', text: 'Wavelength 111.1.' }]); }); await wait(150); const b = await on(); expect(!b.length, `${size} 有人说话时提示收回去 ${b}`); await ev(() => __H.quiet());
+    let c = []; for (let i = 0; i < 12 && !c.length; i++) { await wait(200); c = await on(); } expect(c.length === 1 && c[0].startsWith('First'), `${size} 说完先放没读完的那条 ${c}`); let d = c; for (let i = 0; i < 60 && !d[0]?.startsWith('Second'); i++) { await wait(200); d = await on(); } expect(d.length === 1 && d[0].startsWith('Second'), `${size} 再放下一条 ${d}`); log(`${size} hud-notice 走完`);
+  }
   // 剧情里最长的那几句，按界面现在的语言取
   await ev(() => { const P = __game.progress, l = ['m1_1:intro', 'm2_1:intro', 'm3_1:intro', 'm5_1:intro'].flatMap((k) => P.dialog(k)).filter((x) => x.who).sort((a, b) => b.text.length - a.text.length); if (l[0]) void __game.ui.dialog([l[0]]); }); await step(2.4); await wait(500); await step(1); await look('line'); await ev(() => __H.quiet()); await step(0.3);
   // 海上

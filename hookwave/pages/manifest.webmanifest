@@ -1,0 +1,19 @@
+{
+  "name": "HOOKWAVE",
+  "short_name": "HOOKWAVE",
+  "description": "The sea is playing. Hook the beat. A 3D fishing adventure where your line is a string and every fish has a riff.",
+  "lang": "en",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#071427",
+  "theme_color": "#071427",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

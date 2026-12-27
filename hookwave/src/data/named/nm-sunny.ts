@@ -24,7 +24,7 @@ export const NM_SUNNY: NamedFish[] = [
   {
     id: 'nm_sunny_3', name: 'Table for Eight', epithet: "Seats eight. Won't sit still.", by: 'tunde', region: 'sunny', spot: 'q6', sp: 'whaleshark', len: 27, mood: 'juan',
     over: { stat: { speed: 0.75, temper: 0.55, pull: 0.9 }, moves: [{ id: 'dive', w: 0.8, p: { depth: 14, speed: 0.7 } }, { id: 'sweep', w: 0.4 }], strings: undefined },
-    d: 1.3, sec: 165, stam: 0.42, hurt: 2.2, pace: 0.75, rush: 3.5, bias: { flow: 0.56, volt: 2.18, crew: 1.37, remix: 0.8, heavy: 2.13, frost: 1.26 }, when: { slot: ['dusk', 'night'] }, call: { depth: [0, 12], still: 8 },
+    d: 1.3, sec: 165, stam: 0.42, hurt: 2.2, pace: 0.75, rush: 3.5, bias: { flow: 0.56, volt: 3.16, crew: 1.37, remix: 0.8, heavy: 3.09, frost: 1.83 }, when: { slot: ['dusk', 'night'] }, call: { depth: [0, 12], still: 8 },
     clue: 'After sunset, Lookout Drop. Park for 8 seconds first, then cast. Top 12 m.',
     rule: "It's out for a walk. Stay in the Sweet Spot, and lean into the turns.", tip: 'You hardly need to Reel. When it turns, lean the same way. Now you are walking together.',
     meet: ['White dots come up from the deep, slowly, like stars with nowhere to be.', 'It takes the float in its lips, very politely.', 'Tunde says its back seats eight. It looks more like sixteen from here.'],

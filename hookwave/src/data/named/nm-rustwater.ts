@@ -4,7 +4,7 @@ export const NM_RUSTWATER: NamedFish[] = [
   {
     id: 'nm_rustwater_1', name: 'Put It on My Tab', epithet: "It's good for it. Honest.", by: 'marigold', region: 'rustwater', spot: 'h3', sp: 'inkjet', len: 1.6, tier: 5,
     over: { stat: { pull: 1, speed: 1, agility: 1.1, cunning: 1.2 }, moves: [{ id: 'ink' }, { id: 'headshake', w: 0.7 }, { id: 'cut', w: 0.8 }, { id: 'blink', w: 0.5 }], strings: [{ seq: ['ink', 'cut'] }] },
-    d: 1.57, sec: 120, stam: 1, hurt: 2.2, pace: 0.75, rush: 1.85, bias: { heavy: 0.64, flow: 2.06, volt: 0.46, frost: 0.59, drift: 2.16, rig: 0.73, remix: 1.59 }, call: { prey: 'inkjet', depth: [0, 40] },
+    d: 1.57, sec: 120, stam: 1, hurt: 2.2, pace: 0.75, rush: 1.85, bias: { heavy: 0.64, flow: 2.06, volt: 0.46, frost: 0.59, drift: 4.32, rig: 0.73, remix: 1.59 }, call: { prey: 'inkjet', depth: [0, 40] },
     clue: "Longhaul Hold, top 40 m, with an Inkjet in your livewell. It won't talk without a deposit.",
     rule: "Misses don't hurt. They go on the tab. When the bill comes, Strike once for each.", tip: "Reeling goes on the tab too. When it says five, ease off. Don't let the page fill up.",
     meet: ['An arm comes out of the dark and hands you a notebook.', 'Your name is on the front.', 'Under "You owe me" it says: not yet.'],

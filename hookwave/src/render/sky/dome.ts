@@ -12,20 +12,20 @@ export const GLSL_AURORA = /* glsl */ `
 uniform vec4 uAur; uniform float uAurS; // 强度 时间 相位 活跃度；静海配色的程度
 vec3 aurora(vec3 d, float jit) {
   if (uAur.x <= 0.0 || d.y < 0.01) return vec3(0.0);
-  const float R = 63.7; vec3 L = vec3(0.0); float tm = uAur.y, py = -1.0;
+  const float R = 63.7; vec3 L = vec3(0.0); float tm = uAur.y, Tr = 1.0;
   for (int i = 0; i < ASTEPS; i++) {
     float k = (float(i) + jit) / float(ASTEPS), h = 1.0 + 2.3 * k * k * 0.62 + 0.87 * k, t = -R * d.y + sqrt(R * R * d.y * d.y + 2.0 * R * h + h * h); vec2 p = d.xz * t + vec2(3.7, -1.9) + uAur.z;
     vec2 n = textureLod(tW, p * 0.0135 + vec2(tm * 0.0011, tm * 0.0004), 0.0).ag; float bend = 1.5 * sin(p.x * 0.27 + tm * 0.05 + n.y * 4.0) + 0.55 * sin(p.x * 0.83 - tm * 0.09) + (n.x - 0.5) * 3.4;
     float q = (p.y + bend) / 3.6, id = floor(q), f = (fract(q) - 0.5) * 3.6, s = p.x + bend * 0.45 + id * 5.3;
     // 低仰角处每步横跨得比帘幕还厚，须把帘幕按步长加宽、同比减淡，否则会碎成一层层竖线
-    float m = textureLod(tW, vec2(s * 0.017 + tm * 0.0016, id * 0.37 + tm * 0.0007), 0.0).a; m = smoothstep(0.42 - 0.20 * uAur.w, 0.78, m); // 沿帘幕的明灭
+    float m = textureLod(tW, vec2(s * 0.017 + tm * 0.0016, id * 0.37 + tm * 0.0007), 0.0).a; m = smoothstep(0.42 - 0.20 * uAur.w - 0.10 * uAurS, 0.78 + 0.14 * uAurS, m); // 沿帘幕的明灭
     float ray = textureLod(tW, vec2(s * 0.115 + tm * 0.0045, id * 0.21 + 0.13 + tm * 0.0022), 0.0).a, fine = textureLod(tW, vec2(s * 0.40 - tm * 0.006, id * 0.11 + 0.71), 0.0).a; ray = 0.12 + 2.1 * smoothstep(0.36, 0.72, ray * 0.6 + fine * 0.4);
     float w0 = 0.085 + 0.10 * k, w = max(w0, 1.7 / float(ASTEPS) * length(d.xz) / max(d.y, 0.05) * 0.75), e = f / w, u = h - 1.0, top = 0.30 + 0.95 * ray * (0.6 + 0.6 * uAur.w); float prof = smoothstep(0.0, 0.07, u) * exp(-u / top * 1.9);
     float a = m * prof * (exp(-e * e) * ray * (w0 / w) + 0.10 * exp(-f * f * 2.6));
     vec3 c = mix(vec3(0.10, 1.0, 0.36), vec3(0.08, 0.62, 0.72), smoothstep(0.10, 0.55, u)); c = mix(c, vec3(0.50, 0.16, 0.95), smoothstep(0.35, 1.05, u)); c = mix(c, vec3(0.95, 0.10, 0.42), smoothstep(1.1, 2.4, u) * 0.75);
     c += vec3(0.95, 0.12, 0.55) * (1.0 - smoothstep(0.02, 0.10, u)) * 0.55 * uAur.w * ray;
     if (uAurS > 0.0) { vec3 q = mix(vec3(0.01, 0.92, 0.66), vec3(0.05, 0.42, 1.0), smoothstep(0.08, 0.42, u)); q = mix(q, vec3(0.62, 0.10, 1.0), smoothstep(0.32, 0.8, u)); c = mix(c, mix(q, vec3(1.0, 0.08, 0.56), smoothstep(0.7, 1.5, u)), uAurS); } // 静海：青绿的脚、蓝紫的身、品红的梢
-    L += c * a;
+    L += c * a * Tr; Tr *= 1.0 - uAurS * (1.0 - exp(-a * 3.5)); // 静海只有一两道帘：前帘挡后帘。直接相加的话青绿叠品红成一块米色的方块
   }
   return L * uAur.x * (17.0 / float(ASTEPS)) * smoothstep(0.01, 0.10, d.y);
 }`;
