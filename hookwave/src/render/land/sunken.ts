@@ -27,7 +27,7 @@ const JELLY: Partial<Record<RegionId, { a: RGB3; b: RGB3; n: number; r: [number,
 };
 export interface SunkenView { group: THREE.Group; update(f: FrameInfo): void; dispose(): void }
 
-const PILLAR: RGB3 = [0.24, 0.46, 0.58], BOX = 42;
+const PILLAR: RGB3 = [0.24, 0.46, 0.58], HALO_P: RGB3 = [0.03, 0.24, 0.22], HALO_V: RGB3 = [0.26, 0.13, 0.80], BOX = 42;
 export function createSunken(engine: Engine, region: RegionDef, field: () => LandField): SunkenView | null {
   const id = region.id, D = PROPS[id], J = JELLY[id]; if (!D && !J) return null;
   const group = new THREE.Group(), fine = engine.q.level !== 'low', rng = new Rng(region.order * 577 + 21), free: (() => void)[] = []; group.name = 'sunken'; group.visible = false;
@@ -51,7 +51,7 @@ export function createSunken(engine: Engine, region: RegionDef, field: () => Lan
     mesh = new THREE.InstancedMesh(geo, mat, CAP); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; mesh.receiveShadow = false; mesh.name = 'relic'; group.add(mesh); free.push(() => { geo.dispose(); mat.dispose(); mesh!.dispose(); });
   }
   if (J) {
-    const base = jellyGeo(rng.fork('jelly'), fine), g = new THREE.InstancedBufferGeometry(), n = Math.round(J.n * (engine.q.level === 'low' ? 0.6 : engine.q.level === 'mid' ? 1 : 1.4)), S = new Float32Array(n * 4), r = rng.fork('drift'); for (let i = 0; i < S.length; i++) S[i] = r.next(); for (const k in base.attributes) g.setAttribute(k, base.attributes[k]!); g.setIndex(base.index); g.setAttribute('iS', new THREE.InstancedBufferAttribute(S, 4)); g.instanceCount = n;
+    const base = jellyGeo(rng.fork('jelly'), engine.q.level === 'high' || engine.q.level === 'ultra'), g = new THREE.InstancedBufferGeometry(), n = Math.round(J.n * (engine.q.level === 'low' ? 0.6 : engine.q.level === 'mid' ? 1 : 1.4)), S = new Float32Array(n * 4), r = rng.fork('drift'); for (let i = 0; i < S.length; i++) S[i] = r.next(); for (const k in base.attributes) g.setAttribute(k, base.attributes[k]!); g.setIndex(base.index); g.setAttribute('iS', new THREE.InstancedBufferAttribute(S, 4)); g.instanceCount = n;
     // 伞是半透的，可水雾按深度算，不写深度就会被当成四千米外的东西整个吃掉。所以写深度、自己把背后的水色垫进去
     const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U, uJa: { value: new THREE.Vector3(...J.a) }, uJb: { value: new THREE.Vector3(...J.b) }, uJr: { value: new THREE.Vector4(J.r[0], J.r[1], J.y[0], J.y[1]) }, uJk: { value: J.k } },
       vertexShader: `uniform vec3 uCam, uJa, uJb; uniform vec4 uJr; uniform float uTime; attribute vec4 iS; attribute vec2 kw; varying vec3 vP, vN, vC; varying float vK, vF, vD; varying vec2 vA;
@@ -70,7 +70,7 @@ export function createSunken(engine: Engine, region: RegionDef, field: () => Lan
   setLayer(group, LAYER.WORLD); group.userData.reflect = false;
   const lamp = D ? engine.lights.add({ x: 0, y: 0, z: 0, r: 15, col: D.light, k: 0 }) : null; if (lamp) free.push(() => engine.lights.remove(lamp));
   interface At { x: number; y: number; z: number; s: number; d: number }
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), P = new THREE.Vector3(), spots: At[] = []; let at = '';
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), P = new THREE.Vector3(), spots: At[] = [], near = (a: At, b: At) => a.d - b.d; let at = '';
   const place = (cx: number, cz: number) => { if (!D || !mesh) return; const C = D.cell, ci = Math.floor(cx / C), cj = Math.floor(cz / C), k = ci + ',' + cj; if (k === at) return; at = k; mesh.count = 0; spots.length = 0; const F = field();
     for (let j = -REACH; j <= REACH; j++) for (let i = -REACH; i <= REACH; i++) { const r = new Rng(((ci + i + 900) * 4099 + (cj + j + 900)) * 11 + region.order); if (r.next() > D.odds) continue; const x = (ci + i + r.range(0.2, 0.8)) * C, z = (cj + j + r.range(0.2, 0.8)) * C, g = F.groundAt(x, z), s = Math.min(lerp(D.scale[0], D.scale[1], r.next()), D.lie ? 9 : (-4.2 - g) / (D.top + D.foot - 0.9)), // 近岸水浅就小一号，环不戳穿水面
         y = Math.max(lerp(D.y[0], D.y[1], r.next()), g + D.foot * s - (D.lie ? 0.35 : 0.9) * s), yaw = r.next() * TAU;
@@ -81,9 +81,9 @@ export function createSunken(engine: Engine, region: RegionDef, field: () => Lan
     group,
     update(f) {
       const c = f.camera.position, on = U.uUnder.value > 0.02 || c.y < 0.5; if (!on) { if (group.visible) { group.visible = false; clearGlow(); if (lamp) lamp.k = 0; } return; } group.visible = true; place(c.x, c.z); if (!D) return;
-      for (const s of spots) s.d = Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z); spots.sort((a, b) => a.d - b.d); const n = spots[0], wet = clamp(U.uUnder.value);
+      for (const s of spots) s.d = Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z); spots.sort(near); const n = spots[0], wet = clamp(U.uUnder.value);
       if (lamp) { if (n) { lamp.x = n.x; lamp.z = n.z; lamp.y = n.y + (D.lie ? 0.9 : 4.6) * n.s; lamp.k = wet; } else lamp.k = 0; }
-      for (let i = 0; i < 4; i++) { const s = spots[D.lie ? i >> 1 : i]; if (!s) { setGlow(i, 0, 0, 0, 0, PILLAR, 0); continue; } if (D.lie) { if (i & 1) setGlow(i, s.x, s.y + 0.6 * s.s, s.z, 3.2, [0.02, 0.16, 0.15], 1); else setGlow(i, s.x, 0, s.z, 2.1 * s.s, PILLAR, 1, true); } else setGlow(i, s.x, s.y + 4.4 * s.s, s.z, 3.4, [0.20, 0.10, 0.62], 1); }
+      for (let i = 0; i < 4; i++) { const s = spots[D.lie ? i >> 1 : i]; if (!s) { setGlow(i, 0, 0, 0, 0, PILLAR, 0); continue; } if (D.lie) { if (i & 1) setGlow(i, s.x, s.y + 0.6 * s.s, s.z, 3.2, HALO_P, 1); else setGlow(i, s.x, 0, s.z, 2.1 * s.s, PILLAR, 1, true); } else setGlow(i, s.x, s.y + 4.4 * s.s, s.z, 3.4, HALO_V, 1); }
       key.value.set(0.62, 0.95, 1.08, D.lie ? 1 : 0);
     },
     dispose() { for (const d of free) d(); clearGlow(); group.removeFromParent(); },

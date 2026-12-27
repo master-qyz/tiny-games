@@ -4,7 +4,7 @@ export const NM_EMBER: NamedFish[] = [
   {
     id: 'nm_ember_1', name: 'Draft 81', epithet: 'All eighty-one are you', by: 'dante', region: 'ember', spot: 'c2', sp: 'scorchoctopus', len: 4.5, tier: 5, mood: 'jing',
     over: { stat: { pull: 1, cunning: 1.2, speed: 0.9 }, moves: [{ id: 'ink', p: { n: 2 } }, { id: 'wallcling', w: 0.8, p: { n: 3, gap: 0.46 } }, { id: 'cut', w: 0.7 }], strings: [{ seq: ['wallcling', 'ink'] }] },
-    d: 1.62, sec: 110, stam: 0.68, hurt: 2.2, pace: 0.75, rush: 3.5, bias: { rig: 1.79, remix: 0.42 }, when: { slot: ['dusk'] }, call: { bait: 'shiny', depth: [3, 15] },
+    d: 1.62, sec: 125, stam: 0.68, hurt: 2.2, pace: 0.75, rush: 3.5, bias: { rig: 1.79, remix: 0.42, heavy: 2.64, crew: 2.64 }, when: { slot: ['dusk'] }, call: { bait: 'shiny', depth: [3, 15] },
     clue: 'Dusk, Black Sand Step, 3 to 15 m. Something shiny. It needs good light to draw you.',
     rule: "It draws your last three moves. Strike on the one you didn't do.", tip: 'Remember the last three things you did. If all three are right, leave it alone.',
     meet: ['Two yellow eyes open in the black sand.', 'It looks at you. It draws two lines. It looks at you again.', 'You stand up a bit straighter.'],
@@ -24,7 +24,7 @@ export const NM_EMBER: NamedFish[] = [
   {
     id: 'nm_ember_3', name: 'Laundry Day', epithet: 'One roll, and the whole town runs', by: 'salma', region: 'ember', spot: 'c5', sp: 'graywhale', len: 36, tier: 8, mood: 'chen',
     over: { stat: { pull: 0.92, speed: 0.6, temper: 0.65, agility: 0.5 }, moves: [{ id: 'sweep', from: 1 }, { id: 'deadweight', from: 1, w: 0.7, p: { n: 4 } }, { id: 'wavewall', from: 2, w: 0.7 }], strings: undefined },
-    d: 0.4, sec: 175, stam: 0.75, hurt: 1.41, bias: { heavy: 1.61, flow: 0.71, volt: 0.72, frost: 0.59, crew: 1.72, drift: 1.43, remix: 0.53 }, when: { slot: ['day'] }, call: { freed: 'saltshiner', depth: [0, 25] },
+    d: 0.4, sec: 175, stam: 0.75, hurt: 1.41, bias: { heavy: 5.74, flow: 0.71, volt: 0.52, frost: 0.59, crew: 1.72, drift: 1.43, remix: 0.53 }, when: { slot: ['day'] }, call: { freed: 'saltshiner', depth: [0, 25] },
     clue: 'Let a Salt Shiner go to carry the message. Same day, by daylight, Ember Trench, top 25 m.',
     rule: 'It holds its breath, you hold Reel. Let go when it comes up.', tip: 'Line too tight? Lean down. Too loose? Lean up. Keep Reeling until it blows.',
     meet: ['All over town, windows open and the washing goes back inside.', '"Don\'t ask," says Salma. "Get the sheets."', 'Down in the trench, a hill turns over.'],

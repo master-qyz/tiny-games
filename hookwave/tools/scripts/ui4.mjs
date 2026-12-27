@@ -17,7 +17,8 @@ export default async (api) => {
   await ev(() => __H.quiet());
 };
 async function round(api, cdp, base, bad) {
-  const { ev, step, shot, log, calm, turn, opt, expect, page } = api, doing = (opt.do ?? 'audit').split(','), sizes = (opt.s ?? '1180x820,1440x900,960x540,844x390').split(','), only = opt.p?.split(',');
+  const { ev, step, shot, log, calm, opt, expect, page } = api, turn = async () => { const h = (v) => ev((v) => { document.documentElement.style.display = v; }, v); await h('none'); await api.turn(); await h(''); }; /* 让位等着的时候别让弦和动画还在烧处理器 */
+  const doing = (opt.do ?? 'audit').split(','), sizes = (opt.s ?? '1180x820,1440x900,960x540,844x390').split(','), only = opt.p?.split(',');
   const set = { ...base, ...Object.fromEntries((opt.set ?? '').split(';').filter(Boolean).map((x) => { const [k, v] = x.split(':'); return [k, v === 'true' || v === 'false' ? v === 'true' : Number.isFinite(+v) && v !== '' ? (['calm', 'lefty', 'slow', 'shapes'].includes(k) ? !!+v : +v) : v]; })) };
   for (const size of sizes) {
     const [w, h] = size.split('x').map(Number); await page.setViewportSize({ width: w, height: h });

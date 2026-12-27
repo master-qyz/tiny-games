@@ -18,7 +18,9 @@
 - Legends：第二轮微调后仍有 91 格 / 280 超出 92%（量在 .shots/bal4/m5.txt）。原因：中手一场只失手一两回、每回封顶四成，领先的流派断不了。改法：`sim.ts` 新加 `rush / hurry`——你越领先它越急（出招更密、时窗更紧，时窗最紧 .65，Chill 不管），`kit.ts` 里 `ease` 变成动态；新旋钮 `rush`、`bias`（逐派微调）；`--cal` 重写成五个旋钮一起校准，输出 JSON 行。
 - 五旋钮校准跑完（.shots/bal4/k2.txt）并已抄回 data/named 与 kit.ts 的 TOLL（put.py，逐派偏差收七成半）。全表复核：.shots/bal4/v1.txt（mx.sh v1 16 2000）。复核完再对出格的格子修 bias，最后换种子跑一张 n≥24 的验收表。
 - 船价：Skimmer 36000 → 32000，Mainstage 140000 → 120000（5_1、7_1 两处全程最空的一段都是攒船钱）。Wind-Up Toys 加强（28 种 Mashup 里最弱，胜率 58%）。s3_hj 不再限定海域（满级回 Ember 怎么磨也陪不满两分钟，后面五件支线跟着卡）。
-- playtime 改完重跑：.shots/bal4/pf1.txt、pf3.txt。
+- v1 表：出格 91 → 40 格，全是压线的（n=16）。nudge.py 推了一步，正在跑 v2（.shots/bal4/v2.txt，只跑动过的 26 条）；之后 `nudge.py v2.json 16`，再跑验收表 `mx.sh v9 30 5000`。
+- playtime 重跑完：.shots/bal4/pf1.txt、pf3.txt（种子 3 是 57.8 小时，支线 145/145）。Freestyle 的 Encore 5 原来 13%、20 原来 92%，把 3 / 8 / 12 三级的强度改了，新数在 exp3.txt（25% / 88%）。
+- BALANCE 一条命令生成：`python3 .shots/bal4/fill2.py .shots/bal4/v9.json .shots/bal4/pf1.txt .shots/bal4/pf3.txt .shots/bal4/exp3.txt .shots/bal4/soak2.txt`。
 - 之后：BALANCE 定稿（草稿 .shots/bal4/BAL.1.md + fill1.py，差 MASH / CASTS / NAMED / PLAY / COIN / GATEKEEP / EXP / T1~T8 / TITAN / SOAKN）；README 的 {{HOURS}}；全量测试。
 ## 请求
 - 译文：shops.skysea.hello.2 换了一句英文，三种译文要跟着重译（keys.json 已重抽）。

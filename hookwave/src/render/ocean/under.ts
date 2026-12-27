@@ -30,7 +30,7 @@ export class Under {
       float fb(vec2 p) { return textureLod(uFoamT, p, 0.0).b; }
       // 云海底下：头顶是透光的云底，脚下还有三层云甲板，层与层之间的缝里亮着霞光
       vec3 cloudDeep(vec3 rd) { vec3 w = vec3(0.3, 0.5, 0.2); float lg = dot(uSunCol, w) * 0.15 + dot(uSkyAmb, w) * 0.78, az = 0.5 + 0.5 * dot(normalize(rd.xz + 1e-4), normalize(uSunDir.xz + 1e-4)); az *= az;
-        vec3 c = mix(vec3(0.02, 0.035, 0.24), vec3(0.30, 0.24, 0.80), smoothstep(-0.8, 0.05, rd.y)); c = mix(c, vec3(0.92, 0.66, 0.90), smoothstep(0.02, 0.75, rd.y) * 0.62); c += mix(vec3(0.55, 0.22, 0.62), vec3(1.5, 0.66, 0.34), az) * exp(-pow((rd.y + 0.05) / 0.12, 2.0)) * (0.35 + 0.75 * az);
+        vec3 c = mix(vec3(0.012, 0.03, 0.22), vec3(0.17, 0.13, 0.66), smoothstep(-0.8, 0.05, rd.y)); c = mix(c, vec3(0.80, 0.46, 0.86), smoothstep(0.02, 0.8, rd.y) * 0.5); c += mix(vec3(0.55, 0.22, 0.62), vec3(1.5, 0.66, 0.34), az) * exp(-pow((rd.y + 0.05) / 0.12, 2.0)) * (0.35 + 0.75 * az);
         if (rd.y < -0.012) for (int i = 2; i >= 0; i--) { float t = (-62.0 - 74.0 * float(i) - uCam.y) / rd.y; if (t <= 0.0) continue; vec2 p = uCam.xz + rd.xz * t + uTime * (0.6 + float(i)); float n = fb(p * 0.0017 + float(i) * 0.31) * 0.62 + fb(p * 0.0071 + 0.2) * 0.38, n2 = fb((p + normalize(uSunDir.xz) * 26.0) * 0.0017 + float(i) * 0.31) * 0.62 + fb((p + normalize(uSunDir.xz) * 9.0) * 0.0071 + 0.2) * 0.38, k = clamp(0.42 + (n - n2) * 7.0, 0.0, 1.0);
           c = mix(c, mix(vec3(0.10, 0.08, 0.44), mix(vec3(0.86, 0.42, 0.72), vec3(1.30, 0.74, 0.46), az), k * k), smoothstep(0.46, 0.60, n) * exp(-t / 620.0) * 0.88); }
         return c * lg; }

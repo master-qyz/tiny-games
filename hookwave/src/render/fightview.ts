@@ -99,7 +99,7 @@ export function createFightView(d: FightDeps): FightView {
       case 'strike': if (e.hit) { hurt = Math.max(hurt, 0.6); trauma = Math.min(1, trauma + 0.1 + 0.1 * e.power); } break;
       case 'dmg': if (e.crit) hurt = Math.max(hurt, 0.7); break; case 'hurt': if (e.v > 6) trauma = Math.min(1, trauma + 0.2); break;
       case 'crash': trauma = Math.min(1, trauma + 0.5); break;
-      case 'splash': { const m = Math.max(e.size, len * 0.7); trauma = Math.min(1, trauma + 0.05 * Math.min(6, m)); if (m > 2.5) { ring.x = e.x; ring.z = e.z; ringT = 0; ringH = Math.min(1.6, 0.09 * m); ringV = 5 + Math.sqrt(m) * 1.6; } break; }
+      case 'splash': { const m = d.giant ? e.size : Math.max(e.size, len * 0.7); trauma = Math.min(1, trauma + 0.05 * Math.min(6, m)); if (m > 2.5) { ring.x = e.x; ring.z = e.z; ringT = 0; ringH = Math.min(1.6, 0.09 * m); ringV = 5 + Math.sqrt(m) * 1.6; } break; }
       case 'jump': if (s.phase === 'landing' && s.landing && s.landing.hits >= s.landing.need && landK < 0) landK = 0; break;
       case 'bite': if (e.state === 'hooked' || e.state === 'perfect' || e.state === 'late') trauma = Math.min(1, trauma + 0.25); break;
       case 'end': doneT = 0; break; default: break;
@@ -139,7 +139,7 @@ export function createFightView(d: FightDeps): FightView {
       tensionCol(s.line.tension, tc); cym.col = tc; cym.note = (REGIONS[s.region]?.mode.root ?? 57) + (s.line.note ?? 0); cym.k = clamp(0.25 + 0.75 * T + (LS.vib ?? 0) * 0.2); cym.ring = cymHit === 1 ? 1 : 0; cym.bloom = cymHit === 2 ? 1 : 0; ocean.cym?.(boat.entry.x, boat.entry.z, cym);
     } else if (cymHit) { cym.k = 0.9; cym.ring = cymHit === 1 ? 1 : 0; cym.bloom = cymHit === 2 ? 1 : 0; ocean.cym?.(Q.x, Q.z, cym); } cymHit = 0;
     if (T > 0.55 && boat.entryOn && (bleedY += dt * (2 + 5 * T)) > 1) { bleedY = 0; ocean.disturb(boat.entry.x, boat.entry.z, 0.35, 0.1 + 0.12 * T); if (T > 0.8) fx.play('drip', boat.entry, { v: 0.5 }); } // 弦切着水面走，拉得越紧越响
-    if (len > 5 && !landed && !lost) { const e = smooth(3 + len * 0.7, 0.3 * len, sub) * (1 - smooth(0.2, 1.5, Q.y)); bulge.x = Q.x; bulge.z = Q.z; bulge.r = len * 0.62; bulge.h = damp(bulge.h, e * Math.min(2.2, len * 0.045) * (0.5 + 0.5 * smooth(0, 6, vh)), 2, dt); if (bulge.h > 0.02) push(bulge); else pull(bulge); } else { bulge.h = damp(bulge.h, 0, 2, dt); if (bulge.h < 0.02) pull(bulge); }
+    if (len > 5 && !d.giant /* 天物的水面由它自己拱；这里再叠一层两米高、半径几百米的鼓包，会把 Nebula 贴水的背整个淹掉 */ && !landed && !lost) { const e = smooth(3 + len * 0.7, 0.3 * len, sub) * (1 - smooth(0.2, 1.5, Q.y)); bulge.x = Q.x; bulge.z = Q.z; bulge.r = len * 0.62; bulge.h = damp(bulge.h, e * Math.min(2.2, len * 0.045) * (0.5 + 0.5 * smooth(0, 6, vh)), 2, dt); if (bulge.h > 0.02) push(bulge); else pull(bulge); } else { bulge.h = damp(bulge.h, 0, 2, dt); if (bulge.h < 0.02) pull(bulge); }
     if (ringT < 3) { ringT += dt; ring.b = 1.5 + ringT * ringV; ring.r = ring.b; ring.a = 1.2 + ringT * 0.9; ring.h = ringH * Math.exp(-ringT * 1.1) * smooth(0, 0.15, ringT) * (1 - smooth(2.2, 3, ringT)); push(ring); } else pull(ring);
     const sf = Math.max(blen * 0.72, 5) + (Math.hypot(Q.x - B.x, Q.z - B.z) < 14 && air ? 5 : 0); engine.setShadowFocus(B.x - Math.sin(B.yaw) * blen * 0.12, 1, B.z - Math.cos(B.yaw) * blen * 0.12, sf);
     direct(s, real, len, blen, first); project(at, pts.fish); project(A, pts.boat); project(tip, pts.tip);
