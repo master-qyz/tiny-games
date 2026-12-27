@@ -48,7 +48,7 @@ export function FullGuide({ app }: { app: App }) {
   const on = guide.value, close = () => { guide.value = false; app.audio.ui('close'); };
   useEffect(() => { if (!on) return; const k = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopImmediatePropagation(); close(); }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true); }, [on]);
   if (!on) return null;
-  return <div class="fguide on" onClick={close}><div class="card scroll" role="dialog" aria-label="全屏" onClick={e => e.stopPropagation()}><h3>{scr.ios && !scr.embedded ? '全屏玩' : '全屏'}</h3>
+  return <div class="sh-guide fguide on" onClick={close}><div class="card scroll" role="dialog" aria-label="全屏" onClick={e => e.stopPropagation()}><h3><Ico id="full" size={28} />{scr.ios && !scr.embedded ? '全屏玩' : '全屏'}</h3>
     {scr.embedded ? <><p>现在这个页面嵌在别的网页里，外层没有开放全屏。用浏览器直接打开下面的地址，就能全屏了：</p><p class="link">{__SINGLE__ ? SITE : location.origin + location.pathname}</p></> : scr.ios ? <Home app={app} /> : <p>{wechat ? '微信里不能全屏。点右上角「···」，选「在浏览器打开」，再点一次全屏。' : `这个浏览器没有允许网页全屏。${matchMedia('(pointer: coarse)').matches ? '可以换 Chrome 或系统自带的浏览器打开。' : '可以试试键盘上的 F11。'}`}</p>}
     <footer><Btn kind="pri" onClick={close}>知道了</Btn></footer></div></div>;
 }

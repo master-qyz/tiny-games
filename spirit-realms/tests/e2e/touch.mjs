@@ -14,11 +14,12 @@ const chapters = [], chapter = (name, fn) => chapters.push([name, fn]); let inse
 const fits = async (g, min = 34, skip = /$^/) => { const l = (await g.audit(min, inset)).filter(t => !skip.test(t)); ok(!l.length, l.slice(0, 6).join('；')); };
 const st = g => g.ev(() => { const a = window.__app, h = a.ctl.hud, m = a.store.ents.get(a.store.you); return { anim: m?.anim, build: h.build.value, focus: h.focus.value?.acts.map(x => x.label), label: h.focus.value?.label, sel: a.store.hotSel.value, lo: a.store.presets.value[a.store.profile.value?.preset ?? 0] ?? {}, blds: [...a.store.ents.values()].filter(e => e.v.k === 'bld').length }; });
 const until = async (f, why, ms = 8000) => { const t = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw new Error('等不到：' + why); await sleep(120); } };
-const dock = (g, n) => g.tap(`.dock button[aria-label="${n}"]`, undefined, { still: true, after: 450 }), shut = async g => { await g.tap('[aria-label="关闭"], .f-x', undefined, { ms: 2500 }); ok(!(await g.me()).panel, '面板没关上'); };
-/** 手机快捷栏只画有东西的格子：第 i 格是画出来的第几枚 */
-const cell = (m, i) => m.hot.slice(0, i).filter(Boolean).length;
+const dock = async (g, n) => {
+  await g.tap('.dock button[aria-label="菜单"]', undefined, { still: true, after: 420 });
+  await g.tap(`.dock button[aria-label="${n}"]`, undefined, { still: true, after: 450 });
+}, shut = async g => { await g.tap('[aria-label="关闭"], .f-x', undefined, { ms: 2500 }); ok(!(await g.me()).panel, '面板没关上'); };
 /** 选中快捷栏里的物品 */
-const wield = async (g, id) => { const m = await g.me(), i = m.hot.indexOf(id); ok(i >= 0, `${id} 不在快捷栏`); if (m.sel !== i) await g.tap('.hb', undefined, { nth: cell(m, i), still: true }); ok((await g.me()).sel === i, '没选中 ' + id); }, stow = async g => { const m = await g.me(); if (m.sel >= 0) await g.tap('.hb', undefined, { nth: cell(m, m.sel), still: true }); };
+const wield = async (g, id) => { const m = await g.me(), i = m.hot.indexOf(id); ok(i >= 0, `${id} 不在快捷栏`); if (m.sel !== i) await g.hotSlot(i); ok((await g.me()).sel === i, '没选中 ' + id); }, stow = async g => { const m = await g.me(); if (m.sel >= 0) await g.hotSlot(m.sel); };
 
 chapter('按键布局', async g => { await sleep(6500); await fits(g, 34); await g.shot('布局'); });
 chapter('摇杆、跳、闪、视角', async g => {

@@ -13,6 +13,8 @@ import { createEntityView } from './render/entities';
 import { preloadBeasts } from './render/models/beast';
 import { createFx } from './render/fx';
 import { bustInk } from './render/models/human/bust';
+import { defaultAvatar } from '../shared/avatar';
+import { useAvatar } from './render/models/human/avatar-load';
 import { bustPending, bustUse, parseBust } from './render/models/human/bust-load';
 import { understudies } from './render/warm';
 import { createAudio } from './audio';
@@ -22,13 +24,14 @@ import { createUi } from './ui';
 export interface Identity { token: string; name: string; look: PlayerSave['look'] }
 /** 浏览器不让存数据时，至少在本页之内保持同一个身份 */
 let mine: Identity | null = null;
-export const identity = (): Identity => { const d = getLocal<Identity>('id', mine ? { ...mine } : { token: '', name: '', look: { hue: 160, hair: 0, skin: 0, robe: 0 } }); if (!d.token) { d.token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); setIdentity(d); } return d; };
+export const identity = (): Identity => { const d = getLocal<Identity>('id', mine ? { ...mine } : { token: '', name: '', look: { hue: 160, hair: 0, skin: 0, robe: 0, av: defaultAvatar } }); if (!d.token) { d.token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); setIdentity(d); } return d; };
 export const setIdentity = (d: Identity) => { mine = d; setLocal('id', d); };
 
 export class App implements Ctx {
   store = new Store(); settings = settings; fps = 60; engine; world; ents; fx; audio; ctl; ui;
   session: Session | null = null; playing = false; private last = 0; private raf = 0; onEnd?: (why: string) => void;
   constructor(public canvas: HTMLCanvasElement, public uiRoot: HTMLElement) {
+    useAvatar(new URLSearchParams(location.search).get('avatar'));
     bustUse.pick = parseBust(new URLSearchParams(location.search).get('bust')); void bustPending();   // 新头预览：?bust=b-girl 或 a-girl，可再接 ,发色,肤色
     this.engine = createEngine(this, canvas); this.world = createWorldView(this); this.fx = createFx(this); this.audio = createAudio(this); this.ents = createEntityView(this); this.ctl = createController(this, canvas); this.ui = createUi(this, uiRoot);
     const s = this.store;
@@ -50,7 +53,7 @@ export class App implements Ctx {
   /** 会以本相现身的自家灵兽：阵眼（真身）与两只随行 */
   private lineup() { const p = this.store.presets.peek()[this.store.profile.peek()?.preset ?? 0], bs = this.store.beasts.peek(); return (['core', 'f1', 'f2'] as const).flatMap(k => bs.find(b => b.uid === p?.[k])?.sp ?? []); }
   private recv = (ms: SMsg[]) => this.store.recv(ms);
-  private begin(s: Session, room?: string, password?: string) { this.session = s; const id = identity(); this.playing = true; s.send({ c: 'join', name: id.name || '无名灵师', pid: id.token, look: id.look, room, password }); }
+  private begin(s: Session, room?: string, password?: string) { this.session = s; const id = identity(); this.playing = true; const { av, ...look } = id.look; /* 部件外观单列一栏：旧版服务器只认数字栏，见了会整条丢弃 */ s.send({ c: 'join', name: id.name || '无名灵师', pid: id.token, look, av, room, password }); }
   async startLocal(save: GameSave) { // 单机：玩家 id 固定为存档内首个角色，换设备导入也能继续
     this.leave(); const own = Object.keys(save.players)[0]; const s = await openLocal(save, this.recv, sv => { void putSave(sv); this.store.savedAt.value = Date.now(); }); this.session = s; const id = identity(); this.playing = true;
     s.send({ c: 'join', name: id.name || '无名灵师', pid: own ?? 'solo', look: id.look });

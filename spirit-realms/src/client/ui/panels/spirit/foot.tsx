@@ -3,7 +3,7 @@ import type { CompiledSkill, ResonanceDef, StatKey } from '../../../../shared/ty
 import { getResonance, getSpecies } from '../../../../shared/data';
 import { ELEMENT_INFO, FAMILY_INFO, STAT_NAME } from '../../../../shared/data/elements';
 import { availableCombos } from '../../../../shared/morph/compile';
-import { BeastPic, cx, statText, tipProps } from '../../kit';
+import { inkTint, BeastPic, cx, statText, tipProps } from '../../kit';
 import { Ico, Key } from '../../icons';
 import { touch } from '../../local';
 import { nearMisses, SHEET_MODS, type Near } from './calc';
@@ -21,7 +21,7 @@ export function Sheets({ m, all }: { m: Model; all?: boolean }) {
   </div>;
 }
 export const resMark = (r: ResonanceDef, size = 20) => r.kind === 'element' && r.need.element ? <ElDot el={r.need.element} size={size} /> : r.kind === 'family' ? <i class="f-dot fam" style={{ '--c': FAMILY_INFO[r.need.family!].color, width: size, height: size, fontSize: size * 0.6 }}>{FAMILY_INFO[r.need.family!].name[0]}</i> : r.kind === 'element' ? <i class="f-dot all" style={{ width: size, height: size }} /> : <span class="f-pair">{r.need.species!.map(s => <BeastPic key={s} sp={s} size={size + 4} />)}</span>;
-const Tip = ({ r, extra }: { r: ResonanceDef; extra?: string }) => <div><h4 style={{ color: r.need.element ? ELEMENT_INFO[r.need.element].color : 'var(--gold)' }}>{r.name}</h4>{extra && <div class="gold">{extra}</div>}<div>{r.desc}</div>{r.life && <div class="good">{r.life}</div>}{r.combo && <div>合体技「{r.combo.name}」：{r.combo.desc}</div>}</div>;
+const Tip = ({ r, extra }: { r: ResonanceDef; extra?: string }) => <div><h4 style={{ color: r.need.element ? inkTint(ELEMENT_INFO[r.need.element].color) : 'var(--gold)' }}>{r.name}</h4>{extra && <div class="gold">{extra}</div>}<div>{r.desc}</div>{r.life && <div class="good">{r.life}</div>}{r.combo && <div>合体技「{r.combo.name}」：{r.combo.desc}</div>}</div>;
 const needText = (n: Near) => n.def.kind === 'bond' ? getSpecies(n.sp!)?.name ?? '' : n.def.need.element ? ELEMENT_INFO[n.def.need.element].name + '系' : n.def.kind === 'family' ? FAMILY_INFO[n.def.need.family!].name : '缺的那一系';
 export function Bonds({ m, full }: { m: Model; full?: boolean }) {
   const now = new Set(m.now.c.resonances.map(r => r.id)), next = m.next.c.resonances, nid = new Set(next.map(r => r.id)), lost = m.plan ? m.now.c.resonances.filter(r => !nid.has(r.id)) : [], near = m.plan ? [] : nearMisses(m.beasts, m.lo).slice(0, full ? 14 : 5), combos = availableCombos(m.beasts, m.nlo), c = m.next.c.combo;
@@ -37,5 +37,5 @@ export function Bonds({ m, full }: { m: Model; full?: boolean }) {
 }
 function Combo({ m, c, many, next, full }: { m: Model; c: CompiledSkill; many: boolean; next: () => void; full?: boolean }) {
   const r = m.next.c.resonances.map(x => getResonance(x.id)).find(x => x?.combo?.name === c.name), d = r?.combo; void m;
-  return <span class={cx('a-combo', full && 'full')} style={{ '--c': ELEMENT_INFO[c.element].color }} {...(full ? {} : tipProps(() => <div><h4 style={{ color: ELEMENT_INFO[c.element].color }}>{c.name}</h4><div class="mute">合体技 · {r?.name} · 冷却 {Math.round(c.cd)} 秒 · 灵力 {Math.round(c.cost)}</div><div>{d?.desc}</div><div class="good">{d?.life}</div></div>))}>{!touch.value && <Key k="Z" sm />}<b>{c.name}</b>{full && <em>{d?.desc}{d?.life}</em>}{many && <button onClick={next} aria-label="换一式合体技" title="换一式合体技"><Ico id="refresh" size={14} w={2.2} /></button>}</span>;
+  return <span class={cx('a-combo', full && 'full')} style={{ '--c': ELEMENT_INFO[c.element].color }} {...(full ? {} : tipProps(() => <div><h4 style={{ color: inkTint(ELEMENT_INFO[c.element].color) }}>{c.name}</h4><div class="mute">合体技 · {r?.name} · 冷却 {Math.round(c.cd)} 秒 · 灵力 {Math.round(c.cost)}</div><div>{d?.desc}</div><div class="good">{d?.life}</div></div>))}>{!touch.value && <Key k="Z" sm />}<b>{c.name}</b>{full && <em>{d?.desc}{d?.life}</em>}{many && <button onClick={next} aria-label="换一式合体技" title="换一式合体技"><Ico id="refresh" size={14} w={2.2} /></button>}</span>;
 }

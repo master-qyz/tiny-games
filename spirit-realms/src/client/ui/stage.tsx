@@ -1,55 +1,219 @@
-/** 小舞台：在界面里展示人物模型（创建角色、对话立绘、头像）。全局共用一个离屏渲染器，后挂载者占用。 */
-import { useEffect, useRef, useState } from 'preact/hooks';
+/** 人物舞台、头像和衣橱共用一个 WebGL 上下文。每帧先拍一张待办缩略图，再画舞台。 */
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as THREE from 'three';
 import type { HumanModel } from '../contract';
 import type { GearView } from '../../shared/protocol';
 import type { PlayerSave } from '../../shared/types';
-import { createHuman } from '../render/models/human';
+import { avatarOf, defaultAvatar, type Avatar, type BodyType } from '../../shared/avatar';
+import { createHuman, type HumanExt } from '../render/models/human';
+import { AvatarModel } from '../render/models/human/avatar';
+import { avatarPending, avatarReady, avatarUse, loadAvatar, loadPiece, type AvatarAssets } from '../render/models/human/avatar-load';
 import { bustPending } from '../render/models/human/bust-load';
+import { Skel } from '../render/models/human/rig';
+import { Sticker } from './sticker';
 
 export type Look = PlayerSave['look'];
-interface Kit { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; user: symbol | null; raf: number }
-let kit: Kit | null = null;
-function getKit(): Kit | null {
+export const FACE_ZOOM = 3.7;
+type Kit = { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera };
+let kit: Kit | undefined;
+function getKit() {
   if (kit) return kit;
+  const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+  r.setClearColor(0, 0); r.domElement.style.cssText = 'width:100%;height:100%;display:block';
+  const scene = new THREE.Scene(), key = new THREE.DirectionalLight(0xffffff, 3.4), sky = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.22);
+  key.position.set(.48, .71, .51); key.color.setRGB(1, .831, .527);
+  sky.color.setRGB(.388, .554, .922); sky.groundColor.setRGB(.223, .469, .504);
+  scene.add(sky, key);
+  return kit = { r, scene, cam: new THREE.PerspectiveCamera(24, 1, .03, 50) };
+}
+function frame(cam: THREE.PerspectiveCamera, y: number, height: number, aspect = 1, x = 0, z = 0) {
+  cam.aspect = aspect;
+  cam.position.set(x, y, z + height / 2 / Math.tan(cam.fov * Math.PI / 360));
+  cam.lookAt(x, y, z); cam.updateProjectionMatrix();
+}
+const lookKey = (l: Look, npc?: string) => avatarUse.on && !npc ? JSON.stringify(avatarUse.preset ?? avatarOf(l)) : [npc, l.hue, l.hair, l.skin, l.robe].join('|');
+type Shot = (k: Kit) => string;
+const photos = new Map<string, string>(), queue = new Map<string, { draw: Shot; done: Set<(url: string) => void> }>();
+let live: ((now: number, force: boolean) => void) | undefined, raf = 0;
+function schedule() { if (!raf) raf = requestAnimationFrame(tick); }
+function tick(now: number) {
+  raf = 0;
+  const job = queue.entries().next().value;
+  if (job) {
+    const [key, { draw, done }] = job; queue.delete(key);
+    try {
+      const src = draw(getKit());
+      if (photos.size >= 160) photos.delete(photos.keys().next().value!);
+      photos.set(key, src); done.forEach(f => f(src));
+    } catch (e) { console.warn('人物缩略图', e); }
+  }
+  live?.(now, !!job);
+  if (live || queue.size) schedule();
+}
+function usePhoto(key: string, prepare: () => Promise<Shot | null>) {
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    if (!key || photos.has(key)) return;
+    let off = false;
+    const done = () => refresh(n => n + 1);
+    void prepare().then(draw => {
+      if (off || !draw) return;
+      if (photos.has(key)) return done();
+      if (!queue.has(key)) queue.set(key, { draw, done: new Set() });
+      queue.get(key)!.done.add(done); schedule();
+    }).catch(e => console.warn('人物素材', e));
+    return () => {
+      off = true; const job = queue.get(key);
+      if (job) { job.done.delete(done); if (!job.done.size) queue.delete(key); }
+    };
+  }, [key]);
+  return photos.get(key) ?? '';
+}
+// 只读画布左下角的小视口，不在每次拍照时重建大舞台的绘图缓冲区。
+function snap({ r, scene, cam }: Kit, root: THREE.Object3D, size = 224) {
+  const cv = document.createElement('canvas');
+  if (!live) r.setSize(size, size, false);
+  const n = Math.min(r.domElement.width, r.domElement.height, size);
+  cv.width = cv.height = n;
+  scene.add(root);
   try {
-    const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' }); r.setClearColor(0, 0); r.domElement.style.cssText = 'width:100%;height:100%;display:block';
-    const scene = new THREE.Scene(), key = new THREE.DirectionalLight('#fff0d8', 2.4), rim = new THREE.DirectionalLight('#7fe0c0', 1.8); key.position.set(2.5, 4, 4); rim.position.set(-3, 2.5, -3); scene.add(new THREE.HemisphereLight('#e2f2ea', '#4a5648', 1.5), key, rim);
-    return kit = { r, scene, cam: new THREE.PerspectiveCamera(28, 1, 0.1, 50), user: null, raf: 0 };
-  } catch { return null; }
+    r.setViewport(0, 0, n, n); r.render(scene, cam);
+    cv.getContext('2d')!.drawImage(r.domElement, 0, r.domElement.height - n, n, n, 0, 0, n, n);
+    return cv.toDataURL();
+  } finally { scene.remove(root); }
 }
-const frame = (cam: THREE.PerspectiveCamera, h: number, bust: boolean, aspect: number) => {
-  cam.aspect = aspect; const top = h * 1.12, bot = bust ? h * 0.56 : -h * 0.05, mid = (top + bot) / 2, need = Math.max(top - bot, bust ? h * 0.52 / aspect : h * 0.66 / aspect); const d = need / 2 / Math.tan(cam.fov * Math.PI / 360);
-  cam.position.set(0, mid + (bust ? 0.04 : h * 0.1), d); cam.lookAt(0, mid, 0); cam.updateProjectionMatrix();
-};
-const lookKey = (l: Look) => `${l.hue}|${l.hair}|${l.skin}|${l.robe}`;
-/** 人物立绘；bust=半身，可拖动旋转 */
-export function HumanStage({ look, npc, gear, bust, turn = 0.35, class: c }: { look: Look; npc?: string; gear?: GearView; bust?: boolean; turn?: number; class?: string }) {
-  const box = useRef<HTMLDivElement>(null), rot = useRef(turn);
-  useEffect(() => {
-    const k = getKit(), el = box.current; if (!k || !el) return; const me = Symbol(); k.user = me; cancelAnimationFrame(k.raf); let m: HumanModel; try { m = createHuman(look, npc ? { npc } : undefined); } catch (e) { console.warn('立绘', e); return; }
-    if (gear) m.setGear(gear); k.scene.add(m.root); el.appendChild(k.r.domElement); let last = performance.now(), t = 0, w = 0, h = 0;
-    const loop = (now: number) => {
-      if (k.user !== me) return; k.raf = requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000); if (dt < 0.024) return; last = now; t += dt;
-      const cw = el.clientWidth, ch = el.clientHeight; if (!cw || !ch) return; if (cw !== w || ch !== h) { w = cw; h = ch; k.r.setPixelRatio(Math.min(2, devicePixelRatio)); k.r.setSize(w, h, false); frame(k.cam, m.height, !!bust, w / h); }
-      m.root.rotation.y = rot.current + Math.sin(t * 0.5) * 0.06; m.update(dt, { anim: 'idle', speed: 0, t }); k.r.render(k.scene, k.cam);
-    }; k.raf = requestAnimationFrame(loop);
-    return () => { k.scene.remove(m.root); m.dispose(); if (k.user === me) { k.user = null; cancelAnimationFrame(k.raf); k.r.domElement.remove(); k.r.renderLists.dispose(); } };
-  }, [lookKey(look), npc, bust, JSON.stringify(gear ?? null)]);
-  const drag = (e: PointerEvent) => { const el = e.currentTarget as HTMLElement; el.setPointerCapture(e.pointerId); let x = e.clientX; const mv = (q: PointerEvent) => { rot.current += (q.clientX - x) * 0.012; x = q.clientX; }, up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); };
-  return <div ref={box} class={c} style={{ touchAction: 'none', cursor: 'grab' }} onPointerDown={drag as any} />;
+function pose(m: HumanModel, yaw: number) {
+  m.root.rotation.y = yaw; m.update(.016, { anim: 'idle', speed: 0, t: .4 });
+  (m as HumanExt).avatar?.face('open');
 }
-const faces = new Map<string, string>();
-/** 人物头像 dataURL（首次渲染后缓存） */
 export function useFace(look: Look | undefined, npc?: string): string {
-  const k0 = look ? lookKey(look) + (npc ?? '') : '', [src, set] = useState(faces.get(k0) ?? '');
+  const key = useMemo(() => look ? 'face:' + lookKey(look, npc) : '', [look, npc]);
+  return usePhoto(key, async () => {
+    if (!look) return null;
+    if (!npc) await (avatarPending(look) ?? bustPending());
+    return k => {
+      const fallback = !npc && avatarUse.on && !avatarReady(avatarUse.preset ?? avatarOf(look));
+      const m = createHuman(look, npc ? { npc } : fallback ? { bust: '' } : undefined);
+      try {
+        pose(m, .17); frame(k.cam, m.height * .902, m.height * .23, 1, 0, .1);
+        return snap(k, m.root, 160);
+      } finally { m.dispose(); }
+    };
+  });
+}
+export function PlayerFace({ look }: { look?: Look }) {
+  const src = useFace(look);
+  return src ? <Sticker class="cr-avatar" size={48} src={src} /> : null;
+}
+function partShot(k: Kit, data: AvatarAssets, b: BodyType) {
+  const sk = new Skel('v2'), model = new AvatarModel(data, { ...defaultAvatar, b }, sk);
+  const root = new THREE.Group(); root.add(sk.root, model.root);
+  try {
+    // 保留导出的 A 姿，护手不会和袖子叠在一起。按实际顶点取景，适配长短不一的部件。
+    model.main.skeleton.pose();
+    root.rotation.y = data.parts[0].info.slot === 'shoes' ? -.63 : -.26;
+    root.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(model.main, true);
+    // A 姿的双手相隔太远，只拍一侧护腕，优先展示镶晶石的左手。
+    if (data.parts[0].info.slot === 'hands') {
+      const wrist = new THREE.Box3(), v = new THREE.Vector3();
+      for (let i = 0; i < model.main.geometry.attributes.position.count; i++) {
+        model.main.getVertexPosition(i, v).applyMatrix4(model.main.matrixWorld);
+        if (v.x > 0) wrist.expandByPoint(v);
+      }
+      if (!wrist.isEmpty()) bounds.copy(wrist);
+    }
+    const mid = bounds.getCenter(new THREE.Vector3()), extent = bounds.getSize(new THREE.Vector3());
+    frame(k.cam, mid.y, Math.max(extent.x, extent.y) * 1.07, 1, mid.x, bounds.max.z);
+    return snap(k, root);
+  } finally { model.dispose(); sk.skeleton.dispose(); sk.suit.dispose(); }
+}
+export function PiecePhoto({ id, body }: { id: string; body: BodyType }) {
+  const src = usePhoto(body + '/' + id, async () => {
+    const data = await loadPiece(id);
+    return data && (k => partShot(k, data, body));
+  });
+  return src ? <Sticker src={src} size={130} /> : null;
+}
+export function SuitPhoto({ av, full }: { av: Avatar; full?: boolean }) {
+  const src = usePhoto((full ? 'full:' : 'suit:') + JSON.stringify(av), async () => {
+    if (!await loadAvatar(av)) return null;
+    return k => {
+      const m = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0, av });
+      try {
+        pose(m, av.b === 'f' ? .24 : -.24);
+        frame(k.cam, full ? .88 : 1.27, full ? 1.9 : 1.06, 1, 0, .06);
+        return snap(k, m.root, full ? 420 : 320);
+      } finally { m.dispose(); }
+    };
+  });
+  return src ? <Sticker class={full ? 'cr-whole' : ''} src={src} size={180} border={full ? 2.5 : 5} stroke={full ? .6 : 1.2} /> : null;
+}
+
+type Props = { look: Look; npc?: string; gear?: GearView; bust?: boolean; turn?: number; class?: string; zoom?: number; onZoom?: (v: number) => void };
+export function HumanStage({ look, npc, gear, bust, turn = .35, class: c, zoom = 1, onZoom }: Props) {
+  const outfit = useRef(gear); outfit.current = gear;
+  const box = useRef<HTMLDivElement>(null), rot = useRef(turn), scale = useRef(zoom), model = useRef<HumanModel | null>(null);
+  scale.current = zoom;
+  useEffect(() => { if (zoom === FACE_ZOOM) rot.current = turn; }, [zoom, turn]);
   useEffect(() => {
-    if (!look) return; const hit = faces.get(k0); if (hit) { set(hit); return; }
-    let off = false; const id = setTimeout(async () => {
-      const wait = bustPending(); if (wait) await wait; const k = getKit(); if (off || !k || k.user) return; try {
-        const m = createHuman(look, npc ? { npc } : undefined); k.scene.add(m.root); m.root.rotation.y = 0.3; m.update(0.016, { anim: 'idle', speed: 0, t: 0.4 }); k.r.setPixelRatio(1); k.r.setSize(144, 144, false); const cam = k.cam, y = m.height * 0.9; cam.aspect = 1; const d = m.height * 0.33 / 2 / Math.tan(cam.fov * Math.PI / 360); cam.position.set(0, y + 0.02, d + 0.2); cam.lookAt(0, y, 0); cam.updateProjectionMatrix();
-        k.r.render(k.scene, cam); const u = k.r.domElement.toDataURL('image/png'); k.scene.remove(m.root); m.dispose(); faces.set(k0, u); set(u);
-      } catch (e) { console.warn('头像', e); }
-    }, 60); return () => { off = true; clearTimeout(id); };
-  }, [k0]); return src;
+    const el = box.current!;
+    let k: Kit;
+    try { k = getKit(); } catch (e) { console.warn('人物舞台', e); return; }
+    const { r, scene, cam } = k;
+    el.appendChild(r.domElement);
+    let last = performance.now(), t = 0;
+    const render = (now: number, force: boolean) => {
+      const m = model.current, dt = Math.min(.1, (now - last) / 1000);
+      if (dt < .025 && !force) return;
+      last = now; t += dt;
+      const ratio = Math.min(2, devicePixelRatio), w = Math.round(el.clientWidth * ratio), h = Math.round(el.clientHeight * ratio);
+      if (!w || !h) return;
+      if (r.domElement.width !== w || r.domElement.height !== h) r.setSize(w, h, false);
+      if (!m) { r.clear(); return; }
+      const a = w / h, z = scale.current, high = m.height * (bust ? 1.12 : 1.075 - .009 * (z - 1));
+      const target = m.height * (bust ? .56 : 1.13) / z;
+      frame(cam, high - target / 2, Math.max(target, m.height * (bust ? .52 : .55) / a / z), a, 0, (z - 1) * .026);
+      m.root.rotation.y = rot.current;
+      m.update(dt, { anim: 'idle', speed: 0, t });
+      if (onZoom) (m as HumanExt).avatar?.face('open');
+      scene.add(m.root); r.setViewport(0, 0, w, h); r.render(scene, cam); scene.remove(m.root);
+    };
+    live = render; schedule();
+    return () => {
+      if (live === render) { live = undefined; r.domElement.remove(); r.renderLists.dispose(); }
+      model.current?.dispose(); model.current = null;
+    };
+  }, [bust]);
+  useEffect(() => {
+    let off = false;
+    const build = async () => {
+      if (!npc && model.current?.recolor?.(look)) return;
+      if (!npc && avatarUse.on) await avatarPending(look);
+      if (off) return;
+      const fallback = !npc && avatarUse.on && !avatarReady(avatarUse.preset ?? avatarOf(look));
+      const m = createHuman(look, npc ? { npc } : fallback ? { bust: '' } : undefined);
+      if (outfit.current) m.setGear(outfit.current);
+      model.current?.dispose(); model.current = m;
+    };
+    void build().catch(e => console.warn('立绘', e));
+    return () => { off = true; };
+  }, [lookKey(look, npc), npc, bust]);
+  useEffect(() => { model.current?.setGear(gear ?? {}); }, [JSON.stringify(gear)]);
+  const touches = useRef(new Map<number, [number, number]>()).current;
+  const distance = () => { const [a, b] = [...touches.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  const magnify = (ratio: number) => {
+    scale.current = Math.max(1, Math.min(4.6, scale.current * ratio)); onZoom?.(scale.current);
+  };
+  return <div ref={box} class={c} style={{ touchAction: 'none', cursor: 'grab' }}
+    onWheel={e => { if (onZoom) { e.preventDefault(); magnify(Math.exp(-e.deltaY * .002)); } }}
+    onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); touches.set(e.pointerId, [e.clientX, e.clientY]); }}
+    onPointerMove={e => {
+      const pt = touches.get(e.pointerId); if (!pt) return;
+      const pinch = onZoom && touches.size === 2, old = pinch && distance();
+      if (!pinch) rot.current += (e.clientX - pt[0]) * .012;
+      pt[0] = e.clientX; pt[1] = e.clientY;
+      if (old) magnify(distance() / old);
+    }}
+    onLostPointerCapture={e => { touches.delete(e.pointerId); }} />;
 }

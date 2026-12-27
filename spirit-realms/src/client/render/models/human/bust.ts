@@ -12,13 +12,13 @@ import type { MatU } from '../gear/mat';
 import { wTorso, neckGeo } from './dress';
 import type { Face } from './face';
 import { PART, type BustAsset, type BustPick } from './bust-load';
-import { HUMAN_BONES, type Skel } from './rig';
+import { HEAD_Y, HUMAN_BONES, type Skel } from './rig';
 import { st } from './sdf';
 
 /** 1 头高 = S 米；下巴底落在 Y、鼻根平面落在 Z(模型空间) */
 export const BUST_FIT = { S: 0.283, Y: 1.437, Z: 0.138 };
 /** 护甲头部件(兜帽、角)放大倍数与中心(头骨局部高度) */
-const HOOD = { k: 1.18, y: 0.1 };
+export const HOOD = { k: 1.18, y: 0.1 };
 /** 描边总开关(低画质关)：由引擎换画质时设 */
 export const bustInk = { on: true };
 type W = [string, number][]; const bi = (n: string) => HUMAN_BONES.findIndex(b => b.name === n), mixW = (a: W, b: W, k: number): W => k <= 0 ? a : k >= 1 ? b : [...a.map(([n, v]): [string, number] => [n, v * (1 - k)]), ...b.map(([n, v]): [string, number] => [n, v * k])];
@@ -55,11 +55,11 @@ function geoOf(A: BustAsset, fem: boolean): Geos {
 // ───────── 材质 ─────────
 interface BU { uAtlas: { value: THREE.Texture }; uMat: { value: THREE.Vector4[] }; uInk: { value: THREE.Color[] }; uSkinK: { value: THREE.Color }; uBrowK: { value: THREE.Color }; uHc: { value: THREE.Vector4 }; uBlink: { value: number }; uBw: { value: THREE.Vector3 }; uRamp: { value: THREE.Color[] }; uRs: { value: THREE.Vector4 }; uRe: { value: THREE.Vector2 }; uPx: { value: number }; /** 1=戴着护甲的兜帽，头发压进帽里 */ uHood: { value: number }; /** 肤色(线性)，远处口鼻往它淡去 */ uSkin: { value: THREE.Color } }
 /** 出图曲线的反函数(与 shading.ts 的 CustomToneMapping 对应)：想显示成什么颜色，就反推该输出的线性值 */
-const UNTONE = `vec3 bustOut( vec3 d ) { d = min( d, vec3( .99 ) ); vec3 w = vec3( .27, .6, .13 ); d /= mix( vec3( .95, 1.005, 1.045 ), vec3( 1.012, 1., .978 ), min( dot( d, w ) * 1.6, 1. ) ); d = clamp( mix( vec3( dot( d, w ) ), d, 1. / 1.06 ), 0., .99 );
+export const UNTONE = `vec3 bustOut( vec3 d ) { d = min( d, vec3( .99 ) ); vec3 w = vec3( .27, .6, .13 ); d /= mix( vec3( .95, 1.005, 1.045 ), vec3( 1.012, 1., .978 ), min( dot( d, w ) * 1.6, 1. ) ); d = clamp( mix( vec3( dot( d, w ) ), d, 1. / 1.06 ), 0., .99 );
 vec3 a = 1. - d * .9582, b = .2517 - d * .1472; return ( sqrt( b * b + 4. * a * d * .3614 ) - b ) / ( 2. * a ) / ${EXPOSURE.toFixed(3)}; }`;
 const VARY = 'varying vec4 vCol, vTint; varying vec2 vTx; varying vec3 vFw, vUp, vHc; varying float vPt;';
 /** 照度基准(青木原晴天上午，日光+天光，线性 rgb)：此时整头恰好显示设定图本色；黄昏、夜里按偏离它的程度变暗变色 */
-const E0 = 'vec3( 3.7, 3.35, 2.65 )';
+export const E0 = 'vec3( 3.7, 3.35, 2.65 )';
 function bustMat(u: MatU, b: BU, hull: boolean): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ side: hull ? THREE.BackSide : THREE.DoubleSide });
   m.onBeforeCompile = s => {
@@ -137,7 +137,7 @@ const FACES: Record<Face, [number, number, number, number]> = { open: [0, 0, 0, 
 export class Bust {
   root = new THREE.Group(); u: MatU; /** 实际肤色(sRGB 十六进制)，身体露肤处跟它走 */ skin: string; main: THREE.SkinnedMesh; hull: THREE.SkinnedMesh; /** 只写深度的一遍，半透明时才画 */ pre: THREE.SkinnedMesh; tris: number; hullTris: number; private b: BU; private to = FACES.open; private far = false; private raw = false;
   constructor(public asset: BustAsset, pick: BustPick, sk: Skel, fem: boolean) {
-    const h = asset.h, g = geoOf(asset, fem), v = (x: string) => new THREE.Color(x), base = v(h.skin), ratio = (to: string, from: THREE.Color) => { const c = v(to); return c.setRGB(c.r / from.r, c.g / from.g, c.b / from.b); }, own = h.ramp.map(v), R = pick.hair ? hairRamp(pick.hair) : own, hy = 0.5 * BUST_FIT.S + BUST_FIT.Y;
+    const h = asset.h, g = geoOf(asset, fem), v = (x: string) => new THREE.Color(x), base = v(h.skin), ratio = (to: string, from: THREE.Color) => { const c = v(to); return c.setRGB(c.r / from.r, c.g / from.g, c.b / from.b); }, own = h.ramp.map(v), R = pick.hair ? hairRamp(pick.hair) : own, hy = 0.5 * BUST_FIT.S + BUST_FIT.Y + (sk.dims.HEAD_Y - HEAD_Y);
     this.skin = pick.skin ?? '#' + base.getHexString();
     this.u = { uGlow: { value: 1 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, uDis: { value: 0 }, uEdge: { value: new THREE.Color('#fff') }, uFade: { value: 1 }, uFace: { value: null }, uFrame: { value: new THREE.Vector2() }, uRim: { value: 0 }, uHide: { value: 0 } };
     const ink = h.ink.map(c => new THREE.Color(...c as [number, number, number])), mats = h.mat.map(m => new THREE.Vector4(...m as [number, number, number, number])); if (pick.hair) { ink[PART.hair].copy(R[0]); const t = mats[PART.hair]; t.set(...[0, 1, 2].map(i => R[1].toArray()[i] / Math.max(0.01, R[2].toArray()[i])).map(x => Math.min(1, x * 1.05)) as [number, number, number], t.w); }
@@ -146,7 +146,7 @@ export class Bust {
     const mk = (geo: THREE.BufferGeometry, hull: boolean) => { const m = new THREE.SkinnedMesh(geo, bustMat(this.u, this.b, hull)); m.bind(sk.skeleton, new THREE.Matrix4()); m.boundingSphere = geo.boundingSphere!.clone(); m.castShadow = m.userData.cs = !hull; m.receiveShadow = true; this.root.add(m); return m; };
     this.pre = mk(g.main, false); this.pre.castShadow = this.pre.userData.cs = false; (this.pre.material as THREE.Material).colorWrite = false; this.main = mk(g.main, false); this.hull = mk(g.hull, true);
     const veil = () => (this.main.material as THREE.Material).transparent; Object.defineProperty(this.pre, 'visible', { get: veil, set() { /* 只看材质 */ } }); for (const m of [this.pre, this.main, this.hull]) Object.defineProperty(m, 'renderOrder', { get: () => veil() ? 0.5 : 0, set() { /* 同上 */ } });   // 外面随时会换成半透明材质：当帧就先铺深度；排在衣服之后，衣领里的脖子不透出来
-    if (!sk.big) { sk.big = new THREE.Matrix4().makeScale(HOOD.k, HOOD.k, HOOD.k).setPosition(0, HOOD.y * (1 - HOOD.k), 0); sk.suit.boneInverses[bi('head')].premultiply(sk.big); } this.tris = g.tris; this.hullTris = g.hullTris; this.hull.visible = bustInk.on; const sz = new THREE.Vector2(); this.main.onBeforeRender = this.hull.onBeforeRender = r => { const t = r.getRenderTarget(); this.b.uPx.value = t ? t.height : r.getDrawingBufferSize(sz).y; };
+    if (!sk.big) { sk.big = new THREE.Matrix4().makeScale(HOOD.k, HOOD.k, HOOD.k).setPosition(0, HOOD.y * (1 - HOOD.k), 0); sk.suit.boneInverses[sk.defs.findIndex(b => b.name === 'head')].premultiply(sk.big); } this.tris = g.tris; this.hullTris = g.hullTris; this.hull.visible = bustInk.on; const sz = new THREE.Vector2(); this.main.onBeforeRender = this.hull.onBeforeRender = r => { const t = r.getRenderTarget(); this.b.uPx.value = t ? t.height : r.getDrawingBufferSize(sz).y; };
   }
   each(f: (u: MatU) => void) { f(this.u); }
   /** 护甲带兜帽 */

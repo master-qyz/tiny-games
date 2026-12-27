@@ -1,4 +1,4 @@
-/** 人体骨架（绑定姿势：直立、双臂自然下垂、面朝 +z；角色左侧 = +x）。总高约 1.72、约 5.7 头身；身体网格直接绑定，护甲经 suit 贴合 */
+/** 人体骨架（绑定姿势：直立、双臂自然下垂、面朝 +z；角色左侧 = +x）。身体网格直接绑定，护甲经 suit 贴合 */
 import * as THREE from 'three';
 import type { BoneDef, V3 } from '../gear/mesh';
 import { SUIT_BONES } from './old';
@@ -13,34 +13,57 @@ export const HIPS_Y = 0.9, SPINE_Y = 1.03, CHEST_Y = 1.135, NECK_Y = 1.366, HEAD
 /** 裙摆 8 片：角度(0=正前，逆时针到左侧) */
 export const SKIRT = Array.from({ length: 8 }, (_, i) => (i / 8) * Math.PI * 2 + Math.PI / 8), SKIRT_Y = [0.985, 0.68, 0.38];
 export const CAPE_X = [-0.13, 0, 0.13], CAPE_Y = [1.335, 1.02, 0.7];
-const [SX, SY, SZ] = SHOULDER, EY = SY - UPPER, WY = EY - FORE, KY = HIP[1] - THIGH;
-const ROWS: Row[] = [
-  ['root', null, 0, 0, 0], ['hips', 'root', 0, HIPS_Y, 0], ['spine', 'hips', 0, SPINE_Y, 0], ['chest', 'spine', 0, CHEST_Y, 0], ['neck', 'chest', 0, NECK_Y, -0.02], ['head', 'neck', 0, HEAD_Y, -0.012],
-  ...both('arm', 'chest', ...SHOULDER, false), ...both('fore', 'arm', SX, EY, SZ), ...both('hand', 'fore', SX, WY, SZ), ...both('fing', 'hand', SX, WY - 0.074, SZ + 0.004), ...both('sleeve', 'fore', SX, EY - 0.1, SZ - 0.03),
-  ...both('leg', 'hips', ...HIP, false), ...both('shin', 'leg', HIP[0], KY, 0), ...both('foot', 'shin', HIP[0], 0.08, -0.01),
-  ...SKIRT.flatMap((a, i): Row[] => { const x = Math.sin(a), z = Math.cos(a); return [['sk' + i, 'hips', x * 0.115, SKIRT_Y[0], z * 0.095], ['skb' + i, 'sk' + i, x * 0.19, SKIRT_Y[1], z * 0.17]]; }),
-  ...CAPE_X.flatMap((x, i): Row[] => [['ca' + i, 'chest', x, CAPE_Y[0], -0.11], ['cb' + i, 'ca' + i, x * 1.35, CAPE_Y[1], -0.16], ['cc' + i, 'cb' + i, x * 1.6, CAPE_Y[2], -0.2]]),
-  ['ha0', 'head', 0, 1.625, -0.15], ['ha1', 'ha0', 0, 1.47, -0.2], ['ha2', 'ha1', 0, 1.29, -0.21], ['hlL', 'head', 0.1, 1.54, 0.045], ['hlR', 'head', -0.1, 1.54, 0.045], ['rbL', 'head', 0.03, 1.655, -0.12], ['rbR', 'head', -0.03, 1.655, -0.12],
-  ['sash0', 'hips', 0.07, 1.02, 0.1], ['sash1', 'sash0', 0.08, 0.82, 0.13],
-];
-const order = new Map(ROWS.map((r, i) => [r[0], i])), p0 = new THREE.Vector3();
-export const HUMAN_BONES: BoneDef[] = ROWS.map(r => ({ name: r[0], parent: r[1] === null ? -1 : order.get(r[1])!, m: new THREE.Matrix4().makeTranslation(r[2], r[3], r[4]) }));
-export const boneAt = (n: string): V3 => { const r = ROWS[order.get(n)!]; return [r[2], r[3], r[4]]; };
+export const OLD = { SHOULDER, UPPER, FORE, HIP, THIGH, SHIN, HIPS_Y, SPINE_Y, CHEST_Y, NECK_Y, HEAD_Y, SKIRT_Y, CAPE_X, GRIP };
+export type Dims = typeof OLD;
+export const V2: Dims = {
+  SHOULDER: [.116, 1.303, -.014], UPPER: .225, FORE: .209, HIP: [.077, .89, 0], THIGH: .4, SHIN: .41,
+  HIPS_Y: .915, SPINE_Y: 1.04, CHEST_Y: 1.145, NECK_Y: 1.366, HEAD_Y: 1.448, SKIRT_Y: [1, .7, .38], CAPE_X: [-.11, 0, .11], GRIP: [.018, -.07, .004],
+};
+function rows(d: Dims): Row[] {
+  const { SHOULDER, UPPER, FORE, HIP, THIGH, HIPS_Y, SPINE_Y, CHEST_Y, NECK_Y, HEAD_Y, SKIRT_Y, CAPE_X } = d, v2 = d === V2;
+  const [SX, SY, SZ] = SHOULDER, EY = SY - UPPER, WY = EY - FORE, KY = HIP[1] - THIGH;
+  return [
+    ['root', null, 0, 0, 0], ['hips', 'root', 0, HIPS_Y, 0], ['spine', 'hips', 0, SPINE_Y, 0], ['chest', 'spine', 0, CHEST_Y, 0], ['neck', 'chest', 0, NECK_Y, -0.02], ['head', 'neck', 0, HEAD_Y, -0.012],
+    ...both('arm', 'chest', ...SHOULDER, false), ...both('fore', 'arm', SX, EY, SZ), ...both('hand', 'fore', SX, WY, SZ), ...both('fing', 'hand', SX, WY - (v2 ? .07 : .074), SZ + 0.004), ...both('sleeve', 'fore', SX, EY - (v2 ? .095 : .1), SZ - 0.03),
+    ...both('leg', 'hips', ...HIP, false), ...both('shin', 'leg', HIP[0], KY, 0), ...both('foot', 'shin', HIP[0], 0.08, -0.01),
+    ...SKIRT.flatMap((a, i): Row[] => { const x = Math.sin(a), z = Math.cos(a); return [['sk' + i, 'hips', x * (v2 ? .112 : .115), SKIRT_Y[0], z * (v2 ? .092 : .095)], ['skb' + i, 'sk' + i, x * 0.19, SKIRT_Y[1], z * 0.17]]; }),
+    ...CAPE_X.flatMap((x, i): Row[] => [['ca' + i, 'chest', x, CAPE_Y[0], v2 ? -.095 : -0.11], ['cb' + i, 'ca' + i, x * 1.35, CAPE_Y[1], v2 ? -.145 : -0.16], ['cc' + i, 'cb' + i, x * 1.6, CAPE_Y[2], v2 ? -.185 : -0.2]]),
+    ['ha0', 'head', 0, 1.625, v2 ? -.13 : -0.15], ['ha1', 'ha0', 0, 1.47, v2 ? -.17 : -0.2], ['ha2', 'ha1', 0, 1.29, v2 ? -.185 : -0.21], ...both('hl', 'head', v2 ? .115 : .1, 1.54, v2 ? .03 : .045, false), ...both('rb', 'head', v2 ? .09 : .03, 1.655, v2 ? -.07 : -.12, false),
+    ['sash0', 'hips', 0.07, v2 ? 1.03 : 1.02, 0.1], ['sash1', 'sash0', 0.08, v2 ? .83 : .82, 0.13],
+  ];
+}
+const ROWS = rows(OLD), order = new Map(ROWS.map((r, i) => [r[0], i])), p0 = new THREE.Vector3();
+const defs = (rs: Row[]): BoneDef[] => rs.map(r => ({ name: r[0], parent: r[1] === null ? -1 : order.get(r[1])!, m: new THREE.Matrix4().makeTranslation(r[2], r[3], r[4]) }));
+export const HUMAN_BONES = defs(ROWS), V2_BONES = defs(rows(V2).map(([n, p, x, y, z]) => [n, p, +x.toFixed(6), +y.toFixed(6), +z.toFixed(6)]));
+export const boneAt = (n: string, bones = HUMAN_BONES): V3 => { const e = bones[order.get(n)!].m.elements; return [e[12], e[13], e[14]]; };
 
 /** 旧身材 -> 新身材：每根骨头的贴合缩放与平移（骨骼局部坐标）。肢体按长度比拉伸，躯干按肩宽/腰围，头按新头围收小 */
 const FIT: [RegExp, V3, V3?][] = [
   [/^head$/, [0.715, 0.78, 0.73], [0, 0, -0.008]], [/^(ha|hl|rb)/, [0.8, 0.95, 0.8]], [/^neck$/, [0.92, 1, 0.92]], [/^chest$/, [1.04, 0.9, 1.06]], [/^spine$/, [1.03, 0.97, 1.04]], [/^hips$/, [1.1, 1.18, 1.1], [0, 0.01, 0]],
   [/^arm/, [1.04, UPPER / 0.225, 1.04]], [/^fore/, [0.98, FORE / 0.215, 0.98]], [/^(hand|fing)/, [0.95, 1, 0.95]], [/^leg/, [1.04, THIGH / 0.375, 1.04]], [/^shin/, [1, SHIN / 0.375, 1]], [/^sk\d/, [1.06, 1.05, 1.06]], [/^skb\d/, [1.05, 1.08, 1.05]], [/^c[abc]\d/, [1, 1.02, 1]],
 ];
-/** 护甲附加骨(肩甲座、兽首)挂到人骨下时用同一套贴合 */
-export const SUIT_FIT = SUIT_BONES.map(b => { const f = FIT.find(x => x[0].test(b.name)); return new THREE.Matrix4().makeScale(...(f?.[1] ?? [1, 1, 1] as V3)).setPosition(...(f?.[2] ?? [0, 0, 0] as V3)); });
-const SUIT_INV = SUIT_BONES.map((b, i) => SUIT_FIT[i].clone().multiply(b.m.clone().invert()));
+// 以旧甲内径对齐 v2 身体截面。胸腰中心在骨轴前方，头盔中心则靠后。
+const FIT2: typeof FIT = [
+  [/^head$/, [.79, .868, .855], [0, -.004, -.015]], [/^(ha|hl|rb)/, [.78, .92, .84]], [/^neck$/, [.96, .9, 1]],
+  [/^chest$/, [.88, .94, .97], [0, 0, .017]], [/^spine$/, [.93, 1.02, .96], [0, 0, .026]], [/^hips$/, [1.19, 1.13, 1.04], [0, 0, .016]],
+  [/^arm/, [.92, V2.UPPER / .225, .95]], [/^fore/, [.88, V2.FORE / .215, .9]], [/^(hand|fing)/, [.89, .94, .91]],
+  [/^leg/, [1.05, V2.THIGH / .375, 1.14], [0, 0, .01]], [/^shin/, [.95, V2.SHIN / .375, 1.06]], [/^sk\d/, [1.1, 1.04, 1.08]], [/^skb\d/, [1.05, 1.08, 1.05]], [/^c[abc]\d/, [.92, 1.02, .98]],
+];
+const fit = (list: typeof FIT) => SUIT_BONES.map(b => { const f = list.find(x => x[0].test(b.name)); return new THREE.Matrix4().makeScale(...(f?.[1] ?? [1, 1, 1] as V3)).setPosition(...(f?.[2] ?? [0, 0, 0] as V3)); });
+export const SUIT_FIT = fit(FIT);
+const suitInv = (a: THREE.Matrix4[]) => SUIT_BONES.map((b, i) => a[i].clone().multiply(b.m.clone().invert()));
+const SUIT_FIT2 = fit(FIT2), SUIT_INV = suitInv(SUIT_FIT), SUIT_INV2 = suitInv(SUIT_FIT2);
 
 export class Skel {
   bones: THREE.Bone[]; map = new Map<string, THREE.Bone>(); /** 身体绑定 */ skeleton: THREE.Skeleton; /** 护甲绑定：同一批骨头 */ suit: THREE.Skeleton; /** 建模头比旧头大一圈：护甲的头部件随之放大(头骨局部坐标) */ big: THREE.Matrix4 | null = null; root: THREE.Bone;
-  constructor() {
-    this.bones = HUMAN_BONES.map(b => { const n = new THREE.Bone(); n.name = b.name; n.position.setFromMatrixPosition(b.m); if (b.parent >= 0) n.position.sub(p0.setFromMatrixPosition(HUMAN_BONES[b.parent].m)); this.map.set(b.name, n); return n; });
-    HUMAN_BONES.forEach((b, i) => { if (b.parent >= 0) this.bones[b.parent].add(this.bones[i]); }); this.root = this.bones[0]; this.skeleton = new THREE.Skeleton(this.bones, HUMAN_BONES.map(b => b.m.clone().invert())); this.suit = new THREE.Skeleton(this.bones, SUIT_INV.map(m => m.clone()));
+  readonly dims: Dims;
+  readonly fit: THREE.Matrix4[];
+  readonly defs: BoneDef[];
+  constructor(version: 'old' | 'v2' = 'old') {
+    const v2 = version === 'v2', defs = this.defs = v2 ? V2_BONES : HUMAN_BONES;
+    this.dims = v2 ? V2 : OLD; this.fit = v2 ? SUIT_FIT2 : SUIT_FIT;
+    this.bones = defs.map(b => { const n = new THREE.Bone(); n.name = b.name; n.position.setFromMatrixPosition(b.m); if (b.parent >= 0) n.position.sub(p0.setFromMatrixPosition(defs[b.parent].m)); this.map.set(b.name, n); return n; });
+    defs.forEach((b, i) => { if (b.parent >= 0) this.bones[b.parent].add(this.bones[i]); }); this.root = this.bones[0]; this.skeleton = new THREE.Skeleton(this.bones, defs.map(b => b.m.clone().invert())); this.suit = new THREE.Skeleton(this.bones, (v2 ? SUIT_INV2 : SUIT_INV).map(m => m.clone()));
   }
   b(n: string) { const b = this.map.get(n); if (!b) throw new Error('bone ' + n); return b; }
 }

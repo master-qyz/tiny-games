@@ -1,5 +1,6 @@
 /** 建筑缩略图：借头像工作台逐个渲染真实模型。看得见的先出图，结果存入本机，下次直接取用；未出图时以线稿示意 */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { Sticker } from '../../sticker';
 import * as THREE from 'three';
 import type { BuildingDef, Element } from '../../../../shared/types';
 import { getBuilding } from '../../../../shared/data';
@@ -15,7 +16,7 @@ const shoot = (id: string): Promise<string> => queueShot('bld:' + id, () => {
   const d = getBuilding(id)!, g = stage ??= new THREE.Group(), p = createProp({ id: -9000 - id.length, k: 'bld', x: 0, y: 0, z: 0, rot: 0, def: id, hp: d.hp, maxHp: d.hp, data: (DATA[d.func.t] ?? {}) as Record<string, unknown> }), was = view.cam;
   try {
     p.root.position.set(0, 0, 0); g.add(p.root);
-    const shot = () => snapshot(g, TINT[d.cat], cam => { const flat = d.size[1] < .6, yaw = .62, pitch = flat ? .62 : .3; box.min.set(-d.size[0] / 2, 0, -d.size[2] / 2); box.max.set(d.size[0] / 2, Math.max(.3, d.size[1]), d.size[2] / 2); box.getCenter(c); const half = Math.max(box.getSize(v).length() * .47, .5), D = half / Math.tan(cam.fov * Math.PI / 360); cam.near = D * .1; cam.far = D * 4; v.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)); cam.position.copy(c).addScaledVector(v, D * 1.02); cam.lookAt(c); view.cam = cam; }, false, .62);
+    const shot = () => snapshot(g, TINT[d.cat], cam => { const flat = d.size[1] < .6, yaw = .62, pitch = flat ? .62 : .3; box.min.set(-d.size[0] / 2, 0, -d.size[2] / 2); box.max.set(d.size[0] / 2, Math.max(.3, d.size[1]), d.size[2] / 2); box.getCenter(c); const half = Math.max(box.getSize(v).length() * .47, .5), D = half / Math.tan(cam.fov * Math.PI / 360); cam.near = D * .1; cam.far = D * 4; v.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)); cam.position.copy(c).addScaledVector(v, D * 1.02); cam.lookAt(c); view.cam = cam; }, false, 0, true);
     shot(); return shot();   // 首次渲染建立实例，第二次取图
   } finally { view.cam = was; g.remove(p.root); p.dispose(); }
 });
@@ -62,5 +63,5 @@ export function BldPic({ id, size = 72 }: { id: string; size?: number }) {
     const hit = done.get(id); set(hit ?? ''); if (hit || !d) return; const f = (x: string) => set(x), l = wait.get(id) ?? new Set(), e = at.current!; wait.set(id, l.add(f)); eye.observe(e);
     return () => { eye.unobserve(e); l.delete(f); if (!l.size) { wait.delete(id); if (want.has(id)) want.set(id, 0); } };
   }, [id]);
-  return <span class="bldpic" ref={at} data-b={id} style={{ width: size, height: size }}>{u ? <img src={u} alt="" draggable={false} /> : d && <Sketch d={d} />}</span>;
+  return <span class="bldpic" ref={at} data-b={id} style={{ width: size, height: size }}>{u ? <Sticker src={u} size={size} /> : d && <Sketch d={d} />}</span>;
 }

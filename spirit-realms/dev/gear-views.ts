@@ -37,5 +37,6 @@ export const views = (x: any) => {
   const ports = async () => { const { gearPortrait } = await import('../src/client/render/portrait'); const box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;background:#223;display:flex;flex-wrap:wrap;gap:4px;align-content:flex-start;overflow:auto;z-index:9'; document.body.append(box); for (const s of pick as SpeciesDef[]) for (const sl of q('slots', 'weapon,armor,wing,relic').split(',')) { const im = new Image(); im.src = await gearPortrait(s.id, sl as ActiveSlot, Q.has('shiny')); im.width = im.height = +q('sz', '96'); im.title = s.id; box.append(im); } };
   /** 建模头：四角度特写、全身、三种光、闭眼、发色，见 bust-view.ts */
   const bust = async () => { await (await import('./bust-view')).bustView((k: string, d = '') => q(k, d)); };
-  return { bust, anim, cast, set, npc, raider, morph, ports, shinies, worn, weapon: gear('weapon'), armor: gear('armor'), wing: gear('wing'), relic: gear('relic'), body: bodies };
+  const avatar = async () => (await import('./avatar-view')).avatarView(q);
+  return { avatar, bust, anim, cast, set, npc, raider, morph, ports, shinies, worn, weapon: gear('weapon'), armor: gear('armor'), wing: gear('wing'), relic: gear('relic'), body: bodies };
 };

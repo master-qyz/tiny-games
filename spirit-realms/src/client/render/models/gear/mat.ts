@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Blueprint, MoteKind, MoteSpec } from './mesh';
 import { col } from './mesh';
 import '../../world/shading';   // 先装好全局受光与雾的改写，下面再在其上改
-import { SUIT_FIT, type Skel } from '../human/rig';
+import type { Skel } from '../human/rig';
 import { SUIT_BONES } from '../human/old';
 import { TAU } from '../../../../shared/math';
 
@@ -24,6 +24,10 @@ const PAINT = THREE.ShaderChunk.lights_lambert_pars_fragment.replace(/(float srN
 const FACE_SH = THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*);/, 'directLight.color *= mix( 1., ( $1 ), vFuv.y > -.5 ? .16 : 1. );');
 /** 人物曲面小、日影贴图一格约四厘米：取影点沿法线多退一些，免得衣料与手上出现自阴影条纹 */
 const SHADOW = THREE.ShaderChunk.shadowmap_vertex.replace('directionalLightShadows[ i ].shadowNormalBias', '( directionalLightShadows[ i ].shadowNormalBias * 2.4 )');
+export const NOISE = `float h3( vec3 p ) { p = fract( p * .3183099 + .1 ); p *= 17.; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
+float vn( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( mix( h3( i ), h3( i + vec3( 1, 0, 0 ) ), f.x ), mix( h3( i + vec3( 0, 1, 0 ) ), h3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( h3( i + vec3( 0, 0, 1 ) ), h3( i + vec3( 1, 0, 1 ) ), f.x ), mix( h3( i + vec3( 0, 1, 1 ) ), h3( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`;
+export const DISSOLVE = `if ( uFade < .99 ) { if ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) > uFade ) discard; }
+float dE = 0.; if ( uDis > 0. ) { float n = vn( vOb * 26. ) * .75 + vn( vOb * 61. ) * .25; if ( n < uDis ) discard; dE = 1. - smoothstep( uDis, uDis + .16, n ); }`;
 /** glass=半透明；face=带表情贴图 */
 export function spiritMat(o: { glass?: boolean; face?: THREE.Texture } = {}): SpiritMat {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: !!o.glass, depthWrite: !o.glass }) as SpiritMat;
@@ -39,12 +43,10 @@ if ( aFx.y != 0. ) { float w = aFx.z * 6.28; float sp = aFx.y < 0. ? 11. : 2.6; 
 transformed += am * vec3( sin( uT * sp + w + position.y * 9. ), .45 * sin( uT * sp * 1.31 + w * 1.7 ), cos( uT * sp * .83 + w + position.y * 7. ) ); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying float vGlow; varying vec3 vOb; uniform float uT, uGlow, uDis, uFade, uRim; uniform vec4 uFlash, uTint; uniform vec3 uEdge;${o.face ? 'uniform sampler2D uFace; uniform vec2 uFrame; varying vec2 vFuv;' : ''}
-float h3( vec3 p ) { p = fract( p * .3183099 + .1 ); p *= 17.; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
-float vn( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( mix( h3( i ), h3( i + vec3( 1, 0, 0 ) ), f.x ), mix( h3( i + vec3( 0, 1, 0 ) ), h3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( h3( i + vec3( 0, 0, 1 ) ), h3( i + vec3( 1, 0, 1 ) ), f.x ), mix( h3( i + vec3( 0, 1, 1 ) ), h3( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`)
+${NOISE}`)
       .replace('#include <lights_lambert_pars_fragment>', o.face ? PAINT : RAMP).replace('#include <lights_fragment_begin>', o.face ? FACE_SH : '#include <lights_fragment_begin>')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-if ( uFade < .99 ) { if ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) > uFade ) discard; }
-float dE = 0.; if ( uDis > 0. ) { float n = vn( vOb * 26. ) * .75 + vn( vOb * 61. ) * .25; if ( n < uDis ) discard; dE = 1. - smoothstep( uDis, uDis + .16, n ); }`)
+${DISSOLVE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 ${o.face ? `vec4 fc = texture2D( uFace, clamp( vFuv, 0., 1. ) * vec2( .25, .5 ) + uFrame ); diffuseColor.rgb = mix( diffuseColor.rgb, fc.rgb, fc.a * step( -.5, vFuv.y ) );
 if ( vFuv.x > .5 && vFuv.y < -.55 && vFuv.y > -1.45 ) { vec2 pc = vec2( vFuv.x, 1. - ( vFuv.y + 1.4 ) * 1.25 ); float fw = fwidth( pc.x ), row = pc.y * 2.; vec2 c1 = vec2( fract( pc.x ) - .5, pc.y * .95 + .02 ), c2 = vec2( fract( pc.x + .5 ) - .5, pc.y * .95 + .47 );
@@ -125,7 +127,14 @@ export class Inst {
   constructor(public bp: Blueprint, o: { glow?: string; main?: string; skel?: Skel; face?: THREE.Texture; radius?: number; noMotes?: boolean } = {}) {
     this.human = o.skel; const n0 = o.skel?.bones.length ?? 0, suit = !!o.skel && bp.bones[0] === SUIT_BONES[0], all: THREE.Bone[] = o.skel ? [...o.skel.bones] : [];
     if (bp.bones.length > Math.max(1, n0)) {   // 自有骨骼；穿在人身上时，附加骨骼(眼睛/齿轮/挂饰)挂到人体骨架下
-      bp.bones.forEach((b, i) => { if (i < n0) return; const n = new THREE.Bone(); n.name = b.name; const L = b.parent < 0 ? b.m : new THREE.Matrix4().copy(bp.bones[b.parent].m).invert().multiply(b.m); if (suit && b.parent < n0) L.premultiply(SUIT_FIT[b.parent]); if (suit && o.skel!.big && bp.bones[b.parent]?.name === 'head') L.premultiply(o.skel!.big); L.decompose(n.position, n.quaternion, n.scale); this.bones.push(n); all.push(n); this.map.set(b.name, n); this.rest.push({ p: n.position.clone(), q: n.quaternion.clone() }); if (b.parent < 0) this.root.add(n); else all[b.parent].add(n); });
+      bp.bones.forEach((b, i) => { if (i < n0) return; const n = new THREE.Bone(); n.name = b.name;
+        // 挂件的局部变换要包含与护甲完全相同的体型、头围修正。
+        const L = b.parent < 0 ? b.m : bp.bones[b.parent].m.clone().invert().multiply(b.m);
+        if (suit && b.parent >= 0 && b.parent < n0) {
+          L.premultiply(o.skel!.fit[b.parent]);
+          if (o.skel!.big && bp.bones[b.parent].name === 'head') L.premultiply(o.skel!.big);
+        }
+        L.decompose(n.position, n.quaternion, n.scale); this.bones.push(n); all.push(n); this.map.set(b.name, n); this.rest.push({ p: n.position.clone(), q: n.quaternion.clone() }); if (b.parent < 0) this.root.add(n); else all[b.parent].add(n); });
       this.sk = new THREE.Skeleton(all, bp.bones.map((b, i) => suit && i < n0 ? o.skel!.suit.boneInverses[i].clone() : b.m.clone().invert()));
     }
     const S = this.sk ?? (suit ? o.skel!.suit : o.skel?.skeleton);

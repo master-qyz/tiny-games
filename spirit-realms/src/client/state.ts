@@ -76,7 +76,11 @@ export class Store {
       case 'move': this.emit('move', m); break; case 'impulse': this.emit('impulse', m); break;
       case 'toast': this.emit('toast', m); break; case 'loot': this.emit('loot', m.items); break; case 'open': this.emit('open', m); break; case 'dialog': this.emit('dialog', m); break;
       case 'chat': this.chat.value = [...this.chat.value.slice(-60), { from: m.from, text: m.text, sys: m.sys, at: Date.now() }]; this.emit('chat', m); break;
-      case 'party': this.party.value = m.p; break; case 'realmEnd': this.emit('realmEnd', m.r); break; case 'discover': this.emit('discover', m); break; case 'seek': this.emit('seek', m); break;
+      case 'party': {
+        const old = this.party.peek();
+        for (const p of m.p) p.look ??= old.find(v => v.pid === p.pid)?.look;
+        this.party.value = m.p; break;
+      } case 'realmEnd': this.emit('realmEnd', m.r); break; case 'discover': this.emit('discover', m); break; case 'seek': this.emit('seek', m); break;
       case 'pong': this.ping.value = Math.round(performance.now() - m.t); break; case 'kick': this.emit('kick', m.why); break; case 'saved': this.savedAt.value = Date.now(); break;
     }
   }

@@ -1,0 +1,137 @@
+/* 内页沿用 Page 的分类栏、详情抽屉及安全区。 */
+.sh-page{--sh-r:1em 1em 1em .28em;--sh-g:clamp(10px,1vw,20px);font-weight:600}
+.sh-page :is(h2,h3,h4,h5,p,dl,dd){margin:0}
+.sh-page :is(h2,h3,h4,h5){font:400 1.35em/1.25 var(--title);overflow-wrap:anywhere}
+.sh-page h2{font-size:1.85em}.sh-page h4{margin:.65em 0 .45em;font:400 1.2em var(--label)}
+.sh-page .btn{display:inline-flex;gap:.4em;align-items:center;justify-content:center;font-size:var(--font);border:0;min-height:max(44px,2.6em)}
+.sh-page .btn.pri{font:400 calc(var(--font)*1.35)/1.1 var(--title);box-shadow:0 0 0 max(2px,.1em) white}
+.sh-page :is(.page-main,.page-detail,.page-left){scrollbar-width:thin}
+.sh-page .page-detail{padding:4px;scroll-padding:6px;overflow-x:hidden}
+.sh-page .page-right{padding-inline:calc(var(--gap)*.95);padding-left:calc(var(--gap)*1.24)}
+.sh-page .page-right:has(footer) .page-detail{padding-bottom:.5em}
+.sh-page .page-right footer{align-items:center}
+.sh-page .page-right footer:empty{display:none}
+.sh-page .page-detail>h2:first-child,.sh-page .page-detail>div>h2:first-child{margin-top:var(--gap)}
+.sh-page .page-left .side-tab img{width:2em;height:2em}
+.sh-page .side-tab:hover:not([aria-pressed=true]){background:var(--sun)}
+.sh-art{height:clamp(158px,30vh,380px);position:relative;display:grid;place-items:center;margin:0 -4px 1em}
+.sh-art>.deco{opacity:.8;mask-image:linear-gradient(black 68%,transparent)}
+.sh-art>.dots{opacity:.15;mask-image:linear-gradient(transparent 35%,black 80%,transparent);background-size:18px 18px}
+.sh-art>:is(.sticker,.portrait){position:absolute;width:85%!important;height:85%!important;transform:rotate(-6deg)}
+.sh-card,.sh-row{background:white;border-radius:var(--sh-r);padding:.8em 1em;overflow-wrap:anywhere}
+.sh-page .sh-card{margin-top:.7em}.sh-row{width:100%;display:flex;align-items:center;gap:.65em;box-shadow:inset 0 0 0 max(1px,.1em) #ece4d6;text-align:left}
+.sh-row:hover{background:var(--sun2)}.sh-row.act{background:var(--sun);box-shadow:0 0 0 .18em var(--ink)}
+.sh-row b{font:400 1.2em var(--label)}.sh-row small{display:block;font-size:.87em;color:var(--mute)}
+.sh-pill{display:inline-flex;align-items:center;gap:.5em;background:var(--ink);color:white;border-radius:.35em;padding:.42em .84em;transform:skewX(-8deg);font:400 1.08em var(--label)}
+.sh-pill svg,.sh-pill .num{color:var(--sun)}
+.sh-page .empty{text-align:center;padding:2em 1em;color:var(--mute);font-size:1.05em}.sh-page .empty svg{color:var(--grape)}
+.sh-page .input{font:600 max(16px,.95em) var(--body);min-width:0;min-height:44px}
+.sh-page .seg button{font-size:var(--font);min-height:44px}
+@media(max-width:959px),(max-height:599px){
+ .sh-page{--sh-g:9px;--sh-r:12px 12px 12px 3px}
+ .sh-page.page{grid-template-columns:auto minmax(0,1fr) auto minmax(235px,36%)}
+ .sh-page .page-title{padding-left:max(0px,12px - var(--safe-l))}.sh-page .page-title .page-x{border:4px solid var(--milk);border-radius:16px 16px 16px 6px}
+ .sh-page .page-left{scrollbar-width:none;align-items:center;touch-action:pan-x}
+ .sh-page .page-right{padding-inline:20px max(0px,14px - var(--safe-r));padding-bottom:max(4px,12px - var(--safe-b))}
+ .sh-page .page-chips{gap:5px;padding-right:14px}.sh-page .btn.sm,.sh-page .seg button{padding:4px 8px}
+ .sh-page h2{font-size:21px}.sh-page h4{font-size:16px}.sh-page .sh-row{padding:9px;gap:8px}
+ .sh-page .sh-row>.sticker{width:46px;height:46px}.sh-page .sh-card{padding:9px 12px}
+ .sh-art{height:72px;width:72px;margin:0;float:left}
+ .sh-art .deco{display:none}.sh-page .page-detail{padding:3px}.sh-page .page-detail>h2:first-child,.sh-page .page-detail>div>h2:first-child{margin-top:4px}
+ .sh-page .page-right footer{gap:8px}.sh-page .page-right .btn{padding:6px 9px}
+}
+@media(max-width:959px) and (orientation:portrait){
+ .sh-page.page{grid-template-columns:auto minmax(0,1fr);--gap:16px}
+ .sh-page .page-right{padding-inline:16px}.sh-page .page-chips{padding-right:16px}
+}
+
+/* 更多 */
+.sh-menu{position:absolute;inset:0;background:var(--milk);display:grid;grid-template-columns:30% 1fr;isolation:isolate;padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);font-size:clamp(15px,1.18vw,26px)}
+.sh-menu::before{content:"";position:absolute;inset:0 70% 0 -10%;transform:skewX(-3deg);z-index:-1;background:var(--sky2);border-right:1vw solid var(--sun)}
+.sh-menu :is(.who,.tiles){padding:4vh 3vw;align-content:safe center;min-height:0}
+.sh-menu h2{margin:0;font:400 1.85em var(--title);overflow-wrap:anywhere}.sh-menu p{margin:.6em 0}
+.sh-menu .say,.sh-menu .code,.sh-menu .ln{display:flex;align-items:center;justify-content:center;gap:.4em;border-radius:var(--rad);background:white;font:400 1.1em var(--label);min-height:max(44px,2.35em);padding:0 .8em}
+.sh-menu .say{float:right;font-size:1em}.sh-menu .code{width:100%;margin-bottom:.6em}
+.sh-menu dl{margin:.8em 0;display:grid;grid-template-columns:repeat(4,auto);align-items:center;gap:.3em}
+.sh-menu dd{margin:0;font:800 1.35em var(--digits)}.sh-menu .lines{display:grid;gap:.42em}.sh-menu .ln{justify-content:flex-start}.sh-menu .ln .key{margin-left:auto}
+.sh-menu .ln:first-child{background:var(--ink);color:var(--sun);font-family:var(--title);box-shadow:0 0 0 3px white}
+.sh-menu .ln.red{color:var(--verm)}.sh-menu .ln:hover:not(:first-child){background:var(--sun2)}
+.sh-menu .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.8em}
+.sh-menu .tiles button{background:var(--tile,var(--sun));border-radius:1em 1em 1em .24em;display:grid;justify-items:center;align-content:center;gap:.36em;min-height:min(31vh,16vw);position:relative;overflow:hidden;transition:scale .16s var(--pop)}
+@media(min-width:960px) and (min-height:600px){
+ .sh-menu .tiles button:nth-child(11){grid-column:1/-1;min-height:6em;display:flex;align-items:center;gap:1em}
+ .sh-menu .tiles button:nth-child(11)>.sticker{height:5em!important;width:5em!important}
+}
+.sh-menu .tiles button:hover{scale:1.04;box-shadow:0 0 0 .15em var(--ink)}
+.sh-menu .tiles button>:is(.portrait,.sticker){width:min(8vw,15vh)!important;height:min(8vw,15vh)!important;transform:rotate(-6deg)}
+.sh-menu .tiles b{font:400 1.3em var(--title)}.sh-menu .tiles button>span{font-size:.78em}
+.sh-menu .tiles button>svg{position:absolute;left:6%;top:6%;width:1.2em;height:1.2em}
+.sh-menu .tiles .key{position:absolute;right:6%;top:6%}
+@media(max-width:959px),(max-height:599px){
+ .sh-menu{font-size:13px;grid-template-columns:39% 1fr}.sh-menu::before{right:59%}
+ .sh-menu .who,.sh-menu .tiles{padding:8px 12px}.sh-menu .who{padding-left:4px;padding-right:22px}
+ .sh-menu h2{font-size:19px}.sh-menu dl{display:flex;gap:5px;flex-wrap:wrap;margin:5px 0}.sh-menu dd{font-size:15px}
+ .sh-menu .lines{grid-template-columns:1fr 1fr;gap:5px}.sh-menu .ln,.sh-menu .say{padding:0 5px;font-size:14px;justify-content:center;gap:3px}
+ .sh-menu .ln:last-child:nth-child(odd){grid-column:1/-1}.sh-menu .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+ .sh-menu .tiles button{min-height:clamp(82px,26vh,115px);gap:2px}.sh-menu .tiles button>:is(.portrait,.sticker){width:51px!important;height:51px!important}
+ .sh-menu .tiles b{font-size:15px}.sh-menu .tiles button>span{font-size:11px}.sh-menu .tiles button>svg{width:14px;height:14px}
+}
+@media(max-width:959px) and (orientation:portrait){
+ .sh-menu{grid-template-columns:1fr;grid-template-rows:1fr minmax(300px,46%)}.sh-menu::before{inset:auto 0 -10%;height:55%;transform:skewY(-2deg);border-top:7px solid var(--sun);border-right:0}
+ .sh-menu .who{grid-row:2;padding:16px}.sh-menu .tiles{grid-row:1;grid-template-columns:repeat(3,1fr);padding:12px 16px}
+ .sh-menu .tiles button{min-height:90px}.sh-menu .tiles button:last-child:nth-child(10){grid-column:2}.sh-menu .tiles button:nth-child(11){grid-column:span 2}
+ .sh-menu .who p{margin:4px 0}
+}
+/* 画质、声音、按键与界面 */
+.sh-page.sh-settings{--pc:var(--sky);--pl:var(--sun2);--ps:var(--grape)}
+.sh-settings .sets{display:grid;gap:.7em}
+.sh-page .set{display:flex;align-items:center;gap:.65em;padding:1em;background:white;border-radius:var(--sh-r)}
+.sh-page .set>span{flex:1;font:400 1.2em var(--label)}
+.sh-page .set em{font:500 .8em/1.45 var(--body);display:block;margin-top:.3em}
+.sh-settings .set.q{flex-wrap:wrap}.sh-settings .q .seg{flex-basis:100%}.sh-settings .q button{padding:.8em .25em}
+.sh-settings .q b{font-weight:400}.sh-settings .q em{font-size:max(11px,.72em)}
+.sh-settings .set>b{font:800 1.3em var(--digits);min-width:2.5em;text-align:end}
+.sh-page .set .sw{width:3.7em;min-width:58px;height:max(44px,2.2em);position:relative}
+.sh-page .sw::before,.sh-page .sw i{content:"";position:absolute;inset:14% 0;border-radius:100px;background:var(--ink3)}
+.sh-page .sw i{inset:22% auto 22% 7%;aspect-ratio:1;background:white;border:2px solid var(--ink);transition:left .18s}
+.sh-page .sw.on1::before{background:var(--mint)}.sh-page .sw.on1 i{left:52%;background:var(--ink)}
+.sh-settings input[type=range]{appearance:none;background:transparent;cursor:pointer;width:44%;height:44px;margin:0;accent-color:var(--sky)}
+.sh-settings input::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--sky) var(--v),var(--ink3) var(--v));height:.55em;border-radius:4px}
+.sh-settings input::-webkit-slider-thumb{appearance:none;width:1.1em;height:1.5em;border-radius:4px;background:var(--sun);border:.13em solid var(--ink);margin-top:-.48em;transform:skewX(-10deg)}
+/* 指引 */
+.sh-page.sh-help{--pl:var(--sun2)}
+.sh-help .two{display:grid;grid-template-columns:1.3fr 1fr;gap:1em}
+.sh-help .keys>div{display:flex;align-items:center;gap:.6em;margin-bottom:.4em;background:white;padding:.6em .8em;border-radius:var(--sh-r)}
+.sh-help .keys dt{min-width:6em;font:400 1em var(--label)}.sh-help .key{font-size:1.1em}
+.sh-help .defs{display:grid;grid-template-columns:2em 1fr;gap:1em;background:white;padding:1em;border-radius:var(--sh-r);margin:1em 0}
+.sh-help .defs dt{background:var(--sun);font:400 1.2em/1.6 var(--title);text-align:center;align-self:start;border-radius:.45em .45em .45em .12em}
+.sh-help .help .scroll{touch-action:pan-x pan-y}.sh-help .mx{width:100%;text-align:center;border-spacing:4px;margin-top:1em}
+.sh-help .mx td{background:white;min-width:4.2em;height:max(44px,3em);border-radius:.5em}.sh-help .mx .dim{background:var(--ink3);color:var(--mute)}.sh-help .mx .no{background:none}
+.sh-page.sh-party{--pc:var(--mint);--pl:var(--grape2);--ps:var(--sky)}
+.sh-party .notes{margin:0;padding:0 14% 0 9%;list-style:none;display:grid;gap:1em}
+.sh-party .notes li{background:white;padding:.8em;border-radius:var(--sh-r)}.sh-party .notes img{float:left;margin-right:.5em}
+.sh-party .mates{display:grid;gap:.65em}.sh-party .mate .lvb{background:var(--ink);color:white;border-radius:var(--rad);padding:.32em .55em;font-size:1.3em}
+.sh-party .mate .bar{margin-top:5px}.sh-party .mate.down{background:var(--coral2)}
+.sh-party .roomcode b{display:block;font:800 2em var(--digits);letter-spacing:.1em}
+@media(max-width:959px),(max-height:599px){
+ .sh-settings .set{padding:7px 10px;gap:4px}.sh-settings .sets{gap:6px}.sh-settings .set>span{font-size:14px}
+ .sh-settings .q button{padding:5px}.sh-settings .q .seg{flex-basis:auto;flex-grow:2}
+ .sh-help .two{display:block}.sh-help .keys dt{min-width:4.5em}
+ .sh-party .notes{display:flex;padding:0;gap:6px}.sh-party .notes li{min-width:250px;padding:6px;background:var(--pl);font-size:12px}.sh-party .notes img{width:32px;height:32px}
+ .sh-party .page-left{grid-area:2/1/3/4!important}.sh-party .mate{gap:5px}.sh-party .sh-card{clear:both}
+}
+@media(max-width:959px) and (orientation:portrait){
+ .sh-party .page-left{grid-area:3/1/4/3!important}.sh-party .page-right h2{margin-top:10px}
+ .sh-party.page{grid-template-rows:50px auto auto 1fr min(40%,300px)}
+}
+.sh-settings .page-detail p{margin-top:.6em}
+.sh-page .sh-pill{white-space:nowrap;margin:0 .3em}
+.sh-page .page-chips:has(.sh-pill){max-width:100%}
+.sh-page .sh-art>.portrait{width:min(90%,30vh)!important;height:min(90%,30vh)!important}
+.sh-page .page-right footer .btn{padding-inline:.56em}
+@media(max-width:959px),(max-height:599px){
+ .sh-settings .sh-card{clear:both}.sh-settings .page-detail h2{padding-top:18px;min-height:72px}
+ .sh-page .sh-art>.portrait{width:62px!important;height:62px!important}
+ .sh-page .sh-pill{gap:4px;font-size:13px;padding:6px 8px}
+ .sh-page .page-left .side-tab{padding-inline:8px}.sh-page .side-tab .num{font-size:14px}
+}

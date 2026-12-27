@@ -1,4 +1,5 @@
 /** 存档修复：旧版本、手改或写坏的存档在载入时补齐缺项、剔除坏项；完好的存档原样不动。另提供「换主」（以单机存档开房） */
+import { cleanLook } from '../shared/avatar';
 import type { BeastInst, GameSave, ItemStack, PlayerSave } from '../shared/types';
 import { BAG_SIZE, HOT_SIZE, MAX_LV, REALM_SAFE_BASE } from '../shared/constants';
 
@@ -25,7 +26,7 @@ function beast(b: Any): BeastInst {
   return b as BeastInst;
 }
 function player(s: Any, pid: string): PlayerSave {
-  s.pid = pid; if (typeof s.name !== 'string') s.name = '无名灵师'; const l = isObj(s.look) ? s.look : s.look = {}; for (const k of ['hue', 'hair', 'skin', 'robe']) l[k] = num(l[k], 0, -1e9, 1e9);
+  s.pid = pid; if (typeof s.name !== 'string') s.name = '无名灵师'; s.look = cleanLook(s.look);
   s.lv = Math.round(num(s.lv, 1, 1, MAX_LV)); for (const k of ['xp', 'jade', 'insight', 'tutorial']) s[k] = num(s[k], 0); s.hunger = num(s.hunger, 90, 0, 100); s.hp = num(s.hp, 1, 0, 1); s.safe = num(s.safe, REALM_SAFE_BASE);
   const bag: unknown[] = Array.isArray(s.bag) ? s.bag : s.bag = []; for (let i = 0; i < Math.max(BAG_SIZE, bag.length); i++) if (!stack(bag[i])) bag[i] = null;
   const hot: unknown[] = Array.isArray(s.hot) ? s.hot : s.hot = []; for (let i = 0; i < HOT_SIZE; i++) if (typeof hot[i] !== 'string') hot[i] = null;

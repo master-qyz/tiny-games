@@ -4,7 +4,10 @@ import { signal } from '@preact/signals';
 import type { BeastModel, Ctx } from '../../contract';
 import type { ActiveSlot } from '../../../shared/types';
 import type { GearView } from '../../../shared/protocol';
+import type { PlayerSave } from '../../../shared/types';
+import { defaultAvatar } from '../../../shared/avatar';
 import type { WorldInfo } from '../../state';
+import { getLocal } from '../../net/saves';
 import { getSpecies, mustWorld } from '../../../shared/data';
 import { ELEMENT_INFO } from '../../../shared/data/elements';
 import { Rng, smooth } from '../../../shared/math';
@@ -21,6 +24,8 @@ import { Geo, type P3 } from './geo';
 import { type Kit, M, MODELS, eave } from './models';
 import { type Uni, retire } from './shared';
 import { solidMaterial } from './solids';
+
+type Look = PlayerSave['look'];
 
 /** 主角站位：离岸向内几米、偏右几米。横屏让开左侧菜单，竖屏站在正中 */
 const HERO = (wide: number): [number, number] => [-7 + 0.6 * (1 - wide), 4.1 - 0.5 * (1 - wide)];
@@ -81,7 +86,7 @@ export class Title {
     const T = this.info.terrain, r = new Rng(21), low = this.c.settings.quality.value === 'low'; let id = -1000; const node = function* (this: Title, def: string, n: number, d0: number, d1: number): Generator<void> { for (let i = 0, k = 0; k < n && i < n * 12; i++) { const a = r.next() * 6.283, d = r.range(d0, d1), x = this.base.x + Math.sin(a) * d, z = this.base.z + Math.cos(a) * d, y = T.height(x, z), f = (x - this.base.x) * D[0] + (z - this.base.z) * D[1], s = (x - this.base.x) * R[0] + (z - this.base.z) * R[1]; if (y < 0.6 || T.slope(x, z) > 0.55 || T.biome(x, z) === 'path' || (f < 9 && f > -26 && Math.abs(s) < 13)) continue; k++; const p = createProp({ id: id--, k: 'node', def, x, y, z, rot: r.next() * 6.283, scale: r.range(0.85, 1.25) }); this.group.add(p.root); this.live.push(p as Live); if (k % 8 === 0) yield; } }.bind(this);
     try { yield* node('tree_green', low ? 26 : 60, 14, 120); yield* node('tree_ancient', low ? 2 : 6, 24, 90); yield* node('rock_wind', 8, 12, 60); if (!low) yield* node('bush_berry', 14, 12, 60); } catch (e) { console.warn('[title] props', e); }
     for (const [sp, f, s, a, anim] of [['mossbun', -4.4, 1.2, 0.9, 'idle'], ['mossbun', -5.4, 0.2, 2.4, 'eat']] as const) { yield; try { const m = createBeast(sp), [x, z] = this.at(f, s); m.root.position.set(x, T.height(x, z), z); m.root.rotation.y = YAW + a; this.group.add(m.root); this.live.push(m as unknown as Live); this.beasts.push({ m: m as never, anim }); } catch { /* 该灵兽模型不可用 */ } }
-    yield; try { const h = this.hero = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }) as HumanExt; h.root.rotation.y = YAW + Math.PI - 0.1; h.update(0.016, { anim: 'idle', speed: 0, t: 0 }); this.group.add(h.root); this.live.push(h as unknown as Live); } catch (e) { console.warn('[title] hero', e); }
+    yield; try { const me = getLocal<{ look?: Look }>('id', {}).look, h = this.hero = createHuman(me?.av ? me : { hue: 160, hair: 0, skin: 0, robe: 0, av: defaultAvatar }) as HumanExt; h.root.rotation.y = YAW + Math.PI - 0.1; h.update(0.016, { anim: 'idle', speed: 0, t: 0 }); this.group.add(h.root); this.live.push(h as unknown as Live); } catch (e) { console.warn('[title] hero', e); }
   }
   /** 化形演示推进一帧 */
   private play(dt: number) {

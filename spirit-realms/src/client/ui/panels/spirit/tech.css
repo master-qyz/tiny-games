@@ -1,0 +1,52 @@
+.sr.p-tech{--pl:var(--sun2);--pc:var(--sky);--ps:var(--grape)}
+.sr .lanes{display:contents}.sr .sr-hot{width:.5em;height:.5em;background:var(--coral);border-radius:50%}
+.sr .sr-tech-count{display:flex;gap:.5em;align-items:center;font:400 var(--font) var(--label);background:var(--ink);color:white;transform:skew(-10deg);padding:.75em 1em;border-radius:0 0 .8em .2em}
+.sr-tech-count .num{color:var(--sun)}
+.sr.p-tech .page-main{padding:0 2% 2%;overflow:hidden;touch-action:auto}
+.sr .skybox,.sr .sky{height:100%;position:relative}.sr .sky{overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain;cursor:grab;scrollbar-width:thin}
+.sr .sky.pan{cursor:grabbing}
+.sr .field{position:relative;user-select:none}
+.sr .field>svg{position:absolute;inset:0;pointer-events:none}
+.sr .lk{fill:none;stroke:#c7c1d5;stroke-width:6}.sr .lk.on,.sr .lk.rd{stroke:var(--ink)}.sr .lk.cr{stroke-dasharray:9 7}.sr .lk.hi{stroke:var(--grape)}
+.sr .edge{display:grid;place-items:center;position:absolute;bottom:12px;width:44px;height:44px;background:var(--ink);color:white;border-radius:50%;box-shadow:0 0 0 2px white}.sr .edge.r{right:14px;transform:rotate(180deg)}.sr .edge.l{left:14px}
+.sr .lname{position:absolute;left:26px;display:flex;gap:14px;align-items:center;color:var(--mute);font:400 18px var(--label)}.sr .lname b{color:var(--ink);font-weight:400}.sr .lname i+i{margin-left:.6em}
+.sr .field .node{position:absolute;border-radius:var(--sr-r);background:white;display:flex;align-items:center;gap:8px;text-align:left;padding:10px;box-shadow:0 0 0 3px #e8dfd2}
+.sr .node.lock{background:#eae5f6;color:#514d76}.sr .node.lock img{opacity:.7}
+.sr .node.done{background:var(--r2)}.sr .node.able{background:var(--sun);box-shadow:0 0 0 3px var(--ink)}
+.sr .node.new{animation:sr-in .28s var(--pop)}
+.sr .node:is(.act,:hover){box-shadow:0 0 0 4px var(--ink),0 0 0 8px white,0 0 0 12px var(--grape);z-index:1}
+.sr .node b{display:block;font:400 22px/1.15 var(--label)}.sr .node em{display:block;font:400 18px var(--label);margin-top:.35em}.sr .node u{font:800 1.15em var(--digits);text-decoration:none}
+.sr-tech-info{background:white;padding:1em;border-radius:var(--sr-r)}
+.sr .opens,.sr .gain{display:flex;gap:.5em;align-items:center;flex-wrap:wrap}.sr .opens>span{display:grid;justify-items:center;flex:0 0 4em;font-size:var(--sr-s);text-align:center}.sr .gain{margin-top:.5em}
+.sr .seal-ok{font:400 1.2em var(--label);color:var(--jade);margin-top:.5em}
+@media(max-width:959px),(max-height:599px){
+ .sr .node b{font-size:14px}.sr .node em{font-size:12px}.sr .node img{width:44px;height:44px}
+ .sr .lk{stroke-width:4}.sr .field .node{padding:6px;gap:4px}
+ .sr .node:is(.act,:hover){box-shadow:0 0 0 2px var(--ink),0 0 0 4px white,0 0 0 6px var(--grape)}
+ .sr .lname{font-size:12px;left:12px}.sr .sr-tech-count{padding:.6em;border-radius:var(--rad)}
+ .sr-tech-info{padding:.65em .8em}.sr .opens>span{flex-basis:3.5em}
+}
+.sr .node .bldpic{display:block}.sr .node .bldpic :is(img,svg){width:100%;height:100%}
+.sr .sr-tech-info .mats li{padding:.18em 0}
+.sr .sr-tech-info .sub{margin-top:.65em;margin-bottom:.25em}
+.sr.p-tech .sr-art{height:min(32vh,18vw)}
+@media(max-width:959px),(max-height:599px){
+ .sr .node .bldpic{width:44px!important;height:44px!important}.sr.p-tech .sr-art{height:68px}
+ .sr .sr-tech-count{margin-left:8px}
+}
+
+.sr.p-tech .sr-grab{border-radius:var(--sr-r);background:white;margin-left:auto}
+.sr.p-tech .sr-grab+.btn{width:auto}
+@media(orientation:portrait) and (max-width:959px){
+ .sr.p-tech .sr-art{height:52px;width:58px}
+ .sr .sr-tech-info .sub{margin-block:.4em .15em}
+ .sr .sr-tech-info .mats{display:flex;flex-wrap:wrap;gap:8px}
+ .sr .sr-tech-info .mats li{gap:.35em;min-height:32px;border:0}
+ .sr .sr-tech-info .mats :is(img,.ins){width:23px;height:23px}
+}
+@media(orientation:portrait) and (max-width:959px){
+ .sr .sr-tech-info .sub:has(+.mats){display:inline-flex;margin-right:1em}
+ .sr .sr-tech-info .mats:first-of-type{display:inline-flex}
+ .sr .sr-tech-info .mats li{min-height:26px}
+ .sr .sr-tech-info .mats+.mats{gap:.4em 1.25em}
+}

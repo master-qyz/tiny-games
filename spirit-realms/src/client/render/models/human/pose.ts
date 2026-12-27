@@ -3,8 +3,17 @@
  * HOLD 相对胸腔；CLIP 相对"面朝方向"(不随扭腰转动)，写什么位置就到什么位置。
  */
 import type { CastAnim, WeaponType } from '../../../../shared/types';
+import { OLD, type Dims } from './rig';
 import type { V3 } from '../gear/mesh';
 
+// 动作表以胸骨高 1.1 为基准，换体型时绕肩缩放可达范围，兵刃本身不缩放。
+export function gripPoint(d: Dims, [x, y, z]: V3, left: boolean): V3 {
+  y += d.CHEST_Y - 1.1;
+  if (d === OLD) return [x, y, z];
+  const k = (d.UPPER + d.FORE) / (OLD.UPPER + OLD.FORE), side = left ? 1 : -1;
+  return [x * k + side * (d.SHOULDER[0] - OLD.SHOULDER[0] * k) * Math.min(1, Math.abs(x) / .2),
+    d.SHOULDER[1] + (y - d.CHEST_Y - (OLD.SHOULDER[1] - OLD.CHEST_Y)) * k, z * k];
+}
 export type AP = [p: V3, d: V3, e: V3, pole?: V3];
 /** 另一只手：two=握住兵器的 meta.two 处；mir=镜像；null=自然摆臂 */
 export type Off = AP | 'two' | 'mir' | null;

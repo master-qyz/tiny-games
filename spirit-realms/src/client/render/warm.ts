@@ -9,6 +9,8 @@ import { AuraPoints, haloMaterial } from './models/beast/material';
 import { bossHalo } from './models/beast/variant';
 import { spiritMat } from './models/gear/mat';
 import { createHuman } from './models/human';
+import { avatarUse } from './models/human/avatar-load';
+import { avatarMat } from './models/human/avatar-mat';
 import { bustUse, loadBust } from './models/human/bust-load';
 import { swirlKit, tearKit } from './models/props/home';
 import { createGhost } from './models/props/bld';
@@ -16,7 +18,7 @@ import { MAT } from './models/props/core';
 import { dropMat } from './models/props/misc';
 
 /** 半透明替身(分身、幻象、隐身用)：与原材质同一套着色器，只是开混合。双面的只画一遍：three 默认正反面各画一次，每帧还要来回换两套程序 */
-export const veilMat = (m: THREE.Material): THREE.Material => { const n = m.clone(); n.onBeforeCompile = m.onBeforeCompile; n.customProgramCacheKey = m.customProgramCacheKey; n.transparent = n.forceSinglePass = true; n.userData.o = m.opacity; if (m instanceof THREE.ShaderMaterial) (n as THREE.ShaderMaterial).uniforms = m.uniforms; return n; };
+export const veilMat = (m: THREE.Material): THREE.Material => { if (m.userData.avatarInk) return new THREE.MeshDepthMaterial({ colorWrite: false, transparent: true }); const n = m.clone(); n.onBeforeCompile = m.onBeforeCompile; n.customProgramCacheKey = m.customProgramCacheKey; n.transparent = n.forceSinglePass = true; n.userData.o = m.opacity; if (m instanceof THREE.ShaderMaterial) (n as THREE.ShaderMaterial).uniforms = m.uniforms; return n; };
 
 const white = () => new THREE.InstancedBufferAttribute(new Float32Array([1, 1, 1]), 3);
 /** 最小的面片。bone=带骨骼，a=顶点色带透明度(灵装、物件都是) */
@@ -49,7 +51,9 @@ function cast(): THREE.Group {
   // 秘境门与裂隙的漩涡面(混战中也会刷出来)
   for (const kit of [swirlKit(), tearKit()]) add(() => { const o = new THREE.Group(); for (const l of kit.layers(false)) o.add(batch(l.geo, l.mat)); return o; });
   // 人物：衣身、脸、灵装(实体、琉璃、光点)与化形演出
-  twin(add(() => { const h = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }); h.update(0.016, { ...idle }); h.setGear({ weapon: 'leafox', relic: 'voltel' }); return h.root; }));
+  twin(add(() => { const h = createHuman({ hue: 160, hair: 0, skin: 0, robe: 0 }, avatarUse.on ? { bust: '' } : undefined); h.update(0.016, { ...idle }); h.setGear({ weapon: 'leafox', relic: 'voltel' }); return h.root; }));
+  // 模块化人物的模型是后载的，着色器却与模型无关：用面片代替，衣身、描边与分身幻象用的半透明版各留一份
+  if (avatarUse.on) for (const ink of [false, true]) twin(add(() => { const m = avatarMat(spiritMat().u, new THREE.Texture(), ink); m.userData.avatarInk = ink; return patch(m, true); }));
   for (const bone of [true, false]) for (const glass of [true, false]) twin(add(() => patch(spiritMat({ glass }), bone, true)));   // 灵装四样：随骨骼动的/硬挂着的 × 琉璃/实体，上面那身凑不齐
   for (const k in MAT) add(() => batch((patch(MAT[k as 'o'], false, true) as THREE.Mesh).geometry, MAT[k as 'o']));   // 建筑、资源点、技能唤出的台子与墙
   g.add(...twins); const pick = bustUse.pick; if (pick) void loadBust(pick.id).then(() => { const n = twins.length; twin(add(() => createHuman({ hue: 160, hair: 1, skin: 0, robe: 0 }).root)); g!.add(...twins.slice(n)); g!.traverse(o => { o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; }); });   // 建模头是后载的，载好再补一份

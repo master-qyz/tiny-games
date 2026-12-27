@@ -5,11 +5,11 @@ import { ACTIVE_SLOTS } from '../../../../shared/types';
 import { SLOT_INFO } from '../../../../shared/data/elements';
 import { compileSkillPreview, describeMod } from '../../../../shared/morph/compile';
 import { getItem } from '../../../../shared/data';
-import { BeastPic, beastName, cx, ItemIcon, rColor } from '../../kit';
+import { SideTab, BeastPic, beastName, cx, ItemIcon, rColor } from '../../kit';
 import { factsOf } from './calc';
-import { ALL, chosen, focus, Owned, pageOpen, Spread, type Codex } from './codex-core';
+import { ALL, chosen, focus, Owned, Spread, type Codex } from './codex-core';
 import { Figures, WorldChips } from './detail';
-import { haunts, Memo, RuneCard } from './info';
+import { Hero, haunts, Memo, RuneCard } from './info';
 import { Head, Seal } from './shell';
 
 /** 效用分类 → 修饰词 */
@@ -18,14 +18,14 @@ const group = signal(''), q = signal(''), trial = signal<ActiveSlot>('weapon');
 const inGroup = (d: SpeciesDef, g: string) => !g || d.rune.mods.some(m => GROUP.find(x => x[0] === g)![1].includes(m.k));
 export function RuneBook({ c }: { c: Codex }) {
   const s = q.value.trim(), l = ALL.filter(d => { const k = c.rune.has(d.id); return (!group.value || (k && inGroup(d, group.value))) && (!s || (k && (d.rune.name.includes(s) || d.name.includes(s) || d.rune.desc.includes(s)))); }).sort((a, b) => +c.rune.has(b.id) - +c.rune.has(a.id) || a.no - b.no), cur = ALL.find(d => d.id === chosen.rune.value) ?? l[0] ?? ALL[0];
-  return <Spread c={c} k={cur.id} main={<div class="c-runes"><div class="c-bar"><div class="tabs">{['', ...GROUP.map(g => g[0])].map(g => <button key={g} class={group.value === g ? 'act' : ''} onClick={() => { group.value = g; }}>{g || '全部'}</button>)}</div><input class="input" placeholder="寻灵纹" value={q.value} onInput={e => { q.value = (e.target as HTMLInputElement).value; }} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); }} /></div>
-    <div class="c-rgrid scroll">{l.map(d => { const k = c.rune.has(d.id), on = cur === d && !c.narrow; return <Memo key={d.id} k={[k, on].join()}>{() => <button class={cx('c-rune', on && 'act', !k && 'un')} onClick={() => { chosen.rune.value = d.id; pageOpen.value = true; c.app.audio.ui('click'); }}><BeastPic sp={d.id} size={50} dim={!c.seen(d.id)} /><span><b>{k ? d.rune.name : '未识'}</b><small style={{ color: k && c.seen(d.id) ? rColor(d.rarity) : undefined }}>{c.seen(d.id) ? d.name : '未曾得见'}</small><em>{k ? d.rune.desc : '与它结契，或得到它的灵纹刻印，方能识得。'}</em></span></button>}</Memo>; })}{!l.length && <p class="mute c-nil">识得的灵纹里没有这一类。</p>}</div></div>}
+  return <Spread c={c} k={cur.id} left={['', ...GROUP.map(g => g[0])].map(g => <SideTab key={g} active={group.value === g} onClick={() => { group.value = g; chosen.rune.value = ''; }}>{g || '全部'}</SideTab>)} main={<div class="c-runes"><div class="c-bar"><input class="input" placeholder="寻灵纹" value={q.value} onInput={e => { chosen.rune.value = ''; q.value = (e.target as HTMLInputElement).value; }} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); }} /></div>
+    <div class="c-rgrid scroll">{l.map(d => { const k = c.rune.has(d.id), on = cur === d; return <Memo key={d.id} k={[k, on].join()}>{() => <button class={cx('c-rune', on && 'act', !k && 'un')} onClick={() => { chosen.rune.value = d.id; c.app.audio.ui('click'); }}><BeastPic sp={d.id} size={82} dim={!c.seen(d.id)} /><span><b>{k ? d.rune.name : '未识'}</b><small style={{ color: k && c.seen(d.id) ? rColor(d.rarity) : undefined }}>{c.seen(d.id) ? d.name : '未曾得见'}</small><em>{k ? d.rune.desc : '与它结契，或得到它的灵纹刻印，方能识得。'}</em></span></button>}</Memo>; })}{!l.length && <p class="mute c-nil">识得的灵纹里没有这一类。</p>}</div></div>}
     side={<Page c={c} d={cur} />} />;
 }
 function Page({ c, d }: { c: Codex; d: SpeciesDef }) {
   const k = c.rune.has(d.id), l = c.beasts.filter(b => b.sp === d.id || b.rune2 === d.id), seals = c.app.store.bag.value.reduce((n, x) => n + (x?.id === 'seal:' + d.id ? x.n : 0), 0);
-  if (!k) return <div class="c-page d-body"><div class="c-bhead"><BeastPic sp={d.id} size={84} dim={!c.seen(d.id)} /></div><h2 class="c-title">未识的灵纹</h2><p class="c-mid">属于{c.seen(d.id) ? <button class="f-lnk act" onClick={() => focus('species', d.id)}>{d.name}</button> : '一只你未曾见过的灵兽'}。</p><p class="c-mid mute">{haunts(d)[0]?.text}。与它结契，或在秘境中搜得它的灵纹刻印，便能识得。</p></div>;
-  return <div class="c-page d-body"><div class="c-bhead"><button class="c-plain" onClick={() => focus('species', d.id)} title={`翻到${d.name}`}><BeastPic sp={d.id} size={84} /></button></div>
+  if (!k) return <div class="c-page d-body"><Hero art={<BeastPic sp={d.id} size={260} dim={!c.seen(d.id)} />} title="未识的灵纹" /><p class="c-mid">属于{c.seen(d.id) ? <button class="f-lnk act" onClick={() => focus('species', d.id)}>{d.name}</button> : '一只你未曾见过的灵兽'}。</p><p class="c-mid mute">{haunts(d)[0]?.text}。与它结契，或在秘境中搜得它的灵纹刻印，便能识得。</p></div>;
+  return <div class="c-page d-body"><Hero title={d.rune.name} art={<button class="c-plain" onClick={() => focus('species', d.id)} title={`翻到${d.name}`}><BeastPic sp={d.id} size={260} /></button>} />
     <RuneCard r={d.rune} el={d.element} tag={d.name} />
     <Head>纹理</Head><ul class="d-mods">{d.rune.mods.map((m, i) => <li key={i}>{describeMod(m)}</li>)}</ul>
     <Trial c={c} d={d} />

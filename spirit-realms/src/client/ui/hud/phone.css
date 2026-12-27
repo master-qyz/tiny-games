@@ -1,35 +1,72 @@
-/* 手机（小屏触屏）的主界面：只留要紧的。看得见的部分收小，可点范围仍不小于 44px——按钮本身是 44px 的透明盒子，底色画在里面的 ::before 上 */
-.hud.touch.compact .h-tl{top:calc(6px + var(--safe-t));width:auto;max-width:calc(100vw - 128px);gap:4px}.hud.touch.compact .h-tr{gap:0}
-/* 角色：头像盒 44px，圆像 38px */
-.hud.touch.compact .vitals{gap:5px}.hud.touch.compact .vitals .face{width:44px;height:44px}.hud.touch.compact .vitals .face svg{inset:2px;width:40px;height:40px}.hud.touch.compact .vitals .face img,.hud.touch.compact .vitals .face .ph{inset:6px;width:32px;height:32px;font-size:15px}.hud.touch.compact .lv{height:14px;min-width:18px;padding:0 3px;font-size:11px;bottom:-3px}
-.hud.touch.compact .bars{gap:2px}.hud.touch.compact .g.hp{width:104px;height:12px}.hud.touch.compact .g.sp{width:90px;height:11px}.hud.touch.compact .g.st{width:74px;height:3px}.hud.touch.compact .g span{padding-left:6px;font-size:11px}.hud.touch.compact .ally .g.hp{width:100%;height:5px}.hud.touch.compact .env{gap:7px;font-size:11px;line-height:14px;margin:0}.hud.touch.compact .env svg{width:12px;height:12px}
-/* 指引：一行，过几秒收成小钮，点开是全文 */
-.hud.touch.compact :where(.coach-tab,.coach-line,.track.line .hd,.track .all){position:relative;isolation:isolate;height:44px;min-height:44px;margin:0;border:0;background:none;color:var(--paper);display:flex;align-items:center;font:500 12px/1.3 var(--body,inherit);text-shadow:var(--sh)}
-.hud.touch.compact :where(.coach-tab,.coach-line,.track.line .hd,.track .all)::before{content:"";position:absolute;z-index:-1;inset:10px 0;border-radius:12px;background:#0c202299}
-.hud.touch.compact .coach-tab{width:44px;padding:0;justify-content:center}.hud.touch.compact .coach-tab::before{inset:9px;border-radius:50%}
-.hud.touch.compact .coach-line{max-width:min(100%,340px);padding:0 10px;text-align:left;animation:slide .3s ease-out}.hud.touch.compact .coach-line span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hud.touch.compact .coach-line b:not(.tapk){margin-right:7px;color:var(--gold);font-weight:600}
-.hud.touch.compact .coach-line.hint span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}.hud.touch.compact .coach-line.hint::before{inset:3px 0;background:#173a35e6}
-.hud.touch.compact .coach{max-width:min(250px,calc(100vw - 128px));margin-top:0;padding:8px 40px 9px 11px;background:#0e2627e0;border-radius:8px;font-size:12.5px}.hud.touch.compact .coach h4{font-size:14px}.hud.touch.compact .coach .x{right:0;top:0;width:44px;height:44px}.hud.touch.compact .basics{gap:3px}
-/* 小地图与其下的一小行地名时辰；任务一行 */
-.hud.touch.compact .mini{justify-items:end;gap:0}.hud.touch.compact .where{display:flex;gap:5px;margin:0;padding:0;background:none;font-size:11px;line-height:15px}.hud.touch.compact .where b{font-size:12px;letter-spacing:0}.hud.touch.compact .status{padding:0;background:none;font-size:11px;line-height:14px;gap:6px}
-.hud.touch.compact .track{max-width:200px;padding:4px 10px 0;background:#0c2022d0;border-radius:8px;font-size:12px}.hud.touch.compact .track .hd{min-height:44px;margin:-6px 0 -8px auto}.hud.touch.compact .track ul{margin:0;font-size:12px}.hud.touch.compact .track li.dist{font-size:12px}
-.hud.touch.compact .track.line{max-width:min(230px,58vw);margin-top:-6px;padding:0;background:none}.hud.touch.compact .track.line .hd{max-width:100%;padding:0 9px;gap:6px;white-space:nowrap;margin:0 0 0 auto}.hud.touch.compact .track.line span{overflow:hidden;text-overflow:ellipsis}.hud.touch.compact .track.line .hd b{font:600 12px/1.3 system-ui;letter-spacing:0;color:var(--gold)}.hud.touch.compact .track.line i{font-style:normal;color:var(--jade)}.hud.touch.compact .track.line .hd em{font-size:11px}
-.hud.touch.compact .track .all{margin:-4px 0 -2px auto;gap:5px;padding:0 10px}.hud.touch.compact .track .all::before{background:#ffffff17}
-.hud.touch.compact .h-tr>.fs{width:44px;height:44px;border:0;background:none;isolation:isolate}.hud.touch.compact .h-tr>.fs::before{inset:7px;z-index:-1;background:#0f262899}.hud.touch.compact .h-tr>.fs svg{width:16px;height:16px}.hud.touch.compact.tall .h-tr>.fs{right:78px;top:0}
-/* 按键：没解锁的位置不画，解锁了才出现 */
-.hud.touch.compact .pad{right:calc(96px + var(--safe-r));bottom:calc(92px + var(--safe-b))}.hud.touch.compact .pad .locked{display:none}.hud.touch.compact .tb.atk{width:70px;height:70px;margin:-35px}.hud.touch.compact :is(.tb.jump,.tb.dodge,.pad .node){width:44px;height:44px;margin:-22px}.hud.touch.compact .tb{background:#0e25278c}.hud.touch.compact .pad .node .ph{font-size:17px}.hud.touch.compact .pad .cd{font-size:16px}
-.hud.touch.compact .pad .core{width:48px;height:48px;margin:-24px;left:-130px;top:-46px}.hud.touch.compact .pad .dodge{left:-82px;top:26px}.hud.touch.compact .pad .jump{left:51px;top:31px}.hud.touch.compact .pad .n-weapon{left:-84px;top:-22px}.hud.touch.compact .pad .n-wing{left:-59px;top:-65px}.hud.touch.compact .pad .n-relic{left:-14px;top:-88px}.hud.touch.compact .pad .n-armor{left:35px;top:-82px}.hud.touch.compact .pad .combo{width:38px;height:38px;left:-101px;top:-138px}.hud.touch.compact .pad .combo .nm{font-size:11px}
-.hud.touch.compact .snare{width:56px;height:56px;margin:-28px;left:63px;top:-38px}
-/* 左下：摇杆下面一排入口，上面是快捷栏；空格不画，下标不变 */
-.hud.touch.compact .h-bc{left:0;right:0;bottom:0;width:100%;height:0;transform:none}.hud.touch.compact .dock{position:absolute;left:calc(6px + var(--safe-l));bottom:var(--safe-b);width:auto;padding:0;border-radius:0;background:none}.hud.touch.compact .dock button{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;place-content:center;font-size:11px;line-height:13px;color:var(--paper);text-shadow:var(--sh)}.hud.touch.compact .dock svg{filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 2px #000a)}.hud.touch.compact .dock span{display:block}
-.hud.touch.compact .hotbar{position:absolute;left:calc(6px + var(--safe-l));bottom:calc(166px + var(--safe-b));max-width:min(176px,calc(100vw - 210px));display:block}.hud.touch.compact .cells{flex-wrap:wrap;gap:0}.hud.touch.compact .hb.void{display:none}
-.hud.touch.compact .hb{isolation:isolate;border:0;background:none;border-radius:0}.hud.touch.compact .hb::before{content:"";position:absolute;z-index:-1;inset:4px;border-radius:8px;border:1.5px solid #3a665acc;background:#0d2325a6}.hud.touch.compact .hb.sel{background:none}.hud.touch.compact .hb.sel::before{border-color:var(--gold);background:#1f4640d9}.hud.touch.compact .hb b{right:7px;bottom:5px;font-size:11px}
-.hud.touch.compact .prompt.tap button{min-height:44px}.hud.touch.compact .emotes{position:absolute;left:50%;bottom:calc(230px + var(--safe-b));transform:translateX(-50%)}
-/* 竖屏。指引紧跟在血条下、排在状态图标前面，与右边任务一行错开；秘境里左上有时辰横幅，指引与消息让到它下面 */
-.hud.touch.compact.tall .track.line{margin-top:2px}.hud.touch.compact:not(.inrealm) .h-tl>:is(.buffs,.allies,.chat){order:1}.hud.touch.compact.tall.inrealm .h-tl>:is(.coach-line,.chat:not(.open)){margin-top:124px}.hud.touch.compact.tall.inrealm .h-tl>.buffs~:is(.coach-line,.chat:not(.open)){margin-top:88px}.hud.touch.compact.tall.inrealm .h-tl>:is(.allies,.coach-line)~:is(.coach-line,.chat:not(.open)){margin-top:0}
-.hud.touch.compact.tall .prompt.tap{bottom:calc(262px + var(--safe-b))}.hud.touch.compact.tall .loots{bottom:calc(316px + var(--safe-b))}.hud.touch.compact.tall .boss{top:104px}
-/* 横屏：快捷栏夹在入口与按键之间；任务一行放在小地图下面，点开时挪到小地图左边，免得盖住按键 */
-.hud.touch.compact:not(.tall) .pad{bottom:calc(64px + var(--safe-b))}.hud.touch.compact:not(.tall) .hotbar{left:calc(10px + var(--dk)*44px + var(--safe-l));right:calc(202px + var(--safe-r));bottom:var(--safe-b);max-width:none}.hud.touch.compact:not(.tall) .cells{justify-content:center}.hud.touch.compact:not(.tall) .loots{right:calc(176px + var(--safe-r));bottom:calc(196px + var(--safe-b))}
-@media(max-height:519px){.hud.touch.compact .h-tr>.mini{grid-row:1/span 3}.hud.touch.compact .track.line{grid-column:1/-1;grid-row:4}.hud.touch.compact .track:not(.line){position:absolute;right:118px;top:0;width:max-content}.hud.touch.compact .track:not(.line)~.fs{display:none}.hud.touch.compact .track:not(.line) li:nth-child(n){display:flex}.hud.touch.compact .prompt.tap{right:calc(264px + var(--safe-r))}}
-/* 「更多」里的聊天：放在名号右边，不占条目 */
-.touch .menu .who{position:relative}.touch .menu .say{float:right;display:flex;align-items:center;gap:6px;height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--ink3);font-size:14px}
+/* 手机用独立的触点坐标。画面缩进在触点内，按钮本身至少 44px。 */
+.hud.touch{--e:1.5px;--fs:13px;--pad:max(8px,var(--safe-l));--top:calc(var(--safe-t) + 9px);--bottom:var(--safe-b);--right:max(12px,var(--safe-r))}
+.touch .h-tl{gap:2px;width:155px}.touch .vitals{height:auto;min-height:44px;gap:4px}
+.touch .face{width:44px;height:44px;display:grid;place-items:center}.touch .face i{width:34px;height:34px}.touch .face img{width:38px!important;height:38px!important}
+.touch .lv{font-size:11px;bottom:1px;left:2px;border-radius:4px 4px 4px 1px;box-shadow:0 0 0 1px white}
+.touch .bars{width:94px;gap:6px;padding-top:12px}.touch .bars .hp{height:8px}.touch .bars .sp{height:5px}.touch .bars .st{height:3px;margin-left:-7px}
+.touch .health{font-size:14px;top:7px}.touch .env{gap:4px;margin-left:-4px}.touch .env span{font-size:13px;box-shadow:0 0 0 1px white}.hud .env:empty{display:none}
+.touch .h-tr{top:calc(var(--top) + 5px);right:calc(var(--right) + 2px);gap:10px}.touch .status{font-size:11px;gap:5px}
+.touch .where{font-size:12px}.touch .dock{top:var(--top);left:auto;right:calc(var(--right) + 71px)}
+.touch .dock button,.touch .fs{width:44px;height:44px}.touch .dock i,.touch .fs:before{width:30px;height:30px}.touch .fs{position:absolute;right:69px;top:42px}.touch .fs:before{content:"";position:absolute;z-index:-1}
+.touch .dock em{right:5px;top:5px;width:9px;box-shadow:0 0 0 1.5px white}
+.touch .entries{inset:0 100% auto auto;padding:0 8px 12px;flex-direction:row-reverse;gap:8px}.touch .dock span{font-size:12px;top:38px}
+.touch .track .hd,.touch .track .all,.touch .coach-tab,.touch .coach-line,.touch .coach .x,.touch .lobby{min-height:44px;min-width:44px}
+.touch .track.line .goal>span{max-width:6em}.touch .track.line .hd{max-width:calc(50vw - var(--pad) - 4px);font-size:12px}
+.touch .track.expanded,.touch .coach{width:min(235px,60vw);max-width:none;padding:6px 9px;z-index:5}
+.touch .h-tc{gap:5px;top:calc(var(--top) + 6px)}.touch .foe{width:164px;font-size:14px}.touch .bb{height:7px}.touch .foe-detail>.sticker{right:-9px;bottom:-8px}
+.touch:has(.dock.open) .h-tc,.touch:has(.foe,.boss) .track.line,.touch .h-tl:has(.expanded) :is(.coach,.coach-tab,.coach-line,.allies,.buffs),.touch .h-tl:has(.coach) :is(.allies,.buffs,.track){display:none}
+.touch .h-bl{position:static}.touch .hotbar{position:absolute;bottom:calc(var(--bottom) + 5px);left:calc(50% - 132px)}
+.touch .hb{width:44px;height:44px}.touch .hb:before{inset:5px 0}.touch .hb:not([hidden]):not(:has(~.hb:not([hidden]))):before{border-radius:0 22% 22% 0}
+.touch .hb.sel:before{inset:1px 0;border-radius:22% 22% 22% 9%!important}.touch .hb.sel img{translate:none}.touch .hb b{font-size:13px;bottom:3px}
+.touch .pager{position:absolute;bottom:-5px;left:50%;translate:-50%;display:flex;gap:3px}.pager i{width:10px;height:3px;background:#fff9;box-shadow:0 0 0 1px #17153b80;transform:skew(-15deg)}.pager i.active{background:var(--sun)}
+.touch .pad{position:absolute;right:calc(var(--right) + 36px);bottom:calc(var(--bottom) + 36px)}
+.touch .pad :is(.tb,.node,.core),.hud.touch .combo{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px;border-radius:50%;font-size:13px}
+.touch .pad .atk{width:66px;height:66px;margin:-33px;color:var(--ink)}
+.touch .tb{isolation:isolate;color:white}.touch .tb:before,.touch .combo:before{content:"";position:absolute;inset:3px;z-index:-1;border-radius:50% 50% 50% 30%;background:#17153b66;border:1.5px solid white;box-shadow:0 0 0 1px #17153b88}
+.touch .atk:before{inset:-2px;border:2px solid var(--ink);box-shadow:0 0 0 2px white;border-radius:50% 50% 24% 50%;background:var(--milk)}
+.touch:not(:has(.foe,.boss)) .atk svg+svg,.touch:has(.foe,.boss) .atk svg:first-child{display:none}
+.touch .pad .jump{left:-128px;top:12px}.touch .pad .dodge{left:-179px;top:12px}
+.touch .pad .n-weapon{left:-75px;top:9px}.touch .pad .n-armor{left:-65px;top:-39px}.touch .pad .n-wing{left:-30px;top:-71px}.touch .pad .n-relic{left:14px;top:-75px}
+.touch .chip-art{inset:3px}.touch .chip-art>i,.touch .cd:before{transform:none;border-radius:50% 50% 24% 50%}.touch .cd{font-size:22px}.touch .cd:before{background:conic-gradient(var(--c) calc(var(--p)*1turn),transparent 0)}
+.touch .poor{font-size:12px;left:50%;translate:-50%;top:auto;bottom:-4px}.touch .poor svg{width:10px;height:10px}
+.touch .pad .core{left:9px;top:-143px}.touch .core b{font-size:14px}
+.hud.touch .combo{left:calc(var(--pad) + 31px);top:auto;bottom:calc(var(--bottom) + 156px);border-radius:50% 50% 24% 50%}.touch .combo:before{display:none}
+.hud.tall{--top:calc(var(--safe-t) + 2px);--pad:calc(var(--safe-l) + 13px);--right:calc(var(--safe-r) + 14px)}
+.tall .h-tr{top:calc(var(--top) + 3px)}.tall .fs{right:118px;top:-3px}.tall .dock{right:calc(var(--right) + 67px)}
+.tall .entries{inset:100% 0 auto auto;padding:8px 0 14px;flex-direction:row-reverse;gap:min(2vw,8px)}
+.tall .h-tc{top:calc(var(--top) + 80px)}.tall .foe{width:172px}.tall:has(.dock.open) :is(.h-tl>*:not(.vitals),.loots){display:none}
+.tall .hotbar{bottom:calc(var(--bottom) + 138px);left:calc(var(--pad) + 1px)}.tall .cells{flex-direction:column}.tall .cells .hb:before{border-radius:22% 22% 22% 9%}
+.tall .pager{bottom:50%;left:-6px;rotate:90deg;translate:-50% 50%}
+.tall .pad .jump{left:-118px;top:-40px}.tall .pad .dodge{left:-128px;top:12px}.tall .pad .core{top:-132px}
+.hud.tall .combo{left:calc(var(--pad) + 24px);bottom:calc(var(--bottom) + 300px)}
+.touch .aim:not(.use):not(:has(.odds)) svg:not(.hit){display:none}
+.touch .h-tc .boss{width:200px}.touch .realm{font-size:12px}.touch .rm{flex-wrap:wrap;justify-content:center}.touch .exits{font-size:11px;gap:.5em}.touch .ex,.touch .val{flex-wrap:wrap;justify-content:flex-end;max-width:119px}.touch .ex small{font-size:11px}
+.touch .coach-line{font-size:12px;max-width:100%;padding:.25em .6em}.coach-line b{margin-right:.45em}.touch .coach-line>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.touch .coach-tab{background:none;box-shadow:none;color:white}.touch .coach-tab svg{width:24px;height:24px;background:var(--glass);border-radius:50% 50% 50% 16%;box-shadow:var(--rim);padding:3px}
+.touch .coach{font-size:13px;max-height:45vh;overflow:auto}.touch .coach.hint{padding-right:41px}.touch .buffs,.touch .allies{font-size:12px;margin:3px 0}
+.touch .chat{position:absolute;left:var(--pad);bottom:calc(var(--bottom) + 117px);font-size:12px;width:135px}
+.tall .chat{top:calc(var(--top) + 155px);bottom:auto;width:135px}
+.touch .chat.open{position:absolute;inset:auto auto calc(var(--bottom) + 8px) var(--pad);width:min(455px,var(--pw));padding:8px;z-index:10;font-size:14px}
+.touch:has(.chat.open) :is(.pad,.hotbar,.combo,.prompt,.loots,.h-tl>.coach,.h-tl>.coach-line){visibility:hidden}
+.touch .prompt.tap{left:calc(50% + 58px);bottom:calc(var(--bottom) + 8px);gap:5px;background:none;box-shadow:none;padding:0}
+.touch .prompt.tap button{background:white;border-radius:var(--rad);min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;position:relative;padding:0 .6em;box-shadow:var(--rim)}
+.touch .tap button:first-child{background:var(--sun)}.touch .tap b{position:absolute;bottom:104%;left:50%;translate:-50%;color:white;paint-order:stroke;-webkit-text-stroke:3px var(--ink)}.touch .tap small{margin-left:5px;font-size:11px}
+.hud.touch:not(.tall):has(.tap button+button) .hotbar{left:calc(var(--pad) + 120px)}
+.hud.touch:not(.tall) .prompt.tap:has(button+button){left:calc(50% - 4px)}
+/* 小屏横放：快捷栏与闪避键之间塞不下，交互键上移一排 */@media(max-width:780px){.hud.touch:not(.tall) .prompt.tap,.hud.touch:not(.tall) .prompt.tap:has(button+button){left:calc(50% - 20px);bottom:calc(var(--bottom) + 62px)}.hud.touch:not(.tall):has(.tap button+button) .hotbar{left:calc(50% - 132px)}}
+.tall .prompt.tap{bottom:calc(var(--bottom) + 306px);left:auto;right:var(--right);flex-direction:column;align-items:flex-end}
+.tall .tap b{left:auto;right:0;translate:0}.tall .tap button{white-space:normal;max-width:62px;padding:0 4px}
+.touch .prompt.tap button{white-space:normal;max-width:86px}.touch .tap small{display:block}
+.touch .h-tl:has(.coach-tab)~.h-bl .loots{left:calc(var(--pad) + 46px);top:calc(var(--top) + 99px)}
+.touch .h-tl:has(.buffs)~.h-bl .loots{top:calc(var(--top) + 157px);left:var(--pad)}
+.touch .h-tl:has(.allies)~.h-bl .loots{top:calc(var(--top) + 202px)}
+.touch .hud-layout:has(.foe,.boss) .coach-tab{opacity:.85}
+.touch .h-tl:has(.expanded,.coach){z-index:8}
+.touch .h-tl:has(.expanded,.coach)~.h-bl .chat:not(.open){visibility:hidden}.touch .prompt.build{bottom:calc(var(--bottom) + 10px)}.tall .prompt.build{bottom:calc(var(--bottom) + 182px)}
+.touch .found{font-size:12px}.touch .found .pair img{width:32px;height:32px}.touch .found.fight{bottom:calc(var(--bottom) + 65px)}
+.tall .hud-layout>.found,.tall .debut{max-width:90%;width:max-content;top:calc(var(--top) + 90px);bottom:auto}
+.tall .realm{flex-direction:column}.tall .exits{margin-top:80px}.tall .ex{max-width:69px}
+.touch .h-bl .loots{position:absolute;font-size:13px;left:var(--pad);bottom:auto;top:calc(var(--top) + 94px);max-width:108px;flex-direction:row;flex-wrap:wrap}
+.touch .h-tl:has(.buffs,.coach-line)~.h-bl .loots{top:calc(var(--top) + 150px)}
+.touch .h-tl:has(.expanded,.coach)~.h-bl .loots{display:none}
+.touch .pad .core:not(.full,.live){display:none}
+.touch .h-tl .track.line .hd{align-items:flex-start;padding-top:4px}

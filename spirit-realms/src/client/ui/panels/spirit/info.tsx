@@ -1,12 +1,15 @@
 /** 灵兽资料的共用段落：四形态、灵纹、工种、牧养。灵兽囊与图鉴都用 */
+import type { App } from '../../../app';
+import { touch } from '../../local';
+import { Rays, Dots, Burst, Keycap } from '../../kit';
+import './grow.css';
 import type { ComponentChildren } from 'preact';
-import { useMemo } from 'preact/hooks';
+import { useMemo, useLayoutEffect, useRef } from 'preact/hooks';
 import type { ActiveSlot, FeedTag, RuneDef, SpeciesDef, WorkKind } from '../../../../shared/types';
 import { getItem, getWorld, WORLDS } from '../../../../shared/data';
 import { ELEMENT_INFO, SLOT_INFO, WORK_INFO } from '../../../../shared/data/elements';
 import { describeStats } from '../../../../shared/morph/compile';
 import { cx, ElTag, GearPic, ItemIcon, ItemTip, tipProps } from '../../kit';
-import { Ico } from '../../icons';
 import { ElDot, n1, Seal } from './shell';
 import { KIND } from './names';
 
@@ -14,14 +17,18 @@ export const FEED_NAME: Record<FeedTag, string> = { grass: '草料', meat: '肉�
 /** 签名不变则沿用上次的节点，长列表随数据刷新时免于重绘 */
 export function Memo({ k, children }: { k: string; children: () => ComponentChildren }) { return useMemo(() => children(), [k]) as any; }
 
-/** 一种形态：收起时一行看懂「变成什么、放什么招、平日有何用」，展开见全文与觉醒 */
+/** 四种幻化一行并列，展开后在下一行展示招式、生活效果与觉醒 */
 export function FormRow({ d, slot, shiny, open, toggle, rank = 0, done, action }: { d: SpeciesDef; slot: ActiveSlot; shiny?: boolean; open: boolean; toggle: () => void; /** 觉醒阶位，0=不显示 */ rank?: number; /** 图鉴：是否亲身幻化过 */ done?: boolean; action?: ComponentChildren }) {
   const F = d.forms[slot], k = F.skill, own = d.signature === slot;
+  const row = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const detail = row.current?.closest('.page-detail');
+    if (open && row.current && detail) detail.scrollTop += row.current.getBoundingClientRect().top - detail.getBoundingClientRect().top - 8;
+  }, [open]);
   return <div class={cx('i-form', open && 'open', done === false && 'raw')} style={{ '--c': ELEMENT_INFO[d.element].color }}>
-    <button class="hd" aria-expanded={open} onClick={toggle}><span class="pic"><GearPic sp={d.id} slot={slot} shiny={shiny} size={60} /><Seal s={slot} size={20} /></span>
-      <span class="tx"><span class="nm"><b>{F.name}</b><em>{KIND[F.kind] ?? F.kind}</em>{own && <i title="本命之位，威力 +25%">命</i>}{done !== undefined && <em class={done ? 'good' : ''}>{done ? '已幻化' : '未幻化'}</em>}</span>
-        <span class="sk"><ElDot el={k.element} size={16} /><b>{k.name}</b><em>{n1(k.cd)} 秒</em></span>{!open && <span class="lf">{k.life}</span>}</span><Ico id="back" size={15} /></button>
-    {open && <div class="bd"><dl class="d-use"><dt>战</dt><dd>{k.desc}</dd><dt class="life">生</dt><dd>{k.life}</dd></dl>
+    <button ref={row} class="hd" aria-label={SLOT_INFO[slot].name + "位 · " + F.name + " · " + k.name} aria-expanded={open} onClick={toggle}><span class="pic"><GearPic sp={d.id} slot={slot} shiny={shiny} size={60} /><Seal s={slot} size={20} /></span>
+      {own && <i class="sr-native" title="本命之位，威力 +25%">命</i>}</button>
+    {open && <div class="bd"><b>{F.name} · {KIND[F.kind] ?? F.kind} {own && "本命 +25%"} {done === undefined ? "" : done ? "已幻化" : "未幻化"}</b><p><ElDot el={k.element} size={20} /> {k.name} · {n1(k.cd)} 秒</p><dl class="d-use"><dt>战</dt><dd>{k.desc}</dd><dt class="life">生</dt><dd>{k.life}</dd></dl>
       <p class="d-stat">披挂在身：{describeStats(F.stats)}{F.passive && <>。{F.passive.desc}</>}</p>
       <div class="d-awk">{F.awaken.map((a, i) => <p key={i} class={rank >= i + 2 ? '' : 'mute'}><b>{['二阶', '三阶'][i]}</b>{a.desc}</p>)}</div>
       <p class="mute d-lore">{F.desc}</p>{action && <div class="ac">{action}</div>}</div>}
@@ -50,3 +57,16 @@ export function haunts(d: SpeciesDef): { world: string; name: string; text: stri
 }
 export const slotName = (s: ActiveSlot) => SLOT_INFO[s].name + '位';
 export const Els = ({ d }: { d: SpeciesDef }) => <><ElTag el={d.element} />{d.element2 && <ElTag el={d.element2} />}</>;
+
+/** 养成页的主图。手机把爆花和标题并排，余下空间留给详情。 */
+export function Hero({ art, title, badge, children }: { art: ComponentChildren; title: ComponentChildren; badge?: ComponentChildren; children?: ComponentChildren }) {
+  const head = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { head.current?.closest('.page-detail')?.scrollTo(0, 0); }, []);
+  return <div class="sr-hero" ref={head}><div class="sr-art"><Rays /><Dots /><Burst color="white" />{art}</div>
+    <div class="grow"><div class="sr-name"><h2>{title}</h2>{badge}</div>{children}</div></div>;
+}
+export const elPaint: Record<SpeciesDef['element'], string> = { wood: '#81e85b', fire: '#ff7566', ice: '#88e5ff', water: '#41baff', wind: '#22dba0', shadow: '#aa83ff', rock: '#ffb351', light: '#ffdc20', thunder: '#ba91ff' };
+export function SpiritNav({ app, page }: { app: App; page: 'beasts' | 'codex' }) {
+  return <nav class="sr-nav">{([['array', '灵阵', 'K'], ['beasts', '灵兽', 'O'], ['codex', '图鉴', 'L']] as const).map(([id, n, k]) =>
+    <button key={id} class={cx('f-nav', id === page && 'act')} aria-current={id === page ? 'page' : undefined} onClick={() => { if (id !== page) app.ui.open(id); }}>{n}{id !== page && !touch.value && <Keycap k={k} />}</button>)}</nav>;
+}

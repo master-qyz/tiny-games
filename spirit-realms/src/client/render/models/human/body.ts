@@ -1,7 +1,8 @@
 /** 人物身体：约 5.7 头身的灵师。头脸(head)、头发(hair)、衣袍四肢(dress)按 Outfit 组合，全部蒙皮到 HUMAN_BONES，单次绘制 */
+import { legacyColors } from '../../../../shared/avatar';
 import { Color } from 'three';
 import { TAU, clamp } from '../../../../shared/math';
-import { Rig, box, col, cone, cyl, dome, ext, gearG, hsl, hslHex, leafG, lathe, loft, mix, oct, sheet, sph, tor, tube, type Blueprint, type Geo, type Paint, type PutOpt, type V3 } from '../gear/mesh';
+import { Rig, box, col, cone, cyl, dome, ext, gearG, hsl, leafG, lathe, loft, mix, oct, sheet, sph, tor, tube, type Blueprint, type Geo, type Paint, type PutOpt, type V3 } from '../gear/mesh';
 import { BAND, ELBOW_Y, FLAT, PAT, PIPE, V0, WRIST_Y, aoPaint, bl, bootGeo, bust, foreGeo, handGeo, hoop, lapel, legGeo, neckGeo, onSkirt, pattern, profR, skirtGeo, tone, topGeo, wArm, wCape, wLeg, wSkirt, wSleeve, wTorso, wideSleeve, type Skirt, type SkirtCol } from './dress';
 import { METAL_UV, SKIN_UV, buildHair, wTail } from './hair';
 import { CH, HAT, earGeo, faceGeo, headO, headS } from './head';
@@ -13,17 +14,11 @@ import { gs, memo, smax, st, strip, wrap, type Ring } from './sdf';
 export const LOOKS = {
   hair: ['高马尾', '双丸子', '及腰长发', '碎短发', '双辫', '束发玉冠', '侧马尾', '狼尾'], skin: ['暖白', '蜜色', '小麦', '深棕'], robe: ['青衫', '广袖', '劲装', '道袍', '襦裙', '裘领'],
 };
-export const SKINS = ['#ffe8dc', '#fcd9c0', '#d9a078', '#9a6748'];
-export const FEM_HAIR = [false, true, true, false, true, false, true, false];
+export { SKINS, FEM_HAIR } from '../../../../shared/avatar';
 export type Hat = 'none' | 'bun' | 'straw' | 'turban' | 'hood' | 'fur' | 'flower' | 'gear' | 'crown' | 'mask' | 'bandana';
 export interface Outfit { main: string; dark: string; under: string; acc: string; trim: string; skin: string; hair: string; hairStyle: number; robe: number; fem: boolean; hat: Hat; beard?: 'long' | 'short' | 'goatee'; mask?: 'cloth' | 'full' | 'oni'; cape?: string; bot?: boolean; extra?: 'apron' | 'shawl' | 'fishbag' | 'pack' | 'goggles' | 'scars'; tall?: number }
 /** 玩家/夺宝者外观 -> 配色 */
-export function outfitOf(l: { hue: number; hair: number; skin: number; robe: number }): Outfit {
-  const h = (((l.hue ?? 160) % 360) + 360) % 360 / 360, r = ((l.robe | 0) % 6 + 6) % 6, hs = ((l.hair | 0) % 8 + 8) % 8, skin = SKINS[((l.skin | 0) % 4 + 4) % 4], c = (dh: number, s: number, v: number) => hslHex(h + dh, s, v);
-  const S: [string, string, string, string, string][] = [[c(0.015, 0.34, 0.5), c(0.04, 0.42, 0.27), '#f8f3e8', c(0.09, 0.48, 0.31), '#eac872'], [c(0, 0.42, 0.8), c(0, 0.4, 0.56), '#fffaf0', c(-0.02, 0.5, 0.4), '#d9b25a'], [c(0, 0.24, 0.22), c(0, 0.25, 0.13), '#e9e2d6', c(0.02, 0.62, 0.5), '#c9ced6'], ['#f4f0e6', c(0, 0.12, 0.74), '#ffffff', c(0, 0.45, 0.38), c(0, 0.4, 0.55)], [c(0, 0.5, 0.62), c(0.02, 0.45, 0.42), '#fff6ec', c(0.12, 0.6, 0.55), '#f0d080'], [c(0, 0.4, 0.38), c(0, 0.4, 0.22), '#f3e6d0', c(0.08, 0.55, 0.45), '#e0b060']];
-  const hc = [c(0.06, 0.26, 0.24), '#5a3830', c(-0.05, 0.22, 0.2), '#5a3d2b', '#6b3a2c', '#26222c', '#b9b4c9', '#33404e'][hs], q = S[r];
-  return { main: q[0], dark: q[1], under: q[2], acc: q[3], trim: q[4], skin, hair: hc, hairStyle: hs, robe: r, fem: FEM_HAIR[hs], hat: 'none' };
-}
+export const outfitOf: (l: Parameters<typeof legacyColors>[0]) => Outfit = legacyColors;
 
 const tc = new Color(), LR = [['L', 1], ['R', -1]] as const;
 type Put = (g: Geo, c: Paint, o?: PutOpt) => Rig;

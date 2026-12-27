@@ -13,7 +13,7 @@ const { min, max, sin, cos, PI, hypot } = Math, TAU = PI * 2, R = Math.random;
 export const WHITE = new THREE.Color('#ffffff');
 /** 元素对应的字色：略提亮，暗影多提一些 */
 export const hue = Object.fromEntries(ELEMENTS.map(e => [e, new THREE.Color(ELEMENT_INFO[e].color).lerp(WHITE, e === 'shadow' ? 0.35 : 0.12)])) as Record<Element, THREE.Color>;
-const CRIT = new THREE.Color('#ffc23e'), HURT = new THREE.Color('#ff5a48'), GREEN = new THREE.Color('#6df08a'), DIM = new THREE.Color('#c8d0d8');
+const CRIT = new THREE.Color('#ffdc20'), HURT = new THREE.Color('#ff5a48'), GREEN = new THREE.Color('#6df08a'), DIM = new THREE.Color('#c8d0d8');
 /** own：2 自己或随行造成/承受 1 队友 */
 interface Acc { id: number; n: number; t: number; hits: number; crit: boolean; heal: boolean; own: boolean; mine: boolean; el?: Element; top: number; x: number; y: number; z: number }
 /** 同时在屏的数字上限 [自己, 他人] */
@@ -34,8 +34,8 @@ export class Numbers {
   once(key: string, gap: number) { const t = this.k.time, l = this.last.get(key) ?? -99; if (t - l < gap && t >= l) return false; if (this.last.size > 200) for (const [q, w] of this.last) if (t - w > 5) this.last.delete(q); this.last.set(key, t); return true; }
   private show(a: Acc) {
     const k = this.k, u = k.ent(a.id), h = k.height(a.id), n = Math.round(a.n); if (n < 1) return; const big = min(0.024, Math.log10(max(1, n)) * 0.0065), x = u?.x ?? a.x, y = (u?.y ?? a.y) + h * 0.98 + 0.1, z = u?.z ?? a.z, s = String(n); this.side = -this.side; const one = a.n / a.hits; let small = false; if (a.own && !a.mine && !a.heal) { small = !a.crit && one < this.avg * 0.35; this.avg += (one - this.avg) * 0.12; }
-    const o = a.heal ? { size: (a.own ? 0.046 : 0.036) + big * 0.5, color: GREEN, life: 0.95, rise: 0.12, pop: 1.25 } : a.mine ? { size: 0.05 + big, color: HURT, life: 0.9, rise: 0.07, pop: a.crit ? 1.8 : 1.4 } : a.crit && a.own ? { size: 0.062 + big * 1.1, color: CRIT, life: 1, rise: 0.11, pop: 1.9 } : { size: (a.own ? (small ? 0.034 : 0.046) : 0.034) + big * (small ? 0.4 : 0.9), color: a.el ? hue[a.el] : WHITE, life: small ? 0.7 : 0.85, rise: 0.1, pop: small ? 1.1 : 1.35 };
-    k.text((a.heal ? '+' : a.mine ? '-' : '') + s, x, y, z, { ...o, a: a.own ? (small ? 0.85 : 1) : 0.5, dx: this.side * 0.03, clear: true }); this.live.push({ id: a.id, own: a.own, end: k.time + o.life * 0.7 });
+    const o = a.heal ? { size: (a.own ? 0.046 : 0.036) + big * 0.5, color: GREEN, life: 0.95, rise: 0.12, pop: 1.25 } : a.mine ? { size: 0.05 + big, color: HURT, life: 0.9, rise: 0.07, pop: a.crit ? 1.8 : 1.4 } : a.crit && a.own ? { burst: true, size: k.ctx.settings.touch.value ? 70 / innerHeight : .14, color: CRIT, life: 1, rise: .18, pop: 1.4 } : { size: (a.own ? (small ? 0.034 : 0.046) : 0.034) + big * (small ? 0.4 : 0.9), color: a.el ? hue[a.el] : WHITE, life: small ? 0.7 : 0.85, rise: 0.1, pop: small ? 1.1 : 1.35 };
+    k.text((a.heal ? '+' : a.mine ? '-' : '') + s, x, y, z, { ...o, a: a.own ? (small ? 0.85 : 1) : 0.5, dx: this.side * (a.crit && a.own ? .15 : .03), clear: true }); this.live.push({ id: a.id, own: a.own, end: k.time + o.life * 0.7 });
   }
   update() {
     const t = this.k.time, l = this.live; let w = 0, mineN = 0, other = 0; for (const x of l) if (x.end > t) { l[w++] = x; if (x.own) mineN++; else other++; } l.length = w; if (!this.m.size) return; const [A, B] = CAP[this.k.ctx.settings.quality.value] ?? CAP.mid;

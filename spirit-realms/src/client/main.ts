@@ -6,6 +6,8 @@ import { outdated, refresh } from './net/fresh';
 import { toast } from './ui/local';
 // 代码块取不到：确是服务器换了新版本才刷新；只是一时连不上就留在原页，由各处自行提示或退回后备
 addEventListener('vite:preloadError', () => { void outdated().then(o => { if (o) { keepInvite(); refresh(); } }); });
+// 字体是单独的文件，先行取来，标题画面出现时就是正字
+for (const f of ['16px LHBlack', '16px Smiley', '800 16px Barlow', '900 16px Barlow']) void document.fonts?.load(f, '灵1').catch(() => {});
 const boot = document.getElementById('boot')!, msg = document.getElementById('boot-msg')!;
 try {
   const carried = await takeCarried();   // 第一次从主屏幕图标打开：取出图标网址里带来的进度

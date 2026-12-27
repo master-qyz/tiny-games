@@ -4,7 +4,8 @@ import type { ActiveSlot, CastAnim, CompiledLoadout, Element, FxShape, GameSave,
 // ───────── 客户端 -> 模拟 ─────────
 export interface Aim { x: number; y: number; z: number; rot: number; pitch: number; target?: number }
 export type Cmd =
-  | { c: 'join'; name: string; pid: string; look: PlayerSave['look']; room?: string; password?: string }
+  | { c: 'setLook'; look: PlayerSave['look'] }
+  | { c: 'join'; name: string; pid: string; look: PlayerSave['look']; av?: PlayerSave['look']['av']; room?: string; password?: string }
   | { c: 'ping'; t: number }
   // 移动：客户端预测并上报；服务器校验
   | { c: 'move'; x: number; y: number; z: number; rot: number; a: MoveAnim; seq: number }
@@ -140,7 +141,7 @@ export type SMsg =
   | { m: 'dialog'; npc: string; lines: string[]; quests: { id: string; state: 'new' | 'active' | 'ready' }[]; shop: boolean; id: number }
   | { m: 'seek'; item: string; def?: string; x?: number; z?: number; wait?: number }                  // seek 的答复：def 缺省=本界没有；wait=还要几秒才长好
   | { m: 'chat'; from: string; text: string; sys?: boolean }
-  | { m: 'party'; p: { id: number; pid: string; name: string; lv: number; hp: number; world: string; x: number; z: number; downed?: boolean; ping?: number }[] }
+  | { m: 'party'; p: { id: number; look?: PlayerSave['look']; pid: string; name: string; lv: number; hp: number; world: string; x: number; z: number; downed?: boolean; ping?: number }[] }
   | { m: 'realmEnd'; r: RealmResult }
   | { m: 'discover'; kind: 'reaction' | 'resonance' | 'species' | 'world' | 'combo'; id: string; name: string; desc: string }
   | { m: 'saved'; save?: GameSave }                                                                   // 单机：把存档交给前端持久化

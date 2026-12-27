@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.hoisted(() => { const m = new Map<string, string>(), any = globalThis as Record<string, unknown>, none = () => { }; any.localStorage ??= { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => m.set(k, v), removeItem: (k: string) => m.delete(k) }; any.document ??= { hidden: true, addEventListener: none, documentElement: { style: {}, classList: { toggle: none, add: none, remove: none } }, createElement: () => ({ style: {}, getContext: () => null }) }; any.addEventListener ??= none; any.matchMedia ??= () => ({ matches: false, addEventListener: none }); any.innerWidth ??= 1280; any.innerHeight ??= 720; });
 import type { App } from '../src/client/app';
 import { Store } from '../src/client/state';
+import { rim } from '../src/client/ui/hud/minimap';
 import { aimText, guideAim, guideOf, resetGuide } from '../src/client/ui/hud/guide';
 import { ui } from '../src/client/ui/local';
 import { getNode, QUESTS } from '../src/shared/data';
@@ -57,5 +58,10 @@ describe('视野外的资源', () => {
     // 传送到别处：不等六秒，一秒内改指新处最近的
     const px = t.g.p.x, pz = t.g.p.z, other = svc.spawnNode(w, 'mound_clay', px > 0 ? -200 : 200, pz > 0 ? -200 : 200) as NodeEnt; mid.hp = 0; mid.respawnAt = w.time + 900; other.hp = 0; other.respawnAt = w.time + 20; far.respawnAt = w.time + 24; for (let i = 0; i < 16; i++) { t.run(0.5); guideAim(t.app); } place(w, t.g.p, other.x + (px > 0 ? 90 : -90), other.z); for (let i = 0; i < 6; i++) { t.run(0.2); x = guideAim(t.app); } expect(Math.hypot(x!.x - other.x, x!.z - other.z)).toBeLessThan(1);
     place(w, t.g.p, far.x + 3, far.z); far.hp = far.def.hp; w.touch(far); t.run(1); expect(node(guideAim(t.app)!.e)).toBe('mound_clay');
+  });
+  it('小地图边缘：四边等于半宽，左下角比其余三角更靠外，都不越出方框', () => {
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) expect(rim(x, y, 50)).toBeCloseTo(50);
+    expect(rim(-1, 1, 50)).toBeGreaterThan(rim(1, 1, 50)); expect(rim(1, -1, 50)).toBeCloseTo(rim(1, 1, 50));
+    for (let a = 0; a < 6.28; a += .05) { const c = Math.cos(a), s = Math.sin(a), r = rim(c, s, 50); expect(Math.max(Math.abs(c * r), Math.abs(s * r))).toBeLessThanOrEqual(50.001); expect(r).toBeGreaterThanOrEqual(49.99); }
   });
 });

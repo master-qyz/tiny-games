@@ -1,4 +1,4 @@
-/** 线性图标（24 格，圆头笔触）。颜色随 currentColor。 */
+/** 24 格图标。优先使用实心图形，未覆盖的沿用线稿。颜色随 currentColor。 */
 import { settings } from '../settings';
 import { phone } from './local';
 const P: Record<string, string> = {
@@ -24,9 +24,62 @@ const P: Record<string, string> = {
   sword: 'M20.500 3.500 9 15M20.500 3.500l-1 4L10.800 16.200M20.500 3.500l-4 1L7.800 13.200M5 12l7 7M8 16l-4.500 4.500', jump: 'M12 20V6M6 11.500 12 5l6 6.500', down: 'M12 4v14M5.500 12.500 12 19l6.500-6.500', dash: 'M4 7.500h9M2.500 12h9M4 16.500h9M14.500 5.500 21 12l-6.500 6.500', hand: 'M8 12V6a1.500 1.500 0 0 1 3 0v5M11 10.500V4.500a1.500 1.500 0 0 1 3 0V11M14 11V6.500a1.500 1.500 0 0 1 3 0V14c0 4-2 6.500-5.500 6.500-3 0-4.300-1.300-6.200-5L4 12.700c-.6-1.500 1.200-2.500 2.300-1.200L8 13.500',
   save: 'M4.500 4.500h12l3 3v12h-15ZM8 4.500V9h7V4.500M8 19.500V14h8v5.500', trash: 'M4.500 6.500h15M9 6.500V4h6v2.500M6.500 6.500 7.500 20h9l1-13.500M10 10v6.500M14 10v6.500', copy: 'M8.500 8.500h11v11h-11ZM15.500 8.500v-4h-11v11h4', upload: 'M12 15.500V4M7.500 8.500 12 4l4.500 4.500M4.500 15v5h15v-5', download: 'M12 4v11.500M7.500 11l4.500 4.500L16.500 11M4.500 15v5h15v-5', edit: 'M4.500 19.500l1-4.500L16 4.500 19.500 8 9 18.500Z', refresh: 'M19.500 12a7.500 7.500 0 1 1-2.200-5.300M19.500 3.500v4h-4', plus: 'M12 5v14M5 12h14', pin: 'M12 21.500c4.500-5 6.800-8.700 6.800-11.500a6.800 6.800 0 0 0-13.600 0c0 2.800 2.300 6.500 6.800 11.500ZM12 7.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5Z', shop: 'M4 9.500 5.500 4h13L20 9.500M4 9.500a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0 2.700 2.700 0 0 0 5.300 0M5.500 12v8h13v-8', talk: 'M4 5h16v11.500H11L6.500 20v-3.500H4Z', globe: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
 };
-export const icoSvg = (id: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${P[id] ?? P.help}"/></svg>`;
+export const I: Record<string, string> = {
+  bag: '<path d="M8 7V6a4 4 0 0 1 8 0v1h1.6a2.4 2.4 0 0 1 2.4 2.2l.8 9.2A2.4 2.4 0 0 1 18.4 21H5.6a2.4 2.4 0 0 1-2.4-2.6L4 9.200A2.4 2.4 0 0 1 6.400 7zm2.400 0h3.200V6a1.600 1.600 0 0 0-3.200 0z"/><path d="M8 12.500h8" stroke="var(--k,#17153b)" stroke-width="2.400" stroke-linecap="round" fill="none"/>',
+  array: '<rect x="2" y="2" width="12.500" height="6.500" rx="1.800"/><rect x="15.700" y="2" width="6.300" height="12.500" rx="1.800"/><rect x="9.500" y="15.500" width="12.500" height="6.500" rx="1.800"/><rect x="2" y="9.700" width="6.300" height="12.300" rx="1.800"/><circle cx="12" cy="12" r="2.300"/>',
+  build: '<path d="M13.200 3.300 20.700 8a1.500 1.500 0 0 1 .4 2.200l-1.500 2a1.500 1.500 0 0 1-2 .4l-1.500-1-6.700 9a2.300 2.300 0 0 1-3.300.5l-.8-.6a2.300 2.300 0 0 1-.5-3.200l6.700-9.200-1.800-1.300c-1-.7-.6-2.200.6-2.500 1-.3 2-.9 2.900-1z"/>',
+  paw: '<ellipse cx="6" cy="11" rx="2.300" ry="3"/><ellipse cx="18" cy="11" rx="2.300" ry="3"/><ellipse cx="9.700" cy="6" rx="2.200" ry="3"/><ellipse cx="14.500" cy="6" rx="2.200" ry="3"/><path d="M12 11.500c3 0 6 3.300 6 6.200 0 2.200-1.800 3.100-3.500 2.700-1.700-.4-3.300-.4-5 0C7.800 20.800 6 19.900 6 17.700c0-2.900 3-6.200 6-6.200z"/>',
+  menu: '<rect x="3" y="4" width="18" height="4" rx="2"/><rect x="3" y="10" width="13" height="4" rx="2"/><rect x="3" y="16" width="18" height="4" rx="2"/>',
+  food: '<path d="M14.500 2.500c4 0 7 3 7 6.500 0 4-3.600 6.300-7.300 6.300-1 0-1.800.2-2.500.9l-1.500 1.500c.3 1.300 0 2.700-1.200 3.500-1.400.9-2.900.3-3.500-1-1.300-.6-2-2.200-1-3.500.8-1.200 2.300-1.500 3.500-1.200l1.500-1.500c.7-.7.8-1.500.8-2.500 0-4.500 1.700-9 4.200-9z"/>',
+  temp: '<path d="M12 2a3.300 3.300 0 0 1 3.300 3.300v7.800a5.300 5.300 0 1 1-6.600 0V5.300A3.300 3.300 0 0 1 12 2z"/><circle cx="12" cy="17.200" r="2.600" fill="var(--k,#17153b)"/><path d="M12 8v8" stroke="var(--k,#17153b)" stroke-width="2.200" stroke-linecap="round"/>',
+  drop: '<path d="M12 2c3.800 4.600 7 8 7 12a7 7 0 0 1-14 0c0-4 3.200-7.400 7-12z"/>',
+  heart: '<path d="M12 21C5 16 2 12.300 2 8.500A5.300 5.300 0 0 1 12 6a5.300 5.300 0 0 1 10 2.500C22 12.300 19 16 12 21z"/>',
+  sun: '<circle cx="12" cy="12" r="5"/><path d="M12 1.500v3M12 19.500v3M1.500 12h3M19.500 12h3M4.600 4.600l2.100 2.100M17.300 17.300l2.100 2.100M19.400 4.600l-2.100 2.100M6.700 17.300l-2.100 2.100" stroke="currentColor" stroke-width="2.800" stroke-linecap="round"/>',
+  clock: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/><path d="M12 6.500V12l4 2.400" stroke="var(--k,#17153b)" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+  check: '<path d="m4 12.500 5.500 5.500L20.500 6.500" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+  close: '<path d="M5.500 5.500l13 13M18.500 5.500l-13 13" stroke="currentColor" stroke-width="5" stroke-linecap="round" fill="none"/>',
+  lock: '<path d="M7 10V7.500a5 5 0 0 1 10 0V10h.5A2.500 2.500 0 0 1 20 12.500v6a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 18.500v-6A2.500 2.500 0 0 1 6.500 10zm3 0h4V7.500a2 2 0 0 0-4 0z"/>',
+  sword: '<path d="M20.500 2.500 21 9l-9 9 1.500 1.500-2 2-3.500-3.500L4.500 21.500l-2-2L6 16l-3.500-3.500 2-2L6 12l9-9z"/>',
+  sprout: '<path d="M10.500 21v-7C5.500 14 2.500 11 2.500 5.500c5 0 8 2 9 5.500 1-4.500 4.500-7 10-7 0 6-3.300 9-8 9.300V21z"/>',
+  compass: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/><path d="m16.500 7.500-2.600 6.400-6.400 2.600 2.600-6.400z" fill="var(--k,#17153b)"/>',
+  star: '<path d="m12 2 3 6.300 6.900.9-5 4.800 1.200 6.900L12 17.600l-6.100 3.300L7.100 14l-5-4.800 6.900-.9z"/>',
+  atk: '<path d="M20.500 2.500 21 9l-9 9 1.500 1.500-2 2-3.500-3.500L4.500 21.500l-2-2L6 16l-3.500-3.500 2-2L6 12l9-9z"/>',
+  def: '<path d="M12 2l8.500 3v7c0 5-3.600 8.500-8.500 10-4.900-1.500-8.500-5-8.500-10V5z"/>',
+  crit: '<path d="m12 1 2.500 6.300L20.800 5l-2.300 6.300L23 14l-6 1.600.6 6.400L12 18.500 6.400 22l.6-6.400L1 14l4.500-2.700L3.200 5l6.300 2.300z"/>',
+  speed: '<path d="M2 5h8l5 7-5 7H2l5-7zM12 5h5l5 7-5 7h-5l5-7z"/>',
+  sort: '<path d="M4 6h16M4 12h11M4 18h6" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
+  trash: '<path d="M9 2h6l1 2.500h4.500V8h-17V4.500H8zM5 9.500h14l-1 10.300a2.300 2.300 0 0 1-2.300 2.200H8.300A2.300 2.300 0 0 1 6 19.800z"/>',
+  split: '<rect x="2.500" y="4" width="8" height="16" rx="2.500"/><rect x="13.500" y="4" width="8" height="16" rx="2.500"/>',
+  pin: '<path d="M12 1.500a8 8 0 0 1 8 8c0 5.500-5 9.500-8 13-3-3.500-8-7.500-8-13a8 8 0 0 1 8-8zm0 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/>',
+  book: '<path d="M4 3.500h6A2 2 0 0 1 12 5a2 2 0 0 1 2-1.500h6A1.500 1.500 0 0 1 21.500 5v13a1.500 1.500 0 0 1-1.500 1.500h-5.500L12 21.500l-2.500-2H4A1.500 1.500 0 0 1 2.500 18V5A1.500 1.500 0 0 1 4 3.500z"/><path d="M12 6v13" stroke="var(--k,#17153b)" stroke-width="2"/>',
+  coin: '<path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="m12 7 4.500 5L12 17l-4.500-5z" fill="var(--k,#17153b)"/>',
+  jump: '<path d="M12 2l8 9h-5v5H9v-5H4zM6 18.500h12V22H6z"/>',
+  dash: '<path d="M10 5h6l6 7-6 7h-6l5-7zM2 7h6v2.800H2zm2 4h6v2.500H4zm-2 4h6v2.500H2z"/>',
+  hand: '<path d="M8 11V5a1.700 1.700 0 0 1 3.400 0v4.500-6a1.700 1.700 0 0 1 3.400 0v6-4a1.700 1.700 0 0 1 3.400 0V15c0 4-2.700 7-6.700 7-3 0-4.700-1.300-6-3.600L2.700 13.700c-.9-1.600 1.200-3 2.500-1.700z"/>',
+  arrow: '<path d="M12 2 21 20l-9-4.500L3 20z"/>',
+  more: '<circle cx="5" cy="12" r="2.600"/><circle cx="12" cy="12" r="2.600"/><circle cx="19" cy="12" r="2.600"/>',
+  link: '<path d="M9.500 14.500 14.500 9.500M8 11l-2.500 2.500a4 4 0 0 0 5.600 5.600L13.500 16.500M10.500 7.500 13 5a4 4 0 0 1 5.600 5.600L16 13" stroke="currentColor" stroke-width="3.200" stroke-linecap="round" fill="none"/>',
+  bolt: '<path d="M14 1.500 4 13.500h6L8.500 22.500 20 9.500h-6.500z"/>',
+  swap: '<path d="M3 8h13V4l6 6H3zM21 16H8v4l-6-6h19z"/>',
+  /* 九元素（重画的平面版） */
+  wood: '<path d="M4 20c0-10 5-16 17-17 0 12-5 17.500-14 16l-1.500 2z"/><path d="M6 19 15 9.500" stroke="var(--k)" stroke-width="2" stroke-linecap="round"/>',
+  wind: '<path d="M2 9h11a3 3 0 1 0-3-3M2 13.500h16a3.300 3.300 0 1 1-3.300 3.300M2 18h8" stroke="currentColor" stroke-width="3.200" stroke-linecap="round" fill="none"/>',
+  water: '<path d="M12 2c3.800 4.600 7 8 7 12a7 7 0 0 1-14 0c0-4 3.200-7.400 7-12z"/>',
+  ice: '<path d="M12 2v20M3.300 7l17.400 10M20.700 7 3.300 17" stroke="currentColor" stroke-width="3.400" stroke-linecap="round"/>',
+  fire: '<path d="M13 1.500c1 4 6.500 6.500 6.500 13a7.500 7.500 0 0 1-15 0c0-3 1.500-4.500 2.500-6.500 1 1 1.500 2 1.700 3 2-2 4-5 4.300-9.500z"/>',
+  thunder: '<path d="M14 1.500 4 13.500h6L8.500 22.500 20 9.500h-6.500z"/>',
+  rock: '<path d="M8 3.500h8L22 12l-5 8.500H7L2 12z"/>',
+  light: '<path d="M12 1.500 14.500 9.500 22.500 12l-8 2.500L12 22.500 9.500 14.500 1.500 12l8-2.500z"/>',
+  shadow: '<path d="M15 2.500A9.800 9.800 0 1 0 21.500 16 8 8 0 0 1 15 2.500z"/>',
+ mouse: '<rect x="5" y="2" width="14" height="20" rx="7" fill="#fff"/><path d="M12.800 2.200A7 7 0 0 1 19 9v1.500h-6.200z" fill="var(--sun)"/><path d="M12 2v8.500M5 10.500h14" stroke="var(--ink)" stroke-width="1.800"/>', up: '<path d="m4 15.500 8-8 8 8" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>', aim: '<path d="M12 1.500 20 21l-8-4.500L4 21z"/>' };
+I.beasts = I.paw;
+export const icoSvg = (id: string) => I[id] ? `<svg viewBox="0 0 24 24" fill="currentColor">${I[id]}</svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${icoPath(id)}"/></svg>`;
+// Canvas 地图仍需单一路径。
 export const icoPath = (id: string) => P[id] ?? P.help;
-export function Ico({ id, size = 20, w = 1.7 }: { id: string; size?: number; w?: number }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width={w} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={P[id] ?? P.help} /></svg>; }
+export function Ico({ id, size = 20, w = 1.7 }: { id: string; size?: number; w?: number }) {
+  const props = { width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true };
+  return I[id] ? <svg {...props} fill="currentColor" dangerouslySetInnerHTML={{ __html: I[id] }} /> : <svg {...props} fill="none" stroke="currentColor" stroke-width={w} stroke-linecap="round" stroke-linejoin="round"><path d={icoPath(id)} /></svg>;
+}
 /** 印章徽记：四位环绕阵眼 */
 export function Emblem({ size = 28 }: { size?: number }) { return <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true"><rect x="1.500" y="1.500" width="29" height="29" rx="4.500" fill="var(--verm)" /><g fill="none" stroke="#fbeedd" stroke-width="1.700"><path d="M16 5.500 26.500 16 16 26.500 5.500 16Z" /><circle cx="16" cy="16" r="3.700" fill="#fbeedd" stroke="none" /></g><g fill="#fbeedd"><circle cx="16" cy="5.700" r="2.400" /><circle cx="26.300" cy="16" r="2.400" /><circle cx="16" cy="26.300" r="2.400" /><circle cx="5.700" cy="16" r="2.400" /></g></svg>; }
 /** 键帽 */
@@ -34,6 +87,6 @@ export function Key({ k, sm }: { k: string; sm?: boolean }) { return <kbd class=
 /** 触屏下键名对应的按钮说法 */
 const TAP: Record<string, string> = { WASD: '摇杆', Shift: '闪避键', 空格: '跃起键', 左键: '攻击键', 右键: '兵位键', 滚轮: '双指', Tab: '行囊', K: '灵阵', C: '制作', B: '营造', J: '任务', L: '图鉴', N: '科技', M: '地图', O: '灵兽囊', P: '队伍', Y: '聊天里的标记', U: '聊天里的表情', F: '互动按钮', Q: '甲位键', E: '翼位键', R: '器位键', Z: '合体技', V: '阵眼键', T: '收服键', '1-8': '快捷栏', Enter: '聊天', H: '指引' };
 /** 手机上这些入口收进了「更多」 */
-const MORE = new Set(['C', 'J', 'L', 'N', 'O', 'P', 'Enter']);
+const MORE = new Set(['C', 'J', 'L', 'N', 'P', 'Enter']);
 /** 把文案中的「按 X」键名渲染为键帽；触屏下换成对应按钮的名字 */
 export function Keyed({ text }: { text: string }) { const tap = settings.touch.value, out: (string | preact.JSX.Element)[] = []; const re = /(WASD|Shift|Tab|Enter|Esc|空格|左键|右键|滚轮|\b1-8\b|(?<=按住?\s?|（按\s?|轻点\s?)[A-Z]\b)/g; let i = 0, m: RegExpExecArray | null; while ((m = re.exec(text))) { if (m.index > i) out.push(text.slice(i, m.index)); out.push(tap && TAP[m[0]] ? <b class="tapk">{phone.value && MORE.has(m[0]) ? '更多 › ' : ''}{TAP[m[0]]}</b> : <Key k={m[0]} sm />); i = m.index + m[0].length; } out.push(text.slice(i)); return <>{out}</>; }

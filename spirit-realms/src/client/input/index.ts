@@ -30,7 +30,7 @@ const typing = () => { const e = document.activeElement as HTMLElement | null; r
 
 class Ctl implements Controller {
   rig; aimer; building: string | null = null; focus: Controller['focus'] = { ent: null, label: '', acts: [] };
-  hud: CtlHud = { mode: signal('normal'), target: signal(0), focus: signal(null), hold: signal(0), locked: signal(false), cursor: signal([innerWidth / 2, innerHeight / 2]), build: signal(null), odds: signal(null), cmd: signal('follow') };
+  hud: CtlHud = { mode: signal('normal'), target: signal(0), lockId: signal(0), focus: signal(null), hold: signal(0), locked: signal(false), cursor: signal([innerWidth / 2, innerHeight / 2]), build: signal(null), odds: signal(null), cmd: signal('follow') };
   private body: Body | null = null; private touch; private build_; private arc; private cell; private offs: (() => void)[] = [];
   private keys = new Set<string>(); private open = false; private typed = false; private noLock = false; private everLocked = false; private wantLock = false; private mx = innerWidth / 2; private my = innerHeight / 2; private look = { x: 0, y: 0 };
   private lmb = false; private rmb = { on: false, moved: 0, t: 0 }; private mmb = { on: false, moved: 0 }; private shiftAt = -1; private jumpHeld = false; private touchJump = false;
@@ -220,6 +220,7 @@ class Ctl implements Controller {
     const free = this.noLock && !S.touch.value && !this.hud.locked.value, cx = free ? this.mx : innerWidth / 2, cy = free ? this.my : innerHeight / 2, cu = this.hud.cursor.value; if (Math.abs(cu[0] - cx) + Math.abs(cu[1] - cy) > 0.5) this.hud.cursor.value = [cx, cy];
     this.aimer.cast(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2, b.x, b.y, b.z); const as = this.assist(), mode = this.setMode(held);
     let t: CEnt | null = null; if (mode === 'throw') t = this.throwPick(); else if (mode === 'normal' || held?.use === 'eat') t = this.aimer.pick(b.x, b.y, b.z, { assist: as, near: as && (this.lmb || S.touch.value) ? 4.6 : 0, range: 48, filter: this.isFoe }); else this.aimer.target = null;
+    this.hud.lockId!.value = this.aimer.lock?.id ?? 0;
     const tid = t?.id ?? 0; if (this.hud.target.value !== tid) this.hud.target.value = tid;
     if (this.later && !this.rig.spotting) { const f = this.later; this.later = null; if (act) f(); }
     // 模式

@@ -6,10 +6,9 @@ import { signal } from '@preact/signals';
 import type { App } from '../../../app';
 import type { CEnt } from '../../../state';
 import type { EntView } from '../../../../shared/protocol';
-import type { BeastInst, IconShape, ItemCat, ItemDef, ItemStack, WorkKind } from '../../../../shared/types';
+import type { BeastInst, ItemCat, ItemDef, ItemStack, WorkKind } from '../../../../shared/types';
 import { BUILDINGS, getBuilding, getItem, getSpecies, getTech, getTrait, RECIPES, TECHS } from '../../../../shared/data';
 import { ELEMENT_INFO, RARITY_INFO, WORK_INFO } from '../../../../shared/data/elements';
-import { shapeIcon } from '../../../render/icons';
 import { BeastPic, beastName, Btn, cx, ItemIcon, ItemTip, rColor, Stats, tipProps } from '../../kit';
 import { Ico } from '../../icons';
 import { beat, touch, vw } from '../../local';
@@ -79,9 +78,6 @@ export function Facts({ d, q }: { d: ItemDef; q?: number }) {
   return <><dl class="facts">{l.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>{f?.buff && <div class="buff"><b>{f.buff.name}</b><span class="mute">{Math.round(f.buff.dur / 6) / 10} 分钟{q && q > 1 ? '（品质越高越持久）' : ''}</span><Stats s={f.buff.stats} /></div>}</>;
 }
 export const rarName = (r?: number) => RARITY_INFO[(r ?? 1) as 1].name;
-/** 详情抬头：大图标 + 名称 + 副题 */
-export function Head({ id, q, sub, right }: { id: string; q?: number; sub?: ComponentChildren; right?: ComponentChildren }) { const d = getItem(id); return <div class="hd"><span class="big" style={{ borderColor: rColor(d?.rarity) }}><ItemIcon id={id} size={56} /></span><div class="grow"><h3 style={{ color: rColor(d?.rarity) }}>{d?.name ?? id}</h3><p class="mute">{sub ?? `${rarName(d?.rarity)} · ${CAT[d?.cat ?? 'mat']}${q && q > 1 ? ` · ${rarName(q)}品` : ''}`}</p></div>{right}</div>; }
-
 // ───── 布局件 ─────
 /** 右侧详情；窄屏时改为底部抽屉，仅在 open 时出现 */
 export function Side({ open, onClose, children, class: c }: Kids & { open: boolean; onClose: () => void; class?: string }) {
@@ -89,8 +85,6 @@ export function Side({ open, onClose, children, class: c }: Kids & { open: boole
   return open ? <div class="sheet" onClick={e => { if (e.target === e.currentTarget) onClose(); }}><aside class={cx('side', c)}><button class="grab" onClick={onClose} aria-label="收起"><i /></button>{children}</aside></div> : null;
 }
 export function Empty({ icon, title, children }: Kids & { icon: string; title: string }) { return <div class="empty"><Ico id={icon} size={38} w={1.2} /><b>{title}</b>{children && <p>{children}</p>}</div>; }
-/** 图形分类按钮 */
-export function Cats<T extends string>({ items, value, onChange }: { items: [T, string, IconShape, string, string][]; value: T; onChange: (v: T) => void }) { return <div class="cats" role="tablist">{items.map(([k, n, s, a, b]) => <button key={k} role="tab" aria-selected={k === value} class={k === value ? 'act' : ''} onClick={() => onChange(k)}><img src={shapeIcon(s, a, b)} width={24} height={24} alt="" /><span>{n}</span></button>)}</div>; }
 export function Chip({ on, onClick, children, title }: Kids & { on: boolean; onClick: () => void; title?: string }) { return <button class={cx('chip', on && 'on')} aria-pressed={on} title={title} onClick={onClick}>{children}</button>; }
 /** 环形进度 */
 export function Ring({ v, size = 54, w = 3, color = 'var(--jade)', children }: Kids & { v: number; size?: number; w?: number; color?: string }) { const r = (size - w) / 2, c = Math.PI * 2 * r; return <span class="ring" style={{ width: size, height: size }}><svg width={size} height={size} aria-hidden="true"><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#0007" stroke-width={w} /><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} stroke-width={w} stroke-linecap="round" stroke-dasharray={`${c * Math.max(0, Math.min(1, v))} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} /></svg>{children}</span>; }
@@ -105,7 +99,7 @@ const menu = signal<{ x: number; y: number; items: MenuItem[] } | null>(null);
 export const openMenu = (e: { clientX: number; clientY: number }, items: MenuItem[]) => { menu.value = items.length ? { x: e.clientX, y: e.clientY, items } : null; };
 function MenuPop() {
   const m = menu.value, r = useRef<HTMLDivElement>(null);
-  useEffect(() => { const e = r.current; if (!m || !e) return; const b = e.getBoundingClientRect(); e.style.left = Math.max(6, Math.min(innerWidth - b.width - 6, m.x)) + 'px'; e.style.top = Math.max(6, Math.min(innerHeight - b.height - 6, m.y)) + 'px'; });
+  useEffect(() => { const e = r.current; if (!m || !e) return; const b = e.getBoundingClientRect(); e.style.left = 'clamp(calc(var(--safe-l) + 6px), ' + m.x + 'px, calc(100vw - var(--safe-r) - ' + (b.width + 6) + 'px))'; e.style.top = 'clamp(calc(var(--safe-t) + 6px), ' + m.y + 'px, calc(100dvh - var(--safe-b) - ' + (b.height + 6) + 'px))'; });
   useEffect(() => { if (!m) return; const f = (e: Event) => { if (!r.current?.contains(e.target as Node)) menu.value = null; }, k = (e: KeyboardEvent) => { if (e.code === 'Escape') { menu.value = null; e.stopImmediatePropagation(); e.preventDefault(); } }; addEventListener('pointerdown', f, true); addEventListener('keydown', k, true); return () => { removeEventListener('pointerdown', f, true); removeEventListener('keydown', k, true); }; }, [m]);
   useEffect(() => () => { menu.value = null; }, []);
   return m && <div class="ec ctx" ref={r} style={{ left: m.x, top: m.y }} role="menu">{m.items.map(i => <button key={i.t} role="menuitem" class={cx(i.red && 'red')} disabled={i.off} onClick={() => { menu.value = null; i.f(); }}><span>{i.t}</span>{i.key && !touch.value && <em>{i.key}</em>}</button>)}</div>;
@@ -122,20 +116,23 @@ export function useDrag(drop: (from: string, to: string | null, e: PointerEvent)
     const start = (x: number, y: number) => { live = true; drag.value = { from, id: s.id, n: s.n, x, y }; }, timer = tap ? setTimeout(() => { if (!dead) { start(x0, y0); navigator.vibrate?.(12); } }, 260) : 0;
     const mv = (v: PointerEvent) => { const d = Math.hypot(v.clientX - x0, v.clientY - y0); if (!live) { if (d < 6) return; if (tap) return end(); start(v.clientX, v.clientY); } drag.value = { ...drag.value!, x: v.clientX, y: v.clientY }; const z = at(v); if (z !== over.value) over.value = z; };
     const tm = (v: TouchEvent) => { if (live) v.preventDefault(); };
-    const up = (v: PointerEvent) => { const was = live; end(); if (!was) return; const z = at(v), out = !(document.elementFromPoint(v.clientX, v.clientY)?.closest('.panel')); const eat = (c: Event) => c.stopPropagation(); addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 40); if (z !== from && (z || out)) cb.current(from, z || null, v); };
+    const up = (v: PointerEvent) => { if (!live) return end(); const z = at(v), target = document.elementFromPoint(v.clientX, v.clientY), out = !target?.closest('.panel,.page') || !!target.closest('.it-drop'); end(); const eat = (c: Event) => c.stopPropagation(); addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 40); if (z !== from && (z || out)) cb.current(from, z || null, v); };
     const end = () => { dead = true; live = false; clearTimeout(timer); drag.value = null; over.value = ''; removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', end); removeEventListener('touchmove', tm); };
     addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', end); addEventListener('touchmove', tm, { passive: false });
   };
 }
+function DropZone() { const d = drag.value; return d && !d.from.startsWith('c:') && <div class="it-drop" role="status"><Ico id="trash" />{d.from.startsWith('h:') ? '移出快捷栏' : '丢下整叠'}</div>; }
 function Ghost() { const d = drag.value; return d && <div class="ec ghost" style={{ transform: `translate(${d.x - 26}px,${d.y - 26}px)` }}><ItemIcon id={d.id} size={44} />{d.n > 1 && <b>{d.n}</b>}</div>; }
 /** 面板之外的浮层；.panel 带 transform，浮层不能放进面板里 */
-export const Over = () => <><MenuPop /><Ghost /></>;
+export const Over = () => <><MenuPop /><DropZone /><Ghost /></>;
 
 /** 物品格：支持拖拽、悬浮说明、品质角标 */
 export function Cell({ s, dz, size = 54, sel, dim, label, mark, tip, onDown, class: c, ...on }: { s: Stack | undefined; dz?: string; size?: number; sel?: boolean; dim?: boolean; label?: ComponentChildren; mark?: ComponentChildren; tip?: () => ComponentChildren; onDown?: (e: PointerEvent) => void; class?: string; key?: string | number; onClick?: (e: MouseEvent) => void; onDblClick?: (e: MouseEvent) => void; onContextMenu?: (e: MouseEvent) => void }) {
   const d = s ? getItem(s.id) : undefined, t = s ? tipProps(() => <ItemTip id={s.id} q={s.q} extra={tip?.()} />) : {} as Record<string, any>;
-  return <div class={cx('slot', sel && 'sel', dz && over.value === dz && 'over', drag.value?.from === dz && dz && 'lift', c)} data-dz={dz} data-r={d?.rarity} style={{ width: size, height: size, opacity: dim ? .28 : undefined }} {...(on as any)} onContextMenu={e => { e.preventDefault(); on.onContextMenu?.(e as any); }} onPointerMove={t.onPointerMove} onPointerLeave={t.onPointerLeave} onPointerDown={(e: any) => { t.onPointerDown?.(e); onDown?.(e); }}>
-    {s && <ItemIcon id={s.id} size={Math.round(size * .78)} />}{s && s.n > 1 && <span class="n">{s.n}</span>}{s?.q && s.q > 1 ? <span class="q" style={{ color: rColor(s.q) }}>{'◆'.repeat(s.q - 1)}</span> : null}{label !== undefined && <span class="k">{label}</span>}{mark}</div>;
+  return <div class={cx('slot', sel && 'sel', dz && over.value === dz && 'over', drag.value?.from === dz && dz && 'lift', c)} data-dz={dz} data-r={d?.rarity} role={on.onClick ? 'button' : undefined} tabIndex={on.onClick ? 0 : undefined}
+    aria-label={on.onClick ? (d ? d.name + ' ×' + s!.n : '空格') : undefined}
+    onKeyDown={e => { if (on.onClick && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.currentTarget.click(); } }} style={{ width: size, height: size, opacity: dim ? .28 : undefined }} {...(on as any)} onContextMenu={e => { e.preventDefault(); on.onContextMenu?.(e as any); }} onPointerMove={t.onPointerMove} onPointerLeave={t.onPointerLeave} onPointerDown={(e: any) => { t.onPointerDown?.(e); onDown?.(e); }}>
+    {s && <ItemIcon id={s.id} size={Math.round(size * .78)} />}{s && (s.n > 1 || (dz && !dz.startsWith('h:') && !d?.tool)) && <span class="n">{s.n}</span>}{s?.q && s.q > 1 ? <span class="q" style={{ color: rColor(s.q) }}>{'◆'.repeat(s.q - 1)}</span> : null}{label !== undefined && <span class="k">{label}</span>}{mark}</div>;
 }
 
 // ───── 灵兽挑选 ─────

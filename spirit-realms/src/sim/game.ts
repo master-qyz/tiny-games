@@ -1,4 +1,5 @@
 /** 一局游戏（一个存档 / 一个房间）：玩家、世界实例、命令分发、存档。运行于浏览器(Worker/主线程)或 Node。 */
+import { cleanLook } from '../shared/avatar';
 import type { CompiledLoadout, GameSave, LoadoutSlot, PlayerSave, WorldDef, WorldId } from '../shared/types';
 import type { Cmd, SMsg, SelfSections, Vitals } from '../shared/protocol';
 import { BAG_SIZE, DAY_LEN, DT, HOT_SIZE, MAX_PLAYERS, PLAYER, REACH } from '../shared/constants';
@@ -23,7 +24,7 @@ export interface GameOpts { solo: boolean; onSave?: (s: GameSave) => void; cheat
 export const emptyCompiled = (): CompiledLoadout => ({ basic: { type: 'fist', element: 'wood', combo: [], atk: 0, procs: [] }, skills: {}, resonances: [], stats: {}, procs: [], flat: { hp: 0, atk: 0, def: 0, spi: 0 } });
 export const newSave = (id: string, name: string, seed: number, difficulty: 1 | 2 | 3 = 2): GameSave => ({ v: 1, id, name, seed, created: 0, played: 0, day: 1, time: 0.3, tech: [], worlds: ['verdant'], offered: {}, bossKills: {}, players: {}, worldState: {}, rules: { pvp: false, difficulty } });
 export const newPlayer = (pid: string, name: string, look: PlayerSave['look']): PlayerSave => ({
-  pid, name, look, lv: 1, xp: 0, jade: 50, insight: 0, bag: Array(BAG_SIZE).fill(null), hot: Array(HOT_SIZE).fill(null), beasts: [], presets: [{}, {}, {}], preset: 0, quests: [], questsDone: [], codex: {}, reactions: [], resonances: [],
+  pid, name, look: cleanLook(look), lv: 1, xp: 0, jade: 50, insight: 0, bag: Array(BAG_SIZE).fill(null), hot: Array(HOT_SIZE).fill(null), beasts: [], presets: [{}, {}, {}], preset: 0, quests: [], questsDone: [], codex: {}, reactions: [], resonances: [],
   hp: 1, hunger: 90, world: 'verdant', x: NaN, y: 0, z: 0, buffs: [], stats: {}, safe: 2, tutorial: 0,
 });
 

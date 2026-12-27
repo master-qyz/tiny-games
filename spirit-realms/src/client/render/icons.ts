@@ -1,6 +1,6 @@
 /**
  * 图标：全部由 canvas 即时绘制并缓存，同步返回 dataURL（96px，透明底）。
- * itemIcon(id) 按 ItemDef.icon 的 IconShape 与主/辅色绘制，稀有度≥3 附带微光；elementIcon(el) 为九元素徽记。
+ * itemIcon(id) 按 ItemDef.icon 的 IconShape 与主/辅色绘制，界面版交由 Sticker 描边；elementIcon(el) 为九元素徽记。
  */
 import { getCrop, getItem } from '../../shared/data';
 import { ELEMENT_INFO, RARITY_INFO } from '../../shared/data/elements';
@@ -9,7 +9,7 @@ import { dark, lite, mix } from './models/props/core';
 
 const N = 96, TAU = Math.PI * 2;
 type Ctx2 = CanvasRenderingContext2D;
-const mk = (): [HTMLCanvasElement, Ctx2] => { const c = document.createElement('canvas'); c.width = c.height = N; return [c, c.getContext('2d')!]; };
+const mk = (scale = 1): [HTMLCanvasElement, Ctx2] => { const c = document.createElement('canvas'); c.width = c.height = N * scale; const ctx = c.getContext('2d')!; ctx.scale(scale, scale); return [c, ctx]; };
 /** 画笔：A/B 主辅色，D/L 为其暗/亮端 */
 class Pen {
   D: string; L: string; constructor(public c: Ctx2, public A: string, public B: string) { this.D = dark(A, 0.35); this.L = lite(B, 0.35); c.lineCap = c.lineJoin = 'round'; }
@@ -122,14 +122,19 @@ function finish(L: HTMLCanvasElement, lc: Ctx2, ink: string, rar: number): HTMLC
 const drawShape = (sh: IconShape, c1: string, c2: string, rar: number) => { const [L, c] = mk(); (SH[sh] ?? SH.sack)(new Pen(c, c1, c2)); return finish(L, c, mix(dark(c1, 0.68), '#1c1a2c', 0.45), rar); };
 const canv = new Map<string, HTMLCanvasElement>(), urls = new Map<string, string>();
 /** 物品图标的画布（供 3D 掉落物等直接做纹理） */
-export function itemCanvas(id: string): HTMLCanvasElement | null {
-  if (typeof document === 'undefined') return null; let r = canv.get(id); if (r) return r; const d = getItem(id), ic = d?.icon ?? { shape: 'sack' as IconShape, c1: '#a88858', c2: '#d8c090' };
-  r = drawShape(ic.shape, ic.c1, ic.c2, d?.rarity ?? 1); const crop = d?.seed && getCrop(d.seed.crop);
+export function itemCanvas(id: string, flat = false): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null; const key = flat ? id + ':flat' : id; let r = canv.get(key); if (r) return r; const d = getItem(id), ic = d?.icon ?? { shape: 'sack' as IconShape, c1: '#a88858', c2: '#d8c090' };
+  // 贴纸使用双倍分辨率的透明原图，避免把投影也描成白边。世界掉落物保留原纹理。
+  if (flat) {
+    const [image, c] = mk(2);
+    (SH[ic.shape] ?? SH.sack)(new Pen(c, ic.c1, ic.c2)); r = image;
+  } else r = drawShape(ic.shape, ic.c1, ic.c2, d?.rarity ?? 1);
+  const crop = d?.seed && getCrop(d.seed.crop);
   // 种子只靠颜色分不清：种粒缩到左下，右上角放它结出的收成
-  if (crop && crop.out.id !== id) { const fruit = itemCanvas(crop.out.id); if (fruit) { const [o, c] = mk(); c.drawImage(r, -4, 26, 72, 72); c.shadowColor = 'rgba(12,16,28,.5)'; c.shadowBlur = 5; c.drawImage(fruit, 30, -2, 66, 66); r = o; } }
-  canv.set(id, r); return r;
+  if (crop && crop.out.id !== id) { const fruit = itemCanvas(crop.out.id, flat); if (fruit) { const [o, c] = mk(flat ? 2 : 1); c.drawImage(r, -4, 26, 72, 72); if (!flat) { c.shadowColor = 'rgba(12,16,28,.5)'; c.shadowBlur = 5; } c.drawImage(fruit, 30, -2, 66, 66); r = o; } }
+  canv.set(key, r); return r;
 }
-export function itemIcon(id: string): string { let u = urls.get(id); if (u === undefined) { u = itemCanvas(id)?.toDataURL() ?? ''; if (u) urls.set(id, u); } return u; }
+export function itemIcon(id: string): string { let u = urls.get(id); if (u === undefined) { u = itemCanvas(id, true)?.toDataURL() ?? ''; if (u) urls.set(id, u); } return u; }
 /** 不经物品表直接取形状图标（按钮、配方分类等界面装饰用） */
 export function shapeIcon(shape: IconShape, c1: string, c2: string, rarity = 1): string { if (typeof document === 'undefined') return ''; const k = `~${shape}${c1}${c2}${rarity}`; let u = urls.get(k); if (!u) urls.set(k, u = drawShape(shape, c1, c2, rarity).toDataURL()); return u; }
 export const ICON_SHAPES = Object.keys(SH) as IconShape[];

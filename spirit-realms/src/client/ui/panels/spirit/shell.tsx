@@ -20,7 +20,7 @@ export function Folio({ app, page, close, head, tools, children, class: c }: { a
   </section>;
 }
 /** 远山淡影 */
-const Hills = () => <svg class="f-hills" viewBox="0 0 1600 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 250C90 236 140 160 220 168 300 176 330 236 410 214 500 190 540 92 640 96 730 100 760 190 850 196 940 202 990 120 1080 128 1170 136 1200 220 1290 214 1390 208 1450 140 1600 170V420H0Z" fill="#17383a" /><path d="M0 316C110 300 170 236 270 244 360 251 400 312 500 304 610 295 660 214 770 222 860 228 900 300 1000 300 1110 300 1160 232 1270 240 1380 248 1440 312 1600 288V420H0Z" fill="#143133" /><path d="M0 372C140 352 230 312 350 322 480 333 560 376 700 366 840 356 920 306 1060 314 1200 322 1300 372 1600 344V420H0Z" fill="#112a2c" /></svg>;
+const Hills = () => <svg class="f-hills" viewBox="0 0 1600 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 250C90 236 140 160 220 168 300 176 330 236 410 214 500 190 540 92 640 96 730 100 760 190 850 196 940 202 990 120 1080 128 1170 136 1200 220 1290 214 1390 208 1450 140 1600 170V420H0Z" fill="#dff5ff" /><path d="M0 316C110 300 170 236 270 244 360 251 400 312 500 304 610 295 660 214 770 222 860 228 900 300 1000 300 1110 300 1160 232 1270 240 1380 248 1440 312 1600 288V420H0Z" fill="#d4efff" /><path d="M0 372C140 352 230 312 350 322 480 333 560 376 700 366 840 356 920 306 1060 314 1200 322 1300 372 1600 344V420H0Z" fill="#c5edff" /></svg>;
 /** 元素圆印 */
 export const ElDot = ({ el, size = 20 }: { el: Element; size?: number }) => <i class="f-dot" style={{ '--c': ELEMENT_INFO[el].color, '--d': ELEMENT_INFO[el].dark, width: size, height: size, fontSize: size * 0.6 }}>{ELEMENT_INFO[el].name}</i>;
 /** 朱砂方印：阵位字 */

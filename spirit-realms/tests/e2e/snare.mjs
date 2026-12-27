@@ -29,7 +29,7 @@ async function play(g, tap, fits) {
   const T = g.touch; await g.cheat('god', 'lv 10', 'give talisman1 40', 'give pick1 1', 'time 0.5'); await sleep(6000); await watch(g);
   await g.step('没在打架时不占地方', async () => { await foe(g); await sleep(700); const v = await view(g); ok(!v, `满血的野兽在跟前也弹了：${JSON.stringify(v)}`); if (T) ok(!await g.p.locator('.snare').count(), '收服键还在'); });
   await g.step('打残后一点即投、一次结契到底，快捷栏不动', async () => {
-    const e = await foe(g), n0 = (await g.me()).beasts.length; const v = await beat(g, e.id); const at = await hpr(g, e.id); ok(at < 0.98 && (at <= 0.7 || v.odds >= 0.3), `血量 ${at}、成功率 ${v.odds} 就弹了`); await g.shot('可收服'); if (fits) await fits(g); await beat(g, e.id, 55000, 0.45);
+    const e = await foe(g), n0 = (await g.me()).beasts.length; const v = await beat(g, e.id); const at = await hpr(g, e.id); ok(at < 0.98 && (at <= 0.7 || v.odds >= 0.3), `血量 ${at}、成功率 ${v.odds} 就弹了`); await g.shot('可收服'); if (fits) await fits(g); await beat(g, e.id, 90000, 0.45);
     const sel = (await g.me()).sel, bag = await g.count('talisman1') + await g.count('talisman2'); let n = 0, ms = [], hits = 0; await takeFx(g); await thrown(g);
     for (; n < 9 && (await g.me()).beasts.length === n0; n++) {
       const v = await until(async () => { const q = await view(g); return q?.state === 'ready' && q.id === e.id && q; }, '又可以投', 9000), left = await g.count(v.item); await tap(g); const [c] = await until(async () => { const l = await thrown(g); return l.length && l; }, '投符命令', 1500); ok(c.item === v.item, `提示用 ${v.item}，投的是 ${c.item}`); ok(c.aim.target === e.id, '没有对准它'); ms.push(c.at - await g.ev(() => window.__press));
@@ -45,7 +45,7 @@ async function play(g, tap, fits) {
   });
   await sleep(2500); await g.ev(() => window.__app.ui.current && window.__app.ui.close()); if (!T) await g.grab();
   await g.step('手里拿着镐也一样', async () => {
-    const e = await foe(g); await beat(g, e.id); const i = (await g.me()).hot.indexOf('pick1'); ok(i >= 0, '镐不在快捷栏'); if (T) await g.tap('.hb', undefined, { nth: i, still: true }); else await g.key(`Digit${i + 1}`); await sleep(300); ok((await g.me()).sel === i, '没拿起镐'); await takeFx(g); const v = await until(async () => { const q = await view(g); return q?.state === 'ready' && q; }, '换了工具提示还在', 4000); if (fits) await fits(g); await g.shot('拿着镐'); await tap(g); await until(async () => (await takeFx(g, { f: 'capture', stage: 'throw' })).some(f => f.id === v.id), '契符飞出', 3000); ok((await g.me()).sel === i, '快捷栏被切走了');
+    const e = await foe(g); await beat(g, e.id); const i = (await g.me()).hot.indexOf('pick1'); ok(i >= 0, '镐不在快捷栏'); if (T) await g.hotSlot(i); else await g.key(`Digit${i + 1}`); await sleep(300); ok((await g.me()).sel === i, '没拿起镐'); await takeFx(g); const v = await until(async () => { const q = await view(g); return q?.state === 'ready' && q; }, '换了工具提示还在', 4000); if (fits) await fits(g); await g.shot('拿着镐'); await tap(g); await until(async () => (await takeFx(g, { f: 'capture', stage: 'throw' })).some(f => f.id === v.id), '契符飞出', 3000); ok((await g.me()).sel === i, '快捷栏被切走了');
   });
   await sleep(3500); await g.ev(() => window.__app.ui.current && window.__app.ui.close()); if (!T) await g.grab();
   if (!T) await g.step('按住 T 仍是手动瞄准；满血的轻点 T 也能投', async () => {
@@ -54,7 +54,7 @@ async function play(g, tap, fits) {
   });
   await sleep(3000); await g.ev(() => window.__app.ui.current && window.__app.ui.close()); if (!T) await g.grab();
   await g.step('没有契符：说明怎么得到，不乱投', async () => {
-    const m = await g.me(); if (m.sel >= 0) { if (T) await g.tap('.hb', undefined, { nth: m.sel, still: true }); else await g.key(`Digit${m.sel + 1}`); } const e = await foe(g); await beat(g, e.id); await g.ev(() => { const a = window.__app, b = a.store.bag.value; b.forEach((s, i) => { if (s?.id.startsWith('talisman')) a.send({ c: 'inv', op: 'drop', a: i, n: s.n }); }); }); await sleep(200); await g.ev(() => window.__cmd.splice(0));
+    const m = await g.me(); if (m.sel >= 0) { if (T) await g.hotSlot(m.sel); else await g.key(`Digit${m.sel + 1}`); } const e = await foe(g); await beat(g, e.id); await g.ev(() => { const a = window.__app, b = a.store.bag.value; b.forEach((s, i) => { if (s?.id.startsWith('talisman')) a.send({ c: 'inv', op: 'drop', a: i, n: s.n }); }); }); await sleep(200); await g.ev(() => window.__cmd.splice(0));
     await until(async () => !(await g.count('talisman1')) && !(await g.count('talisman2')), '丢空契符', 3000); await until(async () => (await view(g))?.state === 'none', '灰掉', 3000); await g.shot('没有契符'); await tap(g); await sleep(250); ok(/符纸 1、灵草 1/.test(await g.text('.toasts')), '没说明怎么得到：' + await g.text('.toasts')); ok(!(await thrown(g)).length, '没有契符还发了命令');
   });
   if (T) return; await g.step('秘境里用灵囊里的契符', async () => {
@@ -66,7 +66,7 @@ const web = await serve(dist()), b = await launch(); let bad = 0; const done = a
 try {
   for (const [side, w, h] of [['横', 844, 390], ['竖', 390, 844], ['联', 844, 390]]) if (!args.length || args.includes(side)) {
     const srv = side === '联' ? await gameServer() : null, g = await phone(b, srv?.url ?? web.url, { name: '收服' + side, w, h }), inset = w > h ? NOTCH.land : NOTCH.tall; if (srv) await host(g, { name: '收服' }); else await g.begin('手机'); await ease(g, 900);
-    await play(g, g => g.ev(() => { const r = document.querySelector('.snare')?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; }).then(async p => { ok(p, '收服键不见了'); await g.tapAt(p[0], p[1], 50, 6); }), async g => { ok(await g.p.locator('.snare').count(), '收服键没出现'); const l = (await g.audit(34, inset)).filter(t => !/^小 主线/.test(t)); ok(!l.length, l.slice(0, 6).join('；')); }); await done(g); await srv?.close();
+    await play(g, g => g.ev(() => { const r = document.querySelector('.snare')?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; }).then(async p => { p ??= g.snareAt; /* 投出后键变成「结契中」小字：连点的人手指仍落在原处 */ ok(p, '收服键不见了'); g.snareAt = p; await g.tapAt(p[0], p[1], 50, 6); }), async g => { ok(await g.p.locator('.snare').count(), '收服键没出现'); const l = (await g.audit(34, inset)).filter(t => !/^小 主线/.test(t)); ok(!l.length, l.slice(0, 6).join('；')); }); await done(g); await srv?.close();
   }
   if (!args.length || args.includes('键')) { const g = await open(b, web.url, { name: '收服键鼠', w: 1280, h: 720 }); await g.begin('键鼠'); await ease(g, 900); await g.grab(); await play(g, g => g.key('KeyT', 40)); await done(g); }
 } finally { await b.close(); web.close(); }

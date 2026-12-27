@@ -4,11 +4,9 @@ import { batch, effect } from '@preact/signals';
 import type { App } from '../app';
 import type { PanelId, UiApi } from '../contract';
 import type { RiftData } from '../../shared/protocol';
-import { isRealm } from '../../shared/data';
 import './frame.css';
-import { installBrush } from './brush';
 import { FullGuide, installFull } from './full';
-import { ConfirmLayer, hideTip, TipLayer } from './kit';
+import { ConfirmLayer, Dots, hideTip, Rays, TipLayer } from './kit';
 import { beat, chatOpen, discoveries, lobby, loot, marks, net, nextKey, notice, resetLocal, result, route, saveId, savePrefs, sweep, titleView, toast, ui as prefs, veil, vh, vw, type Route } from './local';
 import { flushFog } from './hud/mapdata';
 import { installAutoHot } from './hud/autohot';
@@ -58,14 +56,14 @@ const KEYS: Record<string, PanelId> = { Tab: 'bag', KeyI: 'bag', KeyK: 'array', 
 
 /** frame.css 负责样式的面板 */
 const OWN = new Set<string>(['map', 'menu', 'settings', 'help', 'party', 'dialog', 'realmEnd', 'death', 'sign']);
-function Veil() { const v = veil.value; return v && <div key={v.k} class={'veil' + (v.busy ? ' busy' : '')}><div class="ink" /><h1>{v.name}</h1><p>{v.title}</p></div>; }
+function Veil() { const v = veil.value; return v && <div key={v.k} class={'sh-veil veil' + (v.busy ? ' busy' : '')}><div class="ink" /><Rays /><Dots /><h1>{v.name}</h1><p>{v.title}</p></div>; }
 function Root({ app }: { app: App }) {
   const w = app.store.world.value, r = route.value, P = r && PANELS[r.id];
   return <>{w && !veil.value?.busy ? <><Hud app={app} />{P && <div class={'layer l-' + r.id + (OWN.has(r.id) ? ' fw' : '')}><P key={r.at} app={app} data={r.data} id={r.eid} close={() => app.ui.close()} /></div>}</> : !w && !veil.value && <Title app={app} />}<Veil /><Toasts /><TipLayer /><ConfirmLayer /><FullGuide app={app} /></>;
 }
 
 export function createUi(app: App, root: HTMLElement): UiApi {
-  (window as unknown as { __ui: App }).__ui = app; installBrush();
+  (window as unknown as { __ui: App }).__ui = app;
   const s = app.store; let closedAt = 0, closedId: PanelId | null = null, escAt = 0, last: { e: Event | undefined; r: boolean } = { e: undefined, r: false };
   const go = (r: Omit<Route, 'at'> | null) => { hideTip(); route.value = r && { ...r, at: nextKey() }; };
   /** 离开一个面板：停下搜寻，免得下一格揭开时又把搜寻面板顶回来 */
@@ -107,11 +105,11 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   s.on('fx', e => { if (e.f === 'mark') marks.value = [...marks.value.filter(m => Math.hypot(m.x - e.x, m.z - e.z) > 1.5).slice(-11), { ...e, until: performance.now() + (e.dur ?? 9) * 1000, key: nextKey() }]; else if (e.f === 'level' && e.id === s.you) app.audio.ui('levelup'); });
   let warned = false;
   s.on('welcome', m => { stopRetry(); invite.value = ''; saveId.value = m.save.id; const n = net.peek(); if (n) { net.value = { ...n, code: m.save.id, name: m.save.name }; remember({ server: n.server, code: m.save.id, name: m.save.name }); } else if (!warned) { warned = true; void savesPersist().then(ok => { if (!ok) setTimeout(() => toast('这个浏览器不让本页存档。离开前请回标题，在「存档」里导出文字', 'bad'), 9000); }); } });
-  let first = true, veilT: ReturnType<typeof setTimeout> | undefined;
+  let veilT: ReturnType<typeof setTimeout> | undefined;
   s.on('world', w => {
-    batch(() => { const r = route.peek(); if (r && r.id !== 'realmEnd') go(null); lobby.value = null; marks.value = []; veil.value = { name: w.def.name, title: w.def.title, k: nextKey(), busy: false }; }); clearTimeout(veilT); veilT = setTimeout(() => { veil.value = null; }, first || isRealm(w.def.id) ? 2600 : 2200); first = false;
+    batch(() => { const r = route.peek(); if (r && r.id !== 'realmEnd') go(null); lobby.value = null; marks.value = []; veil.value = { name: w.def.name, title: w.def.title, k: nextKey(), busy: false }; }); clearTimeout(veilT); veilT = setTimeout(() => { veil.value = null; }, 600);
   });
-  const goTitle = (why: string) => { leftRoom(why, net.peek()); batch(() => { titleView.value = why && net.peek() ? 'online' : 'home'; resetLocal(); resetGuide(); net.value = null; saveId.value = ''; veil.value = null; notice.value = why && netText(why); }); first = true; clearTimeout(veilT); flushFog(); app.world.showTitle?.(); if ((/连接已断开|网络过慢|没有回应|正在更新/.test(why) || retrying() && /人数已满|同一网络的连接过多/.test(why)) && lost.peek()) rejoinSoon(app); else stopRetry(); };
+  const goTitle = (why: string) => { leftRoom(why, net.peek()); batch(() => { titleView.value = why && net.peek() ? 'online' : 'home'; resetLocal(); resetGuide(); net.value = null; saveId.value = ''; veil.value = null; notice.value = why && netText(why); }); clearTimeout(veilT); flushFog(); app.world.showTitle?.(); if ((/连接已断开|网络过慢|没有回应|正在更新/.test(why) || retrying() && /人数已满|同一网络的连接过多/.test(why)) && lost.peek()) rejoinSoon(app); else stopRetry(); };
   app.onEnd = goTitle; resumeAfterUpdate(app);
   // 被 Esc 或系统手势退出了全屏：顺便打开菜单（单机即暂停）。同一下 Esc 已经关过界面、开过菜单时不重复
   installFull(app, () => { if (s.info && !route.peek() && !chatOpen.peek() && performance.now() - escAt > 700 && performance.now() - closedAt > 700) api.open('menu'); });
@@ -123,7 +121,7 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   setInterval(() => { sweep(); if (s.info && !document.hidden) beat.value++; }, 125); setInterval(flushFog, 5000);
   addEventListener('resize', () => batch(() => { vw.value = innerWidth; vh.value = innerHeight; })); addEventListener('pagehide', flushFog);
   // 输入框内与标题画面由界面自己处理 Esc（控制器在打字时不转发）
-  window.addEventListener('keydown', (e: KeyboardEvent) => { if (e.code !== 'Escape' || !s.info) return; const a = document.activeElement as HTMLElement | null; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { a.blur(); e.preventDefault(); e.stopImmediatePropagation(); if (route.peek()) api.hotkey('Escape'); } }, true);
+  window.addEventListener('keydown', (e: KeyboardEvent) => { if (e.code !== 'Escape' || !s.info || document.querySelector('.it-cover')) return; /* 页内弹层自己关 */ const a = document.activeElement as HTMLElement | null; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { a.blur(); e.preventDefault(); e.stopImmediatePropagation(); if (route.peek()) api.hotkey('Escape'); } }, true);
   document.addEventListener('visibilitychange', () => { const id = route.peek()?.id; if (!document.hidden && (id === 'menu' || id === 'settings' || id === 'help')) app.session?.kind === 'local' && setTimeout(() => app.session?.pause?.(true)); });
   render(<Root app={app} />, root); queueMicrotask(() => app.world.showTitle?.()); return api;
 }

@@ -6,7 +6,7 @@ import { getSpecies } from '../../../../shared/data';
 import { ELEMENT_INFO, SLOT_INFO, WORK_INFO } from '../../../../shared/data/elements';
 import { MASTERY_NEED, masteryRank } from '../../../../shared/formulas';
 import { adjacentRunes, compileSkillPreview, describeMod, describeStats, runeModsOf, STATUS_NAME, WORLD_NAME } from '../../../../shared/morph/compile';
-import { BeastPic, beastName, Btn, cx, ElTag, GearPic, RarTag, tipProps } from '../../kit';
+import { inkTint, BeastPic, beastName, Btn, cx, ElTag, GearPic, RarTag, tipProps } from '../../kit';
 import { Ico, Key } from '../../icons';
 import { touch } from '../../local';
 import { factsOf, isActive, isRune, lockText, roleOf, selfReactions, unfit, type Facts } from './calc';
@@ -50,7 +50,7 @@ function Active({ m, s, b }: { m: Model; s: ActiveSlot; b: BeastInst }) {
     <div class="d-skill"><h3>{k.name}</h3><ElTag el={k.element} />{f.infuse.map(e => <ElTag key={e} el={e} />)}<span class="sp" />{!touch.value && <Key k={s === 'weapon' ? '右键' : SLOT_INFO[s].key!} />}</div>
     <Figures s={k} was={was} f={f} wf={wf} />
     <dl class="d-use"><dt>战</dt><dd>{F.skill.desc}</dd><dt class="life">生</dt><dd>{F.skill.life}<WorldChips w={f.world} was={wf?.world} /></dd></dl>
-    {(re.length > 0 || hard.length > 0 || k.hpCost || k.refund || k.ramp || k.prism) && <p class="d-extra">{re.map(r => <span key={r.id} style={{ color: r.color }} {...tipProps(() => <div><h4 style={{ color: r.color }}>{r.name}</h4>{r.desc}<div class="good">{r.life}</div></div>)}>自成反应「{r.name}」</span>)}{hard.length > 0 && <span>附带 {hard.map(x => STATUS_NAME[x]).join('、')}</span>}{k.ramp && <span>连施递增，至多 {k.ramp.max} 层</span>}{k.refund ? <span>{pct(k.refund)} 返还</span> : null}{k.prism && <span>元素轮转</span>}{k.hpCost ? <span class="bad">耗 {pct(k.hpCost)} 生命</span> : null}</p>}
+    {(re.length > 0 || hard.length > 0 || k.hpCost || k.refund || k.ramp || k.prism) && <p class="d-extra">{re.map(r => <span key={r.id} style={{ color: inkTint(r.color) }} {...tipProps(() => <div><h4 style={{ color: inkTint(r.color) }}>{r.name}</h4>{r.desc}<div class="good">{r.life}</div></div>)}>自成反应「{r.name}」</span>)}{hard.length > 0 && <span>附带 {hard.map(x => STATUS_NAME[x]).join('、')}</span>}{k.ramp && <span>连施递增，至多 {k.ramp.max} 层</span>}{k.refund ? <span>{pct(k.refund)} 返还</span> : null}{k.prism && <span>元素轮转</span>}{k.hpCost ? <span class="bad">耗 {pct(k.hpCost)} 生命</span> : null}</p>}
     <Head right={`${k.lines.length} 处加持`}>此式由来</Head><Lines m={m} s={s} k={k} was={was} base={F.skill.name} />
     <Head right={rank < 3 ? `熟练 ${Math.floor(b.mastery)} / ${MASTERY_NEED[rank]}` : '已臻化境'}>觉醒</Head><Awaken b={b} s={s} />
     <Head>随身之利</Head><p class="d-stat">{describeStats(F.stats)}{F.passive && <><br />{F.passive.desc}</>}</p><p class="mute d-lore">{F.desc}</p>

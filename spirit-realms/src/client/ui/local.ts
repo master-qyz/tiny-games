@@ -52,7 +52,7 @@ export function toast(text: string, kind: ToastKind = 'info') {
   toasts.value = last ? [...l.filter(t => t !== last), { ...last, n: last.n + 1, at: now }] : [...l.slice(-3), { id: nextKey(), text, kind, n: 1, at: now }];
 }
 export function loot(items: ItemStack[]) {
-  const now = performance.now(); let l = loots.value.filter(x => now - x.at < 5200);
+  const now = performance.now(); let l = loots.value.filter(x => now - x.at < 3000);
   for (const i of items) { const o = l.find(x => x.id === i.id && x.q === i.q); l = o ? [...l.filter(x => x !== o), { ...o, n: o.n + i.n, at: now }] : [...l, { ...i, key: nextKey(), at: now }]; }
   loots.value = l.slice(-7);
 }
@@ -66,7 +66,7 @@ export async function copyText(text: string, ok: string, fail = '复制失败，
 export function sweep() {
   const now = performance.now();
   if (toasts.value.length) { const l = toasts.value.filter(t => now - t.at < (t.kind === 'epic' ? 5200 : 3200)); if (l.length !== toasts.value.length) toasts.value = l; }
-  if (loots.value.length) { const l = loots.value.filter(t => now - t.at < 5200); if (l.length !== loots.value.length) loots.value = l; }
+  if (loots.value.length) { const l = loots.value.filter(t => now - t.at < 3000); if (l.length !== loots.value.length) loots.value = l; }
   if (marks.value.length) { const l = marks.value.filter(t => now < t.until); if (l.length !== marks.value.length) marks.value = l; }
 }
 export const resetLocal = () => { route.value = null; toasts.value = []; loots.value = []; discoveries.value = []; chatOpen.value = false; lobby.value = null; result.value = null; marks.value = []; waypoint.value = null; };

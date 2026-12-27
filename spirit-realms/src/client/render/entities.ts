@@ -14,6 +14,7 @@ import { groundAt } from '../../shared/physics';
 import { hostile } from '../input/aim';
 import { castCols, castTerrain, rayCol } from '../input/ray';
 import { beastReady, createBeast } from './models/beast';
+import { avatarUse } from './models/human/avatar-load';
 import { createHuman } from './models/human';
 import { bindProps, createProp } from './models/props';
 import { Labels } from './ents/labels';
@@ -48,7 +49,7 @@ export function createEntityView(c: Ctx): EntityView {
     queue.delete(r); const v = r.e.v; r.sig = sigOf(r); const t = r.sig[0]; kill(r);
     try {
       if (t === 'b') r.m = createBeast(v.sp!, { shiny: v.shiny, mut: v.mut, scale: v.scale, boss: v.boss, lod: r.lod }); else if (t === 's') r.m = createBeast(v.sp!, { scale: v.scale }); else if (t === 'u') { const sp = v.ult!; r.m = createBeast(sp, { scale: ultScale(sp), shiny: !!v.gear?.shiny?.includes('c') }); }
-      else if (t === 'h' || t === 'c') { r.m = r.human = createHuman(v.look ?? { hue: 160, hair: 0, skin: 0, robe: 0 }, v.k === 'raider' ? { npc: 'raider' } : undefined); if (v.gear) r.human.setGear(v.gear); r.hold = null; } else if (t === 'n') { const d = getNpc(v.def ?? ''); r.m = r.human = createHuman({ hue: d?.look.hue ?? 160, hair: 0, skin: 0, robe: 0 }, { npc: v.def }); }
+      else if (t === 'h' || t === 'c') { r.m = r.human = createHuman(v.look ?? { hue: 160, hair: 0, skin: 0, robe: 0 }, { npc: v.k === 'raider' ? 'raider' : undefined, beforeSwap: () => { if (r.mats) fade(r, 1); } }); if (v.gear) r.human.setGear(v.gear); r.hold = null; } else if (t === 'n') { const d = getNpc(v.def ?? ''); r.m = r.human = createHuman({ hue: d?.look.hue ?? 160, hair: 0, skin: 0, robe: 0 }, { npc: v.def }); }
       else r.prop = createProp(v);
     } catch (e) { console.error(`[ents] ${v.k}/${v.def ?? v.sp}`, e); r.prop = null; }
     r.root = r.m?.root ?? r.prop?.root ?? new THREE.Object3D(); r.root.userData.ent = v.id; place(r); group.add(r.root); r.move = !!r.m || MOVING.has(v.k) || v.k === 'summon'; r.root.visible = r.vis = true; if (!r.m) r.shadow = true; r.stop = false;
@@ -68,7 +69,11 @@ export function createEntityView(c: Ctx): EntityView {
   // ── 事件 ──
   store.on('add', e => { const r: Rec = { e, sig: '', m: null, human: null, prop: null, root: null, s: { anim: 'idle', speed: 0, t: Math.random() * 7 }, alpha: 1, mats: null, shadow: null, acc: 0, skip: 0, lod: 0, born: store.now(), dead: 0, pop: 0, dist: 0, near: 1, vis: true, hold: null, move: false, stop: false }; recs.set(e.id, r); r.dist = Math.hypot(e.x - store.me.x, e.z - store.me.z); if (r.born - worldAt > 1.5 && r.dist < 45 && e.id !== store.you) r.pop = 0.001; if (e.v.k === 'beast' && r.dist > 42 && !e.v.boss) r.lod = 1; if (e.id === store.you) make(r); else queue.add(r); });
   store.on('upd', e => {
-    const r = recs.get(e.id); if (!r) return; r.e = e; if (!r.root) return; if (sigOf(r) !== r.sig) { const u = r.sig[0] === 'u' || sigOf(r)[0] === 'u'; make(r); if (u) r.pop = 0.001; return; }
+    const r = recs.get(e.id); if (!r) return; r.e = e; if (!r.root) return; const sig = sigOf(r);
+    if (sig !== r.sig) {
+      if (sig[0] === r.sig[0] && e.v.look && r.human?.recolor?.(e.v.look)) r.sig = sig;
+      else { const u = r.sig[0] === 'u' || sig[0] === 'u'; make(r); if (u) r.pop = 0.001; return; }
+    }
     if (r.human && r.sig[0] !== 'n') { if (e.v.gear) r.human.setGear(e.v.gear); } else if (r.prop) { r.prop.refresh?.(e.v); if (!r.move) place(r); }
   });
   store.on('del', e => {
@@ -103,7 +108,7 @@ export function createEntityView(c: Ctx): EntityView {
   const unit = (r: Rec, dt: number, me: boolean) => {
     const e = r.e, m = r.m!, o = r.root!, v = e.v, s = r.s; o.position.set(e.x, e.y, e.z); o.rotation.y = e.rot; if (r.pop > 0) { r.pop = Math.min(1, r.pop + dt / 0.32); const k = r.pop; o.scale.setScalar(k >= 1 ? 1 : 1 - Math.pow(1 - k, 3) * Math.cos(k * 5)); if (k >= 1) r.pop = 0; }
     const on = me ? c.ctl.dist > 0 && camP.distanceTo(tmp.set(e.x, e.y + m.height * 0.8, e.z)) > 1 + (v.ult ? m.radius : 0) && !store.vit.value?.buffs.some(b => b[0] === '遁地') : r.dist < 100 && visible(r); r.vis = on; if (o.visible !== on) o.visible = on;
-    r.human?.far?.(!me && r.dist > 24); shade(r, !low && r.dist < 48); if (r.dist < 48 && on) { const w = store.info!, g = me || r.dist < 24 ? groundAt(w.terrain, w.cols, e.x, e.z, e.y + 0.1) : w.terrain.height(e.x, e.z); blobs.add(w.terrain, e.x, Math.max(g, w.terrain.water ?? -1e9), e.z, e.y, Math.max(0.42, m.radius * 1.15), low ? 0.55 : 0.34); }
+    r.human?.far?.(!me && (r.dist > 24 || low && avatarUse.on && v.k !== 'npc')); shade(r, !low && r.dist < 48); if (r.dist < 48 && on) { const w = store.info!, g = me || r.dist < 24 ? groundAt(w.terrain, w.cols, e.x, e.z, e.y + 0.1) : w.terrain.height(e.x, e.z); blobs.add(w.terrain, e.x, Math.max(g, w.terrain.water ?? -1e9), e.z, e.y, Math.max(0.42, m.radius * 1.15), low ? 0.55 : 0.34); }
     // 动作状态：时间推进与更新频率分级（远处/画面外降频）
     if (s.hurt) s.hurt = Math.max(0, s.hurt - dt * 3.5); if (s.cast && (s.cast.t += dt) > s.cast.dur) s.cast = undefined; r.acc += dt; const every = me ? 1 : !on ? 12 : r.dist > 62 ? 5 : r.dist > 34 ? 3 : r.dist > 20 && low ? 2 : 1; if ((frame + e.id) % every) return; const d = r.acc; r.acc = 0; const froze = st(e, HARD); if (froze) { if (!r.stop) { r.stop = true; m.tint?.('#bfeaff', 0.55); } return; } if (r.stop) { r.stop = false; m.tint?.(null, 0); }
     s.downed = !!v.downed && r.dead <= 0; s.anim = r.dead > 0 || (v.maxHp && e.hpr <= 0 && v.k !== 'npc' && !v.downed) ? 'dead' : st(e, ['sleep']) || (v.k === 'beast' && v.mood === 'sleep' && e.speed < 0.3) ? 'sleep' : e.anim; s.speed = e.speed; s.t += d; s.airborne = s.anim === 'jump' || s.anim === 'fall' || s.anim === 'glide' || s.anim === 'fly';

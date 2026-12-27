@@ -583,7 +583,7 @@ export interface TraitDef { id: string; name: string; desc: string; stats?: Stat
 // ───────────────────────── 玩家存档 ─────────────────────────
 export interface QuestState { id: string; prog: number[]; done?: boolean }
 export interface PlayerSave {
-  pid: string; name: string; look: { hue: number; hair: number; skin: number; robe: number };
+  pid: string; name: string; look: { hue: number; hair: number; skin: number; robe: number; av?: import('./avatar').Avatar };
   lv: number; xp: number; jade: number; insight: number;
   bag: (ItemStack | null)[];                          // 背包格
   hot: (string | null)[];                             // 快捷栏 0..7：物品 id

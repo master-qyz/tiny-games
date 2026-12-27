@@ -1,4 +1,5 @@
 /** 房间管理：每个房间一局 Game，自动存档到磁盘，空闲后卸载，可凭房间码重新载入。 */
+import { cleanLook } from '../shared/avatar';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -112,7 +113,7 @@ export class Rooms {
         if (r.pw) { if (src && !this.wrong.has(src)) { conn.send([{ m: 'kick', why: '口令尝试过多' }]); ws.close(1008, '尝试过多'); return; } const a = Buffer.from(hashPw(str(c.password, 32), r.salt ?? '')), b = Buffer.from(r.pw); if (a.length !== b.length || !timingSafeEqual(a, b)) { if (src) this.wrong.take(src); conn.send([{ m: 'kick', why: '密码错误' }]); if (++tries > 5) ws.close(1008, '尝试过多'); return; } }
         const pid = pidOf(c.pid); if (!r.game.save.players[pid] && !this.vacancy(r)) { conn.send([{ m: 'kick', why: '来过这个房间的人太多' }]); return; } r.emptySince = Date.now(); r.busy++; try { while (ws.readyState === 1 && !r.game.warmFor(pid, 8)) await new Promise(ok => setImmediate(ok));   // 首次载入世界要数百毫秒：分片做，不耽误其他房间
         if (ws.readyState !== 1) return; if (!this.rooms.has(r.code)) this.rooms.set(r.code, r);
-        this.mark(r.code); r.game.handle(conn, { c: 'join', name: str(c.name, 12, '无名灵师'), pid, look: c.look }); this.mark(''); if ([...r.game.players.values()].some(p => p.conn === conn)) { room = r; clearInterval(door); } } finally { r.busy--; }
+        this.mark(r.code); r.game.handle(conn, { c: 'join', name: str(c.name, 12, '无名灵师'), pid, look: cleanLook(c.av ? { ...c.look, av: c.av } : c.look) }); this.mark(''); if ([...r.game.players.values()].some(p => p.conn === conn)) { room = r; clearInterval(door); } } finally { r.busy--; }
       } finally { joining = false; }
     };
     ws.on('message', raw => { onMessage(raw).catch(e => console.error('[ws]', e)); });

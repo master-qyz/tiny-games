@@ -5,7 +5,7 @@ import type { Element } from '../../../shared/types';
 import { ELEMENTS } from '../../../shared/types';
 import { REACTIONS } from '../../../shared/data';
 import { ELEMENT_INFO } from '../../../shared/data/elements';
-import { Btn, cx, Panel, Tabs, tipProps } from '../kit';
+import { inkTint, Btn, cx, Page, SideTab, ItemIcon, tipProps } from '../kit';
 import { Key, Keyed } from '../icons';
 import { phone, touch } from '../local';
 
@@ -18,13 +18,18 @@ const Keys = ({ l }: { l: [string, string][] }) => <dl class="keys">{l.map(([k, 
 /** 九元素两两相遇表 */
 function Matrix({ app }: { app: App }) {
   const seen = app.playing ? app.store.codex.value.reactions : [], all = !app.playing, by = new Map(REACTIONS.map(r => [[...r.pair].sort().join('+'), r]));
-  const cell = (a: Element, b: Element) => { const r = by.get([a, b].sort().join('+')), k = r && (all || seen.includes(r.id)); return <td key={b} class={cx(!r && 'no', !k && 'dim')} style={r && k ? { color: r.color } : undefined} {...(r && k ? tipProps(() => <div><h4 style={{ color: r.color }}>{r.name}</h4>{r.desc}<div class="mute" style={{ marginTop: 4 }}>生活：{r.life}</div></div>) : {})}>{r ? k ? r.name : '未见' : ''}</td>; };
-  return <div class="scroll"><table class="mx"><thead><tr><th />{ELEMENTS.map(e => <th key={e} style={{ color: ELEMENT_INFO[e].color }}>{ELEMENT_INFO[e].name}</th>)}</tr></thead><tbody>{ELEMENTS.map((a, i) => <tr key={a}><th style={{ color: ELEMENT_INFO[a].color }}>{ELEMENT_INFO[a].name}</th>{ELEMENTS.map((b, j) => j < i ? <td key={b} class="no" /> : cell(a, b))}</tr>)}</tbody></table></div>;
+  const cell = (a: Element, b: Element) => { const r = by.get([a, b].sort().join('+')), k = r && (all || seen.includes(r.id)); return <td key={b} class={cx(!r && 'no', !k && 'dim')} style={r && k ? { color: inkTint(r.color) } : undefined} {...(r && k ? tipProps(() => <div><h4 style={{ color: inkTint(r.color) }}>{r.name}</h4>{r.desc}<div class="mute" style={{ marginTop: 4 }}>生活：{r.life}</div></div>) : {})}>{r ? k ? r.name : '未见' : ''}</td>; };
+  return <div class="scroll"><table class="mx"><thead><tr><th />{ELEMENTS.map(e => <th key={e} style={{ color: inkTint(ELEMENT_INFO[e].color) }}>{ELEMENT_INFO[e].name}</th>)}</tr></thead><tbody>{ELEMENTS.map((a, i) => <tr key={a}><th style={{ color: inkTint(ELEMENT_INFO[a].color) }}>{ELEMENT_INFO[a].name}</th>{ELEMENTS.map((b, j) => j < i ? <td key={b} class="no" /> : cell(a, b))}</tr>)}</tbody></table></div>;
 }
 type Tab = 'keys' | 'array' | 'react' | 'home' | 'realm';
-export function HelpBody({ app }: { app: App }) {
+export function HelpPanel({ app, close }: { app: App; data?: any; close: () => void }) {
   const [tab, set] = useState<Tab>('keys');
-  return <><Tabs<Tab> items={[['keys', '按键'], ['array', '幻化灵阵'], ['react', '元素反应'], ['home', '家园耕作'], ['realm', '秘境撤离']]} value={tab} onChange={set} /><div class="help">
+  const groups: [Tab, string][] = [['keys', '按键'], ['array', '幻化灵阵'], ['react', '元素反应'], ['home', '家园耕作'], ['realm', '秘境撤离']];
+  const art = ['paper', 'talisman1', 'crystal', 'radish', 'realmkey'];
+  return <Page title="玩法与按键" class="sh-page sh-help" onClose={close}
+    left={groups.map(([k, n], i) => <SideTab key={k} icon={<ItemIcon id={art[i]} size={48} />} active={tab === k} onClick={() => set(k)}>{n}</SideTab>)}
+    chips={app.playing && <Btn onClick={() => app.ui.open('menu')}>返回菜单</Btn>}>
+    <div class="help" key={tab}>
     {tab === 'keys' && (touch.value ? <Keys l={phone.value ? [...TOUCH.map(([k, t]): [string, string] => [k, PHONE[k] ?? t]), ...TIPS] : TOUCH} /> : <div class="two"><Keys l={ACT} /><Keys l={UI} /></div>)}
     {tab === 'array' && <><p>结契的灵兽不只是随从。把它放进灵阵，它就化作你的装备；放在不同阵位，会得到四件完全不同的东西。</p>
       <dl class="defs"><dt>兵</dt><dd>决定普攻的兵器与招式，并给一道攻伐幻技。</dd><dt>翼</dt><dd>疾行、升空、瞬移、滑翔一类的身法。</dd><dt>器</dt><dd>法器与场域：召唤、结界、聚怪、增益。</dd><dt>甲</dt><dd>护身与反制，也决定你能否耐热耐寒。</dd><dt>纹</dt><dd>四枚灵纹嵌在两件装备之间，同时改写相邻两道幻技：变多、变大、分裂、留痕、换元素……</dd><dt>眼</dt><dd>阵眼灵兽积攒真气，满时可化其真身。</dd><dt>随</dt><dd>两只随行灵兽以本相同行，助战、采集。</dd></dl>
@@ -34,6 +39,5 @@ export function HelpBody({ app }: { app: App }) {
       <dl class="defs"><dt>耕</dt><dd>用锄头或岩系幻技开垦，选中种子左键播下。地干了就停止生长；夜里长得慢，有灯火照着便不受影响；种在相合的世界或赶上灵雨会更快。用它喜爱的元素幻技照料，品质更高。</dd><dt>筑</dt><dd><Keyed text="按 B 打开营造，地基、墙、顶会自动吸附。工坊附近箱子里的材料可以直接取用。" /></dd><dt>驻</dt><dd>灵兽安置在灵枢柱上，会按自己的本事自动浇水、收割、供热、搬运。</dd><dt>牧</dt><dd>养在牧场桩旁的灵兽定期产出材料；育灵巢让两只灵兽繁育，后代可继承天赋与第二灵纹。</dd><dt>食</dt><dd>饱食决定回复。料理给出长效增益，同时只能保留一种。</dd></dl></>}
     {tab === 'realm' && <><p>以秘境符钥开启裂门，进入限时秘境。里面的一切都很值钱，但只有带出来的才算数。</p>
       <dl class="defs"><dt>入</dt><dd>带进去的只有灵阵。所得放入「灵囊」，格数有限。</dd><dt>搜</dt><dd>容器要逐格搜寻，越珍贵越耗时；搜寻与撤离都会被打断。</dd><dt>圈</dt><dd>灵雾按时收缩，圈外持续受伤。最后阶段秘境崩塌，务必离开。</dd><dt>撤</dt><dd>撤离点各有条件：有的常开，有的只在一段时间内开启，有的要供奉财物或击败守卫。站在法阵里等引导完成即可带出。</dd><dt>险</dt><dd>倒下会失去灵囊里的东西，保险格除外。阶位越高，战利品与异变灵兽越稀罕。</dd></dl></>}
-  </div></>;
+  </div></Page>;
 }
-export function HelpPanel({ app, close }: { app: App; data?: any; close: () => void }) { return <Panel title="玩法与按键" width={860} onClose={close} right={app.playing ? <Btn sm kind="ghost" onClick={() => app.ui.open('menu')}>返回菜单</Btn> : undefined}><HelpBody app={app} /></Panel>; }

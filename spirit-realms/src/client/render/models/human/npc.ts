@@ -1,10 +1,11 @@
 /** NPC 与夺宝者的扮相：在 NpcDef.look(帽饰/袍色/色相)之上，为每位角色定下体貌、发须与随身物 */
-import type { NpcDef } from '../../../../shared/types';
+import { avatarOf, type Avatar } from '../../../../shared/avatar';
+import type { NpcDef, PlayerSave } from '../../../../shared/types';
 import { hsl, hslHex, lum, mix } from '../gear/mesh';
 import { FEM_HAIR, SKINS, outfitOf, type Hat, type Outfit } from './body';
 import type { FaceSpec } from './face';
 
-export interface Guise { o: Outfit; hold?: string; face: FaceSpec }
+export interface Guise { av?: Avatar; o: Outfit; hold?: string; face: FaceSpec }
 interface Spec { fem?: 1; skin: number; hair: string; style: number; robe: number; under: string; acc: string; trim?: string; beard?: Outfit['beard']; extra?: Outfit['extra']; cape?: string; hold?: string; tall?: number; old?: 1; iris?: string }
 const S: Record<string, Spec> = {
   npc_qingxuan: { skin: 0, hair: '#e9eef2', style: 5, robe: 1, under: '#ffffff', acc: '#7fb8c8', beard: 'long', hold: '@whisk', tall: 1.05, old: 1, iris: '#4a8aa8' },
@@ -28,7 +29,9 @@ export function guiseOf(d: NpcDef): Guise {
   return { o, hold: s.hold, face: { iris: s.iris ?? s.acc, brow: s.old ? '#c8d0d4' : s.hair, skin: o.skin, fem: o.fem, old: !!s.old, bot } };
 }
 /** 夺宝者：同一套玩家外观压暗，配头巾/兜帽、蒙面或鬼面、破披风与伤疤 */
-export function raiderOf(l: { hue: number; hair: number; skin: number; robe: number }): Guise {
+export function raiderOf(l: PlayerSave['look']): Guise {
   const b = outfitOf(l), k = (l.hue | 0) % 5, red = ['#a8323c', '#7a2f5a', '#b8562a', '#4a3a6a', '#8a2a2a'][k], o: Outfit = { ...b, main: mix(b.main, '#1f1a26', 0.55), dark: '#17131d', under: '#3a3038', acc: red, trim: '#c9ced6', robe: (l.robe | 0) % 2 ? 2 : 0, hat: k === 1 || k === 3 ? 'hood' : 'bandana', mask: k === 0 || k === 3 ? 'oni' : 'cloth', cape: mix(red, '#120d14', 0.45), extra: 'scars', fem: FEM_HAIR[(l.hair | 0) % 8] };
-  return { o, face: { iris: ['#ff5a4a', '#ffb03a', '#c8ff5a', '#d07aff', '#ff8a3a'][k], brow: o.hair, skin: o.skin, fem: o.fem, scar: k !== 1 } };
+  const av = avatarOf(l), iris = ['#ff5a4a', '#ffb03a', '#c8ff5a', '#d07aff', '#ff8a3a'][k];
+  av.k = { ...av.k, hair: mix(av.k.hair || b.hair, o.dark, .48), main: o.main, sub: o.dark, trim: red, iris }; av.f.mark = k === 1 ? 0 : 3; av.n = 'npc-raider-' + (k === 0 || k === 3 ? 'a' : 'b');
+  return { o, av, face: { iris, brow: o.hair, skin: o.skin, fem: o.fem, scar: k !== 1 } };
 }

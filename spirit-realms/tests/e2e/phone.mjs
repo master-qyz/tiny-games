@@ -25,6 +25,16 @@ export class Phone extends Player {
   async tap(sel, text, o = {}) { const r = await this.spot(sel, text, o); await this.tapAt(r.x, r.y, o.hold ?? 60); await sleep(o.after ?? 250); return r; }
   // ── 摇杆与视角 ──
   async stick(x, y) { const v = this.p.viewportSize(); if (!this.pts.has(1)) { const b = await this.ev(() => { const r = document.querySelector('.tl-base').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width / 2]; }); this.base = b; await this.press(1, b[0], b[1]); } const [a, b, R] = this.base; await this.drag(1, Math.max(2, a + x * R), Math.min(v.height - 2, b - y * R)); }
+  /** 快捷格每页三枚，沿排列方向滑到目标页。 */
+  async hotSlot(i) {
+    const sel = `.hb[data-slot="${i}"]`;
+    for (let n = 0; n < 3; n++) {
+      if (await this.p.locator(sel).isVisible()) return this.tap(sel, undefined, { still: true });
+      const r = await this.spot('.hb:not([hidden])', undefined, { still: true }), { width, height } = this.p.viewportSize();
+      await this.press(6, r.x, r.y); await this.drag(6, r.x - (width > height ? 32 : 0), r.y - (width > height ? 0 : 32), 3); await this.lift(6); await sleep(160);
+    }
+    throw new Error('未翻到快捷格 ' + (i + 1));
+  }
   async unstick() { await this.lift(1); }
   /** 右半边拖动转视角。横屏的起手处避开右下那圈幻技键，按在键上是转不动的 */
   async swipe(dx, dy, n = 5) { const v = this.p.viewportSize(), x0 = v.width * (dx > 0 ? 0.5 : v.width > v.height ? 0.64 : 0.8), y0 = v.height * 0.45; await this.press(2, x0, y0); await this.drag(2, x0 + dx, y0 + dy, n); await this.lift(2); }
@@ -47,14 +57,14 @@ export class Phone extends Player {
   async holdKey(sel, ms, until) { const r = await this.spot(sel, undefined, { still: true }); await this.press(3, r.x, r.y); const t0 = Date.now(); try { while (Date.now() - t0 < ms) { if (until && await until()) return true; await sleep(120); } return !until; } finally { await this.lift(3); } }
   hold(ms, until) { return this.holdKey('.tb.atk', ms, until); }
   async close() { for (let i = 0; i < 4 && (await this.me()).panel; i++) { await this.tap('#ui button', '关闭', { ms: 1500 }).catch(() => this.p.keyboard.press('Escape')); await sleep(250); } }
-  async begin(name = '手机') { await this.tap('.title .mi', '开始游戏', { ms: 30000 }); await this.p.getByText('踏入灵境').first().waitFor({ timeout: 20000 }); const b = this.p.locator('#ui input:not([type]), #ui input[type=text]').first(); if (await b.count()) await b.fill(name); await this.tap('#ui button', '踏入灵境'); await this.ready(); }
+  async begin(name = '手机') { await this.tap('.title .mi', '开始游戏', { ms: 30000 }); await this.p.locator('.create .pri').waitFor({ timeout: 20000 }); if (await this.p.locator('.cr-next').isVisible()) await this.tap('.cr-next', '入世'); await this.p.getByText('踏入灵境').first().waitFor({ timeout: 20000 }); const b = this.p.locator('#ui input:not([type]), #ui input[type=text]').first(); if (await b.count()) await b.fill(name); await this.tap('#ui button', '踏入灵境'); await this.ready(); }
   /** HUD 与面板里能点的东西：尺寸、是否出屏、是否压进安全区、互相重叠 */
   audit(min = 38, inset = { top: 0, left: 0, right: 0, bottom: 0 }) {
     return this.ev(([min, q]) => {
       const W = innerWidth, H = innerHeight, l = [], out = [], top = [...document.querySelectorAll('#ui .layer')].pop(); const name = e => e.classList.contains('tl-base') ? '摇杆' : (e.getAttribute('aria-label') || e.innerText?.replace(/\s+/g, ' ').trim().slice(0, 12) || e.className) + '';
       for (const e of document.querySelectorAll('#ui button, #ui [role=button], #ui .hud .on, #ui .tb, #ui .node, #ui .core, #ui .combo, #ui .hb, #ui .cell, #ui select, #ui input, .tl-on .tl-k, .tl-on .tl-base')) { if (top && !top.contains(e)) continue; const s = getComputedStyle(e), b = e.getBoundingClientRect(); if (s.visibility === 'hidden' || s.pointerEvents === 'none' || !b.width || !b.height || +s.opacity < 0.05) continue; const x = b.x + b.width / 2, y = b.y + b.height / 2, t = document.elementFromPoint(x, y); if (!t || !(e === t || e.contains(t) || t.contains(e))) { if (x > 0 && y > 0 && x < W && y < H && t && !e.closest('.scroll, .grid') && t.closest('#ui')) out.push(`遮挡 ${name(e)} ← ${(t.getAttribute('class') || t.tagName).slice(0, 30)}`); continue; } if (l.some(o => o.e.contains(e) || e.contains(o.e))) continue; l.push({ e, b, n: name(e) }); }
       for (const { e, b, n } of l) { if (b.width < min || b.height < min) out.push(`小 ${n} ${b.width.toFixed(0)}×${b.height.toFixed(0)}`); const roll = !!e.closest('.scroll, .cats'); if (b.width < W * 0.9 && (b.left < q.left - 1 || (!roll && (b.right > W - q.right + 1 || b.top < q.top - 1 || b.bottom > H - q.bottom + 1)))) out.push(`越界 ${n} ${[b.left, b.top, b.right, b.bottom].map(Math.round)}`); }
-      for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i].b, b = l[j].b, round = e => getComputedStyle(e).borderRadius.includes('50%'); let o = Math.min(a.right, b.right) - Math.max(a.left, b.left), v = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (round(l[i].e) && round(l[j].e)) { const d = (a.width + b.width) / 2 - Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2); o = v = d; } if (o > 3 && v > 3) out.push(`重叠 ${l[i].n} × ${l[j].n} ${Math.min(o, v).toFixed(0)}`); }
+      for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const pane = e => e.closest('.page-right') ? 2 : e.closest('.page-main') ? 1 : 0; if (pane(l[i].e) + pane(l[j].e) === 3) continue; /* 竖屏抽屉本来就盖住列表的下沿 */ const a = l[i].b, b = l[j].b, round = e => getComputedStyle(e).borderRadius.includes('50%'); let o = Math.min(a.right, b.right) - Math.max(a.left, b.left), v = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (round(l[i].e) && round(l[j].e)) { const d = (a.width + b.width) / 2 - Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2); o = v = d; } if (o > 3 && v > 3) out.push(`重叠 ${l[i].n} × ${l[j].n} ${Math.min(o, v).toFixed(0)}`); }
       return out;
     }, [min, inset]);
   }

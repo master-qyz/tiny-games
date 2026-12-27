@@ -22,6 +22,7 @@
 | c | 字段 | 说明 |
 |---|---|---|
 | join | name pid look room? password? | 联机 room 必填（5 位房间码）。同一 pid 再次登录会顶掉旧连接 |
+| setLook | look | 仅更改自己的外观。每秒至多一次，按 cleanLook 校验后保存，通过 self.profile、ents 和 party 同步 |
 | ping | t | 立即回 `pong{t}` |
 | move | x y z rot a seq | 预测位置上报；越界或过快回 `move{why:'correct'}` |
 | attack / cast | aim，key | 见 FX.md 第 5 节。key：weapon armor wing relic combo ult |
@@ -133,7 +134,7 @@ NPC 不走 open，而是 `dialog {npc, lines, quests:{id,state:new|active|ready}
 - `self`：只含变化的分区，按键覆盖。`loadout.slots`=已解锁槽位；`loadout.compiled` 为编译结果（技能、共鸣、羁绊、合体技）；`realm`=`RealmHud|null`，每秒至少一次。
 - `RealmHud.squads` 顺序：己方、敌对玩家、夺宝者。`beasts` 与 `caught` 同序。`extracting` 仅引导期间存在。
 - `realmEnd`：结算。`lost` 为遗落物，`reason` 仅失败时有。断线期间判负的，会在上线时补发一次。
-- `party`：每秒一次，含自己。身处秘境且与你不同队者 `world:'realm'`、坐标为 0。
+- `party`：每秒一次，含自己。身处秘境且与你不同队者 `world:'realm'`、坐标为 0。 入队和换装时额外下发成员的 `look`，其余刷新沿用同一 pid 最近的外观。
 - `chat`：`sys:true` 为系统行，`from` 为 `系统`、`调试` 或空串。
 - `loot`：拾取提示，可能含 `id:'jade'`（灵玉，非物品）。
 - `discover.kind`：reaction resonance species world combo。

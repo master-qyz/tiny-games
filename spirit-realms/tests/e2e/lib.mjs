@@ -135,7 +135,7 @@ export class Player {
   async close() { for (let i = 0; i < 4 && (await this.me()).panel; i++) { await this.key('Escape'); await sleep(350); } }
   /** 标题 → 新建存档 → 进入世界 */
   async begin(name = '试玩') {
-    const p = this.p; await p.getByText('开始游戏').first().click({ timeout: 30000 }); const go = p.getByText('踏入灵境').first(); await go.waitFor({ timeout: 20000 }); const box = p.locator('#ui input[type=text], #ui input:not([type])').first(); if (await box.count()) await box.fill(name); await go.click(); await this.ready();
+    const p = this.p; await p.getByText('开始游戏').first().click({ timeout: 30000 }); await p.locator('.create .pri').waitFor({ timeout: 20000 }); if (await p.locator('.cr-next').isVisible()) await p.locator('.cr-next').click(); const go = p.getByText('踏入灵境').first(); await go.waitFor({ timeout: 20000 }); const box = p.locator('#ui input[type=text], #ui input:not([type])').first(); if (await box.count()) await box.fill(name); await go.click(); await this.ready();
   }
   /** 等世界载入完、墨幕揭开 */
   ready(ms = 60000) { return this.until(() => { const a = window.__app; return a.store.info && a.store.vit.value && !a.world.loading && !a.engine.veiled && !document.querySelector('.veil'); }, null, ms, '进入世界'); }

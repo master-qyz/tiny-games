@@ -6,9 +6,9 @@ import { ELEMENT_INFO } from '../../../shared/data/elements';
 import { STATUS_NAME } from '../../../shared/morph/compile';
 import { xpToNext } from '../../../shared/formulas';
 import { MAX_LV } from '../../../shared/constants';
-import { cx } from '../kit';
+import { cx, Sticker, tipProps } from '../kit';
 import { Ico } from '../icons';
-import { useFace } from '../stage';
+import { PlayerFace, useFace } from '../stage';
 import { compact } from '../local';
 
 /** 状态印：单字 + 颜色；bad=减益 */
@@ -27,16 +27,21 @@ function Gauge({ k, v, max, shield, label }: { k: string; v: number; max: number
   return <div class={cx('g', k)}><s style={{ transform: `scaleX(${r})` }} /><i style={{ transform: `scaleX(${r})` }} />{shield ? <u style={{ width: Math.min(100, shield / (max || 1) * 100) + '%' }} /> : null}{label && <span>{label}</span>}</div>;
 }
 export function Vitals({ app }: { app: App }) {
-  const s = app.store, v = s.vit.value, p = s.profile.value, face = useFace(p?.look), small = compact.value; if (!v || !p) return null;
-  const xp = p.lv >= MAX_LV ? 1 : p.xp / xpToNext(p.lv), hot = v.temp > 32, cold = v.temp < 10, hpr = v.hp / (v.maxHp || 1), C = 2 * Math.PI * 31;
-  return <div class={cx('vitals', hpr < 0.3 && 'low')}>
-    <button class="face on" onClick={() => app.ui.open('beasts')} aria-label="角色与灵兽"><svg viewBox="0 0 68 68"><circle cx="34" cy="34" r="31" class="t" /><circle cx="34" cy="34" r="31" class="x" opacity={xp > 0.01 ? 1 : 0} stroke-dasharray={`${C * xp} ${C}`} /></svg>{face ? <img src={face} alt="" draggable={false} /> : <span class="ph">{p.name[0] ?? '灵'}</span>}<b class="lv">{p.lv}</b></button>
+  const s = app.store, v = s.vit.value, p = s.profile.value, face = useFace(p?.look);
+  if (!v || !p) return null;
+  const hot = v.temp > 32, cold = v.temp < 10;
+  const info = `${p.name}　${p.lv}级　经验 ${p.lv >= MAX_LV ? '已满' : p.xp + '/' + xpToNext(p.lv)}　生命 ${v.hp}/${v.maxHp}　灵力 ${v.sp}/${v.maxSp}　体力 ${v.st}/${v.maxSt}　饱食 ${v.hunger}　${Math.round(v.temp)}℃`;
+  return <div class={cx('vitals', v.hp < .3 * v.maxHp && 'low')}>
+    <button class="face on" onClick={() => app.ui.open('beasts')} aria-label="角色与灵兽" aria-description={info} {...tipProps(() => info)}>
+      <i>{face ? <Sticker src={face} size={70} /> : p.name[0]}</i><b class="lv num">{p.lv}</b>
+    </button>
     <div class="bars">
-      {!small && <div class="nm"><b>{p.name}</b></div>}
-      <Gauge k="hp" v={v.hp} max={v.maxHp} shield={v.shield} label={`${v.hp}${v.shield ? `+${v.shield}` : ''} / ${v.maxHp}`} />
-      <Gauge k="sp" v={v.sp} max={v.maxSp} label={`${v.sp} / ${v.maxSp}`} />
-      <Gauge k="st" v={v.st} max={v.maxSt} />
-      <div class="env"><span class={cx(v.hunger < 20 && 'warn')}><Ico id="food" size={15} />{v.hunger}</span><span class={cx(hot && 'hot', cold && 'cold')}><Ico id="temp" size={15} />{Math.round(v.temp)}℃{hot ? ' 酷热' : cold ? ' 严寒' : ''}</span></div>
+      <Gauge k="hp" v={v.hp} max={v.maxHp} shield={v.shield} />
+      <b class="health num outline">{v.hp}{v.shield ? '+' + v.shield : ''}</b>
+      <Gauge k="sp" v={v.sp} max={v.maxSp} />
+      {v.st < v.maxSt && <Gauge k="st" v={v.st} max={v.maxSt} />}
+      <div class="env">{v.hunger < 30 && <span aria-label="饱食"><Ico id="food" />{v.hunger}</span>}
+        {(cold || hot) && <span class={cold ? 'cold' : ''} aria-label={hot ? '酷热' : '严寒'}><Ico id="temp" />{Math.round(v.temp)}℃</span>}</div>
     </div>
   </div>;
 }
@@ -45,5 +50,5 @@ export function Allies({ app }: { app: App }) {
   const s = app.store, here = s.world.value?.key, w = (p: { downed?: boolean; world: string }) => p.world !== here ? 2 : p.downed ? 0 : 1;
   // 地方有限：倒地的排最前，其次是同处一地的；秘境里只列同来的人
   const l = s.party.value.filter(p => p.id !== s.you && (!s.realm.value || p.world === here)).sort((a, b) => w(a) - w(b)); if (!l.length) return null;
-  return <div class="allies">{l.slice(0, compact.value ? 3 : 9).map(p => <div key={p.pid} class={cx('ally', p.downed && 'down')}><b>{p.name}</b><i>{p.lv}</i><div class="g hp"><i style={{ transform: `scaleX(${p.hp})` }} /></div><em>{p.downed ? '倒地' : p.world === here ? '' : p.world.startsWith('realm') ? '秘境' : getWorld(p.world)?.name ?? ''}</em></div>)}</div>;
+  return <div class="allies">{l.slice(0, compact.value ? 3 : 9).map(p => <div key={p.pid} class={cx('ally', p.downed && 'down')}><PlayerFace look={p.look ?? s.ents.get(p.id)?.v.look} /><b>{p.name}</b><i>{p.lv}</i><div class="g hp"><i style={{ transform: `scaleX(${p.hp})` }} /></div><em>{p.downed ? '倒地' : p.world === here ? '' : p.world.startsWith('realm') ? '秘境' : getWorld(p.world)?.name ?? ''}</em></div>)}</div>;
 }

@@ -5,7 +5,8 @@ import { EXPOSURE, LUX, SEE, see } from './world/shading';
 import type { Ctx, Engine } from '../contract';
 
 export type Quality = 'low' | 'mid' | 'high';
-const PR: Record<Quality, number> = { low: 1, mid: 1.5, high: 2 };
+/** 各档每 CSS 像素画几个点。手机屏密，流畅档也从 1.5 起步，免得发糊；带不动时由 AutoRes 往下降 */
+const PR: Record<Quality, number> = { low: typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches ? 1.5 : 1, mid: 1.5, high: 2 };
 const TRI = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); return g; };
 const VS = 'varying vec2 vUv; void main(){ vUv = position.xy * .5 + .5; gl_Position = vec4( position.xy, 0., 1. ); }';
 const pass = (fs: string, uniforms: Record<string, THREE.IUniform>, o: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...o });

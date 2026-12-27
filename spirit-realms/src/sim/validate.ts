@@ -1,6 +1,7 @@
 /** 命令形状校验：联机时客户端不可信，任何字段类型不符直接丢弃。n=有限数 i=整数 s=字符串(≤64) S=长文本(≤200) b=布尔 a=Aim ?=可选 */
 import type { Cmd } from '../shared/protocol';
 const T: Record<Cmd['c'], Record<string, string>> = {
+  setLook: { look: 'o' },
   join: { name: 's', pid: 's', look: 'o', room: 's?', password: 's?' }, ping: { t: 'n' },
   move: { x: 'n', y: 'n', z: 'n', rot: 'n', a: 's', seq: 'i' }, attack: { aim: 'a' }, cast: { key: 's', aim: 'a' }, dodge: { rot: 'n' },
   interact: { id: 'i', act: 's?', arg: 'v?' }, useItem: { slot: 'i', aim: 'a' }, tool: { item: 's', aim: 'a' },
@@ -16,7 +17,7 @@ function ok(t: string, v: unknown): boolean {
   if (t.endsWith('?')) { if (v === undefined || v === null) return true; t = t.slice(0, -1); }
   switch (t) {
     case 'n': return num(v); case 'i': return num(v) && Number.isInteger(v); case 's': return str(v, 64); case 'S': return str(v, 200); case 's0': return v === null || str(v, 64); case 'b': return typeof v === 'boolean'; case 'v': return num(v) || str(v, 64);
-    case 'o': return !!v && typeof v === 'object' && Object.values(v).every(num) && Object.keys(v).length < 9;
+    case 'o': return !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length < 9 && Object.entries(v).every(([k, x]) => k === 'av' || num(x));
     case 'a': { const a = v as Record<string, unknown>; return !!a && typeof a === 'object' && num(a.x) && num(a.y) && num(a.z) && num(a.rot) && num(a.pitch) && (a.target === undefined || a.target === null || num(a.target)); }
   }
   return false;

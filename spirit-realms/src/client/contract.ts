@@ -36,10 +36,11 @@ export interface WorldView {
   sunDir: THREE.Vector3; daylight: number;
 }
 /** 模型动画输入 */
-export interface AnimState { anim: AnimName; speed: number; t: number; cast?: { anim: CastAnim; t: number; dur: number; combo?: number }; hurt?: number; look?: number; pitch?: number; airborne?: boolean; /** 濒死待援：人物跪地支撑 */ downed?: boolean }
+export interface AnimState { anim: AnimName; sitting?: boolean; speed: number; t: number; cast?: { anim: CastAnim; t: number; dur: number; combo?: number }; hurt?: number; look?: number; pitch?: number; airborne?: boolean; /** 濒死待援：人物跪地支撑 */ downed?: boolean }
 export interface Model { root: THREE.Object3D; height: number; radius: number; update(dt: number, s: AnimState): void; dispose(): void; /** 受击/状态变色 */ flash?(color: string, dur: number): void; tint?(color: string | null, k: number): void; /** 抖动淡出 1=实 0=不可见：挡住镜头时用 */ fade?(k: number): void }
 export interface BeastModel extends Model { sp: string }
 export interface HumanModel extends Model {
+  recolor?(look: PlayerSave['look']): boolean;
   setGear(g: GearView): void;                             // 与旧值比较，只更新变化的部位，并播放幻化动画
   setHold(item: string | null): void;                     // 手持工具
   morphIn(slot: ActiveSlot, el: Element, grand?: boolean): void;
@@ -47,7 +48,7 @@ export interface HumanModel extends Model {
   anchors: Record<'handR' | 'handL' | 'back' | 'head' | 'chest' | 'relic', THREE.Object3D>;
 }
 export type CreateBeast = (sp: string, o?: { shiny?: boolean; mut?: string; scale?: number; boss?: boolean; lod?: 0 | 1 }) => BeastModel;
-export type CreateHuman = (look: PlayerSave['look'], o?: { npc?: string; /** 建模头：'b-girl' | 'a-girl'，可带发色肤色 'b-girl,#5a7fd8,#d9a078'；空串=旧头；缺省随全局设定(bustUse) */ bust?: string }) => HumanModel;
+export type CreateHuman = (look: PlayerSave['look'], o?: { npc?: string; beforeSwap?: () => void; /** 建模头：'b-girl' | 'a-girl'，可带发色肤色 'b-girl,#5a7fd8,#d9a078'；空串=旧头；缺省随全局设定(bustUse) */ bust?: string }) => HumanModel;
 export type CreateGear = (slot: ActiveSlot, sp: string, shiny?: boolean) => { root: THREE.Object3D; update(dt: number, s: AnimState): void; dispose(): void };
 /** 静态/半静态物件：资源点、建筑、作物、箱子、掉落、门户、平台、NPC 以外的一切 */
 export type CreateProp = (v: EntView) => { root: THREE.Object3D; height: number; update?(dt: number, v: EntView): void; refresh?(v: EntView): void; hit?(el?: Element): void; /** 眼下任务正要采的：脚下添一圈光 */ mark?(on: boolean): void; dispose(): void };
@@ -79,6 +80,7 @@ export interface Controller {
 /** 控制器状态信号；快捷栏选中格见 store.hotSel。按键容器请带 data-touch-keys 属性，否则触屏模式下输入模块会自行绘制兜底技能键 */
 export interface CtlHud {
   mode: Signal<'normal' | 'tool' | 'item' | 'throw' | 'build' | 'demolish'>;   // tool/item=快捷栏选中工具/可用物品；throw=正在瞄准投掷
+  lockId?: Signal<number>;                              // 手动锁定，区别于准星扫过
   target: Signal<number>;                                  // 准星锁定的单位 id，0=无
   focus: Signal<{ id: number; label: string; note?: string; acts: { key: string; act?: string; label: string }[] } | null>;   // 与 ctl.focus 同步，note=补充说明
   hold: Signal<number>;                                    // 长按进度 0..1（次动作/持续采集）

@@ -11,7 +11,7 @@ import type { Template } from './models/beast/build';
 import type { Animator } from './models/beast/anim';
 import { gearShot } from './models/gear/shot';
 
-const OUT = 128, SS = 256;
+const OUT = 128, SS = 384, CUT = 256;
 interface Bench { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; rim: THREE.DirectionalLight; cv: HTMLCanvasElement; g: CanvasRenderingContext2D }
 let bench: Bench | null = null, idle = 0, tail: Promise<unknown> = Promise.resolve(); const cache = new Map<string, Promise<string>>();
 const open = (): Bench => {
@@ -34,8 +34,26 @@ const shadow = (g: CanvasRenderingContext2D, el: Element, src: HTMLCanvasElement
 /** 物体画完就释放，着色器会跟着被删，下一张又得重编（占去出图的大半时间）；多记一次引用，留到工作台关闭 */
 const kept = new WeakSet<object>(), keep = (r: THREE.WebGLRenderer) => { for (const p of (r.info.programs ?? []) as unknown as { usedTimes: number }[]) if (!kept.has(p)) { kept.add(p); p.usedTimes++; } };
 /** 渲染一件物体到 128px 头像：aim 负责摆放相机，deep 压暗底色(衬浅色器物)。物体由调用方释放 */
-export const snapshot = (obj: THREE.Object3D, el: Element, aim: (cam: THREE.PerspectiveCamera) => void, shade?: boolean, deep = 0): string => {
-  const b = open(); b.rim.color.set(ELEMENT_INFO[el].soft); b.scene.add(obj); try { aim(b.cam); b.cam.updateProjectionMatrix(); b.cam.updateMatrixWorld(); b.r.render(b.scene, b.cam); keep(b.r); if (shade) { shadow(b.g, el, b.r.domElement); return b.cv.toDataURL('image/png'); } backdrop(b.g, el, deep); b.g.save(); b.g.shadowColor = 'rgba(10,8,24,.5)'; b.g.shadowBlur = 7; b.g.shadowOffsetY = 2; b.g.drawImage(b.r.domElement, 0, 0, OUT, OUT); b.g.restore(); return b.cv.toDataURL('image/png'); } finally { b.scene.remove(obj); }
+/** 贴纸要整只露全：先拉远照一张量出轮廓，再把投影平移缩放到刚好放下，翅膀和尾巴都不被画布切掉 */
+const PEEK = 128, fitM = new THREE.Matrix4(); let peek: CanvasRenderingContext2D | null = null;
+const fitted = (b: Bench) => {
+  const far = 4, P = b.cam.projectionMatrix; P.premultiply(fitM.makeScale(1 / far, 1 / far, 1)); b.r.render(b.scene, b.cam);
+  peek ??= Object.assign(document.createElement('canvas'), { width: PEEK, height: PEEK }).getContext('2d', { willReadFrequently: true })!; peek.clearRect(0, 0, PEEK, PEEK); peek.drawImage(b.r.domElement, 0, 0, PEEK, PEEK);
+  const px = peek.getImageData(0, 0, PEEK, PEEK).data; let x0 = PEEK, x1 = -1, y0 = PEEK, y1 = -1;
+  for (let y = 0; y < PEEK; y++) for (let x = 0; x < PEEK; x++) if (px[(y * PEEK + x) * 4 + 3] > 12) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) return void P.premultiply(fitM.makeScale(far, far, 1));
+  const cx = (x0 + x1 + 1) / PEEK - 1, cy = 1 - (y0 + y1 + 1) / PEEK, k = 1 / (Math.max(x1 - x0, y1 - y0) / PEEK + 2.4 / PEEK);
+  P.premultiply(fitM.makeTranslation(-cx, -cy, 0)).premultiply(fitM.makeScale(k, k, 1));
+};
+export const snapshot = (obj: THREE.Object3D, el: Element, aim: (cam: THREE.PerspectiveCamera) => void, shade?: boolean, deep = 0, cutout = false): string => {
+  const b = open(); b.rim.color.set(ELEMENT_INFO[el].soft); b.scene.add(obj); try { aim(b.cam); b.cam.updateProjectionMatrix(); b.cam.updateMatrixWorld(); if (cutout) fitted(b); b.r.render(b.scene, b.cam); keep(b.r);
+    // 贴纸只留透明通道里的主体，尺寸也大一档，放大到详情栏仍清楚。
+    if (cutout) {
+      const cv = document.createElement('canvas'), g = cv.getContext('2d')!; cv.width = cv.height = CUT; g.imageSmoothingQuality = 'high'; g.drawImage(b.r.domElement, 0, 0, CUT, CUT);
+      if (shade) { g.globalCompositeOperation = 'source-in'; g.fillStyle = '#17153b'; g.fillRect(0, 0, CUT, CUT); }
+      return cv.toDataURL();
+    }
+    if (shade) { shadow(b.g, el, b.r.domElement); return b.cv.toDataURL('image/png'); } backdrop(b.g, el, deep); b.g.save(); b.g.shadowColor = 'rgba(10,8,24,.5)'; b.g.shadowBlur = 7; b.g.shadowOffsetY = 2; b.g.drawImage(b.r.domElement, 0, 0, OUT, OUT); b.g.restore(); return b.cv.toDataURL('image/png'); } finally { b.scene.remove(obj); }
 };
 /** 先让着色器异步编译好再出图，避免首批图标卡住主线程 */
 export const warmShot = async (obj: THREE.Object3D): Promise<void> => { const b = open(); if (!b.r.extensions.has('KHR_parallel_shader_compile')) return; b.scene.add(obj); const p = b.r.compileAsync(b.scene, b.cam); b.scene.remove(obj); await p; };
@@ -56,12 +74,12 @@ export const beastPortrait = async (sp: string, shiny?: boolean, shade?: boolean
       m.root.rotation.y = 0; m.root.updateMatrixWorld(true); m.an.seed(o.ph ?? 1.35); for (let i = 0; i < 14; i++) { m.update(.05, S); m.an.seed(o.ph ?? 1.35); } m.root.traverse(x => { if ((x as THREE.Points).isPoints) x.visible = false; }); m.root.updateMatrixWorld(true); await warmShot(m.root);
       // 取景：以头为主，体型越圆越趋近全身
       const F = T.face, H = m.height, R0 = bx.copy(T.box).getSize(v).length() * .5, k = Math.min(1, F.r * 2.5 / R0), half = Math.min(R0 * .8, Math.max(F.r * 2.15, H * .3)) / (o.k ?? 1) * (shade ? 1.45 : 1); bx.getCenter(c); c.y = Math.max(c.y, H * .5); d.fromArray(F.c); c.lerp(d, 1 - k * k * .55); c.y += F.r * (o.dy ?? -.12); const yaw = o.yaw ?? .62, pitch = o.pitch ?? .13;
-      return snapshot(m.root, def.element, cam => { const D = half / Math.tan(cam.fov * Math.PI / 360); cam.near = D * .2; cam.far = D * 4; v.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)); cam.position.copy(c).addScaledVector(v, D); cam.lookAt(c); if (o.dx) cam.translateX(-o.dx * F.r); }, shade);
+      return snapshot(m.root, def.element, cam => { const D = half / Math.tan(cam.fov * Math.PI / 360); cam.near = D * .2; cam.far = D * 4; v.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)); cam.position.copy(c).addScaledVector(v, D); cam.lookAt(c); if (o.dx) cam.translateX(-o.dx * F.r); }, shade, 0, true);
     } finally { m.dispose(); }
   });
 };
 
 /** 幻化装备缩略图：与灵兽头像同一工作台、同一套元素色底 */
 export const gearPortrait = async (sp: string, slot: ActiveSlot, shiny?: boolean): Promise<string> => {
-  const def = getSpecies(sp); if (!def) return ''; return queueShot(`g:${sp}:${slot}:${shiny ? 1 : 0}`, async () => { const s = gearShot(slot, sp, !!shiny); try { await warmShot(s.obj); return snapshot(s.obj, def.element, s.aim, false, 0.85); } finally { s.dispose(); } });
+  const def = getSpecies(sp); if (!def) return ''; return queueShot(`g:${sp}:${slot}:${shiny ? 1 : 0}`, async () => { const s = gearShot(slot, sp, !!shiny); try { await warmShot(s.obj); return snapshot(s.obj, def.element, s.aim, false, 0, true); } finally { s.dispose(); } });
 };

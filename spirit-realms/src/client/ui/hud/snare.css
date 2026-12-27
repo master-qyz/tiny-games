@@ -1,10 +1,10 @@
-/* 「收服」键：朱砂印。挂在 .pad 里，圆心相对普攻键（右上方，拇指一挑就到） */
-:where(.hud) .snare{position:absolute;left:66px;top:-43px;width:60px;height:60px;margin:-30px;border-radius:50%;display:grid;place-content:center;justify-items:center;gap:1px;background:var(--verm);color:#fff6e4;text-shadow:0 1px 2px #5a1509;box-shadow:0 0 0 2px #0a1b1cb0,0 0 14px #ff7a5a99;touch-action:none;cursor:pointer;z-index:1;animation:snare-in .2s ease-out}
-:where(.hud) .snare.down{filter:brightness(1.25);transform:scale(.94)}
-:where(.hud) .snare svg{position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke-width:4;pointer-events:none}:where(.hud) .snare .t{stroke:#5d1c10}:where(.hud) .snare .p{stroke:var(--o);transition:stroke-dasharray .2s}
-:where(.hud) .snare b{position:relative;font:600 14px/1 var(--title);letter-spacing:.06em}:where(.hud) .snare strong{position:relative;font:700 17px/1 system-ui,sans-serif;color:var(--o)}:where(.hud) .snare span{position:relative;display:flex;align-items:center;gap:2px;font:600 12px/1 system-ui,sans-serif;height:14px}
-:where(.hud) .snare em{position:relative;font:500 12px/1.2 system-ui,sans-serif}:where(.hud) .snare .dots{position:relative;display:flex;gap:4px;margin-top:4px}:where(.hud) .snare .dots u{width:7px;height:7px;border-radius:50%;background:#ffffff40}:where(.hud) .snare .dots u.ok{background:var(--gold)}
-/* 把握大小：足、可、险 */:where(.hud) .snare.hi{--o:#c9ffb8}:where(.hud) .snare.mid{--o:#ffe08a}:where(.hud) .snare.lo{--o:#ffd3c4}
-/* 契符已出手：收起光芒，点了也不会再投 */:where(.hud) .snare.busy{background:#17332fe6;box-shadow:0 0 0 2px #0a1b1cb0}:where(.hud) .snare.busy .t{stroke:#0a1b1c}:where(.hud) .snare.busy b{font-size:13px;letter-spacing:0}
-/* 没有契符、囊满：灰掉，点了会说明 */:where(.hud) .snare.none,:where(.hud) .snare.full{background:#55635e;color:#e3e6da;text-shadow:none;box-shadow:0 0 0 2px #0a1b1cb0}:where(.hud) .snare.none .t,:where(.hud) .snare.full .t{stroke:#3a4743}
-@keyframes snare-in{from{opacity:0;transform:scale(.4)}70%{transform:scale(1.12)}}
+.hud .snare,.snare-note{position:absolute;left:50%;translate:-50%;bottom:46px;font:400 31px/1 var(--title);animation:appear .28s var(--pop),hop .7s .28s infinite alternate;touch-action:none}
+.snare{width:192px;height:58px;isolation:isolate}.snare .burst{inset:-29% -20%;width:135%;height:158%;z-index:-2}
+.capture-title{position:absolute;inset:0;display:flex;align-items:center;padding-left:41px;background:linear-gradient(101deg,var(--sun) 61%,var(--ink) 61%);border-radius:10px 6px 12px 12px;box-shadow:0 0 0 2.5px white;transform:skew(-6deg)}
+.snare .portrait{position:absolute;left:-28px;top:-25px;rotate:-7deg}.snare .key{position:absolute;left:60%;top:-14px;font-size:18px}.snare strong{position:absolute;right:10px;top:22%;color:var(--sun)}.snare small{font-size:max(11px,.62em)}
+.hud .snare-note{font-size:18px;animation:none}
+.hud.touch :is(.snare,.snare-note){left:-55px;bottom:131px;translate:-50% 50%;font-size:15px}.hud.touch .snare{width:48px;height:48px;border-radius:50%}
+.touch .snare .burst{inset:-17%;width:134%;height:134%}.touch .snare .portrait{left:12%;top:3%}.touch .snare>.sticker{position:absolute;bottom:10%;left:-6%;rotate:-10deg}.touch .snare strong{right:-4%;top:auto;bottom:-4%;paint-order:stroke;-webkit-text-stroke:4px var(--ink)}
+.hud.touch.tall :is(.snare,.snare-note){left:7px;bottom:201px}.hud.touch.tall .snare{width:50px;height:50px}
+.hud .snare-note .key{margin-right:.4em}
+.hud.touch .snare.off{animation:none;background:var(--ink);border:2px solid white;display:grid;place-items:center;opacity:.92}.snare.off>.sticker{position:static!important;filter:grayscale(1);rotate:-8deg}.snare.off small{position:absolute;left:50%;bottom:-9px;translate:-50%;white-space:nowrap;padding:1px 6px;border-radius:7px;background:var(--coral);color:white;font:400 12px/1.3 var(--label)}

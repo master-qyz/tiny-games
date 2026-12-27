@@ -1,4 +1,20 @@
-# 人物头部模型的源文件
+# 人物模型的源文件
+
+## 现用：模块化人物（`avatar/`）
+
+玩家的体型、脸、发型、上衣、下装、鞋、披肩、手部、腰饰各是一件，任意搭配；14 位 NPC 是整身一件，夺宝者用玩家部件加两件配饰。
+
+- `avatar/SPEC.md`：骨架、姿势、分层厚度、权重、面数等约定。新做一件衣服先读它，否则混搭会穿模。
+- `avatar/modules.tar.xz`：全部模块的网格与权重（`<id>.npz` + `<id>.json`）、贴花图集和公共函数。
+
+改完模块后重新打包（需要 `pip install numpy pillow scipy`，以及 `npm install` 过的本项目）。在 `spirit-realms` 目录下：
+
+    mkdir -p /tmp/avatar && tar xJf art/avatar/modules.tar.xz -C /tmp/avatar
+    python3 scripts/avatar.py /tmp/avatar/*/out --base /tmp/avatar/base
+
+它会重写 `src/client/assets/avatar/` 和 `src/client/render/models/human/avatar-index.ts`，不要手改这两处。`npm run dev` 后打开 `dev/gear.html?v=avatar` 可看单件、整套、混搭、动作和 NPC。
+
+## 旧版：头部模型（`heads/`）
 
 `src/client/assets/bust/*.bin` 由这里的脚本生成，改脸型、发型请改源文件再重新导出，不要手改 .bin。
 

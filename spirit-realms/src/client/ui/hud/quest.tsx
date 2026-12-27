@@ -19,14 +19,21 @@ export function Tracker({ app }: { app: App }) {
   const s = app.store, st = trackedQuest(s), ph = phone.value, [more, setMore] = useState(false); beat.value;
   useEffect(() => { setMore(false); }, [st?.id]); useEffect(() => { if (!more) return; const t = setTimeout(() => setMore(false), STAY); return () => clearTimeout(t); }, [more]);
   if (!st || s.realm.value) return null; const q = getQuest(st.id); if (!q) return null;
-  const w = s.info, t = w ? questTargets(s, w).find(x => x.quest === q.id) : undefined, d = t ? Math.hypot(t.x - s.me.x, t.z - s.me.z) : 0, open = ph ? more : ui.tracker.value, aim = guideAim(app);
-  if (ph && !more) {   // 手机：一行说清眼下这一项，点开看全部
+  const w = s.info, t = w ? questTargets(s, w).find(x => x.quest === q.id) : undefined, d = t ? Math.hypot(t.x - s.me.x, t.z - s.me.z) : 0, open = more, aim = guideAim(app);
+  if (!more) {   // 手机：一行说清眼下这一项，点开看全部
     const i = Math.max(0, q.goals.findIndex((g, k) => (st.prog[k] ?? 0) < goalNeed(g.g))), g = q.goals[i], n = goalNeed(g.g), to = aim ?? t, on = ui.tracker.value;
-    return <div class="track line"><button class="on hd" onClick={() => setMore(true)} aria-label={`任务：${q.name}`} aria-expanded={false}>{!on ? <em>{CH[q.chapter]}</em> : <><span>{st.done && q.npc ? `去找${getNpc(q.npc)?.name}复命` : g.text}</span>{!st.done && n > 1 && <b>{Math.min(n, st.prog[i] ?? 0)}/{n}</b>}{to && <i>{bearing(to.x - s.me.x, to.z - s.me.z)} {Math.round(Math.hypot(to.x - s.me.x, to.z - s.me.z))} 米</i>}</>}</button></div>;
+    const item = 'item' in g.g ? g.g.item : '', count = Math.min(n, st.prog[i] ?? 0);
+    const label = st.done && q.npc ? `去找${getNpc(q.npc)?.name}复命` : g.text;
+    return <div class="track line"><button class="on hd outline" onClick={() => setMore(true)} aria-label={`任务：${q.name}`} aria-expanded={false} title={label}>
+      {!on ? <em>{CH[q.chapter]}</em> : <>
+        {item ? <ItemIcon id={item} size={ph ? 22 : 34} /> : <Ico id="flag" />}
+        <span class="goal"><span>{ph && item && !st.done ? getItem(item)?.name : label}</span>{!st.done && n > 1 && <b class="num">{count}/{n}</b>}<i style={{ '--done': count / n }} /></span>
+        {to && <span class="distance num"><i style={{ rotate: Math.atan2(to.x - s.me.x, s.me.z - to.z) + 'rad' }}><Ico id="aim" size={14} /></i>{Math.round(Math.hypot(to.x - s.me.x, to.z - s.me.z))}m</span>}</>}
+    </button></div>;
   }
-  return <div class={cx('track', !open && 'shut')}><button class="on hd" onClick={() => { if (ph) return setMore(false); ui.tracker.value = !open; savePrefs(); }} aria-expanded={open}><em>{CH[q.chapter]}</em><b>{q.name}</b></button>
+  return <div class="track expanded"><button class="on hd" onClick={() => setMore(false)} aria-expanded={open}><em>{CH[q.chapter]}</em><b>{q.name}</b></button>
     {open && <ul>{q.goals.map((g, i) => { const n = goalNeed(g.g), v = Math.min(n, st.prog[i] ?? 0); return <li key={i} class={cx(v >= n && 'ok')}><span>{g.text}</span>{n > 1 && <b>{v}/{n}</b>}</li>; })}{st.done && q.npc && <li class="turn">去找{getNpc(q.npc)?.name}复命</li>}{aim ? <li class="dist"><Ico id="down" size={13} />{aimText(app, aim, bearing(aim.x - s.me.x, aim.z - s.me.z))}</li> : t && <li class="dist"><Ico id="flag" size={13} />{bearing(t.x - s.me.x, t.z - s.me.z)} {Math.round(d)} 米</li>}</ul>}
-    {ph && <button class="on all" onClick={() => app.ui.open('quests')}><Ico id="quests" size={16} />全部任务</button>}
+    {<button class="on all" onClick={() => app.ui.open('quests')}><Ico id="quests" size={16} />全部任务</button>}
   </div>;
 }
 

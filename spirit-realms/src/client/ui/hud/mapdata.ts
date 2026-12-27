@@ -20,7 +20,9 @@ const INK = [16, 34, 36];
 function start(w: WorldInfo): MapImg {
   const id = ++job, T = w.terrain, realm = isRealm(w.def.id), scale = realm ? 2 : 1, n = Math.round(T.size * scale), cv = document.createElement('canvas'); cv.width = cv.height = n;
   const me: MapImg = img = { key: w.key, cv, scale, size: T.size, half: T.half, done: false }, ctx = cv.getContext('2d')!, th = w.def.theme, g = th.ground;
-  const low = hex(g.low), mid = hex(g.mid), high = hex(g.high), cliff = hex(g.cliff), path = hex(g.path), sh = hex(th.water?.shallow ?? '#7fd8d0'), dp = hex(th.water?.deep ?? '#1f7a9c'), amp = Math.max(4, w.def.terrain.amp), wy = T.water ?? -1e9, vy = T.void ?? -1e9;
+  // 青岚用明亮草绿，其余界域保留各自的辨识色。
+  const green = w.def.id === 'verdant';
+  const low = green ? hex('#a6e669') : mix(hex(g.low), [255, 255, 255], .2), mid = green ? hex('#82d259') : mix(hex(g.mid), [255, 255, 255], .2), high = hex(g.high), cliff = hex(g.cliff), path = hex('#fff0c4'), sh = hex('#62ccff'), dp = hex('#2fb6ff'), amp = Math.max(4, w.def.terrain.amp), wy = T.water ?? -1e9, vy = T.void ?? -1e9;
   /** 把第 j0 行起的 rows 行画进 d；k=每米像素数 */
   const paint = (d: Uint8ClampedArray, j0: number, rows: number, cols: number, k: number) => {
     const line = (row: Float32Array, z: number) => { for (let i = 0; i <= cols; i++) row[i] = T.height(i / k - T.half, z); }; let prev = new Float32Array(cols + 1), cur = new Float32Array(cols + 1); line(prev, j0 / k - T.half);
@@ -34,11 +36,11 @@ function start(w: WorldInfo): MapImg {
           const q = Math.max(0, Math.min(1, (h - Math.max(wy, -amp)) / (amp * 1.7)));
           c = b === 'path' ? path : b === 'lava' ? [255, 112, 48] : b === 'swamp' ? mix(mid, [150, 190, 60], 0.5) : b === 'forest' ? mix(mid, INK, 0.24) : b === 'sand' ? mix(low, high, q * 0.3) : b === 'rock' ? mix(cliff, high, 0.25) : b === 'snow' ? high : b === 'crystal' ? mix(mid, [150, 220, 255], 0.45) : b === 'metal' ? mix(mid, cliff, 0.35) : q < 0.5 ? mix(low, mid, q * 2) : mix(mid, high, q * 2 - 1);
           const s = Math.hypot(dx, dz); if (s > 0.7 && b !== 'lava') c = mix(c, cliff, Math.min(0.8, (s - 0.7) * 1.1));
-          const lit = Math.max(0.55, Math.min(1.32, 1 - (dx * 0.75 + dz * 0.6) * -0.62)); c = b === 'lava' ? c : [c[0] * lit, c[1] * lit, c[2] * lit];
-          if (Math.floor(h / 4) !== Math.floor(prev[i + 1] / 4) || Math.floor(h / 4) !== Math.floor(cur[i] / 4)) c = mix(c, INK, 0.2);
+          const lit = Math.max(0.93, Math.min(1.07, 1 - (dx * 0.75 + dz * 0.6) * -0.62)); c = b === 'lava' ? c : [c[0] * lit, c[1] * lit, c[2] * lit];
+          if (Math.floor(h / 4) !== Math.floor(prev[i + 1] / 4) || Math.floor(h / 4) !== Math.floor(cur[i] / 4)) c = mix(c, INK, 0.05);
           if (h < wy + 0.5) c = mix(c, INK, 0.3);
         }
-        c = mix(c, [96, 124, 104], 0.12); d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+        d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
       }
       const q = prev; prev = cur; cur = q;
     }
