@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { Atmos, comp, type V3 } from '../src/render/sky/model';
 import { computeLight } from '../src/render/sky/light';
-import { KM, knots, NOON, type RegionTone } from '../src/render/sky/palette';
+import { CLEAR_HAZE, KM, knots, NOON, type RegionTone } from '../src/render/sky/palette';
 import { TABLE } from '../src/render/sky/palette.table';
 import { REGIONS } from '../src/data/regions';
 import { U } from '../src/render/shared';
@@ -15,7 +15,7 @@ import type { EnvState, RegionId } from '../src/core/types';
 /** 天顶 中天(7°) 日侧天边 背日天边；夜：天顶 天边。白天的天顶天边缺省取 regions.pal */
 type T4 = [string, string, string, string];
 const AIM: Record<RegionId, { mid: string; back?: string; gold: T4; dawn: T4; night: [string, string] }> = {
-  sunny: { mid: '#2E94FF', gold: ['#4A5FD8', '#FF7A92', '#FFA85E', '#F59AC0'], dawn: ['#4A8CF2', '#FFA9B4', '#FFCB86', '#C3A6F0'], night: ['#0B1E4D', '#1C5290'] },
+  sunny: { mid: '#48AEFF', gold: ['#4A5FD8', '#FF7A92', '#FFA85E', '#F59AC0'], dawn: ['#4A8CF2', '#FFA9B4', '#FFCB86', '#C3A6F0'], night: ['#0B1E4D', '#1C5290'] },
   stacks: { mid: '#5A9CF6', back: '#F2E4DC', gold: ['#6B4BE0', '#F08CC8', '#FFB98A', '#A987FF'], dawn: ['#5C93FA', '#FFC2C0', '#FFDCA0', '#BFAEFF'], night: ['#0D1C52', '#17686E'] },
   ember: { mid: '#9F9AF0', back: '#F6B8A4', gold: ['#4A3A9E', '#FF6B45', '#FFA63E', '#C24E86'], dawn: ['#4560D6', '#F57E8C', '#FFA66E', '#9A78D8'], night: ['#14133E', '#6A2A44'] },
   rustwater: { mid: '#A8CCE8', back: '#F6D6AE', gold: ['#7384C6', '#F2A867', '#FFC659', '#DE8E92'], dawn: ['#6FA8E8', '#F4C08E', '#FFDD98', '#BDA6CC'], night: ['#111C46', '#5A4664'] },
@@ -41,11 +41,14 @@ for (const id of Object.keys(REGIONS) as RegionId[]) {
   const day: T4 = [pal.zenith, A.mid, pal.horizon, A.back ?? pal.horizon], nightLock = lock !== undefined && id !== 'skysea';
   for (const [slot, aim] of nightLock ? [] : ([['day', day], ['gold', A.gold], ['dawn', A.dawn]] as const)) {
     const t = lock ?? (slot === 'day' ? 12 : clock(id, Math.min(4, (NOON[id] ?? 60) * 0.25), slot === 'dawn')), L = light(id, t), g = chain(id, L), low = slot !== 'day' || (NOON[id] ?? 7) < 30, l: string[] = [];
-    (['z', 'm', 'h', 'b'] as const).forEach((k, i) => {
-      const d = dir(L, k === 'z' ? 0.9 : k === 'm' ? KM : 0.024, k === 'z' ? 90 : k === 'b' ? (low ? 155 : 110) : low ? (k === 'm' ? 45 : 28) : 80), P = L.at(d), tg = hex(aim[i]!);
+    const look = REGIONS[id].sky, tau = look.hazeDensity * 230 * Math.min(1, Math.max(0.45, 0.00012 / look.hazeDensity)) * CLEAR_HAZE, mk = { h: [1, 1, 1], b: [1, 1, 1] } as Record<string, V3>;
+    (['h', 'b', 'm', 'z'] as const).forEach((k) => { // 天边两结点先解：中天与天顶在画面里还隔着一层霾，霾的颜色就是天边的颜色
+      const i = 'zmhb'.indexOf(k), az = k === 'z' ? 90 : k === 'b' ? (low ? 155 : 110) : low ? (k === 'm' ? 45 : 28) : 80, y = k === 'z' ? 0.9 : k === 'm' ? KM : 0.024;
+      const d = dir(L, y, az), P = L.at(d), tg = hex(aim[i]!), w = Math.pow(Math.cos(az * D) * 0.5 + 0.5, 1.5), F = L.at(dir(L, 0.024, az)).map((v, j) => v * (mk.b![j]! + (mk.h![j]! - mk.b![j]!) * w)) as V3, hz = i < 2 ? 1 - Math.exp(-tau / y) : 0;
+      const see = (x: V3) => show(P.map((p, j) => (p * Math.exp(x[j]!)) * (1 - hz) + F[j]! * hz) as V3, g);
       const wide = slot !== 'day' && (k === 'm' || k === 'b') || id === 'skysea' && k === 'b', hi = wide ? 2.4 : 1.6, lo = wide ? 0.4 : 0.6;
-      const f = (x: V3) => { const gm = (Math.max(...x) + Math.min(...x)) / 2, pen = x.reduce((a, v) => a + Math.max(0, v - gm - Math.log(hi)) ** 2 + Math.max(0, gm + Math.log(lo) - v) ** 2, 0) * 4000 + Math.max(0, gm - Math.log(3.2)) ** 2 * 200; return dE(show(P.map((p, j) => p * Math.exp(x[j]!)) as V3, g), tg) + pen + 0.15 * (Math.max(...x) - Math.min(...x)); };
-      const x = fit(f, [[0, 0, 0], [0.5, 0.2, -0.4], [-0.5, 0, 0.4], [1, 1, 1]]), m = x.map(Math.exp) as V3, s = show(P.map((p, j) => p * m[j]!) as V3, g), e = dE(s, tg); if (slot === 'day') worst = Math.max(worst, k === 'z' || k === 'h' ? e : 0);
+      const f = (x: V3) => { const gm = (Math.max(...x) + Math.min(...x)) / 2, pen = x.reduce((a, v) => a + Math.max(0, v - gm - Math.log(hi)) ** 2 + Math.max(0, gm + Math.log(lo) - v) ** 2, 0) * 4000 + Math.max(0, gm - Math.log(3.2)) ** 2 * 200; return dE(see(x), tg) + pen + 0.08 * (Math.max(...x) - Math.min(...x)); };
+      const x = fit(f, [[0, 0, 0], [0.5, 0.2, -0.4], [-0.5, 0, 0.4], [1, 1, 1]]), m = x.map(Math.exp) as V3, s = see(x), e = dE(s, tg); mk[k] = m; if (slot === 'day') worst = Math.max(worst, k === 'z' || k === 'h' ? e : 0);
       res[slot][k] = R3(m); l.push(`${k} ${toHex(s)}←${aim[i]} ΔE ${e.toFixed(1)}`);
     });
     log.push(`${id} ${slot} t${t.toFixed(1)} 日高 ${(Math.asin(L.disk[1]) / D).toFixed(0)}° adapt ${L.adapt.toFixed(2)}  ${l.join('  ')}`);

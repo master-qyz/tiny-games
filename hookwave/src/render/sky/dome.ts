@@ -4,6 +4,7 @@ import { GLSL_ATMOS, U } from '../shared';
 import { VS_QUAD } from '../post/final';
 import { GLSL_PANO, GLSL_SKYLUT } from './model';
 import { GLSL_CLOUDMAP } from './clouds';
+import { CLEAR_HAZE } from './palette';
 
 /** 极光：在 100~320 千米高的几层上取样折叠的帘幕，沿视线累加，纵向射线与绿→紫的高度渐变自然出现 */
 export const GLSL_AURORA = /* glsl */ `
@@ -46,7 +47,7 @@ vec3 clearSky(vec3 d, float galLod, out vec3 disk) {
   return c;
 }
 /** 天边的霾：与 atmos() 对无穷远处的结果完全相同，远岛、海面、天三者同色收口 */
-float hazeT(vec3 d) { return 1.0 - exp(-uFogDen * uFogHeight * exp(-max(uCam.y, 0.0) / uFogHeight) / max(d.y, 0.0015)); }
+float hazeT(vec3 d) { return 1.0 - exp(-mix(1.0, ${CLEAR_HAZE.toFixed(2)}, uClear) * uFogDen * uFogHeight * exp(-max(uCam.y, 0.0) / uFogHeight) / max(d.y, 0.0015)); }
 /** 彩虹：以背日点为圆心，主虹 41°，副虹 52° 次序相反；虹内比虹外亮一点（亚历山大暗带） */
 vec3 bow(vec3 d) { float t = acos(clamp(-dot(d, uBow.xyz), -1.0, 1.0)) * 57.29578, a = (t - 39.6) / 3.0, b = (54.0 - t) / 4.2; vec3 c = vec3(0.0);
   if (a > 0.0 && a < 1.0) c += clamp(vec3(1.7 - abs(a - 0.92) * 4.6 + 0.5 * (1.0 - smoothstep(0.0, 0.16, a)), 1.5 - abs(a - 0.55) * 4.4, 1.5 - abs(a - 0.24) * 4.8), 0.0, 1.2) * smoothstep(0.0, 0.12, a) * (1.0 - smoothstep(0.90, 1.0, a));

@@ -63,7 +63,11 @@ export class Cards {
     const slam = () => { s.pluck(0.5, 1.6); [...st.children].forEach((e, n) => { if (n < nStar) setTimeout(() => { e.classList.add('hit'); this.audio.play('ui.tick'); }, calm ? 0 : n * 110); }); card.classList.add('rolled'); };
     this.audio.play('ui.card.big'); if (tag) setTimeout(() => this.audio.play('ui.stamp'), 700);
     const r = this.show(card, (done) => { for (const a of [...acts].sort((a, b) => +!!a.main - +!!b.main)) bar.append(btn(a.label, () => done(a.id), { kind: a === main ? 'main' : 'line', id: a.id, first: a === main, key: a === main ? ['Space', 'A'] : undefined })); return () => { const was = full; if (!full) { full = true; len.textContent = lenText(f.len); slam(); } return was; }; }, 0.4, main.id);
-    const fit = () => cls(card, 'sc2', fitName(name, sp.name, W * (short ? 0.86 : 0.92), H * 0.4) > 1); fit(); void document.fonts?.ready.then(fit); /* 字体晚到时按回退字体量的宽不作数 */ requestAnimationFrame(roll); return r;
+    const fit = () => {
+      cls(card, 'sc2', fitName(name, sp.name, W * (short ? 0.86 : 0.92), H * 0.4) > 1); cls(name, 'acc', /\p{M}/u.test(sp.name.normalize('NFD'))); // 带变音符的大写字母比行高还高，往下让一点，别撞页眉
+      // 手机上数目和按钮同在一排：译文长了就把数目整排缩小，不许钻到按钮底下
+      const row = card.querySelector<HTMLElement>('.sc-facts')!, last = row.lastElementChild as HTMLElement, w = last.offsetLeft + last.offsetWidth - row.offsetLeft, room = bar.offsetLeft - row.offsetLeft - 14; row.style.scale = short && w > room ? (room / w).toFixed(3) : '';
+    }; fit(); void document.fonts?.ready.then(fit); /* 字体晚到时按回退字体量的宽不作数 */ requestAnimationFrame(roll); return r;
   }
   /** 套娃：前面几环的鱼从大鱼嘴里依次弹出来，在它头前排成一队 */
   private russian(sps: string[]) { const l = sps.slice(-4); return h('div.sc-pop', null, l.map((id, n) => { const q = SPECIES_MAP.get(id); return q && h('i', { style: { '--n': l.length - 1 - n, animationDelay: `${0.75 + (l.length - 1 - n) * 0.26}s` } }, art(this.ui, q)); })); }

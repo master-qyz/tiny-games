@@ -18,7 +18,7 @@ export const AURORA: Species[] = [
     value: 1.9, tactic: 'It poses beautifully and means none of it. If the sign shivers, watch the head. Head shaking, GIVE then REEL. Body turning, LEAN the other way.', lore: 'Little wings, clear body, tiny orange glow. Then lunch floats by, and its head splits into six hooks. The kids at Warm-Up Station only draw the before picture.', schooling: 24,
   },
   {
-    id: 'herring', name: 'Herring', epithet: 'Talks a lot, from the wrong end', regions: ['aurora'], tier: 2, rarity: 1, clan: 'silver', len: [0.2, 0.38], k: 0.008,
+    id: 'herring', name: 'Herring', epithet: 'Talks a lot, from the wrong end', /* tl: 它靠放屁聊天，译得俏皮、别粗俗 */ regions: ['aurora'], tier: 2, rarity: 1, clan: 'silver', len: [0.2, 0.38], k: 0.008,
     zones: ['open', 'ice', 'shore'], depth: [5, 120], times: ['dusk', 'night', 'dawn'], baits: ['shrimp', 'worm', 'shiny'], eats: ['seaangel'], style: 'schooler', stat: { stam: 0.75, pull: 0.8, speed: 1.1, posture: 0.7 },
     moves: [{ id: 'pulse', p: { n: 3, bpm: 132 } }, { id: 'dash', w: 0.7, p: { dist: 9 } }], motif: { notes: [2, 2, 3, 2], beats: [0.25, 0.25, 0.25, 0.75], bpm: 136, timbre: 'drum' },
     look: { body: 'fusiform', h: 0.23, w: 0.09, jaw: 0.3, eye: 1.2, belly: 0.25, tail: 'fork', tailSize: 1.1, dorsal: { shape: 'triangle', size: 0.7, at: 0.5 }, col: { back: [0.01, 0.1, 0.62], side: [0.36, 0.72, 0.95], belly: [0.93, 0.95, 0.95], fin: [0.03, 0.3, 0.85] }, pat: { kind: 'counter', scale: 1, amt: 0.7 }, shine: 0.95, irid: 0.6, swim: { freq: 1.4 } },
@@ -112,7 +112,7 @@ export const AURORA: Species[] = [
     value: 1.6, tactic: "When it rolls belly-up, don't cheer yet. HANDS OFF and watch the eye. The eye moves, STRIKE. When it goes heavy, don't haul. LEAN back, then REEL on the way down, and repeat.", lore: "It grows a finger-width a year and has four hundred years to do it. There's a rusty hook in its lip from somebody's great-great-great-grandpa. It's keeping that safe for him.",
   },
   {
-    id: 'beluga', name: 'Beluga', epithet: 'Takes requests', regions: ['aurora'], tier: 7, rarity: 3, clan: 'whale', len: [4, 5.6], k: 0.0143,
+    id: 'beluga', name: 'Beluga', epithet: 'Takes requests', /* tl: 歌手接受现场点歌 */ regions: ['aurora'], tier: 7, rarity: 3, clan: 'whale', len: [4, 5.6], k: 0.0143,
     zones: ['deep', 'open'], depth: [0, 350], baits: ['song', 'fish', 'squid'], eats: ['halibut', 'arcticchar', 'silver', 'auroraribbon'], style: 'singer', stat: { speed: 0.95, pull: 1, cunning: 1.2, temper: 0.9 },
     moves: [{ id: 'song' }, { id: 'pulse', w: 0.8, p: { n: 5, bpm: 108 } }, { id: 'puffup', w: 0.6, p: { cycles: 2 } }, { id: 'bolt', w: 0.5 }, { id: 'glide', from: 2 }, { id: 'chord', from: 3 }],
     strings: [{ seq: ['pulse', 'song'] }, { seq: ['puffup', 'song', 'glide'], from: 2 }, { seq: ['pulse', 'chord'], from: 3 }], motif: { notes: [4, 5, 7, 9, 7, 5], beats: [0.5, 0.25, 0.5, 0.25, 0.5, 1], bpm: 104, timbre: 'voice' },

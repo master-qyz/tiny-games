@@ -35,7 +35,8 @@ export class SailHud {
   private place_ = h('div.s-place.tt.over'); private wx = h('span.s-wx'); private tm = h('b.n'); private windI = icon('up', 's-wa'); private wind = h('b.n'); private dep = h('b.n'); private hold = h('b.n'); private depE = h('span', null, icon('depth'), this.dep); private holdE = h('span', null, icon('crate'), this.hold);
   /** 字幕原本居中；右下的按钮长过来（地名、别的语言）就往另一边挪开 */
   private aside() {
-    const b = this.pr.parentElement!, W = this.el.clientWidth, n = this.hint.offsetWidth / 2, c = W / 2, left = b.offsetLeft < c / 2, gap = 24; sty(this.hint, '--hx', `${b.offsetWidth ? Math.round(left ? Math.max(0, b.offsetLeft + b.offsetWidth + gap - (c - n)) : Math.min(0, b.offsetLeft - gap - (c + n))) : 0}px`);
+    const b = this.pr.parentElement!, W = this.el.clientWidth, c = W / 2, left = b.offsetLeft < c / 2, gap = 24; // 剩下的地方不够一行就折行，不许贴到屏边
+    sty(this.hint, '--hw', b.offsetWidth ? `${Math.max(160, (left ? W - b.offsetLeft - b.offsetWidth : b.offsetLeft) - 2 * gap)}px` : '100vw'); const n = this.hint.offsetWidth / 2; sty(this.hint, '--hx', `${b.offsetWidth ? Math.round(left ? Math.max(0, b.offsetLeft + b.offsetWidth + gap - (c - n)) : Math.min(0, b.offsetLeft - gap - (c + n))) : 0}px`);
   }
   private hk = '';
   private obj = h('div.s-obj', null, h('i', null, icon('quest')), h('b.tt.n'), h('span')); private hint = h('div.s-hint.over'); private pr = h('div.s-pr'); private prKey = ''; private wxKey = ''; private spd = 0; private depthS = 0; private objT = '';

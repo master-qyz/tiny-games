@@ -29,7 +29,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#071427;overscroll-beh
 #boot em i{display:none}
 @keyframes run{to{transform:translateX(-480px)}}
 #boot span{position:absolute;left:10vw;right:10vw;top:calc(50% + 72px);text-align:center;text-wrap:balance}
-#boot button{display:none;position:absolute;left:50%;top:calc(50% + 140px);transform:translateX(-50%) skewX(-8deg);min-width:200px;min-height:60px;padding:0 32px;border:0;border-radius:6px;background:#ff4d5e;color:#071427;font-family:inherit;font-weight:800;font-size:20px;cursor:pointer}
+#boot button{display:none;position:absolute;z-index:1;left:50%;top:calc(50% + 140px);transform:translateX(-50%);min-width:200px;min-height:60px;padding:0 32px;border:0;background:none;color:#071427;font-family:inherit;font-weight:800;font-size:20px;cursor:pointer}
+#boot button:before{content:"";position:absolute;z-index:-1;inset:0;border-radius:6px;background:#ff4d5e;transform:skewX(-8deg)}
 #boot.bad em svg{animation:none;transform:scaleY(.12);stroke:#35507c}
 #boot.bad em u+u{clip-path:inset(0 100% 0 0)}
 #boot span{font-size:17px}

@@ -138,7 +138,7 @@ export class PromptView {
   private omen(m: ActiveMove, tm: number | null) { const id = m.def.anim; let e = this.omens.get(id); if (!e) this.omens.set(id, (e = omenIcon(id, { bare: true }))); e.set({ t: tm, x: m.need?.[0] || 1, y: m.need?.[1] ?? 0, spin: (m.spin ? -m.spin : 1) as 1 | -1 }); return e; }
   /** 假动作：盘子撕成两半，真正的来势照旧画在盘外。控件不亮，信鱼别信盘 */
   private torn(s: FightState, m: ActiveMove, p: Plan, tm: number | null) {
-    const e = this.tech('doubt'); e.set({ t: tm, fake: m.shown, x: m.need?.[0] || 1, step: 0 }); this.put(e, true); this.say(T`${p.word ? WORD[p.word] : WORD.off}?`, '', '', true); const q = this.side * 14, y = -80; this.pen.dot(q, y, 27, { f: INK, a: 0.6, u: 0 }); this.pen.dot(q, y, 27, { s: FOAM, w: 2.6, u: 2, dash: '7 5.700' }); void s;
+    const e = this.tech('doubt'); e.set({ t: tm, fake: m.shown, x: m.need?.[0] || 1, step: 0 }); this.put(e, true); this.say(T`${p.word ? WORD[p.word] : WORD.off}?`, '', '', true); const q = this.side * 14, y = -95; this.pen.dot(q, y, 27, { f: INK, a: 0.6, u: 0 }); this.pen.dot(q, y, 27, { s: FOAM, w: 2.6, u: 2, dash: '7 5.700' }); void s;
     const g = (this.ghostOmen ??= omenIcon('turn', { bare: true })), id = m.def.anim; if (g.dataset.a !== id) { const n = omenIcon(id, { bare: true }); n.dataset.a = id; n.setAttribute('class', 'tech omen pr-o'); this.ghostOmen = n; } const G = this.ghostOmen!; if (G.parentNode !== this.art) this.art.append(G); G.set({ t: tm, x: m.need?.[0] || 1, spin: (m.spin ? -m.spin : 1) as 1 | -1 }); sty(G, '--x', q); sty(G, '--y', y); this.shown = null; if (this.art.firstChild !== e) this.art.replaceChildren(e, G); this.shown = e;
   }
   /** 你此刻的竿：盘边一颗小点。对了就变 volt */

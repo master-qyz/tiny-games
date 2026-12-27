@@ -193,6 +193,7 @@ export function buildFlora(c: IslandCtx): Part {
   const flush = (o: THREE.InstancedMesh, n: number) => { if (!n && !o.count) return; o.count = n; o.visible = n > 0; if (!n) return; o.instanceMatrix.clearUpdateRanges(); o.instanceMatrix.addUpdateRange(0, n * 16); o.instanceMatrix.needsUpdate = true; o.instanceColor!.clearUpdateRanges(); o.instanceColor!.addUpdateRange(0, n * 3); o.instanceColor!.needsUpdate = true; };
   // 飘落花瓣、萤光
   const dr = def.kind === 'sky' ? drift(def, H, { n: Math.round(420 * q.fx), kind: 'petal', color: [0.85, 0.45, 0.5], seed: def.seed }) : def.kind === 'crystal' || def.kind === 'mirror' ? drift(def, H, { n: Math.round(300 * q.fx), kind: 'firefly', color: [0.35, 1.0, 0.85], seed: def.seed }) : null; if (dr) group.add(dr.object);
+  group.userData.sites = bins; // 给 dev/scene 的 __coast() 量岸线密度
   return {
     object: group,
     update(_e: EnvState, f: FrameInfo) { const cam = f.camera; cam.updateMatrixWorld(); D = Math.hypot(cam.position.x - def.x, cam.position.z - def.z); cam.getWorldDirection(dir); if (last.distanceToSquared(cam.position) > 6 || ld.dot(dir) < 0.9985) { last.copy(cam.position); ld.copy(dir); rebin(cam); } if (dr) dr.object.visible = D < def.r + 260; },

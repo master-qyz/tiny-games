@@ -11,7 +11,7 @@ export const HUSH: Species[] = [
     value: 0.9, tactic: "It's tiny, but it takes off like somebody blew on it. GIVE and let it go. When the puff runs out, STRIKE. Gently. You could sneeze this one overboard.", lore: 'It sails around on one hovering raindrop. Edge to edge takes all day. It has a route, a timetable, and strong feelings about people who are late.', schooling: 120,
   },
   {
-    id: 'blinkjelly', name: 'Blink Jelly', epithet: 'Hits restart every morning', regions: ['hush'], tier: 1, rarity: 2, clan: 'jelly', len: [0.05, 0.12], k: 0.02,
+    id: 'blinkjelly', name: 'Blink Jelly', epithet: 'Hits restart every morning', /* tl: 像按下游戏的「重新开始」 */ regions: ['hush'], tier: 1, rarity: 2, clan: 'jelly', len: [0.05, 0.12], k: 0.02,
     zones: ['deep', 'open'], depth: [0, 130], baits: ['glow', 'plant', 'spirit', 'cold'], style: 'drifter', stat: { stam: 0.6, pull: 0.4, speed: 0.6, posture: 0.65 },
     moves: [{ id: 'pulse', p: { n: 3, bpm: 72 } }, { id: 'shock', w: 0.5, p: { dur1: 0.8 } }], motif: { notes: [2, 3, 2], beats: [1, 1, 2], bpm: 60, timbre: 'bell' },
     look: { body: 'jelly', h: 0.6, w: 0.62, eye: 0, tail: 'none', col: { back: [0.5, 0.56, 0.68], side: [0.74, 0.8, 0.9], belly: [0.93, 0.95, 0.95], fin: [0.95, 0.035, 0.07] }, pat: { kind: 'stripesV', scale: 10, amt: 0.6, col: [0.05, 0.055, 0.08] }, translucent: 0.75, glow: { col: [2.8, 0.35, 0.5], amt: 0.7, kind: 'line' }, swim: { freq: 0.8 } },
@@ -88,7 +88,7 @@ export const HUSH: Species[] = [
     value: 1.9, tactic: "If the sign shivers, it's showing you the move you want to see. Skip the sign and watch which way the body pulls. When it splits into several, LEAN where the line tugs.", lore: 'In the Hush the light comes straight down, so your shadow sits right under the boat and does whatever you do. If it waves before you do, check again.',
   },
   {
-    id: 'whitenoise', name: 'White Noise', epithet: 'A ball of shhhhhh', regions: ['hush'], tier: 6, rarity: 4, clan: 'spirit', len: [1.5, 2.8], k: 0.05,
+    id: 'whitenoise', name: 'White Noise', epithet: 'A ball of shhhhhh', /* tl: shhhhhh 是沙沙的白噪音，换成目标语言的拟声词 */ regions: ['hush'], tier: 6, rarity: 4, clan: 'spirit', len: [1.5, 2.8], k: 0.05,
     zones: ['deep'], depth: [0, 400], spots: ['b4'], baits: ['spirit', 'song'], style: 'clinger', stat: { speed: 0.5, pull: 1.15, stam: 1.05, temper: 0.75, posture: 1.25 },
     moves: [{ id: 'armor', p: { n: 7, gap: 0.6 } }, { id: 'listen', w: 0.6 }, { id: 'roll', w: 0.5, p: { turns: 1.5 } }, { id: 'deadweight', from: 2 }],
     strings: [{ seq: ['listen', 'armor'] }, { seq: ['roll', 'deadweight'], from: 2 }], motif: { notes: [0, 0], beats: [4, 4], bpm: 40, timbre: 'voice' },
@@ -104,7 +104,7 @@ export const HUSH: Species[] = [
     value: 2, tactic: "It's on the left. Now it's on the right. LEAN against it every time and don't get greedy, a short hold is plenty. When it vanishes, listen to the line first, then LEAN.", lore: 'The fastest thing in the quietest sea. Its own splash shows up a second late. It used to swim off without it. Now it waits, because that seemed rude.',
   },
   {
-    id: 'quietwhale', name: 'Quiet Whale', epithet: 'Singing on an empty channel', regions: ['hush'], tier: 7, rarity: 3, clan: 'whale', len: [9, 13], k: 0.012,
+    id: 'quietwhale', name: 'Quiet Whale', epithet: 'Singing on an empty channel', /* tl: 在没有别人的频道里唱歌 */ regions: ['hush'], tier: 7, rarity: 3, clan: 'whale', len: [9, 13], k: 0.012,
     zones: ['deep'], depth: [0, 700], baits: ['song', 'squid'], eats: ['ink', 'silver', 'abyss', 'eel'], style: 'singer', stat: { speed: 0.8, pull: 1.02, stam: 0.92, temper: 0.85 },
     moves: [{ id: 'song', p: { hold: 1.8, tol: 0.1 } }, { id: 'listen', w: 0.7 }, { id: 'glide', from: 2 }, { id: 'offbeat', from: 2, w: 0.7 }, { id: 'sounding', from: 2, w: 0.8 }, { id: 'chord', from: 3 }],
     strings: [{ seq: ['listen', 'song'] }, { seq: ['offbeat', 'glide', 'sounding'], from: 2 }, { seq: ['listen', 'chord'], from: 3 }], motif: { notes: [-4, -4, -3], beats: [3, 1, 4], bpm: 42, timbre: 'voice' },

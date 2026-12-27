@@ -3,7 +3,7 @@
 import type { Species } from '../../core/types';
 export const VOLTAGE: Species[] = [
   {
-    id: 'raindrop', name: 'Raindrop', epithet: 'Partly cloudy, partly fish', regions: ['voltage'], tier: 1, rarity: 1, clan: 'silver', len: [0.07, 0.15], k: 0.009,
+    id: 'raindrop', name: 'Raindrop', epithet: 'Partly cloudy, partly fish', /* tl: 仿天气预报「局部多云」，译成「多云转鱼」这类说法 */ regions: ['voltage'], tier: 1, rarity: 1, clan: 'silver', len: [0.07, 0.15], k: 0.009,
     zones: ['open', 'reef'], depth: [0, 16], weathers: ['rain', 'storm'], baits: ['worm', 'shrimp', 'shiny'], style: 'schooler', stat: { stam: 0.6, pull: 0.7, posture: 0.6 },
     moves: [{ id: 'dive', p: { depth: 5, speed: 0.9 } }], motif: { notes: [4, 2, 0], beats: [0.25, 0.25, 0.5], bpm: 160, timbre: 'pluck' },
     look: { body: 'fusiform', h: 0.2, w: 0.11, eye: 1.3, tail: 'fork', dorsal: { shape: 'triangle', size: 0.6 }, col: { back: [0.015, 0.12, 0.3], side: [0.2, 0.62, 0.84], belly: [0.86, 0.94, 0.95], fin: [0.93, 0.8, 0.05] }, pat: { kind: 'stripesV', scale: 18, amt: 0.35, col: [0.02, 0.2, 0.45] }, shine: 0.8, irid: 0.3, translucent: 0.2, swim: { freq: 1.7 } },
@@ -48,7 +48,7 @@ export const VOLTAGE: Species[] = [
     value: 1.5, tactic: 'It skims off over the waves first, so GIVE it line. When the line goes tight, it sings. REEL and GIVE until your pitch sits on its pitch, then hold.', lore: 'Nobody flies kites in Voltage Bay, for obvious reasons. Kids go out and find one of these instead. The tail is three times longer than its patience.',
   },
   {
-    id: 'surfbass', name: 'Surf Bass', epithet: 'First in line for white water', regions: ['voltage'], tier: 4, rarity: 1, clan: 'hunter', len: [0.6, 1.1], k: 0.011,
+    id: 'surfbass', name: 'Surf Bass', epithet: 'First in line for white water', /* tl: white water 是翻白的碎浪；意思是有浪它第一个冲进去 */ regions: ['voltage'], tier: 4, rarity: 1, clan: 'hunter', len: [0.6, 1.1], k: 0.011,
     zones: ['reef', 'open'], depth: [0, 34], baits: ['fish', 'shrimp', 'shiny', 'live'], eats: ['silver', 'reef', 'ink', 'kiteray', 'surfbass'], style: 'brawler', stat: { stam: 1, agility: 1.1, temper: 1.1 },
     moves: [{ id: 'headshake', p: { cycles: 3 } }, { id: 'hookthrow' }, { id: 'cut', w: 0.6 }],
     strings: [{ seq: ['headshake', 'hookthrow'] }], motif: { notes: [0, 1, 0, 1, 3], beats: [0.25, 0.25, 0.25, 0.25, 0.75], bpm: 132, timbre: 'drum' },
@@ -61,7 +61,7 @@ export const VOLTAGE: Species[] = [
     moves: [{ id: 'drum', p: { n: 4, bpm: 100 } }, { id: 'shock', w: 0.7 }, { id: 'dive', w: 0.6 }],
     strings: [{ seq: ['drum', 'shock'] }], motif: { notes: [0, 0, -1, 0], beats: [0.5, 0.5, 0.5, 1.5], bpm: 100, timbre: 'drum' },
     look: { body: 'catfish', h: 0.25, w: 0.25, head: 0.28, eye: 0.6, belly: 0.4, tail: 'round', dorsal: { shape: 'none' }, col: { back: [0.14, 0.03, 0.3], side: [0.4, 0.12, 0.62], belly: [0.95, 0.74, 0.1], fin: [0.95, 0.36, 0.05] }, pat: { kind: 'spots', scale: 10, amt: 0.75, col: [0.05, 0.015, 0.14] }, glow: { col: [2.2, 1.7, 0.2], amt: 0.8, kind: 'belly' }, extras: ['whiskers'], shine: 0.25, swim: { freq: 0.7 } },
-    value: 1.1, tactic: 'It slaps its belly four times. STRIKE along. After the fourth, HANDS OFF, because the next thing is always lightning.', lore: "Catfish talk by drumming on their own insides. Old Coil uses this one as a weather report. Three beats means rain. Four means thunder. Five means it's hungry.",
+    value: 1.1, tactic: 'It slaps its belly four times. STRIKE along. After the fourth, HANDS OFF, because the next thing is always lightning.', lore: "Catfish talk by drumming on their own insides. Everybody at Old Coil keeps an ear out for this one. Three beats means rain. Four means thunder. Five means it's hungry.",
   },
   {
     id: 'torpedoray', name: 'Torpedo Ray', epithet: 'You only pet it once', regions: ['voltage'], tier: 5, rarity: 2, clan: 'ray', len: [1.2, 1.8], k: 0.016,
@@ -120,7 +120,7 @@ export const VOLTAGE: Species[] = [
     value: 1.9, tactic: 'It stops to listen first. HANDS OFF. Then it winds around the line, and one turn of that body takes a while. LEAN along with it, piece by piece. If it sinks, LEAN back, REEL down.', lore: 'People say that when an oarfish comes up, an earthquake is next. The oarfish says it has a very long cousin downstairs who kicks in its sleep. It only came up for some rest.',
   },
   {
-    id: 'bottlerocket', name: 'Bottle Rocket', epithet: 'Light tail, stand back', regions: ['voltage'], tier: 8, rarity: 4, clan: 'ancient', len: [8, 14], k: 0.014, chainOnly: true,
+    id: 'bottlerocket', name: 'Bottle Rocket', epithet: 'Light tail, stand back', /* tl: 仿烟花包装上的「点燃引线，快退开」，把引线换成尾巴 */ regions: ['voltage'], tier: 8, rarity: 4, clan: 'ancient', len: [8, 14], k: 0.014, chainOnly: true,
     zones: ['deep', 'open'], depth: [0, 220], weathers: ['storm'], baits: ['live'], eats: ['hunter', 'bill', 'oarfish'], style: 'jumper', stat: { stam: 0.95, pull: 1.08, speed: 1.1, temper: 1 },
     moves: [{ id: 'leap', p: { height: 1.6, air: 1.3 } }, { id: 'burnline', w: 0.7 }, { id: 'shock', w: 0.6 }, { id: 'triple', from: 2, p: { height: 1.4, air: 1.05 } }, { id: 'tow', from: 2, w: 0.8 }, { id: 'wavewall', from: 3 }],
     strings: [{ seq: ['shock', 'leap'] }, { seq: ['triple', 'burnline'], from: 2 }, { seq: ['burnline', 'triple', 'tow'], from: 3 }], motif: { notes: [0, 2, 4, 5, 7, -1], beats: [0.5, 0.5, 0.5, 0.5, 1, 2], bpm: 96, timbre: 'horn' },

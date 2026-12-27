@@ -34,7 +34,7 @@ export class SkillRing {
   }
   bind(lo: Loadout | undefined) { this.lo = lo; this.keys.forEach((k, i) => { const a = i === 4 ? lo?.ult : lo?.actives[i], d = a?.def ?? null; if (k.def === d) return; k.def = d; k.ready = false; cls(k.el, 'none', !d); empty(k.ic); if (d) { k.ic.append(skillIcon(d)); sty(k.el, '--sc', `var(--s-${d.school})`); attr(k.el, 'aria-label', d.name); } }); this.tick = ''; }
   place(L: Layout) {
-    this.L = L; this.keys.forEach((k, i) => txt(k.el.querySelector('.c-key')!, keyName(KEYS[i]![0]))); this.keys.forEach((k, i) => { const d = L.skills[i]!; Object.assign(k.el.style, { left: `${d.x - d.r}px`, top: `${d.y - d.r}px`, width: `${d.r * 2}px`, height: `${d.r * 2}px`, fontSize: `${d.r}px` }); }); for (const p of ['u', 'b', 'v']) attr(this.arc.querySelector('.' + p)!, 'd', L.hype); sty(this.arc, '--hw', `${(L.dial ? 8 : 8) * L.k}px`);
+    this.L = L; this.keys.forEach((k, i) => txt(k.el.querySelector('.c-key')!, keyName(KEYS[i]![0]))); this.keys.forEach((k, i) => { const d = L.skills[i]!; Object.assign(k.el.style, { left: `${d.x - d.r}px`, top: `${d.y - d.r}px`, width: `${d.r * 2}px`, height: `${d.r * 2}px`, fontSize: `${d.r}px` }); if (!L.dial) return; /* 键帽都朝外挂，谁也压不着邻居 */ const x = d.x - L.dial.x, y = d.y - L.dial.y, n = Math.hypot(x, y) || 1; sty(k.el, '--ax', (x / n).toFixed(3)); sty(k.el, '--ay', (y / n).toFixed(3)); }); for (const p of ['u', 'b', 'v']) attr(this.arc.querySelector('.' + p)!, 'd', L.hype); sty(this.arc, '--hw', `${(L.dial ? 8 : 8) * L.k}px`);
     const d = L.dial; cls(this.dial, 'on', !!d); if (d) Object.assign(this.dial.style, { left: `${d.x - d.r}px`, top: `${d.y - d.r}px`, width: `${d.r * 2}px`, height: `${d.r * 2}px`, fontSize: `${d.r}px` }); this.tick = '';
   }
   /** 每个技能要多少 Hype，就在弧上切一道口 */

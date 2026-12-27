@@ -13,8 +13,8 @@ const TEXT: Record<SystemKind, () => [string, string, string]> = {
 let on: HTMLElement | null = null;
 /** 同一时刻只有一张；严重的顶掉轻的。go 缺省为重新载入 */
 export function systemCard(root: HTMLElement, kind: SystemKind, go: () => void = () => location.reload()): () => void {
-  if (on?.dataset.k === kind || on?.dataset.k === 'lost') return () => undefined; on?.remove(); const [a, b, c] = TEXT[kind](), off = () => { el.remove(); if (on === el) on = null; }, s = live({ pin: false, rest: true, amp: 0.05 });
-  const el = h('div.sys', { 'data-k': kind, role: 'alertdialog', 'aria-label': a }, h('div.sys-s', null, s.el), h('div.sys-in', null, h('h2.hero', null, a), h('p', null, b), btn(c, () => { off(); go(); }, { kind: 'main', first: true, id: 'sys' })));
+  if (on?.dataset.k === kind || on?.dataset.k === 'lost') return () => undefined; on?.remove(); const [a, b, c] = TEXT[kind](), off = () => { el.remove(); if (on === el) on = null; }, cut = kind === 'lost', strs = (cut ? ['a', 'b'] : ['']).map((c) => h('div.sys-s', { class: c }, live({ pin: false, rest: true, amp: 0.3, wave: 0.7 }).el));
+  const el = h('div.sys', { class: cut ? 'cut' : '', 'data-k': kind, role: 'alertdialog', 'aria-label': a }, strs, h('div.sys-in', null, h('h2.tt', null, a), h('p', null, b), btn(c, () => { off(); go(); }, { kind: 'main', first: true, id: 'sys' })));
   // 开着时键盘只归它：Enter 与空格就是那颗按钮
   el.addEventListener('keydown', (e) => e.stopPropagation()); on = el; root.append(el); el.querySelector('button')?.focus(); return off;
 }

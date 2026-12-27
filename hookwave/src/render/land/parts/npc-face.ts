@@ -38,7 +38,7 @@ p_.y += bob_ * h_ + abs(cos(stride_.x)) * stride_.y * 0.05; float sw_ = sin(uTim
 vNormal = normalize(normalMatrix * n_);
 #endif
 }`;
-const FU = 'uniform vec4 uFaceR; uniform float uExp;', FC = 'varying vec4 vFr; varying float vEx;\n#define uFaceR vFr\n#define uExp vEx\n', FP = /* glsl */ `uniform sampler2D uFT; varying vec4 kC; varying float kL, kPart, kG; varying vec3 kP, kN; float kMet;
+const FU = 'uniform vec4 uFaceR; uniform float uExp;', FC = 'varying vec4 vFr; varying float vEx;\n#define uFaceR vFr\n#define uExp vEx\n', FP = /* glsl */ `uniform sampler2D uFT; uniform float uNight; varying vec4 kC; varying float kL, kPart, kG; varying vec3 kP, kN; float kMet;
 float nh(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float nn(vec3 p) { vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(nh(i), nh(i + vec3(1,0,0)), f.x), mix(nh(i + vec3(0,1,0)), nh(i + vec3(1,1,0)), f.x), f.y), mix(mix(nh(i + vec3(0,0,1)), nh(i + vec3(1,0,1)), f.x), mix(nh(i + vec3(0,1,1)), nh(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
 const F = /* glsl */ `{ vec3 c_ = kC.rgb; int l_ = int(kL + 0.5); float ro_ = 0.85; kMet = 0.0;

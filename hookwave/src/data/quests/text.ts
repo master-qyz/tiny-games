@@ -1,4 +1,5 @@
 // 对白的简写与播放小工具（纯逻辑）。
+import { T } from '../../i18n';
 import type { Line, NpcDef, QuestDef } from './types';
 /** 简写：'谁|话'、'谁:心情|话'、'|旁白'。对象原样通过 */
 export const L = (...a: (string | Line)[]): Line[] => a.map((s) => {
@@ -34,10 +35,10 @@ export async function playLines(lines: Line[] | undefined, f: Flags, show: (batc
   }
   if (buf.length) await show(buf.map((x) => ({ who: x.who, text: x.text, mood: x.mood })));
 }
-/** 归岛在三片海里是同一座岛 */
+/** 家岛（Backbeat）在三片海里是同一座岛 */
 const HOME = new Set(['home', 'home_n', 'home_s']);
 export const sameHarbor = (a: string | null | undefined, b: string | null | undefined) => a === b || (!!a && !!b && HOME.has(a) && HOME.has(b));
-/** 归岛此刻在哪片海：先在青螺湾，第八章现身北冥，第九章起浮在天海 */
+/** 家岛此刻在哪片海：先在 Sunny Cay，第八章现身 the Hush，第九章起浮在 Skysea */
 export const homeAt = (f: Flags): { region: NpcDef['home']['region']; harbor: string } => (f.ch9 ? { region: 'skysea', harbor: 'home_s' } : f.home_north ? { region: 'hush', harbor: 'home_n' } : { region: 'sunny', harbor: 'home' });
 export const npcAt = (n: NpcDef, f: Flags): { region: NpcDef['home']['region']; harbor: string } | null => {
   let at: { region: NpcDef['home']['region']; harbor: string } | null = n.voice ? null : n.home;
@@ -45,7 +46,7 @@ export const npcAt = (n: NpcDef, f: Flags): { region: NpcDef['home']['region']; 
   return at && HOME.has(at.harbor) ? homeAt(f) : at;
 };
 /** 哪座港口都找不到他时，去向怎么说；在的人返回 null */
-export const awayText = (n: NpcDef, f: Flags): string | null => { if (n.voice || npcAt(n, f)) return null; let s = ''; for (const m of n.moves ?? []) if (m.gone && m.say && flagOk(m.flag, f)) s = m.say; return s || `${n.name}眼下不在任何港口，日后再见`; };
+export const awayText = (n: NpcDef, f: Flags): string | null => { if (n.voice || npcAt(n, f)) return null; let s = ''; for (const m of n.moves ?? []) if (m.gone && m.say && flagOk(m.flag, f)) s = m.say; return s || T`${n.name} isn't in any harbor right now. Try again later.`; };
 /** 任务此刻该按哪一版办：later 的旗标立起后换成事后版 */
 const late = new WeakMap<QuestDef, QuestDef>();
 export const defNow = (d: QuestDef, f: Flags): QuestDef => {

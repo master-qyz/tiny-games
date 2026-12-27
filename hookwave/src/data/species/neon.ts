@@ -10,7 +10,7 @@ export const NEON: Species[] = [
     value: 0.8, tactic: 'It flashes, you STRIKE. Three flashes and it comes up. The whole school blinks on the same beat, so if you get lost, copy the neighbors.', lore: 'Every spring they pile in around All-Night Pier to lay eggs, and the water turns electric blue. The shops switch off their signs that week. No point competing.', schooling: 260,
   },
   {
-    id: 'flashlightfish', name: 'Flashlight Fish', epithet: 'High beams, no manners', regions: ['neon'], tier: 2, rarity: 2, clan: 'reef', len: [0.12, 0.3], k: 0.016,
+    id: 'flashlightfish', name: 'Flashlight Fish', epithet: 'High beams, no manners', /* tl: 像夜里开远光灯晃人的司机 */ regions: ['neon'], tier: 2, rarity: 2, clan: 'reef', len: [0.12, 0.3], k: 0.016,
     zones: ['reef', 'cave'], depth: [4, 60], baits: ['shrimp', 'glow', 'worm'], eats: ['fireflysquid'], style: 'trickster', stat: { stam: 0.8, pull: 0.7, agility: 1.25, cunning: 1.2 },
     moves: [{ id: 'blink' }, { id: 'reefrun', w: 0.6, p: { depth: 6, speed: 1.15 } }], motif: { notes: [4, 0, 4], beats: [0.25, 0.5, 0.25], bpm: 126, timbre: 'bell' },
     look: { body: 'slab', h: 0.37, w: 0.17, head: 0.32, eye: 1.7, tail: 'fork', dorsal: { shape: 'split', size: 0.9 }, col: { back: [0.012, 0.006, 0.08], side: [0.035, 0.02, 0.2], belly: [0.09, 0.05, 0.34], fin: [0.01, 0.6, 0.8] }, pat: { kind: 'stripesH', scale: 1, amt: 0.9, col: [0.05, 0.85, 0.95] }, glow: { col: [1.5, 2.8, 0.5], amt: 2, kind: 'eyes' }, shine: 0.3, irid: 0.3, swim: { freq: 1.1 } },
@@ -24,7 +24,7 @@ export const NEON: Species[] = [
     value: 2, tactic: 'It stops and looks at you, straight up through its own forehead. HANDS OFF until it has seen enough. Then it sinks, so raise the rod and REEL.', lore: 'Its head is clear like a jar, with two green eyes inside that point straight up. It has never told a good lie. Everyone can see the wheels turning.',
   },
   {
-    id: 'ocarinapuffer', name: 'Ocarina Puffer', epithet: 'Full of hot air, right on key', regions: ['neon'], tier: 3, rarity: 2, clan: 'bottom', len: [0.4, 0.7], k: 0.032,
+    id: 'ocarinapuffer', name: 'Ocarina Puffer', epithet: 'Full of hot air, right on key', /* tl: full of hot air 也指爱吹牛；译不出双关就译成「一肚子气，音还挺准」 */ regions: ['neon'], tier: 3, rarity: 2, clan: 'bottom', len: [0.4, 0.7], k: 0.032,
     zones: ['shore', 'reef'], depth: [2, 42], baits: ['shrimp', 'worm', 'song'], eats: ['ink', 'flashlightfish'], style: 'singer', stat: { stam: 0.95, pull: 0.9, speed: 0.55 },
     moves: [{ id: 'song', p: { hold: 1, tol: 0.12 } }, { id: 'puffup', w: 0.8, p: { cycles: 2 } }],
     strings: [{ seq: ['puffup', 'song'] }], motif: { notes: [0, 1, 3, 1], beats: [1, 1, 1.5, 1.5], bpm: 70, timbre: 'flute' },
@@ -88,7 +88,7 @@ export const NEON: Species[] = [
     value: 2, tactic: 'The sign says left and the body goes right. Trust the body. When it swaps sides, trust your line. Later there are five of it, and four weigh nothing. LEAN toward the heavy one.', lore: "On a night with no wind there's one on the water and one under it. Each is sure the other is the reflection. They're both very polite about it.",
   },
   {
-    id: 'frilledshark', name: 'Frilled Shark', epithet: 'Last update: dinosaurs', regions: ['neon'], tier: 6, rarity: 3, clan: 'ancient', len: [1.5, 2.6], k: 0.0036, chainOnly: true,
+    id: 'frilledshark', name: 'Frilled Shark', epithet: 'Last update: dinosaurs', /* tl: 仿软件的「上次更新：……」 */ regions: ['neon'], tier: 6, rarity: 3, clan: 'ancient', len: [1.5, 2.6], k: 0.0036, chainOnly: true,
     zones: ['deep'], depth: [180, 600], baits: ['live'], eats: ['eel', 'ink', 'spirit', 'shell', 'opah'], style: 'lurker', stat: { stam: 1.15, pull: 1.15, speed: 0.8, temper: 0.8 },
     moves: [{ id: 'wrap', p: { n: 3, gap: 1 } }, { id: 'headshake', p: { cycles: 3, inT: 0.7, outT: 0.7 } }, { id: 'feign', w: 0.5 }, { id: 'serpentine', from: 2 }],
     strings: [{ seq: ['headshake', 'wrap'] }, { seq: ['headshake', 'wrap', 'serpentine'], from: 2 }], motif: { notes: [-2, 0, -1, -2], beats: [2, 1, 1, 3], bpm: 50, timbre: 'voice' },

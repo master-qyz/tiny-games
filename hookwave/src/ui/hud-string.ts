@@ -20,8 +20,8 @@ export class StringView {
   private y = new Float32Array(N); private v = new Float32Array(N); private T = 0; private hpS = 1; private env = 0; private t = 0; private phase = 0; private snapT = -1; private flash = 0; private flashC = '#fff'; private W = new Float32Array([0, 1, 0, 0, 0]); private lab = 0; private labZ: Zone = 'loose'; private B = [0, 0, 0, 0]; private jit = 0; private jt = 0;
   private hairs: Hair[] = []; private sparks: Spark[] = []; private notes: { n: Note; t: number }[] = []; private pops: { x: number; t: number; c: string; s: string }[] = [];
   constructor() { let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 80; i++) this.hairs.push({ u: r(), a: (r() - 0.5) * 1.4 + (r() < 0.5 ? 0 : Math.PI), l: 8 + r() * r() * 22, c: (r() - 0.5) * 12, d: r() }); this.canvas.className = 'hstr'; }
-  place(L: Layout, w: number, H: number, dpr: number) { this.L = L; this.k = L.k; this.w = w; this.top = Math.floor(L.str.y - 74 * L.k); this.h = Math.min(H - this.top, 134 * L.k); this.y0 = L.str.y - this.top; this.low = this.h - this.y0 < 57 * L.k; this.g = fit(this.canvas, w, this.h, dpr); this.canvas.style.top = `${this.top}px`; }
-  reset() { this.snapT = -1; this.hpS = 1; this.sparks.length = this.notes.length = this.pops.length = 0; this.y.fill(0); this.v.fill(0); this.T = 0.2; this.lab = 0; }
+  place(L: Layout, w: number, H: number, dpr: number) { this.L = L; this.k = L.k; this.w = w; this.top = Math.floor(L.str.y - 74 * L.k); this.h = H - this.top; this.y0 = L.str.y - this.top; this.low = this.h - this.y0 < 57 * L.k; this.g = fit(this.canvas, w, this.h, dpr); this.canvas.style.top = `${this.top}px`; /* 改尺寸会清空画布；暂停时没有下一帧来补，当场重画 */ if (this.last) this.draw(this.last, 0); }
+  reset() { this.last = undefined; this.snapT = -1; this.hpS = 1; this.sparks.length = this.notes.length = this.pops.length = 0; this.y.fill(0); this.v.fill(0); this.T = 0.2; this.lab = 0; }
   /** 刻度位置：张力 → 屏幕 x */
   x(T: number) { const s = this.L.str; return lerp(s.x0, s.x1, clamp(T, 0, TMAX) / TMAX); }
   /** 拨一下：把弦拉开 amp 像素再放手，波自己往两头跑。u 为整根弦上的位置 0..1（按屏宽） */
@@ -57,8 +57,9 @@ export class StringView {
     const g = this.g, k = this.k, saw = this.W[3]! + this.W[4]! > 0.4 && this.mode === 'fight', st = (saw ? 3.75 : 9) * k; g.beginPath(); let pen = false; const n = Math.max(2, Math.ceil((b - a) / st)); for (let i = 0; i <= n; i++) { const x = a + ((b - a) * i) / n; if (gap && ((x / k + this.jit * 40) % 74 + 74) % 74 < gap) { pen = false; continue; } const y = this.at(x) + off; if (pen) g.lineTo(x, y); else g.moveTo(x, y); pen = true; }
   }
 
+  private last?: StringIn;
   draw(i: StringIn, dt: number) {
-    const { g, w, h, k } = this; if (!g) return; this.t += dt; this.T = damp(this.T, i.tension, 20, dt); if ((this.jt -= dt) <= 0) { this.jt = 0.045; this.jit = Math.random(); } if (this.snapT < 0) this.sim(dt, i); g.clearRect(0, 0, w, h);
+    const { g, w, h, k } = this; if (!g) return; this.last = i; this.t += dt; this.T = damp(this.T, i.tension, 20, dt); if ((this.jt -= dt) <= 0) { this.jt = 0.045; this.jit = Math.random(); } if (this.snapT < 0) this.sim(dt, i); g.clearRect(0, 0, w, h);
     const hp = clamp(i.hp / Math.max(1, i.hpMax)); this.hpS = damp(this.hpS, hp, 10, dt); this.flash = Math.max(0, this.flash - dt * 3.4); this.env = damp(this.env, i.vib, 10, dt); const zi = ZS.indexOf(i.zone); for (let j = 0; j < 5; j++) this.W[j] = damp(this.W[j]!, j === zi ? 1 : 0, 16, dt); for (let j = 0; j < 4; j++) { const e = clamp(i.bands?.[j] ?? 0.25 + 0.2 * Math.sin(this.t * (3 + j) + j)); this.B[j] = damp(this.B[j]!, e, e > this.B[j]! ? 30 : 9, dt); }
     const fight = this.mode === 'fight', over = fight && i.zone === 'over', red = fight && i.zone === 'red', sweet = fight ? this.W[2]! : 0, col = !fight ? C.foam : over ? '#ffffff' : i.zone === 'loose' ? C.foam : ZONE[i.zone].col, th = (fight ? lerp(2.4, 4.6, this.hpS) + sweet * 2.4 + (this.shapes && red ? 1.2 : 0) : 3.4) * k;
     if (this.snapT >= 0) { this.snapT += dt; this.drawSnap(4 * k); this.drawSparks(dt); return; } if (fight) this.rail(i, dt, col);
@@ -90,7 +91,7 @@ export class StringView {
     }
     g.lineCap = 'round'; const x = this.x(this.T); g.beginPath(); g.moveTo(x, y - 3 * k); g.lineTo(x + 7 * k, y + 9 * k); g.lineTo(x - 7 * k, y + 9 * k); g.closePath(); g.lineWidth = 6; g.strokeStyle = INK + '.9)'; g.stroke(); g.fillStyle = col; g.fill();
     // 区名：刚换区时报一声，待在危险的区里就一直挂着
-    if (i.zone !== this.labZ) { this.labZ = i.zone; this.lab = 1.3; } else this.lab = Math.max(i.zone === 'red' || i.zone === 'over' || i.zone === 'slack' ? 0.5 : 0, this.lab - dt); const la = this.low && i.hook > 10 ? 0 : clamp(this.lab * 2.5); /* 手机上那块地方要让给脱钩的警示 */ if (la > 0.02) { const s = ZONE[i.zone].name.toUpperCase(); g.globalAlpha = la; g.font = `900 ${Math.round(20 * k)}px ${F.title}`; g.textBaseline = 'top'; g.textAlign = 'center'; const hw = g.measureText(s).width / 2; inkText(g, s, clamp(x, x0 + hw, x1 - hw), this.low ? this.y0 - 42 * k : y + 12 * k, col, 3.2, 1); g.globalAlpha = 1; }
+    if (i.zone !== this.labZ) { this.labZ = i.zone; this.lab = 1.3; } else this.lab = Math.max(i.zone === 'red' || i.zone === 'over' || i.zone === 'slack' ? 0.5 : 0, this.lab - dt); const la = this.low && i.hook > 10 ? 0 : clamp(this.lab * 2.5); /* 手机上那块地方要让给脱钩的警示 */ if (la > 0.02) { const s = ZONE[i.zone].name.toUpperCase(); g.globalAlpha = la; g.font = `900 ${Math.round(20 * k)}px ${F.title}`; g.textBaseline = 'top'; g.textAlign = 'center'; const hw = g.measureText(s).width / 2; inkText(g, s, clamp(x, x0 + hw + (this.low ? 126 * k : 0), x1 - hw), /* 手机上区名在珠子上方，左边要让出血量那一块 */ this.low ? this.y0 - 42 * k : y + 12 * k, col, 3.2, 1); g.globalAlpha = 1; }
   }
   /** 定：弦上的菱形缺口，和盘里那个是同一个。珠子对进去就锁住 */
   private notch(i: StringIn, th: number) {

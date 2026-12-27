@@ -11,6 +11,8 @@ export interface RegionTone { /** 白昼、黄昏、清晨 */ day: Knots; gold: 
 export const NOON: Partial<Record<RegionId, number>> = { sunny: 62, stacks: 38, ember: 24, rustwater: 14, voltage: 44, aurora: 18 };
 /** 结点所在的仰角正弦：中天 7°，天顶自 42° 起。常用机位只看得到 35° 以下，结点放高了画面里永远只有天边那几种淡色 */
 export const KM = 0.122, KZ = 0.67;
+/** 晴天里天穹自己的霾只取地面雾的几成：照足了算，七度以下全是一层白，蓝天只剩头顶一小块。海平线处仍收到同一个颜色 */
+export const CLEAR_HAZE = 0.32;
 export const knots = (): Knots => ({ z: [1, 1, 1], m: [1, 1, 1], h: [1, 1, 1], b: [1, 1, 1] });
 const KEYS = ['z', 'm', 'h', 'b'] as const;
 export const mixKnots = (o: Knots, a: Knots, b: Knots, k: number): Knots => { for (const q of KEYS) for (let i = 0; i < 3; i++) o[q][i] = lerp(a[q][i]!, b[q][i]!, k); return o; };

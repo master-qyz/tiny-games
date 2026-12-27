@@ -8,7 +8,7 @@
 /* 任务一行：图标、还有多远，然后才是字 */
 .s-obj { display: none; align-items: center; gap: 1.1rem; min-height: 4rem; max-width: 100%; padding: .3rem 1.6rem .3rem .3rem; border-radius: .6rem; background: var(--disc); } .s-obj.on { display: flex; animation: from-l .22s var(--out); }
 .s-obj > i { flex: none; width: 3.4rem; height: 3.4rem; display: grid; place-items: center; border-radius: .4rem; background: var(--live); color: var(--ink); } .s-obj > i .ico { width: 2.2rem; height: 2.2rem; } .s-obj > b { flex: none; font-size: calc(2.2rem * var(--head-k)); color: var(--live); } .s-obj > b:empty { display: none; } .s-obj > span { font: 600 var(--t2)/1.25 var(--f-body); }
-.s-hint { position: absolute; left: 50%; bottom: calc(3rem + var(--sb)); translate: calc(-50% + var(--hx, 0px)) 0; width: max-content; max-width: 44vw; text-align: center; font: 700 calc(var(--t3) * 1.05)/1.3 var(--f-body); text-wrap: balance; opacity: 0; transition: opacity .2s; } .s-hint.on { opacity: 1; }
+.s-hint { position: absolute; left: 50%; bottom: calc(3rem + var(--sb)); translate: calc(-50% + var(--hx, 0px)) 0; width: max-content; max-width: min(44vw, var(--hw, 100vw)); text-align: center; font: 700 calc(var(--t3) * 1.05)/1.3 var(--f-body); text-wrap: balance; opacity: 0; transition: opacity .2s; } .s-hint.on { opacity: 1; }
 
 /* 滑轨：一根竖着的弦，速度牌就是滑块。挡位是弦上的结 */
 .s-thr { position: absolute; right: calc(var(--gut) + var(--sr)); bottom: calc(3rem + var(--sb)); width: 7.6rem; height: 25rem; --f: .24; --f0: .24; }
@@ -30,4 +30,4 @@
 .bp-phone .corner { top: calc(.8rem + var(--st)); gap: .8rem; flex-direction: row; } .bp-phone .k-info { height: 3.2rem; } .bp-phone .k-info .lv { height: 2.4rem; }
 .bp-phone .s-left { top: calc(.8rem + var(--st)); gap: .4rem; max-width: 24rem; } .bp-phone .s-place { font-size: calc(2.6rem * var(--head-k)); } .bp-phone .s-bar { height: 2.8rem; padding: 0 .2rem; font-size: calc(1.6rem * var(--head-k)); } .bp-phone .s-bar > span { height: 2.4rem; padding: 0 .5rem 0 .3rem; gap: .3rem; } .bp-phone .s-bar .ico { width: 1.6rem; height: 1.6rem; }
 .bp-phone .s-obj { min-height: 3.2rem; gap: .7rem; padding-right: 1.1rem; } .bp-phone .s-obj > i { width: 2.6rem; height: 2.6rem; } .bp-phone .s-obj > i .ico { width: 1.8rem; height: 1.8rem; } .bp-phone .s-obj > b { font-size: calc(1.8rem * var(--head-k)); } .bp-phone .s-obj > span { font-size: 13px; line-height: 1.2; }
-.bp-phone .s-hint { bottom: calc(1.4rem + var(--sb)); font-size: 1.6rem; max-width: 34vw; } .bp-phone .s-b.main { min-height: 4.8rem; font-size: calc(2.4rem * var(--head-k)); padding-inline: 2.4rem; } .bp-phone .s-thr { height: 19rem; }
+.bp-phone .s-hint { bottom: calc(1.4rem + var(--sb)); font-size: 1.6rem; max-width: min(34vw, var(--hw, 100vw)); } .bp-phone .s-b.main { min-height: 4.8rem; font-size: calc(2.4rem * var(--head-k)); padding-inline: 2.4rem; } .bp-phone .s-thr { height: 19rem; }

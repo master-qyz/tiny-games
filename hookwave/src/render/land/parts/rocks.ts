@@ -46,7 +46,7 @@ export function buildRocks(c: IslandCtx): Part {
   const { def, q } = c, lib = getLib(c.engine, c.region), R = new Rng(def.seed * 613 + 17), H = (x: number, z: number) => c.heightAt(def.x + x, def.z + z), pad = harborPad(def), lm = def.landmark ? landmarkSpot(def) : null, K = kinds(c, H), sky = def.kind === 'sky', ice = def.kind === 'ice', colliders: { x: number; z: number; r: number }[] = [];
   const clear = (x: number, z: number, m: number) => { if (pad) { const px = x + def.x - pad.x, pz = z + def.z - pad.z, f = px * pad.dir[0] + pz * pad.dir[1], s = Math.abs(px * pad.dir[1] - pz * pad.dir[0]); if (Math.hypot(px, pz) < pad.pad + m + 1) return false; if (f > -6 && f < pad.pad * 3.6 && s < Math.max(34, pad.pad * 0.9) + m) return false; } return !lm || Math.hypot(x + def.x - lm.x, z + def.z - lm.z) > 15 + m; };
   // 每件先记账再按尺寸排序画，drawRange 即可当 LOD
-  const KL = kinds(c, H, true), jobs: { s: number; f: (g: Geo, lo: boolean) => void }[] = [], job = (k: 'rock' | 'stack' | 'boulder', x: number, y: number, z: number, s: number, big: boolean, w = 1) => { const seed = R.int(1, 1e9); jobs.push({ s: s * w, f: (g, lo) => (lo ? KL : K)[k]!(g, new Rng(seed), x, y, z, s, big) }); };
+  const KL = kinds(c, H, true), jobs: { s: number; x: number; z: number; f: (g: Geo, lo: boolean) => void }[] = [], job = (k: 'rock' | 'stack' | 'boulder', x: number, y: number, z: number, s: number, big: boolean, w = 1) => { const seed = R.int(1, 1e9); jobs.push({ s: s * w, x, z, f: (g, lo) => (lo ? KL : K)[k]!(g, new Rng(seed), x, y, z, s, big) }); };
   const coll = (x: number, z: number, s: number, top: number) => { if (s > 0.9 && top > -1.4 && H(x, z) < 0.4) colliders.push({ x: def.x + x, z: def.z + z, r: s }); };
   const qn = { low: 0.5, mid: 1, high: 1.35, ultra: 1.7 }[q.level], sc = Math.min(1.5, def.r / 180), per = sky ? 0 : Math.round((ice ? 30 : 46) * qn * sc);
   // 岸线礁群：从外向内找到水深合适处，向外散开并变小
@@ -63,7 +63,7 @@ export function buildRocks(c: IslandCtx): Part {
   jobs.sort((a, b) => b.s - a.s); const g = new Geo(def.seed + 5); for (const j of jobs) j.f(g, false); const near = g.idx.length; for (const j of jobs) if (j.s > 1.4) j.f(g, true); const far = g.idx.length - near; // 同一份几何：前段近景，尾段粗版供远景与投影
   // 贴地处压暗，像真的坐在地里
   for (let i = 0; i < g.n; i++) { const x = g.pos[i * 3]!, y = g.pos[i * 3 + 1]!, z = g.pos[i * 3 + 2]!, h = H(x, z); if (y > -2) g.mm[i * 4 + 3] = Math.min(g.mm[i * 4 + 3]!, 255 * (0.42 + 0.58 * Math.min(1, Math.max(0, (y - h) / 1.1 + 0.15)))); }
-  const root = new THREE.Group(), geos: THREE.BufferGeometry[] = []; root.position.set(def.x, 0, def.z); let main: THREE.Mesh | null = null;
+  const root = new THREE.Group(), geos: THREE.BufferGeometry[] = []; root.position.set(def.x, 0, def.z); root.userData.sites = jobs; let main: THREE.Mesh | null = null;
   const mk = (geo: Geo, cast = true) => { const b = geo.build(), m = new THREE.Mesh(b, lib.solid); geos.push(b); m.castShadow = cast && q.shadow > 0; m.receiveShadow = q.shadow > 0; root.add(m); return m; };
   if (g.n) { const m = (main = mk(g)), r = m.geometry.drawRange; r.count = near; let s0 = 0, n0 = near; if (far) { m.onBeforeShadow = () => { s0 = r.start; n0 = r.count; m.geometry.setDrawRange(near, far); }; m.onAfterShadow = () => m.geometry.setDrawRange(s0, n0); } }
   // 浮动件：天海碎岩、冰原碎冰，分三组各自起伏
