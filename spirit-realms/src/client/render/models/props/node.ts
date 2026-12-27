@@ -7,11 +7,14 @@ import { ELEMENT_INFO } from '../../../../shared/data/elements';
 import { Prop, kit, rnd, type Kit, type Part } from './batch';
 import { TAU, dark, lite, mix, type Geo, type V3 } from './core';
 import { clamHalf, hasShape, nodeLife, nodeShape, type Stage } from './nodes';
+import type { Emitter } from './sprites';
 import type { PropApi } from '../props';
 
 const CULL: Record<NodeDef['kind'], number> = { tree: 175, rock: 130, ore: 130, crystal: 150, bush: 95, herb: 80, fish: 95, lock: 170 };
+/** 换成远景简模的距离：越矮小的越早换，菌子在十几米外只有几个像素高。草丛不换：它本来就只有几张叶片，减了穗子远处就不显眼，而它正是最要让人一眼看见的 */
+const LOD: Record<NodeDef['kind'], number> = { tree: 48, rock: 34, ore: 34, crystal: 34, bush: 26, herb: 18, fish: 34, lock: 34 };
 const stage = (h: number): Stage => h <= 0 ? 2 : h < 0.5 ? 1 : 0;
-export const nodeKit = (d: NodeDef, v: number, st: Stage): Kit => kit(`n:${d.id}:${v}:${st}`, g => nodeShape(g, d, v, st), { lo: d.kind !== 'herb' || d.height > 1, ao: d.kind === 'tree' ? 0.8 : 0.35 });
+export const nodeKit = (d: NodeDef, v: number, st: Stage): Kit => kit(`n:${d.id}:${v}:${st}`, g => { nodeShape(g, d, v, st); g.outdoors(); }, { lo: d.model !== 'grass_tuft', ao: d.kind === 'tree' ? 0.8 : 0.35 });
 const fishKit = (d: NodeDef) => kit('fish:' + d.id, g => {
   const c = d.c1, F = (pts: V3[], o = {}) => g.add(triFan(pts), d.c2, { m: 0.5, ...o }); g.lathe([[0, -0.5], [0.05, -0.42], [0.1, -0.22], [0.17, 0.08], [0.155, 0.28], [0.08, 0.44], [0, 0.5]], dark(c, 0.1), { r: [Math.PI / 2, 0, 0], s: [0.8, 1, 1.12], c2: lite(c, 0.15), m: 0.9 }, 12);
   F([[0, 0, -0.44], [0, 0.24, -0.78], [0, 0.06, -0.66], [0, -0.06, -0.66], [0, -0.24, -0.78]]); F([[0, 0.14, 0.16], [0, 0.32, -0.08], [0, 0.22, -0.18], [0, 0.1, -0.2]]); for (const k of [-1, 1]) { F([[0.12 * k, -0.04, 0.16], [0.34 * k, -0.1, -0.02], [0.24 * k, -0.08, -0.12], [0.12 * k, -0.05, 0]]); g.ball(0.032, '#141a28', { p: [0.1 * k, 0.05, 0.32], m: 1 }, 6); }
@@ -23,12 +26,14 @@ function tailTri() { const g = new THREE.BufferGeometry(); g.setAttribute('posit
 
 export function nodeProp(v: EntView): PropApi {
   const d = getNode(v.def ?? '') ?? getNode('rock_wind')!, p = new Prop(v.id), sc = v.scale ?? 1, va = d.kind === 'tree' || d.kind === 'rock' || d.kind === 'ore' || d.kind === 'crystal' ? v.id % 2 : 0, float = d.id === 'rock_float' || d.id === 'rock_chaos';
-  let st = stage(v.hpp ?? 1), body: Part, fall: { p: Part; t: number; a: number } | null = null, grow = 1; const extra: Part[] = [];
-  p.height = d.height * sc; p.r = Math.max(d.radius * 1.6, d.height * 0.45) * sc; p.cull = CULL[d.kind]; p.lodAt = d.kind === 'tree' ? 48 : 34;
+  let st = stage(v.hpp ?? 1), body: Part, fall: { p: Part; t: number; a: number } | null = null, grow = 1, wanted = false, glow: Emitter[] = []; const extra: Part[] = [];
+  p.height = d.height * sc; p.r = Math.max(d.radius * 1.6, d.height * 0.45) * sc; p.cull = CULL[d.kind]; p.lodAt = LOD[d.kind];
   const upd = (y = 0, k = 1) => body.set([0, y, 0], [0, 0, 0], sc * k);
+  /** 任务正要采的：脚下一圈金环，一束淡光与几点金星冒过草尖，半人高的草里也看得见 */
+  const lure = () => { const r = Math.max(0.75, d.radius * 1.35) * sc, y = Math.min(d.height, 1.8) * sc; glow = [p.emit('halo', { p: [0, 0.12, 0], c: '#ffe08a', size: r * 2, a: 0.8 }), p.emit('beam', { p: [0, 0, 0], c: '#ffd977', size: r * 1.5, rise: y + 1.5, a: 0.42 }), p.emit('star', { p: [0, y * 0.4, 0], c: '#fff0b0', n: 4, size: 0.3, rise: y * 0.6 + 1, speed: 0.4, spread: r * 0.6 })]; };
   const build = () => {
-    p.clear(); extra.length = 0; if (d.kind === 'fish') return school(); body = p.part(nodeKit(d, va, st)); upd(); nodeLife(p, d, st);
-    if (sc !== 1) for (const e of p.ems) { e.o.p = [e.o.p[0] * sc, e.o.p[1] * sc, e.o.p[2] * sc]; }
+    p.clear(); extra.length = 0; glow = []; if (wanted && st !== 2) lure(); if (d.kind === 'fish') return school(); body = p.part(nodeKit(d, va, st)); upd(); nodeLife(p, d, st);
+    if (sc !== 1) for (const e of p.ems) if (!glow.includes(e)) { e.o.p = [e.o.p[0] * sc, e.o.p[1] * sc, e.o.p[2] * sc]; }
     const add = (id: string, f: (g: Geo) => void) => { const x = p.part(kit(id, f, { ao: 0 })); extra.push(x); return x; };
     if (d.model === 'clam' && st !== 2) add('clam:lid', g => clamHalf(g, d, true));
     if (d.model === 'crystal_pillar' && st !== 2) add('pillar:shard', g => g.ring(4, i => g.crystal(0.42, 0.09, d.c1, { p: [0, i * 0.35, d.radius * 1.15], r: [Math.PI, i, 0], c2: d.c2, g: 0.6 }, 5)));
@@ -74,6 +79,7 @@ export function nodeProp(v: EntView): PropApi {
       if (d.kind === 'tree') { p.set?.chip(p, [0, y, d.radius * 0.6 * sc], [lite(d.c1, 0.35), d.c1], 6, 2, 0.09); p.set?.chip(p, [0, d.height * 0.62 * sc, 0], [d.c2, lite(d.c2, 0.25), c ?? d.c2], 7, 1.4, 0.13); }
       else p.set?.chip(p, [0, y, d.radius * 0.5 * sc], [d.c1, d.c2, c ?? mix(d.c1, d.c2, 0.5)], d.kind === 'fish' ? 5 : 9, d.kind === 'herb' || d.kind === 'bush' ? 1.5 : 2.4, d.kind === 'herb' || d.kind === 'bush' ? 0.07 : 0.12);
     },
+    mark(on) { if (on === wanted) return; wanted = on; if (on) { if (st !== 2) lure(); } else { p.mute(glow); glow = []; } },
     dispose: () => p.dispose(),
   };
 }

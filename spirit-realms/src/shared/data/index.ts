@@ -49,6 +49,12 @@ export const getRealm = (id: string): RealmDef | undefined => { const d = M.worl
 export const getContainer = (id: string): ContainerDef | undefined => M.container.get(id);
 export const getMutator = (id: string): RealmMutator | undefined => M.mutator.get(id);
 export const getNode = (id: string): NodeDef | undefined => M.node.get(id);
+const yields = new Map<string, string[]>();
+/** 某界里采得到某物的资源点 id：必掉的优先，没有才算碰运气的；不含元素机关。采集指引与 seek 共用 */
+export const nodesOf = (w: WorldDef, item: string): string[] => {
+  const k = w.id + ':' + item; let l = yields.get(k); if (l) return l; const of = (c: number) => w.nodes.map(n => n.id).filter(id => { const d = M.node.get(id); return !!d && d.kind !== 'lock' && d.drops.some(o => o.item === item && o.chance >= c); });
+  l = of(0.9); if (!l.length) l = of(0.1); if (yields.size > 4000) yields.clear(); yields.set(k, l); return l;
+};
 export const getTrait = (id: string): TraitDef | undefined => M.trait.get(id);
 export const getReaction = (id: string): ReactionDef | undefined => M.reaction.get(id);
 export const getResonance = (id: string): ResonanceDef | undefined => M.resonance.get(id);

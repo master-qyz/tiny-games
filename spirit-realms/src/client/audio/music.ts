@@ -62,15 +62,15 @@ export class Part {
     if (!this.ok) { let miss = 0; for (const a of this.lanes) for (const h of a.q) if (!want(hitKey(h))) miss++; if (miss && now < this.t0 + 1.6) return; this.ok = true; } // 开场等采样线程备好乐器，避免当场生成造成卡顿
     this.flush(now, now + ahead);
   }
-  /** 到点的节点事件立即排程；采样声部按 1~2 秒一段收集，每拍最多混一段以摊平开销 */
+  /** 到点的节点事件立即排程；采样声部按 1~2 秒一段收集，每拍最多混一段以摊平开销。到点还没备好的采样就空掉这一下：战鼓一响就在主线程现合成会让画面顿住 */
   private flush(now: number, until: number) {
     let n = 0; for (const e of this.q) { if (e.t >= until) break; n++; e.f(Math.max(e.t, this.g.c.currentTime)); } if (n) this.q.splice(0, n);
     for (const a of this.lanes) while (a.t < until) { const e = a.t + a.w * a.k, h = a.q.filter(x => x.t < e); if (h.length) { a.q = a.q.filter(x => x.t >= e); if (!((a.l === 'war' || a.l === 'ost') && this.warLevel(a.l) < 0.02)) this.jobs.push({ l: a.l, t: a.t, n: h }); } a.t = e; a.k = 1; }
     this.jobs.sort((a, b) => a.t - b.t); for (let k = 0; this.jobs.length && (!k || until - now > 2 || this.jobs[0].t < now + 0.18); k++) this.bake(this.jobs.shift()!);
   }
   private bake(j: Job) {
-    const c = this.g.c, src: { b: AudioBuffer; h: Hit; rate: number }[] = []; let len = 0; for (const h of j.n) { const q = h.m < 0 ? { b: drumBuf(h.k, -1 - h.m), rate: 1 } : toneBuf(h.k, h.m), rate = q.rate * h.rate; src.push({ b: q.b, h, rate }); len = Math.max(len, Math.max(0, h.t - j.t) + Math.min(q.b.duration / rate + 0.05, h.off !== undefined ? h.off + 0.35 : Infinity)); }
-    const { b, d, free } = takeBuf(len); for (const { b: s, h, rate } of src) mixIn(d, h.t - j.t, s.getChannelData(0), h.v, rate, h.off, h.bend);
+    const c = this.g.c, src: { b: AudioBuffer; h: Hit; rate: number }[] = []; let len = 0; for (const h of j.n) { if (!want(hitKey(h))) continue; const q = h.m < 0 ? { b: drumBuf(h.k, -1 - h.m), rate: 1 } : toneBuf(h.k, h.m), rate = q.rate * h.rate; src.push({ b: q.b, h, rate }); len = Math.max(len, Math.max(0, h.t - j.t) + Math.min(q.b.duration / rate + 0.05, h.off !== undefined ? h.off + 0.35 : Infinity)); }
+    if (!src.length) return; const { b, d, free } = takeBuf(len); for (const { b: s, h, rate } of src) mixIn(d, h.t - j.t, s.getChannelData(0), h.v, rate, h.off, h.bend);
     const n = c.createBufferSource(), late = Math.max(0, c.currentTime - j.t); n.buffer = b; n.connect(this.L[j.l]); n.onended = () => { n.disconnect(); free(); }; n.start(j.t + late, late, Math.max(0.01, len - late));
   }
   private pick<T>(l: readonly T[]) { return this.R.pick(l); }

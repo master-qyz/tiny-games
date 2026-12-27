@@ -70,6 +70,7 @@ export function deal(w: World, tgt: Unit, n: number, o: DealOpt = {}): number {
     if (g.length) { const part = n * 0.5 / g.length; for (const x of g) deal(w, x, Math.min(part, Math.max(0, x.hp - 1)), { el: o.el, src, echo: true }); n *= 0.5; }
   }
   const full = n; if (!o.trueDmg) n = soak(w, tgt, n);
+  if (tgt.kind === 'beast' && tgt.ai.mercy > w.time) n = Math.min(n, Math.max(0, tgt.hp - 1));   // 契符正飞向它、或刚挣脱：留一口气，免得误杀
   tgt.hp -= n; tgt.lastHurt = w.time;
   if (src) {
     tgt.lastHurtBy = src.id; tgt.lastCombat = w.time; src.lastCombat = w.time; const p = ownerPlayer(w, src);

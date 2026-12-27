@@ -1,6 +1,6 @@
 /** 立即模式实例批次：每帧由各效果重新写入，无需管理实例生命周期。Shapes=实体造型 Shells=半透明体积 Slashes=刀光弧。 */
 import * as THREE from 'three';
-import { FRAG, LAYER, ORDER, OUT, VERT, fxMat, PAL_N, type Col } from './gl';
+import { FRAG, FRAGF, LAYER, ORDER, OUT, OUTF, OUTS, VERT, VIEW, fxMat, PAL_N, type Col } from './gl';
 import { G } from './clarity';
 import { shapeGeo, type XShape } from './shapes';
 
@@ -43,11 +43,12 @@ const INST = `attribute vec4 i0,i1,i2,i3,i4;vec3 wp(vec3 p){vec4 q=vec4(p,1.);re
 /** 实体造型：调色板着色 + 半兰伯特 + 菲涅尔描边（敌方红边） */
 export class Shapes {
   private map = new Map<XShape, Batch>(); private order = ORDER(14); private pre = LAYER.foe ? 'fx-foe-' : 'fx-'; private mat = fxMat(`${VERT}${INST}
-attribute vec4 aC;attribute float aW;varying vec3 vN,vC;varying vec4 vI,vJ;varying vec3 vV;uniform vec3 uPal[${PAL_N * 3}];
-void main(){vec3 p=position;p.y+=sin(uTime*15.+i3.w*7.)*aW*.55;vec3 w=wp(p);vec4 mv=viewMatrix*vec4(w,1.);vN=wn(normal);vV=cameraPosition-w;vFog=-mv.z;int c=int(i3.x+.5)*3;float m=aC.w;vC=m<.5?uPal[c]:m<1.5?uPal[c+1]:m<2.5?uPal[c+2]:m<3.5?mix(uPal[c+1],vec3(1.),.75):aC.rgb;vI=i3;vI.z=m>2.5&&m<3.5?1.:m>4.5?.95:i3.z;vJ=vec4(i4.xyz,float(c));gl_Position=projectionMatrix*mv;}`,
-  `${FRAG}varying vec3 vN,vC,vV;varying vec4 vI,vJ;
-void main(){vec3 n=normalize(vN),v=normalize(vV);if(dot(n,v)<0.)n=-n;float l=.6+.55*max(0.,dot(n,uSun))+.16*n.y;vec3 lit=vC*l*mix(.55,1.,uDay);float gl=vI.z;vec3 c=mix(lit,vC*(.86+.2*l),gl);float fr=pow(1.-abs(dot(n,v)),2.6);vec3 so=uPal[int(vJ.w+.5)+1];c=mix(c,so,sat(fr*(.35+.45*gl)));c=mix(c,vec3(1.,.12,.06),vJ.x*sat(fr*1.5));c=mix(c,vec3(1.),vJ.z);float a=vI.y,add=vJ.y;if(add>0.)a*=mix(1.,.35+fr*1.2,add);a=sat(a);if(a<.01)discard;${OUT}}`, { depthWrite: true });
-  constructor(private root: THREE.Object3D) {}
+attribute vec4 aC;attribute float aW;varying vec3 vN,vC;flat varying vec4 vI;flat varying vec3 vS;flat varying vec3 vJ;varying vec3 vV;uniform vec3 uPal[${PAL_N * 3}];
+void main(){vec3 p=position;p.y+=sin(uTime*15.+i3.w*7.)*aW*.55;vec3 w=wp(p);vec4 mv=viewMatrix*vec4(w,1.);vN=wn(normal);vV=cameraPosition-w;haze(-mv.z,-mv.z);int c=int(i3.x+.5)*3;float m=aC.w;vC=m<.5?uPal[c]:m<1.5?uPal[c+1]:m<2.5?uPal[c+2]:m<3.5?mix(uPal[c+1],vec3(1.),.75):aC.rgb;vI=i3;vI.z=m>2.5&&m<3.5?1.:m>4.5?.95:i3.z;vJ=i4.xyz;vS=uPal[c+1];gl_Position=projectionMatrix*mv;}`,
+  `${FRAGF}varying vec3 vN,vC,vV;flat varying vec4 vI;flat varying vec3 vS;flat varying vec3 vJ;
+void main(){vec3 n=normalize(vN),v=normalize(vV);if(dot(n,v)<0.)n=-n;float l=.6+.55*max(0.,dot(n,uSun))+.16*n.y;vec3 lit=vC*l*mix(.55,1.,uDay);float gl=vI.z;vec3 c=mix(lit,vC*(.86+.2*l),gl);float fr=pow(1.-abs(dot(n,v)),2.6);c=mix(c,vS,sat(fr*(.35+.45*gl)));c=mix(c,vec3(1.,.12,.06),vJ.x*sat(fr*1.5));c=mix(c,vec3(1.),vJ.z);float a=vI.y,add=vJ.y;if(add>0.)a*=mix(1.,.35+fr*1.2,add);a=sat(a);if(a<.01)discard;${OUTF}}`, { depthWrite: true });
+  /** 先建一批空的：材质进了场景，揭幕前的预编译才编得到它 */
+  constructor(private root: THREE.Object3D) { this.get('orb'); }
   private get(s: XShape) { let b = this.map.get(s); if (!b) { b = new Batch(shapeGeo(s), this.mat, 16, this.order, 400); b.mesh.name = this.pre + s; this.map.set(s, b); this.root.add(b.mesh); } return b; }
   /** 用当前基绘制。glow 自发光 ghost>0 为半透明灵体(加色) foe 敌方红边 white 泛白 */
   draw(s: XShape, x: number, y: number, z: number, k: number, c: Col, a = 1, glow = 0.4, foe = 0, ghost = 0, white = 0, seed = 0, sy = k, sz = k) { a *= G.cx.a; if (a <= 0.01 || k <= 0) return; this.get(s).push(x, y, z, k, sy, sz, c.i, a, glow, seed, foe, ghost, white, 0); }
@@ -57,18 +58,28 @@ void main(){vec3 n=normalize(vN),v=normalize(vV);if(dot(n,v)<0.)n=-n;float l=.6+
 }
 /** 体积壳样式 */
 export const SH = { bubble: 0, pillar: 1, funnel: 2, shock: 3, hex: 4, portal: 5, void: 6, curtain: 7, slit: 8, fire: 9, grey: 10, flamewall: 11, mirror: 12, water: 13, aurora: 14, cone: 15 } as const;
-type SG = 'sph' | 'dome' | 'cyl' | 'quad';
+type SG = 'sph' | 'dome' | 'cyl' | 'quad'; type SB = SG | 'wide';
+/**
+ * 半透明体积。封闭的球、罩、细高的柱只画一面：原来正反两面各画一遍，屏幕上同一块地方叠两层；现在顶点里算出视线穿出去的那一侧还在不在壳上(two)，
+ * 在就按两层的结果一次画完。又宽又矮的环墙前后两面在屏幕上本来就不重叠，仍画双面('wide')。
+ * 镜头进到壳里时把实例左右镜像，绕序反转，画出来的就是内壁。
+ */
 export class Shells {
-  private map: Record<SG, Batch>; private mat: THREE.ShaderMaterial; private bases: THREE.BufferGeometry[];
+  private map: Record<SB, Batch>; private mats: THREE.ShaderMaterial[]; private bases: THREE.BufferGeometry[];
   constructor(root: THREE.Object3D) {
-    this.mat = fxMat(`${VERT}${INST}
-varying vec2 vU;varying vec3 vN,vV,vL;varying vec4 vI,vJ;
-void main(){vec3 p=position;vU=uv;int st=int(i3.z+.5);float T=uTime;
+    const mk = (side: THREE.Side) => fxMat(`${VERT}${INST}
+varying float vTwo;varying vec2 vU;varying vec3 vN,vV;flat varying vec4 vI,vJ;flat varying vec3 vC1,vC2,vC3;uniform vec3 uPal[${PAL_N * 3}];
+void main(){vec3 p=position;vU=uv;int st=int(i3.z+.5),ci=int(i3.x+.5)*3;vC1=uPal[ci];vC2=uPal[ci+1];vC3=uPal[ci+2];float T=uTime;
  if(st==2){float y=p.y,r=mix(i4.z,1.,pow(y,1.25));float w=sin(T*3.+y*5.+i4.x)*.12*y;p.xz=p.xz*r+vec2(w,cos(T*2.6+y*4.+i4.x)*.12*y);}
  else if(st==15){p.xz*=p.y;}
- vL=p;vec3 w=wp(p);vec4 mv=viewMatrix*vec4(w,1.);vN=wn(normal);vV=cameraPosition-w;vFog=-mv.z;vI=i3;vJ=i4;gl_Position=projectionMatrix*mv;}`, `${FRAG}
-varying vec2 vU;varying vec3 vN,vV,vL;varying vec4 vI,vJ;
-void main(){vec3 n=normalize(vN),v=normalize(vV);float nv=abs(dot(n,v)),fr=1.-nv;int st=int(vI.z+.5),ci=int(vI.x+.5)*3;vec3 C1=uPal[ci],C2=uPal[ci+1],C3=uPal[ci+2],c=C1;float k=vI.w,sd=vJ.x,foe=vJ.y,p1=vJ.z,p2=vJ.w,T=uTime,a=0.,add=.7;vec2 u=vU;
+ vec3 w=wp(p);vec4 mv=viewMatrix*vec4(w,1.);vN=wn(normal);vV=cameraPosition-w;haze(-mv.z,-mv.z);vI=i3;vJ=i4;gl_Position=projectionMatrix*mv;
+ vTwo=0.;if(i4.w>.5){vec3 X=vec3(i0.x,i1.x,i2.x),Y=vec3(i0.y,i1.y,i2.y),Z=vec3(i0.z,i1.z,i2.z),o=cameraPosition-vec3(i0.w,i1.w,i2.w),l=p-vec3(dot(o,X)/dot(X,X),dot(o,Y)/dot(Y,Y),dot(o,Z)/dot(Z,Z));
+  if(i4.w<1.5)vTwo=1.;else if(i4.w<2.5)vTwo=smoothstep(-.03,.06,p.y-2.*dot(p,l)/dot(l,l)*l.y);else{float e=p.y-2.*dot(p.xz,l.xz)/max(dot(l.xz,l.xz),1e-4)*l.y;vTwo=smoothstep(-.04,.02,e)*(1.-smoothstep(.98,1.04,e));}}}`, `${FRAGF}
+varying float vTwo;varying vec2 vU;varying vec3 vN,vV;flat varying vec4 vI,vJ;flat varying vec3 vC1,vC2,vC3;
+#define C1 vC1
+#define C2 vC2
+#define C3 vC3
+void main(){vec3 n=normalize(vN),v=normalize(vV);float nv=abs(dot(n,v)),fr=1.-nv;int st=int(vI.z+.5);vec3 c=C1;float k=vI.w,sd=vJ.x,foe=vJ.y,p1=vJ.z,T=uTime,a=0.,add=.7;vec2 u=vU;
  if(st==0){float f=pow(fr,2.4);vec3 h=normalize(uSun+v);float sp=pow(max(0.,dot(n,h)),48.);float ir=nz(u*vec2(1.,.7)+T*.05+sd).r;c=mix(C1,C2,f+sp);c+=.18*cos(vec3(0.,2.1,4.2)+ir*9.+f*4.)*f;a=.07+f*.8+sp+smoothstep(.75,.9,ir)*.12;add=.55;}
  else if(st==1){float s=nz(vec2(u.x*2.+sd,u.y*.35-T*.9)).g;float y=u.y;a=pow(1.-y,1.5)*(.25+.95*s)*(.25+.75*nv);a+=smoothstep(.1,0.,y)*.5;c=mix(C1,C2,s*.7+.3*(1.-y));add=.88;}
  else if(st==2){float y=u.y;float s=nz(vec2(u.x*1.+y*1.1-T*1.35,y*.55-T*.1+sd)).g,s2=nz(vec2(u.x*2.-T*2.1+y*2.,y*1.2+sd)).r;float b=smoothstep(.25,.85,s*.75+s2*.45);a=(.12+.85*b)*smoothstep(0.,.06,y)*(1.-smoothstep(.72,1.,y))*(.45+.55*nv);c=mix(mix(C3,C1,.35+b*.65),C2,smoothstep(.6,1.,b));add=.28;}
@@ -85,14 +96,20 @@ void main(){vec3 n=normalize(vN),v=normalize(vV);float nv=abs(dot(n,v)),fr=1.-nv
  else if(st==13){float s=nz(u*vec2(3.,1.5)-vec2(T*.1,T*.3)).r;float f=pow(fr,1.6);float fo=smoothstep(.62,.72,s);c=mix(mix(C3,C1,.7),C2,f*.7+fo*.6);a=(.4+f*.45+fo*.3)*(1.-k);add=.2;}
  else if(st==15){float y=u.y;float s=nz(vec2(u.x*3.+sd,y*.8-T*1.4)).g;a=(1.-y)*(.2+.9*s)*smoothstep(0.,.08,y);c=mix(C1,C2,s);add=.8;}
  if(foe>.5){float e=pow(fr,3.);c=mix(c,vec3(1.,.12,.06),e*.75);a=max(a,e*.5*vI.y);}
- a=sat(a)*vI.y;if(a<.004)discard;${OUT}}`);
+ a=sat(a)*vI.y;if(a<.004)discard;float two=vTwo;${OUTS}}`, { side }); const mat = mk(THREE.FrontSide), both = mk(THREE.DoubleSide); this.mats = [mat, both];
     const s = new THREE.SphereGeometry(1, 28, 16), d = new THREE.SphereGeometry(1, 28, 9, 0, Math.PI * 2, 0, Math.PI / 2), c = new THREE.CylinderGeometry(1, 1, 1, 32, 8, true).translate(0, 0.5, 0), q = new THREE.PlaneGeometry(2, 2); this.bases = [s, d, c, q];
-    this.map = { sph: new Batch(s, this.mat, 16, ORDER(26), 200), dome: new Batch(d, this.mat, 8, ORDER(26), 100), cyl: new Batch(c, this.mat, 16, ORDER(26), 200), quad: new Batch(q, this.mat, 8, ORDER(27), 100) }; for (const k in this.map) { const b = this.map[k as SG]; b.mesh.name = (LAYER.foe ? 'fx-foe-shell-' : 'fx-shell-') + k; root.add(b.mesh); }
+    this.map = { sph: new Batch(s, mat, 16, ORDER(26), 200), dome: new Batch(d, mat, 8, ORDER(26), 100), cyl: new Batch(c, mat, 16, ORDER(26), 200), wide: new Batch(c, both, 8, ORDER(26), 100), quad: new Batch(q, both, 8, ORDER(27), 100) }; for (const k in this.map) { const b = this.map[k as SB]; b.mesh.name = (LAYER.foe ? 'fx-foe-shell-' : 'fx-shell-') + k; root.add(b.mesh); }
   }
-  draw(g: SG, style: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, c: Col, a: number, k = 0, seed = 0, foe = 0, p1 = 0, p2 = 0) { a *= G.cx.a; if (a > 0.01) this.map[g].push(x, y, z, sx, sy, sz, c.i, a, style, k, seed, foe, p1, p2); }
-  flush() { for (const k in this.map) this.map[k as SG].flush(); }
-  clear() { for (const k in this.map) { this.map[k as SG].n = 0; this.map[k as SG].flush(); } }
-  dispose() { for (const k in this.map) { const b = this.map[k as SG]; b.mesh.removeFromParent(); b.dispose(); } for (const b of this.bases) b.dispose(); this.mat.dispose(); }
+  /** 本帧铺了多少屏(屏高²)，超出预算的效果由 Kit 逐渐收掉 */
+  draw(g: SG, style: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, c: Col, a: number, k = 0, seed = 0, foe = 0, p1 = 0) {
+    a *= G.cx.a; if (a <= 0.01) return; const e = G.ef, dx = x - VIEW.x, dy = y - VIEW.y, dz = z - VIEW.z, R = Math.max(sx, sz), H = Math.abs(sy), D2 = dx * dx + dy * dy + dz * dz;
+    if (e) { const f = VIEW.f * VIEW.f / Math.max(1, D2); e.sa += Math.min(1.4, (g === 'cyl' ? 2 * R * H : g === 'quad' ? 4 * R * H : 3 * R * Math.max(R * 0.5, H)) * f); if (e.sv <= 0.01) return; a *= e.sv; }
+    let b: SB = g, two = 0; if (g !== 'quad') { const l = B, cx = -(dx * l.rx + dy * l.ry + dz * l.rz) / sx, cy = -(dx * l.ux + dy * l.uy + dz * l.uz) / sy, cz = -(dx * l.fx + dy * l.fy + dz * l.fz) / sz, rl = style === SH.funnel ? p1 + (1 - p1) * Math.max(0, cy) ** 1.25 : style === SH.cone ? Math.max(0, cy) : 1, q = cx * cx + cz * cz, near = rl + 0.25 / R; if (sy < 0) sx = -sx; if (g === 'cyl' && H < R * 1.3) b = 'wide'; else if (g === 'cyl' ? q < near * near && cy > -0.1 && cy < 1.1 : q + cy * cy < near * near && (g === 'sph' || cy > -0.1)) sx = -sx; else two = g === 'sph' ? 1 : g === 'dome' ? 2 : 3; }
+    this.map[b].push(x, y, z, sx, sy, sz, c.i, a, style, k, seed, foe, p1, two);
+  }
+  flush() { for (const k in this.map) this.map[k as SB].flush(); }
+  clear() { for (const k in this.map) { this.map[k as SB].n = 0; this.map[k as SB].flush(); } }
+  dispose() { for (const k in this.map) { const b = this.map[k as SB]; b.mesh.removeFromParent(); b.dispose(); } for (const b of this.bases) b.dispose(); for (const m of this.mats) m.dispose(); }
 }
 /** 刀光：单位弧带，顶点着色器按角度/内外径展开，进度 k 控制挥扫与消散。style 与元素序一致 */
 export class Slashes {
@@ -100,10 +117,13 @@ export class Slashes {
   constructor(root: THREE.Object3D) {
     const g = new THREE.PlaneGeometry(1, 1, 40, 3).translate(0.5, 0.5, 0); this.base = g;
     this.mat = fxMat(`${VERT}${INST}
-varying vec2 vU;varying vec4 vI,vJ;varying float vR;
-void main(){float u=position.x,v=position.y,an=(u-.5)*i3.z,R=mix(i4.z,1.,v);vec3 p=vec3(sin(an)*R,(v-.5)*.05,cos(an)*R);vU=vec2(u,v);vI=i3;vJ=i4;vR=length(i0.xyz);vec3 w=wp(p);vec4 mv=viewMatrix*vec4(w,1.);vFog=-mv.z;gl_Position=projectionMatrix*mv;}`, `${FRAG}
-varying vec2 vU;varying vec4 vI,vJ;varying float vR;
-void main(){int ci=int(vI.x+.5)*3;vec3 C1=uPal[ci],C2=uPal[ci+1],C3=uPal[ci+2];float k=vI.w,u=vU.x,v=vU.y,foe=vJ.y,sd=vJ.w,T=uTime;int st=int(vJ.x+.5);
+varying vec2 vU;flat varying vec4 vI,vJ;flat varying float vR;flat varying vec3 vC1,vC2,vC3;uniform vec3 uPal[${PAL_N * 3}];
+void main(){int ci=int(i3.x+.5)*3;vC1=uPal[ci];vC2=uPal[ci+1];vC3=uPal[ci+2];float u=position.x,v=position.y,an=(u-.5)*i3.z,R=mix(i4.z,1.,v);vec3 p=vec3(sin(an)*R,(v-.5)*.05,cos(an)*R);vU=vec2(u,v);vI=i3;vJ=i4;vR=length(i0.xyz);vec3 w=wp(p);vec4 mv=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*mv;haze(-mv.z,-mv.z);vFog.y*=veil(gl_Position.xy/gl_Position.w,-mv.z);}`, `${FRAG}
+varying vec2 vU;flat varying vec4 vI,vJ;flat varying float vR;flat varying vec3 vC1,vC2,vC3;
+#define C1 vC1
+#define C2 vC2
+#define C3 vC3
+void main(){float k=vI.w,u=vU.x,v=vU.y,foe=vJ.y,sd=vJ.w,T=uTime;int st=int(vJ.x+.5);
  float hd=1.-pow(1.-sat(k/.42),3.),tl=pow(sat((k-.16)/.84),1.5)*1.25;float L=vI.z*vR;
  vec4 n=nz(vec2(u*L*.09-k*.25+sd,v*.55+sd)),n2=nz(vec2(u*L*.2+sd,v*.9-k*.5));
  float full=step(6.,vI.z);float uh=sat(u/max(hd,.01));float tp=mix(pow(sat(sin(3.1416*(pow(uh,1.5)*.95+.01))),.62),1.,full*.75);float vi=1.-tp;float jag=st==3?(n2.g-.4)*.35:st==0?(n2.r-.5)*.3:st==2?(floor(n.b*6.)/6.-.4)*.22:0.;float d=(v+jag*(1.-v)-vi)/max(1.-vi,.02);if(d<0.||u>hd)discard;

@@ -12,6 +12,7 @@ import { BeastPic, cx, ElTag, GearPic, ItemIcon, ItemTip, tipProps } from '../ki
 import { Ico, Key } from '../icons';
 import { compact, touch } from '../local';
 import { holdProps } from '../press';
+import { SnareKey } from './snare';
 
 export const press = (app: App, k: PressKey, down: boolean) => app.ctl.press?.(k, down);
 const hold = (app: App, k: PressKey) => holdProps(d => press(app, k, d));
@@ -63,7 +64,7 @@ export function TouchPad({ app }: { app: App }) {
   return <div class="pad" data-touch-keys data-raw>
     <div class="tb atk on" style={{ '--c': ELEMENT_INFO[b.element].color }} {...hold(app, 'attack')} aria-label="攻击">{it ? <ItemIcon id={it} size={44} /> : <WeaponMark type={b.type} size={40} />}</div>
     {ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} tk />)}<Core app={app} tk /><Combo app={app} tk />
-    <div class="tb jump on" {...hold(app, 'jump')} aria-label="跳跃"><Ico id="jump" size={24} /></div><div class="tb dodge on" {...hold(app, 'dodge')} aria-label="闪避"><Ico id="dash" size={24} /></div>
+    <div class="tb jump on" {...hold(app, 'jump')} aria-label="跳跃"><Ico id="jump" size={24} /></div><div class="tb dodge on" {...hold(app, 'dodge')} aria-label="闪避"><Ico id="dash" size={24} /></div><SnareKey app={app} />
   </div>;
 }
 const W_PATH: Partial<Record<WeaponType, string>> = {

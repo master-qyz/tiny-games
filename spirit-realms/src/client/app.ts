@@ -12,6 +12,7 @@ import { createWorldView } from './render/world';
 import { createEntityView } from './render/entities';
 import { preloadBeasts } from './render/models/beast';
 import { createFx } from './render/fx';
+import { understudies } from './render/warm';
 import { createAudio } from './audio';
 import { createController } from './input';
 import { createUi } from './ui';
@@ -28,9 +29,9 @@ export class App implements Ctx {
   constructor(public canvas: HTMLCanvasElement, public uiRoot: HTMLElement) {
     this.engine = createEngine(this, canvas); this.world = createWorldView(this); this.fx = createFx(this); this.audio = createAudio(this); this.ents = createEntityView(this); this.ctl = createController(this, canvas); this.ui = createUi(this, uiRoot);
     const s = this.store;
-    s.on('world', w => { this.ents.clear(); this.fx.clear(); this.world.load(w); this.ctl.teleported(); this.foresee(w.def); });
+    s.on('world', w => { this.ents.clear(); this.fx.clear(); this.world.load(w); this.engine.scene.add(understudies(settings.quality.peek() !== 'low')); this.ctl.teleported(); this.foresee(w.def); });
     s.on('fx', e => { this.fx.event(e); this.audio.fx(e); }); s.on('kick', why => this.leave(why));
-    settings.quality.subscribe(q => this.engine.setQuality(q)); addEventListener('resize', () => this.engine.resize());
+    settings.quality.subscribe(q => { this.engine.setQuality(q); if (s.world.peek()) understudies(q !== 'low'); }); addEventListener('resize', () => this.engine.resize());
     document.addEventListener('visibilitychange', () => { if (this.session?.kind === 'local') this.session.pause?.(document.hidden); if (document.hidden) this.send({ c: 'save' }); });
     addEventListener('pagehide', () => this.send({ c: 'save' })); setInterval(() => { if (this.playing) this.send({ c: 'ping', t: performance.now() }); }, 3000);
     s.slice = true; s.loading.subscribe(v => this.engine.veil(v));   // 地形就绪后由 world.load 接手遮幕，中途退出则直接揭开
@@ -40,7 +41,7 @@ export class App implements Ctx {
   /** 换世界的幕布落着时，逐只备好这一界会遇到的与自己上阵的灵兽模型：头一次捏一只要几十毫秒，留到它现身时再做画面会顿一下 */
   private foresee(d: WorldDef) {
     let l: string[] | null = null; const step = () => {
-      if (this.store.world.peek()?.def.id !== d.id) return; l ??= [...this.lineup(), ...[...d.spawns].sort((a, b) => b.w - a.w).slice(0, 9).map(s => s.sp), ...(d.boss ? [d.boss.sp + '*'] : [])]; l = preloadBeasts(l, 1); if (l.length) setTimeout(step, this.engine.veiled ? 20 : 120);
+      if (this.store.world.peek()?.def.id !== d.id) return; if (!l) { const near = [...d.spawns].sort((a, b) => b.w - a.w).slice(0, 9).map(s => s.sp); l = [...this.lineup(), ...near, ...(d.boss ? [d.boss.sp + '*'] : []), ...near.map(s => s + '~')]; } const v = this.engine.veiled; l = preloadBeasts(l, v ? 24 : 3, t => this.engine.renderer.initTexture(t)); if (l.length) setTimeout(step, v ? 8 : 60);
     }; setTimeout(step, 300);
   }
   /** 会以本相现身的自家灵兽：阵眼（真身）与两只随行 */

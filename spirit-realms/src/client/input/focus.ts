@@ -26,7 +26,7 @@ export function actsOf(c: Ctx, e: CEnt, held?: string | null): Focus | null {
     case 'beast': {
       if (!v.sp || (v.hp ?? 1) <= 0) return null; const sp = getSpecies(v.sp)!, name = v.name ?? sp.name;
       if (d.mode === 'follow' || d.mode === 'ranch') return d.mode === 'follow' && v.owner !== s.you ? null : one(name, '抚摸');
-      if (v.boss) return v.mood === 'sleep' ? { label: name, note: '已臣服：手持契符，按住左键瞄准结契', acts: [] } : null;
+      if (v.boss) return v.mood === 'sleep' ? { label: name, note: c.settings.touch.value ? '已臣服：点「收服」结契' : '已臣服：轻点 T 投出契符', acts: [] } : null;
       if (d.mode !== 'wild' || v.mood === 'capture') return null; const tame = Math.round(d.tame ?? 0), food = feedFor(c, v.sp); if (!food && tame < 40) return null; if (v.mood === 'angry' && tame < 30) return null;
       const acts: FAct[] = []; if (food) acts.push({ key: F, label: `投喂${getItem(food)?.name ?? ''}`, repeat: 1.25 }); if (tame >= 40) acts.push({ key: food ? L : F, act: 'pet', label: '抚摸', hold: !!food }); return { label: name, note: tame ? `亲和 ${tame}%` : '投喂可提升亲和，满 100% 自愿结缘', acts };
     }

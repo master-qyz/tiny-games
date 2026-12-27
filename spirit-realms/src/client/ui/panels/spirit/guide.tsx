@@ -17,7 +17,7 @@ const WHY: [LoadoutSlot, string][] = [
 ];
 export function Guide({ m, narrow }: { m: Model; narrow?: boolean }) {
   if (m.realm) return null; const free = m.beasts.some(b => !m.used.has(b.uid) && !unfit(b));
-  if (!m.beasts.length) return <p class="a-guide"><span>囊中还没有灵兽。到野外把一只打到虚弱，再投出契符，就能与它结契。</span></p>;
+  if (!m.beasts.length) return <p class="a-guide"><span>囊中还没有灵兽。到野外把一只打到虚弱，出现「收服」就投出契符，便能与它结契。</span></p>;
   if (!free && m.slots.includes('f1') && !m.lo.f1) return <p class="a-guide"><Seal s="f1" size={24} /><span>随行的位子还空着。再结契一只灵兽，就能带它一同出门。</span></p>;
   const next = free && WHY.find(([s]) => m.slots.includes(s) && !m.lo[s]); if (!next) return null; const [s, text] = next, at = sel.value === s && (!narrow || page.value === 'list');
   return <p class={at ? 'a-guide on' : 'a-guide'}><Seal s={s} size={24} /><span>{text}</span>{!at && <button class="f-lnk act" onClick={() => { sel.value = s; page.value = 'list'; m.app.audio.ui('click'); }} aria-label={`选中${SLOT_INFO[s].full}`}>去选</button>}</p>;

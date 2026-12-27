@@ -48,7 +48,7 @@ export function chestProp(v: EntView): PropApi {
 }
 
 // ───── 掉落物：图标公告板 + 稀有度光 ─────
-const dropMat = (id: string) => { const cv = itemCanvas(id), tex = cv ? new THREE.CanvasTexture(cv) : new THREE.Texture(); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 2;
+export const dropMat = (id: string) => { const cv = itemCanvas(id), tex = cv ? new THREE.CanvasTexture(cv) : new THREE.Texture(); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 2;
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: tex }, uT: env.t, uN: env.night }, vertexShader: `varying vec2 vU;
 #include <fog_pars_vertex>
 uniform float uT;void main(){vU=uv;vec4 c=vec4(0.,0.,0.,1.);float s=1.;

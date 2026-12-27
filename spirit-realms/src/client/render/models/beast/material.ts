@@ -52,7 +52,9 @@ const patch = (m: THREE.Material, U: BeastUniforms) => {
   };
   m.customProgramCacheKey = () => 'beast'; return m;
 };
-export const bodyMaterials = (U: BeastUniforms) => [patch(new THREE.MeshLambertMaterial({ vertexColors: true }), U), patch(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false }), U)];
+const glass = (side: THREE.Side) => new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, side, depthWrite: false });
+/** [实体, 琉璃背面, 琉璃正面]。琉璃先背后正画两遍；不用双面材质，three 会为它每帧来回改两次材质、重算两次着色器键，八九只聚在一起就是一两毫秒的脚本 */
+export const bodyMaterials = (U: BeastUniforms) => [patch(new THREE.MeshLambertMaterial({ vertexColors: true }), U), patch(glass(THREE.BackSide), U), patch(glass(THREE.FrontSide), U)];
 
 // ───────── 粒子 ─────────
 let spr: THREE.CanvasTexture | null = null;

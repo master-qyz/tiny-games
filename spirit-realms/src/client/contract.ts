@@ -1,6 +1,6 @@
 /** 客户端模块契约：各模块只通过 Ctx 互相访问。实现文件见 docs/CLIENT.md */
 import type * as THREE from 'three';
-import type { Signal } from '@preact/signals';
+import type { ReadonlySignal, Signal } from '@preact/signals';
 import type { ActiveSlot, CastAnim, Element, ItemStack, PlayerSave, WeatherId, WorldDef, FxShape } from '../shared/types';
 import type { AnimName, Aim, Cmd, EntView, FxEvent, GearView } from '../shared/protocol';
 import type { CEnt, Store, WorldInfo } from './state';
@@ -21,6 +21,9 @@ export interface Engine {
   shake(power: number): void; tint(color: string | null, amount: number, dur?: number): void;
   /** 换世界的墨幕（只盖 3D 画面，不盖界面），由世界渲染模块控制 */
   veil?(on: boolean, now?: boolean): void; readonly veiled?: boolean; warm?(): Promise<void>;
+  /** 由特效系统填写：掉帧时特效还有余量可减则返回 true，动态分辨率先不动 */
+  spare?: () => boolean;
+  /** 由特效系统填写：场上正打得热闹 */ busy?: () => boolean; /** 降分辨率也救不了的慢，正停手观望 */ readonly futile?: boolean;
 }
 export interface WorldView {
   /** 标题画面背景：载入青岚界一隅并让镜头缓慢环绕；load() 会自动结束 */
@@ -47,7 +50,7 @@ export type CreateBeast = (sp: string, o?: { shiny?: boolean; mut?: string; scal
 export type CreateHuman = (look: PlayerSave['look'], o?: { npc?: string }) => HumanModel;
 export type CreateGear = (slot: ActiveSlot, sp: string, shiny?: boolean) => { root: THREE.Object3D; update(dt: number, s: AnimState): void; dispose(): void };
 /** 静态/半静态物件：资源点、建筑、作物、箱子、掉落、门户、平台、NPC 以外的一切 */
-export type CreateProp = (v: EntView) => { root: THREE.Object3D; height: number; update?(dt: number, v: EntView): void; refresh?(v: EntView): void; hit?(el?: Element): void; dispose(): void };
+export type CreateProp = (v: EntView) => { root: THREE.Object3D; height: number; update?(dt: number, v: EntView): void; refresh?(v: EntView): void; hit?(el?: Element): void; /** 眼下任务正要采的：脚下添一圈光 */ mark?(on: boolean): void; dispose(): void };
 export interface EntityView {
   update(dt: number): void; model(id: number): Model | undefined; clear(): void;
   /** 屏幕中心/触点拾取：返回准星下的单位或可交互物 */
@@ -84,8 +87,11 @@ export interface CtlHud {
   build: Signal<{ def: string; ok: boolean; why?: string; lift: number } | null>;   // 建造模式；def='demolish' 为拆除
   odds: Signal<number | null>;                             // 投掷瞄准时的结契成功率估算 0..1
   cmd: Signal<'follow' | 'attack' | 'gather' | 'stay'>;    // 随行指令
+  snare?: ReadonlySignal<SnareView | null>;                // 一键收服：眼下可以投契符的灵兽；null=没有，按钮收起
 }
-export type PressKey = 'attack' | 'jump' | 'dodge' | 'interact' | 'lock' | ActiveSlot | 'combo' | 'ult';
+/** 一键收服的现况。state：ready=可投；busy=契符已出手或正在摇动；none=没有契符；full=灵兽囊满了 */
+export interface SnareView { id: number; name: string; state: 'ready' | 'busy' | 'none' | 'full'; odds: number; /** 将要用的契符与它的余量 */ item: string | null; n: number; /** 摇动到第几下 */ step: number }
+export type PressKey = 'attack' | 'jump' | 'dodge' | 'interact' | 'lock' | ActiveSlot | 'combo' | 'ult' | 'snare';
 export interface UiApi {
   open(panel: PanelId, data?: unknown): void; close(): void; readonly current: PanelId | null;
   toast(text: string, kind?: 'info' | 'good' | 'bad' | 'epic'): void; hotkey(code: string): boolean; loot(items: ItemStack[]): void;

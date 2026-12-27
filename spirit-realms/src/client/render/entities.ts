@@ -13,15 +13,16 @@ import { ELEMENT_INFO } from '../../shared/data/elements';
 import { groundAt } from '../../shared/physics';
 import { hostile } from '../input/aim';
 import { castCols, castTerrain, rayCol } from '../input/ray';
-import { createBeast } from './models/beast';
+import { beastReady, createBeast } from './models/beast';
 import { createHuman } from './models/human';
 import { bindProps, createProp } from './models/props';
 import { Labels } from './ents/labels';
 import { Blobs, Ring } from './ents/marks';
+import { veilMat } from './warm';
 
 type Prop = ReturnType<CreateProp>;
 interface Rec {
-  /** 上次受击闪白的时刻 */ flashAt?: number;
+  /** 上次受击闪白的时刻 */ flashAt?: number; /** 正以光圈标出（任务所需） */ marked?: boolean; /** 该换远近档了，造型还在做 */ swap?: boolean;
   e: CEnt; sig: string; m: Model | null; human: HumanModel | null; prop: Prop | null; root: THREE.Object3D | null; s: AnimState; alpha: number; mats: [THREE.Mesh, THREE.Material | THREE.Material[]][] | null;
   shadow: boolean | null; acc: number; skip: number; lod: 0 | 1; born: number; dead: number; pop: number; dist: number; /** 让镜头：1=实 */ near: number; vis: boolean; hold: string | null; move: boolean; stop: boolean;
 }
@@ -52,11 +53,13 @@ export function createEntityView(c: Ctx): EntityView {
     } catch (e) { console.error(`[ents] ${v.k}/${v.def ?? v.sp}`, e); r.prop = null; }
     r.root = r.m?.root ?? r.prop?.root ?? new THREE.Object3D(); r.root.userData.ent = v.id; place(r); group.add(r.root); r.move = !!r.m || MOVING.has(v.k) || v.k === 'summon'; r.root.visible = r.vis = true; if (!r.m) r.shadow = true; r.stop = false;
   };
+  /** 灵兽的造型是否捏好了。没捏过的种类分摊到几帧里做，最多做到 until，免得它现身的那一帧顿住；几何、贴图同种共用，之后再来就是现成的 */
+  const shaped = (r: Rec, lod: 0 | 1, until: number) => { const v = r.e.v, t = sigOf(r)[0]; try { return t === 'b' ? beastReady(v.sp!, lod, v.boss, until) : t !== 's' || beastReady(v.sp!, 0, false, until); } catch { return true; } };
   const place = (r: Rec) => { const o = r.root!, e = r.e; o.position.set(e.x, e.y, e.z); o.rotation.y = e.rot; };
   /** 半透明（分身、幻象、隐身）：克隆材质，恢复时还原 */
   const fade = (r: Rec, a: number) => {
     if (!r.root || Math.abs(a - r.alpha) < 0.02) return; r.alpha = a; if (a > 0.97) { if (r.mats) { for (const [m, o] of r.mats) { for (const x of Array.isArray(m.material) ? m.material : [m.material]) x.dispose(); m.material = o; } r.mats = null; } return; }
-    if (!r.mats) { r.mats = []; const cp = (m: THREE.Material) => { const n = m.clone(); n.onBeforeCompile = m.onBeforeCompile; n.customProgramCacheKey = m.customProgramCacheKey; n.transparent = true; n.userData.o = m.opacity; if (m instanceof THREE.ShaderMaterial) (n as THREE.ShaderMaterial).uniforms = m.uniforms; return n; }; r.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.material) { r.mats!.push([m, m.material]); m.material = Array.isArray(m.material) ? m.material.map(cp) : cp(m.material); } }); }
+    if (!r.mats) { r.mats = []; r.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.material) { r.mats!.push([m, m.material]); m.material = Array.isArray(m.material) ? m.material.map(veilMat) : veilMat(m.material); } }); }
     for (const [m] of r.mats) for (const x of Array.isArray(m.material) ? m.material : [m.material]) x.opacity = (x.userData.o ?? 1) * a;
   };
   const shade = (r: Rec, on: boolean) => { if (r.shadow === on || !r.m) return; r.shadow = on; r.root!.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.userData.cs ??= m.castShadow; m.castShadow = on && m.userData.cs; }); };
@@ -80,7 +83,7 @@ export function createEntityView(c: Ctx): EntityView {
       case 'dmg': { if (e.heal || e.n <= 0) return; labels.touch(e.id); const r = recs.get(e.id); if (r?.m) { r.s.hurt = 1; const t = c.engine.time.value; if (Math.abs(t - (r.flashAt ?? -9)) > 0.45) { r.flashAt = t; r.m.flash?.(e.el ? ELEMENT_INFO[e.el].soft : '#ffffff', 0.14); } /* 连续挨打时隔开闪白，否则单位一直是白的看不清 */ } break; }
       case 'hitNode': { labels.touch(e.id, 4); recs.get(e.id)?.prop?.hit?.(e.el); break; }
       case 'die': { const r = recs.get(e.id); if (r && !r.dead) r.dead = store.now(); break; }
-      case 'capture': { const r = recs.get(e.id); if (r && e.stage === 'ok') r.dead = -1; else if (r?.m && e.stage === 'shake') r.m.flash?.('#fff2c4', 0.2); break; }
+      case 'capture': { if (e.stage === 'throw') { const p = recs.get(e.src); if (p?.human && (!p.s.cast || p.s.cast.combo !== undefined)) p.s.cast = { anim: 'throw', t: 0, dur: 0.5 }; /* 扬手投符；普攻挥到一半也能接 */ break; } const r = recs.get(e.id); if (r && e.stage === 'ok') r.dead = -1; else if (r?.m && e.stage === 'shake') r.m.flash?.('#fff2c4', 0.2); break; }
     }
   });
   const clear = () => { for (const r of recs.values()) kill(r); recs.clear(); queue.clear(); for (const l of leaves) kill(l.r); leaves.length = 0; labels.clear(); tgtRing.hide(); focRing.hide(); tgtId = focId = 0; worldAt = store.now(); };
@@ -126,11 +129,15 @@ export function createEntityView(c: Ctx): EntityView {
   return {
     update(dt) {
       if (!store.info) { if (recs.size) clear(); blobs.begin(); blobs.end(); labels.update(dt, headOf, seen); return; } frame++; low = c.settings.quality.value === 'low'; const cam = c.engine.camera; cam.updateMatrixWorld(); camP.setFromMatrixPosition(cam.matrixWorld); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); const you = store.you, M = store.me;
-      if (queue.size) { const t0 = performance.now(), lim = store.now() - worldAt < 3 ? 26 : 5; if (queue.size > 1) { const l = [...queue]; for (const r of l) r.dist = Math.hypot(r.e.x - M.x, r.e.z - M.z); l.sort((a, b) => a.dist - b.dist); for (const r of l) { make(r); if (performance.now() - t0 > lim) break; } } else for (const r of queue) make(r); }
+      if (queue.size) {
+        // 由近及远地做，一帧只花几毫秒(帧长时按比例多花些，免得半天出不齐)。造型现成的先做；要现捏的灵兽一步步来，别把树石堵在后头
+        const t0 = performance.now(), max = store.now() - worldAt < 3 ? 26 : clamp(dt * 200, 5, 16), l = [...queue], raw: Rec[] = []; if (l.length > 1) { for (const r of l) r.dist = Math.hypot(r.e.x - M.x, r.e.z - M.z); l.sort((a, b) => a.dist - b.dist); }
+        for (const r of l) { if (!shaped(r, r.lod, 0)) { raw.push(r); continue; } make(r); if (performance.now() - t0 > (raw.length ? max / 2 : max)) break; } for (const r of raw) { if (performance.now() - t0 >= max) break; if (shaped(r, r.lod, t0 + max)) make(r); }
+      }
       blobs.begin(); let swaps = 0; for (const r of recs.values()) {
         if (!r.root) continue; const e = r.e; r.dist = Math.hypot(e.x - camP.x, e.y - camP.y, e.z - camP.z);
-        if (r.m) { const me = e.id === you; if (r.human && (frame + e.id) % 6 === 0 && r.sig[0] === 'h') holdOf(r, me); if (e.v.k === 'beast' && !e.v.boss && !swaps && (frame + e.id) % 20 === 0) { const want = r.dist > (r.lod ? 38 : 46) ? 1 : 0; if (want !== r.lod) { swaps++; r.lod = want; make(r); } } unit(r, dt, me); if (!me) clearView(r, dt); const a = isClone(e.v) ? 0.55 : st(e, ['stealth']) ? 0.42 : 1; if (a !== r.alpha) fade(r, a); if (r.vis && (e.v.st || e.v.au || e.v.shield)) status.attachStatus?.(e.id, r.m!, e); }
-        else { if (r.move) place(r); if (r.pop > 0) { r.pop = Math.min(1, r.pop + dt / 0.36); const k = r.pop; r.root.scale.setScalar(k >= 1 ? 1 : Math.max(0.01, 1 - Math.pow(1 - k, 3) * Math.cos(k * 6))); if (k >= 1) r.pop = 0; } r.vis = r.dist < 60 && visible(r); if (r.prop?.update && r.dist < 80) r.prop.update(dt, e.v); }
+        if (r.m) { const me = e.id === you; if (r.human && (frame + e.id) % 6 === 0 && r.sig[0] === 'h') holdOf(r, me); if (e.v.k === 'beast' && !e.v.boss && !swaps && (r.swap || (frame + e.id) % 20 === 0)) { const want = r.dist > (r.lod ? 38 : 46) ? 1 : 0; if (want !== r.lod || r.swap) { swaps++; if (want === r.lod) r.swap = false; else if (shaped(r, want, performance.now() + 2)) { r.swap = false; r.lod = want; make(r); } else r.swap = true; } } unit(r, dt, me); if (!me) clearView(r, dt); const a = isClone(e.v) ? 0.55 : st(e, ['stealth']) ? 0.42 : 1; if (a !== r.alpha) fade(r, a); if (r.vis && (e.v.st || e.v.au || e.v.shield)) status.attachStatus?.(e.id, r.m!, e); }
+        else { if (r.move) place(r); if (r.pop > 0) { r.pop = Math.min(1, r.pop + dt / 0.36); const k = r.pop; r.root.scale.setScalar(k >= 1 ? 1 : Math.max(0.01, 1 - Math.pow(1 - k, 3) * Math.cos(k * 6))); if (k >= 1) r.pop = 0; } r.vis = r.dist < 60 && visible(r); if (r.prop?.update && r.dist < 80) r.prop.update(dt, e.v); if (r.prop?.mark && (frame + e.id) % 12 === 0) { const W = store.want, id = e.v.def ?? '', R = W?.ids.includes(id) ? 55 : W?.also?.includes(id) ? 22 : 0; r.prop.mark(r.marked = r.dist < R * (r.marked ? 1.13 : 1)); } }
       }
       blobs.end(); for (let i = leaves.length; i--;) if (!leave(leaves[i], dt)) { kill(leaves[i].r); leaves.splice(i, 1); } rings(dt); labels.update(dt, headOf, seen);
     },

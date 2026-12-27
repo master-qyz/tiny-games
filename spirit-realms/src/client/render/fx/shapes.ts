@@ -102,4 +102,6 @@ export const SHAPES: Record<XShape, ShapeInfo> = {
 class Dome extends THREE.SphereGeometry { constructor(r: number) { super(r, 14, 6, 0, P * 2, 0, H); } }
 const cache = new Map<XShape, BufferGeometry>();
 export function shapeGeo(s: XShape): BufferGeometry { let g = cache.get(s); if (!g) { const b = new Geo(); (SHAPES[s] ?? SHAPES.orb).b(b); g = b.build(); cache.set(s, g); } return g; }
+/** 造型第一次用到才捏(复杂的要几毫秒)；载入时或没打架时逐个捏好，免得开打那一下卡住。做到超过 ms 毫秒为止，全好了返回 true */
+export function primeShapes(ms: number): boolean { const t = performance.now(); for (const s of Object.keys(SHAPES) as XShape[]) if (!cache.has(s)) { if (performance.now() - t > ms) return false; shapeGeo(s); } return true; }
 export const disposeShapes = () => { for (const g of cache.values()) g.dispose(); cache.clear(); };

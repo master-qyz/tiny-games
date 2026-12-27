@@ -8,7 +8,7 @@ const T: Record<Cmd['c'], Record<string, string>> = {
   build: { bld: 's', x: 'n', y: 'n', z: 'n', rot: 'i' }, demolish: { id: 'i' },
   loadout: { slot: 's', uid: 's0' }, preset: { i: 'i' }, combo: { id: 's' }, beast: { op: 's', uid: 's', arg: 's?' }, station: { bld: 'i', uid: 's0' }, breed: { bld: 'i', a: 's', b: 's' }, hatch: { bld: 'i' }, command: { mode: 's', target: 'i?' },
   tech: { id: 's' }, quest: { op: 's', id: 's' }, talk: { id: 'i' }, shop: { id: 'i', op: 's', item: 's', n: 'i' }, offer: { world: 's' }, attune: { world: 's' }, travel: { world: 's' },
-  realm: { op: 's', realm: 's?', tier: 'i?', pvp: 'b?', squad: 's?' }, safe: { slot: 'i' }, respawn: {}, reviveAlly: { id: 'i' }, chat: { text: 'S' }, emote: { id: 's' }, ping3d: { x: 'n', y: 'n', z: 'n', kind: 's' }, tutorial: { step: 'i' }, save: {}, cheat: { cmd: 'S' },
+  realm: { op: 's', realm: 's?', tier: 'i?', pvp: 'b?', squad: 's?' }, safe: { slot: 'i' }, respawn: {}, reviveAlly: { id: 'i' }, chat: { text: 'S' }, emote: { id: 's' }, ping3d: { x: 'n', y: 'n', z: 'n', kind: 's' }, tutorial: { step: 'i' }, seek: { item: 's' }, save: {}, cheat: { cmd: 'S' },
 };
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e9;
 const str = (v: unknown, n: number) => typeof v === 'string' && v.length <= n;

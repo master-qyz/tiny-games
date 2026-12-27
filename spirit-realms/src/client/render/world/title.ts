@@ -14,10 +14,12 @@ import { stepTerrain } from '../../../shared/terrain';
 import { createBeast } from '../models/beast';
 import { createHuman, type HumanExt } from '../models/human';
 import { createProp } from '../models/props';
+import { BatchSet, Prop, kit } from '../models/props/batch';
+import { type Geo as PropGeo, dark, lite, mix } from '../models/props/core';
 import { ART } from './art';
 import { Geo, type P3 } from './geo';
 import { type Kit, M, MODELS, eave } from './models';
-import type { Uni } from './shared';
+import { type Uni, retire } from './shared';
 import { solidMaterial } from './solids';
 
 /** 主角站位：离岸向内几米、偏右几米。横屏让开左侧菜单，竖屏站在正中 */
@@ -30,8 +32,21 @@ const CAST: [sp: string, slot: ActiveSlot, side: number][] = [['leafox', 'weapon
 const COME = 2.1, TURN = 2.4, POSE = 2.3, BEAT = COME + TURN + POSE;
 /** 正在演示的是谁、化成了哪一件；给标题界面写字 */
 export const showcase = signal<{ sp: string; slot: ActiveSlot; done: boolean } | null>(null);
+/** 桃树：虬曲老干，枝头一朵朵花云，云间留缝露出枝条，树下落英 */
+const peach = (g: PropGeo, k: number) => {
+  const q = new Rng(31 + k * 7), bark = '#6e4a40', deep = '#e0608e', mid = '#f79ac0', tip = '#ffe0ea';
+  g.ring(5, i => { const l = 0.62 + (i % 2) * 0.24; g.tube([[0, 0.5, 0.14], [0, 0.16, 0.34], [0.08, -0.08, l]], 0.15, 0.04, bark, { c2: lite(bark, 0.1) }, 5); }, k);
+  g.tube([[0, 0, 0], [0.26, 0.9, 0.12], [-0.1, 1.75, 0.26], [0.34, 2.6, 0.06]], 0.33, 0.15, bark, { c2: lite(bark, 0.14), n: 0.05, nf: 3 }, 8, 7);
+  const C: [number, number, number, number][] = [[0.3, 3.75, 0, 1.12], [1.55, 3.3, 0.35, 0.86], [-1.35, 3.35, 0.25, 0.92], [0.35, 3.2, 1.45, 0.84], [0.15, 3.3, -1.4, 0.9], [2.3, 2.7, -0.35, 0.6], [-2.15, 2.75, -0.3, 0.66], [-0.75, 2.75, 1.75, 0.58], [1.25, 4.35, -0.55, 0.66], [-0.7, 4.3, -0.4, 0.74], [1.3, 2.75, -1.65, 0.56]];
+  for (const [i, [x, y, z, r]] of C.entries()) {
+    if (i && i < 8) g.tube([[0.1, 1.9 + (i % 3) * 0.22, 0.12], [x * 0.5, y - r * 1.05, z * 0.5], [x * 0.94, y - r * 0.35, z * 0.94]], 0.11, 0.035, dark(bark, 0.1), {}, 5);
+    g.bush(r, mix(deep, mid, q.range(0.15, 0.6)), { p: [x, y, z], s: [1.12, 0.74, 1.12], c2: mix(mid, tip, q.range(0.55, 1)), nc: [x * 0.5, 2.6, z * 0.5], w: 0.03, g: 0.05, g2: 0.14 }, Math.round(20 + r * 14), 'round', 0.8);
+  }
+  for (let i = 0; i < 16; i++) { const a = i * 2.4, d = 0.7 + Math.sqrt(i / 16) * 2.4; g.fluff('round', [0.3 + Math.sin(a) * d * 1.05, 2.5 + (i % 4) * 0.62, Math.cos(a) * d], 0.36, mix(mid, tip, (i % 3) / 2), { nc: [0, 2.4, 0], w: 0.05, g: 0.12 }); }
+};
+const blossom = (to: THREE.Object3D, x: number, y: number, z: number, s: number, k: number): Live => { const p = new Prop(-3000 - Math.round(x * 10)); p.height = 5; p.r = 3.4; p.cull = 400; p.lodAt = 400; p.part(kit('title:peach:' + k, g => peach(g, k), { ao: 0.7 })); p.root.position.set(x, y, z); p.root.rotation.y = k * 2.2 + 0.5; p.root.scale.setScalar(s); to.add(p.root); return p; };
 export class Title {
-  info!: WorldInfo; focus = new THREE.Vector3(); time = 0.292; t = 0; private group = new THREE.Group(); private live: Live[] = []; private mat: THREE.Material | null = null; private boat: THREE.Mesh | null = null; private look = new THREE.Vector3(); private base = new THREE.Vector3(); private beasts: { m: Live & { update(dt: number, s: never): void }; anim: string }[] = [];
+  info!: WorldInfo; focus = new THREE.Vector3(); time = 0.292; t = 0; group = new THREE.Group(); private live: Live[] = []; private mat: THREE.Material | null = null; private boat: THREE.Mesh | null = null; private look = new THREE.Vector3(); private base = new THREE.Vector3(); private beasts: { m: Live & { update(dt: number, s: never): void }; anim: string }[] = [];
   private hero: HumanExt | null = null; private guest: BeastModel | null = null; private worn: GearView = {}; private clock = 0; private act = -1; private stage: 'come' | 'turn' | 'pose' = 'come'; private wide = 1;
   constructor(private c: Ctx) {}
   /** 每次推进约 ms 毫秒，地形就绪后返回 true */
@@ -51,9 +66,8 @@ export class Title {
     for (const a of [-1, 1]) for (const b of [-1, 1]) { g.push(a * 3.25, dk + 2.95, b * 3.25); g.mat = M.glow; g.col('#ff9a5a', 1, 1); g.lathe([[0.08, -0.5], [0.24, -0.34], [0.25, -0.08], [0.1, 0.06]], 9); g.mat = M.wood; g.col('#e8bc5a'); g.lathe([[0.12, 0.05], [0.14, 0.1], [0.02, 0.2]], 7, true); g.mat = M.cloth; g.sway = 0.3; g.col('#d9604a'); g.sheet([-0.03, -1.05, 0], [0.03, -1.05, 0], [0.03, -0.5, 0], [-0.03, -0.5, 0]); g.sway = 0; g.pop(); } g.pop();
     // 曲桥：岸 → 水榭
     const pts = [this.at(-1.6, 1.2), this.at(2.2, 1.6), this.at(5, 4), [px - D[0] * 2.4, pz - D[1] * 2.4] as [number, number]]; for (let i = 0; i < 3; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az), a = Math.atan2(bx - ax, bz - az), n = Math.ceil(L / 0.44); g.push(ax, 0, az, a); g.mat = M.wood; for (let k = 0; k < n; k++) { g.col(art.wood, r.range(0.95, 1.25)); g.push(0, dk - 0.06, (k + 0.5) * L / n, r.range(-0.03, 0.03)); g.box(0, 0, 0, 1.7, 0.08, L / n - 0.04, 0.015); g.pop(); } for (const q of [-1, 1]) { g.col(art.wood, 0.7); g.box(q * 0.7, dk - 0.24, L / 2, 0.14, 0.18, L, 0.02, true); for (let k = 0; k <= 1; k++) { g.col('#c4553f'); g.box(q * 0.8, W - 2.5, k * L, 0.14, dk + 0.72 - W + 2.5, 0.14, 0.03); } g.box(q * 0.8, dk + 0.56, L / 2, 0.07, 0.07, L, 0.015, true); } g.pop(); }
-    yield; // 花树：前景右侧与远处
-    const tree = (x: number, z: number, s: number, C: [string, string], seed: number) => { const q = new Rng(seed), y = T.height(x, z); g.push(x, y - 0.2, z, q.next() * 6, s); g.mat = M.wood; const trunk: P3[] = [[0, 0, 0], [0.18, 1.1, 0.1], [-0.12, 2.1, 0.22], [0.25, 3.1, 0.1]]; g.col('#7a5648'); g.tube(trunk, [0.36, 0.25, 0.2, 0.13], 8, false); for (let i = 0; i < 5; i++) { const a = i * 1.35 + q.next(), l = q.range(1.2, 2), h = 1.7 + i * 0.3; g.tube([[0.02, h, 0.18], [Math.sin(a) * l * 0.55, h + 0.75, Math.cos(a) * l * 0.55], [Math.sin(a) * l, h + 1.15, Math.cos(a) * l]], [0.13, 0.09, 0.04], 6, false); } g.mat = M.cloth; for (let i = 0; i < 30; i++) { const a = i * 2.4, d = Math.sqrt(i / 30) * 1.95, h = 3.85 - d * d * 0.28 + q.range(-0.3, 0.3), w = q.range(0.46, 0.72); g.sway = 0.05; g.phase = q.next(); g.grad = [2.3, 4.7, 0.78, 1.14]; g.mix(C[0], C[1], q.next()); g.blob(Math.sin(a) * d, h, Math.cos(a) * d, w, w * 0.7, w, 1, 0.2, i + seed, false); } g.grad = null; g.sway = 0; g.pop(); };
-    const pink: [string, string] = ['#ff86ac', '#ffc6da']; for (const [f, rr, s, k] of [[-3.4, 9.6, 1.15, 3], [-5, -14, 1.3, 8], [3, 17, 1.6, 5]] as const) { const [x, z] = this.at(f, rr); if (T.height(x, z) > 0.2) tree(x, z, s, pink, k); }
+    // 桃花：前景右侧一株探到画边，左右远处各一；花团与游戏里的树冠同一做法，瓣瓣分明
+    for (const [f, rr, s, k] of [[-3.4, 9.6, 1.15, 0], [-5, -14, 1.3, 1], [3, 17, 1.6, 0]] as const) { yield; const [x, z] = this.at(f, rr); if (T.height(x, z) > 0.2) this.live.push(blossom(this.group, x, T.height(x, z) - 0.15, z, s, k)); }
     for (const [f, rr, m] of [[-2.2, -0.6, 'lantern_post'], [-1.4, -3.6, 'boulder'], [-4.4, 6.9, 'boulder']] as const) { const [x, z] = this.at(f, rr), y = T.height(x, z), s = { x, z, hx: m === 'boulder' ? 0.62 : 0.2, hz: m === 'boulder' ? 0.5 : 0.2, y0: y - 0.6, y1: y + (m === 'boulder' ? 0.75 : 2.9), model: m, seed: 3 } as Solid; g.push(x, 0, z); MODELS[m](g, s, new Rng(3), { ...kit, gy: y }); g.pop(); }
     // 荷灯
     for (let i = 0; i < 14; i++) { const [x, z] = this.at(r.range(5, 26), r.range(-13, 3)); if (T.height(x, z) > W - 0.4) continue; g.push(x, W + 0.05, z, r.next() * 6, r.range(0.7, 1.15)); g.mat = M.cloth; g.phase = r.next(); for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283, p = (o: number, d: number, y: number): P3 => [Math.sin(a + o) * d, y, Math.cos(a + o) * d]; g.mix('#ff9ac0', '#fff0f4', (k % 3) / 2); g.sheet([0, 0, 0], p(0.3, 0.24, 0.06), p(0, 0.42, 0.2), p(-0.3, 0.24, 0.06)); } g.mat = M.glow; g.col('#ffc87a', 1, 1); g.lathe([[0.09, 0.05], [0.11, 0.2], [0, 0.32]], 7); g.pop(); }
@@ -85,5 +99,5 @@ export class Title {
     if (this.boat) { this.boat.position.y = 0.12 + Math.sin(t * 0.9) * 0.05; this.boat.rotation.z = Math.sin(t * 0.7) * 0.03; this.boat.rotation.x = Math.sin(t * 0.55 + 1) * 0.018; }
     for (const b of this.beasts) b.m.update(dt, { anim: b.anim, speed: 0, t } as never); this.play(dt); return this.focus;
   }
-  dispose() { showcase.value = null; this.guest?.dispose(); this.guest = null; this.hero = null; this.group.removeFromParent(); for (const m of this.live) m.dispose(); this.live = []; this.beasts = []; this.group.traverse(o => { if ((o as THREE.Mesh).material === this.mat) (o as THREE.Mesh).geometry.dispose(); }); this.mat?.dispose(); this.boat = null; }
+  dispose() { showcase.value = null; this.guest?.dispose(); this.guest = null; this.hero = null; this.group.removeFromParent(); for (const m of this.live) m.dispose(); this.live = []; this.beasts = []; BatchSet.drop(this.group); this.group.traverse(o => { if ((o as THREE.Mesh).material === this.mat) (o as THREE.Mesh).geometry.dispose(); }); retire(this.mat); this.mat = null; this.boat = null; }
 }

@@ -27,7 +27,7 @@
 | attack / cast | aim，key | 见 FX.md 第 5 节。key：weapon armor wing relic combo ult |
 | dodge | rot | 位移由 `impulse dash` 下发 |
 | interact | id act? arg? | 见第 3 节 |
-| useItem | slot aim | 按物品 `use` 处理；秘境中 slot 指灵囊格 |
+| useItem | slot aim | 按物品 `use` 处理；秘境中 slot 指灵囊格。契符（throw）带 `aim.target` 时一路追随、只认它、到点必中；它已倒下、正在结契、自己上一张还在途，或离得太远（射程 24 米，另容 2.5 米的画面延迟）时不掷也不扣；冷却（0.45 秒）里按下的最后一次会在冷却到时补掷 |
 | tool | item aim | 挥动手持工具；会让 `EntView.hold` = 该物品，停手 6 秒后收起 |
 | inv | op a b? n? | move（异物交换、同物合并）split（b 缺省找空格，n 缺省一半）drop sort trash |
 | hot | i item\|null | 快捷栏存**物品 id**；该物已在别格则两格互换 |
@@ -50,6 +50,7 @@
 | respawn / reviveAlly | — / id | 放弃等待救援 / 救起队友 |
 | chat / emote / ping3d | text / id / x y z kind | chat 以 `/` 开头当作调试命令。kind：go enemy loot help mine |
 | tutorial | step | 只增不减 |
+| seek | item | 打听本界哪里采得到 item，回 `{m:'seek', item, def?, x?, z?, wait?}`：最近一处没采尽的；都采尽则是最快能采上的一处，`wait`=还要几秒长好；`def` 缺省=本界没有（秘境里一律没有）。0.4 秒内至多答一次。客户端只在自己视野（静态实体约 170m）里找不到时才问，约 6 秒一次，每次来回百余字节 |
 | save / cheat | — / cmd | 手动存档 / 调试（单机或服务器 CHEATS=1） |
 
 ## 2. `open`：打开界面 `{m:'open', ui, id?, data?}`
@@ -120,7 +121,7 @@ NPC 不走 open，而是 `dialog {npc, lines, quests:{id,state:new|active|ready}
 - plot：`def`=作物 id（无=空地），data `{g 长势0..1, w 水分0..1, q 品质, bed?}`。按外观分档同步（长势 1/25、水分 1/5、品质 0.5 为一档），档内的细微变化不下发。
 - drop：`item n q`。node：`def hpp scale`。npc：`def`。
 - chest：`def`=容器 id，`el`=封印元素（同元素幻技可击破），data `{open, sr 已搜格数}`。
-- beast：`sp scale owner? boss? phase? shiny? mut?`，data `{mode, tame?, uid?}`；mode：wild boss follow ranch summon；`uid` 对应主人 `beasts` 分区。
+- beast：`sp scale owner? boss? phase? shiny? mut?`，data `{mode, tame?, uid?, rare?, pity?, bond?}`（后三项供界面算准成功率：rare 精英，pity 臣服后已失败次数，bond 身上的结契加成；公式见 formulas.ts 的 bondOdds）；mode：wild boss follow ranch summon；`uid` 对应主人 `beasts` 分区。
 - 界主臣服（可结契的 60 秒）：`faction:'neutral' team:'N' phase:3 mood:'sleep' hp:1` 且状态含 invuln。
 - summon：`def`=外形 `sp? el owner look? gear?`，data `{form: totem|spirit|beast|clone|decoy…}`。
 - wall：`r`=长 `h`=高 `rot el def`。platform：`r`=半径 `def`=ice/cloud/vine/light/rock。

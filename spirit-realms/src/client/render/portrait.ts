@@ -50,7 +50,7 @@ export const queueShot = (key: string, job: () => string | Promise<string>): Pro
 const c = new THREE.Vector3(), d = new THREE.Vector3(), bx = new THREE.Box3(), v = new THREE.Vector3();
 export const beastPortrait = async (sp: string, shiny?: boolean, shade?: boolean): Promise<string> => {
   const def = getSpecies(sp); if (!def) return ''; return queueShot(`b:${sp}:${shade ? 'd' : shiny ? 1 : 0}`, async () => {
-    preloadBeasts([sp], 0.1); await rest();   // 捏模型与摆姿势出图分两次做，免得连成一长段
+    while (preloadBeasts([sp], 8).length) await rest(); await rest();   // 捏模型与摆姿势出图分两次做，免得连成一长段
     const m = createBeast(sp, { shiny }) as ReturnType<typeof createBeast> & { T: Template; an: Animator }, T = m.T, o = T.st.pic ?? {}, S = { anim: 'idle' as const, speed: 0, t: 0 };
     try {
       m.root.rotation.y = 0; m.root.updateMatrixWorld(true); m.an.seed(o.ph ?? 1.35); for (let i = 0; i < 14; i++) { m.update(.05, S); m.an.seed(o.ph ?? 1.35); } m.root.traverse(x => { if ((x as THREE.Points).isPoints) x.visible = false; }); m.root.updateMatrixWorld(true); await warmShot(m.root);

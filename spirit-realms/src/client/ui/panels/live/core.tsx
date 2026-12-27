@@ -148,7 +148,7 @@ export const WorkTag = ({ w, n }: { w: WorkKind; n: number }) => <span class="wk
 /** 灵兽卡片列表：rank 决定次序，note 为右侧说明；不可用者置灰沉底 */
 export function BeastList({ app, pick, sel, rank, note, block, empty, filter }: { app: App; pick: (b: BeastInst) => void; sel?: string; rank?: (b: BeastInst) => number; note?: (b: BeastInst) => ComponentChildren; block?: (b: BeastInst) => string | null; filter?: (b: BeastInst) => boolean; empty?: ComponentChildren }) {
   const all = app.store.beasts.value, why = block ?? (b => busyOf(app, b)), l = all.filter(b => !filter || filter(b)).map(b => ({ b, off: why(b), k: rank?.(b) ?? b.lv })).sort((x, y) => +!!x.off - +!!y.off || y.k - x.k || y.b.lv - x.b.lv);
-  if (!l.length) return <>{empty ?? <Empty icon="beasts" title={all.length ? '没有合适的灵兽' : '尚未结识灵兽'}>{all.length ? '换个筛选条件，或去别的世界寻访。' : '手持契符，趁野兽疲惫时投出，便有机会结契。'}</Empty>}</>;
+  if (!l.length) return <>{empty ?? <Empty icon="beasts" title={all.length ? '没有合适的灵兽' : '尚未结识灵兽'}>{all.length ? '换个筛选条件，或去别的世界寻访。' : '带上契符，把野兽打到虚弱，出现「收服」时投出，便有机会结契。'}</Empty>}</>;
   return <div class="blist">{l.slice(0, 80).map(({ b, off }) => <button key={b.uid} class={cx(sel === b.uid && 'act', off && 'off')} disabled={!!off} onClick={() => pick(b)}><BeastPic sp={b.sp} shiny={b.shiny} size={46} /><span class="nm"><b>{beastName(b)}{sexMark(b)}</b><em>{b.lv} 级 · {ELEMENT_INFO[getSpecies(b.sp)?.element ?? 'wood'].name}{b.shiny ? ' · 异色' : ''}</em></span><span class="nt">{off ? <i>{off}</i> : note?.(b)}</span></button>)}</div>;
 }
 /** 属性条：名称、数值、条 */

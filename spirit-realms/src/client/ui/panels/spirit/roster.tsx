@@ -21,7 +21,7 @@ export function Roster({ m }: { m: Model }) {
     {fs ? <div class="a-point"><span>可激活<b>「{fs.name}」</b></span><button class="f-lnk act" onClick={() => { focusSet.value = null; }}>看全部</button></div> : <Filters f={filter} sorts={['fit', 'lv', 'rare']} count={`${l.length} 只`} />}
     <div class="a-list scroll" onPointerLeave={() => rest(null, 0)}>
       {l.map(b => { const d = getSpecies(b.sp)!, here = m.lo[s] === b.uid, on = slotOf(m.lo, b.uid), act = hover.value === b.uid, bad = unfit(b); return <Memo key={b.uid} k={[s, here, on, act, bad, b.lv, b.nick, b.shiny, masteryRank(b.mastery), dg?.uid === b.uid, touch.value].join('|')}>{() => <Item b={b} d={d} s={s} here={here} on={on} act={act} bad={bad} lift={dg?.uid === b.uid} />}</Memo>; })}
-      {!l.length && <p class="mute a-nil">{m.beasts.length ? '没有合乎条件的灵兽。' : '囊中尚无灵兽。野外遇见虚弱的灵兽时，投出契符即可结契。'}</p>}
+      {!l.length && <p class="mute a-nil">{m.beasts.length ? '没有合乎条件的灵兽。' : '囊中尚无灵兽。野外把灵兽打到虚弱，出现「收服」时投出契符即可结契。'}</p>}
     </div>
     {touch.value && pv ? <div class="a-put"><Btn kind="pri" onClick={() => { m.equip(s, pv.uid); page.value = 'skill'; }}>放入「{SLOT_INFO[s].full.split(' · ')[0]}」位</Btn><Btn onClick={() => { page.value = 'skill'; }}>细看</Btn><Btn kind="ghost" onClick={() => { hover.value = null; }}>取消</Btn></div> : <p class="a-tip">{dg?.from ? (dg.out ? '松手即卸下' : '拖到别的阵位可互换，拖回此处可卸下') : touch.value ? `轻点预演在「${SLOT_INFO[s].name}」位的模样` : `悬停预演 · 点选放入「${SLOT_INFO[s].full.split(' · ')[0]}」位 · 亦可拖拽`}</p>}
   </aside>;

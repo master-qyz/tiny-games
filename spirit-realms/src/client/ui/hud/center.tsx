@@ -8,7 +8,7 @@ import { getBuilding, getItem, getNode } from '../../../shared/data';
 import { cx } from '../kit';
 import { Ico, icoSvg, Key } from '../icons';
 import { compact, marks, portrait, route, touch, waypoint } from '../local';
-import { guideMark } from './guide';
+import { guideAim } from './guide';
 import { questTargets, trackedQuest } from './mapdata';
 import { holdProps } from '../press';
 import { press } from './skills';
@@ -50,7 +50,7 @@ export function Pins({ app }: { app: App }) {
     const gather = (): Pin[] => {
       const s = app.store, w = s.info, out: Pin[] = []; if (!w) return out; const gy = (x: number, z: number) => Math.max(w.terrain.height(x, z), w.terrain.water ?? -1e9) + 2.6, me = s.me;
       const q = trackedQuest(s); for (const t of questTargets(s, w)) if (t.quest === q?.id) out.push({ id: 'q' + t.x + t.z, x: t.x, y: gy(t.x, t.z), z: t.z, icon: 'flag', color: '#ffd98a', label: t.label, near: 7 });
-      const gm = guideMark(app); if (gm) { const h = gm.e.v.k === 'plot' ? 0.9 : gm.e.v.k === 'beast' ? 1.9 : Math.min(3.2, (getNode(gm.e.v.def ?? '')?.height ?? getBuilding(gm.e.v.def ?? '')?.size[1] ?? 1.4) + 0.7); out.push({ id: 'guide', x: gm.e.x, y: gm.e.y + h, z: gm.e.z, icon: 'down', color: '#8ff0c4', label: gm.label, near: 1.6 }); }
+      const gm = guideAim(app); if (gm) { const v = gm.e?.v, h = v?.k === 'plot' ? 0.9 : v?.k === 'beast' ? 1.9 : Math.min(3.2, (getNode(v?.def ?? '')?.height ?? getBuilding(v?.def ?? '')?.size[1] ?? 1.4) + 0.7); out.push({ id: 'guide', x: gm.x, y: gm.e ? gm.e.y + h : gy(gm.x, gm.z), z: gm.z, icon: 'down', color: '#8ff0c4', label: gm.label, near: 1.6 }); }
       const wp = waypoint.value; if (wp && wp.key === w.key) { if (Math.hypot(wp.x - me.x, wp.z - me.z) < 5) waypoint.value = null; else out.push({ id: 'wp', x: wp.x, y: gy(wp.x, wp.z), z: wp.z, icon: 'pin', color: '#ff8f78', label: '路标', near: 5 }); }
       const now = performance.now(); for (const m of marks.value) if (m.until > now) out.push({ id: 'm' + m.key, x: m.x, y: m.y + 1.6, z: m.z, ...MARK(m.kind, m.by), near: 0, say: SAY.includes(m.kind) });
       const r = s.realm.value; if (r) for (const e of r.extracts) out.push({ id: 'e' + e.id, x: e.x, y: gy(e.x, e.z), z: e.z, icon: 'exit', color: e.state === 'open' ? '#74d3a4' : '#9fb0a6', label: e.name, near: 6 });
@@ -63,7 +63,7 @@ export function Pins({ app }: { app: App }) {
       const rx = compact.value ? W / 2 - (portrait.value ? 34 : 210) : W / 2 - 290, ry = H * (portrait.value ? 0.2 : 0.3);   // 贴边椭圆：避开四角的 HUD
       for (const p of list) {
         const d = Math.hypot(p.x - me.x, p.z - me.z); if (hide || d < p.near) continue; live.add(p.id); let e = nodes.get(p.id);
-        if (!e) { e = document.createElement('div'); e.className = p.id === 'guide' ? 'pin g' : 'pin'; e.innerHTML = '<i></i><span></span><em></em><s></s>'; nodes.set(p.id, e); el.appendChild(e); }
+        if (!e) { e = document.createElement('div'); e.className = p.id === 'guide' ? 'pin guide' : 'pin'; e.innerHTML = '<i></i><span></span><em></em><s></s>'; nodes.set(p.id, e); el.appendChild(e); }
         v3.set(p.x, p.y, p.z).project(cam); const behind = v3.z > 1; let dx = v3.x * (behind ? -1 : 1) * W / 2, dy = -v3.y * (behind ? -1 : 1) * H / 2; if (behind && dy < 1) dy = Math.max(1, Math.abs(dx) * 0.4); const l = Math.hypot(dx / rx, dy / ry), off = behind || l > 1;
         if (off) { dx /= l; dy /= l; e.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); } const sx = W / 2 + dx; let sy = H / 2 + dy; const hit = () => put.some(([x, y]) => Math.abs(x - sx) < 34 && Math.abs(y - sy) < 40); if (p.say) for (let i = 0; i < 4 && hit(); i++) sy -= 42; const over = p.id[0] === 'm' && !p.say && hit(); e.style.display = over ? 'none' : ''; if (over) continue; put.push([sx, sy]);
         e.classList.toggle('off', off); e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`; const lb = p.label, ds = d < 1000 ? Math.round(d) + 'm' : '';

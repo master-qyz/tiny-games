@@ -18,7 +18,7 @@ import { buildBody, outfitOf, type Outfit } from './human/body';
 import { faceOffset, faceTexture, type Face, type FaceSpec } from './human/face';
 import { Morph } from './human/morph';
 import { guiseOf, raiderOf } from './human/npc';
-import { Skel } from './human/rig';
+import { GRIP, HEAD_Y, Skel } from './human/rig';
 import { held, type HeldDef } from './human/tools';
 
 // ───────── 身体蓝图缓存 ─────────
@@ -38,7 +38,7 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
   const root = new THREE.Group(), inner = new THREE.Group(), sk = new Skel(), an = new Animator(sk), env: GearEnv = newEnv(), ft = faceTexture(fs); root.name = 'human'; root.add(inner); inner.scale.setScalar(H); inner.add(sk.root);
   // 挂点
   const node = (b: string | null, x: number, y: number, z: number, rx = 0) => { const n = new THREE.Object3D(); n.position.set(x, y, z); n.rotation.x = rx; (b ? sk.b(b) : inner).add(n); return n; }, HP = Math.PI / 2;
-  const A = { handR: node('handR', 0.02, -0.083, 0.004, HP), handL: node('handL', -0.02, -0.083, 0.004, HP), back: node('chest', 0, 0.1, -0.115), head: node('head', 0, 0.158, 0.009), chest: node('chest', 0, 0.06, 0.1), relic: node(null, 0.5, 1.4, -0.08), hips: node('hips', 0, 0.05, -0.1), footL: node('footL', 0, 0, 0.01), footR: node('footR', 0, 0, 0.01), board: node(null, 0, 1, -0.2) };
+  const A = { handR: node('handR', GRIP[0], GRIP[1], GRIP[2], HP), handL: node('handL', -GRIP[0], GRIP[1], GRIP[2], HP), back: node('chest', 0, 0.1, -0.115), head: node('head', 0, 0.117, 0.004), chest: node('chest', 0, 0.06, 0.1), relic: node(null, 0.5, 1.4, -0.08), hips: node('hips', 0, 0.05, -0.1), footL: node('footL', 0, 0, 0.01), footR: node('footR', 0, 0, 0.01), board: node(null, 0, 1, -0.2) }; A.head.scale.setScalar(0.76); // 头顶飞具按旧头围制作
   // 身体
   let body!: Inst, bk = '', bodyRef!: Body, hide = '\0'; const face = new THREE.Vector2();
   const wear = (h: string[]) => { const j = h.join(); if (j === hide) return; hide = j; const [k, b] = takeBody(O, h), old = body, or = bodyRef; bk = k; bodyRef = b; body = new Inst(b.bp, { skel: sk, face: ft.tex, radius: 1.5 }); body.meshes.forEach(m => (m as THREE.SkinnedMesh).boundingSphere?.center.set(0, 0.95, 0)); for (const m of body.mats) { m.u.uFrame.value.copy(face); if (old) { m.u.uFlash.value.copy(old.mats[0].u.uFlash.value); m.u.uTint.value.copy(old.mats[0].u.uTint.value); m.u.uFade.value = old.mats[0].u.uFade.value; } } if (old) { const cs = old.meshes[0]?.castShadow ?? true; body.meshes.forEach((m, i) => { m.castShadow = cs && i === 0; }); old.dispose(); or.refs--; } inner.add(body.root); };
@@ -87,7 +87,7 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
   };
   const tc = new THREE.Color();
   const M: HumanExt = {
-    root, height: 1.78 * H, radius: 0.4, anim: an, anchors: { handR: A.handR, handL: A.handL, back: A.back, head: A.head, chest: A.chest, relic: A.relic }, update: upd, gear: s => worn[s]?.g ?? null,
+    root, height: 1.72 * H, radius: 0.4, anim: an, anchors: { handR: A.handR, handL: A.handL, back: A.back, head: A.head, chest: A.chest, relic: A.relic }, update: upd, gear: s => worn[s]?.g ?? null,
     setGear(g: GearView) { if (dead) return; let n = 0; for (const s of ACTIVE_SLOTS) if (put(s, g[s], isShiny(g.shiny, s), n * 0.12, !fresh)) n++; },
     setHold: holdSet,
     morphIn(slot, _el, grand) { if (dead || fresh) return; const w = worn[slot]; if (grand) { for (const m of morphs) if (m.slot === slot) m.dispose(); morphs = morphs.filter(m => m.slot !== slot); while (leaving.length) leaving.shift()!.g.dispose(); } if (!w || morphs.some(m => m.slot === slot) || leaving.length && leaving.some(l => l.g.slot === slot && l.t < 0.3)) return; w.g.dissolve(1, edge(w.g.pal.sp.element)); const m = new Morph(slot, w.g.sp, false, grand ? 0.3 : 0, true, grand); morphs.push(m); inner.add(m.root); },
@@ -95,7 +95,7 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
     flash(c, d) { tc.set(c); flT = flD = Math.max(0.06, d); each(i => i.each(u => u.uFlash.value.set(tc.r, tc.g, tc.b, 0.8))); },
     fade(k) { each(i => i.each(u => { u.uFade.value = k; })); },
     tint(c, k) { if (c) tc.set(c); each(i => i.each(u => { if (c) u.uTint.value.set(tc.r, tc.g, tc.b, Math.min(0.95, k)); else u.uTint.value.w = 0; })); },
-    dispose() { if (dead) return; dead = true; for (const m of morphs) m.dispose(); for (const l of leaving) l.g.dispose(); for (const s of ACTIVE_SLOTS) worn[s]?.g.dispose(); held0?.i.dispose(); bun?.dispose(); body.dispose(); bodyRef.refs--; ft.free(); sk.skeleton.dispose(); root.removeFromParent(); },
+    dispose() { if (dead) return; dead = true; for (const m of morphs) m.dispose(); for (const l of leaving) l.g.dispose(); for (const s of ACTIVE_SLOTS) worn[s]?.g.dispose(); held0?.i.dispose(); bun?.dispose(); body.dispose(); bodyRef.refs--; ft.free(); sk.skeleton.dispose(); sk.suit.dispose(); root.removeFromParent(); },
   };
   return M;
 };

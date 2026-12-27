@@ -60,7 +60,7 @@ void main() { float r = length(vP), a = atan(vP.x, vP.y); float g = rg(r, .93, .
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
-export const bossHalo = (T: Template, time: { value: number }) => {
-  discG ??= new THREE.CircleGeometry(1.2, 40); const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: time, uK: { value: 1 }, uA: { value: T.P.accent.clone().lerp(T.P.glow, .55) }, uB: { value: T.P.glow.clone() } } }), o = new THREE.Mesh(discG, m); o.renderOrder = 2; return o;
+export const bossHalo = (T: { P: Pick<Template['P'], 'accent' | 'glow'> }, time: { value: number }) => {
+  discG ??= new THREE.CircleGeometry(1.2, 40); const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: time, uK: { value: 1 }, uA: { value: T.P.accent.clone().lerp(T.P.glow, .55) }, uB: { value: T.P.glow.clone() } } }), o = new THREE.Mesh(discG, m); o.renderOrder = 2; return o;
 };
 export const shapeOf = (T: Template, mu: Mut | null): Float32Array | null => { if (!mu?.shape) return null; const v = new Float32Array(T.bones.length * 9); T.bones.forEach((b, i) => { for (const [re, x, y, z] of mu.shape!) if (re.test(b.name)) { v[i * 9 + 6] += x; v[i * 9 + 7] += y; v[i * 9 + 8] += z; } }); return v; };

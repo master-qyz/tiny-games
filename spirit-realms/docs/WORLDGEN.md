@@ -53,6 +53,18 @@
 | `extract` | — | 撤离点 3 个，`id`=`open`/`timed`/`tribute` |
 所有主世界 poi 保证从 spawn 步行可达（天浮界含桥）；道路 biome=`path`，宽约 3~4m。
 
+## 3.1 资源点怎么布置（`src/sim/systems/progress/nodes.ts`）
+分两遍，都由世界种子决定。**第一遍**按 `WorldDef.nodes` 的数量全图撒点，槽位 0~4999，次序与随机数流不可改动（老存档按槽位记采尽）。**第二遍**是出生广场外的资源地 `GROVES`，另起随机数流，槽位 5000~9999：
+
+| 界 | 资源地（份数 × 内容，中心到出生点的距离） |
+| --- | --- |
+| 青岚 | 草甸 8 片（各 5 丛，13~22m，八个方位）· 林子 3 片（树 6 灵草 2 香菇 2，18~23m）· 石滩 2（岚石 5，16~24m）· 莓丛 2（18~28m）· 药圃 1（22~32m）· 泥塘 2（24~34m）· 矿坡 1（铜 6 铁 5 炭 4，28~35m）· 晶坳 1（灵晶 6，28~36m）；另有草甸 12 片散在 60~190m |
+| 其余七界 | 头一样要采的矿与晶各成一片，20~40m；沧溟的蚌滩在出生岛外的浅水里，55~95m |
+
+撒资源地之前先留**宅地**：逐格扫出生点外 14~42m，挑至多四块七米见方的平整空地（先挑高差三分米以内、能开田的），第二遍的资源点一律不许落进去——否则草甸和矿坡会把近处仅有的平地占光。
+
+出生区的资源地重生用时打折：青岚草木土石 ×0.25、矿与灵晶 ×0.34，其余各界 ×0.5；90m 内每多一人再快些（除以人数的平方根）。改动 `GROVES` 只会作废资源地这一段的旧记录。玩家院落（屋舍与田地近旁、三面以上围栏）里不长资源地。`npx tsx tests/starter.ts <界> <种子数>` 打印主线所需与实际远近的对照表。
+
 ## 4. 资源点 id（NodeDef.id；species 的 `sprout` 特效 arg 可用任意非 lock id）
 常用：`tree_green` 青灵树、`bush_berry` 灵莓丛、`grass_tuft` 草丛(掉种子)、`herb_spirit` 灵草、`mushroom_patch` 香菇、`mushroom_ghost` 磷火菇、`crystal_spirit` 灵晶簇、`herb_snowlotus` 雪莲、`coral_reef` 珊瑚、`kelp_bed` 灵藻、`cactus_flame` 炎掌、`herb_darklotus` 幽昙、`hive_wild` 蜂巢、`meteor_star` 星砂坠石、`bone_pile` 枯骨堆、`scrap_gear` 齿轮残堆、`spring_oil` 灵油泉、`herb_primal` 太初灵芝。
 - 青岚：tree_green tree_ancient grass_tuft bush_berry rock_wind ore_copper ore_iron ore_coal mound_clay crystal_spirit herb_spirit mushroom_patch hive_wild fish_silver
@@ -71,6 +83,8 @@
 ## 5. 植被 flora（WorldTheme.flora，纯客户端装饰）
 青岚 `grass tallgrass flower_wild clover fern reed(水边) lily_pad(水面) shrub` · 熔砂 `dead_bush desert_grass pebble bone_small succulent ember_flower` · 霜穹 `snow_grass ice_shard frost_fern pebble_snow pine_small` · 沧溟 `beach_grass palm_small starfish(沙滩) shell_small sea_lily(水面) hibiscus` · 天浮 `cloud_puff wind_chime_grass flower_star vine_hang pinwheel_flower` · 幽冥 `ghost_grass spider_lily dead_branch soul_lamp grave_small glow_shroom` · 机巧 `bolt_grass wire_vine cog_small pipe_small lamp_small copper_fern` · 太初 `star_grass crystal_small rune_flower float_pebble dragon_fern gold_reed` · 古墟 `moss_patch sword_rusty …` · 蜃楼 `paper_lantern mirage_reed petal_drift …` · 腹渊 `polyp vein_vine tooth_small spore_sac`。
 撒布建议：`path/void/lava/water` 不长草；`forest` 密、`rock/snow` 疏；避开 poi 半径。
+实现（`src/client/render/world/`）：`paint.ts` 画两张 512² 贴图（地表笔触、枝叶图集，整个会话各画一次）；`flora.ts` 的草花是图集叶片卡，根部取地表色与地面法线，因此与地面同色；`Def.one` 表示远近共用一次绘制（`'far'` 用简模）；`wayside` 由客户端自动加在有小径的世界。地面覆盖（草/沙雪/林下）由 `GroundColor` 写进顶点属性 `cov`，各界笔触强度见 `art.ts` 的 `gk`。岩石统一由 `stone.ts` 切面倒角生成。
+可采资源与装饰的区分：灵草丛带穗与微光、矿脉外露大矿簇、浆果放大提亮；19 米内有采集闪点（`sprites.ts` 的 `hint`，所有画质都有），采尽后只剩残桩/碎石/枯茬且不再闪。装饰草不得高过灵草丛。
 ## 6. 粒子 particles
 `pollen embers snowflakes spray clouds souls sparks motes dust petals spores`。天气另行叠加（weather）。
 ## 7. 容器 model（ContainerDef.model）

@@ -14,7 +14,7 @@ import { chestProp, dropProp, extractProp, graveProp, platProp, portalProp, wall
 export { bindProps, view, groundY } from './props/batch';
 export { env } from './props/core';
 export { createGhost, type Ghost } from './props/bld';
-export interface PropApi { root: THREE.Object3D; height: number; update?(dt: number, v: EntView): void; refresh?(v: EntView): void; hit?(el?: Element): void; dispose(): void }
+export interface PropApi { root: THREE.Object3D; height: number; update?(dt: number, v: EntView): void; refresh?(v: EntView): void; hit?(el?: Element): void; mark?(on: boolean): void; dispose(): void }
 export const createProp: CreateProp = v => { const p = make(v); p.root.position.set(v.x, v.y, v.z); p.root.rotation.y = v.rot; return p; };
 function make(v: EntView): PropApi {
   switch (v.k) {

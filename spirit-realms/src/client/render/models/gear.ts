@@ -10,7 +10,8 @@ import { ARMOR } from './gear/armor';
 import { WING, type WingMeta } from './gear/wing';
 import { RELIC } from './gear/relic';
 import { newEnv, rigAnims, type GearEnv } from './gear/anim';
-import { HUMAN_BONES, Skel } from './human/rig';
+import { Skel } from './human/rig';
+import { SUIT_BONES } from './human/old';
 
 export interface Piece { m: Mount; inst: Inst; act: (e: GearEnv) => void }
 export interface GearModel { root: THREE.Object3D; slot: ActiveSlot; sp: string; kind: string; pal: Pal; pieces: Piece[]; meta?: WMeta; wing?: WingMeta; hide: string[]; update(dt: number, s: AnimState, e?: GearEnv): void; dissolve(k: number, edge?: THREE.Color): void; dispose(): void }
@@ -19,7 +20,7 @@ const cache = new Map<string, BP>();
 function blueprint(slot: ActiveSlot, sp: string, shiny: boolean): BP {
   const key = `${slot}:${sp}:${shiny ? 1 : 0}`, hit = cache.get(key); if (hit) { cache.delete(key); cache.set(key, hit); return hit; }
   const pal = palette(sp, shiny), parts: BP['parts'] = []; const o: BP = { parts, refs: 0, pal, hide: [] };
-  const mk: Mk = { piece(m, f) { const b = new Rig(m === 'body' ? HUMAN_BONES : undefined); f(b); parts.push({ m, bp: b.build() }); } };
+  const mk: Mk = { piece(m, f) { const b = new Rig(m === 'body' ? SUIT_BONES : undefined); f(b); parts.push({ m, bp: b.build() }); } };
   if (slot === 'weapon') detail(['ring', 'fist', 'umbrella', 'dagger'].includes(pal.sp.forms.weapon.kind) ? 0.72 : 0.92, () => WEAPON[sp]?.(mk, pal)); else if (slot === 'armor') o.hide = ARMOR(mk, pal); else if (slot === 'wing') o.wing = WING(mk, pal); else detail(0.9, () => RELIC(mk, pal));
   cache.set(key, o); let idle = 0; for (const c of cache.values()) if (!c.refs) idle++; for (const [k, c] of cache) { if (idle <= 28) break; if (!c.refs && c !== o) { for (const p of c.parts) { p.bp.solid?.dispose(); p.bp.glass?.dispose(); } cache.delete(k); idle--; } }
   return o;

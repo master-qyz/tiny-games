@@ -35,7 +35,7 @@ tests/        vitest；helpers.boot(n) 可直接跑一局无界面游戏
 ## 关键流程约定
 - **战斗 op 命中非战斗实体**：引擎对 op 覆盖范围内的 node/plot/bld/drop/chest 调 `svc.worldHit(w, src, e, fx, ctx)`，并对地面调一次 `svc.groundFx`。只有玩家方（player/随行/其召唤物）与设施的技能产生生活作用；野兽不砍树。
 - **死亡**：引擎在 hp<=0 时调 `svc.unitDied(w, u, killer)`（beasts 系统实现；玩家转 `svc.downPlayer`，掠夺者/野兽掉落 loot、发 bus 'kill'）。玩家 hp<=0：若有 rebirth 状态由引擎先处理；否则倒地 `p.downed=20`(单人且无队友在线 → 3 秒)，归零后主世界 `svc.respawn`，秘境 `svc.realmPlayerDied`。
-- **捕捉**：useItem(throw) → 投掷 0.4s 后命中 → fx capture throw/shake×n/ok|fail。hp 越低、睡眠/泡牢/冻结越容易；tame(投喂)达到 100 可直接「结缘」无需契符。Boss 被击败后不消失，进入 60 秒「臣服」状态(mood 'sleep'，hp 1)，可用契符结契，base 概率按 capture.base；失败可再试直到超时；并必掉界核（首次）与宝箱。
+- **捕捉**：useItem(throw) → 投掷 0.4s 后命中 → fx capture throw/shake×n/ok|fail。契符在途、摇动与刚挣脱的 0.8 秒里目标打不死（`ai.mercy`，伤害结算收手）。客户端一键收服：判断在 `client/input/snare.ts`（纯函数，阈值都在 `SNARE`），取数与投掷在 `input/catcher.ts`，结果发布为 `ctl.hud.snare`，触屏按键 `ui/hud/snare.tsx`、键鼠提示 `render/ents/labels.ts` 只读它。hp 越低、睡眠/泡牢/冻结越容易；tame(投喂)达到 100 可直接「结缘」无需契符。Boss 被击败后不消失，进入 60 秒「臣服」状态(mood 'sleep'，hp 1)，可用契符结契，base 概率按 capture.base；失败可再试直到超时；并必掉界核（首次）与宝箱。
 - **随行**：f1/f2 在非秘境与秘境均可出战；被击倒 30 秒后重生；`command` 模式 gather 时会自动用其 work 对应方式采集附近资源点。
 - **驻守**：`station` 命令把灵兽从囊中放进柱/牧场：inst.at='bld:<存档内建筑 uid>'，灵兽仍在 save.beasts 中；上阵中的灵兽不能驻守。建筑实体 `core={inst,owner}`；牧场可多只，存 data._beasts。BldEnt 的稳定 id 用 `data.uid`(字符串，建造时生成)，实体 id 每次启动会变。
 - **工坊**：`craft` 命令 station 省略=手工(瞬时完成)；有 station → `svc.enqueueCraft`。产出存在 data.out，交互 act='collect' 领取。

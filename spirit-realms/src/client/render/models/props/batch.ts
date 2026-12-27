@@ -7,17 +7,19 @@ import type { Ctx } from '../../../contract';
 import { Geo, MAT, env, hash2, rgb, type Built, type V3 } from './core';
 import { SpriteField, type Emitter, emitter, type EmitOpt, type Kind } from './sprites';
 
-export interface Layer { geo: THREE.BufferGeometry; mat: THREE.Material; cast: boolean; order: number }
+/** 先画背面再画正面的半透明 */
+export const CLEAR: THREE.Material[] = [MAT.tb, MAT.tf];
+export interface Layer { geo: THREE.BufferGeometry; mat: THREE.Material | THREE.Material[]; cast: boolean; order: number }
 /** 一种可实例化的外形；near/far 两级细节，按需生成 */
 export class Kit {
   private l: (Layer[] | undefined)[] = [];
   constructor(public id: string, private make: (lo: boolean) => Layer[], public hasLo: boolean) {}
   layers(lo: boolean) { const i = lo && this.hasLo ? 1 : 0; return this.l[i] ??= this.make(!!i); }
   /** 释放显存（CPU 数据保留，再次使用时自动上传） */
-  release() { for (const l of this.l) l?.forEach(x => { x.geo.dispose(); (x.mat.userData.tex as THREE.Texture | undefined)?.dispose(); }); }
+  release() { for (const l of this.l) l?.forEach(x => { x.geo.dispose(); if (!Array.isArray(x.mat)) (x.mat.userData.tex as THREE.Texture | undefined)?.dispose(); }); }
 }
 const kits = new Map<string, Kit>();
-const toLayers = (b: Built, cast: boolean): Layer[] => { const o: Layer[] = []; if (b.o) o.push({ geo: b.o, mat: b.ds ? MAT.d : MAT.o, cast, order: 0 }); if (b.t) o.push({ geo: b.t, mat: MAT.t, cast: false, order: 3 }); return o; };
+const toLayers = (b: Built, cast: boolean): Layer[] => { const o: Layer[] = []; if (b.o) o.push({ geo: b.o, mat: b.ds ? MAT.d : MAT.o, cast, order: 0 }); if (b.t) { const n = b.t.index?.count ?? b.t.attributes.position.count; b.t.clearGroups(); b.t.addGroup(0, n, 0); b.t.addGroup(0, n, 1); o.push({ geo: b.t, mat: CLEAR, cast: false, order: 3 }); } return o; };
 /** 定义（或取回）一个套件 */
 export function kit(id: string, f: (g: Geo) => void, o: { ao?: number; lo?: boolean; cast?: boolean } = {}): Kit { let k = kits.get(id); if (!k) kits.set(id, k = new Kit(id, lo => { const g = new Geo(lo); f(g); return toLayers(g.done(o.ao), o.cast ?? true); }, o.lo ?? false)); return k; }
 /** 自定义材质的套件（漩涡、水面、图标等） */
@@ -54,6 +56,8 @@ export class Prop {
   part(k: Kit, p?: V3, r?: V3, s?: number | V3): Part { const x = new Part(k); if (p || r || s) x.set(p ?? [0, 0, 0], r, s); x.prop = this; this.parts.push(x); this.set?.link(x); this.dirty = true; return x; }
   drop(x: Part | undefined) { if (!x) return; const i = this.parts.indexOf(x); if (i >= 0) { this.parts.splice(i, 1); this.set?.unlink(x); } }
   clear() { for (const x of [...this.parts]) this.drop(x); this.set?.sprites.remove(this.ems); this.ems = []; this.lights = []; }
+  /** 撤去一部分发射器 */
+  mute(l: Emitter[]) { if (!l.length) return; this.set?.sprites.remove(l); this.ems = this.ems.filter(e => !l.includes(e)); }
   emit(kind: Kind, o: EmitOpt): Emitter { const e = emitter(kind, o); this.ems.push(e); if (this.set) { owner.set(e, this); this.set.sprites.add(e); } return e; }
   light(p: V3, c: string, power = 1, radius = 10, night = true): LightSrc { const l = { p, c, power, radius, night, on: true }; this.lights.push(l); return l; }
   detach() { this.set?.remove(this); }
@@ -98,6 +102,8 @@ const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere
 /** 一个父节点下的全部物件 */
 export class BatchSet {
   static of(p: THREE.Object3D) { let s = sets.get(p); if (!s) sets.set(p, s = new BatchSet(p)); return s; }
+  /** 父节点整个撤掉时调用：它不再随场景更新，显存只能在这里收 */
+  static drop(p: THREE.Object3D) { const s = sets.get(p); if (!s) return; sets.delete(p); for (const x of [...s.props]) x.dispose(); for (const b of s.batches.values()) { b.free(); if (![...sets.values()].some(o => o.batches.has(b.kit.id + '|0') || o.batches.has(b.kit.id + '|1'))) b.kit.release(); } s.batches.clear(); s.sprites.dispose(); s.chips.mesh.geometry.dispose(); s.chips.mesh.dispose(); s.grp.removeFromParent(); }
   grp = new THREE.Group(); props = new Set<Prop>(); sprites = new SpriteField(); chips = new Chips(); private batches = new Map<string, Batch>(); private lightT = 0; private shadow = true;
   constructor(public parent: THREE.Object3D) {
     this.grp.name = 'props'; this.grp.matrixAutoUpdate = false; this.grp.add(this.sprites.mesh, this.chips.mesh); parent.add(this.grp);
@@ -112,10 +118,10 @@ export class BatchSet {
     if (!this.fresh) return; this.fresh = false; const dt = dtG, t = env.t.value, cam = view.cam ?? c?.engine.camera ?? null, sh = c ? c.settings.quality.value !== 'low' : true;
     if (sh !== this.shadow) { this.shadow = sh; for (const b of this.batches.values()) { b.free(); b.dirty = true; } }
     if (cam) { cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); camP.setFromMatrixPosition(cam.matrixWorld); }
-    const far = c?.settings.quality.value === 'low' ? 0.6 : 1;
+    const low = c?.settings.quality.value === 'low', far = low ? 0.6 : 1, near = low ? 0.42 : 1;   // 低档多给手机小屏用：简模换得更近
     for (const p of this.props) {
       const fl = p.flash > 0, moved = p.sync(dt); let vis = p.root.visible, lod = 0;
-      if (cam && vis) { tv.setFromMatrixPosition(p.mw); p.dist = tv.distanceTo(camP); if (p.dist > p.cull * far + (p.vis ? 6 : 0)) vis = false; else if (p.dist > 22 + p.r) { sph.center.copy(tv); sph.center.y += p.height * 0.5; sph.radius = p.r + 5; vis = fr.intersectsSphere(sph); } lod = p.dist > p.lodAt * far + (p.lod ? -5 : 5) ? 1 : 0; }
+      if (cam && vis) { tv.setFromMatrixPosition(p.mw); p.dist = tv.distanceTo(camP); if (p.dist > p.cull * far + (p.vis ? 6 : 0)) vis = false; else if (p.dist > 22 + p.r) { sph.center.copy(tv); sph.center.y += p.height * 0.5; sph.radius = p.r + 5; vis = fr.intersectsSphere(sph); } const at = p.lodAt * near, soft = Math.min(5, at * 0.15); lod = p.dist > at + (p.lod ? -soft : soft) ? 1 : 0; }
       const vch = vis !== p.vis, all = moved || vch || fl || lod !== p.lod; p.vis = vis; p.lod = lod;
       if (all || p.dirty) { p.dirty = false; for (const x of p.parts) if (all || x.dirty) { x.dirty = false; this.touch(x); } if (moved || vch) for (const e of p.ems) { e.vis = vis; e.dirty = true; } }
       if (vis && p.tick) p.tick(dt, t);

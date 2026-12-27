@@ -6,7 +6,7 @@ import { getSpecies } from '../../../shared/data';
 import { ELEMENT_INFO } from '../../../shared/data/elements';
 import { cx, tipProps } from '../kit';
 import { Ico } from '../icons';
-import { beat, lobby, mmss, num, route, TIER } from '../local';
+import { beat, lobby, mmss, num, route, TIER, touch } from '../local';
 import { STATUS_SEAL } from './vitals';
 import { bearing } from './minimap';
 import { mutName } from './mapdata';
@@ -17,7 +17,7 @@ export function BossBar({ app }: { app: App }) {
   return <div class={cx('boss', sub && 'sub')} style={{ '--c': d ? ELEMENT_INFO[d.element].color : 'var(--verm)' }}>
     <div class="bn"><span class="el">{[d?.element, d?.element2].filter(Boolean).map(e => <i key={e} style={{ '--c': ELEMENT_INFO[e as Element].color }}>{ELEMENT_INFO[e as Element].name}</i>)}</span><b>{v.name ?? d?.name}</b><em>Lv.{v.lv}</em></div>
     <div class="bb"><s style={{ transform: `scaleX(${b.hpr})` }} /><i style={{ transform: `scaleX(${b.hpr})` }} />{v.shield ? <u style={{ width: Math.min(100, v.shield / (v.maxHp || 1) * 100) + '%' }} /> : null}<q style={{ left: '66%' }} class={cx(phase >= 2 && 'past')} /><q style={{ left: '33%' }} class={cx(phase >= 3 && 'past')} /></div>
-    <div class="bs">{sub ? <b class="gold">已臣服：投出契符即可结契</b> : <>{(v.au ?? []).map(e => <span key={'a' + e} class="au" style={{ '--c': ELEMENT_INFO[e].color }}>{ELEMENT_INFO[e].name}</span>)}{(v.st ?? []).filter(([i]) => STATUS_SEAL[i]).slice(0, 8).map(([i, n]) => <span key={i} class="au st" style={{ '--c': STATUS_SEAL[i][1] }}>{STATUS_SEAL[i][0]}{n > 1 ? n : ''}</span>)}</>}</div>
+    <div class="bs">{sub ? <b class="gold">已臣服：{touch.value ? '点「收服」' : '轻点 T '}即可结契</b> : <>{(v.au ?? []).map(e => <span key={'a' + e} class="au" style={{ '--c': ELEMENT_INFO[e].color }}>{ELEMENT_INFO[e].name}</span>)}{(v.st ?? []).filter(([i]) => STATUS_SEAL[i]).slice(0, 8).map(([i, n]) => <span key={i} class="au st" style={{ '--c': STATUS_SEAL[i][1] }}>{STATUS_SEAL[i][0]}{n > 1 ? n : ''}</span>)}</>}</div>
   </div>;
 }
 

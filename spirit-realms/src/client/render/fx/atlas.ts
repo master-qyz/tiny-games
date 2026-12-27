@@ -98,3 +98,17 @@ export function atlasTex(cell = 128): THREE.CanvasTexture {
   const cv = document.createElement('canvas'); cv.width = cv.height = cell * GRID; const c = cv.getContext('2d')!; for (let i = 0; i < GRID * GRID; i++) drawSprite(c, i, (i % GRID) * cell, Math.floor(i / GRID) * cell, cell);
   const t = new THREE.CanvasTexture(cv); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 2; return t;
 }
+let trim: THREE.DataTexture | null = null;
+/** 每格图案的外接八边形(8 个顶点 × 64 格，单位=格宽，原点在格心，y 向上)：公告板按它裁边，透明的四周不再参与填充。几乎看不见的外晕(alpha<0.03)也裁掉 */
+export function trimTex(): THREE.DataTexture {
+  if (trim) return trim; const P = 32, n = P * GRID, cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d', { willReadFrequently: true })!; for (let i = 0; i < GRID * GRID; i++) drawSprite(c, i, (i % GRID) * P, Math.floor(i / GRID) * P, P);
+  const px = c.getImageData(0, 0, n, n).data, out = new Float32Array(8 * GRID * GRID * 4);
+  for (let k = 0; k < GRID * GRID; k++) out.set(hull8((x, y) => px[((Math.floor(k / GRID) * P + y) * n + (k % GRID) * P + x) * 4 + 3] > 7, P), k * 32);
+  trim = new THREE.DataTexture(out, 8, GRID * GRID, THREE.RGBAFormat, THREE.FloatType); trim.minFilter = trim.magFilter = THREE.NearestFilter; trim.needsUpdate = true; return trim;
+}
+/** P×P 点阵中亮点的外接八边形：八个方向各取最远，相邻两条边求交。返回 8 个 (x, y, 0, 0) */
+export function hull8(on: (x: number, y: number) => boolean, P: number): Float32Array {
+  const o = new Float32Array(32), s = new Float32Array(8).fill(-1), D = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [Math.cos(i * TAU / 8), Math.sin(i * TAU / 8)]); let any = false;
+  for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) if (on(x, y)) { any = true; for (let i = 0; i < 8; i++) { const d = D[i][0] * ((x + 0.5) / P - 0.5) + D[i][1] * (0.5 - (y + 0.5) / P) + (Math.abs(D[i][0]) + Math.abs(D[i][1])) / P; if (d > s[i]) s[i] = d; } }
+  if (!any) return o; for (let i = 0; i < 8; i++) { const a = D[i], j = (i + 1) % 8, b = D[j], w = a[0] * b[1] - a[1] * b[0]; o[i * 4] = Math.max(-0.5, Math.min(0.5, (s[i] * b[1] - s[j] * a[1]) / w)); o[i * 4 + 1] = Math.max(-0.5, Math.min(0.5, (a[0] * s[j] - b[0] * s[i]) / w)); } return o;
+}

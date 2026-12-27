@@ -9,6 +9,9 @@ import { lab } from '../tests/lab';
 import { svc } from '../src/sim/services';
 import { uc } from '../src/sim/combat/state';
 import { applyStatus } from '../src/sim/combat/status';
+import { beastsSystem } from '../src/sim/systems/beasts';
+import { aiSystem } from '../src/sim/systems/ai';
+import { addHate, provoke } from '../src/sim/systems/ai/threat';
 import { SPECIES, REACTIONS, getSpecies } from '../src/shared/data';
 import { Store } from '../src/client/state';
 import { settings } from '../src/client/settings';
@@ -50,6 +53,12 @@ const lb = {
   ev(e: FxEvent) { fx.event(e); }, reaction(r: string, x = 0, z = 3) { lb.ev({ f: 'reaction', r, x: L.x + x, y: gy(L.x + x, L.z + z), z: L.z + z, radius: 3 }); },
   status(l: [StatusId, number][], au: Element[] = [], shield = 0, e: BeastEnt | typeof L.p = lb.tgt() ?? L.p) { for (const [id, n] of l) for (let i = 0; i < n; i++) applyStatus(L.w, e as never, { id, dur: 30 }, null); for (const a of au) e.gauges[a] = 2; if (shield) e.shield = shield; },
   run(t: number, step = 1 / 30) { for (let s = 0; s < t - 1e-6; s += step) frame(Math.min(step, t - s), false); }, render() { frame(1e-4, true); },
+  /** 压力场景：foes 围着玩家真打(走 AI、有预警)，玩家轮流放四技、普攻与真身，两只随行助战。返回推进函数，每次走一步 dt */
+  stress(foes = ['sandviper', 'frostowl', 'phoenixling', 'voltel', 'windkoi', 'lanternfungus', 'furnagolem', 'mirrorwraith'], lv = 38, ult = true) {
+    lb.reset(); const sys = L.b.game.systems; for (const s of [beastsSystem, aiSystem]) if (!sys.includes(s)) sys.unshift(s); lb.equip({ weapon: 'leafox', wing: 'galehawk', relic: 'voltel', armor: 'pebblehog', r1: 'cindercub', r2: 'frostowl', r3: 'inkoct', r4: 'windkoi', core: 'phoenixling', f1: 'yetimp', f2: 'sandviper' }); yaw = 0; pitch = 0.32; dist = 6.2; follow = true; fh = 1.5;
+    const p = L.p, l = foes.map((id, i) => { const a = (i + 0.5) / foes.length * Math.PI * 2, d = 5 + (i % 3) * 1.6, e = svc.spawnBeast(L.w, id, lv, p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, { shiny: false }); e.hp = e.stats.maxHp = 1e7; e.base.maxHp = 1e7; addHate(e, p, 1e4); provoke(L.w, e); return e; }), seq = ['weapon', 'relic', 'attack', 'armor', 'attack', 'wing', 'attack'] as const; let t = 0, next = 0.5, k = 0;
+    return (dt: number, draw = false) => { t += dt; if (t > next) { next += 0.45; p.hp = p.stats.maxHp; const f = l[(k >> 2) % l.length], at = { x: f.x, y: f.y + 0.6, z: f.z, rot: Math.atan2(f.x - p.x, f.z - p.z), pitch: 0, target: f.id }; yaw += Math.atan2(Math.sin(at.rot - yaw), Math.cos(at.rot - yaw)) * 0.3; const s = seq[k++ % seq.length]; p.rot = at.rot; p.sp = 999; p.cds = {}; p.downed = undefined; uc(p).busy = 0; if (s === 'attack') svc.basicAttack(L.w, p, at); else svc.castSkill(L.w, p, s, at); if (ult && k === 20) { p.ult = 100; svc.castSkill(L.w, p, 'ult', at); } } p.hp = p.stats.maxHp; frame(dt, draw); };
+  },
   stats() { const i = engine.renderer.info; return { calls: i.render.calls, tris: i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures, parts: fx.kit.p.alive, dec: fx.kit.d.live.length, eff: fx.kit.effs.length, errs: errs.length }; },
 };
 /** 拼图：每格运行 setup 后在若干时刻取景 */

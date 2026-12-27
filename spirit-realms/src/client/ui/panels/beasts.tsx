@@ -43,7 +43,7 @@ export function BeastsPanel({ app, data, close }: P) {
   const list = <aside class="b-list">
     {sealed ? <div class="b-seal"><ItemIcon id={seal} size={42} /><div><b>刻印「{sealed.rune.name}」</b><p>{sealed.rune.desc}</p></div><button class="f-x" onClick={() => setSeal('')} aria-label="不刻了"><Ico id="close" size={18} /></button></div> : <Filters f={filter} sorts={['lv', 'rare', 'tal', 'bond', 'no']} search states count={`${l.length === beasts.length ? '' : l.length + ' / '}${beasts.length} 只`} />}
     <div class="b-grid scroll">{l.map(b => <Card key={b.uid} b={b} on={cur?.uid === b.uid && (!narrow || open)} at={slotOf(lo, b.uid)} other={used.has(b.uid)} no={sealed && (b.sp === sealed.id ? '本就是它' : b.rune2 === sealed.id ? '已刻过' : '')} pick={pick} />)}
-      {!l.length && <div class="b-nil"><p>{beasts.length ? '没有合乎条件的灵兽。' : '囊中尚无灵兽。'}</p><p class="mute">{beasts.length ? '换个条件，或清除筛选再看。' : '野外遇见灵兽，先削弱它，再按住投出契符；喂它爱吃的东西直到亲近，也能结缘。'}</p>{!beasts.length && <Btn onClick={() => app.ui.open('codex')}>看图鉴里的线索</Btn>}</div>}</div>
+      {!l.length && <div class="b-nil"><p>{beasts.length ? '没有合乎条件的灵兽。' : '囊中尚无灵兽。'}</p><p class="mute">{beasts.length ? '换个条件，或清除筛选再看。' : '野外遇见灵兽，先打到血条过半，出现「收服」就投出契符；喂它爱吃的东西直到亲近，也能结缘。'}</p>{!beasts.length && <Btn onClick={() => app.ui.open('codex')}>看图鉴里的线索</Btn>}</div>}</div>
   </aside>;
   const head = <span class="b-cap mute">{!narrow && '灵兽囊 '}<b>{beasts.length}</b> / {MAX_BEASTS}{wounded > 0 && <button class="f-lnk bad" onClick={() => { filter.value = { ...blank(filter.value.sort), st: 'wound' }; setOpen(false); }}>{wounded} 只有灵伤</button>}</span>;
   return <Folio app={app} page="beasts" close={close} class={narrow ? 'narrow' : ''} head={head}>

@@ -1,10 +1,12 @@
 /** 物件建模核心：共享着色材质 + 顶点色几何拼装器(Geo)。所有静态物件由少量共享材质绘制，发光/摇曳/光泽写在顶点属性 fx 里。 */
 import * as THREE from 'three';
+import { type Cell, cellUV, groundTexture, leafAtlas } from '../../world/paint';
 import { SEE, SEE_GLSL } from '../../world/shading';
+import { stone } from '../../world/stone';
 import { hash2 } from '../../../../shared/math';
 
-/** 共享环境量：t=时间 night=夜色 0..1 wind=风强 */
-export const env = { t: { value: 0 }, night: { value: 0.35 }, wind: { value: 1 } };
+/** 共享环境量：t=时间 night=夜色 0..1 wind=风强 snow=积雪 wet=雨湿 */
+export const env = { t: { value: 0 }, night: { value: 0.35 }, wind: { value: 1 }, snow: { value: 0 }, wet: { value: 0 } };
 export type V3 = [number, number, number];
 const TAU = Math.PI * 2;
 
@@ -17,24 +19,54 @@ export const lite = (c: string, k: number) => mix(c, '#fff8e8', k);
 export const dark = (c: string, k: number) => mix(c, '#1a1830', k);
 
 // ───── 材质 ─────
-/** fx = (发光, 摇曳幅度, 光泽)。发光为负表示仅夜间点亮 */
+/**
+ * fx = (发光, 摇曳幅度, 光泽)。发光为负表示仅夜间点亮；光泽为负表示这是朝镜头的叶簇，绝对值为边长。
+ * 双面材质(LEAF)带叶片图集：cuv 为 0 的顶点按实心处理，所以普通构件无需写坐标。叶簇四角叠在中心点，阴影里自动消失，只由树冠内核投影。
+ */
+const paint = { get value() { return groundTexture(); } }, atlas = { get value() { return leafAtlas(); } };
 function patch(m: THREE.Material, key: string) {
+  const leaf = m.side === THREE.DoubleSide && !m.transparent; if (leaf) m.defines = { ...m.defines, LEAF: 1 };
   m.onBeforeCompile = s => {
-    if (m.side === THREE.DoubleSide && !m.transparent) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));   // 叶片背面按正面受光（透光感）
-    Object.assign(s.uniforms, { uT: env.t, uNight: env.night, uWind: env.wind, ...SEE });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 fx;uniform float uT,uWind;varying vec2 vFx;varying float vSw;')
+    if (leaf) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));   // 叶片背面按正面受光（透光感）
+    Object.assign(s.uniforms, { uT: env.t, uNight: env.night, uWind: env.wind, uSnow: env.snow, uWet: env.wet, uPaint: paint, uLeaf: atlas, ...SEE });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+attribute vec3 fx;uniform float uT,uWind;varying vec2 vFx;varying float vSw;varying vec3 vBr;
+#ifdef LEAF
+attribute vec2 cuv;varying vec3 vUvc;
+#endif`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vFx=fx.xz;vSw=fx.y;
-if(fx.y!=0.){
+vFx=vec2(fx.x,max(0.,fx.z));vSw=fx.y;
 #ifdef USE_INSTANCING
-vec3 ip=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+mat4 iM=modelMatrix*instanceMatrix;
 #else
-vec3 ip=(modelMatrix*vec4(transformed,1.)).xyz;
+mat4 iM=modelMatrix;
 #endif
-float a=uT*1.7+ip.x*.45+ip.z*.35;transformed+=fx.y*uWind*vec3(sin(a)+.45*sin(a*2.3+ip.y),.25*sin(a*1.4+ip.y*2.),.7*cos(a*.85+ip.y*.6));}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;varying vec2 vFx;varying float vSw;' + SEE_GLSL)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nsrSee(-vViewPosition,.1,step(.004,vSw));')
+{vec3 an=abs(objectNormal);vBr=an.y>max(an.x,an.z)?vec3(transformed.xz*.55,.5):an.x>an.z?vec3(transformed.y*.3,transformed.z*1.1,1.):vec3(transformed.y*.3,transformed.x*1.1,1.);}
+vec3 ip=(iM*vec4(transformed,1.)).xyz;
+#ifdef LEAF
+vUvc=cuv.x>0.?vec3(cuv,1.):vec3(.875,.875,0.);
+if(fx.z<0.){mat3 iR=mat3(iM);vec3 F=normalize(normalize(cameraPosition-ip)+normalize(iR*objectNormal)*.6),R=normalize(cross(vec3(.01,1.,0.),F)),U=cross(F,R);
+float an=dot(position,vec3(12.9,7.3,9.1))+sin(uT*1.9+ip.x+ip.z)*.05*uWind;vec2 q=(fract(cuv*4.)-.5)*-fx.z;q=mat2(cos(an),sin(an),-sin(an),cos(an))*q;
+transformed+=transpose(iR)*(R*q.x+U*q.y)/length(iM[0].xyz);}
+#endif
+if(fx.y!=0.){float a=uT*1.7+ip.x*.45+ip.z*.35;transformed+=fx.y*uWind*vec3(sin(a)+.45*sin(a*2.3+ip.y),.25*sin(a*1.4+ip.y*2.),.7*cos(a*.85+ip.y*.6));}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+uniform float uNight,uSnow,uWet;uniform sampler2D uPaint;varying vec2 vFx;varying float vSw;varying vec3 vBr;
+#ifdef LEAF
+uniform sampler2D uLeaf;varying vec3 vUvc;
+#endif
+${SEE_GLSL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+float br=texture2D(uPaint,vBr.xy).g-.5;
+#ifdef LEAF
+vec4 tx=texture2D(uLeaf,vUvc.xy);if(tx.a<.5)discard;diffuseColor.rgb*=mix(1.+br*(.5+.5*step(.75,vBr.z))*(1.-vFx.y),.42+1.24*tx.r,vUvc.z);
+#else
+diffuseColor.rgb*=1.+br*(.5+.5*step(.75,vBr.z))*(1.-vFx.y);
+#endif
+srSee(-vViewPosition,.1,step(.004,vSw));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+diffuseColor.rgb*=1.-uWet*.16;
+if(uSnow>.01&&vSw>5e-6){float up=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.87,.96),smoothstep(.5,.78,uSnow*.55+up*.5+br*.45)*.94);}
 float gl=vFx.x>=0.?vFx.x*(.75+.75*uNight):-vFx.x*smoothstep(.12,.7,uNight)*1.7;totalEmissiveRadiance+=diffuseColor.rgb*gl;`)
       .replace('#include <opaque_fragment>', `
 {vec3 V=normalize(vViewPosition),N=normalize(normal);float fr=pow(1.-clamp(dot(N,V),0.,1.),3.);
@@ -49,14 +81,14 @@ diffuseColor.a=min(1.,diffuseColor.a+fr*.35+hs*vFx.y*.3);
   m.customProgramCacheKey = () => key; return m;
 }
 const mk = (o: THREE.MeshLambertMaterialParameters, key: string) => patch(new THREE.MeshLambertMaterial({ vertexColors: true, ...o }), key);
-/** 不透明 / 不透明双面(叶片) / 半透明 */
-export const MAT = { o: mk({}, 'prop-o'), d: mk({ side: THREE.DoubleSide }, 'prop-d'), t: mk({ transparent: true, depthWrite: false, side: THREE.DoubleSide }, 'prop-t') };
+/** 不透明 / 不透明双面(叶片) / 半透明的背面与正面。半透明若只用一份双面材质，three 每帧画每件都要把它来回改成背面、正面，各重算一遍程序键；拆成两份结果一样，省下这笔 */
+export const MAT = { o: mk({}, 'prop-o'), d: mk({ side: THREE.DoubleSide }, 'prop-d'), tb: mk({ transparent: true, depthWrite: false, side: THREE.BackSide }, 'prop-t'), tf: mk({ transparent: true, depthWrite: false }, 'prop-t') };
 
 // ───── 几何拼装 ─────
 /** p 平移 r 旋转 s 缩放 | c2 顶端渐变色 top 朝上面的颜色(苔/雪) | g 发光 g2 顶端发光 | w 摇曳 wv 按高度递增摇曳 | m 光泽 a 透明度 | n 表面起伏幅度 nf 频率 | flat 平面着色 | nc 法线中心(树冠柔光) | j 色彩抖动 */
 export interface O { p?: V3; r?: V3; s?: number | V3; c2?: string; top?: string; g?: number; g2?: number; w?: number; wv?: number; m?: number; a?: number; a2?: number; n?: number; nf?: number; flat?: boolean; nc?: V3; j?: number }
-interface Buf { p: number[]; n: number[]; c: number[]; f: number[] }
-const buf = (): Buf => ({ p: [], n: [], c: [], f: [] });
+interface Buf { p: number[]; n: number[]; c: number[]; f: number[]; /** 图集坐标 */ u: number[]; cut: boolean }
+const buf = (): Buf => ({ p: [], n: [], c: [], f: [], u: [], cut: false });
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const m4 = new THREE.Matrix4(), m3 = new THREE.Matrix3(), q = new THREE.Quaternion(), eu = new THREE.Euler(), v = V(0, 0, 0), nv = V(0, 0, 0), sc = V(1, 1, 1);
 const compose = (o: O, out: THREE.Matrix4) => out.compose(v.set(...(o.p ?? [0, 0, 0])), q.setFromEuler(eu.set(...(o.r ?? [0, 0, 0]), 'YXZ')), typeof o.s === 'number' ? sc.setScalar(o.s) : sc.set(...(o.s ?? [1, 1, 1])));
@@ -79,18 +111,18 @@ export class Geo {
     for (let i = 1; i < pos.length; i += 3) { if (pos[i] < y0) y0 = pos[i]; if (pos[i] > y1) y1 = pos[i]; } const H = y1 - y0 || 1;
     if (o.n) { const f = o.nf ?? 1.7; for (let i = 0; i < pos.length; i += 3) { const x = pos[i], y = pos[i + 1], z = pos[i + 2], k = n3(x * f + 9, y * f, z * f, sd) * o.n, l = Math.hypot(x, y, z) || 1; pos[i] += x / l * k; pos[i + 1] += y / l * k; pos[i + 2] += z / l * k; } }
     if (o.flat || o.n || !N) facet(pos, nor, !o.flat && !!N);
-    const k = 1, layer = o.a !== undefined ? this.t : this.o, M = this.st[this.st.length - 1]; compose(o, m4).premultiply(M); m3.getNormalMatrix(m4); const flip = m4.determinant() < 0;
+    const layer = o.a !== undefined ? this.t : this.o, K = g.attributes.k?.array, U = g.attributes.cuv?.array, M = this.st[this.st.length - 1]; compose(o, m4).premultiply(M); m3.getNormalMatrix(m4); const flip = m4.determinant() < 0;
     const A = rgb(c), B = rgb(o.c2 ?? c), T = o.top ? rgb(o.top) : null, jit = o.j ?? (o.flat ? 0.07 : 0.03), nc = o.nc ? V(...o.nc).applyMatrix4(M) : null;
     for (let i = 0; i < cnt; i++) {
       const e = flip ? i - i % 3 + [0, 2, 1][i % 3] : i, x = pos[e * 3], y = pos[e * 3 + 1], z = pos[e * 3 + 2], h = (y - y0) / H;
       v.set(x, y, z).applyMatrix4(m4); nv.set(nor[e * 3], nor[e * 3 + 1], nor[e * 3 + 2]).applyMatrix3(m3).normalize();
-      const J = 1 + (hash2(o.flat ? Math.floor(i / 3) : Math.round(x * 40 + z * 71), o.flat ? 3 : Math.round(y * 40), sd) - 0.5) * 2 * jit; let r = (A[0] + (B[0] - A[0]) * h) * J, gg = (A[1] + (B[1] - A[1]) * h) * J, b = (A[2] + (B[2] - A[2]) * h) * J;
+      const J = (K ? K[e] : 1) + (hash2(o.flat ? Math.floor(i / 3) : Math.round(x * 40 + z * 71), o.flat ? 3 : Math.round(y * 40), sd) - 0.5) * 2 * (K ? 0 : jit); let r = (A[0] + (B[0] - A[0]) * h) * J, gg = (A[1] + (B[1] - A[1]) * h) * J, b = (A[2] + (B[2] - A[2]) * h) * J;
       if (T) { const t = Math.min(1, Math.max(0, (nv.y - 0.45) * 3.2)); r += (T[0] * J - r) * t; gg += (T[1] * J - gg) * t; b += (T[2] * J - b) * t; }
       if (nc) { sc.copy(v).sub(nc).normalize(); nv.lerp(sc, 0.65).normalize(); }
       layer.p.push(v.x, v.y, v.z); layer.n.push(nv.x, nv.y, nv.z); layer.c.push(r, gg, b); if (o.a !== undefined) layer.c.push(o.a + ((o.a2 ?? o.a) - o.a) * h);
-      layer.f.push((o.g ?? 0) + ((o.g2 ?? o.g ?? 0) - (o.g ?? 0)) * h, (o.w ?? 0) + (o.wv ?? 0) * h * h, o.m ?? 0);
+      layer.u.push(U ? U[e * 2] : 0, U ? U[e * 2 + 1] : 0); layer.f.push((o.g ?? 0) + ((o.g2 ?? o.g ?? 0) - (o.g ?? 0)) * h, (o.w ?? 0) + (o.wv ?? 0) * h * h, o.m ?? 0);
     }
-    if (g !== geo) g.dispose(); geo.dispose(); void k; return this;
+    if (U) layer.cut = true; if (g !== geo) g.dispose(); geo.dispose(); return this;
   }
   // ── 基本体（原点在底面中心，ball/ico/rock 在球心） ──
   /** 倒角方盒：b=倒角 */
@@ -101,15 +133,27 @@ export class Geo {
   /** 上半球 */
   dome(r: number, h: number, c: string, o: O = {}, n = 12) { return this.add(new THREE.SphereGeometry(1, this.seg(n, 6), this.seg(Math.max(3, n >> 1), 3), 0, TAU, 0, Math.PI / 2).scale(r, h, r), c, o); }
   /** 圆润团块（树冠、云、苔） */
-  puff(r: number, c: string, o: O = {}) { return this.add(new THREE.IcosahedronGeometry(r, this.lo ? 1 : 2), c, { n: r * 0.16, nf: 1.6 / r, j: 0.05, ...o }); }
-  /** 树冠团块：圆润底形 + 表面外翘的叶片，轮廓毛茸茸 */
-  bush(r: number, c: string, o: O = {}, n = 38, leaf = 0.34) {
-    this.puff(r, c, o); if (this.lo) { n = Math.min(14, n); leaf *= 1.45; } const top = o.c2 ?? c, sy = Array.isArray(o.s) ? o.s : [1, 1, 1], P = o.p ?? [0, 0, 0];
-    // 叶片像鳞片一样顺着球面垂覆，尖端微微翘起
-    for (let i = 0; i < n; i++) { const y = 0.97 - 1.6 * (i + 0.5) / n, a = i * 2.4 + r * 7 + P[0] * 3, k = Math.sqrt(1 - y * y), h = hash2(i, 3, 11), l = r * leaf * (0.85 + 0.5 * h), t = 0.4 + y * 0.42 + (h - 0.5) * 0.3; this.add(leafGeo(l * 1.3, l * 0.95, -0.35, 0.16, this.lo ? 1 : 2), mix(c, top, t), { p: [P[0] + Math.sin(a) * k * r * sy[0] * 0.98, P[1] + y * r * sy[1] * 0.98, P[2] + Math.cos(a) * k * r * sy[2] * 0.98], r: [Math.acos(y) + 1.571 - 0.36 - 0.3 * hash2(i, 9, 11), a, (hash2(i, 5, 11) - 0.5) * 0.7], c2: lite(mix(c, top, t + 0.25), 0.06), nc: o.nc ?? P, w: o.w, wv: 0.025, g: o.g, g2: o.g2 }); }
-    this.ds = true; return this;
+  puff(r: number, c: string, o: O = {}) { return this.add(new THREE.IcosahedronGeometry(r, this.lo || r < 0.4 ? 1 : 2), c, { n: r * 0.16, nf: 1.6 / r, j: 0.05, ...o }); }
+  /** 朝镜头的叶簇：中心 p、边长 z；nc 为树冠球心（法线朝外），明暗由 c 决定 */
+  fluff(cell: Cell, p: V3, z: number, c: string, o: { nc?: V3; w?: number; g?: number; k?: number } = {}) {
+    this.ds = true; const L = this.o, M = this.st[this.st.length - 1], C = rgb(c), k = o.k ?? 1, sz = z * Math.cbrt(Math.abs(M.determinant())); v.set(...p).applyMatrix4(M); nv.copy(v).sub(sc.set(...(o.nc ?? [p[0], p[1] - 1, p[2]])).applyMatrix4(M)).normalize(); L.cut = true;
+    for (const [a, b] of QUAD) { const uv = cellUV(cell, a, b); L.p.push(v.x, v.y, v.z); L.n.push(nv.x, nv.y, nv.z); L.c.push(C[0] * k, C[1] * k, C[2] * k); L.f.push(o.g ?? 0, o.w ?? 0, -sz); L.u.push(uv[0], uv[1]); } return this;
   }
-  rock(r: number, c: string, o: O = {}, d = 1) { return this.add(new THREE.IcosahedronGeometry(r, this.lo ? Math.min(d, 1) : d), c, { flat: true, n: r * 0.42, nf: 1.25 / r, j: 0.09, ...o }); }
+  /** 固定朝向的叶片卡：自底边中点沿 +y 生长、向 +z 弯垂 bend；c2 为尖端色 */
+  card(cell: Cell, w: number, h: number, c: string, o: O = {}, bend = 0, seg = 1) {
+    this.ds = true; if (this.lo) seg = Math.min(seg, 2); const p: number[] = [], u: number[] = [], n: number[] = []; let y = 0, z = 0, a = 0;
+    for (let i = 0; i < seg; i++) { const L = h / seg, y1 = y + Math.cos(a) * L, z1 = z + Math.sin(a) * L; for (const [s, t] of QUAD) { p.push((s - 0.5) * w, t ? y1 : y, t ? z1 : z); u.push(...cellUV(cell, s, (i + t) / seg)); n.push(0, 0.78 - Math.sin(a) * 0.3, 0.62); } y = y1; z = z1; a += bend; }
+    const g = raw(p); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3)); g.setAttribute('cuv', new THREE.BufferAttribute(new Float32Array(u), 2)); return this.add(g, c, { j: 0, ...o });
+  }
+  /** 树冠团块：暗色内核撑住体积与投影，外面一层朝镜头的叶簇，上亮下暗、轮廓毛茸茸 */
+  bush(r: number, c: string, o: O = {}, n = 24, cell: Cell = 'leaf', z = 0.94) {
+    const S = Array.isArray(o.s) ? o.s : [1, 1, 1], P = o.p ?? [0, 0, 0], nc = o.nc ?? P, top = o.c2 ?? c, D = dark(c, 0.3);
+    this.add(new THREE.IcosahedronGeometry(r * (this.lo ? 0.78 : 0.7), this.lo ? 0 : 1), D, { ...o, c2: mix(D, top, 0.3), n: r * 0.1, nf: 1.6 / r, nc, j: 0.03 }); if (this.lo) { n = Math.ceil(n * 0.55); z *= 1.3; }
+    for (let i = 0; i < n; i++) { const y = 0.96 - 1.7 * (i + 0.5) / n, a = i * 2.4 + r * 7 + P[0] * 3, k = Math.sqrt(1 - y * y), h = hash2(i, 3, 11), t = 0.36 + y * 0.46 + (h - 0.5) * 0.36, R = r * (0.66 + 0.16 * h); this.fluff(cell, [P[0] + Math.sin(a) * k * R * S[0], P[1] + y * R * S[1], P[2] + Math.cos(a) * k * R * S[2]], r * z * (0.86 + 0.3 * hash2(i, 9, 11)), mix(c, top, Math.max(0, Math.min(1, t))), { nc, w: o.w, g: (o.g ?? 0) + ((o.g2 ?? o.g ?? 0) - (o.g ?? 0)) * Math.max(0, y), k: 0.74 + 0.42 * Math.max(0, (y + 0.7) / 1.7) }); }
+    return this;
+  }
+  /** 岩石：切割多面体 + 亮棱倒角；d 细致程度 0..2 */
+  rock(r: number, c: string, o: O = {}, d = 1) { const s = stone(this.seed % 23 + d * 31, this.lo ? 6 : [6, 9, 14][d], this.lo || !d ? 0 : 0.11), g = raw(s.p); g.scale(r, r, r); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(s.n), 3)); g.setAttribute('k', new THREE.BufferAttribute(new Float32Array(s.k), 1)); return this.add(g, c, { ...o, n: undefined, flat: false }); }
   tor(R: number, r: number, c: string, o: O = {}, n = 24, k = 6, arc = TAU) { return this.add(new THREE.TorusGeometry(R, r, k, this.seg(n, 10), arc), c, o); }
   /** 旋转体；pts=[半径,高]... */
   lathe(pts: [number, number][], c: string, o: O = {}, n = 14) { return this.add(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), this.seg(n, 6)), c, o); }
@@ -126,12 +170,14 @@ export class Geo {
   disc(r: number, c: string, o: O = {}, n = 20) { return this.add(new THREE.CircleGeometry(r, this.seg(n, 8)).rotateX(-Math.PI / 2), c, o); }
   /** 发光符文：在 XY 平面写一个由短笔画组成的符 */
   rune(id: number, s: number, c: string, o: O = {}) { return this.at(o, () => { const R = (i: number) => hash2(id, i, 91), L = (x0: number, y0: number, x1: number, y1: number) => this.box(Math.hypot(x1 - x0, y1 - y0) * s + s * 0.09, s * 0.1, s * 0.05, c, { p: [(x0 + x1) / 2 * s, (y0 + y1) / 2 * s, 0], r: [0, 0, Math.atan2(y1 - y0, x1 - x0)], g: o.g ?? 1, j: 0 }, 0); L(0, -0.5, 0, 0.5); for (let i = 0; i < 3; i++) { const y = -0.32 + i * 0.32, k = R(i); if (k < 0.3) L(-0.3, y, 0.3, y); else if (k < 0.55) { L(0, y, 0.32, y + 0.16); L(0, y, -0.32, y + 0.16); } else if (k < 0.8) { L(-0.3, y - 0.12, 0, y); L(0, y, 0.3, y - 0.12); } else L(R(i + 5) < 0.5 ? -0.3 : 0.3, y - 0.14, R(i + 5) < 0.5 ? -0.3 : 0.3, y + 0.14); } }); }
+  /** 露天的草木岩石：标记为会积雪（借摇曳通道记一个看不出位移的极小值） */
+  outdoors() { for (const b of [this.o, this.t]) for (let i = 1; i < b.f.length; i += 3) if (b.f[i] < 1e-5) b.f[i] = 1e-5; return this; }
   get empty() { return !this.o.p.length && !this.t.p.length; }
   /** 收尾：贴地变暗(ao=渐变高度) 并输出两层 */
   done(ao = 0.45): Built { const out: Built = { ds: this.ds }; if (ao) for (let i = 0, a = this.o; i < a.p.length; i += 3) { const k = 0.62 + 0.38 * Math.min(1, Math.max(0, a.p[i + 1] / ao)); if (k < 1 && a.f[i] === 0) { a.c[i] *= k; a.c[i + 1] *= k; a.c[i + 2] *= k; } } if (this.o.p.length) out.o = pack(this.o, 3); if (this.t.p.length) out.t = pack(this.t, 4); return out; }
 }
 export interface Built { o?: THREE.BufferGeometry; t?: THREE.BufferGeometry; ds: boolean }
-function pack(b: Buf, cs: number) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(b.n), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(b.c), cs)); g.setAttribute('fx', new THREE.BufferAttribute(new Float32Array(b.f), 3)); return g; }
+function pack(b: Buf, cs: number) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(b.n), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(b.c), cs)); g.setAttribute('fx', new THREE.BufferAttribute(new Float32Array(b.f), 3)); if (b.cut) g.setAttribute('cuv', new THREE.BufferAttribute(new Float32Array(b.u), 2)); return g; }
 /** 由三角面重算法线；soft=按重合顶点平滑 */
 function facet(p: Float32Array, n: Float32Array, soft: boolean) {
   const acc = soft ? new Map<string, V3>() : null, keys: string[] = [];
@@ -142,6 +188,7 @@ function facet(p: Float32Array, n: Float32Array, soft: boolean) {
   }
   if (acc) keys.forEach((k, i) => { const a = acc.get(k)!, l = Math.hypot(...a) || 1; n[i * 3] = a[0] / l; n[i * 3 + 1] = a[1] / l; n[i * 3 + 2] = a[2] / l; });
 }
+const QUAD = [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]] as const;
 const raw = (p: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); return g; };
 function chamfer(w: number, h: number, d: number, b: number) {
   b = Math.min(b, w / 2.01, h / 2.01, d / 2.01); const X = w / 2, Z = d / 2, p: number[] = [], Q = (a: V3, bb: V3, c: V3, e: V3) => { p.push(...a, ...bb, ...c, ...a, ...c, ...e); };

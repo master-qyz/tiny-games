@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { env, rgb, type V3 } from './core';
 
-/** glow 光晕 star 闪星(上升) smoke 烟 flame 火焰 ember 火星 ring 地面扩散环 beam 竖直光柱 orbit 环绕光点 fall 飘落 disc 地面光斑 halo 地面静止光环 */
-export const KIND = { glow: 0, star: 1, smoke: 2, flame: 3, ember: 4, ring: 5, beam: 6, orbit: 7, fall: 8, disc: 9, halo: 10 } as const;
+/** glow 光晕 star 闪星(上升) smoke 烟 flame 火焰 ember 火星 ring 地面扩散环 beam 竖直光柱 orbit 环绕光点 fall 飘落 disc 地面光斑 halo 地面静止光环 hint 可采提示：走近才现的一闪 */
+export const KIND = { glow: 0, star: 1, smoke: 2, flame: 3, ember: 4, ring: 5, beam: 6, orbit: 7, fall: 8, disc: 9, halo: 10, hint: 11 } as const;
 export type Kind = keyof typeof KIND;
 export interface EmitOpt { p?: V3; size?: number; c: string; a?: number; n?: number; speed?: number; spread?: number; rise?: number; night?: number }
 export class Emitter { on = true; vis = true; dirty = true; at = -1; constructor(public kind: Kind, public o: Required<EmitOpt>) {} set(on: boolean) { if (on !== this.on) { this.on = on; this.dirty = true; } } }
@@ -23,13 +23,14 @@ else if(k<5.5){sz*=.15+life;vC.a*=(1.-life)*smoothstep(0.,.1,life);}
 else if(k<6.5){up=1.;}
 else if(k<7.5){float w=uT*iB.y*6.2832+ph*6.2832;c+=vec3(cos(w)*sp,sin(w*2.+a)*rise*.12,sin(w)*sp);sz*=.8+.2*sin(uT*4.+a);}
 else if(k<8.5){c+=vec3(sin(a)*sp+sin(uT*1.2+a)*.18,-life*rise,cos(a*1.7)*sp+cos(uT+a)*.12);vC.a*=smoothstep(0.,.12,life)*smoothstep(1.,.8,life);}
+else if(k>10.5){float j=floor(uT*iB.y+ph);a=(ph+j*.37)*43.;c+=vec3(sin(a)*sp,(.5+.5*sin(a*3.7))*rise,cos(a)*sp);float e=smoothstep(0.,.12,life)*smoothstep(.42,.16,life);sz*=.35+.65*e;vC.a*=e;}
 vec3 wc=(modelMatrix*vec4(c,1.)).xyz,right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),upv=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
-float far=distance(wc,cameraPosition);
-if(k>8.5||(k>4.5&&k<5.5))wc+=vec3(q.x,0.,q.y)*sz;
+float far=distance(wc,cameraPosition);if(k>10.5)vC.a*=smoothstep(19.,12.,far);
+if((k>8.5&&k<10.5)||(k>4.5&&k<5.5))wc+=vec3(q.x,0.,q.y)*sz;
 else if(k>5.5&&k<6.5){right=normalize(vec3(right.x,0.,right.z));wc+=right*q.x*sz+vec3(0.,(q.y+.5)*rise,0.);}
 else{if(up>.5){upv=vec3(0.,1.,0.);right=normalize(vec3(right.x,0.,right.z));}wc+=(right*q.x+upv*q.y)*sz;}
 if(far>150.||vC.a<.004||sz<=0.)wc=vec3(0.,-1e5,0.);
-vec4 mvPosition=viewMatrix*vec4(wc,1.);if(k<4.5&&k!=2.)mvPosition.z+=min(.25,sz*.3);gl_Position=projectionMatrix*mvPosition;
+vec4 mvPosition=viewMatrix*vec4(wc,1.);if((k<4.5&&k!=2.)||k>10.5)mvPosition.z+=min(.45,sz*.9);gl_Position=projectionMatrix*mvPosition;
 #include <fog_vertex>
 }`;
 const FS = `
@@ -37,7 +38,7 @@ uniform float uT;varying vec2 vU;varying vec4 vC;varying float vK,vL;
 #include <fog_pars_fragment>
 void main(){float r=length(vU),a=0.,add=1.;vec3 c=vC.rgb;
 if(vK<.5||(vK>6.5&&vK<7.5)||(vK>3.5&&vK<4.5)){float g=max(0.,1.-r);a=g*g*.75+smoothstep(.34,.0,r)*.55;c=mix(c,vec3(1.),smoothstep(.35,0.,r)*.6);}
-else if(vK<1.5){vec2 p=abs(vU);float s=max(0.,1.-(p.x*p.y*26.+r));a=s*s+smoothstep(.3,0.,r);c=mix(c,vec3(1.),smoothstep(.4,0.,r)*.8);}
+else if(vK<1.5||vK>10.5){vec2 p=abs(vU);float s=max(0.,1.-(p.x*p.y*26.+r));a=s*s+smoothstep(.3,0.,r);c=mix(c,vec3(1.),smoothstep(.4,0.,r)*.8);}
 else if(vK<2.5){float n=sin(vU.x*4.+vL*5.)*sin(vU.y*5.-vL*3.)*.16;a=smoothstep(1.,.25,r+n);add=0.;c*=.82+.25*vU.y;}
 else if(vK<3.5){vec2 p=vU;p.y=p.y*.5+.5;float w=.62*sqrt(max(0.,1.-p.y))*smoothstep(-.02,.24,p.y)*(1.+.1*sin(p.y*9.-uT*9.));float d=abs(p.x+sin(p.y*6.-uT*8.)*.09*p.y)/max(w,.001);a=smoothstep(1.,.62,d);c=mix(c,vec3(1.,.93,.62),smoothstep(.75,.1,d)*(1.-p.y*.8));add=.45;}
 else if(vK<5.5){add=.55;a=smoothstep(.055,.0,abs(r-.9))*.7+smoothstep(.2,.0,abs(r-.8))*step(r,.9)*.22;}
@@ -53,7 +54,7 @@ gl_FragColor=vec4(c*(1.+add*.35),1.);
 #include <colorspace_fragment>
 gl_FragColor=vec4(gl_FragColor.rgb*a,a*(1.-add));
 }`;
-export const spriteMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: env.t, uNight: env.night, uWind: env.wind } });
+export const spriteMat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: env.t, uNight: env.night, uWind: env.wind } });
 
 /** 一个父节点内的全部公告板 */
 export class SpriteField {

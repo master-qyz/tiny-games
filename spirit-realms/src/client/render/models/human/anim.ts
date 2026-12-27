@@ -8,7 +8,7 @@ import type { AnimName } from '../../../../shared/protocol';
 import type { AnimState } from '../../../contract';
 import type { WingMeta } from '../gear/wing';
 import type { V3 } from '../gear/mesh';
-import { CAPE_X, FORE, HIP, SHIN, SHOULDER, SKIRT, THIGH, UPPER, type Skel } from './rig';
+import { CAPE_X, CHEST_Y, FORE, GRIP, HIP, HIPS_Y, SHIN, SHOULDER, SKIRT, SKIRT_Y, SPINE_Y, THIGH, UPPER, boneAt, type Skel } from './rig';
 import { HOLD, clipOf, hitTime, mirror, type AP, type Clip, type Hold, type HoldPose, type ToolKind } from './pose';
 import type { Face } from './face';
 
@@ -17,7 +17,7 @@ const V = THREE.Vector3, Q = THREE.Quaternion, PI = Math.PI, TAU = PI * 2, clamp
 class Arm { p = new V(); q = new Q(); o = new V(); copy(a: Arm) { this.p.copy(a.p); this.q.copy(a.q); this.o.copy(a.o); return this; } mix(a: Arm, t: number) { this.p.lerp(a.p, t); this.q.slerp(a.q, t); this.o.lerp(a.o, t); return this; } }
 const qA = new Q().setFromAxisAngle(new V(1, 0, 0), -PI / 2), bx = new V(), by = new V(), bz = new V(), bm = new THREE.Matrix4();
 const handQ = (d: THREE.Vector3, e: THREE.Vector3, out: THREE.Quaternion) => { by.copy(d).normalize(); bz.copy(e).addScaledVector(by, -e.dot(by)).normalize(); bx.crossVectors(by, bz); return out.setFromRotationMatrix(bm.makeBasis(bx, by, bz)).multiply(qA); };
-const compile = (a: AP, left: boolean): Arm => { const r = new Arm(), m = left ? mirror(a) : a; r.p.set(...m[0]); handQ(new V(...m[1]), new V(...m[2]), r.q); r.o.set(...(m[3] ?? (left ? [0.45, -0.6, -0.75] : [-0.45, -0.6, -0.75]) as V3)).normalize(); return r; };
+const compile = (a: AP, left: boolean): Arm => { const r = new Arm(), m = left ? mirror(a) : a; r.p.set(...m[0]); r.p.y += CHEST_Y - 1.1; /* 握点表按胸骨 1.1 米写成 */ handQ(new V(...m[1]), new V(...m[2]), r.q); r.o.set(...(m[3] ?? (left ? [0.45, -0.6, -0.75] : [-0.45, -0.6, -0.75]) as V3)).normalize(); return r; };
 const cache = new Map<AP, [Arm, Arm]>();
 /** 右手坐标的 AP 编译为右/左手目标 */
 const arm = (a: AP, h: 0 | 1): Arm => { let c = cache.get(a); if (!c) cache.set(a, (c = [compile(a, false), compile(a, true)])); return c[h]; };
@@ -47,14 +47,14 @@ export class Animator {
   private T = new Float32Array(N); readonly C = new Float32Array(N); private F = new Float32Array(N); private xf = 0; private xr = 6; private st = ''; private stT = 0; private ph = Math.random(); private first = true;
   private last = new V(); private lastYaw = 0; private yawRate = 0; private lean = 0; private rd = 0; private mv = 0; private land = 0; private landV = 0; private airV = 0; private t = Math.random() * 20; private blink = 2; private blinkT = -1; private spd = 0; private psi = 0; private lk = 0; private gest = 0;
   private hs = [new Arm(), new Arm()]; private fr = [1, 1]; private act: { c: Clip & { flip?: boolean }; t: number; dur: number; T0: number; hand: 0 | 1; k0: object; w: number; left: boolean; tool: boolean } | null = null; private ax = 0; private axr = 16; private fz = [new Arm(), new Arm()]; private fin = [new Arm(), new Arm()]; private ov = new Float32Array(9); private ovF = new Float32Array(9);
-  W = { root: new Q(), hips: new Q(), chest: new Q(), head: new Q(), foreL: new Q(), foreR: new Q() }; P = { root: new V(), hips: new V(), chest: new V(), head: new V() }; private th = [new V(), new V()]; private shn = [new V(), new V()]; private springs: Sp[] = []; private bn: Record<string, THREE.Bone> = {};
+  W = { root: new Q(), hips: new Q(), chest: new Q(), head: new Q(), foreL: new Q(), foreR: new Q() }; P = { root: new V(), hips: new V(), chest: new V(), head: new V() }; private th = [new V(), new V()]; private shn = [new V(), new V()]; private springs: Sp[] = []; /** 当前裙片下节关节的外伸与高度 */ private skJ = [0, 0]; private bn: Record<string, THREE.Bone> = {};
   /** 兵器在模型空间的姿态(主手) */ private wq = new Q(); private K: WeaponType | null = null; private hk: HoldKey = 'none'; private two: V3 | null = null;
   constructor(sk: Skel) {
     for (const n of ['root', 'hips', 'spine', 'chest', 'neck', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR', 'fingL', 'fingR', 'legL', 'legR', 'shinL', 'shinR', 'footL', 'footR']) this.bn[n] = sk.b(n);
-    const W = this.W, add = (n: string, par: () => THREE.Quaternion, rest: V3, k: number, c: number, a: number, drag: number, kind: Sp['kind'] = 0, i = 0) => { const s: Sp = { b: sk.b(n), par, rest: new V(...rest).normalize(), d: new V(...rest).normalize(), v: new V(), q: new Q(), k, c, a, drag, kind, i, ph: this.springs.length * 1.7 }; this.springs.push(s); return s; };
-    SKIRT.forEach((a, i) => { const x = Math.sin(a), z = Math.cos(a), s = add('sk' + i, () => W.hips, [x * 0.075, -0.29, z * 0.075], 120, 13, 0.5, 0.04, 1, i); add('skb' + i, () => s.q, [x * 0.06, -0.28, z * 0.06], 80, 10, 0.4, 0.085, 2, i); });
-    CAPE_X.forEach((x, i) => { const s0 = add('ca' + i, () => W.chest, [x * 0.35, -0.31, -0.05], 90, 11, 0.5, 0.05, 3, i), s1 = add('cb' + i, () => s0.q, [x * 0.25, -0.31, -0.04], 60, 9, 0.25, 0.075, 3, i); add('cc' + i, () => s1.q, [x * 0.2, -0.3, -0.04], 45, 7, 0.2, 0.095, 3, i); });
-    const h0 = add('ha0', () => W.head, [0, -0.15, -0.05], 110, 10, 0.5, 0.055, 3, 9), h1 = add('ha1', () => h0.q, [0, -0.17, -0.02], 75, 8, 0.25, 0.09, 3, 9); add('ha2', () => h1.q, [0, -0.2, -0.01], 55, 7, 0.2, 0.125, 3, 9);
+    const W = this.W, off = (a: string, b: string): V3 => { const p = boneAt(a), q = boneAt(b); return [q[0] - p[0], q[1] - p[1], q[2] - p[2]]; }, add = (n: string, par: () => THREE.Quaternion, rest: V3, k: number, c: number, a: number, drag: number, kind: Sp['kind'] = 0, i = 0) => { const s: Sp = { b: sk.b(n), par, rest: new V(...rest).normalize(), d: new V(...rest).normalize(), v: new V(), q: new Q(), k, c, a, drag, kind, i, ph: this.springs.length * 1.7 }; this.springs.push(s); return s; };
+    SKIRT.forEach((a, i) => { const x = Math.sin(a), z = Math.cos(a), s = add('sk' + i, () => W.hips, off('sk' + i, 'skb' + i), 120, 13, 0.5, 0.04, 1, i); add('skb' + i, () => s.q, [x * 0.06, -0.28, z * 0.06], 80, 10, 0.4, 0.085, 2, i); });
+    CAPE_X.forEach((x, i) => { const s0 = add('ca' + i, () => W.chest, off('ca' + i, 'cb' + i), 90, 11, 0.5, 0.05, 3, i), s1 = add('cb' + i, () => s0.q, off('cb' + i, 'cc' + i), 60, 9, 0.25, 0.075, 3, i); add('cc' + i, () => s1.q, [x * 0.2, -0.3, -0.04], 45, 7, 0.2, 0.095, 3, i); });
+    const h0 = add('ha0', () => W.head, off('ha0', 'ha1'), 110, 10, 0.5, 0.055, 3, 9), h1 = add('ha1', () => h0.q, off('ha1', 'ha2'), 75, 8, 0.25, 0.09, 3, 9); add('ha2', () => h1.q, [0, -0.2, -0.01], 55, 7, 0.2, 0.125, 3, 9);
     for (const s of [1, -1]) { const n = s > 0 ? 'L' : 'R'; add('hl' + n, () => W.head, [0, -1, 0], 130, 11, 0.45, 0.022, 0, 0); add('rb' + n, () => W.head, [s * 0.25, -1, -0.3], 60, 6, 0.15, 0.075); add('sleeve' + n, () => s > 0 ? W.foreL : W.foreR, [0, -0.1, -0.12], 90, 9, 0.12, 0.03); }
     const a0 = add('sash0', () => W.hips, [0.01, -0.19, 0.03], 80, 9, 0.35, 0.05, 1, 0); add('sash1', () => a0.q, [0.01, -0.19, 0.01], 60, 7, 0.2, 0.07);
   }
@@ -167,8 +167,8 @@ export class Animator {
   private pickHold(H: Hold, mode: string, sp: number): HoldPose { return mode === 'ground' && sp > 3.4 && this.rd < 0.5 ? H.run : mode === 'ground' && this.rd > 0.5 ? (sp > 5.9 ? H.run : H.ready) : mode === 'glide' || mode === 'fall' || mode === 'jump' ? H.run : sp > 3.4 && mode === 'ground' ? H.run : H.idle; }
   /** 自然摆臂 */
   private swing(h: 0 | 1, X: Arm, mode: string) {
-    const q = h ? 1 : -1, g = mode === 'ground' ? this.mv : 0, run = clamp((this.spd - 1.8) / 3.2), w = Math.cos(this.ph * TAU + (h ? PI : 0)) * (Math.abs(this.psi) > 1.75 ? -1 : 1), a = -(0.06 + g * w * lerp(0.42, 0.95, run)) + g * run * 0.12 - this.rd * 0.15 * (1 - g), e = 0.22 + g * lerp(0.12, 1.25, run) + g * Math.max(0, w) * 0.35 + this.rd * 0.5 * (1 - g), ab = 0.1 + g * run * 0.1;
-    const b = a - e, L = FORE + 0.075; X.p.set(q * (SHOULDER[0] + Math.sin(ab) * (UPPER + L * 0.35) - g * run * 0.06 * Math.max(0, w)), SHOULDER[1] - UPPER * Math.cos(a) - L * Math.cos(b), SHOULDER[2] - UPPER * Math.sin(a) - L * Math.sin(b)); eu.set(b, 0, q * 0.06); X.q.setFromEuler(eu); X.o.set(q * 0.35, -0.2, -1);
+    const q = h ? 1 : -1, g = mode === 'ground' ? this.mv : 0, run = clamp((this.spd - 1.8) / 3.2), w = Math.cos(this.ph * TAU + (h ? PI : 0)) * (Math.abs(this.psi) > 1.75 ? -1 : 1), a = -(0.06 + g * w * lerp(0.42, 0.95, run)) + g * run * 0.12 - this.rd * 0.15 * (1 - g), e = 0.22 + g * lerp(0.12, 1.25, run) + g * Math.max(0, w) * 0.35 + this.rd * 0.5 * (1 - g), ab = 0.2 + g * run * 0.06;
+    const b = a - e, L = FORE + 0.075; X.p.set(q * (SHOULDER[0] + Math.sin(ab) * (UPPER + L * 0.35) - g * run * 0.06 * Math.max(0, w)), SHOULDER[1] - UPPER * Math.cos(a) - L * Math.cos(b), SHOULDER[2] - UPPER * Math.sin(a) - L * Math.sin(b)); eu.set(b, 0, q * 0.13); X.q.setFromEuler(eu); X.o.set(q * 0.35, -0.2, -1);
   }
   // ───────── 出招 ─────────
   private uOf(A: NonNullable<Animator['act']>) { const h = A.c.hit; if (A.c.loop) return clamp(A.t / A.dur); return A.t < A.T0 ? (A.t / A.T0) * h : h + clamp((A.t - A.T0) / Math.max(0.12, A.dur - A.T0)) * (1 - h); }
@@ -201,8 +201,8 @@ export class Animator {
   private torso(C: Float32Array) {
     const { W, P } = this; qX.setFromAxisAngle(YA, C[RA]); W.root.copy(qX).multiply(q1.setFromAxisAngle(XA, C[RP])).multiply(qX.conjugate()).multiply(q1.setFromAxisAngle(YA, C[RY])).multiply(q1.setFromAxisAngle(ZA, C[RR]));
     P.root.set(0, -0.95, 0).applyQuaternion(W.root); P.root.x += C[OX]; P.root.y += 0.95 + C[OY]; P.root.z += C[OZ]; this.bn.root.position.copy(P.root); this.bn.root.quaternion.copy(W.root);
-    const hb = this.bn.hips; hb.position.set(C[HX], 0.86 + C[HY], C[HZ]); eu.set(C[HRX], C[HRY], C[HRZ], 'YXZ'); hb.quaternion.setFromEuler(eu); P.hips.copy(hb.position).applyQuaternion(W.root).add(P.root); W.hips.copy(W.root).multiply(hb.quaternion);
-    eu.set(C[SX] * 0.45, C[SY] * 0.4, C[SZ] * 0.5, 'YXZ'); this.bn.spine.quaternion.setFromEuler(eu); v0.set(0, 0.11, 0).applyQuaternion(W.hips).add(P.hips); q1.copy(W.hips).multiply(this.bn.spine.quaternion); eu.set(C[SX] * 0.55, C[SY] * 0.6, C[SZ] * 0.5, 'YXZ'); this.bn.chest.quaternion.setFromEuler(eu); P.chest.set(0, 0.13, 0).applyQuaternion(q1).add(v0); W.chest.copy(q1).multiply(this.bn.chest.quaternion);
+    const hb = this.bn.hips; hb.position.set(C[HX], HIPS_Y + C[HY], C[HZ]); eu.set(C[HRX], C[HRY], C[HRZ], 'YXZ'); hb.quaternion.setFromEuler(eu); P.hips.copy(hb.position).applyQuaternion(W.root).add(P.root); W.hips.copy(W.root).multiply(hb.quaternion);
+    eu.set(C[SX] * 0.45, C[SY] * 0.4, C[SZ] * 0.5, 'YXZ'); this.bn.spine.quaternion.setFromEuler(eu); v0.set(0, SPINE_Y - HIPS_Y, 0).applyQuaternion(W.hips).add(P.hips); q1.copy(W.hips).multiply(this.bn.spine.quaternion); eu.set(C[SX] * 0.55, C[SY] * 0.6, C[SZ] * 0.5, 'YXZ'); this.bn.chest.quaternion.setFromEuler(eu); P.chest.set(0, CHEST_Y - SPINE_Y, 0).applyQuaternion(q1).add(v0); W.chest.copy(q1).multiply(this.bn.chest.quaternion);
     eu.set(C[NX] * 0.4, C[NY] * 0.4, C[NZ] * 0.4, 'YXZ'); this.bn.neck.quaternion.setFromEuler(eu); q1.copy(W.chest).multiply(this.bn.neck.quaternion); eu.set(C[NX] * 0.6, C[NY] * 0.6, C[NZ] * 0.6, 'YXZ'); this.bn.head.quaternion.setFromEuler(eu); W.head.copy(q1).multiply(this.bn.head.quaternion);
   }
   /** 两段 IK：S→T，返回上/下段模型空间旋转。kn=+1 膝(弯向 pole)，-1 肘 */
@@ -213,12 +213,12 @@ export class Animator {
   }
   private legs(C: Float32Array, mode: string, brd: boolean) {
     const { W, P } = this; void mode; void brd; for (const h of [0, 1] as const) {
-      const k = h ? FL : FR, q = h ? 1 : -1, n = h ? 'L' : 'R'; v2.set(HIP[0] * q, HIP[1] - 0.86, 0).applyQuaternion(W.hips).add(P.hips); v3.set(C[k], C[k + 1], C[k + 2]).applyQuaternion(W.root).add(P.root); const yaw = C[k + 4]; v4.set(Math.sin(yaw * 0.7 + C[HRY] * 0.5) * 1 + q * 0.06, 0.1, Math.cos(yaw * 0.7 + C[HRY] * 0.5)).applyQuaternion(W.root); this.ik(v2, v3, THIGH, SHIN, v4, 1, q2, q3, v5);
+      const k = h ? FL : FR, q = h ? 1 : -1, n = h ? 'L' : 'R'; v2.set(HIP[0] * q, HIP[1] - HIPS_Y, 0).applyQuaternion(W.hips).add(P.hips); v3.set(C[k], C[k + 1], C[k + 2]).applyQuaternion(W.root).add(P.root); const yaw = C[k + 4]; v4.set(Math.sin(yaw * 0.7 + C[HRY] * 0.5) * 1 + q * 0.06, 0.1, Math.cos(yaw * 0.7 + C[HRY] * 0.5)).applyQuaternion(W.root); this.ik(v2, v3, THIGH, SHIN, v4, 1, q2, q3, v5);
       this.th[h].subVectors(v5, v2).normalize(); this.shn[h].subVectors(v3, v5).normalize(); this.bn['leg' + n].quaternion.copy(q1.copy(W.hips).invert().multiply(q2)); this.bn['shin' + n].quaternion.copy(q1.copy(q2).invert().multiply(q3)); q4.copy(W.root).multiply(q1.setFromAxisAngle(YA, yaw)).multiply(qX.setFromAxisAngle(XA, C[k + 3])); this.bn['foot' + n].quaternion.copy(q1.copy(q3).invert().multiply(q4));
     }
   }
   private solveArm(h: 0 | 1, _C: Float32Array, curl: number) {
-    const X = this.fin[h], q = h ? 1 : -1, n = h ? 'L' : 'R', { W, P } = this; v2.set(SHOULDER[0] * q, SHOULDER[1] - 1.1, SHOULDER[2]).applyQuaternion(W.chest).add(P.chest); v3.set(0.02 * -q, -0.083, 0.004).applyQuaternion(X.q); v3.subVectors(X.p, v3); this.ik(v2, v3, UPPER, FORE, X.o, -1, q2, q3, v5);
+    const X = this.fin[h], q = h ? 1 : -1, n = h ? 'L' : 'R', { W, P } = this; v2.set(SHOULDER[0] * q, SHOULDER[1] - CHEST_Y, SHOULDER[2]).applyQuaternion(W.chest).add(P.chest); v3.set(GRIP[0] * -q, GRIP[1], GRIP[2]).applyQuaternion(X.q); v3.subVectors(X.p, v3); this.ik(v2, v3, UPPER, FORE, X.o, -1, q2, q3, v5);
     // 前臂分担手腕扭转
     q4.copy(q3).invert().multiply(X.q); const tw = 2 * Math.atan2(q4.y, q4.w); q3.multiply(q1.setFromAxisAngle(YA, wrap(tw) * 0.5)); this.bn['arm' + n].quaternion.copy(q1.copy(W.chest).invert().multiply(q2)); this.bn['fore' + n].quaternion.copy(q1.copy(q2).invert().multiply(q3)); this.bn['hand' + n].quaternion.copy(q1.copy(q3).invert().multiply(X.q)); (h ? W.foreL : W.foreR).copy(q3);
     const f = this.bn['fing' + n]; f.rotation.z = lerp(f.rotation.z, -q * curl * 1.75, 0.3);
@@ -234,8 +234,13 @@ export class Animator {
       if (lie > 0 && s.d.y < -0.12) { s.d.y = lerp(s.d.y, -0.12, lie); s.d.normalize(); }
       vD.copy(s.d);
       if (s.kind === 1 || s.kind === 2) { // 裙片：不穿腿
-        const a = SKIRT[s.i], sn = Math.sin(a), cs = Math.cos(a), G = s.kind === 1 ? lT : lS; vD.applyQuaternion(qH); let need = s.kind === 1 ? 0.21 : 0.17; for (const [l, g] of [[G[1], 1], [G[0], -1]] as const) { const wgt = clamp(0.62 + 0.75 * sn * g), r = (l.x * sn + l.z * cs) * wgt; need = Math.max(need, r * 1.02 + (s.kind === 1 ? 0.13 : 0.07)); } if (s.kind === 2) { const up = Math.max(lT[1].x * sn + lT[1].z * cs, lT[0].x * sn + lT[0].z * cs); need = up > 0.35 && need < 0.18 ? -0.35 : Math.max(-0.2, need - 0.03); }
-        const out = vD.x * sn + vD.z * cs; if (out < need) { const f = need - out; vD.x += sn * f; vD.z += cs * f; } if (vD.y > 0.55) vD.y = 0.55; vD.normalize().applyQuaternion(W.hips); s.d.lerp(vD, 0.5).normalize();
+        const a = SKIRT[s.i], sn = Math.sin(a), cs = Math.cos(a), up1 = s.kind === 1, J = this.skJ; let S = up1 ? 0.215 : 0.14, up = 0; vD.applyQuaternion(qH);
+        for (const g of [0, 1] as const) { // 以髋为原点求膝、踝在本片方位上的外伸量，换成裙片须有的斜率
+          const t = lT[g], l = lS[g], kx = (g ? 1 : -1) * HIP[0] + t.x * THIGH, ky = HIP[1] - HIPS_Y + t.y * THIGH, kz = t.z * THIGH, ko = kx * sn + kz * cs, kw = clamp((0.4 - Math.abs(kx * cs - kz * sn)) / 0.25), y0 = up1 ? SKIRT_Y[0] - HIPS_Y : J[1], r0 = up1 ? 0.1 : J[0]; up = Math.max(up, t.x * sn + t.z * cs);
+          if (up1 || ky < y0 - 0.04) S = Math.max(S, (ko * 1.38 + 0.1 - r0) * kw / Math.max(0.1, y0 - ky)); if (up1) continue;
+          const fx = kx + l.x * SHIN, fy = ky + l.y * SHIN, fz = kz + l.z * SHIN; S = Math.max(S, (fx * sn + fz * cs + 0.095 + 0.05 * Math.max(0, cs) - r0) * clamp((0.4 - Math.abs(fx * cs - fz * sn)) / 0.25) / Math.max(0.16, y0 - fy));
+        }
+        if (!up1 && up > 0.35 && S < 0.18) S = -0.35; const out = vD.x * sn + vD.z * cs, f = Math.min(S, 2.2) * Math.max(0, -vD.y) - out; if (f > 0) { vD.x += sn * f; vD.z += cs * f; } if (vD.y > 0.55) vD.y = 0.55; vD.normalize(); if (up1) { J[0] = 0.1 + (vD.x * sn + vD.z * cs) * SK_L; J[1] = SKIRT_Y[0] - HIPS_Y + vD.y * SK_L; } vD.applyQuaternion(W.hips); s.d.lerp(vD, 0.5).normalize();
       } else if (s.kind === 3) { // 披风/长发：不穿背
         const R = s.i === 9 ? W.head : W.chest; q1.copy(W.chest).invert(); vD.applyQuaternion(q1); const lim = s.i === 9 ? -0.12 : -0.13; if (vD.z > lim) { vD.z = lim; vD.normalize(); } vD.applyQuaternion(W.chest); s.d.lerp(vD, 0.5).normalize(); void R;
       }
@@ -249,5 +254,5 @@ export class Animator {
   }
 }
 const mirs = new Map<AP, AP>(), mirrorOnce = (a: AP) => { let m = mirs.get(a); if (!m) mirs.set(a, (m = mirror(a))); return m; };
-const Z5 = [0, 0, 0, 0, 0] as const, Z3 = [0, 0, 0] as const, XA = new V(1, 0, 0), YA = new V(0, 1, 0), ZA = new V(0, 0, 1), cB = new V(0, 1.1, 0), qB = qA.clone().invert();
+const SK_L = Math.hypot(0.075, SKIRT_Y[0] - SKIRT_Y[1]), Z5 = [0, 0, 0, 0, 0] as const, Z3 = [0, 0, 0] as const, XA = new V(1, 0, 0), YA = new V(0, 1, 0), ZA = new V(0, 0, 1), cB = new V(0, CHEST_Y, 0), qB = qA.clone().invert();
 const v0 = new V(), v1 = new V(), v2 = new V(), v3 = new V(), v4 = new V(), v5 = new V(), by2 = new V(), bz2 = new V(), q1 = new Q(), q2 = new Q(), q3 = new Q(), q4 = new Q(), qX = new Q(), qP = new Q(), qF = new Q(), qH = new Q(), eu = new THREE.Euler(), tA = new Arm(), vR = new V(), vT = new V(), vD = new V(), lT = [new V(), new V()], lS = [new V(), new V()];

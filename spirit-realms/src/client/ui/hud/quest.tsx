@@ -9,15 +9,15 @@ import { Ico, Key, Keyed } from '../icons';
 import { beat, compact, discoveries, route, savePrefs, touch, ui } from '../local';
 import { bearing } from './minimap';
 import { bossNow } from './top';
-import { guideOf } from './guide';
+import { aimText, guideAim, guideOf } from './guide';
 import { goalNeed, questTargets, trackedQuest } from './mapdata';
 
 const CH = { main: '主线', side: '支线', world: '门径' } as const;
 export function Tracker({ app }: { app: App }) {
   const s = app.store, st = trackedQuest(s); beat.value; if (!st || s.realm.value) return null; const q = getQuest(st.id); if (!q) return null;
-  const w = s.info, t = w ? questTargets(s, w).find(x => x.quest === q.id) : undefined, d = t ? Math.hypot(t.x - s.me.x, t.z - s.me.z) : 0, open = ui.tracker.value;
+  const w = s.info, t = w ? questTargets(s, w).find(x => x.quest === q.id) : undefined, d = t ? Math.hypot(t.x - s.me.x, t.z - s.me.z) : 0, open = ui.tracker.value, aim = guideAim(app);
   return <div class={cx('track', !open && 'shut')}><button class="on hd" onClick={() => { ui.tracker.value = !open; savePrefs(); }} aria-expanded={open}><em>{CH[q.chapter]}</em><b>{q.name}</b></button>
-    {open && <ul>{q.goals.map((g, i) => { const n = goalNeed(g.g), v = Math.min(n, st.prog[i] ?? 0); return <li key={i} class={cx(v >= n && 'ok')}><span>{g.text}</span>{n > 1 && <b>{v}/{n}</b>}</li>; })}{st.done && q.npc && <li class="turn">去找{getNpc(q.npc)?.name}复命</li>}{t && <li class="dist"><Ico id="flag" size={13} />{bearing(t.x - s.me.x, t.z - s.me.z)} {Math.round(d)} 米</li>}</ul>}
+    {open && <ul>{q.goals.map((g, i) => { const n = goalNeed(g.g), v = Math.min(n, st.prog[i] ?? 0); return <li key={i} class={cx(v >= n && 'ok')}><span>{g.text}</span>{n > 1 && <b>{v}/{n}</b>}</li>; })}{st.done && q.npc && <li class="turn">去找{getNpc(q.npc)?.name}复命</li>}{aim ? <li class="dist"><Ico id="down" size={13} />{aimText(app, aim, bearing(aim.x - s.me.x, aim.z - s.me.z))}</li> : t && <li class="dist"><Ico id="flag" size={13} />{bearing(t.x - s.me.x, t.z - s.me.z)} {Math.round(d)} 米</li>}</ul>}
   </div>;
 }
 
@@ -40,7 +40,7 @@ const HINTS: Hint[] = [
   ['hungry', a => (a.store.vit.value?.hunger ?? 99) < 25, '腹中空空，生命将缓缓流失。按 Tab 打开行囊食用料理，或把食物拖入快捷栏，按 1-8 选中后左键享用。'],
   ['hot', a => (a.store.vit.value?.temp ?? 20) > 33, '酷热难耐，会持续受伤。换上水系、冰系的幻化可以耐热，冰饮与夜色也能解暑。'],
   ['cold', a => (a.store.vit.value?.temp ?? 20) < 9, '寒气侵骨，会持续受伤。换上焰系幻化、喝碗热汤，或靠近火盆与暖炉。'],
-  ['weak', a => { const s = a.store; if (!s.bag.value.some(i => i?.id.startsWith('talisman'))) return false; for (const e of s.ents.values()) if (e.v.k === 'beast' && e.v.owner === undefined && !e.v.boss && e.hpr > 0 && e.hpr < 0.35 && Math.hypot(e.x - s.me.x, e.z - s.me.z) < 14) return true; return false; }, '它已气力不支——按 T 投出契符，正是结契的好时机。沉睡、冻结与泡牢中的灵兽更易成功。'],
+  ['weak', a => { const s = a.store; if (!s.bag.value.some(i => i?.id.startsWith('talisman'))) return false; for (const e of s.ents.values()) if (e.v.k === 'beast' && e.v.owner === undefined && !e.v.boss && e.hpr > 0 && e.hpr < 0.35 && Math.hypot(e.x - s.me.x, e.z - s.me.z) < 14) return true; return false; }, '它已气力不支——轻点 T 就投出契符，正是结契的好时机。沉睡、冻结与泡牢中的灵兽更易成功。'],
   ['ult', a => (a.store.vit.value?.ult ?? 0) >= 100 && !!a.store.loadout.value?.compiled.ult, '真气已满！按 V 化为阵眼灵兽的真身。'],
   ['combo', a => !!a.store.loadout.value?.compiled.combo, '羁绊相合，领悟了合体技——按 Z 施放。'],
   ['realm', a => !!a.store.realm.value, '秘境之中，唯有带出去的才算自己的。按 Tab 整理灵囊，把最贵重的放进保险格；留意上方的时辰与撤离点。'],

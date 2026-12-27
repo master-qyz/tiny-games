@@ -58,22 +58,30 @@ export function noiseTex(): THREE.DataTexture {
   }
   const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; U.uNoise.value = t; return t;
 }
-/** 片元公共头：调色板、噪声、雾 */
-export const FRAG = `uniform float uTime,uDay;uniform sampler2D uNoise;uniform vec3 uPal[${PAL_N * 3}];uniform vec3 uFog,uFogR,uSun;varying float vFog;
+/** 雾与遮挡让位，顶点、片元两种算法共用一份 */
+const HAZE = `uniform vec3 uFogR;uniform vec4 uSpot[8];uniform vec2 uSpotE[8];uniform float uNear,uVeil;
+float fogK(float d){float a=clamp((d-uFogR.x)/(uFogR.y-uFogR.x),0.,1.);float e=uFogR.z>0.?1.-exp(-uFogR.z*uFogR.z*d*d):0.;return max(a,e);}
+float nearK(float z){return smoothstep(.8,3.2,z)*(uVeil>.5&&uNear>0.?mix(.3,1.,smoothstep(uNear*.35,uNear*.8,z)):1.);}
+/* 友方特效让位：镜头与主角之间整体变淡；挡在单位身前的明显变淡，单位身后的略淡以衬出轮廓 */
+float veil(vec2 p,float z){float k=1.;if(uVeil<.5)return k;for(int i=0;i<8;i++){vec2 e=uSpotE[i];if(e.y<=0.)break;vec2 q=(p-uSpot[i].xy)*uSpot[i].zw;float d=dot(q,q);if(d<1.)k*=1.-e.y*(1.-smoothstep(.3,1.,d))*mix(1.,.45,smoothstep(e.x,e.x+1.,z));}return k;}`;
+/** 片元公共头：噪声、雾色。调色板只在顶点查一次，用 flat 传下来(片元里动态下标取 uniform 数组很慢) */
+export const FRAG = `uniform float uTime,uDay;uniform sampler2D uNoise;uniform vec3 uFog,uSun;uniform vec2 uRes;varying vec2 vFog;
 #define TAU 6.2831853
 vec4 nz(vec2 p){return texture2D(uNoise,p);}
-float sat(float x){return clamp(x,0.,1.);}
-uniform vec4 uSpot[8];uniform vec2 uSpotE[8],uRes;uniform float uNear,uVeil;
-/* 友方特效让位：镜头与主角之间整体变淡；挡在单位身前的明显变淡，单位身后的略淡以衬出轮廓 */
-float veil(float z){if(uVeil<.5)return 1.;float k=uNear>0.?mix(.3,1.,smoothstep(uNear*.35,uNear*.8,z)):1.;vec2 p=gl_FragCoord.xy/uRes*2.-1.;for(int i=0;i<8;i++){vec2 e=uSpotE[i];if(e.y<=0.)break;vec2 q=(p-uSpot[i].xy)*uSpot[i].zw;float d=dot(q,q);if(d<1.)k*=1.-e.y*(1.-smoothstep(.3,1.,d))*mix(1.,.45,smoothstep(e.x,e.x+1.,z));}return k;}
-float fogK(float d){float a=sat((d-uFogR.x)/(uFogR.y-uFogR.x));float e=uFogR.z>0.?1.-exp(-uFogR.z*uFogR.z*d*d):0.;return max(a,e);}`;
-export const VERT = `varying float vFog;uniform float uTime;`;
-/** 片元尾：c=颜色 a=不透明度 add=加色比例(0 普通 1 纯加色)；白昼自动降低加色，避免在明亮草地上发白 */
-/** 公共尾段：日光抑制加色、近镜淡出(防止特效糊住镜头)、雾 */
-export const OUT = `add*=1.-.64*uDay;{float z=1./gl_FragCoord.w;a*=smoothstep(.8,3.2,z)*veil(z);}float fg=fogK(vFog);c=mix(c,uFog,fg*(1.-add));a*=1.-fg*add*.85;gl_FragColor=vec4(c,1.);
+float sat(float x){return clamp(x,0.,1.);}`;
+/** 顶点公共头。vFog=(雾量, 近镜与让位的不透明度)，都在顶点算好；三角形大的批次把后者留到片元(OUTF) */
+export const VERT = `varying vec2 vFog;uniform float uTime;${HAZE}
+void haze(float d,float z){vFog=vec2(fogK(d),nearK(z));}`;
+/** 片元尾：c=颜色 a=不透明度 add=加色比例(0 普通 1 纯加色)；日光抑制加色(避免在明亮草地上发白)、近镜淡出(防止糊住镜头)、雾 */
+const TAIL = `float fg=vFog.x;c=mix(c,uFog,fg*(1.-add));a*=1.-fg*add*.85;TWO gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 gl_FragColor=vec4(gl_FragColor.rgb*a,a*(1.-add));`;
+export const OUT = `add*=1.-.64*uDay;a*=vFog.y;${TAIL.replace('TWO', '')}`;
+/** 让位逐片元算的版本，配 FRAGF 使用。two=背面被省掉的比例：按两层同色叠加的结果一次画完，颜色与原先画两遍一致 */
+export const FRAGF = `${FRAG}${HAZE}`;
+export const OUTF = `add*=1.-.64*uDay;{float z=1./gl_FragCoord.w;a*=nearK(z)*veil(gl_FragCoord.xy/uRes*2.-1.,z);}${TAIL.replace('TWO', '')}`;
+export const OUTS = `add*=1.-.64*uDay;{float z=1./gl_FragCoord.w;a*=nearK(z)*veil(gl_FragCoord.xy/uRes*2.-1.,z);}${TAIL.replace('TWO', 'a*=1.+two*(1.-a*(1.-add));')}`;
 /** 正在创建哪一层的批次：敌方层不做遮挡淡出，绘制次序整体后移，盖在友方特效之上 */
 export const LAYER = { foe: false }; export const ORDER = (n: number) => (LAYER.foe ? n + 30 : n);
 export function fxMat(vertexShader: string, fragmentShader: string, o: Partial<THREE.ShaderMaterialParameters> = {}, uniforms: Record<string, THREE.IUniform> = {}) {

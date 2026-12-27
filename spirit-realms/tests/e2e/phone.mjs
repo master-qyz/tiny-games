@@ -26,8 +26,8 @@ export class Phone extends Player {
   // ── 摇杆与视角 ──
   async stick(x, y) { const v = this.p.viewportSize(); if (!this.pts.has(1)) { const b = await this.ev(() => { const r = document.querySelector('.tl-base').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width / 2]; }); this.base = b; await this.press(1, b[0], b[1]); } const [a, b, R] = this.base; await this.drag(1, Math.max(2, a + x * R), Math.min(v.height - 2, b - y * R)); }
   async unstick() { await this.lift(1); }
-  /** 右半边拖动转视角 */
-  async swipe(dx, dy, n = 5) { const v = this.p.viewportSize(), x0 = v.width * (dx > 0 ? 0.5 : 0.8), y0 = v.height * 0.45; await this.press(2, x0, y0); await this.drag(2, x0 + dx, y0 + dy, n); await this.lift(2); }
+  /** 右半边拖动转视角。横屏的起手处避开右下那圈幻技键，按在键上是转不动的 */
+  async swipe(dx, dy, n = 5) { const v = this.p.viewportSize(), x0 = v.width * (dx > 0 ? 0.5 : v.width > v.height ? 0.64 : 0.8), y0 = v.height * 0.45; await this.press(2, x0, y0); await this.drag(2, x0 + dx, y0 + dy, n); await this.lift(2); }
   async face(x, z, y, tol = 0.07) {
     const v = this.p.viewportSize(), k = 0.0024 * 1.7 * 820 / Math.max(420, Math.min(v.width, 1100));
     for (let i = 0; i < 14; i++) { const s = await this.me(), d = wrap(Math.atan2(x - s.x, z - s.z) - s.yaw), dp = y === undefined ? 0 : Math.max(0.02, Math.min(1.1, Math.atan2(s.y + 1.5 - y, Math.hypot(x - s.x, z - s.z)))) - s.pitch; if (Math.abs(d) < tol && Math.abs(dp) < 0.08) return true; const c = Math.min(120, v.width * 0.3); await this.swipe(Math.max(-c, Math.min(c, -d / k)), Math.max(-80, Math.min(80, dp / k)), 4); await sleep(90); }

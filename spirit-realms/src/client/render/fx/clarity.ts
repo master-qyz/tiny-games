@@ -7,25 +7,26 @@
 import * as THREE from 'three';
 import type { CEnt } from '../../state';
 import { U } from './gl';
-import type { Kit } from './kit';
+import type { Eff, Kit } from './kit';
 
 /** 绘制上下文。a 不透明度系数 q 粒子数量系数 foe 敌方(走上层) rim 环境粒子偏向边缘；r>0 时参与重叠计算 */
 export interface Cx { foe: number; a: number; q: number; rim: boolean; x: number; y: number; z: number; r: number; key: string; own: number; t: number; end: number; ta: number; tq: number; live: number }
 export const mkCx = (foe = 0, own = 0): Cx => ({ foe, a: 1, q: 1, rim: false, x: 0, y: 0, z: 0, r: 0, key: '', own, t: 0, end: 0, ta: 1, tq: 1, live: 0 });
 export const BASE: Cx = mkCx();
-/** 当前上下文；用 within() 切换 */
-export const G = { cx: BASE };
+/** 当前上下文(用 within() 切换)与正在更新的效果 */
+export const G: { cx: Cx; ef: Eff | null } = { cx: BASE, ef: null };
 export function within<T>(c: Cx, f: () => T): T { const o = G.cx; G.cx = c; try { return f(); } finally { G.cx = o; } }
 
 const SPOTS = 8, v = new THREE.Vector3();
+interface Nova { key: string; x: number; z: number; r: number; t: number }
 interface Cand { e: CEnt; s: number; k: number }
 export class Clarity {
   /** 参与重叠计算的友方区域 */
   areas: Cx[] = []; private foes: Cx[] = []; private at = 0; private cand: Cand[] = [];
-  /** 最近的友方震波：同处同形的短时间内只完整演出一次 */
-  private novas: { key: string; x: number; z: number; r: number; t: number }[] = [];
+  /** 最近的震波(友方/敌方各记各的)：同处同形的短时间内只完整演出一次 */
+  private novas: [Nova[], Nova[]] = [[], []];
   constructor(private k: Kit) {}
-  clear() { this.areas.length = 0; this.foes.length = 0; this.novas.length = 0; for (let i = 0; i < SPOTS; i++) U.uSpotE.value[i].y = 0; }
+  clear() { this.areas.length = 0; this.foes.length = 0; this.novas[0].length = this.novas[1].length = 0; for (let i = 0; i < SPOTS; i++) U.uSpotE.value[i].y = 0; }
   /** 两圆重叠占较小者的比例 0..1 */
   private over(ax: number, az: number, ar: number, bx: number, bz: number, br: number) { const d = Math.hypot(ax - bx, az - bz); return Math.max(0, Math.min(1, (ar + br - d) / (2 * Math.max(0.3, Math.min(ar, br))))); }
   /** 登记一个持续区域 */
@@ -38,8 +39,8 @@ export class Clarity {
     c.ta = hid ? 0 : Math.max(0.7, 1 / (1 + o * 0.16)); c.tq = hid ? 0 : Math.max(0.4, 1 / (1 + o * 0.4));
   }
   /** 新震波应有的完整度 1..0：周围刚放过多少，同形同元素的重复按次数递减 */
-  nova(key: string, x: number, z: number, r: number): number {
-    const t = this.k.time, l = this.novas; let w = 0, n = 0; for (let i = l.length; i--;) { const o = l[i]; if (t - o.t > 0.8) { l.splice(i, 1); continue; } const k = this.over(x, z, r, o.x, o.z, o.r); if (k < 0.3) continue; w += k; if (o.key === key && t - o.t < 0.5) n++; }
+  nova(key: string, x: number, z: number, r: number, foe = 0): number {
+    const t = this.k.time, l = this.novas[foe]; let w = 0, n = 0; for (let i = l.length; i--;) { const o = l[i]; if (t - o.t > 0.8) { l.splice(i, 1); continue; } const k = this.over(x, z, r, o.x, o.z, o.r); if (k < 0.3) continue; w += k; if (o.key === key && t - o.t < 0.5) n++; }
     l.push({ key, x, z, r, t }); if (l.length > 40) l.shift(); return (n ? 0.4 / n : 1) / (1 + w * 0.28);
   }
   private crowd() { const l = this.areas, t = this.k.time; let w = 0; for (const c of l) if (t < c.end) l[w++] = c; l.length = w; for (let i = 0; i < w; i++) this.rate(i); const f = this.foes; w = 0; for (const c of f) if (t < c.end) f[w++] = c; f.length = w; for (let i = 0; i < w; i++) this.rateFoe(i); }

@@ -1,9 +1,9 @@
 /** 结契：契符投掷（抛物线命中）→ 摇动 1~3 次 → 揭晓；投喂结缘；界主臣服窗口 */
-import type { ItemDef, StatusId } from '../../../shared/types';
+import type { ItemDef } from '../../../shared/types';
 import type { Aim } from '../../../shared/protocol';
 import { getItem } from '../../../shared/data';
 import { MAX_BEASTS } from '../../../shared/constants';
-import { captureChance } from '../../../shared/formulas';
+import { bondOdds } from '../../../shared/formulas';
 import { clamp } from '../../../shared/math';
 import type { BeastEnt, PlayerEnt } from '../../ents';
 import { onInteract, onItemUse } from '../../registry';
@@ -15,23 +15,19 @@ import { addHate, provoke } from './threat';
 import { petBeast, seen } from '../beasts';
 
 interface Throw { pid: string; item: string; mul: number; t0: number; dur: number; sx: number; sy: number; sz: number; ex: number; ey: number; ez: number; target?: number; back: boolean }
-interface State { throws: Throw[]; cd: Map<string, number> }
-const state = (w: World): State => (w.state.capture ??= { throws: [], cd: new Map() });
-export const THROW = { range: 24, base: 0.28, speed: 32, cd: 0.45, assist: 3.2 };
+interface State { throws: Throw[]; cd: Map<string, number>; /** 冷却里按下的那一次，冷却一到就补掷 */ wait: Map<string, { item: string; aim: Aim }> }
+const state = (w: World): State => (w.state.capture ??= { throws: [], cd: new Map(), wait: new Map() });
+/** slack=指定了目标时多容的距离：玩家看到的位置总比这边慢一拍，它又正在跑  mercy=挣脱后仍不会被打死的秒数，够再补一张 */
+export const THROW = { range: 24, slack: 2.5, base: 0.28, speed: 32, cd: 0.45, assist: 3.2, mercy: 0.8 };
+const DOTS = ['burn', 'poison', 'bleed', 'shock'] as const;
+/** 契符飞行途中与刚挣脱时，目标最多被打到只剩一口气（伤害结算据此收手） */
+const spareFor = (w: World, b: BeastEnt, sec: number) => { b.ai.mercy = Math.max(b.ai.mercy ?? 0, w.time + sec); };
 
 export const capturable = (b: BeastEnt) => !b.dead && b.hp > 0 && !b.ai.cap && b.owner === undefined && (b.mode === 'wild' || (b.mode === 'boss' && !!b.ai.submit));
-/** 控制类加成 */
-const CTRL: [StatusId, number][] = [['float', 0.2], ['sleep', 0.16], ['frozen', 0.13], ['charm', 0.14], ['stun', 0.08], ['timestop', 0.1], ['root', 0.05], ['fear', 0.03]];
-/** 结契成功率（UI/测试亦可调用）。界主臣服时按 capture.base，每次失败 +6% */
+/** 结契成功率（UI/测试亦可调用） */
 export function captureOdds(w: World, p: PlayerEnt, b: BeastEnt, mul: number, extra = 0): number {
-  const d = def(b), m = 1 + Math.max(-0.5, p.stats.mods.capture ?? 0);
-  if (b.ai.submit) return clamp(d.capture.base * mul * m + extra + (b.ai.pity ?? 0) * 0.06, 0.02, 0.98);
-  let ctl = 0; for (const [id, v] of CTRL) if (hasSt(b, id)) ctl = Math.max(ctl, v);
-  if (b.ai.st === 'sleep') ctl = Math.max(ctl, 0.1);
-  const calm = !['chase', 'flee'].includes(b.ai.st), behind = calm && Math.cos(Math.atan2(p.x - b.x, p.z - b.z) - b.rot) < -0.2;
-  if (behind) ctl += 0.1; if (hasSt(p, 'stealth')) ctl += 0.05;
-  const elite = b.ai.elite || b.mut ? 0.75 : 1;
-  return captureChance(d.capture.base * elite, clamp(b.hp / b.stats.maxHp, 0, 1), b.lv - p.lv, mul * m, Math.min(0.3, ctl) + (b.stats.mods.capture ?? 0) + b.tame / 100 * 0.25 + extra);
+  const calm = !['chase', 'flee'].includes(b.ai.st);
+  return bondOdds({ base: def(b).capture.base, mul, extra, mods: p.stats.mods.capture, hp: b.hp / b.stats.maxHp, gap: b.lv - p.lv, st: id => hasSt(b, id), rare: !!b.ai.elite || !!b.mut, asleep: b.ai.st === 'sleep', behind: calm && Math.cos(Math.atan2(p.x - b.x, p.z - b.z) - b.rot) < -0.2, hidden: hasSt(p, 'stealth'), tame: b.tame, more: b.stats.mods.capture, submit: !!b.ai.submit, pity: b.ai.pity });
 }
 export function tryCapture(w: World, p: PlayerEnt, b: BeastEnt, mul: number, extra = 0) {
   if (!capturable(b)) return; if (full(p)) return;
@@ -54,8 +50,8 @@ export function tickCapture(w: World, b: BeastEnt) {
   w.fx({ f: 'capture', id: b.id, src: here?.id ?? 0, stage: 'fail', x: b.x, y: b.y, z: b.z }); svc.clearStatus(w, b, 'invuln');
   if (b.ai.submit) { b.ai.pity = (b.ai.pity ?? 0) + 1; setMood(w, b, 'sleep'); svc.applyStatus(w, b, { id: 'invuln', dur: Math.max(1, b.ai.submit - w.time + 2) }, b); if (here) svc.toast(here, `「${b.name}」仍在审视你的诚意`, 'info'); return; }
   setMood(w, b, undefined); if (!here) { setState(w, b, 'idle', 1); return; }
-  // 挣脱：清醒并激怒；胆小者夺路而逃
-  for (const id of ['sleep', 'charm'] as const) svc.clearStatus(w, b, id); b.tame = Math.max(0, b.tame - 15);
+  // 挣脱：清醒并激怒；胆小者夺路而逃。身上的灼烧流血一并抖落，且留一小会儿不会被打死，来得及再补一张
+  spareFor(w, b, THROW.mercy); for (const id of ['sleep', 'charm', ...DOTS] as const) svc.clearStatus(w, b, id); b.tame = Math.max(0, b.tame - 15);
   if (def(b).temper === 'timid' && !br.elite && !b.mut) { br.from = here.id; setState(w, b, 'flee', 6); setMood(w, b, 'flee'); }
   else { svc.applyStatus(w, b, { id: 'might', dur: 8, power: 0.15 }, b); addHate(b, here, 20); br.st = 'idle'; provoke(w, b); }
 }
@@ -63,29 +59,42 @@ export function tickCapture(w: World, b: BeastEnt) {
 export function instOf(b: BeastEnt) { const boss = b.mode === 'boss', q = boss ? 65 : b.ai.elite || b.mut ? 55 : 0; return svc.newInst(b.sp, b.lv, { shiny: b.shiny, mut: b.mut, hp: 0.6, bond: Math.round(b.tame / 5), ...(q ? { tal: { hp: w0(b, q), atk: w0(b, q), def: w0(b, q), spi: w0(b, q) } } : {}) }); }
 const w0 = (b: BeastEnt, min: number) => Math.round(min + (100 - min) * (((brain(b).seed = (brain(b).seed * 16807 + 11) % 2147483647) % 1000) / 1000));
 
+/** 掷出一张契符；没掷成返回 false（不扣契符）。指定了目标就一路追着它，只认它，落下必中 */
+function launch(w: World, p: PlayerEnt, item: ItemDef, aim: Aim, late = false): boolean {
+  if (!alivePlayer(p) || !item.talisman) return false; const s = state(w), u = w.unit(aim.target), b = u?.kind === 'beast' ? u : undefined;
+  if (aim.target !== undefined && (!u || u.dead || (b && !capturable(b)))) return false;   // 它刚倒下、刚被收走或正在结契：连点、手慢都不白费契符
+  if (b && s.throws.some(h => h.target === b.id && h.pid === p.pid)) return false;         // 自己的上一张正飞向它
+  if (b && d2(b, p) >= THROW.range + THROW.slack) { svc.toast(p, `「${b.name}」离得太远，契符够不着`, 'info'); return false; }   // 够不着就不掷，也不扣
+  if (w.time < (s.cd.get(p.pid) ?? 0)) { if (!late) s.wait.set(p.pid, { item: item.id, aim: { ...aim } }); return false; } if (full(p)) return false;
+  s.cd.set(p.pid, w.time + THROW.cd); s.wait.delete(p.pid); let tx = aim.x, ty = aim.y, tz = aim.z, d = Math.hypot(tx - p.x, tz - p.z);
+  if (b) { tx = b.x; ty = b.y + b.height * 0.5; tz = b.z; d = d2(b, p); } else if (d > THROW.range) { tx = p.x + (tx - p.x) * THROW.range / d; tz = p.z + (tz - p.z) * THROW.range / d; d = THROW.range; ty = w.ground(tx, tz, p.y + 6); }
+  const dur = THROW.base + d / THROW.speed; p.rot = Math.atan2(tx - p.x, tz - p.z); if (b) { spareFor(w, b, dur + 0.2); b.ai.wooed = w.time + 10; }
+  s.throws.push({ pid: p.pid, item: item.id, mul: item.talisman.bonus, t0: w.time, dur, sx: p.x, sy: p.y + 1.4, sz: p.z, ex: tx, ey: ty, ez: tz, target: b?.id, back: true });
+  w.fx({ f: 'capture', id: b?.id ?? 0, src: p.id, stage: 'throw', x: tx, y: ty, z: tz, n: Math.round(dur * 100) / 100 }); return true;
+}
 /** 契符：由 items 系统扣除 1 张（返回 true） */
-onItemUse('throw', (w: World, p: PlayerEnt, item: ItemDef, _slot: number, aim: Aim) => {
-  const s = state(w); if (!alivePlayer(p) || !item.talisman || w.time < (s.cd.get(p.pid) ?? 0) || full(p)) return false;
-  s.cd.set(p.pid, w.time + THROW.cd); let tx = aim.x, ty = aim.y, tz = aim.z, d = Math.hypot(tx - p.x, tz - p.z);
-  const lock = w.unit(aim.target), t = lock?.kind === 'beast' && capturable(lock) && d2(lock, p) < THROW.range ? lock : undefined;
-  if (t) { tx = t.x; ty = t.y + t.height * 0.5; tz = t.z; d = d2(t, p); } else if (d > THROW.range) { tx = p.x + (tx - p.x) * THROW.range / d; tz = p.z + (tz - p.z) * THROW.range / d; d = THROW.range; ty = w.ground(tx, tz, p.y + 6); }
-  const dur = THROW.base + d / THROW.speed; p.rot = Math.atan2(tx - p.x, tz - p.z);
-  s.throws.push({ pid: p.pid, item: item.id, mul: item.talisman.bonus, t0: w.time, dur, sx: p.x, sy: p.y + 1.4, sz: p.z, ex: tx, ey: ty, ez: tz, target: t?.id, back: true });
-  w.fx({ f: 'capture', id: t?.id ?? 0, src: p.id, stage: 'throw', x: tx, y: ty, z: tz, n: Math.round(dur * 100) / 100 }); return true;
-});
-/** 契符飞行：逐 tick 沿抛物线检测命中；落空的契符会掉在地上可捡回 */
+onItemUse('throw', (w: World, p: PlayerEnt, item: ItemDef, _slot: number, aim: Aim) => launch(w, p, item, aim));
+/** 冷却里按下的那一次：冷却到了且目标还在，就补掷出去 */
+function tickWait(w: World, s: State) {
+  for (const [pid, q] of s.wait) {
+    if (w.time < (s.cd.get(pid) ?? 0)) continue; s.wait.delete(pid); const p = w.game.players.get(pid), it = getItem(q.item);
+    if (p && w.players.has(p.id) && it && svc.count(p, q.item) > 0 && launch(w, p, it, q.aim, true)) svc.take(p, q.item, 1);
+  }
+}
+/** 契符飞行：锁定目标的一路追随、到点即中；没锁定的逐 tick 沿抛物线检测命中，落空会掉在地上可捡回 */
 export function tickThrows(w: World) {
-  const s = state(w); if (!s.throws.length) return;
+  const s = state(w); if (s.wait.size) tickWait(w, s); if (!s.throws.length) return;
+  const touch = (p: PlayerEnt, b: BeastEnt, h: Throw) => { w.fx({ f: 'magic', s: 'capture', x: b.x, y: b.y + b.height * 0.5, z: b.z }); svc.tryCapture(w, p, b, h.mul, 0); return false; };
   s.throws = s.throws.filter(h => {
-    const p = w.game.players.get(h.pid); if (!p || !w.players.has(p.id)) return false;
-    const k = Math.min(1, (w.time - h.t0) / h.dur), t = h.target !== undefined ? w.unit(h.target) : undefined; if (t && t.kind === 'beast' && capturable(t)) { h.ex = t.x; h.ey = t.y + t.height * 0.5; h.ez = t.z; }   // 锁定目标时追随其移动
-    const x = h.sx + (h.ex - h.sx) * k, z = h.sz + (h.ez - h.sz) * k, y = h.sy + (h.ey - h.sy) * k + Math.sin(k * Math.PI) * Math.min(2.5, Math.hypot(h.ex - h.sx, h.ez - h.sz) * 0.14);
-    const land = k >= 1; let hit: BeastEnt | undefined, bd = 1e9;
-    if (k > 0.25) w.eachUnit(x, z, land ? THROW.assist : 1.6, (e, d) => { if (e.kind !== 'beast' || !capturable(e) || y > e.y + e.height + 1.4 || y < e.y - 1.6) return; const g = d - e.radius; if (g < (land ? 1.8 : 0.55) && g < bd) { bd = g; hit = e; } });
-    if (hit) {
-      const b = hit as BeastEnt; w.fx({ f: 'magic', s: 'capture', x: b.x, y: b.y + b.height * 0.5, z: b.z }); svc.tryCapture(w, p, b, h.mul, 0); return false;
+    const p = w.game.players.get(h.pid); if (!p || !w.players.has(p.id)) return false; const k = Math.min(1, (w.time - h.t0) / h.dur), land = k >= 1;
+    if (h.target !== undefined) {
+      const t = w.unit(h.target); if (t?.kind === 'beast' && capturable(t) && Math.hypot(t.x - h.sx, t.z - h.sz) < THROW.range * 2) { h.ex = t.x; h.ey = t.y + t.height * 0.5; h.ez = t.z; return land ? touch(p, t, h) : true; }
+      svc.giveOrDrop(p, h.item, 1, undefined, true); svc.toast(p, '契符没了去处，飞回手中', 'info'); w.fx({ f: 'capture', id: 0, src: p.id, stage: 'fail', x: h.ex, y: h.ey, z: h.ez }); return false;   // 途中被别人收走或消失：退回
     }
-    if (!land) return true;
+    const x = h.sx + (h.ex - h.sx) * k, z = h.sz + (h.ez - h.sz) * k, y = h.sy + (h.ey - h.sy) * k + Math.sin(k * Math.PI) * Math.min(2.5, Math.hypot(h.ex - h.sx, h.ez - h.sz) * 0.14);
+    let hit: BeastEnt | undefined, bd = 1e9;
+    if (k > 0.25) w.eachUnit(x, z, land ? THROW.assist : 1.6, (e, d) => { if (e.kind !== 'beast' || !capturable(e) || y > e.y + e.height + 1.4 || y < e.y - 1.6) return; const g = d - e.radius; if (g < (land ? 1.8 : 0.55) && g < bd) { bd = g; hit = e; } });
+    if (hit) return touch(p, hit, h); if (!land) return true;
     if (h.back && w.rng.chance(0.8)) svc.spawnDrop(w, h.ex, Math.max(h.ey, w.ground(h.ex, h.ez, h.ey + 1)), h.ez, { id: h.item, n: 1 }, h.pid);
     w.fx({ f: 'capture', id: 0, src: p.id, stage: 'fail', x: h.ex, y: h.ey, z: h.ez }); return false;
   });

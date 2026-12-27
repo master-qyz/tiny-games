@@ -57,10 +57,10 @@ export function tickParty(p: PlayerEnt, sec: number) { const s = party(p); let b
 export function noteDamage(w: World, p: PlayerEnt, other: Unit, dealt: boolean) { party(p)[dealt ? 'focus' : 'attacker'] = { id: other.id, t: w.time }; }
 
 const TAL = ['talisman1', 'talisman2', 'talisman3', 'talisman4'];
-/** 跟随模式下对可结契的残血野兽留手，避免误杀 */
-const spare = (p: PlayerEnt, t: Unit) => p.cmdMode !== 'attack' && t.kind === 'beast' && t.mode === 'wild' && t.hp < t.stats.maxHp * 0.18 && TAL.some(i => svc.count(p, i) > 0);
+/** 跟随模式下对可结契的残血野兽留手，避免误杀；主人刚朝它投过契符的，更早收手 */
+const spare = (w: World, p: PlayerEnt, t: Unit) => p.cmdMode !== 'attack' && t.kind === 'beast' && t.mode === 'wild' && t.hp < t.stats.maxHp * (t.ai.wooed > w.time ? 0.35 : 0.18) && TAL.some(i => svc.count(p, i) > 0);
 function chooseTarget(w: World, u: BeastEnt, p: PlayerEnt): Unit | undefined {
-  const s = party(p), b = brain(u), mode = p.cmdMode, at = mode === 'stay' ? u.home : p, lim = mode === 'attack' ? 26 : mode === 'stay' ? 10 : 20, ok = (t: Unit | undefined): t is Unit => targetable(u, t) && d2(t, at) < lim && !spare(p, t);
+  const s = party(p), b = brain(u), mode = p.cmdMode, at = mode === 'stay' ? u.home : p, lim = mode === 'attack' ? 26 : mode === 'stay' ? 10 : 20, ok = (t: Unit | undefined): t is Unit => targetable(u, t) && d2(t, at) < lim && !spare(w, p, t);
   if (b.taunt && w.time < b.taunt.until) { const t = w.unit(b.taunt.id); if (targetable(u, t)) return t; }
   if (mode === 'attack' && p.cmdTarget !== undefined) { const t = w.unit(p.cmdTarget); if (ok(t)) return t; if (!alive(t)) p.cmdTarget = undefined; }
   for (const f of def(u).companion.role === 'guard' ? [s.attacker, s.focus] : [s.focus, s.attacker]) if (f && w.time - f.t < 6) { const t = w.unit(f.id); if (ok(t)) return t; }

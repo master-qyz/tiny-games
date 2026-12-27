@@ -20,7 +20,7 @@ const RESOURCES: NodeDef[] = [
   // ── 青岚界 ──
   N('tree_green', '青灵树', 'tree', 9, 0, CHOP, 'wood 3-5 greenwood 1-1:0.35 seed_tea 1-1:0.05', 420, [0.55, 6.5], 'tree_broad', '#6b4a2f', '#6fbf52', 'wind'),
   N('tree_ancient', '苍梧古木', 'tree', 22, 1, CHOP, 'wood 5-8 greenwood 2-4 honey 1-1:0.3', 900, [1, 10], 'tree_ancient', '#5a4634', '#3f9a5a', 'wind'),
-  N('grass_tuft', '灵草丛', 'bush', 1, 0, CUT, 'fiber 1-3 seed_rice 1-2:0.14 seed_wheat 1-2:0.14 seed_radish 1-2:0.12 seed_cabbage 1-1:0.1 seed_pumpkin 1-1:0.07 seed_cotton 1-1:0.08 seed_tea 1-1:0.05', 240, [0, 0.8], 'grass_tuft', '#7cc45a', '#d4ec8a', 'wind'),
+  N('grass_tuft', '灵草丛', 'bush', 1, 0, CUT, 'fiber 2-3 seed_rice 1-2:0.14 seed_wheat 1-2:0.14 seed_radish 1-2:0.12 seed_cabbage 1-1:0.1 seed_pumpkin 1-1:0.07 seed_cotton 1-1:0.08 seed_tea 1-1:0.05', 240, [0, 0.8], 'grass_tuft', '#7cc45a', '#d4ec8a', 'wind'),
   N('bush_berry', '灵莓丛', 'bush', 2, 0, CUT, 'berry 2-4 fiber 1-1:0.4 seed_berry 1-1:0.25', 300, [0.7, 1.2], 'bush_berry', '#4f9a4a', '#e8486a', 'wood'),
   N('rock_wind', '岚石堆', 'rock', 7, 0, MINE, 'stone 3-5 windstone 1-1:0.4', 360, [0.9, 1.2], 'rock_pile', '#9aa79c', '#c9e2d0', 'ice'),
   N('mound_clay', '黏土丘', 'rock', 5, 0, ['mine', 'till'], 'clay 2-4', 360, [0.8, 0.7], 'mound', '#b9825a', '#d8a880', 'water'),

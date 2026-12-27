@@ -62,7 +62,7 @@ export interface BeastEnt extends UnitBase {
 export interface RaiderEnt extends UnitBase { kind: 'raider'; squad: string; gear: { weapon: string; armor?: string; wing?: string; relic?: string }; compiled: CompiledLoadout; loot: ItemStack[]; ai: Record<string, any>; look: PlayerSave['look'] }
 /** 召唤物：图腾/灵体/分身/幻象 */
 export interface SummonEnt extends UnitBase { kind: 'summon'; form: 'totem' | 'spirit' | 'beast' | 'clone' | 'decoy'; shape: string; owner: number; interval: number; next: number; reach: number; ops: SkillOp[]; ctx: any; taunt?: boolean; sp?: string; scale: number; look?: PlayerSave['look']; gear?: any }
-export interface NodeEnt extends EntBase { kind: 'node'; def: NodeDef; hp: number; scale: number; respawnAt: number; slot: number; temp?: boolean }
+export interface NodeEnt extends EntBase { kind: 'node'; def: NodeDef; hp: number; scale: number; respawnAt: number; slot: number; temp?: boolean; /** 重生用时倍率（出生区的资源地长得快），缺省 1 */ quick?: number }
 /** magnet=正飞向的实体 id；owner 在 ownUntil(world.time) 前独占；from=丢弃者 pid（走开前不会被自己吸回） */
 export interface DropEnt extends EntBase { kind: 'drop'; stack: ItemStack; owner?: string; vx: number; vz: number; magnet?: number; ownUntil?: number; from?: string }
 export interface BldEnt extends EntBase { kind: 'bld'; def: BuildingDef; hp: number; owner: string; core?: { inst: BeastInst; owner: string }; data: Record<string, any> }

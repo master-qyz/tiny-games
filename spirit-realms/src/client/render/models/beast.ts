@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { AnimState, BeastModel, CreateBeast } from '../../contract';
 import { getSpecies, mustSpecies } from '../../../shared/data';
-import { acquire, release } from './beast/build';
+import { acquire, ready, release } from './beast/build';
 import { AuraPoints, TIME, bodyMaterials, haloMaterial, hueMatrix, makeUniforms, type AuraDef } from './beast/material';
 import { Animator } from './beast/anim';
 import { SHINY_AURA, bossHalo, mutOf, shapeOf, shinyOf } from './beast/variant';
@@ -39,5 +39,9 @@ export const createBeast: CreateBeast = (sp, o = {}) => {
   };
   return m;
 };
-/** 预热几何：进入世界/秘境时按需调用，避免刷新瞬间卡顿。名字后加 * 为界主。每次做到超过 budget 毫秒为止，返回未完成的物种 */
-export const preloadBeasts = (ids: string[], budget = 8): string[] => { const t0 = performance.now(), l = [...new Set(ids)]; while (l.length && performance.now() - t0 < budget) { const q = l.shift()!, id = q.replace('*', ''); if (getSpecies(id)) release(acquire(id, 0, q !== id)); } return l; };
+/** 某只灵兽的模型是否备好；没好就接着做，最多做到 until(毫秒时刻)。查不到的物种算备好，交给 createBeast 去报错 */
+export const beastReady = (sp: string, lod: 0 | 1, boss = false, until = 0): boolean => !getSpecies(sp) || ready(sp, lod, boss, until);
+/** 预热几何：进入世界/秘境时按需调用，避免刷新瞬间卡顿。名字后加 * 为界主、加 ~ 为远景那档。每次做到超过 budget 毫秒为止，返回未完成的；up 收到做好的皮肤贴图(可趁幕布落着先传给显卡) */
+export const preloadBeasts = (ids: string[], budget = 8, up?: (skin: THREE.Texture) => void): string[] => {
+  const end = performance.now() + budget, l = [...new Set(ids)]; while (l.length) { const q = l[0], id = q.replace(/[*~]/, ''), lod = q.endsWith('~') ? 1 : 0, boss = q.endsWith('*'); if (getSpecies(id)) { if (!ready(id, lod, boss, end)) return l; const T = acquire(id, lod, boss); up?.(T.tex); release(T); } l.shift(); } return l;
+};

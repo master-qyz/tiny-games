@@ -12,12 +12,14 @@ import { getBuilding, getCrop, getItem, getSpecies } from '../../shared/data';
 import { HOT_SIZE, PLAYER } from '../../shared/constants';
 import { angDiff, clamp } from '../../shared/math';
 import { tillBlock, tillCell } from '../../shared/building';
-import { Aimer, capturable, hostile } from './aim';
+import { Aimer, capturable, hostile, unitH } from './aim';
 import { Arc, CellCursor, THROW_RANGE, odds } from './arc';
 import { Body, type Intent } from './body';
 import { CameraRig } from './camera';
+import { Catcher } from './catcher';
 import { actsOf, feedFor, pickFocus, type FAct } from './focus';
 import { Builder } from './place';
+import { SNARE } from './snare';
 import { TouchLayer } from './touch';
 
 const FROZEN: StatusId[] = ['stun', 'frozen', 'sleep', 'float', 'timestop'], NO_ACT: StatusId[] = [...FROZEN, 'fear', 'charm'], ROOTED: StatusId[] = [...FROZEN, 'root'];
@@ -34,13 +36,13 @@ class Ctl implements Controller {
   private lmb = false; private rmb = { on: false, moved: 0, t: 0 }; private mmb = { on: false, moved: 0 }; private shiftAt = -1; private jumpHeld = false; private touchJump = false;
   /** 点按比一帧还短时（低帧率）也要算数：留到下一帧补上这一下 */ private tapped = false;
   private atkT = 0; /** 按下左键的真实时刻：长按连放不能用帧间隔估，低帧率会把单击当长按 */ private pressAt = 0; private faceT = 0; private faceTo = 0; private useT = 0; private seq = 0; private sendT = 0; private beat = 0; private last = { x: 1e9, y: 0, z: 0, rot: 0, a: '' }; private focusT = 0; private acts: FAct[] = []; private f = { on: false, t: 0, rep: 0, done: false, id: 0, k: '' };
-  private thr: { item: ItemDef; slot: number; key: string } | null = null; private tired = false; private syncT = 0; private stepT = 0; private hintT = 0; private intent: Intent = { mx: 0, mz: 0, run: false, jumpHeld: false, mul: 1, feather: false, breath: true };
+  private catcher: Catcher; /** 出手后自己的普攻歇到这一刻 */ private truce = 0; private thr: { item: ItemDef; slot: number; key: string; /** 按下的时刻：T 键短按是一键收服，按住才是手动瞄准 */ at: number; /** 瞄准画面亮起的时刻 */ seen?: number } | null = null; private tired = false; private syncT = 0; private stepT = 0; private hintT = 0; private intent: Intent = { mx: 0, mz: 0, run: false, jumpHeld: false, mul: 1, feather: false, breath: true };
   constructor(private c: Ctx, private el: HTMLCanvasElement) {
-    this.rig = new CameraRig(c.engine.camera); this.aimer = new Aimer(c); this.build_ = new Builder(c); this.arc = new Arc(c); this.cell = new CellCursor(c);
+    this.rig = new CameraRig(c.engine.camera); this.aimer = new Aimer(c); this.build_ = new Builder(c); this.arc = new Arc(c); this.cell = new CellCursor(c); this.catcher = new Catcher(c, this.aimer, () => this.bag()); this.hud.snare = this.catcher.view;
     this.touch = new TouchLayer(c, el, { rotate: (x, y) => { this.look.x += x; this.look.y += y; }, zoom: k => this.rig.zoom(k), press: (k, d) => this.press(k, d), tap: (x, y) => this.tap(x, y), buildKey: (k, d) => this.buildKey(k, d) });
     const s = c.store; this.offs.push(s.on('move', m => { const b = this.body; if (!b) return; const far = Math.hypot(m.x - b.x, m.z - b.z) > 6 || m.why === 'tp'; b.set(m.x, m.y, m.z, !far); if (far) { this.rig.reset(); this.sync(); } this.last.x = 1e9; }));
     this.offs.push(s.on('impulse', m => { const b = this.body; if (!b) return; if (m.kind === 'blink') { b.impulse('blink', m.x, m.y, m.z, 0); this.rig.kick(6); this.last.x = 1e9; return; } b.gravity = PLAYER.gravity; b.impulse(m.kind, m.x, m.y, m.z, m.time, m.glide ?? 0); this.rig.kick(m.kind === 'dash' ? 7 : m.kind === 'launch' ? 5 : -3); }));
-    this.offs.push(s.on('fx', e => { if (e.f === 'dmg' && e.id === s.you && !e.heal && e.n > 0) this.rig.kick(-Math.min(5, 1.5 + e.n / Math.max(1, s.vit.value?.maxHp ?? 100) * 14)); else if (e.f === 'cast' && e.src === s.you) { this.rig.kick(e.key === 'attack' ? -0.8 : e.key === 'ult' ? 10 : -3); } else if (e.f === 'ult' && e.src === s.you && e.sp) this.rig.kick(12); }));
+    this.offs.push(s.on('fx', e => { this.catcher.event(e); if (e.f === 'dmg' && e.id === s.you && !e.heal && e.n > 0) this.rig.kick(-Math.min(5, 1.5 + e.n / Math.max(1, s.vit.value?.maxHp ?? 100) * 14)); else if (e.f === 'cast' && e.src === s.you) { this.rig.kick(e.key === 'attack' ? -0.8 : e.key === 'ult' ? 10 : -3); } else if (e.f === 'ult' && e.src === s.you && e.sp) this.rig.kick(12); }));
     this.offs.push(s.on('add', e => { if (this.single && e.v.k === 'bld' && e.v.def === this.single) { this.single = null; if (this.building === e.v.def) { this.build(null); this.quitAt = performance.now(); } } }));
     this.bind();
   }
@@ -51,7 +53,7 @@ class Ctl implements Controller {
   setUiOpen(open: boolean) { if (open === this.open) return; this.open = open; this.release(); if (open) { this.wantLock = document.pointerLockElement === this.el; if (this.wantLock) document.exitPointerLock(); } else if (this.wantLock) { this.wantLock = false; this.lock(); } this.touch.sync(open, this.build_.active, this.build_.demolish); }
   build(def: string | null) { if (def === this.building) return; this.build_.start(def); this.building = this.build_.active ? def : null; this.thr = null; this.arc.hide(); this.hud.build.value = null; this.touch.sync(this.open, !!this.building, def === 'demolish'); if (this.building && def !== 'demolish') this.c.store.hotSel.value = -1; }
   teleported() {
-    const w = this.c.store.info; if (!w) return; const m = this.c.store.me, b = this.body = new Body(w.terrain, w.cols); b.set(m.x, m.y, m.z); b.rot = m.rot; this.build(null); this.rig.reset(); this.last.x = 1e9; this.aimer.target = this.aimer.lock = null; this.release(); this.noFocus();
+    const w = this.c.store.info; if (!w) return; const m = this.c.store.me, b = this.body = new Body(w.terrain, w.cols); b.set(m.x, m.y, m.z); b.rot = m.rot; this.build(null); this.rig.reset(); this.last.x = 1e9; this.aimer.target = this.aimer.lock = null; this.catcher.reset(); this.release(); this.noFocus();
     this.rig.yaw = m.rot; this.rig.pitch = 0.3; const p = w.terrain.pois.filter(o => o.kind === 'npc' || o.kind === 'gate').sort((a, q) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(q.x - m.x, q.z - m.z))[0]; if (p && Math.hypot(p.x - m.x, p.z - m.z) > 3 && Math.hypot(p.x - m.x, p.z - m.z) < 60) this.rig.yaw = b.rot = m.rot = Math.atan2(p.x - m.x, p.z - m.z);
   }
   dispose() { for (const f of this.offs) f(); this.touch.dispose(); this.build_.dispose(); this.arc.dispose(); this.cell.dispose(); }
@@ -59,7 +61,7 @@ class Ctl implements Controller {
   // ── 输入绑定 ──
   private bind() {
     const on = (t: EventTarget, k: string, f: (e: any) => void, o?: AddEventListenerOptions) => { t.addEventListener(k, f, o); this.offs.push(() => t.removeEventListener(k, f, o)); };
-    on(window, 'keydown', e => this.key(e)); on(window, 'keyup', e => this.keyUp(e.code)); on(window, 'blur', () => this.release()); on(this.el, 'contextmenu', e => e.preventDefault());
+    on(window, 'keydown', e => this.key(e)); on(window, 'keyup', e => this.keyUp(e.code, e.timeStamp)); on(window, 'blur', () => this.release()); on(this.el, 'contextmenu', e => e.preventDefault());
     on(this.el, 'mousedown', e => this.down(e)); on(window, 'mouseup', e => this.up(e.button)); on(window, 'mousemove', e => this.move(e)); on(this.el, 'wheel', e => this.wheel(e), { passive: false }); on(this.el, 'auxclick', e => e.preventDefault());
     on(document, 'pointerlockchange', () => { const l = document.pointerLockElement === this.el, was = this.hud.locked.value; this.hud.locked.value = l; if (l) { this.everLocked = true; if (this.open) { this.wantLock = true; document.exitPointerLock(); } return; } /* 关一个界面又紧接着开另一个（倒地 → 结算）时，锁定的答复会晚到：界面开着就立刻放开鼠标 */ this.release(); if (was && !this.open && this.c.store.info && document.hasFocus()) { if (this.build_.active) this.build(null); else this.c.ui.hotkey('Escape'); } });
     on(document, 'pointerlockerror', () => this.denied());
@@ -90,14 +92,14 @@ class Ctl implements Controller {
     if (this.build_.active) { const m: Record<string, string> = { KeyR: 'turn', KeyQ: 'down', KeyE: 'up', KeyX: 'toggle', KeyF: 'pick', Escape: 'exit' }; if (m[k]) { e.preventDefault(); this.buildKey(m[k], true); return; } if (k === 'KeyB') this.build(null); else if (k === 'KeyG' || k === 'KeyZ' || k === 'KeyV' || k === 'KeyT') return; }
     this.keys.add(k); if (k === 'Escape' && this.thr) { this.cancelThrow(); return; } if (UI_KEYS.has(k)) { if (this.c.ui.hotkey(k)) { e.preventDefault(); this.keys.delete(k); } return; }
     if (k === 'Space') { this.jumpHeld = true; this.hop(); } else if (k === 'ShiftLeft' || k === 'ShiftRight') this.shiftAt = performance.now(); else if (SKILL_KEYS[k]) this.cast(SKILL_KEYS[k]); else if (k === 'KeyF') this.press('interact', true);
-    else if (k === 'KeyX') this.nextPreset(); else if (k === 'KeyG') this.nextCmd(); else if (k === 'KeyT') this.quickThrow(); else if (/^Digit[1-9]$/.test(k)) this.selectHot(+k[5] - 1); else if (k === 'CapsLock') return; else this.c.ui.hotkey(k);
+    else if (k === 'KeyX') this.nextPreset(); else if (k === 'KeyG') this.nextCmd(); else if (k === 'KeyT') this.aimThrow(e.timeStamp); else if (/^Digit[1-9]$/.test(k)) this.selectHot(+k[5] - 1); else if (k === 'CapsLock') return; else this.c.ui.hotkey(k);
   }
-  private keyUp(k: string) {
-    if (!this.keys.delete(k)) return; if (k === 'Space') this.jumpHeld = false; else if (k.startsWith('Shift')) { if (this.shiftAt > 0 && performance.now() - this.shiftAt < 220) this.dodge(); this.shiftAt = -1; } else if (k === 'KeyF') this.press('interact', false); else if (k === 'KeyT' && this.thr?.key === 'T') this.throwNow();
+  private keyUp(k: string, at: number) {
+    if (!this.keys.delete(k)) return; if (k === 'Space') this.jumpHeld = false; else if (k.startsWith('Shift')) { if (this.shiftAt > 0 && performance.now() - this.shiftAt < 220) this.dodge(); this.shiftAt = -1; } else if (k === 'KeyF') this.press('interact', false); else if (k === 'KeyT' && this.thr?.key === 'T') { if (!this.thr.seen || at - this.thr.seen < SNARE.look) { this.cancelThrow(); this.snap(true); } else this.throwNow(); }
   }
   /** 触屏/HUD 按键 */
   press(k: PressKey, d: boolean) {
-    if (d && !this.live) return; if (k === 'attack') { this.lmb = d; this.primary(d); } else if (k === 'jump') { this.touchJump = d; if (d) this.hop(); } else if (k === 'dodge') { if (d) this.dodge(); } else if (k === 'lock') { if (d) this.toggleLock(); } else if (k === 'interact') { if (d) this.useStart(); else this.useEnd(); } else if (d) this.cast(k);
+    if (d && !this.live) return; if (k === 'attack') { this.lmb = d; this.primary(d); } else if (k === 'jump') { this.touchJump = d; if (d) this.hop(); } else if (k === 'dodge') { if (d) this.dodge(); } else if (k === 'lock') { if (d) this.toggleLock(); } else if (k === 'interact') { if (d) this.useStart(); else this.useEnd(); } else if (k === 'snare') { if (d) this.snap(false); } else if (d) this.cast(k);
   }
   private tap(x: number, y: number) {
     if (!this.live || this.build_.active) return; const r = this.c.ents.aimRay(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, 40), e = r.ent; if (!e) return; if (hostile(this.c, e)) { this.aimer.lock = this.aimer.lock === e ? null : e; this.c.audio.ui('click'); return; }
@@ -132,8 +134,26 @@ class Ctl implements Controller {
   private selectHot(i: number) { const s = this.c.store; if (i >= HOT_SIZE) return; const id = s.hot.value[i]; s.hotSel.value = s.hotSel.value === i || !id ? -1 : i; this.cancelThrow(); this.c.audio.ui('click'); }
   /** 当前手持（快捷栏选中且背包里有） */
   private held(): ItemDef | null { const s = this.c.store, i = s.hotSel.value, id = i >= 0 ? s.hot.value[i] : null; if (!id || this.slotOf(id) < 0) return null; const d = getItem(id); return d?.use ? d : null; }
-  private quickThrow() { if (!this.able || this.thr) return; const hot = this.c.store.hot.value; let best: ItemDef | null = null; for (const id of hot) { const d = id ? getItem(id) : null; if (d?.talisman && this.slotOf(d.id) >= 0) { best = d; break; } } if (!best) for (const s of this.bag()) { const d = s ? getItem(s.id) : null; if (d?.talisman && (!best || d.talisman.bonus < best.talisman!.bonus)) best = d; } if (!best) { this.c.ui.toast('身上没有契符，可在工作台以灵纸绘制', 'bad'); return; } this.thr = { item: best, slot: this.slotOf(best.id), key: 'T' }; }
-  private cancelThrow() { if (!this.thr) return; this.thr = null; this.arc.hide(); this.hud.odds.value = null; }
+  /** 按下 T：先当作要手动瞄准；很快松手则改为一键收服（见 keyUp） */
+  private aimThrow(at: number) {
+    if (!this.able || this.thr) return; const hot = this.c.store.hot.value; let best: ItemDef | null = null; for (const id of hot) { const d = id ? getItem(id) : null; if (d?.talisman && this.slotOf(d.id) >= 0) { best = d; break; } }
+    if (!best) for (const s of this.bag()) { const d = s ? getItem(s.id) : null; if (d?.talisman && (!best || d.talisman.bonus < best.talisman!.bonus)) best = d; } if (!best) { this.noCharm(); return; } this.thr = { item: best, slot: this.slotOf(best.id), key: 'T', at };
+  }
+  private noCharm() { this.c.ui.toast(NO_CHARM, 'bad'); this.c.audio.ui('error'); }
+  /** T 键刚按下、还分不出短按长按的那一小会儿不进入瞄准，免得一点就晃镜头 */
+  private get throwing() { return !!this.thr && (this.thr.key !== 'T' || performance.now() - this.thr.at > SNARE.tap); }
+  /** 一键收服：自动对准眼下那只，用够用的最便宜的契符立刻出手。不动快捷栏、不换手里的东西，普攻挥到一半也能投 */
+  private snap(key: boolean) {
+    if (!this.live || !this.able) return; const k = this.catcher, c = this.c; k.refresh(); const v = k.view.value; if (v?.state === 'busy') return;   // 契符还在它身上：连点不多花
+    if (v?.state === 'none') return this.noCharm(); if (v?.state === 'full') { c.ui.toast('灵兽囊已满，请先放生一些', 'bad'); return; }
+    const t = v ? c.store.ents.get(v.id) : key ? this.throwPick() : null; if (!t || !capturable(t)) { if (key) c.ui.toast('身前没有可结契的灵兽。按住 T 可以自己瞄准', 'info'); return; }
+    const { item } = k.best(t), slot = item ? this.slotOf(item.id) : -1; if (slot < 0) return this.noCharm(); const m = c.store.me, y = t.y + unitH(c, t) * 0.5, rot = Math.atan2(t.x - m.x, t.z - m.z), a: Aim = { x: r3(t.x), y: r3(y), z: r3(t.z), rot: r3(rot), pitch: 0, target: t.id };
+    this.turnTo(a, 0.5); this.truce = performance.now() + SNARE.truce; c.send({ c: 'useItem', slot, aim: a }); k.sent(t.id);
+  }
+  /** 收起瞄准。模式当场改回，不等下一帧：卡顿时准星与成功率不会在松手后还赖着 */
+  private cancelThrow() { if (!this.thr) return; this.thr = null; this.arc.hide(); this.hud.odds.value = null; this.setMode(this.held()); }
+  /** 此刻在做什么（准星样式、按键条据此切换） */
+  private setMode(held: ItemDef | null): string { const b = this.build_, mode = b.active ? (b.demolish ? 'demolish' : 'build') : this.throwing ? 'throw' : held ? (held.tool ? 'tool' : 'item') : 'normal'; if (this.hud.mode.value !== mode) this.hud.mode.value = mode; return mode; }
   private throwNow() { const t = this.thr; this.cancelThrow(); if (!t || !this.able) return; const slot = this.slotOf(t.item.id); if (slot < 0) return; this.throwPick(); const a = this.aim(); if (this.aimer.target && !capturable(this.aimer.target)) a.target = undefined; this.turnTo(a, 0.5); this.c.send({ c: 'useItem', slot, aim: a }); }
   /** 投符的瞄准。一点就松手时来不及经过一帧「投掷」模式，松手那刻也要补选一次目标，否则契符只会落在地上 */
   private throwPick() { const b = this.body!; return this.aimer.pick(b.x, b.y, b.z, { assist: Math.max(1.6, this.assist() * 1.6), near: 0, range: THROW_RANGE, filter: capturable }); }
@@ -142,13 +162,13 @@ class Ctl implements Controller {
   /** 左键按下/松开 */
   private primary(d: boolean) {
     if (!d) { if (this.thr?.key === 'L') this.throwNow(); return; } this.atkT = 0; this.useT = 0; this.tapped = true; if (this.build_.active) { if (this.build_.commit(false)) { this.c.audio.ui('click'); this.single = this.build_.single && !this.keys.has('ShiftLeft') ? this.building : null; } this.pressAt = performance.now(); this.atkT = 0; return; }
-    const it = this.able ? this.held() : null; if (it?.use === 'throw') this.thr = { item: it, slot: this.slotOf(it.id), key: 'L' };
+    const it = this.able ? this.held() : null; if (it?.use === 'throw') this.thr = { item: it, slot: this.slotOf(it.id), key: 'L', at: 0 };
   }
   private hold(dt: number) {
     this.atkT -= dt; this.useT -= dt; if (!this.lmb && !this.tapped) return; if (this.build_.active) { this.tapped = false; if (!this.lmb) return; const dm = this.build_.demolish; if (this.atkT <= 0 && performance.now() - this.pressAt > (dm ? 550 : 280)) { this.atkT = dm ? 0.22 : 0.12; this.build_.commit(true); } return; } if (this.thr || !this.able) { this.tapped = false; return; } if (this.atkT > 0) return; this.tapped = false; const it = this.held();
     if (it?.tool) { this.atkT = 0.1; const a = this.aim(); a.rot = this.toolRot(); this.faceTo = a.rot; this.faceT = 0.3; if (this.useT <= 0) { this.useT = it.tool.swing; this.c.send({ c: 'tool', item: it.id, aim: a }); } return; }
     if (it) { if (this.useT > 0) return; const rep = it.use === 'plant' || it.use === 'fert'; this.useT = rep ? 0.27 : 1e9; const a = this.aim(); if (it.use === 'plant' || it.use === 'fert') this.turnTo(a, 0.4); this.c.send({ c: 'useItem', slot: this.slotOf(it.id), aim: a }); return; }
-    this.atkT = 0.1; const a = this.workAim(); this.turnTo(a); this.c.send({ c: 'attack', aim: a });
+    if (performance.now() < this.truce) return; this.atkT = 0.1; const a = this.workAim(); this.turnTo(a); this.c.send({ c: 'attack', aim: a });
   }
   /** 普攻瞄准：准星下没有敌人而身前有树石可采时，对准它（模拟层据此收住突进，不会从树边滑过去） */
   private workAim(): Aim {
@@ -189,21 +209,21 @@ class Ctl implements Controller {
     // 移动意图
     const it = this.intent; [it.mx, it.mz] = act && !this.has(ROOTED) ? this.wish() : Z0; this.fearful(it); if (v) { if (v.st <= 0.5) this.tired = true; else if (v.st > 15) this.tired = false; }
     const moving = it.mx || it.mz, sprint = (this.shiftAt > 0 && performance.now() - this.shiftAt > 200) || this.touch.run; it.run = !!moving && sprint && !this.tired; it.jumpHeld = act && !this.has(FROZEN) && (this.jumpHeld || this.touchJump); it.mul = down ? 0 : v?.speed ?? 1; it.feather = !!v?.feather; it.breath = !this.tired; it.dead = down;
-    this.faceT -= dt; const held = this.held(), throwing = !!this.thr; it.face = throwing ? this.aimer.make(b.x, b.y, b.z).rot : this.faceT > 0 ? this.faceTo : undefined; if (down || this.has(FROZEN)) it.face = undefined; if (throwing) it.run = false;
+    this.faceT -= dt; const held = this.held(), throwing = this.throwing; it.face = throwing ? this.aimer.make(b.x, b.y, b.z).rot : this.faceT > 0 ? this.faceTo : undefined; if (down || this.has(FROZEN)) it.face = undefined; if (throwing) it.run = false;
     b.update(dt, it); if (b.landed > 9) { c.engine.shake(clamp((b.landed - 8) / 26, 0.05, 0.5)); this.rig.kick(-2); } if (b.jumped) c.audio.sfx('jump', b.x, b.y, b.z, 0.5); if (b.landed > 3) c.audio.sfx('land', b.x, b.y, b.z, clamp(b.landed / 16, 0.2, 1)); this.steps(dt, b);
     this.sync(); if (me) { me.anim = down ? 'dead' : this.has(['sleep']) || s.vit.value?.rest ? 'sleep' : s.realm.value?.extracting && b.speed < 0.3 ? 'work' : b.anim; me.speed = b.speed; me.x = s.me.x; me.y = s.me.y; me.z = s.me.z; me.rot = s.me.rot; }
     // 镜头与准星
     if (this.rig.spotting) { if (down || throwing || moving || it.jumpHeld || this.lmb || this.rmb.on || this.nudge > 60 || this.build_.active || this.aimer.lock) this.rig.endSpot(); }
     this.rig.update(dt, w, s.me.x, s.me.y, s.me.z, { fov: S.fov.value, aim: throwing, build: this.build_.active, speed: b.speed, lift: (me?.v.ult ? clamp((getSpecies(me.v.ult)?.body.size ?? 1.6) - 1.4, 0, 2.4) : 0) - (down ? 0.7 : 0) });
     const free = this.noLock && !S.touch.value && !this.hud.locked.value, cx = free ? this.mx : innerWidth / 2, cy = free ? this.my : innerHeight / 2, cu = this.hud.cursor.value; if (Math.abs(cu[0] - cx) + Math.abs(cu[1] - cy) > 0.5) this.hud.cursor.value = [cx, cy];
-    this.aimer.cast(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2, b.x, b.y, b.z); const as = this.assist(), mode = this.build_.active ? (this.build_.demolish ? 'demolish' : 'build') : throwing ? 'throw' : held ? (held.tool ? 'tool' : 'item') : 'normal'; if (this.hud.mode.value !== mode) this.hud.mode.value = mode;
+    this.aimer.cast(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2, b.x, b.y, b.z); const as = this.assist(), mode = this.setMode(held);
     let t: CEnt | null = null; if (mode === 'throw') t = this.throwPick(); else if (mode === 'normal' || held?.use === 'eat') t = this.aimer.pick(b.x, b.y, b.z, { assist: as, near: as && (this.lmb || S.touch.value) ? 4.6 : 0, range: 48, filter: this.isFoe }); else this.aimer.target = null;
     const tid = t?.id ?? 0; if (this.hud.target.value !== tid) this.hud.target.value = tid;
     if (this.later && !this.rig.spotting) { const k = this.later; this.later = null; if (act) this.cast(k); }
     // 模式
     if (this.build_.active) { this.build_.update(dt, this.aimer); const h = this.hud.build.value, bd = this.build_, def = bd.demolish ? 'demolish' : bd.def!.id; if (!h || h.def !== def || h.ok !== bd.ok || h.why !== bd.why || h.lift !== bd.lift) this.hud.build.value = { def, ok: bd.ok, why: bd.why, lift: bd.lift }; }
-    if (throwing) { const o = t ? Math.round(odds(c, t, this.thr!.item) * 100) / 100 : null; if (this.hud.odds.value !== o) this.hud.odds.value = o; this.arc.update(dt, this.aimer.p, t, o); }
-    this.cells(held); if ((this.focusT -= dt) <= 0) { this.focusT = 0.1; this.refocus(); } if (act && !this.rig.spotting) { this.hold(dt); this.useTick(dt); } if ((this.syncT -= dt) <= 0) { this.syncT = 0.5; this.touch.sync(this.open, this.build_.active, this.build_.demolish); }
+    if (throwing) { this.thr!.seen ??= performance.now(); const o = t ? Math.round(odds(c, t, this.thr!.item) * 100) / 100 : null; if (this.hud.odds.value !== o) this.hud.odds.value = o; this.arc.update(dt, this.aimer.p, t, o); }
+    this.catcher.update(dt, act && !this.build_.active); this.cells(held); if ((this.focusT -= dt) <= 0) { this.focusT = 0.1; this.refocus(); } if (act && !this.rig.spotting) { this.hold(dt); this.useTick(dt); } if ((this.syncT -= dt) <= 0) { this.syncT = 0.5; this.touch.sync(this.open, this.build_.active, this.build_.demolish); }
     this.report(dt, b);
   }
   /** 特写期间鼠标累计移动量：手滑一点不算，真要转视角就收 */ private nudge = 0;
@@ -230,5 +250,7 @@ class Ctl implements Controller {
     this.beat = 0; l.x = b.x; l.y = b.y; l.z = b.z; l.rot = b.rot; l.a = b.anim; this.c.send({ c: 'move', x: r3(b.x), y: r3(b.y), z: r3(b.z), rot: r3(b.rot), a: b.anim, seq: ++this.seq });
   }
 }
+/** 没有契符时告诉玩家怎么得到（与徒手配方一致） */
+const NO_CHARM = '没有契符了：打开「制作」，符纸 1、灵草 1 就能徒手画一张结契符';
 const W: [number, number] = [0, 0], Z0: [number, number] = [0, 0], r3 = (v: number) => Math.round(v * 1000) / 1000;
 export function createController(c: Ctx, el: HTMLCanvasElement): Controller { return new Ctl(c, el); }

@@ -6,6 +6,7 @@ import { isRealm } from '../../../shared/data';
 import { icoPath } from '../icons';
 import { compact, marks, waypoint } from '../local';
 import { MARK } from './center';
+import { guideAim } from './guide';
 import { explore, fogOf, mapFrom, mapImg, placeKnown, placesOf, questTargets, trackedQuest, type Place, type Target } from './mapdata';
 
 export const WEATHER_NAME: Record<WeatherId, string> = { clear: '晴', rain: '雨', storm: '雷雨', snow: '雪', blizzard: '暴雪', sand: '沙暴', ash: '灰烬', fog: '雾', wind: '大风', aurora: '极光', spiritrain: '灵雨' };
@@ -40,13 +41,13 @@ export function Minimap({ app }: { app: App }) {
       for (const e of s.ents.values()) {
         const v = e.v; if (e.id === s.you || Math.abs(e.x - me.x) > src || Math.abs(e.z - me.z) > src) continue; let col = '', r = small ? 2 : 2.6;
         if (v.k === 'beast') { if (v.boss) { col = '#ff5b3c'; r = 5; } else if (v.owner !== undefined) { if (v.owner !== s.you) continue; col = '#74d3a4'; } else if (v.shiny || v.mut) { col = '#ffd05a'; r = 3.6; } else { const a = v.mood === 'angry' || v.mood === 'alert'; col = a ? '#ff6b4a' : 'rgba(255,214,170,.85)'; } }
-        else if (v.k === 'raider') { col = '#ff4a5a'; r = 3.2; } else if (v.k === 'drop') { col = '#fff3b8'; r = 1.4; } else if (v.k === 'chest' && !(v.data?.open)) { if (rm) { col = '#e6bd63'; r = 2.8; } } else if (v.k === 'portal') { col = '#d59bff'; r = 4; } else if (v.k === 'grave') { col = '#c9d3bf'; r = 3; }
+        else if (v.k === 'raider') { col = '#ff4a5a'; r = 3.2; } else if (v.k === 'drop') { col = '#fff3b8'; r = 1.4; } else if (v.k === 'chest' && !(v.data?.open)) { if (rm) { col = '#e6bd63'; r = 2.8; } } else if (v.k === 'portal') { col = '#d59bff'; r = 4; } else if (v.k === 'grave') { col = '#c9d3bf'; r = 3; } else if (v.k === 'node' && s.want?.ids.includes(v.def ?? '') && (v.hpp ?? 1) > 0) { col = '#8ff0c4'; r = small ? 1.8 : 2.2; }
         if (!col) continue; c.beginPath(); c.arc(X(e.x), Y(e.z), r, 0, 6.2832); c.fillStyle = col; c.fill(); if (r > 2) { c.lineWidth = 1; c.strokeStyle = 'rgba(10,24,26,.8)'; c.stroke(); }
       }
       c.restore();
       // 贴边标记
       const edge = (x: number, z: number, icon: string, col: string, r = pr) => { let dx = X(x) - cx, dy = Y(z) - cy; const d = Math.hypot(dx, dy), M = R - r * 0.4; if (d > M) { dx *= M / d; dy *= M / d; r *= 0.86; } badge(c, cx + dx, cy + dy, r, icon, col); };
-      const q = trackedQuest(s); for (const t of tg) if (t.quest === q?.id) edge(t.x, t.z, 'flag', '#ffd98a', pr + 1); if (rm) for (const e of rm.extracts) edge(e.x, e.z, 'exit', e.state === 'open' ? '#74d3a4' : '#8fa39a', pr + 1);
+      const q = trackedQuest(s); for (const t of tg) if (t.quest === q?.id) edge(t.x, t.z, 'flag', '#ffd98a', pr + 1); const aim = guideAim(app); if (aim) edge(aim.x, aim.z, 'down', '#8ff0c4', pr + 1); if (rm) for (const e of rm.extracts) edge(e.x, e.z, 'exit', e.state === 'open' ? '#74d3a4' : '#8fa39a', pr + 1);
       const wp = waypoint.value; if (wp?.key === w.key) edge(wp.x, wp.z, 'pin', '#ff8f78', pr + 1); for (const k of marks.value) { const i = MARK(k.kind, k.by); edge(k.x, k.z, i.icon, i.color); }
       for (const p of s.party.value) if (p.id !== s.you && p.world === w.key) { const e = s.ents.get(p.id), x = e?.x ?? p.x, z = e?.z ?? p.z; let dx = X(x) - cx, dy = Y(z) - cy; const d = Math.hypot(dx, dy); if (d > R - 5) { dx *= (R - 5) / d; dy *= (R - 5) / d; } c.beginPath(); c.arc(cx + dx, cy + dy, small ? 3.4 : 4.4, 0, 6.2832); c.fillStyle = p.downed ? '#ff8f78' : '#7cc7ff'; c.fill(); c.lineWidth = 1.4; c.strokeStyle = '#fff'; c.stroke(); }
       arrow(c, cx, cy, me.rot, small ? 6.5 : 8, '#fdf6e0');

@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import type { Blueprint, MoteKind, MoteSpec } from './mesh';
 import { col } from './mesh';
-import type { Skel } from '../human/rig';
+import '../../world/shading';   // 先装好全局受光与雾的改写，下面再在其上改
+import { SUIT_FIT, type Skel } from '../human/rig';
+import { SUIT_BONES } from '../human/old';
 import { TAU } from '../../../../shared/math';
 
 /** 全局动画时间（秒） */
@@ -12,6 +14,14 @@ const ViewH = { value: 540 };
 export interface MatU { uGlow: { value: number }; uFlash: { value: THREE.Vector4 }; uTint: { value: THREE.Vector4 }; uDis: { value: number }; uEdge: { value: THREE.Color }; uFade: { value: number }; uFace: { value: THREE.Texture | null }; uFrame: { value: THREE.Vector2 }; uRim: { value: number }; uHide: { value: number } }
 export type SpiritMat = THREE.MeshLambertMaterial & { u: MatU };
 const RAMP = THREE.ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL', 'dotNL = mix( dotNL, smoothstep( 0.02, 0.5, dotNL ) * 0.82 + 0.1 * dotNL, 0.75 );\n\tvec3 irradiance = dotNL');
+/**
+ * 人物专用受光（仅带脸贴图的变体，兵甲不受影响）：厚涂式柔和明暗——明暗交界放宽，肤色交界处透出暖红，布料暗部略偏冷；
+ * 部位靠贴图坐标的 y 区分：≥-0.5 正脸，-1 布料，-3..-2 头发(x 横向 y 纵向)，-5 皮肤，-7 金属玉石
+ */
+const PAINT = THREE.ShaderChunk.lights_lambert_pars_fragment.replace(/(float srNL = [^;]*;\s*)?float dotNL = [^;]*;/, `float nl = dot( geometryNormal, directLight.direction ), kd = vFuv.y, sk = step( -.5, kd ) + step( -6., kd ) * step( kd, -4. );
+	float dotNL = mix( smoothstep( -.18, .62, nl ), saturate( nl ), .22 ), band = dotNL * ( 1. - dotNL ) * 4.;`).replace('vec3 irradiance = dotNL * directLight.color;', 'vec3 irradiance = ( vec3( dotNL ) + band * mix( vec3( .0, .005, .03 ), vec3( .06, .008, .0 ), sk ) ) * directLight.color;').replace('indirectDiffuse += irradiance *', `indirectDiffuse += mix( irradiance, dot( irradiance, vec3( .345 ) ) * vec3( 1.07, .985, .95 ), .75 * ( step( -.5, vFuv.y ) + step( -6., vFuv.y ) * step( vFuv.y, -4. ) ) ) * /* 肌肤的环境光偏暖：地面反光不把下颌染成土色 */`);
+/** 脸上不落发丝碎影：正脸只吃三成多自投影，发荫改由顶点色画 */
+const FACE_SH = THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*);/, 'directLight.color *= mix( 1., ( $1 ), vFuv.y > -.5 ? .16 : 1. );');
 /** 人物曲面小、日影贴图一格约四厘米：取影点沿法线多退一些，免得衣料与手上出现自阴影条纹 */
 const SHADOW = THREE.ShaderChunk.shadowmap_vertex.replace('directionalLightShadows[ i ].shadowNormalBias', '( directionalLightShadows[ i ].shadowNormalBias * 2.4 )');
 /** glass=半透明；face=带表情贴图 */
@@ -31,16 +41,23 @@ transformed += am * vec3( sin( uT * sp + w + position.y * 9. ), .45 * sin( uT * 
 varying float vGlow; varying vec3 vOb; uniform float uT, uGlow, uDis, uFade, uRim; uniform vec4 uFlash, uTint; uniform vec3 uEdge;${o.face ? 'uniform sampler2D uFace; uniform vec2 uFrame; varying vec2 vFuv;' : ''}
 float h3( vec3 p ) { p = fract( p * .3183099 + .1 ); p *= 17.; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
 float vn( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( mix( h3( i ), h3( i + vec3( 1, 0, 0 ) ), f.x ), mix( h3( i + vec3( 0, 1, 0 ) ), h3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( h3( i + vec3( 0, 0, 1 ) ), h3( i + vec3( 1, 0, 1 ) ), f.x ), mix( h3( i + vec3( 0, 1, 1 ) ), h3( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`)
-      .replace('#include <lights_lambert_pars_fragment>', RAMP)
+      .replace('#include <lights_lambert_pars_fragment>', o.face ? PAINT : RAMP).replace('#include <lights_fragment_begin>', o.face ? FACE_SH : '#include <lights_fragment_begin>')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 if ( uFade < .99 ) { if ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) > uFade ) discard; }
 float dE = 0.; if ( uDis > 0. ) { float n = vn( vOb * 26. ) * .75 + vn( vOb * 61. ) * .25; if ( n < uDis ) discard; dE = 1. - smoothstep( uDis, uDis + .16, n ); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-${o.face ? 'if ( vFuv.x >= 0. ) { vec4 fc = texture2D( uFace, vFuv * vec2( .25, .5 ) + uFrame ); diffuseColor.rgb = mix( diffuseColor.rgb, fc.rgb, fc.a ); }' : ''}
+${o.face ? `vec4 fc = texture2D( uFace, clamp( vFuv, 0., 1. ) * vec2( .25, .5 ) + uFrame ); diffuseColor.rgb = mix( diffuseColor.rgb, fc.rgb, fc.a * step( -.5, vFuv.y ) );
+if ( vFuv.x > .5 && vFuv.y < -.55 && vFuv.y > -1.45 ) { vec2 pc = vec2( vFuv.x, 1. - ( vFuv.y + 1.4 ) * 1.25 ); float fw = fwidth( pc.x ), row = pc.y * 2.; vec2 c1 = vec2( fract( pc.x ) - .5, pc.y * .95 + .02 ), c2 = vec2( fract( pc.x + .5 ) - .5, pc.y * .95 + .47 );
+float d = c1.y < .5 && length( c1 ) < .5 ? length( c1 ) : length( c2 - vec2( 0., .02 ) ), rg = abs( fract( d * 6. ) - .5 ) * 2., ln = smoothstep( .52, .82, rg ) * step( d, .52 ) * ( 1. - smoothstep( .05, .16, fw ) ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( diffuseColor.rgb, vec3( .86, .66, .3 ), .62 ), ln ); }
+float isH = step( -3.2, vFuv.y ) * step( vFuv.y, -1.5 ), isM = step( vFuv.y, -6. ); if ( isH > .5 ) { float sp = vFuv.x * 23. + sin( vFuv.y * 7. ) * 1.5; diffuseColor.rgb *= 1. - ( .13 * smoothstep( .1, 1., sin( sp ) ) + .08 * smoothstep( .2, 1., sin( sp * 2.3 + 1.7 ) ) ) * ( 1. - smoothstep( .8, 2.2, fwidth( sp ) ) ); }` : ''}
 diffuseColor.rgb = mix( diffuseColor.rgb, dot( diffuseColor.rgb, vec3( .3, .59, .11 ) ) * 1.5 * uTint.rgb, uTint.a );
 totalEmissiveRadiance += diffuseColor.rgb * vGlow * uGlow;`)
       .replace('#include <opaque_fragment>', `float rm = pow( 1. - abs( dot( normalize( vViewPosition ), normal ) ), 3. ) * uRim;
-outgoingLight += ( diffuseColor.rgb * .8 + .2 ) * rm * min( 1., .1 + dot( outgoingLight, vec3( .5 ) ) );
+outgoingLight += ( diffuseColor.rgb * .8 + .2 ) * rm * min( 1., .1 + dot( outgoingLight, vec3( .5 ) ) )${o.face ? ' * ( vFuv.y > -.5 ? .22 : .7 )' : ''};
+${o.face ? `{ vec3 vV = normalize( vViewPosition ), uV = normalize( ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ), hV = normalize( vV + normalize( uV * 1.05 + vV * .45 ) ); float lu = dot( outgoingLight, vec3( .35 ) ) + .06;
+if ( isH > .5 ) { float az = atan( vOb.x, vOb.z + .007 ), zz = .0045 * abs( fract( az * 6.4 + .2 ) * 2. - 1. ) + .004 * sin( az * 2. ) + .0022 * sin( vFuv.x * 13. ), q = ( vOb.y - 1.651 + zz ) / .0125, up = smoothstep( -.25, .45, dot( normal, uV ) );
+outgoingLight += ( diffuseColor.rgb * 2.2 + vec3( .1, .11, .13 ) ) * ( .85 * exp( -q * q * q * q ) + .3 * exp( -q * q * .18 ) ) * up * min( 1., lu * 2.4 ); }
+if ( isM > .5 ) { float q = max( 0., dot( normal, hV ) ); outgoingLight += ( diffuseColor.rgb * .9 + .25 ) * pow( q, 26. ) * min( 1.2, lu * 2.4 ); } }` : ''}
 ${o.glass ? 'diffuseColor.a = min( 1., diffuseColor.a + rm * .55 );' : ''}
 outgoingLight = mix( outgoingLight, uFlash.rgb, uFlash.a ) + uEdge * dE * 2.2;
 #include <opaque_fragment>`);
@@ -106,12 +123,12 @@ const I4 = new THREE.Matrix4();
 export class Inst {
   root = new THREE.Group(); bones: THREE.Bone[] = []; map = new Map<string, THREE.Bone>(); mats: SpiritMat[] = []; pts: Motes | null = null; rest: { p: THREE.Vector3; q: THREE.Quaternion }[] = []; meshes: THREE.Mesh[] = []; human?: Skel; private sk: THREE.Skeleton | null = null;
   constructor(public bp: Blueprint, o: { glow?: string; main?: string; skel?: Skel; face?: THREE.Texture; radius?: number; noMotes?: boolean } = {}) {
-    this.human = o.skel; const n0 = o.skel?.bones.length ?? 0, all: THREE.Bone[] = o.skel ? [...o.skel.bones] : [];
+    this.human = o.skel; const n0 = o.skel?.bones.length ?? 0, suit = !!o.skel && bp.bones[0] === SUIT_BONES[0], all: THREE.Bone[] = o.skel ? [...o.skel.bones] : [];
     if (bp.bones.length > Math.max(1, n0)) {   // 自有骨骼；穿在人身上时，附加骨骼(眼睛/齿轮/挂饰)挂到人体骨架下
-      bp.bones.forEach((b, i) => { if (i < n0) return; const n = new THREE.Bone(); n.name = b.name; const L = b.parent < 0 ? b.m : new THREE.Matrix4().copy(bp.bones[b.parent].m).invert().multiply(b.m); L.decompose(n.position, n.quaternion, n.scale); this.bones.push(n); all.push(n); this.map.set(b.name, n); this.rest.push({ p: n.position.clone(), q: n.quaternion.clone() }); if (b.parent < 0) this.root.add(n); else all[b.parent].add(n); });
-      this.sk = new THREE.Skeleton(all, bp.bones.map(b => b.m.clone().invert()));
+      bp.bones.forEach((b, i) => { if (i < n0) return; const n = new THREE.Bone(); n.name = b.name; const L = b.parent < 0 ? b.m : new THREE.Matrix4().copy(bp.bones[b.parent].m).invert().multiply(b.m); if (suit && b.parent < n0) L.premultiply(SUIT_FIT[b.parent]); L.decompose(n.position, n.quaternion, n.scale); this.bones.push(n); all.push(n); this.map.set(b.name, n); this.rest.push({ p: n.position.clone(), q: n.quaternion.clone() }); if (b.parent < 0) this.root.add(n); else all[b.parent].add(n); });
+      this.sk = new THREE.Skeleton(all, bp.bones.map((b, i) => suit && i < n0 ? o.skel!.suit.boneInverses[i].clone() : b.m.clone().invert()));
     }
-    const S = this.sk ?? o.skel?.skeleton;
+    const S = this.sk ?? (suit ? o.skel!.suit : o.skel?.skeleton);
     for (const k of ['solid', 'glass'] as const) { const g = bp[k]; if (!g) continue; const m = spiritMat({ glass: k === 'glass', face: k === 'solid' ? o.face : undefined }); this.mats.push(m); let me: THREE.Mesh; if (S) { const s = new THREE.SkinnedMesh(g, m); s.bind(S, I4); const b = g.boundingSphere!; s.boundingSphere = new THREE.Sphere(b.center.clone(), o.radius ?? b.radius * 1.6 + 0.3); me = s; } else me = new THREE.Mesh(g, m); me.castShadow = k === 'solid'; me.receiveShadow = k === 'solid'; if (k === 'glass') me.renderOrder = 2; this.meshes.push(me); this.root.add(me); }
     if (!o.noMotes && bp.motes.length) { this.pts = motes(bp.motes, o.glow, o.main); if (this.pts) this.root.add(this.pts); }
   }

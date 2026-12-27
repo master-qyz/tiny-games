@@ -103,16 +103,16 @@ export class Sculpt {
     for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1, o = i + nx * (j + ny * k); i < nx - 1; i++, o++) { const s = F[o] < 0; if (s !== F[o + 1] < 0) n++; if (s !== F[o + sy] < 0) n++; if (s !== F[o + sz] < 0) n++; }
     return n * 2;
   }
-  /** surface nets 提取 */
-  extract(kk = 1) {
+  /** surface nets 提取。隔一段 yield 一次，好分摊到多帧 */
+  *extract(kk = 1): Generator<void, { P: V3[]; tris: number[]; h: number }> {
     const { h, lo, nx, ny, nz, F } = this.field(kk), at = (i: number, j: number, k: number) => i + nx * (j + ny * k); this.last = null;
-    const cell = new Int32Array(nx * ny * nz).fill(-1), P: V3[] = [], s = [0, 0, 0, 0, 0, 0, 0, 0];
-    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const cell = new Int32Array(nx * ny * nz).fill(-1), P: V3[] = [], s = [0, 0, 0, 0, 0, 0, 0, 0]; let rest = 60;
+    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) { if (P.length >= rest) { rest = P.length + 60; yield; } for (let i = 0; i < nx - 1; i++) {
       let m = 0; for (let c = 0; c < 8; c++) { s[c] = F[at(i + (c & 1), j + (c >> 1 & 1), k + (c >> 2))]; if (s[c] < 0) m |= 1 << c; } if (m === 0 || m === 255) continue;
       let X = 0, Y = 0, Z = 0, n = 0; for (let c = 0; c < 8; c++) for (let a = 0; a < 3; a++) { const d = c | (1 << a); if (d === c || (s[c] < 0) === (s[d] < 0)) continue; const t = s[c] / (s[c] - s[d]); X += (c & 1) + (a === 0 ? t : 0); Y += (c >> 1 & 1) + (a === 1 ? t : 0); Z += (c >> 2) + (a === 2 ? t : 0); n++; }
       let p: V3 = [lo[0] + (i + X / n) * h, lo[1] + (j + Y / n) * h, lo[2] + (k + Z / n) * h]; for (let it = 0; it < 2; it++) { const f = this.dist(p[0], p[1], p[2]); if (Math.abs(f) < .001) break; const g = this.grad(p, h * .1), l = dot(g, g); if (l > .05) p = add(p, g, -clamp(f / l, -h * .6, h * .6)); }
       cell[at(i, j, k)] = P.length; P.push(p);
-    }
+    } }
     const tris: number[] = [], quad = (a: number, b: number, c: number, d: number, f: boolean) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; const q = f ? [a, b, c, d] : [a, d, c, b], l1 = len(sub(P[q[0]], P[q[2]])), l2 = len(sub(P[q[1]], P[q[3]])); if (l1 < l2) tris.push(q[0], q[1], q[2], q[0], q[2], q[3]); else tris.push(q[1], q[2], q[3], q[1], q[3], q[0]); };
     for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const o = F[at(i, j, k)] < 0;
       if (o !== F[at(i + 1, j, k)] < 0) quad(cell[at(i, j - 1, k - 1)], cell[at(i, j, k - 1)], cell[at(i, j, k)], cell[at(i, j - 1, k)], o);
@@ -121,11 +121,10 @@ export class Sculpt {
     return { P, tris, h };
   }
   /** 网格化并写入 Builder */
-  mesh(kk = 1) {
-    const { P, tris, h } = this.extract(kk), V = P.map(p => { const n = norm(this.grad(p, h * .15)), w = this.around(p), q = this.shade(w); this.paint?.(q.c, p, n); return { p, n, c: q.c, r: q.r, sk: this.skin(p, w), em: this.em?.(p, n) ?? 0, fl: this.fl?.(p) ?? 0 }; }), ids = new Map<string, number>();
+  *mesh(kk = 1): Generator<void> {
+    const { P, tris, h } = yield* this.extract(kk); yield; const of = (p: V3) => { const n = norm(this.grad(p, h * .15)), w = this.around(p), q = this.shade(w); this.paint?.(q.c, p, n); return { p, n, c: q.c, r: q.r, sk: this.skin(p, w), em: this.em?.(p, n) ?? 0, fl: this.fl?.(p) ?? 0 }; }, V: ReturnType<typeof of>[] = [], ids = new Map<string, number>(); for (let i = 0; i < P.length; i++) { V.push(of(P[i])); if (i % 50 === 49) yield; }
     const emit = (vi: number, r: Reg | undefined, n?: V3) => { const key = vi + (r ?? '-'); if (!n) { const e = ids.get(key); if (e !== undefined) return e; } const v = V[vi], f = r && this.uv[r], u = f ? uvAt(r, ...f(v.p)) : uvAt(undefined, 0, 0), id = this.B.vtx(this.g, v.p, n ?? v.n, v.c, u, [v.em, f ? this.mk : 0, v.fl, this.al], v.sk); if (!n) ids.set(key, id); return id; };
     for (let i = 0; i < tris.length; i += 3) { const t = [tris[i], tris[i + 1], tris[i + 2]], rs = t.map(a => V[a].r), r = rs[0] === rs[1] || rs[0] === rs[2] ? rs[0] : rs[1] === rs[2] ? rs[1] : rs[0]; const n = this.flat ? norm(cross(sub(P[t[1]], P[t[0]]), sub(P[t[2]], P[t[0]]))) : undefined; this.B.tri(this.g, emit(t[0], r, n), emit(t[1], r, n), emit(t[2], r, n)); }
-    return this;
   }
 }
 export const sideR = (n: string) => n.endsWith('L') ? n.slice(0, -1) + 'R' : n.replace(/L(\d+)$/, 'R$1');
@@ -206,17 +205,21 @@ export class Builder {
   /** 贴在表面的细线（嘴线、伤痕） */
   line(s: Sculpt, ps: Pt[], r: number, c: Col, b: string, em = 0) { return this.loft({ p: ps.map(q => { const t = s.snap(q.p, q.n, .15); return add(t.p, t.n, r * .25); }), r: ps.map((_, i) => i === 0 || i === ps.length - 1 ? r * .45 : r), c, b, seg: 4, em, n: ps.length > 3 ? ps.length - 1 : 3 }); }
   /** 其余部件就绪后再网格化雕体：按剩余三角预算自动选择格子大小 */
-meshAll(budget: number, min = .45) { const S = this.sculpts, cnt = (k: number) => S.reduce((a, s) => a + s.count(k), 0), left = Math.max(budget * min, budget - this.idx[0].length / 3 - this.idx[1].length / 3); let kk = clamp(Math.sqrt(cnt(1.25) * 1.5625 / left), .92, 2.1); for (let i = 0; i < 3 && kk < 2.1; i++) { const n = cnt(kk); if (n <= left * 1.01) break; kk = Math.min(2.1, kk * Math.sqrt(n / left) * 1.015); } for (const s of S) s.mesh(kk); }
+  /** 全部雕塑出网格，三角数压在 budget 以内 */
+  *meshAll(budget: number, min = .45): Generator<void> {
+    const S = this.sculpts, left = Math.max(budget * min, budget - this.idx[0].length / 3 - this.idx[1].length / 3), cnt = function* (k: number) { let a = 0; for (const s of S) { a += s.count(k); yield; } return a; };
+    let kk = clamp(Math.sqrt((yield* cnt(1.25)) * 1.5625 / left), .92, 2.1); for (let i = 0; i < 3 && kk < 2.1; i++) { const n = yield* cnt(kk); if (n <= left * 1.01) break; kk = Math.min(2.1, kk * Math.sqrt(n / left) * 1.015); } for (const s of S) { yield* s.mesh(kk); yield; }
+  }
   tris() { return [this.idx[0].length / 3, this.idx[1].length / 3]; }
   /** 烘焙环境遮蔽、归一尺寸，输出几何 */
-  finish(size: number) {
+  *finish(size: number): Generator<void, { geo: THREE.BufferGeometry; f: number }> {
     const f = size / this.unit, n = this.pos.length / 3, oc = (x: number, y: number, z: number) => { let d = FAR; for (const s of this.sculpts) if (!s.g) d = Math.min(d, s.dist(x, y, z)); return d; }, U = this.unit;
-    for (let i = 0; i < n; i++) { if (!this.aoK[i]) continue; const a = i * 3; let o = 1; for (const h of [.07 * U, .2 * U]) o *= clamp(.35 + .65 * oc(this.pos[a] + this.nor[a] * h, this.pos[a + 1] + this.nor[a + 1] * h, this.pos[a + 2] + this.nor[a + 2] * h) / h, .3, 1); o = lerp(1, o, .56 * this.aoK[i]); this.col[a] *= Math.pow(o, .7); this.col[a + 1] *= o; this.col[a + 2] *= Math.pow(o, .72); }
+    for (let i = 0; i < n; i++) { if (i % 100 === 99) yield; if (!this.aoK[i]) continue; const a = i * 3; let o = 1; for (const h of [.07 * U, .2 * U]) o *= clamp(.35 + .65 * oc(this.pos[a] + this.nor[a] * h, this.pos[a + 1] + this.nor[a + 1] * h, this.pos[a + 2] + this.nor[a + 2] * h) / h, .3, 1); o = lerp(1, o, .56 * this.aoK[i]); this.col[a] *= Math.pow(o, .7); this.col[a + 1] *= o; this.col[a + 2] *= Math.pow(o, .72); }
     const gy = this.info.ground ?? 0; if (gy) { for (let i = 1; i < this.pos.length; i += 3) this.pos[i] -= gy; for (const b of this.bones.slice(1)) b.p = [b.p[0], b.p[1] - gy, b.p[2]]; for (const h of this.halos) h.p = [h.p[0], h.p[1] - gy, h.p[2]]; }
     const G = new THREE.BufferGeometry(), F = (a: number[], s: number, k = 1) => { const x = new Float32Array(a.length); for (let i = 0; i < a.length; i++) x[i] = a[i] * k; return new THREE.BufferAttribute(x, s); };
     for (let i = 2; i < this.fx.length; i += 4) this.fx[i] *= f;
     G.setAttribute('position', F(this.pos, 3, f)); G.setAttribute('normal', F(this.nor, 3)); G.setAttribute('color', F(this.col, 3)); G.setAttribute('uv', F(this.uv, 2)); G.setAttribute('fx', F(this.fx, 4)); G.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(this.si), 4)); G.setAttribute('skinWeight', F(this.sw, 4));
-    G.setIndex([...this.idx[0], ...this.idx[1]]); G.addGroup(0, this.idx[0].length, 0); if (this.idx[1].length) G.addGroup(this.idx[0].length, this.idx[1].length, 1); G.computeBoundingBox(); G.computeBoundingSphere();
+    G.setIndex([...this.idx[0], ...this.idx[1]]); G.addGroup(0, this.idx[0].length, 0); if (this.idx[1].length) for (const m of [1, 2]) G.addGroup(this.idx[0].length, this.idx[1].length, m); /* 琉璃部分画两遍：先背面后正面 */ G.computeBoundingBox(); G.computeBoundingSphere();
     return { geo: G, f };
   }
 }

@@ -5,7 +5,7 @@ import { blade, box, col, cone, crystalG, cyl, detail, disc, dome, ext, featherG
 import { GOLD, INK, aura, back, crestEye, eye, flower, horn, mark, starG, tail, tuft, type Pal } from './motif';
 import { claw, head } from './face';
 import { flyWing } from './weapon';
-import { torsoR, torsoZ, wArm, wLeg, wSkirt, wTorso } from '../human/body';
+import { torsoR, torsoZ, wArm, wLeg, wSkirt, wTorso } from '../human/old';
 import { belt, crack, cuff, down, emblem, greave, lim, mantle, on, onBack, onHip, pau, pauld, plate, ruff, scaleG, seam, shHead, skP, skirt, sleeve, sym, tasset, tiles, torso, type Hd } from './armor';
 
 const mc = new Color(), mixC = (a: string, c: string, t: number) => mc.copy(col(a)).lerp(col(c), t), stripeP = (a: string, c: string): Paint => (_x, y) => col(Math.sin(y * 60) > 0 ? a : c);

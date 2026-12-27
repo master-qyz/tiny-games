@@ -19,7 +19,9 @@
 ## 美术方向
 - 低多边形 + 柔和卡通渲染（MeshLambert/Toon + 顶点色 + 渐变 fog），青绿山水的色彩层次；轮廓圆润、可爱又有灵气，不写实、不塑料。强光元素用自发光 + 加色 sprite，后期可选 bloom（仅 high）。
 - 一切模型程序化生成，不加载外部资源。几何体尽量合并、实例化、复用材质；静态物件 castShadow 只在 mid/high。
-- 性能目标：中端集显 60fps(mid)；draw call < 350；三角形 < 60 万。low 画质给手机/软件渲染。
+- 性能目标：中端集显 60fps(mid)；draw call < 350；三角形 < 60 万。low 画质给手机/软件渲染。资源点的远景简模按种类换（`props/node.ts` 的 `LOD`，low 再乘 0.42）：新做的模型 `g.lo` 时要真的省，菌子、草药这类小东西尤其要——出生点附近一次能看见几十丛。
+- 光、空气与影子都有唯一出处，不要在各材质里另写一套：`world/shading.ts` 统一 Lambert 色阶、出图曲线（`CustomToneMapping`，含分离色调）与空气函数 `srAir`；要让自定义 ShaderMaterial 融进景里，用 `AIR_GLSL` + 共享的 `uni`。想让某元素恰好显示成某个颜色，用 `unTone` 反解。各界的天色、阳光、天光、岚气在 `world/look.ts` 调。
+- 低档没有阴影贴图：静物投影来自 `world/shade.ts` 的影图（走远 7 米、日头偏移或物件增减时才重画），角色投影是 `ents/marks.ts` 里顺光拖长的柔影；中高档用影图补阴影贴图范围以外的远处。
 - UI 用 `ui/kit.tsx` 与 `ui/theme.css` 的变量和组件，不另起一套；不用 emoji 当图标；正文 ≥13px。
 ## 自检方式
 - `npx vite --port <自选端口> --strictPort` 起开发服务器（用完务必关闭自己的进程），用已装好的 Playwright（`require('playwright')`，chromium.launch() 无需参数，WebGL 走软件渲染 SwiftShader，很慢：视口用 960×540，画质 low/mid）截图到 `系统临时目录/shots/<模块>/`，**用 Read 工具亲自看图**并反复改到好看为止。

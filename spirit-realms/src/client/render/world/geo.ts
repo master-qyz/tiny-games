@@ -1,7 +1,9 @@
 /** 程序化几何构建器：带变换栈、顶点色、aux 通道的可增长缓冲；构件/植被/远景共用 */
 import * as THREE from 'three';
 import { clamp, hash2 } from '../../../shared/math';
+import { type Cell, cellUV } from './paint';
 import { enc } from './shared';
+import { stone } from './stone';
 
 export type P3 = [number, number, number];
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _t = new THREE.Vector3(), _m = new THREE.Matrix4(), cc = new THREE.Color();
@@ -11,7 +13,7 @@ const ICO = (() => { const t = (1 + Math.sqrt(5)) / 2, l = Math.hypot(1, t), V =
 export class Geo {
   p = new Float32Array(3072); nr = new Int8Array(4096); c = new Uint8Array(4096); a = new Uint8Array(4096); n = 0;
   m = new THREE.Matrix4(); private st: THREE.Matrix4[] = []; private r = 1; private g = 1; private b = 1; glow = 0; mat = 0; phase = 0; sway = 0; ao = 1; /** 1=远景简模：各图元自动减面（团块降一级、旋成体减边、盒子去倒角） */ lod: 0 | 1 = 0;
-  /** 竖直渐变：局部 y 从 y0 到 y1，亮度 k0→k1 */ grad: [number, number, number, number] | null = null; private vary = 0; private vs = 0;
+  /** 竖直渐变：局部 y 从 y0 到 y1，亮度 k0→k1 */ grad: [number, number, number, number] | null = null; private vary = 0; private vs = 0; /** 图集坐标（用到叶片卡才有；0,0 表示实心） */ uv: Float32Array | null = null; private cu = 0; private cv = 0;
   push(x = 0, y = 0, z = 0, ry = 0, s: number | P3 = 1, rx = 0, rz = 0) { this.st.push(this.m.clone()); _s.set(...(typeof s === 'number' ? [s, s, s] as P3 : s)); this.m.multiply(_m.compose(_t.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s)); return this; }
   pop() { this.m.copy(this.st.pop()!); return this; }
   /** 设置颜色；k 亮度倍率 */
@@ -20,6 +22,7 @@ export class Geo {
   jitter(v: number) { this.vary = v; return this; }
   private vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, k: number) {
     if ((this.n + 1) * 3 > this.p.length) { const g = <T extends Float32Array | Int8Array | Uint8Array>(o: T): T => { const q = new (o.constructor as new (n: number) => T)(o.length * 2); q.set(o as never); return q; }; this.p = g(this.p); this.nr = g(this.nr); this.c = g(this.c); this.a = g(this.a); }
+    if (this.uv) { if ((this.n + 1) * 2 > this.uv.length) { const q = new Float32Array(this.uv.length * 2); q.set(this.uv); this.uv = q; } this.uv[this.n * 2] = this.cu; this.uv[this.n * 2 + 1] = this.cv; }
     const i = this.n * 3, q = this.n * 4; if (this.grad) { const [y0, y1, k0, k1] = this.grad; k *= k0 + (k1 - k0) * clamp((y - y0) / (y1 - y0), 0, 1); } _v.set(x, y, z).applyMatrix4(this.m); this.p[i] = _v.x; this.p[i + 1] = _v.y; this.p[i + 2] = _v.z; this.nr[q] = nx * 127; this.nr[q + 1] = ny * 127; this.nr[q + 2] = nz * 127;
     this.c[q] = enc(this.r * k); this.c[q + 1] = enc(this.g * k); this.c[q + 2] = enc(this.b * k); this.c[q + 3] = this.glow * 255; this.a[q] = this.mat; this.a[q + 1] = this.ao * 255; this.a[q + 2] = this.phase * 255; this.a[q + 3] = this.sway * 255; this.n++;
   }
@@ -29,6 +32,14 @@ export class Geo {
     const x = this.nm(...n), y = nb ? this.nm(...nb) : x, z = nc ? this.nm(...nc) : x; this.vert(...a, ...x, k); this.vert(...b, ...y, k); this.vert(...c, ...z, k); return this;
   }
   quad(a: P3, b: P3, c: P3, d: P3) { const v = this.vary, k = this.vs; this.tri(a, b, c); if (v) this.vs = k; this.tri(a, c, d); return this; }
+  /** 叶片卡：图集里一格贴在四边形上。底边中点 (x,y,z)，朝向 ry，向外倾 lean 弧度；m0/m1 为根/尖的 mat；v0,v1 取格子的一段；seg=2 时上半段再弯 bend。nc 给出球心则法线朝外，否则朝上 */
+  card(cell: Cell, x: number, y: number, z: number, w: number, h: number, ry: number, o: { lean?: number; m0?: number; m1?: number; v0?: number; v1?: number; bend?: number; nc?: P3; k0?: number; k1?: number } = {}) {
+    this.uv ??= new Float32Array(this.nr.length / 2); const c = Math.cos(ry), s = Math.sin(ry), mt = this.mat, m0 = o.m0 ?? mt, m1 = o.m1 ?? m0, v0 = o.v0 ?? 0, v1 = o.v1 ?? 1, S = o.bend ? 2 : 1, k0 = o.k0 ?? 1, k1 = o.k1 ?? k0; let px = x, py = y, pz = z, a = o.lean ?? 0;
+    for (let i = 0; i < S; i++) {
+      const L = h / S, qx = px + s * Math.sin(a) * L, qy = py + Math.cos(a) * L, qz = pz + c * Math.sin(a) * L, t0 = i / S, t1 = (i + 1) / S, V = (sd: number, t: number, bx: number, by: number, bz: number) => { const X = bx + c * w / 2 * sd, Z = bz - s * w / 2 * sd, uv = cellUV(cell, (sd + 1) / 2, v0 + (v1 - v0) * t), n = o.nc ? this.nm(X - o.nc[0], by - o.nc[1], Z - o.nc[2]) : this.nm(0, 1, 0); this.cu = uv[0]; this.cv = uv[1]; this.mat = m0 + (m1 - m0) * t; this.vert(X, by, Z, ...n, k0 + (k1 - k0) * t); };
+      V(-1, t0, px, py, pz); V(1, t0, px, py, pz); V(1, t1, qx, qy, qz); V(-1, t0, px, py, pz); V(1, t1, qx, qy, qz); V(-1, t1, qx, qy, qz); px = qx; py = qy; pz = qz; a += o.bend ?? 0;
+    } this.mat = mt; this.cu = this.cv = 0; return this;
+  }
   /** 双面四边形 */
   sheet(a: P3, b: P3, c: P3, d: P3) { return this.quad(a, b, c, d).quad(d, c, b, a); }
   /** 倒角盒：中心 (x,z)、底 y、宽高深、倒角 e；top/bot=false 省略面 */
@@ -58,6 +69,10 @@ export class Geo {
     const f = (p: P3): P3 => { const h = hash2(Math.round(p[0] * 97) + Math.round(p[2] * 53) * 131, Math.round(p[1] * 71), seed), k = 1 + (h - 0.5) * 2 * noise; return [x + p[0] * rx * k, y + Math.max(cut, p[1] * k) * ry, z + p[2] * rz * k]; }, N = (p: P3): P3 => [p[0] / rx, p[1] / ry, p[2] / rz];
     for (const [a, b, c] of ICO[this.lod ? Math.max(0, detail - 1) : detail]) flat ? this.tri(f(a), f(b), f(c)) : this.tri(f(a), f(b), f(c), N(a), N(b), N(c)); return this;
   }
+  /** 倒角岩石：半径 rx/ry/rz，cuts 刀数（越多越碎） */
+  rock(x: number, y: number, z: number, rx: number, ry: number, rz: number, seed = 1, cuts = 12) {
+    const s = stone(seed % 29, this.lod ? 7 : cuts, this.lod ? 0 : 0.1), P = s.p, N = s.n; for (let i = 0; i < P.length; i += 3) this.vert(x + P[i] * rx, y + P[i + 1] * ry, z + P[i + 2] * rz, ...this.nm(N[i] / rx, N[i + 1] / ry, N[i + 2] / rz), s.k[i / 3]); return this;
+  }
   /** 沿折线的管 */
   tube(pts: P3[], rad: number[] | number, seg = 6, flat = true) {
     if (this.lod) seg = Math.max(3, Math.ceil(seg * 0.6));
@@ -67,7 +82,7 @@ export class Geo {
   }
   build(o: { up?: boolean } = {}): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(), n = this.n; g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, n * 3), 3)); const N = this.nr.slice(0, n * 4); if (o.up) for (let i = 0; i < n; i++) { N[i * 4] *= 0.35; N[i * 4 + 1] = 110; N[i * 4 + 2] *= 0.35; } g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true));
-    g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, n * 4), 4, true)); g.setAttribute('aux', new THREE.BufferAttribute(this.a.slice(0, n * 4), 4, true)); g.computeBoundingSphere(); return g;
+    g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, n * 4), 4, true)); g.setAttribute('aux', new THREE.BufferAttribute(this.a.slice(0, n * 4), 4, true)); if (this.uv) g.setAttribute('cuv', new THREE.BufferAttribute(this.uv.slice(0, n * 2), 2)); g.computeBoundingSphere(); return g;
   }
 }
 const cc2 = new THREE.Color(), cc3 = new THREE.Color();

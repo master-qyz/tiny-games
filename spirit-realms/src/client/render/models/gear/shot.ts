@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import type { ActiveSlot, WeaponType } from '../../../../shared/types';
 import { createGearModel } from '../gear';
-import { HUMAN_BONES, Skel } from '../human/rig';
+import { Skel } from '../human/rig';
 import { newEnv } from './anim';
 import { Inst } from './mat';
 import { Rig, cyl, loft, mix, sph, type Blueprint, type V3 } from './mesh';
-import { ringAt, wArm, wTorso } from '../human/body';
+import { SUIT_BONES, ringAt, wArm, wTorso } from '../human/old';
 
 /** 单件摆放：[斜置, 侧转, 俯仰, x, y, z] */
 type Lay = [number, number, number, number?, number?, number?];
@@ -22,7 +22,7 @@ const lay = (o: THREE.Object3D, [t, y, x, px = 0, py = 0, pz = 0]: Lay) => { o.q
 /** 人台：躯干、颈与双臂；head 时补一枚素首(给带兜帽的甲) */
 const dummies = new Map<string, Blueprint>();
 const dummy = (c: string, head: boolean): Blueprint => {
-  const k = c + head, h = dummies.get(k); if (h) return h; const b = new Rig(HUMAN_BONES), hi = mix(c, '#ffffff', 0.22);
+  const k = c + head, h = dummies.get(k); if (h) return h; const b = new Rig(SUIT_BONES), hi = mix(c, '#ffffff', 0.22);
   b.put(loft([0.8, 0.86, 0.93, 1, 1.1, 1.19, 1.245, 1.282, 1.31, 1.335].map(y => ringAt(y, 0.002, 14))), [c, hi], { skin: wTorso }); b.put(cyl(0.04, 0.046, 0.075, 9), hi, { p: [0, 1.3, -0.008], skin: () => [['neck', 1]] }); if (head) b.put(sph(0.142, 0.16, 0.146, 14, 10), [c, hi], { p: [0, 1.548, 0.004], skin: () => [['head', 1]] });
   for (const [s, q] of [['L', 1], ['R', -1]] as const) b.put(loft([[1.29, 0.02, -0.034], [1.28, 0.038, -0.02], [1.25, 0.048, -0.006], [1.13, 0.044, 0], [1, 0.04, 0], [0.9, 0.036, 0], [0.8, 0.03, 0]].map(([y, r, d]) => Array.from({ length: 9 }, (_, i) => { const a = -(i / 9) * 6.2832; return [(0.156 + d) * q + Math.sin(a) * r, y, -0.008 + Math.cos(a) * r] as V3; }))), [c, hi], { skin: wArm(s) });
   const o = b.build(); dummies.set(k, o); if (dummies.size > 24) { const [f, x] = dummies.entries().next().value!; x.solid?.dispose(); dummies.delete(f); } return o;

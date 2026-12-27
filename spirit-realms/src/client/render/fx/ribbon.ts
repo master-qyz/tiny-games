@@ -1,6 +1,6 @@
 /** 面向镜头的条带批次：弹道拖尾、光束、闪电、鞭影。每帧重建，单个 draw call。 */
 import * as THREE from 'three';
-import { FRAG, LAYER, ORDER, OUT, VERT, fxMat, type Col } from './gl';
+import { FRAGF, LAYER, ORDER, OUTF, VERT, fxMat, type Col } from './gl';
 import { G } from './clarity';
 import { hash2 } from '../../../shared/math';
 /** 条带纹理：soft 柔光 core 亮芯 streak 流纹 beam 能量束 crisp 锐边 dark 暗墨 vine 藤 */
@@ -12,7 +12,7 @@ export class Ribbons {
   constructor(private max = 9000) {
     this.d = new Float32Array(max * F); this.ix = new Uint16Array(max * 3);
     this.buf = new THREE.InterleavedBuffer(this.d, F); this.buf.setUsage(THREE.DynamicDrawUsage); const g = this.geo; g.setAttribute('position', new THREE.InterleavedBufferAttribute(this.buf, 3, 0)); g.setAttribute('aU', new THREE.InterleavedBufferAttribute(this.buf, 3, 3)); g.setAttribute('aC', new THREE.InterleavedBufferAttribute(this.buf, 4, 6)); g.setAttribute('aS', new THREE.InterleavedBufferAttribute(this.buf, 2, 10)); const i = new THREE.BufferAttribute(this.ix, 1); i.setUsage(THREE.DynamicDrawUsage); g.setIndex(i); g.setDrawRange(0, 0);
-    this.mesh = new THREE.Mesh(g, fxMat(`${VERT}attribute vec3 aU;attribute vec4 aC;attribute vec2 aS;varying vec3 vU;varying vec4 vC;varying vec2 vS;void main(){vU=aU;vC=aC;vS=aS;vec4 mv=viewMatrix*vec4(position,1.);vFog=-mv.z;gl_Position=projectionMatrix*mv;}`, `${FRAG}varying vec3 vU;varying vec4 vC;varying vec2 vS;
+    this.mesh = new THREE.Mesh(g, fxMat(`${VERT}attribute vec3 aU;attribute vec4 aC;attribute vec2 aS;varying vec3 vU;varying vec4 vC;varying vec2 vS;void main(){vU=aU;vC=aC;vS=aS;vec4 mv=viewMatrix*vec4(position,1.);haze(-mv.z,-mv.z);gl_Position=projectionMatrix*mv;}`, `${FRAGF}varying vec3 vU;varying vec4 vC;varying vec2 vS;
 void main(){int st=int(vS.x+.5);float add=vS.y,x=vU.x,y=vU.y,d=abs(y),T=uTime;vec3 c=vC.rgb;float a=vC.a;
  if(st==0)a*=pow(1.-d,1.8);
  else if(st==1){float k=smoothstep(.42,.12,d);c=mix(c,vec3(1.),k*.9);a*=pow(1.-d,1.6)*.75+k;}
@@ -23,7 +23,7 @@ void main(){int st=int(vS.x+.5);float add=vS.y,x=vU.x,y=vU.y,d=abs(y),T=uTime;ve
  else if(st==6){float l=.65+.45*sin(x*9.);c*=l*(.65+.6*(1.-d));a*=smoothstep(1.,.86,d);}
  else if(st==7){float h=y*.5+.5+nz(vec2(x*.1-T*.6,.3)).r*.12;vec3 r=.55+.45*cos(6.2832*(h*.85+vec3(0.,.33,.67)));c=mix(r,vec3(1.),smoothstep(.35,0.,d)*.35);a*=smoothstep(1.,.7,d)*.8;}
  else{float n=nz(vec2(x*.14-T*1.3,y*.3)).r;c=mix(c,vec3(1.),smoothstep(.58,.72,n)*.7+smoothstep(.75,.95,d)*.4);a*=smoothstep(1.,.85,d)*(.6+.4*n);}
- a=sat(a);if(a<.004)discard;${OUT}}`)); this.mesh.frustumCulled = false; this.mesh.renderOrder = ORDER(30); this.mesh.name = LAYER.foe ? 'fx-foe-ribbons' : 'fx-ribbons';
+ a=sat(a);if(a<.004)discard;${OUTF}}`)); this.mesh.frustumCulled = false; this.mesh.renderOrder = ORDER(30); this.mesh.name = LAYER.foe ? 'fx-foe-ribbons' : 'fx-ribbons';
   }
   begin(style: number, add: number, uv0 = 0) { this.n = 0; this.st = style; this.add = add; this.uv0 = uv0; }
   pt(x: number, y: number, z: number, w: number, r: number, g: number, b: number, a: number) { if (this.n >= 256) return; const o = this.n++ * 8, P = this.P; P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = w; P[o + 4] = r; P[o + 5] = g; P[o + 6] = b; P[o + 7] = a * G.cx.a; }

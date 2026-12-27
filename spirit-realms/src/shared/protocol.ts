@@ -41,6 +41,7 @@ export type Cmd =
   | { c: 'chat'; text: string } | { c: 'emote'; id: string }
   | { c: 'ping3d'; x: number; y: number; z: number; kind: string }        // 队友标记
   | { c: 'tutorial'; step: number }
+  | { c: 'seek'; item: string }                                           // 打听本界最近一处采得到 item 的资源点（视野内找不到时才问）
   | { c: 'save' } | { c: 'cheat'; cmd: string };                          // cheat 仅单机调试
 export type MoveAnim = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'glide' | 'swim' | 'dodge';
 
@@ -137,6 +138,7 @@ export type SMsg =
   | { m: 'loot'; items: ItemStack[] }                                                                 // 右侧拾取提示
   | { m: 'open'; ui: string; id?: number; data?: unknown }                                            // 打开界面：chest/station/npc/gate/altar/rift/nest/pillar/ranch/market/search；chest 的 data={items,slots,sync}，sync=true 仅刷新已打开的箱子
   | { m: 'dialog'; npc: string; lines: string[]; quests: { id: string; state: 'new' | 'active' | 'ready' }[]; shop: boolean; id: number }
+  | { m: 'seek'; item: string; def?: string; x?: number; z?: number; wait?: number }                  // seek 的答复：def 缺省=本界没有；wait=还要几秒才长好
   | { m: 'chat'; from: string; text: string; sys?: boolean }
   | { m: 'party'; p: { id: number; pid: string; name: string; lv: number; hp: number; world: string; x: number; z: number; downed?: boolean; ping?: number }[] }
   | { m: 'realmEnd'; r: RealmResult }

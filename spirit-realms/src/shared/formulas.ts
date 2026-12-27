@@ -1,5 +1,5 @@
 /** 数值公式的唯一来源 */
-import type { BeastInst, SpeciesDef, Element, StatMods, StatKey } from './types';
+import type { BeastInst, SpeciesDef, Element, StatMods, StatKey, StatusId } from './types';
 import { clamp } from './math';
 
 export const xpToNext = (lv: number) => Math.round(40 + 22 * lv + 6 * lv * lv);
@@ -27,6 +27,16 @@ export const MASTERY_NEED = [0, 150, 600];
 export function captureChance(base: number, hp: number, lvGap: number, talismanMul: number, extra: number) {
   const hpF = 1 - hp * 0.85;
   return clamp(base * hpF * 2.2 * talismanMul * (1 - clamp(lvGap, 0, 20) * 0.035) + extra, 0.01, 0.98);
+}
+/** 控制类状态对结契的加成，取最高一项 */
+const BOND_CTRL: [StatusId, number][] = [['float', 0.2], ['sleep', 0.16], ['frozen', 0.13], ['charm', 0.14], ['stun', 0.08], ['timestop', 0.1], ['root', 0.05], ['fear', 0.03]];
+/** 一次结契的全部条件。hp=剩余生命比例；gap=灵兽高出灵师的等级；mods=灵师的结契加成；more=灵兽身上的结契加成（迷醉、泡牢、南柯）；rare=精英或异变；submit=界主臣服 */
+export interface BondOdds { base: number; mul: number; hp: number; gap: number; st: (id: StatusId) => boolean; mods?: number; rare?: boolean; asleep?: boolean; behind?: boolean; hidden?: boolean; tame?: number; more?: number; extra?: number; submit?: boolean; pity?: number }
+/** 结契成功率：模拟层掷骰与界面显示共用此式，玩家看到多少就是多少。界主臣服时按 base，每次失败 +6% */
+export function bondOdds(o: BondOdds): number {
+  const m = o.mul * (1 + Math.max(-0.5, o.mods ?? 0)); if (o.submit) return clamp(o.base * m + (o.extra ?? 0) + (o.pity ?? 0) * 0.06, 0.02, 0.98);
+  let k = 0; for (const [id, v] of BOND_CTRL) if (v > k && o.st(id)) k = v; if (o.asleep) k = Math.max(k, 0.1); if (o.behind) k += 0.1; if (o.hidden) k += 0.05;
+  return captureChance(o.base * (o.rare ? 0.75 : 1), clamp(o.hp, 0, 1), o.gap, m, Math.min(0.3, k) + (o.more ?? 0) + (o.tame ?? 0) / 400 + (o.extra ?? 0));
 }
 export const addMods = (into: StatMods, m?: StatMods, k = 1): StatMods => { if (m) for (const key in m) { const s = key as StatKey; into[s] = (into[s] ?? 0) + (m[s] ?? 0) * k; } return into; };
 

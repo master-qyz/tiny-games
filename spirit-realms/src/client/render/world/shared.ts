@@ -1,6 +1,7 @@
 /** 世界渲染共用：噪声贴图、全局 uniform、着色器片段、材质注入工具 */
 import * as THREE from 'three';
 import { Rng, clamp } from '../../../shared/math';
+import { LUX } from './shading';
 
 /** 可平铺的噪声贴图：R=大尺度云状 G=细碎云状 B=细胞距离(蓬松/斑点) A=细胞边缘(裂纹/焦散) */
 let noiseTex: THREE.DataTexture | null = null; export let noiseData: Uint8Array = new Uint8Array(0); export const NOISE_N = 256;
@@ -31,7 +32,7 @@ export function makeUniforms() {
     /** xy=风向 z=强度 w=阵风相位 */ uWind: { value: new THREE.Vector4(0.8, 0.6, 1, 0) }, uFocus: { value: new THREE.Vector3() },
     uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uSunCol: { value: new THREE.Color() }, /** 朝上白面的受光(线性) */ uLit: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() },
     uFogC: { value: new THREE.Color() }, uSkyTop: { value: new THREE.Color() }, uSkyLow: { value: new THREE.Color() }, uFogR: { value: new THREE.Vector2(60, 260) },
-    uNight: { value: 0 }, uDay: { value: 1 }, uDusk: { value: 0 }, uSnow: { value: 0 }, uWet: { value: 0 }, uCloud: { value: 0.35 }, uFlash: { value: 0 },
+    uNight: { value: 0 }, uDay: { value: 1 }, uDusk: { value: 0 }, uSnow: { value: 0 }, uWet: { value: 0 }, uCloud: { value: 0.35 }, uFlash: { value: 0 }, ...LUX,
   };
 }
 export type Uni = ReturnType<typeof makeUniforms>;

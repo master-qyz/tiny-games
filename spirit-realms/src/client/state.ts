@@ -13,7 +13,7 @@ export interface CEnt { id: number; v: EntView; x: number; y: number; z: number;
 export interface WorldInfo { key: string; def: WorldDef; seed: number; tier: number; terrain: Terrain; cols: ColliderSet; weather: WeatherId }
 type Ev = {
   world: WorldInfo; add: CEnt; upd: CEnt; del: CEnt; fx: FxEvent; move: Extract<SMsg, { m: 'move' }>; impulse: Extract<SMsg, { m: 'impulse' }>; toast: Extract<SMsg, { m: 'toast' }>; loot: ItemStack[];
-  open: Extract<SMsg, { m: 'open' }>; dialog: Extract<SMsg, { m: 'dialog' }>; realmEnd: RealmResult; discover: Extract<SMsg, { m: 'discover' }>; kick: string; welcome: Extract<SMsg, { m: 'welcome' }>; chat: Extract<SMsg, { m: 'chat' }>;
+  open: Extract<SMsg, { m: 'open' }>; dialog: Extract<SMsg, { m: 'dialog' }>; realmEnd: RealmResult; discover: Extract<SMsg, { m: 'discover' }>; kick: string; welcome: Extract<SMsg, { m: 'welcome' }>; chat: Extract<SMsg, { m: 'chat' }>; seek: Extract<SMsg, { m: 'seek' }>;
 };
 const DELAY = 0.1;
 export class Store {
@@ -37,6 +37,8 @@ export class Store {
   ping = signal(0); /** 联机时已有几秒收不到服务器消息，0=正常 */ quiet = signal(0);
   /** 当前选中的快捷栏格（-1=空手，左键用灵兵）：输入模块与 HUD 共同读写 */
   hotSel = signal(-1);
+  /** 眼下目标要采的资源点 id 与原料（指引写入）：场景里给这些资源点添光圈，小地图画点 */
+  want: { item: string; ids: readonly string[]; /** 同一件事里还缺的别的原料：走到跟前也标出来，先遇见草丛就先割草 */ also?: readonly string[] } | null = null;
   /** 最近一次自动保存的时间戳(ms) */
   savedAt = signal(0);
   private hs: { [K in keyof Ev]?: ((e: Ev[K]) => void)[] } = {};
@@ -74,7 +76,7 @@ export class Store {
       case 'move': this.emit('move', m); break; case 'impulse': this.emit('impulse', m); break;
       case 'toast': this.emit('toast', m); break; case 'loot': this.emit('loot', m.items); break; case 'open': this.emit('open', m); break; case 'dialog': this.emit('dialog', m); break;
       case 'chat': this.chat.value = [...this.chat.value.slice(-60), { from: m.from, text: m.text, sys: m.sys, at: Date.now() }]; this.emit('chat', m); break;
-      case 'party': this.party.value = m.p; break; case 'realmEnd': this.emit('realmEnd', m.r); break; case 'discover': this.emit('discover', m); break;
+      case 'party': this.party.value = m.p; break; case 'realmEnd': this.emit('realmEnd', m.r); break; case 'discover': this.emit('discover', m); break; case 'seek': this.emit('seek', m); break;
       case 'pong': this.ping.value = Math.round(performance.now() - m.t); break; case 'kick': this.emit('kick', m.why); break; case 'saved': this.savedAt.value = Date.now(); break;
     }
   }

@@ -74,3 +74,14 @@ rewind 时钟倒转并残影回退（玩家位置由 impulse blink 下发）· m
 
 ## 6. 状态的常驻表现（EntView.st）
 burn 火苗 · poison 绿泡 · bleed 血滴 · shock 电弧 · slow 蓝足印 · root 藤蔓缠足 · stun 星星 · frozen 冰块包裹（停止动画）· sleep Zzz · blind 墨斑 · fear 惊叹 · charm 爱心 · float 离地 1.8m 气泡 · mark 破绽准星 · armorBreak 裂甲 · weaken 灰罩 · silence 封字 · haste 风痕 · regen 绿光 · might 红光 · fortify 石肤 · focus 蓝眼 · stealth 半透明（敌方看不见，队友半透明）· lucky 金星 · invuln 金边 · reflect 棱镜壳 · rebirth 凤羽 · overclock 齿轮 · farsight 鹰眼 · timestop 灰阶静止。`EntView.au` 为当前附着元素，建议在血条旁画小图标，提示可触发的反应。
+
+## 绘制预算（改特效前先看）
+混战掉帧的主因是**过绘制**：大片半透明层层叠加，每个像素重复上色十几遍。规则都在 `src/client/render/fx/`：
+- **预算** `budget.ts` + `kit.ts` 的 `CFG`：贴花、体积壳、粒子各有占屏总额（屏高²），按「自己刚放的 → 自己的 → 敌方 → 队友」分配，分不到的淡出停画。`hard` 的（预警圆/扇/线、敌方区域地面、弹体、光束、环绕物、陷阱、捕捉法阵）不参与，永远画全——新增会伤人的东西记得置 `hard`。
+- **只画看得见的那一块**：冲击环走 `Rings`（只有一圈带子）；粒子与精灵按贴图裁成八边形；贴花网格按圆/扇裁；球、罩、柱只画一面，由着色器补上另一面的亮度；透明度为 0 的在顶点阶段丢弃。
+- **片元便宜**：雾、调色板、让路淡出在顶点里算好用 `flat`/`varying` 传下来；只有条带和实体造型（跨度大）逐像素算。
+- **负载调节** `Governor`：打斗中低于 45 帧先收紧特效预算（两秒内到底），仍不够才轮到动态分辨率；自动化浏览器里不启用。
+- **开打不许现编译、现捏**：造型几何与常用字在落幕时备好（`Kit.prime`）；灵兽、人物、灵装、掉落物的材质各留一份常驻（`render/warm.ts`），否则最后一只被打倒时程序被释放，下一只出现又要编译。新增一类角色材质时加到那里。
+- **飘字图集**按格增量上传，不要整张 `needsUpdate`。
+
+量：`E2E_QUALITY=low node tests/e2e/perf.mjs fx`（过绘制、战斗中新编译的着色器、上传量、每帧脚本 CPU、长卡，超预算即失败）；规则的单测在 `tests/fx.test.ts`；陈列页 `dev/fx.html?man=1` 里 `lab.stress()` 是同一套八怪围攻，配 `tests/e2e/fxmeter.mjs` 的 `__fxm.fill/cost/gpu` 可看每类特效各占多少。

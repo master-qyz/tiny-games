@@ -1,15 +1,28 @@
-/** 地面贴花：所有贴花合并为一个动态网格(1 draw call)，顶点投影到地形高度；参数经浮点纹理传入，图案在片元内程序化绘制。 */
+/**
+ * 地面贴花：所有贴花合并为一个动态网格(1 draw call)，顶点投影到地形高度；参数经浮点纹理传入，图案在片元内程序化绘制。
+ * 网格按外形裁好：圆的铺成圆盘，扇形预警只铺扇面，方格四角与扇外的空白不再占填充；看不见的(淡没了、被并掉的)在顶点阶段就丢弃。
+ * 冲击环是数量最多、面积最大的一类，却只有一圈细边看得见，单独走 Rings，只画那一圈。
+ */
 import * as THREE from 'three';
-import { FRAG, LAYER, ORDER, OUT, U, VERT, fxMat, type Col } from './gl';
+import { FRAG, LAYER, ORDER, OUT, U, VERT, VIEW, fxMat, type Col } from './gl';
 import { G, type Cx } from './clarity';
 export const DT = {
   shock: 0, circle: 1, cone: 2, line: 3, fire: 4, ice: 5, water: 6, rune: 7, vortex: 8, ink: 9, stars: 10, clock: 11, crack: 12, carpet: 13, scan: 14, scorch: 15, magnet: 16, web: 17, sun: 18, grey: 19, sound: 20, sand: 21, glow: 22, volt: 23, lava: 24, mire: 25, gears: 26, tide: 27, spore: 28, wind: 29,
 } as const;
 export type DecalType = (typeof DT)[keyof typeof DT];
 /** 一枚贴花；修改字段即生效，改位置/尺寸/朝向后置 dirty */
-export interface Decal { type: number; x: number; y: number; z: number; hx: number; hz: number; rot: number; c: Col; a: number; k: number; seed: number; foe: number; p1: number; p2: number; dirty: boolean; idx: number; lift: number; cx: Cx; own: Decals; born: number }
+export interface Decal { type: number; x: number; y: number; z: number; hx: number; hz: number; rot: number; c: Col; a: number; k: number; seed: number; foe: number; p1: number; p2: number; dirty: boolean; idx: number; lift: number; cx: Cx; own: { free(d: Decal): void }; born: number; /** 预算给的显隐 0..1 与目标 */ vis: number; want: number; rank: number; /** 危险范围：任何时候都不减 */ hard: boolean }
+/** 预警(圆/扇/线) */
+export const isWarn = (t: number) => t >= 1 && t <= 3;
+/** 新贴花的公共初值 */
+const fresh = (type: number, x: number, y: number, z: number, hx: number, hz: number, rot: number, c: Col, idx: number, own: Decal['own']): Decal => ({ type, x, y, z, hx, hz, rot, c, a: 1, k: 0, seed: Math.random() * 40, foe: 0, p1: 0, p2: 0, dirty: true, idx, lift: 0, born: U.uTime.value, cx: G.cx, own, vis: 1, want: 1, rank: 0, hard: isWarn(type) });
+/** 贴花占屏量(屏高²)的估计：越平视越扁，越近越大 */
+export function decalArea(d: Decal) { const dx = d.x - VIEW.x, dy = VIEW.y - d.y, dz = d.z - VIEW.z, R = Math.max(d.hx, d.hz), D2 = Math.max(1, dx * dx + dy * dy + dz * dz), D = Math.sqrt(D2), A = d.type === 3 ? 4 * d.hx * d.hz : d.type === 2 ? d.p1 * R * R : Math.PI * d.hx * d.hz; return Math.min(1, A * VIEW.f * VIEW.f / D2 * Math.min(1, Math.max(0.08, dy / D))); }
 export type HeightFn = (x: number, z: number, y: number) => number;
 const TEX = 5;
+/** 方格 (u,v) → 贴花面内坐标(-1..1)。与着色器里的 lay 必须一致 */
+const lay = (u: number, v: number, d: Decal, N: number, o: [number, number]) => { if (d.type === 3) { o[0] = u; o[1] = v; } else if (d.type === 2) { const r = (v + 1) / 2 / Math.cos(d.p1 / N), a = u * d.p1; o[0] = Math.sin(a) * r; o[1] = Math.cos(a) * r; } else { o[0] = u * Math.sqrt(1 - v * v / 2) * 1.012; o[1] = v * Math.sqrt(1 - u * u / 2) * 1.012; } };
+const UV: [number, number] = [0, 0];
 export class Decals {
   readonly max: number; private N: number; private vpd: number; private ipd: number; private pos: THREE.BufferAttribute; private geo = new THREE.BufferGeometry(); private tex: THREE.DataTexture; private data: Float32Array; live: Decal[] = []; mesh: THREE.Mesh; private hi = 0;
   constructor(max: number, N: number, private ground: HeightFn) {
@@ -18,30 +31,31 @@ export class Decals {
     this.pos = new THREE.BufferAttribute(P, 3); this.pos.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute('position', this.pos); this.geo.setAttribute('auv', new THREE.BufferAttribute(uv, 3)); this.geo.setIndex(new THREE.BufferAttribute(ix, 1)); this.geo.setDrawRange(0, 0);
     this.data = new Float32Array(TEX * max * 4); this.tex = new THREE.DataTexture(this.data, TEX, max, THREE.RGBAFormat, THREE.FloatType); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.tex.needsUpdate = true;
     this.mesh = new THREE.Mesh(this.geo, fxMat(`${VERT}
-attribute vec3 auv;uniform highp sampler2D uData;varying vec2 vP;flat varying vec4 vA,vB,vX;flat varying vec3 vC1,vC2,vC3;uniform vec3 uPal[96];
-void main(){int d=int(auv.z+.5);vA=texelFetch(uData,ivec2(0,d),0);vB=texelFetch(uData,ivec2(1,d),0);vX=texelFetch(uData,ivec2(2,d),0);int c=int(vB.x+.5)*3;vC1=uPal[c];vC2=uPal[c+1];vC3=uPal[c+2];vP=auv.xy;
- vec4 mv=viewMatrix*vec4(position,1.);float l=length(mv.xyz);vFog=l;mv.xyz*=1.-min(.12,(.1+.012*l+vX.z)/l);gl_Position=projectionMatrix*mv;}`, `${FRAG}${GLSL}`, { side: THREE.DoubleSide }, { uData: { value: this.tex } }));
+attribute vec3 auv;uniform highp sampler2D uData;varying vec2 vP;flat varying vec4 vA,vB,vX;flat varying vec3 vC1,vC2,vC3;uniform vec3 uPal[96];uniform float uGrid;
+vec2 lay(vec2 u,int t,float h){if(t==3)return u;if(t==2){float r=(u.y+1.)*.5/cos(h/uGrid),a=u.x*h;return vec2(sin(a),cos(a))*r;}return u*sqrt(1.-u.yx*u.yx*.5)*1.012;}
+void main(){int d=int(auv.z+.5);vA=texelFetch(uData,ivec2(0,d),0);if(vA.z<.004){gl_Position=vec4(2.,2.,2.,1.);return;}vB=texelFetch(uData,ivec2(1,d),0);vX=texelFetch(uData,ivec2(2,d),0);int c=int(vB.x+.5)*3;vC1=uPal[c];vC2=uPal[c+1];vC3=uPal[c+2];vP=lay(auv.xy,int(vA.x+.5),vX.x);
+ vec4 mv=viewMatrix*vec4(position,1.);float l=length(mv.xyz);haze(l,-mv.z);mv.xyz*=1.-min(.12,(.1+.012*l+vX.z)/l);gl_Position=projectionMatrix*mv;}`, `${FRAG}${GLSL}`, { side: THREE.DoubleSide }, { uData: { value: this.tex }, uGrid: { value: N } }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = ORDER(12); this.mesh.name = LAYER.foe ? 'fx-foe-decals' : 'fx-decals';
   }
   add(type: number, x: number, y: number, z: number, hx: number, hz: number, rot: number, c: Col): Decal {
-    if (this.live.length >= this.max) this.evict(); const d: Decal = { type, x, y, z, hx, hz, rot, c, a: 1, k: 0, seed: Math.random() * 40, foe: 0, p1: 0, p2: 0, dirty: true, idx: this.live.length, lift: 0, born: U.uTime.value, cx: G.cx, own: this }; this.live.push(d); return d;
+    if (this.live.length >= this.max) this.evict(); const d = fresh(type, x, y, z, hx, hz, rot, c, this.live.length, this); this.live.push(d); return d;
   }
   /** 满员时让出最不显眼的一枚。预警(1~3)最后才动；刚登记的还没淡入，透明度是 0，不能当成不显眼 */
   private evict() {
-    let b = this.live[0], m = 1e9; const t = U.uTime.value; for (const q of this.live) { const v = (q.type >= 1 && q.type <= 3 ? 100 : 0) + (q.cx.a < 0.02 ? 0 : t - q.born < 0.2 ? 2 : q.a * q.cx.a); if (v < m) { m = v; b = q; } } this.free(b);
+    let b = this.live[0], m = 1e9; const t = U.uTime.value; for (const q of this.live) { const v = (isWarn(q.type) ? 100 : q.hard ? 50 : 0) + (q.cx.a * q.vis < 0.02 ? 0 : t - q.born < 0.2 ? 2 : q.a * q.cx.a); if (v < m) { m = v; b = q; } } this.free(b);
   }
-  free(d: Decal): void { if (d.own !== this) return d.own.free(d); const i = d.idx; if (i < 0 || this.live[i] !== d) return; const e = this.live.pop()!; if (e !== d) { this.live[i] = e; e.idx = i; const n = this.vpd * 3, a = this.pos.array as Float32Array; a.copyWithin(i * n, this.live.length * n, (this.live.length + 1) * n); this.pos.addUpdateRange(i * n, n); this.pos.needsUpdate = true; } d.idx = -1; }
+  free(d: Decal): void { if ((d.own as unknown) !== this) return d.own.free(d); const i = d.idx; if (i < 0 || this.live[i] !== d) return; const e = this.live.pop()!; if (e !== d) { this.live[i] = e; e.idx = i; const n = this.vpd * 3, a = this.pos.array as Float32Array; a.copyWithin(i * n, this.live.length * n, (this.live.length + 1) * n); this.pos.addUpdateRange(i * n, n); this.pos.needsUpdate = true; } d.idx = -1; }
   private project(d: Decal) {
     const w = this.N + 1, a = this.pos.array as Float32Array, s = Math.sin(d.rot), c = Math.cos(d.rot), g = this.ground; let o = d.idx * this.vpd * 3; const o0 = o;
-    for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const u = (i / this.N * 2 - 1) * d.hx, v = (j / this.N * 2 - 1) * d.hz, x = d.x + c * u + s * v, z = d.z - s * u + c * v; a[o++] = x; a[o++] = g(x, z, d.y) + 0.04 + d.lift; a[o++] = z; }
+    for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { lay(i / this.N * 2 - 1, j / this.N * 2 - 1, d, this.N, UV); const u = UV[0] * d.hx, v = UV[1] * d.hz, x = d.x + c * u + s * v, z = d.z - s * u + c * v; a[o++] = x; a[o++] = g(x, z, d.y) + 0.04 + d.lift; a[o++] = z; }
     // 预警的格子比地形粗时，格心处隆起的地面会把它戳穿：按凸出量把四角抬高。只对预警做，别的贴花犯不上多采一遍地形
-    if (d.type >= 1 && d.type <= 3 && Math.max(d.hx, d.hz) * 2 / this.N > 0.6) for (let j = 0; j < this.N; j++) for (let i = 0; i < this.N; i++) {
+    if (isWarn(d.type) && Math.max(d.hx, d.hz) * 2 / this.N > 0.6) for (let j = 0; j < this.N; j++) for (let i = 0; i < this.N; i++) {
       const k = o0 + (j * w + i) * 3, k1 = k + 3, k2 = k + w * 3, k3 = k2 + 3, e = g((a[k] + a[k3]) / 2, (a[k + 2] + a[k3 + 2]) / 2, d.y) + 0.05 + d.lift - Math.min(a[k + 1] + a[k3 + 1], a[k1 + 1] + a[k2 + 1]) / 2; if (e > 0.02 && e < 1.2) { a[k + 1] += e; a[k1 + 1] += e; a[k2 + 1] += e; a[k3 + 1] += e; }
     }
     this.pos.addUpdateRange(o0, this.vpd * 3); this.pos.needsUpdate = true; d.dirty = false;
   }
   flush() {
-    const n = this.live.length, D = this.data; for (let i = 0; i < n; i++) { const d = this.live[i]; if (d.dirty) this.project(d); const o = i * TEX * 4; D[o] = d.type; D[o + 1] = d.k; D[o + 2] = d.a * d.cx.a; D[o + 3] = d.seed; D[o + 4] = d.c.i; D[o + 5] = d.foe; D[o + 6] = d.hx; D[o + 7] = d.hz; D[o + 8] = d.p1; D[o + 9] = d.p2; D[o + 10] = d.lift + Math.min(0.2, Math.max(d.hx, d.hz) * 0.02); }
+    const n = this.live.length, D = this.data; for (let i = 0; i < n; i++) { const d = this.live[i]; if (d.dirty) this.project(d); const o = i * TEX * 4; D[o] = d.type; D[o + 1] = d.k; D[o + 2] = d.a * d.cx.a * d.vis; D[o + 3] = d.seed; D[o + 4] = d.c.i; D[o + 5] = d.foe; D[o + 6] = d.hx; D[o + 7] = d.hz; D[o + 8] = d.p1; D[o + 9] = d.p2; D[o + 10] = d.lift + Math.min(0.2, Math.max(d.hx, d.hz) * 0.02); }
     if (this.pos.updateRanges.length > 60) { this.pos.clearUpdateRanges(); this.pos.addUpdateRange(0, this.pos.array.length); } if (n || this.hi) this.tex.needsUpdate = true; this.hi = n; this.geo.setDrawRange(0, n * this.ipd); this.mesh.visible = n > 0;
   }
   clear() { this.live.length = 0; this.geo.setDrawRange(0, 0); }
@@ -58,10 +72,7 @@ float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
 void main(){
  int ty=int(vA.x+.5);float k=vA.y,sd=vA.w,T=uTime,S=vB.z,foe=vB.y;vec2 p=vP,q=p*S;float r=length(p),an=atan(p.x,p.y);vec3 c=vC1;float a=0.,add=.6;float px=fwidth(r)+.0001,lw=max(.045/S,px*1.2);
  if(ty!=3&&r>1.)discard;
- if(ty==0){ // 冲击环
-  float R=.12+.88*(1.-pow(1.-k,2.6)),w=mix(.34,.1,k)*mix(1.,.42,sat((S-3.)/6.));float n=nz(vec2(an*.6+sd,r*.8-T*.6)).g;float b=smoothstep(R-w,R-.01,r)*(1.-smoothstep(R,R+.035,r));float e=ln(r-R+.015,.03+lw);float f=smoothstep(R,0.,r)*.16*(1.-k);
-  a=(b*(.45+.7*n)+e*.9+f)*pow(1.-k,.75);c=mix(vC1,vC2,sat(e*.8+b*n*.3));add=.5;
- }else if(ty==1||ty==2||ty==3){ // 预警：圆 / 扇 / 线
+ if(ty==1||ty==2||ty==3){ // 预警：圆 / 扇 / 线
   float m=1.,d=r,ed;
   if(ty==1){ed=ln(r-.965,.05+lw);}
   else if(ty==2){float h=vX.x,da=(h-abs(an))*r;m=smoothstep(0.,.012,da);ed=max(ln(r-.97,.05+lw),1.-smoothstep(0.,.05+lw,da))*m;}
@@ -138,5 +149,44 @@ void main(){
  }
  // 敌方：红色描边
  if(ty>3)a*=mix(1.,.6,sat((S-4.5)/7.));
- if(foe>.5&&(ty>3||ty==0)){float R=ty==0?.12+.88*(1.-pow(1.-k,2.6)):.955;float e=ln(r-R,.05+lw*1.5)*(ty==0?1.-k:.9);c=mix(c,vec3(1.,.1,.05),sat(e)*.9);a=max(a,e*.95);add=mix(add,.35,e);}
+ if(foe>.5&&ty>3){float e=ln(r-.955,.05+lw*1.5)*.9;c=mix(c,vec3(1.,.1,.05),sat(e)*.9);a=max(a,e*.95);add=mix(add,.35,e);}
  a=sat(a)*vA.z;if(a<.004)discard;${OUT}}`;
+
+/**
+ * 冲击环：一圈向外扩张的细边。每枚只画当前半径附近的一条环带(起手很小时才连中心一起画)，填充量约为整块贴花的四分之一。
+ * 地形高度在登记时沿 SP 个方向各取 4 点存进纹理，顶点着色器按当前半径插值，之后每帧不再碰地形。
+ */
+const SP = 16, SEG = 48, RF = 12;
+export class Rings {
+  live: Decal[] = []; mesh: THREE.Mesh; private d: Float32Array; private h: Float32Array; private tex: THREE.DataTexture; private buf: THREE.InstancedInterleavedBuffer; private geo = new THREE.InstancedBufferGeometry(); private slots: number[] = []; private up = false;
+  constructor(readonly max: number, private ground: HeightFn) {
+    const P = new Float32Array((SEG + 1) * 4 * 3), ix: number[] = []; let o = 0; for (let i = 0; i <= SEG; i++) for (let j = 0; j < 4; j++) { P[o++] = i / SEG; P[o++] = j / 3; P[o++] = 0; } for (let i = 0; i < SEG; i++) for (let j = 0; j < 3; j++) { const a = i * 4 + j; ix.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); }
+    this.d = new Float32Array(max * RF); this.h = new Float32Array(max * SP * 4); for (let i = max; i--;) this.slots.push(i); this.tex = new THREE.DataTexture(this.h, SP, max, THREE.RGBAFormat, THREE.FloatType); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.tex.needsUpdate = true;
+    this.buf = new THREE.InstancedInterleavedBuffer(this.d, RF, 1); this.buf.setUsage(THREE.DynamicDrawUsage); const g = this.geo; g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(ix); for (let i = 0; i < 3; i++) g.setAttribute('a' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = 0;
+    // a0=(x,中心高,z,半径) a1=(色,进度,不透明度,种子) a2=(敌,行号,抬高,像素宽)
+    this.mesh = new THREE.Mesh(g, fxMat(`${VERT}
+attribute vec4 a0,a1,a2;uniform highp sampler2D uH;uniform vec3 uPal[96];varying vec2 vP;flat varying vec4 vA;flat varying vec3 vR;flat varying vec3 vC1,vC2;
+float hat(int s,float r){vec4 h=texelFetch(uH,ivec2(s%${SP},int(a2.y+.5)),0);float q=r*4.;return q<1.?mix(a0.y,h.x,q):q<2.?mix(h.x,h.y,q-1.):q<3.?mix(h.y,h.z,q-2.):mix(h.z,h.w,min(1.,q-3.));}
+void main(){float k=a1.y,S=a0.w;if(a1.z<.004){gl_Position=vec4(2.,2.,2.,1.);return;}
+ float R=.12+.88*(1.-pow(1.-k,2.6)),w=mix(.34,.1,k)*mix(1.,.42,clamp((S-3.)/6.,0.,1.)),lw=max(.045/S,a2.w);vR=vec3(R,w,.045/S);vA=vec4(k,a1.z,a1.w,a2.x);int c=int(a1.x+.5)*3;vC1=uPal[c];vC2=uPal[c+1];
+ float r0=k<.22?0.:max(0.,R-w-lw),r1=min(1.,R+.05+lw*1.5)*1.003,r=mix(r0,r1,position.y),an=position.x*6.2831853,s=position.x*${SP}.,f=fract(s);int i=int(s);vec2 d=vec2(sin(an),cos(an));vP=d*r;
+ vec4 mv=viewMatrix*vec4(a0.x+d.x*r*S,mix(hat(i,r),hat(i+1,r),f),a0.z+d.y*r*S,1.);float l=length(mv.xyz);haze(l,-mv.z);mv.xyz*=1.-min(.12,(.1+.012*l+a2.z)/l);gl_Position=projectionMatrix*mv;}`, `${FRAG}
+varying vec2 vP;flat varying vec4 vA;flat varying vec3 vR;flat varying vec3 vC1,vC2;
+float ln(float d,float w){return 1.-smoothstep(w*.5,w,abs(d));}
+void main(){float r=length(vP);if(r>1.)discard;float k=vA.x,R=vR.x,w=vR.y,lw=max(vR.z,fwidth(r)*1.2),n=nz(vec2(atan(vP.x,vP.y)*.6+vA.z,r*.8-uTime*.6)).g;float b=smoothstep(R-w,R-.01,r)*(1.-smoothstep(R,R+.035,r)),e=ln(r-R+.015,.03+lw),f=smoothstep(R,0.,r)*.16*(1.-k)*(1.-smoothstep(.12,.22,k));
+ float a=(b*(.45+.7*n)+e*.9+f)*pow(1.-k,.75),add=.5;vec3 c=mix(vC1,vC2,sat(e*.8+b*n*.3));if(vA.w>.5){float g=ln(r-R,.05+lw*1.5)*(1.-k);c=mix(c,vec3(1.,.1,.05),sat(g)*.9);a=max(a,g*.95);add=mix(add,.35,g);}
+ a=sat(a)*vA.y;if(a<.004)discard;${OUT}}`, {}, { uH: { value: this.tex } })); this.mesh.frustumCulled = false; this.mesh.renderOrder = ORDER(12); this.mesh.name = LAYER.foe ? 'fx-foe-rings' : 'fx-rings';
+  }
+  /** 满员时挤掉最旧的一枚 */
+  add(x: number, y: number, z: number, R: number, c: Col): Decal {
+    if (this.live.length >= this.max) this.free(this.live[0]); const row = this.slots.pop()!, d = fresh(0, x, y, z, R, R, 0, c, row, this), g = this.ground, H = this.h; let o = row * SP * 4; d.y = g(x, z, y) + 0.04;
+    for (let i = 0; i < SP; i++) { const a = i / SP * Math.PI * 2, s = Math.sin(a), q = Math.cos(a); for (let j = 1; j < 5; j++) { const r = j / 4 * R; H[o++] = g(x + s * r, z + q * r, y) + 0.04; } } this.up = true; this.live.push(d); return d;
+  }
+  free(d: Decal): void { const i = this.live.indexOf(d); if (i < 0) return; this.live.splice(i, 1); this.slots.push(d.idx); d.idx = -1; }
+  flush() {
+    const n = this.live.length, D = this.d, px = 1.2 / Math.max(200, U.uRes.value.y); for (let i = 0; i < n; i++) { const d = this.live[i], o = i * RF; D[o] = d.x; D[o + 1] = d.y; D[o + 2] = d.z; D[o + 3] = d.hx; D[o + 4] = d.c.i; D[o + 5] = d.k; D[o + 6] = d.a * d.cx.a * d.vis; D[o + 7] = d.seed; D[o + 8] = d.foe; D[o + 9] = d.idx; D[o + 10] = d.lift + Math.min(0.2, d.hx * 0.02); D[o + 11] = px * Math.hypot(d.x - VIEW.x, d.y - VIEW.y, d.z - VIEW.z) / (VIEW.f * d.hx * 0.35); }
+    if (n) { this.buf.clearUpdateRanges(); this.buf.addUpdateRange(0, n * RF); this.buf.needsUpdate = true; } if (this.up) { this.tex.needsUpdate = true; this.up = false; } this.geo.instanceCount = n; this.mesh.visible = n > 0;
+  }
+  clear() { while (this.live.length) this.free(this.live[0]); this.geo.instanceCount = 0; }
+  dispose() { this.geo.dispose(); this.tex.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}

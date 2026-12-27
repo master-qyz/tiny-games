@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { FRAG, LAYER, ORDER, OUT, U, VERT, VIEW, fxMat, type Col } from './gl';
 import { G } from './clarity';
-import { atlasTex, type Spr } from './atlas';
+import { atlasTex, trimTex, type Spr } from './atlas';
 
 export type Pick = 'm' | 's' | 'd' | 'w' | 'x';               // 主/亮/暗/白/主亮随机
 /** 粒子配方。dir: ball 球面 dome 上半球 ring 水平外扩 up 上升 in 向心汇聚 swirl 绕轴旋转 fwd 沿给定方向 */
@@ -10,6 +10,14 @@ export interface Rec {
   s: Spr | Spr[]; n: number; life: [number, number]; size: [number, number]; grow?: number; col?: Pick; a?: number; add?: number; v?: [number, number]; dir?: 'ball' | 'dome' | 'ring' | 'up' | 'in' | 'swirl' | 'fwd';
   up?: [number, number]; g?: number; drag?: number; spin?: number; rot?: number; str?: number; r?: number; rim?: boolean; h?: number; om?: number; rad?: number; spread?: number; fin?: number;
 }
+/**
+ * 裁边公告板：每个粒子不画整张方片，而是按该格图案的外形画一个八边形(顶点从 trimTex 取)，四周的空白不再占填充。
+ * position.x=顶点序号。CORNER 算出相对格心的 (x 右, y 上) 与图集坐标
+ */
+const board = (g: THREE.InstancedBufferGeometry) => { const p = new Float32Array(24); for (let i = 0; i < 8; i++) p[i * 3] = i; g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7]); };
+const CORNER = 'uniform highp sampler2D uTrim;vec2 corner(float id){return texelFetch(uTrim,ivec2(int(position.x+.5),int(id+.5)),0).xy;}vec2 cell(vec2 c,float id){return (vec2(mod(id,8.),floor(id/8.))+vec2(c.x+.5,.5-c.y))/8.;}';
+/** 大块公告板的占屏软上限：屏高的 a 以内不动，超出部分压缩 */
+const SOFT = (a: number, k: number) => `{float g=projectionMatrix[1][1]*.5/max(.5,-mv.z),h=sz*g;if(h>${a})sz=(${a}+(h-${a})/(1.+(h-${a})*${k.toFixed(1)}))/g;}`;
 const F = 24, r01 = Math.random, rr = (a: [number, number]) => a[0] + r01() * (a[1] - a[0]);
 export class Particles {
   readonly cap: number; private d: Float32Array; private buf: THREE.InstancedInterleavedBuffer; private head = 0; private lo = 0; private n = 0; private used = 0; private until = 0; private geo: THREE.InstancedBufferGeometry; mesh: THREE.Mesh; readonly atlas: THREE.CanvasTexture; private shared: boolean;
@@ -19,26 +27,25 @@ export class Particles {
   budget = 0; private cov = new Float32Array(32); private covT = 0;
   constructor(cap: number, atlas: number | THREE.CanvasTexture) {
     this.cap = cap; this.d = new Float32Array(cap * F); this.buf = new THREE.InstancedInterleavedBuffer(this.d, F, 1); this.buf.setUsage(THREE.DynamicDrawUsage); const g = this.geo = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); for (let i = 0; i < 6; i++) g.setAttribute('a' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = 0;
+    board(g); for (let i = 0; i < 6; i++) g.setAttribute('a' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = 0;
     this.atlas = typeof atlas === 'number' ? atlasTex(atlas) : atlas; this.shared = typeof atlas !== 'number'; const foe = LAYER.foe;
     this.mesh = new THREE.Mesh(g, fxMat(`${VERT}
-attribute vec4 a0,a1,a2,a3,a4,a5;uniform float uVeil;varying vec2 vUv;varying vec4 vC;varying float vAdd;
+${CORNER}attribute vec4 a0,a1,a2,a3,a4,a5;varying vec2 vUv;varying vec4 vC;varying float vAdd;
 void main(){
- float t=uTime-a0.w,k=t/a1.w;if(k<0.||k>=1.||a1.w<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+ float t=uTime-a0.w,k=t/a1.w;if(k<0.||k>=1.||a1.w<=0.||a4.w<.004){gl_Position=vec4(2.,2.,2.,1.);return;}
  vec3 p,v;
  if(a5.y!=0.||a5.z!=0.){float an=a5.y*t,s=max(0.,1.+a5.z*t),c=cos(an),n=sin(an);vec2 o=vec2(c*a1.x+n*a1.z,c*a1.z-n*a1.x)*s;p=a0.xyz+vec3(o.x,a1.y*t-.5*a2.x*t*t,o.y);v=vec3(o.y*a5.y,a1.y-a2.x*t,-o.x*a5.y)+vec3(o.x,0.,o.y)*a5.z/max(s,.05);}
  else{float dg=a2.y,e=dg>.001?(1.-exp(-dg*t))/dg:t;p=a0.xyz+a1.xyz*e;p.y-=.5*a2.x*t*t;v=a1.xyz*exp(-dg*t);v.y-=a2.x*t;}
  float q=1.-(1.-k)*(1.-k),sz=mix(a3.x,a3.y,q);
- vec4 mv=viewMatrix*vec4(p,1.);vec2 c2=position.xy;
- if(uVeil>.5&&mv.z<-.5){float g=projectionMatrix[1][1]*.5/-mv.z,h=sz*g;if(h>.07)sz=(.07+(h-.07)/(1.+(h-.07)*7.))/g;}
+ vec4 mv=viewMatrix*vec4(p,1.),cp=projectionMatrix*mv;float id=floor(a3.z+.5);vec2 c2=corner(id);vUv=cell(c2,id);haze(-mv.z,-mv.z);vFog.y*=veil(cp.xy/cp.w,-mv.z);
+ ${SOFT(0.07, 7)}
  if(a3.w>0.){vec3 w=(viewMatrix*vec4(v,0.)).xyz;float l=length(w.xy);vec2 d=l>.001?w.xy/l:vec2(0.,1.);float st=1.+a3.w*l;mv.xy+=(vec2(d.y,-d.x)*c2.x+d*c2.y*st)*sz;}
  else{float r=a2.z+a2.w*t,c=cos(r),n=sin(r);mv.xy+=vec2(c*c2.x-n*c2.y,n*c2.x+c*c2.y)*sz;}
  float fi=a5.w,al=a4.w*smoothstep(0.,max(fi,.001),k)*(1.-smoothstep(.55,1.,k))*smoothstep(.7,2.4,-mv.z);
- vC=vec4(a4.rgb,al);vAdd=a5.x;vFog=-mv.z;float id=floor(a3.z+.5);vUv=(vec2(mod(id,8.),floor(id/8.))+vec2(position.x+.5,.5-position.y))/8.;
- gl_Position=projectionMatrix*mv;}`,
+ vC=vec4(a4.rgb,al);vAdd=a5.x;gl_Position=al*vFog.y<.004?vec4(2.,2.,2.,1.):projectionMatrix*mv;}`,
       `${FRAG}
 uniform sampler2D uAtlas;varying vec2 vUv;varying vec4 vC;varying float vAdd;
-void main(){vec4 t=texture2D(uAtlas,vUv);float a=t.a*vC.a;if(a<.004)discard;float l=t.r;vec3 c=l<.5?vC.rgb*l*2.:mix(vC.rgb,mix(vec3(1.),vec3(1.,.72,.26),sat((vC.r-vC.b*2.)*1.1)*.9),(l-.5)*2.*.88);float add=vAdd;${OUT}}`, {}, { uAtlas: { value: this.atlas } }));
+void main(){vec4 t=texture2D(uAtlas,vUv);float a=t.a*vC.a;if(a<.004)discard;float l=t.r;vec3 c=l<.5?vC.rgb*l*2.:mix(vC.rgb,mix(vec3(1.),vec3(1.,.72,.26),sat((vC.r-vC.b*2.)*1.1)*.9),(l-.5)*2.*.88);float add=vAdd;${OUT}}`, {}, { uAtlas: { value: this.atlas }, uTrim: { value: trimTex() } }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = ORDER(34); this.mesh.name = foe ? 'fx-foe-particles' : 'fx-particles';
   }
   get alive() { return U.uTime.value < this.until ? this.used : 0; }
@@ -81,10 +88,10 @@ const SF = 12, SMAX = 700;
 export class Sprites {
   private d = new Float32Array(SMAX * SF); private buf = new THREE.InstancedInterleavedBuffer(this.d, SF, 1); private geo = new THREE.InstancedBufferGeometry(); mesh: THREE.Mesh; private n = 0;
   constructor(atlas: THREE.Texture) {
-    const g = this.geo; this.buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); for (let i = 0; i < 3; i++) g.setAttribute('a' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = 0;
-    this.mesh = new THREE.Mesh(g, fxMat(`${VERT}attribute vec4 a0,a1,a2;varying vec2 vUv;varying vec4 vC;varying float vAdd;
-void main(){vec4 mv=viewMatrix*vec4(a0.xyz,1.);float c=cos(a2.z),n=sin(a2.z);vec2 q=position.xy*vec2(a2.w,1.);mv.xy+=vec2(c*q.x-n*q.y,n*q.x+c*q.y)*a0.w;float l=length(mv.xyz);mv.xyz*=1.-min(.2,.3/l);vC=vec4(a1.rgb,a1.a*smoothstep(.5,1.8,-mv.z));vAdd=a2.y;vFog=-mv.z;float id=floor(a2.x+.5);vUv=(vec2(mod(id,8.),floor(id/8.))+vec2(position.x+.5,.5-position.y))/8.;gl_Position=projectionMatrix*mv;}`,
-      `${FRAG}uniform sampler2D uAtlas;varying vec2 vUv;varying vec4 vC;varying float vAdd;void main(){vec4 t=texture2D(uAtlas,vUv);float a=t.a*vC.a;if(a<.004)discard;float l=t.r;vec3 c=l<.5?vC.rgb*l*2.:mix(vC.rgb,mix(sqrt(vC.rgb),mix(vec3(1.),vec3(1.,.72,.26),sat((vC.r-vC.b*2.)*1.1)*.9),.5),(l-.5)*2.);float add=vAdd;${OUT}}`, {}, { uAtlas: { value: atlas } })); this.mesh.frustumCulled = false; this.mesh.renderOrder = ORDER(36); this.mesh.name = LAYER.foe ? 'fx-foe-sprites' : 'fx-sprites';
+    const g = this.geo; this.buf.setUsage(THREE.DynamicDrawUsage); board(g); for (let i = 0; i < 3; i++) g.setAttribute('a' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = 0;
+    this.mesh = new THREE.Mesh(g, fxMat(`${VERT}${CORNER}attribute vec4 a0,a1,a2;varying vec2 vUv;varying vec4 vC;varying float vAdd;
+void main(){vec4 mv=viewMatrix*vec4(a0.xyz,1.),cp=projectionMatrix*mv;haze(-mv.z,-mv.z);vFog.y*=veil(cp.xy/cp.w,-mv.z);float id=floor(a2.x+.5),c=cos(a2.z),n=sin(a2.z),sz=a0.w;${SOFT(0.16, 4)}vec2 q=corner(id);vUv=cell(q,id);q.x*=a2.w;mv.xy+=vec2(c*q.x-n*q.y,n*q.x+c*q.y)*sz;float l=length(mv.xyz);mv.xyz*=1.-min(.2,.3/l);vC=vec4(a1.rgb,a1.a*smoothstep(.5,1.8,-mv.z));vAdd=a2.y;gl_Position=vC.a*vFog.y<.004?vec4(2.,2.,2.,1.):projectionMatrix*mv;}`,
+      `${FRAG}uniform sampler2D uAtlas;varying vec2 vUv;varying vec4 vC;varying float vAdd;void main(){vec4 t=texture2D(uAtlas,vUv);float a=t.a*vC.a;if(a<.004)discard;float l=t.r;vec3 c=l<.5?vC.rgb*l*2.:mix(vC.rgb,mix(sqrt(vC.rgb),mix(vec3(1.),vec3(1.,.72,.26),sat((vC.r-vC.b*2.)*1.1)*.9),.5),(l-.5)*2.);float add=vAdd;${OUT}}`, {}, { uAtlas: { value: atlas }, uTrim: { value: trimTex() } })); this.mesh.frustumCulled = false; this.mesh.renderOrder = ORDER(36); this.mesh.name = LAYER.foe ? 'fx-foe-sprites' : 'fx-sprites';
   }
   draw(s: Spr, x: number, y: number, z: number, size: number, c: THREE.Color, a = 1, add = 1, rot = 0, aspect = 1) { a *= G.cx.a; if (this.n >= SMAX || a <= 0.005) return; const o = this.n++ * SF, d = this.d; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = size; d[o + 4] = c.r; d[o + 5] = c.g; d[o + 6] = c.b; d[o + 7] = a; d[o + 8] = s; d[o + 9] = add; d[o + 10] = rot; d[o + 11] = aspect; }
   flush() { if (this.n) { this.buf.clearUpdateRanges(); this.buf.addUpdateRange(0, this.n * SF); this.buf.needsUpdate = true; } this.geo.instanceCount = this.n; this.mesh.visible = this.n > 0; this.n = 0; }

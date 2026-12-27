@@ -7,6 +7,7 @@ import { Ico, Key } from '../icons';
 import { compact, marks, touch, waypoint } from '../local';
 import { arrow, badge, bearing, clockText, shichen, WEATHER_NAME } from '../hud/minimap';
 import { MARK } from '../hud/center';
+import { aimText, guideAim } from '../hud/guide';
 import { FOG_CELL, fogOf, fogRev, mapImg, mapRev, placeKnown, placesOf, questTargets, trackedQuest, type Fog, type Place } from '../hud/mapdata';
 
 /** 云雾层：每格一像素，放大后自然柔化；未探索处为翻涌的墨云 */
@@ -37,7 +38,8 @@ export function MapPanel({ app, close }: { app: App; data?: any; close: () => vo
       boxes.length = 0; for (let i = places.length - 1; i >= 0; i--) { const p = places[i]; if (!placeKnown(f, p)) continue; const x = X(p.x), y = Y(p.z); badge(c, x, y, 13, p.icon, p.color); if (v.k < 1 && p.kind !== 'gate' && p.kind !== 'boss') continue; const hw = p.name.length * 7 + 3; if (boxes.some(b => Math.abs(b[0] - x) < b[2] + hw && Math.abs(b[1] - y) < 17)) continue; boxes.push([x, y, hw]); text(p.name, x, y + 29); }
       const q = trackedQuest(s); for (const t of questTargets(s, w)) { const on = t.quest === q?.id, b = on ? Math.abs(Math.sin(now / 380)) * 5 : 0; badge(c, X(t.x), Y(t.z) - 24 - b, on ? 13 : 10, 'flag', on ? '#ffd98a' : '#c9d3bf'); if (on) text(t.label, X(t.x), Y(t.z) - 43 - b, '#ffe2a0'); }
       if (rm) for (const e of rm.extracts) { badge(c, X(e.x), Y(e.z), 14, 'exit', e.state === 'open' ? '#74d3a4' : '#a9b8ae'); text(e.name, X(e.x), Y(e.z) + 30); text(e.note, X(e.x), Y(e.z) + 48, '#d8dccb'); }
-      for (const e of s.ents.values()) { const o = e.v; if (o.k === 'portal') badge(c, X(e.x), Y(e.z), 11, 'eye', '#d59bff'); else if (o.k === 'grave') badge(c, X(e.x), Y(e.z), 10, 'flag', '#c9d3bf'); else if (o.k === 'beast' && o.boss) badge(c, X(e.x), Y(e.z), 15, 'skull', '#ff5b3c'); }
+      for (const e of s.ents.values()) { const o = e.v; if (o.k === 'portal') badge(c, X(e.x), Y(e.z), 11, 'eye', '#d59bff'); else if (o.k === 'grave') badge(c, X(e.x), Y(e.z), 10, 'flag', '#c9d3bf'); else if (o.k === 'beast' && o.boss) badge(c, X(e.x), Y(e.z), 15, 'skull', '#ff5b3c'); else if (o.k === 'node' && s.want?.ids.includes(o.def ?? '') && (o.hpp ?? 1) > 0) { c.beginPath(); c.arc(X(e.x), Y(e.z), 3, 0, 6.2832); c.fillStyle = '#8ff0c4'; c.fill(); c.lineWidth = 1; c.strokeStyle = 'rgba(10,24,26,.8)'; c.stroke(); } }
+      const aim = guideAim(app); if (aim) { const x = X(aim.x), y = Y(aim.z) - 14 - Math.abs(Math.sin(now / 380)) * 5; badge(c, x, y, 12, 'down', '#8ff0c4'); text(aimText(app, aim, bearing(aim.x - s.me.x, aim.z - s.me.z)), x, y - 18, '#c9ffe6'); }
       for (const k of marks.value) { const i = MARK(k.kind, k.by); badge(c, X(k.x), Y(k.z), 12, i.icon, i.color); text(i.label, X(k.x), Y(k.z) + 28); }
       const wp = waypoint.value; if (wp?.key === w.key) { c.setLineDash([5, 6]); c.lineWidth = 2; c.strokeStyle = '#ff8f78'; c.beginPath(); c.moveTo(X(s.me.x), Y(s.me.z)); c.lineTo(X(wp.x), Y(wp.z)); c.stroke(); c.setLineDash([]); badge(c, X(wp.x), Y(wp.z), 13, 'pin', '#ff8f78'); text(Math.round(Math.hypot(wp.x - s.me.x, wp.z - s.me.z)) + ' 米', X(wp.x), Y(wp.z) + 29); }
       for (const p of s.party.value) if (p.id !== s.you && p.world === w.key) { const e = s.ents.get(p.id), x = X(e?.x ?? p.x), y = Y(e?.z ?? p.z); c.beginPath(); c.arc(x, y, 7, 0, 6.2832); c.fillStyle = p.downed ? '#ff8f78' : '#7cc7ff'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); text(p.name, x, y + 23, '#d6eeff'); }

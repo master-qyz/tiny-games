@@ -2,17 +2,17 @@
 import type { ItemStack, NodeDef, WorldFx } from '../../shared/types';
 import type { CastCtx, NodeEnt, PlayerEnt, Unit } from '../ents';
 import type { System, World } from '../world';
-import { getItem, getNode, getReaction } from '../../shared/data';
+import { getItem, getNode, getReaction, nodesOf } from '../../shared/data';
 import { hashStr } from '../../shared/math';
 import { onInteract, onWorldHit } from '../registry';
 import { svc } from '../services';
 import { alive, bump, every, playerOf } from './progress/priv';
-import { layout } from './progress/nodes';
+import { GROVE_SLOT, groveStamp, layout } from './progress/nodes';
 
-/** 槽位号：0~9999 随机撒点（布置变化即作废），≥10000 由其他系统指定，≥20000 未指定时按生成顺序自动分配 */
+/** 槽位号：0~4999 全图撒点、5000~9999 出生区资源地（各自布置变化即作废），≥10000 由其他系统指定，≥20000 未指定时按生成顺序自动分配 */
 const GIVEN_SLOT = 10000, AUTO_SLOT = 20000, MAX_TEMP = 80, PARTIAL = 0.35;
-interface GatherState { nodes: Map<number, NodeEnt>; gone: Set<NodeEnt>; auto: number; opened: Set<number>; pending: Map<number, number>; acc: WeakMap<NodeEnt, number>; temps: number }
-const gs = (w: World): GatherState => w.state.gather ??= { nodes: new Map(), gone: new Set(), auto: AUTO_SLOT, opened: new Set(), pending: new Map(), acc: new WeakMap(), temps: 0 } as GatherState;
+interface GatherState { nodes: Map<number, NodeEnt>; gone: Set<NodeEnt>; auto: number; opened: Set<number>; pending: Map<number, number>; acc: WeakMap<NodeEnt, number>; temps: number; /** 落在玩家院子里而不再布置的资源地槽位 */ off: Set<number>; /** 老存档首次添上资源地，待与屋舍田地核对 */ graft?: boolean }
+const gs = (w: World): GatherState => w.state.gather ??= { nodes: new Map(), gone: new Set(), auto: AUTO_SLOT, opened: new Set(), pending: new Map(), acc: new WeakMap(), temps: 0, off: new Set() } as GatherState;
 /** 灌溉量 0..1、催熟秒数 换算为「徒手一击=1」的统一单位 */
 const UNIT: Partial<Record<keyof WorldFx, number>> = { water: 2, grow: 0.05 };
 const NEED_NAME: Partial<Record<keyof WorldFx, string>> = { heat: '炽热', chill: '寒意', charge: '雷霆', gust: '疾风', light: '光明', water: '甘霖', grow: '生机', mine: '崩岩之力', reveal: '洞幽之眼', reap: '利刃', chop: '斧刃', till: '翻土' };
@@ -45,9 +45,11 @@ function strike(w: World, src: Unit | null, e: NodeEnt, fx: WorldFx, ctx?: CastC
   }
   if (e.hp <= 1e-6) shatter(w, e, p, twice, conv, ctx); w.touch(e); return true;
 }
+/** 出生区长得快；同来的人越多越快（按人数的平方根），十人一起开局也轮得过来 */
+const haste = (w: World, e: NodeEnt) => { if (!e.quick) return 1; let n = 0; for (const p of w.players.values()) if (Math.hypot(p.x - e.x, p.z - e.z) < 90) n++; return e.quick / Math.sqrt(Math.max(1, n)); };
 function shatter(w: World, e: NodeEnt, p: PlayerEnt | null, mul: number, conv: (id: string) => string, ctx?: CastCtx) {
   const d = e.def, st = gs(w), luck = 1 + Math.max(0, p?.stats.mods.luck ?? 0); e.hp = 0;
-  if (e.temp) e.dead = true; else { e.respawnAt = w.tier ? Infinity : w.time + d.respawn * w.rng.range(0.85, 1.15); st.gone.add(e); }
+  if (e.temp) e.dead = true; else { e.respawnAt = w.tier ? Infinity : w.time + d.respawn * haste(w, e) * w.rng.range(0.85, 1.15); st.gone.add(e); }
   for (const f of d.drops) if (w.rng.chance(f.chance >= 1 ? 1 : f.chance * luck)) drop(w, e, d.kind === 'lock' ? null : p, conv(f.item), w.rng.int(f.n[0], f.n[1]) * (d.kind === 'lock' ? 1 : mul), ctx);
   if (d.kind === 'lock') unlock(w, e, p); else if (p) svc.addXp(p, 3 + w.def.lv[0] * 0.6 + d.tier * 3);
   w.game.bus.emit('nodeBroken', { w, p, e, def: d.id });
@@ -66,6 +68,18 @@ function blocked(w: World, e: NodeEnt): boolean {
   w.each(e.x, e.z, 5, o => { if (hit || o === e) return; if (o.kind === 'bld') { const h = Math.max(o.def.size[0], o.def.size[2]) / 2 + 0.3; hit = Math.abs(o.x - e.x) < h && Math.abs(o.z - e.z) < h && Math.abs(o.y - e.y) < 4; } else if (o.kind === 'plot') hit = Math.hypot(o.x - e.x, o.z - e.z) < 1.4; else if (o.kind === 'player') hit = Math.hypot(o.x - e.x, o.z - e.z) < r; });
   return hit;
 }
+/** 玩家的院落：屋舍、田地近旁，或三面以上围着墙栏。资源地不往里长 */
+function yard(w: World, e: NodeEnt): boolean {
+  let hit = false, sides = 0; const pad = e.def.radius + 1.6;
+  w.eachStatic(e.x, e.z, 9, (o, d) => { if (hit) return; if (o.kind === 'plot') hit = d < pad + 0.7; else if (o.kind === 'bld' && !o.data.world) { const dx = o.x - e.x, dz = o.z - e.z, h = Math.max(o.def.size[0], o.def.size[2]) / 2 + pad; if (Math.abs(dx) < h && Math.abs(dz) < h) hit = true; else if (o.def.cat === 'struct') sides |= 1 << (Math.abs(dx) > Math.abs(dz) ? dx > 0 ? 0 : 1 : dz > 0 ? 2 : 3); } });
+  return hit || [1, 2, 4, 8].filter(b => sides & b).length >= 3;
+}
+/** 老存档第一次有资源地：落在院里的作罢，压着人的先收起来，等人走开再长 */
+function graft(w: World) {
+  const st = gs(w), at = Object.values(w.game.save.players).filter(p => p.world === w.key && Number.isFinite(p.x)); st.graft = undefined;
+  for (const [slot, e] of [...st.nodes]) if (slot >= GROVE_SLOT && slot < GIVEN_SLOT) { if (yard(w, e)) forgo(w, e); else if (at.some(p => Math.hypot(p.x - e.x, p.z - e.z) < e.def.radius + 1)) deplete(w, e, 20); }
+}
+function forgo(w: World, e: NodeEnt) { const st = gs(w); st.off.add(e.slot); st.nodes.delete(e.slot); st.gone.delete(e); w.remove(e); }
 const regrow = (w: World, e: NodeEnt) => { e.hp = e.def.hp; e.respawnAt = 0; gs(w).gone.delete(e); gs(w).acc.delete(e); w.touch(e); };
 function deplete(w: World, e: NodeEnt, left: number) { e.hp = 0; e.respawnAt = w.time + left; gs(w).gone.add(e); w.touch(e); }
 function spawnNode(w: World, id: string, x: number, z: number, o: { temp?: number; scale?: number; slot?: number } = {}): NodeEnt | null {
@@ -81,6 +95,12 @@ function regrowNodes(w: World, x: number, z: number, r: number, n: number, kinds
   for (const e of l) { regrow(w, e); w.fx({ f: 'magic', s: 'plant', x: e.x, y: e.y + 0.5, z: e.z }); } return l.length;
 }
 Object.assign(svc, { spawnNode, regrowNodes });
+/** 最近一处采得到 item 的资源点：路程与等它长好的时间，取更费时的那样来比 */
+function seek(w: World, p: PlayerEnt, item: string): { def: string; x: number; z: number; wait?: number } | undefined {
+  const ids = new Set(w.tier ? [] : nodesOf(w.def, item)); if (!ids.size) return; let b: NodeEnt | undefined, c = Infinity, left = 0;
+  for (const e of gs(w).nodes.values()) if (!e.dead && ids.has(e.def.id)) { const wait = e.hp > 0 ? 0 : Math.max(1, e.respawnAt - w.time), v = Math.max(Math.hypot(e.x - p.x, e.z - p.z) / 5, wait); if (v < c) { c = v; b = e; left = wait; } }
+  return b && { def: b.def.id, x: Math.round(b.x * 10) / 10, z: Math.round(b.z * 10) / 10, ...(left ? { wait: Math.ceil(left) } : {}) };
+}
 onWorldHit('node', strike);
 onInteract('node', (w, p, e: NodeEnt) => {
   if (!alive(p) || e.hp <= 0) return; const k = e.def.kind;
@@ -92,18 +112,22 @@ onInteract('node', (w, p, e: NodeEnt) => {
 });
 const tooHard = (d: NodeDef) => d.hp > 12;
 
-interface Saved { h: number; gone: [number, number][]; open: number[] }
+interface Saved { h: number; /** 资源地布置指纹；老存档没有 */ g?: number; gone: [number, number][]; open: number[]; off?: number[] }
 const stamp = (w: World) => hashStr(w.seed + ':' + w.def.nodes.map(n => n.id + n.n).join());
 export const gatherSystem: System = {
   id: 'gather',
-  init(w) { const st = gs(w); for (const s of layout(w)) { const e = w.add<NodeEnt>({ kind: 'node', def: s.def, x: s.x, y: s.y, z: s.z, rot: s.rot, radius: s.def.radius * s.scale, height: s.def.height * s.scale, hp: s.def.hp, scale: s.scale, respawnAt: 0, slot: s.slot }); st.nodes.set(s.slot, e); } },
+  init(w) { const st = gs(w); for (const s of layout(w)) { const e = w.add<NodeEnt>({ kind: 'node', def: s.def, x: s.x, y: s.y, z: s.z, rot: s.rot, radius: s.def.radius * s.scale, height: s.def.height * s.scale, hp: s.def.hp, scale: s.scale, respawnAt: 0, slot: s.slot, quick: s.quick }); st.nodes.set(s.slot, e); } },
+  register(g) { g.on('seek', (p, c, w) => { if (every(p, 'seek', 0.4)) g.send(p, { m: 'seek', item: c.item, ...seek(w, p, c.item) }); }); },
   tick(w) {
-    if (w.game.tickN % 20 !== 7) return; const st = gs(w); st.temps = 0;
+    const st = gs(w); if (st.graft) graft(w); if (w.game.tickN % 20 !== 7) return; st.temps = 0;
     for (const e of w.ents.values()) if (e.kind === 'node' && e.temp && !e.dead) st.temps++;
-    for (const e of st.gone) { if (e.dead) { st.gone.delete(e); continue; } if (w.time < e.respawnAt) continue; if (blocked(w, e)) e.respawnAt = w.time + 20; else regrow(w, e); }
+    for (const e of st.gone) { if (e.dead) { st.gone.delete(e); continue; } if (w.time < e.respawnAt) continue; if (blocked(w, e) || (e.slot >= GROVE_SLOT && e.slot < GIVEN_SLOT && yard(w, e))) e.respawnAt = w.time + 20; else regrow(w, e); }
   },
   catchUp(w, sec) { for (const e of gs(w).gone) if (e.respawnAt < 1e8) e.respawnAt -= sec; },
-  save(w): Saved { const st = gs(w); return { h: stamp(w), gone: [...st.gone].filter(e => !e.dead && !e.temp).map(e => [e.slot, Math.round(Math.min(1e9, Math.max(0, e.respawnAt - w.time)))]), open: [...st.opened] }; },
-  /** 内容改动导致布置变化时，丢弃普通资源点的旧记录（机关槽位由世界系统给定，仍然有效） */
-  load(w, s: Saved) { const st = gs(w), same = s.h === stamp(w); for (const i of s.open) st.opened.add(i); for (const [slot, left] of s.gone) { if (!same && slot < GIVEN_SLOT) continue; const e = st.nodes.get(slot); if (e) deplete(w, e, left); else st.pending.set(slot, left); } },
+  save(w): Saved { const st = gs(w); return { h: stamp(w), g: st.graft ? undefined : groveStamp(w), gone: [...st.gone].filter(e => !e.dead && !e.temp).map(e => [e.slot, Math.round(Math.min(1e9, Math.max(0, e.respawnAt - w.time)))]), open: [...st.opened], ...(st.off.size ? { off: [...st.off] } : {}) }; },
+  /** 内容改动导致布置变化时，丢弃相应一段的旧记录（机关槽位由世界系统给定，仍然有效） */
+  load(w, s: Saved) {
+    const st = gs(w), same = s.h === stamp(w), grove = s.g === groveStamp(w); for (const i of s.open) st.opened.add(i); if (!grove) st.graft = true; else for (const i of s.off ?? []) { const e = st.nodes.get(i); if (e && i >= GROVE_SLOT && i < GIVEN_SLOT) forgo(w, e); }
+    for (const [slot, left] of s.gone) { if (slot < GROVE_SLOT ? !same : slot < GIVEN_SLOT && !grove) continue; const e = st.nodes.get(slot); if (e) deplete(w, e, left); else if (!st.off.has(slot)) st.pending.set(slot, left); }
+  },
 };

@@ -17,7 +17,7 @@ export function viewOf(e: Ent): EntView {
       const bs = e.save.beasts, lo = e.save.presets[e.save.preset] ?? {}, sp = (s: keyof typeof lo) => bs.find(b => b.uid === lo[s])?.sp, shiny = (['weapon', 'armor', 'wing', 'relic'] as const).filter(s => bs.find(b => b.uid === lo[s])?.shiny).map(s => s === 'wing' ? 'y' : s[0]).join('');   // 异色标记：w 兵 a 甲 y 翼 r 器
       return { ...unitBase(e), look: e.save.look, gear: { weapon: sp('weapon'), armor: sp('armor'), wing: sp('wing'), relic: sp('relic'), core: sp('core'), shiny: shiny || undefined }, ult: e.ultOn?.sp, downed: e.downed !== undefined || undefined, hold: e.hold };
     }
-    case 'beast': return { ...unitBase(e), sp: e.sp, scale: r2(e.scale), owner: e.owner, boss: e.mode === 'boss' || undefined, phase: e.mode === 'boss' ? e.phase : undefined, shiny: e.shiny || undefined, mut: e.mut, data: { mode: e.mode, tame: e.tame || undefined, uid: e.inst?.uid } };
+    case 'beast': return { ...unitBase(e), sp: e.sp, scale: r2(e.scale), owner: e.owner, boss: e.mode === 'boss' || undefined, phase: e.mode === 'boss' ? e.phase : undefined, shiny: e.shiny || undefined, mut: e.mut, data: { mode: e.mode, tame: e.tame || undefined, uid: e.inst?.uid, rare: e.mode === 'wild' && e.ai.elite || undefined, pity: e.ai.pity || undefined, bond: e.mode !== 'follow' && r2(e.stats.mods.capture ?? 0) || undefined } };
     case 'raider': return { ...unitBase(e), look: e.look, gear: e.gear };
     case 'summon': return { ...unitBase(e), def: e.shape, sp: e.sp, scale: r2(e.scale), owner: e.owner, look: e.look, gear: e.gear, el: e.element, data: { form: e.form } };
     case 'node': return { id: e.id, k: 'node', x: r2(e.x), y: r2(e.y), z: r2(e.z), rot: r2(e.rot), def: e.def.id, hpp: ratio(e.hp, e.def.hp), scale: r2(e.scale) };

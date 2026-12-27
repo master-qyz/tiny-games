@@ -6,7 +6,7 @@ import { GOLD, INK, aura, back, crestEye, ear, ears, eye, flower, horn, lamp, ma
 import { head } from './face';
 import { batWing, type Mk } from './weapon';
 import { A2 } from './armor2';
-import { cape, headP, torsoR, torsoZ, wArm, wCape, wLeg, wSkirt, wTorso, wideSleeve } from '../human/body';
+import { cape, headP, torsoR, torsoZ, wArm, wCape, wLeg, wSkirt, wTorso, wideSleeve } from '../human/old';
 
 const PI = Math.PI, tc = new Color(), LR = [['L', 1], ['R', -1]] as const;
 export type Hd = string[];

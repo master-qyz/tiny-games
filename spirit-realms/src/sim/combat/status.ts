@@ -88,7 +88,7 @@ export function addBuff(w: World, tgt: Unit, b: { id: string; name: string; dur:
   if (tgt.dead || !(b.dur > 0)) return;
   const nb: BuffInst = { id: b.id, name: b.name, left: b.dur, stats: b.stats, procs: b.procs, data: b.data, src: b.src }, i = tgt.buffs.findIndex(x => x.id === b.id);
   if (i >= 0) { nb.left = Math.max(nb.left, tgt.buffs[i].left); tgt.buffs[i] = nb; } else { if (tgt.buffs.length >= 24) tgt.buffs.shift(); tgt.buffs.push(nb); }
-  if (nb.stats || i >= 0) refreshStats(tgt);
+  if (nb.stats || i >= 0) refreshStats(tgt); if (nb.stats?.capture) w.touch(tgt);   // 结契加成要让界面上的成功率跟着变
 }
 export function removeBuff(tgt: Unit, id: string) { const i = tgt.buffs.findIndex(b => b.id === id); if (i >= 0) { tgt.buffs.splice(i, 1); refreshStats(tgt); } }
 
@@ -111,7 +111,7 @@ export function tickUnitTimers(w: World, u: Unit, dt: number) {
     for (const s of u.statuses) s.left -= dt;
     if (u.statuses.some(s => s.left <= 0)) { for (const s of u.statuses) if (s.left <= 0) { if (STATUS[s.id].stats || STATUS[s.id].lock) dirty = true; if (s.id === 'rebirth') uc(u).rebirth = undefined; } u.statuses = u.statuses.filter(s => s.left > 0); touch = true; }
   }
-  if (u.buffs.length) { for (const b of u.buffs) b.left -= dt; if (u.buffs.some(b => b.left <= 0)) { u.buffs = u.buffs.filter(b => b.left > 0); dirty = true; } }
+  if (u.buffs.length) { for (const b of u.buffs) b.left -= dt; if (u.buffs.some(b => b.left <= 0)) { touch ||= u.buffs.some(b => b.left <= 0 && b.stats?.capture); u.buffs = u.buffs.filter(b => b.left > 0); dirty = true; } }
   if (dirty) refreshStats(u); if (touch) w.touch(u);
   const s = uc(u); if (s.shields.length && s.shields[0].until <= w.time) { s.shields = s.shields.filter(x => x.until > w.time); syncShield(w, u); }
   for (const e in u.gauges) { const k = e as Element, v = u.gauges[k]! - dt * 0.125; if (v <= 0.05) { delete u.gauges[k]; w.touch(u); } else u.gauges[k] = v; }
