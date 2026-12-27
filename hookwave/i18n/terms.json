@@ -25,7 +25,7 @@
 "Chain": {"note": "拿钓上来的小鱼引大鱼，一环套一环", "zh": "连钓", "ja": "チェーン", "ko": "체인", "es": "cadena", "pt": "cadeia", "fr": "chaîne", "de": "Kette", "ru": "цеп"},
 "Go Live": {"note": "把上钩的鱼留在水里当活饵；也是「开始直播」", "zh": "活饵上场/活饵", "ja": "ライブ投入/ライブ", "ko": "라이브", "es": "en vivo", "pt": "ao vivo", "fr": "en direct", "de": "Go Live/live", "ru": "живьём/в эфир"},
 "Split View": {"note": "水上水下同时看", "zh": "分屏视角", "ja": "スプリットビュー", "ko": "분할 화면", "es": "vista partida", "pt": "visão dividida", "fr": "vue partagée", "de": "Splitscreen/geteilte Ansicht", "ru": "раздельный вид"},
-"Clams": {"note": "普通货币，真的是蛤蜊", "zh": "蛤币", "ja": "クラム", "ko": "조개", "es": "almejas", "pt": "mariscos/moluscos", "fr": "palourdes", "de": "Muscheln", "ru": "ракуш"},
+"Clams": {"note": "普通货币，真的是蛤蜊", "zh": "贝币", "ja": "クラム", "ko": "조개", "es": "almejas", "pt": "mariscos/moluscos", "fr": "palourdes", "de": "Muscheln", "ru": "ракуш"},
 "Pearls": {"note": "稀有货币", "zh": "珍珠", "ja": "真珠", "ko": "진주", "es": "perlas", "pt": "pérolas", "fr": "perles", "de": "Perlen", "ru": "жемчуж"},
 "Freestyle": {"note": "无尽闯关模式", "zh": "自由发挥", "ja": "フリースタイル", "ko": "프리스타일", "es": "freestyle", "pt": "freestyle", "fr": "freestyle", "de": "Freestyle", "ru": "фристайл"},
 "Loop": {"note": "闯关里的升级", "zh": "循环段/Loop", "ja": "ループ", "ko": "루프", "es": "loop", "pt": "loop", "fr": "boucle", "de": "Loop", "ru": "луп"},

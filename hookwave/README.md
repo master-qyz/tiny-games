@@ -6,7 +6,7 @@
 
 浏览器里的 3D 单机游戏。桌面键鼠、手柄、iPad、手机横屏都能玩；整个游戏是一个 HTML 文件，不用安装，断网也能开，进度存在你自己的设备上。
 
-- **在线玩**：<https://master-qyz.github.io/tiny-games/hookwave/>（由 `npm run build:pages` 产出，发布后可用）
+- **在线玩**：<https://master-qyz.github.io/tiny-games/hookwave/>（已上线，中英文；更新用 `bash tools/publish.sh`）
 - **本地玩**：见文末「本地跑起来」
 
 ---

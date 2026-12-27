@@ -13,6 +13,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 describe('选语言', () => {
   it('什么都没有就是英文，地区写法跟浏览器', async () => { const { i, html } = await boot({ langs: ['en-GB'] }); expect(i.lang()).toBe('en'); expect(i.locale()).toBe('en-GB'); expect(html.lang).toBe('en'); });
   it('网址里的最优先，其次是存下来的', async () => { expect((await boot({ search: '?lang=xx' })).i.t('Save')).toMatch(/^\[.+\]$/); expect((await boot({ stored: 'xx' })).i.lang()).toBe('xx'); expect((await boot({ search: '?lang=en', stored: 'xx' })).i.lang()).toBe('en'); });
+  it('网址里带地区、写大写也认', async () => { for (const x of ['zh-CN', 'ZH', 'zh-hant']) expect((await boot({ search: `?lang=${x}` })).i.lang(), x).toBe('zh'); expect((await boot({ search: '?lang=en-US', langs: ['zh-CN'] })).i.lang()).toBe('en'); });
   it('不认得的、没有译文的语言退回英文', async () => { expect((await boot({ search: '?lang=tlh', langs: ['sw'] })).i.lang()).toBe('en'); expect((await boot({ stored: '../evil' })).i.lang()).toBe('en'); });
   it('Intl 不认的地区标签不会让启动失败', async () => { const { i } = await boot({ langs: ['en-US@posix'] }); expect(i.locale()).toBe('en'); expect(i.t('{0}', 1.5)).toBe('1.5'); });
   it('沙盒里记在 window.name 上', async () => { const a = await boot({ sandbox: true }); a.b.setLang('xx'); expect(a.win.name).toBe('hookwave.lang=xx'); expect(a.loc.reload).toHaveBeenCalledOnce(); expect((await boot({ sandbox: true, name: a.win.name })).i.lang()).toBe('xx'); });

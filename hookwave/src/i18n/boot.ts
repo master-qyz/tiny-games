@@ -8,7 +8,7 @@ const KEY = 'hookwave.lang', DEV = import.meta.env.DEV;
 const PACKS = import.meta.glob<string>('./packs/*.ts', { eager: true, import: 'default' }), pack = (id: string) => PACKS[`./packs/${id}.ts`];
 /** 有译文的语言，供选单用 */
 export const HAVE: readonly Lang[] = ['en', ...LANGS.map((l) => l.id).filter((l) => l !== 'en' && pack(l) && pack('keys'))];
-const ok = (x: string | null | undefined): Lang | null => (x && (HAVE as readonly string[]).includes(x) ? (x as Lang) : DEV && x === 'xx' ? 'xx' : null);
+const ok = (s: string | null | undefined): Lang | null => { const x = s?.toLowerCase().split('-')[0]; return x && (HAVE as readonly string[]).includes(x) ? (x as Lang) : DEV && x === 'xx' ? 'xx' : null; };
 // 沙盒 iframe 里碰一下 localStorage 就抛错；window.name 不受限制，也熬得过重新载入，拿来兜底
 const read = (): string | null => { try { const v = localStorage.getItem(KEY); if (v) return v; } catch { /* 沙盒 */ } try { return /^hookwave\.lang=(\w+)$/.exec(window.name)?.[1] ?? null; } catch { return null; } };
 /** 换语言：记下来，重新载入。没地方存档时（见 game/saves.ts）重新载入会丢进度，由界面先问 */

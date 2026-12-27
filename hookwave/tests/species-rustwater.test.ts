@@ -77,11 +77,13 @@ describe('鱼种通则', () => {
     for (const s of ALL) { expect(SPECIES.filter((x) => x.name === s.name).length, s.name).toBe(1); expect(s.motif.notes.length, s.id).toBe(s.motif.beats.length); expect(s.motif.notes.length).toBeGreaterThanOrEqual(3); for (const x of s.motif.notes) expect(Number.isInteger(x) && x >= -7 && x <= 9, s.id).toBe(true); }
   });
   it('大小、斤两、颜色说得过去', () => {
+    // 九阶以下的强度就是阶数，不单独写。唯一例外：Voltage Bay 能吃 6、7 级鱼的只有它，按 8 算主线 m5_4 会卡住刚进海的人
+    const SOFT: Record<string, number | undefined> = { bottlerocket: 7 };
     const span = [[0, 0], [0.05, 0.4], [0.08, 0.45], [0.35, 1.2], [0.35, 1.3], [1.1, 4.1], [1.1, 4.1], [4, 20], [4, 20], [20, 200], [200, 2000]];
     for (const s of ALL) {
       expect(s.len[0], s.id).toBeGreaterThanOrEqual(span[s.tier]![0]!); expect(s.len[1], s.id).toBeLessThanOrEqual(span[s.tier]![1]!); expect(s.len[0]).toBeLessThan(s.len[1]); expect(s.k > 0.0003 && s.k < 0.1, `${s.id} k`).toBe(true);
       const c = s.look.col; for (const x of [c.back, c.side, c.belly, c.fin, c.accent, c.eye, s.look.pat?.col]) for (const y of x ?? []) expect(y >= 0.005 && y <= 0.95, `${s.id} 反照率 ${y}`).toBe(true);
-      for (const y of Object.values(s.stat)) expect(y! >= 0.3 && y! <= 2, s.id).toBe(true); if (s.tier >= 9) expect(s.pow, s.id).toBeTruthy(); else expect(s.pow, s.id).toBeUndefined();
+      for (const y of Object.values(s.stat)) expect(y! >= 0.3 && y! <= 2, s.id).toBe(true); if (s.tier >= 9) expect(s.pow, s.id).toBeTruthy(); else expect(s.pow, s.id).toBe(SOFT[s.id]);
     }
     for (const { list } of SEAS) expect(new Set(list.map((s) => `${s.look.body}|${s.look.pat?.kind}|${s.look.tail}|${s.look.col.back.map((x) => x.toFixed(1)).join()}`)).size).toBe(18);
   });
