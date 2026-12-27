@@ -12,5 +12,12 @@
 ## 给译者
 - 新增：`Ready to build at home: {0}`、`{0} to {1} deep`、`No deeper than {0}`、`One press, or hold 0.9 s`、`One big lean`、`Every strike`、`Half a second`、`Hear it|~riff`、`Play the notes in order and the Riff goes off. The same one twice in a row gets tired: give it 8 seconds.`、`Who bites on it here`、`Nobody bites on it here`、`What it builds`。
 - 去掉：`{0} to {1} m deep`、`No deeper than {0} m`、Riffs 页原来的两段说明。
+## 给海天/渲染同事
+- `engine.setQuality` 若在 `render()` 进行到一半时被调用（手柄的键就是在 `ui.tick` 里读的，而 `ui.tick` 挂在 render 的 pre 里），`q.taa` 已变而 `o[0]` 还没分配，`blit(h, undefined)` 会抛 `Invalid value used as weak map key`。界面这边已改成等一帧走完再通知；引擎里若能把换档也推迟到下一帧开头更稳。
 ## 给巨物同事
 - `src/ui/part-names.ts` 里 `t(ITEMS[…])` 抽不出来，`tests/text.test.ts` 的「t() 里都是抽得出来的字面量」因此不过；请按 NAME 那样写成字面量，或用 i18n 的表格取法。
+## 主控转来（12:15，前十分钟同事的请求）
+- `ui/panels/school-pick.ts`：CHANGE ANYTIME 从底栏挪到三张大卡各自的卡角小签（UI.md §4）。
+- iPad 上字幕的电波牌紧贴 Go Live 右缘；手机搏鱼时电波牌刚去掉，844×390 鬼头刀那段看一眼。
+- 归岛第一刻有四条提示与对话叠在一起：排队，一次只出一条。
+- 12:25 三条都改了：CHANGE ANYTIME 成了每张卡右上角的小签；iPad 的字幕起点从 302 挪到 336（离 Go Live 四十来点）；右上角的提示改成排队——有人说话时不出声，说完一条一条来，面板里的回话照旧当场弹（`Notices.room(talk, panel)`）。手机与 iPad 各排了一趟 first10 来看图。

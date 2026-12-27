@@ -65,7 +65,7 @@ export class Panels {
     const head = h('header.p-head', null, iconBtn('back', t('Back|~menu'), () => this.goBack()), title, slot, wal), bot = h('footer.p-bot', null, keys, foot), el = h('section.panel', { role: 'dialog', 'data-panel': id }, body, h('div.p-top', null, head, line), bot);
     const nav = new Nav(el, () => this.audio.play('ui.move')); let view: PanelView = {}, tabs: ReturnType<typeof hooks> | null = null;
     /** 页签挤不下先收紧一档，还不行就另起一行；算完把页头、底栏的高度写成变量给铺满屏的面板用 */
-    const place = () => { if (!el.isConnected) return; el.classList.remove('tabs2', 'tabs-t'); const over = () => tabs!.el.scrollWidth > tabs!.el.clientWidth + 1; if (tabs && over()) { el.classList.add('tabs-t'); if (over()) el.classList.replace('tabs-t', 'tabs2'); } el.style.setProperty('--pt', `${line.offsetTop + line.offsetHeight / 2 + (line.parentElement?.offsetTop ?? 0)}px`); el.style.setProperty('--pb', `${bot.offsetHeight}px`); tabs?.place(true); };
+    const place = () => { if (!el.isConnected) return; el.classList.remove('tabs2', 'tabs-t'); const over = () => tabs!.el.scrollWidth > tabs!.el.clientWidth + 1; if (tabs && over()) { el.classList.add('tabs-t'); if (over()) { el.classList.replace('tabs-t', 'tabs2'); const on = tabs.el.querySelector<HTMLElement>('.on'); if (on) tabs.el.scrollLeft = on.offsetLeft - 40; } } el.style.setProperty('--pt', `${line.offsetTop + line.offsetHeight / 2 + (line.parentElement?.offsetTop ?? 0)}px`); el.style.setProperty('--pb', `${bot.offsetHeight}px`); tabs?.place(true); };
     const c: PanelCtx = {
       ui: this.ui, progress: this.progress, audio: this.audio, arg, body, foot, root: el, string: s,
       title: (a, b) => { big.textContent = a; sub.hidden = !b; sub.replaceChildren(...rich(b ?? '')); },

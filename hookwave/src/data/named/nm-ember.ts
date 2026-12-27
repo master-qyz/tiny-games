@@ -4,7 +4,7 @@ export const NM_EMBER: NamedFish[] = [
   {
     id: 'nm_ember_1', name: 'Draft 81', epithet: 'All eighty-one are you', by: 'dante', region: 'ember', spot: 'c2', sp: 'scorchoctopus', len: 4.5, tier: 5, mood: 'jing',
     over: { stat: { pull: 1, cunning: 1.2, speed: 0.9 }, moves: [{ id: 'ink', p: { n: 2 } }, { id: 'wallcling', w: 0.8, p: { n: 3, gap: 0.46 } }, { id: 'cut', w: 0.7 }], strings: [{ seq: ['wallcling', 'ink'] }] },
-    d: 0.45, sec: 110, stam: 0.98, hurt: 1.9, when: { slot: ['dusk'] }, call: { bait: 'shiny', depth: [3, 15] },
+    d: 1.62, sec: 110, pace: 0.75, stam: 0.68, hurt: 2.2, when: { slot: ['dusk'] }, call: { bait: 'shiny', depth: [3, 15] },
     clue: 'Dusk, Black Sand Step, 3 to 15 m. Something shiny. It needs good light to draw you.',
     rule: "It draws your last three moves. Strike on the one you didn't do.", tip: 'Remember the last three things you did. If all three are right, leave it alone.',
     meet: ['Two yellow eyes open in the black sand.', 'It looks at you. It draws two lines. It looks at you again.', 'You stand up a bit straighter.'],
@@ -14,7 +14,7 @@ export const NM_EMBER: NamedFish[] = [
   {
     id: 'nm_ember_2', name: 'Three Bangs and a Nap', epithet: 'Taught the whole town to hammer', by: 'freya', region: 'ember', spot: 'c4', sp: 'hammerhead', len: 13, tier: 7, mood: 'lie',
     over: { stat: { pull: 0.95, speed: 0.9, temper: 0.85, posture: 1.1 }, moves: [{ id: 'charge', w: 0.9 }, { id: 'sweep', from: 1 }, { id: 'headshake', w: 0.7 }], strings: undefined, look: { shine: 0.45, col: { back: [0.16, 0.09, 0.07], side: [0.34, 0.2, 0.14], belly: [0.82, 0.6, 0.45], fin: [0.2, 0.09, 0.06], accent: [0.95, 0.3, 0.05] } } },
-    d: 0.4, sec: 130, stam: 1.23, hurt: 0.66, when: { weather: ['ash', 'cloudy'] }, call: { bait: 'hot', depth: [12, 30] },
+    d: 0.4, sec: 130, stam: 1.27, hurt: 0.87, when: { weather: ['ash', 'cloudy'] }, call: { bait: 'hot', depth: [12, 30] },
     clue: 'Lava Falls, under ash or cloud, 12 to 30 m, with a hot bait. First you light the fire.',
     rule: 'Bang, bang, bang, rest. Strike on the bangs, Reel on the rest.', tip: 'Never Reel on a bang. If the line glows red, Give until you hear it hiss.',
     meet: ['Somebody is hammering down there.', 'Bang, bang, bang. Rest.', 'Bang, bang, bang. It looks up. Are you going to help, or not?'],
@@ -24,7 +24,7 @@ export const NM_EMBER: NamedFish[] = [
   {
     id: 'nm_ember_3', name: 'Laundry Day', epithet: 'One roll, and the whole town runs', by: 'salma', region: 'ember', spot: 'c5', sp: 'graywhale', len: 36, tier: 8, mood: 'chen',
     over: { stat: { pull: 0.92, speed: 0.6, temper: 0.65, agility: 0.5 }, moves: [{ id: 'sweep', from: 1 }, { id: 'deadweight', from: 1, w: 0.7, p: { n: 4 } }, { id: 'wavewall', from: 2, w: 0.7 }], strings: undefined },
-    d: 0.4, sec: 175, stam: 0.81, hurt: 0.52, when: { slot: ['day'] }, call: { freed: 'saltshiner', depth: [0, 25] },
+    d: 0.4, sec: 175, stam: 0.81, hurt: 1.35, when: { slot: ['day'] }, call: { freed: 'saltshiner', depth: [0, 25] },
     clue: 'Let a Salt Shiner go to carry the message. Same day, by daylight, Ember Trench, top 25 m.',
     rule: 'It holds its breath, you hold Reel. Let go when it comes up.', tip: 'Line too tight? Lean down. Too loose? Lean up. Keep Reeling until it blows.',
     meet: ['All over town, windows open and the washing goes back inside.', '"Don\'t ask," says Salma. "Get the sheets."', 'Down in the trench, a hill turns over.'],

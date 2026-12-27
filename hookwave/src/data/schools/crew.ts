@@ -31,7 +31,7 @@ const core: Passive = {
       if (fighting(c) && res(c, 'mo') >= 8 && icd(c, 'all', 2)) { spend(c, 'mo'); c.order('all', 'bite'); c.fx('spirit.burst', 1); }
       if (c.buffStacks('bl.wanyu') && every(c, 'w', dt, 1.6)) c.order('all', 'bite');
     },
-    modDamage(c, d) { if (d.src.startsWith('comp:') && isTech(moving(c), 'pluck', 'pump', 'still', 'breath')) d.more *= 0.35; else if (d.src.startsWith('comp:') && c.buffStacks('shi.down')) d.more *= 0.6; else if (d.src.startsWith('comp:') && c.buffStacks('shi.up')) d.more *= 1.25; },
+    modDamage(c, d) { if (d.src.startsWith('comp:') && isTech(moving(c), 'pluck', 'pump', 'still', 'breath')) d.more *= 0.35; else if (d.src.startsWith('comp:') && c.buffStacks('shi.down')) d.more *= 0.6; else if (d.src.startsWith('comp:') && c.buffStacks('shi.up')) d.more *= 1.1; },
     chain(c, e, lv) { ghost(c, e.eaten.id, plv(c, 'bl.fanbu') ? 9999 : v(lv, [20, 28, 36]), 5 + 3 * plv(c, 'bl.fanbu')); },
     modHurt(c, d) {
       if (d.src === 'miss') d.amount *= 1.35;

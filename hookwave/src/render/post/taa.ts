@@ -34,7 +34,7 @@ void main() {
     vec4 c0 = texture2D(tH, vec2(tc.x, t0.y)), c1 = texture2D(tH, vec2(t0.x, tc.y)), c2 = texture2D(tH, tc), c3 = texture2D(tH, vec2(t3.x, tc.y)), c4 = texture2D(tH, vec2(tc.x, t3.y)); float g0 = w12.x * w0.y, g1 = w0.x * w12.y, g2 = w12.x * w12.y, g3 = w3.x * w12.y, g4 = w12.x * w3.y;
     h = enc((c0.rgb * g0 + c1.rgb * g1 + c2.rgb * g2 + c3.rgb * g3 + c4.rgb * g4) / (g0 + g1 + g2 + g3 + g4)); float ha = texelFetch(tH, ivec2(u * uOut), 0).a; n = abs(ha) * 16.0;
     // 夹取盒的中心：邻域均值在一个内部像素里是平的，水面这种时时都被夹的地方会照出方格，所以会动的东西改以平滑的宽核为中心
-    vec3 e = max(sd * mix(1.25, 0.75, smoothstep(0.0, 0.3, re)), 1e-4), cl = mix(clamp(m1, lo, hi), sW, smoothstep(0.05, 0.25, re)), d = h - cl, a = abs(d / e); float q = max(a.x, max(a.y, a.z)); if (q > 1.0) { h = cl + d * mix(1.0 / q, 1.0, ha < 0.0 ? 0.0 : mix(0.3, 0.86, calm) * (1.0 - smoothstep(0.0, 0.1, re))); n *= mix(0.75, 0.97, calm); bad = smoothstep(1.0, 3.0, q) * (1.0 - 0.6 * calm); } /* 静物留三成不夹：比像素还细的桅索才不会时有时无，露出背景的残影也只多活两帧 */ // 夹得动说明历史不可信，让它快点换新
+    vec3 e = max(sd * mix(1.25, 0.75, smoothstep(0.0, 0.3, re)), 1e-4), cl = mix(clamp(m1, lo, hi), sW, smoothstep(0.05, 0.25, re)), d = h - cl, a = abs(d / e); float q = max(a.x, max(a.y, a.z)); if (q > 1.0) { h = cl + d * mix(1.0 / q, 1.0, ha < 0.0 ? 0.0 : mix(0.3, 0.72, calm) * (1.0 - smoothstep(0.0, 0.1, re))); n *= mix(0.75, 0.93, calm); bad = smoothstep(1.0, 3.0, q) * (1.0 - 0.6 * calm); } /* 静物留三成不夹：比像素还细的桅索才不会时有时无，露出背景的残影也只多活两帧 */ // 夹得动说明历史不可信，让它快点换新
   }
   // n 是攒了几帧：刚露出来的地方先快后慢地收敛，不会一上来就只信一成
   float keep = min(mix(0.90, 0.35, re), n / (n + 1.0)), sure = smoothstep(0.78, 0.89, keep) * (1.0 - 0.7 * bad); vec3 s = mix(sW, sN, sure);

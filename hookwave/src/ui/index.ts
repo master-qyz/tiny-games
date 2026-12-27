@@ -61,7 +61,7 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   const act = (a: UiAct) => { touch.state.act = a; for (const f of actCbs) f(a); if (!actCbs.size && FALLBACK[a]) ui.open(FALLBACK[a]!); }, press = (a: UiAct) => { (document.activeElement as HTMLElement | null)?.blur?.(); /* 不留焦点：否则合上面板后按回车，浏览器会替人再点一次刚才那颗钮 */ audio.play('ui.tap'); act(a); };
   const FALLBACK: Record<string, Parameters<UiApi['open']>[0]> = { pause: 'pause', map: 'chart', quest: 'quest', dex: 'dex', settings: 'settings', bag: 'loadout' };
   const touch = new Touch(settings), notes = new Notices(audio, (id) => (id === 'you' ? tr('You') : id && (npc(id)?.name ?? id))), fight = new FightHud(audio, touch, () => { try { return progress.loadout(); } catch { return undefined; } }), sail = new SailHud(touch, press), cast = new CastHud(new StringView(), touch, progress, press), corner = new Corner(press, progress);
-  const sync = () => { const m = modal(); cls(root, 'is-modal', m); if (m) touch.release(); cls(root, 'is-talk', dialog.open); applyMode(); }, dialog = new Dialog(audio, () => sync());
+  const sync = () => { const m = modal(); cls(root, 'is-modal', m); if (m) touch.release(); cls(root, 'is-talk', dialog.open); notes.room(dialog.open, panels.open_); applyMode(); }, dialog = new Dialog(audio, () => sync());
   const lock = h('div.portrait-lock', null, icon('rotate'), h('p', null, tr('Turn your phone sideways')));
   const ui: UiApi = {
     root, touch: touch.state, settings, act: press, get modal() { return modal(); }, get isTouch() { return touch.isTouch; }, mode(m) { if (m === 'harbor' && mode !== m) harbor.top(); mode = m; applyMode(); },
@@ -91,7 +91,7 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   let device: Device = touch.isTouch ? 'touch' : 'mouse'; root.classList.add('in-' + device);
   function setDevice(d: Device) { if (d === device) return; device = d; for (const k of ['keys', 'mouse', 'pad', 'touch'] as const) root.classList.toggle('in-' + k, k === d); }
   function place() { view = measure(root, settings); L = applyPads(layout(view, touch.isTouch, settings.lefty), view, settings); if ((device === 'touch') !== touch.isTouch) setDevice(touch.isTouch ? 'touch' : 'mouse'); touch.place(L); fight.place(L, view, settings); sail.place(L, view, settings); cast.place(L, view, settings); title.place(L, view, settings); cls(lock, 'on', touch.isTouch && view.h > view.w * 1.050 && view.w < 700); applyMode(); }
-  const put = (p: Partial<UiSettings>) => { Object.assign(settings, p); saveSettings(settings); touch.settings(settings); apply(); if (p.vol) audio.setVolumes(settings.vol); if (!p.vol) place(); for (const f of setCbs) f(settings); };
+  const put = (p: Partial<UiSettings>) => { Object.assign(settings, p); saveSettings(settings); touch.settings(settings); apply(); if (p.vol) audio.setVolumes(settings.vol); if (!p.vol) place(); const tell = () => { for (const f of setCbs) f(settings); }; /* 手柄的键是在渲染一帧的半路上读的：那时换画质，渲染目标当场被拆掉，这一帧画不完就崩。等这一帧走完再告诉它 */ if (p.quality) queueMicrotask(tell); else tell(); };
   /** 单位、弦的帧率与动静都跟着设置走 */
   const apply = () => { setUnits(settings.units); setDepthText(depthText); strings.calm(settings.calm); strings.fps(settings.quality === 'low' ? 20 : settings.quality === 'mid' ? 30 : 60); };
   registerBuiltins({ get: () => settings, set: put, act, inFight: () => mode === 'fight' || mode === 'cast', hooked: () => mode === 'fight', atTitle: () => title.open });

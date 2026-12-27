@@ -409,7 +409,7 @@ function pursue(g: Goal, at: QuestDef['steps'][number]['at'], q: QuestDef, maxMi
 /** 开场四分多钟是脚本（game.ts opening）：头一条沙丁之后Go Live、鬼头刀、吞舟、断弦、飘回Backbeat */
 function opening() { T.opening.forEach((t, i) => pass(t, i === 3 ? '看东西' : '搏斗')); news('大场面', 'tunzhou0', '吞舟从船底浮起，断线'); news('新手法', 'Go Live', 'BREAK不收，留作 Go Live 的活饵'); see(p.run({ c: 'flag', id: 'opening_done', v: 1 })); env().skipTo(19.6); const h = harborPos(REGIONS.sunny, 'home'); pos = { ...h, id: 'home' }; see(p.arrive({ kind: 'dock', id: 'home', env: env().s })); news('港口', 'home', 'Backbeat'); port(); }
 /** 港里的事：缺钱去挣，缺料去攒 */
-const prepare = (g: Goal, r: RegionId) => within2(doing === '主线' ? '主线备料' : doing, () => { thrift = g.g === 'have' && /^(wood|iron|silk)$/.test(g.mat ?? ''); try { prepare0(g, r); } finally { thrift = false; } });
+const prepare = (g: Goal, r: RegionId) => within2(doing === '主线' ? '主线备料' : doing, () => { thrift = g.g === 'build' || (g.g === 'have' && /^(wood|iron|silk)$/.test(g.mat ?? '')); try { prepare0(g, r); } finally { thrift = false; } });
 /** 缺哪片海的 Core 就去哪片海：柜台有卖就买（每日三枚），不够就在那儿钓到够 */
 function cores(c: Cost | null, maxMin = 25) {
   for (const [id, need] of Object.entries(c?.mats ?? {}) as [string, number][]) { if (!id.startsWith('core:')) continue; const lack = () => need - (S.mats[id as never] ?? 0), rg = id.slice(5) as RegionId; if (lack() <= 0 || !S.unlocked.includes(rg)) continue; gotoRegion(rg); gotoHarbor(rg, nearHarbor(rg)); const it = p.shop().find((x) => x.id === id && x.kind === 'mat'); if (it) run({ c: 'buy', id, n: Math.min(lack(), it.left ?? 3) }, T.buy); if (lack() > 0) hunt({ want: (s) => (s.tier < 9 && s.tier <= p.loadout().gear + 1.5 ? Math.pow(1.3, s.tier) : 0), region: rg, done: () => lack() <= 0, maxMin, why: '攒 Core' }); }
@@ -417,7 +417,7 @@ function cores(c: Cost | null, maxMin = 25) {
 function prepare0(g: Goal, r: RegionId) {
   const [hr, hh] = homeRegion(), t0 = clock; let guard = 0;
   while (guard++ < 14 && clock - t0 < 50 * 60) {
-    gotoHarbor(hr, hh); lastPort = -1e9; port(); const before = clock;
+    gotoHarbor(hr, hh); lastPort = -1e9; port(); const before = clock; if (LOG) console.log(`${(clock / 3600).toFixed(2)}h   备料 ${JSON.stringify(g)} ${S.region} ${S.docked} 木${S.mats.wood ?? 0} 铁${S.mats.iron ?? 0} 丝${S.mats.silk ?? 0} ${S.coin}　${g.g === 'build' ? p.can({ c: 'build', id: g.id }) : ''}　店里 ${p.shop().filter((x) => x.kind === 'mat').map((x) => x.id + x.left).join()}`);
     if (g.g === 'ship') { if (S.ships.includes(g.id as ShipId)) return; const no = p.can({ c: 'buyShip', id: g.id as ShipId }); if (!no) { buyShip(g.id as ShipId); return; } }
     if (g.g === 'build') { while ((S.home[g.id] ?? 0) < g.lv && stock(p.price('build:' + g.id) as Cost | null) && run({ c: 'build', id: g.id }, T.build)); if ((S.home[g.id] ?? 0) >= g.lv) return; cores(p.price('build:' + g.id) as Cost | null); }
     if (g.g === 'temper') { const id0 = S.presets[S.preset]!.gear.rod; if ((S.gear[id0]?.plus ?? 0) < g.lv) cores(p.price('temper:' + id0) as Cost | null); if (S.region !== hr) gotoHarbor(hr, hh); for (const id of Object.values(S.presets[S.preset]!.gear)) while ((S.gear[id]?.plus ?? 0) < g.lv && stock(p.price('temper:' + id) as Cost | null) && run({ c: 'temper', id }, T.temper)); if (Object.values(S.gear).some((x) => x.plus >= g.lv)) return; }

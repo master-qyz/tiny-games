@@ -41,16 +41,18 @@ export function chartMap(q: MapOpt): MapView {
   type B = [number, number, number, number]; const lap = (a: B, b: B) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1])); let sized = false;
   /** 字号、图标跟着界面大小走，量一次真的，别拿像素猜 */
   const size = () => { sized = true; for (const m of marks) { const i = m.e.querySelector<HTMLElement>(':scope > i'), l = m.e.querySelector<HTMLElement>(':scope > b'); if (i) { const h = i.offsetWidth / 2 + 3, dy = m.p?.o.quest ? i.offsetWidth * 0.86 : 0; m.ic = [-h, -h - dy, h * 2, h * 2]; } if (l) { m.w = l.offsetWidth; m.h = l.offsetHeight; } } };
+  /** 任务钉画在目标上方一截。目标紧挨着港口时，这一截正好盖住港口的图标：那就让它站到港口头顶，两个都点得着 */
+  const at = (m: M): [number, number] => { const x = X(m.u), y = Y(m.v); if (m.p?.o.quest) for (const n of marks) if (n.p && n.p.cls.split(' ').includes('h')) { const a = X(n.u), b = Y(n.v), k = n.ic[2]; if (Math.abs(a - x) < k && y - b < k * 1.8 && b - y < k * 0.5) return [a, b]; } return [x, y]; };
   function declutter() {
-    if (!sized) size(); const rank = (m: M) => (m.p!.o === sel ? 9 : m.p!.pr), pin = marks.map((m): B => [X(m.u) + m.ic[0], Y(m.v) + m.ic[1], m.ic[2], m.ic[3]]), pad = q.pad(), room: B = [pad.l, 0, W - pad.l, H - pad.b], names: B[] = (q.taken?.() ?? []).map((r): B => { const o = el.getBoundingClientRect(); return [r.left - o.left - 4, r.top - o.top - 4, r.width + 8, r.height + 8]; }), place = ['', 'up', 'rt', 'lf'] as const;
+    if (!sized) size(); const rank = (m: M) => (m.p!.o === sel ? 9 : m.p!.pr), pin = marks.map((m): B => { const [x, y] = at(m); return [x + m.ic[0], y + m.ic[1], m.ic[2], m.ic[3]]; }), pad = q.pad(), room: B = [pad.l, 0, W - pad.l, H - pad.b], names: B[] = (q.taken?.() ?? []).map((r): B => { const o = el.getBoundingClientRect(); return [r.left - o.left - 4, r.top - o.top - 4, r.width + 8, r.height + 8]; }), place = ['', 'up', 'rt', 'lf'] as const;
     for (const m of marks.filter((x) => x.p?.label).sort((a, b) => rank(b) - rank(a))) {
-      const x = X(m.u), y = Y(m.v), [ix, iy, iw, ih] = m.ic, at: B[] = [[x - m.w / 2, y + iy + ih, m.w, m.h], [x - m.w / 2, y + iy - m.h, m.w, m.h], [x + ix + iw + 2, y + iy + ih / 2 - m.h / 2, m.w, m.h], [x + ix - m.w - 2, y + iy + ih / 2 - m.h / 2, m.w, m.h]];
-      const me = marks.indexOf(m), cost = at.map((a) => names.reduce((s, b) => s + lap(a, b) * 3, 0) + pin.reduce((s, b, i) => s + (i === me ? 0 : lap(a, b)), 0) + a[2] * a[3] - lap(a, room)), order = m.p!.pr === 5 ? [1, 0, 2, 3] : [0, 1, 2, 3]; let k = order.find((i) => cost[i]! < 4) ?? -1;
+      const [x, y] = at(m), [ix, iy, iw, ih] = m.ic, spot: B[] = [[x - m.w / 2, y + iy + ih, m.w, m.h], [x - m.w / 2, y + iy - m.h, m.w, m.h], [x + ix + iw + 2, y + iy + ih / 2 - m.h / 2, m.w, m.h], [x + ix - m.w - 2, y + iy + ih / 2 - m.h / 2, m.w, m.h]];
+      const me = marks.indexOf(m), cost = spot.map((a) => names.reduce((s, b) => s + lap(a, b) * 3, 0) + pin.reduce((s, b, i) => s + (i === me ? 0 : lap(a, b)), 0) + a[2] * a[3] - lap(a, room)), order = m.p!.pr === 5 ? [1, 0, 2, 3] : [0, 1, 2, 3]; let k = order.find((i) => cost[i]! < 4) ?? -1;
       if (k < 0 && rank(m) >= 3) k = order.reduce((a, b) => (cost[b]! < cost[a]! ? b : a)); // 港口和正在做的事一定要写出名字，挑压得最少的一边
-      m.e.classList.toggle('nl', k < 0); for (const [i, c] of place.entries()) if (c) m.e.classList.toggle(c, i === k); if (k >= 0) names.push(at[k]!);
+      m.e.classList.toggle('nl', k < 0); for (const [i, c] of place.entries()) if (c) m.e.classList.toggle(c, i === k); if (k >= 0) names.push(spot[k]!);
     }
   }
-  function sync() { for (const m of marks) { m.e.style.transform = `translate(${X(m.u).toFixed(1)}px, ${Y(m.v).toFixed(1)}px)`; if (m.p) m.e.classList.toggle('on', m.p.o === sel); } declutter(); cross.style.display = sel ? '' : 'none'; if (sel) { const [u, v] = toChart(d, sel.x, sel.z); cross.style.transform = `translate(${X(u).toFixed(1)}px, ${Y(v).toFixed(1)}px)`; } }
+  function sync() { if (!sized) size(); for (const m of marks) { const [x, y] = at(m); m.e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; if (m.p) m.e.classList.toggle('on', m.p.o === sel); } declutter(); cross.style.display = sel ? '' : 'none'; if (sel) { const [u, v] = toChart(d, sel.x, sel.z); cross.style.transform = `translate(${X(u).toFixed(1)}px, ${Y(v).toFixed(1)}px)`; } }
   let want = 0; // 等量到尺寸再算，面板刚开时宽高还是零
   function draw() {
     const b = el.getBoundingClientRect(); if (!b.width) return; W = b.width; H = b.height; const cw = Math.round(W * dpr), ch = Math.round(H * dpr); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; } const pad = q.pad(); off.x = pad.l / 2; off.y = -pad.b / 2;

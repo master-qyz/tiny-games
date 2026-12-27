@@ -148,6 +148,9 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
   float wt = uWet * step(0.0, y) * (1.0 - sn); col *= 1.0 - 0.38 * wt; rough = mix(rough, rough * 0.55, wt * (0.5 + 0.5 * up));
   // 岸线湿带：干湿交界收得窄，贴水处近乎镜面
   float wb = wetL * (1.0 - under) * (1.0 - sn * 0.7); col *= mix(1.0, 0.5, wb); rough = mix(rough, 0.17, wb * wb * 0.9); n = normalize(mix(n, N, wb * (1.0 - rockW) * 0.6)); col *= mix(1.0, 0.72, under);
+  if (uRimH.b > 0.0 && y < -0.2) { // 没有日光的水下，岩面上长着一片片自己发光的苔网：静海青绿，风暴海电蓝
+    const vec2 k1 = vec2(0.17, -0.21); vec4 lc = tg(p.xz * 0.21 + p.y * k1, ${TEX.coral}.0, gX.xz * 0.21 + gX.y * k1, gY.xz * 0.21 + gY.y * k1); float pt = smoothstep(0.40, 0.72, m3 * 0.7 + m2 * 0.3), ve = 1.0 - smoothstep(0.02, 0.13, abs(lc.w - 0.48));
+    o.e += mix(vec3(0.05, 0.20, 0.85), vec3(0.02, 0.62, 0.46), step(0.12, uRimH.r)) * pt * (ve * ve * 0.42 + 0.05 * lc.z) * (0.65 + 0.35 * sin(uTime * 0.5 + m1 * 14.0 + p.x * 0.3)) * smoothstep(-0.2, -1.5, y); }
   if (uRimH.b > 0.0 && y > 0.0) { float rm = 1.0 - max(dot(n, normalize(uCam - p)), 0.0); o.e += uRimH * rm * rm * rm * (0.25 + 0.75 * max(up, 0.0)); } // 静海冷紫、风暴海电蓝的轮廓光，与植被同一个数
   o.c = max(col, 0.0); o.r = clamp(rough, 0.05, 1.0); o.n = n; o.ao = aux.x * mix(1.0, 0.65 + 0.6 * hh, 0.7); return o; }
 `;

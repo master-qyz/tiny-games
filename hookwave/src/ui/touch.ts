@@ -36,7 +36,7 @@ export function layout(v: View, touch: boolean, lefty: boolean): Layout {
       str: { x0: X1 - half * 2, x1: X1, y, tx: X1 - half * 2, hx: X1 }, cap: { x0: 230 * k, x1: w - 260 * k, y: y - 86 * k }, safe: { l: 190 * k, r: w - 210 * k, t: 104 * k, b: y - 168 * k } };
   }
   const W = w - s.r, B = H - s.b, k = clamp((B - s.t - 10) / 350, 0.82, 1) * Math.min(v.k, clamp(w / 900, 0.9, 1.35)), cx = W - 92 * k, cy = B - 116 * k, at = (a: number, r = 32): Disc => ({ x: flip(cx + 210 * k * Math.cos(a * RAD)), y: cy - 210 * k * Math.sin(a * RAD), r: r * k });
-  const x0 = s.l + 186 * k, hiX = W - 372 * k, high = hiX - x0 >= 470 * k, x1 = high ? hiX : W - 286 * k, y = high ? B - 138 * k : B - 46 * k, m = (a: number, b: number): [number, number] => (lefty ? [w - b, w - a] : [a, b]), [sx0, sx1] = m(x0, x1), [c0, c1] = m(high ? s.l + 302 * k : x0 - 6 * k, W - 392 * k);
+  const x0 = s.l + 186 * k, hiX = W - 372 * k, high = hiX - x0 >= 470 * k, x1 = high ? hiX : W - 286 * k, y = high ? B - 138 * k : B - 46 * k, m = (a: number, b: number): [number, number] => (lefty ? [w - b, w - a] : [a, b]), [sx0, sx1] = m(x0, x1), [c0, c1] = m(high ? s.l + 336 * k : x0 - 6 * k, W - 392 * k);
   const o = 78 * k, q = (dx: number, dy: number) => `${flip(cx + dx * k).toFixed(1)} ${(cy + dy * k).toFixed(1)}`, sw = lefty ? 0 : 1; // 从顿键上方起，贴着胶囊绕到右下
   const hype = `M${q(-78, 0)}L${q(-78, -34)}A${o} ${o} 0 0 ${sw} ${q(78, -34)}L${q(78, 34)}A${o} ${o} 0 0 ${sw} ${q(40, 101)}`, up = high ? 164 : 166;
   return { touch, k, stick: { x: flip(s.l + 110 * k), y: B - 106 * k, r: 62 * k }, wheel: { x: flip(cx), y: cy, w: 132 * k, h: 200 * k }, strike: { x: flip(W - 216 * k), y: B - 74 * k, r: 52 * k },

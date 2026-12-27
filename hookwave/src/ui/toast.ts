@@ -39,13 +39,20 @@ export class Notices {
   say(s: string | null) { if ((s ?? '') === this.sayT) return; this.sayT = s ?? ''; this.sayEl?.remove(); this.sayEl = null; if (s) { this.sayEl = h('p.subt.say.over', null, h('span', null, rich(s))); this.band.insertBefore(this.sayEl, this.capEl); } this.resize(); }
 
   // ───── 右上角队列 ─────
+  /** 有人在说话就先不出声，说完再一条一条来；面板里的（买到了、买不起）是对手指的回话，照旧当场弹 */
+  private line: [string, Kind, string?][] = []; private hold = false; private inPanel = false;
+  room(talk: boolean, panel: boolean) { this.inPanel = panel; if (this.hold === talk) return; this.hold = talk; if (!talk) setTimeout(() => this.flow(), 320); }
+  private flow() { if (this.hold || this.quiet || !this.line.length || this.toasts.querySelector('.toast:not(.bye)')) return; const n = this.line.shift()!; this.show(...n); }
   /** 搏鱼开始与结束时由 index 调 */
-  hush(v: boolean) { if (this.quiet === v) return; this.quiet = v; if (!v) { const l = this.held; this.held = []; l.slice(-6).forEach((x, i) => setTimeout(() => this.toast(...x), 260 * i)); } }
+  hush(v: boolean) { if (this.quiet === v) return; this.quiet = v; if (!v) { const l = this.held; this.held = []; for (const x of l.slice(-6)) this.toast(...x); } }
   toast(text: string, kind: Kind = 'info', ic?: string) {
     if (this.quiet && kind !== 'bad') { if (!this.held.some((x) => x[0] === text)) this.held.push([text, kind, ic]); return; }
-    const last = this.toasts.lastElementChild as HTMLElement | null; if (last && last.dataset.t === text) return; // 连点同一处只留一条
+    if (Array.from(this.toasts.children).some((e) => (e as HTMLElement).dataset.t === text && !e.classList.contains('bye')) || this.line.some((x) => x[0] === text)) return; // 连点同一处只留一条
+    if (kind !== 'bad' && !this.inPanel && (this.hold || this.line.length || this.toasts.querySelector('.toast:not(.bye)'))) { this.line.push([text, kind, ic]); return; } this.show(text, kind, ic);
+  }
+  private show(text: string, kind: Kind, ic?: string) {
     const e = h(`div.toast.${kind}`, { 'data-t': text }, icon(ic ?? ICON[kind]), h('span', null, rich(text))); this.toasts.append(e); while (this.toasts.childElementCount > 5) this.toasts.firstElementChild!.remove();
-    this.audio.play('ui.toast.' + kind); setTimeout(() => { e.classList.add('bye'); setTimeout(() => e.remove(), 230); }, 1700 + readTime(plain(text)) * 1000);
+    this.audio.play('ui.toast.' + kind); setTimeout(() => { e.classList.add('bye'); setTimeout(() => e.remove(), 230); this.flow(); }, (this.line.length ? 1100 : 1700) + readTime(plain(text)) * 1000); // 后面还排着队就少留半秒
   }
 
   // ───── 横幅 ─────

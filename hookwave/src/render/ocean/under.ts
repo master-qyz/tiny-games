@@ -62,7 +62,7 @@ export class Under {
         o = vec4(min(c, vec3(60.0)), mix(s4.a, min(s4.a, 0.12), under)); }`,
     { ...(U as unknown as Uni), ...this.pu, tSrc: { value: null }, tDepth: { value: null }, tPatch: { value: this.patch.texture }, uFoamT: { value: null }, uD: { value: 0.2 }, uSplit: { value: 0 }, uGain: { value: 1 }, uCloudy: { value: 0 } });
     // 悬浮颗粒：随相机取模环绕的点云，放世界层先于水面画
-    const n = Math.round(900 * q.fx), pos = new Float32Array(n * 3), r = new Rng(5); for (let i = 0; i < n * 3; i++) pos[i] = r.next(); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const n = Math.round(3000 * q.fx), pos = new Float32Array(n * 3), r = new Rng(5); for (let i = 0; i < n * 3; i++) pos[i] = r.next(); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.motes = setLayer(new THREE.Points(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...(U as unknown as Uni), uPB: this.pu.uPB, tPatch: { value: this.patch.texture }, uD: this.mPost.uniforms.uD!, uMoteA: { value: new THREE.Vector3() }, uMoteB: { value: new THREE.Vector3() } },
       vertexShader: `uniform vec3 uCam, uMoteA, uMoteB; varying vec3 g; uniform float uTime, uD; uniform vec2 uRes; varying float a; void main() { vec3 h = position; float lum = step(0.0001, uMoteA.g + uMoteB.b) * step(0.45, h.z), k = 1.0 + 0.9 * lum; vec3 B = vec3(16.0, 9.0, 16.0) * k; /* 发光海里过半的颗粒是活的：铺得更开、更大，一明一灭 */ vec3 p = h * B + vec3(uTime * 0.12 + sin(uTime * 0.3 + h.y * 40.0) * 0.3, -uTime * 0.05, sin(uTime * 0.23 + h.x * 50.0) * 0.35); p = mod(p - uCam, B) - B * 0.5; float l = length(p); vec3 w = uCam + p; vec4 v = viewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * v;
         float s = (0.007 + 0.022 * h.x * h.x * h.x) * (1.0 + 2.2 * lum) * projectionMatrix[1][1] * uRes.y / max(-v.z, 0.1); gl_PointSize = clamp(s, 1.2, 26.0); g = mix(uMoteA, uMoteB, smoothstep(0.3, 0.7, fract(h.x * 7.0 + h.y * 3.0))) * lum * (0.25 + 0.75 * pow(0.5 + 0.5 * sin(uTime * (0.5 + h.y) + h.x * 60.0), 2.0)); a = (1.0 - smoothstep(4.0 * k, 7.5 * k, l)) * smoothstep(uD, uD + 0.6, l) * (1.0 - smoothstep(-0.5, -0.05, w.y)) * min(1.0, s / 1.2) * (0.35 + 0.65 * h.z) * (s > 9.0 ? 9.0 / s * 0.8 : 1.0); }`,
@@ -71,7 +71,7 @@ export class Under {
   }
   private casc: number; set cloudy(v: boolean) { this.mPost.uniforms.uCloudy!.value = v ? 1 : 0; }
   /** 水里会发光的浮游生物：两种颜色，零就是没有 */
-  setMotes(a: readonly number[], b: readonly number[]) { const u = (this.motes.material as THREE.ShaderMaterial).uniforms; (u.uMoteA!.value as THREE.Vector3).fromArray(a); (u.uMoteB!.value as THREE.Vector3).fromArray(b); }
+  setMotes(a: readonly number[], b: readonly number[]) { const u = (this.motes.material as THREE.ShaderMaterial).uniforms; (u.uMoteA!.value as THREE.Vector3).fromArray(a); (u.uMoteB!.value as THREE.Vector3).fromArray(b); const g = this.motes.geometry, n = g.attributes.position!.count; g.setDrawRange(0, a[1]! > 0 ? n : Math.round(n * 0.3)); }
   setFoamTex(t: THREE.Texture) { this.mPost.uniforms.uFoamT!.value = t; }
   /** 相机贴近水面时先算局部高度图 */
   prepare(cam: THREE.Vector3, D: number, ref: number) { this.pu.uPB.value.set(cam.x, cam.z, Math.max(0.6, D * 2.6), ref); this.mPost.uniforms.uD!.value = D;

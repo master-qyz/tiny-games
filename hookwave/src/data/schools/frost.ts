@@ -102,7 +102,7 @@ const passives: Passive[] = [
     hooks: { tick(c, _d, lv) { const m = c.s.move; if (!m || m.phase !== 'tell' || m.t < m.tell * 0.5 || !has(m, 'air', 'deep') || has(m, 'tow') || c.stacks('chill') < v(lv, [6, 5])) return; if (c.interrupt('cancel')) { c.consume('chill', v(lv, [4, 3])); c.damage(v(lv, [0.7, 1.1]), 'st.fengzhao', { tags: [S, 'ice'] }); c.posture(v(lv, [5, 8]), 'st.fengzhao'); if (plv(c, 'st.core') > 1) rise(c); c.fx('ice.shatter', 0.8); } } },
   }),
   passive(S, 'st.hanqi', 'Freezer Line', (lv) => T`Chill runs down the line ${pct(v(lv, [0.18, 0.32]))} faster. +${pct(v(lv, [0.15, 0.3]))} cold resistance.`, { mods: (lv) => ({ resCold: { add: v(lv, [0.15, 0.3]) } }) }),
-  passive(S, 'st.ningzhi', 'Slow and Sorry', (lv) => T`+${pct(v(lv, [0.013, 0.022]))} damage for each Chill on the fish. Frozen counts as 10.`, { hooks: { modDamage(c, d, lv) { d.inc += v(lv, [0.013, 0.022]) * (frozen(c) ? 10 : c.stacks('chill')); } } }),
+  passive(S, 'st.ningzhi', 'Slow and Sorry', (lv) => T`+${pct(v(lv, [0.02, 0.034]))} damage for each Chill on the fish. Frozen counts as 10.`, { hooks: { modDamage(c, d, lv) { d.inc += v(lv, [0.02, 0.034]) * (frozen(c) ? 10 : c.stacks('chill')); } } }),
   passive(S, 'st.lengyan', 'Cool Head', (lv) => T`At 5 Chill, your timing is ${pct(v(lv, [0.07, 0.12]))} wider. A PERFECT adds ${v(lv, [1, 2])} Chill.`, {
     hooks: { tick(c) { if (c.stacks('chill') >= 5 || frozen(c)) { if (icd(c, 'w', 0.9)) c.buff('st.lengyan', t('Cool Head'), 1.2, { mods: { window: { mul: 1 + v(plv(c, 'st.lengyan'), [0.07, 0.12]) } } }); } }, counter(c, e, lv) { if (e.grade === 'perfect') c.status('chill', v(lv, [1, 2])); } },
   }),

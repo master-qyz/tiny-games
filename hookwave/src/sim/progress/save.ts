@@ -50,7 +50,7 @@ export function repair(raw: unknown): FullSave {
   while (v < SAVE_V) { const f = MIGRATE[v]; if (!f) throw new Error(t('This save is too old to open. Sorry.')); o = f(o); v++; }
   const d = newSave(num(o.seed, 1)), s = { ...d, ...o, v: 1 } as FullSave;
   for (const k of ['rev', 'playtime', 'coin', 'pearl', 'token', 'homeAt', 'boardDay', 'shopDay'] as const) s[k] = num(o[k], d[k]);
-  s.day = Math.floor(num(o.day, 1, 1)); s.time = num(o.time, 8, 0, 24 - 1e-9); s.lv = Math.floor(num(o.lv, 1, 1, MAX_LV)); s.xp = num(o.xp, 0);
+  s.day = Math.floor(num(o.day, 1, 1)); s.time = num(o.time, 8) % 24; s.lv = Math.floor(num(o.lv, 1, 1, MAX_LV)); s.xp = num(o.xp, 0);
   const regs = new Set<string>(REGION_ORDER); s.unlocked = [...new Set<RegionId>(['sunny', ...(strs(o.unlocked).filter((r) => regs.has(r)) as RegionId[])])];
   if (!regs.has(s.region) || !s.unlocked.includes(s.region)) s.region = 'sunny';
   s.pos = isObj(o.pos) ? { x: num(o.pos.x, 40, -1e5), z: num(o.pos.z, 70, -1e5), yaw: num(o.pos.yaw, 0, -100) } : d.pos; s.docked = typeof o.docked === 'string' ? o.docked : null;

@@ -14,6 +14,7 @@ import type { BoatExt } from './boat';
 import { createFish } from './fish';
 import type { FxSystem } from './fx';
 import { createHullFx, type HullFx } from './fx/hull';
+import { backOff, hullOf, keepIn, newHull, sidestep } from './fit';
 
 export interface FightDeps { engine: Engine; ocean: OceanApi; boat: BoatExt; fx: FxSystem; sky?: SkyApi | null; species(id: SpeciesId): Species; /** 船宽，缺省按船长估 */ beam?: number; /** 与航行共用同一份起伏状态，换场不跳 */ ride?: RideState;
   /** 船人弦由外层统一驱动时传入：这里只读 pose、只写 angler 与 line，不再算船随浪、不调 boat.update（外层在 update 之后调） */ external?: { pose: BoatPose; angler: AnglerPose; line: LineState };
@@ -75,7 +76,7 @@ export function createFightView(d: FightDeps): FightView {
   const project = (p: THREE.Vector3, o: Pt) => { a.copy(p).project(cam); const c = engine.renderer.domElement, W = c.clientWidth || innerWidth, H = c.clientHeight || innerHeight; o[0] = (a.x * 0.5 + 0.5) * W; o[1] = (0.5 - a.y * 0.5) * H; o[2] = a.z < 1 && Math.abs(a.x) < 1.05 && Math.abs(a.y) < 1.05 ? 1 : 0; return o; };
 
   /** 模拟里的鱼是一个点，贴到船边时画面上几米长的身子会插进船舱。把它沿船舷推到外侧；从龙骨底下穿过去的不管 */
-  const off = V(), c1 = V(), c2 = V(); let sideS = 0, beached = false, sideK = 1, along = 0, flip = 0;
+  const off = V(), c1 = V(), c2 = V(); let sideS = 0, sideJ = 0, beached = false, sideK = 1, along = 0, flip = 0;
   /** 离船身多远：船心为 0，船舷为 1 */
   const clear = (p: THREE.Vector3, B: { x: number; z: number; yaw: number }, blen: number) => { const c = Math.cos(B.yaw), q = Math.sin(B.yaw), x = p.x - B.x, z = p.z - B.z; return Math.hypot((x * c - z * q) / ((d.beam ?? blen * 0.28) * 0.5), (x * q + z * c) / (blen * 0.5)); };
   /** 机位落进船身（连同一截桅帆）就沿横向推到舷外 */
@@ -143,6 +144,7 @@ export function createFightView(d: FightDeps): FightView {
   }
 
   /** 导演。每个机位给出（位置、看点、视角），按权重叠上去；镜头状态相对船移动，拖舟时不会被甩开 */
+  const body = newHull(), aim = V();
   function direct(s: FightState, dt: number, len: number, blen: number, first: boolean) {
     const yaw = s.viewYaw, Q = s.fish, B = s.boat, id = boat.id, rig = RIG[id] ?? RIG.skiff!, big = smooth(2, 26, len), dist = Math.hypot(at.x - B.x, at.z - B.z), landed = s.outcome === 'landed', lost = s.phase === 'done' && !landed;
     fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw)); const E = boat.entryOn ? boat.entry : at, deep = at.y < h(at.x, at.z) - 0.8 - len * 0.3;
@@ -151,8 +153,11 @@ export function createFightView(d: FightDeps): FightView {
     stand.copy(A); const back = rig[0] + big * 13 + smooth(9, 40, dist) * 1.6, lift = rig[1] + big * 5.5 + smooth(6, 30, dist) * 0.7, side = rig[2] + big * 3; P.copy(stand).addScaledVector(fwd, -back).addScaledVector(right, side); P.y += lift;
     F.lerpVectors(at, E, w.deep * 0.75); L.copy(stand).addScaledVector(fwd, Math.max(6, dist)); L.lerp(F, 0.62); L.y = lerp(stand.y - 0.35, F.y, clamp(0.42 + dist * 0.012, 0.42, 0.75)); L.addScaledVector(fwd, Math.max(0, blen * 0.4 - dist) * 0.8); L.y = Math.max(L.y, P.y - Math.hypot(L.x - P.x, L.z - P.z) * (0.25 + big * 0.1)); /* 俯角封顶：鱼钻到船底下时镜头不跟着栽进甲板，天际线始终在画面里 */ let fov = lerp(46, 38, smooth(10, 45, dist)) + big * 8;
     const mix = (k: number, px: THREE.Vector3, lk: THREE.Vector3, fv: number) => { if (k > 0.002) { const e = k * k * (3 - 2 * k); P.lerp(px, e); L.lerp(lk, e); fov = lerp(fov, fv, e); } };
-    // 跃水：身子不动，镜头跟着抬、推近
-    if (w.jump > 0.002) { const need = (len * 1.5 + 0.7) * 1.88 /* 视角张到 56 度时装得下整条鱼的距离 */, c = a.copy(P).lerp(at, Math.min(lerp(0.56, 0.16, big), Math.max(0, 1 - need / Math.max(0.1, P.distanceTo(at))))), q = c.distanceTo(at); c.y = Math.max(c.y, h(c.x, c.z) + Math.max(0.9, skim)); const fv = clamp((2 * Math.atan((len * 1.5 + 0.7) / q) * 180) / Math.PI, 24, 56); mix(w.jump * 0.92, c, b.copy(at).lerp(E, 0.12), fv); }
+    // 跃水：身子不动，镜头跟着抬、推近；鱼大或贴着船时反过来往后退，并横着让开钓手
+    if (!d.giant) hullOf(fish!.object.matrixWorld, len, len * Math.max(0.1, (Q.sp.look.h ?? 0.22) * 0.5), body); if (w.jump < 0.02) sideJ = 0;
+    if (w.jump > 0.002) { const need = (len * 1.5 + 0.7) * 1.88 /* 视角张到 56 度时装得下整条鱼的距离 */, c = a.copy(P).lerp(at, Math.min(lerp(0.56, 0.16, big), Math.max(0, 1 - need / Math.max(0.1, P.distanceTo(at))))), q = c.distanceTo(at); c.y = Math.max(c.y, h(c.x, c.z) + Math.max(0.9, skim)); const fv = clamp((2 * Math.atan((len * 1.5 + 0.7) / q) * 180) / Math.PI, 24, 56);
+      if (!d.giant) { if (!sideJ) sideJ = (at.x - stand.x) * right.x + (at.z - stand.z) * right.z < -0.35 * dist ? -1 : 1; /* 起跳时鱼在人哪边就一直算哪边 */ const far = Math.max(need, 4 + len * 2.1); backOff(c, at, body, fv, cam.aspect, far); const m = sidestep(c, at, body, stand, sideJ, 1.6 + len * 0.5); if (m) { c.addScaledVector(right, m); backOff(c, at, body, fv, cam.aspect, far); } c.y = Math.max(c.y, h(c.x, c.z) + Math.max(0.9, skim)); }
+      mix(w.jump * 0.92, c, b.copy(at).lerp(E, 0.12), fv); }
     // 破势：贴着水面冲到它跟前
     if (w.brk > 0.002) { const r = Math.max(2.1 + len * 1.45, skim * 1.7), th = lerp(1.35, 0.42, smooth(3, 3 + r, dist)); a.copy(at).addScaledVector(fwd, -r * Math.cos(th)).addScaledVector(right, r * Math.sin(th)); offHull(a, B, blen); a.y = h(a.x, a.z) + Math.max(0.7 + len * 0.26, skim); b.copy(at); b.y = Math.max(at.y, h(at.x, at.z) - 0.4) + len * 0.05 + (skim - 0.55) * 0.5; b.addScaledVector(fwd, r * 0.08); mix(w.brk, a, b, 42); } // 鱼贴着船时从舷外侧面拍，免得镜头钻进甲板
     // 大船船帮高：越过人头往下看只剩甲板，改从舷外的侧面拍，人和鱼都在画里
@@ -172,7 +177,8 @@ export function createFightView(d: FightDeps): FightView {
     if (cut) { cs.pos.copy(P); cs.look.copy(L); cs.fov = fov; cut = false; } else { const fast = Math.max(w.jump, w.brk * 0.7), kp = k1(first ? 2 : 3.2 + 3.4 * fast, dt), kl = k1(4.5 + 6 * fast, dt); cs.pos.lerp(P, kp); cs.look.lerp(L, kl); cs.fov = damp(cs.fov, fov, 4 + 5 * fast, dt); }
     if (view.shot === 'split' && w.split > 0.6) cs.pos.y = lerp(cs.pos.y, h(cs.pos.x, cs.pos.z) + 0.02, 0.6);
     trauma = Math.max(0, trauma - dt * 1.7); const tr = reduced ? 0 : trauma * trauma * view.shakeK, t = doneT + engine.time;
-    if (view.drive > 0) { const k = view.drive; if (k >= 1) { cam.position.copy(cs.pos); cam.fov = cs.fov; } else { cam.position.lerp(cs.pos, k); cam.fov = lerp(cam.fov, cs.fov, k); } cam.up.copy(up); cam.lookAt(cs.look); cam.rotateZ((-B.roll * 0.12 - s.rod.lean[0] * 0.012) * (1 - w.hero) + tr * 0.03 * Math.sin(t * 47)); cam.rotateX(tr * 0.028 * Math.sin(t * 61 + 1)); cam.rotateY(tr * 0.028 * Math.sin(t * 53 + 2)); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
+    if (view.drive > 0) { const k = view.drive; if (k >= 1) { cam.position.copy(cs.pos); cam.fov = cs.fov; } else { cam.position.lerp(cs.pos, k); cam.fov = lerp(cam.fov, cs.fov, k); } cam.up.copy(up);
+      aim.copy(cs.look); if (!d.giant && w.jump > 0.01) cam.fov = keepIn(cam.position, aim, body, cam.fov, cam.aspect, smooth(0.02, 0.45, w.jump) * (1 - w.hero) * (1 - w.under) * (1 - w.split), 66); /* 平滑跟不上快鱼，出了画的那点当帧补上 */ cam.lookAt(aim); cam.rotateZ((-B.roll * 0.12 - s.rod.lean[0] * 0.012) * (1 - w.hero) + tr * 0.03 * Math.sin(t * 47)); cam.rotateX(tr * 0.028 * Math.sin(t * 61 + 1)); cam.rotateY(tr * 0.028 * Math.sin(t * 53 + 2)); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
     // 后期情绪：破势与起鱼压上信箱边，弦快断时四角发暗
     const fo = d.sky?.focus, hot = smooth(0.9, 1.15, s.line.tension) * (s.phase === 'fight' ? 1 : 0), low = 1 - smooth(0.08, 0.3, s.line.hp / Math.max(1, s.line.hpMax)); foc.flash *= Math.exp(-dt * 9); foc.radial = foc.radial < 0.004 ? 0 : foc.radial * Math.exp(-dt * 5.5);
     { a.copy(at).project(cam); foc.cx = clamp(a.x * 0.5 + 0.5, 0.15, 0.85); foc.cy = clamp(a.y * 0.5 + 0.5, 0.15, 0.85); const k = w.jump * (Q.y > 0 ? 1 : 0.3) * (landed ? 0 : 1), R = 5 + len * 2.4; b.copy(cam.position).sub(at).normalize(); keyL.x = at.x + b.x * (1.4 + len) + b.z * len; keyL.y = at.y + 1.2 + len * 0.8; keyL.z = at.z + b.z * (1.4 + len) - b.x * len; rimL.x = at.x - b.x * (0.9 + len * 0.7) - b.z * len * 0.6; rimL.y = at.y + 0.5 + len * 0.5; rimL.z = at.z - b.z * (0.9 + len * 0.7) + b.x * len * 0.6; keyL.r = rimL.r = R; const e = (2 + len * len) * k; keyL.k = 1.6 * e; rimL.k = 3.2 * e; }

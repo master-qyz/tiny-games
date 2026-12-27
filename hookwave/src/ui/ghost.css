@@ -18,3 +18,5 @@
 /* 断线卡摆出来时，还没念完的那句字幕别透在卡底下 */
 #ui:has(.ls) .subt { visibility: hidden; }
 .is-short .subt.air { position: relative; top: -2.8rem; } .is-short.only-live .subt.air { left: 7rem; }
+/* 手机上搏鱼时提示盘的动作词就在字幕正上方，电波牌会盖住它：这时只留字 */
+.is-short:has(.m-fight) .subt.air .wv { display: none; }
