@@ -22,12 +22,15 @@ export class Kit {
   /** 逐帧动作（断线、收束等需要模拟的小物），返回 false 即结束 */ acts: ((dt: number) => boolean)[] = [];
   private lit = { t: -9, dur: 1, i: 0, last: 0 };
   constructor(readonly scene: THREE.Object3D, q: Quality, readonly points: [THREE.PointLight, THREE.PointLight], capK = 1) {
-    const c = CAP[q.level].map((n) => n * capK) as [number, number, number, number, number, number], sea = (x: number, z: number) => this.sea.heightAt(x, z); this.mulN = q.fx;
-    this.p = new Particles(scene, c[0], q, sea); this.r = new Ribbons(scene, c[1], q); this.d = new Decals(scene, c[2], q, sea); this.s = new Sheets(scene, c[3], q); this.h = new Shards(scene, c[4], q, sea); this.e = new Columns(scene, c[5], sea);
+    const c = CAP[q.level].map((n) => n * capK) as [number, number, number, number, number, number], sea = (x: number, z: number) => this.sea.heightAt(x, z), top = (x: number, z: number) => this.sea.heightAt(x, z) + this.puff(x, z); this.mulN = q.fx;
+    this.p = new Particles(scene, c[0], q, sea); this.r = new Ribbons(scene, c[1], q); this.d = new Decals(scene, c[2], q, top); this.s = new Sheets(scene, c[3], q); this.h = new Shards(scene, c[4], q, sea); this.e = new Columns(scene, c[5], top);
     this.p.onDrip = (x, y, z, s, t) => this.dripRing(x, y, z, Math.max(0.05, Math.min(1.2, s * 1.4)), t - this.now);
   }
   /** 水下那几层网格：相机入水时要挪到介质之后补画 */
   get wet(): THREE.Object3D[] { return [this.e.meshes[1]!.mesh, this.p.meshes[1]!.mesh, this.r.meshes[1]!.mesh, this.d.meshes[1]!.mesh]; }
+  /** 天海的云团比海面基准高出一两米，环与柱照海面摆会整圈埋在云里；离镜头近处云是压平的，抬高也跟着收 */
+  private fog = false; get cloud() { return this.fog; } set cloud(v: boolean) { this.fog = v; this.d.over(v); }
+  private puff(x: number, z: number) { if (!this.fog) return 0; const c = U.uCam.value, k = Math.max(0, Math.min(1, (Math.hypot(x - c.x, z - c.z) - 3) / 8)); return 1.4 * k * k * (3 - 2 * k); }
   h0(x: number, z: number) { return this.sea.heightAt(x, z); }
   /** n 按画质缩放；f 里写每颗的位置与速度，k 为 0..1 的序 */
   emit(n: number, base: Partial<Q>, f?: (q: Q, k: number, i: number) => void, exact = false) {

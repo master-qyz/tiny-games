@@ -84,11 +84,11 @@ export function createFx(engine: Engine, capK = 1): FxSystem { // capK 只给预
     const sea = kit.h0(at.x, at.z), fish = /^(splash|spray|bow|breach|drip|bubbles|foam|spout|blow|dive|crest|bite|nibble)$/.test(id); // 这些按 v 自定尺度，与鱼长无关
     return { x: at.x, y: at.y, z: at.z, sea, under: at.y < sea - 0.05, v, S: (fish ? 1 : unit) * Math.pow(Math.max(v, 0.05), 0.6), to: (o.to ?? at).clone(), hasTo: !!o.to, dir: o.dir ? o.dir.clone().normalize() : new THREE.Vector3(), col: o.color !== undefined ? hex(o.color) : col, id };
   };
-  const offQ = engine.onQuality(() => { const sea = kit.sea; drop(kit); kit = mk(); kit.sea = sea; setR(); ambient.rebuild(); });
+  const offQ = engine.onQuality(() => { const { sea, cloud } = kit; drop(kit); kit = mk(); kit.sea = sea; kit.cloud = cloud; setR(); ambient.rebuild(); });
   const setR = () => { kit.reduced = reduced; kit.mulN = engine.q.fx * (reduced ? 0.55 : 1); };
   const fx: FxSystem = {
     get kit() { return kit; }, lens, ambient,
-    setSea(s, look) { kit.sea = s; if (look) { ambient.setLook(look); const g = look.glow; FXU.uGlowSea.value.set(g?.[0] ?? 0, g?.[1] ?? 0, g?.[2] ?? 0); } },
+    setSea(s, look) { kit.sea = s; if (look) { kit.cloud = !!look.cloudSea; ambient.setLook(look); const g = look.glow; FXU.uGlowSea.value.set(g?.[0] ?? 0, g?.[1] ?? 0, g?.[2] ?? 0); } },
     setBed(d) { FXU.uBed.value = d; }, setUnit(l) { unit = clampU(l); unitV = l; }, setReduced(on) { reduced = on; setR(); lens.setReduced(on); },
     play(id, at, o) {
       const c = ctx(id, at, o?.v ?? 1, o); if (id in FEED || id.startsWith('drop.')) { const q = U.uCam.value, D = Math.hypot(c.x - q.x, c.y - q.y, c.z - q.z); c.S = Math.max(D * 0.05, Math.min(D * 0.19, c.S)); } /* 判定反馈是给人看的：太远要放大到看得见，贴脸要收小别糊住鱼 */ kit.under = c.under; resolve(id)(kit, c); kit.under = false;

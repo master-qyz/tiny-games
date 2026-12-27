@@ -57,6 +57,8 @@ export class Decals {
       const mesh = new THREE.Mesh(geo, fxMaterial(under, q.level !== 'low', VERT, FRAG)); mesh.frustumCulled = false; mesh.renderOrder = under ? 56 : 46; mesh.layers.set(under ? LAYER.WORLD : LAYER.FX); mesh.visible = false; scene.add(mesh); this.meshes.push({ mesh, geo, buf });
     }
   }
+  /** 天海：云面起伏比环还高，按深度测会整圈埋掉。改成只和入水前的场景深度比（fxSoft），船照样挡得住环，云挡不住。low 没有那张深度，照旧 */
+  over(cloud: boolean) { const m = this.meshes[0]!.mesh.material as THREE.ShaderMaterial; m.depthTest = !(cloud && 'SOFT' in (m.defines ?? {})); }
   add(o: Partial<D>, now: number, under = false) { if (this.list.length >= this.cap) this.list.shift(); const d = Object.assign(new D(), BASE, o); d.t0 += now; (d as D & { under: boolean }).under = under && !d.sea; this.list.push(d); return d; }
   update(now: number) {
     const cnt = [0, 0]; let m = 0;

@@ -44,14 +44,16 @@ export class Tutor {
   reveal(n: number) {
     const c = typeof document === 'undefined' ? null : document.getElementById('ui')?.classList; if (!c) return; c.toggle('no-eye', n < 4); c.toggle('no-depth', n < 5); const f = LATER[n] ?? ''; if (f !== this.fresh) { for (const x of LATER) c.toggle('new-' + x, x === f); this.fresh = f; }
   }
-  end() { this.hide?.(); this.hide = null; this.showing = ''; this.hand = null; this.play = null; this.waited = 0; }
+  /** 屏上只留 Go Live：连提示盘与血条一起让开 */
+  private solo(on: boolean, near = false) { if (typeof document === 'undefined') return; const c = document.getElementById('ui')?.classList; c?.toggle('only-live', on); c?.toggle('live-far', on && !near); }
+  end() { this.solo(false); this.hide?.(); this.hide = null; this.showing = ''; this.hand = null; this.play = null; this.waited = 0; }
   /** 新开一局 */
   reset() { this.end(); this.done.clear(); this.slips.clear(); }
   private only(...p: HudPart[]) { this.parts = p; this.ui().hudParts?.(p); }
   /** 幽灵拇指在真控件上演；已经在演同一样就不打断 */
   ghost(c: GhostCtl | null, p: GhostPath = 'tap') { const k = c ? c + String(p) : ''; if (k === this.showing) return; this.hide?.(); this.hide = null; this.showing = k; if (c) this.hide = this.ui().ghost?.(c, p) ?? null; }
   /** 开场的第一竿：半天没动就在 CAST 上按住、松手给他看 */
-  cast(rdt: number, aiming: boolean, holding: boolean) { if (!aiming || holding) { this.waited = 0; this.ghost(null); return; } this.waited += rdt; if (this.waited > 1.6 && this.ui().isTouch) this.ghost('act', WIND); /* 键鼠上那颗键帽自己会一按一松，见 ghost.css */ }
+  cast(rdt: number, aiming: boolean, holding: boolean) { if (this.stage !== 'cast') { this.stage = 'cast'; this.only(); } if (!aiming || holding) { this.waited = 0; this.ghost(null); return; } this.waited += rdt; if (this.waited > 1.6 && this.ui().isTouch) this.ghost('act', WIND); /* 键鼠上那颗键帽自己会一按一松，见 ghost.css */ }
   events(ev: readonly FightEvent[]) {
     for (const e of ev) {
       if (e.k === 'teach') { this.lesson = e.tech; this.waited = 0; }
@@ -62,7 +64,7 @@ export class Tutor {
   }
   /** 喂给模拟之前：代做的时候由幽灵的手来；开场里还没教到的键按了也不算数 */
   touch(i: FightInput, sim: FightSimApi) {
-    const s = sim.state; if (this.opening) { if (s.phase === 'bite' && s.bite?.state !== 'take') i.strike = false; if (s.phase === 'baiting') { i.reel = i.give = false; if (!s.chain.predators.some((q) => q.gape >= 0.45)) i.strike = false; } if (this.coach?.step !== 'live') i.bait = false; else i.reel = i.give = i.strike = false; if (this.coach?.step === 'reel') i.give = false; i.skill = 0; }
+    const s = sim.state; if (this.opening) { if (s.phase === 'bite' && s.bite?.state !== 'take') i.strike = false; if (s.phase === 'baiting') { i.reel = i.give = false; if (!s.chain.predators.some((q) => q.gape >= 0.45)) i.strike = false; } const live = this.coach?.step === 'live'; if (live) i.reel = i.give = i.strike = false; if (!live || (s.phase === 'broken' && !this.coach!.near)) i.bait = false; if (this.coach?.step === 'reel') i.give = false; i.skill = 0; }
     if (this.play && s.move && s.phase === 'fight') { const o = this.play.fn(s, sim.ctx); i.lean = [o.lean[0], o.lean[1]]; i.reel = o.reel; i.give = o.give; i.strike = o.strike; i.strikeAge = 0; } else this.hand?.(i);
   }
   /** 等人做一个动作。做到了、或者等满了改由幽灵的手来做，都返回 true：时间该照常走了 */
@@ -85,14 +87,14 @@ export class Tutor {
   private script(rdt: number, s: FightState, i: FightInput): number | null {
     const st = this.coach?.step; if (!st) return null;
     if (st !== this.stage) {
-      this.stage = st; this.waited = 0; this.hand = null; this.ghost(null);
-      switch (st) { case 'strike': this.only('strike'); break; case 'reel': this.only('reel', 'line', 'strike'); break; case 'red': this.only('reel', 'give', 'line', 'strike'); break; case 'live': this.only('line'); break; case 'take': this.only('line', 'strike'); break; case 'counter': case 'break': case 'pull': case 'mahi': this.only(...HANDS); break; }
+      this.stage = st; this.waited = 0; this.hand = null; this.ghost(null); this.solo(st === 'live');
+      switch (st) { case 'strike': this.only('strike'); break; case 'reel': this.only('reel', 'line', 'strike'); break; case 'red': this.only('reel', 'give', 'line', 'strike'); break; case 'live': this.only(); break; case 'take': this.only('line', 'strike'); break; case 'counter': case 'break': case 'pull': case 'mahi': this.only(...HANDS); break; }
     }
     if (st === 'strike' || st === 'take') { const now = st === 'strike' ? s.phase === 'bite' && s.bite?.state === 'take' : s.chain.predators.some((q) => q.gape >= 0.5); if (!now) { this.ghost(null); this.waited = 0; return 1; } return this.ask(HIT, i, rdt, (o) => { o.strike = true; }) ? 1 : CREEP; }
     if (s.move && s.move.phase !== 'end') return null;
     if (st === 'reel' || st === 'pull') { this.ask(REEL, i, rdt, (o) => { o.reel = true; o.give = false; }); return 1; }
     if (st === 'red') { if (!this.coach!.red) { this.ghost(null); return 1; } return this.ask(GIVE, i, rdt, (o) => { o.give = true; o.reel = false; }) ? 1 : SLOW; }
-    if (st === 'live') { if (s.phase !== 'broken') { this.ghost(null); return 1; } this.ask({ c: 'bait', p: 'hold', ok: (o) => o.bait }, i, rdt, (o) => { o.bait = true; }); return i.bait || this.waited < 1.2 ? 1 : 0.45; }
+    if (st === 'live') { this.solo(true, this.coach!.near); if (s.phase !== 'broken' || !this.coach!.near) { this.ghost(null); this.waited = 0; return 1; } this.ask({ c: 'bait', p: 'hold', ok: (o) => o.bait }, i, rdt, (o) => { o.bait = true; }); return i.bait || this.waited < 1.2 ? 1 : 0.45; }
     return null;
   }
   /** 头两次没接住同一手，丢的弦韧当场还回来，界面上也不跳数字；开场里一概不扣 */

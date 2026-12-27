@@ -47,7 +47,7 @@ const cache = new Map<string, { m: Mold; n: number }>();
 export function createNpc(face: NpcFace, opt: { seed?: number; shadow?: boolean } = {}): Npc {
   const key = JSON.stringify(face), seed = opt.seed ?? hash(key) % 9973; let e = cache.get(key); if (!e) { const m = face.cat ? (catMold(face, seed) as Mold & { g: Body }) : person(lookOf(face, new Rng(hash(key))), seed); bodyAo(m.g); m.geo = m.g.build(); cache.set(key, (e = { m, n: 0 })); } e.n++; const M = e.m;
   const hd = new THREE.Vector4(0, 0, 0, 1), act = new THREE.Vector4(seed % 60, 0, 0, face.cat ? 2.0 : 1.5), ex = { value: M.mood }, mat = npcMat({ uHead: { value: hd }, uPiv: { value: new THREE.Vector4(...M.piv) }, uAct: { value: act }, uFT: { value: faceTex() }, uFaceR: { value: new THREE.Vector4(...M.face) }, uExp: ex });
-  const o = new THREE.Mesh(M.geo, mat); o.castShadow = opt.shadow ?? true; o.receiveShadow = true; o.userData.cast = 'near'; const R = new Rng(seed), v = new THREE.Vector3(); let ty = 0, tp = 0, tr = 0, next = 0, blink = 1 + R.next() * 3, syl = 0;
+  const o = new THREE.Mesh(M.geo, mat); o.castShadow = opt.shadow ?? true; o.receiveShadow = true; o.userData.cast = 'near'; o.userData.reflect = false; /* 水里那张倒影又小又糊，人不值得再画一遍 */ const R = new Rng(seed), v = new THREE.Vector3(); let ty = 0, tp = 0, tr = 0, next = 0, blink = 1 + R.next() * 3, syl = 0;
   return {
     object: o, height: M.h, top: M.h + 0.26,
     update(f, look, talk = 0) {

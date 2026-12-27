@@ -6,3 +6,5 @@
 - 10:42 写完（编译过、测试过，还没看图）：`game/coach.ts`（开场一条沙丁走完 §4 的表，旁听模块）、`game/tutor.ts` 重写（停、慢、代做、逐个露面）、`game/drill.ts`（练习场接真模拟，16 手都跑通）、`tests/first10.test.ts` 21 条、剧本 `tools/scripts/first10.mjs`。
 - 修了一个大的：免扣模块一挂上，`chain.ts` 就以为有剧本接管，整个游戏的 Go Live 都亮不起来。给 `FightModule` 加了可选的 `light`（旁听），`sim.ts owned` 只认接管的。
 - 在排队：`.shots/first10-key.log`、`-phone.log`、`-pad.log`。
+- 10:57 iPad 1180×820 真手指走完全表（70 秒到吞舟）。看图改了：影子贴近水面、专用机位（`Coach.shot`）；`live` 那一刻屏上只剩 Go Live（`#ui.only-live`）；触屏高屏的 Go Live 钮往上挪 28，不再压弦韧数字（`ui/touch.ts` 一个数）；键鼠第一竿的键帽自己一按一松。半路剪线再来不从头教。`story.ts` 头一次有点数时自动摆出三张大卡。`tests/loop.test.ts` 四条按新教法改过。
+- 在排队：键鼠、手机两跑重来（上一次剧本自己提前退了，不是游戏的错）；剧本 `reveal.mjs`（逐个出现、练习场、三张大卡）写好没跑。

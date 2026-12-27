@@ -40,7 +40,7 @@ export function layout(v: View, touch: boolean, lefty: boolean): Layout {
   const o = 78 * k, q = (dx: number, dy: number) => `${flip(cx + dx * k).toFixed(1)} ${(cy + dy * k).toFixed(1)}`, sw = lefty ? 0 : 1; // 从顿键上方起，贴着胶囊绕到右下
   const hype = `M${q(-78, 0)}L${q(-78, -34)}A${o} ${o} 0 0 ${sw} ${q(78, -34)}L${q(78, 34)}A${o} ${o} 0 0 ${sw} ${q(40, 101)}`, up = high ? 164 : 166;
   return { touch, k, stick: { x: flip(s.l + 110 * k), y: B - 106 * k, r: 62 * k }, wheel: { x: flip(cx), y: cy, w: 132 * k, h: 200 * k }, strike: { x: flip(W - 216 * k), y: B - 74 * k, r: 52 * k },
-    skills: [at(180), at(159), at(138), at(117), /* 绝技坐在 Hype 弧顶上：手机上右上角要留给暂停键 */ { x: flip(cx), y: cy - 161 * k, r: 38 * k }], bait: { x: flip(s.l + (high ? 252 : 206) * k), y: B - (high ? 238 : 190) * k, r: 38 * k }, act: { x: flip(W - 168 * k), y: B - 80 * k, r: 58 * k }, throttle: { x: flip(W - 54 * k), y: B - 138 * k, w: 76 * k, h: 236 * k }, hype, dial: null,
+    skills: [at(180), at(159), at(138), at(117), /* 绝技坐在 Hype 弧顶上：手机上右上角要留给暂停键 */ { x: flip(cx), y: cy - 161 * k, r: 38 * k }], bait: { x: flip(s.l + (high ? 252 : 206) * k), y: B - (high ? 266 : 190) * k, r: 38 * k }, act: { x: flip(W - 168 * k), y: B - 80 * k, r: 58 * k }, throttle: { x: flip(W - 54 * k), y: B - 138 * k, w: 76 * k, h: 236 * k }, hype, dial: null,
     str: { x0: sx0, x1: sx1, y, /* 摇杆亮起来时外缘有一枚箭头，数值与预测都要躲开它 */ tx: lefty ? (high ? sx0 : w - hiX + 8 * k) : sx0 + 20 * k, hx: lefty ? sx1 - (high ? 44 : 20) * k : high ? sx1 : hiX - 8 * k }, cap: { x0: c0, x1: c1, y: y - 62 * k }, safe: lefty ? { l: w - hiX + 60 * k, r: w - s.l - 130 * k, t: 70 * k, b: y - up * k } : { l: s.l + 130 * k, r: hiX - 60 * k, t: 70 * k, b: y - up * k } };
 }
 /** 提示盘这一刻要玩家动哪个控件；盘与控件同一帧亮。角度为屏幕系弧度（右 0、下 π/2） */

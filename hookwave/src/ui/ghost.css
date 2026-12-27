@@ -8,3 +8,12 @@
 .is-calm .corner [data-f="eye"], .is-calm .c-col, .is-calm .f-hype, .is-calm .fb-g, .is-calm .f-next { animation: none; }
 /* 第一竿：键帽自己一按一松，不识字也知道要按住 */
 @keyframes gh-hold { 0%, 20%, 78%, 100% { transform: none; } 26%, 70% { transform: translateY(.35rem) scale(.9); filter: brightness(.82); } } .hud-cast.bare.st-aim .c-tip .cap { animation: gh-hold 2s ease-in-out infinite; }
+.only-live .pr, .only-live .f-bar { opacity: 0 !important; }
+/* 键鼠上平时没有 Go Live 这颗大钮，头一回给它一颗，键帽跟在下面；影子到了跟前才亮 */
+@keyframes gh-live { 0%, 100% { transform: none; box-shadow: 0 0 0 0 rgb(33 230 214 / .8); } 45% { transform: scale(1.12); box-shadow: 0 0 0 1.4rem rgb(33 230 214 / 0); } }
+.only-live .m-fight > .t-bait.on { animation: gh-live .9s ease-in-out infinite; } .is-calm.only-live .m-fight > .t-bait.on { animation: none; } .live-far .m-fight > .t-bait.on { display: none !important; }
+.only-live:not(.in-touch) .m-fight > .t-bait.on { display: grid; place-items: center; align-content: center; left: 72% !important; top: 50% !important; width: 9rem !important; height: 9rem !important; pointer-events: none; } .only-live:not(.in-touch) .t-ghost.key { transform: translate(calc(72vw + 4.5rem), calc(50vh + 13rem)) !important; }
+/* 手机横屏上字幕左边那块电波牌会压住弦韧的数字与 Go Live：叠到字上头去 */
+.is-short .subt.air { flex-direction: column; align-items: center; gap: .3rem; } .is-short .subt.air .wv { height: 2.2rem; width: 6rem; }
+/* 断线卡摆出来时，还没念完的那句字幕别透在卡底下 */
+#ui:has(.ls) .subt { visibility: hidden; }
