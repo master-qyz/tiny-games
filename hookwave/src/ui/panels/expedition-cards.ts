@@ -10,7 +10,7 @@ import { btn, rarity, rich } from '../dom-kit';
 import { icon, iconInner } from '../icons';
 import { personSvg } from '../portrait';
 import type { PanelCtx } from '../api';
-import { type Kid, npcName, pic, schoolInk } from './shared';
+import { type Kid, face, npcName, pic, schoolInk } from './shared';
 
 export interface View { c: PanelCtx; r: Run; draw(): void; /** 面板自己记的东西：选中谁、开着哪一层 */ ui: { sel: string; mode: string } }
 type Look = Pick<BoonView, 'id' | 'kind' | 'ch' | 'school' | 'sp'>;
@@ -68,7 +68,7 @@ export function shopView(v: View): Kid {
   if (ui.mode === 'swap') return h('div.ap', null, market(), h('div.ap-sw.scroll', null, h('p', null, t('Hand Mirage one Loop. You get another, just as rare. No peeking first. The price goes up every time.')), h('div.lr-g', null, s.deck.filter((d) => d.id[0] !== 'c').map((d, i) => boonRow(c, viewCard(s, d), { id: 'sw' + i, first: i === 0, pick: () => { const had = new Map(s.deck.map((x) => [x.id, x.lv])), old = viewCard(s, d).name, why = r.swap(d.id), got = s.deck.find((x) => (had.get(x.id) ?? 0) < x.lv); ui.mode = ''; say(why, got ? T`${old} became ${viewCard(s, got).name}` : t('Swapped')); } })))));
   const line = S.ticket ? t("That's my own ticket. First one is on the house.") : s.coin < 30 ? t("Looking is free. So is looking twice.") : [t('Somebody lost all of this. Tonight somebody finds it.'), t('Good fog tonight. Everything looks better in fog.'), t('I remember every price. I forget every face.')][s.layer % 3]!;
   const work = (name: string, note: string, right: Kid, id: string, ic: string, on: () => void) => h('button.ap-w', { 'data-f': id, onclick: on }, icon(ic), h('span', null, h('b', null, name), h('small', null, note)), right);
-  return h('div.ap', null, market(), h('div.ap-m', null, svg(personSvg('mirage', 'sly', { bust: true }))), h('div.ap-l', null, h('p.ap-s', null, h('b.lb', null, npcName('mirage')), line),
+  return h('div.ap', null, market(), h('div.ap-m', null, svg(personSvg('mirage', 'sly', { bust: true }))), h('div.ap-l', null, h('p.ap-s', null, face('mirage', 'sly'), h('b.lb', null, npcName('mirage')), h('span', null, line)),
     work(t('Fix your Line'), S.mended ? t('Closed for tonight') : T`+${Math.round(r.hpMax * ECON.mendHp)} Line`, S.mended ? null : tickets(S.mend, s.coin < S.mend), 'mend', 'line', () => say(r.mend(), t('Good as new. Better, if you ask Mirage.'))), work(t('Trade a Loop'), t('One for another, just as rare'), tickets(S.swap, s.coin < S.swap), 'swap', 'swap', () => { if (s.coin < S.swap) { c.toast(t('Not enough tickets'), 'bad'); return; } ui.mode = 'swap'; v.draw(); }), curse && work(t('Wash off a Jinx'), viewCard(s, curse).name, tickets(S.wash, s.coin < S.wash), 'wash', 'clear', () => say(r.wash(curse.id), t('Gone. You feel lighter.')))),
     h('div.ap-g.scroll', null, S.wares.map((w, i) => { const b = viewCard(s, w); return boonRow(c, b, { id: 'buy' + i, first: i === 0, sold: w.sold, off: w.sold ? null : !S.ticket && s.coin < w.price ? t('Not enough tickets') : null, right: w.sold ? h('b.lb', null, t('Sold')) : S.ticket ? h('b.lb', null, t('Free|~price')) : tickets(w.price, s.coin < w.price), pick: () => say(r.buy(i), T`${b.name} is yours`) }); })));
 }

@@ -169,6 +169,15 @@ export function createNamedView(d: NamedViewDeps): NamedView {
     b.v.update(f, { speed: e.speed !== undefined ? Math.max(e.speed, b.vel * 0.6) : b.vel, turn: dt > 0 ? clamp((wrapPi(b.yaw - y0) / dt) * 0.42, -1, 1) : 0, anim: over ? undefined : e.anim });
   }
 
+  // 有名有姓的鱼走到哪儿都拖着一串自己颜色的光珠，身上还带一团光：一眼就知道不是普通那条
+  const path: { x: number; y: number; z: number }[] = [], tc: [number, number, number] = [1, 1, 1], lamp = engine.lights.add({ x: 0, y: -99, z: 0, r: 8, col: [1, 1, 1], k: 0, beat: 1, prio: 1 }); let hue = '';
+  function trail(s: FightState, a: number) {
+    const Q = s.fish, L = Q.inst.len, look = Q.sp.look; if (hue !== Q.sp.id) { hue = Q.sp.id; path.length = 0; const c = look.glow?.col ?? look.col.accent ?? [1, 0.7, 0.2], m = Math.max(c[0]!, c[1]!, c[2]!, 1e-3); for (let i = 0; i < 3; i++) tc[i] = Math.max(0.06, c[i]! / m); lamp.r = clamp(3 + L * 2.5, 5, 40); lamp.col = [tc[0] * (4 + L * 3), tc[1] * (4 + L * 3), tc[2] * (4 + L * 3)]; }
+    const gap = clamp(L * 0.3, 0.25, 5), h = path[0]; if (!h || Math.hypot(Q.x - h.x, Q.y - h.y, Q.z - h.z) > gap) { path.unshift({ x: Q.x, y: Q.y, z: Q.z }); if (path.length > 9) path.pop(); }
+    lamp.x = Q.x; lamp.z = Q.z; lamp.y = seaY(Q.y, sea(Q.x, Q.z)) + Math.max(0.6, L * 0.3); lamp.k = a * (Q.y > -3 ? 1 : 0.4); if (calmU.value) return;
+    for (let i = 1; i < path.length; i++) { const p = path[i]!, k = 1 - i / 9; putTall(0, p.x + Math.sin(engine.time * 1.7 + i * 2.1) * gap * 0.12, seaY(p.y, sea(p.x, p.z)) + Math.sin(engine.time * 1.3 + i * 1.7) * gap * 0.14, p.z, clamp(L * 0.05, 0.05, 0.9) * k, 0, 0, 0, a * k * 0.85, tc, 1, i * 0.37, 0, Math.max(0, -p.y)); }
+  }
+
   return {
     update(f, s) {
       if (dead) return; const dt = clamp(f.dt, 0, 0.1), N = s.named; if (!glyphs) build(); if ((calmT -= dt) <= 0) { calmT = 0.5; calmU.value = (d.calm ? d.calm() : !!document.querySelector('.hw.is-calm')) ? 1 : 0; }
@@ -185,10 +194,11 @@ export function createNamedView(d: NamedViewDeps): NamedView {
       for (const [id, b] of bodies) { swim(b, f, dt, shade, over, s.fish); shadeOf(b, over ? 0 : 0.35 + 0.65 * b.e.a); if (b.k <= 0 && (!b.live || over)) { b.v.dispose(); bodies.delete(id); } }
       // 正主混在一群小影子里时也补同样的一笔，不然没有影的那条就是它
       const Q = s.fish; if (N && !quiet && Q.hooked && E.some((e) => !e.tint && e.y < 0) && Q.inst.len < 1.2) inkFish(Q.x, Q.y, Q.z, Q.yaw, Q.inst.len, 1, TINT.none);
+      if (N && !quiet && Q.hooked) trail(s, 1); else lamp.k = 0;
       if (warm > 0) { warm--; putFlat(0, 0, -900, 0, 1e-4, 1, 0, 0, HUE.ink); putTall(0, 0, -900, 0, 1e-4, 0, 0, 0, 0, HUE.ink, 1, 0, 0, 0); } flush(flat, FD); flush(tall, FB);
       // 贴着水面走的留一道细痕，一帧轮一条
       if (bodies.size && !calmU.value) { const L = [...bodies.values()], b = L[rr++ % L.length]!; if (b.vel > 0.9 && b.y > -0.5 - b.len * 0.45 && b.y < 0.1) ocean.disturb(b.x, b.z, 0.2 + b.len * 0.14, 0.05 + 0.08 * Math.min(2, b.len * 0.4)); }
     },
-    dispose() { if (dead) return; dead = true; for (const b of [flat, tall]) if (b) { b.mesh.removeFromParent(); b.geo.dispose(); (b.mesh.material as THREE.Material).dispose(); } glyphs?.tex.dispose(); for (const b of bodies.values()) b.v.dispose(); bodies.clear(); marks.clear(); flat = tall = null; },
+    dispose() { if (dead) return; dead = true; engine.lights.remove(lamp); for (const b of [flat, tall]) if (b) { b.mesh.removeFromParent(); b.geo.dispose(); (b.mesh.material as THREE.Material).dispose(); } glyphs?.tex.dispose(); for (const b of bodies.values()) b.v.dispose(); bodies.clear(); marks.clear(); flat = tall = null; },
   };
 }

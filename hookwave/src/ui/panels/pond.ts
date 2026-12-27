@@ -28,16 +28,16 @@ registerPanel('pond', (c) => {
   /** Pip 给每条都起了名，都叫 Steve */
   const steve = (i: number) => (i ? T`Steve ${i + 1}` : t('Steve'));
   function stock() {
-    const A = all(), key = A.map((f) => f.uid).join(); if (key === drawn) return; drawn = key; const big = Math.max(1, ...A.map((x) => x.len)), k = phone() ? 0.56 : 1;
+    const A = all(), key = A.map((f) => f.uid).join(); if (key === drawn) return; drawn = key; const big = Math.max(1, ...A.map((x) => x.len)), k = phone() ? 0.31 : 1;
     swim = A.map((f, i) => { const w = Math.round((110 + 190 * Math.sqrt(f.len / big)) * k), o = swim.find((q) => q.uid === f.uid), body = h('span', null, pic(c, f.sp, w, w / 2, { gold: f.gold })), e = h('button.aq-f', { 'data-f': f.uid, 'data-first': f.uid === sel, 'aria-label': `${SPECIES_MAP.get(f.sp)!.name}, ${steve(i)}`, onclick: () => { sel = f.uid; joy = 0.8; c.string.pluck(0.5, 0.7); draw(); } }, body, h('small', null, h('b', null, steve(i)))); const r = (i * 0.618 + 0.21) % 1; return { e, body, uid: f.uid, x: o?.x ?? 0.12 + 0.76 * ((i * 0.38 + 0.18) % 1), y: o?.y ?? 0.16 + 0.62 * r, v: (0.028 + 0.018 * ((i * 0.77) % 1)) * (i % 2 ? -1 : 1), face: i % 2 ? -1 : 1, z: 0.62 + 0.38 * ((i * 0.47 + 0.3) % 1), w, p: i * 1.7 }; });
     water.replaceChildren(...swim.map((q) => q.e)); place(0);
   }
   /** 横着游、到头掉头；选中的那条慢慢靠到玻璃前 */
   function place(dt: number) {
     for (const q of swim) {
-      const me = q.uid === sel, tx = 0.4, ty = 0.42; if (me) { q.x += (tx - q.x) * Math.min(1, dt * 1.6); q.y += (ty - q.y) * Math.min(1, dt * 1.6); const d = tx - q.x; if (Math.abs(d) > 0.04) q.v = Math.abs(q.v) * Math.sign(d); } else { q.x += q.v * dt; if (Math.abs(q.y - ty) < 0.17 && Math.abs(q.x - tx) < 0.26) q.y += (q.y < ty ? -1 : 1) * dt * 0.06; if (q.x > 0.93) q.v = -Math.abs(q.v); if (q.x < 0.07) q.v = Math.abs(q.v); q.y = Math.min(0.84, Math.max(0.1, q.y)); }
+      const me = q.uid === sel, tx = 0.4, ty = 0.42; if (me) { q.x += (tx - q.x) * Math.min(1, dt * 1.6); q.y += (ty - q.y) * Math.min(1, dt * 1.6); const d = tx - q.x; if (Math.abs(d) > 0.04) q.v = Math.abs(q.v) * Math.sign(d); } else { q.x += q.v * dt; if (Math.abs(q.y - ty) < 0.17 && Math.abs(q.x - tx) < 0.26) q.y += (q.y < ty ? -1 : 1) * dt * 0.06; if (q.x > 0.93) q.v = -Math.abs(q.v); if (q.x < 0.07) q.v = Math.abs(q.v); q.y = Math.min(0.8, Math.max(phone() ? 0.26 : 0.16, q.y)); }
       q.face += (Math.sign(q.v) - q.face) * Math.min(1, dt * 3.4); const f = Math.abs(q.face) < 0.12 ? 0.12 * (Math.sign(q.face) || 1) : q.face, s = me ? 1.36 + (joy > 0 ? Math.sin(joy * 14) * 0.05 : 0) : q.z, bob = Math.sin(time * 1.1 + q.p) * 7, tilt = Math.sin(time * 1.1 + q.p + 1.2) * 3 * q.face;
-      sty(q.e, 'left', `${(q.x * 100).toFixed(2)}%`); sty(q.e, 'top', `${(q.y * 100).toFixed(2)}%`); sty(q.e, 'z-index', me ? 60 : Math.round(q.z * 40)); q.e.classList.toggle('on', me); sty(q.body, 'transform', `translateY(${bob.toFixed(1)}px) scale(${(f * s).toFixed(3)}, ${s.toFixed(3)}) rotate(${tilt.toFixed(1)}deg) skewY(${(Math.sin(time * 5.2 + q.p) * 1.6).toFixed(2)}deg)`); sty(q.body, 'opacity', me ? 1 : (0.5 + q.z * 0.5).toFixed(2));
+      sty(q.e, 'left', `${(q.x * 100).toFixed(2)}%`); sty(q.e, 'top', `${(q.y * 100).toFixed(2)}%`); sty(q.e, 'z-index', me ? 60 : Math.round(q.z * 40)); q.e.classList.toggle('on', me); sty(q.body, 'transform', `translateY(${bob.toFixed(1)}px) scale(${(-f * s).toFixed(3)}, ${s.toFixed(3)}) rotate(${tilt.toFixed(1)}deg) skewY(${(Math.sin(time * 5.2 + q.p) * 1.6).toFixed(2)}deg)`); sty(q.body, 'opacity', me ? 1 : (0.5 + q.z * 0.5).toFixed(2));
     }
   }
   function draw() {

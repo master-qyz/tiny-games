@@ -9,8 +9,8 @@ import { BED_DY, BED_N, BED_Y0, bedAt, DIP } from '../../world/terrain-grid';
 /** 调色板：岩亮、岩暗、层理/锈染、润草、旱草、滩、土、特（熔岩 / 晶光 / 冰蓝） */
 interface Style { pal: [RGB, RGB, RGB, RGB, RGB, RGB, RGB, RGB]; /** 岩层图层、岩纹尺寸米、层理频率 1/m、层理强度 */ a: [number, number, number, number]; /** 植被量、滩顶高、露岩坡度起止 */ b: [number, number, number, number]; /** 岩面粗糙、岩上苔草、层理倾斜 x z */ c: [number, number, number, number] }
 const STYLE: Record<IslandKind, Style> = {
-  tropical: { pal: [[1, 0.7, 0.36], [0.46, 0.22, 0.11], [0.9, 0.42, 0.17], [0.055, 0.135, 0.02], [0.2, 0.24, 0.035], [0.62, 0.555, 0.44], [0.24, 0.155, 0.08], [0, 0, 0]], a: [TEX.rock, 8, 0, 0.6], b: [1, 3.0, 0.5, 0.72], c: [0.86, 0.26, 0.1, 0.05] },
-  home: { pal: [[1, 0.69, 0.38], [0.47, 0.22, 0.13], [0.9, 0.39, 0.19], [0.065, 0.15, 0.022], [0.24, 0.26, 0.04], [0.6, 0.53, 0.41], [0.25, 0.165, 0.09], [0, 0, 0]], a: [TEX.rock, 7, 0, 0.5], b: [1, 2.5, 0.42, 0.66], c: [0.86, 0.35, 0.06, 0.1] },
+  tropical: { pal: [[1, 0.7, 0.36], [0.46, 0.22, 0.11], [0.9, 0.42, 0.17], [0.055, 0.135, 0.02], [0.2, 0.24, 0.035], [0.86, 0.79, 0.67], [0.24, 0.155, 0.08], [0, 0, 0]], a: [TEX.rock, 8, 0, 0.6], b: [1, 3.0, 0.5, 0.72], c: [0.86, 0.26, 0.1, 0.05] },
+  home: { pal: [[1, 0.69, 0.38], [0.47, 0.22, 0.13], [0.9, 0.39, 0.19], [0.065, 0.15, 0.022], [0.24, 0.26, 0.04], [0.82, 0.745, 0.62], [0.25, 0.165, 0.09], [0, 0, 0]], a: [TEX.rock, 7, 0, 0.5], b: [1, 2.5, 0.42, 0.66], c: [0.86, 0.35, 0.06, 0.1] },
   mesa: { pal: [[0.86, 0.6, 0.31], [0.4, 0.062, 0.03], [0.74, 0.2, 0.075], [0.05, 0.14, 0.018], [0.2, 0.25, 0.035], [0.64, 0.5, 0.34], [0.34, 0.15, 0.075], [0, 0, 0]], a: [TEX.rock, 11, 0, 1], b: [1, 2.6, 0.46, 0.7], c: [0.86, 0.22, 0.012, 0.02] },
   volcano: { pal: [[0.105, 0.088, 0.095], [0.02, 0.018, 0.022], [0.28, 0.07, 0.03], [0.05, 0.095, 0.02], [0.16, 0.13, 0.03], [0.05, 0.046, 0.054], [0.1, 0.055, 0.045], [1, 0.2, 0.028]], a: [TEX.lava, 9, 0, 0.35], b: [0.5, 2.4, 0.26, 0.5], c: [0.78, 0.22, 0.05, 0.02] },
   wreck: { pal: [[0.6, 0.42, 0.22], [0.2, 0.075, 0.035], [0.44, 0.17, 0.055], [0.12, 0.14, 0.025], [0.4, 0.28, 0.055], [0.58, 0.46, 0.28], [0.3, 0.17, 0.07], [0, 0, 0]], a: [TEX.rock, 6, 0, 0.8], b: [0.75, 2.2, 0.26, 0.48], c: [0.88, 0.25, 0.03, 0.02] },
@@ -33,7 +33,7 @@ export interface LandUniforms { [k: string]: { value: unknown }; uMat: { value: 
 /** 一个海域至多两种地貌：调色板 0 为本地，1 为归岛 */
 export function landUniforms(region: RegionDef, kinds: IslandKind[], night: boolean): LandUniforms {
   const st = [STYLE[kinds[0] ?? 'tropical'], STYLE[kinds[1] ?? kinds[0] ?? 'tropical']], v = (a: RGB) => new THREE.Vector3(...a), w = (a: number[]) => new THREE.Vector4(a[0], a[1], a[2], a[3]);
-  return { uMat: { value: null }, uTile: { value: null }, uGlob: { value: null }, uSunH: { value: null }, uSunB: { value: new THREE.Vector4(0, 0, 1, 0) }, uLod: { value: new THREE.Vector4() }, uTG: { value: null }, uGG: { value: null }, uStr: { value: strata(kinds) }, uRimH: { value: new THREE.Vector3(...(region.id === 'hush' ? [0.085, 0.112, 0.15] : [0, 0, 0])) },
+  return { uMat: { value: null }, uTile: { value: null }, uGlob: { value: null }, uSunH: { value: null }, uSunB: { value: new THREE.Vector4(0, 0, 1, 0) }, uLod: { value: new THREE.Vector4() }, uTG: { value: null }, uGG: { value: null }, uStr: { value: strata(kinds) }, uRimH: { value: new THREE.Vector3(...(region.id === 'hush' ? [0.1, 0.145, 0.21] : [0, 0, 0])) },
     uPal: { value: st.flatMap((s) => s.pal.map(v)) }, uPar: { value: st.flatMap((s) => [w(s.a), w(s.b), w(s.c)]) }, uBedC: { value: v(region.seabed.color) }, uBedW: { value: w(BED[region.seabed.kind]) }, uKind: { value: new THREE.Vector4(kinds[0] === 'ice' ? 1 : 0, kinds[0] === 'crystal' ? 1 : 0, kinds[0] === 'volcano' ? 1 : 0, night ? 1 : 0) }, uSunH0: { value: 0 }, uSkyAmb: U.uSkyAmb, uSunCol: U.uSunCol, uNight: U.uNight, uAsh: U.uAsh };
 }
 
@@ -121,7 +121,7 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
         vec2 su = abs(N.x) > abs(N.z) ? p.zy : p.xy, sx = abs(N.x) > abs(N.z) ? gX.zy : gX.xy, sz = abs(N.x) > abs(N.z) ? gY.zy : gY.xy; const vec2 sk = vec2(0.061, 0.0085); float sr = tg(su * sk + 0.21, 1.0, sx * sk, sz * sk).z;
         rc = mix(vec3(0.33, 0.24, 0.2), vec3(0.72, 0.6, 0.44), smoothstep(0.15, 0.8, tn)); rc = mix(rc, vec3(0.62, 0.27, 0.11), clamp(aux.z * 0.75 + smoothstep(0.55, 0.85, m3) * 0.3, 0.0, 0.85)); rc = mix(rc, vec3(0.2, 0.19, 0.2), smoothstep(0.52, 0.74, sr) * 0.62 * smoothstep(3.0, 9.0, y) * (1.0 - aux.z)); rc *= mix(vec3(0.6, 0.5, 0.58), vec3(1.08), smoothstep(0.1, 0.5, t.y)); rn *= 1.15; }
       float top = N.y + rn.y * 0.55, ms = C.y * smoothstep(0.14, 0.42, top + (m3 - 0.5) * 0.62 + (0.5 - t.y) * 0.5 + (1.0 - aux.x) * 0.25) * smoothstep(2.0, 9.0, y + m3 * 5.0); // 岩隙与石台上的苔草
-      vec3 mg = mix(uPal[b + 3], uPal[b + 4], clamp(m1 * 0.6 + tn * 0.5 - 0.15, 0.0, 1.0)) * (0.5 + 0.9 * t.x); rc = mix(rc, mg, ms * 0.92); rr = mix(rr, 0.95, ms); if (cls != 0) rc = mix(rc, mg, aux.y * (1.0 - smoothstep(0.4, 0.75, slope)) * 0.8);
+      vec3 mg = mix(uPal[b + 3], uPal[b + 4], clamp(m1 * 0.6 + tn * 0.5 - 0.15, 0.0, 1.0)) * (0.5 + 0.9 * t.x); rc = mix(rc, mg, ms * 0.92); rr = mix(rr, 0.95, ms); if (cls != 0) rc = mix(rc, mg, aux.y * (1.0 - smoothstep(cls == 5 ? 0.72 : 0.4, cls == 5 ? 1.0 : 0.75, slope)) * 0.85);
       float tide = exp(-pow((y - 0.5) * 1.15, 2.0)), barn = exp(-pow((y - 2.0 - m3) * 1.6, 2.0)); rc *= 1.0 - 0.5 * tide; rc = mix(rc, rc * vec3(0.8, 1.0, 0.66), tide * 0.5); rc += vec3(0.10, 0.095, 0.08) * barn * smoothstep(0.5, 0.75, t.x) * (1.0 - uKind.x); // 潮间带：藻黑一圈，藤壶一圈
       if (under > 0.0) { vec3 en = mix(vec3(0.2, 0.09, 0.12), vec3(0.1, 0.13, 0.05), smoothstep(0.3, 0.7, m3)); rc = mix(rc * 0.8, en * (0.4 + 1.2 * t.x), under * (0.35 + 0.45 * uBedW.x) * smoothstep(0.35, 0.7, t.x + m3 * 0.3)); } }
     rc = mix(rc, vec3(0.62, 0.67, 0.7), clamp(fall, 0.0, 0.85));
@@ -138,7 +138,7 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
   float wt = uWet * step(0.0, y) * (1.0 - sn); col *= 1.0 - 0.38 * wt; rough = mix(rough, rough * 0.55, wt * (0.5 + 0.5 * up));
   // 岸线湿带：干湿交界收得窄，贴水处近乎镜面
   float wb = wetL * (1.0 - under) * (1.0 - sn * 0.7); col *= mix(1.0, 0.5, wb); rough = mix(rough, 0.17, wb * wb * 0.9); n = normalize(mix(n, N, wb * (1.0 - rockW) * 0.6)); col *= mix(1.0, 0.72, under);
-  if (uRimH.b > 0.0 && y > 0.0) { float rm = 1.0 - max(dot(n, normalize(uCam - p)), 0.0); o.e += uRimH * rm * rm * (0.25 + 0.75 * max(up, 0.0)); } // 静海：冷银轮廓光，与植被同一个数
+  if (uRimH.b > 0.0 && y > 0.0) { float rm = 1.0 - max(dot(n, normalize(uCam - p)), 0.0); o.e += uRimH * rm * rm * rm * (0.25 + 0.75 * max(up, 0.0)); } // 静海：冷银轮廓光，与植被同一个数
   o.c = max(col, 0.0); o.r = clamp(rough, 0.05, 1.0); o.n = n; o.ao = aux.x * mix(1.0, 0.65 + 0.6 * hh, 0.7); return o; }
 `;
 const NORMAL = 'normal = normalize((viewMatrix * vec4(land.n, 0.0)).xyz);', EMIT = 'totalEmissiveRadiance += land.e;';

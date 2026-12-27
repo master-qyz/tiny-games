@@ -23,3 +23,5 @@
 - 下一步：看 robust / finds / ports / ships / voyage 的图，调机位，全量测试。
 - 09:29 看过图并跑通：loop、robust、ports（九海 16 港昼夜）、ships（六船三向，还差全 0）。全量 vitest 886 过 / 1 跳过。又改：归岛镜头左偏露出舞台；系统卡大字按屏高收（短屏原来顶出去）；港口人物身份两行不再被切；剪线时收走教学条；暂停时藏字幕带。
 - 在跑：run-b（voyage）、run-c（finds、loop:skip=1、open）。
+- 09:42 finds（雾天的夜市船、对话、货摊、换曲子）、新加的 sandbox 剧本（存储一碰就抛错也能开场、存内存、有提示）都跑通。又改：起鱼大卡三颗钮时熟练度不再钻到按钮底下。integration.md 里「按中文认字」两条复查过，打勾。
+- 在排队：run-e（海上改样子、小卡与字幕带）、run-f（finds sail giant named）。之后：touch 两台机器、最后一次全量测试。

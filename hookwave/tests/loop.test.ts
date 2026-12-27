@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { Director } from '../src/game/camera';
 import { Deck } from '../src/game/deck';
 import { Feel } from '../src/game/feel';
+import { Story } from '../src/game/story';
 import { Tutor } from '../src/game/tutor';
+import type { Game } from '../src/game/game';
 import type { Stage } from '../src/game/stage';
 import type { FightEvent, FightInput, FightSimApi, FightState } from '../src/sim/fight/api';
 import { bot, createFight, plainSetup } from '../src/sim/fight/index';
@@ -71,5 +73,18 @@ describe('自己的船', () => {
   it('伞贴着头顶时绕开，不把镜头逼成俯视；让开之后不来回换边', () => {
     const root = new THREE.Object3D(), roof = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 1.8, 12, 1, 12)); roof.position.set(0, 2.9, 1.5); root.add(roof); const d = new Deck(); d.fit(root, 'b', 4, 3); const head = new THREE.Vector3(0, 2, 0), cam = new THREE.Vector3(0.2, 3, 4.2), flat = d.lift(cam, head); expect(flat).toBeGreaterThan(1.5);
     const a = d.swing(cam, head, 0); expect(Math.abs(a)).toBeGreaterThan(0.3); expect(d.swing(cam, head, a)).toBe(a); cam.applyAxisAngle(new THREE.Vector3(0, 1, 0), a); expect(d.lift(cam, head)).toBeLessThan(flat * 0.45); expect(d.swing(new THREE.Vector3(0, 3, -4), head, 0)).toBe(0);
+  });
+});
+
+describe('旁白', () => {
+  const rig = () => { const flags: Record<string, number> = {}, said: string[] = [], ends: (() => void)[] = []; let cleared = 0; const g = { prologue: false, progress: { s: { flags, lv: 1 }, run: (c: { id: string; v: number }) => { flags[c.id] = c.v; return []; } }, apply: () => undefined, ui: { subtitle: () => { cleared++; return Promise.resolve(); } }, subtitle: (l: { text: string }[]) => { said.push(...l.map((x) => x.text)); return new Promise<void>((r) => ends.push(r)); } } as unknown as Game; return { g: new Story(g), said, ends, cleared: () => cleared }; };
+  const state = { fish: { sp: { id: 'sardine' }, inst: {} } } as unknown as FightState, tell = { k: 'tell', move: 'cut', tech: 'oppose' } as FightEvent, teach = { k: 'teach', tech: 'oppose' } as FightEvent;
+  it('教学条亮着的那一下老师不开口，再遇见时才说；认得的招头一回就说', () => {
+    const a = rig(); a.g.fight(teach, state); a.g.fight(tell, state); expect(a.said).toEqual([]); a.g.fight(tell, state); expect(a.said.length).toBeGreaterThan(0); const n = a.said.length; a.g.fight(tell, state); expect(a.said.length).toBe(n);
+    const b = rig(); b.g.fight(tell, state); expect(b.said.length).toBeGreaterThan(0);
+  });
+  it('催人抛竿的那句，竿已经抛出去就不说了；等不得的话先把排着的撤掉', async () => {
+    for (const still of [true, false]) { const r = rig(); expect(r.g.sub('opening_radio', { tail: () => still })).toBe(true); expect(r.said).toHaveLength(2); r.ends[0]!(); await Promise.resolve(); await Promise.resolve(); expect(r.said).toHaveLength(still ? 3 : 2); }
+    const r = rig(); r.g.sub('opening_bite', { now: true }); expect(r.cleared()).toBe(1); expect(r.g.sub('opening_bite', { now: true })).toBe(false); expect(r.cleared()).toBe(1);
   });
 });

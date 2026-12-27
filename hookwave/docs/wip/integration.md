@@ -18,8 +18,8 @@
 - [x] `render/fish/bake.ts` 21 行：体长 15 米以上自动长绿苔，改成只认 extras 的 moss（Feedback 发绿）。
 - [ ] Skysea 市场掌柜：nimbus 的头衔与 FISH_KEEPER.skysea / SHOPS.skysea.keeper=biscuit 对不上，二选一。
 ## 按中文认字的代码（换语言会失灵）
-- [ ] ui/panels/quest.ts 52、54；ui/index.ts 126（切章名）；panels/fishshop.ts 24；sim/expedition/deck.ts 84；panels/school.ts 84；expedition-cards.ts 68；soul.ts 的 TEMPER 排序表（STAT_INFO.group 现为 Power/Safety/Control/Luck）。用 `npx tsx tools/i18n.ts bare` 复查。
-- [ ] TECH_INFO[x].ch 当提示字用的地方改 .name 或图标：sim/named/hush.ts、lords.ts、sim/progress/board.ts。
+- [x] ui/panels/quest.ts 52、54；ui/index.ts 126（切章名）；panels/fishshop.ts 24；sim/expedition/deck.ts 84；panels/school.ts 84；expedition-cards.ts 68；soul.ts 的 TEMPER 排序表（STAT_INFO.group 现为 Power/Safety/Control/Luck）。用 `npx tsx tools/i18n.ts bare` 复查。（09:45 复查 bare 只剩 4 处，都不碍换语言）
+- [x] TECH_INFO[x].ch 当提示字用的地方改 .name 或图标：sim/named/hush.ts、lords.ts、sim/progress/board.ts。
 - [x] tools/textrules.ts：events 的结果文字按 160 查。
 - [x] src/data/chains.ts 改英文、ui/lead.ts 与 ui/dialog.ts 的标点转义。
 ## 鱼与外观

@@ -31,7 +31,7 @@ async function hang() {
   const st = await new Promise((r) => { stackCb = r; cdp.send('Debugger.pause').catch(() => r([])); setTimeout(() => r([]), 8000); }); stackCb = null;
   const at = st.slice(0, 14).map((c) => `    ${c.functionName || '(匿名)'} ${c.url.replace(/^https?:..[^/]+/, '').replace(/\?.*/, '')}:${c.location.lineNumber + 1}:${c.location.columnNumber + 1}`).join('\n'), vars = [];
   for (const sc of st[0]?.scopeChain.slice(0, 2) ?? []) { const pr = await cdp.send('Runtime.getProperties', { objectId: sc.object.objectId, ownProperties: true }).catch(() => null); for (const q of pr?.result ?? []) if (q.value && q.value.type !== 'function') vars.push(q.name + '=' + (q.value.value ?? q.value.description)); }
-  hangPrint('!! 页面卡死，停在\n' + at + '\n    ' + vars.slice(0, 40).join(' ').slice(0, 900)); await cdp.send('Runtime.terminateExecution').catch(() => {}); await cdp.send('Debugger.resume').catch(() => {});
+  hangPrint('!! 页面卡死，停在\n' + at + '\n    ' + vars.slice(0, 40).join(' ').slice(0, 900)); const quick = (p) => Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, 3000))]); /* 页面其实闲着（只是在等一个永远不来的 Promise）时 terminate 不回话，别陪着占位子 */ await quick(cdp.send('Runtime.terminateExecution')); await quick(cdp.send('Debugger.resume'));
 }
 page.evaluate = async (f, a) => { let tm; const w = new Promise((_, no) => { tm = setTimeout(async () => { await hang(); no(new Error('页面卡死')); }, +(opt0.hang ?? 60) * 1000); }); try { return await Promise.race([rawEval(f, a), w]); } finally { clearTimeout(tm); } };
 

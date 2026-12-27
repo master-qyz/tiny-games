@@ -17,8 +17,8 @@ import { type Kid, face, npcName, pic, regionName, refocus } from './shared';
 import { conds, rewardChips, times } from './quest';
 import './quest-board.css';
 
-/** 纸色轮着来，同一张条子永远同一色 */
-const PAPER = ['--sun', '--foam', '--s-drift', '--aqua', '--s-frost', '--volt', '--s-heavy'];
+/** 纸色轮着来（不用粉和橙，会和珊瑚主按钮打架），同一张条子永远同一色 */
+const PAPER = ['--sun', '--foam', '--aqua', '--volt', '--s-frost'];
 /** 底边的撕条：揽下的那张少一根 */
 const strips = (text: () => Kid, torn: number) => h('div.gg-st', { 'aria-hidden': true }, Array.from({ length: 8 }, (_, i) => h('i', { class: i === torn ? 'off' : '' }, i === torn ? null : h('span', null, text()))));
 
@@ -39,7 +39,7 @@ export function gigs(c: PanelCtx, mine: boolean, draw: () => void): HTMLElement 
   if (mine) return h('div.gg-g', null, h('div', null, L)); const half = Math.ceil(L.length / 2); return h('div.gg-g.two', null, h('div', null, L.slice(0, half)), h('div', null, L.slice(half)));
 }
 /** 灯柱：灯头、横臂、三道箍。只画中间这根，柱身拉伸 */
-const post = () => h('div.gg-post', { 'aria-hidden': true }, svg('<svg viewBox="0 0 300 150" class="hd"><path class="gl" d="M150 58L-260 700H560Z"/><path class="p" d="M138 150V54h24v96z"/><path class="p" d="M96 26h108l18 34H78z"/><path class="b" d="M88 60h124l-10 12H98z"/><path class="p" d="M142 8h16v20h-16z"/></svg>'), h('i'), h('i.bd', { style: { top: '38%' } }), h('i.bd', { style: { top: '78%' } }));
+const post = () => h('div.gg-post', { 'aria-hidden': true }, svg('<svg viewBox="0 0 300 150" class="hd"><path class="beam" d="M150 58L-260 700H560Z"/><path class="p" d="M138 150V54h24v96z"/><path class="p" d="M96 26h108l18 34H78z"/><path class="b" d="M88 60h124l-10 12H98z"/><path class="p" d="M142 8h16v20h-16z"/></svg>'), h('i'), h('i.bd', { style: { top: '38%' } }), h('i.bd', { style: { top: '78%' } }));
 
 registerPanel('board', (c) => {
   const P = c.progress; c.title(t('Gigs'), t('Small jobs for clams. Tear one off.'));

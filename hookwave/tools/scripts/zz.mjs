@@ -1,0 +1,6 @@
+export default async ({ shot, step, ev, log, enter, calm, expect, until, pilot, cast }) => {
+  await enter({ r: 'sunny', t: 10, lv: 12, coin: 3000, flags: ['look_hair'] }); await calm(); await step(1); await ev(() => __game.act('bag')); await step(0.8); await shot('loadout', 2);
+  expect(await ev(() => __H.tap('camera', '.panels')), '相机钮'); await step(1.4); await shot('look-sea', 4); await ev(() => { __game.ui.close(); __game.ui.close(); }); await step(1.4); log(await ev(() => [__game.cam.mode, __game.ui.modal]));
+  await pilot(1); await ev(() => { const s = __game.progress.s; s.dex.sardine = { n: 9, seen: 9, best: 0.2 }; }); await ev(async () => { const { SPECIES_MAP } = await import('/src/data/species/index.ts'), { makeFish } = await import('/src/sim/fight/index.ts'), { Rng } = await import('/src/core/rng.ts'); const G = __game; G.toCast(); G.angling.start(makeFish(SPECIES_MAP.get('sardine'), new Rng(5), { region: 'sunny', mood: null, len: 0.12 }), { skipBite: true }); });
+  await until(() => __game.angling.phase !== 'fight', 200); await ev(() => { void __game.subtitle([{ who: 'barnacle', text: 'Ooh. Clean. Who IS that out there on the water tonight?' }]); }); await step(1.4); await shot('quick', 3);
+};

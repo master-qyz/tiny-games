@@ -15,7 +15,7 @@ import type { EnvState, RegionId } from '../src/core/types';
 /** 天顶 中天(7°) 日侧天边 背日天边；夜：天顶 天边。白天的天顶天边缺省取 regions.pal */
 type T4 = [string, string, string, string];
 const AIM: Record<RegionId, { mid: string; back?: string; gold: T4; dawn: T4; night: [string, string] }> = {
-  sunny: { mid: '#48AEFF', gold: ['#4A5FD8', '#FF7A92', '#FFA85E', '#F59AC0'], dawn: ['#4A8CF2', '#FFA9B4', '#FFCB86', '#C3A6F0'], night: ['#0B1E4D', '#1C5290'] },
+  sunny: { mid: '#48AEFF', gold: ['#3478E6', '#B9B6EC', '#FFB266', '#FFA9A4'], dawn: ['#4A8CF2', '#FFA9B4', '#FFCB86', '#C3A6F0'], night: ['#0B1E4D', '#1C5290'] },
   stacks: { mid: '#5A9CF6', back: '#F2E4DC', gold: ['#6B4BE0', '#F08CC8', '#FFB98A', '#A987FF'], dawn: ['#5C93FA', '#FFC2C0', '#FFDCA0', '#BFAEFF'], night: ['#0D1C52', '#17686E'] },
   ember: { mid: '#9F9AF0', back: '#F6B8A4', gold: ['#4A3A9E', '#FF6B45', '#FFA63E', '#C24E86'], dawn: ['#4560D6', '#F57E8C', '#FFA66E', '#9A78D8'], night: ['#14133E', '#6A2A44'] },
   rustwater: { mid: '#A8CCE8', back: '#F6D6AE', gold: ['#3A97B4', '#D2C998', '#FFC659', '#9CC0B6'], dawn: ['#6FA8E8', '#F4C08E', '#FFDD98', '#BDA6CC'], night: ['#111C46', '#5A4664'] },

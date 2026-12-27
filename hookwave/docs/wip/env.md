@@ -8,4 +8,10 @@
 - 潟湖：`tune.ts` 的 `lagoon`，离岸百米内收浪、压反光、礁坪上不起浪线（只有 sunny 开）。
 - 港口同事两条：云瀑避开渡口 ±0.7 弧度；地标清场半径乘 `stand().k`，上限 45 米。
 
-**正在改**：sunny 水面与主峰；下一步 rustwater → hush → aurora 水面 → 夜 / 雨 / 雾抽查。
+- 冰拱也走 karst 骨架，换成崩解面（`cls: 1`）。
+- 天空：rustwater 黄昏改青绿 → 金（原来是紫粉）；sunny 黄昏由一片死红改成蓝 → 蜜桃 → 橙金；晴海对比 1.13。改 `dev/sky.cal.ts` 的 AIM 后重跑过标定。
+- 海：aurora 细浪减到 0.35（`tune.ts` 的 `fine`）；金藻成整片毯子、有厚度；hush 岸线荧光（`uKind.w`）。
+- hush：树与地面加冷银轮廓光（`uRimH`，只此一海），合景 HERO 带 home_beacon:5，灯塔光束可见。
+- 沙滩反照率提到 0.86,0.79,0.67，湿沙带收窄。
+
+**正在看**：夜 / 雨 / 雾抽查一轮（.shots/env/），之后 low / ipad / 灰卡、出终图到 .shots/final/env/。
