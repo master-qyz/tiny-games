@@ -149,8 +149,11 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
   // 岸线湿带：干湿交界收得窄，贴水处近乎镜面
   float wb = wetL * (1.0 - under) * (1.0 - sn * 0.7); col *= mix(1.0, 0.5, wb); rough = mix(rough, 0.17, wb * wb * 0.9); n = normalize(mix(n, N, wb * (1.0 - rockW) * 0.6)); col *= mix(1.0, 0.72, under);
   if (uRimH.b > 0.0 && y < -0.2) { // 没有日光的水下，岩面上长着一片片自己发光的苔网：静海青绿，风暴海电蓝
-    const vec2 k1 = vec2(0.17, -0.21); vec4 lc = tg(p.xz * 0.21 + p.y * k1, ${TEX.coral}.0, gX.xz * 0.21 + gX.y * k1, gY.xz * 0.21 + gY.y * k1); float pt = smoothstep(0.40, 0.72, m3 * 0.7 + m2 * 0.3), ve = 1.0 - smoothstep(0.02, 0.13, abs(lc.w - 0.48));
-    o.e += mix(vec3(0.05, 0.20, 0.85), vec3(0.02, 0.62, 0.46), step(0.12, uRimH.r)) * pt * (ve * ve * 0.42 + 0.05 * lc.z) * (0.65 + 0.35 * sin(uTime * 0.5 + m1 * 14.0 + p.x * 0.3)) * smoothstep(-0.2, -1.5, y); }
+    // 陡壁按侧面投影：用平面坐标斜切会拉成一条条斑马纹
+    vec3 aN = abs(N); vec2 u3 = aN.y > 0.62 ? p.xz : aN.x > aN.z ? p.zy : p.xy, dX3 = aN.y > 0.62 ? gX.xz : aN.x > aN.z ? gX.zy : gX.xy, dY3 = aN.y > 0.62 ? gY.xz : aN.x > aN.z ? gY.zy : gY.xy; vec4 lc = tg(u3 * 0.13, ${TEX.coral}.0, dX3 * 0.13, dY3 * 0.13), l2 = tg(u3 * 0.47 + 0.3, ${TEX.coral}.0, dX3 * 0.47, dY3 * 0.47);
+    float pt = smoothstep(0.46, 0.80, m3 * 0.62 + m2 * 0.38 + (lc.z - 0.5) * 0.22), ve = 1.0 - smoothstep(0.0, 0.075, abs(lc.w - 0.48)), dt = smoothstep(0.70, 0.86, l2.z);
+    vec3 g1 = uRimH.r < 0.12 ? mix(vec3(0.06, 0.24, 1.0), vec3(0.52, 0.10, 0.95), smoothstep(0.35, 0.65, m2)) : mix(vec3(0.02, 0.62, 0.50), vec3(0.42, 0.14, 0.85), smoothstep(0.42, 0.68, m2));
+    o.e += g1 * (pt * (ve * ve * 0.34 + 0.03) + dt * 0.55 * smoothstep(0.25, 0.7, pt + ve * 0.35)) * (0.6 + 0.4 * sin(uTime * 0.5 + m1 * 14.0 + p.x * 0.3)) * smoothstep(-0.2, -1.5, y); }
   if (uRimH.b > 0.0 && uRimH.r < 0.12 && y > 1.0) { // 风暴海：雷劈进崖缝里，电光沿着缝慢慢地走（五六秒一趟，不闪）
     vec2 k2 = abs(N.x) > abs(N.z) ? p.zy : p.xy, ks = vec2(0.062, 0.031); vec2 dX = abs(N.x) > abs(N.z) ? gX.zy : gX.xy, dY = abs(N.x) > abs(N.z) ? gY.zy : gY.xy; vec4 vt = tg(k2 * ks, ${TEX.rock}.0, dX * ks, dY * ks); float cr = 1.0 - smoothstep(0.0, 0.055, abs(vt.w - 0.5)), run = 0.5 + 0.5 * sin(uTime * 1.1 - y * 0.11 + m1 * 19.0);
     o.e += mix(vec3(0.06, 0.32, 1.0), vec3(0.42, 0.12, 1.0), smoothstep(0.4, 0.6, m2)) * cr * smoothstep(0.42, 0.66, m3) * run * run * run * rockW * 0.55; }

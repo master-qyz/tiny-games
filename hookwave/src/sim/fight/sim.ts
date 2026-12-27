@@ -256,7 +256,7 @@ export class Sim implements FightSimApi {
   }
   private readonly hInfo: HurtInfo = { amount: 0, src: 'over', tags: NONE };
   hurt(v: number, src: HurtSrc, tags: string[] = NONE) {
-    const s = this.state, l = s.line; if (this.ctxs.inMod || !(v > 0) || !Number.isFinite(v) || s.phase === 'done') return; if (this.grip && src === 'miss') v = Math.min(l.hpMax * 0.4, v * clamp(1 + this.grip * (l.hp / l.hpMax - s.fish.stamina / s.fish.staminaMax), 0.25, 3)); // 封顶四成：领先再多，一下也打不死
+    const s = this.state, l = s.line; if (this.ctxs.inMod || !(v > 0) || !Number.isFinite(v) || s.phase === 'done') return; if (this.grip && src === 'miss') { const lead = l.hp / l.hpMax - s.fish.stamina / s.fish.staminaMax; v = Math.min(l.hpMax * 0.4, v * clamp(1 + (lead < 0 ? this.grip / Math.max(1, this.rush) : this.grip) * lead, 0.25, 3)); } // 封顶四成：领先再多，一下也打不死。急性子的鱼（rush 大）落后时也不大留手
     const cont = src === 'over' || src === 'red' || (src === 'env' && v < 1), d: HurtInfo = cont ? this.hInfo : { amount: 0, src, tags }; d.amount = v; d.src = src; d.tags = tags; this.ctxs.mod('modHurt', d);
     if (src === 'cost' || src === 'debt') d.amount = Math.max(d.amount, v); else if (!cont) d.amount = guardHit(this, d.amount);
     if (!(d.amount > 0)) return; l.hp -= d.amount; this.rs.minLineHp = Math.max(0, Math.min(this.rs.minLineHp, l.hp));
@@ -266,10 +266,13 @@ export class Sim implements FightSimApi {
   private flushHurt() { this.emit({ k: 'hurt', v: this.hurtAcc, src: this.hurtSrc }); this.hurtAcc = 0; this.hurtT = 0; }
   /** 七级往上的鱼不陪一根筋的人耗：连着失手，从第三下起一下比一下重，回弦也按同样的倍数打折，最多四倍 */
   get nag() { return this.state.fish.inst.tier >= 7 ? 1 + 0.4 * clamp(this.slips - 2, 0, 7.5) : 1; }
-  private regen(v: number) { const l = this.state.line; l.hp = Math.min(l.hpMax, l.hp + v / this.nag); }
+  /** 你越领先，它越急：出招的间隔、规矩的时窗一起收紧（最多收到一半），线也越难养回来。只加重失手管不住不常失手的流派——一场就错一两回，每回封顶四成，两回之间早已回满，怎么也断不了。落后时照常。Legends 用，0 不管 */ rush = 0;
+  private get ahead() { const l = this.state.line, f = this.state.fish; return this.rush ? this.rush * Math.max(0, l.hp / l.hpMax - f.stamina / f.staminaMax) : 0; }
+  get hurry() { return Math.max(0.5, 1 - this.ahead); } private get mendK() { return Math.max(0.1, 1 - 1.5 * this.ahead); }
+  private regen(v: number) { const l = this.state.line; l.hp = Math.min(l.hpMax, l.hp + (v * this.mendK) / this.nag); }
   heal(v: number, src = 'heal', full = false) {
     const s = this.state, l = s.line; if (this.ctxs.inMod || !(v > 0) || !Number.isFinite(v)) return; const hs = this.heals; while (hs.length && hs[0]![0] < s.t - 10) hs.shift(); let got = 0; for (const h of hs) got += h[1];
-    const top = full ? v : Math.min(v, Math.max(0, 14 - got)), x = (top + (v - top) * 0.3) / (full ? 1 : this.nag); if (!full) hs.push([s.t, v]); const was = l.hp; l.hp = Math.min(l.hpMax, l.hp + x); if (l.hp > was) { this.rs.healBySrc[src] = (this.rs.healBySrc[src] ?? 0) + l.hp - was; this.emit({ k: 'heal', v: l.hp - was }); }
+    const top = full ? v : Math.min(v, Math.max(0, 14 - got)), x = ((top + (v - top) * 0.3) * (full ? 1 : this.mendK)) / (full ? 1 : this.nag); if (!full) hs.push([s.t, v]); const was = l.hp; l.hp = Math.min(l.hpMax, l.hp + x); if (l.hp > was) { this.rs.healBySrc[src] = (this.rs.healBySrc[src] ?? 0) + l.hp - was; this.emit({ k: 'heal', v: l.hp - was }); }
   }
   gainJin(v: number) { const s = this.state; if (Number.isFinite(v)) s.jin = clamp(s.jin + (v > 0 ? v * this.st.jinGain : v), 0, s.jinMax); }
   unhook(v: number) { const l = this.state.line; if (Number.isFinite(v)) l.hook = clamp(l.hook + v, 0, 100); }

@@ -24,7 +24,7 @@
 /* 五档：phone 844×390 · small 960×540 · pad 1180×820 · desk 1440×900 · xl 1920×1080，根上恰有一个 bp-*。is-short 与 bp-phone 同义 */
 .hw.bp-phone { --min: 12px; --gut: 2rem; --bar: 4.8rem; --t2: max(13px, calc(1.5rem * var(--fs))); --t3: calc(1.8rem * var(--fs)); --t4: calc(2.4rem * var(--fs)); --t5: calc(3.4rem * var(--fs)); --t6: calc(5rem * var(--fs)); --t7: 7.6rem; }
 .hw.bp-small { --gut: 2.8rem; --bar: 5.4rem; --t5: calc(3.8rem * var(--fs)); --t6: calc(6rem * var(--fs)); --t7: 9rem; }
-.hw.is-cjk { --lh-t: 1.2; }
+.hw.is-cjk { --lh-t: 1.2; font-synthesis: weight; /* 不少安卓与 Linux 的中日韩字体只有一档粗细：标题靠合成加粗，不然虚成一片 */ }
 .hw.is-shapes { --volt: #ffffff; --coral: #ff7a00; --aqua: #2f9bff; }
 :where(.hw) *, :where(.hw) *::before, :where(.hw) *::after { box-sizing: border-box; }
 /* 复位都用 :where，权重为零：部件写一个类就能盖过去，不需要 !important */

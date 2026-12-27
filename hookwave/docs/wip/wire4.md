@@ -23,3 +23,7 @@
 - `src/ui/part-names.ts:12` 的 t() 要写成字面量，全量测试因此挂一条。
 - 12:26 两条都接了。`part-names.ts` 改成字面量，`tests/text.test.ts` 已过。跃水取景拆成 `src/render/fit.ts`（纯几何，`tests/fit.test.ts`）：按鱼身六个点退到整条在画内，人挡在前面就横着让开，镜头没跟上的那点当帧补；`tools/scripts/jump.mjs` 在真游戏里逐帧量出画与压人，正在排队跑。
 - Nebula 三段从断点续打时也会放那段拉高的镜头（以前只有从二段打过去才放）。
+## 第四轮接力（14:13 起）
+- 起鱼取景：`gianttrevally` 没有跃水招，压人、出画的是**起鱼那一跃**（鱼从船边飞进舱、镜头绕到人前）。`fightview.ts`：起鱼时船舷让位跟得上鱼（原来慢半拍，从人身上穿过去）；拎得起的鱼半空就往手里去；拎不动的贴着水靠边，不从人胸前飞过；起鱼与亮相两个机位装不下人和鱼就往后退（`roomy`）；整段起鱼都走 `keepIn` 兜底。
+- 新测试 `tests/reel.test.ts`：真模拟 + 真镜头 + 真船在 Node 里逐帧量，8 条，10 秒。`tools/scripts/jump.mjs` 重写成真游戏里跃水、起鱼、落定三拍，正在排队。
+- `tools/scripts/giant.mjs`：`sec=` 可以给几个秒数。

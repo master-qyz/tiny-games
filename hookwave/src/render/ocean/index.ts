@@ -60,12 +60,12 @@ export function createOcean(engine: Engine): OceanApi & OceanDebug {
       const fx = -e[8]!, fz = -e[10]!, l = Math.hypot(fx, fz) || 1, k = Math.min(1, l * 2) * sz * 0.22; g.fields.update(c.position.x + (fx / l) * k, c.position.z + (fz / l) * k, f.dt);
       cpu.updateFeatures(api.features, f.t); surf = api.heightAt(c.position.x, c.position.z); { const k = 1 - smooth(8, 24, Math.abs(c.position.y - surf)); g.grid.update(c, surf, amp(), cpu.ix * k, cpu.iz * k); }
       const d = clipD(), gap = c.position.y - surf; own.uClip.value = d; U.uUnder.value = 1 - smooth(-0.08, 0.08, gap); const wet = gap < d + 0.35 + amp() * 0.15; under = wet; g.under.motes.visible = gap < d + 0.2;
-      if (wet) { g.under.cloudy = !!look.cloudSea; g.under.prepare(c.position, d, surf); }
+      if (wet) { g.under.cloudy = !!look.cloudSea; g.under.tune(tune); g.under.prepare(c.position, d, surf); }
       const env = engine.scene.environment as (THREE.Texture & { image?: { width?: number } | { width?: number }[] }) | null; if (env) { own.uEnv.value = env; const im = env.image as { width?: number } | { width?: number }[], w = (Array.isArray(im) ? im[0]?.width : im?.width) ?? 256; own.uEnvLod.value = Math.max(1, Math.log2(w) - 3); }
     }),
     engine.addPost(10, (c) => g.under.post(c, 1), () => visible && under),
   ];
-  let under = false, boat: THREE.Object3D | null = null;
+  let tune = TUNE.sunny, under = false, boat: THREE.Object3D | null = null;
   const api: OceanApi & OceanDebug = {
     split: { on: 0, dist: 0.7 }, features: [] as SurfaceFeature[],
     setLook(l, d) { look = l; bed = d; first = true; specKey = NaN; bedCam = -1; cym.reset(); pick(); },
@@ -79,7 +79,7 @@ export function createOcean(engine: Engine): OceanApi & OceanDebug {
         const k = clamp((wind - 3) / 22), F = look.foam; g.waves.setFoam(0, 0.5 + 0.2 * k, 2.4, 0.2, 0.03); g.waves.setFoam(1, 0.36 + 0.3 * k, 2.0, 0.42, 0.05); g.waves.setFoam(2, 0.2 + 0.4 * k, 1.6, 1.1, 0.1); own.uSea.value.x = F; }
       chop = look.choppy * (1 - mir * 0.5); cpu.waves.step(f.t, chop); cpu.updateSwell(look, f.t, clamp(wind / Math.max(0.5, look.wind), 0.6, 1.7)); cpu.updateFeatures(api.features, f.t);
       S.uShoreK.value.set(clamp(0.13 + look.swell[0] * 0.28 + wind * 0.012, 0.12, 1.3) * (1 - mir * 0.8), f.t % 200, bed, S.uShoreK.value.w);
-      const T = TUNE[env.region], K = 1 / T.lit; cym.update(f.dt); own.uShal.value.set(T.shal[0] * K, T.shal[1] * K, T.shal[2] * K); own.uDeep.value.set(T.deep[0] * K, T.deep[1] * K, T.deep[2] * K); own.uSss.value.set(...T.sss); own.uRamp.value.set(T.ramp[0], T.ramp[1], T.refl, T.lagoon); cpu.lagoon = T.lagoon; own.uFine.value = T.fine;
+      const T = (tune = TUNE[env.region]), K = 1 / T.lit; cym.update(f.dt); own.uShal.value.set(T.shal[0] * K, T.shal[1] * K, T.shal[2] * K); own.uDeep.value.set(T.deep[0] * K, T.deep[1] * K, T.deep[2] * K); own.uSss.value.set(...T.sss); own.uRamp.value.set(T.ramp[0], T.ramp[1], T.refl, T.lagoon); cpu.lagoon = T.lagoon; own.uFine.value = T.fine;
       U.uAbsorb.value.set(...T.absorb); U.uClarity.value = look.clarity; if (look.cloudSea) U.uScatter.value.set(...look.scatter); else { const p = f.camera.position, d = clamp((cpu.depthAt(p.x, p.z) - T.ramp[0]) / (T.ramp[1] - T.ramp[0]), 0, 1); bedCam = bedCam < 0 ? d : damp(bedCam, d, 0.8, f.dt); const m = (i: 0 | 1 | 2) => (T.shal[i] * 0.36 + (T.deep[i] * 0.42 - T.shal[i] * 0.36) * bedCam) * K; U.uScatter.value.set(m(0), m(1), m(2)); }
       const sc = U.uSunCol.value, sun = clamp((Math.max(sc.x, sc.y) / 2.6) * smooth(0.02, 0.4, U.uSunDir.value.y)); U.uCausticsAmt.value = g.caust && !look.cloudSea ? 1.12 * sun * (1 - env.rain * 0.7) : 0;
       own.uRain.value = env.rain; own.uPanoOn.value = U.uSkyPano.value ? 1 : 0; own.uSea.value.y = mir; engine.planar.on = visible && mir > 0.5 ? 1 : 0; engine.planar.max = g.q.level === 'mid' ? 26 : 60; /* 中档的三角形预算不够把整座岛再画一遍 */ own.uSea.value.z = wind; own.uSea.value.w = 1 - 0.85 * smooth(0.6, 1, env.cloud); const w = own.uWnd.value; w.x = -Math.sin(dir); w.y = -Math.cos(dir); w.z += w.x * wind * f.dt * 0.35; w.w += w.y * wind * f.dt * 0.35;

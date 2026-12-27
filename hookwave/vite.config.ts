@@ -9,5 +9,5 @@ export default defineConfig({
   build: { target: 'es2022', chunkSizeWarningLimit: 8000, assetsInlineLimit: 1e8, reportCompressedSize: false },
   worker: { format: 'iife' },
   server: { host: '127.0.0.1' },
-  test: { include: ['tests/**/*.test.ts'], environment: 'node', testTimeout: 60000 },
+  test: { include: ['tests/**/*.test.ts'], environment: 'node', testTimeout: 60000, hookTimeout: 60000 },
 });

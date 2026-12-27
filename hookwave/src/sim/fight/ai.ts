@@ -166,7 +166,7 @@ export function resolve(S: Sim, r: Run, g: Grade, via: Via) {
     S.ctxs.fire1('counter', { move: def, tech, grade: g }); ai.endT = pf ? 0.5 : 0.38; ai.stagger = pf ? 0.9 : 0.45; if (pf) s.fish.open = OPEN.dur;
     if (ai.str && last) { ai.str = null; rs.strings++; S.emit({ k: 'string', ok: true }); S.posture(25, 'string'); }
   }
-  if (ai.str) { ai.str.i++; ai.endT = S.rng.range(0.15, 0.35); ai.stagger = 0; } else ai.next = interval(S) + (g === 'perfect' ? 0.25 : 0);
+  if (ai.str) { ai.str.i++; ai.endT = S.rng.range(0.15, 0.35); ai.stagger = 0; } else ai.next = interval(S) * S.hurry + (g === 'perfect' ? 0.25 : 0);
   if (r.h.safe) S.safeT = 0.4;
 }
 const GAPS: [number, number][] = [[1.8, 2.8], [1.2, 2], [0.7, 1.4]];

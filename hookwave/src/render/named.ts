@@ -175,7 +175,7 @@ export function createNamedView(d: NamedViewDeps): NamedView {
     const Q = s.fish, L = Q.inst.len, look = Q.sp.look; if (hue !== Q.sp.id) { hue = Q.sp.id; path.length = 0; const c = look.glow?.col ?? look.col.accent ?? [1, 0.7, 0.2], m = Math.max(c[0]!, c[1]!, c[2]!, 1e-3); for (let i = 0; i < 3; i++) tc[i] = Math.max(0.06, c[i]! / m); lamp.r = clamp(3 + L * 2.5, 5, 40); lamp.col = [tc[0] * (4 + L * 3), tc[1] * (4 + L * 3), tc[2] * (4 + L * 3)]; }
     const gap = clamp(L * 0.3, 0.25, 5), h = path[0]; if (!h || Math.hypot(Q.x - h.x, Q.y - h.y, Q.z - h.z) > gap) { path.unshift({ x: Q.x, y: Q.y, z: Q.z }); if (path.length > 9) path.pop(); }
     lamp.x = Q.x; lamp.z = Q.z; lamp.y = seaY(Q.y, sea(Q.x, Q.z)) + Math.max(0.6, L * 0.3); lamp.k = a * (Q.y > -3 ? 1 : 0.4); if (calmU.value) return;
-    for (let i = 1; i < path.length; i++) { const p = path[i]!, k = 1 - i / 9; putTall(0, p.x + Math.sin(engine.time * 1.7 + i * 2.1) * gap * 0.12, seaY(p.y, sea(p.x, p.z)) + Math.sin(engine.time * 1.3 + i * 1.7) * gap * 0.14, p.z, clamp(L * 0.05, 0.05, 0.9) * k, 0, 0, 0, a * k * 0.85, tc, 1, i * 0.37, 0, Math.max(0, -p.y)); }
+    for (let i = 1; i < path.length; i++) { const p = path[i]!, k = 1 - i / 9; putTall(0, p.x + Math.sin(engine.time * 1.7 + i * 2.1) * gap * 0.12, seaY(p.y, sea(p.x, p.z)) + Math.sin(engine.time * 1.3 + i * 1.7) * gap * 0.14, p.z, clamp(0.04 + L * 0.055, 0.08, 0.9) * k, 0, 0, 0, a * k * 0.85, tc, 1, i * 0.37, 0, Math.max(0, -p.y)); }
   }
 
   return {

@@ -39,20 +39,23 @@ export class Notices {
   say(s: string | null) { if ((s ?? '') === this.sayT) return; this.sayT = s ?? ''; this.sayEl?.remove(); this.sayEl = null; if (s) { this.sayEl = h('p.subt.say.over', null, h('span', null, rich(s))); this.band.insertBefore(this.sayEl, this.capEl); } this.resize(); }
 
   // ───── 右上角队列 ─────
-  /** 有人在说话就先不出声，说完再一条一条来；面板里的（买到了、买不起）是对手指的回话，照旧当场弹 */
-  private line: [string, Kind, string?][] = []; private hold = false; private inPanel = false;
-  room(talk: boolean, panel: boolean) { this.inPanel = panel; if (this.hold === talk) return; this.hold = talk; if (!talk) setTimeout(() => this.flow(), 320); }
-  private flow() { if (this.hold || this.quiet || !this.line.length || this.toasts.querySelector('.toast:not(.bye)')) return; const n = this.line.shift()!; this.show(...n); }
+  /** 有人在说话就先不出声，说完再一条一条来；刚贴出来就有人开口的，收回去排在最前。面板里的（买到了、买不起）是对手指的回话，照旧当场弹；面板刚打开那一瞬到的是上一段剧情的，等面板合上 */
+  private line: [string, Kind, string?][] = []; private hold = false; private inPanel = false; private since = 0; private fresh = new Map<HTMLElement, { a: [string, Kind, string?]; at: number }>();
+  room(talk: boolean, panel: boolean) {
+    const was = this.hold || this.inPanel; if (panel && !this.inPanel) this.since = performance.now(); this.inPanel = panel; if (talk && !this.hold) for (const [e, x] of [...this.fresh].reverse()) if (performance.now() - x.at < 1500) { this.line.unshift(x.a); this.fresh.delete(e); e.remove(); }
+    this.hold = talk; if (was && !talk && !panel) setTimeout(() => this.flow(), 320);
+  }
+  private flow() { if (this.hold || this.inPanel || this.quiet || !this.line.length || this.toasts.querySelector('.toast:not(.bye)')) return; const n = this.line.shift()!; this.show(...n); }
   /** 搏鱼开始与结束时由 index 调 */
   hush(v: boolean) { if (this.quiet === v) return; this.quiet = v; if (!v) { const l = this.held; this.held = []; for (const x of l.slice(-6)) this.toast(...x); } }
   toast(text: string, kind: Kind = 'info', ic?: string) {
     if (this.quiet && kind !== 'bad') { if (!this.held.some((x) => x[0] === text)) this.held.push([text, kind, ic]); return; }
     if (Array.from(this.toasts.children).some((e) => (e as HTMLElement).dataset.t === text && !e.classList.contains('bye')) || this.line.some((x) => x[0] === text)) return; // 连点同一处只留一条
-    if (kind !== 'bad' && !this.inPanel && (this.hold || this.line.length || this.toasts.querySelector('.toast:not(.bye)'))) { this.line.push([text, kind, ic]); return; } this.show(text, kind, ic);
+    const reply = kind === 'bad' || (this.inPanel && performance.now() - this.since > 350); if (!reply && (this.hold || this.inPanel || this.line.length || this.toasts.querySelector('.toast:not(.bye)'))) { this.line.push([text, kind, ic]); return; } this.show(text, kind, ic);
   }
   private show(text: string, kind: Kind, ic?: string) {
     const e = h(`div.toast.${kind}`, { 'data-t': text }, icon(ic ?? ICON[kind]), h('span', null, rich(text))); this.toasts.append(e); while (this.toasts.childElementCount > 5) this.toasts.firstElementChild!.remove();
-    this.audio.play('ui.toast.' + kind); setTimeout(() => { e.classList.add('bye'); setTimeout(() => e.remove(), 230); this.flow(); }, (this.line.length ? 1100 : 1700) + readTime(plain(text)) * 1000); // 后面还排着队就少留半秒
+    if (kind !== 'bad' && !this.inPanel) this.fresh.set(e, { a: [text, kind, ic], at: performance.now() }); this.audio.play('ui.toast.' + kind); setTimeout(() => { this.fresh.delete(e); e.classList.add('bye'); setTimeout(() => e.remove(), 230); this.flow(); }, (this.line.length ? 1100 : 1700) + readTime(plain(text)) * 1000); // 后面还排着队就少留半秒
   }
 
   // ───── 横幅 ─────

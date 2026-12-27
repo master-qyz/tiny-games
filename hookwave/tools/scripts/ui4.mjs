@@ -1,14 +1,17 @@
 // 界面实测：在正式游戏里把每个面板真的用一遍，鼠标、手指、键盘、手柄四种手各一遍，按完就去看存档和画面变没变。
 //   node tools/play.mjs ui4 --do=audit --s=1180x820,844x390          量每屏：出界、截字、热区、小字、互相压、键盘走不到、残留中文
+//   --do=hud 看面板以外的：对话、航行、抛竿、搏鱼、字幕、起鱼卡、断线卡（ui4-hud.mjs）
 //   node tools/play.mjs ui4 --do=act --how=mouse,touch,keys,pad --s=… --p=chart,quest   按一遍并核对结果
 //   --shots=1 每屏留图到 --out；--lang=xx、--set=font:2;calm:1 看长文字、大字号、减少动态、左手
 // 面板的家底在 ui4-kit.mjs，流程断言在 ui4-act.mjs。
 import { stock, helpers, pages } from './ui4-kit.mjs';
 import { flows } from './ui4-act.mjs';
+import { hud } from './ui4-hud.mjs';
 
 export default async (api) => {
   const { ev, step, shot, log, calm, turn, opt, expect, page } = api, doing = (opt.do ?? 'audit').split(','), sizes = (opt.s ?? '1180x820,1440x900,960x540,844x390').split(','), only = opt.p?.split(',');
-  opt.plain = '1'; await stock(api); await ev(helpers);
+  if (/z1/.test(opt.out ?? '')) doing.push('hud'); // TMP
+  opt.plain = '1'; await stock(api); await ev(helpers); if (/^(zh|ja)/.test(opt.lang ?? '')) await ev(() => { __U.zhOk = true; });
   const set = Object.fromEntries((opt.set ?? '').split(';').filter(Boolean).map((x) => { const [k, v] = x.split(':'); return [k, v === 'true' || v === 'false' ? v === 'true' : Number.isFinite(+v) && v !== '' ? (['calm', 'lefty', 'slow', 'shapes'].includes(k) ? !!+v : +v) : v]; }));
   const cdp = await page.context().newCDPSession(page), bad = [];
   for (const size of sizes) {
@@ -23,6 +26,7 @@ export default async (api) => {
       }
       await ev(() => __H.quiet());
     }
+    if (doing.includes('hud')) { const kind = opt.kind ?? (w <= 1180 ? 'touch' : 'mouse'), tag = opt.tag ? '-' + opt.tag : ''; await turn(); await ev(([k, set]) => { __U.kind(k); __U.put(set); }, [kind, set]); try { await hud(api, { size, kind, tag, note: (name, o) => { for (const [k, l] of Object.entries(o)) if (l.length) { bad.push([size, name, k, l.length]); log(`${size} ${name} ${k}`, l); } } }); } catch (e) { expect(false, `${size} hud 走完：${String(e.stack ?? e).slice(0, 400)}`); await ev(() => __H.quiet()); } }
     if (doing.includes('act')) for (const how of (opt.how ?? 'mouse,touch,keys,pad').split(',')) {
       const kit = hand({ ...api, cdp, how, size, w, h }); await ev(([k, set, nav]) => { __U.nav = nav; __U.kind(k); __U.put(set); }, [how === 'touch' ? 'touch' : 'mouse', set, how === 'keys' || how === 'pad']); await step(0.3); await calm();
       for (const [name, f] of Object.entries(flows)) {

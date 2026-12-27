@@ -71,7 +71,7 @@ const rng = new Rng(hash('playtime' + SEED)), stand: string[] = [];
 
 // ───── 真模块，缺了用替身 ─────
 type Bot = (s: unknown, ctx: unknown) => Record<string, unknown>;
-interface FightMod { createFight(s: unknown): { step(i: unknown): void; drain(): { k: string }[]; state: { phase: string; bite?: { state: string; t: number; takeAt: number }; quality: number; fish: { inst: FishInstance }; chain: { links: ChainLink[]; ready: boolean }; named?: { coach?: { at?: number } }; broken?: unknown }; ctx: unknown; result(): FightResult; end(o: string): void }; bot(level: number, seed: number, opt: { chain: number; maxOdds: number }): Bot }
+interface FightMod { createFight(s: unknown): { step(i: unknown): void; drain(): { k: string }[]; state: { t: number; move?: unknown; line: { tension: number }; phase: string; bite?: { state: string; t: number; takeAt: number }; quality: number; fish: { inst: FishInstance }; chain: { links: ChainLink[]; ready: boolean }; named?: { coach?: { at?: number } }; broken?: unknown }; ctx: unknown; result(): FightResult; end(o: string): void }; bot(level: number, seed: number, opt: { chain: number; maxOdds: number }): Bot }
 const load = async <X>(p: string, what: string): Promise<X | null> => { try { return (await import(p)) as X; } catch (e) { stand.push(`${what}（${String((e as Error).message).split('\n')[0]!.slice(0, 90)}）`); return null; } };
 const QM = await load<{ QUESTS: QuestDef[] }>('../src/data/quests/index.ts', '任务总表：改为直接拼 ch1~9 与 side1~9');
 let QUESTS = QM?.QUESTS ?? [];
@@ -80,7 +80,7 @@ let FM = has('stub') ? null : await load<FightMod>('../src/sim/fight/index.ts', 
 if (!FM) stand.push('Titan战：按 10 分钟一场、赢面一半估');
 
 // ───── 搏鱼 ─────
-interface Bout { fish: FishInstance; lo: Loadout; region: RegionId; floor: number; depth: number; env: EnvSimPlus['s']; seed: number; bait: (links: ChainLink[]) => boolean; preds: (c: ChainLink[], r: Rng) => FishInstance[]; known: number; slow: boolean; maxOdds: number; fam: Partial<Record<Tech, number>>; taught: Set<Tech>; resume?: number; giant?: boolean; /** Legend */ called?: boolean; /** 不主动 Strike，只在它点名要的时候敲 */ hush?: boolean; /** 发活的人说了一个技能也别放 */ noSkill?: boolean }
+interface Bout { fish: FishInstance; lo: Loadout; region: RegionId; floor: number; depth: number; env: EnvSimPlus['s']; seed: number; bait: (links: ChainLink[]) => boolean; preds: (c: ChainLink[], r: Rng) => FishInstance[]; known: number; slow: boolean; maxOdds: number; fam: Partial<Record<Tech, number>>; taught: Set<Tech>; resume?: number; giant?: boolean; /** Legend */ called?: boolean; /** 不主动 Strike，只在它点名要的时候敲 */ hush?: boolean; /** 发活的人说了一个技能也别放 */ noSkill?: boolean; /** 要陪满几秒：没到点就不收也不放技能，线别绷紧，招照拆 */ hold?: number }
 const odds = (pow: number, gear: number) => pow - gear;
 /** 替身：时长取 TTK，胜率随强度差与机器人水平走 */
 function stubFight(b: Bout): FightResult {
@@ -100,6 +100,7 @@ function realFight(b: Bout): FightResult {
   const opt = { chain: 0, maxOdds: b.maxOdds, ...(b.noSkill ? { skills: false } : {}) }, bot = M.bot(BOT, b.seed, opt); let n = 0, keep: boolean | undefined; const max = 60 * 60 * 25;
   while (sim.state.phase !== 'done' && n++ < max) { const s = sim.state; if (s.phase === 'broken' && s.chain.ready) { keep ??= b.bait([...s.chain.links, { inst: s.fish.inst, quality: s.quality }]); opt.chain = keep ? 9 : 0; } else if (s.phase === 'fight') keep = undefined; // 要不要Go Live由玩家的目的定
     const i = bot(s, sim.ctx); if (b.slow && s.phase === 'bite' && s.bite) (i as { strike: boolean }).strike = s.bite.state === 'take' && s.bite.t - s.bite.takeAt >= 0.42; // 想Go Live时故意慢半拍，免得「一竿起」直接飞上船
+    if (b.hold && s.t < b.hold + 6 && s.phase === 'fight' && !s.move) { const h = i as { reel: number | boolean; give: number | boolean; skill: number }; h.reel = false; h.give = s.line.tension > 0.36; h.skill = 0; }
     if (b.hush && i.strike && s.phase === 'fight' && s.named?.coach?.at === undefined && !s.broken) (i as { strike: boolean }).strike = false; sim.step(i); sim.drain(); }
   steps += n; fightMs += performance.now() - t0; if (sim.state.phase !== 'done') sim.end('fled'); return sim.result();
 }
@@ -279,7 +280,7 @@ let streak = 0, bouts = 0, wins = 0; const stat: Record<string, { n: number; w: 
 function bout(fish: FishInstance, depth: number, h: Hunt | null, floor = 25, again = 0): FightResult {
   const cd = h?.cond as { qualityMin?: number; atLeast?: number; techN?: number } | undefined, picky = !!(cd?.qualityMin || cd?.atLeast || cd?.techN) && h!.want(SPECIES_MAP.get(fish.sp)!) > 0; // 要Quality、要陪够时辰、要拆招的，故意慢半拍，不让它「一竿起」
   const lo = p.loadout(), bk = biteAt(h), sp = SPECIES_MAP.get(fish.sp)!, taught = new Set<Tech>(S.taught), w0 = h ? preyFor(h, sp) : 0, limit = w0 > 0 ? 9 : S.lv >= 3 ? rng.weighted([1, 2, 3, 4], (n) => [0, 0.62, 0.24, 0.1, 0.04][n]!)! : 1; // 没有目的的时候：四成的竿顺手赌一两环
-  const r = fight({ fish, lo, region: S.region, floor, depth, env: env().s, seed: rng.int(1, 2 ** 30), known: S.dex[fish.sp]?.n ?? 0, slow: limit > 1 || picky, noSkill: !!h?.cond?.noSkill && (!h.want || h.want(sp) > 0), maxOdds: h && preyChain(h) ? 3 : 2, fam: S.fam, taught, ...(again ? { resume: S.checkpoint!.phase } : {}), preds: (c, g) => eco.predators(c, { ...bk, rng: g }, lo.gear), bait: (links) => {
+  const r = fight({ fish, lo, region: S.region, floor, depth, env: env().s, seed: rng.int(1, 2 ** 30), known: S.dex[fish.sp]?.n ?? 0, slow: limit > 1 || picky, noSkill: !!h?.cond?.noSkill && (!h.want || h.want(sp) > 0), ...(picky && cd!.atLeast ? { hold: cd!.atLeast } : {}), maxOdds: h && preyChain(h) ? 3 : 2, fam: S.fam, taught, ...(again ? { resume: S.checkpoint!.phase } : {}), preds: (c, g) => eco.predators(c, { ...bk, rng: g }, lo.gear), bait: (links) => {
     const last = links[links.length - 1]!, s = SPECIES_MAP.get(last.inst.sp)!; if (links.length >= 7 || !eco.baitable(last, bk)) return false; if (h && h.want(s) > 0 && (h.free || h.named)) return false; if (!h || w0 === 0) return links.length < limit; // 点名要的那条到手就收，不拿它去赌
     if (h.chain) return links.length < h.chain.n && (!h.chain.end || preyFor(h, s) > 0); return h.want(s) > 0 && s.tier < 9 && !s.chainOnly && preyFor(h, s) === 0 ? false : preyFor(h, s) > 0; } });
   if (w0 > 0) { if (lo.gear > baitGear + 0.8) { baitGear = lo.gear; for (const q in baitTry) delete baitTry[q]; } const b = (baitTry[fish.sp] ??= [0, 0]); b[0]++; if (r.links.length > 1 || (r.links.length === 1 && r.lost)) b[1]++; }
@@ -390,7 +391,7 @@ function progress(q: QuestDef) { const v = S.quests.find((x) => x.id === q.id); 
 function pursue(g: Goal, at: QuestDef['steps'][number]['at'], q: QuestDef, maxMin = 22): boolean {
   const before = progress(q), step = S.quests.find((x) => x.id === q.id)?.step ?? -1, over = () => { const v = S.quests.find((x) => x.id === q.id); return !v || v.step !== step; }, r = at?.region ?? (has2(g, 'region') as RegionId | undefined) ?? q.region, main = q.kind === 'main';
   switch (g.g) {
-    case 'catch': case 'free': hunt({ want: want(g), region: g.region ?? r, near: at?.zone, zone: g.zone, done: over, cond: g, maxMin, why: q.name, main, named: !!g.sp, free: g.g === 'free' ? (g.how ?? 'left') : undefined, chain: g.ringsMin || g.rings ? { n: g.ringsMin ?? g.rings! } : g.g === 'catch' && g.atLeast ? { n: 5 } : undefined }); break; // 要溜满多久的：本事大了一条撑不到，就一环环陪下去
+    case 'catch': case 'free': hunt({ want: want(g), region: g.region ?? (g.g === 'catch' && g.atLeast ? bestSea() : r), near: at?.zone, zone: g.zone, done: over, cond: g, maxMin, why: q.name, main, named: !!g.sp, free: g.g === 'free' ? (g.how ?? 'left') : undefined, chain: g.ringsMin || g.rings ? { n: g.ringsMin ?? g.rings! } : g.g === 'catch' && g.atLeast ? { n: 5 } : undefined }); break; // 要溜满多久的：本事大了一条撑不到，就一环环陪下去
     case 'chain': hunt({ want: (s) => (g.end ? (s.id === g.end ? 1 : 0) : s.tier < 9 ? 1 : 0), region: r, near: at?.zone, zone: g.zone, done: over, chain: { n: g.n, end: g.end, exact: g.exact }, maxMin, why: q.name, main: main && !!g.end }); break;
     case 'tech': hunt({ want: (s) => (s.tier >= 9 ? 0 : s.moves.filter((m) => MOVE_MAP.get(m.id)!.tech === g.tech).length / Math.max(1, s.moves.length)), region: g.region ?? r, near: at?.zone, done: over, maxMin, why: q.name }); break;
     case 'talk': meet(g.npc); as('任务', () => see(p.run({ c: 'talk', npc: g.npc }))); break;

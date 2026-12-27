@@ -13,8 +13,11 @@
 - Drop：Heavy、Flow、Volt、Crew 的费用 80 → 60（原来一场放不出一次）；Flow 的 Floodgates 机器人永远不放，已修。五条 Mashup 加强（Cold Hard Rock、Ice Fishing、Robot Fish、Wind-Up Toys、Drum Machine）；Frost 的 Slow and Sorry 加强，Crew 得势加成收一点。
 - DESIGN 整篇重写；ART §4 阴影表；ARCHITECTURE 后期次序与 Quality 字段；README 重写。
 - tests/quests.test.ts 178 行改按人物 id 取名。integration.md 点名的 species-rustwater done() 早已不在。
-## 正在做
-- 27 + 8 条 Legends 第二轮微调后的全表验收；playtime 两个种子重跑；BALANCE 重写。
+- playtime 种子 1、3 全收集重跑过（.shots/bal4/ptc1.txt、ptc3.txt）：55.5、58.2 小时。
+## 正在做（第三棒）
+- Legends：第二轮微调后仍有 91 格 / 280 超出 92%（量在 .shots/bal4/m5.txt）。原因：中手一场只失手一两回、每回封顶四成，领先的流派断不了。改法：`sim.ts` 新加 `rush / hurry`——你越领先它越急（出招更密、时窗更紧，时窗最紧 .65，Chill 不管），`kit.ts` 里 `ease` 变成动态；新旋钮 `rush`、`bias`（逐派微调）；`--cal` 重写成五个旋钮一起校准，输出 JSON 行。
+- 正在跑 `.shots/bal4/k1.txt`（校准），跑完用 `.shots/bal4/put.py` 抄回 data/named，再 `mx.sh` 全表复核。
+- 之后：BALANCE 定稿（草稿 .shots/bal4/BAL.1.md + fill1.py，差 MASH / CASTS / NAMED / PLAY / COIN / GATEKEEP / EXP / T1~T8 / TITAN / SOAKN）；README 的 {{HOURS}}；全量测试。
 ## 请求
 - 译文：shops.skysea.hello.2 换了一句英文，三种译文要跟着重译（keys.json 已重抽）。
 - integration.md 里这几条做完了，请主控打勾：Skysea 市场掌柜；species-rustwater 等旧断言；ART §4 / ARCHITECTURE / Quality。

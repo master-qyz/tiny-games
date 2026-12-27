@@ -77,7 +77,7 @@ export const SIDE3: QuestDef[] = [
     'rook|Stay with one fish for two minutes. Then land it.',
     'you|Why slow?',
     'rook|To see if you can.'] },
-    st('Stay with one fish for 2 full minutes, then land it', { g: 'catch', region: R, tierMin: 4, atLeast: 120, n: 1 }, 'c2'),
+    st('Stay with one fish for 2 full minutes, then land it', { g: 'catch', tierMin: 4, atLeast: 120, n: 1 }), // 不限海：满级回来，这片海的鱼十几秒就上船，再怎么磨也陪不满两分钟
     talk('rook', 'Find Rook', '-',
       'rook|How long?',
       'you|Two minutes. You?',

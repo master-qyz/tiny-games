@@ -9,6 +9,7 @@ import { buildOwn, compose, ORG, SPAN, type LandField, type Own } from '../../wo
 import { harborPad, landmarkSpot, type BuildFlora, type BuildHarbor, type BuildLandmark, type BuildRocks, type HarborPad, type IslandCtx, type Part } from './api';
 import { createTerrain } from './terrain-mesh';
 import { createSeabed } from './seabed';
+import { createSunken } from './sunken';
 import LandWorker from './terrain.worker?worker&inline';
 
 interface PartsModule { buildFlora?: BuildFlora; buildHarbor?: BuildHarbor; buildLandmark?: BuildLandmark; buildRocks?: BuildRocks; getLib?(e: Engine, r: RegionDef): { release(): void } }
@@ -40,7 +41,7 @@ export async function buildLand(engine: Engine, region: RegionDef, flags: Record
   const kinds = [...new Set(region.islands.map((d) => d.kind))].sort((a, b) => (a === 'home' ? 1 : 0) - (b === 'home' ? 1 : 0)).slice(0, 2) as IslandKind[];
   const terrain = createTerrain(engine, region, kinds, own.reduce((s, o) => s + o.tiles.length, 0)), group = new THREE.Group(); group.name = 'land'; group.add(terrain.group);
   let fed = 0; await terrain.setField(field, async () => { onProgress(0.62 + 0.18 * Math.min(1, ++fed / (field.tiles.length + 1))); await breathe(); });
-  const bed = createSeabed(engine, region, () => field, terrain.u); group.add(bed.group);
+  const bed = createSeabed(engine, region, () => field, terrain.u); group.add(bed.group); const sunk = createSunken(engine, region, () => field), cloudy = region.seabed.kind === 'cloud'; if (sunk) group.add(sunk.group);
 
   // 部件
   interface Isle { own: Own; parts: Part[]; harbor: HarborView | null }
@@ -71,11 +72,11 @@ export async function buildLand(engine: Engine, region: RegionDef, flags: Record
       for (const c of colliders(x, z, r)) { const dx = x + ox - c.x, dz = z + oz - c.z, d = Math.hypot(dx, dz) || 1e-3, p = c.r + r - d; if (p > 0) { ox += (dx / d) * p; oz += (dz / d) * p; hit = true; } }
       return hit ? { x: ox, z: oz } : null;
     },
-    update(env: EnvState, f: FrameInfo) { terrain.update(f.camera, f.t); bed.update(env, f); const v = visible(), cp = f.camera.position; for (const s of isles) { if (!v.has(s.own.id)) continue; const d = Math.hypot(cp.x - s.own.def.x, cp.y, cp.z - s.own.def.z); const deep = cp.y < -3, far = d - s.own.def.r > 160; // 潜下去以后：陆上的树一棵也看不见，港口隔一段水雾也看不见，别白画（连影子那一遍一起省）
-      for (const p of s.parts) { const nm = p.object.name, on = !(deep && (nm === 'flora' || (far && nm === 'harbor'))); if (p.object.visible !== on) p.object.visible = on; if (!on) continue; p.lod?.(deep && nm === 'rocks' ? Math.max(d, s.own.def.r + 80) : d); p.update?.(env, f); } } },
+    update(env: EnvState, f: FrameInfo) { terrain.update(f.camera, f.t); bed.update(env, f); sunk?.update(f); if (cloudy) terrain.group.visible = f.camera.position.y > -3; /* 天海的岛从云下看是倒悬的岩根（undersky），高度图那层斜坡到格子边就断了，不能露出来 */ const v = visible(), cp = f.camera.position; for (const s of isles) { if (!v.has(s.own.id)) continue; const d = Math.hypot(cp.x - s.own.def.x, cp.y, cp.z - s.own.def.z); const deep = cp.y < -3, far = d - s.own.def.r > 160; // 潜下去以后：陆上的树一棵也看不见，港口隔一段水雾也看不见，别白画（连影子那一遍一起省）
+      for (const p of s.parts) { const nm = p.object.name, on = !(deep && (nm === 'flora' || ((far || cloudy) && nm === 'harbor'))); if (p.object.visible !== on) p.object.visible = on; if (!on) continue; p.lod?.(deep && nm === 'rocks' ? Math.max(d, s.own.def.r + 80) : d); p.update?.(env, f); } } },
     setFlags(fl) { levels(fl); const next = compose(region, own, fl); if (next.owners.join() === field.owners.join() || busy) { if (busy) pending = fl; return; } busy = true; void terrain.setField(next).then(() => { field = next; api.field = next; bed.reset(); refresh(); levels(fl); busy = false; if (pending) { const p = pending; pending = null; api.setFlags(p); } }); },
     sunTex: () => terrain.u.uSunH.value!, stats: () => ({ tiles: field.tiles.length, isles: isles.length }),
-    dispose() { for (const s of isles) for (const p of s.parts) p.dispose(); bed.dispose(); terrain.dispose(); group.removeFromParent(); },
+    dispose() { for (const s of isles) for (const p of s.parts) p.dispose(); bed.dispose(); sunk?.dispose(); terrain.dispose(); group.removeFromParent(); },
   };
   let pending: Record<string, number> | null = null; void clamp; void ORG; void SPAN; void landmarkSpot;
   return api;

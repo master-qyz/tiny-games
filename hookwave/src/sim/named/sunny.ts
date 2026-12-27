@@ -70,7 +70,7 @@ const baxianzhuo = (): Rule => {
       if (T > 0.88) off += dt; else off = Math.max(0, off - dt * 1.5); if (off > 1.1 * n.ease && sulk <= 0) { off = 0; sulk = 3.2; calm = 0; n.punish(0.8); n.say(tr("Don't pull. It's walking off!")); }
       if (sulk > 0) { sulk -= dt; if (sulk <= 0) n.say(tr('It slows down for you.')); }
       calm = good ? calm + dt : Math.max(0, calm - dt * 2); if (good) { const k = (dt / 235) * (1 + Math.min(1, calm / 6) * 0.6) * (turning ? 1.4 : 1); walked += k; n.chip(k, 'walk'); if (calm > 3) n.heal(0.4 * dt); }
-      n.gauge('walk', tr('The walk'), 'bar', clamp(1 - n.left), 1, { warn: off > 0.4 || (turning && !lead) }); if ((rest -= dt) <= 0 && !turning) { rest = n.rng.range(8, 12) * n.ease; n.play(n.rng.chance(0.65) ? 'dive' : 'sweep', { depth: 14, speed: 0.8 }); } return true; // 它不怎么跟你较劲，隔十来秒才想起来沉一下。再稀就没有输的可能了
+      n.gauge('walk', tr('The walk'), 'bar', clamp(1 - n.left), 1, { warn: off > 0.4 || (turning && !lead) }); if ((rest -= dt) <= 0 && !turning) { rest = n.rng.range(7, 10.5) * n.ease; n.play(n.rng.chance(0.65) ? 'dive' : 'sweep', { depth: 14, speed: 0.8 }); } return true; // 它不怎么跟你较劲，隔十来秒才想起来沉一下。再稀就没有输的可能了
     },
     spent(n) { if (!n.d.bow) { n.d.bow = 1; n.say(tr("That's the whole walk. Up it comes.")); n.fx('gold.ring', 2.2); } return false; },
   };

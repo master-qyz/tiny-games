@@ -19,10 +19,12 @@ const BODY: Record<NeonKind, string> = {
   // 圆点：一格一颗，大小与亮起的先后各不相同，像鲸鲨的斑
   dots: `vec2 q_ = neUV(p_, n_) / uNeS, i_ = floor(q_), r_ = vec2(neH(i_), neH(i_ + 17.3)); float d_ = length(q_ - i_ - 0.5 - (r_ - 0.5) * 0.42), sz_ = 0.1 + 0.2 * r_.x * r_.x, fw_ = max(fwidth(q_.x) + fwidth(q_.y), 0.02), on_ = neB(r_.y);
     ne_ = mix(uNeA, uNeB, step(0.62, r_.y)) * ((1.0 - smoothstep(sz_ - fw_, sz_ + fw_, d_)) * min(1.0, sz_ * 3.0 / fw_) + 0.16 * exp(-d_ * d_ * 14.0)) * (0.35 + 0.9 * on_ * on_);`,
-  // 城市灯：大街发暖光，街区里一粒粒灯明灭（画成圆点且错开格心，方格子远看像坏掉的像素）；离得远就化成一片暖雾
-  city: `vec2 u_ = neUV(p_, n_) / uNeS, q_ = u_ * 7.0, i_ = floor(q_), b_ = abs(fract(u_) - 0.5); float fw_ = max(fwidth(q_.x) + fwidth(q_.y), 0.03), dn_ = smoothstep(0.47, 0.72, texture2D(uTile, u_ * 0.043).r + 0.25 * texture2D(uTile, u_ * 0.19).r - 0.1), r_ = neH(i_), t_ = neH(i_ + 5.7); float w_ = length(q_ - i_ - 0.5 - (vec2(neH(i_ + 9.1), neH(i_ + 3.3)) - 0.5) * 0.4);
-    float win_ = step(1.0 - 0.42 * dn_, r_) * (0.5 + 1.6 * neH(i_ + 2.1)) * (1.0 - smoothstep(0.1, 0.1 + fw_, w_)), st_ = (1.0 - smoothstep(0.012, 0.012 + fw_ * 0.16 + 0.012, 0.5 - max(b_.x, b_.y))) * dn_, far_ = smoothstep(0.22, 0.75, fw_);
-    ne_ = (mix(uNeA, uNeB, step(0.84, t_)) * mix(win_, 0.13 * dn_ * dn_, far_) * (0.35 + 0.9 * neB(t_)) + uNeA * st_ * 1.1 * (0.6 + 0.5 * sin((u_.x + u_.y) * 20.0 - uTime * 3.0))) ;`,
+  // 城市灯：街区里一粒粒灯明灭（圆点、错开格心），大街只亮其中几段、细细的、有车流淌过去。整张网格都描出来就成了格子桌布；离得远化成一片暖雾
+  city: `vec2 u_ = neUV(p_, n_) / uNeS, q_ = u_ * 7.0, i_ = floor(q_); float fw_ = max(fwidth(q_.x) + fwidth(q_.y), 0.03), dn_ = smoothstep(0.47, 0.72, texture2D(uTile, u_ * 0.043).r + 0.25 * texture2D(uTile, u_ * 0.19).r - 0.1), r_ = neH(i_), t_ = neH(i_ + 5.7); float w_ = length(q_ - i_ - 0.5 - (vec2(neH(i_ + 9.1), neH(i_ + 3.3)) - 0.5) * 0.62);
+    float sz_ = 0.07 + 0.09 * neH(i_ + 2.1), win_ = step(1.0 - 0.46 * dn_, r_) * (0.6 + 1.9 * neH(i_ + 7.7)) * ((1.0 - smoothstep(sz_, sz_ + fw_, w_)) * min(1.0, sz_ * 5.0 / fw_) + 0.1 * exp(-w_ * w_ * 9.0)), far_ = smoothstep(0.3, 1.1, fw_);
+    vec2 n0_ = floor(u_ + 0.5), k0_ = floor(u_); float h0_ = neH(vec2(n0_.x, k0_.y) + 3.1), h1_ = neH(vec2(k0_.x, n0_.y) + 8.7), aa_ = fw_ * 0.15 + 0.004, lw_ = min(1.0, 0.03 / aa_);
+    vec2 st_ = step(vec2(0.64), vec2(h0_, h1_)) * (1.0 - smoothstep(vec2(0.007), vec2(0.007 + aa_), abs(u_ - n0_))) * lw_ * (0.22 + 0.9 * pow(0.5 + 0.5 * sin(u_.yx * vec2(8.0, -8.0) - uTime * 1.7 + vec2(h0_, h1_) * 40.0), vec2(8.0)));
+    ne_ = mix(uNeA, uNeB, step(0.76, t_)) * mix(win_, 0.16 * dn_ * dn_, far_) * (0.4 + 0.9 * neB(t_)) + uNeA * max(st_.x, st_.y) * dn_ * (1.0 - 0.6 * far_);`,
   // 脉络：沿贴图的裂隙亮，一波一波从头推到尾
   veins: `float w_ = 0.5 + 0.5 * sin(p_.z / uNeS * 6.283 - uTime * 1.6), v_ = pow(1.0 - gCk, 2.0); ne_ = mix(uNeA, uNeB, w_) * v_ * (0.25 + 0.9 * neB(0.2 + 0.5 * w_) * w_);`,
 };
