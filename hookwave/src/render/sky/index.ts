@@ -49,7 +49,7 @@ export function createSky(engine: Engine): SkyView {
   const clouds = createClouds(r, quad, lut); clouds.setQuality(engine.q);
   const night = bakeNight(r, quad, engine.q.level === 'low');
   const u = {
-    ...lut, ...clouds.out, tW: { value: clouds.noise2 }, tGal: { value: night.galaxy.texture }, tMoon: { value: night.moon.texture }, tAur: { value: null as THREE.Texture | null }, uAurPx: { value: new THREE.Vector2() }, uAur: { value: new THREE.Vector4() }, uAurS: { value: 0 },
+    ...lut, ...clouds.out, tW: { value: clouds.noise2 }, tGal: { value: night.galaxy.texture }, tMoon: { value: night.moon.texture }, tAur: { value: null as THREE.Texture | null }, uAurPx: { value: new THREE.Vector2() }, uAur: { value: new THREE.Vector4() }, uAurS: { value: 0 }, uStorm: { value: new THREE.Vector4() }, uGap: { value: new THREE.Vector4() },
     uGalRot: { value: new THREE.Matrix3() }, uStarRot: { value: new THREE.Matrix3() }, uMoon: { value: new THREE.Vector4(0, 1, 0, 0) }, uSunD: { value: new THREE.Vector4(0, 1, 0, 0.0115) }, uMoonX: V(), uMoonY: V(), uMoonL: V(), uMoonC: V(), uDisk: V(), uGlow: V(),
     uFlashDir: V(), uFlashCol: { value: new THREE.Vector3(0.50, 0.80, 1.0) }, uBow: { value: new THREE.Vector4() }, uSheet: { value: new THREE.Vector4() }, uAshB: { value: new THREE.Vector4() }, uGalT: { value: new THREE.Vector4(1, 1, 1, 0) }, uMilky: { value: 0 }, uRainFar: { value: 0 }, uClear: { value: 1 }, uMet: { value: new THREE.Vector4() }, uMet2: { value: new THREE.Vector4() }, uStars: { value: 0 }, uPano: { value: 0 },
   };
@@ -116,6 +116,8 @@ export function createSky(engine: Engine): SkyView {
     u.uRainFar.value = clamp(e.rain * 1.1 + e.snow * 0.5); u.uClear.value = clamp(1 - e.fog - e.rain - e.snow);
     // 雨后（地还湿着、太阳出来了）挂虹；云海那片天常年有一道淡的
     const L = light, sunny = L ? L.day * smooth(0, 3, L.elev) * (1 - L.overcast) : 0, want = sunny * Math.max(smooth(0.12, 0.45, U.uWet.value) * (1 - smooth(0.3, 0.6, e.rain)) * (1 - 0.7 * e.snow), e.region === 'skysea' ? 0.45 : 0); u.uBow.value.w = k(u.uBow.value.w, want < 0.02 ? 0 : want * 0.8, 0.6); if (L) { u.uBow.value.x = L.disk[0]; u.uBow.value.y = L.disk[1]; u.uBow.value.z = L.disk[2]; }
+    { const st = e.region === 'voltage' ? 1 : 0.75 * e.lightning, w = clamp(smooth(0.55, 0.95, e.cloud)) * st, d = L ? L.disk : [1, 0, 0], h = Math.hypot(d[0]!, d[2]!) || 1, ev = L ? lerp(1, 0.4, L.night) : 1; // 云腹的电光与天缝：风暴海常驻，别处的雷雨借一点
+      u.uStorm.value.set(k(u.uStorm.value.x, w * (0.35 + 0.65 * e.lightning) * 0.62 * ev * (engine.final.flashes === 'off' ? 0.45 : 1), 0.6), k(u.uStorm.value.y, w * 0.9, 0.6), 0, 0); u.uGap.value.set(d[0]! / h, d[2]! / h, k(u.uGap.value.z, w * (L ? lerp(0.95, 0.10, L.night) : 0.9) * (1 - 0.75 * e.fog), 0.6), 0.8); }
     const ab = Math.max(e.ash, e.region === 'ember' ? 0.5 : 0), al = L ? lum(L.zenith) * 0.5 + lum(L.horizon) * 0.22 : 0.2; u.uAshB.value.set(k(u.uAshB.value.x, ab, 0.5), al * 0.86, al * 0.72, al * 1.05);
   }
   const offPre = [
@@ -123,7 +125,7 @@ export function createSky(engine: Engine): SkyView {
       if (!env) return;
       clouds.update(shape, cl, f.dt, force);
       U.uCloudSh.value = clouds.shadow(U.uCam.value.x, U.uCam.value.z, U.uSunDir.value, shape, light.cloudSh, f.t, U.uCloudShMap.value);
-      const on = env.aurora > 0.01 && light.night > 0.15 && U.uUnder.value < 1; u.uAur.value.set(on ? env.aurora * smooth(0.15, 0.7, light.night) * 1.35 / light.adapt : 0, f.t, regionId === 'aurora' ? 0 : 5.3, 0.35 + 0.65 * smooth(0.4, 1, env.aurora));
+      const on = env.aurora > 0.01 && light.night > 0.15 && U.uUnder.value < 1; u.uAur.value.set(on ? (regionId === 'hush' ? Math.max(0.2, env.aurora) : env.aurora) * smooth(0.15, 0.7, light.night) * 1.35 / light.adapt : 0, f.t, regionId === 'aurora' ? 0 : 5.3, 0.35 + 0.65 * smooth(0.4, 1, env.aurora));
       if (on) {
         const lw = engine.q.level === 'low' ? 0.34 : 0.5, w = Math.max(2, Math.round(U.uRes.value.x * lw)), h = Math.max(2, Math.round(U.uRes.value.y * lw));
         if (!aurRt) aurRt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, colorSpace: THREE.LinearSRGBColorSpace }); else if (aurRt.width !== w || aurRt.height !== h) aurRt.setSize(w, h);
@@ -143,7 +145,7 @@ export function createSky(engine: Engine): SkyView {
     setLook(l) { look = l; at.set(l.turbidity, l.hazeColor); const ct = l === REGIONS.sunny.sky ? 1.11 : l === REGIONS.voltage.sky ? 1.18 : 0; post.api.setGrade(ct ? { ...l.grade, contrast: ct } : l.grade, 1); post.snap(); /* 晴海满屏都是亮色、风暴海满屏都是中灰，靠对比把椰影、岩缝压下去才不发闷 */ force = true; },
     setGrade: post.api.setGrade,
     update(e, f) {
-      if (e.region !== regionId) { regionId = e.region; u.uAurS.value = regionId === 'hush' ? 0.88 : 0; if (regionId === 'hush') u.uGalT.value.set(0.92, 1.0, 1.16, 0.72); else if (regionId === 'neon') u.uGalT.value.set(1.05, 0.88, 1.35, 0.2); else u.uGalT.value.set(0.9, 0.98, 1.2, 0.35); force = true; clouds.seat(SEAT[regionId]); }
+      if (e.region !== regionId) { regionId = e.region; u.uAurS.value = regionId === 'hush' ? 1 : 0; if (regionId === 'hush') u.uGalT.value.set(0.86, 0.82, 1.5, 0.35); else if (regionId === 'neon') u.uGalT.value.set(1.05, 0.88, 1.35, 0.2); else u.uGalT.value.set(0.9, 0.98, 1.2, 0.35); force = true; clouds.seat(SEAT[regionId]); }
       env = e; if (Math.abs(e.time - (light ? lastTime : e.time)) > 0.25) force = true; lastTime = e.time; starSpin += f.dt * 0.00035;
       const snap = force; if (snap) engine.cut(); if (snap || n++ % 6 === 0) shade(e); /* 光照与天空表一秒算十次足够：一小时要走六十秒 */ weather(e, f.dt, snap); engine.final.adapt = snap ? adaptT : damp(engine.final.adapt, adaptT, 0.8, f.dt);
       // 流星：夜里偶有，琉璃与北冥多些

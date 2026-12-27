@@ -22,7 +22,7 @@ const AIM: Record<RegionId, { mid: string; back?: string; gold: T4; dawn: T4; ni
   voltage: { mid: '#4B8088', gold: ['#2A4656', '#8C9C86', '#FFC45C', '#5C8C96'], dawn: ['#2C5464', '#8FB6B0', '#F2DC9C', '#6C9CB0'], night: ['#0C1C34', '#285A66'] },
   neon: { mid: '#3A1C9C', gold: ['#120A45', '#3A1C9C', '#5A2BFF', '#5A2BFF'], dawn: ['#120A45', '#3A1C9C', '#5A2BFF', '#5A2BFF'], night: ['#120A45', '#5A2BFF'] },
   aurora: { mid: '#6CBEFF', gold: ['#4C82EE', '#FF9FCB', '#FFC89C', '#BDB0FF'], dawn: ['#5AA2FF', '#FFC2D8', '#FFE0B4', '#BCC4FF'], night: ['#081B4A', '#1F6A92'] },
-  hush: { mid: '#1C222C', gold: ['#0A0D14', '#1C222C', '#39424F', '#39424F'], dawn: ['#0A0D14', '#1C222C', '#39424F', '#39424F'], night: ['#0A0D14', '#39424F'] },
+  hush: { mid: '#1C222C', gold: ['#0A0D14', '#1C222C', '#39424F', '#39424F'], dawn: ['#0A0D14', '#1C222C', '#39424F', '#39424F'], night: ['#0A0B1C', '#2F3A5D'] },
   skysea: { mid: '#C8B6F6', back: '#D9B4F0', gold: ['#2F7BEA', '#F2B4DC', '#FFD9C2', '#B9A8F4'], dawn: ['#2F7BEA', '#F2B4DC', '#FFD9C2', '#B9A8F4'], night: ['#1C1A5C', '#6A5AB8'] },
 };
 const at = new Atmos(), D = Math.PI / 180, write = process.argv.includes('--write'), only = process.argv.find((a) => a in REGIONS), saved = structuredClone(TABLE);

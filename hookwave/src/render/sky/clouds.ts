@@ -55,10 +55,10 @@ float dens(vec3 p, float alt, float lod, bool fine) { // fine=false 只探路，
   float c = field(p.xz); if (c <= 0.0) return -1.0;
   float a = alt - BASE; if (STORM + OVER > 0.0) a += stormRoll(p.xz); // 风暴云底不平：翻卷的云瘤往下坠
   float H = THICK * pow(c, 0.62); if (a < -60.0 || a > H + 330.0) return -1.0;
-  float up = smoothstep(0.0, 300.0, a), amp = mix(110.0, min(700.0, H * 0.55 + 140.0), up), sd = min(a * 1.5, (H - a) * 0.8);
+  float up = smoothstep(0.0, 300.0, a), rag = 1.0 - smoothstep(0.03, 0.34, c), amp = mix(110.0 + 150.0 * rag, min(700.0, H * 0.55 + 140.0), up), sd = min(a * 1.5, (H - a) * 0.8);
   vec4 n = textureLod(tN, p / vec3(3000.0, 2500.0, 3000.0) + vec3(0.0, uSeed * 0.003, 0.0), lod); sd += (n.b * 0.75 + n.r * 0.25 - 0.55) * 1.55 * amp; if (!fine) return sd + 130.0;
   if (sd < -140.0) return 0.0; float m = textureLod(tN, p / 940.0 + vec3(0.0, -uSeed * 0.012, 0.0), lod).g; sd += (m - 0.47) * mix(130.0, 430.0, up);
-  return smoothstep(0.0, mix(70.0, 190.0, max(STORM, OVER * 0.7)), sd) * uShape2.x * (0.45 + 0.75 * clamp(a / max(H, 200.0), 0.0, 1.0)); }`;
+  return smoothstep(0.0, mix(70.0 + 170.0 * rag * (1.0 - up), 190.0, max(STORM, OVER * 0.7)), sd) * uShape2.x * (0.45 + 0.75 * clamp(a / max(H, 200.0), 0.0, 1.0)); }`;
 
 const FS_CLOUD = /* glsl */ `varying vec2 vUv; uniform vec3 uL, uLC, uCC, uAT, uAB, uTintC; uniform vec2 uOff; uniform vec4 uHaze, uTw[5], uMisc; // uMisc 低日角 砧 塔云总高 月夜
 ${GLSL_DENS} ${GLSL_PANO} ${GLSL_SKYLUT}
@@ -78,7 +78,8 @@ vec3 ph; float csA;
 /** 一点云的出射光：三级衰减的相函数近似多次散射（越厚越靠后几级撑亮度，云心不会发黑）+ 天光 + 日落时从下方燃上来的底光 */
 vec3 shade(float od, float s, float h, float edge) {
   float pw = 1.0 - 0.75 * exp(-od * 1.5 - s * 1.1); // 粉糖效应：迎光面边缘略暗，鼓包的层次才出得来
-  vec3 L = uLC * (exp(-od) * ph.x * mix(pw, 1.0, clamp(csA * 0.5 + 0.5, 0.0, 1.0)) * 1.12 + exp(-od * 0.34) * ph.y * 0.56 + exp(-od * 0.09) * ph.z * 0.17) * 4.7;
+  // 云底的薄边最先被透亮，又紧挨着压暗的云腹，会勾出一道硬亮线：贴底处把直射那一级收住
+  vec3 L = uLC * (exp(-od) * ph.x * mix(0.38, 1.0, smoothstep(0.02, 0.30, h)) * mix(pw, 1.0, clamp(csA * 0.5 + 0.5, 0.0, 1.0)) * 1.12 + exp(-od * 0.34) * ph.y * 0.56 + exp(-od * 0.09) * ph.z * 0.17) * 4.7;
   L += uLC * uMisc.x * exp(-od * 0.12) * (1.0 - smoothstep(0.0, 0.45, h)) * (0.10 + 0.25 * (csA * 0.5 + 0.5)); // 云底燃烧
   L *= mix(0.62, 1.0, smoothstep(0.0, 0.42, h)); // 云底压暗，平底才看得出来
   return L + mix(uAB, uAT, pow(clamp(h, 0.0, 1.0), 0.55)) * (0.34 + 0.66 * exp(-s * 1.8 * (1.0 - h))) * edge; }

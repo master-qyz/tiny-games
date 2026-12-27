@@ -72,7 +72,7 @@ export async function buildLand(engine: Engine, region: RegionDef, flags: Record
       return hit ? { x: ox, z: oz } : null;
     },
     update(env: EnvState, f: FrameInfo) { terrain.update(f.camera, f.t); bed.update(env, f); const v = visible(), cp = f.camera.position; for (const s of isles) { if (!v.has(s.own.id)) continue; const d = Math.hypot(cp.x - s.own.def.x, cp.y, cp.z - s.own.def.z); const deep = cp.y < -3, far = d - s.own.def.r > 160; // 潜下去以后：陆上的树一棵也看不见，港口隔一段水雾也看不见，别白画（连影子那一遍一起省）
-      for (const p of s.parts) { const nm = p.object.name, on = !(deep && (nm === 'flora' || (far && nm === 'harbor'))); if (p.object.visible !== on) p.object.visible = on; if (!on) continue; p.lod?.(d); p.update?.(env, f); } } },
+      for (const p of s.parts) { const nm = p.object.name, on = !(deep && (nm === 'flora' || (far && nm === 'harbor'))); if (p.object.visible !== on) p.object.visible = on; if (!on) continue; p.lod?.(deep && nm === 'rocks' ? Math.max(d, s.own.def.r + 80) : d); p.update?.(env, f); } } },
     setFlags(fl) { levels(fl); const next = compose(region, own, fl); if (next.owners.join() === field.owners.join() || busy) { if (busy) pending = fl; return; } busy = true; void terrain.setField(next).then(() => { field = next; api.field = next; bed.reset(); refresh(); levels(fl); busy = false; if (pending) { const p = pending; pending = null; api.setFlags(p); } }); },
     sunTex: () => terrain.u.uSunH.value!, stats: () => ({ tiles: field.tiles.length, isles: isles.length }),
     dispose() { for (const s of isles) for (const p of s.parts) p.dispose(); bed.dispose(); terrain.dispose(); group.removeFromParent(); },

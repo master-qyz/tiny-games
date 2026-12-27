@@ -24,6 +24,14 @@ export class Under {
       uniform sampler2D tSrc, uCaustics, uFoamT, uBlue; uniform float uFrame; uniform highp sampler2D tDepth, tPatch; uniform vec4 uPB; uniform mat4 uInvProj, uInvView, uProj; uniform vec2 uRes; uniform float uNear, uFar, uD, uTime, uCausticsAmt, uSplit, uGain; out vec4 o;
       float linZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
       float level(vec3 rd) { vec2 u = rd.xz * uD / uPB.z + 0.5; return rd.y * uD + (uCam.y - uPB.w) - textureLod(tPatch, u, 0.0).r; }
+      uniform float uCloudy;
+      float fb(vec2 p) { return textureLod(uFoamT, p, 0.0).b; }
+      // 云海底下：头顶是透光的云底，脚下还有三层云甲板，层与层之间的缝里亮着霞光
+      vec3 cloudDeep(vec3 rd) { vec3 w = vec3(0.3, 0.5, 0.2); float lg = dot(uSunCol, w) * 0.17 + dot(uSkyAmb, w) * 0.9, az = 0.5 + 0.5 * dot(normalize(rd.xz + 1e-4), normalize(uSunDir.xz + 1e-4)); az *= az;
+        vec3 c = mix(vec3(0.055, 0.075, 0.36), vec3(0.42, 0.33, 0.90), smoothstep(-0.95, 0.05, rd.y)); c = mix(c, vec3(1.0, 0.78, 0.92), smoothstep(0.02, 0.75, rd.y) * 0.75); c += mix(vec3(0.55, 0.22, 0.62), vec3(1.5, 0.66, 0.34), az) * exp(-pow((rd.y + 0.05) / 0.12, 2.0)) * (0.35 + 0.75 * az);
+        if (rd.y < -0.012) for (int i = 2; i >= 0; i--) { float t = (-62.0 - 74.0 * float(i) - uCam.y) / rd.y; if (t <= 0.0) continue; vec2 p = uCam.xz + rd.xz * t + uTime * (0.6 + float(i)); float n = fb(p * 0.0017 + float(i) * 0.31) * 0.62 + fb(p * 0.0071 + 0.2) * 0.38, n2 = fb((p + normalize(uSunDir.xz) * 26.0) * 0.0017 + float(i) * 0.31) * 0.62 + fb((p + normalize(uSunDir.xz) * 9.0) * 0.0071 + 0.2) * 0.38, k = clamp(0.42 + (n - n2) * 7.0, 0.0, 1.0);
+          c = mix(c, mix(vec3(0.22, 0.17, 0.62), mix(vec3(1.05, 0.62, 0.82), vec3(1.35, 0.86, 0.60), az), k), smoothstep(0.44, 0.60, n) * exp(-t / 760.0) * 0.92); }
+        return c * lg; }
       void main() { vec2 uv = gl_FragCoord.xy / uRes; vec4 v = uInvProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0); vec3 rc = normalize(v.xyz / v.w), rd = normalize(mat3(uInvView) * rc);
         float s = level(rd), px = max(length(vec2(dFdx(s), dFdy(s))), 1e-6), w = uRes.y / 540.0, e = s / px; // e：到水线的有符号像素距离，正为水上
         vec2 up = vec2(dFdx(s), dFdy(s)) / px; e += 2.0 * w * (texture(uFoamT, uv * vec2(1.3, 0.4) + uTime * 0.01).b - 0.5);
@@ -34,13 +42,15 @@ export class Under {
         float dz = textureLod(tDepth, duv, 0.0).r, dist = min(linZ(dz) / max(-rc.z, 0.05), 4000.0), L = max(0.0, dist - uD); if (dz > 0.99999) L = 4000.0;
         float cd = max(0.0, -(uCam.y + rd.y * uD)); vec3 wp = uCam + rd * dist; float od = clamp(-wp.y, 0.0, 200.0);
         float Lv = L * L / (L + 4.5); // 近处少隔一层水：几米内的鱼和珊瑚要留得住本色
-        vec3 K = uAbsorb * vec3(0.2, 0.4, 0.4) + 1.15 / uClarity, T = exp(-K * Lv), fog = mediumCol(rd, cd + min(L, uClarity * 0.5) * max(-rd.y, 0.0) * 0.45);
-        vec3 c = src * T * exp(-uAbsorb * vec3(0.16, 0.3, 0.3) * od) + fog * 0.86 * (1.0 - T);
+        vec3 K = uCloudy > 0.0 ? vec3(0.0105, 0.0095, 0.0075) : uAbsorb * vec3(0.2, 0.4, 0.4) + 1.15 / uClarity, T = exp(-K * Lv), fog = uCloudy > 0.0 ? cloudDeep(rd) * 1.16 : mediumCol(rd, cd + min(L, uClarity * 0.5) * max(-rd.y, 0.0) * 0.45);
+        vec3 c = src * T * (uCloudy > 0.0 ? vec3(1.0) : exp(-uAbsorb * vec3(0.16, 0.3, 0.3) * od)) + fog * 0.86 * (1.0 - T);
         #if ${steps} > 0
         { vec3 sr = normalize(vec3(uSunDir.x, max(uSunDir.y, 0.3) * 1.5, uSunDir.z)); float mx = max(min(L, uClarity * 0.85), 1e-3), acc = 0.0, j = texelFetch(uBlue, (ivec2(gl_FragCoord.xy) + ivec2(uFrame * 5.0, uFrame * 7.0)) & 127, 0).r;
           for (int i = 0; i < ${steps}; i++) { float t = mx * (float(i) + 0.22 + 0.56 * j) / ${steps}.0; t = t * (0.3 + 0.7 * t / mx); vec3 p = uCam + rd * (uD + t); if (p.y > 0.0) continue; vec2 q = p.xz - sr.xz / sr.y * p.y; // 沿折射后的阳光投影回水面取焦散，亮处就是光柱
+            if (uCloudy > 0.0) { acc += pow(smoothstep(0.52, 0.30, fb(q * 0.0113 + uTime * 0.0007) * 0.6 + fb(q * 0.031) * 0.4), 1.5) * exp(-t * 0.012) * exp(p.y * 0.022) * 2.4; continue; }
             float a = textureLod(uCaustics, q * 0.031 + uTime * 0.004, 1.3).r, a2 = textureLod(uCaustics, q * 0.0113 - uTime * 0.0023, 1.5).r; acc += 1.7 * smoothstep(0.24, 0.62, a * (0.35 + 1.5 * a2)) * exp(-t * K.g * 0.9) * exp(p.y * 0.05) * smoothstep(0.0, 1.2, t); }
-          float ph = 0.42 + 2.0 * pow(max(dot(rd, sr) * 0.5 + 0.5, 0.0), 5.0); c += (uScatter * 2.4 + 0.016) * vec3(0.85, 1.0, 1.0) * uSunCol * uCausticsAmt * acc / ${steps}.0 * ph * 1.25 * min(1.0, mx * 0.12); }
+          if (uCloudy > 0.0) c += uSunCol * vec3(1.0, 0.76, 0.56) * acc / ${steps}.0 * (0.10 + 0.30 * pow(max(dot(rd, sr) * 0.5 + 0.5, 0.0), 4.0)) * min(1.0, mx * 0.03);
+          else { float ph = 0.42 + 2.0 * pow(max(dot(rd, sr) * 0.5 + 0.5, 0.0), 5.0); c += (uScatter * 2.4 + 0.016) * vec3(0.85, 1.0, 1.0) * uSunCol * uCausticsAmt * acc / ${steps}.0 * ph * 1.25 * min(1.0, mx * 0.12); } }
         #else
         { vec3 sr = normalize(vec3(uSunDir.x, max(uSunDir.y, 0.3) * 1.5, uSunDir.z)); float mx = min(L, uClarity * 0.85); c += (uScatter * 2.4 + 0.016) * vec3(0.85, 1.0, 1.0) * uSunCol * max(uSunDir.y, 0.0) * (0.42 + 2.0 * pow(max(dot(rd, sr) * 0.5 + 0.5, 0.0), 5.0)) * 0.16 * min(1.0, mx * 0.12); } // low 不走光束，但要补上光束的平均亮度，水色才和高画质是同一片海
         #endif
@@ -49,7 +59,7 @@ export class Under {
         if (ln > 0.0) { float q = e / w; vec3 lt = seaLight(); // 水线：下缘暗带、上缘亮线
           float dark = exp(-pow((q + 2.6) / 2.6, 2.0)), brite = exp(-pow((q - 1.7) / 1.15, 2.0)), b2 = exp(-pow((q + 7.5) / 1.8, 2.0)); c *= 1.0 - 0.62 * dark * ln; c += lt * (0.36 * brite + 0.10 * b2) * ln; }
         o = vec4(min(c, vec3(60.0)), mix(s4.a, min(s4.a, 0.12), under)); }`,
-    { ...(U as unknown as Uni), ...this.pu, tSrc: { value: null }, tDepth: { value: null }, tPatch: { value: this.patch.texture }, uFoamT: { value: null }, uD: { value: 0.2 }, uSplit: { value: 0 }, uGain: { value: 1 } });
+    { ...(U as unknown as Uni), ...this.pu, tSrc: { value: null }, tDepth: { value: null }, tPatch: { value: this.patch.texture }, uFoamT: { value: null }, uD: { value: 0.2 }, uSplit: { value: 0 }, uGain: { value: 1 }, uCloudy: { value: 0 } });
     // 悬浮颗粒：随相机取模环绕的点云，放世界层先于水面画
     const n = Math.round(900 * q.fx), pos = new Float32Array(n * 3), r = new Rng(5); for (let i = 0; i < n * 3; i++) pos[i] = r.next(); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.motes = setLayer(new THREE.Points(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...(U as unknown as Uni), uPB: this.pu.uPB, tPatch: { value: this.patch.texture }, uD: this.mPost.uniforms.uD! },
@@ -58,7 +68,7 @@ export class Under {
       fragmentShader: `uniform vec3 uSunCol, uSkyAmb, uScatter; varying float a; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; gl_FragColor = vec4((uSunCol * 0.16 + uSkyAmb * 0.3) * (vec3(0.5) + uScatter * 2.0) * a * (1.0 - d), 1.0); }` })), LAYER.WORLD);
     this.motes.frustumCulled = false; this.motes.visible = false; this.motes.renderOrder = 50;
   }
-  private casc: number;
+  private casc: number; set cloudy(v: boolean) { this.mPost.uniforms.uCloudy!.value = v ? 1 : 0; }
   setFoamTex(t: THREE.Texture) { this.mPost.uniforms.uFoamT!.value = t; }
   /** 相机贴近水面时先算局部高度图 */
   prepare(cam: THREE.Vector3, D: number, ref: number) { this.pu.uPB.value.set(cam.x, cam.z, Math.max(0.6, D * 2.6), ref); this.mPost.uniforms.uD!.value = D;

@@ -7,7 +7,7 @@
 .sh-dl { display: inline-flex; flex-wrap: wrap; gap: .1rem 1.2rem; font: 700 var(--t1)/1.2 var(--f-body); } .sh-dl > span { display: inline-flex; align-items: center; gap: .3rem; } .sh-dl .ico { width: 1.5rem; height: 1.5rem; }
 .sh-chg s { text-decoration: none; opacity: .55; } .sh-chg s::after { content: "→"; margin: 0 .3em; } .sh-chg b { font-weight: 800; color: var(--volt); } .on .sh-chg b, .on-foam .sh-chg b { color: inherit; }
 /* 筛选条 */
-.sh-flt { display: flex; flex-wrap: wrap; gap: .4rem; } .sh-flt button { min-height: max(4.4rem, 44px); min-width: 4.4rem; padding: .4rem 1.4rem; border-radius: .6rem; pointer-events: auto; font: 800 calc(var(--t2) * 1.25 * var(--head-k))/1 var(--f-title); text-transform: uppercase; color: var(--mute); white-space: nowrap; } .sh-flt button small { margin-left: .7rem; font: inherit; opacity: .6; } .sh-flt button.on { color: var(--ink); background: var(--foam); } .sh-flt button:not(.on):hover { color: var(--foam); }
+.sh-flt { display: flex; flex-wrap: wrap; gap: .4rem; } .sh-flt button { min-height: max(4.4rem, 48px); min-width: 48px; padding: .4rem 1.4rem; border-radius: .6rem; pointer-events: auto; font: 800 calc(var(--t2) * 1.25 * var(--head-k))/1 var(--f-title); text-transform: uppercase; color: var(--mute); white-space: nowrap; } .sh-flt button small { margin-left: .7rem; font: inherit; opacity: .6; } .sh-flt button.on { color: var(--ink); background: var(--foam); } .sh-flt button:not(.on):hover { color: var(--foam); }
 .sh-pips { display: inline-flex; gap: .4rem; vertical-align: middle; } .sh-pips i { width: .8rem; height: .8rem; border-radius: 50%; background: currentColor; opacity: .25; } .sh-pips i.on { opacity: 1; }
 .sh-ld { display: flex; align-items: baseline; gap: .8rem; line-height: 1.8; } .sh-ld i { flex: 1; height: 1px; background: var(--hair); } .sh-ld b { font: 800 var(--t3)/1.1 var(--f-title); }
 .sh-st { display: inline-flex; align-items: center; gap: .5rem; color: var(--sc); font: 800 calc(var(--t1) * 1.28)/1 var(--f-title); text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; } .sh-st .ico { width: 1.8rem; height: 1.8rem; } .sh-st.any { color: var(--mute); }
@@ -20,3 +20,5 @@
 .cols { display: grid; height: 100%; gap: 3.2rem; } .cols > * { min-height: 0; min-width: 0; }
 /* 饵与材料的小画 */
 .st-a { width: 3.8rem; height: 3.8rem; flex: none; }
+/* Tour pass 的色点与发型钮：手指点得准（样式本体在 game/look.css） */
+.hw .lk-d { min-width: 48px; min-height: 48px; } .hw .lk-h { min-height: 48px; }

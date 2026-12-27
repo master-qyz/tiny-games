@@ -2,6 +2,8 @@
 //   npx tsx tools/i18n.ts                     从源码抽取全部键，更新 keys.json，把失效的译文挪进 old
 //   npx tsx tools/i18n.ts check [de ja …]     查英文源文的毛病，与各语言的缺译、占位符、复数类别、超长、术语；--list 逐条列
 //   npx tsx tools/i18n.ts todo de [--part 2/6] [--all]   把缺译的条目（带出处、说话人、注释、旧译文、相关术语）打成 JSON 给译者
+//   npx tsx tools/i18n.ts sheet de --dir 目录 [--size 14000] [--names 只要专名]   把缺译的条目按出处切成若干张稿纸（.txt，每行 编号⇥原文⇥附注），译者只写 编号⇥译文，省一半字
+//   npx tsx tools/i18n.ts put de 译文.txt      并入稿纸译文：每行 编号⇥译文，换行写成 ⏎
 //   npx tsx tools/i18n.ts put de 译文.json     并入译文（键→译文 的对象，或 [{k,v}]），不合格的退回并说明原因，合格的照收
 //   npx tsx tools/i18n.ts pack [--force]      压成 src/i18n/packs/*.ts；译全 98% 以上的语言才进包，--force 不管
 //   npx tsx tools/i18n.ts bare [路径]         找没走词典的界面文字、拼接的句子、手写的单复数、拿文字做判断的代码
@@ -146,6 +148,8 @@ async function extract(quiet = false): Promise<Entry[]> {
     return entries;
   });
 }
+/** 专名：先译这些，后面的稿纸会把已定的名字列在页眉，几个人分头译也不会各叫各的 */
+const isName = (e: Entry) => /\.(name|title|nick|alias)$/.test(e.p ?? '');
 const flag = (a: string[], f: string) => { const i = a.indexOf(f); return i < 0 ? undefined : a[i + 1]; };
 
 async function main() {
@@ -167,8 +171,16 @@ async function main() {
     const hit = Object.entries(terms).filter(([en]) => r.some((e) => has(e.k, en))).map(([en, t]) => [en, { ...(t.note ? { note: t.note } : {}), ...(t[l] ? { [l]: t[l] } : {}) }]);
     console.log(JSON.stringify({ lang: l, forms: FORMS[l], terms: Object.fromEntries(hit), items: r.map((e) => ({ k: e.k, at: e.at, ...(e.p ? { p: e.p } : {}), ...(e.who ? { who: e.who } : {}), ...(e.note ? { note: e.note } : {}), ...(e.n ? { n: 1 } : {}), ...(w.strings[e.k] ? { v: w.strings[e.k] } : {}), ...(e.was && w.old[e.was] ? { was: e.was, wasV: w.old[e.was] } : {}) })) }, null, 1)); return;
   }
+  if (cmd === 'sheet') {
+    const l = langs[0], dir = flag(a, '--dir'), size = Number(flag(a, '--size') ?? 14000); if (!l || !(a as string[]).includes(l) || !dir) throw new Error('用法：sheet de --dir 目录'); const keys = await extract(true), w = load(l), terms = loadTerms(), r = keys.filter((e) => (a.includes('--all') || !w.strings[e.k]) && (!a.includes('--names') || isName(e))), named = keys.filter((e) => isName(e) && w.strings[e.k] && e.k.length > 3);
+    // 同一条任务、同一个人的话排在一起，译的人才接得上语气
+    const head = (e: Entry) => (e.p ? e.p.split('.').slice(0, 2).join('.') : e.at.replace(/:\d+$/, '')), sheets: string[][] = [[]]; let n = 0, last = '';
+    for (const e of r) { const h = head(e); if (h !== last && n > size) { sheets.push([]); n = 0; last = ''; } const cur = sheets[sheets.length - 1]!; if (h !== last) { cur.push(`# ${h}`); last = h; } const tail = e.p?.split('.').slice(2).join('.'), old = w.strings[e.k] ?? (e.was ? w.old[e.was] : undefined), more = [tail, e.who && `说话人 ${e.who}`, e.n && '带数量', e.note, old && `旧译 ${old}`].filter(Boolean).join(' · '); cur.push(`${hash(e.k).toString(36)}\t${e.k.replace(/\n/g, '⏎')}${more ? `\t〔${more.replace(/\n/g, '⏎')}〕` : ''}`); n += e.k.length + 24; }
+    mkdirSync(resolve(dir), { recursive: true }); sheets.forEach((x, i) => { const text = x.join('\n'), t = Object.entries(terms).filter(([en]) => has(text, en)).map(([en, v]) => `${en} = ${v[l] ?? '？'}`).concat(named.filter((e) => !terms[e.k] && text.includes(e.k)).map((e) => `${e.k} = ${w.strings[e.k]}`)); writeFileSync(join(resolve(dir), `${l}-${String(i + 1).padStart(2, '0')}.txt`), `定译：${t.join('； ')}\n${text}\n`); });
+    console.log(`${l}：缺 ${r.length} 条，切成 ${sheets.length} 张 → ${dir}`); return;
+  }
   if (cmd === 'put') {
-    const l = a[0] as Lang, f = a[1]; if (!TR.includes(l) || !f) throw new Error('用法：put de 译文.json'); const keys = loadKeys(), by = new Map(keys.map((e) => [e.k, e])), terms = loadTerms(), j = JSON.parse(readFileSync(resolve(f), 'utf8')) as Record<string, string> | { k: string; v?: string }[] | { items: { k: string; v?: string }[] };
+    const l = a[0] as Lang, f = a[1]; if (!TR.includes(l) || !f) throw new Error('用法：put de 译文.json'); const keys = loadKeys(), by = new Map(keys.map((e) => [e.k, e])), terms = loadTerms(), raw = readFileSync(resolve(f), 'utf8'), ids = new Map(keys.map((e) => [hash(e.k).toString(36), e.k])), j = (f.endsWith('.txt') ? raw.split(/\r?\n/).filter((x) => x.includes('\t') && x[0] !== '#').map((x) => { const [id, v] = x.split('\t') as [string, string]; return { k: ids.get(id.trim()) ?? `（编号 ${id}）`, v: v.trim().replace(/ *⏎ */g, '\n') }; }) : JSON.parse(raw)) as Record<string, string> | { k: string; v?: string }[] | { items: { k: string; v?: string }[] };
     const arr = Array.isArray(j) ? j : Array.isArray((j as { items?: unknown }).items) ? (j as { items: { k: string; v?: string }[] }).items : Object.entries(j as Record<string, string>).map(([k, v]) => ({ k, v })); let ok = 0, no = 0, soft = 0;
     locked(l, () => { const w = load(l); for (const { k, v } of arr) { if (!v) continue; const e = by.get(k); if (!e) { no++; console.log(`退回：没有这个键 「${k.slice(0, 100)}」`); continue; } const r = checkOne(l, e, v, terms); if (r.some((x) => x[0] === '!')) { no++; console.log(`退回：${r.join('；')}\n    ${k}\n    ${v}`); continue; } if (r.length) { soft++; console.log(`收下，留意：${r.join('；')}\n    ${k}\n    ${v}`); } w.strings[k] = v; delete w.old[k]; ok++; } save(l, w, keys); });
     console.log(`${l}：收下 ${ok}（其中 ${soft} 条有提醒），退回 ${no}`); if (no) process.exitCode = 1; return;

@@ -106,7 +106,7 @@ export function bot(level: 0 | 1 | 2 | number, seed: number, opt: BotOpt = {}): 
   /** 有名字的鱼：照规矩的提示做。每一回重新反应，也可能看漏 */
   function heed(s: FightState, C: NonNullable<NonNullable<FightState['named']>['coach']>) {
     if (C.k !== cue.k) { cue.k = C.k; cue.t = s.t + cfg.react * idle.range(0.7, 1.3); cue.on = opt.plan ? opt.plan !== 'none' && opt.plan !== 'miss' : !idle.chance(cfg.miss); cue.off = idle.chance(cfg.perfect) ? idle.gauss() * 0.12 : idle.range(-0.75, 0.75); cue.hit = false; }
-    if (!cue.on || s.t < cue.t) return; if (C.lean) lean(C.lean[0], C.lean[1]); if (C.keep) keep(C.keep[0], C.keep[1]); if (C.hand) { o.reel = C.hand === 'reel'; o.give = C.hand === 'give'; }
+    if (!cue.on || s.t < cue.t) return; if (C.lean) lean(C.lean[0], C.lean[1]); if (C.keep) keep(C.keep[0], C.keep[1]); if (C.hand) { o.reel = C.hand === 'reel'; o.give = C.hand === 'give'; } if (C.hand || C.quiet) o.strike = false; /* 点名要手上做什么的时候，流派平常那几下不敲 */
     if (C.at !== undefined) { o.strike = false; if (!cue.hit && s.t >= C.at + cue.off * (C.win ?? 0.2) - 0.004) { cue.hit = true; hit(s, 0.3); } }
   }
 

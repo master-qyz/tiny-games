@@ -56,7 +56,7 @@ export function cloudMaterial(u: Uni, grid: Uni, tex: THREE.Texture, casc: numbe
         vec3 col = mix(shade * vec3(0.85, 0.79, 1.04), lit, k * k * (3.0 - 2.0 * k));
         col += uSunCol * hg * 0.16 * exp(-dep * 1.6) * mix(0.35, 1.0, sh) * (0.4 + 0.6 * crest); // 逆光时薄处透亮，勾出银边
         col += uSunCol * vec3(1.0, 0.5, 0.62) * 0.05 * (1.0 - sh) * crest; col *= 1.0 + 0.12 * lane;
-        if (!gl_FrontFacing) col = mediumCol(-V, max(0.0, -uCam.y) * 0.3) * 0.9;
+        if (!gl_FrontFacing) { float lt = 1.0 - smoothstep(0.30, 0.66, textureLod(uCloudT, vP.xz * 0.0149 + 0.37, lod).r * 0.6 + textureLod(uCloudT, vP.xz * 0.041, lod).r * 0.4); col = lg * mix(vec3(0.42, 0.34, 0.92), vec3(1.55, 1.12, 1.12), lt) + uSunCol * lt * (0.03 + 0.5 * pow(max(c, 0.0), 6.0)); T = 0.0; } // 从底下看：薄的地方透光，厚的地方是薰衣草色
         gl_FragColor = vec4(atmos(mix(col, scene, T), vP), mix(1.0, 0.25, uMask)); }`,
   });
 }

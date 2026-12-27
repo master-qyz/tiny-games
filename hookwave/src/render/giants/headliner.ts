@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { FightState } from '../../sim/fight/api';
 import type { CameraHint, FishView, OceanApi, FxApi } from '../api';
 import type { Engine, FrameInfo } from '../engine';
-import { clamp } from '../../core/math';
+import { clamp, wrapPi } from '../../core/math';
 import { LAYER, U, patchMaterial, setLayer } from '../shared';
 import { Embers, Falls, Halos, mix, Puffs, rng, sstep, v3, type V3 } from './kit';
 import { Lines, Sparks, type Spark } from './kit-b';
@@ -14,19 +14,23 @@ import { fitTo, legendKit } from './legends';
 import { Props, dropMesh, type Paint } from './props';
 
 export interface HeadlinerDeps { engine: Engine; ocean: OceanApi; fx: FxApi }
-export interface HeadlinerView { readonly cam: CameraHint; update(f: FrameInfo, s: FightState, fish: FishView | null): void; /** 重放登场；false 为跳过 */ enter(on?: boolean): void; dispose(): void }
+export interface HeadlinerView { readonly cam: CameraHint; /** 为真时先不登场（对话、面板还开着） */ hold: boolean; /** 正在登场 */ readonly entering: boolean; /** s 给 null 时只管穿戴：开场那段演出自己摆鱼、自己管镜头 */ update(f: FrameInfo, s: FightState | null, fish: FishView | null): void; /** 重放登场；false 为跳过 */ enter(on?: boolean): void; dispose(): void }
 /** 一件行头：挂在 rig 下（鱼身坐标，-z 朝前，单位米）的东西与每帧要做的事 */
-interface Kitted { tick?: (f: FrameInfo, o: THREE.Object3D, air: number, s: FightState) => void; dispose(): void; /** 登场时往哪边侧、最多抬多高头：要露的是背上的东西还是肚皮 */ roll?: number; pitch?: number; /** 发光主色，拿去点灯 */ glow: V3; band: 0 | 1 | 2 | 3 | 4 }
+interface Kitted { tick?: (f: FrameInfo, o: THREE.Object3D, air: number) => void; dispose(): void; /** 登场时往哪边侧、最多抬多高头：要露的是背上的东西还是肚皮 */ roll?: number; pitch?: number; /** 发光主色，拿去点灯 */ glow: V3; band: 0 | 1 | 2 | 3 | 4 }
 type Dress = (rig: THREE.Group, L: number, W: number, H: number, d: HeadlinerDeps, scene: THREE.Scene, body?: string) => Kitted;
 
 const TAU = Math.PI * 2, CORAL: V3 = [0.86, 0.13, 0.08], SUN: V3 = [0.92, 0.6, 0.03], AQUA: V3 = [0.02, 0.55, 0.6], PINK: V3 = [0.9, 0.08, 0.34], WHITE: V3 = [0.8, 0.8, 0.78], NAVY: V3 = [0.02, 0.05, 0.2], LIME: V3 = [0.4, 0.75, 0.05], CHROME: V3 = [0.7, 0.74, 0.8], BRIGHT = [CORAL, SUN, AQUA, PINK, LIME, WHITE];
 const show = (x: { mesh: THREE.Object3D }, p: THREE.Object3D) => { p.add(x.mesh); return x; };
 const V = v3(), V2 = v3(), V3_ = v3();
-/** 一条小艇：两头翘的船壳加一道横板 */
-const dinghy = (P: Props, p: V3, l: number, r: V3, hull: V3, rim: V3) => {
-  const g = new THREE.SphereGeometry(0.5, 18, 8, 0, TAU, Math.PI / 2, Math.PI / 2); const q = g.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < q.count; i++) { const z = q.getZ(i) * 2, k = 1 - 0.55 * z * z; q.setX(i, q.getX(i) * k * 0.9); q.setY(i, q.getY(i) + 0.22 * z * z * z * z); } g.computeVertexNormals();
+/** 一条小渔船：放样出来的船壳、甲板、白舱、烟囱。返回一个把船上坐标（船长为 1，-z 是船头）换到鱼身坐标的函数 */
+const trawler = (P: Props, p: V3, l: number, r: V3) => {
   const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...r, 'YXZ')), at = (x: number, y: number, z: number): V3 => { V.set(x * l, y * l, z * l).applyMatrix4(m); return [p[0] + V.x, p[1] + V.y, p[2] + V.z]; };
-  P.put(g, { p, r, s: [l * 0.42, l * 0.42, l] }, { c: hull }); P.put(new THREE.TorusGeometry(0.5, 0.05, 6, 24).rotateX(Math.PI / 2), { p: at(0, 0.0, 0), r, s: [l * 0.36, l * 0.5, l * 0.94] }, { c: rim }); for (const z of [-0.18, 0.16]) P.rod(at(-0.17, -0.02, z), at(0.17, -0.02, z), l * 0.025, { c: [0.5, 0.26, 0.1] });
+  const half = (t: number) => 0.185 * (t < 0.5 ? 0.86 + 0.28 * t : Math.sqrt(Math.max(0, 1 - ((t - 0.5) / 0.5) ** 2.4))), rim = (t: number) => 0.075 + 0.13 * Math.max(0, t - 0.45) ** 1.5 * 2.2, deep = (t: number) => -0.115 + 0.12 * Math.max(0, t - 0.6) ** 1.6 * 2.5; // t：0 船尾，1 船头
+  const shell = (v0: number, v1: number, off: number) => { const nu = 18, nv = 6, g = new THREE.BufferGeometry(), q: number[] = [], ix: number[] = []; for (const sd of [-1, 1]) { const base = q.length / 3; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const t = i / nu, v = v0 + (v1 - v0) * (j / nv), w = half(t) * Math.pow(Math.max(0, v), 0.45); q.push(sd * (w + off), deep(t) + (rim(t) - deep(t)) * v, 0.5 - t); } for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = base + i * (nv + 1) + j, b = a + nv + 1; if (sd > 0) ix.push(a, b, a + 1, b, b + 1, a + 1); else ix.push(a, a + 1, b, b, a + 1, b + 1); } } g.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
+  P.put(shell(0, 0.42, 0), { p, r, s: l }, { c: NAVY }).put(shell(0.4, 0.8, 0.002), { p, r, s: l }, { c: CORAL }).put(shell(0.78, 1, 0.008), { p, r, s: l }, { c: WHITE });
+  const deck = new THREE.Shape(); for (let i = 0; i <= 18; i++) deck.lineTo(half(i / 18), i / 18 - 0.5); for (let i = 18; i >= 0; i--) deck.lineTo(-half(i / 18), i / 18 - 0.5); P.put(new THREE.ShapeGeometry(deck).rotateX(-Math.PI / 2), { p: at(0, 0.055, 0), r, s: l }, { c: [0.6, 0.34, 0.12] }).box(at(0, -0.02, 0.5), [l * 0.32, l * 0.19, l * 0.02], { c: CORAL }, r);
+  P.box(at(0, 0.16, 0.2), [l * 0.23, l * 0.21, l * 0.27], { c: WHITE }, r).box(at(0, 0.275, 0.19), [l * 0.28, l * 0.03, l * 0.33], { c: CORAL }, r); for (const sd of [-1, 1]) for (const z of [0.13, 0.26]) P.box(at(sd * 0.117, 0.18, z), [l * 0.006, l * 0.085, l * 0.085], { c: SUN, glow: [3.4, 2, 0.5] }, r); P.box(at(0, 0.18, 0.062), [l * 0.17, l * 0.085, l * 0.006], { c: SUN, glow: [3.4, 2, 0.5] }, r);
+  P.rod(at(0, 0.28, 0.28), at(0, 0.41, 0.3), l * 0.04, { c: SUN }, l * 0.036, 14).rod(at(0, 0.365, 0.293), at(0, 0.4, 0.298), l * 0.0405, { c: NAVY }, l * 0.0395, 14); return at;
 };
 /** 彩旗串：三角旗双面看得见，所以每面都是薄片 */
 const bunting = (P: Props, a: V3, b: V3, sag: number, n: number, s: number) => P.string(a, b, sag, n, (p, i, dir) => { P.put(new THREE.ConeGeometry(s * 0.55, s, 3, 1).scale(1, 1, 0.12).rotateX(Math.PI), { p: [p[0], p[1] - s * 0.5, p[2]], r: [0, dir + Math.PI / 2, 0] }, { c: BRIGHT[i % 6]! }); });
@@ -34,12 +38,11 @@ const bulbs = (P: Props, a: V3, b: V3, sag: number, n: number, r: number) => P.s
 
 const DRESS: Record<string, Dress> = {
   gulliver(rig, L, W, H) {
-    const P = new Props(), r = rng('gulliver'), hh = H / 2, hw = W / 2; // 吞下去又背出来的：三条小艇、一堆浮漂与救生圈，一根桅杆上还飘着彩旗
-    dinghy(P, [hw * 0.25, hh * 1.02, -L * 0.1], L * 0.17, [0.12, 0.5, -0.18], CORAL, WHITE); dinghy(P, [-hw * 0.3, hh * 0.98, L * 0.09], L * 0.14, [0.1, -0.6, 0.35], SUN, NAVY); dinghy(P, [hw * 0.75, hh * 0.45, L * 0.05], L * 0.12, [0.2, 0.15, -1.1], AQUA, WHITE);
-    for (let i = 0; i < 16; i++) { const z = r.range(-0.2, 0.24) * L, a = r.range(-1.15, 1.15), x = Math.sin(a) * hw * 0.92, y = Math.cos(a) * hh * 0.95, R = L * r.range(0.012, 0.024); if (i % 3) { P.ball([x, y, z], R, { c: i % 2 ? CORAL : SUN }); P.ring([x, y, z], R, R * 0.16, { c: WHITE }, [r.range(0, 3), r.range(0, 3), 0]); } else { P.ring([x, y, z], R * 1.4, R * 0.5, { c: WHITE }, [1.2 + r.range(-0.4, 0.4), r.range(0, 3), a]); P.ring([x, y, z], R * 1.4, R * 0.52, { c: CORAL }, [1.2, r.range(0, 3), a], [1, 1, 1], 6); } }
-    const m0: V3 = [hw * 0.1, hh * 0.9, -L * 0.04], m1: V3 = [hw * 0.35, hh * 0.9 + L * 0.3, L * 0.02]; P.rod(m0, m1, L * 0.008, { c: [0.62, 0.36, 0.14] }, L * 0.005); P.box([m1[0], m1[1] - L * 0.012, m1[2] + L * 0.045], [L * 0.004, L * 0.05, L * 0.085], { c: PINK, glow: [0.5, 0.05, 0.2] }); P.rod([0, m0[1] + L * 0.18, -L * 0.11], [hw * 0.5, m0[1] + L * 0.18, L * 0.08], L * 0.005, { c: [0.62, 0.36, 0.14] });
-    bunting(P, m1, [0, hh * 0.72, -L * 0.33], L * 0.03, 13, L * 0.026); bunting(P, m1, [0, hh * 0.8, L * 0.3], L * 0.04, 13, L * 0.026); bulbs(P, [m1[0], m1[1] * 0.93, m1[2]], [-hw * 0.9, hh * 0.4, L * 0.16], L * 0.03, 9, L * 0.006);
-    const o = P.mesh({ side: THREE.DoubleSide }); rig.add(o); return { glow: [0.5, 5, 4.4], band: 1, dispose: () => dropMesh(o) };
+    // 剪影只有三样：额头上搁着一条翘着头的小渔船、一根桅杆、从桅顶拉到嘴边与尾巴的两串大彩旗。嘴里那条木头沉船归鱼模块
+    const P = new Props(), f = fitTo(rig.parent!, L, W, H), z = -L * 0.13, y = f.top(z) + L * 0.02, l = L * 0.4, r: V3 = [0.26, 0.16, -0.16], at = trawler(P, [0, y, z], l, r), m0 = at(0, 0.1, 0.1), m1: V3 = [m0[0] + L * 0.012, m0[1] + L * 0.27, m0[2] + L * 0.035];
+    P.rod(m0, m1, L * 0.0095, { c: [0.7, 0.4, 0.14] }, L * 0.006, 10).ball(m1, L * 0.012, { c: SUN, glow: [2.4, 1.5, 0.1], band: 1 }); const tz = L * 0.4, bz = -L * 0.44;
+    bunting(P, m1, [0, f.top(tz) + L * 0.01, tz], L * 0.05, 9, L * 0.056); bunting(P, m1, [0, f.top(bz) + L * 0.02, bz], L * 0.035, 7, L * 0.056);
+    const o = P.mesh({ side: THREE.DoubleSide }); rig.add(o); return { roll: 0.42, glow: [0.5, 5, 4.4], band: 1, dispose: () => dropMesh(o) };
   },
   fogmachine(rig, L, W, H) {
     const mk = (sd: number, k: number) => { const src = Array.from({ length: 5 }, (_, i) => ({ p: [sd * W * 0.42, H * (0.05 + 0.2 * ((i * 7 + k) % 3) - 0.1), L * (-0.24 + 0.13 * i)] as V3, s: L * 0.26, up: L * (0.32 + 0.07 * i), life: 4.6 + i * 0.3, grow: 1.9, drift: [sd * L * 0.34, L * 0.1] as [number, number] })); const p = new Puffs(src, { per: 5, soft: 0.85 }); rig.add(p.mesh); return p; };
@@ -86,8 +89,10 @@ const DRESS: Record<string, Dress> = {
     const o = P.mesh({ rough: 0.12 }), mist = new Puffs([[-0.3, 0.4], [-0.1, 0.5], [0.12, 0.45]].map(([z, y]) => ({ p: [0, H * y!, L * z!] as V3, s: L * 0.2, up: L * 0.05, life: 7, grow: 1.4, drift: [0, L * 0.3] as [number, number] })), { per: 4, soft: 0.45 }); mist.col.value.set(0.8, 0.95, 1.05); rig.add(o, mist.mesh); return { glow: [0.6, 4, 6], band: 2, dispose: () => { dropMesh(o); mist.dispose(); } };
   },
   feedback(rig, L, W, H, d) {
-    const N = 26, ln = new Lines(N, { px: 1.3, min: L * 0.0035 }), P = new Props(); d.engine.scene.add(ln.mesh); for (let i = 0; i < 9; i++) { const z = L * (-0.34 + i * 0.085), k = Math.sin((i / 8) * Math.PI) * 0.4 + 0.75; P.box([0, H * 0.5 * k + L * 0.004, z], [W * 0.1, L * 0.012, L * 0.036], { c: [0.02, 0.02, 0.025], glow: i % 4 === 1 ? [6, 0.35, 0.45] : [1.7, 1.9, 2.3], band: 1 + (i % 4) }); } const o = P.mesh({ metal: 0.8, rough: 0.18 }); rig.add(o);
-    return { glow: [7, 0.5, 0.7], band: 1, tick: (f, ob, air) => { const st = Math.floor(f.t * 6), B = U.uBeat.value; for (let i = 0; i < N; i++) { const h = (a: number) => { const x = Math.sin(i * 12.9898 + a * 78.233 + Math.floor(st / (1 + (i % 4))) * 37.719) * 43758.5453; return x - Math.floor(x); }; if (h(1) < 0.45 - 0.3 * B.x) { ln.off(i); continue; } const y = (h(2) - 0.5) * H * 1.15, z = (h(3) - 0.5) * L * 0.9, l = L * (0.05 + 0.24 * h(4) * h(4)), sd = i % 2 ? 1 : -1, off = sd * W * (0.55 + 0.5 * h(5)); V.set(off, y, z - l).applyMatrix4(ob.matrixWorld); V2.set(off, y, z + l).applyMatrix4(ob.matrixWorld); const red = i % 5 === 0, k = (0.5 + 0.6 * B.y) * (0.5 + 0.5 * air); ln.set(i, V, V2, 1, (red ? 6 : 1.5) * k, (red ? 0.35 : 1.7) * k, (red ? 0.5 : 2) * k); } }, dispose: () => { ln.dispose(); dropMesh(o); } };
+    // 背上立着一排频谱条，水面倒影似的在肚皮下再矮一排。一根条就是一根光，不分格；中间最高，红的那几根是人声
+    const N = 19, ln = new Lines(N * 2, { px: 1.5, min: L * 0.0045 }), f = fitTo(rig.parent!, L, W, H); d.engine.scene.add(ln.mesh); const at = Array.from({ length: N }, (_, i) => { const z = L * (-0.36 + (0.68 * i) / (N - 1)); return { z, t: f.top(z), b: f.bot(z) }; }), hgt = new Float32Array(N);
+    return { glow: [7, 0.5, 0.7], band: 1, tick: (q, ob, air) => { const B = U.uBeat.value, b = [B.x, B.y, B.z, B.w, B.w]; for (let i = 0; i < N; i++) { const p = at[i]!, x = i / (N - 1), j = x * 3, e = j - Math.floor(j), band = b[Math.floor(j)]! * (1 - e) + b[Math.floor(j) + 1]! * e, want = L * (0.018 + (0.045 + 0.1 * band * (0.6 + 0.4 * Math.sin(i * 2.4 + 1)) + 0.03 * Math.sin(q.t * (1.3 + (i % 3) * 0.4) + i * 1.7)) * Math.sin(Math.PI * (0.12 + 0.76 * x)));
+        hgt[i] = hgt[i]! + (want - hgt[i]!) * (1 - Math.exp(-q.dt * (want > hgt[i]! ? 16 : 5))); const h = hgt[i]!, red = i % 6 === 3, k = (0.75 + 0.25 * band) * (0.35 + 0.65 * air); for (const up of [1, 0]) { const y0 = up ? p.t + L * 0.012 : p.b - L * 0.012, y1 = up ? y0 + h : y0 - h * 0.42, v = up ? k : k * 0.4; V.set(0, y0, p.z).applyMatrix4(ob.matrixWorld); V2.set(0, y1, p.z).applyMatrix4(ob.matrixWorld); ln.set(i + (up ? 0 : N), V, V2, 1, (red ? 5 : 1.9) * v, (red ? 0.3 : 2.1) * v, (red ? 0.5 : 2.5) * v); } } }, dispose: () => ln.dispose() };
   },
 };
 /** 再来一次的 (Deluxe)：同一身行头，外加两道金箍、一圈彩旗和拖在后头的长飘带 */
@@ -112,18 +117,25 @@ export function createHeadliner(id: string, d: HeadlinerDeps): HeadlinerView | n
     const src: { p: V3; w: number; out: [number, number]; k: number }[] = []; for (let i = 0; i < 9; i++) for (const sd of [-1, 1]) { const u = (i + (sd > 0 ? 0 : 0.4)) / 9, b = Math.sin(Math.PI * (0.1 + 0.8 * u)); src.push({ p: [sd * Math.min(wing, H * 0.5) * b * 0.5, -H * 0.44 * b, L * (-0.38 + 0.74 * u)], w: L * (0.022 + 0.014 * ((i * 5) % 3)) * (legend ? 0.45 : 1), out: [sd, 0], k: 0.4 + 0.45 * ((i * 7) % 4) / 3 }); } /* 水从肚皮最低处往下挂，不糊在身上 */ falls = new Falls(src); rig.add(falls.mesh);
     mist = new Puffs([-0.3, 0, 0.3].flatMap((z) => [-1, 1].map((sd) => ({ p: [sd * wing * 1.1, 0, L * z] as V3, s: L * 0.24, up: L * 0.12, life: 3.4, grow: 1.4, drift: [sd * L * 0.1, 0] as [number, number] }))), { sea: true, per: 3, soft: 0.6 }); rig.add(mist.mesh); lamp.r = L * 1.6; lamp.col = kit.glow.map((c) => c * L * 0.7) as V3; lamp.beat = kit.band;
   };
+  /** 登场取景：从嘴尖到尾梢、连同行头与钓手都要装得下，四边至少留一成。装不下就放宽视场，再不够往后退 */
+  const aim = (o: THREE.Object3D, L: number, h: number, lx: number, lz: number, sea: number, bx: number, bz: number) => {
+    o.updateMatrixWorld(true); const C = cam.pos, y0 = Math.atan2(-(lx - C.x), -(lz - C.z)); let a0 = 9, a1 = -9, p0 = 9, p1 = -9; const add = (p: THREE.Vector3) => { const dx = p.x - C.x, dz = p.z - C.z, d = Math.hypot(dx, dz), a = wrapPi(Math.atan2(-dx, -dz) - y0), e = Math.atan2(Math.max(p.y, sea) - C.y, d); a0 = Math.min(a0, a); a1 = Math.max(a1, a); p0 = Math.min(p0, e); p1 = Math.max(p1, e); };
+    for (const [y, z] of [[0, -0.52], [0, 0.62], [h * 0.5 + 0.2, -0.05], [-h * 0.5, 0]] as const) add(V.set(0, y * L, z * L).applyMatrix4(o.matrixWorld)); add(V.set(bx, sea + 1.2, bz));
+    const as = engine.camera.aspect, ha = Math.min(1.1, (a1 - a0) / 2), hp = Math.min(0.8, (p1 - p0) / 2), need = 1.24 * Math.max(Math.tan(hp), Math.tan(ha) / as), t = Math.min(need, Math.tan(0.66)), d = Math.hypot(lx - C.x, lz - C.z), yaw = y0 + (a0 + a1) / 2, e = (p0 + p1) / 2; cam.fov = Math.max(48, (Math.atan(t) * 360) / Math.PI);
+    if (need > t) { const k = d * (need / t - 1); C.x += Math.sin(yaw) * k; C.z += Math.cos(yaw) * k; C.y += k * 0.12; } cam.look.set(C.x - Math.sin(yaw) * d, C.y + Math.tan(e) * d, C.z - Math.cos(yaw) * d);
+  };
   return {
-    cam, enter(k = true) { want = k; t0 = -1; },
+    cam, hold: false, get entering() { return t0 >= 0; }, enter(k = true) { want = k; t0 = -1; },
     update(f, s, fish) {
-      if (dead) return; if (fish !== on) { if (fish) wear(fish); else { strip(); on = null; } } if (!on || !kit) { cam.w = 0; lamp.k = 0; return; } const o = on.object, L = on.length, dt = Math.min(f.dt, 0.05), b = s.boat;
+      if (dead) return; if (fish !== on) { if (fish) wear(fish); else { strip(); on = null; } } if (!on || !kit) { cam.w = 0; lamp.k = 0; return; } const o = on.object, L = on.length, dt = Math.min(f.dt, 0.05);
       // 登场：从船侧前方破水跃起，仰着头掠过镜头，再砸回海里。只借用画面里的身子，模拟那边照旧
-      if (want && !legend && s.fish.hooked && s.phase === 'fight') { want = false; t0 = f.t; hit = 0; const y = s.viewYaw; sx = b.x - Math.sin(y) * (L * 0.74 + 7); sz = b.z - Math.cos(y) * (L * 0.74 + 7); dir = y + 1.25; }
-      const q = t0 < 0 ? 1 : (f.t - t0) / DUR; cam.w = 0; if (q < 1) {
+      if (want && !legend && s && !this.hold && s.fish.hooked && s.phase === 'fight') { want = false; t0 = f.t; hit = 0; const y = s.viewYaw, b = s.boat; sx = b.x - Math.sin(y) * (L * 0.74 + 7); sz = b.z - Math.cos(y) * (L * 0.74 + 7); dir = y + 1.25; }
+      const q = t0 < 0 || !s ? 1 : (f.t - t0) / DUR; cam.w = 0; if (q >= 1) t0 = -1; if (q < 1 && s) { const b = s.boat;
         const k = clamp((q - 0.12) / 0.7), up = 4 * k * (1 - k), sea = ocean.heightAt(sx, sz), run = (k - 0.42) * L * 1.7, y = sea - L * 0.42 + up * L * 1.0, vy = (1 - 2 * k) * 1.05; o.position.set(sx - Math.sin(dir) * run, y, sz - Math.cos(dir) * run); o.rotation.set(clamp(vy, -0.95, 0.95) * (kit.pitch ?? 0.8), dir, (kit.roll ?? 0.34) * Math.sin(k * Math.PI), 'YXZ');
         if (!hit && k > 0.06) { hit = 1; for (let i = 0; i < 3; i++) { V.set(o.position.x + (i - 1) * L * 0.14, sea, o.position.z); fx.play('breach', V, { v: 14 + L * 0.2 }); } ocean.disturb(sx, sz, L * 0.4, 2.2); ocean.foam(sx, sz, L * 0.55, 1); } if (hit === 1 && k > 0.86) { hit = 2; V.set(o.position.x, sea, o.position.z); fx.play('breach', V, { v: 18 + L * 0.25 }); ocean.disturb(V.x, V.z, L * 0.5, 2.6); ocean.foam(V.x, V.z, L * 0.7, 1); }
-        const y0 = s.viewYaw, c = Math.cos(y0), n = Math.sin(y0); cam.pos.set(b.x + n * 2 + c * 6.4, ocean.heightAt(b.x, b.z) + 2.3, b.z + c * 2 - n * 6.4); cam.look.set(mix(sx, o.position.x, 0.55), sea + L * 0.1 + Math.max(0, y - sea) * 0.62, mix(sz, o.position.z, 0.55)); cam.fov = 60; cam.w = sstep(0, 0.06, q) * (1 - sstep(0.86, 1, q)); cam.shake = 0.5 * Math.exp(-Math.pow((k - 0.95) * 9, 2)) + 0.35 * Math.exp(-Math.pow((k - 0.1) * 9, 2));
+        const y0 = s.viewYaw, c = Math.cos(y0), n = Math.sin(y0); cam.pos.set(b.x + n * 2 + c * 6.4, ocean.heightAt(b.x, b.z) + 2.3, b.z + c * 2 - n * 6.4); cam.look.set(mix(sx, o.position.x, 0.55), sea + L * 0.1 + Math.max(0, y - sea) * 0.62, mix(sz, o.position.z, 0.55)); aim(o, L, on.look.h ?? 0.25, cam.look.x, cam.look.z, sea, b.x, b.z); cam.w = sstep(0, 0.06, q) * (1 - sstep(0.86, 1, q)); cam.shake = 0.5 * Math.exp(-Math.pow((k - 0.95) * 9, 2)) + 0.35 * Math.exp(-Math.pow((k - 0.1) * 9, 2));
       }
-      o.updateMatrixWorld(true); if (long) { on.mouth(V); o.worldToLocal(V); rig.position.set(V.x, V.y, V.z + L * 0.49); } /* 长身子的扭动不经过 object，脖子上的东西跟着嘴走 */ const sea = ocean.heightAt(o.position.x, o.position.z), H = L * (on.look.h ?? 0.25), h = clamp((o.position.y - sea + H * 0.5) / H), rise = h > air ? 5 : 0.9; air += (h - air) * (1 - Math.exp(-rise * dt)); if (dt <= 0) air = h; falls!.amt.value = 0.75 * air * (o.position.y > sea ? 1 : 0.4); mist!.amt.value = 0.95 * air; mist!.col.value.setScalar(mix(0.95, 0.3, U.uNight.value as number)); kit.tick?.(f, o, air, s);
+      o.updateMatrixWorld(true); if (long) { on.mouth(V); o.worldToLocal(V); rig.position.set(V.x, V.y, V.z + L * 0.49); } /* 长身子的扭动不经过 object，脖子上的东西跟着嘴走 */ const sea = ocean.heightAt(o.position.x, o.position.z), H = L * (on.look.h ?? 0.25), h = clamp((o.position.y - sea + H * 0.5) / H), rise = h > air ? 5 : 0.9; air += (h - air) * (1 - Math.exp(-rise * dt)); if (dt <= 0) air = h; falls!.amt.value = 0.75 * air * (o.position.y > sea ? 1 : 0.4); mist!.amt.value = 0.95 * air; mist!.col.value.setScalar(mix(0.95, 0.3, U.uNight.value as number)); kit.tick?.(f, o, air);
       lamp.x = o.position.x; lamp.y = Math.max(sea + 1.5, o.position.y + H * 0.7); lamp.z = o.position.z; lamp.k = 0.35 + 0.65 * air;
     },
     dispose() { if (dead) return; dead = true; strip(); engine.lights.remove(lamp); on = null; },

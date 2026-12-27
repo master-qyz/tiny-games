@@ -14,8 +14,9 @@ function extra<T extends THREE.Material>(m: T, rep: [string, string][]): T {
   m.customProgramCacheKey = () => key; return m;
 }
 const PARS_V = /* glsl */ `
-attribute vec4 aC, aM, aL; varying vec4 kC; varying vec3 kM; varying vec2 kUv; varying vec3 kN, kL;`;
+attribute vec4 aC, aM, aL; uniform vec2 uRes; varying vec4 kC; varying vec3 kM; varying vec2 kUv; varying vec3 kN, kL;`;
 const SOLID_V = /* glsl */ `
+if (aC.a < 0.51) { float r_ = (1.0 - aC.a * 2.0) * 0.2, d_ = distance((modelMatrix * vec4(transformed, 1.0)).xyz, cameraPosition), m_ = 1.1 * d_ / (projectionMatrix[1][1] * uRes.y); transformed += normalize(objectNormal) * clamp(m_ - r_, 0.0, r_ * 3.0 + 0.01); } // 细杆至少占一个多像素
 kC = vec4(aC.rgb, aM.w / 255.0); kM = vec3(aM.x, aM.y < 128.0 ? aM.y / 16.0 : -(aM.y - 128.0) / 8.0, aM.z / 255.0); kUv = uv; kN = normalize(mat3(modelMatrix) * objectNormal); kL = aL.rgb * aL.rgb * 4.0;`;
 const SOLID_FP = /* glsl */ `
 uniform highp sampler2DArray uTiles; uniform float uNight, uAsh, uTide, uSnowMin; uniform vec3 uMoss, uAlgae;
@@ -145,7 +146,7 @@ const LOOK: Record<string, { moss: [number, number, number]; algae: [number, num
   aurora: { moss: [0.05, 0.055, 0.035], algae: [0.03, 0.04, 0.045], tide: 0.35, snow: 0.75 }, hush: { moss: [0.04, 0.06, 0.02], algae: [0.035, 0.04, 0.02], tide: 1, snow: 0 }, skysea: { moss: [0.06, 0.09, 0.03], algae: [0.1, 0.1, 0.1], tide: 0, snow: 0 },
 };
 /** 静海没有日月可借，岛和树靠一圈冷银的边勾出形来；朝上的面多给一点，像天光从背后漏下来 */
-export const RIM: Partial<Record<string, [number, number, number]>> = { hush: [0.1, 0.145, 0.21] };
+export const RIM: Partial<Record<string, [number, number, number]>> = { hush: [0.135, 0.105, 0.33] };
 const RIM_E = ' { float rm_ = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += uRimH * rm_ * rm_ * rm_ * (0.25 + 0.75 * max(dot(normal, viewMatrix[1].xyz), 0.0)); }';
 const libs = new WeakMap<Engine, Map<string, { lib: Lib; n: number }>>();
 export function getLib(engine: Engine, region: RegionDef): Lib {

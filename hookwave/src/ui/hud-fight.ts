@@ -8,6 +8,7 @@ import { MOVE_MAP } from '../data/moves';
 import { AILMENTS, STATUS } from '../data/statuses';
 import { clamp, damp } from '../core/math';
 import { t } from '../i18n';
+import { partName } from './part-names';
 import { attr, cls, empty, h, lenText, num, replay, sty, svg, txt } from './dom';
 import { gl } from './rich';
 import { Judge } from './hud-judge';
@@ -21,7 +22,7 @@ import type { HudPart, Layout, Touch } from './touch';
 import { HOVER, PRESS, push } from './touch-art';
 import './hud-fight.css';
 
-export interface FightPts { fish: Pt; boat: Pt; tip: Pt; decoys: Pt[]; predators: Pt[]; /** 鱼头顶，没有就按鱼心往上估 */ head?: Pt; /** Headliner / Titan 身上的部位，键同 giant.parts */ parts?: Record<string, Pt>; /** 换钓位的光点 */ spot?: Pt }
+export interface FightPts { fish: Pt; boat: Pt; tip: Pt; decoys: Pt[]; predators: Pt[]; /** 鱼头顶，没有就按鱼心往上估 */ head?: Pt; /** Headliner / Titan 身上的部位，键同 giant.parts */ parts?: Record<string, Pt>; /** 身上那圈靶环在屏幕上多大（像素），名字与血量写在环底下 */ partR?: Record<string, number>; /** 换钓位的光点 */ spot?: Pt }
 const END: Record<string, [string, string, 'good' | 'bad' | 'calm']> = { landed: [t('CAUGHT|~end'), '', 'good'], released: [t('OFF IT GOES'), t('It looked back at you.'), 'calm'], snapped: [t('SNAPPED|~end'), '', 'bad'], unhooked: [t('SLIPPED'), t('Too slack, too long.'), 'bad'], spooked: [t('SPOOKED|~end'), t('Half a beat early.'), 'calm'], left: [t('NOT HUNGRY'), t('It swam off.'), 'calm'], fled: [t('GOT AWAY'), t('It is a big sea.'), 'calm'] };
 /** 脾气：一个表情加一个词 */
 export const MOOD: Record<Mood, [icon: string, word: string]> = { lie: ['mood:wild', t('Wild|~mood')], jing: ['mood:shy', t('Jumpy|~mood')], chen: ['mood:calm', t('Heavy|~mood')], ao: ['mood:testy', t('Proud|~mood')], juan: ['mood:sleepy', t('Sleepy|~mood')] };
@@ -103,8 +104,8 @@ export class FightHud {
     /* 只留最快要没的三个：再多就成了读表 */ const good = s.buffs.filter((b) => !b.bad).sort((a, b) => Math.min(9999, a.dur - a.t) - Math.min(9999, b.dur - b.t)).slice(0, 3), bk = good.map((b) => b.id + b.stacks).join(); if (bk !== this.keys.bf) { this.keys.bf = bk; empty(this.buffs); for (const b of good) this.buffs.append(h('span', { title: b.name, style: { '--d': `${b.dur}s`, '--e': `${-b.t}s` } }, h('b.lb', null, b.name), b.stacks > 1 && h('b.tt.n', null, String(b.stacks)), h('i'))); }
     if (this.songs.length) this.score(s);
     const m = s.move, D = m && m.shown === 'track' && !m.fake && (m.phase === 'act' || m.t >= m.reveal) ? m.decoys ?? [] : [], [lx, ly] = s.rod.lean, mag = Math.hypot(lx, ly); while (this.decs.childElementCount < D.length) this.decs.append(h('i')); Array.from(this.decs.children).forEach((x, i) => { const e = x as HTMLElement, d = D[i], q = pts.decoys[i], on = !!d && !!q && q[2] > 0; cls(e, 'on', on); if (!on) return; sty(e, 'transform', `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`); cls(e, 'aim', mag > 0.4 && lx * d.dir[0] + ly * d.dir[1] > 0.86 * mag); });
-    const G = s.giant?.parts ?? {}, pk = pts.parts ? Object.keys(G).join() : ''; if (pk !== this.keys.pt) { this.keys.pt = pk; empty(this.parts); if (pk) for (const id of Object.keys(G)) this.parts.append(h('div', { 'data-p': id }, svg('<svg viewBox="-40 -40 80 80" aria-hidden="true"><path class="bk" d="M-32 -16V-32H-16M16 -32H32V-16M32 16V32H16M-16 32H-32V16"/><path class="fg" d="M-32 -16V-32H-16M16 -32H32V-16M32 16V32H16M-16 32H-32V16"/></svg>'), h('p', null, h('i')))); }
-    if (pk) for (const x of Array.from(this.parts.children)) { const e = x as HTMLElement, g = G[e.dataset.p!], q = pts.parts![e.dataset.p!], on = !!g && !!q && q[2] > 0 && g.hp > 0; cls(e, 'on', on); if (!on) continue; cls(e, 'hot', g.on); sty(e, 'transform', `translate(${clamp(q[0], 40 * k, this.v.w - 40 * k).toFixed(1)}px,${clamp(q[1], 90 * k, L.str.y - 70 * k).toFixed(1)}px)`); sty(e.lastElementChild!.firstElementChild as HTMLElement, 'transform', `scaleX(${clamp(g.hp / Math.max(1, g.max)).toFixed(2)})`); }
+    const G = s.giant?.parts ?? {}, pk = pts.parts ? Object.keys(G).join() : ''; if (pk !== this.keys.pt) { this.keys.pt = pk; empty(this.parts); if (pk) for (const id of Object.keys(G)) this.parts.append(h('div', { 'data-p': id }, h('b', null, partName(id)), h('i'))); }
+    if (pk) for (const x of Array.from(this.parts.children)) { const e = x as HTMLElement, g = G[e.dataset.p!], q = pts.parts![e.dataset.p!], on = !!g && !!q && q[2] > 0 && g.on && g.hp > 0; cls(e, 'on', on); if (!on) continue; const near = pts.partR?.[e.dataset.p!] ?? 40 * k; sty(e, 'transform', `translate(${clamp(q[0], 70 * k, this.v.w - 70 * k).toFixed(1)}px,${clamp(q[1] + near + 8 * k, 90 * k, L.str.y - 60 * k).toFixed(1)}px)`); txt(e.lastElementChild!, String(Math.ceil(Math.max(0, g.hp)))); }
     const q = pts.spot; cls(this.spot, 'on', !!q && q[2] > 0); if (q) sty(this.spot, 'transform', `translate(${clamp(q[0], 40 * k, this.v.w - 40 * k).toFixed(1)}px,${clamp(q[1], 90 * k, L.str.y - 70 * k).toFixed(1)}px)`);
   }
   /** Line 数值上方往上摞：流派条，再上面是增益 */

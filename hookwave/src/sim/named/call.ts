@@ -10,6 +10,8 @@ import { SPECIES_MAP } from '../../data/species';
 
 /** 开门的旗标：结局之后 Dr. Quill 托付（s10_open 办完） */
 export const NAMED_OPEN = 'named_open';
+/** 米还是英尺由设置决定；这里碰不到界面，由界面在设置变化时把写法递进来 */
+let deep = (m: number) => TT`${Math.round(m)} m`; export const setDepthText = (f: (m: number) => string) => { deep = f; };
 /** 见过：flags[id] ≥ 1，数值为见过几回 */
 export const met = (flags: Record<string, number>, id: string) => (flags[id] ?? 0) > 0;
 export const metCount = (flags: Record<string, number>, r?: RegionId) => (r ? namedIn(r) : NAMED).filter((n) => met(flags, n.id)).length;
@@ -42,7 +44,7 @@ export function parts(n: NamedFish, x: CallCtx): CallPart[] {
   if (w?.hours) o.push({ k: 'time', text: TT`${clock(w.hours[0])} to ${clock(w.hours[1])}`, ok: inHours(x.hour, w.hours) }); else if (w?.slot) o.push({ k: 'time', text: list(w.slot.map((s) => SLOT[s]), 'or'), ok: w.slot.includes(x.slot) });
   if (w?.weather) o.push({ k: 'weather', text: list(w.weather.map((s) => WX[s]), 'or'), ok: w.weather.includes(x.weather) });
   if (c.bare) o.push({ k: 'bait', text: tr('A bare hook, no bait'), ok: !x.bait }); else if (c.bait) { const d = BAIT_MAP.get(c.bait); o.push({ k: 'bait', text: TT`Bait: ${d?.name ?? TAG[c.bait as BaitTag]}`, ok: !!x.bait && (x.bait === c.bait || !!BAIT_MAP.get(x.bait)?.tags.includes(c.bait as BaitTag)) }); }
-  if (c.depth) o.push({ k: 'depth', text: c.depth[0] > 0 ? TT`${c.depth[0]} to ${c.depth[1]} m deep` : TT`No deeper than ${c.depth[1]} m`, ok: x.depth >= c.depth[0] - 0.05 && x.depth <= c.depth[1] + 0.05 });
+  if (c.depth) o.push({ k: 'depth', text: c.depth[0] > 0 ? TT`${deep(c.depth[0])} to ${deep(c.depth[1])} deep` : TT`No deeper than ${deep(c.depth[1])}`, ok: x.depth >= c.depth[0] - 0.05 && x.depth <= c.depth[1] + 0.05 });
   if (c.still) o.push({ k: 'still', text: TT`Sit still for ${c.still}s, then cast`, ok: x.still >= c.still });
   if (c.prey) o.push({ k: 'prey', text: TT`One ${SPECIES_MAP.get(c.prey)!.name} in your livewell`, ok: x.holds(c.prey) > 0 });
   if (c.freed) o.push({ k: 'freed', text: TT`Let one ${SPECIES_MAP.get(c.freed)!.name} go today`, ok: x.freed(c.freed) });

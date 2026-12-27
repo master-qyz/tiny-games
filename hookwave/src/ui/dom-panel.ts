@@ -62,7 +62,7 @@ export class Panels {
     if (this.top?.id === id) this.close();
     const s = live({ pin: false, amp: 0.3 }), title = h('h2.plate.tt.p-title', null, h('span', null, '')), big = title.firstElementChild!, sub = h('small.p-sub'), wal = wallet(() => this.progress.s), slot = h('div.p-tabs', { hidden: true }), line = h('div.p-line', null, s.el), body = h('div.p-body'), foot = h('div.p-foot'), keys = h('div.p-keys', null, cap('Esc', 'B'), h('span', null, t('Back|~menu')));
     title.append(sub); sub.hidden = true;
-    const head = h('header.p-head', null, iconBtn('back', t('Back|~menu'), () => this.close()), title, slot, wal), bot = h('footer.p-bot', null, keys, foot), el = h('section.panel', { role: 'dialog', 'data-panel': id }, body, h('div.p-top', null, head, line), bot);
+    const head = h('header.p-head', null, iconBtn('back', t('Back|~menu'), () => this.goBack()), title, slot, wal), bot = h('footer.p-bot', null, keys, foot), el = h('section.panel', { role: 'dialog', 'data-panel': id }, body, h('div.p-top', null, head, line), bot);
     const nav = new Nav(el, () => this.audio.play('ui.move')); let view: PanelView = {}, tabs: ReturnType<typeof hooks> | null = null;
     /** 页签挤不下先收紧一档，还不行就另起一行；算完把页头、底栏的高度写成变量给铺满屏的面板用 */
     const place = () => { if (!el.isConnected) return; el.classList.remove('tabs2', 'tabs-t'); const over = () => tabs!.el.scrollWidth > tabs!.el.clientWidth + 1; if (tabs && over()) { el.classList.add('tabs-t'); if (over()) el.classList.replace('tabs-t', 'tabs2'); } el.style.setProperty('--pt', `${line.offsetTop + line.offsetHeight / 2 + (line.parentElement?.offsetTop ?? 0)}px`); el.style.setProperty('--pb', `${bot.offsetHeight}px`); tabs?.place(true); };
@@ -82,6 +82,7 @@ export class Panels {
     const o = this.stack.pop(); if (!o) return; o.view.close?.(); o.el.classList.add('bye'); setTimeout(() => o.el.remove(), 170); this.audio.play('ui.close');
     const n = this.top; if (n) { n.el.classList.remove('under'); n.wallet(); n.view.refresh?.(); n.place(); n.nav.fix(); } this.sync();
   }
+  private goBack() { const o = this.top; if (!o?.view.back?.()) this.close(); else { this.audio.play('ui.back'); o.nav.fix(); } }
   closeAll() { while (this.stack.length) this.close(); }
   private sync() { cls(this.el, 'on', this.stack.length > 0); this.onChange(); }
   confirm(o: { title: string; text?: string; ok?: string; no?: string; danger?: boolean }): Promise<boolean> {
@@ -97,7 +98,7 @@ export class Panels {
   key(code: string): boolean {
     const a = this.asks[this.asks.length - 1]; if (a) { if (BACK_KEYS.has(code)) a.done(false); else a.nav.key(code); return true; }
     const o = this.top; if (!o) return false; if (o.view.key?.(code)) return true;
-    if (BACK_KEYS.has(code)) { this.close(); return true; }
+    if (BACK_KEYS.has(code)) { this.goBack(); return true; }
     if (code === 'KeyQ' || code === 'BracketLeft' || code === 'PageUp') { o.shift(-1); return true; } if (code === 'KeyE' || code === 'BracketRight' || code === 'PageDown') { o.shift(1); return true; }
     const f = o.nav.cur, side = code === 'ArrowLeft' || code === 'KeyA' ? -1 : code === 'ArrowRight' || code === 'KeyD' ? 1 : 0; if (side && f?.classList.contains('sld')) { f.dispatchEvent(new CustomEvent('nudge', { detail: side })); return true; }
     return o.nav.key(code) || true;

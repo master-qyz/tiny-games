@@ -34,7 +34,7 @@ registerPanel('help', (c) => {
   function show() {
     const i = TECH_INFO[pick], n = fam(pick); big = techIcon(pick, {}); grid.querySelectorAll<HTMLElement>('button').forEach((b) => { b.classList.toggle('on', b.dataset.f === pick); b.setAttribute('aria-pressed', String(b.dataset.f === pick)); b.toggleAttribute('data-first', b.dataset.f === pick); });
     info.replaceChildren(big, h('div', null, h('h3.tt', null, i.name), h('p', null, rich(i.tip)), h('small.mute', null, n ? T`You have done this ${n} times.` : t('You will meet this one soon.'))));
-    c.foot.replaceChildren(btn(t('Controls'), () => c.ui.open('settings', 'ctrl'), { id: 'keys', icon: 'gamepad' }), btn(t('Practice it'), () => c.ui.open('soundcheck' as never, pick), { id: 'practice', kind: 'main', icon: 'pads', off: n || c.progress.s.taught.includes(pick) ? null : t('A fish has to show you this one first.') })); refocus(c);
+    c.foot.replaceChildren(btn(t('Controls'), () => c.ui.open('settings', 'ctrl'), { id: 'keys', icon: 'gamepad' }), btn(t('Practice it'), () => c.ui.open('soundcheck', pick), { id: 'practice', kind: 'main', icon: 'pads', off: n || c.progress.s.taught.includes(pick) ? null : t('A fish has to show you this one first.') })); refocus(c);
   }
   /** 一次只有一个动作在演，轮着来 */
   function play() {

@@ -24,8 +24,9 @@ import { REGIONS } from '../data/regions';
 import { SOULS } from '../data/souls';
 import { SPECIES_MAP } from '../data/species';
 import { unlocksAt } from '../data/unlocks';
+import { setDepthText } from '../sim/named/call';
 import { P, T, list, t as tr } from '../i18n';
-import { cls, h, lenText, num, setUnits } from './dom';
+import { cls, depthText, h, lenText, num, setUnits } from './dom';
 import { matLabel, setDeny } from './dom-kit';
 import { Panels, registerPanel } from './dom-panel';
 import { registerBuiltins } from './dom-settings';
@@ -67,7 +68,7 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
     sail(i, dt) { if (i.region.id !== seaNow) sea(i.region.id); sail.update(i, dt); }, cast(i, dt) { cast.update(i, dt); }, harbor(i) { harbor.update(i); }, fight(s, ev, pts, dt) { fight.update(s, ev, pts, dt); cards.watch(s, ev); rule.update(s, dt); for (const e of ev) if (e.k === 'teach') ui.teach({ tech: e.tech, title: TECH_INFO[e.tech].name, text: TECH_INFO[e.tech].tip + (touch.isTouch || !HANDS[e.tech] ? '' : ` (${HANDS[e.tech]})`) }); touch.tick(dt, s.line.reelSpeed, s.chain.hold); }, ghost: (c, p, o) => touch.ghost(c, p, o), hudParts: (p) => fight.show(p),
     fightStart(i) { fight.start(i); cards.watchStart(); rule.start(); }, open(p, arg) { panels.open(p, arg); }, close() { panels.close(); }, dialog: (l) => dialog.play(l), subtitle: (l, s) => notes.subtitle(l, s), toast: (t, k) => notes.toast(t, k), banner: (t, s, k) => { if (mode === 'harbor' && (k ?? 'region') === 'region') return; /* 港里的大招牌就是地名，别再压一层海名 */ notes.banner(t, s, k); }, fade: (v, s, c) => notes.fade(v, s, c),
     onSettings(f) { setCbs.add(f); f(settings); return () => { setCbs.delete(f); }; }, onAct(f) { actCbs.add(f); return () => { actCbs.delete(f); }; }, catchCard: (i) => cards.catchCard(i), named: (i) => namedCard({ ui, audio, progress, show: (...a) => cards.show(...a) }, i), loss: (i) => cards.loss(i), title: (i) => title.show(i), logo: (s) => notes.logo(s), countdown: (n) => notes.countdown(n), confirm: (o) => panels.confirm(o),
-    teach(o) { notes.teach(o && { art: o.tech && techIcon(o.tech), title: o.title, text: o.text, sec: o.sec }); }, unlock: (i) => notes.unlock(i), sea: (r) => sea(r), loading: (p, l) => notes.loading(p, l), system: (k, go) => { systemCard(root, k, go ?? (k === 'full' ? () => ui.open('save') : undefined)); }, get device() { return device; }, tick(dt) { if (progress.s.region !== saved) { saved = progress.s.region; sea(saved); } panels.tick(dt); dialog.tick(dt); cards.tick(dt); title.tick(dt); notes.tick(dt, modal(), mode !== 'fight' && mode !== 'cine' && mode !== 'none'); pad.poll(modal() || mode === 'harbor', dt); if (mode !== 'fight') touch.tick(dt); if ((slowT -= dt) <= 0) { slowT = 0.3; corner.tick(); corner.badge('quest', progress.quests().some((q) => q.state === 'ready')); } }, progress(ev) { show(ev); },
+    teach(o) { notes.teach(o && { art: o.tech && techIcon(o.tech), title: o.title, text: o.text, sec: o.sec }); }, unlock: (i) => notes.unlock(i), sea: (r) => sea(r), loading: (p, l) => notes.loading(p, l), system: (k, go) => { systemCard(root, k, go ?? (k === 'full' ? () => ui.open('save') : undefined)); }, get device() { return device; }, tick(dt) { if (progress.s.region !== saved) { saved = progress.s.region; sea(saved); } panels.tick(dt); dialog.tick(dt); cards.tick(dt); title.tick(dt); notes.tick(dt, modal(), mode !== 'fight' && mode !== 'cine' && mode !== 'none'); sayHome(dt); pad.poll(modal() || mode === 'harbor', dt); if (mode !== 'fight') touch.tick(dt); if ((slowT -= dt) <= 0) { slowT = 0.3; corner.tick(); corner.badge('quest', progress.quests().some((q) => q.state === 'ready')); } }, progress(ev) { show(ev); },
   };
   fight.onSay = (t) => notes.say(t); notes.onBand = () => { fight.prompt.lift = notes.bandH ? notes.bandH + 26 * (view?.k ?? 1) : 0; fight.teaching = notes.teachOn; cls(root, 'has-cap', notes.capOn); };
   let seaNow: RegionId | null = null, /** 读档可能直接落在别的海的港里，等不到 sail() 来报 */ saved: RegionId | null = null; const sea = (r: RegionId) => { seaNow = r; setSea(root, r); };
@@ -92,7 +93,7 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   function place() { view = measure(root, settings); L = applyPads(layout(view, touch.isTouch, settings.lefty), view, settings); if ((device === 'touch') !== touch.isTouch) setDevice(touch.isTouch ? 'touch' : 'mouse'); touch.place(L); fight.place(L, view, settings); sail.place(L, view, settings); cast.place(L, view, settings); title.place(L, view, settings); cls(lock, 'on', touch.isTouch && view.h > view.w * 1.050 && view.w < 700); applyMode(); }
   const put = (p: Partial<UiSettings>) => { Object.assign(settings, p); saveSettings(settings); touch.settings(settings); apply(); if (p.vol) audio.setVolumes(settings.vol); if (!p.vol) place(); for (const f of setCbs) f(settings); };
   /** 单位、弦的帧率与动静都跟着设置走 */
-  const apply = () => { setUnits(settings.units); strings.calm(settings.calm); strings.fps(settings.quality === 'low' ? 20 : settings.quality === 'mid' ? 30 : 60); };
+  const apply = () => { setUnits(settings.units); setDepthText(depthText); strings.calm(settings.calm); strings.fps(settings.quality === 'low' ? 20 : settings.quality === 'mid' ? 30 : 60); };
   registerBuiltins({ get: () => settings, set: put, act, inFight: () => mode === 'fight' || mode === 'cast', hooked: () => mode === 'fight', atTitle: () => title.open });
   touch.onKind = place; touch.tap = press; addEventListener('resize', place); visualViewport?.addEventListener('resize', place); audio.setVolumes(settings.vol); apply(); place(); sea(progress.s.region); void fontsReady().then(place);
   addEventListener('pointerdown', () => audio.unlock(), { capture: true }); addEventListener('keydown', () => audio.unlock(), { capture: true });
@@ -113,12 +114,18 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   // ───── 进度事件 → 提示与横幅。小额的钱与经验由起鱼卡片呈现，这里只报大事 ─────
   const itemName = (id: string) => GEAR_MAP.get(id)?.name ?? BAIT_MAP.get(id)?.name ?? null, spName = (id: string) => SPECIES_MAP.get(id)?.name ?? '';
   const plus = (n: number) => (n > 0 ? '+' : '') + num(n);
+  /** 能动工的房子攒成一条说：连升几级时一栋一条会刷掉整个右上角 */
+  const homeNew = new Set<string>(); let homeT = 0, homeSay = '';
+  function sayHome(dt: number) {
+    if (!homeNew.size || mode === 'fight' || mode === 'cine' || modal() || (homeT -= dt) > 0) return;
+    const l = [...homeNew].map((id) => HOME_MAP.get(id)?.name ?? '').filter(Boolean); homeNew.clear(); notes.toast(l.length < 2 ? homeSay : T`Ready to build at home: ${list(l.length > 3 ? [...l.slice(0, 2), P(l.length - 2, '{0} more', '{0} more')] : l)}`, 'gold', 'unlock');
+  }
   function show(ev: PEvent[]) {
     const mats = new Map<string, number>(), items = new Map<string, number>(); let coin = 0, pearl = 0;
     for (const e of ev) switch (e.k) {
       case 'coin': coin += e.v; break; case 'pearl': pearl += e.v; break; case 'mat': mats.set(e.id, (mats.get(e.id) ?? 0) + e.n); break;
       case 'item': if (e.id === 'coin') coin += e.n; else if (e.id === 'pearl') pearl += e.n; else items.set(e.id, (items.get(e.id) ?? 0) + e.n); break;
-      case 'level': { const tag = T`LEVEL ${e.lv}`, l = unlocksAt(e.lv); notes.toast(tag, 'gold', 'up'); for (const u of l) { const w = u as typeof u & { title?: string }; void notes.unlock(u.big ? { big: true, tag, title: BIG[u.id] ?? w.title ?? u.text, text: BIG[u.id] ? u.text : undefined, icon: 'star', demo: DEMOS[u.id] } : { title: w.title ?? u.text }); } break; }
+      case 'level': { const tag = T`LEVEL ${e.lv}`, l = unlocksAt(e.lv); notes.toast(tag, 'gold', 'up'); for (const u of l) { const w = u as typeof u & { title?: string }, hm = /^home:(\w+):/.exec(u.id)?.[1]; if (hm) { homeNew.add(hm); homeT = 0.8; if (homeNew.size === 1) homeSay = u.text; continue; } void notes.unlock(u.big ? { big: true, tag, title: BIG[u.id] ?? w.title ?? u.text, text: BIG[u.id] ? u.text : undefined, icon: 'star', demo: DEMOS[u.id] } : { title: w.title ?? u.text }); } break; }
       case 'token': notes.toast(T`${plus(e.v)} Encore tokens`, 'gold'); break;
       case 'soul': notes.banner(SOULS[e.sp]?.name ?? spName(e.sp), e.rank > 1 ? T`${spName(e.sp)}, rank ${e.rank}` : spName(e.sp), 'soul'); break;
       case 'quest': { const q = QUEST_MAP.get(e.id); if (q) notes.toast(e.state === 'new' ? T`New: ${q.name}` : e.state === 'done' ? T`Done: ${q.name}` : e.state === 'ready' ? T`Ready to turn in: ${q.name}` : q.name, 'quest'); break; }

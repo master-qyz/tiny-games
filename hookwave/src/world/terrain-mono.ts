@@ -3,7 +3,7 @@
 import { clamp, lerp, smooth, TAU } from '../core/math';
 import { Rng } from '../core/rng';
 import { CLS, facets, fbm, flatten, grid, mul4, n2, n3, ringAt, type Mono, type MonoMesh, type SkyTop } from './terrain-grid';
-import { horn, seaArch } from './terrain-karst';
+import { horn, mushroom, seaArch } from './terrain-karst';
 import { arch, tower } from './terrain-stack';
 export { fbm, n2, n3, ridge, type Mono, type MonoKind, type MonoMesh, type SkyTop } from './terrain-grid';
 
@@ -116,5 +116,5 @@ function floe(m: Mono): MonoMesh {
   return { ...g, foot: [ringAt(g, 28, 8, 0)] };
 }
 export function buildMono(m: Mono, top?: SkyTop): MonoMesh {
-  switch (m.kind) { case 'tower': return tower(m); case 'slab': return slab(m); case 'spire': return m.form === 'horn' ? horn(m) : spire(m); case 'blade': return blade(m); case 'arch': return m.form === 'karst' ? seaArch(m) : arch(m); case 'sky': return sky(m, top); case 'floe': return floe(m); default: return prisms(m); }
+  switch (m.kind) { case 'tower': return m.form === 'karst' ? mushroom(m) : tower(m); case 'slab': return slab(m); case 'spire': return m.form === 'horn' ? horn(m) : spire(m); case 'blade': return blade(m); case 'arch': return m.form === 'karst' ? seaArch(m) : arch(m); case 'sky': return sky(m, top); case 'floe': return floe(m); default: return prisms(m); }
 }

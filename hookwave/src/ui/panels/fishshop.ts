@@ -7,7 +7,8 @@ import { holdCost, stars as starOf } from '../../sim/progress/economy';
 import { registry } from '../../sim/build';
 import { CLANS } from '../../data/clans';
 import { SHOPS } from '../../data/shop';
-import { SPECIES_MAP } from '../../data/species';
+import { HOME } from '../../data/home';
+import { SPECIES_MAP, speciesIn } from '../../data/species';
 import { BAIT_NAME } from '../../world/ecology';
 import { hash } from '../../core/rng';
 import { P as plural, T, t } from '../../i18n';
@@ -64,7 +65,17 @@ registerPanel('fishshop', (c) => {
     if (!list.length) return [cat(t('Only fish today. Bring fish.'))]; if (!list.some((x) => x.id === good[tab])) good[tab] = (isB && using && list.some((x) => x.id === using) ? using : list[0]!.id); const pick = list.find((x) => x.id === good[tab])!;
     const cell = (x: Good) => { const b = isB ? registry.baits.get(x.id)! : null, have = isB ? P.s.baits[x.id] ?? 0 : x.item!.kind === 'mat' ? P.s.mats[x.id as MatId] ?? 0 : 0, gone = x.item?.owned || x.item?.left === 0, nm = b?.name ?? (x.item!.kind === 'mat' ? matLabel(x.id as MatId) : x.item!.name);
       return h('button', { class: `${pick.id === x.id ? 'on' : ''} ${gone ? 'gone' : ''} ${isB && !have ? 'none' : ''}`, 'data-f': 'g-' + x.id, 'data-first': pick.id === x.id, onclick: () => { good[tab] = x.id; said = ''; draw(); } }, isB ? baitArt(x.id) : wareArt(x.id), h('b', null, nm), h('small', null, isB ? (using === x.id ? t('On the hook') : b!.reusable ? (have ? t('Yours|~bait') : [gl('clam'), num(x.item?.cost.coin ?? 0)]) : have ? T`×${num(have)}` : x.item ? [gl('clam'), num(x.item.cost.coin ?? 0)] : t('Make it|~bait')) : x.item!.owned ? t('Yours|~item') : x.item!.left === 0 ? t('Sold out') : x.item!.cost.pearl ? [gl('pearl'), num(x.item!.cost.pearl)] : [gl('clam'), num(x.item!.cost.coin ?? 0)])); };
-    return [h('div', { class: isB ? 'fm-tray scroll' : 'fm-shf scroll' }, list.map(cell)), h('div.fm-r', null, isB ? bait(pick, using) : ware(pick.item!))];
+    return [h('div', { class: isB ? 'fm-tray scroll' : 'fm-shf scroll' }, list.map(cell)), h('div.fm-r.gd', null, isB ? bait(pick, using) : ware(pick.item!), isB ? biters(pick.id) : pick.item!.kind === 'mat' ? uses(pick.id as MatId) : null, cat(said || shop.hello[hash(tab + P.s.day) % shop.hello.length]!))];
+  }
+  /** 这饵在本海招得来谁：见过的给画，没见过的只给个数 */
+  function biters(id: string): Kid {
+    const b = registry.baits.get(id)!, all = speciesIn(P.s.region).filter((x) => x.baits.some((k) => b.tags.includes(k)) && (!b.size || (x.tier >= b.size[0] && x.tier <= b.size[1]))), met = all.filter((x) => P.s.dex[x.id]?.seen).sort((a, z) => z.tier - a.tier), hid = all.length - Math.min(5, met.length); if (!all.length) return h('p.fm-us', null, h('span.lb', null, t('Nobody bites on it here')));
+    return h('div.fm-us', null, h('span.lb', null, t('Who bites on it here')), h('div', null, met.slice(0, 5).map((x) => h('button', { 'data-f': 'sp-' + x.id, title: x.name, 'aria-label': x.name, onclick: () => c.ui.open('dex', x.id) }, pic(c, x, 84, 42))), hid > 0 && h('b.n', null, `+${hid}`)));
+  }
+  /** 这料眼下用在哪：能动工的房子、造得出的装备 */
+  function uses(id: MatId): Kid {
+    const needs = (k: string) => P.price(k)?.mats?.[id] ?? 0, L = [...HOME.map((x) => ({ n: needs('build:' + x.id), name: x.name, ic: ({ smokehouse: 'merch', juicebar: 'juice' } as Record<string, string>)[x.id] ?? x.id })), ...[...registry.gear.values()].filter((g) => !P.s.gear[g.id] && g.craft?.[id]).sort((a, z) => a.tier - z.tier).map((g) => ({ n: g.craft![id]!, name: g.name, ic: g.slot as string }))].filter((x) => x.n > 0).slice(0, 4); if (!L.length) return null;
+    return h('div.fm-us', null, h('span.lb', null, t('What it builds')), h('ul', null, L.map((x) => h('li', null, icon(x.ic), h('span', null, x.name), h('b.n', { class: (P.s.mats[id] ?? 0) >= x.n ? 'ok' : '' }, `${num(P.s.mats[id] ?? 0)}/${num(x.n)}`)))));
   }
   const step = (id: string, d: number, max: number) => { const n = Math.min(max, amount.get(id) ?? d); return [n, stepper(n, (v) => { amount.set(id, v); foot(); }, { min: 1, max, id: 'n' })] as const; };
   function bait(x: Good, using: string | null | undefined): Kid {

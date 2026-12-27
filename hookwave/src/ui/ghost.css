@@ -17,3 +17,4 @@
 .is-short .subt.air { flex-direction: column; align-items: center; gap: .3rem; } .is-short .subt.air .wv { height: 2.2rem; width: 6rem; }
 /* 断线卡摆出来时，还没念完的那句字幕别透在卡底下 */
 #ui:has(.ls) .subt { visibility: hidden; }
+.is-short .subt.air { position: relative; top: -2.8rem; } .is-short.only-live .subt.air { left: 7rem; }

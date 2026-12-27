@@ -207,4 +207,4 @@ const N: NpcDef[] = [
 export const NPCS: Record<string, NpcDef> = Object.fromEntries(N.map((n) => [n.id, n]));
 export const NPC_LIST = N;
 /** 各海域鱼市的掌柜（data/shop.ts 里 keeper 为 local 的，可用这张表落到具体的猫） */
-export const FISH_KEEPER = { sunny: 'biscuit', stacks: 'noodle', ember: 'soot', rustwater: 'rivet', voltage: 'fuzz', neon: 'glowstick', aurora: 'mochi', hush: 'biscuit', skysea: 'biscuit' } as const;
+export const FISH_KEEPER = { sunny: 'biscuit', stacks: 'noodle', ember: 'soot', rustwater: 'rivet', voltage: 'fuzz', neon: 'glowstick', aurora: 'mochi', hush: 'biscuit', skysea: 'nimbus' } as const;

@@ -92,3 +92,14 @@ export function horn(m: Mono): MonoMesh {
   return sculpt((x, y, z) => Q(base(x, y - Y, z), x, y - Y + 20, z), [-r * 1.4, m.y0, -r * 0.95, r * 1.45, m.y1 + 5, r * 0.95], (clamp(r / 19.5, 1.45, 2.9)) / (m.res ?? 1), (x, y, z, ny, o) => { const n = n2(x / 12 + s, z / 12 + y / 30); o[0] = clamp(smooth(0.3, 0.6, ny + n * 0.42) + smooth(0.52, 0.22, (y - Y) / H + n * 0.2) * smooth(-0.05, 0.35, ny + n * 0.5) * 0.9 + smooth(0.12, 0.4, n2(x / 8 + s, y / 15 + z / 9)) * smooth(-0.1, 0.3, ny) * 0.8); o[1] = smooth(0.1, -0.4, ny) * 0.8; },
     (x, z) => [m.x + x * c + z * sn, m.z - x * sn + z * c], [c, sn]);
 }
+
+/** 蘑菇礁：潮水啃细的腰、外挑的圆帽，帽沿下是阴影；一半在腰侧又长出一朵小的。r 帽半宽，y1 顶高 */
+export function mushroom(m: Mono): MonoMesh {
+  const H = m.y1, r = m.r, s = m.seed * 4.7, R = new Rng(m.seed * 29 + 7), c = Math.cos(m.rot ?? 0), sn = Math.sin(m.rot ?? 0), ax = m.ax ?? 1, [lx, lz] = m.lean ?? [0, 0], Q = skin(s, 0.55, r * 0.16, 0.7, 0.8);
+  const cap = [lx * 0.8, H * 0.7, lz * 0.8, r * 1.12 * ax, H * 0.29, r * 1.08], lobe = [lx + r * R.range(0.25, 0.5), H * R.range(0.55, 0.64), lz - r * R.range(-0.4, 0.4), r * 0.72, H * 0.2, r * 0.7], knob = [lx - r * 0.3, H * 0.84, lz + r * 0.1, r * 0.62, H * 0.15, r * 0.6];
+  const foot = [0, -10, 0, r * 0.86], neck = [lx * 0.4, H * 0.3, lz * 0.4, r * R.range(0.4, 0.5)], neck2 = [lx * 0.8, H * 0.66, lz * 0.8, r * 0.62], twin = R.next() < 0.5, a = R.range(0, 6.28), tx = Math.cos(a) * r * 1.25, tz = Math.sin(a) * r * 1.25, th = H * R.range(0.38, 0.52), t0 = [tx * 0.8, -10, tz * 0.8, r * 0.5], t1 = [tx, th * 0.5, tz, r * 0.27], t2 = [tx * 1.06, th * 0.8, tz * 1.06, r * 0.56, th * 0.26, r * 0.52];
+  const base: SD = (x, y, z) => { let d = smin(bone(x, y, z, foot, neck, 1), bone(x, y, z, neck, neck2, 1), r * 0.3); d = smin(d, smin(blob(x, y, z, cap), smin(blob(x, y, z, lobe), blob(x, y, z, knob), r * 0.3), r * 0.35), r * 0.22); return twin ? smin(d, smin(bone(x, y, z, t0, t1, 1), blob(x, y, z, t2), r * 0.14), r * 0.12) : d; };
+  const w = r * (twin ? 2.05 : 1.45) + 2;
+  return sculpt((x, y, z) => Q(base(x, y, z), x, y, z), [-w - Math.abs(lx), m.y0 - 2, -w - Math.abs(lz), w + Math.abs(lx), H + 2, w + Math.abs(lz)], clamp(r / 8, 0.5, 0.95) / (m.res ? Math.min(1, m.res * 1.25) : 1),
+    (x, y, z, ny, o) => { const n = n2(x / 5 + s, z / 5); o[0] = smooth(0.4, 0.72, ny + n * 0.3) * smooth(H * 0.42, H * 0.6, y); o[1] = smooth(0.1, -0.5, ny) * 0.8 + 0.45 * Math.exp(-(((y - 1.4) / 1.2) ** 2)); }, (x, z) => [m.x + x * c + z * sn, m.z - x * sn + z * c], [c, sn]);
+}

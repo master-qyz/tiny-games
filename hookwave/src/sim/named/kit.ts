@@ -25,7 +25,7 @@ export interface Mark {
 /** 另一条身子：同伴、影子、第二头。sp 缺省就是它自己 */
 export interface Echo { k: string; sp?: string; len: number; x: number; y: number; z: number; yaw: number; roll?: number; /** 0..1 实在程度 */ a: number; /** 染成影子 / 带光 */ tint?: 'ink' | 'glow' | 'gold' | 'white'; anim?: FightState['fish']['anim']; speed?: number }
 /** 此刻手上该怎么做。写了的才管，没写的照常。k 是这一回的名字：换了 k 就是新的一回，机器人会重新反应一次、也可能看漏 */
-export interface Coach { k: string; lean?: [number, number]; /** 张力养在这一段 */ keep?: [number, number]; /** 按住收 / 放，或两样都松开 */ hand?: 'reel' | 'give' | 'free'; /** 该在 state.t 的这一刻顿 */ at?: number; /** 那一顿的容差（秒），缺省 0.2 */ win?: number }
+export interface Coach { k: string; lean?: [number, number]; /** 张力养在这一段 */ keep?: [number, number]; /** 按住收 / 放，或两样都松开 */ hand?: 'reel' | 'give' | 'free'; /** 此刻别 Strike（hand 写了就不必再写） */ quiet?: true; /** 该在 state.t 的这一刻顿 */ at?: number; /** 那一顿的容差（秒），缺省 0.2 */ win?: number }
 export interface NamedState { id: string; t: number; say?: string; gauges: Gauge[]; marks: Mark[]; echoes: Echo[]; coach?: Coach; /** 规矩自己的数，画面要用也可以读 */ d: Record<string, number> }
 
 export interface Rule {

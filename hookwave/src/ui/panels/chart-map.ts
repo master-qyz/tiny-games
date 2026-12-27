@@ -32,15 +32,23 @@ export function chartMap(q: MapOpt): MapView {
   const coast = all(d.coast), shoal = all(d.shoal), depth = all(d.depth.filter(wide)), hills = [...new Set(d.hill.map((x) => x.level))].sort((a, b) => a - b).map((lv) => all(d.hill.filter((x) => x.level === lv)));
   /** 图心让开信息卡：看得见的那一块才算图面 */
   const S = () => Math.max(W, H) * zoom, off = { x: 0, y: 0 }, X = (u: number) => W / 2 + off.x + (u - cx) * S(), Y = (v: number) => H / 2 + off.y + (v - cy) * S();
-  type M = { e: HTMLElement; u: number; v: number; p?: Pin; w: number }; g.font = `800 17px ${F.title}`;
-  const marks: M[] = q.pins.map((p) => { const [u, v] = toChart(d, p.o.x, p.o.z); return { u, v, p, w: g.measureText(p.label.toUpperCase()).width * 1.12 + 10, e: h('button', { class: `mp-p ${p.cls}`, 'data-f': 'm-' + p.id, 'aria-label': p.o.name, title: p.o.name, onclick: (ev: Event) => { ev.stopPropagation(); q.pick(p.o); } }, h('i', null, p.ic), p.label && h('b.over', null, p.label)) }; });
+  type M = { e: HTMLElement; u: number; v: number; p?: Pin; w: number; h: number; ic: [number, number, number, number] };
+  const marks: M[] = q.pins.map((p) => { const [u, v] = toChart(d, p.o.x, p.o.z); return { u, v, p, w: 0, h: 0, ic: [-13, -13, 26, 26], e: h('button', { class: `mp-p ${p.cls}`, 'data-f': 'm-' + p.id, 'aria-label': p.o.name, title: p.o.name, onclick: (ev: Event) => { ev.stopPropagation(); q.pick(p.o); } }, h('i', null, p.ic), p.label && h('b.over', null, p.label)) }; });
   for (const m of marks) pins.append(m.e);
-  if (q.boat) { const e = h('div.mp-me', null, svg('<svg viewBox="0 0 24 24"><path d="M12 1Q19 9 17.500 20Q12 23.500 6.500 20Q5 9 12 1Z"/></svg>')), [u, v] = toChart(d, q.boat.x, q.boat.z); (e.firstElementChild as SVGElement).style.transform = `rotate(${-q.boat.yaw}rad)`; pins.append(e); marks.push({ e, u, v, w: 0 }); }
+  if (q.boat) { const e = h('div.mp-me', null, svg('<svg viewBox="0 0 24 24"><path d="M12 1Q19 9 17.500 20Q12 23.500 6.500 20Q5 9 12 1Z"/></svg>')), [u, v] = toChart(d, q.boat.x, q.boat.z); (e.firstElementChild as SVGElement).style.transform = `rotate(${-q.boat.yaw}rad)`; pins.append(e); marks.push({ e, u, v, w: 0, h: 0, ic: [-13, -13, 26, 26] }); }
   const cross = h('div.mp-x'); pins.append(cross);
   /** 标注互相让位：重要的先占；下面摆不开就试上面，再不行先不写，放大自然会出来 */
+  type B = [number, number, number, number]; const lap = (a: B, b: B) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1])); let sized = false;
+  /** 字号、图标跟着界面大小走，量一次真的，别拿像素猜 */
+  const size = () => { sized = true; for (const m of marks) { const i = m.e.querySelector<HTMLElement>(':scope > i'), l = m.e.querySelector<HTMLElement>(':scope > b'); if (i) { const h = i.offsetWidth / 2 + 3, dy = m.p?.o.quest ? i.offsetWidth * 0.86 : 0; m.ic = [-h, -h - dy, h * 2, h * 2]; } if (l) { m.w = l.offsetWidth; m.h = l.offsetHeight; } } };
   function declutter() {
-    type B = [number, number, number, number]; const used: B[] = marks.filter((m) => !m.p || m.p.pr >= 3 || m.p.o.quest).map((m) => [X(m.u) - 13, Y(m.v) - (m.p?.o.quest ? 42 : 13), 26, 26]), hit = (a: B) => used.some((b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]), rank = (m: M) => (m.p!.o === sel ? 9 : m.p!.pr);
-    for (const m of marks.filter((x) => x.p?.label).sort((a, b) => rank(b) - rank(a))) { const x = X(m.u) - m.w / 2, y = Y(m.v), k = m.p!.pr === 5 ? 44 : m.p!.pr === 3 ? 18 : 12, dn: B = [x, y + k, m.w, 20], up: B = [x, y - k - 20, m.w, 20], b = m.p!.pr === 5 ? up : !hit(dn) ? dn : !hit(up) ? up : m.p!.o === sel ? dn : null; m.e.classList.toggle('nl', !b); m.e.classList.toggle('up', b === up); if (b) used.push(b); }
+    if (!sized) size(); const rank = (m: M) => (m.p!.o === sel ? 9 : m.p!.pr), pin = marks.map((m): B => [X(m.u) + m.ic[0], Y(m.v) + m.ic[1], m.ic[2], m.ic[3]]), names: B[] = [], place = ['', 'up', 'rt', 'lf'] as const;
+    for (const m of marks.filter((x) => x.p?.label).sort((a, b) => rank(b) - rank(a))) {
+      const x = X(m.u), y = Y(m.v), [ix, iy, iw, ih] = m.ic, at: B[] = [[x - m.w / 2, y + iy + ih, m.w, m.h], [x - m.w / 2, y + iy - m.h, m.w, m.h], [x + ix + iw + 2, y + iy + ih / 2 - m.h / 2, m.w, m.h], [x + ix - m.w - 2, y + iy + ih / 2 - m.h / 2, m.w, m.h]];
+      const me = marks.indexOf(m), cost = at.map((a) => names.reduce((s, b) => s + lap(a, b) * 3, 0) + pin.reduce((s, b, i) => s + (i === me ? 0 : lap(a, b)), 0)), order = m.p!.pr === 5 ? [1, 0, 2, 3] : [0, 1, 2, 3]; let k = order.find((i) => cost[i]! < 4) ?? -1;
+      if (k < 0 && rank(m) >= 3) k = order.reduce((a, b) => (cost[b]! < cost[a]! ? b : a)); // 港口和正在做的事一定要写出名字，挑压得最少的一边
+      m.e.classList.toggle('nl', k < 0); for (const [i, c] of place.entries()) if (c) m.e.classList.toggle(c, i === k); if (k >= 0) names.push(at[k]!);
+    }
   }
   function sync() { for (const m of marks) { m.e.style.transform = `translate(${X(m.u).toFixed(1)}px, ${Y(m.v).toFixed(1)}px)`; if (m.p) m.e.classList.toggle('on', m.p.o === sel); } declutter(); cross.style.display = sel ? '' : 'none'; if (sel) { const [u, v] = toChart(d, sel.x, sel.z); cross.style.transform = `translate(${X(u).toFixed(1)}px, ${Y(v).toFixed(1)}px)`; } }
   let want = 0; // 等量到尺寸再算，面板刚开时宽高还是零

@@ -18,6 +18,7 @@ export class Story {
   private q: Job[] = []; private busy = false; private lastLose = 0; private phase = 0;
   constructor(private g: Game) {}
   get idle() { return !this.busy && !this.q.length; }
+  /** 搏鱼里要说的话还没说完：Headliner 等它说完再登场 */ get talking() { return this.busy || !!this.q[0]?.fight; }
   get flags() { return this.g.progress.s.flags as Record<string, number>; }
   flag(id: string, v = 1) { this.g.apply(this.g.progress.run({ c: 'flag', id, v })); }
   seen(id: string) { return !!this.flags['seen:' + id]; }

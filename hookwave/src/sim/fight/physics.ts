@@ -60,7 +60,7 @@ export function physics(S: Sim, dt: number) {
     const R0 = hh * u0 + dn * v0 - ub - Ld, Q = hh * a1 + dn * a2, stretch = e + dt * R0;
     T = stretch > 0 ? Math.max(0, (k * stretch + cd * R0) / (1 + (k * dt + cd) * Q)) : 0;
     ur = u0 - T * a1; vy = v0 - T * a2;
-    const r0 = 1.3 + 0.32 * Math.min(len, 30); if (dh < r0 && f.y > -3 - len * 0.2 && !b.air) { const out = Math.min(3, (r0 - dh) * 2.5); if (ur < out) ur = damp(ur, out, 24, dt); } // 不从船身里穿过去
+    const r0 = 1.3 + 0.32 * Math.min(len, 30); if (dh < r0 && f.y > -3 - len * 0.2 && !b.air) { const out = Math.min(3, (r0 - dh) * 2.5); if (ur < out) ur = damp(ur, out, 24, dt); b.slip = Math.min(b.slip, S.inp.reel ? 1 : 0.85); } // 不从船身里穿过去。把它顶开的是船，不是它在使劲，轮子得让线：不然大鱼贴着船，两手都松着也会绷断
   }
   if (S.pullQ || S.pullV) { // 外力拉近推远：有个加速过程，不瞬移
     S.pullV = damp(S.pullV, clamp(S.pullQ * 7, -12, 12), 11, dt); if (S.pullV > 0 && dh <= 2.2) S.pullV = S.pullQ = 0; const q = S.pullV * dt; S.pullQ -= q; if (Math.abs(S.pullQ) < 2e-3 && Math.abs(S.pullV) < 0.05) S.pullQ = S.pullV = 0; ur -= S.pullV; Ld -= S.pullV; S.pulled = S.pullV;

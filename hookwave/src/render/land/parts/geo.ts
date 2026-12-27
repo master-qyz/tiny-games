@@ -21,7 +21,7 @@ export interface RopeSeg { a: V3; b: V3; w: number; c: C3 }
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4();
 
 export class Geo {
-  pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; mm: number[] = []; idx: number[] = []; lit: Float32Array | null = null;
+  pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; mm: number[] = []; idx: number[] = []; lit: Float32Array | null = null; /** 细管上的点 → 管半径（米）。远了不足一像素时顶点里按它加粗，否则采样点落空，杆子就一段一段地断 */ readonly thin = new Map<number, number>();
   t = new THREE.Matrix4(); private st: THREE.Matrix4[] = [];
   // 画笔状态
   c: C3 = [0.2, 0.2, 0.2]; L: number = L.WOOD; glow = 0; z = 0; ao = 1; /** 每个部件的明暗抖动：木板、石块彼此不同，才不像塑料 */ jit = 0.1;
@@ -119,6 +119,7 @@ export class Geo {
       if (i === 0) side = Math.abs(d[1]) > 0.9 ? norm(cross([0, 0, 1], d)) : norm(cross([0, 1, 0], d)); side = norm(sub(side, mul3(d, dot(side, d))));
       const up = cross(d, side); if (i) acc += len(sub(p[i]!, p[i - 1]!)); o.m?.(i);
       const slope = i < n - 1 ? (rad[i]! - rad[i + 1]!) / (len(sub(p[i + 1]!, p[i]!)) || 1) : 0;
+      if (!R && rad[i]! < 0.2) for (let j = 0; j <= sides; j++) this.thin.set(this.n + j, Math.max(rad[i]!, 0.004));
       for (let j = 0; j <= sides; j++) { const a = (j / sides) * Math.PI * 2, c = Math.cos(a), t = Math.sin(a), nn = add(add(mul3(side, c), up, t), d, slope), q = add(p[i]!, add(mul3(side, c), up, t), rad[i]!);
         const u = j / sides, v = R ? (R[1]! + (R[3]! - R[1]!) * (Math.abs((((acc * (o.vs ?? 0.25)) % 2) + 2) % 2 - 1))) : acc / s;
         this.v(q[0], q[1], q[2], nn[0], nn[1], nn[2], R ? R[0]! + (R[2]! - R[0]!) * u : v, R ? v : u * Math.max(1, Math.round((rad[0]! * 6.28) / s)), o.k?.(i) ?? 1); }
@@ -184,14 +185,14 @@ export class Geo {
     if (!e) { for (const v of g.pos) this.pos.push(v); for (const v of g.nor) this.nor.push(v); }
     else for (let i = 0; i < g.n; i++) { const x = g.pos[i * 3]!, y = g.pos[i * 3 + 1]!, z = g.pos[i * 3 + 2]!, a = g.nor[i * 3]!, b = g.nor[i * 3 + 1]!, c = g.nor[i * 3 + 2]!, n = norm([e[0]! * a + e[4]! * b + e[8]! * c, e[1]! * a + e[5]! * b + e[9]! * c, e[2]! * a + e[6]! * b + e[10]! * c]); this.pos.push(e[0]! * x + e[4]! * y + e[8]! * z + e[12]!, e[1]! * x + e[5]! * y + e[9]! * z + e[13]!, e[2]! * x + e[6]! * y + e[10]! * z + e[14]!); this.nor.push(n[0], n[1], n[2]); }
     for (const k of ['uv', 'col', 'mm'] as const) for (const v of g[k]) this[k].push(v);
-    for (const i of g.idx) this.idx.push(i + i0); return i0;
+    for (const [i, r] of g.thin) this.thin.set(i + i0, r); for (const i of g.idx) this.idx.push(i + i0); return i0;
   }
   /** 打包成显存紧凑的几何体。org：以该点为原点存储，避免大坐标丢精度 */
   build(o: { norm?: boolean; org?: V3 } = {}): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(), n = this.n, p = new Float32Array(this.pos), N = new Int8Array(n * 4), C = new Uint16Array(n * 4), G = this.lit ? new Uint8Array(n * 4) : null;
     if (o.org) for (let i = 0; i < n; i++) { p[i * 3]! -= o.org[0]; p[i * 3 + 1]! -= o.org[1]; p[i * 3 + 2]! -= o.org[2]; }
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { N[i * 4 + k] = Math.round(this.nor[i * 3 + k]! * 127); C[i * 4 + k] = Math.min(65535, Math.max(0, this.col[i * 3 + k]! * 65535)); if (G) G[i * 4 + k] = Math.min(255, Math.sqrt(this.lit![i * 3 + k]! / 4) * 255); }
-    for (let i = 0; i < n; i++) C[i * 4 + 3] = 65535;
+    for (let i = 0; i < n; i++) C[i * 4 + 3] = 65535; if (!o.norm) for (const [i, r] of this.thin) C[i * 4 + 3] = Math.round((1 - r / 0.2) * 32767); // 只有实体件用得到；植株的这一格另有用处
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
     g.setAttribute('aC', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aM', new THREE.BufferAttribute(new Uint8Array(this.mm.map((v) => Math.min(255, Math.max(0, Math.round(v))))), 4, !!o.norm));
     if (G) g.setAttribute('aL', new THREE.BufferAttribute(G, 4, true));

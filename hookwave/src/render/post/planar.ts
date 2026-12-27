@@ -14,7 +14,7 @@ export interface Planar {
 export interface PlanarPass extends Planar { run(quad: FullScreenQuad, scene: THREE.Scene, cam: THREE.PerspectiveCamera, q: Quality, w: number, h: number, frame: number): void; free(): void; dispose(): void }
 export function createPlanar(r: THREE.WebGLRenderer): PlanarPass {
   const cam = new THREE.PerspectiveCamera(), S = new THREE.Matrix4().makeScale(1, -1, 1), F = new THREE.Matrix4().makeScale(-1, 1, 1), B = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), pl = new THREE.Vector4(), Q = new THREE.Vector4(), inv = new THREE.Matrix4(), eye = new THREE.Vector3(), sph = new THREE.Sphere(), clr = new THREE.Color();
-  cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false; cam.layers.set(BIT);
+  cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false; cam.layers.set(BIT); cam.userData.mirror = true; // 物体的 onBeforeRender 认得出这是倒影，可以换粗版
   const u = { a: { value: null as THREE.Texture | null }, uX: { value: 0 }, uY: { value: 0 } }, blur = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS_QUAD, fragmentShader: FS, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
   let rt: THREE.WebGLRenderTarget[] = [], since = 99; const list: { o: THREE.Object3D; w: number }[] = [];
   const free = () => { for (const t of rt) t.dispose(); rt = []; u.a.value = null; U.uPlanar.value = null; U.uPlanarK.value = 0; since = 99; };

@@ -28,7 +28,7 @@ export class Kit {
   }
   /** 水下那几层网格：相机入水时要挪到介质之后补画 */
   get wet(): THREE.Object3D[] { return [this.e.meshes[1]!.mesh, this.p.meshes[1]!.mesh, this.r.meshes[1]!.mesh, this.d.meshes[1]!.mesh]; }
-  /** 天海的云团比海面基准高出一两米，环与柱照海面摆会整圈埋在云里；离镜头近处云是压平的，抬高也跟着收 */
+  /** 天海的云团比海面基准高出一两米，环与柱照海面摆会被云吃掉一截；离镜头近处云是压平的，抬高也跟着收 */
   private fog = false; get cloud() { return this.fog; } set cloud(v: boolean) { this.fog = v; this.d.over(v); }
   private puff(x: number, z: number) { if (!this.fog) return 0; const c = U.uCam.value, k = Math.max(0, Math.min(1, (Math.hypot(x - c.x, z - c.z) - 3) / 8)); return 1.4 * k * k * (3 - 2 * k); }
   h0(x: number, z: number) { return this.sea.heightAt(x, z); }

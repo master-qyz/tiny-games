@@ -4,6 +4,7 @@ import { clamp, damp, lerp, smooth } from '../core/math';
 import { SPECIES_MAP } from '../data/species';
 import { createFish } from '../render/fish/index';
 import { createBoat } from '../render/boat/index';
+import { createHeadliner } from '../render/giants/headliner';
 import type { AnglerPose, BoatPose, FishView, LineState, SurfaceFeature } from '../render/api';
 import type { FrameInfo } from '../render/engine';
 import type { Game } from './game';
@@ -21,7 +22,7 @@ export class Cine {
 
   /** 开场后半：海面隆起，吞舟吃掉鬼头刀，拖着船狂奔，弦亮，弦断 */
   async opening(at: { x: number; z: number; yaw: number }, small: { sp: string; len: number }) {
-    const g = this.g, st = g.st, S = st.engine.scene, cam = g.cam, whale = SPECIES_MAP.get('gulliver')!, big = createFish(whale, 32, { seed: 1, detail: 2 }), prey = createFish(SPECIES_MAP.get(small.sp) ?? whale, small.len, { seed: 2, detail: 1 }); S.add(big.object, prey.object);
+    const g = this.g, st = g.st, S = st.engine.scene, cam = g.cam, whale = SPECIES_MAP.get('gulliver')!, big = createFish(whale, 32, { seed: 1, detail: 2 }), prey = createFish(SPECIES_MAP.get(small.sp) ?? whale, small.len, { seed: 2, detail: 1 }); S.add(big.object, prey.object); const kit = createHeadliner('gulliver', { engine: st.engine, ocean: st.ocean, fx: st.fx });
     const b = g.sail.s, x0 = b.x, z0 = b.z, dir = Math.atan2(-(at.x - x0), -(at.z - z0)), fx = -Math.sin(dir), fz = -Math.cos(dir), rx = Math.cos(dir), rz = -Math.sin(dir), bulge: SurfaceFeature = { kind: 'bulge', x: at.x, z: at.z, r: 18, h: 0 }; st.ocean.features.push(bulge);
     const L = st.line, a = st.angler, mouth = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3(); let v = 0, bx = x0, bz = z0, yaw = dir, spray = 0, calm = 0, glow = 0; const flash = (k: number) => { if (!g.ui.settings.calm) st.sky.focus.flash = k * st.engine.final.askFlash(); };
     g.audio.scene('silence', 0.6); g.audio.play('water.bulge'); g.story.sub('opening_rise', { always: true }); eye.copy(st.engine.camera.position); look.set(at.x, 0.6, at.z); cam.grab();
@@ -33,7 +34,7 @@ export class Cine {
       if (t >= RISE) { py = -17 + 30 * Math.sin(Math.PI * Math.min(1, air * 0.98)) ** 0.85; pitch = lerp(1.25, -0.35, smooth(0.35, 1, air)); roll = 0.7 * smooth(0.4, 1, air); byaw = dir + 1.05 + 0.35 * air; /* 侧着身子横过画面，才看得出有多长 */ px += fx * (1 + 5 * air); pz += fz * (1 + 5 * air); const sw = 16 * air * air; px += rx * sw; pz += rz * sw; }
       if (t >= GO) { const k = smooth(GO, GO + 1.4, t), d = 36 + 3 * Math.sin(t * 0.9); px = lerp(px, bx + fx * d + rx * Math.sin(t * 1.2) * 4, k); pz = lerp(pz, bz + fz * d + rz * Math.sin(t * 1.2) * 4, k); py = lerp(-16, -4.6, k); pitch = 0; roll = Math.sin(t * 1.2) * 0.1; byaw = lerp(byaw, dir - Math.cos(t * 1.2) * 0.14, k); }
       if (t >= SNAP) { py -= (t - SNAP) * 5; pitch = -0.5 * smooth(0, 1, t - SNAP); }
-      big.object.position.set(px, py + st.seaAt(px, pz) * 0.6, pz); big.object.rotation.set(pitch, byaw, roll, 'YXZ'); const gape = smooth(RISE - 1.2, RISE, t) * (1 - smooth(BITE - 0.12, BITE + 0.1, t)); big.update(f, { speed: t < GO ? 5 : 16, turn: Math.cos(t * 1.2) * 0.4, jaw: gape, roll, anim: gape > 0.1 ? 'open' : 'swim' }); big.setFx('shadow', 1 - smooth(RISE - 0.8, RISE + 0.2, t));
+      big.object.position.set(px, py + st.seaAt(px, pz) * 0.6, pz); big.object.rotation.set(pitch, byaw, roll, 'YXZ'); const gape = smooth(RISE - 1.2, RISE, t) * (1 - smooth(BITE - 0.12, BITE + 0.1, t)); big.update(f, { speed: t < GO ? 5 : 16, turn: Math.cos(t * 1.2) * 0.4, jaw: gape, roll, anim: gape > 0.1 ? 'open' : 'swim' }); big.setFx('shadow', 1 - smooth(RISE - 0.8, RISE + 0.2, t)); kit?.update(f, null, big);
       bulge.x = t < GO ? at.x : px; bulge.z = t < GO ? at.z : pz; bulge.h = t < RISE ? 2.1 * up * up : t < GO ? damp(bulge.h, 0, 3, dt) : damp(bulge.h, t < SNAP ? 0.9 : 0, 2, dt); bulge.r = t < GO ? 18 : 15;
       const hs = st.seaAt(at.x, at.z); prey.object.visible = t < BITE; prey.object.position.set(at.x, hs + 0.05, at.z); prey.object.rotation.set(0, dir + 1.2, 1.4, 'YXZ'); prey.update(f, { speed: 0.3, turn: 0, limp: 1 });
       // 船：从被拽的一瞬起步
@@ -49,7 +50,7 @@ export class Cine {
       [DROP - 0.15, () => { const o = Q.set(at.x + fx * 6 + rx * 16, 0, at.z + fz * 6 + rz * 16); st.fx.play('splash', o, { v: 30 }); st.fx.play('foam', o, { v: 9 }); st.ocean.disturb(o.x, o.z, 12, 1.8); st.ocean.foam(o.x, o.z, 14, 1); g.audio.play('splash.xl', { rate: 0.8 }); cam.kick(1); }], [GO, () => { g.audio.play('line.over'); g.audio.scene('lord', 0.4); }],
       [GO + 5.8, () => { g.audio.play('xian.glow'); g.story.sub('opening_glow', { always: true }); }], [SNAP, () => { g.audio.scene('silence', 0.05); g.audio.play('line.snap'); st.fx.play('snap', st.tip, { v: 2 }); flash(0.5); cam.kick(0.8); g.story.sub('opening_snap', { always: true }); }],
     ]);
-    await g.ui.fade(1, 0.9); g.audio.line(false); L.on = false; L.charge = 0; L.color = undefined; st.ocean.features.length = 0; S.remove(big.object, prey.object); big.dispose(); prey.dispose(); this.clearFocus();
+    await g.ui.fade(1, 0.9); g.audio.line(false); L.on = false; L.charge = 0; L.color = undefined; st.ocean.features.length = 0; kit?.dispose(); S.remove(big.object, prey.object); big.dispose(); prey.dispose(); this.clearFocus();
   }
   clearFocus() { Object.assign(this.g.st.sky.focus, { vignette: 0, desat: 0, chroma: 0, flash: 0, letterbox: 0 }); }
 

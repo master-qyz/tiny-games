@@ -7,6 +7,8 @@
 //   各命令加 --from=8 换用第 9 号起的种子：调完数值拿没用过的种子验收，免得只对着老种子调
 //   npx tsx tools/balance.ts wild [--n=40] [--schools=…]                  从零乱点，找远超标准线的方案
 //   npx tsx tools/balance.ts souls [--tiers=6] [--ids=…]                   每枚三阶 Sample 值多少
+//   npx tsx tools/balance.ts mash  [--tiers=6,8]                          28 种 Mashup 对半开的方案跟八派单修比：谁独大、谁废了
+//   npx tsx tools/balance.ts casts                                         每个主动技与 Drop 一场放得出几次
 //   npx tsx tools/balance.ts bonds                                         Mashup 逐个装上，看值多少
 //   npx tsx tools/balance.ts hill  [--rounds=30] [--schools=…]             爬山找破格方案
 // 通用：--schools=a,b --styles=runner,diver --jobs=4 --json
@@ -115,6 +117,20 @@ async function bonds() {
   const jobs: Job[] = []; for (const b of BONDS) { const [x, y] = b.school as SchoolId[]; const preset = duo(x!, y!, 40); for (const bond of [b.id, '']) for (const style of STYLES) for (const seed of seeds(3)) jobs.push({ who: x!, tier: 7, style, seed, bot: 1, preset: { ...preset, bond: bond || null } }); }
   const out = await runAll(jobs); for (const b of BONDS) { const f = (id: string | null) => out.filter((_, i) => jobs[i]!.preset!.bond === id && jobs[i]!.who === (b.school as SchoolId[])[0] && JSON.stringify(jobs[i]!.preset!.nodes) === JSON.stringify(duo((b.school as SchoolId[])[0]!, (b.school as SchoolId[])[1]!, 40).nodes)); const on = f(b.id), off = f(null); console.log(`${b.name}(${b.id}) 装上快 ${((mean(off) / mean(on) - 1) * 100).toFixed(1)}%  ${cell(on)}`); }
 }
+/** 两派对半开、装上各自的 Mashup，跟八派标准方案放在一张表里比：有没有一家独大、有没有废掉的 */
+async function mash() {
+  const T = tiers([6, 8]), only = args.schools?.split(',') as SchoolId[] | undefined, pairs = BONDS.filter((b) => !only || only.some((s) => (b.school as SchoolId[]).includes(s))), jobs: Job[] = [];
+  for (const tier of T) { const level = Math.max(levelFor(tier), 34); for (const b of pairs) { const [x, y] = b.school as SchoolId[]; for (const [p, q] of [[x!, y!], [y!, x!]] as const) { const preset = { ...duo(p, q, level), bond: b.id }; for (const style of STYLES) for (const seed of seeds(3)) jobs.push({ who: p, tier, style, seed, bot: 1, preset, level, bond: b.id }); } } for (const who of SCHOOLS) for (const style of STYLES) for (const seed of seeds(6)) jobs.push({ who, tier, style, seed, bot: 1, level }); }
+  const out = await runAll(jobs), std = out.filter((_, i) => !jobs[i]!.bond), b0 = mean(std), by = group(jobs, out, (j) => j.bond ?? j.who), casts = group(jobs, out, (j) => (j.bond ? 'x' : 'std')).get('x')!;
+  console.log(`八派标准方案合在一起：${cell(std)}，折算 ${b0.toFixed(2)}。下面「快」是跟它比，正数 = 更快；输算两倍时长`); const row = (n: string, o: Out[]) => ({ n, g: b0 / mean(o) - 1, o }); const rows = pairs.map((b) => row(`${b.name}（${(b.school as SchoolId[]).map(nameOf).join(' × ')}）`, by.get(b.id)!)).sort((x, y) => y.g - x.g);
+  for (const r of rows) console.log(`${pad(r.n, 40)}  快 ${pad((r.g * 100).toFixed(0), 4)}%  ${cell(r.o)}  断线 ${pad(((r.o.filter((x) => x.why === 'snapped').length / r.o.length) * 100).toFixed(0), 2)}%`); console.log('单修：' + SCHOOLS.map((s) => { const r = row(nameOf(s), by.get(s)!); return `${r.n} ${r.g >= 0 ? '+' : ''}${(r.g * 100).toFixed(0)}% ${cell(r.o)}`; }).join('　'));
+  const c: Record<string, number> = {}; for (const x of casts) for (const [k, v] of Object.entries(x.casts ?? {})) c[k] = (c[k] ?? 0) + v; console.log('混搭里带了却没放过的技能：' + ([...new Set(jobs.flatMap((j) => (j.bond ? [...j.preset!.actives, j.preset!.ult] : [])))].filter((k) => k && !c[k]).join('、') || '没有'));
+}
+/** 40 个主动、8 个 Drop，各自换进本派标准方案的第一格：真打时一场放几次。放不出来的，要么估价函数写死了，要么条件凑不齐 */
+async function casts() {
+  const tier = tiers([6])[0]!, rows: { id: string; lv: number; who: SchoolId }[] = [], jobs: Job[] = []; for (const [id, d] of NODES) { if (d.kind !== 'active' && d.kind !== 'ult') continue; for (const lv of d.kind === 'ult' ? [1, 2] : [1, 3, 4]) { rows.push({ id, lv, who: d.school }); const p = sampleBuild(d.school, 60).preset, preset: Preset = { ...p, nodes: { ...p.nodes, [id]: lv }, ...(d.kind === 'ult' ? { ult: id } : { actives: [id, ...p.actives.filter((x) => x && x !== id)].slice(0, 4) }) }; for (const style of STYLES) for (const seed of seeds(1)) jobs.push({ who: d.school, tier, style, seed, bot: 1, preset, level: 60 }); } }
+  const out = await runAll(jobs), k = out.length / rows.length; rows.forEach((r, i) => { const o = out.slice(i * k, (i + 1) * k), n = o.reduce((a, x) => a + (x.casts?.[r.id] ?? 0), 0) / k, zero = o.filter((x) => !x.casts?.[r.id]).length; console.log(`${n < 0.5 ? '✗ ' : '  '}${nameOf(r.who).padEnd(7)}${(NODES.get(r.id)!.kind === 'ult' ? 'Drop ' : '') + (registry.actives.get(r.id)?.name ?? r.id)} ${r.id}${r.lv}  每场 ${n.toFixed(1)} 次，${zero}/${k} 场没放过　${cell(o)}`); });
+}
 /** 每件单独装在补足增伤的裸派上，量它自己值多少：快几成、每 10 点 Hype 值多少伤、多回多少 Line */
 async function solo() {
   const S = list<SchoolId>('schools', SCHOOLS), tier = tiers([6])[0]!, jobs: Job[] = [], rows: { id: string; lv: number; who: SchoolId }[] = [], Y = list('styles', STYLES);
@@ -163,4 +179,4 @@ async function hill() {
   }
 }
 if (process.argv[2] === '--worker') { process.on('message', (m: [number, Job][]) => { process.send!(m.map(([i, j]) => [i, trial(j)])); }); process.send!('up'); }
-else if (process.argv[1]?.endsWith('balance.ts')) { const cmd = process.argv[2] ?? 'heat', t0 = Date.now(), f = { heat, gate, src, cull, solo, souls, bonds, hill, wild }[cmd]; if (!f) { console.log('用法见文件开头'); process.exit(1); } await f(); console.log(`\n用时 ${((Date.now() - t0) / 1000).toFixed(1)} 秒`); }
+else if (process.argv[1]?.endsWith('balance.ts')) { const cmd = process.argv[2] ?? 'heat', t0 = Date.now(), f = { heat, gate, src, cull, solo, souls, bonds, mash, casts, hill, wild }[cmd]; if (!f) { console.log('用法见文件开头'); process.exit(1); } await f(); console.log(`\n用时 ${((Date.now() - t0) / 1000).toFixed(1)} 秒`); }

@@ -24,7 +24,7 @@ export class Title {
   show(i: TitleInfo): Promise<Pick> {
     return new Promise((res) => {
       const done = (p: Pick) => { this.open = false; this.el.classList.remove('on'); this.onChange(); res(p); }, cur = i.slots.find((s) => s.slot === i.current && !s.empty) ?? i.slots.find((s) => !s.empty), free = i.slots.find((s) => s.empty);
-      const corner = h('div.t-corner', null, cur && iconBtn('save', t('Saves'), () => this.ui.open('save', { title: i, done })), iconBtn('globe', t('Language'), () => this.ui.open('lang' as 'settings')));
+      const corner = h('div.t-corner', null, cur && iconBtn('save', t('Saves'), () => this.ui.open('save', { title: i, done })), iconBtn('globe', t('Language'), () => this.ui.open('lang')));
       const fresh = () => { if (free) done({ act: 'new', slot: free.slot }); else this.ui.open('save', { title: i, done }); };
       cls(this.el, 'first', !cur);
       if (!cur) this.el.replaceChildren(h('button.t-play.t-it', { 'data-f': 'play', 'data-first': true, 'aria-label': t('PLAY|~button'), onclick: fresh }, h('i'), h('i'), icon('play'), h('span.t-hand', null, icon('touch')), h('b.tt.over', null, t('PLAY|~button'))), corner);

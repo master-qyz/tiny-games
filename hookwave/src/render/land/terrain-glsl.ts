@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { patchMaterial, U, type PatchOpts } from '../shared';
 import { TEX } from './terrain-tex';
+import { GLSL_CAUSTIC_NET } from '../ocean/caustics.glsl';
 import type { IslandKind, RegionDef, RGB } from '../../core/types';
 import { BED_DY, BED_N, BED_Y0, bedAt, DIP } from '../../world/terrain-grid';
 
@@ -33,11 +34,11 @@ export interface LandUniforms { [k: string]: { value: unknown }; uMat: { value: 
 /** 一个海域至多两种地貌：调色板 0 为本地，1 为归岛 */
 export function landUniforms(region: RegionDef, kinds: IslandKind[], night: boolean): LandUniforms {
   const st = [STYLE[kinds[0] ?? 'tropical'], STYLE[kinds[1] ?? kinds[0] ?? 'tropical']], v = (a: RGB) => new THREE.Vector3(...a), w = (a: number[]) => new THREE.Vector4(a[0], a[1], a[2], a[3]);
-  return { uMat: { value: null }, uTile: { value: null }, uGlob: { value: null }, uSunH: { value: null }, uSunB: { value: new THREE.Vector4(0, 0, 1, 0) }, uLod: { value: new THREE.Vector4() }, uTG: { value: null }, uGG: { value: null }, uStr: { value: strata(kinds) }, uRimH: { value: new THREE.Vector3(...(region.id === 'hush' ? [0.1, 0.145, 0.21] : [0, 0, 0])) },
+  return { uMat: { value: null }, uTile: { value: null }, uGlob: { value: null }, uSunH: { value: null }, uSunB: { value: new THREE.Vector4(0, 0, 1, 0) }, uLod: { value: new THREE.Vector4() }, uTG: { value: null }, uGG: { value: null }, uStr: { value: strata(kinds) }, uRimH: { value: new THREE.Vector3(...(region.id === 'hush' ? [0.135, 0.105, 0.33] : [0, 0, 0])) },
     uPal: { value: st.flatMap((s) => s.pal.map(v)) }, uPar: { value: st.flatMap((s) => [w(s.a), w(s.b), w(s.c)]) }, uBedC: { value: v(region.seabed.color) }, uBedW: { value: w(BED[region.seabed.kind]) }, uKind: { value: new THREE.Vector4(kinds[0] === 'ice' ? 1 : 0, kinds[0] === 'crystal' ? 1 : 0, kinds[0] === 'volcano' ? 1 : 0, night ? 1 : 0) }, uSunH0: { value: 0 }, uSkyAmb: U.uSkyAmb, uSunCol: U.uSunCol, uNight: U.uNight, uAsh: U.uAsh };
 }
 
-const FN = /* glsl */ `
+const FN = /* glsl */ `${GLSL_CAUSTIC_NET}
 uniform sampler2DArray uMat; uniform sampler2D uSunH, uStr; uniform vec4 uSunB, uPar[6], uBedW, uKind; uniform vec3 uPal[16], uRimH, uBedC, uSkyAmb, uSunCol; uniform float uNight, uAsh;
 vec3 gX, gY;
 vec4 tg(vec2 uv, float l, vec2 a, vec2 b) { return textureGrad(uMat, vec3(uv, l), a, b); }
@@ -67,6 +68,12 @@ vec2 wallTap(vec3 p, vec3 N, float l, float s, out vec3 nn) {
     nn += vec3(a.x, a.y, 0.0) * w.z; t += a.zw * w.z; }
   if (w.y > 0.01) { vec4 a = tg(p.xz * s, l, gX.xz * s, gY.xz * s); nn += vec3(a.x * 2.0 - 1.0, 0.0, a.y * 2.0 - 1.0) * w.y; t += a.zw * w.y; }
   return t; }
+// 浪蚀沙纹：尖脊圆沟。两组走向、波长略有出入的长脊按斑块接班，接缝处脊线自然分叉；幅度随片起落。返回脊高 0..1 与斜率
+float ripple(vec2 p, float px, out vec2 nd) {
+  float s0 = sin(p.x * 0.19 + 1.9 * sin(p.y * 0.083 + 0.7)), s1 = sin(p.y * 0.23 + 1.6 * sin(p.x * 0.097 + 2.1)); vec2 q = p + vec2(s1, s0) * 0.85 + vec2(sin(p.y * 1.31 + s0 * 2.0), sin(p.x * 1.17 + s1 * 2.0)) * 0.07;
+  const vec2 da = vec2(0.94, 0.34), db = vec2(0.985, 0.17); float a = dot(q, da) * 8.6, b = dot(q, db) * 7.4 + 1.3, w = smoothstep(-0.12, 0.12, sin(p.x * 0.61 + 2.2 * s1) * sin(p.y * 0.47 + 1.7 * s0) + 0.12 * sin(p.x * 2.3 + p.y * 1.9)); // 半角：周期约 0.37 / 0.42 米
+  vec2 S = sin(vec2(a, b)), C = cos(vec2(a, b)), R = sqrt(S * S + 0.03), h = 1.0 - R, dh = -S * C / R; float amp = (0.55 + 0.45 * s0 * s1) * (1.0 - smoothstep(0.05, 0.2, px));
+  nd = -(da * dh.x * (1.0 - w) + db * dh.y * w) * 0.62 * amp; return mix(0.55, mix(h.x, h.y, w), amp); }
 // 远影：每格存「高于此处才照得到太阳」的高度，岩壁与植被、山影投海都共用
 float farSun(vec3 p, vec3 N) { vec2 uv = (p.xz + N.xz * 7.5 - uSunB.xy) * uSunB.z; float S = texture2D(uSunH, uv).r; return 1.0 - uSunB.w * smoothstep(1.2, 6.5, S - p.y); }
 struct Srf { vec3 c; float r; vec3 n; vec3 e; float ao; };
@@ -86,7 +93,10 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
     if (beach + under > 0.01) { vec4 t = flatTap(p, ${TEX.sand}.0, 0.24); float w = max(beach, under); vec3 sc = uPal[b + 5]; sc = mix(sc, uBedC * 0.8, (1.0 - smoothstep(-14.0, -2.0, y)) * 0.85); sc *= 0.72 + 0.56 * t.z; sc = mix(sc, sc * vec3(0.86, 0.82, 0.78), m3 * 0.5);
       float fl = mix(1.0, 0.35, wetL * (1.0 - under)); // 冲刷带的沙被海水抹平
       float wr = smoothstep(0.62, 0.8, m3 * 0.5 + t.w * 0.7) * exp(-pow((y - 1.35 - (m1 - 0.5) * 0.7) * 3.4, 2.0)); sc = mix(sc, vec3(0.045, 0.036, 0.022), wr * 0.7 * (1.0 - uKind.x)); // 潮线上的海草屑
-      if (under > 0.02) { float rk = (1.0 - smoothstep(0.12, 0.45, max(length(gX.xz), length(gY.xz)))) * under * smoothstep(0.2, 0.6, m1 + 0.25), ph = dot(p.xz, vec2(5.6, 4.3)) + m2 * 15.0 + m3 * 9.0 + t.z * 1.3; sc *= 1.0 + 0.2 * sin(ph) * rk; gn += vec3(0.79, 0.0, 0.61) * cos(ph) * 0.42 * rk; } // 浪蚀沙纹
+      if (under > 0.02) { // 水下的沙：细颗粒 + 浪蚀沙纹。大尺度的贴图斜率要压掉，否则像搅过的大理石
+        vec2 nd; float px = max(length(gX.xz), length(gY.xz)), wide = smoothstep(-0.5, -1.4, y), hr = ripple(p.xz, px, nd); vec4 gr2 = tg(p.zx * 0.83 + 0.31, ${TEX.sand}.0, gX.zx * 0.83, gY.zx * 0.83);
+        vec3 us = mix(uPal[b + 5] * vec3(1.02, 1.0, 0.95), uBedC, smoothstep(-3.0, -16.0, y) * 0.8) * (0.86 + 0.2 * gr2.z + 0.1 * (m3 - 0.5)); us *= mix(vec3(0.7, 0.68, 0.72), vec3(1.07, 1.05, 1.0), mix(0.75, hr, wide)); us = mix(us, us * vec3(0.62, 0.55, 0.5), smoothstep(0.66, 0.82, gr2.w) * (1.0 - hr) * wide * 0.55); /* 沟里积着碎贝与暗屑 */
+        sc = mix(sc, us, under); t.xy = mix(t.xy, (gr2.xy * 2.0 - 1.0) * 0.35 + t.xy * 0.12, under); gn += vec3(nd.x, 0.0, nd.y) * wide * under; } // 浪蚀沙纹
       gc += sc * w; gn += vec3(t.x, 0.0, t.y) * w * fl * mix(0.36, 0.6, under); tone = t.z; hh = t.w; }
     if (veg > 0.01) { float gl = uKind.x > 0.5 ? ${TEX.ice}.0 : ${TEX.grass}.0; vec4 t = flatTap(p, gl, uKind.x > 0.5 ? 0.06 : 0.16); vec3 g = mix(uPal[b + 3], uPal[b + 4], dry * dry * (1.2 - 0.2 * dry)); g *= mix((0.3 + 1.15 * t.z) * mix(0.42, 1.15, smoothstep(0.12, 0.62, t.w)), 0.9 + 0.2 * t.z, uKind.x); /* 冠隙压暗，远看成林 */ g = mix(g, g * vec3(1.18, 1.05, 0.7), smoothstep(0.55, 0.9, m3) * 0.6);
       vec3 gd = vec3(t.x, 0.0, t.y) * mix(1.35, 0.5, uKind.x);
@@ -138,7 +148,7 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
   float wt = uWet * step(0.0, y) * (1.0 - sn); col *= 1.0 - 0.38 * wt; rough = mix(rough, rough * 0.55, wt * (0.5 + 0.5 * up));
   // 岸线湿带：干湿交界收得窄，贴水处近乎镜面
   float wb = wetL * (1.0 - under) * (1.0 - sn * 0.7); col *= mix(1.0, 0.5, wb); rough = mix(rough, 0.17, wb * wb * 0.9); n = normalize(mix(n, N, wb * (1.0 - rockW) * 0.6)); col *= mix(1.0, 0.72, under);
-  if (uRimH.b > 0.0 && y > 0.0) { float rm = 1.0 - max(dot(n, normalize(uCam - p)), 0.0); o.e += uRimH * rm * rm * rm * (0.25 + 0.75 * max(up, 0.0)); } // 静海：冷银轮廓光，与植被同一个数
+  if (uRimH.b > 0.0 && y > 0.0) { float rm = 1.0 - max(dot(n, normalize(uCam - p)), 0.0); o.e += uRimH * rm * rm * rm * (0.25 + 0.75 * max(up, 0.0)); } // 静海：冷紫轮廓光，与植被同一个数
   o.c = max(col, 0.0); o.r = clamp(rough, 0.05, 1.0); o.n = n; o.ao = aux.x * mix(1.0, 0.65 + 0.6 * hh, 0.7); return o; }
 `;
 const NORMAL = 'normal = normalize((viewMatrix * vec4(land.n, 0.0)).xyz);', EMIT = 'totalEmissiveRadiance += land.e;';
@@ -163,12 +173,12 @@ function sunHook(m: THREE.Material): void {
   m.customProgramCacheKey = () => key + '|sun';
 }
 export function groundMaterial(u: LandUniforms, detail: 0 | 1, coarse: boolean, cell: number, org: number, tn: number, gn: number): { mat: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial } {
-  const o: PatchOpts = { caustics: true, uniforms: u, vertPars: vertPars(coarse, cell, org), vert: `transformed = landPos(position.xz); vTl = vec4(iB.xy * CELLM + ORGM, iB.zw); vPi = iB.w;`,
+  const o: PatchOpts = { uniforms: u, vertPars: vertPars(coarse, cell, org), vert: `transformed = landPos(position.xz); vTl = vec4(iB.xy * CELLM + ORGM, iB.zw); vPi = iB.w;`,
     fragPars: `#define LAND_MONO 0\n#define LAND_DETAIL ${detail}\nflat varying vec4 vTl; flat varying float vPi; uniform sampler2DArray uTile; uniform sampler2D uGlob;\n${FN}`,
     frag: `gX = dFdx(vWp); gY = dFdy(vWp); vec4 mp; vec2 tuv = (vWp.xz - vTl.xy) / ${cell.toFixed(4)};
       if (vTl.z >= 0.0 && all(greaterThan(tuv, vec2(0.0))) && all(lessThan(tuv, vec2(512.0)))) mp = textureGrad(uTile, vec3((tuv + 0.5) / 513.0, vTl.z), gX.xz / ${(cell * 513).toFixed(3)}, gY.xz / ${(cell * 513).toFixed(3)}); else mp = textureGrad(uGlob, ((vWp.xz - ${org.toFixed(2)}) / ${(cell * 4).toFixed(4)} + 0.5) / ${gn.toFixed(1)}, gX.xz / ${(cell * 4 * gn).toFixed(2)}, gY.xz / ${(cell * 4 * gn).toFixed(2)});
       vec3 mN = vec3(mp.x * 2.0 - 1.0, 0.0, mp.y * 2.0 - 1.0); mN.y = sqrt(max(0.02, 1.0 - dot(mN.xz, mN.xz)));
-      Srf land = surface(vWp, normalize(mN), vec4(mp.z, 0.0, 0.0, 0.0), 0, int(vPi + 0.5), mp.w); diffuseColor.rgb = land.c; roughnessFactor = land.r; float landSun = farSun(vWp, mN);`,
+      Srf land = surface(vWp, normalize(mN), vec4(mp.z, 0.0, 0.0, 0.0), 0, int(vPi + 0.5), mp.w); diffuseColor.rgb = land.c; roughnessFactor = land.r; float landSun = farSun(vWp, mN) * causticNet(vWp);`,
     fragNormal: NORMAL, fragEmissive: EMIT };
   void tn; const mat = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 1 }), o); sunHook(mat);
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
@@ -177,10 +187,10 @@ export function groundMaterial(u: LandUniforms, detail: 0 | 1, coarse: boolean, 
   return { mat, depth };
 }
 export function monoMaterial(u: LandUniforms, detail: 0 | 1): THREE.MeshStandardMaterial {
-  const m = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), { caustics: true, uniforms: u,
+  const m = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), { uniforms: u,
     vertPars: 'attribute vec4 aux; varying vec4 vAux; varying vec3 vMN;', vert: 'vAux = aux; vMN = mat3(batchingMatrix) * normal;',
     fragPars: `#define LAND_MONO 1\n#define LAND_DETAIL ${detail}\nvarying vec4 vAux; varying vec3 vMN;\n${FN}`,
-    frag: `gX = dFdx(vWp); gY = dFdy(vWp); int cw = int(vAux.w * 255.0 / 16.0 + 0.5); vec3 mN = normalize(vMN); Srf land = surface(vWp, mN, vAux, cw / 2, cw % 2, 0.0); diffuseColor.rgb = land.c; roughnessFactor = land.r; float landSun = farSun(vWp, mN);`,
+    frag: `gX = dFdx(vWp); gY = dFdy(vWp); int cw = int(vAux.w * 255.0 / 16.0 + 0.5); vec3 mN = normalize(vMN); Srf land = surface(vWp, mN, vAux, cw / 2, cw % 2, 0.0); diffuseColor.rgb = land.c; roughnessFactor = land.r; float landSun = farSun(vWp, mN) * causticNet(vWp);`,
     fragNormal: NORMAL, fragEmissive: EMIT });
   sunHook(m); return m;
 }

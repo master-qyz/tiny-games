@@ -96,6 +96,7 @@ void main() { vec3 Lloc = vec3(0.0);
   // ── 浪尖透光 ──
   float back = pow(max(dot(-V, uSunDir), 0.0), 4.0) * smoothstep(0.09, 0.2, uSunDir.y) + uFlash * 0.8, hs = sat(vQ.w / max(uSwB[2].w * 0.55, 0.2)), steep = sat(length(sl) * 1.1), nv1 = 1.0 - NV;
   body += uSss * ((uSunCol * cs + uFlash * 2.0) * back * hs * nv1 * nv1 * 0.55 + Lw * (0.05 * hs + 0.12 * steep * hs));
+  if (uSea.z > 12.0) { float tk = smoothstep(12.0, 22.0, uSea.z), cr = smoothstep(0.25, 0.95, vQ.w / max(uSwB[2].w * 0.5, 0.4) + 0.35 * steep), fv = pow(1.0 - abs(V.y), 3.0); body += uSss * Lw * tk * (cr * cr * (0.30 + 0.75 * nv1) * (0.55 + 0.9 * steep) + 0.10 * steep) * (0.35 + 0.65 * fv); } // 大浪的浪头薄，整片天光从背面透过来：没有太阳也得是亮青的
   float bs = dist < 120.0 ? nearShadow(vP, vec3(0.0, 1.0, 0.0)) : 1.0; body *= 0.55 + 0.45 * bs; // 船影只压散射项
   // ── 白沫 ──
   vec2 sh = shoreAt(p0); float fc = 0.0, fs = 0.0, wet = 0.0;
@@ -125,8 +126,8 @@ void main() { vec3 Lloc = vec3(0.0);
   float cov = sat((fc * A + ft + fs + wk) * (1.0 - ice)), fw = 0.16 + 0.34 * sat(foot * 0.45), fh, fm2 = foamMask(p0 + (vP.xz - p0) * 0.3, cov, fw, fh);
   body += uSss * Lw * 0.2 * sat(cov * 0.8 + (fld.r * 0.9 + fld.b * 0.55) * (1.0 - 0.85 * uSea.y * uSea.y) + boil * 0.4); // 沫下气泡让水发亮发青
   // ── 反射 ──
-  float NVr = max(dot(N, V), 0.0); vec3 Nr = normalize(N + vec3(V.x, 0.0, V.z) * sig * 0.95 * (1.0 - NVr)); vec3 R = reflect(-V, Nr); R.y = abs(R.y) + 0.004; R = normalize(R);
-  float F = 0.02 + 0.98 * pow(1.0 - NVr, 5.0 * exp(-2.69 * sig)) / (1.0 + 22.7 * pow(sig, 1.5)); float rough = clamp(max(sqrt(alpha) * 0.72, 0.21 * calmK), 0.0, 0.8); // 有风的海面倒影总要糊一点：云的硬边照进来就成了一块块补丁
+  float NVr = max(dot(N, V), 0.0); float sg2 = max(sig, 0.105 * (1.0 - uSea.y) * smoothstep(12.0, 120.0, dist)); vec3 Nr = normalize(N + vec3(V.x, 0.0, V.z) * sg2 * 0.95 * (1.0 - NVr)); vec3 R = reflect(-V, Nr); R.y = abs(R.y) + 0.004; R = normalize(R);
+  float F = 0.02 + 0.98 * pow(1.0 - NVr, 5.0 * exp(-2.69 * sg2)) / (1.0 + 22.7 * pow(sg2, 1.5)); // 再平的海远处也有浪坡朝着人：照进来的是高处更蓝的天，不是天边那条白。少了这一下，风小的上午整片海发白 float rough = clamp(max(sqrt(alpha) * 0.72, 0.21 * calmK), 0.0, 0.8); // 有风的海面倒影总要糊一点：云的硬边照进来就成了一块块补丁
   vec3 refl = skyRefl(R, rough); F *= uRamp.z * (1.0 - uRamp.w * 0.62 * (1.0 - smoothstep(2.0, 13.0, vM.w))); // 潟湖的浅水压住反光，见底才是卖点
   if (uPlanarK > 0.0) { vec2 ps = slr + (sl - slr) * 0.35; vec4 pl = planar(vP, normalize(vec3(-ps.x * 2.6, 1.0, -ps.y * 2.6))); refl = mix(refl, pl.rgb * (1.0 + clamp(dot(ps, V.xz) * 5.0, -0.45, 0.8)), pl.a); } // 坡度放大两倍多，招牌的倒影才会碎成一截一截的光带 // 平面反射只在黑夜的海里开，开了就不再走屏幕空间那一套
 #if SSR > 0

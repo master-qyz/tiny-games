@@ -6,7 +6,7 @@ import type { AudioApi } from '../audio/api';
 import type { LiveString } from './string';
 export type Pt = [x: number, y: number, visible: number];
 export interface TouchState { lean: [number, number]; reel: boolean; give: boolean; amt: number; strike: boolean; strikeAt: number; skill: 0 | 1 | 2 | 3 | 4 | 5; bait: boolean; throttle: number; steer: number; act: string | null; /** 「顿」正按着（长按代替连点用） */ held?: boolean; /** 航行：手指正拉着帆位杆 */ haul?: boolean; /** 航行：空白处拖过的像素与两指开合（等同滚轮格数），读后清零 */ look?: [number, number]; pinch?: number }
-export type PanelId = 'fishshop' | 'gear' | 'forge' | 'school' | 'soul' | 'loadout' | 'ship' | 'dex' | 'quest' | 'board' | 'chart' | 'home' | 'pond' | 'expedition' | 'records' | 'settings' | 'pause' | 'save' | 'help' | 'calib' | 'look';
+export type PanelId = 'fishshop' | 'gear' | 'forge' | 'school' | 'soul' | 'loadout' | 'ship' | 'dex' | 'quest' | 'board' | 'chart' | 'home' | 'pond' | 'expedition' | 'records' | 'settings' | 'pause' | 'save' | 'help' | 'calib' | 'look' | 'soundcheck' | 'lang' | 'pads';
 export interface DialogLine {
   who?: string; text: string; mood?: string; choices?: string[];
   /** 与 choices 一一对应：给出字符串即「不可选」，灰着并写明原因，点了只会摇头 */ offs?: (string | null | undefined)[];
@@ -137,6 +137,6 @@ export interface PanelCtx {
   close(): void;
 }
 /** 工厂返回值：全部可选。key 返回 true 表示已处理该键（在框架导航之前调用） */
-export interface PanelView { size?: PanelSize; /** 遮住场景的墨有多浓，0~1，缺省 .84 */ veil?: number; tick?(dt: number): void; key?(code: string): boolean | void; refresh?(): void; close?(): void }
+export interface PanelView { size?: PanelSize; /** 遮住场景的墨有多浓，0~1，缺省 .84 */ veil?: number; tick?(dt: number): void; key?(code: string): boolean | void; /** 按返回（左上角、Esc、B）先问它：true 表示面板自己退了一层，不关 */ back?(): boolean; refresh?(): void; close?(): void }
 export type PanelFactory = (c: PanelCtx) => PanelView | void;
 export type { FishLook, SpeciesId };
