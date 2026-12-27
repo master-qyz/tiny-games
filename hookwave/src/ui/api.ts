@@ -97,6 +97,8 @@ export interface UiSettings {
   haptic: boolean;
   /** 大面积闪光：soft 压到四分之一并去掉色散，off 全关。系统开了减弱动态时缺省 soft */ flashes: 'full' | 'soft' | 'off';
   units: 'metric' | 'imperial';
+  /** 键位重设：动作 id → KeyboardEvent.code，见 ui/keymap.ts；没有的用缺省 */ keys?: Partial<Record<string, string>>;
+  /** 触屏布局：控件 id → [右移, 下移（单位 = 布局的 k 像素）, 缩放]，见 ui/touch-edit.ts */ pads?: Partial<Record<string, [dx: number, dy: number, scale: number]>>;
 }
 export type Device = 'keys' | 'mouse' | 'pad' | 'touch';
 export interface UnlockInfo { title: string; text?: string; icon?: string; /** 标题上方的小标，如 'LEVEL 8' */ tag?: string; big?: boolean; /** 往盒子里放一段 3 秒演示，返回每帧更新 */ demo?: (box: HTMLElement) => ((dt: number) => void) | void }

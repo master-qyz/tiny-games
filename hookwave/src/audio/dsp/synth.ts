@@ -49,34 +49,34 @@ type M = (m: number) => Gen<Sample>;
 /** 超级锯齿：七把锯齿铺满左右 */
 export const saw: M = (m) => syn({ midi: m, pre: 0.12, loop: 1.6, v: [...uni(7, 13, 0.9), { k: 'saw', s: -12, g: 0.22 }], fc: () => 11500, hp: mtof(m) * 0.62, loud: -18 });
 /** 和弦垫：暗、宽、会慢慢流动 */
-export const pad: M = (m) => syn({ midi: m, sr: 32000, pre: 0.4, loop: 2.6, v: [...uni(6, 9, 1), { k: 'tri', g: 0.35 }, { k: 'tri', s: 12, c: 4, g: 0.14 }], fc: () => 1250 * key(m, 0.45), q: 0.7, loud: -19 });
+export const pad: M = (m) => syn({ midi: m, sr: 22050, pre: 0.4, loop: 2.6, v: [...uni(6, 9, 1), { k: 'tri', g: 0.35 }, { k: 'tri', s: 12, c: 4, g: 0.14 }], fc: () => 1250 * key(m, 0.45), q: 0.7, loud: -19 });
 /** 合奏弦：脉冲波，比垫亮，八十年代那口气 */
-export const str: M = (m) => syn({ midi: m, sr: 32000, pre: 0.3, loop: 2.6, v: [...uni(4, 8, 1, 'pul'), ...uni(3, 11, 0.7, 'saw', 0.7)], fc: () => 3200 * key(m, 0.3), hp: mtof(m) * 0.7, vib: [5.1, 5, 0.2], loud: -19 });
+export const str: M = (m) => syn({ midi: m, sr: 24000, pre: 0.3, loop: 2.6, v: [...uni(4, 8, 1, 'pul'), ...uni(3, 11, 0.7, 'saw', 0.7)], fc: () => 3200 * key(m, 0.3), hp: mtof(m) * 0.7, vib: [5.1, 5, 0.2], loud: -19 });
 /** 玻璃气垫 */
-export const air: M = (m) => syn({ midi: m, sr: 32000, pre: 0.5, loop: 2.2, v: [{ k: 'sin', g: 1 }, { k: 'sin', c: 5, g: 0.6, p: 0.8 }, { k: 'sin', s: 12, c: -4, g: 0.24, p: -0.8 }, { k: 'sin', s: 19, c: 3, g: 0.1, p: 0.5 }, { k: 'sin', s: 24, c: -6, g: 0.05, p: -0.5 }], breath: [0.1, Math.min(6000, mtof(m) * 3), 2.5], vib: [4.2, 4, 0.2], loud: -19 });
+export const air: M = (m) => syn({ midi: m, sr: 24000, pre: 0.5, loop: 2.2, v: [{ k: 'sin', g: 1 }, { k: 'sin', c: 5, g: 0.6, p: 0.8 }, { k: 'sin', s: 12, c: -4, g: 0.24, p: -0.8 }, { k: 'sin', s: 19, c: 3, g: 0.1, p: 0.5 }, { k: 'sin', s: 24, c: -6, g: 0.05, p: -0.5 }], breath: [0.1, Math.min(6000, mtof(m) * 3), 2.5], vib: [4.2, 4, 0.2], loud: -19 });
 /** 独奏铅音：两把锯齿加低八度方波，颤音晚一点进来 */
-export const lead: M = (m) => syn({ midi: m, pre: 0.55, loop: 1.4, v: [{ k: 'saw', c: -6, g: 0.7, p: -0.25 }, { k: 'saw', c: 6, g: 0.7, p: 0.25 }, { k: 'sqr', s: -12, g: 0.3 }], fc: (t) => (2600 + 3400 * xp(-t / 0.09)) * key(m, 0.5, 69), q: 1.3, drive: 1.3, vib: [5.6, 16, 0.22], loud: -18 });
+export const lead: M = (m) => syn({ midi: m, sr: 32000, pre: 0.55, loop: 1.4, v: [{ k: 'saw', c: -6, g: 0.7, p: -0.25 }, { k: 'saw', c: 6, g: 0.7, p: 0.25 }, { k: 'sqr', s: -12, g: 0.3 }], fc: (t) => (2600 + 3400 * xp(-t / 0.09)) * key(m, 0.5, 69), q: 1.3, drive: 1.3, vib: [5.6, 16, 0.22], loud: -18 });
 /** 方波铅音 */
-export const sqr: M = (m) => syn({ midi: m, pre: 0.4, loop: 1.2, v: [{ k: 'pul', c: -4, g: 0.8, p: -0.3 }, { k: 'pul', c: 4, g: 0.8, p: 0.3 }], fc: (t) => 4200 + 3800 * xp(-t / 0.05), q: 0.9, vib: [6, 12, 0.2], loud: -19 });
+export const sqr: M = (m) => syn({ midi: m, sr: 32000, pre: 0.4, loop: 1.2, v: [{ k: 'pul', c: -4, g: 0.8, p: -0.3 }, { k: 'pul', c: 4, g: 0.8, p: 0.3 }], fc: (t) => 4200 + 3800 * xp(-t / 0.05), q: 0.9, vib: [6, 12, 0.2], loud: -19 });
 /** 口哨：正弦加气声 */
-export const whis: M = (m) => syn({ midi: m, sr: 32000, pre: 0.6, loop: 1.6, v: [{ k: 'sin', g: 1 }, { k: 'sin', s: 12, g: 0.12 }, { k: 'tri', c: 6, g: 0.3, p: 0.6 }], breath: [0.34, mtof(m) * 1.01, 6], hit: [0.5, mtof(m) * 1.5, 1.2, 0.03], bend: (t) => -0.7 * xp(-t / 0.045), vib: [5.2, 17, 0.28], loud: -18 });
+export const whis: M = (m) => syn({ midi: m, mono: true, sr: 32000, pre: 0.6, loop: 1.6, v: [{ k: 'sin', g: 1 }, { k: 'sin', s: 12, g: 0.12 }, { k: 'tri', c: 6, g: 0.3, p: 0.6 }], breath: [0.34, mtof(m) * 1.01, 6], hit: [0.5, mtof(m) * 1.5, 1.2, 0.03], bend: (t) => -0.7 * xp(-t / 0.045), vib: [5.2, 17, 0.28], loud: -18 });
 /** 合成铜管：滤波器慢半拍张开 */
-export const brs: M = (m) => syn({ midi: m, pre: 0.6, loop: 1.6, v: [...uni(4, 8, 0.7), { k: 'saw', s: -12, g: 0.35 }], fc: (t) => (500 + 2900 * (1 - xp(-t / 0.045)) * (0.55 + 0.45 * xp(-t / 0.22))) * key(m, 0.5), q: 1, bend: (t) => -0.35 * xp(-t / 0.04), vib: [5.2, 7, 0.3], loud: -17.5 });
+export const brs: M = (m) => syn({ midi: m, sr: 32000, pre: 0.6, loop: 1.6, v: [...uni(4, 8, 0.7), { k: 'saw', s: -12, g: 0.35 }], fc: (t) => (500 + 2900 * (1 - xp(-t / 0.045)) * (0.55 + 0.45 * xp(-t / 0.22))) * key(m, 0.5), q: 1, bend: (t) => -0.35 * xp(-t / 0.04), vib: [5.2, 7, 0.3], loud: -17.5 });
 /** 风琴 */
-export const org: M = (m) => syn({ midi: m, sr: 32000, pre: 0.12, loop: 1.4, v: [{ k: 'org', g: 0.8, p: -0.3 }, { k: 'org', c: 5, g: 0.5, p: 0.5 }], hit: [0.4, 2300, 1, 0.004], loud: -18 });
+export const org: M = (m) => syn({ midi: m, mono: true, sr: 32000, pre: 0.12, loop: 1.4, v: [{ k: 'org', g: 0.8, p: -0.3 }, { k: 'org', c: 5, g: 0.5, p: 0.5 }], hit: [0.4, 2300, 1, 0.004], loud: -18 });
 // ── 人声切片 ──
 const VOW: Record<string, [number, number, number][]> = { ah: [[790, 110, 1], [1240, 140, 0.62], [2700, 260, 0.26], [3600, 320, 0.13]], oh: [[500, 90, 1], [880, 120, 0.55], [2600, 260, 0.12], [3400, 320, 0.06]], oo: [[350, 80, 1], [760, 110, 0.35], [2500, 280, 0.05]], eh: [[560, 100, 1], [1850, 170, 0.55], [2650, 260, 0.35], [3700, 320, 0.14]] };
 /** 共振峰波表：谐波幅度直接读元音的包络，不用真的过滤波器 */
 const vow = (v: string) => (f: number, sr: number) => { const F = VOW[v]!, fq = Math.round(Math.log2(f) * 24) / 24, fr = Math.pow(2, fq); return table('v' + v + fq.toFixed(2), Math.max(2, Math.floor(Math.min(sr * 0.45, 9000) / f)), (k) => { let a = 0.02; const x = fr * k; for (const [c, w, g] of F) a += g / (1 + Math.pow((x - c) / w, 2)); return a / Math.pow(k, 0.35); }); };
 export const vox: M = (m) => syn({ midi: m, sr: 32000, pre: 0.5, loop: 1.5, v: [{ k: 'saw', g: 1 }, { k: 'saw', c: 9, g: 0.5, p: 0.8 }, { k: 'saw', c: -9, g: 0.5, p: -0.8 }], tab: vow('ah'), tab2: [vow('oo'), 0.075], breath: [0.05, 3400, 0.8], hit: [0.22, 2600, 0.7, 0.012], bend: (t) => -1.6 * xp(-t / 0.028), vib: [5.4, 15, 0.25], hp: mtof(m) * 0.7, loud: -18 });
-export const voh: M = (m) => syn({ midi: m, sr: 32000, pre: 0.5, loop: 1.7, v: [{ k: 'saw', g: 1 }, { k: 'saw', c: 7, g: 0.5, p: 0.7 }, { k: 'saw', c: -7, g: 0.5, p: -0.7 }], tab: vow('oh'), tab2: [vow('eh'), 0.11], breath: [0.06, 2900, 0.8], bend: (t) => 0.9 * xp(-t / 0.04), vib: [5, 13, 0.25], hp: mtof(m) * 0.7, loud: -18 });
-export const choir: M = (m) => syn({ midi: m, sr: 32000, pre: 0.5, loop: 2.2, v: uni(6, 15, 1), tab: vow('ah'), tab2: [vow('oh'), 0.4], breath: [0.05, 3000, 0.6], vib: [4.9, 9, 0.1], loud: -18.5 });
+export const voh: M = (m) => syn({ midi: m, mono: true, sr: 32000, pre: 0.5, loop: 1.7, v: [{ k: 'saw', g: 1 }, { k: 'saw', c: 7, g: 0.5, p: 0.7 }, { k: 'saw', c: -7, g: 0.5, p: -0.7 }], tab: vow('oh'), tab2: [vow('eh'), 0.11], breath: [0.06, 2900, 0.8], bend: (t) => 0.9 * xp(-t / 0.04), vib: [5, 13, 0.25], hp: mtof(m) * 0.7, loud: -18 });
+export const choir: M = (m) => syn({ midi: m, sr: 24000, pre: 0.5, loop: 2.2, v: uni(6, 15, 1), tab: vow('ah'), tab2: [vow('oh'), 0.4], breath: [0.05, 3000, 0.6], vib: [4.9, 9, 0.1], loud: -18.5 });
 // ── 低音 ──
 export const sub: M = (m) => syn({ midi: m, sr: 22050, pre: 0.1, loop: 1, mono: true, v: [{ k: 'sin', g: 1 }, { k: 'tri', g: 0.35 }, { k: 'sin', s: 12, g: 0.14 }], drive: 1.2, loud: -20 });
 /** 多普勒低音：两组失谐锯齿互相打架 */
-export const rees: M = (m) => syn({ midi: m, sr: 32000, pre: 0.2, loop: 2.4, v: [{ k: 'saw', c: -17, g: 0.7, p: -0.7 }, { k: 'saw', c: 15, g: 0.7, p: 0.7 }, { k: 'saw', c: 2, g: 0.5 }, { k: 'sin', g: 0.9 }], fc: (t) => 620 + 1500 * xp(-t / 0.06), q: 1.1, drive: 1.8, loud: -17.5 });
+export const rees: M = (m) => syn({ midi: m, mono: true, sr: 24000, pre: 0.2, loop: 2.4, v: [{ k: 'saw', c: -17, g: 0.7, p: -0.7 }, { k: 'saw', c: 15, g: 0.7, p: 0.7 }, { k: 'saw', c: 2, g: 0.5 }, { k: 'sin', g: 0.9 }], fc: (t) => 620 + 1500 * xp(-t / 0.06), q: 1.1, drive: 1.8, loud: -17.5 });
 /** 滚动锯齿低音：滤波包络收得快 */
-export const sbas: M = (m) => syn({ midi: m, sr: 32000, pre: 0.4, loop: 2.4, v: [{ k: 'saw', c: -5, g: 0.6, p: -0.2 }, { k: 'saw', c: 5, g: 0.6, p: 0.2 }, { k: 'sqr', g: 0.22 }, { k: 'sin', g: 0.7 }], fc: (t) => 380 + 2300 * xp(-t / 0.07), q: 1.5, four: true, drive: 1.3, loud: -17 });
+export const sbas: M = (m) => syn({ midi: m, mono: true, sr: 24000, pre: 0.4, loop: 2.4, v: [{ k: 'saw', c: -5, g: 0.6, p: -0.2 }, { k: 'saw', c: 5, g: 0.6, p: 0.2 }, { k: 'sqr', g: 0.22 }, { k: 'sin', g: 0.7 }], fc: (t) => 380 + 2300 * xp(-t / 0.07), q: 1.5, four: true, drive: 1.3, loud: -17 });
 /** FM 咆哮低音 */
 export function* fmb(m: number): Gen<Sample> {
   const sr = 32000, pre = 0.3, loop = 1.2, cyc = Math.round(mtof(m) * loop), T = Math.round(cyc / mtof(m) * sr) / sr, f = cyc / T, n = Math.ceil((pre + T + 0.02) * sr), L = new Float32Array(n), R = new Float32Array(n), w = TAU * f / sr; let fb = 0;
@@ -103,7 +103,7 @@ function* fm(o: Fm): Gen<Sample> {
 /** 电钢琴：一比一的身子，加一声高频音叉 */
 export const ep: M = (m) => fm({ midi: m, sr: 32000, dur: 2.6, ops: [[1, 1, (t) => (0.9 + 0.5 * xp(-t / 0.3)) * key(m, -0.35) * xp(-t / 1.4)], [1, 14, (t) => 0.32 * xp(-t / 0.09) * key(m, -0.6), 0.4]], amp: (t) => 0.75 * xp(-t / 0.95) + 0.25 * xp(-t / 0.2), trem: [4.6, 0.16], loud: -17.5, hit: [0.1, 900, 0.9, 0.01] });
 /** 铃：不成整数的调制比 */
-export const bel: M = (m) => fm({ midi: m, dur: 2, ops: [[1, 3.5, (t) => 1.5 * xp(-t / 0.35) * key(m, -0.5, 72)], [2, 7.02, (t) => 0.8 * xp(-t / 0.12), 0.24]], amp: (t) => 0.6 * xp(-t / 0.55) + 0.4 * xp(-t / 0.14), loud: -19, spread: 0.0012 });
+export const bel: M = (m) => fm({ midi: m, sr: 32000, dur: 2, ops: [[1, 3.5, (t) => 1.5 * xp(-t / 0.35) * key(m, -0.5, 72)], [2, 7.02, (t) => 0.8 * xp(-t / 0.12), 0.24]], amp: (t) => 0.6 * xp(-t / 0.55) + 0.4 * xp(-t / 0.14), loud: -19, spread: 0.0012 });
 /** 热带拨奏：木琴的身子、合成器的皮 */
 export function* mar(m: number): Gen<Sample> {
   const sr = 44100, n = Math.floor(1.1 * sr), f = mtof(m), L = new Float32Array(n), R = new Float32Array(n), k = key(m, -0.6);
@@ -115,7 +115,7 @@ export const plk: M = (m) => syn({ midi: m, dur: 0.95, v: [...uni(5, 10, 0.85), 
 export const acd: M = (m) => syn({ midi: m, sr: 32000, dur: 0.55, mono: true, v: [{ k: 'saw', g: 1 }], fc: (t) => (260 + 2900 * xp(-t / 0.085)) * key(m, 0.3, 45), q: 6.5, drive: 2.2, amp: (t) => xp(-t / 0.24), hp: 60, loud: -17 });
 /** 清音电吉他：拨弦模型加拾音器的鼻音 */
 function* pluckStr(m: number, dur: number, t60: number, bright: number, mute: number): Gen<Sample> {
-  const sr = 44100, n = Math.floor(dur * sr), f = mtof(m), r = new Rand(m * 3 + 1), out = [new Float32Array(n), new Float32Array(n)];
+  const sr = 32000, n = Math.floor(dur * sr), f = mtof(m), r = new Rand(m * 3 + 1), out = [new Float32Array(n), new Float32Array(n)];
   for (let c = 0; c < 2; c++) {
     const P = sr / (f * (1 + (c ? 0.0009 : -0.0009))) - mute, l = Math.floor(P), fr = P - l, M = l + 1, e = new Float32Array(M), d = new Float32Array(M), X = out[c]!, off = Math.floor(l * 0.17), g = Math.pow(0.001, 1 / (f * t60)); let z = 0, lp = 0, dc = 0, w = 0;
     for (let i = 0; i < M; i++) { lp += (r.bi() - lp) * bright; e[i] = lp; } for (let i = 0; i < M; i++) { d[i] = e[i]! - e[(i + off) % M]!; dc += d[i]! / M; } for (let i = 0; i < M; i++) d[i]! -= dc; // 拨点在弦长六分之一处

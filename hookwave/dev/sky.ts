@@ -1,5 +1,5 @@
 // 天空与后期预览。参数：r 海域 t 时刻 wx 天气 q 画质；yaw,pitch 镜头朝向（度，yaw 0 朝北、正为向左）；look=sun|moon|anti 自动对准日月；
-// bolt=1 定格在一道闪电上；isle=0 去掉垫底的岛；dof=对焦米数；run=秒 先空跑一段；leak=1 反复切画质测泄漏（__leak）；cloud rain fog snow ash aurora 可直接覆写。
+// bolt=1 定格在一道闪电上；isle=0 去掉垫底的岛；dof=对焦米数；run=秒 先空跑一段；leak=1 反复切画质测泄漏（__leak）；card=1 灰卡读数，envi=倍率 缩放环境贴图；cloud rain fog snow ash aurora 可直接覆写。
 import { P, bench, num, region } from './harness';
 import { createSky } from '../src/render/sky/index';
 import { sunMoon, weatherLook } from '../src/world/env';
@@ -34,6 +34,7 @@ b.onFrame((f) => sky.update(env, f));
 const w = globalThis as unknown as Record<string, unknown>; w.__sky = sky;
 // 定格闪电：先跑到回击最亮的一瞬
 if (P.has('bolt')) { let k = 0; b.onFrame(() => { if (k++ === 0) sky.bolt(...(P.has('bx') ? [num('bx', 0), num('bz', -900)] as const : [-Math.sin(yaw - 0.16) * 1100, -Math.cos(yaw - 0.16) * 1100] as const)); }); }
+if (P.has('envi')) engine.addPre(41, () => { engine.scene.environmentIntensity *= num('envi', 1); }); // 量环境光占比：0 时阴影里剩下的就不是天给的
 if (P.has('meteor')) { let k = 0; b.onFrame(() => { if (k++ === 0) sky.meteor(); }); }
 w.__leak = () => { const st = () => { const i = engine.renderer.info; return [i.memory.textures, i.memory.geometries, i.programs?.length ?? 0]; }, o: unknown[] = []; for (let r = 0; r < 4; r++) { for (const q of ['low', 'high', 'mid'] as QualityLevel[]) { engine.setQuality(q); engine.renderScale = 0.6 + 0.1 * r; engine.resize(480 + r * 16, 270); engine.render(0.03); engine.render(0.03); } o.push(st()); } sky.dispose(); engine.render(0.03); o.push(['disposed', ...st()]); return o; };
 if (P.has('run')) (w.__frames as (n: number, d: number) => void)(Math.round(num('run', 1) * 30), 1 / 30);

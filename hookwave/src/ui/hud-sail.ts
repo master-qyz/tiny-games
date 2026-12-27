@@ -1,74 +1,94 @@
-// 航行、抛竿、港口三个 HUD。航行像一张摊在画面边缘的海图注记：上缘罗盘带，左下船况，其余留给海。
-import type { HarborHudInfo, CastHudInfo, SailHudInfo, UiSettings, UiApi } from './api';
-import type { AudioApi } from '../audio/api';
+// 航行 HUD 与右上角常用钮。左上一块写「在哪、什么时候、多深」，正中一根弦当罗盘，右下油门滑轨挂着速度，旁边是唯一的大键。
+// 抛竿在 hud-cast.ts，港口在 hud-harbor.ts，从这里转出，index.ts 不必改。
+import type { SailHudInfo, UiSettings } from './api';
 import type { Progress } from '../sim/progress/api';
 import { clamp, damp, wrapPi } from '../core/math';
-import { SPECIES_MAP } from '../data/species';
-import { clock, cls, empty, h, num, shichen, sty, svg, txt } from './dom';
-import { icon } from './icons';
-import { faceSvg } from './portrait';
-import { npc } from './dialog';
-import { fishSvg } from './portrait-fish';
-import { C, KAI, fit, inkText, type View } from './theme';
+import { GEARS } from '../world/sail';
+import { T, t } from '../i18n';
+import { clock, cls, depthText, empty, h, num, sty, txt } from './dom';
+import { btn, cap, gl, rich } from './dom-kit';
+import { icon, iconPath } from './icons';
+import { keyName } from './keymap';
+import { strings } from './string';
+import { C, F, fit, inkText, type View } from './theme';
 import type { Layout, Touch } from './touch';
-import type { StringView } from './hud-string';
 import './hud-sail.css';
-const WX: Record<string, string> = { clear: '晴', cloudy: '多云', mist: '雾', rain: '雨', storm: '风暴', snow: '雪', aurora: '极光', ash: '落灰', still: '无风' };
+export { CastHud } from './hud-cast'; export { HarborHud } from './hud-harbor';
+
+export const WX: Record<string, string> = { clear: t('Clear|~weather'), cloudy: t('Cloudy|~weather'), mist: t('Fog|~weather'), rain: t('Rain|~weather'), storm: t('Storm|~weather'), snow: t('Snow|~weather'), aurora: t('Aurora|~weather'), ash: t('Ashfall|~weather'), still: t('Calm|~weather') };
+/** 天气图标：晴夜用月亮 */
+export const wxIcon = (w: string, time: number) => icon(w === 'clear' && (time < 5.5 || time > 19) ? 'moon' : w);
 const MARK: Record<string, string> = { zone: 'fish', harbor: 'dock', quest: 'quest', birds: 'bird', shadow: 'fish', bottle: 'bottle', crate: 'crate', lord: 'crown', giant: 'crown', whale: 'fish', home: 'home', pin: 'pin' };
-const KEY: Record<string, string> = { cast: '空格', dock: 'F', map: 'M', eye: 'V', anchor: 'X', bag: 'B', quest: 'J', dex: 'G', pause: 'Esc', reelin: 'R' };
-/** 风级：蒲福 */
-const beaufort = (v: number) => { const i = [0.3, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17.2, 20.8, 24.5].findIndex((x) => v < x); return i < 0 ? 10 : i; };
+/** 罗盘只放三类：主线、自己插的标记与去处、最近的鱼群。同一类只留最近的一个 */
+const KIND: Record<string, string> = { zone: 'fish', birds: 'fish', shadow: 'fish', whale: 'fish', harbor: 'port', home: 'port', pin: 'pin', lord: 'big', giant: 'big', quest: 'quest', bottle: 'quest', crate: 'quest' };
+type Mark = SailHudInfo['markers'][number] & { d: number; a: number };
+export function pickMarks(i: Pick<SailHudInfo, 'x' | 'z' | 'yaw' | 'markers'>): Mark[] {
+  const best = new Map<string, Mark>(); let n = 0;
+  for (const m of i.markers) { const dx = m.x - i.x, dz = m.z - i.z, d = Math.hypot(dx, dz), a = wrapPi(i.yaw - Math.atan2(-dx, -dz)), k = m.main ? `main${n++}` : KIND[m.kind] ?? 'quest', o = best.get(k); if (!o || d < o.d) best.set(k, { ...m, d, a }); }
+  return [...best.values()].sort((a, b) => +!!a.main - +!!b.main || b.d - a.d);
+}
+/** 触屏的提示由触控层画大键；次要的几颗仍由这里画 */
+const PAD: Record<string, string> = { cast: 'A' }, PADS = ['X', 'Y'];
+
 export class SailHud {
-  readonly el = h('div.hud.hud-sail'); private cv = h('canvas.tape'); private g!: CanvasRenderingContext2D; private w = 460; private k = 1; private dpr = 1; private L!: Layout;
-  private place_ = h('div.s-place'); private sub = h('div.s-sub'); private when = h('div.s-when', null, h('span.wx'), h('span.tm.n'), h('span.s-wd')); private windArrow = svg('<svg viewBox="0 0 24 24" class="ico wa"><path d="M12 20V4.500M12 4.500l-4.500 5M12 4.500l4.500 5"/></svg>');
-  private speed = h('div.s-speed', null, h('b.n'), h('span', null, '节')); private thr = h('div.s-thr', null, h('i'), h('u')); private depth = h('div.s-depth', null, icon('depth'), h('b.n'), h('span', null, '米深')); private hold = h('div.s-hold', null, icon('crate'), h('b.n')); private obj = h('div.s-obj', null, h('i'), h('span')); private hint = h('div.s-hint.over'); private pr = h('div.s-pr'); private prKey = ''; private wxKey = ''; private spd = 0; private depthS = 0;
-  constructor(private touch: Touch, private act: (a: string) => void) { this.el.append(h('div.s-top.over', null, this.cv, this.obj), h('div.s-left.over', null, this.place_, this.sub, this.when), h('div.s-low.over', null, h('div.s-row', null, this.thr, this.speed), h('div.s-row', null, this.depth, this.hold)), this.hint, this.pr); this.when.lastElementChild!.append(this.windArrow, h('span.wl')); }
-  place(L: Layout, v: View, set: UiSettings) { this.L = L; this.k = v.k; this.dpr = v.dpr; this.w = Math.max(200 * v.k, Math.min(460 * v.k, v.w - 2 * (336 * v.k + v.safe.r))); /* 右上那排按钮约 336，罗盘居中，两边都让开 */ this.g = fit(this.cv, this.w, 46 * v.k, v.dpr); cls(this.el, 'touching', L.touch); const low = this.el.querySelector<HTMLElement>('.s-low')!; low.style.cssText = L.touch ? `bottom:${v.h - L.stick.y + L.stick.r + 16}px;${set.lefty ? 'left:auto;right' : 'left'}:${(set.lefty ? v.safe.r : v.safe.l) + 22}px` : ''; }
+  readonly el = h('div.hud.hud-sail'); private cv = h('canvas.s-tape'); private g!: CanvasRenderingContext2D; private w = 460; private k = 1; private dpr = 1; private L!: Layout;
+  private place_ = h('div.s-place.tt.over'); private wx = h('span.s-wx'); private tm = h('b.n'); private windI = icon('up', 's-wa'); private wind = h('b.n'); private dep = h('b.n'); private hold = h('b.n'); private depE = h('span', null, icon('depth'), this.dep); private holdE = h('span', null, icon('crate'), this.hold);
+  private obj = h('div.s-obj', null, h('i', null, icon('quest')), h('b.tt.n'), h('span')); private hint = h('div.s-hint.over'); private pr = h('div.s-pr'); private prKey = ''; private wxKey = ''; private spd = 0; private depthS = 0; private objT = '';
+  private spdN = h('b.n'); private thr = h('div.s-thr', null, h('div.s-rail', null, h('u'), GEARS.map((g) => h('i', { style: { bottom: `${railOf(g) * 100}%` } }))), h('div.s-spd', null, this.spdN, h('small', null, t('kn|~knots, speed unit'))));
+  constructor(private touch: Touch, private act: (a: string) => void) {
+    this.el.append(h('div.floor'), this.cv, h('div.s-left', null, this.place_, h('div.s-bar', null, h('span', null, this.wx, this.tm), h('span', null, this.windI, this.wind), this.depE, this.holdE), this.obj), this.hint, h('div.s-act', null, this.pr), this.thr);
+  }
+  place(L: Layout, v: View, set: UiSettings) {
+    this.L = L; this.k = v.k; this.dpr = v.dpr; const side = (v.short ? 268 : 330) * v.k + Math.max(v.safe.l, v.safe.r); this.w = Math.max(200 * v.k, Math.min(620 * v.k, v.w - 2 * side)); this.g = fit(this.cv, this.w, 74 * v.k, v.dpr);
+    cls(this.el, 'touching', L.touch); this.prKey = ''; const s = this.el.style; if (!L.touch) { for (const p of ['--tx', '--ty', '--ax', '--ay']) s.removeProperty(p); return; }
+    // 触屏：滑轨和大键由触控层画，这里只把速度挂在滑轨顶上，把次要提示摞在大键上头
+    const e = (x: number) => (set.lefty ? x : v.w - x), tr = L.throttle; s.setProperty('--tx', `${e(tr.x + (set.lefty ? -1 : 1) * tr.w / 2)}px`); s.setProperty('--ty', `${v.h - (tr.y - tr.h / 2) + 6}px`); s.setProperty('--ax', `${e(L.act.x + (set.lefty ? -1 : 1) * L.act.r)}px`); s.setProperty('--ay', `${v.h - (L.act.y - L.act.r) + 14}px`);
+  }
   update(i: SailHudInfo, dt: number) {
-    this.tape(i); const z = i.zone ?? i.region.name; txt(this.place_, z); txt(this.sub, i.zone ? i.region.name : i.region.sub); const e = i.env; if (this.wxKey !== e.weather) { this.wxKey = e.weather; const w = this.when.children[0]!; empty(w); w.append(icon(e.weather === 'clear' && (e.time < 5.5 || e.time > 19) ? 'moon' : e.weather), WX[e.weather] ?? ''); }
-    txt(this.when.children[1]!, `${i.day ? `第 ${i.day} 日  ` : ''}${shichen(e.time)}  ${clock(e.time)}`); sty(this.windArrow, 'transform', `rotate(${((i.yaw - e.windDir) * 180 / Math.PI).toFixed(0)}deg)`); txt(this.when.querySelector('.wl')!, `${beaufort(e.wind)} 级风`);
-    this.spd = damp(this.spd, Math.abs(i.speed) * 1.944, 6, dt); this.depthS = damp(this.depthS, i.depth, 5, dt); txt(this.speed.children[0]!, this.spd.toFixed(1)); txt(this.depth.children[1]!, Math.round(this.depthS)); cls(this.depth, 'warn', i.depth < 2.500); txt(this.hold.children[1]!, `${i.hold[0]} / ${i.hold[1]}`); cls(this.hold, 'warn', i.hold[0] >= i.hold[1]);
-    const t = i.throttle; sty(this.thr.children[0] as HTMLElement, 'transform', `scaleY(${clamp(Math.abs(t)).toFixed(2)})`); cls(this.thr, 'rev', t < 0); txt(this.obj.children[1]!, i.objective ?? ''); cls(this.obj, 'on', !!i.objective); txt(this.hint, i.hint ?? ''); cls(this.hint, 'on', !!i.hint);
-    this.touch.actId = i.prompt[0]?.act ?? null; this.touch.actLabel = i.prompt[0]?.label ?? null; /* 离开航行时会被清空，所以每帧都写，不跟着下面的缓存走 */ const pk = i.prompt.map((p) => p.act + p.label).join('|') + this.L.touch; if (pk !== this.prKey) { this.prKey = pk; empty(this.pr); i.prompt.forEach((p, n) => { if (this.L.touch && n === 0) return; this.pr.append(h('button.pill.s-p', { onclick: () => this.act(p.act) }, !this.L.touch && h('em.key', null, p.key ?? KEY[p.act] ?? 'F'), h('span', null, p.label))); }); }
+    const e = i.env; txt(this.place_, i.zone ?? i.region.name); const wk = e.weather + (e.time < 5.5 || e.time > 19); if (this.wxKey !== wk) { this.wxKey = wk; this.wx.replaceChildren(wxIcon(e.weather, e.time)); this.wx.title = WX[e.weather] ?? ''; }
+    txt(this.tm, clock(Math.floor(e.time * 6) / 6)); sty(this.windI, 'transform', `rotate(${((i.yaw - e.windDir) * 180 / Math.PI).toFixed(0)}deg)`); txt(this.wind, T`${Math.round(e.wind * 1.94384)} kn`);
+    this.spd = damp(this.spd, Math.abs(i.speed) * 1.94384, 6, dt); this.depthS = damp(this.depthS, i.depth, 5, dt); txt(this.spdN, Math.round(this.spd)); txt(this.dep, depthText(this.depthS)); cls(this.depE, 'warn', i.depth < 2.5); txt(this.hold, `${i.hold[0]}/${i.hold[1]}`); cls(this.holdE, 'warn', i.hold[0] >= i.hold[1]);
+    const f = railOf(i.throttle); sty(this.thr, '--f', f.toFixed(3)); sty(this.thr, '--f0', railOf(Math.min(0, i.throttle)).toFixed(3)); cls(this.thr, 'rev', i.throttle < -0.02);
+    const marks = pickMarks(i), main = marks.find((m) => m.main), o = i.objective ?? ''; if (o !== this.objT) { this.objT = o; this.obj.lastElementChild!.replaceChildren(...rich(o)); } txt(this.obj.children[1]!, main ? depthText(main.d) : ''); cls(this.obj, 'on', !!o); txt(this.hint, i.hint ?? ''); cls(this.hint, 'on', !!i.hint); this.tape(i, marks);
+    const P0 = i.prompt[0]; this.touch.actId = P0?.act ?? null; this.touch.actLabel = P0?.label ?? null; // 离开航行时会被清空，所以每帧都写，不跟着下面的缓存走
+    const pk = i.prompt.map((p) => p.act + p.label + p.key).join('|') + this.L.touch; if (pk === this.prKey) return; this.prKey = pk; empty(this.pr); let n = 0;
+    // 头一条是主行动：最靠近拇指、唯一的 coral；其余往上摞
+    i.prompt.forEach((p, j) => { const pad = PAD[p.act] ?? PADS[n++] ?? ''; if (this.L.touch && j === 0) return; const b = btn(p.label.replace(/\u3000/g, ' '), () => this.act(p.act), { kind: j === 0 ? 'main' : 'line', key: [p.act === 'cast' ? keyName('strike') : p.key ?? 'F', pad], id: p.act }); b.classList.add('s-b'); this.pr.prepend(b); });
   }
-  /** 罗盘带：正中是船头；标记按方位滑动，出界的贴边 */
-  private tape(i: SailHudInfo) {
-    const { g, w, k } = this, H = 46 * k, span = 1.250, cx = w / 2; g.clearRect(0, 0, w, H); const X = (a: number) => cx + (a / span) * (w / 2 - 14 * k); g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.beginPath(); for (let d = 0; d < 360; d += 5) { const a = wrapPi(i.yaw + (d * Math.PI) / 180); if (Math.abs(a) > span) continue; const x = X(a), big = d % 45 === 0, mid = d % 15 === 0; g.moveTo(x, 20 * k); g.lineTo(x, (big ? 30 : mid ? 27 : 24) * k); } g.lineWidth = 2.800 * k; g.strokeStyle = 'rgba(9,16,19,.38)'; g.stroke(); g.lineWidth = 1.300 * k; g.strokeStyle = C.paper; g.stroke();
-    '北东南西'.split('').forEach((c, j) => { const a = wrapPi(i.yaw + (j * Math.PI) / 2); if (Math.abs(a) > span) return; g.font = `${Math.round((j ? 15 : 18) * k)}px ${KAI}`; inkText(g, c, X(a), 9 * k, j ? C.paper : C.hot, 3.200 * k, 0.7); }); ['东北', '东南', '西南', '西北'].forEach((c, j) => { const a = wrapPi(i.yaw + Math.PI / 4 + (j * Math.PI) / 2); if (Math.abs(a) > span) return; g.font = `13px ${KAI}`; inkText(g, c, X(a), 9 * k, 'rgba(241,241,234,.75)', 3 * k, 0.6); });
-    for (const m of i.markers) { const dx = m.x - i.x, dz = m.z - i.z, a = wrapPi(i.yaw - Math.atan2(-dx, -dz)), d = Math.hypot(dx, dz), out = Math.abs(a) > span, x = X(clamp(a, -span, span)), c = m.main ? C.hot : C.paper; g.globalAlpha = m.main ? 1 : clamp(1.300 - d / 1500, 0.4, 1); g.beginPath(); const y = 36 * k, s = (m.main ? 5.500 : 4) * k; if (out) { const q = Math.sign(a); g.moveTo(x + q * s, y); g.lineTo(x - q * s, y - s); g.lineTo(x - q * s, y + s); } else { g.moveTo(x, y - s * 1.150); g.lineTo(x + s, y); g.lineTo(x, y + s * 1.150); g.lineTo(x - s, y); } g.closePath(); g.lineWidth = 3 * k; g.strokeStyle = 'rgba(9,16,19,.7)'; g.stroke(); g.fillStyle = c; g.fill(); if (m.main || (!out && Math.abs(a) < 0.12)) { /* 数字总写在背离船头指针的一侧 */ const left = out ? a > 0 : x < cx; g.font = `13px ${KAI}`; g.textAlign = left ? 'right' : 'left'; inkText(g, `${m.label && !m.main ? m.label + ' ' : ''}${Math.round(d)} 米`, x + (left ? -1 : 1) * (out ? 12 : 9) * k, y, c, 3 * k, 0.7); g.textAlign = 'center'; } g.globalAlpha = 1; }
-    g.beginPath(); g.moveTo(cx, 17 * k); g.lineTo(cx - 5 * k, 11 * k); g.moveTo(cx, 17 * k); g.lineTo(cx + 5 * k, 11 * k); g.moveTo(cx, 17 * k); g.lineTo(cx, 32 * k); g.lineWidth = 5 * k; g.strokeStyle = 'rgba(9,16,19,.5)'; g.stroke(); g.lineWidth = 2 * k; g.strokeStyle = C.gold; g.stroke();
-  }
-}
-export class CastHud {
-  readonly el = h('div.hud.hud-cast'); private list = h('div.c-list'); private lk = ''; private dep = h('div.c-depth', null, h('div.dr', null, h('i'), h('b', null, h('span.n'))), h('small', null, '海底')); private bait = h('button.c-bait.pill', { onclick: () => this.act('baitbox') }); private quit = h('button.c-quit.pill', { onclick: () => this.act('reelin') }, h('em.key', null, 'R'), h('span')); private tip = h('div.c-tip.over'); /** 此处有名有姓的那位，还缺什么 */ private nm = h('div.c-named.over', null, h('b.brush'), h('span')); private L!: Layout; private v!: View; private t = 0; private lastNib = false;
-  constructor(readonly string: StringView, private touch: Touch, private progress: Progress, private act: (a: string) => void) { this.dep.append(h('button.rbtn.d-up', { onclick: () => act('depth-'), 'aria-label': '浅一些' }, icon('up')), h('button.rbtn.d-dn', { onclick: () => act('depth+'), 'aria-label': '深一些' }, icon('down'))); this.el.append(h('div.f-shade'), string.canvas, h('div.c-left.over', null, h('div.c-h', null, '水情'), this.list), h('div.c-right.over', null, this.dep), h('div.c-bar', null, this.bait, this.quit), this.nm, this.tip); }
-  place(L: Layout, v: View, set: UiSettings) { this.L = L; this.v = v; this.string.calm = set.calm; this.string.place({ ...L, str: { ...L.str, y: v.h - v.safe.b - (v.short ? 30 : 96) * L.k } }, v.w, v.h, v.dpr); cls(this.el, 'touching', L.touch); this.lk = ''; }
-  update(i: CastHudInfo, dt: number) {
-    this.t += dt; const wait = i.state === 'wait', S = this.string; S.mode = i.state === 'power' ? 'power' : 'idle'; S.power = damp(S.power, i.state === 'power' ? i.power : 0, i.state === 'power' ? 22 : 30, dt); if (i.nibble && !this.lastNib) S.pluck(0.72, 7); if (i.state === 'fly' && S.power > 0.3) S.pluck(0.5, 12 * S.power); this.lastNib = !!i.nibble; S.draw({ tension: wait ? 0.3 : 0.55, lo: 0.4, hi: 0.8, zone: 'loose', hp: 1, hpMax: 1, vib: i.vib ?? (wait ? 0.05 : 0), hook: 0, out: i.dist, reel: 0, heat: 0, ice: 0, shock: 0 }, dt);
-    cls(this.el, 'bare', !!i.bare); for (const s of ['aim', 'power', 'fly', 'wait']) cls(this.el, 'st-' + s, i.state === s); const key = i.table.slice(0, 5).map((x) => x.sp + x.known + Math.round(x.p * 20)).join() + i.zone; if (key !== this.lk) { this.lk = key; empty(this.list); const top = Math.max(0.01, ...i.table.map((x) => x.p)); for (const x of i.table.slice(0, this.v.short ? 4 : 5)) { const sp = SPECIES_MAP.get(x.sp); if (!sp) continue; this.list.append(h('div.c-f', { class: x.known ? '' : 'c-unk' }, h('div.pic', null, svg(fishSvg(sp.look, { sil: !x.known }))), h('div', null, h('span', null, x.known ? sp.name : '没见过'), h('i', { style: { transform: `scaleX(${clamp(x.p / top).toFixed(2)})` } })))); } if (!i.table.length) this.list.append(h('div.c-none', null, '这里没什么动静')); }
-    const N = i.named, all = !!N && !N.miss.length; cls(this.nm, 'on', !!N && !i.bare && (i.state === 'aim' || (all && i.state === 'power'))); if (N) { txt(this.nm.firstElementChild!, N.name); txt(this.nm.lastElementChild!, all ? '万事俱备，下竿它就来' : `还缺　${N.miss.join('　')}`); cls(this.nm, 'ok', all); }
-    const f = clamp(i.depth / Math.max(1, i.maxDepth)); sty(this.dep, '--d', f.toFixed(3)); txt(this.dep.querySelector('b span')!, `${i.depth < 10 ? i.depth.toFixed(1) : Math.round(i.depth)} 米`); const b = i.bait ?? '空钩'; if (this.bait.dataset.k !== b) { this.bait.dataset.k = b; empty(this.bait); this.bait.append(icon('bait'), h('span', null, b)); }
-    const T = this.L.touch; txt(this.tip, i.state === 'aim' ? (T ? '按住「抛竿」蓄力，松手抛出' : '按住空格蓄力，松开抛出' + (i.bare ? '' : '　A D 转向　W S 调深浅')) : i.state === 'power' ? `${Math.round(i.dist)} 米` : wait ? (i.nibble ? '它在试探，先别动' : '听弦') : ''); cls(this.tip, 'big', i.state === 'power'); cls(this.tip, 'hot', !!i.nibble && wait); this.touch.actId = i.state === 'aim' || i.state === 'power' ? 'cast' : null; this.touch.actLabel = '抛竿'; this.touch.aiming = i.state === 'aim' || i.state === 'power'; txt(this.quit.lastElementChild!, i.state === 'aim' ? '回去开船' : '收竿'); void this.progress;
-  }
-}
-/** 港口：左侧一列去处，右侧留给港口的景 */
-export class HarborHud {
-  readonly el = h('div.hud.hud-harbor'); private name = h('div.brush.h-name'); private sub = h('div.h-sub'); private list = h('div.h-list'); private exit = h('div.h-exit'); key = '';
-  constructor(private act: (a: string) => void, private audio: AudioApi, private ui: Pick<UiApi, 'toast'>) { this.el.append(h('div.h-in.over', null, this.name, this.sub, this.list, this.exit)); this.list.addEventListener('scroll', this.more); new ResizeObserver(this.more).observe(this.list); }
-  /** 刚靠港：从头看起，不停在上一座港滚到的地方 */
-  private more = () => cls(this.list, 'more', this.list.scrollHeight - this.list.scrollTop - this.list.clientHeight > 6);
-  top() { this.list.scrollTop = 0; for (const e of this.el.querySelectorAll('.foc')) cls(e, 'foc', false); }
-  update(i: HarborHudInfo) {
-    txt(this.name, i.name); txt(this.sub, `${shichen(i.env.time)}　${WX[i.env.weather] ?? ''}${i.sub ? '　' + i.sub : ''}`); const k = i.items.map((x) => x.act + x.label + x.badge + (x.off ?? '') + (x.note ?? '')).join(); if (k === this.key) return; this.key = k; empty(this.list); empty(this.exit);
-    for (const x of i.items) { const n = npc(x.npc); /* 「出海」不跟着清单滚，人再多也看得见 */ (x.act === 'leave' ? this.exit : this.list).append(h('button.h-it', { class: x.off ? 'no' : '', 'data-f': x.act, onclick: () => { if (x.off) { this.audio.play('ui.deny'); this.ui.toast(x.off, 'bad'); } else { this.audio.play('ui.tap'); this.act(x.act); } } }, h('span.h-fc', null, n ? svg(faceSvg(n.face, 'calm', n.color)) : icon(MARK[x.act] ?? (x.act === 'leave' ? 'sail' : 'pin'))), h('span.tx', null, h('b', null, x.label), x.note && h('small', null, x.note)), x.badge && h('i.bd', { class: x.badge }, x.badge === 'new' ? '新' : x.badge === 'ready' ? '可交' : '有事'))); }
+  /** 罗盘：一根活的弦，正中是船头。方位刻在弦下，去处是坐在弦上的圆片，出界的贴边并带箭头 */
+  private tape(i: SailHudInfo, marks: Mark[]) {
+    const { g, w, k } = this, span = 1.3, cx = w / 2, y0 = 34 * k, X = (a: number) => cx + (a / span) * (w / 2 - 26 * k), B = strings.bands, tm = performance.now() / 1000; g.clearRect(0, 0, w, 74 * k); g.textAlign = 'center'; g.textBaseline = 'middle';
+    const wave = (x: number) => { const u = x / w, e = Math.sin(Math.PI * u); return y0 + e * k * (B[0] * 3.4 * Math.sin(u * 9 + tm * 3) + B[1] * 2.6 * Math.sin(u * 21 - tm * 5) + B[3] * 1.6 * Math.sin(u * 47 + tm * 8)); };
+    const p = new Path2D(); for (let x = 0; x <= w; x += 6) p[x ? 'lineTo' : 'moveTo'](x, wave(x)); const fade = (c: string, a: number) => { const q = g.createLinearGradient(0, 0, w, 0); q.addColorStop(0, c + '00'); q.addColorStop(0.16, c + hex(a)); q.addColorStop(0.84, c + hex(a)); q.addColorStop(1, c + '00'); return q; };
+    g.lineWidth = 9 * k; g.strokeStyle = fade(C.ink, 0.8); g.stroke(p); g.lineWidth = 2.6 * k; g.strokeStyle = fade(C.live, 1); g.stroke(p);
+    const busy = marks.map((m) => X(clamp(m.a, -span, span)));
+    for (let d = 0; d < 360; d += 15) { const a = wrapPi(i.yaw + (d * Math.PI) / 180); if (Math.abs(a) > span) continue; const x = X(a), al = clamp((1 - Math.abs(a) / span) * 4), lab = d % 45 === 0 ? DIR[d / 45]! : ''; g.globalAlpha = al; const y = wave(x); if (lab) { if (busy.some((q) => Math.abs(q - x) < 19 * k)) { g.globalAlpha = 1; continue; } const card = d % 90 === 0; g.font = `900 ${(card ? 19 : 14) * k}px ${F.title}`; inkText(g, lab, x, y - 15 * k, d === 0 ? C.live : C.foam, 3 * k); } g.beginPath(); g.moveTo(x, y + 5 * k); g.lineTo(x, y + (lab ? 11 : 8) * k); g.lineWidth = 5 * k; g.strokeStyle = 'rgba(7,20,39,.7)'; g.stroke(); g.lineWidth = 1.8 * k; g.strokeStyle = C.foam; g.stroke(); } g.globalAlpha = 1;
+    for (const m of marks) {
+      const out = Math.abs(m.a) > span, x = X(clamp(m.a, -span, span)), y = wave(x), r = (m.main ? 14 : 12) * k; g.globalAlpha = m.main ? 1 : clamp(1.4 - m.d / 1800, 0.55, 1);
+      if (out) { const q = Math.sign(m.a), e = x + q * (r + 9 * k); g.beginPath(); g.moveTo(e, y); g.lineTo(e - q * 7 * k, y - 6 * k); g.lineTo(e - q * 7 * k, y + 6 * k); g.closePath(); g.lineWidth = 5 * k; g.strokeStyle = 'rgba(7,20,39,.85)'; g.stroke(); g.fillStyle = m.main ? C.live : C.foam; g.fill(); }
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = m.main ? C.live : 'rgba(7,20,39,.92)'; g.fill(); if (m.main) { g.lineWidth = 3 * k; g.strokeStyle = 'rgba(7,20,39,.85)'; g.stroke(); }
+      const z = (r * 1.25) / 24; g.save(); g.translate(x - 12 * z, y - 12 * z); g.scale(z, z); g.lineWidth = 2.6; g.strokeStyle = g.fillStyle = m.main ? C.ink : C.foam; g.stroke(iconPath(MARK[m.kind] ?? 'pin')); g.restore();
+      if (m.main || out || Math.abs(m.a) < 0.16) { g.font = `900 ${15 * k}px ${F.title}`; inkText(g, depthText(m.d), clamp(x, 26 * k, w - 26 * k), y + r + 11 * k, m.main ? C.live : C.foam, 3 * k); } g.globalAlpha = 1;
+    }
+    g.beginPath(); g.moveTo(cx - 6 * k, 2 * k); g.lineTo(cx + 6 * k, 2 * k); g.lineTo(cx, 10 * k); g.closePath(); g.lineWidth = 6 * k; g.strokeStyle = 'rgba(7,20,39,.85)'; g.stroke(); g.fillStyle = C.foam; g.fill();
   }
 }
+const hex = (a: number) => Math.round(a * 255).toString(16).padStart(2, '0');
+const DIR = [t('N|~compass north'), t('NE|~compass'), t('E|~compass east'), t('SE|~compass'), t('S|~compass south'), t('SW|~compass'), t('W|~compass west'), t('NW|~compass')];
+/** 油门 → 滑轨上的位置（与触控层的滑轨同一条曲线）：下面 24% 是倒车 */
+function railOf(v: number) { return v < 0 ? 0.24 * (1 + v / 0.35) : 0.24 + v * 0.76; }
+
 /** 右上：等级、钱、常用入口 */
 export class Corner {
-  readonly el = h('div.corner'); private info = h('div.k-info.over', null, h('span.lv', null, h('b.n'), h('i')), h('span', null, icon('coin'), h('b.n')), h('span.pe', null, icon('pearl'), h('b.n'))); private btns: Record<string, HTMLElement> = {}; private mode = '';
-  constructor(private act: (a: string) => void, private progress: Progress) { const b = h('div.k-btn'); for (const [id, ic, t] of [['map', 'compass', '海图'], ['bag', 'crate', '行囊'], ['quest', 'quest', '事项'], ['dex', 'book', '图鉴'], ['eye', 'eye', '分水镜'], ['pause', 'pause', '暂停']] as const) { const e = h('button.rbtn', { 'aria-label': t, title: `${t}　${KEY[id] ?? ''}`, onclick: () => this.act(id) }, icon(ic)); this.btns[id] = e; b.append(e); } this.el.append(this.info, b); }
-  setMode(m: string, touch: boolean, short: boolean, tiny = false) { const key = m + touch + short + tiny; if (this.mode === key) return; this.mode = key; const show: Record<string, string[]> = { sail: short ? ['map', 'bag', 'eye', 'pause'] : ['map', 'bag', 'quest', 'dex', 'eye', 'pause'], harbor: ['map', 'bag', 'quest', 'dex', 'pause'], cast: ['eye', 'pause'], fight: tiny ? ['pause'] : ['eye', 'pause'] }, l = show[m] ?? []; for (const k in this.btns) cls(this.btns[k]!, 'off', !l.includes(k)); cls(this.info, 'on', m === 'sail' || m === 'harbor'); cls(this.el, 'on', l.length > 0); }
-  tick() { const s = this.progress.s; txt(this.info.querySelector('.lv b')!, `${s.lv} 级`); const it = this.info.children; txt(it[1]!.lastElementChild!, num(s.coin)); txt(it[2]!.lastElementChild!, s.pearl); cls(it[2]!, 'on', s.pearl > 0); }
+  readonly el = h('div.corner'); private lv = h('b.n'); private coin = h('b.n'); private pearl = h('b.n'); private pe = h('span', null, gl('pearl'), this.pearl); private info = h('div.k-info', null, h('span.lv', null, this.lv), h('span', null, gl('clam'), this.coin), this.pe); private btns: Record<string, HTMLElement> = {}; private mode = '';
+  constructor(private act: (a: string) => void, private progress: Progress) {
+    const b = h('div.k-btn'); for (const [id, ic, name, key, pad] of [['map', 'map', t('Tour map'), 'M', '⧉'], ['quest', 'quest', t('Quests'), 'J', ''], ['bag', 'rod', t('Loadout'), 'B', ''], ['dex', 'book', t('Fish-dex'), 'G', ''], ['eye', 'eye', t('Split View'), 'V', 'RS'], ['pause', 'pause', t('Pause|~menu'), 'Esc', '☰']] as const) { const e = h('button.rbtn', { 'aria-label': name, title: `${name} (${key})`, onclick: () => this.act(id) }, icon(ic), cap(key, pad || undefined)); this.btns[id] = e; b.append(e); }
+    this.el.append(this.info, b);
+  }
+  setMode(m: string, touch: boolean, short: boolean, tiny = false) {
+    const key = m + touch + short + tiny; if (this.mode === key) return; this.mode = key; const show: Record<string, string[]> = { sail: short ? ['map', 'quest', 'eye', 'pause'] : ['map', 'quest', 'bag', 'dex', 'eye', 'pause'], harbor: ['map', 'quest', 'bag', 'dex', 'pause'], cast: ['eye', 'pause'], fight: tiny ? ['pause'] : ['eye', 'pause'] }, l = show[m] ?? [];
+    for (const k in this.btns) cls(this.btns[k]!, 'off', !l.includes(k)); cls(this.info, 'on', (m === 'sail' && !short) || m === 'harbor'); cls(this.el, 'on', l.length > 0);
+  }
+  tick() { const s = this.progress.s; txt(this.lv, T`LV ${s.lv}`); txt(this.coin, num(s.coin)); txt(this.pearl, num(s.pearl)); cls(this.pe, 'on', s.pearl > 0); }
   badge(id: string, on: boolean) { const e = this.btns[id]; if (!e) return; const d = e.querySelector('i.dot'); if (on && !d) e.append(h('i.dot')); else if (!on) d?.remove(); }
 }

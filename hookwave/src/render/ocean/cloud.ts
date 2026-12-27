@@ -33,28 +33,30 @@ export function cloudMaterial(u: Uni, grid: Uni, tex: THREE.Texture, casc: numbe
         float lane = 0.0; if (uFldB.w > 0.0) { vec2 k = (p - uFldB.xy) * uFldB.z + 0.5, e = abs(k - 0.5); if (max(e.x, e.y) < 0.49) lane = textureLod(uFld, k, 0.0).b; }
         d.y += puffH(q, dist, log2(max(sp * 7.6, 1.0))) * (1.0 - 0.6 * lane) - lane * 0.8; vP = vec3(q.x, d.y, q.y); vQ = vec4(p, base, lane); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); gl_Position.z = min(gl_Position.z, gl_Position.w * 0.999999); }`,
     fragmentShader: `precision highp float; precision highp int; precision highp sampler2DArray; ${surfGlsl(casc)} ${GLSL_ATMOS} ${GLSL_MEDIUM} ${FIELD}
-      uniform highp sampler2D uSceneDepth; uniform sampler2D uSceneCol; uniform mat4 uView; uniform vec2 uRes; uniform float uNear, uFar, uClip; varying vec3 vP; varying vec4 vQ;
+      uniform highp sampler2D uSceneDepth; uniform sampler2D uSceneCol, uBlue; uniform float uFrame, uMask; uniform mat4 uView; uniform vec2 uRes; uniform float uNear, uFar, uClip; varying vec3 vP; varying vec4 vQ;
       float linZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
-      float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
       void main() { vec3 toC = uCam - vP; float dist = length(toC); vec3 V = toC / dist; vec2 px = dFdx(vP.xz), py = dFdy(vP.xz); float foot = max(min(length(px), length(py)), max(length(px), length(py)) * 0.2), lod = log2(max(foot * 7.6, 1.0)); if (dist < uClip) discard;
         vec2 uv = gl_FragCoord.xy / uRes; vec3 fwd = -vec3(uView[0].z, uView[1].z, uView[2].z); float cf = max(dot(-V, fwd), 0.05), sd = linZ(textureLod(uSceneDepth, uv, 0.0).r) / cf; vec3 scene = textureLod(uSceneCol, uv, 0.0).rgb; if (!(scene.r + scene.g + scene.b < 1e5)) scene = vec3(0.0);
         float hd = length(vP.xz - uCam.xz), lane = vQ.w, far = smoothstep(30.0, 260.0, hd), band = mix(1.6, 7.0, far);
         // 法线：由云高差分得到，阳光方向再探两步做自阴影
-        float e = max(0.9, foot * 1.3), h0 = puffH(vP.xz, hd, lod); vec2 g = vec2(puffH(vP.xz + vec2(e, 0.0), hd, lod) - h0, puffH(vP.xz + vec2(0.0, e), hd, lod) - h0) / e; vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
+        float e = max(0.9, foot * 1.3), h0 = puffH(vP.xz, hd, lod); vec2 g = vec2(puffH(vP.xz + vec2(e, 0.0), hd, lod) - h0, puffH(vP.xz + vec2(0.0, e), hd, lod) - h0) / e;
+        float nk = 1.0 - smoothstep(60.0, 220.0, hd), de = max(0.8, foot * 1.3), dl = log2(max(foot * 16.0, 1.0)) + 1.0; vec2 dq = vP.xz * 0.031 + g * 0.03; float q0 = textureLod(uCloudT, dq, dl).r, relief = 0.5; // 近处再压一层三四米的小团：大起伏在脚边被压平了，不补就是一床雾
+        if (nk > 0.0) { g += vec2(textureLod(uCloudT, dq + vec2(de * 0.031, 0.0), dl).r - q0, textureLod(uCloudT, dq + vec2(0.0, de * 0.031), dl).r - q0) / de * 1.5 * nk; relief = mix(0.5, smoothstep(0.3, 0.72, q0), nk); }
+        vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
         vec2 sx = normalize(uSunDir.xz + 1e-4); float tanS = max(uSunDir.y, 0.06) / max(length(uSunDir.xz), 0.05), occ = 0.0; for (int i = 0; i < ${steps > 6 ? 4 : 3}; i++) { float s = band * (1.2 + 2.3 * float(i) * float(i + 1) * 0.5); occ += max(0.0, puffH(vP.xz + sx * s, hd, lod + float(i) * 0.7) - h0 - s * tanS) / (1.0 + 0.4 * float(i)); }
-        float sh = exp(-occ * 3.6 / band), NL = dot(N, uSunDir), c = dot(-V, uSunDir);
+        float hug = uHull.w * (1.0 - smoothstep(uHull.z * 0.7, uHull.z * 1.7, length(vP.xz - uHull.xy))), sh = exp(-occ * 3.6 / band) * (1.0 - 0.45 * hug), NL = dot(N, uSunDir), c = dot(-V, uSunDir);
         // 表层密度积分
-        float T = 1.0, t0 = -band / max(abs(V.y), 0.18) * 0.55, dt = band / max(abs(V.y), 0.18) * 1.5 / ${steps}.0, j = ign(gl_FragCoord.xy + 5.588 * floor(mod(uTime * 30.0, 32.0))), dep = 0.0, w = 0.0; dt = min(dt, 14.0 + dist * 0.05); t0 = max(t0, -dist + uClip + 0.1);
+        float T = 1.0, t0 = -band / max(abs(V.y), 0.18) * 0.55, dt = band / max(abs(V.y), 0.18) * 1.5 / ${steps}.0, j = texelFetch(uBlue, (ivec2(gl_FragCoord.xy) + ivec2(uFrame * 5.0, uFrame * 7.0)) & 127, 0).r, dep = 0.0, w = 0.0; dt = min(dt, 14.0 + dist * 0.05); t0 = max(t0, -dist + uClip + 0.1);
         for (int i = 0; i < ${steps}; i++) { float t = t0 + dt * (float(i) + j); vec3 p = vP - V * t; float cut = clamp((sd - dist - t) / dt + 0.5, 0.0, 1.0); if (cut <= 0.0) break; float top = vQ.z + puffH(p.xz, hd, lod) * (1.0 - 0.6 * lane) - lane * 0.8, k = top - p.y + (textureLod(uCloudT, p.xz * 0.071 + uTime * 0.004, lod).a - 0.55) * band * 0.55, a = 1.0 - exp(-clamp(k / band * 2.2 + 0.12, 0.0, 3.0) * dt * cut * 1.15 / band); dep += T * a * max(k, 0.0); w += T * a; T *= 1.0 - a; if (T < 0.02) break; }
         if (sd > dist + t0 + dt * ${steps}.0) T *= 0.0; else T *= exp(-max(0.0, sd - dist) * 0.25);
         dep = w > 0.0 ? dep / w / band : 0.0; float crest = smoothstep(-0.9, 0.9, h0 / band), wrap = clamp(NL * 0.72 + 0.28, 0.0, 1.0), hg = 0.36 / pow(1.36 - 1.2 * c, 1.5);
         // 三种颜色分工：受光面暖白粉，背光面薰衣草，深谷天蓝；亮度跟着日月走，色相不变，所以什么时辰都是这片海
-        vec3 sun = uSunCol * 0.318, amb = uSkyAmb; float lg = dot(sun, vec3(0.3, 0.5, 0.2)) * 0.42 + dot(amb, vec3(0.3, 0.5, 0.2)) * 0.95, k = clamp(wrap * mix(0.06, 1.0, sh) * mix(0.5, 1.12, crest), 0.0, 1.0);
+        vec3 sun = uSunCol * 0.318, amb = uSkyAmb; float lg = dot(sun, vec3(0.3, 0.5, 0.2)) * 0.42 + dot(amb, vec3(0.3, 0.5, 0.2)) * 0.95, k = clamp(wrap * mix(0.06, 1.0, sh) * mix(0.5, 1.12, crest) * mix(0.84, 1.16, relief), 0.0, 1.0);
         vec3 sn = mix(sun, vec3(dot(sun, vec3(0.3, 0.5, 0.2))), 0.62), lit = vec3(1.0, 0.89, 0.95) * (sn * 1.0 + vec3(dot(amb, vec3(0.3, 0.5, 0.2))) * 0.6), shade = mix(vec3(0.26, 0.36, 0.92), vec3(0.46, 0.37, 0.86), crest) * lg * mix(0.72, 1.1, crest * (0.4 + 0.6 * N.y));
         vec3 col = mix(shade, lit, k);
         col += uSunCol * hg * 0.16 * exp(-dep * 1.6) * mix(0.35, 1.0, sh) * (0.4 + 0.6 * crest); // 逆光时薄处透亮，勾出银边
         col += uSunCol * vec3(1.0, 0.5, 0.62) * 0.05 * (1.0 - sh) * crest; col *= 1.0 + 0.12 * lane;
         if (!gl_FrontFacing) col = mediumCol(-V, max(0.0, -uCam.y) * 0.3) * 0.9;
-        gl_FragColor = vec4(atmos(mix(col, scene, T), vP), 1.0); }`,
+        gl_FragColor = vec4(atmos(mix(col, scene, T), vP), mix(1.0, 0.25, uMask)); }`,
   });
 }

@@ -16,7 +16,7 @@ export class Graph {
     const comp = this.comp = c.createDynamicsCompressor(), lim = this.lim = c.createDynamicsCompressor(), mk = c.createGain(), mk2 = c.createGain(), sh = c.createWaveShaper(), hp = c.createBiquadFilter();
     comp.threshold.value = -17; comp.ratio.value = 1.9; comp.knee.value = 12; comp.attack.value = 0.018; comp.release.value = 0.2; lim.threshold.value = -5; lim.ratio.value = 20; lim.knee.value = 0; lim.attack.value = 0.002; lim.release.value = 0.14;
     mk.gain.value = MAKEUP.comp; mk2.gain.value = MAKEUP.lim * 0.5; hp.type = 'highpass'; hp.frequency.value = 26; hp.Q.value = 0.6;
-    const N = 2049, k = new Float32Array(N); for (let i = 0; i < N; i++) { const x = (i / (N - 1) * 2 - 1) * 2, a = Math.abs(x); k[i] = Math.sign(x) * (a < 0.56 ? a : 0.56 + 0.24 * Math.tanh((a - 0.56) / 0.24)); } sh.curve = k;
+    const N = 2049, k = new Float32Array(N); for (let i = 0; i < N; i++) { const x = (i / (N - 1) * 2 - 1) * 2, a = Math.abs(x); k[i] = Math.sign(x) * (a < 0.54 ? a : 0.54 + 0.22 * Math.tanh((a - 0.54) / 0.22)); } sh.curve = k;
     this.mix.connect(hp); hp.connect(comp); comp.connect(mk); mk.connect(lim); lim.connect(mk2); mk2.connect(sh); sh.connect(this.out); this.out.connect(c.destination);
     const conv = this.conv = c.createConvolver(); conv.normalize = false; const rt = c.createBiquadFilter(); rt.type = 'highshelf'; rt.frequency.value = 3800; rt.gain.value = -3; conv.connect(rt); rt.connect(this.mix);
     // 乒乓延迟：左右互喂，回授里低高各切一刀，越弹越远

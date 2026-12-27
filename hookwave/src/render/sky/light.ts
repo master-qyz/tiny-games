@@ -64,7 +64,7 @@ export function computeLight(at: Atmos, look: SkyLook, env: EnvState, moonAmt: n
   const at2 = (d: V3): V3 => { const o: V3 = [0, 0, 0]; if (lights.length) at.sky(d, lights, o); const f = 1 - Math.exp(-6 * Math.max(0, d[1])), c = clamp((d[0] * s[0] + d[2] * s[2]) / Math.max(1e-3, Math.hypot(d[0], d[2]) * sh), -1, 1), g = coldGlow(d[1], c); for (let i = 0; i < 3; i++) o[i]! += lerp(floor0[i]!, floor1[i]!, f) + coldC[i]! * g; comp(o, sat); const k = toneK(tone, Math.max(0, d[1]), c, [0, 0, 0]); for (let i = 0; i < 3; i++) o[i]! *= k[i]!; return o; };
   const clear: V3 = [0, 0, 0]; for (const d of DIRS) { const c = at2(d); for (let i = 0; i < 3; i++) clear[i]! += c[i]! / DIRS.length; }
   // 主光：低日角时透射率开方一点，橙而不赤；亮度封顶，免得逆光一片死白
-  let sunCol = T.map((v) => S0 * Math.pow(v, lerp(lock ? 0.5 : 0.62, 0.9, smooth(1, 22, el))) * gain) as V3; const sl = lum(sunCol); if (sl > 3.2) sunCol = mul(sunCol, 3.2 / sl); sunCol = mul(sunCol, smooth(-1.2, 1.8, el));
+  let sunCol = T.map((v) => S0 * Math.pow(v, lerp(lock ? 0.5 : 0.62, 0.9, smooth(1, 22, el))) * gain) as V3; const sl = lum(sunCol); if (sl > 3.5) sunCol = mul(sunCol, 3.5 / sl); sunCol = mul(sunCol, smooth(-1.2, 1.8, el));
   const moonCol = had(MOON, tm.map((v) => Math.pow(v, 0.5) * moonUp) as V3), dark = moonAmt < 0.5, star = (dark ? 0.20 : 0.09) * night * (1 - moonUp), au = clamp(env.aurora); // 无月的海由银河与极光照明，别处极光只染一层绿
   moonCol[0] += star * (0.72 - 0.4 * au); moonCol[1] += star * (0.88 + 0.2 * au); moonCol[2] += star; if (!dark) moonCol[1] += 0.035 * au * night;
   const ov0 = smooth(0.62, 1, env.cloud) * (0.82 + 0.18 * env.lightning), overcast = ov0 + (1 - ov0) * 0.45 * smooth(0.05, 0.5, env.rain), veil = 1 - 0.12 * smooth(0.2, 0.62, env.cloud);
@@ -72,7 +72,7 @@ export function computeLight(at: Atmos, look: SkyLook, env: EnvState, moonAmt: n
   // 阴天的天光：保留七成晴空的色相，灰是有颜色的灰；阴夜的云底仍透一点月色，不然浪和船都糊成一团黑
   const thick = lerp(0.70, 0.52, env.lightning) * (1 - 0.18 * clamp(env.rain + env.snow)) * (1 - 0.25 * env.ash) * (1 + 1.1 * night), snowy = clamp(env.snow), hue = had(mix3(hueOf(clear), [1, 1, 1], 0.30), mix3(mix3([1, 1, 1], [0.60, 0.72, 1.12], snowy), [0.72, 0.94, 1.16], 0.8 * clamp(env.rain) * (look.cloudColor ? 0 : 1))), grey = hue.map((v, i) => v * total * thick * cc[i]!) as V3;
   // 环境光的亮度直接给定（天色调亮不等于环境光变强），只取天的色相，再退一半饱和：阴影是蓝的，不是染了蓝墨水。envK 让环境贴图对上同一个数
-  const clearAmb = lerp(lerp(0.27, 0.34, smooth(3, 20, el0)), id === 'hush' ? 0.060 : 0.056, night), ambL = clearAmb * (1 - overcast * lerp(0.05, 0.28, Math.max(env.lightning, env.rain * 0.6)) * (1 - 0.6 * night)), mean = mix3(clear, grey, overcast * 0.92), envK = clamp(ambL / Math.max(1e-4, lum(mean)), 0.35, 3.2), amb = mul(mix3(hueOf(mean), [1, 1, 1], AMB_DESAT), ambL), dir = veil * (1 - overcast * 0.84) * (1 - 0.5 * env.fog) * (1 - 0.35 * env.ash);
+  const clearAmb = lerp(lerp(0.27, 0.34, smooth(3, 20, el0)), id === 'hush' ? 0.060 : 0.056, night), ambL = clearAmb * (1 + overcast * lerp(0.6, 0.5, env.lightning) * (1 - 0.4 * night)) /* 阴天直射光没了，整片云底就是灯 */, mean = mix3(clear, grey, overcast * 0.92), envK = clamp(ambL / Math.max(1e-4, lum(mean)), 0.35, 3.2), amb = mul(mix3(hueOf(mean), [1, 1, 1], AMB_DESAT), ambL), dir = veil * (1 - overcast * 0.84) * (1 - 0.5 * env.fog) * (1 - 0.35 * env.ash);
   const hz = (a: number): V3 => at2([((s[0] * Math.cos(a) - s[2] * Math.sin(a)) / sh) * 0.9997, 0.024, ((s[2] * Math.cos(a) + s[0] * Math.sin(a)) / sh) * 0.9997]);
   const f0 = hz(0), f1 = hz(0.61), f2 = hz(Math.PI / 2), f3 = hz(Math.PI);
   // 雾是发光的粉彩，不是一层灰：朝日一侧透着暖金，背日一侧落在本海浅水的颜色里并压暗一半（天边本来就接近纸白，照抄就是一片白）。灰则掺本海霾色

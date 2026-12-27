@@ -47,7 +47,7 @@ interface Ch { def: Chan; in: GainNode; flt: BiquadFilterNode | null; lv: number
 /** 全部曲子的基准音量（分贝），给音效与环境声留出余量 */
 const BASE = -2;
 /** 主歌层少，抬一点才不会一进副歌吓人一跳 */
-const VERSE = 1.38;
+const VERSE = 1.52;
 /** 各层独奏量过之后的配平：旋律要唱在最前面，垫子别被鼓埋掉 */
 const MIX: Partial<Record<Layer, number>> = { mel: 1.28, pad: 1.35, base: 1.25, top: 1.3, chd: 1.12 };
 let CURVE: Float32Array | null = null;

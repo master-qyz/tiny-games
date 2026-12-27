@@ -48,7 +48,7 @@ const R: Partial<Record<SfxId, Rec[]>> = {
   'ui.banner.chain': [S('keyDn', 0.5), M('bel', 0, 0.45, 0.1, 0.8, { w: 0.6 }), M('bel', 3, 0.45, 0.2, 1, { w: 0.6 })], 'ui.end.landed': [S('keyDn', 0.5, 0.9)], 'ui.end.snapped': [M('gtr', -5, 0.5, 0.25, 1.6, { o: 'v', w: 0.6 })], 'ui.end.unhooked': [M('bel', 2, 0.35, 0.1, 0.9, { w: 0.6 })],
 };
 /** 同一件事的别名。慢横幅可能与玩法那边各叫一次，靠大动静的去重窗口合成一声 */
-const AL: Partial<Record<SfxId, SfxId>> = { 'ui.banner.region': 'region', 'ui.banner.giant': 'giant.eye', 'ui.banner.chapter': 'chapter', 'ui.banner.soul': 'gain.soul', 'ui.end.released': 'ui.page', 'ui.end.spooked': 'ui.page', 'ui.end.left': 'ui.page', 'ui.end.fled': 'ui.page' };
+const AL: Partial<Record<SfxId, SfxId>> = { 'ui.good': 'ui.ok', 'ui.coin': 'coin.many', 'ui.banner.region': 'region', 'ui.banner.giant': 'giant.eye', 'ui.banner.chapter': 'chapter', 'ui.banner.soul': 'gain.soul', 'ui.end.released': 'ui.page', 'ui.end.spooked': 'ui.page', 'ui.end.left': 'ui.page', 'ui.end.fled': 'ui.page' };
 export const recipeOf = (id: string): Rec[] | undefined => R[(AL[id as SfxId] ?? id) as SfxId];
 /** 需要的单发采样，供预载 */
 export const recipeSamples = (ids: readonly string[]) => [...new Set(ids.flatMap((i) => (recipeOf(i) ?? []).flatMap((r) => (r.s ? [r.s] : []))))];

@@ -4,38 +4,48 @@
 import type { FightState } from '../sim/fight/api';
 import type { TouchState, UiSettings } from './api';
 import { clamp, hypot2 } from '../core/math';
-import { cls, h, sty, txt } from './dom';
-import { icon } from './icons';
+import { t } from '../i18n';
+import { cls, h, replay, sty, svg, txt } from './dom';
+import { icon, keycap, type Act } from './icons';
 import type { View } from './theme';
+import { KNOB, STICK, STRIKE, THROTTLE, THUMB, WHEEL, ghostAt, ghostKeys, type GhostCtl, type GhostKey, type GhostPath } from './touch-art';
 import './touch.css';
+export type { GhostCtl, GhostPath };
 
 interface Disc { x: number; y: number; r: number }
 /** 一场搏鱼所需的全部位置（css 像素）。HUD 与触控共用，保证画在哪就按在哪 */
 export interface Layout {
   touch: boolean; k: number; stick: Disc; wheel: { x: number; y: number; w: number; h: number }; strike: Disc; skills: Disc[]; bait: Disc; act: Disc; throttle: { x: number; y: number; w: number; h: number };
-  jin: { x: number; y: number; r: number; a0: number; a1: number } | null;
-  /** 弦：刻度区两端与静止高度；tx 为「弦韧」的左端，hx 为钩与下招提示的右端 */
+  /** Hype 的弧。触屏：绕着轮柄外缘的路径；键鼠与手柄：右下角一只小表，dial 为它的圆 */
+  hype: string; dial: Disc | null;
+  /** 弦：张力刻度的两端与静止高度；tx 为 Line 数值的左端，hx 为预测与连击的右端 */
   str: { x0: number; x1: number; y: number; tx: number; hx: number };
   /** 字幕与教学条的安身处：弦的上方、两侧控件之间，y 为下缘 */
   cap: { x0: number; x1: number; y: number };
-  /** 招式提示允许出现的范围（中心点） */
+  /** 提示盘中心允许出现的范围，已给盘下的动作词留好地方 */
   safe: { l: number; t: number; r: number; b: number };
 }
 const RAD = Math.PI / 180;
 export function layout(v: View, touch: boolean, lefty: boolean): Layout {
-  const { w, h: H, safe: s } = v, flip = (x: number) => (lefty ? w - x : x);
-  if (!touch) {
-    const k = v.k, half = Math.min(310 * k, w * 0.27), y = H - s.b - 132 * k, R = w - s.r - 28 * k, by = H - s.b - 52 * k;
-    return { touch, k, stick: { x: -999, y: -999, r: 0 }, wheel: { x: -999, y: -999, w: 0, h: 0 }, strike: { x: -999, y: -999, r: 0 }, throttle: { x: -999, y: -999, w: 0, h: 0 }, act: { x: -999, y: -999, r: 0 },
-      skills: [3, 2, 1, 0].map((i) => ({ x: R - 60 * k - 9 * k - 25 * k - i * 58 * k, y: by, r: 25 * k })).concat([{ x: R - 30 * k, y: by, r: 30 * k }]), bait: { x: w / 2, y: H - s.b - 48 * k, r: 30 * k }, jin: null,
-      str: { x0: w / 2 - half, x1: w / 2 + half, y, tx: w / 2 - half, hx: w / 2 + half }, cap: { x0: 230 * k, x1: w - 230 * k, y: y - 62 * k }, safe: { l: 250 * k, r: w - 210 * k, t: 176 * k, b: y - 150 * k } };
+  const { w, h: H, safe: s } = v, flip = (x: number) => (lefty ? w - x : x), none = { x: -999, y: -999, r: 0 }, bar = { x: -999, y: -999, w: 0, h: 0 };
+  if (!touch) { // 键鼠与手柄：技能绕着右下角的 Hype 表排成一段弧，和触屏上绕着轮柄是同一个样子
+    const k = v.k, half = Math.min(310 * k, w * 0.27), y = H - s.b - 82 * k, d = { x: w - s.r - 74 * k, y: H - s.b - 72 * k, r: 40 * k }, at = (a: number, r = 27): Disc => ({ x: d.x + 136 * k * Math.cos(a * RAD), y: d.y - 136 * k * Math.sin(a * RAD), r: r * k });
+    const a0 = (120 * RAD), a1 = 60 * RAD, p = (a: number) => `${(d.x + d.r * Math.cos(a)).toFixed(1)} ${(d.y + d.r * Math.sin(a)).toFixed(1)}`;
+    return { touch, k, stick: none, wheel: bar, strike: none, throttle: bar, act: none, skills: [at(189), at(162), at(135), at(108), at(78, 33)], bait: { x: w / 2, y: H - s.b - 48 * k, r: 30 * k }, dial: d, hype: `M${p(a0)}A${d.r} ${d.r} 0 1 1 ${p(a1)}`,
+      str: { x0: w / 2 - half, x1: w / 2 + half, y, tx: w / 2 - half, hx: w / 2 + half }, cap: { x0: 230 * k, x1: w - 260 * k, y: y - 62 * k }, safe: { l: 190 * k, r: w - 210 * k, t: 104 * k, b: y - 168 * k } };
   }
   const W = w - s.r, B = H - s.b, k = clamp((B - s.t - 10) / 350, 0.82, 1) * Math.min(v.k, clamp(w / 900, 0.9, 1.35)), cx = W - 82 * k, cy = B - 116 * k, at = (a: number, r = 32): Disc => ({ x: flip(cx + 210 * k * Math.cos(a * RAD)), y: cy - 210 * k * Math.sin(a * RAD), r: r * k });
   const x0 = s.l + 178 * k, hiX = W - 362 * k, high = hiX - x0 >= 470 * k, x1 = high ? hiX : W - 276 * k, y = high ? B - 138 * k : B - 46 * k, m = (a: number, b: number): [number, number] => (lefty ? [w - b, w - a] : [a, b]), [sx0, sx1] = m(x0, x1), [c0, c1] = m(high ? s.l + 302 * k : x0 - 6 * k, W - 392 * k);
+  const o = 78 * k, q = (dx: number, dy: number) => `${flip(cx + dx * k).toFixed(1)} ${(cy + dy * k).toFixed(1)}`, sw = lefty ? 0 : 1; // 从顿键上方起，贴着胶囊绕到右下
+  const hype = `M${q(-78, 0)}L${q(-78, -34)}A${o} ${o} 0 0 ${sw} ${q(78, -34)}L${q(78, 34)}A${o} ${o} 0 0 ${sw} ${q(40, 101)}`, up = high ? 164 : 158;
   return { touch, k, stick: { x: flip(s.l + 100 * k), y: B - 106 * k, r: 62 * k }, wheel: { x: flip(cx), y: cy, w: 132 * k, h: 200 * k }, strike: { x: flip(W - 206 * k), y: B - 74 * k, r: 52 * k },
-    skills: [at(180), at(159), at(138), at(117), at(94, 38)], bait: { x: flip(s.l + (high ? 252 : 206) * k), y: B - (high ? 238 : 190) * k, r: 38 * k }, act: { x: flip(W - 150 * k), y: B - 84 * k, r: 46 * k }, throttle: { x: flip(W - 54 * k), y: B - 138 * k, w: 76 * k, h: 236 * k },
-    jin: { x: flip(cx), y: cy, r: 253 * k, a0: 185, a1: v.short ? 110 : 80 }, str: { x0: sx0, x1: sx1, y, tx: high || !lefty ? sx0 : w - hiX + 8 * k, hx: lefty ? sx1 - (high ? 44 * k : 0) : high ? sx1 : hiX - 8 * k }, cap: { x0: c0, x1: c1, y: y - 62 * k }, safe: lefty ? { l: w - hiX + 60 * k, r: w - s.l - 150 * k, t: 134 * k, b: y - 128 * k } : { l: s.l + 150 * k, r: hiX - 60 * k, t: 134 * k, b: y - 128 * k } };
+    skills: [at(180), at(159), at(138), at(117), at(94, 38)], bait: { x: flip(s.l + (high ? 252 : 206) * k), y: B - (high ? 238 : 190) * k, r: 38 * k }, act: { x: flip(W - 168 * k), y: B - 80 * k, r: 58 * k }, throttle: { x: flip(W - 54 * k), y: B - 138 * k, w: 76 * k, h: 236 * k }, hype, dial: null,
+    str: { x0: sx0, x1: sx1, y, tx: high || !lefty ? sx0 : w - hiX + 8 * k, hx: lefty ? sx1 - (high ? 44 * k : 0) : high ? sx1 : hiX - 8 * k }, cap: { x0: c0, x1: c1, y: y - 62 * k }, safe: lefty ? { l: w - hiX + 60 * k, r: w - s.l - 130 * k, t: 70 * k, b: y - up * k } : { l: s.l + 130 * k, r: hiX - 60 * k, t: 70 * k, b: y - up * k } };
 }
+/** 提示盘这一刻要玩家动哪个控件；盘与控件同一帧亮。角度为屏幕系弧度（右 0、下 π/2） */
+export interface Cue { act: Act; also?: Act; ang: number; /** 收缩环：1 远 0 贴上；-1 没有 */ close: number; /** 就是现在 */ now: boolean; /** 正做对 */ ok: boolean; spin: 1 | -1 }
+/** 教到才出现的控件。FightHud 与触屏共用一份名单 */
+export type HudPart = 'stick' | 'reel' | 'give' | 'strike' | 'skills' | 'hype' | 'guard' | 'next' | 'line' | 'riff';
 
 type Role = 'stick' | 'wheel' | 'strike' | 'skill' | 'bait' | 'throttle' | 'act' | 'blank';
 interface Ptr { role: Role; x: number; y: number; ox: number; oy: number; inStrike: boolean; skill: number }
@@ -46,9 +56,10 @@ export class Touch {
   /** 可用性由 HUD 写入：灰着的键不响应 */
   baitOn = false; actLabel: string | null = null; actId: string | null = null; /** 抛竿时亮出摇杆：左右转向、上下调深浅 */ set aiming(v: boolean) { cls(this.el, 'aiming', v); }
   private ptr = new Map<number, Ptr>(); private L!: Layout; private mode: TouchMode = 'none'; private set: UiSettings; private roll = 0;
-  private stick = h('div.t-stick', null, h('i')); private wheel = h('div.t-wheel', null, h('i.reel'), h('u'), h('b.g.brush', null, /*brush*/ '放'), h('b.r.brush', null, /*brush*/ '收')); private strike = h('div.t-strike.brush', null, /*brush*/ '顿'); private bait = h('div.t-bait', null, h('i'), icon('bait'), h('span', null, '留饵')); private thr = h('div.t-thr', null, h('i'), h('b'), h('span.a', null, '帆'), h('span.c', null, '倒')); private act = h('div.t-act', null, h('span'), h('small'));
+  private stick = h('div.t-stick', null, svg(STICK), svg(KNOB)); private wheel = h('div.t-wheel', null, svg(WHEEL), h('b.gv.tt', null, t('GIVE|~action')), h('b.rl.tt', null, t('REEL|~action'))); private strike = h('div.t-strike', null, svg(STRIKE), h('b.tt', null, t('STRIKE|~action')));
+  private bait = h('div.t-bait', null, h('i'), icon('live'), h('b.tt', null, t('Go Live'))); private thr = h('div.t-thr', null, svg(THROTTLE), h('b', null, h('i'))); private act = h('div.t-act', null, h('b.tt'), h('small.tt')); private thumb = h('div.t-ghost', null, h('i.rp'), svg(THUMB), h('span.kc'));
   constructor(s: UiSettings) {
-    this.set = s; this.el.append(this.stick, this.wheel, this.strike, this.bait, this.thr, this.act); const e = this.el, opt = { passive: false } as const;
+    this.set = s; this.el.append(this.stick, this.wheel, this.strike, this.bait, this.thr, this.act, this.thumb); const e = this.el, opt = { passive: false } as const;
     e.addEventListener('pointerdown', (ev) => { if (ev.pointerType === 'mouse') return; ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch { /* 指针已失效 */ } this.fix(); this.down(ev.pointerId, ...this.at(ev)); }, opt);
     e.addEventListener('pointermove', (ev) => { if (!this.ptr.has(ev.pointerId)) return; const l = ev.getCoalescedEvents?.() ?? []; for (const c of l.length ? l : [ev]) this.move(ev.pointerId, ...this.at(c)); }, opt);
     for (const k of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) e.addEventListener(k, (ev) => this.up(ev.pointerId));
@@ -72,20 +83,20 @@ export class Touch {
   private down(id: number, x: number, y: number) {
     const L = this.L, m = this.mode, p: Ptr = { role: 'blank', x, y, ox: x, oy: y, inStrike: false, skill: 0 }; if (m === 'none') return; const left = this.set.lefty ? x > this.box.w * 0.6 : x < this.box.w * 0.4, has = (r: Role) => [...this.ptr.values()].some((q) => q.role === r);
     if (m === 'fight') {
-      const w = L.wheel, si = L.skills.findIndex((d) => this.hit(x, y, d, 5 * L.k));
+      const w = L.wheel, si = this.has('skills') ? L.skills.findIndex((d) => this.hit(x, y, d, 5 * L.k)) : -1;
       if (this.baitOn && this.hit(x, y, L.bait, 10 * L.k)) { p.role = 'bait'; this.state.bait = true; }
       else if (si >= 0) { p.role = 'skill'; this.cast(p, si + 1); }
-      else if (this.hit(x, y, L.strike, 6 * L.k)) { p.role = 'strike'; this.hitStrike(p); }
-      else if (Math.abs(x - w.x) < w.w / 2 + 14 * L.k && Math.abs(y - w.y) < w.h / 2 + 14 * L.k && !has('wheel')) p.role = 'wheel';
+      else if (this.has('strike') && this.hit(x, y, L.strike, 6 * L.k)) { p.role = 'strike'; this.hitStrike(p); }
+      else if (Math.abs(x - w.x) < w.w / 2 + 14 * L.k && Math.abs(y - w.y) < w.h / 2 + 14 * L.k && !has('wheel') && (this.has('reel') || this.has('give'))) p.role = 'wheel';
     } else if (m === 'sail') { const t = L.throttle; if (Math.abs(x - t.x) < t.w / 2 + 12 && Math.abs(y - t.y) < t.h / 2 + 14) p.role = 'throttle', this.state.haul = true; else if (this.actId && this.hit(x, y, L.act, 8)) { p.role = 'act'; this.state.act = this.actId; this.tap?.(this.actId); } }
     else if (m === 'cast') { if (this.actId && this.hit(x, y, L.act, 14)) { p.role = 'act'; this.state.reel = true; } }
     // 摇杆是浮动的：左侧空白处按哪里就以哪里为心，但贴边时往里收，免得推不满
-    if (p.role === 'blank' && left && y > this.box.h * 0.3 && !has('stick')) { p.role = 'stick'; const r = L.stick.r, v = this.box.w; p.ox = clamp(x, r * 0.9, v - r * 0.9); p.oy = clamp(y, r, this.box.h - r * 0.8); }
+    if (p.role === 'blank' && left && y > this.box.h * 0.3 && !has('stick') && (m !== 'fight' || this.has('stick'))) { p.role = 'stick'; const r = L.stick.r, v = this.box.w; p.ox = clamp(x, r * 0.9, v - r * 0.9); p.oy = clamp(y, r, this.box.h - r * 0.8); }
     this.ptr.set(id, p); this.move(id, x, y);
   }
   /** 提示键被点时的回调（航行交互） */
   tap: ((id: string) => void) | null = null;
-  private hitStrike(p: Ptr) { p.inStrike = true; const s = this.state; s.strike = true; s.strikeAt = performance.now() / 1000; s.held = true; cls(this.strike, 'hit', false); void this.strike.offsetWidth; cls(this.strike, 'hit', true); this.buzz(12); }
+  private hitStrike(p: Ptr) { p.inStrike = true; const s = this.state; s.strike = true; s.strikeAt = performance.now() / 1000; s.held = true; replay(this.strike, 'hit'); this.buzz(12); }
   private cast(p: Ptr, n: number) { p.skill = n; this.state.skill = n as 1; this.onSkill?.(n); this.buzz(8); }
   onSkill: ((slot: number) => void) | null = null;
   buzz(ms: number | number[]) { if (this.set.haptic && this.isTouch && navigator.userActivation?.hasBeenActive !== false) try { navigator.vibrate?.(ms); } catch { /* 不支持就算了 */ } }
@@ -98,29 +109,53 @@ export class Touch {
     else if (this.mode === 'sail' && p.role === 'blank') { // 空白处：一指转镜头，两指拉远近
       const o = [...this.ptr.values()].find((q) => q !== p && q.role === 'blank'); if (!o) s.look = [(s.look?.[0] ?? 0) + x - was[0], (s.look?.[1] ?? 0) + y - was[1]]; else { const a = hypot2(was[0] - o.x, was[1] - o.y), b = hypot2(x - o.x, y - o.y); if (a > 20 && b > 20) s.pinch = (s.pinch ?? 0) + Math.log(a / b) / 0.09; }
     } else if (this.mode === 'fight') {
-      const inS = this.hit(x, y, L.strike, p.inStrike ? 12 * L.k : -3 * L.k);
+      const inS = this.has('strike') && this.hit(x, y, L.strike, p.inStrike ? 12 * L.k : -3 * L.k);
       if (!inS && p.inStrike) { p.inStrike = false; s.held = false; } else if (inS && !p.inStrike && (p.role === 'wheel' || p.role === 'strike' || p.role === 'blank')) this.hitStrike(p);
-      if (p.role === 'blank') { const i = L.skills.findIndex((d) => this.hit(x, y, d, -6 * L.k)); if (i >= 0) { p.role = 'skill'; this.cast(p, i + 1); } }
+      if (p.role === 'blank' && this.has('skills')) { const i = L.skills.findIndex((d) => this.hit(x, y, d, -6 * L.k)); if (i >= 0) { p.role = 'skill'; this.cast(p, i + 1); } }
     }
     this.sync();
   }
   private up(id: number) { const p = this.ptr.get(id); if (!p) return; this.ptr.delete(id); const s = this.state; if (p.role === 'stick') { s.lean[0] = s.lean[1] = 0; s.steer = 0; } if (p.role === 'bait') s.bait = false; if (p.role === 'throttle') s.haul = false; if (p.role === 'act') s.reel = false; if (p.inStrike) s.held = false; this.sync(); }
   /** 轮柄：离中线越远力度越大（0.35→1），拇指不抬就能滑换收放；滑到「顿」上时先停手 */
   private sync() {
-    const s = this.state; if (this.mode === 'fight') { s.reel = s.give = false; for (const p of this.ptr.values()) if (p.role === 'wheel' && !p.inStrike) { const w = this.L.wheel, d = (p.y - w.y) / (w.h / 2), a = Math.abs(d); if (a > 0.05) { s.reel = d > 0; s.give = d < 0; s.amt = 0.35 + 0.65 * clamp((a - 0.08) / 0.77); } } } this.paint();
+    const s = this.state; if (this.mode === 'fight') { s.reel = s.give = false; for (const p of this.ptr.values()) if (p.role === 'wheel' && !p.inStrike) { const w = this.L.wheel, d = (p.y - w.y) / (w.h / 2), a = Math.abs(d); if (a > 0.05) { s.reel = d > 0 && this.has('reel'); s.give = d < 0 && this.has('give'); s.amt = 0.35 + 0.65 * clamp((a - 0.08) / 0.77); } } } this.paint();
   }
   private paint() {
-    if (!this.L) return; const s = this.state, st = [...this.ptr.values()].find((p) => p.role === 'stick'), L = this.L, k = this.stick.firstElementChild as HTMLElement; cls(this.stick, 'on', !!st);
-    if (st) { const dx = st.x - st.ox, dy = st.y - st.oy, m = hypot2(dx, dy), f = m > L.stick.r ? L.stick.r / m : 1; sty(this.stick, 'translate', `${st.ox - L.stick.x}px ${st.oy - L.stick.y}px`); sty(k, 'translate', `${dx * f}px ${dy * f}px`); } else { sty(this.stick, 'translate', '0px 0px'); sty(k, 'translate', '0px 0px'); }
-    const v = s.reel ? s.amt : s.give ? -s.amt : 0; cls(this.wheel, 'reel', s.reel); cls(this.wheel, 'give', s.give); sty(this.wheel, '--v', Math.abs(v).toFixed(2)); cls(this.strike, 'down', !!s.held); cls(this.bait, 'down', s.bait);
+    if (!this.L) return; const s = this.state, st = [...this.ptr.values()].find((p) => p.role === 'stick'), L = this.L, k = this.stick.lastElementChild as SVGElement, G = this.gv; cls(this.stick, 'on', !!st || G?.c === 'stick');
+    if (st) { const dx = st.x - st.ox, dy = st.y - st.oy, m = hypot2(dx, dy), f = m > L.stick.r ? L.stick.r / m : 1; sty(this.stick, 'translate', `${st.ox - L.stick.x}px ${st.oy - L.stick.y}px`); sty(k, 'translate', `${dx * f}px ${dy * f}px`); } else { sty(this.stick, 'translate', '0px 0px'); sty(k, 'translate', G?.c === 'stick' ? `${G.x * L.stick.r}px ${-G.y * L.stick.r}px` : '0px 0px'); }
+    const gh = G && (G.c === 'reel' || G.c === 'give') && G.d ? (G.y > 0 ? -0.9 : 0.9) : 0, v = s.reel ? s.amt : s.give ? -s.amt : gh; cls(this.wheel, 'reel', v > 0); cls(this.wheel, 'give', v < 0); sty(this.wheel, '--v', Math.abs(v).toFixed(2)); cls(this.strike, 'down', !!s.held || (G?.c === 'strike' && G.d)); cls(this.bait, 'down', s.bait);
     const f = s.throttle < 0 ? 0.24 * (1 + s.throttle / 0.35) : 0.24 + s.throttle * 0.76; sty(this.thr, '--f', f.toFixed(3));
   }
-  /** 每帧：轮子随收放滚动、留饵进度、交互键文字 */
-  tick(dt: number, reel = 0, baitHold = 0) {
-    if (this.mode === 'fight') { this.roll = (this.roll + reel * dt * 22) % 1200; sty(this.wheel, '--roll', `${this.roll.toFixed(1)}px`); cls(this.bait, 'on', this.baitOn); sty(this.bait, '--p', clamp(baitHold).toFixed(3)); }
-    cls(this.act, 'on', !!this.actId); if (this.actLabel) { const [a, b] = this.actLabel.split('　'); txt(this.act.firstElementChild!, a!); txt(this.act.lastElementChild!, b ?? ''); }
+  /** 与提示盘同一帧亮起对应的控件；null 为没有提示 */
+  cue(c: Cue | null) {
+    const a = c?.act, off = a === 'off', lean = !!c && (a === 'lean' || c.also === 'lean'), hit = a === 'strike' || c?.also === 'strike'; cls(this.el, 'off', off); cls(this.stick, 'cue', lean); cls(this.stick, 'spin', a === 'ring'); if (lean) sty(this.stick, '--a', `${((c!.ang * 180) / Math.PI).toFixed(1)}deg`); if (a === 'ring') sty(this.stick, '--sp', String(c!.spin));
+    cls(this.stick, 'ok', !!c?.ok); cls(this.wheel, 'ok', !!c?.ok); cls(this.wheel, 'cue-r', a === 'reel' || c?.also === 'reel'); cls(this.wheel, 'cue-g', a === 'give' || c?.also === 'give'); cls(this.strike, 'cue', hit); cls(this.strike, 'now', hit && !!c?.now); sty(this.strike, '--c', hit && c!.close >= 0 ? (1 + c!.close * 0.85).toFixed(3) : '0');
+  }
+  /** 还没教到的控件不出现；传 null 全部恢复。藏起来的键也不响应 */
+  parts(only: readonly HudPart[] | null) { this.only = only; for (const p of ['stick', 'reel', 'give', 'strike', 'skills'] as const) cls(this.el, 'no-' + p, !!only && !only.includes(p)); }
+  private only: readonly HudPart[] | null = null; private has(p: HudPart) { return !this.only || this.only.includes(p); }
+  // ───── 幽灵拇指：在真控件上演一遍。只动画面，不产生输入 ─────
+  private gk: { c: GhostCtl; k: GhostKey[]; t: number; loop: boolean; end: () => void } | null = null; private gv: { c: GhostCtl; x: number; y: number; d: boolean } | null = null; /** 没有触屏控件时，键帽演示放在这里（HUD 写入提示盘下方） */ anchor: { x: number; y: number } | null = null;
+  /** ghost('stick', 'left')、ghost('reel', 'swap')、ghost('strike', 'tap', { loop: false })。返回收走它的函数；不循环时演完自己走，done 会被调用 */
+  ghost(control: GhostCtl | null, path: GhostPath = 'tap', o: { loop?: boolean; done?: () => void } = {}): () => void {
+    const stop = () => { if (this.gk !== g) return; this.gk = null; this.gv = null; cls(this.thumb, 'on', false); if (this.L) this.paint(); }; const g = control && { c: control, k: ghostKeys(path), t: 0, loop: o.loop ?? true, end: () => { stop(); o.done?.(); } }; this.gk = g; this.gv = null; if (!g) { cls(this.thumb, 'on', false); if (this.L) this.paint(); return () => {}; }
+    const key = (GHOST_KEY[typeof path === 'string' && control === 'stick' ? path : control] ?? 'Space').split(' '); this.thumb.lastElementChild!.replaceChildren(...key.map((k) => keycap(k))); return stop;
+  }
+  get ghosting() { return !!this.gk; }
+  private spot(c: GhostCtl): { x: number; y: number; w: number; h: number } {
+    const L = this.L, d = (q: Disc) => ({ x: q.x, y: q.y, w: q.r, h: q.r }); switch (c) { case 'stick': return d(L.stick); case 'reel': case 'give': return { x: L.wheel.x, y: L.wheel.y, w: L.wheel.w / 2, h: L.wheel.h / 2 }; case 'strike': return d(L.strike); case 'bait': return d(L.bait); case 'act': return d(L.act); case 'throttle': return { x: L.throttle.x, y: L.throttle.y, w: L.throttle.w / 2, h: L.throttle.h / 2 }; default: return d(L.skills[+c[5]! - 1] ?? L.skills[0]!); }
+  }
+  private ghostTick(dt: number) {
+    const g = this.gk; if (!g || !this.L) return; g.t += dt; const end = g.k[g.k.length - 1]![0]; if (g.t > end) { if (!g.loop) { g.end(); return; } g.t %= end; } const p = ghostAt(g.k, g.t), q = this.spot(g.c), key = q.x < -900 || !this.isTouch, half = g.c === 'reel' || g.c === 'give', y = half && !p.y ? (g.c === 'reel' ? -0.55 : 0.55) : p.y;
+    cls(this.thumb, 'on', true); cls(this.thumb, 'key', key); cls(this.thumb, 'dn', p.down); sty(this.thumb, 'opacity', p.a.toFixed(2)); const x = key ? (this.anchor?.x ?? innerWidth / 2) : q.x + p.x * q.w, z = key ? (this.anchor?.y ?? innerHeight / 2) : q.y - y * q.h; sty(this.thumb, 'transform', `translate(${x.toFixed(1)}px,${z.toFixed(1)}px)`); this.gv = { c: g.c, x: p.x, y, d: p.down }; this.paint();
+  }
+  /** 每帧：轮子随收放滚动、留饵进度、交互键文字、幽灵拇指 */
+  tick(dt: number, reel?: number, baitHold = 0) {
+    this.ghostTick(dt); if (this.mode === 'fight' && reel !== undefined) { this.roll = (this.roll + reel * dt * 22) % 32; sty(this.wheel, '--roll', `${this.roll.toFixed(1)}px`); cls(this.bait, 'on', this.baitOn); sty(this.bait, '--p', clamp(baitHold).toFixed(3)); }
+    cls(this.act, 'on', !!this.actId); if (this.actLabel) { const [a, b] = this.actLabel.split(/　|\n/); txt(this.act.firstElementChild!, a!); txt(this.act.lastElementChild!, b ?? ''); }
   }
 }
+const GHOST_KEY: Record<string, string> = { left: 'A', right: 'D', up: 'W', down: 'S', cw: 'W D S A', ccw: 'W A S D', reel: 'LMB', give: 'RMB', strike: 'Space', skill1: 'Q', skill2: 'E', skill3: 'R', skill4: 'F', skill5: 'X', bait: 'C', act: 'Space' };
 /** 「长按代替连点」：按住顿时在拍点上代打。游戏层每帧调用，返回 true 则本帧送出一次 strike。mem 由调用者保存 */
 export function autoStrike(s: FightState, held: boolean, mem: { last: number }): boolean {
   if (!held) { mem.last = -9; return false; } const m = s.move, gap = s.t - mem.last; if (gap < 0.4) return false;

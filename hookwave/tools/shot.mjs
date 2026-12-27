@@ -18,7 +18,7 @@ export async function lock() {
     const line = readdirSync(dir).filter((f) => /^t\d+-\d+$/.test(f)).sort().filter((f) => { if (alive(Number(f.split('-')[1]))) return true; try { unlinkSync(resolve(dir, f)); } catch {} return false; });
     if (line.indexOf(me) < LOCKS) for (let i = 0; i < LOCKS; i++) {
       const f = resolve(dir, `slot${i}`);
-      try { const h = openSync(f, 'wx'); writeSync(h, String(process.pid)); closeSync(h); drop(); const un = () => { try { unlinkSync(f); } catch {} }; process.on('exit', un); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { un(); process.exit(1); }); return un; }
+      try { const h = openSync(f, 'wx'); writeSync(h, String(process.pid)); closeSync(h); drop(); const un = () => { try { if (readFileSync(f, 'utf8') === String(process.pid)) unlinkSync(f); } catch {} }; /* 只删自己的：放手之后别人可能已经坐进来了，退出时再删一次就等于替人让位 */ process.on('exit', un); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { un(); process.exit(1); }); return un; }
       catch { try { const pid = Number(readFileSync(f, 'utf8')); if ((pid && !alive(pid)) || Date.now() - statSync(f).mtimeMs > 15 * 60e3) unlinkSync(f); } catch {} }
     }
     await sleep(400);

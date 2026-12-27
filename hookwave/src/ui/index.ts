@@ -29,7 +29,7 @@ import { cls, h, lenText, num, setUnits } from './dom';
 import { matLabel, setDeny } from './dom-kit';
 import { Panels, registerPanel } from './dom-panel';
 import { registerBuiltins } from './dom-settings';
-import { DIRS, OK_KEYS } from './dom-nav';
+import { DIRS } from './dom-nav';
 import { Pad } from './dom-pad';
 import { strings } from './string';
 import { Dialog, npc, setNpcs } from './dialog';
@@ -72,7 +72,6 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   const rule = new NamedHud(); notes.band.append(rule.el); fight.el.prepend(rule.rule); /* 压在招式纸片底下 */ rule.onSize = () => { notes.bandH = notes.band.offsetHeight; notes.onBand?.(); };
   let slowT = 0; const panels = new Panels(ui, progress, audio, root, () => sync()), cards = new Cards(ui, progress, audio, () => sync()), title = new Title(ui, audio, () => sync()), harbor = new HarborHud(press, audio, ui);
   notes.onBig = () => sync(); const modal = () => panels.open_ || dialog.open || cards.open || title.open || notes.bigOn; setDeny((why) => { audio.play('ui.deny'); notes.toast(why, 'bad'); });
-  const harborNav = () => Array.from(harbor.el.querySelectorAll<HTMLElement>('.h-it'));
   root.append(fight.el, cast.el, sail.el, harbor.el, touch.el, corner.el, title.el, notes.layer, cards.el, panels.el, dialog.el, notes.toasts, notes.fader, lock);
 
   function applyMode() {
@@ -99,7 +98,7 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   // 键盘：有界面开着就全部吃掉，游戏层听不到。按住不放的重复事件只放行方向键，免得刚抛竿的空格把卡片点掉
   /** 键盘与手柄共用。返回 true 表示界面吃掉了 */
   const route = (code: string, repeat: boolean): boolean => {
-    if (mode === 'harbor' && !modal()) { const l = harborNav(), i = l.findIndex((x) => x.classList.contains('foc')), d = DIRS[code]; if (d?.[1]) { root.classList.add('kbd'); const n = l[(i + d[1] + l.length) % l.length]; l.forEach((x) => cls(x, 'foc', x === n)); n?.scrollIntoView({ block: 'nearest' }); audio.play('ui.move'); return true; } if (OK_KEYS.has(code) && i >= 0 && !repeat) { l[i]!.click(); return true; } return false; }
+    if (mode === 'harbor' && !modal()) { if (DIRS[code]) root.classList.add('kbd'); return harbor.route(code, repeat); }
     if (!modal()) return false; root.classList.add('kbd'); if (dialog.open) { dialog.key(code, repeat); return true; } if (repeat && !DIRS[code]) return true;
     if (notes.bigOn) notes.key(code); else if (panels.open_) panels.key(code); else if (cards.open) cards.key(code); else title.key(code); return true;
   };

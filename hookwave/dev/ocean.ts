@@ -7,7 +7,6 @@ import { createOcean } from '../src/render/ocean';
 import { U, patchMaterial, setLayer, LAYER } from '../src/render/shared';
 import { Rng, hash2 } from '../src/core/rng';
 import { clamp, lerp, smooth } from '../src/core/math';
-{ const d = P.get('dbg'); if (d) (globalThis as { __od?: string }).__od = `gl_FragColor = vec4(${d}, 1.0); return;`; } // 只看某一项：dbg=body | refl | vec3(F) | sunK*sp …
 const b = bench(), { engine, env } = b, cam = engine.camera, view = P.get('view') ?? '';
 const tod = P.get('tod') ?? (P.has('storm') || region.id === 'voltage' ? 'storm' : region.id === 'neon' || region.id === 'hush' ? 'night' : region.id === 'skysea' ? 'sky' : 'noon');
 
