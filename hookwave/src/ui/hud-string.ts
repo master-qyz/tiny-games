@@ -90,7 +90,7 @@ export class StringView {
     }
     g.lineCap = 'round'; const x = this.x(this.T); g.beginPath(); g.moveTo(x, y - 3 * k); g.lineTo(x + 7 * k, y + 9 * k); g.lineTo(x - 7 * k, y + 9 * k); g.closePath(); g.lineWidth = 6; g.strokeStyle = INK + '.9)'; g.stroke(); g.fillStyle = col; g.fill();
     // 区名：刚换区时报一声，待在危险的区里就一直挂着
-    if (i.zone !== this.labZ) { this.labZ = i.zone; this.lab = 1.3; } else this.lab = Math.max(i.zone === 'red' || i.zone === 'over' || i.zone === 'slack' ? 0.5 : 0, this.lab - dt); const la = clamp(this.lab * 2.5); if (la > 0.02) { const s = ZONE[i.zone].name.toUpperCase(); g.globalAlpha = la; g.font = `900 ${Math.round(20 * k)}px ${F.title}`; g.textBaseline = 'top'; g.textAlign = 'center'; const hw = g.measureText(s).width / 2; inkText(g, s, clamp(x, x0 + hw, x1 - hw), this.low ? this.y0 - 42 * k : y + 12 * k, col, 3.2, 1); g.globalAlpha = 1; }
+    if (i.zone !== this.labZ) { this.labZ = i.zone; this.lab = 1.3; } else this.lab = Math.max(i.zone === 'red' || i.zone === 'over' || i.zone === 'slack' ? 0.5 : 0, this.lab - dt); const la = this.low && i.hook > 10 ? 0 : clamp(this.lab * 2.5); /* 手机上那块地方要让给脱钩的警示 */ if (la > 0.02) { const s = ZONE[i.zone].name.toUpperCase(); g.globalAlpha = la; g.font = `900 ${Math.round(20 * k)}px ${F.title}`; g.textBaseline = 'top'; g.textAlign = 'center'; const hw = g.measureText(s).width / 2; inkText(g, s, clamp(x, x0 + hw, x1 - hw), this.low ? this.y0 - 42 * k : y + 12 * k, col, 3.2, 1); g.globalAlpha = 1; }
   }
   /** 定：弦上的菱形缺口，和盘里那个是同一个。珠子对进去就锁住 */
   private notch(i: StringIn, th: number) {

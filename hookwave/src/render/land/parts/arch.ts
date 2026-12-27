@@ -73,9 +73,9 @@ else if (kI == 29) { vec2 q_ = u_ * 0.16; float t_ = uTime * 0.05; vec2 wb_ = te
 else if (kI == 31) { vec2 q_ = u_ / vec2(0.8, 2.2); float s_ = kln((0.5 - abs(fract(q_.x) - 0.5)) * 0.8, 0.03, fw_.x), id_ = kh1(floor(q_)); c_ *= 0.7 + id_ * 0.5 + (n2_.g - 0.5) * 0.5; c_ *= 1.0 - s_ * 0.6; kH = -s_ * 0.06 + n2_.g * 0.02; ro_ = 0.72; }
 if (kI != 12 && kI != 28 && kI != 29 && kI != 14) { float ty_ = vWp.y + (n1_.r - 0.5) * 0.7, td_ = (1.0 - smoothstep(0.1, 0.55, ty_)) * kTide; c_ = mix(c_, vec3(0.022, 0.034, 0.018) * (0.6 + n2_.g), td_ * 0.75); float w_ = max((1.0 - smoothstep(0.35, 1.1, ty_)) * kTide, uWet * (0.4 + 0.6 * ao_) * (1.0 - kGl)); c_ *= mix(1.0, 0.62, w_); ro_ = mix(ro_, 0.2, w_ * 0.8);
   float s_ = max(uSnow, kSnowMin) * smoothstep(0.45, 0.75, kN.y + (n1_.r - 0.5) * 0.4) * smoothstep(0.4, 0.65, ao_) * (1.0 - td_) * (1.0 - kGl); c_ = mix(c_, vec3(0.6, 0.67, 0.78), s_); ro_ = mix(ro_, 0.85, s_); kH += s_ * 0.03; }
-diffuseColor.rgb = c_ * mix(0.58, 1.0, ao_); roughnessFactor = ro_; metalnessFactor = me_;`;
+diffuseColor.rgb = c_ * mix(0.58, 1.0, ao_); roughnessFactor = ro_;`;
 const F_NORMAL = /* glsl */ `{ float h_ = kH * (1.0 - smoothstep(50.0, 260.0, vViewPosition.z)); vec2 dH = vec2(dFdx(h_), dFdy(h_)); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1); normal = normalize(abs(dt) * normal - sign(dt) * (dH.x * r1 + dH.y * r2) * 0.9); }`;
-const F_GLOW = /* glsl */ `{ vec3 e_ = kE; if (kI != 8 && kI != 15 && kI != 16 && kI != 27 && kI != 28) e_ += c_ * (kM.y >= 0.0 ? kM.y * (kNight + 0.02) : -kM.y * (0.45 + 0.55 * kNight)); totalEmissiveRadiance += e_ + diffuseColor.rgb * kL * kNight; }`;
+const F_GLOW = /* glsl */ `metalnessFactor = me_; { vec3 e_ = kE; if (kI != 8 && kI != 15 && kI != 16 && kI != 27 && kI != 28) e_ += c_ * (kM.y >= 0.0 ? kM.y * (kNight + 0.02) : -kM.y * (0.45 + 0.55 * kNight)); totalEmissiveRadiance += e_ + diffuseColor.rgb * kL * kNight; }`;
 
 let noiseTex: Uint8Array | null = null;
 /** 256² 可平铺噪声：R 大块 G 细粒 B 胞状（熔岩裂纹、冰裂） A 竖向拉丝 */

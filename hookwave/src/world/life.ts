@@ -1,4 +1,5 @@
 // 海上活物。一位看不见的导演：数着你多久没看到新鲜事，在前方视野里摆下一件；停船垂钓时收手，让海安静下来。
+import { T, t } from '../i18n';
 import { clamp, damp, dampAngle, lerp, smooth, TAU, wrapPi } from '../core/math';
 import { Rng, hash } from '../core/rng';
 import type { EnvState, RegionDef, RegionId, Species } from '../core/types';
@@ -15,35 +16,39 @@ export const LIFE: Record<LifeKind, Rule> = {
   shadow: { w: 1.5, dur: [60, 110], r: 26, at: [70, 150], max: 1, see: 110, reg: { hush: 2.5, rustwater: 1.4 } },
   jumper: { w: 1.8, dur: [50, 90], r: 22, at: [80, 200], max: 2, see: 220, env: (e) => 1 - 0.5 * e.lightning, reg: { hush: 0.3 } },
   dolphins: { w: 1.1, dur: [90, 140], r: 18, at: [120, 200], max: 1, see: 200, env: (e) => 1 - e.lightning, reg: { neon: 0.8, aurora: 0.5, hush: 0, rustwater: 0.2, ember: 0.6 } },
-  whale: { w: 0.5, dur: [130, 200], r: 40, at: [220, 380], max: 1, see: 460, touch: 42, label: '停船听鲸', reg: { aurora: 5, voltage: 1.6, stacks: 0, rustwater: 0.3, hush: 2, skysea: 3 } },
-  bottle: { w: 1.1, dur: [220, 320], r: 3, at: [70, 170], max: 1, see: 90, touch: 12, label: '捞起漂流瓶' },
-  crate: { w: 1.2, dur: [220, 320], r: 4, at: [70, 180], max: 2, see: 110, touch: 13, label: '捞起漂木箱', reg: { rustwater: 2.4, hush: 0.3, skysea: 0.6 }, env: (e) => 1 + 0.6 * e.lightning },
-  mirage: { w: 0, dur: [150, 220], r: 30, at: [160, 240], max: 1, see: 230, touch: 24, label: '靠上去问价', env: (e) => smooth(0.35, 0.7, e.fog) },
-  ghostship: { w: 0, dur: [120, 180], r: 26, at: [200, 320], max: 1, see: 300, touch: 26, label: '搭上那条船', env: (e) => night(e) * (0.4 + e.fog), reg: { rustwater: 1.6, hush: 0.25, neon: 0.2, sunny: 0.12, stacks: 0.4, ember: 0.2, voltage: 0.5, aurora: 0.4, skysea: 0.1 } },
-  meteor: { w: 0, dur: [120, 170], r: 26, at: [220, 420], max: 1, see: 900, touch: 14, label: '打捞坠星', env: (e) => night(e) * clamp(1 - e.cloud * 1.2 - e.fog), reg: { neon: 1.5, hush: 0.6, skysea: 0.5 } },
+  whale: { w: 0.5, dur: [130, 200], r: 40, at: [220, 380], max: 1, see: 460, touch: 42, label: t('Stop and listen'), reg: { aurora: 5, voltage: 1.6, stacks: 0, rustwater: 0.3, hush: 2, skysea: 3 } },
+  bottle: { w: 1.1, dur: [220, 320], r: 3, at: [70, 170], max: 1, see: 90, touch: 12, label: t('Grab the bottle') },
+  crate: { w: 1.2, dur: [220, 320], r: 4, at: [70, 180], max: 2, see: 110, touch: 13, label: t('Haul in the crate'), reg: { rustwater: 2.4, hush: 0.3, skysea: 0.6 }, env: (e) => 1 + 0.6 * e.lightning },
+  mirage: { w: 0, dur: [150, 220], r: 30, at: [160, 240], max: 1, see: 230, touch: 24, label: t("See what's for sale"), env: (e) => smooth(0.35, 0.7, e.fog) },
+  ghostship: { w: 0, dur: [120, 180], r: 26, at: [200, 320], max: 1, see: 300, touch: 26, label: t('Climb aboard'), env: (e) => night(e) * (0.4 + e.fog), reg: { rustwater: 1.6, hush: 0.25, neon: 0.2, sunny: 0.12, stacks: 0.4, ember: 0.2, voltage: 0.5, aurora: 0.4, skysea: 0.1 } },
+  meteor: { w: 0, dur: [120, 170], r: 26, at: [220, 420], max: 1, see: 900, touch: 14, label: t('Scoop up the star'), env: (e) => night(e) * clamp(1 - e.cloud * 1.2 - e.fog), reg: { neon: 1.5, hush: 0.6, skysea: 0.5 } },
   waterspout: { w: 0, dur: [70, 120], r: 34, at: [220, 360], max: 1, see: 600, env: (e) => e.lightning, reg: { voltage: 1.6, hush: 0, skysea: 0.6 } },
   redtide: { w: 0.35, dur: [260, 380], r: 110, at: [200, 330], max: 1, see: 240, env: (e) => (e.slot === 'night' ? 0.4 : 1) * (e.rain > 0.3 ? 0.2 : 1), reg: { aurora: 0, hush: 0, skysea: 0, ember: 2, rustwater: 1.6 } },
-  turtle: { w: 0.9, dur: [140, 220], r: 4, at: [80, 170], max: 1, see: 95, touch: 13, label: '凑近看看海龟', env: (e) => 1 - 0.8 * e.lightning, reg: { aurora: 0, voltage: 0.3, hush: 0 } },
+  turtle: { w: 0.9, dur: [140, 220], r: 4, at: [80, 170], max: 1, see: 95, touch: 13, label: t('Say hi to the turtle'), env: (e) => 1 - 0.8 * e.lightning, reg: { aurora: 0, voltage: 0.3, hush: 0 } },
   glowbloom: { w: 0, dur: [200, 300], r: 70, at: [120, 240], max: 2, see: 330, env: (e) => night(e) * (1 - e.rain), reg: { neon: 2.4, aurora: 0.4, hush: 1.4 } },
 };
 /** 只在合适的天色天气里才有的，权重在这里补 */
 const RAREW: Partial<Record<LifeKind, number>> = { mirage: 1.4, ghostship: 1.1, meteor: 0.9, waterspout: 1.8, glowbloom: 1.6 };
 const KINDS = Object.keys(LIFE) as LifeKind[];
-export const LIFE_NAME: Record<LifeKind, string> = { birds: '海鸟', school: '鱼群', shadow: '水下黑影', jumper: '跃鱼', dolphins: '海豚', whale: '鲸', bottle: '漂流瓶', crate: '漂木箱', mirage: '海市', ghostship: '无人船', meteor: '流星', waterspout: '龙卷', redtide: '赤潮', turtle: '海龟', glowbloom: '荧光潮' };
+export const LIFE_NAME: Record<LifeKind, string> = { birds: t('Birds|~at sea'), school: t('School of Fish'), shadow: t('Big Shadow'), jumper: t('Jumping Fish'), dolphins: t('Dolphins|~at sea'), whale: t('Whale|~at sea'), bottle: t('Bottle|~at sea'), crate: t('Crate|~at sea'), mirage: t('The Afterparty'), ghostship: t('Empty Boat'), meteor: t('Fallen Star'), waterspout: t('Waterspout|~at sea'), redtide: t('Red Tide'), turtle: t('Sea Turtle'), glowbloom: t('Glow Tide') };
 const SAY: Record<LifeKind, string[]> = {
-  birds: ['有海鸟在打转，底下准有鱼', '一群鸟正往水里扎，像撒了把石子'], school: ['水面起了皱，是鱼群', '一片银光翻了个身'], shadow: ['水底下有个影子，比船长', '一块黑从底下滑过去，不像云'], jumper: ['有鱼在跳，像在跟谁赌气', '啪的一声，有什么跃出来又落回去'],
-  dolphins: ['海豚来了，看样子想比一比', '几道背鳍排着队过来了'], whale: ['一柱白气喷上来，半天才散', '那座小岛刚才还没有，而且在呼气'], bottle: ['漂着个瓶子，塞子还在', '有东西一闪一闪，是只瓶子'], crate: ['漂着个木箱，钉得很严实', '一只箱子随浪起伏，没人认领'],
-  mirage: ['雾里有灯，有吆喝声，还有炸糕味', '雾后面摆着一条街，不该在那儿的'], ghostship: ['有条船没点灯，也没有桨声', '一条旧船逆着风漂过来'], meteor: ['一颗星掉进海里了，水面还亮着', '天上划了一道，落得不远'], waterspout: ['水和天接上了，绕着走', '一根水柱子立在那儿，正在挑方向'],
-  redtide: ['水红了一大片，气味不太好', '海面像泼了锈'], turtle: ['一只海龟在换气，很不着急', '有只海龟，背上长着一小片草'], glowbloom: ['水自己亮起来了', '那一片海在发光，桨一碰就碎'],
+  birds: [t('Birds going in circles. That means fish.'), t('Birds diving in like somebody threw a handful of rocks.')], school: [t('The water just wrinkled. Fish.'), t('A big patch of silver just rolled over.')],
+  shadow: [t("There's a shadow under the water, and it's longer than your boat."), t("Something dark went by underneath. Clouds don't do that.")], jumper: [t('A fish is jumping like it has something to prove.'), t('Splash. Something came up, had a look, and went back down.')],
+  dolphins: [t('Dolphins. They want to race.'), t('A row of fins, all in a line, coming to see who you are.')], whale: [t('A tall puff of white. Somebody down there just breathed out.'), t("That island wasn't there a minute ago. Also, it's breathing.")],
+  bottle: [t('A bottle with the cork still in.'), t("Something keeps winking at you. It's a bottle.")], crate: [t('A wooden crate, nailed up tight.'), t("A box bobbing along. Nobody's claimed it.")],
+  mirage: [t('Colored lights in the fog, and the smell of fried dough.'), t("There's a whole street behind that fog. There shouldn't be.")], ghostship: [t('A boat with no lights on and no engine running.'), t('An old boat, drifting along against the wind.')],
+  meteor: [t('A star just fell in. The water is still glowing.'), t('A streak across the sky. It came down close.')], waterspout: [t('The sea and the sky are holding hands. Go around.'), t('A spinning tower of water, picking a direction.')],
+  redtide: [t("A big patch of red water. It doesn't smell great."), t('The sea looks rusty over there.')], turtle: [t('A sea turtle, up for air, in no hurry at all.'), t('A turtle with a small lawn growing on its back.')],
+  glowbloom: [t('The water just turned itself on.'), t('That whole patch is glowing. Touch it and it scatters.')],
 };
 /** 方位说法：rel 为相对船头的角（左正右负） */
-const side = (rel: number) => { const a = Math.abs(rel); return a < 0.35 ? '正前方' : a < 1.2 ? (rel > 0 ? '左前方' : '右前方') : a < 2 ? (rel > 0 ? '左舷' : '右舷') : '船后'; };
+const side = (rel: number) => { const a = Math.abs(rel); return a < 0.35 ? t('Dead ahead') : a < 1.2 ? (rel > 0 ? t('Ahead, on the left') : t('Ahead, on the right')) : a < 2 ? (rel > 0 ? t('On your left') : t('On your right')) : t('Behind you'); };
 export const fadeOf = (e: LifeEnt) => smooth(0, 3, e.t) * smooth(0, 4, e.dur - e.t);
 
 export function createLife(region: RegionId | RegionDef, seed: number | string = 1, o: { depthAt?: (x: number, z: number) => number } = {}): LifeSimPlus {
   const R = typeof region === 'string' ? REGIONS[region] : region, rng = new Rng(hash('lifea' + R.id + seed)), depthAt = o.depthAt ?? (() => R.seabed.depth);
   const ents: LifeEnt[] = [], told = new Set<number>(), inside = new Set<number>(), boosts: { x: number; z: number; r: number; t: number; mul: Record<string, number> }[] = [], recent: LifeKind[] = [];
-  let id = 1, ev: LifeEvent[] = [], T = 0, bx = 0, bz = 0, px = NaN, pz = 0, yaw = 0, speed = 0, sinceMove = 0, wait = 6, meet = 0, paused = false;
+  let id = 1, ev: LifeEvent[] = [], run = 0, bx = 0, bz = 0, px = NaN, pz = 0, yaw = 0, speed = 0, sinceMove = 0, wait = 6, meet = 0, paused = false;
   const fish = speciesIn(R.id), pickSp = (f: (s: Species) => number) => rng.weighted(fish.filter((s) => s.tier <= 8), f);
   const cue = (c: 'blow' | 'splash' | 'impact' | 'brush' | 'dolphin' | 'dive', e: LifeEnt, v: number, x = e.x, z = e.z) => ev.push({ k: 'cue', id: c, ent: e, x, z, v });
   const land = (x: number, z: number, need: number) => depthAt(x, z) < need || Math.hypot(x, z) > R.radius * 1.02;
@@ -119,8 +124,8 @@ export function createLife(region: RegionId | RegionDef, seed: number | string =
   const api: LifeSimPlus = {
     ents, get paused() { return paused; }, set paused(v) { paused = v; },
     tick(dt, boat, env) {
-      if (!(dt > 0)) return; dt = Math.min(dt, 0.25); T += dt;
-      if (Number.isNaN(px) || Math.hypot(boat.x - px, boat.z - pz) > 60) { px = boat.x; pz = boat.z; if (T < 1) yaw = 0; } // 船头方向由位移推得，契约里没有 yaw
+      if (!(dt > 0)) return; dt = Math.min(dt, 0.25); run += dt;
+      if (Number.isNaN(px) || Math.hypot(boat.x - px, boat.z - pz) > 60) { px = boat.x; pz = boat.z; if (run < 1) yaw = 0; } // 船头方向由位移推得，契约里没有 yaw
       const mx = boat.x - px, mz = boat.z - pz; if (Math.hypot(mx, mz) > 0.6) { yaw = dampAngle(yaw, Math.atan2(-mx, -mz), 6, 0.2); px = boat.x; pz = boat.z; }
       bx = boat.x; bz = boat.z; speed = Math.abs(boat.speed); const moving = speed > 1.6; sinceMove = moving ? 0 : sinceMove + dt;
       for (let i = boosts.length - 1; i >= 0; i--) if ((boosts[i]!.t -= dt) <= 0) boosts.splice(i, 1);
@@ -128,7 +133,7 @@ export function createLife(region: RegionId | RegionDef, seed: number | string =
         const e = ents[i]!; e.t += dt; move(e, dt, env); const D = Math.hypot(e.x - bx, e.z - bz), k = LIFE[e.kind];
         if (e.t >= e.dur || (D > 620 && e.t > 8)) { ents.splice(i, 1); if (inside.delete(e.id)) ev.push({ k: 'leave', ent: e }); told.delete(e.id); continue; }
         if (!told.has(e.id) && e.t > 1.2 && D < k.see + e.r * 0.4 && (e.kind !== 'meteor' || e.data!.fall! > 0)) {
-          told.add(e.id); if (e.kind === 'school' && ents.some((b) => b.kind === 'birds' && b.sp === e.sp && Math.hypot(b.x - e.x, b.z - e.z) < 60)) { /* 鸟已经报过信 */ } else { meet = T; ev.push({ k: 'notice', ent: e, text: `${side(wrapPi(bearing(bx, bz, e.x, e.z) - yaw))}，${rng.pick(SAY[e.kind])}。` }); }
+          told.add(e.id); if (e.kind === 'school' && ents.some((b) => b.kind === 'birds' && b.sp === e.sp && Math.hypot(b.x - e.x, b.z - e.z) < 60)) { /* 鸟已经报过信 */ } else { meet = run; ev.push({ k: 'notice', ent: e, text: T`${side(wrapPi(bearing(bx, bz, e.x, e.z) - yaw))}: ${rng.pick(SAY[e.kind])}` }); }
         }
         const t = touchable(e); if (t && !inside.has(e.id)) { inside.add(e.id); ev.push({ k: 'near', ent: e, label: k.label! }); } else if (!t && inside.has(e.id) && Math.hypot(e.x - bx, e.z - bz) > (k.touch ?? 0) * 1.25) { inside.delete(e.id); ev.push({ k: 'leave', ent: e }); }
       }
@@ -137,7 +142,7 @@ export function createLife(region: RegionId | RegionDef, seed: number | string =
       if (wait <= 0) {
         const ahead = ents.filter((e) => !told.has(e.id) && Math.abs(wrapPi(bearing(bx, bz, e.x, e.z) - yaw)) < 1.2).length;
         if (ents.length >= 9 || (ahead >= 2 && moving)) wait = 5;
-        else { const k = choose(env, moving), e = k && place(k, moving); if (e) { recent.push(k!); if (recent.length > 4) recent.shift(); wait = rng.range(33, 56) * (T - meet > 60 ? 0.6 : 1); } else wait = 2; }
+        else { const k = choose(env, moving), e = k && place(k, moving); if (e) { recent.push(k!); if (recent.length > 4) recent.shift(); wait = rng.range(33, 56) * (run - meet > 60 ? 0.6 : 1); } else wait = 2; }
       }
       if (ev.length > 80) ev.splice(0, ev.length - 80);
     },

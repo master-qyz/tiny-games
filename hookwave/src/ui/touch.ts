@@ -31,9 +31,9 @@ export function layout(v: View, touch: boolean, lefty: boolean): Layout {
   const { w, h: H, safe: s } = v, flip = (x: number) => (lefty ? w - x : x), none = { x: -999, y: -999, r: 0 }, bar = { x: -999, y: -999, w: 0, h: 0 };
   if (!touch) { // 键鼠与手柄：技能绕着右下角的 Hype 表排成一段弧，和触屏上绕着轮柄是同一个样子
     const k = v.k, half = Math.min(310 * k, w * 0.27), y = H - s.b - 82 * k, d = { x: w - s.r - 74 * k, y: H - s.b - 72 * k, r: 40 * k }, at = (a: number, r = 27): Disc => ({ x: d.x + 150 * k * Math.cos(a * RAD), y: d.y - 150 * k * Math.sin(a * RAD), r: r * k });
-    const a0 = (120 * RAD), a1 = 60 * RAD, p = (a: number) => `${(d.x + d.r * Math.cos(a)).toFixed(1)} ${(d.y + d.r * Math.sin(a)).toFixed(1)}`;
+    const X1 = Math.min(w / 2 + half, d.x - 200 * k), a0 = (120 * RAD), a1 = 60 * RAD, p = (a: number) => `${(d.x + d.r * Math.cos(a)).toFixed(1)} ${(d.y + d.r * Math.sin(a)).toFixed(1)}`;
     return { touch, k, stick: none, wheel: bar, strike: none, throttle: bar, act: none, skills: [at(188), at(161), at(134), at(107), at(78, 33)], bait: { x: w / 2, y: H - s.b - 48 * k, r: 30 * k }, dial: d, hype: `M${p(a0)}A${d.r} ${d.r} 0 1 1 ${p(a1)}`,
-      str: { x0: w / 2 - half, x1: w / 2 + half, y, tx: w / 2 - half, hx: w / 2 + half }, cap: { x0: 230 * k, x1: w - 260 * k, y: y - 62 * k }, safe: { l: 190 * k, r: w - 210 * k, t: 104 * k, b: y - 168 * k } };
+      str: { x0: X1 - half * 2, x1: X1, y, tx: X1 - half * 2, hx: X1 }, cap: { x0: 230 * k, x1: w - 260 * k, y: y - 86 * k }, safe: { l: 190 * k, r: w - 210 * k, t: 104 * k, b: y - 168 * k } };
   }
   const W = w - s.r, B = H - s.b, k = clamp((B - s.t - 10) / 350, 0.82, 1) * Math.min(v.k, clamp(w / 900, 0.9, 1.35)), cx = W - 92 * k, cy = B - 116 * k, at = (a: number, r = 32): Disc => ({ x: flip(cx + 210 * k * Math.cos(a * RAD)), y: cy - 210 * k * Math.sin(a * RAD), r: r * k });
   const x0 = s.l + 186 * k, hiX = W - 372 * k, high = hiX - x0 >= 470 * k, x1 = high ? hiX : W - 286 * k, y = high ? B - 138 * k : B - 46 * k, m = (a: number, b: number): [number, number] => (lefty ? [w - b, w - a] : [a, b]), [sx0, sx1] = m(x0, x1), [c0, c1] = m(high ? s.l + 302 * k : x0 - 6 * k, W - 392 * k);
@@ -60,7 +60,7 @@ export class Touch {
   private stick = h('div.t-stick', null, svg(STICK), svg(KNOB)); private wheel = h('div.t-wheel', null, svg(WHEEL), h('b.gv.tt', null, t('GIVE|~action')), h('b.rl.tt', null, t('REEL|~action'))); private strike = h('div.t-strike', null, svg(STRIKE), h('b.tt', null, t('STRIKE|~action')));
   private bait = h('div.t-bait', null, h('i'), icon('live'), h('b.tt', null, t('Go Live'))); private thr = h('div.t-thr', null, svg(THROTTLE), h('b', null, h('i'))); private act = h('div.t-act', null, h('b.tt'), h('small.tt')); private thumb = h('div.t-ghost', null, h('i.rp'), svg(THUMB), h('span.kc'));
   constructor(s: UiSettings) {
-    this.set = s; this.el.append(this.stick, this.wheel, this.strike, this.bait, this.thr, this.act, this.thumb); const e = this.el, opt = { passive: false } as const;
+    this.set = s; /* 德文俄文的动作词更长：字号按字数收 */ for (const b of [...this.wheel.querySelectorAll('b'), ...this.strike.querySelectorAll('b')]) b.style.setProperty('--n', String([...b.textContent!].length)); this.el.append(this.stick, this.wheel, this.strike, this.bait, this.thr, this.act, this.thumb); const e = this.el, opt = { passive: false } as const;
     e.addEventListener('pointerdown', (ev) => { if (ev.pointerType === 'mouse') return; ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch { /* 指针已失效 */ } this.fix(); this.down(ev.pointerId, ...this.at(ev)); }, opt);
     e.addEventListener('pointermove', (ev) => { if (!this.ptr.has(ev.pointerId)) return; const l = ev.getCoalescedEvents?.() ?? []; for (const c of l.length ? l : [ev]) this.move(ev.pointerId, ...this.at(c)); }, opt);
     for (const k of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) e.addEventListener(k, (ev) => this.up(ev.pointerId));
@@ -130,7 +130,7 @@ export class Touch {
   /** 与提示盘同一帧亮起对应的控件；null 为没有提示 */
   cue(c: Cue | null) {
     const a = c?.act, off = a === 'off', lean = !!c && (a === 'lean' || c.also === 'lean'), hit = a === 'strike' || c?.also === 'strike'; cls(this.el, 'off', off); cls(this.stick, 'cue', lean); cls(this.stick, 'spin', a === 'ring'); if (lean) sty(this.stick, '--a', `${((c!.ang * 180) / Math.PI).toFixed(1)}deg`); if (a === 'ring') sty(this.stick, '--sp', String(c!.spin));
-    cls(this.stick, 'ok', !!c?.ok); cls(this.wheel, 'ok', !!c?.ok); cls(this.wheel, 'cue-r', a === 'reel' || c?.also === 'reel'); cls(this.wheel, 'cue-g', a === 'give' || c?.also === 'give'); cls(this.strike, 'cue', hit); cls(this.strike, 'now', hit && !!c?.now); sty(this.strike, '--c', hit && c!.close >= 0 ? (1 + c!.close * 0.85).toFixed(3) : '0');
+    cls(this.stick, 'ok', !!c?.ok); cls(this.wheel, 'ok', !!c?.ok); cls(this.wheel, 'cue-r', a === 'reel' || c?.also === 'reel'); cls(this.wheel, 'cue-g', a === 'give' || c?.also === 'give'); cls(this.strike, 'cue', hit); cls(this.strike, 'now', hit && !!c?.now); sty(this.strike, '--c', hit && c!.close >= 0 ? (1 + c!.close * 0.42).toFixed(3) : '0');
   }
   /** 还没教到的控件不出现；传 null 全部恢复。藏起来的键也不响应 */
   parts(only: readonly HudPart[] | null) { this.only = only; for (const p of ['stick', 'reel', 'give', 'strike', 'skills'] as const) cls(this.el, 'no-' + p, !!only && !only.includes(p)); }

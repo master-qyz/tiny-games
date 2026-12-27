@@ -68,7 +68,7 @@ describe.each(SEAS)('鱼种 $id', ({ id, list, techs }) => {
 /** 玩家看得见的字：英文源文、无禁词、不靠破折号和套话 */
 const BAN = /[\u2e80-\u9fff\uf900-\uffef]|\p{Extended_Pictographic}|\u2014|undefined|\bnan\b|\b(dao|sage|jade|ink wash|lanterns?|silk|bamboo|dragons?|koi|scrolls?|temples?|blood|bleed(s|ing)?|kill(s|ed)?|die[sd]?|dead|death|drunk|harpoon|cannons|testament|whispers?)\b|\bnot [^.]{1,30}, it's\b/iu;
 const clean = (s: string, who: string, lo: number, hi: number) => { expect(s.length >= lo && s.length <= hi, `${who} ${s.length} 字：${s}`).toBe(true); expect(BAN.exec(s)?.[0], `${who}：${s}`).toBeUndefined(); expect(/\s{2}|^\s|\s$/.test(s), `${who} 空格：${s}`).toBe(false); };
-const copy = (s: Species) => { clean(s.epithet, s.id + ' 别称', 6, 40); clean(s.tactic, s.id + ' 打法', 50, 260); clean(s.lore, s.id + ' 小传', 50, 220); const n = s.lore.split(/[.?!](?:["')]|\s|$)/).filter((x) => x.trim()).length; expect(n >= 2 && n <= 6, `${s.id} 小传 ${n} 句`).toBe(true); };
+const copy = (s: Species) => { clean(s.epithet, s.id + ' 别称', 6, 40); clean(s.tactic, s.id + ' 打法', 50, 230); clean(s.lore, s.id + ' 小传', 50, 220); const n = s.lore.split(/[.?!](?:["')]|\s|$)/).filter((x) => x.trim()).length; expect(n >= 2 && n <= 6, `${s.id} 小传 ${n} 句`).toBe(true); };
 
 describe('鱼种通则', () => {
   it('名字、别称、旋律各不相同', () => {

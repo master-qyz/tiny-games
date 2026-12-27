@@ -2,7 +2,7 @@
 .touch { position: absolute; inset: 0; touch-action: none; pointer-events: none; display: none; } .touch.m-fight, .touch.m-sail, .touch.m-cast { display: block; pointer-events: auto; } .in-keys .touch, .in-mouse .touch, .in-pad .touch { pointer-events: none; }
 .touch > div { position: absolute; pointer-events: none; display: none; } .touch svg { overflow: visible; fill: none; }
 .in-touch .m-fight > .t-stick, .in-touch .m-fight > .t-wheel, .in-touch .m-fight > .t-strike, .in-touch .m-sail > .t-stick, .in-touch .m-sail > .t-thr, .in-touch .m-cast.aiming > .t-stick, .t-demo > div { display: block; }
-.touch .bk { stroke: rgb(7 20 39 / .62); } .touch .fg { stroke: var(--foam); } .touch .you { stroke: var(--volt); } .touch .now { stroke: var(--sun); } .touch .pan { fill: rgb(7 20 39 / .5); }
+.touch .bk { stroke: rgb(7 20 39 / .62); } .touch .fg { stroke: var(--foam); } .touch .you { stroke: var(--volt); } .touch .now { stroke: var(--sun); } .touch .pan { fill: rgb(7 20 39 / .64); }
 .touch .tip { fill: var(--volt); stroke: var(--ink); stroke-width: 5; paint-order: stroke; }
 .t-stick, .t-wheel, .t-strike { transition: opacity .12s; } .t-stick > svg, .t-wheel > svg, .t-strike > svg, .t-thr > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 
@@ -15,14 +15,14 @@
 /* 轮柄：按下的那一半从中线往外灌满，越远越满 */
 .t-wheel .fill { fill: var(--foam); opacity: 0; } .t-wheel .fill.gv { transform-origin: 0 100px; } .t-wheel .fill.rl { transform-origin: 0 100px; } .t-wheel.give .fill.gv, .t-wheel.reel .fill.rl { opacity: .92; transform: scaleY(var(--v, 0)); }
 .t-wheel .ribs { transform: translateY(var(--roll, 0)); } .t-wheel .ribs path { stroke: var(--foam); stroke-width: 3; opacity: .16; } .t-wheel .mid { stroke: var(--foam); stroke-width: 3; opacity: .5; } .t-wheel .hf { opacity: 0; } .t-wheel .ic path { stroke: var(--foam); stroke-width: 6.5; }
-.t-wheel > b { position: absolute; left: 0; right: 0; text-align: center; font-size: calc(23px * var(--k)); line-height: 1; } .t-wheel b.gv { top: 34%; } .t-wheel b.rl { bottom: 34%; }
+.t-wheel > b { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; font-size: calc(min(23px, 245px / var(--n)) * var(--k)); line-height: 1; } .t-wheel b.gv { top: 34%; } .t-wheel b.rl { bottom: 34%; }
 .t-wheel.give .ic.gv path, .t-wheel.reel .ic.rl path { stroke: var(--ink); } .t-wheel.give[style*="--v: 0.9"] b.gv, .t-wheel.reel[style*="--v: 0.9"] b.rl, .t-wheel.give[style*="--v: 1"] b.gv, .t-wheel.reel[style*="--v: 1"] b.rl { color: var(--ink); }
 .t-wheel.cue-g .hf.gv, .t-wheel.cue-r .hf.rl { opacity: 1; animation: t-lit .42s ease-in-out infinite alternate; } .t-wheel.cue-g:not(.give) .ic.gv path, .t-wheel.cue-r:not(.reel) .ic.rl path { stroke: var(--volt); } .t-wheel.cue-g:not(.cue-r) .rl, .t-wheel.cue-r:not(.cue-g) .gv { opacity: .3; } .t-wheel.cue-g:not(.cue-r) .fill.rl, .t-wheel.cue-r:not(.cue-g) .fill.gv, .t-wheel.cue-g:not(.cue-r) .hf.rl, .t-wheel.cue-r:not(.cue-g) .hf.gv { opacity: 0; } .t-wheel.ok .hf { animation: none !important; }
 .no-give .t-wheel .gv, .no-reel .t-wheel .rl { display: none; }
 @keyframes t-lit { from { opacity: .55; } }
 
 /* 顿：弦上只有它是 sun */
-.t-strike .bs { fill: var(--sun); } .t-strike > b { position: absolute; left: 6%; right: 6%; bottom: 17%; text-align: center; font-size: calc(20px * var(--k)); line-height: .95; } .t-strike .co { opacity: 0; } .t-strike.cue .co { opacity: 1; transform: scale(var(--c, 0)); }
+.t-strike .bs { fill: var(--sun); } .t-strike > b { position: absolute; left: 6%; right: 6%; bottom: 17%; text-align: center; white-space: nowrap; font-size: calc(min(20px, 180px / var(--n)) * var(--k)); line-height: .95; } .t-strike .co { opacity: 0; } .t-strike.cue .co { opacity: 1; transform: scale(var(--c, 0)); }
 .t-strike.now .pan, .t-strike.down .pan { fill: var(--sun); } .t-strike.now .bs, .t-strike.down .bs { fill: var(--ink); } .t-strike.now > b, .t-strike.down > b { color: var(--ink); } .t-strike.hit > svg { animation: t-hit .22s var(--pop); }
 @keyframes t-hit { from { transform: scale(.88); } }
 

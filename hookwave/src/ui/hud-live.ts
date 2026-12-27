@@ -19,11 +19,11 @@ const TINT = ['var(--aqua)', 'var(--foam)', 'var(--foam)', 'var(--coral)', 'var(
 export class LiveHud {
   private sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); private pen = new Pen(); private word = h('b.pr-w.tt.over'); private keys = h('div.pr-k');
   readonly disc = h('div.pr.lv-d', null, this.sv, h('div.pr-t', null, this.word, this.keys)); readonly tags = h('div.lv-tags'); readonly chain = h('div.lv-chain');
-  private key = ''; private ck = '-'; private t = 0; private a = 0; private x = 0; private y = 0; private U = 1; private L!: Layout; cue: Cue | null = null; /** 倍率加成，来自构筑 */ bonus = 0;
+  /** 每张签的宽，只量一次 */ private wid: number[] = []; private key = ''; private ck = '-'; private t = 0; private a = 0; private x = 0; private y = 0; private U = 1; private L!: Layout; cue: Cue | null = null; /** 倍率加成，来自构筑 */ bonus = 0;
   constructor() { this.sv.setAttribute('viewBox', '-150 -150 300 300'); this.sv.setAttribute('class', 'pr-b'); this.sv.setAttribute('aria-hidden', 'true'); }
-  place(L: Layout) { this.L = L; this.U = (L.touch && L.k < 1.02 ? 0.95 : 1.07) * L.k; sty(this.disc, '--u', `${this.U.toFixed(3)}px`); sty(this.disc, '--pk', L.k.toFixed(3)); this.keys.replaceChildren(keycap(keyName('strike'), 'k'), padkey('a', 'p')); }
+  place(L: Layout) { this.L = L; this.wid = []; this.U = (L.touch && L.k < 1.02 ? 0.95 : 1.07) * L.k; sty(this.disc, '--u', `${this.U.toFixed(3)}px`); sty(this.disc, '--pk', L.k.toFixed(3)); this.keys.replaceChildren(keycap(keyName('strike'), 'k'), padkey('a', 'p')); }
   update(s: FightState, pts: { fish: Pt; predators: Pt[] }, dt: number, w: number) {
-    this.links(s); this.t += dt; this.cue = null; const on = s.phase === 'baiting', P = on ? s.chain.predators : [], key = P.map((p) => p.inst.uid).join(); if (key !== this.key) { this.key = key; empty(this.tags); for (const p of P) this.tags.append(this.tag(p)); }
+    this.links(s); this.t += dt; this.cue = null; const on = s.phase === 'baiting', P = on ? s.chain.predators : [], key = P.map((p) => p.inst.uid).join(); if (key !== this.key) { this.key = key; empty(this.tags); this.wid = []; for (const p of P) this.tags.append(this.tag(p)); }
     this.a = damp(this.a, on ? 1 : 0, 14, dt); sty(this.disc, 'visibility', this.a < 0.02 ? 'hidden' : 'visible'); if (this.a < 0.02) return; sty(this.disc, 'opacity', this.a.toFixed(2));
     const L = this.L, k = L.k, S = L.safe, side = pts.fish[0] < (S.l + S.r) / 2 ? 1 : -1, tx = clamp(pts.fish[0] + side * 150 * k, S.l, S.r), ty = clamp(pts.fish[1], S.t, S.b); if (this.a < 0.2) { this.x = tx; this.y = ty; } this.x = damp(this.x, tx, 5, dt); this.y = damp(this.y, ty, 5, dt); sty(this.disc, 'transform', `translate(${this.x.toFixed(1)}px,${this.y.toFixed(1)}px)`);
     this.sonar(s, P); this.place_(P, pts.predators, w);
@@ -38,7 +38,7 @@ export class LiveHud {
   private tag(p: PredatorShadow) { return h('div.lv-t', { class: `o${p.odds}` }, icon(`odds${p.odds + 1}`), h('span', null, h('b.tt', null, p.pest ? t('BAIT THIEF') : ODDS[p.odds]), h('i', null, p.sp.name))); }
   /** 签子挤在一起时往上摞，只在触屏控件之间活动 */
   private place_(P: PredatorShadow[], at: Pt[], w: number) {
-    const L = this.L, k = L.k, lo = L.safe.l - 40 * k, hi = Math.min(w, L.safe.r + 40 * k), put: { x: number; y: number }[] = [-60, -14, 32, 78, 122].map((d) => ({ x: this.x, y: this.y + d * k })); P.forEach((p, i) => { const e = this.tags.children[i] as HTMLElement | undefined, q = at[i]; if (!e || !q) return; cls(e, 'off', !q[2]); if (!q[2]) return; const x = clamp(q[0], lo, hi); let y = clamp(q[1] - 30 * k, 60 * k, L.str.y - 90 * k); for (let n = 0; n < 8; n++) { const c = put.find((o) => Math.abs(o.x - x) < 130 * k && Math.abs(o.y - y) < 44 * k); if (!c) break; y = c.y - 46 * k; } y = Math.max(y, 40 * k); put.push({ x, y }); sty(e, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`); });
+    const L = this.L, k = L.k, lo = L.safe.l - 40 * k, hi = Math.min(w, L.safe.r + 40 * k), gap = (L.touch && k < 1.02 ? 36 : 48) * k, put: { x: number; y: number; w: number }[] = [-60, -14, 32, 78, 122].map((d) => ({ x: this.x, y: this.y + d * k, w: 130 * k })); P.forEach((p, i) => { const e = this.tags.children[i] as HTMLElement | undefined, q = at[i]; if (!e || !q) return; cls(e, 'off', !q[2]); if (!q[2]) return; const W = (this.wid[i] ||= e.offsetWidth); const x = clamp(q[0], lo, hi); let y = clamp(q[1] - 30 * k, 60 * k, L.str.y - 90 * k); for (let n = 0; n < 8; n++) { const c = put.find((o) => Math.abs(o.x - x) < (o.w + W) / 2 + 6 && Math.abs(o.y - y) < gap); if (!c) break; y = c.y - gap - 1; } put.push({ x, y, w: W }); sty(e, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`); });
   }
   /** 一条咬一条的鱼串，倍率在末尾 */
   private links(s: FightState) {

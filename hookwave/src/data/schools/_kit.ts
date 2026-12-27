@@ -10,13 +10,16 @@ export interface SchoolPack { def: SchoolDef; core: Passive; actives: ActiveSkil
 // ───── 数值 ─────
 /** 把第二句接在第一句后面。走词典，译文可以去掉中间的空格 */
 export const plus = (a: string, b?: string | false | 0) => (b ? t('{0} {1}', a, b) : a);
+/** 各占一行，入门说明用：一行一件事 */
+export const lines = (...a: (string | false)[]) => a.filter(Boolean).join('\n');
 /** 「A, B, or C」 */
 export const orList = (a: string[]) => new Intl.ListFormat(lang(), { type: 'disjunction' }).format(a);
 
 /** 按等级取值；主动技 [一级, 二级, 甲, 乙]，被动 [一级, 二级] */
 export const v = (lv: number, a: readonly number[]) => a[Math.min(a.length, Math.max(1, Math.round(lv))) - 1]!;
 export const num = (x: number) => String(+x.toFixed(2));
-export const pct = (x: number) => `${Math.round(x * 100)}%`;
+/** 小数留一位：每层 +1.2% 与 +1.6% 不能都写成 2% */
+export const pct = (x: number) => `${+(x * 100).toFixed(1)}%`;
 
 // ───── 流派资源 ─────
 export const RES = {

@@ -79,7 +79,7 @@ const FLAG: ((g: G2, w: number, h: number) => void)[] = [
   (g, w, h) => { [P.hot, P.orange, P.yel, P.green, P.cyan, P.vio].forEach((c, i) => { g.fillStyle = c; g.fillRect(0, (h * i) / 6, w, h / 6 + 1); }); }, (g, w, h) => { g.fillStyle = P.vio; g.fillRect(0, 0, w, h); g.save(); g.translate(w * 0.5 - h * 0.4, h * 0.1); g.scale(h / 160, h / 160); ICON.hook!(g, P.lime); g.restore(); }, (g, w, h) => { g.fillStyle = P.green; g.fillRect(0, 0, w, h); wave(g, w, h * 0.5, h, 9, 1.5, P.white); wave(g, w, h * 0.72, h, 9, 1.5, P.blue, 1); },
 ];
 export type Rect = readonly [u0: number, v0: number, u1: number, v1: number, /** 宽高比 */ a: number];
-const SZ = 2048; let canvas: { cv: HTMLCanvasElement; px: number } | null = null; const rects = new Map<string, Rect>();
+const SZ = 2144; let canvas: { cv: HTMLCanvasElement; px: number } | null = null; const rects = new Map<string, Rect>();
 /** 图集里的一格：sign:名 icon:名[:色] mural:n poster:n flag:n shirt:n box:n */
 export const cell = (k: string): Rect => { if (!rects.size) layout(); const r = rects.get(k); if (!r) throw new Error('图集没有 ' + k); return r; };
 interface Job { k: string; w: number; h: number; f: (g: G2, w: number, h: number) => void }

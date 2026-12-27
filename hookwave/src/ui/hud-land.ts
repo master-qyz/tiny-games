@@ -31,6 +31,8 @@ export function fitName(e: HTMLElement, name: string, w: number, max: number, tw
   let s = set([name]); const words = name.split(/\s+/); if (s < max * two && words.length > 1) { let best = s, cut: string[] = [name]; for (let i = 1; i < words.length; i++) { const l = [words.slice(0, i).join(' '), words.slice(i).join(' ')], q = set(l); if (q > best) { best = q; cut = l; } } s = set(cut); }
   const lines = e.childElementCount; e.style.fontSize = `${Math.max(28, Math.min(max / (lines > 1 ? 1.75 : 1), s)).toFixed(1)}px`; return lines;
 }
+/** 贴纸：字越多字号越小，译文再长也不盖住下面的数目 */
+const stamp = (k: StickerKind) => { const e = sticker(k); e.style.setProperty('--n', String(e.textContent!.length)); return h('div.sc-tag', null, e); };
 /** 大小全归样式管的鱼像 */
 const art = (ui: UiApi, sp: Species, o: { gold?: boolean } = {}) => { const e = fishPic(ui, sp, 800, 440, o); e.removeAttribute('style'); return e; };
 export class Cards {
@@ -55,7 +57,7 @@ export class Cards {
     const jam = JAM.has(f.sp), over = f.tier >= 9 && !jam ? t('Headliner|~fish rank') : jam ? t('JAMMED WITH') : f.tier >= 5 ? t('Caught and let go') : t('Caught|~fish card'), name = h('h2.sc-name.tt'), len = h('b.tt.n', null, lenText(calm ? f.len : 0)), st = stars(nStar), s = live({ pin: false, amp: 0.4, gain: 1.4 }), acts = this.acts(i), main = acts.find((a) => a.main) ?? acts[0]!, bar = h('div.sc-bar');
     const big = art(this.ui, sp, { gold: f.gold }); big.classList.add('sc-fish');
     const facts = [h('div', null, h('small', null, t('Length')), len), h('div', null, h('small', null, t('Weight')), h('b.tt.n', null, massText(f.mass))), h('div', null, h('small', null, t('Quality')), st), f.tier < 9 ? h('div', null, h('small', null, f.tier >= 5 ? t('Prize money') : t('Worth|~price')), h('b.tt.n.sc-v', null, gl('clam'), num(val))) : null, xp > 0 && !short ? h('div', null, h('small', null, t('XP')), h('b.tt.n', null, `+${num(xp)}`)) : null];
-    const card = h('div.sc', { class: `${f.gold ? 'gold ' : ''}${f.tier >= 9 ? 'lord ' : ''}${chain ? 'chain' : ''}` }, h('div.sc-dots'), h('div.sc-over.lb', null, over, h('span', null, REGIONS[this.progress.s.region]?.name ?? '')), name, h('div.sc-stage', null, big, tag && h('div.sc-tag', null, sticker(tag)), chain && this.russian(chain.slice(0, -1).map((c) => c.inst.sp))),
+    const card = h('div.sc', { class: `${f.gold ? 'gold ' : ''}${f.tier >= 9 ? 'lord ' : ''}${chain ? 'chain' : ''}` }, h('div.sc-dots'), h('div.sc-over.lb', null, over, h('span', null, REGIONS[this.progress.s.region]?.name ?? '')), name, h('div.sc-stage', null, big, tag && stamp(tag), chain && this.russian(chain.slice(0, -1).map((c) => c.inst.sp))),
       h('div.sc-low', null, h('div.sc-str', null, s.el), h('div.sc-facts', null, facts), h('div.sc-more', null, chain ? h('div.sc-chain', null, h('b.tt', null, i.chainName ?? P(chain.length, '{0} fish chain', '{0} fish chain')), h('b.hero', null, T`×${chain.length}`)) : soul?.k === 'soul' && so ? h('div.sc-soul', null, icon('pads'), h('div', null, h('b.tt', null, so.name), h('span', null, rich(so.desc(soul.rank))))) : scaleArt(sp, f.len), this.mastery(sp, i))), bar);
     let full = false; const t0 = performance.now(), dur = f.tier >= 7 ? 1500 : 900, roll = () => { const u = full || calm ? 1 : clamp((performance.now() - t0 - 420) / dur); len.textContent = lenText(f.len * (1 - Math.pow(1 - u, 3))); if (u < 1) requestAnimationFrame(roll); else if (!full) { full = true; slam(); } };
     const slam = () => { s.pluck(0.5, 1.6); [...st.children].forEach((e, n) => { if (n < nStar) setTimeout(() => { e.classList.add('hit'); this.audio.play('ui.tick'); }, calm ? 0 : n * 110); }); card.classList.add('rolled'); };
@@ -87,7 +89,9 @@ export class Cards {
       if (c) bar.append(btn(t('Cast again'), () => done('again'), { id: 'again' }), btn(T`Back to Verse ${c.phase}`, () => done('retry'), { kind: 'main', first: true, id: 'retry', key: ['Space', 'A'], note: c.hp === undefined || c.hp >= 0.995 ? undefined : T`{line} Line at ${pctText(c.hp)}` }));
       else bar.append(...(tech ? [btn(t('Practice this'), () => this.ui.open((hasPanel('soundcheck') ? 'soundcheck' : 'help') as 'help', tech), { id: 'practice', icon: 'headphones' })] : []), btn(t('Cast again'), () => done('again'), { kind: 'main', first: true, id: 'again', key: ['Space', 'A'] }));
       return () => true;
-    }, 0.5, c ? 'retry' : 'again') as Promise<'retry' | 'again' | 'leave'>; return r;
+    }, 0.5, c ? 'retry' : 'again') as Promise<'retry' | 'again' | 'leave'>;
+    // 译文可能长一倍：大字最多占屏宽七成五，两头总得露出断弦
+    const fit = () => { big.style.fontSize = ''; const w = big.offsetWidth, m = this.el.clientWidth * 0.75; if (w > m) big.style.fontSize = `${(parseFloat(getComputedStyle(big).fontSize) * m) / w}px`; }; fit(); void document.fonts?.ready.then(fit); return r;
   }
   private ticker: ((dt: number) => void) | null = null;
 

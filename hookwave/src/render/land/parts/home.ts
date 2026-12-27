@@ -7,7 +7,7 @@ import { L, mix3, mul3, type C3, type V3 } from './geo';
 import { at, banner, barrel, basket, bollard, canopy, clutter, coil, crate, fence, fishRack, fishy, house, jar, lampPost, lantern, lanternString, laundry, netRack, path, pier, quay, rail, roof, sail, sampan, sign, skirt, spire, stairs, stoneLamp, table, veg, well, woodpile, type Kit } from './kit';
 import { STYLES } from './styles';
 import { createNpc, type Npc } from './npc';
-import type { Plan } from './harbor';
+import type { Plan } from './harbor-old';
 
 const LV = (f: Record<string, number>, id: string) => Math.max(0, Math.min(5, Math.floor(f['home_' + id] ?? 0)));
 const RED: C3 = [0.42, 0.06, 0.035], CREAM: C3 = [0.48, 0.44, 0.35], INDIGO: C3 = [0.06, 0.11, 0.2], OCHRE: C3 = [0.44, 0.27, 0.07], WOOD: C3 = [0.17, 0.12, 0.08], DARK: C3 = [0.1, 0.066, 0.045];

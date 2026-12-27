@@ -28,7 +28,7 @@ export const VOLTAGE: Species[] = [
     zones: ['reef', 'cave'], depth: [12, 70], baits: ['fish', 'shrimp', 'live', 'glow'], eats: ['silver', 'reef', 'flashsquid'], style: 'shocker', stat: { stam: 1, pull: 1.1, speed: 0.55, posture: 1.1 },
     moves: [{ id: 'suction', p: { n: 3 } }, { id: 'shock', w: 0.8, p: { dur1: 0.7 } }],
     strings: [{ seq: ['suction', 'shock'] }], motif: { notes: [0, 0, 4], beats: [1, 1, 2], bpm: 76, timbre: 'bell' },
-    look: { body: 'catfish', h: 0.28, w: 0.36, head: 0.44, jaw: 0.8, eye: 0.7, tail: 'round', pectoral: 1.5, dorsal: { shape: 'low', size: 0.8 }, col: { back: [0.02, 0.13, 0.17], side: [0.06, 0.32, 0.36], belly: [0.82, 0.86, 0.7], fin: [0.93, 0.66, 0.04], eye: [0.95, 0.9, 0.2] }, pat: { kind: 'stars', scale: 9, amt: 0.9, col: [0.95, 0.88, 0.3] }, glow: { col: [2.2, 2, 0.3], amt: 1.1, kind: 'eyes' }, extras: ['beard'], shine: 0.1, swim: { freq: 0.5 } },
+    look: { body: 'catfish', h: 0.28, w: 0.36, head: 0.44, jaw: 0.8, eye: 0.7, tail: 'round', pectoral: 1.5, dorsal: { shape: 'low', size: 0.8 }, col: { back: [0.02, 0.13, 0.17], side: [0.06, 0.32, 0.36], belly: [0.82, 0.86, 0.7], fin: [0.93, 0.66, 0.04], eye: [0.95, 0.9, 0.2] }, pat: { kind: 'stars', scale: 9, amt: 0.9, col: [0.95, 0.88, 0.3] }, glow: { col: [2.2, 2, 0.3], amt: 1.1, kind: 'eyes' }, extras: ['whiskers'], shine: 0.1, swim: { freq: 0.5 } },
     value: 1.2, tactic: 'Dug in, it weighs like an anchor. LEAN back, then REEL on the way down, three rounds. Once it pops loose it wants revenge. Eyes light up, HANDS OFF.', lore: "Its eyes sit on top of its head, for watching stars. Voltage Bay hasn't seen a star in twelve years, so it makes its wishes on lightning. It gets about forty a night.",
   },
   {

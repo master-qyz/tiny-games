@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compass, bearing, createSail, GEARS, hullR, shiftGear, windMul } from '../src/world/sail';
+import { bearing, createSail, GEARS, hullR, shiftGear, turnTo, windMul } from '../src/world/sail';
 import { freeboard, newRide, rideWaves } from '../src/world/ride';
 import { buildNav, createAutopilot, seaPilot } from '../src/world/route';
 import { createEnv } from '../src/world/env';
@@ -23,7 +23,7 @@ describe('驾船', () => {
   it('顺风快、逆风慢，但不过两成', () => { expect(windMul(0, 12, 0)).toBeGreaterThan(1.1); expect(windMul(0, 12, Math.PI)).toBeGreaterThan(0.8); expect(windMul(0, 12, Math.PI)).toBeLessThan(0.9); expect(windMul(1, 0.2, 0)).toBeCloseTo(1, 2); });
   it('冲上浅滩会搁浅、出声，但总能脱身', () => {
     const w = { ...open, depthAt: (_: number, z: number) => Math.max(0, (z + 100) * 0.12) }, s = createSail('roadie'); let bump = 0; go(s, 40, { throttle: 1, steer: 0 }, w, () => { bump = Math.max(bump, s.s.bump!); expect(w.depthAt(s.s.x, s.s.z)).toBeGreaterThan(0.2); });
-    expect(s.s.aground).toBeGreaterThan(0.4); expect(bump).toBeGreaterThan(0); expect(s.s.hint).toContain('搁浅'); go(s, 14, { throttle: -0.35, steer: 0 }, w); expect(s.s.aground).toBe(0);
+    expect(s.s.aground).toBeGreaterThan(0.4); expect(bump).toBeGreaterThan(0); expect(s.s.hint).toMatch(/stuck/); go(s, 14, { throttle: -0.35, steer: 0 }, w); expect(s.s.aground).toBe(0);
     s.place(0, -96, 0); go(s, 40, { throttle: 0, steer: 0 }, w); expect(s.s.aground, '什么也不按也会被托下来').toBeLessThan(0.1);
   });
   it('撞礁弹开，不穿、不卡、不抖', () => {
@@ -31,8 +31,8 @@ describe('驾船', () => {
     for (const id of SHIP_IDS) { const s = createSail(id); let bump = 0; go(s, 40, { throttle: 1, steer: 0 }, w, () => { bump = Math.max(bump, s.s.bump!); expect(Math.hypot(s.s.x - rock.x, s.s.z - rock.z)).toBeGreaterThan(rock.r); }); expect(bump, id).toBeGreaterThan(1); expect(s.s.z, id + ' 应能自己擦过去').toBeLessThan(-70); }
   });
   it('边界柔性推回并给出方向', () => {
-    for (const a of [0, 1, 2.5, 4]) { const s = createSail('skimmer'), w = { ...open, radius: 1800 }; s.place(-Math.sin(a) * 1600, -Math.cos(a) * 1600, a); let far = 0, hint = ''; go(s, 90, { throttle: 1, steer: 0 }, w, () => { far = Math.max(far, Math.hypot(s.s.x, s.s.z)); if (s.s.hint?.includes('掉头往')) hint = s.s.hint; }); expect(far).toBeLessThan(1800 * 1.03); expect(hint).toContain('掉头往'); expect(Math.hypot(s.s.x, s.s.z)).toBeLessThan(1790); }
-    expect(compass(bearing(0, 0, 0, -10))).toBe('北'); expect(compass(bearing(0, 0, 10, 0))).toBe('东'); expect(compass(bearing(0, 0, -10, 10))).toBe('西南');
+    for (const a of [0, 1, 2.5, 4]) { const s = createSail('skimmer'), w = { ...open, radius: 1800 }; s.place(-Math.sin(a) * 1600, -Math.cos(a) * 1600, a); let far = 0, hint = ''; go(s, 90, { throttle: 1, steer: 0 }, w, () => { far = Math.max(far, Math.hypot(s.s.x, s.s.z)); if (s.s.hint?.includes('Turn back ')) hint = s.s.hint; }); expect(far).toBeLessThan(1800 * 1.03); expect(hint).toMatch(/[.!] Turn back [a-z]+\.$/); expect(Math.hypot(s.s.x, s.s.z)).toBeLessThan(1790); }
+    expect(turnTo(bearing(0, 0, 0, -10))).toContain(' north.'); expect(turnTo(bearing(0, 0, 10, 0))).toContain(' east.'); expect(turnTo(bearing(0, 0, -10, 10))).toContain(' southwest.');
   });
   it('帧率不同，航迹相近', () => { const a = createSail('sunrunner'), b = createSail('sunrunner'); for (let k = 0; k < 1200; k++) a.tick(1 / 120, { throttle: 1, steer: 0.4 }, open); for (let k = 0; k < 300; k++) b.tick(1 / 30, { throttle: 1, steer: 0.4 }, open); expect(Math.hypot(a.s.x - b.s.x, a.s.z - b.s.z)).toBeLessThan(2); });
 });

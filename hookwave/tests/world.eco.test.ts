@@ -41,7 +41,7 @@ describe('咬钩', () => {
   it('老相识会回来，只在它该出现的地方', () => { const eco = createEcology(), f: FishInstance = { uid: 'old', sp: 'mahi', len: 1.7, mass: 30, tier: 4, pow: 3.5, seed: 1, scar: 1 }, hit = (z: string, h: number) => { const e = createEnv('sunny'); e.setWeather('clear', 0); e.setTime(h); let n = 0; const rng = new Rng(2); for (let i = 0; i < 800; i++) if (eco.roll(q('sunny', z, { rivals: [f], rng, env: e.s, depth: 12 }))!.fish.uid === 'old') n++; return n; }; expect(hit('q8', 12)).toBeGreaterThan(30); expect(hit('q1', 23)).toBeLessThan(25); });
   it('界面查询：水情归一、说得出话、说得清它为什么不来', () => {
     const eco = createEcology(); for (const r of REGION_LIST) for (const z of r.zones) { const w = eco.water(q(r.id, z.id)); expect(w.lines.length).toBeGreaterThan(0); expect(w.wait[0]).toBeLessThanOrEqual(w.wait[1]); if (w.top.length) expect(w.top.reduce((a, x) => a + x.p, 0)).toBeGreaterThan(0.93); }
-    const k = q('sunny', 'q1', { depth: 3 }); expect(eco.why('grouper', k).text).toContain('礁石'); expect(eco.why('sardine', { ...k, bait: { id: 'x', tags: ['plant'] } }).text).toContain('饵'); expect(eco.why('gulliver', k).text).toContain('弦上'); expect(eco.why('sardine', k).text).toContain('条件都对');
+    const k = q('sunny', 'q1', { depth: 3 }); expect(eco.why('grouper', k).text).toMatch(/^Wrong spot.*Reef/); expect(eco.why('sardine', { ...k, bait: { id: 'x', tags: ['plant'] } }).text).toMatch(/^Wrong bait/); expect(eco.why('gulliver', k).text).toMatch(/on your line/); expect(eco.why('sardine', k).text).toMatch(/^All good/);
   });
 });
 describe('只认地方的鱼', () => {

@@ -1,4 +1,5 @@
 // 天气与时间。天气是一条预先排好的队列：预报读队列，天真的照着队列变，所以「看天吃饭」是可以学会的。
+import { T, t } from '../i18n';
 import { clamp, damp, lerp, smooth, TAU } from '../core/math';
 import { Rng, hash } from '../core/rng';
 import type { EnvState, RegionDef, RegionId, TimeSlot, WeatherId } from '../core/types';
@@ -8,8 +9,9 @@ import type { EnvEvent, EnvSimPlus, ForecastItem } from './api';
 /** 真实 60 秒 = 1 游戏小时，一天 24 分钟 */
 export const HOUR = 60;
 export const slotOf = (h: number): TimeSlot => (h < 5 || h >= 20 ? 'night' : h < 8 ? 'dawn' : h < 17 ? 'day' : 'dusk');
-export const SLOT_NAME: Record<TimeSlot, string> = { dawn: '清晨', day: '白天', dusk: '黄昏', night: '夜里' };
-export const WEATHER_NAME: Record<WeatherId, string> = { clear: '晴', cloudy: '多云', mist: '雾', rain: '雨', storm: '风暴', snow: '雪', aurora: '极光', ash: '落灰', still: '无风' };
+export const SLOT_NAME: Record<TimeSlot, string> = { dawn: t('Dawn|~time of day'), day: t('Daytime|~time of day'), dusk: t('Dusk|~time of day'), night: t('Night|~time of day') };
+/** 与航行 HUD 的叫法一致 */
+export const WEATHER_NAME: Record<WeatherId, string> = { clear: t('Clear|~weather'), cloudy: t('Cloudy|~weather'), mist: t('Fog|~weather'), rain: t('Rain|~weather'), storm: t('Storm|~weather'), snow: t('Snow|~weather'), aurora: t('Aurora|~weather'), ash: t('Ashfall|~weather'), still: t('Calm|~weather') };
 const D = Math.PI / 180;
 
 // ───── 日月 ─────
@@ -61,12 +63,13 @@ const NEAR: [WeatherId, WeatherId, number][] = [
 const near = (a: WeatherId, b: WeatherId) => NEAR.find((n) => (n[0] === a && n[1] === b) || (n[0] === b && n[1] === a))?.[2] ?? 0.35;
 
 const CHANGE: Record<WeatherId, string[]> = {
-  clear: ['云散了，天蓝得像刚洗过。', '太阳出来了，船板开始冒热气。'], cloudy: ['云压过来了，海变成了铁灰色。', '日头躲进云里，水下反倒看得更清楚。'],
-  mist: ['起雾了，远处的岛一座一座地没了。', '雾贴着水面漫过来，桨声都变闷了。'], rain: ['下雨了，水面密密麻麻地起了针脚。', '雨来了。鱼不怕湿，正好开饭。'],
-  storm: ['风硬起来了，浪头开始冒白。', '云底下亮了一下，过了会儿才响。'], snow: ['下雪了，落在水上没有声音。', '雪片斜着飞，船帮上积了一道白。'],
-  aurora: ['北边的天动了一下，绿的。', '有人在天上晾绸子，忘了收。'], ash: ['火山打了个喷嚏，灰落下来了。', '天上飘起灰来，像很轻的黑雪。'], still: ['风停了。连船影都不晃。', '水平得像一张纸，话都得小声说。'],
+  clear: [t('The clouds cleared off. The sky looks freshly washed.'), t("Sun's out. The deck is starting to steam.")], cloudy: [t('Clouds rolled in. The sea went the color of a spoon.'), t('The sun ducked behind a cloud. Easier to see underwater now.')],
+  mist: [t("Fog's coming in. The islands are going out, one by one."), t('Fog on the water. Even your own engine sounds far away.')], rain: [t('Rain. The whole sea is covered in dots.'), t("Here comes the rain. The fish are already wet, so they don't mind.")],
+  storm: [t('The wind means it now. White tops on every wave.'), t("A flash under the clouds. Count. There's the thunder.")], snow: [t('Snow. It makes no sound at all when it lands on the sea.'), t("Snow coming in sideways. There's a white line along the rail.")],
+  aurora: [t('Something green just moved in the northern sky.'), t('Somebody turned the sky on and left it running.')], ash: [t('The volcano sneezed. Here comes the ash.'), t('Ash coming down, like snow that stayed in the oven.')],
+  still: [t('The wind quit. Not even the flags are trying.'), t('Flat as glass. You catch yourself whispering.')],
 };
-const SLOT_TEXT: Record<TimeSlot, string> = { dawn: '天边泛白，夜鱼往深处退了。', day: '日头高了。', dusk: '太阳开始往水里掉，这是鱼最肯开口的时候。', night: '天黑了，水底下换了一拨鱼。' };
+const SLOT_TEXT: Record<TimeSlot, string> = { dawn: t('First light. The night fish are heading down to bed.'), day: t('Full daylight. Sunscreen.'), dusk: t("The sun's going into the water. This is when fish say yes."), night: t('Dark now. The night shift just clocked in down there.') };
 
 interface Seg { id: WeatherId; hold: number; blend: number }
 
@@ -86,7 +89,7 @@ export function createEnv(region: RegionId | RegionDef, seed: number | string = 
   };
   const first = rng.weighted(W, (x) => (x.id === 'storm' && R.id !== 'voltage' ? 0 : x.w))!.id;
   /** queue[0] 是当前；其 hold 用完后经 queue[1].blend 秒过渡到 queue[1] */
-  let queue: Seg[] = [{ ...seg(first), blend: 0 }], clock = lock ?? 8, T = 0, blendT = 0, blending = false, forced: Partial<EnvState> | null = null, boltIn = 6, events: EnvEvent[] = [];
+  let queue: Seg[] = [{ ...seg(first), blend: 0 }], clock = lock ?? 8, run = 0, blendT = 0, blending = false, forced: Partial<EnvState> | null = null, boltIn = 6, events: EnvEvent[] = [];
   const cur: Wx = { ...look(first) }; let from: Wx = { ...cur }, slot = slotOf(clock);
   const fill = (sec: number) => { let a = 0; for (const q of queue) a += q.hold + q.blend; while (a < sec || queue.length < 2) { const l = queue[queue.length - 1]!, n = follow(l.id, (clock + a / HOUR) % 24); queue.push(n); a += n.hold + n.blend; } };
   const s: EnvState = { region: R.id, time: clock, clock, sunDir: [0, 1, 0], moonDir: [0, -1, 0], weather: first, next: first, mix: 0, cloud: 0, rain: 0, snow: 0, fog: 0, lightning: 0, aurora: 0, ash: 0, wind: 0, windDir: base, slot };
@@ -101,14 +104,14 @@ export function createEnv(region: RegionId | RegionDef, seed: number | string = 
     const o = sunMoon(R.id, clock, day0.v); s.sunDir = o.sun; s.moonDir = o.moon;
     for (const k of CH) if (k !== 'wind') s[k] = cur[k];
     if (!R.sky.lockTime) s.aurora *= 0.15 + 0.85 * (1 - smooth(-0.14, 0.06, o.sun[1])); // 白天只留一点影子
-    const t = T + phase, gust = Math.sin(t * 0.23) * 0.5 + Math.sin(t * 0.51 + 1.7) * 0.32 + Math.sin(t * 1.1 + 0.4) * 0.18;
+    const t = run + phase, gust = Math.sin(t * 0.23) * 0.5 + Math.sin(t * 0.51 + 1.7) * 0.32 + Math.sin(t * 1.1 + 0.4) * 0.18;
     s.wind = Math.max(0.05, cur.wind * (1 + gust * (0.1 + 0.12 * cur.lightning)));
     const dir = base + 0.55 * Math.sin(t / 190) + 0.35 * Math.sin(t / 71 + 2) + 0.7 * cur.lightning * Math.sin(t / 33);
     s.windDir = dt > 0 ? damp(s.windDir, dir, 0.25, dt) : dir;
     if (forced) Object.assign(s, forced);
   }
   function step(dt: number, quiet: boolean) {
-    T += dt; const before = clock; clock += dt / HOUR; if (clock >= 24) { clock -= 24; day0.v++; events.push({ k: 'day', day: day0.v }); }
+    run += dt; const before = clock; clock += dt / HOUR; if (clock >= 24) { clock -= 24; day0.v++; events.push({ k: 'day', day: day0.v }); }
     const ns = slotOf(clock); if (ns !== slot && before !== clock) { slot = ns; if (lock === undefined && !quiet) events.push({ k: 'slot', slot: ns, text: SLOT_TEXT[ns] }); }
     if (!blending) { queue[0]!.hold -= dt; if (queue[0]!.hold <= 0) { fill(1); blending = true; blendT = 0; from = { ...cur }; if (!quiet) events.push({ k: 'weather', id: queue[1]!.id, text: fx.pick(CHANGE[queue[1]!.id]) }); } }
     else if ((blendT += dt) >= queue[1]!.blend) { queue.shift(); blending = false; blendT = 0; Object.assign(cur, look(queue[0]!.id)); }
@@ -147,8 +150,8 @@ export function createEnv(region: RegionId | RegionDef, seed: number | string = 
       return o;
     },
     say() {
-      const f = api.forecast(8), a = f.find((x) => x.at <= 0.01), b = f.find((x) => x.at > 0.01), when = (h: number) => (h < 1 ? '一会儿' : h < 3 ? '过两三个钟头' : h < 6 ? '晚些时候' : '再往后');
-      const now = a ? `眼下${WEATHER_NAME[a.id]}` : `正在变天`; return b ? `${now}，${when(b.at)}${b.sure < 1 ? '大概' : ''}要转${WEATHER_NAME[b.id]}。` : `${now}，一时半会儿不会变。`;
+      const f = api.forecast(8), a = f.find((x) => x.at <= 0.01), b = f.find((x) => x.at > 0.01), when = (h: number) => (h < 1 ? t('Any minute') : h < 3 ? t('In a couple of hours') : h < 6 ? t('Later on') : t('Much later'));
+      const now = a ? WEATHER_NAME[a.id] : t('Changing|~weather'); return !b ? T`Now: ${now}. It's staying that way for a while.` : b.sure < 1 ? T`Now: ${now}. ${when(b.at)}: ${WEATHER_NAME[b.id]}, probably.` : T`Now: ${now}. ${when(b.at)}: ${WEATHER_NAME[b.id]}.`;
     },
     drain() { const e = events; events = []; return e; },
   };

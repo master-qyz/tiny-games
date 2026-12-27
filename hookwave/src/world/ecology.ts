@@ -1,4 +1,5 @@
 // 鱼在哪儿、什么时候、肯吃什么。所有权重都是几个因子相乘，界面能逐项说出「它为什么不来」。
+import { T, list, t } from '../i18n';
 import { clamp, smooth } from '../core/math';
 import { Rng, hash } from '../core/rng';
 import type { BaitTag, Clan, EnvState, FishZone, RegionDef, RegionId, Species, TimeSlot, WeatherId, ZoneKind } from '../core/types';
@@ -9,6 +10,7 @@ import { makeFish, oddsOf } from '../sim/fight/fish';
 import type { BiteQuery, EcologyPlus, HeightField, WaterRead, WhyNot } from './api';
 import { secretOpen, zoneAt } from './chart';
 import { SLOT_NAME, slotOf } from './env';
+import { both } from './say';
 
 export type MakeFish = (sp: Species, rng: Rng, o: { region: RegionId; len?: number; big?: boolean; gold?: boolean; mood?: Mood | null }) => FishInstance;
 
@@ -20,8 +22,8 @@ const TIERW = [0, 1, 1, 0.95, 0.85, 0.7, 0.5, 0.34, 0.22];
 const KIN: [ZoneKind, ZoneKind, number][] = [['shore', 'reef', 0.22], ['shore', 'weed', 0.28], ['reef', 'weed', 0.25], ['reef', 'wreck', 0.25], ['reef', 'cave', 0.2], ['open', 'shore', 0.16], ['open', 'deep', 0.24], ['open', 'weed', 0.12], ['open', 'reef', 0.08], ['deep', 'cave', 0.16], ['deep', 'vent', 0.16], ['deep', 'wreck', 0.12], ['deep', 'ice', 0.14], ['open', 'ice', 0.2], ['open', 'sky', 0.35], ['cave', 'wreck', 0.2], ['cave', 'vent', 0.2], ['shore', 'ice', 0.15]];
 const kin = (a: ZoneKind, b: ZoneKind) => (a === b ? 1 : KIN.find((k) => (k[0] === a && k[1] === b) || (k[0] === b && k[1] === a))?.[2] ?? 0.02);
 const SLOTS: TimeSlot[] = ['dawn', 'day', 'dusk', 'night'];
-export const KIND_NAME: Record<ZoneKind, string> = { shore: '近岸浅水', reef: '礁石', open: '开阔水面', deep: '深沟', wreck: '沉船', weed: '海藻', cave: '洞穴', ice: '浮冰', vent: '热泉', sky: '云上' };
-export const BAIT_NAME: Record<BaitTag, string> = { worm: '虫饵', shrimp: '虾饵', fish: '鱼饵', squid: '鱿饵', plant: '素饵', shiny: '亮片', blood: '血饵', glow: '荧光饵', hot: '烫饵', cold: '冰饵', song: '会响的饵', spirit: '灵饵', live: '活饵' };
+export const KIND_NAME: Record<ZoneKind, string> = { shore: t('Shallows|~fishing spot'), reef: t('Reef|~fishing spot'), open: t('Open Water'), deep: t('Deep Trench'), wreck: t('Wreck|~fishing spot'), weed: t('Kelp|~fishing spot'), cave: t('Cave|~fishing spot'), ice: t('Ice Floes'), vent: t('Hot Vents'), sky: t('Clouds|~fishing spot') };
+export const BAIT_NAME: Record<BaitTag, string> = { worm: t('Worms|~bait'), shrimp: t('Shrimp|~bait'), fish: t('Cut Fish'), squid: t('Squid|~bait'), plant: t('Greens|~bait'), shiny: t('Shiny Things'), blood: t('Stinky Mix'), glow: t('Glowing Bait'), hot: t('Hot Bait'), cold: t('Cold Bait'), song: t('Noisy Bait'), spirit: t('Weird Bait'), live: t('Live Bait') };
 
 const inSlots = (s: Species, env: EnvState) => {
   if (!s.times?.length || s.times.includes(env.slot)) return 1; const lock = REGIONS[env.region].sky.lockTime !== undefined;
@@ -79,12 +81,14 @@ const STEPW = [0.45, 0.4, 0.15, 0.02];
 
 // ───── 水情 ─────
 const COLOR: Record<ZoneKind, string[]> = {
-  shore: ['水清得能数沙粒，影子都往暗处躲。', '浅水发绿，草根边上有动静。'], reef: ['底下花花绿绿，石缝里全是眼睛。', '礁石把浪撕碎了，碎的地方有鱼。'], open: ['一片匀净的蓝，偶尔有银光翻一下。', '水色平平，鱼在路过。'],
-  deep: ['水色忽然沉下去，像有人在底下拉了帘子。', '线放下去很久，才觉出底。'], wreck: ['船骨横在底下，每个窗口都住着谁。', '铁锈味。有东西从桅杆后面绕过去了。'], weed: ['藻叶密密地晃，挂底和咬钩很难分清。', '金色的草一直铺下去，草底下是黑的。'],
-  cave: ['弦上有回声，底下是空的。', '洞口往外冒冷水，鱼脸朝里排着队。'], ice: ['冰底下透着蓝光，影子走得很慢。', '浮冰咔地响了一声，鱼没动，你动了。'], vent: ['水里一串串往上冒泡，饵下去就半熟了。', '底下有红光一明一暗，像在喘气。'], sky: ['线垂进云里，风在下面。', '云底有影子滑过去，翻身时露出一点天蓝。'],
+  shore: [t('You can count the grains of sand. Every shadow is swimming the other way.'), t('Green shallows. Something is busy around the grass roots.')], reef: [t('Every color there is, and an eye in every crack.'), t('The reef chops up the waves. Fish like chopped waves.')], open: [t('Clean blue all over. Now and then, a flash of silver.'), t('Nothing special here. Fish come through on their way to somewhere.')],
+  deep: [t('The blue stops short, like somebody pulled a curtain.'), t("The line goes down, and down, and a while later there's a bottom.")], wreck: [t('Old ribs on the seabed. Somebody lives in every window.'), t('Smells like rust. Something just went around the back of the mast.')], weed: [t('Thick kelp. A snag and a bite feel exactly the same in here.'), t('Gold weed as far as you can see. Under it, black.')],
+  cave: [t("The line echoes. It's hollow down there."), t('Cold water comes out of the hole. The fish line up facing it.')], ice: [t('Blue light under the ice. The shadows are in no hurry.'), t("The ice went crack. The fish didn't jump. You did.")], vent: [t('Bubbles all the way up. Your bait will be half cooked.'), t('A red glow down there, on and off, like something breathing.')],
+  sky: [t("Your line hangs down into cloud. There's wind under it."), t('A shadow slides by below the cloud and shows a pale blue belly.')],
 };
-const WX_LINE: Partial<Record<WeatherId, string>> = { rain: '雨点打在水面上，鱼的胆子大了些。', storm: '浪底下乱成一锅，咬钩的都是狠角色。', mist: '雾压着水，弦音传得特别远。', still: '太静了，它们听得见你换脚。', ash: '灰落进水里，有鱼当成饭在吃。', snow: '雪化在水面，底下反倒暖和。', aurora: '光落下来的地方，影子是绿的。' };
-const plural = (n: number) => (n > 0.45 ? '多半是' : n > 0.2 ? '常见' : '偶有');
+const WX_LINE: Partial<Record<WeatherId, string>> = { rain: t('Rain on the water. It makes fish brave.'), storm: t("It's a mess down there. Whatever bites now means it."), mist: t('Fog. Sound goes a long way in this.'), still: t('So quiet they can hear you shift your feet.'), ash: t('Ash in the water. One of them is eating it.'), snow: t("Snow melts on the top. It's warmer underneath."), aurora: t('Where the lights touch down, the shadows are green.') };
+/** n 是占比：说成大多数、不少、几条。族类说法是复数名词短语，见 CLAN_SAY */
+const amount = (n: number, x: string) => (n > 0.45 ? T`Mostly ${x}.` : n > 0.2 ? T`Quite a lot of ${x}.` : T`A few ${x}.`);
 
 /** 手上任务点名的鱼：条件对得越齐，至少占到一成六的份，免得几十竿等一条。条件不对照样不来 */
 function lift(a: { sp: string; w: number }[], q: BiteQuery) {
@@ -99,12 +103,12 @@ export function createEcology(o: { make?: MakeFish } = {}): EcologyPlus {
   /** 等口 3~12 秒：小鱼快、大鱼慢；水里对路的鱼越多来得越快 */
   const waitOf = (tier: number, sum: number, bite: number, u: number, env: EnvState) => clamp((2.6 + 0.95 * tier) * (0.7 + 0.6 * u) * (1.35 - 0.5 * smooth(0.05, 1.6, sum)) * (1 - 0.12 * env.rain) * (env.slot === 'dawn' || env.slot === 'dusk' ? 0.88 : 1) / Math.max(0.3, bite), 3, 12);
   const why = (id: string, q: BiteQuery): WhyNot => {
-    const s = SPECIES_MAP.get(id)!, z = inZone(s, q), d = inDepth(s, q.depth, q.floor), t = inSlots(s, q.env), w = inWeather(s, q.env), b = Math.min(1, inBait(s, q.bait)); let text = '条件都对，就看它饿不饿。';
+    const s = SPECIES_MAP.get(id)!, z = inZone(s, q), d = inDepth(s, q.depth, q.floor), hr = inSlots(s, q.env), w = inWeather(s, q.env), b = Math.min(1, inBait(s, q.bait)); let text = t('All good. Now it just has to be hungry.');
     const spot = s.spots?.map((id) => q.region.zones.find((k) => k.id === id)).find(Boolean);
-    if (s.tier === 9) text = '这种大家伙不看饵，只看你弦上挂着谁。'; else if (s.chainOnly) text = '它只吃活的。先钓一条它爱吃的，留在水里。'; else if (!s.regions.includes(q.region.id)) text = `这片海里没有它，去${s.regions.map((r) => REGIONS[r].name).join('、')}找。`;
-    else if (spot && !athome(s, q.zone, q.env)) text = q.zone?.id === spot.id || !spot.secret ? `它只在${spot.name}露面，别处等不着。` : `它只认一个地方：${spot.name}。${spot.secret.hint}`;
-    else { const m = Math.min(z, d, t, w, b); if (m < 0.5) text = m === z ? `它待在有${s.zones.map((k) => KIND_NAME[k]).join('、')}的地方。` : m === t ? `它${s.times!.map((x) => SLOT_NAME[x]).join('、')}才出来。` : m === w ? `得等天变，它挑天气。` : m === d ? (q.depth < s.depth[0] ? `钩子还得再下深些，大约 ${Math.round(s.depth[0])} 米往下。` : `钩子太深了，它在 ${Math.round(s.depth[1])} 米以上。`) : `饵不对胃口，它爱${s.baits.filter((x) => x !== 'live').slice(0, 2).map((x) => BAIT_NAME[x]).join('和') || '活的'}。`; }
-    return { zone: z, depth: d, time: t, weather: w, bait: b, text };
+    if (s.tier === 9) text = t("The big ones don't look at bait. They look at who's already on your line."); else if (s.chainOnly) text = t('It only goes for live fish. Hook one it likes, then Go Live.'); else if (!s.regions.includes(q.region.id)) text = T`Wrong sea. Try ${list(s.regions.map((r) => REGIONS[r].name), 'or')}.`;
+    else if (spot && !athome(s, q.zone, q.env)) text = q.zone?.id === spot.id || !spot.secret ? T`It only shows up at ${spot.name}. No use waiting anywhere else.` : both(T`There's only one place for it: ${spot.name}.`, spot.secret.hint);
+    else { const m = Math.min(z, d, hr, w, b); if (m < 0.5) text = m === z ? T`Wrong spot. Try ${list(s.zones.map((k) => KIND_NAME[k]), 'or')}.` : m === hr ? T`Wrong time. Try ${list(s.times!.map((x) => SLOT_NAME[x]), 'or')}.` : m === w ? t("It's picky about the weather. Wait for the sky to change.") : m === d ? (q.depth < s.depth[0] ? T`Too shallow. Try ${Math.round(s.depth[0])} m or deeper.` : T`Too deep. It stays above ${Math.round(s.depth[1])} m.`) : T`Wrong bait. Try ${list((s.baits.some((x) => x !== 'live') ? s.baits.filter((x) => x !== 'live').slice(0, 2) : s.baits).map((x) => BAIT_NAME[x]), 'or')}.`; }
+    return { zone: z, depth: d, time: hr, weather: w, bait: b, text };
   };
   return {
     table, why,
@@ -132,16 +136,16 @@ export function createEcology(o: { make?: MakeFish } = {}): EcologyPlus {
     },
     baitable: (link, q) => { const s = SPECIES_MAP.get(link.inst.sp); return !!s && eaters(s, q.region.id, q.flags).some((x) => athome(x, q.zone, q.env)); },
     water(q): WaterRead {
-      const t = table({ ...q, fresh: false }), sum = t.reduce((a, x) => a + x.w, 0) || 1, top = t.map((x) => ({ sp: x.sp, p: x.w / sum })).filter((x) => x.p > 0.004), h = hash((q.zone?.id ?? q.region.id) + q.kind), lines = [COLOR[q.kind][h % 2]!];
+      const tb = table({ ...q, fresh: false }), sum = tb.reduce((a, x) => a + x.w, 0) || 1, top = tb.map((x) => ({ sp: x.sp, p: x.w / sum })).filter((x) => x.p > 0.004), h = hash((q.zone?.id ?? q.region.id) + q.kind), lines = [COLOR[q.kind][h % 2]!];
       const cl = new Map<Clan, number>(); let bigP = 0, avg = 0; for (const x of top) { const s = SPECIES_MAP.get(x.sp)!; cl.set(s.clan, (cl.get(s.clan) ?? 0) + x.p); if (s.tier >= 5) bigP += x.p; avg += x.p * s.tier; }
       const m = [...cl].sort((a, b) => b[1] - a[1])[0]; const wx = WX_LINE[q.env.weather];
-      if (bigP > 0.3) lines.push('水里有大的，小鱼都不吭声。'); else if (sum < 0.12) lines.push('没什么动静。换个深浅，或者换个饵。'); else if (m) lines.push(`${plural(m[1])}${CLAN_SAY[m[0]]}。`); if (wx && lines.length < 3) lines.push(wx);
-      const novel = q.seen ? top.reduce((a, x) => a + (q.seen!(x.sp) === 0 ? x.p : 0), 0) : 0, b = Math.max(0.3, q.stats.bite); if (novel > 0.25) lines.push('弦上有几个没听过的音。');
+      if (bigP > 0.3) lines.push(t('Something big is down there. The small ones have gone quiet.')); else if (sum < 0.12) lines.push(t('Not much going on. Try another depth, or another bait.')); else if (m) lines.push(amount(m[1], CLAN_SAY[m[0]])); if (wx && lines.length < 3) lines.push(wx);
+      const novel = q.seen ? top.reduce((a, x) => a + (q.seen!(x.sp) === 0 ? x.p : 0), 0) : 0, b = Math.max(0.3, q.stats.bite); if (novel > 0.25) lines.push(t("There's a note on your line you haven't heard before."));
       return { title: q.zone?.name ?? KIND_NAME[q.kind], lines, top, novel, wait: [waitOf(Math.max(1, avg - 1), sum, b, 0, q.env), waitOf(Math.min(8, avg + 1), sum, b, 1, q.env)] };
     },
   };
 }
-const CLAN_SAY: Record<Clan, string> = { silver: '银亮亮的小鱼', reef: '花里胡哨的礁鱼', hunter: '一群急性子的猎手', bill: '带枪的', eel: '滑溜溜的长条', ray: '贴着底飞的扁家伙', bottom: '趴着不动的石头，其中一些是鱼', shell: '穿盔甲的', ink: '一言不合就喷墨的', jelly: '没骨头的', abyss: '自己带灯的', whale: '很大、很慢的影子', ancient: '辈分很高的', spirit: '不太像鱼的东西' };
+const CLAN_SAY: Record<Clan, string> = { silver: t('little silver fish'), reef: t('loud little reef fish'), hunter: t('hunters with no patience'), bill: t('fish with very pointy noses'), eel: t('long slippery ones'), ray: t('flat ones, gliding low'), bottom: t('rocks, some of which are fish'), shell: t('things in armor'), ink: t('ink squirters'), jelly: t('wobbly ones with no bones'), abyss: t('fish that bring their own light'), whale: t('very big, very slow shadows'), ancient: t('fish older than your boat'), spirit: t('things that are almost fish') };
 
 // ───── 查询辅助 ─────
 /** 船在哪儿：钓点与水域类别。没名字的水面按水深归入 shore / open / deep */
@@ -157,7 +161,7 @@ export function biteQuery(o: { region: RegionDef; x: number; z: number; field?: 
 /** 每天每片海一处鱼汛：某种常见鱼在某个钓点扎堆。鱼市、茶摊都会说起 */
 export function dailyRun(r: RegionDef, day: number, seed: number): { zone: FishZone; sp: string; boost: Record<string, number>; text: string } | null {
   const rng = new Rng(hash(r.id + day + ':' + seed)), pool = speciesIn(r.id).filter((s) => free(s) && !s.spots && s.rarity <= 3 && s.tier >= 2), zs = r.zones.filter((z) => !z.secret && pool.some((s) => s.zones.includes(z.kind))); if (!zs.length) return null;
-  const zone = rng.pick(zs), s = rng.pick(pool.filter((x) => x.zones.includes(zone.kind))); return { zone, sp: s.id, boost: { [s.id]: 3.5 }, text: rng.pick([`听说${zone.name}这两天${s.name}扎堆，去晚了只剩水。`, `${zone.name}那边，${s.name}多得能绊船。`, `有人在${zone.name}一上午钓了半舱${s.name}，说话声音都大了。`]) };
+  const zone = rng.pick(zs), s = rng.pick(pool.filter((x) => x.zones.includes(zone.kind))); return { zone, sp: s.id, boost: { [s.id]: 3.5 }, text: rng.pick([T`${zone.name} is packed with ${s.name} today. Go late and all you'll catch is water.`, T`Hot tip: ${zone.name}. It's wall-to-wall ${s.name}.`, T`Somebody filled half a livewell with ${s.name} at ${zone.name} this morning. They won't stop talking about it.`]) };
 }
 
 // ───── 内容自检（测试与内容作者用） ─────
@@ -168,7 +172,7 @@ export function bestReach(s: Species): Reach | null {
   const eco = createEcology(); let best: Reach | null = null; const rng = new Rng(1), stats = { ...BASE_STATS };
   for (const id of s.regions) {
     const r = REGIONS[id], sd = r.seabed.depth, spots: { zone: FishZone | null; kind: ZoneKind; floor: number; name: string }[] = r.zones.map((z) => ({ zone: z, kind: z.kind, floor: z.depth, name: z.name }));
-    if (r.sea.cloudSea) spots.push({ zone: null, kind: 'sky', floor: sd, name: '云面' }); else spots.push({ zone: null, kind: 'shore', floor: Math.min(10, sd * 0.4), name: '岸边' }, { zone: null, kind: 'open', floor: sd, name: '开阔水面' });
+    if (r.sea.cloudSea) spots.push({ zone: null, kind: 'sky', floor: sd, name: KIND_NAME.sky }); else spots.push({ zone: null, kind: 'shore', floor: Math.min(10, sd * 0.4), name: KIND_NAME.shore }, { zone: null, kind: 'open', floor: sd, name: KIND_NAME.open });
     for (const sp of spots) {
       if (inZone(s, { kind: sp.kind, floor: sp.floor, region: r }) < 0.2) continue;
       const mid = (s.depth[0] + s.depth[1]) / 2, ds = [...new Set([s.depth[0] + 0.5, mid, s.depth[1] - 0.5, 0.75 * s.depth[1]].map((d) => Math.round(clamp(d, 0.5, Math.min(sp.floor - 0.3, 250)) * 10) / 10))];

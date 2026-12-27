@@ -1,4 +1,5 @@
 // 奇遇的挑选与结算。内容在 data/encounters.ts；这里只管「现在该遇到哪一段、选了之后得到什么」，改存档由游戏层照结果去做。
+import { T, t } from '../i18n';
 import { clamp } from '../core/math';
 import { Rng, hash } from '../core/rng';
 import type { EnvState, MatId, RegionDef } from '../core/types';
@@ -35,7 +36,7 @@ export function openFind(kind: 'bottle' | 'crate', c: EncCtx, rng: Rng): { enc: 
 }
 /** 选项此刻能不能点；不能则返回原因 */
 export function blocked(ch: EncChoice, s: { coin: number; lv: number; flags: Record<string, number>; mats: Partial<Record<MatId, number>> }): string | null {
-  const n = ch.need; if (!n) return null; if (n.coin && s.coin < questReward(s.lv, n.coin).coin) return `得有 ${questReward(s.lv, n.coin).coin} 文`; if (n.flag && !s.flags[n.flag]) return '还缺点什么'; if (n.mat && (s.mats[n.mat[0]] ?? 0) < n.mat[1]) return '材料不够'; return null;
+  const n = ch.need; if (!n) return null; if (n.coin && s.coin < questReward(s.lv, n.coin).coin) return T`Costs ${questReward(s.lv, n.coin).coin} Clams`; if (n.flag && !s.flags[n.flag]) return t("Something's missing"); if (n.mat && (s.mats[n.mat[0]] ?? 0) < n.mat[1]) return t('Not enough materials'); return null;
 }
 export function resolve(e: Encounter, choice: number, c: EncCtx, rng: Rng, make: MakeFish = makeFish): EncResult {
   const ch = e.choices[clamp(choice, 0, e.choices.length - 1)]!, r = settle(rng.weighted(ch.outs, (o) => o.w ?? 1) ?? ch.outs[0]!, c, rng, make); r.flags[SEEN(e.id)] = c.day + 1; return r;

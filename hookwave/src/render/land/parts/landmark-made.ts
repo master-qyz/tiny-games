@@ -5,7 +5,7 @@ import { at, banner, fence, house, lampPost, lantern, rail, spire, stairs, stone
 import { crown } from './plants';
 import { puffs } from './landmark-stone';
 import { A } from './tex';
-import { drumTower } from './harbor';
+import { drumTower } from './harbor-old';
 
 /** 灯塔：石座、收分塔身、外廊、玻璃灯室。夜里两道光柱扫海 */
 export function lighthouse(s: Site) {

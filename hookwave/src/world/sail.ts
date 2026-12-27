@@ -1,12 +1,14 @@
 // 驾船。手感目标：松手还会滑一阵，满舵时船尾有点甩，逆风慢而不烦，撞了礁石是「咚」地弹开而不是卡死。
+import { t } from '../i18n';
 import { clamp, damp, smooth, wrapPi } from '../core/math';
 import type { RegionId } from '../core/types';
 import { SHIPS, type ShipDef, type ShipId } from '../data/ids';
 import type { SailInput, SailSim, SailState } from './api';
+import { both } from './say';
 
 /** 油门档位。键盘按一下进一档；触屏滑杆可停在任意处 */
 export const GEARS = [-0.35, 0, 0.3, 0.65, 1] as const;
-export const GEAR_NAMES = ['倒桨', '停', '慢行', '半帆', '满帆'] as const;
+export const GEAR_NAMES = [t('Reverse|~throttle'), t('Stop|~throttle'), t('Slow|~throttle'), t('Half|~throttle'), t('Full|~throttle')];
 export const gearOf = (t: number) => { let b = 0; for (let i = 1; i < GEARS.length; i++) if (Math.abs(GEARS[i]! - t) < Math.abs(GEARS[b]! - t)) b = i; return b; };
 /** 从当前油门进 / 退一档。从倒桨往上先经过「停」，不会一下冲出去 */
 export const shiftGear = (t: number, d: 1 | -1) => GEARS[clamp(gearOf(t) + d, 0, GEARS.length - 1)]!;
@@ -23,12 +25,14 @@ export function windMul(windDir: number, wind: number, yaw: number, k = 1): numb
 }
 /** 边界外的说法。第二句总带方向，见 edgeHint */
 const EDGE: Record<RegionId, string> = {
-  sunny: '再往外，沈灯的灯就照不到了。', stacks: '前面的雾里没有石峰，也就没有路。', ember: '水开始凉了，离火母山太远了。', rustwater: '金藻到这儿就断了，外面是真正的空。', voltage: '浪墙接着浪墙，船过不去。',
-  neon: '再往外，海就不亮了。', aurora: '冰封死了，前面没有水。', hush: '你往外划，水却把你送回来。', skysea: '云到这里就薄了，再走要掉下去。',
+  sunny: t("Any farther and Halvard's light won't reach you."), stacks: t('No more Stacks past here. Just water, and nobody to wave at.'), ember: t("The water's getting cold. You're a long way from the volcano."),
+  rustwater: t("The gold weed stops here. After that there's really nothing."), voltage: t('A wall of water behind a wall of water. No boat gets through that.'), neon: t('The sea stops glowing out there.'),
+  aurora: t("Solid ice ahead. You've run out of sea."), hush: t('You go out. The water brings you back.'), skysea: t('The cloud gets thin here. Thin cloud is just falling.'),
 };
-const DIR8 = ['北', '西北', '西', '西南', '南', '东南', '东', '东北'];
+/** 整句，免得别的语言里方位词变格 */
+const TURN = [t('Turn back north.'), t('Turn back northwest.'), t('Turn back west.'), t('Turn back southwest.'), t('Turn back south.'), t('Turn back southeast.'), t('Turn back east.'), t('Turn back northeast.')];
 /** 世界 yaw → 八方向（yaw 增大是左转，所以依次是北、西北、西……） */
-export const compass = (yaw: number) => DIR8[((Math.round(yaw / (Math.PI / 4)) % 8) + 8) % 8]!;
+export const turnTo = (yaw: number) => TURN[((Math.round(yaw / (Math.PI / 4)) % 8) + 8) % 8]!;
 /** 从 (x,z) 指向 (tx,tz) 的世界 yaw */
 export const bearing = (x: number, z: number, tx: number, tz: number) => Math.atan2(-(tx - x), -(tz - z));
 
@@ -109,7 +113,7 @@ export function createSail(shipId: ShipId | ShipDef = 'skiff'): SailSimPlus {
       s.bump = 0; dt = Math.min(dt, 0.5); if (dt <= 0) return;
       const n = Math.ceil(dt / (1 / 45) - 1e-6); for (let k = 0; k < n; k++) sub(dt / n, i, w);
       const e = s.edge!;
-      s.hint = e > 0.12 ? `${EDGE[w.env.region]}${e > 0.25 ? `掉头往${compass(bearing(s.x, s.z, 0, 0))}。` : ''}` : s.aground > 0.35 ? '搁浅了。倒两桨，潮水会帮一把。' : null;
+      s.hint = e > 0.12 ? both(EDGE[w.env.region], e > 0.25 ? turnTo(bearing(s.x, s.z, 0, 0)) : '') : s.aground > 0.35 ? t("You're stuck on the bottom. Back up a little. The tide will help.") : null;
     },
     place(x, z, yaw) { Object.assign(s, { x, z, yaw: wrapPi(yaw), speed: 0, throttle: 0, steer: 0, sail: 0, drift: 0, aground: 0, heel: 0, rate: 0, edge: 0, hint: null, bump: 0 }); hold = 0; scraped = false; },
     setShip(d, md) { ship = d; mods = sailMods(md ?? {}); },

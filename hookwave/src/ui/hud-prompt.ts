@@ -47,7 +47,7 @@ export class PromptView {
   readonly el = h('div.pr', null, this.bk, this.art, this.big, h('div.pr-t', null, this.wd, this.keys, this.sub));
   /** 盘心的屏幕坐标、可见度、半径（像素）；判定字就盖在这里 */ x = 0; y = 0; a = 0; R = 48; /** 下方有字幕或教学条时整体让高这么多像素 */ lift = 0;
   /** 这一帧要亮的控件，交给 Touch.cue() */ cue: Cue | null = null; /** 首次示范：停住等人时盘会更显眼 */ hold = false;
-  private U = 1; private k = 1; private L!: Layout; private t = 0; private side = 1; private id: unknown = null; private f: Shape = new Float32Array(N).fill(FR); private g: Shape = new Float32Array(N); private pen = new Pen(); private hot = 0; private flash = 0; private bye = 0; private byeOk = true; private ang = 0;
+  private U = 1; private k = 1; private L!: Layout; private t = 0; /** 盘在鱼的右侧（1）还是左侧（-1） */ side = 1; private id: unknown = null; private f: Shape = new Float32Array(N).fill(FR); private g: Shape = new Float32Array(N); private pen = new Pen(); private hot = 0; private flash = 0; private bye = 0; private byeOk = true; private ang = 0;
   private techs = new Map<string, TechNode>(); private omens = new Map<string, OmenNode>(); private ghostOmen: OmenNode | null = null; private shown: Element | null = null; private wk = ''; private kk = ''; private exh = false; private exhT = 0; private off = 0; private offA = 0; private wasRev = false; private okT = 0;
   constructor() { this.bk.setAttribute('class', 'pr-b'); this.bk.setAttribute('viewBox', '-150 -150 300 300'); this.bk.setAttribute('aria-hidden', 'true'); }
   place(L: Layout, _dpr?: number) { this.L = L; this.kk = '-'; this.k = L.k; this.U = (L.touch && L.k < 1.02 ? 0.95 : 1.07) * L.k; this.R = 45 * this.U; sty(this.el, '--u', `${this.U.toFixed(3)}px`); sty(this.el, '--pk', this.k.toFixed(3)); }
@@ -138,7 +138,7 @@ export class PromptView {
   private omen(m: ActiveMove, tm: number | null) { const id = m.def.anim; let e = this.omens.get(id); if (!e) this.omens.set(id, (e = omenIcon(id, { bare: true }))); e.set({ t: tm, x: m.need?.[0] || 1, y: m.need?.[1] ?? 0, spin: (m.spin ? -m.spin : 1) as 1 | -1 }); return e; }
   /** 假动作：盘子撕成两半，真正的来势照旧画在盘外。控件不亮，信鱼别信盘 */
   private torn(s: FightState, m: ActiveMove, p: Plan, tm: number | null) {
-    const e = this.tech('doubt'); e.set({ t: tm, fake: m.shown, x: m.need?.[0] || 1, step: 0 }); this.put(e, true); this.say(T`${p.word ? WORD[p.word] : WORD.off}?`, '', '', true); const q = this.side * -72, y = -40; this.pen.dot(q, y, 27, { f: INK, a: 0.6, u: 0 }); this.pen.dot(q, y, 27, { s: FOAM, w: 2.6, u: 2, dash: '7 5.700' }); void s;
+    const e = this.tech('doubt'); e.set({ t: tm, fake: m.shown, x: m.need?.[0] || 1, step: 0 }); this.put(e, true); this.say(T`${p.word ? WORD[p.word] : WORD.off}?`, '', '', true); const q = this.side * 14, y = -80; this.pen.dot(q, y, 27, { f: INK, a: 0.6, u: 0 }); this.pen.dot(q, y, 27, { s: FOAM, w: 2.6, u: 2, dash: '7 5.700' }); void s;
     const g = (this.ghostOmen ??= omenIcon('turn', { bare: true })), id = m.def.anim; if (g.dataset.a !== id) { const n = omenIcon(id, { bare: true }); n.dataset.a = id; n.setAttribute('class', 'tech omen pr-o'); this.ghostOmen = n; } const G = this.ghostOmen!; if (G.parentNode !== this.art) this.art.append(G); G.set({ t: tm, x: m.need?.[0] || 1, spin: (m.spin ? -m.spin : 1) as 1 | -1 }); sty(G, '--x', q); sty(G, '--y', y); this.shown = null; if (this.art.firstChild !== e) this.art.replaceChildren(e, G); this.shown = e;
   }
   /** 你此刻的竿：盘边一颗小点。对了就变 volt */

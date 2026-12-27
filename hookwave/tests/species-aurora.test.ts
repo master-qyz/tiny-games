@@ -1,4 +1,4 @@
-// 三片北海（霜门、北冥、天海）的鱼种与鱼魄自检：数量、字段、连段、食物链、鱼魄规矩，钩子用假 ctx 全触发一遍。
+// 三片北海（Aurora Shelf、The Hush、Skysea）的鱼种与 Samples 自检；文案一条管后五片海：数量、字段、连段、食物链、鱼魄规矩，钩子用假 ctx 全触发一遍。
 import { describe, expect, it } from 'vitest';
 import { SCHOOLS, type MoveId, type RegionId, type Species, type Tech } from '../src/core/types';
 import { Rng } from '../src/core/rng';
@@ -13,6 +13,10 @@ import { SPECIES_MAP } from '../src/data/species';
 import { AURORA } from '../src/data/species/aurora';
 import { HUSH } from '../src/data/species/hush';
 import { SKYSEA } from '../src/data/species/skysea';
+import { VOLTAGE } from '../src/data/species/voltage';
+import { NEON } from '../src/data/species/neon';
+import { SOULS } from '../src/data/souls';
+import { lint } from '../tools/textrules';
 import { SOULS_AURORA } from '../src/data/souls/aurora';
 import { SOULS_HUSH } from '../src/data/souls/hush';
 import { SOULS_SKYSEA } from '../src/data/souls/skysea';
@@ -38,7 +42,7 @@ describe('鱼种', () => {
   it('字段合理：深度、长度、颜色、钓点、天气', () => {
     for (const s of ALL) {
       const R = REGIONS[s.regions[0]!]; expect(s.len[0], s.id).toBeLessThan(s.len[1]); expect(s.depth[0], s.id).toBeLessThan(s.depth[1]); expect(s.k).toBeGreaterThan(0.0005); expect(s.k).toBeLessThan(0.08);
-      expect(s.name.length, s.id).toBeLessThanOrEqual(5); expect(s.baits.length, s.id).toBeGreaterThan(0); expect(s.lore.length, s.id).toBeGreaterThan(20); expect(s.tactic.length, s.id).toBeGreaterThan(12);
+      expect(s.baits.length, s.id).toBeGreaterThan(0);
       const kinds = new Set(R.zones.map((z) => z.kind)); if (s.tier < 9) expect(s.zones.some((z) => kinds.has(z) || ['shore', 'open'].includes(z) && !R.sea.cloudSea), s.id).toBe(true);
       for (const id of s.spots ?? []) expect(R.zones.some((z) => z.id === id), `${s.id}:${id}`).toBe(true); for (const w of s.weathers ?? []) expect(R.weather.some((x) => x.id === w), `${s.id}:${w}`).toBe(true);
       const cols = [s.look.col.back, s.look.col.side, s.look.col.belly, s.look.col.fin]; for (const c of cols) for (const x of c) { expect(x, s.id).toBeGreaterThanOrEqual(0); expect(x, s.id).toBeLessThanOrEqual(0.95); }
@@ -75,13 +79,26 @@ describe('鱼种', () => {
   });
 });
 
+// 后五片海一起看：英文、不超长、不犯禁词、3 阶以上会发光、没有东方部件
+const FIVE = [...VOLTAGE, ...NEON, ...ALL], sent = (x: string) => x.split(/[.?!](?:["')]|\s|$)/).filter((y) => y.trim()).length;
+const clean = (k: string, id: string, a: number, b: number, p = '') => { expect(k, id).not.toMatch(/[\u3000-\u30ff\u4e00-\u9fff\uff00-\uffef]/); expect(k.length, `${id}「${k}」`).toBeGreaterThanOrEqual(a); expect(k.length, `${id}「${k}」`).toBeLessThanOrEqual(b); expect(lint({ k, p, at: id }).map((i) => i.why), `${id}「${k}」`).toEqual([]); };
+describe('后五片海的文案与造型', () => {
+  it('别称、打法、小传', () => { for (const s of FIVE) { clean(s.name, s.id, 3, 22); clean(s.epithet, s.id, 4, 40); clean(s.tactic, s.id, 50, 230); clean(s.lore, s.id, 50, 220); const n = sent(s.lore); expect(n >= 2 && n <= 6, `${s.id} 小传 ${n} 句`).toBe(true); } for (const k of ['epithet', 'lore', 'tactic'] as const) expect(new Set(FIVE.map((s) => s[k])).size, k).toBe(FIVE.length); });
+  it('鲸不上钩：打法里不说已经钩住了它', () => { for (const s of FIVE) if (['beluga', 'orca', 'spermwhale', 'quietwhale', 'atlas', 'crescendo', 'icebreaker'].includes(s.id)) expect(s.tactic, s.id).not.toMatch(/hooked|the hook\b/i); });
+  it('造型：3 阶以上有发光纹，没有东方体型与部件，鳍色跟身子拉得开', () => {
+    for (const s of FIVE) { const L = s.look; expect(['koi', 'dragon'], s.id).not.toContain(L.body); for (const x of L.extras ?? []) expect(['barbel', 'beard', 'antler', 'lantern', 'halo'], s.id).not.toContain(x); if (s.tier >= 3) expect(L.glow?.amt ?? 0, s.id + ' 要发光').toBeGreaterThanOrEqual(0.5);
+      const c = [L.col.back, L.col.side, L.col.belly, L.col.fin].flat(); expect(Math.max(...c), s.id + ' 太暗').toBeGreaterThan(0.5); }
+  });
+  it('Samples：名字像踏板或唱片名，说明说人话', () => { for (const s of FIVE) { const p = SOULS[s.id]!; clean(p.name, s.id, 3, 22, 'x.name'); const d = [1, 2, 3].map((l) => p.desc(l)); for (const x of d) { clean(x, s.id, 40, 460); expect(x, s.id).toMatch(/[.!?]$/); expect(x, s.id).not.toMatch(/undefined|NaN|\[object|\{\d/); } } expect(new Set(FIVE.map((s) => SOULS[s.id]!.name)).size).toBe(FIVE.length); });
+});
+
 const bare = (s: string) => s.replace(/[0-9.]/g, '');
-describe('鱼魄', () => {
+describe('Samples', () => {
   it('一鱼一魄，字段齐全', () => {
     for (const { fish, souls } of SEAS) expect(Object.keys(souls).sort()).toEqual(fish.map((s) => s.id).sort());
     expect(new Set(SOUL.map(([, p]) => p.name)).size).toBe(SOUL.length);
     for (const [id, p] of SOUL) {
-      expect(p.id).toBe('soul:' + id); expect(p.max, id).toBe(3); expect([...p.name].length, id).toBeGreaterThanOrEqual(2); expect([...p.name].length, id).toBeLessThanOrEqual(4);
+      expect(p.id).toBe('soul:' + id); expect(p.max, id).toBe(3);
       expect(Object.keys(p.hooks ?? {}).length, id).toBeGreaterThan(0); expect(p.sig, id).toBeTruthy(); expect(Object.keys(p.mods ?? {}).length, id).toBeLessThanOrEqual(1);
       const great = ALL.find((s) => s.id === id)!.tier >= 9; expect(!!p.tags?.includes('great'), id).toBe(great);
     }
@@ -93,7 +110,7 @@ describe('鱼魄', () => {
   });
   it('描述：三阶都说得清，第三阶改的是规则', () => {
     for (const [id, p] of SOUL) {
-      const d = [1, 2, 3].map((l) => p.desc(l)); for (const x of d) { expect(x, id).not.toMatch(/undefined|NaN|\[object/); expect(x.length, id).toBeGreaterThan(18); expect(x.endsWith('。') || x.endsWith('）') || x.endsWith('」'), id + x).toBe(true); }
+      const d = [1, 2, 3].map((l) => p.desc(l)); for (const x of d) { expect(x, id).not.toMatch(/undefined|NaN|\[object/); expect(x, id).toMatch(/[.!?]$/); }
       expect(d[0], id).not.toBe(d[1]); expect(bare(d[1]!), id).not.toBe(bare(d[2]!));
     }
   });
@@ -144,7 +161,7 @@ function play(p: Passive, lv: number, seed: number): Log {
   }
   return log;
 }
-describe('鱼魄钩子', () => {
+describe('Sample 钩子', () => {
   const fx = new Set(FX_ELEM.flatMap((a) => FX_FORM.map((b) => `${a}.${b}`)));
   it('只用契约里有的钩子名', () => { for (const [id, p] of SOUL) for (const k of Object.keys(p.hooks!)) expect(KEYS, id).toContain(k); });
   it('三阶各演 90 秒：不抛错、不出 NaN、mod 钩子里只记账', () => {

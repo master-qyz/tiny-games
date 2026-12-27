@@ -1,3 +1,4 @@
+import { CJK, lint } from '../tools/textrules';
 import { describe, expect, it } from 'vitest';
 import { createLife, LIFE } from '../src/world/life';
 import { createEnv } from '../src/world/env';
@@ -21,7 +22,7 @@ describe('海上活物', () => {
         const env = createEnv(r, seed), life = createLife(r, seed, { depthAt: f.depthAt }), s = createSail('sunrunner'), ap = createAutopilot(nav), rng = new Rng(seed), at: number[] = []; env.setTime(seed * 4.7); let z = r.zones[0]!; s.place(z.x, z.z, 0);
         for (let T = 0; T < 720; T += 1 / 12) {
           if (!ap.active) { z = rng.pick(r.zones.filter((k) => k !== z)); ap.goto(s.s, z.x, z.z); } env.tick(1 / 12); s.tick(1 / 12, ap.drive(s.s, 1 / 12, s.vmax), { depthAt: f.depthAt, collide: () => null, env: env.s, radius: r.radius }); life.tick(1 / 12, s.s, env.s); most = Math.max(most, life.ents.length);
-          for (const e of life.drain()) { if (e.k === 'notice') { at.push(T); all[e.ent.kind] = (all[e.ent.kind] ?? 0) + 1; expect(e.text).toMatch(/^(正前方|左前方|右前方|左舷|右舷|船后)，.+。$/); } }
+          for (const e of life.drain()) { if (e.k === 'notice') { at.push(T); all[e.ent.kind] = (all[e.ent.kind] ?? 0) + 1; expect(e.text).toMatch(/^(Dead ahead|Ahead, on the left|Ahead, on the right|On your left|On your right|Behind you): .+[.!]$/); } }
           if (Math.round(T * 12) % 120 === 0) for (const e of life.ents) if (e.kind !== 'birds') expect(f.heightAt(e.x, e.z), `${r.name} ${e.kind}`).toBeLessThan(1);
         }
         for (let w = 0; w + 180 <= 720; w += 90) win.push(at.filter((t) => t >= w && t < w + 180).length);
@@ -57,7 +58,7 @@ describe('奇遇', () => {
     const meet = (flags: Record<string, number>) => { const rng = new Rng(5); let k = 0; for (let i = 0; i < 1500; i++) if (pickEncounter('sea', ctx({ region: REGIONS.stacks, env: createEnv('stacks', 1).s, lv: 20, flags }), rng)?.id === 'e_granny') k++; return k; }; expect(meet({})).toBeGreaterThan(0); expect(meet({ giant_mossback: 1 })).toBe(0); for (const e of ENCOUNTERS) if (e.until) expect(REGION_LIST.some((r) => r.islands.some((i) => i.hiddenIf === e.until)), e.id).toBe(true);
     const s = (giant_mossback: number) => ({ region: 'ember' as const, unlocked: ['sunny', 'stacks', 'ember'] as const as never, flags: { 'dock:mossback_isle': 1, 'dock:treetop': 1, giant_mossback } }); expect(beaconOk(3, s(0), 'stacks', 'mossback_isle')).toBe(true); expect(beaconOk(3, s(1), 'stacks', 'mossback_isle')).toBe(false); expect(beaconOk(3, s(1), 'stacks', 'treetop')).toBe(true);
   });
-  it('文案干净：无英文字母、无英文标点、不堆「的」', () => { const all = [...ENCOUNTERS.flatMap((e) => [e.title, ...e.text, ...e.choices.flatMap((c) => [c.text, ...c.outs.map((o) => o.text)])]), ...TRINKETS.bottle.map((o) => o.text), ...TRINKETS.crate.map((o) => o.text)]; for (const t of all) { expect(t).not.toMatch(/[A-Za-z,;:!?"]/); expect(t).not.toMatch(/的的|的[^，。、；：！？「」…—]{0,3}的[^，。、；：！？「」…—]{0,3}的/); expect(t.length).toBeLessThan(140); } expect(new Set(all.filter((t) => t.length > 12)).size).toBe(all.filter((t) => t.length > 12).length); });
+  it('文案干净：无中文、过文案检查、不超长', () => { const all = [...ENCOUNTERS.flatMap((e) => [e.title, ...e.text, ...e.choices.flatMap((c) => [c.text, ...c.outs.map((o) => o.text)])]), ...TRINKETS.bottle.map((o) => o.text), ...TRINKETS.crate.map((o) => o.text)]; for (const k of all) { expect(k).not.toMatch(CJK); expect(k.length, k).toBeLessThanOrEqual(230); expect(lint({ k, p: 'encounters.text', at: '' }).filter((x) => x.rule !== 'long').map((x) => `${k} → ${x.why}`)).toEqual([]); } expect(new Set(all.filter((t) => t.length > 12)).size).toBe(all.filter((t) => t.length > 12).length); });
   it('连锁按日子接上；只来一次的不重来；每段都真能遇到', () => {
     const c = ctx({ lv: 60 }), rng = new Rng(3), hit = new Set<string>(), kinds = [...new Set(ENCOUNTERS.map((e) => e.on))]; let first = 0;
     for (let i = 0; i < 9000 && hit.size < ENCOUNTERS.length; i++) {
@@ -69,7 +70,7 @@ describe('奇遇', () => {
   it('报酬折成实数：后期更多；秘境会标到图上；打起来的鱼合规', () => {
     const rng = new Rng(1), e = ENCOUNTER_MAP.get('c_tools')!, a = resolve(e, 0, ctx({ lv: 3 }), rng), b = resolve(e, 0, ctx({ lv: 40 }), rng); expect(b.xp).toBeGreaterThan(a.xp * 5); expect(a.mats.wood).toBe(6); expect(a.flags['enc:c_tools']).toBe(11); expect(fits(e, ctx({ flags: a.flags }))).toBe(false);
     const z = resolve(ENCOUNTER_MAP.get('b_chess3')!, 0, ctx(), rng); expect(z.reveal).toBe('q7'); expect(resolve(ENCOUNTER_MAP.get('b_chess3')!, 0, ctx({ flags: z.flags }), rng).reveal).toBeNull(); for (let i = 0; i < 30; i++) { const f = resolve(ENCOUNTER_MAP.get('c_drum')!, 1, ctx(), new Rng(i + 1)).fight!; expect(SPECIES_MAP.get(f.sp)!.regions).toContain('sunny'); expect(f.tier).toBeLessThanOrEqual(7); expect(f.mood).toBe('lie'); }
-    const star = resolve(ENCOUNTER_MAP.get('s_iron')!, 0, ctx({ region: REGIONS.neon }), rng); expect(star.mats['core:neon']).toBe(2); const pay = ENCOUNTER_MAP.get('m_cake')!; expect(blocked(pay.choices[0]!, { coin: 0, lv: 10, flags: {}, mats: {} })).toContain('文'); expect(blocked(pay.choices[0]!, { coin: 1e6, lv: 10, flags: {}, mats: {} })).toBeNull(); expect(resolve(pay, 0, ctx(), rng).coin).toBeLessThan(0);
+    const star = resolve(ENCOUNTER_MAP.get('s_iron')!, 0, ctx({ region: REGIONS.neon }), rng); expect(star.mats['core:neon']).toBe(2); const pay = ENCOUNTER_MAP.get('m_cake')!; expect(blocked(pay.choices[0]!, { coin: 0, lv: 10, flags: {}, mats: {} })).toMatch(/^Costs \d+ Clams$/); expect(blocked(pay.choices[0]!, { coin: 1e6, lv: 10, flags: {}, mats: {} })).toBeNull(); expect(resolve(pay, 0, ctx(), rng).coin).toBeLessThan(0);
   });
   it('开瓶开箱六成奇遇，寻常东西不连着重样；行船节拍四到七分钟', () => { const c = ctx(), rng = new Rng(2); let enc = 0, last = -1; for (let i = 0; i < 400; i++) { const r = openFind('crate', c, rng); if ('enc' in r) enc++; else { expect(r.out.flags['trinket:crate']).not.toBe(last); last = r.out.flags['trinket:crate']!; Object.assign(c.flags, r.out.flags); expect(r.out.text.length).toBeGreaterThan(4); } } expect(enc / 400).toBeGreaterThan(0.5); expect(enc / 400).toBeLessThan(0.7); const p = createSeaPacer(1); const t: number[] = []; for (let T = 0; T < 7200; T++) if (p.tick(1, true)) t.push(T); expect(t.length).toBeGreaterThan(15); expect(t.length).toBeLessThan(32); expect(p.tick(1e6, false)).toBe(false); });
 });

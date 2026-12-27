@@ -79,7 +79,7 @@ export function computeLight(at: Atmos, look: SkyLook, env: EnvState, moonAmt: n
   const f0 = hz(0), f1 = hz(0.61), f2 = hz(Math.PI / 2), f3 = hz(Math.PI);
   // 雾是发光的粉彩，不是一层灰：朝日一侧透着暖金，背日一侧落在本海浅水的颜色里并压暗一半（天边本来就接近纸白，照抄就是一片白）。灰则掺本海霾色
   const fg = env.fog, hh = hueOf(look.hazeColor as V3), sea = hueOf(mix3(dec3(REGIONS[id].pal.shallow), [0.62, 0.78, 1.0], 0.62)), gold: V3 = hueOf([1, 0.80, 0.52]), ovc = mul(grey, 1.25);
-  const cover = (c: V3, warm: number) => { const l = lum(c), m1 = mix3(c, mul(mix3(sea, gold, warm * (1 - night)), l * lerp(0.31, 0.85, warm)), fg * 0.88), m2 = mix3(m1, mul(hh, l * 0.62), env.ash * 0.6); const m3 = mix3(m2, mul([0.66, 0.90, 1.70], l * 0.44), snowy * 0.80); return mix3(m3, ovc, overcast * lerp(0.82, 0.45, warm)); }; // 阴天朝日那边留一条亮缝
+  const cover = (c: V3, warm: number) => { const l = lum(c), m1 = mix3(c, mul(mix3(sea, gold, warm * (1 - night)), l * lerp(0.23, 0.80, warm)), fg * 0.90), m2 = mix3(m1, mul(hh, l * 0.62), env.ash * 0.6); const m3 = mix3(m2, mul([0.58, 0.88, 1.85], l * 0.38), snowy * 0.84); return mul(mix3(m3, ovc, overcast * lerp(0.82, 0.45, warm)), 1 + 0.7 * overcast * clamp(env.lightning) * (1 - night) * lerp(0.35, 1, warm)); }; // 阴天朝日那边留一条亮缝
   const F0 = cover(f0, 1), F1 = cover(f1, 0.6), F2 = cover(f2, 0.12), F3 = cover(f3, 0), rat = clamp((lum(F1) - lum(F2)) / Math.max(1e-5, lum(F0) - lum(F2)), 0.02, 0.98);
   const horizon = mix3(F1, F2, 0.6), sd = mul(sunCol, dir), md = mul(moonCol, dir), useSun = lum(sd) * 1.2 >= lum(md);
   U.uFogSun.value.fromArray(F0); U.uFogCol.value.fromArray(F2); U.uFogBack.value.fromArray(F3); U.uFogDir.value.set(s[0] / sh, clamp(Math.log(rat) / Math.log(Math.cos(0.61)), 1, 24), s[2] / sh);
