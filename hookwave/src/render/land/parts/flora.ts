@@ -9,6 +9,7 @@ import { captureMat, getLib, type Lib } from './mat';
 import { Plant, SPECS, type Spec } from './plants';
 import { drift } from './fx';
 import { fbm2 } from './geo';
+import { stand } from './landmark';
 import { cascades } from './cascade';
 import { falls } from './falls';
 
@@ -16,13 +17,14 @@ interface Rule {
   sp: [id: string, w: number][]; step: number; /** 局部密度 0..1，再乘岛的 flora 与画质 */ d: number;
   h: [number, number]; /** 坡度用 tan 表示：1 = 45° */ slope: [number, number]; s: [number, number];
   /** 成片噪声：频率（1/米）、阈值起止；inv 取反（林隙） */ n?: [f: number, lo: number, hi: number, inv?: 1];
-  orient?: 'down' | 'wind' | 'wall' | 'normal'; tint?: [number, number, number]; sink?: number; /** 按岛高取比例上限 */ hk?: [number, number]; fixed?: 1; pad?: number;
+  orient?: 'down' | 'wind' | 'wall' | 'normal'; tint?: [number, number, number]; sink?: number; /** 按岛高取比例上限 */ hk?: [number, number]; fixed?: 1; pad?: number; /** 高矮按片走：片心高、片缘矮的幅度，林冠线才有起伏 */ clump?: number;
 }
 const forest: Rule['n'] = [0.021, 0.3, 0.44];
 const RULES: Record<Exclude<IslandKind, 'mirror'>, Rule[]> = {
   tropical: [ // 沙滩后头一整圈椰林，坡上才是杂木；火焰树、三角梅点色
-    { sp: [['palm', 5], ['palmTall', 3]], step: 5.0, d: 1.25, h: [2.3, 10], slope: [0, 0.7], s: [0.8, 1.35], n: [0.03, 0.24, 0.42], orient: 'down' },
-    { sp: [['palm', 3], ['palmTall', 4]], step: 8, d: 0.75, h: [8, 999], slope: [0, 1.0], s: [0.95, 1.5], n: [0.026, 0.3, 0.46], orient: 'down' },
+    { sp: [['palmLean', 1]], step: 7.5, d: 1.15, h: [1.7, 3.6], slope: [0, 0.5], s: [0.75, 1.35], n: [0.035, 0.3, 0.44], orient: 'down' }, // 最前一排斜着伸向海
+    { sp: [['palm', 4], ['palmYoung', 4], ['palmTall', 2]], step: 5.6, d: 1.05, h: [2.4, 10], slope: [0, 0.7], s: [0.62, 1.42], n: [0.03, 0.3, 0.46], orient: 'down', clump: 0.75 },
+    { sp: [['palm', 3], ['palmTall', 4], ['palmYoung', 1]], step: 9, d: 0.7, h: [8, 999], slope: [0, 1.0], s: [0.85, 1.55], n: [0.026, 0.32, 0.48], orient: 'down', clump: 0.5 },
     { sp: [['broadA', 4], ['broadB', 3], ['fig', 3], ['treeFern', 2]], step: 5.6, d: 1.05, h: [5, 999], slope: [0, 1.35], s: [0.62, 1.4], n: forest },
     { sp: [['flame', 3], ['poui', 2], ['jaca', 2], ['bougain', 1]], step: 6.6, d: 1.0, h: [3.4, 999], slope: [0, 1.15], s: [0.8, 1.4], n: [0.017, 0.5, 0.58] },
     { sp: [['pandanus', 2], ['palmLow', 2], ['bougain', 2], ['croton', 1], ['hibiscus', 2]], step: 4.0, d: 0.9, h: [2.6, 9], slope: [0, 0.9], s: [0.8, 1.35], n: [0.045, 0.3, 0.46] },
@@ -109,9 +111,10 @@ export function buildFlora(c: IslandCtx): Part {
   const put = (id: string, v: number, x: number, y: number, z: number, yaw: number, s: number, t: readonly [number, number, number], align?: THREE.Vector3) => {
     const k = id + '#' + v; let a = acc.get(k); if (!a) acc.set(k, (a = { m: [], c: [], key: [] })); Q.setFromAxisAngle(up, yaw); if (align) Q.premultiply(Q2.setFromUnitVectors(up, align)); const sy = s * R.range(0.88, 1.14); M.compose(P.set(x, y, z), Q, V.set(s, sy, s)); for (const e of M.elements) a.m.push(e); a.c.push(t[0], t[1], t[2]); a.key.push((Math.floor((x + ext) / CELL) << 8) | Math.floor((z + ext) / CELL));
   };
+  const lmR = lm ? Math.min(45, (def.landmark === 'pools' || def.landmark === 'stiltvillage' ? 32 : def.landmark === 'waterfall' ? 19 : 15) * stand(def.landmark!, def.r, (x, z) => c.heightAt(lm.x + x, lm.z + z) - (c.own?.lm?.y ?? 0)).k) : 0; // 地标会按岛的大小放大，清场跟着放大
   const blocked = (x: number, z: number, m: number) => {
     if (pad) { const px = x - (pad.x - def.x), pz = z - (pad.z - def.z), f = px * pad.dir[0] + pz * pad.dir[1], s = Math.abs(px * pad.dir[1] - pz * pad.dir[0]); if (Math.hypot(px, pz) < pad.pad + m) return true; if (f > 0 && s < pad.pad * 0.8 + m && f < pad.pad * 2.4) return true; if (f < 0 && s < 2.4 && def.kind === 'home') return true; }
-    return !!lm && Math.hypot(x - (lm.x - def.x), z - (lm.z - def.z)) < (def.landmark === 'pools' || def.landmark === 'stiltvillage' ? 32 : def.landmark === 'waterfall' ? 19 : 15) + m * 0.5;
+    return !!lm && Math.hypot(x - (lm.x - def.x), z - (lm.z - def.z)) < lmR + m * 0.5;
   };
   const islet = def.kind === 'tropical' && def.h < 30; // 小沙洲只长椰子和花，杂木一盖就成了一条暗绿
   RULES[kind].forEach((ru, ri) => {
@@ -125,7 +128,7 @@ export function buildFlora(c: IslandCtx): Part {
       const e = 1.6, gx = (H(x + e, z) - H(x - e, z)) / (2 * e), gz = (H(x, z + e) - H(x, z - e)) / (2 * e), sl = Math.hypot(gx, gz); if (sl < ru.slope[0] || sl > ru.slope[1]) continue;
       // 树种按另一层噪声成簇，不是每棵随机
       let w = ((fbm2(x * 0.03 + 9, z * 0.03, def.seed + 31, 2) * 1.7 - 0.35) * 0.65 + pk * 0.35) * tot, id = ru.sp[0]![0]; for (const s of ru.sp) { id = s[0]; w -= s[1]; if (w <= 0) break; }
-      const sp = SPECS[id]!, s = (ru.s[0] + (ru.s[1] - ru.s[0]) * sc) * (ground ? 1 : big) * (sp.kind === 'tree' && h < 7 && !ru.orient ? 0.82 : 1), yaw = ru.orient === 'down' ? Math.atan2(gz, -gx) + (yw - 0.5) * 1.6 : ru.orient === 'wind' ? wd + (yw - 0.5) * 0.7 : ru.orient === 'wall' ? Math.atan2(-gx, -gz) + (yw - 0.5) * 0.5 : yw * 6.283;
+      const sp = SPECS[id]!, s = (ru.s[0] + (ru.s[1] - ru.s[0]) * sc) * (ru.clump ? 1 + ru.clump * (fbm2(x * 0.021 + 60, z * 0.021 + 7, def.seed + 77, 2) - 0.5) * 1.7 : 1) * (ground ? 1 : big) * (sp.kind === 'tree' && h < 7 && !ru.orient ? 0.82 : 1), yaw = ru.orient === 'down' ? Math.atan2(gz, -gx) + (yw - 0.5) * 1.6 : ru.orient === 'wind' ? wd + (yw - 0.5) * 0.7 : ru.orient === 'wall' ? Math.atan2(-gx, -gz) + (yw - 0.5) * 0.5 : yw * 6.283;
       const hue = fbm2(x * 0.014 + 3, z * 0.014 + 8, def.seed + 5, 2) - 0.5, l = 0.82 + v3 * 0.36, tb = ru.tint ?? [1, 1, 1], t = [tb[0] * l * (1 + hue * 1.7), tb[1] * l * (1 + hue * 0.35), tb[2] * l * (1 - hue * 1.1)] as const;
       put(id, sp.variants > 1 && yw > 0.5 ? 1 : 0, x, h - (ground ? 0.02 : 0.12 + Math.min(1.2, sl) * 0.35 + (ru.sink ?? 0)), z, yaw, s, t, ru.orient === 'normal' ? nv.set(-gx, 1, -gz).normalize().clone() : undefined);
     }
@@ -141,10 +144,10 @@ export function buildFlora(c: IslandCtx): Part {
     }
   }
   // 拱背：挑朝上的顶点栽一溜花木，拱才不是一条秃梁
-  const ARCHED: Partial<Record<IslandKind, string[]>> = { mesa: ['umbraS', 'bougain', 'shrub', 'bigleaf', 'bougain'], tropical: ['palm', 'bougain', 'shrub', 'flame', 'bigleaf'], home: ['palm', 'bougain', 'shrub', 'flame', 'bigleaf'], wreck: ['rustTree', 'bougOr', 'goldtuft', 'goldgrass', 'bougOr'], volcano: ['bougOr', 'fireweed', 'redmoss', 'goldtuft', 'bougOr'], storm: ['gorse', 'windTree', 'tussock', 'gorse', 'tussock'] }, onArch = ARCHED[def.kind];
+  const ARCHED: Partial<Record<IslandKind, string[]>> = { mesa: ['umbraS', 'bougain', 'shrub', 'bigleaf', 'bougain'], tropical: ['palm', 'bougain', 'shrub', 'broadA', 'bigleaf'], home: ['palm', 'bougain', 'shrub', 'broadA', 'bigleaf'], wreck: ['rustTree', 'bougOr', 'goldtuft', 'goldgrass', 'bougOr'], volcano: ['bougOr', 'fireweed', 'redmoss', 'goldtuft', 'bougOr'], storm: ['gorse', 'windTree', 'tussock', 'gorse', 'tussock'] }, onArch = ARCHED[def.kind];
   if (c.own && onArch) for (const [mi, m] of c.own.meshes.entries()) {
-    const src = c.own.monos[mi]!; if (src.kind !== 'arch') continue; const P0 = m.pos, N0 = m.nor, up0: number[] = []; for (let i = 0; i < P0.length; i += 3) if (N0[(i / 3) * 4 + 1]! > 100 && P0[i + 1]! > src.y1 * 0.72) up0.push(i); if (!up0.length) continue;
-    const got: [number, number, number][] = [], n = Math.round((src.r * 0.9 + 6) * (0.5 + 0.5 * Math.min(1, q.flora))); for (let k = 0; k < n; k++) { const i = up0[Math.floor(R.next() * up0.length)]!, x = P0[i]! - def.x + R.range(-1, 1), z = P0[i + 2]! - def.z + R.range(-1, 1), t = R.next(), id = onArch[k < n * 0.14 ? 0 : 1 + Math.floor(t * 4)]!, big = SPECS[id]!.kind === 'tree', yw = R.next(), l = 0.86 + 0.28 * t; if (got.some(([a, b, w]) => Math.hypot(a - x, b - z) < (big ? w + 5 : w * 0.5 + 1))) continue; got.push([x, z, big ? 5 : 1.6]); put(id, yw > 0.5 && SPECS[id]!.variants > 1 ? 1 : 0, x, P0[i + 1]! - 0.3, z, def.kind === 'storm' ? wd : yw * 6.283, 0.7 + 0.5 * t, [l, l, l]); }
+    const src = c.own.monos[mi]!; const horn = src.form === 'horn', karst = src.form === 'karst'; if (src.kind !== 'arch' && !horn) continue; const P0 = m.pos, N0 = m.nor, up0: number[] = [], lo = horn ? src.a! + 6 : karst ? src.y1 * 0.34 : src.y1 * 0.72, nmin = horn ? 78 : 100; for (let i = 0; i < P0.length; i += 3) if (N0[(i / 3) * 4 + 1]! > nmin && P0[i + 1]! > lo) up0.push(i); if (!up0.length) continue;
+    const got: [number, number, number][] = [], n = Math.round((karst ? src.r * 3.4 : horn ? src.r * 2.2 : src.r * 0.9 + 6) * (0.5 + 0.5 * Math.min(1, q.flora))); for (let k = 0; k < n; k++) { const i = up0[Math.floor(R.next() * up0.length)]!, x = P0[i]! - def.x + R.range(-1, 1), z = P0[i + 2]! - def.z + R.range(-1, 1), t = R.next(), id = onArch[k < n * 0.14 ? 0 : 1 + Math.floor(t * 4)]!, big = SPECS[id]!.kind === 'tree', yw = R.next(), l = 0.86 + 0.28 * t; if (got.some(([a, b, w]) => Math.hypot(a - x, b - z) < (big ? w + 5 : w * 0.5 + 1))) continue; got.push([x, z, big ? 5 : 1.6]); put(id, yw > 0.5 && SPECS[id]!.variants > 1 ? 1 : 0, x, P0[i + 1]! - 0.3, z, def.kind === 'storm' ? wd : yw * 6.283, 0.7 + 0.5 * t, [l, l, l]); }
   }
   // 港口两侧的框景树：让全景镜头总有近景与边框
   if (pad && dens > 0.12) {

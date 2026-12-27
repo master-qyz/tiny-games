@@ -62,10 +62,11 @@ export function frond(g: Plant, R: Rng, base: V3, az: number, el: number, L: num
   const f = (i: number) => g.w(Math.min(1, Math.max(0.05, sp[i]![1]) / H), (o.flut ?? 0.9) * (i / seg) ** 1.2, (o.ao ?? 1) * (0.5 + 0.5 * Math.min(1, (i / seg) * 2.2)));
   g.strip(sp, sv, rect, { half: o.half ?? true, n: (i, s) => { const u = upn(i), b = add(u, sd, s * 0.5); return norm(add(b, UP, 0.35)); }, f });
 }
-export const palm = (h: number, lean: number, n0: number): Build => (g, R, d) => {
+/** crown 冠幅倍率：矮棵的叶子反而长 */
+export const palm = (h: number, lean: number, n0: number, crown = 1): Build => (g, R, d) => {
   const H = h + 2.5, az = 0, p: V3[] = [], n = d ? 4 : 9; for (let i = 0; i <= n; i++) { const t = i / n, b = lean * (t * t * 0.75 + t * 0.25 * Math.sin(t * 3)); p.push([Math.cos(az) * b, -0.6 + (h + 0.6) * t - lean * 0.12 * t * t, Math.sin(az) * b]); }
   g.tint([0.27, 0.22, 0.16], 0.05); g.tube(p, p.map((_, i) => { const t = i / n; return 0.13 + 0.09 * (1 - t) + 0.16 * Math.exp(-t * 13); }), d ? 4 : 7, { rect: A.bark, vs: 0.42, m: (i) => g.w(Math.max(0, p[i]![1]) / H, 0, 0.6 + 0.3 * (1 - Math.abs(i / n - 0.5))) });
-  const top = p[n]!, nf = d ? Math.round(n0 * 0.72) : n0, L0 = 3.5 + h * 0.09;
+  const top = p[n]!, nf = d ? Math.round(n0 * 0.72) : n0, L0 = (3.5 + h * 0.09) * crown;
   for (let i = 0; i < nf; i++) { const k = i / nf, el = 1.25 - k * 1.75 + R.range(-0.12, 0.12), old = k > 0.78; g.tint(old ? mix3([0.22, 0.2, 0.04], [0.28, 0.17, 0.05], R.next()) : mix3([0.17, 0.25, 0.03], [0.09, 0.185, 0.035], k + R.range(-0.2, 0.2)), 0.14); frond(g, R, add(top, [0, 0.12 - k * 0.15, 0]), i * 2.39996 + R.range(-0.2, 0.2), el, L0 * R.range(0.86, 1.1) * (k < 0.1 ? 0.75 : 1), d ? 1.0 : 0.88, 1.15 + (1 - k) * 0.55 + R.range(0, 0.25), d ? 3 : 7, A.frond, H, { ao: 1 - k * 0.42, fold: 0.42 + R.range(0, 0.25) }); }
   if (!d) { for (let i = 0; i < 2; i++) { g.tint([0.16, 0.1, 0.055]); frond(g, R, add(top, [0, -0.25, 0]), R.range(0, TAU), -1.05, L0 * 0.7, 0.5, 0.45, 3, A.frond, H, { ao: 0.6, fold: 0.9 }); }
     for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + R.range(-0.2, 0.2), rr = R.range(0.26, 0.36); g.tint(i % 3 ? [0.1, 0.12, 0.03] : [0.2, 0.15, 0.05]); g.w(top[1] / H, 0, 0.75); g.ball([top[0] + Math.cos(a) * rr, top[1] - 0.25 - R.range(0, 0.22), top[2] + Math.sin(a) * rr], 0.15, 1.15); } }
@@ -107,7 +108,7 @@ export interface Spec { id: string; build: Build; variants: number; /** tree 三
 const S = (id: string, kind: Spec['kind'], variants: number, build: Build): Spec => ({ id, kind, variants, build });
 const G1: C3 = [0.15, 0.235, 0.034], G0: C3 = [0.04, 0.095, 0.022];
 export const SPECS: Record<string, Spec> = Object.fromEntries([
-  S('palm', 'tree', 2, palm(9.5, 3.4, 20)), S('palmTall', 'tree', 1, palm(13, 2.2, 22)), S('palmLow', 'mid', 1, palm(3.2, 1.6, 14)),
+  S('palm', 'tree', 2, palm(9.5, 3.4, 20)), S('palmTall', 'tree', 1, palm(15.5, 3.6, 20, 0.92)), S('palmLean', 'tree', 1, palm(7.2, 8.2, 20, 1.02)), S('palmYoung', 'tree', 1, palm(4.6, 0.9, 16, 1.12)), S('palmLow', 'mid', 1, palm(3.2, 1.6, 14)),
   S('broadA', 'tree', 1, broad({ h: 4.6, r: 4.1, flat: 0.95, hi: G1, lo: G0, rect: A.leafA, n: 160, lobes: 7 })), S('broadB', 'tree', 1, broad({ h: 6.4, r: 3.9, flat: 1.18, lobes: 7, hi: [0.1, 0.2, 0.045], lo: [0.03, 0.08, 0.028], rect: A.leafB, n: 160, size: 0.4 })),
   S('fig', 'tree', 1, broad({ h: 4.9, r: 5.6, flat: 0.68, hi: [0.19, 0.24, 0.03], lo: [0.05, 0.095, 0.018], rect: A.leafB, n: 170, lobes: 8, size: 0.34 })),
   S('orange', 'mid', 1, broad({ h: 1.9, r: 1.6, flat: 0.95, hi: [0.09, 0.13, 0.03], lo: [0.03, 0.055, 0.016], rect: A.small, n: 80, fruit: [0.75, 0.24, 0.02], lobes: 5 })),

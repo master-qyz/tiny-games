@@ -55,7 +55,7 @@ function holdable(e: HTMLButtonElement, lab: HTMLElement, label: string, on: () 
 /** 放不下先两行，再缩到 85%（不许省略号） */
 const fits = typeof ResizeObserver === 'function' ? new ResizeObserver((l) => { for (const x of l) { const e = x.target as HTMLElement, b = e.closest<HTMLElement>('.btn')!; if (!b || e.dataset.w === String(Math.round(b.clientWidth))) continue; e.dataset.w = String(Math.round(b.clientWidth)); b.classList.remove('tight'); if (e.scrollHeight > b.clientHeight || e.scrollWidth > e.clientWidth + 1) b.classList.add('tight'); } }) : null;
 const fitText = (_b: HTMLElement, lab: HTMLElement) => fits?.observe(lab);
-export const iconBtn = (id: string, label: string, on: () => void) => h('button.rbtn', { 'data-f': label, 'aria-label': label, title: label, onclick: on }, icon(id));
+export const iconBtn = (id: string, label: string, on: () => void) => h('button.rbtn', { 'data-f': id, 'aria-label': label, title: label, onclick: on }, icon(id));
 
 // ───── 列表 ─────
 export interface RowOpt { lead?: Kid; name: Kid; note?: Kid; right?: Kid; on?: boolean; off?: string | null; dim?: boolean; id?: string; pick?: () => void; /** 左缘的色条，如流派色 */ col?: string }

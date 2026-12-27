@@ -1,6 +1,6 @@
 // 名鱼规矩的画面：世界里的记号（marks）与多出来的身子（echoes）。规矩只写数据，这里照着画。
 // 记号一共两次绘制：贴着海面的（圆环、色晕、墨团、风）与朝着镜头的（灯、桩、光柱、雷、线、字）。画在水面之后，自己跟场景深度比远近，所以水下的也透得出来，船和礁石又挡得住。
-// 画法：一笔有飞白的亮色，外头总压一圈淡墨（墨色的记号反过来，压一圈纸色），白天的亮海与夜里的黑海上都看得清。亮度跟着天光走，夜里不刺眼。
+// 画法：干净的霓虹——实心亮线、斜纹色块，外头总压一圈深色边（深色的记号反过来，压一圈亮边），白天的亮海与夜里的黑海上都看得清。亮度跟着天光走，夜里不刺眼。
 // 没有名鱼时主循环不会建它；建了没有记号也不出绘制。
 import * as THREE from 'three';
 import { clamp, damp, seaY, wrapPi } from '../core/math';
@@ -16,7 +16,7 @@ export interface NamedView { update(f: FrameInfo, s: FightState): void; dispose(
 export interface NamedViewDeps { engine: ViewDeps['engine']; ocean: OceanApi; fx: FxApi; createFish: CreateFish; species(id: string): Species; /** 减弱动态。不给就看界面根元素上的 is-calm */ calm?(): boolean }
 
 type C3 = readonly [number, number, number];
-const HUE: Record<Mark['hue'], C3> = { gold: [1, 0.56, 0.1], red: [0.88, 0.085, 0.03], blue: [0.12, 0.52, 0.95], white: [0.92, 0.95, 0.98], ink: [0.012, 0.018, 0.024], green: [0.16, 0.7, 0.36], violet: [0.5, 0.28, 0.95] };
+const HUE: Record<Mark['hue'], C3> = { gold: [1, 0.66, 0.03], red: [1, 0.11, 0.09], blue: [0.02, 0.62, 1], white: [0.95, 0.97, 1], ink: [0.022, 0.014, 0.075], green: [0.22, 0.95, 0.2], violet: [0.62, 0.22, 1] };
 /** 贴海面的 0~4，朝镜头的 0~5 */
 const FLAT: Partial<Record<Mark['kind'], number>> = { ring: 0, disc: 1, ink: 2, gust: 3 }, POOL = 4, SHADE = 5, TALL: Partial<Record<Mark['kind'], number>> = { lamp: 0, glyph: 1, post: 2, beam: 3, bolt: 4, line: 5 };
 const CAP = 56, FD = 28, FB = 16;
@@ -49,13 +49,13 @@ ${HEAD}
 void main() {
   float a = vA.z, un = min(vC.w, 3.0), t = uTime * (1.0 - uCalm * 0.85); vec2 wob = un * 0.012 * vec2(sin(vW.z * 2.1 + t * 1.7), sin(vW.x * 1.8 - t * 1.4)) / max(vA.w * 0.4, 0.3), p = vP + wob, q = vQ + wob; float r = length(p); if (r > 1.0) discard;
   bool dark = dot(vC.rgb, vec3(1.0)) < 0.12; vec3 rim = dark ? vec3(0.5, 0.52, 0.5) * dayK() : vec3(0.008, 0.013, 0.017), col = dark ? vC.rgb : vC.rgb * dayK(); vec4 o = vec4(0.0); int K = int(vA.x + 0.5); float px = fwidth(r);
-  if (K == 0) { // 一笔圆环：从最远处起笔，顺时针；v 是还剩多少
+  if (K == 0) { // 霓虹圆环：从最远处起，顺时针；v 是还剩多少
     float R = 0.82, an = fract(atan(q.x, q.y) / 6.2831853), v = vA.y, w = max(0.062, px * 1.7), d = (r - R) / w; float arc = v > 0.995 ? 1.0 : 1.0 - smoothstep(v - 0.012, v, an);
-    vec4 s = textureGrad(uAtlas, vec3(an / max(v, 0.02) * 0.9 + 0.04, d * 0.36 + 0.5, 9.0), vec2(0.004, 0.0), vec2(0.0, 0.012)); float full = v > 0.995 ? 1.0 : 0.0; s.r = mix(s.r, 1.0, 0.42 + 0.3 * full); // 飞白只留三四成，圈要连得上
+    vec4 s = vec4(1.0); float full = v > 0.995 ? 1.0 : 0.0; s.r = mix(s.r, 1.0, 0.42 + 0.3 * full);
     float ln = (1.0 - smoothstep(0.62, 1.0, abs(d))) * s.r * arc, thin = (1.0 - smoothstep(0.1, 0.3, abs(d))) * (v < 0.995 ? 0.2 : 0.34), head = v < 0.995 ? exp(-pow(length(q - R * vec2(sin(v * 6.2831853), cos(v * 6.2831853))) / (w * 1.9), 2.0)) : 0.0;
     float wash = (r < R ? 0.03 + 0.13 * smoothstep(0.35, 0.82, r) : 0.0), hot = max(ln, max(thin, head)); o = lay(col * (1.0 + 0.5 * head), clamp(hot, 0.0, 1.0), rim, 0.5 * exp(-d * d * 0.32)); o += vec4(col * wash, wash) * (1.0 - o.a); }
-  else if (K == 1) { // 淡彩：边上积色，里头薄
-    float n = texture(uAtlas, vec3(vW.xz * 0.09 / max(vA.w * 0.12, 0.5), 1.0)).b, n2 = texture(uAtlas, vec3(p * 0.42 + 0.5, 7.0)).b, e = r * 1.1 + (n - 0.5) * 0.16 + (n2 - 0.5) * 0.12, m = 1.0 - smoothstep(0.88, 0.93, e), ed = exp(-pow((e - 0.86) * 17.0, 2.0)) * m; float k = m * (0.2 + 0.18 * n2 + 0.16 * smoothstep(0.2, 0.9, e)) + ed * 0.5; o = lay(col, clamp(k, 0.0, 0.9), rim, 0.3 * exp(-pow((e - 0.95) * 13.0, 2.0))); }
+  else if (K == 1) { // 色块：斜纹底，边上一道亮线
+    float e = r * 1.08, sp = (vW.x + vW.z) / max(vA.w * 0.16, 0.3) - t * 0.35, fp = max(fwidth(sp), 0.03), st = 1.0 - smoothstep(0.25 - fp, 0.25 + fp, abs(fract(sp) - 0.5)), m = 1.0 - smoothstep(0.92, 0.95, e), ed = exp(-pow((e - 0.9) * 24.0, 2.0)) * m; float k = m * (0.12 + 0.2 * mix(st, 0.5, smoothstep(0.3, 1.0, fp))) + ed * 0.9; o = lay(col, clamp(k, 0.0, 0.9), rim, 0.3 * exp(-pow((e - 0.95) * 13.0, 2.0))); }
   else if (K == 2) { // 墨团：自己慢慢洇
     float c = cos(t * 0.09 + vC.r), s0 = sin(t * 0.09 + vC.r); vec2 u = mat2(c, s0, -s0, c) * p; vec4 s = texture(uAtlas, vec3(u * 0.47 + 0.5, 7.0)); float n = texture(uAtlas, vec3(u * 0.3 + vec2(t * 0.013, 0.2), 1.0)).b, m = clamp(max(s.r, (1.0 - smoothstep(0.12, 0.62, r + 0.5 * (n - 0.5))) * 0.96), 0.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, r)); vec3 ic = dark ? vC.rgb + uSkyAmb * 0.03 * n : vC.rgb * dayK() * (0.32 + 0.5 * n); o = vec4(ic * m, m); }
   else if (K == 3) { // 风：几缕飞白，头浓尾淡，往朝向走
@@ -83,15 +83,15 @@ void main() {
   vec2 p = vP; float a = vA.z, v = vA.y, sd = vA.w, t = uTime * (1.0 - uCalm * 0.85), D = dayK(); int K = int(vA.x + 0.5); bool dark = dot(vC.rgb, vec3(1.0)) < 0.12; vec3 rim = dark ? vec3(0.5, 0.52, 0.5) * D : vec3(0.008, 0.013, 0.017), col = dark ? vC.rgb : vC.rgb * D; vec4 o = vec4(0.0);
   if (K == 0) { // 灯：一豆芯子，外头一圈色，再外一圈淡墨，最外是晕
     float r = length(p); if (r > 1.0) discard; float fl = 1.0 + 0.07 * sin(t * 5.0 + sd * 6.0) + 0.05 * sin(t * 8.3 + sd), c = 0.23 * fl, core = 1.0 - smoothstep(c * 0.55, c * 0.8, r), body = 1.0 - smoothstep(c * 0.92, c * 1.1, r); vec3 hot = mix(vec3(1.0), vC.rgb, 0.22) * D; o = lay(mix(col, hot, core), body, rim, 0.55 * exp(-pow(max(r - c, 0.0) / 0.1, 2.0))); float g = pow(1.0 - r, 2.4); o += vec4(col * g * (dark ? 0.0 : 0.55), g * 0.05) * (1.0 - body); }
-  else if (K == 1) { vec2 u = (p * 0.5 + 0.5); vec4 s = texture2D(uGlyph, (vec2(mod(vS.x, 4.0), floor(vS.x / 4.0)) + vec2(u.x, 1.0 - u.y)) / 4.0); float bl = texture(uAtlas, vec3(p * 0.44 + 0.5, 7.0)).r; o = lay(mix(col, D * vec3(1.0), dark ? 0.0 : 0.18), s.r, rim, max(s.g * 0.9, bl * 0.4)); }
-  else if (K == 2) { // 桩、闩：上漆的木头，两头包铜
-    float y = p.y * 0.5 + 0.5, x = p.x, m = 1.0 - smoothstep(0.62, 0.72, abs(x)), out_ = 1.0 - smoothstep(0.72, 1.0, abs(x)), ends = smoothstep(0.0, 0.05, y) * (1.0 - smoothstep(0.95, 1.0, y)), cy = sqrt(max(0.0, 1.0 - x * x * 1.9)), cap = 1.0 - smoothstep(0.1, 0.13, min(y, 1.0 - y)); vec3 c = mix(col, vec3(0.95, 0.72, 0.34) * D, cap * 0.7) * (0.3 + 0.75 * cy) + D * 0.35 * exp(-pow((x + 0.22) * 7.0, 2.0)); c *= mix(1.0, 0.45, exp(-pow((min(y, 1.0 - y) - 0.13) * 55.0, 2.0))); o = lay(c, m * ends, rim, out_ * smoothstep(-0.02, 0.03, y) * (1.0 - smoothstep(0.97, 1.02, y)) * 0.8); }
+  else if (K == 1) { vec2 u = (p * 0.5 + 0.5); vec4 s = texture2D(uGlyph, (vec2(mod(vS.x, 4.0), floor(vS.x / 4.0)) + vec2(u.x, 1.0 - u.y)) / 4.0);  o = lay(mix(col, D * vec3(1.0), dark ? 0.0 : 0.18), s.r, rim, s.g * 0.92); }
+  else if (K == 2) { // 桩、闩：荧光漆的浮标杆，两头白帽
+    float y = p.y * 0.5 + 0.5, x = p.x, m = 1.0 - smoothstep(0.62, 0.72, abs(x)), out_ = 1.0 - smoothstep(0.72, 1.0, abs(x)), ends = smoothstep(0.0, 0.05, y) * (1.0 - smoothstep(0.95, 1.0, y)), cy = sqrt(max(0.0, 1.0 - x * x * 1.9)), cap = 1.0 - smoothstep(0.1, 0.13, min(y, 1.0 - y)); vec3 c = mix(col, vec3(1.0) * D, cap * 0.85) * (0.3 + 0.75 * cy) + D * 0.35 * exp(-pow((x + 0.22) * 7.0, 2.0)); c *= mix(1.0, 0.45, exp(-pow((min(y, 1.0 - y) - 0.13) * 55.0, 2.0))); o = lay(c, m * ends, rim, out_ * smoothstep(-0.02, 0.03, y) * (1.0 - smoothstep(0.97, 1.02, y)) * 0.8); }
   else if (K == 3) { // 光柱：底下实，往上化开
     float y = p.y * 0.5 + 0.5, n = texture(uAtlas, vec3(p.x * 0.22 + sd, y * 0.6 - t * 0.05, 6.0)).a, e = exp(-p.x * p.x * 3.4) - 0.033, k = max(0.0, e) * pow(1.0 - y, 0.8) * (0.5 + 0.7 * n) * smoothstep(0.0, 0.03, y), c = exp(-p.x * p.x * 30.0) * (1.0 - y) * 0.6; o = vec4(col * (k * 0.75 + c), k * 0.3 + c * 0.45); if (dark) o = vec4(col * k, k * 0.8); }
   else if (K == 4) { // 雷：从天上劈到点上，落点钉死
     float y = p.y * 0.5 + 0.5, s = uCalm > 0.5 ? sd * 17.0 : floor(uTime * 15.0) * 7.3 + sd * 17.0, en = smoothstep(0.0, 0.18, y), x = p.x - jag(y, s) * 1.3 * en, w = max(fwidth(p.x) * 1.3, 0.016); float b = exp(-abs(x) / w), gl = exp(-abs(x) * 7.0) * 0.4, y2 = 0.42 - y, br = y2 > 0.0 && y > 0.04 ? exp(-abs(p.x - jag(0.42, s) * 1.3 - jag(y, s + 31.0) * 1.1 * y2 * 3.0 - 0.9 * y2 * sign(hs(s) - 0.5)) / (w * 0.7)) * smoothstep(0.0, 0.3, y) : 0.0; float fd = 1.0 - smoothstep(0.75, 1.0, abs(p.x)); b = max(b, br * 0.6); vec3 hot = mix(vec3(1.0), vC.rgb, 0.3) * max(D, 0.7) * 1.8; o = vec4((hot * b + col * 1.4 * gl) * fd, b * 0.9 * fd + 0.1 * gl * fd); }
-  else { // 线：一笔拉过去，淡淡的光顺着走
-    float y = p.y * 0.5 + 0.5, x = p.x, m = 1.0 - smoothstep(0.34, 0.6, abs(x)), e = smoothstep(0.0, 0.02, y) * (1.0 - smoothstep(0.98, 1.0, y)), n = texture(uAtlas, vec3(y * 0.94 + 0.03, x * 0.2 + 0.5, 9.0)).r, run = pow(0.5 + 0.5 * cos((y * max(1.0, vS.z * 0.35) - t * 0.7) * 6.2831853), 6.0); float wide = smoothstep(0.35, 0.9, vS.y); o = lay(mix(col, D * vec3(1.0), dark ? 0.0 : run * 0.45), m * e * (0.62 + 0.38 * n) * mix(1.0, 0.3 + 0.35 * smoothstep(0.2, 0.34, abs(x)), wide), rim, (1.0 - smoothstep(0.55, 1.0, abs(x))) * e * 0.6); }
+  else { // 线：一条实线，亮光顺着走
+    float y = p.y * 0.5 + 0.5, x = p.x, m = 1.0 - smoothstep(0.34, 0.6, abs(x)), e = smoothstep(0.0, 0.02, y) * (1.0 - smoothstep(0.98, 1.0, y)), n = 1.0, run = pow(0.5 + 0.5 * cos((y * max(1.0, vS.z * 0.35) - t * 0.7) * 6.2831853), 6.0); float wide = smoothstep(0.35, 0.9, vS.y); o = lay(mix(col, D * vec3(1.0), dark ? 0.0 : run * 0.45), m * e * (0.62 + 0.38 * n) * mix(1.0, 0.3 + 0.35 * smoothstep(0.2, 0.34, abs(x)), wide), rim, (1.0 - smoothstep(0.55, 1.0, abs(x))) * e * 0.6); }
   a *= mix(1.0, 0.66, smoothstep(0.3, 6.0, vC.w)) * seen(vZ, 0.3 + 0.02 * vZ + min(vC.w, 3.0)); o *= a; if (o.a + o.r + o.g + o.b < 0.004) discard; gl_FragColor = vec4(o.rgb * vFog.w + vFog.rgb * o.a, o.a);
 }`;
 

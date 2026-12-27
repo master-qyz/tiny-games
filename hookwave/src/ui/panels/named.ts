@@ -1,5 +1,5 @@
-// 名册：庄先生那本《海里有的东西》的后半本，长在图鉴面板里的一页（dex.ts 用）。左边九片海，右边一页一条；头一页是扉页，盖着一方方小印。
-// 没见过的只有影子和线索，逐样写明缺什么；见过的是鱼拓。门没开（named_open）时 dex.ts 不给这一页。
+// Legends：后台那面墙，每条有名字的鱼一张通行证，挂在自己那一站的横杆上。没见过的只有剪影；点一张，它荡到面前，右边写怎么请它来，或者 Dr. Quill 的那一页。
+// 长在 Fish-dex 面板里（dex.ts 用）。门没开（named_open）时 dex.ts 不给这一页。
 import type { RegionId } from '../../core/types';
 import { REGION_ORDER } from '../../core/types';
 import type { NamedFish } from '../../data/named/types';
@@ -7,26 +7,30 @@ import type { PanelCtx } from '../api';
 import { AGAIN, NAMED, NAMED_MAP, namedIn } from '../../data/named';
 import { LAST_PAGE } from '../../data/quests/side11';
 import { REGIONS } from '../../data/regions';
-import { SPECIES_MAP } from '../../data/species';
 import { ALL_NAMED, NAMED_OPEN, againOpen, met, metCount, parts, wanted, type CallCtx, type CallPart } from '../../sim/named/call';
 import { zoneAt } from '../../world/chart';
-import { cn, h, lenText } from '../dom';
-import { btn } from '../dom-kit';
+import { P as plural, T, t } from '../../i18n';
+import { h, lenText } from '../dom';
+import { btn, rich, rule } from '../dom-kit';
 import { icon } from '../icons';
 import { secText } from '../named-card';
-import { rubbing, sealOf } from '../rubbing';
-import { type Kid, leader, npcName, panelWorld as worldNow, pic, regionName } from './shared';
+import { pass } from '../pass';
+import { seaCol } from '../theme';
+import { type Kid, npcName, panelWorld as worldNow, real, regionName } from './shared';
 import './named.css';
 
-export const BOOK_TAB = { id: 'named', name: '名册' };
+export const BOOK_TAB = { id: 'named', name: t('Legends|~collection') };
 export const bookOpen = (c: PanelCtx) => !!c.progress.s.flags[NAMED_OPEN];
-const boss = (n: NamedFish) => n.id.startsWith('yx_');
-type At = 'cover' | 'again' | RegionId;
+const deluxe = (n: NamedFish) => n.id.startsWith('yx_');
 
-/** redraw 由图鉴给：整页重画并找回焦点。goto 给 'named:<id>' 里的 id，直达那一条 */
+/** 通行证的鱼像要走渲染器，三十五张不能一口气画：滚进视野才挂上去 */
+const jobs = new WeakMap<Element, () => void>(); let io: IntersectionObserver | null = null;
+const lazy = (e: HTMLElement, f: () => void) => { io ??= new IntersectionObserver((l) => { for (const x of l) if (x.isIntersecting) { io!.unobserve(x.target); jobs.get(x.target)?.(); } }, { rootMargin: '240px' }); jobs.set(e, f); io.observe(e); return e; };
+
+/** redraw 由图鉴给：整页重画并找回焦点。goto 给 'named:<id>' 里的 id，直达那一张 */
 export function namedBook(c: PanelCtx, redraw: () => void, goto?: string) {
-  const P = c.progress, F = () => P.s.flags, first = goto ? NAMED_MAP.get(goto) : undefined; let at: At = first ? (boss(first) ? 'again' : first.region) : 'cover', sel = first?.id ?? '', jump = !!first;
-  const list = (a: At) => (a === 'again' ? AGAIN : a === 'cover' ? [] : namedIn(a)), go = (a: At, id = '') => { at = a; sel = id; redraw(); };
+  const P = c.progress, F = () => P.s.flags; let sel = goto && NAMED_MAP.has(goto) ? goto : '', last = '';
+  const go = (id: string) => { last = id || sel; sel = id; c.string.pluck(0.5, 1); redraw(); };
   /** 船此刻的处境。depth、still 是下了竿才有的事，这里不判 */
   const ctx = (n: NamedFish): CallCtx => {
     const s = P.s, w = worldNow(), e = w.env, here = s.region === n.region, z = here && w.boat ? zoneAt(REGIONS[n.region], w.boat.x, w.boat.z, e) : null;
@@ -34,31 +38,31 @@ export function namedBook(c: PanelCtx, redraw: () => void, goto?: string) {
   };
   const judged = (n: NamedFish, p: CallPart) => (p.k === 'bait' || p.k === 'prey' || p.k === 'freed' ? true : p.k === 'depth' || p.k === 'still' ? false : P.s.region === n.region && !!worldNow().env);
   function needs(n: NamedFish): Kid {
-    const ps = parts(n, ctx(n)), lack = ps.filter((p) => judged(n, p) && !p.ok), here = P.s.region === n.region;
-    return [h('span.lab', null, !here ? `它在${regionName(n.region)}，不在这片海` : lack.length ? `还差${cn(lack.length)}样` : '人和都齐了，去下竿吧'), h('ul.nb-need', null, ps.map((p) => { const j = judged(n, p); return h('li', { class: j ? (p.ok ? 'ok' : 'no') : '' }, h('i', { 'aria-hidden': true }, j && icon(p.ok ? 'check' : 'close')), h('span', null, p.text), j && !p.ok && h('small', null, '还缺')); }))];
+    const ps = parts(n, ctx(n)), lack = ps.filter((p) => judged(n, p) && !p.ok).length, here = P.s.region === n.region;
+    return [h('h4.lb', null, !here ? T`It plays ${regionName(n.region)}. You are somewhere else.` : lack ? plural(lack, '{0} thing still missing', '{0} things still missing') : t('That is everything. Go and cast.')), h('ul.nb-need', null, ps.map((p) => { const j = judged(n, p); return h('li', { class: j ? (p.ok ? 'ok' : 'no') : '' }, h('i', null, j && p.ok && icon('check')), h('span', null, p.text)); }))];
   }
-  const chart = (n: NamedFish) => btn('去海图看看', () => c.ui.open('chart', { region: n.region }), { id: 'nb-chart', icon: 'compass', kind: 'quiet' });
-  function page(n: NamedFish): Kid {
-    const sp = SPECIES_MAP.get(n.id); if (!sp) return null; const f = F(), lock = boss(n) && !againOpen(f, n.region) && !met(f, n.id), kin = namedIn(n.region);
-    if (!met(f, n.id)) return [h('div.nb-p.un', null, h('div.nb-sh', null, pic(c, sp, 340, 170, { known: false })), h('div.nc-ins', null, h('b.brush', { class: n.name.length > 4 ? 'long' : '' }, n.name))),
-      h('div.nb-d', null, lock ? [h('p.note', null, '三条都见过，它才来。'), h('div.nb-kin', null, kin.map((k) => h('button', { class: met(f, k.id) ? 'on' : '', 'data-f': 'kin-' + k.id, onclick: () => go(k.region, k.id) }, icon(met(f, k.id) ? 'check' : 'fish'), h('span', null, k.name))))] : [h('p.note.sea', null, n.clue), needs(n)],
-      h('div.btns', null, chart(n)))];
-    const r = P.s.named?.[n.id], want = wanted(f) === n.id, idx = ALL_NAMED.indexOf(n) + 1, seen = f[n.id] ?? 1;
-    return [h('div.nb-p', null, rubbing(c.ui, sp, 620, 330), h('div.nc-ins', null, h('b.brush', { class: n.name.length > 4 ? 'long' : '' }, n.name), sealOf(n.seal ?? n.name, 'on'))), h('div.nb-d', null, h('p.nb-page', null, n.page),
-      h('div.nb-kv', null, leader('谁起的名', npcName(n.by)), leader('体长', lenText(n.len)), r && leader('最快一回', secText(r.sec)), leader('见过', `${cn(seen)}回`), r && leader('头一回', `第 ${r.day} 天`), leader('住处', `${regionName(n.region)}·${REGIONS[n.region].zones.find((z) => z.id === n.spot)?.name ?? ''}`)),
-      h('div.btns', null, btn(want ? '不等了' : '再会', () => { if (c.run({ c: 'flag', id: 'named_again', v: want ? 0 : idx })) { c.toast(want ? '那就下回' : '捎过话了。照旧备齐，它就来', want ? 'info' : 'good'); redraw(); } }, { id: 'nb-again', kind: want ? 'line' : 'main', first: true, note: want ? '话已经捎到了' : undefined }), chart(n)), want && needs(n))];
+  const stampOf = (n: NamedFish) => { const k = F()[n.id] ?? 0; return k > 1 ? T`MET ×${k}` : undefined; };
+  const tag = (n: NamedFish) => { const f = F(), on = met(f, n.id), e = h('button.nb-t', { class: on ? 'on' : '', 'data-f': 'c-' + n.id, 'data-first': n.id === last, 'aria-label': on ? n.name : t('Not met yet'), onclick: () => go(n.id) }); return lazy(e, () => e.append(pass(c.ui, n, { known: on, stamp: stampOf(n) }), ...real(wanted(f) === n.id && h('i.nb-w', { title: t('Invited back') }, icon('bell'))))); };
+  function wall(): HTMLElement {
+    const f = F(), n = metCount(f), tail = LAST_PAGE[f.book_last ?? 0], rail = (name: string, l: readonly NamedFish[], col: string, cnt: string) => h('section.nb-r', { style: { '--nc': col } }, h('div.nb-rh', null, h('h4.tt', null, name), h('span.n', null, cnt)), rule(l.length), h('div.nb-rk', null, l.map(tag)));
+    return h('div.nb.scroll', null, h('div.nb-hd', null, h('h3.tt', null, T`${n} of ${NAMED.length} met`), h('p', null, t('Fish with names. Each one shows up only if you do what it says.'))),
+      h('div.nb-g', null, REGION_ORDER.map((r) => { const l = namedIn(r); return l.length > 0 && rail(regionName(r), l, seaCol(r), `${l.filter((x) => met(f, x.id)).length}/${l.length}`); })), AGAIN.length > 0 && h('div.nb-g.lux', null, rail(t('Deluxe|~legends'), AGAIN, 'var(--sun)', `${AGAIN.filter((x) => met(f, x.id)).length}/${AGAIN.length}`)), h('div.nb-last', null, h('span.lb', null, t('The last page')), h('p', null, tail || t('Still blank.'))));
   }
-  function cover(): Kid {
-    const f = F(), cell = (n: NamedFish) => { const on = met(f, n.id); return h('button.nb-c', { class: on ? 'on' : '', 'data-f': 'c-' + n.id, 'aria-label': on ? n.name : '还没见过', onclick: () => go(boss(n) ? 'again' : n.region, n.id) }, on ? sealOf(n.seal ?? n.name) : h('i')); }, last = LAST_PAGE[f.book_last ?? 0];
-    return h('div.nb-cover', null, h('div.nb-t', null, h('h3.brush', null, /*brush*/ '海里有的东西'), h('p', null, '有名字的，另算。')), h('div.nb-n', null, h('div', null, h('b.n', null, `${metCount(f)}`), h('span', null, ` / ${NAMED.length}　有名字的`)), h('div', null, h('b.n', null, `${AGAIN.filter((n) => met(f, n.id)).length}`), h('span', null, ` / ${AGAIN.length}　后来的它们`))),
-      h('div.nb-g', null, REGION_ORDER.map((r) => h('div', null, namedIn(r).map(cell), h('small', null, regionName(r))))), AGAIN.length > 0 && h('div.nb-g.b', null, AGAIN.map((n) => h('div', null, cell(n)))), h('div.nb-last', { class: last ? 'on' : '' }, h('small', null, '最后一页'), h('p', null, last || '还空着。')));
+  const kv = (a: string, b: Kid) => h('div', null, h('small', null, a), h('b.tt.n', null, b));
+  function open(n: NamedFish): HTMLElement {
+    const f = F(), on = met(f, n.id), lock = deluxe(n) && !againOpen(f, n.region) && !on, want = wanted(f) === n.id, r = P.s.named?.[n.id], z = REGIONS[n.region].zones.find((q) => q.id === n.spot)?.name;
+    return h('div.nb.one', { style: { '--nc': seaCol(n.region) } }, h('div.nb-big', null, pass(c.ui, n, { known: on, stamp: stampOf(n) })), h('div.nb-x.scroll', null, h('h3.tt', null, on ? n.name : t('Somebody new')), h('p.nb-ep', null, on ? n.epithet : T`Dr. Quill's notes, ${regionName(n.region)}`),
+      on ? [h('blockquote', null, h('p', null, n.page), h('footer', null, n.by === 'quill' ? t('Notes by Dr. Quill') : T`Notes by Dr. Quill. Named by ${npcName(n.by)}.`)), h('div.nb-kv', null, kv(t('Length'), lenText(n.len)), r && kv(t('Fastest'), secText(r.sec)), r && kv(t('First met'), T`Day ${r.day}`), z && kv(t('Hangs out at'), z)), want && needs(n)]
+        : lock ? [h('p.nb-cl', null, t('It comes back once you have met all three of these.')), h('div.nb-kin', null, namedIn(n.region).map((k) => { const ok = met(f, k.id); return h('button', { class: ok ? 'on' : '', 'data-f': 'kin-' + k.id, onclick: () => go(k.id) }, h('i', null, ok && icon('check')), ok ? k.name : t('Not met yet')); }))]
+        : [h('p.nb-cl', null, rich(n.clue)), needs(n)]));
   }
   return {
-    view(): HTMLElement {
-      const f = F(), l = list(at); if (at !== 'cover' && !l.some((n) => n.id === sel)) sel = (l.find((n) => !met(f, n.id)) ?? l[0])?.id ?? '';
-      const row = (a: At, name: string, right: Kid) => h('button.nb-r', { class: at === a ? 'on' : '', 'data-f': 'nb-' + a, 'data-first': at === a && !jump, onclick: () => go(a) }, h('span', null, name), h('em', null, right)), cur = NAMED_MAP.get(sel); jump = false;
-      return h('div.cols.nb', null, h('div.scroll.nb-l', null, row('cover', '扉页', null), REGION_ORDER.map((r) => row(r, regionName(r), namedIn(r).map((n) => h('i', { class: met(f, n.id) ? 'on' : '' })))), row('again', '后来的它们', h('small.n', null, `${AGAIN.filter((n) => met(f, n.id)).length}/${AGAIN.length}`))),
-        h('div.scroll.nb-b', { 'data-at': at + sel }, at === 'cover' ? cover() : !l.length ? h('p.dim', null, '这一页还没写。') : [h('div.nb-s', null, l.map((n) => h('button', { class: `${n.id === sel ? 'on' : ''} ${met(f, n.id) ? 'met' : ''}`, 'data-f': n.id, onclick: () => go(at, n.id) }, n.name))), cur && h('div.nb-pg', null, page(cur))]));
+    view: (): HTMLElement => { const n = NAMED_MAP.get(sel); return n ? open(n) : wall(); },
+    foot(): HTMLElement[] {
+      const n = NAMED_MAP.get(sel); if (!n) return []; const f = F(), want = wanted(f) === n.id, again = () => { if (c.run({ c: 'flag', id: 'named_again', v: want ? 0 : ALL_NAMED.indexOf(n) + 1 })) { c.toast(want ? t('Some other time, then.') : t('Word is out. Set everything up again and it will come.'), want ? 'info' : 'good'); redraw(); } };
+      return [btn(t('Back to the wall'), () => go(''), { id: 'nb-back', kind: 'quiet' }), btn(t('Show on Chart'), () => c.ui.open('chart', { region: n.region }), { id: 'nb-chart', icon: 'map' }), ...real(met(f, n.id) && btn(want ? t('Call it off') : t('Invite it back'), again, { id: 'nb-again', kind: want ? 'line' : 'main', first: true, icon: 'bell' }))];
     },
+    /** 看着一张时，返回键先回到墙上 */
+    back: () => { if (!sel) return false; go(''); return true; },
   };
 }

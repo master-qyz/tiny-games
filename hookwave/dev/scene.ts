@@ -28,7 +28,7 @@ const first: Shot = Object.fromEntries([...P].filter(([k]) => k !== 'q').map(([k
 const HERO: Record<RegionId, Shot> = {
   sunny: { isl: 'driftwood', t: 14.9, wx: 'clear', d: 0.38, a: 0.6, ship: 'skiff' }, stacks: { isl: 'toyblocks', t: 15.4, wx: 'clear', d: 1.1, a: -0.74, lx: 0.2, ship: 'sunrunner' }, ember: { isl: 'bigmama', t: 16.7, wx: 'clear', d: 0.95, ship: 'sunrunner' },
   rustwater: { isl: 'threefunnels', t: 17.0, wx: 'clear', d: 0.45, a: 2.1, ship: 'roadie' }, voltage: { isl: 'thunderdrum', t: 11, wx: 'storm', d: 1.0, ship: 'skimmer' }, neon: { isl: 'allnight', wx: 'clear', d: 0.42, a: 2.45, ship: 'roadie' },
-  aurora: { isl: 'icebox', t: 9.5, wx: 'clear', d: 1.5, a: -0.62, lx: 0.05, ship: 'mainstage' }, hush: { isl: 'home_n', wx: 'still', d: 1.2, a: 0.4, ship: 'weightless' }, skysea: { isl: 'balcony', wx: 'clear', d: 0.45, ship: 'weightless' },
+  aurora: { isl: 'icebox', t: 9.5, wx: 'clear', d: 1.5, a: -0.62, lx: 0.05, ship: 'mainstage' }, hush: { isl: 'home_n', flags: 'home_north,home_beacon:5', wx: 'still', d: 0.7, a: 0.4, ship: 'weightless' }, skysea: { isl: 'balcony', wx: 'clear', d: 0.45, ship: 'weightless' },
 };
 const sky = createSky(engine), ocean = createOcean(engine), boat = createBoat(engine, (P.get('ship') as ShipId) ?? 'skiff'); boat.sea = (x, z) => ocean.heightAt(x, z);
 let region: RegionDef, land: LandView | null = null, env: EnvSimPlus, flagKey = '', S: Shot = {}, fishes: { v: FishView; r: number; y: number; w: number; p: number; cx: number; cz: number }[] = [], schools: { v: SchoolView; x: number; z: number; y: number }[] = [];
@@ -50,7 +50,7 @@ function putFish(x: number, z: number, y: number, s: number) {
 const shoreK = (d: { x: number; z: number; r: number }, ang: number) => { let k = 5; const f = land!.field; for (let q = d.r * 1.7; q > 5; q -= 3) if (f.heightAt(d.x + Math.cos(ang) * q, d.z + Math.sin(ang) * q) > 0) { k = q; break; } return k; };
 
 async function go(o: Shot) {
-  const id = o.r ?? region?.id ?? 'sunny'; if (o.q && o.q !== engine.q.level) engine.setQuality(o.q); await load(id, o.flags ?? (id === region?.id ? flagKey.split('|')[1]! : ''));
+  const id = o.r ?? region?.id ?? 'sunny'; if (o.q && o.q !== engine.q.level) engine.setQuality(o.q); await load(id, o.flags ?? HERO[id].flags ?? (id === region?.id ? flagKey.split('|')[1]! : ''));
   S = { ...HERO[id], ...o }; const L = land!, def = L.field.own.find((q) => q.id === S.isl)?.def ?? region.islands[0]!, pad = harborPad(def), view = S.view ?? 'hero';
   env.setTime(S.t ?? region.sky.lockTime ?? 9.5); if (S.day) env.day = S.day; env.setWeather(S.wx ?? 'clear', 0); boat.setShip(S.ship ?? 'skiff'); const ship = SHIPS[S.ship ?? 'skiff'];
   const base = pad ? def.harbor!.angle : Math.atan2(-def.z, -def.x), sd = env.s.sunDir, sa = Math.atan2(sd[2], sd[0]), near = (p: number, q: number) => Math.abs(((p - q + Math.PI * 9) % (Math.PI * 2)) - Math.PI);

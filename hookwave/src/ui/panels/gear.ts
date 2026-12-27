@@ -29,12 +29,14 @@ export function bestGear(P: Progress): { slot: GearSlot; id: string }[] {
 export function bestBtn(c: PanelCtx, done: () => void) {
   const l = bestGear(c.progress); return btn(t('Equip best'), () => { let n = 0; for (const x of l) if (c.run({ c: 'equip', ...x })) n++; if (n) { c.string.pluck(0.3, 1.2); c.toast(plural(n, '{0} part swapped', '{0} parts swapped'), 'good'); done(); } }, { id: 'best', icon: 'star', off: l.length ? null : t('You already have your best gear on') });
 }
+/** 推到每一件时放多大：钩子小，镜头就凑近些 */
+const ZOOM: Record<GearSlot, number> = { rod: 1.4, reel: 2, line: 1.7, hook: 2.3 };
 /** 横贯整屏的竿。to(rig, slot) 换件、推镜头；slot 为 null 时看整根 */
 export function rigStage() {
   const el = h('div.gr-rig'); let key = '';
-  return { el, to(g: Rig, slot: GearSlot | null, k = 1.5) {
+  return { el, to(g: Rig, slot: GearSlot | null, k = slot ? ZOOM[slot] : 1) {
     const now = [g.rod, g.reel, g.line, g.hook].map((d) => d?.id).join(); if (now !== key) { key = now; el.replaceChildren(rigSvg(g)); }
-    const [x, y] = slot ? SPOT[slot] : [0.5, 0.45], s = slot ? k : 1; el.style.setProperty('--gx', `${(-x * s * 100).toFixed(2)}%`); el.style.setProperty('--gy', `${(-y * s * 100).toFixed(2)}%`); el.style.setProperty('--gs', String(s)); el.dataset.at = slot ?? 'all';
+    const [x, y] = slot ? SPOT[slot] : [0.5, 0.45], s = k; el.style.setProperty('--gx', `${(-x * s * 100).toFixed(2)}%`); el.style.setProperty('--gy', `${(-y * s * 100).toFixed(2)}%`); el.style.setProperty('--gs', String(s)); el.dataset.at = slot ?? 'all';
   } };
 }
 /** 挂着的一排零件，可横向滚 */
@@ -54,7 +56,7 @@ registerPanel('gear', (c) => {
     const buy: [string, GearDef[]] = [fog ? t('In the suitcase') : t('For sale'), all.filter((d) => stock.has(d.id) && !P.s.gear[d.id]).sort(by)], mine: [string, GearDef[]] = [t('Yours|~gear'), own.sort((a, b) => (b.id === eq()[slot] ? 1 : 0) - (a.id === eq()[slot] ? 1 : 0) || by(a, b))];
     return fog ? [buy, mine] : [mine, buy, [t('Juno can make'), all.filter((d) => d.craft && !P.s.gear[d.id] && d.tier <= top + 2).sort((a, b) => a.tier - b.tier)]];
   }
-  const way = (d: GearDef): Kid => { if (P.s.gear[d.id]) return diffLine(tryOn(d), 1); const k = cost(d.id); if (k) return price(k, P.s); return P.can({ c: 'craft', id: d.id }) ? h('span.mute', null, t('Needs materials')) : fresh(t('Ready to make')); };
+  const way = (d: GearDef): Kid => { if (P.s.gear[d.id]) { const now = registry.gear.get(eq()[slot]), k = now ? tier(d) - tier(now) : 0; return h('span.gr-tn', { class: k > 0 ? 'delta-up' : k < 0 ? 'delta-dn' : 'mute' }, k ? icon(k > 0 ? 'up' : 'down') : null, tierText(tier(d))); } const k = cost(d.id); if (k) return price(k, P.s); return P.can({ c: 'craft', id: d.id }) ? h('span.mute', null, t('Needs materials')) : fresh(t('Ready to make')); };
   const draw = () => {
     const L = lists(), all = L.flatMap((x) => x[1]); if (!all.some((d) => d.id === sel)) sel = fog ? all[0]?.id ?? '' : eq()[slot]; const d = registry.gear.get(sel); if (!d) return;
     stage.to({ ...rigOf(P), [slot]: d }, slot); info(d); const r = rail(P, L, sel, (id) => { sel = id; said = ''; stage.el.classList.add('hit'); setTimeout(() => stage.el.classList.remove('hit'), 200); c.string.pluck(SPOT[slot][0], 0.8); draw(); }, way), old = bench.querySelector('.gr-rail')?.scrollLeft; bench.replaceChildren(r); if (old === undefined) shown(bench); else r.scrollLeft = old; act(d); refocus(c);

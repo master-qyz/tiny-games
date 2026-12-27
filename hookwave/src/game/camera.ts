@@ -48,7 +48,7 @@ export class Director {
   /** 港口全景，极慢地飘 */
   harbor(h: HarborView, t: number, focus?: { x: number; y: number; z: number; yaw: number } | null) {
     const w = this.want; this.fresh = false; if (focus) { const fx = -Math.sin(focus.yaw), fz = -Math.cos(focus.yaw), rx = Math.cos(focus.yaw), rz = -Math.sin(focus.yaw); w.pos.set(focus.x + fx * 2.7 + rx * 0.9, focus.y + 1.62, focus.z + fz * 2.7 + rz * 0.9); w.look.set(focus.x - rx * 0.35, focus.y + 1.28, focus.z - rz * 0.35); w.fov = 42; return; }
-    const k = this.calm ? 0 : 1; w.pos.set(h.cam.pos[0] + Math.sin(t * 0.07) * 1.6 * k, h.cam.pos[1] + Math.sin(t * 0.11) * 0.35 * k, h.cam.pos[2] + Math.cos(t * 0.06) * 1.2 * k); w.look.set(...h.cam.look); A.copy(w.pos).sub(w.look); w.pos.addScaledVector(A, 0.07); w.look.y -= A.length() * 0.065; w.fov = 48; /* 底下五分之一是界面的弦：往后让一步、略低头，码头前那片水才露得出来 */
+    const k = this.calm ? 0 : 1; w.pos.set(h.cam.pos[0] + Math.sin(t * 0.07) * 1.6 * k, h.cam.pos[1] + Math.sin(t * 0.11) * 0.35 * k, h.cam.pos[2] + Math.cos(t * 0.06) * 1.2 * k); w.look.set(...h.cam.look); A.copy(w.pos).sub(w.look); w.pos.addScaledVector(A, 0.07); w.look.y -= A.length() * 0.065; if (h.id.startsWith('home')) { const s = A.length() * 0.15; w.look.x -= (A.z / A.length()) * s; w.look.z += (A.x / A.length()) * s; } /* 归岛的去处排成两列，左半边都是界面：镜头往左偏，舞台才从底下露出来 */ w.fov = 48; /* 底下五分之一是界面的弦：往后让一步、略低头，码头前那片水才露得出来 */
   }
   /** 正脸半身像：人站在画面左边三分之一，右边留给面板 */
   portrait() { const w = this.want, h = this.st.boat.head(A), y = this.st.pose.yaw + 0.42, fx = -Math.sin(y), fz = -Math.cos(y), rx = -fz, rz = fx; this.fresh = false; w.pos.set(h.x + fx * 2.5, h.y + 0.12, h.z + fz * 2.5); w.look.set(h.x - rx * 0.62, h.y - 0.2, h.z - rz * 0.62); w.fov = 38; }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Rng } from '../../../core/rng';
 import { LAYER, setLayer, U, GLSL_ATMOS } from '../../shared';
-import type { IslandCtx } from '../api';
+import { harborPad, type IslandCtx } from '../api';
 import type { LocalLight } from '../../engine';
 import { CELL, ORG, TN } from '../../../world/terrain';
 
@@ -28,11 +28,13 @@ export function falls(c: IslandCtx, uMat: THREE.Texture | null): { object: THREE
     for (let k = 0; k < 420; k++) { const a = (k / 420) * 6.2832; let r = D.r * 1.3; while (r > D.r * 0.4 && c.heightAt(D.x + Math.cos(a) * r, D.z + Math.sin(a) * r) < 0.6) r -= 2; const x = D.x + Math.cos(a) * r, z = D.z + Math.sin(a) * r; if (mask(x - Math.cos(a) * 9, z - Math.sin(a) * 9) > 120 && hit.every(([p, q]) => Math.hypot(p - x, q - z) > 46)) hit.push([x, z]); }
     for (const [x, z] of hit) { const n = low ? 4 : 9; for (let q = 0; q < n; q++) { const sz = R.range(20, 34), o = [x + R.range(-8, 8), 1, z + R.range(-8, 8)], b = pos.length / 3, ph = R.next() * 0.06; for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) vert(o, [0, 1, 0], u, v, [sz, 2.2, q / n + ph, 1], o); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); } lights.push(c.engine.lights.add({ x, y: 5, z, r: 60, col: [26, 7, 1], prio: 1 })); }
   }
+  const pad = harborPad(c.def), pa = pad ? Math.atan2(pad.dir[1], pad.dir[0]) : null;
   if (!steam) own.meshes.forEach((m, mi) => {
     const s = own.monos[mi]!, main = s.x === c.def.x && s.z === c.def.z; if (!m.grid || (s.kind !== 'sky' && s.kind !== 'tower')) return; if (!cloud && (s.y1 < 70 || !R.chance(0.42))) return;
     const [nu, nv, lip] = m.grid, W = nu + 1, P = m.pos, n = cloud ? (main ? 7 : 1) : 1, cx = P[nv * W * 3]!, cz = P[nv * W * 3 + 2]!;
     for (let f = 0; f < n; f++) {
-      const i0 = R.int(0, nu - 1), k = (lip * W + i0) * 3, x = P[k]!, y = P[k + 1]!, z = P[k + 2]!, a = Math.atan2(z - cz, x - cx), dx = Math.cos(a), dz = Math.sin(a), w = cloud ? s.r * (main ? R.range(0.1, 0.2) : 0.7) : R.range(5, 9), bottom = cloud ? y - (main ? R.range(46, 90) : s.r * 2.4) : 0.4, H = y - bottom, S = low ? 6 : 12, C = 6, out = cloud ? H * 0.16 : 4 + H * 0.045, base = pos.length / 3;
+      const pick = () => { for (let t = 0; ; t++) { const i = R.int(0, nu - 1), b = (lip * W + i) * 3, e = Math.atan2(P[b + 2]! - cz, P[b]! - cx); if (!main || !cloud || pa === null || t > 20 || Math.abs(((e - pa + Math.PI * 5) % (Math.PI * 2)) - Math.PI) > 0.7) return b; } }; // 云瀑让开渡口的方向
+      const k = pick(), x = P[k]!, y = P[k + 1]!, z = P[k + 2]!, a = Math.atan2(z - cz, x - cx), dx = Math.cos(a), dz = Math.sin(a), w = cloud ? s.r * (main ? R.range(0.1, 0.2) : 0.7) : R.range(5, 9), bottom = cloud ? y - (main ? R.range(46, 90) : s.r * 2.4) : 0.4, H = y - bottom, S = low ? 6 : 12, C = 6, out = cloud ? H * 0.16 : 4 + H * 0.045, base = pos.length / 3;
       if (!cloud && c.heightAt(x + dx * out, z + dz * out) > 0.2) continue; // 落点要在水里
       for (let j = 0; j <= S; j++) for (let i = 0; i <= C; i++) { const v = j / S, u = i / C - 0.5, t = v < 0.12 ? 0 : (v - 0.12) / 0.88, lipIn = v < 0.12 ? (1 - v / 0.12) * (cloud ? w * 0.4 : 5) : 0, o2 = (cloud ? 1.2 : 0.8) - lipIn + out * Math.sqrt(t), wd = w * (1 + (cloud ? 0.55 : 0.18) * t), bul = (0.25 - u * u) * w * (cloud ? 0.7 : 0.35), yy = y + (cloud ? 1.2 : 0.5) + (v < 0.12 ? 0.3 : 0) - t * H; vert([x + dx * (o2 + bul) - dz * u * wd, yy, z + dz * (o2 + bul) + dx * u * wd], [dx, 0.35, dz], u + 0.5, 1 - v, [u * wd + f * 17, v, H, 0], [0, 0, 0]); }
       for (let j = 0; j < S; j++) for (let i = 0; i < C; i++) { const q = base + j * (C + 1) + i; idx.push(q, q + C + 1, q + 1, q + 1, q + C + 1, q + C + 2); }

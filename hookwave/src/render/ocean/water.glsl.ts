@@ -33,7 +33,7 @@ ${GLSL_SUN}
 ${GLSL_MEDIUM}
 ${GLSL_SKYPANO}
 ${GLSL_PLANAR}
-uniform float uMask; uniform vec4 uBeat; uniform vec3 uShal, uDeep, uSss; uniform vec4 uRamp; // 水色：浅、深、透光 | 过渡起止水深 倒影强度
+uniform float uMask; uniform vec4 uBeat; uniform vec3 uShal, uDeep, uSss; uniform vec4 uRamp; uniform float uFine; // 水色：浅、深、透光 | 过渡起止水深 倒影强度 潟湖
 ${GLSL_WATER_PARTS}
 ${GLSL_CYM}
 ${GLSL_WEED}
@@ -56,8 +56,8 @@ void main() { vec3 Lloc = vec3(0.0);
     mat2 mt = mat2(0.88, -0.475, 0.475, 0.88); d0.xy = mix(d0.xy, mt * e0.xy, w) * nr; d1.xy = mix(d1.xy, mt * e1.xy, w) * nr; d0.a = mix(d0.a, e0.a, w); d1.a = mix(d1.a, e1.a, w); }` : ''}
   float gust = mix(0.55, 1.4, smoothstep(0.3, 0.7, gn.b * 0.65 + gm.b * 0.35)); // 猫爪风：大片亮暗不一的水色，海面才不像瓷砖
   float calmK = 1.0 - uSea.y; gust = mix(1.0, gust, 0.85);
-  vec2 sl = (d0.xy + (d1.xy + d2.xy) * gust) * A; float near = 1.0 - smoothstep(6.0, 45.0, dist);
-  sl += (dd.xy * 0.95 + mic * 0.7) * gust * (1.0 - smoothstep(12.0, 90.0, dist)) * mix(0.35, 1.0, A) * (1.0 - 0.7 * uSea.y) + d1.xy * 0.25 * (1.0 - A);
+  d2.xy *= mix(0.55, 1.0, uFine); vec2 sl = (d0.xy + (d1.xy + d2.xy) * gust) * A; float near = 1.0 - smoothstep(6.0, 45.0, dist);
+  sl += (dd.xy * 0.95 + mic * 0.7) * uFine * gust * (1.0 - smoothstep(12.0, 90.0, dist)) * mix(0.35, 1.0, A) * (1.0 - 0.7 * uSea.y) + d1.xy * 0.25 * (1.0 - A);
   sl += vM.xy; vec2 slr = (d0.xy + d1.xy * gust * mix(1.0, 0.6, smoothstep(10.0, 60.0, dist))) * A + vM.xy; // 倒影只用大波的法线：细浪一参与，树影就碎成椒盐
   vec4 fld = vec4(0.0); if (uFldB.w > 0.0) { vec2 u = (p0 - uFldB.xy) * uFldB.z + 0.5; vec2 k = abs(u - 0.5); fld = textureLod(uFld, u, 0.0) * (1.0 - smoothstep(0.44, 0.5, max(k.x, k.y))); }
   float ripV = 0.0; if (uRipB.w > 0.0) { vec2 u = (p0 - uRipB.xy) * uRipB.z + 0.5; vec2 k = abs(u - 0.5); vec4 r = textureLod(uRip, u, 0.0) * (1.0 - smoothstep(0.4, 0.5, max(k.x, k.y))); sl += r.zw * 1.15; ripV = abs(r.y) * 0.8 + abs(r.x) * 1.4; ripV *= ripV * 3.0; }
@@ -104,7 +104,7 @@ void main() { vec3 Lloc = vec3(0.0);
   if (uSea.z > 8.0) { vec2 w = uWnd.xy, q = vec2(dot(p0, w), dot(p0, vec2(-w.y, w.x))); q.y += (gn.b - 0.5) * 46.0 + (gm.b - 0.5) * 15.0; float st = texture2D(uFoamT, q * vec2(0.0031, 0.021) + d0.xy * 0.03).b * 0.55 + texture2D(uFoamT, q.yx * vec2(0.057, 0.0083) + 0.37).b * 0.45; // 先让条纹跟着大片风斑弯一弯、断一断，从高处看才不是一把梳子
     float k = smoothstep(8.0, 17.0, uSea.z); fc += smoothstep(0.47, 0.68, st) * k * 1.35 * smoothstep(0.3, 0.68, gn.b * 0.55 + gm.b * 0.45); } // 大风把白沫拉成顺风长条
   if (sh.x < 6.0 && uShoreB.w > 0.5) {
-    float ph = shoreWave(p0, sh).y, n = shoreNoise(p0), age = fract((ph - 1.15) / 6.2831853), brk = (1.0 - smoothstep(0.7, 2.1 + 0.5 * n, sh.x)) * smoothstep(-0.5, 0.15, sh.x);
+    float ph = shoreWave(p0, sh).y, n = shoreNoise(p0), age = fract((ph - 1.15) / 6.2831853), brk = (1.0 - smoothstep(0.7, 2.1 + 0.5 * n, sh.x)) * smoothstep(-0.5, 0.15, sh.x) * (1.0 - step(0.01, uRamp.w) * smoothstep(9.0, 24.0, sh.y)); // 潟湖的礁坪又宽又浅，离岸远了就不许起浪线
     float wid = floor((ph - 1.15) / 6.2831853), seg = texture2D(uFoamT, p0 * 0.0131 + wid * vec2(0.37, 0.61)).b, gap = smoothstep(0.34, 0.56, seg + 0.25 * (1.0 - smoothstep(0.2, 1.2, sh.x))); // 每一道浪各有各的断口，才不像等高线
     float roll = mix(0.7, exp(-age * mix(16.0, 9.0, seg)) + exp(-age * 2.6) * mix(0.24, 0.42, smoothstep(40.0, 260.0, dist)), smoothstep(0.0, 0.025, age)) + smoothstep(0.96, 1.0, age) * 0.7; /* 浪头前后要接得上：断一截就会勾出一圈细线 */ fs = brk * roll * gap * (0.9 + 0.2 * n) * smoothstep(0.02, 0.2, uShoreK.x);
     float n1 = 0.5 + 0.5 * n, ln = texture2D(uFoamT, p0 * 0.047 + 0.6).b, vl = vert + (ln - 0.5) * 0.09, lip = (1.0 - smoothstep(0.02, 0.055 + 0.05 * n1, vl)) * smoothstep(0.0, 0.012, vert) * (1.0 - smoothstep(0.5, 1.5, sh.x)); // 水舌前缘一道细边；身后是稀疏的丝网。远看才补成一圈白，近看不许糊成一床棉被
@@ -127,7 +127,7 @@ void main() { vec3 Lloc = vec3(0.0);
   // ── 反射 ──
   float NVr = max(dot(N, V), 0.0); vec3 Nr = normalize(N + vec3(V.x, 0.0, V.z) * sig * 0.95 * (1.0 - NVr)); vec3 R = reflect(-V, Nr); R.y = abs(R.y) + 0.004; R = normalize(R);
   float F = 0.02 + 0.98 * pow(1.0 - NVr, 5.0 * exp(-2.69 * sig)) / (1.0 + 22.7 * pow(sig, 1.5)); float rough = clamp(max(sqrt(alpha) * 0.72, 0.21 * calmK), 0.0, 0.8); // 有风的海面倒影总要糊一点：云的硬边照进来就成了一块块补丁
-  vec3 refl = skyRefl(R, rough); F *= uRamp.z;
+  vec3 refl = skyRefl(R, rough); F *= uRamp.z * (1.0 - uRamp.w * 0.62 * (1.0 - smoothstep(2.0, 13.0, vM.w))); // 潟湖的浅水压住反光，见底才是卖点
   if (uPlanarK > 0.0) { vec2 ps = slr + (sl - slr) * 0.35; vec4 pl = planar(vP, normalize(vec3(-ps.x * 2.6, 1.0, -ps.y * 2.6))); refl = mix(refl, pl.rgb * (1.0 + clamp(dot(ps, V.xz) * 5.0, -0.45, 0.8)), pl.a); } // 坡度放大两倍多，招牌的倒影才会碎成一截一截的光带 // 平面反射只在黑夜的海里开，开了就不再走屏幕空间那一套
 #if SSR > 0
   if (F > 0.03 && uPlanarK <= 0.0) { float kf = mix(0.85, 0.5, smoothstep(15.0, 90.0, dist)); vec2 sq = mix(slr, sl, 0.35 * near) * kf; vec3 Rs = reflect(-V, normalize(vec3(-sq.x, 1.0, -sq.y))); Rs.y = abs(Rs.y) + 0.002; Rs = normalize(Rs); // 倒影用收敛些的法线，远处才连成片

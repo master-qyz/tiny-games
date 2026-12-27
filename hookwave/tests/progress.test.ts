@@ -1,3 +1,4 @@
+import { CHAIN_MAP } from '../src/data/chains';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { chainMul, createProgress, createSaveStore, newSave, packText, repair, unpackText, useBuild, xpNeed } from '../src/sim/progress';
 import type { Cmd, PEvent, Progress, Save } from '../src/sim/progress';
@@ -64,7 +65,7 @@ describe('一竿的结算', () => {
   it('连钓：倍率归末环，被吃过的只算一成，首见链名有奖', () => {
     const p = mk(undefined, []), a = fish('sardine'), b = fish('mahi'); const ev = p.addCatch(result([a, b]), at()); expect(p.s.hold).toHaveLength(2); expect(p.s.hold[1]!.cm).toBeCloseTo(chainMul(1)); expect(p.s.hold[0]!.cm).toBeCloseTo(chainMul(1) * EATEN); expect(p.s.hold[0]!.eaten).toBe(true); expect(p.s.hold[1]!.eaten).toBeUndefined(); expect(chainMul(2)).toBeCloseTo(1.78);
     expect(hopsOf(['a', 'b', 'c'])).toBe(2); expect(hopsOf(['a', 'b', 'b', 'b'])).toBeCloseTo(1.6); // 同一种鱼反复来，不算新环
-    expect(has(ev, 'chain', { name: '一来一往', first: true })).toBe(true); const ev2 = p.addCatch(result([fish('sardine'), fish('mahi')]), at()); expect(has(ev2, 'chain', { first: false })).toBe(true); expect(has(ev2, 'chain', { first: true })).toBe(false);
+    expect(has(ev, 'chain', { name: CHAIN_MAP.get('lianshou')!.name, first: true })).toBe(true); const ev2 = p.addCatch(result([fish('sardine'), fish('mahi')]), at()); expect(has(ev2, 'chain', { first: false })).toBe(true); expect(has(ev2, 'chain', { first: true })).toBe(false);
     const solo = { ...p.s.hold[1]!, cm: undefined }; expect(p.sellValue(p.s.hold[1]!) / p.sellValue(solo)).toBeCloseTo(chainMul(1), 1);
   });
   it('断链：货全失，前几环计精通，末环成老相识', () => {

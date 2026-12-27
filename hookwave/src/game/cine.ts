@@ -21,20 +21,20 @@ export class Cine {
 
   /** 开场后半：海面隆起，吞舟吃掉鬼头刀，拖着船狂奔，弦亮，弦断 */
   async opening(at: { x: number; z: number; yaw: number }, small: { sp: string; len: number }) {
-    const g = this.g, st = g.st, S = st.engine.scene, cam = g.cam, whale = SPECIES_MAP.get('gulliver')!, big = createFish(whale, 24, { seed: 1, detail: 2 }), prey = createFish(SPECIES_MAP.get(small.sp) ?? whale, small.len, { seed: 2, detail: 1 }); S.add(big.object, prey.object);
-    const b = g.sail.s, x0 = b.x, z0 = b.z, dir = Math.atan2(-(at.x - x0), -(at.z - z0)), fx = -Math.sin(dir), fz = -Math.cos(dir), rx = Math.cos(dir), rz = -Math.sin(dir), bulge: SurfaceFeature = { kind: 'bulge', x: at.x, z: at.z, r: 15, h: 0 }; st.ocean.features.push(bulge);
+    const g = this.g, st = g.st, S = st.engine.scene, cam = g.cam, whale = SPECIES_MAP.get('gulliver')!, big = createFish(whale, 32, { seed: 1, detail: 2 }), prey = createFish(SPECIES_MAP.get(small.sp) ?? whale, small.len, { seed: 2, detail: 1 }); S.add(big.object, prey.object);
+    const b = g.sail.s, x0 = b.x, z0 = b.z, dir = Math.atan2(-(at.x - x0), -(at.z - z0)), fx = -Math.sin(dir), fz = -Math.cos(dir), rx = Math.cos(dir), rz = -Math.sin(dir), bulge: SurfaceFeature = { kind: 'bulge', x: at.x, z: at.z, r: 18, h: 0 }; st.ocean.features.push(bulge);
     const L = st.line, a = st.angler, mouth = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3(); let v = 0, bx = x0, bz = z0, yaw = dir, spray = 0, calm = 0, glow = 0; const flash = (k: number) => { if (!g.ui.settings.calm) st.sky.focus.flash = k * st.engine.final.askFlash(); };
     g.audio.scene('silence', 0.6); g.audio.play('water.bulge'); g.story.sub('opening_rise', { always: true }); eye.copy(st.engine.camera.position); look.set(at.x, 0.6, at.z); cam.grab();
     const RISE = 3.1, BITE = 3.75, DROP = 5.7, GO = 6.1, SNAP = 14.4;
     await this.run(16.2, (t, dt, f) => {
       const up = smooth(0, RISE, t); st.sky.focus.letterbox = damp(st.sky.focus.letterbox, 0.11, 2.5, dt); st.sky.focus.vignette = damp(st.sky.focus.vignette, 0.35, 2, dt); st.sky.focus.flash = damp(st.sky.focus.flash, 0, 5, dt); if (g.cam.shake) { if (t < RISE) cam.kick(dt * 0.35 * up); }
       // 吞舟：先是水下一片影子，直着上来，合口，侧身砸回去，然后潜在前方拖着船跑
-      const air = clamp((t - RISE) / (DROP - RISE)); let px = at.x, pz = at.z, py = lerp(-26, -13, up), pitch = lerp(0.5, 1.25, up), byaw = dir + 1.05, roll = 0;
-      if (t >= RISE) { py = -13 + 24 * Math.sin(Math.PI * Math.min(1, air * 0.98)) ** 0.85; pitch = lerp(1.25, -0.35, smooth(0.35, 1, air)); roll = 0.7 * smooth(0.4, 1, air); byaw = dir + 1.05 + 0.35 * air; /* 侧着身子横过画面，才看得出有多长 */ px += fx * (1 + 5 * air); pz += fz * (1 + 5 * air); const sw = 16 * air * air; px += rx * sw; pz += rz * sw; }
-      if (t >= GO) { const k = smooth(GO, GO + 1.4, t), d = 31 + 3 * Math.sin(t * 0.9); px = lerp(px, bx + fx * d + rx * Math.sin(t * 1.2) * 4, k); pz = lerp(pz, bz + fz * d + rz * Math.sin(t * 1.2) * 4, k); py = lerp(-12, -3.4, k); pitch = 0; roll = Math.sin(t * 1.2) * 0.1; byaw = lerp(byaw, dir - Math.cos(t * 1.2) * 0.14, k); }
+      const air = clamp((t - RISE) / (DROP - RISE)); let px = at.x, pz = at.z, py = lerp(-34, -17, up), pitch = lerp(0.5, 1.25, up), byaw = dir + 1.05, roll = 0;
+      if (t >= RISE) { py = -17 + 30 * Math.sin(Math.PI * Math.min(1, air * 0.98)) ** 0.85; pitch = lerp(1.25, -0.35, smooth(0.35, 1, air)); roll = 0.7 * smooth(0.4, 1, air); byaw = dir + 1.05 + 0.35 * air; /* 侧着身子横过画面，才看得出有多长 */ px += fx * (1 + 5 * air); pz += fz * (1 + 5 * air); const sw = 16 * air * air; px += rx * sw; pz += rz * sw; }
+      if (t >= GO) { const k = smooth(GO, GO + 1.4, t), d = 36 + 3 * Math.sin(t * 0.9); px = lerp(px, bx + fx * d + rx * Math.sin(t * 1.2) * 4, k); pz = lerp(pz, bz + fz * d + rz * Math.sin(t * 1.2) * 4, k); py = lerp(-16, -4.6, k); pitch = 0; roll = Math.sin(t * 1.2) * 0.1; byaw = lerp(byaw, dir - Math.cos(t * 1.2) * 0.14, k); }
       if (t >= SNAP) { py -= (t - SNAP) * 5; pitch = -0.5 * smooth(0, 1, t - SNAP); }
       big.object.position.set(px, py + st.seaAt(px, pz) * 0.6, pz); big.object.rotation.set(pitch, byaw, roll, 'YXZ'); const gape = smooth(RISE - 1.2, RISE, t) * (1 - smooth(BITE - 0.12, BITE + 0.1, t)); big.update(f, { speed: t < GO ? 5 : 16, turn: Math.cos(t * 1.2) * 0.4, jaw: gape, roll, anim: gape > 0.1 ? 'open' : 'swim' }); big.setFx('shadow', 1 - smooth(RISE - 0.8, RISE + 0.2, t));
-      bulge.x = t < GO ? at.x : px; bulge.z = t < GO ? at.z : pz; bulge.h = t < RISE ? 2.1 * up * up : t < GO ? damp(bulge.h, 0, 3, dt) : damp(bulge.h, t < SNAP ? 0.9 : 0, 2, dt); bulge.r = t < GO ? 15 : 12;
+      bulge.x = t < GO ? at.x : px; bulge.z = t < GO ? at.z : pz; bulge.h = t < RISE ? 2.1 * up * up : t < GO ? damp(bulge.h, 0, 3, dt) : damp(bulge.h, t < SNAP ? 0.9 : 0, 2, dt); bulge.r = t < GO ? 18 : 15;
       const hs = st.seaAt(at.x, at.z); prey.object.visible = t < BITE; prey.object.position.set(at.x, hs + 0.05, at.z); prey.object.rotation.set(0, dir + 1.2, 1.4, 'YXZ'); prey.update(f, { speed: 0.3, turn: 0, limp: 1 });
       // 船：从被拽的一瞬起步
       const want = t < BITE ? 0 : t < GO ? 2 : t < SNAP ? 15 : 5; v = damp(v, want, t < SNAP ? 1.6 : 0.6, dt); const sway = t > GO ? Math.sin(t * 1.2) * 0.12 : 0; yaw = dir + sway; bx -= Math.sin(yaw) * v * dt; bz -= Math.cos(yaw) * v * dt;

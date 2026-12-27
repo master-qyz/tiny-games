@@ -18,6 +18,7 @@ import type { FrameInfo } from '../engine';
 import { clamp, damp, wrapPi } from '../../core/math';
 import { hash2, Rng } from '../../core/rng';
 import { GLSL_ATMOS, LAYER, U, patchMaterial, setLayer } from '../shared';
+import { NEON_PARS, neonGlsl, type Neon } from './neon';
 import { SURF_UNIFORMS } from '../ocean/surface';
 
 export type V3 = [number, number, number];
@@ -82,20 +83,21 @@ export class Mold {
 export interface HideOpts {
   /** 三层细节的尺寸（米）与起伏强度：大块、中块、近看 */ size?: V3; bump?: V3;
   /** 纹理竖向压缩：<1 拉成竖纹（石柱、瀑蚀岩壁） */ ys?: number; moss?: V3; /** 裂缝里的自发光颜色（强度由 aM.z × uni.glow） */ lava?: V3; rough?: number; metal?: number;
+  /** 跟拍的发光纹 */ neon?: Neon; /** 珠光：掠射角上偏向的颜色 */ sheen?: V3;
   /** 额外空气透视系数（每米），把它推远、推大 */ haze?: number;
   /** 顶点形变注入：可改 transformed 与 objectNormal 之后的 transformed */ vertPars?: string; vert?: string; fragPars?: string; frag?: string; emissive?: string; side?: THREE.Side; uniforms?: Record<string, { value: unknown }>;
 }
-export interface Hide { mat: THREE.MeshStandardMaterial; /** glow 裂缝亮度；wet 0..1 刚出水的湿亮；pour 0..1 满身挂水；fade 0..1 隐入雾里 */ u: { glow: { value: number }; wet: { value: number }; pour: { value: number }; fade: { value: number }; haze: { value: number }; /** 隐入雾里时比雾暗多少：1 同色，0.7 是雾里一团更黑的影子 */ dim: { value: number }; moss: { value: THREE.Vector3 }; lava: { value: THREE.Vector3 } } }
+export interface Hide { mat: THREE.MeshStandardMaterial; /** neon 发光纹亮度（1 常态，换段与大招推到 2）；glow 裂缝亮度；wet 0..1 刚出水的湿亮；pour 0..1 满身挂水；fade 0..1 隐入雾里 */ u: { neon: { value: number }; glow: { value: number }; wet: { value: number }; pour: { value: number }; fade: { value: number }; haze: { value: number }; /** 隐入雾里时比雾暗多少：1 同色，0.7 是雾里一团更黑的影子 */ dim: { value: number }; moss: { value: THREE.Vector3 }; lava: { value: THREE.Vector3 } } }
 /** 涌浪高度（只取解析的四个大浪），用来把水线贴在浪上 */
 export const GLSL_SEAH = 'uniform vec4 uSwA[4], uSwB[4]; float seaH(vec2 p) { float h = 0.0; for (int i = 0; i < 4; i++) h += uSwA[i].w * cos(uSwA[i].z * dot(uSwA[i].xy, p) - uSwB[i].x); return h; }';
 export const SEAH_UNI = { uSwA: SURF_UNIFORMS.uSwA, uSwB: SURF_UNIFORMS.uSwB };
 export function hide(o: HideOpts = {}): Hide {
-  const s = o.size ?? [70, 13, 2.2], b = o.bump ?? [0.9, 0.8, 0.5], u: Hide['u'] = { glow: { value: 0 }, wet: { value: 0 }, pour: { value: 0 }, fade: { value: 0 }, haze: { value: o.haze ?? 0 }, dim: { value: 1 }, moss: { value: v3(...(o.moss ?? [0.035, 0.06, 0.02])) }, lava: { value: v3(...(o.lava ?? [3, 0.8, 0.12])) } };
-  const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.rough ?? 0.85, metalness: o.metal ?? 0, side: o.side ?? THREE.FrontSide }), {
-    uniforms: { uTile: { value: tileTex() }, uTs: { value: v3(1 / s[0], 1 / s[1], 1 / s[2]) }, uTb: { value: v3(...b) }, uGl: u.glow, uWe: u.wet, uPo: u.pour, uFa: u.fade, uHz: u.haze, uDi: u.dim, uMo: u.moss, uLa: u.lava, ...SEAH_UNI, ...o.uniforms },
+  const s = o.size ?? [70, 13, 2.2], b = o.bump ?? [0.9, 0.8, 0.5], u: Hide['u'] = { neon: { value: o.neon ? 1 : 0 }, glow: { value: 0 }, wet: { value: 0 }, pour: { value: 0 }, fade: { value: 0 }, haze: { value: o.haze ?? 0 }, dim: { value: 1 }, moss: { value: v3(...(o.moss ?? [0.035, 0.06, 0.02])) }, lava: { value: v3(...(o.lava ?? [3, 0.8, 0.12])) } };
+  const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.rough ?? 0.85, metalness: o.metal ?? 0, side: o.side ?? THREE.FrontSide }), { wrap: 0.25, rim: 0.7, gloss: true, react: 0.5,
+    uniforms: { uNe: u.neon, uNeA: { value: v3(...(o.neon?.a ?? [0, 0, 0])) }, uNeB: { value: v3(...(o.neon?.b ?? o.neon?.a ?? [0, 0, 0])) }, uNeS: { value: o.neon?.size ?? 10 }, uNeP: { value: o.ys ?? 1 }, uNeK: { value: new THREE.Vector4(o.neon?.base ?? 0, o.neon?.amp ?? 10, (o.neon?.amp ?? 10) * 0.07, 0) }, uShn: { value: v3(...(o.sheen ?? [0, 0, 0])) }, uTile: { value: tileTex() }, uTs: { value: v3(1 / s[0], 1 / s[1], 1 / s[2]) }, uTb: { value: v3(...b) }, uGl: u.glow, uWe: u.wet, uPo: u.pour, uFa: u.fade, uHz: u.haze, uDi: u.dim, uMo: u.moss, uLa: u.lava, ...SEAH_UNI, ...o.uniforms },
     vertPars: `attribute vec4 aM; varying vec4 vM; varying vec3 vOp, vOn, vWn; varying float vSea; ${GLSL_SEAH} ${o.vertPars ?? ''}`,
     vert: `vM = aM; vOp = position * vec3(1.0, ${(o.ys ?? 1).toFixed(3)}, 1.0); vOn = normal; ${o.vert ?? ''} { vec4 wq_ = vec4(transformed, 1.0); vec3 wn_ = objectNormal;\n#ifdef USE_INSTANCING\n wq_ = instanceMatrix * wq_; wn_ = mat3(instanceMatrix) * wn_;\n#endif\n vSea = seaH((modelMatrix * wq_).xz); vWn = normalize(mat3(modelMatrix) * wn_); }`,
-    fragPars: `uniform sampler2D uTile; uniform vec3 uTs, uTb, uMo, uLa; uniform float uGl, uWe, uPo, uFa, uHz, uDi; uniform mat3 normalMatrix; varying vec4 vM; varying vec3 vOp, vOn, vWn; varying float vSea; vec3 gN = vec3(0.0), gOn; float gCk = 1.0, gFb = 0.0, gH = 0.5, gPo = 0.0;
+    fragPars: `uniform sampler2D uTile; uniform vec3 uTs, uTb, uMo, uLa; uniform float uGl, uWe, uPo, uFa, uHz, uDi; uniform mat3 normalMatrix; varying vec4 vM; varying vec3 vOp, vOn, vWn; varying float vSea; ${o.neon ? NEON_PARS : ''} uniform vec3 uShn, uSunCol; uniform float uNight; vec3 gN = vec3(0.0), gOn; float gCk = 1.0, gFb = 0.0, gH = 0.5, gPo = 0.0;
       vec2 tri(vec3 p, vec3 w, float k, float amp) { vec4 a = texture2D(uTile, p.zy * k), b = texture2D(uTile, p.xz * k), c = texture2D(uTile, p.xy * k); vec4 q = a * w.x + b * w.y + c * w.z; a = (a - 0.5) * w.x; b = (b - 0.5) * w.y; c = (c - 0.5) * w.z; gN -= amp * vec3(b.b + c.b, a.a + c.a, a.b + b.a); return q.rg; } ${o.fragPars ?? ''}`,
     frag: `{ gOn = vOn; vec3 w_ = pow(abs(normalize(vOn)), vec3(4.0)); w_ /= w_.x + w_.y + w_.z; float ds_ = length(vWp - uCam), near_ = 1.0 - smoothstep(90.0, 420.0, ds_);
       vec2 a_ = tri(vOp, w_, uTs.x, uTb.x), b_ = tri(vOp + 3.7, w_, uTs.y, uTb.y), c_ = tri(vOp + 9.1, w_, uTs.z, uTb.z * near_); gH = a_.x * 0.4 + b_.x * 0.35 + mix(0.5, c_.x, near_) * 0.25;
@@ -107,9 +109,9 @@ export function hide(o: HideOpts = {}): Hide {
         float st_ = uPo > 0.01 ? mix(PO_(vWp.x), PO_(vWp.z), ax_) : 0.0;
         gPo = smoothstep(0.58, 0.98, st_ + uPo * 0.34 - 0.18) * uPo * 0.85 * (1.0 - smoothstep(0.75, 0.98, up_)) * smoothstep(-0.65, -0.2, up_);
         float n_ = texture2D(uTile, vWp.xz * 0.05 + uTime * 0.02).r + 0.6 * texture2D(uTile, vec2(sx_ * 0.17, vWp.y * 0.15 - uTime * 0.05)).r; gFb = (1.0 - smoothstep(0.2, 3.4 + 2.0 * n_, hy_ + 0.6)) * smoothstep(0.45, 1.0, n_ + 0.2) * smoothstep(-5.0, -0.5, hy_) * (1.0 - smoothstep(0.55, 0.9, up_)); }
-      float wh_ = clamp(gPo + gFb, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.7), wh_); roughnessFactor = mix(roughnessFactor, 0.7, wh_); gN *= 1.0 - 0.7 * wh_; ${o.frag ?? ''} }`,
+      float wh_ = clamp(gPo + gFb, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6, 0.76, 0.84), wh_); roughnessFactor = mix(roughnessFactor, 0.7, wh_); gN *= 1.0 - 0.7 * wh_; ${o.frag ?? ''} }`,
     fragNormal: 'normal = normalize(normal + normalMatrix * (gN - gOn * dot(gN, gOn)) * 2.2);',
-    fragEmissive: `totalEmissiveRadiance += uLa * uGl * vM.z * (pow(1.0 - gCk, 2.0) * 1.3 + 0.12 * (1.0 - gH)) * (0.75 + 0.35 * sin(uTime * 0.7 + vOp.x * 0.05 + vOp.z * 0.03)); ${o.emissive ?? ''}`,
+    fragEmissive: `totalEmissiveRadiance += uLa * uGl * vM.z * (pow(1.0 - gCk, 2.0) * 1.3 + 0.12 * (1.0 - gH)) * (0.75 + 0.35 * sin(uTime * 0.7 + vOp.x * 0.05 + vOp.z * 0.03)); ${o.neon ? neonGlsl(o.neon) : ''} ${o.sheen ? '{ float r_ = 1.0 - max(dot(normalize(vWn), normalize(uCam - vWp)), 0.0); totalEmissiveRadiance += uShn * (uSkyAmb + uSunCol * 0.12) * r_ * r_; }' : ''} ${o.emissive ?? ''}`,
   });
   const base = mat.onBeforeCompile, k0 = mat.customProgramCacheKey(); // 末尾多乘一层透视与贴水的薄雾：越大的东西脚下越淡
   mat.onBeforeCompile = (sh, r) => { base.call(mat, sh, r); sh.fragmentShader = sh.fragmentShader.replace('if (vWp.y > 0.0) gl_FragColor.rgb = atmos(gl_FragColor.rgb, vWp);', `if (vWp.y > -1.0) { gl_FragColor.rgb = atmos(gl_FragColor.rgb, vWp); vec3 d_ = vWp - uCam; float l_ = length(d_); vec3 fc_ = atmosCol(d_ / l_) * mix(1.0, uDi, uFa); float e_ = 1.0 - exp(-l_ * uHz * (0.55 + 0.9 * exp(-max(vWp.y, 0.0) / 38.0))); gl_FragColor.rgb = mix(gl_FragColor.rgb, fc_, clamp(max(e_, uFa), 0.0, 1.0)); }`); };
@@ -248,7 +250,7 @@ export class Isle {
   /** 放到身体上，按身体局部系给林子分档 */
   update(f: FrameInfo, body: THREE.Object3D, night: number) {
     const g = this.group; g.position.copy(body.position); g.quaternion.copy(body.quaternion).multiply(this.q); g.updateMatrixWorld(true); const k = this.cam, C = f.camera; C.updateMatrixWorld(); this.m.copy(g.matrixWorld).invert().multiply(C.matrixWorld); this.m.decompose(k.position, k.quaternion, k.scale); k.projectionMatrix.copy(C.projectionMatrix); k.updateMatrixWorld(true);
-    this.f ??= { ...f }; Object.assign(this.f, f); this.f.camera = k; const e = (this.env ??= { time: 12, slot: 'day', wind: 4, windDir: 0.6, rain: 0, snow: 0 } as unknown as EnvState); e.time = night > 0.5 ? 22 : 12; e.slot = night > 0.5 ? 'night' : 'day'; const dd = k.position.length(); for (const p of this.parts) { p.lod?.(dd); p.update?.(e, this.f); }
+    this.f ??= { ...f }; Object.assign(this.f, f); this.f.camera = k; const e = (this.env ??= { time: 12, slot: 'day', wind: 4, windDir: 0.6, rain: 0, snow: 0, fog: 0, cloud: 0.3, ash: 0, aurora: 0, lightning: 0, sunDir: [0, 1, 0], moonDir: [0, 1, 0], weather: 'clear', next: 'clear' } as unknown as EnvState); e.sunDir[0] = U.uSunDir.value.x; e.sunDir[1] = U.uSunDir.value.y; e.sunDir[2] = U.uSunDir.value.z; e.time = night > 0.5 ? 22 : 12; e.slot = night > 0.5 ? 'night' : 'day'; const dd = k.position.length(); for (const p of this.parts) { p.lod?.(dd); p.update?.(e, this.f); }
   }
   dispose() { for (const p of this.parts) p.dispose(); this.group.removeFromParent(); }
 }

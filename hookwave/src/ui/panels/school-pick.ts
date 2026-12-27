@@ -29,6 +29,6 @@ export function pickView(c: PanelCtx, done: (s: SchoolId | null) => void): (dt: 
     return { s, el, step(u: number) { const q = PLAY[s]!(u, tm); line.setAttribute('d', q.line); line.setAttribute('stroke-width', String(q.w)); f.setAttribute('transform', `translate(${q.fish[0].toFixed(1)} ${q.fish[1].toFixed(1)}) rotate(${q.fish[2].toFixed(1)}) scale(1 ${Math.abs(q.fish[2]) > 90 ? -1 : 1})`); x.innerHTML = q.extra; } };
   });
   const go = () => done(sel), paint = () => { for (const v of V) { cls(v.el, 'on', v.s === sel); v.el.setAttribute('aria-pressed', String(v.s === sel)); } };
-  c.body.replaceChildren(h('div.scp-w', null, V.map((v) => v.el), h('p.scp-n', null, t('Change anytime')))); c.foot.replaceChildren(...real(btn(t('See all 8'), () => done(null), { id: 'all' }), btn(t('This one'), go, { kind: 'main', id: 'go', first: true, key: ['Space', 'A'], off: registry.schools.get(sel) ? null : '' }))); paint();
+  c.body.replaceChildren(h('div.scp-w', null, V.map((v) => v.el))); c.foot.replaceChildren(...real(h('p.scp-n.foot-l', null, t('Change anytime')), btn(t('See all 8'), () => done(null), { id: 'all' }), btn(t('This one'), go, { kind: 'main', id: 'go', first: true, key: ['Space', 'A'], off: registry.schools.get(sel) ? null : '' }))); paint();
   const step = (dt: number) => { tm += dt; const u = (tm / 2) % 1; for (const v of V) v.step(u); }; step(0.5); return step;
 }

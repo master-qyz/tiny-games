@@ -1,6 +1,7 @@
 // 面板预览：dev/panels.html?p=school&lv=24&school=flow
 // p       面板 id        tab=页签  arg=传给面板的参数（JSON 或字符串）  do=依次点哪些 data-f（分号隔开，~开头按文字找）
 // lv school seed coin poor=1 穷光蛋  dock=港口 id，0 为在海上  new=1 全新存档
+// flags=  另加旗标，逗号分隔，可带值：named_open,nm_sunny_1:2
 // exp=    远航推到哪一屏，见 panels.expedition.ts
 // gl=1    用鱼模块的真立绘（慢）  touch lefty font scale calm shapes 同 dev/ui
 import type { AudioApi } from '../src/audio/api';
@@ -55,6 +56,7 @@ function midSave(): Save {
   for (let i = 2; i <= ch; i++) s.flags['ch' + i] = 1; for (const r of regs) { s.flags['sea:' + r] = 1; for (const [i, z] of REGIONS[r].zones.entries()) if (i < 4 || g.chance(0.4)) s.flags['zone:' + z.id] = 1; for (const is of REGIONS[r].islands) if (is.harbor) s.flags['dock:' + is.id] = 1; }
   (Object.keys(TECH_INFO) as Tech[]).slice(0, 4 + ch * 2).forEach((t) => { s.taught.push(t); s.fam[t] = g.int(3, 60); });
   s.chains = CHAINS.slice(0, 3 + ch * 2).filter(() => g.chance(0.6)).map((c) => c.id); s.ach = ACHIEVEMENTS.filter((_, i) => i < 10 + ch * 6 && g.chance(0.5)).map((a) => a.id); s.records = { chain: 5, combo: 23, bestsale: 4120 }; s.count = { ...s.count, sold: 312, freed: 24, snapped: 17, breaks: 540 };
+  for (const f of q('flags').split(',').filter(Boolean)) { const [k, v] = f.split(':'); s.flags[k!] = Number(v ?? 1); }
   s.rivals = here.slice(-2).map((sp, i) => ({ ...makeFish(sp, g, { region: s.region as RegionId }), uid: 'rv' + i, scar: 1 + i, region: s.region as RegionId }));
   return s;
 }

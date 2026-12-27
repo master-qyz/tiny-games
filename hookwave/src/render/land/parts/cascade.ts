@@ -37,6 +37,17 @@ export function cascades(c: IslandCtx, lib: Lib): { object: THREE.Mesh; lod(d: n
       }
     }
   });
+  // 海蚀拱与尖峰：没有行列可循，从挑出去的檐口往下悬空挂帘子
+  own.meshes.forEach((m, mi) => {
+    const s = own.monos[mi]!, horn = s.form === 'horn'; if (s.form !== 'karst' && !horn) return; const P = m.pos, N = m.nor, lipY = horn ? s.a! + 14 : s.y1 * 0.42, got: V3[] = [], cand: number[] = [], nv = m.idx[2]!, seen = new Set<number>(); for (const i of nv) { if (seen.has(i)) continue; seen.add(i); if (P[i * 3 + 1]! > lipY && Math.abs(N[i * 4 + 1]! - 12) < 38) cand.push(i); }
+    const want = Math.round(s.r * (horn ? 0.42 : 1.35)), gap = horn ? 11 : 3.6; for (let t = 0; t < want * 8 && got.length < want && cand.length; t++) {
+      const i = R.pick(cand), x = P[i * 3]!, y = P[i * 3 + 1]!, z = P[i * 3 + 2]!; if (got.some((p) => Math.hypot(p[0] - x, p[1] - y, p[2] - z) < gap)) continue; got.push([x, y, z]);
+      const hue = R.pick(horn ? [GRN, GRN, MAG, ORG] : [MAG, MAG, GRN, GRN, ORG]), n = norm([N[i * 4]!, 0, N[i * 4 + 2]!] as V3), sx = -n[2], sz = n[0], k = horn ? 1.9 : 1, ns = R.int(2, horn ? 4 : 5), L = Math.min(y - 5, R.range(4, 13) * k);
+      for (let q = 0; q < ns; q++) { const e = ns > 1 ? (q / (ns - 1)) * 2 - 1 : 0, len = L * (1 - 0.55 * e * e) * R.range(0.6, 1.1), off = e * ns * 0.42 * k, step = (low ? 1.7 : 1.15) * k; let card = 0;
+        for (let run = -0.6; run < len; run += step) { const v = Math.max(0, run / len), sz0 = 1.75 * k * (1 - 0.55 * v) * R.range(0.8, 1.2), c0: V3 = [x + n[0] * 0.7 + sx * off - X + R.range(-0.25, 0.25), y - run, z + n[2] * 0.7 + sz * off - Z + R.range(-0.25, 0.25)], fc = norm(add(n, [R.range(-0.5, 0.5), R.range(0, 0.6), R.range(-0.5, 0.5)])), sd = norm(cross([0, 1, 0], fc)), up = norm(cross(fc, sd)), nn = norm([n[0], 0.55, n[2]]), col = card < 1 ? GRN : hue;
+          g.tint(mix3(col.hi, col.lo, Math.min(1, 0.1 + R.next() * 0.5 + 0.3 * v)), 0.12); const put = (z2: number) => g.quadR([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, w]) => add(add(c0, sd, (p! * z2) / 2), up, (w! * z2) / 2)), [nn, nn, nn, nn] as V3[], A.small, (w) => g.w(0.04 + 0.12 * v, 0.3 + 0.6 * v, (w > 1 ? 1 : 0.75) * R.range(0.8, 1)));
+          put(sz0); if (card % 3 === 0) { const i1 = g.idx.length; put(sz0 * 1.8); far.push(...g.idx.splice(i1)); } card++; } }
+    } });
   if (!g.n) return null;
   const near = g.idx.length; for (const i of far) g.idx.push(i);
   const geo = g.build({ norm: true }), o = new THREE.InstancedMesh(geo, lib.leafBig, 1); o.setMatrixAt(0, new THREE.Matrix4()); o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array([1, 1, 1]), 3); o.name = 'cascade'; o.castShadow = c.q.shadow > 0; o.receiveShadow = true; o.customDepthMaterial = lib.leafDepth; geo.setDrawRange(0, near);

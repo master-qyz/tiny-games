@@ -1,88 +1,84 @@
-// 图鉴与观海阁。图鉴是一本鱼拓册：左页一片海，右页一条鱼，越熟写得越满。
+// Fish-dex：Pip 的画本 ALL WRONG。左页是她用蜡笔画错的那条，右页贴着真鱼的照片和怎么跟它打；书口的索引贴换海，底下一排贴纸换鱼。
+// 没见过的鱼她也早就画了。另两页：Chains（一口接一口的鱼）与 Legends（named.ts 的通行证墙）。
 import type { RegionId, Species } from '../../core/types';
 import { REGION_ORDER, TECH_INFO } from '../../core/types';
 import type { MoveDef } from '../../sim/fight/api';
-import { ACHIEVEMENTS } from '../../data/achievements';
 import { CHAINS } from '../../data/chains';
 import { CLANS } from '../../data/clans';
-import { SHIPS } from '../../data/ids';
 import { MOVE_MAP } from '../../data/moves';
-
 import { SOULS } from '../../data/souls';
 import { SPECIES, SPECIES_MAP, speciesIn } from '../../data/species';
 import { BAIT_NAME, KIND_NAME } from '../../world/ecology';
 import { SLOT_NAME, WEATHER_NAME } from '../../world/env';
-import { h, lenText, massText, num, svg } from '../dom';
-import { btn, rarity, slider } from '../dom-kit';
+import { P as plural, T, t } from '../../i18n';
+import { depthText, h, lenText, massText, svg } from '../dom';
+import { btn, gl, rarity, rich, row, rows, sayNo } from '../dom-kit';
 import { registerPanel } from '../dom-panel';
-import { icon } from '../icons';
-import { type Kid, RANK, act, filter, keeper, leader, pic, pips, popKey, regionName, schoolTag, tierText, refocus } from './shared';
-import { shipShape } from './ship';
-import { PAINT_MAP, PAINTS } from '../../data/shop';
-import { clue } from './soul';
+import { icon, techIcon } from '../icons';
+import { fishSvg } from '../portrait-fish';
+import { seaCol } from '../theme';
+import type { PanelCtx, PanelId } from '../api';
+import { type Kid, RANK, act, pic, pips, pop, popKey, redraw, regionName, schoolTag, tierText, refocus } from './shared';
+import { doodle } from './dex-doodle';
 import { BOOK_TAB, bookOpen, namedBook } from './named';
+import { clue } from './soul';
 import './dex.css';
 
-registerPanel('dex', (c) => {
-  const P = c.progress; let tab = '', sel = '', miss: 'all' | 'no' | 'near' = 'all'; c.title('图鉴', '一条一条拓下来的');
-  const dex = (id: string) => P.s.dex[id], rk = (id: string) => P.mastery(id).rank, arg = typeof c.arg === 'string' ? c.arg : '', argSp = SPECIES_MAP.get(arg), open = REGION_ORDER.filter((r) => P.s.unlocked.includes(r) || SPECIES.some((s) => s.regions[0] === r && dex(s.id)?.n));
-  const draw = () => { const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); const was = c.body.querySelector<HTMLElement>('.nb-b')?.dataset.at; c.body.replaceChildren(tab === 'chain' ? chains() : tab === BOOK_TAB.id ? book.view() : region(tab as RegionId)); const same = c.body.querySelector<HTMLElement>('.nb-b')?.dataset.at === was; c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = i && !same ? 0 : top[i] ?? 0; }); refocus(c); };
-  const named = bookOpen(c), toBook = named && /^named(:|$)/.test(arg), book = namedBook(c, () => draw(), toBook ? arg.slice(6) : undefined);
-  function region(r: RegionId) {
-    const all = speciesIn(r).slice().sort((a, b) => a.tier - b.tier || a.len[1] - b.len[1]), known = all.filter((s) => rk(s.id)), done = all.filter((s) => rk(s.id) >= 3).length, list = all.filter((s) => miss === 'all' || (miss === 'no' ? !rk(s.id) : rk(s.id) > 0 && rk(s.id) < 5 && P.mastery(s.id).next - P.mastery(s.id).n <= 3));
-    if (!list.some((s) => s.id === sel)) sel = (list.find((s) => rk(s.id)) ?? list[0])?.id ?? '';
-    return h('div.cols.dx', null, h('div.dx-l', null, h('div.dx-h', null, h('div', null, h('b.n', null, `${known.length}`), h('span', null, ` / ${all.length} 种`), h('small', null, `　${done} 枚鱼魄`)), filter<typeof miss>([['all', '全部'], ['no', '还没见过'], ['near', '就差几条']], miss, (v) => { miss = v; draw(); })),
-      h('div.scroll', null, list.length ? h('div.dx-g', null, list.map((s) => { const k = rk(s.id), e = dex(s.id), n = P.mastery(s.id), nw = e?.first === P.s.day; return h('button', { class: `${sel === s.id ? 'on' : ''} ${k ? '' : 'no'} ${s.tier >= 9 ? 'big' : ''}`, 'data-f': s.id, 'data-first': sel === s.id, onclick: () => { sel = s.id; draw(); } }, pic(c, s, s.tier >= 9 ? 216 : 104, 52, { known: k > 0 }), h('b', null, k ? s.name : e?.seen ? '见过影子' : '？？？', nw && h('i.dot')), h('small', null, k ? h('span', null, pips(k, 5)) : `${tierText(s.tier)}`, k > 0 && k < 5 && n.next > 0 && h('span.n', null, `${n.n}/${n.next}`))); })) : h('p.dim', null, miss === 'no' ? '这片海里没有生人了。' : '没有快要升阶的。'))), h('div.scroll', null, sel ? page(SPECIES_MAP.get(sel)!, r) : null));
-  }
-  const answer = (m: MoveDef) => h('button.mv', { 'data-f': 'mv-' + m.id, onclick: () => c.ui.open('help', m.tech) }, h('i.brush', null, TECH_INFO[m.tech].ch), h('span', null, h('b', null, m.name), h('small', null, m.desc), h('em', null, m.answer)));
-  /** 还没揭开的一段：压着纸，写明还差几条 */
-  const veil = (t: string, s: Species, need: number) => { const m = P.mastery(s.id); return h('div.veil', null, icon('lock'), h('span', null, t), h('small', null, m.rank + 1 === need && m.next ? `再钓 ${m.next - m.n} 条` : `精通到「${RANK[need]}」`)); };
-  function page(s: Species, r: RegionId): Kid {
-    const k = rk(s.id), e = dex(s.id), m = P.mastery(s.id), mv = [...new Set(s.moves.map((x) => x.id))].map((id) => MOVE_MAP.get(id)!).filter(Boolean);
-    if (!k) return [h('div.dx-p', null, pic(c, s, 340, 170, { known: false })), h('h3.nmb', null, e?.seen ? '见过影子' : '？？？', h('small', null, tierText(s.tier))), h('p.note', null, clue(c, s.id)), e?.seen && h('p.txt', { style: { marginTop: '1rem' } }, `你跟它照过 ${e.seen} 次面，没留住。`), h('div.btns', null, btn('去海图看看', () => c.ui.open('chart', { region: r }), { id: 'chart', icon: 'map' }))];
-    const best = e!.best, [lo, hi] = s.len, at = Math.max(0, Math.min(100, ((best - lo) / (hi - lo)) * 100));
-    return [h('div.dx-p', null, pic(c, s, 340, 170, { gold: !!e!.gold }), h('div.ruler', null, h('i', { style: { left: `${at}%`, '--p': at.toFixed(0) } }, h('b.n', null, lenText(best))), h('span', null, lenText(lo)), h('span', null, lenText(hi)))),
-      h('h3.nmb', null, s.name, h('small', null, `${tierText(s.tier)}　${CLANS[s.clan].name}`), rarity(s.rarity)), h('p.dx-e', null, s.epithet),
-      h('div.dx-m', null, RANK.slice(1).map((t, i) => h('span', { class: i < k ? 'on' : '' }, h('i'), t))), k < 5 && m.next > 0 && h('p.dim', null, `钓过 ${m.n} 条，再有 ${m.next - m.n} 条就「${RANK[k + 1]}」。金鳞与巨物一条顶几条。`),
-      h('p.txt.lore', null, s.lore), h('span.lab', null, '在哪儿找'), h('div.dx-w', null, h('div.dx-d', { title: `水下 ${s.depth[0]} 到 ${s.depth[1]} 米` }, h('i', { style: { top: `${depthY(s.depth[0])}%`, bottom: `${100 - depthY(s.depth[1])}%` } }), h('small', { style: { top: `${Math.min(80, Math.max(4, depthY((s.depth[0] + s.depth[1]) / 2) - 5))}%` } }, `${s.depth[0]}~${s.depth[1]} 米`)), h('div', null, leader('水域', s.zones.map((z) => KIND_NAME[z]).join('、')), leader('时辰', s.times ? s.times.map((t) => SLOT_NAME[t]).join('、') : '不挑'), leader('天气', s.weathers ? s.weathers.map((w) => WEATHER_NAME[w]).join('、') : '不挑'), leader('吃', s.chainOnly ? '只吃活鱼（连钓）' : s.baits.map((b) => BAIT_NAME[b]).join('、')), s.eats?.length && leader('也吃别的鱼', s.eats.slice(0, 4).map((x) => CLANS[x as never as Species['clan']]?.name ?? SPECIES_MAP.get(x)?.name ?? '').filter(Boolean).join('、')))),
-      h('span.lab', null, '它会什么'), k >= 2 ? [h('div.mvs', null, mv.map(answer)), s.strings?.length && h('p.dx-s', null, '连段　', s.strings.map((x) => h('span', null, x.seq.map((id) => TECH_INFO[MOVE_MAP.get(id)!.tech].ch).join('·')))), h('p.note.sea', null, h('b', null, '老渔人说　'), s.tactic)] : veil('招式与拆法', s, 2),
-      h('span.lab', null, '鱼魄'), k >= 3 ? h('div.trait', null, h('b', null, icon('pearl'), SOULS[s.id]!.name, schoolTag(SOULS[s.id]!.sig?.for)), h('p', null, SOULS[s.id]!.desc(Math.max(1, P.soulRank(s.id)))), h('div.btns', null, btn('去装配', () => c.ui.open('soul', s.id), { id: 'soul', kind: 'quiet' }), s.tier >= 9 && P.fx('replay') > 0 && btn('梦里再会它一次', () => act(c, `replay:${s.id}`), { id: 'replay', kind: 'quiet', icon: 'moon' }))) : veil('它肯教你的本事', s, 3),
-      h('span.lab', null, '你和它'), h('div.dx-k', null, ([['钓过', `${e!.n}`], ['最大', lenText(best)], ['约重', massText(s.k * best ** 3 * 1000)], ['巨物', `${e!.big}`], ['金鳞', `${e!.gold}`], ['绝品', `${e!.perfect}`], ['跑掉', `${e!.lost ?? 0}`], ['头一回', `第 ${e!.first ?? '?'} 天`]] as const).map(([a, b]) => h('div', null, h('small', null, a), h('b.n', null, b))))];
-  }
-  function chains() {
-    const got = new Set(P.s.chains);
-    return h('div.scroll.cn-w', null, h('p.txt', null, `接出名堂的连钓会记在这里。现在 ${got.size} / ${CHAINS.length}。没接出来的只给一句线索。`), h('div.cn-g', null, CHAINS.map((x) => h('article', { class: got.has(x.id) ? 'on' : '' }, h('h4.brush', null, got.has(x.id) ? x.name : h('span.unk', null, '　'.repeat(x.name.length))), h('p', null, got.has(x.id) ? x.poem : x.hint), h('small', null, got.has(x.id) ? x.hint : [x.pearl ? `${x.pearl} 颗珍珠` : '头一次有赏'])))));
-  }
-  c.tabs([...open.map((r) => ({ id: r, name: regionName(r) })), ...(named ? [BOOK_TAB] : []), { id: 'chain', name: '链名录' }], (id) => { tab = id; sel = argSp?.regions.includes(id as RegionId) ? argSp.id : ''; draw(); }, toBook ? BOOK_TAB.id : arg === 'chain' ? 'chain' : argSp ? argSp.regions.find((r) => open.includes(r)) ?? open[0] : open.includes(arg as RegionId) ? arg : P.s.region);
-  c.foot.replaceChildren(h('div.foot-l', null, h('span', null, `天下 ${SPECIES.length} 种，识得 ${SPECIES.filter((s) => rk(s.id)).length}`), h('span.dim', null, `得魄 ${SPECIES.filter((s) => rk(s.id) >= 3).length}　三阶 ${SPECIES.filter((s) => rk(s.id) >= 5).length}`)), btn('观海阁', () => c.ui.open('records'), { id: 'rec', icon: 'crown' }));
-  return { size: 'full', refresh: draw, key: (k) => popKey(c, k) };
-});
-/** 深度标尺：浅处放大，400 米到底 */
-const depthY = (d: number) => Math.min(100, 100 * Math.pow(Math.max(0, d) / 400, 0.45));
+type PicOpt = { shadow?: boolean; gold?: boolean; bg?: boolean };
+/** 贴在书里的照片：真立绘带它自己的鲜亮底；没接渲染器时退回扁平鱼像 */
+export function photo(c: PanelCtx, s: Species, w: number, ht: number, o: PicOpt = {}) {
+  const e = h('div.dx-ph', { class: o.shadow ? 'sh' : '', style: { '--p1': seaCol(s.regions[0]!) } }), into = c.ui.portraitInto as ((i: HTMLImageElement, s: Species, w: number, h: number, o: PicOpt) => void) | undefined, img = h('img', { alt: '', draggable: false });
+  if (into) { into(img, s, w, ht, o); e.append(img); return e; } if (c.ui.portrait) try { img.src = (c.ui.portrait as (s: Species, w: number, h: number, o: PicOpt) => string)(s, w, ht, o); e.append(img); return e; } catch { /* 立绘失败退回扁平鱼像 */ }
+  e.append(svg(fishSvg(s.look, { sil: o.shadow, gold: o.gold }))); return e;
+}
+/** 一口接一口：n 条鱼从小到大，后一条正张嘴 */
+const gulp = (n: number) => svg(`<svg viewBox="0 0 ${40 + n * 44} 60" aria-hidden="true" class="dx-gulp">${Array.from({ length: n }, (_, i) => { const r = 8 + i * 5, x = 16 + i * 32 + i * i * 5; return `<path d="M${x - r} 30L${x - r * 0.1} ${30 - r * 0.86}Q${x + r * 0.9} ${30 - r * 0.9} ${x + r * 1.3} 30Q${x + r * 0.9} ${30 + r * 0.9} ${x - r * 0.1} ${30 + r * 0.86}ZM${x + r * 1.15} 30L${x + r * 1.75} ${30 - r * 0.6}V${30 + r * 0.6}Z"/>`; }).join('')}</svg>`);
 
-// ───── 观海阁 ─────
-registerPanel('records', (c) => {
-  const P = c.progress, s = P.s, C = s.count ?? {}, R = s.records; let show: 'all' | 'got' | 'no' = 'all'; c.title('观海阁', '庄先生替你记着');
-  const caught = SPECIES.filter((x) => s.dex[x.id]?.n), hours = (x: number) => (x < 3600 ? `${Math.round(x / 60)} 分钟` : `${(x / 3600).toFixed(1)} 小时`);
-  function book(): Kid {
-    const by = (f: (x: Species) => number) => caught.slice().sort((a, b) => f(b) - f(a))[0], long = by((x) => s.dex[x.id]!.best), often = by((x) => s.dex[x.id]!.n), rel = by((x) => s.dex[x.id]!.best / x.len[1]), foe = SPECIES.filter((x) => s.dex[x.id]?.lost).sort((a, b) => s.dex[b.id]!.lost! - s.dex[a.id]!.lost!)[0], fast = Object.entries(R).filter(([k]) => k.startsWith('fast:')).sort((a, b) => +b[0].slice(5) - +a[0].slice(5)).slice(0, 4);
-    const top = (t: string, x: Species | undefined, v: string, note: string) => x && h('figure', null, pic(c, x, 210, 96, { gold: !!s.dex[x.id]!.gold }), h('figcaption', null, h('small', null, t), h('b', null, x.name), h('span.n', null, v), h('em', null, note)));
-    return [keeper(c, 'quill'), h('div.rc-t', null, long && top('最长的一条', long, lenText(s.dex[long.id]!.best), '拿船比过'), often && top('最熟的一位', often, `${s.dex[often.id]!.n} 条`, '它认得你的船底'), rel && top('最不像话的个头', rel, `${Math.round((s.dex[rel.id]!.best / rel.len[1]) * 100)}%`, '超出同类该有的样子'), foe && top('欠你最多的', foe, `跑了 ${s.dex[foe.id]!.lost} 回`, '或者说，你欠它的')),
-      h('div.rc-c', null, h('div', null, h('span.lab', null, '手上功夫'), leader('最长连钓', `${R.chain ?? 0} 环`), leader('最高连击', `${R.combo ?? 0}`), leader('最重一条', R.mass ? massText(R.mass) : '还没称过'), leader('无失手起获的最高阶', R.nohurt ? tierText(R.nohurt) : '还没有'), fast.map(([k, v]) => leader(`最快起一条${tierText(+k.slice(5))}`, `${v.toFixed(1)} 秒`))),
-        h('div', null, h('span.lab', null, '一路上'), leader('出竿', `${num(C.casts ?? 0)} 次`), leader('起鱼', `${num(C.landed ?? 0)} 竿`), leader('断线', `${num(C.snapped ?? 0)} 次`), leader('破势', `${num(C.breaks ?? 0)} 次`), leader('拆完整的连段', `${num(C.strings ?? 0)} 串`), leader('先机', `${num(C.earlies ?? 0)} 次`)), h('div', null, h('span.lab', null, '账本'), leader('卖出', `${num(C.sold ?? 0)} 条`), leader('放生', `${num(C.freed ?? 0)} 条`), leader('最贵一条', num(R.bestsale ?? 0)), leader('交过的委托', `${num(C.contracts ?? 0)} 份`), leader('出海', `第 ${s.day} 天`), leader('在水上', hours(s.playtime))))];
+registerPanel('dex', (c) => {
+  const P = c.progress, arg = typeof c.arg === 'string' ? c.arg : '', argSp = SPECIES_MAP.get(arg), dex = (id: string) => P.s.dex[id], rk = (id: string) => P.mastery(id).rank, open = REGION_ORDER.filter((r) => P.s.unlocked.includes(r) || SPECIES.some((s) => s.regions[0] === r && dex(s.id)?.n));
+  let tab = '', sea: RegionId = argSp ? argSp.regions.find((r) => open.includes(r)) ?? open[0]! : open.includes(arg as RegionId) ? (arg as RegionId) : P.s.region, sel = argSp?.id ?? '', show: 'all' | 'no' | 'near' = 'all', flip = false;
+  const SHOW = { all: t('Every fish'), no: t('Not met yet'), near: t('Almost a new page') } as const; c.title(t('Fish-dex'), t('ALL WRONG, a book by Pip. Now with photos.'));
+  const named = bookOpen(c), toBook = named && /^named(:|$)/.test(arg), book = namedBook(c, () => paint(), toBook ? arg.slice(6) : undefined);
+  const listOf = () => speciesIn(sea).slice().sort((a, b) => a.tier - b.tier || a.len[1] - b.len[1]).filter((s) => { if (show === 'all') return true; const m = P.mastery(s.id); return show === 'no' ? !m.rank : m.rank > 0 && m.rank < 5 && m.next - m.n <= 3; });
+  const paint = () => {
+    if (tab === BOOK_TAB.id) { redraw(c, book.view()); c.foot.replaceChildren(...book.foot()); refocus(c); return; } if (tab === 'chain') { c.foot.replaceChildren(); redraw(c, chains()); refocus(c); return; }
+    const L = listOf(); if (!L.some((s) => s.id === sel)) sel = (L.find((s) => rk(s.id)) ?? L[0])?.id ?? ''; const s = SPECIES_MAP.get(sel), old = c.body.querySelector('.dx-l')?.scrollLeft;
+    redraw(c, h('div.dx-tb', { style: { '--dc': seaCol(sea) } }, h('i.dx-cr.a'), h('i.dx-cr.b'), spread(s ? left(s) : null, s ? right(s) : h('p.dx-no', null, show === 'no' ? t('You have met everyone who lives here.') : t('Nobody here is that close.'))), index(), strip(L))); c.foot.replaceChildren(); flip = false;
+    const r = c.body.querySelector<HTMLElement>('.dx-l'), o = r?.querySelector<HTMLElement>('.on'); if (r) { r.scrollLeft = old ?? 0; if (o && (o.offsetLeft < r.scrollLeft || o.offsetLeft + o.offsetWidth > r.scrollLeft + r.clientWidth)) r.scrollLeft = o.offsetLeft - r.clientWidth / 2 + o.offsetWidth / 2; } refocus(c);
+  };
+  const spread = (a: Kid, b: Kid, cls = '') => h('div.dx-bk.on-foam', { class: cls }, h('div.dx-pg.a', { class: flip ? 'flip' : '' }, a), h('div.dx-pg.b.scroll', { class: flip ? 'flip' : '' }, b), h('div.dx-sp', { 'aria-hidden': true }, Array.from({ length: 9 }, () => h('i'))));
+  const toSea = (r: RegionId) => { sea = r; sel = ''; flip = true; c.string.pluck(0.5, 1); paint(); };
+  /** 书口的索引贴。矮屏放不下九枚，换成贴纸条左端的一颗钮 */
+  const index = () => h('nav.dx-ix', { 'aria-label': t('Stops') }, open.map((r) => h('button', { class: r === sea ? 'on' : '', 'data-f': 'r-' + r, title: regionName(r), 'aria-label': regionName(r), style: { '--ic': seaCol(r) }, onclick: () => toSea(r) }, icon('sea:' + r))));
+  function strip(L: Species[]) {
+    const all = speciesIn(sea), met = all.filter((s) => rk(s.id)).length, pickShow = () => pop(c, t('Which fish?'), (shut) => rows((['all', 'no', 'near'] as const).map((k) => row({ id: 'sh-' + k, on: k === show, name: SHOW[k], pick: () => { shut(); show = k; paint(); } })))), pickSea = () => pop(c, t('Which stop?'), (shut) => rows(open.map((r) => row({ id: 'sr-' + r, on: r === sea, lead: icon('sea:' + r), name: regionName(r), pick: () => { shut(); toSea(r); } }))));
+    return h('div.dx-st', null, h('div.dx-sh', null, h('button.dx-sea', { 'data-f': 'sea', 'aria-label': t('Which stop?'), onclick: pickSea }, icon('sea:' + sea)), h('p', null, h('b.tt', null, regionName(sea)), h('small', null, T`${met} of ${all.length} met`)), h('button.dx-fl', { class: show === 'all' ? '' : 'on', 'data-f': 'flt', 'aria-label': SHOW[show], title: SHOW[show], onclick: pickShow }, icon('filter')), h('button.dx-fl', { 'data-f': 'rec', 'aria-label': t('Records'), title: t('Records'), onclick: () => c.ui.open('records') }, icon('disc'))),
+      h('div.dx-l', null, L.map((s) => { const k = rk(s.id), e = dex(s.id); return h('button', { class: `${sel === s.id ? 'on' : ''} ${k ? '' : 'no'}`, 'data-f': s.id, 'data-first': sel === s.id, 'aria-label': k ? s.name : t('Not met yet'), onclick: () => { sel = s.id; flip = true; paint(); } }, pic(c, s, 112, 56, { known: k > 0 }), k ? pips(k, 5) : h('span.q.tt', null, '?'), k > 0 && e?.first === P.s.day && h('i.dot')); })));
   }
-  function ach(): Kid {
-    const got = new Set(s.ach ?? []), all = ACHIEVEMENTS.filter((a) => !a.after || s.flags[a.after] || got.has(a.id)), list = all.filter((a) => show === 'all' || got.has(a.id) === (show === 'got'));
-    return [filter<typeof show>([['all', '全部', all.length], ['got', '得了的', got.size], ['no', '还没的', all.length - got.size]], show, (v) => { show = v; put('ach'); }), h('div.ac-g', null, list.map((a) => { const ok = got.has(a.id), hid = !ok && a.hide; return h('div', { class: ok ? 'on' : '' }, h('i', null, ok ? icon('check') : ''), h('div', null, h('b', null, hid ? '？？？' : a.name), h('p', null, hid ? '有些事得碰巧做了才知道' : a.desc)), a.pearl && h('small', null, icon('pearl'), String(a.pearl))); }))];
+  function left(s: Species): Kid {
+    const d = doodle(s), shut = s.tier >= 9 && !dex(s.id)?.seen; // 大家伙没露面之前，那一页她折着
+    return shut ? h('div.dx-fold', null, h('i'), h('p.dx-say.tt', null, t('I folded this one. You are not ready.')), h('small', null, t('Pip, age 8'))) : [svg(d.svg), h('p.dx-say.tt', null, d.say), h('small.dx-by', null, t('Pip, age 8'))];
   }
-  /** 体型对照：从小到大排在同一条地平线上，拉远一点，小的就缩到角落里去 */
-  function sizes(): Kid {
-    type It = { len: number; name: string; el: () => Element; known: boolean }; const me: It = { len: 0.55, name: '你', known: true, el: () => svg('<svg viewBox="0 0 24 74"><circle cx="12" cy="10" r="6"/><path d="M3 9Q12 1 21 9L12 5Z"/><path d="M6 18h12l2 26h-4v28h-3V48h-2v24H8V44H4z"/></svg>') }, sh = SHIPS[s.ship], ship: It = { len: sh.len, name: `${sh.name}　${sh.len} 米`, known: true, el: () => svg(`<svg viewBox="-3 -90 110 100">${shipShape(s.ship, PAINT_MAP.get(s.paint ?? 'plain') ?? PAINTS[0]!)}</svg>`) };
-    const oct = new Map<number, It>(); for (const x of SPECIES) { const e = s.dex[x.id], len = e?.n ? e.best : x.len[1], k = Math.round(Math.log2(len) * 1.05), it: It = { len, name: e?.n ? `${x.name}　${lenText(len)}` : '？？', known: !!e?.n, el: () => pic(c, x, 220, 110, { known: !!e?.n, gold: !!e?.gold }) }; const o = oct.get(k); if (!o || (!o.known && it.known) || (o.known === it.known && it.len > o.len)) oct.set(k, it); }
-    const all = [me, ship, ...oct.values()].sort((a, b) => a.len - b.len); let x = 0; const at = all.map((o) => { const p = x + o.len * 0.12; x = p + o.len * 1.08; return p; }), max = Math.log10(x * 1.02), min = Math.log10(1.1), els = all.map((o) => { const e = h('div', { class: o.known ? '' : 'unk' }, h('span', null, o.el()), h('small', null, o.name)); return e; }), box = h('div.sz', null, els, h('div.sz-g')), rule = h('p.sz-r');
-    const place = (z: number) => { const W = box.clientWidth || 900, ends = [-9, -9, -9], wide = 10 ** z, px = W / wide; all.forEach((o, i) => { const e = els[i]!, w = o.len * px, l = at[i]! * px, vis = w > 5 && l < W; e.style.display = vis ? '' : 'none'; if (!vis) return; e.style.transform = `translateX(${l.toFixed(1)}px)`; e.style.width = `${w.toFixed(1)}px`; { const half = (o.name.length * 13 + 8) / 2, mid = l + w / 2, lv = w < 26 ? -1 : ends.findIndex((v) => mid - half > v); e.classList.toggle('t', lv < 0); if (lv >= 0) { ends[lv] = mid + half; e.style.setProperty('--lv', String(lv)); } } const pc = e.querySelector<HTMLElement>('.fishpic'); if (pc) { pc.style.width = `${w}px`; pc.style.height = `${w / 2}px`; } }); rule.textContent = `这一屏宽 ${lenText(wide)}`; };
-    const z0 = Math.min(max, Math.log10(sh.len * 3.4)); requestAnimationFrame(() => place(z0)); return [h('p.txt', null, '同一条地平线，按真实长短。往右拉远，直到你和船都缩成一点。'), box, h('div.sz-s', null, icon('minus'), slider(z0, place, { min: min, max, step: 0.01, label: '拉远', text: () => '' }), icon('plus'), rule)];
+  const fact = (k: string, ...v: Kid[]) => h('div', null, h('small', null, k), h('b', null, ...v));
+  const move = (m: MoveDef) => { const known = (P.s.taught as string[]).includes(m.tech); return h('button.dx-mv', { 'data-f': 'mv-' + m.id, 'aria-label': T`Practice ${TECH_INFO[m.tech].name}`, onclick: () => (known ? c.ui.open('soundcheck' as PanelId, m.tech) : sayNo(t('You learn this one the first time a fish makes you do it.'))) }, techIcon(m.tech), h('span', null, h('b.tt', null, m.name), h('small', null, rich(m.answer)))); };
+  /** 还没翻开的一段，写明还差几条 */
+  const veil = (s: Species, need: number, what: string) => { const m = P.mastery(s.id); return h('p.dx-ve', null, icon('lock'), h('span', null, h('b', null, what), h('small', null, m.rank + 1 === need && m.next ? plural(m.next - m.n, 'Catch {0} more', 'Catch {0} more') : T`Opens at Mastery ${need}`))); };
+  function right(s: Species): Kid {
+    const k = rk(s.id), e = dex(s.id), m = P.mastery(s.id);
+    if (!k) return [photo(c, s, 720, 330, { shadow: true }), h('h3.tt', null, e?.seen ? t('You saw it. It saw you first.') : t('No photo yet')), h('p.dx-m', null, h('span', null, tierText(s.tier)), rarity(s.rarity)), h('span.lb', null, t('Where to look')), clue(c, s.id), e?.seen ? h('p.dx-lore', null, plural(e.seen, 'Met {0} time. It got away.', 'Met {0} times. It got away every time.')) : null, h('div.btns', null, btn(t('Show on Chart'), () => c.ui.open('chart', { region: sea }), { id: 'chart', icon: 'map' }))];
+    const best = e!.best, [lo, hi] = s.len, at = Math.max(0, Math.min(1, (best - lo) / (hi - lo))), mv = [...new Set(s.moves.map((x) => x.id))].map((id) => MOVE_MAP.get(id)!).filter(Boolean), so = SOULS[s.id];
+    return [h('div.dx-top', null, photo(c, s, 720, 330, { gold: !!e!.gold, bg: true }), h('div.dx-ru', { style: { '--at': String(at) } }, h('i'), h('b.tt.n', null, lenText(best)), h('small', null, lenText(lo)), h('small', null, lenText(hi)))),
+      h('div.dx-nm', null, h('h3.tt', null, s.name), h('p.dx-ep', null, s.epithet), h('p.dx-m', null, h('span', null, tierText(s.tier)), h('span', null, CLANS[s.clan].name), rarity(s.rarity))),
+      h('div.dx-ma', null, h('span', { 'aria-hidden': true }, [1, 2, 3, 4, 5].map((i) => h('i', { class: i <= k ? 'on' : '' }))), h('b', null, RANK[k]), k < 5 && m.next > m.n && h('small', null, plural(m.next - m.n, '{0} more to the next page', '{0} more to the next page'))),
+      h('span.lb', null, t('How it fights')), k >= 2 ? [h('p.dx-ti', null, rich(s.tactic)), h('div.dx-mvs', null, mv.map(move))] : veil(s, 2, t('Its moves, and how to answer them')),
+      h('span.lb', null, t('Where to find it')), h('div.dx-w', null, fact(t('Water'), s.zones.map((z) => KIND_NAME[z]).join(', ')), fact(t('Depth'), `${s.depth[0]}–${depthText(s.depth[1])}`), fact(t('Time|~of day'), s.times ? s.times.map((x) => SLOT_NAME[x]).join(', ') : t('Any time')), fact(t('Weather'), s.weathers ? s.weathers.map((w) => WEATHER_NAME[w]).join(', ') : t('Any weather')), fact(t('Bait'), s.chainOnly ? t('Live fish only. Use Go Live.') : s.baits.map((b) => BAIT_NAME[b]).join(', ')), !!s.eats?.length && fact(t('Also eats'), s.eats.slice(0, 4).map((x) => CLANS[x as Species['clan']]?.name ?? SPECIES_MAP.get(x)?.name ?? '').filter(Boolean).join(', '))),
+      so && h('span.lb', null, t('Its Sample')), so && (k >= 3 ? h('div.dx-so', null, h('b.tt', null, so.name), schoolTag(so.sig?.for), h('p', null, rich(so.desc(Math.max(1, P.soulRank(s.id))))), h('div.btns', null, btn(t('Open in Samples'), () => c.ui.open('soul', s.id), { id: 'soul', kind: 'quiet', icon: 'pads' }), s.tier >= 9 && P.fx('replay') > 0 && btn(t('Meet it again in a dream'), () => act(c, `replay:${s.id}`), { id: 'replay', kind: 'quiet', icon: 'moon' }))) : veil(s, 3, t('What it can teach your rod'))),
+      h('span.lb', null, t('You two')), h('div.dx-w', null, fact(t('Caught'), String(e!.n)), fact(t('Biggest'), lenText(best)), fact(t('About'), massText(s.k * best ** 3 * 1000)), fact(t('Got away'), String(e!.lost ?? 0)), e!.big > 0 && fact(t('XXL'), String(e!.big)), e!.gold > 0 && fact(t('Golden'), String(e!.gold)), e!.first !== undefined && fact(t('First met'), T`Day ${e!.first}`)), h('p.dx-lore', null, s.lore)];
   }
-  const put = (id: string) => { c.body.replaceChildren(h('div.scroll.rc', null, id === 'rec' ? book() : id === 'ach' ? ach() : sizes())); refocus(c); };
-  let cur = ''; c.tabs([{ id: 'rec', name: '纪录' }, { id: 'ach', name: '成就' }, { id: 'size', name: '体型对照' }], (id) => { cur = id; put(id); }, typeof c.arg === 'string' ? c.arg : 'rec'); return { size: 'full', refresh: () => put(cur) };
+  function chains(): HTMLElement {
+    const got = new Set(P.s.chains), item = (x: (typeof CHAINS)[number], i: number) => { const ok = got.has(x.id); return h('article', { class: ok ? 'on' : '' }, gulp(2 + (i % 4)), h('div', null, h('h4.tt', null, ok ? x.name : t('???|~unnamed chain')), h('p', null, ok ? x.poem : x.hint), ok ? h('small', null, x.hint) : x.pearl ? h('small.pr', null, gl('pearl'), String(x.pearl)) : null)); }, half = Math.ceil(CHAINS.length / 2);
+    return h('div.dx-tb.cn', { style: { '--dc': seaCol(sea) } }, spread(h('div.scroll', null, h('header', null, h('h3.tt', null, T`${got.size} of ${CHAINS.length} Chains named`), h('p', null, t('A small fish bites. A bigger fish bites that one. Some of those have names.'))), CHAINS.slice(0, half).map(item)), CHAINS.slice(half).map((x, i) => item(x, i + half)), 'cn'));
+  }
+  c.tabs([{ id: 'fish', name: t('Fish|~tab') }, { id: 'chain', name: t('Chains') }, ...(named ? [BOOK_TAB] : [])], (id) => { tab = id; paint(); }, toBook ? BOOK_TAB.id : arg === 'chain' ? 'chain' : 'fish');
+  return { size: 'free', veil: 1, refresh: paint, key: (k) => popKey(c, k) || ((k === 'Escape' || k === 'Backspace') && tab === BOOK_TAB.id && book.back()) };
 });

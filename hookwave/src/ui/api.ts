@@ -6,7 +6,7 @@ import type { AudioApi } from '../audio/api';
 import type { LiveString } from './string';
 export type Pt = [x: number, y: number, visible: number];
 export interface TouchState { lean: [number, number]; reel: boolean; give: boolean; amt: number; strike: boolean; strikeAt: number; skill: 0 | 1 | 2 | 3 | 4 | 5; bait: boolean; throttle: number; steer: number; act: string | null; /** 「顿」正按着（长按代替连点用） */ held?: boolean; /** 航行：手指正拉着帆位杆 */ haul?: boolean; /** 航行：空白处拖过的像素与两指开合（等同滚轮格数），读后清零 */ look?: [number, number]; pinch?: number }
-export type PanelId = 'fishshop' | 'gear' | 'forge' | 'school' | 'soul' | 'loadout' | 'ship' | 'dex' | 'quest' | 'board' | 'chart' | 'home' | 'pond' | 'expedition' | 'records' | 'settings' | 'pause' | 'save' | 'help' | 'calib';
+export type PanelId = 'fishshop' | 'gear' | 'forge' | 'school' | 'soul' | 'loadout' | 'ship' | 'dex' | 'quest' | 'board' | 'chart' | 'home' | 'pond' | 'expedition' | 'records' | 'settings' | 'pause' | 'save' | 'help' | 'calib' | 'look';
 export interface DialogLine {
   who?: string; text: string; mood?: string; choices?: string[];
   /** 与 choices 一一对应：给出字符串即「不可选」，灰着并写明原因，点了只会摇头 */ offs?: (string | null | undefined)[];

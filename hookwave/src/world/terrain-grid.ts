@@ -37,7 +37,7 @@ export interface Mono {
   kind: MonoKind; x: number; z: number; /** 底、顶 */ y0: number; y1: number; r: number; seed: number;
   /** 椭圆比（x/z）、朝向 */ ax?: number; rot?: number; /** 顶部水平偏移 */ lean?: [number, number];
   /** 方正度 0 圆 1 方 */ sq?: number; /** tower：顶部圆润程度；blade：倾角；sky：缘高 */ a?: number; /** 细节倍率 */ res?: number;
-  /** tower 的剪影：直柱、蘑菇、叠歪的松饼、阶梯山、斜顶巨崖 */ form?: 'pillar' | 'mush' | 'cake' | 'butte' | 'cliff';
+  /** tower 的剪影：直柱、蘑菇、叠歪的松饼、阶梯山、斜顶巨崖 */ form?: 'pillar' | 'mush' | 'cake' | 'butte' | 'cliff' | /** 石灰岩：海蚀拱、双尖峰（terrain-karst） */ 'karst' | 'horn';
   /** 覆盖岩性（见 CLS），冰拱用 1 */ cls?: number;
   /** 顶面平整处 [x, z, 半径, 高]；sky 的渡口台地另记在 pad */ flat?: [number, number, number, number]; pad?: [number, number, number, number];
 }

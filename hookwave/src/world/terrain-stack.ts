@@ -44,7 +44,7 @@ export function tower(m: Mono): MonoMesh {
     if (up && w > 0) { yy = H + (0.5 + n2(wx / 13, wz / 13) * 0.9) * Math.min(1, w * 5) * Math.min(1.6, r * 0.09) + (1 - (1 - w) ** 2) * r * 0.1; yy = flatten(m.flat, wx, wz, yy); }
     if (form === 'cliff') yy -= ((wx - m.x) * DIP[0] + (wz - m.z) * DIP[1]) * smooth(0.04, 0.4, h); // 整摞岩层斜着
     o[0] = wx; o[1] = yy; o[2] = wz; o[3] = ao; o[4] = veg; o[5] = notch;
-  }, CLS.tower, true);
+  }, m.cls ?? CLS.tower, true);
   return { ...g, foot: [ringAt(g, nu, nv, 0.6)], grid: [nu, nv, side - 1] };
 }
 

@@ -1,0 +1,83 @@
+// 石灰岩的拱与尖峰：悬挑、海蚀槽、偏心的孔洞，行列网格都捏不出来，改用距离场雕形、再抽成网格（surface nets）。
+// 三级细节各按自己的格距重抽一遍，共用一份顶点缓冲。
+import { clamp, lerp, smooth } from '../core/math';
+import { Rng } from '../core/rng';
+import { n2, n3, type Mono, type MonoMesh } from './terrain-grid';
+
+type SD = (x: number, y: number, z: number) => number;
+type Box = readonly [number, number, number, number, number, number];
+/** 石灰岩的岩性号，见 terrain-glsl 的 surface() */
+export const KARST = 5;
+const smin = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+/** 两端半径不同的胶囊；z 向压扁成 1/w */
+const bone = (x: number, y: number, z: number, a: readonly number[], b: readonly number[], w: number) => {
+  const dx = b[0]! - a[0]!, dy = b[1]! - a[1]!, dz = b[2]! - a[2]!, t = clamp(((x - a[0]!) * dx + (y - a[1]!) * dy + (z - a[2]!) * dz) / (dx * dx + dy * dy + dz * dz)), s = t * t * (3 - 2 * t);
+  return Math.hypot(x - a[0]! - dx * t, y - a[1]! - dy * t, (z - a[2]! - dz * t) * w) - lerp(a[3]!, b[3]!, s); };
+const blob = (x: number, y: number, z: number, c: readonly number[]) => { const u = (x - c[0]!) / c[3]!, v = (y - c[1]!) / c[4]!, w = (z - c[2]!) / c[5]!, l = Math.hypot(u, v, w); return (l - 1) * Math.min(c[3]!, c[4]!, c[5]!); };
+
+/** 距离场 → 三级网格。paint 给出植被与锈染；法线取场的梯度，凹处按场值估遮蔽 */
+function sculpt(sd: SD, box: Box, cell: number, paint: (x: number, y: number, z: number, ny: number, o: [number, number]) => void, wx: (x: number, z: number) => [number, number], rot: readonly [number, number]): MonoMesh {
+  const P: number[] = [], N: number[] = [], A: number[] = [], idx: Uint32Array[] = [], o: [number, number] = [0, 0];
+  for (const s of [1, 2, 4]) {
+    const c = cell * s, nx = Math.ceil((box[3] - box[0]) / c) + 1, ny = Math.ceil((box[4] - box[1]) / c) + 1, nz = Math.ceil((box[5] - box[2]) / c) + 1, F = new Float32Array(nx * ny * nz), V = new Int32Array(nx * ny * nz).fill(-1), I: number[] = [], sy = nx, sz = nx * ny;
+    for (let k = 0, q = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, q++) { const d = (F[q] = sd(box[0] + i * c, box[1] + j * c, box[2] + k * c)); for (let n = Math.min(nx - 1 - i, Math.floor((Math.abs(d) - 11) / c)); n > 0; n--) { F[++q] = d; i++; } } // 离面还远：按距离一步跨过去
+    const E = [[0, 1], [sy, sy + 1], [sz, sz + 1], [sy + sz, sy + sz + 1], [0, sy], [1, 1 + sy], [sz, sz + sy], [1 + sz, 1 + sy + sz], [0, sz], [1, 1 + sz], [sy, sy + sz], [1 + sy, 1 + sy + sz]] as const, C = (d: number) => [d === 1 || d === 1 + sy || d === 1 + sz || d === 1 + sy + sz ? 1 : 0, d % sz >= sy ? 1 : 0, d >= sz ? 1 : 0] as const, EC = E.map(([a, b]) => [C(a), C(b)] as const);
+    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const q = k * sz + j * sy + i; let x = 0, y = 0, z = 0, n = 0;
+      for (let e = 0; e < 12; e++) { const a = F[q + E[e]![0]]!, b = F[q + E[e]![1]]!; if (a < 0 === b < 0) continue; const t = a / (a - b), [p, r] = EC[e]!; x += lerp(p[0], r[0], t); y += lerp(p[1], r[1], t); z += lerp(p[2], r[2], t); n++; }
+      if (!n) continue; x = box[0] + (i + x / n) * c; y = box[1] + (j + y / n) * c; z = box[2] + (k + z / n) * c;
+      const h = c * 0.45; let gx = 0, gy = 0, gz = 0; for (let it = 0; it < 2; it++) { const d = sd(x, y, z); gx = sd(x + h, y, z) - sd(x - h, y, z); gy = sd(x, y + h, z) - sd(x, y - h, z); gz = sd(x, y, z + h) - sd(x, y, z - h); const l = Math.hypot(gx, gy, gz) || 1; gx /= l; gy /= l; gz /= l; if (!it) { const m = clamp(d, -c * 0.5, c * 0.5); x -= gx * m; y -= gy * m; z -= gz * m; } }
+      V[q] = P.length / 3; const [X, Z] = wx(x, z); P.push(X, y, Z); N.push((gx * rot[0] + gz * rot[1]) * 127, gy * 127, (-gx * rot[1] + gz * rot[0]) * 127, 0);
+      const ao = clamp(0.5 + 0.28 * clamp(sd(x + gx * 1.8, y + gy * 1.8, z + gz * 1.8) / 1.8) + 0.3 * clamp(sd(x + gx * 6, y + gy * 6, z + gz * 6) / 6), 0.3, 1); o[0] = o[1] = 0; paint(x, y, z, gy, o); A.push(clamp(ao * (gy < -0.2 ? 0.82 : 1)) * 255, clamp(o[0]) * 255, clamp(o[1]) * 255, KARST * 32);
+    }
+    const quad = (f: boolean, a: number, b: number, d: number, e: number) => { const p = V[a]!, q = V[b]!, r = V[d]!, t = V[e]!; if (p < 0 || q < 0 || r < 0 || t < 0) return; if (f) I.push(p, q, r, p, r, t); else I.push(p, r, q, p, t, r); };
+    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const q = k * sz + j * sy + i, a = F[q]! < 0;
+      if (j && k && a !== F[q + 1]! < 0) quad(a, q - sy - sz, q - sz, q, q - sy);
+      if (i && k && a !== F[q + sy]! < 0) quad(a, q - sz - 1, q - 1, q, q - sz);
+      if (i && j && a !== F[q + sz]! < 0) quad(a, q - 1 - sy, q - sy, q, q - 1);
+    }
+    idx.push(new Uint32Array(I));
+  }
+  // 水线占地：0.6 米高处切一刀，段首尾相接成环
+  const foot: Float32Array[] = [], c = cell, nx = Math.ceil((box[3] - box[0]) / c) + 1, nz = Math.ceil((box[5] - box[2]) / c) + 1, S = new Float32Array(nx * nz), next = new Map<number, [number, number, number]>();
+  if (box[1] < 0.6) {
+    for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) S[k * nx + i] = i && k && i < nx - 1 && k < nz - 1 ? sd(box[0] + i * c, 0.6, box[2] + k * c) : 1;
+    // 边号：横边 2q，竖边 2q+1。走向统一让岩体在左手，环才接得上
+    const at = (e: number): [number, number] => { const q = e >> 1, i = q % nx, k = Math.floor(q / nx), a = S[q]!, b = S[e & 1 ? q + nx : q + 1]!, t = a / (a - b); return e & 1 ? [box[0] + i * c, box[2] + (k + t) * c] : [box[0] + (i + t) * c, box[2] + k * c]; };
+    for (let k = 0; k < nz - 1; k++) for (let i = 0; i < nx - 1; i++) { const q = k * nx + i, m = (S[q]! < 0 ? 1 : 0) | (S[q + 1]! < 0 ? 2 : 0) | (S[q + nx + 1]! < 0 ? 4 : 0) | (S[q + nx]! < 0 ? 8 : 0); if (!m || m === 15) continue; const B = 2 * q, R = 2 * (q + 1) + 1, T = 2 * (q + nx), L = 2 * q + 1, seg = (a: number, b: number) => next.set(a, [b, ...at(a)]);
+      switch (m) { case 1: seg(B, L); break; case 2: seg(R, B); break; case 3: seg(R, L); break; case 4: seg(T, R); break; case 5: seg(B, L); seg(T, R); break; case 6: seg(T, B); break; case 7: seg(T, L); break; case 8: seg(L, T); break; case 9: seg(B, T); break; case 10: seg(R, B); seg(L, T); break; case 11: seg(R, T); break; case 12: seg(L, R); break; case 13: seg(B, R); break; case 14: seg(L, B); break; } }
+    while (next.size) { const [s0] = next.keys(), out: number[] = []; let e = s0!; for (let g = 0; g < 20000; g++) { const v = next.get(e); if (!v) break; next.delete(e); const [X, Z] = wx(v[1], v[2]); out.push(X, Z); e = v[0]; } if (out.length > 9) foot.push(new Float32Array(out)); }
+  }
+  const pos = new Float32Array(P); let cx = 0, cy = 0, cz = 0, br = 0; const n = pos.length / 3; for (let i = 0; i < pos.length; i += 3) { cx += pos[i]! / n; cy += pos[i + 1]! / n; cz += pos[i + 2]! / n; } for (let i = 0; i < pos.length; i += 3) br = Math.max(br, Math.hypot(pos[i]! - cx, pos[i + 1]! - cy, pos[i + 2]! - cz));
+  return { pos, nor: new Int8Array(N), aux: new Uint8Array(A), idx, foot, bound: [cx, cy, cz, br] };
+}
+/** 岩壁肌理：层间凹槽、竖向溶沟、鼓包；离面远的点不必算 */
+const skin = (s: number, amp: number, notch: number, bed = 1, flute = 1) => (d: number, x: number, y: number, z: number): number => {
+  if (d > 7 || d < -7) return d; const w = smooth(1.5, 7, y);
+  const lay = (y + n2(x / 31 + s, z / 31) * 3.2) / 5.2, f = lay - Math.floor(lay), rib = smooth(0, 0.16, f) - 0.75 * smooth(0.7, 1, f); // 每五米一道檐：上沿圆、下沿往里收
+  d -= amp * (n3(x / 13 + s, y / 17, z / 13) * 2.6 * (0.4 + 0.6 * bed) + w * (rib - 0.45) * 0.95 * bed + (Math.abs(n3(x / (4.6 * flute), y / (21 * flute) + s, z / (4.6 * flute))) - 0.22) * 2.3 * flute * w + n3(x / 3.4, y / 3.4, z / 3.4 + s) * 0.42);
+  return d + notch * Math.exp(-(((y - 1.5) / 1.75) ** 2)) - 0.9 * smooth(-0.4, -5, y); }; // 潮水啃出的一圈凹槽，槽下是外伸的礁脚
+
+/** 海蚀拱：一条粗腿一条细腿，粗腿外侧再搭一道小飞拱，顶上是外挑的厚帽子。r 为主洞半宽 */
+export function seaArch(m: Mono): MonoMesh {
+  const k = m.r / 16, R = new Rng(m.seed * 41 + 3), s = m.seed * 3.3, j = (a: number, b: number) => R.range(a, b), flip = m.ax && m.ax < 0 ? -1 : 1, top = 43 + j(-2, 3), c = Math.cos(m.rot ?? 0), sn = Math.sin(m.rot ?? 0), Q = skin(s, 1, 2.9);
+  const legA = [[-29, -13, 1, 9.6], [-23 + j(-1, 1), 15, 0, 7.4], [-17, 34, 0, 8.8]], span = [[-17, 34, 0, 8.4], [-4, 38.5 + j(-1, 1), 0.5, 5.4], [9, 32, 1, 4.6], [18, 19, 1.5, 4.0], [21 + j(-1, 2), 6, 1.5, 4.6], [24, -13, 1, 7.4]], fly = [[-24, 21, 0, 4.6], [-36, 16.5, -1, 3.5], [-43 + j(-2, 1), 5, -2, 3.6], [-45, -13, -2, 5.6]];
+  const caps = [[-18, top - 3, 0, 15.5, 5.4, 11.5], [-3, 42.5, 0.5, 10, 3.6, 7.6], [-37, 20.5, -1, 7, 2.8, 5.6]], S0 = [[37, -13, 5, 5.4], [38.5, 13, 5, 3.5]], capS = [38.5, 16.6, 5, 6.4, 3.4, 5.6];
+  const base: SD = (x, y, z) => { let d = 1e9; for (const L of [legA, span, fly]) for (let i = 0; i + 1 < L.length; i++) d = smin(d, bone(x, y, z, L[i]!, L[i + 1]!, 0.86), 4.5); for (const b of caps) d = smin(d, blob(x, y, z, b), 3.2); return Math.min(d, smin(bone(x, y, z, S0[0]!, S0[1]!, 1), blob(x, y, z, capS), 2.4)); };
+  const sd: SD = (X, y, z) => { const x = X * flip; return Q(base(x / k, y / k, z / k), x / k, y / k, z / k) * k; };
+  return sculpt(sd, flip > 0 ? [-55 * k, -12 * k, -17 * k, 49 * k, 52 * k, 17 * k] : [-49 * k, -12 * k, -17 * k, 55 * k, 52 * k, 17 * k], (1.25 * k) / (m.res ?? 1), (x, y, z, ny, o) => { const n = n2(x / 9 + s, z / 9); o[0] = smooth(0.42, 0.72, ny + n * 0.3) * smooth(4, 9, y); o[1] = smooth(0.1, -0.5, ny) * 0.8 + 0.5 * Math.exp(-(((y - 1.5 * k) / (2 * k)) ** 2)); },
+    (x, z) => [m.x + x * c + z * sn, m.z - x * sn + z * c], [c, sn]);
+}
+
+/** 尖峰：两枚一高一矮、朝同一侧歪的石牙，中间悬着一座石桥，桥下是透天的窗。y1 主峰高，a 山脚高，r 底半宽 */
+export function horn(m: Mono): MonoMesh {
+  const Y = m.a ?? 0, H = m.y1 - Y, r = m.r, s = m.seed * 5.9, c = Math.cos(m.rot ?? 0), sn = Math.sin(m.rot ?? 0), Q = skin(s, Math.max(0.8, r / 30), 0, 0.22, 1.7), [lx, lz] = m.lean ?? [r * 0.3, 0], rr = new Rng(m.seed * 13 + 1);
+  // 每枚牙：几道随机的直壁夹出来的棱，肩上收两级，尖端歪
+  const fang = (bx: number, bz: number, h: number, w: number, tilt: number) => { const pl = Array.from({ length: 7 }, (_, i) => { const a = ((i + rr.range(-0.3, 0.3)) / 7) * Math.PI * 2; return [Math.cos(a), Math.sin(a), rr.range(0.86, 1.14), rr.range(-0.05, 0.08)] as const; }), sh = [rr.range(0.38, 0.5), rr.range(0.66, 0.78)];
+    return (x: number, y: number, z: number) => { const t = y / h, q = clamp(t), ox = bx + lx * tilt * q * q, oz = bz + lz * tilt * q * q, W = w * (Math.pow(clamp(1 - q), 0.62) * 0.9 + 0.1 - 0.1 * smooth(sh[0]! - 0.02, sh[0]! + 0.05, q) - 0.09 * smooth(sh[1]! - 0.02, sh[1]! + 0.04, q)) + Math.max(0, -y) * 0.3; let d = -1e9; const px = x - ox, pz = (z - oz) * 1.22; for (const [a, b, e, g] of pl) d = Math.max(d, px * a + pz * b - W * (e + g * q)); const rd = Math.hypot(px, pz) - W * 1.02; return Math.max(d * 0.82 + rd * 0.18, (y - h) * 0.7) * 0.86; }; };
+  const A = fang(-r * 0.3, 0, H, r * 0.66, 1), B = fang(r * 0.52, r * 0.06, H * 0.7, r * 0.44, 0.5), C = fang(-r * 0.88, r * 0.2, H * 0.42, r * 0.3, 0.2), yb = H * 0.47, ye = H * 0.35;
+  const base: SD = (x, y, z) => { let d = smin(A(x, y, z), B(x, y, z), r * 0.12); d = smin(d, C(x, y, z), r * 0.08); d = smin(d, bone(x, y, z, [-r * 0.1, yb, 0, r * 0.15], [r * 0.55, yb * 0.94, r * 0.05, r * 0.15], 1), r * 0.12); return Math.max(d, -blob(x - y * 0.02, y, z, [r * 0.25, ye, 0, r * 0.2, H * 0.085, r * 1.4])); };
+  return sculpt((x, y, z) => Q(base(x, y - Y, z), x, y - Y + 20, z), [-r * 1.4, m.y0, -r * 0.95, r * 1.45, m.y1 + 5, r * 0.95], (clamp(r / 21, 1.4, 2.7)) / (m.res ?? 1), (x, y, z, ny, o) => { const n = n2(x / 12 + s, z / 12 + y / 30); o[0] = clamp(smooth(0.3, 0.6, ny + n * 0.42) + smooth(0.52, 0.22, (y - Y) / H + n * 0.2) * smooth(-0.05, 0.35, ny + n * 0.5) * 0.9); o[1] = smooth(0.1, -0.4, ny) * 0.8; },
+    (x, z) => [m.x + x * c + z * sn, m.z - x * sn + z * c], [c, sn]);
+}

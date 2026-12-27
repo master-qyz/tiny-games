@@ -127,12 +127,13 @@ export class CpuSurface {
   heightAt(x: number, z: number): number { const o = this.o; let px = x, pz = z; for (let i = 0; i < 3; i++) { this.disp(px, pz, o); px = x - o.x; pz = z - o.z; } this.disp(px, pz, o); this.ix = px - x; this.iz = pz - z; return o.y; }
   /** 上一次 heightAt 反解出的水平偏移：未位移坐标减去所求坐标 */ ix = 0; iz = 0;
 
+  /** 潟湖收浪，见 tune.ts */ lagoon = 0;
   private dirs = [0, 0, 0, 0];
   /** 涌浪方向在进入海域时定死：绕原点转动方向会让远处的波峰横着扫过去 */
   setSwell(look: SeaLook, dir: number) { [0, 0.42, -0.58, 1.05].forEach((o, i) => { this.dirs[i] = dir + o; }); const k = [1, 0.69, 0.47, 1.31]; k.forEach((m, i) => { const a = this.dirs[i]!, L = look.swell[1] * m * (1 - 0.36 * smooth(2.6, 5, look.swell[0])), K = TAU / L; // 大浪收短波长：同样的浪高，坡陡了才像墙
       this.u.uSwA.value[i]!.set(-Math.sin(a), -Math.cos(a), K, 0); this.u.uSwB.value[i]!.z = L; }); }
   updateSwell(look: SeaLook, t: number, scale: number) {
-    const w = [1, 0.62, 0.42, 0.6], sum = Math.sqrt(w.reduce((s, x) => s + x * x, 0)), sg = (look.swell[0] * scale) / 4 * Math.SQRT2; let ka = 0; const Hs = Math.max(0.3, look.swell[0] * scale), v = this.u.uSwB.value; v[0]!.w = 0.62 * smooth(1.2, 4.5, Hs); v[1]!.w = 1 / Math.max(4, 2.2 * Hs); v[2]!.w = Hs; // 浪高超过水深的一半就该碎了，不能把海底露出来
+    const w = [1, 0.62, 0.42, 0.6], sum = Math.sqrt(w.reduce((s, x) => s + x * x, 0)), sg = (look.swell[0] * scale) / 4 * Math.SQRT2; let ka = 0; const Hs = Math.max(0.3, look.swell[0] * scale), v = this.u.uSwB.value; v[0]!.w = Math.max(this.lagoon, 0.62 * smooth(1.2, 4.5, Hs)); v[1]!.w = 1 / Math.max(4, 2.2 * Hs); v[2]!.w = Hs; // 浪高超过水深的一半就该碎了，不能把海底露出来
     for (let i = 0; i < 4; i++) ka += this.u.uSwA.value[i]!.z * w[i]! / sum * sg;
     const q = Math.min(1.15, 0.8 / Math.max(ka, 1e-4)) * Math.min(1.15, 0.45 + look.choppy * 0.6);
     for (let i = 0; i < 4; i++) { const A = this.u.uSwA.value[i]!, B = this.u.uSwB.value[i]!; A.w = (w[i]! / sum) * sg; B.x = (Math.sqrt(G * A.z) * t) % TAU; B.y = A.w * q; }

@@ -83,7 +83,7 @@ const few = (w: number) => w < 1080;
 export class Corner {
   readonly el = h('div.corner'); private lv = h('b.n'); private coin = h('b.n'); private pearl = h('b.n'); private pe = h('span', null, gl('pearl'), this.pearl); private info = h('div.k-info', null, h('span.lv', null, this.lv), h('span', null, gl('clam'), this.coin), this.pe); private btns: Record<string, HTMLElement> = {}; private caps: { id: KeyId | null; e: HTMLElement; pad: string }[] = []; private mode = '';
   constructor(private act: (a: string) => void, private progress: Progress) {
-    const b = h('div.k-btn'); for (const [id, ic, name, pad] of [['map', 'map', t('Tour map'), '⧉'], ['quest', 'quest', t('Quests'), ''], ['bag', 'rod', t('Loadout'), ''], ['dex', 'book', t('Fish-dex'), ''], ['eye', 'eye', t('Split View'), 'RS'], ['pause', 'pause', t('Pause|~menu'), '☰']] as const) { const c = cap('', pad || undefined), e = h('button.rbtn', { 'aria-label': name, title: name, onclick: () => this.act(id) }, icon(ic), c); this.caps.push({ id: id === 'pause' ? null : id, e: c, pad }); this.btns[id] = e; b.append(e); }
+    const b = h('div.k-btn'); for (const [id, ic, name, pad] of [['map', 'map', t('Tour map'), '⧉'], ['quest', 'quest', t('Quests'), ''], ['bag', 'rod', t('Loadout'), ''], ['dex', 'book', t('Fish-dex'), ''], ['eye', 'eye', t('Split View'), 'RS'], ['pause', 'pause', t('Pause|~menu'), '☰']] as const) { const c = cap('', pad || undefined), e = h('button.rbtn', { 'data-f': id, 'aria-label': name, title: name, onclick: () => this.act(id) }, icon(ic), c); this.caps.push({ id: id === 'pause' ? null : id, e: c, pad }); this.btns[id] = e; b.append(e); }
     this.el.append(this.info, b);
   }
   setMode(m: string, touch: boolean, short: boolean, tiny = false) {

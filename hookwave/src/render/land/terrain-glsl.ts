@@ -33,12 +33,12 @@ export interface LandUniforms { [k: string]: { value: unknown }; uMat: { value: 
 /** 一个海域至多两种地貌：调色板 0 为本地，1 为归岛 */
 export function landUniforms(region: RegionDef, kinds: IslandKind[], night: boolean): LandUniforms {
   const st = [STYLE[kinds[0] ?? 'tropical'], STYLE[kinds[1] ?? kinds[0] ?? 'tropical']], v = (a: RGB) => new THREE.Vector3(...a), w = (a: number[]) => new THREE.Vector4(a[0], a[1], a[2], a[3]);
-  return { uMat: { value: null }, uTile: { value: null }, uGlob: { value: null }, uSunH: { value: null }, uSunB: { value: new THREE.Vector4(0, 0, 1, 0) }, uLod: { value: new THREE.Vector4() }, uTG: { value: null }, uGG: { value: null }, uStr: { value: strata(kinds) },
+  return { uMat: { value: null }, uTile: { value: null }, uGlob: { value: null }, uSunH: { value: null }, uSunB: { value: new THREE.Vector4(0, 0, 1, 0) }, uLod: { value: new THREE.Vector4() }, uTG: { value: null }, uGG: { value: null }, uStr: { value: strata(kinds) }, uRimH: { value: new THREE.Vector3(...(region.id === 'hush' ? [0.085, 0.112, 0.15] : [0, 0, 0])) },
     uPal: { value: st.flatMap((s) => s.pal.map(v)) }, uPar: { value: st.flatMap((s) => [w(s.a), w(s.b), w(s.c)]) }, uBedC: { value: v(region.seabed.color) }, uBedW: { value: w(BED[region.seabed.kind]) }, uKind: { value: new THREE.Vector4(kinds[0] === 'ice' ? 1 : 0, kinds[0] === 'crystal' ? 1 : 0, kinds[0] === 'volcano' ? 1 : 0, night ? 1 : 0) }, uSunH0: { value: 0 }, uSkyAmb: U.uSkyAmb, uSunCol: U.uSunCol, uNight: U.uNight, uAsh: U.uAsh };
 }
 
 const FN = /* glsl */ `
-uniform sampler2DArray uMat; uniform sampler2D uSunH, uStr; uniform vec4 uSunB, uPar[6], uBedW, uKind; uniform vec3 uPal[16], uBedC, uSkyAmb, uSunCol; uniform float uNight, uAsh;
+uniform sampler2DArray uMat; uniform sampler2D uSunH, uStr; uniform vec4 uSunB, uPar[6], uBedW, uKind; uniform vec3 uPal[16], uRimH, uBedC, uSkyAmb, uSunCol; uniform float uNight, uAsh;
 vec3 gX, gY;
 vec4 tg(vec2 uv, float l, vec2 a, vec2 b) { return textureGrad(uMat, vec3(uv, l), a, b); }
 const mat2 R2 = mat2(0.7986, -0.6018, 0.6018, 0.7986);
@@ -78,7 +78,7 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
   // 选料
   float isIce = cls == 1 ? 1.0 : 0.0; float rockW = smoothstep(B.z, B.w, slope + (m2 - 0.5) * 0.24 + (m3 - 0.5) * 0.1);
   if (cls != 0 || LAND_MONO == 1) rockW = max(rockW, 1.0 - aux.y * (1.0 - smoothstep(0.3, 0.62, slope)));
-  float beach = (1.0 - smoothstep(B.y - 1.1, B.y + 1.0, y + (m3 - 0.5) * 2.6)) * (1.0 - rockW), wetL = 1.0 - smoothstep(0.12, 1.15, y + (m3 - 0.5) * 0.5 + (m1 - 0.5) * 0.5);
+  float beach = (1.0 - smoothstep(B.y - 1.1, B.y + 1.0, y + (m3 - 0.5) * 2.6)) * (1.0 - rockW), wetL = 1.0 - smoothstep(0.08, 0.72, y + (m3 - 0.5) * 0.36 + (m1 - 0.5) * 0.34);
   vec3 col = vec3(0.0), dn = vec3(0.0); float rough = 0.9, tone = 0.5, hh = 0.5;
   if (rockW < 0.985) { // 平缓处：滩、草、土
     vec3 gc = vec3(0.0); vec3 gn = vec3(0.0); float gr = 0.92; float veg = (1.0 - beach) * (1.0 - under); float dry = clamp(m1 * 0.75 + (m3 - 0.5) * 0.8 + slope * 0.35 - mask * 0.7 + 0.12, 0.0, 1.0);
@@ -117,6 +117,9 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
     else if (cls == 2) { vec3 V = normalize(uCam - p); float fr = pow(1.0 - abs(dot(N, V)), 2.0); vec3 rp = p - V * 1.6; vec4 inn = texture(uMat, vec3(rp.xz * 0.21 + rp.y * vec2(0.13, 0.17), 0.0)); vec3 gl = mix(uPal[b + 7], vec3(0.55, 0.2, 1.0), smoothstep(0.35, 0.65, m3)); rc = mix(uPal[b + 1], gl * 0.22, 0.5) ; rn *= 0.12; rr = 0.08; o.e += gl * (aux.z * aux.z * 0.55 + 0.10 * fr + 0.20 * smoothstep(0.55, 0.9, inn.z) + 0.03) * (0.35 + 0.65 * uNight); }
     else {
       if (cls == 3) { float jt = smoothstep(0.0, 0.07, abs(fract(y * 0.62 + m3) - 0.5)); rc = mix(uPal[b + 1], uPal[b], 0.25 + 0.6 * tn) * (0.5 + 0.5 * jt); rn *= 0.55; }
+      if (cls == 5) { // 石灰岩：奶白的底，雨水拉下来的灰痕，悬挑底下一片橘；溶沟里是暖紫的影
+        vec2 su = abs(N.x) > abs(N.z) ? p.zy : p.xy, sx = abs(N.x) > abs(N.z) ? gX.zy : gX.xy, sz = abs(N.x) > abs(N.z) ? gY.zy : gY.xy; const vec2 sk = vec2(0.061, 0.0085); float sr = tg(su * sk + 0.21, 1.0, sx * sk, sz * sk).z;
+        rc = mix(vec3(0.33, 0.24, 0.2), vec3(0.72, 0.6, 0.44), smoothstep(0.15, 0.8, tn)); rc = mix(rc, vec3(0.62, 0.27, 0.11), clamp(aux.z * 0.75 + smoothstep(0.55, 0.85, m3) * 0.3, 0.0, 0.85)); rc = mix(rc, vec3(0.2, 0.19, 0.2), smoothstep(0.52, 0.74, sr) * 0.62 * smoothstep(3.0, 9.0, y) * (1.0 - aux.z)); rc *= mix(vec3(0.6, 0.5, 0.58), vec3(1.08), smoothstep(0.1, 0.5, t.y)); rn *= 1.15; }
       float top = N.y + rn.y * 0.55, ms = C.y * smoothstep(0.14, 0.42, top + (m3 - 0.5) * 0.62 + (0.5 - t.y) * 0.5 + (1.0 - aux.x) * 0.25) * smoothstep(2.0, 9.0, y + m3 * 5.0); // 岩隙与石台上的苔草
       vec3 mg = mix(uPal[b + 3], uPal[b + 4], clamp(m1 * 0.6 + tn * 0.5 - 0.15, 0.0, 1.0)) * (0.5 + 0.9 * t.x); rc = mix(rc, mg, ms * 0.92); rr = mix(rr, 0.95, ms); if (cls != 0) rc = mix(rc, mg, aux.y * (1.0 - smoothstep(0.4, 0.75, slope)) * 0.8);
       float tide = exp(-pow((y - 0.5) * 1.15, 2.0)), barn = exp(-pow((y - 2.0 - m3) * 1.6, 2.0)); rc *= 1.0 - 0.5 * tide; rc = mix(rc, rc * vec3(0.8, 1.0, 0.66), tide * 0.5); rc += vec3(0.10, 0.095, 0.08) * barn * smoothstep(0.5, 0.75, t.x) * (1.0 - uKind.x); // 潮间带：藻黑一圈，藤壶一圈
@@ -135,6 +138,7 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
   float wt = uWet * step(0.0, y) * (1.0 - sn); col *= 1.0 - 0.38 * wt; rough = mix(rough, rough * 0.55, wt * (0.5 + 0.5 * up));
   // 岸线湿带：干湿交界收得窄，贴水处近乎镜面
   float wb = wetL * (1.0 - under) * (1.0 - sn * 0.7); col *= mix(1.0, 0.5, wb); rough = mix(rough, 0.17, wb * wb * 0.9); n = normalize(mix(n, N, wb * (1.0 - rockW) * 0.6)); col *= mix(1.0, 0.72, under);
+  if (uRimH.b > 0.0 && y > 0.0) { float rm = 1.0 - max(dot(n, normalize(uCam - p)), 0.0); o.e += uRimH * rm * rm * (0.25 + 0.75 * max(up, 0.0)); } // 静海：冷银轮廓光，与植被同一个数
   o.c = max(col, 0.0); o.r = clamp(rough, 0.05, 1.0); o.n = n; o.ao = aux.x * mix(1.0, 0.65 + 0.6 * hh, 0.7); return o; }
 `;
 const NORMAL = 'normal = normalize((viewMatrix * vec4(land.n, 0.0)).xyz);', EMIT = 'totalEmissiveRadiance += land.e;';

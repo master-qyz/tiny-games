@@ -19,7 +19,7 @@ vec3 scn(vec2 q) { vec3 c = textureLod(uSceneCol, q, 0.0).rgb; return c.r + c.g 
 uniform mat4 uProj, uInvProj, uView, uInvView; uniform vec2 uRes; uniform float uTime, uNear, uFar, uClip, uRain, uAniso, uTexel; uniform float uVar[16];
 uniform vec4 uSea; // 白沫量 镜面 风速 高光（阴云下减弱）
 uniform vec4 uWnd; // 风向xz 漂移量
-uniform vec3 uGlow; uniform vec4 uKind; // 藻 蒸汽 夜星 -
+uniform vec3 uGlow; uniform vec4 uKind; // 藻 蒸汽 夜星 静海岸光
 varying vec3 vP; varying vec4 vQ; varying vec4 vM;
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }

@@ -165,7 +165,7 @@ export class Game {
   buffs(): { def: Passive; lv: number }[] { return this.buffList.map((b) => ({ def: { id: 'buff:' + b.name, name: b.name, desc: () => b.name, mods: b.mods }, lv: 1 })); }
   addBuff(name: string, sec: number, mods: StatMods) { this.buffList = this.buffList.filter((b) => b.name !== name); this.buffList.push({ name, left: sec, mods }); }
   canTalk() { return !this.busy && !this.halt && !this.cine.on && (this.mode === 'sail' || this.mode === 'harbor' || (this.mode === 'cast' && this.angling.phase === 'aim')); }
-  subtitle(l: { who?: string; text: string }[], sec?: number) { void this.ui.subtitle(l, sec); }
+  subtitle(l: { who?: string; text: string }[], sec?: number): Promise<void> { return this.ui.subtitle(l, sec); }
   seaMusic(): MusicScene { return this.sailing.party ? 'afterparty' : 'sail'; }
   taught(_t: Tech) { /* 熟悉度由结算写入 */ }
   /** 天物视图自己听事件，这里只管剧情字幕 */
@@ -200,8 +200,8 @@ export class Game {
     if (live && (this.mode === 'sail' || this.mode === 'cast')) { if (!this.prologue || st.env.s.time < 18.2) st.env.tick(rdt); /* 开场的天色停在晚霞里，等那条大鱼 */ this.progress.tick(rdt); this.apply(this.progress.drain()); for (const b of this.buffList) b.left -= rdt; if (this.buffList.some((b) => b.left <= 0)) this.buffList = this.buffList.filter((b) => b.left > 0); if ((this.autoT += rdt) > 75 && !this.angling.fighting) this.save('auto'); } else if (this.mode === 'harbor' || this.mode === 'title') st.env.tick(0);
     if (this.mode !== 'boot') { this.sync(); } st.world(e, f, rdt); st.life.paused = this.mode !== 'sail';
     switch (this.mode) {
-      case 'sail': this.sailing.frame(f, rdt); break; case 'cast': this.sailing.nature(true); this.sailing.life(f); this.angling.frame(f, rdt); break;
-      case 'harbor': { const b = this.sail.s; st.float({ x: b.x, z: b.z, yaw: b.yaw, speed: 0, roll: 0, steer: 0 }, f.dt, { throttle: 0, sail: 0 }); st.angler.mode = 'idle'; if (this.harbor.view) { this.harbor.frame(f, rdt); if (looking.on) { this.cam.to('talk:look', 0.8); this.cam.portrait(); } else { if (this.cam.mode === 'talk:look') this.cam.to('harbor', 0.8); this.cam.harbor(this.harbor.view, f.t, this.harbor.focus); } } break; }
+      case 'sail': this.sailing.frame(f, rdt); this.mirror('sail'); break; case 'cast': this.sailing.nature(true); this.sailing.life(f); this.angling.frame(f, rdt); if (this.angling.phase === 'aim') this.mirror('cast'); break;
+      case 'harbor': { const b = this.sail.s; st.float({ x: b.x, z: b.z, yaw: b.yaw, speed: 0, roll: 0, steer: 0 }, f.dt, { throttle: 0, sail: 0 }); st.angler.mode = 'idle'; if (this.harbor.view) { this.harbor.frame(f, rdt); if (!this.mirror('harbor')) this.cam.harbor(this.harbor.view, f.t, this.harbor.focus); } break; }
       case 'title': { const b = this.sail.s; st.float({ x: b.x, z: b.z, yaw: b.yaw, speed: 0, roll: 0, steer: 0 }, f.dt, { throttle: 0, sail: 0 }); st.angler.mode = 'sit'; this.titleCam(f.t); break; }
       case 'cine': this.cine.frame(f, rdt); break; case 'photo': this.photo.frame(rdt); break;
     }
@@ -209,6 +209,8 @@ export class Game {
     st.engine.camera.updateMatrixWorld(); if (this.mode === 'cast') this.angling.late(rdt); const c = st.engine.camera.position, h = st.seaAt(c.x, c.z); this.under = damp(this.under, c.y < h ? 1 : 0, 9, rdt);
     this.audio.ambient(e, { speed: this.mode === 'sail' ? Math.abs(this.sail.s.speed) / Math.max(4, this.sail.vmax) : 0, under: this.under, shore: clamp(1 - st.depthAt(c.x, c.z) / 14), wave: clamp(e.wind / 22) }); this.ui.tick(rdt); this.story.pump(); this.input.flush(); this.ui.touch.act = null;
   }
+  /** 参赛证开着：镜头转到主角正脸；合上再推回 back 那个机位。海上、港里都能改样子 */
+  private mirror(back: string) { if (looking.on) { this.cam.to('talk:look', 0.8); this.cam.portrait(); } else if (this.cam.mode === 'talk:look') this.cam.to(back, 0.8); return looking.on; }
   private hushT = 0;
   /** 灯火与水纹跟拍。没有声音的设备上（建不出音频、还没点过屏）也给一口很慢的呼吸，世界不会死掉；减弱动态时起伏减半 */
   private pulse(rdt: number) {
@@ -225,9 +227,9 @@ export class Game {
     const s = this.progress.s, st = this.st, g = this.story, A = this.angling, seed = s.seed; await this.ui.fade(1, 0); this.sail.place(s.pos.x, s.pos.z, s.pos.yaw); st.env.setTime(17); st.env.setWeather('clear', 0); this.settle(); this.cam.snap(); this.mode = 'cast'; A.tutor.reset(); A.enter(); A.depth = 3; let done = false; const P = createPrologue(), mk = (sp: string, len: number): FishInstance => ({ ...makeFish(SPECIES_MAP.get(sp)!, new Rng(seed + P.nth), { region: 'sunny', len, mood: null }), gold: undefined, scar: undefined }) as FishInstance, dorado = () => mk('mahi', 1.15);
     this.nextFish = () => { const n = P.next(); return { fish: mk(n.sp, n.len), wait: n.wait }; };
     A.extra = { chain: () => [dorado()], assist: 1.6 };
-    A.onEvent = (e, sim) => { const sp = sim.state.fish.sp.id; if (e.k === 'bite' && e.state === 'take' && P.nth === 1) g.sub('opening_bite'); if (e.k === 'landed' && sp === 'sardine') { g.sub('opening_sardine'); P.over('landed'); } if (e.k === 'baitStolen') P.over('stolen'); if (e.k === 'break' && sp === 'sardine' && P.nth >= 2) g.sub('opening_hold', { always: true }); if (e.k === 'predator') g.sub('opening_shadow'); if (sp === 'mahi' && e.k === 'act') { const m = e.tech; if (m === 'give' || m === 'pump') g.sub('opening_give'); if (m === 'bow') g.sub('opening_bow'); } };
+    A.onEvent = (e, sim) => { const sp = sim.state.fish.sp.id; if (e.k === 'bite' && e.state === 'take' && P.nth === 1) g.sub('opening_bite', { now: true }); if (e.k === 'landed' && sp === 'sardine') { g.sub('opening_sardine'); P.over('landed'); } if (e.k === 'baitStolen') P.over('stolen'); if (e.k === 'break' && sp === 'sardine' && P.nth >= 2) g.sub('opening_hold', { always: true, now: true }); if (e.k === 'predator') g.sub('opening_shadow', { now: true }); if (sp === 'mahi' && e.k === 'act') { const m = e.tech; if (m === 'give' || m === 'pump') g.sub('opening_give', { now: true }); if (m === 'bow') g.sub('opening_bow', { now: true }); } };
     let T = 0; A.script = (sim, dt) => { const F = sim.state; if (done || F.fish.sp.id !== 'mahi') return; T += dt; if (F.phase === 'broken' || F.phase === 'landing' || F.phase === 'done' || (T > 55 && F.phase === 'fight')) { done = true; void this.openingEnd({ x: F.fish.x, z: F.fish.z, yaw: F.fish.yaw }, { sp: 'mahi', len: F.fish.inst.len }); } };
-    await this.ui.fade(0, 2.2); g.sub('opening_radio');
+    await this.ui.fade(0, 2.2); g.sub('opening_radio', { tail: () => this.mode === 'cast' && A.phase === 'aim' && P.nth <= 1 });
   }
   private async openingEnd(at: { x: number; z: number; yaw: number }, small: { sp: string; len: number }) {
     const A = this.angling, r = A.sim!.result(); this.nextFish = null; A.onEvent = A.script = null; A.extra = null; const b = A.sim!.state.boat; this.sail.place(b.x, b.z, b.yaw); this.cam.grab(); A.drop(); this.timeScale = 1; this.mode = 'cine'; this.ui.mode('cine'); this.input.setMode('none'); void this.ui.subtitle([]); await this.cine.opening(at, small);

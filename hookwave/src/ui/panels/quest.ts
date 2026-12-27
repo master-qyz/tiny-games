@@ -1,87 +1,121 @@
-// 任务簿与委托板。
-import type { RegionId } from '../../core/types';
-import { TECH_INFO } from '../../core/types';
+// Quests：一张贴在返送音箱上的歌单。做完的划掉，手上这首在原地展开，托你办事的人站在音箱旁边。
+// 揽下的 Gigs 也在这儿（quest-board.ts 画传单）。这里还放着几样公用的：这件事去哪儿 destOf、带我去 goButton、报酬 rewardChips、条件签 conds。
+import type { RegionId, TimeSlot, WeatherId } from '../../core/types';
 import type { Contract, QuestView } from '../../sim/progress/api';
-import { MOOD_INFO } from '../../sim/fight/api';
-import { CONTRACT_MAX, contractNeed } from '../../sim/progress';
+import type { Mood } from '../../sim/fight/api';
+import type { QuestDef } from '../../data/quests/types';
+import { contractNeed } from '../../sim/progress';
+import { stars as starOf } from '../../sim/progress/economy';
 import { registry } from '../../sim/build';
-import { CLANS } from '../../data/clans';
 import { NPCS } from '../../data/npcs';
 import { CHAPTERS, MAIN, QUESTS, chapterOf, homeAt, npcAt, sameHarbor } from '../../data/quests';
 import { REGIONS, isleUp } from '../../data/regions';
 import { SHIPS, type ShipId } from '../../data/ids';
 import { SOULS } from '../../data/souls';
-import { SPECIES_MAP } from '../../data/species';
 import { SLOT_NAME, WEATHER_NAME } from '../../world/env';
-import { cn, h, lenText, num } from '../dom';
-import { blank, btn, chip, matLabel } from '../dom-kit';
+import { P as plural, T, list as listOf, t } from '../../i18n';
+import { h, lenText, num, svg } from '../dom';
+import { btn, chip, gl, matLabel, rich } from '../dom-kit';
 import { registerPanel } from '../dom-panel';
 import { icon } from '../icons';
 import type { PanelCtx } from '../api';
-import { type Kid, act, face, hoursText, keeper, npcName, panelWorld, popKey, regionName, tierText, refocus } from './shared';
+import { personSvg } from '../portrait';
+import { type Kid, act, face, hoursText, npcName, panelWorld, real, redraw, regionName, refocus, tierText } from './shared';
+import { gigs } from './quest-board';
 import './quest.css';
 
 export interface Dest { region: RegionId; x?: number; z?: number; zone?: string; harbor?: string; name: string }
-const harborAt = (region: RegionId, harbor: string): Dest => { const i = REGIONS[region].islands.find((x) => x.id === harbor || (x.harbor && sameHarbor(x.id, harbor))); return { region, harbor: i?.id ?? harbor, x: i?.x, z: i?.z, name: i?.harbor?.name ?? i?.name ?? '港口' }; };
+const harborAt = (region: RegionId, harbor: string): Dest => { const i = REGIONS[region].islands.find((x) => x.id === harbor || (x.harbor && sameHarbor(x.id, harbor))); return { region, harbor: i?.id ?? harbor, x: i?.x, z: i?.z, name: i?.harbor?.name ?? i?.name ?? regionName(region) }; };
 /** 这件事下一步该去哪 */
 export function destOf(c: PanelCtx, q: QuestView): Dest | null {
-  const st = q.def.steps[q.step], who = q.state === 'open' || q.state === 'ready' ? q.def.giver : st?.goal.g === 'talk' ? st.goal.npc : undefined;
-  if (who && NPCS[who]) { const at = npcAt(NPCS[who]!, c.progress.s.flags); if (at) return harborAt(at.region, at.harbor); }
-  const a = q.at; if (!a || q.away) return null; if (a.harbor && !sameHarbor(a.harbor, 'home') && !isleUp(a.region, a.harbor, c.progress.s.flags)) return null; if (a.harbor) { const o = sameHarbor(a.harbor, 'home') ? homeAt(c.progress.s.flags) : { region: a.region, harbor: a.harbor }; return harborAt(o.region, o.harbor); } const zid = st?.at?.zone, z = REGIONS[a.region].zones.find((o) => o.id === zid) ?? (a.x === undefined ? undefined : REGIONS[a.region].zones.find((o) => Math.hypot(o.x - a.x!, o.z - a.z!) < 1)); return { region: a.region, x: a.x ?? z?.x, z: a.z ?? z?.z, zone: z?.id, name: z?.name ?? regionName(a.region) };
+  const st = q.def.steps[q.step], F = c.progress.s.flags, who = q.state === 'open' || q.state === 'ready' ? q.def.giver : st?.goal.g === 'talk' ? st.goal.npc : undefined;
+  if (who && NPCS[who]) { const at = npcAt(NPCS[who]!, F); if (at) return harborAt(at.region, at.harbor); }
+  const a = q.at; if (!a || q.away) return null; const home = sameHarbor(a.harbor, 'home');
+  if (a.harbor) { if (!home && !isleUp(a.region, a.harbor, F)) return null; const o = home ? homeAt(F) : { region: a.region, harbor: a.harbor }; return harborAt(o.region, o.harbor); }
+  const Z = REGIONS[a.region].zones, z = Z.find((o) => o.id === st?.at?.zone) ?? (a.x === undefined ? undefined : Z.find((o) => Math.hypot(o.x - a.x!, o.z - a.z!) < 1));
+  return { region: a.region, x: a.x ?? z?.x, z: a.z ?? z?.z, zone: z?.id, name: z?.name ?? regionName(a.region) };
 }
-/** 「带我去」：同海自动航行，异海启程；已经在那儿就不出按钮 */
+/** 「×3」：标题字体里的乘号太小，单独用正文体写 */
+export const times = (n: number): Kid => [h('i.ql-tx', null, '×'), num(n)];
+export const busyNow = () => (panelWorld().canSail === false ? t("You can't sail right now") : null);
+/** 「带我去」：同海自动航行，异海启程；已经在那儿就写一句话。目的地写在钮的第二行，动词不跟地名拼 */
 export function goButton(c: PanelCtx, d: Dest | null, id = 'go'): HTMLElement | null {
-  if (!d) return null; const s = c.progress.s, busy = panelWorld().canSail === false ? '眼下走不开' : null;
-  if (d.region !== s.region) return btn(`启程去${regionName(d.region)}`, () => act(c, `travel:${d.region}${d.harbor && s.flags['sea:' + d.region] ? ':' + d.harbor : ''}`), { id, icon: 'sail', kind: 'main', off: busy ?? (s.unlocked.includes(d.region) ? null : '那片海还没开') });
-  if (d.harbor && sameHarbor(s.docked, d.harbor)) return h('span.dim.here', null, `就在${d.name}，下船走两步`); if (d.harbor) return btn(`驶向${d.name}`, () => act(c, `dock:${d.harbor}`), { id, icon: 'sail', kind: 'main', off: busy }); if (d.x === undefined) return null;
-  return btn(`自动航行到${d.name}`, () => act(c, `goto:${Math.round(d.x!)},${Math.round(d.z!)}`), { id, icon: 'sail', kind: 'main', off: busy });
+  if (!d) return null; const s = c.progress.s, off = busyNow(), go = (a: string, text: string, why: string | null = off) => btn(text, () => act(c, a), { id, icon: 'sail', kind: 'main', note: d.name, off: why });
+  if (d.region !== s.region) return btn(t('Set course'), () => act(c, `travel:${d.region}${d.harbor && s.flags['sea:' + d.region] ? ':' + d.harbor : ''}`), { id, icon: 'sail', kind: 'main', note: regionName(d.region), off: off ?? (s.unlocked.includes(d.region) ? null : t('That stop is not open yet')) });
+  if (d.harbor && sameHarbor(s.docked, d.harbor)) return h('span.ql-here', null, icon('anchor'), t('You are docked right here')); if (d.harbor) return go(`dock:${d.harbor}`, t('Sail there')); if (d.x === undefined) return null;
+  return go(`goto:${Math.round(d.x!)},${Math.round(d.z!)}`, t('Sail there'));
 }
 export function rewardChips(r: { coin?: number; xp?: number; pearl?: number; items?: Record<string, number>; mats?: Partial<Record<string, number>>; bait?: Record<string, number>; unlock?: RegionId; ship?: string; soul?: string }): Kid[] {
-  const o: Kid[] = []; if (r.coin) o.push(h('span', null, icon('coin'), num(r.coin))); if (r.xp) o.push(h('span', null, icon('star'), `${num(r.xp)} 经验`)); if (r.pearl) o.push(h('span', null, icon('pearl'), `${r.pearl}`));
-  for (const [k, n] of Object.entries(r.mats ?? {})) o.push(h('span', null, `${matLabel(k as never)} ×${n}`)); for (const [k, n] of Object.entries({ ...r.items, ...r.bait })) { const nm = registry.gear.get(k)?.name ?? registry.baits.get(k)?.name; if (nm) o.push(h('span', null, nm, n > 1 && ` ×${n}`)); }
-  if (r.soul) o.push(h('span', null, `鱼魄「${SOULS[r.soul]?.name ?? ''}」`)); if (r.ship && r.ship in SHIPS) o.push(h('span.big', null, `新船「${SHIPS[r.ship as ShipId].name}」`)); if (r.unlock) o.push(h('span.big', null, `航路：${regionName(r.unlock)}`)); return o;
+  const o: Kid[] = [], one = (...k: Kid[]) => o.push(h('span.ql-rw', null, ...k)), many = (name: string, n: number) => one(n > 1 ? T`${name} ×${n}` : name);
+  if (r.unlock) o.push(h('span.ql-rw.big', null, T`New stop: ${regionName(r.unlock)}`)); if (r.ship && r.ship in SHIPS) o.push(h('span.ql-rw.big', null, T`New boat: ${SHIPS[r.ship as ShipId].name}`)); if (r.soul) o.push(h('span.ql-rw.big', null, T`Sample: ${SOULS[r.soul]?.name ?? ''}`));
+  if (r.coin) one(gl('clam'), num(r.coin)); if (r.pearl) one(gl('pearl'), num(r.pearl)); if (r.xp) one(T`${num(r.xp)} XP`);
+  for (const [k, n] of Object.entries(r.mats ?? {})) if (n) many(matLabel(k as never), n); for (const [k, n] of Object.entries({ ...r.items, ...r.bait })) { const nm = registry.gear.get(k)?.name ?? registry.baits.get(k)?.name; if (nm) many(nm, n); } return o;
 }
+
+// ───── 条件签 ─────
+/** 要哪种脾气的鱼。一种一整句，不拿脾气名去拼 */
+const MOOD_ASK: Record<Mood, string> = { lie: t('Wild ones only'), jing: t('Jumpy ones only'), chen: t('Heavy ones only'), ao: t('Proud ones only'), juan: t('Sleepy ones only') };
+type Want = Partial<Contract['want']> & { sizeMin?: number };
+export function conds(w: Want): string[] {
+  const o: string[] = [], add = (ok: unknown, f: () => string) => { if (ok) o.push(f()); };
+  add(w.tierMin, () => T`${tierText(w.tierMin!)} or higher`); add(w.sizeMin, () => T`${lenText(w.sizeMin!)} or longer`); add(w.sizeMax, () => T`No longer than ${lenText(w.sizeMax!)}`); add(w.qualityMin, () => T`Quality ${w.qualityMin!} or better, ${starOf(w.qualityMin!)} stars`);
+  add(w.chainMin, () => T`A chain of ${w.chainMin!} or more`); add(w.rings, () => T`A chain of exactly ${w.rings!}`); add(w.ringsMin, () => T`A chain of ${w.ringsMin!} or more`); add(w.mood && w.mood in MOOD_ASK, () => MOOD_ASK[w.mood as Mood]);
+  add(w.big, () => t('XXL only')); add(w.gold, () => t('Golden only')); add(w.scar, () => t('One with a Grudge')); add(w.slot, () => SLOT_NAME[w.slot as TimeSlot]); add(w.hours, () => hoursText(...w.hours!)); add(w.weather, () => listOf((w.weather as WeatherId[]).map((x) => WEATHER_NAME[x]), 'or'));
+  add(w.noMiss, () => t('Zero misses')); add(w.noSkill, () => t('No skills')); add(w.hpMin, () => T`Keep Line above ${Math.round(w.hpMin! * 100)}%`); add(w.within, () => T`In ${w.within!} s or less`); add(w.atLeast, () => T`Hold on for ${w.atLeast!} s`);
+  add(w.early, () => plural(w.early!, '{0} CALLED IT!', '{0} CALLED IT!')); add(w.songs, () => plural(w.songs!, 'Play {0} Riff', 'Play {0} Riffs')); add(w.strings, () => plural(w.strings!, 'Answer {0} full combo', 'Answer {0} full combos')); return o;
+}
+const needs = (g: Want & { g: string }): string[] => (g.g === 'catch' || g.g === 'free' || g.g === 'go' || g.g === 'watch' ? conds(g) : []);
 
 /** 主线空档：说清楚差什么 */
-const waitFor = (lv: number, done: readonly string[]) => { const nx = MAIN.find((q) => !done.includes(q.id)); return !nx ? '主线走到头了。海还在' : nx.need?.level && nx.need.level > lv ? `下一件事要等你到 ${nx.need.level} 级。先去钓鱼` : '还没到时候。出海走走，自会有人找你'; };
-registerPanel('quest', (c) => {
-  const P = c.progress; let tab = '', sel = typeof c.arg === 'string' ? c.arg : ''; c.title('任务簿', '记着，省得海忘了');
-  const list = () => P.quests(), of = (k: string): QuestView[] => { const q = list(); return k === 'main' ? q.filter((x) => x.def.kind === 'main' && x.state !== 'done') : k === 'side' ? q.filter((x) => x.def.kind === 'side' && x.state !== 'done').sort((a, b) => ORD[a.state] - ORD[b.state]) : q.filter((x) => x.state === 'done'); };
-  const ORD = { ready: 0, active: 1, open: 2, done: 3 } as const, draw = () => { const top = Array.from(c.body.querySelectorAll('.scroll')).map((e) => e.scrollTop); c.body.replaceChildren(tab === 'board' ? h('div.scroll.bd-w', null, slips(c, true, draw)) : body()); c.body.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = top[i] ?? 0; }); refocus(c); };
-  function body() {
-    if (tab === 'done') { const ids = new Set(P.s.done), all = QUESTS.filter((q) => ids.has(q.id)); return h('div.scroll.qd', null, all.length ? CHAPTERS.filter((k) => all.some((q) => q.chapter === k.n)).map((k) => h('section', null, h('h4.brush', null, k.name.replace(/^第.章 /, ''), h('small', null, `${k.sub}　${k.verse}`)), h('p', null, all.filter((q) => q.chapter === k.n).map((q) => h('span', { class: q.kind }, q.name))))) : blank('一件都还没了结。先钓鱼')); }
-    const L = of(tab), tr = P.tracked(); if (!L.some((q) => q.def.id === sel)) sel = L.find((q) => q.def.id === tr?.def.id)?.def.id ?? L[0]?.def.id ?? ''; const q = L.find((x) => x.def.id === sel), ch = CHAPTERS[chapterOf(P.s.flags) - 1]!;
-    return h('div.cols.qs', null, h('div.scroll', null, tab === 'main' && h('div.qs-c', null, h('small', null, ch.name.split(' ')[0]!), h('h4.brush', null, ch.name.split(' ')[1]!), h('p', null, `「${ch.verse}」`)), L.length ? h('div.rows', null, L.map((x) => h('button.row', { class: sel === x.def.id ? 'on' : '', 'data-f': x.def.id, 'data-first': sel === x.def.id, onclick: () => { sel = x.def.id; draw(); } }, h('div.lead', null, x.def.giver ? face(x.def.giver) : icon('quest')), h('div', null, h('div.nm', null, x.def.name, x.state === 'ready' && chip('可交差', { fill: true }), x.state === 'open' && chip('还没接'), tr?.def.id === x.def.id && h('i.trk', { title: '追踪中' }, icon('pin'))), h('div.nt', null, x.state === 'open' && !x.away ? `${npcName(x.def.giver)}有话说` : x.text)), h('div.rt', null, h('small.dim', null, regionName(destOf(c, x)?.region ?? x.def.region)))))) : blank(tab === 'main' ? waitFor(P.s.lv, P.s.done) : '眼下没人托你办事。各港转转，头上有墨点的就是')), h('div.scroll', null, q ? detail(q, tr?.def.id === q.def.id) : null));
-  }
-  function detail(q: QuestView, tr: boolean): Kid {
-    const d = q.def, dest = destOf(c, q), R = rewardChips(d.reward), off = P.can({ c: 'drop', id: d.id });
-    return [h('h3.nmb', null, d.name, h('small', null, d.line ?? (d.kind === 'main' ? '主线' : '支线'), '　', regionName(d.region))), d.intro?.length && q.state !== 'open' && h('p.qs-q', null, d.intro.filter((l) => l.who && l.who !== 'you' && !l.if).slice(0, 1).map((l) => [h('small', null, npcName(l.who)), l.text])),
-      q.state === 'open' ? h('p.note.sea', { style: { marginTop: '1.2rem' } }, q.away ? q.away + '。' : `去${dest?.name ?? '港里'}找${npcName(d.giver)}，把事情问清楚。`) : h('ol.qs-s', null, d.steps.map((s, i) => { const past = i < q.step || q.state === 'ready', now = i === q.step && q.state === 'active'; return h('li', { class: past ? 'past' : now ? 'now' : 'later' }, h('i', null, past && icon('check')), h('div', null, h('p', null, past || now || i === q.step + 1 ? s.text : '……'), now && q.prog.map(([a, b]) => b > 1 && h('div.qs-b', null, h('span', null, h('u', { style: { width: `${Math.min(1, a / b) * 100}%` } })), h('b.n', null, `${num(a)} / ${num(b)}`))), now && need(s.goal as never), now && q.away && h('p.dim', null, q.away))); }), q.state === 'ready' && d.giver && h('li.now', null, h('i'), h('div', null, h('p', null, q.away ?? `回去找${npcName(d.giver)}交差`)))),
-      R.length > 0 && [h('span.lab', null, '谢礼'), h('div.rw', null, R)], dest && h('p.qs-w', null, icon('pin'), `${regionName(dest.region)}　${dest.name}`),
-      h('div.btns.stick', null, q.state !== 'open' && btn(tr ? '不追踪' : '追踪', () => { if (c.run({ c: 'track', id: tr ? null : d.id })) draw(); }, { id: 'track', icon: 'pin' }), dest && btn('海图上看', () => c.ui.open('chart', dest), { id: 'map', kind: 'quiet' }), !off && btn('放下', async () => { if (await c.confirm({ title: `放下「${d.name}」？`, text: '进度会清掉。想起来了再去找他接。', ok: '放下', danger: true })) { if (c.run({ c: 'drop', id: d.id })) draw(); } }, { id: 'drop', kind: 'quiet' }), goButton(c, dest))];
-  }
-  const badge = (k: string) => of(k).some((q) => q.state === 'ready') || undefined;
-  c.tabs([{ id: 'main', name: '主线', badge: badge('main') }, { id: 'side', name: '支线', badge: badge('side') }, { id: 'board', name: '委托', badge: P.s.board.some((b) => b.taken && b.prog >= contractNeed(b.want)) || undefined }, { id: 'done', name: '已了' }], (id) => { tab = id; draw(); }, sel === 'board' ? 'board' : list().find((q) => q.def.id === sel)?.def.kind ?? 'main');
-  return { size: 'full', refresh: draw, key: (k) => popKey(c, k) };
-});
-/** 目标里不那么显眼的条件，写成签条 */
-type Want = Partial<Contract['want']> & { sizeMin?: number };
-function conds(w: Want): string[] {
-  const o: string[] = []; if (w.tierMin) o.push(`${tierText(w.tierMin)}以上`); if (w.sizeMin) o.push(`${lenText(w.sizeMin)}以上`); if (w.sizeMax) o.push(`不过 ${lenText(w.sizeMax)}`); if (w.qualityMin) o.push(`品相 ${w.qualityMin} 以上`); if (w.chainMin) o.push(`${cn(w.chainMin)}环以上`); if (w.rings) o.push(`恰好${cn(w.rings)}环`); if (w.ringsMin) o.push(`${cn(w.ringsMin)}环以上`);
-  if (w.mood && w.mood in MOOD_INFO) o.push(`性子${MOOD_INFO[w.mood as keyof typeof MOOD_INFO].ch}的`); if (w.big) o.push('巨物'); if (w.gold) o.push('金鳞'); if (w.scar) o.push('老相识'); if (w.slot) o.push(SLOT_NAME[w.slot]); if (w.hours) o.push(hoursText(...w.hours)); if (w.weather) o.push(w.weather.map((x) => WEATHER_NAME[x]).join('或'));
-  if (w.noMiss) o.push('不失手'); if (w.noSkill) o.push('不用技能'); if (w.hpMin) o.push(`弦韧不低于 ${Math.round(w.hpMin * 100)}%`); if (w.within) o.push(`${w.within} 秒内`); if (w.atLeast) o.push(`撑够 ${w.atLeast} 秒`); if (w.early) o.push(`先机 ${w.early} 次`); if (w.songs) o.push(`奏曲 ${w.songs} 次`); if (w.strings) o.push(`拆完 ${w.strings} 串连段`); return o;
-}
-const need = (g: Want & { g: string }) => { const o = g.g === 'catch' || g.g === 'free' || g.g === 'go' || g.g === 'watch' ? conds(g) : []; return o.length ? h('div.cd', null, o.map((t) => chip(t))) : null; };
+const waitFor = (lv: number, done: readonly string[]) => { const nx = MAIN.find((q) => !done.includes(q.id)); return !nx ? t('That was the last song. The sea is still open.') : nx.need?.level && nx.need.level > lv ? T`The next one starts at level ${nx.need.level}. Go catch something.` : t('Nothing yet. Head out, and somebody will come and find you.'); };
+const ORD = { ready: 0, active: 1, open: 2, done: 3 } as const;
 
-/** 委托：一张张纸条钉在板上。mine 只看已揽的 */
-function slips(c: PanelCtx, mine: boolean, draw: () => void): Kid {
-  const P = c.progress, B = P.s.board.filter((b) => !mine || b.taken); if (!B.length) return blank(mine ? '手上没有委托。去委托板揭一张' : '板子空了，明早再来');
-  return h('div.bd-g', null, B.map((b, i) => { const n = contractNeed(b.want), done = b.taken && b.prog >= n, left = b.expire - P.s.day, sp = b.want.sp ? SPECIES_MAP.get(b.want.sp) : undefined, what = b.want.n > 0 ? `${sp?.name ?? (b.want.clan ? CLANS[b.want.clan as keyof typeof CLANS]?.name : '随便什么鱼')} ${b.want.n} 条` : `${TECH_INFO[b.want.tech!]?.name ?? ''} ${b.want.techN ?? 1} 次`, off = P.can({ c: b.taken ? 'turnin' : 'accept', id: b.id });
-    return h('article', { class: `${b.taken ? 'mine' : ''} ${done ? 'done' : ''}`, style: { rotate: `${[-0.5, 0.35, -0.2, 0.55, 0.15, -0.4][i % 6]}deg` } }, h('i.nail'), h('header', null, face(b.giver), h('div', null, h('b', null, npcName(b.giver)), h('small', null, `${regionName(b.region)}　${left <= 0 ? '今天到期' : `还有 ${left} 天`}`))), h('p', null, b.text), h('div.cd', null, chip(what, { col: 'var(--sea)' }), b.want.tech && b.want.n > 0 && chip(`用${TECH_INFO[b.want.tech].name}`), conds(b.want).map((t) => chip(t))),
-      b.taken && h('div.qs-b', null, h('span', null, h('u', { style: { width: `${Math.min(1, b.prog / n) * 100}%` } })), h('b.n', null, `${Math.min(b.prog, n)} / ${n}`)), h('footer', null, h('div.rw', null, rewardChips(b.reward as never)), done ? btn('交付', () => { if (c.run({ c: 'turnin', id: b.id })) { c.audio.play('ui.coin'); draw(); } }, { kind: 'main', id: 'b' + b.id, off }) : b.taken ? btn('撕了', async () => { if (await c.confirm({ title: '不干了？', text: '撕了就没了，对方会记两天。', ok: '撕' }) && c.run({ c: 'drop', id: b.id })) draw(); }, { kind: 'quiet', id: 'b' + b.id }) : btn('揽下', () => { if (c.run({ c: 'accept', id: b.id })) draw(); }, { id: 'b' + b.id, off }))); }));
-}
-registerPanel('board', (c) => {
-  const P = c.progress; c.title('委托板', '谁都能贴，谁都能揭');
-  const draw = () => { const t = c.body.scrollTop, k = P.price('refreshBoard')?.coin ?? 0; c.body.replaceChildren(h('div.bd-h', null, keeper(c, 'quill', ['字写得丑的，鱼要得急。', '揭之前看看日子。', '这张我替他改过三个错字。'][P.s.day % 3])), slips(c, false, draw) as HTMLElement); c.body.scrollTop = t; c.foot.replaceChildren(h('div.foot-l', null, `手上 ${P.s.board.filter((b) => b.taken).length} / ${CONTRACT_MAX} 份`), btn('换一批', () => { if (c.run({ c: 'refreshBoard' })) draw(); }, { id: 'refresh', icon: 'rotate', note: k ? `${num(k)} 铜钱` : '今天头一次，不收钱', off: P.can({ c: 'refreshBoard' }) })); refocus(c); };
-  draw(); return { size: 'full', refresh: draw, key: (k) => popKey(c, k) };
+/** 音箱网罩后面的两只纸盆：整块布景 */
+const cab = () => h('div.ql-cab', { 'aria-hidden': true }, svg('<svg viewBox="0 0 400 400"><circle cx="200" cy="200" r="196" class="a"/><circle cx="200" cy="200" r="168" class="b"/><circle cx="200" cy="200" r="120" class="c"/><circle cx="200" cy="200" r="62" class="d"/></svg>'), svg('<svg viewBox="0 0 400 400"><circle cx="200" cy="200" r="196" class="a"/><circle cx="200" cy="200" r="168" class="b"/><circle cx="200" cy="200" r="120" class="c"/><circle cx="200" cy="200" r="62" class="d"/></svg>'), h('i.ql-gr'), h('i.ql-hw.tt', null, 'HOOKWAVE'));
+
+registerPanel('quest', (c) => {
+  const P = c.progress; let tab = '', sel = typeof c.arg === 'string' ? c.arg : ''; c.title(t('Quests'), t('Cross them off as you go'));
+  const of = (k: string): QuestView[] => { const q = P.quests(); return k === 'main' ? q.filter((x) => x.def.kind === 'main' && x.state !== 'done') : q.filter((x) => x.def.kind === 'side' && x.state !== 'done').sort((a, b) => ORD[a.state] - ORD[b.state]); };
+  const sheet = (...k: Kid[]) => h('div.ql-sh.on-foam', null, h('i.tp.a'), h('i.tp.b'), h('i.tp.c'), h('div.scroll', null, ...k));
+  const paint = () => {
+    c.foot.replaceChildren(); let q: QuestView | undefined;
+    if (tab === 'board') { redraw(c, h('div.ql', null, cab(), h('div.scroll.ql-gg', null, gigs(c, true, paint)))); refocus(c); return; }
+    if (tab !== 'done') { const L = of(tab), tr = P.tracked(); if (!L.some((x) => x.def.id === sel)) sel = (L.find((x) => x.def.id === tr?.def.id) ?? L[0])?.def.id ?? ''; q = L.find((x) => x.def.id === sel); }
+    redraw(c, h('div.ql', { class: q ? '' : 'solo' }, cab(), tab === 'done' ? past() : tab === 'main' ? story() : side(), q && who(q))); if (q) foot(q); refocus(c);
+  };
+  /** 一首歌。选中的在原地展开成分步 */
+  const song = (q: QuestView, no: Kid) => {
+    const on = q.def.id === sel, tr = P.tracked()?.def.id === q.def.id; return h('li', { class: `${q.state} ${on ? 'on' : ''}` }, h('button.ql-s', { 'data-f': q.def.id, 'data-first': on, onclick: () => { sel = q.def.id; c.string.pluck(0.3, 0.8); paint(); } }, h('i.no', null, no), h('b.tt', null, q.def.name), tr && h('span.ql-tr', { title: t('Pinned to your screen') }, icon('pin')), q.state === 'ready' && h('span.ql-ok.tt', null, t('DONE! Tell them|~quest')), q.state === 'open' && !on && h('span.ql-new', null, t('Has not started'))), on && steps(q));
+  };
+  const steps = (q: QuestView) => {
+    const d = q.def; if (q.state === 'open') return h('p.ql-go', null, q.away ?? T`Go and talk to ${npcName(d.giver)}. That is how it starts.`);
+    return h('ol.ql-st', null, d.steps.map((s, i) => { const past = i < q.step || q.state === 'ready', now = i === q.step && q.state === 'active'; if (!past && !now && i > q.step + 1) return null; const w = now ? needs(s.goal as never) : [];
+      return h('li', { class: past ? 'past' : now ? 'now' : 'next' }, h('i', null, past ? icon('check') : ''), h('div', null, h('p', null, past || now ? rich(s.text) : t('And then something else')), now && q.prog.map(([a, b]) => b > 1 && h('div.ql-n', null, h('span', null, h('i', { style: { width: `${Math.min(1, a / b) * 100}%` } })), h('b.tt.n', null, `${num(a)}/${num(b)}`))), w.length > 0 && h('div.ql-w', null, w.map((x) => chip(x))), now && q.away && h('p.sm', null, q.away))); }),
+      q.state === 'ready' && d.giver && h('li.now', null, h('i'), h('div', null, h('p', null, q.away ?? T`Go back and tell ${npcName(d.giver)}.`))));
+  };
+  function story() {
+    const n = chapterOf(P.s.flags), ch = CHAPTERS[n - 1]!, L = of('main'), all = MAIN.filter((q) => q.chapter === n), done = all.filter((q) => P.s.done.includes(q.id)), more = Math.max(0, all.length - done.length - L.filter((x) => x.def.chapter === n).length);
+    return sheet(h('header.ql-h', null, h('span.lb', null, T`Chapter ${n}`), h('h3.tt', null, ch.name), h('p', null, ch.verse)), h('ol.ql-l', null, done.map((q, i) => h('li.cut', null, h('div.ql-s', null, h('i.no', null, String(i + 1)), h('b.tt', null, h('s', null, q.name))))), L.map((q, i) => song(q, String(done.length + i + 1))), !L.length && h('li', null, h('p.ql-go', null, waitFor(P.s.lv, P.s.done))), Array.from({ length: Math.min(3, more) }, (_, i) => h('li.hid', { 'aria-label': t('Not on the list yet') }, h('div.ql-s', null, h('i.no', null, String(done.length + L.length + i + 1)), h('u', { style: { width: `${[62, 44, 54][i]}%` } }))))));
+  }
+  function side() {
+    const L = of('side'), mine = L.filter((q) => q.state !== 'open'), open = L.filter((q) => q.state === 'open'), put = (q: QuestView) => song(q, q.def.giver ? face(q.def.giver) : icon('quest'));
+    return sheet(!L.length ? [h('header.ql-h', null, h('h3.tt', null, t('Nobody needs a hand right now'))), h('p.ql-go', null, t('Walk around the harbors. Anyone with a mark over their head has something for you.'))] : [mine.length > 0 && [h('header.ql-h.sm', null, h('h3.tt', null, t('Playing now'))), h('ol.ql-l.f', null, mine.map(put))], open.length > 0 && [h('header.ql-h.sm', null, h('h3.tt', null, t('Requests'))), h('ol.ql-l.f', null, open.map(put))]]);
+  }
+  function past() {
+    const ids = new Set(P.s.done), all = QUESTS.filter((q) => ids.has(q.id)), row = (q: QuestDef) => h('s', { class: q.kind }, q.name);
+    return sheet(!all.length ? [h('header.ql-h', null, h('h3.tt', null, t('Nothing crossed off yet'))), h('p.ql-go', null, t('Everyone starts with a clean sheet. Go fishing.'))] : [h('header.ql-h.sm', null, h('h3.tt', null, plural(all.length, '{0} song played', '{0} songs played'))), h('div.ql-pa', null, CHAPTERS.filter((k) => all.some((q) => q.chapter === k.n)).map((k) => h('section', null, h('h4.tt', null, h('small', null, T`Chapter ${k.n}`), k.name), h('p', null, all.filter((q) => q.chapter === k.n).map(row)))))]);
+  }
+  /** 右边：托你办事的人，和办成了给什么 */
+  function who(q: QuestView) {
+    const d = q.def, line = d.intro?.find((l) => l.who && l.who !== 'you' && !l.if), id = d.giver ?? line?.who, dest = destOf(c, q), R = rewardChips(d.reward), kind = d.kind === 'main' ? t('Story|~quest tab') : d.line;
+    return h('aside.ql-r', null, id && h('div.ql-b', { 'aria-hidden': true }, svg(personSvg(id, 'calm', { bust: true }))), h('div.ql-q', null, h('h4.tt', null, id ? npcName(id) : d.name), kind && h('p.ql-k', null, kind), line && q.state !== 'open' && h('p.ql-i', null, rich(line.text)), R.length > 0 && [h('span.lb', null, t('What you get')), h('div.ql-rr', null, R)], dest && h('button.ql-at', { 'data-f': 'map', title: t('Show on Chart'), onclick: () => c.ui.open('chart', dest) }, icon('map'), h('span', null, h('b', null, dest.name), dest.name !== regionName(dest.region) && h('small', null, regionName(dest.region))), icon('next')), !P.can({ c: 'drop', id: d.id }) && h('button.ql-x', { 'data-f': 'drop', onclick: () => drop(q) }, t('Drop this one|~quest'))));
+  }
+  async function drop({ def: d }: QuestView) { if (await c.confirm({ title: T`Drop ${d.name}?`, text: t('Your progress on it goes away. You can ask for it again later.'), ok: t('Drop it|~quest'), danger: true }) && c.run({ c: 'drop', id: d.id })) paint(); }
+  function foot(q: QuestView) {
+    const d = q.def, dest = destOf(c, q), tr = P.tracked()?.def.id === d.id;
+    c.foot.replaceChildren(...real(q.state !== 'open' && btn(tr ? t('Unpin|~quest') : t('Pin to screen'), () => { if (c.run({ c: 'track', id: tr ? null : d.id })) paint(); }, { id: 'track', icon: 'pin' }), goButton(c, dest)));
+  }
+  const badge = (k: string) => of(k).some((q) => q.state === 'ready') || undefined, at = QUESTS.find((q) => q.id === sel), alive = P.quests().find((q) => q.def.id === sel);
+  c.tabs([{ id: 'main', name: t('Story|~quest tab'), badge: badge('main') }, { id: 'side', name: t('Requests'), badge: badge('side') }, { id: 'board', name: t('Gigs'), badge: P.s.board.some((b) => b.taken && b.prog >= contractNeed(b.want)) || undefined }, { id: 'done', name: t('Played|~quest tab') }], (id) => { tab = id; paint(); }, sel === 'board' ? 'board' : alive && alive.state !== 'done' ? alive.def.kind : at ? 'done' : 'main');
+  return { size: 'free', veil: 1, refresh: paint };
 });

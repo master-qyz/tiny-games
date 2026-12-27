@@ -3,16 +3,16 @@
 // absorb 决定「底色随水深怎么变」：红光先死，留下绿松石。
 import type { RegionId } from '../../core/types';
 type V = readonly [number, number, number];
-export interface Tune { shal: V; deep: V; lit: number; absorb: V; /** 从 shal 过渡到 deep 的水深（米） */ ramp: readonly [number, number]; /** 浪尖透光的颜色 */ sss: V; /** 倒影强度 */ refl: number }
-const t = (shal: V, deep: V, lit: number, absorb: V, ramp: readonly [number, number], sss: V, refl = 1): Tune => ({ shal, deep, lit, absorb, ramp, sss, refl });
+export interface Tune { shal: V; deep: V; lit: number; absorb: V; /** 从 shal 过渡到 deep 的水深（米） */ ramp: readonly [number, number]; /** 浪尖透光的颜色 */ sss: V; /** 倒影强度 */ refl: number; /** 潟湖：离岸百米内收浪的幅度，兼管压掉反光、让人看见底 */ lagoon: number; /** 几十厘米以下细浪的幅度：低太阳的海里它全变成噪点 */ fine: number }
+const t = (shal: V, deep: V, lit: number, absorb: V, ramp: readonly [number, number], sss: V, refl = 1, lagoon = 0, fine = 1): Tune => ({ shal, deep, lit, absorb, ramp, sss, refl, lagoon, fine });
 export const TUNE: Record<RegionId, Tune> = {
-  sunny: t([0.025, 0.66, 0.68], [0.004, 0.17, 0.43], 1.15, [0.36, 0.05, 0.034], [2.5, 20], [0.05, 0.95, 0.8]),
+  sunny: t([0.025, 0.66, 0.68], [0.004, 0.17, 0.43], 1.15, [0.35, 0.036, 0.022], [2.5, 20], [0.05, 0.95, 0.8], 0.74, 0.62, 0.7),
   stacks: t([0.006, 0.5, 0.27], [0.004, 0.18, 0.21], 0.85, [0.3, 0.045, 0.075], [2.5, 22], [0.05, 0.95, 0.5]),
   ember: t([0.01, 0.46, 0.42], [0.004, 0.085, 0.16], 0.7, [0.32, 0.07, 0.06], [2, 14], [0.05, 0.75, 0.7]),
   rustwater: t([0.012, 0.42, 0.39], [0.006, 0.14, 0.19], 0.55, [0.28, 0.075, 0.075], [2, 16], [0.1, 0.8, 0.6]),
   voltage: t([0.016, 0.21, 0.24], [0.012, 0.075, 0.105], 0.4, [0.3, 0.09, 0.075], [2, 14], [0.12, 0.95, 0.9]),
   neon: t([0.004, 0.09, 0.2], [0.006, 0.007, 0.045], 0.1, [0.24, 0.08, 0.05], [2, 12], [0.02, 0.6, 1]),
-  aurora: t([0.05, 0.62, 0.85], [0.003, 0.06, 0.31], 0.7, [0.42, 0.075, 0.035], [2, 9], [0.12, 0.8, 1]),
+  aurora: t([0.05, 0.62, 0.85], [0.003, 0.06, 0.31], 0.7, [0.42, 0.075, 0.035], [2, 9], [0.12, 0.8, 1], 0.9, 0, 0.35),
   hush: t([0.012, 0.024, 0.034], [0.005, 0.013, 0.021], 0.05, [0.2, 0.1, 0.07], [2, 10], [0.3, 0.7, 1]),
   skysea: t([0.75, 0.78, 0.86], [0.5, 0.6, 0.95], 1, [0.05, 0.04, 0.03], [2, 20], [1, 0.8, 0.8]),
 };

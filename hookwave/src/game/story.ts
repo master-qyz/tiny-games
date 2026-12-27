@@ -34,7 +34,11 @@ export class Story {
   mute = false;
   talk(id: string, o: { always?: boolean; fight?: boolean; after?: () => void } = {}) { if (this.mute || (!o.always && this.seen(id))) return false; const l = say(id); if (!l.length) { o.after?.(); return false; } this.push(async () => { if (!o.always) this.first(id); await this.play(l); o.after?.(); }, o.fight); return true; }
   /** 字幕：不停战 */
-  sub(id: string, o: { always?: boolean; sec?: number } = {}) { if (this.mute || (!o.always && !this.first(id))) return false; const l = this.live(say(id)); if (!l.length) return false; this.g.subtitle(l, o.sec); return true; }
+  /** now：这一句等不得，把排着的都撤了；tail：最后一句轮到时若已不成立就不说（人都抛出去了，别再催他抛） */
+  sub(id: string, o: { always?: boolean; sec?: number; now?: boolean; tail?: () => boolean } = {}) {
+    if (this.mute || (!o.always && !this.first(id))) return false; const l = this.live(say(id)); if (!l.length) return false; if (o.now) void this.g.ui.subtitle([]);
+    const last = o.tail && l.length > 1 ? l.pop()! : null, p = this.g.subtitle(l, o.sec); if (last) void p.then(() => { if (o.tail!()) this.g.subtitle([last], o.sec); }); return true;
+  }
   lines(id: string) { return say(id); }
   live(l: Line[]): { who?: string; text: string }[] { const f = this.flags; return l.filter((x) => !x.if || x.if.split(' ').every((k) => (k[0] === '!' ? !f[k.slice(1)] : !!f[k]))).map((x) => ({ who: x.who, text: x.text })); }
   banner(id: string) { if (this.mute) return false; const b = BANNERS[id]; if (b) this.g.ui.banner(b.title, b.sub, b.kind); return !!b; }
@@ -61,11 +65,13 @@ export class Story {
   fightStart(sp: SpeciesId) { this.phase = 0; if (isLord(sp) || isGiant(sp)) this.meet(sp); }
   /** 海主、天物露面 */
   meet(sp: SpeciesId) { const name = (id: string) => { if (this.banner(id)) this.g.angling.awe = 2.9; }; const k = isGiant(sp) ? 'giant' : 'lord'; this.g.audio.scene(sp === 'atlas' ? 'atlas' : sp === 'crescendo' ? 'crescendo' : k); if (k === 'lord') { if (this.first('first_lord_sign')) { const l = say('first_lord_sign'); if (l.length) this.g.subtitle(this.live(l)); } this.talk('lord_intro_' + sp, { fight: true, after: () => name('lord_' + sp) }) || name('lord_' + sp); } else this.talk('giant_intro_' + sp, { fight: true, after: () => name('giant_' + sp) }) || name('giant_' + sp); }
+  private lesson: Tech | null = null;
   fight(e: FightEvent, s: FightState) {
     const sp = s.fish.sp.id; if (this.g.prologue) return; // 开场有自己的几句，旁人的指点留到之后头一回再遇见时说
     switch (e.k) {
       case 'stage': if (e.stage > 1 && isLord(sp)) this.sub(`lord_phase_${sp}_${e.stage}`); break;
-      case 'tell': if (!e.fake) this.sub('tech_' + (e.tech as Tech)); break;
+      case 'teach': this.lesson = e.tech; break;
+      case 'tell': if (this.lesson) this.lesson = null; else if (!e.fake) this.sub('tech_' + (e.tech as Tech)); break; // 教学条亮着的那一下已经写明白了，老师的话留到再遇见时说，不然中间叠成一堵字墙
       case 'counter': if (e.grade === 'perfect') this.sub('first_perfect'); break;
       case 'song': this.sub('first_song'); break;
       case 'chain': if (e.n >= 3) this.sub('first_chain3'); { const n = s.fish.sp; if (isLord(n.id)) this.meet(n.id); } break;

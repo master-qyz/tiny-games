@@ -44,7 +44,7 @@ registerPanel('fishshop', (c) => {
     // 价钱怎么来的：最多三条，写最有分量的
     const why = [f.gold && [t('Golden'), '×5'], (f.cm ?? 1) > 1.01 && [t('Chain|~sale bonus'), `×${f.cm!.toFixed(2)}`], f.big && [t('XXL'), '×1.6'], s.clan === m.hot && [t('Hot today'), icon('up')], s.clan === m.cold && [t('Cold today'), icon('down')], [t('Quality'), stars(starOf(f.q))], [t('Size|~fish'), massText(f.mass)]].filter((x): x is [string, string | SVGSVGElement] => !!x).slice(0, 3);
     return h('button.fm-f', { class: `${on ? 'on' : ''} ${big ? 'big' : ''} ${f.gold ? 'gold' : ''}`, 'data-f': 'f-' + f.uid, 'aria-pressed': String(on), 'aria-label': T`${s.name}, ${num(v)} clams`, style: { '--r': `${((k % 13) - 6) * 1.6}deg`, '--dy': `${((k >> 4) % 9) - 4}px`, '--tr': `${(((k >> 7) % 9) - 4) * 1.3}deg` }, onclick: () => flip(f.uid) },
-      h('span.a', null, pic(c, s, big ? 210 : 150, big ? 92 : 66, { gold: f.gold }), (f.gold || f.big || f.scar) && h('em', null, f.gold ? t('Golden') : f.big ? t('XXL') : t('Grudge')), h('i.tg', null, h('b', null, num(v)))),
+      h('span.a', null, pic(c, s, big ? 260 : 196, big ? 114 : 88, { gold: f.gold }), (f.gold || f.big || f.scar) && h('em', null, f.gold ? t('Golden') : f.big ? t('XXL') : t('Grudge')), h('i.tg', null, h('b', null, num(v)))),
       h('span.b', null, h('b.fm-pn', null, num(v)), why.map(([a, b]) => h('small', null, h('span', null, a), h('span', null, b)))));
   }
   /** 只翻这一条，不重排整桶，翻面的动画才看得见 */

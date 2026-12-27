@@ -47,7 +47,7 @@ export class Angling {
   again() { this.cv?.cancel(); this.phase = 'aim'; this.power = 0; this.hold = true; this.closing = false; this.tableT = 0; this.g.ui.mode('cast'); this.g.input.setMode('cast'); this.g.cam.to('cast', 0.8); this.g.st.line.on = false; this.g.st.boat.setLure('none'); this.g.audio.scene(this.g.seaMusic()); this.g.audio.calm?.(true); }
   leave() { this.drop(); if (this.g.prologue) this.again(); else this.g.toSail(); }
   /** 收掉一场搏鱼的画面 */
-  drop() { const g = this.g, st = g.st; this.awe = 0; this.feel.reset(); this.tutor.end(); g.audio.calm?.(false); this.cv?.cancel(); this.phase = 'aim'; this.pending = null; if (this.view) { this.view.dispose(); this.view = null; g.cam.grab(); } this.giant?.dispose(); this.giant = null; this.rule?.dispose(); this.rule = null; this.sim = null; st.fighting = false; st.line.on = false; st.boat.dip = 0; st.boat.setLure('none'); st.boat.hullOn = true; this.lift = 0; this.hushed = false; g.audio.line(false); st.ocean.features.length = 0; }
+  drop() { const g = this.g, st = g.st; this.awe = 0; this.feel.reset(); this.tutor.end(); g.ui.teach?.(null); /* 剪线、被剧情打断时教学条还亮着，不收就跟到抛竿画面里 */ g.audio.calm?.(false); this.cv?.cancel(); this.phase = 'aim'; this.pending = null; if (this.view) { this.view.dispose(); this.view = null; g.cam.grab(); } this.giant?.dispose(); this.giant = null; this.rule?.dispose(); this.rule = null; this.sim = null; st.fighting = false; st.line.on = false; st.boat.dip = 0; st.boat.setLure('none'); st.boat.hullOn = true; this.lift = 0; this.hushed = false; g.audio.line(false); st.ocean.features.length = 0; }
   get fighting() { return this.phase === 'fight' || this.phase === 'end'; }
   /** 一份此刻此地的咬钩条件 */
   query(rng = this.rng): BiteQuery {

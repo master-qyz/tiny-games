@@ -22,7 +22,8 @@ const nameOf = (sp: string) => SPECIES_MAP.get(sp)?.name ?? sp;
 export const baitSize = (z: readonly [number, number]) => (z[0] === z[1] ? tierText(z[0]) : T`Tier ${z[0]}–${z[1]} fish`);
 registerPanel('loadout', (c) => {
   const P = c.progress; c.title(t('Loadout'), t('One rod, five ways to play it')); const stage = rigStage();
-  const setups = () => P.s.presets.map((x, i) => ({ id: String(i), name: x.name || T`Setup ${i + 1}` }));
+  /** 手机横屏的页头放不下五个名字：只写正在用的那套，其余写号码 */
+  const setups = () => { const thin = !!c.root.closest('.bp-phone'); return P.s.presets.map((x, i) => ({ id: String(i), name: thin && i !== P.s.preset ? String(i + 1) : x.name || T`Setup ${i + 1}` })); };
   const schoolsOf = (p: Preset) => Object.entries(schoolPoints(p.nodes)).filter((x) => x[1]).sort((a, b) => b[1]! - a[1]!) as [SchoolId, number][];
   const go = (id: 'gear' | 'school' | 'soul', arg?: unknown) => () => c.ui.open(id, arg);
   const draw = () => { redraw(c, h('div.lo', null, wall(), kase())); c.foot.replaceChildren(btn(t('All stats'), () => sheet(), { id: 'stats', icon: 'sort' }), bestBtn(c, draw)); refocus(c); };
@@ -62,6 +63,6 @@ registerPanel('loadout', (c) => {
         ...(others.length ? [h('h3.lb', null, t('If you switch to')), ...others.map(({ p, i }) => row({ id: 'cmp' + i, name: p.name || T`Setup ${i + 1}`, note: diffLine(diff(L, trial(c, (x) => { x.preset = i; })), 4), pick: () => { shut(); if (c.run({ c: 'preset', i })) tabs(); } }))] : []));
     }; paint(); return box; }, t('Tap a number to see where it comes from'));
   }
-  const tabs = () => { c.tabs(setups(), (id) => { const i = Number(id); if (i !== P.s.preset) c.run({ c: 'preset', i }); draw(); }, String(P.s.preset)); c.root.querySelector('.p-tabs')!.append(iconBtn('edit', t('Rename this setup'), rename)); };
+  const tabs = () => { c.tabs(setups(), (id) => { const i = Number(id); if (i !== P.s.preset) { c.run({ c: 'preset', i }); if (c.root.closest('.bp-phone')) { tabs(); return; } } draw(); }, String(P.s.preset)); c.root.querySelector('.p-tabs')!.append(iconBtn('edit', t('Rename this setup'), rename), iconBtn('camera', t('Tour pass'), () => c.ui.open('look'))); };
   tabs(); if ((c.arg as { slot?: string } | undefined)?.slot === 'bait') setTimeout(baits, 0); return { size: 'free', veil: 0, refresh: draw, key: (k) => popKey(c, k) };
 });

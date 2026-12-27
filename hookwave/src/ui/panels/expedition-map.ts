@@ -1,46 +1,50 @@
-// 天涯远航的星图：一张裱好的夜海，路是船走过会发亮的线。左进右出，尽头伏着那位的影子。
-import type { MapNode, NodeKind, Foe } from '../../sim/expedition/api';
-import { ROWS, layerName, type Run } from '../../sim/expedition';
+// Freestyle 的路线图：夜海上一把散开的弦，从左弹到右。走过的弦亮着、还在响；尽头伏着那位 Titan 的影子。
+import type { Foe, MapNode, NodeKind } from '../../sim/expedition/api';
+import { ROWS, type Run } from '../../sim/expedition';
 import { MOVE_MAP } from '../../data/moves';
 import { REGIONS } from '../../data/regions';
 import { SPECIES_MAP } from '../../data/species';
-import { SLOT_NAME, WEATHER_NAME, slotOf } from '../../world/env';
-import { cn, h, lenText, svg } from '../dom';
-import { chip } from '../dom-kit';
-import { icon } from '../icons';
-import { act, pic, type Kid } from './shared';
-import { type View, deckInfo, deckList, stars } from './expedition-cards';
+import { WEATHER_NAME, slotOf } from '../../world/env';
+import { T, t } from '../../i18n';
+import { clock, h, lenText, svg } from '../dom';
+import { chip, rich } from '../dom-kit';
+import { hasIcon, icon } from '../icons';
+import { act, pic, tierText, type Kid } from './shared';
+import { type View, deckInfo, deckList, loopRing } from './expedition-cards';
 
-export const KIND: Record<NodeKind, { name: string; ch: string; text: string }> = {
-  fish: { name: '钓点', ch: '渔', text: '一条不大不小的鱼。赢了三选一。' }, elite: { name: '精英', ch: '凶', text: '这一带最横的一条，是巨物。灵机更稀罕，潮钱更多。' }, shop: { name: '海市', ch: '市', text: '蜃九的灯亮着。买灵机，接弦，换曲。' }, event: { name: '奇遇', ch: '遇', text: '前头有点什么。说不好是什么。' },
-  rest: { name: '修整', ch: '泊', text: '背风的地方。补弦、精修、哼一段，只来得及做一样。' }, lord: { name: '海主之影', ch: '主', text: '这片海的主人。它只来了一个影子，影子也够你受的。必得一件奇物。' }, giant: { name: '天物之影', ch: '影', text: '路的尽头。你先看见的是一座山，然后山动了。' },
+/** 站名、图标、一句白话。形状在样式里按 k-xx 分：鱼圆、Diva 星、夜市方、怪事菱形、歇脚胶囊、Headliner 大圆 */
+export const KIND: Record<NodeKind, { name: string; icon: string; text: string; go: string }> = {
+  fish: { name: t('Fishing spot'), icon: 'fish', text: t('One fish. Win and you pick a Loop.'), go: t('Sail to the spot') }, elite: { name: /* tl: 精英鱼，脾气大的大牌 */ t('Diva'), icon: 'star', text: t('The biggest ego around, and the biggest fish. Better Loops, more tickets.'), go: t('Meet the Diva') }, shop: { name: t('The Afterparty'), icon: 'market', text: t('Mirage has the lights on. Buy Loops, fix your Line, trade.'), go: t('Join the party') }, event: { name: t('Something odd'), icon: 'help', text: t('There is something out there. Could be anything.'), go: t('Take a look') },
+  rest: { name: t('Rest stop'), icon: 'moon', text: t('Calm water. Fix your Line, practice, or hum. Pick one.'), go: t('Take a break') }, lord: { name: t('Headliner'), icon: 'trophy', text: t('The star of this sea sent an Echo. An Echo is plenty. Win and you get a Gold Record.'), go: t('Face the Headliner') }, giant: { name: t('Titan'), icon: 'wave', text: t('The end of the line. First you see a mountain. Then the mountain moves.'), go: t('Face the Titan') },
 };
-export const GIFT: Record<string, [string, string]> = { pu: ['谱', '灵机多半是谱上的功夫'], bian: ['变', '灵机多半是手上那几招的变化与精进'], po: ['魄', '灵机多半是鱼魄'], qi: ['奇', '灵机里多半有奇物'], xian: ['弦', '赢了顺带回一截弦韧'], qian: ['钱', '赢了多得潮钱'] };
+export const GIFT: Record<string, { icon: string; text: string }> = { pu: { icon: 'mixer', text: t('Loops from your Style are more likely') }, bian: { icon: 'up', text: t('Level ups are more likely') }, po: { icon: 'pads', text: t('Samples are more likely') }, qi: { icon: 'vinyl', text: t('A Gold Record is likely') }, xian: { icon: 'line', text: t('A win also fixes some Line') }, qian: { icon: 'ticket', text: t('A win pays extra tickets') } };
 
 function chart(v: View): HTMLElement {
-  const { r, ui, c } = v, s = r.s, cols = s.map.map((n) => n.col), lo = Math.min(...cols), wide = Math.max(1, Math.max(...cols) - lo), Y = (n: MapNode) => (n.col === 1.5 ? 53 : 24 + ((n.col - lo) / wide) * 58 + n.jy * 3.2), X = (n: MapNode, rows: number) => 7.6 + (n.row / rows) * 82.5 + n.jx * 1.2, rows = Math.max(ROWS, ...s.map.map((n) => n.row)), can = new Set(r.choices().map((n) => n.id)), walked = new Set(s.path), by = new Map(s.map.map((n) => [n.id, n])), sel = by.get(ui.sel), R = REGIONS[s.regions[s.layer]!], end = s.map[s.map.length - 1]!;
-  let lines = ''; for (const a of s.map) for (const id of a.next) { const b = by.get(id)!, x1 = X(a, rows) * 10, y1 = Y(a) * 5.6, x2 = X(b, rows) * 10, y2 = Y(b) * 5.6, on = walked.has(a.id) && walked.has(b.id), live = (s.at === a.id && s.phase === 'map') || on; lines += `<path class="${on ? 'on' : live ? 'live' : ''}" d="M${x1.toFixed(0)} ${y1.toFixed(0)}C${(x1 + (x2 - x1) * 0.45).toFixed(0)} ${y1.toFixed(0)} ${(x1 + (x2 - x1) * 0.55).toFixed(0)} ${y2.toFixed(0)} ${x2.toFixed(0)} ${y2.toFixed(0)}"/>`; }
-  if (!s.at) for (const n of s.map) if (n.row === 0) lines += `<path class="live" d="M0 ${(Y(n) * 5.6).toFixed(0)}H${(X(n, rows) * 10).toFixed(0)}"/>`;
-  const giant = SPECIES_MAP.get(end.foe!.sp), short = !!c.root.closest('.is-short');
-  return h('div.xm-c', null, stars(), h('div.xm-g', null, giant && c.fish(giant, short ? 300 : 520, short ? 170 : 290, false)), h('div.xm-r', null, h('b.brush', null, R.name), h('span', null, layerName(s.layer))), svg(`<svg class="xm-l" viewBox="0 0 1000 560" preserveAspectRatio="none">${lines}</svg>`),
-    s.map.map((n) => { const k = KIND[n.kind], go = can.has(n.id); return h('button.xn', { class: `k-${n.kind} ${go ? 'go' : ''} ${walked.has(n.id) ? 'was' : ''} ${s.at === n.id ? 'at' : ''} ${sel === n ? 'on' : ''}`, 'data-f': n.id, 'data-first': sel ? sel === n : go, style: { left: `${X(n, rows)}%`, top: `${Y(n)}%` }, 'aria-label': `${k.name}${n.gift ? '，' + GIFT[n.gift]![0] : ''}`, onclick: () => { if (ui.sel === n.id && go) { r.choose(n.id); ui.sel = ''; } else ui.sel = n.id; v.draw(); } }, h('b.brush', null, k.ch), n.gift && n.kind !== 'lord' && n.kind !== 'giant' && h('i', null, GIFT[n.gift]![0])); }));
+  const { r, ui, c } = v, s = r.s, cols = s.map.map((n) => n.col), lo = Math.min(...cols), wide = Math.max(1, Math.max(...cols) - lo), rows = Math.max(ROWS, ...s.map.map((n) => n.row)), Y = (n: MapNode) => (n.col === 1.5 ? 50 : 12 + ((n.col - lo) / wide) * 74 + n.jy * 3), X = (n: MapNode) => 9 + (n.row / rows) * 80 + n.jx * 1.4;
+  const can = new Set(r.choices().map((n) => n.id)), walked = new Set(s.path), by = new Map(s.map.map((n) => [n.id, n])), sel = by.get(ui.sel), end = s.map[s.map.length - 1]!; let wires = '', hot = '';
+  const wire = (x1: number, y1: number, x2: number, y2: number, k: string) => { const a = x1 * 10, b = y1 * 5.6, p = x2 * 10, q = y2 * 5.6; return `<path class="${k}" d="M${a.toFixed(0)} ${b.toFixed(0)}C${(a + (p - a) * 0.45).toFixed(0)} ${b.toFixed(0)} ${(a + (p - a) * 0.55).toFixed(0)} ${q.toFixed(0)} ${p.toFixed(0)} ${q.toFixed(0)}"/>`; };
+  for (const a of s.map) for (const id of a.next) { const b = by.get(id)!, on = walked.has(a.id) && walked.has(b.id), live = s.at === a.id && s.phase === 'map', w = wire(X(a), Y(a), X(b), Y(b), on ? 'on' : live ? (sel === b ? 'go sel' : 'go') : ''); if (on || live) hot += w; else wires += w; }
+  if (!s.at) for (const n of s.map) if (n.row === 0) hot += wire(0, 50, X(n), Y(n), sel === n ? 'go sel' : 'go'); const first = by.get(s.path[0] ?? ''); if (first) hot += wire(0, 50, X(first), Y(first), 'on');
+  const boss = SPECIES_MAP.get(end.foe!.sp), short = !!c.root.closest('.is-short');
+  return h('div.rm', null, h('div.rm-g', null, boss && c.fish(boss, short ? 330 : 640, short ? 165 : 320, false)), svg(`<svg class="rm-w" viewBox="0 0 1000 560" preserveAspectRatio="none" aria-hidden="true">${wires}${hot}</svg>`),
+    s.map.map((n) => { const k = KIND[n.kind], go = can.has(n.id), g = n.gift && n.kind !== 'lord' && n.kind !== 'giant' ? GIFT[n.gift] : null; return h('button.rn', { class: `k-${n.kind} ${go ? 'go' : ''} ${walked.has(n.id) ? 'was' : ''} ${s.at === n.id ? 'at' : ''} ${sel === n ? 'on' : ''}`, 'data-f': n.id, 'data-first': sel ? sel === n : go, style: { left: `${X(n)}%`, top: `${Y(n)}%` }, 'aria-label': k.name, onclick: () => { if (ui.sel === n.id && go) { r.choose(n.id); ui.sel = ''; } else ui.sel = n.id; c.string.pluck(X(n) / 100, 0.9); v.draw(); } }, h('i'), icon(k.icon), g && h('u', null, icon(g.icon))); }));
 }
 /** 这条鱼是谁、什么天、多学了什么 */
 export function foeInfo(v: View, f: Foe, gift?: string): Kid {
-  const { c, r } = v, sp = SPECIES_MAP.get(f.sp)!, seen = (c.progress.s.dex[f.sp]?.seen ?? 0) > 0, big = f.kind !== 'lord' && f.kind !== 'giant' && !!f.fish.big, heat = r.heat;
-  return [h('h4.xf-n', null, h('b.brush', null, seen ? sp.name : f.kind === 'giant' ? '一座山' : '没见过的'), h('small', null, seen ? sp.epithet : '只看得见影子')), h('div.xf-c', null, chip(f.kind === 'lord' ? '海主' : f.kind === 'giant' ? '天物' : `${cn(sp.tier)}阶`), big && chip('巨物', { col: 'var(--cin)' }), seen && f.kind !== 'giant' && chip(lenText(f.fish.len)), chip(`${SLOT_NAME[slotOf(f.time)]} · ${WEATHER_NAME[f.weather]}`, { icon: f.weather in WEATHER_NAME ? f.weather : undefined }), f.fog && chip('大雾，手法字不显', { col: 'var(--cin)' })),
-    f.moves.length > 0 && h('p.xf-m', null, '新学了 ', f.moves.map((m) => MOVE_MAP.get(m.id)?.name ?? m.id).join('、')), gift && GIFT[gift] && f.kind !== 'giant' && h('p.xf-g', null, h('b.brush', null, GIFT[gift]![0]), GIFT[gift]![1]), heat.stam > 1 && f.kind === 'giant' && h('p.dim', null, '天阶高了，影子也厚了。')];
+  const { c, r } = v, sp = SPECIES_MAP.get(f.sp)!, seen = (c.progress.s.dex[f.sp]?.seen ?? 0) > 0, big = f.kind !== 'lord' && f.kind !== 'giant' && !!f.fish.big, g = gift && f.kind !== 'giant' ? GIFT[gift] : null, wx = f.weather as string;
+  return [h('h4.tt.rf-n', null, seen ? sp.name : f.kind === 'giant' ? t('A mountain') : t('Never met')), h('p.mute', null, seen ? sp.epithet : t('Just a shadow so far')), h('div.rf-c', null, chip(f.kind === 'lord' ? t('Headliner') : f.kind === 'giant' ? t('Titan') : tierText(sp.tier)), big && chip(t('XXL')), seen && f.kind !== 'giant' && chip(lenText(f.fish.len)), chip(`${clock(f.time)} · ${WEATHER_NAME[f.weather]}`, { icon: hasIcon(wx) ? wx : slotOf(f.time) === 'night' ? 'moon' : 'sun' }), f.fog && chip(t('Fog: no hints'), { icon: 'eye' })),
+    f.moves.length > 0 && h('p.rf-m', null, icon('warn'), h('span', null, T`New tricks: ${f.moves.map((m) => MOVE_MAP.get(m.id)?.name ?? m.id).join(', ')}`)), g && h('p.rf-m.g', null, icon(g.icon), h('span', null, g.text)), r.heat.stam > 1 && f.kind === 'giant' && h('p.mute', null, t('Your Encore makes it tougher.'))];
 }
-/** 没选站的时候，侧栏认字 */
-const legend = () => h('div.xi.xl', null, h('span.lab', null, '挑一站'), h('ul', null, (Object.keys(KIND) as NodeKind[]).filter((k) => k !== 'giant').map((k) => h('li', { class: 'k-' + k }, h('b.brush', null, KIND[k].ch), KIND[k].name))), h('p.dim', null, '角上的小字是彩头：', Object.values(GIFT).map((g) => g[0]).join('、'), '，说的是赢了多半给哪一样。'));
+const legend = () => h('div.xi', null, h('h4.tt.rf-n', null, t('Pick a stop')), h('ul.rm-k', null, (['fish', 'elite', 'shop', 'event', 'rest', 'lord'] as const).map((k) => h('li', { class: 'k-' + k }, h('span.rn', { class: `k-${k} was` }, h('i'), icon(KIND[k].icon)), KIND[k].name))), h('p.mute', null, t('The small badge shows what you are likely to win.')));
 export function mapView(v: View): Kid {
   const { r, ui } = v, n = r.s.map.find((x) => x.id === ui.sel), k = n && KIND[n.kind];
-  return h('div.xm-v', null, chart(v), h('div.scroll.xm-s', null, n && k ? h('div.xi', null, h('span.lab', null, n.done ? `${k.name}，去过了` : k.name), n.foe ? foeInfo(v, r.s.at === n.id && r.foe() ? r.foe()! : n.foe, n.gift) : null, h('p', null, k.text)) : ui.sel ? deckInfo(v) : legend(), deckList(v)));
+  return h('div.rm-v', { style: pal(r) }, chart(v), h('div.rm-s.scroll', null, n && k ? h('div.xi', null, h('span.lb.live', null, k.name, n.done && ` · ${t('Done|~stop')}`), n.foe ? foeInfo(v, r.s.at === n.id && r.foe() ? r.foe()! : n.foe, n.gift) : null, h('p', null, rich(k.text))) : ui.sel ? deckInfo(v) : legend(), deckList(v)));
 }
+/** 图底用这片海自己的颜色，压得很暗 */
+export const pal = (r: Run) => { const p = REGIONS[r.s.regions[r.s.layer]!].pal; return { '--xa': p.deep, '--xb': p.shallow }; };
 /** 下竿之前：看清楚再打 */
 export function fightView(v: View): Kid {
   const { c, r } = v, f = r.foe()!, seen = (c.progress.s.dex[f.sp]?.seen ?? 0) > 0, short = !!c.root.closest('.is-short'), k = KIND[f.kind];
-  return h('div.xm-v.xf', null, h('div.xm-c.xf-a', null, stars(), h('b.brush.xf-k', null, k.ch), h('div.xf-p', null, pic(c, f.sp, short ? 330 : 620, short ? 190 : 350, { known: seen }))), h('div.scroll.xm-s', null, h('div.xi', null, h('span.lab', null, k.name), foeInfo(v, f, r.s.foeGift), h('p', null, k.text)), deckInfo(v), deckList(v)));
+  return h('div.rm-v.bt', { style: pal(r) }, h('div.bt-a', null, h('span.bt-r', null, loopRing({ id: f.sp, kind: 'node', ch: '' })), h('div.bt-f', null, pic(c, f.sp, short ? 380 : 760, short ? 190 : 380, { known: seen }))), h('div.rm-s.scroll', null, h('div.xi', null, h('span.lb.live', null, k.name), foeInfo(v, f, r.s.foeGift), h('p', null, rich(k.text))), deckInfo(v), deckList(v)));
 }
 export const castOff = (v: View) => { act(v.c, 'expedition:fight'); };
-export { icon };

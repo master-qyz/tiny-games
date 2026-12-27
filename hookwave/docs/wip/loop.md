@@ -15,3 +15,11 @@
 - 界面：换海大字（`sea`）在港口模式里会压在去处清单上（读档停在别海港口、远航归来时出现），港口里请收掉或挪开；航行 HUD 里它也压着任务条。
 - 界面：起鱼小卡弹出时，底部字幕会被卡片右侧盖住半句（`.shots/loop/loop/28-result.png`）。
 - 面板：Freestyle 面板（expedition）仍是旧中文与旧布局。
+## 接力（第二位）
+- 09:16 deck.swing 的搜索范围放宽到 ±64°：伞沿比头还宽时原来的 ±46° 绕不出去（伞测试转绿）。progress「连钓」一条现在就是绿的。
+- 在跑：`.shots/loop/run-a.log`（loop robust finds）。
+- 09:21 `loop` 剧本整条跑通（零控制台错误，全部 expect 过）。看图后改了：开场电台三句不再拖到咬口之后（`story.sub` 加 now / tail）、那条大鱼 24→32 米、教学条亮着时不再叠老师的字幕、Headliner 名牌下手法盘让位、流派增益条（f-buffs）在第二次布局后跑到屏幕顶上的毛病（带记忆的 sty 被 place 清掉）。
+- 请求里归界面的小事已做：iconBtn 与右上圆钮的 data-f 用 id；换海大字在港口不出现、航行时左上一叠先让开；起鱼小卡在时字幕带让到另一边；Loadout 页签旁加 Tour pass 相机钮（海上也能改样子，`game.ts mirror`）。
+- 下一步：看 robust / finds / ports / ships / voyage 的图，调机位，全量测试。
+- 09:29 看过图并跑通：loop、robust、ports（九海 16 港昼夜）、ships（六船三向，还差全 0）。全量 vitest 886 过 / 1 跳过。又改：归岛镜头左偏露出舞台；系统卡大字按屏高收（短屏原来顶出去）；港口人物身份两行不再被切；剪线时收走教学条；暂停时藏字幕带。
+- 在跑：run-b（voyage）、run-c（finds、loop:skip=1、open）。
