@@ -36,7 +36,7 @@ export type GhostCtl = 'stick' | 'reel' | 'give' | 'strike' | 'skill1' | 'skill2
 /** 关键帧：[秒, x, y, 按下]；x y 为控件内的相对位置 -1..1，y 向上 */
 export type GhostKey = [t: number, x: number, y: number, down: 0 | 1];
 export type GhostPath = 'tap' | 'hold' | 'left' | 'right' | 'up' | 'down' | 'cw' | 'ccw' | 'swap' | GhostKey[];
-const push = (x: number, y: number): GhostKey[] => [[0, 0, 0, 0], [0.25, 0, 0, 1], [0.5, x, y, 1], [1.25, x, y, 1], [1.4, x, y, 0], [1.8, 0, 0, 0]];
+export const push = (x: number, y: number): GhostKey[] => [[0, 0, 0, 0], [0.25, 0, 0, 1], [0.5, x, y, 1], [1.25, x, y, 1], [1.4, x, y, 0], [1.8, 0, 0, 0]];
 const round = (s: 1 | -1): GhostKey[] => [[0, 0, 0.8, 0], [0.2, 0, 0.8, 1], ...Array.from({ length: 24 }, (_, i): GhostKey => { const a = ((i + 1) / 12) * Math.PI * s; return [0.2 + (i + 1) * 0.075, Math.sin(a) * 0.8, Math.cos(a) * 0.8, 1]; }), [2.15, 0, 0.8, 0], [2.5, 0, 0.8, 0]];
 const PATHS: Record<Exclude<GhostPath, GhostKey[]>, GhostKey[]> = {
   tap: [[0, 0.3, -0.3, 0], [0.35, 0, 0, 0], [0.45, 0, 0, 1], [0.6, 0, 0, 0], [1.2, 0.3, -0.3, 0]], hold: [[0, 0.2, -0.2, 0], [0.3, 0, 0, 0], [0.4, 0, 0, 1], [1.7, 0, 0, 1], [1.8, 0, 0, 0], [2.2, 0.2, -0.2, 0]],
@@ -44,6 +44,8 @@ const PATHS: Record<Exclude<GhostPath, GhostKey[]>, GhostKey[]> = {
   // 轮柄上收放互换：下半按住，滑到上半，再滑回来
   swap: [[0, 0, -0.6, 0], [0.2, 0, -0.6, 1], [1, 0, -0.6, 1], [1.25, 0, 0.6, 1], [2.05, 0, 0.6, 1], [2.3, 0, -0.6, 1], [2.7, 0, -0.6, 1], [2.8, 0, -0.6, 0], [3.1, 0, -0.6, 0]],
 };
+/** 顿：指头先悬在键上等，到点才按下去。跟着提示盘的「现在」走，不自己打拍子，免得教错时机 */
+export const HOVER: GhostKey[] = [[0, 0.4, -0.4, 0], [0.25, 0.14, -0.14, 0], [6, 0.14, -0.14, 0], [6.3, 0.14, -0.14, 0]], PRESS: GhostKey[] = [[0, 0, 0, 1], [0.35, 0, 0, 1], [6, 0, 0, 1]];
 export const ghostKeys = (p: GhostPath) => (typeof p === 'string' ? PATHS[p] : p);
 /** 取某一刻的位置；拐弯处平滑起止 */
 export function ghostAt(k: GhostKey[], t: number): { x: number; y: number; down: boolean; a: number } {

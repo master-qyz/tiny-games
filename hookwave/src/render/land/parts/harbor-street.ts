@@ -1,5 +1,5 @@
 // 码头上的营生：餐车、冰淇淋车、烤鱼摊、集市棚、鱼获挂秤。八站共用，配色与招牌跟着海域走。
-import { mul3, type C3, type V3 } from './geo';
+import { mul3, type C3 } from './geo';
 import { glow, planter, signBox, tubeN, type Kit } from './kit-house';
 import { always, at, bench, hx, INK, M, night, parasol, strings, table, TAU, WHITE } from './kit-props';
 
@@ -21,10 +21,17 @@ export function fishScale(K: Kit, c: C3) { const { g } = K; g.pen(c, M.PAINT); f
 /** 集市棚：一溜斜顶布棚，筐里堆满五颜六色的鱼与果 */
 export function stalls(K: Kit, n: number, cs: C3[]) { const { g, R, S } = K; for (let i = 0; i < n; i++) at(K, (i - (n - 1) / 2) * 2.7, 0, 0, 0, () => { const c = cs[i % cs.length]!; g.pen(WHITE, M.PAINT); for (const [x, z, h] of [[-1.2, -0.8, 2.7], [1.2, -0.8, 2.7], [-1.2, 0.7, 2.15], [1.2, 0.7, 2.15]] as const) g.beam([x, 0, z], [x, h, z], 0.07); for (let k = 0; k < 6; k++) { const x0 = -1.35 + k * 0.45; g.pen(k % 2 ? WHITE : c, M.CLOTH); g.poly([[x0, 2.08, 1.05], [x0 + 0.45, 2.08, 1.05], [x0 + 0.45, 2.78, -0.95], [x0, 2.78, -0.95]], { two: true }); g.poly([[x0, 1.86, 1.07], [x0 + 0.225, 1.78, 1.07], [x0 + 0.45, 1.86, 1.07], [x0 + 0.45, 2.08, 1.05], [x0, 2.08, 1.05]], { two: true }); } g.pen(C('#D9A26A'), M.PLANK); g.box(0, 0.62, 0.1, 2.3, 0.08, 1.2, 63); g.box(0, 0, 0.62, 2.3, 0.62, 0.06, 55); for (let k = 0; k < 4; k++) { const q = R.pick(S.acc); g.pen(C('#C98A4A'), M.WOOD); g.box(-0.84 + k * 0.56, 0.7, 0.28, 0.5, 0.2, 0.6, 55); g.pen(q, M.PAINT); for (let j = 0; j < 6; j++) g.rock(-0.98 + k * 0.56 + (j % 3) * 0.14, 0.92 + (j > 2 ? 0.03 : 0), 0.14 + Math.floor(j / 3) * 0.26, 0.09, 0.075, 0.12, { d: 1, cuts: 0, rough: 0.03, flat: 0 }); } g.lamp(0, 2.2, 0.3, [1, 0.7, 0.4], 0.7, 5, 0.5); }); }
 
+/** 摊位怎么摆：每站一张，别让两站撞脸。坐标 x、离 P 的 z、朝向 */
+export interface Lay { truck?: [number, number, number]; stalls?: [number, number, number, number]; grill?: [number, number, number]; scale?: [number, number, number]; trike?: [number, number, number]; tables?: [number, number][]; bench?: [number, number][]; pots?: [number, number, number][]; lamps?: [number, number][] }
 /** s=2 岸壁上的一整条街面。让开中轴线与人物站位；theme 换搭配 */
-export function quayLife(K: Kit, P: number, theme: { key: string; c: string; c2: string; cs: string[]; mirror?: boolean }) {
-  const { S } = K, c = C(theme.c), c2 = C(theme.c2), cs = theme.cs.map((q) => C(q)), y = 0.1, m = theme.mirror ? -1 : 1, px = (x: number) => (m < 0 ? -4 - x : x);
-  at(K, px(-15.4), y, P - 4.4, 0.16, () => truck(K, theme.key, c, c2)); at(K, px(13.2) + (m < 0 ? 2 : 0), y, P - 3.8, -0.22, () => stalls(K, 3, cs)); at(K, px(-20.6), y, P + 1.4, 0.4, () => grill(K, cs[0]!, cs[1]!)); at(K, px(17.4) + (m < 0 ? 2.4 : 0), y, P + 1.6, -0.3, () => fishScale(K, c)); at(K, 7.6, y, P + 1.2, -0.4, () => iceTrike(K, cs[1]!, cs[2 % cs.length]!));
-  table(K, px(-10.6), P - 1.4, { y, par: cs[0] }); table(K, px(-13.6), P + 0.8, { y, par: cs[2 % cs.length] }); bench(K, -1.2, P + 2.7, Math.PI, cs[1]!, y); bench(K, 10.6, P + 2.7, Math.PI, cs[0]!, y); for (const [x, z, w] of [[-3.6, P - 7.4, 2.2], [7.6, P - 7.4, 2.2], [-8.4, P + 3.4, 1.8]] as const) planter(K, x, y, z, w, 0.8, { h: 0.5, tall: 2.1 });
-  const lp: V3[] = [[-13, 3.7, P + 3.4], [-4, 3.7, P + 3.4], [11, 3.7, P + 3.4], [18.5, 3.7, P + 3.4]]; for (let i = 0; i < 3; i++) if (i !== 1) strings(K, lp[i]!, lp[i + 1]!, { cs: [S.lamp] }); strings(K, [-13, 3.7, P + 3.4], [px(-15.4) - 1, 3.4, P - 4], { cs: [S.lamp] });
+export function quayLife(K: Kit, P: number, theme: { key: string; c: string; c2: string; cs: string[] }, l: Lay) {
+  const { S } = K, c = C(theme.c), c2 = C(theme.c2), cs = theme.cs.map((q) => C(q)), y = 0.1, put = (q: [number, number, number] | undefined, f: () => void) => { if (q) at(K, q[0], y, P + q[1], q[2], f); };
+  put(l.truck, () => truck(K, theme.key, c, c2)); if (l.stalls) at(K, l.stalls[0], y, P + l.stalls[1], l.stalls[2], () => stalls(K, l.stalls![3], cs)); put(l.grill, () => grill(K, cs[0]!, cs[1]!)); put(l.scale, () => fishScale(K, c)); put(l.trike, () => iceTrike(K, cs[1]!, cs[2 % cs.length]!));
+  l.tables?.forEach(([x, z], i) => table(K, x, P + z, { y, par: cs[i % cs.length] })); l.bench?.forEach(([x, z], i) => bench(K, x, P + z, Math.PI, cs[(i + 1) % cs.length]!, y)); l.pots?.forEach(([x, z, w]) => planter(K, x, y, P + z, w, 0.8, { h: 0.5, tall: 2.1 }));
+  const lp = l.lamps; if (lp) for (let i = 0; i < lp.length - 1; i++) strings(K, [lp[i]![0], 3.7, P + lp[i]![1]], [lp[i + 1]![0], 3.7, P + lp[i + 1]![1]], { cs: [S.lamp] });
+}
+/** 小港（s=1）的街面：沙地上直接摆摊，左右两撮，中间让给栈桥 */
+export function shoreLife(K: Kit, P: number, theme: { key: string; c: string; c2: string; cs: string[] }, l: { truck?: [number, number, number]; stalls?: [number, number, number, number]; grill?: [number, number, number]; scale?: [number, number, number]; trike?: [number, number, number] } = {}) {
+  const { S } = K, c = C(theme.c), c2 = C(theme.c2), cs = theme.cs.map((q) => C(q)), y = 0.02, q = { truck: [10.6, -9.4, -0.3], stalls: [-10, -9.6, 0.24, 2], grill: [-4.4, -7.4, 0.3], trike: [6.2, -7, -0.4], ...l } as Required<typeof l>, put = (v: [number, number, number] | undefined, f: () => void) => { if (v) at(K, v[0], y, P + v[1], v[2], f); };
+  put(q.truck, () => truck(K, theme.key, c, c2)); at(K, q.stalls[0], y, P + q.stalls[1], q.stalls[2], () => stalls(K, q.stalls[3], cs)); put(q.grill, () => grill(K, cs[0]!, cs[1]!)); put(l.scale, () => fishScale(K, c)); put(q.trike, () => iceTrike(K, cs[1]!, cs[2 % cs.length]!)); table(K, q.truck[0] + 2.4, P + q.truck[1] + 3, { y, par: cs[0] }); table(K, q.stalls[0] - 2.4, P + q.stalls[1] + 2.8, { y, par: cs[2 % cs.length] }); planter(K, q.stalls[0] + 3.6, y, P + q.stalls[1] - 0.6, 1.8, 0.8, { h: 0.5, tall: 2 }); strings(K, [q.stalls[0] - 3, 3.5, P + q.stalls[1] + 1], [q.stalls[0] + 5.4, 3.7, P + q.stalls[1] + 0.4], { cs: [S.lamp] });
 }

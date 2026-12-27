@@ -6,6 +6,9 @@ import { U, LAYER } from '../src/render/shared';
 import { createAtlas, TEX_N } from '../src/render/fx/atlas';
 import { createFx } from '../src/render/fx/index';
 import { fxSheet } from './fx.sheet';
+import { createSky } from '../src/render/sky/index';
+import { createOcean } from '../src/render/ocean/index';
+import { sunMoon, weatherLook } from '../src/world/env';
 const b = bench(), { engine } = b;
 const W = globalThis as unknown as Record<string, unknown>;
 
@@ -19,8 +22,8 @@ function stubSea() {
     void main(){ float e = 0.12; vec3 n = normalize(vec3(H(w.xz-vec2(e,0))-H(w.xz+vec2(e,0)) + (n2(w.xz-vec2(e,0))-n2(w.xz+vec2(e,0)))*0.012, 2.0*e, H(w.xz-vec2(0,e))-H(w.xz+vec2(0,e)) + (n2(w.xz-vec2(0,e))-n2(w.xz+vec2(0,e)))*0.012));
       vec3 v = normalize(w - uCam); vec2 uv = gl_FragCoord.xy / uRes + n.xz * 0.04; float d = texture2D(uSceneDepth, uv).r, z = uNear*uFar/(uFar-d*(uFar-uNear)), th = clamp((z - gl_FragCoord.z*0.0 - (uNear*uFar/(uFar-gl_FragCoord.z*(uFar-uNear)))) , 0.0, 60.0);
       vec3 tr = exp(-uAbsorb * th), c = texture2D(uSceneCol, uv).rgb * tr + uScatter * (uSunCol * 0.5 + uSkyAmb) * (1.0 - tr); vec3 r = reflect(v, n); r.y = abs(r.y); float f = 0.02 + 0.98 * pow(1.0 - max(dot(n, -v), 0.0), 5.0); vec3 sky = mix(vec3(0.72,0.82,0.9), vec3(0.16,0.36,0.72), pow(r.y, 0.45)) * (uSkyAmb.g / 0.47); gl_FragColor = vec4(mix(c, sky, f) + uSunCol * min(pow(max(dot(r, uSunDir), 0.0), 900.0) * 3.0, 1.0) * 0.006, 1.0); }` });
-  const o = new THREE.Mesh(g, m); o.layers.set(LAYER.WATER); o.frustumCulled = false; engine.scene.add(o);
-  const bed = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb9a67c, roughness: 1 })); bed.position.y = -num('bed', 14); engine.scene.add(bed);
+  const o = new THREE.Mesh(g, m); o.layers.set(LAYER.WATER); o.frustumCulled = false; o.name = 'stub'; engine.scene.add(o);
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb9a67c, roughness: 1 })); bed.position.y = -(P.has('real') ? region.seabed.depth : num('bed', 14)); (bed.material as THREE.MeshStandardMaterial).color.setRGB(...region.seabed.color); engine.scene.add(bed);
 }
 if (P.has('atlas')) {
   const a = createAtlas(engine.renderer, 256), m = new THREE.ShaderMaterial({ uniforms: { t: { value: a.texture } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `varying vec2 v; uniform sampler2DArray t; void main(){ vec2 g = vec2(10.0, 4.0), q = v * g; float i = floor(q.x) + floor(q.y) * g.x; vec4 s = texture(t, vec3(fract(q), i)); vec3 c = i < ${TEX_N}.0 ? s.r * mix(vec3(0.15, 0.3, 0.5), vec3(1.0, 0.95, 0.85), s.g) + vec3(1.0, 0.4, 0.1) * s.a * s.r * 0.25 : vec3(0.0); vec2 e = step(vec2(0.01), fract(q)); gl_FragColor = vec4(c * 0.8 + 0.02 + (1.0 - e.x * e.y) * 0.1, 1.0); }` });
@@ -32,7 +35,11 @@ function main() {
   const sky = stubSky(engine, new THREE.Vector3(num('sx', -0.35), num('sy', 0.5), num('sz', -0.6)).normalize()); // 略逆光，水雾才透亮
   U.uAbsorb.value.set(...region.sea.absorb); U.uScatter.value.set(...region.sea.scatter); U.uWind.value.set(num('wx', 2), num('wz', 0.5)); stubSea();
   if (P.has('night')) { night(); (sky.material as THREE.ShaderMaterial).fragmentShader = 'varying vec3 d; void main(){ vec3 r = normalize(d); gl_FragColor = vec4(mix(vec3(0.03,0.05,0.09), vec3(0.004,0.008,0.02), pow(max(r.y, 0.0), 0.5)), 1.0); }'; }
-  if (['props', 'life', 'status', 'lens'].some((k) => P.has(k))) { const fx = createFx(engine, 2); fx.setSea({ heightAt }, region.sea); fxSheet(engine, b.env, fx, heightAt); b.ready(); return; }
+  if (P.has('real')) { // 真天真海：贴纸与光的亮度只有在真曝光下才算数
+    sky.removeFromParent(); const rs2 = createSky(engine), oc = createOcean(engine), sm = sunMoon(region.id, num('t', 9.5), 3); b.env.time = num('t', 9.5); b.env.sunDir = sm.sun; b.env.moonDir = sm.moon; Object.assign(b.env, weatherLook('clear', region)); rs2.setLook(region.sky); oc.setLook(region.sea, region.seabed.depth);
+    const fx = createFx(engine, 2); fx.setSea(oc, region.sea); let n = 0; const step = () => { const f = { t: engine.time, dt: 1 / 30, camera: engine.camera, frame: n++ }; rs2.update(b.env, f); oc.update(b.env, f); }; for (const o of [...engine.scene.children]) if (o.name === 'stub') o.removeFromParent();
+    for (let i = 0; i < 6; i++) { step(); engine.render(1 / 30); } fxSheet(engine, b.env, fx, (x, z) => oc.heightAt(x, z), step); b.ready(); return; }
+  if (['props', 'life', 'status', 'lens', 'cells'].some((k) => P.has(k))) { const fx = createFx(engine, 2); fx.setSea({ heightAt }, region.sea); fxSheet(engine, b.env, fx, heightAt); b.ready(); return; }
     const FORMS = 'burst,ring,beam,rain,field,shield,trail,mark,shatter,chain', ids = (P.get('elem') ? P.get('elem')!.split(',').flatMap((e) => (P.get('forms') ?? FORMS).split(',').map((f) => `${e}.${f}`)) : (P.get('ids') ?? P.get('id') ?? 'splash').split(',')), ks = (P.get('ks') ?? P.get('k') ?? '')
     .split(',').filter(Boolean).map(Number), vs = (P.get('v') ?? '1').split(',').map(Number);
   const KD: Record<string, number> = { burst: 0.14, ring: 0.3, beam: 0.18, rain: 0.8, field: 1.4, shield: 0.7, trail: 0.24, mark: 0.7, shatter: 0.22, chain: 0.3 }; // 各形最有代表性的时刻

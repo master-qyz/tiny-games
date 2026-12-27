@@ -8,7 +8,8 @@ import { T, t } from '../i18n';
 import { clock, cls, depthText, empty, h, num, sty, txt } from './dom';
 import { btn, cap, gl, rich } from './dom-kit';
 import { icon, iconPath } from './icons';
-import { capOf, keyName } from './keymap';
+import { capOf, keyName, type KeyId } from './keymap';
+import { pickMarks, type Mark } from './marks';
 import { strings } from './string';
 import { C, F, fit, inkText, type View } from './theme';
 import type { Layout, Touch } from './touch';
@@ -19,14 +20,6 @@ export const WX: Record<string, string> = { clear: t('Clear|~weather'), cloudy: 
 /** 天气图标：晴夜用月亮 */
 export const wxIcon = (w: string, time: number) => icon(w === 'clear' && (time < 5.5 || time > 19) ? 'moon' : w);
 const MARK: Record<string, string> = { zone: 'fish', harbor: 'dock', quest: 'quest', birds: 'bird', shadow: 'fish', bottle: 'bottle', crate: 'crate', lord: 'crown', giant: 'crown', whale: 'fish', home: 'home', pin: 'pin' };
-/** 罗盘只放三类：主线、自己插的标记与去处、最近的鱼群。同一类只留最近的一个 */
-const KIND: Record<string, string> = { zone: 'fish', birds: 'fish', shadow: 'fish', whale: 'fish', harbor: 'port', home: 'port', pin: 'pin', lord: 'big', giant: 'big', quest: 'quest', bottle: 'quest', crate: 'quest' };
-type Mark = SailHudInfo['markers'][number] & { d: number; a: number };
-export function pickMarks(i: Pick<SailHudInfo, 'x' | 'z' | 'yaw' | 'markers'>): Mark[] {
-  const best = new Map<string, Mark>(); let n = 0;
-  for (const m of i.markers) { const dx = m.x - i.x, dz = m.z - i.z, d = Math.hypot(dx, dz), a = wrapPi(i.yaw - Math.atan2(-dx, -dz)), k = m.main ? `main${n++}` : KIND[m.kind] ?? 'quest', o = best.get(k); if (!o || d < o.d) best.set(k, { ...m, d, a }); }
-  return [...best.values()].sort((a, b) => +!!a.main - +!!b.main || b.d - a.d);
-}
 /** 触屏的提示由触控层画大键；次要的几颗仍由这里画 */
 const PAD: Record<string, string> = { cast: 'A' }, PADS = ['X', 'Y'];
 
@@ -86,13 +79,13 @@ function railOf(v: number) { return v < 0 ? 0.24 * (1 + v / 0.35) : 0.24 + v * 0
 
 /** 右上：等级、钱、常用入口 */
 export class Corner {
-  readonly el = h('div.corner'); private lv = h('b.n'); private coin = h('b.n'); private pearl = h('b.n'); private pe = h('span', null, gl('pearl'), this.pearl); private info = h('div.k-info', null, h('span.lv', null, this.lv), h('span', null, gl('clam'), this.coin), this.pe); private btns: Record<string, HTMLElement> = {}; private mode = '';
+  readonly el = h('div.corner'); private lv = h('b.n'); private coin = h('b.n'); private pearl = h('b.n'); private pe = h('span', null, gl('pearl'), this.pearl); private info = h('div.k-info', null, h('span.lv', null, this.lv), h('span', null, gl('clam'), this.coin), this.pe); private btns: Record<string, HTMLElement> = {}; private caps: { id: KeyId | null; e: HTMLElement; pad: string }[] = []; private mode = '';
   constructor(private act: (a: string) => void, private progress: Progress) {
-    const b = h('div.k-btn'); for (const [id, ic, name, key, pad] of [['map', 'map', t('Tour map'), 'M', '⧉'], ['quest', 'quest', t('Quests'), 'J', ''], ['bag', 'rod', t('Loadout'), 'B', ''], ['dex', 'book', t('Fish-dex'), 'G', ''], ['eye', 'eye', t('Split View'), 'V', 'RS'], ['pause', 'pause', t('Pause|~menu'), 'Esc', '☰']] as const) { const e = h('button.rbtn', { 'aria-label': name, title: `${name} (${key})`, onclick: () => this.act(id) }, icon(ic), cap(key, pad || undefined)); this.btns[id] = e; b.append(e); }
+    const b = h('div.k-btn'); for (const [id, ic, name, pad] of [['map', 'map', t('Tour map'), '⧉'], ['quest', 'quest', t('Quests'), ''], ['bag', 'rod', t('Loadout'), ''], ['dex', 'book', t('Fish-dex'), ''], ['eye', 'eye', t('Split View'), 'RS'], ['pause', 'pause', t('Pause|~menu'), '☰']] as const) { const c = cap('', pad || undefined), e = h('button.rbtn', { 'aria-label': name, title: name, onclick: () => this.act(id) }, icon(ic), c); this.caps.push({ id: id === 'pause' ? null : id, e: c, pad }); this.btns[id] = e; b.append(e); }
     this.el.append(this.info, b);
   }
   setMode(m: string, touch: boolean, short: boolean, tiny = false) {
-    const key = m + touch + short + tiny; if (this.mode === key) return; this.mode = key; const show: Record<string, string[]> = { sail: short ? ['map', 'quest', 'eye', 'pause'] : ['map', 'quest', 'bag', 'dex', 'eye', 'pause'], harbor: ['map', 'quest', 'bag', 'dex', 'pause'], cast: ['eye', 'pause'], fight: tiny ? ['pause'] : ['eye', 'pause'] }, l = show[m] ?? [];
+    const caps = this.caps.map((c) => (c.id ? keyName(c.id) : 'Esc')), key = m + touch + short + tiny + caps; if (this.mode === key) return; this.mode = key; this.caps.forEach((c, n) => { c.e.firstElementChild!.textContent = caps[n]!; /* 跟着改键走 */ }); const show: Record<string, string[]> = { sail: short ? ['map', 'quest', 'eye', 'pause'] : ['map', 'quest', 'bag', 'dex', 'eye', 'pause'], /* 换装与地图就在左边那列去处里，不摆两遍 */ harbor: ['quest', 'dex', 'pause'], cast: ['eye', 'pause'], fight: tiny ? ['pause'] : ['eye', 'pause'] }, l = show[m] ?? [];
     for (const k in this.btns) cls(this.btns[k]!, 'off', !l.includes(k)); cls(this.info, 'on', (m === 'sail' && !short) || m === 'harbor'); cls(this.el, 'on', l.length > 0);
   }
   tick() { const s = this.progress.s; txt(this.lv, T`LV ${s.lv}`); txt(this.coin, num(s.coin)); txt(this.pearl, num(s.pearl)); cls(this.pe, 'on', s.pearl > 0); }

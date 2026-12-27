@@ -2,6 +2,7 @@
 import type { BodyPlan, FishLook, LookExtra, RGB } from '../../core/types';
 import { clamp, lerp } from '../../core/math';
 import { hash } from '../../core/rng';
+import { ANAT } from './anatomy';
 export type Pts = [number, number][];
 export type Curve = (x: number) => number;
 /** 单调三次插值：不过冲，轮廓控制点写什么就是什么 */
@@ -16,7 +17,8 @@ export function curve(p: Pts): Curve {
     return (2 * t3 - 3 * t2 + 1) * p[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (3 * t2 - 2 * t3) * p[i + 1][1] + (t3 - t2) * h * m[i + 1];
   };
 }
-export type DorsalShape = NonNullable<FishLook['dorsal']>['shape'];
+/** cod：三片背鳍 */
+export type DorsalShape = NonNullable<FishLook['dorsal']>['shape'] | 'cod';
 export type TailShape = NonNullable<FishLook['tail']>;
 export type PecShape = 'round' | 'pointed' | 'sickle' | 'wing' | 'flipper' | 'veil';
 export type SwimMode = 'carangi' | 'thunni' | 'angui' | 'ostra' | 'raji' | 'whale' | 'jet' | 'bell' | 'crab' | 'paddle' | 'horse' | 'ribbon' | 'flat' | 'shell' | 'sun';
@@ -25,13 +27,13 @@ export interface Plan {
   T: Pts; B: Pts; W: Pts; C?: Pts; px?: number; py?: number;
   eye: [s: number, phi: number, r: number];
   mouth: [sj: number, jc: number, f0: number, f1: number, open: number]; lip?: number; teeth?: [size: number, n: number];
-  dorsal: [DorsalShape, at: number, len: number, size: number]; anal?: [at: number, len: number, size: number]; pec?: [ds: number, phi: number, size: number, PecShape]; pelv?: [s: number, size: number];
+  dorsal: [DorsalShape, at: number, len: number, size: number]; anal?: [at: number, len: number, size: number, shape?: DorsalShape]; /** 平时嘴就张着多少 */ gape?: number; pec?: [ds: number, phi: number, size: number, PecShape]; pelv?: [s: number, size: number];
   tail: TailShape; ts: number; ped?: number;
   tile: ['scale' | 'skin' | 'plate' | 'hex', rows: number, amt: number];
   swim: [SwimMode, k: number, a0: number, a1: number, freq: number];
 }
 const F = (p: Partial<Plan> & Pick<Plan, 'h' | 'w' | 'T' | 'B' | 'W'>): Plan => ({ end: 0.84, sn: 0.05, gill: 0.24, eye: [0.08, 1.2, 0.018], mouth: [0, 0.075, 1.7, 1.95, 0.55], dorsal: ['triangle', 0.4, 0.14, 0.1], tail: 'fork', ts: 0.17, tile: ['scale', 40, 0.6], swim: ['carangi', 1, 0.012, 0.085, 1], ...p });
-export const PLANS: Record<BodyPlan, Plan> = {
+export const PLANS: Partial<Record<BodyPlan, Plan>> & { fusiform: Plan } = {
   fusiform: F({ h: 0.2, w: 0.125, end: 0.85, gill: 0.235, T: [[0, 0.1], [0.05, 0.2], [0.13, 0.34], [0.25, 0.45], [0.38, 0.49], [0.52, 0.42], [0.7, 0.21], [0.8, 0.09], [0.85, 0.075]], B: [[0, 0.1], [0.05, 0.22], [0.13, 0.36], [0.25, 0.48], [0.4, 0.51], [0.55, 0.42], [0.7, 0.21], [0.8, 0.09], [0.85, 0.075]], W: [[0, 0.16], [0.05, 0.45], [0.14, 0.78], [0.28, 0.98], [0.4, 1], [0.6, 0.7], [0.78, 0.22], [0.85, 0.1]], px: 1.1, anal: [0.6, 0.12, 0.055], pec: [0.012, 1.85, 0.12, 'pointed'], pelv: [0.4, 0.055] }),
   slab: F({ h: 0.36, w: 0.17, end: 0.8, sn: 0.06, gill: 0.31, T: [[0, 0.13], [0.06, 0.25], [0.15, 0.4], [0.28, 0.51], [0.4, 0.51], [0.55, 0.43], [0.7, 0.24], [0.8, 0.165]], B: [[0, 0.13], [0.06, 0.24], [0.15, 0.36], [0.3, 0.47], [0.42, 0.48], [0.56, 0.4], [0.7, 0.21], [0.8, 0.155]], W: [[0, 0.24], [0.06, 0.55], [0.16, 0.88], [0.28, 1], [0.42, 0.92], [0.6, 0.6], [0.72, 0.3], [0.8, 0.13]], px: 1.1, eye: [0.105, 1.02, 0.026], mouth: [0, 0.1, 1.55, 1.95, 0.6], lip: 1.2, dorsal: ['spiny', 0.27, 0.47, 0.12], anal: [0.56, 0.19, 0.11], pec: [0.015, 1.85, 0.17, 'round'], pelv: [0.33, 0.13], tail: 'round', ts: 0.2, tile: ['scale', 48, 0.7] }),
   disc: F({ h: 0.62, w: 0.13, end: 0.81, sn: 0.035, gill: 0.26, T: [[0, 0.05], [0.05, 0.1], [0.11, 0.21], [0.2, 0.38], [0.34, 0.5], [0.5, 0.5], [0.64, 0.38], [0.74, 0.16], [0.81, 0.09]], B: [[0, 0.05], [0.05, 0.1], [0.12, 0.22], [0.22, 0.39], [0.36, 0.5], [0.52, 0.48], [0.65, 0.34], [0.74, 0.15], [0.81, 0.09]], W: [[0, 0.2], [0.06, 0.45], [0.16, 0.85], [0.3, 1], [0.5, 0.85], [0.7, 0.4], [0.81, 0.13]], px: 1.35, eye: [0.13, 1.12, 0.024], mouth: [0, 0.035, 1.6, 1.85, 0.5], lip: 1.1, dorsal: ['long', 0.26, 0.5, 0.13], anal: [0.42, 0.34, 0.13], pec: [0.015, 1.7, 0.14, 'round'], pelv: [0.32, 0.15], tail: 'fan', ts: 0.19, tile: ['scale', 56, 0.55], swim: ['carangi', 0.7, 0.006, 0.05, 1.1] }),
@@ -48,9 +50,7 @@ export const PLANS: Record<BodyPlan, Plan> = {
   sunfish: F({ h: 0.64, w: 0.22, end: 0.88, sn: 0.06, gill: 0.25, T: [[0, 0.09], [0.06, 0.2], [0.16, 0.36], [0.34, 0.49], [0.55, 0.5], [0.74, 0.43], [0.88, 0.32]], B: [[0, 0.09], [0.06, 0.2], [0.16, 0.36], [0.34, 0.49], [0.55, 0.5], [0.74, 0.43], [0.88, 0.32]], W: [[0, 0.24], [0.08, 0.6], [0.22, 0.95], [0.38, 1], [0.6, 0.72], [0.78, 0.34], [0.88, 0.12]], eye: [0.14, 1.3, 0.021], mouth: [0, 0.03, 1.55, 1.7, 0.4], lip: 1.5, dorsal: ['triangle', 0.63, 0.17, 0.42], anal: [0.65, 0.16, 0.4], pec: [0.03, 1.55, 0.09, 'round'], tail: 'round', ts: 0.1, ped: 1, tile: ['skin', 40, 1], swim: ['sun', 0.4, 0, 0.02, 0.6] }),
   catfish: F({ h: 0.17, w: 0.21, end: 0.84, sn: 0.05, gill: 0.24, T: [[0, 0.14], [0.05, 0.24], [0.13, 0.38], [0.25, 0.52], [0.36, 0.5], [0.55, 0.4], [0.72, 0.26], [0.84, 0.18]], B: [[0, 0.16], [0.05, 0.28], [0.13, 0.4], [0.28, 0.48], [0.42, 0.44], [0.6, 0.31], [0.74, 0.2], [0.84, 0.15]], W: [[0, 0.5], [0.04, 0.8], [0.12, 0.98], [0.2, 1], [0.35, 0.75], [0.55, 0.45], [0.75, 0.22], [0.84, 0.1]], px: 0.85, eye: [0.095, 0.95, 0.0095], mouth: [0, 0.055, 1.55, 1.75, 0.55], lip: 1.4, dorsal: ['triangle', 0.27, 0.09, 0.12], anal: [0.46, 0.34, 0.065], pec: [0.006, 2.0, 0.12, 'pointed'], pelv: [0.42, 0.06], tail: 'fork', ts: 0.18, tile: ['skin', 40, 0.5], swim: ['angui', 1.05, 0.016, 0.075, 0.8] }),
   flying: F({ h: 0.13, w: 0.115, end: 0.84, gill: 0.22, T: [[0, 0.12], [0.05, 0.27], [0.13, 0.42], [0.25, 0.5], [0.42, 0.49], [0.6, 0.38], [0.75, 0.2], [0.84, 0.13]], B: [[0, 0.12], [0.05, 0.26], [0.13, 0.42], [0.25, 0.5], [0.42, 0.49], [0.6, 0.36], [0.75, 0.18], [0.84, 0.13]], W: [[0, 0.24], [0.05, 0.58], [0.14, 0.88], [0.27, 1], [0.45, 0.95], [0.65, 0.6], [0.78, 0.25], [0.84, 0.12]], px: 0.9, eye: [0.075, 1.2, 0.021], mouth: [0, 0.045, 1.5, 1.75, 0.5], dorsal: ['low', 0.64, 0.13, 0.05], anal: [0.68, 0.09, 0.04], pec: [0.01, 1.2, 0.5, 'wing'], pelv: [0.58, 0.2], tail: 'fork', ts: 0.2, tile: ['scale', 40, 0.7], swim: ['carangi', 1, 0.01, 0.08, 1.4] }),
-  koi: F({ h: 0.26, w: 0.18, end: 0.79, sn: 0.06, gill: 0.24, T: [[0, 0.11], [0.05, 0.2], [0.12, 0.32], [0.24, 0.47], [0.36, 0.52], [0.52, 0.42], [0.68, 0.23], [0.79, 0.16]], B: [[0, 0.13], [0.05, 0.24], [0.12, 0.35], [0.25, 0.46], [0.4, 0.48], [0.56, 0.38], [0.69, 0.21], [0.79, 0.15]], W: [[0, 0.26], [0.05, 0.56], [0.13, 0.84], [0.26, 1], [0.42, 0.96], [0.6, 0.62], [0.72, 0.32], [0.79, 0.15]], px: 0.95, eye: [0.09, 1.15, 0.014], mouth: [0, 0.045, 1.85, 2.1, 0.55], lip: 1.5, dorsal: ['long', 0.33, 0.3, 0.1], anal: [0.62, 0.08, 0.09], pec: [0.012, 2.1, 0.15, 'round'], pelv: [0.42, 0.11], tail: 'fan', ts: 0.24, tile: ['scale', 24, 1], swim: ['carangi', 1.05, 0.012, 0.085, 0.8] }),
   gar: F({ h: 0.1, w: 0.085, end: 0.88, sn: 0.012, gill: 0.29, T: [[0, 0.1], [0.05, 0.14], [0.12, 0.17], [0.17, 0.28], [0.22, 0.42], [0.32, 0.5], [0.6, 0.5], [0.76, 0.36], [0.88, 0.22]], B: [[0, 0.08], [0.05, 0.11], [0.12, 0.15], [0.17, 0.26], [0.23, 0.42], [0.33, 0.5], [0.62, 0.48], [0.76, 0.32], [0.88, 0.2]], W: [[0, 0.24], [0.05, 0.24], [0.12, 0.3], [0.18, 0.56], [0.26, 0.9], [0.38, 1], [0.62, 0.92], [0.78, 0.5], [0.88, 0.2]], eye: [0.185, 1.2, 0.0095], mouth: [0, 0.165, 1.6, 1.75, 0.35], lip: 0.4, teeth: [0.0085, 22], dorsal: ['low', 0.74, 0.08, 0.065], anal: [0.71, 0.08, 0.065], pec: [0.008, 2.1, 0.075, 'round'], pelv: [0.52, 0.06], tail: 'round', ts: 0.14, tile: ['plate', 24, 1], swim: ['carangi', 1.1, 0.008, 0.07, 0.8] }),
-  dragon: F({ h: 0.07, w: 0.068, end: 0.985, sn: 0.022, gill: 0.135, T: [[0, 0.22], [0.025, 0.36], [0.05, 0.4], [0.075, 0.62], [0.1, 0.64], [0.135, 0.48], [0.24, 0.5], [0.45, 0.55], [0.7, 0.38], [0.9, 0.16], [0.985, 0.05]], B: [[0, 0.2], [0.025, 0.32], [0.06, 0.4], [0.1, 0.46], [0.135, 0.42], [0.24, 0.48], [0.45, 0.54], [0.7, 0.36], [0.9, 0.15], [0.985, 0.05]], W: [[0, 0.44], [0.022, 0.62], [0.05, 0.6], [0.085, 0.98], [0.11, 0.95], [0.14, 0.75], [0.25, 0.85], [0.45, 1], [0.7, 0.7], [0.9, 0.3], [0.985, 0.08]], eye: [0.077, 0.98, 0.0095], mouth: [0, 0.088, 1.65, 1.95, 0.6], lip: 0.9, teeth: [0.0085, 9], dorsal: ['long', 0.13, 0.85, 0.045], pec: undefined, tail: 'pointed', ts: 0.1, tile: ['scale', 32, 1], swim: ['angui', 1.75, 0.012, 0.075, 0.55] }),
   // 以下几种身体另有建模（odd.ts），这里只给出尺寸、皮肤与泳姿；horse 仍走放样，姿态由脊柱基准曲线给出
   horse: F({ h: 0.17, w: 0.1, end: 0.985, sn: 0.012, gill: 0.21, T: [[0, 0.13], [0.02, 0.11], [0.085, 0.1], [0.115, 0.27], [0.16, 0.38], [0.2, 0.33], [0.26, 0.27], [0.34, 0.36], [0.42, 0.4], [0.5, 0.3], [0.57, 0.16], [0.7, 0.1], [0.985, 0.02]], B: [[0, 0.13], [0.02, 0.1], [0.085, 0.09], [0.115, 0.17], [0.16, 0.24], [0.2, 0.22], [0.26, 0.25], [0.34, 0.46], [0.42, 0.55], [0.5, 0.38], [0.57, 0.16], [0.7, 0.1], [0.985, 0.02]], W: [[0, 0.2], [0.02, 0.16], [0.085, 0.17], [0.115, 0.42], [0.16, 0.62], [0.21, 0.5], [0.28, 0.62], [0.4, 1], [0.5, 0.75], [0.58, 0.32], [0.7, 0.2], [0.985, 0.04]], px: 0.8, eye: [0.135, 1.05, 0.0135], mouth: [0, 0.012, 1.5, 1.7, 0.4], dorsal: ['low', 0.44, 0.09, 0.1], pec: [-0.02, 1.4, 0.05, 'round'], tail: 'none', ts: 0, tile: ['skin', 24, 0.8], swim: ['horse', 0.5, 0, 0.02, 1.2] }),
   squid: F({ h: 0.17, w: 0.17, T: [[0, 0.5], [1, 0.5]], B: [[0, 0.5], [1, 0.5]], W: [[0, 1], [1, 1]], eye: [0.5, 1.57, 0.03], tail: 'none', ts: 0, dorsal: ['none', 0, 0, 0], tile: ['skin', 32, 0.4], swim: ['jet', 0.6, 0.004, 0.03, 0.7] }),
@@ -66,18 +66,20 @@ const SPERM: Partial<Plan> = { sn: 0.028, gill: 0.33, T: [[0, 0.36], [0.02, 0.45
 const ORCA: Partial<Plan> = { h: 0.23, w: 0.2, gill: 0.22, T: [[0, 0.12], [0.045, 0.24], [0.1, 0.4], [0.22, 0.49], [0.38, 0.52], [0.55, 0.4], [0.72, 0.21], [0.85, 0.1]], B: [[0, 0.12], [0.045, 0.24], [0.12, 0.38], [0.28, 0.48], [0.42, 0.46], [0.58, 0.32], [0.73, 0.16], [0.85, 0.08]], eye: [0.115, 1.5, 0.0065], mouth: [0, 0.095, 1.65, 1.85, 0.5], teeth: [0.008, 11], dorsal: ['triangle', 0.36, 0.13, 0.15], pec: [0.01, 2.1, 0.15, 'flipper'] };
 
 export interface Spec {
-  look: FishLook; plan: BodyPlan; P: Plan; len: number; detail: 0 | 1 | 2; seed: number;
+  id: string; look: FishLook; plan: BodyPlan; P: Plan; len: number; detail: 0 | 1 | 2; seed: number;
   h: number; w: number; end: number; sn: number; gill: number; px: number; py: number;
   T: Curve; B: Curve; W: Curve; C: Curve;
   eye: { s: number; phi: number; r: number }; mouth: { sj: number; jc: number; f0: number; f1: number; open: number }; lip: number; jaw: number;
-  dorsal: { shape: DorsalShape; at: number; len: number; size: number }; anal?: { at: number; len: number; size: number }; pec?: { s: number; phi: number; size: number; shape: PecShape }; pelv?: { s: number; size: number };
+  dorsal: { shape: DorsalShape; at: number; len: number; size: number }; anal?: { at: number; len: number; size: number; shape?: DorsalShape }; pec?: { s: number; phi: number; size: number; shape: PecShape }; pelv?: { s: number; size: number };
   tail: TailShape; ts: number; ex: Set<LookExtra>; tile: Plan['tile']; rows: number; swim: { mode: SwimMode; k: number; a0: number; a1: number; freq: number; amp: number };
   accent: RGB; big: number;
+  /** 运行时发光花纹：0 无 1 均衡器条 2 波形 */ neon: 0 | 1 | 2;
 }
 const G = (x: number, c: number, w: number) => Math.exp(-((x - c) * (x - c)) / (w * w));
 export function resolve(look: FishLook, len: number, detail: 0 | 1 | 2, id = ''): Spec {
   let P = PLANS[look.body] ?? PLANS.fusiform; const ex = new Set(look.extras ?? []);
   if (look.body === 'whale') { if ((look.jaw ?? 0) < -0.25) P = { ...P, ...SPERM }; else if (look.dorsal?.shape === 'triangle' && (look.dorsal.size ?? 1) >= 1) P = { ...P, ...ORCA }; }
+  const own_ = ANAT[id]; if (own_) P = { ...P, ...own_ };
   const h = look.h ?? P.h, w = look.w ?? P.w, mul = (v: number | undefined, d = 1) => v ?? d;
   // 头长：把控制点沿 s 分段缩放，鳃盖落到指定位置
   const g0 = P.gill, g1 = look.head ? clamp(look.head, g0 * 0.45, Math.min(0.5, g0 * 1.9)) : g0, e = P.end;
@@ -98,23 +100,24 @@ export function resolve(look: FishLook, len: number, detail: 0 | 1 | 2, id = '')
   const B: Curve = (s) => (B0(s) * thin(s) * (1 + (look.jaw ?? 0) * 0.12 * G(s, 0.02, g1 * 0.4)) + belly * 0.32 * B0(0.45) * G(s, lerp(g1, 0.62, 0.45), 0.2)) * h * nf(s) * (ham ? lerp(0.4, 1, clamp((s - 0.05) / 0.09)) : 1);
   const W: Curve = (s) => { const b = W0(s) * (1 + belly * 0.22 * G(s, 0.4, 0.2)) * (w / 2) * nf(s) * (snz ? 1 - snz * 0.3 * clamp(1 - s / se) : 1); if (!ham) return b; const f = Math.sqrt(clamp(s / 0.018)) * (1 - clamp((s - 0.06) / 0.03) ** 2 * (3 - 2 * clamp((s - 0.06) / 0.03))); return Math.max(b, 0.165 * f * (0.94 + 0.06 * Math.cos(s * 90))); };
   const eyeV = look.body === 'angler' ? Math.max(0.62, look.eye ?? 1) : look.eye ?? 1, eyeK = eyeV < 0.25 ? clamp(eyeV / 0.05, 0.4, 2.2) : clamp(eyeV, 0.3, 3); // 有人按体长比例写眼径，也认
+  const cute = lerp(1.34, 1, clamp((len - 1.5) / 8)); // 小鱼大眼睛；越大的鱼眼越按真比例，才显得大
   const jaw = clamp(look.jaw ?? 0, -1, 1), mth = P.mouth, big = clamp((len - 4) / 16);
-  const d = look.dorsal, dD = P.dorsal, shape = ex.has('sail') && look.body !== 'ribbon' && look.body !== 'eel' ? 'sail' : d?.shape ?? dD[0];
-  const dl = { sail: 0.46, spiny: 0.46, triangle: 0.13, long: 0.5, low: 0.12, split: 0.42, none: 0 }[shape], same = shape === dD[0];
-  const dsz = same ? dD[3] : { sail: 0.24, spiny: 0.11, triangle: 0.1, long: 0.08, low: 0.05, split: 0.1, none: 0 }[shape] * clamp(h / 0.22, 0.45, 1.6) ** 0.5;
+  const d = look.dorsal, dD = P.dorsal, shape = ex.has('sail') && look.body !== 'ribbon' && look.body !== 'eel' ? 'sail' : own_?.dorsal ? own_.dorsal[0] : d?.shape ?? dD[0];
+  const dl = { sail: 0.46, spiny: 0.46, triangle: 0.13, long: 0.5, low: 0.12, split: 0.42, cod: 0.5, none: 0 }[shape], same = shape === dD[0];
+  const dsz = same ? dD[3] : { sail: 0.24, spiny: 0.11, triangle: 0.1, long: 0.08, low: 0.05, split: 0.1, cod: 0.1, none: 0 }[shape] * clamp(h / 0.22, 0.45, 1.6) ** 0.5;
   const at = clamp(d?.at ?? (same ? M(dD[1]) : shape === 'triangle' ? 0.38 : shape === 'low' ? 0.5 : g1 + 0.02), 0.01, 0.93), dlen = Math.min(d?.len ?? (same ? dD[2] : dl), P.end - at - 0.01);
   const pec = P.pec && look.pectoral !== 0 ? { s: M(g0) + P.pec[0] + 0.012, phi: P.pec[1], size: P.pec[2] * mul(look.pectoral), shape: P.pec[3] } : undefined;
-  const tail = look.tail ?? P.tail, tK = (a: TailShape) => ({ fork: 1, lunate: 1.05, round: 0.92, fan: 1.05, pointed: 1.15, hetero: 1.1, veil: 1.9, none: 0 })[a];
+  const tail = own_?.tail && look.tail !== 'veil' ? own_.tail : look.tail ?? P.tail, tK = (a: TailShape) => ({ fork: 1, lunate: 1.05, round: 0.92, fan: 1.05, pointed: 1.15, hetero: 1.1, veil: 1.9, none: 0 })[a];
   // 鳞的行数随体长增加：大鱼鳞更密，看上去才是「大」不是「放大」。取 8 的倍数保证腹线无缝
   const rows = Math.max(16, Math.round((P.tile[1] * (1 + 0.55 * Math.max(0, Math.log2(Math.max(0.05, len) / 0.6)) * (len > 0.6 ? 1 : 0))) / 8) * 8);
   return {
-    look, plan: look.body, P, len, detail, seed: hash(id || JSON.stringify(look.col)), h, w, end: P.end, sn, gill: g1, px: P.px ?? 1, py: P.py ?? 1, T, B, W, C: (s) => C0(s) * h,
-    eye: ham ? { s: 0.035, phi: 1.5, r: P.eye[2] * eyeK } : { s: se, phi: P.eye[1], r: P.eye[2] * eyeK * (P.eye[2] > 0.018 ? 1 : clamp((h / P.h) ** 0.35, 0.8, 1.2)) },
+    id, look, plan: look.body, P, len, detail, seed: hash(id || JSON.stringify(look.col)), h, w, end: P.end, sn, gill: g1, px: P.px ?? 1, py: P.py ?? 1, T, B, W, C: (s) => C0(s) * h,
+    eye: ham ? { s: 0.035, phi: 1.5, r: P.eye[2] * eyeK * cute } : { s: se, phi: P.eye[1], r: P.eye[2] * eyeK * cute * (P.eye[2] > 0.018 ? 1 : clamp((h / P.h) ** 0.35, 0.8, 1.2)) },
     mouth: { sj: mth[0] > 0 ? M(mth[0]) : jaw < -0.15 ? -jaw * 0.05 : 0, jc: M(mth[1]) * (own !== 1 ? 1 : 1 + jaw * 0.12), f0: jaw < -0.15 && mth[0] === 0 ? Math.PI : mth[2] - Math.max(0, jaw) * 0.35, f1: mth[3], open: mth[4] }, lip: P.lip ?? 0.8, jaw,
     dorsal: { shape, at, len: Math.max(0.02, dlen), size: dsz * (d?.size ?? 1) },
-    anal: P.anal && look.anal !== 0 ? { at: M(P.anal[0]), len: P.anal[1], size: P.anal[2] * mul(look.anal) } : undefined, pec, pelv: P.pelv && look.pelvic !== 0 ? { s: M(P.pelv[0]), size: P.pelv[1] * mul(look.pelvic) } : undefined,
-    tail, ts: P.ts * (look.tail && look.tail !== P.tail && P.tail !== 'none' ? tK(tail) / tK(P.tail) : 1) * (look.tailSize ?? 1) || (tail !== 'none' ? 0.14 * tK(tail) * (look.tailSize ?? 1) : 0), ex, tile: P.tile, rows,
+    anal: P.anal && look.anal !== 0 ? { at: M(P.anal[0]), len: P.anal[1], size: P.anal[2] * mul(look.anal), shape: P.anal[3] } : undefined, pec, pelv: P.pelv && look.pelvic !== 0 ? { s: M(P.pelv[0]), size: P.pelv[1] * mul(look.pelvic) } : undefined,
+    tail, ts: P.ts * (tail !== P.tail && P.tail !== 'none' ? tK(tail) / tK(P.tail) : 1) * (look.tailSize ?? 1) || (tail !== 'none' ? 0.14 * tK(tail) * (look.tailSize ?? 1) : 0), ex, tile: P.tile, rows,
     swim: { mode: P.swim[0], k: P.swim[1], a0: P.swim[2], a1: P.swim[3], freq: P.swim[4] * (look.swim?.freq ?? 1), amp: look.swim?.amp ?? 1 },
-    accent: look.col.accent ?? look.col.fin, big,
+    accent: look.col.accent ?? look.col.fin, big, neon: ['crab', 'turtle', 'nautilus', 'jelly'].includes(look.body) ? 0 : look.pat?.kind === 'eq' ? 1 : look.pat?.kind === 'waveform' ? 2 : 0,
   };
 }

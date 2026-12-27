@@ -9,13 +9,13 @@ import { LAYER, setLayer } from '../shared';
 import { type SpLike, acquire, release } from './model';
 import { Motion } from './motion';
 import { fillLook } from './look';
-import { makeUniforms, retire, skinMaterial } from './skin';
+import { beforeDraw, makeUniforms, retire, skinMaterial } from './skin';
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export function createSchool(sp: SpLike & Partial<Pick<Species, 'len'>>, n: number, radius: number, seed = 1, len = sp.len ? lerp(sp.len[0], sp.len[1], 0.4) : 0.25): SchoolView {
   n = Math.max(1, Math.min(400, Math.round(n))); const rng = new Rng(seed + 31), m = acquire(sp, len, 0), S = m.S, u = makeUniforms(S.tile[0]); fillLook(u, m, false);
   const still = { ...S, swim: { ...S.swim, amp: 0 } }, mo = new Motion(still, u, new THREE.Object3D(), m.mouth), mat = skinMaterial(u), geo = new THREE.InstancedBufferGeometry(); geo.index = m.geo.index; for (const k in m.geo.attributes) geo.setAttribute(k, m.geo.attributes[k]);
   const aI = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); aI.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aI', aI);
-  const mesh = new THREE.InstancedMesh(geo, mat, n), object = new THREE.Group(); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.onBeforeRender = (r) => m.bake.ensure(r as THREE.WebGLRenderer); mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), radius * 2); object.add(mesh); setLayer(object, LAYER.WORLD);
+  const mesh = new THREE.InstancedMesh(geo, mat, n), object = new THREE.Group(); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.onBeforeRender = (r) => { m.bake.ensure(r as THREE.WebGLRenderer); beforeDraw(mat); }; mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), radius * 2); object.add(mesh); setLayer(object, LAYER.WORLD);
   const stiff = S.swim.mode === 'thunni' || S.swim.mode === 'ostra' ? 0.5 : 1; u.uSch.value.set(S.swim.a0 * 1.2, S.swim.a1 * (stiff < 1 ? 1.1 : 1), S.swim.k * TAU, 0);
   const cruise = 1.25 * Math.sqrt(len) + 0.25, tall = clamp(0.62 + 0.2 * rng.next(), 0.5, 0.9), bandBias = rng.range(-0.6, 0.6), R = radius;
   // 状态：位置（相对群心）3，速度 3，队位 u v w，偏航，俯仰，横滚，相位，缩放，偏航速

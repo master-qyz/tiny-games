@@ -8,25 +8,26 @@ import { Particles, Q, resetQ } from './parts';
 import { Ribbons, R, resetR } from './ribbons';
 import { D, Decals } from './decals';
 import { Sheets, type Sheet } from './sheets';
-import { H, Shards, resetH } from './shards';
+import { H, SH, Shards, resetH } from './shards';
+import { Columns, type Col } from './columns';
 
 export type Sea = Pick<OceanApi, 'heightAt'> & Partial<Pick<OceanApi, 'disturb' | 'foam' | 'ice'>>;
 /** 一次播放的上下文。S 为尺度（米，约等于特效主体半径），v 为强度 */
 export interface C { x: number; y: number; z: number; sea: number; under: boolean; v: number; S: number; to: THREE.Vector3; hasTo: boolean; dir: THREE.Vector3; col: C3 | null; id: string }
-const CAP = { low: [900, 40, 24, 5, 48], mid: [2000, 72, 32, 8, 96], high: [3200, 96, 40, 10, 140], ultra: [4400, 110, 44, 12, 160] } as const;
+const CAP = { low: [900, 40, 24, 5, 64, 40], mid: [2000, 72, 32, 8, 130, 72], high: [3200, 96, 40, 10, 200, 96], ultra: [4400, 110, 44, 12, 240, 120] } as const;
 
 export class Kit {
-  p: Particles; r: Ribbons; d: Decals; s: Sheets; h: Shards; now = 0; mulN = 1; reduced = false; under = false;
+  p: Particles; r: Ribbons; d: Decals; s: Sheets; h: Shards; e: Columns; now = 0; mulN = 1; reduced = false; under = false;
   sea: Sea = { heightAt: () => 0 }; private q = new Q(); private rq = new R(); private hq = new H(); private jobs: { t: number; f: () => void }[] = [];
   /** 逐帧动作（断线、收束等需要模拟的小物），返回 false 即结束 */ acts: ((dt: number) => boolean)[] = [];
   private lit = { t: -9, dur: 1, i: 0, last: 0 };
   constructor(readonly scene: THREE.Object3D, q: Quality, readonly points: [THREE.PointLight, THREE.PointLight], capK = 1) {
-    const c = CAP[q.level].map((n) => n * capK) as [number, number, number, number, number], sea = (x: number, z: number) => this.sea.heightAt(x, z); this.mulN = q.fx;
-    this.p = new Particles(scene, c[0], q, sea); this.r = new Ribbons(scene, c[1], q); this.d = new Decals(scene, c[2], q, sea); this.s = new Sheets(scene, c[3], q); this.h = new Shards(scene, c[4], q, sea);
+    const c = CAP[q.level].map((n) => n * capK) as [number, number, number, number, number, number], sea = (x: number, z: number) => this.sea.heightAt(x, z); this.mulN = q.fx;
+    this.p = new Particles(scene, c[0], q, sea); this.r = new Ribbons(scene, c[1], q); this.d = new Decals(scene, c[2], q, sea); this.s = new Sheets(scene, c[3], q); this.h = new Shards(scene, c[4], q, sea); this.e = new Columns(scene, c[5], sea);
     this.p.onDrip = (x, y, z, s, t) => this.dripRing(x, y, z, Math.max(0.05, Math.min(1.2, s * 1.4)), t - this.now);
   }
   /** 水下那几层网格：相机入水时要挪到介质之后补画 */
-  get wet(): THREE.Object3D[] { return [this.p.meshes[1]!.mesh, this.r.meshes[1]!.mesh, this.d.meshes[1]!.mesh]; }
+  get wet(): THREE.Object3D[] { return [this.e.meshes[1]!.mesh, this.p.meshes[1]!.mesh, this.r.meshes[1]!.mesh, this.d.meshes[1]!.mesh]; }
   h0(x: number, z: number) { return this.sea.heightAt(x, z); }
   /** n 按画质缩放；f 里写每颗的位置与速度，k 为 0..1 的序 */
   emit(n: number, base: Partial<Q>, f?: (q: Q, k: number, i: number) => void, exact = false) {
@@ -37,6 +38,10 @@ export class Kit {
   decal(o: Partial<D>) { return this.d.add({ fin: 0.04, ...o }, this.now, this.under); }
   sheet(o: Sheet) { this.s.add(o, this.now); }
   shard(n: number, base: Partial<H>, f?: (h: H, k: number, i: number) => void, exact = false) { const m = exact ? n : Math.max(1, Math.round(n * Math.min(1, this.mulN + 0.2))), h = this.hq; for (let i = 0; i < m; i++) { resetH(h); Object.assign(h, base); f?.(h, i / m, i); this.h.add(h, this.now, this.under); } }
+  /** 一根均衡器柱；y 只在水下或 sea:false 时用 */
+  col(o: Col) { this.e.add(o, this.now, this.under); }
+  /** 彩纸：一把撒出去，翻着面慢慢飘 */
+  confetti(n: number, cols: readonly C3[], base: Partial<H>, f: (h: H, k: number, i: number) => void) { this.shard(n, { kind: SH.paper, g: 3.2, drag: 1.9, life: 2.4, fade: 0.25, flutter: 1.1, len: 0.12, wid: 0.07, ...base }, (h, k, i) => { h.c = cols[i % cols.length]!; h.spin = rr(5, 13) * (rnd() < 0.5 ? -1 : 1); h.ax = rs(); h.ay = rs(); h.az = rs(); const l = Math.hypot(h.ax, h.ay, h.az) || 1; h.ax /= l; h.ay /= l; h.az /= l; h.life *= rr(0.75, 1.15); f(h, k, i); }); }
   /** 小水珠落回海面：贴水的小涟漪 */
   dripRing(x: number, y: number, z: number, s: number, dt: number) { const u = this.under; this.under = false; this.emit(1, { x, y: y + 0.015, z, t0: Math.max(0, dt), tex: TEX.ripple, ori: 2, s0: s * 0.3, s1: s * 1.9, life: 0.6, a: 0.38, fin: 0.02, fout: 0.15, c0: [0.85, 0.92, 0.95], occl: 0.6, rot: rnd() * 6 }, undefined, true); this.under = u; }
   later(sec: number, f: () => void) { const u = this.under; this.jobs.push({ t: this.now + sec, f: () => { const o = this.under; this.under = u; f(); this.under = o; } }); }
@@ -57,13 +62,13 @@ export class Kit {
   update(now: number, cam: THREE.PerspectiveCamera) {
     const dt = Math.min(0.05, Math.max(0, now - this.now)); this.now = now; if (this.jobs.length) { const due = this.jobs.filter((j) => j.t <= now); if (due.length) { this.jobs = this.jobs.filter((j) => j.t > now); for (const j of due) j.f(); } }
     if (this.acts.length && dt > 0) this.acts = this.acts.filter((f) => f(dt));
-    this.h.update(now); this.r.update(now); this.d.update(now); this.s.update(now); this.p.update(now, cam);
+    this.h.update(now); this.e.update(now); this.r.update(now); this.d.update(now); this.s.update(now); this.p.update(now, cam);
     const l = this.points[1], k = (now - this.lit.t) / this.lit.dur; if (this.lit.last > 0 && l.intensity === this.lit.last) l.intensity = this.lit.last = k >= 1 ? 0 : this.lit.i * (1 - k) * (1 - k);
   }
-  get idle() { return !this.p.count && !this.r.count && !this.d.list.length && !this.h.count && !this.jobs.length && !this.acts.length; }
+  get idle() { return !this.p.count && !this.r.count && !this.d.list.length && !this.h.count && !this.e.count && !this.jobs.length && !this.acts.length; }
   setSoft(on: boolean) { this.p.setSoft(on); this.r.setSoft(on); }
-  clear() { this.jobs.length = 0; for (const f of this.acts) f(-1); this.acts.length = 0; this.p.clear(); this.r.clear(); this.s.clear(); this.h.clear(); this.d.list.length = 0; }
-  dispose() { this.clear(); this.p.dispose(); this.r.dispose(); this.d.dispose(); this.s.dispose(); this.h.dispose(); if (this.lit.last > 0) this.points[1].intensity = 0; }
+  clear() { this.jobs.length = 0; for (const f of this.acts) f(-1); this.acts.length = 0; this.p.clear(); this.r.clear(); this.s.clear(); this.h.clear(); this.e.clear(); this.d.list.length = 0; }
+  dispose() { this.clear(); this.p.dispose(); this.r.dispose(); this.d.dispose(); this.s.dispose(); this.h.dispose(); this.e.dispose(); if (this.lit.last > 0) this.points[1].intensity = 0; }
 }
 // ───── 曲线 ─────
 export const line = (a: ArrayLike<number>, b: ArrayLike<number>, n = 9, f?: (k: number) => [number, number, number]) => { const o: number[] = []; for (let i = 0; i < n; i++) { const k = i / (n - 1), d = f ? f(k) : [0, 0, 0]; o.push(a[0]! + (b[0]! - a[0]!) * k + d[0]!, a[1]! + (b[1]! - a[1]!) * k + d[1]!, a[2]! + (b[2]! - a[2]!) * k + d[2]!, 1); } return o; };

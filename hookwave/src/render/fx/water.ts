@@ -84,7 +84,7 @@ export function spout(k: Kit, c: C, v: number) {
 /** 浪尖飞沫：风把浪峰撕下来，横着走。雷泽由 loop('crest') 在镜头周围撒 */
 export function crest(k: Kit, x: number, y: number, z: number, v: number) {
   const u = k.under; k.under = false; const w = wind(), l = Math.hypot(w[0], w[1]) || 1, dx = w[0] / l, dz = w[1] / l, sp = 4 + l * 0.55;
-  k.emit(3 + 3 * v, { ...MIST, tex: TEX.wisp, ori: ORI.vel, drag: 0.7, g: 2.2, stretch: 0.12, life: 1.1, a: 0.4, ero: 0.7 }, (q) => { const o = rs() * 1.6 * v; q.x = x - dz * o; q.y = y + 0.1; q.z = z + dx * o; q.vx = dx * sp * rr(0.7, 1.2); q.vz = dz * sp * rr(0.7, 1.2); q.vy = rr(0.4, 1.6); q.s0 = 0.4; q.s1 = rr(1, 2) * v; q.t0 = rnd() * 0.25; }, true);
+  k.emit(3 + 3 * v, { ...MIST, tex: TEX.spray, ori: ORI.vel, drag: 0.7, g: 2.2, stretch: 0.12, life: 1.1, a: 0.4, ero: 0.7 }, (q) => { const o = rs() * 1.6 * v; q.x = x - dz * o; q.y = y + 0.1; q.z = z + dx * o; q.vx = dx * sp * rr(0.7, 1.2); q.vz = dz * sp * rr(0.7, 1.2); q.vy = rr(0.4, 1.6); q.s0 = 0.4; q.s1 = rr(1, 2) * v; q.t0 = rnd() * 0.25; }, true);
   k.emit(5 + 5 * v, { ...CLUS, drag: 0.5, life: 1.6 }, (q) => { const o = rs() * 1.6 * v; q.x = x - dz * o; q.y = y + 0.05; q.z = z + dx * o; q.vx = dx * sp * rr(0.6, 1.1); q.vz = dz * sp * rr(0.6, 1.1); q.vy = rr(0.5, 2.4); q.s0 = 0.16; q.s1 = rr(0.4, 0.8) * v; q.rot = rnd() * 6; q.t0 = rnd() * 0.2; });
   k.under = u;
 }

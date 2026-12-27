@@ -22,6 +22,8 @@ export const paint = (k: number, c: RGB, r = 0.6, m = 0, x = 0): Paint => ({ k, 
 /** sRGB 十六进制 → 线性反照率；k 压一压，免得白得发光 */
 export const hex = (h: number | string, k = 0.86): RGB => { const n = typeof h === 'string' ? parseInt(h.replace('#', ''), 16) : h, f = (v: number) => { const x = v / 255; return (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4) * k; }; return [f((n >> 16) & 255), f((n >> 8) & 255), f(n & 255)]; };
 export const mixc = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+/** 每条色带首尾各一行顶点，色界才是硬的：n 条 → vs 或 us，第 i 行属于第 stripe(i) 条 */
+export const bands = (n: number): number[] => Array.from({ length: n * 2 }, (_, i) => (i >> 1) / n + (i & 1) / n);
 export const mulc = (a: RGB, k: number): RGB => [a[0] * k, a[1] * k, a[2] * k];
 
 export interface GridOpt { uv?: (u: number, v: number) => [number, number]; flip?: boolean; wrapU?: boolean; wrapV?: boolean; col?: (u: number, v: number) => RGB; tint?: (u: number, v: number) => number; us?: number[]; vs?: number[] }
@@ -38,8 +40,8 @@ export const rect = (w: number, h: number, b = Math.min(w, h) * 0.16): [number, 
 export const circ = (r: number, n: number): [number, number][] => Array.from({ length: n }, (_, i) => [Math.cos((i / n) * Math.PI * 2) * r, Math.sin((i / n) * Math.PI * 2) * r]);
 
 export class Mesher {
-  p: number[] = []; n: number[] = []; c: number[] = []; t: number[] = []; m: number[] = []; ix: number[] = []; si: number[] = []; sw: number[] = [];
-  M = new THREE.Matrix4(); private st: THREE.Matrix4[] = []; cur: Paint = paint(0, [0.5, 0.5, 0.5]); skin: SkinFn | null = null; rng: Rng;
+  p: number[] = []; n: number[] = []; c: number[] = []; t: number[] = []; m: number[] = []; ix: number[] = []; si: number[] = []; sw: number[] = []; w: number[] = [];
+  M = new THREE.Matrix4(); private st: THREE.Matrix4[] = []; cur: Paint = paint(0, [0.5, 0.5, 0.5]); skin: SkinFn | null = null; /** 软物权重：[随灯串横摆的米数, 旗子离旗杆的米数, 相位 0..1]，吃当前坐标 */ soft: ((x: number, y: number, z: number) => [number, number, number]) | null = null; rng: Rng;
   constructor(seed: number | string = 1) { this.rng = new Rng(seed); }
   use(p: Paint) { this.cur = p; return this; }
   with(m: THREE.Matrix4, f: () => void) { this.st.push(this.M.clone()); this.M.multiply(m); f(); this.M.copy(this.st.pop()!); }
@@ -50,6 +52,7 @@ export class Mesher {
     const q = this.cur; this.p.push(x, y, z); this.n.push(0, 0, 0); this.t.push(u, v);
     this.c.push(Math.sqrt(Math.max(0, c[0] * k)), Math.sqrt(Math.max(0, c[1] * k)), Math.sqrt(Math.max(0, c[2] * k)), 1); this.m.push(q.k / 255, q.r ?? 0.8, q.m ?? 0, q.x ?? 0);
     if (this.skin) { const w = this.skin(x, y, z, su, sv); let s = 0; for (const e of w) s += e[1]; for (let i = 0; i < 4; i++) { this.si.push(w[i]?.[0] ?? 0); this.sw.push(w[i] ? w[i][1] / s : 0); } }
+    const w = this.soft?.(x, y, z); if (w || this.w.length) { while (this.w.length < this.p.length - 3) this.w.push(0); if (w) this.w.push(w[0], w[1], w[2]); else this.w.push(0, 0, 0); }
     return this.p.length / 3 - 1;
   }
   /** 参数曲面。正面法线 = ∂P/∂u × ∂P/∂v；wrap 会把接缝两侧的法线并到一起 */
@@ -143,7 +146,7 @@ export class Mesher {
   /** 当前变换下局部 +z 的方位角，纸盆与旗杆要用 */
   get yaw() { const e = this.M.elements; return Math.atan2(e[8], e[10]); }
   /** 把另一份几何并进来 */
-  add(o: Mesher) { const b = this.p.length / 3; for (const k of ['p', 'n', 'c', 't', 'm', 'si', 'sw'] as const) for (const x of o[k]) this[k].push(x); for (const i of o.ix) this.ix.push(i + b); }
+  add(o: Mesher) { const b = this.p.length / 3; if (o.w.length || this.w.length) { while (this.w.length < this.p.length) this.w.push(0); for (let i = 0; i < o.p.length; i++) this.w.push(o.w[i] ?? 0); } for (const k of ['p', 'n', 'c', 't', 'm', 'si', 'sw'] as const) for (const x of o[k]) this[k].push(x); for (const i of o.ix) this.ix.push(i + b); }
 
   /**
    * 把遮蔽烤进顶点：几何体素化后每个顶点射 16 条短光线。环境光来自 IBL，没有它船舱会亮得像纸盒。
@@ -177,6 +180,7 @@ export class Mesher {
     const u8 = (a: number[]) => Uint8Array.from(a, (x) => Math.max(0, Math.min(255, Math.round(x * 255))));
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(n8, 4, true));
     g.setAttribute('aC', new THREE.BufferAttribute(u8(this.c), 4, true)); g.setAttribute('aM', new THREE.BufferAttribute(u8(this.m), 4, true)); g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(this.t), 2));
+    if (this.w.length) { while (this.w.length < this.p.length) this.w.push(0); g.setAttribute('aW', new THREE.BufferAttribute(new Float32Array(this.w), 3)); }
     if (this.si.length) { g.setAttribute('skinIndex', new THREE.BufferAttribute(Uint8Array.from(this.si), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(this.sw), 4)); }
     g.setIndex(nv > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.ix), 1) : new THREE.BufferAttribute(new Uint16Array(this.ix), 1)); g.computeBoundingSphere(); return g;
   }

@@ -37,7 +37,7 @@ function squid(g: Geo, S: Spec): Mouth {
   }
   const n = [4, 8, 8][D], sides = [3, 6, 10][D], seg = [4, 10, 22][D], rng = new Rng(S.seed);
   for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * TAU, L = 0.32 + 0.05 * rng.next(), path: V3[] = []; for (let k = 0; k <= seg; k++) { const t = k / seg, r = R * (0.42 + 0.42 * Math.sin(t * PI * 0.8) - 0.15 * t); path.push([Math.sin(a) * r, Math.cos(a) * r * 0.9 - 0.01 * t, 0.115 + t * L]); } arm(g, S, path, (t) => 0.0165 * (R / 0.085) * Math.pow(1 - t, 0.8) + 0.0012, sides, a, 0.028, i * 1.7, 'arm'); }
-  if (D) for (const sd of [1, -1]) { const path: V3[] = []; for (let k = 0; k <= seg; k++) { const t = k / seg; path.push([sd * (R * 0.45 + 0.03 * Math.sin(t * 5)), -H * 0.3 - 0.02 * t, 0.115 + t * 0.385]); } arm(g, S, path, (t) => (0.0062 + 0.0125 * Math.exp(-(((t - 0.88) / 0.085) ** 2))) * (R / 0.085) * (t > 0.97 ? 0.5 : 1), sides, PI, 0.032, sd * 2.4, 'tentacle', 40); }
+  const far = S.ex.has('whiskers') ? 2.3 : 1; if (D) for (const sd of [1, -1]) { const path: V3[] = []; for (let k = 0; k <= seg; k++) { const t = k / seg; path.push([sd * (R * 0.45 + 0.03 * Math.sin(t * 5 + sd) * far), -H * 0.3 - 0.02 * t, 0.115 + t * 0.385 * far]); } arm(g, S, path, (t) => (0.0062 + 0.0125 * Math.exp(-(((t - 0.88) / 0.085) ** 2))) * (R / 0.085) * (t > 0.97 ? 0.5 : 1), sides, PI, 0.032, sd * 2.4, 'tentacle', 40); }
   return { s: 0.62, p: [0, 0, 0.16] };
 }
 function octo(g: Geo, S: Spec): Mouth {

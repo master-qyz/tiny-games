@@ -1,7 +1,7 @@
 // 带状特效：闪电、光束、弦波、风丝、藤蔓、锁链、拖尾。每条至多 17 个控制点，曲线求值、生长与抖动都在顶点着色器里。
 import * as THREE from 'three';
 import { LAYER, type Quality } from '../shared';
-import { DataTex, GLSL_LIGHT, GLSL_SOFT, fxMaterial, rnd, type C3 } from './core';
+import { DataTex, GLSL_LIGHT, GLSL_POP, GLSL_SOFT, fxMaterial, rnd, type C3 } from './core';
 
 export const RP = 17, RT = 7 + RP;
 export class R {
@@ -48,20 +48,21 @@ void main() {
   float px = w * projectionMatrix[1][1] * uRes.y * 0.5 / dist, al = a2.w, mn = a1.z < 0.0 ? 2.2 : 0.75; if (px < mn && w > 0.0) { al *= max(px / mn, 0.12); w *= mn / max(px, 0.02); }
   float fin = floor(a3.w) * 0.001, fout = fract(a3.w), er = a4.z > 0.0 ? smoothstep(fout, 1.0, x) * a4.z : 0.0; al *= smoothstep(-0.001, max(fin, 1e-3), x) * (a4.z > 0.0 ? 1.0 : 1.0 - smoothstep(fout, 1.0, x));
   vec3 wp = p + nrm * side * w; gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-  float gl = a6.x; vFog = fxFog(p); vec3 cp = fxComp(p); vC = vec4(a2.rgb * mix(fxLight(p, 1.0), vec3(1.0), gl) * cp, al); vK = a3.rgb * cp; vM = vec4(mod(a1.w, 1000.0) * 0.001, er, gl, a1.z); vHi = uSunCol * 0.6 * (1.0 - gl) * vFog.w * clamp(max(a2.r, max(a2.g, a2.b)) * 1.4 - 0.25, 0.0, 1.0);
+  float gl = a6.x; vFog = fxFog(p); vec3 cp = fxComp(p); vC = vec4(a2.rgb * mix(fxLight(p, 1.0), vec3(uGain), gl) * cp, al); vK = a3.rgb * cp * (a1.z < -1.5 ? 1.0 : uGain); vM = vec4(mod(a1.w, 1000.0) * 0.001, er, gl, a1.z); vHi = uSunCol * 0.6 * (1.0 - gl) * vFog.w * clamp(max(a2.r, max(a2.g, a2.b)) * 1.4 - 0.25, 0.0, 1.0);
   vU = vec4(a1.z >= 0.0 && a4.w > 0.0 ? u * a4.w - t * floor(a1.w * 0.001) * 0.01 : s, side, -(viewMatrix * vec4(wp, 1.0)).z, max(w, 0.05));
 }`;
 const FRAG = /* glsl */ `
 precision highp float; precision mediump sampler2DArray;
 in vec4 vC; in vec3 vK; in vec4 vM; in vec4 vFog; in vec4 vU; in vec3 vHi; uniform sampler2DArray uAtlas;
 ${GLSL_SOFT}
+${GLSL_POP}
 void main() {
   float a; vec3 c;
   if (vM.w > -1.5 && vM.w < -0.5) { float v = abs(vU.y), co = exp(-v * v * 42.0), hl = max(exp(-v * v * 5.5) - 0.006, 0.0); a = vC.a; c = vC.rgb * hl * 0.55 + vK * co; float oc = vM.x * max(hl, co); if (vM.y > 0.0) a *= smoothstep(vM.y * 1.1 - 0.1, vM.y * 1.1, fract(sin(floor(vU.x * 60.0) * 91.7) * 437.5)); a *= fxSoft(vU.z, vU.w); if (a < 0.003) discard; gl_FragColor = vec4((c * vFog.w + vFog.rgb * oc) * a, a * oc); return; }
   if (vM.w < -1.5) { float v = vU.y, q = sqrt(max(1.0 - v * v, 0.0)); a = vC.a * (1.0 - smoothstep(0.82, 1.0, abs(v))); if (a < 0.004) discard; c = vC.rgb * (0.35 + 0.8 * q + 0.25 * v) + vHi * vK * exp(-pow((v + 0.4) * 5.0, 2.0)); a *= fxSoft(vU.z, vU.w); gl_FragColor = vec4((c * vFog.w + vFog.rgb * vM.x) * a, a * vM.x); return; }
   vec4 s = texture(uAtlas, vM.w < 5.5 || vM.w > 6.5 ? vec3(vU.x, vU.y * 0.5 + 0.5, vM.w) : vec3(vU.y * 0.25 + 0.5, vU.x, vM.w)); float ed = vM.w > 5.5 && vM.w < 6.5 ? 1.0 - smoothstep(0.55, 1.0, abs(vU.y) + 0.5 * (0.5 - s.r)) : 1.0;
   a = s.r * vC.a * ed; if (vM.y > 0.0) a *= smoothstep(vM.y * 1.12 - 0.12, vM.y * 1.12, s.b); if (a < 0.004) discard; a *= fxSoft(vU.z, vU.w);
-  c = vC.rgb * mix(0.5 + 0.62 * s.g, 0.75 + 0.8 * s.g, vM.z) + vK * s.a * exp(-vU.y * vU.y * 3.0) + vHi * s.a;
+  c = vC.rgb * mix(0.5 + 0.62 * s.g, 0.75 + 0.8 * s.g, vM.z) + vK * s.a * exp(-vU.y * vU.y * 3.0) + vHi * s.a; if (popL(vM.w)) c = popCol(s, vC.rgb);
   gl_FragColor = vec4((c * vFog.w + vFog.rgb * vM.x) * a, a * vM.x);
 }`;
 export class Ribbons {

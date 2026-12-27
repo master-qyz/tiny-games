@@ -45,7 +45,7 @@ export const AURORA: Species[] = [
     moves: [{ id: 'frostline' }, { id: 'dash', w: 0.8, p: { dist: 12 } }, { id: 'headshake', w: 0.5 }],
     strings: [{ seq: ['dash', 'frostline'] }], motif: { notes: [4, 3, 1], beats: [0.5, 0.5, 1.5], bpm: 84, timbre: 'glass' },
     look: { body: 'gar', h: 0.15, w: 0.13, head: 0.34, snout: 0.35, jaw: 0.2, eye: 1.4, tail: 'round', dorsal: { shape: 'split', size: 1.1 }, pectoral: 1.5, col: { back: [0.3, 0.74, 0.95], side: [0.62, 0.9, 0.95], belly: [0.93, 0.95, 0.95], fin: [0.5, 0.86, 0.95], eye: [0.95, 0.3, 0.7] }, pat: { kind: 'bands', scale: 5, amt: 0.6, col: [0.08, 0.42, 0.92] }, glow: { col: [0.4, 1.7, 2.8], amt: 0.8, kind: 'line' }, translucent: 0.6, irid: 0.5, shine: 0.4 },
-    value: 1.3, tactic: 'It bolts, and the cold climbs up your line behind it. LEAN in quick circles the other way, two turns, and shake the frost off. Wait too long and the line goes brittle.', lore: 'There is no red in it at all. Even the gills are white. A lady in Cold Bell says color costs energy, and this fish is saving up for winter.',
+    value: 1.3, tactic: 'It bolts, so GIVE. The cold climbs up your line behind it. LEAN in quick circles the other way, two turns, and shake the frost off. Wait too long and the line goes brittle.', lore: 'There is no red in it at all. Even the gills are white. A lady in Cold Bell says color costs energy, and this fish is saving up for winter.',
   },
   {
     id: 'arcticchar', name: 'Arctic Char', epithet: 'Dressed up to go home', regions: ['aurora'], tier: 4, rarity: 2, clan: 'hunter', len: [0.45, 0.95], k: 0.011,

@@ -6,8 +6,10 @@
 - 地标 19 种：`landmark.ts` → `landmark-wild.ts` / `landmark-big.ts`，公用件在 `landmark-site.ts`。
 - 人：`npc-looks.ts`（有名有姓的造型表 + 路人随机衣装，新旧 face 词汇都认）→ `npc-body.ts` / `npc-head.ts` 捏形 → `npc-face.ts` 表情贴图与着色器；猫 `npc-cat.ts`；单人 `npc.ts`；整港路人合成一张网格 `npc-crowd.ts`，站位由 `harbor-folk.ts` 在空地上自动找。
 - 离线预览（不开浏览器）：`npx tsx .shots/ar/t.ts r=neon:2 f=1`、`.shots/ar/hm.ts lv=0,5`、`.shots/ar/lm.ts l=bell:rustwater`、`.shots/ar/np.ts l=all`。
-## 02:50 接力（第二位）
-正在做：合景（dev/scene.html view=harbor/street）九站逐张打磨；编译通过。批量截图用 `.shots/ar/all.sh 日志名 "页参数" 前缀 sunny:9.5 …`。
+## 接力（第三位）进度
+- 04:50 已做：码头换成 `kit-quay.ts`（切角、潮痕、护舷桩、灯线、垂花、看海台阶、台面彩环）；`harbor-play.ts` 九站各一件前排主角（滑板 U 池 / 泡脚池 / 街头半场 / 追风车+等离子球 / 发光舞池 / 冰场 / 沙排 / 云边吊床）与广场跃鱼雕像 `statue`；`harbor-street.ts` 每站自己的摊位摆法，小港另有 `shoreLife`；ember、stacks 加上层台地与高屋。`Plan.folk` 可指定站位的人。
+- 正在做：真截图校九站（.shots/ar/c2.log → e_*.png）、归岛夜景、人物近景。
+- 批量截图 `.shots/ar/all.sh 日志名 "页参数" 前缀 sunny:9.5:driftwood stacks:15.4:treetop …`（V=street 换机位）；`.shots/ar/hi.sh` 高画质。
 ## 接下来
 真截图五轮（日/夜/黄昏、街面近景、合景 scene.html），收三角，定稿图进 `.shots/final/arch/`。
 ## 接口

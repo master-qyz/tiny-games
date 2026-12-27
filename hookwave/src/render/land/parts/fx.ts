@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { IslandDef } from '../../../core/types';
 import { Rng } from '../../../core/rng';
 import { GLSL_ATMOS, LAYER, U } from '../../shared';
+import { LAMP } from './arch';
 import type { C3, Geo, Lamp, V3 } from './geo';
 
 const uni = (keys: (keyof typeof U)[]) => Object.fromEntries(keys.map((k) => [k, U[k]])) as Record<string, { value: unknown }>;
@@ -30,7 +31,7 @@ export function puffs(noise: THREE.Texture, fxq: number, src: Puff[], per = 9): 
 /** 灯晕：夜里每盏灯一团光，远看就是一串灯火。屏幕上不小于 1.5 像素 */
 export function halos(ls: Lamp[]): Fx | null {
   const l = ls.filter((x) => x.halo > 0), n = l.length; if (!n) return null; const a = new Float32Array(n * 4), b = new Float32Array(n * 4), c = l[0]!.p; let r = 5; l.forEach((x, i) => { a.set([...x.p, x.halo], i * 4); b.set([...x.c, i * 1.7], i * 4); r = Math.max(r, Math.hypot(x.p[0] - c[0], x.p[1] - c[1], x.p[2] - c[2]) + 5); });
-  const m = fxMat({ blending: THREE.AdditiveBlending, vertexShader: /* glsl */ `attribute vec4 iA, iB; uniform vec2 uRes; uniform float uTime, uNight; uniform vec3 uCam; varying vec2 q; varying vec3 vC; uniform float uFogDen, uFogHeight; ${fogK}
+  const m = fxMat({ blending: THREE.AdditiveBlending, uniforms: { uNight: LAMP }, vertexShader: /* glsl */ `attribute vec4 iA, iB; uniform vec2 uRes; uniform float uTime, uNight; uniform vec3 uCam; varying vec2 q; varying vec3 vC; uniform float uFogDen, uFogHeight; ${fogK}
     void main(){ q = position.xy; vec4 w = modelMatrix * vec4(iA.xyz, 1.0); vec4 mv = viewMatrix * w; mv.xyz += normalize(-mv.xyz) * 0.35; float px = -mv.z / (projectionMatrix[1][1] * uRes.y * 0.5), s = iA.w * 1.5, k = max(s, px * 2.5); mv.xy += q * k; float fk = 0.88 + 0.12 * sin(uTime * 7.0 + iB.w * 5.0) * sin(uTime * 3.1 + iB.w); vC = iB.rgb * uNight * fk * fogK(w.xyz) * pow(s / k, 1.2); gl_Position = uNight < 0.01 ? vec4(2.0) : projectionMatrix * mv; }`,
     fragmentShader: 'varying vec2 q; varying vec3 vC; void main(){ float d = dot(q, q); if (d > 1.0) discard; float g = pow(1.0 - d, 3.0) * 0.16 + exp(-d * 60.0) * 1.1; gl_FragColor = vec4(vC * g, 1.0); }' });
   const o = mesh(quads(n, { iA: [a, 4], iB: [b, 4] }, c, r), m, 5); return { object: o, dispose() { o.geometry.dispose(); m.dispose(); } };

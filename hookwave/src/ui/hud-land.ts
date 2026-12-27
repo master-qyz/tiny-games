@@ -18,6 +18,7 @@ import { ghost } from './ghost';
 import { icon, techIcon } from './icons';
 import { fishSvg } from './portrait-fish';
 import { scaleArt } from './scale-art';
+import { lead } from './lead';
 import { live } from './string';
 import './hud-land.css';
 
@@ -53,22 +54,24 @@ export class Cards {
   }
   /** 球星卡：满版海域色，名字撑满屏宽、鱼盖在名字上；长度滚上去，星一颗颗砸；连钓的鱼从大鱼嘴里一条条弹出来 */
   private star(i: CatchCardInfo, sp: Species, tag: StickerKind | null): Promise<string> {
-    const f = i.fish, W = this.ui.root.clientWidth, H = this.ui.root.clientHeight, short = H < 480, calm = this.ui.settings.calm, val = i.value ?? this.progress.sellValue({ ...f, q: i.quality }), xp = i.events.reduce((a, e) => a + (e.k === 'xp' ? e.v : 0), 0), soul = i.events.find((e) => e.k === 'soul'), so = SOULS[f.sp], chain = i.chain && i.chain.length > 1 ? i.chain : null, nStar = starOf(i.quality);
+    const f = i.fish, short = this.ui.root.clientHeight < 480, calm = this.ui.settings.calm, val = i.value ?? this.progress.sellValue({ ...f, q: i.quality }), xp = i.events.reduce((a, e) => a + (e.k === 'xp' ? e.v : 0), 0), soul = i.events.find((e) => e.k === 'soul'), so = SOULS[f.sp], chain = i.chain && i.chain.length > 1 ? i.chain : null, nStar = starOf(i.quality);
     const jam = JAM.has(f.sp), over = f.tier >= 9 && !jam ? t('Headliner|~fish rank') : jam ? t('JAMMED WITH') : f.tier >= 5 ? t('Caught and let go') : t('Caught|~fish card'), name = h('h2.sc-name.tt'), len = h('b.tt.n', null, lenText(calm ? f.len : 0)), st = stars(nStar), s = live({ pin: false, amp: 0.4, gain: 1.4 }), acts = this.acts(i), main = acts.find((a) => a.main) ?? acts[0]!, bar = h('div.sc-bar');
     const big = art(this.ui, sp, { gold: f.gold }); big.classList.add('sc-fish');
     const facts = [h('div', null, h('small', null, t('Length')), len), h('div', null, h('small', null, t('Weight')), h('b.tt.n', null, massText(f.mass))), h('div', null, h('small', null, t('Quality')), st), f.tier < 9 ? h('div', null, h('small', null, f.tier >= 5 ? t('Prize money') : t('Worth|~price')), h('b.tt.n.sc-v', null, gl('clam'), num(val))) : null, xp > 0 && !short ? h('div', null, h('small', null, t('XP')), h('b.tt.n', null, `+${num(xp)}`)) : null];
     const card = h('div.sc', { class: `${f.gold ? 'gold ' : ''}${f.tier >= 9 ? 'lord ' : ''}${chain ? 'chain' : ''}` }, h('div.sc-dots'), h('div.sc-over.lb', null, over, h('span', null, REGIONS[this.progress.s.region]?.name ?? '')), name, h('div.sc-stage', null, big, tag && stamp(tag), chain && this.russian(chain.slice(0, -1).map((c) => c.inst.sp))),
-      h('div.sc-low', null, h('div.sc-str', null, s.el), h('div.sc-facts', null, facts), h('div.sc-more', null, chain ? h('div.sc-chain', null, h('b.tt', null, i.chainName ?? P(chain.length, '{0} fish chain', '{0} fish chain')), h('b.hero', null, T`×${chain.length}`)) : soul?.k === 'soul' && so ? h('div.sc-soul', null, icon('pads'), h('div', null, h('b.tt', null, so.name), h('span', null, rich(so.desc(soul.rank))))) : scaleArt(sp, f.len), this.mastery(sp, i))), bar);
+      h('div.sc-low', null, h('div.sc-str', null, s.el), h('div.sc-facts', null, facts), h('div.sc-more', null, chain ? h('div.sc-chain', null, h('b.tt', null, i.chainName ?? P(chain.length, '{0} fish chain', '{0} fish chain')), h('b.hero', null, T`×${chain.length}`)) : soul?.k === 'soul' && so ? h('div.sc-soul', null, icon('pads'), h('div', null, h('b.tt', null, so.name), h('span', null, rich(lead(so.desc(soul.rank), short ? 70 : 120))))) : scaleArt(sp, f.len), this.mastery(sp, i))), bar);
     let full = false; const t0 = performance.now(), dur = f.tier >= 7 ? 1500 : 900, roll = () => { const u = full || calm ? 1 : clamp((performance.now() - t0 - 420) / dur); len.textContent = lenText(f.len * (1 - Math.pow(1 - u, 3))); if (u < 1) requestAnimationFrame(roll); else if (!full) { full = true; slam(); } };
     const slam = () => { s.pluck(0.5, 1.6); [...st.children].forEach((e, n) => { if (n < nStar) setTimeout(() => { e.classList.add('hit'); this.audio.play('ui.tick'); }, calm ? 0 : n * 110); }); card.classList.add('rolled'); };
     this.audio.play('ui.card.big'); if (tag) setTimeout(() => this.audio.play('ui.stamp'), 700);
     const r = this.show(card, (done) => { for (const a of [...acts].sort((a, b) => +!!a.main - +!!b.main)) bar.append(btn(a.label, () => done(a.id), { kind: a === main ? 'main' : 'line', id: a.id, first: a === main, key: a === main ? ['Space', 'A'] : undefined })); return () => { const was = full; if (!full) { full = true; len.textContent = lenText(f.len); slam(); } return was; }; }, 0.4, main.id);
     const fit = () => {
-      cls(card, 'sc2', fitName(name, sp.name, W * (short ? 0.86 : 0.92), H * 0.4) > 1); cls(name, 'acc', /\p{M}/u.test(sp.name.normalize('NFD'))); // 带变音符的大写字母比行高还高，往下让一点，别撞页眉
+      const W = this.ui.root.clientWidth, H = this.ui.root.clientHeight; cls(card, 'sc2', fitName(name, sp.name, W * (short ? 0.86 : 0.92), H * 0.4) > 1); cls(name, 'acc', /\p{M}/u.test(sp.name.normalize('NFD'))); // 带变音符的大写字母比行高还高，往下让一点，别撞页眉
       // 手机上数目和按钮同在一排：译文长了就把数目整排缩小，不许钻到按钮底下
       const row = card.querySelector<HTMLElement>('.sc-facts')!, last = row.lastElementChild as HTMLElement, w = last.offsetLeft + last.offsetWidth - row.offsetLeft, room = bar.offsetLeft - row.offsetLeft - 14; row.style.scale = short && w > room ? (room / w).toFixed(3) : '';
-    }; fit(); void document.fonts?.ready.then(fit); /* 字体晚到时按回退字体量的宽不作数 */ requestAnimationFrame(roll); return r;
+    }; this.keep(card, fit, r); requestAnimationFrame(roll); return r;
   }
+  /** 按实际宽度量字号：开卡、字体到齐、转屏改窗口时各量一次，收卡就停 */
+  private keep(card: HTMLElement, fit: () => void, till: Promise<unknown>) { fit(); void document.fonts?.ready.then(fit); const o = new ResizeObserver(fit); o.observe(card); void till.then(() => o.disconnect()); }
   /** 套娃：前面几环的鱼从大鱼嘴里依次弹出来，在它头前排成一队 */
   private russian(sps: string[]) { const l = sps.slice(-4); return h('div.sc-pop', null, l.map((id, n) => { const q = SPECIES_MAP.get(id); return q && h('i', { style: { '--n': l.length - 1 - n, animationDelay: `${0.75 + (l.length - 1 - n) * 0.26}s` } }, art(this.ui, q)); })); }
 
@@ -95,12 +98,13 @@ export class Cards {
       return () => true;
     }, 0.5, c ? 'retry' : 'again') as Promise<'retry' | 'again' | 'leave'>;
     // 译文可能长一倍：大字最多占屏宽七成五，两头总得露出断弦
-    const fit = () => { big.style.fontSize = ''; const w = big.offsetWidth, m = this.el.clientWidth * 0.75; if (w > m) big.style.fontSize = `${(parseFloat(getComputedStyle(big).fontSize) * m) / w}px`; }; fit(); void document.fonts?.ready.then(fit); return r;
+    const fit = () => { big.style.fontSize = ''; const w = big.offsetWidth, m = this.el.clientWidth * 0.75; if (w > m) big.style.fontSize = `${(parseFloat(getComputedStyle(big).fontSize) * m) / w}px`; }; this.keep(card, fit, r); return r;
   }
   private ticker: ((dt: number) => void) | null = null;
 
   /** Legends 见面卡（named-card.ts）也借这一套：模态、键盘、点穿防护。auto 秒后自己收（缺省不收） */
   show(card: HTMLElement, fill: (done: (id: string) => void) => () => boolean, minT: number, def: string, auto: number | null = null): Promise<string> {
+    this.live?.done(this.def); /* 上一张还没收就来了新的：按缺省收掉，别让等它的人一直等 */
     return new Promise((res) => {
       const lay = h('div.cl-one', { class: auto === null ? '' : 'thru' }, card), done = (id: string) => { if (!this.live || this.live.nav !== nav) return; this.live = null; this.ticker = null; lay.classList.add('bye'); void wait(0.2).then(() => lay.remove()); this.audio.play('ui.tap'); this.onChange(); res(id); }, full = fill(done); this.el.append(lay);
       const nav = new Nav(lay, () => this.audio.play('ui.move')), hold = () => { if (this.live?.nav === nav && this.live.auto !== null) { this.live.auto = null; card.classList.add('stay'); } }; this.t = 0; this.minT = minT; this.live = { nav, done, full, auto, hold }; this.def = def; nav.fix(); this.onChange();

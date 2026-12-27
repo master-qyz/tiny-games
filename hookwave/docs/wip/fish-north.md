@@ -12,3 +12,5 @@
 - `souls/aurora.ts` 里的数字格式化函数改名 `n2`（原来叫 `t`，跟词典函数撞名）。
 
 在做：看图、收尾测试。
+正在接力（第二位）：通读英文、改鲜亮配色、看图、收尾测试
+已看图：招牌鱼大图在 .shots/fn/hero.png。正在改 prismeel / holotang / kickdrum / feedback / atlas 的 look

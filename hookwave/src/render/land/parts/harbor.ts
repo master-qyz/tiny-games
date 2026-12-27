@@ -4,7 +4,7 @@ import type { EnvState } from '../../../core/types';
 import type { FrameInfo } from '../../engine';
 import type { HarborView } from '../../api';
 import type { HarborPad, IslandCtx, Part } from '../api';
-import { getArch } from './arch';
+import { getArch, lampsOn } from './arch';
 import type { V3 } from './geo';
 import { kit } from './kit-house';
 import { build, orient, type Built } from './kit-build';
@@ -28,10 +28,10 @@ export function buildHarbor(c: IslandCtx, pad: HarborPad, flags: Record<string, 
   const [dx, dz] = pad.dir, W = (x: number, y: number, z: number): [number, number, number] => [pad.x + dz * x + dx * z, pad.y + y, pad.z - dx * x + dz * z], yawOf = (fx: number, fz: number) => { const a = dz * fx + dx * fz, b = -dx * fx + dz * fz; return Math.atan2(-a, -b); };
   let bz = plan.berth[2]; for (let i = 0; i < 12; i++) { const p = W(plan.berth[0], 0, bz); if (c.heightAt(p[0], p[2]) < -2.6) break; bz += 1.5; }
   const b = W(plan.berth[0], 0, bz), view: HarborView = { id, name: c.def.harbor?.name ?? c.def.name, berth: { x: b[0], z: b[2], yaw: yawOf(0, 1) }, cam: { pos: W(...plan.cam), look: W(...plan.look) }, spots: plan.spots.map(([x, z, fx, fz, y]) => { const p = W(x, (y ?? 0) + 0.06, z); return { x: p[0], y: p[1], z: p[2], yaw: yawOf(fx, fz) }; }) };
-  const cols = [0, 5, 9].map((k) => { const p = W(PIER_X, 0, pad.pad + 10 + k); return { x: p[0], z: p[2], r: 1.7 }; });
+  const cols = [0, 5, 9].map((k) => { const p = W(PIER_X, 0, pad.pad + 10 + k); return { x: p[0], z: p[2], r: 1.7 }; }); for (const [x, z, r] of plan.cols ?? []) { const p = W(x, 0, z); cols.push({ x: p[0], z: p[2], r }); }
   return {
     object: root, view, colliders: cols,
-    update(_env: EnvState, f: FrameInfo) { if (root.visible) built.update(f.t); },
+    update(env: EnvState, f: FrameInfo) { lampsOn(env); if (root.visible) built.update(f.t); },
     lod(d) { root.visible = d < 2600; if (folk) folk.object.visible = d < 260; for (const o of built.fine) o.visible = d < 1100 || (o as THREE.Mesh).renderOrder === 5; if (built.solid) built.solid.castShadow = c.q.shadow > 0 && d < 420; },
     setFlags(f) { const k = level(f); if (home && k !== key) { key = k; make(f); } },
     dispose() { root.removeFromParent(); built.dispose(); folk?.dispose(); lib.release(); },

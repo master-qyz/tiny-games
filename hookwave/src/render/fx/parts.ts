@@ -2,7 +2,7 @@
 // 每层一次绘制，叠加、半透明、受光、自发光混在一起按深度排好。
 import * as THREE from 'three';
 import { LAYER, type Quality } from '../shared';
-import { DataTex, GLSL_LIGHT, GLSL_SOFT, fxMaterial, rnd, type C3 } from './core';
+import { DataTex, GLSL_LIGHT, GLSL_POP, GLSL_SOFT, fxMaterial, rnd, type C3 } from './core';
 
 export const ORI = { bill: 0, vel: 1, flat: 2, up: 3, plane: 4 } as const;
 const T = 9;
@@ -17,7 +17,7 @@ export class Q {
   tex = 0; ori = 0; rot = 0; spin = 0;
   /** 消散：0 纯淡出 1 按 B 通道侵蚀 */ ero = 0; fin = 0.05; fout = 0.6;
   /** 贴海面柔化的高度，-999 为不用 */ floor = -999;
-  /** 绕 (x+cx, z+cz) 的竖轴角速度 */ swirl = 0; cx = 0; cz = 0; /** 尺寸曲线：1 线性，<1 先快后慢 */ ease = 0.5;
+  /** 绕 (x+cx, z+cz) 的竖轴角速度 */ swirl = 0; cx = 0; cz = 0; /** 尺寸曲线：1 线性，<1 先快后慢；负数为「弹出」：在 -ease 这么一段寿命里冲过头再回到 s1 */ ease = 0.5;
   /** 朝向法线（ori=plane），存进速度槽，故此时不移动 */
   /** 遇海面即灭：1 从上落下 -1 从下浮起 0 不管 */ sea = 0; /** 落水时溅小涟漪的概率 */ drip = 0;
 }
@@ -37,7 +37,7 @@ void main() {
   vec3 v = a1.xyz * e + g * f1, p = a0.xyz; if (ori < 3.5) p += a1.xyz * f1 + g * (t - f1) / k;
   if (a8.x != 0.0) { vec2 c = a0.xz + a8.yz, d = p.xz - c; float an = a8.x * t, cs = cos(an), sn = sin(an); p.xz = c + vec2(d.x * cs - d.y * sn, d.x * sn + d.y * cs); v.xz = vec2(v.x * cs - v.z * sn, v.x * sn + v.z * cs) + vec2(-d.y, d.x) * a8.x; }
   if (a2.z != 0.0) { vec3 w = p * a2.w + vec3(0.0, -t * 0.9, t * 0.35) + a6.w * 0.9; p += a2.z * sqrt(x) * (vec3(sin(w.y * 2.1 + w.z), 0.6 * sin(w.z * 1.7 + w.x), sin(w.x * 1.9 + w.y)) + 0.5 * vec3(sin(w.z * 4.3 + 1.0), 0.6 * sin(w.x * 4.7), sin(w.y * 4.1 + 2.0))); }
-  float sx = pow(x, a8.w), s = mix(a3.x, a3.y, sx), fin = floor(a7.z) * 0.001, fout = fract(a7.z);
+  float bk = clamp(x / max(-a8.w, 1e-3), 0.0, 1.0) - 1.0, sx = a8.w < 0.0 ? 1.0 + 3.1 * bk * bk * bk + 2.1 * bk * bk : pow(x, a8.w), s = mix(a3.x, a3.y, sx), fin = floor(a7.z) * 0.001, fout = fract(a7.z);
   float al = a4.w * (fin > 0.0 ? smoothstep(0.0, fin, x) : 1.0);
   float er = a7.y > 0.0 ? smoothstep(fout, 1.0, x) * a7.y : 0.0; al *= a7.y > 0.0 ? 1.0 : 1.0 - smoothstep(fout, 1.0, x);
   float rot = a6.y + a6.z * t; vec3 cr = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), cu = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), X, Y; vec2 q = position.xy; vec3 vd = p - uCam; float dist = length(vd); vd /= max(dist, 1e-3);
@@ -53,13 +53,14 @@ void main() {
   float gl = a5.w; vec3 c = mix(a4.rgb, a5.rgb, x), L = fxLight(p, 1.0);
   // 初速方向就是水花团的外法线：向阳一侧亮、背阴一侧偏冷，团块才有体积
   if (gl < 0.99 && ori < 1.5) { float v0 = length(a1.xyz); if (v0 > 0.2) { float nl = dot(a1.xyz / v0, uSunDir) * 0.5 + 0.5; L *= mix(vec3(0.6, 0.66, 0.74), vec3(1.16, 1.13, 1.08), nl); } } vFog = fxFog(p);
-  vC = vec4(c * mix(L, vec3(1.0), gl) * fxComp(p), al); vM = vec4(a7.x, er, gl, layer); vHi = uSunCol * (0.5 * (1.0 - gl)) * vFog.w * clamp(max(c.r, max(c.g, c.b)) * 1.4 - 0.25, 0.0, 1.0); // 墨、烟、血不该有水光
+  vC = vec4(c * mix(L, vec3(uGain), gl) * fxComp(p), al); vM = vec4(a7.x, er, gl, layer); vHi = uSunCol * (0.5 * (1.0 - gl)) * vFog.w * clamp(max(c.r, max(c.g, c.b)) * 1.4 - 0.25, 0.0, 1.0); // 墨、烟、血不该有水光
   float near_ = smoothstep(0.15, 0.4 + s * 0.8, dist); vC.a *= near_; vX = vec4(-(viewMatrix * vec4(wp, 1.0)).z, clamp(s * 0.9, 0.06, 6.0), a7.w > -900.0 ? wp.y - a7.w : 9.0, max(s * 0.45, 0.05));
 }`;
 const FRAG = /* glsl */ `
 precision highp float; precision mediump sampler2DArray;
 in vec2 vUv; in vec4 vC; in vec4 vM; in vec4 vFog; in vec3 vHi; in vec4 vX; uniform sampler2DArray uAtlas; uniform float uNow;
 ${GLSL_SOFT}
+${GLSL_POP}
 void main() {
   vec2 uv = vUv; if (vM.w == 15.0) { float b = 1.0 - uv.y; uv.x += 0.085 * sin(uv.y * 5.0 + uNow * 11.0 + vC.r * 9.0) * b * b; } // 鱼灵摆尾
   vec4 s = texture(uAtlas, vec3(uv, vM.w)); float a = s.r * vC.a;
@@ -67,7 +68,7 @@ void main() {
   if (a < 0.004) discard;
   a *= smoothstep(0.0, vX.w, vX.z); a *= fxSoft(vX.x, vX.y);
   // 自发光的核心往白里走，边缘保持本色；直接整体提亮会被色调映射洗成一片奶白
-  vec3 c = vC.rgb * mix(0.5 + 0.62 * s.g, 0.5 + 0.85 * s.g, vM.z) + vHi * s.a; c += vM.z * s.g * s.g * s.g * max(vC.r, max(vC.g, vC.b)) * vec3(0.2, 0.26, 0.12);
+  vec3 c = vC.rgb * mix(0.5 + 0.62 * s.g, 0.5 + 0.85 * s.g, vM.z) + vHi * s.a; c += vM.z * s.g * s.g * s.g * max(vC.r, max(vC.g, vC.b)) * vec3(0.2, 0.26, 0.12); if (popL(vM.w)) c = popCol(s, vC.rgb);
   float oc = vM.x; if (vM.w == 11.0) { float h = s.g; c = vC.rgb * (0.35 + 0.8 * h) + vC.r * vec3(1.3, 0.85, 0.06) * h * h * h; oc *= 0.65 + 0.35 * h; } // 焰：梢头暗红半透，焰心转黄
   gl_FragColor = vec4((c * vFog.w + vFog.rgb * oc) * a, a * oc);
 }`;

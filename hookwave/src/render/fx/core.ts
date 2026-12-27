@@ -6,10 +6,10 @@ import { GLSL_SUB, SUB } from './sub';
 export type V3 = THREE.Vector3;
 export type C3 = [number, number, number];
 /** uNow 为特效自己的时钟（引擎时间减去纪元），长时间游玩后着色器里仍有毫秒精度 */
-export const FXU = { uNow: { value: 0 }, uAtlas: { value: null as THREE.Texture | null }, uBed: { value: 20 }, uGlowSea: { value: new THREE.Vector3() } };
+export const FXU = { uNow: { value: 0 }, uAtlas: { value: null as THREE.Texture | null }, uBed: { value: 20 }, uGlowSea: { value: new THREE.Vector3() }, /** 自发光补偿 = 1/曝光适应：夜里曝光抬高两倍多，贴纸与光带不跟着压就全是白 */ uGain: { value: 1 } };
 
 export const GLSL_LIGHT = /* glsl */ `
-uniform vec3 uSunCol, uSkyAmb, uGndAmb, uAbsorb; uniform float uFlash, uUnder, uBed;
+uniform vec3 uSunCol, uSkyAmb, uGndAmb, uAbsorb; uniform float uFlash, uUnder, uBed, uGain;
 ${GLSL_ATMOS}
 #ifdef UNDER
 ${GLSL_SUB}
@@ -50,6 +50,10 @@ float fxSoft(float viewZ, float range) { if (uSub < 0.5) return 1.0; float d = t
 #else
 float fxSoft(float viewZ, float range) { return 1.0; }
 #endif`;
+/** 图形层（贴纸、黑胶、网点……，层号见 atlas_pop）：G 为墨线到本色，A 为提白。墨线带本色的影子，不用死黑 */
+export const GLSL_POP = /* glsl */ `
+bool popL(float l) { return (l > 6.5 && l < 10.5) || (l > 12.5 && l < 13.5) || (l > 14.5 && l < 15.5) || (l > 19.5 && l < 21.5) || (l > 22.5 && l < 37.5) || l > 39.5; }
+vec3 popCol(vec4 s, vec3 c) { float m = max(c.r, max(c.g, c.b)); return mix(mix(c * 0.07 + vec3(0.03, 0.014, 0.085) * m, c, s.g), vec3(m * 1.02), s.a); }`;
 /** 预乘混合：rgb 已乘遮罩，a 为遮挡量；a=0 即叠加发光，a=1 即普通半透明，同一次绘制里可以混着来 */
 export const PREMUL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const;
 export function fxMaterial(under: boolean, soft: boolean, vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform> = {}, extra: THREE.ShaderMaterialParameters = {}): THREE.ShaderMaterial {

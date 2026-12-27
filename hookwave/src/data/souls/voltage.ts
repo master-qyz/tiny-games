@@ -32,7 +32,7 @@ export const SOULS_VOLTAGE: Record<SpeciesId, Passive> = Object.fromEntries([
       const was = get(c, 'up'); c.mem.up = was + dt; if (lv >= 3 && was + dt >= 4 && icd(c, 'cd', 10)) { c.mem.up = 0; hit(c, 'stargazer', 2.5, 'thunder'); c.status('charge', 2); c.fx('thunder.beam', 1.2); }
     },
   }),
-  soul('flashsquid', 'Delay Pedal', /* tl: 延迟效果器 */ 'judge', 'afterimage', 'any', (lv, x3) => T`Half a second after a PERFECT, your hand plays it again: ${n2(at(lv, [1.4, 2.2, 2.9]))} damage and 1 Charge. If you called it early, 3 Charge.` + x3(t('If you called it early, 35% of the Guard damage plays twice too.')), {
+  soul('flashsquid', 'Delay Pedal', /* tl: 延迟效果器 */ 'judge', 'afterimage', 'any', (lv, x3) => T`Half a second after a PERFECT, your hand plays it again: ${n2(at(lv, [1.4, 2.2, 2.9]))} damage and 1 Charge. If you called it, 3 Charge.` + x3(t('A move you called also takes 35% of its Guard damage twice.')), {
     judge(c, e, lv) {
       if (e.grade !== 'perfect') return; const early = !!e.m.early, p = e.m.def.posture[0];
       c.after(0.5, (k) => { hit(k, 'flashsquid', at(lv, [1.4, 2.2, 2.9]), 'thunder'); k.status('charge', early ? 3 : 1); if (lv >= 3 && early) crack(k, 'flashsquid', p * 0.35); k.fx('thunder.burst', early ? 1.2 : 0.7); });

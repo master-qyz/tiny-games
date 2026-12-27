@@ -147,7 +147,7 @@ export const SOULS_HUSH: Record<SpeciesId, Passive> = Object.fromEntries([
         c.mem.n = get(c, 'n') + 1; if (lv >= 3 && c.mem.n >= 5) { c.mem.n = 0; crack(c, 'coelacanth', 18); tug(c, 'coelacanth', 6); c.fx('iron.chain', 1.3); }
       },
     }),
-  soul('feedback', 'Cover Version', /* tl: 翻唱 */ 'fail', 'steal', 'any', (lv, x3) => (lv >= 2 ? T`Miss a technique and Feedback learns it. Next time that one comes up, it plays it for you: always a PERFECT, for ${v(lv, [5, 4, 4])} Line.` : T`Miss a technique and Feedback learns it. Next time that one comes up, it plays it for you: a GOOD, for ${v(lv, [5, 4, 4])} Line.`) + (lv < 3 ? ' ' + t('Then it forgets. Miss again and it learns again.') : '') + x3(t("Now it never forgets. After each cover, it waits until you've answered one yourself. Once every 7 seconds.")), {
+  soul('feedback', 'Cover Version', /* tl: 翻唱 */ 'fail', 'steal', 'any', (lv, x3) => (lv >= 2 ? T`Miss a technique and Feedback learns it. Next time that one comes up, it plays it for you: always a PERFECT, for ${v(lv, [5, 4, 4])} Line.` : T`Miss a technique and Feedback learns it. Next time that one comes up, it plays it for you: a GOOD, for ${v(lv, [5, 4, 4])} Line.`) + (lv < 3 ? ' ' + t('Then it forgets. Miss again and it learns again.') : '') + x3(t("Now it never forgets. After each cover, answer one move yourself and it's ready to play again. Once every 7 seconds.")), {
       fail(c, e) { c.mem[LEARN + e.tech] = 1; c.fx('ink.mark', 0.6); },
       judge(c, e) { if (e.grade !== 'miss' && e.via !== 'gadget' && e.via !== 'song') c.mem.owe = 0; },
       move(c, m, lv) {

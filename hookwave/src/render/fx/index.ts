@@ -87,7 +87,7 @@ export function createFx(engine: Engine, capK = 1): FxSystem { // capK 只给预
       if (id.startsWith('prop.')) { L.prop = props.create(id.slice(5)); L.prop.at = L.at; } loops.push(L); return L;
     },
     update(f: FrameInfo) {
-      let now = f.t - epoch; if (now < 0 || (now > 300 && kit.idle)) { epoch = f.t; now = 0; } FXU.uNow.value = now; const dt = Math.min(0.1, Math.max(0, f.dt));
+      let now = f.t - epoch; if (now < 0 || (now > 300 && kit.idle)) { epoch = f.t; now = 0; } FXU.uNow.value = now; FXU.uGain.value = 1 / Math.max(0.6, 1 + (engine.final.adapt - 1) * 0.85); const dt = Math.min(0.1, Math.max(0, f.dt));
       for (let i = loops.length - 1; i >= 0; i--) {
         const L = loops[i]!; if (L.dead) { loops.splice(i, 1); continue; } if (L.prop) { L.prop.v = L.v; continue; }
         const s = L.s; if (!L.init) { L.init = true; L.px = L.at.x; L.py = L.at.y; L.pz = L.at.z; } if (dt > 0) { const k = Math.min(1, dt * 10); s.vx += ((L.at.x - L.px) / dt - s.vx) * k; s.vy += ((L.at.y - L.py) / dt - s.vy) * k; s.vz += ((L.at.z - L.pz) / dt - s.vz) * k; s.spd = Math.hypot(s.vx, s.vz); s.age += dt; L.px = L.at.x; L.py = L.at.y; L.pz = L.at.z; }

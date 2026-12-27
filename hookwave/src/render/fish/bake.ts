@@ -19,7 +19,7 @@ export function bakeOf(geo: THREE.BufferGeometry, S: Spec, size: [number, number
     uBack: { value: v3(c.back, c.back) }, uSide: { value: v3(c.side, c.side) }, uBelly: { value: v3(c.belly, c.belly) }, uFin: { value: v3(c.fin, c.fin) }, uAccent: { value: v3(c.accent, c.fin) }, uEyeC: { value: v3(c.eye, eyeD) }, uPatC: { value: v3(pat?.col, kd === 'gradient' ? (c.accent ?? c.fin) : kd === 'stars' || kd === 'runes' ? (L.glow?.col.map((x) => Math.min(1, x)) as RGB | undefined ?? c.belly) : dark) },
     uPat: { value: V4(KIND[kd], pat?.scale ?? DEF_SCALE[kd], pat ? (pat.amt ?? 0.8) : 0, c.accent ? 1 : 0) }, uSk: { value: V4(L.shine ?? 0.2, L.glow ? GLOW[L.glow.kind] : 0, S.big, S.gill) },
     uFl: { value: V4(ex.has('lavaCracks') ? 1 : 0, ex.has('icicles') ? 1 : 0, ex.has('moss') || (S.big > 0.7 && S.plan !== 'whale') ? 1 : 0, ex.has('eyespots') ? 1 : 0) }, uFm: { value: V4(ex.has('armor') ? 1 : 0, code[S.plan] ?? 0, bony ? 1 : 0, S.seed % 97) },
-    uGe: { value: V4(S.eye.s, S.eye.phi / Math.PI, Math.max(0.002, S.eye.r), S.mouth.jc) },
+    uGe: { value: V4(S.eye.s, S.eye.phi / Math.PI, Math.max(0.002, S.eye.r), S.mouth.jc) }, uGe2: { value: V4(S.neon) },
   };
   const rt = new THREE.WebGLRenderTarget(size[0], size[1], { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: S.detail ? 4 : 1 }); let done = false;
   return {

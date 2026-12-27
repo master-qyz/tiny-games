@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { EnvState } from '../../../core/types';
 import type { FrameInfo } from '../../engine';
 import { landmarkSpot, type IslandCtx, type Part } from '../api';
-import { getArch } from './arch';
+import { getArch, lampsOn } from './arch';
 import { beam, type Fx } from './fx';
 import type { V3 } from './geo';
 import { build, orient, type Built } from './kit-build';
@@ -32,7 +32,7 @@ export function buildLandmark(c: IslandCtx, flags: Record<string, number> = {}):
   const lvOf = (f: Record<string, number>) => (home ? Math.max(0, Math.min(5, f.home_beacon ?? 0)) : 0); make(lvOf(flags));
   return {
     object: root, colliders: [],
-    update(env: EnvState, f: FrameInfo) { if (!root.visible) return; built.update(f.t); const on = env.slot === 'night' || env.slot === 'dusk' || env.slot === 'dawn' || env.fog > 0.3; for (const b of beams) b.visible = on; },
+    update(env: EnvState, f: FrameInfo) { lampsOn(env); if (!root.visible) return; built.update(f.t); const on = env.slot === 'night' || env.slot === 'dusk' || env.slot === 'dawn' || env.fog > 0.3; for (const b of beams) b.visible = on; },
     lod(d) { const far = d - c.def.r - reach; if (built.solid) built.solid.castShadow = c.q.shadow > 0 && far < 260; for (const o of built.fine) o.visible = far < 900 || (o as THREE.Mesh).renderOrder === 5; },
     setFlags(fl) { const l = lvOf(fl); if (home && l !== lv) make(l); },
     dispose() { clear(); root.removeFromParent(); lib.release(); },

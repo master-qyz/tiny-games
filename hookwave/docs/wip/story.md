@@ -28,3 +28,12 @@
 
 ## 头像
 face 的词表写在 src/data/npcs.ts 文件头，新增了可选字段 top / accent / prop。
+
+## 第三轮开工（接第二轮）
+- 已验收并保留：ch1–ch6、more、kit、goals、text、index。正在写：ch7 → ch8 → ch9 → finds → dialogs → npcs → 测试 → docs/STORY.md。
+- 做完：ch7、ch8、ch9、finds、dialogs（含题字）。正在写：npcs。
+- **给主循环**：新增开场电台 `opening_radio`（三句，第一竿之前、淡入之后播：`g.sub('opening_radio')`）；其余 id 没变。`ending_tea` 之后紧接 m9_5 第一步的对白，所以拾取旧船时照旧先 talk 再 arrive。
+- 第八章的真相里新增两条设定：Tunde 一直小声说话，是因为「不该站在别人背上大喊」，岛醒了以后他才用正常音量；广播在 the Hush 讲到一半的笑话（A whale walks into a juice bar, and）在 Skysea 接上（"Just a small one, please."）。
+- 沙丁 Three Clams 是自己跳进桶、自己抱住钩子的；第九章由 Nana 带上来还给 Biscuit，然后 Biscuit 第一次下码头。
+- 弦那头最后系着一颗柠檬（第八章末），第九章闻见柠檬味，再见到 Nana 的柠檬水。
+- FINDS 里支线物件的英文名是我按旧任务先起的（guohe=One Mango、soy=Bottle of Hot Sauce、qizi=Checkers Piece、hairpin=Hairpin…）。支线同事若换了物件，把想要的 name / text 写在自己的状态文件里，我来改。

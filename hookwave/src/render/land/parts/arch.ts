@@ -1,6 +1,7 @@
 // 建筑材质：墙板、瓦楞、玻璃、霓虹、箱体……全部在片元里按米数算出来，只用一张噪声和一张招牌图集。
 // 与植被岩石的 mat.ts 分开：那边要写实的天然质感，这边要干净的大面、锐利的边和会亮的东西。
 import * as THREE from 'three';
+import type { EnvState } from '../../../core/types';
 import type { Engine } from '../../engine';
 import { U, patchMaterial, type PatchOpts } from '../../shared';
 import { hash } from '../../../core/rng';
@@ -16,6 +17,11 @@ export class AGeo extends Geo { override ts = ONE; override grain() { return GRA
 export const hx = (h: string, k = 0.78): C3 => { const c = new THREE.Color(h); return [c.r * k, c.g * k, c.b * k]; };
 /** 自发光编码：night 只在夜里亮（0..8），always 常亮（0..16） */
 export const night = (v: number) => Math.min(127, v * 16), always = (v: number) => Math.min(255, 128 + v * 8);
+
+/** 亮灯程度 0..1：夜里全亮；太阳压低、暴雨、大雾时街上也先把灯打开 */
+export const LAMP = { value: 0 };
+const ss = (a: number, c: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (c - a))); return t * t * (3 - 2 * t); };
+export const lampsOn = (e: EnvState) => { const night = U.uNight.value as number; LAMP.value = Math.max(night, 0.5 * ss(0.44, 0.12, e.sunDir[1]), 0.62 * ss(0.25, 0.8, e.rain), 0.4 * ss(0.4, 0.9, e.fog)); };
 
 type Uni = Record<string, { value: unknown }>;
 const V_PARS = 'attribute vec4 aC, aM, aL; varying vec4 kC; varying vec3 kM; varying vec2 kUv; varying vec3 kN, kL;';
@@ -94,7 +100,7 @@ export function getArch(engine: Engine, region: string): ArchLib {
   let m = libs.get(engine); if (!m) libs.set(engine, (m = new Map())); const hit = m.get(region); if (hit) { hit.n++; return hit.lib; }
   const q = engine.q, low = q.level === 'low', an = Math.min(low ? 2 : 6, engine.renderer.capabilities.getMaxAnisotropy()), atlas = atlasTexture(low ? 1024 : 2048, an), noise = new THREE.DataTexture(noiseData(), 256, 256, THREE.RGBAFormat); noise.wrapS = noise.wrapT = THREE.RepeatWrapping; noise.generateMipmaps = true; noise.minFilter = THREE.LinearMipmapLinearFilter; noise.magFilter = THREE.LinearFilter; noise.anisotropy = an; noise.needsUpdate = true;
   const strata = region === 'stacks' ? ['#E8906A', '#F4D3A8', '#B5553C'] : region === 'skysea' ? ['#F2E3DA', '#E6C9D6', '#CDBDE6'] : region === 'sunny' ? ['#D9B98A', '#EAD6A8', '#B98C64'] : region === 'ember' ? ['#3A3036', '#57434A', '#231D24'] : ['#7E7F8C', '#9A9AA6', '#5D5F70'];
-  const uni: Uni = { kAt: { value: atlas }, kNs: { value: noise }, kNight: U.uNight, kBeat: U.uBeat, kSun: U.uSunCol, kSnowMin: { value: SNOW[region] ?? 0 }, kTide: { value: TIDE[region] ?? 1 }, kStrata: { value: strata.map((h) => new THREE.Vector3(...hx(h, 0.62))) } };
+  const uni: Uni = { kAt: { value: atlas }, kNs: { value: noise }, kNight: LAMP, kBeat: U.uBeat, kSun: U.uSunCol, kSnowMin: { value: SNOW[region] ?? 0 }, kTide: { value: TIDE[region] ?? 1 }, kStrata: { value: strata.map((h) => new THREE.Vector3(...hx(h, 0.62))) } };
   const std = (o: THREE.MeshStandardMaterialParameters, p: PatchOpts) => swap(patchMaterial(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...o }), { ...p, uniforms: uni }), ...AO) as THREE.MeshStandardMaterial;
   const solid = std({}, { caustics: q.caustics, vertPars: V_PARS, vert: V_MAIN, fragPars: F_PARS, frag: F_MAIN, fragNormal: low ? '' : F_NORMAL, fragEmissive: F_GLOW });
   // 布、旗、贴花、绳网、落水：双面、镂空、随风。aM.z 是飘动量

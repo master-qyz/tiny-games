@@ -6,6 +6,7 @@
 //        dialog 的 line=pick|off|you|narr|air|enc（奇遇卡，case=n）adv=1 自动翻句；mute=1 没有音乐
 // 叠加   cap=字幕文字  teach=手法  say=天物台词（仅 fight）
 // grow=1 所有字加长 45%（查溢出，配 --eval="__check()"）
+// real=1 鱼像用 3D 立绘（游戏里就是这样）
 // 通用   touch lefty font scale calm shapes slow hints  bg=sea|bright|dark|storm|white|图片路径  t=预先推进的秒数
 // fight  state=bite|nibble|take|broken|landing|baiting|full  zone=  hp=  end=landed|snapped|…
 import type { AudioApi } from '../src/audio/api';
@@ -108,7 +109,8 @@ const views: Record<string, () => void> = {
   icons() { step = () => {}; ui.root.append(h('div', { style: 'position:absolute;inset:0;background:var(--paper);color:var(--ink);display:grid;grid-template-columns:repeat(12,1fr);gap:10px;padding:20px;font-size:13px' }, ICON_IDS.map((i) => h('div', null, icon(i), i)))); },
   fishes() { step = () => {}; ui.root.append(h('div', { style: 'position:absolute;inset:0;background:var(--paper);color:var(--ink);display:grid;grid-template-columns:repeat(8,1fr);gap:6px;padding:14px;font-size:13px;text-align:center' }, SPECIES.slice(n('from', 0), n('from', 0) + 48).map((s) => h('div', null, svg(fishSvg(s.look)), s.name)))); },
 };
-void fontsReady().then(() => {
+void fontsReady().then(async () => {
+  if (on('real')) { const F = await import('../src/render/fish/index'); ui.portrait = F.portrait; ui.portraitInto = F.portraitInto; } // real=1：鱼用游戏里那份 3D 立绘，不用平面画
   (views[view] ?? views.fight!)(); capt(); if (P.has('teach')) ui.teach({ tech: (q('teach') || 'bow') as never, title: 'Dip', text: 'It jumps: {lean} rod down and let go. {strike} when it lands.', sec: 60 }); const go = (dt: number) => { T += dt; step(dt); ui.tick(dt); }, w = globalThis as unknown as Record<string, unknown>; for (let i = 0, k = Math.round(n('t', 0) * 60); i < k; i++) go(1 / 60); w.__ui = ui; w.__contrast = contrast; w.__perf = (k = 600) => { const u = ui.fight.bind(ui); let sum = 0, max = 0, n0 = 0; ui.fight = (a, b, c, d) => { const t0 = performance.now(); u(a, b, c, d); const e = performance.now() - t0; sum += e; n0++; if (n0 > 60 && e > max) max = e; }; for (let i = 0; i < k; i++) go(1 / 60); ui.fight = u; return { avg: +(sum / n0).toFixed(3), max: +max.toFixed(2), n: n0 }; }; w.__frames = (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) go(dt); };
   // 溢出与过小字号检查：截图时用 --eval="__check()"
   w.__check = () => { const bad: string[] = [], W = innerWidth, H = innerHeight; for (const e of Array.from(ui.root.querySelectorAll<HTMLElement>('*'))) { const r = e.getBoundingClientRect(), s = getComputedStyle(e); if (!r.width || s.visibility === 'hidden' || !e.checkVisibility?.({ checkOpacity: true })) continue; const text = Array.from(e.childNodes).some((x) => x.nodeType === 3 && x.textContent!.trim()), id = `${e.tagName.toLowerCase()}.${String(e.getAttribute('class') ?? '')}「${(e.textContent ?? '').slice(0, 12)}」`; if (text && parseFloat(s.fontSize) < 12.900 && e.tagName !== 'text') bad.push(`字小 ${s.fontSize} ${id}`); if (text && (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > H + 1) && !e.closest('.scroll,.p-body,.h-list,.j-seal')) bad.push(`出界 ${[r.left, r.top, r.right, r.bottom].map(Math.round)} ${id}`); if (e.tagName === 'BUTTON' && (r.width < 43.500 || r.height < 43.500)) bad.push(`钮小 ${Math.round(r.width)}×${Math.round(r.height)} ${id}`); if (text && e.scrollWidth > e.clientWidth + 2 && s.overflow !== 'visible') bad.push(`截断 ${id}`); } return bad.slice(0, 30); };

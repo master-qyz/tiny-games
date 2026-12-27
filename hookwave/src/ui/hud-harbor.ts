@@ -2,7 +2,7 @@
 import type { AudioApi } from '../audio/api';
 import type { HarborHudInfo, UiApi } from './api';
 import { t } from '../i18n';
-import { clock, cls, h, svg, txt } from './dom';
+import { clock, cls, h, sty, svg, txt } from './dom';
 import { btn, rich } from './dom-kit';
 import { DIRS, Nav, OK_KEYS } from './dom-nav';
 import { WX, wxIcon } from './hud-sail';
@@ -33,13 +33,13 @@ export class HarborHud {
     txt(this.name, i.name); const e = i.env, k0 = e.weather + (e.time < 5.5 || e.time > 19); if (k0 !== this.wxK) { this.wxK = k0; this.wx.replaceChildren(wxIcon(e.weather, e.time)); this.wx.title = WX[e.weather] ?? ''; } txt(this.tm, clock(Math.floor(e.time * 6) / 6)); txt(this.sub, i.sub ?? ''); (this.sub.parentElement as HTMLElement).hidden = !i.sub;
     const short = !!this.el.closest('.bp-phone'), k = i.items.map((x) => x.act + x.label + x.badge + (x.off ?? '') + (x.note ?? '')).join() + short; if (k === this.key) return; this.key = k; const keep = this.nav.cur?.dataset.f, people: HTMLElement[] = [], places: HTMLElement[] = []; let out: Item | undefined;
     for (const x of i.items) { if (x.act === 'leave') out = x; else (x.npc ? people : places).push(this.one(x, short)); }
-    this.strip.replaceChildren(...people); this.places.replaceChildren(...places); this.exit.replaceChildren(...(out ? [btn(out.label, () => this.go(out!), { kind: 'main', id: 'leave', note: out.note, off: out.off })] : []));
+    this.strip.replaceChildren(...people); sty(this.strip, '--n', String(people.length)); this.places.replaceChildren(...places); this.exit.replaceChildren(...(out ? [btn(out.label, () => this.go(out!), { kind: 'main', id: 'leave', note: out.note, off: out.off })] : []));
     const f = keep && this.nav.list().find((q) => q.dataset.f === keep); this.nav.cur = null; if (f) this.nav.set(f, false); this.more();
   }
   private go(x: Item) { if (x.off) { this.audio.play('ui.deny'); this.ui.toast(x.off, 'bad'); } else { this.audio.play('ui.tap'); this.act(x.act); } }
   /** 矮屏放不下左边那一列，去处改成页头下一横排圆钮，名字在钮下面 */
   private one(x: Item, short: boolean) {
-    const n = npc(x.npc), id = x.npc && (hasPerson(x.npc) || n) ? x.npc : null, bd = x.badge && h('i.h-bd', { class: x.badge }, icon(BADGE[x.badge]!));
+    const n = npc(x.npc), id = x.npc && (hasPerson(x.npc) || n) ? x.npc : null, bd = x.badge && h('i.h-bd', { class: 'h-' + x.badge }, icon(BADGE[x.badge]!));
     return h(id ? 'button.h-p' : 'button.h-l', { class: x.off ? 'no' : '', 'data-f': x.act, 'aria-label': x.label, onclick: () => this.go(x) }, id ? h('span.h-bust', null, svg(personSvg(id, x.badge === 'ready' ? 'happy' : 'calm', { bust: true }))) : h('span.h-ic', null, icon(PLACE[x.act] ?? (x.act.startsWith('giant') ? 'crown' : x.act.startsWith('find') ? 'search' : 'pin'))), bd, h('span.h-tx', null, h('b.tt', { class: short && !id ? 'over' : '' }, x.label), x.note && h('small', null, rich(x.note))));
   }
 }

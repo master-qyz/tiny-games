@@ -64,7 +64,7 @@ export function loft(g: Geo, b: Body): void {
   const ss: number[] = []; for (let i = 0, j = 0; i <= nr; i++) { const t = (i / nr) * cum[400]; while (j < 399 && cum[j + 1] < t) j++; ss.push(i === nr ? S.end : ((j + (t - cum[j]) / (cum[j + 1] - cum[j])) / 400) * S.end); }
   const rs = ss.map((s) => b.ring(s)), va = (0.5 * nu) / (nu + nl), k = S.rows / 8, scaled = S.tile[0] === 'scale' || S.tile[0] === 'plate', tailed = S.tail !== 'none' && S.end < 0.95 && S.plan !== 'whale' && S.plan !== 'sunfish';
   // 皮肤贴图的长宽按身长与围长之比分：鳐与圆盘形的围长远大于身长，平分会把斑点抹成横条
-  const long = S.plan === 'eel' || S.plan === 'ribbon' || S.plan === 'dragon', ci = clamp(2 * (S.h + S.w), 0.5, 2), pw = Math.sqrt(524288 / ci); g.part(MAT.skin, long ? 1024 : pw, long ? 300 : pw * ci);
+  const long = S.plan === 'eel' || S.plan === 'ribbon', ci = clamp(2 * (S.h + S.w), 0.5, 2), pw = Math.sqrt(524288 / ci); g.part(MAT.skin, long ? 1024 : pw, long ? 300 : pw * ci);
   const put = (i: number, phi: number, sd: number, v: number, lower: boolean) => {
     const r = rs[i], p = b.at(r, phi, sd), a = b.arcAt(r, phi), s = r.s, ed = b.gillEdge(phi), m = S.mouth;
     if (lower && S.jaw > 0 && s < m.jc) p[2] -= S.jaw * 0.045 * S.gill * smooth(m.jc, 0, s); // 地包天

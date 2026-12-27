@@ -16,6 +16,7 @@ import type { Progress, Save } from '../src/sim/progress';
 import { eaters } from '../src/world/ecology';
 import { slotOf } from '../src/world/env';
 import { bucket, createPrologue } from '../src/game/prologue';
+import { lint } from '../tools/textrules';
 import { at as rodAt, BUILD, fish, result } from './progress.fixture';
 
 const zoneOf = (r: RegionId, z: string) => REGIONS[r].zones.find((x) => x.id === z);
@@ -24,6 +25,10 @@ const talks: [string, Line[]][] = [
   ...QUESTS.flatMap((q): [string, Line[]][] => [[q.id + ':intro', q.intro ?? []], [q.id + ':outro', q.outro ?? []], ...q.steps.map((s, i): [string, Line[]] => [`${q.id}:${i}`, s.lines ?? []]), ...(q.later ? [[q.id + ':intro:later', q.later.intro ?? []] as [string, Line[]], ...Object.entries(q.later.steps ?? {}).map(([i, s]): [string, Line[]] => [`${q.id}:${i}:later`, s.lines ?? []])] : [])]),
   ...Object.entries(DIALOGS),
 ];
+/** 主循环立的旗标（隐藏的 Legends 见面、应声时立），任务数据里找不到来处 */
+const BY_GAME = /^(s10_yx_|yx_|nm_)/;
+/** 还没改写成英文的条目（支线、漂流瓶另有人在写）：先不按英文的规矩量，改完自动就管上了；余量由 tests/cjk-pending.json 盯着 */
+const CJK = /\p{Script=Han}/u;
 const LORDS = SPECIES.filter((s) => s.tier === 9), GIANTS = SPECIES.filter((s) => s.tier === 10);
 const main = (n: number) => MAIN.filter((q) => q.chapter === n);
 
@@ -45,7 +50,7 @@ describe('任务：引用与依赖', () => {
         if (g.g === 'talk' && !NPCS[g.npc]) no('人 ' + g.npc); if (g.g === 'find' && !FINDS[g.id]) no('物 ' + g.id); if (g.g === 'ship' && !(g.id in SHIPS)) no('船 ' + g.id); if (g.g === 'build' && !(HOME_IDS as readonly string[]).includes(g.id)) no('建筑 ' + g.id); if (g.g === 'tech' && !(g.tech in TECH_INFO)) no('手法');
         const r = g.region ?? s.at?.region ?? q.region; if (g.zone && !zoneOf(s.at?.region ?? r, g.zone)) no('钓点 ' + g.zone); if (g.harbor && !isleOf(r, g.harbor)) no('港 ' + g.harbor);
         if (s.at?.zone && !zoneOf(s.at.region, s.at.zone)) no('标记钓点 ' + s.at.zone); if (s.at?.harbor && !isleOf(s.at.region, s.at.harbor)) no('标记港 ' + s.at.harbor);
-        if (!s.text || [...s.text].length > 24) no('步骤提示过长：' + s.text);
+        if (!s.text || [...s.text].length > (q.kind === 'main' ? 72 : 110)) no('步骤提示过长：' + s.text);
       }
     }
     expect(bad).toEqual([]);
@@ -83,7 +88,7 @@ describe('任务：引用与依赖', () => {
       ...talks.flatMap(([id, ls]) => ls.flatMap((l) => (l.if ?? '').split(' ').filter(Boolean).map((f): [string, string] => [id, f]))),
       ...NPC_LIST.flatMap((n) => [...(n.idleBy ?? []).map((x) => x.flag), ...(n.moves ?? []).map((x) => x.flag)].flatMap((f) => (f ?? '').split(' ').filter(Boolean)).map((f): [string, string] => [n.id, f])),
     ];
-    expect(want.filter(([, f]) => !set.has(f.replace('!', '')))).toEqual([]);
+    expect(want.filter(([, f]) => !set.has(f.replace('!', '')) && !BY_GAME.test(f.replace('!', '')))).toEqual([]);
   });
   it('每章都有新东西到手，每海都能依次打开', () => {
     for (let n = 1; n <= 9; n++) expect(main(n).some((q) => q.reward.unlock || q.reward.ship || q.reward.soul || q.reward.flags?.some((f) => /^part_|^ending|^debt/.test(f))), `第${n}章`).toBe(true);
@@ -133,6 +138,7 @@ function act(p: Progress, q: QuestDef, step: number, late = false) {
     case 'rest': p.arrive({ kind: 'dock', id: s.at!.harbor! }); for (let i = 0; i < g.n; i++) p.run({ c: 'rest', until: 6 }); break;
     case 'flag': p.run({ c: 'flag', id: g.id, v: g.v ?? 1 }); break;
     case 'have': if (g.mat) S.mats[g.mat] = g.n; else S.bag = { ...S.bag, [g.item!]: g.n }; p.run({ c: 'flag', id: 'tmp', v: 1 }); break;
+    case 'pond': { const d = g.sp ? SPECIES_MAP.get(g.sp)! : SPECIES.find((x) => x.tier < 5 && (!g.clan || x.clan === g.clan))!; for (let i = 0; i < g.n; i++) S.pond.push({ ...fish(d.id), lv: 1, xp: 0 }); p.run({ c: 'flag', id: 'tmp', v: 1 }); break; }
     case 'coin': S.coin = Math.max(S.coin, g.n); p.run({ c: 'flag', id: 'tmp', v: 1 }); break;
     case 'level': S.lv = Math.max(S.lv, g.n); p.run({ c: 'flag', id: 'tmp', v: 1 }); break;
     case 'dex': pool.slice(0, g.n).forEach((d) => p.addCatch(result([fish(d.id)]), at)); break;
@@ -169,7 +175,7 @@ describe('任务：真引擎走查', () => {
       const f = q.later!.flag; expect(MAIN.some((m) => m.reward.flags?.includes(f)), q.id).toBe(true); const n = defNow(q, { [f]: 1 }); expect(defNow(q, {})).toBe(q); expect(defNow(q, { [f]: 1 })).toBe(n); expect(n.steps.length).toBe(q.steps.length); for (const i of Object.keys(q.later!.steps ?? {})) expect(q.steps[+i], q.id + ':' + i).toBeTruthy(); q.steps.forEach((s, i) => expect(n.steps[i]!.goal.g, `${q.id}:${i} 换版不换目标种类`).toBe(s.goal.g));
     }
     const p = createProgress(newSave(7), { quests: QUESTS }), S = p.s as Save; S.flags.giant_mossback = 1; S.unlocked.push('stacks'); S.docked = 'treetop'; S.done.push('m2_1', 's1_pj'); S.quests.push({ id: 's2_pj', step: 1, prog: 0 } as never);
-    const v = p.quests().find((q) => q.def.id === 's2_pj')!; expect(v.text).toContain('白苎'); expect(v.away).toBeUndefined(); expect(p.talkable('odile').open).toEqual([]); p.run({ c: 'talk', npc: 'wren' }); expect(S.done.includes('s2_pj') || S.quests.find((q) => q.id === 's2_pj')!.step === 2).toBe(true); expect(p.dialog('s2_pj:1').some((l) => l.who === 'wren')).toBe(true);
+    const v = p.quests().find((q) => q.def.id === 's2_pj')!; expect(v.text).toMatch(/Wren|白苎/); expect(v.away).toBeUndefined(); expect(p.talkable('odile').open).toEqual([]); p.run({ c: 'talk', npc: 'wren' }); expect(S.done.includes('s2_pj') || S.quests.find((q) => q.id === 's2_pj')!.step === 2).toBe(true); expect(p.dialog('s2_pj:1').some((l) => l.who === 'wren')).toBe(true);
   });
   it('主线走到哪儿，能办的支线都有着落：人在港里，或写明了去向', () => {
     const p = createProgress(newSave(9), { quests: MAIN, bottles: BOTTLES }), S = p.s as Save, bad = new Set<string>(), gone = new Set<string>();
@@ -181,7 +187,7 @@ describe('任务：真引擎走查', () => {
         if (q.giver) see(q.giver, undefined, q.id + ' 交付人'); q.steps.forEach((s, i) => { const at = s.at as { region: RegionId; harbor?: string } | undefined; if (s.goal.g === 'talk') see(s.goal.npc, at, `${q.id}:${i}`); else if (at?.harbor && !sameHarbor(at.harbor, 'home') && !isleUp(at.region, at.harbor, F)) bad.add(`${q.id}:${i} 港没了 ${at.harbor}（${on.id}）`); });
       }
     }
-    expect([...bad]).toEqual([]); expect([...gone]).toEqual(['rook m5']); // 只有寒江，雷泽那一章他失踪，去向写在任务簿上
+    expect([...bad]).toEqual([]); expect([...gone]).toEqual(['rook m5']); // 只有 Rook，Voltage Bay 那一章他失踪，去向写在任务簿上
   });
   it('只做主线也走得通', () => {
     const p = createProgress(newSave(9), { quests: MAIN, bottles: BOTTLES }), S = p.s as Save; for (let k = 0; k < 400 && S.quests.length; k++) act(p, QUEST_MAP.get(S.quests[0]!.id)!, S.quests[0]!.step); expect(S.done.length).toBe(MAIN.length);
@@ -190,9 +196,31 @@ describe('任务：真引擎走查', () => {
 
 describe('文字', () => {
   const all: [string, string][] = [...talks.flatMap(([id, ls]) => ls.flatMap((l): [string, string][] => [[id, l.text], ...(l.choices ?? []).map((c): [string, string] => [id, c.text])])), ...NPC_LIST.flatMap((n) => [...n.idle, ...(n.idleBy ?? []).flatMap((x) => x.lines)].map((t): [string, string] => [n.id, t])), ...QUESTS.flatMap((q): [string, string][] => [[q.id, q.name], ...q.steps.map((s): [string, string] => [q.id, s.text])]), ...BOTTLES.flatMap((b): [string, string][] => [[b.id, b.title], [b.id, b.text]]), ...Object.entries(BANNERS).flatMap(([k, b]): [string, string][] => [[k, b.title], [k, b.sub]]), ...Object.values(FINDS).flatMap((f): [string, string][] => [[f.id, f.name], [f.id, f.text]])];
-  it('每句不超过四十五字，没有外文、表情与禁语', () => {
-    const lines = [...talks.flatMap(([id, ls]) => ls.map((l) => [id, l.text] as const)), ...NPC_LIST.flatMap((n) => n.idle.map((t) => [n.id, t] as const))]; expect(lines.filter(([, t]) => [...t].length > 45)).toEqual([]);
-    expect(all.filter(([, t]) => !t.trim() || /[A-Za-z]|少年|命运的齿轮|\p{Extended_Pictographic}|["']|undefined/u.test(t))).toEqual([]);
+  it('主线、节点对白、题字、人物：没有中文，没有禁词，不超长', () => {
+    const mine: [string, string, string][] = [
+      ...Object.entries(DIALOGS).flatMap(([id, ls]) => ls.flatMap((l): [string, string, string][] => [[id, 'line', l.text], ...(l.choices ?? []).map((c): [string, string, string] => [id, 'choice', c.text])])),
+      ...MAIN.flatMap((q): [string, string, string][] => [[q.id, 'name', q.name], ...[q.intro, q.outro, ...q.steps.map((s) => s.lines)].flatMap((ls) => (ls ?? []).flatMap((l): [string, string, string][] => [[q.id, 'line', l.text], ...(l.choices ?? []).map((c): [string, string, string] => [q.id, 'choice', c.text])]))]),
+      ...NPC_LIST.flatMap((n): [string, string, string][] => [[n.id, 'name', n.name], [n.id, 'title', n.title], ...[...n.idle, ...(n.idleBy ?? []).flatMap((x) => x.lines), ...(n.moves ?? []).flatMap((m) => (m.say ? [m.say] : []))].map((t): [string, string, string] => [n.id, 'line', t])]),
+      ...Object.entries(BANNERS).flatMap(([k, b]): [string, string, string][] => [[k, 'title', b.title], [k, 'sub', b.sub]]), ...CHAPTERS.flatMap((c, i): [string, string, string][] => [['ch' + (i + 1), 'title', c.name]]),
+    ];
+    const max: Record<string, number> = { line: 90, choice: 60, name: 40, title: 40, sub: 70 };
+    expect(mine.filter(([, , t]) => !t.trim() || CJK.test(t) || /undefined|\p{Extended_Pictographic}/u.test(t))).toEqual([]);
+    expect(mine.filter(([, k, t]) => [...t].length > max[k]!)).toEqual([]);
+    expect(mine.flatMap(([id, , t]) => lint({ k: t, p: '', at: id }).map((x) => `${id} ${JSON.stringify(x)} ${t}`))).toEqual([]);
+  });
+  it('支线与漂流瓶：改成英文的那些，每句不超过九十个字符', () => {
+    const lines = [...talks.flatMap(([id, ls]) => ls.map((l) => [id, l.text] as const)), ...NPC_LIST.flatMap((n) => n.idle.map((t) => [n.id, t] as const))]; expect(lines.filter(([, t]) => [...t].length > (CJK.test(t) ? 45 : 90))).toEqual([]);
+    expect(all.filter(([, t]) => !t.trim() || /\p{Extended_Pictographic}|undefined/u.test(t))).toEqual([]);
+  });
+  it('Halvard 每句不超过六个词；Kit 只吹哨，不开口', () => {
+    const say = (who: string) => [...talks.filter(([id]) => id[0] !== 's').flatMap(([, ls]) => ls.filter((l) => l.who === who).map((l) => l.text)), ...NPCS[who]!.idle, ...(NPCS[who]!.idleBy ?? []).flatMap((x) => x.lines)];
+    expect(say('halvard').flatMap((t) => t.split(/[.?!…]+/)).filter((x) => x.trim().split(/\s+/).length > 6)).toEqual([]);
+    expect(say('kit').filter((t) => !t.startsWith('('))).toEqual([]);
+  });
+  it("「You're off the hook」只在该说的地方说：放巨物、父亲对儿子、外婆对孩子", () => {
+    const used = talks.filter(([id, ls]) => id[0] !== 's' && ls.some((l) => /off the hook/i.test(l.text))).map(([id]) => id).sort();
+    expect(used).toEqual([...GIANTS.filter((s) => s.id !== 'crescendo' && s.id !== 'atlas').map((s) => 'giant_after_' + s.id), 'ending_leap', 'm7_7:2', 'm9_6:outro'].sort());
+    expect(NPC_LIST.flatMap((n) => [...n.idle, ...(n.idleBy ?? []).flatMap((x) => x.lines)]).filter((t) => /off the hook/i.test(t))).toEqual([]);
   });
   it('一次说话不啰嗦；说话的人都存在；跳转与选项不越界', () => {
     const bad: string[] = [];
@@ -245,8 +273,10 @@ describe('节点对白', () => {
     const b = [...REGION_LIST.map((r) => 'region_' + r.id), ...LORDS.flatMap((s) => ['lord_' + s.id, 'done_' + s.id]), ...GIANTS.flatMap((s) => ['giant_' + s.id, 'done_' + s.id])]; expect(b.filter((id) => !BANNERS[id])).toEqual([]);
     expect(say('没有这个')).toEqual([]);
   });
+  it('前六十秒：DJ Barnacle 用三句话把巡回说清楚', () => { const ls = say('opening_radio'); expect(ls).toHaveLength(3); expect(ls.every((l) => l.who === 'barnacle' && !l.if && !l.choices)).toBe(true); expect(ls.map((l) => l.text).join(' ')).toMatch(/Nine stops.*One rod.*Let every fish go/); });
+  it('题字上的名字就是图鉴上的名字', () => { expect([...LORDS, ...GIANTS].filter((s) => !BANNERS[(s.tier === 9 ? 'lord_' : 'giant_') + s.id]!.title.toLowerCase().includes(s.name.toLowerCase())).map((s) => [s.name, BANNERS[(s.tier === 9 ? 'lord_' : 'giant_') + s.id]!.title])).toEqual([]); });
   it('字幕短到不挡视线', () => { for (const [id, ls] of Object.entries(DIALOGS)) if (/_phase_|_lose_|^tech_|^opening_(?!home)/.test(id)) expect(ls.length, id).toBeLessThanOrEqual(3); });
-  it('每条天物放手时都说「可以了」', () => { for (const s of GIANTS) if (s.id !== 'crescendo') expect([...say('giant_after_' + s.id), ...(s.id === 'atlas' ? say('ending_leap') : [])].some((l) => l.who === 'you' && l.text.includes('可以了')), s.name).toBe(true); });
+  it('每条天物放手时都说「You\'re off the hook」', () => { for (const s of GIANTS) if (s.id !== 'crescendo') expect([...say('giant_after_' + s.id), ...(s.id === 'atlas' ? say('ending_leap') : [])].some((l) => l.who === 'you' && l.text.includes("off the hook")), s.name).toBe(true); });
   it('清单与 STORY.md 一致', async () => {
     const { readFileSync } = await import('node:fs'), md = readFileSync(new URL('../docs/STORY.md', import.meta.url), 'utf8'); const stem = (id: string) => id.replace(/_(?:\d+)$/, '').replace(/^(region_enter|lord_(?:intro|phase|lose|after)|giant_(?:intro|phase|lose|after)|rook_sea|tech|home_ch|lose|mirage)(?:_.*|\d)?$/, '$1');
     expect([...new Set(Object.keys(DIALOGS).map(stem))].filter((k) => !md.includes(k))).toEqual([]);
@@ -269,13 +299,13 @@ describe('对白播放与计数', () => {
 
 describe('开场的账', () => {
   const open = () => { useBuild(BUILD); const p = createProgress(newSave(3), { quests: QUESTS, bottles: BOTTLES }); p.tick(0.1); return p; };
-  it('头一尾就留饵、一条没收上来过的人，落幕后照样拿着沙丁去找胖橘', () => {
+  it('头一尾就留饵、一条没收上来过的人，落幕后照样拿着沙丁去找 Biscuit', () => {
     const p = open(), r = result([fish('sardine'), fish('mahi')], {}, 60, 'fled'); expect(p.s.hold).toHaveLength(0);
     bucket(p, r, fish('sardine', { len: 0.14 }), rodAt()); expect(p.s.hold.map((f) => f.sp)).toEqual(['sardine']); expect(p.s.fam).toEqual({});
     p.run({ c: 'flag', id: 'opening_done', v: 1 }); expect(p.s.done).toContain('m1_1'); expect(p.quests().some((q) => q.def.id === 'm1_2' && q.state === 'active')).toBe(true);
     bucket(p, r, fish('sardine'), rodAt()); expect(p.s.hold).toHaveLength(1); // 桶里有了就不再补
   });
-  it('饵老被偷也走得下去：满两回鬼头刀自己来咬', () => {
+  it('饵老被偷也走得下去：满两回鲯鳅自己来咬', () => {
     const stolen = createPrologue(); expect(stolen.next().sp).toBe('sardine'); stolen.over('stolen'); expect(stolen.next().sp).toBe('sardine'); stolen.over('stolen'); expect(stolen.next().sp).toBe('mahi');
     const kept = createPrologue(); for (const how of ['landed', 'landed', 'landed'] as const) { expect(kept.next().sp).toBe('sardine'); kept.over(how); } expect(kept.next().sp).toBe('mahi'); // 头一尾收上来是教学，不算
   });

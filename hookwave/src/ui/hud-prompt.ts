@@ -45,10 +45,10 @@ export interface PromptOpt { touch: boolean; calm: boolean; shapes: boolean; /**
 export class PromptView {
   private bk = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); private art = h('div.pr-a'); private big = h('b.pr-n.hero'); private wd = h('b.pr-w.tt.over'); private keys = h('div.pr-k'); private sub = h('div.pr-x');
   readonly el = h('div.pr', null, this.bk, this.art, this.big, h('div.pr-t', null, this.wd, this.keys, this.sub));
-  /** 盘心的屏幕坐标、可见度、半径（像素）；判定字就盖在这里 */ x = 0; y = 0; a = 0; R = 48; /** 下方有字幕或教学条时整体让高这么多像素 */ lift = 0;
-  /** 这一帧要亮的控件，交给 Touch.cue() */ cue: Cue | null = null; /** 首次示范：停住等人时盘会更显眼 */ hold = false;
+  /** 盘心的屏幕坐标、可见度、半径（像素）；判定字就盖在这里 */ x = 0; y = 0; a = 0; R = 48; /** 下方有字幕或教学条时整体让高这么多像素 */ lift = 0; /** 手机上教学条横在屏幕顶边：盘心不许高过这条线（像素） */ roof = 0;
+  /** 这一帧要亮的控件，交给 Touch.cue() */ cue: Cue | null = null;
   private U = 1; private k = 1; private L!: Layout; private t = 0; /** 盘在鱼的右侧（1）还是左侧（-1） */ side = 1; private id: unknown = null; private f: Shape = new Float32Array(N).fill(FR); private g: Shape = new Float32Array(N); private pen = new Pen(); private hot = 0; private flash = 0; private bye = 0; private byeOk = true; private ang = 0;
-  private techs = new Map<string, TechNode>(); private omens = new Map<string, OmenNode>(); private ghostOmen: OmenNode | null = null; private shown: Element | null = null; private wk = ''; private kk = ''; private exh = false; private exhT = 0; private off = 0; private offA = 0; private wasRev = false; private okT = 0;
+  private techs = new Map<string, TechNode>(); private omens = new Map<string, OmenNode>(); private ghostOmen: OmenNode | null = null; private shown: Element | null = null; private wk = ''; private kk = ''; private exh = false; private exhT = 0; private off = 0; private offA = 0; private wasRev = false; private lean2 = false;
   constructor() { this.bk.setAttribute('class', 'pr-b'); this.bk.setAttribute('viewBox', '-150 -150 300 300'); this.bk.setAttribute('aria-hidden', 'true'); }
   place(L: Layout, _dpr?: number) { this.L = L; this.kk = '-'; this.k = L.k; this.U = (L.touch && L.k < 1.02 ? 0.95 : 1.07) * L.k; this.R = 45 * this.U; sty(this.el, '--u', `${this.U.toFixed(3)}px`); sty(this.el, '--pk', this.k.toFixed(3)); }
   reset() { this.a = 0; this.id = null; this.bye = 0; this.cue = null; }
@@ -58,8 +58,8 @@ export class PromptView {
   // ───── 位置：在鱼的外侧，一招之内不换边，跟得稳，不压鱼 ─────
   private follow(p: Pt, key: unknown, dt: number, out = 146, want = 0) {
     const s = this.L.safe, cx = (s.l + s.r) / 2, vis = p[2] > 0, px = vis ? p[0] : cx, py = vis ? p[1] : (s.t + s.b) / 2, fx = clamp(px, s.l - 90, s.r + 90), fresh = key !== this.id;
-    if (fresh) { this.id = key; const ok = (d: number) => (d > 0 ? s.r - fx : fx - s.l) > out * this.k * 0.92; this.side = want && ok(want) ? want : ok(this.side) ? this.side : s.r - fx >= fx - s.l ? 1 : -1; }
-    const tx = clamp(fx + this.side * out * this.k, s.l, s.r), /* 有字幕时，盘下的词、拍点横道与键帽都要落在字幕上方 */ room = this.lift ? this.lift + (this.L.touch ? 0 : 36 + (this.el.classList.contains('lane') ? 30 : 0)) * this.k : 0, ty = clamp(py - 8 * this.k, s.t * (room ? 0.86 : 1), Math.max(s.t * (room ? 0.86 : 1), s.b - room)); if (fresh && this.a < 0.1) { this.x = tx; this.y = ty; } else { this.x = damp(this.x, tx, 7, dt); this.y = damp(this.y, ty, 7, dt); }
+    if (fresh) { this.id = key; this.lean2 = false; const ok = (d: number) => (d > 0 ? s.r - fx : fx - s.l) > out * this.k * 0.92; this.side = want && ok(want) ? want : ok(this.side) ? this.side : s.r - fx >= fx - s.l ? 1 : -1; }
+    const tx = clamp(fx + this.side * out * this.k, s.l, s.r), /* 有字幕时，盘下的词、拍点横道与键帽都要落在字幕上方 */ room = this.lift ? this.lift + (this.L.touch ? 0 : 36 + (this.el.classList.contains('lane') ? 30 : 0)) * this.k : 0, top = Math.max(this.roof, s.t * (room ? 0.86 : 1)), ty = clamp(py - 8 * this.k, top, Math.max(top, s.b - room)); if (fresh && this.a < 0.1) { this.x = tx; this.y = ty; } else { this.x = damp(this.x, tx, 7, dt); this.y = damp(this.y, ty, 7, dt); }
     // 鱼出画：盘停在屏边，长出一条指向它的尾巴
     const W = innerWidth, H = innerHeight, gone = !vis || p[0] < 8 || p[0] > W - 8 || p[1] < 8 || p[1] > H - 8; this.off = damp(this.off, gone ? 1 : 0, 12, dt); this.offA = Math.atan2(p[1] - this.y, p[0] - this.x);
   }
@@ -72,9 +72,9 @@ export class PromptView {
       case 'oppose': p.ok = to(need) >= 0.55; break;
       case 'give': if (L < 0.5) { p.act = 'strike'; p.also = 'lean'; p.step = 1; p.word = 'strike'; p.ok = to(need) >= 0.55; } else { p.act = p.word = 'give'; p.ok = rs < -0.1; } break;
       case 'bow': if (L < 0.42) { p.act = p.word = 'strike'; p.step = 1; } else { p.ang = DOWN; p.ok = ly <= -0.5; } break;
-      case 'hoist': p.ang = UP; p.also = 'reel'; p.ok = ly >= 0.5 && rs > 0.1; if (ly >= 0.5) p.word = 'reel'; break;
+      case 'hoist': p.ang = UP; this.both(p, ly, 0.5); p.ok = ly >= 0.5 && rs > 0.1; break;
       case 'pluck': case 'rhythm': { if (tech === 'pluck' && s.line.tension < 0.58) { p.act = p.word = 'reel'; p.ok = rs > 0.1; p.left = undefined; break; } p.act = p.word = 'strike'; const b = m.beats?.find((x) => x.hit === undefined); p.left = b ? b.at - at : undefined; p.i = m.beats?.filter((x) => x.hit).length; break; }
-      case 'pump': { const up = (need?.[1] ?? 1) > 0; p.ang = up ? UP : DOWN; p.step = up ? 0 : 1; if (!up) p.also = 'reel'; p.ok = up ? ly > 0.4 : ly < -0.1 && rs > 0.1; if (!up && ly < -0.1) p.word = 'reel'; break; }
+      case 'pump': { const up = (need?.[1] ?? 1) > 0; p.ang = up ? UP : DOWN; p.step = up ? 0 : 1; if (!up) this.both(p, -ly, 0.12); p.ok = up ? ly > 0.4 : ly < -0.1 && rs > 0.1; break; }
       case 'unwind': p.act = 'ring'; p.ok = mag > 0.5; break;
       case 'still': p.act = p.word = 'off'; p.ok = Math.abs(rs) < 0.1; if (left !== undefined && L < 0.5) { p.act = p.word = 'strike'; } break;
       case 'tune': { const d = (m.target ?? 0.5) - s.line.tension; p.ok = Math.abs(d) <= (m.tol ?? 0.09); p.act = d > 0 ? 'reel' : 'give'; p.step = d > 0 ? 0 : 1; p.word = p.ok ? null : p.act; p.v = clamp(-d / 0.4, -1, 1); break; }
@@ -82,10 +82,13 @@ export class PromptView {
       case 'chase': if (L < 0.45) { p.step = 1; p.ok = to(need) >= 0.55; } else { p.act = p.word = 'reel'; p.ok = rs > 0.1; } break;
       case 'breath': { if (m.exhale !== this.exh) { this.exh = !!m.exhale; this.exhT = m.t; } const d = m.def.p?.[m.exhale ? 'outT' : 'inT'] ?? 1, q = clamp((m.t - this.exhT) / d); p.act = p.word = m.exhale ? 'reel' : 'give'; p.step = m.exhale ? 1 : 0; p.v = m.exhale ? 1 - q : q; p.ok = m.exhale ? rs > 0.1 : rs < -0.1; break; }
       case 'arc': { const P = m.path ?? [], i = Math.min(P.length - 1, m.pathAt ?? 0), d = P[i]; p.ang = dir(d); p.ok = to(d) > 0.7; p.i = Math.round((i / Math.max(1, P.length - 1)) * 4); break; }
-      case 'steer': { const o = -wrapPi((m.heading ?? s.fish.yaw) - s.boat.yaw), al = m.def.p?.align ?? 0.31, nx = need?.[0] ?? 0, on = Math.abs(o) <= al, side = Math.abs(nx) > 0.1 ? Math.sign(nx) : on ? 0 : Math.sign(o); p.ang = side ? (side > 0 ? 0 : Math.PI) : UP; p.v = clamp(-o / 0.8, -1, 1); p.ok = on; if (on) { p.also = 'reel'; p.word = 'reel'; } break; }
+      case 'steer': { const o = -wrapPi((m.heading ?? s.fish.yaw) - s.boat.yaw), al = m.def.p?.align ?? 0.31, nx = need?.[0] ?? 0, on = Math.abs(o) <= al, side = Math.abs(nx) > 0.1 ? Math.sign(nx) : on ? 0 : Math.sign(o); p.ang = side ? (side > 0 ? 0 : Math.PI) : UP; p.v = clamp(-o / 0.8, -1, 1); p.ok = on; if (on) { p.act = p.word = 'reel'; p.also = side ? 'lean' : undefined; } break; }
       default: p.act = p.word = 'off';
     } return p;
   }
+
+  /** 两只手一起做的步骤：先倾，倾到位就换成轮柄形的框，竿的方向留一枚箭头，提醒这只手别松。退回一大截才换回来，免得框来回跳 */
+  private both(p: Plan, v: number, on: number) { this.lean2 = v >= (this.lean2 ? on * 0.6 : on); if (this.lean2) { p.act = p.word = 'reel'; p.also = 'lean'; } else p.also = 'reel'; }
 
   // ───── 每帧 ─────
   draw(s: FightState, fish: Pt, dt: number, o: PromptOpt) {

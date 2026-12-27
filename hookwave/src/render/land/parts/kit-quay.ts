@@ -1,0 +1,39 @@
+// 码头岸壁：切角的平面、潮痕、护舷木、灯线、垂花，加一段漆成彩条、一直铺到水面的看海台阶。离镜头最近的就是这一面，不许是一块空板。
+import { mix3, mul3, type C3, type V3 } from './geo';
+import { decal, leaves, tubeN, type Kit } from './kit-house';
+import { at, coil, hx, INK, M, mural, night, RUBBER, WHITE, YEL } from './kit-props';
+
+const C = (h: string, k = 0.75): C3 => hx(h, k), CUT = 3.2, TOP = 0.1, MOSS: C3 = hx('#2F6B52', 0.34);
+export interface QuayO {
+  c?: C3; /** 墙上的壁画号 */ mural?: number[]; tyre?: boolean;
+  /** 看海台阶：起止 x 与每级颜色 */ steps?: { x: number; w: number; cs: C3[] };
+  /** 台面漆画：角上的彩虹环 */ rings?: C3[]; ringAt?: 1 | -1; /** 贯穿台面的波浪彩带 */ wave?: C3[];
+  /** 前沿垂下来的花 */ vine?: boolean; /** 灯线颜色 */ led?: C3; ledK?: number;
+}
+/** 台面上的一段彩环，圆心 (cx,cz)，角从 +x 往 -z 数 */
+export function arcBand(K: Kit, cx: number, cz: number, r0: number, r1: number, a0: number, a1: number, c: C3, y = TOP + 0.012) { const { g } = K; g.pen(c, M.PAVE, { z: 0.5, jit: 0 }); g.grid(Math.max(4, Math.round((a1 - a0) * r1 * 0.9)), 1, (u, v) => { const a = a0 + (a1 - a0) * u, q = r0 + (r1 - r0) * v; return [cx + Math.cos(a) * q, y, cz - Math.sin(a) * q]; }, { su: r1 * (a1 - a0), sv: r1 - r0, flip: true }); }
+/** 波浪彩带：一组同相位的带子从左流到右 */
+export function waveBand(K: Kit, x0: number, x1: number, z: number, amp: number, len: number, w: number, cs: C3[], y = TOP + 0.01) { const { g } = K, n = Math.round((x1 - x0) / 0.7); cs.forEach((c, i) => { g.pen(c, M.PAVE, { z: 0.5, jit: 0 }); g.grid(n, 1, (u, v) => { const x = x0 + (x1 - x0) * u, q = z - (i + v) * w + Math.sin((x / len) * Math.PI * 2) * amp; return [x, y, q]; }, { su: x1 - x0, sv: w }); }); }
+/** 看海台阶：四级大坐阶，立面一级一色，底下一块贴水的平台 */
+export function seaSteps(K: Kit, x: number, z: number, w: number, cs: C3[]) {
+  const { g, S } = K, n = 4, h = 0.42, t = 0.92, side = mul3(S.base, 0.9); for (let i = 0; i < n; i++) { const y = TOP - h * (i + 1), z0 = z + t * i; g.pen(cs[i % cs.length]!, M.PAINT, { jit: 0.02 }); g.sheet([x - w / 2, y, z0], [x + w / 2, y, z0], [x + w / 2, y + h, z0], [x - w / 2, y + h, z0], 1.6); g.pen(mix3(cs[i % cs.length]!, S.pave, 0.45), M.PAVE, { z: S.paveZ, jit: 0.02 }); const d = i === n - 1 ? 2.3 : t; g.sheet([x - w / 2, y, z0 + d], [x + w / 2, y, z0 + d], [x + w / 2, y, z0], [x - w / 2, y, z0], 1.4); g.pen(WHITE, M.PAINT, { jit: 0 }); g.box(x, y + h - 0.05, z0 + 0.02, w, 0.065, 0.07, 21); }
+  const zE = z + t * (n - 1) + 2.3, yL = TOP - h * n; g.pen(S.base, M.CONC); g.sheet([x - w / 2, -7, zE], [x + w / 2, -7, zE], [x + w / 2, yL, zE], [x - w / 2, yL, zE], 2); g.pen(MOSS, M.STUCCO); g.sheet([x - w / 2 - 0.01, -5, zE + 0.02], [x + w / 2 + 0.01, -5, zE + 0.02], [x + w / 2 + 0.01, yL - 0.28, zE + 0.02], [x - w / 2 - 0.01, yL - 0.28, zE + 0.02], 2); g.pen(S.pave2, M.PAINT, { jit: 0 }); g.box(x, yL - 0.12, zE, w + 0.1, 0.16, 0.2, 63);
+  for (const s of [1, -1]) { const X = x + (s * w) / 2; g.pen(side, M.CONC); const p: V3[] = [[X, -7, zE], [X, yL, zE]]; for (let i = n - 1; i >= 0; i--) { p.push([X, TOP - h * (i + 1), z + t * i]); p.push([X, TOP - h * i, z + t * i]); } p.push([X, -7, z]); for (let i = 0; i < n; i++) { const za = z + t * i, zb = i === n - 1 ? zE : za + t, y = TOP - h * (i + 1), q: V3[] = [[X, -7, zb], [X, -7, za], [X, y, za], [X, y, zb]]; g.poly(s > 0 ? q : q.reverse()); } g.pen(cs[0]!, M.PAINT, { jit: 0 }); g.beam([X, TOP + 0.96, z - 0.2], [X, yL + 0.96, z + t * (n - 1) + 0.6], 0.09); for (const k of [0, 0.5, 1]) { const y = TOP + (yL - TOP) * k, q = z - 0.1 + (t * (n - 1) + 0.6) * k; g.box(X, y, q, 0.08, 0.95, 0.08, 51); } }
+  for (const s of [1, -1]) { g.pen(YEL, M.PAINT); g.at(x + s * (w / 2 - 0.6), yL, zE - 0.45, 0, () => g.lathe([[0.2, 0], [0.13, 0.08], [0.12, 0.3], [0.2, 0.38], [0.2, 0.44], [0, 0.48]], 9)); }
+}
+export function quay(K: Kit, x0: number, x1: number, z0: number, z1: number, o: QuayO = {}) {
+  const { g, S, R } = K, b = -7, wall = (p: V3, q: V3, st = 1.8) => { g.pen(S.base, M.CONC, { jit: 0.02 }); g.sheet([p[0], b, p[2]], [q[0], b, q[2]], [q[0], TOP, q[2]], [p[0], TOP, p[2]], st); const nx = q[2] - p[2], nz = p[0] - q[0], l = Math.hypot(nx, nz) || 1, e = 0.02, off = (v: V3, y: number): V3 => [v[0] - (nx / l) * e, y, v[2] - (nz / l) * e]; g.pen(MOSS, M.STUCCO, { jit: 0.03 }); g.sheet(off(p, b + 1), off(q, b + 1), off(q, -1.7), off(p, -1.7), 2.4); g.pen(mix3(S.base, WHITE, 0.4), M.STUCCO); g.sheet(off(p, -1.7), off(q, -1.7), off(q, -1.58), off(p, -1.58), 4); };
+  const A: V3 = [x0, 0, z0], B: V3 = [x0, 0, z1 - CUT], D: V3 = [x0 + CUT, 0, z1], E: V3 = [x1 - CUT, 0, z1], F: V3 = [x1, 0, z1 - CUT], G: V3 = [x1, 0, z0], edge: [V3, V3][] = [[A, B], [B, D], [D, E], [E, F], [F, G]]; for (const [p, q] of edge) wall(p, q);
+  // 台面：中间一条大板，两边各补一块切角
+  g.pen(o.c ?? S.pave, M.PAVE, { z: S.paveZ, jit: 0 }); g.sheet([x0, TOP, z1 - CUT], [x1, TOP, z1 - CUT], [x1, TOP, z0], [x0, TOP, z0], 1.8); g.sheet([x0 + CUT, TOP, z1], [x1 - CUT, TOP, z1], [x1 - CUT, TOP, z1 - CUT], [x0 + CUT, TOP, z1 - CUT], 1.8); g.poly([[x0, TOP, z1 - CUT], [x0 + CUT, TOP, z1], [x0 + CUT, TOP, z1 - CUT]]); g.poly([[x1 - CUT, TOP, z1], [x1, TOP, z1 - CUT], [x1 - CUT, TOP, z1 - CUT]]);
+  if (o.rings) { const s = o.ringAt ?? -1, cx = s < 0 ? x0 : x1, n = o.rings.length; for (let i = 0; i < n; i++) { const r0 = 4.7 + i * 1.15, r1 = r0 + 1.15; arcBand(K, cx, z1, r0, r1, s < 0 ? 0 : Math.PI / 2, s < 0 ? Math.PI / 2 : Math.PI, o.rings[i]!); } } if (o.wave) waveBand(K, x0 + 0.4, x1 - 0.4, z0 + 4.6, 0.8, 11.5, 0.8, o.wave);
+  const cop = S.pave2, haz = S.id === 'voltage' || S.id === 'rustwater', st = o.steps, front = (x: number) => !!st && Math.abs(x - st.x) < st.w / 2 + 0.3; for (const [p, q] of edge) { const lift = (v: V3): V3 => [v[0], TOP + 0.02, v[2]]; if (p === D && st) { for (const [a, c] of [[D[0], st.x - st.w / 2], [st.x + st.w / 2, E[0]]] as const) if (c - a > 0.3) { g.pen(cop, haz ? M.HAZ : M.PAINT, { jit: 0 }); g.beam([a, TOP + 0.02, z1], [c, TOP + 0.02, z1], 0.46, 0.24); } } else { g.pen(cop, haz ? M.HAZ : M.PAINT, { jit: 0 }); g.beam(lift(p), lift(q), 0.46, 0.24); } }
+  // 护舷：竖木桩两两一组、横木一道、轮胎挂在中间
+  const pile = (x: number, z: number) => { g.pen(mix3(S.plank, [0.2, 0.16, 0.13], 0.3), M.WOOD); g.cyl(x, -5, z, 0.2, 0.19, 4.8, 8, false); g.pen(R.pick(S.acc), M.PAINT); g.cyl(x, -0.42, z, 0.215, 0.215, 0.36, 8); }, skip = (x: number, r: number) => front(x - r) || front(x + r) || !!o.mural?.some((_, i) => Math.abs(x - mx(i)) < 2.9), mx = (i: number) => D[0] + ((E[0] - D[0]) * (i + 0.5)) / o.mural!.length;
+  let k = 0; for (let x = D[0] + 0.5; x < E[0]; x += 2.7, k++) { if (skip(x, 0.3)) continue; pile(x, z1 + 0.2); if (o.tyre !== false && k % 2 && !skip(x + 1.35, 0.5)) { g.pen(RUBBER, M.PAINT); g.push(); g.move(x + 1.35, -0.8, z1 + 0.16); g.torus(0, 0, 0, 0.42, 0.16, 12, 5); g.pop(); } } for (let z = z0 + 1.4; z < F[2]; z += 2.9) for (const s of [1, -1]) pile(s > 0 ? x1 + 0.2 : x0 - 0.2, z);
+  if (o.mural) o.mural.forEach((m, i) => { if (!front(mx(i))) mural(K, m, mx(i), -0.78, z1 + 0.035, 5, 1.5); }); if (st) seaSteps(K, st.x, z1, st.w, st.cs);
+  // 夜里压条底下一线光；白天看见的是一条细灯槽
+  if (o.led) { const y = -0.16, q = (v: V3, dx: number, dz: number): V3 => [v[0] + dx, y, v[2] + dz], c = o.led, ln = (a: V3, d: V3) => tubeN(K, [a, d], c, { r: 0.045, glow: night(o.ledK ?? 6), z: 0.2, sides: 4 }); ln(q(E, 0.05, 0.26), q(F, 0.26, 0.05)); ln(q(F, 0.26, 0), q(G, 0.26, 0)); ln(q(B, -0.26, 0.05), q(D, 0, 0.26)); if (st) { ln(q(D, 0, 0.26), [st.x - st.w / 2, y, z1 + 0.26]); ln([st.x + st.w / 2, y, z1 + 0.26], q(E, 0, 0.26)); } else ln(q(D, 0, 0.26), q(E, 0, 0.26)); for (let x = D[0] + 3; x < E[0]; x += 7) if (!front(x)) g.lamp(x, -0.3, z1 + 0.6, c, 0.7, 4.6, 0); g.lamp(x1 + 0.6, -0.3, z1 - 7, c, 0.7, 4.6, 0); }
+  if (o.vine) for (let x = D[0] + 0.8; x < E[0] - 0.5; x += 1.5) { if (skip(x, 0.4) || R.next() < 0.3) continue; const h = R.range(0.3, 0.9); leaves(K, x, -h * 0.4, z1 + 0.3, 0.55, h * 0.55, 7, 0.42, S.leaf, R.pick(S.bloom)); }
+  void decal; void coil; void at; void INK; void C;
+}

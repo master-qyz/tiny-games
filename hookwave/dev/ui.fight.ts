@@ -1,5 +1,5 @@
 // 搏鱼 HUD 的回放页：dev/ui.html?view=replay  （也可单看一段：&clip=lean&at=1.2&shot=1）
-// clip   十六种手法的 id，加 -bad 演失手；另有 bite zones break live landing snap stage titan combo low
+// clip   十六种手法的 id，加 -bad 演失手；另有 bite zones break live landing snap stage titan combo low coach（连错两次后幽灵拇指代演）
 // r=     九片海之一   hour=noon|sunset|night   touch=1 lefty=1 …（通用参数见 ui.ts）
 // 键     左右换段，上下换海，空格暂停，H 收起这一条；__contrast() 查对比度，__perf(n) 量每帧耗时
 import type { FightEvent, FightState, PredatorShadow } from '../src/sim/fight/api';
@@ -15,7 +15,7 @@ import { setSea } from '../src/ui/theme';
 import { h } from '../src/ui/dom';
 
 const TECHS = Object.keys(TECH_INFO) as Tech[];
-interface Shot { len: number; sp?: string; moves?: string[]; good?: boolean; /** 时间线：每帧改状态、补事件。返回额外的屏幕点 */ run?: (s: FightState, t: number, dt: number, ev: FightEvent[]) => void; script?: boolean; init?: (s: FightState) => void }
+interface Shot { len: number; sp?: string; moves?: string[]; good?: boolean; /** 两招之间隔几秒 */ gap?: number; /** 时间线：每帧改状态、补事件。返回额外的屏幕点 */ run?: (s: FightState, t: number, dt: number, ev: FightEvent[]) => void; script?: boolean; init?: (s: FightState) => void }
 const byTech = (t: Tech) => (t === 'doubt' ? 'falsecue' : MOVES.find((m) => m.tech === t)!.id), once = () => { const done = new Set<string>(); return (k: string, on: boolean, f: () => void) => { if (on && !done.has(k)) { done.add(k); f(); } }; };
 const Z = (T: number): FightState['line']['zone'] => (T < 0.15 ? 'slack' : T < 0.4 ? 'loose' : T <= 0.8 ? 'sweet' : T <= 1 ? 'red' : 'over');
 const ease = (s: FightState, T: number, dt: number, vib = 0.4) => { s.t += dt; s.line.tension += (T - s.line.tension) * (1 - Math.exp(-7 * dt)); s.line.zone = Z(s.line.tension); s.line.vib = vib; };
@@ -31,7 +31,8 @@ export const CLIPS: Record<string, () => Shot> = {
   snap: () => { const o = once(); return { len: 6, run: (s, t, dt, ev) => { ease(s, lerp(0.6, 1.2, clamp(t / 2)), dt, 0.9); s.line.hp = t < 3.4 ? Math.max(2, 100 - Math.max(0, t - 0.6) * 36) : 0; if (Math.floor((t - dt) * 1.6) !== Math.floor(t * 1.6) && t > 0.8 && t < 3.4) ev.push({ k: 'hurt', v: 12, src: 'tension' }); o('x', t > 3.4, () => { s.phase = 'done'; s.outcome = 'snapped'; ev.push({ k: 'end', outcome: 'snapped' }); }); } }; },
   stage: () => { const o = once(); return { len: 5, run: (s, t, dt, ev) => { ease(s, 0.62, dt, 0.5); s.fish.stamina = lerp(760, 560, clamp(t / 2)); s.fish.stage = t > 1.6 ? 2 : 1; o('s', t > 1.6, () => ev.push({ k: 'stage', stage: 2 })); } }; },
   titan: () => { const o = once(); return { len: 10, sp: 'mossback', init: (s) => { const p = (x: number) => ({ hp: 100, max: 100, x, y: 0, z: 0, r: 4, on: true }); s.giant = { id: 'mossback', phase: 1, t: 0, d: {}, parts: { fin: p(-1), eye: { ...p(0), on: false }, tail: p(1) } }; s.fish.stamina = 1000; }, run: (s, t, dt, ev) => { ease(s, 0.66, dt, 0.6); const g = s.giant!; s.fish.stamina = lerp(1000, 420, clamp(t / 8)); g.parts.fin!.hp = Math.max(0, 100 - t * 22); g.parts.eye!.on = t > 4.6; if (t > 4) { g.phase = 2; s.fish.stage = 2; } g.say = t > 1 && t < 3.6 ? 'You again. Mind the trees.' : undefined; o('s', t > 4, () => ev.push({ k: 'stage', stage: 2 })); } }; },
-  combo: () => ({ len: 14, moves: ['oppose', 'pluck', 'arc', 'give'].map((t) => byTech(t as Tech)), script: true, init: (s) => { s.combo = 11; } }),
+  coach: () => ({ len: 24, moves: [byTech('oppose')], gap: 0.8, script: true, good: false }),
+  combo: () => ({ len: 24, gap: 1.2, moves: ['oppose', 'pluck', 'arc', 'give'].map((t) => byTech(t as Tech)), script: true, init: (s) => { s.combo = 11; } }),
   low: () => ({ len: 6, moves: [byTech('hoist')], script: true, init: (s) => { s.line.hp = 22; s.line.hook = 62; s.buffs = [{ id: 'heat', name: 'Hot Reel', stacks: 1, max: 1, t: 1, dur: 8, bad: true }]; } }),
 };
 const NAMES = Object.keys(CLIPS), SEAS = REGION_LIST.map((r) => r.id);
@@ -43,10 +44,11 @@ interface Host { ui: UiApi; lo: Loadout; bare: boolean; q: (k: string, d?: strin
 export function replay(o: Host): (dt: number) => void {
   let i = Math.max(0, NAMES.indexOf(o.q('clip', 'oppose'))), sea = Math.max(0, SEAS.indexOf(o.q('r', 'sunny') as RegionId)), t = 0, sc!: Script, c!: Shot, paused = false, hour = o.q('hour', 'noon'), T = 0; const auto = !o.q('clip'), bar = h('div', { style: 'position:absolute;left:0;right:0;top:0;z-index:60;padding:6px 12px;font:700 14px/1.4 sans-serif;color:#fff;background:#071427cc;pointer-events:none' });
   const load = () => {
-    t = 0; c = CLIPS[NAMES[i]!]!(); sc = new Script(c.moves ?? [], { good: c.good ?? true, sp: c.sp ?? 'mahi', gap: 9 }); const s = sc.s; s.region = SEAS[sea]!; s.jin = 62; s.fish.inst.mood = 'ao'; s.cds = o.lo.actives.map((_, j) => ({ t: j === 1 ? 4.2 : 0, dur: 9 })); if (o.lo.ult) s.cds.push({ t: 0, dur: 40 }); s.hint = { move: byTech('unwind'), p: 0.7 }; c.init?.(s); o.look(s.fish.inst.sp); o.ui.fightStart({ loadout: o.lo, known: 5 }); setSea(document.querySelector('.hw') as HTMLElement, SEAS[sea]!);
+    t = 0; c = CLIPS[NAMES[i]!]!(); sc = new Script(c.moves ?? [], { good: c.good ?? true, sp: c.sp ?? 'mahi', gap: c.gap ?? 9 }); const s = sc.s; s.region = SEAS[sea]!; s.jin = 62; s.fish.inst.mood = 'ao'; s.cds = o.lo.actives.map((_, j) => ({ t: j === 1 ? 4.2 : 0, dur: 9 })); if (o.lo.ult) s.cds.push({ t: 0, dur: 40 }); s.hint = { move: byTech('unwind'), p: 0.7 }; c.init?.(s); o.look(s.fish.inst.sp); o.ui.fightStart({ loadout: o.lo, known: 5 }); setSea(document.querySelector('.hw') as HTMLElement, SEAS[sea]!);
     bar.textContent = `${i + 1}/${NAMES.length}  ${NAMES[i]}${TECH_INFO[NAMES[i] as Tech] ? ' · ' + TECH_INFO[NAMES[i] as Tech].name : ''}   ·   ${REGIONS[SEAS[sea]!].name}, ${hour}   ·   \u2190\u2192 clip  \u2191\u2193 sea  T hour  Space pause  H hide`;
   };
   o.ui.mode('fight'); if (!o.bare) { o.ui.root.append(bar); addEventListener('keydown', (e: KeyboardEvent) => { if (e.key === 'ArrowRight') i = (i + 1) % NAMES.length; else if (e.key === 'ArrowLeft') i = (i + NAMES.length - 1) % NAMES.length; else if (e.key === 'ArrowDown') sea = (sea + 1) % 9; else if (e.key === 'ArrowUp') sea = (sea + 8) % 9; else if (e.key === 't') hour = ({ noon: 'sunset', sunset: 'night', night: 'noon' } as Record<string, string>)[hour]!; else if (e.key === ' ') { paused = !paused; return; } else if (e.key === 'h') { bar.hidden = !bar.hidden; return; } else return; load(); }); } load();
+  (globalThis as unknown as Record<string, unknown>).__sm = () => sc.s.move; // 截图脚本按招式的相位找时刻
   // 截图用：推进 n 帧，把其间冒出来的动画定在第 ms 毫秒（BREAK、判定字这种一闪而过的东西才拍得到）
   (globalThis as unknown as Record<string, unknown>).__freeze = (n: number, ms: number) => { const w = globalThis as unknown as { setTimeout: unknown; __frames: (n: number) => void }; w.setTimeout = () => 0; w.__frames(n); for (const a of document.getAnimations()) { a.pause(); const d = a.effect?.getComputedTiming(), end = d?.iterations === Infinity ? 1e9 : Number(d?.endTime ?? 1e9); a.currentTime = Math.min(ms, end); } };
   return (dt) => {

@@ -3,7 +3,7 @@
 import type { FightEvent, FightState, Loadout, Mood, Note, SongDef } from '../sim/fight/api';
 import type { AudioApi } from '../audio/api';
 import type { FightHudInit, Pt, UiSettings } from './api';
-import { TECH_INFO } from '../core/types';
+import { TECH_INFO, type Tech } from '../core/types';
 import { MOVE_MAP } from '../data/moves';
 import { AILMENTS, STATUS } from '../data/statuses';
 import { clamp, damp } from '../core/math';
@@ -18,6 +18,7 @@ import { StringView } from './hud-string';
 import { icon, techIcon, type TechNode } from './icons';
 import { C, type View } from './theme';
 import type { HudPart, Layout, Touch } from './touch';
+import { HOVER, PRESS, push } from './touch-art';
 import './hud-fight.css';
 
 export interface FightPts { fish: Pt; boat: Pt; tip: Pt; decoys: Pt[]; predators: Pt[]; /** 鱼头顶，没有就按鱼心往上估 */ head?: Pt; /** Headliner / Titan 身上的部位，键同 giant.parts */ parts?: Record<string, Pt>; /** 换钓位的光点 */ spot?: Pt }
@@ -36,14 +37,14 @@ export class FightHud {
   private slip = h('div.nx-s', null, svg('<svg viewBox="-26 -26 52 52" aria-hidden="true"><circle r="22" class="d"/><path class="r" pathLength="100" d="M0 -22A22 22 0 1 1 -.01 -22"/></svg>'), icon('hook')); private slipW = h('b.nx-w.tt.over', null, t('SLIPPING|~hook')); private nx = h('div.nx-i'); private nxR = svg('<svg viewBox="-26 -26 52 52" aria-hidden="true"><circle r="24" class="d"/><path class="r" pathLength="100" d="M0 -24A24 24 0 1 1 -.01 -24"/></svg>'); private combo = h('b.nx-c.tt.n.over'); private next = h('div.f-next', null, this.combo, h('div.nx-r', null, this.slipW, this.slip, h('div.nx-p', null, this.nxR, this.nx)));
   // 其余
   private boss = h('div.f-boss'); private bossN = h('b.tt.over'); private bossS = h('div.bs-s'); private parts = h('div.f-parts'); private decs = h('div.f-decs'); private spot = h('div.f-spot', null, icon('ferry')); private res = h('div.f-res'); private buffs = h('div.f-buffs'); private riff = h('div.f-riff'); private edge = h('div.f-edge');
-  private lo?: Loadout; private init?: FightHudInit; private L!: Layout; private v!: View; private set!: UiSettings; private lagV = 1; private lagT = 0; private hpLag = 1; private hpT = 0; private uid = ''; private nameT = 0; private keys: Record<string, string> = {}; private nexts = new Map<string, TechNode>(); private lastPt: Pt = [0, 0, 1]; private lastHp = -1; private soon = false; private faked = false; private songs: readonly SongDef[] = []; private endT = -1; private endK = ''; private nPl = 0; private t = 0; private riffT = 9;
+  private lo?: Loadout; private L!: Layout; private v!: View; private set!: UiSettings; private lagV = 1; private lagT = 0; private hpLag = 1; private hpT = 0; private uid = ''; private nameT = 0; private keys: Record<string, string> = {}; private nexts = new Map<string, TechNode>(); private lastPt: Pt = [0, 0, 1]; private lastHp = -1; private soon = false; private faked = false; private songs: readonly SongDef[] = []; private endT = -1; private endK = ''; private nPl = 0; private t = 0; private miss = new Map<Tech, number>(); private ck = ''; private unghost: (() => void) | null = null;
   /** Titan 的一句台词，交给字幕区显示 */ onSay: ((t: string | null) => void) | null = null; /** 教学条正亮着 */ teaching = false;
   constructor(private audio: AudioApi, private touch: Touch, private getLoadout: () => Loadout | undefined) {
     for (let i = 0; i < PLATES; i++) { const e = h('i'); this.plates.push(e); this.guard.append(e); } this.boss.append(this.bossN, this.bossS);
     this.el.append(h('div.floor'), this.judge.back, this.edge, this.string.canvas, this.skills.el, this.live.tags, this.decs, this.parts, this.spot, this.bar, this.line, this.ails, this.next, this.res, this.buffs, this.riff, this.boss, this.live.chain, this.prompt.el, this.live.disc, this.judge.el); touch.onSkill = (n) => this.skills.press(n);
   }
   start(i: FightHudInit | null) {
-    this.init = i ?? undefined; this.lo = i?.loadout ?? this.getLoadout(); this.songs = this.lo?.songs ?? []; this.string.reset(); this.prompt.reset(); this.judge.clear(); this.lagV = this.hpLag = 1; this.lastHp = -1; this.uid = ''; this.endT = -1; this.keys = {}; this.live.bonus = this.lo?.stats.chain ?? 0; for (const c of ['ended', 'low']) cls(this.el, c, false); this.skills.bind(this.lo); cls(this.riff, 'on', this.songs.length > 0); this.show(i?.parts ?? null);
+    this.unghost?.(); this.unghost = null; this.ck = ''; this.lo = i?.loadout ?? this.getLoadout(); this.songs = this.lo?.songs ?? []; this.string.reset(); this.prompt.reset(); this.judge.clear(); this.lagV = this.hpLag = 1; this.lastHp = -1; this.uid = ''; this.endT = -1; this.keys = {}; this.live.bonus = this.lo?.stats.chain ?? 0; for (const c of ['ended', 'low']) cls(this.el, c, false); this.skills.bind(this.lo); cls(this.riff, 'on', this.songs.length > 0); this.show(i?.parts ?? null);
   }
   /** 教学：只露出已经教到的部件；null 全部 */
   show(parts: readonly HudPart[] | null) { this.touch.parts(parts); for (const p of ['skills', 'hype', 'guard', 'next', 'line', 'riff'] as const) cls(this.el, 'no-' + p, !!parts && !parts.includes(p)); }
@@ -56,9 +57,16 @@ export class FightHud {
     const f = s.fish, L = this.L, bite = s.phase === 'bite', bands = this.audio.bands?.(), m = s.move; for (const p of ['bite', 'broken', 'baiting', 'landing', 'done'] as const) cls(this.el, 'p-' + p, s.phase === p);
     let lo = this.lo?.stats.sweetLo ?? 0.4, hi = this.lo?.stats.sweetHi ?? 0.8; for (const b of s.buffs) if (b.mods) { lo += (b.mods.sweetLo?.add ?? 0) * b.stacks; hi += (b.mods.sweetHi?.add ?? 0) * b.stacks; } const tune = m?.shown === 'tune' && (m.phase === 'act' || m.t >= m.reveal) && !m.fake;
     this.string.mode = bite ? 'idle' : 'fight'; if (s.phase !== 'done' || this.string.broken) this.string.draw({ tension: s.line.tension, lo, hi, zone: s.line.zone, hp: s.line.hp, hpMax: s.line.hpMax, vib: s.line.vib, hook: s.line.hook, out: s.line.out, reel: s.line.reelSpeed, heat: s.line.heat, ice: s.line.ice, shock: s.line.shock, target: tune ? m.target : undefined, tol: m?.tol, hold: m?.progress, bands }, dt);
-    this.prompt.draw(s, pts.fish, dt, { touch: L.touch, calm: this.set.calm, shapes: this.set.shapes, beat: bands?.[0] }); this.live.update(s, pts, dt, this.v.w); this.touch.cue(this.live.cue ?? this.prompt.cue); cls(this.el, 'hush', this.teaching || this.prompt.lift > 0); cls(this.el, 'gst', this.touch.ghosting); this.touch.baitOn = s.chain.ready && s.phase === 'broken'; this.touch.anchor = { x: this.prompt.x, y: this.prompt.y + this.prompt.R + 74 * L.k };
+    this.prompt.roof = this.teaching && this.v.short ? this.v.safe.t + 108 * L.k : 0; this.prompt.draw(s, pts.fish, dt, { touch: L.touch, calm: this.set.calm, shapes: this.set.shapes, beat: bands?.[0] }); this.live.update(s, pts, dt, this.v.w); this.touch.cue(this.live.cue ?? this.prompt.cue); this.coach(s); cls(this.el, 'hush', this.teaching || this.prompt.lift > 0); cls(this.el, 'gst', this.touch.ghosting); this.touch.baitOn = s.chain.ready && s.phase === 'broken'; this.touch.anchor = { x: this.prompt.x, y: this.prompt.y + this.prompt.R + 74 * L.k };
     this.fish(s, pts, dt); this.ends(s, dt); this.skills.update(s, dt); this.extras(s, pts); this.onSay?.(s.giant?.say ?? null); if (f && m?.phase === 'tell' && m.t < 0.1) this.judge.makeRoom();
     if (this.endT >= 0 && (this.endT -= dt) < 0) { const e = END[this.endK] ?? END.left!; this.judge.end(e[0], this.endK === 'landed' ? f.sp.name : e[1], e[2]); cls(this.el, 'ended', true); }
+  }
+
+  /** 同一手法连着两次没接住：下一次来时，幽灵拇指在真控件上替玩家做一遍，做对了它就让开 */
+  private coach(s: FightState) {
+    const m = s.move, c = this.prompt.cue, on = !!m && !!c && m.phase !== 'end' && !m.fake && !c.ok && c.act !== 'off' && (this.miss.get(m.shown) ?? 0) >= 2 && this.set.hints !== 'none', x = on ? Math.cos(c.ang) : 0, y = on ? -Math.sin(c.ang) : 0, dir = [y > 0.4 && 'up', y < -0.4 && 'down', x < -0.4 && 'left', x > 0.4 && 'right'].filter(Boolean).join(' '), key = !on ? '' : c.act + (c.act === 'lean' ? dir : c.act === 'ring' ? c.spin : c.act === 'strike' ? c.now : '');
+    if (key === this.ck) return; this.ck = key; this.unghost?.(); this.unghost = null; if (!on || !key || this.touch.ghosting) return; const T = this.touch;
+    this.unghost = c.act === 'lean' ? T.ghost('stick', push(x * 0.9, y * 0.9), { keys: dir }) : c.act === 'ring' ? T.ghost('stick', c.spin > 0 ? 'cw' : 'ccw') : c.act === 'strike' ? T.ghost('strike', c.now ? PRESS : HOVER) : T.ghost(c.act as 'reel' | 'give', 'hold');
   }
 
   // ───── 鱼头顶：上 Guard、下 Stamina ─────
@@ -68,7 +76,7 @@ export class FightHud {
   }
   private fish(s: FightState, pts: FightPts, dt: number) {
     const f = s.fish, L = this.L, k = L.k, q = pts.head ?? pts.fish, on = q[2] > 0 && s.phase !== 'bite' && s.phase !== 'done' && s.phase !== 'baiting', p = clamp(f.stamina / Math.max(1, f.staminaMax)), g = clamp(f.posture / Math.max(1, f.postureMax)), n = clamp(Math.round(f.postureMax / 12), 4, PLATES); cls(this.bar, 'on', on); if ((this.nameT -= dt) <= 0) cls(this.bar, 'plain', true); else cls(this.bar, 'plain', false);
-    if (on) { const x = clamp(q[0], 90 * k, this.v.w - 90 * k), y = clamp(q[1] - (pts.head ? 14 : 48) * k, (s.giant || f.inst.tier >= 9 ? 96 : 46) * k, this.prompt.lift ? L.cap.y - this.prompt.lift + 6 * k : L.str.y - 96 * k); sty(this.bar, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`); }
+    if (on) { const x = clamp(q[0], 90 * k, this.v.w - 90 * k), y = clamp(q[1] - (pts.head ? 14 : 48) * k, this.prompt.roof || (s.giant || f.inst.tier >= 9 ? 96 : 46) * k, this.prompt.lift ? L.cap.y - this.prompt.lift + 6 * k : L.str.y - 96 * k); sty(this.bar, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`); }
     if ((this.lagT -= dt) <= 0) this.lagV = damp(this.lagV, p, 6, dt); this.lagV = Math.max(this.lagV, p); sty(this.stam, 'transform', `scaleX(${p.toFixed(3)})`); sty(this.lag, 'transform', `scaleX(${this.lagV.toFixed(3)})`); cls(this.bar, 'tired', p < 0.2);
     if (n !== this.nPl) { this.nPl = n; this.plates.forEach((e, i) => cls(e, 'off', i >= n)); } for (let i = 0; i < n; i++) { const v = clamp(g * n - i); sty(this.plates[i]!, '--f', v < 0.04 ? '0' : Math.max(0.18, v).toFixed(2)); } cls(this.bar, 'thin', g < 0.3 && !s.broken); cls(this.bar, 'brk', !!s.broken);
     const key = f.statuses.map((x) => x.id + x.stacks).join(); if (key !== this.keys.st) { this.keys.st = key; empty(this.stats); for (const x of f.statuses.slice(0, 5)) { const r = STATUS[x.id]; if (r) this.stats.append(h('span', { style: { '--c': r.color }, title: r.name }, icon(ST_ICON[x.id] ?? 'star'), x.stacks > 1 && h('b.n', null, String(x.stacks)))); } }
@@ -110,7 +118,7 @@ export class FightHud {
     const j = this.judge, P = this.prompt, S = this.string, Q = this.L.safe, k = this.L.k, tc = this.touch, at = P.a > 0.05 ? { x: P.x, y: P.y } : { x: clamp(this.lastPt[0] + 128 * k, Q.l, Q.r), y: clamp(this.lastPt[1], Q.t, Q.b) }, mid = { x: this.v.w / 2, y: 150 * k };
     switch (e.k) {
       case 'tell': this.soon = false; this.faked = !!e.fake; j.makeRoom(); break;
-      case 'counter': { P.done(e.grade !== 'miss'); const tech = this.faked ? 'doubt' : e.tech; if (e.grade === 'miss') j.grade(this.soon ? 'soon' : 'late', at, '', P.side, k); else j.grade(e.grade, at, TECH_INFO[tech].name, P.side, k); if (e.grade === 'perfect') { S.flashOf(C.sun, 0.7); tc.buzz(18); } this.soon = false; break; }
+      case 'counter': { P.done(e.grade !== 'miss'); const tech = this.faked ? 'doubt' : e.tech; this.miss.set(e.tech, e.grade === 'miss' ? (this.miss.get(e.tech) ?? 0) + 1 : 0); if (e.grade === 'miss') j.grade(this.soon ? 'soon' : 'late', at, '', P.side, k); else j.grade(e.grade, at, TECH_INFO[tech].name, P.side, k); if (e.grade === 'perfect') { S.flashOf(C.sun, 0.7); tc.buzz(18); } this.soon = false; break; }
       case 'beat': if (e.grade !== 'miss') { S.strike(e.grade === 'perfect' ? 0.8 : 0.5); tc.buzz(8); } else { const b = s.move?.beats?.[e.i]; S.pop(b && s.move!.t < b.at ? t('TOO SOON|~judge') : t('TOO LATE|~judge'), C.coral); } break;
       case 'strike': { S.strike(e.hit ? 1 : 0.6, e.hit); const m = s.move; if (!e.hit && m?.phase === 'act' && m.hitAt !== undefined && m.t < m.hitAt - m.window * 0.5) this.soon = true; break; }
       case 'early': j.small(t('CALLED IT!|~judge'), at, 'volt', -78 * k); break; case 'string': if (e.ok) j.small(t('FULL SET!'), at, 'sun', 78 * k); break;

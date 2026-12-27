@@ -38,7 +38,7 @@ export function layout(v: View, touch: boolean, lefty: boolean): Layout {
   const W = w - s.r, B = H - s.b, k = clamp((B - s.t - 10) / 350, 0.82, 1) * Math.min(v.k, clamp(w / 900, 0.9, 1.35)), cx = W - 92 * k, cy = B - 116 * k, at = (a: number, r = 32): Disc => ({ x: flip(cx + 210 * k * Math.cos(a * RAD)), y: cy - 210 * k * Math.sin(a * RAD), r: r * k });
   const x0 = s.l + 186 * k, hiX = W - 372 * k, high = hiX - x0 >= 470 * k, x1 = high ? hiX : W - 286 * k, y = high ? B - 138 * k : B - 46 * k, m = (a: number, b: number): [number, number] => (lefty ? [w - b, w - a] : [a, b]), [sx0, sx1] = m(x0, x1), [c0, c1] = m(high ? s.l + 302 * k : x0 - 6 * k, W - 392 * k);
   const o = 78 * k, q = (dx: number, dy: number) => `${flip(cx + dx * k).toFixed(1)} ${(cy + dy * k).toFixed(1)}`, sw = lefty ? 0 : 1; // 从顿键上方起，贴着胶囊绕到右下
-  const hype = `M${q(-78, 0)}L${q(-78, -34)}A${o} ${o} 0 0 ${sw} ${q(78, -34)}L${q(78, 34)}A${o} ${o} 0 0 ${sw} ${q(40, 101)}`, up = high ? 164 : 158;
+  const hype = `M${q(-78, 0)}L${q(-78, -34)}A${o} ${o} 0 0 ${sw} ${q(78, -34)}L${q(78, 34)}A${o} ${o} 0 0 ${sw} ${q(40, 101)}`, up = high ? 164 : 166;
   return { touch, k, stick: { x: flip(s.l + 110 * k), y: B - 106 * k, r: 62 * k }, wheel: { x: flip(cx), y: cy, w: 132 * k, h: 200 * k }, strike: { x: flip(W - 216 * k), y: B - 74 * k, r: 52 * k },
     skills: [at(180), at(159), at(138), at(117), /* 绝技坐在 Hype 弧顶上：手机上右上角要留给暂停键 */ { x: flip(cx), y: cy - 161 * k, r: 38 * k }], bait: { x: flip(s.l + (high ? 252 : 206) * k), y: B - (high ? 238 : 190) * k, r: 38 * k }, act: { x: flip(W - 168 * k), y: B - 80 * k, r: 58 * k }, throttle: { x: flip(W - 54 * k), y: B - 138 * k, w: 76 * k, h: 236 * k }, hype, dial: null,
     str: { x0: sx0, x1: sx1, y, tx: high || !lefty ? sx0 : w - hiX + 8 * k, hx: lefty ? sx1 - (high ? 44 * k : 0) : high ? sx1 : hiX - 8 * k }, cap: { x0: c0, x1: c1, y: y - 62 * k }, safe: lefty ? { l: w - hiX + 60 * k, r: w - s.l - 130 * k, t: 70 * k, b: y - up * k } : { l: s.l + 130 * k, r: hiX - 60 * k, t: 70 * k, b: y - up * k } };
@@ -138,9 +138,9 @@ export class Touch {
   // ───── 幽灵拇指：在真控件上演一遍。只动画面，不产生输入 ─────
   private gk: { c: GhostCtl; k: GhostKey[]; t: number; loop: boolean; end: () => void } | null = null; private gv: { c: GhostCtl; x: number; y: number; d: boolean } | null = null; /** 没有触屏控件时，键帽演示放在这里（HUD 写入提示盘下方） */ anchor: { x: number; y: number } | null = null;
   /** ghost('stick', 'left')、ghost('reel', 'swap')、ghost('strike', 'tap', { loop: false })。返回收走它的函数；不循环时演完自己走，done 会被调用 */
-  ghost(control: GhostCtl | null, path: GhostPath = 'tap', o: { loop?: boolean; done?: () => void } = {}): () => void {
+  ghost(control: GhostCtl | null, path: GhostPath = 'tap', o: { loop?: boolean; done?: () => void; /** 键鼠上改显这些键，空格隔开 */ keys?: string } = {}): () => void {
     const stop = () => { if (this.gk !== g) return; this.gk = null; this.gv = null; cls(this.thumb, 'on', false); if (this.L) this.paint(); }; const g = control && { c: control, k: ghostKeys(path), t: 0, loop: o.loop ?? true, end: () => { stop(); o.done?.(); } }; this.gk = g; this.gv = null; if (!g) { cls(this.thumb, 'on', false); if (this.L) this.paint(); return () => {}; }
-    const key = (GHOST_KEY[typeof path === 'string' && control === 'stick' ? path : control] ?? 'strike').split(' '); this.thumb.lastElementChild!.replaceChildren(...key.map((k) => keycap(k in KEYS ? keyName(k as KeyId) : k))); return stop;
+    const key = (o.keys ?? GHOST_KEY[typeof path === 'string' && control === 'stick' ? path : control] ?? 'strike').split(' '); this.thumb.lastElementChild!.replaceChildren(...key.map((k) => keycap(k in KEYS ? keyName(k as KeyId) : k))); return stop;
   }
   get ghosting() { return !!this.gk; }
   private spot(c: GhostCtl): { x: number; y: number; w: number; h: number } {
@@ -153,7 +153,7 @@ export class Touch {
   /** 每帧：轮子随收放滚动、留饵进度、交互键文字、幽灵拇指 */
   tick(dt: number, reel?: number, baitHold = 0) {
     this.ghostTick(dt); if (this.mode === 'fight' && reel !== undefined) { this.roll = (this.roll + reel * dt * 22) % 32; sty(this.wheel, '--roll', `${this.roll.toFixed(1)}px`); cls(this.bait, 'on', this.baitOn); sty(this.bait, '--p', clamp(baitHold).toFixed(3)); }
-    cls(this.act, 'on', !!this.actId); if (this.actLabel) { const [a, b] = this.actLabel.split(/　|\n/); txt(this.act.firstElementChild!, a!); txt(this.act.lastElementChild!, b ?? ''); }
+    cls(this.act, 'on', !!this.actId); if (this.actLabel) { const [a, b] = this.actLabel.split('\n'); txt(this.act.firstElementChild!, a!); txt(this.act.lastElementChild!, b ?? ''); }
   }
 }
 const GHOST_KEY: Record<string, string> = { left: 'left', right: 'right', up: 'up', down: 'down', cw: 'up right down left', ccw: 'up left down right', reel: 'LMB', give: 'RMB', strike: 'strike', skill1: 's1', skill2: 's2', skill3: 's3', skill4: 's4', skill5: 'drop', bait: 'live', act: 'strike' };

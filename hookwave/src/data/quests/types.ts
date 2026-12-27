@@ -6,7 +6,7 @@ export interface NpcDef {
   /** harbor 一律写 IslandDef.id。归岛有三个化身 home / home_n / home_s，比较用 text.ts 的 sameHarbor() */
   home: { region: RegionId; harbor: string };
   /** 头像与立绘的参数化描述，由界面用 SVG 画，陆地部件据此捏小人 */
-  face: { skin?: string; hat?: string; hair?: string; hairColor?: string; cloth: string; age?: 'child' | 'young' | 'mid' | 'old'; extra?: string[]; cat?: boolean };
+  face: { skin?: string; hat?: string; hair?: string; hairColor?: string; cloth: string; age?: 'child' | 'young' | 'mid' | 'old'; extra?: string[]; cat?: boolean; /** 上衣款式 */ top?: string; /** 点缀色：帽圈、领子、镜框 */ accent?: string; /** 手里或身边的东西 */ prop?: string };
   color: string; idle: string[];
   /** 随剧情更换的闲话：取满足条件的最后一组，用 text.ts 的 idleOf() */
   idleBy?: { chapter?: number; flag?: string; lines: string[] }[];
