@@ -72,7 +72,7 @@ export function nodeProp(v: EntView): PropApi {
       if (s === 2 && was !== 2) {
         if (d.kind === 'tree') { const part = p.part(nodeKit(d, va, was)); fall = { p: part, t: 0, a: rnd(v.id, 3) * TAU }; part.set([0, 0, 0], [0, fall.a, 0], sc); landed = false; p.tick = tick; }
         else { p.flash = 1; for (let i = 0; i < 2; i++) p.set?.chip(p, [0, d.height * sc * (0.3 + i * 0.35), 0], [d.c1, d.c2, dark(d.c1, 0.2)], d.kind === 'herb' ? 6 : 14, 2.8, d.kind === 'herb' ? 0.07 : 0.17); }
-      } else if (was === 2) { grow = 0; upd(0, 0.01); p.tick = tick; }
+      } else if (was === 2 && d.kind !== 'fish') { grow = 0; upd(0, 0.01); p.tick = tick; }   // 鱼群没有主体可长，重新游出来就是
     },
     hit(el) {
       if (st === 2 && d.kind !== 'lock') return; p.shake = 0.38; p.flash = 1; const c = el ? ELEMENT_INFO[el].soft : undefined, y = Math.min(1.1, d.height * 0.4) * sc;

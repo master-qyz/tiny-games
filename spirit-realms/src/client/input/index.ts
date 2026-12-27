@@ -117,11 +117,12 @@ class Ctl implements Controller {
   private hop() { if (this.able && !this.has(ROOTED)) this.body?.pressJump(); }
   private get able() { return !this.down_ && !this.has(NO_ACT); }
   private turnTo(a: Aim, t = 0.55) { this.faceTo = a.rot; this.faceT = t; }
-  /** 特写中按下的幻技：等镜头还原、准星归位再放 */ private later: SkillKey | null = null;
+  /** 特写中按下的幻技、投出的契符：准星还跟着特写镜头，等镜头还原、准星归位再出手 */ private later: (() => void) | null = null;
+  private afterSpot(f: () => void) { if (!this.rig.spotting) return false; this.rig.endSpot(); this.later = f; return true; }
   /** 设施落成、自动退出放置的时刻：紧跟着的右键多半还是想「收手」，别当成放幻技 */ private quitAt = -1e9;
   cast(k: SkillKey) {
     if (k === 'weapon' && performance.now() - this.quitAt < 900) { this.quitAt = -1e9; return; }
-    if (!this.able) return; if (this.rig.spotting) { this.rig.endSpot(); this.later = k; return; } const s = this.c.store, lo = s.loadout.value, c = lo?.compiled, cd = s.vit.value?.cd[k]; if (!c) return; const say = (t: string) => { if (s.now() - this.hintT > 0.8) { this.hintT = s.now(); this.c.ui.toast(t, 'info'); } this.c.audio.ui('error'); };
+    if (!this.able || this.afterSpot(() => this.cast(k))) return; const s = this.c.store, lo = s.loadout.value, c = lo?.compiled, cd = s.vit.value?.cd[k]; if (!c) return; const say = (t: string) => { if (s.now() - this.hintT > 0.8) { this.hintT = s.now(); this.c.ui.toast(t, 'info'); } this.c.audio.ui('error'); };
     if (k === 'ult' ? !c.ult : k === 'combo' ? !c.combo : !c.skills[k as ActiveSlot]) { say(k === 'combo' ? '尚未激活带合体技的羁绊' : k === 'ult' ? '阵眼空置，无法真身幻化' : `「${SLOT_INFO[k as ActiveSlot].name}」位尚未安放灵兽`); return; }
     if (cd && cd[0] > 0.4) { this.c.audio.ui('error'); return; } const a = this.aim(); this.turnTo(a, 0.7); this.c.send({ c: 'cast', key: k, aim: a });
   }
@@ -146,7 +147,7 @@ class Ctl implements Controller {
   private snap(key: boolean) {
     if (!this.live || !this.able) return; const k = this.catcher, c = this.c; k.refresh(); const v = k.view.value; if (v?.state === 'busy') return;   // 契符还在它身上：连点不多花
     if (v?.state === 'none') return this.noCharm(); if (v?.state === 'full') { c.ui.toast('灵兽囊已满，请先放生一些', 'bad'); return; }
-    const t = v ? c.store.ents.get(v.id) : key ? this.throwPick() : null; if (!t || !capturable(t)) { if (key) c.ui.toast('身前没有可结契的灵兽。按住 T 可以自己瞄准', 'info'); return; }
+    if (!v && key && this.afterSpot(() => this.snap(true))) return; const t = v ? c.store.ents.get(v.id) : key ? this.throwPick() : null; if (!t || !capturable(t)) { if (key) c.ui.toast('身前没有可结契的灵兽。按住 T 可以自己瞄准', 'info'); return; }
     const { item } = k.best(t), slot = item ? this.slotOf(item.id) : -1; if (slot < 0) return this.noCharm(); const m = c.store.me, y = t.y + unitH(c, t) * 0.5, rot = Math.atan2(t.x - m.x, t.z - m.z), a: Aim = { x: r3(t.x), y: r3(y), z: r3(t.z), rot: r3(rot), pitch: 0, target: t.id };
     this.turnTo(a, 0.5); this.truce = performance.now() + SNARE.truce; c.send({ c: 'useItem', slot, aim: a }); k.sent(t.id);
   }
@@ -154,14 +155,15 @@ class Ctl implements Controller {
   private cancelThrow() { if (!this.thr) return; this.thr = null; this.arc.hide(); this.hud.odds.value = null; this.setMode(this.held()); }
   /** 此刻在做什么（准星样式、按键条据此切换） */
   private setMode(held: ItemDef | null): string { const b = this.build_, mode = b.active ? (b.demolish ? 'demolish' : 'build') : this.throwing ? 'throw' : held ? (held.tool ? 'tool' : 'item') : 'normal'; if (this.hud.mode.value !== mode) this.hud.mode.value = mode; return mode; }
-  private throwNow() { const t = this.thr; this.cancelThrow(); if (!t || !this.able) return; const slot = this.slotOf(t.item.id); if (slot < 0) return; this.throwPick(); const a = this.aim(); if (this.aimer.target && !capturable(this.aimer.target)) a.target = undefined; this.turnTo(a, 0.5); this.c.send({ c: 'useItem', slot, aim: a }); }
+  private throwNow() { const t = this.thr; this.cancelThrow(); if (!t || !this.able) return; const slot = this.slotOf(t.item.id); if (slot < 0 || this.afterSpot(() => { this.thr = t; this.throwNow(); })) return; this.throwPick(); const a = this.aim(); if (this.aimer.target && !capturable(this.aimer.target)) a.target = undefined; this.turnTo(a, 0.5); this.c.send({ c: 'useItem', slot, aim: a }); }
   /** 投符的瞄准。一点就松手时来不及经过一帧「投掷」模式，松手那刻也要补选一次目标，否则契符只会落在地上 */
   private throwPick() { const b = this.body!; return this.aimer.pick(b.x, b.y, b.z, { assist: Math.max(1.6, this.assist() * 1.6), near: 0, range: THROW_RANGE, filter: capturable }); }
   /** 准星吸附的宽窄：触屏与俯视时放宽 */
   private assist() { const S = this.c.settings; return S.autoAim.value ? (S.touch.value ? 2.4 : 1) * (this.rig.top > 0.6 ? 1.5 : 1) : 0; }
   /** 左键按下/松开 */
   private primary(d: boolean) {
-    if (!d) { if (this.thr?.key === 'L') this.throwNow(); return; } this.atkT = 0; this.useT = 0; this.tapped = true; if (this.build_.active) { if (this.build_.commit(false)) { this.c.audio.ui('click'); this.single = this.build_.single && !this.keys.has('ShiftLeft') ? this.building : null; } this.pressAt = performance.now(); this.atkT = 0; return; }
+    if (!d) { if (this.thr?.key === 'L') { this.tapped = false; this.throwNow(); } return; }   // 按下与松开落在同一帧时，别让 hold 再投一张
+    this.atkT = 0; this.useT = 0; this.tapped = true; if (this.build_.active) { if (this.build_.commit(false)) { this.c.audio.ui('click'); this.single = this.build_.single && !this.keys.has('ShiftLeft') ? this.building : null; } this.pressAt = performance.now(); this.atkT = 0; return; }
     const it = this.able ? this.held() : null; if (it?.use === 'throw') this.thr = { item: it, slot: this.slotOf(it.id), key: 'L', at: 0 };
   }
   private hold(dt: number) {
@@ -219,7 +221,7 @@ class Ctl implements Controller {
     this.aimer.cast(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2, b.x, b.y, b.z); const as = this.assist(), mode = this.setMode(held);
     let t: CEnt | null = null; if (mode === 'throw') t = this.throwPick(); else if (mode === 'normal' || held?.use === 'eat') t = this.aimer.pick(b.x, b.y, b.z, { assist: as, near: as && (this.lmb || S.touch.value) ? 4.6 : 0, range: 48, filter: this.isFoe }); else this.aimer.target = null;
     const tid = t?.id ?? 0; if (this.hud.target.value !== tid) this.hud.target.value = tid;
-    if (this.later && !this.rig.spotting) { const k = this.later; this.later = null; if (act) this.cast(k); }
+    if (this.later && !this.rig.spotting) { const f = this.later; this.later = null; if (act) f(); }
     // 模式
     if (this.build_.active) { this.build_.update(dt, this.aimer); const h = this.hud.build.value, bd = this.build_, def = bd.demolish ? 'demolish' : bd.def!.id; if (!h || h.def !== def || h.ok !== bd.ok || h.why !== bd.why || h.lift !== bd.lift) this.hud.build.value = { def, ok: bd.ok, why: bd.why, lift: bd.lift }; }
     if (throwing) { this.thr!.seen ??= performance.now(); const o = t ? Math.round(odds(c, t, this.thr!.item) * 100) / 100 : null; if (this.hud.odds.value !== o) this.hud.odds.value = o; this.arc.update(dt, this.aimer.p, t, o); }
