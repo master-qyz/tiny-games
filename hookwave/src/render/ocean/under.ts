@@ -6,7 +6,7 @@ import type { PostCtx } from '../engine';
 import { Gpu, VS, pass, rt, type Uni } from './gpu';
 import { SURF_UNIFORMS, surfGlsl } from './surface';
 import { GLSL_MEDIUM } from './water.glsl';
-import { GLOW, GLSL_GLOW } from './glow';
+import { GLOW, GLSL_GLOW, GLSL_TINT, MED } from './glow';
 import type { Tune } from './tune';
 import { Rng } from '../../core/rng';
 
@@ -22,11 +22,11 @@ export class Under {
     const steps = q.level === 'low' ? 0 : q.level === 'mid' ? 12 : q.level === 'high' ? 16 : 22;
     this.mPost = pass(`precision highp float;
       #define texture2D texture
-      ${GLSL_ATMOS} ${GLSL_MEDIUM} ${GLSL_GLOW}
+      ${GLSL_ATMOS} ${GLSL_MEDIUM} ${GLSL_GLOW} ${GLSL_TINT}
       uniform sampler2D tSrc, uCaustics, uFoamT, uBlue; uniform float uFrame; uniform highp sampler2D tDepth, tPatch; uniform vec4 uPB; uniform mat4 uInvProj, uInvView, uProj; uniform vec2 uRes; uniform float uNear, uFar, uD, uTime, uCausticsAmt, uSplit, uGain; out vec4 o;
       float linZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
       float level(vec3 rd) { vec2 u = rd.xz * uD / uPB.z + 0.5; return rd.y * uD + (uCam.y - uPB.w) - textureLod(tPatch, u, 0.0).r; }
-      uniform float uCloudy; uniform vec3 uMed, uZen, uNad; // uMed：水雾浓淡、亮度、光柱强弱；上下两头各乘一种颜色
+      uniform float uCloudy;
       float fb(vec2 p) { return textureLod(uFoamT, p, 0.0).b; }
       // 云海底下：头顶是透光的云底，脚下还有三层云甲板，层与层之间的缝里亮着霞光
       vec3 cloudDeep(vec3 rd, float L) { vec3 w = vec3(0.3, 0.5, 0.2); float lg = dot(uSunCol, w) * 0.15 + dot(uSkyAmb, w) * 0.78, az = 0.5 + 0.5 * dot(normalize(rd.xz + 1e-4), normalize(uSunDir.xz + 1e-4)); az *= az;
@@ -45,7 +45,7 @@ export class Under {
         float cd = max(0.0, -(uCam.y + rd.y * uD)); vec3 wp = uCam + rd * dist; float od = clamp(-wp.y, 0.0, 200.0);
         float Lv = L * L / (L + 8.0); // 近处少隔一层水：几米内的鱼和珊瑚要留得住本色
         vec3 K = uCloudy > 0.0 ? vec3(0.0062, 0.0056, 0.0046) : (uAbsorb * vec3(0.2, 0.4, 0.4) + 1.15 / uClarity) * uMed.x, T = exp(-K * Lv), fog = uCloudy > 0.0 ? cloudDeep(rd, L) * 1.16 : mediumCol(rd, cd + min(L, uClarity * 0.5) * max(-rd.y, 0.0) * 0.45);
-        if (uCloudy <= 0.0) fog *= mix(uNad, uZen, smoothstep(-0.75, 0.45, rd.y)) * uMed.y; // 往下看沉进蓝黑，往上看亮起来：深浅要分层，不能一整块匀色
+        if (uCloudy <= 0.0) fog *= waterTint(rd); // 往下看沉进蓝黑，往上看亮起来：深浅要分层，不能一整块匀色
         vec3 c = src * T * (uCloudy > 0.0 ? vec3(1.0) : exp(-uAbsorb * vec3(0.16, 0.3, 0.3) * od)) + fog * 0.86 * (1.0 - T);
         #if ${steps} > 0
         { vec3 sr = normalize(vec3(uSunDir.x, max(uSunDir.y, 0.3) * 1.5, uSunDir.z)); float mx = max(min(L, uClarity * 0.85), 1e-3), acc = 0.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uFrame * 0.618034); // 这种噪声在三乘三里就能平均掉，再按黄金比逐帧错开：抗锯齿一解就匀了，不留颗粒
@@ -65,7 +65,7 @@ export class Under {
         if (ln > 0.0) { float q = e / w; vec3 lt = seaLight(); // 水线：下缘暗带、上缘亮线
           float dark = exp(-pow((q + 2.6) / 2.6, 2.0)), brite = exp(-pow((q - 1.7) / 1.15, 2.0)), b2 = exp(-pow((q + 7.5) / 1.8, 2.0)); c *= 1.0 - 0.62 * dark * ln; c += lt * (0.36 * brite + 0.10 * b2) * ln; }
         o = vec4(min(c, vec3(60.0)), mix(s4.a, min(s4.a, 0.12), under)); }`,
-    { ...(U as unknown as Uni), ...this.pu, tSrc: { value: null }, tDepth: { value: null }, tPatch: { value: this.patch.texture }, uFoamT: { value: null }, uD: { value: 0.2 }, uSplit: { value: 0 }, uGain: { value: 1 }, uCloudy: { value: 0 }, uMed: { value: new THREE.Vector3(1, 1, 1.25) }, uZen: { value: new THREE.Vector3(1.14, 1.12, 1.04) }, uNad: { value: new THREE.Vector3(0.3, 0.46, 0.72) }, uGlowA: GLOW.a, uGlowC: GLOW.c });
+    { ...(U as unknown as Uni), ...this.pu, tSrc: { value: null }, tDepth: { value: null }, tPatch: { value: this.patch.texture }, uFoamT: { value: null }, uD: { value: 0.2 }, uSplit: { value: 0 }, uGain: { value: 1 }, uCloudy: { value: 0 }, ...MED, uGlowA: GLOW.a, uGlowC: GLOW.c });
     // 悬浮颗粒：随相机取模环绕的点云，放世界层先于水面画
     const n = Math.round(3000 * q.fx), pos = new Float32Array(n * 3), r = new Rng(5); for (let i = 0; i < n * 3; i++) pos[i] = r.next(); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.motes = setLayer(new THREE.Points(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...(U as unknown as Uni), uPB: this.pu.uPB, tPatch: { value: this.patch.texture }, uD: this.mPost.uniforms.uD!, uMoteA: { value: new THREE.Vector3() }, uMoteB: { value: new THREE.Vector3() } },
@@ -78,7 +78,7 @@ export class Under {
   /** 水里会发光的浮游生物：两种颜色，零就是没有 */
   setMotes(a: readonly number[], b: readonly number[]) { const u = (this.motes.material as THREE.ShaderMaterial).uniforms; (u.uMoteA!.value as THREE.Vector3).fromArray(a); (u.uMoteB!.value as THREE.Vector3).fromArray(b); const g = this.motes.geometry, n = g.attributes.position!.count; g.setDrawRange(0, a[1]! > 0 ? n : Math.round(n * 0.3)); }
   /** 这片海的水下调色，见 tune.ts 的 under */
-  tune(t: Tune) { const u = this.mPost.uniforms, m = t.under; (u.uMed!.value as THREE.Vector3).set(m.fog, m.lum, m.rays); (u.uZen!.value as THREE.Vector3).fromArray(m.zen); (u.uNad!.value as THREE.Vector3).fromArray(m.nad); }
+  tune(t: Tune) { const m = t.under; MED.uMed.value.set(m.fog, m.lum, m.rays); MED.uZen.value.fromArray(m.zen); MED.uNad.value.fromArray(m.nad); }
   setFoamTex(t: THREE.Texture) { this.mPost.uniforms.uFoamT!.value = t; }
   /** 相机贴近水面时先算局部高度图 */
   prepare(cam: THREE.Vector3, D: number, ref: number) { this.pu.uPB.value.set(cam.x, cam.z, Math.max(0.6, D * 2.6), ref); this.mPost.uniforms.uD!.value = D;

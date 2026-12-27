@@ -30,3 +30,4 @@
 /* 手机横屏的高度金贵：页签排不下也不另起一行，留在标题旁边横着滚；底栏同样只许一行 */
 .bp-phone .tabs2 .p-head { flex-wrap: nowrap; } .bp-phone .tabs2 .p-tabs { order: 0; flex: 1 1 0; } .bp-phone .tabs2 .p-title { max-width: 26vw; font-size: calc(2.1rem * var(--head-k)); } .bp-phone .tabs2 .hook { flex: none; }
 .bp-phone .p-foot { flex-wrap: nowrap; gap: 1.6rem; } .bp-phone .p-foot > * { min-width: 0; }
+/* 参赛证只占半屏，又不花钱：手机上不挂钱包，标题才放得下 */ .bp-phone .panel[data-panel="look"] .wallet { display: none; }

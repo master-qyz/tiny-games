@@ -68,4 +68,4 @@
 @keyframes slam { from { opacity: 0; transform: scale(1.6); } } @keyframes draw { from { transform: scaleX(0); } } @keyframes shake { 20% { transform: translateX(-.7rem); } 45% { transform: translateX(.6rem); } 70% { transform: translateX(-.3rem); } }
 .shake { animation: shake .26s; }
 /* 减弱动态：只留淡入，位移、缩放、抖动全去掉 */
-.is-calm *, .is-calm *::before, .is-calm *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .01s !important; }
+.is-calm *, .is-calm *::before, .is-calm *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition: none !important; /* 不能写 .01s：没写过渡的元素默认是 all，字号一改也要过渡，紧跟着去量宽度量到的是旧字号，起鱼卡的大字就冲出屏外 */ }

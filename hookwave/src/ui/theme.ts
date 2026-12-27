@@ -59,7 +59,7 @@ export function measure(root: HTMLElement, s: UiSettings): View {
   html.style.fontSize = `${(10 * k).toFixed(3)}px`;
   root.style.setProperty('--fs', String([1, 1.13, 1.27][s.font]));
   for (const b of BPS) root.classList.toggle('bp-' + b, b === bp);
-  root.classList.toggle('is-cjk', /^(zh|ja|ko)/.test(html.lang)); root.classList.toggle('is-short', short); root.classList.toggle('is-calm', s.calm); root.classList.toggle('is-shapes', s.shapes); root.classList.toggle('is-lefty', s.lefty);
+  root.classList.toggle('is-cjk', /^(zh|ja|ko)/.test(html.lang)); root.classList.toggle('is-short', short); root.classList.toggle('is-big', s.font > 1); root.classList.toggle('is-calm', s.calm); root.classList.toggle('is-shapes', s.shapes); root.classList.toggle('is-lefty', s.lefty);
   root.style.setProperty('--flash', s.flashes === 'full' ? '1' : s.flashes === 'soft' ? '.25' : '0'); // 界面里的闪白一律乘它
   Object.assign(C, s.shapes ? SHAPES : NORMAL); C.cin = C.hot = C.coral; C.sea = C.wave = C.mackerel = C.aqua;
   const c = getComputedStyle(root), n = (p: string) => parseFloat(c.getPropertyValue(p)) || 0;

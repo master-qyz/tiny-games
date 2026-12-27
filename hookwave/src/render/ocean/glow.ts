@@ -6,6 +6,9 @@ export const GLOWS = 4;
 export const GLOW = { a: { value: Array.from({ length: GLOWS }, () => new THREE.Vector4()) }, c: { value: Array.from({ length: GLOWS }, () => new THREE.Vector4()) } };
 export function setGlow(i: number, x: number, y: number, z: number, r: number, col: readonly number[], k = 1, pillar = false) { const c = GLOW.c.value[i]!; GLOW.a.value[i]!.set(x, y, z, k > 0 ? r : 0); c.set(col[0]! * k, col[1]! * k, col[2]! * k, pillar ? 1 : 0); }
 export const clearGlow = () => { for (const a of GLOW.a.value) a.w = 0; };
+/** 这片海的水下调色（tune.ts 的 under）：雾浓淡、亮度、光柱强弱；上下两头的颜色。水下后期与要把背后水色垫进去的半透东西共用一份 */
+export const MED = { uMed: { value: new THREE.Vector3(1, 1, 1.25) }, uZen: { value: new THREE.Vector3(1.14, 1.12, 1.04) }, uNad: { value: new THREE.Vector3(0.3, 0.46, 0.72) } };
+export const GLSL_TINT = 'uniform vec3 uMed, uZen, uNad; vec3 waterTint(vec3 rd) { return mix(uNad, uZen, smoothstep(-0.6, 0.42, rd.y)) * uMed.y; }';
 export const GLSL_GLOW = /* glsl */ `
 uniform vec4 uGlowA[${GLOWS}], uGlowC[${GLOWS}];
 /** 从 o 沿 rd 走 L 米，一路收进来的光；K 为每米衰减 */

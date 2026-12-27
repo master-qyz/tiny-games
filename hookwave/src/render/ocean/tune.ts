@@ -7,12 +7,12 @@ export interface Tune { shal: V; deep: V; lit: number; absorb: V; /** ไป shal ่
 interface Under { fog: number; lum: number; rays: number; zen: V; nad: V }
 const UNDER: Record<RegionId, Under> = {
   sunny: { fog: 0.8, lum: 0.92, rays: 0.82, zen: [1.0, 1.18, 1.02], nad: [0.30, 0.44, 0.76] },
-  stacks: { fog: 0.6, lum: 0.7, rays: 0.95, zen: [1.4, 1.26, 0.9], nad: [0.4, 0.40, 1.0] },
+  stacks: { fog: 0.55, lum: 0.62, rays: 0.55, zen: [1.2, 1.14, 1.12], nad: [0.4, 0.34, 1.0] },
   ember: { fog: 0.95, lum: 0.9, rays: 1.1, zen: [1.3, 1.12, 0.9], nad: [0.5, 0.36, 0.78] },
   rustwater: { fog: 0.9, lum: 0.9, rays: 1.1, zen: [1.5, 1.14, 0.8], nad: [0.4, 0.42, 0.72] },
   voltage: { fog: 0.8, lum: 0.86, rays: 1.1, zen: [1.0, 1.12, 1.06], nad: [0.9, 0.30, 0.92] },
   neon: { fog: 0.85, lum: 0.8, rays: 1, zen: [1.0, 1.1, 1.05], nad: [0.7, 0.34, 0.8] },
-  aurora: { fog: 0.62, lum: 0.52, rays: 0.85, zen: [0.9, 2.1, 1.0], nad: [3.0, 0.22, 0.5] },
+  aurora: { fog: 0.58, lum: 0.38, rays: 0.7, zen: [0.8, 3.0, 1.2], nad: [3.0, 0.16, 0.34] },
   hush: { fog: 0.8, lum: 1, rays: 1.2, zen: [0.8, 1.2, 1.1], nad: [1.0, 0.36, 0.8] },
   skysea: { fog: 1, lum: 1, rays: 1, zen: [1, 1, 1], nad: [1, 1, 1] },
 };
