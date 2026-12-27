@@ -1,5 +1,7 @@
 // 人不在存档所在的那片海时：天涯远航的一场场搏鱼，听潮台的梦钓。
 // 世界搬到别处，存档里的海域、靠港、船位一概不动；结束或半路合上海图，都回到出发的那座港。
+import { t as tr } from '../i18n';
+import { GIANT_ZONE } from '../sim/expedition/foes';
 import type { RegionId, SpeciesId, WeatherId } from '../core/types';
 import { Rng } from '../core/rng';
 import { REGIONS } from '../data/regions';
@@ -43,8 +45,8 @@ export class Voyage {
   /** 重打已经放归的海主与天物：不入舱、不计数，只给一点经验 */
   async dream(sp: SpeciesId) {
     const g = this.g, s = SPECIES_MAP.get(sp), region = (Object.keys(REGIONS) as RegionId[]).find((r) => REGIONS[r].lord === sp || REGIONS[r].giant === sp), F = g.progress.s.flags; if (!s || !region || this.fighting || !g.progress.fx('replay') || !(g.progress.s.dex[sp]?.n || F['giant_' + sp] || F['lord_' + sp])) return;
-    this.fighting = g.busy = true; const R = REGIONS[region], z = R.zones.find((q) => q.name.startsWith(s.name)) ?? [...R.zones].filter((q) => !q.secret).sort((a, b) => b.depth - a.depth)[0]!, [t, w] = WHEN[sp] ?? [g.env.s.time, 'clear'];
+    this.fighting = g.busy = true; const R = REGIONS[region], z = R.zones.find((q) => q.id === GIANT_ZONE[sp]) ?? [...R.zones].filter((q) => !q.secret).sort((a, b) => b.depth - a.depth)[0]!, [t, w] = WHEN[sp] ?? [g.env.s.time, 'clear'];
     await g.ui.fade(1, 0.9); await this.go(region, z, t, w); const inst = makeFish(s, new Rng((Math.random() * 1e9) >>> 0), { region, mood: null });
-    g.fightFrom(() => g.angling.start(inst, { skipBite: true, noChain: true, note: '梦里', onEnd: async (r) => { const won = r.outcome === 'landed' || r.outcome === 'released'; this.fighting = false; await this.home(); if (won) g.apply(g.progress.run({ c: 'gain', xp: 20 + g.progress.s.lv * 6 })); g.ui.toast(won ? '醒了。手心还是湿的' : '醒了。它还在那儿', 'info'); return true; } })); void g.ui.fade(0, 1.2);
+    g.fightFrom(() => g.angling.start(inst, { skipBite: true, noChain: true, note: tr('Playback|~replay of an old fight'), onEnd: async (r) => { const won = r.outcome === 'landed' || r.outcome === 'released'; this.fighting = false; await this.home(); if (won) g.apply(g.progress.run({ c: 'gain', xp: 20 + g.progress.s.lv * 6 })); g.ui.toast(won ? tr('The tape stops. Your hands are wet.') : tr('The tape stops. It still knows your weak spot.'), 'info'); return true; } })); void g.ui.fade(0, 1.2);
   }
 }

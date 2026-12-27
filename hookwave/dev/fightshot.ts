@@ -16,6 +16,7 @@ import { SPECIES } from '../src/data/species';
 import { SHIPS, type ShipId } from '../src/data/ids';
 import type { SchoolId } from '../src/core/types';
 import { Rng } from '../src/core/rng';
+import { DROP_OF } from '../src/render/fx/drops';
 import { sunMoon, weatherLook } from '../src/world/env';
 
 const b = bench(), { engine, env, THREE } = b, S = (k: string, d: string) => P.get(k) ?? d, sp = SPECIES.find((s) => s.id === S('sp', 'yellowfin')) ?? SPECIES[12]!, seed = num('seed', 5);
@@ -35,7 +36,7 @@ if (P.has('cast')) { // 抛竿：cast=秒 定格，pw=力度
   const tag = document.getElementById('tag')!; engine.resize(96, 54); for (let i = 0; i < Math.round((stop + 0.5) * 60); i++) { engine.camera.aspect = innerWidth / innerHeight; engine.camera.updateProjectionMatrix(); engine.render(1 / 60); } engine.resize(innerWidth, innerHeight); sky.settle(); b.ready(); } else main();
 function main() {
 // 先空跑一遍找到要看的那一刻
-const want = S('ev', ''), nth = num('n', 1), hit = (e: FightEvent) => want === 'perfect' ? e.k === 'counter' && e.grade === 'perfect' : want === 'land' ? e.k === 'landing' : want === 'snap' ? e.k === 'end' && e.outcome === 'snapped' : want === 'take' ? e.k === 'bite' && e.state === 'take' : want === 'lift' ? e.k === 'jump' : want === 'crit' ? e.k === 'dmg' && !!e.crit : e.k === want;
+const want = S('ev', ''), nth = num('n', 1), hit = (e: FightEvent) => want === 'drop' ? e.k === 'skill' && e.id in DROP_OF : want === 'perfect' ? e.k === 'counter' && e.grade === 'perfect' : want === 'land' ? e.k === 'landing' : want === 'snap' ? e.k === 'end' && e.outcome === 'snapped' : want === 'take' ? e.k === 'bite' && e.state === 'take' : want === 'lift' ? e.k === 'jump' : want === 'crit' ? e.k === 'dmg' && !!e.crit : e.k === want;
 const pilot = () => bot(num('lv', 2), seed, { skills: P.has('school') }); let stop = Math.round(num('t', 12) * 60); const tl: string[] = [];
 { const s = createFight(setup), B = pilot(); let c = 0, found = -1; for (let i = 0; i < 60 * 260 && s.state.phase !== 'done'; i++) { s.step(B(s.state, s.ctx)); for (const e of s.drain()) { if (/counter|break$|jump|splash|landing|landed|end|stage/.test(e.k)) tl.push(`${(i / 60).toFixed(1)} ${e.k}${'grade' in e ? ':' + e.grade : ''}${'outcome' in e ? ':' + e.outcome : ''}${'move' in e ? ' ' + e.move : ''}`); if (want && hit(e) && (want !== 'lift' || s.state.phase === 'landing') && ++c === nth) found = i; } } if (found >= 0) stop = found + Math.round(num('off', 0.2) * 60); else if (want) tl.unshift('没找到 ' + want); }
 (globalThis as unknown as Record<string, unknown>).__tl = tl;

@@ -14,7 +14,7 @@ const NARROW = new Set(['I', '.', '!', "'", ',']);
 export const textW = (s: string) => [...s].reduce((w, ch) => w + (ch === ' ' ? 2.6 : NARROW.has(ch) ? 1.7 : 5.7), 0) - 1.7;
 /** 以 (x,y) 为中心写一行字，h 为字高；w 笔画粗（网格单位）；out 外描边 */
 export function letters(c: C, s: string, x: number, y: number, h: number, o: { fill?: string; out?: string; ow?: number; w?: number; skew?: number; fit?: number } = {}) {
-  let k = h / 6; const W = textW(s); if (o.fit && W * k > o.fit) k = o.fit / W; c.save(); c.translate(x, y); c.transform(1, 0, -(o.skew ?? 0), 1, 0, 0); c.scale(k, -k); c.translate(-W / 2, -3); c.lineCap = 'round'; c.lineJoin = 'round';
+  let k = h / 6; const W = textW(s); if (o.fit && W * Math.abs(k) > o.fit) k = (Math.sign(k) * o.fit) / W; c.save(); c.translate(x, y); c.transform(1, 0, -(o.skew ?? 0), 1, 0, 0); c.scale(k, -k); c.translate(-W / 2, -3); c.lineCap = 'round'; c.lineJoin = 'round';
   for (const pass of o.out ? [0, 1] : [1]) { c.strokeStyle = pass ? (o.fill ?? FOAM) : o.out!; c.lineWidth = (o.w ?? 1.25) + (pass ? 0 : (o.ow ?? 1.1) * 2); let px = 0; for (const ch of s) { if (ch !== ' ') for (const st of (G[ch] ?? G.X).split('|')) { c.beginPath(); st.split(' ').forEach((p, i) => { const X = px + +p[0], Y = +p[1]; if (i) c.lineTo(X + (st === '00 00' ? 0.01 : 0), Y); else c.moveTo(X, Y); }); c.stroke(); } px += ch === ' ' ? 2.6 : NARROW.has(ch) ? 1.7 : 5.7; } }
   c.restore();
 }
@@ -90,7 +90,7 @@ export function atlasTexture(): THREE.Texture {
 
 // ───────────── 涂装：上半张右舷、下半张左舷，横轴船头→船尾，纵轴吃水线上下，单位米 ─────────────
 export interface Livery { hull: string; trim: string; /** 两个点缀色 */ a: string; b: string; bottom: string }
-export interface LiveryBox { z0: number; z1: number; y0: number; y1: number }
+export interface LiveryBox { z0: number; z1: number; y0: number; y1: number; /** 尾板画幅的宽 */ bw: number }
 type Side = { c: C; L: number; B: LiveryBox; p: Livery; /** 正着写字：右舷的横轴是反的 */ text(s: string, z: number, y: number, h: number, o?: Parameters<typeof letters>[5]): void; mark(z: number, y: number, r: number, f: (c: C) => void): void; port: boolean };
 const band = (c: C, z0: number, z1: number, y0: number, y1: number, col: string) => { c.fillStyle = col; c.fillRect(z0, y0, z1 - z0, y1 - y0); };
 const slash = (c: C, z: number, w: number, y0: number, y1: number, col: string, k = 0.8) => { const d = (y1 - y0) * k; poly(c, [[z, y0], [z + w, y0], [z + w + d, y1], [z + d, y1]]); c.fillStyle = col; c.fill(); };
@@ -126,11 +126,32 @@ const PAINTERS: Record<string, (s: Side) => void> = {
     for (let i = 0; i < 9; i++) { circle(c, L * 0.14 + i * 1.5, 0.72, 0.17, FOAM); circle(c, L * 0.14 + i * 1.5, 0.72, 0.12, '#0A1830'); }
   },
 };
+/** 尾板：追尾镜头里一直看着的那一面，单独画。x 自船中向右，y 与船身坐标相同，b 为半宽 */
+type Stern = { c: C; b: number; p: Livery; y1: number; text(s: string, x: number, y: number, h: number, o?: Parameters<typeof letters>[5]): void; mark(x: number, y: number, r: number, f: (c: C) => void): void };
+const STERNS: Record<string, (s: Stern) => void> = {
+  skiff: ({ c, b, p, text, mark }) => {
+    band(c, -b, b, -1, 2, p.hull); poly(c, [[-b, -0.4], [-b * 0.42, -0.4], [-b * 0.3, 0.7], [-b, 0.7]]); c.fillStyle = p.a; c.fill(); poly(c, [[b, 0.3], [b * 0.5, 0.34], [b * 0.44, 0.7], [b, 0.7]]); c.fillStyle = p.b; c.fill(); band(c, -b, b, -1, 0.045, p.bottom); band(c, -b, b, 0.045, 0.082, p.trim);
+    mark(-b * 0.68, 0.3, 0.15, STICK.wave); mark(b * 0.7, 0.2, 0.12, STICK.smile); text('LUCKY', b * 0.68, 0.42, 0.07, { fill: NAVY, w: 1.6 });
+  },
+  sunrunner: ({ c, b, p, text }) => {
+    const cs = [p.b, '#FF9A3D', p.a, PINK, GRAPE]; band(c, -b, b, -1, 3, p.hull); cs.forEach((col, i) => band(c, -b, b, -0.2, 0.62 - i * 0.12, col)); band(c, -b, b, -1, 0.05, p.bottom); band(c, -b, b, 0.05, 0.1, FOAM);
+    c.save(); c.beginPath(); c.rect(-b, 0.1, b * 2, 2); c.clip(); circle(c, 0, 0.3, 0.42, FOAM); circle(c, 0, 0.3, 0.38, SUN); for (let i = 0; i < 4; i++) band(c, -0.5, 0.5, 0.12 + i * 0.085, 0.14 + i * 0.085, CORAL); c.restore(); text('SUNRUNNER', 0, 0.795, 0.15, { fill: NAVY, w: 1.6, skew: 0.2 });
+  },
+  roadie: ({ c, b, p, text }) => {
+    band(c, -b, b, -2, 4, p.hull); const cs = [p.a, '#FF7A5C', p.b, VOLT, AQUA, '#19A9E8']; bars(c, -b * 0.96, b * 0.96, 25, (i) => 0.16 + 0.62 * Math.pow(Math.cos(((i - 12) / 12) * 1.35), 2) * (0.6 + 0.4 * Math.abs(Math.sin(i * 1.9))), (i) => cs[Math.min(5, Math.floor(Math.abs(i - 12) / 2.1))], 0.62, 0.32, false);
+    band(c, -b, b, -2, 0.12, p.bottom); band(c, -b, b, 0.12, 0.2, FOAM); text('ROADIE', 0, 1.7, 0.4, { fill: SUN, out: NAVY, ow: 0.9, w: 1.7, skew: 0.2, fit: b * 1.5 });
+  },
+  skimmer: ({ c, b, p, text }) => { band(c, -b, b, -2, 3, p.trim); band(c, -b, b, -2, 0.08, p.bottom); text('09', 0, 0.55, 0.36, { fill: p.hull, w: 1.8, skew: 0.3, fit: b * 1.3 }); },
+  mainstage: ({ c, b, p, text, mark, y1 }) => {
+    band(c, -b, b, -3, 6, p.hull); const cs = [p.a, SUN, VOLT, AQUA, GRAPE, PINK]; for (const s of [-1, 1]) cs.forEach((col, i) => { c.beginPath(); const o = i * 0.17; c.moveTo(s * b * 1.02, 2.75 - o * 0.2 + (i - 3) * 0.17); c.bezierCurveTo(s * b * 0.7, 2.4 + (i - 3) * 0.17, s * (b * 0.42 + (3 - i) * 0.17), 1.6, s * (b * 0.24 + (3 - i) * 0.17), -0.4); c.strokeStyle = col; c.lineWidth = 0.18; c.stroke(); });
+    band(c, -b, b, -3, 0.2, p.bottom); band(c, -b, b, 0.2, 0.34, FOAM); mark(0, 1.02, 0.62, (g) => hookMark(g, FOAM, 0.2)); text('HOOKWAVE', 0, Math.min(2.05, y1 - 0.6), 0.5, { fill: FOAM, w: 1.6, skew: 0.2, fit: b * 1.05 });
+  },
+};
+/** 画布自上而下三条：右舷、左舷、尾板；贴图坐标 v 相应是 2/3~1、1/3~2/3、0~1/3 */
 export function liveryTexture(id: string, B: LiveryBox, p: Livery, W = 2048): THREE.CanvasTexture {
-  const cv = document.createElement('canvas'), H = W / 2, h = H / 2; cv.width = W; cv.height = H; const c = cv.getContext('2d')!, L = B.z1 - B.z0, D = B.y1 - B.y0, f = PAINTERS[id];
-  for (const port of [false, true]) {
-    c.save(); c.beginPath(); c.rect(0, port ? h : 0, W, h); c.clip(); c.translate(0, port ? H : h); c.scale(W / L, -h / D); c.translate(0, -B.y0); const fl = (z: number, y: number, g: () => void) => { c.save(); c.translate(z, y); c.scale(port ? 1 : -1, 1); g(); c.restore(); };
-    f?.({ c, L, B, p, port, text: (s, z, y, hh, o) => fl(z, y, () => { c.scale(-1, 1); letters(c, s, 0, 0, -hh, { ...o }); }), mark: (z, y, r, g) => fl(z, y, () => { c.scale(r, r); g(c); }) }); c.restore();
-  }
+  const cv = document.createElement('canvas'), h = W / 4, H = h * 3; cv.width = W; cv.height = H; const c = cv.getContext('2d')!, L = B.z1 - B.z0, D = B.y1 - B.y0, f = PAINTERS[id], g = STERNS[id];
+  const at = (row: number, w: number, x0: number, draw: (put: (x: number, y: number, sx: number, k: () => void) => void) => void) => { c.save(); c.beginPath(); c.rect(0, row * h, W, h); c.clip(); c.translate(0, (row + 1) * h); c.scale(W / w, -h / D); c.translate(-x0, -B.y0); draw((x, y, sx, k) => { c.save(); c.translate(x, y); c.scale(sx, 1); k(); c.restore(); }); c.restore(); };
+  for (const port of [false, true]) at(port ? 1 : 0, L, 0, (put) => { const s = port ? 1 : -1; f?.({ c, L, B, p, port, text: (t, z, y, hh, o) => put(z, y, s, () => { c.scale(-1, 1); letters(c, t, 0, 0, -hh, { ...o }); }), mark: (z, y, r, k) => put(z, y, s, () => { c.scale(r, r); k(c); }) }); });
+  at(2, B.bw, -B.bw / 2, (put) => g?.({ c, b: B.bw / 2, p, y1: B.y1, text: (t, x, y, hh, o) => put(x, y, -1, () => letters(c, t, 0, 0, -hh, { ...o })), mark: (x, y, r, k) => put(x, y, 1, () => { c.scale(r, r); k(c); }) }));
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }

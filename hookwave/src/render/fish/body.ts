@@ -42,7 +42,7 @@ export class Body {
     if (S.plan === 'angler' && S.detail) { // 一身疙瘩、眉骨压着眼、颊上两道肉褶：底栖伏击的丑相全在这几处
       const w = Math.sin(r.s * 71 + 3 * Math.sin(phi * 5)) * Math.sin(phi * 9.3 + r.s * 23) * 0.5 + 0.5, e = S.eye, face = 1 - smooth(S.gill * 0.8, S.gill * 1.6, r.s); return R * (0.055 * w * w * smooth(0.01, 0.06, r.s) + 0.13 * face * G1((r.s - e.s - 0.005) / 0.055, 1) * G1((phi - e.phi + 0.34) / 0.2, 1) + 0.06 * face * G1((r.s - S.mouth.jc * 1.12) / 0.018, 1) * smooth(1.1, 1.5, phi) * (1 - smooth(2.3, 2.8, phi)));
     }
-    if (S.ex.has('armor') && r.s > S.gill * 0.3) { const f = phi / PI, a = 1 - Math.abs(((f * 5 + 0.5) % 1) - 0.5) * 2; return R * 0.07 * Math.pow(a, 3); }
+    if (S.ex.has('armor') && S.plan !== 'box' && r.s > S.gill * 0.3) { const f = phi / PI, a = 1 - Math.abs(((f * 5 + 0.5) % 1) - 0.5) * 2; return R * 0.07 * Math.pow(a, 3); }
     return 0;
   }
   at(r: Ring, phi: number, sd: number): V3 { const [x, y] = this.sec(r, phi), d = this.disp(r, phi), sn = Math.sin(phi), l = Math.hypot(sn * (r.T + r.B) * 0.5, Math.cos(phi) * r.W) || 1; return [(x + (d * sn * (r.T + r.B) * 0.5) / l) * sd, r.C + y + (d * Math.cos(phi) * r.W) / l, r.s - 0.5]; }

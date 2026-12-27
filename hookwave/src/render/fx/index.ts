@@ -12,7 +12,7 @@ import { Kit, type C, type Sea } from './kit';
 import { bow, bubbles, crest, dive, drape, drip, splash, spout } from './water';
 import { ELEMS, FEED } from './feedback';
 import { FORM_T, LOOPS, type LoopState } from './loops';
-import { PAL } from './style';
+import { dots, flat, fling, PAL, PAPER, seaEq, seaSonic, sonic, TEX } from './style';
 import { createProps, type PropView } from './props';
 import { Ambient } from './ambient';
 import { DROPS } from './drops';
@@ -56,6 +56,15 @@ const PLAY: Record<string, Play> = {
 };
 const ZERO: LoopState = { n: 0, vx: 0, vy: 0, vz: 0, spd: 0, age: 0 };
 for (const d in DROPS) PLAY['drop.' + d] = DROPS[d]!;
+/** 铺场、落雨、护罩三种形最容易散：各补一层跟拍的骨架（海面均衡器环、落点音波环、正面音波环），缩成邮票大也认得出 */
+const FRAME: Record<string, (k: Kit, c: C, a: C3, d: C3) => void> = {
+  field: (k, c, a, d) => { seaEq(k, c, c.S * 2.1, a, d, { life: 2.6 }, 36); seaSonic(k, c, c.S * 1.2, c.S * 2.6, a, { t0: 0.9, life: 1 }, 32); },
+  rain: (k, c, a, d) => { for (let i = 0; i < 6; i++) { const w = i * 2.4 + 0.5, r = c.S * 1.4 * Math.sqrt((i + 0.6) / 6); seaSonic(k, { ...c, x: c.x + Math.cos(w) * r, z: c.z + Math.sin(w) * r }, c.S * 0.08, c.S * 0.62, i % 2 ? d : a, { t0: 0.35 + i * 0.09, life: 0.5 }, 12); } },
+  shield: (k, c, a, d) => { sonic(k, c.x, c.y, c.z, c.S * 1.02, c.S * 1.24, a, { life: 1.3, fout: 0.85, w0: c.S * 0.16, w1: c.S * 0.12 }, 24); sonic(k, c.x, c.y, c.z, c.S * 1.3, c.S * 1.5, d, { t0: 0.08, life: 1.1, fout: 0.8, spin: -0.8 }, 36); },
+};
+const badge = (tex: number) => (k: Kit, c: C, a: C3, d: C3) => { const p: C3 = [c.x, c.y, c.z]; dots(k, ...p, c.S * 1.8, d, { life: 0.42 }); sonic(k, ...p, c.S * 0.4, c.S * 2, a, {}, 22); fling(k, ...p, c.S * 1.25, 7, c.S * 4.4, [tex], [a, d, PAPER]); };
+FRAME.burst = badge(TEX.gSpirit); // 只给 Echo 与岛两元：它们的 burst 本体偏细
+for (const e in ELEMS) if (!/^(sound|iron)$/.test(e)) { const m = ELEMS[e as keyof typeof ELEMS] as unknown as Record<string, Play>, p = PAL[e]!; for (const f in FRAME) { if (f === 'burst' && e !== 'spirit' && e !== 'wood') continue; const b = m[f]!, g = f === 'burst' && e === 'wood' ? badge(TEX.gWood) : FRAME[f]!; m[f] = (k, c) => { b(k, c); g(k, c, flat(p.a), flat(p.d)); }; } }
 for (const e in ELEMS) { const m = ELEMS[e as keyof typeof ELEMS]; for (const f in m) PLAY[`${e}.${f}`] = m[f as keyof typeof m]; }
 /** 未知 id：能从前缀认出流派或元素就放那一元的 burst，否则通用闪光 */
 function resolve(id: string): Play {

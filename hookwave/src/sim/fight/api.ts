@@ -9,6 +9,7 @@
 // 单位：tier 是体型级（决定体长、钓法、标准时长），pow 是强度阶（决定精力、推力、失手伤害、经验与售价）。与装备阶 loadout.gear 比较一律用 pow。
 import type { BaitTag, Clan, EnvState, Motif, MoveId, RegionId, SchoolId, Species, SpeciesId, Tech, Tier, MoveRef } from '../../core/types';
 import type { Rng } from '../../core/rng';
+import { t } from '../../i18n';
 
 // ───────────── 鱼个体 ─────────────
 export interface FishInstance {
@@ -25,8 +26,8 @@ export interface FishInstance {
 }
 export type Mood = 'lie' | 'jing' | 'chen' | 'ao' | 'juan';
 export const MOOD_INFO: Record<Mood, { ch: string; tip: string }> = {
-  lie: { ch: '烈', tip: '出招又快又密，卖得也贵' }, jing: { ch: '惊', tip: '开场必先远遁，一惊就跑' }, chen: { ch: '沉', tip: '总往底下坠，分量也足' },
-  ao: { ch: '傲', tip: '一击更重，可一旦破势就缓不过来' }, juan: { ch: '倦', tip: '没什么力气，卖不上价' },
+  lie: { ch: t('Wild|~mood'), tip: 'Moves fast and often. Also sells for more.' }, jing: { ch: t('Jumpy|~mood'), tip: 'Runs far the second you hook it. Runs again if you scare it.' }, chen: { ch: t('Heavy|~mood'), tip: 'Always heading for the bottom, and it weighs more too.' },
+  ao: { ch: t('Proud|~mood'), tip: "Hits harder. But after a BREAK, it takes ages to get over it." }, juan: { ch: t('Sleepy|~mood'), tip: "Not much fight in it. Doesn't sell for much either." },
 };
 
 // ───────────── 数值 ─────────────

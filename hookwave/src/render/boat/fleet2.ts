@@ -1,5 +1,5 @@
 // 船队二：Roadie（船尾一整墙音箱的巡演拖船）与 Skimmer（水翼双体）。
-import { GM, K, bands, hex, mulc, paint, rect, xf, type V3 } from './geo';
+import { GM, K, bands, hex, paint, rect, xf, type V3 } from './geo';
 import { C, FB, FM, GL, Kit, MT, PL, PT, RB } from './kit';
 import { Shell, prof } from './shell';
 import { LIVERY, type Build, type Mover } from './fleet1';
@@ -42,13 +42,13 @@ export const roadie: Build = (det, lv) => {
   });
   // 桅：雷达、喇叭、灯；灯串拉向船头与音箱墙
   const MY = 7.1; k.go(0, 3.86, 1.55, () => { m.use(MT(C.chrome, 0.25)); for (const s of [-1, 1]) m.tube([[s * 0.62, 0, 0], [s * 0.36, 1.5, 0.0], [s * 0.1, 3.1, 0]], 0.045, 7); m.tube([[-0.42, 1.2, 0], [0.42, 1.2, 0]], 0.03, 6); m.tube([[-0.28, 2.1, 0], [0.28, 2.1, 0]], 0.03, 6); k.go(0, 2.14, -0.02, () => { m.use(PT(C.foam, 0.2)); m.lathe([[0, 0], [0.3, 0.02], [0.32, 0.12], [0.24, 0.2], [0, 0.23]], 14); }); for (const s of [-1, 1]) k.go(s * 0.3, 1.32, -0.14, () => { m.use(MT(C.sun, 0.22)); m.with(xf(0, 0, 0, -Math.PI / 2), () => m.lathe([[0.03, -0.2], [0.045, 0.1], [0.08, 0.26], [0.16, 0.36], [0.15, 0.36], [0.06, 0.24]], 14)); }); k.go(0, 3.24, 0, () => { m.use(GL(C.coral, 0.8, GM.ON)); m.ball(0.07, 0.09, 0.07, 8, 6); }); k.go(0.08, 2.72, 0, () => k.flag(1.25, 0.62, 'hookwave', hex('#FF3D6E', 0.8))); });
-  k.bulbs([0, MY - 0.5, 1.55], [0, 3.3, -7.5], { n: 20, sag: 0.8, r: 0.07, lit: 0.3 }); for (const s of [-1, 1]) k.bulbs([0, MY - 0.5, 1.55], [s * 1.9, 4.45, 5.3], { n: 9, sag: 0.4, r: 0.07, lit: 0.3 }); k.bunting([0.14, 6.2, 1.5], [1.5, 2.45, -6.2], { n: 20, h: 0.36, sag: 0.8 }); m.use(MT(C.chrome)); m.tube([[0, 2.9, -7.45], [0, 3.36, -7.55]], 0.035, 7);
+  k.bulbs([0, MY - 0.5, 1.55], S.rim(0.27, -1), { n: 15, sag: 0.7, r: 0.07, lit: 0.3 }); for (const s of [-1, 1]) k.bulbs([0, MY - 0.5, 1.55], [s * 1.9, 4.45, 5.3], { n: 9, sag: 0.4, r: 0.07, lit: 0.3 }); k.bunting([0.14, 6.2, 1.5], S.rim(0.27, 1), { n: 15, h: 0.36, sag: 0.7 }); m.use(MT(C.chrome)); m.tube([[0, 2.9, -7.45], [0, 3.36, -7.55]], 0.035, 7);
   // 双排气管
   for (const s of [-1, 1]) k.go(s * 1.72, 1.5, 2.05, () => { m.use(MT(C.chrome, 0.14)); m.tube([[0, 0, 0], [0, 2.7, 0], [0, 2.98, 0.08], [0, 3.16, 0.24]], 0.1, 12); m.use(MT(C.tar, 0.5)); k.go(0, 1.2, 0, () => m.lathe([[0.115, -0.55], [0.135, -0.52], [0.135, 0.52], [0.115, 0.55]], 12)); });
   // 甲板上的家当：航箱、监听音箱、绳圈、救生圈、靠球
   k.go(-1.2, 1.5, 3.35, () => k.roadcase(0.95, 0.72, 0.62, C.sky, 'vinyl')); k.go(1.15, 1.5, 3.4, () => k.roadcase(0.86, 0.6, 0.6, C.pink, 'hook')); k.go(1.2, 2.1, 3.42, () => k.roadcase(0.6, 0.42, 0.46, C.volt, 'bolt'), 0.2); const nc = lv.cang; for (let i = 0; i < nc; i++) k.go(-1.55 + (i % 2) * 0.1, 1.5 + (i % 3) * 0.5, -3.25 + Math.floor(i / 3) * 0.7, () => k.roadcase(0.66, 0.5, 0.6, [C.coral, C.sun, C.aqua, C.pink, C.foam][i], ['tape90', 'cat', 'donut', 'play', 'fm'][i]), 0.05 * i);
   k.go(1.15, 1.86, -3.35, () => k.amp(0.92, 0.72, 0.46, { body: C.coral, face: hex('#0E1430'), cone: C.cream, cap: C.sun, grid: [2, 1], sticker: ['bolt', 'cat'] }), 0.25, 0); k.go(1.15, 2.42, -3.35, () => k.amp(0.88, 0.36, 0.36, { body: C.coral, face: hex('#1A2146'), cone: C.sun, cap: C.coral, grid: [4, 1], feet: false }), 0.25);
-  k.go(-0.95, 1.5, -6.05, () => k.coil(0.28, 0.03, 4, C.sun)); for (const s of [-1, 1]) { k.go(s * (S.xAt(0.55, 1.6) + 0.24), 1.05, 0.8, () => k.fender(0.55, 0.19, s > 0 ? C.sun : C.coral)); k.go(s * (S.xAt(0.78, 1.6) + 0.24), 1.05, 4.2, () => k.fender(0.55, 0.19, s > 0 ? C.coral : C.sun)); k.go(s * 1.49, 2.32, 0.6, () => k.ring(0.3), (s * Math.PI) / 2); k.go(...S.rim(0.24, s), () => k.cleat(0.2)); }
+  k.go(-0.95, 1.5, -6.05, () => k.coil(0.28, 0.03, 4, C.sun)); for (const s of [-1, 1]) { k.go(s * (S.xAt(0.55, 1.6) + 0.24), 1.05, 0.8, () => k.fender(0.55, 0.19, s > 0 ? C.sun : C.coral)); k.go(s * (S.xAt(0.78, 1.6) + 0.24), 1.05, 4.2, () => k.fender(0.55, 0.19, s > 0 ? C.coral : C.sun)); k.go(s * 1.49, 2.32, 0.6, () => k.ring(0.3), (s * Math.PI) / 2); k.go(...S.rim(0.27, s), () => k.cleat(0.2)); }
   // 甲板射灯与灯位
   for (const s of [-1, 1]) k.go(s * 1.2, 4.0, hz - 2.05, () => k.par(0.13, [1, 0.86, 0.62], 0.9), Math.PI + s * 0.12, 0.45); k.lamp([0, 3.6, -4.2], [1, 0.8, 0.52], 10, 4.2, { prio: 1.4 }); k.lamp([0, 5.9, 0.6], C.warm, 9, 2.6);
   if (lv.shen) for (const s of [1, -1]) for (let i = 0; i < 2 + lv.shen; i++) { const t = 0.2 + i * 0.1, x = S.side(t, 0.62)[0] + 0.14; k.go(s * x, 1.18, S.z(t), () => { m.use(RB(i % 2 ? C.tar : C.volt, 0.6)); m.rbox(0.18, 0.5, 0.34, 0.07); }); }
@@ -94,4 +94,3 @@ export const skimmer: Build = (det, lv) => {
   const wh = new Kit('skw', det); wh.wheel(0.17, PK); const mv: Mover[] = [{ kind: 'wheel', k: wh.m, p: [0, 1.98, 0.14], grip: [0.16, 0.05, 0.02], gripL: [-0.16, 0.05, 0.02] }];
   return { kit: k, shell: S, box: B, paint: LIVERY.skimmer, movers: mv, helm: { kind: 'wheel', p: [0, 1.18, 0.62] }, amp: [0.42, 1.52, -2.98], ampRack: [0.4, 1.5, 0.3], rack: { p: [0.62, 1.3, 1.7], d: [0.1, 0.9, 0.42] }, fix: { gun: [0, 1.15, -5.4], tie: [1.5, 0.9, 0.5], lamp: [0, 1.6, -2.4] }, ride: 'foil', tow: [0, 1.1, -5.7] };
 };
-void mulc;

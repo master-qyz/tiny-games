@@ -1,4 +1,5 @@
 // 抛竿与搏鱼：瞄准 → 蓄力 → 飞线 → 等口 → 搏鱼 → 起鱼卡片，然后回到瞄准，一竿接一竿。
+import { t as tr } from '../i18n';
 import * as THREE from 'three';
 import { clamp, damp, lerp, wrapPi } from '../core/math';
 import { Rng } from '../core/rng';
@@ -94,14 +95,14 @@ export class Angling {
   private cv: CastView | null = null;
   private get caster() { return (this.cv ??= createCastView(this.g.st.boat, this.g.st.ocean, this.g.st.fx)); }
   private throw() {
-    const g = this.g; let d = this.dist; for (; d > 5; d -= 1.5) { const p = this.hookPos(this.yaw, d); if (g.st.depthAt(p.x, p.z) > 0.7) break; } if (d <= 5) { g.ui.toast('前面是岸', 'bad'); this.phase = 'aim'; this.hold = true; return; }
+    const g = this.g; let d = this.dist; for (; d > 5; d -= 1.5) { const p = this.hookPos(this.yaw, d); if (g.st.depthAt(p.x, p.z) > 0.7) break; } if (d <= 5) { g.ui.toast(tr("That's land. Aim for the wet part."), 'bad'); this.phase = 'aim'; this.hold = true; return; }
     this.dist = d; const p = this.hookPos(this.yaw, d); this.hook.set(p.x, 0, p.z); this.depth = Math.min(this.depth, Math.max(0.6, this.floor - 0.3)); this.caster.start({ x: p.x, z: p.z, depth: this.depth, power: this.power }); this.phase = 'fly'; this.t = 0; g.audio.play('cast.whoosh', { v: 0.6 + 0.4 * this.power }); g.audio.play('cast.fly', { delay: 0.1 }); g.st.boat.setLure('float');
   }
   /** 巨物现名时冻住搏鱼的余下秒数 */ awe = 0;
   private splash() { const g = this.g; this.phase = 'wait'; this.t = 0; g.audio.play('cast.plop'); this.bite(false); if (g.progress.quests().some((q) => q.def.id === 'm9_6' && q.state === 'active')) { g.story.sub('ending_three', { sec: 3 }); this.wait += 9; } }
   private bite(retry: boolean) {
     const g = this.g; this.q = this.query(); const forced = g.nextFish ? g.nextFish(this.q) : g.named.next(this.q); if (forced) { this.pending = forced.fish; this.wait = forced.wait; return; }
-    const r = g.eco.roll(this.q); if (!r) { this.wait = 6; this.pending = null; if (retry) g.ui.toast('半天没动静。换个深浅，或者换个饵', 'info'); return; } this.pending = r.fish; this.wait = Math.max(0.8, (r.wait - 1.6) * (this.power > 0.94 ? 0.75 : 1)); this.rng.next();
+    const r = g.eco.roll(this.q); if (!r) { this.wait = 6; this.pending = null; if (retry) g.ui.toast(tr('Nothing yet. Try another depth, or another bait.'), 'info'); return; } this.pending = r.fish; this.wait = Math.max(0.8, (r.wait - 1.6) * (this.power > 0.94 ? 0.75 : 1)); this.rng.next();
   }
 
   private fightFrame(f: FrameInfo, rdt: number, live: boolean) {
@@ -148,11 +149,11 @@ export class Angling {
     const top = r.links[r.links.length - 1], spId = (top?.inst ?? r.lost ?? this.lastFish)?.sp ?? '';
     if (r.outcome === 'landed' && top) {
       const c = ev.find((e) => e.k === 'chain'), held = g.progress.s.hold.find((h) => h.uid === top.inst.uid), can = !!held && top.inst.tier < 9;
-      const pick = await g.ui.catchCard({ fish: top.inst, quality: top.quality, events: ev, value: held ? g.progress.sellValue(held) : undefined, chain: r.links, chainName: c?.k === 'chain' ? c.name : undefined, perfect: r.misses === 0, ship: g.progress.s.ship, actions: [{ id: 'again', label: '再抛', main: true }, ...(g.prologue ? [] : [{ id: 'leave', label: '收竿' }]), ...(can ? [{ id: 'free', label: '放归' }] : [])] });
+      const pick = await g.ui.catchCard({ fish: top.inst, quality: top.quality, events: ev, value: held ? g.progress.sellValue(held) : undefined, chain: r.links, chainName: c?.k === 'chain' ? c.name : undefined, perfect: r.misses === 0, ship: g.progress.s.ship, actions: [{ id: 'again', label: tr('Cast again'), main: true }, ...(g.prologue ? [] : [{ id: 'leave', label: tr('Pack up') }]), ...(can ? [{ id: 'free', label: tr('Let it go') }] : [])] });
       done(); g.ui.progress(ev.filter((e) => e.k !== 'dialog')); if (pick === 'free') { const e = g.progress.run({ c: 'free', uid: top.inst.uid }); g.apply(e); g.audio.play('release'); g.st.fx.play('splash', V.set(b.x + 2, g.st.seaAt(b.x + 2, b.z), b.z), { v: 0.6 }); g.story.sub('first_free'); } g.story.landed(spId); if (pick === 'leave') this.leave(); else this.again(); return;
     }
     if (r.outcome === 'released') { done(); g.ui.progress(ev.filter((e) => e.k !== 'dialog')); if (isGiant(spId)) { g.story.landed(spId); this.leave(); } else { g.story.sub('first_free'); this.again(); } return; } // 天物没有抄起这回事，松手就是赢
-    if (r.outcome === 'left' || r.outcome === 'spooked') { done(); g.ui.progress(ev); g.ui.toast(r.outcome === 'left' ? '它走了' : '惊走了', 'info'); this.again(); return; }
+    if (r.outcome === 'left' || r.outcome === 'spooked') { done(); g.ui.progress(ev); g.ui.toast(r.outcome === 'left' ? tr('It got bored and left.') : tr('You scared it off.'), 'info'); this.again(); return; }
     g.story.lost(spId, r.outcome === 'snapped'); const ck = g.progress.s.checkpoint, lost = r.lost ?? this.lastFish!, sp = SPECIES_MAP.get(lost.sp)!, pick = await g.ui.loss({ outcome: r.outcome, fish: lost, chain: r.links, events: ev, checkpoint: ck && ck.sp === lost.sp ? { phase: ck.phase, phases: s.giant ? Math.max(3, s.giant.phase) : 3, hp: Math.min(1, g.progress.fx('resume')) } : undefined, stolen: this.stolen }); void sp;
     done(); g.ui.progress(ev); if (pick === 'retry' && ck) { this.start(lost, { ...o, skipBite: true, resume: ck.phase }); return; } if (pick === 'leave') this.leave(); else this.again();
   }

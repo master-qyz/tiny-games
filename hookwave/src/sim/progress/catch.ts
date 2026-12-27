@@ -3,6 +3,7 @@ import { CHAINS } from '../../data/chains';
 import type { ChainEnv } from '../../data/chains';
 import type { EnvState, RegionId, SpeciesId, Tech } from '../../core/types';
 import { clamp } from '../../core/math';
+import { T, t } from '../../i18n';
 import type { FightResult, FishInstance, Stats } from '../fight/api';
 import type { RodAt } from '../../data/quests/goals';
 import { build } from './deps';
@@ -61,7 +62,7 @@ function names(c: Core, r: FightResult, at: CatchAt) {
 /** 用掉一枚饵；用完就从所有方案里摘下来 */
 function useBait(c: Core) {
   const s = c.s, id = s.presets[s.preset]!.bait; if (!id) return; const b = build().registry.baits.get(id); if (b?.reusable) return;
-  c.item(id, -1); if (!s.baits[id]) { for (const p of s.presets) if (p.bait === id) p.bait = undefined; c.emit({ k: 'note', text: `${b?.name ?? '饵'}用完了。` }); }
+  c.item(id, -1); if (!s.baits[id]) { for (const p of s.presets) if (p.bait === id) p.bait = undefined; c.emit({ k: 'note', text: b ? T`You just used your last ${b.name}.` : t("You're out of bait.") }); }
 }
 const record = (s: Save, k: string, v: number, low = false) => { const o = s.records[k]; if (o === undefined || (low ? v < o : v > o)) s.records[k] = v; };
 

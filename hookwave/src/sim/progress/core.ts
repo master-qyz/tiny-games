@@ -1,7 +1,10 @@
 // 成长模块内部共用的上下文：改钱、改货、升级、发事件都走这里，别处不直接动这些字段。
 import { hash, Rng } from '../../core/rng';
 import { sp as species, SPECIES_MAP } from '../../data/species';
-import type { MatId, RegionId, Species, SpeciesId } from '../../core/types';
+import type { Clan, MatId, RegionId, Species, SpeciesId } from '../../core/types';
+import { CLANS } from '../../data/clans';
+import { REGIONS } from '../../data/regions';
+import { P, T } from '../../i18n';
 import type { FightResult, FishInstance } from '../fight/api';
 import type { EnvState } from '../../core/types';
 import type { QuestDef } from '../../data/quests/types';
@@ -69,10 +72,18 @@ export class Core {
   fx(k: HomeFx): number { let v = HOME_BASE[k] ?? 0; for (const h of HOME) { const lv = this.s.home[h.id] ?? 0; for (let i = lv - 1; i >= 0; i--) { const x = h.levels[i]!.fx?.[k]; if (x !== undefined) { v = k === 'pondLv' || k === 'pondCap' ? Math.max(v, x) : x; break; } } } return v; }
   /** 缺什么，说清楚；够了返回 null */
   lack(c: Cost, n = 1): string | null {
-    const s = this.s; if ((c.coin ?? 0) * n > s.coin) return `还差 ${Math.ceil((c.coin ?? 0) * n - s.coin)} 文`;
-    if ((c.pearl ?? 0) * n > s.pearl) return `珍珠不够，要 ${(c.pearl ?? 0) * n} 颗`; if ((c.token ?? 0) * n > s.token) return `天涯令不够，要 ${(c.token ?? 0) * n} 枚`;
-    for (const [k, v] of Object.entries(c.mats ?? {})) if ((s.mats[k as MatId] ?? 0) < (v ?? 0) * n) return `材料不够：${this.matName(k as MatId)}还差 ${(v ?? 0) * n - (s.mats[k as MatId] ?? 0)}`;
+    const s = this.s, coin = Math.ceil((c.coin ?? 0) * n - s.coin), pearl = (c.pearl ?? 0) * n, token = (c.token ?? 0) * n;
+    if (coin > 0) return P(coin, "You're {0} clam short. Go sell a fish.", "You're {0} clams short. Go sell some fish.");
+    if (pearl > s.pearl) return P(pearl, 'You need {0} Pearl and have {1}. Golden fish and Headliners carry them.', 'You need {0} Pearls and have {1}. Golden fish and Headliners carry them.', s.pearl);
+    if (token > s.token) return P(token, 'You need {0} Stamp and have {1}. You earn Stamps in Freestyle.', 'You need {0} Stamps and have {1}. You earn Stamps in Freestyle.', s.token);
+    for (const [k, v] of Object.entries(c.mats ?? {})) { const d = (v ?? 0) * n - (s.mats[k as MatId] ?? 0); if (d > 0) return this.lackMat(k as MatId, d); }
     return null;
+  }
+  /** 差哪样材料，顺带说去哪弄 */
+  private lackMat(m: MatId, d: number): string {
+    const [k, v = ''] = m.split(':'), name = this.matName(m);
+    if (k === 'core') return T`You need ${d} more ${name}. Fish in ${REGIONS[v as RegionId]?.name ?? v} carry them.`; if (k === 'scale') return T`You need ${d} more ${name}. Catch more from this family: ${CLANS[v as Clan]?.name ?? v}.`;
+    if (k === 'relic') return T`You need ${d} more ${name}. Only ${SPECIES_MAP.get(v)?.name ?? v} gives those out.`; return T`You need ${d} more ${name}. Any market sells it.`;
   }
   pay(c: Cost, n = 1) { if (c.coin) this.coin(-c.coin * n); if (c.pearl) this.pearl(-c.pearl * n); if (c.token) this.token(-c.token * n); for (const [k, v] of Object.entries(c.mats ?? {})) if (v) this.mat(k as MatId, -v * n); }
   matName: (m: MatId) => string = (m) => m;

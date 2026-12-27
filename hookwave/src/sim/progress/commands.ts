@@ -1,4 +1,4 @@
-// 全部指令。check 只看不动，返回中文原因；exec 假定 check 已过。
+// 全部指令。check 只看不动，返回说明原因的整句（差什么、去哪弄）；exec 假定 check 已过。
 import { SCHOOLS } from '../../core/types';
 import type { SchoolId, Tier } from '../../core/types';
 import { SHIPS } from '../../data/ids';
@@ -15,6 +15,7 @@ import { contractNeed, payout, refill, TAKE_MAX } from './board';
 import { build } from './deps';
 import { baseXp, forgeCost, holdCost, perHour, questReward, temperCost } from './economy';
 import type { Cmd, Cost, ShopItem } from './api';
+import { P, T, t } from '../../i18n';
 import type { Core } from './core';
 import { collect, feedXp, growFish, pending } from './home';
 import { available, begin, canTurnin, choiceOf, finish, onFree, onRest, onSell, onTalk, pointsUsed } from './quests';
@@ -29,7 +30,7 @@ export const points = (c: Core) => ({ total: pointsAt(c.s.lv, lords(c)), used: p
 export function spent(p: Preset, school: SchoolId, below = Infinity): number { let v = 0; for (const [id, n] of Object.entries(p.nodes)) { const d = nodeOf(id); if (d && d.school === school && d.row < below) v += Math.min(3, n); } return v; }
 export function schoolOpen(c: Core, s: SchoolId): string | null {
   if (isOpen('schools', c.s.lv)) return null; const picked = SCHOOLS.filter((x) => c.s.flags['pick_' + x] || c.s.flags['trial:' + x]);
-  if (picked.length) return picked.includes(s) ? null : '先把阿弦教的这一派练熟，三级再看别的'; return (TRIAL_SCHOOLS as readonly string[]).includes(s) ? null : '三级之后才翻得开这一派的谱';
+  if (picked.length) return picked.includes(s) ? null : t('Get used to the Style Juno gave you first. The rest open at level 3.'); return (TRIAL_SCHOOLS as readonly string[]).includes(s) ? null : t('This Style opens at level 3. Start with Heavy, Flow or Volt.');
 }
 /** 点数变动后，把不再成立的技能、心法、共鸣摘下来 */
 function prune(c: Core, p: Preset) {
@@ -37,8 +38,8 @@ function prune(c: Core, p: Preset) {
   p.actives = p.actives.map((x) => (has(x) ? x : null)); if (!has(p.ult)) p.ult = null; p.hearts = p.hearts.map((x) => (has(x) ? x : null));
   if (p.bond) { const b = r.bonds.get(p.bond), ss = b ? ([] as SchoolId[]).concat(b.school ?? []) : []; if (!b || ss.some((x) => spent(p, x) < 8)) p.bond = null; }
 }
-const docked = (c: Core) => (c.s.docked ? null : '要靠了岸才行');
-const atHome = (c: Core) => (sameHarbor(c.s.docked, 'home') ? null : '要回到归岛才行');
+const docked = (c: Core) => (c.s.docked ? null : t('Dock at a harbor first.'));
+const atHome = (c: Core) => (sameHarbor(c.s.docked, 'home') ? null : t('You can only do this at home, on Backbeat.'));
 export function buildCost(c: Core, id: string): { cost: Cost; lv: number } | null { const h = HOME_MAP.get(id), l = h?.levels[c.s.home[id] ?? 0]; return l ? { cost: l.cost, lv: l.lv } : null; }
 export const effTier = (c: Core, id: string) => { const d = build().registry.gear.get(id), g = c.s.gear[id]; return Math.max(d?.tier ?? 1, g?.forge ?? 0); };
 export function costOf(c: Core, id: string): Cost | null {
@@ -56,19 +57,23 @@ export function costOf(c: Core, id: string): Cost | null {
 /** 今日某事已做几次 */
 const today = (c: Core, k: string) => (c.n('day:' + k) === c.s.day ? c.n('times:' + k) : 0);
 const mark = (c: Core, k: string) => { const v = today(c, k) + 1; c.s.count['day:' + k] = c.s.day; c.s.count['times:' + k] = v; };
-const lackOr = (c: Core, cost: Cost | null, n = 1, none = '这里没有这样东西') => (cost ? c.lack(cost, n) : none);
-const slotName = { active: '技能位', heart: '心法位', soul: '魄位', companion: '同行位', ult: '绝技位', bond: '共鸣位' } as const;
+const lackOr = (c: Core, cost: Cost | null, n = 1, none = t("There's nothing like that here.")) => (cost ? c.lack(cost, n) : none);
+const slotAt: Record<Extract<Cmd, { c: 'slot' }>['kind'], (lv: number) => string> = {
+  active: (lv) => T`This skill slot opens at level ${lv}.`, heart: (lv) => T`This Core slot opens at level ${lv}.`, soul: (lv) => T`This Sample slot opens at level ${lv}.`,
+  companion: (lv) => T`This Bandmate slot opens at level ${lv}.`, ult: (lv) => T`Drops open at level ${lv}.`, bond: (lv) => T`Mashups open at level ${lv}.`,
+};
+const unlearned = () => t("You haven't learned this one. Put a Style Point in it first."), owned = () => t('You already have it.'), notOwned = () => t("You don't have this one."), notInTank = () => t("That fish isn't in your Aquarium."), notInHold = () => t("That fish isn't in your hold.");
 
 function checkSlot(e: Env, x: Extract<Cmd, { c: 'slot' }>): string | null {
   const { c } = e, s = c.s, p = preset(c), r = build().registry, need = x.kind === 'active' ? SLOT_LV.actives[x.i] : x.kind === 'heart' ? SLOT_LV.hearts[x.i] : x.kind === 'soul' ? SLOT_LV.souls[x.i] : x.kind === 'companion' ? SLOT_LV.companions[x.i] : x.i === 0 ? SLOT_LV[x.kind] : undefined;
-  if (need === undefined) return '没有这一格'; if (s.lv < need) return `${need} 级才开这个${slotName[x.kind]}`; if (x.id === null) return null;
+  if (need === undefined) return t("There's no slot there."); if (s.lv < need) return slotAt[x.kind](need); if (x.id === null) return null;
   switch (x.kind) {
-    case 'active': { const a = r.actives.get(x.id); return !a || a.ult ? '这不是能装在这里的技能' : !p.nodes[x.id] ? '还没学会这一手' : null; }
-    case 'ult': { const a = r.actives.get(x.id); return !a?.ult ? '这不是绝技' : !p.nodes[x.id] ? '还没学会这一手' : null; }
-    case 'heart': return nodeOf(x.id)?.kind !== 'heart' ? '这不是心法' : !p.nodes[x.id] ? '还没悟到这门心法' : null;
-    case 'soul': return !r.souls.has(x.id) ? '没有这枚鱼魄' : !c.soulRank(x.id) ? '还没得到这枚鱼魄' : null;
-    case 'companion': { const f = s.pond.find((q) => q.uid === x.id); return !f ? '塘里没有这条鱼' : x.i >= shipStats(s.ship, s.shipMods).live ? '这艘船的活舱装不下更多' : null; }
-    case 'bond': { const b = r.bonds.get(x.id); if (!b) return '没有这样的共鸣'; const ss = ([] as SchoolId[]).concat(b.school ?? []), bad = ss.find((q) => spent(p, q) < 8); return bad ? `「${r.schools.get(bad)?.name ?? bad}」还没投满八点` : null; }
+    case 'active': { const a = r.actives.get(x.id); return !a || a.ult ? t("That skill doesn't fit in this slot.") : !p.nodes[x.id] ? unlearned() : null; }
+    case 'ult': { const a = r.actives.get(x.id); return !a?.ult ? t('Only a Drop fits in this slot.') : !p.nodes[x.id] ? unlearned() : null; }
+    case 'heart': return nodeOf(x.id)?.kind !== 'heart' ? t('Only a Core fits in this slot.') : !p.nodes[x.id] ? unlearned() : null;
+    case 'soul': return !r.souls.has(x.id) ? t("There's no such Sample.") : !c.soulRank(x.id) ? t("You don't have this Sample yet. Catch that fish a few more times.") : null;
+    case 'companion': { const f = s.pond.find((q) => q.uid === x.id); return !f ? notInTank() : x.i >= shipStats(s.ship, s.shipMods).live ? t('The Livewell on this boat is full. Bigger boats take more Bandmates.') : null; }
+    case 'bond': { const b = r.bonds.get(x.id); if (!b) return t("There's no such Mashup."); const ss = ([] as SchoolId[]).concat(b.school ?? []), bad = ss.find((q) => spent(p, q) < 8); return bad ? T`Put 8 points into ${r.schools.get(bad)?.name ?? bad} first.` : null; }
   }
 }
 
@@ -77,43 +82,43 @@ const fitsHold = (c: Core, id: ShipId) => c.s.hold.reduce((a, f) => a + holdCost
 export function check(e: Env, x: Cmd): string | null {
   const { c } = e, s = c.s, r = build().registry;
   switch (x.c) {
-    case 'sell': { const d = docked(c); if (d) return d; if (!s.hold.length) return '舱里没有鱼'; return x.uids !== 'all' && !x.uids.some((u) => s.hold.some((f) => f.uid === u)) ? '舱里没有这条鱼' : null; }
-    case 'keep': return docked(c) ?? (!s.hold.some((f) => f.uid === x.uid) ? '舱里没有这条鱼' : s.pond.length >= c.fx('pondCap') ? '鱼塘满了' : null);
-    case 'free': return s.hold.some((f) => f.uid === x.uid) || s.pond.some((f) => f.uid === x.uid) ? null : '没有这条鱼';
-    case 'feed': return atHome(c) ?? (!s.pond.some((f) => f.uid === x.uid) ? '塘里没有这条鱼' : !s.hold.some((f) => f.uid === x.food) ? '舱里没有这条鱼' : s.pond.find((f) => f.uid === x.uid)!.lv >= c.fx('pondLv') ? '它已经长到这口塘养得起的极限了' : null);
-    case 'buy': { const d = c.s.fogShop ? null : docked(c); if (d) return d; const it = shelf(c).find((q) => q.id === x.id), n = x.n ?? 1; if (!it) return '这里不卖这样东西'; if (it.owned) return '你已经有了'; if (n < 1 || n !== Math.floor(n)) return '数目不对'; if (it.kind === 'gear' && n > 1) return '一件就够了'; if (it.left !== undefined && it.left < n) return it.left ? `今天只剩 ${it.left} 件了` : '今天卖完了，明天请早'; return c.lack(it.cost, n); }
-    case 'craft': { const d = docked(c); if (d) return d; const g = r.gear.get(x.id); if (g && s.gear[x.id]) return '你已经有了'; return lackOr(c, costOf(c, 'craft:' + x.id), x.n ?? 1, '这样东西打不出来'); }
-    case 'temper': { const d = docked(c); if (d) return d; if (!isOpen('temper', s.lv)) return '三级之后阿弦才肯开炉'; const g = s.gear[x.id]; if (!g || !r.gear.has(x.id)) return '你没有这件装备'; if (g.plus >= 10) return '已经淬到顶了'; if (g.plus >= c.fx('temperCap')) return '斫琴坊的炉火还不够旺，得先扩建'; return c.lack(costOf(c, 'temper:' + x.id)!); }
-    case 'forge': { const d = docked(c); if (d) return d; const g = r.gear.get(x.id); if (!g || !s.gear[x.id]) return '你没有这件装备'; if (g.rarity < 3) return '这件太普通，重斫不值当'; if (!isOpen('forge', s.lv)) return '十六级之后才能重斫'; const f = c.fx('forge'), t = effTier(c, x.id); if (!f) return '斫琴坊二级才能重斫'; if (t >= 10) return '已经到头了'; if (t + 1 > g.tier + f) return '斫琴坊还得再扩一级'; return c.lack(costOf(c, 'forge:' + x.id)!); }
-    case 'equip': { const g = r.gear.get(x.id); return !g || !s.gear[x.id] ? '你没有这件装备' : g.slot !== x.slot ? '装错地方了' : null; }
-    case 'bait': return x.id === null || (s.baits[x.id] ?? 0) > 0 ? null : '这种饵用完了';
+    case 'sell': { const d = docked(c); if (d) return d; if (!s.hold.length) return t('Your hold is empty. Go catch something.'); return x.uids !== 'all' && !x.uids.some((u) => s.hold.some((f) => f.uid === u)) ? notInHold() : null; }
+    case 'keep': return docked(c) ?? (!s.hold.some((f) => f.uid === x.uid) ? notInHold() : s.pond.length >= c.fx('pondCap') ? t('The Aquarium is full. Let a fish go, or make it bigger at home.') : null);
+    case 'free': return s.hold.some((f) => f.uid === x.uid) || s.pond.some((f) => f.uid === x.uid) ? null : t('That fish is long gone.');
+    case 'feed': return atHome(c) ?? (!s.pond.some((f) => f.uid === x.uid) ? notInTank() : !s.hold.some((f) => f.uid === x.food) ? notInHold() : s.pond.find((f) => f.uid === x.uid)!.lv >= c.fx('pondLv') ? t("It can't grow any more in here. Make the Aquarium bigger first.") : null);
+    case 'buy': { const d = c.s.fogShop ? null : docked(c); if (d) return d; const it = shelf(c).find((q) => q.id === x.id), n = x.n ?? 1; if (!it) return t("They don't sell that here."); if (it.owned) return owned(); if (n < 1 || n !== Math.floor(n)) return t('Pick a whole number.'); if (it.kind === 'gear' && n > 1) return t('One is plenty.'); if (it.left !== undefined && it.left < n) return it.left ? T`Only ${it.left} left today.` : t('Sold out. Come back tomorrow.'); return c.lack(it.cost, n); }
+    case 'craft': { const d = docked(c); if (d) return d; const g = r.gear.get(x.id); if (g && s.gear[x.id]) return owned(); return lackOr(c, costOf(c, 'craft:' + x.id), x.n ?? 1, t('Nobody here can build that.')); }
+    case 'temper': { const d = docked(c); if (d) return d; if (!isOpen('temper', s.lv)) return t('Juno starts tuning gear at level 3.'); const g = s.gear[x.id]; if (!g || !r.gear.has(x.id)) return notOwned(); if (g.plus >= 10) return t("It's at +10. That's the top."); if (g.plus >= c.fx('temperCap')) return t("That's as high as Juno can go right now. Upgrade her Workshop on Backbeat."); return c.lack(costOf(c, 'temper:' + x.id)!); }
+    case 'forge': { const d = docked(c); if (d) return d; const g = r.gear.get(x.id); if (!g || !s.gear[x.id]) return notOwned(); if (g.rarity < 3) return t('Only Rare gear or better can be rebuilt.'); if (!isOpen('forge', s.lv)) return t('Rebuilding opens at level 16.'); const f = c.fx('forge'), now = effTier(c, x.id); if (!f) return t("Upgrade Juno's Workshop to level 2 first. It's on Backbeat."); if (now >= 10) return t("It's Tier 10. That's the top."); if (now + 1 > g.tier + f) return t("Juno's Workshop needs another level for this one."); return c.lack(costOf(c, 'forge:' + x.id)!); }
+    case 'equip': { const g = r.gear.get(x.id); return !g || !s.gear[x.id] ? notOwned() : g.slot !== x.slot ? t("It doesn't go there.") : null; }
+    case 'bait': return x.id === null || (s.baits[x.id] ?? 0) > 0 ? null : t("You're out of this bait. Try a market.");
     case 'learn': {
-      const n = nodeOf(x.node); if (!n) return '谱上没有这一条'; const o = schoolOpen(c, n.school); if (o) return o; const p = preset(c), lv = p.nodes[x.node] ?? 0;
-      if (n.kind === 'active' && lv >= 3) return x.variant && x.variant !== lv ? null : '已经练到顶了'; if (lv >= n.max) return '已经练到顶了';
-      if (n.kind === 'heart' && s.lv < SLOT_LV.hearts[0]) return `${SLOT_LV.hearts[0]} 级才能参悟心法`; if (n.kind === 'ult' && s.lv < SLOT_LV.ult) return `${SLOT_LV.ult} 级才能学绝技`;
-      if (n.need > spent(p, n.school)) return `这一行要先在本派投 ${n.need} 点`; if (n.kind === 'active' && lv === 2 && !x.variant) return '第三级要二选一'; const q = points(c); return q.used >= q.total ? '谱点用完了' : null;
+      const n = nodeOf(x.node); if (!n) return t("There's no such skill."); const o = schoolOpen(c, n.school); if (o) return o; const p = preset(c), lv = p.nodes[x.node] ?? 0;
+      if (n.kind === 'active' && lv >= 3) return x.variant && x.variant !== lv ? null : t("This one's maxed out."); if (lv >= n.max) return t("This one's maxed out.");
+      if (n.kind === 'heart' && s.lv < SLOT_LV.hearts[0]) return T`Cores open at level ${SLOT_LV.hearts[0]}.`; if (n.kind === 'ult' && s.lv < SLOT_LV.ult) return slotAt.ult(SLOT_LV.ult);
+      if (n.need > spent(p, n.school)) return P(n.need, 'Put {0} point into this Style to open this row.', 'Put {0} points into this Style to open this row.'); if (n.kind === 'active' && lv === 2 && !x.variant) return t('Level 3 comes in two versions. Pick one.'); const q = points(c); return q.used >= q.total ? t('No Style Points left. Level up or beat a Headliner to get more.') : null;
     }
-    case 'respec': return s.docked || c.fx('respecSea') ? (Object.keys(preset(c).nodes).length ? null : '还没有投过点') : '回港才能洗点（听潮台一级后出海也行）';
+    case 'respec': return s.docked || c.fx('respecSea') ? (Object.keys(preset(c).nodes).length ? null : t("You haven't spent any points yet.")) : t('Dock at a harbor to move your points. With a Recording Studio at home, you can do it at sea.');
     case 'slot': return checkSlot(e, x);
-    case 'preset': return x.i < 0 || x.i >= s.presets.length ? '没有这套方案' : x.i && !isOpen('preset', s.lv) ? '七级之后才能换方案' : null;
-    case 'presetName': return s.presets[x.i] ? (x.name.trim() ? null : '总得有个名字') : '没有这套方案';
-    case 'ship': return docked(c) ?? (!s.ships.includes(x.id) ? '你没有这艘船' : fitsHold(c, x.id) ? null : '舱里的鱼装不下，先去卖掉几尾');
-    case 'buyShip': { const d = docked(c); if (d) return d; const h = SHIPS[x.id]; if (!h) return '没有这艘船'; if (s.ships.includes(x.id)) return '你已经有了'; if (!h.price) return '这艘船不卖'; if (e.gear() < h.gearReq - 0.01) return `鲁大脚摇头：装备到 ${h.gearReq} 阶再来开它`; return c.lack(costOf(c, x.id)!); }
-    case 'mod': { const d = docked(c); if (d) return d; const m = SHIPMOD_MAP.get(x.id), lv = s.shipMods[x.id] ?? 0; if (!m) return '没有这项改装'; if (!s.ships.includes(m.ship)) return '你没有这艘船'; if (lv >= MOD_MAX) return '已经改到顶了'; if (lv >= c.fx('modCap')) return '归岛的船坞还得再扩一级'; return c.lack(costOf(c, 'mod:' + x.id)!); }
-    case 'paint': return s.paints.includes(x.id) ? null : '你还没有这桶漆';
-    case 'build': { const d = atHome(c); if (d) return d; const b = buildCost(c, x.id); if (!b) return HOME_MAP.has(x.id) ? '已经修到顶了' : '没有这座建筑'; return s.lv < b.lv ? `${b.lv} 级才能动工` : c.lack(b.cost); }
-    case 'collect': { const d = atHome(c); if (d) return d; const p = pending(c); return p.coin || Object.keys(p.mats).length || Object.keys(p.baits).length ? null : '还没攒下什么'; }
-    case 'accept': { const b = s.board.find((q) => q.id === x.id); if (b) return b.taken ? '已经揽下了' : s.board.filter((q) => q.taken).length >= TAKE_MAX ? `一次最多揽 ${TAKE_MAX} 份` : null; const q = c.def(x.id); return q && available(c, q) ? null : '现在接不了'; }
-    case 'turnin': { const b = s.board.find((q) => q.id === x.id); if (b) return !b.taken ? '还没揽下呢' : b.prog < contractNeed(b.want) ? '还没做完' : docked(c); return canTurnin(c, x.id) ? null : '还没做完'; }
-    case 'drop': { if (s.board.some((q) => q.id === x.id && q.taken)) return null; const q = c.def(x.id); return !q || !s.quests.some((z) => z.id === x.id) ? '你没有接这件事' : q.kind === 'main' ? '这件事放不下' : null; }
+    case 'preset': return x.i < 0 || x.i >= s.presets.length ? t("There's no such loadout.") : x.i && !isOpen('preset', s.lv) ? t('Extra loadouts open at level 7.') : null;
+    case 'presetName': return s.presets[x.i] ? (x.name.trim() ? null : t('It needs a name. Any name.')) : t("There's no such loadout.");
+    case 'ship': return docked(c) ?? (!s.ships.includes(x.id) ? t("You don't have this boat.") : fitsHold(c, x.id) ? null : t("Your catch won't fit in this boat. Sell a few fish first."));
+    case 'buyShip': { const d = docked(c); if (d) return d; const h = SHIPS[x.id]; if (!h) return t("There's no such boat."); if (s.ships.includes(x.id)) return owned(); if (!h.price) return t("This boat isn't for sale."); if (e.gear() < h.gearReq - 0.01) return T`Tunde says not yet. Get your gear to Tier ${h.gearReq} first.`; return c.lack(costOf(c, x.id)!); }
+    case 'mod': { const d = docked(c); if (d) return d; const m = SHIPMOD_MAP.get(x.id), lv = s.shipMods[x.id] ?? 0; if (!m) return t("There's no such ship part."); if (!s.ships.includes(m.ship)) return t("You don't have this boat."); if (lv >= MOD_MAX) return t('This part is maxed out.'); if (lv >= c.fx('modCap')) return t("Tunde's Boatyard on Backbeat needs another level for this one."); return c.lack(costOf(c, 'mod:' + x.id)!); }
+    case 'paint': return s.paints.includes(x.id) ? null : PAINT_MAP.get(x.id)?.token ? t('This paint costs Stamps. You earn those in Freestyle.') : t("You don't have this paint yet. Any market sells it.");
+    case 'build': { const d = atHome(c); if (d) return d; const b = buildCost(c, x.id); if (!b) return HOME_MAP.has(x.id) ? t("It's as big as it gets.") : t("There's no such building."); return s.lv < b.lv ? T`You can build this at level ${b.lv}.` : c.lack(b.cost); }
+    case 'collect': { const d = atHome(c); if (d) return d; const p = pending(c); return p.coin || Object.keys(p.mats).length || Object.keys(p.baits).length ? null : t('Nothing to pick up yet. Give it some time.'); }
+    case 'accept': { const b = s.board.find((q) => q.id === x.id); if (b) return b.taken ? t('You already took this one.') : s.board.filter((q) => q.taken).length >= TAKE_MAX ? T`You can hold ${TAKE_MAX} Gigs at a time. Finish one first.` : null; const q = c.def(x.id); return q && available(c, q) ? null : t("You can't take this one right now."); }
+    case 'turnin': { const b = s.board.find((q) => q.id === x.id); if (b) return !b.taken ? t('Take the Gig first.') : b.prog < contractNeed(b.want) ? t("It's not done yet.") : docked(c); return canTurnin(c, x.id) ? null : t("It's not done yet."); }
+    case 'drop': { if (s.board.some((q) => q.id === x.id && q.taken)) return null; const q = c.def(x.id); return !q || !s.quests.some((z) => z.id === x.id) ? t("You're not doing this one.") : q.kind === 'main' ? t("You can't drop this one. The whole story is in there.") : null; }
     case 'refreshBoard': return docked(c) ?? c.lack(costOf(c, 'refreshBoard')!);
     case 'talk': case 'flag': return null;
-    case 'gain': return (x.coin ?? 0) < 0 && s.coin < -x.coin! ? '钱不够' : null;
-    case 'choose': return choiceOf(c, x.quest, x.choice) ? null : '没有这个选项';
-    case 'rest': return docked(c) ?? (x.until >= 0 && x.until < 24 ? null : '没有这个时辰');
-    case 'unlockToken': { const it = tokens(c).find((q) => q.id === x.id); return !it ? '没有这样东西' : it.owned ? '你已经有了' : c.lack(it.cost); }
-    case 'track': return x.id === null || s.quests.some((q) => q.id === x.id) ? null : '你没有接这件事';
-    case 'tea': { const d = atHome(c); if (d) return d; const i = TEAS.findIndex((t) => t.id === x.id); if (i < 0) return '没有这种茶'; if (i >= c.fx('tea')) return '茶摊还没有这种茶'; if (s.tea?.day === s.day) return '今天喝过了，再喝睡不着'; return c.lack({ coin: teaCost(c, i) }); }
+    case 'gain': return (x.coin ?? 0) < 0 && s.coin < -x.coin! ? t("You don't have enough clams.") : null;
+    case 'choose': return choiceOf(c, x.quest, x.choice) ? null : t("That's not one of the choices.");
+    case 'rest': return docked(c) ?? (x.until >= 0 && x.until < 24 ? null : t("There's no such hour."));
+    case 'unlockToken': { const it = tokens(c).find((q) => q.id === x.id); return !it ? t("There's nothing like that here.") : it.owned ? owned() : c.lack(it.cost); }
+    case 'track': return x.id === null || s.quests.some((q) => q.id === x.id) ? null : t("You're not doing this one.");
+    case 'tea': { const d = atHome(c); if (d) return d; const i = TEAS.findIndex((t) => t.id === x.id); if (i < 0) return t("There's no such drink."); if (i >= c.fx('tea')) return t("It's not on the menu yet. Upgrade the Juice Bar."); if (s.tea?.day === s.day) return t('One a day. You can already hear yourself slosh.'); return c.lack({ coin: teaCost(c, i) }); }
   }
 }
 export const teaCost = (c: Core, i: number) => Math.round((costOf(c, 'tea')!.coin! * TEAS[i]!.coin) / 5) * 5;
@@ -148,9 +153,9 @@ export function exec(e: Env, x: Cmd) {
       const p = preset(c); if (x.kind === 'ult') p.ult = x.id; else if (x.kind === 'bond') p.bond = x.id; else { const a = x.kind === 'active' ? p.actives : x.kind === 'heart' ? p.hearts : x.kind === 'soul' ? p.souls : p.companions; while (a.length <= x.i) a.push(null); const old = x.id ? a.indexOf(x.id) : -1; if (old >= 0) a[old] = a[x.i]!; a[x.i] = x.id; } break;
     }
     case 'preset': s.preset = x.i; break;
-    case 'presetName': s.presets[x.i]!.name = x.name.trim().slice(0, 12); break;
+    case 'presetName': s.presets[x.i]!.name = x.name.trim().slice(0, 20); break;
     case 'ship': s.ship = x.id; break;
-    case 'buyShip': c.pay(costOf(c, x.id)!); c.item(x.id); if (fitsHold(c, x.id)) s.ship = x.id; else c.emit({ k: 'note', text: '船买下了，舱里的鱼装不下，先不换' }); break;
+    case 'buyShip': c.pay(costOf(c, x.id)!); c.item(x.id); if (fitsHold(c, x.id)) s.ship = x.id; else c.emit({ k: 'note', text: t("It's yours! Your catch won't fit in it, though, so you're still in the old boat.") }); break;
     case 'mod': c.pay(costOf(c, 'mod:' + x.id)!); s.shipMods[x.id] = (s.shipMods[x.id] ?? 0) + 1; c.count('modded'); break;
     case 'paint': if (PAINT_MAP.has(x.id)) s.paint = x.id; break;
     case 'build': { c.pay(costOf(c, 'build:' + x.id)!); const lv = (s.home[x.id] ?? 0) + 1; if (x.id === 'smokehouse' && lv === 1) s.homeAt = s.playtime + c.n('offline'); s.home[x.id] = lv; c.emit({ k: 'home', id: x.id, lv }); if (x.id === 'juicebar') refill(c); break; }

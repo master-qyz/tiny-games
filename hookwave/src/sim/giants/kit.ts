@@ -1,8 +1,9 @@
-// 天物脚本公共件（甲乙两组共用，接口稳定，别改名）。
-// 一条天物 = 三段 PhaseDef，每段几处「部位」，打空一处换一个钓位；最后一段打空后进入「放手」，松开线才算结束。
+// Titan 脚本公共件（甲乙两组共用，接口稳定，别改名）。
+// 一条 Titan = 三段 PhaseDef，每段几处「部位」，打空一处换一个钓位；最后一段打空后进入「放手」，松开线才算结束。
 // 约定：鱼的 x/y/z 是钩子挂住的那一点（离船 15~40 米，能看见线）；整个身体的位姿写在 giant.d 的 bx by bz byaw bpitch broll 里，
-//       画面用同一个 bodyPoint() 把身体局部坐标换成世界坐标，模拟与画面共享各天物文件里导出的解剖常量。
+//       画面用同一个 bodyPoint() 把身体局部坐标换成世界坐标，模拟与画面共享各 Titan 文件里导出的解剖常量。
 // 精力是唯一的血条：每段占总精力的 share，段内按部位权重再分；parts[i].hp 只是它的投影。
+import { t as tr } from '../../i18n';
 import type { MoveId } from '../../core/types';
 import type { FightEvent, FightInput, FightModule, FightSimApi, FightState } from '../fight/api';
 import type { Sim } from '../fight/sim';
@@ -64,7 +65,7 @@ export class Giant {
   constructor(readonly sim: FightSimApi, readonly def: GiantDef) {
     this.S = sim as Sim; this.rng = sim.rng.fork(def.id); this.s = sim.state; const f = this.s.fish;
     this.total = f.staminaMax *= def.stam ?? 1; f.stamina = this.total; f.stages = Math.min(3, def.phases.length) as 2 | 3; this.hk = this.S.hurtK * (def.hurt ?? 1);
-    // 天物就是地形：真实海床与礁石不再参与，水深取钓点处的常数
+    // Titan 就是地形：真实海床与礁石不再参与，水深取钓点处的常数
     (this.S as { setup: Sim['setup'] }).setup = { ...this.S.setup, depthAt: undefined, obstacles: undefined, predators: undefined };
     this.s.giant = { id: def.id, phase: 1, t: 0, parts: {}, d: this.d }; this.s.fish.hooked = true;
     Object.assign(this.d, { bx: f.x, by: 0, bz: f.z, byaw: 0, bpitch: 0, broll: 0, release: 0, busy: 0 });
@@ -105,7 +106,7 @@ export class Giant {
   chip(k: number, src = 'part') { const p = this.part(this.partId), v = Math.min(p.hp, p.max * k); if (this.busy > 0 || this.rel >= 0 || !(v > 0)) return; this.s.fish.stamina -= v; this.sim.emit({ k: 'dmg', v, src }); }
 
   // ───── 放手 ─────
-  private let() { this.rel = 0; this.busy = 0; this.d.release = 1e-3; this.stop(); this.say('放', 99); this.emit('release_ready'); }
+  private let() { this.rel = 0; this.busy = 0; this.d.release = 1e-3; this.stop(); this.say(tr('Let go!'), 99); this.emit('release_ready'); }
   private releasing(dt: number, inp: FightInput) {
     const S = this.S, l = this.s.line; S.prot = true; S.ai.grace = 1; l.hook = 0; l.heat = l.ice = l.shock = 0;
     if (this.rel < 1) {
@@ -172,7 +173,7 @@ export const giantFight = (def: GiantDef): FightModule => {
     init(sim) { g = new Giant(sim, def); },
     drive: (_s, dt, inp) => g!.drive(dt, inp), tick: () => g!.tick(),
     event(_s, e) { if (g && e.k !== 'giant') g.event(e); },
-    exhausted: () => true, // 天物不会力竭，只会被放开
+    exhausted: () => true, // Titan 不会力竭，只会被放开
   };
 };
 

@@ -1,7 +1,8 @@
-// 灯塔：雾里那盏长、长、短的灯，长在一条鮟鱇的额头上。它不会说话，只会亮；它太想有人来了。
+// The Lighthouse：雾里那盏长、长、短的灯，长在一条鮟鱇的额头上。它不会说话，只会亮；它太想有人来了。
 // 一段「找灯」：雾里亮着好几座灯塔，只有一座是它；认准了，假的就全灭。
 // 二段「灯灭」：船已经在嘴里了。黑里它会说假话，稳得住不伸手，灯才重新亮——亮的那几秒，你才看见它有多大。
-// 三段「长长短」：几百盏灯笼替你打招呼，照它的节奏回它。收尾：放手，它把嘴合上，给你照路。
+// 三段「长长短」：几百盏灯替你打招呼，照它的节奏回它。收尾：放手，它把嘴合上，给你照路。
+import { t as tr } from '../../i18n';
 import { clamp, wrapPi } from '../../core/math';
 import { bodyPoint, ease, giantFight, headingTo, type Deal, type Giant, type P3 } from './kit';
 
@@ -24,7 +25,7 @@ function hail(g: Giant, reps: number): boolean {
   if (!g.play({ id: 'pulse', p: { n: 3 * reps } })) return false; const r = g.S.run!, m = r.m, D: { at: number; note: number }[] = []; for (let k = 0; k < reps; k++) for (let i = 0; i < 3; i++) D.push({ at: 0.3 + k * 3.1 + HAIL[i]!, note: i < 2 ? 4 : 0 });
   m.demo = D; m.beats = D.map((d) => ({ at: d.at + 0.2 })); r.n = D.length; r.gap = 0.95; r.d0 = 0; m.tell = D[D.length - 1]!.at + 0.75; m.dur = m.beats[m.beats.length - 1]!.at + 0.5; g.emit('hail', reps); return true;
 }
-function lamp(g: Giant, on: boolean, sec: number) { const d = g.d; d.lampT = sec; if ((d.lit! > 0) === on) return; d.lit = on ? 1 : 0; g.emit(on ? 'lamp_on' : 'lamp_off'); if (on) g.say('灯亮了，别看它的牙，收', 3); else g.say('灯灭了。它这会儿说的，别信', 4); }
+function lamp(g: Giant, on: boolean, sec: number) { const d = g.d; d.lampT = sec; if ((d.lit! > 0) === on) return; d.lit = on ? 1 : 0; g.emit(on ? 'lamp_on' : 'lamp_off'); if (on) g.say(tr('Light on. Reel!'), 3); else g.say(tr("Dark. Don't trust it!"), 4); }
 
 export const lighthouse = () => giantFight({
   id: 'lighthouse', stam: 1.18, slack: 5.5, hurt: 0.58,
@@ -32,17 +33,17 @@ export const lighthouse = () => giantFight({
   phases: [
     { // ── 找灯 ──
       share: 0.29, force: 0.84, gap: [1.7, 2.6], parts: [{ id: 'lamp1', r: 7 }, { id: 'lamp2', r: 7 }],
-      enter(g) { Object.assign(g.d, { n: 3, sure: 0, lit: 1, lampY: 0, gape: 0.25, show: 0 }); g.say('雾里好几盏灯。真的那盏：长，长，短', 7); g.after(1, () => g.emit('lamp_on')); },
+      enter(g) { Object.assign(g.d, { n: 3, sure: 0, lit: 1, lampY: 0, gape: 0.25, show: 0 }); g.say(tr('Long, long, short.'), 7); g.after(1, () => g.emit('lamp_on')); },
       step(g, dt) {
         const d = g.d, L = DENGTA.lamp; d.sure = Math.max(0, d.sure! - dt); d.fake = d.fake! + ((d.sure > 0 ? 0 : 1) - d.fake!) * (1 - Math.exp(-1.5 * dt)); suck(g, dt, 0.35); local(g, L.x, 0, L.z - 5); g.hook(P.x, 2 + Math.sin(g.t * 0.6), P.z, dt, 1.5); local(g, 0, 0, L.z - 38 + 9 * d.suck!, Q); g.station(Q.x, Q.z, dt, 6, headingTo(g.boat.x, g.boat.z, P.x, P.z));
         if (d.turn) { const st = Math.sign(d.turn) * Math.min(Math.abs(d.turn), dt * 0.35); d.turn -= st; orbit(g, st); } g.vul = d.sure! > 0 ? 1.4 : 0.6; g.deal(dt, d.sure! > 4 ? seek.slice(1) : seek);
       },
-      judged(g, e) { const d = g.d; if (e.tech !== 'track') return; if (e.grade === 'miss') { d.sure = 0; g.emit('fooled'); } else { d.sure = e.grade === 'perfect' ? 15 : 11; g.emit('found'); g.say('是它', 2.5); } },
-      broke(g, i) { if (i) return; const d = g.d; g.busy = 6; d.lit = 0; g.emit('lamp_off'); d.turn = (g.rng.chance(0.5) ? 1 : -1) * 1.1; g.after(3.6, () => { d.lit = 1; d.n = 5; d.sure = 0; g.emit('lamp_on'); g.say('又亮了，这回有五盏', 4); }); },
+      judged(g, e) { const d = g.d; if (e.tech !== 'track') return; if (e.grade === 'miss') { d.sure = 0; g.emit('fooled'); } else { d.sure = e.grade === 'perfect' ? 15 : 11; g.emit('found'); g.say(tr("That's the one!"), 2.5); } },
+      broke(g, i) { if (i) return; const d = g.d; g.busy = 6; d.lit = 0; g.emit('lamp_off'); d.turn = (g.rng.chance(0.5) ? 1 : -1) * 1.1; g.after(3.6, () => { d.lit = 1; d.n = 5; d.sure = 0; g.emit('lamp_on'); g.say(tr('Five lights now!'), 4); }); },
     },
     { // ── 灯灭 ──
       share: 0.33, force: 0.78, hurt: 0.7, gap: [1.4, 2.2], parts: [{ id: 'tooth1', r: 7 }, { id: 'tooth2', r: 7 }],
-      enter(g) { const d = g.d; Object.assign(d, { n: 1, fake: 0, turn: 0, show: 1 }); d.lit = 0; g.busy = 7; g.emit('lamp_off'); g.after(3.4, () => { g.emit('breath'); g.rock(1.5); }); g.after(4.6, () => { d.lit = 1; d.lampT = 6; g.emit('lamp_on'); g.emit('maw'); }); g.say('灯灭了', 4); },
+      enter(g) { const d = g.d; Object.assign(d, { n: 1, fake: 0, turn: 0, show: 1 }); d.lit = 0; g.busy = 7; g.emit('lamp_off'); g.after(3.4, () => { g.emit('breath'); g.rock(1.5); }); g.after(4.6, () => { d.lit = 1; d.lampT = 6; g.emit('lamp_on'); g.emit('maw'); }); g.say(tr('Lights out!'), 4); },
       step(g, dt) {
         const d = g.d, T = DENGTA.teeth[g.pi]!; d.lampY = d.lampY! + (1 - d.lampY!) * (1 - Math.exp(-0.8 * dt)); suck(g, dt, 0.5); const o = 0.72 + 0.28 * d.suck! - 0.1 * d.lit!; d.gape = d.gape! + (o - d.gape!) * (1 - Math.exp(-1.1 * dt)); d.eyes = d.eyes! + ((d.lit! ? 1 : 0.4) - d.eyes!) * (1 - Math.exp(-1.5 * dt));
         local(g, T.x, 0, T.z); g.hook(P.x, 4 + 1.5 * Math.sin(g.t * 0.8), P.z, dt, 1.5); local(g, T.x * 0.2, 0, DENGTA.mouth.z - 48 + 8 * d.suck!, Q); g.station(Q.x, Q.z, dt, 9, headingTo(g.boat.x, g.boat.z, P.x, P.z));
@@ -53,14 +54,14 @@ export const lighthouse = () => giantFight({
     },
     { // ── 长长短 ──
       share: 0.38, force: 0.92, gap: [1.4, 2.2], parts: [{ id: 'hail', r: 8 }, { id: 'mouth', hp: 0.9, r: 14 }],
-      enter(g) { const d = g.d; Object.assign(d, { lit: 1, show: 1, friend: 0.12, hn: 0, fake: 0, lampT: 1e9 }); g.busy = 8; g.after(1.2, () => g.emit('lanterns')); for (let i = 0; i < 3; i++) g.after(2.6 + HAIL[i]!, () => g.emit('flash', i)); g.after(6.2, () => { g.emit('startle'); d.eyes = 1.4; }); g.say('长，长，短。照这个回它', 8); },
+      enter(g) { const d = g.d; Object.assign(d, { lit: 1, show: 1, friend: 0.12, hn: 0, fake: 0, lampT: 1e9 }); g.busy = 8; g.after(1.2, () => g.emit('lanterns')); for (let i = 0; i < 3; i++) g.after(2.6 + HAIL[i]!, () => g.emit('flash', i)); g.after(6.2, () => { g.emit('startle'); d.eyes = 1.4; }); g.say(tr('Answer: long, long, short.'), 8); },
       step(g, dt) {
         const d = g.d, L = DENGTA.lamp; d.lampY = d.lampY! + (0.35 - d.lampY!) * (1 - Math.exp(-0.8 * dt)); suck(g, dt, 0.25 * (1 - d.friend!)); d.eyes = d.eyes! + (1 - d.eyes!) * (1 - Math.exp(-0.5 * dt)); const o = 0.75 - 0.35 * d.friend! + 0.2 * d.suck!; d.gape = d.gape! + (o - d.gape!) * (1 - Math.exp(-0.9 * dt)); d.friend = clamp(d.friend! - 0.004 * dt, 0, 1);
         local(g, L.x, 0, L.z - 4); g.hook(P.x, 9 + 2 * Math.sin(g.t * 0.5), P.z, dt, 1.4); local(g, 0, 0, L.z - 42 + 7 * d.suck!, Q); g.station(Q.x, Q.z, dt, 7, headingTo(g.boat.x, g.boat.z, P.x, P.z)); g.vul = 0.75 + 0.7 * d.friend!;
         if (!g.move && g.busy <= 0 && g.cool <= dt && (d.hn = (d.hn ?? 0) + 1) % 2 === 1) { if (hail(g, g.pi || d.hn > 4 ? 2 : 1)) { g.rest(); return; } } g.deal(dt, late);
       },
-      judged(g, e) { const d = g.d; if (e.tech !== 'rhythm') return; const was = d.friend!; d.friend = clamp(was + (e.grade === 'perfect' ? 0.24 : e.grade === 'good' ? 0.14 : -0.12)); g.emit(e.grade === 'miss' ? 'confused' : 'reply', d.friend); if (was < 0.6 && d.friend >= 0.6) g.say('它学会了，正慢慢把嘴合上', 4); },
-      broke(g, i) { if (!i) { g.busy = 5; g.d.friend = Math.max(g.d.friend!, 0.5); g.emit('startle'); g.say('它往前凑了凑，忘了自己有多大', 4); g.rock(3); } },
+      judged(g, e) { const d = g.d; if (e.tech !== 'rhythm') return; const was = d.friend!; d.friend = clamp(was + (e.grade === 'perfect' ? 0.24 : e.grade === 'good' ? 0.14 : -0.12)); g.emit(e.grade === 'miss' ? 'confused' : 'reply', d.friend); if (was < 0.6 && d.friend >= 0.6) g.say(tr('It learned to say hi!'), 4); },
+      broke(g, i) { if (!i) { g.busy = 5; g.d.friend = Math.max(g.d.friend!, 0.5); g.emit('startle'); g.say(tr('It forgot its size!'), 4); g.rock(3); } },
     },
   ],
   release(g, dt, k) { const d = g.d, L = DENGTA.lamp; d.friend = 1; d.lit = 1; d.gape = d.gape! + (0.42 * (1 - k) - d.gape!) * (1 - Math.exp(-2 * dt)); d.suck = 0; d.lampY = d.lampY! + (0.5 + 0.3 * ease(k) - d.lampY!) * (1 - Math.exp(-1 * dt)); local(g, L.x, 0, L.z - 4); g.hook(P.x, 10, P.z, dt, 1.4); local(g, 0, 0, L.z - 44, Q); g.station(Q.x, Q.z, dt, 4); },

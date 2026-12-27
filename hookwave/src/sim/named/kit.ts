@@ -1,6 +1,7 @@
 // 规矩的公共件。一条有名字的鱼 = 一份 Rule：鱼自己的脑子照常游、照常出招，规矩在旁边改掉「怎么溜」。
 // 规矩要让人看见：世界里画的写进 marks / echoes，屏幕上的数写进 gauges，短话用 say()。这三样由 render/named.ts 与 ui/hud-named.ts 统一画，规矩里不碰 DOM 与 three。
 // 要机器人（和「提示」）照顾的事写进 coach，说清此刻手上该怎么做；没有就是照常。
+import { t as tr } from '../../i18n';
 import type { MoveId } from '../../core/types';
 import { clamp } from '../../core/math';
 import type { Rng } from '../../core/rng';
@@ -8,13 +9,18 @@ import type { FightEvent, FightInput, FightModule, FightSimApi, FightState, Grad
 import type { Sim } from '../fight/sim';
 import { dropMove, enterStage } from '../fight/ai';
 
-/** 屏幕上的数。pips 几颗珠子；bar 一条；seq 一串字，v 为走到第几个；turn 两边轮流，v 为 0/1 */
-export interface Gauge { id: string; /** 一到四字 */ label: string; style: 'pips' | 'bar' | 'seq' | 'turn'; v: number; max: number; /** 变红、发颤 */ warn?: boolean; /** seq、turn 用的字，长度 = max */ chars?: string[] }
+/** 手上的五样。规矩里只拿 id 比，要给人看时才换成字：世界里的记号与屏幕上的数用同一套，跟按钮上写的一致 */
+export type Hand = 'reel' | 'give' | 'strike' | 'left' | 'right';
+export const HAND: Record<Hand, string> = { reel: tr('REEL|~action'), give: tr('GIVE|~action'), strike: tr('STRIKE|~action'), left: '←', right: '→' };
+/** 轮流的两边：鱼与你 */ export const SIDES = [tr('Fish|~whose turn'), tr('You|~whose turn')];
+
+/** 屏幕上的数。pips 几颗珠子；bar 一条；seq 一串词，v 为走到第几个；turn 两边轮流，v 为 0/1 */
+export interface Gauge { id: string; /** 一两个词 */ label: string; style: 'pips' | 'bar' | 'seq' | 'turn'; v: number; max: number; /** 变红、发颤 */ warn?: boolean; /** seq、turn 用的词，长度 = max */ chars?: string[] }
 /** 世界里的记号，坐标同鱼（y 相对海面）。k 在同一条鱼里唯一，画面靠它认人、做渐入渐出 */
 export interface Mark {
   k: string; kind: 'ring' | 'disc' | 'lamp' | 'ink' | 'post' | 'beam' | 'bolt' | 'line' | 'gust' | 'glyph';
   x: number; y: number; z: number; /** 半径或长度（米） */ r: number; /** 世界朝向 */ yaw?: number; /** 0..1 浓淡 */ a: number; hue: 'gold' | 'red' | 'blue' | 'white' | 'ink' | 'green' | 'violet';
-  /** 进度 0..1：ring 画成缺口弧，beam 画成高度 */ v?: number; /** line：另一端 */ to?: { x: number; y: number; z: number }; /** glyph：一个字 */ ch?: string;
+  /** 进度 0..1：ring 画成缺口弧，beam 画成高度 */ v?: number; /** line：另一端 */ to?: { x: number; y: number; z: number }; /** glyph：一个箭头或一个词，画的一侧负责缩进格子 */ ch?: string;
 }
 /** 另一条身子：同伴、影子、第二头。sp 缺省就是它自己 */
 export interface Echo { k: string; sp?: string; len: number; x: number; y: number; z: number; yaw: number; roll?: number; /** 0..1 实在程度 */ a: number; /** 染成影子 / 带光 */ tint?: 'ink' | 'glow' | 'gold' | 'white'; anim?: FightState['fish']['anim']; speed?: number }

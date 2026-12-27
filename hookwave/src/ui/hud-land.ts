@@ -3,7 +3,7 @@ import type { AudioApi } from '../audio/api';
 import type { FightEvent, FightState } from '../sim/fight/api';
 import type { Progress } from '../sim/progress/api';
 import type { CatchCardInfo, LossInfo, UiApi } from './api';
-import type { Species, Tech } from '../core/types';
+import { TECH_INFO, type Species, type Tech } from '../core/types';
 import { SPECIES_MAP } from '../data/species';
 import { SOULS } from '../data/souls';
 import { REGIONS } from '../data/regions';
@@ -92,7 +92,7 @@ export class Cards {
     const a = live({ pin: false, amp: 0.5, gain: 1.5 }), b = live({ pin: false, amp: 0.5, gain: 1.5 }), big = h('h2.ls-w.hero', null, h('span', null, word)), bar = h('div.ls-bar'), mid = h('div.ls-mid'), top = h('div.ls-top', null, h('div.ls-l', null, a.el), big, h('div.ls-r', null, b.el));
     const card = h('div.ls', { class: i.outcome }, h('div.ls-back', null, iconBtn('back', t('Back to the boat'), () => this.live?.done('leave'))), top, mid, bar); mid.append(...([
       sp && h('div.ls-fish', { class: rival ? 'shot' : '' }, h('div.ls-pic', null, art(this.ui, sp)), h('div.ls-cap', null, h('b.tt', null, sp.name), h('span.n', null, lenText(i.fish.len))), rival && h('p.ls-riv', null, icon('eye'), h('span', null, t('It will remember you. It still has your hook.')))),
-      h('div.ls-why', null, i.outcome === 'snapped' || i.outcome === 'unhooked' ? h('div.ls-st', null, meter(t('{stam} Stamina it had left'), stam, 1, { right: pctText(stam) })) : null, h('div.ls-tip', null, icn && h('div.ls-ic', null, icn), g && g.el, h('p', null, rich(i.tip ?? tip)))), lost > 1 && h('p.ls-ch', null, P(lost, 'A chain of {0} fish got away', 'A chain of {0} fish got away'), h('small', null, t('You keep half the XP')))] as (HTMLElement | false | undefined)[]).filter((e) => !!e));
+      h('div.ls-why', null, i.outcome === 'snapped' || i.outcome === 'unhooked' ? h('div.ls-st', null, meter(t('{stam} Stamina it had left'), stam, 1, { right: pctText(stam) })) : null, h('div.ls-tip', null, icn && h('div.ls-ic', null, icn), g && g.el, h('p', null, tech && !i.tip ? [h('b', null, t('This hurt you the most.')), ' ', ...rich(TECH_INFO[tech].tip)] : rich(i.tip ?? tip)))), lost > 1 && h('p.ls-ch', null, P(lost, 'A chain of {0} fish got away', 'A chain of {0} fish got away'), h('small', null, t('You keep half the XP')))] as (HTMLElement | false | undefined)[]).filter((e) => !!e));
     this.audio.play('ui.loss'); setTimeout(() => { a.pluck(0.96, 2); b.pluck(0.04, 2); }, 120); let T0 = 0; this.ticker = (dt) => { T0 += dt; icn?.set({ t: T0 }); g?.tick(T0); };
     const r = this.show(card, (done) => {
       if (c) bar.append(btn(t('Cast again'), () => done('again'), { id: 'again' }), btn(T`Back to Verse ${c.phase}`, () => done('retry'), { kind: 'main', first: true, id: 'retry', key: ['Space', 'A'], note: c.hp === undefined || c.hp >= 0.995 ? undefined : T`{line} Line at ${pctText(c.hp)}` }));

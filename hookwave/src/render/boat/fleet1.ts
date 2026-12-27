@@ -1,5 +1,5 @@
 // 船队一：Skiff（Nana 的旧艇，补丁撞色，一只音箱）与 Sunrunner（遮阳顶日光快艇）。坐标：x 右舷，y 自吃水线向上，-z 船头。
-import { K, Mesher, bands, hex, mixc, mulc, paint, rect, xf, type V3 } from './geo';
+import { K, Mesher, bands, hex, paint, rect, xf, type V3 } from './geo';
 import { C, FB, FM, GL, Kit, MT, PL, PT, RB, type Halo, type Lamp } from './kit';
 import { Shell, prof } from './shell';
 import { AQUA, CORAL, CREAM, SUN, type Livery, type LiveryBox } from './art';
@@ -35,7 +35,7 @@ export const skiff: Build = (det, lv) => {
   // 音箱：用棘轮带捆在前座板上，朝后对着掌舵的人
   k.go(-0.02, 0.735, 0.44, () => { k.amp(0.58, 0.6, 0.32, { body: hex('#FF7A1F', 0.8), face: hex('#2A2140', 0.9), cone: C.cream, cap: C.coral, sticker: ['cat', 'vinyl'], r: 0.205 }); m.use(FB(C.volt, 0.6)); m.sweep([[-0.302, -0.32, -0.03], [-0.302, 0.306, -0.03], [0.302, 0.306, -0.03], [0.302, -0.32, -0.03]], rect(0.05, 0.007), { up: [0, 0, 1] }); m.use(MT()); k.go(0.16, 0.318, -0.03, () => m.rbox(0.09, 0.022, 0.065, 0.006)); }, 0.1);
   // 灯杆、旗、灯串
-  const pole: V3 = [-0.58, 0.5, 2.18]; sway(m, 1.2, 0.02); m.use(PL(C.volt, 0.35, 1)); m.spar([pole, [-0.6, 1.3, 2.22], [-0.61, 2.32, 2.26]], (t) => 0.021 - 0.007 * t, 7); m.soft = null; k.go(-0.61, 2.14, 2.26, () => k.flag(0.66, 0.36, 'tour', C.coral)); k.bulbs([-0.605, 1.86, 2.24], [-0.1, 0.8, -2.36], { n: 12, sag: 0.24, r: 0.04 });
+  const pole: V3 = [-0.58, 0.5, 2.18]; sway(m, 1.2, 0.02); m.use(PL(C.volt, 0.35, 1)); m.spar([pole, [-0.6, 1.3, 2.22], [-0.61, 2.32, 2.26]], (t) => 0.021 - 0.007 * t, 7); m.soft = null; k.go(-0.61, 2.14, 2.26, () => k.flag(0.66, 0.36, 'tour', C.coral)); k.bulbs([-0.605, 1.86, 2.24], S.rim(0.24, -1, 0.02), { n: 11, sag: 0.3, r: 0.04 });
   m.use(MT(C.chrome)); m.tube([[-0.02, 0.66, -2.42], [-0.02, 0.86, -2.44]], 0.014, 6); k.go(0.0, 0.79, -2.46, () => k.par(0.062, [1, 0.94, 0.78], 0.85), Math.PI); // 船头灯，朝前
   // 零碎：冰桶、水桶、救生圈、绳圈、靠球、胶带
   k.go(0.4, 0.1, 1.2, () => k.cooler(0.4, 0.36, 0.3, hex('#1C9BFF', 0.8), C.foam, 'sardine'), 1.35); k.go(0.1, 0.36, -1.8, () => k.coil(0.1, 0.013, 3, C.coral)); k.go(-0.12, 0.35, -1.72, () => k.cleat(0.06), 0.3);
@@ -79,7 +79,7 @@ export const sunrunner: Build = (det, lv) => {
   { const e: V3[] = [], f = roof(-0.028, -0.03); for (let i = 0; i <= 6; i++) e.push(f(i / 6, 1)); for (let i = 6; i >= 0; i--) e.push(f(i / 6, 0)); e.push(e[0]); m.use(GL([1, 0.62, 0.3], 0.55)); m.sweep(e, rect(0.014, 0.014), { closed: true, up: [0, 1, 0] }); }
   const np = Math.min(3, 1 + Math.floor((lv.fan + 1) / 2)); for (let i = 0; i < np; i++) k.go(0, Y + 0.225 + 0.02 * Math.sin(i), 0.35 + i * 0.86, () => k.solar(1.1, 0.78, 6, 4)); k.go(-0.74, Y + 0.32, 1.1, () => k.surf(2.5, 0.54, C.aqua, C.cream), 0, Math.PI / 2, 0.42); m.use(RB(C.ink)); for (const z of [0.6, 1.7]) k.go(-0.72, Y + 0.24, z, () => m.rbox(0.44, 0.06, 0.06, 0.02), 0, 0, 0.4);
   for (const s of [-1, 1]) k.go(s * 0.56, Y - 0.17, z1 - 0.12, () => { m.use(PT(C.navy, 0.15)); m.with(xf(0, 0, 0, Math.PI / 2), () => m.lathe([[0.03, -0.34], [0.12, -0.31], [0.175, -0.12], [0.18, 0.0], [0.165, 0.02]], k.n(18, 12))); k.go(0, 0, 0.012, () => k.cone(0.145, C.aqua, C.sun)); });
-  k.bulbs([hw - 0.02, Y - 0.05, z1], [hw - 0.02, Y - 0.05, z0], { n: 8, sag: 0.14 }); k.bulbs([-hw + 0.02, Y - 0.05, z1], [-hw + 0.02, Y - 0.05, z0], { n: 8, sag: 0.14 }); k.bulbs([-hw, Y - 0.05, z1], [hw, Y - 0.05, z1], { n: 5, sag: 0.1 }); k.bunting([0.3, Y - 0.02, z0], [0.02, 1.62, -4.4], { n: 13, sag: 0.3, h: 0.22 }); m.use(MT(C.chrome)); m.tube([[0, 1.3, -4.38], [0, 1.64, -4.42]], 0.016, 6);
+  k.bulbs([hw - 0.02, Y - 0.05, z1], [hw - 0.02, Y - 0.05, z0], { n: 8, sag: 0.14 }); k.bulbs([-hw + 0.02, Y - 0.05, z1], [-hw + 0.02, Y - 0.05, z0], { n: 8, sag: 0.14 }); k.bulbs([-hw, Y - 0.05, z1], [hw, Y - 0.05, z1], { n: 5, sag: 0.1 }); for (const s of [-1, 1]) { const e = S.rim(0.31, s, 0.05); k.bunting([s * (hw - 0.02), Y - 0.02, z0], [e[0], e[1] + 0.24, e[2]], { n: 6, sag: 0.12, h: 0.2 }); }
   // 船尾长座、跳水台、旗
   k.go(0, 0.4, 3.45, () => { m.use(PT(W, 0.2)); k.go(0, 0.2, 0, () => m.rbox(1.72, 0.38, 0.5, 0.05)); for (const x of [-0.56, 0, 0.56]) { k.go(x, 0.45, 0, () => k.pad(0.54, 0.13, 0.5, C.coral)); k.go(x, 0.68, 0.24, () => k.pad(0.54, 0.34, 0.1, hex('#FF8A6B', 0.85)), 0, 0.12); } }); k.go(0.84, 0.95, 3.86, () => { m.use(MT(C.chrome)); m.tube([[0, 0, 0], [0, 1.0, 0.16]], 0.016, 6); k.go(0, 0.82, 0.13, () => k.flag(0.72, 0.36, 'hookwave', hex('#1C9BFF', 0.8))); });
   k.go(-0.62, 0.55, -0.55, () => k.cooler(0.5, 0.42, 0.36, C.mint, C.foam, 'pine')); k.go(0.62, 0.55, -0.6, () => k.go(0, 0.04, 0, () => k.coil(0.17, 0.016, 3, C.aqua))); k.go(-1.12, 0.62, 1.3, () => k.fender(0.34, 0.1, C.sun)); k.go(1.12, 0.62, 1.3, () => k.fender(0.34, 0.1, C.sun)); k.go(0.86, 1.35, 1.2, () => k.ring(0.25), Math.PI / 2); for (const s of [-1, 1]) k.go(...S.rim(0.86, s), () => k.cleat());
@@ -87,6 +87,5 @@ export const sunrunner: Build = (det, lv) => {
   if (lv.tai) { k.go(0, 0.6, -3.05, () => k.pad(0.62, 0.09, 0.42, C.volt, C.ink)); if (lv.tai >= 3) for (const s of [-1, 1]) k.go(s * 0.78, 1.18, -1.2, () => { m.use(PL(C.navy)); m.lathe([[0.03, -0.14], [0.03, 0.14], [0.045, 0.18]], 10); m.use(PL([C.pink, C.volt][s < 0 ? 0 : 1], 0.3, 1)); m.spar([[0, 0.1, 0], [0, 1.6, 0.24]], (t) => 0.014 - 0.01 * t, 5); }); }
   k.lamp([0, 2.35, 1.2], [1, 0.72, 0.42], 8, 2.6, { prio: 1 }); k.lamp([0, 1.4, -3.4], [1, 0.85, 0.6], 7, 1.0);
   const mv: Mover[] = [], n = lv.fan >= 4 ? 3 : 2; for (let i = 0; i < n; i++) { const e = new Kit('sunm' + i, det); e.outboard(1.12, W, { c2: i % 2 ? C.sun : C.coral, sticker: 'sun', leg: 0.75 }); mv.push({ kind: 'motor', k: e.m, p: [(i - (n - 1) / 2) * 0.46, 0.8, S.z(1) + 0.14] }); } const wh = new Kit('sunw', det); wh.wheel(0.2, C.coral); mv.push({ kind: 'wheel', k: wh.m, p: [0.16, 1.2, 0.84], grip: [0.18, 0.06, 0.02], gripL: [-0.18, 0.06, 0.02] });
-  return { kit: k, shell: S, box: B, paint: LIVERY.sunrunner, movers: mv, helm: { kind: 'wheel', p: [0.16, 0.4, 1.34] }, amp: [0.3, 1.0, 0.06], ampRack: [0.4, 1.0, 0.76], rack: { p: [0.8, 0.75, 2.1], d: [0.12, 0.95, 0.28] }, fix: { gun: [0, 1.15, -3.6], tie: [1.12, 0.9, 1.0], lamp: [0, 2.3, 0.6] }, tow: [0, 1.62, -4.4] };
+  return { kit: k, shell: S, box: B, paint: LIVERY.sunrunner, movers: mv, helm: { kind: 'wheel', p: [0.16, 0.4, 1.34] }, amp: [0.3, 1.0, 0.06], ampRack: [0.4, 1.0, 0.76], rack: { p: [0.8, 0.75, 2.1], d: [0.12, 0.95, 0.28] }, fix: { gun: [0, 1.15, -3.6], tie: [1.12, 0.9, 1.0], lamp: [0, 2.3, 0.6] }, tow: [0, 1.4, -3.9] };
 };
-void mixc; void mulc;

@@ -18,6 +18,7 @@ import type { Contract, Save } from '../src/sim/progress';
 import { FISH_KEEPER, NPCS } from '../src/data/npcs';
 import { VOICES } from '../src/sim/progress/boardText';
 import { at, BUILD, fish, result } from './progress.fixture';
+import { lint } from '../tools/textrules';
 beforeAll(() => useBuild(BUILD));
 const modsOk = (m: StatMods, where: string) => { for (const [k, v] of Object.entries(m)) { expect(k in BASE_STATS, `${where}:${k}`).toBe(true); expect(v.more, `${where} 不许用 more`).toBeUndefined(); if (v.mul !== undefined) expect((BASE_STATS as unknown as Record<string, number>)[k], `${where}:${k} 基准为 0 不能写 mul`).not.toBe(0); } };
 const matOk = (k: string) => /^(wood|iron|silk|pearl)$/.test(k) || (k.startsWith('core:') && (REGION_ORDER as string[]).includes(k.slice(5))) || (k.startsWith('scale:') && k.slice(6) in CLANS);
@@ -30,6 +31,14 @@ describe('归岛', () => {
   });
   it('高一级不会把低一级的好处弄丢', () => { for (const h of HOME) { let last: StatMods = {}; for (const l of h.levels) if (l.mods) { for (const k of Object.keys(last)) expect(k in l.mods, h.id + k).toBe(true); last = l.mods; } } });
   it('茶与随身物', () => { for (const t of TEAS) modsOk(t.mods, t.id); for (const s of SPECIALS) { if (s.mods) modsOk(s.mods, s.id); expect(!!(s.coin || s.pearl || s.token), s.id).toBe(true); expect(!!s.mods || !!s.give, s.id).toBe(true); } expect(new Set(SPECIALS.map((s) => s.id)).size).toBe(SPECIALS.length); });
+});
+describe('成长类的字', () => {
+  it('建筑、饮料、货架、涂装、解锁：没有中文、过文案检查、说明不超长、名字不重', () => {
+    const say = (k: string, p: string, max: number) => { expect(k, p).toMatch(/[A-Za-z]/); expect(k, p).not.toMatch(/[\u3000-\u9fff]|undefined|NaN/); expect(k.length, k).toBeLessThanOrEqual(max); expect(lint({ k, p } as Parameters<typeof lint>[0]), k).toEqual([]); };
+    for (const h of HOME) { say(h.name, 'home.x.name', 26); say(h.blurb, 'home.x.blurb', 110); expect(h.ch).toMatch(/^[A-Z]{1,2}$/); for (const l of h.levels) say(l.desc, 'home.x.desc', 110); }
+    for (const t of [...TEAS, ...PAINTS, ...SPECIALS]) { say(t.name, 'x.name', 26); say(t.desc, 'x.desc', 110); } for (const r of REGION_ORDER) { say(SHOPS[r].name, 'x.name', 40); for (const x of SHOPS[r].hello) say(x, 'x.hello', 90); } for (const u of UNLOCKS) say(u.text, 'unlocks.text', 110);
+    const names = [...HOME, ...TEAS, ...PAINTS, ...SPECIALS].map((x) => x.name); expect(new Set(names).size).toBe(names.length); const lines = HOME.flatMap((h) => [h.blurb, ...h.levels.map((l) => l.desc)]); expect(new Set(lines).size).toBe(lines.length);
+  });
 });
 describe('船与铺子', () => {
   it('二十四项改装', () => { expect(SHIPMODS).toHaveLength(24); expect(new Set(SHIPMODS.map((m) => m.name)).size).toBe(24); for (const m of SHIPMODS) for (let l = 2; l <= 5; l++) expect(modCost(m.id, l).coin).toBeGreaterThan(modCost(m.id, l - 1).coin); });
@@ -66,7 +75,7 @@ describe('委托板', () => {
   it('报酬与难度同向', () => { const all = board(30, 60), avg = (f: (b: Contract) => boolean) => { const x = all.filter(f); return x.reduce((a, b) => a + b.reward.coin!, 0) / x.length; }; expect(avg((b) => !!b.want.noMiss || !!b.want.noSkill)).toBeGreaterThan(avg((b) => !b.want.noMiss && !b.want.noSkill)); });
   it('揽、做、交、过期、换一批', () => {
     const s = newSave(3); s.lv = 5; s.coin = 9999; const p = createProgress(s), S = p.s as Save; p.arrive({ kind: 'dock', id: 'home' }); expect(S.board.length).toBe(3); const [a, b] = S.board; Object.assign(a!, { want: { sp: 'grouper', n: 2 }, region: 'sunny', prog: 0, reward: { coin: 77, xp: 5 }, expire: S.day + 9 }); Object.assign(b!, { want: { n: 0, tech: 'oppose', techN: 3 }, prog: 0, expire: S.day + 9 });
-    expect(p.can({ c: 'turnin', id: a!.id })).toMatch(/没揽/); p.run({ c: 'accept', id: a!.id }); p.run({ c: 'accept', id: b!.id }); p.addCatch(result([fish('grouper')]), at()); expect(S.board.find((x) => x.id === a!.id)!.prog).toBe(1); const ev = p.addCatch(result([fish('grouper')]), at()); expect(ev.some((e) => e.k === 'contract' && e.id === a!.id && e.state === 'ready')).toBe(true); expect(S.board.find((x) => x.id === b!.id)!.prog).toBe(3);
+    expect(p.can({ c: 'turnin', id: a!.id })).toMatch(/Take the Gig/); p.run({ c: 'accept', id: a!.id }); p.run({ c: 'accept', id: b!.id }); p.addCatch(result([fish('grouper')]), at()); expect(S.board.find((x) => x.id === a!.id)!.prog).toBe(1); const ev = p.addCatch(result([fish('grouper')]), at()); expect(ev.some((e) => e.k === 'contract' && e.id === a!.id && e.state === 'ready')).toBe(true); expect(S.board.find((x) => x.id === b!.id)!.prog).toBe(3);
     const c0 = S.coin; expect(p.can({ c: 'turnin', id: a!.id })).toBeNull(); p.run({ c: 'turnin', id: a!.id }); expect(S.coin).toBeGreaterThanOrEqual(c0 + 77); expect(S.board.some((x) => x.id === a!.id)).toBe(false);
     const ids = S.board.filter((x) => !x.taken).map((x) => x.id); p.run({ c: 'refreshBoard' }); expect(S.board.some((x) => ids.includes(x.id))).toBe(false); expect(S.board.some((x) => x.id === b!.id)).toBe(true); S.board[0]!.taken = true; S.board[0]!.prog = 0; S.board[0]!.expire = S.day; const old = S.board[0]!.id; p.arrive({ kind: 'day', id: '', v: S.day + 1 }); expect(S.board.some((x) => x.id === old)).toBe(false);
   });

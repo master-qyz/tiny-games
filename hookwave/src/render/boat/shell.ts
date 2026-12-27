@@ -36,10 +36,10 @@ export class Shell {
   rim(t: number, k: number, inn = 0.05): V3 { const p = this.side(t, 1); return [k * (p[0] - inn), p[1] + 0.03, p[2]]; }
   line(v: number, out = 0, dy = 0, t0 = 0, t1 = 1, n = this.nt): V3[] { return Array.from({ length: n + 1 }, (_, i) => { const t = t0 + (t1 - t0) * this.tu(i / n), p = this.side(t, v); return [p[0] + out, p[1] + dy, p[2]]; }); }
   /** 涂装画布的范围；各船按自己尺寸来 */
-  box(y0 = -0.35, y1?: number): LiveryBox { let m = -9; for (let i = 0; i <= 20; i++) m = Math.max(m, this.s.sheer(i / 20)); return { z0: this.z(0) - 0.02, z1: this.z(1) + (this.s.stern ?? 0) + 0.02, y0, y1: y1 ?? m + 0.04 }; }
+  box(y0 = -0.35, y1?: number): LiveryBox { let m = -9; for (let i = 0; i <= 20; i++) m = Math.max(m, this.s.sheer(i / 20)); return { z0: this.z(0) - 0.02, z1: this.z(1) + (this.s.stern ?? 0) + 0.02, y0, y1: y1 ?? m + 0.04, bw: Math.max(0.3, this.s.beam(1) * 2.06) }; }
   /** 外壳 + 内壁 + 尾板。inn 为空则不做内壁（封了甲板的船） */
   build(m: Mesher, B: LiveryBox, inn: Paint | null, o: { rough?: number; floor?: number; nv?: number; one?: boolean } = {}) {
-    const { s, nt } = this, uv = (p: V3, port: boolean): [number, number] => [(p[2] - B.z0) / (B.z1 - B.z0), cl((p[1] - B.y0) / (B.y1 - B.y0), 0.004, 0.996) * 0.5 + (port ? 0 : 0.5)], H = paint(K.HULL, [1, 1, 1], o.rough ?? 0.2);
+    const { s, nt } = this, uv = (p: V3, port: boolean): [number, number] => [(p[2] - B.z0) / (B.z1 - B.z0), cl((p[1] - B.y0) / (B.y1 - B.y0), 0.004, 0.996) / 3 + (port ? 1 / 3 : 2 / 3)], H = paint(K.HULL, [1, 1, 1], o.rough ?? 0.2);
     const T = this.tu, nv = o.nv ?? 7;
     const put = (port: boolean) => {
       m.use(H); m.grid(nt, nv, (u, v) => this.side(T(u), v), { flip: true, uv: (u, v) => uv(this.side(T(u), v), port) });
@@ -48,7 +48,7 @@ export class Shell {
     };
     this.each(m, () => m.both((sd) => put(sd < 0)));
     if (s.beam(1) > 0.05) this.each(m, () => { // 尾板：一块平板，两侧跟着船壳收
-      const e = (v: number): V3 => (v < 0.4 ? this.bottom(1, v / 0.4) : this.side(1, (v - 0.4) / 0.6)), vs = [0, 0.2, 0.4, 0.4, 0.7, 1]; m.use(H); m.grid(4, 5, (u, v) => { const p = e(v); return [p[0] * (u * 2 - 1), p[1], p[2]]; }, { vs, uv: (u, v) => { const p = e(v); return [0.985 - 0.02 * Math.abs(u - 0.5), uv(p, u < 0.5)[1]]; } });
+      const e = (v: number): V3 => (v < 0.4 ? this.bottom(1, v / 0.4) : this.side(1, (v - 0.4) / 0.6)), vs = [0, 0.2, 0.4, 0.4, 0.7, 1]; m.use(H); m.grid(4, 5, (u, v) => { const p = e(v); return [p[0] * (u * 2 - 1), p[1], p[2]]; }, { vs, uv: (u, v) => { const p = e(v); return [0.5 + (p[0] * (u * 2 - 1)) / B.bw, uv(p, true)[1] - 1 / 3]; } });
       if (inn) { m.use(inn); m.grid(3, 2, (u, v) => { const p = this.side(1, 0.15 + 0.85 * v, s.th); return [p[0] * (u * 2 - 1), p[1], p[2] - s.th]; }, { flip: true }); } });
     if (s.beam(0) > 0.05) this.each(m, () => { const e = (v: number): V3 => (v < 0.4 ? this.bottom(0, v / 0.4) : this.side(0, (v - 0.4) / 0.6)); m.use(H); m.grid(6, 5, (u, v) => { const p = e(v), q = u * 2 - 1; return [p[0] * q, p[1], p[2] - 0.35 * s.beam(0) * (1 - q * q)]; }, { flip: true, vs: [0, 0.2, 0.4, 0.4, 0.7, 1], uv: (u, v) => { const p = e(v); return [0.012, uv(p, u < 0.5)[1]]; } }); });
   }

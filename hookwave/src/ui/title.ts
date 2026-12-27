@@ -15,7 +15,7 @@ import './lang-pick';
 import type { Layout } from './touch';
 import type { View } from './theme';
 import './title.css';
-export const slotLine = (s: SlotInfo) => [s.region && REGIONS[s.region]?.name, s.lv && T`LV ${s.lv}`, s.day && T`Day ${s.day}`].filter(Boolean).join(' · ');
+export const slotLine = (s: SlotInfo) => [/* 没起过名字的存档就叫海域名，别念两遍 */ s.region && REGIONS[s.region]?.name !== s.name && REGIONS[s.region]?.name, s.lv && T`LV ${s.lv}`, s.day && T`Day ${s.day}`].filter(Boolean).join(' · ');
 type Pick = { act: 'continue' | 'new' | 'load' | 'del'; slot: number };
 export class Title {
   readonly el = h('div.title'); open = false; private nav: Nav; private str = live({ pin: false, amp: 0.42, gain: 1.5, wave: 0.8, over: true }); private idle = 0;

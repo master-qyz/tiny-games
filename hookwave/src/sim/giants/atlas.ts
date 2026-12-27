@@ -1,6 +1,7 @@
-// 鲲：最后一竿。你站在自家灯塔上，钓的是脚下的鱼。不是要把它拉上来，是要把它叫醒。
-// 六段：拨弦 → 起身 → 睁眼 → 认人 → 拉绳 → 放。八片海的手法各来一遍，八样东西（弦 梢 钩 结 灯 音 曲 饵）一样一样起作用。
+// Atlas：最后一竿。你站在自家灯塔上，钓的是脚下的鱼。不是要把它拉上来，是要把它叫醒。
+// 六段：拨弦 → 起身 → 睁眼 → 认人 → 拉绳 → 放。八片海的手法各来一遍，一路攒下的八样东西一样一样起作用。
 // 岛就是它的背：人钉在灯塔上不动，动的是海。d.rise 是起身的程度（海面往下退），d.fin 是松手之后的秒数，收尾全按 FIN 走。
+import { t as tr } from '../../i18n';
 import type { FightModule } from '../fight/api';
 import { REGIONS } from '../../data/regions';
 import type { StatMods } from '../fight/api';
@@ -15,14 +16,15 @@ export const KUN = { x: HOME.x + Math.cos(A) * HOME.r * 0.62, z: HOME.z + Math.s
 export const STAND = [KUN.x + KUN.dx * 1.2 + Math.cos(KUN.yaw) * 2.3, 26.1, KUN.z + KUN.dz * 1.2 - Math.sin(KUN.yaw) * 2.3] as const;
 /** 收尾拍点（松手那一刻为 0，秒）。界面字幕、配乐、换海都对着它 */
 export const FIN = { release: 0, leap: 22, rush: 33, breach: 39, apex: 49, wings: 53, sky: 64, end: 78 };
-export const ITEMS = ['弦', '梢', '钩', '结', '灯', '音', '曲', '饵'] as const;
+/** 一路攒下的八样，次序同 GIFT 与 LINE；由 i18n/tables.ts 换语言 */
+export const ITEMS: string[] = ['String|~fishing line', 'Rod Tip', 'Hook|~fish hook', 'Slipknot', 'Lamp|~lighthouse lamp', 'High Note', 'Lullaby', 'Dinner'];
 const GIFT: StatMods[] = [{ lineHp: { mul: 1.2 } }, { elastic: { mul: 1.4 } }, { hook: { mul: 2 } }, { strength: { mul: 1.12 } }, { window: { mul: 1.12 } }, { posture: { mul: 1.3 } }, { redCost: { mul: 0.6 } }, { power: { mul: 1.15 } }];
-const LINE = ['弦响了。弦韧长了一截', '竿梢弯到底，又弹了回来', '没有倒刺的钩，挂得最牢', '活扣越拉越紧，也越好解', '灯亮着。它看得见你了', '第四声，对上了', '曲子倒过来，还是那支曲子', '吃饭了'];
+const LINE = [tr('The string is singing.'), tr('Bent double. Sprang back.'), tr('No barb. Holds fine.'), tr('Slipknot. Holds, then opens.'), tr('Lamp on. It sees you.'), tr('High note! Got it!'), tr('Same song, backward.'), tr("DINNER'S READY!")];
 const N: Names = {
-  cut: ['侧了侧身', '竿往反方向压住，等它转回来。'], dash: ['抽了一下', '它走就放线，劲一尽就顿。'], dive: ['往下沉', '抬竿收紧，别让它又睡回去。'], bolt: ['梦里跑了一段', '稳稳地放，等它歇那一下。'], wallcling: ['岩皮底下', '绷紧弦，连顿几下，敲敲它。'], deadweight: ['真沉', '上下抽提，慢慢把它撬动。'], serpentine: ['翻个身', '顺着它的身子，一段段扫过去。'],
-  gulp: ['潮汐', '它吸气，海就退；你放。它呼气，海就涨；你收。'], burnline: ['地热', '热沿着线上来了。压低竿，等红光退下去再顿。'], tow: ['岛在走', '打舵，让灯塔一直朝着它去的方向。'], wavewall: ['推海', '整片海让开了。正面对着那道浪。'], listen: ['它在听', '别动。'], shock: ['星火', '身上的光亮起来了，先松手。'],
-  mirage: ['许多个月亮', '会眨的那只才是它。'], blink: ['闭眼', '听弦音从哪边来。'], falsecue: ['说梦话', '别信字，看它往哪边使劲。'], counterlure: ['它也垂了一根线', '什么都别碰。'], song: ['应声', '调到同一个音，稳住。'], pulse: ['心跳', '跟着心跳顿竿。'], chord: ['三声', '一个个对上去。'], glide: ['哈欠', '跟着它慢慢收、慢慢放。'],
-  roll: ['倒着哼', '反着它的旋向画圈。'], twist: ['倒着哼', '盯住旋向，它一变你就变。'], frostline: ['旧霜', '快速画圈，把冰碴子抖掉。'], charge: ['来了', '拼命收线，别让弦软下去。'], ram: ['顶了一下', '猛收线，最后一刻把竿甩开。'], rebound: ['回头', '先放后收。'], skyrun: ['掠', '放线让它走，落下那一刻顿住。'],
+  cut: [tr('Rolls over'), tr('Lean against it.')], dash: [tr('Twitch'), tr('Give, then Strike.')], dive: [tr('Sinking'), tr('Lean up. Reel!')], bolt: [tr('Sleep Running'), tr('Give, then Strike.')], wallcling: [tr('Under the Crust'), tr('Strike, strike, strike!')], deadweight: [tr('So Heavy'), tr('Up, down, repeat.')], serpentine: [tr('Tossing and Turning'), tr('Follow the curve.')],
+  gulp: [tr('Tide'), tr('In: Give. Out: Reel.')], burnline: [tr('Hot Spot'), tr('Down, wait, Strike!')], tow: [tr('Moving Island'), tr('Follow the beam.')], wavewall: [tr('Pushes the Sea'), tr('Face the wave.')], listen: [tr('Listening'), tr('Hands off!')], shock: [tr('Sparks'), tr('Hands off!')],
+  mirage: [tr('Many Moons'), tr('One of them blinks.')], blink: [tr('Eyes Shut'), tr('Listen for it.')], falsecue: [tr('Sleep Talk'), tr("Don't trust words.")], counterlure: [tr('Fishing for You'), tr("Don't touch it.")], song: [tr('Sings Back'), tr('Hold the note.')], pulse: [tr('Heartbeat'), tr('Strike the beat.')], chord: [tr('Three Notes'), tr('One by one.')], glide: [tr('Yawn'), tr('Slide with it.')],
+  roll: [tr('Backward Hum'), tr('Circle against it.')], twist: [tr('Backward Hum'), tr('Watch it turn!')], frostline: [tr('Old Frost'), tr('Spin it off!')], charge: [tr('Here It Comes'), tr('Reel, reel, reel!')], ram: [tr('Head Bump'), tr('Reel, then dodge!')], rebound: [tr('Turns Back'), tr('Give, then Reel.')], skyrun: [tr('Skims By'), tr('Give, then Strike.')],
 };
 const L: Deal[][] = [ // 每样东西对应一片海的手法
   [{ id: 'cut', w: 2, p: { hold: 0.6 } }, { id: 'dash', w: 2, p: { dist: 16 } }, { id: 'dive', w: 2 }, { id: 'pulse', w: 1, p: { n: 3, bpm: 46 } }],
@@ -44,7 +46,7 @@ function body(g: Giant, dt: number, rise: number) {
 /** 前面已经装好的东西排在第几样；段内第 i 处 */
 const FIRST = [0, 2, 4, 5, 7];
 const seg = (n: number, share: number, rise: number, eye: number, gap: [number, number], intro: (g: Giant) => void): PhaseDef => {
-  const f = FIRST[n - 1]!, last = FIRST[n] ?? 8, ids = ITEMS.slice(f, last);
+  const f = FIRST[n - 1]!, last = FIRST[n] ?? 8, ids = ITEMS.slice(f, last).map((_, k) => 'item' + (f + k));
   return {
     share, gap, parts: ids.map((id) => ({ id, r: 10 })),
     enter(g) { g.d.items = f; for (let i = 0; i < f; i++) g.S.addBuff('item' + i, ITEMS[i]!, 9999, { mods: GIFT[i]! }); if (g.d.rise === 0 && n > 1) g.d.rise = rise * 0.7; intro(g); },

@@ -9,6 +9,7 @@ import { SPECIES_MAP } from '../../data/species';
 import type { Preset } from '../build/api';
 import { build } from './deps';
 import { MAX_LV } from './economy';
+import { T, t } from '../../i18n';
 import { packText, unpackText, unwrap, wrap } from './codec';
 import type { Save, SaveStorage } from './api';
 
@@ -16,7 +17,7 @@ type Added = 'bag' | 'count' | 'ach' | 'track' | 'paints' | 'soulGift' | 'shopDa
 /** 运行时的存档：追加字段一定在 */
 export type FullSave = Save & Required<Pick<Save, Added>>;
 export const PRESETS = 5;
-const presetName = (i: number) => '方案' + '一二三四五'[i];
+const presetName = (i: number) => T`Loadout ${i + 1}`;
 
 export function newSave(seed = 1): FullSave {
   const base = build().defaultPreset(), presets: Preset[] = Array.from({ length: PRESETS }, (_, i) => ({ ...(structuredClone(base) as Preset), name: presetName(i) }));
@@ -44,9 +45,9 @@ const strs = (x: unknown): string[] => (Array.isArray(x) ? [...new Set(x.filter(
 
 /** 任意来路的对象 → 能玩的存档。认不出的字段原样留着，认得出但坏了的换成缺省 */
 export function repair(raw: unknown): FullSave {
-  if (!isObj(raw)) throw new Error('存档内容不对');
-  let o = raw; let v = typeof o.v === 'number' ? o.v : 0; if (v > SAVE_V) throw new Error('这份存档来自更新的版本');
-  while (v < SAVE_V) { const f = MIGRATE[v]; if (!f) throw new Error('太旧的存档，翻不动了'); o = f(o); v++; }
+  if (!isObj(raw)) throw new Error(t("There's no save in here."));
+  let o = raw; let v = typeof o.v === 'number' ? o.v : 0; if (v > SAVE_V) throw new Error(t('This save is from a newer version of the game. Update first.'));
+  while (v < SAVE_V) { const f = MIGRATE[v]; if (!f) throw new Error(t('This save is too old to open. Sorry.')); o = f(o); v++; }
   const d = newSave(num(o.seed, 1)), s = { ...d, ...o, v: 1 } as FullSave;
   for (const k of ['rev', 'playtime', 'coin', 'pearl', 'token', 'homeAt', 'boardDay', 'shopDay'] as const) s[k] = num(o[k], d[k]);
   s.day = Math.floor(num(o.day, 1, 1)); s.time = num(o.time, 8, 0, 23.999); s.lv = Math.floor(num(o.lv, 1, 1, MAX_LV)); s.xp = num(o.xp, 0);
@@ -104,9 +105,9 @@ export function createSaveStore(st: SaveStorage, clock: () => number = () => 0, 
   return {
     load,
     write(s) {
-      if (!next) load(); const slot = next ?? 'a'; topRev = s.rev = Math.max(s.rev, topRev) + 1; const t = wrap(JSON.stringify(s), s.rev, Math.floor(clock()));
-      try { st.set(key(slot), t); } catch { return '存不下了：浏览器不让写，或者空间已满。请先导出文字存档'; }
-      let back: string | null = null; try { back = st.get(key(slot)); } catch { /* 下面按失败处理 */ } if (back !== t) return '写进去的和读出来的不一样，这次没存成';
+      if (!next) load(); const slot = next ?? 'a'; topRev = s.rev = Math.max(s.rev, topRev) + 1; const txt = wrap(JSON.stringify(s), s.rev, Math.floor(clock()));
+      try { st.set(key(slot), txt); } catch { return t("Couldn't save. The browser is full, or it won't let us. Export your save as text to be safe."); }
+      let back: string | null = null; try { back = st.get(key(slot)); } catch { /* 下面按失败处理 */ } if (back !== txt) return t("Couldn't save. What we wrote isn't what we got back. Try again.");
       next = slot === 'a' ? 'b' : 'a'; return null;
     },
     exportText: (s) => packText(JSON.stringify(s)), importText: (c) => { const j = unpackText(c); return repair(JSON.parse(j)); },

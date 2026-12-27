@@ -1,4 +1,4 @@
-// 名册 id → 规矩。每片海一个文件，海主异相在 lords.ts。
+// Legends 的 id → 规矩。每片海一个文件，(Deluxe) 在 lords.ts。
 import type { FightModule } from '../fight/api';
 import { NAMED_MAP } from '../../data/named';
 import { namedFight, type Rule } from './kit';

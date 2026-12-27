@@ -25,7 +25,16 @@ function arm(g: Geo, S: Spec, path: V3[], r: (t: number) => number, sides: numbe
   g.part(MAT.arm, 256, 64, key); const ax: V3 = [Math.sin(ang) * amp, Math.cos(ang) * amp, 0];
   g.tube(path, r, sides, (t, i) => { g.type = TY.tent; g.flex = t; g.ph = ph; g.bx = ax[0]; g.by = ax[1]; g.bz = ax[2]; g.bw = 0; g.s = clamp(path[i][2] + 0.5); g.m1 = 0.5; g.m2 = 0.5; g.m3 = suck; g.dk = 0.3 * S.tile[2]; g.du = t * 6; g.dv = 1; }, { up: [Math.sin(ang), Math.cos(ang), 0], cap: true });
 }
+/** 海天使：不是乌贼，是会飞的裸螺——圆头、两只小角、细颈、锥形的身子，一对翼由 extras 的 wings 给 */
+function angel(g: Geo, S: Spec): Mouth {
+  const D = S.detail, na = [8, 18, 36][D]!, prof = curve([[0, 0.05], [0.05, 0.34], [0.12, 0.5], [0.19, 0.46], [0.25, 0.3], [0.34, 0.5], [0.46, 0.66], [0.6, 0.56], [0.8, 0.26], [1, 0.02]]);
+  sac(g, S, 0, 0.94, [8, 30, 60][D]!, na, (t) => ({ rx: (S.w / 2) * prof(t), ry: (S.h / 2) * prof(t), cy: 0 }), { px: [640, 320], ease: (t) => lerp(t * t, t, 0.7) });
+  for (const sd of [1, -1]) { const path: V3[] = []; for (let i = 0; i <= 8; i++) { const t = i / 8; path.push([sd * (S.w * 0.13 + t * 0.03), S.h * 0.16 + t * 0.085, -0.44 - t * 0.035]); } g.part(MAT.horn, 24, 48, 'angelhorn'); g.tube(path, (t) => 0.019 * (1 - 0.75 * t) + 0.002, [4, 7, 12][D]!, () => { g.type = TY.body; g.s = 0.07; g.m1 = 0; g.de = 2; });
+    const p: V3 = [sd * S.w * 0.2, S.h * 0.05, -0.415]; eyeball(g, D, p, norm([sd, 0.15, -0.45]), S.w * 0.062, sd, 0.085, { bulge: 0.5 }); }
+  return { s: 0.01, p: [0, 0, -0.49] };
+}
 function squid(g: Geo, S: Spec): Mouth {
+  if (S.id === 'seaangel') return angel(g, S);
   const D = S.detail, R = S.w / 2, H = S.h / 2, na = [8, 20, 40][D], prof = curve([[0, 0.02], [0.06, 0.24], [0.2, 0.62], [0.45, 0.94], [0.7, 1], [0.93, 0.92], [1, 0.97]]), m = 0.5;
   const f = (t: number) => { const k = prof(t) * Math.min(1, Math.sqrt(t * 14 + 0.002)); return { rx: R * k, ry: H * k, cy: 0 }; };
   sac(g, S, 0, m, [8, 26, 56][D], na, f, { px: [640, 420], ease: (t) => lerp(t * t, t, 0.6) });
@@ -57,19 +66,21 @@ function octo(g: Geo, S: Spec): Mouth {
   return { s: 0.44, p: [0, -0.02, -0.02] };
 }
 function jelly(g: Geo, S: Spec): Mouth {
-  const D = S.detail, R = S.w / 2, H = S.h * 0.66, na = [10, 32, 64][D], lob = 16, z0 = -0.5, rng = new Rng(S.seed);
-  const bell = (u: number): [r: number, z: number] => { const a = u * 1.72; return [R * Math.sin(Math.min(a, PI / 2)) * (a > PI / 2 ? 1 - 0.5 * (a - PI / 2) : 1), H * (1 - Math.cos(a)) * 0.92]; };
+  const D = S.detail, R = S.w / 2, ball = S.id === 'mirrorball', mow = S.id === 'manowar', H = ball ? S.w * 0.5 : mow ? S.h * 0.36 : S.h * 0.66, ax = mow ? 1.75 : 1, ay = mow ? 0.72 : 1, na = [10, 32, 64][D], lob = ball || mow ? 0 : 16, z0 = -0.5, rng = new Rng(S.seed);
+  // 镜球是一只真的球；僧帽水母是横卧的气囊，顶上一道帆冠；其余是伞
+  const bell = (u: number): [r: number, z: number] => { if (ball || mow) { const a = u * (ball ? 2.45 : 2.2); return [R * Math.sin(a), H * (1 - Math.cos(a))]; } const a = u * 1.72; return [R * Math.sin(Math.min(a, PI / 2)) * (a > PI / 2 ? 1 - 0.5 * (a - PI / 2) : 1), H * (1 - Math.cos(a)) * 0.92]; };
   const st = (u: number, v: number) => { g.type = TY.bell; g.flex = u; g.bw = 1; g.bx = 1; g.by = 0.012; g.ph = v * TAU * 3; g.kx = u; g.ky = v; };
-  g.part(MAT.bell, 384, 512); g.m1 = lob; g.m2 = 1; g.de = 3;
-  g.grid([5, 14, 26][D], na, (u, v) => { const [r, z] = bell(u), a = v * TAU, sc = 1 - 0.05 * smooth(0.8, 1, u) * (0.5 - 0.5 * Math.cos(a * lob)); st(u, v); g.s = clamp(z); g.dk = 0.12; g.du = u * 4; g.dv = v * 8; g.vert(Math.sin(a) * r * sc, Math.cos(a) * r * sc, z0 + z + 0.018 * smooth(0.8, 1, u) * Math.cos(a * lob), u, v); }); // 伞面
-  if (D) { g.part(MAT.bell, 128, 256); g.m1 = lob; g.m2 = 0.55; g.de = 3; g.grid(D === 2 ? 12 : 6, na, (u, v) => { const [r, z] = bell(1 - u), a = v * TAU, k = lerp(0.98, 0.72, smooth(0, 1, u)); st(1 - u, v); g.s = clamp(z); g.vert(Math.sin(a) * r * k, Math.cos(a) * r * k, z0 + z * 0.96 + 0.05 * smooth(0, 1, u), u, v); });
+  g.part(MAT.bell, 384, 512); g.m1 = lob; g.m2 = 1; g.de = ball ? 2 : 3;
+  g.grid([5, 14, 26][D], na, (u, v) => { const [r, z] = bell(u), a = v * TAU, sc = 1 - 0.05 * smooth(0.8, 1, u) * (0.5 - 0.5 * Math.cos(a * lob)); st(u, v); g.s = clamp(z); g.dk = 0.12; g.du = u * 4; g.dv = v * 8; g.vert(Math.sin(a) * r * sc * ax, Math.cos(a) * r * sc * ay, z0 + z + 0.018 * smooth(0.8, 1, u) * Math.cos(a * lob), u, v); }); // 伞面
+  if (D) { g.part(MAT.bell, 128, 256); g.m1 = lob; g.m2 = 0.55; g.de = 3; g.grid(D === 2 ? 12 : 6, na, (u, v) => { const [r, z] = bell(1 - u), a = v * TAU, k = lerp(0.98, 0.72, smooth(0, 1, u)); st(1 - u, v); g.s = clamp(z); g.vert(Math.sin(a) * r * k * ax, Math.cos(a) * r * k * ay, z0 + z * 0.96 + 0.05 * smooth(0, 1, u), u, v); });
     for (let i = 0; i < 4; i++) { const a = (i / 4 + 0.125) * TAU, path: V3[] = []; const ns = D === 2 ? 16 : 8; for (let k = 0; k <= ns; k++) { const b = (k / ns) * 4.6 - 2.3, r = R * 0.21; path.push([Math.sin(a) * R * 0.36 + Math.sin(a + b) * r, Math.cos(a) * R * 0.36 + Math.cos(a + b) * r, z0 + H * 0.42]); } g.part(MAT.bulb, 64, 24, 'gonad'); g.de = 1; g.tube(path, (t) => 0.011 * Math.sin(PI * clamp(t * 0.9 + 0.05)) + 0.001, D === 2 ? 6 : 4, (t) => { g.type = TY.bell; g.flex = 0.35; g.bw = 0.7; g.bx = 1; g.s = H * 0.42; g.kx = t; }); } }
+  if (mow) sheet(g, { base: (u) => { const x = (u - 0.5) * 1.84, q = Math.sqrt(Math.max(0, 1 - x * x)); return [x * R * ax, 0, z0 + H * (1 - q) + 0.012]; }, dir: (u, v) => norm([(u - 0.5) * 0.5, 0.12 * Math.sin(u * 14) * v, -1]), len: (u) => H * 0.85 * Math.pow(Math.sin(PI * clamp(0.04 + 0.92 * u)), 0.6) * (0.93 + 0.07 * Math.sin(u * 46)), nu: [4, 16, 34][D]!, nv: [1, 3, 6][D]!, rays: 22, style: 0, type: TY.fin, s: 0.05, amp: 0.006, key: 'crest', px: [300, 120] });
   const seg = [4, 14, 30][D], end = z0 + H;
   for (let i = 0; i < (D ? 4 : 2); i++) { // 口腕：起皱的纱带
     const a = (i / 4) * TAU + 0.4, L = 0.98 - H * 0.55; g.part(MAT.fin, 128, 300, 'oral' + (i & 1)); g.m1 = 3; g.m2 = 3; g.m3 = i; g.de = 1;
     g.grid(seg, D ? 6 : 1, (t, v) => { const w = (0.055 + 0.03 * Math.sin(t * 9)) * (1 - t * 0.72) * (0.4 + 0.6 * smooth(0, 0.12, t)), x = (v - 0.5) * 2, fr = Math.sin(t * 34 + i * 2) * Math.abs(x) * 0.02 * (1 - t * 0.5), r = 0.022 + 0.035 * t; g.type = TY.tent; g.flex = t; g.ph = i * 1.6 + x * 0.35; g.bx = Math.cos(a) * 0.055; g.by = Math.sin(a) * 0.055; const z = z0 + H * 0.5 + t * L; g.s = clamp(z + 0.5); g.kx = v; g.ky = 0.12 + t * 0.5 + 0.35 * Math.abs(x) ** 4 * 0.9; g.vert(Math.sin(a) * r + Math.cos(a) * x * w + Math.sin(a) * fr, Math.cos(a) * r - Math.sin(a) * x * w + Math.cos(a) * fr, z, v, t); });
   }
-  for (let i = 0, n = [6, 24, 48][D]; i < n; i++) { const a = ((i + 0.5 * rng.next()) / n) * TAU, [r, zb] = bell(1), L = lerp(0.4, 0.62, rng.next()) * (1.02 - H), path: V3[] = []; for (let k = 0; k <= seg; k++) { const t = k / seg; path.push([Math.sin(a) * r * (0.98 - 0.12 * t), Math.cos(a) * r * (0.98 - 0.12 * t), z0 + zb + t * L * 1.3]); } g.part(MAT.hair, 8, 96, 'jt'); g.m1 = 1; g.de = 1; g.line(path, (t) => 0.0021 * (1 - 0.6 * t), (t, k) => { g.flex = t; g.ph = a * 2 + rng.s % 7 * 0; g.bx = 0.04; g.by = 0.025; g.s = clamp(path[k][2] + 0.5); g.de = 1; g.mat = MAT.fin; g.m1 = 0; g.m2 = 0; }); }
+  for (let i = 0, n = [6, 24, 48][D]; i < n; i++) { const a = ((i + 0.5 * rng.next()) / n) * TAU, [r, zb] = bell(1), L = lerp(0.4, 0.62, rng.next()) * (1.02 - H), path: V3[] = []; for (let k = 0; k <= seg; k++) { const t = k / seg; path.push([Math.sin(a) * r * ax * (0.98 - 0.12 * t), Math.cos(a) * r * ay * (0.98 - 0.12 * t), z0 + zb + t * L * 1.3]); } g.part(MAT.hair, 8, 96, 'jt'); g.m1 = 1; g.de = 1; g.line(path, (t) => 0.0021 * (1 - 0.6 * t), (t, k) => { g.flex = t; g.ph = a * 2 + rng.s % 7 * 0; g.bx = 0.04; g.by = 0.025; g.s = clamp(path[k][2] + 0.5); g.de = 1; g.mat = MAT.fin; g.m1 = 0; g.m2 = 0; }); }
   void end; return { s: 0.42, p: [0, 0, z0 + H * 1.1] };
 }
 function crab(g: Geo, S: Spec): Mouth {

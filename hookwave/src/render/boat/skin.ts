@@ -25,7 +25,7 @@ const VS = /* glsl */ `vC = aC; vM = aM; vT = aT;
 }
 vLp = transformed;`;
 const FP = `
-uniform mediump sampler2DArray uDet; uniform sampler2D uAtlas, uLiv; uniform vec3 uSunCol; uniform vec4 uBeat; uniform float uGlow, uWl;
+uniform mediump sampler2DArray uDet; uniform sampler2D uAtlas, uLiv; uniform vec3 uSunCol; uniform vec4 uBeat; uniform float uGlow, uWl, uNight;
 varying vec4 vC, vM; varying vec2 vT; varying vec3 vLp;
 float bAo, bMe, bX, bClr, mac_; int bK; vec2 bG, bDx, bDy; vec3 bEm;
 const float BS[8] = float[8](${TILE_M.map(fl).join(', ')}); const int BL[19] = int[19](${LAY.join(', ')});
@@ -38,7 +38,8 @@ bK = int(vM.x * 255.0 + 0.5); bMe = vM.z; bX = vM.w; bAo = vC.a; bEm = vec3(0.0)
   bool raw = bK == 4 || bK == 8 || bK == 9 || bK == 13 || bK == 15 || bK == 17 || bK == 18;
   if (raw) { t = vec2(vLp.z + vLp.y * 0.31, vLp.y - vLp.x * 0.83) / (lay == 1 ? BS[1] : 0.9); bDx = dFdx(t); bDy = dFdy(t); }
   if (bK == 8 || bK == 18) { vec4 a = textureGrad(uAtlas, vT, dFdx(vT), dFdy(vT)); vec3 q = a.rgb / max(a.a, 1e-3); al = mix(al, q * q * (0.82 + 0.0 * q), a.a); if (bK == 8) bEm = al * a.a * bX * uGlow * 3.0; }
-  else if (bK == 9) al = texture(uLiv, vT).rgb * 0.86;
+  else if (bK == 9) { al = texture(uLiv, vT).rgb * 0.86; float hi = max(al.r, max(al.g, al.b)), lo = min(al.r, min(al.g, al.b)); // 夜里涂装的亮色条自己发光（夜光漆），随拍一明一暗；白与深底不亮
+    float g = smoothstep(0.18, 0.4, dot(al, vec3(0.2126, 0.7152, 0.0722))) * smoothstep(0.55, 0.85, (hi - lo) / max(hi, 1e-3)); bEm = al * al * g * uGlow * uNight * (0.75 + 0.35 * uBeat.x * (0.5 + 0.5 * sin(vLp.z * 1.7))); }
   vec4 d = textureGrad(uDet, vec3(t, float(lay)), bDx, bDy); vec2 sl = (d.ba * 2.0 - 1.0) * BS[lay]; vec4 mac = texture(uDet, vec3(vec2(vLp.z + vLp.y * 0.31, vLp.y - vLp.x * 0.83) * 0.31, 0.0)); mac_ = mac.r;
   if (bK == 0 || bK == 1 || bK == 8 || bK == 9 || bK == 15) { amt = 0.3; if (bK == 0) { bClr = bX; } else { bClr = 1.0; if (bK == 1 && bMe > 0.0) { float s = bh(floor(vLp.x * 260.0) + floor(vLp.y * 260.0) * 7.0 + floor(vLp.z * 260.0) * 57.0); al *= 1.0 + bMe * (s - 0.4) * 0.5; } } }
   if (bK == 1 || bK == 9) { // 漆：旧船蹭花的地方发乌，新船几乎看不出
@@ -79,7 +80,7 @@ export function skinMaterial(u: SkinUniforms, o: { side?: THREE.Side; man?: bool
   const pre = m.onBeforeCompile, key = m.customProgramCacheKey() + '|boat2';
   m.onBeforeCompile = (s, r) => {
     pre.call(m, s, r); // 遮蔽只该压环境光，得插在光照之后；清漆层按「底色照旧、上面多一层光滑反射」近似：介电质的底层高光本来就看不见
-    s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= bAo; reflectedLight.indirectSpecular *= bAo * bAo; reflectedLight.directDiffuse *= mix(1.0, bAo, 0.3); reflectedLight.directSpecular *= bAo;');
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor, vec3(0.085), clamp(bClr, 0.0, 1.0)); material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor);').replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= bAo; reflectedLight.indirectSpecular *= bAo * bAo; reflectedLight.directDiffuse *= mix(1.0, bAo, 0.3); reflectedLight.directSpecular *= bAo;');
   };
   m.customProgramCacheKey = () => key; return m;
 }

@@ -1,4 +1,4 @@
-// 乙组小件：钩点走真弦的游法、整场平移、招式改名、应对得手的赏。
+// 第二组的小件：钩点走真弦的游法、整场平移、招式改名、应对得手的赏。
 import type { FightModule } from '../fight/api';
 import type { MoveId, Tech } from '../../core/types';
 import { clamp, wrapPi } from '../../core/math';
@@ -15,7 +15,7 @@ export function sway(g: Giant, o: Sway) {
 export function shift(g: Giant, dx: number, dz: number) { const f = g.s.fish, b = g.s.boat; f.x += dx; f.z += dz; b.x += dx; b.z += dz; }
 
 export type Names = Partial<Record<MoveId, [string, string]>>;
-/** 发招并换上这条天物自己的叫法：[招名, 应对一句话] */
+/** 发招并换上这条 Titan 自己的叫法：[招名, 应对，三个词以内] */
 export function deal(g: Giant, dt: number, list: Deal[], names: Names = {}): boolean { if (!g.deal(dt, list)) return false; rename(g, names); return true; }
 export function rename(g: Giant, names: Names) { const m = g.s.move, n = m && names[m.id]; if (m && n) m.def = { ...m.def, name: n[0], answer: n[1] }; }
 
@@ -23,7 +23,7 @@ export function rename(g: Giant, names: Names) { const m = g.s.move, n = m && na
 export function reward(g: Giant, e: { tech: Tech; grade: string }, main: Partial<Record<Tech, number>>, other = 0.04): number {
   const k = (main[e.tech] ?? other) * (e.grade === 'perfect' ? 1 : e.grade === 'good' ? 0.55 : 0); if (k > 0) g.chip(k); return k;
 }
-/** 带收尾钩子的天物：post 在物理之后跑，适合整场平移 */
+/** 带收尾钩子的 Titan：post 在物理之后跑，适合整场平移 */
 export function fightOf(def: GiantDef, post?: (g: Giant, dt: number) => void): FightModule {
   let g: Giant | null = null; const m = giantFight({ ...def, init(x) { g = x; def.init?.(x); } }), tick = m.tick!;
   return { ...m, tick(sim, dt, inp) { tick(sim, dt, inp); if (g && sim.state.phase !== 'done') post?.(g, dt); } };

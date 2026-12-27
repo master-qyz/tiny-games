@@ -1,6 +1,7 @@
-// 鹏：不钓它，与它同飞。没有线，没有输赢，掉下去一点，它就慢下来一点。
+// Crescendo：不钓它，与它同飞。没有线，没有输赢，掉下去一点，它就慢下来一点。
 // 一段「追影」打舵跟住云上那片影子；二段「乘风」翅膀抬起时松帆、压下时收帆，一口一口往上攀；三段「同飞」并排飞过走过的每一片海。
 // 船走在一圈大弧上：k 是走过的弧长，off 是左右偏移。画面按 d.alt / d.bank / d.pitch 摆船，按 d.sea / d.seaK 铺身下的海。
+import { t as tr } from '../../i18n';
 import type { ActiveMove, FightInput, FightModule } from '../fight/api';
 import type { Sim } from '../fight/sim';
 import { MOVE_MAP } from '../../data/moves';
@@ -18,7 +19,7 @@ export const crescendo = (): FightModule => {
   const say = (S: Sim, s: string, sec = 4) => { S.state.giant!.say = s; sayT = sec; };
   const emit = (S: Sim, what: string, n?: number) => S.emit(n === undefined ? { k: 'giant', id: 'crescendo', what } : { k: 'giant', id: 'crescendo', what, v: n });
   const begin = (S: Sim, id: 'tow' | 'gulp', name: string, answer: string) => { const tech = id === 'tow' ? 'steer' : 'breath', m: ActiveMove = { id, def: { ...MOVE_MAP.get(id)!, name, answer }, tech, shown: tech, phase: 'act', t: 0, tell: 0, dur: 1e4, reveal: 0, window: 0.35, progress: 0 }; if (tech === 'breath') { m.exhale = false; m.beats = [{ at: 0 }, { at: 2.6 }]; } S.state.move = mv = m; mt = 0; };
-  const enter = (S: Sim, n: number) => { const s = S.state; ph = n; got = 0; warm = 0; busy = n === 1 ? 6 : 7; s.giant!.phase = n; delete s.move; mv = null; s.fish.stage = n as 1 | 2 | 3; emit(S, 'phase', n); if (n === 1) say(S, '跟住那片影子', 6); if (n === 2) { emit(S, 'lift'); say(S, '翅膀抬起来，松；压下去，收', 7); } if (n === 3) { emit(S, 'beside'); say(S, '不用追了，并排就好', 6); } };
+  const enter = (S: Sim, n: number) => { const s = S.state; ph = n; got = 0; warm = 0; busy = n === 1 ? 6 : 7; s.giant!.phase = n; delete s.move; mv = null; s.fish.stage = n as 1 | 2 | 3; emit(S, 'phase', n); if (n === 1) say(S, tr('Follow the shadow!'), 6); if (n === 2) { emit(S, 'lift'); say(S, tr('Up: Give. Down: Reel.'), 7); } if (n === 3) { emit(S, 'beside'); say(S, tr('Side by side now.'), 6); } };
   return {
     id: 'giant:crescendo', exhausted: () => true,
     init(sim) { const S = sim as Sim, s = S.state; s.giant = { id: 'crescendo', phase: 1, t: 0, parts: {}, d }; s.fish.hooked = true; (S as { setup: Sim['setup'] }).setup = { ...S.setup, depthAt: undefined, obstacles: undefined, predators: undefined }; Object.assign(d, { noline: 1, alt: PENG.alt[0], bank: 0, pitch: 0, gap: 1, wing: 0, flap: 0, sea: -1, seaK: 0, look: 0, k: 0, off: 0 }); const p0 = pengPath(0); yaw = p0.yaw; const p = clamp(Math.round(S.setup.resume?.phase ?? 1), 1, 3); if (p > 1) d.alt = PENG.alt[p - 2]! + 10; enter(S, p); },
@@ -37,11 +38,11 @@ export const crescendo = (): FightModule => {
       const cyc = [6.4, 5.2, 7.6][ph - 1]!; wing = (wing + dt / cyc) % 1; const down = wing >= 0.5; d.wing = wing; d.flap = Math.sin(wing * Math.PI * 2); if (down && !up) { emit(S, 'wing'); if (ph === 2) S.vibK = 0.6; } up = down;
       // 跟得上就攒进度。落后了不扣，它会等你
       if (busy <= 0 && fin < 0) {
-        if (!mv || (mt += dt) > 7.5) { if (ph === 2) { if (!mv || !down) begin(S, 'gulp', '乘风', '翅膀抬起来就松，压下去就收。船往翼下亮的地方靠。'); } else begin(S, 'tow', ph === 1 ? '追影' : '同飞', ph === 1 ? '打舵，把船放在影子里。收帆，跟紧。' : '并排飞。别靠太近，也别太远。'); }
+        if (!mv || (mt += dt) > 7.5) { if (ph === 2) { if (!mv || !down) begin(S, 'gulp', tr('Wing Beats'), tr('Up: Give. Down: Reel.')); } else begin(S, 'tow', ph === 1 ? tr('Shadow Chase') : tr('Side by Side'), ph === 1 ? tr('Stay in the shadow.') : tr('Not too close!')); }
         const m = mv!; m.t += dt; s.move = m; if (m.tech === 'breath') { m.exhale = down; m.beats![1]!.at = m.t; } m.heading = wrapPi(yaw + clamp(err * 0.035, -0.7, 0.7)); // 舵 = 船头 - 该去的航向，和拖舟一个规矩
         const hand = ph === 2 ? (down ? inp.reel : inp.give || !inp.reel) : ph === 1 ? inp.reel || !inp.give : true, q = ph === 2 ? (hand ? 1 : 0.2) * (ok ? 1 : 0.65) : ok && hand ? 1 : 0.3; warm = to(warm, q, 1.4, dt); got += dt * warm; m.progress = clamp(got / NEED[ph - 1]!); S.gainJin(dt * warm);
-        if (ok) { away = 0; } else if ((away += dt) > 9) { away = -8; emit(S, 'wait'); say(S, '它慢下来一点，等你', 4); }
-        d.near = warm; if (got >= NEED[ph - 1]!) { if (ph < 3) enter(S, ph + 1); else { fin = 0; delete s.move; mv = null; emit(S, 'look'); say(S, '它回头看了你一眼', 6); } }
+        if (ok) { away = 0; } else if ((away += dt) > 9) { away = -8; emit(S, 'wait'); say(S, tr("It's waiting for you."), 4); }
+        d.near = warm; if (got >= NEED[ph - 1]!) { if (ph < 3) enter(S, ph + 1); else { fin = 0; delete s.move; mv = null; emit(S, 'look'); say(S, tr('It looks back.'), 6); } }
       }
       const A = PENG.alt, prog = clamp(got / NEED[ph - 1]!), goal = ph === 1 ? A[0]! + 10 * prog : ph === 2 ? A[0]! + 10 + (A[1]! - A[0]!) * prog : A[1]! + 10 + (A[2]! - A[1]!) * clamp(prog * 6); d.pitch = to(d.pitch!, clamp((goal - d.alt!) * 0.02, -0.12, 0.2) + (ph === 2 && down ? 0.05 : 0), 1.2, dt); d.alt = to(d.alt!, goal, 0.35, dt); d.gap = to(d.gap!, clamp(near / 40), 0.8, dt); d.k = k; d.off = off; d.want = want * amp;
       if (ph === 3 && fin < 0) { const u = got / PENG.seaT, i = Math.min(PENG.seas.length - 1, Math.floor(u)); d.seaK = u - i; if (i !== sea && busy <= 0) { sea = i; d.sea = i; emit(S, 'sea', i); } }

@@ -1,5 +1,5 @@
-// 名册总表。每片海一个文件（nm-<海域>.ts），海主异相在 lords.ts。
-// 每条名鱼登记成一个独立的 Species（id 即 nm_… / yx_…），搏鱼、画面、头像都照常认得它；但它不在 SPECIES 里，所以图鉴、生态、成就、委托都不会碰到它。
+// 名册总表。每片海一个文件（nm-<海域>.ts），Headliner 的 (Deluxe) 版在 lords.ts。
+// 每条Legends 登记成一个独立的 Species（id 即 nm_… / yx_…），搏鱼、画面、头像都照常认得它；但它不在 SPECIES 里，所以图鉴、生态、成就、委托都不会碰到它。
 import type { RegionId, Species, SpeciesId } from '../../core/types';
 import { REGION_ORDER } from '../../core/types';
 import type { Rng } from '../../core/rng';
@@ -10,7 +10,7 @@ import { NM_SUNNY } from './nm-sunny'; import { NM_STACKS } from './nm-stacks'; 
 import { YIXIANG } from './lords';
 
 export const NAMED: NamedFish[] = [...NM_SUNNY, ...NM_STACKS, ...NM_EMBER, ...NM_RUSTWATER, ...NM_VOLTAGE, ...NM_NEON, ...NM_AURORA, ...NM_HUSH, ...NM_SKYSEA];
-/** 海主再来一次 */ export const AGAIN: NamedFish[] = YIXIANG;
+/** Headliner 再来一次 */ export const AGAIN: NamedFish[] = YIXIANG;
 export const NAMED_MAP: ReadonlyMap<string, NamedFish> = new Map([...NAMED, ...AGAIN].map((n) => [n.id, n]));
 export const namedIn = (r: RegionId): NamedFish[] => NAMED.filter((n) => n.region === r);
 export const againIn = (r: RegionId): NamedFish | undefined => AGAIN.find((n) => n.region === r);

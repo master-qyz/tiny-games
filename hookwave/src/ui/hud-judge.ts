@@ -15,6 +15,9 @@ export class Judge {
   grade(g: GradeWord, p: Pos, tech = '', side = 0, k0 = 1) { const [w, k] = WORD[g], n = [...w].length, half = Math.min(54, 330 / n) * k0 * n * 0.41, x = Math.min(innerWidth - half - 8, Math.max(half + 8, p.x + side * Math.max(0, half - 62 * k0))); this.cur?.remove(); if (g !== 'soon' && g !== 'late' && performance.now() - this.brkT < 1000) return; /* 同一下打出了 BREAK：那个字更大，别叠在一起 */ this.cur = this.put(h(`div.j-g.k-${k}`, null, tech && h('span.tt.over', null, tech + '!'), h('b.hero.over', { style: { '--n': n } }, w)), { x, y: p.y }, 0.9); this.curT = performance.now(); if (g === 'perfect' && !this.calm) { const b = h('div.j-p', { style: { left: `${p.x}px`, top: `${p.y}px` } }, svg(POP)); this.back.append(b); setTimeout(() => b.remove(), 300); } }
   /** 下一招已经来了：给提示盘腾地方 */
   makeRoom() { if (this.cur && performance.now() - this.curT < 900) { this.cur.classList.add('away'); this.cur = null; } }
+  private sung: HTMLElement | null = null;
+  /** 曲成的名字：回声会让同一首连着报两次，只留最新的一个 */
+  song(text: string, p: Pos) { this.sung?.remove(); this.sung = this.put(h('div.j-s.tt.over.k-volt', null, text), p, 1); }
   small(text: string, p: Pos, kind: Kind = 'foam', dy = -64) { this.put(h(`div.j-s.tt.over.k-${kind}`, null, text), { x: p.x, y: p.y + dy }, 1); }
   /** 破防：从鱼身上炸开，四分之一秒收尾；字随后缩到胶囊上方 */
   break(p: Pos, to: Pos) { this.cur?.remove(); this.cur = null; this.brkT = performance.now(); if (!this.calm) { const b = h('div.j-b', { style: { left: `${p.x}px`, top: `${p.y}px` } }, svg(BURST)), f = h('div.j-flash'); this.back.append(f, b); setTimeout(() => { b.remove(); f.remove(); }, 260); } this.put(h('b.j-bw.hero.over', { style: { '--dx': `${(to.x - p.x).toFixed(0)}px`, '--dy': `${(to.y - p.y).toFixed(0)}px`, '--n': [...t('BREAK|~judge')].length } }, t('BREAK|~judge')), p, 1.05); }

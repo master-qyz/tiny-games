@@ -1,4 +1,7 @@
 // 航行：开船、海上活物、奇遇、找东西、靠港提示、自动航行、罗盘标记。
+import { T, list, t as tr } from '../i18n';
+import { depthText } from '../ui/dom';
+import { keyName } from '../ui/keymap';
 import { clamp, hypot2 } from '../core/math';
 import { Rng, hash } from '../core/rng';
 import type { FishZone } from '../core/types';
@@ -24,9 +27,11 @@ import { sight } from './perks';
 import type { Game } from './game';
 
 interface Find { key: string; id: string; name: string; x: number; z: number; view: FindView; quest: string }
+/** 手上的事压成一行：任务名、这一步、做了几个 */
+const objective = (name: string, text: string, p?: [number, number]) => { const n = p && p[1] > 1 ? p : null; return name === text ? (n ? T`${text} (${n[0]}/${n[1]})` : text) : n ? T`${name}: ${text} (${n[0]}/${n[1]})` : T`${name}: ${text}`; };
 interface Mark { x: number; z: number; kind: string; label?: string; main?: boolean }
 /** 放走它之后，原处会变成什么样 */
-const LEAVE: Record<string, string> = { mossback: '负屿这一走，石婆婆也跟着走。', caldera: '这口气吐出来，它就不是原来那座山了。', whiteout: '冰山一翻身，就不在这儿了。' };
+const LEAVE: Record<string, string> = { mossback: tr('When Mossback goes, Odile goes too.'), caldera: tr("One big breath out, and this won't be the same mountain."), whiteout: tr("When this iceberg rolls over, it won't be here anymore.") };
 export class Sailing {
   private lives = new Map<number, LifeView>(); private deps = { createFish, species: (id: string) => SPECIES_MAP.get(id)! }; private finds = new Map<string, Find>(); private zone: FishZone | null = null; private slow = 0; private marks: Mark[] = []; private pacer = createSeaPacer(1); private watchT = 0; private near: HarborView | null = null; private hint: { t: string; until: number } | null = null; private T = 0; private rev = -1; private askRev = -1; private turn = false; private lastBottle = false; private arriving: string | null = null; private lift = 0; watching: { text: string; k: number } | null = null; goal: { x: number; z: number; name: string } | null = null;
   constructor(private g: Game) {}
@@ -36,7 +41,7 @@ export class Sailing {
 
   frame(f: FrameInfo, rdt: number) {
     const g = this.g, st = g.st, live = !g.ui.modal && g.mode === 'sail', s = g.sail.s; this.T += rdt; g.timeScale = 1;
-    let inp = live ? g.input.sail() : { throttle: 0, steer: 0 }; if (live && st.pilot.active) { const haul = !!g.ui.touch.haul; if (haul || Math.abs(inp.steer) > 0.3 || g.input.pressed('KeyW', 'KeyS', 'ArrowUp', 'ArrowDown', 'KeyX')) { st.pilot.cancel(); this.goal = null; g.ui.toast('舵交还给你', 'info'); if (!haul) g.input.setGear(clamp(s.throttle, 0, 1)); /* 手正拉着帆位，就听手的 */ } else { const d = st.pilot.drive(s, rdt, g.sail.vmax); inp = d; if (d.done) { g.input.stopGear(); const to = this.arriving; this.goal = null; this.arriving = null; g.ui.toast('到了', 'good'); if (to) g.enterHarbor(to); } } }
+    let inp = live ? g.input.sail() : { throttle: 0, steer: 0 }; if (live && st.pilot.active) { const haul = !!g.ui.touch.haul; if (haul || Math.abs(inp.steer) > 0.3 || g.input.pressed('KeyW', 'KeyS', 'ArrowUp', 'ArrowDown', 'KeyX')) { st.pilot.cancel(); this.goal = null; g.ui.toast(tr('You have the wheel.'), 'info'); if (!haul) g.input.setGear(clamp(s.throttle, 0, 1)); /* 手正拉着帆位，就听手的 */ } else { const d = st.pilot.drive(s, rdt, g.sail.vmax); inp = d; if (d.done) { g.input.stopGear(); const to = this.arriving; this.goal = null; this.arriving = null; g.ui.toast(tr("We're here."), 'good'); if (to) g.enterHarbor(to); } } }
     if (live) { g.sail.tick(rdt, inp, g.sailWorld()); if (s.bump! > 0.6) { g.audio.play('boat.bump', { v: clamp(s.bump! / 6, 0.2, 1) }); g.cam.kick(clamp(s.bump! * 0.09, 0, 0.6)); } if (s.aground > 0.4 && this.lift <= 0) { this.lift = 6; g.audio.play('boat.aground'); } this.lift -= rdt; }
     st.float({ x: s.x, z: s.z, yaw: s.yaw, speed: s.speed, roll: 0, steer: s.steer }, f.dt, { throttle: s.throttle, sail: s.sail, heel: s.heel }); st.wakes(f.dt); const a = st.angler; a.mode = Math.abs(s.speed) > 0.4 || s.throttle ? 'steer' : 'idle'; a.lean = [0, 0]; a.bend = 0; a.reel = 0; a.k = 0; a.face = s.yaw; st.line.on = false;
     const R = st.ride; if (R.slam! > 0.12) { g.audio.play('boat.slam', { v: R.slam }); g.cam.kick(R.slam! * 0.3); const b = st.boat.marks.bow; st.fx.play('spray', b, { v: 0.5 + R.slam!, dir: DIR.set(-Math.sin(s.yaw), 0.4, -Math.cos(s.yaw)) }); st.ocean.foam(b.x, b.z, 1.6, R.slam!); } if (R.wet! > 0.2) st.fx.lens.hit(R.wet!);
@@ -70,7 +75,7 @@ export class Sailing {
     let best = 1e9; this.near = null; for (const h of st.land.harbors) { const d = hypot2(h.berth.x - s.x, h.berth.z - s.z); if (d < best) { best = d; if (d < 30 + st.ship.len) this.near = h; } }
     const F = g.progress.s.flags, M: Mark[] = []; const tr = g.progress.tracked(); for (const q of g.progress.quests()) { if (q.state !== 'active' && q.state !== 'ready') continue; const main = q.def.id === tr?.def.id, p = this.where(q.def.id); if (p && (main || hypot2(p.x - s.x, p.z - s.z) < 900)) M.push({ ...p, kind: 'quest', label: q.def.name, main }); }
     for (const h of st.land.harbors) M.push({ x: h.berth.x, z: h.berth.z, kind: sameHarbor(h.id, 'home') ? 'home' : 'harbor', label: h.name });
-    const far = sight(g); for (const k of st.region.zones) { const d = hypot2(k.x - s.x, k.z - s.z), known = F['zone:' + k.id] || F['chart:' + k.id]; if (d < k.r || d > far || (k.secret && !(known && secretOpen(k, g.env.s)))) continue; M.push({ x: k.x, z: k.z, kind: 'zone', label: known ? k.name : '？' }); }
+    const far = sight(g); for (const k of st.region.zones) { const d = hypot2(k.x - s.x, k.z - s.z), known = F['zone:' + k.id] || F['chart:' + k.id]; if (d < k.r || d > far || (k.secret && !(known && secretOpen(k, g.env.s)))) continue; M.push({ x: k.x, z: k.z, kind: 'zone', label: known ? k.name : '?' }); }
     for (const e of st.life.ents) if ((e.kind === 'birds' || e.kind === 'bottle' || e.kind === 'crate' || e.kind === 'whale' || e.kind === 'shadow') && hypot2(e.x - s.x, e.z - s.z) < 260 && fadeOf(e) > 0.5) M.push({ x: e.x, z: e.z, kind: e.kind });
     if (this.goal) M.push({ x: this.goal.x, z: this.goal.z, kind: 'pin', label: this.goal.name, main: !tr }); this.marks = M; if (g.progress.rev !== this.rev) { this.rev = g.progress.rev; this.syncFinds(); }
   }
@@ -92,30 +97,30 @@ export class Sailing {
   private nearFind(): Find | null { const s = this.g.sail.s; let b: Find | null = null, bd = 16 + this.g.st.ship.len * 0.6; for (const f of this.finds.values()) { const d = hypot2(f.x - s.x, f.z - s.z); if (d < bd) { bd = d; b = f; } } return b; }
   /** 「只看不钓」：停船、没抛竿，每秒报一次 */
   private watch(dt: number) {
-    const g = this.g; this.watching = null; for (const q of g.progress.quests()) { if (q.state !== 'active') continue; const st = q.def.steps[q.step], goal = st?.goal as Extract<Goal, { g: 'watch' }> | undefined; if (goal?.g !== 'watch' || goal.region !== g.st.region.id || this.zone?.id !== goal.zone) continue; const still = Math.abs(g.sail.s.speed) < 0.6, [a, n] = q.prog[0] ?? [0, goal.sec]; this.watching = { text: still ? `静静看着　${a} / ${n}` : '停下船，别抛竿', k: a / Math.max(1, n) }; if (!still) return; if ((this.watchT += dt) >= 1) { this.watchT -= 1; g.apply(g.progress.arrive({ kind: 'find', id: 'watch:' + goal.zone, v: 1, env: g.env.s })); } return; }
+    const g = this.g; this.watching = null; for (const q of g.progress.quests()) { if (q.state !== 'active') continue; const st = q.def.steps[q.step], goal = st?.goal as Extract<Goal, { g: 'watch' }> | undefined; if (goal?.g !== 'watch' || goal.region !== g.st.region.id || this.zone?.id !== goal.zone) continue; const still = Math.abs(g.sail.s.speed) < 0.6, [a, n] = q.prog[0] ?? [0, goal.sec]; this.watching = { text: still ? T`Just watching. ${a}/${n}` : tr('Stop the boat. Rod down. Just watch.'), k: a / Math.max(1, n) }; if (!still) return; if ((this.watchT += dt) >= 1) { this.watchT -= 1; g.apply(g.progress.arrive({ kind: 'find', id: 'watch:' + goal.zone, v: 1, env: g.env.s })); } return; }
   }
   /** 眼下的任务要去见哪条天物：在它的钓点里（或就在这座港口）才返回 */
   giantAt(harbor?: string): { sp: string; text: string } | null { const g = this.g; for (const q of g.progress.quests()) { if (q.state !== 'active') continue; const st = q.def.steps[q.step], goal = st?.goal; if (goal?.g !== 'giant') continue; const at = st!.at; if (harbor ? !!at?.harbor && sameHarbor(at.harbor, harbor) && (sameHarbor(harbor, 'home') || at.region === g.st.region.id) : !!at?.zone && at.region === g.st.region.id && this.zone?.id === at.zone) return { sp: goal.sp, text: st!.text }; } return null; }
   /** 天物一走，有些事就换了说法。头一回去放它之前，还有这样的事没了结就先问一句 */
   private async farewell(sp: string): Promise<boolean> {
     const g = this.g; if (!LEAVE[sp] || g.progress.s.dex[sp]?.seen) return true; const L = g.progress.quests().filter((q) => { const l = q.def.later; return l?.flag === 'giant_' + sp && (q.state === 'open' || (q.state === 'active' && (!!l.giver || Object.keys(l.steps ?? {}).some((k) => +k >= q.step)))); }); if (!L.length) return true;
-    return (await g.ui.dialog([{ text: LEAVE[sp]! }, { text: `还有事没了结：${L.map((q) => `「${q.def.name}」`).join('')}。`, choices: ['先去了结', '就今天吧'], esc: 0 }])) === 1;
+    return (await g.ui.dialog([{ text: LEAVE[sp]! }, { text: T`You still have things to do here: ${list(L.map((q) => q.def.name))}.`, choices: [tr('Finish those first'), tr('Today is the day')], esc: 0 }])) === 1;
   }
   /** 开战：天物不从抛竿里出来，得自己去说一声 */
   async callGiant(sp: string, place?: () => void) { const g = this.g; if (!(await this.farewell(sp))) return; place?.(); const inst = makeFish(SPECIES_MAP.get(sp)!, this.rng(), { region: g.st.region.id, mood: null }); g.st.pilot.cancel(); g.input.stopGear(); const ck = g.progress.s.checkpoint; g.fightFrom(() => g.angling.start(inst, { skipBite: true, noChain: true, resume: ck && ck.sp === sp ? ck.phase : undefined })); }
   prompts() {
-    const g = this.g, st = g.st, s = g.sail.s, out: { act: string; label: string; key?: string }[] = [], f = this.nearFind(), l = st.life.prompt(); if (f) out.push({ act: 'pick:' + f.key, label: `拾取　${f.name}` }); else if (l) out.push({ act: 'life:' + l.id, label: l.label }); const G = this.giantAt(); if (G) out.unshift({ act: 'giant:' + G.sp, label: G.text }); if (this.near && !f) out.push({ act: 'dock:' + this.near.id, label: `靠港　${this.near.name}` });
+    const g = this.g, st = g.st, s = g.sail.s, out: { act: string; label: string; key?: string }[] = [], f = this.nearFind(), l = st.life.prompt(); if (f) out.push({ act: 'pick:' + f.key, label: T`Pick up: ${f.name}` }); else if (l) out.push({ act: 'life:' + l.id, label: l.label }); const G = this.giantAt(); if (G) out.unshift({ act: 'giant:' + G.sp, label: G.text }); if (this.near && !f) out.push({ act: 'dock:' + this.near.id, label: T`Dock: ${this.near.name}` });
     out.forEach((o, i) => { o.key = 'FHN'[i]; }); // 按次序给键；G 是图鉴，占不得
-    if (st.depthAt(s.x, s.z) > 1 && !this.near) out.push({ act: 'cast', label: '抛竿', key: '空格' }); else if (this.near && st.depthAt(s.x, s.z) > 1.2) out.push({ act: 'cast', label: '抛竿', key: '空格' }); return out;
+    if (st.depthAt(s.x, s.z) > 1 && !this.near) out.push({ act: 'cast', label: tr('Cast|~button'), key: 'Space' }); else if (this.near && st.depthAt(s.x, s.z) > 1.2) out.push({ act: 'cast', label: tr('Cast|~button'), key: 'Space' }); return out;
   }
   private keys() { const g = this.g, P = this.prompts(); for (const [k, ...c] of [['F', 'KeyF', 'Enter'], ['H', 'KeyH'], ['N', 'KeyN']] as const) if (g.input.pressed(...c)) { const a = P.find((p) => p.key === k)?.act; if (a) g.act(a); } if (g.input.pressed('Space')) g.act('cast'); }
   private hud(dt: number) {
-    const g = this.g, s = g.sail.s, st = g.st, tr = g.progress.tracked(), txt = tr ? `${tr.def.name === tr.text ? '' : tr.def.name + '：'}${tr.text}${tr.prog[0] && tr.prog[0][1] > 1 ? `　${tr.prog[0][0]}/${tr.prog[0][1]}` : ''}` : null; if (this.hint && this.hint.until < this.T) this.hint = null;
-    g.ui.sail({ region: st.region, env: g.env.s, speed: s.speed, throttle: s.throttle, x: s.x, z: s.z, yaw: s.yaw, zone: this.zone?.name ?? null, hint: s.hint ?? this.watching?.text ?? (st.pilot.active ? `自己开着　还有 ${Math.round(st.pilot.left)} 米` : null) ?? this.hint?.t ?? this.learn(dt), prompt: this.prompts(), depth: st.depthAt(s.x, s.z), hold: [g.progress.holdUsed(), g.progress.holdMax()], objective: txt, markers: this.marks, day: g.progress.s.day }, dt);
+    const g = this.g, s = g.sail.s, st = g.st, q = g.progress.tracked(), txt = q ? objective(q.def.name, q.text, q.prog[0]) : null; if (this.hint && this.hint.until < this.T) this.hint = null;
+    g.ui.sail({ region: st.region, env: g.env.s, speed: s.speed, throttle: s.throttle, x: s.x, z: s.z, yaw: s.yaw, zone: this.zone?.name ?? null, hint: s.hint ?? this.watching?.text ?? (st.pilot.active ? T`Steering itself. ${depthText(st.pilot.left)} to go` : null) ?? this.hint?.t ?? this.learn(dt), prompt: this.prompts(), depth: st.depthAt(s.x, s.z), hold: [g.progress.holdUsed(), g.progress.holdMax()], objective: txt, markers: this.marks, day: g.progress.s.day }, dt);
   }
   /** 头一回掌舵：键位亮到船真开起来、也转过弯为止 */
   private learnT = 0;
-  private learn(dt: number) { const g = this.g; if (g.story.seen('helm')) return null; if (Math.abs(g.sail.s.speed) > 1.5 && (this.learnT += dt * (Math.abs(g.sail.s.steer) > 0.3 ? 4 : 1)) > 12) g.story.first('helm'); return g.ui.isTouch ? `推「帆」开船　${g.ui.settings.lefty ? '右' : '左'}边按住拖动转舵` : 'W S 进退　A D 转舵'; }
+  private learn(dt: number) { const g = this.g; if (g.story.seen('helm')) return null; if (Math.abs(g.sail.s.speed) > 1.5 && (this.learnT += dt * (Math.abs(g.sail.s.steer) > 0.3 ? 4 : 1)) > 12) g.story.first('helm'); return g.ui.isTouch ? (g.ui.settings.lefty ? tr('Push the throttle to go. Drag on the right side to steer.') : tr('Push the throttle to go. Drag on the left side to steer.')) : T`Speed: ${keyName('up')} and ${keyName('down')}. Steer: ${keyName('left')} and ${keyName('right')}.`; }
   act(a: string): boolean {
     const g = this.g, [k, ...rest] = a.split(':'), v = rest.join(':'); switch (k) {
       case 'cast': g.toCast(); return true;
@@ -123,10 +128,10 @@ export class Sailing {
       case 'giant': void this.callGiant(v); return true;
       case 'life': { const e = g.st.life.ents.find((x) => x.id === +v); if (e) this.take(e); return true; }
       case 'dock': { const h = g.st.land.harbors.find((x) => x.id === v); if (!h) return false; if (hypot2(h.berth.x - g.sail.s.x, h.berth.z - g.sail.s.z) < 60 + g.st.ship.len) g.enterHarbor(v); else this.go(h.berth.x, h.berth.z, h.name, v); return true; }
-      case 'goto': { const [x, z] = v.split(',').map(Number); this.go(x!, z!, zoneAt(g.st.region, x!, z!, undefined, true)?.name ?? '那边'); return true; }
+      case 'goto': { const [x, z] = v.split(',').map(Number); this.go(x!, z!, zoneAt(g.st.region, x!, z!, undefined, true)?.name ?? ''); return true; }
     } return false;
   }
-  go(x: number, z: number, name: string, dock?: string) { const g = this.g, r = g.st.pilot.goto(g.sail.s, x, z, dock ? 20 : 26); if (!r) { g.ui.toast('船过不去那里', 'bad'); return; } this.goal = { x, z, name }; this.arriving = dock ?? null; g.ui.toast(`往${name}去`, 'good'); }
+  go(x: number, z: number, name: string, dock?: string) { const g = this.g, r = g.st.pilot.goto(g.sail.s, x, z, dock ? 20 : 26); if (!r) { g.ui.toast(tr("The boat can't get there."), 'bad'); return; } this.goal = { x, z, name }; this.arriving = dock ?? null; g.ui.toast(name ? T`On our way to ${name}.` : tr('On our way.'), 'good'); }
 
   // ───── 奇遇 ─────
   private ctx(): EncCtx { const g = this.g, s = g.progress.s; return { region: g.st.region, env: g.env.s, flags: s.flags, lv: s.lv, day: s.day }; }
@@ -138,14 +143,14 @@ export class Sailing {
     if (e.kind === 'crate') g.apply(g.progress.arrive({ kind: 'find', id: 'crate' })); if (e.kind === 'mirage') { const n = g.progress.s.flags.mirage_n ?? 0; if (g.story.first('first_mirage')) g.story.talk('first_mirage', { always: true }); else g.story.talk('mirage_' + ((n % 5) + 1), { always: true }); g.story.flag('mirage_n', n + 1); g.story.push(() => { const fs = g.progress.s as { fogShop?: boolean }; fs.fogShop = true; void g.closed().then(() => { delete fs.fogShop; }); g.ui.open('gear', { at: 'mirage' }); }); return; }
     if (e.kind === 'bottle' || e.kind === 'crate') { const o = openFind(e.kind, this.ctx(), this.rng()); g.story.push(() => ('enc' in o ? this.run(o.enc) : this.settle(o.out))); return; } const n = pickEncounter(e.kind, this.ctx(), this.rng()); if (n) g.story.push(() => this.run(n)); else g.apply(g.progress.run({ c: 'gain', xp: 4 + g.progress.s.lv * 3 }));
   }
-  private async letter(b: Bottle) { const g = this.g; g.audio.play('ui.page'); await g.ui.dialog(b.text.split('\n').map((t, i) => ({ text: i ? t : `「${b.title}」　${t}` }))); g.apply(g.progress.arrive({ kind: 'find', id: 'bottle:' + b.id })); void bottleFlag; }
+  private async letter(b: Bottle) { const g = this.g; g.audio.play('ui.page'); await g.ui.dialog(b.text.split('\n').filter(Boolean).map((text) => ({ text, title: b.title }))); g.apply(g.progress.arrive({ kind: 'find', id: 'bottle:' + b.id })); void bottleFlag; }
   async run(e: Encounter): Promise<void> {
     const g = this.g, c = this.ctx(), offs = e.choices.map((x) => blocked(x, g.progress.s)), i = await g.ui.dialog(e.text.map((t, k) => ({ text: t, title: e.title, ...(k === e.text.length - 1 ? { choices: e.choices.map((x) => x.text), offs } : {}) }))); await this.settle(resolve(e, i, c, this.rng()));
   }
   async settle(r: EncResult): Promise<void> {
     const g = this.g; if (r.text) await g.ui.dialog([{ text: r.text }]); const baits: Record<string, number> = {}; if (r.bait) { const t = r.bait.tag, tier = 1 + Math.floor(g.st.region.order * 0.9), pool = BAITS.filter((b) => b.tier <= tier + 1 && b.price && !b.reusable && (t === '*' || b.tags.includes(t))).sort((a, b) => b.tier - a.tier); const b = pool[Math.floor(Math.random() * Math.min(3, pool.length))]; if (b) baits[b.id] = r.bait.n; }
     if (r.hours) { g.env.skipTo((g.env.s.clock ?? g.env.s.time) + r.hours); g.st.sky.settle(); } g.apply(g.progress.run({ c: 'gain', coin: r.coin || undefined, xp: r.xp || undefined, pearl: r.pearl || undefined, mats: r.mats, baits, flags: r.flags, hours: r.hours || undefined }));
-    if (r.weather) g.env.setWeather(r.weather.id, r.weather.sec); const s = g.sail.s; if (r.boost) g.st.life.addBoost({ x: s.x, z: s.z, r: 220, sec: r.boost.sec, mul: r.boost.mul }); if (r.buff) { g.addBuff(r.buff.name, r.buff.min * 60, r.buff.mods); g.ui.toast(r.buff.name, 'gold'); } if (r.reveal) { const z = g.st.region.zones.find((k) => k.id === r.reveal); g.ui.toast(`海图上多了一处：${z?.name ?? ''}`, 'gold'); } if (r.spawn) { const a = Math.random() * 6.28; g.st.life.spawn(r.spawn, s.x + Math.cos(a) * 60, s.z + Math.sin(a) * 60); }
+    if (r.weather) g.env.setWeather(r.weather.id, r.weather.sec); const s = g.sail.s; if (r.boost) g.st.life.addBoost({ x: s.x, z: s.z, r: 220, sec: r.boost.sec, mul: r.boost.mul }); if (r.buff) { g.addBuff(r.buff.name, r.buff.min * 60, r.buff.mods); g.ui.toast(r.buff.name, 'gold'); } if (r.reveal) { const z = g.st.region.zones.find((k) => k.id === r.reveal); g.ui.toast(T`New on your Tour map: ${z?.name ?? ''}`, 'gold'); } if (r.spawn) { const a = Math.random() * 6.28; g.st.life.spawn(r.spawn, s.x + Math.cos(a) * 60, s.z + Math.sin(a) * 60); }
     if (r.fight) { const f = r.fight; g.story.push(() => { g.fightFrom(() => g.angling.start(f, { skipBite: false })); }); return; } if (r.next) await this.run(r.next); g.save('event');
   }
 }

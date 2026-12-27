@@ -14,13 +14,13 @@ export interface FishUniforms {
   uT0: { value: THREE.Texture | null }; uT1: { value: THREE.Texture | null }; /** 鳐翼：振幅、纵向波数、相位、半翼展 */ uWi: { value: THREE.Vector4 }; uTile: { value: THREE.Texture | null }; uFxT: { value: THREE.Texture | null };
   uGlowA: { value: THREE.Vector4 }; uGlowB: { value: THREE.Vector4 }; /** 虹彩、透明、细节法线、湿滑 */ uLk: { value: THREE.Vector4 }; uEdge: { value: THREE.Vector4 };
   /** 冰、电、火、影 */ uFa: { value: THREE.Vector4 }; /** 辉光、金、灵、受击 */ uFb: { value: THREE.Vector4 }; uFade: { value: number }; /** 大鱼的近看细节：强度、贴图倍率 */ uBig: { value: THREE.Vector4 };
-  /** 会动的发光花纹，见 neon.glsl.ts */ uNe: { value: THREE.Vector4 }; uNeC: { value: THREE.Vector4 }; uNeR: { value: THREE.Vector4 };
+  /** 会动的发光花纹，见 neon.glsl.ts */ uNe: { value: THREE.Vector4 }; uNeC: { value: THREE.Vector4 }; uNeR: { value: THREE.Vector4 }; /** 珠光的两头 */ uIrA: { value: THREE.Vector3 }; uIrB: { value: THREE.Vector3 };
   /** 鱼群尾摆：振幅头、尾、波数。每条的相位 / 幅度 / 弯曲 / 明暗在 aI */ uSch: { value: THREE.Vector4 };
 }
 export const makeUniforms = (tile: TileKind): FishUniforms => ({
   uSpA: { value: Array.from({ length: NODES }, (_, i) => new THREE.Vector4(0, 0, i / (NODES - 1) - 0.5, 0)) }, uSpB: { value: Array.from({ length: NODES }, () => new THREE.Vector4(0, 0, 1, 1)) },
   uPh: { value: v4() }, uPec: { value: v4() }, uMo: { value: v4() }, uHi: { value: new THREE.Vector4(0, -0.4, 1, 1) }, uWi: { value: v4() }, uT0: { value: null }, uT1: { value: null }, uTile: { value: scaleTile(tile) }, uFxT: { value: fxTile() },
-  uGlowA: { value: v4() }, uGlowB: { value: v4() }, uLk: { value: v4() }, uEdge: { value: v4() }, uFa: { value: v4() }, uFb: { value: v4() }, uFade: { value: 1 }, uBig: { value: v4() }, uSch: { value: v4() }, uNe: { value: v4() }, uNeC: { value: v4() }, uNeR: { value: new THREE.Vector4(0, 1, 0.8, 0.2) },
+  uGlowA: { value: v4() }, uGlowB: { value: v4() }, uLk: { value: v4() }, uEdge: { value: v4() }, uFa: { value: v4() }, uFb: { value: v4() }, uFade: { value: 1 }, uBig: { value: v4() }, uSch: { value: v4() }, uNe: { value: v4() }, uNeC: { value: v4() }, uNeR: { value: new THREE.Vector4(0, 1, 0.8, 0.2) }, uIrA: { value: new THREE.Vector3(1, 1, 1) }, uIrB: { value: new THREE.Vector3(1, 1, 1) },
 });
 const VPARS = /* glsl */ `
 attribute vec4 aA, aB, aD;
@@ -95,13 +95,16 @@ varying float vTint;
 vec3 fEmit = vec3(0.0); float fMetal = 0.0, fAlpha = 1.0, fThin = 0.0; vec4 fT1, fTl; vec2 fBn = vec2(0.0);
 mat3 fTbn(vec3 e, vec3 N, vec2 u) { vec3 q0 = dFdx(e), q1 = dFdy(e); vec2 s0 = dFdx(u), s1 = dFdy(u); vec3 a = cross(q1, N), b = cross(N, q0), T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float d = max(dot(T, T), dot(B, B)); return mat3(T * (d > 0.0 ? inversesqrt(d) : 0.0), B * (d > 0.0 ? inversesqrt(d) : 0.0), N); }
 float bigH(vec2 u) { vec3 a = texture2D(uFxT, u).rgb, b = texture2D(uFxT, u.yx * 2.9 + 0.37).rgb; return a.g * 0.5 - a.b * 0.34 - b.r * 0.2 + b.g * 0.26; }
+uniform vec3 uIrA, uIrB;
 vec3 hueRot(vec3 c, float a) { float k = cos(a); return max(c * k + cross(vec3(0.57735), c) * sin(a) + 0.57735 * dot(vec3(0.57735), c) * (1.0 - k), 0.0); }
 ${NEON}`;
 const FRAG = /* glsl */ `
 #ifdef FISH_STUDIO
+#define DAY_0 0.55
 #define DAY_K 0.0
 #else
-#define DAY_K 1.7
+#define DAY_0 1.0
+#define DAY_K 1.2
 #endif
 vec4 t0 = texture2D(uT0, vFuv); fT1 = texture2D(uT1, vFuv); fTl = texture2D(uTile, vFd.xy); vec3 alb = t0.rgb * t0.rgb;
 bool isFin = abs(vFd.w - 1.0) < 0.5 || vFd.w > 2.5; roughnessFactor = fT1.b; fMetal = isFin ? 0.0 : fT1.a; fAlpha = isFin ? fT1.a : 1.0; fThin = isFin ? 1.0 : uLk.y;
@@ -113,7 +116,7 @@ if (uBig.x > 0.0 && !isFin && abs(vFd.x) + abs(vFd.y) > 1e-4) { // 几十米长�
 #ifdef USE_INSTANCING
 alb *= 0.82 + 0.36 * vTint;
 #endif
-{ float day = 1.0 + DAY_K * clamp(dot(uSunCol, vec3(0.12, 0.16, 0.05)) * smoothstep(-0.05, 0.4, uSunDir.y), 0.0, 1.0), beat = 0.8 + 0.35 * bandAt(fract(vFade.y * 0.95 + 0.02)), up = 1.0 + 1.4 * uFb.x;
+{ float day = DAY_0 + DAY_K * clamp(dot(uSunCol, vec3(0.12, 0.16, 0.05)) * smoothstep(-0.05, 0.4, uSunDir.y), 0.0, 1.0), beat = 0.8 + 0.35 * bandAt(fract(vFade.y * 0.95 + 0.02)), up = 1.0 + 1.4 * uFb.x;
   vec3 gA = uGlowA.rgb * (uGlowA.a * day * beat * up); fEmit = (abs(vFd.w - 2.0) < 0.5 ? uGlowB.rgb * (uGlowB.a * day) : gA) * t0.a;
   if (uNe.x > 0.5 && !isFin && vFade.z > 0.99) { float v_ = fract(vFd.y / uNe.w), y_ = 2.0 * min(v_, 1.0 - v_); vec3 q_ = uNe.x < 1.5 ? neonEq(vFade.y, y_, uFb.x) : neonWave(vFade.y, y_, uFb.x);
     alb = mix(alb, alb * 0.5 + uGlowA.rgb * 0.02, q_.z * 0.55 * uNe.z); alb = mix(alb, uNeC.rgb * 0.2 + alb * 0.1, q_.y * uNe.z * 0.75); alb = mix(alb, uNeC.rgb, q_.x * uNe.z); fMetal *= 1.0 - 0.8 * q_.x; fEmit += gA * (q_.x + 0.07 * q_.y); } }
@@ -134,7 +137,7 @@ const FNORM = /* glsl */ `
   vec2 nn = (fT1.rg * 2.0 - 1.0) + (fTl.rg * 2.0 - 1.0) * vFd.z * uLk.z * 1.1 + fBn; normal = normalize(tb * vec3(nn, sqrt(max(0.05, 1.0 - dot(nn, nn)))));
   vec3 V = normalize(vViewPosition); float nv = clamp(dot(normal, V), 0.0, 1.0);
   if (uLk.x > 0.0) { float a = sin(nv * 4.6 + (fTl.a - 0.5) * 1.7 * vFd.z + vFade.y * 5.2) * 0.7, k = uLk.x * (isFin ? 0.5 : 1.0) * (1.0 - max(uFa.x, uFb.y) * 0.9); vec3 c = hueRot(diffuseColor.rgb, a); // 虹彩：掠射角偏得多，每片鳞各偏一点
-    c *= 1.0 + 0.35 * abs(a); diffuseColor.rgb = mix(diffuseColor.rgb, c, k); metalnessFactor = mix(metalnessFactor, max(metalnessFactor, 0.5), k * 0.55); }
+    float hi_ = max(max(c.r, c.g), c.b), gy = 1.0 - (hi_ - min(min(c.r, c.g), c.b)) / max(hi_, 1e-3); c = mix(c, hi_ * mix(uIrA, uIrB, 0.5 + 0.7 * a), gy * gy * 0.85); c *= 1.0 + 0.35 * abs(a); diffuseColor.rgb = mix(diffuseColor.rgb, c, k); metalnessFactor = mix(metalnessFactor, max(metalnessFactor, 0.5), k * 0.55); }
   roughnessFactor = max(0.05, roughnessFactor * mix(1.0, 0.72, uLk.w)); }`;
 const FEMIT = /* glsl */ `
 { vec3 V = normalize(vViewPosition), L = (viewMatrix * vec4(uSunDir, 0.0)).xyz; float rim = pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 3.0);

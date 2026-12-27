@@ -1,6 +1,7 @@
-// 玄英：霜门最高的那座冰山，翻过身来是一条鲸。
+// Whiteout：Aurora Shelf 最高的那座冰山，翻过身来是一条鲸。
 // 一段「裂缝」线下在冰壁的缝里，霜顺着线爬，崖一块块塌进海；二段「歌停」它侧过半身，船会被冻住，要把歌接上；三段「翻身」每解开一圈，山就真的转一点，直到眼睛转到你面前。
 // 山不动，船动：钩点钉在冰壁上（ANCHOR），收线拉近的是船。身体头朝 -z、背朝 +y；broll=1.2π 时肚皮连着冰峰朝天，转到 2π 背朝天；山往外倒，眼睛从水里升上来。船总在身体的世界右侧。
+import { t as tr } from '../../i18n';
 import type { FightModule } from '../fight/api';
 import { REGIONS } from '../../data/regions';
 import { clamp } from '../../core/math';
@@ -14,12 +15,12 @@ export const ANCHOR: number[][] = [[44, -22, -86], [-86, -28], [-118, -146, -168
 /** 眼睛的局部坐标 */
 export const XY_EYE: [number, number, number] = [84, 46, -200];
 const PI = Math.PI, NAMES: Names = {
-  frostline: ['霜上线', '快速画圈，把冰碴子抖掉。'], roll: ['冰壁自转', '反着它的旋向画圈，一圈一圈解开。'], twist: ['翻身', '盯住旋向，它一变你就变。'], wavewall: ['崩崖', '冰崖塌下来了，船头对准浪。'], wallcling: ['冻住的钩', '绷紧弦，稳着节奏连顿，把冰敲开。'], armor: ['破冰', '船冻住了。绷着弦，按节拍一下一下敲。'],
-  song: ['接歌', '它把音忘了。收放之间替它稳住。'], glide: ['长调', '跟着它慢慢收、慢慢放。'], pulse: ['心跳', '跟着心跳顿竿。'], sounding: ['沉山', '抬竿收线，别让它沉回去。'], deadweight: ['压舱', '上下抽提，一点点把它撬起来。'], chord: ['鲸歌三叠', '一个个对上去。'], listen: ['听冰', '冰在响。什么都别动。'],
+  frostline: [tr('Frosty Line'), tr('Spin it off!')], roll: [tr('Iceberg Roll'), tr('Circle against it.')], twist: [tr('Rolls Over'), tr('Watch it turn!')], wavewall: [tr('Falling Cliff'), tr('Face the wave.')], wallcling: [tr('Frozen Hook'), tr('Strike, strike, strike!')], armor: [tr('Frozen Boat'), tr('Strike the beat!')],
+  song: [tr('Fill In'), tr('Hold its note.')], glide: [tr('Long Note'), tr('Slide with it.')], pulse: [tr('Heartbeat'), tr('Strike the beat.')], sounding: [tr('Sinking Mountain'), tr('Lean up. Reel!')], deadweight: [tr('Dead Weight'), tr('Up, down, repeat.')], chord: [tr('Whale Trio'), tr('One by one.')], listen: [tr('Creaking Ice'), tr('Hands off!')],
 };
 const anchor = (g: Giant, z: number, out = XY.out) => { const d = g.d, [fx, fz] = fwd(d.byaw!), [rx, rz] = right(d.byaw!); return [d.bx! - fx * z + rx * out, d.bz! - fz * z + rz * out] as const; };
 const home = (g: Giant) => { const [rx, rz] = right(g.d.byaw!); return Math.atan2(rx, rz); }; // 从船看向冰壁的朝向角
-const icy = (g: Giant) => { g.say('船冻住了', 5); g.emit('freeze'); g.play({ id: 'armor', p: { n: 4, gap: 0.62 } }); rename(g, NAMES); };
+const icy = (g: Giant) => { g.say(tr('Boat frozen!'), 5); g.emit('freeze'); g.play({ id: 'armor', p: { n: 4, gap: 0.62 } }); rename(g, NAMES); };
 
 const DEF: GiantDef = {
   id: 'whiteout', stam: 2, hurt: 0.76,
@@ -31,15 +32,15 @@ const DEF: GiantDef = {
     d.sx = near ? isle.x : d.cx! - rx * 90; d.sz = near ? isle.z : d.cz! - rz * 90; d.bx = d.sx; d.bz = d.sz; S.hx = -Math.sin(beta); S.hz = -Math.cos(beta);
   },
   phases: [
-    { share: 0.32, gap: [2.6, 4.2], parts: ['缝一', '缝二', '缝三'].map((id) => ({ id, r: 8 })),
-      enter(g) { g.busy = 9; g.d.drift = 1; g.emit('drift'); g.after(3, () => g.say('那座山，动了', 5)); g.after(8.5, () => g.emit('crack', 0)); },
+    { share: 0.32, gap: [2.6, 4.2], parts: ['crack1', 'crack2', 'crack3'].map((id) => ({ id, r: 8 })),
+      enter(g) { g.busy = 9; g.d.drift = 1; g.emit('drift'); g.after(3, () => g.say(tr('The mountain moved.'), 5)); g.after(8.5, () => g.emit('crack', 0)); },
       step(g, dt) {
         base(g, dt, 1.2 + 0.07 * ((g.pi + 1 - g.left) / 3), -34); sway(g, { dist: 24, depth: -2, amp: 1, om: 0.4, home: home(g) });
         if (deal(g, dt, [{ id: 'frostline', w: 3, p: { turns: 3 } }, { id: 'roll', w: 2, p: { turns: 3 } }, { id: 'wallcling', w: 2, p: { n: 4, gap: 0.5 } }, { id: 'wavewall', w: 2, cd: 26 }, { id: 'listen', w: 0.8, cd: 30 }, { id: 'frostline', then: ['roll'], w: 1, p: { turns: 2 }, cd: 30 }], NAMES) && g.move!.id === 'wavewall') calve(g);
       },
       judged(g, e) { reward(g, e, { unwind: 0.18, pluck: 0.18, steer: 0.13, still: 0.1 }); if (e.tech === 'unwind' && e.grade !== 'miss') g.d.turn! += 0.012 * PI; }, broke(g, i) { g.busy = 5.5; g.emit('crack', i + 1); calve(g); g.d.hz = ANCHOR[0]![Math.min(2, i + 1)]!; } },
-    { share: 0.32, gap: [2.6, 4], parts: ['歌一', '歌二'].map((id) => ({ id, r: 8 })),
-      enter(g) { Object.assign(g.d, { hz: ANCHOR[1]![0]!, frost: 0, drift: 0 }); g.busy = 10; g.d.heave = 1; g.emit('hush'); g.after(4, () => g.emit('heave')); g.after(7, () => g.say('替它把调子接上', 6)); },
+    { share: 0.32, gap: [2.6, 4], parts: ['song1', 'song2'].map((id) => ({ id, r: 8 })),
+      enter(g) { Object.assign(g.d, { hz: ANCHOR[1]![0]!, frost: 0, drift: 0 }); g.busy = 10; g.d.heave = 1; g.emit('hush'); g.after(4, () => g.emit('heave')); g.after(7, () => g.say(tr('Finish its song!'), 6)); },
       step(g, dt) {
         const d = g.d; base(g, dt, 1.32 + 0.28 * ((g.pi + 1 - g.left) / 2), -22); d.ice = to(d.ice!, 0.55, 0.12, dt); d.pier = step(d.pier!, 0.7, 0.05, dt); sway(g, { dist: 23, depth: -2, amp: 0.8, om: 0.35, home: home(g) });
         if (g.busy > 0 || g.rel >= 0) return; const m = g.move, stuck = d.stuck === 1; if (!stuck) d.frost = clamp(d.frost! + dt * (m?.tech === 'tune' ? 0.004 : 0.017));
@@ -51,7 +52,7 @@ const DEF: GiantDef = {
         if (d.stuck === 1 && e.tech === 'pluck') { if (ok) { d.stuck = 0; d.frost = 0; g.emit('icebreak'); g.S.heal(4); } else { d.again = g.t + 1.2; } }
       },
       broke(g, i) { g.busy = 5.5; g.d.frost = 0; g.d.stuck = 0; g.emit('answer', i + 1); g.d.hz = ANCHOR[1]![Math.min(1, i + 1)]!; } },
-    { share: 0.36, gap: [2.2, 3.8], parts: ['转一', '转二', '转三'].map((id) => ({ id, r: 9 })),
+    { share: 0.36, gap: [2.2, 3.8], parts: ['turn1', 'turn2', 'turn3'].map((id) => ({ id, r: 9 })),
       enter(g) { Object.assign(g.d, { hz: ANCHOR[2]![0]!, frost: 0, stuck: 0, drift: 0, pier: 1 }); g.busy = 10; g.d.heave = 1; g.emit('heave'); g.after(5.5, () => { g.emit('eye'); }); },
       step(g, dt) {
         const d = g.d; base(g, dt, 1.72 + 0.24 * ((g.pi + 1 - g.left) / 3), -8); d.ice = to(d.ice!, 0.12, 0.1, dt); if (g.t > 5) d.eye = step(d.eye!, 1, 0.14, dt); sway(g, { dist: 25, depth: -2.2, amp: 1.1, om: 0.4, home: home(g) });

@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import type { RGB } from '../../core/types';
 import { hash } from '../../core/rng';
-import { GM, K, Mesher, circ, curve, hex, mixc, mulc, paint, rect, xf, type Paint, type V3 } from './geo';
-import { C, GL, MT, PL, PT, RB } from './kit';
+import { GM, K, Mesher, circ, curve, hex, mixc, paint, rect, xf, type Paint, type V3 } from './geo';
+import { C, GL, MT, PL, PT } from './kit';
 import { cell } from './art';
 
 /** 后手、轮座、前手离竿尾的距离 */
@@ -91,7 +91,7 @@ function rodMesh(id: string, o: RodStyle, line: RGB, det: number): { m: Mesher; 
   const guides = [1.36, 1.72, 2.06, 2.38, 2.67, 2.93, 3.16].map((s) => (s * o.L) / 3.35); guides.forEach((s, i) => { const r = o.r(s), g = 0.021 - i * 0.0019; m.use(o.glow && i % 2 === 0 ? GL(o.glow, 0.3, GM.LEAD) : PL(i % 2 ? o.guard : o.edge, 0.35, 0.8)); m.tube([[0, 0, -s + 0.03], [0, 0, -s - 0.03]], r + 0.0022, 8); m.use(MT(o.metal, 0.18)); m.tube(Array.from({ length: 13 }, (_, k): V3 => [Math.cos((k / 12) * 6.2832) * g, -r - g * 1.05 + Math.sin((k / 12) * 6.2832) * g, -s]), 0.0026, 5, { closed: true, up: [0, 0, 1] }); });
   m.use(MT(o.metal, 0.18)); m.tube(Array.from({ length: 11 }, (_, k): V3 => [Math.cos((k / 10) * 6.2832) * 0.008, -0.004 + Math.sin((k / 10) * 6.2832) * 0.008, -o.L]), 0.0022, 5, { closed: true, up: [0, 0, 1] }); m.use(GL(o.glow ?? o.tip, 0.4, GM.LEAD)); m.with(xf(0, 0.006, -o.L), () => m.ball(0.0085, 0.0085, 0.013, 7, 5));
   // 轮脚
-  m.use(MT(o.metal, 0.25)); m.with(xf(0, -0.024, -ROD.reel), () => m.rbox(0.024, 0.012, 0.16, 0.004)); void RB; void mulc; m.bakeAO(0.012, 0.05); return { m, guides, jack };
+  m.use(MT(o.metal, 0.25)); m.with(xf(0, -0.024, -ROD.reel), () => m.rbox(0.024, 0.012, 0.16, 0.004)); m.bakeAO(0.012, 0.05); return { m, guides, jack };
 }
 const mid = (a: V3, b: V3): V3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 /** 轮：两片撞色辐轮夹着绕线的鼓，右侧摇柄。看着像一对小唱片 */

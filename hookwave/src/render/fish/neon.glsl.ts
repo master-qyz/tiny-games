@@ -17,6 +17,6 @@ vec3 neonWave(float s, float y, float lift) {
   float u = (s - uNeR.x) / (uNeR.y - uNeR.x), c = (uNeR.z + uNeR.w) * 0.5, H = abs(uNeR.z - uNeR.w) * 0.5, e = smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.86, u), ph = u * uNe.y * 6.28318, lit = 0.0, dim = 0.0, aa = fwidth(y) * 0.8;
   float amp = H * e * clamp(0.3 + 0.42 * bandAt(u) + lift * 0.3, 0.0, 0.95);
   for (int k = 0; k < 3; k++) { float q = float(k), p = ph + q * 0.7 - uTime * (1.9 - q * 0.35) - uNeC.w, a = amp * (1.0 - 0.27 * q), m_ = 0.68 + 0.32 * sin(p * 0.37 + 1.0), f = sin(p) * m_, g = a * m_ * uNe.y * 6.28318 * cos(p) / (uNeR.y - uNeR.x); // 一条正弦、幅度慢慢起伏：叠高次谐波会变成闪电
-    float d = abs(y - c - a * f) / sqrt(1.0 + g * g * 0.05), w = (k == 0 ? 0.042 : 0.015), t = bump01(d, w, max(aa, w * 0.35)) * min(1.0, w / max(aa, 1e-4)); if (k == 0) lit = t; else dim = max(dim, t * (0.75 - 0.2 * q)); }
+    float d = abs(y - c - a * f) / sqrt(1.0 + g * g * uBig.z), w = (k == 0 ? 0.042 : 0.015), t = bump01(d, w, max(aa, w * 0.35)) * min(1.0, w / max(aa, 1e-4)); if (k == 0) lit = t; else dim = max(dim, t * (0.75 - 0.2 * q)); }
   float in_ = step(0.0, u) * step(u, 1.0); return vec3(lit * in_, dim * (1.0 - lit) * in_, e * smoothstep(H * 1.25, H * 0.5, abs(y - c)));
 }`;

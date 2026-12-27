@@ -12,6 +12,9 @@ import { build } from './deps';
 import { baseValue, fishValue } from './economy';
 import type { Cost, ShopItem } from './api';
 import type { Core } from './core';
+import { T, t } from '../../i18n';
+
+const MAT_DESC: Partial<Record<MatId, string>> = { wood: t('Boats and houses eat this stuff.'), iron: t('For hooks, engines and anything else that goes clang.'), silk: t('Light, strong and impossible to put away neatly.') };
 
 export function market(c: Core): { hot: Clan; cold: Clan } {
   const pool = [...new Set(c.s.unlocked.flatMap((r) => speciesIn(r).map((s) => s.clan)))], g = c.dayRng('market'); if (!pool.length) return { hot: 'silver', cold: 'jelly' };
@@ -43,20 +46,20 @@ export function shelf(c: Core): ShopItem[] {
   for (const g of sale) if (g.tier >= def.gear[0] && g.tier <= def.gear[1] && g.rarity <= 3) push({ id: g.id, kind: 'gear', name: g.name, desc: g.desc, cost: gearCost(g.price!), owned: !!s.gear[g.id] });
   const baitTop = Math.max(home ? c.fx('baitTier') : 0, ord + 2);
   for (const b of r.baits.values()) if (b.price && b.tier <= baitTop && (home || b.tier >= ord - 1)) push({ id: b.id, kind: 'bait', name: b.name, desc: b.desc, cost: { coin: b.price } });
-  for (const m of MAT_STOCK) push({ id: m.id, kind: 'mat', name: c.matName(m.id), desc: '修船盖房都要它。', cost: { coin: Math.round(m.coin * def.mat) }, left: m.n });
-  const mk = c.fx('matShop'); if (mk >= 2) for (const x of mk >= 3 ? s.unlocked : [rg]) push({ id: `core:${x}`, kind: 'mat', name: c.matName(`core:${x}`), desc: `${REGIONS[x].name}的海气凝成的一点光。`, cost: { coin: corePrice(x) }, left: 3 });
+  for (const m of MAT_STOCK) push({ id: m.id, kind: 'mat', name: c.matName(m.id), desc: MAT_DESC[m.id]!, cost: { coin: Math.round(m.coin * def.mat) }, left: m.n });
+  const mk = c.fx('matShop'); if (mk >= 2) for (const x of mk >= 3 ? s.unlocked : [rg]) push({ id: `core:${x}`, kind: 'mat', name: c.matName(`core:${x}`), desc: T`A lump of pure ${REGIONS[x].name}, still humming. The good stuff is built with it.`, cost: { coin: corePrice(x) }, left: 3 });
   for (const p of PAINTS) if (!p.token && p.id !== 'plain') push({ id: p.id, kind: 'paint', name: p.name, desc: p.desc, cost: { coin: p.coin, pearl: p.pearl }, owned: s.paints.includes(p.id) });
   for (const x of SPECIALS) if (!x.token && s.lv >= x.lv && (!x.region || x.region === rg)) push({ id: x.id, kind: 'special', name: x.name, desc: x.desc, cost: { coin: x.coin, pearl: x.pearl }, owned: x.once && !!s.flags['own:' + x.id], left: x.once ? undefined : 2 });
   // 今日特供：打折的器、越级的饵、成捆的料、偶尔一颗珠
   const g = c.dayRng('shop:' + rg), n = c.fx('shopSlots');
   const good = sale.filter((x) => x.tier >= def.gear[0] && x.tier <= def.gear[1] + 1 && x.rarity >= 2 && !s.gear[x.id]), rare = [...r.baits.values()].filter((b) => b.price && b.tier > baitTop && b.tier <= baitTop + 2 && isOpen('rarebait', s.lv));
-  for (let i = 0, t = 0; i < n && t < 30; t++) {
+  for (let i = 0, k = 0; i < n && k < 30; k++) {
     const roll = g.next(), was = out.filter((x) => x.today).length;
     if (roll < 0.34 && good.length) { const x = g.pick(good), k = x.tier > def.gear[1] ? 1.25 : g.pick([0.75, 0.8, 0.85]); const at = out.findIndex((o) => o.id === x.id); if (at >= 0 && out[at]!.today) continue; const it: ShopItem = { id: x.id, kind: 'gear', name: x.name, desc: x.desc, cost: gearCost(x.price! * k), today: true, left: Math.max(0, 1 - bought(c, x.id)) }; if (at >= 0) out[at] = it; else out.push(it); }
     else if (roll < 0.52 && rare.length) { const b = g.pick(rare); push({ id: b.id, kind: 'bait', name: b.name, desc: b.desc, cost: { coin: Math.round(b.price! * 1.15) }, today: true, left: 12 }); }
-    else if (roll < 0.76) { const x = g.pick(s.unlocked); push({ id: `core:${x}`, kind: 'mat', name: c.matName(`core:${x}`), desc: `${REGIONS[x].name}的海气凝成的一点光。`, cost: { coin: Math.round(corePrice(x) * 0.85) }, today: true, left: 2 }); }
-    else if (roll < 0.95) { const cl = g.pick([...new Set(speciesIn(rg).map((q) => q.clan))].concat('silver')), id: MatId = `scale:${cl}`; push({ id, kind: 'mat', name: c.matName(id), desc: `${CLANS[cl].name}一族身上最硬的几片。`, cost: { coin: Math.round((baseValue(2, REGION_G[rg]) * 0.5) / 5) * 5 || 5 }, today: true, left: 8 }); }
-    else if (s.lv >= 10) push({ id: 'pearl', kind: 'mat', name: '珍珠', desc: '蚌自己不知道它值多少。', cost: { coin: Math.round((baseValue(6, REGION_G[rg]) * 2.4) / 10) * 10 }, today: true, left: 1 });
+    else if (roll < 0.76) { const x = g.pick(s.unlocked); push({ id: `core:${x}`, kind: 'mat', name: c.matName(`core:${x}`), desc: T`A lump of pure ${REGIONS[x].name}, still humming. The good stuff is built with it.`, cost: { coin: Math.round(corePrice(x) * 0.85) }, today: true, left: 2 }); }
+    else if (roll < 0.95) { const cl = g.pick([...new Set(speciesIn(rg).map((q) => q.clan))].concat('silver')), id: MatId = `scale:${cl}`; push({ id, kind: 'mat', name: c.matName(id), desc: T`They shed these all the time and never come back for them. Family: ${CLANS[cl].name}.`, cost: { coin: Math.round((baseValue(2, REGION_G[rg]) * 0.5) / 5) * 5 || 5 }, today: true, left: 8 }); }
+    else if (s.lv >= 10) push({ id: 'pearl', kind: 'mat', name: c.matName('pearl'), desc: t('The clam has no idea what this is worth. Keep it that way.'), cost: { coin: Math.round((baseValue(6, REGION_G[rg]) * 2.4) / 10) * 10 }, today: true, left: 1 });
     if (out.filter((x) => x.today).length > was) i++;
   }
   return out;
@@ -65,6 +68,5 @@ export function tokens(c: Core): ShopItem[] {
   const s = c.s, out: ShopItem[] = [];
   for (const x of SPECIALS) if (x.token) out.push({ id: x.id, kind: 'special', name: x.name, desc: x.desc, cost: { token: x.token }, owned: !!s.flags['own:' + x.id] });
   for (const p of PAINTS) if (p.token) out.push({ id: p.id, kind: 'paint', name: p.name, desc: p.desc, cost: { token: p.token }, owned: s.paints.includes(p.id) });
-  for (const g of build().registry.gear.values()) if (g.from?.includes('远航') || g.from?.includes('天涯')) out.push({ id: g.id, kind: 'gear', name: g.name, desc: g.desc, cost: { token: 8 + g.tier * 4 * (g.rarity - 1) }, owned: !!s.gear[g.id] });
   return out;
 }

@@ -1,5 +1,6 @@
 // 存档的文字形态：校验和、压缩、base64。压缩是 LZ77 + 自适应二进制区间编码（纯整数，任何引擎解出来都一样）。
 import { hash } from '../../core/rng';
+import { t } from '../../i18n';
 const utf8 = { enc: (s: string) => new TextEncoder().encode(s), dec: (b: Uint8Array) => new TextDecoder('utf-8', { fatal: true }).decode(b) };
 const N = 2048, MIN = 4, MAX = MIN + 255;
 const probs = () => {
@@ -34,14 +35,14 @@ export function compress(src: Uint8Array): Uint8Array {
   return Uint8Array.from(out.slice(1));
 }
 export function decompress(src: Uint8Array, limit = 8e6): Uint8Array {
-  let at = 0, range = 0xffffffff, code = 0; const next = () => { if (at > src.length + 8) throw new Error('存档文字不完整'); return src[at++] ?? 0; };
+  let at = 0, range = 0xffffffff, code = 0; const next = () => { if (at > src.length + 8) throw new Error(t('This save text is cut short. Copy the whole thing.')); return src[at++] ?? 0; };
   for (let i = 0; i < 4; i++) code = ((code << 8) | next()) >>> 0;
   const bit: Bit = (t, i) => { const p = t[i]!, bound = (range >>> 11) * p; let b: number; if (code < bound) { range = bound; t[i] = p + ((N - p) >> 4); b = 0; } else { code -= bound; range -= bound; t[i] = p - (p >> 4); b = 1; } while (range < 0x1000000) { range = (range << 8) >>> 0; code = ((code << 8) | next()) >>> 0; } return b; };
   const p = probs(); let n = 0; for (let i = 31; i >= 0; i--) { FIX[0] = N / 2; n = (n * 2) + bit(FIX, 0, 0); }
-  if (n > limit) throw new Error('存档文字已损坏');
+  if (n > limit) throw new Error(t('This save text is broken. Copy it again from the start.'));
   const out = new Uint8Array(n); let i = 0, was = 0, rep = 1;
   while (i < n) {
-    if (bit(p.m, was, 0)) { const l = tree(bit, p.len, 0, 8, 0) + MIN; if (!bit(p.rep, 0, 0)) rep = distCode(bit, p, Math.min(3, l - MIN), 0); if (rep > i || i + l > n) throw new Error('存档文字已损坏'); for (let j = 0; j < l; j++, i++) out[i] = out[i - rep]!; was = 1; }
+    if (bit(p.m, was, 0)) { const l = tree(bit, p.len, 0, 8, 0) + MIN; if (!bit(p.rep, 0, 0)) rep = distCode(bit, p, Math.min(3, l - MIN), 0); if (rep > i || i + l > n) throw new Error(t('This save text is broken. Copy it again from the start.')); for (let j = 0; j < l; j++, i++) out[i] = out[i - rep]!; was = 1; }
     else { out[i] = tree(bit, p.lit, (i ? out[i - 1]! : 0) * 256, 8, 0); i++; was = 0; }
   }
   return out;
@@ -50,18 +51,18 @@ const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 export function toB64(b: Uint8Array): string { const o: string[] = []; for (let i = 0; i < b.length; i += 3) { const v = (b[i]! << 16) | ((b[i + 1] ?? 0) << 8) | (b[i + 2] ?? 0); o.push(A[v >> 18]! + A[(v >> 12) & 63]! + (i + 1 < b.length ? A[(v >> 6) & 63]! : '') + (i + 2 < b.length ? A[v & 63]! : '')); } return o.join(''); }
 export function fromB64(s: string): Uint8Array {
   const o: number[] = []; let v = 0, n = 0;
-  for (const ch of s) { const c = ch === '+' ? '-' : ch === '/' ? '_' : ch, k = A.indexOf(c); if (k < 0) { if (c === '=' || /\s/.test(c)) continue; throw new Error('存档文字里混进了别的字符'); } v = (v << 6) | k; n += 6; if (n >= 8) { n -= 8; o.push((v >> n) & 255); v &= (1 << n) - 1; } }
+  for (const ch of s) { const c = ch === '+' ? '-' : ch === '/' ? '_' : ch, k = A.indexOf(c); if (k < 0) { if (c === '=' || /\s/.test(c)) continue; throw new Error(t('Something else got mixed into this save text. Copy it again.')); } v = (v << 6) | k; n += 6; if (n >= 8) { n -= 8; o.push((v >> n) & 255); v &= (1 << n) - 1; } }
   return Uint8Array.from(o);
 }
 export const checksum = (s: string) => hash(s + '|' + s.length).toString(16).padStart(8, '0');
-const TAG = 'BMYY1';
+const TAG = 'HOOK1';
 /** 导出文字码：标记.校验.正文 */
 export const packText = (json: string) => `${TAG}.${checksum(json)}.${toB64(compress(utf8.enc(json)))}`;
 export function unpackText(code: string): string {
-  const m = /([A-Z]{4}\d)\.([0-9a-f]{8})\.([\w+/=\s-]+)/.exec(code.trim()); if (!m) throw new Error('这不像是本作的存档文字');
-  if (m[1] !== TAG) throw new Error('这份存档来自更新的版本'); let json: string;
-  try { json = utf8.dec(decompress(fromB64(m[3]!))); } catch { throw new Error('存档文字不完整，可能漏抄了一段'); }
-  if (checksum(json) !== m[2]) throw new Error('存档文字对不上校验，可能漏抄了几个字'); return json;
+  const m = /([A-Z]{4}\d)\.([0-9a-f]{8})\.([\w+/=\s-]+)/.exec(code.trim()); if (!m) throw new Error(t("This doesn't look like a HOOKWAVE save."));
+  if (m[1] !== TAG) throw new Error(t('This save is from a newer version of the game. Update first.')); let json: string;
+  try { json = utf8.dec(decompress(fromB64(m[3]!))); } catch { throw new Error(t('A piece of this save text is missing. Copy the whole thing.')); }
+  if (checksum(json) !== m[2]) throw new Error(t('A few letters are missing from this save text. Copy it again.')); return json;
 }
 /** 槽位里的明文封套：一眼能看出版本与次序，便于排错 */
 export const wrap = (json: string, rev: number, at: number) => `${TAG}|${rev}|${at}|${checksum(json)}|${json}`;

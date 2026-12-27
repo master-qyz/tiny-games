@@ -7,6 +7,7 @@ import type { RodAt } from '../../data/quests/goals';
 import { awayText, defNow, sameHarbor } from '../../data/quests/text';
 import { NPCS } from '../../data/npcs';
 import { isleUp } from '../../data/regions';
+import { T, t } from '../../i18n';
 import type { Goal, Line, QuestDef } from '../../data/quests/types';
 import type { EnvState, MatId, RegionId, SpeciesId } from '../../core/types';
 import type { FightResult } from '../fight/api';
@@ -116,11 +117,11 @@ export function views(c: Core): QuestView[] {
   const o: QuestView[] = [];
   for (const q of c.s.quests) {
     const d = c.def(q.id); if (!d) continue;
-    if (isReady(d, q)) { const w = away(c, d.giver); o.push({ def: d, state: 'ready', step: q.step, text: w ?? '回去交差', prog: [], at: d.giver && !w ? { region: d.region } : undefined, ...(w ? { away: w } : {}) }); continue; }
+    if (isReady(d, q)) { const w = away(c, d.giver); o.push({ def: d, state: 'ready', step: q.step, text: w ?? (d.giver ? T`Go back to ${NPCS[d.giver]!.name}` : t('All done. Go turn it in.')), prog: [], at: d.giver && !w ? { region: d.region } : undefined, ...(w ? { away: w } : {}) }); continue; }
     const st = stepOf(d, q)!, g = st.goal, n = need(g); const at = st.at ?? (g.g === 'go' || g.g === 'watch' ? { region: g.region, zone: g.zone, harbor: g.g === 'go' ? g.harbor : undefined } : undefined);
     const w = g.g === 'talk' ? away(c, g.npc, at) : null; o.push({ def: d, state: 'active', step: q.step, text: w ?? st.text, prog: [[Math.min(n, Math.floor(cur(c, q, g))), n]], at: w ? undefined : at, ...(w ? { away: w } : {}) });
   }
   for (const x of c.quests) if (!x.auto && available(c, x)) { const d = defNow(x, c.s.flags), w = away(c, d.giver); o.push({ def: d, state: 'open', step: 0, text: w ?? d.steps[0]?.text ?? '', prog: [], at: w ? undefined : { region: d.region }, ...(w ? { away: w } : {}) }); }
-  for (const id of c.s.done) { const d = c.def(id); if (d) o.push({ def: d, state: 'done', step: d.steps.length, text: '已了结', prog: [] }); }
+  for (const id of c.s.done) { const d = c.def(id); if (d) o.push({ def: d, state: 'done', step: d.steps.length, text: t('Done|~quest'), prog: [] }); }
   return o;
 }

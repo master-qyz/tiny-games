@@ -14,6 +14,7 @@ import type { MatId, RegionId, SpeciesId, Tier } from '../../core/types';
 import type { Bottle, QuestDef } from '../../data/quests/types';
 import type { FightResult, FishInstance, Loadout, Passive, StatMods, Stats } from '../fight/api';
 import type { Cmd, PEvent, Progress, Save } from './api';
+import { t } from '../../i18n';
 import { Core } from './core';
 import { addCatch, facing, isLanded } from './catch';
 import { check, costOf, exec, points } from './commands';
@@ -41,7 +42,7 @@ export function createProgress(save?: Save, opt: ProgressOpt = {}): Progress {
   const extras = (): Extra[] => {
     const v = s(), home: StatMods[] = []; for (const h of HOME) for (let i = (v.home[h.id] ?? 0) - 1; i >= 0; i--) if (h.levels[i]!.mods) { home.push(h.levels[i]!.mods!); break; }
     const own = SPECIALS.filter((x) => x.mods && v.flags['own:' + x.id]).map((x) => x.mods!), tea = v.tea && v.tea.day === v.day ? TEAS.find((t) => t.id === v.tea!.id) : undefined;
-    return [{ def: shipPassive(v.ship, v.shipMods), lv: 1 }, bag('home:all', '归岛', home), bag('own:all', '随身物', own), tea ? bag('tea:' + tea.id, tea.name, [tea.mods]) : null].filter((x): x is Extra => !!x);
+    return [{ def: shipPassive(v.ship, v.shipMods), lv: 1 }, bag('home:all', t('Backbeat'), home), bag('own:all', t('Pocket stuff'), own), tea ? bag('tea:' + tea.id, tea.name, [tea.mods]) : null].filter((x): x is Extra => !!x);
   };
   const compile = (extra: Extra[] = []): Loadout => {
     const v = s(), p = v.presets[v.preset]!, forge: Record<string, Tier> = {}, plus: Record<string, number> = {}; for (const [k, g] of Object.entries(v.gear)) { plus[k] = g.plus; if (g.forge) forge[k] = g.forge as Tier; }
@@ -79,7 +80,7 @@ export function createProgress(save?: Save, opt: ProgressOpt = {}): Progress {
       const v = s();
       switch (e.kind) {
         case 'dock': v.docked = e.id; c.zone = null; delete v.checkpoint; v.flags['dock:' + e.id] = 1; if (v.lv >= 2 && v.boardDay !== v.day) refill(c); whereabouts(c, e.env); break;
-        case 'sea': if (e.id && !v.unlocked.includes(e.id as RegionId)) { c.emit({ k: 'note', text: '还不知道该怎么去那片海。' }); break; } v.docked = null; c.zone = null; if (e.id) { v.region = e.id as RegionId; v.flags['sea:' + e.id] = 1; } whereabouts(c, e.env); break;
+        case 'sea': if (e.id && !v.unlocked.includes(e.id as RegionId)) { c.emit({ k: 'note', text: t("You don't know the way there yet. Keep going with the main story.") }); break; } v.docked = null; c.zone = null; if (e.id) { v.region = e.id as RegionId; v.flags['sea:' + e.id] = 1; } whereabouts(c, e.env); break;
         case 'zone': c.zone = e.id || null; if (e.id) { if (!v.flags['zone:' + e.id]) { c.flag('zone:' + e.id); c.xp(perHour(v.lv).xp / 60); } whereabouts(c, e.env); } break;
         case 'day': if (e.v && e.v > v.day) v.day = Math.floor(e.v); newDay(); break;
         case 'find': {

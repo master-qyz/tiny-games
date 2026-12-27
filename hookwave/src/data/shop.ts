@@ -3,15 +3,15 @@ import type { MatId, RegionId } from '../core/types';
 import type { StatMods } from '../sim/fight/api';
 export interface ShopDef { region: RegionId; keeper: string; name: string; hello: string[]; /** 装备阶范围 */ gear: [number, number]; /** 木铁丝的单价倍率 */ mat: number }
 export const SHOPS: Record<RegionId, ShopDef> = {
-  sunny: { region: 'sunny', keeper: 'biscuit', name: '胖橘鱼市', hello: ['先称鱼，再说话。', '今天的秤准。昨天的也准，只是朝着我准。', '你上次赊的那条鱼干，我记着呢。'], gear: [1, 3], mat: 1 },
-  stacks: { region: 'stacks', keeper: 'noodle', name: '竹筏杂货', hello: ['雾大，东西摸着挑。', '竹子的都结实，铁的也有，贵。', '找零给你两颗笋，行不行？'], gear: [2, 4], mat: 1.6 },
-  ember: { region: 'ember', keeper: 'soot', name: '铁炉镇铺子', hello: ['铁器便宜，水贵。', '别靠着那面墙，那是炉子。', '烫手的货，字面意思。'], gear: [4, 5], mat: 2.2 },
-  rustwater: { region: 'rustwater', keeper: 'rivet', name: '帆墓旧货', hello: ['都是船上捞的，船主没有意见。', '这个罗盘只会指向上一任主人。便宜。', '雾散之前不退不换。雾没散过。'], gear: [5, 6], mat: 3 },
-  voltage: { region: 'voltage', keeper: 'fuzz', name: '避雷崖补给', hello: ['大声点！刚打完雷！', '绳子要粗的，话要短的。', '买两件送一顿热汤，不喝也得喝。'], gear: [6, 7], mat: 4.2 },
-  neon: { region: 'neon', keeper: 'glowstick', name: '琉璃渡夜市', hello: ['慢慢看，天不会亮的。', '灯是借星星的，货是真的。', '这块石头会发光，也只会发光。'], gear: [7, 8], mat: 5.6 },
-  aurora: { region: 'aurora', keeper: 'mochi', name: '暖屋柜台', hello: ['先把门关上，再把手拿出来。', '酒不卖，暖手用的那种卖。', '你眉毛上有冰，要不要顺便敲一下？'], gear: [8, 9], mat: 7.5 },
-  hush: { region: 'hush', keeper: 'biscuit', name: '胖橘鱼市（北）', hello: ['岛搬到哪儿，铺子就开到哪儿。', '这里没有别的客人，所以价钱好商量。骗你的。', '水太黑了，我不喜欢看见两个月亮。'], gear: [9, 10], mat: 9 },
-  skysea: { region: 'skysea', keeper: 'biscuit', name: '胖橘鱼市（天）', hello: ['云不好扫。', '我现在是全天下位置最高的猫。', '东西往下掉会掉很久，拿稳。'], gear: [10, 10], mat: 9 },
+  sunny: { region: 'sunny', keeper: 'biscuit', name: "Biscuit's Market", hello: ['Fish first. Then talking.', 'The scale is honest today. It was honest yesterday, too. Just more on my side.', "You owe me one shrimp. I'm not saying anything. I'm just looking at you."], gear: [1, 3], mat: 1 },
+  stacks: { region: 'stacks', keeper: 'noodle', name: "Biscuit's Market, Upstairs", hello: ["Fog's in. Feel around and tell me what you found.", "I'm out of change. Is a mango okay?", "It's good strong rope. I've been hanging from it all morning."], gear: [2, 4], mat: 1.6 },
+  ember: { region: 'ember', keeper: 'soot', name: "Biscuit's Market, Extra Hot", hello: ["Iron is cheap. Water isn't.", "Don't lean on that wall. That's the oven.", 'Hot deals today. I mean it. Use the gloves.'], gear: [4, 5], mat: 2.2 },
+  rustwater: { region: 'rustwater', keeper: 'rivet', name: "Biscuit's Market, Secondhand", hello: ['All of this came off ships. No ship has complained.', 'This compass only points at its last owner. Half price.', 'No returns until the fog clears. It never clears.'], gear: [5, 6], mat: 3 },
+  voltage: { region: 'voltage', keeper: 'fuzz', name: "Biscuit's Market, Indoors", hello: ["(from under the table) Thick rope's on the left! Take it! Just take it!", 'Speak up! No! Not like that! That sounded like thunder!', "Buy two things and I'll hold your hand. Please buy two things."], gear: [6, 7], mat: 4.2 },
+  neon: { region: 'neon', keeper: 'glowstick', name: "Biscuit's Market, Open Late", hello: ["Take your time. It's not getting any lighter.", '(One paw points at the price tag. The rest of Glowstick is asleep.)', "This rock glows. That's all it does. It's very good at it."], gear: [7, 8], mat: 5.6 },
+  aurora: { region: 'aurora', keeper: 'mochi', name: "Biscuit's Market, On Ice", hello: ['Door first. Then hello.', "There's ice on your eyebrows. I'll give you one clam for it.", "Hand warmers are on the left. I'm not one of them. …Fine. Five minutes."], gear: [8, 9], mat: 7.5 },
+  hush: { region: 'hush', keeper: 'biscuit', name: "Biscuit's Market, North", hello: ['The island moved, so the shop moved. Nobody helped me carry it.', "You're my only customer, so you get the best price here. Also the worst.", 'This water has a second me in it. He copies everything I do. Bad for business.'], gear: [9, 10], mat: 9 },
+  skysea: { region: 'skysea', keeper: 'biscuit', name: "Biscuit's Market, Top Floor", hello: ['I am now the highest cat in the world. The prices are up here too.', 'If you drop it, it drops for a very long time. Two hands, please.', "I told Nimbus to sweep. Sweep WHAT, he says. It's all cloud."], gear: [10, 10], mat: 9 },
 };
 /** 木铁丝的底价与每日货量 */
 export const MAT_STOCK: { id: MatId; coin: number; n: number }[] = [{ id: 'wood', coin: 14, n: 20 }, { id: 'iron', coin: 26, n: 14 }, { id: 'silk', coin: 48, n: 10 }];
@@ -20,33 +20,33 @@ export const CORE_FISH = 2.2;
 export interface PaintDef { id: string; name: string; desc: string; coin?: number; pearl?: number; token?: number; from?: string; hull: number; trim: number; sail: number }
 /** 涂装：颜色为 sRGB 十六进制，船模块自取 */
 export const PAINTS: PaintDef[] = [
-  { id: 'plain', name: '原木', desc: '木头本来的样子，雨后有香味。', coin: 0, hull: 0x7a5a3a, trim: 0x4a3626, sail: 0xe8dcc0 },
-  { id: 'haiqing', name: '海青', desc: '停在水里像少了一条船。', coin: 400, hull: 0x24505c, trim: 0x9fc4bf, sail: 0xe6ece4 },
-  { id: 'zhusha', name: '朱砂', desc: '喜庆。鱼看见了也替你高兴。', coin: 1200, hull: 0x8c2f22, trim: 0xe0b36a, sail: 0xf2e6cf },
-  { id: 'mo', name: '墨船', desc: '夜里出门记得挂灯，不然会撞见自己。', coin: 3600, hull: 0x1c1d20, trim: 0x8a8f94, sail: 0xc9c6bd },
-  { id: 'zhuqing', name: '竹青', desc: '千屿的渔婆说，这个颜色会长高。', coin: 6000, hull: 0x5b7a3e, trim: 0xd8d9a0, sail: 0xf0efda },
-  { id: 'ouhe', name: '藕荷', desc: '鲁大脚坚持说这不是粉色。', coin: 14000, hull: 0xb58a96, trim: 0xf0dfe0, sail: 0xf8f1ee },
-  { id: 'jinlin', name: '金鳞', desc: '太阳底下没人能直视你。这就是目的。', pearl: 8, hull: 0xb8862f, trim: 0xf4d98a, sail: 0xf9efcf },
-  { id: 'yese', name: '夜光', desc: '琉璃渡的漆，天越黑它越得意。', pearl: 12, hull: 0x12324a, trim: 0x46e0e6, sail: 0x9fd8e0 },
-  { id: 'shuangbai', name: '霜白', desc: '在冰山旁边停船，要靠喊的才找得到。', pearl: 10, hull: 0xdfe8ec, trim: 0x7fa6b8, sail: 0xffffff },
-  { id: 'tianya', name: '天涯', desc: '去过天涯的船，漆是自己变色的。', token: 30, from: '天涯远航', hull: 0x3a3357, trim: 0xd98f5c, sail: 0xe9d7e6 },
+  { id: 'plain', name: 'Factory Fresh', desc: 'The color it came in. Tunde calls it "Before."', coin: 0, hull: 0xfff6e6, trim: 0xff6b4a, sail: 0x23c9c4 },
+  { id: 'haiqing', name: 'Lagoon', desc: 'Park it in Sunny Cay and it disappears. Remember where you left it.', coin: 400, hull: 0x12c8c0, trim: 0xffffff, sail: 0xffd23f },
+  { id: 'zhusha', name: 'Hot Sauce', desc: 'Red, loud and proud. The fish are happy for you.', coin: 1200, hull: 0xff3b2f, trim: 0xffc933, sail: 0xfff3dc },
+  { id: 'mo', name: 'Blackout', desc: 'Please keep a light on at night. Tunde has walked into this boat twice.', coin: 3600, hull: 0x17141f, trim: 0xff2bd6, sail: 0x4a4560 },
+  { id: 'zhuqing', name: 'Lime Time', desc: 'Odile says this color grows. Water it and see.', coin: 6000, hull: 0xb6f23a, trim: 0x1e7a4c, sail: 0xf6ffd8 },
+  { id: 'ouhe', name: 'Bubblegum', desc: "Tunde says it isn't pink. Nobody asked him.", coin: 14000, hull: 0xff8ac4, trim: 0x7a3bff, sail: 0xfff0f8 },
+  { id: 'jinlin', name: 'Solid Gold', desc: 'On a sunny day nobody can look straight at you. Good.', pearl: 8, hull: 0xffc21a, trim: 0xfff1a8, sail: 0xff8a00 },
+  { id: 'yese', name: 'Glow Up', desc: 'Paint from Neon Gulf. The darker it gets, the more it shows off.', pearl: 12, hull: 0x1a0f4a, trim: 0x19e3ff, sail: 0xff2bd6 },
+  { id: 'shuangbai', name: 'Snow Day', desc: "Park next to an iceberg and you'll have to whistle for it.", pearl: 10, hull: 0xeaf6ff, trim: 0x6ec8ff, sail: 0xb9a8ff },
+  { id: 'tianya', name: 'Tour Wrap', desc: 'It comes back from every Freestyle run a slightly different color. Nobody touches it.', token: 30, from: 'Freestyle', hull: 0x5b2bff, trim: 0xff7a3d, sail: 0x19e3ff },
 ];
 /** 特别之物：不进装备栏，买了就生效 */
 export interface SpecialDef { id: string; name: string; desc: string; lv: number; region?: RegionId; coin?: number; pearl?: number; token?: number; /** 只卖一次 */ once?: boolean; give?: { mats?: Partial<Record<MatId, number>>; bait?: Record<string, number>; flag?: string; coinPerLv?: number }; mods?: StatMods }
 export const SPECIALS: SpecialDef[] = [
-  { id: 'sp:gourd', name: '外婆的水葫芦', desc: '晃一晃还有声音。弦韧上限 +4，一直有效。', lv: 3, region: 'sunny', coin: 480, once: true, mods: { lineHp: { add: 4 } } },
-  { id: 'sp:hat', name: '不漏的斗笠', desc: '据说戴过它的人都没被雷劈过。寒江没有反驳。三抗各 +6%。', lv: 9, region: 'stacks', coin: 3200, once: true, mods: { resShock: { add: 0.06 }, resHeat: { add: 0.06 }, resCold: { add: 0.06 } } },
-  { id: 'sp:glove', name: '火浣布手套', desc: '脏了扔进火里就干净。满弦时弦受的消耗少 8%。', lv: 16, region: 'ember', coin: 9800, once: true, mods: { redCost: { mul: 0.92 } } },
-  { id: 'sp:bell', name: '沉船铜铃', desc: '一有鱼靠近，它就假装自己响过。咬钩快 10%。', lv: 24, region: 'rustwater', coin: 22000, once: true, mods: { bite: { mul: 1.1 } } },
-  { id: 'sp:nail', name: '雷击木钉', desc: '钉在竿尾，手不麻，心麻。技能冷却快 5%。', lv: 32, region: 'voltage', pearl: 5, once: true, mods: { cdr: { mul: 1.05 } } },
-  { id: 'sp:prism', name: '七面琉璃', desc: '从任何一面看，鱼都比刚才大一点。巨物率加两成。', lv: 40, region: 'neon', pearl: 6, once: true, mods: { big: { mul: 1.2 } } },
-  { id: 'sp:ember', name: '不灭炭', desc: '在霜门，这就是钱。劲多得 6%。', lv: 48, region: 'aurora', pearl: 7, once: true, mods: { jinGain: { mul: 1.06 } } },
-  { id: 'sp:mirror', name: '无水之镜', desc: '照不见你，照得见鱼。金鳞率加三成。', lv: 54, region: 'hush', pearl: 9, once: true, mods: { gold: { mul: 1.3 } } },
-  { id: 'sp:pearlbox', name: '材料匣', desc: '打开之前谁也不知道里面是什么。打开之后也不太知道。', lv: 14, pearl: 1, give: { mats: { wood: 8, iron: 8, silk: 6 } } },
-  { id: 'sp:bait', name: '蒙眼饵包', desc: '什么都有一点，像剩菜，但鱼不讲究。', lv: 10, pearl: 1, give: { bait: { '*': 18 } } },
-  { id: 'sp:drum', name: '天涯鼓皮', desc: '敲一下，远处有人应一下。架势伤 5%。', lv: 14, token: 25, once: true, mods: { posture: { mul: 1.05 } } },
-  { id: 'sp:knot', name: '天涯结', desc: '解不开，所以不会散。弦强 5%。', lv: 14, token: 45, once: true, mods: { strength: { mul: 1.05 } } },
-  { id: 'sp:letter', name: '没有地址的信', desc: '每个读过的人都觉得是写给自己的。经验多 6%。', lv: 14, token: 70, once: true, mods: { xp: { mul: 1.06 } } },
+  { id: 'sp:gourd', name: "Nana's Water Bottle", desc: 'Max Line +4, for good. It still sloshes. Nobody has dared to check.', lv: 3, region: 'sunny', coin: 480, once: true, mods: { lineHp: { add: 4 } } },
+  { id: 'sp:hat', name: 'Rubber Hat', desc: 'Shock, heat and cold proof +6%. Nobody has been struck by lightning in this hat. Or asked to dance.', lv: 9, region: 'stacks', coin: 3200, once: true, mods: { resShock: { add: 0.06 }, resHeat: { add: 0.06 }, resCold: { add: 0.06 } } },
+  { id: 'sp:glove', name: 'Welding Mitts', desc: 'The Red costs 8% less Line. Got them dirty? Throw them in the fire. They come out cleaner.', lv: 16, region: 'ember', coin: 9800, once: true, mods: { redCost: { mul: 0.92 } } },
+  { id: 'sp:bell', name: 'Know-It-All Bell', desc: 'Fish bite 10% faster. It rings right before a fish shows up, then acts like it always knew.', lv: 24, region: 'rustwater', coin: 22000, once: true, mods: { bite: { mul: 1.1 } } },
+  { id: 'sp:nail', name: 'Lucky Fuse', desc: "Cooldowns 5% faster. It blew once, and it's been in a great mood ever since.", lv: 32, region: 'voltage', pearl: 5, once: true, mods: { cdr: { mul: 1.05 } } },
+  { id: 'sp:prism', name: 'Fish-Eye Lens', desc: 'XXL fish show up 20% more. Or everything just looks bigger. Either way, keep it on.', lv: 40, region: 'neon', pearl: 6, once: true, mods: { big: { mul: 1.2 } } },
+  { id: 'sp:ember', name: 'Pocket Heater', desc: "Hype gain +6%. Never switch it off. There isn't a switch, so that's easy.", lv: 48, region: 'aurora', pearl: 7, once: true, mods: { jinGain: { mul: 1.06 } } },
+  { id: 'sp:mirror', name: 'Rear-View Mirror', desc: 'Golden fish show up 30% more. Keep an eye on what is behind you. Some of it shines.', lv: 54, region: 'hush', pearl: 9, once: true, mods: { gold: { mul: 1.3 } } },
+  { id: 'sp:pearlbox', name: 'Mystery Crate', desc: '8 timber, 8 iron, 6 braid. The mystery is how it all fits.', lv: 14, pearl: 1, give: { mats: { wood: 8, iron: 8, silk: 6 } } },
+  { id: 'sp:bait', name: 'Bait Grab Bag', desc: '18 baits, all mixed up, like leftovers. Fish love leftovers.', lv: 10, pearl: 1, give: { bait: { '*': 18 } } },
+  { id: 'sp:drum', name: 'Signed Drum', desc: 'Guard damage +5%. Tap it, and somebody far away taps back.', lv: 14, token: 25, once: true, mods: { posture: { mul: 1.05 } } },
+  { id: 'sp:knot', name: 'Backstage Knot', desc: "Line strength +5%. Nobody can untie it. That's the whole idea.", lv: 14, token: 45, once: true, mods: { strength: { mul: 1.05 } } },
+  { id: 'sp:letter', name: 'Fan Mail', desc: "XP +6%. There's no name on it. Everybody who reads it is sure it's for them.", lv: 14, token: 70, once: true, mods: { xp: { mul: 1.06 } } },
 ];
 export const SPECIAL_MAP: Map<string, SpecialDef> = new Map(SPECIALS.map((s) => [s.id, s]));
 export const PAINT_MAP: Map<string, PaintDef> = new Map(PAINTS.map((p) => [p.id, p]));

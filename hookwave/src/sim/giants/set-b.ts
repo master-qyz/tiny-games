@@ -1,4 +1,4 @@
-// 天物乙组：星罗、玄英、鲲、鹏。
+// 第二组 Titan：Nebula、Whiteout、Atlas、Crescendo。
 import type { FightModule } from '../fight/api';
 import { nebula } from './nebula';
 import { atlas } from './atlas';

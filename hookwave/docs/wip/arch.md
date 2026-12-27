@@ -14,3 +14,10 @@
 真截图五轮（日/夜/黄昏、街面近景、合景 scene.html），收三角，定稿图进 `.shots/final/arch/`。
 ## 接口
 `buildHarbor / buildLandmark / createNpc` 签名不变。`createNpc(...).top` 为名牌高度；`talk>0.05` 时自动对口型。
+## 05:00 进展
+- 傍晚、暴雨、大雾提前亮灯（arch.ts 的 LAMP / lampsOn）；霓虹灯管拆出独立网格，不投影。
+- 新文件 harbor-sea.ts：消波块、沉船艏、浮冰海豹、桨板客、沙滩整套。neon 水上浮楼，带碰撞圆。
+- 查出并修好一批反面：岩柱 crag（拱、瀑布、缆车岩柱）、小艇船壳、皮划艇、音乐罩、船坞棚顶、码头舞台台面。检查法：`BF=1 npx tsx .shots/ar/lm.ts l=…`，画面里亮洋红的就是翻反的面。
+- 浮着的、会动的东西不再沾潮痕（层号加 64）。
+## 给岛与植被同事
+- parts/falls.ts 的主岛云瀑落点是随机角度，skysea/balcony 有一道正好挂在港口前，把整座港糊白。建议避开 harborPad 方向 ±0.7 弧度（我没改你的文件）。

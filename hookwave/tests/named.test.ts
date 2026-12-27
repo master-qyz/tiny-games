@@ -12,6 +12,7 @@ import { RULES, namedModule } from '../src/sim/named';
 import { bot, createFight, plainEnv, plainLoadout, plainSetup } from '../src/sim/fight/index';
 import { createProgress, newSave } from '../src/sim/progress';
 import { repair } from '../src/sim/progress/save';
+import { CJK, lint } from '../tools/textrules';
 
 const TAGS = new Set(['worm', 'shrimp', 'fish', 'squid', 'plant', 'shiny', 'blood', 'glow', 'hot', 'cold', 'song', 'spirit', 'live']);
 const len = (s: string) => [...s].length;
@@ -30,8 +31,15 @@ describe('名册数据', () => {
     }
     expect(new Set(ALL_NAMED.map((n) => n.id)).size).toBe(ALL_NAMED.length); expect(new Set(ALL_NAMED.map((n) => n.name)).size).toBe(ALL_NAMED.length);
   });
-  it('话说得短：规矩、补的一句、字幕、那一页都在尺寸里', () => {
-    for (const n of ALL_NAMED) { expect(len(n.rule), n.id).toBeLessThanOrEqual(26); expect(len(n.tip), n.id).toBeLessThanOrEqual(30); expect(n.meet.length, n.id).toBeGreaterThan(0); expect(n.after.length, n.id).toBeGreaterThan(1); for (const l of [...n.meet, ...n.after]) expect(len(l), n.id + l).toBeLessThanOrEqual(28); expect(len(n.page), n.id).toBeGreaterThanOrEqual(40); expect(len(n.page), n.id).toBeLessThanOrEqual(95); }
+  it('话说得短：英文源文，规矩一句，补的一句、线索、那一页都在卡片里放得下', () => {
+    for (const n of ALL_NAMED) {
+      const say = [n.name, n.epithet, n.clue, n.rule, n.tip, ...n.meet, ...n.after, n.page].filter((s): s is string => !!s);
+      for (const s of say) { expect(CJK.test(s), `${n.id} 还有中文：${s}`).toBe(false); expect(lint({ k: s, p: `named.${n.id}.page` } as never), `${n.id}：${s}`).toEqual([]); }
+      expect(len(n.name), n.id + ' 名字').toBeLessThanOrEqual(30); expect(len(n.epithet), n.id + ' 外号').toBeLessThanOrEqual(48); expect(len(n.rule), n.id + ' 规矩').toBeLessThanOrEqual(82);
+      for (const s of [n.clue, n.tip, n.page]) if (s) expect(len(s), `${n.id}：${s}`).toBeLessThanOrEqual(110); for (const s of [...n.meet, ...n.after]) expect(len(s), `${n.id}：${s}`).toBeLessThanOrEqual(90);
+      expect(n.meet.length, n.id).toBeGreaterThanOrEqual(1); expect(n.after.length, n.id).toBeGreaterThanOrEqual(2); expect(len(n.page), n.id + ' 那一页太短').toBeGreaterThanOrEqual(45);
+    }
+    expect(new Set(ALL_NAMED.map((n) => n.name)).size).toBe(ALL_NAMED.length); expect(new Set(ALL_NAMED.map((n) => n.rule)).size, '规矩各不相同').toBe(ALL_NAMED.length);
   });
   it('每条都有规矩', () => { for (const n of ALL_NAMED) expect(RULES[n.id], n.id).toBeTruthy(); for (const k in RULES) expect(NAMED_MAP.has(k), k).toBe(true); });
 });

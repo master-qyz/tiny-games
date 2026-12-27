@@ -41,14 +41,14 @@ describe('钱花得出去，也断不了粮', () => {
       expect(got, R.name).toBeGreaterThan(6); const bait = Math.min(...[...registry.baits.values()].filter((b) => b.price).map((b) => b.price!)); expect(coin / got, R.name).toBeGreaterThan(bait);
     }
   });
-  it('没有哪条命令会把钱扣成负数，也不会因为乱填就抛错；不成的都说得出中文理由', () => {
+  it('没有哪条命令会把钱扣成负数，也不会因为乱填就抛错；不成的都说得出一整句理由', () => {
     const junk = 'nope', cmds = [
       { c: 'sell', uids: [junk] }, { c: 'keep', uid: junk }, { c: 'free', uid: junk }, { c: 'buy', id: junk }, { c: 'buy', id: 'worm', n: 1e9 }, { c: 'craft', id: junk }, { c: 'temper', id: junk }, { c: 'forge', id: junk }, { c: 'equip', slot: 'rod', id: junk }, { c: 'bait', id: junk },
       { c: 'learn', node: junk }, { c: 'slot', kind: 'active', i: 0, id: junk }, { c: 'slot', kind: 'heart', i: 9, id: junk }, { c: 'slot', kind: 'soul', i: 0, id: junk }, { c: 'slot', kind: 'companion', i: 0, id: junk }, { c: 'slot', kind: 'ult', i: 0, id: junk }, { c: 'slot', kind: 'bond', i: 0, id: junk }, { c: 'preset', i: 99 },
       { c: 'ship', id: 'mainstage' }, { c: 'buyShip', id: 'mainstage' }, { c: 'mod', id: junk }, { c: 'paint', id: junk }, { c: 'build', id: junk }, { c: 'accept', id: junk }, { c: 'turnin', id: junk }, { c: 'drop', id: junk }, { c: 'choose', quest: junk, choice: 0 },
       { c: 'unlockToken', id: junk }, { c: 'tea', id: junk }, { c: 'feed', uid: junk, food: junk },
     ] as unknown as Cmd[];
-    for (const dock of [true, false]) for (const c of cmds) { const p = player(1, (s) => { s.coin = 0; }); if (!dock) p.arrive({ kind: 'dock', id: '' }); const why = p.can(c), tag = JSON.stringify(c); expect(why, tag).toMatch(/[\u4e00-\u9fff]/); expect(why, tag).not.toMatch(/[a-z]{3}/); expect(() => p.run(c), tag).not.toThrow(); expect(p.s.coin, tag).toBe(0); }
+    for (const dock of [true, false]) for (const c of cmds) { const p = player(1, (s) => { s.coin = 0; }); if (!dock) p.arrive({ kind: 'dock', id: '' }); const why = p.can(c), tag = JSON.stringify(c); expect(why, tag).toMatch(/^[A-Z][^\u3000-\u9fff]{8,108}[.!?]$/); expect(why, tag).not.toMatch(/undefined|NaN|\{\d|null/); expect(() => p.run(c), tag).not.toThrow(); expect(p.s.coin, tag).toBe(0); }
   });
 });
 

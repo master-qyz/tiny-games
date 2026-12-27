@@ -1,4 +1,5 @@
 // 有名字的鱼在主循环里的一段：认条件、请它来、打完记进名册。判断在 sim/named/call.ts，规矩在 sim/named/*，这里只接线。
+import { t as tr } from '../i18n';
 import { Rng } from '../core/rng';
 import { AGAIN, NAMED_MAP, isNamed, namedFish } from '../data/named';
 import type { FightResult, FightState, FishInstance } from '../sim/fight/api';
@@ -28,7 +29,7 @@ export class NamedGame {
   /** 打完了。返回接下来做什么；retry 带检查点 */
   async done(r: FightResult, s: FightState, drop: () => void): Promise<{ then: 'again' | 'leave' } | { then: 'retry'; phase: number }> {
     const g = this.g, id = s.fish.sp.id, n = NAMED_MAP.get(id)!, won = r.outcome === 'landed' || r.outcome === 'released', fish = s.fish.inst; this.still = 0;
-    if (r.outcome === 'left' || r.outcome === 'spooked') { drop(); g.ui.toast('它走了。条件还在，再下一竿', 'info'); return { then: 'again' }; }
+    if (r.outcome === 'left' || r.outcome === 'spooked') { drop(); g.ui.toast(tr('It left, but everything is still right. Cast again.'), 'info'); return { then: 'again' }; }
     const ev = g.progress.arrive({ kind: 'named', id, ok: won, v: r.time, q: r.quality }); g.save('named');
     if (!won) {
       const boss = id.startsWith('yx_'), ph = Math.min(3, r.phase ?? 1), pick = await g.ui.loss({ outcome: r.outcome, fish, chain: [], events: ev, tip: n.tip, ...(boss && ph > 1 ? { checkpoint: { phase: ph, phases: 3, hp: Math.min(1, g.progress.fx('resume') || 0.85) } } : {}) }); drop(); return pick === 'retry' ? { then: 'retry', phase: ph } : { then: pick === 'leave' ? 'leave' : 'again' };
