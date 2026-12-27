@@ -7,11 +7,13 @@ import { REACTIONS } from '../../../shared/data';
 import { ELEMENT_INFO } from '../../../shared/data/elements';
 import { Btn, cx, Panel, Tabs, tipProps } from '../kit';
 import { Key, Keyed } from '../icons';
-import { touch } from '../local';
+import { phone, touch } from '../local';
 
 const ACT: [string, string][] = [['W A S D', '移动'], ['鼠标', '转动镜头；滚轮拉近拉远'], ['空格', '跳跃；羽翼幻技可滑翔'], ['Shift', '点按闪避（有短暂无敌），按住疾跑'], ['左键', '普攻；手持物品时使用，手持工具时采集'], ['右键', '兵位幻技'], ['Q', '甲位幻技'], ['E', '翼位幻技'], ['R', '器位幻技'], ['Z', '合体技（激活带合体技的羁绊后）'], ['V', '真身幻化（真气满时）'], ['X', '切换阵谱'], ['F', '交互；提示有两项时，长按执行第二项'], ['T', '轻点：对准眼前打残的灵兽投出契符；按住：自己瞄准，松开投出'], ['G', '随行灵兽指令：跟随、迎敌、采集、驻守'], ['中键', '锁定或解除锁定目标'], ['Y', '把准星所指标给队友看'], ['U', '表情，再按数字选一个'], ['1 - 8', '快捷栏；再按一次收起'], ['Alt 滚轮', '滚动选择快捷栏']];
 const UI: [string, string][] = [['Tab', '行囊'], ['K', '灵阵'], ['O', '灵兽囊'], ['C', '制作'], ['B', '营造'], ['J', '任务'], ['L', '图鉴'], ['N', '科技'], ['M', '舆图'], ['P', '队伍'], ['H', '玩法指引'], ['Enter', '聊天'], ['F11', '全屏；也可以按 Alt + Enter'], ['Esc', '关闭界面或打开菜单']];
 const TOUCH: [string, string][] = [['左下摇杆', '移动；推到外圈即疾跑'], ['拖动画面', '转动镜头；双指缩放'], ['大按钮', '普攻；选中快捷栏物品时改为使用'], ['收服', '灵兽打残后出现在普攻键右上，点一下就投出契符；百分数是成功率，下面是所用契符与余量'], ['四枚环键', '兵、翼、器、甲幻技，长按图标无须瞄准'], ['中心圆键', '真身幻化（真气满时）'], ['点按目标', '锁定敌人；点按可交互物直接互动'], ['快捷栏', '点选物品，再点一次收起'], ['底部条', '打开行囊、灵阵、制作、营造等界面'], ['全屏', '标题右上角，或底部条「更多」里'], ['聊天', '发言、做表情、给队友标记画面中心']];
+/** 手机上收起来的那些，说清去哪里找 */
+const PHONE: Record<string, string> = { 底部条: '左下角：行囊、灵阵、营造；制作、任务、图鉴等都在「更多」里', 全屏: '标题右上角、小地图旁，或「更多」里', 聊天: '在「更多」里（联机时左下角也有）：发言、做表情、给队友标记画面中心' }, TIPS: [string, string][] = [['任务行', '小地图下面那一行是眼下的目标，点开看全部'], ['？小钮', '左上角；点开看这一步怎么做']];
 const Keys = ({ l }: { l: [string, string][] }) => <dl class="keys">{l.map(([k, t]) => <div key={k}><dt>{k.length > 6 && !/[a-z ]/i.test(k) || touch.value ? <b>{k}</b> : k === 'W A S D' ? k.split(' ').map(x => <Key key={x} k={x} />) : <Key k={k} />}</dt><dd>{t}</dd></div>)}</dl>;
 /** 九元素两两相遇表 */
 function Matrix({ app }: { app: App }) {
@@ -23,7 +25,7 @@ type Tab = 'keys' | 'array' | 'react' | 'home' | 'realm';
 export function HelpBody({ app }: { app: App }) {
   const [tab, set] = useState<Tab>('keys');
   return <><Tabs<Tab> items={[['keys', '按键'], ['array', '幻化灵阵'], ['react', '元素反应'], ['home', '家园耕作'], ['realm', '秘境撤离']]} value={tab} onChange={set} /><div class="help">
-    {tab === 'keys' && (touch.value ? <Keys l={TOUCH} /> : <div class="two"><Keys l={ACT} /><Keys l={UI} /></div>)}
+    {tab === 'keys' && (touch.value ? <Keys l={phone.value ? [...TOUCH.map(([k, t]): [string, string] => [k, PHONE[k] ?? t]), ...TIPS] : TOUCH} /> : <div class="two"><Keys l={ACT} /><Keys l={UI} /></div>)}
     {tab === 'array' && <><p>结契的灵兽不只是随从。把它放进灵阵，它就化作你的装备；放在不同阵位，会得到四件完全不同的东西。</p>
       <dl class="defs"><dt>兵</dt><dd>决定普攻的兵器与招式，并给一道攻伐幻技。</dd><dt>翼</dt><dd>疾行、升空、瞬移、滑翔一类的身法。</dd><dt>器</dt><dd>法器与场域：召唤、结界、聚怪、增益。</dd><dt>甲</dt><dd>护身与反制，也决定你能否耐热耐寒。</dd><dt>纹</dt><dd>四枚灵纹嵌在两件装备之间，同时改写相邻两道幻技：变多、变大、分裂、留痕、换元素……</dd><dt>眼</dt><dd>阵眼灵兽积攒真气，满时可化其真身。</dd><dt>随</dt><dd>两只随行灵兽以本相同行，助战、采集。</dd></dl>
       <p>同元素、同族群、特定搭档都会引发羁绊共鸣，有些还附带合体技。没有哪只灵兽是没用的：弱小者往往有最好的灵纹。</p></>}

@@ -9,7 +9,7 @@ import { BeastPic, cx, ItemIcon, rColor } from '../kit';
 import { Ico, Key } from '../icons';
 import { staging } from './debut';
 import { ChatSignals } from './signal';
-import { beat, chatOpen, compact, discoveries, loots, portrait, route, toasts, touch, type Discover } from '../local';
+import { beat, chatOpen, compact, discoveries, loots, phone, portrait, route, toasts, touch, type Discover } from '../local';
 
 /** 正在交战（近处有盯着人的、被打伤的野兽或夺宝者）：横幅改用窄条，别把界主和预警圈挡住 */
 const slim = signal(false), fighting = (app: App) => { const s = app.store; for (const e of s.ents.values()) if ((e.v.k === 'raider' || e.v.k === 'beast' && (e.v.mood === 'angry' || e.v.mood === 'alert' || e.hpr < 1)) && e.v.owner === undefined && e.hpr > 0 && !(e.v.boss && e.v.mood === 'sleep') && Math.hypot(e.x - s.me.x, e.z - s.me.z) < 24) return true; return false; };
@@ -51,7 +51,7 @@ export function Chat({ app }: { app: App }) {
   const now = Date.now(), l = open ? s.chat.value : s.chat.value.filter(m => now - m.at < 9000).slice(compact.value ? -2 : -5); if (!open && !l.length) return null;
   const send = () => { const t = text.trim(); if (t) { app.send({ c: 'chat', text: t.slice(0, 200) }); hist.current.push(t); } set(''); hi.current = -1; chatOpen.value = false; };
   return <div class={cx('chat', open && 'open on')}><div class="msgs scroll" ref={box}>{l.map((m, i) => <p key={m.at + ':' + i} class={cx(m.sys && 'sys')}>{!m.sys && <b>{m.from}</b>}{m.text}</p>)}</div>
-    {open && <ChatSignals app={app} />}{open && <div class="row"><input ref={inp} class="input" value={text} maxLength={200} placeholder={s.solo ? '输入 /help 查看调试命令' : '说点什么…'} onInput={e => set((e.target as HTMLInputElement).value)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) send(); else if (e.key === 'Escape') chatOpen.value = false; else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const h = hist.current; if (!h.length) return; e.preventDefault(); hi.current = e.key === 'ArrowUp' ? (hi.current < 0 ? h.length - 1 : Math.max(0, hi.current - 1)) : Math.min(h.length - 1, hi.current + 1); set(h[hi.current] ?? ''); } }} /><button class="btn pri sm" onClick={send}>发送</button></div>}</div>;
+    {open && <ChatSignals app={app} />}{open && <div class="row"><input ref={inp} class="input" value={text} maxLength={200} placeholder={s.solo ? '输入 /help 查看调试命令' : '说点什么…'} onInput={e => set((e.target as HTMLInputElement).value)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) send(); else if (e.key === 'Escape') chatOpen.value = false; else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const h = hist.current; if (!h.length) return; e.preventDefault(); hi.current = e.key === 'ArrowUp' ? (hi.current < 0 ? h.length - 1 : Math.max(0, hi.current - 1)) : Math.min(h.length - 1, hi.current + 1); set(h[hi.current] ?? ''); } }} /><button class="btn pri sm" onClick={send}>发送</button>{phone.value && <button class="btn ghost sm" aria-label="关闭" onClick={() => { chatOpen.value = false; }}><Ico id="close" size={16} /></button>}</div>}</div>;
 }
 /** 就寝：合眼、天亮再睁开，把时辰的跳变藏进一次黑场；联机等同伴时只暗下一半 */
 export function Slumber({ app }: { app: App }) { const s = app.store, on = !!s.vit.value?.rest && !route.value, wait = !s.solo && s.party.value.length > 1; return <div class={cx('slumber', on && 'on', wait && 'wait')}><span>{wait ? '等同伴一同歇下……' : '一夜好眠'}</span></div>; }

@@ -6,22 +6,37 @@ import { getItem, getQuest, getNpc } from '../../../shared/data';
 import { getLocal, setLocal } from '../../net/saves';
 import { cx, ItemIcon } from '../kit';
 import { Ico, Key, Keyed } from '../icons';
-import { beat, compact, discoveries, route, savePrefs, touch, ui } from '../local';
+import { beat, compact, discoveries, phone, route, savePrefs, touch, ui } from '../local';
 import { bearing } from './minimap';
 import { bossNow } from './top';
 import { aimText, guideAim, guideOf } from './guide';
 import { goalNeed, questTargets, trackedQuest } from './mapdata';
 
+/** 手机上点开的全文停留多久后自己收起（毫秒） */
+const STAY = 15000;
 const CH = { main: '主线', side: '支线', world: '门径' } as const;
 export function Tracker({ app }: { app: App }) {
-  const s = app.store, st = trackedQuest(s); beat.value; if (!st || s.realm.value) return null; const q = getQuest(st.id); if (!q) return null;
-  const w = s.info, t = w ? questTargets(s, w).find(x => x.quest === q.id) : undefined, d = t ? Math.hypot(t.x - s.me.x, t.z - s.me.z) : 0, open = ui.tracker.value, aim = guideAim(app);
-  return <div class={cx('track', !open && 'shut')}><button class="on hd" onClick={() => { ui.tracker.value = !open; savePrefs(); }} aria-expanded={open}><em>{CH[q.chapter]}</em><b>{q.name}</b></button>
+  const s = app.store, st = trackedQuest(s), ph = phone.value, [more, setMore] = useState(false); beat.value;
+  useEffect(() => { setMore(false); }, [st?.id]); useEffect(() => { if (!more) return; const t = setTimeout(() => setMore(false), STAY); return () => clearTimeout(t); }, [more]);
+  if (!st || s.realm.value) return null; const q = getQuest(st.id); if (!q) return null;
+  const w = s.info, t = w ? questTargets(s, w).find(x => x.quest === q.id) : undefined, d = t ? Math.hypot(t.x - s.me.x, t.z - s.me.z) : 0, open = ph ? more : ui.tracker.value, aim = guideAim(app);
+  if (ph && !more) {   // 手机：一行说清眼下这一项，点开看全部
+    const i = Math.max(0, q.goals.findIndex((g, k) => (st.prog[k] ?? 0) < goalNeed(g.g))), g = q.goals[i], n = goalNeed(g.g), to = aim ?? t, on = ui.tracker.value;
+    return <div class="track line"><button class="on hd" onClick={() => setMore(true)} aria-label={`任务：${q.name}`} aria-expanded={false}>{!on ? <em>{CH[q.chapter]}</em> : <><span>{st.done && q.npc ? `去找${getNpc(q.npc)?.name}复命` : g.text}</span>{!st.done && n > 1 && <b>{Math.min(n, st.prog[i] ?? 0)}/{n}</b>}{to && <i>{bearing(to.x - s.me.x, to.z - s.me.z)} {Math.round(Math.hypot(to.x - s.me.x, to.z - s.me.z))} 米</i>}</>}</button></div>;
+  }
+  return <div class={cx('track', !open && 'shut')}><button class="on hd" onClick={() => { if (ph) return setMore(false); ui.tracker.value = !open; savePrefs(); }} aria-expanded={open}><em>{CH[q.chapter]}</em><b>{q.name}</b></button>
     {open && <ul>{q.goals.map((g, i) => { const n = goalNeed(g.g), v = Math.min(n, st.prog[i] ?? 0); return <li key={i} class={cx(v >= n && 'ok')}><span>{g.text}</span>{n > 1 && <b>{v}/{n}</b>}</li>; })}{st.done && q.npc && <li class="turn">去找{getNpc(q.npc)?.name}复命</li>}{aim ? <li class="dist"><Ico id="down" size={13} />{aimText(app, aim, bearing(aim.x - s.me.x, aim.z - s.me.z))}</li> : t && <li class="dist"><Ico id="flag" size={13} />{bearing(t.x - s.me.x, t.z - s.me.z)} {Math.round(d)} 米</li>}</ul>}
+    {ph && <button class="on all" onClick={() => app.ui.open('quests')}><Ico id="quests" size={16} />全部任务</button>}
   </div>;
 }
 
 // ───── 教学 ─────
+/** 手机的指引：每到新的一步先亮一行（1），几秒后收成小钮（0），点开是全文（2），看完自己收起。设置里关了「玩法指引」就只留小钮 */
+function usePeek(key: string, ms: number): [0 | 1 | 2, (v: 0 | 1 | 2) => void] {
+  const [v, set] = useState<0 | 1 | 2>(ui.coach.value ? 1 : 0), first = useRef(true); useEffect(() => { if (first.current) first.current = false; else set(ui.coach.value ? 1 : 0); }, [key, ui.coach.value]);
+  useEffect(() => { if (!v) return; const t = setTimeout(() => set(0), v === 1 ? ms : STAY); return () => clearTimeout(t); }, [v, key]); return [v, set];
+}
+const Tab = ({ onClick }: { onClick: () => void }) => <button class="coach-tab on" onClick={onClick} aria-label="展开指引"><Ico id="help" size={17} /></button>;
 /** 初始身法练习：做到即打勾 */
 const BASIC = [['WASD', '移动', '左侧摇杆'], ['鼠标', '转动镜头', '拖动画面'], ['空格', '跳跃', '跳跃键'], ['Shift', '点按闪避，按住疾跑', '闪避键']] as const;
 /** 当前环境锁不住鼠标（嵌在别的网页里时常见）：改为按住右键拖动转镜头 */
@@ -32,7 +47,9 @@ function Basics({ app }: { app: App }) {
   useEffect(() => { const f = from.current; if (Math.hypot(app.store.me.x - f.x, app.store.me.z - f.z) > 3) done(0); if (Math.abs(app.ctl.yaw - f.yaw) > 0.5) done(1); });
   // 会走会看便放行：跳跃与闪避没试也不拦着，动手采集了更不必再练
   const all = ok.every(Boolean) || (ok[0] && ok[1] && performance.now() - from.current.at > 25000) || app.store.quests.value.active.some(q => q.id === 'm01' && q.prog.some(n => n > 2)); useEffect(() => { if (!all) return; const t = setTimeout(() => app.send({ c: 'tutorial', step: 1 }), 900); return () => clearTimeout(t); }, [all]);
-  return <div class="coach basics"><h4>舒展筋骨</h4>{!touch.value && !locked && !drag && !ok[1] && <p>先在画面上点一下，鼠标便归你掌镜；按 <Key k="Esc" sm /> 可放开。</p>}{BASIC.map(([k, t, m], i) => <div key={k} class={cx('b', ok[i] && 'ok')}>{touch.value ? <b>{m}</b> : <Key k={i === 1 && drag ? '右键' : k} sm />}<span>{i === 1 && drag && !touch.value ? '按住拖动，转动镜头' : t}</span></div>)}</div>;
+  const now = Math.max(0, ok.indexOf(false)), [v, open] = usePeek('b' + now, 7000);
+  if (phone.value && v < 2) return v ? <button class="coach-line on" onClick={() => open(2)}><span><b>{BASIC[now][2]}</b>{BASIC[now][1]}</span></button> : <Tab onClick={() => open(2)} />;
+  return <div class="coach basics">{phone.value && <button class="on x" onClick={() => open(0)} aria-label="收起指引"><Ico id="close" size={15} /></button>}<h4>舒展筋骨</h4>{!touch.value && !locked && !drag && !ok[1] && <p>先在画面上点一下，鼠标便归你掌镜；按 <Key k="Esc" sm /> 可放开。</p>}{BASIC.map(([k, t, m], i) => <div key={k} class={cx('b', ok[i] && 'ok')}>{touch.value ? <b>{m}</b> : <Key k={i === 1 && drag ? '右键' : k} sm />}<span>{i === 1 && drag && !touch.value ? '按住拖动，转动镜头' : t}</span></div>)}</div>;
 }
 /** 情境提示：条件首次满足时出现一次 */
 type Hint = [id: string, when: (a: App) => boolean, text: string];
@@ -54,12 +71,14 @@ function useHint(app: App): [string | null, () => void] {
 }
 /** 左侧指引卡：主线前段逐步说明当前这一步，其后显示任务自带的提示 */
 export function Coach({ app }: { app: App }) {
-  const s = app.store, p = s.profile.value, [hint, shut] = useHint(app), g = p && guideOf(app), step = g ? g.quest.id + g.i : '', small = compact.value, [peek, setPeek] = useState(true), on = small ? peek : ui.coach.value; beat.value;
+  const s = app.store, p = s.profile.value, [hint, shut] = useHint(app), g = p && guideOf(app), step = g ? g.quest.id + g.i : '', ph = phone.value, small = compact.value && !ph, [peek, setPeek] = useState(true), on = small ? peek : ui.coach.value, [v, open] = usePeek(step, 8000), [wide, setWide] = useState(false); beat.value; useEffect(() => setWide(false), [hint]);
   useEffect(() => { if (!small) return; setPeek(true); const t = setTimeout(() => setPeek(false), 16000); return () => clearTimeout(t); }, [step, small]);   // 小屏：每到新的一步露面片刻，随后收成一枚标签
   if (!p || route.value || (discoveries.value[0] && discoveries.value[0].kind !== 'species')) return null;   // 大横幅出现时让位
+  if (hint && ph && !wide) return <button class="coach-line hint on" onClick={() => setWide(true)}><span><Keyed text={hint} /></span></button>;
   if (hint) return <div class="coach hint"><p><Keyed text={hint} /></p><button class="on x" onClick={shut} aria-label="知道了"><Ico id="close" size={15} /></button></div>;
-  if (s.realm.value || bossNow(app)) return null; if (p.tutorial < 1 && p.lv <= 2) return <Basics app={app} />; if (!g?.text) return null; const toggle = () => { if (small) return setPeek(!on); ui.coach.value = !on; savePrefs(); }, n = g.quest.goals.length;
-  if (!on) return <button class="coach-tab on" onClick={toggle} aria-label="展开指引">{touch.value ? <Ico id="help" size={18} /> : <Key k="H" sm />}指引</button>;
+  if (s.realm.value || bossNow(app)) return null; if (p.tutorial < 1 && p.lv <= 2) return <Basics app={app} />; if (!g?.text) return null; const toggle = () => { if (ph) return open(0); if (small) return setPeek(!on); ui.coach.value = !on; savePrefs(); }, n = g.quest.goals.length;
+  if (ph && v < 2) return v ? <button class="coach-line on" onClick={() => open(2)}><span><Keyed text={g.text} /></span></button> : <Tab onClick={() => open(2)} />;
+  if (!ph && !on) return <button class="coach-tab on" onClick={toggle} aria-label="展开指引">{touch.value ? <Ico id="help" size={18} /> : <Key k="H" sm />}指引</button>;
   return <div class="coach" key={g.text}><h4>{g.quest.name}{n > 1 && <em>{g.i + 1}/{n}</em>}</h4><p><Keyed text={g.text} /></p>
     {g.need && <div class="need">{g.need.map(c => <span key={c.id}><ItemIcon id={c.id} size={22} />{getItem(c.id)?.name}<b>{c.have}/{c.n}</b></span>)}</div>}
     <button class="on x" onClick={toggle} aria-label="收起指引">{touch.value ? <Ico id="close" size={15} /> : <Key k="H" sm />}</button></div>;

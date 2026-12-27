@@ -39,6 +39,8 @@ export const vw = signal(innerWidth), vh = signal(innerHeight);
 export const portrait = computed(() => vw.value < 720 && vh.value > vw.value);
 export const compact = computed(() => vw.value < 960 || vh.value < 600);   // 矮于 600 时右侧任务栏会压到灵阵环
 export const touch = computed(() => settings.touch.value);
+/** 手机：小屏又是触屏。主界面只留要紧的，样式在 hud/phone.css */
+export const phone = computed(() => compact.value && touch.value);
 
 let seq = 1; export const nextKey = () => seq++;
 const prefs = getLocal('ui', { tracker: true, coach: true, tracked: '' });

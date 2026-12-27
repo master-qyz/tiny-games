@@ -32,7 +32,7 @@ chapter('采集', async g => {
 });
 chapter('松手即停', async g => {
   /* 按住「采集」把一丛采尽，提示按钮随之消失；这时才松手，再走到下一丛旁边，不许自己采起来 */
-  const all = await g.near({ k: 'node', def: ['grass_tuft', 'bush_berry'], alive: true, r: 140 }), hp = async id => (await g.near({ id, r: 200 }))[0]?.hpp ?? 0, by = async t => { await g.cheat(`tp ${t.x + 1.1} ${t.z}`); await sleep(1200); await g.face(t.x, t.z, t.y + 0.3); return until(async () => /采集/.test((await st(g)).focus?.[0] ?? ''), t.def + ' 的采集提示', 2500).catch(() => false); };
+  const all = await g.near({ k: 'node', def: ['grass_tuft', 'bush_berry'], alive: true, r: 140 }), hp = async id => (await g.near({ id, r: 200 }))[0]?.hpp ?? 0, by = async t => { await g.cheat(`tp ${t.x + 1.1} ${t.z}`); await sleep(1200); await g.face(t.x, t.z, t.y + 0.3); return until(async () => { const f = (await g.me()).focus; return f?.id === t.id && /采集/.test(f.acts[0] ?? ''); }, t.def + ' 的采集提示', 2500).catch(() => false); };
   /* 草丛可能挨着别的东西，轮着试 */ const next = async () => { while (all.length) { const t = all.shift(), seen = await by(t); if (await hp(t.id) < 1) throw new Error(`手指没碰屏幕，${t.def} 却自己采掉了`); if (seen) return t; } throw new Error('附近没有可采的草丛'); }, a = await next(); const r = await g.spot('.prompt.tap button', undefined, { still: true }); await g.press(3, r.x, r.y); await until(async () => !(await g.near({ id: a.id, alive: true })).length || await hp(a.id) <= 0, '采尽第一丛', 12000); await sleep(500); await g.lift(3); await sleep(200);
   const b = await next(); await sleep(2500); ok(await hp(b.id) >= 1, `没按就把第二丛采了（余 ${await hp(b.id)}）`); return `${a.def} 采尽后松手，走到 ${b.def} 旁 2.5 秒没动它`;
 });
@@ -66,6 +66,12 @@ chapter('种田', async g => {
 chapter('行囊', async g => {
   await dock(g, '行囊'); await until(async () => (await g.me()).panel === 'bag', '行囊'); await sleep(400); await fits(g, 34, /遮挡/); await g.tap('.p-bag .grid .slot, .p-bag .grid .cell', undefined, { nth: 0, after: 400 }); await g.shot('行囊'); await g.p.keyboard.press('Escape'); await sleep(300); if ((await g.me()).panel) await shut(g); });
 chapter('更多菜单', async g => { await dock(g, '更多'); await until(async () => (await g.me()).panel === 'menu', '菜单'); await sleep(400); await fits(g, 34); await g.shot('菜单'); await g.tap('.layer button, .menu button', '舆图'); await until(async () => (await g.me()).panel === 'map', '舆图'); await sleep(600); await g.shot('舆图'); const v = g.p.viewportSize(); await g.press(3, v.width * 0.4, v.height * 0.5); await g.press(4, v.width * 0.6, v.height * 0.5); await g.drag(3, v.width * 0.25, v.height * 0.5, 4); await g.lay(); await g.close(); });
+chapter('收起的都点得开', async g => {
+  /* 指引平时是一枚小钮、任务是一行、聊天在「更多」里：都要能点开、能收回 */
+  const n = sel => g.p.locator(sel).count(); await until(() => n('.coach-tab'), '指引自己收成小钮', 20000); await g.tap('.coach-tab', undefined, { still: true }); await until(() => n('.coach .x'), '指引全文'); await fits(g, 34); await g.tap('.coach .x', undefined, { still: true }); await until(() => n('.coach-tab'), '指引收成小钮');
+  ok(await n('.track.line'), '任务平时不是一行'); await g.tap('.track .hd', undefined, { still: true }); await until(() => n('.track ul li'), '任务全部目标'); await fits(g, 34); await g.shot('任务全部'); await g.tap('.track .hd', undefined, { still: true }); await until(() => n('.track.line'), '任务收回一行'); await g.tap('.track .hd', undefined, { still: true }); await g.tap('.track .all', undefined, { still: true }); await until(async () => (await g.me()).panel === 'quests', '任务面板'); await g.close();
+  await dock(g, '更多'); await g.tap('.menu button', '聊天'); await until(() => n('.chat.open input'), '聊天框'); await g.tap('.chat [aria-label="关闭"]', undefined, { still: true }); await until(async () => !await n('.chat.open'), '聊天收起'); ok(!(await g.me()).panel, '菜单又弹出来了');
+});
 
 export { chapters, fits, st, until };
 if (process.argv[1]?.endsWith('touch.mjs')) {

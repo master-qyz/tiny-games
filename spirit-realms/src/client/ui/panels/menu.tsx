@@ -6,7 +6,7 @@ import { confirmAsk } from '../kit';
 import { bare, fullLabel, isFull, toggleFull } from '../full';
 import { Ico, Key } from '../icons';
 import { inviteText, inviteUrl } from '../../net/been';
-import { copyText, lobby, net, toast, touch } from '../local';
+import { chatOpen, copyText, lobby, net, phone, toast, touch } from '../local';
 import { clockText, shichen } from '../hud/minimap';
 
 const TILES: [PanelId, string, string, string][] = [['array', '灵阵', 'K', '编排幻化与灵纹'], ['bag', '行囊', 'Tab', '物品与整理'], ['beasts', '灵兽囊', 'O', '灵兽与培养'], ['craft', '制作', 'C', '随身手工'], ['build', '营造', 'B', '屋舍与工坊'], ['quests', '任务', 'J', '主线与委托'], ['codex', '图鉴', 'L', '灵兽·反应·羁绊'], ['tech', '科技', 'N', '以悟性参悟'], ['map', '舆图', 'M', '地标与八界'], ['party', '队伍', 'P', '队友与邀请']];
@@ -15,7 +15,7 @@ export function MenuPanel({ app, close }: { app: App; data?: any; close: () => v
   const Line = ({ id, icon, children, onClick, red }: { id?: PanelId; icon: string; children: ComponentChildren; onClick?: () => void; red?: boolean }) => <button class={'ln' + (red ? ' red' : '')} onClick={onClick ?? (() => app.ui.open(id!))}><Ico id={icon} size={19} />{children}</button>;
   const leave = () => confirmAsk(inRealm ? '秘境中离开视为放弃：灵囊之物与上阵灵兽都会受损。仍要离开吗？' : s.solo ? '保存进度并回到标题画面？' : '离开房间并回到标题画面？你的角色会留在房间存档里。', () => { if (inRealm) app.send({ c: 'realm', op: 'abandon' }); app.send({ c: 'save' }); setTimeout(() => app.leave(), 200); }, '离开');
   return <div class="menu on">
-    <div class="who"><h2>{s.saveName}</h2><p>{s.world.value?.def.name}　第 {s.day.value} 日　{shichen(s.time.value)} {clockText(s.time.value)}</p>
+    <div class="who">{phone.value && <button class="say" onClick={() => { close(); chatOpen.value = true; }}><Ico id="chat" size={18} />聊天</button>}<h2>{s.saveName}</h2><p>{s.world.value?.def.name}　第 {s.day.value} 日　{shichen(s.time.value)} {clockText(s.time.value)}</p>
       <dl><dt>等级</dt><dd>{p?.lv}</dd><dt>灵玉</dt><dd>{p?.jade}</dd><dt>悟性</dt><dd>{p?.insight}</dd>{p?.stats?.dist ? <><dt>行程</dt><dd>{p.stats.dist >= 1000 ? (p.stats.dist / 1000).toFixed(1) + ' 里' : Math.round(p.stats.dist) + ' 步'}</dd></> : null}</dl>
       {n && <button class="code" onClick={() => void copyText(inviteText(n.server, n.code), inviteUrl(n.server, n.code) ? '邀请链接已复制，发给朋友吧' : '房间码已复制')}><span>房间码</span><b>{n.code}</b><Ico id="copy" size={16} /></button>}
       <div class="lines"><Line icon="play" onClick={close}>继续{!touch.value && <Key k="Esc" sm />}</Line><Line icon="settings" id="settings">设置</Line>{!bare() && <Line icon={isFull() ? 'unfull' : 'full'} onClick={() => void toggleFull(app)}>{fullLabel()}{!touch.value && <Key k="F11" sm />}</Line>}<Line icon="help" id="help">玩法与按键</Line>{s.solo && !inRealm && <Line icon="save" onClick={() => { app.send({ c: 'save' }); toast('已保存', 'good'); }}>立即存档</Line>}

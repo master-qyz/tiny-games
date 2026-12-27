@@ -4,7 +4,7 @@ import type { App } from '../../app';
 import type { WeatherId } from '../../../shared/types';
 import { isRealm } from '../../../shared/data';
 import { icoPath } from '../icons';
-import { compact, marks, waypoint } from '../local';
+import { compact, marks, phone, waypoint } from '../local';
 import { MARK } from './center';
 import { guideAim } from './guide';
 import { explore, fogOf, mapFrom, mapImg, placeKnown, placesOf, questTargets, trackedQuest, type Place, type Target } from './mapdata';
@@ -25,18 +25,18 @@ export function arrow(c: CanvasRenderingContext2D, x: number, y: number, rot: nu
 let cacheKey = '', cachePlaces: Place[] = []; const places = (app: App) => { const w = app.store.info!; if (cacheKey !== w.key) { cacheKey = w.key; cachePlaces = placesOf(w); } return cachePlaces; };
 
 export function Minimap({ app }: { app: App }) {
-  const ref = useRef<HTMLCanvasElement>(null), small = compact.value, S = small ? 104 : 172, s = app.store, w = s.world.value;
+  const ref = useRef<HTMLCanvasElement>(null), small = compact.value, S = phone.value ? 76 : small ? 104 : 172, s = app.store, w = s.world.value;
   useEffect(() => {
     const cv = ref.current; if (!cv) return; const dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; const c = cv.getContext('2d')!; let raf = 0, last = 0, n = 0, tg: Target[] = []; mapFrom(() => s.me.z);
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw); if (now - last < 80) return; last = now; const w = s.info, m = mapImg(w); if (!w || !m || document.hidden) return; const me = s.me; if (n++ % 6 === 0) { explore(w, me.x, me.z); tg = questTargets(s, w); }
-      const R = S / 2 - (small ? 7 : 11), Z = (small ? 1.0 : 1.35) * (isRealm(w.def.id) ? 1.25 : 1), cx = S / 2, cy = S / 2, X = (x: number) => cx + (x - me.x) * Z, Y = (z: number) => cy + (z - me.z) * Z;
+      const R = S / 2 - (S < 100 ? 5 : small ? 7 : 11), Z = (S < 100 ? 0.8 : small ? 1.0 : 1.35) * (isRealm(w.def.id) ? 1.25 : 1), cx = S / 2, cy = S / 2, X = (x: number) => cx + (x - me.x) * Z, Y = (z: number) => cy + (z - me.z) * Z;
       c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, S, S); c.save(); c.beginPath(); c.arc(cx, cy, R, 0, 6.2832); c.fillStyle = w.def.terrain.void !== undefined ? '#8fb3bd' : '#16302f'; c.fill(); c.clip();
       const src = R / Z, sx = (me.x - src + m.half) * m.scale, sy = (me.z - src + m.half) * m.scale, sw = src * 2 * m.scale; c.imageSmoothingEnabled = true; c.drawImage(m.cv, sx, sy, sw, sw, cx - R, cy - R, R * 2, R * 2);
       const rm = s.realm.value; if (rm) { c.beginPath(); c.arc(cx, cy, R + 2, 0, 6.2832); c.arc(X(rm.cx), Y(rm.cz), rm.r * Z, 0, 6.2832, true); c.fillStyle = 'rgba(150,70,190,.42)'; c.fill('evenodd'); c.beginPath(); c.arc(X(rm.cx), Y(rm.cz), rm.r * Z, 0, 6.2832); c.strokeStyle = '#e4b8ff'; c.lineWidth = 1.6; c.stroke(); }
       // 视野扇
       const yaw = app.ctl.yaw; c.save(); c.translate(cx, cy); c.rotate(Math.PI - yaw); const gr = c.createRadialGradient(0, 0, 3, 0, 0, R * 0.62); gr.addColorStop(0, 'rgba(255,248,214,.42)'); gr.addColorStop(1, 'rgba(255,248,214,0)'); c.fillStyle = gr; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R * 0.62, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); c.fill(); c.restore();
-      const f = fogOf(w), pr = small ? 6 : 8; for (const p of places(app)) { const x = X(p.x), y = Y(p.z); if (Math.hypot(x - cx, y - cy) < R + 4 && placeKnown(f, p)) badge(c, x, y, pr, p.icon, p.color); }
+      const f = fogOf(w), pr = S < 100 ? 5 : small ? 6 : 8; for (const p of places(app)) { const x = X(p.x), y = Y(p.z); if (Math.hypot(x - cx, y - cy) < R + 4 && placeKnown(f, p)) badge(c, x, y, pr, p.icon, p.color); }
       // 单位
       for (const e of s.ents.values()) {
         const v = e.v; if (e.id === s.you || Math.abs(e.x - me.x) > src || Math.abs(e.z - me.z) > src) continue; let col = '', r = small ? 2 : 2.6;

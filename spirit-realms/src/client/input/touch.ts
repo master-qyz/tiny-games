@@ -17,7 +17,8 @@ const CSS = `
 .tl-build{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));display:none;grid-template:". . . exit" 40px "up turn place place" 52px "down wreck place place" 52px / 56px 56px 56px 56px;gap:9px}
 .tl-build .tl-k{position:static;width:100%;height:100%;border-radius:13px}.tl-build .tl-k.tl-big{border-radius:20px;font-size:19px;background:#23594ae6;border-color:#74d3a4}
 .tl.tl-bm .tl-build{display:grid}.tl.tl-bm .tl-pad{display:none}
-/* 竖屏：收窄到摇杆右侧，免得推摇杆时碰到升降层 */@media(max-width:480px){.tl-build{right:14px;width:calc(70vw - 56px);grid-template-columns:repeat(4,1fr);gap:9px 6px}}`;
+/* 竖屏：收窄到摇杆右侧，免得推摇杆时碰到升降层 */@media(max-width:480px){.tl-build{right:14px;width:calc(70vw - 56px);grid-template-columns:repeat(4,1fr);gap:9px 6px}}
+/* 手机：没推着的时候只留一圈淡线与摇杆头，不蒙底色 */@media(max-width:959px),(max-height:599px){.tl-base:not(.tl-live){background:none;border-width:1.5px;opacity:.42}}`;
 const PAD: [PressKey, string, number, number, number][] = [['attack', '攻', 26, 26, 78], ['jump', '跃', 24, 122, 54], ['dodge', '闪', 92, 104, 54], ['weapon', '兵', 116, 40, 54], ['wing', '翼', 176, 24, 54], ['relic', '器', 158, 86, 54], ['armor', '甲', 34, 186, 54], ['combo', '合', 94, 168, 48], ['ult', '真', 152, 146, 48], ['interact', '取', 236, 30, 54]];
 export class TouchLayer {
   /** 摇杆输出：x 右 y 前，长度 0..1；run=推到外圈 */
@@ -37,7 +38,7 @@ export class TouchLayer {
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.setPointerCapture(e.pointerId); b.classList.add('tl-down'); f(true); }); const end = (e: Event) => { e.stopPropagation(); if (b.classList.contains('tl-down')) { b.classList.remove('tl-down'); f(false); } }; b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); return b;
   }
   /** 摇杆静止位：左下角，避开安全区 */
-  private rest() { this.J = clamp(Math.min(innerWidth, innerHeight) * 0.3, 96, 140); this.el.style.setProperty('--j', this.J + 'px'); if (this.j.id < 0) { this.base.style.left = `calc(${this.J * 0.5 + (innerWidth < innerHeight ? 16 : 34)}px + env(safe-area-inset-left))`; /* 竖屏窄，靠边放，给阵眼键让路 */ this.base.style.top = `calc(100% - ${this.J * 0.5 + 44}px - env(safe-area-inset-bottom))`; } }
+  private rest() { this.J = clamp(Math.min(innerWidth, innerHeight) * (innerWidth < 960 || innerHeight < 600 ? 0.26 : 0.3), 92, 140); this.el.style.setProperty('--j', this.J + 'px'); if (this.j.id < 0) { this.base.style.left = `calc(${this.J * 0.5 + (innerWidth < innerHeight ? 16 : 34)}px + env(safe-area-inset-left))`; /* 竖屏窄，靠边放，给阵眼键让路 */ this.base.style.top = `calc(100% - ${this.J * 0.5 + 44}px - env(safe-area-inset-bottom))`; } }
   private down(e: PointerEvent) {
     if (e.pointerType === 'mouse' && e.button === 2) { e.preventDefault(); this.h.press('weapon', true); this.h.press('weapon', false); return; } e.preventDefault(); this.el.setPointerCapture(e.pointerId); this.c.audio.unlock();
     if (this.j.id < 0 && e.clientX < innerWidth * 0.42 && e.clientY > innerHeight * 0.3) { const p = this.J * 0.5 + 8; this.j = { id: e.pointerId, x: clamp(e.clientX, p, innerWidth), y: clamp(e.clientY, p, innerHeight - p), lock: 0 }; this.base.style.left = this.j.x + 'px'; this.base.style.top = this.j.y + 'px'; this.base.classList.add('tl-live'); this.push(e.clientX, e.clientY); return; }

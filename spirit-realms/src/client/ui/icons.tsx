@@ -1,5 +1,6 @@
 /** 线性图标（24 格，圆头笔触）。颜色随 currentColor。 */
 import { settings } from '../settings';
+import { phone } from './local';
 const P: Record<string, string> = {
   array: 'M12 2.5 21.5 12 12 21.5 2.5 12ZM12 8.4a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2ZM7.2 7.2l1.9 1.9M16.8 7.2l-1.9 1.9M7.2 16.8l1.9-1.9M16.8 16.8l-1.9-1.9',
   beasts: 'M12 12.6c2.9 0 5.2 2.4 5.2 4.8 0 2-1.6 2.9-3 2.6-1.5-.4-2.900-.4-4.400 0-1.400.3-3-.6-3-2.600 0-2.400 2.300-4.800 5.200-4.800ZM5 9.200c1 0 1.800 1 1.800 2.200S6 13.600 5 13.600s-1.800-1-1.800-2.200S4 9.200 5 9.200ZM19 9.200c1 0 1.800 1 1.800 2.200s-.8 2.200-1.800 2.200-1.800-1-1.800-2.200.8-2.200 1.800-2.200ZM9 4c1 0 1.800 1.200 1.800 2.600S10 9.200 9 9.200 7.200 8 7.200 6.600 8 4 9 4ZM15 4c1 0 1.800 1.200 1.800 2.600S16 9.200 15 9.200 13.200 8 13.200 6.600 14 4 15 4Z',
@@ -32,5 +33,7 @@ export function Emblem({ size = 28 }: { size?: number }) { return <svg width={si
 export function Key({ k, sm }: { k: string; sm?: boolean }) { return <kbd class={sm ? 'key sm' : 'key'}>{k}</kbd>; }
 /** 触屏下键名对应的按钮说法 */
 const TAP: Record<string, string> = { WASD: '摇杆', Shift: '闪避键', 空格: '跃起键', 左键: '攻击键', 右键: '兵位键', 滚轮: '双指', Tab: '行囊', K: '灵阵', C: '制作', B: '营造', J: '任务', L: '图鉴', N: '科技', M: '地图', O: '灵兽囊', P: '队伍', Y: '聊天里的标记', U: '聊天里的表情', F: '互动按钮', Q: '甲位键', E: '翼位键', R: '器位键', Z: '合体技', V: '阵眼键', T: '收服键', '1-8': '快捷栏', Enter: '聊天', H: '指引' };
+/** 手机上这些入口收进了「更多」 */
+const MORE = new Set(['C', 'J', 'L', 'N', 'O', 'P', 'Enter']);
 /** 把文案中的「按 X」键名渲染为键帽；触屏下换成对应按钮的名字 */
-export function Keyed({ text }: { text: string }) { const tap = settings.touch.value, out: (string | preact.JSX.Element)[] = []; const re = /(WASD|Shift|Tab|Enter|Esc|空格|左键|右键|滚轮|\b1-8\b|(?<=按住?\s?|（按\s?|轻点\s?)[A-Z]\b)/g; let i = 0, m: RegExpExecArray | null; while ((m = re.exec(text))) { if (m.index > i) out.push(text.slice(i, m.index)); out.push(tap && TAP[m[0]] ? <b class="tapk">{TAP[m[0]]}</b> : <Key k={m[0]} sm />); i = m.index + m[0].length; } out.push(text.slice(i)); return <>{out}</>; }
+export function Keyed({ text }: { text: string }) { const tap = settings.touch.value, out: (string | preact.JSX.Element)[] = []; const re = /(WASD|Shift|Tab|Enter|Esc|空格|左键|右键|滚轮|\b1-8\b|(?<=按住?\s?|（按\s?|轻点\s?)[A-Z]\b)/g; let i = 0, m: RegExpExecArray | null; while ((m = re.exec(text))) { if (m.index > i) out.push(text.slice(i, m.index)); out.push(tap && TAP[m[0]] ? <b class="tapk">{phone.value && MORE.has(m[0]) ? '更多 › ' : ''}{TAP[m[0]]}</b> : <Key k={m[0]} sm />); i = m.index + m[0].length; } out.push(text.slice(i)); return <>{out}</>; }
