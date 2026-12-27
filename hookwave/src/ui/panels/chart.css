@@ -31,3 +31,5 @@
 .bp-phone .ch-i > div + div .ch-j { margin-top: .5rem; }
 .bp-small .ch-p li u.dot { left: 1rem; top: 1.6rem; }
 /* 图钉的热区跟着图钉往上挪，底下那座港口自己也点得着 */ .mp-p.j::before { translate: 0 -2.4rem; }
+.is-cjk .ch-p header { row-gap: 1rem; } .is-cjk .ch-p header .tt { line-height: 1; }
+.is-cjk .ch-f b { font-size: max(12.5px, 1.5rem); }

@@ -15,7 +15,7 @@ const STYLE: Record<IslandKind, Style> = {
   mesa: { pal: [[0.86, 0.6, 0.31], [0.4, 0.062, 0.03], [0.74, 0.2, 0.075], [0.05, 0.14, 0.018], [0.2, 0.25, 0.035], [0.64, 0.5, 0.34], [0.34, 0.15, 0.075], [0, 0, 0]], a: [TEX.rock, 11, 0, 1], b: [1, 2.6, 0.46, 0.7], c: [0.86, 0.22, 0.012, 0.02] },
   volcano: { pal: [[0.105, 0.088, 0.095], [0.02, 0.018, 0.022], [0.28, 0.07, 0.03], [0.05, 0.095, 0.02], [0.16, 0.13, 0.03], [0.05, 0.046, 0.054], [0.1, 0.055, 0.045], [1, 0.2, 0.028]], a: [TEX.lava, 9, 0, 0.35], b: [0.5, 2.4, 0.26, 0.5], c: [0.78, 0.22, 0.05, 0.02] },
   wreck: { pal: [[0.6, 0.42, 0.22], [0.2, 0.075, 0.035], [0.44, 0.17, 0.055], [0.12, 0.14, 0.025], [0.4, 0.28, 0.055], [0.58, 0.46, 0.28], [0.3, 0.17, 0.07], [0, 0, 0]], a: [TEX.rock, 6, 0, 0.8], b: [0.75, 2.2, 0.26, 0.48], c: [0.88, 0.25, 0.03, 0.02] },
-  storm: { pal: [[0.44, 0.5, 0.52], [0.022, 0.028, 0.045], [0.1, 0.13, 0.17], [0.06, 0.2, 0.05], [0.5, 0.5, 0.03], [0.13, 0.14, 0.15], [0.07, 0.07, 0.065], [0, 0, 0]], a: [TEX.rock, 9, 0, 0.75], b: [0.85, 1.6, 0.24, 0.46], c: [0.55, 0.5, DIP[0], DIP[1]] },
+  storm: { pal: [[0.48, 0.47, 0.64], [0.026, 0.024, 0.062], [0.115, 0.115, 0.215], [0.06, 0.2, 0.05], [0.5, 0.5, 0.03], [0.13, 0.14, 0.15], [0.07, 0.07, 0.065], [0, 0, 0]], a: [TEX.rock, 9, 0, 0.75], b: [0.85, 1.6, 0.24, 0.46], c: [0.55, 0.5, DIP[0], DIP[1]] },
   crystal: { pal: [[0.34, 0.26, 0.64], [0.06, 0.035, 0.17], [0.44, 0.1, 0.5], [0.012, 0.09, 0.1], [0.11, 0.04, 0.22], [0.34, 0.34, 0.55], [0.06, 0.055, 0.14], [0.06, 0.78, 1]], a: [TEX.rock, 12, 0, 0.55], b: [0.78, 1.9, 0.2, 0.42], c: [0.2, 0.25, 0.02, 0.02] },
   mirror: { pal: [[0.15, 0.2, 0.3], [0.024, 0.036, 0.08], [0.17, 0.09, 0.27], [0.012, 0.058, 0.07], [0.085, 0.045, 0.17], [0.3, 0.34, 0.44], [0.05, 0.06, 0.11], [0.08, 0.72, 1]], a: [TEX.rock, 12, 0, 0.5], b: [0.72, 1.9, 0.2, 0.42], c: [0.2, 0.25, 0.02, 0.02] },
   ice: { pal: [[0.5, 0.7, 0.82], [0.03, 0.27, 0.56], [0.24, 0.52, 0.7], [0.76, 0.84, 0.92], [0.7, 0.8, 0.9], [0.72, 0.8, 0.88], [0.42, 0.6, 0.74], [0.012, 0.2, 0.46]], a: [TEX.ice, 11, 0.16, 0.4], b: [1, 1.2, 0.4, 0.7], c: [0.4, 0, 0, 0] },
@@ -151,6 +151,9 @@ Srf surface(vec3 p, vec3 N, vec4 aux, int cls, int pi, float mask) {
   if (uRimH.b > 0.0 && y < -0.2) { // 没有日光的水下，岩面上长着一片片自己发光的苔网：静海青绿，风暴海电蓝
     const vec2 k1 = vec2(0.17, -0.21); vec4 lc = tg(p.xz * 0.21 + p.y * k1, ${TEX.coral}.0, gX.xz * 0.21 + gX.y * k1, gY.xz * 0.21 + gY.y * k1); float pt = smoothstep(0.40, 0.72, m3 * 0.7 + m2 * 0.3), ve = 1.0 - smoothstep(0.02, 0.13, abs(lc.w - 0.48));
     o.e += mix(vec3(0.05, 0.20, 0.85), vec3(0.02, 0.62, 0.46), step(0.12, uRimH.r)) * pt * (ve * ve * 0.42 + 0.05 * lc.z) * (0.65 + 0.35 * sin(uTime * 0.5 + m1 * 14.0 + p.x * 0.3)) * smoothstep(-0.2, -1.5, y); }
+  if (uRimH.b > 0.0 && uRimH.r < 0.12 && y > 1.0) { // 风暴海：雷劈进崖缝里，电光沿着缝慢慢地走（五六秒一趟，不闪）
+    vec2 k2 = abs(N.x) > abs(N.z) ? p.zy : p.xy, ks = vec2(0.062, 0.031); vec2 dX = abs(N.x) > abs(N.z) ? gX.zy : gX.xy, dY = abs(N.x) > abs(N.z) ? gY.zy : gY.xy; vec4 vt = tg(k2 * ks, ${TEX.rock}.0, dX * ks, dY * ks); float cr = 1.0 - smoothstep(0.0, 0.055, abs(vt.w - 0.5)), run = 0.5 + 0.5 * sin(uTime * 1.1 - y * 0.11 + m1 * 19.0);
+    o.e += mix(vec3(0.06, 0.32, 1.0), vec3(0.42, 0.12, 1.0), smoothstep(0.4, 0.6, m2)) * cr * smoothstep(0.42, 0.66, m3) * run * run * run * rockW * 0.55; }
   if (uRimH.b > 0.0 && y > 0.0) { float rm = 1.0 - max(dot(n, normalize(uCam - p)), 0.0); o.e += uRimH * rm * rm * rm * (0.25 + 0.75 * max(up, 0.0)); } // 静海冷紫、风暴海电蓝的轮廓光，与植被同一个数
   o.c = max(col, 0.0); o.r = clamp(rough, 0.05, 1.0); o.n = n; o.ao = aux.x * mix(1.0, 0.65 + 0.6 * hh, 0.7); return o; }
 `;
@@ -179,7 +182,8 @@ export function groundMaterial(u: LandUniforms, detail: 0 | 1, coarse: boolean, 
   const o: PatchOpts = { uniforms: u, vertPars: vertPars(coarse, cell, org), vert: `transformed = landPos(position.xz); vTl = vec4(iB.xy * CELLM + ORGM, iB.zw); vPi = iB.w;`,
     fragPars: `#define LAND_MONO 0\n#define LAND_DETAIL ${detail}\nflat varying vec4 vTl; flat varying float vPi; uniform sampler2DArray uTile; uniform sampler2D uGlob;\n${FN}`,
     frag: `gX = dFdx(vWp); gY = dFdy(vWp); vec4 mp; vec2 tuv = (vWp.xz - vTl.xy) / ${cell.toFixed(4)};
-      if (vTl.z >= 0.0 && all(greaterThan(tuv, vec2(0.0))) && all(lessThan(tuv, vec2(512.0)))) mp = textureGrad(uTile, vec3((tuv + 0.5) / 513.0, vTl.z), gX.xz / ${(cell * 513).toFixed(3)}, gY.xz / ${(cell * 513).toFixed(3)}); else mp = textureGrad(uGlob, ((vWp.xz - ${org.toFixed(2)}) / ${(cell * 4).toFixed(4)} + 0.5) / ${gn.toFixed(1)}, gX.xz / ${(cell * 4 * gn).toFixed(2)}, gY.xz / ${(cell * 4 * gn).toFixed(2)});
+      vec2 te = min(tuv, 512.0 - tuv); float tk = vTl.z < 0.0 ? 0.0 : smoothstep(0.0, 28.0, min(te.x, te.y)); vec4 mq = vec4(0.0); // 细片到边上渐渐换成全域图：两边坡度精细不一，硬切会在海床上切出一条直线
+      if (tk > 0.0) mq = textureGrad(uTile, vec3((tuv + 0.5) / 513.0, vTl.z), gX.xz / ${(cell * 513).toFixed(3)}, gY.xz / ${(cell * 513).toFixed(3)}); mp = mq; if (tk < 1.0) mp = mix(textureGrad(uGlob, ((vWp.xz - ${org.toFixed(2)}) / ${(cell * 4).toFixed(4)} + 0.5) / ${gn.toFixed(1)}, gX.xz / ${(cell * 4 * gn).toFixed(2)}, gY.xz / ${(cell * 4 * gn).toFixed(2)}), mq, tk);
       vec3 mN = vec3(mp.x * 2.0 - 1.0, 0.0, mp.y * 2.0 - 1.0); mN.y = sqrt(max(0.02, 1.0 - dot(mN.xz, mN.xz)));
       Srf land = surface(vWp, normalize(mN), vec4(mp.z, 0.0, 0.0, 0.0), 0, int(vPi + 0.5), mp.w); diffuseColor.rgb = land.c; roughnessFactor = land.r; float landSun = farSun(vWp, mN) * causticNet(vWp);`,
     fragNormal: NORMAL, fragEmissive: EMIT };

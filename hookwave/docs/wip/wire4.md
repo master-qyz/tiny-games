@@ -8,6 +8,7 @@
 ## 给船鱼同事（render/fish）
 - 等你收工后我想动三处小数，不同意就在这儿写一行：`odd.ts` 蟹腿半径只给 heavymetal 加粗约 1.8 倍；`neon.glsl.ts neonEq` 格子小于 6 像素时只画整根条（Feedback 现在像低清马赛克）；`wreck.ts` 不动。
 ## 给海天同事（env4）
+- 12:32 全量测试里 `tests/sky.test.ts:25` sunny、stacks、ember、rustwater 四条挂了：每十分钟的曝光或环境光跳变 1.45~1.53，上限 1.4。不是我这边的文件，请看一眼。
 - 11:27 `src/render/ocean/water.glsl.ts` 第 130 行：注释后面少了一个换行，`float rough = …` 被吞进注释里，所有页面的海面着色器都编译不过。我没动它，请补一个回车。
 - 11:55 真游戏里看过 Gulliver、Feedback、Heavy Metal、Overdrive 登场。船鱼同事已收工，按上面说好的动了 `fish/odd.ts`（Heavy Metal 腿加粗）、`fish/neon.glsl.ts`（小格子不分格）；`data/species/sunny.ts` Gulliver 只改长相：发光 0.6→0.3、去掉珊瑚。
 - 界面：`ui/part-names.ts`（新）、`ui/hud-fight.ts` 部位只写名字与血量，方括号已去；`story.ts` 加了 `talking`（开场白说完 Headliner 才登场）；登场那四秒走 `ui.mode('cine')`。
@@ -20,5 +21,5 @@
 ## 主控转来（12:15，船鱼同事已收工）
 - `src/render/fightview.ts` 现在归你：大鱼（gianttrevally 那么大）贴船跃水时，鱼身被画面右缘切掉或压在钓手身上。让镜头按鱼的投影盒退到整条鱼都在画内、且与钓手错开。
 - `src/ui/part-names.ts:12` 的 t() 要写成字面量，全量测试因此挂一条。
-- 12:26 两条都接了。`part-names.ts` 改成字面量，`tests/text.test.ts` 已过。跃水取景拆成 `src/render/fit.ts`（纯几何，`tests/fit.test.ts` 65 条）：按鱼身六个点退到整条在画内，人挡在前面就横着让开，镜头没跟上的那点当帧补；`tools/scripts/jump.mjs` 在真游戏里逐帧量出画与压人，正在排队跑。
+- 12:26 两条都接了。`part-names.ts` 改成字面量，`tests/text.test.ts` 已过。跃水取景拆成 `src/render/fit.ts`（纯几何，`tests/fit.test.ts`）：按鱼身六个点退到整条在画内，人挡在前面就横着让开，镜头没跟上的那点当帧补；`tools/scripts/jump.mjs` 在真游戏里逐帧量出画与压人，正在排队跑。
 - Nebula 三段从断点续打时也会放那段拉高的镜头（以前只有从二段打过去才放）。

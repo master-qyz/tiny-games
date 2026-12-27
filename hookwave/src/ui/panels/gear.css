@@ -31,3 +31,4 @@
 .bp-phone .tun-a h3 { font-size: calc(var(--t3) * 1.25 * var(--head-k)); line-height: 1; } .bp-phone .tun-a .ga-pt { height: 4rem; }
 .bp-phone .gr-it { width: auto; min-width: 16rem; max-width: 24rem; } .bp-phone .gr-it > * { min-width: 0; }
 .bp-phone .tun .gr-it { width: auto; }
+.gr-t .btn { flex: none; }

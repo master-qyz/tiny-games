@@ -70,7 +70,8 @@ export const LINES: GearDef[] = [
   }), grow: true },
   line('cotton', 'Sewing Kit', 1, 1, 'cotton', {}, { f: 'Found in a sewing basket' }, "Left over from a quilt. Don't tell the fish."),
   line('twine', 'Twine', 1, 1, 'hemp', { lineHp: A(10), window: X(0.97) }, { p: 50 }, 'Rough, scratchy, strong. End of review.'),
-  line('silk', 'Smoothie', 2, 1, 'silk', { sweetHi: A(0.015), strength: X(1.03) }, { p: 150 }, 'Slides through everything and never argues. A nice first upgrade.'),
+  // 编号不能跟材料 silk 撞：撞了的那几家店会把材料挤下货架
+  line('silkline', 'Smoothie', 2, 1, 'silk', { sweetHi: A(0.015), strength: X(1.03) }, { p: 150 }, 'Slides through everything and never argues. A nice first upgrade.'),
   line('rattan', 'Old Reliable', 3, 2, 'hemp', { lineHp: A(22), window: X(0.96) }, { p: 440 }, 'Too thick to feel much through it. Also too thick to leave you.'),
   line('sharkbraid', 'Shark Braid', 3, 3, 'silk', { lineHp: A(4) }, { c: { 'scale:silver': 12, 'core:sunny': 4, silk: 8 } }, 'Made by the surf club in Sunny Cay. Never gets wet. No discounts, stop asking.', { n: 'Wide Lane', d: t('The Sweet Spot is 3.5% wider at both ends. After 4s in it: 0.06 damage and +0.3 {line} a second.'), m: { sweetLo: A(-0.035), sweetHi: A(0.035) }, h: { tick(c, dt) { if (c.s.line.zone !== 'sweet' || c.s.phase !== 'fight') { c.mem.t = 0; return; } c.mem.t = (c.mem.t ?? 0) + dt; if (c.mem.t > 4 && every(c, 'j', dt, 1)) { D(c, 0.06, 'sharkbraid'); c.heal(0.3); } } } }),
   line('bowstring', 'Horsehair', 4, 2, 'hemp', { strength: X(1.06), elastic: X(1.05), lineHp: A(-4) }, { p: 980 }, 'Horses on the Stacks now cross the road when they see a fisher coming.'),

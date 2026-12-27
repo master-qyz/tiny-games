@@ -41,8 +41,9 @@ export function chartMap(q: MapOpt): MapView {
   type B = [number, number, number, number]; const lap = (a: B, b: B) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1])); let sized = false;
   /** 字号、图标跟着界面大小走，量一次真的，别拿像素猜 */
   const size = () => { sized = true; for (const m of marks) { const i = m.e.querySelector<HTMLElement>(':scope > i'), l = m.e.querySelector<HTMLElement>(':scope > b'); if (i) { const h = i.offsetWidth / 2 + 3, dy = m.p?.o.quest ? i.offsetWidth * 0.86 : 0; m.ic = [-h, -h - dy, h * 2, h * 2]; } if (l) { m.w = l.offsetWidth; m.h = l.offsetHeight; } } };
-  /** 任务钉画在目标上方一截。目标紧挨着港口时，这一截正好盖住港口的图标：那就让它站到港口头顶，两个都点得着 */
-  const at = (m: M): [number, number] => { const x = X(m.u), y = Y(m.v); if (m.p?.o.quest) for (const n of marks) if (n.p && n.p.cls.split(' ').includes('h')) { const a = X(n.u), b = Y(n.v), k = n.ic[2]; if (Math.abs(a - x) < k && y - b < k * 1.8 && b - y < k * 0.5) return [a, b]; } return [x, y]; };
+  /** 任务钉画在目标上方一截。目标紧挨着港口时，这一截正好盖住港口的图标：那就让它站到港口头顶，两个都点得着；同一座港口有好几件事，就往右错开 */
+  const near = (m: M): M | undefined => { if (!m.p?.o.quest) return undefined; const x = X(m.u), y = Y(m.v); return marks.find((n) => { if (n.p?.cls !== 'h') return false; const k = n.ic[2], dy = y - Y(n.v); return Math.abs(X(n.u) - x) < k && dy < k * 1.8 && dy > -k * 0.5; }); };
+  const at = (m: M): [number, number] => { const n = near(m); if (!n) return [X(m.u), Y(m.v)]; const row = marks.filter((o) => near(o) === n).sort((a, b) => b.p!.pr - a.p!.pr); return [X(n.u) + row.indexOf(m) * n.ic[2] * 0.7, Y(n.v) - 8]; };
   function declutter() {
     if (!sized) size(); const rank = (m: M) => (m.p!.o === sel ? 9 : m.p!.pr), pin = marks.map((m): B => { const [x, y] = at(m); return [x + m.ic[0], y + m.ic[1], m.ic[2], m.ic[3]]; }), pad = q.pad(), room: B = [pad.l, 0, W - pad.l, H - pad.b], names: B[] = (q.taken?.() ?? []).map((r): B => { const o = el.getBoundingClientRect(); return [r.left - o.left - 4, r.top - o.top - 4, r.width + 8, r.height + 8]; }), place = ['', 'up', 'rt', 'lf'] as const;
     for (const m of marks.filter((x) => x.p?.label).sort((a, b) => rank(b) - rank(a))) {

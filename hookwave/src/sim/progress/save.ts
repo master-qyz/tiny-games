@@ -39,6 +39,8 @@ const MIGRATE: Record<number, (o: Record<string, unknown>) => Record<string, unk
 };
 export const SAVE_V = 1;
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+/** 改过编号的装备：旧存档照样认 */
+const GEAR_ID: Record<string, string> = { silk: 'silkline' };
 const num = (x: unknown, d: number, a = 0, b = 1e12) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d);
 const nums = (x: unknown): Record<string, number> => (isObj(x) ? Object.fromEntries(Object.entries(x).filter((e): e is [string, number] => typeof e[1] === 'number' && Number.isFinite(e[1]))) : {});
 const strs = (x: unknown): string[] => (Array.isArray(x) ? [...new Set(x.filter((s): s is string => typeof s === 'string'))] : []);
@@ -57,7 +59,7 @@ export function repair(raw: unknown): FullSave {
   for (const k of ['baits', 'mats', 'shipMods', 'flags', 'records', 'bag', 'count', 'shopBuy'] as const) (s as unknown as Record<string, unknown>)[k] = nums(o[k]);
   for (const k of Object.keys(s.baits)) if (s.baits[k]! <= 0) delete s.baits[k];
   if (!isObj(o.baits)) s.baits = d.baits;
-  s.gear = { ...d.gear }; if (isObj(o.gear)) for (const [k, g] of Object.entries(o.gear)) if (isObj(g)) s.gear[k] = { plus: Math.floor(num(g.plus, 0, 0, 10)), ...(typeof g.forge === 'number' ? { forge: num(g.forge, 1, 1, 10) } : {}) };
+  s.gear = { ...d.gear }; if (isObj(o.gear)) for (const [k, g] of Object.entries(o.gear)) if (isObj(g)) s.gear[GEAR_ID[k] ?? k] = { plus: Math.floor(num(g.plus, 0, 0, 10)), ...(typeof g.forge === 'number' ? { forge: num(g.forge, 1, 1, 10) } : {}) };
   s.ships = [...new Set<ShipId>(['skiff', ...(strs(o.ships).filter((x) => (SHIP_IDS as readonly string[]).includes(x)) as ShipId[])])]; if (!s.ships.includes(s.ship)) s.ship = 'skiff';
   s.home = Object.fromEntries(Object.entries(nums(o.home)).filter(([k]) => HOME_MAP.has(k)).map(([k, x]) => [k, Math.floor(Math.min(5, Math.max(0, x)))]));
   s.presets = Array.from({ length: PRESETS }, (_, i) => fixPreset((Array.isArray(o.presets) ? o.presets[i] : null), d.presets[i]!, s)); s.preset = Math.floor(num(o.preset, 0, 0, PRESETS - 1));
@@ -79,7 +81,7 @@ export function repair(raw: unknown): FullSave {
 }
 function fixPreset(raw: unknown, d: Preset, s: Pick<Save, 'gear'>): Preset {
   if (!isObj(raw)) return d; const p = raw as unknown as Preset, arr = <T>(x: unknown, n: number) => Array.from({ length: n }, (_, i) => ((Array.isArray(x) ? x[i] : null) ?? null) as T | null);
-  const gear = { ...d.gear }; if (isObj(p.gear)) for (const k of Object.keys(gear) as (keyof typeof gear)[]) { const g = p.gear[k]; if (typeof g === 'string' && s.gear[g]) gear[k] = g; }
+  const gear = { ...d.gear }; if (isObj(p.gear)) for (const k of Object.keys(gear) as (keyof typeof gear)[]) { const id = p.gear[k], g = typeof id === 'string' ? GEAR_ID[id] ?? id : ''; if (s.gear[g]) gear[k] = g; }
   return { name: typeof p.name === 'string' ? p.name.slice(0, 12) : d.name, gear, bait: typeof p.bait === 'string' ? p.bait : undefined, actives: arr<string>(p.actives, 4), ult: p.ult ?? null, hearts: arr<string>(p.hearts, 2), souls: arr<string>(p.souls, 6), companions: arr<string>(p.companions, 3), bond: p.bond ?? null, nodes: nums(p.nodes) };
 }
 

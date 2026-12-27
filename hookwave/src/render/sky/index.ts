@@ -125,7 +125,7 @@ export function createSky(engine: Engine): SkyView {
       if (!env) return;
       clouds.update(shape, cl, f.dt, force);
       U.uCloudSh.value = clouds.shadow(U.uCam.value.x, U.uCam.value.z, U.uSunDir.value, shape, light.cloudSh, f.t, U.uCloudShMap.value);
-      const on = env.aurora > 0.01 && light.night > 0.15 && U.uUnder.value < 1; u.uAur.value.set(on ? (regionId === 'hush' ? Math.max(0.2, env.aurora) : env.aurora) * smooth(0.15, 0.7, light.night) * 1.35 / light.adapt : 0, f.t, regionId === 'aurora' ? 0 : 5.3, 0.35 + 0.65 * smooth(0.4, 1, env.aurora));
+      const on = env.aurora > 0.01 && light.night > 0.15 && U.uUnder.value < 1; u.uAur.value.set(on ? (regionId === 'hush' ? Math.max(0.3, env.aurora) : env.aurora) * smooth(0.15, 0.7, light.night) * 1.35 / light.adapt : 0, f.t, regionId === 'aurora' ? 0 : 5.3, 0.35 + 0.65 * smooth(0.4, 1, env.aurora));
       if (on) {
         const lw = engine.q.level === 'low' ? 0.34 : 0.5, w = Math.max(2, Math.round(U.uRes.value.x * lw)), h = Math.max(2, Math.round(U.uRes.value.y * lw));
         if (!aurRt) aurRt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, colorSpace: THREE.LinearSRGBColorSpace }); else if (aurRt.width !== w || aurRt.height !== h) aurRt.setSize(w, h);

@@ -5,11 +5,17 @@
 - 机器人：Legends 的 coach 写了 hand 或 quiet 时不再乱 Strike。这就是从前 `--hush` 干的事，ember_1、rustwater_2、yx_heavymetal 的 0% 全是它。
 - 物理：大鱼贴着船时被船身往外顶，线却锁着，两手都松开也会绷断。yx_feedback 四派 0% 的根子。现在轮子会让线。
 - nm_stacks_2：圈挪近（它冲船、翻白之后十米外够不着，逾时又冲，越欠越多）；技能拖拽拉不动它；冻住时计时放慢。yx_mirrorball 第一段同样不许技能拖拽，贴船就自己退开。
-- Legends 的失手弦伤随 Line 剩多少走（sim.ts 的 grip）：满时 1.5 倍，见底 .5 倍，压窄流派之间的差。
+- Legends 的失手弦伤看拉锯（sim.ts 的 grip）：`1 + 2.6 ×（Line 剩余 − Stamina 剩余）`，夹在 .25~3；单下封顶四成 Line。新旋钮 `pace`（规矩时窗）；`TOLL` 摊平八派。
 - 存档：时辰在 23.999~24 之间时读回来会丢几秒，已修（save.ts）。
 - tools/soak.ts 长跑稳定性；balance.ts 新加 mash（28 种 Mashup 对比）、casts（技能放得出几次）。
 - Skysea 掌柜定为 nimbus（各海分店都是本地猫）；改了一句英文：`The boss told me to sweep. Sweep WHAT? It's all cloud.`（shop.ts skysea hello 第三句）。
+- **真毛病：Braid 在 Backbeat 和 The Stacks 买不到。**线 Smoothie 的装备编号叫 `silk`，和材料 Braid 撞了，货架按编号去重把材料挤没了；主线 m5_7 盖 Recording Studio 要 2 份 Braid，手里没有就卡几个小时（推演种子 3 卡了 5.9 小时）。装备编号改 `silkline`，旧存档读档时换过来；tests/shelf.test.ts 守着。
+- Drop：Heavy、Flow、Volt、Crew 的费用 80 → 60（原来一场放不出一次）；Flow 的 Floodgates 机器人永远不放，已修。五条 Mashup 加强（Cold Hard Rock、Ice Fishing、Robot Fish、Wind-Up Toys、Drum Machine）；Frost 的 Slow and Sorry 加强，Crew 得势加成收一点。
+- DESIGN 整篇重写；ART §4 阴影表；ARCHITECTURE 后期次序与 Quality 字段；README 重写。
+- tests/quests.test.ts 178 行改按人物 id 取名。integration.md 点名的 species-rustwater done() 早已不在。
 ## 正在做
-- 27 + 8 条 Legends 用 --cal 校准。
-## 下一步
-- mash / casts / fightlab → 调；playtime / economy / expedition 重跑；BALANCE、ART §4、ARCHITECTURE、README 重写；旧断言。
+- 27 + 8 条 Legends 第二轮微调后的全表验收；playtime 两个种子重跑；BALANCE 重写。
+## 请求
+- 译文：shops.skysea.hello.2 换了一句英文，三种译文要跟着重译（keys.json 已重抽）。
+- integration.md 里这几条做完了，请主控打勾：Skysea 市场掌柜；species-rustwater 等旧断言；ART §4 / ARCHITECTURE / Quality。
+- tools/scripts 里手写存档要是用了装备编号 `silk`，读档会自动换成 `silkline`，不用改。
