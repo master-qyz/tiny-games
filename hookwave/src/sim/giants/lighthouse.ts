@@ -25,7 +25,7 @@ function hail(g: Giant, reps: number): boolean {
   if (!g.play({ id: 'pulse', p: { n: 3 * reps } })) return false; const r = g.S.run!, m = r.m, D: { at: number; note: number }[] = []; for (let k = 0; k < reps; k++) for (let i = 0; i < 3; i++) D.push({ at: 0.3 + k * 3.1 + HAIL[i]!, note: i < 2 ? 4 : 0 });
   m.demo = D; m.beats = D.map((d) => ({ at: d.at + 0.2 })); r.n = D.length; r.gap = 0.95; r.d0 = 0; m.tell = D[D.length - 1]!.at + 0.75; m.dur = m.beats[m.beats.length - 1]!.at + 0.5; g.emit('hail', reps); return true;
 }
-function lamp(g: Giant, on: boolean, sec: number) { const d = g.d; d.lampT = sec; if ((d.lit! > 0) === on) return; d.lit = on ? 1 : 0; g.emit(on ? 'lamp_on' : 'lamp_off'); if (on) g.say(tr('Light on. Reel!'), 3); else g.say(tr("Dark. Don't trust it!"), 4); }
+function lamp(g: Giant, on: boolean, sec: number) { const d = g.d; d.lampT = sec; if ((d.lit! > 0) === on) return; d.lit = on ? 1 : 0; g.emit(on ? 'lamp_on' : 'lamp_off'); if (on) g.say(tr('Light on. Reel!'), 3); else g.say(tr("Don't trust it!"), 4); }
 
 export const lighthouse = () => giantFight({
   id: 'lighthouse', stam: 1.18, slack: 5.5, hurt: 0.58,
@@ -54,13 +54,13 @@ export const lighthouse = () => giantFight({
     },
     { // ── 长长短 ──
       share: 0.38, force: 0.92, gap: [1.4, 2.2], parts: [{ id: 'hail', r: 8 }, { id: 'mouth', hp: 0.9, r: 14 }],
-      enter(g) { const d = g.d; Object.assign(d, { lit: 1, show: 1, friend: 0.12, hn: 0, fake: 0, lampT: 1e9 }); g.busy = 8; g.after(1.2, () => g.emit('lanterns')); for (let i = 0; i < 3; i++) g.after(2.6 + HAIL[i]!, () => g.emit('flash', i)); g.after(6.2, () => { g.emit('startle'); d.eyes = 1.4; }); g.say(tr('Answer: long, long, short.'), 8); },
+      enter(g) { const d = g.d; Object.assign(d, { lit: 1, show: 1, friend: 0.12, hn: 0, fake: 0, lampT: 1e9 }); g.busy = 8; g.after(1.2, () => g.emit('lanterns')); for (let i = 0; i < 3; i++) g.after(2.6 + HAIL[i]!, () => g.emit('flash', i)); g.after(6.2, () => { g.emit('startle'); d.eyes = 1.4; }); g.say(tr('Long, long, short.'), 8); },
       step(g, dt) {
         const d = g.d, L = DENGTA.lamp; d.lampY = d.lampY! + (0.35 - d.lampY!) * (1 - Math.exp(-0.8 * dt)); suck(g, dt, 0.25 * (1 - d.friend!)); d.eyes = d.eyes! + (1 - d.eyes!) * (1 - Math.exp(-0.5 * dt)); const o = 0.75 - 0.35 * d.friend! + 0.2 * d.suck!; d.gape = d.gape! + (o - d.gape!) * (1 - Math.exp(-0.9 * dt)); d.friend = clamp(d.friend! - 0.004 * dt, 0, 1);
         local(g, L.x, 0, L.z - 4); g.hook(P.x, 9 + 2 * Math.sin(g.t * 0.5), P.z, dt, 1.4); local(g, 0, 0, L.z - 42 + 7 * d.suck!, Q); g.station(Q.x, Q.z, dt, 7, headingTo(g.boat.x, g.boat.z, P.x, P.z)); g.vul = 0.75 + 0.7 * d.friend!;
         if (!g.move && g.busy <= 0 && g.cool <= dt && (d.hn = (d.hn ?? 0) + 1) % 2 === 1) { if (hail(g, g.pi || d.hn > 4 ? 2 : 1)) { g.rest(); return; } } g.deal(dt, late);
       },
-      judged(g, e) { const d = g.d; if (e.tech !== 'rhythm') return; const was = d.friend!; d.friend = clamp(was + (e.grade === 'perfect' ? 0.24 : e.grade === 'good' ? 0.14 : -0.12)); g.emit(e.grade === 'miss' ? 'confused' : 'reply', d.friend); if (was < 0.6 && d.friend >= 0.6) g.say(tr('It learned to say hi!'), 4); },
+      judged(g, e) { const d = g.d; if (e.tech !== 'rhythm') return; const was = d.friend!; d.friend = clamp(was + (e.grade === 'perfect' ? 0.24 : e.grade === 'good' ? 0.14 : -0.12)); g.emit(e.grade === 'miss' ? 'confused' : 'reply', d.friend); if (was < 0.6 && d.friend >= 0.6) g.say(tr('It says hi!'), 4); },
       broke(g, i) { if (!i) { g.busy = 5; g.d.friend = Math.max(g.d.friend!, 0.5); g.emit('startle'); g.say(tr('It forgot its size!'), 4); g.rock(3); } },
     },
   ],

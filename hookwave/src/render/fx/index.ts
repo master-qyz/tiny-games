@@ -89,7 +89,7 @@ export function createFx(engine: Engine, capK = 1): FxSystem { // capK 只给预
     setSea(s, look) { kit.sea = s; if (look) { ambient.setLook(look); const g = look.glow; FXU.uGlowSea.value.set(g?.[0] ?? 0, g?.[1] ?? 0, g?.[2] ?? 0); } },
     setBed(d) { FXU.uBed.value = d; }, setUnit(l) { unit = clampU(l); unitV = l; }, setReduced(on) { reduced = on; setR(); lens.setReduced(on); },
     play(id, at, o) {
-      const c = ctx(id, at, o?.v ?? 1, o); kit.under = c.under; resolve(id)(kit, c); kit.under = false;
+      const c = ctx(id, at, o?.v ?? 1, o); if (id in FEED || id.startsWith('drop.')) { const q = U.uCam.value, D = Math.hypot(c.x - q.x, c.y - q.y, c.z - q.z); c.S = Math.max(D * 0.05, Math.min(D * 0.19, c.S)); } /* 判定反馈是给人看的：太远要放大到看得见，贴脸要收小别糊住鱼 */ kit.under = c.under; resolve(id)(kit, c); kit.under = false;
       if (c.under && c.sea - c.y < c.S * 3.2 && /^[a-z]+\.(burst|ring|shatter|field|rain)$/.test(id) && !/^(blood|ink)/.test(id)) { // 水里炸开，海面上也得有动静：一圈光、一圈沫
         const p = PAL[id.split('.')[0]!]; if (p) { kit.decal({ x: c.x, y: c.sea, z: c.z, t0: 0.08, map: 2, r0: c.S * 0.4, r1: c.S * 2, w0: c.S * 0.2, w1: c.S * 0.5, life: 0.8, glow: 1, occl: 0, c: p.d, core: p.a, a: 0.5 }); kit.sea.disturb?.(c.x, c.z, c.S, 0.5); kit.sea.foam?.(c.x, c.z, c.S * 1.1, 0.3); }
       }

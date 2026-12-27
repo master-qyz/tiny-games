@@ -42,7 +42,7 @@ vec4 pattern(vec3 P, vec2 K, float t, float n) {
   if (kd == 3) { float x = t * k + (n - 0.5) * 0.5, f = abs(fract(x) - 0.5) * 2.0; return V2(ss(0.48, 0.62, f) * ss(0.02, 0.1, s) * ss(0.95, 0.8, t), 0.0); }
   if (kd == 4) { vec4 v = vor(q * 1.15 + (n - 0.5) * 0.3, sd); float r = 0.17 + 0.17 * v.z; return V2(ss(r + 0.07, r - 0.03, v.x) * ss(0.12, 0.3, v.z) * ss(0.86, 0.62, t), 0.0); }
   if (kd == 5) { vec4 v = vor(q * 0.95 + (n - 0.5) * 0.35, sd); float r = 0.36 + 0.06 * sin(v.w * 3.0 + v.z * 9.0), g = ss(0.13, 0.05, abs(v.x - r)) * ss(0.2, 0.34, vn(vec3(q * 2.2, 3.0))); return V2(g * ss(0.95, 0.72, t), ss(r, r - 0.1, v.x) * 0.5); }
-  if (kd == 6 && k > 25.0) { vec2 g = vec2(s * k * 1.5, K.y * k * 3.4); float run = h2(ivec2(int(floor(g.x * 0.4)), int(floor(g.y))), sd); g.x *= run < 0.4 ? 0.4 : 1.0; return V2(step(0.52, h2(ivec2(floor(g)), sd + 4)), 0.0); } // 电视雪花
+  if (kd == 6 && k > 25.0) { vec2 g = vec2(s * 30.0, K.y * 40.0); float run = h2(ivec2(int(floor(g.x * 0.4)), int(floor(g.y))), sd); g.x *= run < 0.4 ? 0.4 : 1.0; return V2(step(0.52, h2(ivec2(floor(g)), sd + 4)), 0.0); } // 电视雪花
   if (kd == 6) { vec3 p = vec3(q * 0.62, 0.0) + S; float w = fbm(p + 3.3), a = fbm(p + w * 1.4), b = fbm(p * 2.7 + 9.0); return V2(clamp(ss(0.47, 0.6, a) * 0.85 + ss(0.55, 0.66, b) * 0.35, 0.0, 1.0) * ss(1.05, 0.7, t), ss(0.4, 0.33, a) * 0.6); }
   if (kd == 7) { vec4 v = vor(q * 1.1 + (n - 0.5) * 0.4, sd); return V2(ss(0.17, 0.05, v.y - v.x) * ss(1.0, 0.75, t), 0.0); }
   if (kd == 8) { float x = (s - 0.03) / 0.84 * k + 0.32 * (t - 0.45) * (t - 0.45) * 4.0 + (n - 0.5) * 0.16, f = abs(fract(x) - 0.5) * 2.0, w = k > 6.0 ? 0.5 : 0.62; return V2(ss(w - 0.02, w + 0.04, f), ss(0.0, 1.0, 1.0 - abs(f - w + 0.06) / 0.12)); }
@@ -104,7 +104,7 @@ Sur skin(vec3 P, vec2 K, vec3 M) {
   if (gk == 2) { float l = abs(t - 0.45 - 0.04 * sin(s * 5.0)); float e = exp(-l * l * 2600.0) + 0.25 * exp(-l * l * 120.0); o.e = max(o.e, e * ss(0.06, 0.16, s)); }
   if (gk == 3) o.e = max(o.e, ss(0.56, 0.9, t) * (0.55 + 0.6 * n) * ss(0.04, 0.2, s) * ss(0.95, 0.75, s));
   if (gk == 5) o.e = max(o.e, 0.22 + 0.78 * ss(0.3, 0.75, n) * (0.6 + 0.6 * n2));
-  if (gk == 6 && !live) o.e = max(o.e, uPat.x < 0.5 ? ss(0.5, 0.62, n) : uPat.x > 17.5 ? pm.y * ss(0.9, 0.7, pt) * 0.8 + 0.12 * pm.x : uPat.x > 16.5 ? pm.x + 0.45 * pm.z : pm.x);
+  if (gk == 6 && !live) o.e = max(o.e, uPat.x < 0.5 ? ss(0.5, 0.62, n) : uPat.x > 17.5 ? pm.y * ss(0.9, 0.7, pt) * 0.8 + 0.12 * pm.x : uPat.x > 16.5 ? pm.x + 0.45 * pm.z : pm.x * (uPat.x < 3.5 || uPat.x > 7.5 && uPat.x < 10.5 ? 0.5 : 1.0)); // 条纹、色带占去半个身子，亮度减半，黑夜里才不会糊成一团白
   o.c = c; return o;
 }
 Sur fin(vec3 P, vec2 K, vec3 M) {

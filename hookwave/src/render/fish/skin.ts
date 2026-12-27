@@ -103,8 +103,8 @@ const FRAG = /* glsl */ `
 #define DAY_0 0.55
 #define DAY_K 0.0
 #else
-#define DAY_0 1.0
-#define DAY_K 1.2
+#define DAY_0 0.6
+#define DAY_K 1.5
 #endif
 vec4 t0 = texture2D(uT0, vFuv); fT1 = texture2D(uT1, vFuv); fTl = texture2D(uTile, vFd.xy); vec3 alb = t0.rgb * t0.rgb;
 bool isFin = abs(vFd.w - 1.0) < 0.5 || vFd.w > 2.5; roughnessFactor = fT1.b; fMetal = isFin ? 0.0 : fT1.a; fAlpha = isFin ? fT1.a : 1.0; fThin = isFin ? 1.0 : uLk.y;
@@ -151,8 +151,8 @@ const FEMIT = /* glsl */ `
 // 环境光按朝向折一折：腹下暗；水下只有头顶是亮的（斯涅尔窗），四周映的是水色，银鳞侧翻时才会一闪
 const AMB = /* glsl */ `
 { vec3 W = (vec4(normal, 0.0) * viewMatrix).xyz, Rv = (vec4(reflect(-normalize(vViewPosition), normal), 0.0) * viewMatrix).xyz; float uw = 1.0 - smoothstep(-0.5, 0.1, vWp.y), g = smoothstep(-0.95, 0.7, W.y), r = Rv.y;
-  vec3 wc = uScatter / max(max(uScatter.r, max(uScatter.g, uScatter.b)), 1e-3); reflectedLight.indirectDiffuse *= mix(vec3(0.42, 0.45, 0.5), vec3(1.08), g) * mix(vec3(1.0), mix(wc * 0.55, vec3(0.8, 0.95, 1.0), g), uw);
-  vec3 lo = mix(vec3(0.42), wc * 0.4, uw); reflectedLight.indirectSpecular *= mix(lo, vec3(1.0 + 0.9 * uw), smoothstep(mix(-0.35, 0.25, uw), mix(0.3, 0.8, uw), r)); if (isFin) reflectedLight.indirectSpecular *= 1.0 - 0.7 * uw;
+  vec3 wc = uScatter / max(max(uScatter.r, max(uScatter.g, uScatter.b)), 1e-3); reflectedLight.indirectDiffuse *= mix(vec3(0.42, 0.45, 0.5), vec3(1.08), g) * mix(vec3(1.0), mix(wc * 0.62 + 0.2, vec3(0.95, 1.05, 1.1), g), uw);
+  vec3 lo = mix(vec3(0.5), wc * 0.66 + 0.06, uw); reflectedLight.indirectSpecular *= mix(lo, vec3(1.0 + 0.9 * uw), smoothstep(mix(-0.35, 0.25, uw), mix(0.3, 0.8, uw), r)); if (isFin) reflectedLight.indirectSpecular *= 1.0 - 0.7 * uw;
 #ifdef USE_CLEARCOAT
   { vec3 Rc = (vec4(reflect(-normalize(vViewPosition), clearcoatNormal), 0.0) * viewMatrix).xyz; clearcoatSpecularIndirect *= mix(lo, vec3(1.0 + 0.9 * uw), smoothstep(mix(-0.35, 0.25, uw), mix(0.3, 0.8, uw), Rc.y)); }
 #endif
@@ -166,7 +166,7 @@ const FINAL = /* glsl */ `
   al *= uFade; if (al < 0.015) discard;
   if (uUnder > 0.5) { // 相机在水里时，鱼身后还没有海水只有天空；薄鳍若照常半透明就会透出一片灰白。这里先与水色混好再按不透明写
     vec3 D = normalize(vWp - uCam); float up = D.y * 0.5 + 0.5; vec3 md = (uScatter * vec3(0.8, 0.95, 1.2) + 0.012 * vec3(0.25, 0.8, 1.0) * dot(uScatter, vec3(1.0))) * (uSunCol * max(uSunDir.y, 0.05) * 0.29 + uSkyAmb * 0.9) * mix(0.8, 4.2, up * up) * exp(uAbsorb * min(vWp.y, 0.0) * 0.45);
-    if (al < 0.06) discard; outgoingLight = mix(md, outgoingLight, al); al = 1.0; }
+    if (al < 0.06) discard; outgoingLight = mix(md, outgoingLight, isFin ? 1.0 - (1.0 - al) * (1.0 - al) : al); al = 1.0; }
   diffuseColor.a = al; }
 #include <opaque_fragment>`;
 /** coat：主鱼披一层清漆（湿）；鱼群用便宜的 Standard。studio：立绘的小渲染器，没有反应遮罩，alpha 要真的透明 */

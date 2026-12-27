@@ -55,13 +55,22 @@ export class Director {
   /** 每帧收尾：混合、避地、震动、写入相机 */
   apply(dt: number, t: number, free = false) {
     const c = this.cur, w = this.want; if (this.k < 1) this.k = Math.min(1, this.k + dt / this.T); if (this.k >= 1 || this.cut) this.copy(c, w); else { const e = this.k * this.k * (3 - 2 * this.k); c.pos.lerpVectors(this.from.pos, w.pos, e); c.look.lerpVectors(this.from.look, w.look, e); c.fov = lerp(this.from.fov, w.fov, e); }
-    this.cut = false; const cam = this.st.engine.camera, P = cam.position; P.copy(c.pos);
+    const cam = this.st.engine.camera, P = cam.position; if (this.cut && (P.distanceToSquared(c.pos) > 1 || cam.getWorldDirection(B).dot(D.copy(c.look).sub(c.pos).normalize()) < 0.97)) this.st.engine.cut(); this.cut = false; P.copy(c.pos); // 演出里每帧都在「硬切」，画面真跳了才清时间历史
     if (!free && !this.st.splitOn) { const g = this.st.land ? this.st.land.heightAt(P.x, P.z) + 1.1 : -99, h = this.st.seaAt(P.x, P.z) + (this.st.region.id === 'skysea' ? 3 : 0.75); /* 云面蓬松，贴太近会扎进去 */ if (P.y < g) P.y = g; if (P.y < h) P.y = h; }
-    this.tr = Math.max(0, this.tr - dt * 1.5); const q = this.tr * this.tr; cam.up.set(0, 1, 0); cam.lookAt(c.look);
+    this.tr = Math.max(0, this.tr - dt * 1.5); const q = this.tr * this.tr; cam.up.set(0, 1, 0); cam.lookAt(c.look); if (!free && !this.st.splitOn && this.name !== 'harbor' && !this.name.startsWith('talk')) this.guard(dt, c.pos.distanceTo(c.look) * 0.5);
     if (q > 1e-4) { const n = (a: number) => Math.sin(t * 31 + a * 7.1) * 0.6 + Math.sin(t * 47 + a * 3.3) * 0.4; cam.rotateX(n(1) * q * 0.03); cam.rotateY(n(2) * q * 0.03); cam.rotateZ(n(3) * q * 0.035); P.y += n(4) * q * 0.25; }
     if (Math.abs(cam.fov - c.fov) > 0.01) { cam.fov = c.fov; cam.updateProjectionMatrix(); }
+  }
+  private near = 0;
+  /** 岛、礁、港里的楼挡在镜头和主角之间，就沿视线往前推，推到挡不着为止；退回去要慢，免得擦着岸走时一伸一缩。free 是最多能推多远（米） */
+  guard(dt: number, free: number, now = false) {
+    const st = this.st, cam = st.engine.camera, P = cam.position, land = st.land; if (!land) return; cam.getWorldDirection(D); const sea = st.seaAt(P.x, P.z);
+    if (P.y < sea - 0.15) { const g = land.heightAt(P.x, P.z) + 0.5; if (P.y < g) P.y = Math.min(g, sea - 0.2); this.near = 0; return; } // 分水镜与水下镜头只管别扎进海床
+    const lim = clamp(free, 0, 60), n = 10, low = st.region.id === 'aurora' ? 3 : 40; let want = 0; // 浮冰也登记成圆柱，可它只有一两米高
+    for (let i = 0; i < n; i++) { const d = (i / n) * lim, x = P.x + D.x * d, z = P.z + D.z * d, y = P.y + D.y * d; if (land.heightAt(x, z) + 0.9 > y || (y < low && land.colliders(x, z, 0.7).length > 0)) want = ((i + 1) / n) * lim; }
+    this.near = now ? want : want > this.near ? damp(this.near, want, 12, dt) : damp(this.near, want, 1.6, dt); if (this.near > 0.02) P.addScaledVector(D, Math.min(this.near, lim)); const g = land.heightAt(P.x, P.z) + 1; if (P.y < g) P.y = g;
   }
   /** 阴影关注点：镜头与主角之间偏前 */
   shadow(near: boolean) { const c = this.st.engine.camera, p = this.st.pose; c.getWorldDirection(B); if (near) this.st.engine.setShadowFocus(c.position.x + B.x * 60, 4, c.position.z + B.z * 60, 70); else this.st.engine.setShadowFocus(lerp(c.position.x, p.x, 0.7) + B.x * 20, 2, lerp(c.position.z, p.z, 0.7) + B.z * 20, 34 + this.st.ship.len); }
 }
-const A = new THREE.Vector3(), B = new THREE.Vector3();
+const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3();

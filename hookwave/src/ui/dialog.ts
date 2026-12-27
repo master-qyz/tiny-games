@@ -15,7 +15,7 @@ import { live } from './string';
 import './dialog.css';
 type Mood = Parameters<typeof Por.faceSvg>[1];
 /** 标点处停一口气 */
-const PAUSE: Record<string, number> = { ',': 0.1, ';': 0.14, ':': 0.12, '.': 0.24, '!': 0.2, '?': 0.22, '…': 0.2, '，': 0.12, '、': 0.1, '。': 0.26, '！': 0.22, '？': 0.24, '：': 0.14 };
+const PAUSE: Record<string, number> = { ',': 0.1, ';': 0.14, ':': 0.12, '.': 0.24, '!': 0.2, '?': 0.22, '…': 0.2, '\uff0c': 0.12, '\u3001': 0.1, '\u3002': 0.26, '\uff01': 0.22, '\uff1f': 0.24, '\uff1a': 0.14 };
 const SPEED = 0.024, HOLD = 0.42, FAST = 0.09;
 let npcs: Record<string, NpcDef> = {};
 export const setNpcs = (n: Record<string, NpcDef>) => { npcs = n; };

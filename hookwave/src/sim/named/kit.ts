@@ -12,7 +12,7 @@ import { dropMove, enterStage } from '../fight/ai';
 /** 手上的五样。规矩里只拿 id 比，要给人看时才换成字：世界里的记号与屏幕上的数用同一套，跟按钮上写的一致 */
 export type Hand = 'reel' | 'give' | 'strike' | 'left' | 'right';
 export const HAND: Record<Hand, string> = { reel: tr('REEL|~action'), give: tr('GIVE|~action'), strike: tr('STRIKE|~action'), left: '←', right: '→' };
-/** 轮流的两边：鱼与你 */ export const SIDES = [tr('Fish|~whose turn'), tr('You|~whose turn')];
+/** 轮流的两边：鱼与你 */ export const sides = () => [tr('Fish|~whose turn'), tr('You|~whose turn')];
 
 /** 屏幕上的数。pips 几颗珠子；bar 一条；seq 一串词，v 为走到第几个；turn 两边轮流，v 为 0/1 */
 export interface Gauge { id: string; /** 一两个词 */ label: string; style: 'pips' | 'bar' | 'seq' | 'turn'; v: number; max: number; /** 变红、发颤 */ warn?: boolean; /** seq、turn 用的词，长度 = max */ chars?: string[] }

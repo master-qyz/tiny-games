@@ -1,147 +1,146 @@
-// 谱：八派技能树、双修共鸣、琴曲。
-// 树画成一条测深绳：在本派投几点，铅锤就沉几点，沉到哪一行，哪一行就开。
+// Styles：一张八轨调音台。每派一条通道，推子就是投了几点，推子推过哪条线，哪一排旋钮就通电；顶上的跳线是两派之间的 Mashup。
+// 另两页：Mashups 是接线板近景，Riffs 是步进音序器。第一次来先看三选一的大卡（school-pick.ts）。
 import type { SchoolId } from '../../core/types';
 import { SCHOOLS } from '../../core/types';
 import type { ActiveSkill, Passive, SongDef } from '../../sim/fight/api';
 import type { SkillNode } from '../../sim/build/api';
 import { SLOT_LV } from '../../sim/build/api';
 import type { Cmd } from '../../sim/progress/api';
-import type { PanelCtx } from '../api';
 import { BOND_NEED, NODES, PLANS, bondId, bondRank, nodeCost, registry, schoolPoints, songsFor } from '../../sim/build';
 import { RES } from '../../data/schools/_kit';
-import { cn, h, svg } from '../dom';
-import { btn, chip, tip } from '../dom-kit';
+import { P as plural, T, t } from '../../i18n';
+import { h, svg, wait } from '../dom';
+import { blank, btn, chip, gl, meter, rich, row, rows, tip } from '../dom-kit';
 import { registerPanel } from '../dom-panel';
+import { skillIcon } from '../hud-skill';
 import { icon } from '../icons';
-import { NOTES, NOTE_COL } from '../theme';
-import { change, diff, diffList, pop, popKey, presetOf, roman, schoolInk, schoolName, schoolTag, trial, refocus } from './shared';
+import { pickView } from './school-pick';
+import { type Kid, change, diff, diffList, pop, popKey, presetOf, real, redraw, roman, schoolInk, schoolName, trial, refocus } from './shared';
 import './school.css';
 
-const KIND = { active: '主动技', passive: '被动', heart: '心法', ult: '绝技' } as const;
-/** 铅锤每一行的刻度：各行所需点数，末尾是满谱 */
-const DEPTH = [0, 3, 6, 9, 14, 36];
+const KIND = { active: t('Skill|~style'), passive: t('Always on|~style'), heart: t('Core|~style'), ult: t('The Drop') } as const;
+/** 各排通电所需点数，末尾是满推 */
+const GATE = [0, 3, 6, 9, 14, 36];
+const ACT = ['reel', 'give', 'lean', 'strike', 'off'] as const;
 const defOf = (id: string): ActiveSkill | Passive => registry.actives.get(id) ?? registry.passives.get(id)!;
-const strip = (s: string) => s.replace(/^〔[^〕]*〕/, '');
-/** 主动技、绝技在卡面上的耗用 */
-const costOf = (d: ActiveSkill | Passive) => ('cost' in d ? [d.charges ? `每场 ${d.charges} 次` : `耗劲 ${d.cost}`, !d.charges && `冷却 ${d.cd} 秒`].filter(Boolean).join('　') : '');
-let last: { tab: string; sel: Partial<Record<string, string | null>> } = { tab: '', sel: {} };
+const bondOf = (id: string) => registry.bonds.get(id), pairOf = (id: string) => ([] as SchoolId[]).concat(bondOf(id)?.school ?? []);
+const costOf = (d: ActiveSkill | Passive) => ('cost' in d ? [d.charges ? plural(d.charges, '{0} use a fight', '{0} uses a fight') : T`${d.cost} {hype}`, !d.charges && T`${d.cd} s to recharge`].filter((x): x is string => !!x) : []);
+/** 点数 → 推子高度 0~5，过整数就是那一排通电 */
+export const level = (n: number) => { let i = 0; while (i < 4 && n >= GATE[i + 1]!) i++; return i + Math.min(1, (n - GATE[i]!) / (GATE[i + 1]! - GATE[i]!)); };
+const NS = 'http://www.w3.org/2000/svg';
+let last: { tab: string; s: SchoolId | ''; sel: Partial<Record<string, string | null>> } = { tab: '', s: '', sel: {} };
+
+/** 一根跳线：两头插头，中间垂下去 */
+function cable(a: [number, number], b: [number, number], ca: string, cb: string, sag: number, w: number, id: string) {
+  const d = `M${a[0].toFixed(1)} ${a[1].toFixed(1)}C${a[0].toFixed(1)} ${(a[1] + sag).toFixed(1)} ${b[0].toFixed(1)} ${(b[1] + sag).toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`, g = document.createElementNS(NS, 'g');
+  g.innerHTML = `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${a[0]}" y1="0" x2="${b[0] + 0.1}" y2="0"><stop offset=".12" stop-color="${ca}"/><stop offset=".88" stop-color="${cb}"/></linearGradient></defs><path d="${d}" fill="none" stroke="var(--ink)" stroke-width="${w + 5}" stroke-linecap="round" opacity=".7"/><path d="${d}" fill="none" stroke="url(#${id})" stroke-width="${w}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fff" stroke-width="${Math.max(1, w * 0.18)}" stroke-linecap="round" opacity=".4" transform="translate(-${w * 0.16} -${w * 0.16})"/>${[[a, ca], [b, cb]].map(([p, c]) => { const [x, y] = p as [number, number]; return `<circle cx="${x}" cy="${y}" r="${w * 1.15}" fill="var(--foam)"/><circle cx="${x}" cy="${y}" r="${w * 0.7}" fill="${c as string}"/>`; }).join('')}`; return g;
+}
 
 registerPanel('school', (c) => {
-  const P = c.progress, pre = () => presetOf(P.s), pts = () => schoolPoints(pre().nodes); let tab = '', sel: string | null = null, route = -1, said = '';
+  const P = c.progress, pre = () => presetOf(P.s), pts = () => schoolPoints(pre().nodes), arg = typeof c.arg === 'string' ? c.arg : '', an = NODES.get(arg); let tab = '', cur: SchoolId, sel: string | null = null, route = -1, said = '', bondA: SchoolId | null = null, after: (() => void) | null = null;
   const best = () => { const p = pts(); return SCHOOLS.slice().sort((a, b) => (p[b] ?? 0) - (p[a] ?? 0))[0]!; };
-  const arg = typeof c.arg === 'string' ? c.arg : '', argNode = NODES.get(arg), start = argNode?.school ?? ((SCHOOLS as string[]).includes(arg) || arg === 'bond' || arg === 'song' ? arg : last.tab || ((pts()[best()] ?? 0) ? best() : SCHOOLS.find((s) => !P.can({ c: 'learn', node: registry.schools.get(s)!.nodes[0]!.id })) ?? 'heavy'));
-  c.title('谱', '阿弦：先挑一派像你的，再挑一派管你的');
-  const draw = () => {
-    const el = c.body, keep = Array.from(el.querySelectorAll('.scroll')).map((x) => x.scrollTop);
-    el.replaceChildren(tab === 'bond' ? bonds() : tab === 'song' ? songs() : school(tab as SchoolId)); el.querySelectorAll('.scroll').forEach((x, i) => { x.scrollTop = keep[i] ?? 0; }); foot(); refocus(c);
-  };
+  cur = an?.school ?? ((SCHOOLS as string[]).includes(arg) ? (arg as SchoolId) : last.s || best()); if (an) last.sel[cur] = an.id; sel = last.sel[cur] ?? null;
+  c.title(t('Styles'), t('How you fight. Mix two of them.'));
   const run = (x: Cmd, note = '') => { if (!c.run(x)) return false; said = note; draw(); return true; };
+  const draw = () => { redraw(c, h('div.mx', { class: 'p-' + tab }, tab === 'bond' ? bonds() : tab === 'song' ? songs() : desk())); foot(); requestAnimationFrame(() => after?.()); refocus(c); };
 
   // ───── 装配 ─────
   const slots = () => { const p = pre(), lv = P.s.lv; return [...SLOT_LV.actives.map((need, i) => ({ kind: 'active' as const, i, need, id: p.actives[i] ?? null })), { kind: 'ult' as const, i: 0, need: SLOT_LV.ult, id: p.ult }, ...SLOT_LV.hearts.map((need, i) => ({ kind: 'heart' as const, i, need, id: p.hearts[i] ?? null })), { kind: 'bond' as const, i: 0, need: SLOT_LV.bond, id: p.bond }].map((x) => ({ ...x, open: lv >= x.need })); };
-  type Slot = ReturnType<typeof slots>[number];
-  const label = { active: '主动技', ult: '绝技', heart: '心法', bond: '共鸣' };
-  const put = (s: Slot, id: string | null) => run({ c: 'slot', kind: s.kind, i: s.i, id }, id ? `「${defOf(id)?.name ?? registry.bonds.get(id)?.name}」装进了${label[s.kind]}${s.kind === 'active' ? '第' + roman(s.i + 1) : ''}格` : '');
-  const find = (id: string) => slots().find((s) => s.id === id);
+  type Slot = ReturnType<typeof slots>[number]; const find = (id: string) => slots().find((s) => s.id === id), glyph = (id: string) => { const n = NODES.get(id), d = registry.actives.get(id); return d ? skillIcon(d) : icon(n ? (n.kind === 'heart' ? 'star' : n.school) : 'mixer'); };
+  const put = (s: Slot, id: string | null) => run({ c: 'slot', kind: s.kind, i: s.i, id }, id ? t('Plugged in.') : '');
   /** 装上：有空格就进空格，满了让人挑替谁 */
   const equip = (id: string, kind: Slot['kind']) => {
-    const all = slots().filter((s) => s.kind === kind && s.open), free = all.find((s) => !s.id); if (!all.length) { const s = slots().find((x) => x.kind === kind)!; P.can({ c: 'slot', kind, i: s.i, id }) && c.run({ c: 'slot', kind, i: s.i, id }); return; }
-    if (free || all.length === 1) { put(free ?? all[0]!, id); return; } pop(c, '替下哪一手', (shut) => all.map((s) => h('button.row', { 'data-f': 'rep' + s.i, onclick: () => { shut(); put(s, id); } }, h('div.lead', null, glyph(s.id)), h('div', null, h('div.nm', null, defOf(s.id!).name), h('div.nt', null, strip(defOf(s.id!).desc(pre().nodes[s.id!] ?? 1)))), h('div.rt', null, s.kind === 'active' ? `第${roman(s.i + 1)}格` : ''))));
+    const all = slots().filter((s) => s.kind === kind && s.open), free = all.find((s) => !s.id); if (!all.length) { const s = slots().find((x) => x.kind === kind)!; c.run({ c: 'slot', kind, i: s.i, id }); return; }
+    if (free || all.length === 1) { put(free ?? all[0]!, id); return; } pop(c, t('Swap out which one?'), (shut) => rows(all.map((s) => row({ id: 'rep' + s.i, lead: glyph(s.id!), name: defOf(s.id!).name, note: defOf(s.id!).desc(pre().nodes[s.id!] ?? 1), pick: () => { shut(); put(s, id); } }))));
   };
+  const openStyle = (s: SchoolId, node: string | null = last.sel[s] ?? null) => { const was = tab; cur = last.s = s; sel = node; last.sel[s] = node; route = -1; said = ''; if (was !== 'desk') c.root.querySelector<HTMLElement>('[data-f="tab-desk"]')?.click(); else draw(); };
   const pick = (s: Slot) => {
-    if (!s.open) { c.toast(`${s.need} 级开这一格`, 'bad'); return; } if (s.kind === 'bond') { const e = c.root.querySelector<HTMLElement>('[data-f="tab-bond"]'); if (tab !== 'bond') { sel = s.id; e?.click(); } return; }
-    if (s.id) { const n = NODES.get(s.id)!; if (n.school === tab && sel === s.id) { put(s, null); return; } last.sel[n.school] = s.id; if (n.school !== tab) c.root.querySelector<HTMLElement>(`[data-f="tab-${n.school}"]`)?.click(); else { sel = s.id; draw(); } return; }
-    const have = Object.keys(pre().nodes).filter((id) => NODES.get(id)?.kind === s.kind && !find(id)); if (!have.length) { c.toast(s.kind === 'active' ? '没有闲着的主动技，先去树上学一手' : s.kind === 'heart' ? '还没悟到心法，树的第三行正中就是' : '还没学到绝技，在树的第四行正中', 'info'); return; }
-    pop(c, `挑一门${label[s.kind]}`, (shut) => have.map((id) => h('button.row', { 'data-f': 'pk' + id, onclick: () => { shut(); put(s, id); } }, h('div.lead', null, glyph(id)), h('div', null, h('div.nm', null, defOf(id).name, schoolTag(NODES.get(id)!.school)), h('div.nt', null, strip(defOf(id).desc(pre().nodes[id]!)))))));
+    if (!s.open) { c.toast(T`Opens at level ${s.need}`, 'bad'); return; } if (s.kind === 'bond') { c.root.querySelector<HTMLElement>('[data-f="tab-bond"]')?.click(); return; } if (s.id) { openStyle(NODES.get(s.id)!.school, s.id); return; }
+    const have = Object.keys(pre().nodes).filter((id) => NODES.get(id)?.kind === s.kind && !find(id)); if (!have.length) { c.toast(s.kind === 'active' ? t('No spare Skill yet. Learn one first.') : s.kind === 'heart' ? t('No Core yet. It is the square button in the middle of each Style.') : t('No Drop yet. It is the big round button near the top of each Style.'), 'info'); return; }
+    pop(c, s.kind === 'active' ? t('Pick a Skill') : s.kind === 'heart' ? t('Pick a Core') : t('Pick a Drop'), (shut) => rows(have.map((id) => row({ id: 'pk' + id, col: schoolInk(NODES.get(id)!.school), lead: glyph(id), name: defOf(id).name, note: defOf(id).desc(pre().nodes[id]!), pick: () => { shut(); put(s, id); } }))));
   };
-  const glyph = (id: string | null, cls = '') => { if (!id) return h('i.gl.none', { class: cls }); const b = registry.bonds.get(id), n = NODES.get(id), s = b ? ([] as SchoolId[]).concat(b.school ?? [])[0]! : n!.school; return h('i.gl', { class: `${b ? 'bond' : n!.kind} ${cls}`, style: { '--sc': schoolInk(s) } }, (b ?? defOf(id)).name[0]!); };
-  function foot() {
-    const { total, used } = P.points(), left = total - used, dock = h('div.dock', null, slots().map((s) => { const e = h('button', { class: `${s.kind} ${s.open ? '' : 'shut'} ${s.id && s.id === sel ? 'cur' : ''}`, 'data-f': `slot-${s.kind}${s.i}`, 'aria-label': s.open ? `${label[s.kind]}格` : `${s.need} 级开${label[s.kind]}格`, onclick: () => pick(s) }, s.open ? (s.id ? glyph(s.id) : h('i.gl.none', null, s.kind === 'active' ? String(s.i + 1) : { ult: '绝', heart: '心', bond: '鸣' }[s.kind])) : h('i.gl.none', null, String(s.need))); return s.id ? tip(e, `[${(defOf(s.id) ?? registry.bonds.get(s.id)).name}]\n${s.kind === 'bond' ? registry.bonds.get(s.id)!.desc(bondRank(s.id, pts()) || 1) : strip(defOf(s.id).desc(pre().nodes[s.id] ?? 1))}`) : e; }));
-    c.foot.replaceChildren(h('div.foot-l', null, dock), h('div.pts', { class: left ? 'has' : '' }, h('b.n', null, String(left)), h('span', null, '余点', h('small', null, `已投 ${used} / ${total}`))),
-      btn('照谱点', plan, { id: 'plan', off: tab === 'bond' || tab === 'song' ? '先翻到某一派' : left ? null : '谱点用完了，升级或打倒海主再来' }), btn('洗点', wash, { id: 'wash', kind: 'quiet', off: P.can({ c: 'respec' }) }));
-  }
-  /** 按该派的标准次序把余点花掉，学到的主动技顺手装上 */
-  function plan() {
-    const s = tab as SchoolId, steps = PLANS[s].steps; let k = 0;
+  const dock = () => h('div.mx-dk.foot-l', null, slots().map((s) => { const n = s.id ? NODES.get(s.id) : null, e = h('button', { class: `${s.kind} ${s.open ? '' : 'shut'} ${s.id && s.id === sel ? 'cur' : ''} ${s.id ? 'has' : ''}`, 'data-f': `slot-${s.kind}${s.i}`, 'aria-label': s.id ? (defOf(s.id) ?? bondOf(s.id))?.name : KIND[s.kind as 'active'] ?? t('Mashup'), style: s.id ? { '--sc': schoolInk(n?.school ?? pairOf(s.id)[0]!), '--sd': schoolInk(pairOf(s.id)[1] ?? n?.school ?? 'heavy') } : undefined, onclick: () => pick(s) }, !s.open ? icon('lock') : s.id ? glyph(s.id) : icon({ active: 'plus', ult: 'drop', heart: 'star', bond: 'mixer' }[s.kind]));
+    return s.id ? tip(e, `[${(defOf(s.id) ?? bondOf(s.id)!).name}] ${s.kind === 'bond' ? bondOf(s.id)!.desc(bondRank(s.id, pts()) || 1) : defOf(s.id).desc(pre().nodes[s.id] ?? 1)}`) : e; }));
+  /** 按这一派的推荐次序把余点花掉，学到的技能顺手装上 */
+  function fill(s: SchoolId) {
+    const steps = PLANS[s].steps; let k = 0;
     for (let again = true; again && k < 80; ) { again = false; for (const [id, to] of steps) { const now = pre().nodes[id] ?? 0, n = NODES.get(id)!; if (nodeCost(now) >= nodeCost(to)) continue; const x: Cmd = { c: 'learn', node: id, ...(n.kind === 'active' && now === 2 ? { variant: to as 3 | 4 } : {}) }; if (P.can(x)) continue; c.run(x); k++; again = true; break; } }
-    if (!k) { c.toast(P.can({ c: 'learn', node: registry.schools.get(s)!.nodes[0]!.id }) ?? '这一派能学的都学了', 'info'); return; }
+    if (!k) { c.toast(P.can({ c: 'learn', node: registry.schools.get(s)!.nodes[0]!.id }) ?? t('Nothing left to learn here'), 'info'); return 0; }
     for (const sl of slots()) if (sl.open && !sl.id && sl.kind !== 'bond') { const id = [...PLANS[s].act, ...Object.keys(pre().nodes)].find((x) => pre().nodes[x] && NODES.get(x)?.kind === sl.kind && !find(x)); if (id) c.run({ c: 'slot', kind: sl.kind, i: sl.i, id }); }
-    said = `照阿弦的次序投了 ${k} 点。不顺手随时能洗`; draw();
+    said = plural(k, '{0} point placed. You can always move it.', '{0} points placed. You can always move them.'); c.string.pluck(0.5, 1.4); return k;
   }
-  async function wash() { const mine = pts(), here = (SCHOOLS as string[]).includes(tab) && mine[tab as SchoolId] ? (tab as SchoolId) : null; if (await c.confirm({ title: '洗掉重来？', text: here && Object.keys(mine).length > 1 ? `只洗${schoolName(here)}这一派的 ${mine[here]} 点，别派不动。` : '投下的点全部还你，装着的技能会一并摘下。回港洗点不要钱。', ok: '洗' })) run({ c: 'respec', ...(here && Object.keys(mine).length > 1 ? { school: here } : {}) }, '点都还回来了'); }
+  async function wash() { const mine = pts(), one = mine[cur] && Object.values(mine).filter(Boolean).length > 1; if (await c.confirm({ title: one ? T`Reset ${schoolName(cur)}?` : t('Reset every point?'), text: one ? T`All ${mine[cur] ?? 0} points come back. Your other Styles stay as they are.` : t('Every point comes back and your Skills are unplugged. It costs nothing at a harbor.'), ok: t('Reset|~points') })) run({ c: 'respec', ...(one ? { school: cur } : {}) }, t('All points are back.')); }
+  function foot() {
+    if (tab === 'desk') {
+      const x = sel ? NODES.get(sel) : null, lv = x ? pre().nodes[x.id] ?? 0 : 0, full = x ? nodeCost(lv) >= x.max : true, two = x?.kind === 'active' && lv >= 2, kind = x && x.kind !== 'passive' ? (x.kind as Slot['kind']) : null, slot = x && find(x.id), left = P.points().total - P.points().used;
+      c.foot.replaceChildren(...real(dock(), kind && lv > 0 && (slot ? btn(t('Unplug'), () => put(slot, null), { id: 'unequip' }) : btn(t('Plug in'), () => equip(x!.id, kind), { id: 'equip', kind: full || two ? 'main' : 'line' })),
+        x && !full && !two ? btn(lv ? T`Raise to ${roman(lv + 1)}` : t('Learn|~skill'), () => { if (run({ c: 'learn', node: x.id }, '')) { c.string.pluck(0.5, 1.4); autoEquip(x); } }, { kind: 'main', id: 'learn', off: P.can({ c: 'learn', node: x.id }), note: t('1 point') }) : !x && left > 0 ? btn(t('Fill for me'), () => { if (fill(cur)) draw(); }, { kind: 'main', id: 'plan' }) : null)); return;
+    }
+    if (tab === 'bond') { const id = sel!, on = pre().bond === id; c.foot.replaceChildren(dock(), on ? btn(t('Unplug'), () => run({ c: 'slot', kind: 'bond', i: 0, id: null }), { id: 'bond-x' }) : btn(t('Plug in'), () => { if (run({ c: 'slot', kind: 'bond', i: 0, id })) c.string.pluck(0.5, 1.6); }, { id: 'bond-x', kind: 'main', off: P.can({ c: 'slot', kind: 'bond', i: 0, id }) })); return; }
+    c.foot.replaceChildren(dock());
+  }
+  /** 新学的技能有空格就直接装上，少一步 */
+  const autoEquip = (x: SkillNode) => { if (x.kind === 'passive' || find(x.id)) return; const s = slots().find((q) => q.kind === x.kind && q.open && !q.id); if (s) { c.run({ c: 'slot', kind: s.kind, i: s.i, id: x.id }); said = t('Learned, and plugged in for you.'); draw(); } };
 
-  // ───── 一派 ─────
-  function school(s: SchoolId) {
-    const d = registry.schools.get(s)!, ink = schoolInk(s), n = pts()[s] ?? 0;
-    return h('div.cols.scx', { style: { '--sc': ink } }, h('div.scroll.sk-intro', null, intro(s)), h('div.scroll.sk-tree', null, tree(s, n)), h('div.scroll.sk-det', null, sel && NODES.get(sel)?.school === s ? detail(NODES.get(sel)!) : [h('div.only-s', null, intro(s, 's')), h('div.no-s', null, h('p.dim', null, '点一枚看它做什么。圆的是主动技，方的是被动，朱印是心法，双圈是绝技。')), h('span.lab', null, `${d.name}入门`), coreRows(s, n)]));
+  // ───── 调音台 ─────
+  function desk() {
+    const p = pts(), { total, used } = P.points(), left = total - used; after = wires;
+    return [h('div.mx-pb', null, svg('<svg class="mx-wr" aria-hidden="true"></svg>'), h('button.mx-bl', { 'data-f': 'to-bond', onclick: () => c.root.querySelector<HTMLElement>('[data-f="tab-bond"]')?.click() }, h('span.lb', null, t('Mashups')), h('b', null, lit().length ? plural(lit().length, '{0} ready', '{0} ready') : T`${BOND_NEED[0]} points in two Styles lights one up`))),
+      h('div.mx-ch', null, SCHOOLS.map((s) => strip(s, p[s] ?? 0)), h('div.mx-ms', null, h('span.lb', null, t('Points|~style')), h('b.hero', { class: left ? 'has' : '' }, String(left)), h('small', null, T`${used} of ${total} used`), h('div', null, btn(t('Fill for me'), () => { if (fill(cur)) draw(); }, { id: 'fill', off: left ? null : t('No points left. Level up or win big to get more.') }), btn(t('Reset|~points'), () => void wash(), { id: 'wash', kind: 'quiet', off: P.can({ c: 'respec' }) }))))];
   }
-  function coreRows(s: SchoolId, n: number) {
-    const k = registry.passives.get(NODES_CORE(s))!, r = n >= 16 ? 3 : n >= 8 ? 2 : n ? 1 : 0;
-    return h('div.core', null, h('p', null, k.desc(Math.max(1, r))), h('div.core-t', null, [1, 8, 16].map((x, i) => h('span', { class: r > i ? 'on' : '' }, `${x} 点`, h('small', null, i ? '更强' : '即得')))));
-  }
-  function intro(s: SchoolId, k = '') {
-    const d = registry.schools.get(s)!, rs = Object.values(RES).find((r) => r.school === s), n = pts()[s] ?? 0, off = P.can({ c: 'learn', node: d.nodes[0]!.id });
-    return [h('div.sk-motto.brush', null, Array.from(d.motto.replace(/[。]$/, '')).join('').split('，').map((x) => h('span', null, x))), h('p.txt', null, d.desc), !n && off && !/谱点|顶/.test(off) && h('p.note.cin', null, off),
-      rs && h('div.sk-res', null, h('span', null, `攒「${rs.name}」`), h('i', null, Array.from({ length: Math.min(10, rs.max) }, (_, i) => h('b', { style: { opacity: String(0.25 + i * 0.075) } }))), h('small.n', null, `满 ${rs.max}`)),
-      d.fear && [h('span.lab', null, '最怕'), h('p.txt', null, d.fear)],
-      d.routes?.length ? [h('span.lab', null, '走得通的路，点一条看关键件'), h('div.routes', null, d.routes.map((r, i) => h('button', { class: route === i ? 'on' : '', 'data-f': 'route' + k + i, onclick: () => { route = route === i ? -1 : i; draw(); } }, h('b', null, r.name, h('small.n', null, `${r.core.filter((x) => pre().nodes[x]).length}/${r.core.length}`)), h('span', null, r.text))))] : null];
-  }
-  /** 点数 → 绳子沉到第几行（带小数） */
-  const depth = (n: number) => { let i = 0; while (i < 4 && n >= DEPTH[i + 1]!) i++; return i + Math.min(1, (n - DEPTH[i]!) / (DEPTH[i + 1]! - DEPTH[i]!)); };
-  function tree(s: SchoolId, n: number) {
-    const d = registry.schools.get(s)!, core = route >= 0 ? d.routes?.[route]?.core : undefined, at = depth(n);
-    return h('div.tree', { class: core ? 'hl' : '' }, h('div.rope', { style: { '--at': String(at) } }, h('i.ln'), h('i.wt', null, h('b.n', null, String(n)))),
-      [0, 1, 2, 3, 4].map((r) => { const need = DEPTH[r]!, open = n >= need; return h('div.tr', { class: open ? '' : 'deep' }, h('span.need.n', null, String(need), !open && h('small', null, `差 ${need - n}`)), d.nodes.filter((x) => x.row === r).map((x) => node(x, core))); }));
+  const lit = () => { const p = pts(); return SCHOOLS.flatMap((a, i) => SCHOOLS.slice(0, i).map((b) => bondId(a, b))).filter((id) => bondRank(id, p)); };
+  const fader = (n: number, big = false) => h('div.mx-fd', { class: big ? 'big' : '', style: { '--at': String(level(n) / 5) } }, h('i.ln'), h('i.fl'), [1, 2, 3, 4].map((r) => h('i.gt', { class: n >= GATE[r]! ? 'on' : '', style: { bottom: `${r * 20}%` } }, big && h('span.n', null, String(GATE[r])))), h('i.kb'));
+  function strip(s: SchoolId, n: number) {
+    const on = s === cur, head = h('div.mx-nm', null, icon(s), h('b', null, schoolName(s)), h('i.jk', { 'data-j': s }));
+    if (!on) return h('button.mx-st', { 'data-f': 'st-' + s, class: n ? 'lit' : '', style: { '--sc': schoolInk(s) }, 'aria-label': T`${schoolName(s)}, ${n} points`, onclick: () => openStyle(s) }, head, fader(n), h('b.mx-n.n', null, String(n)));
+    const d = registry.schools.get(s)!, core = route >= 0 ? d.routes?.[route]?.core : undefined, x = sel ? NODES.get(sel) : null;
+    return h('div.mx-st.on', { class: x ? 'dt' : '', style: { '--sc': schoolInk(s) } }, h('div.mx-bd', null, head, fader(n, true), h('div.mx-nd', { class: core ? 'hl' : '' }, svg('<svg class="mx-rt" aria-hidden="true"></svg>'), [4, 3, 2, 1, 0].map((r) => h('div', { class: n >= GATE[r]! ? '' : 'off' }, d.nodes.filter((q) => q.row === r).sort((a, b) => a.col - b.col).map((q) => node(q, core)))), h('span'))), h('div.mx-dt.scroll', null, x ? detail(x) : intro(s, n)));
   }
   function node(x: SkillNode, core?: string[]) {
-    const lv = pre().nodes[x.id] ?? 0, d = defOf(x.id), why = P.can({ c: 'learn', node: x.id, variant: 3 }), slot = find(x.id), full = nodeCost(lv) >= x.max, form = lv >= 3 && 'forms' in d ? d.forms?.[lv - 3] : null;
-    const e = h('button.nd-n', { class: `${x.kind} ${lv ? 'got' : why ? 'lock' : 'can'} ${!why && !full ? 'up' : ''} ${sel === x.id ? 'on' : ''} ${core?.includes(x.id) ? 'core' : ''}`, style: { gridColumn: String(x.col + 2) }, 'data-f': x.id, 'data-first': sel === x.id, 'aria-label': d.name, onclick: () => { sel = x.id; last.sel[tab] = sel; said = ''; draw(); } },
-      h('i.gl', { class: x.kind }, d.name[0]!, slot && h('em', null, slot.kind === 'active' ? String(slot.i + 1) : '装')), h('span.nn', { class: (form ?? d.name).length > 3 ? 'long' : '' }, form ?? d.name), h('span.lv', null, x.kind === 'active' ? [0, 1, 2].map((i) => h('i', { class: nodeCost(lv) > i ? 'on' : '' }, i === 2 && lv >= 3 ? (lv === 3 ? '甲' : '乙') : '')) : Array.from({ length: x.max }, (_, i) => h('i', { class: lv > i ? 'on' : '' }))));
-    return e;
+    const lv = pre().nodes[x.id] ?? 0, d = defOf(x.id), why = P.can({ c: 'learn', node: x.id, variant: 3 }), slot = find(x.id), used = nodeCost(lv), full = used >= x.max, name = lv >= 3 && 'forms' in d ? d.forms?.[lv - 3] ?? d.name : d.name;
+    const arc = (i: number, m: number) => { const g = 0.16, a = -2.2 + ((4.4 / m) * i + g), b = -2.2 + ((4.4 / m) * (i + 1) - g), q = (t2: number) => `${(30 + Math.sin(t2) * 27).toFixed(1)} ${(30 - Math.cos(t2) * 27).toFixed(1)}`; return `<path class="${i < used ? 'on' : ''}" d="M${q(a)}A27 27 0 0 1 ${q(b)}"/>`; };
+    const art = x.kind === 'passive' ? h('i.sw', { style: { '--v': String(used / x.max) } }, h('i')) : h(`i.kn.${x.kind}`, null, svg(`<svg viewBox="0 0 60 60" aria-hidden="true">${Array.from({ length: x.max }, (_, i) => arc(i, x.max)).join('')}</svg>`), h('i', null, x.kind === 'heart' ? icon('star') : skillIcon(d as ActiveSkill)));
+    return h('button.mx-k', { class: `${x.kind} ${lv ? 'got' : why ? 'lock' : ''} ${!why && !full ? 'can' : ''} ${sel === x.id ? 'on' : ''} ${core?.includes(x.id) ? 'core' : ''}`, 'data-f': x.id, 'data-first': sel === x.id, 'aria-label': name, onclick: () => { sel = sel === x.id ? null : x.id; last.sel[cur] = sel; said = ''; draw(); } }, art, slot && h('em', null, slot.kind === 'active' ? String(slot.i + 1) : icon('check')), h('span', null, name));
   }
-  function detail(x: SkillNode) {
-    const d = defOf(x.id), lv = pre().nodes[x.id] ?? 0, act = 'cost' in d ? d : null, slot = find(x.id), kind = x.kind === 'passive' ? null : (x.kind as Slot['kind']), full = nodeCost(lv) >= x.max, two = x.kind === 'active' && lv >= 2, out: (Node | null | false)[] = [];
-    const why = P.can({ c: 'learn', node: x.id, ...(two ? { variant: 3 } : {}) }), alt = 'tags' in d && d.tags?.includes('alt');
-    const now = P.loadout(), pv = (to: number) => (x.kind === 'heart' || x.kind === 'active' || x.kind === 'ult' ? [] : diff(now, trial(c, (s) => { presetOf(s).nodes[x.id] = to; })));
-    out.push(h('h3.nmb', null, d.name, h('small', null, [KIND[x.kind], alt && '替代解', act && costOf(act)].filter(Boolean).join('　'))));
-    if (said) out.push(h('p.said', null, said));
-    if (!lv) out.push(h('p.txt.big', null, strip(d.desc(1)))); else out.push(h('span.lab', null, lv >= 3 ? `现在　${lv === 3 ? '甲' : '乙'}` : x.max > 1 ? `现在　${roman(lv)}级` : '现在'), h('p.txt.big', null, strip(d.desc(lv))));
-    if (x.kind === 'heart') out.push(h('p.note', { style: { marginTop: '1rem' } }, '心法改的是规矩，不是数字。装进心法格才生效，全身只有一格，四十五级开第二格。'));
-    if (!two && !full && lv) out.push(h('span.lab', null, `再投一点　${roman(lv + 1)}级`), h('p.txt', null, change(strip(d.desc(lv)), strip(d.desc(lv + 1)))));
-    if (!two && !full) { const f = pv(lv + 1); if (f.length) out.push(h('span.lab', null, '面板会变'), diffList(f)); }
-    if (two && act?.forms) out.push(h('span.lab', null, lv >= 3 ? '两种变招，随时能换' : '第三点，二选一'), h('div.forms', null, ([3, 4] as const).map((k) => { const off = lv === k ? null : P.can({ c: 'learn', node: x.id, variant: k }); return h('button', { class: `${lv === k ? 'on' : ''} ${off ? 'no' : ''}`, 'data-f': 'form' + k, onclick: () => { if (lv === k) return; run({ c: 'learn', node: x.id, variant: k }, lv >= 3 ? `换成了「${act.forms![k - 3]}」` : `「${d.name}」练成「${act.forms![k - 3]}」`); } }, h('b', null, h('i', null, k === 3 ? '甲' : '乙'), act.forms![k - 3]!), h('span', null, change(strip(d.desc(2)), strip(d.desc(k)))), h('em', null, lv === k ? '用着' : lv >= 3 ? '换这式，不花点' : off ?? '取这式')); })));
-    else if (x.kind === 'active' && act?.forms && lv < 2) out.push(h('span.lab', null, '练到第三点，二选一'), h('div.forms.pre', null, [3, 4].map((k) => h('div', null, h('b', null, h('i', null, k === 3 ? '甲' : '乙'), act.forms![k - 3]!), h('span', null, change(strip(d.desc(2)), strip(d.desc(k))))))));
-    if (act) out.push(h('div.tags', null, act.tags.filter((t) => TAG[t]).map((t) => chip(TAG[t]!))));
-    if (why && !full && !two) out.push(h('p.dim', { style: { marginTop: '1rem' } }, why));
-    out.push(h('div.btns', null, !full && !two && btn(lv ? `升到${roman(lv + 1)}级` : '学会', () => run({ c: 'learn', node: x.id }, lv ? `「${d.name}」升到${roman(lv + 1)}级` : `学会了「${d.name}」`) && autoEquip(x), { kind: 'main', id: 'learn', off: why, note: why ? undefined : '1 点' }), kind && lv > 0 && (slot ? btn('卸下', () => put(slot, null), { id: 'unequip' }) : btn('装上', () => equip(x.id, kind), { id: 'equip', kind: full || two ? 'main' : 'line' }))));
-    return out;
+  function intro(s: SchoolId, n: number): Kid {
+    const d = registry.schools.get(s)!, res = Object.values(RES).find((r) => r.school === s), k = [...registry.passives.values()].find((p) => p.school === s && p.tags?.includes('core')), r = n >= 16 ? 3 : n >= 8 ? 2 : 1;
+    return [said && h('p.mx-say', null, said), h('h3.tt.bal', null, d.motto), h('p', null, rich(d.desc)), k && h('div.mx-co', null, h('span.lb', null, res ? T`You build ${res.name}` : t('You start with')), h('p', null, rich(k.desc(r))), h('div.mx-cr', null, [1, 8, 16].map((x, i) => h('i', { class: n >= x ? 'on' : '' }, i ? T`Stronger at ${x} points` : t('Yours from 1 point'))))),
+      d.fear && h('p.mute', null, h('b.lb', null, t('Hates|~style')), ' ', rich(d.fear)), d.routes?.length ? h('div.mx-ro', null, h('span.lb', null, t('Ways to play it')), d.routes.map((q, i) => h('button', { class: route === i ? 'on' : '', 'data-f': 'route' + i, onclick: () => { route = route === i ? -1 : i; draw(); } }, h('b', null, q.name, h('small.n', null, `${q.core.filter((z) => pre().nodes[z]).length}/${q.core.length}`)), route === i && h('span', null, rich(q.text))))) : null];
   }
-  /** 新学的主动技、绝技、心法，有空格就直接装上，少一步 */
-  const autoEquip = (x: SkillNode) => { if (x.kind === 'passive' || find(x.id)) return; const s = slots().find((q) => q.kind === x.kind && q.open && !q.id); if (s) { c.run({ c: 'slot', kind: s.kind, i: s.i, id: x.id }); said += '，已经装上'; draw(); } };
+  function detail(x: SkillNode): Kid {
+    const d = defOf(x.id), lv = pre().nodes[x.id] ?? 0, act = 'cost' in d ? d : null, full = nodeCost(lv) >= x.max, two = x.kind === 'active' && lv >= 2, why = P.can({ c: 'learn', node: x.id, ...(two ? { variant: 3 } : {}) });
+    const pv = !two && !full && x.kind === 'passive' ? diff(P.loadout(), trial(c, (s) => { presetOf(s).nodes[x.id] = lv + 1; })) : [];
+    return [said && h('p.mx-say', null, said), h('button.mx-x', { 'data-f': 'dt-x', onclick: () => { sel = null; last.sel[cur] = null; draw(); } }, icon('back'), schoolName(cur)), h('h3.tt.bal', null, d.name), h('p.mx-kd', null, h('b.lb', null, KIND[x.kind], x.max > 1 && lv ? ` ${roman(Math.min(3, lv))}` : ''), act && costOf(act).map((q) => h('span', null, rich(q)))),
+      h('p.mx-ds', null, !two && !full && lv ? change(d.desc(lv), d.desc(lv + 1)) : rich(d.desc(lv || 1))), !two && !full && lv > 0 && h('small.mute', null, T`Bright numbers show level ${roman(lv + 1)}.`), pv.length > 0 && diffList(pv), x.kind === 'heart' && h('p.mute', null, t('A Core changes the rules, not the numbers. You can run one, and a second from level 45.')),
+      act?.forms && (two ? h('div.mx-fm', null, h('span.lb', null, lv >= 3 ? t('Two versions. Swap any time.') : t('Last point: pick a version')), ([3, 4] as const).map((k) => { const off = lv === k ? null : P.can({ c: 'learn', node: x.id, variant: k }); return h('button', { class: `${lv === k ? 'on' : ''} ${off ? 'no' : ''}`, 'data-f': 'form' + k, onclick: () => { if (lv !== k) run({ c: 'learn', node: x.id, variant: k }); } }, h('b', null, act.forms![k - 3]!), h('span', null, change(d.desc(2), d.desc(k)))); })) : h('p.mute', null, T`At level III it splits into ${act.forms[0]!} or ${act.forms[1]!}.`)),
+      why && !full && !two && h('p.mx-wy', null, why)];
+  }
+  /** 跳线与路线都要等排完版才知道插孔在哪 */
+  function wires() {
+    const w = c.body.querySelector<SVGSVGElement>('.mx-wr'); if (w) { const o = w.getBoundingClientRect(), at = (s: SchoolId): [number, number] => { const r = c.body.querySelector(`[data-j="${s}"]`)!.getBoundingClientRect(); return [r.left + r.width / 2 - o.left, r.top + r.height / 2 - o.top]; }; w.replaceChildren(...lit().sort((a) => (a === pre().bond ? 1 : -1)).map((id, i) => { const [a, b] = pairOf(id).map((s) => [s, at(s)] as const).sort((p, q) => p[1][0] - q[1][0]), on = id === pre().bond, up = Math.min(o.height * 1.15, 26 + Math.abs(a![1][0] - b![1][0]) * 0.13); const g = cable(a![1], b![1], schoolInk(a![0]), schoolInk(b![0]), -up * (on ? 1.18 : 0.9), on ? 9 : 4, 'mxw' + i); if (!on) g.style.opacity = '.75'; return g; })); }
+    const r = c.body.querySelector<SVGSVGElement>('.mx-rt'), core = route >= 0 ? registry.schools.get(cur)!.routes?.[route]?.core : null; if (r) { const o = r.getBoundingClientRect(), p = (core ?? []).map((id) => { const q = c.body.querySelector(`[data-f="${CSS.escape(id)}"] > i`)?.getBoundingClientRect(); return q ? [q.left + q.width / 2 - o.left, q.top + q.height / 2 - o.top] as [number, number] : null; }).filter((x): x is [number, number] => !!x).sort((a, b) => b[1] - a[1]); r.replaceChildren(...p.slice(1).map((b, i) => cable(p[i]!, b, schoolInk(cur), schoolInk(cur), 34, 5, 'mxr' + i))); }
+  }
 
-  // ───── 共鸣：八乘八的下三角 ─────
-  function bonds() {
-    const p = pts(), cur = pre().bond, id0 = sel && registry.bonds.has(sel) ? sel : cur ?? bondId(...(SCHOOLS.slice().sort((a, b) => (p[b] ?? 0) - (p[a] ?? 0)).slice(0, 2) as [SchoolId, SchoolId])), b = registry.bonds.get(id0)!, two = ([] as SchoolId[]).concat(b.school ?? []), rk = bondRank(id0, p); sel = id0;
-    const grid = h('div.bmx', null, SCHOOLS.map((a, i) => [h('span.bh.v', { style: { gridArea: `${i + 1}/1`, '--sc': schoolInk(a) }, class: i ? '' : 'hide' }, icon(a), h('b', null, schoolName(a)), h('small.n', null, String(p[a] ?? 0))), i < 7 && h('span.bh.h', { style: { gridArea: `9/${i + 2}`, '--sc': schoolInk(a) } }, icon(a), h('small', null, schoolName(a)))]),
-      SCHOOLS.flatMap((a, i) => SCHOOLS.slice(0, i).map((q, j) => { const id = bondId(a, q), k = bondRank(id, p), x = registry.bonds.get(id)!; return h('button', { class: `rk${k} ${id === id0 ? 'on' : ''} ${id === cur ? 'use' : ''}`, 'data-f': id, 'data-first': id === id0, style: { gridArea: `${i + 1}/${j + 2}` }, onclick: () => { sel = id; draw(); } }, x.name); })));
-    const off = P.can({ c: 'slot', kind: 'bond', i: 0, id: id0 });
-    return h('div.cols.bd', null, h('div.scroll', null, grid, h('p.dim', { style: { marginTop: '1.2rem' } }, `两派各投 ${BOND_NEED[0]} 点可用，各投 ${BOND_NEED[1]} 点升二阶。二十八组随你翻，身上只能装一组。`)), h('div.scroll', null, h('h3.nmb', null, b.name, h('small', null, rk ? `${roman(rk)}阶可用` : '还差点数')), h('div.two', null, two.map((s) => h('div', { style: { '--sc': schoolInk(s) } }, icon(s), h('span', null, schoolName(s)), h('b.n', null, `${p[s] ?? 0}`), h('small', null, (p[s] ?? 0) >= 16 ? '已够二阶' : `再投 ${((p[s] ?? 0) >= 8 ? 16 : 8) - (p[s] ?? 0)} 点${(p[s] ?? 0) >= 8 ? '升二阶' : ''}`)))),
-      h('span.lab', null, '一阶'), h('p.txt.big', null, b.desc(1)), h('span.lab', null, '二阶'), h('p.txt', null, change(b.desc(1), b.desc(2))), h('div.btns', null, cur === id0 ? btn('卸下', () => run({ c: 'slot', kind: 'bond', i: 0, id: null }), { id: 'bond-x' }) : btn('装上', () => run({ c: 'slot', kind: 'bond', i: 0, id: id0 }), { id: 'bond-x', kind: 'main', off })), off && cur !== id0 && h('p.dim', { style: { marginTop: '.6rem' } }, off)));
+  // ───── Mashups：接线板近景 ─────
+  function bonds(): Kid {
+    const p = pts(), two = SCHOOLS.slice().sort((a, b) => (p[b] ?? 0) - (p[a] ?? 0)).slice(0, 2) as [SchoolId, SchoolId]; if (!sel || !bondOf(sel)) sel = pre().bond ?? bondId(...two); const pr = pairOf(sel); if (!bondA || !pr.includes(bondA)) bondA = (p[pr[0]!] ?? 0) >= (p[pr[1]!] ?? 0) ? pr[0]! : pr[1]!; const A = bondA, B = pr.find((x) => x !== A)!, b = bondOf(sel)!, rk = bondRank(sel, p);
+    after = () => { const w = c.body.querySelector<SVGSVGElement>('.mx-bw'); if (!w) return; const o = w.getBoundingClientRect(), at = (s: SchoolId): [number, number] => { const r = c.body.querySelector(`[data-f="jk-${s}"] > i`)!.getBoundingClientRect(); return [r.left + r.width / 2 - o.left, r.top + r.height / 2 - o.top]; }, ids = SCHOOLS.filter((s) => s !== A).sort((x) => (x === B ? 1 : -1)); w.replaceChildren(...ids.map((s, i) => { const on = s === B, ok = bondRank(bondId(A, s), p), f = at(A), g = at(s), e = cable(f, g, schoolInk(A), schoolInk(s), Math.min(o.height - f[1] - 8, 60 + Math.abs(f[0] - g[0]) * 0.34) * (on ? 1.28 : 1), on ? 16 : ok ? 6 : 3, 'mxb' + i); e.style.opacity = on ? '1' : ok ? '.8' : '.22'; return e; })); };
+    const go = (s: SchoolId) => { if (s === A) { bondA = B; } else sel = bondId(A, s); said = ''; draw(); };
+    return [h('div.mx-bp', null, svg('<svg class="mx-bw" aria-hidden="true"></svg>'), SCHOOLS.map((s) => { const id = s === A ? null : bondId(A, s), k = id ? bondRank(id, p) : 0; return h('button', { class: `${s === A ? 'a' : s === B ? 'b' : ''} ${k ? 'ok' : ''}`, 'data-f': 'jk-' + s, 'data-first': s === B, style: { '--sc': schoolInk(s) }, onclick: () => go(s) }, h('span.lb', null, schoolName(s)), h('small.n', null, plural(p[s] ?? 0, '{0} point', '{0} points')), h('i', null, icon(s)), h('em', null, id ? bondOf(id)!.name : t('Tap another Style')), id && id === pre().bond && chip(t('Plugged in'), { fill: true })); })),
+      h('div.mx-bi', null, h('div', null, h('h3.tt.bal', null, b.name), [A, B].map((s) => { const n = p[s] ?? 0, next = n >= BOND_NEED[1]! ? BOND_NEED[1]! : n >= BOND_NEED[0]! ? BOND_NEED[1]! : BOND_NEED[0]!; return meter(h('span.sh-st', { style: { '--sc': schoolInk(s) } }, icon(s), schoolName(s)), Math.min(n, next), next, { col: schoolInk(s) }); })), h('div', null, h('span.lb', null, rk >= 1 ? t('Rank I, ready') : T`Rank I: ${BOND_NEED[0]} points in both`), h('p', null, rich(b.desc(1)))), h('div', null, h('span.lb', null, rk >= 2 ? t('Rank II, ready') : T`Rank II: ${BOND_NEED[1]} points in both`), h('p', null, change(b.desc(1), b.desc(2)))))];
   }
-  // ───── 琴曲 ─────
-  function songs() {
-    const have = new Set(P.loadout().songs.map((s) => s.id)), all = [...registry.songs.values()], id = sel && registry.songs.has(sel) ? sel : all.find((s) => have.has(s.id))?.id ?? all[0]!.id, s = registry.songs.get(id)!; sel = id;
-    const need = (x: SongDef) => { for (let n = 0; n <= 36; n++) if (songsFor(n, 0, 0).some((q) => q.id === x.id)) return n; return -1; }, KEY = ['收', '放', '倾', '顿', '静'];
-    return h('div.cols.sg', null, h('div.scroll', null, h('div.songs', null, all.map((x) => { const n = need(x); return h('button', { class: `${x.id === id ? 'on' : ''} ${have.has(x.id) ? '' : 'no'}`, 'data-f': x.id, onclick: () => { sel = x.id; draw(); } }, h('b', null, x.name), score(x, 150, 44), h('small', null, have.has(x.id) ? x.seq.map((k) => KEY[k]).join('') : n > 0 ? `知音 ${n} 点` : '另有琴谱')); }))),
-      h('div.scroll', null, h('h3.nmb', null, s.name, h('small', null, have.has(id) ? '会奏' : '还不会')), h('p.txt.big', null, s.desc(1)), h('div.sg-big', null, score(s, 320, 120)), h('div.sg-seq', null, s.seq.map((k) => h('span', null, h('b', { style: { background: NOTE_COL[k] } }, NOTES[k]), KEY[k]))), h('p.note', { style: { marginTop: '1.4rem' } }, '收、放按下算一声，按住每 0.9 秒再算一声；倾竿过大半算角；顿是徵；松手半秒是羽。按尾巴认曲，最后一声落下就响。'), h('p.dim', { style: { marginTop: '.8rem' } }, '同一首连着奏会乏，隔八秒最好。渔歌人人会哼，不必学知音。')));
+  // ───── Riffs：步进音序器 ─────
+  function songs(): Kid {
+    after = null; const have = new Set(P.loadout().songs.map((s) => s.id)), all = [...registry.songs.values()], id = sel && registry.songs.has(sel) ? sel : all.find((s) => have.has(s.id))?.id ?? all[0]!.id, S = registry.songs.get(id)!; sel = id; if (!all.length) return blank(t('No Riffs yet'));
+    const need = (x: SongDef) => { for (let n = 0; n <= 36; n++) if (songsFor(n, 0, 0).some((q) => q.id === x.id)) return n; return -1; };
+    const play = async (x: SongDef, e: HTMLElement) => { for (const [i, k] of x.seq.entries()) { if (!e.isConnected) return; e.children[i]?.animate([{ transform: 'scale(1.28)' }, { transform: 'none' }], 260); c.audio.note(k, 0.8); await wait(0.24); } };
+    const seq = (x: SongDef, n = x.seq.length) => h('span.mx-sq', null, Array.from({ length: Math.max(n, x.seq.length) }, (_, i) => { const k = x.seq[i]; return h('i', { class: k === undefined ? '' : 'a' + k }, k !== undefined && gl(ACT[k]!)); })), max = Math.max(...all.map((x) => x.seq.length));
+    return [h('div.mx-rf.scroll', null, all.map((x) => { const n = need(x), ok = have.has(x.id), q = seq(x, max); return h('button', { class: `${x.id === id ? 'on' : ''} ${ok ? '' : 'no'}`, 'data-f': x.id, 'data-first': x.id === id, onclick: () => { sel = x.id; draw(); const e = c.body.querySelector<HTMLElement>(`[data-f="${x.id}"] .mx-sq`); if (e) void play(x, e); } }, h('b', null, x.name), q, h('small', null, ok ? '' : n > 0 ? T`Remix ${n}` : t('Learn it somewhere else'))); })),
+      h('div.mx-ri', null, h('div', null, h('h3.tt', null, S.name), h('p.mx-ds', null, rich(S.desc(1)))), h('p.mute', null, rich(t('Any {reel} or {give} press is a note, and holding adds one every 0.9 s. A big {lean} is a note. {strike} is a note. Half a second of {off} is a note. Play the row in order and the Riff goes off.'))), h('p.mute', null, t('The same Riff twice in a row gets tired. Give it 8 seconds.')))];
   }
-  c.tabs([...SCHOOLS.map((s) => ({ id: s, name: schoolName(s), badge: false })), { id: 'bond', name: '共鸣' }, { id: 'song', name: '琴曲' }], (id) => { if (tab) last.sel[tab] = sel; tab = last.tab = id; route = -1; said = ''; sel = last.sel[id] ?? null; if (argNode?.school === id && !last.sel[id]) sel = argNode.id; draw(); }, start);
-  return { size: 'full', refresh: draw, key: (k) => popKey(c, k) };
+  const tabs = () => c.tabs([{ id: 'desk', name: t('Mixer') }, { id: 'bond', name: t('Mashups') }, { id: 'song', name: t('Riffs') }], (id) => { if (tab === 'desk') last.sel[cur] = sel; tab = last.tab = id; said = ''; route = -1; sel = id === 'desk' ? last.sel[cur] ?? null : id === 'bond' && bondOf(arg) ? arg : null; draw(); }, arg === 'bond' || bondOf(arg) ? 'bond' : arg === 'song' ? 'song' : 'desk');
+  let first = arg === 'pick' || (!Object.keys(pre().nodes).length && !an && P.points().total > 0), tk: ((dt: number) => void) | null = null;
+  if (first) { c.title(t('Pick your sound'), t('Three easy ways to start')); tk = pickView(c, (s) => { first = false; tk = null; cur = last.s = s ?? 'heavy'; if (s) fill(s); c.root.classList.remove('scp-on'); c.title(t('Styles'), t('How you fight. Mix two of them.')); tabs(); }); c.root.classList.add('scp-on'); } else tabs();
+  const re = () => { if (!first) requestAnimationFrame(() => after?.()); }; addEventListener('resize', re);
+  return { size: 'free', veil: 0, refresh: () => { if (!first) draw(); }, tick: (dt) => tk?.(dt), close: () => removeEventListener('resize', re), key: (k) => popKey(c, k) };
 });
-const NODES_CORE = (s: SchoolId) => [...registry.passives.values()].find((p) => p.school === s && p.tags?.includes('core'))!.id;
-const TAG: Record<string, string> = { damage: '伤精力', posture: '伤架势', pull: '拉近', control: '控制', red: '吃满弦', stance: '架子', cost: '耗弦韧', heal: '回弦韧', gadget: '机关', song: '曲', companion: '役鱼', wind: '借风', guard: '护弦', charge: '电荷', chill: '寒', break: '破势' };
-/** 五线小谱：一线一音，点连成一条起伏的线 */
-function score(s: SongDef, w: number, ht: number) {
-  const gy = (ht - 14) / 4, X = (i: number) => 14 + (i * (w - 28)) / Math.max(1, s.seq.length - 1), Y = (k: number) => ht - 7 - [0, 1, 2, 3, 4][k]! * gy, p = s.seq.map((k, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(k).toFixed(1)}`).join('');
-  return svg(`<svg viewBox="0 0 ${w} ${ht}" class="score">${[0, 1, 2, 3, 4].map((k) => `<path class="g" d="M4 ${Y(k)}H${w - 4}"/>`).join('')}<path class="l" d="${p}"/>${s.seq.map((k, i) => `<circle cx="${X(i)}" cy="${Y(k)}" r="${ht > 60 ? 6.5 : 4}" fill="${NOTE_COL[k]}"/>`).join('')}</svg>`);
-}

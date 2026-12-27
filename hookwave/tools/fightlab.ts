@@ -21,7 +21,7 @@ function one(sp: Species, g: number, lv: number, seed: number, o: { pow?: number
   while (sim.state.phase !== 'done' && k < 60 * 1500) { sim.step(b(sim.state, sim.ctx)); k++; const ev = sim.drain(); if (o.log) for (const e of ev) o.log(sim.state.t, e); }
   if (sim.state.phase !== 'done') sim.end('fled'); return { r: sim.result(), steps: k, ms: performance.now() - t };
 }
-const row = (name: string, tier: number, L: Lab[]) => { const win = L.filter((x) => x.r.outcome === 'landed'), t = med(win.map((x) => x.r.time)), k = TTK[tier]!; return `${name} 胜 ${pct(win.length / L.length)}  时长 ${t.toFixed(1).padStart(6)}s ×${(t / k).toFixed(2)}  弦韧低点 ${med(L.map((x) => x.r.minLineHp)).toFixed(0).padStart(3)}  破势 ${med(L.map((x) => x.r.breaks))}  完/化/失 ${med(L.map((x) => x.r.perfects))}/${med(L.map((x) => x.r.goods))}/${med(L.map((x) => x.r.misses))}  品相 ${med(L.map((x) => x.r.quality)).toFixed(0)}`; };
+const row = (name: string, tier: number, L: Lab[]) => { const win = L.filter((x) => x.r.outcome === 'landed'), t = med(win.map((x) => x.r.time)), k = TTK[tier]!; return `${name} 胜 ${pct(win.length / L.length)}  时长 ${t.toFixed(1).padStart(6)}s ×${(t / k).toFixed(2)}  Line 低点 ${med(L.map((x) => x.r.minLineHp)).toFixed(0).padStart(3)}  BREAK ${med(L.map((x) => x.r.breaks))}  PERFECT/GOOD/失手 ${med(L.map((x) => x.r.perfects))}/${med(L.map((x) => x.r.goods))}/${med(L.map((x) => x.r.misses))}  Quality ${med(L.map((x) => x.r.quality)).toFixed(0)}`; };
 const fmt = (e: FightEvent) => { const { k, ...rest } = e as FightEvent & Record<string, unknown>; return k + ' ' + Object.entries(rest).map(([a, v]) => `${a}=${typeof v === 'number' ? +(v as number).toFixed(2) : Array.isArray(v) ? v.join(',') : v}`).join(' '); };
 
 async function main() {
@@ -42,7 +42,7 @@ async function main() {
   for (const lv of arg('lv', 'all') === 'all' ? [0, 1, 2] : [num('lv', 1)]) { const L = Array.from({ length: n }, (_, i) => one(s, g, lv, i * 97 + 13, xs)); console.log(row(['新手', '中等', '高手'][lv]!, s.tier, L)); const out: Record<string, number> = {}; for (const x of L) out[x.r.outcome] = (out[x.r.outcome] ?? 0) + 1; const src: Record<string, number> = {}; let all = 0; for (const x of L) for (const [k, v] of Object.entries(x.r.damageBySrc)) { src[k] = (src[k] ?? 0) + v; all += v; }
     console.log('      结局 ' + Object.entries(out).map(([k, v]) => k + ' ' + v).join('，') + '；伤害 ' + Object.entries(src).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => k + ' ' + pct(v / all)).join('，') + `；每步 ${((L.reduce((a, x) => a + x.ms, 0) / L.reduce((a, x) => a + x.steps, 0)) * 1000).toFixed(1)}µs`); }
 }
-/** 一招一行：完美正解、化解、不应对各自的弦伤、脱钩、张力峰值 */
+/** 一招一行：PERFECT、GOOD、不应对各自掉的 Line、Slip、张力峰值 */
 function moveRow(id: string, g: number) {
   const s = SPECIES.find((x) => x.tier === 5) ?? SPECIES[0]!, cells = (['perfect', 'good', 'none'] as const).map((plan) => {
     let hurt = 0, hook = 0, peak = 0, got: Record<string, number> = {}; const K = 12;
@@ -52,10 +52,10 @@ function moveRow(id: string, g: number) {
     } return `${plan} ${Object.entries(got).map(([k, v]) => k[0] + v).join('/')} 伤${(hurt / K).toFixed(1)} 钩${(hook / K).toFixed(1)} 峰${peak.toFixed(2)}`;
   }); console.log(id.padEnd(12) + cells.join('  |  '));
 }
-/** 节奏体检：把一局切成游弋、前兆、发动、收尾、破势、起鱼，看有没有大段没事干，也看各家到底在考什么 */
+/** 节奏体检：把一局切成游弋、前兆、发动、收尾、BREAK、起鱼，看有没有大段没事干，也看各家到底在考什么 */
 const TWELVE = ['sardine', 'flyingfish', 'grouper', 'triggerfish', 'redsnapper', 'scorchoctopus', 'cowbell', 'yellowfin', 'torpedoray', 'eagleray', 'swordfish', 'oarfish', 'frilledshark', 'dipperray', 'graywhale'];
 function pace() {
-  const ids = A.filter((x) => SPECIES_MAP.has(x)), list = (ids.length ? ids : TWELVE).map((x) => SPECIES_MAP.get(x)!); console.log('鱼            法       时长  │ 游弋 前兆 发动 收尾 破势 起鱼 │ 最长空档 招/分 决策/分 │ 收   放   倾   静  顿/分 │ 斗志换段   破势  串 │ 手法');
+  const ids = A.filter((x) => SPECIES_MAP.has(x)), list = (ids.length ? ids : TWELVE).map((x) => SPECIES_MAP.get(x)!); console.log('鱼            法       时长  │ 游弋 前兆 发动 收尾 BREAK 起鱼 │ 最长空档 招/分 决策/分 │ 收   放   倾   静  顿/分 │ Verse 换段 BREAK 串 │ 手法');
   for (const s of list) {
     const N = Math.min(n, 12), T: Record<string, number> = {}, tech: Record<string, number> = {}; let time = 0, gap = 0, moves = 0, dec = 0, reel = 0, give = 0, lean = 0, idle = 0, str = 0, brk = 0, chains = 0; const st: number[] = [];
     for (let i = 0; i < N; i++) {
@@ -65,7 +65,7 @@ function pace() {
       const r = sim.result(); brk += r.breaks; chains += r.strings; r.stageTimes.slice(1).forEach((x, j) => (st[j] = (st[j] ?? 0) + x / r.time / N));
     }
     const p = (k: string) => pct((T[k] ?? 0) / time), min = time / 3600, all = Object.values(tech).reduce((a, b) => a + b, 0);
-    console.log(`${s.name.padEnd(5, '　')} ${String(s.tier)}级 ${s.style.padEnd(9)} ${(time / 60 / N).toFixed(0).padStart(4)}s │ ${p('roam')} ${p('tell')} ${p('act')} ${p('end')} ${p('broken')} ${p('landing')} │ ${gap.toFixed(1).padStart(5)}s ${(moves / min).toFixed(1).padStart(6)} ${(dec / min).toFixed(0).padStart(5)} │ ${pct(reel / time)} ${pct(give / time)} ${pct(lean / time)} ${pct(idle / time)} ${(str / min).toFixed(0).padStart(4)} │ ${st.map((x) => pct(x)).join(' ').padEnd(9)} ${(brk / N).toFixed(1)} ${(chains / N).toFixed(1)} │ ${Object.entries(tech).sort((a, b) => b[1] - a[1]).map(([k, v]) => TECH_INFO[k as Tech].ch + Math.round((v / all) * 100)).join(' ')}`);
+    console.log(`${s.name.padEnd(5, '　')} ${String(s.tier)}级 ${s.style.padEnd(9)} ${(time / 60 / N).toFixed(0).padStart(4)}s │ ${p('roam')} ${p('tell')} ${p('act')} ${p('end')} ${p('broken')} ${p('landing')} │ ${gap.toFixed(1).padStart(5)}s ${(moves / min).toFixed(1).padStart(6)} ${(dec / min).toFixed(0).padStart(5)} │ ${pct(reel / time)} ${pct(give / time)} ${pct(lean / time)} ${pct(idle / time)} ${(str / min).toFixed(0).padStart(4)} │ ${st.map((x) => pct(x)).join(' ').padEnd(9)} ${(brk / N).toFixed(1)} ${(chains / N).toFixed(1)} │ ${Object.entries(tech).sort((a, b) => b[1] - a[1]).map(([k, v]) => TECH_INFO[k as Tech].name + Math.round((v / all) * 100)).join(' ')}`);
   }
 }
 void main();

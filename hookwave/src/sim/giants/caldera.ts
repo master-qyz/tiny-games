@@ -67,7 +67,7 @@ export const caldera = () => giantFight({
     },
     { // ── 吐吧 ──
       share: 0.35, force: 0.87, hurt: 0.885, gap: [1.2, 2], parts: [{ id: 'jaw', r: 16 }, { id: 'heart', hp: 0.85, r: 12 }],
-      enter(g) { const d = g.d; d.press = 1; d.jaw = 0; d.head = 0; d.warn = 0; d.hot = 1; g.s.obstacles.length = 0; seat(g, -26, RONGJI.snout - 34, true); g.busy = 7.5; g.after(0.6, () => g.emit('surface')); g.after(2.6, () => { g.emit('roar'); g.rock(4); }); g.after(3.4, () => { d.erupt = 1; g.emit('eruption', 9); }); g.say(tr('Head up. Mouth glowing!'), 7); },
+      enter(g) { const d = g.d; d.press = 1; d.jaw = 0; d.head = 0; d.warn = 0; d.hot = 1; g.s.obstacles.length = 0; seat(g, -26, RONGJI.snout - 34, true); g.busy = 7.5; g.after(0.6, () => g.emit('surface')); g.after(2.6, () => { g.emit('roar'); g.rock(4); }); g.after(3.4, () => { d.erupt = 1; g.emit('eruption', 9); }); g.say(tr("Mouth's glowing!"), 7); },
       step(g, dt) {
         const d = g.d; breathe(g, dt, 1); d.head = clamp(d.head! + dt / 6); d.erupt = Math.max(g.pi ? 0.35 : 0.15, d.erupt! - dt / 10); d.press = clamp(d.press! + 0.01 * dt, 0.3, 1); const open = 0.42 + 0.3 * Math.max(0, -d.breath!) + 0.22 * g.pi; d.jaw = d.jaw! + (open * ease(d.head!) - d.jaw!) * (1 - Math.exp(-1.6 * dt));
         local(g, -8, 0, RONGJI.snout + 6); g.hook(P.x, 5 + 3 * d.breath!, P.z, dt, 1.5); local(g, -26 - 8 * d.breath!, 0, RONGJI.snout - 34 - 6 * d.breath!, Q); g.station(Q.x, Q.z, dt, 8, headingTo(g.boat.x, g.boat.z, P.x, P.z)); g.vul = g.move && g.move.tech === 'breath' && g.move.exhale ? 1.5 : 0.95; g.deal(dt, p3);

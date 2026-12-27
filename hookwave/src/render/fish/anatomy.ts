@@ -59,7 +59,7 @@ export const ANAT: Record<string, A> = {
   nightwatch: { eye: [0.09, 0.8, 0.017], anal: [0.55, 0.2, 0.07], dorsal: ['long', 0.28, 0.4, 0.09], tail: 'round' },
   eagleray: eagle, dipperray: eagle, overdrive: { ...eagle, eye: [0.085, 1.05, 0.016] }, mantaray: manta, nebula: manta, glider: manta, heaterray: sting, shadowray: sting, leafray: leaf, torpedoray: torpedo,
   molamola: { eye: [0.15, 1.2, 0.02], dorsal: ['triangle', 0.62, 0.15, 0.36], anal: [0.64, 0.14, 0.34, 'triangle'] },
-  swordfish: { eye: [0.262, 1.3, 0.0082] },
+  swordfish: { eye: [0.262, 1.3, 0.0062] },
   // 石鱼：眼高口斜；躄鱼口小一点
   stonefish: { eye: [0.14, 0.6, 0.026], mouth: [0, 0.16, 1.5, 1.9, 0.6], teeth: undefined, dorsal: ['long', 0.2, 0.55, 0.12], pec: [0.02, 1.9, 0.24, 'round'] }, frogfish: { eye: [0.17, 0.8, 0.03], mouth: [0, 0.15, 1.35, 1.85, 0.7], teeth: undefined },
   opah: { eye: [0.13, 1.15, 0.026], dorsal: ['triangle', 0.3, 0.45, 0.14], anal: [0.45, 0.32, 0.09], pec: [0.015, 1.6, 0.24, 'sickle'], tail: 'fork' },

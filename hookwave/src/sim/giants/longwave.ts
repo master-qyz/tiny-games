@@ -52,7 +52,7 @@ export const longwave = () => giantFight({
   phases: [
     { // ── 过桥 ──
       share: 0.3, gap: [1.4, 2.2], parts: [{ id: 'arch1', r: 20 }, { id: 'arch2', r: 20 }],
-      enter(g) { const G: Gate[] = []; for (let i = 0; i < Y.gates; i++) G.push(gate(g.d, i + 1)); lanes.set(g, new Course(G)); g.busy = 4.5; g.say(tr('Steer under the arches!'), 7); g.after(0.8, () => g.emit('surface')); g.after(2.6, () => g.emit('roar')); g.cool = 0.5; },
+      enter(g) { const G: Gate[] = []; for (let i = 0; i < Y.gates; i++) G.push(gate(g.d, i + 1)); lanes.set(g, new Course(G)); g.busy = 4.5; g.say(tr('Under the arches!'), 7); g.after(0.8, () => g.emit('surface')); g.after(2.6, () => g.emit('roar')); g.cool = 0.5; },
       step(g, dt) {
         const d = g.d, c = lanes.get(g)!, b = g.boat; thunder(g, dt); const yaw = c.next ? c.aim(b.x, b.z) : b.yaw;
         c.step(g, (ok, i) => { d.gate = i + 1; g.emit('arch', ok ? 1 : 0); if (ok) g.chip(0.035, 'arch'); else { g.S.hurt(7, 'crash', ['arch']); g.rock(3.5); } c.gates.push(gate(d, i + 1 + Y.gates)); });
@@ -70,17 +70,17 @@ export const longwave = () => giantFight({
         const k = side < 0 ? 'k1' : 'k2', to = 0.85 * (1 - g.left); d[k] = d[k]! + (Math.max(to, d[k + 'j'] ?? 0) - d[k]!) * (1 - Math.exp(-0.8 * dt)); if (!g.pi) d.k2 = 0; g.vul = d.loose! > 0 ? 1.4 : 0.8; d.loose = Math.max(0, (d.loose ?? 0) - dt); g.deal(dt, knots);
       },
       judged(g, e) { if (e.tech !== 'arc') return; if (e.grade === 'miss') { g.emit('tighten'); g.rock(1.5); } else { g.d.loose = e.grade === 'perfect' ? 9 : 6; g.emit('loosen', 1 - g.left); g.say(tr('A bit looser!'), 2); } },
-      broke(g, i) { g.d[i ? 'k2j' : 'k1j'] = 1; g.busy = 5; g.emit('untie', i); g.rock(2.5); if (!i) g.say(tr('Left done. Now right!'), 4); },
+      broke(g, i) { g.d[i ? 'k2j' : 'k1j'] = 1; g.busy = 5; g.emit('untie', i); g.rock(2.5); if (!i) g.say(tr('Now right side!'), 4); },
     },
     { // ── 活扣 ──
       share: 0.37, force: 0.95, hurt: 0.85, gap: [1.2, 1.9], parts: [{ id: 'noose', r: 16 }, { id: 'beard', hp: 0.9, r: 9 }],
-      enter(g) { const d = g.d; settle(g, 0, 26); d.k1 = d.k2 = 1; d.k3 = 0; d.mix = Math.max(1, d.mix!); d.to = 2; g.busy = 8.5; g.emit('move'); g.after(3.5, () => { g.emit('eye'); g.emit('calm'); }); g.after(5.2, () => g.emit('roar')); g.say(tr('Match its low note!'), 8); },
+      enter(g) { const d = g.d; settle(g, 0, 26); d.k1 = d.k2 = 1; d.k3 = 0; d.mix = Math.max(1, d.mix!); d.to = 2; g.busy = 8.5; g.emit('move'); g.after(3.5, () => { g.emit('eye'); g.emit('calm'); }); g.after(5.2, () => g.emit('roar')); g.say(tr('Low note! Match!'), 8); },
       step(g, dt) {
         const d = g.d; if (!d.leap) d.mix = clamp(d.mix! + dt / 6.5, 1, 2); d.eye = clamp(d.eye! + dt / 6); thunder(g, dt); const u = g.pi ? 0.13 : 0.2; yinglongSpine(d, u, P); const [fx, fz] = fwd(headingTo(g.boat.x, g.boat.z, P.x, P.z)), D = 30; g.hook(g.boat.x + fx * D, 3 + 1.5 * Math.sin(g.t * 0.7), g.boat.z + fz * D, dt, 1.2);
         bodyAt(d, 0, 14, Q); g.station(Q.x, Q.z, dt, 5, d.byaw!); d.k3 = d.k3! + ((g.pi ? 0.5 + 0.5 * (1 - g.left) : 0.5 * (1 - g.left)) - d.k3!) * (1 - Math.exp(-0.6 * dt)); g.vul = 1; if (g.deal(dt, eye) && g.move?.tech === 'tune' && g.move.target! > 0.5) g.move.target = 0.3 + 0.16 * g.rng.next(); // 它只唱低音：轻轻的
       },
       judged(g, e) { if (e.tech === 'tune') g.emit(e.grade === 'miss' ? 'tighten' : 'loosen', g.d.k3); },
-      broke(g, i) { if (!i) { g.busy = 5; g.emit('beard'); g.say(tr('Tangled beard. Go slow.'), 5); } },
+      broke(g, i) { if (!i) { g.busy = 5; g.emit('beard'); g.say(tr('Tangled! Go slow.'), 5); } },
     },
   ],
   release(g, dt, k) { const d = g.d; d.k3 = Math.max(d.k3!, k); if (d.release! > 1) { if (!d.leap) { g.emit('leap'); g.rock(3); } d.mix = Math.min(3, d.mix! + dt / 0.7); d.leap = clamp((d.leap ?? 0) + dt / 4.6); } const [fx, fz] = fwd(d.byaw!); g.hook(g.boat.x + fx * 30, 4, g.boat.z + fz * 30, dt, 1); bodyAt(d, 0, 14, Q); g.station(Q.x, Q.z, dt, 4, d.byaw); },

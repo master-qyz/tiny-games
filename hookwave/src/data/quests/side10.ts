@@ -112,10 +112,10 @@ export const SIDE10: QuestDef[] = [
   // ── Ember Coast ──
   nm('ember', 1, 'Draft 81', 'c2', 'dante', [
     "dante|There's a fish at Black Sand Step that DRAWS! It drew ME!",
-    'dante|Eighty times! And not one of them has eyebrows!',
+    'dante|Forty times! And not one of them has eyebrows!',
     'you|Did you have eyebrows that day?',
     'dante|…No.',
-    'dante|It needs one more! Go and pose for it! Chin up!'],
+    'dante|It needs a better model! Go and pose for it! Chin up!'],
     [find('portrait', 'Pick up one of its bad ones at Black Sand Step', 'c2', 1,
       '|It is wet. A circle, two dots, and one very big mouth.',
       "|It's Dante. Anybody could tell.")],
@@ -365,7 +365,7 @@ export const SIDE10: QuestDef[] = [
       "you|All winter? And it didn't move once?",
       '|Kit nods, and hands you the whistle.',
       '|You blow it. Kit takes it back, and blows it too.',
-      "kit|(one short whistle) You're fairly sure that means it's your turn again.")),
+      '|Then it is your turn again. This could take all winter.')),
   // ── The Hush ──
   nm('hush', 1, 'Copycat', 'b1', 'quill', [
     'quill|I met something up north that does what you do, only late.',

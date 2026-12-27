@@ -24,7 +24,7 @@ const DESC = new Set(['desc', 'tip', 'hint', 'blurb', 'effect', 'tactic', 'lore'
 /** 英文字数上限：对白每句 ≤90，说明 ≤110（BIBLE §1），0 为不限。要放宽先看界面摆不摆得下 */
 export function limitOf(e: Key): number {
   const p = e.p; if (!p) return 0; const seg = p.split('.'), top = seg[0]!, f = seg.filter((x) => !/^\d+$/.test(x)).at(-1)!;
-  if (top === 'encounters' || top === 'trinkets') return f === 'text' ? 160 : 60; if (seg.includes('choices')) return 60; if (top === 'dialogs' || top === 'npcs' && f !== 'title' && f !== 'name') return 90;
+  if (top === 'encounters' || top === 'events' || top === 'trinkets') return f === 'text' ? 160 : 60; if (seg.includes('choices')) return 60; if (top === 'dialogs' || top === 'npcs' && f !== 'title' && f !== 'name') return 90;
   if (top === 'quests' || top === 'finds') return f === 'name' ? 40 : seg.includes('steps') && !seg.includes('lines') ? 110 : 90; if (top === 'voices') return 90;
   if (top === 'species' || top === 'named' || top === 'again') return f === 'tactic' || f === 'lore' ? 230 : f === 'name' ? 40 : 110; // 图鉴整页只放一条鱼，比物品说明宽裕
   return DESC.has(f) ? 110 : f === 'name' ? 40 : 0;

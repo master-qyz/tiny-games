@@ -48,7 +48,7 @@ function backdrop(x: CanvasRenderingContext2D, W: number, H: number, sp: SpLike,
 function shoot(sp: SpLike & Partial<Pick<Species, 'len'>>, w: number, h: number, o: Opts): string {
   const s = studio(), px = Math.min(2, Math.max(1.5, globalThis.devicePixelRatio || 1)), W = Math.round(Math.min(1400, w * px)), H = Math.round(Math.min(1400, h * px)), ss = W * H < 5e5 ? 2 : 1.4, L = sp.len?.[1] ?? 1, det = W > 520 ? 2 : 1;
   return borrow(() => {
-    const m = acquire(sp, L, det, det === 2 ? [1024, 1024] : [640, 640]), u = makeUniforms(m.S.tile[0]); fillLook(u, m, !!o.gold); const mat = skinMaterial(u, { coat: true, studio: true }), mesh = new THREE.Mesh(m.geo, mat), inner = new THREE.Group(), g = new THREE.Group(), mo = new Motion({ ...m.S, len: 1 }, u, inner, m.mouth), plan = m.S.plan, [yaw, el, turn] = m.S.ex.has('hammer') ? [2.5, 0.52, 0.3] : VIEW[plan] ?? [2.08, 0.1, 0.22];
+    const m = acquire(sp, L, det, det === 2 ? [1024, 1024] : [640, 640]), u = makeUniforms(m.S.tile[0]); fillLook(u, m, !!o.gold); const mat = skinMaterial(u, { coat: true, studio: true }), mesh = new THREE.Mesh(m.geo, mat), inner = new THREE.Group(), g = new THREE.Group(), mo = new Motion({ ...m.S, len: 1 }, u, inner, m.mouth), plan = m.S.plan, [yaw, el, turn] = m.S.ex.has('hammer') ? [2.5, 0.52, 0.3] : sp.id === 'manowar' ? [2.95, 0.12, 0] : VIEW[plan] ?? [2.08, 0.1, 0.22];
     try {
       mesh.frustumCulled = false; inner.add(mesh); g.add(inner); g.rotation.y = yaw; s.scene.add(g); mo.ph = 1.1; mo.phR = 1.2; mo.phT = 0.9; mo.phL = 0.8;
       for (let i = 0; i < 40; i++) mo.update(1 / 60, { speed: 0.55, turn, jaw: plan === 'angler' ? 0.45 : m.S.ex.has('shipwreck') ? 0.7 : 0 }); g.updateMatrixWorld(true);

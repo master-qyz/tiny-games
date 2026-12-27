@@ -32,7 +32,7 @@ export function createFightFx(fx: FxSystem) {
       case 'fx': { const has = e.x !== undefined && e.z !== undefined, q = has ? new THREE.Vector3(e.x, h(e.x!, e.z!) + (e.y ?? 0), e.z) : /shield/.test(e.id) ? boat.clone() : /beam|trail|chain/.test(e.id) ? tip.clone() : at.clone(); fx.play(e.id, q, { v: e.v ?? 1, to: /beam|trail|chain/.test(e.id) ? at.clone() : undefined }); break; }
       case 'crash': fx.play('crash', e.who === 'boat' ? boat : at, { v: 0.6 + Math.min(1, e.v * 0.1) }); if (e.who === 'boat') fx.lens.hit(0.4); break;
       case 'chain': fx.play('chain', fb); break; case 'baitStolen': fx.play('steal', fb); break; case 'landed': fx.play('landed', fb, { v: e.perfect ? 1.2 : 1 }); break;
-      case 'end': if (e.outcome === 'snapped') fx.play('snap', p.copy(at).lerp(tip, 0.55), { to: tip }); else if (e.outcome === 'unhooked' || e.outcome === 'spooked') { fx.play('miss', fb); fx.play('splash', fb, { v: len * 0.5 }); } break;
+      case 'end': if (e.outcome === 'snapped') fx.play('snap', p.copy(at).lerp(tip, 0.86), { to: tip, v: 1.3 }); else if (e.outcome === 'unhooked' || e.outcome === 'spooked') { fx.play('miss', fb); fx.play('splash', fb, { v: len * 0.5 }); } break;
       case 'sing': fx.play('sound.mark', at, { v: 0.45 }); break; default: break;
     }
     for (const x of F.statuses) { let l = st.get(x.id); if (!l) { l = fx.loop('status.' + x.id); st.set(x.id, l); } l.at.copy(at); l.v = Math.max(0.15, Math.min(1.2, x.stacks / FULL[x.id])); }

@@ -4,7 +4,7 @@
 //   Plus Nine：十条胳膊搭在船边，各要各的。竿指着谁，就照谁头上的字办。
 import { P as PP, T as TT, t as tr } from '../../i18n';
 import { clamp } from '../../core/math';
-import { HAND, SIDES, type Coach, type Named, type Rule } from './kit';
+import { HAND, sides, type Coach, type Named, type Rule } from './kit';
 
 /** 说话的时候停在不远不近的地方，记号才摆得开。o 由调用的人留着，头一次给空的 */
 const stay = (n: Named, o: { x: number; z: number; on: boolean }, y: number, dt: number) => {
@@ -64,7 +64,7 @@ const erfu = (): Rule => {
         if (i < ALL) { n.st.coach = { k: 'n' + i, at: n.s.t - t + 0.42, win: 0.4, hand: 'free', lean: [0, 0] }; if (t > 1.7) { c = Math.max(c, i); i++; t = 0; if (i < ALL) n.fx('bell.wreck'); } } else if (t > 1.1) { called = true; st = 0; wipe(n); n.vul = 1; n.say(tr('All eleven, here.')); n.chip(1); }
         return true;
       }
-      n.gauge('turn', tr('Turn'), 'turn', st - 1, 2, { chars: SIDES }); const L = bells.length;
+      n.gauge('turn', tr('Turn'), 'turn', st - 1, 2, { chars: sides() }); const L = bells.length;
       if (st === 1) {
         if (t >= i * BEAT) { if (i < L) { const real = bells[i]!; n.fx('bell.wreck', real ? 1 : 0.35); n.fx(real ? 'sound.ring' : 'sound.mark', real ? 1 : 0.4, { x: f.x, y: 0.4, z: f.z }); b.anim = 'slam'; i++; } else { st = 2; t = 0; c = 0; quiet = 0; slot = 0; n.say(tr('Your turn!'), 1.6); } }
         for (let k = 0; k < i; k++) { const since = t - k * BEAT; lamp(n, k, L, bells[k] ? 0.55 + 0.45 * Math.exp(-since * 3) : 0.3, bells[k] ? 'gold' : 'ink', bells[k] ? 0.42 + 0.35 * Math.exp(-since * 6) : 0.26); } n.st.coach = { k: `b${no}_${re}`, hand: 'free', lean: [0, 0] }; return true;

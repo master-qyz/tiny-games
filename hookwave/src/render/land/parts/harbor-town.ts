@@ -24,7 +24,7 @@ export function clutter(K: Kit, x: number, z: number, n: number, y = 0) { const 
 /** 停泊的小艇一串 */
 export const moor = (K: Kit, l: [number, number, number, number, C3, ('dinghy' | 'speed' | 'jet' | 'tug')?][]) => { for (const [x, z, ry, len, c, k] of l) boat(K, x, SEA + 0.12, z, ry, len, c, { kind: k }); };
 /** 摆一件「好玩的事」，把它自带的人换算到港口坐标 */
-export function play(K: Kit, x: number, y: number, z: number, ry: number, f: () => G.Play): Folk[] { let r: Folk[] = []; at(K, x, y, z, ry, () => { r = f().map((q) => ({ ...q, p: K.g.world(q.p), ry: q.ry + ry })); }); return r; }
+export function play(K: Kit, x: number, y: number, z: number, ry: number, f: () => G.Play): Folk[] { let r: Folk[] = []; at(K, x, y, z, ry, () => { /* 不能用 g.world：港口整体转过朝向，那是另一层 */ const c = Math.cos(ry), s = Math.sin(ry); r = f().map((q) => ({ ...q, p: [x + c * q.p[0] + s * q.p[2], y + q.p[1], z - s * q.p[0] + c * q.p[2]], ry: q.ry + ry })); }); return r; }
 /** s=2 的公共骨架：岸壁、长栈桥、广场、灯。lamps 为前沿灯杆的 x */
 function frame2(K: Kit, P: number, o: { plaza?: C3[]; q?: QuayO; lamps?: number[]; bol?: number[]; /** 整条街铺满：硬地的海域用 */ apron?: C3; art?: Parameters<typeof G.statue>[1] } = {}) {
   const S = K.S; quay(K, -25, 21, P - 9, P + 5, { led: S.lamp, vine: true, ...o.q }); pier(K, PIER_X, P + 5, 19, 3.2, -0.35, { tee: 9.5, lamps: 4, light: 1 }); if (o.apron) { K.g.pen(o.apron, M.PAVE, { z: S.paveZ > 0.3 ? 0.2 : 0.5, jit: 0 }); K.g.sheet([-27, 0.035, P - 9], [27, 0.035, P - 9], [30, 0.035, 0], [-30, 0.035, 0], 2); } if (o.plaza) plaza(K, 1, 15, 7.5, o.plaza); if (o.art) at(K, 1, 0.05, 15, 0.5, () => G.statue(K, o.art!, 1.15)); walk(K, [[PIER_X, 0, P - 8.6], [2, 0, 20], [0, 0, 9]], 4.4); walk(K, [[-26, 0, 18], [-8, 0, 17], [8, 0, 17], [27, 0, 12]], 3.2, { c: mix3(S.pave, S.pave2, 0.25) });

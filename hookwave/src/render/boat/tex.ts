@@ -49,5 +49,5 @@ export function detailTexture(n: number): THREE.DataArrayTexture {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = o + (j * n + i) * 4, a = h[j * n + ((i + 1) % n)] - h[j * n + ((i + n - 1) % n)], b = h[((j + 1) % n) * n + i] - h[((j + n - 1) % n) * n + i]; out[q + 2] = sat(0.5 + (a / (2 * dm)) * 0.5) * 255; out[q + 3] = sat(0.5 + (b / (2 * dm)) * 0.5) * 255; }
   }
   const t = new THREE.DataArrayTexture(out, n, n, L); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-  cache = { n, tex: t }; return t;
+  cache?.tex.dispose(); cache = { n, tex: t }; return t; // 旧的若还有人用，下次绑定会自动重传
 }

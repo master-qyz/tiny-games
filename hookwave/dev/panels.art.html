@@ -1,0 +1,6 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>装备画样张</title><style>html,body{margin:0;background:#12305a;color:#fff;font:12px sans-serif}#r svg{width:1180px;display:block;margin-top:-30px}#p{display:flex;flex-wrap:wrap}#p svg{width:84px;height:62px}</style></head><body style="--coral:#ff4d5e"><div id="r"></div><div id="p"></div><script type="module">
+import { rigSvg, partSvg } from '../src/ui/panels/gear-art.ts'; import { registry } from '../src/sim/build/index.ts';
+const G = registry.gear, q = new URLSearchParams(location.search), sets = (q.get('s') ?? 'handmedown,brass,twine,plainhook;coralbranch,songbird,fireproof,redhot').split(';');
+for (const s of sets) { const [a, b, c, d] = s.split(','); document.getElementById('r').append(rigSvg({ rod: G.get(a), reel: G.get(b), line: G.get(c), hook: G.get(d) })); }
+if (q.get('p') !== '0') for (const g of G.values()) document.getElementById('p').append(partSvg(g)); globalThis.__ready = true;
+</script></body></html>

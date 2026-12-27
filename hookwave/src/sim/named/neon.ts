@@ -4,7 +4,7 @@
 //   Tiptoe：放它往下走，看着它那口气，算好了回头。回得来才算本事。
 import { T as TT, t as tr } from '../../i18n';
 import { clamp, damp } from '../../core/math';
-import { HAND, SIDES, type Named, type Rule } from './kit';
+import { HAND, sides, type Named, type Rule } from './kit';
 import { frame, hand, outward, spot, type Frame } from './voltage';
 
 const FIVE: [number, number][] = [[-1, 0], [-0.72, 0.7], [0, 1], [0.72, 0.7], [1, 0]];
@@ -54,21 +54,21 @@ const ershisixian = (): Rule => {
   };
   const right = (n: Named) => { n.fx('note.' + PITCH[phrase[i]!], 1); n.chip(0.007); glow = 0.3; i++; held = 0; bad = 0; nt = 0; if (i >= phrase.length) finish(n, true); };
   return {
-    init(n) { n.gauge('who', tr('Turn'), 'turn', 0, 2, { chars: SIDES }); },
+    init(n) { n.gauge('who', tr('Turn'), 'turn', 0, 2, { chars: sides() }); },
     step(n, dt, inp) {
       const f = n.fish; n.vul = 0.6; if (mode === 0) { if (!n.idle || (q -= dt) > 0) return; mode = 1; e = 0; no++; i = 0; sung = 0; F = frame(n); compose(n); n.say(tr('It plays. You listen.'), 2); }
       e += dt; n.safe(); n.hush(1.2); glow = Math.max(0, glow - dt); hand(n, inp, 0.44, 0.7, 0.18); const c = spot(n, F, 12.5, 0), k = 1 - Math.exp(-4 * dt); f.x += (c.x - f.x) * k; f.z += (c.z - f.z) * k; f.y = damp(f.y, -0.9 + (glow > 0 ? 0.5 : 0), 5, dt); f.yaw = outward(F) + Math.PI / 2; n.S.b.anim = 'sing';
       if (mode === 1) { // 它弹
-        const s = Math.floor((e - 0.5) / GAP); if (s >= sung && sung < phrase.length && e > 0.5) { n.fx('note.' + PITCH[phrase[sung]!], 0.9); n.S.vibK = 0.7; sung++; } strings(n, sung - 1, 0); n.gauge('who', tr('Turn'), 'turn', 0, 2, { chars: SIDES }); n.gauge('ju', tr('Song'), 'seq', sung, phrase.length, { chars: chars() });
+        const s = Math.floor((e - 0.5) / GAP); if (s >= sung && sung < phrase.length && e > 0.5) { n.fx('note.' + PITCH[phrase[sung]!], 0.9); n.S.vibK = 0.7; sung++; } strings(n, sung - 1, 0); n.gauge('who', tr('Turn'), 'turn', 0, 2, { chars: sides() }); n.gauge('ju', tr('Song'), 'seq', sung, phrase.length, { chars: chars() });
         if (e > 0.5 + GAP * phrase.length + 0.35) { mode = 2; e = 0; i = 0; held = bad = nt = 0; n.say(tr('Your turn. Play it back!'), 2.2); } return true;
       }
       if (mode === 2) { // 你弹
-        nt += dt; const w = phrase[i]!, lim = LIM * n.ease * (i === 0 ? 1.35 : 1); n.gauge('who', tr('Turn'), 'turn', 1, 2, { chars: SIDES }); n.gauge('ju', tr('Song'), 'seq', i, phrase.length, { chars: chars(), warn: nt > lim * 0.65 }); strings(n, i, i);
+        nt += dt; const w = phrase[i]!, lim = LIM * n.ease * (i === 0 ? 1.35 : 1); n.gauge('who', tr('Turn'), 'turn', 1, 2, { chars: sides() }); n.gauge('ju', tr('Song'), 'seq', i, phrase.length, { chars: chars(), warn: nt > lim * 0.65 }); strings(n, i, i);
         const wrong = (inp.reel && w !== 'reel') || (inp.give && w !== 'give'), good = (w === 'reel' && inp.reel) || (w === 'give' && inp.give); if (good) held += dt; if (wrong && nt > 0.3 * n.ease) bad += dt; // 上一个音的手还没撤干净，不算错
         const half = nt > 0.85 ? 'b' : 'a'; n.st.coach = w === 'strike' ? { k: `n${no}.${i}${half}`, hand: 'free', at: n.s.t - nt + (half === 'a' ? 0.5 : 1.25), win: 0.25 } : { k: `n${no}.${i}${half}`, hand: w };
         if (held > 0.26) { right(n); return true; } if (bad > 0.32 * n.ease) { finish(n, false, TT`Wrong note. That was ${HAND[w]}.`); return true; } if (nt > lim) finish(n, false, TT`Too slow. That was ${HAND[w]}.`); return true;
       }
-      strings(n, -1, i); for (const m of n.st.marks) m.a *= clamp(1 - e / 0.9); if (e > 0.9) { mode = 0; q = n.rng.range(3.4, 5); n.noMark('*'); n.noGauge('ju'); n.gauge('who', tr('Turn'), 'turn', 0, 2, { chars: SIDES }); } return true;
+      strings(n, -1, i); for (const m of n.st.marks) m.a *= clamp(1 - e / 0.9); if (e > 0.9) { mode = 0; q = n.rng.range(3.4, 5); n.noMark('*'); n.noGauge('ju'); n.gauge('who', tr('Turn'), 'turn', 0, 2, { chars: sides() }); } return true;
     },
     event(n, ev) { if (ev.k !== 'strike' || mode !== 2) return; if (phrase[i] === 'strike') right(n); else if (nt > 0.3 * n.ease) finish(n, false, TT`Wrong note. That was ${HAND[phrase[i]!]}.`); },
   };

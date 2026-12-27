@@ -69,10 +69,10 @@ export class Harbor {
     } finally { this.busy = false; this.talking = null; this.refresh(); if (g.mode === 'harbor') { this.place(); g.cam.to('harbor', 0.9); } g.save('talk'); }
   }
   /** 把一批事件里的对白当场放完，其余交给界面 */
-  private async play(ev: import('../sim/progress/api').PEvent[]) { const g = this.g; for (const e of ev) { if (e.k === 'dialog') { const l = g.progress.dialog(e.id); if (l.length) await g.story.play(l); } } g.story.events(ev.filter((e) => e.k !== 'dialog')); g.ui.progress(ev.filter((e) => e.k !== 'dialog')); }
+  private async play(ev: import('../sim/progress/api').PEvent[]) { const g = this.g; for (const e of ev) { if (e.k === 'dialog') { const l = g.progress.dialog(e.id); if (l.length) await g.story.play(l); } } g.story.events(ev.filter((e) => e.k !== 'dialog')); g.show(ev); }
   async rest() {
     const g = this.g, now = g.progress.s.time, opt = [{ t: tr('Until morning'), next: tr('Until tomorrow morning'), h: 6 }, { t: tr('Until noon'), next: tr('Until tomorrow at noon'), h: 11.5 }, { t: tr('Until sunset'), next: tr('Until tomorrow at sunset'), h: 17.2 }, { t: tr('Until night'), next: tr('Until tomorrow night'), h: 20.5 }]; this.busy = true;
-    try { const c = await g.ui.dialog([{ text: g.env.say(), choices: [...opt.map((o) => (o.h <= now ? o.next : o.t)), tr('Stay up')], esc: opt.length }]); const o = opt[c]; if (!o) return; g.audio.play('ui.close'); await g.ui.fade(1, 0.8); g.env.skipTo(o.h); g.st.sky.settle(); const ev = g.progress.run({ c: 'rest', until: o.h }); await new Promise((r) => setTimeout(r, 350)); await g.ui.fade(0, 1); g.apply(ev); g.save('rest'); } finally { this.busy = false; }
+    try { const c = await g.ui.dialog([{ text: g.env.say(), choices: [...opt.map((o) => (o.h <= now ? o.next : o.t)), tr('Stay up')], esc: opt.length }]); const o = opt[c]; if (!o) return; g.audio.play('ui.close'); await g.ui.fade(1, 0.8); g.env.skipTo(o.h); g.settle(); const ev = g.progress.run({ c: 'rest', until: o.h }); await new Promise((r) => setTimeout(r, 350)); await g.ui.fade(0, 1); g.apply(ev); g.save('rest'); } finally { this.busy = false; }
   }
   /** 头一回见面时喊一声（猫） */
   greet() { for (const id of MET) if (this.folk.some((f) => f.def.id === id) && Math.random() < 0.6) this.g.audio.play(Math.random() < 0.5 ? 'cat.short' : 'cat.purr', { v: 0.45, delay: 0.8 }); }

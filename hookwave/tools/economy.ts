@@ -63,9 +63,9 @@ function rate() {
   console.log('连钓相对单钓的均值：' + ks.map((k) => `${k}环 ×${(sum[k]!.reduce((a, b) => a + b, 0) / sum[k]!.length).toFixed(2)}`).join('  '));
 }
 function curve() {
-  let h = 0; for (let l = 1; l < 60; l++) { if (l % 4 === 1 || l < 9) { const p = perHour(l); console.log(`lv${l} 累计 ${h.toFixed(2)}h 需 ${xpNeed(l)} 经验；每小时 ${p.n.toFixed(0)} 条 ${Math.round(p.coin)} 文 ${Math.round(p.xp)} 经；面对 ${tierOfLv(l).toFixed(1)} 级 ${powOfLv(l).toFixed(1)} 阶`); } h += lvHours(l); } console.log(`满级 ${h.toFixed(1)}h`);
-  const at = (lv: number) => perHour(lv).coin; for (const s of Object.values(SHIPS)) if (s.price) { const lv = [0, 2, 8, 16, 32, 47][Object.keys(SHIPS).indexOf(s.id)]!; console.log(`${s.name} ${s.price} 文 = lv${lv} 的 ${(s.price / at(lv)).toFixed(1)} 小时`); }
-  for (let i = 0; i < 5; i++) console.log(`归岛各建筑 ${i + 1} 级合计 ${HOME.reduce((a, x) => a + x.levels[i]!.cost.coin, 0)} 文 = ${HOME.reduce((a, x) => a + x.levels[i]!.cost.coin / at(x.levels[i]!.lv), 0).toFixed(1)} 小时`);
+  let h = 0; for (let l = 1; l < 60; l++) { if (l % 4 === 1 || l < 9) { const p = perHour(l); console.log(`lv${l} 累计 ${h.toFixed(2)}h 需 ${xpNeed(l)} 经验；每小时 ${p.n.toFixed(0)} 条 ${Math.round(p.coin)} Clams ${Math.round(p.xp)} 经；面对 ${tierOfLv(l).toFixed(1)} 级 ${powOfLv(l).toFixed(1)} 阶`); } h += lvHours(l); } console.log(`满级 ${h.toFixed(1)}h`);
+  const at = (lv: number) => perHour(lv).coin; for (const s of Object.values(SHIPS)) if (s.price) { const lv = [0, 2, 8, 16, 32, 47][Object.keys(SHIPS).indexOf(s.id)]!; console.log(`${s.name} ${s.price} Clams = lv${lv} 的 ${(s.price / at(lv)).toFixed(1)} 小时`); }
+  for (let i = 0; i < 5; i++) console.log(`Backbeat 各建筑 ${i + 1} 级合计 ${HOME.reduce((a, x) => a + x.levels[i]!.cost.coin, 0)} Clams = ${HOME.reduce((a, x) => a + x.levels[i]!.cost.coin / at(x.levels[i]!.lv), 0).toFixed(1)} 小时`);
   for (const g of registry.gear.values()) if (g.price && g.price > 200) { const lv = [1, 1, 4, 8, 14, 22, 30, 38, 46, 53, 59][g.tier]!; console.log(`${g.tier}阶 ${g.name} ${g.price} = lv${lv} 的 ${((g.price / at(lv)) * 60).toFixed(0)} 分钟`); }
 }
 ({ rods, rate, curve, band })[process.argv[2] as 'rods' | 'rate' | 'curve' | 'band']?.();

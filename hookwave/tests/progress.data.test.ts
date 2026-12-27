@@ -18,7 +18,7 @@ import type { Contract, Save } from '../src/sim/progress';
 import { FISH_KEEPER, NPCS } from '../src/data/npcs';
 import { VOICES } from '../src/sim/progress/boardText';
 import { at, BUILD, fish, result } from './progress.fixture';
-import { lint } from '../tools/textrules';
+import { CJK, lint } from '../tools/textrules';
 beforeAll(() => useBuild(BUILD));
 const modsOk = (m: StatMods, where: string) => { for (const [k, v] of Object.entries(m)) { expect(k in BASE_STATS, `${where}:${k}`).toBe(true); expect(v.more, `${where} 不许用 more`).toBeUndefined(); if (v.mul !== undefined) expect((BASE_STATS as unknown as Record<string, number>)[k], `${where}:${k} 基准为 0 不能写 mul`).not.toBe(0); } };
 const matOk = (k: string) => /^(wood|iron|silk|pearl)$/.test(k) || (k.startsWith('core:') && (REGION_ORDER as string[]).includes(k.slice(5))) || (k.startsWith('scale:') && k.slice(6) in CLANS);
@@ -47,6 +47,13 @@ describe('船与铺子', () => {
 });
 describe('成就与链名', () => {
   it('六十个以上，不重名，有触发', () => { expect(ACHIEVEMENTS.length).toBeGreaterThanOrEqual(60); expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length); expect(new Set(ACHIEVEMENTS.map((a) => a.name)).size).toBe(ACHIEVEMENTS.length); for (const a of ACHIEVEMENTS) expect(!!a.caught !== !!a.state, a.id).toBe(true); });
+  it('名字短、条件一句话，没有中文与禁词', () => {
+    const bad = ACHIEVEMENTS.flatMap((a) => [
+      ...[a.name, a.desc].flatMap((k) => [...(CJK.test(k) ? [`${a.id} 有中文：${k}`] : []), ...lint({ k, p: 'achievements.x.desc' } as Parameters<typeof lint>[0]).map((x) => `${a.id} ${x.why}：${k}`)]),
+      ...(a.name.length > 30 ? [`${a.id} 名字长 ${a.name.length}`] : []), ...(a.desc.length > 90 ? [`${a.id} 说明长 ${a.desc.length}`] : []), ...(/[.!?]$/.test(a.desc) ? [] : [`${a.id} 说明没写完：${a.desc}`]),
+    ]);
+    expect(bad).toEqual([]);
+  });
   it('新档不会白得成就', () => { const p = createProgress(newSave(1)); p.run({ c: 'flag', id: 'x', v: 1 }); expect(p.s.ach).toEqual([]); });
   it('二十四条以上，形状类在现有鱼种里凑得出', () => {
     expect(CHAINS.length).toBeGreaterThanOrEqual(24); expect(new Set(CHAINS.map((c) => c.name)).size).toBe(CHAINS.length);

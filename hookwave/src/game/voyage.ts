@@ -21,7 +21,7 @@ export class Voyage {
   private async go(region: RegionId, at: { x: number; z: number }, time: number, weather: WeatherId) {
     const g = this.g, b = g.sail.s; if (!this.on) this.from = { x: b.x, z: b.z, yaw: b.yaw }; this.on = true; g.story.mute = true; g.harbor.leave();
     await g.enterWorld(region, undefined, region === 'hush' ? { home_north: 1, ch9: 0 } : {}); // 鲲要从归岛灯塔上钓，哪怕归岛早已搬走
-    g.env.setTime(time); g.env.setWeather(weather, 0); g.st.sky.settle(); g.sail.place(at.x, at.z, 0);
+    g.env.setTime(time); g.env.setWeather(weather, 0); g.settle(); g.sail.place(at.x, at.z, 0);
   }
   /** 回到出发的地方：靠着港就回港，在海上就回原来的船位。quiet 时面板还开着，在它背后换景 */
   async home(quiet = false) {

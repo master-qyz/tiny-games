@@ -1,4 +1,4 @@
-// 名鱼实验台。
+// Legends 实验台。
 //   npx tsx tools/namedlab.ts [id 前缀…] [--n 局数] [--g 装备阶] [--bare]     各档机器人的胜率与时长；--bare 去掉规矩，用来对照
 //   npx tsx tools/namedlab.ts --lazy [id…]                                  只按住收 / 只按住放 / 不管规矩（照常打，不看 coach）
 //   npx tsx tools/namedlab.ts --trace <id> [--lv 1] [--seed 1]              一局的事件流水，看规矩有没有按说的走
@@ -24,6 +24,6 @@ const run = (n: NamedFish, h: Hand, c = N, bare = false) => { const r = Array.fr
 function main() {
   if (flag('trace')) { const n = list[0]!, r = fight(n, arg('lv', 1) as 0 | 1 | 2, arg('seed', 1), { bare: flag('bare'), log: (t, e) => { if (!['dmg', 'posture', 'zone', 'note', 'heal', 'status', 'buff', 'beat'].includes(e.k)) console.log(t.toFixed(1).padStart(6), e.k, Object.entries(e).filter(([k]) => k !== 'k').map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(2) : v}`).join(' ')); }, say: (t, x) => console.log(t.toFixed(1).padStart(6), '「' + x + '」') }); console.log(r.outcome, r.time.toFixed(1), '拆', r.perfects, r.goods, r.misses, r.damageBySrc); return; }
   if (flag('lazy')) { for (const n of list) { const a = run(n, 'reel', 12), b = run(n, 'give', 12), c = run(n, 'deaf', 20), d = run(n, 1, 20); console.log(`${n.id.padEnd(15)}${n.name}　只收 ${pct(a.win)}　只放 ${pct(b.win)}　不看规矩 ${pct(c.win)} ${c.t.toFixed(0)}s　照规矩 ${pct(d.win)} ${d.t.toFixed(0)}s`); } return; }
-  for (const n of list) { const b = flag('bare'), a0 = run(n, 0, N, b), s = run(n, 'slow', N, b), a1 = run(n, 1, N, b), a2 = run(n, 2, N, b), k = a1.t / n.sec, bad = [a1.win < 0.45 || a1.win > 0.85 ? '中手胜率' : '', a2.win < 0.8 ? '高手胜率' : '', s.win < 0.2 ? '慢弦' : '', k < 0.75 || k > 1.35 ? '时长' : ''].filter(Boolean); console.log(`${n.id.padEnd(15)}${n.name}　新 ${pct(a0.win)} 慢弦 ${pct(s.win)} 中 ${pct(a1.win)} ${a1.t.toFixed(0)}s(×${k.toFixed(2)}) 高 ${pct(a2.win)} ${a2.t.toFixed(0)}s${bad.length ? '　✗ ' + bad.join('、') : ''}`); }
+  for (const n of list) { const b = flag('bare'), a0 = run(n, 0, N, b), s = run(n, 'slow', N, b), a1 = run(n, 1, N, b), a2 = run(n, 2, N, b), k = a1.t / n.sec, bad = [a1.win < 0.45 || a1.win > 0.85 ? '中手胜率' : '', a2.win < 0.8 ? '高手胜率' : '', s.win < 0.2 ? 'Chill Mode' : '', k < 0.75 || k > 1.35 ? '时长' : ''].filter(Boolean); console.log(`${n.id.padEnd(15)}${n.name}　新 ${pct(a0.win)} Chill ${pct(s.win)} 中 ${pct(a1.win)} ${a1.t.toFixed(0)}s(×${k.toFixed(2)}) 高 ${pct(a2.win)} ${a2.t.toFixed(0)}s${bad.length ? '　✗ ' + bad.join('、') : ''}`); }
 }
 main();

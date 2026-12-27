@@ -6,14 +6,14 @@ import { bubbles, splash, WHITE } from './water';
 import { fire, ice, thunder, water } from './elem_a';
 import { blood, gold, inkE, windE } from './elem_b';
 import { iron, sound, spirit, wood } from './elem_c';
-import { AQUA, basis, columns, confettiAt, CORAL, dots, fling, glint, haze, HOT, INK, inPlane, LIME, mid, P0, P1, PAPER, pop, POPS, push, rnd, rr, rs, seaEq, seaSonic, sonic, sph, SUN, TEX, VIO, vinyl } from './style';
+import { AQUA, basis, columns, confettiAt, CORAL, dots, fling, glint, haze, HOT, INK, inPlane, LIME, mid, P0, P1, PAPER, pop, POPS, push, rnd, rr, rs, seaEq, seaSonic, sonic, sph, SUN, TEX, toCam, VIO, vinyl } from './style';
 import type { C3 } from './core';
 
 const P = (c: C) => ({ x: c.x, y: c.y, z: c.z }), PALE: C3 = [1.9, 1.95, 2], NOTES = [TEX.note, TEX.notes2] as const;
 /** 被拨响的弦：一条亮弦带驻波横过画面 */
 const chord = (k: Kit, c: C, S: number, w: number, col: C3, o: { t0?: number; amp?: number; waves?: number; life?: number; tilt?: number } = {}) => { const [r, u] = basis(c.x, c.y, c.z), t = o.tilt ?? 0; k.ribbon({ tex: -1, w, c: [col[0] * 1.6, col[1] * 1.6, col[2] * 1.6], core: PALE, occl: 0.45, t0: o.t0 ?? 0, life: o.life ?? 0.7, grow: 0.05, prof: 1, fin: 0, fout: 0.35, mode: 1, amp: o.amp ?? S * 0.2, waves: o.waves ?? 3, speed: 46 }, line(inPlane(c, r, u, -S, -S * t), inPlane(c, r, u, S, S * t), 5)); };
 /** 干脆的一划：深底托着亮色 */
-const slash = (k: Kit, a: C3, b: C3, w: number, t0: number, c: C3) => { const m = line(a, b, 7); k.ribbon({ tex: TEX.swoosh, w: w * 1.5, c: INK, glow: 1, occl: 1, a: 0.9, t0, life: 0.42, grow: 0.07, prof: 0, ero: 0, fout: 0.6, rep: 1 }, m); k.ribbon({ tex: TEX.swoosh, w, c, glow: 1, occl: 1, t0: t0 + 0.012, life: 0.38, grow: 0.07, prof: 0, fout: 0.6, rep: 1 }, m); };
+const slash = (k: Kit, a: C3, b: C3, w: number, t0: number, c: C3) => { const V = toCam(a[0], a[1], a[2]), d: C3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d), n: C3 = [(d[1] * V[2] - d[2] * V[1]) / L, (d[2] * V[0] - d[0] * V[2]) / L, (d[0] * V[1] - d[1] * V[0]) / L], m = line(a, b, 9, (u) => { const q = 4 * u * (1 - u) * L * 0.1; return [n[0] * q, n[1] * q, n[2] * q]; }); k.ribbon({ tex: -1, w: w * 1.5, c: INK, core: INK, glow: 1, occl: 1, a: 0.95, t0, life: 0.4, grow: 0.06, prof: 1, fin: 0, fout: 0.55 }, m); k.ribbon({ tex: -1, w, c, core: PAPER, glow: 1, occl: 1, t0: t0 + 0.012, life: 0.36, grow: 0.06, prof: 1, fin: 0, fout: 0.55 }, m); };
 /** 放射线：四周一圈短芒，中间是空的 */
 const rays = (k: Kit, c: C, s: number, col: C3, o: { t0?: number; life?: number; a?: number } = {}) => k.emit(1, { ...push(c.x, c.y, c.z, -s * 0.2), tex: TEX.rays, s0: s * 0.55, s1: s, ease: 0.3, t0: o.t0 ?? 0, life: o.life ?? 0.32, glow: 1, occl: 1, a: o.a ?? 0.95, c0: col, fin: 0, fout: 0.45, rot: rnd() * 6 }, undefined, true);
 
@@ -40,10 +40,11 @@ export const FEED: Record<string, (k: Kit, c: C) => void> = {
       k.decal({ x: c.x, y: c.sea, z: c.z, t0: 0.1, tex: TEX.foam, map: 4, rep: Math.min(3.4, 1 + S * 0.6), r0: S * 0.8, r1: S * 3.3, ease: 0.4, w0: S * 0.6, w1: S * 2.6, life: 2.2, a: 0.7, ero: 1, fout: 0.1, c: WHITE, rot: rnd() }); k.under = u; }
     if (c.under) bubbles(k, c, 40, S, 1.2); k.flash(...a, [1, 0.7, 0.8], 60 * S, 0.3); },
   /** 断线：弦从断处往两头抽回，线头飘落。at 为断点，to 为竿梢 */
-  snap(k, c) { const S = c.S, a = P0(c), b = P1(c), u0 = k.under; k.under = false; const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.min(L, S * 3.2), d: C3 = [(b[0] - a[0]) / L, (b[1] - a[1]) / L, (b[2] - a[2]) / L], LN = { tex: -1, c: [0.6, 0.12, 0.1] as C3, core: [1.7, 1.5, 1.5] as C3, occl: 0.6, a: 0.95 };
-    glint(k, ...a, S * 1.4, PALE, 0, 0.16); sonic(k, ...a, S * 0.1, S * 1.2, CORAL, { life: 0.4 }, 12); rays(k, c, S * 1.6, PAPER, { life: 0.22 }); pop(k, TEX.gBlood, a[0], a[1] + S * 0.55, a[2], S * 0.36, CORAL, { t0: 0.05, life: 0.9, vy: S * 0.7, drag: 1.5 });
+  snap(k, c) { const S = c.S, a = P0(c), b = P1(c), u0 = k.under; k.under = false; const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.min(L, S * 3.2), d: C3 = [(b[0] - a[0]) / L, (b[1] - a[1]) / L, (b[2] - a[2]) / L], LN = { tex: -1, c: [1.3, 0.16, 0.12] as C3, core: [1.7, 1.5, 1.5] as C3, occl: 0.6, a: 0.95 };
+    dots(k, ...a, S * 1.9, CORAL, { life: 0.5 }); k.emit(1, { ...push(...a, -S * 0.3), tex: TEX.pow, s0: S * 0.3, s1: S * 0.95, ease: -0.3, life: 0.36, glow: 1, occl: 1, c0: CORAL, fin: 0, fout: 0.65, rot: rnd() }, undefined, true); if (!c.under) columns(k, { ...c, y: c.sea }, S * 1.5, 18, S * 1.2, S * 0.24, INK, CORAL, { life: 0.8, rate: 2 });
+    glint(k, ...a, S * 1.4, PALE, 0, 0.16); sonic(k, ...a, S * 0.1, S * 1.6, CORAL, { life: 0.45 }, 12); rays(k, c, S * 1.6, PAPER, { life: 0.22 }); pop(k, TEX.gBlood, a[0], a[1] + S * 0.55, a[2], S * 0.36, CORAL, { t0: 0.05, life: 0.9, vy: S * 0.7, drag: 1.5 });
     for (const s of [1, -1]) { const e = s > 0 ? n : n * 0.7; for (let g = 0; g < 3; g++) k.ribbon({ ...LN, w: S * 0.05, a: 0.55 - g * 0.17, t0: g * 0.03, life: 0.3, grow: 0.05, tail: 0.1, prof: 2, mode: 3, amp: S * (0.5 + g * 0.2), waves: 7, speed: -34 * s, fout: 0.3 }, line([a[0] + d[0] * e * s, a[1] + d[1] * e * s, a[2] + d[2] * e * s], a, 9)); // 抽打的残影
-      k.strand([a[0] + d[0] * e * s, a[1] + d[1] * e * s, a[2] + d[2] * e * s, ...a], [d[0] * s * S * 9, S * 3.6, d[2] * s * S * 9], 2.1, S * 0.028, LN, S * 9); }
+      k.strand([a[0] + d[0] * e * s, a[1] + d[1] * e * s, a[2] + d[2] * e * s, ...a], [d[0] * s * S * 9, S * 3.6, d[2] * s * S * 9], 2.1, S * 0.045, LN, S * 9); }
     const w = wind(); for (let i = 0; i < 4; i++) { const m = mid(a, b, rnd() * 0.3), q = sph(0.5), l = S * rr(0.25, 0.6); k.strand([m[0], m[1], m[2], m[0] + q[0] * l, m[1] + q[1] * l, m[2] + q[2] * l], [q[0] * S * 2 + w[0] * 0.2, S * rr(0.6, 2), q[2] * S * 2 + w[1] * 0.2], rr(1.4, 2.2), S * 0.02, LN, S * 3); }
     fling(k, ...a, S * 0.7, 7, S * 4, [TEX.gThunder, TEX.star], [CORAL, PAPER, SUN]); k.under = u0; },
   /** 暴击：两道交叉的亮划 + 爆炸贴纸 */

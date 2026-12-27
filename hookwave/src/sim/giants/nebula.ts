@@ -27,7 +27,7 @@ function carry(g: Giant, dt: number, k: number) {
 /** 身子慢慢转到好看的角度：a 是相对镜头的朝向。它一转，满海的星跟着转 */
 const face = (g: Giant, a: number, rate: number, dt: number) => { g.d.byaw = wrapPi(g.d.byaw! + clamp(wrapPi(g.s.viewYaw + a - g.d.byaw!), -rate * dt, rate * dt)); };
 const lit = (g: Giant, i: number) => { const F = STARS[g.phase - 1]!; g.d[`lit${g.phase}`] = i + 1; g.emit('star', i); if (i === F.hot - 1) { g.emit('figure', g.phase); g.say(TT`${F.name}: complete!`, 4); } };
-const SONG: Names = { song: [tr('Shaky Star'), tr('Hold its note.')], pulse: [tr('Blinking'), tr('Strike the beat.')], glide: [tr('Shooting Star'), tr('Slide down with it.')], mirage: [tr('Reflections'), tr('One of them blinks.')], chord: [tr('Three Stars'), tr('One by one.')], tow: [tr('Milky Way Ride'), tr('Follow the stars.')], sounding: [tr('Sinking Star'), tr('Lean up. Reel!')], wavewall: [tr('Wing Down'), tr('Face the wave.')], cut: [tr('Sidestep'), tr('Lean against it.')], listen: [tr('Listening'), tr('Hands off!')], offbeat: [tr('Wrong Blink'), tr('Strike between blinks.')] };
+const SONG: Names = { song: [tr('Shaky Star'), tr('Hold its note.')], pulse: [tr('Blinking'), tr('Strike the beat.')], glide: [tr('Shooting Star'), tr('Slide down too.')], mirage: [tr('Reflections'), tr("One's blinking.")], chord: [tr('Three Stars'), tr('One by one.')], tow: [tr('Milky Way Ride'), tr('Follow the stars.')], sounding: [tr('Sinking Star'), tr('Lean up. Reel!')], wavewall: [tr('Wing Down'), tr('Face the wave.')], cut: [tr('Sidestep'), tr('Lean against it.')], listen: [tr('Listening'), tr('Hands off!')], offbeat: [tr('Wrong Blink'), tr('Strike between blinks.')] };
 const names = SONG as unknown as Parameters<typeof deal>[3];
 
 const DEF: GiantDef = {
@@ -35,7 +35,7 @@ const DEF: GiantDef = {
   init(g) { Object.assign(g.d, { byaw: g.rng.range(-0.5, 0.5), wing: 0, rise: 0, gal: 0, by: -9, hum: 0 }); },
   phases: [
     { share: 0.3, gap: [2.6, 4], parts: ['dipper1', 'dipper2', 'dipper3', 'dipper4', 'dipper5'].map((id) => ({ id, r: 5 })),
-      enter(g) { carry(g, 0, 0); g.busy = 4; g.say(tr("One star isn't blinking."), 6); },
+      enter(g) { carry(g, 0, 0); g.busy = 4; g.say(tr("One isn't blinking."), 6); },
       step(g, dt) {
         face(g, -1.17, 0.014, dt); g.d.by = to(g.d.by!, -7, 0.3, dt); sway(g, { dist: 18, depth: -1.3, amp: 1.1, om: 0.35 }); carry(g, dt, g.busy > 0 ? 1.5 : 5);
         deal(g, dt, [{ id: 'song', w: 3, p: { hold: 1.5, tol: 0.1 } }, { id: 'pulse', w: 2.4, p: { n: 5, bpm: 60 } }, { id: 'glide', w: 1.2, p: { hold: 2 } }, { id: 'cut', w: 0.8 }, { id: 'listen', w: 0.7, cd: 30 }], names);
