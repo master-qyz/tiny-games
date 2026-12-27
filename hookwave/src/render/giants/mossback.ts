@@ -9,6 +9,7 @@ import { hash2 } from '../../core/rng';
 import type { CameraHint, GiantView, ViewDeps } from '../api';
 import type { FrameInfo } from '../engine';
 import { LAYER, U, setLayer } from '../shared';
+import { Props, dropMesh } from './props';
 import { Birds, Cam, Eyeball, Falls, fbm, flesh, Follow, Halos, makeWay, hide, Isle, mix, mixc, Mold, overBoat, pose, Puffs, ridge, sstep, Swells, v3, type Dab, type V3 } from './kit';
 
 const LANE = FUYU.lane, TAU = Math.PI * 2, HX = FUYU.half, HZ = 214, ROCK: V3 = [0.5, 0.165, 0.085], PALE: V3 = [0.56, 0.4, 0.24], DEEP: V3 = [0.27, 0.05, 0.028], SAND: V3 = [0.55, 0.42, 0.3];
@@ -35,8 +36,25 @@ const THORNS: Thorn[] = (() => {
   for (let i = 0; i < 8; i++) { const u = i / 7, z = -168 + u * 344, k = Math.sin(Math.PI * (0.14 + 0.78 * u)), x = 34 + Math.sin(i * 2.4) * 9; T.push({ x, z, h: top(x, z) + 22 + 58 * k, r: 8 + 8 * k, lean: 0.2, sd: i * 5.3 + 50, q: 0.8 }); }
   for (let i = 0; i < 12; i++) { const a = -1.3 + i * 0.4 + (i > 6 ? 0.5 : 0), k0 = 0.965 / sup(Math.cos(a), Math.sin(a), HX, HZ), x = Math.cos(a) * k0, z = Math.sin(a) * k0; if (x > -60) T.push({ x, z, h: 24 + ((i * 7) % 5) * 9, r: 6 + (i % 3) * 1.8, lean: 0.1, sd: i + 90, q: 0.5 }); } return T;
 })();
+/** Odile 住的那根柱子（四根部位柱里第二高的），树不长到她屋顶上 */
+const HOME = THORNS.slice(0, FUYU.spines.length).sort((a, b) => a.h - b.h)[Math.floor(FUYU.spines.length / 2)]!;
+/** 柱顶中心（跟 thorn 的弯法一致） */
+const tip = (t: Thorn): V3 => { const y0 = Math.min(-13, top(t.x, t.z) - 10); return [t.x + t.lean * t.r * 0.6 * Math.sin(t.sd + 2.4), t.h - 0.3, t.z + t.lean * (t.h - y0) * 0.6]; };
+/** Odile 的家：柱顶一座粉墙青瓦（铁皮）的小屋，和一根晾着七床花被子的绳子。它四十年没下过潜，就是怕打湿这些被子 */
+function odile(): Props {
+  const P = new Props(), S = THORNS.slice(0, FUYU.spines.length).sort((a, b) => a.h - b.h), H = HOME, [x, y, z] = tip(H), k = Math.min(1.5, H.r / 11), at = (a: number, b: number, c: number): V3 => [x + a * k, y + b * k, z + c * k], sz = (a: number, b: number, c: number): V3 => [a * k, b * k, c * k], PINKW: V3 = [0.8, 0.22, 0.36], TIN: V3 = [0.03, 0.42, 0.46], CREAM: V3 = [0.78, 0.7, 0.5], WOOD: V3 = [0.4, 0.2, 0.08], LIT: V3 = [4.5, 2.7, 0.9];
+  P.box(at(0, 0.5, 0), sz(17, 1, 15), { c: WOOD }); P.box(at(1, 4.6, 0), sz(9, 7.4, 10), { c: PINKW }); P.box(at(-6, 3, 1.5), sz(5.5, 4.4, 6.5), { c: [0.85, 0.55, 0.05] });
+  for (const sd of [-1, 1]) P.box(at(1 + sd * 2.9, 10, 0), sz(7.4, 0.5, 11.6), { c: TIN }, [0, 0, -sd * 0.72]); P.put(new THREE.CylinderGeometry(4.9 * k, 4.9 * k, 9.8 * k, 3, 1).rotateX(Math.PI / 2).scale(0.98, 0.8, 1), { p: at(1, 9.0, 0) }, { c: PINKW }); P.box(at(-6, 5.6, 1.5), sz(6.4, 0.4, 7.4), { c: CREAM }, [0, 0, 0.14]);
+  for (const q of [-2.6, 2.6]) { P.box(at(-3.55, 5, q), sz(0.25, 2.6, 2), { c: WOOD, glow: LIT }); P.box(at(-3.6, 3.5, q), sz(0.7, 0.35, 2.5), { c: CREAM }); } P.box(at(-8.8, 3.2, 1.5), sz(0.25, 2, 3), { c: WOOD, glow: LIT }); P.put(new THREE.CylinderGeometry(1.2 * k, 1.2 * k, 0.3 * k, 18).rotateZ(Math.PI / 2), { p: at(-3.6, 8.9, 0) }, { c: CREAM, glow: LIT });
+  P.rod(at(4, 9, 3), at(4, 14, 3), 0.8 * k, { c: CREAM }); P.rod(at(2, 12, -3), at(2, 18, -3), 0.16 * k, { c: CREAM }); P.put(new THREE.SphereGeometry(1.8 * k, 16, 6, 0, TAU, 0, 1.1).rotateZ(1.1), { p: at(0.8, 15.5, -3) }, { c: CREAM }); P.ball(at(2, 18.2, -3), 0.35 * k, { c: CREAM, glow: [8, 0.6, 0.5], band: 1 });
+  // 晾衣绳拉到隔壁那根柱子
+  const N = S.filter((t) => t !== H).sort((a, b) => Math.abs(a.z - H.z) - Math.abs(b.z - H.z))[0]!, e = tip(N), a: V3 = at(-3, 9, 0), b: V3 = [e[0], e[1] + 7, e[2]], sag = Math.hypot(a[0] - b[0], a[2] - b[2]) * 0.07, Q: V3[] = [[0.85, 0.1, 0.3], [0.9, 0.62, 0.04], [0.03, 0.5, 0.58], [0.8, 0.78, 0.72], [0.5, 0.12, 0.7], [0.92, 0.3, 0.06], [0.2, 0.62, 0.12]]; P.rod([e[0], e[1] - 0.5, e[2]], b, 0.35 * k, { c: WOOD });
+  let o: V3 = a; P.string(a, b, sag, 26, (p, i, dir) => { if (i) P.rod(o, p, 0.09 * k, { c: CREAM }, undefined, 5); o = p; const j = (i - 4) / 3; if (Number.isInteger(j) && j >= 0 && j < 7) { const c = Q[j]!, w = 5.2 * k, h = 6.4 * k; P.box([p[0], p[1] - h / 2 - 0.1, p[2]], [0.16 * k, h, w], { c }, [0, dir, 0.05 * Math.sin(i * 2)]); for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) if ((u + v) % 2 === 0) P.box([p[0] + Math.sin(dir) * u * w * 0.3, p[1] - h / 2 - 0.1 + v * h * 0.3, p[2] + Math.cos(dir) * u * w * 0.3], [0.24 * k, h * 0.24, w * 0.24], { c: Q[(j + 3 + Math.abs(u) * 2) % 7]! }, [0, dir, 0.05 * Math.sin(i * 2)]); } });
+  bulbs(P, at(-8, 6, -4), [b[0], b[1] - 2, b[2]], sag * 1.5, 22, 0.42 * k); return P;
+}
+const bulbs = (P: Props, a: V3, b: V3, sag: number, n: number, r: number) => P.string(a, b, sag, n, (p, i) => { P.ball(p, r, { c: [0.8, 0.8, 0.8], glow: ([[5, 1.1, 2.6], [5, 3.2, 0.8], [0.6, 3.8, 4.6]] as V3[])[i % 3]!, band: 1 + (i % 4) }, [1, 1, 1], 7); });
 /** 给林子用的地面：石峰顶也算地，松树和藤都长得上去 */
-const ground = (x: number, z: number) => { if (sup(x, z, HX, HZ) > 1.08) return -13; const clear = laneD(x, z) < 25; let h = clear || sup(x, z, HX, HZ) > 1.01 ? -13 : top(x, z); for (const t of THORNS) { const dx = (x - t.x) / 0.82, dz = (z - t.z - t.lean * (t.h + 13) * 0.93) / 1.1, d = Math.hypot(dx, dz) / t.r; if (d < 0.8) h = Math.max(h, t.h * (0.985 - 0.09 * d * d)); } return h; };
+const ground = (x: number, z: number) => { if (sup(x, z, HX, HZ) > 1.08) return -13; const clear = laneD(x, z) < 25; let h = clear || sup(x, z, HX, HZ) > 1.01 ? -13 : top(x, z); for (const t of THORNS) { if (t === HOME) continue; const dx = (x - t.x) / 0.82, dz = (z - t.z - t.lean * (t.h + 13) * 0.93) / 1.1, d = Math.hypot(dx, dz) / t.r; if (d < 0.8) h = Math.max(h, t.h * (0.985 - 0.09 * d * d)); } return h; };
 /** 一根砂岩柱：层层叠着，腰细、顶平、往外挑，像叠歪的松饼 */
 function thorn(m: Mold, t: Thorn) {
   const { x, z, r, lean, sd } = t, y0 = Math.min(-13, top(x, z) - 10), h = t.h - y0, nv = Math.round(16 + 20 * t.q), nu = Math.round(20 + 26 * t.q), big = 1.18 + 0.3 * hash2(sd * 10, 1, 4), w0 = 0.45 + 0.12 * hash2(sd * 10, 2, 4);
@@ -73,6 +91,7 @@ export function fuyuView(d: ViewDeps): GiantView {
   const rock = hide({ size: [52, 11, 2.2], bump: [0.7, 0.62, 0.5], ys: 2.2, moss: [0.06, 0.165, 0.018], neon: { kind: 'eq', a: [0.5, 4.2, 0.5], b: [5, 0.5, 2.6], size: 9, base: -58, amp: 52 } }), skin = hide({ size: [40, 9, 1.7], bump: [0.6, 0.8, 0.5], rough: 0.46, moss: [0.05, 0.14, 0.02], sheen: [0.1, 0.5, 0.45], neon: { kind: 'dots', a: [0.4, 3.6, 2.8], b: [4.2, 0.6, 2.4], size: 7 } });
   const mk = (g: THREE.BufferGeometry, m: THREE.Material, p: THREE.Object3D) => { const o = setLayer(new THREE.Mesh(g, m), LAYER.WORLD); o.castShadow = o.receiveShadow = engine.q.shadow > 0; p.add(o); return o; };
   const isleMesh = mk(island(lv), rock.mat, body); isleMesh.castShadow = false; const hd = new THREE.Group(); hd.position.set(...NECK); body.add(hd); mk(head(), skin.mat, hd); const fins = FUYU.fins.map((f, i) => { const g = new THREE.Group(); g.position.set(f.x, -9, f.z); g.rotation.order = 'ZYX'; g.add(mk(fin(i ? 84 : 112, i ? 40 : 52, i * 5), skin.mat, g)); body.add(g); return g; });
+  const hut = odile().mesh({ side: THREE.DoubleSide }); hut.name = 'hut'; hut.userData.cast = 'far'; body.add(hut);
   const eye = new Eyeball(FUYU.eye.r, { iris: [0.95, 0.5, 0.04], rim: [0.1, 0.6, 0.5], lid: [0.02, 0.24, 0.23] }); eye.mesh.position.set(FUYU.eye.x + EYE_IN - NECK[0], FUYU.eye.y - NECK[1], FUYU.eye.z - NECK[2]); eye.mesh.rotation.y = EYE_YAW; hd.add(eye.mesh);
   const src: { p: V3; w: number; out: [number, number]; k?: number }[] = []; for (let i = 0; i < 30; i++) { const a = Math.PI * (0.62 + 0.86 * (i / 29)), c = Math.cos(a), s = Math.sin(a), k = 1.012 / sup(c, s, HX, HZ), l = Math.hypot(c / HX, s / HZ); src.push({ p: [c * k, 1.4, s * k], w: 9 + 13 * fbm(i * 1.7, 3, 1, 1, 6), out: [c / HX / l, s / HZ / l], k: 0.45 + 0.75 * fbm(i * 2.9, 1, 4, 1, 2) }); }
   const falls = new Falls(src), drips = new Falls(fins.length ? Array.from({ length: 9 }, (_, i) => ({ p: [-22 - i * 9, -1.5, 14 + i * i * 0.42] as V3, w: 9, out: [0, 1] as [number, number], k: 0.8 })) : []); body.add(falls.mesh); fins[0]!.add(drips.mesh); const brow = new Falls(Array.from({ length: 6 }, (_, i) => ({ p: [-40 + i * 1.6, 12, -56 - i * 9] as V3, w: 8, out: [-1, 0] as [number, number], k: 0.9 }))); hd.add(brow.mesh);
@@ -122,7 +141,7 @@ export function fuyuView(d: ViewDeps): GiantView {
         const zb = lz + 44, zf = lz - 52; W(s, mix(on(zb), lx, 0.35), 0, zb, p); p.y = sea + 15; W(s, on(zf), 0, zf, l); l.y = 13; return 62;
       });
     },
-    dispose() { if (dead) return; dead = true; back(); sw.clear(); isle?.dispose(); for (const x of [falls, drips, brow, mist, birds, lamp, eye]) x.dispose(); root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); rock.mat.dispose(); skin.mat.dispose(); (chain.material as THREE.Material).dispose(); (coil.o.material as THREE.Material).dispose(); root.removeFromParent(); if (engine.points[1].distance === 60) engine.points[1].intensity = 0; sky.focus.letterbox = 0; },
+    dispose() { if (dead) return; dead = true; back(); sw.clear(); dropMesh(hut); isle?.dispose(); for (const x of [falls, drips, brow, mist, birds, lamp, eye]) x.dispose(); root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); rock.mat.dispose(); skin.mat.dispose(); (chain.material as THREE.Material).dispose(); (coil.o.material as THREE.Material).dispose(); root.removeFromParent(); if (engine.points[1].distance === 60) engine.points[1].intensity = 0; sky.focus.letterbox = 0; },
   };
   return view; void Q;
 }

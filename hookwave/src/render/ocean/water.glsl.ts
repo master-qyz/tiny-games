@@ -87,7 +87,7 @@ void main() { vec3 Lloc = vec3(0.0);
   float th = max(0.0, zr / cosF - dist), vert = max(th * max(abs(V.y), 0.03), 0.045 * smoothstep(0.03, 0.3, vM.w)), // 海床网格与深度图差几厘米，贴着水面时会露出三角形的折线：深度图说有水就当有水
     dep = min(vert, max(vM.w, vert * 0.6) + 4.0);
   vec3 bed = scn(ruv); bed *= mix(0.6, 1.0, smoothstep(0.0, 0.1, vert)); // 薄薄一层水下的湿沙
-  float path = vert * (1.05 + inversesqrt(1.0 - (1.0 - V.y * V.y) * 0.5627)) + 3.0 * smoothstep(0.03, 0.8, vert), rampD = max(vM.w, min(vert, 2.0)); // 光进水后折得很陡，斜着看也只多穿一半水：远处的浅滩照样见底
+  float path = vert * (1.05 + inversesqrt(1.0 - (1.0 - V.y * V.y) * 0.5627)) + mix(3.0, 1.0, uRamp.w) * smoothstep(0.03, 0.8, vert), rampD = max(vM.w, min(vert, 2.0)); // 光进水后折得很陡，斜着看也只多穿一半水：远处的浅滩照样见底
   vec3 T = exp(-uAbsorb * path);
   // 水体自己的颜色：浅处 uShal、深处 uDeep（按 pal 反解），透过率决定露多少底
   vec3 S = mix(uShal, uDeep, smoothstep(uRamp.x, uRamp.y, rampD)) * Lw * (1.0 + 0.16 * patchK + 0.12 * (gm.b - 0.5)) * mix(0.72, 1.0, cs);

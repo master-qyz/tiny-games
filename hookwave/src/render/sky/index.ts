@@ -140,7 +140,7 @@ export function createSky(engine: Engine): SkyView {
   ];
   const api: SkyView = {
     ...post.api, focus: engine.final.focus,
-    setLook(l) { look = l; at.set(l.turbidity, l.hazeColor); post.api.setGrade(l === REGIONS.sunny.sky ? { ...l.grade, contrast: 1.11 } : l.grade, 1); post.snap(); /* 晴海满屏都是亮色，靠对比把椰影、礁脚压下去才不发闷 */ force = true; },
+    setLook(l) { look = l; at.set(l.turbidity, l.hazeColor); const ct = l === REGIONS.sunny.sky ? 1.11 : l === REGIONS.voltage.sky ? 1.18 : 0; post.api.setGrade(ct ? { ...l.grade, contrast: ct } : l.grade, 1); post.snap(); /* 晴海满屏都是亮色、风暴海满屏都是中灰，靠对比把椰影、岩缝压下去才不发闷 */ force = true; },
     setGrade: post.api.setGrade,
     update(e, f) {
       if (e.region !== regionId) { regionId = e.region; u.uAurS.value = regionId === 'hush' ? 0.88 : 0; if (regionId === 'hush') u.uGalT.value.set(0.92, 1.0, 1.16, 0.72); else if (regionId === 'neon') u.uGalT.value.set(1.05, 0.88, 1.35, 0.2); else u.uGalT.value.set(0.9, 0.98, 1.2, 0.35); force = true; clouds.seat(SEAT[regionId]); }

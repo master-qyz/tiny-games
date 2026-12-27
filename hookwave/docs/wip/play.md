@@ -38,8 +38,8 @@
   - yx_mirrorball：Flow 0%、Drift 25%、Frost 50%，其余 75~100%。
   - yx_feedback：Flow、Frost、Remix 0%，Volt 50%，其余 88~100%。
 ### 给界面（src/ui）
-- 右上角一排圆钮（hud-sail.ts 的 `.corner .rbtn`）没有 data-f；请加 `data-f=id`。
-- `iconBtn`（dom-kit.ts）的 data-f 用的是译过的字，换语言就变；请改用传入的图标名或另给 id。
+- [已改] 右上角一排圆钮（hud-sail.ts 的 `.corner .rbtn`）没有 data-f；请加 `data-f=id`。
+- [已改] `iconBtn`（dom-kit.ts）的 data-f 用的是译过的字，换语言就变；请改用传入的图标名或另给 id。
 - harbor 点开 home、pond、board、expedition、chart，标题仍是旧中文（见下面 panels 结果）。
 ### 给文档
 - docs/BALANCE.md 还是旧世界的流派名与时长表；README.md 里 `--r=qianyu` 是旧海域 id。

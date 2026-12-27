@@ -14,7 +14,8 @@ import { giantModule } from '../sim/giants/index';
 import { namedModule } from '../sim/named/index';
 import { NAMED_MAP, isNamed } from '../data/named/index';
 import { createNamedView, type NamedView } from '../render/named';
-import { KUN } from '../sim/giants/atlas';
+import { lightGallery } from '../render/land/parts/landmark';
+import { KUN, STAND } from '../sim/giants/atlas';
 import type { FrameInfo } from '../render/engine';
 import type { BiteQuery } from '../world/api';
 import { biteQuery, dailyRun, locate } from '../world/ecology';
@@ -47,7 +48,7 @@ export class Angling {
   again() { this.cv?.cancel(); this.phase = 'aim'; this.power = 0; this.hold = true; this.closing = false; this.tableT = 0; this.g.ui.mode('cast'); this.g.input.setMode('cast'); this.g.cam.to('cast', 0.8); this.g.st.line.on = false; this.g.st.boat.setLure('none'); this.g.audio.scene(this.g.seaMusic()); this.g.audio.calm?.(true); }
   leave() { this.drop(); if (this.g.prologue) this.again(); else this.g.toSail(); }
   /** 收掉一场搏鱼的画面 */
-  drop() { const g = this.g, st = g.st; this.awe = 0; this.feel.reset(); this.tutor.end(); g.ui.teach?.(null); /* 剪线、被剧情打断时教学条还亮着，不收就跟到抛竿画面里 */ g.audio.calm?.(false); this.cv?.cancel(); this.phase = 'aim'; this.pending = null; if (this.view) { this.view.dispose(); this.view = null; g.cam.grab(); } this.giant?.dispose(); this.giant = null; this.rule?.dispose(); this.rule = null; this.sim = null; st.fighting = false; st.line.on = false; st.boat.dip = 0; st.boat.setLure('none'); st.boat.hullOn = true; this.lift = 0; this.hushed = false; g.audio.line(false); st.ocean.features.length = 0; }
+  drop() { const g = this.g, st = g.st; this.awe = 0; this.feel.reset(); this.tutor.end(); g.ui.teach?.(null); /* 剪线、被剧情打断时教学条还亮着，不收就跟到抛竿画面里 */ g.audio.calm?.(false); this.cv?.cancel(); this.phase = 'aim'; this.pending = null; if (this.view) { this.view.dispose(); this.view = null; g.cam.grab(); } this.giant?.dispose(); this.giant = null; this.rule?.dispose(); this.rule = null; this.sim = null; st.fighting = false; st.line.on = false; st.boat.dip = 0; st.boat.setLure('none'); st.boat.hullOn = true; this.lift = 0; this.perchAt = null; this.hushed = false; g.audio.line(false); st.ocean.features.length = 0; }
   get fighting() { return this.phase === 'fight' || this.phase === 'end'; }
   /** 一份此刻此地的咬钩条件 */
   query(rng = this.rng): BiteQuery {
@@ -143,13 +144,14 @@ export class Angling {
     const m = s.move; o.spot = undefined; if (m?.tech === 'steer' && m.heading !== undefined && m.phase !== 'end') { const d = 26 + st.ship.len, x = s.boat.x - Math.sin(m.heading) * d, z = s.boat.z - Math.cos(m.heading) * d; o.spot = pj(V.set(x, st.seaAt(x, z) + 0.4, z), this.spotP); } // 该把船开去的那一点，水面上亮着
     return o;
   }
-  /** 归岛灯塔外廊的高度：塔每修一级高 1.4 米 */
-  private gallery() { const g = this.g; return Math.max(0.4, g.st.land.heightAt(KUN.x, KUN.z)) + 20.72 + 1.4 * Math.min(5, g.progress.s.home.beacon ?? 0); }
+  private perchAt: ReturnType<typeof lightGallery> | null = null;
+  /** 归岛灯塔的外廊：多高、塔放大了几倍，都问造塔的那一份。塔会随修缮变高，每场开头量一次 */
+  private gallery() { const g = this.g, d = g.st.region.islands.find((i) => i.kind === 'home' && Math.hypot(i.x - KUN.ix, i.z - KUN.iz) < 1); return (this.perchAt ??= lightGallery(KUN, d?.r ?? 230, clamp(g.progress.s.home.beacon ?? 0, 0, 5), (x, z) => g.st.land.heightAt(x, z))); }
   private lift = 0; private hushed = false;
   /** 天物把人搬离水面：stand 站在灯塔廊上（船不在画里），alt 船飞在天上。升空从浪上慢慢接过去 */
   private perch(d: Record<string, number> | null, s: FightState, dt: number) {
     const st = this.g.st, p = st.pose; st.boat.hullOn = !d?.stand; this.lift = d?.alt ? Math.min(1, this.lift + dt / 3) : 0;
-    if (d?.stand) { d.sy = this.gallery(); const q = st.ship.stand, c = Math.cos(s.viewYaw), n = Math.sin(s.viewYaw); p.x = d.sx! - (q[0] * c + q[2] * n); p.y = d.sy! - q[1]; p.z = d.sz! - (q[2] * c - q[0] * n); p.yaw = s.viewYaw; p.pitch = p.roll = p.speed = 0; }
+    if (d?.stand) { const at = this.gallery(), far = (3.1 * at.k) / Math.hypot(STAND[0] - KUN.x, STAND[2] - KUN.z); /* 站在灯室与栏杆当中 */ d.sy = at.y; d.sk = at.k; d.sx = KUN.x + (STAND[0] - KUN.x) * far; d.sz = KUN.z + (STAND[2] - KUN.z) * far; const q = st.ship.stand, c = Math.cos(s.viewYaw), n = Math.sin(s.viewYaw); p.x = d.sx! - (q[0] * c + q[2] * n); p.y = d.sy! - q[1]; p.z = d.sz! - (q[2] * c - q[0] * n); p.yaw = s.viewYaw; p.pitch = p.roll = p.speed = 0; }
     else if (d?.alt) { const k = this.lift * this.lift * (3 - 2 * this.lift); p.y = lerp(p.y, d.alt, k); p.pitch = lerp(p.pitch, d.pitch ?? 0, k); p.roll = lerp(p.roll, d.bank ?? 0, k); p.speed *= 1 - k; }
   }
   /** 相机与船都就位之后：界面、声音 */

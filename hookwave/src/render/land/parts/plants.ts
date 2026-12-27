@@ -109,8 +109,8 @@ const S = (id: string, kind: Spec['kind'], variants: number, build: Build): Spec
 const G1: C3 = [0.15, 0.235, 0.034], G0: C3 = [0.04, 0.095, 0.022];
 export const SPECS: Record<string, Spec> = Object.fromEntries([
   S('palm', 'tree', 2, palm(9.5, 3.4, 20)), S('palmTall', 'tree', 1, palm(15.5, 3.6, 20, 0.92)), S('palmLean', 'tree', 1, palm(7.2, 8.2, 20, 1.02)), S('palmYoung', 'tree', 1, palm(4.6, 0.9, 16, 1.12)), S('palmLow', 'mid', 1, palm(3.2, 1.6, 14)),
-  S('broadA', 'tree', 1, broad({ h: 4.6, r: 4.1, flat: 0.95, hi: G1, lo: G0, rect: A.leafA, n: 160, lobes: 7 })), S('broadB', 'tree', 1, broad({ h: 6.4, r: 3.9, flat: 1.18, lobes: 7, hi: [0.1, 0.2, 0.045], lo: [0.03, 0.08, 0.028], rect: A.leafB, n: 160, size: 0.4 })),
-  S('fig', 'tree', 1, broad({ h: 4.9, r: 5.6, flat: 0.68, hi: [0.19, 0.24, 0.03], lo: [0.05, 0.095, 0.018], rect: A.leafB, n: 170, lobes: 8, size: 0.34 })),
+  S('broadA', 'tree', 1, broad({ h: 4.6, r: 4.1, flat: 0.95, hi: G1, lo: G0, rect: A.leafA, n: 160, lobes: 7 })), S('broadB', 'tree', 1, broad({ h: 6.4, r: 3.9, flat: 1.18, lobes: 7, hi: [0.1, 0.2, 0.045], lo: [0.03, 0.08, 0.028], rect: A.leafB, n: 200, size: 0.31 })),
+  S('fig', 'tree', 1, broad({ h: 4.9, r: 5.6, flat: 0.68, hi: [0.19, 0.24, 0.03], lo: [0.05, 0.095, 0.018], rect: A.leafB, n: 240, lobes: 8, size: 0.24 })),
   S('orange', 'mid', 1, broad({ h: 1.9, r: 1.6, flat: 0.95, hi: [0.09, 0.13, 0.03], lo: [0.03, 0.055, 0.016], rect: A.small, n: 80, fruit: [0.75, 0.24, 0.02], lobes: 5 })),
   S('banana', 'mid', 1, banana), S('pandanus', 'mid', 1, pandanus),
   S('willow', 'tree', 1, willow({ h: 7.5, r: 4.2, hi: [0.03, 0.075, 0.085], lo: [0.012, 0.03, 0.045], glow: 0.62, tip: [0.08, 0.5, 0.62] })),

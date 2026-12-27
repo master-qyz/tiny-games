@@ -2,7 +2,8 @@
 随改随更新。
 - 代码写完一遍、编译过：Backbeat 实景与 Juice Bar（home.ts、home-art.ts）、Aquarium（pond.ts，从 home.ts 拆出）、Freestyle 船票 / 路线图 / 三选一 / The Afterparty / 路上的事 / 歇脚 / 回放 / Stamps 邮票（expedition*.ts）。
 - Records 归巡演那位同事（records.ts 已由他写好），这边不动。暂停、存档已是新样子，不动。
-- 正在做：help 重写；逐张拍图改。
+- Help 重写完：五个动作一排（幽灵拇指轮流演）、弦的五段一条、十六手一片。
+- 1180×820 与 844×390 各看过两轮并改过；1440×900、960×540 伪语言排队拍着，看完再改。成片放 `.shots/final/ui/{home,pond,help,freestyle}-*.png`。
 
 ## 接口
 - Home：`arg` = 房子 id（直接推到门口）| `'tea'`（Juice Bar 吧台）| `'build'`（焦点落在能盖的那栋）。

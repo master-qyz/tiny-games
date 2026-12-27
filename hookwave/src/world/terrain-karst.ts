@@ -63,7 +63,7 @@ const skin = (s: number, amp: number, notch: number, bed = 1, flute = 1) => (d: 
 export function seaArch(m: Mono): MonoMesh {
   const k = m.r / 16, R = new Rng(m.seed * 41 + 3), s = m.seed * 3.3, j = (a: number, b: number) => R.range(a, b), flip = m.ax && m.ax < 0 ? -1 : 1, top = 43 + j(-2, 3), c = Math.cos(m.rot ?? 0), sn = Math.sin(m.rot ?? 0), Q = skin(s, 1, 2.9);
   const legA = [[-29, -13, 1, 9.6], [-23 + j(-1, 1), 15, 0, 7.4], [-17, 34, 0, 8.8]], span = [[-17, 34, 0, 8.4], [-4, 38.5 + j(-1, 1), 0.5, 5.4], [9, 32, 1, 4.6], [18, 19, 1.5, 4.0], [21 + j(-1, 2), 6, 1.5, 4.6], [24, -13, 1, 7.4]], fly = [[-24, 21, 0, 4.6], [-36, 16.5, -1, 3.5], [-43 + j(-2, 1), 5, -2, 3.6], [-45, -13, -2, 5.6]];
-  const caps = [[-18, top - 3, 0, 15.5, 5.4, 11.5], [-3, 42.5, 0.5, 10, 3.6, 7.6], [-37, 20.5, -1, 7, 2.8, 5.6]], S0 = [[37, -13, 5, 5.4], [38.5, 13, 5, 3.5]], capS = [38.5, 16.6, 5, 6.4, 3.4, 5.6];
+  const caps = m.cls === 1 ? [[-12, 37.5, 0, 25, 7, 10.5], [6, 36, 0.5, 15, 5, 8.5], [-37, 20.5, -1, 8, 4, 6.5]] : [[-18, top - 3, 0, 15.5, 5.4, 11.5], [-3, 42.5, 0.5, 10, 3.6, 7.6], [-37, 20.5, -1, 7, 2.8, 5.6]] /* 冰的顶是一整块平板：单挑一顶帽子会像兽头 */, S0 = [[37, -13, 5, 5.4], [38.5, 13, 5, 3.5]], capS = [38.5, 16.6, 5, 6.4, 3.4, 5.6];
   const base: SD = (x, y, z) => { let d = 1e9; for (const L of [legA, span, fly]) for (let i = 0; i + 1 < L.length; i++) d = smin(d, bone(x, y, z, L[i]!, L[i + 1]!, 0.86), 4.5); for (const b of caps) d = smin(d, blob(x, y, z, b), 3.2); return Math.min(d, smin(bone(x, y, z, S0[0]!, S0[1]!, 1), blob(x, y, z, capS), 2.4)); };
   // 冰拱：同一副骨架，换成崩解面——空间切成歪斜的大块，每块只留过表面那一点的切平面，块与块错开，缝里透蓝
   const ice = m.cls === 1, BX = 10, BY = 13, near = new Map<number, readonly number[]>();

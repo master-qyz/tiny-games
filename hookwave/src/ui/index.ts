@@ -78,7 +78,7 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
 
   function applyMode() {
     const talk = dialog.open; cls(fight.el, 'on', mode === 'fight' && !talk); cls(sail.el, 'on', mode === 'sail' && !talk); cls(cast.el, 'on', mode === 'cast' && !talk); cls(harbor.el, 'on', mode === 'harbor' && !talk); corner.setMode(talk || title.open || cards.open ? 'none' : mode, touch.isTouch, !!view?.short, touch.isTouch && view?.h < 372);
-    notes.hush(mode === 'fight'); placeBand(); if (mode !== 'sail' && mode !== 'cast') touch.actId = null; if (mode !== 'fight') { notes.say(null); rule.clear(); } const m: TouchMode = modal() || (mode !== 'fight' && mode !== 'sail' && mode !== 'cast') ? 'none' : mode; touch.setMode(m); cls(root, 'm-ui-out', mode === 'fight' || mode === 'sail' || mode === 'cast');
+    notes.hush(mode === 'fight'); placeBand(); if (mode !== 'sail' && mode !== 'cast') touch.actId = null; if (mode !== 'fight') { notes.say(null); rule.clear(); void notes.countdown(0); } const m: TouchMode = modal() || (mode !== 'fight' && mode !== 'sail' && mode !== 'cast') ? 'none' : mode; touch.setMode(m); cls(root, 'm-ui-out', mode === 'fight' || mode === 'sail' || mode === 'cast');
   }
   /** 字幕带的位置：搏鱼时在弦上方，航行、抛竿时在提示之上，两侧都让开控件 */
   function placeBand() {

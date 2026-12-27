@@ -14,4 +14,10 @@
 - hush：树与地面加冷银轮廓光（`uRimH`，只此一海），合景 HERO 带 home_beacon:5，灯塔光束可见。
 - 沙滩反照率提到 0.86,0.79,0.67，湿沙带收窄。
 
-**正在看**：夜 / 雨 / 雾抽查一轮（.shots/env/），之后 low / ipad / 灰卡、出终图到 .shots/final/env/。
+- 对比：晴海 1.11、voltage 1.18，写在 `src/render/sky/index.ts` 的 setLook（两海的数据文件不是本组的，等合并时可挪回 regions.ts 的 grade）。
+- 潜到 3 m 以下不画陆上植被，港口隔 160 m 以上也不画（`land/index.ts`）；起因是 neon 水下 138.5 万三角，超 110 万。
+- 岸边陡坡的碎浪线在潟湖里减到三分之一；榕树、阔叶树叶片改小改密。
+- 验收：`q=low` 29.7 万三角、`caps=ipad` 89.3 万三角。
+
+**没做**：细杆在 TAA 下断续（自己的文件里没找到原因，桅杆和灯架在船与建筑文件里）；残骸（parts/landmark-big.ts，港口同事的文件）没动。
+**正在看**：终图 .shots/final/env/，日志 .shots/env/log7.txt、log8.txt。

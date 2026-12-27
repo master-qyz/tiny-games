@@ -10,11 +10,6 @@
 - 下一步：跑 loop、ports、voyage，看图调机位；九海搏鱼镜头检查；全量测试。
 - 05:55 又接：`deck.ts`（自己的棚顶挡住人时镜头抬过去）、无声设备的呼吸脉动、旗舰显卡自动档可爬到 ultra、cine 闪光走限流、名鱼记号改按宽缩放。剧本：`robust`（失焦/坏存档/写满/别的标签页/丢上下文）、`finds`（瓶、箱、夜市）、`ships`（六条船三个方向的机位）。
 - 在跑：`.shots/loop-run1.log`（loop voyage ports）、`.shots/loop-run2.log`（robust finds ships tour）。
-## 请求
-- 界面：Loadout 面板里放一个「Tour pass」钮，点了 `ui.open('look')`（ART §主角要求随时能改；面板已注册，名字还没进 PanelId）。
-- 界面：换海大字（`sea`）在港口模式里会压在去处清单上（读档停在别海港口、远航归来时出现），港口里请收掉或挪开；航行 HUD 里它也压着任务条。
-- 界面：起鱼小卡弹出时，底部字幕会被卡片右侧盖住半句（`.shots/loop/loop/28-result.png`）。
-- 面板：Freestyle 面板（expedition）仍是旧中文与旧布局。
 ## 接力（第二位）
 - 09:16 deck.swing 的搜索范围放宽到 ±64°：伞沿比头还宽时原来的 ±46° 绕不出去（伞测试转绿）。progress「连钓」一条现在就是绿的。
 - 在跑：`.shots/loop/run-a.log`（loop robust finds）。
@@ -25,3 +20,14 @@
 - 在跑：run-b（voyage）、run-c（finds、loop:skip=1、open）。
 - 09:42 finds（雾天的夜市船、对话、货摊、换曲子）、新加的 sandbox 剧本（存储一碰就抛错也能开场、存内存、有提示）都跑通。又改：起鱼大卡三颗钮时熟练度不再钻到按钮底下。integration.md 里「按中文认字」两条复查过，打勾。
 - 在排队：run-e（海上改样子、小卡与字幕带）、run-f（finds sail giant named）。之后：touch 两台机器、最后一次全量测试。
+- 10:01 sail / giant / named 跑通。看图发现终章第一段（Atlas，站在归岛灯塔外廊）镜头卡在灯室墙里：灯塔重做后高了、粗了，主循环还按旧尺寸摆人。改为向造塔的那一份问（`landmark.ts lightGallery`，新加；`landmark-big.ts towerH`），人站到灯室与栏杆当中，`render/giants/atlas.ts` 的 rail 按 `d.sk` 退开。待看图。
+- `tools/play.mjs`：页面只是在等一个永远不来的 Promise 时，看门狗会陪着卡死并占住截图位，已修。
+- 在排队：run-e（zz 临时剧本，跑完删）、run-g（giant voyage）、run-h（touch 手机）。
+- 10:12 看过图：终章 Atlas 一、三段（人站在外廊，眼睛与弦都在画里）、手机横屏 15 屏（无按钮出屏）、Freestyle 新面板全程、海上改样子、起鱼小卡与字幕。离开搏鱼时顺手停掉倒数的大数字。
+- 全量 vitest：888 过 / 1 跳过。
+- 在跑最后一遍：`.shots/loop/run-i.log`（voyage 打到结算、loop 从头到尾）。
+## 请求
+- 画面（天空、海）：`--q=high` 晴天上午的海与天偏白、远岛发灰，比 low 还淡（`.shots/loop/robust/05-q-high.png`）。
+- 面板（Mirage 的货箱）：960×540 时第一行竿名被标题下那根弦压住一截（`.shots/loop/finds/17-market.png`）。
+- 数据：Skysea 市场的掌柜（nimbus 的头衔与 SHOPS.skysea.keeper=biscuit）仍对不上。
+- 已由主循环这边改掉的界面小事见「接力」。

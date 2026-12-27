@@ -25,7 +25,7 @@ function chart(v: View): HTMLElement {
   const wire = (x1: number, y1: number, x2: number, y2: number, k: string) => { const a = x1 * 10, b = y1 * 5.6, p = x2 * 10, q = y2 * 5.6; return `<path class="${k}" d="M${a.toFixed(0)} ${b.toFixed(0)}C${(a + (p - a) * 0.45).toFixed(0)} ${b.toFixed(0)} ${(a + (p - a) * 0.55).toFixed(0)} ${q.toFixed(0)} ${p.toFixed(0)} ${q.toFixed(0)}"/>`; };
   for (const a of s.map) for (const id of a.next) { const b = by.get(id)!, on = walked.has(a.id) && walked.has(b.id), live = s.at === a.id && s.phase === 'map', w = wire(X(a), Y(a), X(b), Y(b), on ? 'on' : live ? (sel === b ? 'go sel' : 'go') : ''); if (on || live) hot += w; else wires += w; }
   if (!s.at) for (const n of s.map) if (n.row === 0) hot += wire(0, 50, X(n), Y(n), sel === n ? 'go sel' : 'go'); const first = by.get(s.path[0] ?? ''); if (first) hot += wire(0, 50, X(first), Y(first), 'on');
-  const boss = SPECIES_MAP.get(end.foe!.sp), short = !!c.root.closest('.is-short');
+  const boss = SPECIES_MAP.get(end.foe!.sp), short = !!document.querySelector('.is-short');
   return h('div.rm', null, h('div.rm-g', null, boss && c.fish(boss, short ? 330 : 640, short ? 165 : 320, false)), svg(`<svg class="rm-w" viewBox="0 0 1000 560" preserveAspectRatio="none" aria-hidden="true">${wires}${hot}</svg>`),
     s.map.map((n) => { const k = KIND[n.kind], go = can.has(n.id), g = n.gift && n.kind !== 'lord' && n.kind !== 'giant' ? GIFT[n.gift] : null; return h('button.rn', { class: `k-${n.kind} ${go ? 'go' : ''} ${walked.has(n.id) ? 'was' : ''} ${s.at === n.id ? 'at' : ''} ${sel === n ? 'on' : ''}`, 'data-f': n.id, 'data-first': sel ? sel === n : go, style: { left: `${X(n)}%`, top: `${Y(n)}%` }, 'aria-label': k.name, onclick: () => { if (ui.sel === n.id && go) { r.choose(n.id); ui.sel = ''; } else ui.sel = n.id; c.string.pluck(X(n) / 100, 0.9); v.draw(); } }, h('i'), icon(k.icon), g && h('u', null, icon(g.icon))); }));
 }
@@ -44,7 +44,7 @@ export function mapView(v: View): Kid {
 export const pal = (r: Run) => { const p = REGIONS[r.s.regions[r.s.layer]!].pal; return { '--xa': p.deep, '--xb': p.shallow }; };
 /** 下竿之前：看清楚再打 */
 export function fightView(v: View): Kid {
-  const { c, r } = v, f = r.foe()!, seen = (c.progress.s.dex[f.sp]?.seen ?? 0) > 0, short = !!c.root.closest('.is-short'), k = KIND[f.kind];
+  const { c, r } = v, f = r.foe()!, seen = (c.progress.s.dex[f.sp]?.seen ?? 0) > 0, short = !!document.querySelector('.is-short'), k = KIND[f.kind];
   return h('div.rm-v.bt', { style: pal(r) }, h('div.bt-a', null, h('span.bt-r', null, loopRing({ id: f.sp, kind: 'node', ch: '' })), h('div.bt-f', null, pic(c, f.sp, short ? 380 : 760, short ? 190 : 380, { known: seen }))), h('div.rm-s.scroll', null, h('div.xi', null, h('span.lb.live', null, k.name), foeInfo(v, f, r.s.foeGift), h('p', null, rich(k.text))), deckInfo(v), deckList(v)));
 }
 export const castOff = (v: View) => { act(v.c, 'expedition:fight'); };

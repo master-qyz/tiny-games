@@ -19,6 +19,8 @@ const lum = (c: [number, number, number]) => (c[0] * 0.3 + c[1] * 0.59 + c[2] * 
 /** 一片海的四色：深水、浅水、陆地、山。静海的调色板近乎全黑，浅水借天际线那一档，不然看不出哪儿能走 */
 export function mapInk(r: RegionId) {
   const p = REGIONS[r].pal, deep = mix(rgb(p.deep), rgb(C.ink), lum(rgb(p.deep)) > 0.5 ? 0.35 : 0.12), s = rgb(p.shallow), shal = lum(s) < 0.2 ? rgb(p.horizon) : mix(s, deep, lum(s) > 0.8 ? 0.2 : 0);
+  // 静海的水黑到和雾一个色，兑一点浅，岸线和深浅才看得见
+  if (lum(deep) < 0.08) return { deep: mix(deep, rgb(p.b), 0.16), shal: mix(shal, rgb(p.b), 0.42), land: rgb(C.foam), hill: rgb(p.a) };
   return { deep, shal, land: mix(rgb(C.foam), rgb(p.a), 0.12), hill: rgb(p.a) };
 }
 export function chartMap(q: MapOpt): MapView {
@@ -48,7 +50,9 @@ export function chartMap(q: MapOpt): MapView {
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = str(mix(I.deep, rgb(C.ink), 0.7)); g.fillRect(0, 0, W, H); g.save(); g.translate(X(0), Y(0)); g.scale(k, k); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(tint, 0, 0, 1, 1);
     line(depth, str(rgb(C.foam), 0.2), 1.2); line(shoal, str(rgb(C.foam), 0.55), 1.6, [2, 5]); line(coast, str(rgb(C.ink), 0.22), 10); g.fillStyle = str(I.land); g.fill(coast, 'evenodd'); for (const p of hills) { g.fillStyle = str(I.hill, 0.2); g.fill(p, 'evenodd'); } line(coast, C.ink, 2.4);
     // 出了赛区是一整片墨，不透：半透的话底图的方边会露出一道横线
-    const R = d.radius / d.size; g.beginPath(); g.rect(-9, -9, 19, 19); g.arc(0.5, 0.5, R, 0, Math.PI * 2, true); g.fillStyle = str(mix(I.deep, rgb(C.ink), 0.7)); g.fill(); g.beginPath(); g.arc(0.5, 0.5, R, 0, Math.PI * 2); g.strokeStyle = seaCol(r); g.lineWidth = 3 / k; g.setLineDash([12 / k, 10 / k]); g.stroke(); g.setLineDash([]); g.restore(); sync();
+    const R = d.radius / d.size; g.beginPath(); g.rect(-9, -9, 19, 19); g.arc(0.5, 0.5, R, 0, Math.PI * 2, true); g.fillStyle = str(mix(I.deep, rgb(C.ink), 0.7)); g.fill(); g.beginPath(); g.arc(0.5, 0.5, R, 0, Math.PI * 2); g.strokeStyle = seaCol(r); g.lineWidth = 3 / k; g.setLineDash([12 / k, 10 / k]); g.stroke(); g.setLineDash([]);
+    // 赛区外是唱片的沟槽：一片海就是一张碟
+    g.strokeStyle = str(rgb(C.foam), 0.075); for (let i = 1; i < 60; i++) { g.lineWidth = (i % 7 ? 1 : 3) / k; g.beginPath(); g.arc(0.5, 0.5, R * (1 + i * 0.045), 0, Math.PI * 2); g.stroke(); } g.restore(); sync();
   }
   const pt = new Map<number, [number, number]>(); let moved = 0, gap = 0, onPin = false;
   const local = (e: { clientX: number; clientY: number }): [number, number] => { const b = el.getBoundingClientRect(); return [cx + (e.clientX - b.left - W / 2 - off.x) / S(), cy + (e.clientY - b.top - H / 2 - off.y) / S()]; }, about = (u: number, v: number, z: number) => { z = clamp(z, least, 6); const f = zoom / z; cx = u - (u - cx) * f; cy = v - (v - cy) * f; zoom = z; draw(); };
@@ -61,6 +65,8 @@ export function chartMap(q: MapOpt): MapView {
   });
   const up = (e: PointerEvent) => { if (!pt.delete(e.pointerId) || moved > 8 || onPin || e.type === 'pointercancel') return; const [u, v] = local(e), x = d.x + d.size * u, z = d.z + d.size * v; if (Math.hypot(x, z) > d.radius) q.far(); else q.pick({ x, z, name: '' }); };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('wheel', (e) => { e.preventDefault(); const [u, v] = local(e); about(u, v, zoom * Math.exp(-e.deltaY * 0.0016)); }, { passive: false });
+  // 键盘走到图外的标记上：把图挪过去，不然焦点看不见
+  el.addEventListener('focusin', (e) => { const m = marks.find((q) => q.e === e.target); if (!m || !m.e.matches(':focus-visible')) return; const p = q.pad(), x = X(m.u), y = Y(m.v); if (x < p.l + 40 || x > W - 40 || y < 40 || y > H - p.b - 40) { cx = m.u; cy = m.v; draw(); } });
   const ro = new ResizeObserver(draw); ro.observe(el);
   return { el, pins: q.pins, zoom: (k) => { zoom = clamp(zoom * k, least, 6); draw(); }, select: (o) => { sel = o; sync(); }, at: (x, z, min = 1.7) => { [cx, cy] = toChart(d, x, z); zoom = Math.max(zoom, min); draw(); }, fit: (k = 1, x, z) => { [cx, cy] = x === undefined ? [0.5, 0.5] : toChart(d, x, z!); want = k; draw(); }, draw, off: () => ro.disconnect() };
 }

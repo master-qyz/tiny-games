@@ -21,6 +21,8 @@ const BIG: Record<string, number> = { arch: 2, bandshell: 2.5, bigtree: 1.7, shi
 const FOOT: Record<string, number> = { bandshell: 13, soundstones: 14, dome: 15, ferriswheel: 13, coil: 11, bell: 9, lighthouse: 6, giantlamp: 9, pools: 16, icespire: 10, whalebone: 18, bigtree: 7 };
 /** 摆放：放大倍数与抬升。抬升让大基座不被上坡埋掉，下坡一侧由基座自己砌下去 */
 export function stand(id: string, r: number, H: (x: number, z: number) => number) { let k = Math.min(BIG[id] ?? 1, Math.max(1, r / 85)), up = 0; const f = FOOT[id] ?? 0, low = (q: number) => { let m = 0; for (let i = 0; i < 20; i++) m = Math.min(m, H(Math.sin(i * 0.314) * q, Math.cos(i * 0.314) * q)); return m; }; while (f && k > 1 && low(f * k) < -5 - f * k * 0.2) k = Math.max(1, k - 0.1); for (let i = 0; i < 16; i++) for (const q of [9, 14]) { const h = H(Math.sin(i * 0.3927) * q * k, Math.cos(i * 0.3927) * q * k); if (h > 0 && h < q * k * 0.55) up += h / 32; } return { k, up: id === 'crater' || id === 'waterfall' ? 0 : Math.min(7, up * 1.5) }; }
+/** 归岛灯塔外廊的地面（世界高度）与放大倍数：终章有一战站在上面打，人与镜头都按它摆 */
+export function lightGallery(at: { x: number; z: number }, r: number, lv: number, heightAt: (x: number, z: number) => number) { const y0 = Math.max(0.4, heightAt(at.x, at.z)), { k, up } = stand('lighthouse', r, (x, z) => heightAt(at.x + x, at.z + z) - y0); return { y: y0 + up + k * (B.towerH(lv) + 0.35), k }; }
 export type LandmarkPart = Part & { /** 归岛灯塔随 home_beacon 等级变化 */ setFlags(flags: Record<string, number>): void };
 export function buildLandmark(c: IslandCtx, flags: Record<string, number> = {}): LandmarkPart | null {
   const id = c.def.landmark; if (!id || !DRAW[id]) return null;
