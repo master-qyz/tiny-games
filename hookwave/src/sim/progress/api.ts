@@ -8,7 +8,7 @@ import type { Line, QuestDef, RodCond } from '../../data/quests/types';
 export interface DexEntry { seen: number; n: number; best: number; big: number; gold: number; perfect: number; first?: number /* 游戏日 */; lost?: number }
 export interface QuestState { id: string; step: number; prog: number[]; at: number; /** kinds 目标已计过的鱼种 */ seen?: string[] }
 /** want 直接复用 RodCond（时段、天气、限时、不失手……）。n=0 且有 techN 为「纯手法」委托，prog 跨竿累计拆招次数 */
-export interface Contract { id: string; giver: string; text: string; region: RegionId; want: { sp?: SpeciesId; clan?: string; tierMin?: number; n: number; sizeMin?: number; qualityMin?: number; chainMin?: number; tech?: Tech; techN?: number; mood?: string; noSkill?: boolean } & RodCond; prog: number; reward: { coin?: number; xp?: number; mats?: Partial<Record<MatId, number>>; bait?: Record<string, number>; pearl?: number }; expire: number; taken: boolean }
+export interface Contract { id: string; giver: string; text: string; /** 用了此人的第几句、第几句收尾（-1 没有），见 board.ts 的 gigText */ say?: [number, number]; region: RegionId; want: { sp?: SpeciesId; clan?: string; tierMin?: number; n: number; sizeMin?: number; qualityMin?: number; chainMin?: number; tech?: Tech; techN?: number; mood?: string; noSkill?: boolean } & RodCond; prog: number; reward: { coin?: number; xp?: number; mats?: Partial<Record<MatId, number>>; bait?: Record<string, number>; pearl?: number }; expire: number; taken: boolean }
 export interface Save {
   v: 1; rev: number; seed: number; playtime: number; day: number; time: number;
   lv: number; xp: number; coin: number; pearl: number; token: number /* 天涯令 */;

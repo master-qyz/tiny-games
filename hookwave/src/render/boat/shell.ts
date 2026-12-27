@@ -32,6 +32,8 @@ export class Shell {
   /** 高度 y 处的外壳半宽 */
   xAt(t: number, y: number, inset = 0) { const { s } = this, y0 = s.cy(t), y1 = s.sheer(t); if (y >= y1) return Math.max(0, s.beam(t) - inset); if (y >= y0) return this.side(t, (y - y0) / Math.max(1e-3, y1 - y0), inset)[0]; const k = s.keel(t); return y <= k ? 0 : Math.max(0, s.chine(t) * Math.pow((y - k) / Math.max(1e-3, y0 - k), 0.87) - inset); }
   /** 全程沿舷 v 处走的线 */
+  /** 舷缘顶上一点（装羊角、旗杆用）：k 为左右 */
+  rim(t: number, k: number, inn = 0.05): V3 { const p = this.side(t, 1); return [k * (p[0] - inn), p[1] + 0.03, p[2]]; }
   line(v: number, out = 0, dy = 0, t0 = 0, t1 = 1, n = this.nt): V3[] { return Array.from({ length: n + 1 }, (_, i) => { const t = t0 + (t1 - t0) * this.tu(i / n), p = this.side(t, v); return [p[0] + out, p[1] + dy, p[2]]; }); }
   /** 涂装画布的范围；各船按自己尺寸来 */
   box(y0 = -0.35, y1?: number): LiveryBox { let m = -9; for (let i = 0; i <= 20; i++) m = Math.max(m, this.s.sheer(i / 20)); return { z0: this.z(0) - 0.02, z1: this.z(1) + (this.s.stern ?? 0) + 0.02, y0, y1: y1 ?? m + 0.04 }; }

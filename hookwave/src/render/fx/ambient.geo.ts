@@ -5,10 +5,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { patchMaterial } from '../shared';
 import type { C3 } from './core';
 
-type V3 = [number, number, number];
-interface Po { c?: C3; /** 颜色槽 */ s?: 0 | 1 | 2; /** 夜里亮多少；负数昼夜都亮 */ e?: number; /** 抖动权重 */ f?: (x: number, y: number, z: number) => number; p?: V3; r?: V3; k?: V3 | number }
+export type V3 = [number, number, number];
+export interface Po { c?: C3; /** 颜色槽 */ s?: 0 | 1 | 2; /** 夜里亮多少；负数昼夜都亮 */ e?: number; /** 抖动权重 */ f?: (x: number, y: number, z: number) => number; p?: V3; r?: V3; k?: V3 | number }
 const T = Math.PI * 2, H = Math.PI / 2, WHITE: C3 = [0.92, 0.92, 0.9], DARK: C3 = [0.05, 0.055, 0.1], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), A = new THREE.Vector3(), B = new THREE.Vector3();
-class Kitbash {
+export class Kitbash {
   g: THREE.BufferGeometry[] = [];
   add(g0: THREE.BufferGeometry, o: Po = {}) {
     const g = g0.index ? g0.toNonIndexed() : g0.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
@@ -24,7 +24,7 @@ class Kitbash {
   done() { const g = mergeGeometries(this.g)!; g.computeBoundingSphere(); return g; }
 }
 /** 船壳：沿 z 放样的半椭圆截面，上沿一道副色腰线 */
-const hull = (k: Kitbash, L: number, W: number, D: number, sheer: number, o: Po, stripe: Po) => {
+export const hull = (k: Kitbash, L: number, W: number, D: number, sheer: number, o: Po, stripe: Po) => {
   const wAt = (v: number) => W * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, 0.32 + v * 0.68))), 0.7) * (v > 0.985 ? 0.12 : 1), top = (v: number) => D * 0.55 + sheer * (v - 0.35) ** 2 * 2;
   k.patch(12, 14, (u, v) => { const a = (u - 0.5) * Math.PI, w = wAt(v) * 0.5; return [Math.sin(a) * w, top(v) - Math.cos(a) ** 0.6 * (D + (top(v) - D * 0.55)) * (1 - 0.6 * v ** 4), (v - 0.5) * L]; }, o);
   for (const s of [-1, 1]) k.patch(1, 14, (u, v) => { const w = wAt(v) * 0.5 + 0.03; return [s * w, top(v) - 0.05 - u * D * 0.2, (v - 0.5) * L]; }, stripe);
@@ -64,6 +64,11 @@ export function ambientMat(): THREE.MeshStandardMaterial {
     vert: `vColor.rgb = aX.x < 0.5 ? color.rgb : aX.x < 1.5 ? iA : iB; vLit = aX.y * iP.z;
 transformed.x += sin(uTime * 9.0 + transformed.y * 1.4 + transformed.z * 2.3 + iP.x * 7.0) * aX.z * iP.w; transformed.y += sin(uTime * 41.0 + iP.x * 9.0) * aX.z * iP.w * 0.35;
 transformed.y -= iP.y * transformed.z * transformed.z;`,
-    fragPars: 'varying float vLit;', fragEmissive: 'totalEmissiveRadiance += vColor.rgb * (vLit < 0.0 ? -vLit : vLit * smoothstep(0.15, 0.7, uNight) * (0.75 + 0.25 * uBeat.x));',
+    fragPars: 'varying float vLit; uniform float uNight; uniform vec4 uBeat;', fragEmissive: 'totalEmissiveRadiance += vColor.rgb * (vLit < 0.0 ? -vLit : vLit * smoothstep(0.15, 0.7, uNight) * (0.75 + 0.25 * uBeat.x));',
   }));
+}
+/** 单件大物：同一份材质要逐实例属性，用一格的实例网格凑 */
+export function single(g: THREE.BufferGeometry, a: C3, b: C3): THREE.InstancedMesh {
+  g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(a), 3)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array(b), 3)); g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 1, 1]), 4));
+  const m = new THREE.InstancedMesh(g, ambientMat(), 1); m.setMatrixAt(0, new THREE.Matrix4()); m.frustumCulled = false; return m;
 }

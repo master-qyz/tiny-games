@@ -22,7 +22,8 @@
 @keyframes t-lit { from { opacity: .55; } }
 
 /* 顿：弦上只有它是 sun */
-.t-strike .bs { fill: var(--sun); } .t-strike > b { position: absolute; left: 6%; right: 6%; bottom: 17%; text-align: center; white-space: nowrap; font-size: calc(min(20px, 180px / var(--n)) * var(--k)); line-height: .95; } .t-strike .co { opacity: 0; } .t-strike.cue .co { opacity: 1; transform: scale(var(--c, 0)); }
+/* 打完了：控件先退场，把画面让给起鱼 */ .touch.m-fight.rest > * { opacity: 0; transition: opacity .16s; }
+.t-strike .bs { fill: var(--sun); } .t-strike > b { position: absolute; left: 6%; right: 6%; bottom: 17%; text-align: center; white-space: nowrap; font-size: calc(min(20px, 164px / var(--n)) * var(--k)); line-height: .95; } .t-strike .co { opacity: 0; } .t-strike.cue .co { opacity: 1; transform: scale(var(--c, 0)); }
 .t-strike.now .pan, .t-strike.down .pan { fill: var(--sun); } .t-strike.now .bs, .t-strike.down .bs { fill: var(--ink); } .t-strike.now > b, .t-strike.down > b { color: var(--ink); } .t-strike.hit > svg { animation: t-hit .22s var(--pop); }
 @keyframes t-hit { from { transform: scale(.88); } }
 

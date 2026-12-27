@@ -69,7 +69,7 @@ Atlas 背着岛睡在 Sunny Cay。总得有人哼歌它才不翻身，Nana 就�
 | 8 Under Our Feet | 往北开三天，一回头家就在身后，有人在煎洋葱 | 全部、Chase | **Bait**，一条沙丁 | 弦那头想了一会儿，拨回来三下 | 她还在，昨天刚写的信 |
 | 9 South | 云上，没人再攥着什么 | 没有 | 没有 | Biscuit 十二年来第一次下码头。"…Damp." | 柠檬水还是凉的 |
 
-每章一句真话：1 "Leave it. You're not ready for that one."（他等你）；2 "So you've both just been… polite?"；3 "She forgot to go back and say stop."；4 "We all saw it. Nobody answered."；5 "You didn't lose anything, kid. You did your job."；6 "I have been wrong about almost everything. I have never counted wrong."；7 "Took you long enough." "It was windy." "Eat."；8 "We were scared. We were wrong."；9 "What do you feel like doing?"
+每章一句真话：1 "Leave it. You're not ready for that one."（他等你）；2 "So you've both just been… polite?"；3 "Then she forgot to go back and say stop."；4 "We all saw it. Nobody answered."；5 "You didn't lose anything, kid. You did your job."；6 "I have been wrong about almost everything. I have never counted wrong."；7 "Took you long enough." "It was windy." "Eat."；8 "We were scared. We were wrong."；9 "What do you feel like doing?"
 
 ## 5. 伏笔与回收
 

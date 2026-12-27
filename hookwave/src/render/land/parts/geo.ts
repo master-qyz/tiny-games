@@ -40,6 +40,7 @@ export class Geo {
   scale(x: number, y = x, z = x) { this.t.multiply(_m.makeScale(x, y, z)); return this; }
   /** 在局部坐标系里画一段 */
   at(x: number, y: number, z: number, ry: number, f: () => void, s = 1) { this.push(); this.move(x, y, z); if (ry) this.rotY(ry); if (s !== 1) this.scale(s); f(); this.pop(); return this; }
+  /** 浮在水上、会动的东西不长潮痕青苔（层号加 64 告诉着色器） */ clean = false;
   pen(c: C3, layer: number, o: { glow?: number; z?: number; ao?: number; jit?: number } = {}) { this.c = c; this.L = layer; this.glow = o.glow ?? 0; this.z = o.z ?? 0; this.ao = o.ao ?? 1; this.jit = o.jit ?? 0.1; return this; }
   /** 新部件：换一次明暗 */
   part() { this.k = 1 + (this.r.next() * 2 - 1) * this.jit; return this; }
@@ -52,7 +53,7 @@ export class Geo {
     if (l > 1e-9) this.nor.push(a / l, b / l, c / l); else this.nor.push(0, 1, 0); // 退化面给个朝上法线：零向量进着色器归一化就是 NaN，会被泛光扩成一团死白
     this.uv.push(u, v);
     const q = this.k * k; this.col.push(this.c[0] * q, this.c[1] * q, this.c[2] * q);
-    this.mm.push(this.L, this.glow, this.z * 255, this.ao * 255);
+    this.mm.push(this.clean ? this.L + 64 : this.L, this.glow, this.z * 255, this.ao * 255);
     return i;
   }
   tri(a: number, b: number, c: number) { this.idx.push(a, b, c); }

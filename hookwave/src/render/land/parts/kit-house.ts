@@ -13,7 +13,9 @@ export interface Kit { /** 实心 */ g: AGeo; /** 布、旗、贴花、叶：双
 export interface Mover { K: Kit; p: V3; f(o: THREE.Object3D, t: number, b: THREE.Vector4): void }
 export const kit = (S: Style, seed: number, low = false): Kit => { const R = new Rng(seed); return { g: new AGeo(new Rng(seed + 1)), k: new AGeo(new Rng(seed + 2)), S, R, lights: [], mov: [], low }; };
 /** 登记一个活动件，返回它自己的笔 */
-export const mover = (K: Kit, p: V3, draw: (k: Kit) => void, f: Mover['f']) => { const k = kit(K.S, Math.floor(K.R.next() * 1e6), K.low); draw(k); K.mov.push({ K: k, p: K.g.world(p), f }); return k; };
+/** 画一件漂着的或晾在沙滩上的东西：不沾潮痕 */
+export const afloat = (K: Kit, draw: () => void) => { const a = K.g.clean, b = K.k.clean; K.g.clean = K.k.clean = true; draw(); K.g.clean = a; K.k.clean = b; };
+export const mover = (K: Kit, p: V3, draw: (k: Kit) => void, f: Mover['f']) => { const k = kit(K.S, Math.floor(K.R.next() * 1e6), K.low); k.g.clean = k.k.clean = true; draw(k); K.mov.push({ K: k, p: K.g.world(p), f }); return k; };
 /** 实心与镂空两支笔同进同退 */
 export function at(K: Kit, x: number, y: number, z: number, ry: number, f: () => void, s = 1) { for (const g of [K.g, K.k]) { g.push(); g.move(x, y, z); if (ry) g.rotY(ry); if (s !== 1) g.scale(s); } f(); for (const g of [K.g, K.k]) g.pop(); }
 export const WHITE: C3 = hx('#FFF9EE', 0.74), INK: C3 = hx('#241A3E', 0.7), STEEL: C3 = hx('#8E9AAE', 0.55), CHROME: C3 = hx('#D8E0EA', 0.7), RUBBER: C3 = [0.03, 0.028, 0.04];

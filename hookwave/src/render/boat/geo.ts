@@ -126,10 +126,21 @@ export class Mesher {
   /** 圆角方块：每面九格，棱上一圈倒角，法线按面积焊接，大面保持平、棱吃高光 */
   rbox(w: number, h: number, d: number, r = Math.min(w, h, d) * 0.18, o: { tint?: (p: V3) => number; col?: (p: V3) => RGB; skip?: string } = {}) {
     const H = [w / 2, h / 2, d / 2], i0 = this.p.length / 3; r = Math.min(r, H[0] * 0.98, H[1] * 0.98, H[2] * 0.98);
+    if (r < 0.026 || this.lite) return this.chamfer(H, r, i0, o);
     const pt = (p: V3): V3 => { const q = p.map((v, i) => Math.max(-H[i] + r, Math.min(H[i] - r, v))) as V3, e = [p[0] - q[0], p[1] - q[1], p[2] - q[2]], l = Math.hypot(e[0], e[1], e[2]) || 1; return [q[0] + (e[0] / l) * r, q[1] + (e[1] / l) * r, q[2] + (e[2] / l) * r]; };
     const F: [string, number, number, number, number][] = [['+x', 2, 1, 0, -1], ['-x', 2, 1, 0, 1], ['+y', 0, 2, 1, -1], ['-y', 0, 2, 1, 1], ['+z', 0, 1, 2, 1], ['-z', 0, 1, 2, -1]];
     for (const [nm, a, b, c, s] of F) { if (o.skip?.includes(nm)) continue; const cu = (u: number, k: number) => [-H[k], -H[k] + r, H[k] - r, H[k]][Math.round(u * 3)], sg = nm[0] === '+' ? 1 : -1;
       this.grid(3, 3, (u, v) => { const p: V3 = [0, 0, 0]; p[a] = cu(u, a); p[b] = cu(v, b); p[c] = sg * H[c]; return pt(p); }, { flip: s < 0, uv: (u, v) => [cu(u, a), cu(v, b)], tint: o.tint ? (u, v) => { const p: V3 = [0, 0, 0]; p[a] = cu(u, a); p[b] = cu(v, b); p[c] = sg * H[c]; return o.tint!(p); } : undefined, col: o.col ? (u, v) => { const p: V3 = [0, 0, 0]; p[a] = cu(u, a); p[b] = cu(v, b); p[c] = sg * H[c]; return o.col!(p); } : undefined }); }
+    this.weld(i0, 100);
+  }
+  /** 小件用单面倒角：一条棱两个三角，四十四面顶一百零八面，巴掌大的东西看不出差别 */
+  lite = false;
+  private chamfer(H: number[], r: number, i0: number, o: { tint?: (p: V3) => number; col?: (p: V3) => RGB; skip?: string }) {
+    const v = (sx: number, sy: number, sz: number, ax: number): V3 => { const s = [sx, sy, sz]; return s.map((q, i) => q * (i === ax ? H[i] : H[i] - r)) as V3; }, quad = (a: V3, b: V3, c: V3, d: V3, ax: number) => { const P = [a, b, d, c], [ua, ub] = ax === 0 ? [2, 1] : ax === 1 ? [0, 2] : [0, 1], g = (u: number, w: number) => P[(w > 0.5 ? 2 : 0) + (u > 0.5 ? 1 : 0)], n = [0, 1, 2].map((i) => (b[(i + 1) % 3] - a[(i + 1) % 3]) * (d[(i + 2) % 3] - a[(i + 2) % 3]) - (b[(i + 2) % 3] - a[(i + 2) % 3]) * (d[(i + 1) % 3] - a[(i + 1) % 3])), out = n[0] * (a[0] + c[0]) + n[1] * (a[1] + c[1]) + n[2] * (a[2] + c[2]) > 0;
+      this.grid(1, 1, g, { flip: !out, uv: (u, w) => { const p = g(u, w); return [p[ua], p[ub]]; }, tint: o.tint ? (u, w) => o.tint!(g(u, w)) : undefined, col: o.col ? (u, w) => o.col!(g(u, w)) : undefined }); };
+    for (let ax = 0; ax < 3; ax++) for (const s of [-1, 1]) { const q = (a: number, b: number): V3 => { const t = [0, 0, 0]; t[ax] = s; t[(ax + 1) % 3] = a; t[(ax + 2) % 3] = b; return v(t[0], t[1], t[2], ax); }; quad(q(-1, -1), q(1, -1), q(1, 1), q(-1, 1), ax);
+      for (const s2 of [-1, 1]) { const bx = (ax + 1) % 3, cx = (ax + 2) % 3, e = (w: number, f: number): V3 => { const t = [0, 0, 0]; t[ax] = s; t[bx] = s2; t[cx] = w; return v(t[0], t[1], t[2], f); }; quad(e(-1, ax), e(1, ax), e(1, bx), e(-1, bx), ax); } }
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) { const a = v(x, y, z, 0), b = v(x, y, z, 1), c = v(x, y, z, 2); quad(a, b, c, c, 0); }
     this.weld(i0, 100);
   }
   /** 把同一位置、夹角不超过 deg 的法线并起来；自第 from 个顶点起 */

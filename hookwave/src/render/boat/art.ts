@@ -130,7 +130,7 @@ export function liveryTexture(id: string, B: LiveryBox, p: Livery, W = 2048): TH
   const cv = document.createElement('canvas'), H = W / 2, h = H / 2; cv.width = W; cv.height = H; const c = cv.getContext('2d')!, L = B.z1 - B.z0, D = B.y1 - B.y0, f = PAINTERS[id];
   for (const port of [false, true]) {
     c.save(); c.beginPath(); c.rect(0, port ? h : 0, W, h); c.clip(); c.translate(0, port ? H : h); c.scale(W / L, -h / D); c.translate(0, -B.y0); const fl = (z: number, y: number, g: () => void) => { c.save(); c.translate(z, y); c.scale(port ? 1 : -1, 1); g(); c.restore(); };
-    f?.({ c, L, B, p, port, text: (s, z, y, hh, o) => fl(z, y, () => letters(c, s, 0, 0, -hh, { ...o, skew: -(o?.skew ?? 0) })), mark: (z, y, r, g) => fl(z, y, () => { c.scale(r, r); g(c); }) }); c.restore();
+    f?.({ c, L, B, p, port, text: (s, z, y, hh, o) => fl(z, y, () => { c.scale(-1, 1); letters(c, s, 0, 0, -hh, { ...o }); }), mark: (z, y, r, g) => fl(z, y, () => { c.scale(r, r); g(c); }) }); c.restore();
   }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }

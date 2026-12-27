@@ -1,6 +1,6 @@
 // 船用配件铺：音箱、舷外机、灯串、三角旗、航箱、救生圈、栏杆、桁架……每件都按「离远了也认得出」做。正面一律朝局部 +z。
 import * as THREE from 'three';
-import type { RGB } from '../../core/types';
+import type { QualityLevel, RGB } from '../../core/types';
 import { GM, K, Mesher, circ, curve, hex, mixc, mulc, paint, rect, xf, type Paint, type V3 } from './geo';
 import { cell } from './art';
 
@@ -19,6 +19,8 @@ export const FB = (c: RGB, r = 0.8, refl = 0): Paint => paint(K.FABRIC, c, r, 0,
 export interface Halo { p: V3; c: RGB; s: number; /** 随灯串摆的权重 */ w?: number; /** 0 常亮，2~5 跟四个频段 */ b?: number }
 export interface Lamp { p: V3; r: number; c: RGB; k: number; beat?: 0 | 1 | 2 | 3 | 4; prio?: number; /** 白天也亮的比例 */ day?: number }
 
+/** 造型细分按画质 */
+export const DET: Record<QualityLevel, number> = { low: 0.62, mid: 0.82, high: 1, ultra: 1 };
 /** 造船台 + 灯位登记 */
 export class Kit {
   m: Mesher; halos: Halo[] = []; lamps: Lamp[] = []; det: number;
@@ -71,7 +73,7 @@ export class Kit {
   /** 旗：杆在原点，往局部 +z（下风处由着色器转）飘 */
   flag(w: number, h: number, name: string | null, c: RGB, o: { c2?: RGB; tail?: number } = {}) {
     const m = this.m, R = name ? cell(name) : null, A = this.at(0, 0, 0), old = m.soft; m.soft = (x, _y, z) => [0, Math.hypot(x - A[0], z - A[2]), 0.3];
-    for (const f of [false, true]) { m.use(R ? paint(K.PRINT, c, 0.75) : paint(K.CLOTH, c, 0.75, 0, 0.8)); m.grid(this.n(9, 6), 3, (u, v) => { const k = 1 - (o.tail ?? 0) * u; return [0, (v - 0.5) * h * k, u * w]; }, { flip: f, uv: R ? (u, v) => [f ? R[0] + (R[2] - R[0]) * u : R[2] - (R[2] - R[0]) * u, R[1] + (R[3] - R[1]) * v] : undefined, col: o.c2 ? (_, v) => (Math.round(v * 3) % 2 ? c : o.c2!) : undefined }); } m.soft = old;
+    for (const f of [false, true]) { m.use(R ? paint(K.PRINT, c, 0.75) : paint(K.CLOTH, c, 0.75, 0, 0.8)); m.grid(this.n(9, 6), 3, (u, v) => { const k = 1 - (o.tail ?? 0) * u; return [0, (v - 0.5) * h * k, u * w]; }, { flip: f, uv: R ? (u, v) => [f ? R[2] - (R[2] - R[0]) * u : R[0] + (R[2] - R[0]) * u, R[1] + (R[3] - R[1]) * v] : undefined, col: o.c2 ? (_, v) => (Math.round(v * 3) % 2 ? c : o.c2!) : undefined }); } m.soft = old;
   }
   /** 舷外机。y=0 是夹在尾板上缘的高度，整流罩在上、螺旋桨在水里 */
   outboard(s: number, c: RGB, o: { c2?: RGB; tiller?: boolean; sticker?: string; leg?: number } = {}) {

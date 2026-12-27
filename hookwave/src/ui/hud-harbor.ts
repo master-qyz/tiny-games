@@ -19,9 +19,11 @@ export class HarborHud {
   readonly el = h('div.hud.hud-harbor'); private name = h('div.h-name.tt.over'); private wx = h('span'); private tm = h('b.n'); private sub = h('b'); private strip = h('div.h-strip'); private places = h('div.h-places'); private exit = h('div.h-exit'); private nav: Nav; private wxK = ''; key = '';
   constructor(private act: (a: string) => void, private audio: AudioApi, private ui: Pick<UiApi, 'toast'>) {
     const s = live({ pin: false, amp: 0.36, over: true }); this.el.append(h('div.h-head', null, this.name, h('div.s-bar', null, h('span', null, this.wx, this.tm), h('span', null, this.sub))), this.places, h('div.h-band', null, h('div.h-str', null, s.el), this.strip, this.exit)); this.nav = new Nav(this.el, () => audio.play('ui.move'));
-    this.strip.addEventListener('scroll', this.more, { passive: true }); new ResizeObserver(this.more).observe(this.strip); this.strip.addEventListener('wheel', (e) => { if (!e.deltaX) this.strip.scrollLeft += e.deltaY; }, { passive: true });
+    this.strip.addEventListener('scroll', this.more, { passive: true }); new ResizeObserver(() => this.crowd()).observe(this.strip); this.strip.addEventListener('wheel', (e) => { if (!e.deltaX) this.strip.scrollLeft += e.deltaY; }, { passive: true });
   }
   private more = () => { const s = this.strip; cls(s, 'more-l', s.scrollLeft > 4); cls(s, 'more-r', s.scrollWidth - s.scrollLeft - s.clientWidth > 4); };
+  /** 身份最多写两行，有一个人写不下就全体只写名字 */
+  private crowd() { const s = this.strip; s.classList.remove('many'); const over = s.childElementCount > 6 || [...s.querySelectorAll<HTMLElement>('small')].some((e) => e.offsetHeight > 2.7 * parseFloat(getComputedStyle(e).fontSize)); s.classList.toggle('many', over); this.more(); }
   /** 刚靠港：从头看起，不停在上一座港滚到的地方 */
   top() { this.strip.scrollLeft = 0; this.places.scrollLeft = 0; this.nav.set(null); }
   /** 方向键走人与去处，回车确认；没选中任何一个时回车不归这里管 */
@@ -34,7 +36,7 @@ export class HarborHud {
     const short = !!this.el.closest('.bp-phone'), k = i.items.map((x) => x.act + x.label + x.badge + (x.off ?? '') + (x.note ?? '')).join() + short; if (k === this.key) return; this.key = k; const keep = this.nav.cur?.dataset.f, people: HTMLElement[] = [], places: HTMLElement[] = []; let out: Item | undefined;
     for (const x of i.items) { if (x.act === 'leave') out = x; else (x.npc ? people : places).push(this.one(x, short)); }
     this.strip.replaceChildren(...people); sty(this.strip, '--n', String(people.length)); this.places.replaceChildren(...places); this.exit.replaceChildren(...(out ? [btn(out.label, () => this.go(out!), { kind: 'main', id: 'leave', note: out.note, off: out.off })] : []));
-    const f = keep && this.nav.list().find((q) => q.dataset.f === keep); this.nav.cur = null; if (f) this.nav.set(f, false); this.more();
+    const f = keep && this.nav.list().find((q) => q.dataset.f === keep); this.nav.cur = null; if (f) this.nav.set(f, false); this.crowd();
   }
   private go(x: Item) { if (x.off) { this.audio.play('ui.deny'); this.ui.toast(x.off, 'bad'); } else { this.audio.play('ui.tap'); this.act(x.act); } }
   /** 矮屏放不下左边那一列，去处改成页头下一横排圆钮，名字在钮下面 */

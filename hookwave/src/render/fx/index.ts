@@ -14,6 +14,8 @@ import { ELEMS, FEED } from './feedback';
 import { FORM_T, LOOPS, type LoopState } from './loops';
 import { PAL } from './style';
 import { createProps, type PropView } from './props';
+import { Ambient } from './ambient';
+import { DROPS } from './drops';
 import { createFightFx, type FightFxOpts } from './fight';
 import { subPass } from './sub';
 import { createLens, type Lens } from './lens';
@@ -38,7 +40,7 @@ export interface FxSystem extends FxApi {
   /** 场上物件：at 可每帧改；v 为大小 */
   createProp(kind: string): PropView;
   createLifeView(kind: LifeKind, deps?: LifeDeps): LifeView;
-  lens: Lens;
+  lens: Lens; /** 常驻海上活物（帆船、热气球、鸟群、灯船……）。setSea 认出海域后自动上场，enabled=false 可收起 */ ambient: Ambient;
   /** 换场：清掉一切正在播的 */
   clear(): void;
   readonly kit: Kit;
@@ -53,6 +55,7 @@ const PLAY: Record<string, Play> = {
   gold: ELEMS.gold.burst, snap2: FEED.snap!, jump: (k, c) => PLAY.breach!(k, c), 'line.heat': ELEMS.fire.trail, 'line.ice': ELEMS.ice.trail, 'line.shock': ELEMS.thunder.trail,
 };
 const ZERO: LoopState = { n: 0, vx: 0, vy: 0, vz: 0, spd: 0, age: 0 };
+for (const d in DROPS) PLAY['drop.' + d] = DROPS[d]!;
 for (const e in ELEMS) { const m = ELEMS[e as keyof typeof ELEMS]; for (const f in m) PLAY[`${e}.${f}`] = m[f as keyof typeof m]; }
 /** 未知 id：能从前缀认出流派或元素就放那一元的 burst，否则通用闪光 */
 function resolve(id: string): Play {
@@ -64,17 +67,17 @@ interface Live extends FxLoop { id: string; col: C3 | null; acc: number; dead: b
 export function createFx(engine: Engine, capK = 1): FxSystem { // capK 只给预览页的总览用：几十种特效同屏时放大容量
   const atlas = createAtlas(engine.renderer, engine.q.level === 'low' ? 128 : 256); FXU.uAtlas.value = atlas.texture;
   const sub = subPass(engine), mk = () => { const k = new Kit(engine.scene, engine.q, engine.points, capK); for (const m of k.wet) sub.add(m); return k; }, drop = (k: Kit) => { for (const m of k.wet) sub.remove(m); k.dispose(); }; let kit = mk(), epoch = 0, unit = 1.6, unitV = 1.6, reduced = false; const loops: Live[] = [];
-  const props = createProps(engine, () => kit), lens = createLens(engine);
+  const props = createProps(engine, () => kit), lens = createLens(engine), ambient: Ambient = new Ambient(engine, () => fx);
   const clampU = (l: number) => Math.min(14, Math.max(0.55, l * 0.62));
   const ctx = (id: string, at: THREE.Vector3, v = 1, o: PlayOpt = {}, col: C3 | null = null): C => {
     const sea = kit.h0(at.x, at.z), fish = /^(splash|spray|bow|breach|drip|bubbles|foam|spout|blow|dive|crest|bite|nibble)$/.test(id); // 这些按 v 自定尺度，与鱼长无关
     return { x: at.x, y: at.y, z: at.z, sea, under: at.y < sea - 0.05, v, S: (fish ? 1 : unit) * Math.pow(Math.max(v, 0.05), 0.6), to: (o.to ?? at).clone(), hasTo: !!o.to, dir: o.dir ? o.dir.clone().normalize() : new THREE.Vector3(), col: o.color !== undefined ? hex(o.color) : col, id };
   };
-  const offQ = engine.onQuality(() => { const sea = kit.sea; drop(kit); kit = mk(); kit.sea = sea; setR(); });
+  const offQ = engine.onQuality(() => { const sea = kit.sea; drop(kit); kit = mk(); kit.sea = sea; setR(); ambient.rebuild(); });
   const setR = () => { kit.reduced = reduced; kit.mulN = engine.q.fx * (reduced ? 0.55 : 1); };
   const fx: FxSystem = {
-    get kit() { return kit; }, lens,
-    setSea(s, look) { kit.sea = s; if (look) { const g = look.glow; FXU.uGlowSea.value.set(g?.[0] ?? 0, g?.[1] ?? 0, g?.[2] ?? 0); } },
+    get kit() { return kit; }, lens, ambient,
+    setSea(s, look) { kit.sea = s; if (look) { ambient.setLook(look); const g = look.glow; FXU.uGlowSea.value.set(g?.[0] ?? 0, g?.[1] ?? 0, g?.[2] ?? 0); } },
     setBed(d) { FXU.uBed.value = d; }, setUnit(l) { unit = clampU(l); unitV = l; }, setReduced(on) { reduced = on; setR(); lens.setReduced(on); },
     play(id, at, o) {
       const c = ctx(id, at, o?.v ?? 1, o); kit.under = c.under; resolve(id)(kit, c); kit.under = false;
@@ -94,11 +97,11 @@ export function createFx(engine: Engine, capK = 1): FxSystem { // capK 只给预
         const D = LOOPS[L.id], rate = L.v <= 0.01 ? 0 : D ? D.rate(L.v, s) * (kit.mulN < 0.9 && !L.id.startsWith('status') ? 0.4 + 0.6 * kit.mulN : 1) : 1 / (FORM_T[L.id.split('.')[1] ?? 'burst'] ?? 1); L.acc = Math.min(6, L.acc + dt * rate);
         while (L.acc >= 1) { L.acc -= 1; const c = ctx(L.id, L.at, L.v, L.to ? { to: L.to } : {}, L.col); if (L.id.startsWith('status')) c.S = Math.max(0.3, unitV * 0.62); kit.under = c.under; if (D) D.beat(kit, c, s); else resolve(L.id)(kit, c); kit.under = false; s.n++; }
       }
-      props.update(f, now); kit.update(now, f.camera); lens.update(f);
+      props.update(f, now); ambient.update(f, kit); kit.update(now, f.camera); lens.update(f);
     },
     fight: (s, ev, o) => fightFx(s, ev, o), createProp: (k) => props.create(k), createLifeView: (k, d) => createLifeView(engine, fx, k, d),
     clear() { for (const L of loops) L.stop(); loops.length = 0; fightFx(null, []); props.clear(); kit.clear(); lens.clear(); },
-    dispose() { offQ(); fx.clear(); props.dispose(); lens.dispose(); drop(kit); atlas.dispose(); },
+    dispose() { offQ(); fx.clear(); props.dispose(); lens.dispose(); ambient.dispose(); drop(kit); atlas.dispose(); },
   };
   const fightFx = createFightFx(fx); seedFx(7); setR(); void U;
   return fx;

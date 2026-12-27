@@ -27,7 +27,7 @@ vLp = transformed;`;
 const FP = `
 uniform mediump sampler2DArray uDet; uniform sampler2D uAtlas, uLiv; uniform vec3 uSunCol; uniform vec4 uBeat; uniform float uGlow, uWl;
 varying vec4 vC, vM; varying vec2 vT; varying vec3 vLp;
-float bAo, bMe, bX, bClr; int bK; vec2 bG, bDx, bDy; vec3 bEm;
+float bAo, bMe, bX, bClr, mac_; int bK; vec2 bG, bDx, bDy; vec3 bEm;
 const float BS[8] = float[8](${TILE_M.map(fl).join(', ')}); const int BL[19] = int[19](${LAY.join(', ')});
 float bh(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 vec3 bIri(float t) { return 0.5 + 0.5 * cos(6.2832 * (t + vec3(0.0, 0.33, 0.67))); }`;
@@ -39,7 +39,7 @@ bK = int(vM.x * 255.0 + 0.5); bMe = vM.z; bX = vM.w; bAo = vC.a; bEm = vec3(0.0)
   if (raw) { t = vec2(vLp.z + vLp.y * 0.31, vLp.y - vLp.x * 0.83) / (lay == 1 ? BS[1] : 0.9); bDx = dFdx(t); bDy = dFdy(t); }
   if (bK == 8 || bK == 18) { vec4 a = textureGrad(uAtlas, vT, dFdx(vT), dFdy(vT)); vec3 q = a.rgb / max(a.a, 1e-3); al = mix(al, q * q * (0.82 + 0.0 * q), a.a); if (bK == 8) bEm = al * a.a * bX * uGlow * 3.0; }
   else if (bK == 9) al = texture(uLiv, vT).rgb * 0.86;
-  vec4 d = textureGrad(uDet, vec3(t, float(lay)), bDx, bDy); vec2 sl = (d.ba * 2.0 - 1.0) * BS[lay]; vec4 mac = texture(uDet, vec3(vec2(vLp.z + vLp.y * 0.31, vLp.y - vLp.x * 0.83) * 0.31, 0.0));
+  vec4 d = textureGrad(uDet, vec3(t, float(lay)), bDx, bDy); vec2 sl = (d.ba * 2.0 - 1.0) * BS[lay]; vec4 mac = texture(uDet, vec3(vec2(vLp.z + vLp.y * 0.31, vLp.y - vLp.x * 0.83) * 0.31, 0.0)); mac_ = mac.r;
   if (bK == 0 || bK == 1 || bK == 8 || bK == 9 || bK == 15) { amt = 0.3; if (bK == 0) { bClr = bX; } else { bClr = 1.0; if (bK == 1 && bMe > 0.0) { float s = bh(floor(vLp.x * 260.0) + floor(vLp.y * 260.0) * 7.0 + floor(vLp.z * 260.0) * 57.0); al *= 1.0 + bMe * (s - 0.4) * 0.5; } } }
   if (bK == 1 || bK == 9) { // 漆：旧船蹭花的地方发乌，新船几乎看不出
     float sc = smoothstep(0.62, 0.7, mac.r + (d.r - 0.5) * 0.4) * vM.y; ro += sc * 0.5; }
@@ -65,12 +65,13 @@ metalnessFactor = bK == 6 ? max(bMe, 0.85) : bK == 0 ? bMe : 0.0;
 { vec3 P = -vViewPosition, sx = dFdx(P), sy = dFdy(P), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
   vec3 bn = abs(det) * normal - sign(det) * (dot(bG, bDx) * r1 + dot(bG, bDy) * r2); float bl = dot(bn, bn); if (bl > 1e-26) normal = bn * inversesqrt(bl); } // 侧立的细面导数会归零，硬归一化就是坏像素
 vec3 bN = inverseTransformDirection(normal, viewMatrix);
+if (bK == 1 && bX > 0.0) { float f = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); vec3 ir = bIri(f * 1.25 + vLp.z * 0.035 + bN.y * 0.3 + mac_ * 0.2); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.35 + 1.25 * ir), bX * (0.35 + 0.5 * pow(1.0 - f, 1.5))); totalEmissiveRadiance += ir * diffuseColor.rgb * bX * pow(1.0 - f, 2.5) * (uSkyAmb * 0.8 + 0.12 * uGlow); } // 珠光：颜色随视角转
 if (uSnow > 0.0 && bK != 10 && bK != 15) { float s = uSnow * smoothstep(0.45, 0.8, bN.y) * bAo; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.82, 0.88), s); roughnessFactor = mix(roughnessFactor, 0.8, s); }`;
 const EMI = /* glsl */ `
 { totalEmissiveRadiance += bEm;
   if (bK == 10) { int m = int(bMe * 255.0 + 0.5); float k = m == 0 ? uGlow : m == 1 ? 1.0 : 0.62 + 0.38 * (m == 2 ? uBeat.x : m == 3 ? uBeat.y : m == 4 ? uBeat.z : uBeat.w); diffuseColor.rgb *= 0.55; totalEmissiveRadiance += diffuseColor.rgb * bX * 14.0 * k * mix(0.55, 1.0, max(uGlow, 0.0)); }
   else if (bK == 3 && bX > 0.0) totalEmissiveRadiance += diffuseColor.rgb * bX * (uSunCol * hwSun_ * max(dot(-bN, uSunDir), 0.0) * 0.3 + uSkyAmb * 0.12);
-  else if (bK == 16 && bX > 0.0) totalEmissiveRadiance += vec3(1.0, 0.62, 0.26) * bX * uGlow * 1.6; }`;
+  else if (bK == 16 && bX > 0.0) totalEmissiveRadiance += vec3(1.0, 0.62, 0.26) * bX * uGlow * uGlow * 1.6; }`;
 /** kind：hull 船与道具（高光吃局部灯）；man 人（包裹漫反射与轮廓光） */
 export function skinMaterial(u: SkinUniforms, o: { side?: THREE.Side; man?: boolean } = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: o.side ?? THREE.FrontSide });

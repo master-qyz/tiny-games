@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { TAU, clamp, damp, lerp, seaY, smooth, wrapPi } from '../core/math';
 import type { FightEvent, FightState, FishInstance } from '../sim/fight/api';
 import type { Species, SpeciesId } from '../core/types';
-import type { AnglerPose, BoatPose, FishPose, FishView, LineState, OceanApi, SkyApi, SurfaceFeature } from './api';
+import type { AnglerPose, BoatPose, CymOpt, FishPose, FishView, LineState, OceanApi, SkyApi, SurfaceFeature } from './api';
+import { REGIONS } from '../data/regions';
 import type { RideState } from '../world/api';
 import { newRide, rideWaves } from '../world/ride';
 import type { Engine, FrameInfo } from './engine';
@@ -45,6 +46,9 @@ const V = () => new THREE.Vector3();
 /** 越肩机位按船型微调：[后退, 抬高, 右移]，楼船身后就是楼，不能退太远 */
 const RIG: Record<string, [number, number, number]> = { skiff: [3.9, 0.95, 1.2], sunrunner: [3.5, 1.1, 1.25], roadie: [4.1, 1.2, 1.35], skimmer: [4, 1.1, 1.25], mainstage: [4.2, 1.4, 1.45], weightless: [3.9, 0.95, 1.2] };
 
+/** 张力色（与弦、HUD 同一套）：松 灰蓝 → 白沫 → 正好 水青 → 红线 珊瑚 → 要断 白。线性 RGB */
+const TC: [number, number, number, number][] = [[0, 0.27, 0.37, 0.51], [0.25, 0.8, 0.95, 1], [0.5, 0.0, 0.78, 0.86], [0.85, 0.05, 0.85, 0.85], [1, 1, 0.13, 0.08], [1.15, 1, 0.9, 0.85]];
+const tensionCol = (t: number, out: [number, number, number]) => { let i = 0; while (i < TC.length - 2 && t > TC[i + 1]![0]) i++; const a = TC[i]!, b = TC[i + 1]!, u = clamp((t - a[0]) / (b[0] - a[0])); for (let j = 0; j < 3; j++) out[j] = lerp(a[j + 1]!, b[j + 1]!, u); };
 /** 拎得起来的长度（米），再长就靠在船边 */
 const HELD = 1.6;
 export function createFightView(d: FightDeps): FightView {
@@ -52,7 +56,10 @@ export function createFightView(d: FightDeps): FightView {
   const at = V(), mouth = V(), tip = V(), A = V(), F = V(), P = V(), L = V(), a = V(), b = V(), fwd = V(), right = V(), up = new THREE.Vector3(0, 1, 0), stand = V();
   let fish: FishView | null = null, inst: FishInstance | null = null, pit = 0, hurt = 0, shade = 1, turn = 0, yaw0 = 0, trauma = 0, reduced = false, cut = false, seen = false, dead = false, wake = 0, bleedY = 0;
   let landK = -1, over = 0, doneT = -1, gone = 0; const lineEnd = V(), hold = V(), fpos = V(); let spinA = 0, jawK = 0;
-  const cs = { pos: V(), look: V(), fov: 50, on: false }, w = { jump: 0, brk: 0, land: 0, hero: 0, under: 0, split: 0, deep: 0 }, last = V(), foc = { vignette: 0, desat: 0, chroma: 0, flash: 0, letterbox: 0 };
+  const cs = { pos: V(), look: V(), fov: 50, on: false }, w = { jump: 0, brk: 0, land: 0, hero: 0, under: 0, split: 0, deep: 0 }, last = V(), foc = { vignette: 0, desat: 0, chroma: 0, flash: 0, letterbox: 0, radial: 0, cx: 0.5, cy: 0.5 };
+  /** 这一帧要不要往海面推一圈（1）或绽放（2） */ let cymHit = 0; const cym: CymOpt = { col: [0, 0, 0] }, tc: [number, number, number] = [0, 0, 0];
+  // 跃起的慢镜头打两盏灯：迎面一盏托出鱼身，背后一盏撞色勾边；只在空中亮，不与平时抢灯池
+  const keyL = engine.lights.add({ x: 0, y: -99, z: 0, r: 10, col: [1, 0.93, 0.82], k: 0, prio: 3 }), rimL = engine.lights.add({ x: 0, y: -99, z: 0, r: 10, col: [0.15, 0.8, 1], k: 0, prio: 3 });
   const LS: LineState = { on: true, end: V(), tension: 0, vib: 0 }, AP: AnglerPose = { mode: 'fight' }, want = { pos: P, look: L, fov: 46, cutaway: 0 };
   const extra = new Map<string, Extra>(), bulge: SurfaceFeature = { kind: 'bulge', x: 0, z: 0, r: 1, h: 0 }, ring: SurfaceFeature = { kind: 'ring', x: 0, z: 0, r: 1, h: 0, a: 1, b: 1 }; let ringT = 9, ringH = 0, ringV = 6;
   const pts: FightView['pts'] = { fish: [0, 0, 0], boat: [0, 0, 0], tip: [0, 0, 0], decoys: [], predators: [] };
@@ -84,8 +91,8 @@ export function createFightView(d: FightDeps): FightView {
     const X = d.external; if (!X) rideWaves(h, B.x, B.z, B.yaw, blen, d.beam ?? blen * 0.28, dt, ride); const bp: BoatPose = X?.pose ?? { x: B.x, y: ride.y, z: B.z, yaw: B.yaw, pitch: ride.pitch, roll: ride.roll + B.roll, speed: B.speed, throttle: 0, steer: B.steer, sail: 0.12 };
     // ── 事件 → 镜头情绪 ──
     for (const e of ev) switch (e.k) {
-      case 'break': trauma = Math.min(1, trauma + 0.55); foc.flash = Math.max(foc.flash, reduced ? 0.06 : 0.22); hurt = 1; break;
-      case 'counter': hurt = Math.max(hurt, e.grade === 'perfect' ? 0.9 : e.grade === 'good' ? 0.5 : 0); if (e.grade === 'miss') trauma = Math.min(1, trauma + 0.28); break;
+      case 'break': trauma = Math.min(1, trauma + 0.55); foc.flash = Math.max(foc.flash, (reduced ? 0.06 : 0.22) * engine.final.askFlash()); foc.radial = reduced ? 0 : 0.42; cymHit = 2; hurt = 1; break;
+      case 'counter': if (e.grade === 'perfect') cymHit = Math.max(cymHit, 1); hurt = Math.max(hurt, e.grade === 'perfect' ? 0.9 : e.grade === 'good' ? 0.5 : 0); if (e.grade === 'miss') trauma = Math.min(1, trauma + 0.28); break;
       case 'strike': if (e.hit) { hurt = Math.max(hurt, 0.6); trauma = Math.min(1, trauma + 0.1 + 0.1 * e.power); } break;
       case 'dmg': if (e.crit) hurt = Math.max(hurt, 0.7); break; case 'hurt': if (e.v > 6) trauma = Math.min(1, trauma + 0.2); break;
       case 'crash': trauma = Math.min(1, trauma + 0.5); break;
@@ -123,6 +130,9 @@ export function createFightView(d: FightDeps): FightView {
     if (s.giant?.d.stand || s.giant?.d.alt) hull.stop(); else hull.update(dt, boat.marks, { speed: B.speed, yaw: B.yaw, len: blen, beam: d.beam ?? blen * 0.28, slam: ride.slam, wet: ride.wet });
     fx.fight(s, ev, { tip, fish: mouth, body: at, boat: a.copy(boat.marks.bow).setY(ride.y + 0.7), skillFx: o.skillFx });
     const sub = -Q.y; if (!landed && !lost && sub > -0.1 && sub < 0.45 + len * 0.45 && vh > 0.6) { wake += vh * dt; const st = 0.35 + len * 0.16; for (let i = 0; wake > st && i < 3; i++) { wake -= st; const e = 1 - sub / (0.45 + len * 0.45); ocean.disturb(Q.x + Math.sin(Q.yaw) * len * 0.3, Q.z + Math.cos(Q.yaw) * len * 0.3, 0.3 + len * 0.16, (0.1 + 0.12 * Math.min(2, len * 0.4)) * e); if (sub < 0.25 + len * 0.2 && vh > 2) ocean.foam(Q.x, Q.z, 0.4 + len * 0.18, 0.28 * e); } }
+    if (boat.entryOn && !landed && !lost) { // 弦入水处的声波花纹：音高定几重对称，张力定颜色与强弱
+      tensionCol(s.line.tension, tc); cym.col = tc; cym.note = (REGIONS[s.region]?.mode.root ?? 57) + (s.line.note ?? 0); cym.k = clamp(0.25 + 0.75 * T + (LS.vib ?? 0) * 0.2); cym.ring = cymHit === 1 ? 1 : 0; cym.bloom = cymHit === 2 ? 1 : 0; ocean.cym?.(boat.entry.x, boat.entry.z, cym);
+    } else if (cymHit) { cym.k = 0.9; cym.ring = cymHit === 1 ? 1 : 0; cym.bloom = cymHit === 2 ? 1 : 0; ocean.cym?.(Q.x, Q.z, cym); } cymHit = 0;
     if (T > 0.55 && boat.entryOn && (bleedY += dt * (2 + 5 * T)) > 1) { bleedY = 0; ocean.disturb(boat.entry.x, boat.entry.z, 0.35, 0.1 + 0.12 * T); if (T > 0.8) fx.play('drip', boat.entry, { v: 0.5 }); } // 弦切着水面走，拉得越紧越响
     if (len > 5 && !landed && !lost) { const e = smooth(3 + len * 0.7, 0.3 * len, sub) * (1 - smooth(0.2, 1.5, Q.y)); bulge.x = Q.x; bulge.z = Q.z; bulge.r = len * 0.62; bulge.h = damp(bulge.h, e * Math.min(2.2, len * 0.045) * (0.5 + 0.5 * smooth(0, 6, vh)), 2, dt); if (bulge.h > 0.02) push(bulge); else pull(bulge); } else { bulge.h = damp(bulge.h, 0, 2, dt); if (bulge.h < 0.02) pull(bulge); }
     if (ringT < 3) { ringT += dt; ring.b = 1.5 + ringT * ringV; ring.r = ring.b; ring.a = 1.2 + ringT * 0.9; ring.h = ringH * Math.exp(-ringT * 1.1) * smooth(0, 0.15, ringT) * (1 - smooth(2.2, 3, ringT)); push(ring); } else pull(ring);
@@ -164,11 +174,13 @@ export function createFightView(d: FightDeps): FightView {
     trauma = Math.max(0, trauma - dt * 1.7); const tr = reduced ? 0 : trauma * trauma * view.shakeK, t = doneT + engine.time;
     if (view.drive > 0) { const k = view.drive; if (k >= 1) { cam.position.copy(cs.pos); cam.fov = cs.fov; } else { cam.position.lerp(cs.pos, k); cam.fov = lerp(cam.fov, cs.fov, k); } cam.up.copy(up); cam.lookAt(cs.look); cam.rotateZ((-B.roll * 0.12 - s.rod.lean[0] * 0.012) * (1 - w.hero) + tr * 0.03 * Math.sin(t * 47)); cam.rotateX(tr * 0.028 * Math.sin(t * 61 + 1)); cam.rotateY(tr * 0.028 * Math.sin(t * 53 + 2)); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
     // 后期情绪：破势与起鱼压上信箱边，弦快断时四角发暗
-    const fo = d.sky?.focus, hot = smooth(0.9, 1.15, s.line.tension) * (s.phase === 'fight' ? 1 : 0), low = 1 - smooth(0.08, 0.3, s.line.hp / Math.max(1, s.line.hpMax)); foc.flash *= Math.exp(-dt * 9); foc.letterbox = damp(foc.letterbox, Math.max(w.brk * 0.05, landK >= 0 ? 0.075 : 0) * (landed && doneT > 1.6 ? 0 : 1), 5, dt); foc.vignette = damp(foc.vignette, clamp(0.35 * w.brk + 0.35 * hot + (s.phase === 'fight' ? 0.4 * low : 0) + 0.2 * w.land), 5, dt); foc.desat = damp(foc.desat, lost ? 0.45 * smooth(0, 0.5, doneT) : (s.phase === 'fight' ? 0.3 * low : 0), 4, dt); foc.chroma = damp(foc.chroma, reduced ? 0 : 0.5 * hot + 0.4 * trauma * trauma, 9, dt); if (fo) Object.assign(fo, foc);
+    const fo = d.sky?.focus, hot = smooth(0.9, 1.15, s.line.tension) * (s.phase === 'fight' ? 1 : 0), low = 1 - smooth(0.08, 0.3, s.line.hp / Math.max(1, s.line.hpMax)); foc.flash *= Math.exp(-dt * 9); foc.radial = foc.radial < 0.004 ? 0 : foc.radial * Math.exp(-dt * 5.5);
+    { a.copy(at).project(cam); foc.cx = clamp(a.x * 0.5 + 0.5, 0.15, 0.85); foc.cy = clamp(a.y * 0.5 + 0.5, 0.15, 0.85); const k = w.jump * (Q.y > 0 ? 1 : 0.3) * (landed ? 0 : 1), R = 5 + len * 2.4; b.copy(cam.position).sub(at).normalize(); keyL.x = at.x + b.x * (1.4 + len) + b.z * len; keyL.y = at.y + 1.2 + len * 0.8; keyL.z = at.z + b.z * (1.4 + len) - b.x * len; rimL.x = at.x - b.x * (0.9 + len * 0.7) - b.z * len * 0.6; rimL.y = at.y + 0.5 + len * 0.5; rimL.z = at.z - b.z * (0.9 + len * 0.7) + b.x * len * 0.6; keyL.r = rimL.r = R; const e = (2 + len * len) * k; keyL.k = 1.6 * e; rimL.k = 3.2 * e; }
+    foc.letterbox = damp(foc.letterbox, Math.max(w.brk * 0.05, landK >= 0 ? 0.075 : 0) * (landed && doneT > 1.6 ? 0 : 1), 5, dt); foc.vignette = damp(foc.vignette, clamp(0.35 * w.brk + 0.35 * hot + (s.phase === 'fight' ? 0.4 * low : 0) + 0.2 * w.land), 5, dt); foc.desat = damp(foc.desat, lost ? 0.45 * smooth(0, 0.5, doneT) : (s.phase === 'fight' ? 0.3 * low : 0), 4, dt); foc.chroma = damp(foc.chroma, reduced ? 0 : 0.5 * hot + 0.4 * trauma * trauma, 9, dt); if (fo) Object.assign(fo, foc);
   }
   const view: FightView = {
     update, pts, shot: 'auto', drive: 1, want, focus: foc, ride, get fish() { return fish; }, at, get settled() { return doneT > 1.1; }, shakeK: 1, setReduced(on) { reduced = on; }, cut() { cut = true; },
-    dispose() { if (dead) return; dead = true; fx.fight(null, []); hull.stop(); fish?.dispose(); for (const e of extra.values()) e.v.dispose(); extra.clear(); pull(bulge); pull(ring); ocean.split.on = 0; if (d.sky) Object.assign(d.sky.focus, { vignette: 0, desat: 0, chroma: 0, flash: 0, letterbox: 0 }); },
+    dispose() { if (dead) return; dead = true; fx.fight(null, []); hull.stop(); engine.lights.remove(keyL); engine.lights.remove(rimL); fish?.dispose(); for (const e of extra.values()) e.v.dispose(); extra.clear(); pull(bulge); pull(ring); ocean.split.on = 0; if (d.sky) Object.assign(d.sky.focus, { vignette: 0, desat: 0, chroma: 0, flash: 0, letterbox: 0, radial: 0 }); },
   };
   void TAU; return view;
 }

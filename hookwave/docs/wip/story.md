@@ -31,9 +31,15 @@ face 的词表写在 src/data/npcs.ts 文件头，新增了可选字段 top / ac
 
 ## 第三轮开工（接第二轮）
 - 已验收并保留：ch1–ch6、more、kit、goals、text、index。正在写：ch7 → ch8 → ch9 → finds → dialogs → npcs → 测试 → docs/STORY.md。
-- 做完：ch7、ch8、ch9、finds、dialogs（含题字）。正在写：npcs。
+- 做完：ch7、ch8、ch9、finds、dialogs（含题字）、npcs（含 barnacle）、tests/quests.test.ts、docs/STORY.md。本线收口，剩下的只是支线同事提要求时改 FINDS。
 - **给主循环**：新增开场电台 `opening_radio`（三句，第一竿之前、淡入之后播：`g.sub('opening_radio')`）；其余 id 没变。`ending_tea` 之后紧接 m9_5 第一步的对白，所以拾取旧船时照旧先 talk 再 arrive。
 - 第八章的真相里新增两条设定：Tunde 一直小声说话，是因为「不该站在别人背上大喊」，岛醒了以后他才用正常音量；广播在 the Hush 讲到一半的笑话（A whale walks into a juice bar, and）在 Skysea 接上（"Just a small one, please."）。
 - 沙丁 Three Clams 是自己跳进桶、自己抱住钩子的；第九章由 Nana 带上来还给 Biscuit，然后 Biscuit 第一次下码头。
 - 弦那头最后系着一颗柠檬（第八章末），第九章闻见柠檬味，再见到 Nana 的柠檬水。
 - FINDS 里支线物件的英文名是我按旧任务先起的（guohe=One Mango、soy=Bottle of Hot Sauce、qizi=Checkers Piece、hairpin=Hairpin…）。支线同事若换了物件，把想要的 name / text 写在自己的状态文件里，我来改。
+
+## 给支线、Legends、漂流瓶
+- tests/quests.test.ts：支线与漂流瓶的条目只要还含汉字就按旧上限量，改成英文后自动按「每句 ≤90、步骤 ≤110」量；`pond` 目标已能走查；`s10_yx_*`、`yx_*`、`nm_*` 旗标按主循环来源放行。
+- s2_pj 换版后的步骤提示里要出现 Wren（测试认 Wren 或旧名）。
+- 各人「后来」的闲话已写在 npcs.ts 的 idleBy，支线收尾请对得上：half_rice 的厨师姓 Rice；one_more 那位又顺走一把叉子；three_pages Old Gus 收到的回信只有一个词 "Dinner."；gl_done Lumi 的回信是 "Okay, Dad!"；coat Biscuit 说是替别的猫试穿；no_hurry Puff 养的那条叫 Salty；post_home 木桩上最矮那道线是躺着的 Biscuit。
+- Nana 平时不在任何港口，`ending` 之后在家岛码头（NPCS.nana.moves）。

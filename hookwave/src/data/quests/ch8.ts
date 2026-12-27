@@ -94,7 +94,7 @@ export const CH8 = chapter(8, 'hush', 'm7_7', [
       "biscuit|…Page two. That's you. I want him back by dinner.")],
   ['m8_7', 'Last Cast', 45, { giver: 'rook', reward: { unlock: 'skysea', flags: ['giant_atlas', 'ch9'], pearl: 6 } },
     talk('rook', 'The whole island is waiting under the lighthouse', 'home_n',
-      '|Eighty-seven people, one rope. Biscuit is sitting on the rope, to hold it down.',
+      '|Everybody brought gloves. The rope is very long. Biscuit sits on it, to keep it down.',
       'rook|Give me the end.',
       'you|Are you sure?',
       'rook|This time you say it. I let go when you say it. Not before.'),

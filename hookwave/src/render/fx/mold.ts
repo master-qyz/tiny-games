@@ -37,7 +37,7 @@ export function moldMat(): THREE.MeshStandardMaterial {
   if (mat) return mat;
   mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide }), {
     caustics: true, vertPars: 'attribute vec2 aMt; varying vec2 vMt; varying vec3 vOb;', vert: 'vMt = aMt; vOb = position;',
-    fragPars: `varying vec2 vMt; varying vec3 vOb; float mMet = 0.0;
+    fragPars: `varying vec2 vMt; varying vec3 vOb; uniform float uNight; uniform vec4 uBeat; float mMet = 0.0;
 float h3(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.5); }
 float n3(vec3 p) { vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`,
     frag: `float mk = floor(vMt.x + 0.5), nA = n3(vOb * 9.0), nB = n3(vOb * 31.0);

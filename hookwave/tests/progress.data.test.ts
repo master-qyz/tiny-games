@@ -13,6 +13,7 @@ import { BASE_STATS } from '../src/sim/fight/api';
 import { REGION_ORDER } from '../src/core/types';
 import type { StatMods } from '../src/sim/fight/api';
 import { contractNeed, createProgress, newSave, useBuild } from '../src/sim/progress';
+import { gigText } from '../src/sim/progress/board';
 import type { Contract, Save } from '../src/sim/progress';
 import { FISH_KEEPER, NPCS } from '../src/data/npcs';
 import { VOICES } from '../src/sim/progress/boardText';
@@ -52,10 +53,15 @@ describe('委托板', () => {
   it('要求合法、有报酬、文案不留空、少重样', () => {
     const givers = new Set<string>();
     for (const lv of [2, 8, 16, 28, 45, 58]) {
-      const all = board(lv, 40); expect(all.length).toBeGreaterThan(60); const texts = new Set(all.map((b) => b.text)); expect(texts.size / all.length).toBeGreaterThan(0.93);
-      for (const b of all) { givers.add(b.giver); expect(b.text).not.toMatch(/[{}]|undefined|NaN|null/); expect(b.reward.coin).toBeGreaterThan(0); expect(contractNeed(b.want)).toBeGreaterThan(0); if (b.want.sp) { const q = SPECIES_MAP.get(b.want.sp)!; expect(q.regions).toContain(b.region); expect(q.tier).toBeLessThan(9); if (b.want.sizeMin) expect(b.want.sizeMin).toBeLessThanOrEqual(q.len[1]); } if (b.want.techN && !b.want.n) expect(b.want.tech).toBeTruthy(); }
+      const all = board(lv, 40); expect(all.length).toBeGreaterThan(60); const slips = new Set(all.map((b) => b.text + JSON.stringify(b.want))); expect(slips.size / all.length).toBeGreaterThan(0.93); expect(new Set(all.map((b) => b.text)).size / all.length).toBeGreaterThan(0.5);
+      for (const b of all) { givers.add(b.giver); expect(b.text).not.toMatch(/[{}]|undefined|NaN|null|[\u3000-\u9fff]/); expect([...b.text].length).toBeLessThanOrEqual(180); expect(gigText(b)).toBe(b.text); expect(b.reward.coin).toBeGreaterThan(0); expect(contractNeed(b.want)).toBeGreaterThan(0); if (b.want.sp) { const q = SPECIES_MAP.get(b.want.sp)!; expect(q.regions).toContain(b.region); expect(q.tier).toBeLessThan(9); if (b.want.sizeMin) expect(b.want.sizeMin).toBeLessThanOrEqual(q.len[1]); } if (b.want.techN && !b.want.n) expect(b.want.tech).toBeTruthy(); }
     }
     expect(givers.size).toBeGreaterThan(14); expect(VOICES.reduce((a, v) => a + v.n.length + (v.c?.length ?? 0) + (v.t?.length ?? 0), 0)).toBeGreaterThan(90);
+  });
+  it('同一块板上不挂两张一样的话；旧档的条子没有编号，照原文显示', () => {
+    const s = newSave(77); s.lv = 12; s.home = { juicebar: 5 }; const p = createProgress(s);
+    for (let d = 0; d < 60; d++) { p.arrive({ kind: 'day', id: '', v: p.s.day + 1 }); const said = p.s.board.map((b) => `${b.giver}:${b.say![0]}:${b.want.n === 0 ? 't' : b.want.chainMin ? 'c' : 'n'}`); expect(new Set(said).size).toBe(said.length); }
+    expect(gigText({ ...p.s.board[0]!, say: undefined, text: 'Old slip.' })).toBe('Old slip.');
   });
   it('报酬与难度同向', () => { const all = board(30, 60), avg = (f: (b: Contract) => boolean) => { const x = all.filter(f); return x.reduce((a, b) => a + b.reward.coin!, 0) / x.length; }; expect(avg((b) => !!b.want.noMiss || !!b.want.noSkill)).toBeGreaterThan(avg((b) => !b.want.noMiss && !b.want.noSkill)); });
   it('揽、做、交、过期、换一批', () => {

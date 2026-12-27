@@ -67,8 +67,8 @@ export const seaSonic = (k: Kit, c: C, r0: number, r1: number, col: C3, o: Parti
 export const seaEq = (k: Kit, c: C, r: number, col: C3, tip: C3, o: Partial<D> = {}, n = 40) => k.decal({ x: c.x, y: ground(k, c), z: c.z, sea: !c.under, map: 5, rep: n, r0: r * 0.55, r1: r, ease: 0.3, w0: r * 0.25, w1: r * 0.5, c: col, core: tip, glow: 1, occl: 1, a: 0.95, life: 1.2, fin: 0.05, fout: 0.65, spin: 0.25, ...o });
 /** 一圈均衡器柱从水里顶出来 */
 export function columns(k: Kit, c: C, r: number, n: number, h: number, w: number, lo: C3, hi: C3, o: { t0?: number; life?: number; stagger?: number; band?: number; arc?: number; a0?: number; rate?: number } = {}) {
-  n = Math.max(6, Math.round(n * Math.min(1, k.mulN + 0.25))); const arc = o.arc ?? 6.2832, a0 = o.a0 ?? 0;
-  for (let i = 0; i < n; i++) { const a = a0 + (i / n) * arc, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; k.col({ x, y: c.under ? c.y : c.sea, z, sea: !c.under, w: w * 0.62, h: h * (0.75 + 0.25 * Math.sin(i * 2.4)), lo, hi, yaw: -a, band: i % 4, rate: o.rate ?? 7, t0: (o.t0 ?? 0) + (o.stagger ?? 0) * (i % 2 ? i : n - i) / n, life: o.life ?? 1.1 }); }
+  n = Math.max(6, Math.round(n * Math.min(1, k.mulN + 0.25))); const arc = o.arc ?? 6.2832, a0 = o.a0 ?? 0, V = toCam(c.x, c.y, c.z), vl = Math.hypot(V[0], V[2]) || 1; // 挡在镜头这一侧的柱子压矮，别遮住圈里的戏
+  for (let i = 0; i < n; i++) { const a = a0 + (i / n) * arc, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; k.col({ x, y: c.under ? c.y : c.sea, z, sea: !c.under, w: w * 0.62, h: h * (0.75 + 0.25 * Math.sin(i * 2.4)) * (1 - 0.72 * Math.max(0, Math.min(1, ((Math.cos(a) * V[0] + Math.sin(a) * V[2]) / vl) * 1.6 + 0.1))), lo, hi, yaw: -a, band: i % 4, rate: o.rate ?? 7, t0: (o.t0 ?? 0) + (o.stagger ?? 0) * (i % 2 ? i : n - i) / n, life: o.life ?? 1.1 }); }
 }
 /** 黑胶：立在镜头前或平躺在水上转 */
 export const vinyl = (k: Kit, x: number, y: number, z: number, s: number, label: C3, o: Partial<Q> = {}) => k.emit(1, { ...push(x, y, z, -s * 0.15), tex: TEX.vinyl, s0: s * 0.3, s1: s, ease: -0.2, life: 0.9, glow: 1, occl: 1, c0: label, fin: 0.02, fout: 0.82, spin: 7, rot: rnd() * 6, ...o }, undefined, true);

@@ -64,7 +64,9 @@ export function extras(g: Geo, S: Spec, b: Body | null): void {
     if (k === 2) { for (let j = 0; j < (D === 2 ? 5 : 3); j++) { const d = norm(add(a.n, [rng.range(-0.5, 0.5), 0, rng.range(-0.5, 0.5)])), L = z * rng.range(0.6, 1.25); g.part(MAT.coral, 48, 48, 'sponge' + col); g.tube([root, mad(root, d, L * 0.5), mad(root, d, L), mad(root, d, L * 0.98), mad(root, d, L * 0.6)], (t) => z * (t < 0.6 ? 0.11 + 0.08 * t : t < 0.85 ? 0.12 : 0.07), N3(4, 7, 10), (t) => { g.s = a.s; g.m1 = col; g.m2 = 9; g.m3 = 7; if (t > 0.8) g.kx = 0; }); } return; }
     grow(root, a.n, z * 0.6, z * 0.105, D === 2 ? 2 : D);
   }
-  if (has('streamers')) { // 尾、背、腹各拖几条长纱
+  // 三脚架鱼：两根腹鳍条加一根尾鳍条，细长笔直，撑着自己站在海底
+  if (S.id === 'tripodfish' && b) { const leg = (p: V3, d: V3, s0: number, L: number, ph: number) => { whip(curveTo(p, [d, d, norm(add(d, [0, 0.12, 0.25]))], L, N3(3, 8, 14)), (t) => 0.0068 * (1 - 0.5 * t), s0, [0.012, 0.004, 0], ph, MAT.hair, 'stilt', { m1: 1, sides: N3(3, 5, 6) }); }; for (const sd of [1, -1] as const) { const a = at(0.4, 2.75, sd); leg(a.p, norm([sd * 0.42, -1, -0.12]), a.s, 0.5, sd); } leg([0, at(S.end - 0.01, Math.PI, 1).p[1], S.end - 0.5], norm([0, -1, 0.42]), S.end, 0.46, 2); }
+  else if (has('streamers')) { // 尾、背、腹各拖几条长纱
     type Src = { p: V3; s: number; L: number; f?: { ph: number; fx: number; piv: V3; amp: number; flip: boolean } }; const src: Src[] = [], tv: number[] = [], X = (i: number): V3 => [g.p[i * 3], g.p[i * 3 + 1], g.p[i * 3 + 2]]; let ym = 0;
     // 尾鳍会开合、会摆边：纱的根部认准后缘的一个顶点，照抄它的转轴、相位与摆幅，才不会一游起来就断开
     if (S.plan !== 'horse') for (let i = 0; i < g.count; i++) if (g.a[i * 4 + 1] === TY.fin && g.a[i * 4 + 2] > 0.9 && g.p[i * 3 + 2] > S.end - 0.5 && Math.abs(g.p[i * 3]) < 0.02) { tv.push(i); ym = Math.max(ym, Math.abs(g.p[i * 3 + 1])); }

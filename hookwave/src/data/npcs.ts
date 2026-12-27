@@ -19,7 +19,7 @@ const N: NpcDef[] = [
       { chapter: 6, lines: ['She sang. Three streets complained.', 'That rope burn. Which hand? …Is he thin?'] },
       { chapter: 7, lines: ["It's snowing. It doesn't stay. Don't ask.", "Oil freezes. Light doesn't."] },
       { flag: 'hj_home', lines: ['He eats three bowls.', 'Could light it later now. …No.', 'Both mugs need washing.'] },
-      { chapter: 9, lines: ['No fog up here. It carries.', 'The other keeper came up too. See?'] }, { flag: 'seed_home', lines: ['Dirt went up a bit. Careful.', 'Nothing yet. …Give it time.'] }] },
+      { chapter: 9, lines: ["Light's back on. Habit.", 'No fog up here. It carries.', 'The other keeper came up too. See?'] }, { flag: 'seed_home', lines: ['Dirt went up a bit. Careful.', 'Nothing yet. …Give it time.'] }] },
   { id: 'juno', name: 'Juno', title: 'Tunes Rods and Speakers', home: { region: 'sunny', harbor: 'home' }, moves: [{ flag: 'ch6 !ch7', region: 'neon', harbor: 'allnight' }], panels: ['gear', 'forge', 'school'], face: { skin: '#6E3E28', hat: 'headphones', hair: 'locs', hairColor: '#2A1C1A', cloth: '#D9A02B', accent: '#FF7AC8', top: 'overalls', age: 'mid', extra: ['overalls'], prop: 'tuning fork' }, color: '#7B4DFF',
     idle: ['You walk loud today. Bad night?', 'The rod is wood. The string is string. The noise is you.', "Don't ask me which rod is best. Ask which one is you.", 'You can touch it. You can play it. No sighing near it. It picks things up.', 'Always tune up from below. It works on people too.', "I've never let anybody try that one. …It bites.", 'When your Nana plucked three times, the whole dock went and washed its hands.'],
     idleBy: [

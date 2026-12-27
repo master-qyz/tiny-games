@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { FightEvent, FightState, StatusId } from '../../sim/fight/api';
 import { U } from '../shared';
 import type { FxLoop, FxSystem } from './index';
+import { DROP_OF } from './drops';
 
 /** tip 竿梢、fish 鱼嘴、body 鱼身中心（渲染层算的更准，给了就用）、boat 船头 */
 export interface FightFxOpts { tip?: THREE.Vector3; fish?: THREE.Vector3; body?: THREE.Vector3; boat?: THREE.Vector3; /** 技能 id → 特效 id（ActiveSkill.fx），缺省按前缀推断 */ skillFx?: (id: string) => string | undefined }
@@ -27,7 +28,7 @@ export function createFightFx(fx: FxSystem) {
       case 'hurt': if (e.v >= 3 && e.src !== 'cost' && e.src !== 'debt') fx.play('hurt', tip, { v: 0.35 + Math.min(0.5, e.v * 0.02) }); break; case 'heal': if (e.v >= 3) fx.play('heal', tip, { v: 0.4 }); break;
       case 'song': fx.play('song', fb); break; case 'jump': fx.play('breach', at.y > sy ? at : fb, { v: big(e.size, 0.7) }); break;
       case 'splash': { const y = h(e.x, e.z), q = Math.hypot(e.x - boat.x, e.z - boat.z), v = Math.min(0.6 + q * 0.42, Math.hypot(e.x - F.x, e.z - F.z) < len + 3 ? big(e.size, 0.85) : Math.max(0.15, e.size)); fx.play('splash', new THREE.Vector3(e.x, y, e.z), { v }); /* 贴着船的水花收着点，别漫过甲板 */ if (v > 1.5 && q < 6 + v * 3) fx.lens.hit(Math.min(1, v / 8) * (1 - q / (6 + v * 3))); break; }
-      case 'skill': { const id = o.skillFx?.(e.id) ?? e.id; fx.play(id, /shield/.test(id) ? boat : /beam|trail|chain/.test(id) ? tip : fb, /beam|trail|chain/.test(id) ? { to: at } : {}); break; }
+      case 'skill': { const D = DROP_OF[e.id]; if (D) { fx.play('drop.' + D, fb); fx.lens.hit(0.35); break; } const id = o.skillFx?.(e.id) ?? e.id; fx.play(id, /shield/.test(id) ? boat : /beam|trail|chain/.test(id) ? tip : fb, /beam|trail|chain/.test(id) ? { to: at } : {}); break; }
       case 'fx': { const has = e.x !== undefined && e.z !== undefined, q = has ? new THREE.Vector3(e.x, h(e.x!, e.z!) + (e.y ?? 0), e.z) : /shield/.test(e.id) ? boat.clone() : /beam|trail|chain/.test(e.id) ? tip.clone() : at.clone(); fx.play(e.id, q, { v: e.v ?? 1, to: /beam|trail|chain/.test(e.id) ? at.clone() : undefined }); break; }
       case 'crash': fx.play('crash', e.who === 'boat' ? boat : at, { v: 0.6 + Math.min(1, e.v * 0.1) }); if (e.who === 'boat') fx.lens.hit(0.4); break;
       case 'chain': fx.play('chain', fb); break; case 'baitStolen': fx.play('steal', fb); break; case 'landed': fx.play('landed', fb, { v: e.perfect ? 1.2 : 1 }); break;

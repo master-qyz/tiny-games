@@ -66,6 +66,8 @@ export class Cards {
     const r = this.show(card, (done) => { for (const a of [...acts].sort((a, b) => +!!a.main - +!!b.main)) bar.append(btn(a.label, () => done(a.id), { kind: a === main ? 'main' : 'line', id: a.id, first: a === main, key: a === main ? ['Space', 'A'] : undefined })); return () => { const was = full; if (!full) { full = true; len.textContent = lenText(f.len); slam(); } return was; }; }, 0.4, main.id);
     const fit = () => {
       const W = this.ui.root.clientWidth, H = this.ui.root.clientHeight; cls(card, 'sc2', fitName(name, sp.name, W * (short ? 0.86 : 0.92), H * 0.4) > 1); cls(name, 'acc', /\p{M}/u.test(sp.name.normalize('NFD'))); // 带变音符的大写字母比行高还高，往下让一点，别撞页眉
+      // 右下按钮的宽窄随语言变，说明只用剩下的地方
+      if (!short) card.querySelector<HTMLElement>('.sc-more')!.style.maxWidth = `${bar.offsetLeft - name.parentElement!.querySelector<HTMLElement>('.sc-facts')!.offsetLeft - 32}px`;
       // 手机上数目和按钮同在一排：译文长了就把数目整排缩小，不许钻到按钮底下
       const row = card.querySelector<HTMLElement>('.sc-facts')!, last = row.lastElementChild as HTMLElement, w = last.offsetLeft + last.offsetWidth - row.offsetLeft, room = bar.offsetLeft - row.offsetLeft - 14; row.style.scale = short && w > room ? (room / w).toFixed(3) : '';
     }; this.keep(card, fit, r); requestAnimationFrame(roll); return r;
@@ -87,10 +89,10 @@ export class Cards {
   loss(i: LossInfo): Promise<'retry' | 'again' | 'leave'> {
     const sp = SPECIES_MAP.get(i.fish.sp), W: Record<string, [string, string]> = { snapped: [t('SNAPPED'), t('Too long in the Red. When the line turns red, {give} until it is Sweet again.')], unhooked: [t('SLIPPED'), t('The line went slack. When it swims at you, {reel} fast.')], spooked: [t('SPOOKED'), t('Wait for the float to go all the way under, then {strike}.')], left: [t('GONE|~fish left'), t('There will be another one.')], fled: i.stolen ? [t('STOLEN'), t('When a shadow opens its mouth, {strike}. That hooks the big one.')] : [t('LET GO'), t('The sea is still big.')] }, [word, tip] = W[i.outcome] ?? W.left!;
     const rival = i.events.some((e) => e.k === 'rival'), lost = i.chain.length, tech = i.worst ?? (i.outcome === 'snapped' || i.outcome === 'unhooked' ? this.worst() : null), stam = i.stam ?? this.last.stam, c = i.checkpoint, g = tech ? ghost(tech, i.need ?? this.last.need) : null, icn = tech ? techIcon(tech, { x: 1, y: 0, t: 0 }) : null;
-    const a = live({ pin: false, amp: 0.5, gain: 1.5 }), b = live({ pin: false, amp: 0.5, gain: 1.5 }), big = h('h2.ls-w.hero', null, h('span', null, word)), bar = h('div.ls-bar');
-    const card = h('div.ls', { class: i.outcome }, h('div.ls-back', null, iconBtn('back', t('Back to the boat'), () => this.live?.done('leave'))), h('div.ls-top', null, h('div.ls-l', null, a.el), big, h('div.ls-r', null, b.el)), h('div.ls-mid', null,
+    const a = live({ pin: false, amp: 0.5, gain: 1.5 }), b = live({ pin: false, amp: 0.5, gain: 1.5 }), big = h('h2.ls-w.hero', null, h('span', null, word)), bar = h('div.ls-bar'), mid = h('div.ls-mid'), top = h('div.ls-top', null, h('div.ls-l', null, a.el), big, h('div.ls-r', null, b.el));
+    const card = h('div.ls', { class: i.outcome }, h('div.ls-back', null, iconBtn('back', t('Back to the boat'), () => this.live?.done('leave'))), top, mid, bar); mid.append(...([
       sp && h('div.ls-fish', { class: rival ? 'shot' : '' }, h('div.ls-pic', null, art(this.ui, sp)), h('div.ls-cap', null, h('b.tt', null, sp.name), h('span.n', null, lenText(i.fish.len))), rival && h('p.ls-riv', null, icon('eye'), h('span', null, t('It will remember you. It still has your hook.')))),
-      h('div.ls-why', null, i.outcome === 'snapped' || i.outcome === 'unhooked' ? h('div.ls-st', null, meter(t('{stam} Stamina it had left'), stam, 1, { right: pctText(stam) })) : null, h('div.ls-tip', null, icn && h('div.ls-ic', null, icn), g && g.el, h('p', null, rich(i.tip ?? tip)))), lost > 1 && h('p.ls-ch', null, P(lost, 'A chain of {0} fish got away', 'A chain of {0} fish got away'), h('small', null, t('You keep half the XP')))), bar);
+      h('div.ls-why', null, i.outcome === 'snapped' || i.outcome === 'unhooked' ? h('div.ls-st', null, meter(t('{stam} Stamina it had left'), stam, 1, { right: pctText(stam) })) : null, h('div.ls-tip', null, icn && h('div.ls-ic', null, icn), g && g.el, h('p', null, rich(i.tip ?? tip)))), lost > 1 && h('p.ls-ch', null, P(lost, 'A chain of {0} fish got away', 'A chain of {0} fish got away'), h('small', null, t('You keep half the XP')))] as (HTMLElement | false | undefined)[]).filter((e) => !!e));
     this.audio.play('ui.loss'); setTimeout(() => { a.pluck(0.96, 2); b.pluck(0.04, 2); }, 120); let T0 = 0; this.ticker = (dt) => { T0 += dt; icn?.set({ t: T0 }); g?.tick(T0); };
     const r = this.show(card, (done) => {
       if (c) bar.append(btn(t('Cast again'), () => done('again'), { id: 'again' }), btn(T`Back to Verse ${c.phase}`, () => done('retry'), { kind: 'main', first: true, id: 'retry', key: ['Space', 'A'], note: c.hp === undefined || c.hp >= 0.995 ? undefined : T`{line} Line at ${pctText(c.hp)}` }));
@@ -98,7 +100,9 @@ export class Cards {
       return () => true;
     }, 0.5, c ? 'retry' : 'again') as Promise<'retry' | 'again' | 'leave'>;
     // 译文可能长一倍：大字最多占屏宽七成五，两头总得露出断弦
-    const fit = () => { big.style.fontSize = ''; const w = big.offsetWidth, m = this.el.clientWidth * 0.75; if (w > m) big.style.fontSize = `${(parseFloat(getComputedStyle(big).fontSize) * m) / w}px`; }; this.keep(card, fit, r); return r;
+    const fit = () => { big.style.fontSize = ''; const w = big.offsetWidth, m = this.el.clientWidth * 0.75; if (w > m) big.style.fontSize = `${(parseFloat(getComputedStyle(big).fontSize) * m) / w}px`;
+      // 中间这块夹在大字与按钮之间：放得下就居中，译文长到放不下就整块缩小，不许钻到按钮底下
+      const y = top.offsetTop + top.offsetHeight + 10, room = bar.offsetTop - y - 14, k = Math.min(1, room / Math.max(1, mid.offsetHeight)); mid.style.top = `${Math.round(y + (room - mid.offsetHeight * k) / 2)}px`; mid.style.scale = k < 1 ? k.toFixed(3) : ''; }; this.keep(card, fit, r); return r;
   }
   private ticker: ((dt: number) => void) | null = null;
 

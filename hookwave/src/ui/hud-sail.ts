@@ -38,7 +38,7 @@ export class SailHud {
     this.el.append(h('div.floor'), this.cv, h('div.s-left', null, this.place_, h('div.s-bar', null, h('span', null, this.wx, this.tm), h('span', null, this.windI, this.wind), this.depE, this.holdE), this.obj), this.hint, h('div.s-act', null, this.pr), this.thr);
   }
   place(L: Layout, v: View, set: UiSettings) {
-    this.L = L; this.k = v.k; this.dpr = v.dpr; const side = (v.short ? 262 : 392) * v.k + Math.max(v.safe.l, v.safe.r); this.w = Math.max(200 * v.k, Math.min(640 * v.k, v.w - 2 * side)); /* 右上那排钮占这么宽，罗盘居中，两边都让开 */ this.g = fit(this.cv, this.w, 74 * v.k, v.dpr);
+    this.L = L; this.k = v.k; this.dpr = v.dpr; const side = (v.short ? 262 : few(v.w / v.k) ? 280 : 392) * v.k + Math.max(v.safe.l, v.safe.r); this.w = Math.max(200 * v.k, Math.min(640 * v.k, v.w - 2 * side)); /* 右上那排钮占这么宽，罗盘居中，两边都让开 */ this.g = fit(this.cv, this.w, 74 * v.k, v.dpr);
     cls(this.el, 'touching', L.touch); this.prKey = ''; const s = this.el.style; if (!L.touch) { for (const p of ['--tx', '--ty', '--ax', '--ay']) s.removeProperty(p); return; }
     // 触屏：滑轨和大键由触控层画，这里只把速度挂在滑轨顶上，把次要提示摞在大键上头
     const e = (x: number) => (set.lefty ? x : v.w - x), tr = L.throttle; s.setProperty('--tx', `${e(tr.x + (set.lefty ? -1 : 1) * tr.w / 2)}px`); s.setProperty('--ty', `${v.h - (tr.y - tr.h / 2) + 6}px`); s.setProperty('--ax', `${e(L.act.x + (set.lefty ? -1 : 1) * L.act.r)}px`); s.setProperty('--ay', `${v.h - (L.act.y - L.act.r) + 14}px`);
@@ -77,6 +77,8 @@ const DIR = [t('N|~compass north'), t('NE|~compass'), t('E|~compass east'), t('S
 /** 油门 → 滑轨上的位置（与触控层的滑轨同一条曲线）：下面 24% 是倒车 */
 function railOf(v: number) { return v < 0 ? 0.24 * (1 + v / 0.35) : 0.24 + v * 0.76; }
 
+/** 屏窄就少摆两颗钮（鱼装与图鉴暂停里也有），宽度让给罗盘 */
+const few = (w: number) => w < 1080;
 /** 右上：等级、钱、常用入口 */
 export class Corner {
   readonly el = h('div.corner'); private lv = h('b.n'); private coin = h('b.n'); private pearl = h('b.n'); private pe = h('span', null, gl('pearl'), this.pearl); private info = h('div.k-info', null, h('span.lv', null, this.lv), h('span', null, gl('clam'), this.coin), this.pe); private btns: Record<string, HTMLElement> = {}; private caps: { id: KeyId | null; e: HTMLElement; pad: string }[] = []; private mode = '';
@@ -85,9 +87,10 @@ export class Corner {
     this.el.append(this.info, b);
   }
   setMode(m: string, touch: boolean, short: boolean, tiny = false) {
-    const caps = this.caps.map((c) => (c.id ? keyName(c.id) : 'Esc')), key = m + touch + short + tiny + caps; if (this.mode === key) return; this.mode = key; this.caps.forEach((c, n) => { c.e.firstElementChild!.textContent = caps[n]!; /* 跟着改键走 */ }); const show: Record<string, string[]> = { sail: short ? ['map', 'quest', 'eye', 'pause'] : ['map', 'quest', 'bag', 'dex', 'eye', 'pause'], /* 换装与地图就在左边那列去处里，不摆两遍 */ harbor: ['quest', 'dex', 'pause'], cast: ['eye', 'pause'], fight: tiny ? ['pause'] : ['eye', 'pause'] }, l = show[m] ?? [];
+    const caps = this.caps.map((c) => (c.id ? keyName(c.id) : 'Esc')), slim = short || few(innerWidth / this.rem()), key = m + touch + short + slim + tiny + caps; if (this.mode === key) return; this.mode = key; this.caps.forEach((c, n) => { c.e.firstElementChild!.textContent = caps[n]!; /* 跟着改键走 */ }); const show: Record<string, string[]> = { sail: slim ? ['map', 'quest', 'eye', 'pause'] : ['map', 'quest', 'bag', 'dex', 'eye', 'pause'], /* 换装与地图就在左边那列去处里，不摆两遍 */ harbor: ['quest', 'dex', 'pause'], cast: ['eye', 'pause'], fight: tiny ? ['pause'] : ['eye', 'pause'] }, l = show[m] ?? [];
     for (const k in this.btns) cls(this.btns[k]!, 'off', !l.includes(k)); cls(this.info, 'on', (m === 'sail' && !short) || m === 'harbor'); cls(this.el, 'on', l.length > 0);
   }
+  private rem() { return (parseFloat(getComputedStyle(document.documentElement).fontSize) || 10) / 10; }
   tick() { const s = this.progress.s; txt(this.lv, T`LV ${s.lv}`); txt(this.coin, num(s.coin)); txt(this.pearl, num(s.pearl)); cls(this.pe, 'on', s.pearl > 0); }
   badge(id: string, on: boolean) { const e = this.btns[id]; if (!e) return; const d = e.querySelector('i.dot'); if (on && !d) e.append(h('i.dot')); else if (!on) d?.remove(); }
 }
