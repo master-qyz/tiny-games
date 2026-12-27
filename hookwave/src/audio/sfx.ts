@@ -54,6 +54,8 @@ export const recipeOf = (id: string): Rec[] | undefined => R[(AL[id as SfxId] ??
 export const recipeSamples = (ids: readonly string[]) => [...new Set(ids.flatMap((i) => (recipeOf(i) ?? []).flatMap((r) => (r.s ? [r.s] : []))))];
 /** 同一声的替身，免得每次都一样 */
 const VAR: Record<string, string> = { gull: 'gull2', whale: 'whale2', iceCrack: 'iceCrack2', roar: 'roarS', creakA: 'creakB' };
+/** 离线量过响度后的校齐：界面别太小，庆祝别盖过歌 */
+const GAIN: Partial<Record<SfxId, number>> = { 'judge.miss': 0.7, 'gain.level': 0.8, 'land.big': 0.8, stage: 0.85, 'chain.link': 0.8, 'ui.page': 1.6, 'ui.tick': 1.4, 'ui.count': 1.4, 'ui.type': 1.3, 'ui.move': 1.3, 'ui.toast.info': 1.4, 'cast.windup': 1.4, 'cast.reset': 1.4, 'line.creak': 1.3, 'status.chill': 1.4, 'bell.temple': 1.4 };
 const LOUD = new Set<SfxId>(['break', 'stage', 'skill.ult', 'line.snap', 'giant.roar', 'giant.phase', 'title.hit', 'isle.rise', 'atlas.call', 'crescendo.cry', 'gain.level', 'land.big', 'thunder.near', 'gadget.mine', 'region', 'chapter', 'gain.soul', 'giant.eye', 'quest.done']);
 export class Sfx {
   private last = new Map<string, number>(); private rnd = new Rand(77); missing: string[] = [];
@@ -63,7 +65,7 @@ export class Sfx {
   private parts(id: string): [string, string] | null { const [a, b] = id.split('.'); return (FX_ELEM as readonly string[]).includes(a!) && (FX_FORM as readonly string[]).includes(b ?? '') ? [a!, b!] : null; }
   /** up：乐音整体上移几个音级（连段越高，音越往上爬） */
   play(id0: string, o: { v?: number; pan?: number; rate?: number; delay?: number; at?: number; up?: number; lp?: number; pr?: number } = {}): boolean {
-    const id: string = AL[id0 as SfxId] ?? id0; let rec = R[id as SfxId], v = o.v ?? 1, rate = o.rate ?? 1; const now = this.g.now, t0 = Math.max(now, o.at ?? now) + (o.delay ?? 0), reps: [number, number, number][] = [[0, 1, 1]];
+    const id: string = AL[id0 as SfxId] ?? id0; let rec = R[id as SfxId], v = (o.v ?? 1) * (GAIN[id as SfxId] ?? 1), rate = o.rate ?? 1; const now = this.g.now, t0 = Math.max(now, o.at ?? now) + (o.delay ?? 0), reps: [number, number, number][] = [[0, 1, 1]];
     if (!rec) {
       const p = this.parts(id); if (p) { rec = R[('skill.' + p[0]) as SfxId]!; const f = FORM[p[1]]!; v *= f.v; rate *= f.r; if (f.rep) reps.splice(0, 1, ...f.rep); if (f.x) rec = [...rec, ...f.x]; }
       else if (/^note\.[0-4]$/.test(id)) rec = [M('mar', Number(id[5]) + 5, 0.8, 0, 0.6, { w: 0.35, y: 0.2 })]; else { if (!this.missing.includes(id)) this.missing.push(id); return false; }

@@ -42,6 +42,7 @@ export function hooks(list: { id: string; name: string; badge?: boolean }[], pic
   const place = (now: boolean) => { const u = mid(cur); s.hook(u, now); return u; };
   const go = (id: string, first = false) => { if (id === cur && !first) return; const was = mid(cur); cur = id; bs.forEach((b, k) => { cls(b, 'on', k === id); b.setAttribute('aria-selected', String(k === id)); }); const u = place(first); if (!first && u !== null) { s.pluck(was ?? u, 0.8); s.pluck(u, 1); bs.get(id)!.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } pick(id); };
   for (const x of list) { const b = h('button.hook', { 'data-f': 'tab-' + x.id, role: 'tab', onclick: () => go(x.id) }, h('span', null, x.name, x.badge && h('i.dot'))); bs.set(x.id, b); el.append(b); }
+  el.addEventListener('scroll', () => place(true), { passive: true });
   return { el, string: s, get cur() { return cur; }, go, place, shift(d: number) { if (list.length < 2) return false; const i = list.findIndex((x) => x.id === cur); go(list[(i + d + list.length) % list.length]!.id); return true; }, start() { const id = at ?? list[0]?.id; if (id) go(id, true); } };
 }
 
@@ -63,8 +64,8 @@ export class Panels {
     title.append(sub); sub.hidden = true;
     const head = h('header.p-head', null, iconBtn('back', t('Back|~menu'), () => this.close()), title, slot, wal), bot = h('footer.p-bot', null, keys, foot), el = h('section.panel', { role: 'dialog', 'data-panel': id }, body, h('div.p-top', null, head, line), bot);
     const nav = new Nav(el, () => this.audio.play('ui.move')); let view: PanelView = {}, tabs: ReturnType<typeof hooks> | null = null;
-    /** 页签挤不下就另起一行；算完把页头、底栏的高度写成变量给铺满屏的面板用 */
-    const place = () => { if (!el.isConnected) return; el.classList.remove('tabs2'); if (tabs && (view.size === 'side' || slot.scrollWidth > slot.clientWidth + 2)) el.classList.add('tabs2'); el.style.setProperty('--pt', `${line.offsetTop + line.offsetHeight / 2 + (line.parentElement?.offsetTop ?? 0)}px`); el.style.setProperty('--pb', `${bot.offsetHeight}px`); tabs?.place(true); };
+    /** 页签挤不下先收紧一档，还不行就另起一行；算完把页头、底栏的高度写成变量给铺满屏的面板用 */
+    const place = () => { if (!el.isConnected) return; el.classList.remove('tabs2', 'tabs-t'); const over = () => tabs!.el.scrollWidth > tabs!.el.clientWidth + 1; if (tabs && over()) { el.classList.add('tabs-t'); if (over()) el.classList.replace('tabs-t', 'tabs2'); } el.style.setProperty('--pt', `${line.offsetTop + line.offsetHeight / 2 + (line.parentElement?.offsetTop ?? 0)}px`); el.style.setProperty('--pb', `${bot.offsetHeight}px`); tabs?.place(true); };
     const c: PanelCtx = {
       ui: this.ui, progress: this.progress, audio: this.audio, arg, body, foot, root: el, string: s,
       title: (a, b) => { big.textContent = a; sub.hidden = !b; sub.replaceChildren(...rich(b ?? '')); },

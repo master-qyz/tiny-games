@@ -8,4 +8,6 @@
 - 积云重写（平底、菜花顶、银边）、天边五座塔云、云影写入 `U.uCloudSh / uCloudShMap`（引擎或自写材质用 `cloudShade(wp)`）。
 - 闪电一次只亮一下，走 `final.askFlash()`；云里片闪只亮一小团。彩虹、火山灰云带已接进天穹。
 
-**下一步**：逐海看图校色、雨雾雪灰、云影强度、合景验收。
+**看过图**：九海 HERO 合景（mid）一轮，全部可用；`python3 tools/look.py` 除 voltage 彩度差一点外过线，已再调。
+**正在做**：雨 / 雾 / 雪 / 灰 / 夜的合景校色，high、low、ipad 各一张。
+**守门**：`npx vitest run tests/sky.test.ts`（天顶天边 ΔE、昼夜连续、灰卡锚点）。final.ts 曲线一改这里先红，重跑 `npx tsx dev/sky.cal.ts --write`。

@@ -19,23 +19,23 @@ void main() {
   vec3 g = vec3(0.0, 0.0, texture2D(tD, b * px).r); for (int i = 0; i < 4; i++) { vec2 o = vec2((i & 1) == 0 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0); float d = texture2D(tD, (b + o) * px).r; if (d < g.z) g = vec3(o, d); }
   float z = g.z, re = clamp(texture2D(tM, (b + g.xy) * px).a, 0.0, 1.0);
   // 主体（玩家的船连同船上的人）跟着镜头走，按静物找历史会全错：落在它包围球里、又不是水的像素改用它自己的上一帧位姿
-  vec4 c4 = vec4(vUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0), lp = uLoc * c4; bool own = uHero.w > 0.0 && distance(lp.xyz / lp.w, uHero.xyz) < uHero.w && (re < 0.2 || re > 0.42) && re < 0.8; if (own) re *= 0.5;
-  // 历史靠不住的地方只能靠这一帧，核放宽些：宁可软一点，不要锯齿
-  float k = mix(2.29 * mix(1.0, (uOut.x / uIn.x) * (uOut.x / uIn.x), 0.6), 1.15, re * re);
-  vec3 s = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hi = vec3(-9.0); float w = 0.0, peak = 0.0;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 q = b + vec2(x, y), d = q - p; vec3 c = enc(texture2D(tC, q * px).rgb); float a = exp(-k * dot(d, d)); s += c * a; w += a; peak = max(peak, a); m1 += c; m2 += c * c; lo = min(lo, c); hi = max(hi, c); }
-  s /= w; m1 /= 9.0; vec3 sd = sqrt(max(m2 / 9.0 - m1 * m1, 0.0));
-  vec4 h4 = own ? uReH * c4 : uRe * c4; vec2 u = h4.xy / h4.w * 0.5 + 0.5; float n = 0.0; vec3 h = s;
+  vec4 c4 = vec4(vUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0), lp = uLoc * c4; bool own = uHero.w > 0.0 && distance(lp.xyz / lp.w, uHero.xyz) < uHero.w && (re < 0.2 || re > 0.42) && re < 0.8;
+  if (own) re *= 0.4;
+  // 同时攒两份：窄核锐利，但只有历史接得上时才能用（一个输出像素不是每帧都有样本落在近旁）；宽核软一点，历史断掉的地方靠它，否则会织出网格
+  float kN = 2.29 * mix(1.0, (uOut.x / uIn.x) * (uOut.x / uIn.x), 0.6), wN = 0.0, wW = 0.0, peak = 0.0; vec3 sN = vec3(0.0), sW = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hi = vec3(-9.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 q = b + vec2(x, y), d = q - p; vec3 c = enc(texture2D(tC, q * px).rgb); float dd = dot(d, d), a = exp(-kN * dd), w = exp(-1.1 * dd); sN += c * a; wN += a; sW += c * w; wW += w; peak = max(peak, a); m1 += c; m2 += c * c; lo = min(lo, c); hi = max(hi, c); }
+  sN /= wN; sW /= wW; m1 /= 9.0; vec3 sd = sqrt(max(m2 / 9.0 - m1 * m1, 0.0));
+  vec4 h4 = own ? uReH * c4 : uRe * c4; vec2 u = h4.xy / h4.w * 0.5 + 0.5; float n = 0.0, bad = 0.0; vec3 h = sW;
   if (uFresh < 0.5 && h4.w > 0.0 && all(greaterThan(u, vec2(0.0))) && all(lessThan(u, vec2(1.0)))) {
     // 五抽头 Catmull-Rom：双线性取历史会一帧比一帧糊
     vec2 o = 1.0 / uOut, sp = u * uOut, t1 = floor(sp - 0.5) + 0.5, f = sp - t1, w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2, t0 = (t1 - 1.0) * o, t3 = (t1 + 2.0) * o, tc = (t1 + w2 / w12) * o;
     vec4 c0 = texture2D(tH, vec2(tc.x, t0.y)), c1 = texture2D(tH, vec2(t0.x, tc.y)), c2 = texture2D(tH, tc), c3 = texture2D(tH, vec2(t3.x, tc.y)), c4 = texture2D(tH, vec2(tc.x, t3.y)); float g0 = w12.x * w0.y, g1 = w0.x * w12.y, g2 = w12.x * w12.y, g3 = w3.x * w12.y, g4 = w12.x * w3.y;
     h = enc((c0.rgb * g0 + c1.rgb * g1 + c2.rgb * g2 + c3.rgb * g3 + c4.rgb * g4) / (g0 + g1 + g2 + g3 + g4)); n = c2.a * 16.0;
-    vec3 e = max(sd * mix(1.0, 0.75, re), 1e-4), cl = clamp(m1, lo, hi), d = h - cl, a = abs(d / e); float q = max(a.x, max(a.y, a.z)); if (q > 1.0) { h = cl + d / q; n *= 0.75; } // 夹得动说明历史不可信，让它快点换新
+    vec3 e = max(sd * mix(1.0, 0.75, re), 1e-4), cl = clamp(m1, lo, hi), d = h - cl, a = abs(d / e); float q = max(a.x, max(a.y, a.z)); if (q > 1.0) { h = cl + d * mix(1.0 / q, 1.0, 0.3 * (1.0 - smoothstep(0.0, 0.1, re))); n *= 0.75; bad = smoothstep(1.0, 3.0, q); } /* 静物留三成不夹：比像素还细的桅索才不会时有时无，露出背景的残影也只多活两帧 */ // 夹得动说明历史不可信，让它快点换新
   }
   // n 是攒了几帧：刚露出来的地方先快后慢地收敛，不会一上来就只信一成
-  float keep = min(mix(0.90, 0.35, re), n / (n + 1.0)), cur = (1.0 - keep) * mix(1.0, clamp(peak * 1.2, 0.25, 1.0), keep);
-  vec3 c = dec(mix(h, s, cur)); if (!(c.r + c.g + c.b < 1e5)) c = vec3(0.0);
+  float keep = min(mix(0.90, 0.35, re), n / (n + 1.0)), sure = smoothstep(0.6, 0.88, keep) * (1.0 - 0.7 * bad); vec3 s = mix(sW, sN, sure);
+  vec3 c = dec(mix(h, s, (1.0 - keep) * mix(1.0, clamp(peak * 1.2, 0.25, 1.0), sure))); if (!(c.r + c.g + c.b < 1e5)) c = vec3(0.0);
   gl_FragColor = vec4(c, min(n + 1.0, 16.0) / 16.0);
 }`;
 /** AMD 的稳健对比自适应锐化：五点十字，靠邻域极值把锐化量夹在不出白边的范围内 */

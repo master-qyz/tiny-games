@@ -11,7 +11,7 @@ import { live, loader } from './string';
 import { Nav, OK_KEYS, BACK_KEYS } from './dom-nav';
 import './toast.css';
 type Kind = NonNullable<Parameters<UiApi['toast']>[1]>; type BKind = NonNullable<Parameters<UiApi['banner']>[2]>;
-const ICON: Record<Kind, string> = { info: 'fish', good: 'check', bad: 'close', gold: 'star', quest: 'quest' }, HOLD: Record<BKind, number> = { region: 3.4, giant: 2.6, lord: 2.4, chapter: 3.4, chain: 1.5, soul: 2.6 };
+const ICON: Record<Kind, string> = { info: 'fish', good: 'check', bad: 'close', gold: 'star', quest: 'quest' }, HOLD: Record<BKind, number> = { region: 3.4, giant: 2.1, lord: 1.9, chapter: 3.4, chain: 1.5, soul: 2.6 };
 const LABEL: Partial<Record<BKind, string>> = { giant: t('TITAN|~nameplate'), lord: t('HEADLINER|~nameplate'), soul: t('NEW SAMPLE'), chapter: t('CHAPTER|~label') };
 /** 放映多久才读得完：按字数，中日韩一个字顶拉丁三个 */
 const readTime = (s: string) => { const c = Array.from(s), wide = c.filter((x) => x > '\u2e80').length; return (c.length - wide) * 0.052 + wide * 0.15; };

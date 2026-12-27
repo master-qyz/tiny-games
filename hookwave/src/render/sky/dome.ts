@@ -28,10 +28,10 @@ vec3 aurora(vec3 d, float jit) {
 }`;
 
 const GLSL_DOME = /* glsl */ `
-uniform sampler2D tGal, tMoon, tAur; uniform float uFlash; uniform mat3 uGalRot; uniform vec4 uMoon, uSunD; uniform vec3 uMoonX, uMoonY, uMoonL, uMoonC, uDisk, uGlow, uFlashDir, uFlashCol; uniform float uMilky, uRainFar, uTime, uClear; uniform vec4 uBow, uSheet, uAshB; uniform vec4 uMet, uMet2;
+uniform sampler2D tGal, tMoon, tAur; uniform float uFlash; uniform mat3 uGalRot; uniform vec4 uMoon, uSunD; uniform vec3 uMoonX, uMoonY, uMoonL, uMoonC, uDisk, uGlow, uFlashDir, uFlashCol; uniform float uMilky, uRainFar, uTime, uClear; uniform vec4 uBow, uSheet, uAshB, uGalT; uniform vec4 uMet, uMet2;
 ${GLSL_ATMOS} ${GLSL_PANO} ${GLSL_SKYLUT} ${GLSL_CLOUDMAP}
 vec3 galaxy(vec3 d, float bias) { vec3 g = uGalRot * d; float b = asin(clamp(g.y, -1.0, 1.0)); if (abs(b) > 0.785) return vec3(0.0); vec2 uv = vec2(atan(g.z, g.x) * 0.15915494 + 0.5, b * 0.63661977 + 0.5);
-  vec3 c = textureLod(tGal, uv, bias).rgb; c *= c; return c * 2.38; }
+  vec3 c = textureLod(tGal, uv, bias).rgb; c *= c; return mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))), uGalT.w) * uGalT.rgb * 2.38; }
 /** 返回无云天空；disk 为日月直视亮度，需再乘云的透射率 */
 vec3 clearSky(vec3 d, float galLod, out vec3 disk) {
   vec3 dd = vec3(d.x, max(d.y, 0.0), d.z); vec3 c = skyLut(dd); disk = vec3(0.0); float cs = dot(d, uSunD.xyz), hz = smoothstep(-0.012, 0.004, d.y);

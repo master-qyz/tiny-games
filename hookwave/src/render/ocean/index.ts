@@ -80,7 +80,7 @@ export function createOcean(engine: Engine): OceanApi & OceanDebug {
       const T = TUNE[env.region], K = 1 / T.lit; cym.update(f.dt); own.uShal.value.set(T.shal[0] * K, T.shal[1] * K, T.shal[2] * K); own.uDeep.value.set(T.deep[0] * K, T.deep[1] * K, T.deep[2] * K); own.uSss.value.set(...T.sss); own.uRamp.value.set(T.ramp[0], T.ramp[1], T.refl, 0);
       U.uAbsorb.value.set(...T.absorb); U.uClarity.value = look.clarity; if (look.cloudSea) U.uScatter.value.set(...look.scatter); else { const p = f.camera.position, d = clamp((cpu.depthAt(p.x, p.z) - T.ramp[0]) / (T.ramp[1] - T.ramp[0]), 0, 1); bedCam = bedCam < 0 ? d : damp(bedCam, d, 0.8, f.dt); const m = (i: 0 | 1 | 2) => (T.shal[i] * 0.36 + (T.deep[i] * 0.42 - T.shal[i] * 0.36) * bedCam) * K; U.uScatter.value.set(m(0), m(1), m(2)); }
       const sc = U.uSunCol.value, sun = clamp((Math.max(sc.x, sc.y) / 2.6) * smooth(0.02, 0.4, U.uSunDir.value.y)); U.uCausticsAmt.value = g.caust && !look.cloudSea ? sun * (1 - env.rain * 0.7) : 0;
-      own.uRain.value = env.rain; own.uPanoOn.value = U.uSkyPano.value ? 1 : 0; own.uSea.value.y = mir; own.uSea.value.z = wind; own.uSea.value.w = 1 - 0.85 * smooth(0.6, 1, env.cloud); const w = own.uWnd.value; w.x = -Math.sin(dir); w.y = -Math.cos(dir); w.z += w.x * wind * f.dt * 0.35; w.w += w.y * wind * f.dt * 0.35;
+      own.uRain.value = env.rain; own.uPanoOn.value = U.uSkyPano.value ? 1 : 0; own.uSea.value.y = mir; engine.planar.on = visible && mir > 0.5 ? 1 : 0; engine.planar.max = g.q.level === 'mid' ? 26 : 60; /* 中档的三角形预算不够把整座岛再画一遍 */ own.uSea.value.z = wind; own.uSea.value.w = 1 - 0.85 * smooth(0.6, 1, env.cloud); const w = own.uWnd.value; w.x = -Math.sin(dir); w.y = -Math.cos(dir); w.z += w.x * wind * f.dt * 0.35; w.w += w.y * wind * f.dt * 0.35;
       const icy = env.region === 'aurora'; g.fl.on = visible && icy; if (look.cloudSea || icy) { if (!boat?.parent) boat = engine.scene.getObjectByName('boat') ?? null; const h = api.hull, b = boat?.position; if (h) own.uHull.value.set(h.x, h.z, h.r, 1); else if (b && boat!.visible) own.uHull.value.set(b.x, b.z, 4.2, 1); else own.uHull.value.w = 0; }
       g.ex.weed.visible = visible && env.region === 'rustwater'; g.ex.spray.visible = visible && wind > 11 && !look.cloudSea;
       if (look.glow) own.uGlow.value.set(...look.glow); else own.uGlow.value.set(0, 0, 0); g.fields.glow = look.glow ? 1 : 0; own.uKind.value.set(env.region === 'rustwater' ? 1 : 0, env.region === 'ember' ? 1 : 0, mir > 0.5 && !U.uSkyPano.value ? U.uNight.value : 0, 0);
@@ -88,11 +88,11 @@ export function createOcean(engine: Engine): OceanApi & OceanDebug {
     heightAt: (x, z) => cpu.heightAt(x, z),
     sample(x, z, out: WaveSample) { const e = 0.6, h = cpu.heightAt(x, z), a = (cpu.heightAt(x + e, z) - h) / e, b = (cpu.heightAt(x, z + e) - h) / e, l = 1 / Math.hypot(a, 1, b); out.h = h; out.nx = -a * l; out.ny = l; out.nz = -b * l; return out; },
     disturb(x, z, rr, s) { g.fields.disturb(x, z, rr, s); }, foam(x, z, rr, a) { g.fields.foam(x, z, rr, a); }, ice(x, z, rr, a) { g.fields.ice(x, z, rr, a); },
-    setVisible(v) { visible = mesh.visible = v; if (!v) { g.under.motes.visible = g.ex.weed.visible = g.ex.spray.visible = g.fl.on = false; U.uUnder.value = 0; U.uCausticsAmt.value = 0; } },
+    setVisible(v) { visible = mesh.visible = v; if (!v) { g.under.motes.visible = g.ex.weed.visible = g.ex.spray.visible = g.fl.on = false; engine.planar.on = 0; U.uUnder.value = 0; U.uCausticsAmt.value = 0; } },
     probe(cx = 0, cz = 0, span = 300) { const pts: [number, number][] = [], n = 8; for (let i = 0; i < 64; i++) pts.push([cx + ((i % n) / (n - 1) - 0.5) * span + ((i * 37) % 11), cz + (Math.floor(i / n) / (n - 1) - 0.5) * span + ((i * 53) % 13)]);
       const a = g.under.probe(pts); let s = 0, m = 0, lo = 1e9, hi = -1e9; pts.forEach((p, i) => { const h = cpu.heightAt(p[0], p[1]), d = Math.abs(h - a[i]!); s += d * d; m = Math.max(m, d); lo = Math.min(lo, a[i]!); hi = Math.max(hi, a[i]!); }); return { rms: Math.sqrt(s / 64), max: m, range: hi - lo }; },
     parts: () => ({ caust: g.caust?.rt ?? null, foam: foamT }),
-    dispose() { for (const o of offs) o(); engine.scene.remove(mesh); drop(g); foamT.dispose(); cloudT?.dispose(); gpu.dispose(); },
+    dispose() { engine.planar.on = 0; for (const o of offs) o(); engine.scene.remove(mesh); drop(g); foamT.dispose(); cloudT?.dispose(); gpu.dispose(); },
   };
   return api;
 }

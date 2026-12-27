@@ -54,14 +54,14 @@ vec4 cymatics(vec2 p, float foot, float beat, out vec2 g) {
     vec4 B = uCymB[i], C = uCymC[i], D = uCymD[i], E = uCymE[i]; float e = max(foot, 0.02), r = l / R;
     float f = cymField(q, A, B, C, D, E); vec2 d = vec2(cymField(q + vec2(e, 0.0), A, B, C, D, E) - f, cymField(q + vec2(0.0, e), A, B, C, D, E) - f) / e; float gl = max(length(d), 1e-3);
     float dist = abs(f - floor(f + 0.5)) / gl, wd = B.x < 0.5 ? 0.028 : B.x < 1.5 ? 0.06 : 0.1, aa = max(foot * 0.75, 0.012);
-    float line = (1.0 - smoothstep(max(0.0, wd - aa), wd + aa, dist)) * min(1.0, wd * 2.4 / max(foot, 1e-3)), glow = exp(-dist / (wd * 5.0)) * 0.3, w; vec3 c = mix(C.rgb, D.rgb, smoothstep(0.35, 1.0, r));
+    float line = (1.0 - smoothstep(max(0.0, wd - aa), wd + aa, dist)) * min(1.0, wd * 2.4 / max(foot, 1e-3)), glow = exp(-dist / (wd * 5.0)) * 0.3, fill = 0.0, w; vec3 c = mix(C.rgb, D.rgb, smoothstep(0.35, 1.0, r));
     if (B.x < 0.5) { w = (1.0 - smoothstep(0.5, 1.0, r)) * smoothstep(0.0, 0.06, r); w *= 0.72 + 0.4 * sin(l * 2.2 - B.w * 6.2831853); } // 一层亮度波顺着图案往外走
     else if (B.x < 1.5) { float u = f; w = smoothstep(-3.4, 0.0, u) * (1.0 - smoothstep(0.05, 0.6, u)); glow *= 1.6; }
     else { float S = cymPetal(atan(q.y, q.x + 1e-5) + C.w * r + B.w * 0.25, B.y, D.w, E.x, E.y), open = B.w, c1 = r / S; w = (1.0 - smoothstep(1.005, 1.03, c1 + (1.0 - open))) * smoothstep(0.02, 0.07, r); w *= 0.62 + 0.38 * cos((r - open * 1.6) * 9.0); // 从花心往外依次点亮
-      glow += 0.16 * smoothstep(0.55, 1.0, c1) + 0.08;
+      fill = 0.17 * smoothstep(0.45, 1.0, c1) + 0.06;
       if (E.z > 0.5) { float s = 6.2831853 / E.z, a = atan(q.y, q.x + 1e-5) + s * 0.5, m = a - s * floor(a / s) - s * 0.5; vec2 k = l * vec2(cos(m), sin(m)) - vec2(R * 0.74, 0.0); float dk = abs(length(k) - R * 0.055); line = max(line * smoothstep(R * 0.06, R * 0.075, length(k)), 1.0 - smoothstep(max(0.0, wd - aa), wd + aa, dk)); }
       if (E.w > 0.01) { vec2 u = q * 0.42, m = abs(fract(u) - 0.5); float mesh = 1.0 - smoothstep(0.02, 0.02 + foot * 0.42 + 0.01, 0.5 - max(m.x, m.y)); line = max(line, mesh * 0.55 * E.w * (1.0 - smoothstep(0.5, 0.56, r))); } }
-    w *= A.w * (0.85 + 0.3 * beat); g -= sin(f * 6.2831853) * d * w * (B.x < 0.5 ? 0.024 : 0.045) / max(1.0, gl * 0.35) * (1.0 - smoothstep(0.15, 0.8, foot * gl)); o += vec4(c * (line + glow), line) * w; }
+    w *= A.w * (0.85 + 0.3 * beat); g -= sin(f * 6.2831853) * d * w * (B.x < 0.5 ? 0.024 : 0.045) / max(1.0, gl * 0.35) * (1.0 - smoothstep(0.15, 0.8, foot * gl)); o += vec4(c * (line + glow) + C.rgb * fill, line) * w; }
   o.a = min(o.a, 1.0); return o; }`;
 
 export class Cymatics {

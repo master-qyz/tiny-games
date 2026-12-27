@@ -40,9 +40,17 @@ export async function launch({ url = 'index.html', w = 960, h = 540, dpr = 1, mo
   const note = (t) => { const k = /ERROR: [^\n]*/.exec(t), at = /ERROR: \d+:(\d+)/.exec(t), src = at ? t.split('\n').find((l) => l.trimStart().startsWith('> ' + at[1] + ':')) ?? '' : '', m = k ? 'shader: ' + (/Material Name: *(\S*)/.exec(t)?.[1] ?? '') + ' ' + (t.match(/ERROR: [^\n]*/g) ?? []).slice(0, 4).join(' | ').slice(0, 700) + ' @ ' + src.trim().slice(0, 300) : t.slice(0, 700); if (!errors.includes(m)) errors.push(m); };
   page.on('pageerror', (e) => note('pageerror: ' + (e.stack || e.message)));
   page.on('console', (m) => { const t = m.text(); if (/GL_CLOSE_PATH_NV|GPU stall/.test(t)) return; if (m.type() === 'error' || /THREE\.|WebGL|shader/i.test(t)) note(m.type() + ': ' + t); else logs.push(t.slice(0, 400)); });
+  let broken = ''; page.on('response', (r) => { if (r.status() >= 500) broken ||= r.url().replace(base, ''); }); page.on('pageerror', (e) => { if (/does not provide an export|Failed to fetch dynamically|SyntaxError/.test(e.stack || e.message)) broken ||= e.message; });
   const g = {
     page, errors, logs, browser, base, server,
-    async open(u, r = ready) { await page.goto(base + u + (u.includes('?') ? '&' : '?') + 'shot=1', { waitUntil: 'domcontentloaded' }); if (r) await page.waitForFunction(() => globalThis.__ready || globalThis.__fail, null, { timeout: wait }); },
+    async open(u, r = ready) {
+      // 同事可能正改到一半：模块加载失败（500 或缺导出）就等一会儿再试，别白排一次队
+      for (let k = 0; ; k++) {
+        broken = ''; await page.goto(base + u + (u.includes('?') ? '&' : '?') + 'shot=1', { waitUntil: 'domcontentloaded' }); if (!r) return;
+        const t0 = Date.now(); for (;;) { if (await page.evaluate(() => !!(globalThis.__ready || globalThis.__fail))) return; if (broken) break; if (Date.now() - t0 > wait) throw new Error('等不到 __ready：' + u + '\n' + errors.join('\n').slice(0, 1500)); await sleep(250); }
+        if (k >= 8) throw new Error('页面加载不起来：' + broken); console.log('工作树正被改动，15 秒后重试：' + broken.slice(0, 160)); errors.length = 0; await sleep(15e3);
+      }
+    },
     async shot(path) { const p = resolve(ROOT, path); mkdirSync(dirname(p), { recursive: true }); await page.screenshot({ path: p, timeout: wait }); return p; },
     async close() { await browser.close(); await server.close(); (await import('node:fs')).rmSync(server.config.cacheDir, { recursive: true, force: true }); unlock(); },
   };

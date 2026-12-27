@@ -50,7 +50,7 @@ export function createSky(engine: Engine): SkyView {
   const u = {
     ...lut, ...clouds.out, tW: { value: clouds.noise2 }, tGal: { value: night.galaxy.texture }, tMoon: { value: night.moon.texture }, tAur: { value: null as THREE.Texture | null }, uAurPx: { value: new THREE.Vector2() }, uAur: { value: new THREE.Vector4() }, uAurS: { value: 0 },
     uGalRot: { value: new THREE.Matrix3() }, uStarRot: { value: new THREE.Matrix3() }, uMoon: { value: new THREE.Vector4(0, 1, 0, 0) }, uSunD: { value: new THREE.Vector4(0, 1, 0, 0.0115) }, uMoonX: V(), uMoonY: V(), uMoonL: V(), uMoonC: V(), uDisk: V(), uGlow: V(),
-    uFlashDir: V(), uFlashCol: { value: new THREE.Vector3(0.50, 0.80, 1.0) }, uBow: { value: new THREE.Vector4() }, uSheet: { value: new THREE.Vector4() }, uAshB: { value: new THREE.Vector4() }, uMilky: { value: 0 }, uRainFar: { value: 0 }, uClear: { value: 1 }, uMet: { value: new THREE.Vector4() }, uMet2: { value: new THREE.Vector4() }, uStars: { value: 0 }, uPano: { value: 0 },
+    uFlashDir: V(), uFlashCol: { value: new THREE.Vector3(0.50, 0.80, 1.0) }, uBow: { value: new THREE.Vector4() }, uSheet: { value: new THREE.Vector4() }, uAshB: { value: new THREE.Vector4() }, uGalT: { value: new THREE.Vector4(1, 1, 1, 0) }, uMilky: { value: 0 }, uRainFar: { value: 0 }, uClear: { value: 1 }, uMet: { value: new THREE.Vector4() }, uMet2: { value: new THREE.Vector4() }, uStars: { value: 0 }, uPano: { value: 0 },
   };
   const dome = createDome(u as Shared); engine.scene.add(dome.mesh);
   const stars = new THREE.Mesh(starGeometry(), starMaterial(u as Shared)), starGeo = stars.geometry as THREE.InstancedBufferGeometry; stars.frustumCulled = false; stars.renderOrder = -1000; stars.matrixAutoUpdate = false; engine.scene.add(stars);
@@ -101,7 +101,7 @@ export function createSky(engine: Engine): SkyView {
     // 暗部用天光色，且比天本身更艳一点：灰的暗部是云最显脏的地方
     toV(cl.ambTop, L.zenith).lerp(toV(a3, L.amb), 0.5).multiplyScalar(lerp(1.15, 0.95, oc)); toV(cl.ambBot, L.amb).lerp(toV(a3, L.horizon), 0.30).multiplyScalar(lerp(1.0, 0.42, oc));
     const sd = W.shade; if (sd) { const k = 1 - 0.6 * oc, la = lumV(cl.ambBot), lb = lumV(cl.ambTop); cl.ambBot.lerp(toV(a3, sd).multiplyScalar(la / Math.max(1e-4, lum(sd))), 0.7 * k); cl.ambTop.lerp(toV(a3, sd).multiplyScalar(lb / Math.max(1e-4, lum(sd))), 0.5 * k); }
-    if (!look.cloudColor) cl.tint.setScalar(1); else { toV(cl.tint, look.cloudColor); cl.tint.multiplyScalar(1 / Math.max(cl.tint.x, cl.tint.y, cl.tint.z)).lerp(a3.setScalar(1), 0.45 * (1 - oc)); cl.tint.multiplyScalar(lerp(1, Math.max(...look.cloudColor), oc)); } cl.tint.multiplyScalar(1 - 0.3 * e.ash);
+    if (!look.cloudColor) cl.tint.setScalar(1).lerp(a3.set(0.74, 0.93, 1.12), oc * 0.8 * clamp(e.rain + e.snow)); else { toV(cl.tint, look.cloudColor); cl.tint.multiplyScalar(1 / Math.max(cl.tint.x, cl.tint.y, cl.tint.z)); const pw = 1 + 0.7 * oc; cl.tint.set(cl.tint.x ** pw, cl.tint.y ** (1 + 0.25 * oc), cl.tint.z).lerp(a3.setScalar(1), 0.45 * (1 - oc)); /* 阴天的云是有颜色的灰 */ cl.tint.multiplyScalar(lerp(1, Math.max(...look.cloudColor), oc)); } cl.tint.multiplyScalar(1 - 0.3 * e.ash);
     cl.burn = L.gold * (1 - oc * 0.7); cl.hazeCol.copy(U.uFogCol.value).lerp(U.uFogSun.value, 0.25); cl.haze = 1 / lerp(46000, 18000, clamp(look.hazeDensity / 0.001));
     clouds.speed.set(-Math.sin(e.windDir), -Math.cos(e.windDir)).multiplyScalar(6 + e.wind * 1.6);
     toV(envMap.ground, L.ground); orient(e.region, e.time);
@@ -142,9 +142,9 @@ export function createSky(engine: Engine): SkyView {
     setLook(l) { look = l; at.set(l.turbidity, l.hazeColor); post.api.setGrade(l.grade, 1); post.snap(); force = true; },
     setGrade: post.api.setGrade,
     update(e, f) {
-      if (e.region !== regionId) { regionId = e.region; u.uAurS.value = regionId === 'hush' ? 0.88 : 0; force = true; clouds.seat(SEAT[regionId]); }
+      if (e.region !== regionId) { regionId = e.region; u.uAurS.value = regionId === 'hush' ? 0.88 : 0; if (regionId === 'hush') u.uGalT.value.set(0.92, 1.0, 1.16, 0.72); else if (regionId === 'neon') u.uGalT.value.set(1.05, 0.88, 1.35, 0.2); else u.uGalT.value.set(0.9, 0.98, 1.2, 0.35); force = true; clouds.seat(SEAT[regionId]); }
       env = e; if (Math.abs(e.time - (light ? lastTime : e.time)) > 0.25) force = true; lastTime = e.time; starSpin += f.dt * 0.00035;
-      const snap = force; if (force || n++ % 3 === 0) shade(e); weather(e, f.dt, snap); engine.final.adapt = snap ? adaptT : damp(engine.final.adapt, adaptT, 0.8, f.dt);
+      const snap = force; if (snap) engine.cut(); if (snap || n++ % 6 === 0) shade(e); /* 光照与天空表一秒算十次足够：一小时要走六十秒 */ weather(e, f.dt, snap); engine.final.adapt = snap ? adaptT : damp(engine.final.adapt, adaptT, 0.8, f.dt);
       // 流星：夜里偶有，琉璃与北冥多些
       if (metT > 0) { metT -= f.dt * 1.5; const k = 1 - metT, w = u.uMet.value; w.w = Math.max(0, Math.sin(Math.PI * clamp(k))) * (1 - U.uFogDen.value * 200); const hd = a3.lerpVectors(m0, m1, clamp(k)); u.uMet2.value.set(hd.x, hd.y, hd.z, 0); const tail = clamp(k - 0.35); w.x = lerp(m0.x, m1.x, tail); w.y = lerp(m0.y, m1.y, tail); w.z = lerp(m0.z, m1.z, tail); if (metT <= 0) w.w = 0; }
       else if (light.night > 0.9 && (metAt -= f.dt) < 0) { metAt = (look.milkyway ? 9 : 35) * (0.4 + 1.2 * frac(f.t * 7.13)); api.meteor(); }

@@ -15,15 +15,15 @@ import type { EnvState, RegionId } from '../src/core/types';
 /** 天顶 中天(7°) 日侧天边 背日天边；夜：天顶 天边。白天的天顶天边缺省取 regions.pal */
 type T4 = [string, string, string, string];
 const AIM: Record<RegionId, { mid: string; back?: string; gold: T4; dawn: T4; night: [string, string] }> = {
-  sunny: { mid: '#42A0FF', gold: ['#4A5FD8', '#FF7A92', '#FFA85E', '#F59AC0'], dawn: ['#4A8CF2', '#FFA9B4', '#FFCB86', '#C3A6F0'], night: ['#0B1E4D', '#1C5290'] },
-  stacks: { mid: '#62A2F4', back: '#F2E4DC', gold: ['#6B4BE0', '#F08CC8', '#FFB98A', '#A987FF'], dawn: ['#5C93FA', '#FFC2C0', '#FFDCA0', '#BFAEFF'], night: ['#0D1C52', '#17686E'] },
+  sunny: { mid: '#2E94FF', gold: ['#4A5FD8', '#FF7A92', '#FFA85E', '#F59AC0'], dawn: ['#4A8CF2', '#FFA9B4', '#FFCB86', '#C3A6F0'], night: ['#0B1E4D', '#1C5290'] },
+  stacks: { mid: '#5A9CF6', back: '#F2E4DC', gold: ['#6B4BE0', '#F08CC8', '#FFB98A', '#A987FF'], dawn: ['#5C93FA', '#FFC2C0', '#FFDCA0', '#BFAEFF'], night: ['#0D1C52', '#17686E'] },
   ember: { mid: '#9F9AF0', back: '#F6B8A4', gold: ['#4A3A9E', '#FF6B45', '#FFA63E', '#C24E86'], dawn: ['#4560D6', '#F57E8C', '#FFA66E', '#9A78D8'], night: ['#14133E', '#6A2A44'] },
   rustwater: { mid: '#A8CCE8', back: '#F6D6AE', gold: ['#7384C6', '#F2A867', '#FFC659', '#DE8E92'], dawn: ['#6FA8E8', '#F4C08E', '#FFDD98', '#BDA6CC'], night: ['#111C46', '#5A4664'] },
   voltage: { mid: '#4B8088', gold: ['#2A4656', '#8C9C86', '#FFC45C', '#5C8C96'], dawn: ['#2C5464', '#8FB6B0', '#F2DC9C', '#6C9CB0'], night: ['#0C1C34', '#285A66'] },
   neon: { mid: '#3A1C9C', gold: ['#120A45', '#3A1C9C', '#5A2BFF', '#5A2BFF'], dawn: ['#120A45', '#3A1C9C', '#5A2BFF', '#5A2BFF'], night: ['#120A45', '#5A2BFF'] },
-  aurora: { mid: '#7AC6FF', gold: ['#4C82EE', '#FF9FCB', '#FFC89C', '#BDB0FF'], dawn: ['#5AA2FF', '#FFC2D8', '#FFE0B4', '#BCC4FF'], night: ['#081B4A', '#1F6A92'] },
+  aurora: { mid: '#6CBEFF', gold: ['#4C82EE', '#FF9FCB', '#FFC89C', '#BDB0FF'], dawn: ['#5AA2FF', '#FFC2D8', '#FFE0B4', '#BCC4FF'], night: ['#081B4A', '#1F6A92'] },
   hush: { mid: '#1C222C', gold: ['#0A0D14', '#1C222C', '#39424F', '#39424F'], dawn: ['#0A0D14', '#1C222C', '#39424F', '#39424F'], night: ['#0A0D14', '#39424F'] },
-  skysea: { mid: '#F2B4DC', back: '#B9A8F4', gold: ['#2F7BEA', '#F2B4DC', '#FFD9C2', '#B9A8F4'], dawn: ['#2F7BEA', '#F2B4DC', '#FFD9C2', '#B9A8F4'], night: ['#1C1A5C', '#6A5AB8'] },
+  skysea: { mid: '#C8B6F6', back: '#D9B4F0', gold: ['#2F7BEA', '#F2B4DC', '#FFD9C2', '#B9A8F4'], dawn: ['#2F7BEA', '#F2B4DC', '#FFD9C2', '#B9A8F4'], night: ['#1C1A5C', '#6A5AB8'] },
 };
 const at = new Atmos(), D = Math.PI / 180, write = process.argv.includes('--write'), only = process.argv.find((a) => a in REGIONS), saved = structuredClone(TABLE);
 for (const id of Object.keys(TABLE) as RegionId[]) TABLE[id] = { day: knots(), gold: knots(), dawn: knots(), nz: [0, 0, 0], nh: [0, 0, 0] };

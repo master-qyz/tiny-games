@@ -17,10 +17,12 @@ const g = (x: number) => { const s = x.toFixed(6); return s.includes('.') ? s : 
 export const GLSL_TONE = /* glsl */ `
 // 两条路混合：逐通道压缩（胶片感，高光自然走白）与按峰值等比压缩（色相不变）。只用前者，日落的橙会被压成土黄、热带海会发灰；只用后者，高光像塑料
 vec3 filmic(vec3 c) {
-  c = max(c, 0.0); float pk = max(max(c.r, c.g), max(c.b, 1e-4)); vec3 q = c / pk; q = mix(q, vec3(1.0), pk / (pk + 9.0)); // 越亮越往白走
+  c = max(c, 0.0); float pk = max(max(c.r, c.g), max(c.b, 1e-4)); vec3 q = c / pk, hue = q; q = mix(q, vec3(1.0), pk / (pk + 9.0)); // 越亮越往白走
   c = mix(c, vec3(dot(c, vec3(0.3, 0.45, 0.25))), 0.04);
   vec4 z = pow(vec4(c, pk), vec4(${g(A)})); z = z / (pow(z, vec4(${g(D)})) * ${g(B)} + ${g(C)});
-  return clamp(mix(z.rgb, z.a * q, 0.55), 0.0, 1.0);
+  vec3 o = mix(z.rgb, z.a * q, 0.55);
+  o = mix(o, z.a * mix(hue, vec3(1.0), 0.28), 0.6 * smoothstep(2.0, 12.0, pk)); // 但招牌、熔岩、发光纹再亮也得留住自己的颜色；天空与受光面（峰值 < 2）不受影响
+  return clamp(o, 0.0, 1.0);
 }
 vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 /** 线性辐亮度 → 屏幕 sRGB，等同正午画面的整条链（曝光、白天反差与彩度、曲线）。鱼卡立绘、图鉴缩略图用它，和世界里看到的才是同一个颜色 */

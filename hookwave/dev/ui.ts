@@ -34,7 +34,7 @@ import type { RegionId, SchoolId, WeatherId } from '../src/core/types';
 const P = new URLSearchParams(location.search), q = (k: string, d = '') => P.get(k) ?? d, n = (k: string, d: number) => (P.has(k) ? Number(P.get(k)) : d), on = (k: string) => P.get(k) === '1';
 const KEY = 'hookwave.ui'; if (['lefty', 'font', 'scale', 'calm', 'shapes', 'hints', 'units'].some((k) => P.has(k))) localStorage.setItem(KEY, JSON.stringify({ lefty: on('lefty'), font: n('font', 0), scale: n('scale', 1), calm: on('calm'), shapes: on('shapes'), hints: q('hints', 'half'), units: q('units', 'metric') })); else localStorage.removeItem(KEY);
 const audio: AudioApi = { unlock() {}, ready: false, setVolumes() {}, setRegion() {}, scene() {}, ambient() {}, line() {}, note() {}, motif() {}, play() {}, fight() {}, suspend() {}, resume() {}, bands: () => (on('mute') ? undefined : beat(T)) as never };
-const save = newSave(7), region = q('r', 'sunny') as RegionId; save.lv = n('lv', 24); save.coin = 12840; save.pearl = 6; save.day = 12; save.playtime = 3600 * 9.3; for (const s of SPECIES.slice(0, 40)) save.dex[s.id] = { seen: 3, n: 4, best: s.len[1] * 0.8, big: 0, gold: 0, perfect: 1 };
+const save = newSave(7), region = q('r', 'sunny') as RegionId; save.region = region; save.lv = n('lv', 24); save.coin = 12840; save.pearl = 6; save.day = 12; save.playtime = 3600 * 9.3; for (const s of SPECIES.slice(0, 40)) save.dex[s.id] = { seen: 3, n: 4, best: s.len[1] * 0.8, big: 0, gold: 0, perfect: 1 };
 const progress = createProgress(save), ui = createUi(document.getElementById('ui')!, progress, audio); if (on('touch')) dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
 
 // ───── 假背景：渐变天海、日光带、浪线，和一条鱼影 ─────

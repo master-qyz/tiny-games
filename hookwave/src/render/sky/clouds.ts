@@ -93,8 +93,8 @@ void main() {
       if (!inside) { if (s > 0.0) { inside = true; gap = 0; t = max(t0 + fs * jit, t - big + fs); } else t += big; continue; }
       if (s <= 0.001) { if (++gap > 5) inside = false; } else { gap = 0;
         float od = 0.0, ls = 46.0, lt = 0.0; for (int j = 0; j < LSTEPS; j++) { vec3 lp = w + uL * (lt + ls * 0.5); od += max(dens(lp, lp.y, lod + 0.4 + float(j) * 0.4, true), 0.0) * ls; lt += ls; ls *= 2.0; }
-        float h = clamp((alt - BASE) / THICK, 0.0, 1.0), st = exp(-s * 0.055 * ds), a = T * (1.0 - st); vec3 L = shade(od * 0.055, s, h, 1.0); if (STORM > 0.0) L *= mix(1.0, mix(0.55, 1.7, smoothstep(-260.0, 240.0, alt - BASE)), STORM * 0.8);
-        if (OVER > 0.0) { float q = textureLod(tW, w.xz / 9500.0, lod).a * 0.62 + textureLod(tW, w.zx / 3600.0 + 0.2, lod).a * 0.38; L *= mix(1.0, mix(1.9, 0.50, smoothstep(0.34, 0.66, q)), OVER); L += uLC * OVER * 0.16 * (1.0 - smoothstep(0.30, 0.52, q)) * (0.35 + pow(max(cs, 0.0), 6.0)); } // 阴天的云底有厚有薄：薄处透光，厚处压暗
+        float h = clamp((alt - BASE) / THICK, 0.0, 1.0), st = exp(-s * 0.055 * ds), a = T * (1.0 - st); vec3 L = shade(od * 0.055, s, h, 1.0); if (STORM > 0.0) L *= mix(1.0, mix(0.42, 1.9, smoothstep(-260.0, 240.0, alt - BASE)), STORM * 0.85);
+        if (OVER > 0.0) { float q = textureLod(tW, w.xz / 9500.0, lod).a * 0.62 + textureLod(tW, w.zx / 3600.0 + 0.2, lod).a * 0.38; L *= mix(1.0, mix(2.2, 0.42, smoothstep(0.36, 0.64, q)), OVER); L += uLC * OVER * 0.16 * (1.0 - smoothstep(0.30, 0.52, q)) * (0.35 + pow(max(cs, 0.0), 6.0)); } // 阴天的云底有厚有薄：薄处透光，厚处压暗
         col += L * uTintC * a; dist += t * a; wd += a; T *= st; if (T < 0.012) { T = 0.0; break; } }
       t += ds;
     }

@@ -6,6 +6,7 @@
 - index.html 的 favicon：`logoSvg('square')`；分享图：`logoSvg('share')`（1200×630）。标题画面用 `logo('wide', { plate: true })`。
 - `fishSvg(look, { sil: true })` 现在真的只出剪影，颜色是 `currentColor`，请在父元素上设 color（以前靠滤镜压黑的地方可以去掉滤镜）。
 - 对话：`personSvg(id, mood, { bust: true })` 240×280 透明底，人已经贴着画面下沿，直接 `height: 60vh; bottom: 0` 即可。头像：`personSvg(id, mood)` 自带撞色方底，圆角交给样式。旧的第三参 bg 不再用。
+- 搏鱼 HUD 的招式提示还是旧字块，手法盘 `techIcon` / 来势盘 `omenIcon` 还没人接；标题画面还是旧书法字，等换成 `logo('wide')`；渔获卡底部比例尺里的人影、帆船也是旧样式（hud-land）。
 - `glyph()` 已内联 1.25em 与基线，不要再给它设宽高；`keycap()/padkey()` 高 1.6em。
 
 旧入口文件名不变：`src/ui/icons.ts`、`src/ui/portrait.ts`、`src/ui/portrait-fish.ts`，签名只加不减。
@@ -25,7 +26,7 @@
 - `omenIcon(anim, { x, y, t })` → 鱼的来势（按 MoveDef.anim），空心盘。
 - 颜色走 CSS 变量，可整体改：--ti-plate（ink 88%）--ti-fish（foam）--ti-you（volt）--ti-now（sun）--ti-off（coral）--ti-ink。
 
-**剪影重叠率**（22 个步骤图两两比，32px 纯黑剪影、2px 模糊）：规范没写怎么算，数值随算法变——灰度交并比最大 0.581（Dip 第二步 / Breathe 第二步），以 0.5 为界最大 0.416（Breathe / Chase），都 <0.6；以 0.3 为界有 3 对超（最大 0.631）。这是裸图不含外框的数，盘里外框还会再分开一层。画布留白越多数值越高，所以要按图标真实显示比例量。`?s=overlap` 可复算。「没读过规范的人只看静止帧」那条验收**没有找人测过**。
+**剪影重叠率**（22 个步骤图两两比，32px 纯黑剪影、2px 模糊；`?s=overlap` 可复算）：规范没写怎么算，结论随算法变。模糊后以 0.5 为界的交并比最大 0.42（Breathe / Chase），全部过线；**更严的灰度交并比在浏览器里有两对略超 0.6**：Dip 第二步 / Breathe 第二步 0.618、Pluck / Beat 0.613（换一种高斯实现是 0.58，算压线）。量的是裸图，不含外框，盘里这几对外框形状不同。画布留白越多数值越高，要按图标真实显示比例量。「没读过规范的人只看静止帧」那条验收**没有找人测过**。
 
 ## portrait.ts
 - `personSvg(id, mood, { bust?, bg? })` 字符串。id 可为任何 NpcId、'you'、'barnacle'。没有专属配方的 id 会按 NPCS 的 face 捏一张，不会空白。

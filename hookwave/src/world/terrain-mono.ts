@@ -9,16 +9,18 @@ export { fbm, n2, n3, ridge, type Mono, type MonoKind, type MonoMesh, type SkyTo
 /** 平顶冰架：竖直崩解面、横向年层、顶缘裂隙、水下外伸的冰脚 */
 function slab(m: Mono): MonoMesh {
   const s = m.seed * 3.7, q = m.res ?? 1, nu = mul4(clamp(m.r * 1.25, 40, 176) * q), nv = mul4(44 * q), F = facets(m.seed, 10, 0.32), F2 = facets(m.seed + 9, 26, 0.12), ax = m.ax ?? 1, c = Math.cos(m.rot ?? 0), sn = Math.sin(m.rot ?? 0), H = m.y1;
-  const rr = new Rng(m.seed + 77), cr = Array.from({ length: 12 }, () => [rr.next() * TAU, rr.range(0.014, 0.045), rr.range(0.12, 0.42)] as const);
+  const rr = new Rng(m.seed + 77), cr = Array.from({ length: 12 }, () => [rr.next() * TAU, rr.range(0.014, 0.045), rr.range(0.12, 0.42)] as const).sort((p, r) => p[0] - r[0]), nb = cr.length, bl = cr.map(() => [rr.range(0.55, 1.4), rr.range(0.88, 1.07)] as const);
   const g = grid(nu, nv, true, (u, v, o) => {
     const th = u * TAU, ct = Math.cos(th), st = Math.sin(th); let R = F(th) * F2(th) * m.r * 0.92, crack = 0;
     for (const [a, w, d] of cr) { const e = Math.abs(((th - a + Math.PI * 3) % TAU) - Math.PI) / w; if (e < 1) crack = Math.max(crack, (1 - e) * d); }
-    const top = H * (1 + 0.42 * n2(ct * 0.8 + s, st * 0.8 + 3) + 0.1 * n2(ct * 3 + s, st * 3)); // 四周崩得高低不齐，才不像一块蛋糕
+    // 冰裂把整圈切成块，各块高低、进出不一：崩过的冰架，不是一块蛋糕
+    let a0 = -9, a1 = 9, ib = nb - 1; for (let i = 0; i < nb; i++) if (cr[i]![0] <= th) { a0 = cr[i]![0]; ib = i; } if (a0 < 0) a0 = cr[nb - 1]![0] - TAU; a1 = ib === nb - 1 ? (th < cr[0]![0] ? cr[0]![0] : cr[0]![0] + TAU) : cr[ib + 1]![0];
+    const B0 = bl[ib]!, B1 = bl[(ib + 1) % nb]!, bt = smooth(a1 - 0.05, a1, th) * 0.5, Bm = bl[(ib + nb - 1) % nb]!, b0 = smooth(a0 + 0.05, a0, th) * 0.5, top = H * (B0[0] + (B1[0] - B0[0]) * bt + (Bm[0] - B0[0]) * b0) * (1 + 0.12 * n2(ct * 3 + s, st * 3)); R *= B0[1] + (B1[1] - B0[1]) * bt + (Bm[1] - B0[1]) * b0;
     let y: number, k = 1, ao = 1, snow = 0, blue = crack * 2.2;
     if (v < 0.18) { const w = v / 0.18; y = lerp(m.y0, -1.5, w); k = lerp(0.72, 1.07, Math.sqrt(w)) - 0.02 * w; blue = 0.6; }
     else if (v < 0.27) { const w = (v - 0.18) / 0.09; y = lerp(-1.5, 3.4, w); k = 1.05 - 0.05 * w - 0.035 * Math.sin(w * Math.PI); blue = Math.max(blue, Math.sin(w * Math.PI) * 0.8); ao = 1 - 0.3 * Math.sin(w * Math.PI); }
     else if (v < 0.66) { const w = (v - 0.27) / 0.39; y = lerp(3.4, top, w); k = 1 - 0.022 * w; }
-    else { const w = (v - 0.66) / 0.34; k = 0.978 * (1 - w) ** 0.8; y = top + Math.sqrt(Math.min(w * 6, 1)) * 1.6 + w * 2; snow = smooth(0.0, 0.12, w); }
+    else { const w = (v - 0.66) / 0.34; k = 0.978 * (1 - w) ** 0.8; y = lerp(top, Math.max(top, H * 1.1), smooth(0.05, 0.6, w)) + Math.sqrt(Math.min(w * 6, 1)) * 1.6 + w * 2; snow = smooth(0.0, 0.12, w); }
     if (v >= 1) k = 0;
     const wall = snow > 0 ? 0 : smooth(1, 6, y);
     R = R * k * (1 - crack * smooth(0.55, 0.97, k) * (0.4 + 0.6 * smooth(0, 10, y))) + wall * ((Math.abs(n3(ct * 8 + s, y / 70, st * 8)) - 0.25) * m.r * 0.075 + n3(ct * 22, y / 5.5 + s, st * 22) * 0.9 + n2(y / 3.2, s + ct) * 0.35);

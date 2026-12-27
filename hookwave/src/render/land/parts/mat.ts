@@ -106,11 +106,11 @@ const IMP_V = /* glsl */ `
   transformed = iP.xyz + r_ * (position.x * mir_ * s_) + vec3(0.0, position.y * s_, 0.0) + vec3(uWind.x, 0.0, uWind.y) * 0.006 * position.y * position.y * s_ * (1.0 + sin(uTime * 0.9 - dot(o_.xz, uWind) / max(g_, 0.1) * 0.06));
   if (kF.x <= 0.0) transformed = iP.xyz; }`;
 const IMP_FP = /* glsl */ `
-uniform sampler2D uImpA, uImpN; uniform float uNight, uAsh, uSnowMin; varying vec2 kUv; varying vec2 kF; varying vec3 kR, kB; varying vec3 kTi; varying float kD; float kSh, kTr, kWax, ao_; vec3 kNw; ${IGN}`;
+uniform sampler2D uImpA, uImpN; uniform float uNight, uAsh, uSnowMin; varying vec2 kUv; varying vec2 kF; varying vec3 kR, kB; varying vec3 kTi; varying float kD; float kSh, kTr, kWax, ao_, kGl; vec3 kNw; ${IGN}`;
 const IMP_F = /* glsl */ `
 if (ign_(gl_FragCoord.xy) <= 1.0 - kF.x * 2.0) discard; // 前半程新的先长齐，后半程旧的才退：两套轮廓不全同，同时抖会透出天光
 vec4 ia_ = texture2D(uImpA, kUv); vec2 px_ = fwidth(kUv) * vec2(2048.0, 1024.0); float cov_ = ia_.a * (1.0 + 0.3 * max(0.0, 0.5 * log2(max(dot(px_, px_), 1e-6)))); if (cov_ < 0.42) discard;
-vec4 in_ = texture2D(uImpN, kUv); float ina_ = 1.0 / max(ia_.a, 0.02); vec3 ab_ = ia_.rgb * ina_; ab_ *= ab_; vec3 nn_ = in_.rgb * ina_ * 2.0 - 1.0; ao_ = clamp(in_.a * ina_, 0.0, 1.0);
+vec4 in_ = texture2D(uImpN, kUv); float ina_ = 1.0 / max(ia_.a, 0.02); vec3 ab_ = ia_.rgb * ina_; ab_ *= ab_; vec3 nn_ = vec3(in_.rg * ina_ * 2.0 - 1.0, 0.0); nn_.z = sqrt(max(0.05, 1.0 - dot(nn_.xy, nn_.xy))); kGl = in_.b * ina_; ao_ = clamp(in_.a * ina_, 0.0, 1.0);
 diffuseColor.rgb = ab_ * kTi * mix(1.0, 0.7, uWet); kNw = normalize(kR * nn_.x + vec3(0.0, nn_.y, 0.0) + kB * nn_.z); roughnessFactor = 0.8; kSh = mix(0.32, 1.0, ao_); kTr = 0.5 * ao_; kWax = 0.4;
 float sn_ = max(uSnow, uSnowMin) * smoothstep(0.15, 0.6, kNw.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.76), sn_ * 0.85); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.083, 0.078), uAsh * 0.6 * smoothstep(0.1, 0.7, kNw.y));`;
 
@@ -122,8 +122,8 @@ export interface Lib {
   imp: THREE.MeshStandardMaterial; impRT: THREE.WebGLRenderTarget; slots: Map<string, number>; fade: { a: number; b: number; g: number };
   store: Map<string, unknown>; release(): void;
 }
-/** 植物捕获成远景替身用的材质（两张目标：反照率、法线+遮蔽，均预乘） */
-export const captureMat = (leaf: THREE.Texture) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { uLeaf: { value: leaf } }, vertexShader: 'in vec4 aC, aM; out vec4 kC, kM; out vec2 kUv; out vec3 kN; void main(){ kC = aC; kM = aM; kUv = uv; kN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'precision highp float; uniform sampler2D uLeaf; in vec4 kC, kM; in vec2 kUv; in vec3 kN; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; void main(){ vec4 t = texture(uLeaf, kUv); t.rgb /= max(t.a, 0.02); if (t.a < 0.4) discard; vec3 c = kC.rgb * (0.28 + t.r * 1.35) * mix(vec3(1.0), vec3(1.16, 1.08, 0.7), max(t.r - 0.62, 0.0) * 1.6) * mix(1.0, 3.0, kM.w * kM.w); vec3 n = normalize(kN + vec3(t.gb * 2.0 - 1.0, 0.0) * 0.4); o0 = vec4(sqrt(min(c, 1.0)), 1.0); o1 = vec4(n * 0.5 + 0.5, kM.z); }' });
+/** 植物捕获成远景替身用的材质（两张目标：反照率、法线 xy + 自发光 + 遮蔽，均预乘） */
+export const captureMat = (leaf: THREE.Texture) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { uLeaf: { value: leaf } }, vertexShader: 'in vec4 aC, aM; out vec4 kC, kM; out vec2 kUv; out vec3 kN; void main(){ kC = aC; kM = aM; kUv = uv; kN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'precision highp float; uniform sampler2D uLeaf; in vec4 kC, kM; in vec2 kUv; in vec3 kN; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; void main(){ vec4 t = texture(uLeaf, kUv); t.rgb /= max(t.a, 0.02); if (t.a < 0.4) discard; vec3 c = kC.rgb * (0.28 + t.r * 1.35) * mix(vec3(1.0), vec3(1.16, 1.08, 0.7), max(t.r - 0.62, 0.0) * 1.6) ; vec3 n = normalize(kN + vec3(t.gb * 2.0 - 1.0, 0.0) * 0.4); o0 = vec4(sqrt(min(c, 1.0)), 1.0); o1 = vec4(n.xy * 0.5 + 0.5, kM.w, kM.z); }' });
 
 const LIQ_F = /* glsl */ `
 kAo = kC.a; kE = vec3(0.0); kH = 0.0;
@@ -172,7 +172,7 @@ transformed += (objectNormal * (sin(a_) + 0.4 * sin(a_ * 2.3 + 1.0)) * 0.2 + d_ 
   cutDepth.onBeforeCompile = (s) => { s.uniforms.uTiles = { value: rt.texture }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aM; varying vec2 kUv; varying float kI;').replace('#include <begin_vertex>', '#include <begin_vertex>\nkUv = uv; kI = aM.x;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uTiles; varying vec2 kUv; varying float kI;').replace('#include <map_fragment>', 'if (kI > 14.5 && texture(uTiles, vec3(kUv, 15.0)).a < 0.42) discard;'); };
   cutDepth.customProgramCacheKey = () => 'nd-cutdepth';
   const impRT = new THREE.WebGLRenderTarget(2048, 1024, { count: 2, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, colorSpace: THREE.NoColorSpace });
-  const imp = std({}, { vertPars: IMP_VP, vert: IMP_V, fragPars: IMP_FP, frag: IMP_F, fragNormal: 'normal = normalize((viewMatrix * vec4(kNw, 0.0)).xyz);' }, [['#include <lights_physical_pars_fragment>', LEAF_RE], ['#include <lights_fragment_maps>', LEAF_MAPS], LEAF_AO], { uFade: { value: new THREE.Vector4(f2 * 0.975, f2, f1 * 0.96, f1) }, uImpA: { value: impRT.textures[0] }, uImpN: { value: impRT.textures[1] } });
+  const imp = std({}, { vertPars: IMP_VP, vert: IMP_V, fragPars: IMP_FP, frag: IMP_F, fragNormal: 'normal = normalize((viewMatrix * vec4(kNw, 0.0)).xyz);', fragEmissive: 'totalEmissiveRadiance += diffuseColor.rgb * kGl * kGl * 4.0 * (0.25 + 0.75 * uNight);' }, [['#include <lights_physical_pars_fragment>', LEAF_RE], ['#include <lights_fragment_maps>', LEAF_MAPS], LEAF_AO], { uFade: { value: new THREE.Vector4(f2 * 0.975, f2, f1 * 0.96, f1) }, uImpA: { value: impRT.textures[0] }, uImpN: { value: impRT.textures[1] } });
   const lib: Lib = {
     q, region, tiles: rt.texture, leaf, solid, cut, liquid, leafMat, leafBig, leafDepth, cutDepth, imp, impRT, slots: new Map(), fade, store: new Map(),
     release() { const e = m!.get(region.id); if (!e || --e.n > 0) return; m!.delete(region.id); for (const x of [solid, cut, liquid, ...leafMat, leafBig, leafDepth, cutDepth, imp, leaf, rt, impRT]) x.dispose(); for (const v of lib.store.values()) (v as { dispose?: () => void })?.dispose?.(); },

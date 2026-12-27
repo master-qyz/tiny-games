@@ -3,10 +3,12 @@
 import { GLSL_TONE } from '../src/render/post/final';
 import type { SkyLook } from '../src/core/types';
 export type V3 = [number, number, number];
-const nums = [...GLSL_TONE.matchAll(/\d+\.\d+(?:e-?\d+)?/g)].map((m) => Number(m[0]));
-const m = /pow\(vec4\(c, pk\), vec4\(([\d.]+)\)\); z = z \/ \(pow\(z, vec4\(([\d.]+)\)\) \* ([\d.]+) \+ ([\d.]+)\)/.exec(GLSL_TONE), k = /mix\(z\.rgb, z\.a \* q, ([\d.]+)\)/.exec(GLSL_TONE), wh = /pk \/ \(pk \+ ([\d.]+)\)/.exec(GLSL_TONE), ds = /vec3\(dot\(c, vec3\(([\d.]+), ([\d.]+), ([\d.]+)\)\)\), ([\d.]+)\)/.exec(GLSL_TONE);
-if (!m || !k || !wh || !ds) throw new Error('final.ts 的曲线写法变了，dev/sky.tone.ts 要跟着改：' + nums.join(' '));
-const [A, D, B, C] = [m[1], m[2], m[3], m[4]].map(Number) as [number, number, number, number], PK = Number(k[1]), WH = Number(wh[1]), DW = [ds[1], ds[2], ds[3]].map(Number) as V3, DK = Number(ds[4]);
+// 从源码里抠常数；哪条正则抠不到就说明公式的写法变了，stale 置真，用上一次的常数顶着
+const T = GLSL_TONE, miss: string[] = [], grab = (name: string, re: RegExp, d: number[]) => { const m = re.exec(T); if (!m) { miss.push(name); return d; } return m.slice(1).map(Number); };
+const [A, D, B, C] = grab('曲线', /pow\(vec4\(c, pk\), vec4\(([\d.]+)\)\); z = z \/ \(pow\(z, vec4\(([\d.]+)\)\) \* ([\d.]+) \+ ([\d.]+)\)/, [1.2, 0.975, 1.052968, 0.645126]) as [number, number, number, number], [PK] = grab('两路混合', /mix\(z\.rgb, z\.a \* q, ([\d.]+)\)/, [0.55]) as [number], [WH] = grab('走白', /pk \/ \(pk \+ ([\d.]+)\)/, [9]) as [number], [D0, D1, D2, DK] = grab('去饱和', /vec3\(dot\(c, vec3\(([\d.]+), ([\d.]+), ([\d.]+)\)\)\), ([\d.]+)\)/, [0.3, 0.45, 0.25, 0.04]) as [number, number, number, number], [HW, HK, H0, H1] = grab('亮部留色', /mix\(o, z\.a \* mix\(hue, vec3\(1\.0\), ([\d.]+)\), ([\d.]+) \* smoothstep\(([\d.]+), ([\d.]+), pk\)\)/, [0.28, 0.6, 2, 12]) as [number, number, number, number], DW: V3 = [D0, D1, D2];
+/** 空串为同步；否则列出对不上的几处 */
+export const stale = miss.join('、');
+if (stale) console.warn('final.ts 的曲线写法变了，dev/sky.tone.ts 要跟着改：' + stale);
 const curve = (x: number) => { const z = Math.pow(Math.max(x, 0), A); return z / (Math.pow(z, D) * B + C); };
 export const enc = (v: number) => (v < 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
 export const dec = (v: number) => (v < 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
@@ -18,8 +20,8 @@ export function show(c0: V3, g: Chain): V3 {
   const t = g.grade?.temp ?? 0, ti = g.grade?.tint ?? 0; let G: V3 = [1 + t * 1.1 + ti * 0.4, 1 - ti * 0.8, 1 - t * 1.4 + ti * 0.4]; const gl = G[0] * 0.2126 + G[1] * 0.7152 + G[2] * 0.0722; G = G.map((v) => v / gl) as V3;
   const L = g.grade?.lift ?? [0, 0, 0]; let c = c0.map((v, i) => Math.max(v, 0) * G[i]! * g.exp + L[i]!) as V3; const l = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722, s = (g.grade?.sat ?? 1) * (1 + g.sat * g.day), k2 = (g.grade?.contrast ?? 1) * (1 + g.con * g.day);
   c = c.map((v) => 0.2 * Math.pow(Math.max(0, l + (v - l) * s) * 5, k2)) as V3;
-  const pk = Math.max(...c, 1e-4), w = pk / (pk + WH), q = c.map((v) => { const x = v / pk; return x + (1 - x) * w; }) as V3, d = c[0] * DW[0] + c[1] * DW[1] + c[2] * DW[2], zp = curve(pk);
-  return c.map((v, i) => enc(Math.max(0, Math.min(1, curve(v + (d - v) * DK) * (1 - PK) + zp * q[i]! * PK))) * 255) as V3;
+  const pk = Math.max(...c, 1e-4), w = pk / (pk + WH), hs = Math.max(0, Math.min(1, (pk - H0) / (H1 - H0))), hk = HK * hs * hs * (3 - 2 * hs), q = c.map((v) => { const x = v / pk; return x + (1 - x) * w; }) as V3, d = c[0] * DW[0] + c[1] * DW[1] + c[2] * DW[2], zp = curve(pk);
+  return c.map((v, i) => { const o = curve(v + (d - v) * DK) * (1 - PK) + zp * q[i]! * PK, h = v / pk; return enc(Math.max(0, Math.min(1, o + (zp * (h + (1 - h) * HW) - o) * hk))) * 255; }) as V3;
 }
 /** 反解：达不到的颜色（过饱和）落在最近处 */
 export function unshow(t: V3, g: Chain): V3 {

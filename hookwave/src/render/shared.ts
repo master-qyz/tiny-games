@@ -32,7 +32,7 @@ export interface Quality {
 }
 export const QUALITY: Record<QualityLevel, Quality> = {
   low: { level: 'low', pixelRatio: 1, upscale: 1, taa: false, shadow: 0, shadowFar: [], pcss: false, ao: false, planar: 0, fft: 64, cascades: 2, oceanGrid: 96, ssr: 0, clouds: 0, bloom: true, godrays: false, flora: 0.3, terrain: 0.5, fx: 0.4, caustics: false, lights: 4 },
-  mid: { level: 'mid', pixelRatio: 1.5, upscale: 0.67, taa: true, shadow: 1024, shadowFar: [[240, 6]], pcss: false, ao: false, planar: 3, fft: 128, cascades: 2, oceanGrid: 160, ssr: 18, clouds: 1, bloom: true, godrays: false, flora: 0.6, terrain: 0.75, fx: 0.7, caustics: true, lights: 8 },
+  mid: { level: 'mid', pixelRatio: 1.5, upscale: 0.67, taa: true, shadow: 1024, shadowFar: [[56, 4], [240, 12]], pcss: false, ao: false, planar: 3, fft: 128, cascades: 2, oceanGrid: 160, ssr: 18, clouds: 1, bloom: true, godrays: false, flora: 0.6, terrain: 0.75, fx: 0.7, caustics: true, lights: 8 },
   high: { level: 'high', pixelRatio: 2, upscale: 0.75, taa: true, shadow: 2048, shadowFar: [[70, 2], [480, 8]], pcss: true, ao: true, planar: 2, fft: 256, cascades: 3, oceanGrid: 224, ssr: 28, clouds: 1, bloom: true, godrays: true, flora: 1, terrain: 1, fx: 1, caustics: true, lights: 12 },
   ultra: { level: 'ultra', pixelRatio: 2, upscale: 1, taa: true, shadow: 2048, shadowFar: [[70, 2], [480, 8], [1600, 16]], pcss: true, ao: true, planar: 2, fft: 256, cascades: 3, oceanGrid: 288, ssr: 40, clouds: 2, bloom: true, godrays: true, flora: 1.4, terrain: 1.25, fx: 1.4, caustics: true, lights: 16 },
 };
@@ -152,7 +152,7 @@ float shPcf(int k, vec3 p, float rot, int n) {
   for (int i = 0; i < n; i++) { float q = sqrt((float(i) + 0.5) / float(n)); s += texture(uShE, vec3(clamp(p.xy + d * q * tx, vec2(0.004), vec2(0.996)) * r.zw + r.xy, z)); d = SH_G * d; }
   return s / float(n); }
 float nearShadow(vec3 wp, vec3 n) {
-  if (uShK.y < 0.5) return 1.0; float t = uShP[0].x, nl = clamp(dot(n, uShD), 0.0, 1.0);
+  if (uShK.y < 0.5) return 1.0; float t = uShP[0].x, nl = dot(n, uShD); if (nl < 0.0) { n = -n; nl = -nl; } // 叶子背面也要透光，挪位置总得朝着太阳挪
   vec3 p = (uShM[0] * vec4(wp + n * t * (1.0 + 2.0 * (1.0 - nl)), 1.0)).xyz; if (any(greaterThan(abs(p.xy - 0.5), vec2(0.494)))) return 1.0;
   float rot = shNoise() * 6.2831853; if (uShK.y < 1.5) return shPcf(0, p, rot, 5);
   // 半影：先在 8 纹素内找遮挡者的平均深度，再按它离得多远决定糊多宽
@@ -162,7 +162,7 @@ float nearShadow(vec3 wp, vec3 n) {
   for (int i = 0; i < 12; i++) { s += step(z, texture(uShN, p.xy + d * sqrt((float(i) + 0.5) / 12.0) * w).r); d = SH_G * d; }
   return s / 12.0; }
 float farShadow(vec3 wp, vec3 n) {
-  int m = int(uShK.x); if (m < 1) return 1.0; float r = shNoise(), nl = clamp(dot(n, uShD), 0.0, 1.0);
+  int m = int(uShK.x); if (m < 1) return 1.0; float r = shNoise(), nl = dot(n, uShD); if (nl < 0.0) { n = -n; nl = -nl; }
   for (int k = 1; k <= m; k++) { vec3 p = (uShM[k] * vec4(wp + n * uShP[k].x * (0.8 + 1.8 * (1.0 - nl)), 1.0)).xyz; vec2 e = abs(p.xy - 0.5) * 2.0; float f = max(e.x, e.y); if (f >= 0.99 || smoothstep(uShP[k].w, 0.99, f) > r) continue; return shPcf(k, p, r * 6.2831853 * 7.0, int(uShK.z)); }
   return 1.0; }
 float sunShadow(vec3 wp, vec3 n) { float a = nearShadow(wp, n); return a <= 0.0 ? 0.0 : a * farShadow(wp, n); }

@@ -1,4 +1,4 @@
-// 开发页用的黄昏 / 正午 / 夜的假天空与带屏幕反射的平面水，只为看船；正式画面由天空与海洋模块负责。
+// 开发页用的黄昏 / 正午 / 夜的假天空与带屏幕反射的平面水，只为看船；配色跟着 ART §3 的 sunny 走，正式画面由天空与海洋模块负责。
 import * as THREE from 'three';
 import type { Engine } from '../src/render/engine';
 import { GLSL_ATMOS, LAYER, U } from '../src/render/shared';
@@ -8,9 +8,9 @@ const SKY = `vec3 sky(vec3 r, vec3 s, vec3 A, vec3 B, vec3 C, vec3 SC, float dis
 export interface Mood { sun: THREE.Vector3; col: number[]; amb: number[]; gnd: number[]; A: number[]; B: number[]; C: number[]; fog: number[]; fsun: number[]; den: number; night: number; scatter: number[]; stars?: number }
 const n = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).normalize();
 export const MOODS: Record<string, Mood> = {
-  dusk: { sun: n(-0.72, 0.17, -0.5), col: [2.7, 1.42, 0.66], amb: [0.27, 0.28, 0.4], gnd: [0.16, 0.13, 0.13], A: [0.86, 0.36, 0.15], B: [0.4, 0.26, 0.33], C: [0.075, 0.13, 0.29], fog: [0.6, 0.42, 0.38], fsun: [1.1, 0.62, 0.3], den: 0.00035, night: 0.12, scatter: [0.008, 0.05, 0.065] },
-  noon: { sun: n(0.45, 0.75, 0.35), col: [3, 2.85, 2.5], amb: [0.34, 0.47, 0.66], gnd: [0.3, 0.33, 0.35], A: [0.72, 0.82, 0.9], B: [0.42, 0.6, 0.84], C: [0.16, 0.36, 0.72], fog: [0.6, 0.72, 0.85], fsun: [0.9, 0.75, 0.55], den: 0.0002, night: 0, scatter: [0.012, 0.115, 0.14] },
-  night: { sun: n(0.5, 0.5, -0.6), col: [0.1, 0.13, 0.19], amb: [0.018, 0.028, 0.055], gnd: [0.01, 0.014, 0.022], A: [0.035, 0.055, 0.09], B: [0.018, 0.03, 0.062], C: [0.006, 0.011, 0.028], fog: [0.025, 0.04, 0.07], fsun: [0.05, 0.07, 0.1], den: 0.0008, night: 1, scatter: [0.001, 0.008, 0.013] },
+  dusk: { sun: n(-0.72, 0.17, -0.5), col: [2.7, 1.42, 0.66], amb: [0.27, 0.28, 0.4], gnd: [0.16, 0.13, 0.13], A: [1.15, 0.36, 0.2], B: [0.78, 0.3, 0.52], C: [0.16, 0.14, 0.52], fog: [0.85, 0.42, 0.42], fsun: [1.3, 0.6, 0.35], den: 0.00035, night: 0.12, scatter: [0.02, 0.07, 0.17] },
+  noon: { sun: n(0.45, 0.75, 0.35), col: [3, 2.85, 2.5], amb: [0.34, 0.47, 0.66], gnd: [0.3, 0.33, 0.35], A: [0.62, 0.88, 1], B: [0.2, 0.55, 1], C: [0.02, 0.24, 0.85], fog: [0.62, 0.86, 0.98], fsun: [1, 0.95, 0.85], den: 0.0002, night: 0, scatter: [0.01, 0.2, 0.26] },
+  night: { sun: n(0.5, 0.5, -0.6), col: [0.1, 0.13, 0.19], amb: [0.018, 0.028, 0.055], gnd: [0.01, 0.014, 0.022], A: [0.045, 0.045, 0.17], B: [0.02, 0.025, 0.11], C: [0.008, 0.01, 0.05], fog: [0.03, 0.035, 0.12], fsun: [0.05, 0.07, 0.1], den: 0.0008, night: 1, scatter: [0.002, 0.012, 0.035] },
 };
 export function boatSea(engine: Engine, mood: Mood) {
   const S = { s: { value: mood.sun }, A: { value: new THREE.Vector3(...mood.A) }, B: { value: new THREE.Vector3(...mood.B) }, C: { value: new THREE.Vector3(...mood.C) }, SC: { value: new THREE.Vector3(...mood.col) }, disc: { value: 1 } };

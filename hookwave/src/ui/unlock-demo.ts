@@ -15,9 +15,9 @@ const S = Object.entries(SCHOOL).map(([k, v]): [string, string] => [k, v.col]);
 /** 键是 data/unlocks.ts 的 id */
 export const DEMOS: Record<string, ReturnType<typeof discs>> = {
   // 八派一个个亮出来
-  schools: discs(S, (i, t) => [14 + (i % 4) * 24, i < 4 ? 32 : 68, 0.74 * pop((t - 0.12 * i) / 0.25), t > 2.8 ? 0 : 1]),
+  schools: discs(S, (i, t) => [14 + (i % 4) * 24, i < 4 ? 32 : 68, 0.62 * pop((t - 0.12 * i) / 0.25), t > 2.8 ? 0 : 1]),
   // 伙伴跟在鱼钩后面游
-  companion1: discs([['hook', 'var(--foam)'], ['fish', 'var(--s-crew)'], ['fish', 'var(--s-flow)'], ['fish', 'var(--s-drift)']], (i, t) => { const u = t / LOOP - i * 0.07, a = u * Math.PI * 2; return [50 + 34 * Math.cos(a), 50 + 26 * Math.sin(a * 2), i ? 0.6 - i * 0.05 : 0.5, 1]; }),
+  companion1: discs([['hook', 'var(--foam)'], ['fish', 'var(--s-crew)'], ['fish', 'var(--s-flow)'], ['fish', 'var(--s-drift)']], (i, t) => { const u = t / LOOP - i * 0.13, a = u * Math.PI * 2; return [50 + 34 * Math.cos(a), 50 + 26 * Math.sin(a * 2), i ? 0.86 - i * 0.08 : 0.5, 1]; }),
   heart1: discs([['star', 'var(--sun)']], (_i, t) => [50, 50 - 50 * (1 - ease(t / 0.5)), 1.5 + 0.12 * Math.max(0, 1 - Math.abs(t - 0.6) * 6), ease(t / 0.3) * (1 - ease((t - 2.7) / 0.3))]),
   heart2: discs([['star', 'var(--sun)'], ['star', 'var(--volt)']], (i, t) => [i ? 68 : 32, i ? 50 - 50 * (1 - ease((t - 0.6) / 0.5)) : 50, 1.15, i ? ease((t - 0.6) / 0.3) * (1 - ease((t - 2.7) / 0.3)) : 1]),
   // 一圈能量攒满，一下放出来
