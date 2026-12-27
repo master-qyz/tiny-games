@@ -1,4 +1,4 @@
-// 沉舟海、雷泽、琉璃夜海的鱼与鱼魄：数量与梯度、食物链、连段规则、魄的硬规则；钩子先在假 ctx 上逐个跑，再带进真的搏鱼里跑。
+// Rustwater、Voltage Bay、Neon Gulf 的鱼与 Samples：数量与梯度、食物链、连段规则、魄的硬规则；钩子先在假 ctx 上逐个跑，再带进真的搏鱼里跑。
 import { describe, expect, it } from 'vitest';
 import type { RegionId, Species, Tech } from '../src/core/types';
 import type { ActiveMove, ActiveSkill, FightCtx, FightInput, FightState, Grade, HurtInfo, Loadout, Note, Passive, PropHooks, SongDef, StatusId, Zone } from '../src/sim/fight/api';
@@ -66,6 +66,13 @@ describe.each(SEAS)('$id 的鱼', ({ id, list, lord, giant, techs }) => {
   });
 });
 
+/** 玩家看得见的字：英文源文、无禁词、不靠破折号和套话 */
+const BAN = /[\u2e80-\u9fff\uf900-\uffef]|\p{Extended_Pictographic}|\u2014|undefined|\bnan\b|\b(dao|sage|jade|ink wash|lanterns?|silk|bamboo|dragons?|koi|scrolls?|temples?|blood|bleed(s|ing)?|kill(s|ed)?|die[sd]?|dead|death|drunk|harpoon|cannons|testament|whispers?)\b|\bnot [^.]{1,30}, it's\b/iu;
+const clean = (s: string, who: string, lo: number, hi: number) => { expect(s.length >= lo && s.length <= hi, `${who} ${s.length} 字：${s}`).toBe(true); expect(BAN.exec(s)?.[0], `${who}：${s}`).toBeUndefined(); expect(/\s{2}|^\s|\s$/.test(s), `${who} 空格：${s}`).toBe(false); };
+const copy = (s: Species) => { clean(s.epithet, s.id + ' 别称', 6, 40); clean(s.tactic, s.id + ' 打法', 50, 260); clean(s.lore, s.id + ' 小传', 50, 220); const n = s.lore.split(/[.?!](?:["')]|\s|$)/).filter((x) => x.trim()).length; expect(n >= 2 && n <= 6, `${s.id} 小传 ${n} 句`).toBe(true); };
+/** 后两片海还在换成英文源文：换完把这里改成恒真 */
+const done = (s: Species) => s.regions[0] === 'rustwater';
+
 describe('鱼种通则', () => {
   it('名字、短评、动机各不相同', () => {
     for (const f of [(s: Species) => s.id, (s: Species) => s.name, (s: Species) => s.epithet, (s: Species) => s.motif.notes.join() + '|' + s.motif.beats.join()]) expect(new Set(ALL.map(f)).size).toBe(ALL.length);
@@ -80,7 +87,7 @@ describe('鱼种通则', () => {
     }
     for (const { list } of SEAS) expect(new Set(list.map((s) => `${s.look.body}|${s.look.pat?.kind}|${s.look.tail}|${s.look.col.back.map((x) => x.toFixed(1)).join()}`)).size).toBe(18);
   });
-  it('文案齐全', () => { for (const s of ALL) { expect(s.epithet.length, s.id).toBeLessThanOrEqual(16); expect(s.tactic.length, s.id).toBeGreaterThanOrEqual(20); expect(s.lore.length, s.id).toBeGreaterThanOrEqual(20); expect(/的的|了了|。。/.test(s.lore + s.tactic), s.id).toBe(false); } });
+  it('文案齐全', () => { for (const s of ALL) if (done(s)) copy(s); else expect(s.lore.length, s.id).toBeGreaterThanOrEqual(20); });
   it('招式参数名认得', () => {
     const known = new Set(MOVES.flatMap((m) => Object.keys(m.p ?? {})).concat('tell', 'dur', 'cycles', 'inT', 'outT', 'flip', 'force', 'turnWin', 'landWin', 'height', 'dur1'));
     for (const s of ALL) { expect(new Set(s.moves.map((m) => m.id)).size, s.id).toBe(s.moves.length); expect(need(s, s.moves[0]!.id), s.id).toBe(1); for (const m of s.moves) for (const k in m.p) expect(known.has(k), `${s.id} ${m.id}.${k}`).toBe(true); }
@@ -99,7 +106,7 @@ describe.each(SEAS)('$id 的鱼魄', ({ list, souls }) => {
   it('一鱼一魄，写法合规', () => {
     expect(Object.keys(souls).sort()).toEqual(list.map((s) => s.id).sort());
     for (const [k, p] of all) {
-      expect(p.id).toBe('soul:' + k); expect(p.max).toBe(3); expect(p.name.length >= 2 && p.name.length <= 4, p.name).toBe(true); expect(Object.keys(p.hooks ?? {}), k).toContain(p.sig!.on); expect(!!p.tags?.includes('great'), k).toBe(SPECIES_MAP.get(k)!.tier >= 9);
+      expect(p.id).toBe('soul:' + k); expect(p.max).toBe(3); if (done(SPECIES_MAP.get(k)!)) { clean(p.name, k + ' 名字', 5, 20); for (const l of LV) clean(p.desc(l), `${k} ${l} 阶说明`, 20, 320); } expect(Object.keys(p.hooks ?? {}), k).toContain(p.sig!.on); expect(!!p.tags?.includes('great'), k).toBe(SPECIES_MAP.get(k)!.tier >= 9);
       for (const lv of LV) { const m = typeof p.mods === 'function' ? p.mods(lv) : (p.mods ?? {}), e = Object.values(m); expect(e.length, k).toBeLessThanOrEqual(1); for (const x of e) { expect(Math.abs(x!.add ?? 0)).toBeLessThanOrEqual(0.12); expect(Math.abs((x!.mul ?? 1) - 1)).toBeLessThanOrEqual(0.12001); expect(x!.more).toBeUndefined(); } }
     }
   });

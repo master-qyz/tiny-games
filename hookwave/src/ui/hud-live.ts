@@ -37,7 +37,7 @@ export class LiveHud {
   private tag(p: PredatorShadow) { return h('div.lv-t', { class: `o${p.odds}` }, icon(`odds${p.odds + 1}`), h('span', null, h('b.tt', null, p.pest ? t('BAIT THIEF') : ODDS[p.odds]), h('i', null, p.sp.name))); }
   /** 签子挤在一起时往上摞，只在触屏控件之间活动 */
   private place_(P: PredatorShadow[], at: Pt[], w: number) {
-    const L = this.L, k = L.k, lo = L.safe.l - 40 * k, hi = Math.min(w, L.safe.r + 40 * k), put: { x: number; y: number }[] = []; P.forEach((p, i) => { const e = this.tags.children[i] as HTMLElement | undefined, q = at[i]; if (!e || !q) return; cls(e, 'off', !q[2]); if (!q[2]) return; const x = clamp(q[0], lo, hi); let y = clamp(q[1] - 30 * k, 60 * k, L.str.y - 90 * k); for (let n = 0; n < 4; n++) { const c = put.find((o) => Math.abs(o.x - x) < 130 * k && Math.abs(o.y - y) < 44 * k); if (!c) break; y = c.y - 46 * k; } put.push({ x, y }); sty(e, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`); });
+    const L = this.L, k = L.k, lo = L.safe.l - 40 * k, hi = Math.min(w, L.safe.r + 40 * k), put: { x: number; y: number }[] = [-60, -14, 32, 78, 122].map((d) => ({ x: this.x, y: this.y + d * k })); P.forEach((p, i) => { const e = this.tags.children[i] as HTMLElement | undefined, q = at[i]; if (!e || !q) return; cls(e, 'off', !q[2]); if (!q[2]) return; const x = clamp(q[0], lo, hi); let y = clamp(q[1] - 30 * k, 60 * k, L.str.y - 90 * k); for (let n = 0; n < 8; n++) { const c = put.find((o) => Math.abs(o.x - x) < 130 * k && Math.abs(o.y - y) < 44 * k); if (!c) break; y = c.y - 46 * k; } y = Math.max(y, 40 * k); put.push({ x, y }); sty(e, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`); });
   }
   /** 一条咬一条的鱼串，倍率在末尾 */
   private links(s: FightState) {

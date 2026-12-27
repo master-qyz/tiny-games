@@ -14,7 +14,7 @@ export const LANGS: { id: Lang; name: string }[] = [
   { id: 'en', name: 'English' }, { id: 'zh', name: '简体中文' }, { id: 'ja', name: '日本語' }, { id: 'ko', name: '한국어' }, { id: 'es', name: 'Español' },
   { id: 'pt', name: 'Português' }, { id: 'fr', name: 'Français' }, { id: 'de', name: 'Deutsch' }, { id: 'ru', name: 'Русский' },
 ];
-const TAG: Record<Lang, string> = { en: 'en', zh: 'zh-CN', ja: 'ja-JP', ko: 'ko-KR', es: 'es', pt: 'pt-BR', fr: 'fr-FR', de: 'de-DE', ru: 'ru-RU', xx: 'en' };
+/** 写进 <html lang> 的标签，字体栈按它换 */ export const TAG: Record<Lang, string> = { en: 'en', zh: 'zh-CN', ja: 'ja-JP', ko: 'ko-KR', es: 'es', pt: 'pt-BR', fr: 'fr-FR', de: 'de-DE', ru: 'ru-RU', xx: 'en' };
 export type Dict = { get(k: string): string | undefined };
 let cur: Lang = 'en', tag = 'en', dict: Dict | null = null, rules = new Intl.PluralRules('en'), nf = new Intl.NumberFormat('en', { maximumFractionDigits: 3, useGrouping: 'min2' }), dot = '.';
 /** 数据表还没换完：这时模块顶层拼的句子，里面嵌的名字还是英文，要顺手查一次；拼好的整句则不能再当键去查 */

@@ -76,7 +76,7 @@ export class FightHud {
   }
   /** Headliner / Titan：一根分段的弦，过了的段打成结，现在这段还在震 */
   private lord(s: FightState, p: number) {
-    const n = s.fish.stages, ph = s.giant?.phase ?? s.fish.stage; Array.from(this.bossS.children).forEach((e, i) => { const now = i === ph - 1, past = i < ph - 1; cls(e, 'now', now); cls(e, 'past', past); if (!now) return; const u = clamp(p * n - (n - ph)), P = e.querySelectorAll('path'); let d = ''; for (let x = 0; x <= 100; x += 2.5) d += `${d ? 'L' : 'M'}${x} ${(10 + 5 * Math.sin(x * 0.42 + this.t * 9) * Math.sin((x / 100) * Math.PI)).toFixed(1)}`; attr(P[0]!, 'd', d); attr(P[1]!, 'd', d); attr(P[2]!, 'd', d); attr(P[2]!, 'pathLength', '100'); attr(P[2]!, 'stroke-dasharray', `${(u * 100).toFixed(1)} 200`); });
+    const n = s.fish.stages, ph = s.giant?.phase ?? s.fish.stage; Array.from(this.bossS.children).forEach((e, i) => { const now = i === ph - 1, past = i < ph - 1; cls(e, 'now', now); cls(e, 'past', past); if (!now) return; const u = clamp(p * n - (n - ph)), P = e.querySelectorAll('path'); let d = ''; for (let x = 0; x <= 100; x += 2.5) d += `${d ? 'L' : 'M'}${x} ${(10 + 5 * Math.sin(x * 0.42 + this.t * 9) * Math.sin((x / 100) * Math.PI)).toFixed(1)}`; attr(P[0]!, 'd', d); attr(P[1]!, 'd', d); attr(P[2]!, 'd', d); attr(P[2]!, 'pathLength', '100'); attr(P[2]!, 'stroke-dasharray', `0 ${((1 - u) * 100).toFixed(1)} ${(u * 100).toFixed(1)} 200`); });
   }
 
   // ───── 弦的两端 ─────
@@ -102,7 +102,7 @@ export class FightHud {
   /** Remix 的 riff：最近弹出的动作排成一行，凑到一半的那首后面几格画成空心 */
   private score(s: FightState) {
     const key = s.notes.join(''); if (key === this.keys.no) return; this.keys.no = key; const n = s.notes; let best: SongDef | null = null, k = 0; for (const g of this.songs) for (let j = g.seq.length - 1; j >= 2 && j > k; j--) if (n.length >= j && g.seq.slice(0, j).every((x, i) => x === n[n.length - j + i])) { best = g; k = j; break; }
-    empty(this.riff); const tail = best ? n.slice(-k) : n.slice(-5); cls(this.riff, 'idle', !best); tail.forEach((x, i) => this.riff.append(h('span', { class: i === tail.length - 1 ? 'nw' : '' }, gl(ACT_ICON[x])))); if (best) { for (const x of best.seq.slice(k)) this.riff.append(h('span.to', null, gl(ACT_ICON[x as Note]))); this.riff.append(h('b.lb', null, best.name)); }
+    empty(this.riff); const tail = best ? n.slice(-k) : n.slice(-5); cls(this.riff, 'idle', !best || k < 2); tail.forEach((x, i) => this.riff.append(h('span', { class: i === tail.length - 1 ? 'nw' : '' }, gl(ACT_ICON[x])))); if (best) { for (const x of best.seq.slice(k)) this.riff.append(h('span.to', null, gl(ACT_ICON[x as Note]))); this.riff.append(h('b.lb', null, best.name)); }
   }
 
   // ───── 事件 → 反馈 ─────
@@ -114,14 +114,14 @@ export class FightHud {
       case 'beat': if (e.grade !== 'miss') { S.strike(e.grade === 'perfect' ? 0.8 : 0.5); tc.buzz(8); } else { const b = s.move?.beats?.[e.i]; S.pop(b && s.move!.t < b.at ? t('TOO SOON|~judge') : t('TOO LATE|~judge'), C.coral); } break;
       case 'strike': { S.strike(e.hit ? 1 : 0.6, e.hit); const m = s.move; if (!e.hit && m?.phase === 'act' && m.hitAt !== undefined && m.t < m.hitAt - m.window * 0.5) this.soon = true; break; }
       case 'early': j.small(t('CALLED IT!|~judge'), at, 'volt', -78 * k); break; case 'string': if (e.ok) j.small(t('FULL SET!'), at, 'sun', 78 * k); break;
-      case 'break': j.break({ x: this.lastPt[0], y: this.lastPt[1] }, { x: P.a > 0.05 ? P.x : at.x, y: (P.a > 0.05 ? P.y : at.y) - 92 * k }); replay(this.bar, 'burst'); tc.buzz([20, 30, 40]); break; case 'breakEnd': replay(this.bar, 'refill'); break;
+      case 'break': j.break({ x: this.lastPt[0], y: this.lastPt[1] }, { x: P.a > 0.05 ? P.x : at.x, y: (P.a > 0.05 ? P.y : at.y) - 104 * k }); this.nameT = 0; replay(this.bar, 'burst'); tc.buzz([20, 30, 40]); break; case 'breakEnd': replay(this.bar, 'refill'); break;
       case 'stage': if (e.stage > 1) j.small(e.stage === 2 ? t('VERSE 2') : t('VERSE 3'), mid, 'foam', 0); replay(this.bar, 'rage'); break;
       case 'hurt': if (e.v >= 2) { S.hurt(e.v); this.hpT = 0.5; if (e.src === 'miss' || e.src === 'crash' || e.v >= 8) { j.vignette(e.v); this.delta(-e.v); tc.buzz(40); } } break; case 'heal': if (e.v >= 1.5) { S.heal(); this.delta(e.v); } break;
       case 'dmg': { this.lagT = 0.35; const f = e.v / Math.max(1, s.fish.staminaMax); if (f > 0.035 || e.crit) { txt(this.hit, `-${num(e.v)}`); sty(this.hit, 'left', `${(clamp(s.fish.stamina / s.fish.staminaMax) * 100).toFixed(0)}%`); cls(this.hit, 'crit', !!e.crit); replay(this.hit, 'go'); } break; }
       case 'note': S.note(e.n); break; case 'song': j.small(e.name, { x: (this.L.str.x0 + this.L.str.x1) / 2, y: this.L.str.y - 84 * k }, 'volt', 0); replay(this.riff, 'sung'); break;
       case 'nojin': this.skills.deny(e.slot); tc.buzz(20); break; case 'skill': { const d = this.skills.cast(e.slot); if (e.slot === 5 && d) j.small(d.name, mid, 'volt', 0); break; }
       case 'mood': j.small(MOOD[e.mood][1], { x: this.lastPt[0], y: this.lastPt[1] }, 'foam', -96 * k); break; case 'crash': if (e.who === 'boat') { j.vignette(20); j.small(t('CRUNCH!'), at, 'bad'); } break;
-      case 'baitStart': j.small(t('LIVE ON AIR'), { x: pts.fish[0], y: pts.fish[1] }, 'aqua'); break; case 'baitStolen': j.small(t('BAIT STOLEN'), { x: pts.fish[0], y: pts.fish[1] }, 'bad'); break;
+      case 'baitStart': j.small(t('LIVE ON AIR'), mid, 'aqua', 0); break; case 'baitStolen': j.small(t('BAIT STOLEN'), { x: pts.fish[0], y: pts.fish[1] }, 'bad'); break;
       case 'bite': if (e.state === 'nibble') S.pluck(0.7, 5); else if (e.state === 'take') { S.pluck(0.6, 14); tc.buzz(60); } else if (e.state === 'perfect') j.grade('perfect', at); else if (e.state === 'late') j.grade('late', at); else if (e.state === 'early') j.grade('soon', at); break;
       case 'end': this.endK = e.outcome; this.endT = e.outcome === 'snapped' ? 0.5 : 0.15; if (e.outcome === 'snapped') S.snap(); break;
     }

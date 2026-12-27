@@ -29,17 +29,17 @@ const RAD = Math.PI / 180;
 export function layout(v: View, touch: boolean, lefty: boolean): Layout {
   const { w, h: H, safe: s } = v, flip = (x: number) => (lefty ? w - x : x), none = { x: -999, y: -999, r: 0 }, bar = { x: -999, y: -999, w: 0, h: 0 };
   if (!touch) { // 键鼠与手柄：技能绕着右下角的 Hype 表排成一段弧，和触屏上绕着轮柄是同一个样子
-    const k = v.k, half = Math.min(310 * k, w * 0.27), y = H - s.b - 82 * k, d = { x: w - s.r - 74 * k, y: H - s.b - 72 * k, r: 40 * k }, at = (a: number, r = 27): Disc => ({ x: d.x + 136 * k * Math.cos(a * RAD), y: d.y - 136 * k * Math.sin(a * RAD), r: r * k });
+    const k = v.k, half = Math.min(310 * k, w * 0.27), y = H - s.b - 82 * k, d = { x: w - s.r - 74 * k, y: H - s.b - 72 * k, r: 40 * k }, at = (a: number, r = 27): Disc => ({ x: d.x + 150 * k * Math.cos(a * RAD), y: d.y - 150 * k * Math.sin(a * RAD), r: r * k });
     const a0 = (120 * RAD), a1 = 60 * RAD, p = (a: number) => `${(d.x + d.r * Math.cos(a)).toFixed(1)} ${(d.y + d.r * Math.sin(a)).toFixed(1)}`;
-    return { touch, k, stick: none, wheel: bar, strike: none, throttle: bar, act: none, skills: [at(189), at(162), at(135), at(108), at(78, 33)], bait: { x: w / 2, y: H - s.b - 48 * k, r: 30 * k }, dial: d, hype: `M${p(a0)}A${d.r} ${d.r} 0 1 1 ${p(a1)}`,
+    return { touch, k, stick: none, wheel: bar, strike: none, throttle: bar, act: none, skills: [at(188), at(161), at(134), at(107), at(78, 33)], bait: { x: w / 2, y: H - s.b - 48 * k, r: 30 * k }, dial: d, hype: `M${p(a0)}A${d.r} ${d.r} 0 1 1 ${p(a1)}`,
       str: { x0: w / 2 - half, x1: w / 2 + half, y, tx: w / 2 - half, hx: w / 2 + half }, cap: { x0: 230 * k, x1: w - 260 * k, y: y - 62 * k }, safe: { l: 190 * k, r: w - 210 * k, t: 104 * k, b: y - 168 * k } };
   }
-  const W = w - s.r, B = H - s.b, k = clamp((B - s.t - 10) / 350, 0.82, 1) * Math.min(v.k, clamp(w / 900, 0.9, 1.35)), cx = W - 82 * k, cy = B - 116 * k, at = (a: number, r = 32): Disc => ({ x: flip(cx + 210 * k * Math.cos(a * RAD)), y: cy - 210 * k * Math.sin(a * RAD), r: r * k });
-  const x0 = s.l + 178 * k, hiX = W - 362 * k, high = hiX - x0 >= 470 * k, x1 = high ? hiX : W - 276 * k, y = high ? B - 138 * k : B - 46 * k, m = (a: number, b: number): [number, number] => (lefty ? [w - b, w - a] : [a, b]), [sx0, sx1] = m(x0, x1), [c0, c1] = m(high ? s.l + 302 * k : x0 - 6 * k, W - 392 * k);
+  const W = w - s.r, B = H - s.b, k = clamp((B - s.t - 10) / 350, 0.82, 1) * Math.min(v.k, clamp(w / 900, 0.9, 1.35)), cx = W - 92 * k, cy = B - 116 * k, at = (a: number, r = 32): Disc => ({ x: flip(cx + 210 * k * Math.cos(a * RAD)), y: cy - 210 * k * Math.sin(a * RAD), r: r * k });
+  const x0 = s.l + 186 * k, hiX = W - 372 * k, high = hiX - x0 >= 470 * k, x1 = high ? hiX : W - 286 * k, y = high ? B - 138 * k : B - 46 * k, m = (a: number, b: number): [number, number] => (lefty ? [w - b, w - a] : [a, b]), [sx0, sx1] = m(x0, x1), [c0, c1] = m(high ? s.l + 302 * k : x0 - 6 * k, W - 392 * k);
   const o = 78 * k, q = (dx: number, dy: number) => `${flip(cx + dx * k).toFixed(1)} ${(cy + dy * k).toFixed(1)}`, sw = lefty ? 0 : 1; // 从顿键上方起，贴着胶囊绕到右下
   const hype = `M${q(-78, 0)}L${q(-78, -34)}A${o} ${o} 0 0 ${sw} ${q(78, -34)}L${q(78, 34)}A${o} ${o} 0 0 ${sw} ${q(40, 101)}`, up = high ? 164 : 158;
-  return { touch, k, stick: { x: flip(s.l + 100 * k), y: B - 106 * k, r: 62 * k }, wheel: { x: flip(cx), y: cy, w: 132 * k, h: 200 * k }, strike: { x: flip(W - 206 * k), y: B - 74 * k, r: 52 * k },
-    skills: [at(180), at(159), at(138), at(117), at(94, 38)], bait: { x: flip(s.l + (high ? 252 : 206) * k), y: B - (high ? 238 : 190) * k, r: 38 * k }, act: { x: flip(W - 168 * k), y: B - 80 * k, r: 58 * k }, throttle: { x: flip(W - 54 * k), y: B - 138 * k, w: 76 * k, h: 236 * k }, hype, dial: null,
+  return { touch, k, stick: { x: flip(s.l + 110 * k), y: B - 106 * k, r: 62 * k }, wheel: { x: flip(cx), y: cy, w: 132 * k, h: 200 * k }, strike: { x: flip(W - 216 * k), y: B - 74 * k, r: 52 * k },
+    skills: [at(180), at(159), at(138), at(117), /* 绝技坐在 Hype 弧顶上：手机上右上角要留给暂停键 */ { x: flip(cx), y: cy - 161 * k, r: 38 * k }], bait: { x: flip(s.l + (high ? 252 : 206) * k), y: B - (high ? 238 : 190) * k, r: 38 * k }, act: { x: flip(W - 168 * k), y: B - 80 * k, r: 58 * k }, throttle: { x: flip(W - 54 * k), y: B - 138 * k, w: 76 * k, h: 236 * k }, hype, dial: null,
     str: { x0: sx0, x1: sx1, y, tx: high || !lefty ? sx0 : w - hiX + 8 * k, hx: lefty ? sx1 - (high ? 44 * k : 0) : high ? sx1 : hiX - 8 * k }, cap: { x0: c0, x1: c1, y: y - 62 * k }, safe: lefty ? { l: w - hiX + 60 * k, r: w - s.l - 130 * k, t: 70 * k, b: y - up * k } : { l: s.l + 130 * k, r: hiX - 60 * k, t: 70 * k, b: y - up * k } };
 }
 /** 提示盘这一刻要玩家动哪个控件；盘与控件同一帧亮。角度为屏幕系弧度（右 0、下 π/2） */

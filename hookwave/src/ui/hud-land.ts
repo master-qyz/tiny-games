@@ -26,11 +26,13 @@ const RANK = [t('Spotted|~mastery'), t('Named|~mastery'), t('Moves learned|~mast
 const JAM = new Set(['beluga', 'orca', 'graywhale', 'spermwhale', 'quietwhale', 'whaleshark', 'atlas', 'crescendo']);
 interface Live { nav: Nav; done(id: string): void; full(): boolean; /** 自收还剩几秒；null 不自收 */ auto: number | null; hold(): void }
 /** 把一行大字撑到宽 w：一行放得下就一行，字太小就拆两行，不小于 28px */
-export function fitName(e: HTMLElement, name: string, w: number, max: number, two = 0.62) {
-  const set = (lines: string[]) => { e.replaceChildren(...lines.map((s) => h('span', null, s))); e.style.fontSize = '100px'; const m = Math.max(1, ...[...e.children].map((x) => x.getBoundingClientRect().width)); return (100 * w) / m; };
+export function fitName(e: HTMLElement, name: string, w: number, max: number, two = 0.5) {
+  const set = (lines: string[]) => { e.replaceChildren(...lines.map((s) => h('span', null, s))); e.style.fontSize = '100px'; const m = Math.max(1, ...[...e.children].map((x) => (x as HTMLElement).offsetWidth)) /* 不用包围盒：大字砸下来的动画正放大着 */; return (100 * w) / m; };
   let s = set([name]); const words = name.split(/\s+/); if (s < max * two && words.length > 1) { let best = s, cut: string[] = [name]; for (let i = 1; i < words.length; i++) { const l = [words.slice(0, i).join(' '), words.slice(i).join(' ')], q = set(l); if (q > best) { best = q; cut = l; } } s = set(cut); }
   const lines = e.childElementCount; e.style.fontSize = `${Math.max(28, Math.min(max / (lines > 1 ? 1.75 : 1), s)).toFixed(1)}px`; return lines;
 }
+/** 大小全归样式管的鱼像 */
+const art = (ui: UiApi, sp: Species, o: { gold?: boolean } = {}) => { const e = fishPic(ui, sp, 800, 440, o); e.removeAttribute('style'); return e; };
 export class Cards {
   readonly el = h('div.cardlayer'); private live: Live | null = null; private t = 0; minT = 0; private def = 'ok';
   constructor(private ui: UiApi, private progress: Progress, private audio: AudioApi, private onChange: () => void) {}
@@ -44,14 +46,14 @@ export class Cards {
   private mastery(sp: Species, i: CatchCardInfo) { const m = this.progress.mastery(sp.id), dex = i.events.find((e) => e.k === 'dex'), up = dex?.k === 'dex' && dex.ranked; return meter(h('span', null, t('Mastery'), h('b', { class: up ? 'up' : '' }, RANK[m.rank])), m.rank >= 5 ? 1 : m.n, m.rank >= 5 ? 1 : Math.max(m.next, 1), { right: m.rank >= 5 ? t('MAX|~level') : undefined }); }
   /** 小鱼：右侧滑进来，自己走。鼠标停上去或按方向键就留住，露出几个去处 */
   private small(i: CatchCardInfo, sp: Species): Promise<string> {
-    const f = i.fish, val = i.value ?? this.progress.sellValue({ ...f, q: i.quality }), bar = h('div.qc-bar'), card = h('div.qc', null, h('div.qc-art', null, fishPic(this.ui, sp, 360, 180, { gold: f.gold })), h('div.qc-in', null, h('div.qc-n.tt', null, sp.name), h('div.qc-r', null, h('b.tt.n', null, lenText(f.len)), h('span.n', null, massText(f.mass)), h('span.n.qc-v', null, gl('clam'), num(val))), h('div.qc-r', null, stars(starOf(i.quality))), this.mastery(sp, i), bar)), acts = this.acts(i), def = acts.find((a) => a.main)?.id ?? acts[0]!.id;
+    const f = i.fish, val = i.value ?? this.progress.sellValue({ ...f, q: i.quality }), bar = h('div.qc-bar'), card = h('div.qc', null, h('div.qc-art', null, art(this.ui, sp, { gold: f.gold })), h('div.qc-in', null, h('div.qc-n.tt', null, sp.name), h('div.qc-r', null, h('b.tt.n', null, lenText(f.len)), h('span.n', null, massText(f.mass)), h('span.n.qc-v', null, gl('clam'), num(val))), h('div.qc-r', null, stars(starOf(i.quality))), this.mastery(sp, i), bar)), acts = this.acts(i), def = acts.find((a) => a.main)?.id ?? acts[0]!.id;
     this.audio.play('ui.card'); return this.show(card, (done) => { for (const a of acts) bar.append(btn(a.label, () => done(a.id), { kind: a.main ? 'line' : 'quiet', id: a.id, first: a.main })); return () => true; }, 0.25, def, 1.7);
   }
   /** 球星卡：满版海域色，名字撑满屏宽、鱼盖在名字上；长度滚上去，星一颗颗砸；连钓的鱼从大鱼嘴里一条条弹出来 */
   private star(i: CatchCardInfo, sp: Species, tag: StickerKind | null): Promise<string> {
     const f = i.fish, W = this.ui.root.clientWidth, H = this.ui.root.clientHeight, short = H < 480, calm = this.ui.settings.calm, val = i.value ?? this.progress.sellValue({ ...f, q: i.quality }), xp = i.events.reduce((a, e) => a + (e.k === 'xp' ? e.v : 0), 0), soul = i.events.find((e) => e.k === 'soul'), so = SOULS[f.sp], chain = i.chain && i.chain.length > 1 ? i.chain : null, nStar = starOf(i.quality);
     const jam = JAM.has(f.sp), over = f.tier >= 9 && !jam ? t('Headliner|~fish rank') : jam ? t('JAMMED WITH') : f.tier >= 5 ? t('Caught and let go') : t('Caught|~fish card'), name = h('h2.sc-name.tt'), len = h('b.tt.n', null, lenText(calm ? f.len : 0)), st = stars(nStar), s = live({ pin: false, amp: 0.4, gain: 1.4 }), acts = this.acts(i), main = acts.find((a) => a.main) ?? acts[0]!, bar = h('div.sc-bar');
-    const big = fishPic(this.ui, sp, 1000, 560, { gold: f.gold }); big.removeAttribute('style'); big.classList.add('sc-fish');
+    const big = art(this.ui, sp, { gold: f.gold }); big.classList.add('sc-fish');
     const facts = [h('div', null, h('small', null, t('Length')), len), h('div', null, h('small', null, t('Weight')), h('b.tt.n', null, massText(f.mass))), h('div', null, h('small', null, t('Quality')), st), f.tier < 9 ? h('div', null, h('small', null, f.tier >= 5 ? t('Prize money') : t('Worth|~price')), h('b.tt.n.sc-v', null, gl('clam'), num(val))) : null, xp > 0 && !short ? h('div', null, h('small', null, t('XP')), h('b.tt.n', null, `+${num(xp)}`)) : null];
     const card = h('div.sc', { class: `${f.gold ? 'gold ' : ''}${f.tier >= 9 ? 'lord ' : ''}${chain ? 'chain' : ''}` }, h('div.sc-dots'), h('div.sc-over.lb', null, over, h('span', null, REGIONS[this.progress.s.region]?.name ?? '')), name, h('div.sc-stage', null, big, tag && h('div.sc-tag', null, sticker(tag)), chain && this.russian(chain.slice(0, -1).map((c) => c.inst.sp))),
       h('div.sc-low', null, h('div.sc-str', null, s.el), h('div.sc-facts', null, facts), h('div.sc-more', null, chain ? h('div.sc-chain', null, h('b.tt', null, i.chainName ?? P(chain.length, '{0} fish chain', '{0} fish chain')), h('b.hero', null, T`×${chain.length}`)) : soul?.k === 'soul' && so ? h('div.sc-soul', null, icon('pads'), h('div', null, h('b.tt', null, so.name), h('span', null, rich(so.desc(soul.rank))))) : scaleArt(sp, f.len), this.mastery(sp, i))), bar);
@@ -59,10 +61,10 @@ export class Cards {
     const slam = () => { s.pluck(0.5, 1.6); [...st.children].forEach((e, n) => { if (n < nStar) setTimeout(() => { e.classList.add('hit'); this.audio.play('ui.tick'); }, calm ? 0 : n * 110); }); card.classList.add('rolled'); };
     this.audio.play('ui.card.big'); if (tag) setTimeout(() => this.audio.play('ui.stamp'), 700);
     const r = this.show(card, (done) => { for (const a of [...acts].sort((a, b) => +!!a.main - +!!b.main)) bar.append(btn(a.label, () => done(a.id), { kind: a === main ? 'main' : 'line', id: a.id, first: a === main, key: a === main ? ['Space', 'A'] : undefined })); return () => { const was = full; if (!full) { full = true; len.textContent = lenText(f.len); slam(); } return was; }; }, 0.4, main.id);
-    const fit = () => cls(card, 'two', fitName(name, sp.name, W * (short ? 0.86 : 0.92), H * 0.4) > 1); fit(); void document.fonts?.ready.then(fit); /* 字体晚到时按回退字体量的宽不作数 */ requestAnimationFrame(roll); return r;
+    const fit = () => cls(card, 'sc2', fitName(name, sp.name, W * (short ? 0.86 : 0.92), H * 0.4) > 1); fit(); void document.fonts?.ready.then(fit); /* 字体晚到时按回退字体量的宽不作数 */ requestAnimationFrame(roll); return r;
   }
   /** 套娃：前面几环的鱼从大鱼嘴里依次弹出来，在它头前排成一队 */
-  private russian(sps: string[]) { const l = sps.slice(-4); return h('div.sc-pop', null, l.map((id, n) => { const q = SPECIES_MAP.get(id); return q && h('i', { style: { '--n': l.length - 1 - n, animationDelay: `${0.75 + (l.length - 1 - n) * 0.26}s` } }, fishPic(this.ui, q, 260, 140)); })); }
+  private russian(sps: string[]) { const l = sps.slice(-4); return h('div.sc-pop', null, l.map((id, n) => { const q = SPECIES_MAP.get(id); return q && h('i', { style: { '--n': l.length - 1 - n, animationDelay: `${0.75 + (l.length - 1 - n) * 0.26}s` } }, art(this.ui, q)); })); }
 
   // ───── 断线 ─────
   private hurt = new Map<Tech, number>(); private last: { stam: number; need: [number, number]; tech: Tech | null } = { stam: 1, need: [1, 0], tech: null };
@@ -78,7 +80,7 @@ export class Cards {
     const rival = i.events.some((e) => e.k === 'rival'), lost = i.chain.length, tech = i.worst ?? (i.outcome === 'snapped' || i.outcome === 'unhooked' ? this.worst() : null), stam = i.stam ?? this.last.stam, c = i.checkpoint, g = tech ? ghost(tech, i.need ?? this.last.need) : null, icn = tech ? techIcon(tech, { x: 1, y: 0, t: 0 }) : null;
     const a = live({ pin: false, amp: 0.5, gain: 1.5 }), b = live({ pin: false, amp: 0.5, gain: 1.5 }), big = h('h2.ls-w.hero', null, h('span', null, word)), bar = h('div.ls-bar');
     const card = h('div.ls', { class: i.outcome }, h('div.ls-back', null, iconBtn('back', t('Back to the boat'), () => this.live?.done('leave'))), h('div.ls-top', null, h('div.ls-l', null, a.el), big, h('div.ls-r', null, b.el)), h('div.ls-mid', null,
-      sp && h('div.ls-fish', { class: rival ? 'shot' : '' }, h('div.ls-pic', null, fishPic(this.ui, sp, 420, 220)), h('div.ls-cap', null, h('b.tt', null, sp.name), h('span.n', null, lenText(i.fish.len))), rival && h('p.ls-riv', null, icon('eye'), h('span', null, t('It will remember you. It still has your hook.')))),
+      sp && h('div.ls-fish', { class: rival ? 'shot' : '' }, h('div.ls-pic', null, art(this.ui, sp)), h('div.ls-cap', null, h('b.tt', null, sp.name), h('span.n', null, lenText(i.fish.len))), rival && h('p.ls-riv', null, icon('eye'), h('span', null, t('It will remember you. It still has your hook.')))),
       h('div.ls-why', null, i.outcome === 'snapped' || i.outcome === 'unhooked' ? h('div.ls-st', null, meter(t('{stam} Stamina it had left'), stam, 1, { right: pctText(stam) })) : null, h('div.ls-tip', null, icn && h('div.ls-ic', null, icn), g && g.el, h('p', null, rich(i.tip ?? tip)))), lost > 1 && h('p.ls-ch', null, P(lost, 'A chain of {0} fish got away', 'A chain of {0} fish got away'), h('small', null, t('You keep half the XP')))), bar);
     this.audio.play('ui.loss'); setTimeout(() => { a.pluck(0.96, 2); b.pluck(0.04, 2); }, 120); let T0 = 0; this.ticker = (dt) => { T0 += dt; icn?.set({ t: T0 }); g?.tick(T0); };
     const r = this.show(card, (done) => {

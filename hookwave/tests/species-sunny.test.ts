@@ -1,4 +1,4 @@
-// 青螺、千屿、赤礁三片海的鱼与鱼魄：数量与梯度、食物链、连段、魄的规则，以及用假的一场搏鱼把每个钩子都跑到。
+// Sunny Cay、The Stacks、Ember Coast 三片海的鱼与 Samples：数量与梯度、食物链、连段、文案、规则，以及用假的一场搏鱼把每个钩子都跑到。
 // SOUL_TABLE=1 npx vitest run tests/species-sunny.test.ts 可打印每个魄的粗估强度（折合每秒伤）。
 import { describe, expect, it } from 'vitest';
 import type { Species } from '../src/core/types';
@@ -65,10 +65,15 @@ describe.each(SEAS)('鱼种 $id', ({ id, list, techs }) => {
   });
 });
 
+/** 玩家看得见的字：英文源文、无禁词、不靠破折号和套话 */
+const BAN = /[\u2e80-\u9fff\uf900-\uffef]|\p{Extended_Pictographic}|\u2014|undefined|\bnan\b|\b(dao|sage|jade|ink wash|lanterns?|silk|bamboo|dragons?|koi|scrolls?|temples?|blood|bleed(s|ing)?|kill(s|ed)?|die[sd]?|dead|death|drunk|harpoon|cannons|testament|whispers?)\b|\bnot [^.]{1,30}, it's\b/iu;
+const clean = (s: string, who: string, lo: number, hi: number) => { expect(s.length >= lo && s.length <= hi, `${who} ${s.length} 字：${s}`).toBe(true); expect(BAN.exec(s)?.[0], `${who}：${s}`).toBeUndefined(); expect(/\s{2}|^\s|\s$/.test(s), `${who} 空格：${s}`).toBe(false); };
+const copy = (s: Species) => { clean(s.epithet, s.id + ' 别称', 6, 40); clean(s.tactic, s.id + ' 打法', 50, 260); clean(s.lore, s.id + ' 小传', 50, 220); const n = s.lore.split(/[.?!](?:["')]|\s|$)/).filter((x) => x.trim()).length; expect(n >= 2 && n <= 6, `${s.id} 小传 ${n} 句`).toBe(true); };
+
 describe('鱼种通则', () => {
   it('名字、别称、旋律各不相同', () => {
     for (const f of [(s: Species) => s.id, (s: Species) => s.name, (s: Species) => s.epithet, (s: Species) => s.motif.notes.join() + '|' + s.motif.beats.join()]) expect(new Set(ALL.map(f)).size).toBe(ALL.length);
-    for (const s of ALL) { expect(s.name.length, s.name).toBeLessThanOrEqual(4); expect(s.motif.notes.length).toBe(s.motif.beats.length); expect(s.motif.notes.length).toBeGreaterThanOrEqual(2); for (const n of s.motif.notes) expect(Number.isInteger(n) && Math.abs(n) <= 9, s.id).toBe(true); }
+    for (const s of ALL) { expect(s.name.length, s.name).toBeLessThanOrEqual(20); expect(s.motif.notes.length).toBe(s.motif.beats.length); expect(s.motif.notes.length).toBeGreaterThanOrEqual(2); for (const n of s.motif.notes) expect(Number.isInteger(n) && Math.abs(n) <= 9, s.id).toBe(true); }
   });
   it('颜色在线性空间的合理范围，斤两说得过去', () => {
     for (const s of ALL) {
@@ -80,8 +85,7 @@ describe('鱼种通则', () => {
   });
   it('文案都在，不长不短', () => {
     for (const s of ALL) {
-      expect(s.epithet.length, s.id).toBeGreaterThanOrEqual(3); expect(s.epithet.length, s.id).toBeLessThanOrEqual(20); expect(s.tactic.length, s.id).toBeGreaterThanOrEqual(12);
-      const n = s.lore.split(/[。？！]/).filter(Boolean).length; expect(n >= 1 && n <= 5, `${s.id} 小传 ${n} 句`).toBe(true); expect(/的的|了了/.test(s.lore + s.tactic + s.epithet), s.id).toBe(false);
+      copy(s);
     }
   });
   it('招式引用与参数名合法', () => {
@@ -101,13 +105,13 @@ describe('鱼种通则', () => {
   it('食性只写认得的族类或鱼', () => { const clans = new Set(ALL.map((s) => s.clan as string)); for (const s of ALL) for (const e of s.eats ?? []) expect(clans.has(e) || KEYS.has(e), `${s.id} 吃 ${e}`).toBe(true); });
 });
 
-describe.each(SEAS)('鱼魄 $id', ({ list, souls }) => {
+describe.each(SEAS)('Samples $id', ({ list, souls }) => {
   const all = Object.entries(souls);
   it('一鱼一魄，触发与动词写全', () => {
     expect(Object.keys(souls).sort()).toEqual(list.map((s) => s.id).sort());
-    for (const [k, p] of all) { expect(p.id).toBe('soul:' + k); expect(p.max).toBe(3); expect(p.name.length >= 2 && p.name.length <= 4, p.name).toBe(true); expect(p.sig, k).toBeTruthy(); expect(Object.keys(p.hooks ?? {}).length, k).toBeGreaterThan(0); expect(Object.keys(p.hooks!), `${k} 声明的触发没有对应钩子`).toContain(p.sig!.on); }
+    for (const [k, p] of all) { expect(p.id).toBe('soul:' + k); expect(p.max).toBe(3); clean(p.name, k + ' 名字', 5, 20); for (const l of [1, 2, 3]) clean(p.desc(l), `${k} ${l} 阶说明`, 20, 320); expect(p.sig, k).toBeTruthy(); expect(Object.keys(p.hooks ?? {}).length, k).toBeGreaterThan(0); expect(Object.keys(p.hooks!), `${k} 声明的触发没有对应钩子`).toContain(p.sig!.on); }
   });
-  it('八派都有份，百搭不过三成，海主天物标为大鱼魄', () => {
+  it('八派都有份，百搭不过三成，Headliner 与 Titan 标为 great', () => {
     const f = all.map(([, p]) => p.sig!.for); for (const s of SCHOOL_IDS) expect(f, s).toContain(s); expect(f.filter((x) => x === 'any').length / f.length).toBeLessThanOrEqual(0.3);
     for (const [k, p] of all) expect(!!p.tags?.includes('great'), k).toBe(list.find((s) => s.id === k)!.tier >= 9);
   });
@@ -199,7 +203,7 @@ class Fake {
 }
 const ENV = { region: 'sunny', time: 12, slot: 'day', weather: 'clear', next: 'clear', mix: 0, cloud: 0.3, rain: 0, wind: 6, windDir: 0, lightning: 0 };
 const table: string[] = [];
-describe.each(SEAS)('鱼魄上场 $id', ({ list, souls }) => {
+describe.each(SEAS)('Samples 上场 $id', ({ list, souls }) => {
   it('三档都能打满一场：钩子不抛错、mod 钩子只改数、都真的触发', () => {
     const bad: string[] = []; for (const [k, p] of Object.entries(souls)) {
       const own = list.find((s) => s.id === k)!, foe = list.filter((s) => s.tier >= 3 && s.tier <= 7), val = [0, 0, 0];
@@ -234,7 +238,7 @@ describe('真模拟', () => {
   it('每种鱼都打得完：中等玩家拿相称的家伙，寻常鱼大多能上船', () => {
     for (const s of ALL) { let win = 0; for (let i = 0; i < 3; i++) { const r = fight(s, 13 + i * 97); expect(['landed', 'snapped', 'unhooked', 'fled'], s.id).toContain(r.outcome); if (r.outcome === 'landed') win++; } if (s.tier <= 7) expect(win, `${s.name} 三场只赢 ${win}`).toBeGreaterThanOrEqual(2); }
   }, 120000);
-  it('每个鱼魄上三阶打真鱼不抛错，弦韧与精力不会变成非数', () => {
+  it('每个 Sample 上三阶打真鱼不抛错，弦韧与精力不会变成非数', () => {
     for (const { list, souls, id } of SEAS) { const foe = list.filter((s) => s.tier >= 4 && s.tier <= 6); Object.entries(souls).forEach(([k, soul], i) => { for (const slv of [1, 3]) { const r = fight(foe[i % foe.length]!, 31 + i, { soul, slv, gear: REGION_G[id] }); expect(Number.isFinite(r.time) && Number.isFinite(r.minLineHp), k).toBe(true); for (const v of Object.values(r.damageBySrc)) expect(Number.isFinite(v), k).toBe(true); } }); }
   }, 120000);
 });

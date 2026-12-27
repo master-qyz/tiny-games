@@ -90,7 +90,7 @@ export function createSeabed(engine: Engine, region: RegionDef, field: () => Lan
     fragEmissive: `totalEmissiveRadiance += uGlow * vC.rgb * smoothstep(0.7, 1.25, vK) * ${glow}.0 * (vC.w <= 0.0 ? 0.25 : 1.6) ; totalEmissiveRadiance += diffuseColor.rgb * diffuseColor.rgb * uFl * (vC.w > 0.0 ? 0.2 : 0.06);` });
   // 法线也要随实例旋转
   { const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey(); mat.onBeforeCompile = (s, r) => { prev.call(mat, s, r); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(vec3(dot(mA.xyz, objectNormal), objectNormal.y * mB.y, dot(mC.xyz, objectNormal)));'); }; mat.customProgramCacheKey = () => key + '|inst'; }
-  const seed = new Rng(region.order * 97), cap = q === 'low' ? 260 : q === 'mid' ? 760 : 1300, STRIDE = 16;
+  const seed = new Rng(region.order * 97), cap = q === 'low' ? 260 : q === 'mid' ? 560 : 1100, STRIDE = 16;
   const layers = rules.map((r) => { const g = MAKE[r.k](seed.fork(r.k), q === 'high' || q === 'ultra'), buf = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * STRIDE), STRIDE, 1); buf.setUsage(THREE.DynamicDrawUsage); for (const [n, o] of [['mA', 0], ['mB', 4], ['mC', 8], ['iC', 12]] as const) g.setAttribute(n, new THREE.InterleavedBufferAttribute(buf, 4, o)); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = false; m.name = r.k; m.visible = false; group.add(m); return { r, g, buf, m }; });
   // 热泉的烟
   const vi = rules.findIndex((r) => r.k === 'vent'), PUFF = 9, pg = new THREE.InstancedBufferGeometry(), pb = new THREE.InstancedBufferAttribute(new Float32Array(40 * PUFF * 4), 4); let plume: THREE.Mesh | null = null;

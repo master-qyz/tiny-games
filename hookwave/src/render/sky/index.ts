@@ -78,10 +78,10 @@ export function createSky(engine: Engine): SkyView {
       G.set(c.x, c.y, c.z, pole.x, pole.y, pole.z, along.x, along.y, along.z); S.copy(G).transpose().multiply(GAL);
     } else G.copy(GAL).multiply(S.clone().transpose());
   }
-  let adaptT = 1, ambL = 1;
+  let adaptT = 1, envK = 1;
   function shade(e: EnvState) {
     const lock = look.lockTime !== undefined, moonAmt = look.moon ?? (lock ? 0 : 1); light = computeLight(at, look, e, moonAmt);
-    adaptT = light.adapt; ambL = light.amb[0] * 0.2126 + light.amb[1] * 0.7152 + light.amb[2] * 0.0722; envMap.mirror(light.envK / ambL);
+    adaptT = light.adapt; envK = light.envK;
     const L = light, el = L.elev, nn = L.night * L.night, starK = lock ? Math.max(nn, 0.5) : nn;
     // 天空表
     const sh = Math.max(1e-3, Math.hypot(L.sun[0], L.sun[2])); lutU.uSunAz.value.set(L.sun[0] / sh, L.sun[2] / sh); toV(lutU.uD0.value, L.sun); toV(lutU.uC0.value, L.c0); toV(lutU.uD1.value, L.moon); toV(lutU.uC1.value, L.c1); toV(lutU.uFloor0.value, L.floor0); toV(lutU.uFloor1.value, L.floor1); toV(lutU.uCold.value, L.coldC); lutU.uMie.value = at.mie; lutU.uSat.value = L.sat; toV(lutU.uTint.value, at.tint); toV(lutU.uKz.value, L.tone.z); toV(lutU.uKm.value, L.tone.m); toV(lutU.uKh.value, L.tone.h); toV(lutU.uKb.value, L.tone.b);
@@ -134,7 +134,7 @@ export function createSky(engine: Engine): SkyView {
     engine.addPre(40, (f) => {
       if (!env) return; const d = U.uSunDir.value, s = [env.cloud, env.fog, env.rain, env.ash, env.aurora], moved = lastDir.dot(d) < 0.99985 || s.some((v, i) => Math.abs(v - sig[i]!) > 0.06) || env.aurora > 0.2;
       if (force || (moved && !envMap.busy && f.t - envT > 2)) { lastDir.copy(d); s.forEach((v, i) => { sig[i] = v; }); envT = f.t; envMap.request(); }
-      envMap.tick(force); force = false; engine.scene.environmentIntensity = ambL * (1 + flash * 1.6);
+      envMap.tick(force); force = false; engine.scene.environmentIntensity = envK * (1 + flash * 1.6);
     }),
   ];
   const api: SkyView = {

@@ -53,7 +53,7 @@ export class PromptView {
   done(ok: boolean) { if (this.a < 0.05) return; this.bye = 1; this.byeOk = ok; }
 
   // ───── 位置：在鱼的外侧，一招之内不换边，跟得稳，不压鱼 ─────
-  private follow(p: Pt, key: unknown, dt: number, out = 128, want = 0) {
+  private follow(p: Pt, key: unknown, dt: number, out = 146, want = 0) {
     const s = this.L.safe, cx = (s.l + s.r) / 2, vis = p[2] > 0, px = vis ? p[0] : cx, py = vis ? p[1] : (s.t + s.b) / 2, fx = clamp(px, s.l - 90, s.r + 90), fresh = key !== this.id;
     if (fresh) { this.id = key; const ok = (d: number) => (d > 0 ? s.r - fx : fx - s.l) > out * this.k * 0.92; this.side = want && ok(want) ? want : ok(this.side) ? this.side : s.r - fx >= fx - s.l ? 1 : -1; }
     const tx = clamp(fx + this.side * out * this.k, s.l, s.r), ty = clamp(py - 8 * this.k, s.t, Math.max(s.t, s.b - this.lift)); if (fresh && this.a < 0.1) { this.x = tx; this.y = ty; } else { this.x = damp(this.x, tx, 7, dt); this.y = damp(this.y, ty, 7, dt); }
@@ -87,7 +87,7 @@ export class PromptView {
   // ───── 每帧 ─────
   draw(s: FightState, fish: Pt, dt: number, o: PromptOpt) {
     if (!this.L) return; this.t += dt; const m = s.move, live = !!m && m.phase !== 'end' && s.phase === 'fight', bite = s.phase === 'bite' && !!s.bite && (s.bite.state === 'nibble' || s.bite.state === 'take'); let show = true; this.cue = null;
-    if (live) { const nx = m!.need?.[0] ?? 0; this.follow(fish, m, dt, 128, Math.abs(nx) > 0.3 ? Math.sign(nx) : 0); if (this.bye) this.bye = 0; } else if (this.bye > 0) this.follow(fish, this.id, dt); else if (bite) this.follow(fish, 'bite', dt, 104); else if (s.phase === 'broken' && s.broken) this.follow(fish, 'broken', dt, 134); else if (s.phase === 'landing' && s.landing) this.follow(fish, 'landing', dt); else show = false;
+    if (live) { const nx = m!.need?.[0] ?? 0; this.follow(fish, m, dt, 146, Math.abs(nx) > 0.3 ? Math.sign(nx) : 0); if (this.bye) this.bye = 0; } else if (this.bye > 0) this.follow(fish, this.id, dt); else if (bite) this.follow(fish, 'bite', dt, 118); else if (s.phase === 'broken' && s.broken) this.follow(fish, 'broken', dt, 150); else if (s.phase === 'landing' && s.landing) this.follow(fish, 'landing', dt); else show = false;
     this.a = damp(this.a, show ? 1 : 0, show ? 26 : 18, dt); if (this.a < 0.02) { sty(this.el, 'visibility', 'hidden'); if (!show) this.id = null; return; } this.flash = Math.max(0, this.flash - dt * 6); this.hot = Math.max(0, this.hot - dt * 7);
     let z = 1 + 0.03 * (o.calm ? 0 : clamp(o.beat ?? 0)), a = this.a; if (this.bye > 0) { this.bye = Math.max(0, this.bye - dt * 9); a *= this.bye; z *= this.byeOk ? 1.12 - 0.12 * this.bye : 0.86 + 0.14 * this.bye; if (!this.bye) { this.a = 0; a = 0; } }
     sty(this.el, 'visibility', 'visible'); sty(this.el, 'opacity', a.toFixed(2)); sty(this.el, 'transform', `translate(${this.x.toFixed(1)}px,${this.y.toFixed(1)}px) scale(${(z * (1 + this.hot * 0.13)).toFixed(3)})`);
@@ -115,7 +115,7 @@ export class PromptView {
     if (o.also === 'lean') { const c = Math.cos(ang), s = Math.sin(ang), r = 55; g.path(`M${n2(r * c - 9 * s)} ${n2(r * s + 9 * c)}L${n2((r + 12) * c)} ${n2((r + 12) * s)}L${n2(r * c + 9 * s)} ${n2(r * s - 9 * c)}`, { s: VOLT, w: 7, u: 3 }); }
   }
   /** 收缩环：q=1 远、0 贴上框。sun 只用在「现在顿」 */
-  private ring(q: number, col: string, w: number, dash = false) { const z = clamp(q); this.pen.path(trace(this.f, 0, N, 1.1 + z * 0.95), { s: col, w: w * (1.5 - z * 0.5), u: 2.4, a: 0.35 + 0.65 * (1 - z), ...(dash ? { dash: '10 9' } : {}) }); }
+  private ring(q: number, col: string, w: number, dash = false) { const z = clamp(q); this.pen.path(trace(this.f, 0, N, 1.1 + z * 0.72), { s: col, w: w * (1.5 - z * 0.5), u: 2.4, a: 0.35 + 0.65 * (1 - z), ...(dash ? { dash: '10 9' } : {}) }); }
   /** 盘外一圈进度，从底下往两边长到顶 */
   private prog(p: number, col = VOLT, from = DOWN) { if (p <= 0.01) return; const c = idx(from), b = (p * N) / 2; this.pen.path(trace(this.f, c - b, c + b, 1, 9), { s: col, w: 5, u: 2.6 }); }
   private dot(x: number, y: number, r: number, f: string, a = 1) { this.pen.dot(x, y, r, { f, u: 2.6, a }); }

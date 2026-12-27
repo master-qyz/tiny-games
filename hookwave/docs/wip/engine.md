@@ -12,7 +12,7 @@
 - `patchMaterial(m, { caustics, wet, gloss, dull, wrap, rim, react, … })`。局部灯漫反射、级联阴影、云影都是默认自带，什么都不用写。
   - `gloss: true` 船漆、鱼、湿地：前 4 盏灯给高光。`dull: true` 远处替身：不算局部灯。
   - 人与鱼：`wrap: 0.25, rim: 0.6`。
-  - `react`：反应遮罩。静物 0；会自己动的（主鱼、人、旗、叶、船）0.5。写了 `vert` 或有骨骼的默认 0.5。**会动却没写 = 拖影或锯齿**。
+  - `react`：反应遮罩（>0.05 就算「会动」，它让出的地方不留残影）。静物 0；会自己动的（主鱼、人、旗、叶、船）0.5。写了 `vert` 或有骨骼的默认 0.5。**会动却没写 = 拖影或锯齿**。
   - 注入片元里可用 `hwN_`（世界几何法线）、`hwSun_`（太阳可见度，光照前可再乘）。fragPars 里重复声明引擎的 uniform 会被自动剔掉。
 - 自写 ShaderMaterial：
   - `GLSL_SUN` → `sunVis(wp, n)` = 级联 × 云影；`nearShadow(wp, n)` 只有船、人、鱼的贴身影（水面用它，×0.45 压散射项）；`sunShadow`、`cloudShade`。

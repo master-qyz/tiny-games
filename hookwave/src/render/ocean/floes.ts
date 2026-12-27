@@ -5,7 +5,7 @@ import { GLSL_ATMOS, GLSL_LIGHTS, GLSL_SUN, LAYER, U, setLayer, type Quality } f
 import { SURF_UNIFORMS, surfGlsl } from './surface';
 import type { Uni } from './gpu';
 
-const CELLS = [37, 11, 4.1] as const, SEG = 12, G = (x: number) => x.toFixed(1); // 三档：大冰盖、冰板、碎冰
+const CELLS = [37, 11, 4.1] as const, G = (x: number) => x.toFixed(1); // 三档：大冰盖、冰板、碎冰
 /** 近处网格淡出、着色器平片淡入的交接距离 */
 export const GLSL_FLOE = /* glsl */ `
 uniform vec4 uFloe; // 开关 交接距离 小冰的范围 -
@@ -30,7 +30,7 @@ export class Floes {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>; 
   /** own.uFloe：开关 交接距离 小冰范围，水面材质与这里共用 */ private k: THREE.Vector4;
   constructor(casc: number, q: Quality, own: Uni) {
-    const n0 = q.level === 'low' ? 5 : 7, n1 = q.level === 'low' ? 11 : q.level === 'mid' ? 17 : 25, n2 = q.level === 'low' ? 0 : q.level === 'mid' ? 11 : 19; this.k = own.uFloe!.value as THREE.Vector4; this.k.set(this.k.x, (n1 / 2 - 1) * CELLS[1], (n2 / 2 - 1) * CELLS[2], 0);
+    const SEG = q.level === 'high' || q.level === 'ultra' ? 12 : 10, n0 = q.level === 'low' ? 5 : 7, n1 = q.level === 'low' ? 11 : q.level === 'mid' ? 15 : 25, n2 = q.level === 'low' ? 0 : q.level === 'mid' ? 9 : 19; this.k = own.uFloe!.value as THREE.Vector4; this.k.set(this.k.x, (n1 / 2 - 1) * CELLS[1], (n2 / 2 - 1) * CELLS[2], 0);
     // 顶点：x 半径比例 y 高（1 顶面 0 水线下底） z 角度；顶面两圈、侧壁两圈
     const p: number[] = [], ix: number[] = [], ring = (r: number, y: number) => { const b = p.length / 3; for (let i = 0; i <= SEG; i++) p.push(r, y, (i / SEG) * Math.PI * 2); return b; }; p.push(0, 1, 0);
     const a = ring(0.62, 1), b = ring(0.955, 0.93), c = ring(1, 0.7), d = ring(0.97, 0.3), e = ring(0.8, 0); for (let i = 0; i < SEG; i++) ix.push(0, a + i + 1, a + i); for (const [s, t] of [[a, b], [b, c], [c, d], [d, e]] as const) for (let i = 0; i < SEG; i++) ix.push(s + i, s + i + 1, t + i, s + i + 1, t + i + 1, t + i);

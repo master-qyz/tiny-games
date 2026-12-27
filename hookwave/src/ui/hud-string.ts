@@ -74,7 +74,7 @@ export class StringView {
   }
   /** Sweet 的刻齿：上下对称，像一段正在播的波形，离珠子越近越高 */
   private teeth(a: number, th: number, w: number) {
-    const { g, k, B, t } = this, bx = this.x(this.T), st = 11 * k, still = this.calm; g.beginPath(); for (let x = (w % st) / 2, j = 0; x < w; x += st, j++) { const d = (x - bx) / (230 * k), e = Math.exp(-d * d), b = B[j % 4]!, s = still ? 0.6 : 0.5 + 0.5 * Math.sin(j * 1.71 + t * (2.2 + (j % 3) * 0.7)), l = th / 2 + (3 + (7 + 17 * e) * (0.3 + 0.7 * b * s + 0.25 * s)) * k * a, y = this.at(x); g.moveTo(x, y - l); g.lineTo(x, y + l); }
+    const { g, k, B, t } = this, bx = this.x(this.T), st = 11 * k, still = this.calm; g.beginPath(); for (let x = (w % st) / 2, j = 0; x < w; x += st, j++) { const d = (x - bx) / (210 * k), e = Math.exp(-d * d), b = B[j % 4]!, s = still ? 0.6 : 0.5 + 0.5 * Math.sin(j * 1.71 + t * (2.2 + (j % 3) * 0.7)), l = th / 2 + (2 + (2 + 24 * e) * (0.3 + 0.7 * b * s + 0.25 * s)) * k * a * Math.min(1, e * 9), y = this.at(x); if (e < 0.03) continue; g.moveTo(x, y - l); g.lineTo(x, y + l); }
     g.lineCap = 'butt'; g.lineWidth = 4.2 * k + 3; g.strokeStyle = INK + '.5)'; g.stroke(); g.lineWidth = 4.2 * k; g.strokeStyle = C.aqua; g.globalAlpha = 0.35 + 0.65 * a; g.stroke(); g.globalAlpha = 1; g.lineCap = 'round';
     g.save(); g.globalAlpha = 0.2 * a; this.trace(bx - 190 * k, bx + 190 * k); g.strokeStyle = C.aqua; g.lineWidth = 26 * k; g.stroke(); g.lineWidth = 15 * k; g.stroke(); g.restore();
   }
@@ -90,7 +90,7 @@ export class StringView {
     }
     g.lineCap = 'round'; const x = this.x(this.T); g.beginPath(); g.moveTo(x, y - 3 * k); g.lineTo(x + 7 * k, y + 9 * k); g.lineTo(x - 7 * k, y + 9 * k); g.closePath(); g.lineWidth = 6; g.strokeStyle = INK + '.9)'; g.stroke(); g.fillStyle = col; g.fill();
     // 区名：刚换区时报一声，待在危险的区里就一直挂着
-    if (i.zone !== this.labZ) { this.labZ = i.zone; this.lab = 1.3; } else this.lab = Math.max(i.zone === 'red' || i.zone === 'over' || i.zone === 'slack' ? 0.5 : 0, this.lab - dt); const la = clamp(this.lab * 2.5); if (la > 0.02) { const s = ZONE[i.zone].name.toUpperCase(); g.globalAlpha = la; g.font = `900 ${Math.round(20 * k)}px ${F.title}`; g.textBaseline = 'top'; g.textAlign = 'center'; const hw = g.measureText(s).width / 2; inkText(g, s, clamp(x, x0 + hw, x1 - hw), this.low ? this.y0 - 42 * k : y + 12 * k, col, 3.2); g.globalAlpha = 1; }
+    if (i.zone !== this.labZ) { this.labZ = i.zone; this.lab = 1.3; } else this.lab = Math.max(i.zone === 'red' || i.zone === 'over' || i.zone === 'slack' ? 0.5 : 0, this.lab - dt); const la = clamp(this.lab * 2.5); if (la > 0.02) { const s = ZONE[i.zone].name.toUpperCase(); g.globalAlpha = la; g.font = `900 ${Math.round(20 * k)}px ${F.title}`; g.textBaseline = 'top'; g.textAlign = 'center'; const hw = g.measureText(s).width / 2; inkText(g, s, clamp(x, x0 + hw, x1 - hw), this.low ? this.y0 - 42 * k : y + 12 * k, col, 3.2, 1); g.globalAlpha = 1; }
   }
   /** 定：弦上的菱形缺口，和盘里那个是同一个。珠子对进去就锁住 */
   private notch(i: StringIn, th: number) {
@@ -116,7 +116,7 @@ export class StringView {
   }
   private drawNotes(dt: number) {
     const { g, k } = this; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const n of this.notes) { n.t += dt * 2; const x = this.noteX(n.n), a = 1 - n.t; if (a <= 0) continue; const y = this.at(x); g.globalAlpha = a; g.beginPath(); g.arc(x, y, (5 + n.t * 24) * k, 0, 7); g.lineWidth = 3 * k * a + 0.5; g.strokeStyle = ACTS[n.n]!.col; g.stroke(); g.globalAlpha = 1; } this.notes = this.notes.filter((n) => n.t < 1);
-    for (const p of this.pops) { p.t += dt * 1.3; const a = 1 - p.t; if (a <= 0) continue; g.globalAlpha = Math.min(1, a * 2); g.font = `900 ${Math.round(23 * k)}px ${F.title}`; inkText(g, p.s, p.x, this.y0 - (30 + p.t * 18) * k, p.c); g.globalAlpha = 1; } this.pops = this.pops.filter((p) => p.t < 1);
+    for (const p of this.pops) { p.t += dt * 1.3; const a = 1 - p.t; if (a <= 0) continue; g.globalAlpha = Math.min(1, a * 2); g.font = `900 ${Math.round(23 * k)}px ${F.title}`; inkText(g, p.s, p.x, this.y0 - (30 + p.t * 18) * k, p.c, 3.5, 1); g.globalAlpha = 1; } this.pops = this.pops.filter((p) => p.t < 1);
   }
   private drawSparks(dt: number) { const { g, k } = this; for (const s of this.sparks) { s.t += dt; const a = 1 - s.t / s.d; if (a <= 0) continue; s.vy += 620 * k * dt; s.x += s.vx * dt; s.y += s.vy * dt; g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x - s.vx * 0.022, s.y - s.vy * 0.022); g.lineWidth = 2.2 * k * a + 0.4; g.strokeStyle = s.c; g.globalAlpha = a; g.stroke(); } g.globalAlpha = 1; this.sparks = this.sparks.filter((s) => s.t < s.d); }
   /** 弦断：两截各自抽回去，一边打卷一边落 */

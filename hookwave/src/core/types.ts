@@ -1,4 +1,4 @@
-// 全局数据契约。纯类型 + 少量常量，不依赖 DOM / three。
+// 全局数据契约。纯类型 + 少量常量，不依赖 DOM / three（i18n 也不碰 DOM）。
 // 约定：长度米、质量千克、角度弧度、时间秒；y 向上，海平面 y=0；-z 是北。
 // 符号表（全项目唯一，拿不准就回来看）：
 //  yaw=0 朝北（-z），yaw 增大是向左转；前方 = (-sin yaw, 0, -cos yaw)，右方 = (cos yaw, 0, -sin yaw)。
@@ -7,6 +7,8 @@
 //  bearing = 从船指向目标的世界 yaw；屏幕横向 = sin(viewYaw - bearing)，>0 在右。
 //  windDir = 风吹去的方向（同 yaw 约定）；U.uWind = (-sin d, -cos d) * wind。
 //  水深（floor、depthAt、hook.depth）为正 = -heightAt；FishBody.y 水下为负。声像 pan -1 左 +1 右。
+
+import { t } from '../i18n';
 
 // ───────────── 海域 ─────────────
 export type ScaleName = 'major' | 'lydian' | 'mixolydian' | 'dorian' | 'minor' | 'phrygian';
@@ -90,23 +92,24 @@ export type BaitTag = 'worm' | 'shrimp' | 'fish' | 'squid' | 'plant' | 'shiny' |
 
 /** 手法（拆招的输入判定类别），见 DESIGN 2.3 */
 export type Tech = 'oppose' | 'give' | 'bow' | 'hoist' | 'pluck' | 'pump' | 'unwind' | 'still' | 'rhythm' | 'tune' | 'track' | 'chase' | 'breath' | 'arc' | 'steer' | 'doubt';
+/** ch 是没有图标时的兜底缩写；手法名只在命中后、图鉴与任务里出现，单词都带语境 */
 export const TECH_INFO: Record<Tech, { ch: string; name: string; tip: string }> = {
-  oppose: { ch: '逆', name: '逆压', tip: '竿往它横切的反方向压住' },
-  give: { ch: '让', name: '让线', tip: '它冲就放线，冲势尽时顿一下扭过它的头' },
-  bow: { ch: '躬', name: '躬身', tip: '它跃出水面时压低竿、松开手，落水瞬间再顿' },
-  hoist: { ch: '提', name: '提竿', tip: '抬高竿并收线，抢在它钻洞前把头拉起来' },
-  pluck: { ch: '挑', name: '挑弦', tip: '绷住弦，按节拍连顿三下把它震出来' },
-  pump: { ch: '抽', name: '抽提', tip: '上下交替提压，一寸寸把它揭起来' },
-  unwind: { ch: '绕', name: '绕竿', tip: '反着它的旋向画圈，解开绞住的线' },
-  still: { ch: '静', name: '静手', tip: '立刻松开一切，等它过去' },
-  rhythm: { ch: '合', name: '合拍', tip: '跟着它的节拍顿竿' },
-  tune: { ch: '定', name: '定音', tip: '把弦的音高调到它唱的那个音上，稳住' },
-  track: { ch: '辨', name: '辨真', tip: '弦在震的那个才是真的，把竿指过去' },
-  chase: { ch: '追', name: '追线', tip: '它冲船来，拼命收线，最后一刻侧身' },
-  breath: { ch: '息', name: '应息', tip: '它吸气时放，呼气时收' },
-  arc: { ch: '引', name: '引弧', tip: '顺着缠住的弧线依次扫竿，把线绕出来' },
-  steer: { ch: '驭', name: '驭舟', tip: '被它拖着跑，左右驾船避开礁石' },
-  doubt: { ch: '疑', name: '存疑', tip: '这个提示是假的，别上当' },
+  oppose: { ch: 'CO', name: t('Counter|~technique'), tip: t('Lean the opposite way it runs, and hold.') },
+  give: { ch: 'GV', name: t('Give|~technique'), tip: t('Give while it runs. Strike when it slows, and its head comes round.') },
+  bow: { ch: 'DP', name: t('Dip|~technique'), tip: t('Lean down and go hands off while it jumps. Strike on the splash.') },
+  hoist: { ch: 'LF', name: t('Lift|~technique'), tip: t('Lean up and Reel. Get its head up before it finds a hole.') },
+  pluck: { ch: 'PK', name: t('Pluck|~technique'), tip: t('Keep the line tight and Strike on the beat until it pops loose.') },
+  pump: { ch: 'PU', name: t('Pump|~technique'), tip: t('Lean up, lean down, and repeat. Peel it off the bottom.') },
+  unwind: { ch: 'SP', name: t('Spin|~technique'), tip: t('Lean in circles, the opposite way it rolls.') },
+  still: { ch: 'WT', name: t('Wait|~technique'), tip: t('Hands off everything until it passes.') },
+  rhythm: { ch: 'BT', name: t('Beat|~technique'), tip: t('Strike along with its beat.') },
+  tune: { ch: 'TN', name: t('Tune|~technique'), tip: t('Reel for higher, Give for lower. Find its note and stay there.') },
+  track: { ch: 'TR', name: t('Track|~technique'), tip: t('Only one of them shakes your line. Lean toward that one.') },
+  chase: { ch: 'CH', name: t('Chase|~technique'), tip: t('It wants a slack line. Reel like mad, then let go and lean aside.') },
+  breath: { ch: 'BR', name: t('Breathe|~technique'), tip: t('Give when it breathes in. Reel when it breathes out.') },
+  arc: { ch: 'WV', name: t('Weave|~technique'), tip: t('Lean along the curve, point by point, to walk the line free.') },
+  steer: { ch: 'ST', name: t('Steer|~technique'), tip: t('It tows you. Point the bow where it goes, then Reel.') },
+  doubt: { ch: 'FK', name: t('Fake-out|~technique'), tip: t('The sign is lying. Watch the body and answer that.') },
 };
 export type MoveId = string;
 /** 鱼种所带招式：引用招式库 id，可覆写参数 */

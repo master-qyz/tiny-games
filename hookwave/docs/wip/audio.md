@@ -11,4 +11,5 @@
 - `audio.beat()`：{bpm, phase, bar, pos}，同样对齐到耳朵，判定可直接用。
 - `audio.calm(true/false)`：抛竿等口时抽掉鼓；不调也会凭 cast.windup / 开船自己进出。
 - 场景新增 `'afterparty'`（雾里的夜市）。
+真 Chromium 里也跑过（tools/audiocheck.mjs mem live makeup fight）：两场完整搏鱼 -16.6 / -16.8 LUFS，无削波。
 没做：真机（iPad、手机）实听与耗时；人耳验收。
