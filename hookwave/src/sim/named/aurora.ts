@@ -60,8 +60,8 @@ const sibailingyi = (): Rule => {
 
 /** Checkers：主鱼永远是弦上那一头，另一头是 echo「two」。cur 0 黑 1 白 */
 const heibaizi = (): Rule => {
-  const CH = [tr('Black|~checkers side'), tr('White|~checkers side')], HUE = ['ink', 'white'] as const; let cur = 0, turn = 0, swap = 0, sd: 1 | -1 = 1, over = 0, no = 0, bait = 0, lure = false, ex = 0, ez = 0, ey = -2, eyaw = 0, moves = 0; const LIM = 3.2;
-  const pass = (n: Named) => { turn = 1 - cur; swap = 1e-6; over = 0; no++; sd = n.rng.chance(0.5) ? 1 : -1; bait = n.left < 0.62 && n.rng.chance(0.55) ? 0.35 : 0; lure = false; n.say(turn ? tr("White's turn. Loosen up and lean over!") : tr("Black's turn. Loosen up and lean over!"), 2.2); n.fx(turn ? 'bell.temple' : 'ink.ring', 0.6); };
+  const CH = [tr('Dark|~checkers side'), tr('Light|~checkers side')], HUE = ['ink', 'white'] as const; let cur = 0, turn = 0, swap = 0, sd: 1 | -1 = 1, over = 0, no = 0, bait = 0, lure = false, ex = 0, ez = 0, ey = -2, eyaw = 0, moves = 0; const LIM = 3.2;
+  const pass = (n: Named) => { turn = 1 - cur; swap = 1e-6; over = 0; no++; sd = n.rng.chance(0.5) ? 1 : -1; bait = n.left < 0.62 && n.rng.chance(0.55) ? 0.35 : 0; lure = false; n.say(turn ? tr("Light fish's turn. Loosen up and lean over!") : tr("Dark fish's turn. Loosen up and lean over!"), 2.2); n.fx(turn ? 'bell.temple' : 'ink.ring', 0.6); };
   /** 弦递到另一头嘴边：两头对调位置，弦长跟着改，不然会凭空绷一下 */
   const trade = (n: Named) => { const f = n.fish, l = n.line, d0 = l.dist, x = f.x, y = f.y, z = f.z, w = f.yaw; f.x = ex; f.y = Math.min(ey, -0.6); f.z = ez; f.yaw = eyaw; ex = x; ey = Math.min(y, -0.8); ez = z; eyaw = w; const d1 = Math.hypot(f.x - n.boat.x, f.y - 1.5, f.z - n.boat.z); l.out = clamp(l.out + d1 - d0, 2.4, l.max); l.dist = d1; f.vx = f.vz = f.vy = 0; cur = turn; swap = 0; over = 0; n.hush(0.9); n.fx('water.ring', 1); };
   return {
@@ -69,9 +69,9 @@ const heibaizi = (): Rule => {
     step(n, dt, inp) {
       const f = n.fish, F = frame(n); if (swap > 0) {
         swap += dt; n.vul = 0.15; n.safe(); if (!n.S.run) n.hush(0.6); const lx = inp.lean[0] * sd, lim = LIM * n.ease; over = lx > 0.42 && inp.give ? over + dt : Math.max(0, over - dt); n.st.coach = { k: `w${no}.${Math.floor(swap / 1.5)}`, lean: [sd, 0], hand: 'give' };
-        if (bait > 0 && swap > bait && n.idle) { bait = 0; lure = n.play(n.rng.pick(['cut', 'dash', 'leap'] as MoveId[])); if (lure) n.say(cur ? tr('White is cheating. Ignore it!') : tr('Black is cheating. Ignore it!'), 2); }
+        if (bait > 0 && swap > bait && n.idle) { bait = 0; lure = n.play(n.rng.pick(['cut', 'dash', 'leap'] as MoveId[])); if (lure) n.say(cur ? tr('The light fish faked a move. Ignore it!') : tr('The dark fish faked a move. Ignore it!'), 2); }
         if (over > 0.38) { if (n.S.run) n.stop(); lure = false; trade(n); n.d.ok = (n.d.ok ?? 0) + 1; n.chip(0.013); f.open = 1.2; n.jin(4); n.fx('judge.good', 0.8); }
-        else if (swap > lim && !(n.S.run && lure)) { n.punish(1.05); n.say(turn ? tr('White got tired of waiting. Bump!') : tr('Black got tired of waiting. Bump!')); n.fx('boat.slam', 1); n.fx('splash.l', 1, { x: n.boat.x + F.rx * sd * 3, y: 0, z: n.boat.z + F.rz * sd * 3 }); trade(n); }
+        else if (swap > lim && !(n.S.run && lure)) { n.punish(1.05); n.say(turn ? tr('The light fish got tired of waiting. Bump!') : tr('The dark fish got tired of waiting. Bump!')); n.fx('boat.slam', 1); n.fx('splash.l', 1, { x: n.boat.x + F.rx * sd * 3, y: 0, z: n.boat.z + F.rz * sd * 3 }); trade(n); }
       } else n.vul = 0.7;
       // 另一头：平时跟在后头，轮到它就游到旁边、浮上来等
       const D = clamp(n.S.dh, 8, 22), on = swap > 0, to = spot(n, F, on ? D : D + 6, on ? sd * 7 : -sd * 5 + 2 * Math.sin(n.st.t * 0.7)), k = 1 - Math.exp(-(on ? 3.4 : 1.4) * dt), ox = ex, oz = ez; ex += (to.x - ex) * k; ez += (to.z - ez) * k; ey = damp(ey, on ? -0.7 : -2.6, 3, dt); const v = Math.hypot(ex - ox, ez - oz) / dt; if (v > 0.4) eyaw += Math.atan2(Math.sin(Math.atan2(-(ex - ox), -(ez - oz)) - eyaw), Math.cos(Math.atan2(-(ex - ox), -(ez - oz)) - eyaw)) * Math.min(1, 4 * dt);
@@ -84,7 +84,7 @@ const heibaizi = (): Rule => {
       if (on) n.mark('ring', { kind: 'ring', x: ex, y: 0.05, z: ez, r: 3.2, a: 1, hue: 'gold', v: clamp(1 - swap / (LIM * n.ease)) }); else n.mark('ring', { kind: 'ring', x: f.x, y: 0.05, z: f.z, r: 3.2, a: 0.35, hue: 'gold', v: 1 });
     },
     judged(n, e) {
-      if (n.s.phase !== 'fight') return; if (swap > 0) { if (lure) { lure = false; swap = Math.min(swap, 1); if (e.grade !== 'miss') { n.punish(0.8); n.say(cur ? tr('White went twice. Not allowed!') : tr('Black went twice. Not allowed!')); } } return; }
+      if (n.s.phase !== 'fight') return; if (swap > 0) { if (lure) { lure = false; swap = Math.min(swap, 1); if (e.grade !== 'miss') { n.punish(0.8); n.say(cur ? tr('The light fish went twice. Not allowed!') : tr('The dark fish went twice. Not allowed!')); } } return; }
       moves++; if (e.grade !== 'miss') { n.chip(e.grade === 'perfect' ? 0.022 : 0.015); n.heal(1); } pass(n);
     },
   };

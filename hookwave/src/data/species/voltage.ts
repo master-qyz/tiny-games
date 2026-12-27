@@ -112,7 +112,7 @@ export const VOLTAGE: Species[] = [
     value: 1.6, tactic: "Your boat is its trailer now. Point the bow at it and REEL when you're lined up. Never fight it sideways. After a dive there's always a long run, so GIVE.", lore: 'A tuna has to keep swimming to breathe. It has never sat down, and never once been late. Parents here say, "Sit still. You\'re not a tuna."', schooling: 7,
   },
   {
-    id: 'oarfish', name: 'Oarfish', epithet: 'Bad news in a red hat', regions: ['voltage'], tier: 7, rarity: 4, clan: 'ancient', len: [5, 9], k: 0.0006,
+    id: 'oarfish', name: 'Oarfish', epithet: 'Bad news with a red mohawk', regions: ['voltage'], tier: 7, rarity: 4, clan: 'ancient', len: [5, 9], k: 0.0006,
     zones: ['deep'], depth: [40, 300], weathers: ['storm', 'cloudy'], baits: ['shrimp', 'squid', 'glow'], eats: ['ray', 'ink', 'spirit'], style: 'drifter', stat: { stam: 1.1, pull: 1, speed: 0.9, agility: 0.9 },
     moves: [{ id: 'wrap', p: { n: 4, gap: 0.85 } }, { id: 'listen', w: 0.6 }, { id: 'serpentine', from: 2 }, { id: 'deadweight', from: 2, w: 0.7 }, { id: 'tow', from: 2, w: 0.8, p: { speed: 7 } }],
     strings: [{ seq: ['listen', 'wrap'] }, { seq: ['serpentine', 'deadweight'], from: 2 }, { seq: ['wrap', 'serpentine', 'tow'], from: 3 }], motif: { notes: [0, 1, 2, 3, 4, 3], beats: [1, 1, 1, 1, 2, 2], bpm: 66, timbre: 'voice' },

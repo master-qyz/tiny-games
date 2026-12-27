@@ -61,7 +61,7 @@ export function createUi(root: HTMLElement, progress: Progress, audio: AudioApi)
   const act = (a: UiAct) => { touch.state.act = a; for (const f of actCbs) f(a); if (!actCbs.size && FALLBACK[a]) ui.open(FALLBACK[a]!); }, press = (a: UiAct) => { (document.activeElement as HTMLElement | null)?.blur?.(); /* 不留焦点：否则合上面板后按回车，浏览器会替人再点一次刚才那颗钮 */ audio.play('ui.tap'); act(a); };
   const FALLBACK: Record<string, Parameters<UiApi['open']>[0]> = { pause: 'pause', map: 'chart', quest: 'quest', dex: 'dex', settings: 'settings', bag: 'loadout' };
   const touch = new Touch(settings), notes = new Notices(audio, (id) => (id === 'you' ? tr('You') : id && (npc(id)?.name ?? id))), fight = new FightHud(audio, touch, () => { try { return progress.loadout(); } catch { return undefined; } }), sail = new SailHud(touch, press), cast = new CastHud(new StringView(), touch, progress, press), corner = new Corner(press, progress);
-  const sync = () => { const m = modal(); cls(root, 'is-modal', m); if (m) touch.release(); cls(root, 'is-talk', dialog.open); notes.room(dialog.open, panels.open_); applyMode(); }, dialog = new Dialog(audio, () => sync());
+  const sync = () => { const m = modal(); cls(root, 'is-modal', m); if (m) touch.release(); cls(root, 'is-talk', dialog.open); notes.room(dialog.open || cards.open /* 起鱼卡、断线卡占着整屏，提示压上去谁也读不成 */, panels.open_); applyMode(); }, dialog = new Dialog(audio, () => sync());
   const lock = h('div.portrait-lock', null, icon('rotate'), h('p', null, tr('Turn your phone sideways')));
   const ui: UiApi = {
     root, touch: touch.state, settings, act: press, get modal() { return modal(); }, get isTouch() { return touch.isTouch; }, mode(m) { if (m === 'harbor' && mode !== m) harbor.top(); mode = m; applyMode(); },

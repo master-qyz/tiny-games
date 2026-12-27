@@ -24,7 +24,7 @@ export const NM_SKYSEA: NamedFish[] = [
   {
     id: 'nm_skysea_3', name: 'All the Way Up', epithet: 'Next stop: no more stops', by: 'sweep', region: 'skysea', spot: 't4', sp: 'updraft', len: 120, tier: 8,
     over: { stat: { speed: 0.9, pull: 1, agility: 1, temper: 0.72 }, moves: [{ id: 'bolt', p: { dist: 40 } }, { id: 'gulp' }, { id: 'sweep', from: 1 }, { id: 'roll', from: 2, p: { turns: 2 } }], strings: undefined },
-    d: 1.86, sec: 175, stam: 0.68, hurt: 2.2, pace: 0.75, rush: 3.21, bias: { flow: 0.37, volt: 0.4, frost: 3.02, rig: 0.62, remix: 6, heavy: 2.83 }, call: { freed: 'sparrowfish', depth: [0, 60] },
+    d: 1.86, sec: 175, stam: 0.68, hurt: 2.2, pace: 0.75, rush: 3.21, bias: { flow: 0.26, volt: 0.4, frost: 3.02, rig: 0.62, remix: 6, heavy: 2.83 }, call: { freed: 'sparrowfish', depth: [0, 60] },
     clue: 'Let a Sparrowfish go first. It laughs at everybody. Same day, Rainbow Spine, top 60 m.',
     rule: 'Lean with the wind. Where the wind runs out, keep turning on your own.', tip: 'Wind on one side? Lean with it. Wind in circles? Circle with it. No wind? Circle anyway.',
     meet: ['A wind stands up in the clouds. It has a head and a tail. It looks down at you.', 'Far off, the Sparrowfish laughs. "Here goes another one."'],

@@ -96,7 +96,7 @@ const passives: Passive[] = [
   passive(S, 'tg.huishou', 'Good as New', (lv) => T`You fish the gadget back out: ${pct(v(lv, [0.16, 0.28]))} chance a use is free.`, {
     hooks: { skill(c, e, lv) { if (!e.tags.includes('gadget') || e.tags.includes('ult') || !c.rng.chance(v(lv, [0.16, 0.28]))) return; const i = c.loadout.actives.findIndex((a) => a.def.id === e.id); if (i >= 0) { c.after(0.02, (k) => { k.charge(i, 1); }); c.fx('gold.mark', 0.5); } } },
   }),
-  passive(S, 'tg.tiejia', 'Bubble Wrap', (lv) => T`Each gadget out takes ${pct(v(lv, [0.05, 0.08]))} off all damage to your {line}, up to 3 gadgets.`, { hooks: { modHurt(c, d, lv) { if (d.src !== 'cost' && d.src !== 'debt') d.amount *= 1 - v(lv, [0.05, 0.08]) * Math.min(3, gadgetsOn(c).length); } } }),
+  passive(S, 'tg.tiejia', 'Bubble Padding', (lv) => T`Each gadget out takes ${pct(v(lv, [0.05, 0.08]))} off all damage to your {line}, up to 3 gadgets.`, { hooks: { modHurt(c, d, lv) { if (d.src !== 'cost' && d.src !== 'debt') d.amount *= 1 - v(lv, [0.05, 0.08]) * Math.min(3, gadgetsOn(c).length); } } }),
   passive(S, 'tg.chazhen', 'Everything Must Go', (lv) => T`+${pct(v(lv, [0.15, 0.28]))} gadget power during a BREAK. Every BREAK gives +1 use on every gadget.`, { hooks: { break(c) { c.charge('gadget', 1); } } }),
   passive(S, 'tg.qianji', 'Garage Genius', (lv) => T`Each gadget use this fight is +${pct(v(lv, [0.006, 0.011]))} damage, up to 12 times.`, {
     hooks: { skill(c, e, lv) { if (e.tags.includes('gadget')) c.buff('tg.qianji', t('Garage Genius'), 9999, { mods: { power: { mul: 1 + v(lv, [0.006, 0.011]) } }, max: 12 }); } },

@@ -26,7 +26,7 @@ export const EVENTS: EventDef[] = [
   E('scale', 'The Weigh-In', "A fish scale hangs from a buoy. On one side there's a rock with YOU written on it. The other side is empty. The empty side is heavier.", [
     Q('Put a bit of yourself on it', '-12 max Line, pick a Gold Record', [O(1, 'It balances. A light turns green and a slot spits out a receipt: "THANK YOU. NO REFUNDS."', { hpAdd: -12, offer: { rar: 1, gift: 'qi', relics: 3 } })]),
     Q('Put 40 tickets on it', '+10 max Line', [O(1, "Your side goes down so fast that the other side throws a bucket of water in your face. It's warm. You feel about ten percent bigger.", { coin: -40, hpAdd: 10, hp: 10 })], { coin: 40 }),
-    Q('Steal the rock', "+30 tickets. It's probably fine", [O(6, "A guy on a jet ski buys it off you in four minutes. He doesn't say why. You don't ask.", { coin: 30 }), O(4, 'You sell it to a guy on a jet ski. From then on your boat leans a little to the left. So do you.', { coin: 30, curse: 1 })]),
+    Q('Steal the rock', "+30 tickets. It's probably fine", [O(6, "A guy in a speedboat buys it off you in four minutes. He doesn't say why. You don't ask.", { coin: 30 }), O(4, 'You sell it to a guy in a speedboat. From then on your boat leans a little to the left. So do you.', { coin: 30, curse: 1 })]),
   ]),
   E('cat', "Biscuit's Cousin", "A cat even wider than Biscuit sits on a floating crate. He says he's Biscuit's cousin. He also says he's never met Biscuit. The crate says NO REFUNDS.", [
     Q('Buy the crate', '45 tickets, a good Loop for sure', [O(1, "There's a smaller crate inside. Inside that there's one record, perfectly flat, and about a kilo of cat hair.", { coin: -45, offer: { rar: 0.8 } })], { coin: 45 }),

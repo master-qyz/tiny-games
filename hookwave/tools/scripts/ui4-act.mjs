@@ -124,9 +124,11 @@ export const flows = {
   async harbor(K) {
     const ids = await all(K, 'button[data-f^="open:"], .h-l[data-f]'); K.say(ids.length >= 5, '港口有去处 ' + ids.join(' '));
     for (const f of ids.filter((x) => /^open:/.test(x)).slice(0, 8)) { if (!(await K.press(f))) continue; await K.wait(260); await K.step(0.4); const t = await K.top(), want = f.slice(5).split(':')[0].split('?')[0]; K.say(t === want, `${f} 打开 ${want}，现在是 ${t}`); if (await S(K, () => __game.ui.modal)) await K.back(); await K.wait(120); if (await S(K, () => __game.ui.modal)) await S(K, () => __H.quiet()); }
-    const p = await pick(K, 'button.h-p'); if (p) { await K.press(p); await K.step(1.2); K.say(await S(K, () => !!document.querySelector('.dlg.on')), `点人 ${p} 开口说话`); await S(K, () => __H.quiet()); await K.step(0.3); }
-    for (const [f, want] of [['quest', 'quest'], ['dex', 'dex'], ['pause', 'pause']]) if (await K.has(f)) { await K.press(f); await K.wait(200); K.say((await K.top()) === want, `右上 ${f} 打开 ${want}`); await K.back(); await S(K, () => __H.quiet()); }
-    if (await K.has('leave')) { await K.press('leave'); await K.step(1.5); K.say((await S(K, () => __game.mode)) === 'sail', '出海，现在是 ' + (await S(K, () => __game.mode))); await sail(K); await S(K, () => { __H.quiet(); __game.enterHarbor('home', true); }); await K.step(1); await K.calm(); }
+    const p = await pick(K, 'button.h-p'); if (p) { await K.press(p); await K.step(1.2); K.say(await S(K, () => !!document.querySelector('.dlg.on')), `点人 ${p} 开口说话`); await S(K, () => __H.quiet()); await K.step(0.3); await K.calm(); }
+    for (let i = 0; i < 20 && !(await K.has('leave')); i++) await K.wait(150); /* 港口的屏淡回来要一会儿，急着找就会悄悄跳过后面半截 */
+    for (const [f, want] of [['quest', 'quest'], ['dex', 'dex'], ['pause', 'pause']]) if (await K.has(f)) { await K.press(f); await K.wait(200); K.say((await K.top()) === want, `右上 ${f} 打开 ${want}`); await K.back(); await S(K, () => __H.quiet()); for (let i = 0; i < 20 && !(await K.has('leave')); i++) await K.wait(150); }
+    for (let i = 0; i < 20 && !(await K.has('leave')); i++) await K.wait(150);
+    if (K.say(await K.has('leave'), '出海钮在')) { await K.press('leave'); await K.step(1.5); K.say((await S(K, () => __game.mode)) === 'sail', '出海，现在是 ' + (await S(K, () => __game.mode))); await sail(K); await S(K, () => { __H.quiet(); __game.enterHarbor('home', true); }); await K.step(1); await K.calm(); }
   },
   /** 搏鱼：收线、放线、压竿、扬竿真的传到模拟里，暂停与继续 */
   async fight(K) {

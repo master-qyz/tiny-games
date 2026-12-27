@@ -68,8 +68,8 @@ export class Cards {
       const W = this.ui.root.clientWidth, H = this.ui.root.clientHeight; cls(card, 'sc2', fitName(name, sp.name, W * (short ? 0.86 : 0.92), H * 0.4) > 1); cls(name, 'acc', /\p{M}/u.test(sp.name.normalize('NFD'))); // 带变音符的大写字母比行高还高，往下让一点，别撞页眉
       // 右下按钮的宽窄随语言变，说明只用剩下的地方
       if (!short) card.querySelector<HTMLElement>('.sc-more')!.style.maxWidth = `${bar.offsetLeft - name.parentElement!.querySelector<HTMLElement>('.sc-facts')!.offsetLeft - 32}px`;
-      // 手机上数目和按钮同在一排：译文长了就把数目整排缩小，不许钻到按钮底下
-      const row = card.querySelector<HTMLElement>('.sc-facts')!, last = row.lastElementChild as HTMLElement, w = last.offsetLeft + last.offsetWidth - row.offsetLeft, room = bar.offsetLeft - row.offsetLeft - 14; row.style.scale = short && w > room ? (room / w).toFixed(3) : '';
+      // 手机上数目和按钮同在一排：译文长了就把数目折成两行、不写项目名，还不够才缩小，不许钻到按钮底下
+      const row = card.querySelector<HTMLElement>('.sc-facts')!, room = bar.offsetLeft - row.offsetLeft - 14, wide = () => Math.max(...[...row.children].map((e) => (e as HTMLElement).offsetLeft + (e as HTMLElement).offsetWidth)) - row.offsetLeft; cls(row, 'two', false); if (short && wide() > room) cls(row, 'two', true); const w = wide(); row.style.scale = short && w > room ? (room / w).toFixed(3) : '';
     }; this.keep(card, fit, r); requestAnimationFrame(roll); return r;
   }
   /** 按实际宽度量字号：开卡、字体到齐、转屏改窗口时各量一次，收卡就停 */

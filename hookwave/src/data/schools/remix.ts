@@ -37,7 +37,7 @@ export function missing(c: FightCtx, max: number): Note[] | null {
 }
 
 // ───── 主动 ─────
-const tiaozhen = active(S, 'zy.tiaozhen', 'Autotune', ['Perfect Pitch', 'Locked In'], 20, 8, ['music'],
+const tiaozhen = active(S, 'zy.tiaozhen', 'Pitch Fix', ['Perfect Pitch', 'Locked In'], 20, 8, ['music'],
   (lv) => plus(lv === 3 ? t('Plays the last 2 notes of the Riff you started. No Riff started? Nothing happens.') : t('Plays the last note of the Riff you started. No Riff started? Nothing happens.'),
     lv === 2 ? t('+5 {hype}.') : lv === 4 ? t('For 8s, repeating a Riff never makes it weaker.') : ''),
   (c, lv) => { const m = missing(c, lv === 3 ? 2 : 1); if (!m) return false; if (lv === 4) c.buff('zy.dingxian', t('Locked In'), 8); let at = 0, last = c.s.notes[c.s.notes.length - 1]; for (const n of m) { if (n === last) at += 0.27; if (at) c.after(at, (k) => k.note(n)); else c.note(n); last = n; at += 0.12; } if (lv === 2) c.jin(5); c.fx('sound.mark', 0.8); },

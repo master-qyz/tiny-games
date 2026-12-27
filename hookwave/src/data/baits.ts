@@ -22,7 +22,7 @@ export const BAITS: BaitDef[] = [
   b('chum', 'Stinky Mix', 3, ['blood', 'fish'], [4, 7], { p: 30 }, 'You can smell it from the next island. So can they. The big ones, mostly.', { big: X(1.15), bite: X(1.1) }),
   b('coconut', 'Coconut Chunk', 3, ['plant', 'shiny'], [2, 5], { p: 14 }, "Turtles stop whatever they were doing. It's never much."),
   // Rustwater
-  b('weedflower', 'Gold Poppers', 4, ['plant', 'glow'], [3, 6], { p: 36 }, 'Little gold bubbles off the Rustwater weed. Bite one and it goes pop.', { quality: X(1.06) }),
+  b('weedflower', 'Gold Pops', 4, ['plant', 'glow'], [3, 6], { p: 36 }, 'Little gold bubbles off the Rustwater weed. Bite one and it goes pop.', { quality: X(1.06) }),
   b('shipworm', 'Retired Shipworm', 4, ['worm'], [3, 7], { p: 40 }, 'Ate three whole boats, then quit. Very plump. Misses the sea.', { hook: X(1.08) }),
   b('glowwick', 'Glow Stick', 4, ['glow'], [4, 7], { p: 52 }, 'Crack it, shake it, sink it. See who shows up.', { gold: X(1.1) }),
   b('wholesquid', 'The Whole Squid', 4, ['squid', 'fish'], [5, 7], { p: 60 }, 'A lot of snack for a lot of fish.', { big: X(1.2), bite: X(0.9) }),

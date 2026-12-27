@@ -52,7 +52,7 @@ export const SUNNY: Species[] = [
     value: 1.1, tactic: 'The first three seconds decide it. Home Run is coming, so lean up and Reel. Too late? Keep the line tight and Strike it out of the crack.', lore: 'It has moved house three times in its life. Each time, the old hole got too tight around the middle.',
   },
   {
-    id: 'mackerel', name: 'Mackerel', epithet: "Can't stop, won't stop", regions: ['sunny'], tier: 3, rarity: 1, clan: 'silver', len: [0.4, 0.62], k: 0.0095,
+    id: 'mackerel', name: 'Mackerel', epithet: "Brakes sold separately", regions: ['sunny'], tier: 3, rarity: 1, clan: 'silver', len: [0.4, 0.62], k: 0.0095,
     zones: ['open', 'shore'], depth: [0, 32], baits: ['worm', 'shiny', 'fish'], eats: ['sardine'], style: 'schooler', stat: { stam: 0.9, speed: 1.2, agility: 1.2, pull: 0.9 },
     moves: [{ id: 'zigzag' }, { id: 'mingle', w: 0.7, p: { n: 3 } }, { id: 'dash', w: 0.6, p: { dist: 10 } }],
     strings: [{ seq: ['zigzag', 'mingle'] }], motif: { notes: [0, 1, 0, 1, 2], beats: [0.25, 0.25, 0.25, 0.25, 0.5], bpm: 152, timbre: 'pluck' },

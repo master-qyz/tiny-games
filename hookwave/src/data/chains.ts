@@ -49,10 +49,10 @@ export const CHAINS: ChainName[] = [
   // 海主：各有一个名字
   C('l_gulliver', 'Boat Swallower', 'It came for the bait and stayed for the boat.', 'Use live bait to call the Headliner of Sunny Cay.', lord('gulliver'), 15, 1),
   C('l_fogmachine', 'Lights, Fog, Action', 'The fog lifted, and it had scales.', 'Use live bait to call the Headliner of the Stacks.', lord('fogmachine'), 15, 1),
-  C('l_overdrive', 'Well Done', 'The bait was cooked before it was eaten.', 'Use live bait to call the Headliner of Ember Isles.', lord('overdrive'), 15, 1),
+  C('l_overdrive', 'Well Done', 'The bait was cooked before it was eaten.', 'Use live bait to call the Headliner of Ember Coast.', lord('overdrive'), 15, 1),
   C('l_heavymetal', 'New Captain', 'The ship never finished sinking. It just changed crews.', 'Use live bait to call the Headliner of Rustwater.', lord('heavymetal'), 15, 1),
   C('l_kickdrum', 'Excuse Me', 'Thunder or a burp? Even it is not sure.', 'Use live bait to call the Headliner of Voltage Bay.', lord('kickdrum'), 15, 1),
-  C('l_mirrorball', 'Moon for One', 'Two moons were out that night. One of them was hungry.', 'Use live bait to call the Headliner of Neon Sound.', lord('mirrorball'), 15, 1),
+  C('l_mirrorball', 'Moon for One', 'Two moons were out that night. One of them was hungry.', 'Use live bait to call the Headliner of Neon Gulf.', lord('mirrorball'), 15, 1),
   C('l_icebreaker', 'Cold Open', 'It nodded once, and the whole sea froze.', 'Use live bait to call the Headliner of Aurora.', lord('icebreaker'), 15, 1),
   C('l_feedback', 'Say My Name', 'You asked who it was. It asked you right back.', 'Use live bait to call the Headliner of the Hush.', lord('feedback'), 20, 2),
 ];

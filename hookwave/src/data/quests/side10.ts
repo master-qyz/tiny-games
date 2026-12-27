@@ -154,7 +154,7 @@ export const SIDE10: QuestDef[] = [
       'soot|First the well hums. Then my ears itch.',
       "soot|Then the lady next door starts yelling. That's when it's real.",
       "you|Don't you run?",
-      "soot|It's black. I'm black. Who would know?")],
+      "soot|The ash is black. My fur is black. Who would know?")],
     talk('salma', 'Tell Salma', null,
       'you|It comes here to let its breath out. It saves it up all year.',
       'salma|All year? Oh. Then it needs a good place to do that.',

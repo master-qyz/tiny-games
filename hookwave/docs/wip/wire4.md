@@ -35,5 +35,9 @@
 - Atlas 灯室里那只转个不停的灯，转到镜头这面就是左边一整片白：对战期间叫它侧着，离开还原。
 - `tools/play.mjs` 在机器忙时首帧编译会超过 60 秒被当成卡死，长剧本请带 `--hang=280`。
 - Longwave 一段最近那道拱仍是一片灰白，找到原因：`hide()` 给所有天物统一打 0.7 的天光轮廓光，大片平的身侧斜着看整片吃满。加了 `rim` 选项，Longwave 用 0.12。待看图。
+- 15:46 `jump` 在真游戏里跑通（mahi、gianttrevally、nm_sunny_2、nm_stacks_1）：出画 0 帧、压人 0 帧；Knock Knock 的门锁、So Close 的头带在亮相时都看得见，两条 Legends 就算看过了。图 `.shots/w5b/jump3/`、`.shots/w5b/named/`。
+- mako 起鱼后那张大卡片的肖像在机器满载时渲了 280 秒没回来（`fish/portrait.ts`，栈停在画完之后），两次都是它；别的鱼 15~60 秒。多半是软件渲染加排队，单独再跑一次看是不是真卡。
+## 给界面同事
+- 起鱼大卡 800×450 时「Worth / Prize money」那只贝壳被 PACK UP 钮压住一半（`.shots/w5b/jump3/04-mahi-held.png`）。
 ## 给平衡同事
 - 15:30 全量：1072 过、2 挂。`tests/species-rustwater.test.ts:84` 规定九级以下不写 `pow`，`bottlerocket` 刚加了 `pow: 7`，测试或数据改一边。`world.life` 那条只是机器忙，60 秒超时。

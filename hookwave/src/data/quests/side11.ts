@@ -76,7 +76,7 @@ export const SIDE11: QuestDef[] = [
   yx('heavymetal', 'New Shell', 'h5', 'Take a look at the new shell in Chain Forest', 'clank', [
     "clank|Something's walking around out there. New wood. Wet paint.",
     'clank|Heavy Metal gave back all its ships. It had nothing to wear for weeks.',
-    'clank|So your man Tunde built it one. He came all this way to measure it.',
+    'clank|So your friend Tunde built it one. He came all this way to measure it.',
     "clank|It's so happy, it's wearing a second one on top. To keep the first one nice.",
     "clank|Go and have a look. It's a little thing. Don't laugh."],
     talk('clank', 'Tell Clank', null,
