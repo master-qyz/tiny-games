@@ -13,13 +13,13 @@ export const HOOKS = {
   leave: 'call',     // (ok)            开走或被抓、记账之前：收尾，写 run
   dispose: 'call',   // ()              离场：撤监听、停循环音。几何体随场景统一释放
   // —— 按键
-  hold: 'first',     // (t|null)        → { sec, verb, done(), tick?(dt), ic? }：按住归我，点按还是原来那下。返回真值时灰着的目标（t.rd 2）也能按住
+  hold: 'first',     // (t|null)        → { sec, verb, done(), tick?(dt), ic?, sub?, touch? }：按住归我，点按还是原来那下。每帧对最近的目标问一遍（票签上要先写出来），所以别在里面做事。返回真值时灰着的目标（t.rd 2）也能按住
   press: 'first',    // (t|null)        动作键点下 → 真 = 我用掉了
   lift: 'call',      // (t)             按住类目标算进度，t.sec 已填默认值，可以改
   prompt: 'call',    // (t)             范围内每个目标算完 t.rd 都叫（0 的也叫），改 t.verb/sub/val/touch/rd；叫完再筛，之后只认 t.rd
   prefer: 'fold',    // (best)          选定目标之后换一个
   aim: 'first',      // (h|null)        抛键按住 0.25 秒 → { range, flat?, take() → { it, h, r, stun, n } }：能扔
-  tool: 'first',     // ()              道具键点下 → 真 = 用掉了
+  tool: 'first',     // ()              道具键点下 → 真 = 用掉了（tool 事件由底座发，插件不用再发）
   lock: 'first',     // (x, z, yaw, range) 瞄准没套上车厢 → { x, y, z } 就瞄过去
   label: 'first',    // ('action'|'throw'|'tool') 每 0.1 秒 → { text, ic, n, busy } 换触屏按钮
   // —— 货

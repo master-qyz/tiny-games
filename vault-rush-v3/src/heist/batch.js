@@ -56,6 +56,8 @@ export class ToyBatch {
       const a = o.matrixWorld.elements, b = e.at; let same = true; for (let j = 0; j < 16; j++) if (b[j] !== Math.fround(a[j])) { same = false; b[j] = a[j]; } if (!same) M.setMatrixAt(e.id, o.matrixWorld);
     }
   }
+  /** 离场：合批自带的矩阵贴图和绘制表要自己放，场景统一释放那一遍不管它 */
+  dispose() { this.mesh?.dispose(); this.recs.length = 0; }
   _free(i) { const e = this.recs[i]; e.o.layers.mask = e.mask; this.mesh.setVisibleAt(e.id, false); this.recs.splice(i, 1); this.n--; }
 }
 /** 只留四个属性，次序固定（BatchedMesh 要求每件的属性一样） */

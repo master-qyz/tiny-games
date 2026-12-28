@@ -11,10 +11,10 @@
 export const TAP = 0.25; // 按多久才算按住
 
 export class Interact {
-  constructor(S) { this.S = S; this.list = []; this.cur = null; this.active = null; this.held = 0; this.got = false; this.spec = null; this.alt = null; this.altT = 0; this.view = { x: 0, y: 2, z: 0, mode: 'hold', plug: true }; }
+  constructor(S) { this.S = S; this.list = []; this.cur = null; this.active = null; this.held = 0; this.got = false; this.spec = null; this.offer = null; this.alt = null; this.altT = 0; this.view = { x: 0, y: 2, z: 0, mode: 'hold', plug: true }; }
   add(t) { t.pri ??= 0; t.r ??= 1.3; t.y ??= 1.8; t.mode0 = t.mode ??= 'hold'; this.list.push(t); return t; }
   remove(t) { const i = this.list.indexOf(t); if (i >= 0) this.list.splice(i, 1); if (this.active === t) this.reset(); if (this.cur === t) this.cur = null; if (this.spec?.t === t) this.spec = null; }
-  reset() { if (this.active) { const a = this.active; this.active = null; a.up?.(a, 99); } this.spec = null; this.cur = null; this.alt = null; }
+  reset() { if (this.active) { const a = this.active; this.active = null; a.up?.(a, 99); } this.spec = null; this.offer = null; this.cur = null; this.alt = null; }
   dist(t, p) { return t.near ? t.near(p.x, p.z) : Math.hypot(t.x - p.x, t.z - p.z); }
   /** 这个目标眼下能不能用：先问它自己，再让插件改。0 的也问 */
   _ask(t) { t.mode = t.mode0; t.rd = t.ready(t); this.S.mods.call('prompt', t); t.dim = t.rd === 2; return t.rd; }
@@ -33,12 +33,17 @@ export class Interact {
   }
   update(dt) {
     const S = this.S, P = S.player, b = S.input.btn('action'), lock = !!P.busy?.lock; this.alt = null;
-    if (S.phase !== 'play' || P.grab || lock) { if (!lock) this.reset(); this.cur = null; this.spec = null; S.input.holding = null; return; } // 开着锁、操作机器：整个不跑，由它自己读键
-    this._act(dt, b); const c = this.cur, long = c && !c.dim && c.mode === 'hold' ? c : null; S.input.holding = long && c.plug ? this.spec?.t || c : long; this._alt(dt);
+    if (S.phase !== 'play' || P.grab || lock) { if (!lock) this.reset(); this.cur = null; this.spec = null; this.offer = null; S.input.holding = null; return; } // 开着锁、操作机器：整个不跑，由它自己读键
+    this._act(dt, b); S.input.holding = this._long(); this._alt(dt);
+  }
+  /** 眼下按动作键是不是长按型，是的话给出目标本身（给“按住改成按一下”用）。点按另有用处的不算，等真按住了才算 */
+  _long() {
+    const c = this.cur, s = this.spec, q = this.offer, solo = (t) => !t || t.dim || t.mode === 'hold';
+    if (s) return s.held >= TAP || solo(s.t) ? s.t || s.q : null; if (c && !c.dim && c.mode === 'hold') return c; return q && solo(c) ? c || q : null;
   }
   _act(dt, b) {
     const S = this.S, P = S.player, p = P.pos, M = S.mods;
-    // 正在按住的目标优先保持
+    this.offer = null; // 正在按住的目标优先保持
     if (this.active) {
       const a = this.active;
       if (!b.down) { // 松手太早、什么都没拿到：提醒要按住
@@ -49,8 +54,9 @@ export class Interact {
     }
     if (this.spec && this._plug(dt, b)) return;
     const best = this._best(p, Math.sin(P.yaw), Math.cos(P.yaw)); this.cur = best;
+    const q = (this.offer = M.first('hold', best) || null); // 每帧都问：有插件要“按住”的，票签上得先写出来
     if (b.pressed) {
-      const q = M.first('hold', best); if (q) { this.spec = { q, t: best, held: 0, prog: 0 }; return; } // 有插件要“按住”：先等一等，看是点按还是按住
+      if (q) { this.spec = { q, t: best, held: 0, prog: 0 }; return; } // 有插件要“按住”：先等一等，看是点按还是按住
       if (M.first('press', best)) return;
     }
     if (best && (b.pressed || (b.down && best.auto && !best.dim))) this._start(best, b.pressed);

@@ -181,7 +181,7 @@ export class HeistScene {
     if (this.phase === 'intro') dt *= this.show.rate();
     this.t += dt; const P = this.player, inp = this.input, live = this.phase !== 'intro'; this.show.update(dt, rawDt);
     if (this.phase === 'play') this._clock(dt); if (this.sw && (this.sw.t -= dt) <= 0) this._swapFlush();
-    if (this.phase === 'play' && inp.btn('tool').pressed && !this.mods.first('tool')) this.haz.tool();
+    if (this.phase === 'play' && inp.btn('tool').pressed) { if (this.mods.first('tool')) this.bus.emit('tool', this.run.kit.tool); else this.haz.tool(); }
     if (live) P.update(dt); P.slow = 1; this.mods.call('update', dt, rawDt); if (!this.run || this.phase === 'done') return;
     this.interact.update(dt); this.carry.update(dt); this.crack.update(dt); this.heavy.update(dt); this.haz.update(dt); this.guards.update(dt); if (live) this.crew.update(dt); else this.show.veil(); this.door.update(dt); this.people.update(dt);
     if (this.phase === 'leaving') { this.leaveT += dt; this.van.depart(this.leaveT, dt); const r = this.van.root.position; if (this.leaveT > 0.4) this.fx.emit('smoke', _v.set(r.x + (this.rng() - 0.5) * 1.6, 0.25, r.z + 1.8), 2, { speed: 1.4, up: 0.8, size: 0.55 }); if (this.leaveT > 0.45 && !this._scr) { this._scr = true; this.audio.play('whoosh'); this.audio.loop('skid', 0.7); this.engine.shake(0.4); } if (this.leaveT >= LEAVE) { this._scr = false; this._end(); return; } }
@@ -215,7 +215,7 @@ export class HeistScene {
 
   exit() { this.audio.stopLoops(); this.teardown(); this.input.setLayout(null); }
   teardown() {
-    if (!this.run) return; this.phase = 'done'; this.mods?.dispose(); this.items?.rim(1); this._peek = null; if (this._bloom0) { this.engine.bloom = this._bloom0; this._bloom0 = null; } this.hud?.dispose(); this.show?.dispose(); this.engine.trauma = 0; this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); }); disposeTree(this.scene); this.level?.dispose(); this.light?.dispose(); this.rf?.dispose(); this.run = null;
+    if (!this.run) return; this.phase = 'done'; this.mods?.dispose(); this.items?.rim(1); this._peek = null; if (this._bloom0) { this.engine.bloom = this._bloom0; this._bloom0 = null; } this.hud?.dispose(); this.show?.dispose(); this.engine.trauma = 0; this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); }); this.batch?.dispose(); disposeTree(this.scene); this.level?.dispose(); this.light?.dispose(); this.rf?.dispose(); this.run = null;
     for (const k of ['items', 'level', 'grid', 'interact', 'van', 'fx', 'player', 'carry', 'heavy', 'crack', 'haz', 'guards', 'crew', 'hud', 'tut', 'light', 'rf', 'door', 'people', 'show', 'batch', 'take', 'mods', 'api', 'mult', 'bus', 'rng', 'areas', 'warm']) this[k] = null;
   }
 }

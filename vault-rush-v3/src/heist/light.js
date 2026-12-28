@@ -24,7 +24,7 @@ export class Rig {
   constructor(S, L) {
     this.S = S; this.L = L; this.t = 0; this.al = 0; this.torchK = 1; /* 手电强弱：柜员特写时压低，免得把柜台照成一片白 */ this.panic = 0; /* 报警钮刚按下时的红光，0~1，由破门演出推 */ this.dimT = this.dimK = 1; this.dimS = Infinity; this.dawn = 0; this.wash = new Map(); const { scene, engine } = S; // 压暗到几成、还剩几秒；天亮了几成；哪间房的光柱在哪一段
     const base = setupLight(scene, engine, { hemi: L.hemi[2], sky: L.hemi[0], ground: L.hemi[1], env: L.env, reflect: L.reflect }); scene.remove(base.group); base.light.dispose(); // 主光换成带灯光图的
-    this.hemi = base.hemi; this.sky = new THREE.Color(L.hemi[0]); this.sun0 = new THREE.Color('#ffffff'); /* 主光本身是白的，颜色都在灯光图里：窗光可以很暖，暗处仍然偏冷 */ this.look = engine.setLook({ ...L.look, dof: { focus: 21, span: 5, near: 9, far: 13, max: 0.55 } }); // 移轴：看着像桌上的模型
+    this.hemi = base.hemi; this.sky0 = new THREE.Color(L.hemi[0]); this.sun0 = new THREE.Color('#ffffff'); /* 主光本身是白的，颜色都在灯光图里：窗光可以很暖，暗处仍然偏冷 */ this.look = engine.setLook({ ...L.look, dof: { focus: 21, span: 5, near: 9, far: 13, max: 0.55 } }); // 移轴：看着像桌上的模型
      this.look0 = { vignette: this.look.vignette, exposure: this.look.exposure, saturation: this.look.saturation };
     this.env0 = scene.environmentIntensity;
     this.L3 = new THREE.Vector3(...L.sun.dir).normalize(); // 指向光源
@@ -188,7 +188,7 @@ export class Rig {
     if (this.dimS < Infinity && (this.dimS -= dt) <= 0) { this.dimT = 1; this.dimS = Infinity; } this.dimK = Math.abs(this.dimK - this.dimT) < 0.002 ? this.dimT : damp(this.dimK, this.dimT, this.dimT < this.dimK ? 14 : 3, dt); const low = this.dimK, day = this.dawn;
     const on = S.alarm && S.phase !== 'intro'; this.al = damp(this.al, on ? 1 : this.panic, on ? 2.6 : 9, dt); const a = this.al, puls = 0.5 + 0.5 * Math.sin(this.t * 6.8);
     // 警报：天光压暗、染成暗红，主光退到四成，让旋转的红光说话。红灯强度卡在显影曲线开始褪色之前（漫反射 ≈ 0.8），再亮就会发粉
-    this.hemi.intensity = L.hemi[2] * (1 - a * (0.52 + 0.1 * puls)); S.scene.environmentIntensity = this.env0 * (1 - a * 0.6); this.hemi.color.copy(this.sky).lerp(_c.setRGB(0.8, 0.2, 0.3), a * 0.7); this.sun.color.copy(this.sun0).lerp(_c.setRGB(1, 0.36, 0.38), a * 0.7); this.sun.intensity = L.sun.k * (1 - a * (L.dim ?? 0.8));
+    this.hemi.intensity = L.hemi[2] * (1 - a * (0.52 + 0.1 * puls)); S.scene.environmentIntensity = this.env0 * (1 - a * 0.6); this.hemi.color.copy(this.sky0).lerp(_c.setRGB(0.8, 0.2, 0.3), a * 0.7); this.sun.color.copy(this.sun0).lerp(_c.setRGB(1, 0.36, 0.38), a * 0.7); this.sun.intensity = L.sun.k * (1 - a * (L.dim ?? 0.8));
     if (day > 0) { this.hemi.color.lerp(_c.setRGB(1, 0.78, 0.6), day * 0.5); this.hemi.intensity *= 1 + day * 0.5; this.sun.color.lerp(_c.setRGB(1, 0.8, 0.58), day * 0.6); this.sun.intensity *= 1 + day * 0.35; }
     if (low < 1) { this.hemi.intensity *= 0.35 + 0.65 * low; S.scene.environmentIntensity *= 0.25 + 0.75 * low; this.sun.intensity *= low; }
     follow.value.set(P.pos.x, 3.1, P.pos.z + 0.9, P.hidden ? 0 : Math.max(a * 3.6, (1 - low) * 2.2)); // 主角周围留一圈奶白的追光：红帽兜不会融进红地板

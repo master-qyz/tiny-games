@@ -18,6 +18,12 @@ t('倍率',()=>{const m=new Mult();m.set('move','a',2);m.set('move','b',.5);a.eq
 t('构造函数里就能登记接口', () => { const S = {}; class A { constructor(s) { s.mods.provide('x', { n: 1 }); } go() { return S.api.x.n; } } const m = new Mods(S, { go: 'first' }, [{ id: 'a', Cls: A }], { strict: true }); a.equal(m.first('go'), 1); });
 t('倍率夹值', () => { const u = new Mult(); u.set('move', 'a', NaN); a.equal(u.get('move'), 1); u.set('move', 'b', 0); a.equal(u.get('move'), 0); u.clear('move', 'b'); u.set('move', 'c', 99); a.equal(u.get('move'), 20); });
 
+t('公共文件里没有方法被同名的属性盖掉（盖掉了插件一叫就报错）', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs'), bad = []; for (const d of ['heist', 'escape', 'core']) for (const f of readdirSync(new URL(`../src/${d}/`, import.meta.url)).filter((n) => n.endsWith('.js'))) for (const c of readFileSync(new URL(`../src/${d}/${f}`, import.meta.url), 'utf8').split(/^(?=(?:export )?(?:default )?class )/m).slice(1)) {
+    const own = new Set([...c.matchAll(/\bthis\.(\w+) = /g)].map((m) => m[1])); for (const m of c.matchAll(/^  (?:async )?(\w+)\([^\n]*\{/gm)) if (own.has(m[1])) bad.push(`${d}/${f} ${m[1]}`); }
+  a.deepEqual(bad, []);
+});
+
 // ---------- 两张钩子表、自动登记 ----------
 import { HOOKS as BANK, EVENTS, MULTS, APIS, KINDS } from '../src/heist/mods.js'; import { HOOKS as ROAD, MULTS as ROADMULTS } from '../src/escape/mods.js'; import { MODS, fall, install } from '../src/heist/modlist.js'; import * as road from '../src/escape/modlist.js';
 const by = (H, how) => Object.keys(H).filter((k) => H[k] === how).sort().join(' ');
@@ -59,7 +65,13 @@ async function scene() {
   // 1.21 第 1 条：藏着的目标（ready 返回 0）也问插件；插件改成 2 以后灰着也能按住，途中只认 t.rd
   let done = 0, saw = 0; const t = S.interact.add({ x: at.x, z: at.z, r: 1.2, pri: 9, kind: 'gate', mode: 'hold', ready: () => 0 });
   T.do = { prompt: (q) => { if (q === t) { saw++; q.rd = 2; q.verb = 'x'; } }, hold: (q) => (q === t ? { sec: .4, verb: '砸', done: () => done++ } : null) };
-  run(1.2, { action: true }, stay); out.one = [saw > 10, S.interact.cur?.dim ?? true, done]; T.do = { prompt: (q) => { if (q === t) q.rd = 2; } }; key(); V.step(1 / 30); run(.6, { action: true }, stay); out.oneNo = done; t.gone = true;
+  run(.2, {}, stay); out.offer = [S.interact.offer?.verb, S.hud.e.tip.textContent.includes('砸'), S.hud.e.tip.classList.contains('dim'), done]; run(1.2, { action: true }, stay); out.one = [saw > 10, S.interact.cur?.dim ?? true, done]; T.do = { prompt: (q) => { if (q === t) q.rd = 2; } }; key(); V.step(1 / 30); run(.6, { action: true }, stay); out.oneNo = done; t.gone = true;
+
+  // 点按还有用的目标：票签写两行，松手快就是原来那一下，按满才归插件；道具键被插件用掉，事件由底座发
+  { let tap = 0, held = 0; const t2 = S.interact.add({ x: at.x, z: at.z, r: 1.2, pri: 9, kind: 'gate', mode: 'tap', ready: (q) => { q.verb = '架钻机'; return 1; }, down: () => tap++ }); T.do = { hold: (q) => (q === t2 ? { sec: .3, verb: '砸', done: () => held++ } : null), tool: () => true }; key(); run(.2, {}, stay); const rows = S.hud.e.tip.querySelectorAll('.rw').length; run(.2, (i) => ({ action: i < 3 }), stay); const a1 = [tap, held]; run(.8, { action: true }, stay); const e0 = ev.tool || 0; key(); V.step(1 / 30); run(.2, { tool: true }, stay); out.both = [rows, ...a1, tap, held, (ev.tool || 0) - e0, S.haz.flashes]; T.do = null; t2.gone = true; key(); V.step(1 / 30); }
+
+  // 插件摆的巡逻保安没给路线：守在原地张望，不许崩
+  { const g0 = S.guards.spawn('guard', at.x + 3, at.z, { state: 'patrol' }); run(.3, {}, stay); out.noWay = g0.way.length; S.guards.list.splice(S.guards.list.indexOf(g0), 1); g0.ch.root.removeFromParent(); g0.fan.mesh.removeFromParent(); }
 
   // 第 4 条：长条目标用 near 算距离，圆心在 6 米外也够得着；break 由插件叫
   let broke = 0; const bar = S.interact.add({ x: at.x + 6, z: at.z, r: 1.2, pri: 9, kind: 'bar', where: 'window', near: (x, z) => Math.abs(z - at.z), break: () => broke++, ready: () => 0 });
@@ -88,7 +100,8 @@ async function scene() {
 t('真场景：假插件把钩子表每一行都叫到；1.21 第 1–4、11 条', { skip: process.env.NOBROWSER ? '没有浏览器' : false, timeout: 240000 }, async () => {
   const g = await openGame({ params: 'debug&fresh&q=low&noloop&norender' }); let r; try { await g.page.evaluate(`(${robot})()`); r = await g.page.evaluate(`(${scene})()`); } finally { await g.close(); }
   a.deepEqual(r.bots, [['museum', true, true, true], ['corner', true, true, true]], '两单都打得完、不卡住'); a.deepEqual(r.none[0], LATER.hooks, '没叫到的钩子'); a.equal(r.seq, 'build hud start leave tally dispose', '进出场的先后'); a.equal(r.untop, true, '塔顶捆着的东西');
-  a.deepEqual(r.one, [true, true, 1], '第 1 条：藏着的目标问得到、灰着按得住'); a.equal(r.oneNo, 1, '第 1 条：没插件接就按不动'); a.deepEqual(r.four, 1, '第 4 条：长条目标'); a.deepEqual(r.eleven, [['glass', 0, 0, 5], true, ['hammer', 3, 0, 6], true, 3, true, 0], '第 11 条：盖住的响声');
+  a.equal(r.noWay, 1, '没给路线的巡逻守在原地');
+  a.deepEqual(r.one, [true, true, 1], '第 1 条：藏着的目标问得到、灰着按得住'); a.equal(r.oneNo, 1, '第 1 条：没插件接就按不动'); a.deepEqual(r.offer, ['砸', true, false, 0], '按下之前票签就写着插件要的那一下'); a.deepEqual(r.both, [2, 1, 0, 1, 1, 1, 1], '点按归原来那下、按住归插件；道具事件只发一次'); a.deepEqual(r.four, 1, '第 4 条：长条目标'); a.deepEqual(r.eleven, [['glass', 0, 0, 5], true, ['hammer', 3, 0, 6], true, 3, true, 0], '第 11 条：盖住的响声');
   a.deepEqual(r.ring, [false, false, true, true, false, false, true, 'trophy', true], '拉铃'); a.deepEqual(r.clock, [true, true, 'trophy'], '提前响铃以后钟照走到底');
   a.deepEqual([r.two[0], r.two[1], r.two[3]], [true, true, 1], '第 2 条：扑到最后一帧才放倒'); a.ok(Math.abs(r.two[2] - 3) < .3, `第 2 条：要躺 3 秒，躺了 ${r.two[2]}`); a.deepEqual(r.three, ['pin', 0, true, 1, true], '第 3 条：按住'); a.deepEqual(r.threeAfter, [true, true], '第 3 条：松开接着追');
   a.deepEqual(r.swap, [8, true, true, true], '车满了换货：一件珠宝换下八捆钞票'); a.equal(r.sack, 'sack', '扛得起钱袋');

@@ -173,19 +173,21 @@ export class Hud {
   // ---------- 提示票签 ----------
   _tip(dt) {
     const S = this.S, E = this.e, t = S.interact.cur, el = E.tip, P = S.player, H0 = P.held, I = S.input, A = S.interact.alt; this.tipR = null;
-    const show = t && !t.quiet && S.phase === 'play' && !(t.busy && (P.speed > 1.2 && this._force < S.t)); // “手里占着”只在停下来或按了键时提示，路过不打扰
-    if (S.phase === 'play' || S.phase === 'intro') this._labels(dt, t && !t.dim ? t : null, H0);
+    const q = t && !t.plug ? S.interact.offer : null, tap = q && !t.dim && (t.mode === 'dual' ? t.tap : t.mode === 'tap' ? t.verb : null); // 插件要“按住”：点按还有用的写两行，没用的只写按住那行
+    const show = t && !t.quiet && S.phase === 'play' && !(t.busy && !q && (P.speed > 1.2 && this._force < S.t)); // “手里占着”只在停下来或按了键时提示，路过不打扰
+    if (S.phase === 'play' || S.phase === 'intro') this._labels(dt, t && !t.dim ? t : q ? this._offer(q, t) : null, H0);
     if (!show) { if (!el.hidden) el.hidden = true; this._tk = null; return; }
-    const k = t.verb + '|' + (t.sub || '') + '|' + (t.tap || '') + '|' + t.val + (t.q || '') + t.mode + t.dim + I.touch + (t.busy ? H0?.kind : '') + '|' + (A?.verb || '');
+    const k = t.verb + '|' + (t.sub || '') + '|' + (t.tap || '') + '|' + t.val + (t.q || '') + t.mode + t.dim + I.touch + (t.busy ? H0?.kind : '') + '|' + (A?.verb || '') + '|' + (q?.verb || '');
     if (k !== this._tk) {
       const fresh = !this._tk || this._tt !== t; this._tk = k; this._tt = t; const touch = I.touch, press = (m) => (m === 'hold' ? L('按住', 'Hold') : L('点按', 'Tap')), kb = (m, b = 'action') => (touch && b === 'action' ? h('kbd.tch', press(m)) : key(b)), how = (m, b) => (touch && (b || 'action') === 'action' ? null : h('small.hhw', press(m)));
       const row = (m, txt, cls = '', b) => h('div.rw' + cls, kb(m, b), how(m, b), h('b', txt));
-      const main = t.dim ? [icon(t.busy ? { stack: 'stack', sack: 'toss', art: 'fragile', hook: 'winch' }[H0?.kind] || 'lock' : t.lockIc || 'lock'), h('div.htx', h('b', t.verb), t.sub ? h('small', t.sub) : null)]
+      const main = q ? (tap ? [h('div.htwo', row('hold', q.verb), row('tap', tap, '.alt'))] : [h('div.kw', kb('hold'), how('hold')), h('div.htx', h('b', q.verb), h('small', q.sub || t.verb))])
+        : t.dim ? [icon(t.busy ? { stack: 'stack', sack: 'toss', art: 'fragile', hook: 'winch' }[H0?.kind] || 'lock' : t.lockIc || 'lock'), h('div.htx', h('b', t.verb), t.sub ? h('small', t.sub) : null)]
         : t.mode === 'dual' ? [h('div.htwo', row('hold', t.verb), row('tap', t.tap, '.alt'))]
         : A ? [h('div.htwo', row(t.mode, t.verb), row(A.sec ? 'hold' : 'tap', A.verb, '.alt', A.key || 'throw'))]
         : [h('div.kw', kb(t.mode), t.mode === 'hold' ? how('hold') : null), h('div.htx', h('b', t.verb), t.sub ? h('small', t.sub) : null)];
       const val = t.val ? h('em.num', money(t.val)) : t.q ? h('em.num', t.q) : null;
-      el.className = 'hh-tip' + (t.dim ? ' dim' : '') + (val ? ' val' : ''); el.replaceChildren(h('div.tb', (this.ring = h('i.pg')), ...main), val ? h('div.sv', val) : ''); this._pg = -1;
+      el.className = 'hh-tip' + (t.dim && !q ? ' dim' : '') + (val ? ' val' : ''); el.replaceChildren(h('div.tb', (this.ring = h('i.pg')), ...main), val ? h('div.sv', val) : ''); this._pg = -1;
       if (fresh) { this.kick(el, 'rise'); this._ti = 0; this._tox = this._toy = 0; }
       el.hidden = false; this._tw = el.offsetWidth; this._th = el.offsetHeight;
     }
@@ -202,6 +204,8 @@ export class Hud {
     this._tox = damp(this._tox, 0, 16, dt); this._toy = damp(this._toy, 0, 16, dt); this._tx = bx + this._tox; this._ty = by + this._toy;
     el.style.transform = `translate(${this._tx.toFixed(1)}px,${this._ty.toFixed(1)}px)`; if (el.hidden) el.hidden = false; this.tipR = [bx - 4, by - 4, bx + w + 4, by + hh + 4];
   }
+  /** 灰着的目标被插件接过去按住：触屏按钮上写插件的字 */
+  _offer(q, t) { const o = (this._q ||= { prog: 0 }); o.touch = q.touch || q.verb; o.ic = q.ic || t.ic; return o; }
   /** 三个触屏按钮上的字和图标。插件的 label 每 0.1 秒问一遍，没人要才用自己的 */
   _labels(dt, t, H) {
     const S = this.S, I = S.input, M = S.mods, lk = S.crack.lock, g = S.player.grab, A = S.interact.alt, drive = !!H?.drive;
