@@ -61,7 +61,7 @@ export interface AirState {
 }
 /** 海里能钓的鱼影 */
 export interface Shade { id: FishId; x: number; z: number; yaw: number; r: number; /** 0..1 淡入 */ k: number }
-export interface CastState { /** 蓄了几成 0..1 */ k: number; /** 落点 */ x: number; z: number; /** 吸住的鱼影在 shades 里的下标，没有为 -1 */ lock: number; /** 饵飞行进度 0..1 */ fly: number }
+export interface CastState { /** 蓄了几成 0..1 */ k: number; /** 落点 */ x: number; z: number; /** 吸住的鱼影在 shades 里的下标，没有为 -1 */ lock: number; /** 箭头正指着的那群在 shades 里的下标，没有为 -1 */ aim: number; /** 饵飞行进度 0..1 */ fly: number }
 
 /** 狂奔时鱼身后那道尾流（从鱼尾沿 fish.yaw 的反方向拖出来）：off 中线离船多远（米，画面右为正，朝它压过去），r 半宽，|off|<r 就是钻进去了 */
 export interface Wake { off: number; r: number; on: boolean }

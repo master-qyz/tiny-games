@@ -20,6 +20,7 @@ import { Ride } from './sim';
 import { Sound } from './sound';
 import { RideView } from './view';
 import './hud.css';
+declare const __V__: string;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, Q = new URLSearchParams(location.search), tick = () => new Promise<void>((r) => setTimeout(r));
 const START = { x: 300, z: -60, yaw: 2.6 }, v3 = () => new THREE.Vector3();
@@ -67,14 +68,16 @@ class Play {
     this.eye = { sea: st.seaAt, ground: (x, z) => Math.max(st.land.heightAt(x, z), 5 - Math.max(0, dock(x, z))), rock: (x, z, r) => (dock(x, z) < r ? { x: 0, z: 0 } : st.land.collide(x, z, r)) }; this.reset(Number(Q.get('seed') ?? (Date.now() % 1e6) + 1)); this.view = new RideView(st); this.view.warm(); st.warm(); set(0.95); await tick(); if (this.lost) return false;
     const pref = Prefs.read(); this.cam.steady = pref.steady; this.sound.mute(pref.mute); this.knobs(pref); /* 先摆好开关再接线，跟着系统来的那一下就不会被当成玩家自己选的记下来 */ this.hud.onSteady = (v) => { this.cam.steady = v; Prefs.write({ steady: v }); }; this.hud.onMute = (v) => { this.sound.mute(v); Prefs.write({ mute: v }); }; this.input.onAny = () => { this.sound.unlock(); if (this.ready) this.hud.begin(); }; this.hud.onStart = () => { this.live = true; };
     st.engine.addPre(-1000, (f) => this.frame(f)); st.sky.settle(); for (let i = 0; i < 3; i++) { this.step(1 / 30); await tick(); if (this.lost) return false; } this.ready = true; if (past.tally && Date.now() - past.at < 3e5) { Object.assign(this.ride.s.tally, past.tally); Lost.write({ n: past.n, at: past.at }); }
-    const back = () => { this.last = performance.now(); this.perf.rest(2); void this.fresh(); }; void this.fresh(); document.addEventListener('visibilitychange', () => { if (!document.hidden) back(); }); addEventListener('pageshow', back); requestAnimationFrame((t) => { this.last = t; this.loop(t); }); return true;
+    const back = () => { this.last = performance.now(); this.perf.rest(2); void this.fresh(); }; void this.fresh(); document.addEventListener('visibilitychange', () => { if (document.hidden) this.away = Date.now(); else back(); }); addEventListener('pageshow', back); requestAnimationFrame((t) => { this.last = t; this.loop(t); }); return true;
   }
   ready = false; /** 港口那几块，量具也看 */ ports: Port[] = [];
   /** 换画质要重编着色器，会卡一下：没开始，或者巡航着、手没按着、眼前没有鱼，才换 */
   private idle() { const s = this.ride?.s, b = s?.boat; return !this.live || !s || (s.phase === 'cruise' && s.pt > 0.6 && !this.inp.hold && s.cast.lock < 0 && !s.shades.some((q) => Math.hypot(q.x - b!.x, q.z - b!.z) < 34)); }
-  /** 平板切回标签页时常常原样恢复旧页面，新版上线了他也看不见。回到前台就问一声网页有没有更新，有就趁没在钓鱼时重开；分数带过去。每一版只重开一次，免得缓存没过期时来回刷 */
+  /** 平板切回标签页时常常原样恢复旧页面，新版上线了他也看不见。停在开始页、或离开了一分钟以上刚回来时问一声版本号，变了就重开，分数带过去；玩着的时候绝不动它。每一版只重开一次 */
+  private away = 0;
   private async fresh() {
-    try { const r = await fetch(location.href, { method: 'HEAD', cache: 'no-store' }), at = r.headers.get('last-modified'); if (!r.ok || !at || Date.parse(at) < Date.parse(document.lastModified) + 3000 || sessionStorage.getItem('ride.v') === at || !this.idle() || this.manual) return; sessionStorage.setItem('ride.v', at); Lost.write({ n: 0, at: Date.now(), tally: this.ride.s.tally }); location.reload(); } catch { /* 问不到就算了 */ }
+    const at = performance.now(), long = Date.now() - this.away > 6e4; if (this.manual) return;
+    try { const r = await fetch('./v.txt', { cache: 'no-store', signal: AbortSignal.timeout(4000) }), v = r.ok ? (await r.text()).trim() : ''; if (!/^\d{4}-\d{4}$/.test(v) || v === __V__ || sessionStorage.getItem('ride.v') === v || (this.live && !(this.away && long && performance.now() - at < 4000 && this.idle()))) return; sessionStorage.setItem('ride.v', v); Lost.write({ n: 0, at: Date.now(), tally: this.ride.s.tally }); location.reload(); } catch { /* 问不到就算了 */ }
   }
   /** 菜单里两个开关的样子跟上记下来的设置。开关只有点得动这一个口子，就替人点一下 */
   private knobs(v: { steady: boolean; mute: boolean }) { for (const e of this.hud.root.querySelectorAll<HTMLElement>('[role=switch]')) { const on = /稳镜头/.test(e.textContent ?? '') ? v.steady : /静音/.test(e.textContent ?? '') ? v.mute : null; if (on !== null && (e.getAttribute('aria-checked') === 'true') !== on) e.click(); } }

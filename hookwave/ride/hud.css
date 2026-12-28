@@ -14,9 +14,9 @@
 #cue.do{background:var(--gold);color:var(--ink)}#cue.ok{background:var(--aqua);color:var(--ink)}#cue.go{background:var(--red);color:#fff;animation:go .14s infinite alternate}#cue.rest{background:rgba(7,20,39,.62);font-size:clamp(25px,5.6vmin,46px)}
 @keyframes go{to{background:#e01237;scale:1.05}}
 /* 往哪边推：船那一侧三枚大箭头，一枚接一枚往那边窜 */
-#way{position:absolute;top:60%;height:clamp(78px,17.5vmin,150px);display:flex;gap:0;opacity:0;transition:opacity .1s;translate:0 -50%}#way.r{left:72%}#way.l{right:72%;transform:scaleX(-1)}#way.on{opacity:1}
+#way{position:absolute;top:60%;height:clamp(78px,17.5vmin,150px);display:flex;gap:0;opacity:0;translate:0 -50%}#way.r{left:72%}#way.l{right:72%;transform:scaleX(-1)}#way.on{opacity:1}
 #way svg{height:100%;width:auto;margin-right:-.4%;overflow:visible;animation:way .6s infinite}#way svg:nth-child(2){animation-delay:.1s}#way svg:nth-child(3){animation-delay:.2s}
-#way path{fill:var(--gold);stroke:var(--ink);stroke-width:7;stroke-linejoin:round;paint-order:stroke fill}#way.ok path{fill:#fff}#way.ok.n1 svg:nth-child(-n+1) path,#way.ok.n2 svg:nth-child(-n+2) path,#way.ok.n3 path{fill:var(--aqua)}
+#way path{fill:var(--gold);stroke:var(--ink);stroke-width:7;stroke-linejoin:round;paint-order:stroke fill}#way.ok path{fill:var(--aqua)}#way.ok svg{animation:none}
 @keyframes way{0%,100%{transform:translateX(0) scale(1)}40%{transform:translateX(14%) scale(1.1)}}
 /* 喊话 */
 #pop{position:absolute;white-space:nowrap;opacity:0;font-size:clamp(54px,17vmin,150px);line-height:1;transform:translate(-50%,-50%) rotate(-5deg);color:var(--c);letter-spacing:.02em}
@@ -61,25 +61,25 @@
 #key,#stick{display:none}
 #hud.touch #key{position:absolute;right:calc(26px + var(--sr));bottom:calc(24px + var(--sb));width:clamp(104px,29vmin,150px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;opacity:0;transition:opacity .2s}#hud.touch #key.on{opacity:1}
 #key i{grid-area:1/1;width:100%;height:100%;box-sizing:border-box;display:grid;place-items:center;border-radius:50%;font:900 clamp(31px,8.8vmin,48px)/1 var(--face);background:rgba(7,20,39,.5);box-shadow:inset 0 0 0 5px #fff;transition:scale .07s,background .07s}
-#key u{grid-area:1/1;width:100%;height:100%;box-sizing:border-box;border-radius:50%;border:7px solid var(--gold);scale:0}
+#key u{grid-area:1/1;width:100%;height:100%;box-sizing:border-box;border-radius:50%;scale:1.24;background:conic-gradient(var(--gold) var(--k,0deg),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent 83%,#000 84%);mask:radial-gradient(closest-side,transparent 83%,#000 84%)}
 #key.need i{background:var(--gold);color:var(--ink);box-shadow:inset 0 0 0 5px var(--ink);animation:bump .5s infinite}#key.down i{scale:.88;background:var(--aqua);color:var(--ink);box-shadow:inset 0 0 0 5px var(--ink)}
 #key.go i{scale:1.08;background:var(--red);color:#fff;box-shadow:inset 0 0 0 5px var(--ink),0 0 0 8px #fff}
 #key.idle i{background:rgba(7,20,39,.3);box-shadow:inset 0 0 0 4px rgba(255,255,255,.4)}
 @keyframes bump{0%,100%{scale:1}60%{scale:.9}}
 #hud.touch #stick{position:absolute;left:calc(118px + var(--sl));top:calc(100% - 92px - var(--sb));width:180px;height:68px;margin:-34px 0 0 -90px;display:grid;place-items:center;opacity:0;transition:opacity .2s;border-radius:34px;background:rgba(7,20,39,.42);box-shadow:inset 0 0 0 3px rgba(255,255,255,.55)}#hud.touch #stick.on{opacity:.85}#hud.touch #stick.held{opacity:1;transition:none}
-#stick i{grid-area:1/1;width:70px;height:70px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--ink)}#stick.held i{background:var(--aqua)}
+#stick i{grid-area:1/1;width:70px;height:70px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--ink)}#stick.held i{background:#fff}
 #stick b{position:absolute;top:50%;width:0;height:0;margin-top:-15px;border:solid transparent;border-width:15px 0}#stick b:first-child{left:12px;border-right:20px solid #fff}#stick b:last-child{right:12px;border-left:20px solid #fff}
 #stick.nl b:first-child{border-right-color:var(--gold);animation:goL .4s infinite}#stick.nr b:last-child{border-left-color:var(--gold);animation:goR .4s infinite}#stick.nl i,#stick.nr i{background:var(--gold)}
 #hud.touch #stick.nl,#hud.touch #stick.nr{opacity:1;box-shadow:inset 0 0 0 5px var(--gold)}#hud.touch #stick.ok{box-shadow:inset 0 0 0 5px var(--aqua)}#stick.ok.held i{background:var(--aqua)}
 @keyframes goL{0%{translate:4px 0;scale:1.3}100%{translate:-12px 0;scale:1.3}}@keyframes goR{0%{translate:-4px 0;scale:1.3}100%{translate:12px 0;scale:1.3}}
 @media (orientation:portrait){#hud.touch #card{bottom:calc(150px + var(--sb));font-size:18px}#pop{font-size:clamp(44px,14vw,130px)}#hud.touch #pop{font-size:clamp(42px,12.6vw,96px)}#card{gap:.5em}}
-@media (orientation:landscape) and (max-height:480px){#card{font-size:19px}}
+@media (orientation:landscape) and (max-height:480px){#card{font-size:19px}#way{top:44%}}
 /* 手把手教：压暗四周，亮着该按的那一处 */
 #guide{position:absolute;inset:0;opacity:0;transition:opacity .16s}#guide.on{opacity:1}
 #guide s{position:absolute;inset:0}
-#guide div{position:absolute;width:clamp(64px,17vmin,92px);margin:0 0 0 -28px;transform-origin:30% 0}#guide svg{display:block;width:100%;filter:drop-shadow(0 4px 0 rgba(7,20,39,.35))}
+#guide div{position:absolute;width:0;height:0}#guide .from svg{transform:rotate(142deg)}#guide .over svg{transform:rotate(180deg)}#guide svg{position:absolute;left:0;top:0;margin-left:calc(clamp(64px,17vmin,92px)*-.39);transform-origin:39% 4%;display:block;width:clamp(64px,17vmin,92px);filter:drop-shadow(0 0 5px rgba(7,20,39,.45))}
 #guide .tap{animation:gTap .7s infinite}#guide .hold{animation:gHold 1.6s infinite}#guide .up{animation:gUp .6s infinite}#guide .sl{animation:gL .9s infinite}#guide .sr{animation:gR .9s infinite}
-@keyframes gTap{0%,100%{translate:10px 26px}45%,60%{translate:0 0;scale:.92}}@keyframes gHold{0%{translate:10px 30px}18%,88%{translate:0 0;scale:.92}100%{translate:10px 30px}}@keyframes gUp{0%{translate:0 0;scale:.92}60%,100%{translate:14px 40px}}
+@keyframes gTap{0%,100%{translate:-18px -26px}45%,60%{translate:0 0;scale:.92}}@keyframes gHold{0%{translate:-20px -30px}18%,100%{translate:0 0;scale:.92}}@keyframes gUp{0%,12%{translate:0 0;scale:.92}45%,100%{translate:-44px -62px;scale:1.08}}
 @keyframes gL{0%,15%{translate:16px 0}70%,100%{translate:-44px 0}}@keyframes gR{0%,15%{translate:-16px 0}70%,100%{translate:44px 0}}
 /* 竖屏：上头两角是分数与设置，指令往下让一行 */
 @media (orientation:portrait){#cue{top:calc(64px + var(--st));font-size:clamp(30px,8.6vw,68px)}#way.r{left:69%}#way.l{right:69%}#way{height:clamp(62px,15vw,130px)}}

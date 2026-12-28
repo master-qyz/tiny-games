@@ -1,6 +1,6 @@
 // 镜头晕不晕的量具：不开画面，拿规则和镜头空跑，量它转多快、来回甩几次、鱼和船在不在画面里、鱼看着多大。
 import * as THREE from 'three';
-import { clamp, lerp, smooth } from '../src/core/math';
+import { smooth } from '../src/core/math';
 import type { RideInput, RideState, World } from './api';
 import type { RideCam, Subject } from './cam';
 import type { Ride } from './sim';
@@ -33,4 +33,3 @@ export function comfort(g: Ride, cam: RideCam, w: World, play: (s: RideState, dt
   return { secs: m, yaw95: at(yv, 0.95) * D, yawMax: at(yv, 1) * D, yawSum: (sum * D * 60) / m, swings: (swings * 60) / m, pitch95: at(pv, 0.95) * D, roll: roll * D, fov95: at(fv, 0.95), zoom95: at(zv, 0.95), fishIn: nF ? inF / nF : 1, manIn: inM / n, fishBig: at(big, 0.5), boatBig: at(boat, 0.5), dist: at(far, 0.5), near: at(far, 0.1), far: at(far, 0.9), low, worst: Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, r]) => `${k} ${r.toFixed(0)}`) };
 }
 export const mean = (rs: Comfort[]): Record<string, number> => { const o: Record<string, number> = {}; for (const k of Object.keys(rs[0]!) as (keyof Comfort)[]) if (typeof rs[0]![k] === 'number') o[k] = rs.reduce((a, r) => a + (r[k] as number), 0) / rs.length; return o; };
-export { clamp, lerp };

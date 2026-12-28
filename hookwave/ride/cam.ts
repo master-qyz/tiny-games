@@ -45,7 +45,7 @@ export class RideCam {
 
     // 要紧的点投到「右、上、前」三条轴上：退到多远才装得下，是能直接算出来的
     const p = this.pitch.x - this.lift.x, yw = this.yaw.x, cp = Math.cos(p), sp = Math.sin(p); D.set(-Math.sin(yw) * cp, sp, -Math.cos(yw) * cp); R.set(Math.cos(yw), 0, -Math.sin(yw)); U.crossVectors(R, D);
-    const ty = Math.tan((this.fov * DEG) / 2), tx = ty * c.aspect, mx = tx * 0.93, up = ty * (hero ? 0.74 : flying ? 0.86 : 0.66), dn = ty * (hero ? 0.7 : this.touch ? 0.74 : 0.8); let L = -1e9, Rt = -1e9, T = -1e9, B = -1e9;
+    const ty = Math.tan((this.fov * DEG) / 2), tx = ty * c.aspect, mx = tx * 0.93, up = ty * (hero ? 0.74 : flying ? 0.68 : 0.66), dn = ty * (hero ? 0.7 : this.touch ? 0.74 : 0.8); let L = -1e9, Rt = -1e9, T = -1e9, B = -1e9;
     const add = (q: THREE.Vector3, oy = 0, kk = 1) => { V.copy(q); V.y += oy; if (kk < 1) V.lerp(sub.head, 1 - kk); V.sub(this.piv); const x = V.dot(R), h = V.dot(U), z = V.dot(D); Rt = Math.max(Rt, x / mx - z); L = Math.max(L, -x / mx - z); T = Math.max(T, h / up - z); B = Math.max(B, -h / dn - z); };
     add(sub.head, 0.5); add(sub.boat, -0.3); if (!hero) { add(sub.bow); add(sub.stern); }
     if (sub.fish && !(s.phase === 'caught' && a?.over)) {

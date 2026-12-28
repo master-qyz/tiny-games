@@ -1,4 +1,6 @@
 // 手感样片的规则（ride/）：确定、不停、不上岸、蠢办法赢不了、每种招两侧都有解、时长、抢鱼、落点、鱼线、帧率无关。
+import { RideCam } from '../ride/cam';
+import { comfort, mean } from '../ride/comfort';
 import { cue, cue0 } from '../ride/cue';
 import { describe, expect, it } from 'vitest';
 import type { ActId, FishId, RideEvent, RideInput, RideState } from '../ride/api';
@@ -168,4 +170,12 @@ describe('算得准', () => {
   const trace = (fps: number, secs: number) => { const g = new Ride(OPEN, 9) as unknown as Guts, out: number[] = []; for (let i = 0; i < secs * fps; i++) { const t = Math.floor((i / fps) * 5) / 5; g.tick(1 / fps, { steer: Math.sign(Math.sin(t * 1.7)) * (t % 3 < 2 ? 1 : 0), hold: t % 2.4 < 2 }); } const s = g.s; out.push(s.boat.x, s.boat.z, s.t, s.fish?.stamina ?? 1); return { out, s }; };
   it('同种子同输入，逐帧一模一样', () => { const a = new Ride(OPEN, 5), b = new Ride(OPEN, 5), p = new Bot({ react: 0.3, slip: 0.2, seed: 2 }), q = new Bot({ react: 0.3, slip: 0.2, seed: 2 }); for (let i = 0; i < 3600; i++) { a.tick(F, p.play(a.s, F, i * F)); b.tick(F, q.play(b.s, F, i * F)); if (i % 60 === 0) expect(JSON.stringify(b.s)).toBe(JSON.stringify(a.s)); expect(b.ev.length).toBe(a.ev.length); } });
   it('三十、六十、一百二十帧玩出来差不多', () => { const a = trace(30, 14), b = trace(60, 14), c = trace(120, 14); for (const x of [a, c]) { expect(x.s.phase).toBe(b.s.phase); expect(Math.hypot(x.out[0]! - b.out[0]!, x.out[1]! - b.out[1]!)).toBeLessThan(4); expect(Math.abs(x.out[2]! - b.out[2]!)).toBeLessThan(0.3); expect(Math.abs(x.out[3]! - b.out[3]!)).toBeLessThan(0.08); } const T = [30, 120].map((f) => med(play('开阔', BOTS['普通人'], 90, 3, f).dur.mahi)); expect(Math.abs(T[0]! - T[1]!)).toBeLessThan(6); });
+});
+
+describe('镜头不晕', () => {
+  for (const [name, aspect] of [['平板横着', 1.44], ['平板竖着', 0.69], ['手机横着', 2.16]] as const) it(`${name}：转得慢、不来回甩、不歪，人一直在画面里`, () => {
+    const rs = []; for (const who of ['普通人', '新手'] as const) for (const [sea, seed] of [['群岛', 14], ['群岛', 27], ['开阔', 3], ['开阔', 41]] as const) { const { w, at } = SEAS[sea]!, g = new Ride(w, seed, at), cam = new RideCam(), b = new Bot({ ...BOTS[who], seed: 2 }); cam.touch = true; const r = comfort(g, cam, w, (s, dt, now) => b.play(s, dt, now), 45, aspect); rs.push(r);
+      const at_ = `${who} ${sea} ${seed}`; expect(r.yawMax, `${at_} 最快每秒几度`).toBeLessThan(48); expect(r.swings, `${at_} 一分钟来回几次`).toBeLessThan(13); expect(r.roll, `${at_} 歪`).toBeLessThan(0.01); expect(r.manIn, `${at_} 人在画面里`).toBeGreaterThan(0.995); expect(r.fishIn, `${at_} 鱼在画面里`).toBeGreaterThan(0.85); expect(r.low, `${at_} 离水`).toBeGreaterThan(1.8); }
+    const m = mean(rs); expect(m.yaw95, '平时每秒几度').toBeLessThan(30); expect(m.yawSum, '一分钟一共几度').toBeLessThan(400); expect(m.swings, '一分钟来回几次').toBeLessThan(9); expect(m.pitch95).toBeLessThan(10); expect(m.fishIn).toBeGreaterThan(0.93);
+  });
 });
