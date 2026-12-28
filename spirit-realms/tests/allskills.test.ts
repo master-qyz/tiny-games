@@ -38,7 +38,7 @@ function fire(key: SkillKey, sec: number, enemy = true, near = false) { const s 
 describe('全灵兽实测', () => {
   it('数据齐备', () => { expect(REAL.length).toBeGreaterThanOrEqual(52); });
   for (const mastery of [0, 600]) it(`四位幻技（${mastery ? '满阶' : '初阶'}）全部可施放且有效果`, () => {
-    const bad: string[] = [], life: string[] = []; for (const sp of REAL) for (const slot of SLOTS) { const tag = `${sp.id}.${slot} ${sp.forms[slot].skill.name}`; equip({ [slot]: sp.id }, 20, mastery); const r = fire(slot, 4); finite(tag); if (!r.ok) bad.push(tag + '：无法施放'); else if (!r.o.size) bad.push(tag + '：无可观测效果'); if (!mastery) { const q = fire(slot, 5, false); finite(tag); if (!q.o.size) bad.push(tag + '：无敌人时无效果'); if (!q.o.has('采集') && !q.o.has('农田')) { const n = fire(slot, 5, false, true); finite(tag); if (!n.o.has('采集') && !n.o.has('农田')) life.push(tag); } } }
+    const bad: string[] = [], life: string[] = []; for (const sp of REAL) for (const slot of SLOTS) { const tag = `${sp.id}.${slot} ${sp.forms[slot].skill.name}`; equip({ [slot]: sp.id }, 20, mastery); const r = fire(slot, 4); finite(tag); if (!r.ok) bad.push(tag + '：无法施放'); else if (!r.o.size) bad.push(tag + '：无可观测效果'); if (!mastery) { let q = fire(slot, 5, false); /* 有的招式落点带随机（小蝠各自乱飞），一次没碰着东西就再放两次 */ for (let k = 0; k < 2 && !q.o.size; k++) q = fire(slot, 5, false); finite(tag); if (!q.o.size) bad.push(tag + '：无敌人时无效果'); if (!q.o.has('采集') && !q.o.has('农田')) { const n = fire(slot, 5, false, true); finite(tag); if (!n.o.has('采集') && !n.o.has('农田')) life.push(tag); } } }
     if (life.length) console.log(`无敌人时对树/矿/作物没有直接作用（${life.length}）：\n` + life.join('\n')); expect(bad).toEqual([]);
   }, 120000);
   it('真身幻化：启动、真身普攻、结束', () => {

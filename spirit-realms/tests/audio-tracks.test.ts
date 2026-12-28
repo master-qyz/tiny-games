@@ -13,7 +13,7 @@ function player() {
   const sources: { start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; onended?: () => void }[] = [];
   const node = { connect: (to: unknown) => to, disconnect() {} };
   const c = {
-    currentTime: 0, decodeAudioData: vi.fn(async () => ({ duration: 110 })),
+    currentTime: 0, decodeAudioData: vi.fn(async () => ({ duration: 130 })),
     createBufferSource() { const source = { ...node, start: vi.fn(), stop: vi.fn() }; sources.push(source); return source; },
     createGain: () => ({ ...node, gain: { value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} } }),
   };
@@ -31,14 +31,15 @@ describe('录制配乐', () => {
     for (const { id } of THEMES) { const { play, ready, fetch } = player(); play(id); await settle(); expect(ready).toHaveBeenLastCalledWith(true); expect(files.some(f => String((fetch.mock.calls as unknown[][])[0][0]).includes(f)), id).toBe(true); }
     for (const [id, { loopStart, loopEnd, length }] of Object.entries(loops)) {
       const file = readFileSync(join(dir, id + '.m4a')), mdhd = file.indexOf('mdhd');
-      expect(file.length).toBeLessThanOrEqual(1500000); expect(mdhd).toBeGreaterThan(0);
+      /* 省流量与内存的上限；青岚界一首曲子要走完草甸到望云崖一整趟，单独放宽 */ const long = id === 'verdant';
+      expect(file.length).toBeLessThanOrEqual(long ? 1700000 : 1500000); expect(mdhd).toBeGreaterThan(0);
       // MP4 媒体头比净长多一帧编码延迟；尾部至少续写十帧循环头，解码器差一帧也不断。
       expect(file.readUInt32BE(mdhd + 16)).toBe(44100);
       expect(file.readUInt32BE(mdhd + 20)).toBe(Math.round(length * 44100) + 1024);
       expect(loopStart).toBeGreaterThanOrEqual(0); expect(loopStart).toBeLessThanOrEqual(36);
       for (const t of [loopStart, loopEnd, length]) expect(t * 44100).toBeCloseTo(Math.round(t * 44100), 6);
       expect(length - loopEnd).toBeGreaterThan(1024 / 44100);
-      expect(loopEnd - loopStart).toBeGreaterThanOrEqual(58); expect(length).toBeLessThanOrEqual(105);
+      expect(loopEnd - loopStart).toBeGreaterThanOrEqual(58); expect(length).toBeLessThanOrEqual(long ? 125 : 105);
     }
   });
   it('忽略短战与残留热度，界主确认前保持原曲', () => {
@@ -60,12 +61,12 @@ describe('录制配乐', () => {
     play('verdant'); await settle();
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch).toHaveBeenNthCalledWith(2, expect.stringContaining('battle'), expect.anything());
-    c.currentTime = 82; play('battle');
-    expect(sources[0].stop).toHaveBeenCalledWith(84); sources[0].onended!();
-    c.currentTime = 99; play('boss'); await settle(); sources[1].onended!();
-    c.currentTime = 121; play('verdant');
+    /* 放完一圈、进了第二圈 6 秒时打起来 */ const at = loops.verdant.loopEnd + 6; c.currentTime = at; play('battle');
+    expect(sources[0].stop).toHaveBeenCalledWith(at + 2); sources[0].onended!();
+    c.currentTime = at + 17; play('boss'); await settle(); sources[1].onended!();
+    c.currentTime = at + 39; play('verdant');
     expect(fetch).toHaveBeenCalledTimes(3);
-    expect(sources[3].start.mock.calls[0][1]).toBeCloseTo(82 - loops.verdant.loopEnd + loops.verdant.loopStart, 6);
+    expect(sources[3].start.mock.calls[0][1]).toBeCloseTo(loops.verdant.loopStart + 6, 6);
   });
   it('忽略过期请求，淡出期间最多保留三首', async () => {
     const { play, sources, c } = player();

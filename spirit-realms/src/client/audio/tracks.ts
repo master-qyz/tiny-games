@@ -62,7 +62,7 @@ export class Tracks {
     if (!path || cached || this.slots.size >= 3) return cached;
     const slot: Slot = { abort: new AbortController(), users: 0 };
     this.slots.set(id, slot);
-    const timeout = setTimeout(() => slot.abort.abort(), 8000);
+    const timeout = setTimeout(() => slot.abort.abort(), 15000);   // 一首一兆多，弱网也给足时间
     void fetch(path, { signal: slot.abort.signal }).then(async r => {
       if (!r.ok) return null;
       const data = await r.arrayBuffer();
