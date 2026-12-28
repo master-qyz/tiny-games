@@ -5,19 +5,22 @@ import { Bot } from '../ride/bot';
 import { BOTS, drop, med, play, SEAS, type Report } from '../ride/measure';
 import { Ride } from '../ride/sim';
 import { FISH, G } from '../ride/spec';
+import { Rng } from '../src/core/rng';
 
 /** 直接摆出一个局面，不用一路玩过去。只碰这几个私有口子 */
 interface Guts { s: RideState; ev: RideEvent[]; tick(dt: number, i: RideInput): number; bite(id: FishId, x: number, z: number, stamina: number): void; act(id: ActId, side: number): void; gap: number; wag: number; due: number; robbed: boolean; grudge: FishId | null; lesson: ActId[]; swing: object | null }
 const F = 1 / 60, ACTS: ActId[] = ['cut', 'run', 'leap', 'charge', 'dive'], OPEN = SEAS['开阔']!.w;
 const until = (g: Guts, ok: () => boolean, inp: RideInput = { steer: 0, hold: true }, max = 1200) => { for (let i = 0; i < max && !ok(); i++) g.tick(F, inp); expect(ok(), '等不到').toBe(true); };
-const start = (id: FishId, seed = 3) => { const g = new Ride(OPEN, seed) as unknown as Guts; g.bite(id, 0, -10, 1); until(g, () => g.s.phase === 'fight'); g.lesson = []; g.gap = 1e9; return g; };
+/** 已经会玩了：头两条有照顾（累得快、不吐钩），这里都按之后的算 */
+const old = (seed: number) => { const g = new Ride(OPEN, seed) as unknown as Guts; g.s.tally.fish = 2; return g; };
+const start = (id: FishId, seed = 3) => { const g = old(seed); g.bite(id, 0, -10, 1); until(g, () => g.s.phase === 'fight'); g.lesson = []; g.gap = 1e9; return g; };
 /** 让机器人只对付这一招，返回这招的结局 */
 const duel = (id: FishId, act: ActId, side: number, react: number, seed: number) => {
   const g = start(id, seed), bot = new Bot({ react, slip: 0, seed }); let now = 0, out = ''; for (let i = 0; i < 40; i++) g.tick(F, bot.play(g.s, F, (now += F))); g.act(act, side); g.gap = 1e9;
   while (now < 14 && !out) { g.tick(F, bot.play(g.s, F, (now += F))); for (const e of g.ev) { if (e.k === 'win' || (e.k === 'whip' && act === 'leap')) out = 'win'; else if (e.k === 'miss') out = 'miss'; } if (!out && g.s.fish?.act === 'swim') out = 'none'; } return out;
 };
 /** 单独打一条：从咬钩到甩出去几秒。calm：两次闹之间不反着压 */
-const bout = (id: FishId, seed: number, who: keyof typeof BOTS = '普通人', calm = false) => { const g = new Ride(OPEN, seed) as unknown as Guts, bot = new Bot({ ...BOTS[who], seed }); let heat = 0; g.lesson = []; g.bite(id, 0, -10, 1); for (let now = 0; now < 90; ) { const i = { ...bot.play(g.s, F, (now += F)) }; if (calm && g.s.phase === 'fight' && g.s.fish!.act === 'swim') i.steer = 0; g.tick(F, i); heat = Math.max(heat, g.s.line.heat); if (g.ev.some((e) => e.k === 'toss')) return { t: g.s.t, heat }; if (g.s.phase === 'lost') break; } return { t: NaN, heat }; };
+const bout = (id: FishId, seed: number, who: keyof typeof BOTS = '普通人', calm = false) => { const g = old(seed), bot = new Bot({ ...BOTS[who], seed }); let heat = 0; g.lesson = []; g.bite(id, 0, -10, 1); for (let now = 0; now < 90; ) { const i = { ...bot.play(g.s, F, (now += F)) }; if (calm && g.s.phase === 'fight' && g.s.fish!.act === 'swim') i.steer = 0; g.tick(F, i); heat = Math.max(heat, g.s.line.heat); if (g.ev.some((e) => e.k === 'toss')) return { t: g.s.t, heat }; if (g.s.phase === 'lost') break; } return { t: NaN, heat }; };
 const cache = new Map<string, Report[]>();
 /** 同一种人在开阔海面上玩几局，几个用例共用 */
 const games = (who: keyof typeof BOTS, secs = 170, seeds = who === '普通人' ? [1, 14, 27, 40] : who === '高手' ? [1, 14, 27] : [1, 14]) => { const k = who + secs; let r = cache.get(k); if (!r) cache.set(k, (r = seeds.map((s) => play('开阔', BOTS[who], secs, s)))); return r; };
@@ -56,7 +59,7 @@ describe('五种闹法', () => {
       expect(sweet, `${id} ${seed} 甩出去了`).not.toBeNull(); expect(first, `${id} ${seed} 第一帧`).toBeLessThan(med(step) * 2); expect(top, `${id} ${seed}`).toBeLessThanOrEqual(G.fling + 1);
     }
   });
-  it('一直不拉，它会自己跳起来把钩吐了', () => { const r = games('不按', 80); expect(total(r, (x) => x.n.spit ?? 0)).toBeGreaterThan(4); for (const g of r.flatMap((x) => x.gone)) expect(g).toBeLessThan(18); expect(total(r, (x) => x.score)).toBe(0); });
+  it('上了钩一直不拉，它会自己跳起来把钩吐了；头两条不吐', () => { for (const seed of [2, 7, 12]) for (const fish of [0, 2]) { const g = start('sardine', seed); g.s.tally.fish = fish; let t = -1; for (let now = 0; now < 40 && t < 0; now += F) { g.tick(F, { steer: 0, hold: false }); if (g.ev.some((e) => e.k === 'spit')) t = now; } if (fish) { expect(t).toBeGreaterThan(8); expect(t).toBeLessThan(20); } else expect(t).toBe(-1); } });
 });
 
 describe('一条鱼多久', () => {
@@ -89,8 +92,8 @@ describe('一条鱼多久', () => {
     let lit = 0; for (const seed of [3, 16, 29]) { const g = new Ride(OPEN, seed) as unknown as Guts, s = g.s, bot = new Bot({ react: 0.32, slip: 0.1, seed }); let last = -9; for (let now = 0; now < 150; now += F) { g.tick(F, bot.play(s, F, now)); const n = s.want.nudge; if (n) { lit += F; last = s.t; expect(s.phase).toBe('fight'); expect(s.fish!.id).not.toBe('sardine'); expect(s.fish!.act).toBe('swim'); expect(n).toBe(-s.fish!.side); } for (const e of g.ev) if (e.k === 'act' && e.id !== 'swim' && s.t - last < 1) expect(s.t - last, '收得太晚').toBeGreaterThan(0.4); } } expect(lit).toBeGreaterThan(10);
   });
   it('普通人头一下就接住的不少于七成', () => { const r = games('普通人'); expect(total(r, (x) => x.first[0]) / total(r, (x) => x.first[1])).toBeGreaterThanOrEqual(0.7); });
-  it('只按住、不按、乱按、全压反，都远不如好好玩，但也不会永远打不完', () => {
-    const good = games('普通人'), score = total(good, (r) => r.score) / good.length; for (const who of ['只按住', '乱按', '压反'] as const) { const r = games(who); expect(total(r, (x) => x.score) / r.length, who).toBeLessThan(score * 0.5); expect(long(r, 'mahi'), who).toBeGreaterThan(long(good, 'mahi') * (who === '乱按' ? 1.4 : 1.8)); expect(total(r, (x) => (x.n.catch ?? 0) + (x.n.snap ?? 0) + (x.n.steal ?? 0)), who).toBeGreaterThan(3); }
+  it('只按住、全压反远不如好好玩，乱按也能钓到但比高手少四分之一以上，都不会永远打不完', () => {
+    const good = games('普通人'), score = total(good, (r) => r.score) / good.length; const top = games('高手'), ace = total(top, (r) => r.score) / top.length; for (const who of ['只按住', '乱按', '压反'] as const) { const r = games(who); expect(total(r, (x) => x.score) / r.length, who).toBeLessThan(who === '乱按' ? ace * 0.75 : score * 0.5); { const t = (w: keyof typeof BOTS) => med(Array.from({ length: 16 }, (_, i) => bout('mahi', i * 9 + 2, w).t).filter(Number.isFinite)); expect(t(who), `${who} 过了头两条以后`).toBeGreaterThan(t('普通人') * 1.2); } expect(total(r, (x) => (x.n.catch ?? 0) + (x.n.snap ?? 0) + (x.n.steal ?? 0)), who).toBeGreaterThan(3); }
   });
 });
 
@@ -142,8 +145,21 @@ describe('不是玩家松的手', () => {
     const cut = (g: Guts) => { const out: string[] = []; g.tick(F, { steer: 0, hold: false, cancel: true }); out.push(...g.ev.map((e) => e.k)); for (let i = 0; i < 20; i++) { g.tick(F, { steer: 0, hold: false }); out.push(...g.ev.map((e) => e.k)); } return out; };
     const a = start('mahi'); a.s.fish!.stamina = 0; until(a, () => a.s.phase === 'dizzy' && a.s.charge > 0.5); expect(cut(a)).not.toContain('toss'); expect(a.s.phase).toBe('dizzy'); expect(a.s.charge).toBe(0);
     const b = start('mahi'); b.act('leap', 1); until(b, () => b.s.fish!.flash > 0.5); expect(cut(b)).not.toContain('whip');
-    const c = new Ride(OPEN, 3) as unknown as Guts; until(c, () => c.s.cast.k > 0.4); expect(cut(c)).not.toContain('throw'); expect(c.s.phase).toBe('cruise');
   });
+});
+
+describe('不看说明也玩得下去', () => {
+  type P = (t: number, r: Rng, m: { n: number; s: number; h: boolean }) => RideInput;
+  const wild: P = (t, r, m) => { if (t > m.n) { m.n = t + 0.4 + r.next() * 1.5; m.s = [-1, 0, 0, 1][Math.floor(r.next() * 4)]!; m.h = r.next() < 0.5; } return { steer: m.s, hold: m.h }; };
+  const WHO: [string, P, number][] = [['一直按着不放', () => ({ steer: 0, hold: true }), 20], ['一直按着乱开', (t, r, m) => ({ ...wild(t, r, m), hold: true }), 24], ['一秒点两下', (t) => ({ steer: 0, hold: t % 0.5 < 0.12 }), 22], ['两秒才点一下', (t) => ({ steer: 0, hold: t % 2 < 0.12 }), 30], ['乱按乱开', wild, 26]];
+  for (const [name, f, most] of WHO) it(`${name}：四秒内上钩，头一条接得到，两分钟里至少两条，一条不跑`, () => {
+    for (const sea of ['开阔', '群岛', '浅滩']) for (let k = 0; k < 6; k++) { const { w, at } = SEAS[sea]!, g = new Ride(w, k * 13 + 1, at), r = new Rng(k + 5), m = { n: 0, s: 0, h: false }; let bite = 0, first = 0, n = 0, lost = 0; for (let now = 0; now < 120; now += F) { g.tick(F, f(now, r, m)); for (const e of g.ev) { if (e.k === 'bite' && !bite) bite = now; if (e.k === 'catch') { n++; first ||= now; } if (e.k === 'spit' || e.k === 'snap') lost++; } }
+      expect(bite, `${sea} ${k} 上钩`).toBeGreaterThan(0); expect(bite, `${sea} ${k} 上钩`).toBeLessThan(4.2); expect(first, `${sea} ${k} 头一条`).toBeGreaterThan(0); expect(first, `${sea} ${k} 头一条`).toBeLessThan(most); expect(n, `${sea} ${k} 条数`).toBeGreaterThanOrEqual(2); expect(lost, `${sea} ${k} 跑鱼`).toBe(0); }
+  });
+  it('巡航时按一下就甩，从不落空：有亮着的鱼影就钓它，没有就引一条来', () => {
+    for (const [sea, { w, at }] of Object.entries(SEAS)) for (let k = 0; k < 40; k++) { const g = new Ride(w, k * 7 + 2, at), s = g.s; for (let i = 0; i < 20 + k * 9; i++) g.tick(F, { steer: Math.sin(k + i * 0.01), hold: false }); const want = s.shades[s.cast.lock]?.id; g.tick(F, { steer: 0, hold: true }); let got: FishId | null = null, threw = false; for (let i = 0; i < 160 && !got; i++) { for (const e of g.ev) { if (e.k === 'throw') threw = true; if (e.k === 'bite') got = e.id; } g.tick(F, { steer: 0, hold: false }); } expect(threw, `${sea} ${k}`).toBe(true); expect(got, `${sea} ${k}`).not.toBeNull(); if (want) expect(got, `${sea} ${k}`).toBe(want); }
+  });
+  it('没劲以后不管按不按，五秒内总会甩上天', () => { for (const id of ['sardine', 'mahi', 'whaleshark'] as const) for (const hold of [true, false]) { const g = start(id); g.s.fish!.stamina = 0; g.gap = 0; until(g, () => g.s.phase === 'dizzy', { steer: 0, hold }); const t = g.s.t; until(g, () => g.s.phase === 'air', { steer: 0, hold }); expect(g.s.t - t).toBeLessThan(5.2); } });
 });
 
 describe('算得准', () => {

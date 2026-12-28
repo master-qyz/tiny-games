@@ -99,9 +99,9 @@ export class Crew {
       const u = s.pt, k = smooth(0, 0.18, u) * (1 - smooth(0.7, 1.2, u)), d = smooth(0.9, 1.5, u); Object.assign(G, { up: lerp(0.74, 0.34, k), back: 0.1 + 0.4 * k, pb: 0.4 * k - 0.1 * d, cb: 0.25 * k - 0.3 * d, rp: lerp(0.9, 1.7, k) - 0.5 * d, lw: k, lx: -0.5, ly: 0.2, lz: 0, kp: -0.35 * d, look: 1 - d, whip: 0.5 * Math.cos(u * 30) * Math.exp(-u * 5) }); if (q) look.copy(mouth); rate = 18;
     } else {
       // 巡航：侧身踩船，单手扛竿，另一只手找平衡；瞄准时竿引到脑后，出手抽过去
-      const aim = ph === 'cruise' ? smooth(0, 0.35, s.cast.k) : 0, u = ph === 'cast' ? s.cast.fly : 0, cast = ph === 'cast', w = Math.sin(s.t * 2.2); if (aim > 0 || cast) face = Math.atan2(-(s.cast.x - b.x), -(s.cast.z - b.z)); if (aim > 0 || cast) look.set(s.cast.x, p.y + 0.5, s.cast.z);
+      const eye = ph === 'cruise' ? s.shades[s.cast.lock] : undefined, u = ph === 'cast' ? s.cast.fly : 0, cast = ph === 'cast', w = Math.sin(s.t * 2.2); if (cast || eye) { face = Math.atan2(-(s.cast.x - b.x), -(s.cast.z - b.z)); look.set(s.cast.x, p.y + 0.5, s.cast.z); } // 有鱼就扭过身去盯着它，竿也提起来
       Object.assign(G, { up: 0.68 + 0.012 * w, back: 0.04, pb: -0.04, cb: -0.02, hyaw: -0.62, sy: 0.12, wide: 0.24, long: 0.42, gx: 0.26, gy: -0.2, gz: -0.2, rp: 0.92 + 0.03 * w, ry: -0.34, lw: 1, lx: -0.44, ly: 0.02 + 0.04 * w, lz: -0.12, look: 0.7 });
-      if (aim > 0) Object.assign(G, { back: 0.04 + 0.16 * aim, pb: 0.14 * aim, cb: 0.2 * aim, hyaw: -0.62 - 0.1 * aim, sy: 0.12 - 0.5 * aim, gx: 0.3, gy: lerp(-0.2, 0.16, aim), gz: lerp(-0.2, 0.1, aim), rp: lerp(0.92, 2.5, aim), ry: -0.25, lx: -0.1, ly: 0.02, lz: -0.5, whip: 0.12 * Math.sin(s.t * 9) * aim, up: 0.68 - 0.08 * aim });
+      if (eye) Object.assign(G, { up: 0.64 + 0.02 * Math.sin(s.t * 6), back: 0.1, pb: 0.06, sy: -0.12, gx: 0.28, gy: -0.06, gz: -0.12, rp: 1.55 + 0.08 * Math.sin(s.t * 6), ry: -0.3 });
       if (cast) { Object.assign(G, { back: track(CAST.back, u), pb: track(CAST.pb, u), cb: track(CAST.cb, u), hyaw: -0.45, sy: track(CAST.sy, u), gy: track(CAST.gy, u), gz: track(CAST.gz, u), gx: 0.16, rp: track(CAST.rp, u), ry: 0, lx: -0.5, ly: 0.05, lz: 0.2, whip: track(CAST.whip, u) }); rate = 40; }
       if (s.line.mode === 'reel') G.look = 0.4;
     }

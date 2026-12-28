@@ -10,6 +10,7 @@ import type { QualityLevel } from '../src/core/types';
 import type { RideInput, World } from './api';
 import type { LandView } from '../src/render/land/index';
 import { Bot } from './bot';
+import { Coach } from './coach';
 import { RideCam, type CamWorld, type Subject } from './cam';
 import { Hud } from './hud';
 import { Input } from './input';
@@ -55,7 +56,7 @@ class Play {
   async start(set: (k: number) => void): Promise<boolean> {
     const canvas = $<HTMLCanvasElement>('gl'); canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.drop(); }); // 载入时最吃内存，手机多半就断在这会儿，所以一拿到画布就盯着
     const touch = matchMedia('(pointer: coarse)').matches, past = Lost.read(), q = (Q.get('q') ?? (past.n > 1 && Date.now() - past.at < 3e5 ? 'low' : null)) as QualityLevel | null; await tick(); const st = (this.st = new Stage(canvas, q && ['low', 'mid', 'high', 'ultra'].includes(q) ? q : guess(touch))); this.perf = new Perf(st.engine); this.perf.auto = !q; this.perf.aim(touch); this.perf.onLevel = () => st.warm(); this.perf.quiet = () => (this.idle() ? 2 : 0); set(0.1); await tick(); if (this.lost) return false;
-    this.input = new Input($('game')); this.hud = new Hud($('game'), this.input); this.paint = new Paint($<HTMLCanvasElement>('ink')); 
+    this.input = new Input($('game')); this.hud = new Hud($('game'), this.input); if (!Q.has('bot') || Q.has('coach')) this.hud.coach = new Coach(); this.paint = new Paint($<HTMLCanvasElement>('ink')); 
     let sw = 0, sh = 0, sr = 0; const size = () => { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, r = devicePixelRatio || 1; if (w < 2 || h < 2 || (w === sw && h === sh && r === sr)) return; sw = w; sh = h; sr = r; st.engine.resize(w, h); this.paint.resize(w, h, r); if (this.asp && Math.abs(Math.log(w / h / this.asp)) > 0.3) { this.cam.snap(); st.engine.cut(); } this.asp = w / h; }; // 横竖一转，机位重新摆好再画，不从旧的慢慢挪过去
     size(); addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 250)); new ResizeObserver(size).observe(canvas);
     await st.load('sunny', { ch2: 1, ch3: 1 }, 7, { day: 1, time: Number(Q.get('t') ?? 10) }, (k) => set(0.1 + 0.75 * k)); st.setShip(SHIPS.skiff!, { rod: 'bamboo', reel: 'wood', line: 'silk' }, {}); st.fighting = true; if (this.lost) return false;
@@ -83,8 +84,8 @@ class Play {
   /** 推进一帧，脚本也用它。inp 省略时读键鼠或机器人 */
   step(rdt: number, inp?: RideInput) {
     this.rdt = rdt; this.now += rdt; const real = this.input.poll(); { const o = inp ?? (!this.live ? null : this.bot ? this.bot.play(this.ride.s, rdt, this.now) : real); this.inp.steer = o ? o.steer * this.cam.steer() : 0; this.inp.hold = !!o?.hold; this.inp.cancel = !!o?.cancel; if (o && o !== real) { real.steer = o.steer; real.hold = o.hold; } /* 机器人与脚本按的键也写回输入：键帽、「按住」那几样照着亮，截图才和真人看到的一样 */ if (o && (o.hold || Math.abs(o.steer) > 0.5) && !this.bot) this.cam.hurry(); } // 镜头还绕在船前时左右是反的，先不听方向
-    const dt = this.ride.tick(rdt, this.inp), s = this.ride.s; for (const e of this.ride.ev) { this.view?.event(e, s); this.hud.event(e, s); this.sound.event(e, s); this.cam.event(e, s); this.shake(e.k, s.fish?.draw ?? 1); }
-    this.st.engine.render(dt); this.paint.frame({ s, cam: this.st.engine.camera, sea: this.st.seaAt, tip: this.st.tip, mouth: this.view.mouth, body: this.view.body, draw: s.fish?.draw ?? 1, rdt, steady: this.cam.steady, head: this.sub.head }); this.hud.frame(s, rdt); this.sound.frame(s, this.st.env.s);
+    const dt = this.ride.tick(rdt * (this.live && this.hud.coach ? this.hud.coach.tick(this.ride.s, this.inp, rdt) : 1), this.inp), s = this.ride.s; for (const e of this.ride.ev) { this.view?.event(e, s); this.hud.event(e, s); this.sound.event(e, s); this.cam.event(e, s); this.shake(e.k, s.fish?.draw ?? 1); }
+    this.st.engine.render(dt); this.paint.frame({ s, cam: this.st.engine.camera, sea: this.st.seaAt, tip: this.st.tip, mouth: this.view.mouth, body: this.view.body, draw: s.fish?.draw ?? 1, rdt, steady: this.cam.steady, head: this.sub.head, pose: this.st.pose }); this.hud.frame(s, rdt); this.sound.frame(s, this.st.env.s);
   }
   private shake(k: string, size: number) { const v = ({ ram: 0.9, over: 0.7, slam: 0.45 + size * 0.03, wave: 1, catch: 0.45, toss: 0.5, bump: 0.4, steal: 0.7, land: 0.2, boost: 0.3, whip: 0.25, win: 0.2 } as Record<string, number>)[k]; if (v) this.cam.kick(v); }
   private frame(f: FrameInfo) {

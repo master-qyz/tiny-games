@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, smooth, TAU } from '../src/core/math';
 import type { RideState } from './api';
+import { FISH } from './spec';
 
 export interface PaintIn { s: RideState; cam: THREE.PerspectiveCamera; sea(x: number, z: number): number; tip: THREE.Vector3; mouth: THREE.Vector3; body: THREE.Vector3; draw: number; rdt: number; steady: boolean; /** 人头，有它才擦得准 */ head?: THREE.Vector3; /** 船身画出来的位置与姿态（stage.pose），有它才擦得准；没有就照压的方向估一个侧倾 */ pose?: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number } }
 /** 屏幕上的一块：心、半宽半高、每秒挪多少像素 */
@@ -73,12 +74,12 @@ export class Paint {
     const g = this.g, { s, rdt } = i, f = s.fish, b = s.boat; this.t += rdt; g.clearRect(0, 0, this.w, this.h); this.eye(i.cam); this.pop += rdt; this.ping += rdt; this.where(i); ink.on = !!f && this.pr(i.body.x, i.body.y, i.body.z); if (ink.on) { ink.x = this.x; ink.y = this.y; ink.r = clamp(this.fl * 0.5 * this.m, 30 * this.u, this.h * 0.3); } ink.ripe = 0; ink.go = false;
     const pull = !!f && (s.phase === 'fight' || s.phase === 'dizzy' || s.phase === 'hook');
     // 海面上的
-    this.shades(i); if (s.phase === 'cruise' && s.cast.k > 0) this.aim(i); if (s.phase === 'air') this.landing(i); else this.land = 0; if (pull) this.arrows(i); else { this.arrow = this.nudge = 0; this.act = this.fate = ''; }
+    this.shades(i); if (s.phase === 'air') this.landing(i); else this.land = 0; if (pull) this.arrows(i); else { this.arrow = this.nudge = 0; this.act = this.fate = ''; }
     // 绕着鱼的光弧，然后把鱼、船、人的轮廓从这一层里擦掉
     if (pull) this.halo(i); else { this.ringK = this.grind = 0; this.lag = 1; this.r = 90 * this.u; this.cue = 0; }
     g.globalCompositeOperation = 'destination-out'; if (f && s.phase !== 'caught') this.cutFish(i); this.cutBoat(i); g.globalCompositeOperation = 'source-over';
     // 最上面的
-    if (pull) this.cues(i); if (s.phase === 'cast' || (s.phase === 'cruise' && s.cast.k > 0)) this.fly(i); this.ribbon(i); if (!i.steady) this.speed(clamp((b.speed - 13) / 10) * 0.7 + b.surge * 0.5);
+    if (pull) this.cues(i); if (s.phase === 'cast') this.fly(i); this.ribbon(i); if (!i.steady) this.speed(clamp((b.speed - 13) / 10) * 0.7 + b.surge * 0.5);
   }
 
   /** 人、竿、鱼此刻在屏幕上占哪儿。竿照「手上那头的朝向、竿梢那头顺着线」弯过去，长短对得上 */
@@ -108,15 +109,13 @@ export class Paint {
     const { s } = i; if (s.phase !== 'cruise' && s.phase !== 'cast') return;
     s.shades.forEach((q, n) => { const on = s.cast.lock === n, big = q.id === 'whaleshark', y = i.sea(q.x, q.z), col = on || big ? GOLD : WHITE, r = q.r * (1 + 0.05 * Math.sin(this.t * 5)) * (on ? 0.9 : 1); this.band(i, q.x, q.z, r, on ? 0.26 : 0.12, col, q.k * (on ? 0.95 : 0.6), y + 0.12);
       if (on) for (let k = 0; k < 4; k++) { const a = this.t * 1.6 + (k * TAU) / 4, d = r + 1.1 + 0.3 * Math.sin(this.t * 9); this.chev(i, q.x + Math.cos(a) * d, q.z + Math.sin(a) * d, -Math.cos(a), -Math.sin(a), 0, y, 0.55, GOLD, 1); }
-      if (this.pr(q.x, y + (big ? 4.4 : 2.7) + 0.2 * Math.sin(this.t * 4 + n), q.z)) { const z = clamp(this.m * 0.42, 9, 26) * (on ? 1.25 : 1); this.pin(this.x, this.y, z, col, q.k); } });
+      if (this.pr(q.x, y + (big ? 4.4 : 2.7) + 0.2 * Math.sin(this.t * 4 + n), q.z)) { const z = clamp(this.m * 0.42, 9, 26) * (on ? 1.25 : 1); this.pin(this.x, this.y, z, col, q.k); if (on && s.phase === 'cruise') this.say(FISH[q.id].name, this.x, this.y - z * 2.9, 22 * this.u, GOLD, q.k); } });
   }
   /** 头朝下的水滴，尖指着鱼 */
   private pin(x: number, y: number, r: number, col: string, a: number) { const g = this.g; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x - r * 0.95, y - r * 0.95, x - r * 0.72, y - r * 1.45); g.arc(x, y - r * 1.5, r * 0.74, Math.PI, 0); g.quadraticCurveTo(x + r * 0.95, y - r * 0.95, x, y); g.closePath(); g.moveTo(x + r * 0.3, y - r * 1.5); g.arc(x, y - r * 1.5, r * 0.3, 0, TAU, true); g.globalAlpha = a * 0.45; g.strokeStyle = NAVY; g.lineWidth = 3; g.stroke(); this.fill(col, a); }
-  private aim(i: PaintIn) { const c = i.s.cast, y = i.sea(c.x, c.z) + 0.12, on = c.lock >= 0; if (!on) { this.band(i, c.x, c.z, 1.05 + 0.12 * Math.sin(this.t * 8), 0.24, WHITE, 0.95, y); this.band(i, c.x, c.z, 0, 0.26, WHITE, 0.95, y); } }
-  /** 瞄准时一串点，饵飞着时是真的线 */
+  /** 饵与它拖着的线 */
   private fly(i: PaintIn) {
-    const { s, tip } = i, c = s.cast, g = this.g, gx = c.x, gz = c.z, gy = i.sea(gx, gz), D = Math.hypot(gx - tip.x, gz - tip.z), top = 1.2 + D * 0.12, on = c.lock >= 0;
-    if (s.phase === 'cruise') { for (let k = 1; k < 13; k++) { const u = (k - 1 + ((this.t * 2.4) % 1)) / 12; if (this.pr(lerp(tip.x, gx, u), lerp(tip.y, gy, u) + top * 4 * u * (1 - u), lerp(tip.z, gz, u))) { g.beginPath(); g.arc(this.x, this.y, clamp(this.m * 0.075, 2, 7) * (0.7 + 0.5 * Math.sin(u * Math.PI)), 0, TAU); this.stroke(on ? GOLD : WHITE, 0.5, Math.min(1, u * 5)); this.fill(on ? GOLD : WHITE, Math.min(1, u * 5)); } } if (on && ink.teach && this.pr(gx, gy, gz)) { this.key(this.x + 58 * this.u, this.y - 8, 22 * this.u, false, GOLD, 1); this.say('松！', this.x + 58 * this.u, this.y - 38 * this.u, 26 * this.u, GOLD, 1); } return; }
+    const { s, tip } = i, c = s.cast, g = this.g, gx = c.x, gz = c.z, gy = i.sea(gx, gz), D = Math.hypot(gx - tip.x, gz - tip.z), top = 1.2 + D * 0.12;
     const u = c.fly; if (!this.pr(lerp(tip.x, gx, u), lerp(tip.y, gy, u) + top * 4 * u * (1 - u), lerp(tip.z, gz, u))) return; const x = this.x, y = this.y, r = clamp(this.m * 0.13, 3, 11); if (this.pr(tip.x, tip.y, tip.z)) { g.beginPath(); g.moveTo(this.x, this.y); g.quadraticCurveTo(lerp(this.x, x, 0.45), Math.min(this.y, y) - 26 * this.u * (1 - u), x, y); this.stroke('#eef9ff', 1.3, 0.9); }
     g.beginPath(); g.arc(x, y, r, 0, TAU); this.stroke(WHITE, 2); this.fill(WHITE); g.beginPath(); g.arc(x, y, r, this.t * 14, this.t * 14 + Math.PI); g.closePath(); this.fill(RED);
   }
