@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>船拉鱼 · 手感样片</title>
+<meta name="claude:search" content="手感样片：一片海、一条小船、三种鱼。鱼拖着船跑，人往哪边压船就往哪边切；鱼闪光时松手把它甩上天，再开船去接。">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#071427">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#071427;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#game{position:fixed;inset:0;overflow:hidden;touch-action:none}
+#gl,#ink{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ink{pointer-events:none}
+#boot{position:absolute;inset:0;z-index:9;display:grid;place-content:center;gap:18px;background:#071427;color:#fff;font:800 22px/1.4 system-ui,sans-serif;text-align:center;transition:opacity .5s}
+#boot.gone{opacity:0;pointer-events:none}
+#boot div{width:min(56vw,420px);height:8px;background:#16335a;transform:skewX(-20deg);overflow:hidden}
+#boot i{display:block;height:100%;background:#ffd23f;transform:scaleX(0);transform-origin:0 0;transition:transform .3s}
+#boot.bad div{display:none}
+</style>
+</head>
+<body>
+<div id="game"><canvas id="gl"></canvas><canvas id="ink"></canvas></div>
+<div id="boot"><span>正在放水……</span><div><i></i></div></div>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

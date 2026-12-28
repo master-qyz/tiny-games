@@ -6,5 +6,5 @@
     "strict": true, "noFallthroughCasesInSwitch": true, "skipLibCheck": true, "noEmit": true,
     "isolatedModules": true, "resolveJsonModule": true, "allowImportingTsExtensions": true
   },
-  "include": ["src", "dev", "tests", "tools", "vite.config.ts"]
+  "include": ["src", "ride", "dev", "tests", "tools", "vite.config.ts"]
 }
