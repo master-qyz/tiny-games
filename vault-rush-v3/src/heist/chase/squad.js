@@ -122,12 +122,15 @@ export class Squad {
   }
 
   // ---------------------------------------------------------------- 杂项
+  /** 门洞线上压着手里推的、还在滑的大件：这时候砸下来会砸在货上 */
+  jammed(id) { const b = this.C.ways.bars[id]; return this.S.heavy.list.some((p) => !p.loaded && (p.held || Math.hypot(p.vx, p.vz) > 0.3) && p.x > b.x0 - p.r && p.x < b.x1 + p.r && p.z > b.z0 - p.r && p.z < b.z1 + p.r); }
   /** 卷闸砸下来，把压在门洞线上的人和货挪到两边，免得卡进墙里 */
   clear(id) {
     const E = this.C.ways.exits[id], b = this.C.ways.bars[id], S = this.S, on = (o, r) => o.x > b.x0 - r && o.x < b.x1 + r && o.z > b.z0 - r && o.z < b.z1 + r;
     const push = (o, k) => { const n = (o.x + (o.vx || 0) * 0.1 - E.x) * E.nx + (o.z + (o.vz || 0) * 0.1 - E.z) * E.nz >= 0 ? k : -k; if (E.nx) o.x = E.x + E.nx * n; else o.z = E.z + E.nz * n; };
     for (const g of S.guards.list) if (on(g, 0.38)) { push(g, 0.8); if (E.nx) g.vx = 0; else g.vz = 0; g.think = 0; }
     for (const p of S.people.list) if (on(p, 0.3)) push(p, 0.75);
+    for (const p of S.heavy.list) if (!p.loaded && on(p, p.r)) { if (p.held) S.heavy.letGo(); push(p, p.r + 0.35); if (E.nx) p.vx = 0; else p.vz = 0; }
     for (const l of S.items.loose) if (l.y < 1 && on(l, l.r)) { push(l, 0.35 + l.r); if (l.rest) S.items.place(l.h, l.x, l.y, l.z, l.yaw); }
   }
   /** 离玩家最近、还能动的保安。nd 是他离多远，down 是最近那个躺着的（或被按住的）离多远 */

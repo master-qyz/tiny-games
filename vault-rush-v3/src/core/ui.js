@@ -48,6 +48,8 @@ export class UI {
   /** 屏幕坐标飘字 */
   float(x, y, text, kind = 'gold', size = 1) {
     if (this.fx.children.length > 26) this.fx.firstChild.remove();
+    // 竖着拿的手机上，长英文会冲出屏幕：估一下多宽（不量，免得每冒一个字就重排一次），太宽就缩小，靠边就往里挪
+    const W = this.engine.w - 14, w = (n) => [...String(text)].reduce((m, c) => m + (c > '\u2e7f' ? 1 : 0.52), 0) * 28 * n; if (w(size) > W) size *= W / w(size); const half = Math.min(W, w(size)) / 2 + 7; x = Math.max(half, Math.min(this.engine.w - half, x));
     // 同一位置短时间内连续冒字时逐条上移，避免糊成一团
     const now = performance.now(), R = (this._recent = (this._recent || []).filter((r) => now - r.t < 420));
     let k = 0;

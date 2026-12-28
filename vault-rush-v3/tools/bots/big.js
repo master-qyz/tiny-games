@@ -1,30 +1,64 @@
 // 大活的司机：开猫头门 → 追上那一件 → 弄回车上。身体在 core.js。装：loadBots(page, ['big'])，再 __bots.run({ only:['big'], big:{ … } })
 // 大活一（开市金币）：推着滚的东西停不住，所以摇杆永远指着“圆心该往哪走”，慢了自然拐得快；到车尾慢了就按一下推上去。
-// 每件一份 HOW：move(S, B, b, body) 搬着的时候怎么走。以后几件（4G 5C）往里加。
+// 每件一份 HOW：move(S, B, b, body) 搬着的时候怎么走 · tasks(S, B, body) 出来以后、放下的时候干什么 · react(S, B, b, body) 要当场接管的那一刻（可以不写）。以后几件往里加。
 // 另外几样给脚本用：__big.map() 信用社还没换成第三版图的时候先换上（换好以后什么都不做）；__big.job() 场上的大活；__big.roofAt() 绑在车顶哪儿
 import { register } from './core.js';
 
-const hyp = Math.hypot, job = (S) => S?.mods?.list.find((m) => m.which) || null, _o = {};
+const hyp = Math.hypot, job = (S) => S?.mods?.list.find((m) => m.which) || null, _o = {}, idle = () => ({ move: { x: 0, y: 0 }, run: false, action: false, throw: false, tool: false });
+/** 抱着走的那几件：顺着路回车尾，到了就按一下装上去。r 人加货多粗 */
+const carry = (S, B, b, body, r, run) => {
+  const V = S.van.at, g = S.grid, P = S.player.pos, to = { x: V.x, z: V.rear + 1.1 }; if (body._cf?.v !== g.ver) body._cf = { v: g.ver, f: g.distField(to.x, to.z, r) }; const at = g.steer(body._cf.f, P.x, P.z, r - 0.06, _o, to) ? _o : to, dx = at.x - P.x, dz = at.z - P.z, l = hyp(dx, dz) || 1;
+  b.move.x = dx / l; b.move.y = -dz / l; b.run = run; if (B.tail(P.x, P.z) < 2) b.action = body.t % 0.4 < 0.2; const c = S.interact.cur; if (c && !c.dim && (c.kind === 'door' || c.kind === 'kick')) b.action = c.mode === 'hold' || body.t % 0.4 < 0.2; return b;
+};
 const HOW = {
   coin: {
     move(S, B, b, body) {
       const V = S.van.at, g = S.grid, to = { x: V.x, z: V.rear + 0.6 }; if (body._bf?.v !== g.ver) body._bf = { v: g.ver, f: g.distField(to.x, to.z, 0.56) }; const at = g.steer(body._bf.f, B.pos.x, B.pos.z, 0.5, _o, to) ? _o : to; let dx = at.x - B.pos.x, dz = at.z - B.pos.z; const l = hyp(dx, dz) || 1, hx = Math.sin(B.yaw), hz = Math.cos(B.yaw), off = (dx * hx + dz * hz) / l;
       const slow = off < 0.5 && B.v > 1.4 ? 0.35 : 1; b.move.x = (dx / l) * slow; b.move.y = (-dz / l) * slow; if (B.tail() < 2.2 && B.v < 1.3) b.action = body.t % 0.4 < 0.2;
     },
+    react(S, B, b, body) { // 它自己还在滚：追着跑，够得着就扶
+      if (B.phase !== 'out' || B.st !== 'roll' || !B.v || S.player.held) return null; if (hyp(B.pos.x - S.player.pos.x, B.pos.z - S.player.pos.z) > 1.2) body.go(b, B.pos.x, B.pos.z, { near: 0.9 }); else if (B.slip <= 0) body.beat(b, 'action'); return b;
+    },
+    tasks(S, B) {
+      const P = S.player, near = () => hyp(B.pos.x - P.pos.x, B.pos.z - P.pos.z) < 1.25, flat = B.st !== 'roll', t = { score: 90, at: B.pos, near, wide: 0.42, until: () => B.phase === 'move' };
+      return [flat ? { ...t, id: 'raise', do: 'hold', sec: 4, gone: () => B.phase === 'home' || B.st === 'roll' } : { ...t, id: 'fetch', do: 'tap', sec: 3, gone: () => B.phase === 'home' || B.st !== 'roll' }]; // 躺平了要按住扶起来，立着的点一下就行
+    },
+  },
+  // 铃铛：先塞严（扛钱袋、背包里的钞票都行），再抱走。big:{ loud:true } 不塞直接抱　{ rush:true } 一路按着跑键
+  bell: {
+    move(S, B, b, body) { carry(S, B, b, body, 0.6, !!body.o.big?.rush); },
+    tasks(S, B, body) {
+      if (B.st !== 'set') return []; const P = S.player, H = P.held, near = () => hyp(B.pos.x - P.pos.x, B.pos.z - P.pos.z) < 1.3, t = { at: B.pos, near, wide: 0.42, gone: () => B.phase === 'home' || B.st !== 'set' };
+      if (H?.kind === 'sack') return B._need() > 0 ? [{ ...t, id: 'stuff', score: 95, do: 'tap', sec: 3, until: () => !P.held }] : [{ id: 'free', score: 95, do: 'throw', sec: 0.4, until: () => !P.held }]; if (H) return [{ id: 'free', score: 95, do: 'throw', sec: 0.1, until: () => !P.held }];
+      if (!body.o.big?.loud && !B.rung && B.fill < 0.9) {
+        if (B._paper()) return [{ ...t, id: 'paper', score: 92, do: 'tap', sec: 4, until: () => B.fill >= 0.9 || !B._paper() }];
+        const l = S.items.loose.filter((q) => q.type === 'coin' && q.rest).map((q) => ({ q, d: body.dist(q.x, q.z) })).sort((p, q) => p.d - q.d)[0]; if (l && l.d < 30) return [{ id: 'sack', score: 91, at: l.q, r: 1, near: () => hyp(l.q.x - P.pos.x, l.q.z - P.pos.z) < 1.1, do: 'tap', sec: 2, until: () => !!P.held, gone: () => l.q.gone }];
+      }
+      return [{ ...t, id: 'lift', score: 90, do: 'hold', sec: 2, until: () => B.phase === 'move' }];
+    },
+  },
+  // 左眼：先去拉闸，黑着挑那只会眨眼的。big:{ guess:n } 不拉闸，先硬拿错 n 只　{ again:true } 逃跑路上再拉一次闸
+  eye: {
+    move(S, B, b, body) { carry(S, B, b, body, 0.52, false); },
+    react(S, B, b, body) { const k = B.kn; if (!body.o.big?.again || B.phase !== 'move' || !k || k.n < 1 || B.dark.on || !S.alarm || S.player.pos.x < k.x - 0.6) return null; if (hyp(k.x - S.player.pos.x, k.z - S.player.pos.z) > 0.8) body.go(b, k.x, k.z, { near: 0.5, r: 0.52 }); else b.action = true; return b; },
+    tasks(S, B, body) {
+      if (B.st === 'set') return [{ id: 'back', score: 90, at: B.pos, near: () => B._near(S.player.pos.x, S.player.pos.z) < 0.8, do: 'hold', sec: 2, until: () => B.phase === 'move' }]; if (B.st !== 'tray') return [];
+      const P = S.player, k = B.kn, bad = (body.o.big?.guess || 0) > B.wrong, e = bad ? B.eyes.find((q) => !q.real && !q.gone) : B.eye, c = B.tray.position, q = B.spot, w = 0.71 + 0.5; if (!bad && !B.halo && !B.dark.on && !B.rung && !body.o.big?.guess) return [{ id: 'knife', score: 95, at: k, r: 0.5, do: 'hold', sec: 2, until: () => B.dark.on }];
+      // 站到盘子朝外的那一边，正对着它那一列；同一列靠后的，点几下换过去再按住
+      const at = { x: c.x + q.dx * w + q.dz * e.u, z: c.z + q.dz * w - q.dx * e.u }, cup = { x: c.x + e.u * q.dz + e.v * q.dx, z: c.z - e.u * q.dx + e.v * q.dz };
+      return [{ id: 'pick', score: 92, at, r: 0.16, near: () => hyp(at.x - P.pos.x, at.z - P.pos.z) < 0.18, play: (T, dt, me) => { const b = idle(); if (hyp(at.x - P.pos.x, at.z - P.pos.z) > 0.2 && !me._pk) { me.go(b, at.x, at.z, { near: 0.16, run: hyp(at.x - P.pos.x, at.z - P.pos.z) > 2.5 }); return b; } if (B.sel !== e.i) { me.beat(b, 'action'); me._pk = 0; } else { me._pk = 1; b.action = (me._ph = me._ph || me.t) && me.t - me._ph > 0.3; } if (B.phase === 'move' || e.gone) { me._pk = me._ph = 0; me.job = null; me.acting = null; } else if (!b.action) me.face(b, cup.x, cup.z); return b; }, until: () => B.phase === 'move' || e.gone }];
+    },
   },
 };
 register('big', {
   order: 5, when: (S) => !!job(S)?.spot,
   react(S, mem, dt, body) {
-    const B = job(S), b = { move: { x: 0, y: 0 }, run: false, action: false, throw: false, tool: false }; if (S.player.grab) { body.beat(b, 'action'); return b; }
-    if (B.phase === 'move') { HOW[B.which].move(S, B, b, body); return b; }
-    if (B.phase !== 'out' || B.st !== 'roll' || !B.v || S.player.held) return null; if (hyp(B.pos.x - S.player.pos.x, B.pos.z - S.player.pos.z) > 1.2) body.go(b, B.pos.x, B.pos.z, { near: 0.9 }); else if (B.slip <= 0) body.beat(b, 'action'); return b; // 它自己还在滚：追着跑，够得着就扶
+    const B = job(S), H = HOW[B.which], b = idle(); if (S.player.grab) { body.beat(b, 'action'); return b; }
+    const r = H.react?.(S, B, b, body); if (r) return r; if (B.phase === 'move') { H.move(S, B, b, body); return b; } return null;
   },
-  tasks(S) {
+  tasks(S, mem, body) {
     const B = job(S), q = B.spot, P = S.player; if (B.phase === 'wait') return P.held ? [] : [{ id: 'open', score: 50, at: { x: q.fx + q.dx * 0.8, z: q.fz + q.dz * 0.8 }, do: 'hold', sec: 3, until: () => B.phase !== 'wait' }];
-    if (B.phase !== 'out' && B.phase !== 'rest') return []; const near = () => hyp(B.pos.x - P.pos.x, B.pos.z - P.pos.z) < 1.25;
-    const flat = B.st !== 'roll', t = { score: 90, at: B.pos, near, wide: 0.42, until: () => B.phase === 'move' };
-    return [flat ? { ...t, id: 'raise', do: 'hold', sec: 4, gone: () => B.phase === 'home' || B.st === 'roll' } : { ...t, id: 'fetch', do: 'tap', sec: 3, gone: () => B.phase === 'home' || B.st !== 'roll' }]; // 躺平了要按住扶起来，立着的点一下就行
+    return B.phase === 'out' || B.phase === 'rest' ? HOW[B.which].tasks(S, B, body, mem) : [];
   },
 });
 globalThis.__big = {

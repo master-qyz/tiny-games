@@ -75,6 +75,11 @@ export function carry(C, w) {
   if (!w.hold.length) return; const S = C.S; w.ch.anchors.hands.getWorldPosition(_a); w.ch.anchors.shoulder.getWorldPosition(_b); let n = 0;
   for (const i of w.hold) { i.f = Math.min(1, i.f + 0.09); i.p ||= new THREE.Vector3(); if (i.it.type === 'coin') i.p.set(_b.x, _b.y + n * 0.1, _b.z); else i.p.set(_a.x, _a.y + n * 0.13, _a.z); n++; if (i.f < 1) i.p.lerpVectors(i.from, i.p, i.f); S.items.place(i.h, i.p.x, i.p.y, i.p.z, w.yaw + Math.PI / 2); }
 }
+/** 撒手：手里的、背上的全掉在脚边，谁都能再捡 */
+export function spill(C, w) {
+  const S = C.S, R = S.rng, out = () => { const a = R() * 6.28; return [Math.cos(a) * 1.6, 2 + R(), Math.sin(a) * 1.6]; };
+  for (const i of w.hold.splice(0)) { S.items.tint(i.h, null); S.items.drop(i.it, w.x, 0.9, w.z, ...out(), { h: i.h, hold: 0.5 }); } for (const b of w.bag.splice(0)) S.items.drop(b, w.x, 0.9, w.z, ...out(), { hold: 0.5 }); load(w);
+}
 /** 开走：抱着手里、背上的全上车（照样受车位、件数、换货规则限制）。返回多带上车的净值 */
 export function board(C, w) {
   const S = C.S, V = S.van, R = S.rng, near = Math.hypot(w.x - V.at.x, w.z - V.at.rear) < 7; let sum = 0; free(w);

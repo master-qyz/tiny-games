@@ -6,7 +6,7 @@ import { registerHooks } from 'node:module';
 
 registerHooks({ load: (url, ctx, next) => (/\.css(\?|$)/.test(url) ? { format: 'module', source: 'export default ""', shortCircuit: true } : next(url, ctx)) }); // 样式文件在 node 里当空模块
 stubDom();
-const [{ Grid }, { planLevel }, { FURN }, { MAPS, fillMap }, { Ways, pathLen, offPath, chaserDelay }, { default: Chase }, { Squad }, { CHASE: TUNE }, { Mult }, { build, compose }] = await Promise.all(['heist/grid.js', 'heist/plan.js', 'heist/furn.js', 'data/maps/index.js', 'heist/chase/route.js', 'heist/chase/index.js', 'heist/chase/squad.js', 'data/tune/chase.js', 'core/mult.js', 'game/deal.js'].map((f) => import('../src/' + f)));
+const [{ Grid }, { planLevel }, { FURN }, { MAPS, fillMap }, { Ways, pathLen, offPath, chaserDelay }, { default: Chase }, { Squad }, { CHASE: TUNE }, { Mult }, { build, compose }, { puddlesOf }] = await Promise.all(['heist/grid.js', 'heist/plan.js', 'heist/furn.js', 'data/maps/index.js', 'heist/chase/route.js', 'heist/chase/index.js', 'heist/chase/squad.js', 'data/tune/chase.js', 'core/mult.js', 'game/deal.js', 'heist/puddles.js'].map((f) => import('../src/' + f)));
 
 /** 场景里头几个模块一加载就画贴图：垫一个什么都能调、什么都能读的假 DOM */
 function stubDom() {
@@ -82,7 +82,7 @@ test('离脚印多远', () => { const p = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x:
 const mute = () => new Proxy({}, { get: () => () => {} }); // 画面那一头：叫什么都不响
 function fake(o = {}) {
   const run = { seed: 5, cargo: [], grabs: 0, place: { id: 'savings' }, plan: {}, hand: { trophyRoom: null }, stats: { waveGap: 1 }, chase: { cut: null, spot: null, took: false, clock: false, bellAt: null, secs: null, takeSecs: null, loadSecs: null, home: false, q: null, shield: 0, flash: 0, grabs: 0, near: null, close: false, how: null, van: 0, treasure: 0 }, ...o.run }, said = [];
-  const S = { run, time: 40, t: 0, alarm: false, phase: 'play', ui: { floatAt: (_p, _c, t) => said.push(t) }, floatP: (t) => said.push(t), van: { value: 0, reprice(c, v) { c.value = v; } }, game: { timeScale: 1 }, mult: new Mult(), hud: { flash() {}, radio: (t) => said.push(t) }, hitStop() {}, items: { loose: [] }, player: { held: null } };
+  const S = { run, time: 40, t: 0, alarm: false, phase: 'play', ui: { floatAt: (_p, _c, t) => said.push(t) }, floatP: (t) => said.push(t), van: { value: 0, reprice(c, v) { c.value = v; } }, game: { timeScale: 1 }, mult: new Mult(), hud: { flash() {}, radio: (t) => said.push(t) }, hitStop() {}, items: { loose: [] }, heavy: { list: [], letGo() { this.list.forEach((p) => { p.held = false; }); } }, player: { held: null } };
   const C = Object.assign(Object.create(Chase.prototype), { S, T: TUNE, rec: run.chase, stage: mute(), phase: 'quiet', opt: {}, order: [], since: 0, slowT: 0, wait: TUNE.hush, asked: false, leaped: false, item: null, home: false, hold: false, zoneT: 0, t: 0, step: 9, clockT: 0, shieldLeft: 1 }); return { S, C, run, said };
 }
 test('追人的保安：人还远就等，过了那一段或者慢过头就进门', () => {
@@ -134,6 +134,25 @@ test('成色：抱起后要掉头，铃响两秒内急转不掉；卷闸刚砸�
 test('货替你挡一下：一单一次，少值两成，保安躺三秒；狗咬的不挡，空着手的不挡；别的插件可以自己处理', () => {
   const { S, C, item } = atTail(), g = { x: 4, z: 2, kind: 'guard' }; assert.equal(C.caught({ kind: 'dog' }), false); assert.equal(C.caught(g), true); assert.ok(Math.abs(item.q - 0.8) < 1e-9); assert.deepEqual(S.guards.downs, [[g, TUNE.shield.stun]]); assert.ok(S.player.inv >= TUNE.shield.inv); assert.equal(C.rec.shield, 1); assert.equal(C.caught(g), false, '第二下就真被抓了');
   const b = atTail(); b.S.player.held = null; assert.equal(b.C.caught(g), false); const c = atTail(); let hit = null; c.C.opt = { onHit: (q) => { hit = q; return true; } }; assert.equal(c.C.caught(g), true); assert.equal(hit, g); assert.equal(c.item.q, 1, '不动成色'); assert.equal(c.C.shieldLeft, 1);
+});
+test('抱着画被扑也挡，和镇店货共用一单一次；推着的、另外叫来的狗不算', () => {
+  const g = { x: 4, z: 2, kind: 'guard' }, { S, C, item } = atTail(), art = { type: 'painting', q: 1, m: {} }; S.player.held = { kind: 'art', item: art }; assert.equal(C.caught(g), true); assert.ok(Math.abs(art.q - 0.8) < 1e-9); assert.equal(item.q, 1); assert.equal(C.rec.shield, 1); S.player.held = { kind: 'art', item }; assert.equal(C.caught(g), false, '画用掉了，镇店货就没有了'); assert.equal(item.q, 1);
+  const b = atTail(); b.S.player.held = { kind: 'push', p: { it: b.item }, item: b.item }; assert.equal(b.C.caught(g), false); assert.equal(b.C.shieldLeft, 1);
+});
+test('推车压在卷闸线上：等它过去，最多等一秒；到点还没走就挤到一边，松手', () => roundCut(({ S, C, Q, W }) => {
+  const b = W.bars.round, E = W.exits.round, p = { x: E.x, z: b.z1 - 0.1, r: 0.62, vx: 0, vz: -1, held: true, loaded: false }; S.heavy.list = [p]; S.people = { list: [] }; assert.equal(Q.jammed('round'), true); assert.equal(Q.jammed('front'), false); let slams = 0; C.step = 0; C.cutT = 0; C.plan = { cut: 'round', open: [] }; C._slam = () => { slams++; };
+  for (let i = 0; i < 30; i++) C._beats(1 / 60); assert.equal(slams, 0, '半秒了还在等'); p.z = b.z1 + 2; C._beats(1 / 60); assert.equal(slams, 1); assert.ok(C.cutT < 0.2, '后面几拍从落闸那一刻重新数'); p.z = b.z1 - 0.1; C.step = 0; C.cutT = 0; for (let i = 0; i < 70; i++) C._beats(1 / 60); assert.equal(slams, 2, '一直不走，一秒后照砸');
+  Q.clear('round'); assert.equal(p.held, false); assert.ok(Math.abs(p.z - (b.z0 + b.z1) / 2) >= 0.9, `挪到 ${p.z}`); assert.equal(p.vz, 0); p.held = false; p.z = b.z1 - 0.1; assert.equal(Q.jammed('round'), false, '停死的不等，直接挤开');
+}));
+test('推着大件到了弹开的侧窗：过不去，说一句，隔两秒半才说第二句', () => {
+  const { W } = bank('right'), { S, C, said } = fake(), e = W.exits.window; C.ways = W; C.exits = W.exits; C.sillT = 0; S.audio = { play() {} }; const p = { x: e.x, z: e.z + 0.4, r: 0.62, vx: 0, vz: -2 }; S.heavy.list = [p]; S.player.held = { kind: 'push', p, v: 2 }; C._sills(0.016); assert.equal(said.length, 0, '窗还关着，墙自己挡'); W.set('window', true);
+  C._sills(0.016); assert.ok(Math.abs(p.z - e.z) >= 0.9); assert.equal(p.vz, 0); assert.ok(S.player.held.v <= 0.4); assert.deepEqual(said, ['窗台太高，推不过去']); p.z = e.z + 0.4; C._sills(0.016); assert.equal(said.length, 1); p.z = e.z + 0.4; C._sills(3); assert.equal(said.length, 2);
+});
+test('对讲机喊什么：断不成的喊守正门，信用社只喊快追', () => { const { S, C, said } = fake(); S.run.hand.cutOrder = ['front', 'round']; C.exits = {}; C.cut = null; C._say(); assert.match(said.at(-1), /守住正门/); S.run.hand.cutOrder = []; C._say(); assert.match(said.at(-1), /快追/); });
+test('地上的水和油：踩得着、会干、满了挤掉最老的；一晚只有一份，同一帧只推进一次', () => {
+  const S = { t: 0, scene: { add() {} }, warm: [] }, W = puddlesOf(S), go = (sec) => { for (let k = 0; k < sec * 30; k++) { S.t += 1 / 30; W.update(1 / 30); } }; assert.equal(puddlesOf(S), W); assert.deepEqual(S.warm, [W.mesh]); assert.equal(W.at(0, 0), null);
+  W.add(0, 0, 0.8, 'water', 4); W.add(3, 0, 1, 'oil'); go(1); assert.deepEqual([W.at(0.5, 0), W.at(3, 0.8), W.at(1.5, 0)], ['water', 'oil', null]); assert.equal(W.mesh.count, 2); const t = W.list[0].t; W.update(1); assert.equal(W.list[0].t, t, '同一帧再叫不算'); go(3.2); assert.deepEqual([W.at(0, 0), W.at(3, 0), W.mesh.count], [null, 'oil', 1]);
+  for (let i = 0; i < 50; i++) W.add(i, 9, 0.5); go(0.1); assert.equal(W.list.length, 40); assert.equal(W.mesh.count, 40); assert.equal(W.at(3, 0), null, '最老的让位'); W.clear(); go(0.1); assert.equal(W.mesh.visible, false); const S2 = { t: 0, scene: { add() {} }, warm: [] }; assert.notEqual(puddlesOf(S2), W, '下一单重新来');
 });
 /** 断了圆门的现场，和一个派好人的 Squad */
 function roundCut(fn, list = []) {

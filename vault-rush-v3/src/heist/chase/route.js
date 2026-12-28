@@ -45,8 +45,8 @@ export class Ways {
     if (keep) G.navs.set(r, keep); else G.navs.delete(r); let i = 0; for (const id in B) { B[id].on = was[i++]; if (W[id]) W[id].on = B[id].on; } return out;
   }
   _path(ids, x, z, r) { return this._as(ids, r, () => this.G.path(x, z, this.dock.x, this.dock.z, r)); }
-  /** 从 (x,z) 回车尾的折线，走不到返回 null。r 人多粗；shut 有人守着、要当成堵住的口 */
-  path(x, z, { r = this.T.carry, shut = null } = {}) { const also = arr(shut); return this._path(Object.keys(this.bars).filter((id) => this.bars[id].on || also.includes(id)), x, z, r); }
+  /** 从 (x,z) 回车尾的折线，走不到返回 null。r 人多粗；shut 有人守着、要当成堵住的口；push 推着东西走：窗台半米高推不过去，侧窗一律当成关着 */
+  path(x, z, { r = this.T.carry, shut = null, push = false } = {}) { const also = push ? [...arr(shut), ...this.wins] : arr(shut); return this._path(Object.keys(this.bars).filter((id) => this.bars[id].on || also.includes(id)), x, z, r); }
   /** 离那个口的门洞线有几米 */
   gap(id, x, z) { const b = this.bars[id]; return hyp(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)); }
   /** 人已经在外面了：院子里，或者正踩在哪个出口的门洞里、过了墙中线 */
@@ -60,15 +60,15 @@ export class Ways {
   /**
    * 断这一处合不合规矩：离人够远、真挡得住人、绕得够多又不过分、断了还回得了车。
    * 断出楼的口就守侧窗；断楼里的门先试守正门（新路走窗），不行再守窗。守着的口当成堵住，除非只剩它一个
-   * opt：far 离人至少几米　r 人多粗　also [{x,z,r}] 停在外面的大件，断完以后它们也得推得到车尾
+   * opt：far 离人至少几米　r 人多粗　push 人正推着东西（侧窗走不了）　also [{x,z,r}] 停在外面的大件，断完以后它们不翻窗也得推得到车尾
    * 返回 { cut, guard, shut 脚印要避开的口, open 弹开哪几扇窗, ok, why, len 新路, base 原路, bite 真挡住了几米, path }
    * why 为什么不行：near 离人太近 · lost 本来就没有路 · sealed 断了回不了车 · bite 挡不住人 · short 绕得不够 · long 绕过头 · blocked 门洞里停着大件 · stuck 外面的大件推不回来
    */
-  judge(cut, x, z, { far = this.T.far, r = this.T.carry, also = null } = {}) {
-    const T = this.T, e = this.exits[cut], W = this.wins, base = pathLen(this._path(W, x, z, r)), bite = pathLen(this._path([cut, ...W], x, z, r)) - base, gap = this.gap(cut, x, z), closed = W.filter((w) => !e.opens.includes(w)); let res = null;
+  judge(cut, x, z, { far = this.T.far, r = this.T.carry, push = false, also = null } = {}) {
+    const T = this.T, e = this.exits[cut], W = this.wins, base = pathLen(this._path(W, x, z, r)), bite = pathLen(this._path([cut, ...W], x, z, r)) - base, gap = this.gap(cut, x, z), closed = push ? W : W.filter((w) => !e.opens.includes(w)); let res = null;
     for (const guard of e.guards.length ? e.guards : [null]) {
       const free = this.outs.some((o) => o !== cut && o !== guard && !closed.includes(o)), shut = free ? guard : null, ids = [cut, ...closed, ...arr(shut)], path = this._path(ids, x, z, r), len = pathLen(path);
-      const why = gap < far ? 'near' : !(base < 1e6) ? 'lost' : !path ? 'sealed' : bite < T.bite ? 'bite' : len - base < T.longer ? 'short' : len > base * T.ratio ? 'long' : also?.some((q) => this.gap(cut, q.x, q.z) < (q.r ?? r) + 0.3) ? 'blocked' : also?.some((q) => !this._path(ids, q.x, q.z, q.r ?? r)) ? 'stuck' : '';
+      const why = gap < far ? 'near' : !(base < 1e6) ? 'lost' : !path ? 'sealed' : bite < T.bite ? 'bite' : len - base < T.longer ? 'short' : len > base * T.ratio ? 'long' : also?.some((q) => this.gap(cut, q.x, q.z) < (q.r ?? r) + 0.3) ? 'blocked' : also?.some((q) => !this._path([cut, ...W], q.x, q.z, q.r ?? r)) ? 'stuck' : '';
       res = { cut, guard, shut, open: e.opens, ok: !why, why, len, base, bite, path }; if (res.ok) break;
     }
     return res;
@@ -84,6 +84,11 @@ export class Ways {
   }
 }
 export function pathLen(p) { if (!p) return Infinity; let n = 0; for (let i = 1; i < p.length; i++) n += hyp(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z); return n; }
+/** 推着的东西到了侧窗跟前：窗台挡着，按回屋里（或者院子）这一侧。q { x, z, r }，直接改它。返回真 = 顶上了 */
+export function sill(e, q, half = 0.3) {
+  const dx = q.x - e.x, dz = q.z - e.z, n = dx * e.nx + dz * e.nz, u = dx * e.tx + dz * e.tz, k = half + q.r; if (Math.abs(u) > e.w / 2 + 0.2 || Math.abs(n) >= k) return false;
+  const to = (n > 0 ? k : -k) - n; q.x += e.nx * to; q.z += e.nz * to; return true;
+}
 /** 点离折线多远 */
 export function offPath(p, x, z) {
   let best = Infinity;

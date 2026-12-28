@@ -32,7 +32,11 @@ export const DOLL = {
   err: 3, push: 0.4, pushHold: 0.6, // 错几次醒、整个推走值几成【案】；抛键按住几秒才推
   bedR: 6,                         // 离床几米内的巨响算错一次
   run: 1.35,                       // 冲刺时天亮快几倍
-  boss: { speed: 0.92, wake: 1.4, slip: 0.8, throwGap: 5, throwR: 6, slow: 0.6, slowT: 1, bare: 1.1 }, // 董事长
+  tick: 0.2, loud: 1,              // 吸气前几秒手柄轻震一下；两次巨响至少隔几秒才再算一次错
+  bird: 30, jiggle: 10,            // 剩几秒窗外鸟叫、剩几秒闹钟在床头柜上抖
+  pushV: 0.62, jack: 1.3,          // 推着柜子走是空手的几倍（同抱镇店货）；带万能地牛再快多少
+  butler: { ask: 1.2, stay: 4 },   // 管家看见你以后先客气几秒才喊；第一次来他在餐厅，几米内跟你点头
+  boss: { speed: 0.92, wake: 1.4, slip: 0.8, throwGap: 5, throwR: 6, slow: 0.6, slowT: 1, bare: 1.1, roll: 1.2, stretch: 2, fly: 8.5 }, // 董事长：速度是保安的几倍、坐起几秒、找拖鞋几秒、隔几秒甩一只、几米内甩、打中慢到几成、慢几秒、光脚快几倍、翻身几秒、天亮先伸几秒懒腰、拖鞋飞多快
 };
 export const PRESS = {
   rolls: 3, roll: 30, change: 4, spin: 1.5, // 几卷纸、一卷几秒、换纸几秒、启动几秒

@@ -8,10 +8,10 @@ import { money } from '../../core/util.js';
 import { takes } from '../carry.js';
 import { lower } from '../take.js';
 import { ChaseStage, WORDS } from './stage.js';
-import { Ways, offPath } from './route.js';
+import { Ways, offPath, sill } from './route.js';
 import { Squad } from './squad.js';
 
-const HOLE = 1.8, BREAKS = 2, WIDE = 0.82; // 卷闸砸开多宽的洞（推着大件也过得去）、一单最多砸几次、推着大件时路要多宽
+const HOLE = 1.8, BREAKS = 2, WIDE = 0.82, JAM = 1; // 卷闸砸开多宽的洞（推着大件也过得去）、一单最多砸几次、推着大件时路要多宽、推车压在线上最多等它几秒
 const r1 = (v) => Math.round(v * 10) / 10;
 
 export default class Chase {
@@ -23,16 +23,28 @@ export default class Chase {
     this.phase = 'quiet'; this.cut = null; this.guarded = null; this.t = 0; this.since = 0; this.near = 99; this.route = []; this.shieldLeft = 1; this.canLeap = false; this.leaped = false; this.flyT = 0; this.fx = this.fz = 0;
     this.ways = new Ways(S.grid, CHASE, S.level.map); this.exits = this.ways.exits; this.order = []; this.plan = null;
     // —— 自己记的
-    this.item = null; this.opt = {}; this.hold = false; this.home = false; this.wide = CHASE.carry; this.wait = CHASE.hush; this.asked = false; this.clockT = 0; this.cutT = 0; this.step = 9; this.againT = 0; this.zoneT = 0; this.reT = 0; this.resT = 0; this.by = null; this.slowT = 0; this.pre = 0; this.clean = false; this.tap = false; this.slamT = 1e9; this.breaks = BREAKS; this.bar = null; this.locked = false; this.first = !Object.keys(S.state.d.hand.cut).length; // 这份存档头一回断路：脚印早点亮
+    this.item = null; this.opt = {}; this.hold = false; this.home = false; this.base = this.wide = CHASE.carry; this.push = false; this.sillT = 0; this.wait = CHASE.hush; this.asked = false; this.clockT = 0; this.cutT = 0; this.step = 9; this.againT = 0; this.zoneT = 0; this.reT = 0; this.resT = 0; this.by = null; this.slowT = 0; this.pre = 0; this.clean = false; this.tap = false; this.slamT = 1e9; this.breaks = BREAKS; this.bar = null; this.locked = false; this.first = !Object.keys(S.state.d.hand.cut).length; // 这份存档头一回断路：脚印早点亮
     this.squad = new Squad(this); this._leapTarget(); this._provide(S.mods);
     S.bus.on('took', (it, by) => { if (it.type === 'trophy' && by === 'me') this.take(it); }); S.bus.on('loaded', (c) => this._loaded(c)); S.bus.on('tool', (id) => { if (id === 'flash') this.rec.flash++; });
   }
-  /** 公开接口：别的插件只从 S.api.chase 进来。前六样只读 */
+  /** 公开接口：别的插件只从 S.api.chase 和 S.api.route 进来。chase 的前六样只读 */
   _provide(M) {
     const C = this; M.provide('chase', {
       get carrying() { return C.carrying; }, get shieldLeft() { return C.shieldLeft; }, get cut() { return C.cut; }, get near() { return C.near; }, get route() { return C.route; }, get item() { return C.item; },
       take: (it, o) => C.take(it, o), carry: (it, o) => C.take(it, o), cutNow: (why) => C.cutNow(why), delay: (sec) => C.delay(sec), holdItem: (on) => { C.hold = !!on; }, breakBar: (where) => C.breakBar(where),
     });
+    // 路：path / judge 随便问，不改场上任何东西；wide(true) 脚印改按推车的宽度铺、不走侧窗；swat 是这一刻的小地图，每次取都是新的一份
+    M.provide('route', {
+      path: (x, z, o) => C.ways.path(x, z, o), judge: (cut, x, z, o) => (C.exits[cut] ? C.ways.judge(cut, x, z, { r: C.wide, push: C.push, also: C._parked(), ...o }) : null), get exits() { return C.exits; },
+      reroute: () => C.reroute(), wide: (on) => C.widen(on), get swat() { return C._map(); },
+    });
+  }
+  /** 小地图式的快照：人、车、保安、开着的口、脚印 */
+  _map() {
+    const S = this.S, P = S.player.pos, X = this.exits; return {
+      me: { x: P.x, z: P.z }, van: { x: S.grid.van.x, z: S.grid.van.rear }, phase: this.phase, since: this.since, cut: this.cut, guarded: this.guarded, near: this.near, open: this.ways.outs.filter((id) => X[id].open), route: this.route.map((p) => ({ x: p.x, z: p.z })),
+      guards: S.guards.list.filter((g) => g.state !== 'gone').map((g) => ({ x: g.x, z: g.z, kind: g.kind, state: g.state, post: g.post || null, down: g.stun > 0 || g.pin > 0 })),
+    };
   }
   /** 进场就按镇店货的位置把能断的两处算好，只给它们建卷闸：抱起来那一刻不许现搭 */
   build() {
@@ -48,13 +60,13 @@ export default class Chase {
   // ---------------------------------------------------------------- 响铃与断路
   /** 停在外面、推到一半的大件：断完以后它们也得推得回车尾 */
   _parked() { return this.S.heavy.list.filter((p) => p.it && p.it !== this.item && !p.loaded && !p.held).map((p) => ({ x: p.x, z: p.z, r: Math.max(p.r, WIDE) })); }
-  _choose(order = this.order) { const P = this.S.player.pos; return this.ways.choose(order, P.x, P.z, { r: this.wide, also: this._parked() }); }
+  _choose(order = this.order) { const P = this.S.player.pos; return this.ways.choose(order, P.x, P.z, { r: this.wide, push: this.push, also: this._parked() }); }
   /**
    * 刚抱起镇店货。断哪里现在就定：等到砸下来再量，人已经往门口跑出去两米了。
    * 别的插件也能拿别的东西来追：push 推着走的（不静那半秒，路按推车的宽度算）；radius 人和货一共多粗；onHit(g) 被扑中时返回真 = 它自己处理
    */
   take(it, { push = false, radius = 0, onHit = null } = {}) {
-    if (this.item) return false; const S = this.S, T = this.T; this.item = it; this.opt = { push, onHit }; this.wide = radius || (push ? WIDE : T.carry); this.wait = push ? 0 : T.hush; this.rec.took = true; this.t = 0; this.plan = this._choose();
+    if (this.item) return false; const S = this.S, T = this.T; this.item = it; this.opt = { push, onHit }; this.push = push; this.base = this.wide = radius || (push ? WIDE : T.carry); this.wait = push ? 0 : T.hush; this.rec.took = true; this.t = 0; this.plan = this._choose();
     if (S.alarm) this._start(-T.late); else { this.phase = 'hush'; this.stage.hush(); } return true;
   }
   /** 铃已经响着：从现在起断路。at 负数 = 先缓一口气 */
@@ -75,7 +87,7 @@ export default class Chase {
   /** 断路是一串动作：砸卷闸、弹侧窗、亮脚印、对讲机喊话 */
   _beats(dt) {
     const T = this.T; this.cutT += dt;
-    if (this.step === 0 && this.cutT >= T.slam) { this.step = 1; this._slam(); }
+    if (this.step === 0 && this.cutT >= T.slam) { if (this.cutT < T.slam + JAM && this.plan.cut && this.squad.jammed(this.plan.cut)) return; this.cutT = T.slam; this.step = 1; this._slam(); } // 推车正压在线上：等它过去，最多等 JAM 秒
     if (this.step === 1 && this.cutT >= T.burst) { this.step = 2; if (this.cut) this.stage.burst(this.plan.open); }
     if (this.step === 2 && this.cutT >= (this.first ? T.first.paws : T.paws)) { this.step = 3; this.againT = T.again; this.stage.lay(this.route); }
     if (this.step === 3 && this.cutT >= T.talk) { this.step = 9; this._say(); }
@@ -83,7 +95,7 @@ export default class Chase {
   /** 脚印正往守着的那个口指的时候，对讲机别喊“去守住”，两边的话会打架 */
   _say() {
     const c = this.cut && this.exits[this.cut].name, p = this.plan, g = c && this.exits[p.guard]?.name;
-    this.S.hud.radio(!c ? L('他抱着宝贝跑了，快追！', "He's got the prize. After him!") : p.shut ? L(`${c[0]}封死了！去守住${g[0]}！`, `${c[1]} sealed! Cover the ${lower(g[1])}!`) : L(`${c[0]}关上了，人还在里面！`, `${c[1]} is shut. He's still inside!`));
+    this.S.hud.radio(!c ? (this.S.run.hand?.cutOrder?.length ? L('守住正门，别让他跑了！', 'Hold the front door!') : L('他抱着宝贝跑了，快追！', "He's got the prize. After him!")) : p.shut ? L(`${c[0]}封死了！去守住${g[0]}！`, `${c[1]} sealed! Cover the ${lower(g[1])}!`) : L(`${c[0]}关上了，人还在里面！`, `${c[1]} is shut. He's still inside!`));
   }
   _slam() {
     const S = this.S, P = S.player.pos, W = this.ways; if (this.plan.cut && W.gap(this.plan.cut, P.x, P.z) < this.T.brink) this.plan = this._choose(this.order.filter((c) => c !== this.plan.cut));
@@ -92,7 +104,12 @@ export default class Chase {
     this.slamT = this.t; if (p.cut) { this.stage.slam(p.cut); this._barTarget(p.cut); const e = { cut: p.cut, window: p.open[0] ?? null, exits: this.exits }; S.mods.call('cut', e); S.bus.emit('cut', e); } this.squad.assign(p.guard);
   }
   /** 从玩家脚下回车尾的新路。还有别的口能走时，有人守着的当它堵住，脚印指向没人守的那个 */
-  way() { const P = this.S.player.pos, W = this.ways, shut = this.guarded && this.plan?.shut === this.guarded && !W.outside(P.x, P.z) ? this.guarded : null; return W.path(P.x, P.z, { r: this.wide, shut }) || (shut && W.path(P.x, P.z, { r: this.wide })); }
+  way() {
+    const { x, z } = this.S.player.pos, W = this.ways, shut = this.guarded && this.plan?.shut === this.guarded && !W.outside(x, z) ? this.guarded : null, ask = (r, push) => W.path(x, z, { r, push, shut }) || (shut && W.path(x, z, { r, push }));
+    return ask(this.wide, this.push) || (this.push ? ask(this.T.carry, false) : null); // 推着走的只剩侧窗能出去：照样指过去，到了窗前抱起来翻
+  }
+  /** 镇店货坐上推车 / 又抱回手里：脚印换一种铺法 */
+  widen(on) { on = !!on; if (on === this.push) return; this.push = on || !!this.opt.push; this.wide = this.push ? Math.max(this.base, WIDE) : this.base; this.reroute(); }
   reroute() { if (this.step < 3 || this.phase !== 'run' || !this.route.length) return; this.againT = this.T.again; const p = this.way(); if (p) { this.route = p; this.stage.lay(p); } }
 
   // ---------------------------------------------------------------- 砸闸
@@ -115,6 +132,14 @@ export default class Chase {
     if (S.phase === 'play') this._play(dt);
     this.stage.update(dt);
   }
+  /** 弹开的侧窗还有半米高的窗台：人翻得过去，推着的、滑着的大件过不去 */
+  _sills(dt) {
+    const S = this.S, H = S.player.held; this.sillT -= dt;
+    for (const id of this.ways.wins) {
+      const e = this.exits[id]; if (!e.open) continue;
+      for (const p of S.heavy.list) if (!p.loaded && sill(e, p)) { if (e.nx) p.vx = 0; else p.vz = 0; if (H?.p === p) { H.v = Math.min(H.v || 0, 0.4); if (this.sillT <= 0) { this.sillT = 2.5; S.floatP(L('窗台太高，推不过去', "The sill's too high to push over"), 'bad', 0.95); S.audio.play('bump', { vol: 0.6 }); } } }
+    }
+  }
   _play(dt) {
     const S = this.S, P = S.player, T = this.T, R = this.rec, on = this.carrying; this.clockT += dt; if (R.took) this.t += dt;
     if (on !== this.locked) { this.locked = on; if (on) { P.lockRun('chase'); P.running = false; } else P.freeRun('chase'); } // 两只手抱着，跑不起来
@@ -123,7 +148,7 @@ export default class Chase {
     this.squad.tick(dt); const g = this.squad.nearest(); this.near = this.squad.nd;
     if (S.alarm && this.near < (R.near ?? 50) && S.grid.los(g.x, g.z, P.pos.x, P.pos.z, 0.05)) R.near = this.near; // 隔着墙的不算“追到跟前”
     if (this.phase === 'leap') { this._fly(dt); return; }
-    this._recover(dt); this._press(dt);
+    if (this.cut) this._sills(dt); this._recover(dt); this._press(dt);
     if (this.phase === 'run' && (this.againT -= dt) <= 0 && this.step > 3 && this.route.length && offPath(this.route, P.pos.x, P.pos.z) > T.stray) this.reroute();
     this.zoneT = S.van.inZone(P.pos.x, P.pos.z) ? this.zoneT + dt : 0;
   }

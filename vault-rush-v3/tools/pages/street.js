@@ -24,7 +24,7 @@ export function demo(d) {
 }
 /** 换上演示存档进街。→ 收场的函数：存档、“没做好”的名单都还回去 */
 export async function dress(edit = demo) {
-  const V = globalThis.__vr, { fresh } = await import('../../src/game/fresh.js'), { SOON } = await import('../../src/data/ready.js'), soon = [...SOON], old = JSON.parse(JSON.stringify(V.state.d)), put = (o) => { const { d } = V.state; for (const k in d) delete d[k]; Object.assign(d, o); }; for (let i = 0; i < 400 && V.switching; i++) await new Promise((r) => setTimeout(r, 25));
+  const V = globalThis.__vr, { fresh } = await import('../../src/game/fresh.js'), { SOON } = await import('../../src/data/ready.js'), soon = [...SOON], old = JSON.parse(JSON.stringify(V.state.d)), put = (o) => { const { d } = V.state, { rev } = d; for (const k in d) delete d[k]; Object.assign(d, o, { rev }); /* 存盘的次数接着数，不然落盘时会被盘上那份换回去，页面跟着重开 */ }; for (let i = 0; i < 400 && V.switching; i++) await new Promise((r) => setTimeout(r, 25));
   for (const k of soon) if (/^(shop|plaza|kit|relic):/.test(k)) SOON.delete(k); put(await edit(fresh(3))); await V.go('street', { mode: 'free' }); return () => { V.cur.close?.(true); put(old); SOON.clear(); for (const k of soon) SOON.add(k); };
 }
 /** 开一页。page 空的就是街上什么都没开 */

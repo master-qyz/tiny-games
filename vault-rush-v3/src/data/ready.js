@@ -5,7 +5,7 @@
 const list = (pre, ids) => ids.split(' ').filter(Boolean).map((id) => pre + id);
 export const SOON = new Set([
   ...list('beat:corner.', 'cover alarm relic kick tier2 tier3'),
-  ...list('beat:savings.', 'cut locks tier2 tier3'),
+  ...list('beat:savings.', 'locks tier2 tier3'),
   ...list('beat:jewel.', 'tier2 tier3'),
   ...list('beat:central.', 'tier2 tier3'),
   ...list('beat:museum.', 'tier2 tier3 fakecat'),
@@ -13,16 +13,14 @@ export const SOON = new Set([
   ...list('beat:zero.', 'mini1 mini2 mini3 act1'),
   ...list('treat:bad.', 'W E M'),
   ...list('treat:list.', 'payday gold coin box art big'),
-  ...list('treat:ev.', 'rain blackout market armored sprinkler roadwork'),
-  ...list('treat:job.', 'forty encore silent twotrips twelve'),
+  ...list('treat:ev.', 'blackout market armored sprinkler roadwork'),
   ...list('treat:skill.', 'slide brick bank spree ride'),
-  ...list('place:', 'savings jewel central museum reserve zero casino mansion mint port'),
-  ...list('big:', 'coin bell eye plaque fakecat whisker paw'),
+  ...list('place:', 'jewel central museum reserve zero casino mansion mint port'),
+  ...list('big:', 'bell eye plaque fakecat whisker paw'),
   ...list('relic:', 'pot parrot cannon chair fish wax jukebox engine piano tumbler dragon goose'),
-  ...list('shop:', 'garage noodle tea grocer barber laundry gallery club'),
-  ...list('plaza:', 'lamp chess grill line lantern candy toycar tree teatable dance tiger bed press anchor'),
-  ...list('kit:', 'jack trailer twin vacuum mitts score tramp tray strap skates hammer horn dyna cape ticker hoodie paws steth uniform roadster loupe whistle'),
-  ...list('kit:', 'bear raccoon hacker driver'),
+  ...list('plaza:', 'lantern candy toycar tree teatable dance tiger bed press anchor'),
+  ...list('kit:', 'jack trailer twin vacuum cape ticker hoodie paws steth uniform roadster loupe whistle'),
+  ...list('kit:', 'hacker driver'),
 ]);
 /** 做好了没有：ready('shop', 'tea')。规则函数一律走这一句 */
 export const ready = (kind, id) => !SOON.has(`${kind}:${id}`);

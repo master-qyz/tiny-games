@@ -13,11 +13,13 @@ export function leanShadow(light, renderer, n = light.shadow.mapSize.x) {
 /** 释放灯的阴影贴图（three 自己不管深度贴图） */
 export function dropShadow(light) { const m = light?.shadow?.map; if (!m) return; m.depthTexture?.dispose(); m.dispose(); light.shadow.map = null; }
 
+/** 能放的画布贴图：自己的都放；大家共用的留着，免得别处马上又要传一遍，只有两千见方以上的整张图集例外（一张 21MB，留着不值） */
+const loose = (t) => t?.isCanvasTexture && (!t.userData.shared || t.image?.width * t.image?.height >= 4e6);
 /** 场景暂时不看了：放掉阴影贴图和画布贴图占的显存，下次用到会自动重建、重传。画布原图还在内存里 */
 export function releaseScene(scene) {
   const seen = new Set();
   scene.traverse((o) => {
     if (o.isLight && o.shadow) dropShadow(o);
-    if (o.material) for (const m of [].concat(o.material)) { if (seen.has(m)) continue; seen.add(m); for (const k in m) { const t = m[k]; if (t?.isCanvasTexture && !t.userData.shared) t.dispose(); } if (m.uniforms) for (const k in m.uniforms) { const t = m.uniforms[k]?.value; if (t?.isCanvasTexture && !t.userData.shared) t.dispose(); } }
+    if (o.material) for (const m of [].concat(o.material)) { if (seen.has(m)) continue; seen.add(m); for (const k in m) if (loose(m[k])) m[k].dispose(); if (m.uniforms) for (const k in m.uniforms) { const t = m.uniforms[k]?.value; if (loose(t)) t.dispose(); } }
   });
 }

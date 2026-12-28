@@ -172,7 +172,7 @@ export const warm = (ids = list()) => { for (const id of ids) open(id); };
 export const geoOf = (id, node = 'body') => open(id)?.geo.get(node) || null;
 /** 整件并成一个几何：会动的零件停在静止的位置。只有 body 的就是 body 本身 */
 export function whole(id) {
-  const o = open(id); if (!o) return null; if (o.whole) return o.whole; if (o.geo.size === 1) return (o.whole = o.geo.get('body'));
+  const o = open(id); if (!o) return null; if (o.whole) return o.whole; if (o.geo.size === 1 && o.geo.has('body')) return (o.whole = o.geo.get('body'));
   const at = new Map([['', [0, 0, 0]]]), L = o.d.parts.map((p) => { const [up, ...v] = p.at || ['', 0, 0, 0], w = v.map((x, k) => x + at.get(up)[k]); at.set(p.n, w); return [o.geo.get(p.n || 'body'), w]; }), nv = L.reduce((s, [g]) => s + g.attributes.position.count, 0), out = new THREE.BufferGeometry(), I = [];
   for (const k of ['position', 'normal', 'color', 'pbr']) { const a = new Float32Array(nv * 3); let n = 0; for (const [g, w] of L) { const b = g.attributes[k].array; a.set(b, n); if (k === 'position') for (let i = 0; i < b.length; i++) a[n + i] += w[i % 3]; n += b.length; } out.setAttribute(k, new THREE.BufferAttribute(a, 3)); }
   let n = 0; for (const [g] of L) { for (const i of g.index.array) I.push(i + n); n += g.attributes.position.count; } out.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(I) : new Uint16Array(I), 1)); out.computeBoundingSphere(); out.computeBoundingBox(); out.userData.shared = true; out.name = id; return (o.whole = out);

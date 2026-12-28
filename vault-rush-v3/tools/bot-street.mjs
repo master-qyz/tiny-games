@@ -19,9 +19,9 @@ const RICH = (d) => { d.stat.runs = 9; d.stat.wins = 8; d.cash = 9e6; d.story.ch
 /** 真的打一单：银行里机器人搬，路上机器人开，走真的收尾回街。bust：半路算被抓 */
 const JOB = async ({ bust = false } = {}) => {
   const V = __vr, wait = async (f, n = 6000) => { for (let i = 0; i < n && !f(); i++) { V.step(1 / 30); if (i % 20 === 0) await new Promise((r) => setTimeout(r, 0)); } return f(); }, idle = () => ({ move: { x: 0, y: 0 }, run: false, action: false, throw: false, tool: false }); await wait(() => V.name === 'heist' && !V.switching && V.cur.phase === 'play', 1200); const S = V.cur, run = S.run, out = {}; if (V.name !== 'heist') return { bad: '不在银行里：' + V.name };
-  if (S.api.coach) { const a = __bots.run({ skill: 'normal', only: ['coach'], leave: 'never', max: 200, until: (S) => S.api.coach.step === 6 }), D = S.grid.van.door, B = new __bots.Body(S, { skill: 'normal', seed: 1 }); out.err = a.errors; for (let i = 0; i < 900 && S.phase === 'play'; i++) { const b = idle(); B.t += 1 / 30; if (B.go(b, D.x - .2, D.z, { near: .6 })) b.action = true; V.input.bot = b; V.step(1 / 30); } V.input.bot = null; } else { const a = __bots.run({ skill: 'normal', leave: 'auto', max: bust ? 6 : 200 }); out.err = a.errors; out.own = true; }
+  out.place = run.night?.place || run.plan?.place; out.big = run.plan?.big || null; if (S.api.coach) { const a = __bots.run({ skill: 'normal', only: ['coach'], leave: 'never', max: 200, until: (S) => S.api.coach.step === 6 }), D = S.grid.van.door, B = new __bots.Body(S, { skill: 'normal', seed: 1 }); out.err = a.errors; for (let i = 0; i < 900 && S.phase === 'play'; i++) { const b = idle(); B.t += 1 / 30; if (B.go(b, D.x - .2, D.z, { near: .6 })) b.action = true; V.input.bot = b; V.step(1 / 30); } V.input.bot = null; } else { const a = __bots.run(out.big ? { skill: 'normal', only: ['big'], leave: 'auto', max: 200 } : { skill: 'normal', leave: 'auto', max: bust ? 6 : 200 }); out.err = a.errors; out.own = true; }
   out.cargo = run.cargo.length; out.used = +run.used.toFixed(0); if (bust) { run.busted = true; run.escaped = false; run.how = 'busted'; } if (V.name === 'heist' && !V.switching && (out.own || S.phase === 'play')) V.finishHeist(run); /* 机器人把收尾拦下了，这里真的收 */ await wait(() => V.name !== 'heist' && !V.switching); if (V.name === 'escape') { out.err.push(...__bots.run({ skill: 'normal', max: 240 }).errors); out.road = +(run.roadSecs || 0).toFixed(0); await wait(() => V.name !== 'escape', 200); if (V.name === 'escape' && !V.switching) V.finishEscape(run); }
-  await wait(() => V.name === 'street' && !V.switching); return { ...out, at: V.name, mode: V.cur.mode, runs: V.state.d.stat.runs };
+  await wait(() => V.name === 'street' && !V.switching); return { ...out, escaped: run.escaped, at: V.name, mode: V.cur.mode, runs: V.state.d.stat.runs };
 };
 
 const P = {
@@ -33,6 +33,18 @@ const P = {
     c.ok((await c.st(() => __vr.state.d.street.show.length)) === 0, '该演的都演完了'); c.ok(s.cash === cash && s.cash >= 0 && s.shown === want, `左上角的钱和存档一样 ${s.shown}`, { ...s, want });
     const at = await c.st(async () => { const u = __street; const r = await u.press('.sh-night'); await u.run(.8); return { r, page: __vr.cur.page, n: __vr.state.d.night.cards.length }; }); c.ok(at.page === 'tonight' && at.n >= 1, `今晚页开了，${at.n} 张单子`, at); await c.shot('3-tonight');
     const d = await c.st(async () => { const u = __street, r = await u.press('.nc-go'); for (let k = 0; k < 500 && (__vr.name === 'street' || __vr.switching); k++) { await u.run(.1); await new Promise((x) => setTimeout(x, 20)); } return { r, at: __vr.name, place: __vr.cur.run?.night?.place, items: __vr.cur.run?.kit?.items, coach: !!__vr.cur.api?.coach }; }); c.ok(d.at === 'heist' && !d.coach, `第二单进门：${d.place}，口袋 ${d.items?.join('、') || '空'}`, d); c.say(`方向键最远走了 ${await c.st(() => __street.keysMax)} 下`);
+  },
+  async saga(c) { // 空存档一路打到装上第一件真货，再打一单储蓄银行
+    await c.fresh(); await c.st(() => __street.title({ watch: false })); let n = 0, got = false, log = [], after = 0;
+    for (; n < (+c.args?.jobs || 9) && after < 2; n++) {
+      const j = await c.job(); const h = await c.st(async () => __street.home()); const s = await c.st(async () => { const buy = await __street.shop({ policy: 'street' }), bad = __street.bad.slice(); const bag = await __street.pockets(); const { d } = __vr.state, m = await import('/src/game/story.js'); return { cash: d.cash, buy, bad, bag, ch: d.story.ch, got: Object.keys(d.story.got), say: m.chapterOf(d).say[0], big: m.bigReady(d), cards: d.night.cards.length }; });
+      log.push(`第 ${n + 1} 单 ${j.place}${j.big ? ' 大活' + j.big : ''} 搬 ${j.cargo} 样 ${j.used} 秒 路 ${j.road ?? '-'} 秒 ${j.escaped ? '逃掉' : '被抓'} 演 ${h.shows.join('、')} 买 ${s.buy.join(' ')} 剩 ${s.cash} 口袋 ${JSON.stringify(s.bag)} ${s.say}`); c.say(log.at(-1));
+      if (j.err.length || h.bad.length || s.bad.length) c.ok(false, '出错', { j, h, bad: s.bad }); if (h.mode !== 'free') { c.ok(false, '回街没演完', h); break; }
+      if (s.got.length && !got) { got = true; c.ok(s.ch === 2, `第 ${n + 1} 单拿到 ${s.got}，进了第 ${s.ch} 章`); await c.shot('saga-coin'); } if (got) after++;
+      const at = await c.st(async () => { const d = __vr.state.d, u = __street; await u.shut(); await u.press('.sh-night'); await u.run(.6); const L = d.night.cards, i = Math.max(0, L.findIndex((x) => x.kind === 'big')); await u.shut(); return { r: await u.depart(i), i, L: L.map((x) => x.place + ':' + x.kind) }; });
+      if (at.r !== 'heist') { c.ok(false, '没进银行', at); break; }
+    }
+    c.ok(got, `空存档 ${n} 单内拿到第一件真货`); 
   },
   watch: (c) => P.line(c, true),
   async pay(c) {
@@ -66,7 +78,7 @@ const P = {
 export async function play(name, g, a = {}) {
   const { page } = g, notes = [], c = {
     see: () => page.evaluate(() => __street.see()), st: (f, x) => page.evaluate(({ f, x }) => (0, eval)(`(${f})`)(x), { f: String(f), x }), say: (m) => notes.push('    ' + m), ok(v, m, more) { notes.push(`${v ? '过' : '没过'}  ${m}${v || more === undefined ? '' : '  ' + JSON.stringify(more).slice(0, 700)}`); return !!v; }, job: (o = {}) => page.evaluate(JOB, o),
-    async up() { await loadBots(page, ['road', 'kit', 'big', 'street']); await page.evaluate((how) => { __street.how = how; }, a.how || 'tap'); if (!a.soon) await page.evaluate(OPEN_ALL); },
+    async up() { await loadBots(page, ['bank', 'road', 'kit', 'big', 'street']); await page.evaluate((how) => { __street.how = how; }, a.how || 'tap'); if (!a.soon) await page.evaluate(OPEN_ALL); },
     async fresh() { await page.evaluate(async () => { const V = __vr, { fresh } = await import('/src/game/fresh.js'); V.state._swap(fresh(7)); await V.go('street', { mode: 'title' }); }); await c.up(); await page.evaluate(() => __street.run(.6)); }, dress: async (edit, mode = 'free') => { await c.up(); return page.evaluate(DRESS, { edit: String(edit), mode }); },
     async reload() { const u = new URL(page.url()); u.searchParams.delete('fresh'); u.searchParams.delete('mode'); await page.goto(String(u)); await page.waitForFunction(() => globalThis.__vr?.cur && !__vr.switching, null, { timeout: 90000 }); await c.up(); await page.evaluate(() => __street.run(.5)); },
     async shot(n) { if (a.shots) await g.shot(join(resolve(ROOT, a.shots), `${name}-${n}-${a.lang || 'zh'}${a.view ? '-' + a.view : ''}.jpg`)); },

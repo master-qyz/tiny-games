@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Kit, box, taper, soft, cyl, ring, sphere, lathe, extrude, starPts, tube, horn, torus, capsule, deform, hexa, cachedGeo } from './kit.js';
 import { makeRng } from '../core/util.js';
+import { whole } from './gpt/index.js';
 
 const PI = Math.PI, H = PI / 2, NOE = { ao: 0 }, INK = '#2a1d1a', CREAM = '#fff3d8', GOLD = '#ffc23a', RED = '#d3301c', WOOD = '#8a5232', DWOOD = '#5a3222';
 
@@ -84,5 +85,5 @@ function cannon(k) {
 }
 const MAKE = { pot, parrot, cannon };
 /** 一件老物件的几何（缓存、共享）。还没做的 id 给铜锅顶着，不让游戏停下来 */
-export const relicGeo = (id) => cachedGeo('relic_' + (MAKE[id] ? id : 'pot'), (k) => (MAKE[id] || pot)(k));
+export const relicGeo = (id) => whole(id) || cachedGeo('relic_' + (MAKE[id] ? id : 'pot'), (k) => (MAKE[id] || pot)(k));
 export const RELIC_MADE = Object.keys(MAKE);

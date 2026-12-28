@@ -1,12 +1,25 @@
 // 深夜面馆：全街第一家亮灯。敞口灶台、布帘、纸灯笼；三级时屋顶顶着一只 2.4 米的大面碗，筷子一下一下夹面。
 import { THREE, CELL, LY, box, cyl, ring, sphere, lathe, torus, quad, PI, H, INK, CREAM, RED, STEEL, WOOD2, DWOOD, LEAF, LEAF2, text, lines, win, lights, awning, shutter, nameBoard, ac, pipe, antenna, lantern, table, stool, bowl, cornice, flat, shell, derelict, worksite, L, EN } from '../kit.js';
 import { FIXED, SHOP_AT } from '../../data/town.js';
+import { into, geoOf } from '../../art/gpt/index.js';
+import { castHexa } from '../kit.js';
 
 const W = 4.8, HT = 5.7, H1 = 2.95, AT = SHOP_AT.noodle, seat = (n) => { const [x, z] = FIXED['noodle' + n].at; return [x - AT.at[0], z - AT.at[1]]; }, NO = { cast: false, ao: 0 };
 const WORDS = L(['热', '汤', '好', '面'], ['HOT', 'SOUP', 'GOOD', 'NOODLES']); // 布帘四片
 export default {
   id: 'noodle',
   build(c, lv, { wreck } = {}) {
+    if (lv > 0 && geoOf('shop_noodle')) {
+      into(c, 'shop_noodle', { cast: false }); for (let i = 1; i <= lv; i++) into(c, 'shop_noodle', { node: 'lv' + i, cast: false });
+      const b = [[-W / 2, H1, 0], [W / 2, H1, 0], [-W / 2, H1, -5.6], [W / 2, H1, -5.6], [-W / 2, HT + .4, 0], [W / 2, HT + .4, 0], [-W / 2, HT + .4, -5.6], [W / 2, HT + .4, -5.6]]; castHexa(c, b); castHexa(c, b.map(([x, y, z]) => [x, y > H1 ? H1 : 0, z ? z : -2.6])); // 一栋楼只拿两只盒子投影
+      for (const x of [-1.5, 0, 1.5]) win(c, x, 4.45, 0.95, 1.05, { kind: lv > 1 ? lights(c) : x === 0 ? 'lit' : 'dark', shutter: '#3f8078', pot: lv > 1 ? RED : null });
+      nameBoard(c, 'noodle', 3.3, 0.6, '#c5341f', '#ffeec6', { y: 3.45, z: 0.36 }, { frame: CREAM, size: 0.74, sp: 0.5 }); // 图上腰线凸出来 0.2 米，招牌挂在它前面
+      lantern(c, 2.12, 2.25, 0.5, 1.05); if (lv > 1) { lantern(c, -2.12, 2.25, 0.5, 1.05); awning(c, 0, H1 + 0.16, 0.12, W - 0.3, 1.1, '#e2492c', CREAM, { drop: 0.42 }); }
+      for (const n of lv > 1 ? [1, 2, 3, 4, 5, 6] : [1, 3]) { const [x, z] = seat(n); table(c, x, z, { w: 0.68, h: 0.66 }); for (const s of [1, -1]) stool(c, x + s * 0.53, z, RED, 0.42); bowl(c, x - 0.17, 0.66, z + 0.08, 1.05); if (n % 3) bowl(c, x + 0.17, 0.66, z - 0.08, 1.05, '#d84a30'); }
+      if (lv < 3) { c.add(cyl(0.3, 0.34, 0.42, 16, 0.02), STEEL, 'metal', { x: -1.62, y: 1.18, z: -0.3 }); c.add(cyl(0.31, 0.31, 0.02, 16, 0), '#f0dfb2', 'satin', { x: -1.62, y: 1.38, z: -0.3, ...NO }); antenna(c, 1.4, HT, -2, 1.5); } // 大铜锅来之前先用钢桶煮
+      if (lv > 1) c.at({ x: 2.05, z: 1.15, ry: -0.25 }, () => { for (const s of [1, -1]) c.add(box(0.6, 0.92, 0.04, 0.01), WOOD2, 'satin', { y: 0.47, z: s * 0.13, rx: -s * 0.16 }); c.face('menu', 0.5, 0.74, (g, w, h) => { g.fillStyle = '#2f3b38'; g.fillRect(0, 0, w, h); lines(g, L(['今日', '面'], ['TODAY', 'noodles']), w / 2, h * 0.36, w - 0.06, L(0.19, 0.15), '#fff3d8', 1.15); g.strokeStyle = '#ffd98a'; g.lineWidth = 0.014; g.beginPath(); g.arc(w / 2, h * 0.7, 0.13, 0, Math.PI); g.closePath(); g.stroke(); for (const x of [-0.05, 0, 0.05]) { g.beginPath(); g.moveTo(w / 2 + x, h * 0.66); g.quadraticCurveTo(w / 2 + x + 0.03, h * 0.61, w / 2 + x, h * 0.57); g.stroke(); } }, { y: 0.49, z: 0.158, rx: -0.16 }, 0.12, 2); }); // 带字的小黑板留着初稿的
+      return;
+    }
     const on = lv > 0, wall = on ? '#f0d5a2' : '#a99f8d'; shell(c, W, HT, wall, LY.stucco, { open: on ? 2.6 : 0, h1: H1, inner: '#f0b974' });
     if (on) {
       c.cell(CELL.shop(2), 3.6, 1.25, '#fff', [0.6, 0, 0.55], { y: 1.95, z: -2.57 }); // 里墙的碗架
@@ -36,7 +49,7 @@ export default {
   },
   /** 光晕和热气，局部坐标 */
   glow: (lv) => (lv ? [{ x: 2.12, y: 2.25, z: 0.6, color: '#ff8a4a', r: 1.1 }, { x: 0, y: 1.6, z: 0.4, color: '#ffb866', r: 2.2, pool: 2.6 }, { x: -1.4, y: 1.75, z: -0.4, steam: 0.55 }, ...(lv > 1 ? [{ x: -2.12, y: 2.25, z: 0.6, color: '#ff8a4a', r: 1.1 }] : []), ...(lv > 2 ? [-0.45, 0.1, 0.6].map((x) => ({ x, y: HT + 2.2, z: -0.95, steam: 0.9 })) : [])] : []),
-  movers: (lv) => (lv > 2 ? [{ relic: 'pot', at: [-1.35, 1.04, -0.55], s: 0.92 }, { // 筷子：慢慢举起来，夹一下，放回去
+  movers: (lv) => (lv > 2 ? [{ relic: 'pot', at: geoOf('shop_noodle') ? [-1.67, 1.03, -0.17] : [-1.35, 1.04, -0.55], s: geoOf('shop_noodle') ? 0.8 : 0.92 }, { // 筷子：慢慢举起来，夹一下，放回去
     key: 'chopsticks', at: [0.45, HT + 2.05, -1.05], make: (k) => { for (const s of [-1, 1]) k.add(cyl(0.035, 0.055, 2.5, 7, 0), '#8a3a22', 'gloss', { x: 0.85, z: s * 0.09, y: 0.62, rz: -0.95 }); for (let i = 0; i < 3; i++) k.add(torus(0.12, 0.035, 5, 12), '#ffe6a8', 'satin', { x: -0.14 + i * 0.03, y: -0.2 - i * 0.05, rx: i * 0.7, ry: i }); },
     tick: (m, t) => { const u = (t % 5) / 5, k = u < 0.3 ? Math.sin((u / 0.3) * Math.PI * 0.5) : u < 0.55 ? 1 : Math.max(0, 1 - (u - 0.55) / 0.3); m.position.y = HT + 2.05 + k * 0.45; m.rotation.z = k * 0.16; m.rotation.y = 0.4 + Math.sin(t * 0.7) * 0.06; } }] : []),
 };

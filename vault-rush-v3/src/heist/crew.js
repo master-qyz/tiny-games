@@ -1,18 +1,18 @@
 // 伙计：兔子(钞票)、棕熊(金条/钱袋/玩家掉的货)、浣熊(保管箱)。自动取货 → 回车尾卸货 → 循环。黑客、车神不进门。
 // 这里管走路、害怕、被哨子叫、断路后等着、被掀翻；挑活、干活、卸货在 crewJobs.js。
 // 一个伙计 w：state idle 找活 · go 去 · work 干 · home 回车尾 · unload 卸 · back 空手回等候点 · wait 出不去，抱着货在卷闸里侧挥手 · post 站在指定的点上
-//   · scout 去翻一间 · dash 冲向保安 · hug 抱着腿 · crouch 蹲着喘气。scare（抱头）、fall（趴着）叠在上面，过完接着原来的事
+//   · scout 去翻一间 · dash 冲向保安 · hug 抱着腿 · crouch 蹲着喘气 · decoy 穿着红帽衫满场跑，引开保安 · dive 钻回车里（平时不下车的那两位）。scare（抱头）、fall（趴着）叠在上面，过完接着原来的事
 // 别的插件只从 S.api.crew 进来（见 api，由 mods/skill/count.js 登记：伙计比插件先建好）。任何时候都不会丢下他们：开走时在哪都一起上车
 import * as THREE from 'three';
 import { L } from '../i18n.js';
 import { CREW } from '../data/kit.js';
-import { MATE } from '../data/tune.js';
+import { KIT, MATE } from '../data/tune.js';
 import { createCharacter } from '../art/characters.js';
 import { moveAgent, lean } from './guards.js';
-import { pick, claim, free, work, unload, carry, board, LINES } from './crewJobs.js';
+import { pick, claim, free, work, unload, carry, board, spill, LINES } from './crewJobs.js';
 
-const _a = new THREE.Vector3(), BODYS = { rabbit: 'runner', bear: 'muscle', raccoon: 'smith' }; // 伙计 → 人物模型
-const BUSY = new Set(['dash', 'hug', 'crouch', 'scout']); // 这几件事不会被别的叫走
+const _a = new THREE.Vector3(), BODYS = { rabbit: 'runner', bear: 'muscle', raccoon: 'smith', hacker: 'hacker', driver: 'driver' }; // 伙计 → 人物模型
+const BUSY = new Set(['dash', 'hug', 'crouch', 'scout', 'decoy', 'dive']); // 这几件事不会被别的叫走
 
 export class Crew {
   constructor(S) {
@@ -23,16 +23,20 @@ export class Crew {
    * S.api.crew：list 全部伙计 · brave 可写，真 = 谁都不怕 · late(x,z) 可写，返回真 = 那处货留到最后拿
    * focus(x,z,sec) 都来搬这一片，那里没货就走过去站住，返回去了几个 · scout(door) 离得最近的一个冲进那间翻开，返回他 · hug(保安们,sec) 一人抱一条腿，返回抱上几个
    * recall() 都回车尾 · knock(x,z,r,sec) 掀翻 r 米内的 · hop(w) 原地蹦一下
+   * guest(id, lv) 平时不下车的也造一个，藏在车里 · decoy(w, sec) 撒手扔货，满场跑 sec 秒，跑完蹲着喘气（不下车的那位钻回去），已经在跑就续上
    */
   api() {
     const C = this; return {
       get list() { return C.list; }, get brave() { return C.brave; }, set brave(v) { C.brave = !!v; }, get late() { return C.late; }, set late(f) { C.late = f; },
       focus: (x, z, sec) => C.focus(x, z, sec), scout: (d) => C.scout(d), hug: (list, sec) => C.hug(list, sec), recall: () => C.recall(), knock: (x, z, r, sec) => C.knock(x, z, r, sec), hop: (w) => C.hop(w),
+      guest: (id, lv) => C._add(id, lv, true), decoy: (w, sec) => C.decoy(w, sec),
     };
   }
-  _add(id, lv) {
-    const S = this.S, M = MATE[id], i = lv - 1, ch = lean(S, () => createCharacter({ kind: BODYS[id] || 'runner', seed: 3 })), k = this.list.length, x = S.grid.van.x + 2.6 + (k % 2) * 0.9, z = S.grid.van.rear + 0.6 + Math.floor(k / 2) * 0.9; S.scene.add(ch.root);
-    this.list.push({ id, by: 'crew:' + id, lv, ch, x, z, vx: 0, vz: 0, y: 0, yaw: 0, state: 'idle', t: 0.4 + k * 0.35, bag: [], hold: [], cap: (M.cap || M.gold)[i], sacks: M.sack?.[i] ?? 0, step: M.step ?? 0, sec: M.sec?.[i] ?? 0, speed: M.speed * (1 + MATE.lvSpeed * i), scare: 0, calm: 0, fall: 0, hopV: 0, path: null, stuck: 0, focus: null, home: { x, z } });
+  /** 等候点在车尾左边：右边停拖斗。guest = 不下车的那位，先藏着 */
+  _add(id, lv, guest = false) {
+    const S = this.S, M = guest ? {} : MATE[id], i = lv - 1, ch = lean(S, () => createCharacter({ kind: BODYS[id] || 'runner', seed: 3 })), k = this.list.length, x = S.grid.van.x - 2.6 - (k % 2) * 0.9, z = S.grid.van.rear + 0.6 + Math.floor(k / 2) * 0.9; S.scene.add(ch.root);
+    this.list.push({ id, by: 'crew:' + id, lv, ch, x, z, vx: 0, vz: 0, y: 0, yaw: 0, state: 'idle', t: 0.4 + k * 0.35, bag: [], hold: [], cap: (M.cap || M.gold || [0, 0, 0])[i], sacks: M.sack?.[i] ?? 0, step: M.step ?? 0, sec: M.sec?.[i] ?? 0, speed: (M.speed || MATE.rabbit.speed) * (1 + MATE.lvSpeed * i), scare: 0, calm: 0, fall: 0, hopV: 0, path: null, stuck: 0, focus: null, home: { x, z }, guest, in: guest });
+    if (guest) ch.root.visible = false; return this.list[k];
   }
   /** 从车尾量出去的距离场，走不到的地方是无穷大。墙和门一变就重新铺（S.refreshPaths 清掉） */
   field() { const S = this.S; if (!S.vanField) S.vanField = S.grid.distField(S.grid.van.x, S.grid.van.rear + 1.4, 0.42); return S.vanField; }
@@ -57,6 +61,12 @@ export class Crew {
   }
   /** 被爆炸掀翻：趴一会儿，货不撒 */
   knock(x, z, r, sec = MATE.fall) { let n = 0; for (const w of this._live()) if (Math.hypot(w.x - x, w.z - z) < r) { if (w.state === 'hug') this._let(w); w.fall = sec; w.vx = w.vz = 0; n++; } return n; }
+  /** 引开保安：手上、背上的全撒在地上，绕着圈跑。返回他 */
+  decoy(w, sec) {
+    if (!w || w.fall > 0) return null; const S = this.S; if (w.state === 'decoy') { w.t = Math.max(w.t, sec); return w; } if (w.state === 'hug') this._let(w);
+    if (w.in) { if (!w.guest || w.gone) return null; w.in = false; w.ch.root.visible = true; w.x = S.grid.van.x - 0.6; w.z = S.grid.van.rear + 0.7; w.hopV = 4.6; }
+    this._drop(w); w.focus = null; w.g = w.door = null; w.scare = 0; spill(this, w); w.state = 'decoy'; w.t = sec; w.next = 0; w.trip = 0; return w;
+  }
   hop(w) { if (w.y <= 0 && w.hopV <= 0) w.hopV = 4.2; }
   scare(w, t = MATE.scareT) { if (w.scare > 0 || this.brave) return; w.scare = t; this.float(w, L('别打我！', "Don't hit me!"), 0.8); }
 
@@ -65,19 +75,20 @@ export class Crew {
   say(w) { const R = this.S.rng; if (R() < 0.2) this.float(w, LINES[w.id][Math.floor(R() * 3)], 0.62); }
   fullUp(w) { if (w.told) return; w.told = true; this.float(w, L('车满了！', "Van's full!")); }
   _go(w, x, z, state) { w.path = this.S.grid.path(w.x, w.z, x, z); w.pi = 1; w.state = state; w.stuck = 0; w.ghost = false; if (!w.path) { w.state = 'idle'; w.t = MATE.wait; } return !!w.path; }
-  _home(w) { const V = this.S.grid.van, R = this.S.rng; if (!this._go(w, V.x + (R() - 0.5) * 2, V.rear + 1.2 + R() * 0.8, 'home')) this._wait(w); }
+  /** 回车尾。车厢满了、拖斗还有空，就去拖斗那头卸 */
+  _home(w) { const D = this.S.van, V = this.S.grid.van, R = this.S.rng, T = D.trailer, q = T && D.cap - D.used < 1 && T.cap - T.used >= 1 ? T : V; w.dock = q === T ? T : null; if (!this._go(w, q.x + (R() - 0.5) * (w.dock ? 1.2 : 2), V.rear + 1.2 + R() * 0.8, 'home')) this._wait(w); }
   /** 镜头里看得见他吗（看得见就不许瞬移） */
   _seen(w) { if (this.open(w.x, w.z) === false) return false; _a.set(w.x, 0.8, w.z).project(this.S.camera); return Math.abs(_a.x) < 1.08 && Math.abs(_a.y) < 1.12 && _a.z < 1; }
   /** 沿折线走一步，返回 true 表示到了。卡住：先穿过推车，再重新找路，最后没人看着时挪过去 */
   _walk(w, dt) {
     const p = w.path?.[w.pi]; if (!p) return true; const S = this.S, last = w.pi === w.path.length - 1, load = w.bag.length + w.hold.length * 3;
-    const d = moveAgent(S, w, p.x, p.z, (w.speed * S.mult.get('crew') * (w.focus ? MATE.focus.speed : 1) * (w.state === 'scout' ? 1.5 : 1)) / (1 + load * 0.012), dt);
+    const d = moveAgent(S, w, p.x, p.z, w.state === 'decoy' ? KIT.hoodie.run : (w.speed * S.mult.get('crew') * (w.focus ? MATE.focus.speed : 1) * (w.state === 'scout' ? 1.5 : 1)) / (1 + load * 0.012), dt);
     if (d < (last ? 0.55 : 0.4)) w.pi++; if (w.moved < 0.5) { if ((w.stuck += dt) > MATE.stuck) w.ghost = true; } else w.stuck = Math.max(0, w.stuck - dt);
     if (w.stuck > 4) { const q = w.path[w.path.length - 1]; if (!this._seen(w)) { w.x = p.x; w.z = p.z; w.stuck = 0; if (last) { w.x = q.x; w.z = q.z; } } else { const f = S.grid.path(w.x, w.z, q.x, q.z); w.stuck = 1; if (f) { w.path = f; w.pi = 1; } else { this._lost(w); return false; } } }
     return !w.path?.[w.pi];
   }
   /** 走着走着路断了 */
-  _lost(w) { free(w); if (w.state === 'scout') w.door = null; if (w.bag.length + w.hold.length) this._home(w); else { w.path = null; w.state = 'idle'; w.t = 0.6; } }
+  _lost(w) { if (w.state === 'decoy') { w.path = null; w.stuck = 0; return; } free(w); if (w.state === 'scout') w.door = null; if (w.bag.length + w.hold.length) this._home(w); else { w.path = null; w.state = 'idle'; w.t = 0.6; } }
   /** 回不到车尾：抱着货到卷闸里侧挥手等着，不接新活。每秒多看一眼路通了没有 */
   _wait(w) {
     const S = this.S, C = this.shut; w.t = MATE.wait; w.state = 'wait'; w.path = null; if (!C) return;
@@ -107,6 +118,8 @@ export class Crew {
         case 'scout': still = false; this._scout(w, dt); break;
         case 'dash': still = false; this._dash(w, dt); break;
         case 'hug': this._hug(w, dt); act = 'grab'; break;
+        case 'decoy': still = false; act = 'wave'; this._decoy(w, dt); break;
+        case 'dive': still = false; if (this._walk(w, dt)) { w.in = true; w.path = null; w.ch.root.visible = false; S.audio.play('board', { vol: 0.5 }); } break;
         case 'crouch': w.vx = w.vz = 0; if ((w.t -= dt) <= 0) { w.state = 'idle'; w.t = 0; } this._pose(w, dt, 0, 'none', 'scared'); continue;
         default:
       }
@@ -118,7 +131,7 @@ export class Crew {
     w.ch.animate(dt, { speed, carry: how ? 'none' : c, action, stun: how === 'stun', scared: how === 'scared', lean: 0 }); carry(this, w);
   }
   _idle(w) {
-    const S = this.S, n = w.bag.length + w.hold.length;
+    const S = this.S, n = w.bag.length + w.hold.length; if (w.guest) { if (!this._go(w, S.grid.van.x, S.grid.van.rear + 0.5, 'dive')) w.t = 0.8; return; } // 不下车的那位：跑完就钻回去
     if (w.stuffed && w.bag.length) { if (!S.van.accepts(w.bag[0], w.bag.slice(1))) { w.t = 2; return; } w.stuffed = false; this._home(w); return; } // 抱着卸不掉的货等在车旁
     const j = pick(this, w); if (j) { w.first = false; const q = claim(this, w, j); this._go(w, q.x, q.z, 'go'); if (w.state === 'idle') free(w); return; }
     if (n) { this._home(w); return; }
@@ -140,9 +153,20 @@ export class Crew {
     if (u < 1) return; w.y = 0; if (g.stun > 0 || !S.guards.pin(g, w.hugT, w.by)) { this._let(w); return; } w.state = 'hug'; w.t = w.hugT; this.float(w, L('抱住了！', 'Got him!'), 0.9); S.audio.play('land', { vol: 0.5 });
   }
   _hug(w, dt) { const g = w.g; w.vx = w.vz = 0; w.x = g.x + Math.sin(g.yaw + 2.2) * 0.42; w.z = g.z + Math.cos(g.yaw + 2.2) * 0.42; w.yaw = Math.atan2(g.x - w.x, g.z - w.z); if ((w.t -= dt) <= 0 || g.state !== 'pin') this._let(w); }
+  /** 满场绕着跑：挑一处离保安远、和你岔开的地方，到了再挑下一处。被追上只是绊一跤，不抓他 */
+  _decoy(w, dt) {
+    const S = this.S, R = S.rng, H = KIT.hoodie; w.trip = Math.max(0, w.trip - dt); if ((w.t -= dt) <= 0) { w.state = 'crouch'; w.t = MATE.crouch; w.path = null; w.vx = w.vz = 0; return; }
+    if (w.trip <= 0 && S.guards.near(w.x, w.z, H.tripR)) { w.trip = H.tripT; w.fall = MATE.fall; S.audio.play('land', { vol: 0.5 }); S.fx.emit('dust', _a.set(w.x, 0.2, w.z), 6, { speed: 1.5 }); return; }
+    if (w.path && !this._walk(w, dt)) return; if ((w.next -= dt) > 0 && w.path) return; w.next = 0.25;
+    const P = S.player.pos, f = this.field(); let b = null, bs = -1e9, a0 = R() * 6.28; for (let i = 0; i < 12; i++) {
+      const a = a0 + (i / 12) * 6.28, r = 3 + (i % 3) * 2, x = w.x + Math.sin(a) * r, z = w.z + Math.cos(a) * r; if (S.grid.dist(f, x, z) === Infinity || !this.open(x, z)) continue;
+      let s = Math.min(6, Math.hypot(x - P.x, z - P.z)) * 0.6 - Math.abs(Math.atan2(Math.sin(a - w.yaw), Math.cos(a - w.yaw))) * 0.8 + (S.grid.los(w.x, w.z, x, z, 0.36) ? 1.5 : 0); for (const g of S.guards.list) if (!(g.stun > 0)) s += Math.min(0, Math.hypot(x - g.x, z - g.z) - 5) * 1.2; if (s > bs) { bs = s; b = { x, z }; }
+    }
+    if (b) this._go(w, b.x, b.z, 'decoy'); if (w.state !== 'decoy') { w.state = 'decoy'; w.path = null; }
+  }
   /** 松手，蹲着喘两秒 */
   _let(w) { w.g = null; w.state = 'crouch'; w.t = MATE.crouch; const p = _a.set(w.x, 0, w.z); this.S.grid.resolve(p, 0.36, { skip: 'door' }); w.x = p.x; w.z = p.z; }
 
   /** 撤离：所有人抱着手里的货跳上车（照样受车位和换货规则限制）。在哪都带走，从不丢下。返回多带上车的净值 */
-  board() { let sum = 0; for (const w of this.list) if (!w.in) { w.in = true; w.ch.root.visible = false; sum += board(this, w); } return sum; }
+  board() { let sum = 0; for (const w of this.list) { w.gone = true; if (w.in) continue; w.in = true; w.ch.root.visible = false; sum += board(this, w); } return sum; }
 }

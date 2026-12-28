@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Kit, box, soft, taper, cyl, sphere, extrude, tube, torus, arcPts, cachedGeo } from './kit.js';
 import { toyMat } from './materials.js';
+import { model, whole } from './gpt/index.js';
 
 /**
  * w 宽 h 高（耳尖 ear）d 凸出墙面；chin 下巴顶面的高（那一件就搁在这上面）；hinge 头盖的转轴 [y, z]；lift 掀开几度；
@@ -60,14 +61,15 @@ export function catDoor({ awake = false } = {}) {
   const root = new THREE.Group(), o = { root, awake, tip: null }, lamp = toyMat.clone(); root.name = 'catdoor'; lamp.userData = {}; lamp.glow.value = 0;
   const lid = new THREE.Group(), eye = new THREE.Mesh(cachedGeo('catdoor:eye', eyeGeo), lamp); eye.name = 'catdoor:eye'; eye.visible = false; eye.userData.solo = true; root.add(lid); lid.position.set(0, ...C.hinge); eye.position.set(0, -C.hinge[0], -C.hinge[1]); lid.add(eye);
   /** 眼睛亮几成：0 合着（看不见），1 睁圆了亮着，再大泛光。squint 眯起来几成 */
-  o.eyes = (k, squint = 0) => { eye.visible = k > 0.01; lamp.glow.value = k; const s = Math.max(0.06, (1 - squint) * Math.min(1, k * 1.6)); eye.scale.y = s; eye.position.y = -C.hinge[0] + C.eye[1] * (1 - s); };
+  o.eyes = (k, squint = 0) => { eye.visible = k > 0.01; if (o.gpt) o.gpt.nodes.eyeL.visible = o.gpt.nodes.eyeR.visible = k <= 0.01; lamp.glow.value = k; const s = Math.max(0.06, (1 - squint) * Math.min(1, k * 1.6)); eye.scale.y = s; eye.position.y = -C.hinge[0] + C.eye[1] * (1 - s); };
   /** 平日敲一下：眨一下眼。t 0→1 */
   o.blink = (t) => { const k = t <= 0 || t >= 1 ? 0 : Math.min(1, Math.sin(t * PI) * 1.5); o.eyes(k * 0.9); };
+  const G = model('catdoor'); if (G && !awake) { const m = new THREE.Mesh(whole('catdoor'), toyMat); m.castShadow = m.receiveShadow = true; m.name = 'catdoor:asleep'; root.add(m); o.dispose = () => { root.removeFromParent(); lamp.dispose(); }; return o; }
   if (!awake) { root.add(part('asleep', (k) => { jawGeo(k); headGeo(k); })); o.dispose = () => { root.removeFromParent(); lamp.dispose(); }; return o; }
-  const cap = part('head', headGeo), jaw = part('jaw', jawGeo), red = new THREE.Mesh(tongueGeo(), toyMat), path = new THREE.CatmullRomCurve3(LINE, false, 'centripetal'), tip = new THREE.Object3D(), A = red.geometry.attributes; cap.position.copy(eye.position); lid.add(cap); root.add(jaw, red, tip); red.name = 'catdoor:tongue'; red.castShadow = red.receiveShadow = true; red.userData.solo = true; red.visible = false; path.arcLengthDivisions = 60;
+  const cap = part('head', headGeo), jaw = part('jaw', jawGeo), red = new THREE.Mesh(tongueGeo(), toyMat), path = new THREE.CatmullRomCurve3(LINE, false, 'centripetal'), tip = new THREE.Object3D(), A = red.geometry.attributes; cap.position.copy(eye.position); if (G) { const g = G.nodes, off = (m) => { m.geometry = new THREE.BufferGeometry(); m.visible = false; }; g.upper.position.y -= C.hinge[0]; g.upper.position.z -= C.hinge[1]; lid.add(g.upper); root.add(g.jaw); if (g.body) root.add(g.body); g.tongue.visible = false; o.gpt = G; root.add(red, tip); } else { lid.add(cap); root.add(jaw, red, tip); } red.name = 'catdoor:tongue'; red.castShadow = red.receiveShadow = true; red.userData.solo = true; red.visible = false; path.arcLengthDivisions = 60;
   let up = 0, out = -1; tip.position.set(0, ...C.tip); o.tip = tip; red.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.3, 1.1), 1.4);
   /** 掀开几成 0–1（可以稍微过头，弹一下） */
-  o.open = (u) => { up = u; lid.rotation.x = (-u * C.lift * PI) / 180; };
+  o.open = (u) => { up = u; if (o.gpt) o.gpt.nodes.tongue.visible = u < 0.02 && out <= 0.01; lid.rotation.x = (-u * C.lift * PI) / 180; };
   /** 舌头伸出来几成 */
   o.tongue = (u) => { if (u === out) return; out = u; red.visible = u > 0.01; tongueShape(path, u, A.position, A.normal); };
   /** 咕噜咕噜：整张脸抖 a（0–1） */

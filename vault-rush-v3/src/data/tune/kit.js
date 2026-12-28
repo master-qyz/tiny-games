@@ -2,9 +2,9 @@
 export const KIT = {
   cells:[3,4,5], more:1, max:6,          // 开局 / 储蓄银行开了 / 珠宝交易行开了 的格数；洗衣店二级多几格；封顶
   signAt:3, sets:3, nameMax:[8,16],      // 同色满几格亮招牌；存几套；名字最长 中文字/英文字母
-  jack:{ speed:1.3 },                    // 推任何大件的速度倍数
-  trailer:{ slots:2, hurt:1.2, save:.35, inv:1.5 }, // 总车位倍数；挨撞倍数；挡完最后一下剩几成车况；之后几秒不再挨
-  twin:{ lines:2, cutR:.8, cutT:1.2 },   // 几根缆；保安离缆多近、站多久会割断（米、秒）
+  jack:{ speed:1.3, seat:.35, v:3.6, atm:.82, safe:.82, piano:1.05, narrow:1.7, front:60, hit:1.5, stun:3.2, boxK:1.25 }, // 推任何大件的速度倍数；支车几秒；手推车多快；三样的半径；多窄过不去；正面多少度内（一边）、多快能把扑过来的撞开、躺几秒；整只保险柜按里面那件的几倍算底价
+  trailer:{ slots:2, hurt:1.2, save:.35, inv:1.5, back:8, dmg:3, slow:.35 }, // 总车位倍数；挨撞倍数；挡完最后一下剩几成车况；之后几秒不再挨；脱钩砸身后几米内的警车、几点伤；慢动作几秒
+  twin:{ lines:2, cutR:.8, cutT:1.2, see:5, again:4 },   // 几根缆；保安离缆多近、割多久会断（米、秒）；多远的缆绳会被盯上；割断以后几秒内不再去割
   vacuum:{ r:1.6, rate:14, brick:2, sec:1 }, // 吸的半径（米）、每秒几捆、几捆压一块砖、每处早到几秒
   mitts:{ range:9, slow:.85, bars:4, cash:8, toss:4, tossT:.9, catchR:1.0, dropCut:.08, holdT:.25, jewels:3, again:1.2, wall:.5, spread:1.2, stunBag:3, stunCash:1.5 }, // 最远（米）；拿货速度；一次扔几根金条、几捆钞票；镇店货抛多远、飞几秒；接住半径；落地掉成色；按多久才算蓄力；一包最多几件小件；接住后隔几秒才能再抛；落点离墙多远；整包没进散多开；砸晕保安：袋子和金条、钞票包
   score:{ step:.06, max:.30, bounce:2 }, // 每连中一次加多少、封顶；蹦床弹进算几次
@@ -12,9 +12,10 @@ export const KIT = {
   tray:{ stack:2.2, sway:.7, tall:20, cam:1.08 }, strap:{ min:4, hold:.5, sway:1.15, cut:.15, cutT:.20, stun:4 }, // 至少几根才能捆；捆几秒；更晃；摔了画掉多少、镇店货掉多少；塔砸晕保安几秒
   skates:{ speed:1.35, glide:6, sway:1.35, bump:5, brake:.55 }, // 速度；松手滑几米；晃；撞墙多快算一声响（米/秒）
   hammer:{ wind:.45, sec:5, cut:.65, doors:6, caseR:2.5 }, dyna:{ n:2, fuse:2.5, sec:9, r:1.6, stunR:4, stun:3, hole:2, hurtR:2.5, fall:.8 }, // 举锤几秒；一锤扣几秒；一锤开几格箱子；展柜多近一起碎 | 几发；引信；扣几秒；贴墙多近算贴上；晕多远几秒；洞宽；多近会把自己人掀翻、趴几秒
-  cape:{ r:8, wind:.35, lock:.6, cd:10, stun:3, side:1.2 }, hoodie:{ sec:6 },
-  paws:{ swap:1.6, delay:4 }, steth:{ listen:1, pins:1, icons:3, r:8 }, uniform:{ blown:10, near:1.2 },
-  roadster:{ slots:.55, top:1.12, hurt:.8 }, loupe:{ n:3 },
+  cape:{ r:8, wind:.35, lock:.6, cd:10, stun:3, side:1.2, dash:7.5, near:.95, rush:1.4, carry:1 }, // 多远的都引；举多久；定住多久；冷却；冲过头摔几秒；红布点离人多远；冲多快、离布多近算冲过、最多冲几秒；抱着货一晚能甩几次
+  hoodie:{ sec:6, run:5.2, tripR:1, tripT:2.2 },   // 引几秒；跑多快；多近被绊一跤、多久才会再绊
+  paws:{ swap:1.6, delay:4, n:1, step:.15 }, steth:{ listen:1, pins:1, icons:3, r:8, reach:1.9, hear:2.6, duck:.4 }, uniform:{ blown:10, near:1.2 }, // 换货几秒、垫子撑几秒、几只沙袋、脚步几成响 | 听几秒、少几个销、几样、多近的响声听不清、离门多远能听；停下来几秒内还记得听到哪；听的时候场里几成响
+  roadster:{ slots:.55, top:1.12, hurt:.8 }, loupe:{ n:3, rooms:2, see:3 },      // 几处真品、至少分在几间、几米内有闪光声
   whistle:{ door:2.2, pile:3, area:4, focus:20, speed:1.2, cd:3, chase:10, hug:4 },
   flash:{ r:6, stun:4, cams:5, n:1 },
 };
@@ -39,13 +40,13 @@ export const MATE = {
   scareR:1.7, scareT:3.5, calm:9, stuck:1.2, wait:1.5, united:1.2,
   small:5, late:8, fall:.8, crouch:2, dash:[12,1,2],           // 棕熊一趟捡几件零碎；留给玩家的真品排后多少米；被掀翻趴几秒；抱完腿蹲几秒；抱腿冲过去：几米以内、几秒、更远几秒
   focus:{ gold:2, cash:5, sack:1, speed:1.2, r:4 } };           // 哨子叫来搬一片时：别人搬几根金条、棕熊抱几捆钞票、浣熊扛几袋、快多少、多大一片
-/** 三块招牌：空心球的货占几成车位；一口气至少几件、几件放彩纸；趁乱快多少、几秒 */
-export const SIGN = { net:{ slots:.6 }, breath:{ need:8, party:20 }, chaos:{ k:1.3, sec:8 } };
+/** 七块招牌（一条心在 MATE）：空心球的货占几成车位；一口气至少几件、几件放彩纸；趁乱快多少、几秒；喝彩几秒；少而精卷画几秒（占背包几格是 LOOT.painting.roll）；让一让多快就能撞翻保安、躺几秒 */
+export const SIGN = { net:{ slots:.6 }, breath:{ need:8, party:20 }, chaos:{ k:1.3, sec:8 }, ole:{ sec:10 }, few:{ roll:.6 }, through:{ v:1, stun:4.5 } };
 export const SKILL = { slide:{ need:400, n:10, r:2.6, v:4, t:.45, up:.5 }, brick:{ need:120, v:14, stun:3 },
   bank:{ need:40 }, spree:{ need:40, run:2 }, ride:{ need:12, v:3.2, keep:.4, push:4.6, drag:.35, steer:25, stun:4 } };
 export const ROAD = {
   net:{ cloud:5, slip:6 }, breath:{ lat:17, hold:.5, cd:6, lose:.004, dmg:2, back:[4,25] }, chaos:{ back:20, dx:3, dmg:1, every:.5 },
-  ole:{ near:2 }, ghost:{ delay:8 }, few:{ hw:.12, hl:.2, cans:1 }, through:{ dmg:2, self:.5, mass:3.4 },
+  ole:{ near:2, gap:1.8 }, ghost:{ delay:8 }, few:{ hw:.12, hl:.2, cans:1 }, through:{ dmg:2, self:.5, mass:3.4, slow:.12, gap:2.5 },
   united:{ every:6, slip:2.5, range:[6,24] }, horn:{ lead:10 },
   rain:{ grip:.86, slipP:.25 }, market:{ share:.14 }, roadwork:{ share:.14 } };
 export const DEAL = {

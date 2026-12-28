@@ -1,5 +1,6 @@
 // 启动、主循环、场景切换、一单从出发到回街的分流
 import { Engine } from './core/engine.js';
+import { releaseScene } from './core/shadow.js';
 import { Input } from './core/input.js';
 import { UI } from './core/ui.js';
 import { focus } from './core/focus.js';
@@ -135,7 +136,7 @@ class Game {
       await this.ui.wipe(async () => {
         this.warming = true; // 从释放旧场景到预编译完新场景都不渲染，免得把已释放的贴图又传回显存
         this.engine.keepPrograms(); this.cur?.exit?.(); this.audio.stopLoops?.();
-        const K = this.cur?.constructor.keep; if (K && this.name !== name && !K(this.engine)) { this.cur.dispose(); delete this.scenes[this.name]; } // 老街平时留在显存里，低画质下才整个放掉；银行、撤离每次离开自己就清干净了
+        const K = this.cur?.constructor.keep; if (K && this.name !== name) { if (K(this.engine)) releaseScene(this.cur.scene); else { this.cur.dispose(); delete this.scenes[this.name]; } } // 老街的几何和着色器留着，影子和大画布先从显存里放掉，回来自动重传；低画质下整个放掉。银行、撤离每次离开自己就清干净了
         this.ui.hud.replaceChildren(); this.ui.screen.replaceChildren();
         this.input.setLayout(null); this.input.bot = null;
         this.timeScale = 1; this.paused = false; this.engine.trauma = 0;
