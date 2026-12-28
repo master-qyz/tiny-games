@@ -21,8 +21,12 @@ import './hud.css';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, Q = new URLSearchParams(location.search), tick = () => new Promise<void>((r) => setTimeout(r));
 const START = { x: 300, z: -60, yaw: 2.6 }, v3 = () => new THREE.Vector3();
-/** 显卡断过之后重开一页：分数带过去，断得太勤就降画质，再断就不自己刷了 */
-const Lost = { key: 'ride.lost', read(): { n: number; at: number; tally?: object } { try { return JSON.parse(sessionStorage.getItem(this.key) ?? '') as { n: number; at: number }; } catch { return { n: 0, at: 0 }; } }, write(v: object) { try { sessionStorage.setItem(this.key, JSON.stringify(v)); } catch { /* 无痕模式存不了，分数就不带了 */ } } };
+/** 显卡断过之后重开一页：分数带过去，断得太勤就降画质，再断就不自己刷了。嵌在别人的框里、或无痕模式时 sessionStorage 会抛错，改记在 window.name 里，它重开一页也还在 */
+const Lost = {
+  key: 'ride.lost',
+  read(): { n: number; at: number; tally?: object } { const f = (t: string | null) => { try { const o = JSON.parse(t ?? '') as { n?: number; at?: number } | null; return o && typeof o.n === 'number' && typeof o.at === 'number' ? (o as { n: number; at: number }) : null; } catch { return null; } }; let t: string | null = null; try { t = sessionStorage.getItem(this.key); } catch { /* 读不了就看 window.name */ } return f(t) ?? f(window.name.startsWith(this.key) ? window.name.slice(this.key.length) : '') ?? { n: 0, at: 0 }; },
+  write(v: object) { const t = JSON.stringify(v); try { sessionStorage.setItem(this.key, t); } catch { window.name = this.key + t; } },
+};
 /** 稳镜头与静音记在本机：显卡断了重开一页、下回再来，都照旧。没选过稳镜头的，跟着系统的「减少动态效果」 */
 const Prefs = { key: 'ride.set', read(): { steady: boolean; mute: boolean } { let o: { steady?: boolean; mute?: boolean } = {}; try { o = JSON.parse(localStorage.getItem(this.key) ?? '{}') as typeof o; } catch { /* 无痕模式读不了，就当头一回来 */ } return { steady: o?.steady ?? matchMedia('(prefers-reduced-motion: reduce)').matches, mute: !!o?.mute }; }, write(v: { steady?: boolean; mute?: boolean }) { try { localStorage.setItem(this.key, JSON.stringify({ ...JSON.parse(localStorage.getItem(this.key) ?? '{}') as object, ...v })); } catch { /* 存不了就只管这一回 */ } } };
 
@@ -46,7 +50,7 @@ const KEEP: Record<string, number> = { kite: 78, party: 60, sail: 50, dolphin: 2
 
 class Play {
   st!: Stage; ride!: Ride; view!: RideView; cam = new RideCam(); hud!: Hud; paint!: Paint; input!: Input; sound = new Sound(); perf!: Perf; bot: Bot | null = null; live = false; /** 由脚本推帧 */ manual = Q.has('manual'); now = 0; rdt = 0; world!: World;
-  private last = 0; private lost = false; private asp = 0; private sub: Subject = { boat: v3(), head: v3(), tip: v3(), bow: v3(), stern: v3(), port: v3(), star: v3(), fish: false, body: v3(), nose: v3(), tail: v3(), tight: false, aux: v3(), auxR: 0, auxK: 0, extra: [], extraN: 0 }; private inp: RideInput = { steer: 0, hold: false }; private eye!: CamWorld;
+  private last = 0; private lost = false; private asp = 0; private sub: Subject = { boat: v3(), head: v3(), tip: v3(), bow: v3(), stern: v3(), port: v3(), star: v3(), fish: false, body: v3(), nose: v3(), tail: v3(), tight: false, aux: v3(), auxR: 0, auxK: 0, ring: 0, extra: [], extraN: 0 }; private inp: RideInput = { steer: 0, hold: false }; private eye!: CamWorld;
   /** 返回假：载入途中显卡就断了，已经在重开，别再往下走 */
   async start(set: (k: number) => void): Promise<boolean> {
     const canvas = $<HTMLCanvasElement>('gl'); canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.drop(); }); // 载入时最吃内存，手机多半就断在这会儿，所以一拿到画布就盯着
@@ -85,7 +89,7 @@ class Play {
   private shake(k: string, size: number) { const v = ({ ram: 0.9, over: 0.7, slam: 0.45 + size * 0.03, wave: 1, catch: 0.45, toss: 0.5, bump: 0.4, steal: 0.7, land: 0.2, boost: 0.3, whip: 0.25, win: 0.2 } as Record<string, number>)[k]; if (v) this.cam.kick(v); }
   private frame(f: FrameInfo) {
     const st = this.st, s = this.ride.s, b = s.boat, e = st.env.s, b4 = this.sound.a.bands?.(); if (b4) U.uBeat.value.set(b4[0], b4[1], b4[2], b4[3]); this.shoo(b.x, b.z, f.dt); st.world(e, f, this.rdt); this.view.place(s, f); st.crew(f); st.boat.head(this.sub.head); this.subject();
-    this.cam.apply(st.engine.camera, s, this.sub, this.eye, this.rdt); st.fx.setUnit(clamp(s.fish?.draw ?? 1.5, 0.8, 6)); st.fx.update(f); const c = st.engine.camera, d = V.set(0, 0, -1).applyQuaternion(c.quaternion); const far = Math.max(0, c.position.distanceTo(this.sub.boat) - 8); st.engine.setShadowFocus(b.x + d.x * (10 - far * 0.5), 2, b.z + d.z * (10 - far * 0.5), 34 + far);
+    this.cam.touch = this.input.kind === 'touch'; this.cam.apply(st.engine.camera, s, this.sub, this.eye, this.rdt); st.fx.setUnit(clamp(s.fish?.draw ?? 1.5, 0.8, 6)); st.fx.update(f); const c = st.engine.camera, d = V.set(0, 0, -1).applyQuaternion(c.quaternion); const far = Math.max(0, c.position.distanceTo(this.sub.boat) - 8); st.engine.setShadowFocus(b.x + d.x * (10 - far * 0.5), 2, b.z + d.z * (10 - far * 0.5), 34 + far);
   }
   /** 把靠近的路人沿着船到他的方向往外赶。前头是岸就挪到船的另一边去 */
   private shoo(x: number, z: number, dt: number) {
@@ -93,8 +97,8 @@ class Play {
   }
   /** 告诉镜头：船、人、竿、鱼在哪儿，还有哪个次要的点也想照顾到 */
   private subject() {
-    const s = this.ride.s, p = this.sub, st = this.st, b = s.boat, f = s.fish, v = this.view, m = st.boat.marks, a = s.air, c = s.cast; p.boat.set(b.x, st.pose.y - b.hop, b.z); p.bow.copy(m.bow); p.stern.copy(m.stern); p.port.copy(m.portMid); p.star.copy(m.starMid); p.tip.copy(st.tip); p.tight = s.line.mode === 'tight'; p.fish = !!f; if (f) { p.body.copy(v.body); p.nose.copy(v.nose); p.tail.copy(v.tail); } p.extra = v.extra; p.extraN = f ? v.extraN : 0; p.auxR = p.auxK = 0;
-    if (s.phase === 'air' && a?.steal?.go) { const q = a.steal; p.aux.set(q.x, st.seaAt(q.x, q.z) + q.y, q.z); p.auxR = q.draw / 2; p.auxK = 1; } else if (s.phase === 'caught' && a?.steal?.go) { const q = a.steal; p.aux.set(q.x, st.seaAt(q.x, q.z) + q.y, q.z); p.auxR = q.draw / 2; p.auxK = smooth(0, 0.3, s.pt) * smooth(-1.5, 0.5, q.y); /* 虎口夺食：扑了个空的大家伙也拍进来，它扎回水里就不管了 */ } else if (s.phase === 'air' && a && !a.over) { p.aux.set(a.lx, st.seaAt(a.lx, a.lz), a.lz); p.auxK = smooth(0.25, 0.55, a.t / a.dur); }
+    const s = this.ride.s, p = this.sub, st = this.st, b = s.boat, f = s.fish, v = this.view, m = st.boat.marks, a = s.air, c = s.cast; p.boat.set(b.x, st.pose.y - b.hop, b.z); p.bow.copy(m.bow); p.stern.copy(m.stern); p.port.copy(m.portMid); p.star.copy(m.starMid); p.tip.copy(st.tip); p.tight = s.line.mode === 'tight'; p.fish = !!f; if (f) { p.body.copy(v.body); p.nose.copy(v.nose); p.tail.copy(v.tail); } p.extra = v.extra; p.extraN = f ? v.extraN : 0; p.auxR = p.auxK = p.ring = 0;
+    if (s.phase === 'air' && a?.steal?.go) { const q = a.steal; p.aux.set(q.x, st.seaAt(q.x, q.z) + q.y, q.z); p.auxR = q.draw / 2; p.auxK = 1; } else if (s.phase === 'caught' && a?.steal?.go) { const q = a.steal; p.aux.set(q.x, st.seaAt(q.x, q.z) + q.y, q.z); p.auxR = q.draw / 2; p.auxK = smooth(0, 0.3, s.pt) * smooth(-1.5, 0.5, q.y); /* 虎口夺食：扑了个空的大家伙也拍进来，它扎回水里就不管了 */ } else if (s.phase === 'air' && a && !a.over) { p.aux.set(a.lx, st.seaAt(a.lx, a.lz), a.lz); p.auxK = smooth(0.25, 0.55, a.t / a.dur); p.ring = a.r; }
     else if (s.phase === 'cast') { p.aux.set(c.x, 0.5, c.z); p.auxK = 1; } else if (s.phase === 'cruise' && c.lock >= 0) { const q = s.shades[c.lock]!; p.aux.set(q.x, st.seaAt(q.x, q.z) + 0.8, q.z); p.auxK = 1; }
   }
 }

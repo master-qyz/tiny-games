@@ -4,20 +4,21 @@ import * as THREE from 'three';
 import { clamp, damp, lerp, smooth, TAU } from '../src/core/math';
 import type { RideState } from './api';
 
-export interface PaintIn { s: RideState; cam: THREE.PerspectiveCamera; sea(x: number, z: number): number; tip: THREE.Vector3; mouth: THREE.Vector3; body: THREE.Vector3; draw: number; rdt: number; steady: boolean; /** 人头，有它才擦得准 */ head?: THREE.Vector3 }
+export interface PaintIn { s: RideState; cam: THREE.PerspectiveCamera; sea(x: number, z: number): number; tip: THREE.Vector3; mouth: THREE.Vector3; body: THREE.Vector3; draw: number; rdt: number; steady: boolean; /** 人头，有它才擦得准 */ head?: THREE.Vector3; /** 船身画出来的位置与姿态（stage.pose），有它才擦得准；没有就照压的方向估一个侧倾 */ pose?: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number } }
 /** 屏幕上的一块：心、半宽半高、每秒挪多少像素 */
 interface Box { x: number; y: number; w: number; h: number; vx: number; vy: number }
 /** 画与字共用的几样：手里是什么家伙、大键按着没有；鱼（带光圈）在屏幕上的位置；ripe 0..1 光圈合到几成，go 为真时松手就是甩 */
 export const ink = {
   kind: 'key' as 'key' | 'touch' | 'pad', mouse: false, hold: false, /** 还要不要在鱼旁边画按键 */ teach: true, /** 线正红着：先别叫人按 */ cool: false, on: false, x: 0, y: 0, r: 0, ripe: 0, go: false, /** 刘海占掉的上沿 */ st: 0,
-  /** 鱼与人的外框、竿从手到竿梢在屏幕上的点（x、y 挨个排）：字和箭头都躲开它们 */ fish: { x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0 } as Box, man: { x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0 } as Box, /** 船身的外框：压上不算错，有别处就别压 */ hull: { x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0 } as Box, rod: [] as number[], /** 绷直的线上的点 */ cord: [] as number[], /** 提示与喊话占着的地方，w 为 0 就是没有 */ words: [{ x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }],
+  /** 鱼与人的外框、竿从手到竿梢在屏幕上的点（x、y 挨个排）：字和箭头都躲开它们 */ fish: { x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0 } as Box, man: { x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0 } as Box, /** 船身的外框：压上不算错，有别处就别压 */ hull: { x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0 } as Box, rod: [] as number[], /** 船面上撒的一把点：箭头压在船上会被擦掉一截，躲开它们 */ deck: [] as number[], /** 绷直的线上的点 */ cord: [] as number[], /** 提示与喊话占着的地方，w 为 0 就是没有 */ words: [{ x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }],
+  /** 接下来半秒多鱼要经过的地方，天上时加上落点圈：提示一出来就避开它们，之后不挪 */ soon: [] as { x: number; y: number; w: number; h: number }[], /** 人从一边荡到另一边会扫到的地方、竿抡过头顶会扫到的地方：喊话躲开 */ sweep: { x: 0, y: 0, w: 0, h: 0 }, whirl: { x: 0, y: 0, w: 0, h: 0 },
 };
 /** 心在 (x,y)、半宽 w、半高 h 的一块，离人和竿（fish 为真时加上鱼）还有多少像素，负的就是压上了。t 往后看几秒：照它们此刻挪动的快慢估，越往后越不当真 */
 export function room(x: number, y: number, w: number, h: number, fish = true, t = 0): number {
   const k = t / (1 + 1.5 * t), box = (b: Box) => Math.max(Math.abs(x - b.x - b.vx * k) - b.w - w, Math.abs(y - b.y - b.vy * k) - b.h - h), R = ink.rod, m = ink.man; let r = Math.min(box(m), fish && ink.on ? box(ink.fish) : 1e3);
   for (let n = 0; n < R.length; n += 2) r = Math.min(r, Math.max(Math.abs(x - R[n]! - m.vx * k) - w, Math.abs(y - R[n + 1]! - m.vy * k) - h) - 5); return r;
 }
-const V = new THREE.Vector3(), N = 26, NAVY = '#04203a', GOLD = '#ffd23f', AQUA = '#35f0ff', RED = '#ff4d5e', PINK = '#ff3d8b', WHITE = '#ffffff', DEEP: Record<string, string> = { [GOLD]: '#b35c00', [AQUA]: '#077a9c', [WHITE]: '#5f86a8', [PINK]: '#8d0f4c', [RED]: '#8a1230' };
+const V = new THREE.Vector3(), EU = new THREE.Euler(0, 0, 0, 'YXZ'), N = 26, NAVY = '#04203a', GOLD = '#ffd23f', AQUA = '#35f0ff', RED = '#ff4d5e', PINK = '#ff3d8b', WHITE = '#ffffff', DEEP: Record<string, string> = { [GOLD]: '#b35c00', [AQUA]: '#077a9c', [WHITE]: '#5f86a8', [PINK]: '#8d0f4c', [RED]: '#8a1230' };
 export const FACE = '"HW Shout",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
 /** 冲过头再弹回来 */
 const back = (t: number) => { const q = clamp(t) - 1; return 1 + 2.4 * q * q * q + 1.4 * q * q; };
@@ -25,8 +26,13 @@ const back = (t: number) => { const q = clamp(t) - 1; return 1 + 2.4 * q * q * q
 const hash = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5; return v - Math.floor(v); };
 interface Knot { p: THREE.Vector3; o: THREE.Vector3; /** 慢半拍跟着的影子，与线之间的那一片就是飘带 */ l: THREE.Vector3 }
 /** 一排箭头摆在哪儿：船前头几米、偏开几米、多大、放几枚；t 前头带撇的是要去的地方，wait 过几秒再重挑 */
-interface Lay { f: number; o: number; s: number; n: number; tf: number; to: number; ts: number; wait: number; /** 刚换了地方：0 起重新蹦出来 */ born: number }
-const lay0 = (): Lay => ({ f: 2, o: 3, s: 1, n: 2, tf: 2, to: 3, ts: 1, wait: 0, born: 1 });
+interface Lay { f: number; o: number; s: number; n: number; tf: number; to: number; ts: number; wait: number; /** 刚换了地方：0 起重新蹦出来 */ born: number; /** 上一回画它是几时 */ at: number }
+const lay0 = (): Lay => ({ f: 2, o: 3, s: 1, n: 2, tf: 2, to: 3, ts: 1, wait: 0, born: 1, at: -9 });
+/** 船身坐标（右、上、船尾为正）里的轮廓点，照船壳网格量的：船舷与船底、音箱、船外机。一样围一片，一起擦 */
+const PARTS: readonly (readonly [number, number, number])[][] = [
+  [[0, 0.92, -2.56], [0, 0.1, -2.4], ...([-1, 1] as const).flatMap((d) => ([[0.22, 0.82, -2.25], [0.47, 0.72, -1.85], [0.64, 0.65, -1.2], [0.8, 0.61, -0.2], [0.87, 0.72, 0.55], [0.84, 0.66, 1.1], [0.78, 0.66, 2], [0.74, 0.62, 2.56], [0.56, -0.12, -0.9], [0.62, -0.15, 0.6], [0.62, -0.13, 2.5]] as const).map(([x, y, z]) => [x * d, y, z] as const))],
+  [-0.38, 0.38].flatMap((x) => [0.5, 1.15].flatMap((y) => [0.16, 0.9].map((z) => [x, y, z] as const))), [-0.3, 0.3].flatMap((x) => [0.1, 1.1].flatMap((y) => [2.45, 2.92].map((z) => [x, y, z] as const))),
+];
 /** 竿从手到竿梢有多长 */ const ROD = 3.1, RODN = 11;
 
 export class Paint {
@@ -35,8 +41,8 @@ export class Paint {
   /** 待画的多边形，镜头坐标 */ private P = new Float32Array(3 * 180); private n = 0;
   private hx = new Float32Array(40); private hy = new Float32Array(40); private hi: number[] = [];
   private rope: Knot[] = Array.from({ length: N }, () => ({ p: new THREE.Vector3(), o: new THREE.Vector3(), l: new THREE.Vector3() })); private roped = false; private ropeT = 0; private free = 0; private ping = 9; private pingAt = new THREE.Vector3();
-  /** 镜头压低时箭头朝人掀起来一点，不然只剩一条缝 */ private tc = 1; private ts = 0; private arrow = 0; private act = ''; /** 0 左 1 右 是正经的大箭头，2 左 3 右 是两次闹之间的小箭头 */ private lays = [lay0(), lay0(), lay0(), lay0()]; private land = 0;
-  /** 这一招叫人往哪边压：开招时记住，淡出时不许变。fate 是怎么收的场，fateT 收场多久了 */ private dir = 1; private fate: '' | 'won' | 'lost' = ''; private fateT = 0; private laneYaw = 0; private inWake = 9; private nudge = 0; private nudgeD = 1; /** 反着压正磨着它 0..1 */ private grind = 0; private spot = 0; private spotT = 0; private rods = Array.from({ length: RODN }, () => new THREE.Vector3()); private seen = false; private hw = new THREE.Vector3(); private foot = new THREE.Vector3(); /** 鱼画出来的真实大小与指向：画面里小鱼会再放大一号 */ private fl = 1; private fd = new THREE.Vector3();
+  /** 镜头压低时箭头朝人掀起来一点，不然只剩一条缝 */ private tc = 1; private ts = 0; private arrow = 0; private act = ''; /** 0 左 1 右 是正经的大箭头，2 左 3 右 是两次闹之间的小箭头 */ private lays = [lay0(), lay0(), lay0(), lay0()]; /** 冲船时左右两组各亮几成 */ private both = [0, 0]; /** 人脚在屏幕上的横坐标：左边的箭头只许在它左边，右边的只许在右边 */ private mid = 0; /** 箭头碰都不许碰的几块：落点圈的心、图钉 */ private shun: { x: number; y: number; w: number; h: number }[] = []; private land = 0;
+  /** 这一招叫人往哪边压：开招时记住，淡出时不许变。fate 是怎么收的场，fateT 收场多久了 */ private dir = 1; private fate: '' | 'won' | 'lost' = ''; private fateT = 0; private laneYaw = 0; private inWake = 9; private nudge = 0; private nudgeD = 1; /** 反着压正磨着它 0..1 */ private grind = 0; private spot = 0; private spotT = 0; private rods = Array.from({ length: RODN }, () => new THREE.Vector3()); private seen = false; private hw = new THREE.Vector3(); private foot = new THREE.Vector3(); /** 船身画出来的姿态 */ private dq = new THREE.Quaternion(); private dp = new THREE.Vector3(); /** 鱼画出来的真实大小与指向：画面里小鱼会再放大一号 */ private fl = 1; private fd = new THREE.Vector3();
   private r = 60; private q = 1; private lag = 1; private ringK = 0; private flash = 0; private pop = 9; private cue = 0; private shut = false; /** 这一招里已经亮过、收了：不再摆「等它到顶」的虚圈 */ private spent = '';
   private lines = Array.from({ length: 40 }, (_, i) => ({ a: i * 2.399, k: (i * 0.37) % 1, v: 0.7 + ((i * 7) % 10) / 14 }));
   constructor(private cv: HTMLCanvasElement) { this.g = cv.getContext('2d')!; }
@@ -79,6 +85,7 @@ export class Paint {
   private where(i: PaintIn) {
     const { s, tip, mouth, body } = i, b = s.boat, ya = b.yaw + b.spin, fx = -Math.sin(ya), fz = -Math.cos(ya), rx = -fz, rz = fx, y = i.sea(b.x, b.z) + b.hop, hang = b.lean * (s.phase === 'caught' ? 0.4 : 1), H = this.hw, F = this.foot;
     if (i.head) H.copy(i.head); else H.set(b.x + fx * (0.4 + 0.85 * Math.abs(hang)) + rx * hang * 1.55, y + 1.55 - 0.45 * Math.abs(hang), b.z + fz * (0.4 + 0.85 * Math.abs(hang)) + rz * hang * 1.55); F.set(b.x + fx * 0.86 + rx * hang * 0.47, y + 0.45, b.z + fz * 0.86 + rz * hang * 0.47);
+    { const p = i.pose; if (p) { this.dp.set(p.x, p.y, p.z); EU.set(p.pitch, p.yaw, p.roll); } else { this.dp.set(b.x, y + 0.06, b.z); EU.set(0, ya, -0.585 * hang); } this.dq.setFromEuler(EU); }
     this.fl = i.draw; this.fd.set(0, 0, 0); if (s.fish) { V.subVectors(mouth, body); const l = V.length(); if (l > 0.03) { this.fd.copy(V).divideScalar(l); this.fl = Math.max(i.draw, 2.04 * l); } }
     // 手：从头顺着身子往下一点、朝竿梢伸出去；C 是弯竿的控制点，两段加起来正好一根竿长
     const A = this.rods[0]!, T = this.rods[RODN - 1]!, C = V; T.copy(tip); A.copy(F).sub(H).normalize().multiplyScalar(0.2).add(H); const d = A.distanceTo(tip) || 1; A.x += ((tip.x - H.x) / d) * 0.45; A.y += ((tip.y - H.y) / d) * 0.45 - 0.3; A.z += ((tip.z - H.z) / d) * 0.45;
@@ -88,6 +95,11 @@ export class Paint {
     const fresh = !this.seen; this.seen = true; const put = (o: Box, x0: number, y0: number, x1: number, y1: number) => { const x = (x0 + x1) / 2, yy = (y0 + y1) / 2, dt = Math.max(i.rdt, 1e-3), vx = (x - o.x) / dt, vy = (yy - o.y) / dt, q = fresh || Math.abs(x - o.x) + Math.abs(yy - o.y) > 0.2 * this.w ? 0 : 1 - Math.exp(-10 * i.rdt); o.vx = q ? lerp(o.vx, clamp(vx, -this.w, this.w), q) : 0; o.vy = q ? lerp(o.vy, clamp(vy, -this.h, this.h), q) : 0; o.x = x; o.y = yy; o.w = Math.abs(x1 - x0) / 2; o.h = Math.abs(y1 - y0) / 2; };
     if (this.pr(H.x, H.y, H.z)) { const x0 = this.x, y0 = this.y, m = this.m * 0.3; if (this.pr(F.x, F.y, F.z)) put(ink.man, Math.min(x0, this.x) - m, Math.min(y0, this.y) - m, Math.max(x0, this.x) + m, Math.max(y0, this.y) + m); }
     { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [f, o] of [[2.7, 0], [0.6, 0.8], [0.6, -0.8], [-2.4, 0.7], [-2.4, -0.7]] as const) if (this.pr(b.x + fx * f + rx * o, y + 0.5, b.z + fz * f + rz * o)) { x0 = Math.min(x0, this.x); x1 = Math.max(x1, this.x); y0 = Math.min(y0, this.y); y1 = Math.max(y1, this.y); } if (x1 > x0) put(ink.hull, x0, y0, x1, y1); }
+    ink.deck.length = 0; for (let z = -2.4; z < 2.7; z += 0.5) for (const x of [-0.7, 0, 0.7]) { V.set(z < -1.6 ? x * 0.5 : x, 0.6, z).applyQuaternion(this.dq).add(this.dp); if (this.pr(V.x, V.y, V.z)) ink.deck.push(this.x, this.y); }
+    this.mid = this.pr(F.x, F.y, F.z) ? this.x : this.w / 2; const wrap = (o: { x: number; y: number; w: number; h: number }, pts: readonly (readonly [number, number, number])[], m: number) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [px, py, pz] of pts) if (this.pr(px, py, pz)) { const e = m * this.m; x0 = Math.min(x0, this.x - e); x1 = Math.max(x1, this.x + e); y0 = Math.min(y0, this.y - e); y1 = Math.max(y1, this.y + e); } if (x1 < x0) o.w = 0; else { o.x = (x0 + x1) / 2; o.y = (y0 + y1) / 2; o.w = (x1 - x0) / 2; o.h = (y1 - y0) / 2; } return o; };
+    const at = (f: number, r: number, up: number): [number, number, number] => [b.x + fx * f + rx * r, y + up, b.z + fz * f + rz * r]; wrap(ink.sweep, [at(1.2, -1.6, 1.1), at(1.2, 1.6, 1.1), at(0.5, 0, 1.75), at(0.8, -0.5, 0.2), at(0.8, 0.5, 0.2)], 0.36); wrap(ink.whirl, [at(0.8, -1.7, 3), at(0.8, 1.7, 3), at(0.8, 0, 4.4)], 0.2);
+    ink.soon.length = 0; const f = s.fish, a = s.air; if (f && s.phase === 'fight' && f.act === 'leap' && (f.phase === 'tell' || (f.phase === 'go' && f.vy > 0))) { const top = i.sea(f.x, f.z) + 3 + f.draw * 0.35, l = this.fl * 0.4; ink.soon.push(wrap({ x: 0, y: 0, w: 0, h: 0 }, [[body.x, body.y, body.z], [body.x, top, body.z]], l)); if (this.w > this.h) ink.soon.push({ x: this.w / 2, y: this.h * 0.84, w: this.w * 0.1, h: this.h * 0.2 }); } // 横屏上镜头跟着鱼仰起来，人和船会落到下沿中间
+    else if (f && a && !a.over && s.phase === 'air') { const sy = i.sea(a.lx, a.lz), left = Math.max(0.05, a.dur - a.t), g = (8 * a.h) / (a.dur * a.dur); for (const dt of [0.25, 0.5, 0.8]) { const t = Math.min(dt, left), u = t / left; ink.soon.push(wrap({ x: 0, y: 0, w: 0, h: 0 }, [[lerp(f.x, a.lx, u), sy + Math.max(0, f.y + f.vy * t - 0.5 * g * t * t), lerp(f.z, a.lz, u)]], this.fl * 0.45)); } ink.soon.push(wrap({ x: 0, y: 0, w: 0, h: 0 }, [[a.lx - a.r, sy, a.lz], [a.lx + a.r, sy, a.lz], [a.lx, sy, a.lz - a.r], [a.lx, sy, a.lz + a.r], [a.lx, sy + 2.2, a.lz]], 0)); }
     if (s.fish) { const l = this.fl / 2, e = this.fd, a = this.pr(body.x + e.x * l, body.y + e.y * l, body.z + e.z * l), x0 = this.x, y0 = this.y, c = this.pr(body.x - e.x * l, body.y - e.y * l, body.z - e.z * l); if (a && c) { const m = this.fl * 0.15 * this.m; put(ink.fish, Math.min(x0, this.x) - m, Math.min(y0, this.y) - m, Math.max(x0, this.x) + m, Math.max(y0, this.y) + m); } }
   }
 
@@ -110,8 +122,8 @@ export class Paint {
   }
 
   // ───── 海面上的箭头 ─────
-  /** 一枚躺在海面上的厚箭头：(x,z) 沿 (dx,dz) 走 u 米。lit 0..1 亮了几成，小于 0 是还没压对时的实心金。crack 0..1 碎开：四块各自打着转飞散 */
-  private chev(i: PaintIn, x: number, z: number, dx: number, dz: number, u: number, y: number, size: number, col: string, a: number, lit = -1, crack = 0) {
+  /** 一枚躺在海面上的厚箭头：(x,z) 沿 (dx,dz) 走 u 米。lit 0..1 亮了几成，小于 0 是还没压对时的实心金。crack 0..1 碎开：四块各自打着转飞散。rim 再描一道深色的粗边，落在白浪上也分得清 */
+  private chev(i: PaintIn, x: number, z: number, dx: number, dz: number, u: number, y: number, size: number, col: string, a: number, lit = -1, crack = 0, rim = false) {
     const g = this.g, c = this.tc, t = this.ts, at = (q: number, w: number, up: number) => this.v(x + dx * (u + q * size) - dz * w * size * c, y + up + (1.15 * Math.abs(t) - w * t) * size, z + dz * (u + q * size) + dx * w * size * c), put = (k0: number, k1: number, W: number, up: number) => { at(k0, -W, up); at(k1, -W, up); at(k1 + 0.82, 0, up); at(k1, W, up); at(k0, W, up); at(k0 + 0.82, 0, up); this.path(); };
     if (!this.pr(x + dx * u, y, z + dz * u) || a <= 0.01) return; const px = this.m * size;
     if (crack > 0) {
@@ -119,55 +131,59 @@ export class Paint {
     }
     put(-0.42, 0.42, 1.15, 0); g.globalAlpha = a * 0.55; g.strokeStyle = NAVY; g.lineWidth = clamp(px * 0.16, 2.5, 12); g.stroke(); this.fill(DEEP[col] ?? NAVY, a * (lit < 0 ? 1 : 0.7 + 0.3 * lit));
     // 描一圈同色的边，尖角就圆了
-    put(-0.42, 0.42, 1.15, 0.17 * size); const w = clamp(px * 0.07, 1, 5), al = a * (lit < 0 ? 1 : 0.6 + 0.4 * lit); g.globalAlpha = al; g.strokeStyle = col; g.lineWidth = w; g.stroke(); this.fill(col, al);
+    put(-0.42, 0.42, 1.15, 0.17 * size); if (rim) { g.globalAlpha = a; g.strokeStyle = NAVY; g.lineWidth = clamp(px * 0.3, 6, 16); g.stroke(); } const w = clamp(px * 0.07, 1, 5), al = a * (lit < 0 ? 1 : 0.6 + 0.4 * lit); g.globalAlpha = al; g.strokeStyle = col; g.lineWidth = w; g.stroke(); this.fill(col, al);
     if (lit !== 0) { put(0.1, 0.3, 0.98, 0.18 * size); this.fill(WHITE, a * (lit < 0 ? 0.45 : 0.85 * lit)); }
   }
   /** 镜头压得低，躺着的箭头只剩一条缝，就朝人掀起来一点 */
   private tilt(i: PaintIn, x: number, y: number, z: number, d: number) { const C = i.cam.matrixWorld.elements, el = Math.atan2(C[13]! - y, Math.hypot(C[12]! - x, C[14]! - z)), th = 1.05 * (1 - smooth(0.12, 0.62, el)); this.tc = Math.cos(th); this.ts = Math.sin(th) * d; }
-  /** 从船前头 f 米、偏开 o 米起，往 d 那边排 n 枚、大小 s，看着好不好：每枚都得整个在画里，不碰人、竿、鱼、按键，也别太小。返回分数，n 会减到放得下的枚数（在 this.fitN） */
+  /** 从船前头 f 米、偏开 o 米起，往 d 那边排 n 枚、大小 s，看着好不好：每枚都得整个在画里，不碰人、竿、鱼、按键，也别太小。own 为真时只许待在船的这一侧，也不许碰 this.shun 里的几块，做不到就不算数。返回分数，n 会减到放得下的枚数（在 this.fitN） */
   private fitN = 0;
-  private fit(i: PaintIn, d: number, f: number, o: number, s: number, n: number, gap: number, ahead: number): number {
+  private fit(i: PaintIn, d: number, f: number, o: number, s: number, n: number, gap: number, ahead: number, own = false): number {
     const b = i.s.boat, [fx, fz] = this.fw, rx = -fz * d, rz = fx * d, y = i.sea(b.x, b.z) + 0.14, touch = ink.kind === 'touch', l = 6 + this.safe[3]!, r = this.w - 6 - this.safe[1]!, tall = this.h > this.w; let sum = 0; this.fitN = 0; this.tilt(i, b.x + fx * f + rx * o, y, b.z + fz * f + rz * o, d); const c = this.tc, t = this.ts;
     for (let k = 0; k < n; k++) {
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const u = o + (0.45 + k * gap) * s; for (const q of [-0.42, 1.24]) for (const w of [-1.15, 1.15]) { const p = u + q * s, e = w * s * c * d; if (!this.pr(b.x + fx * (f + e) + rx * p, y + (1.15 * Math.abs(t) - w * t) * s, b.z + fz * (f + e) + rz * p)) return -9; x0 = Math.min(x0, this.x); x1 = Math.max(x1, this.x); y0 = Math.min(y0, this.y); y1 = Math.max(y1, this.y); }
-      if (x0 < l || x1 > r || y0 < 8 + this.safe[0]! || y1 > this.h - 6) break; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = (x1 - x0) / 2, h = (y1 - y0) / 2; let v = clamp((x1 - x0) / (62 * this.u), 0.2, 1.25);
+      if (x0 < l || x1 > r || y0 < 8 + this.safe[0]! || y1 > this.h - 6) break; if (own && (d > 0 ? x0 < this.mid + 8 : x1 > this.mid - 8)) break; if (own && this.shun.some((e) => x0 < e.x + e.w && x1 > e.x - e.w && y0 < e.y + e.h && y1 > e.y - e.h)) break; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = (x1 - x0) / 2, h = (y1 - y0) / 2; let v = clamp((x1 - x0) / (62 * this.u), 0.2, 1.25); if (own && x1 - x0 < 34 * this.u) v -= 0.8;
       // 压出去以后人会探到船外一米六，先给他留着
       const q = room(cx, cy, w, h, true); if (q < 6) v -= q < -10 ? 2.2 : 1; for (let e = 0; e < ink.cord.length; e += 2) if (Math.abs(cx - ink.cord[e]!) < w + 4 && Math.abs(cy - ink.cord[e + 1]!) < h + 4) { v -= 0.7; break; } for (const e of ink.words) if (e.w && Math.abs(cx - e.x) < w + e.w && Math.abs(cy - e.y) < h + e.h) v -= 0.9; if (ahead > 0 && this.pr(b.x + fx * 1.2 + rx * ahead, y + 0.9, b.z + fz * 1.2 + rz * ahead) && Math.abs(cx - this.x) - w < 0.3 * this.m && Math.abs(cy - this.y) - h < 0.4 * this.m) v -= 1.2;
-      const p = u + 0.4 * s, ex = fx * f + rx * p, ez = fz * f + rz * p, ya = b.yaw, al = -Math.sin(ya) * ex - Math.cos(ya) * ez, la = Math.cos(ya) * ex - Math.sin(ya) * ez; if (al > -2.9 && al < 3.1 && Math.abs(la) < 1.15) v -= 1.2; // 压在船身上，多半会被擦掉
-      if (touch ? cy + h > this.h - (tall ? 190 : 150) - this.safe[2]! && (cx + w > this.w - 160 - this.safe[1]! || cx - w < 180 + this.safe[3]!) : cy + h > this.h - 74 && Math.abs(cx - this.w / 2) < 130 + w) v -= 1.5; sum += k ? v * 0.8 : v; this.fitN++;
+      { const D = ink.deck; let on = 0; for (let e = 0; e < D.length; e += 2) if (Math.abs(cx - D[e]!) < w + 6 && Math.abs(cy - D[e + 1]!) < h + 4) on++; if (own && k && on > 1) break; v -= Math.min(1.6, on * 0.45); } // 压在船身上，会被擦掉一截
+      if (touch ? cy + h > this.h - (tall ? 190 : 150) - this.safe[2]! && (cx + w > this.w - 160 - this.safe[1]! || cx - w < 180 + this.safe[3]!) : cy + h > this.h - 74 && Math.abs(cx - this.w / 2) < 130 + w) v -= 1.5; sum += k ? v * (own ? 0.3 : 0.8) : v; this.fitN++;
     }
     return this.fitN ? sum : -9;
   }
-  /** 往画面左或右铺箭头：在船周围的水面上撒一把点，挑分最高的。每隔一会儿重挑，好不了多少就不挪；挪得近滑过去，挪得远就在新地方重新蹦出来，不从人和鱼身上扫过去 */
-  private lay(i: PaintIn, slot: number, d: number, n: number, gap: number, size: number, fresh: boolean): Lay {
-    const b = i.s.boat, [fx, fz] = this.fw, L = this.lays[slot]!, H = this.hw, out = (H.x - b.x) * -fz * d + (H.z - b.z) * fx * d, will = size > 0.8 ? 1.6 : 0, base = Math.max(out, will) + 0.75;
-    if (fresh || (L.wait -= i.rdt) <= 0) {
-      L.wait = 0.18; let best = -9, bf = 3.2, bo = base, bs = 0.6 * size, bn = 1; const near = (f: number, o: number, s: number) => -0.09 * Math.abs(f - 1.6) - 0.22 * Math.max(0, o - base) - (f > 3.4 ? 0.12 * Math.abs(o) : 0) - 0.5 * (size - s); const now = fresh ? -9 : this.fit(i, d, L.tf, L.to, L.ts, n, gap, will) + near(L.tf, L.to, L.ts), nn = this.fitN;
-      for (const s of [1, 0.8, 0.62]) for (let f = -1.4; f < 9; f += 1.15) for (const o of f < 3.4 ? [base, base + 0.8, base + 1.8] : [base, 0.4, -1.2, -2.6]) { const v = this.fit(i, d, f, o, s * size, n, gap, will) + near(f, o, s * size); if (v > best) { best = v; bf = f; bo = o; bs = s * size; bn = this.fitN; } }
-      if (best > now + 0.9) { if (!fresh && Math.abs(bf - L.tf) + Math.abs(bo - L.to) > 1.6) { L.f = bf; L.o = bo; L.s = bs; L.born = 0; } L.tf = bf; L.to = bo; L.ts = bs; L.n = bn; } else L.n = Math.max(1, nn);
+  /** 往画面左或右铺箭头：在船周围的水面上撒一把点，挑分最高的。每隔一会儿重挑，好不了多少就不挪；挪得近滑过去，挪得远就在新地方重新蹦出来，不从人和鱼身上扫过去。own 时只在船的那一侧找，放不下就缩小，实在没地方就先不画，不换边 */
+  private lay(i: PaintIn, slot: number, d: number, n: number, gap: number, size: number, own = false): Lay {
+    const b = i.s.boat, [fx, fz] = this.fw, L = this.lays[slot]!, fresh = this.t - L.at > 0.12; L.at = this.t; if (this.fate && !fresh) return L; const H = this.hw, out = (H.x - b.x) * -fz * d + (H.z - b.z) * fx * d, will = 1.6, base = Math.max(out, will) + 0.75;
+    // 船和镜头都在动，占着的地方随时会撞上圈心或越过船：一撞上就当场换
+    let shove = false; if (own && !fresh && L.n > 0) { this.fit(i, d, L.f, L.o, L.s, L.n, gap, 0, true); if (this.fitN) L.n = this.fitN; else shove = true; }
+    if (fresh || shove || (L.wait -= i.rdt) <= 0) {
+      L.wait = 0.18; let best = -9, bf = 3.2, bo = base, bs = 0.6 * size, bn = 1; const near = (f: number, o: number, s: number) => -0.09 * Math.abs(f - 1.6) - 0.22 * Math.max(0, o - base) - (f > 3.4 ? 0.12 * Math.abs(o) : 0) - 0.5 * (size - s); const now = fresh || shove ? -9 : this.fit(i, d, L.tf, L.to, L.ts, n, gap, will, own) + near(L.tf, L.to, L.ts), nn = fresh || shove ? 0 : this.fitN; if (own) bn = 0;
+      for (const s of own ? [1, 0.8, 0.62, 0.46] : [1, 0.8, 0.62]) for (let f = own ? -3.7 : -1.4; f < 9; f += 1.15) for (const o of own ? [base, base + 0.8, base + 1.8, 1.5, 0.8] : f < 3.4 ? [base, base + 0.8, base + 1.8] : [base, 0.4, -1.2, -2.6]) { const v = this.fit(i, d, f, o, s * size, n, gap, will, own) + near(f, o, s * size); if (v > best) { best = v; bf = f; bo = o; bs = s * size; bn = this.fitN; } }
+      if (best > now + 0.9 || fresh || shove) { if (shove || (!fresh && Math.abs(bf - L.tf) + Math.abs(bo - L.to) > 1.6)) { L.f = bf; L.o = bo; L.s = bs; L.born = 0; } L.tf = bf; L.to = bo; L.ts = bs; L.n = bn; } else L.n = Math.max(own ? 0 : 1, nn);
     }
     if (fresh) L.born = 1; L.born = Math.min(1, L.born + i.rdt / 0.2); const k = fresh ? 1 : 1 - Math.exp(-9 * i.rdt); L.f = lerp(L.f, L.tf, k); L.o = lerp(L.o, L.to, k); L.s = lerp(L.s, L.ts, k); return L;
   }
   /** lit 小于 0 是在催人，0..1 是压对了几成。out 往外飞出去多远，crack 碎到几成 */
-  private strip(i: PaintIn, d: number, n: number, col: string, a: number, lit: number, out = 0, crack = 0) {
-    const gap = 1.62, L = this.lay(i, d < 0 ? 0 : 1, d, n, gap, 1, this.arrow < 0.06 && !this.fate && this.land < 0.06), b = i.s.boat, [fx, fz] = this.fw, rx = -fz * d, rz = fx * d, x = b.x + fx * L.f, z = b.z + fz * L.f, y = i.sea(b.x, b.z) + 0.14; this.tilt(i, x + rx * L.o, y, z + rz * L.o, d);
+  private strip(i: PaintIn, d: number, n: number, col: string, a: number, lit: number, out = 0, crack = 0, own = false, size = 1) {
+    const gap = 1.62, L = this.lay(i, d < 0 ? 0 : 1, d, n, gap, size, own), b = i.s.boat, [fx, fz] = this.fw, rx = -fz * d, rz = fx * d, x = b.x + fx * L.f, z = b.z + fz * L.f, y = i.sea(b.x, b.z) + 0.14; this.tilt(i, x + rx * L.o, y, z + rz * L.o, d);
     for (let k = 0; k < L.n; k++) { const born = back(Math.min(a * 1.9 - k * 0.25, L.born * 1.6 - k * 0.15)); if (born <= 0.02) continue; const w = Math.pow(Math.max(0, Math.sin((this.t * 1.5 - k * 0.24) * Math.PI)), 4); this.chev(i, x, z, rx, rz, L.o + (0.45 + k * gap + out * (1 + k * 0.5)) * L.s + (lit < 0 ? w * 0.16 : 0), y, L.s * born * (1 + 0.07 * w), col, clamp(a * 2) * (lit < 0 ? 0.78 + 0.22 * w : 1), lit < 0 ? -1 : clamp(lit * L.n - k), crack && clamp(crack * 1.25 - k * 0.08, 0.01, 1)); } this.tc = 1; this.ts = 0;
   }
   private arrows(i: PaintIn) {
     const { s } = i, f = s.fish!, b = s.boat, live = (f.phase === 'tell' || f.phase === 'go') && f.act !== 'swim' && s.phase === 'fight';
     // 开招那一刻把方向记住；这一招一收场，side 就归下一招用了，淡出时只认记住的
-    if (live && (f.act !== this.act || this.fate)) { this.act = f.act; this.arrow = 0; this.fate = ''; this.dir = -f.side || 1; this.inWake = 9; } else if (!live && this.act && !this.fate) { this.fate = f.phase === 'win' ? 'won' : 'lost'; this.fateT = 0; }
+    if (live && (f.act !== this.act || this.fate)) { this.act = f.act; this.arrow = 0; this.fate = ''; this.dir = (f.act === 'run' ? f.side : -f.side) || 1; this.inWake = 9; if (f.act === 'charge') { const q = Math.abs(b.lean) > 0.35 ? Math.sign(b.lean) : 0; this.both = [q > 0 ? 0 : 1, q < 0 ? 0 : 1]; } } else if (!live && this.act && !this.fate) { this.fate = f.phase === 'win' ? 'won' : 'lost'; this.fateT = 0; }
     this.hint(i, live); if (!this.act) return; this.fateT += i.rdt; const won = this.fate === 'won', lost = this.fate === 'lost', T = this.fateT; if (!this.fate) this.arrow = damp(this.arrow, 1, 11, i.rdt); if (T > 0.34 && this.fate) { this.act = this.fate = ''; this.arrow = 0; return; } const a = this.arrow, fade = this.fate ? clamp((0.34 - T) / 0.2) : 1, out = won ? T * 9 : 0, crack = lost ? clamp(T / 0.34, 0.01) : 0, tall = this.h > this.w;
     // 压对变青、一格格亮；压反变红，当场就看得出来；没做成就碎掉
     if (this.act === 'cut') { const d = this.dir, q = b.lean * d, ok = q > 0.35 || (f.k > 0.05 && q > -0.2); if (this.fate) this.strip(i, d, tall ? 3 : 4, won ? AQUA : RED, a * fade, won ? 1 : -1, out, crack); else this.strip(i, d, tall ? 3 : 4, ok ? AQUA : q < -0.35 ? RED : GOLD, a, ok ? Math.max(0.04, f.k) : -1); }
-    else if (this.act === 'charge') { if (!this.fate) this.dir = Math.abs(b.lean) > 0.35 ? Math.sign(b.lean) : 0; for (const d of [-1, 1]) { const on = this.dir === d; if (this.fate) { if (lost || on) this.strip(i, d, tall ? 2 : 3, won ? AQUA : RED, a * fade, won ? 1 : -1, out, crack); } else this.strip(i, d, tall ? 2 : 3, on ? AQUA : GOLD, a * (this.dir && !on ? 0.3 : 1), on ? 1 : -1); } }
+    // 没压定时左右各亮一组，各待在船的那一侧；压定了，另一边十分之一秒里收掉
+    else if (this.act === 'charge') { if (!this.fate) this.dir = Math.abs(b.lean) > 0.35 ? Math.sign(b.lean) : 0; for (const d of [-1, 1]) { const on = this.dir === d, q = d < 0 ? 0 : 1; if (!this.fate) this.both[q] = clamp(this.both[q]! + (this.dir && !on ? -i.rdt / 0.08 : i.rdt / 0.12)); const k = this.both[q]!; if (k <= 0) continue; if (this.fate) this.strip(i, d, tall ? 2 : 3, won ? AQUA : RED, a * fade * k, won ? 1 : -1, out, crack, true); else this.strip(i, d, tall ? 2 : 3, on ? AQUA : GOLD, a * k, on ? 1 : -1, 0, 0, true); } }
     else if (this.act === 'run') this.lane(i, a * fade, lost ? RED : '');
   }
-  /** 两次闹之间：它往一边拽，反着压才磨得动它。小小一枚空心箭头，压对了就填满；线红着的时候不劝人压 */
+  /** 两次闹之间：规则说往哪边压最划算（want.nudge），就在船那一侧亮两枚实心的青箭头，深色描边，白浪上也看得清。一回只亮半秒多，所以出得快、收得也快；压对了更亮、往前蹿得更急。线红着、上一招的箭头还没碎完时不插嘴 */
   private hint(i: PaintIn, live: boolean) {
-    const { s } = i, f = s.fish!, want = s.phase === 'fight' && f.act === 'swim' && !live && f.daze <= 0 && !ink.cool && f.t > 0.12, d = -f.side || 1; if (this.nudge < 0.04) this.nudgeD = d; this.nudge = damp(this.nudge, want && d === this.nudgeD && !this.act ? 1 : 0, 13, i.rdt); this.grind = damp(this.grind, want && s.line.tension > 0.34 ? clamp(s.boat.lean * d * 1.4 - 0.3) : 0, 9, i.rdt); if (this.nudge < 0.04) return;
-    const D = this.nudgeD, L = this.lay(i, D < 0 ? 2 : 3, D, 1, 1, 0.62, this.nudge < 0.12), b = s.boat, [fx, fz] = this.fw, rx = -fz * D, rz = fx * D, x = b.x + fx * L.f, z = b.z + fz * L.f, y = i.sea(b.x, b.z) + 0.14, g = this.g, k = this.grind, w = 0.5 + 0.5 * Math.sin(this.t * 9), S = L.s * back(Math.min(this.nudge, L.born)); this.tilt(i, x + rx * L.o, y, z + rz * L.o, D);
-    for (const e of [0, 1]) { const u = L.o + (0.45 + e * 0.95 + 0.14 * w) * L.s, put = (q: number, v: number) => this.v(x + rx * (u + q * S) - rz * v * S * this.tc, y + (1.15 * Math.abs(this.ts) - v * this.ts) * S, z + rz * (u + q * S) + rx * v * S * this.tc); for (const [q, v] of [[-0.24, -1.05], [0.24, -1.05], [0.94, 0], [0.24, 1.05], [-0.24, 1.05], [0.46, 0]] as const) put(q, v); this.path(); const a = this.nudge * (0.66 + 0.34 * k) * (e ? 0.55 + 0.45 * k : 1); g.globalAlpha = a * 0.45; g.strokeStyle = NAVY; g.lineWidth = 6; g.stroke(); this.fill(k > 0.2 ? AQUA : WHITE, a * (0.34 + 0.6 * k)); g.globalAlpha = a; g.strokeStyle = k > 0.2 ? AQUA : WHITE; g.lineWidth = 2.6; g.stroke(); g.globalAlpha = 1; } this.tc = 1; this.ts = 0;
+    const { s } = i, f = s.fish!, b = s.boat, swim = s.phase === 'fight' && f.act === 'swim' && !live && f.daze <= 0 && !ink.cool, d = -f.side || 1, want = ink.cool || this.act ? 0 : s.want.nudge; this.grind = damp(this.grind, swim && s.line.tension > 0.34 ? clamp(b.lean * d * 1.4 - 0.3) : 0, 9, i.rdt);
+    if (want && (want === this.nudgeD || this.nudge <= 0)) { this.nudgeD = want; this.nudge = Math.min(1, this.nudge + i.rdt / 0.08); } else this.nudge = Math.max(0, this.nudge - i.rdt / 0.1); if (this.nudge <= 0) return;
+    const D = this.nudgeD, gap = 1.5, L = this.lay(i, D < 0 ? 2 : 3, D, 2, gap, 0.8, true), [fx, fz] = this.fw, rx = -fz * D, rz = fx * D, x = b.x + fx * L.f, z = b.z + fz * L.f, y = i.sea(b.x, b.z) + 0.14, on = b.lean * D > 0.3; this.tilt(i, x + rx * L.o, y, z + rz * L.o, D);
+    for (let e = 0; e < L.n; e++) { const w = Math.pow(Math.max(0, Math.sin((this.t * (on ? 3.4 : 2.4) - e * 0.24) * Math.PI)), 3), S = L.s * back(Math.min(this.nudge, L.born)); if (S > 0.02) this.chev(i, x, z, rx, rz, L.o + (0.45 + e * gap + 0.3 * w) * L.s, y, S * (1 + 0.1 * w), AQUA, this.nudge, on ? 1 : -1, 0, true); } this.tc = 1; this.ts = 0;
   }
   /** 狂奔：它身后拖出来的那道尾流就是跑道。没进去是金色的空道，一钻进去整条刷成青色，越借越亮。over 不为空就是没借成，整条变成那个颜色淡掉 */
   private lane(i: PaintIn, a: number, over = '') {
@@ -177,7 +193,7 @@ export class Paint {
     // 一格格往前窜的光
     const n = 9; for (let q = 0; q < n; q++) { const u0 = q / n, u1 = (q + 0.72) / n, on = Math.pow(0.5 + 0.5 * Math.sin((this.t * (1.5 + 2.5 * k) + q / n) * TAU), 2), hit = clamp(1 - Math.abs(u0 - sweep) * 4); at(u0, -wide(u0) * 0.86); at(u0, wide(u0) * 0.86); at(u1, wide(u1) * 0.86); at(u1, -wide(u1) * 0.86); this.path(); this.fill(inn ? (k > 0.6 || hit > 0 ? WHITE : AQUA) : col, a * (inn ? 0.22 + 0.3 * k + 0.24 * on * (0.4 + k) + 0.5 * hit : 0.14 + 0.16 * on)); }
     for (const d of [-1, 1]) { const m = 12, e = 0.13 + 0.1 * k; for (let q = 0; q <= m; q++) at(q / m, d * wide(q / m)); for (let q = m; q >= 0; q--) at(q / m, d * (wide(q / m) + e)); this.path(); this.g.globalAlpha = a * 0.4; this.g.strokeStyle = NAVY; this.g.lineWidth = 2.5; this.g.stroke(); this.fill(col, a * (0.7 + 0.3 * k)); }
-    if (inn) for (let q = 0; q < 4; q++) { const sz = Math.min(0.62 * R / 1.5, 1.15), d = L + 0.9 + q * Math.max(1.75, sz * 2.8); if (d > D - 2.4) break; this.chev(i, f.x - fx * d, f.z - fz * d, fx, fz, 0, y, sz, AQUA, a, clamp(k * 4 - (3 - q))); } else if (w && !over) this.strip(i, Math.sign(w.off) || 1, Math.abs(w.off) > R + 2 ? 3 : 2, GOLD, a, -1);
+    if (inn) for (let q = 0; q < 4; q++) { const sz = Math.min(0.62 * R / 1.5, 1.15), d = L + 0.9 + q * Math.max(1.75, sz * 2.8); if (d > D - 2.4) break; this.chev(i, f.x - fx * d, f.z - fz * d, fx, fz, 0, y, sz, AQUA, a, clamp(k * 4 - (3 - q))); } else if (w && !over) { this.dir = s.want.steer || Math.sign(w.off) || this.dir; /* 荡过头一点点时规则先不叫人动，箭头就指回车道那边 */ this.strip(i, this.dir, Math.abs(w.off) > R + 2 ? 3 : 2, GOLD, a, -1, 0, 0, true); }
   }
 
   // ───── 天上的鱼往哪儿落 ─────
@@ -193,11 +209,15 @@ export class Paint {
     if (inn) this.band(i, x, z, 0, r, AQUA, L * (0.24 + 0.12 * beat), y); this.band(i, x, z, r + 0.04, r * 0.16, NAVY, L * 0.4, y); this.band(i, x, z, r, Math.max(r * (inn ? 0.14 : 0.1), this.pr(x, y, z) ? 6 / this.m : 0), col, L * 0.95, y + 0.03); const R = r * (1 + 2.8 * Math.pow(1 - k, 0.85)); this.band(i, x, z, R, Math.max(0.12 + 0.05 * r * k, this.pr(x, y, z) ? 7 / this.m : 0), col, L * (0.35 + 0.65 * k), y + 0.03);
     // 圈边上立起来的一道光幕：镜头贴得低时，躺着的圈只剩一条线，全靠它
     if (this.pr(x, y, z)) { const g = this.g, hy = 0.8 + 1.5 * k, gr = g.createLinearGradient(0, this.y - hy * this.m, 0, this.y + 0.3 * this.m), c = inn ? '53,240,255' : doom ? '255,61,139' : '255,255,255', a0 = Math.atan2(this.fw[1], this.fw[0]) - Math.PI / 2, m = 16; gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(1, `rgba(${c},${inn ? 0.5 : 0.28})`); g.fillStyle = gr; g.globalAlpha = L; for (const h0 of [0, Math.PI]) { for (let q = 0; q <= m; q++) { const t = a0 + h0 + (q / m) * Math.PI; this.v(x + Math.cos(t) * r, y, z + Math.sin(t) * r); } for (let q = m; q >= 0; q--) { const t = a0 + h0 + (q / m) * Math.PI; this.v(x + Math.cos(t) * r, y + hy, z + Math.sin(t) * r); } this.path(); g.fill(); } g.globalAlpha = 1; }
-    if (this.pr(x, y + 0.9 + 0.25 * beat, z)) this.pin(this.x, this.y, clamp(this.m * 0.5, 13, 34), inn ? AQUA : danger > 0.3 ? PINK : GOLD, L);
     // 船头到圈里一条亮道：对准了，别动
     if (inn) {
       const d = Math.hypot(dx, dz), ux = dx / (d || 1), uz = dz / (d || 1), from = 3.1, to = d - r; if (to > from + 0.6) for (const q of [-1, 1]) { const o = 0.62 * q, w = 0.13 * q; this.v(b.x + ux * from - uz * o, y, b.z + uz * from + ux * o); this.v(b.x + ux * to - uz * o, y, b.z + uz * to + ux * o); this.v(b.x + ux * to - uz * (o + w), y, b.z + uz * to + ux * (o + w)); this.v(b.x + ux * from - uz * (o + w), y, b.z + uz * from + ux * (o + w)); this.path(); this.fill(AQUA, L * 0.8); }
-    } else if (k > 0.1 && !doom && !a.steal?.go) this.strip(i, s.want.steer || Math.sign(a.off) || 1, clamp(Math.ceil((Math.abs(a.off) - r) / 1.3), 1, 3), GOLD, L, -1);
+    } else if (k > 0.1 && !doom && !a.steal?.go) {
+      // 圈和图钉是主角：箭头小一号，待在船边，圈心与图钉那两块碰都不碰
+      const Z = this.shun; Z.length = 0; { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let q = 0; q < 8; q++) { const t = (q / 8) * TAU; if (this.pr(x + Math.cos(t) * r * 0.62, y, z + Math.sin(t) * r * 0.62)) { x0 = Math.min(x0, this.x); x1 = Math.max(x1, this.x); y0 = Math.min(y0, this.y); y1 = Math.max(y1, this.y); } } if (x1 > x0) Z.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: (x1 - x0) / 2 + 6, h: (y1 - y0) / 2 + 6 }); } if (this.pr(x, y + 1.02, z)) { const q = clamp(this.m * 0.5, 13, 34); Z.push({ x: this.x, y: this.y - q * 1.1, w: q * 0.8 + 6, h: q * 1.5 + 6 }); }
+      this.strip(i, s.want.steer || Math.sign(a.off) || 1, clamp(Math.ceil((Math.abs(a.off) - r) / 1.6), 1, 2), GOLD, L, -1, 0, 0, true, 0.66); Z.length = 0;
+    }
+    if (this.pr(x, y + 0.9 + 0.25 * beat, z)) this.pin(this.x, this.y, clamp(this.m * 0.5, 13, 34), inn ? AQUA : danger > 0.3 ? PINK : GOLD, L);
     // 它接下来要飞的那段弧，一串越来越小的点
     const left = a.dur - a.t, g0 = (8 * a.h) / (a.dur * a.dur); for (let q = 1; q < 8; q++) { const u = q / 8, tt = left * u, fy = Math.max(0, f.y + f.vy * tt - 0.5 * g0 * tt * tt); if (this.pr(lerp(f.x, x, u), lerp(sy, y, u) + fy, lerp(f.z, z, u))) { this.g.beginPath(); this.g.arc(this.x, this.y, clamp(this.m * 0.055, 1.5, 5) * (1 - u * 0.4), 0, TAU); this.fill(col, 0.75 * L * smooth(0, 0.25, u)); } }
     if (!doom && !a.steal?.go) this.edge(i, x, y, z, inn ? AQUA : GOLD);
@@ -211,10 +231,13 @@ export class Paint {
   // ───── 擦掉轮廓 ─────
   private cutFish(i: PaintIn) { const f = i.s.fish!, L = this.fl * 0.42, e = this.fd, B = i.body, g = this.g; if (f.y < -1.4 || !this.pr(B.x, B.y, B.z)) return; const w = this.fl * 0.3 * this.m; g.beginPath(); if (this.pr(B.x + e.x * L, B.y + e.y * L, B.z + e.z * L)) g.moveTo(this.x, this.y); if (this.pr(B.x - e.x * L, B.y - e.y * L, B.z - e.z * L)) g.lineTo(this.x, this.y); g.globalAlpha = 0.6; g.lineWidth = w * 1.25; g.stroke(); g.globalAlpha = 1; g.lineWidth = w; g.stroke(); }
   private cutBoat(i: PaintIn) {
-    const { s, tip, mouth } = i, b = s.boat, y = i.sea(b.x, b.z) + b.hop, ya = b.yaw + b.spin, fx = -Math.sin(ya), fz = -Math.cos(ya), rx = -fz, rz = fx, g = this.g, H = this.hw, F = this.foot; let n = 0; const put = (f: number, r: number, up: number) => { if (this.pr(b.x + fx * f + rx * r, y + up, b.z + fz * f + rz * r)) { this.hx[n] = clamp(this.x, -3e3, 6e3); this.hy[n++] = clamp(this.y, -3e3, 6e3); } };
-    for (const up of [0.02, 0.62]) { put(2.75, 0, up * 1.5); for (const d of [-1, 1]) { put(1.6, 0.55 * d, up * 1.2); put(0, 0.8 * d, up); put(-1.6, 0.74 * d, up); put(-2.4, 0.6 * d, up * 1.3); } } put(-0.7, 0.3, 1.1); put(-0.7, -0.3, 1.1); if (n > 2) { this.hull(n); g.globalAlpha = 1; g.lineWidth = 5; g.stroke(); g.fill(); }
+    const { s, tip, mouth } = i, g = this.g, H = this.hw, F = this.foot; g.globalAlpha = 1;
+    // 船：带着侧倾、俯仰和蹦起来的高度，船身、音箱、船外机各围一片
+    for (const part of PARTS) { let n = 0; for (const [x, up, z] of part) { V.set(x, up, z).applyQuaternion(this.dq).add(this.dp); if (this.pr(V.x, V.y, V.z)) { this.hx[n] = clamp(this.x, -3e3, 6e3); this.hy[n++] = clamp(this.y, -3e3, 6e3); } } if (n > 2) { this.hull(n); g.lineWidth = 5; g.stroke(); g.fill(); } }
     // 人：从脚到头一根粗胶囊，头上再加一个圆（头发和耳机比身子宽）
-    if (this.pr(F.x, F.y, F.z)) { g.beginPath(); g.moveTo(this.x, this.y); if (this.pr(H.x, H.y, H.z)) { g.lineTo(this.x, this.y); g.lineWidth = this.m * 0.74; g.stroke(); g.beginPath(); g.arc(this.x, this.y, this.m * 0.36, 0, TAU); g.fill(); } }
+    if (this.pr(F.x, F.y, F.z)) { g.beginPath(); g.moveTo(this.x, this.y); if (this.pr(H.x, H.y, H.z)) { g.lineTo(this.x, this.y); g.lineWidth = this.m * 0.74; g.stroke(); g.beginPath(); g.arc(this.x, this.y, this.m * 0.36, 0, TAU); g.fill(); if (s.phase === 'air') { g.beginPath(); g.ellipse(this.x, this.y, this.m * 0.68, this.m * 0.44, 0, 0, TAU); g.fill(); } } } // 鱼在天上时他张着胳膊
+    // 胳膊：从肩膀到握竿的手
+    { const A = this.rods[0]!, k = 0.24; if (this.pr(lerp(H.x, F.x, k), lerp(H.y, F.y, k), lerp(H.z, F.z, k))) { g.beginPath(); g.moveTo(this.x, this.y); if (this.pr(A.x, A.y, A.z)) { g.lineTo(this.x, this.y); g.lineWidth = this.m * 0.44; g.stroke(); } } }
     // 竿：手上粗、竿梢细，外面再虚一道边
     const R = this.rods; for (const [w0, w1, a] of [[0.34, 0.2, 0.5], [0.24, 0.12, 1]] as const) { g.globalAlpha = a; let on = this.pr(R[0]!.x, R[0]!.y, R[0]!.z), x = this.x, yy = this.y; for (let k = 1; k < RODN; k++) { const q = R[k]!, ok = this.pr(q.x, q.y, q.z); if (on && ok) { g.beginPath(); g.moveTo(x, yy); g.lineTo(this.x, this.y); g.lineWidth = Math.max(lerp(w0, w1, k / RODN) * this.m, a < 1 ? 13 : 8); g.stroke(); } on = ok; x = this.x; yy = this.y; } } g.globalAlpha = 1;
     if (s.line.mode === 'tight' && this.pr(tip.x, tip.y, tip.z)) { g.beginPath(); g.moveTo(this.x, this.y); if (this.pr(mouth.x, mouth.y, mouth.z)) { g.lineTo(this.x, this.y); g.lineWidth = 8; g.stroke(); } }

@@ -38,13 +38,22 @@ const swap = (s: string, a: string, b: string) => { if (!s.includes(a)) console.
 /** 通用特效（船首飞沫、水冠、水面贴花）也过守卫：不动 src，只在它的着色器外面接一段。换画质会重造一套，得再接一次 */
 export function guardKit(k: Kit) {
   const wrap = (m: THREE.Mesh, vs: [string, string][], fs: [string, string][]) => { const q = m.material as THREE.ShaderMaterial; for (const [a, b] of vs) q.vertexShader = swap(q.vertexShader, a, b); for (const [a, b] of fs) q.fragmentShader = swap(q.fragmentShader, a, b); Object.assign(q.uniforms, GUARD); q.needsUpdate = true; m.onBeforeRender = aim; };
-  // 碎水的图案缩小以后就是一格格白方块：换成现算的圆珠，三五颗一簇，有大有小
+  // 碎水的图案缩小以后就是一格格白方块：换成现算的圆珠，三五颗一簇，有大有小。图层号插值过，差一丁点就不相等，得留余地，不然圆珠里全是破洞
   wrap(k.p.meshes[0]!.mesh, [['out vec3 vHi; out vec4 vX;', 'out vec3 vHi; out vec4 vX; out vec3 vGw; flat out float vGi;'], ['vec3 wp = p + X * q.x + Y * q.y;', 'vec3 wp = p + X * q.x + Y * q.y; vGw = wp; vGi = fract(aId * 0.618);']],
     [['void main() {', `in vec3 vGw; flat in float vGi; uniform vec3 uCam;${GLSL_GUARD}
 vec4 rideDots(vec2 u) { vec2 q = u * 2.0 - 1.0; float m = 0.0, hi = 0.0, px = fwidth(q.x) * 1.2; for (int i = 0; i < 5; i++) { float f = float(i), a = f * 2.4 + vGi * 40.0, r = 0.34 * fract(vGi * 7.0 + f * 0.37) + 0.1; vec2 c = vec2(cos(a), sin(a)) * (0.16 + 0.12 * f); float d = length(q - c); m = max(m, 1.0 - smoothstep(r - px, r + px, d)); hi = max(hi, 1.0 - smoothstep(r * 0.2, r * 0.5, length(q - c - vec2(-0.3, 0.35) * r))); } return vec4(m, 0.62 + 0.38 * hi, 1.0, hi); }
-void main() {`], ['vec4 s = texture(uAtlas, vec3(uv, vM.w));', 'vec4 s = vM.w == 2.0 || vM.w == 38.0 ? rideDots(uv) : texture(uAtlas, vec3(uv, vM.w));'], ['a *= fxSoft(vX.x, vX.y);', 'a *= fxSoft(vX.x, vX.y) * rideGuard(vGw, 0.0); if (a < 0.004) discard;']]);
+void main() {`], ['vec4 s = texture(uAtlas, vec3(uv, vM.w));', 'vec4 s = abs(vM.w - 2.0) < 0.5 || abs(vM.w - 38.0) < 0.5 ? rideDots(uv) : texture(uAtlas, vec3(uv, vM.w));'], ['a *= fxSoft(vX.x, vX.y);', 'a *= fxSoft(vX.x, vX.y) * rideGuard(vGw, 0.0); if (a < 0.004) discard;']]);
   wrap(k.s.mesh, [['out float vV2; out vec3 vL;', 'out float vV2; out vec3 vL; out vec3 vGw;'], ['vL = fxLight(p, 1.4);', 'vL = fxLight(p, 1.4); vGw = p;']], [['void main() {', `in vec3 vGw; uniform vec3 uCam;${GLSL_GUARD}\nvoid main() {`], ['if (m * vC.a < 0.01) discard;', 'float g_ = rideGuard(vGw, 0.0); if (m * vC.a * g_ < 0.01) discard; m *= g_;']]);
   wrap(k.d.meshes[0]!.mesh, [], [['void main() {', `uniform vec3 uCam;${GLSL_GUARD}\nvoid main() {`], ['a *= fxSoft(vZ, 0.3 + vA.x * 0.2);', 'a *= fxSoft(vZ, 0.3 + vA.x * 0.2) * rideGuard(vW, 0.0);']]);
+}
+
+/** 海面的起伏是一下一下往上叠的：船原地急转、大鱼绕着一处转圈时全叠在一起，水会堆成一座比船舷还高的白尖山，切着船边一道直线。同一处半秒多里已经压得够重，小的就轻一点压；大鱼砸水那种一记重的照旧 */
+function calmSea(o: Stage['ocean']) {
+  const N = 32, m = Array.from({ length: N }, () => ({ x: 0, z: 0, r: 1, s: 0, t: -9 })), raw = o.disturb.bind(o); let n = 0;
+  o.disturb = (x, z, r, s) => {
+    let sum = 0; for (const q of m) { const a = T.value - q.t; if (a >= 0 && a < 0.7) sum += q.s * (1 - a / 0.7) * Math.max(0, 1 - Math.hypot(x - q.x, z - q.z) / (r + q.r + 0.6)); }
+    if (Math.abs(s) < 1) s *= Math.min(1, Math.max(0, 0.9 - sum) / Math.max(0.05, Math.abs(s))); if (Math.abs(s) < 0.02) return; const q = m[n]!; n = (n + 1) % N; q.x = x; q.z = z; q.r = r; q.s = Math.abs(s); q.t = T.value; raw(x, z, r, s);
+  };
 }
 
 // ───── 鱼身：提亮、描边 ─────
@@ -110,7 +119,7 @@ void main() {
   else { a = texture(uAtlas, vec3(s, v * 0.42 - vK.y * 0.22, 6.0)); b = texture(uAtlas, vec3(s * 1.7 + 0.31, v * 0.9 - vK.y * 0.35, 5.0)); d = texture(uAtlas, vec3(fract(vec2(s * 2.3, v * 1.6 - vK.y * 0.5)), 2.0)).r; e = 0.5 * v * v * (0.45 + 1.1 * (1.0 - texture(uAtlas, vec3(s * 0.55, 0.3 + vK.y * 0.1, 5.0)).r)) + min(x * 4.0, 1.0) * (1.0 - smoothstep(0.0, 0.06 + 0.6 * texture(uAtlas, vec3(s * 2.9 + 0.2, 0.6 + vK.y * 0.08, 5.0)).r, v)); } // 水甩出去以后根部先断开、发毛，不留一道裁出来似的直边
  
   float th = 0.5 * a.r + 0.34 * b.b + 0.22 * a.b, er = 0.08 + 0.72 * x + e + (1.0 - vU.w) * 0.6, m = smoothstep(er - 0.05, er + 0.09, th + 0.16); // 越老越薄，先从梢头破成一绺一绺
-  float bead = d * smoothstep(0.25, 0.6, v + x * 0.5) * (1.0 - smoothstep(0.55, 1.0, x)) * step(0.05, vU.w), al = max(m, bead * 0.9) * smoothstep(0.0, 0.06, x + v * 0.2) * (1.0 - smoothstep(0.75, 1.0, x)); if (al > 0.01) al *= rideGuard(vWp, 0.0); if (al < 0.01) discard;
+  float bead = d * smoothstep(0.25, 0.6, v + x * 0.5) * (1.0 - smoothstep(0.55, 1.0, x)) * step(0.05, vU.w), al = max(m, bead * 0.9) * smoothstep(0.0, 0.06, x + v * 0.2) * (1.0 - smoothstep(0.75, 1.0, x)) * smoothstep(0.0, 0.2, vU.w); if (al > 0.01) al *= rideGuard(vWp, 0.0); if (al < 0.01) discard;
   float w = clamp(vK.x + 0.8 * (1.0 - smoothstep(er + 0.02, er + 0.2, th + 0.16)) + smoothstep(0.62, 0.9, a.r) * 0.45 + bead + 0.3 * x, 0.0, 1.0); vec3 film = vec3(0.16, 0.66, 0.78) * vL * (0.55 + 0.7 * a.g), wh = vec3(0.95, 0.98, 1.0) * vL * (0.78 + 0.42 * a.g);
   float o = al * mix(0.3, 0.92, w); vec3 col = mix(film, wh, w) + vL * smoothstep(0.86, 1.0, a.g * 0.7 + b.r * 0.4) * 0.35; gl_FragColor = vec4((col * vFog.w + vFog.rgb) * o, o);
 }`;
@@ -118,7 +127,7 @@ void main() {
 export interface Row { ox: number; oy: number; oz: number; sx: number; sy: number; sz: number; vx: number; vy: number; vz: number; wx: number; wy: number; wz: number; /** 0..1 厚薄 */ k: number }
 export const row = (): Row => ({ ox: 0, oy: 0, oz: 0, sx: 0, sy: 0, sz: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, k: 1 });
 export class Veil {
-  private buf: THREE.InstancedInterleavedBuffer; private a: Float32Array; private n = 0; private end = -1; private ch = new Map<string, { r: Row; t: number; s: number; /** 正在长的那一段占着哪一格，-1 为还没开头 */ at: number }>(); private mesh: THREE.Mesh;
+  private buf: THREE.InstancedInterleavedBuffer; private a: Float32Array; private n = 0; private end = -1; private ch = new Map<string, { r: Row; t: number; s: number; /** 正在长的那一段占着哪一格，-1 为还没开头 */ at: number; /** 最新那一段占着哪一格，收过尾就是 -1 */ end: number; /** 上回来加行是什么时候 */ seen: number }>(); private mesh: THREE.Mesh;
   constructor(scene: THREE.Object3D, private cap = 224) {
     const g = new THREE.InstancedBufferGeometry(), pos: number[] = [], idx: number[] = [], NV = 7; for (let j = 0; j <= NV; j++) pos.push(0, j / NV, 0, 1, j / NV, 0); for (let j = 0; j < NV; j++) { const i = j * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); } g.setIndex(idx); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     this.a = new Float32Array(cap * VF).fill(-1e3); this.buf = new THREE.InstancedInterleavedBuffer(this.a, VF); this.buf.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 8; i++) g.setAttribute('a' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = cap;
@@ -127,17 +136,18 @@ export class Veil {
   /** 在这条水道上再加一行；隔太久或刚 cut 过就另起一段。
    *  step 为几秒（世界时间）才真的多一行：没到点时只是把最新那一段的头拉到眼前，所以帧率再高、动作再慢，行数都一样，水帘也不会离开船舷 */
   add(id: string, r: Row, life: number, o: { g?: number; white?: number; gap?: number; /** 水带：水纹顺着飞过的路 */ along?: boolean; step?: number } = {}) {
-    let c = this.ch.get(id); if (!c) this.ch.set(id, (c = { r: row(), t: -9, s: rnd() * 40, at: -1 })); const now = T.value, p = c.r, cold = now - c.t >= (o.gap ?? 0.16);
+    let c = this.ch.get(id); if (!c) this.ch.set(id, (c = { r: row(), t: -9, s: rnd() * 40, at: -1, end: -1, seen: -9 })); const now = T.value, p = c.r, cold = now - c.t >= (o.gap ?? 0.16); c.seen = now;
     if (!cold && now > c.t && (p.k > 0 || r.k > 0)) {
-      if (c.at < 0) { c.at = this.n; this.n = (this.n + 1) % this.cap; }
+      if (c.at < 0) { c.at = c.end = this.n; this.n = (this.n + 1) % this.cap; }
       const i = c.at * VF, a = this.a as unknown as number[]; vec(a, i, p.ox, p.oy, p.oz, c.t); vec(a, i + 4, r.ox, r.oy, r.oz, now); vec(a, i + 8, p.sx, p.sy, p.sz, p.k); vec(a, i + 12, r.sx, r.sy, r.sz, r.k); vec(a, i + 16, p.vx, p.vy, p.vz, life); vec(a, i + 20, r.vx, r.vy, r.vz, (o.white ?? 0.5) + (o.along ? 2 : 0)); vec(a, i + 24, p.wx, p.wy, p.wz, o.g ?? 9.8); vec(a, i + 28, r.wx, r.wy, r.wz, c.s);
       this.buf.addUpdateRange(i, VF); this.buf.needsUpdate = true; this.end = Math.max(this.end, now + life + 0.2);
     }
     if (!cold && o.step && now - c.t < o.step) return;
-    Object.assign(p, r); c.t = now; c.at = -1; c.s = (c.s + 1) % 512;
+    Object.assign(p, r); if (cold) p.k = 0; c.t = now; c.at = -1; c.s = (c.s + 1) % 512; // 开头从薄到厚，不是一刀裁出来的直边
   }
   cut(id: string) { const c = this.ch.get(id); if (c) { c.t = -9; c.at = -1; } }
-  update() { this.mesh.visible = T.value < this.end; }
+  /** 有一阵没人加行了：把最后那一段的梢收薄，尾巴才是散开的 */
+  update() { const now = T.value; this.mesh.visible = now < this.end; for (const c of this.ch.values()) if (c.end >= 0 && now - c.seen > 0.07) { const i = c.end * VF; this.a[i + 15] = 0; this.buf.addUpdateRange(i, VF); this.buf.needsUpdate = true; c.r.k = 0; c.end = -1; } }
 }
 
 // ───── 爆点：正对镜头或平躺的一张张图形，线条都现算，放多大都是利落的边 ─────
@@ -263,7 +273,7 @@ export class Drops {
 // ───── 水花：样片里的水都从这里出，替掉通用的那套 ─────
 export class Spray {
   readonly drops: Drops; private d: Drop = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0.05 }; private kit: Kit | null = null;
-  constructor(private st: Stage) { this.drops = new Drops(st.engine.scene); this.tie(); st.engine.onQuality(() => this.tie()); }
+  constructor(private st: Stage) { this.drops = new Drops(st.engine.scene); calmSea(st.ocean); this.tie(); st.engine.onQuality(() => this.tie()); }
   /** 通用特效重造过就再接一次守卫 */
   tie() { const k = this.st.fx.kit; if (k !== this.kit) { this.kit = k; guardKit(k); } }
   /** 画质低时少画几颗，但每颗大一点：宁可疏，不要糊 */

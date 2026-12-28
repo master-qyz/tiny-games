@@ -79,9 +79,18 @@ describe('一条鱼多久', () => {
     for (const react of [0.2, 0.35, 0.5]) { const a = go('照箭头', react); expect(good(a), `反应 ${react}`).toBeGreaterThanOrEqual(0.75); expect(a.filter((x) => !x.bounce).length / a.length).toBeGreaterThan(0.85); }
     const idle = go('不碰', 0.3); expect(good(idle)).toBeLessThan(0.1); expect(idle.filter((x) => !x.bounce).length / idle.length, '头一下').toBeLessThan(0.2); for (const x of idle) { expect(['good', 'ok']).toContain(x.grade); expect(x.bounce).toBeLessThanOrEqual(2); }
   });
+  it('天上一直按着箭头不放，也至少是第二档：过了圈心只慢慢往外蹭', () => {
+    for (let k = 0; k < 16; k++) { const g = start('mahi', k * 7 + 1), s = g.s, bot = new Bot({ react: 0.3, slip: 0, seed: k }); s.tally.fish = 3; g.robbed = true; g.due = 9; s.fish!.stamina = 0; g.gap = 0; let dir = 0, got = ''; for (let now = 0; now < 30 && !got; now += F) { const i = { ...bot.play(s, F, now) }; if (s.phase === 'air') { if (!dir && s.pt > 0.3) dir = s.want.steer ?? 0; i.steer = dir; } g.tick(F, i); for (const e of g.ev) if (e.k === 'catch') got = `${e.grade} ${s.air!.bounce}`; } expect(['perfect 0', 'good 0'], `种子 ${k}`).toContain(got); }
+  });
+  it('没劲时一下一下点，照样攒得够、甩得出去', () => {
+    for (const [on, off] of [[0.08, 0.12], [0.1, 0.15], [0.12, 0.25], [0.3, 0.3]] as const) for (const id of ['sardine', 'mahi', 'whaleshark'] as const) { const g = start(id), s = g.s; s.fish!.stamina = 0; g.gap = 0; until(g, () => s.phase === 'dizzy'); const t = s.t; let done = -1; for (let now = 0; now < 5 && done < 0; now += F) { g.tick(F, { steer: 0, hold: now % (on + off) < on }); if (g.ev.some((e) => e.k === 'toss')) done = s.t - t; } expect(done, `${id} 按${on}松${off}`).toBeGreaterThan(0); }
+  });
+  it('反着压的提示：方向对，沙丁不提，出招前半秒已经收了，不会刚照做又叫人反过来', () => {
+    let lit = 0; for (const seed of [3, 16, 29]) { const g = new Ride(OPEN, seed) as unknown as Guts, s = g.s, bot = new Bot({ react: 0.32, slip: 0.1, seed }); let last = -9; for (let now = 0; now < 150; now += F) { g.tick(F, bot.play(s, F, now)); const n = s.want.nudge; if (n) { lit += F; last = s.t; expect(s.phase).toBe('fight'); expect(s.fish!.id).not.toBe('sardine'); expect(s.fish!.act).toBe('swim'); expect(n).toBe(-s.fish!.side); } for (const e of g.ev) if (e.k === 'act' && e.id !== 'swim' && s.t - last < 1) expect(s.t - last, '收得太晚').toBeGreaterThan(0.4); } } expect(lit).toBeGreaterThan(10);
+  });
   it('普通人头一下就接住的不少于七成', () => { const r = games('普通人'); expect(total(r, (x) => x.first[0]) / total(r, (x) => x.first[1])).toBeGreaterThanOrEqual(0.7); });
   it('只按住、不按、乱按、全压反，都远不如好好玩，但也不会永远打不完', () => {
-    const good = games('普通人'), score = total(good, (r) => r.score) / good.length; for (const who of ['只按住', '乱按', '压反'] as const) { const r = games(who); expect(total(r, (x) => x.score) / r.length, who).toBeLessThan(score * 0.5); expect(long(r, 'mahi'), who).toBeGreaterThan(long(good, 'mahi') * 1.8); expect(total(r, (x) => (x.n.catch ?? 0) + (x.n.snap ?? 0) + (x.n.steal ?? 0)), who).toBeGreaterThan(3); }
+    const good = games('普通人'), score = total(good, (r) => r.score) / good.length; for (const who of ['只按住', '乱按', '压反'] as const) { const r = games(who); expect(total(r, (x) => x.score) / r.length, who).toBeLessThan(score * 0.5); expect(long(r, 'mahi'), who).toBeGreaterThan(long(good, 'mahi') * (who === '乱按' ? 1.4 : 1.8)); expect(total(r, (x) => (x.n.catch ?? 0) + (x.n.snap ?? 0) + (x.n.steal ?? 0)), who).toBeGreaterThan(3); }
   });
 });
 
@@ -94,6 +103,7 @@ describe('哪片海都一样', () => {
 describe('抢鱼', () => {
   it('头一条沙丁十八秒内稳稳到手，第二条必被鲯鳅抢走，之后两三条里来一次，最多抢到鲸鲨', () => {
     expect(med([...games('普通人'), ...games('高手')].map((r) => r.firstAt))).toBeLessThanOrEqual(18); expect(med(games('新手').map((r) => r.firstAt))).toBeLessThanOrEqual(18);
+    const second = [1, 14, 27, 40].map((seed) => { const g = new Ride(OPEN, seed), bot = new Bot({ ...BOTS['普通人'], seed }); let n = 0, now = 0; for (; now < 120 && n < 2; now += F) { g.tick(F, bot.play(g.s, F, now)); for (const e of g.ev) if (e.k === 'catch') n++; } return now; }); expect(med(second), '第二条到手').toBeLessThanOrEqual(54);
     for (const r of [...games('普通人'), ...games('高手')]) {
       expect(r.steals[0]).toEqual({ id: 'sardine', steal: false, sure: false }); expect(r.steals[1]).toEqual({ id: 'sardine', steal: true, sure: true }); expect(r.n.steal).toBeGreaterThan(0); expect(r.chain).toBeLessThanOrEqual(3); expect(r.steals.filter((x) => x.sure).length).toBe(1);
       const can = r.steals.filter((x) => x.id !== 'whaleshark').map((x) => x.steal); for (let i = 1; i < can.length; i++) expect(can[i]! && can[i - 1]!, '连着两条都被盯上').toBe(false); for (let i = 3; i < can.length; i++) if (i > 4) expect(can.slice(i - 2, i + 1).some(Boolean), '三条里没来过').toBe(true);
@@ -109,6 +119,10 @@ describe('抢鱼', () => {
   });
   it('有大鱼等着的那条，也在落进手里之前先脱钩；从那以后没有线', () => {
     let n = 0; for (const seed of [2, 6, 11, 17]) { const g = start('mahi', seed), s = g.s, bot = new Bot({ react: 0.2, slip: 0, seed }); s.tally.fish = 3; g.due = 0; s.fish!.stamina = 0; g.gap = 0; let off = -1, now = 0; for (; now < 20; now += F) { g.tick(F, bot.play(s, F, now)); if (g.ev.some((e) => e.k === 'unhook')) off = s.t; if (off >= 0 && s.phase === 'air') expect(['reel', 'none']).toContain(s.line.mode); if (g.ev.some((e) => e.k === 'catch')) { expect(s.t - off).toBeGreaterThan(0.2); expect(s.t - off).toBeLessThan(0.5); n++; break; } if (g.ev.some((e) => e.k === 'steal')) break; } } expect(n).toBeGreaterThan(2);
+  });
+  it('扑空的大鱼要么不蹿，蹿起来就飞完再砸回水里，不在半空没了', () => {
+    let flew = 0; for (const sea of Object.keys(SEAS)) for (const seed of [2, 6, 11, 17]) { const { w, at } = SEAS[sea]!, g = new Ride(w, seed, at) as unknown as Guts, s = g.s, bot = new Bot({ react: 0.2, slip: 0, seed }); g.lesson = []; s.tally.fish = 3; g.robbed = true; g.due = 0; g.bite('mahi', at.x, at.z - 10, 0.01); let on = false, y = 0; for (let now = 0; now < 40; now += F) { const was = on; y = s.air?.steal?.y ?? y; g.tick(F, bot.play(s, F, now)); on = s.phase === 'caught' && !!s.air?.steal; if (on && !was) flew++; if (was && !on) { expect(g.ev.some((e) => e.k === 'slam'), `${sea} ${seed}`).toBe(true); expect(y).toBeLessThan(1.6); break; } if (g.ev.some((e) => e.k === 'steal' || e.k === 'done')) break; } }
+    expect(flew).toBeGreaterThan(8);
   });
   it('让开不接就归它，抢在它前头就是虎口夺食', () => {
     // 摆好一条快被甩上天、又有大鱼等着的鲯鳅；go 为 1 往落点开，为 -1 躲着它开

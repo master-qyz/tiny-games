@@ -67,7 +67,7 @@ export interface CastState { /** 蓄了几成 0..1 */ k: number; /** 落点 */ x
 export interface Wake { off: number; r: number; on: boolean }
 
 /** 此刻该做什么。机器人照它玩，界面照它画箭头；null 为随便 */
-export interface Want { steer: -1 | 0 | 1 | null; hold: boolean | null; /** 现在松手就是甩 */ whip: boolean }
+export interface Want { steer: -1 | 0 | 1 | null; hold: boolean | null; /** 现在松手就是甩 */ whip: boolean; /** 两次闹之间往哪边压最划算（它累得快）。0 是不提示：沙丁不提，下一招前半秒也收掉，免得刚照着压过去又叫人反过来 */ nudge: -1 | 0 | 1 }
 
 export interface RideState {
   t: number; phase: Phase; /** 本阶段已过 */ pt: number;

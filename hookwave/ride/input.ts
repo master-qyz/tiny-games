@@ -5,6 +5,9 @@
 import { clamp } from '../src/core/math';
 import type { RideInput } from './api';
 
+/** 有的宿主页不许用手柄，一读就抛错：当作没有手柄 */
+const pads = (): readonly (Gamepad | null)[] => { try { return navigator.getGamepads?.() ?? []; } catch { return []; } }, focus = () => { try { window.focus(); } catch { /* 要不到就算了，鼠标触屏照样能玩 */ } };
+
 export class Input {
   readonly out: RideInput = { steer: 0, hold: false, cancel: false }; /** 最近用的是哪一种 */ kind: 'key' | 'touch' | 'pad' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'key'; /** 大键最近是用鼠标按的 */ mouse = false; /** 方向用的是箭头键 */ arrows = false;
   /** 触屏摇杆画在哪；null 为没按 */ stick: { x: number; y: number; dx: number } | null = null; onAny: (() => void) | null = null; onKind: (() => void) | null = null;
@@ -25,7 +28,7 @@ export class Input {
     // 苹果电脑上 Ctrl 加点击也是右键，之后左键抬起来不一定报，只好当它松了；别的时候左键还按着就不许动它
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!(e.buttons & 1) || e.ctrlKey) { this.click = -1; this.mark(); } }); for (const k of ['gesturestart', 'dblclick', 'selectstart', 'dragstart']) document.addEventListener(k, (e) => e.preventDefault());
     el.addEventListener('pointerdown', (e) => {
-      if ((this.onUi = !!ui(e))) return; e.preventDefault(); const m = e.pointerType === 'mouse'; if (m && e.button !== 0) return; this.use(m ? 'key' : 'touch', m); try { el.setPointerCapture(e.pointerId); } catch { /* 指头已经抬起 */ }
+      if ((this.onUi = !!ui(e))) return; e.preventDefault(); focus(); const m = e.pointerType === 'mouse'; if (m && e.button !== 0) return; this.use(m ? 'key' : 'touch', m); try { el.setPointerCapture(e.pointerId); } catch { /* 指头已经抬起 */ }
       if (m) { this.click = e.pointerId; this.drag.x = e.clientX; this.drag.dx = 0; } else if (e.clientX < innerWidth * 0.5 && this.left < 0) { this.left = e.pointerId; this.stick = { x: e.clientX, y: e.clientY, dx: 0 }; } else if (this.right < 0) this.right = e.pointerId; this.mark();
     });
     el.addEventListener('pointermove', (e) => {
@@ -35,8 +38,9 @@ export class Input {
       // 拖过头，摇杆跟着走，回头立刻就有反应
       if (e.pointerId !== this.left || !this.stick) return; const s = this.stick, d = e.clientX - s.x; s.dx = clamp(d / 48, -1, 1); if (Math.abs(d) > 62) s.x = e.clientX - Math.sign(d) * 62;
     });
+    // 页面嵌在别人的框里时，上面拦掉了默认动作，浏览器就不把键盘焦点交进来：按键全没反应，按空格滚的是外面那页。所以按下、抬起都自己要一次（触屏要到抬手才给）
     // 触屏默认由起点元素收着，改到这里收时起点会先报一次「丢了」，那次不算
-    const up = (e: PointerEvent) => { this.onUi = false; if (e.pointerId === this.click) this.click = -1; if (e.pointerId === this.left) { this.left = -1; this.stick = null; } if (e.pointerId === this.right) this.right = -1; this.mark(); }; on('pointerup', up); on('pointercancel', up); el.addEventListener('lostpointercapture', (e) => { if (e.target !== el || el.hasPointerCapture(e.pointerId)) return; if (e.pointerType === 'mouse' && e.buttons & 1) { try { el.setPointerCapture(e.pointerId); } catch { /* 已经不在了 */ } } else up(e); }); // 左键没松、只是右键抬了一下，浏览器也会报「丢了」
+    const up = (e: PointerEvent) => { focus(); this.onUi = false; if (e.pointerId === this.click) this.click = -1; if (e.pointerId === this.left) { this.left = -1; this.stick = null; } if (e.pointerId === this.right) this.right = -1; this.mark(); }; on('pointerup', up); on('pointercancel', up); el.addEventListener('lostpointercapture', (e) => { if (e.target !== el || el.hasPointerCapture(e.pointerId)) return; if (e.pointerType === 'mouse' && e.buttons & 1) { try { el.setPointerCapture(e.pointerId); } catch { /* 已经不在了 */ } } else up(e); }); // 左键没松、只是右键抬了一下，浏览器也会报「丢了」
     // 有的手机会漏掉抬手的指针事件：屏幕上一根手指都没有了，就是全松开
     const none = (e: TouchEvent) => { if (!e.touches.length) { this.left = this.right = -1; this.stick = null; this.mark(); } }; for (const k of ['touchend', 'touchcancel'] as const) window.addEventListener(k, none, { passive: true });
   }
@@ -50,7 +54,7 @@ export class Input {
   poll(): RideInput {
     const k = this.keys, d = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0); let ax = d, hold = this.edges.length ? this.edges.shift()! : this.down; if (this.stick) ax = Math.abs(this.stick.dx) < 0.12 ? 0 : this.stick.dx; else if (!d && this.click >= 0 && performance.now() - this.steered > 8000) ax = this.drag.dx;
     // 几路方向一起来时听最用力的那一路：手柄漂一点点压不过键盘
-    let any = false; for (const p of navigator.getGamepads?.() ?? []) {
+    let any = false; for (const p of pads()) {
       if (!p?.connected) continue; const x = p.axes[0] ?? 0, b = p.buttons, dx = (b[15]?.pressed ? 1 : 0) - (b[14]?.pressed ? 1 : 0), press = !!(b[0]?.pressed || b[7]?.pressed || b[5]?.pressed), rest = this.rest.get(p.index) ?? (Math.abs(x) < 0.5 ? x : 0), push = !!dx || Math.abs(x - rest) > 0.3, v = dx || (push || this.kind === 'pad' ? Math.sign(x) * clamp((Math.abs(x) - 0.28) / 0.6) : 0); // 还没人在用手柄时，漂着的那点不算数，不然船自己会偏
       if (Math.abs(v) > Math.abs(ax)) ax = v; if (push && this.kind !== 'pad') this.use('pad'); this.rest.set(p.index, Math.abs(x) < 0.5 ? rest + (x - rest) * 0.02 : rest); any ||= press || !!b[9]?.pressed; hold ||= press;
     }
