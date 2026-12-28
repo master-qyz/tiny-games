@@ -12,7 +12,7 @@ export type ActId = 'swim' | 'cut' | 'run' | 'leap' | 'charge' | 'dive';
 /** tell 前兆；go 正在闹；win 玩家做对了的那一下演出；end 收尾 */
 export type ActPhase = 'tell' | 'go' | 'win' | 'end';
 
-export interface RideInput { /** -1 左 .. 1 右，画面方向 */ steer: number; /** 那一个大键 */ hold: boolean }
+export interface RideInput { /** -1 左 .. 1 右，画面方向 */ steer: number; /** 那一个大键 */ hold: boolean; /** 这一次松开不是玩家松的手（窗口失焦、来电）：蓄力清零，但不甩、不抛 */ cancel?: boolean }
 
 export interface World {
   /** 水深，正数为水，0 或负为岸 */ depth(x: number, z: number): number;
@@ -36,7 +36,7 @@ export interface FishState {
   /** 身体朝向；roll 可以累加好几圈 */ yaw: number; pitch: number; roll: number;
   /** 0..1 */ stamina: number;
   act: ActId; phase: ActPhase; /** 本阶段已过、总长 */ t: number; dur: number;
-  /** cut 往哪边冲、dodge 从哪边过：-1 画面左 1 画面右；swim 时是它此刻偏着往哪边拽（反着压累得快、线热，顺着压线凉）；run 时是它起步往哪边闪 */ side: number;
+  /** cut 往哪边冲、dodge 从哪边过：-1 画面左 1 画面右；swim 时是它此刻偏着往哪边拽（反着压累得快得多、线也热，顺着压线凉），一段空当里基本不换边；run 时是它起步往哪边闪 */ side: number;
   /** 本招做到几成 0..1（压住了多少、拔河拔了多少、尾流借了多少） */ k: number;
   /** 0..1 闪光：>0 时松手就是甩 */ flash: number;
   /** >0 晕着，眼冒金星 */ daze: number;
@@ -56,7 +56,7 @@ export interface AirState {
   /** 船到落点的横向差（画面右为正，米）与能接住的半径 */ off: number; r: number;
   /** 弹过几次 */ bounce: number;
   /** 这一下甩得多狠 0..1，full 为满甩 */ power: number; full: boolean;
-  /** 水下等着抢的大鱼：k 0..1 浮上来的程度；go 已经蹿起来了；sure 这一口躲不掉（开场那次）。有它在，钩子要到接住或被抢才脱 */ steal: { id: FishId; k: number; x: number; y: number; z: number; yaw: number; pitch: number; go: boolean; sure: boolean; draw: number } | null;
+  /** 水下等着抢的大鱼：k 0..1 浮上来的程度；go 已经蹿起来了；sure 这一口躲不掉（第二条沙丁那次，不指路）。有它在，钩子要到眼看就落进手里（最后约 0.3 秒）或被抢才脱 */ steal: { id: FishId; k: number; x: number; y: number; z: number; yaw: number; pitch: number; go: boolean; sure: boolean; draw: number } | null;
   /** 巨物：接不住，从头顶飞过去 */ over: boolean;
 }
 /** 海里能钓的鱼影 */
@@ -85,18 +85,18 @@ export type Grade = 'perfect' | 'good' | 'ok';
 
 export type RideEvent =
   | { k: 'throw' } /* 甩饵 */ | { k: 'plop'; x: number; z: number; hit: boolean } | { k: 'bite'; id: FishId }
-  | { k: 'act'; id: ActId; side: number } | { k: 'go'; id: ActId } | { k: 'win'; id: ActId } | { k: 'miss'; id: ActId }
-  | { k: 'whip'; /** 半空抡圆了拍回水面 */ x: number; y: number; z: number; /** 正在最亮那一下松的手，拍得更重 */ sweet: boolean } | { k: 'slam'; x: number; z: number; size: number }
+  | { k: 'act'; id: ActId; side: number } | { k: 'go'; id: ActId } | { k: 'win'; id: ActId } | { k: 'miss'; id: ActId; /** 真的压反了、松晚了，而不是差一点没够着：界面照它决定喊不喊 */ wrong?: boolean }
+  | { k: 'whip'; /** 半空抡圆了拍回水面 */ x: number; y: number; z: number; /** 正在最亮那一下松的手，拍得更重 */ sweet: boolean } | { k: 'slam'; x: number; z: number; size: number; /** 抡圆了、又是在最亮那一下松的手 */ sweet?: boolean }
   | { k: 'leave'; x: number; z: number; size: number } /* 鱼离开水面 */ | { k: 'splash'; x: number; z: number; size: number }
   | { k: 'over' } /* 线热满，掀船 */ | { k: 'snap' } | { k: 'spit' } /* 老不拉它，它跳起来把钩吐了，随后 lost */ | { k: 'ram' } /* 被鱼撞飞 */ | { k: 'bump'; x: number; z: number } /* 蹭到礁石 */
   | { k: 'boost' } | { k: 'pop' } /* 瓶塞出水 */ | { k: 'mate'; n: number } /* 又挂上一条 */
-  | { k: 'dizzy' } | { k: 'full' } /* 蓄满 */ | { k: 'toss'; power: number; full: boolean; id: FishId } | { k: 'apex' } | { k: 'unhook' }
+  | { k: 'dizzy' } | { k: 'full' } /* 蓄满 */ | { k: 'toss'; power: number; full: boolean; id: FishId } | { k: 'apex' } | { k: 'unhook' } /* 脱钩：没人抢时在最高点，有人抢时在落进手里前一刻 */
   | { k: 'bounce'; x: number; z: number } | { k: 'shade' } /* 大影子浮上来 */ | { k: 'lunge'; id: FishId; x: number; z: number } /* 它蹿出水 */ | { k: 'steal'; id: FishId; chain: number }
-  | { k: 'catch'; grade: Grade; id: FishId } | { k: 'snatch'; id: FishId } /* 虎口夺食：id 是扑了个空的大鱼，紧跟着它会从船边蹿出来（air.steal 还在，go 为真），caught 阶段照样画 */ | { k: 'overhead' } /* 巨物正从头顶过 */ | { k: 'wave' } /* 巨物落水掀起大浪 */ | { k: 'done' } /* 船落水 */ | { k: 'land'; v: number };
+  | { k: 'catch'; grade: Grade; id: FishId } | { k: 'snatch'; id: FishId } /* 虎口夺食：id 是扑了个空的大鱼，紧跟着它会从船边蹿出来（air.steal 还在，go 为真），caught 阶段照样画 */ | { k: 'overhead' } /* 巨物正从头顶过 */ | { k: 'wave' } /* 巨物落水掀起大浪。浪圈推到船底、把船托起来往前冲时是 boost */ | { k: 'done' } /* 船落水 */ | { k: 'land'; v: number };
 
 export interface FishSpec {
   id: FishId; name: string; len: [number, number]; /** 画出来的倍数 */ big: number;
-  speed: number; /** 劲：影响线热 */ power: number; /** 只按住不放、不做别的，要多少秒磨完 */ hp: number;
+  speed: number; /** 劲：影响线热 */ power: number; /** 耐力。拉着一秒、反着压一秒、做对一招各磨掉多少，见 spec.ts 的 G */ hp: number;
   /** 线长 */ rope: number; acts: ActId[]; /** 两次闹之间的空当 */ gap: [number, number];
   /** 滞空秒数、最高点米数 */ air: number; high: number; /** 慢半拍的系数：大鱼的招前兆更长、动作更慢 */ heavy: number; score: number;
 }

@@ -17,7 +17,7 @@ interface Say { v?: number; rate?: number; pan?: number; /** 晚几秒 */ t?: nu
 const BEAT = [0.12, 0.8, 0.5, 0.92, 0.3, 0.74, 0.42, 0.86, 0.18, 0.7, 0.55, 0.9, 0.36, 0.62, 0.24, 0.78], HAND = ['conH', 'shk', 'conL', 'shk', 'shk', 'conH', 'conH', 'shk', 'conL', 'shk', 'conH', 'shk', 'shk', 'conH', 'conL', 'conH'];
 /** 一局里全部要响的事都从这里过。绑在一个 Core 上，离线自检也直接用它 */
 export class Desk {
-  hull: Hull | null = null; private q: RideEvent[] = []; private at: MusicScene | '' = ''; private last = 0; private busy = 0; private lit = false; private lock = -1; private wins = 0; private sweet = false; private sea: Voice | null = null;
+  hull: Hull | null = null; private q: RideEvent[] = []; private at: MusicScene | '' = ''; private last = 0; private busy = 0; private lit = false; private lock = -1; private wins = 0; private sea: Voice | null = null;
   /** 满编到这一刻为止 */ private party = 0; private stage = 1; private stageT = 0; private slot = -1; private mu = -1; private muT = 0; private skipY = 0; private suck = false; /** 还在响的单发声有几件 */ private crowd = 0; private wound = false; /** 大鱼蹿起来的时刻与几秒后咬到（世界时间） */ private bite0 = 0; private bite1 = 0; private tone: Par; /** 供自检：丢掉的次要声 */ dropped: string[] = [];
   constructor(readonly core: Core, private kit: Kit, private scene: (s: MusicScene, fade: number) => void) { this.tone = new Par(core.g.bus.music.tone.frequency, 25); }
   event(e: RideEvent) { this.q.push(e); }
@@ -47,7 +47,7 @@ export class Desk {
   /** 离落手（或被抢走）还有几秒真实时间；看样子接不住就返回很大的数 */
   private due(s: RideState) { const a = s.air; if (!a) return 9; const go = !!a.steal?.go; return go || a.over || a.bounce === 2 || Math.abs(a.off) < a.r ? ((go ? this.bite0 + this.bite1 : a.dur) - a.t) / Math.max(0.15, s.slow) : 9; }
   /** 新开一局：把上一局留下的念头清掉，正在响的由它们自己收尾 */
-  reset() { this.q.length = 0; this.party = 0; this.stage = 1; this.stageT = this.muT = 0; this.mu = this.lock = -1; this.suck = this.lit = this.sweet = this.wound = false; this.wins = 0; this.core.music.set({ stage: 1, broken: false, hush: false, chain: 0 }); }
+  reset() { this.q.length = 0; this.party = 0; this.stage = 1; this.stageT = this.muT = 0; this.mu = this.lock = -1; this.suck = this.lit = this.wound = false; this.wins = 0; this.core.music.set({ stage: 1, broken: false, hush: false, chain: 0 }); }
   private music(s: RideState, now: number, dt: number, aim: boolean) {
     const M = this.core.music, f = s.fish, big = f?.id === 'whaleshark' || !!s.air?.over || s.air?.steal?.go === true && s.air.steal.id === 'whaleshark', P = s.phase, l = s.line, fast = clamp((s.boat.speed - 8) / 12);
     // 甩上天：全抽掉。排一拍要八十毫秒，所以赶在落手之前起拍，正好和重低音一起砸下
@@ -85,9 +85,9 @@ export class Desk {
       case 'act': g.duck('music', 0.32, 0.42); h?.hush(0.45, 0.45); if (e.id === 'cut') { this.say('slash', { rate: size, pan: -0.1 * e.side, pr: 9 }); this.say('slash', { t: 0.13 / size, rate: size * 1.16, pan: 0.85 * e.side, pr: 9 }); } else this.say(e.id === 'run' ? 'gallop' : e.id === 'leap' ? 'up' : e.id === 'charge' ? 'stalk' : 'down', { v: e.id === 'run' ? 1.15 : 1, rate: size, pan: e.id === 'charge' ? 0 : e.id === 'run' ? 0.5 * e.side : pan * 0.6, pr: 9 }); break;
       case 'go': if (e.id === 'cut') this.say('slash', { v: 0.6, rate: 0.74 * size, pan: pan * 1.2, pr: 6 }); else if (e.id === 'run') this.say('skill.wind', { v: 0.5, rate: 0.9 * size, pan }); else if (e.id === 'charge') this.say('water.bulge', { v: 0.8, rate: size, pan }); else if (e.id === 'dive') this.say('water.dive', { v: 0.8, rate: size, pan }); break;
       case 'win': this.wins++; this.say('judge.perfect', { up: Math.min(6, this.wins - 1), pr: 9, pan: pan * 0.3, t: this.has('pop') ? 0.09 : 0 }); if (e.id === 'charge') this.say('whoosh', { v: 0.9, pan: -pan }); break;
-      case 'miss': if (!this.has('ram') && !this.has('over')) this.say('judge.miss', { v: 0.55 }); break;
-      case 'whip': this.sweet = e.sweet; this.say('whip', { v: 1.35, pan: pan * 0.5, pr: 9, rate: size }); if (e.sweet) this.say('judge.crit', { v: 0.7, t: 0.1 }); g.duck('music', 0.5, 0.4); break;
-      case 'slam': { const v = this.sweet ? 1 : 0.8; this.say('slap', { v, rate: size * 0.95, pan, pr: 9 }); this.say('sub', { v: (e.size > 6 ? 1 : 0.5) * v, rate: e.size > 6 ? 0.8 : 1.25, d: e.size > 6 ? undefined : 0.3, pr: 9 }); this.say(e.size > 3 ? 'splash.xl' : 'splash.l', { t: 0.03, v: 0.85, rate: size, pan }); this.sweet = false; break; }
+      case 'miss': if (!this.has('ram') && !this.has('over')) this.say('judge.miss', { v: e.wrong ? 0.75 : 0.4 }); break;
+      case 'whip': this.say('whip', { v: 1.35, pan: pan * 0.5, pr: 9, rate: size }); if (e.sweet) this.say('judge.crit', { v: 0.7, t: 0.1 }); g.duck('music', 0.5, 0.4); break;
+      case 'slam': { const v = e.sweet ? 1 : 0.8; this.say('slap', { v, rate: size * 0.95, pan, pr: 9 }); this.say('sub', { v: (e.size > 6 ? 1 : 0.5) * v, rate: e.size > 6 ? 0.8 : 1.25, d: e.size > 6 ? undefined : 0.3, pr: 9 }); this.say(e.size > 3 ? 'splash.xl' : 'splash.l', { t: 0.03, v: 0.85, rate: size, pan }); break; }
       case 'leave': { if (this.has('snatch')) break; const quiet = this.has('toss') || this.has('win') || this.has('bite') || this.has('lunge') || this.has('pop'); this.say(e.size > 3 ? 'leap.l' : 'leap.s', { v: quiet ? 0.6 : 0.95, t: quiet ? 0.05 : 0, rate: size, pan: this.side(e.x, e.z, s), pr: 3 }); break; }
       case 'splash': this.say(e.size > 3 ? 'splash.l' : e.size > 1.2 ? 'splash.m' : 'splash.s', { rate: size, pan: this.side(e.x, e.z, s), v: 0.85, pr: 3 }); break;
       // 先呼地翻过去，再整个拍在水面上

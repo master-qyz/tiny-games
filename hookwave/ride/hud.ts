@@ -1,8 +1,8 @@
-// 字：尽量少。头两回见到一种闹法时说一句该干嘛，之后只剩海面上的箭头和鱼身上的光圈。大键、摇杆、喊话、结果条、设置与开始页也在这儿。
+// 字：尽量少，同一时刻最多一句提示加一个喊话。每件事做对两回就算学会，不再说，剩下全靠海面上的箭头和鱼身上的光圈。大键、摇杆、喊话、结果条、设置与开始页也在这儿。
 import { clamp, lerp } from '../src/core/math';
 import type { RideEvent, RideState } from './api';
 import type { Input } from './input';
-import { ink } from './paint';
+import { ink, room } from './paint';
 import { FISH } from './spec';
 
 const el = <T extends HTMLElement>(root: HTMLElement, tag: string, id: string, html = ''): T => { const e = document.createElement(tag) as T; e.id = id; e.innerHTML = html; root.append(e); return e; };
@@ -12,11 +12,18 @@ const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const STEER = '<svg viewBox="0 0 240 132"><g class="w"><path d="M20 -30v60M70 -10v70M190 -20v60M225 10v60M20 60v60M70 90v60M190 70v60M225 110v50"/></g><g class="bt"><path class="fo" d="M-15 40q-12 16 -20 34M15 40q12 16 20 34"/><path class="hu" d="M0 -46C16 -28 19 -4 16 34H-16C-19 -4 -16 -28 0 -46Z"/><path class="in" d="M0 -33C10 -20 12 -2 10 27H-10C-12 -2 -10 -20 0 -33Z"/><g class="ma"><ellipse cx="0" cy="0" rx="13" ry="8"/><circle cx="0" cy="-2" r="7"/></g></g><path class="ar l" d="M14 66l26 -24v13h22v22H40v13z"/><path class="ar r" d="M226 66l-26 -24v13h-22v22h22v13z"/></svg>';
 const TUG = '<svg viewBox="0 0 240 132"><path class="se" d="M0 98q15 -8 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0V132H0Z"/><g class="bo"><path class="hu" d="M14 92h70l-10 20H28Z"/><path class="ma" d="M44 92l4 -22 10 0 2 22z"/><circle class="ma" cx="54" cy="60" r="8"/><path class="ro" d="M56 76L92 42"/></g><path class="li" d="M92 42L170 92"/><g class="fi"><path d="M-22 0C-12 -13 10 -13 20 0 10 13 -12 13 -22 0Z"/><path d="M16 0l16 -11v22z"/><circle cx="-13" cy="-2" r="2"/></g><circle class="ri" cx="172" cy="92" r="30"/><path class="ra" d="M172 50v-16M202 62l12 -12M142 62l-12 -12M214 92h16M130 92h-16"/></svg>';
 
-type Once = 'aim' | 'pull' | 'whip' | 'dizzy' | 'land' | 'hot' | 'over' | 'cut' | 'run' | 'leap' | 'charge' | 'dive';
+type Once = 'aim' | 'dry' | 'pull' | 'whip' | 'dizzy' | 'land' | 'hot' | 'over' | 'wake' | 'cut' | 'run' | 'leap' | 'charge' | 'dive';
+/** 屏幕上一块字：心与半宽半高 */
+interface Spot { x: number; y: number; w: number; h: number }
+const hit = (a: Spot, b: Spot) => Math.max(Math.abs(a.x - b.x) - a.w - b.w, Math.abs(a.y - b.y) - a.h - b.h);
 export class Hud {
   readonly root: HTMLElement; steady = false; onSteady: ((v: boolean) => void) | null = null; onMute: ((v: boolean) => void) | null = null; onStart: (() => void) | null = null;
   private say: HTMLElement; private pop: HTMLElement; private card: HTMLElement; private score: HTMLElement; private chain: HTMLElement; private hot: HTMLElement; private key: HTMLElement; private ring: HTMLElement; private cap: HTMLElement; private stick: HTMLElement; private pad: HTMLElement; private start: HTMLElement; private tools: HTMLElement;
-  private seen: Partial<Record<Once, number>> = {}; private was = ''; private slot = 0; private sayX = 0; private shown = -1; private cardT = 0; private chainN = 1; private chainT = 9; private popT = 9; private popX = 0; private popY = 0; private popW = 0; private popH = 0; private aimX = 0; private aimY = 0; private sky = false; /** 该往哪边压：箭头和落点圈在那边，喊话躲开 */ private dir = 0; private popP = 0; private heat = -1; private cls = new Map<HTMLElement, string>(); private sayT = 0;
+  /** 每件事说过几回、做对过几回 */ private told: Partial<Record<Once, number>> = {}; private done: Partial<Record<Once, number>> = {};
+  /** 这一跃已经松过手，或者闪光已经过去：再说「松手」就是骗人 */ private late = false; private flash = 0; /** 线红了要松一松，凉下来才算完 */ private cool = false; private inWake = false; /** 刚甩了个空 */ private dry = 0; private idle = 0; private held = 0;
+  /** 那句提示：正说着什么、摆在哪儿 */ private was = ''; private sayT = 0; private sayAt: Spot = { x: 0, y: 0, w: 0, h: 0 }; private bad = 0;
+  /** 喊话：喊了多久、摆在哪儿、多要紧；next 是等一拍再喊的那句 */ private popT = 9; private popAt: Spot = { x: 0, y: 0, w: 0, h: 0 }; private popP = 0; private popL = 1; private next: { t: number; go: () => void } | null = null;
+  private shown = -1; private cardT = 0; private chainN = 1; private chainT = 9; /** 该往哪边压：箭头和落点圈在那边，喊话躲开 */ private dir = 0; private heat = -1; private cls = new Map<HTMLElement, string>();
   constructor(parent: HTMLElement, private input: Input) {
     const r = (this.root = el(parent, 'div', 'hud')); this.hot = el(r, 'div', 'hot'); this.say = el(r, 'div', 'say'); this.pop = el(r, 'div', 'pop'); this.card = el(r, 'div', 'card'); this.score = el(r, 'div', 'score'); this.chain = el(r, 'div', 'chain'); this.pad = el(r, 'div', 'pad'); this.stick = el(r, 'div', 'stick', '<b></b><i></i><b></b>'); this.key = el(r, 'div', 'key', '<u></u><i></i>'); this.ring = this.key.firstElementChild as HTMLElement; this.cap = this.key.lastElementChild as HTMLElement;
     const t = (this.tools = el(r, 'div', 'tools', `<button type="button" id="gear" aria-label="设置" aria-expanded="false">${GEAR}</button><div id="menu" data-ui></div>`)), menu = t.lastElementChild as HTMLElement, gear = t.firstElementChild as HTMLButtonElement, open = (v: boolean) => { t.classList.toggle('open', v); gear.setAttribute('aria-expanded', String(v)); }; gear.onclick = () => { open(!t.classList.contains('open')); gear.blur(); };
@@ -32,69 +39,94 @@ export class Hud {
   }
   begin() { if (!this.start.classList.contains('gone')) { this.start.classList.add('gone'); this.root.classList.remove('idle'); this.input.eat(); setTimeout(() => { this.start.innerHTML = ''; }, 500); this.onStart?.(); } }
   /** 重开一局 */
-  reset() { this.seen = {}; this.popT = 9; this.cardT = 0; this.shown = -1; }
+  reset() { this.told = {}; this.done = {}; this.popT = this.chainT = 9; this.cardT = this.sayT = this.dry = this.flash = this.idle = this.held = this.bad = 0; this.shown = -1; this.chainN = 1; this.next = null; this.late = this.cool = this.inWake = false; ink.cool = false; this.word(''); }
   /** 只在变了的时候才写类名 */
   private set(e: HTMLElement, c: string) { if (this.cls.get(e) !== c) { this.cls.set(e, c); e.className = c; } }
-  private word(t: string, tone = '', high = false) {
-    const w = innerWidth, h = innerHeight, tall = h > w, fresh = t !== this.was; if (fresh) { this.was = t; if (t) { this.say.textContent = t; this.sayX = 0; } }
-    // 竖屏三个空位：上沿、中间偏上、按键上方，挑离鱼和人都远的；真压上了才换
-    if (t && tall) { const at = (k: number) => (k === 0 ? ink.st + 86 : k === 1 ? h * 0.36 : h - 172), free = (k: number) => { const y = at(k); return Math.min(ink.on ? Math.abs(y - ink.y) - ink.r - 22 : 99, Math.max(ink.py - 34 - y, y - ink.py - 100) - 22, 30) - k * 4; }; let k = fresh ? 0 : this.slot; if (fresh || free(k) < -4) { let best = free(k) + (fresh ? 0 : 14); for (let n = 0; n < 3; n++) if (free(n) > best) { best = free(n); k = n; } } if (fresh || k !== this.slot) { this.slot = k; this.say.style.left = ''; this.say.style.top = `${(at(k) - 20).toFixed(0)}px`; } }
-    // 横屏总在上沿：鱼在天上时躲到鱼的另一侧，绝不压在船和人身上
-    else if (t) { const near = ink.on && ink.y - ink.r < 84, u = ink.x / w; const x = !near ? (high ? this.sayX || (u < 0.5 ? 1 : -1) : this.sayX) : this.sayX > 0 && u < 0.6 ? 1 : this.sayX < 0 && u > 0.4 ? -1 : u < 0.5 ? 1 : -1; if (x !== this.sayX || fresh || !this.say.style.left) { this.sayX = x; this.say.style.top = ''; this.say.style.left = `${50 + x * 21}%`; } }
+  /** 屏幕上哪些地方不能摆字：画面边、分数与连环、触屏的大键与摇杆（或电脑上那排键帽）。返回离它们还有多远，负的就是压上了 */
+  private edge(q: Spot, keys = true): number {
+    const w = innerWidth, h = innerHeight, touch = this.input.kind === 'touch', tall = h > w, st = ink.st; let r = Math.min(q.x - q.w, w - q.x - q.w, q.y - q.h - st, h - (touch && tall && keys ? 150 : 0) - q.y - q.h) - 6; if (this.cardT > 0) r = Math.min(r, hit(q, { x: w / 2, y: h - (touch && tall ? 172 : 40), w: 165, h: 24 }));
+    r = Math.min(r, hit(q, { x: w - 80, y: 32 + st, w: 80, h: 26 }), hit(q, { x: 70, y: 32 + st, w: 70, h: 26 })); if (!keys) return r;
+    return Math.min(r, touch ? Math.min(hit(q, { x: w - 78, y: h - 78, w: 78, h: 78 }), hit(q, { x: 100, y: h - 84, w: 80, h: 34 })) : hit(q, { x: w / 2, y: h - (tall ? 44 : 40), w: 122, h: 36 }));
+  }
+  /** 提示：横屏三个空位在上沿、一个在按键上方，竖屏三个上下排开。出来时挑一次，之后真压上鱼或人了才挪。low 是头顶上正演着大戏，只许摆在下面 */
+  private word(t: string, tone = '', low = false, dt = 0) {
+    const w = innerWidth, h = innerHeight, tall = h > w, touch = this.input.kind === 'touch', st = ink.st, fresh = t !== this.was, q = this.sayAt; if (fresh) { this.was = t; if (t) { this.say.textContent = t; q.w = this.say.offsetWidth / 2; q.h = this.say.offsetHeight / 2; } }
+    if (t) {
+      const at: [number, number][] = tall ? [[w / 2, st + 86], [w / 2, h * 0.36], [w / 2, h - 192]] : [[w / 2, st + 32], [w * 0.29, st + 32], [w * 0.71, st + 32], [w / 2, h - (touch ? 40 : 118)]], free = (k: number) => { const [x, y] = at[k]!, p = { x, y, w: q.w, h: q.h }; return Math.min(24, room(x, y, q.w, q.h), room(x, y, q.w, q.h, true, 0.4) + 8, this.edge(p, !tall) >= 0 ? 99 : -20, this.popT < this.popL + 0.15 ? hit(p, this.popAt) : 99); };
+      this.bad = !fresh && !low && room(q.x, q.y, q.w, q.h) < -4 ? this.bad + dt : 0;
+      if (fresh || this.bad > 0.12) { this.bad = 0; let k = at.length - 1; if (!low) { let best = -1e9; at.forEach((_, n) => { const v = free(n) - n * 3; if (v > best) { best = v; k = n; } }); } [q.x, q.y] = at[k]!; this.say.style.left = `${q.x.toFixed(0)}px`; this.say.style.top = `${q.y.toFixed(0)}px`; }
+    }
     this.set(this.say, t ? `on ${tone}` : tone);
   }
-  /** 大字喊话：挑一块离鱼和人都远的地方，一个字一个字砸出来。正喊着更要紧的就不插嘴 */
-  shout(t: string, col = '#fff', two = PINK, p = 1, /** 鱼正要往天上去：上半边留给它 */ sky = false) {
-    if (this.popT < 0.5 && this.popP > p) return; const e = this.pop, w = innerWidth, h = innerHeight; this.popT = 0; this.popP = p; e.innerHTML = [...t].map((c) => `<b>${c}</b>`).join(''); e.style.setProperty('--c', col); e.style.setProperty('--d', two); this.popW = Math.min(w * 0.46, e.offsetWidth / 2 + 10); this.popH = e.offsetHeight * 0.5; this.sky = sky; this.popX = w / 2; this.popY = h * 0.4; this.spot(false); this.popX = this.aimX; this.popY = this.aimY; e.style.left = `${this.popX.toFixed(1)}px`; e.style.top = `${this.popY.toFixed(1)}px`;
+  /** 大字喊话：挑一块接下来大半秒里离鱼、人、竿、按键、提示都远的地方（看得越远越拿不准，多留一点余地），一个字一个字砸出来，砸下去就不再挪。正喊着更要紧的就不插嘴。sky：鱼正往天上去，上半边留给它；life 秒后开始淡出 */
+  shout(t: string, col = '#fff', two = PINK, p = 1, sky = false, wait = 0, life = 0.74) {
+    if (wait) { this.next = { t: wait, go: () => this.shout(t, col, two, p, sky, 0, life) }; return; } if (this.popT < 0.5 && this.popP > p) return; this.next = null; const e = this.pop, w = innerWidth, h = innerHeight, q = this.popAt; this.popP = p; this.popL = life; e.innerHTML = [...t].map((c) => `<b>${c}</b>`).join(''); e.style.setProperty('--c', col); e.style.setProperty('--d', two); q.w = e.offsetWidth / 2 + 8; q.h = e.offsetHeight * 0.52; this.popT = 9;
+    let best = -1e9, bx = w / 2, by = h * 0.4; for (let a = 0; a <= 8; a++) for (let b = 0; b <= 8; b++) {
+      const x = lerp(q.w + 4, w - q.w - 4, a / 8), y = lerp(q.h + ink.st + 4, h - q.h - 4, b / 8), c = { x, y, w: q.w, h: q.h }; let g = 34; for (const k of [0, 0.2, 0.45, 0.75]) g = Math.min(g, room(x, y, q.w, q.h, true, k) - k * 0.12 * Math.min(w, h)); g = Math.min(g, this.edge(c) + 4, hit(c, { x: w - 80, y: 32 + ink.st, w: 80, h: 26 }) - 10, this.was && this.sayT > 0 ? hit(c, this.sayAt) : 99);
+      const H = ink.hull, over = (Math.max(0, Math.min(x + q.w, H.x + H.w) - Math.max(x - q.w, H.x - H.w)) * Math.max(0, Math.min(y + q.h, H.y + H.h) - Math.max(y - q.h, H.y - H.h))) / (4 * q.w * q.h);
+      const v = (g < 0 ? g * 4 : g) - over * 20 - Math.abs(x / w - 0.5) * 22 - Math.abs(y / h - 0.4) * 26 - (this.dir * (x / w - 0.5) > 0.06 ? 14 : 0) - (sky && y < h * 0.42 ? 42 : 0); if (v > best) { best = v; bx = x; by = y; } }
+    q.x = bx; q.y = by; this.popT = 0; e.style.left = `${bx.toFixed(1)}px`; e.style.top = `${by.toFixed(1)}px`;
   }
-  /** 字框离鱼、离人还有多远，负的就是压上了 */
-  private gap(x: number, y: number) { const h = innerHeight, r = ink.r * 0.85 + (ink.teach ? 14 : 0), f = ink.on ? Math.max(Math.abs(x - ink.x) - r - this.popW, Math.abs(y - ink.y) - r - this.popH) : 1e3; return Math.min(f, Math.max(Math.abs(x - ink.px) - h * 0.05 - this.popW, Math.abs(y - ink.py - h * 0.04) - h * 0.09 - this.popH), 46); }
-  /** 在画面里撒一把格子挑地方；live 是喊到一半镜头转了、字压上了，就近让开 */
-  private spot(live: boolean) {
-    const w = innerWidth, h = innerHeight, tall = h > w, touch = this.input.kind === 'touch', W = this.popW, H = this.popH, y0 = (tall ? 112 : 58) + H, y1 = h - (touch ? (tall ? 252 : 58) : 84) - H; let best = -1e9;
-    for (let a = 0; a < 5; a++) for (let b = 0; b < 6; b++) { const x = clamp(w * (0.14 + a * 0.18), W + 6, w - W - 6), y = lerp(y0, y1, b / 5); if (this.sky && y < h * 0.4) continue; if (touch && !tall && y + H > h - 150 && (x - W < 172 || x + W > w - 150)) continue; const g = this.gap(x, y), v = (g < 0 ? g * 3 : g) - (live ? Math.hypot(x - this.popX, y - this.popY) * 0.25 : (tall ? 0 : 24 - Math.abs(x / w - 0.5) * 60) + Math.abs(y / h - 0.42) * 30) - (this.dir * (x / w - 0.5) > 0.06 ? (tall ? 20 : 60) : 0); if (v > best) { best = v; this.aimX = x; this.aimY = y; } }
-  }
-  /** 喊话还在，镜头一转鱼或人撞上来了：字往旁边让 */
-  private nudge(dt: number) {
-    if (this.popT < 0.72 && this.gap(this.popX, this.popY) < 2) this.spot(true); const k = 1 - Math.exp(-dt * 13), dx = (this.aimX - this.popX) * k, dy = (this.aimY - this.popY) * k; if (Math.abs(dx) + Math.abs(dy) < 0.15) return;
-    this.popX += dx; this.popY += dy; this.pop.style.left = `${this.popX.toFixed(1)}px`; this.pop.style.top = `${this.popY.toFixed(1)}px`;
-  }
-  private once(k: Once) { this.seen[k] = (this.seen[k] ?? 0) + 1; }
+  private tell(k: Once) { this.told[k] = (this.told[k] ?? 0) + 1; } private ok(k: Once) { this.done[k] = (this.done[k] ?? 0) + 1; }
+  /** 还要不要教：做对两回就算会了；老做不对也最多说五回，免得烦 */
+  private need(k: Once, max = 5) { return (this.done[k] ?? 0) < 2 && (this.told[k] ?? 0) <= max; }
   event(e: RideEvent, s: RideState) {
-    this.dir = s.phase === 'air' ? Math.sign(s.air?.off ?? 0) : s.want.steer ?? 0;
+    this.dir = s.phase === 'air' ? Math.sign(s.air?.off ?? 0) : s.want.steer ?? 0; const f = s.fish, HOT = '#4b1fff';
     switch (e.k) {
-      case 'act': if (e.id !== 'swim') this.once(e.id); break; case 'throw': this.once('aim'); this.sayT = 0; break; case 'dizzy': this.once('dizzy'); break;
-      case 'whip': this.once('whip'); this.shout(e.sweet ? '甩爆！' : '甩！', GOLD, RED, 2, true); break; case 'toss': this.once('land'); if (e.id === 'whaleshark') this.once('over'); this.shout(e.full ? '满甩！' : '上天！', e.full ? GOLD : '#fff', e.full ? PINK : '#1b7bff', 3, true); break;
-      case 'steal': this.shout('被抢了！', PINK, '#4b1fff', 4); break; case 'snatch': this.shout('抢赢了！', AQUA, PINK, 5); break; case 'over': this.shout('掀翻了！', RED, '#4b1fff', 3); break; case 'ram': this.shout('撞飞！', RED, '#4b1fff', 3); break; case 'snap': this.shout('线断了', RED, '#4b1fff', 4); break; case 'spit': this.shout('吐钩了', RED, '#4b1fff', 4); break;
-      case 'win': if (e.id === 'charge') this.shout('闪过！', AQUA, '#1b7bff'); break; case 'pop': this.shout('嘭！', GOLD, RED, 2); break; case 'boost': this.shout('冲！', AQUA, '#1b7bff', 2); break; case 'bounce': this.shout('没接着', '#fff', RED); break;
-      case 'catch': { const c = s.caught!, p = FISH[c.id], len = c.len < 1 ? `${Math.round(c.len * 100)} 厘米` : `${c.len.toFixed(1)} 米`; this.card.innerHTML = `<b>${p.name}${c.n > 1 ? `<small>×${c.n}</small>` : ''}</b><i>${len}</i>${c.chain > 1 ? `<em>${c.chain} 连环</em>` : ''}${c.record ? `<em class="new">${c.record === 'len' ? '最大' : '最高'}</em>` : ''}<u>+${c.score}</u>`; this.cardT = 2.8; if (!s.air?.over) this.shout(e.grade === 'perfect' ? '接得稳！' : '接住！', GOLD, PINK, 2, true); }
+      case 'act': if (e.id !== 'swim') { this.tell(e.id); this.late = false; this.flash = 0; } break; case 'throw': this.tell('aim'); this.sayT = 0; break;
+      case 'plop': if (!e.hit) { this.tell('dry'); if (this.need('dry')) this.dry = 1.5; } break; case 'bite': if (s.chain === 1) { this.ok('aim'); this.ok('dry'); this.dry = 0; } break;
+      case 'win': this.sayT = 0; if (e.id !== 'leap' && e.id !== 'swim') this.ok(e.id); if (e.id === 'charge') this.shout('闪过！', AQUA, '#1b7bff'); break;
+      // 只有真做反了、做晚了才说为什么；差一点没够着的，箭头自己会碎
+      case 'miss': this.sayT = 0; this.word(''); if (e.wrong && e.id === 'cut') this.shout('压反了！', RED, HOT, 3); else if (e.wrong && e.id === 'leap') this.shout('松晚了', RED, HOT, 3); break;
+      case 'whip': this.sayT = 0; /* 抡过去拍在哪边，字就摆到另一边，拍下来之前收掉 */ this.dir = Math.abs(s.boat.lean) > 0.35 ? Math.sign(s.boat.lean) : ink.fish.x > ink.man.x ? -1 : 1; this.ok('whip'); if (f?.act === 'leap') this.ok('leap'); this.late = true; this.shout(e.sweet ? '甩爆！' : '甩！', GOLD, RED, 2, true, 0, 0.4); break;
+      case 'dizzy': this.tell('dizzy'); break; case 'toss': this.ok('dizzy'); this.tell(e.id === 'whaleshark' ? 'over' : 'land'); this.shout(e.full ? '满甩！' : '上天！', e.full ? GOLD : '#fff', e.full ? PINK : '#1b7bff', 3, true, 0, 0.55); break;
+      // 先让人看清那一口，再喊
+      case 'steal': this.shout('被抢了！', PINK, HOT, 4, false, 0.3); break; case 'snatch': this.shout('抢赢了！', AQUA, PINK, 5); break; case 'over': this.shout('掀翻了！', RED, HOT, 3); break; case 'ram': this.shout('撞飞！', RED, HOT, 3); break; case 'snap': this.shout('线断了', RED, HOT, 4); break; case 'spit': this.shout('吐钩了', RED, HOT, 4); break;
+      case 'pop': this.shout('嘭！', GOLD, RED, 2); break; case 'boost': this.shout('冲！', AQUA, '#1b7bff', 2); break; case 'bounce': this.shout('没接着', '#fff', RED); break;
+      case 'catch': { const c = s.caught!, p = FISH[c.id], len = c.len < 1 ? `${Math.round(c.len * 100)} 厘米` : `${c.len.toFixed(1)} 米`; this.card.innerHTML = `<b>${p.name}${c.n > 1 ? `<small>×${c.n}</small>` : ''}</b><i>${len}</i>${c.chain > 1 ? `<em>${c.chain} 连环</em>` : ''}${c.record ? `<em class="new">${c.record === 'len' ? '最大' : '最高'}</em>` : ''}<u>+${c.score}</u>`; this.cardT = 2.8; if (!s.air?.bounce && !s.air?.over) this.ok('land'); /* 镜头马上推近举鱼的人，字早点让开 */ if (!s.air?.over) this.shout(e.grade === 'perfect' ? '接得稳！' : '接住！', GOLD, PINK, 2, false, 0, 0.45); }
     }
   }
-  /** 此刻要不要说一句。一种事只说头两回 */
-  private line(s: RideState): [string, string] {
-    const n = (k: Once) => this.seen[k] ?? 0, f = s.fish, down = this.input.out.hold; if (!this.start.classList.contains('gone')) return ['', ''];
-    if (s.phase === 'cruise' && n('aim') < 2) return [s.cast.lock >= 0 ? '松手，甩出去' : s.want.hold ? '按住，瞄准' : s.shades.length ? '开过去' : '', s.cast.lock >= 0 ? 'gold' : ''];
-    if (s.phase === 'air' && s.air) { if (s.air.over) return n('over') < 2 ? ['从它底下钻过去', 'gold'] : ['', '']; return n('land') <= 2 && !s.air.steal?.sure && s.air.t > 0.35 ? [s.air.steal ? '抢在它前头接' : '开进圈里接住', s.air.steal ? 'pink' : 'gold'] : ['', '']; }
-    if (s.phase !== 'fight' || !f) return ['', '']; if (s.line.heat > 0.72 && n('hot') < 160) { this.once('hot'); return ['线红了，松一下', 'red']; } if (f.phase === 'win' || f.flash > 0.02) return ['', ''];
-    if (f.act === 'swim') return !n('cut') && !down && s.pt > 0.2 ? ['按住，拉它', ''] : ['', '']; if (n(f.act) > 2) return ['', ''];
-    return [{ cut: `往${f.side < 0 ? '右' : '左'}压！`, run: '钻进它的浪', leap: '到顶就松手', charge: '快闪开！', dive: '按住，别松' }[f.act], f.act === 'charge' ? 'red' : 'gold'];
+  /** 此刻要不要说一句：话、颜色 */
+  private line(s: RideState, pull: boolean): [string, string] {
+    const f = s.fish, b = s.boat, a = s.air; if (!this.start.classList.contains('gone')) return ['', ''];
+    // 瞄上了就不再说：鱼影旁边的「松！」和键帽已经讲清楚了。甩竿只有真咬上钩才算会，空甩多少回都接着教
+    if (s.phase === 'cruise') { if (this.dry > 0) return ['没鱼，开近点', '']; if ((this.done.aim ?? 0) >= 2 || ((this.told.aim ?? 0) > 5 && (this.done.aim ?? 0) > 0) || s.cast.lock >= 0) return ['', '']; return [s.want.hold ? '按住，瞄准' : s.shades.length ? '开过去' : '', '']; }
+    if (s.phase === 'air' && a) { if (a.over) return (this.told.over ?? 0) <= 2 ? ['从它底下钻过去', 'gold'] : ['', '']; if (!this.need('land') || a.steal?.sure || a.steal?.go || a.t < 0.35 || Math.abs(a.off) < a.r * 0.8) return ['', '']; return a.steal ? ['抢在它前头接', 'pink'] : ['开进圈里接住', 'gold']; }
+    if (s.phase !== 'fight' || !f) return ['', '']; if (f.act === 'charge') return f.phase !== 'win' && this.need('charge') ? ['快闪开！', 'red'] : ['', '']; if (this.cool) return pull && this.need('hot') ? ['线红了，松一下', 'red'] : ['', '']; if (f.phase === 'win' || f.flash > 0.02) return ['', ''];
+    if (f.act === 'swim') return this.idle > 0.45 && (this.done.pull ?? 0) < 2 ? ['按住，拉它', ''] : ['', ''];
+    if (f.act === 'run' && s.wake?.on) return (this.told.wake ?? 0) <= 2 ? ['借上它的浪了', 'aqua'] : ['', '']; const act = f.act; if (!this.need(act) || (act === 'leap' && this.late)) return ['', ''];
+    const back = act === 'cut' && b.lean * f.side > 0.35; return [{ cut: `往${f.side < 0 ? '右' : '左'}压！`, run: '钻进它的浪', leap: '到顶就松手', dive: '按住，别松' }[act], back ? 'red' : 'gold'];
+  }
+  /** 哪些事算做对了、哪些话已经过时 */
+  private learn(s: RideState, pull: boolean, rdt: number) {
+    const f = s.fish, w = s.want, fight = s.phase === 'fight' && !!f; this.dry -= rdt;
+    // 闪光涨过又落下去，这一跃的机会就过了
+    const fl = fight && f.act === 'leap' ? f.flash : 0; if (this.flash > 0.02 && fl <= 0.02) this.late = true; if (fl > 0.02) this.sayT = 0; this.flash = fl; // 该松手了，鱼旁边会喊「松！」，上面那句让位
+    // 规则说该松一松时变红，凉透了才算完：不会刚松手就又催人按住。正闹着的时候松一小口就够，不然那一招就丢了；跃起时规则要人一直拉着，不催松手
+    const was = this.cool; if (fight && w.hold === false && !w.whip && s.line.heat > 0.5) this.cool = true; else if (!fight || s.line.heat < (f.act === 'cut' || f.act === 'dive' ? 0.78 : 0.45) || (f.act === 'leap' && w.hold)) this.cool = false; if (this.cool && !was) this.tell('hot'); else if (was && !this.cool && fight && s.boat.stun <= 0) this.ok('hot'); ink.cool = this.cool;
+    const on = !!s.wake?.on; if (on && !this.inWake) this.tell('wake'); this.inWake = on;
+    if (fight && f.act === 'swim' && !this.cool && f.daze <= 0) { if (pull) { this.idle = 0; if ((this.held += rdt) > 1.5) { this.held = 0; this.ok('pull'); } } else this.idle += rdt; } else this.idle = 0;
+    ink.teach = s.phase === 'cruise' ? (this.done.aim ?? 0) < 3 : s.phase === 'dizzy' ? (this.done.dizzy ?? 0) < 3 : (this.done.whip ?? 0) < 4;
   }
   frame(s: RideState, rdt: number) {
-    const i = this.input, w = s.want, down = i.out.hold, play = this.start.classList.contains('gone'), novice = s.tally.fish < 3; ink.hold = down; ink.teach = (this.seen.whip ?? 0) + (this.seen.dizzy ?? 0) < 7; const [t, tone] = this.line(s); this.sayT = t ? 0.25 : s.phase === 'caught' ? 0 : this.sayT - rdt; if (t || this.sayT <= 0) this.word(this.popT < 0.7 && t !== this.was ? '' : t, t ? tone : '', s.phase === 'air' || s.fish?.act === 'leap');
-    if ((this.cardT -= rdt) > 0) this.set(this.card, 'on'); else this.set(this.card, '');
+    // 有没有在拉：看线绷没绷着，机器人玩的时候也认得出来
+    const i = this.input, w = s.want, down = i.out.hold, play = this.start.classList.contains('gone'), novice = s.tally.fish < 3, pull = down || (s.phase === 'fight' ? s.line.tension > 0.32 : s.phase === 'dizzy' && s.charge > 0.02); ink.hold = pull; this.learn(s, pull, rdt); if (this.next && (this.next.t -= rdt) <= 0) this.next.go();
+    // 换一句之前，上一句至少留四分之一秒；喊话刚砸下来时先不换
+    const [t, tone] = this.line(s, pull); this.sayT = t ? 0.25 : s.phase === 'caught' ? 0 : this.sayT - rdt; if (t || this.sayT <= 0) this.word(this.popT < 0.45 && t !== this.was ? '' : t, t ? tone : '', !!s.air?.over, rdt); else this.word(this.was, this.say.className.replace(/^on ?/, ''), !!s.air?.over, rdt);
+    { const a = ink.words[0]!, b = ink.words[1]!; Object.assign(a, this.sayAt); if (!this.was) a.w = 0; Object.assign(b, this.popAt); if (this.popT > this.popL + 0.1) b.w = 0; } if ((this.cardT -= rdt) > 0) this.set(this.card, 'on'); else this.set(this.card, '');
     // 喊话按画面自己的时间走，慢动作里也不拖
-    if (this.popT < 1.05) { this.nudge(rdt); this.popT += rdt; const p = this.popT, all = this.pop.children, out = clamp((p - 0.72) / 0.3); this.pop.style.opacity = String(1 - out); for (let k = 0; k < all.length; k++) { const q = clamp((p - k * 0.045) / 0.17), z = 1 - q, b = 1 + 1.9 * z * z - 0.22 * Math.sin(Math.min(1, q) * Math.PI) + 0.05 * Math.sin(p * 40) * (1 - clamp(p / 0.4)); (all[k] as HTMLElement).style.transform = `translateY(${(-out * 0.35).toFixed(3)}em) rotate(${((k & 1 ? 5 : -6) * (1 + z * 3)).toFixed(1)}deg) scale(${b.toFixed(3)})`; (all[k] as HTMLElement).style.opacity = q > 0 ? '1' : '0'; } } else if (this.pop.style.opacity !== '0') this.pop.style.opacity = '0';
+    if (this.popT < this.popL + 0.28) { this.popT += rdt; const p = this.popT, all = this.pop.children, out = clamp((p - this.popL) / 0.24); this.pop.style.opacity = String(1 - out); for (let k = 0; k < all.length; k++) { const q = clamp((p - k * 0.045) / 0.17), z = 1 - q, b = 1 + 0.85 * z * z - 0.22 * Math.sin(Math.min(1, q) * Math.PI) + 0.05 * Math.sin(p * 40) * (1 - clamp(p / 0.4)); (all[k] as HTMLElement).style.transform = `translateY(${(-out * 0.35).toFixed(3)}em) rotate(${((k & 1 ? 5 : -6) * (1 + z * 3)).toFixed(1)}deg) scale(${b.toFixed(3)})`; (all[k] as HTMLElement).style.opacity = q > 0 ? '1' : '0'; } } else if (this.pop.style.opacity !== '0') this.pop.style.opacity = '0';
     if (this.shown !== s.tally.score) { const d = s.tally.score - this.shown; this.shown = this.shown < 0 ? s.tally.score : this.shown + Math.sign(d) * Math.max(1, Math.ceil(Math.abs(d) * Math.min(1, rdt * 7))); this.score.textContent = String(this.shown); }
     if (s.chain !== this.chainN) { this.chainN = s.chain; this.chainT = 0; if (s.chain > 1) this.chain.innerHTML = `<b>${s.chain}</b>连环`; } this.chainT += rdt; this.set(this.chain, s.chain > 1 ? (this.chainT < 0.4 ? 'on hit' : 'on') : '');
     const heat = s.phase === 'fight' ? clamp((s.line.heat - 0.62) / 0.38) : 0, hv = heat > 0 ? Math.round(heat * (0.72 + 0.28 * Math.sin(s.t * 22)) * 20) / 20 : 0; if (hv !== this.heat) { this.heat = hv; this.hot.style.opacity = String(hv); }
     // 大键与方向：该按的亮起来，按下去的陷下去
-    const live = play && s.phase !== 'caught' && s.phase !== 'lost' && s.phase !== 'cast', need = live && w.hold === true && !down, go = live && w.whip, st = live ? w.steer : null; if (i.kind === 'touch') {
-      this.set(this.key, `${play ? 'on' : ''} ${down ? 'down' : ''} ${go ? 'go' : need && novice ? 'need' : ''}`); const c = go ? '松' : '拉'; if (this.cap.textContent !== c) this.cap.textContent = c; const rp = live ? ink.ripe : 0, sc = rp > 0.02 ? (1.75 - 0.75 * rp).toFixed(3) : '0'; if (this.ring.style.scale !== sc) this.ring.style.scale = sc;
+    const live = play && s.phase !== 'caught' && s.phase !== 'lost' && s.phase !== 'cast', need = live && w.hold === true && !down && !this.cool, ease = live && this.cool && down, go = live && w.whip, st = live ? w.steer : null; if (i.kind === 'touch') {
+      this.set(this.key, `${play ? 'on' : ''} ${down ? 'down' : ''} ${go ? 'go' : ease ? 'ease' : need && novice ? 'need' : ''}`); const c = go || ease ? '松' : '拉'; if (this.cap.textContent !== c) this.cap.textContent = c; const rp = live ? ink.ripe : 0, sc = rp > 0.02 ? (1.75 - 0.75 * rp).toFixed(3) : '0'; if (this.ring.style.scale !== sc) this.ring.style.scale = sc;
       const k = i.stick; this.set(this.stick, `${play && (k || novice) ? 'on' : ''} ${k ? 'held' : ''} ${st === -1 && !(k && k.dx < -0.3) ? 'nl' : st === 1 && !(k && k.dx > 0.3) ? 'nr' : ''}`); const x = k ? `${clamp(k.x, 74, innerWidth - 74)}px` : '', y = k ? `${clamp(k.y, 40, innerHeight - 40)}px` : ''; if (this.stick.style.left !== x) this.stick.style.left = x; if (this.stick.style.top !== y) this.stick.style.top = y; const tx = `${((k?.dx ?? 0) * 44).toFixed(0)}px`, kn = this.stick.children[1] as HTMLElement; if (kn.style.translate !== tx) kn.style.translate = tx;
     } else {
       // 接过一条就缩小，少占地方
-      this.set(this.pad, live && (novice || s.phase === 'cruise' && s.tally.fish < 4) ? (s.tally.fish ? 'on sm' : 'on') : ''); const c = this.pad.children, sx = i.out.steer; if (i.kind === 'pad') { this.set(c[0] as HTMLElement, `st ${st ? 'need' : ''}`); const v = `${(sx * 9).toFixed(0)}px`, n = c[0]!.firstElementChild as HTMLElement; if (n.style.translate !== v) n.style.translate = v; } else { this.set(c[0] as HTMLElement, `l ${sx < -0.2 ? 'down' : st === -1 ? 'need' : ''}`); this.set(c[2] as HTMLElement, `r ${sx > 0.2 ? 'down' : st === 1 ? 'need' : ''}`); }
-      const m = c[1] as HTMLElement, base = i.kind === 'pad' ? 'o m' : ink.mouse ? 'ms m' : 'sp m'; this.set(m, `${base} ${go ? 'go' : down ? 'down' : need ? 'need' : ''}`);
+      /* 鱼卡收了再升起来，别压在一起 */ this.set(this.pad, live && this.cardT <= 0 && (novice || s.phase === 'cruise' && s.tally.fish < 4) ? (s.tally.fish ? 'on sm' : 'on') : ''); const c = this.pad.children, sx = i.out.steer; if (i.kind === 'pad') { this.set(c[0] as HTMLElement, `st ${st ? 'need' : ''}`); const v = `${(sx * 9).toFixed(0)}px`, n = c[0]!.firstElementChild as HTMLElement; if (n.style.translate !== v) n.style.translate = v; } else { this.set(c[0] as HTMLElement, `l ${sx < -0.2 ? 'down' : st === -1 ? 'need' : ''}`); this.set(c[2] as HTMLElement, `r ${sx > 0.2 ? 'down' : st === 1 ? 'need' : ''}`); }
+      const m = c[1] as HTMLElement, base = i.kind === 'pad' ? 'o m' : ink.mouse ? 'ms m' : 'sp m'; this.set(m, `${base} ${go ? 'go' : ease ? 'ease' : down ? 'down' : need ? 'need' : ''}`);
     }
   }
 }

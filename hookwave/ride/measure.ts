@@ -32,14 +32,15 @@ const add = (t: Tab, k: string, v = 1) => { t[k] = (t[k] ?? 0) + v; };
 export interface Report {
   /** 拉扯与天上每帧的船速；半秒里真的挪了几米的最小值 */ speed: number[]; crawl: number; low: number; graze: number;
   /** 上钩到甩出去几秒、到跑掉几秒 */ dur: Record<FishId, number[]>; gone: number[]; find: number[]; air: number[];
+  /** 头一条到手在第几秒；天上那段的真实秒数（慢动作算在内） */ firstAt: number; sky: Record<FishId, number[]>;
   tried: Tab; win: Tab; whip: Tab; caught: Tab; grade: Tab; n: Tab; /** 头一回落下就接住 */ first: [number, number];
   /** 相邻两招隔几秒：体力上半截、下半截 */ gapA: number[]; gapB: number[]; /** 同一招最多连几回 */ row: number; /** 每条鱼线最热到多少 */ heat: number[];
   /** 离岸太近、出海域、坏数、线的状态不对，出一次记一笔 */ bad: string[]; /** 每次甩上天有没有来抢 */ steals: { id: FishId; steal: boolean; sure: boolean }[]; chain: number; score: number; secs: number; wide: number; sweet: number; /** 满甩几回 */ full: number;
 }
 export function play(name: keyof typeof SEAS, o: BotOpts, secs: number, seed: number, fps = 60): Report {
   const { w, at } = SEAS[name]!, g = new Ride(w, seed, at), bot = new Bot({ ...o, seed }), s = g.s, dt = 1 / fps;
-  const r: Report = { speed: [], crawl: 99, low: 99, graze: 99, dur: { sardine: [], mahi: [], whaleshark: [] }, gone: [], find: [], air: [], tried: {}, win: {}, whip: {}, caught: {}, grade: {}, n: {}, first: [0, 0], gapA: [], gapB: [], row: 0, heat: [], bad: [], steals: [], chain: 0, score: 0, secs, wide: 0, sweet: 0, full: 0 };
-  let now = 0, t0 = 0, c0 = 0, act: ActId = 'swim', prev: ActId = 'swim', row = 0, lastAct = -1, heat = 0, bump = -9, odo = 0, half = 0; const err = (k: string) => { if (r.bad.length < 20) r.bad.push(`${name} ${seed} ${k} ${s.phase}/${s.fish?.act}/${s.fish?.phase} @${now.toFixed(1)}`); };
+  const r: Report = { speed: [], crawl: 99, low: 99, graze: 99, dur: { sardine: [], mahi: [], whaleshark: [] }, gone: [], find: [], air: [], firstAt: NaN, sky: { sardine: [], mahi: [], whaleshark: [] }, tried: {}, win: {}, whip: {}, caught: {}, grade: {}, n: {}, first: [0, 0], gapA: [], gapB: [], row: 0, heat: [], bad: [], steals: [], chain: 0, score: 0, secs, wide: 0, sweet: 0, full: 0 };
+  let now = 0, t0 = 0, c0 = 0, act: ActId = 'swim', prev: ActId = 'swim', row = 0, lastAct = -1, up = 0, heat = 0, bump = -9, odo = 0, half = 0; const err = (k: string) => { if (r.bad.length < 20) r.bad.push(`${name} ${seed} ${k} ${s.phase}/${s.fish?.act}/${s.fish?.phase} @${now.toFixed(1)}`); };
   while (now < secs) {
     const inp = bot.play(s, dt, now), bx = s.boat.x, bz = s.boat.z, t = s.t; g.tick(dt, inp); now += dt; const f = s.fish, b = s.boat, live = s.phase === 'hook' || s.phase === 'fight' || s.phase === 'dizzy' || s.phase === 'air';
     for (const e of g.ev) {
@@ -47,9 +48,9 @@ export function play(name: keyof typeof SEAS, o: BotOpts, secs: number, seed: nu
       if (e.k === 'bite') { t0 = s.t; heat = 0; row = 0; prev = 'swim'; lastAct = -1; if (s.chain === 1 ) r.find.push(s.t - c0); }
       else if (e.k === 'act') { act = e.id; add(r.tried, e.id); row = e.id === prev ? row + 1 : 1; prev = e.id; r.row = Math.max(r.row, row); if (lastAct >= 0) (f!.stamina > 0.5 ? r.gapA : r.gapB).push(s.t - lastAct); lastAct = s.t; }
       else if (e.k === 'win') add(r.win, e.id); else if (e.k === 'whip') { add(r.whip, act); if (e.sweet) r.sweet++; if (act === 'leap') add(r.win, 'leap'); }
-      else if (e.k === 'toss') { if (e.full) r.full++; r.dur[e.id].push(s.t - t0); r.air.push(s.air!.dur); r.steals.push({ id: e.id, steal: !!s.air!.steal, sure: !!s.air!.steal?.sure }); r.heat.push(heat); if (e.id !== 'whaleshark' && !s.air!.steal?.sure) r.first[1]++; if (!s.air!.over && !(w.depth(s.air!.lx, s.air!.lz) > 1) || w.collide(s.air!.lx, s.air!.lz, 1)) err('落点不在水上'); }
+      else if (e.k === 'toss') { up = now; if (e.full) r.full++; r.dur[e.id].push(s.t - t0); r.air.push(s.air!.dur); r.steals.push({ id: e.id, steal: !!s.air!.steal, sure: !!s.air!.steal?.sure }); r.heat.push(heat); if (e.id !== 'whaleshark' && !s.air!.steal?.sure) r.first[1]++; if (!s.air!.over && !(w.depth(s.air!.lx, s.air!.lz) > 1) || w.collide(s.air!.lx, s.air!.lz, 1)) err('落点不在水上'); }
       else if (e.k === 'snap' || e.k === 'spit') { r.gone.push(s.t - t0); c0 = s.t + 2.1; } else if (e.k === 'steal') { if (!r.steals.at(-1)?.sure) r.first[1]--; r.chain = Math.max(r.chain, e.chain); }
-      else if (e.k === 'catch') { add(r.caught, e.id); add(r.grade, e.grade); if (e.id !== 'whaleshark' && !s.air!.bounce) r.first[0]++; } else if (e.k === 'done') c0 = s.t;
+      else if (e.k === 'catch') { if (!(r.firstAt > 0)) r.firstAt = now; if (!s.air!.bounce) r.sky[e.id].push(now - up); add(r.caught, e.id); add(r.grade, e.grade); if (e.id !== 'whaleshark' && !s.air!.bounce) r.first[0]++; } else if (e.k === 'done') c0 = s.t;
     }
     if (live) { r.speed.push(b.speed); if (s.t > bump + 0.3) r.low = Math.min(r.low, b.speed); else r.graze = Math.min(r.graze, b.speed); heat = Math.max(heat, s.line.heat); if (f && s.phase !== 'air') r.wide = Math.max(r.wide, Math.hypot(f.x - b.x, f.z - b.z)); }
     odo += Math.hypot(b.x - bx, b.z - bz); half += s.t - t; if (half >= 0.5) { r.crawl = Math.min(r.crawl, odo / half); odo = half = 0; }
@@ -59,6 +60,15 @@ export function play(name: keyof typeof SEAS, o: BotOpts, secs: number, seed: nu
     if (!Number.isFinite(b.x + b.z + b.yaw + b.speed + b.drift + b.hop + s.line.heat + s.line.tension + s.ref + (s.air?.off ?? 0) + (f ? f.x + f.y + f.z + f.yaw + f.roll + f.pitch + f.stamina : 0))) err('坏数');
   }
   r.score = s.tally.score; return r;
+}
+/** 摆好一条没劲了的鱼，甩上天，看怎么去接：照箭头打、手不碰、反着打。lure 为真时水里有大鱼等着 */
+export function drop(id: FishId, how: '照箭头' | '不碰' | '反着', react: number, seed: number, lure = false): { grade: string; bounce: number } {
+  const { w, at } = SEAS['开阔']!, g = new Ride(w, seed, at), s = g.s, bot = new Bot({ react, slip: 0.05, seed }), guts = g as unknown as { bite(id: FishId, x: number, z: number, stamina: number): void; due: number; robbed: boolean };
+  s.tally.fish = 3; guts.robbed = true; guts.due = lure ? 0 : 9; guts.bite(id, at.x, at.z - 10, 0.01);
+  for (let now = 0; now < 60; now += 1 / 60) {
+    const i = { ...bot.play(s, 1 / 60, now) }; if (s.phase === 'air') { if (how === '不碰') i.steer = 0; else if (how === '反着') i.steer = -(Math.sign(s.air!.off) || 1); } g.tick(1 / 60, i);
+    for (const e of g.ev) if (e.k === 'steal') return { grade: '被抢', bounce: s.air?.bounce ?? 0 }; else if (e.k === 'catch') return { grade: e.grade, bounce: s.air!.bounce }; else if (e.k === 'snap' || e.k === 'spit') return { grade: '跑了', bounce: 0 };
+  } return { grade: '没完', bounce: 0 };
 }
 const sum = (rs: Report[], f: (r: Report) => Tab) => { const m: Tab = {}; for (const r of rs) for (const [k, v] of Object.entries(f(r))) add(m, k, v); return m; };
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('ride/measure.ts')) {
@@ -70,5 +80,7 @@ if (process.argv[1]?.replace(/\\/g, '/').endsWith('ride/measure.ts')) {
     console.log(`  上钩到甩 ${D('sardine')} ${D('mahi')} ${D('whaleshark')} | 跑掉${all((r) => r.gone).length} ${med(all((r) => r.gone)).toFixed(0)}s | 滞空 ${pct(all((r) => r.air), 0).toFixed(1)}~${pct(all((r) => r.air), 1).toFixed(1)} 接住 ${fmt(sum(rs, (r) => r.caught))} | ${fmt(sum(rs, (r) => r.grade))} | 头一下接住 ${((100 * rs.reduce((a, r) => a + r.first[0], 0)) / Math.max(1, rs.reduce((a, r) => a + r.first[1], 0))).toFixed(0)}%`);
     console.log(`  招 ${Object.keys(tried).map((k) => `${k} ${tried[k]}次赢${((100 * (win[k] ?? 0)) / tried[k]!).toFixed(0)}%甩${whip[k] ?? 0}`).join(' ')} | 间隔 前${med(all((r) => r.gapA)).toFixed(1)}s 后${med(all((r) => r.gapB)).toFixed(1)}s 连${Math.max(...rs.map((r) => r.row))}`);
     console.log(`  掀船${n.over ?? 0} 跑鱼${n.snap ?? 0} 吐钩${n.spit ?? 0} 撞飞${n.ram ?? 0} 抡${n.whip ?? 0}(正点${rs.reduce((a, r) => a + r.sweet, 0)}) 满甩${rs.reduce((a, r) => a + r.full, 0)}/${n.toss ?? 0} 来抢${rs.flatMap((r) => r.steals).filter((x) => x.steal).length} 抢走${n.steal ?? 0} 夺回${n.snatch ?? 0} 弹${n.bounce ?? 0} 蹭岸${n.bump ?? 0} 最热 中位${med(all((r) => r.heat)).toFixed(2)} p90=${pct(all((r) => r.heat), 0.9).toFixed(2)} ${rs.flatMap((r) => r.bad).slice(0, 4).join(' / ')}`);
+    console.log(`  头一条到手 中位${med(all((r) => (r.firstAt > 0 ? [r.firstAt] : []))).toFixed(1)}s | 天上真实秒数 ${(['sardine', 'mahi', 'whaleshark'] as const).map((id) => { const a = all((r) => r.sky[id]); return a.length ? `${id} ${med(a).toFixed(1)}~${Math.max(...a).toFixed(1)}` : ''; }).join(' ')}`);
   }
+  if (!who) { console.log('\n【天上怎么接】鲯鳅，每种四十回：接得稳 / 头一下接住 / 被抢'); for (const [how, react] of [['照箭头', 0.2], ['照箭头', 0.35], ['照箭头', 0.5], ['不碰', 0.3], ['反着', 0.3]] as const) console.log(`  ${how} ${react}秒 ` + [false, true].map((lure) => { const a = Array.from({ length: 40 }, (_, i) => drop('mahi', how, react, i * 7 + 1, lure)), p = (f: (x: (typeof a)[0]) => boolean) => `${((100 * a.filter(f).length) / a.length).toFixed(0)}%`; return `${lure ? '有大鱼等着' : '没有'} ${p((x) => x.grade === 'perfect')} / ${p((x) => x.grade !== '被抢' && !x.bounce)} / ${p((x) => x.grade === '被抢')}`; }).join('  |  ')); }
 }

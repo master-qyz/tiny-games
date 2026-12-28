@@ -5,16 +5,29 @@ import { clamp, damp, lerp, smooth, TAU } from '../src/core/math';
 import type { RideState } from './api';
 
 export interface PaintIn { s: RideState; cam: THREE.PerspectiveCamera; sea(x: number, z: number): number; tip: THREE.Vector3; mouth: THREE.Vector3; body: THREE.Vector3; draw: number; rdt: number; steady: boolean; /** 人头，有它才擦得准 */ head?: THREE.Vector3 }
-/** 画与字共用的几样：手里是什么家伙、大键按着没有；鱼和人在屏幕上的位置（喊话躲开它们）；ripe 0..1 光圈合到几成，go 为真时松手就是甩 */
-export const ink = { kind: 'key' as 'key' | 'touch' | 'pad', mouse: false, hold: false, /** 还要不要在鱼旁边画按键 */ teach: true, on: false, x: 0, y: 0, r: 0, px: 0, py: 0, ripe: 0, go: false, /** 刘海占掉的上沿 */ st: 0 };
-const V = new THREE.Vector3(), N = 26, NAVY = '#04203a', GOLD = '#ffd23f', AQUA = '#35f0ff', RED = '#ff4d5e', PINK = '#ff3d8b', WHITE = '#ffffff', DEEP: Record<string, string> = { [GOLD]: '#b35c00', [AQUA]: '#077a9c', [WHITE]: '#5f86a8', [PINK]: '#8d0f4c' };
+/** 屏幕上的一块：心、半宽半高、每秒挪多少像素 */
+interface Box { x: number; y: number; w: number; h: number; vx: number; vy: number }
+/** 画与字共用的几样：手里是什么家伙、大键按着没有；鱼（带光圈）在屏幕上的位置；ripe 0..1 光圈合到几成，go 为真时松手就是甩 */
+export const ink = {
+  kind: 'key' as 'key' | 'touch' | 'pad', mouse: false, hold: false, /** 还要不要在鱼旁边画按键 */ teach: true, /** 线正红着：先别叫人按 */ cool: false, on: false, x: 0, y: 0, r: 0, ripe: 0, go: false, /** 刘海占掉的上沿 */ st: 0,
+  /** 鱼与人的外框、竿从手到竿梢在屏幕上的点（x、y 挨个排）：字和箭头都躲开它们 */ fish: { x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0 } as Box, man: { x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0 } as Box, /** 船身的外框：压上不算错，有别处就别压 */ hull: { x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0 } as Box, rod: [] as number[], /** 绷直的线上的点 */ cord: [] as number[], /** 提示与喊话占着的地方，w 为 0 就是没有 */ words: [{ x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }],
+};
+/** 心在 (x,y)、半宽 w、半高 h 的一块，离人和竿（fish 为真时加上鱼）还有多少像素，负的就是压上了。t 往后看几秒：照它们此刻挪动的快慢估，越往后越不当真 */
+export function room(x: number, y: number, w: number, h: number, fish = true, t = 0): number {
+  const k = t / (1 + 1.5 * t), box = (b: Box) => Math.max(Math.abs(x - b.x - b.vx * k) - b.w - w, Math.abs(y - b.y - b.vy * k) - b.h - h), R = ink.rod, m = ink.man; let r = Math.min(box(m), fish && ink.on ? box(ink.fish) : 1e3);
+  for (let n = 0; n < R.length; n += 2) r = Math.min(r, Math.max(Math.abs(x - R[n]! - m.vx * k) - w, Math.abs(y - R[n + 1]! - m.vy * k) - h) - 5); return r;
+}
+const V = new THREE.Vector3(), N = 26, NAVY = '#04203a', GOLD = '#ffd23f', AQUA = '#35f0ff', RED = '#ff4d5e', PINK = '#ff3d8b', WHITE = '#ffffff', DEEP: Record<string, string> = { [GOLD]: '#b35c00', [AQUA]: '#077a9c', [WHITE]: '#5f86a8', [PINK]: '#8d0f4c', [RED]: '#8a1230' };
 export const FACE = '"HW Shout",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
 /** 冲过头再弹回来 */
 const back = (t: number) => { const q = clamp(t) - 1; return 1 + 2.4 * q * q * q + 1.4 * q * q; };
 /** 稳定的乱数 0..1 */
 const hash = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5; return v - Math.floor(v); };
 interface Knot { p: THREE.Vector3; o: THREE.Vector3; /** 慢半拍跟着的影子，与线之间的那一片就是飘带 */ l: THREE.Vector3 }
-interface Lay { f: number; o: number; s: number }
+/** 一排箭头摆在哪儿：船前头几米、偏开几米、多大、放几枚；t 前头带撇的是要去的地方，wait 过几秒再重挑 */
+interface Lay { f: number; o: number; s: number; n: number; tf: number; to: number; ts: number; wait: number; /** 刚换了地方：0 起重新蹦出来 */ born: number }
+const lay0 = (): Lay => ({ f: 2, o: 3, s: 1, n: 2, tf: 2, to: 3, ts: 1, wait: 0, born: 1 });
+/** 竿从手到竿梢有多长 */ const ROD = 3.1, RODN = 11;
 
 export class Paint {
   private g: CanvasRenderingContext2D; private w = 1; private h = 1; private u = 1; private safe = [0, 0, 0, 0]; private t = 0;
@@ -22,8 +35,9 @@ export class Paint {
   /** 待画的多边形，镜头坐标 */ private P = new Float32Array(3 * 180); private n = 0;
   private hx = new Float32Array(40); private hy = new Float32Array(40); private hi: number[] = [];
   private rope: Knot[] = Array.from({ length: N }, () => ({ p: new THREE.Vector3(), o: new THREE.Vector3(), l: new THREE.Vector3() })); private roped = false; private ropeT = 0; private free = 0; private ping = 9; private pingAt = new THREE.Vector3();
-  /** 镜头压低时箭头朝人掀起来一点，不然只剩一条缝 */ private tc = 1; private ts = 0; private arrow = 0; private act = ''; private lays: [Lay, Lay] = [{ f: 2, o: 1.5, s: 1 }, { f: 2, o: 1.5, s: 1 }]; private land = 0; private burst = 9;
-  private r = 60; private q = 1; private lag = 1; private ringK = 0; private flash = 0; private pop = 9; private cue = 0; private side = 0; private shut = false; /** 这一招里已经亮过、收了：不再摆「等它到顶」的虚圈 */ private spent = ''; private cueY = 0;
+  /** 镜头压低时箭头朝人掀起来一点，不然只剩一条缝 */ private tc = 1; private ts = 0; private arrow = 0; private act = ''; /** 0 左 1 右 是正经的大箭头，2 左 3 右 是两次闹之间的小箭头 */ private lays = [lay0(), lay0(), lay0(), lay0()]; private land = 0;
+  /** 这一招叫人往哪边压：开招时记住，淡出时不许变。fate 是怎么收的场，fateT 收场多久了 */ private dir = 1; private fate: '' | 'won' | 'lost' = ''; private fateT = 0; private laneYaw = 0; private inWake = 9; private nudge = 0; private nudgeD = 1; /** 反着压正磨着它 0..1 */ private grind = 0; private spot = 0; private spotT = 0; private rods = Array.from({ length: RODN }, () => new THREE.Vector3()); private seen = false; private hw = new THREE.Vector3(); private foot = new THREE.Vector3(); /** 鱼画出来的真实大小与指向：画面里小鱼会再放大一号 */ private fl = 1; private fd = new THREE.Vector3();
+  private r = 60; private q = 1; private lag = 1; private ringK = 0; private flash = 0; private pop = 9; private cue = 0; private shut = false; /** 这一招里已经亮过、收了：不再摆「等它到顶」的虚圈 */ private spent = '';
   private lines = Array.from({ length: 40 }, (_, i) => ({ a: i * 2.399, k: (i * 0.37) % 1, v: 0.7 + ((i * 7) % 10) / 14 }));
   constructor(private cv: HTMLCanvasElement) { this.g = cv.getContext('2d')!; }
   resize(w: number, h: number, dpr: number) {
@@ -31,7 +45,7 @@ export class Paint {
     const c = getComputedStyle(document.documentElement); this.safe = ['--st', '--sr', '--sb', '--sl'].map((k) => parseFloat(c.getPropertyValue(k)) || 0); ink.st = this.safe[0]!;
   }
   /** 重开一局 */
-  reset() { this.roped = false; this.free = 0; this.ping = this.pop = this.burst = 9; this.arrow = this.land = this.ringK = this.cue = 0; this.lag = 1; this.act = ''; }
+  reset() { this.roped = this.seen = false; this.free = 0; this.ping = this.pop = this.inWake = 9; this.arrow = this.land = this.ringK = this.cue = this.nudge = this.grind = 0; this.lag = 1; this.act = this.fate = this.spent = ''; }
 
   // ───── 投影与多边形 ─────
   private eye(c: THREE.PerspectiveCamera) { this.E = c.matrixWorldInverse.elements; const m = c.projectionMatrix.elements; this.kx = m[0]! * this.w * 0.5; this.ky = m[5]! * this.h * 0.5; const e = c.matrixWorld.elements, l = Math.hypot(e[8]!, e[10]!) || 1; this.fw[0] = -e[8]! / l; this.fw[1] = -e[10]! / l; }
@@ -50,15 +64,31 @@ export class Paint {
   private band(i: PaintIn, x: number, z: number, r: number, wide: number, col: string, a: number, y: number) { const n = 44; for (let k = 0; k < n; k++) { const q = (k / n) * TAU; this.v(x + Math.cos(q) * (r + wide), y, z + Math.sin(q) * (r + wide)); } this.path(); if (wide < r) { for (let k = n; k > 0; k--) { const q = (k / n) * TAU; this.v(x + Math.cos(q) * r, y, z + Math.sin(q) * r); } this.path(true); } void i; this.fill(col, a); }
 
   frame(i: PaintIn) {
-    const g = this.g, { s, rdt } = i, f = s.fish, b = s.boat; this.t += rdt; g.clearRect(0, 0, this.w, this.h); this.eye(i.cam); this.pop += rdt; this.ping += rdt; this.burst += rdt; this.pr(b.x, i.sea(b.x, b.z) + 1.6, b.z); ink.px = this.x; ink.py = this.y; ink.on = !!f && this.pr(i.body.x, i.body.y, i.body.z); if (ink.on) { ink.x = this.x; ink.y = this.y; ink.r = clamp(i.draw * 0.5 * this.m, 30 * this.u, this.h * 0.3); } ink.ripe = 0; ink.go = false;
+    const g = this.g, { s, rdt } = i, f = s.fish, b = s.boat; this.t += rdt; g.clearRect(0, 0, this.w, this.h); this.eye(i.cam); this.pop += rdt; this.ping += rdt; this.where(i); ink.on = !!f && this.pr(i.body.x, i.body.y, i.body.z); if (ink.on) { ink.x = this.x; ink.y = this.y; ink.r = clamp(this.fl * 0.5 * this.m, 30 * this.u, this.h * 0.3); } ink.ripe = 0; ink.go = false;
     const pull = !!f && (s.phase === 'fight' || s.phase === 'dizzy' || s.phase === 'hook');
     // 海面上的
-    this.shades(i); if (s.phase === 'cruise' && s.cast.k > 0) this.aim(i); if (s.phase === 'air') this.landing(i); else this.land = 0; if (pull) this.arrows(i); else this.arrow = 0;
+    this.shades(i); if (s.phase === 'cruise' && s.cast.k > 0) this.aim(i); if (s.phase === 'air') this.landing(i); else this.land = 0; if (pull) this.arrows(i); else { this.arrow = this.nudge = 0; this.act = this.fate = ''; }
     // 绕着鱼的光弧，然后把鱼、船、人的轮廓从这一层里擦掉
-    if (pull) this.halo(i); else { this.ringK = 0; this.lag = 1; this.r = 90 * this.u; this.cue = 0; }
+    if (pull) this.halo(i); else { this.ringK = this.grind = 0; this.lag = 1; this.r = 90 * this.u; this.cue = 0; }
     g.globalCompositeOperation = 'destination-out'; if (f && s.phase !== 'caught') this.cutFish(i); this.cutBoat(i); g.globalCompositeOperation = 'source-over';
     // 最上面的
     if (pull) this.cues(i); if (s.phase === 'cast' || (s.phase === 'cruise' && s.cast.k > 0)) this.fly(i); this.ribbon(i); if (!i.steady) this.speed(clamp((b.speed - 13) / 10) * 0.7 + b.surge * 0.5);
+  }
+
+  /** 人、竿、鱼此刻在屏幕上占哪儿。竿照「手上那头的朝向、竿梢那头顺着线」弯过去，长短对得上 */
+  private where(i: PaintIn) {
+    const { s, tip, mouth, body } = i, b = s.boat, ya = b.yaw + b.spin, fx = -Math.sin(ya), fz = -Math.cos(ya), rx = -fz, rz = fx, y = i.sea(b.x, b.z) + b.hop, hang = b.lean * (s.phase === 'caught' ? 0.4 : 1), H = this.hw, F = this.foot;
+    if (i.head) H.copy(i.head); else H.set(b.x + fx * (0.4 + 0.85 * Math.abs(hang)) + rx * hang * 1.55, y + 1.55 - 0.45 * Math.abs(hang), b.z + fz * (0.4 + 0.85 * Math.abs(hang)) + rz * hang * 1.55); F.set(b.x + fx * 0.86 + rx * hang * 0.47, y + 0.45, b.z + fz * 0.86 + rz * hang * 0.47);
+    this.fl = i.draw; this.fd.set(0, 0, 0); if (s.fish) { V.subVectors(mouth, body); const l = V.length(); if (l > 0.03) { this.fd.copy(V).divideScalar(l); this.fl = Math.max(i.draw, 2.04 * l); } }
+    // 手：从头顺着身子往下一点、朝竿梢伸出去；C 是弯竿的控制点，两段加起来正好一根竿长
+    const A = this.rods[0]!, T = this.rods[RODN - 1]!, C = V; T.copy(tip); A.copy(F).sub(H).normalize().multiplyScalar(0.2).add(H); const d = A.distanceTo(tip) || 1; A.x += ((tip.x - H.x) / d) * 0.45; A.y += ((tip.y - H.y) / d) * 0.45 - 0.3; A.z += ((tip.z - H.z) / d) * 0.45;
+    let k = 0; const ch = A.distanceTo(T), lx = tip.x - mouth.x, ly = tip.y - mouth.y, lz = tip.z - mouth.z, ll = Math.hypot(lx, ly, lz) || 1; if (s.line.mode === 'tight') { let lo = 0, hi = 2.6; for (let n = 0; n < 12; n++) { k = (lo + hi) / 2; C.set(T.x + (lx / ll) * k, T.y + (ly / ll) * k, T.z + (lz / ll) * k); if (0.55 * (A.distanceTo(C) + k) + 0.45 * ch < ROD) lo = k; else hi = k; } } if (k < 0.02) C.addVectors(A, T).multiplyScalar(0.5);
+    for (let n = 1; n < RODN - 1; n++) { const u = n / (RODN - 1), a = (1 - u) * (1 - u), c = 2 * u * (1 - u), e = u * u; this.rods[n]!.set(A.x * a + C.x * c + T.x * e, A.y * a + C.y * c + T.y * e, A.z * a + C.z * c + T.z * e); }
+    ink.rod.length = 0; for (const q of this.rods) if (this.pr(q.x, q.y, q.z)) ink.rod.push(this.x, this.y); ink.cord.length = 0; if (s.line.mode === 'tight') for (let n = 1; n < 9; n++) if (this.pr(lerp(tip.x, mouth.x, n / 9), lerp(tip.y, mouth.y, n / 9), lerp(tip.z, mouth.z, n / 9))) ink.cord.push(this.x, this.y);
+    const fresh = !this.seen; this.seen = true; const put = (o: Box, x0: number, y0: number, x1: number, y1: number) => { const x = (x0 + x1) / 2, yy = (y0 + y1) / 2, dt = Math.max(i.rdt, 1e-3), vx = (x - o.x) / dt, vy = (yy - o.y) / dt, q = fresh || Math.abs(x - o.x) + Math.abs(yy - o.y) > 0.2 * this.w ? 0 : 1 - Math.exp(-10 * i.rdt); o.vx = q ? lerp(o.vx, clamp(vx, -this.w, this.w), q) : 0; o.vy = q ? lerp(o.vy, clamp(vy, -this.h, this.h), q) : 0; o.x = x; o.y = yy; o.w = Math.abs(x1 - x0) / 2; o.h = Math.abs(y1 - y0) / 2; };
+    if (this.pr(H.x, H.y, H.z)) { const x0 = this.x, y0 = this.y, m = this.m * 0.3; if (this.pr(F.x, F.y, F.z)) put(ink.man, Math.min(x0, this.x) - m, Math.min(y0, this.y) - m, Math.max(x0, this.x) + m, Math.max(y0, this.y) + m); }
+    { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [f, o] of [[2.7, 0], [0.6, 0.8], [0.6, -0.8], [-2.4, 0.7], [-2.4, -0.7]] as const) if (this.pr(b.x + fx * f + rx * o, y + 0.5, b.z + fz * f + rz * o)) { x0 = Math.min(x0, this.x); x1 = Math.max(x1, this.x); y0 = Math.min(y0, this.y); y1 = Math.max(y1, this.y); } if (x1 > x0) put(ink.hull, x0, y0, x1, y1); }
+    if (s.fish) { const l = this.fl / 2, e = this.fd, a = this.pr(body.x + e.x * l, body.y + e.y * l, body.z + e.z * l), x0 = this.x, y0 = this.y, c = this.pr(body.x - e.x * l, body.y - e.y * l, body.z - e.z * l); if (a && c) { const m = this.fl * 0.15 * this.m; put(ink.fish, Math.min(x0, this.x) - m, Math.min(y0, this.y) - m, Math.max(x0, this.x) + m, Math.max(y0, this.y) + m); } }
   }
 
   // ───── 找鱼与甩饵 ─────
@@ -80,39 +110,74 @@ export class Paint {
   }
 
   // ───── 海面上的箭头 ─────
-  /** 一枚躺在海面上的厚箭头：(x,z) 沿 (dx,dz) 走 u 米。lit 0..1 亮了几成，小于 0 是还没压对时的实心金 */
-  private chev(i: PaintIn, x: number, z: number, dx: number, dz: number, u: number, y: number, size: number, col: string, a: number, lit = -1) {
-    const g = this.g, c = this.tc, t = this.ts, put = (k0: number, k1: number, W: number, up: number) => { const e = (q: number, w: number) => this.v(x + dx * (u + q * size) - dz * w * size * c, y + up + (1.15 * Math.abs(t) - w * t) * size, z + dz * (u + q * size) + dx * w * size * c); e(k0, -W); e(k1, -W); e(k1 + 0.82, 0); e(k1, W); e(k0, W); e(k0 + 0.82, 0); this.path(); };
-    if (!this.pr(x + dx * u, y, z + dz * u) || a <= 0.01) return; const px = this.m * size; put(-0.42, 0.42, 1.15, 0); g.globalAlpha = a * 0.55; g.strokeStyle = NAVY; g.lineWidth = clamp(px * 0.16, 2.5, 12); g.stroke(); this.fill(DEEP[col] ?? NAVY, a * (lit < 0 ? 1 : 0.7 + 0.3 * lit));
+  /** 一枚躺在海面上的厚箭头：(x,z) 沿 (dx,dz) 走 u 米。lit 0..1 亮了几成，小于 0 是还没压对时的实心金。crack 0..1 碎开：四块各自打着转飞散 */
+  private chev(i: PaintIn, x: number, z: number, dx: number, dz: number, u: number, y: number, size: number, col: string, a: number, lit = -1, crack = 0) {
+    const g = this.g, c = this.tc, t = this.ts, at = (q: number, w: number, up: number) => this.v(x + dx * (u + q * size) - dz * w * size * c, y + up + (1.15 * Math.abs(t) - w * t) * size, z + dz * (u + q * size) + dx * w * size * c), put = (k0: number, k1: number, W: number, up: number) => { at(k0, -W, up); at(k1, -W, up); at(k1 + 0.82, 0, up); at(k1, W, up); at(k0, W, up); at(k0 + 0.82, 0, up); this.path(); };
+    if (!this.pr(x + dx * u, y, z + dz * u) || a <= 0.01) return; const px = this.m * size;
+    if (crack > 0) {
+      for (let k = 0; k < 4; k++) { const e = k < 2 ? -1 : 1, o = k & 1 ? 0.575 : 0, m = 0.41 + (0.575 - o) * -0.713 + 0.2, w0 = (o + 0.2875) * e, r = crack * (1.6 + 1.3 * hash(k + u)) * (k & 1 ? 1 : -1), cs = Math.cos(r), sn = Math.sin(r), fq = m + crack * (0.5 - o) * 1.3, fw = w0 * (1 + crack * 1.5), up = (0.17 + 1.5 * crack - 2.2 * crack * crack) * size; for (const [q, w] of [[-0.42, 0], [0.42, 0], [0.42, 1], [-0.42, 1]] as const) { const lq = q + (w ? 0 : 0.41) - 0.2, lw = (w - 0.5) * 0.575 * e; at(fq + lq * cs - lw * sn, fw + lq * sn + lw * cs, up); } this.path(); g.globalAlpha = a * 0.6; g.strokeStyle = NAVY; g.lineWidth = clamp(px * 0.1, 2, 7); g.stroke(); this.fill(k & 1 ? '#ff8a94' : col, a); } return;
+    }
+    put(-0.42, 0.42, 1.15, 0); g.globalAlpha = a * 0.55; g.strokeStyle = NAVY; g.lineWidth = clamp(px * 0.16, 2.5, 12); g.stroke(); this.fill(DEEP[col] ?? NAVY, a * (lit < 0 ? 1 : 0.7 + 0.3 * lit));
     // 描一圈同色的边，尖角就圆了
     put(-0.42, 0.42, 1.15, 0.17 * size); const w = clamp(px * 0.07, 1, 5), al = a * (lit < 0 ? 1 : 0.6 + 0.4 * lit); g.globalAlpha = al; g.strokeStyle = col; g.lineWidth = w; g.stroke(); this.fill(col, al);
     if (lit !== 0) { put(0.1, 0.3, 0.98, 0.18 * size); this.fill(WHITE, a * (lit < 0 ? 0.45 : 0.85 * lit)); }
   }
-  /** 往画面左或右铺 n 枚：挑一处看得全的水面，太靠边就挪到船头前面，再不行就缩小 */
-  private lay(i: PaintIn, d: number, n: number, gap: number): Lay {
-    // 触屏的大键与摇杆底下不铺
-    const b = i.s.boat, [fx, fz] = this.fw, rx = -fz * d, rz = fx * d, y = i.sea(b.x, b.z), L = this.lays[d < 0 ? 0 : 1], span = (n - 1) * gap + 1.5, mx = 10 + this.safe[d < 0 ? 3 : 1]!, ok = (f: number, o: number) => this.pr(b.x + fx * f + rx * o, y, b.z + fz * f + rz * o) && this.x > mx && this.x < this.w - mx && this.y > 0 && !(ink.kind === 'touch' && this.y > this.h - 170 && (this.x > this.w - 168 || this.x < 180)); let bf = 4.4, bo = -0.4, bs = 0.45;
-    for (let f = 1.2; f < 5; f += 0.8) { if (!this.pr(b.x + fx * (f - 1.2) + rx * 2, y, b.z + fz * (f - 1.2) + rz * 2) || this.y > this.h - 6) continue; let o = 1.7 + span; const min = f < 3 ? 1.55 : this.h > this.w ? 0.5 : -0.2; while (o > min && !ok(f, o)) o -= 0.35; const have = o - min, k = clamp(have / span, 0.45, 1); if (k > bs + 0.02) { bs = k; bf = f; bo = Math.max(min, Math.min(1.7, o - span * k)); } if (bs >= 1) break; }
-    const k = this.arrow < 0.06 ? 1 : 1 - Math.exp(-8 * i.rdt); L.f = lerp(L.f, bf, k); L.o = lerp(L.o, bo, k); L.s = lerp(L.s, bs, k); return L;
+  /** 镜头压得低，躺着的箭头只剩一条缝，就朝人掀起来一点 */
+  private tilt(i: PaintIn, x: number, y: number, z: number, d: number) { const C = i.cam.matrixWorld.elements, el = Math.atan2(C[13]! - y, Math.hypot(C[12]! - x, C[14]! - z)), th = 1.05 * (1 - smooth(0.12, 0.62, el)); this.tc = Math.cos(th); this.ts = Math.sin(th) * d; }
+  /** 从船前头 f 米、偏开 o 米起，往 d 那边排 n 枚、大小 s，看着好不好：每枚都得整个在画里，不碰人、竿、鱼、按键，也别太小。返回分数，n 会减到放得下的枚数（在 this.fitN） */
+  private fitN = 0;
+  private fit(i: PaintIn, d: number, f: number, o: number, s: number, n: number, gap: number, ahead: number): number {
+    const b = i.s.boat, [fx, fz] = this.fw, rx = -fz * d, rz = fx * d, y = i.sea(b.x, b.z) + 0.14, touch = ink.kind === 'touch', l = 6 + this.safe[3]!, r = this.w - 6 - this.safe[1]!, tall = this.h > this.w; let sum = 0; this.fitN = 0; this.tilt(i, b.x + fx * f + rx * o, y, b.z + fz * f + rz * o, d); const c = this.tc, t = this.ts;
+    for (let k = 0; k < n; k++) {
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const u = o + (0.45 + k * gap) * s; for (const q of [-0.42, 1.24]) for (const w of [-1.15, 1.15]) { const p = u + q * s, e = w * s * c * d; if (!this.pr(b.x + fx * (f + e) + rx * p, y + (1.15 * Math.abs(t) - w * t) * s, b.z + fz * (f + e) + rz * p)) return -9; x0 = Math.min(x0, this.x); x1 = Math.max(x1, this.x); y0 = Math.min(y0, this.y); y1 = Math.max(y1, this.y); }
+      if (x0 < l || x1 > r || y0 < 8 + this.safe[0]! || y1 > this.h - 6) break; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = (x1 - x0) / 2, h = (y1 - y0) / 2; let v = clamp((x1 - x0) / (62 * this.u), 0.2, 1.25);
+      // 压出去以后人会探到船外一米六，先给他留着
+      const q = room(cx, cy, w, h, true); if (q < 6) v -= q < -10 ? 2.2 : 1; for (let e = 0; e < ink.cord.length; e += 2) if (Math.abs(cx - ink.cord[e]!) < w + 4 && Math.abs(cy - ink.cord[e + 1]!) < h + 4) { v -= 0.7; break; } for (const e of ink.words) if (e.w && Math.abs(cx - e.x) < w + e.w && Math.abs(cy - e.y) < h + e.h) v -= 0.9; if (ahead > 0 && this.pr(b.x + fx * 1.2 + rx * ahead, y + 0.9, b.z + fz * 1.2 + rz * ahead) && Math.abs(cx - this.x) - w < 0.3 * this.m && Math.abs(cy - this.y) - h < 0.4 * this.m) v -= 1.2;
+      const p = u + 0.4 * s, ex = fx * f + rx * p, ez = fz * f + rz * p, ya = b.yaw, al = -Math.sin(ya) * ex - Math.cos(ya) * ez, la = Math.cos(ya) * ex - Math.sin(ya) * ez; if (al > -2.9 && al < 3.1 && Math.abs(la) < 1.15) v -= 1.2; // 压在船身上，多半会被擦掉
+      if (touch ? cy + h > this.h - (tall ? 190 : 150) - this.safe[2]! && (cx + w > this.w - 160 - this.safe[1]! || cx - w < 180 + this.safe[3]!) : cy + h > this.h - 74 && Math.abs(cx - this.w / 2) < 130 + w) v -= 1.5; sum += k ? v * 0.8 : v; this.fitN++;
+    }
+    return this.fitN ? sum : -9;
   }
-  private strip(i: PaintIn, d: number, n: number, col: string, a: number, lit: number, out = 0) {
-    const gap = 1.62, L = this.lay(i, d, n, gap), b = i.s.boat, [fx, fz] = this.fw, rx = -fz * d, rz = fx * d, x = b.x + fx * L.f, z = b.z + fz * L.f, y = i.sea(b.x, b.z) + 0.14, C = i.cam.matrixWorld.elements, el = Math.atan2(C[13]! - y, Math.hypot(C[12]! - x, C[14]! - z)), th = 1.05 * (1 - smooth(0.12, 0.62, el)); this.tc = Math.cos(th); this.ts = Math.sin(th) * d;
-    for (let k = 0; k < n; k++) { const born = back(a * 1.9 - k * 0.25); if (born <= 0.02) continue; const w = Math.pow(Math.max(0, Math.sin((this.t * 1.5 - k * 0.24) * Math.PI)), 4); this.chev(i, x, z, rx, rz, L.o + Math.max(0, b.lean * d) * 0.45 + (0.45 + k * gap + out * (1 + k * 0.5)) * L.s + (lit < 0 ? w * 0.16 : 0), y, L.s * born * (1 + 0.07 * w), col, clamp(a * 2) * (lit < 0 ? 0.78 + 0.22 * w : 1), lit < 0 ? -1 : clamp(lit * n - k)); } this.tc = 1; this.ts = 0;
+  /** 往画面左或右铺箭头：在船周围的水面上撒一把点，挑分最高的。每隔一会儿重挑，好不了多少就不挪；挪得近滑过去，挪得远就在新地方重新蹦出来，不从人和鱼身上扫过去 */
+  private lay(i: PaintIn, slot: number, d: number, n: number, gap: number, size: number, fresh: boolean): Lay {
+    const b = i.s.boat, [fx, fz] = this.fw, L = this.lays[slot]!, H = this.hw, out = (H.x - b.x) * -fz * d + (H.z - b.z) * fx * d, will = size > 0.8 ? 1.6 : 0, base = Math.max(out, will) + 0.75;
+    if (fresh || (L.wait -= i.rdt) <= 0) {
+      L.wait = 0.18; let best = -9, bf = 3.2, bo = base, bs = 0.6 * size, bn = 1; const near = (f: number, o: number, s: number) => -0.09 * Math.abs(f - 1.6) - 0.22 * Math.max(0, o - base) - (f > 3.4 ? 0.12 * Math.abs(o) : 0) - 0.5 * (size - s); const now = fresh ? -9 : this.fit(i, d, L.tf, L.to, L.ts, n, gap, will) + near(L.tf, L.to, L.ts), nn = this.fitN;
+      for (const s of [1, 0.8, 0.62]) for (let f = -1.4; f < 9; f += 1.15) for (const o of f < 3.4 ? [base, base + 0.8, base + 1.8] : [base, 0.4, -1.2, -2.6]) { const v = this.fit(i, d, f, o, s * size, n, gap, will) + near(f, o, s * size); if (v > best) { best = v; bf = f; bo = o; bs = s * size; bn = this.fitN; } }
+      if (best > now + 0.9) { if (!fresh && Math.abs(bf - L.tf) + Math.abs(bo - L.to) > 1.6) { L.f = bf; L.o = bo; L.s = bs; L.born = 0; } L.tf = bf; L.to = bo; L.ts = bs; L.n = bn; } else L.n = Math.max(1, nn);
+    }
+    if (fresh) L.born = 1; L.born = Math.min(1, L.born + i.rdt / 0.2); const k = fresh ? 1 : 1 - Math.exp(-9 * i.rdt); L.f = lerp(L.f, L.tf, k); L.o = lerp(L.o, L.to, k); L.s = lerp(L.s, L.ts, k); return L;
+  }
+  /** lit 小于 0 是在催人，0..1 是压对了几成。out 往外飞出去多远，crack 碎到几成 */
+  private strip(i: PaintIn, d: number, n: number, col: string, a: number, lit: number, out = 0, crack = 0) {
+    const gap = 1.62, L = this.lay(i, d < 0 ? 0 : 1, d, n, gap, 1, this.arrow < 0.06 && !this.fate && this.land < 0.06), b = i.s.boat, [fx, fz] = this.fw, rx = -fz * d, rz = fx * d, x = b.x + fx * L.f, z = b.z + fz * L.f, y = i.sea(b.x, b.z) + 0.14; this.tilt(i, x + rx * L.o, y, z + rz * L.o, d);
+    for (let k = 0; k < L.n; k++) { const born = back(Math.min(a * 1.9 - k * 0.25, L.born * 1.6 - k * 0.15)); if (born <= 0.02) continue; const w = Math.pow(Math.max(0, Math.sin((this.t * 1.5 - k * 0.24) * Math.PI)), 4); this.chev(i, x, z, rx, rz, L.o + (0.45 + k * gap + out * (1 + k * 0.5)) * L.s + (lit < 0 ? w * 0.16 : 0), y, L.s * born * (1 + 0.07 * w), col, clamp(a * 2) * (lit < 0 ? 0.78 + 0.22 * w : 1), lit < 0 ? -1 : clamp(lit * L.n - k), crack && clamp(crack * 1.25 - k * 0.08, 0.01, 1)); } this.tc = 1; this.ts = 0;
   }
   private arrows(i: PaintIn) {
-    const { s } = i, f = s.fish!, b = s.boat, live = (f.phase === 'tell' || f.phase === 'go') && f.act !== 'swim' && s.phase === 'fight', won = f.phase === 'win' && f.act === 'cut'; if (live && f.act !== this.act) { this.act = f.act; this.arrow = 0; } if (won && this.burst > 5) this.burst = 0; else if (!won && f.phase !== 'win') this.burst = 9;
-    this.arrow = damp(this.arrow, live ? 1 : 0, live ? 11 : 9, i.rdt); if (!live && this.arrow < 0.03) { this.act = ''; return; } const a = this.arrow, out = this.burst < 5 ? this.burst * 7 : 0;
-    if (this.act === 'cut') { const d = -f.side || 1, ok = b.lean * d > 0.35, n = this.h > this.w ? 3 : 4; if (won) this.strip(i, d, n, AQUA, a, 1, out); else this.strip(i, d, n, ok || f.k > 0.05 ? AQUA : GOLD, a, ok || f.k > 0.05 ? Math.max(0.04, f.k) : -1); }
-    else if (this.act === 'charge') for (const d of [-1, 1]) { const on = b.lean * d > 0.35, off = b.lean * d < -0.35; this.strip(i, d, this.h > this.w ? 2 : 3, on ? AQUA : GOLD, a * (off ? 0.4 : 1), on ? 1 : -1); }
-    else if (this.act === 'run') this.lane(i, a);
+    const { s } = i, f = s.fish!, b = s.boat, live = (f.phase === 'tell' || f.phase === 'go') && f.act !== 'swim' && s.phase === 'fight';
+    // 开招那一刻把方向记住；这一招一收场，side 就归下一招用了，淡出时只认记住的
+    if (live && (f.act !== this.act || this.fate)) { this.act = f.act; this.arrow = 0; this.fate = ''; this.dir = -f.side || 1; this.inWake = 9; } else if (!live && this.act && !this.fate) { this.fate = f.phase === 'win' ? 'won' : 'lost'; this.fateT = 0; }
+    this.hint(i, live); if (!this.act) return; this.fateT += i.rdt; const won = this.fate === 'won', lost = this.fate === 'lost', T = this.fateT; if (!this.fate) this.arrow = damp(this.arrow, 1, 11, i.rdt); if (T > 0.34 && this.fate) { this.act = this.fate = ''; this.arrow = 0; return; } const a = this.arrow, fade = this.fate ? clamp((0.34 - T) / 0.2) : 1, out = won ? T * 9 : 0, crack = lost ? clamp(T / 0.34, 0.01) : 0, tall = this.h > this.w;
+    // 压对变青、一格格亮；压反变红，当场就看得出来；没做成就碎掉
+    if (this.act === 'cut') { const d = this.dir, q = b.lean * d, ok = q > 0.35 || (f.k > 0.05 && q > -0.2); if (this.fate) this.strip(i, d, tall ? 3 : 4, won ? AQUA : RED, a * fade, won ? 1 : -1, out, crack); else this.strip(i, d, tall ? 3 : 4, ok ? AQUA : q < -0.35 ? RED : GOLD, a, ok ? Math.max(0.04, f.k) : -1); }
+    else if (this.act === 'charge') { if (!this.fate) this.dir = Math.abs(b.lean) > 0.35 ? Math.sign(b.lean) : 0; for (const d of [-1, 1]) { const on = this.dir === d; if (this.fate) { if (lost || on) this.strip(i, d, tall ? 2 : 3, won ? AQUA : RED, a * fade, won ? 1 : -1, out, crack); } else this.strip(i, d, tall ? 2 : 3, on ? AQUA : GOLD, a * (this.dir && !on ? 0.3 : 1), on ? 1 : -1); } }
+    else if (this.act === 'run') this.lane(i, a * fade, lost ? RED : '');
   }
-  /** 狂奔：它身后拖出来的那道尾流就是跑道。钻进去就亮，越借越亮 */
-  private lane(i: PaintIn, a: number) {
-    const { s } = i, f = s.fish!, b = s.boat, w = s.wake, yaw = w ? f.yaw : s.ref, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx, R = w?.r ?? 1.5, inn = !w || Math.abs(w.off) < R, k = f.k, y = i.sea(b.x, b.z) + 0.12, L = i.draw * 0.55, D = Math.hypot(f.x - b.x, f.z - b.z) + 3.5, col = inn ? AQUA : GOLD, wide = (u: number) => lerp(0.5, 1, Math.min(1, u * 2)) * R, at = (u: number, o: number, up = 0) => { const d = L + (D - L) * u; this.v(f.x - fx * d + rx * o, y + up, f.z - fz * d + rz * o); };
+  /** 两次闹之间：它往一边拽，反着压才磨得动它。小小一枚空心箭头，压对了就填满；线红着的时候不劝人压 */
+  private hint(i: PaintIn, live: boolean) {
+    const { s } = i, f = s.fish!, want = s.phase === 'fight' && f.act === 'swim' && !live && f.daze <= 0 && !ink.cool && f.t > 0.12, d = -f.side || 1; if (this.nudge < 0.04) this.nudgeD = d; this.nudge = damp(this.nudge, want && d === this.nudgeD && !this.act ? 1 : 0, 13, i.rdt); this.grind = damp(this.grind, want && s.line.tension > 0.34 ? clamp(s.boat.lean * d * 1.4 - 0.3) : 0, 9, i.rdt); if (this.nudge < 0.04) return;
+    const D = this.nudgeD, L = this.lay(i, D < 0 ? 2 : 3, D, 1, 1, 0.62, this.nudge < 0.12), b = s.boat, [fx, fz] = this.fw, rx = -fz * D, rz = fx * D, x = b.x + fx * L.f, z = b.z + fz * L.f, y = i.sea(b.x, b.z) + 0.14, g = this.g, k = this.grind, w = 0.5 + 0.5 * Math.sin(this.t * 9), S = L.s * back(Math.min(this.nudge, L.born)); this.tilt(i, x + rx * L.o, y, z + rz * L.o, D);
+    for (const e of [0, 1]) { const u = L.o + (0.45 + e * 0.95 + 0.14 * w) * L.s, put = (q: number, v: number) => this.v(x + rx * (u + q * S) - rz * v * S * this.tc, y + (1.15 * Math.abs(this.ts) - v * this.ts) * S, z + rz * (u + q * S) + rx * v * S * this.tc); for (const [q, v] of [[-0.24, -1.05], [0.24, -1.05], [0.94, 0], [0.24, 1.05], [-0.24, 1.05], [0.46, 0]] as const) put(q, v); this.path(); const a = this.nudge * (0.66 + 0.34 * k) * (e ? 0.55 + 0.45 * k : 1); g.globalAlpha = a * 0.45; g.strokeStyle = NAVY; g.lineWidth = 6; g.stroke(); this.fill(k > 0.2 ? AQUA : WHITE, a * (0.34 + 0.6 * k)); g.globalAlpha = a; g.strokeStyle = k > 0.2 ? AQUA : WHITE; g.lineWidth = 2.6; g.stroke(); g.globalAlpha = 1; } this.tc = 1; this.ts = 0;
+  }
+  /** 狂奔：它身后拖出来的那道尾流就是跑道。没进去是金色的空道，一钻进去整条刷成青色，越借越亮。over 不为空就是没借成，整条变成那个颜色淡掉 */
+  private lane(i: PaintIn, a: number, over = '') {
+    const { s } = i, f = s.fish!, b = s.boat, w = s.wake; if (!this.fate) this.laneYaw = w ? f.yaw : s.ref; const yaw = this.laneYaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx, R = w?.r ?? 1.5, inn = !over && (this.fate === 'won' || (!!w && Math.abs(w.off) < R)), k = this.fate ? 1 : f.k, y = i.sea(b.x, b.z) + 0.12, L = this.fl * 0.55, D = Math.hypot(f.x - b.x, f.z - b.z) + 3.5, col = over || (inn ? AQUA : GOLD), wide = (u: number) => lerp(0.5, 1, Math.min(1, u * 2)) * R, at = (u: number, o: number, up = 0) => { const d = L + (D - L) * u; this.v(f.x - fx * d + rx * o, y + up, f.z - fz * d + rz * o); };
+    // 刚钻进去：一道白光从船这头窜到鱼那头
+    this.inWake = inn ? (this.inWake > 8 ? 0 : Math.min(8, this.inWake + i.rdt)) : 9; const sweep = this.inWake < 0.45 ? 1 - this.inWake / 0.4 : -9;
     // 一格格往前窜的光
-    const n = 9; for (let q = 0; q < n; q++) { const u0 = q / n, u1 = (q + 0.72) / n, on = Math.pow(0.5 + 0.5 * Math.sin((this.t * (1.5 + 2.5 * k) + q / n) * TAU), 2); at(u0, -wide(u0) * 0.86); at(u0, wide(u0) * 0.86); at(u1, wide(u1) * 0.86); at(u1, -wide(u1) * 0.86); this.path(); this.fill(inn ? (k > 0.6 ? WHITE : AQUA) : GOLD, a * (inn ? 0.12 + 0.3 * k + 0.24 * on * (0.4 + k) : 0.14 + 0.16 * on)); }
+    const n = 9; for (let q = 0; q < n; q++) { const u0 = q / n, u1 = (q + 0.72) / n, on = Math.pow(0.5 + 0.5 * Math.sin((this.t * (1.5 + 2.5 * k) + q / n) * TAU), 2), hit = clamp(1 - Math.abs(u0 - sweep) * 4); at(u0, -wide(u0) * 0.86); at(u0, wide(u0) * 0.86); at(u1, wide(u1) * 0.86); at(u1, -wide(u1) * 0.86); this.path(); this.fill(inn ? (k > 0.6 || hit > 0 ? WHITE : AQUA) : col, a * (inn ? 0.22 + 0.3 * k + 0.24 * on * (0.4 + k) + 0.5 * hit : 0.14 + 0.16 * on)); }
     for (const d of [-1, 1]) { const m = 12, e = 0.13 + 0.1 * k; for (let q = 0; q <= m; q++) at(q / m, d * wide(q / m)); for (let q = m; q >= 0; q--) at(q / m, d * (wide(q / m) + e)); this.path(); this.g.globalAlpha = a * 0.4; this.g.strokeStyle = NAVY; this.g.lineWidth = 2.5; this.g.stroke(); this.fill(col, a * (0.7 + 0.3 * k)); }
-    if (inn) for (let q = 0; q < 4; q++) { const sz = Math.min(0.62 * R / 1.5, 1.15), d = L + 0.9 + q * Math.max(1.75, sz * 2.8); if (d > D - 2.4) break; this.chev(i, f.x - fx * d, f.z - fz * d, fx, fz, 0, y, sz, AQUA, a, clamp(k * 4 - (3 - q))); } else if (w) this.strip(i, Math.sign(w.off) || 1, Math.abs(w.off) > R + 2 ? 3 : 2, GOLD, a, -1);
+    if (inn) for (let q = 0; q < 4; q++) { const sz = Math.min(0.62 * R / 1.5, 1.15), d = L + 0.9 + q * Math.max(1.75, sz * 2.8); if (d > D - 2.4) break; this.chev(i, f.x - fx * d, f.z - fz * d, fx, fz, 0, y, sz, AQUA, a, clamp(k * 4 - (3 - q))); } else if (w && !over) this.strip(i, Math.sign(w.off) || 1, Math.abs(w.off) > R + 2 ? 3 : 2, GOLD, a, -1);
   }
 
   // ───── 天上的鱼往哪儿落 ─────
@@ -120,21 +185,22 @@ export class Paint {
     const { s } = i, a = s.air!, f = s.fish!, b = s.boat, k = clamp(a.t / a.dur), sy = i.sea(f.x, f.z) + 0.08, hi = clamp(f.y / Math.max(1, a.h)), S = i.draw * (0.5 - 0.2 * hi), c = Math.cos(f.yaw), n = Math.sin(f.yaw);
     // 影子：越落越实
     for (let q = 0; q < 26; q++) { const t = (q / 26) * TAU, u = Math.cos(t) * S, v = Math.sin(t) * S * 0.36; this.v(f.x - n * u + c * v, sy, f.z - c * u - n * v); } this.path(); this.fill(NAVY, (0.5 - 0.28 * hi) * smooth(0, 0.1, k)); if (a.over) return;
-    this.land = damp(this.land, 1, 6, i.rdt); const x = a.lx, z = a.lz, y = i.sea(x, z) + 0.12, r = a.r, dx = x - b.x, dz = z - b.z, inn = Math.abs(a.off) < r * 0.92, col = inn ? AQUA : WHITE, L = this.land, beat = 0.5 + 0.5 * Math.sin(this.t * 7), st = a.steal && !a.steal.go ? a.steal : null, danger = st ? st.k : 0;
+    // 大鱼一蹿出来，这儿就归它了：圈、光幕、图钉一起在十分之一秒里收掉，别把它染了色
+    if (a.steal?.go) { this.land = Math.max(0, Math.min(1, this.land) - i.rdt / 0.1); if (!this.land) return; } else this.land = damp(this.land, 1, 6, i.rdt); const x = a.lx, z = a.lz, y = i.sea(x, z) + 0.12, r = a.r, dx = x - b.x, dz = z - b.z, /* 躲不掉的那次：站进去也没用，就别变青、别催人去 */ doom = !!a.steal?.sure, inn = !doom && Math.abs(a.off) < r * 0.92, col = inn ? AQUA : doom ? PINK : WHITE, L = this.land, beat = 0.5 + 0.5 * Math.sin(this.t * 7), st = a.steal && !a.steal.go ? a.steal : null, danger = st ? st.k : 0;
     // 水下有东西等着：一圈牙，跟着圈一起合拢
     if (danger > 0.05) { const R = r * lerp(2.5, 1.12, smooth(0.15, 0.72, k)), m = 16, up = y + 0.02; for (let q = 0; q < m; q++) { const t0 = (q / m) * TAU + this.t * 0.25, t1 = t0 + TAU / m, tm = (t0 + t1) / 2, q0 = R + 0.55; this.v(x + Math.cos(t0) * q0, up, z + Math.sin(t0) * q0); this.v(x + Math.cos(tm) * (R - r * 0.34), up, z + Math.sin(tm) * (R - r * 0.34)); this.v(x + Math.cos(t1) * q0, up, z + Math.sin(t1) * q0); this.path(); this.fill(PINK, danger * (inn ? 0.55 : 0.95)); } this.band(i, x, z, R + 0.5, 0.22, PINK, danger * (inn ? 0.55 : 0.95), up); }
     // 站对了：满满一盘亮；没站对：空心白圈
     if (inn) this.band(i, x, z, 0, r, AQUA, L * (0.24 + 0.12 * beat), y); this.band(i, x, z, r + 0.04, r * 0.16, NAVY, L * 0.4, y); this.band(i, x, z, r, Math.max(r * (inn ? 0.14 : 0.1), this.pr(x, y, z) ? 6 / this.m : 0), col, L * 0.95, y + 0.03); const R = r * (1 + 2.8 * Math.pow(1 - k, 0.85)); this.band(i, x, z, R, Math.max(0.12 + 0.05 * r * k, this.pr(x, y, z) ? 7 / this.m : 0), col, L * (0.35 + 0.65 * k), y + 0.03);
     // 圈边上立起来的一道光幕：镜头贴得低时，躺着的圈只剩一条线，全靠它
-    if (this.pr(x, y, z)) { const g = this.g, hy = 0.8 + 1.5 * k, gr = g.createLinearGradient(0, this.y - hy * this.m, 0, this.y + 0.3 * this.m), c = inn ? '53,240,255' : '255,255,255', a0 = Math.atan2(this.fw[1], this.fw[0]) - Math.PI / 2, m = 16; gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(1, `rgba(${c},${inn ? 0.5 : 0.28})`); g.fillStyle = gr; g.globalAlpha = L; for (const h0 of [0, Math.PI]) { for (let q = 0; q <= m; q++) { const t = a0 + h0 + (q / m) * Math.PI; this.v(x + Math.cos(t) * r, y, z + Math.sin(t) * r); } for (let q = m; q >= 0; q--) { const t = a0 + h0 + (q / m) * Math.PI; this.v(x + Math.cos(t) * r, y + hy, z + Math.sin(t) * r); } this.path(); g.fill(); } g.globalAlpha = 1; }
+    if (this.pr(x, y, z)) { const g = this.g, hy = 0.8 + 1.5 * k, gr = g.createLinearGradient(0, this.y - hy * this.m, 0, this.y + 0.3 * this.m), c = inn ? '53,240,255' : doom ? '255,61,139' : '255,255,255', a0 = Math.atan2(this.fw[1], this.fw[0]) - Math.PI / 2, m = 16; gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(1, `rgba(${c},${inn ? 0.5 : 0.28})`); g.fillStyle = gr; g.globalAlpha = L; for (const h0 of [0, Math.PI]) { for (let q = 0; q <= m; q++) { const t = a0 + h0 + (q / m) * Math.PI; this.v(x + Math.cos(t) * r, y, z + Math.sin(t) * r); } for (let q = m; q >= 0; q--) { const t = a0 + h0 + (q / m) * Math.PI; this.v(x + Math.cos(t) * r, y + hy, z + Math.sin(t) * r); } this.path(); g.fill(); } g.globalAlpha = 1; }
     if (this.pr(x, y + 0.9 + 0.25 * beat, z)) this.pin(this.x, this.y, clamp(this.m * 0.5, 13, 34), inn ? AQUA : danger > 0.3 ? PINK : GOLD, L);
     // 船头到圈里一条亮道：对准了，别动
     if (inn) {
       const d = Math.hypot(dx, dz), ux = dx / (d || 1), uz = dz / (d || 1), from = 3.1, to = d - r; if (to > from + 0.6) for (const q of [-1, 1]) { const o = 0.62 * q, w = 0.13 * q; this.v(b.x + ux * from - uz * o, y, b.z + uz * from + ux * o); this.v(b.x + ux * to - uz * o, y, b.z + uz * to + ux * o); this.v(b.x + ux * to - uz * (o + w), y, b.z + uz * to + ux * (o + w)); this.v(b.x + ux * from - uz * (o + w), y, b.z + uz * from + ux * (o + w)); this.path(); this.fill(AQUA, L * 0.8); }
-    } else if (k > 0.1) this.strip(i, Math.sign(a.off) || 1, clamp(Math.ceil((Math.abs(a.off) - r) / 1.3), 1, 3), GOLD, L, -1, 0.5);
+    } else if (k > 0.1 && !doom && !a.steal?.go) this.strip(i, s.want.steer || Math.sign(a.off) || 1, clamp(Math.ceil((Math.abs(a.off) - r) / 1.3), 1, 3), GOLD, L, -1);
     // 它接下来要飞的那段弧，一串越来越小的点
     const left = a.dur - a.t, g0 = (8 * a.h) / (a.dur * a.dur); for (let q = 1; q < 8; q++) { const u = q / 8, tt = left * u, fy = Math.max(0, f.y + f.vy * tt - 0.5 * g0 * tt * tt); if (this.pr(lerp(f.x, x, u), lerp(sy, y, u) + fy, lerp(f.z, z, u))) { this.g.beginPath(); this.g.arc(this.x, this.y, clamp(this.m * 0.055, 1.5, 5) * (1 - u * 0.4), 0, TAU); this.fill(col, 0.75 * L * smooth(0, 0.25, u)); } }
-    this.edge(i, x, y, z, inn ? AQUA : GOLD);
+    if (!doom && !a.steal?.go) this.edge(i, x, y, z, inn ? AQUA : GOLD);
   }
   /** 落点不在画里：贴着边上给一枚大箭头 */
   private edge(i: PaintIn, x: number, y: number, z: number, col: string) {
@@ -143,13 +209,15 @@ export class Paint {
   }
 
   // ───── 擦掉轮廓 ─────
-  private cutFish(i: PaintIn) { const f = i.s.fish!, L = i.draw * 0.42, cp = Math.cos(f.pitch), dx = -Math.sin(f.yaw) * cp, dy = Math.sin(f.pitch), dz = -Math.cos(f.yaw) * cp, B = i.body, g = this.g; if (f.y < -1.4 || !this.pr(B.x, B.y, B.z)) return; const w = i.draw * 0.3 * this.m; g.beginPath(); if (this.pr(B.x + dx * L, B.y + dy * L, B.z + dz * L)) g.moveTo(this.x, this.y); if (this.pr(B.x - dx * L, B.y - dy * L, B.z - dz * L)) g.lineTo(this.x, this.y); g.globalAlpha = 0.6; g.lineWidth = w * 1.25; g.stroke(); g.globalAlpha = 1; g.lineWidth = w; g.stroke(); }
+  private cutFish(i: PaintIn) { const f = i.s.fish!, L = this.fl * 0.42, e = this.fd, B = i.body, g = this.g; if (f.y < -1.4 || !this.pr(B.x, B.y, B.z)) return; const w = this.fl * 0.3 * this.m; g.beginPath(); if (this.pr(B.x + e.x * L, B.y + e.y * L, B.z + e.z * L)) g.moveTo(this.x, this.y); if (this.pr(B.x - e.x * L, B.y - e.y * L, B.z - e.z * L)) g.lineTo(this.x, this.y); g.globalAlpha = 0.6; g.lineWidth = w * 1.25; g.stroke(); g.globalAlpha = 1; g.lineWidth = w; g.stroke(); }
   private cutBoat(i: PaintIn) {
-    const { s, tip, mouth } = i, b = s.boat, y = i.sea(b.x, b.z) + b.hop, ya = b.yaw + b.spin, fx = -Math.sin(ya), fz = -Math.cos(ya), rx = -fz, rz = fx, g = this.g; let n = 0; const put = (f: number, r: number, up: number) => { if (this.pr(b.x + fx * f + rx * r, y + up, b.z + fz * f + rz * r)) { this.hx[n] = clamp(this.x, -3e3, 6e3); this.hy[n++] = clamp(this.y, -3e3, 6e3); } };
+    const { s, tip, mouth } = i, b = s.boat, y = i.sea(b.x, b.z) + b.hop, ya = b.yaw + b.spin, fx = -Math.sin(ya), fz = -Math.cos(ya), rx = -fz, rz = fx, g = this.g, H = this.hw, F = this.foot; let n = 0; const put = (f: number, r: number, up: number) => { if (this.pr(b.x + fx * f + rx * r, y + up, b.z + fz * f + rz * r)) { this.hx[n] = clamp(this.x, -3e3, 6e3); this.hy[n++] = clamp(this.y, -3e3, 6e3); } };
     for (const up of [0.02, 0.62]) { put(2.75, 0, up * 1.5); for (const d of [-1, 1]) { put(1.6, 0.55 * d, up * 1.2); put(0, 0.8 * d, up); put(-1.6, 0.74 * d, up); put(-2.4, 0.6 * d, up * 1.3); } } put(-0.7, 0.3, 1.1); put(-0.7, -0.3, 1.1); if (n > 2) { this.hull(n); g.globalAlpha = 1; g.lineWidth = 5; g.stroke(); g.fill(); }
-    // 人：从脚到头顶一根粗胶囊。压得越狠整个人越往船外躺平（没给人头的位置时照这个估）
-    const hang = b.lean * (s.phase === 'fight' ? 1 : s.phase === 'air' ? 0.8 : s.phase === 'caught' ? 0.35 : 0.65), out = hang * 2.05, foot = hang * 0.55, hx = i.head ? i.head.x : b.x + fx * 0.8 + rx * out, hy = i.head ? i.head.y : y + 2.1 - 1.05 * Math.abs(hang), hz = i.head ? i.head.z : b.z + fz * 0.8 + rz * out; if (this.pr(b.x + fx * 0.8 + rx * foot, y + 0.75, b.z + fz * 0.8 + rz * foot)) { g.beginPath(); g.moveTo(this.x, this.y); if (this.pr(hx, hy, hz)) { g.lineTo(this.x, this.y); ink.px = this.x; ink.py = this.y; g.lineWidth = this.m * (i.head ? 0.8 : 0.8 + 0.35 * Math.abs(b.lean)); g.stroke(); } }
-    if (s.line.mode === 'tight' && this.pr(tip.x, tip.y, tip.z)) { g.beginPath(); g.moveTo(this.x, this.y); if (this.pr(mouth.x, mouth.y, mouth.z)) { g.lineTo(this.x, this.y); g.lineWidth = 7; g.stroke(); } }
+    // 人：从脚到头一根粗胶囊，头上再加一个圆（头发和耳机比身子宽）
+    if (this.pr(F.x, F.y, F.z)) { g.beginPath(); g.moveTo(this.x, this.y); if (this.pr(H.x, H.y, H.z)) { g.lineTo(this.x, this.y); g.lineWidth = this.m * 0.74; g.stroke(); g.beginPath(); g.arc(this.x, this.y, this.m * 0.36, 0, TAU); g.fill(); } }
+    // 竿：手上粗、竿梢细，外面再虚一道边
+    const R = this.rods; for (const [w0, w1, a] of [[0.34, 0.2, 0.5], [0.24, 0.12, 1]] as const) { g.globalAlpha = a; let on = this.pr(R[0]!.x, R[0]!.y, R[0]!.z), x = this.x, yy = this.y; for (let k = 1; k < RODN; k++) { const q = R[k]!, ok = this.pr(q.x, q.y, q.z); if (on && ok) { g.beginPath(); g.moveTo(x, yy); g.lineTo(this.x, this.y); g.lineWidth = Math.max(lerp(w0, w1, k / RODN) * this.m, a < 1 ? 13 : 8); g.stroke(); } on = ok; x = this.x; yy = this.y; } } g.globalAlpha = 1;
+    if (s.line.mode === 'tight' && this.pr(tip.x, tip.y, tip.z)) { g.beginPath(); g.moveTo(this.x, this.y); if (this.pr(mouth.x, mouth.y, mouth.z)) { g.lineTo(this.x, this.y); g.lineWidth = 8; g.stroke(); } }
   }
   /** 一把点的外轮廓 */
   private hull(n: number) {
@@ -163,15 +231,15 @@ export class Paint {
   private oval(x: number, y: number, r: number, q: number) { this.g.beginPath(); this.g.ellipse(x, y, r, r * q, 0, 0, TAU); }
   /** 光圈合到几成：闪光一涨一落，涨到顶就是合上那一刻；没劲了以后就是蓄了几成 */
   private halo(i: PaintIn) {
-    const { s, body: B, rdt } = i, f = s.fish!, g = this.g, U = this.u, dz = s.phase === 'dizzy'; if (!this.pr(B.x, B.y, B.z)) return; let x = this.x, y = this.y; const m = this.m, cp = Math.cos(f.pitch), L = i.draw / 2, c = i.cam.matrixWorld.elements, el = Math.abs(c[13]! - B.y) / Math.max(1, Math.hypot(c[12]! - B.x, c[13]! - B.y, c[14]! - B.z)); this.q = damp(this.q, f.y > 0.7 ? 1 : clamp(el * 1.7, 0.55, 0.95), 7, rdt);
-    let r = i.draw * 0.24 * m; for (const d of [-L, L]) if (this.pr(B.x - Math.sin(f.yaw) * cp * d, B.y + Math.sin(f.pitch) * d, B.z - Math.cos(f.yaw) * cp * d)) r = Math.max(r, Math.hypot(this.x - x, (this.y - y) / this.q)); r = clamp(r * 1.16 + 9 * U, 34 * U, Math.min(this.h * 0.44, this.w * 0.42)); this.r = damp(this.r, r, 7, rdt); this.ringK = damp(this.ringK, 1, 5, rdt); this.lag = Math.max(f.stamina, this.lag - rdt * 0.3);
-    const heat = s.line.heat, hot = smooth(0.42, 0.85, heat), n = Math.floor(this.t * 28), jit = hot * hot * 5 * U; x += (hash(n) - 0.5) * jit; y += (hash(n + 7) - 0.5) * jit; const R = this.r * (1.6 - 0.6 * back(this.ringK)), q = this.q, top = -Math.PI * 0.62, W = clamp(this.r * 0.15, 7.5 * U, 16 * U); ink.x = x; ink.y = y; ink.r = R;
+    const { s, body: B, rdt } = i, f = s.fish!, g = this.g, U = this.u, dz = s.phase === 'dizzy'; if (!this.pr(B.x, B.y, B.z)) return; let x = this.x, y = this.y; const m = this.m, L = this.fl / 2, e0 = this.fd, c = i.cam.matrixWorld.elements, el = Math.abs(c[13]! - B.y) / Math.max(1, Math.hypot(c[12]! - B.x, c[13]! - B.y, c[14]! - B.z)); this.q = damp(this.q, f.y > 0.7 ? 1 : clamp(el * 1.7, 0.55, 0.95), 7, rdt);
+    let r = this.fl * 0.24 * m; for (const d of [-L, L]) if (this.pr(B.x + e0.x * d, B.y + e0.y * d, B.z + e0.z * d)) r = Math.max(r, Math.hypot(this.x - x, (this.y - y) / this.q)); r = clamp(r * 1.16 + 9 * U, 34 * U, Math.min(this.h * 0.44, this.w * 0.42)); this.r = damp(this.r, r, 7, rdt); this.ringK = damp(this.ringK, 1, 5, rdt); this.lag = Math.max(f.stamina, this.lag - rdt * 0.3);
+    const heat = s.line.heat, hot = smooth(0.42, 0.85, heat), n = Math.floor(this.t * 28), jit = hot * hot * 5 * U; x += (hash(n) - 0.5) * jit; y += (hash(n + 7) - 0.5) * jit; const R = this.r * (1.6 - 0.6 * back(this.ringK)), q = this.q, top = -Math.PI * 0.62, gr0 = this.grind, W = clamp(this.r * 0.15, 7.5 * U, 16 * U) * (1 + 0.3 * gr0); ink.x = x; ink.y = y; ink.r = R;
     // 沉在水里时淡下去，让位给拔河的提示
     const deep = f.act === 'dive' && f.phase === 'go' ? 0.35 : 1, A = Math.min(1, this.ringK * 1.6) * deep;
     if (!dz) {
       this.oval(x, y, R, q); g.globalAlpha = 0.3 * A; g.strokeStyle = NAVY; g.lineWidth = 4; g.stroke(); g.globalAlpha = 0.45 * A; g.strokeStyle = WHITE; g.lineWidth = 1.2; g.stroke(); const end = top + TAU * 0.985 * clamp(f.stamina), low = f.stamina < 0.3;
       if (this.lag > f.stamina + 0.004) { this.blade(x, y, R, q, end - 0.05, top + TAU * 0.985 * clamp(this.lag), W * 0.8, 0.8); this.fill(WHITE, 0.9 * A); }
-      if (f.stamina > 0.005) { this.blade(x, y, R, q, top, end, W + 3.5); this.fill(NAVY, 0.42 * A); const gr = g.createLinearGradient(x - R, y - R * q, x + R, y + R * q); gr.addColorStop(0, low ? '#ff7a3d' : '#7f8cff'); gr.addColorStop(0.5, low ? GOLD : AQUA); gr.addColorStop(1, low ? '#fff0a8' : '#b6fff4'); this.blade(x, y, R, q, top, end, W); g.globalAlpha = A; g.fillStyle = gr; g.fill(); g.globalAlpha = 1; this.star(x + Math.cos(end) * R, y + Math.sin(end) * R * q, W * (0.95 + 0.2 * Math.sin(this.t * 9)), WHITE, A); }
+      if (f.stamina > 0.005) { this.blade(x, y, R, q, top, end, W + 3.5); this.fill(NAVY, 0.42 * A); const gr = g.createLinearGradient(x - R, y - R * q, x + R, y + R * q); const hotk = low || gr0 > 0.4; gr.addColorStop(0, hotk ? '#ff7a3d' : '#7f8cff'); gr.addColorStop(0.5, hotk ? GOLD : AQUA); gr.addColorStop(1, hotk ? '#fff0a8' : '#b6fff4'); this.blade(x, y, R, q, top, end, W); g.globalAlpha = A; g.fillStyle = gr; g.fill(); g.globalAlpha = 1; const ex = x + Math.cos(end) * R, ey = y + Math.sin(end) * R * q; if (gr0 > 0.08) this.sparks(ex, ey, end + Math.PI / 2, gr0 * A); this.star(ex, ey, W * (0.95 + 0.2 * Math.sin(this.t * 9) + 0.5 * gr0), WHITE, A); }
     } else for (let k = 0; k < 3; k++) { const a = this.t * (1.5 + 5 * s.charge) + (k * TAU) / 3; this.blade(x, y, R, q, a, a + 1.55, W + 3.5); this.fill(NAVY, 0.4); this.blade(x, y, R, q, a, a + 1.55, W); this.fill(GOLD); }
     // 线热：朝着竿的那一侧噼啪冒红电，越热越长
     if (hot > 0.01 && this.pr(i.tip.x, i.tip.y, i.tip.z)) { const a = Math.atan2((this.y - y) / q, this.x - x), half = 0.4 + hot * 1.9, k1 = Math.ceil(half * 13); for (const e of [0, 1]) { g.beginPath(); for (let k = 0; k <= k1; k++) { const t = lerp(a - half, a + half, k / k1), o = R + W * 0.9 + (hash(n * (1 + e) + k * 3) - 0.35) * (6 + 15 * hot) * Math.sin((k / k1) * Math.PI) * U; g.lineTo(x + Math.cos(t) * o, y + Math.sin(t) * o * q); } g.globalAlpha = 0.45 * hot; g.strokeStyle = NAVY; g.lineWidth = (e ? 2 : 5) * U + 3; g.stroke(); g.globalAlpha = hot; g.strokeStyle = e ? (heat > 0.8 && n & 1 ? WHITE : '#ffb03f') : RED; g.lineWidth = (e ? 1.6 : 4.5) * U; g.stroke(); g.globalAlpha = 1; }
@@ -184,16 +252,30 @@ export class Paint {
     // 合上那一下，往外炸一圈
     if (this.pop < 0.35) { const k = this.pop / 0.35, z = 1 - k; for (let e = 0; e < 12; e++) { const a = (e * TAU) / 12 + 0.13, r0 = R * (1.12 + k * 0.7), r1 = r0 + (18 + 22 * (e & 1)) * U * z; g.beginPath(); g.moveTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); g.lineTo(x + Math.cos(a + 0.05) * r0, y + Math.sin(a + 0.05) * r0); g.lineTo(x + Math.cos(a - 0.05) * r0, y + Math.sin(a - 0.05) * r0); g.closePath(); this.fill(e & 1 ? WHITE : GOLD, z); } }
   }
+  /** 磨着它的时候，体力圈的断口像砂轮一样往外甩火星 */
+  private sparks(x: number, y: number, a: number, k: number) { const g = this.g, U = this.u; for (let n = 0; n < 16; n++) { const c = this.t * 2.6 + n / 16, u = c % 1, h = hash(Math.floor(c) * 3.7 + n * 1.9), h2 = hash(Math.floor(c) * 1.3 + n * 5.1), d = a + (h - 0.5) * 1.5, v = (34 + 78 * h2) * U, e = 1 - (1 - u) * (1 - u), px = x + Math.cos(d) * v * e, py = y + Math.sin(d) * v * e + 26 * U * u * u, l = (9 + 17 * h2) * (1 - u) * U; g.beginPath(); g.moveTo(px, py); g.lineTo(px - Math.cos(d) * l, py - Math.sin(d) * l - u * 3); g.globalAlpha = k * (1 - u) * 0.35; g.strokeStyle = NAVY; g.lineWidth = (8.5 - 4 * u) * U; g.stroke(); g.globalAlpha = k * Math.min(1, 1.6 * (1 - u)); g.strokeStyle = n % 3 ? GOLD : n % 2 ? WHITE : '#ff7a3d'; g.lineWidth = (5.4 - 3 * u) * U; g.stroke(); } g.globalAlpha = 1; }
+  /** 离人和竿、画面边、触屏按键、分数、提示还有多远：给鱼旁边的提示挑地方用 */
+  private clear(x: number, y: number, w: number, h: number) { const e = Math.min(x - w - this.safe[3]!, this.w - this.safe[1]! - x - w, y - h - this.safe[0]!, this.h - y - h) - 6, t = ink.kind === 'touch' && y + h > this.h - 160 ? Math.min(x - w - 178, this.w - 156 - x - w) : 99, c = y - h < 58 + this.safe[0]! ? Math.min(x - w - 140, this.w - 160 - x - w) : 99, q = ink.words[0]!, d = q.w ? Math.max(Math.abs(x - q.x) - w - q.w, Math.abs(y - q.y) - h - q.h) : 99; return Math.min(room(x, y, w, h, false), e, t, c, d); }
+  /** 给鱼旁边的提示挑个地方，挑定了就跟着鱼走；之后要是真压到人了，换个地方重新冒出来，不从人身上滑过去 */
+  private pick(n: number, at: (k: number) => [number, number], w: number, h: number, up: number, less: number, rdt: number) {
+    let best = -1e9, to = 0, cur = -1e9; for (let k = 0; k < n; k++) { const [x, y] = at(k), v = Math.min(30, this.clear(x, y - up, w, h)) - (k > 1 ? less : 0); if (k === this.spot) cur = v; if (v > best) { best = v; to = k; } }
+    this.spotT = cur < 0 && best > cur + 5 ? this.spotT + rdt : 0; if (this.cue < 0.4) this.spot = to; else if (this.spotT > 0.08) { this.spot = to; this.spotT = 0; this.cue = 0.05; }
+  }
   /** 鱼旁边的提示：键帽加一个字，头几回才有；往下扎时头顶一摞往上拔的箭头 */
   private cues(i: PaintIn) {
     const { s } = i, f = s.fish!, U = this.u, dz = s.phase === 'dizzy'; if ((f.daze > 0 || dz) && ink.on) for (let k = 0; k < 3; k++) { const a = this.t * 5 + (k * TAU) / 3; this.star(ink.x + Math.cos(a) * ink.r * 0.55, ink.y - ink.r * this.q * 0.72 + Math.sin(a) * ink.r * 0.14, (6.5 + 1.5 * Math.sin(a)) * U, GOLD); }
     const full = dz && s.charge >= 1, go = !dz && f.flash > 0.02 && s.phase === 'fight', dive = s.phase === 'fight' && f.act === 'dive' && (f.phase === 'tell' || f.phase === 'go'); this.cue = damp(this.cue, dz || go || dive ? 1 : 0, 14, i.rdt); if (this.cue < 0.05) return;
-    if (dive) { if (!this.pr(f.x, i.sea(f.x, f.z), f.z)) return; let x = this.x; if (Math.abs(x - ink.px) < 74 * U) x = ink.px + (x < ink.px || ink.px > this.w - 150 * U ? -78 : 78) * U; x = clamp(x, 50 * U, this.w - 50 * U); const pull = ink.hold, sh = pull ? (hash(Math.floor(this.t * 24)) - 0.5) * 4 * U : 0, n = 4, g0 = 21 * U, y0 = Math.max(this.y - 20 * U, n * g0 + 60 * U), g = this.g; for (let k = 0; k < n; k++) { const lit = clamp(f.k * n - k), w = Math.pow(Math.max(0, Math.sin((this.t * 1.6 - k * 0.22) * Math.PI)), 3), W = (25 + 3 * k) * U, H = 14 * U, T = 11 * U, y = y0 - k * g0 - (pull ? f.k * 10 * U + w * 3 : w * 6 * U); g.beginPath(); g.moveTo(x + sh - W, y + H); g.lineTo(x + sh, y); g.lineTo(x + sh + W, y + H); g.lineTo(x + sh + W, y + H - T); g.lineTo(x + sh, y - T); g.lineTo(x + sh - W, y + H - T); g.closePath(); g.globalAlpha = 0.5 * this.cue; g.strokeStyle = NAVY; g.lineWidth = 5; g.stroke(); this.fill(lit > 0 ? AQUA : GOLD, this.cue * (lit > 0 ? 0.55 + 0.45 * lit : pull ? 0.5 : 0.7 + 0.3 * w)); if (lit >= 1) { g.lineWidth = 1.5; g.strokeStyle = WHITE; g.stroke(); } }
-      if (!pull) { const out = x < ink.px ? -1 : 1, kx = x + (x + out * 110 * U > this.w || x + out * 110 * U < 0 ? -out : out) * 66 * U; this.key(kx, y0 - 12 * U, 22 * U, Math.sin(this.t * 8) > 0, GOLD, this.cue); this.say('按住', kx, y0 - 48 * U, 25 * U, GOLD, this.cue); } return; }
-    if (!ink.teach || !ink.on) return; const off = ink.r * 1.3 + 46 * U; { const room = (d: number) => (d < 0 ? ink.x : this.w - ink.x) - off - 44 * U - (Math.sign(ink.px - ink.x) === d && Math.abs(ink.px - ink.x) < off + 90 * U ? 160 * U : 0); const keep = this.cue < 0.4 ? 0 : this.side * 70 * U; this.side = room(1) + keep > room(-1) ? 1 : -1; }
-    const x = clamp(ink.x + this.side * off, 44 * U, this.w - 44 * U), let1 = full || (go && s.want.whip);
-    // 正好落在人身上就抬到头顶上去，头顶没地方就挪到脚下
-    let y = clamp(ink.y, 76 * U, this.h - 40 * U); if (Math.abs(x - ink.px) < 66 * U && y > ink.py - 62 * U && y < ink.py + 130 * U) y = ink.py > 146 * U ? ink.py - 66 * U : ink.py + 150 * U; this.cueY = this.cue < 0.4 ? y : damp(this.cueY, y, 16, i.rdt); y = clamp(this.cueY, 76 * U, this.h - 40 * U);
+    // 往下扎：鱼旁边立一摞往上拔的箭头，拔一截亮一枚；没按着就在脚下摆一枚键帽。站在鱼旁边，不压在鱼身上
+    if (dive) {
+      if (!this.pr(f.x, i.sea(f.x, f.z), f.z)) return; const x0 = this.x, y0 = this.y, off = Math.max(ink.fish.w, 34 * U) + 58 * U, pull = ink.hold, n = 4, g0 = 21 * U, hh = 74 * U, g = this.g, at = (k: number): [number, number] => k < 2 ? [x0 + (k ? off : -off), y0 - 16 * U] : k < 4 ? [x0 + (k === 3 ? off : -off) * 0.8, y0 - 96 * U] : [x0 + (k === 5 ? 1 : -1) * (off + 84 * U), y0 - 30 * U]; this.pick(6, at, 44 * U, hh, 0, 14, i.rdt);
+      const [px, py] = at(this.spot), x = clamp(px, 48 * U, this.w - 48 * U), y1 = clamp(py, hh + 12 * U, this.h - hh - 6 * U) + 30 * U, sh = pull ? (hash(Math.floor(this.t * 24)) - 0.5) * 4 * U : 0;
+      for (let k = 0; k < n; k++) { const lit = clamp(f.k * n - k), w = Math.pow(Math.max(0, Math.sin((this.t * 1.6 - k * 0.22) * Math.PI)), 3), W = (25 + 3 * k) * U, H = 14 * U, T = 11 * U, y = y1 - k * g0 - (pull ? f.k * 10 * U + w * 3 : w * 6 * U); g.beginPath(); g.moveTo(x + sh - W, y + H); g.lineTo(x + sh, y); g.lineTo(x + sh + W, y + H); g.lineTo(x + sh + W, y + H - T); g.lineTo(x + sh, y - T); g.lineTo(x + sh - W, y + H - T); g.closePath(); g.globalAlpha = 0.5 * this.cue; g.strokeStyle = NAVY; g.lineWidth = 5; g.stroke(); this.fill(lit > 0 ? AQUA : GOLD, this.cue * (lit > 0 ? 0.55 + 0.45 * lit : pull ? 0.5 : 0.7 + 0.3 * w)); if (lit >= 1) { g.lineWidth = 1.5; g.strokeStyle = WHITE; g.stroke(); } }
+      if (!pull && !ink.cool) this.key(x, y1 + 36 * U, 20 * U, Math.sin(this.t * 8) > 0, GOLD, this.cue); return;
+    }
+    if (!ink.teach || !ink.on) return; const off = ink.r * 1.12 + 50 * U, let1 = full || (go && s.want.whip), at = (k: number): [number, number] => k < 2 ? [ink.x + (k ? off : -off), ink.y] : [ink.x + (k === 2 ? 0 : k === 3 ? off * 0.75 : -off * 0.75), ink.y + (k === 2 ? 1 : -0.75) * (ink.r * this.q + 62 * U)];
+    // 左、右、脚下、斜上方，挑离人和竿最远的一处
+    this.pick(5, at, 40 * U, 46 * U, 16 * U, 6, i.rdt);
+    const [px, py] = at(this.spot), x = clamp(px, 44 * U, this.w - 44 * U), y = clamp(py, 76 * U, this.h - 40 * U);
     if (dz && !full) { this.key(x, y, 23 * U, ink.hold || Math.sin(this.t * 9) > 0, GOLD, this.cue); this.say('按住', x, y - 38 * U, 26 * U, GOLD, this.cue); } else if (let1) { this.key(x, y - 5 * U, 24 * U, false, WHITE, 1); this.say('松！', x, y - 42 * U, (32 + 4 * Math.sin(this.t * 26)) * U, WHITE, 1); }
   }
   /** 手里那个大键：键盘是空格键帽，鼠标、手柄、触屏各有各的样子。down 是按下去的样子 */

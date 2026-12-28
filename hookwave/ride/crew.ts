@@ -6,7 +6,7 @@ import type { Stage } from '../src/game/stage';
 import type { AnglerRig } from '../src/render/api';
 import type { FrameInfo } from '../src/render/engine';
 import type { RideState } from './api';
-import { clock, row, Vee, Veil, type Row } from './splash';
+import { clock, guardHull, row, Vee, Veil, type Row } from './splash';
 
 const PI = Math.PI, V = () => new THREE.Vector3(), _a = V(), _b = V(), _c = V(), E = new THREE.Euler(0, 0, 0, 'YXZ');
 /** 二阶弹簧：w 快慢，z 阻尼（越小越弹） */
@@ -27,11 +27,28 @@ const CAST = { back: [[0, 0.2], [0.3, -0.22], [1, -0.1]], pb: [[0, 0.14], [0.3, 
 /** 右舷船帮上最容易进水的几处 */
 const RAIL = [[0.68, 0.56, -1.3], [0.74, 0.53, -0.2], [0.74, 0.53, 0.9], [0.66, 0.46, 2.36], [-0.66, 0.46, 2.36]] as const;
 
+/** 船尾的杆、旗与灯串正好横在镜头与人、鱼之间：拉扯和天上那几段收进船帮里，巡航与举着鱼时再立起来。它们烘在船身网格里，换画质会重造一条船，那时重新认一遍 */
+class Mast {
+  private deck: THREE.Object3D | null = null; private bits: { a: THREE.BufferAttribute; /** 第几个点 */ i: number[]; /** 立着时的 x y z */ p: number[]; /** 0 杆 1 旗 2 灯串 */ kind: number[] }[] = []; private k = 0; private put = 0;
+  update(boat: THREE.Object3D | undefined, down: boolean, dt: number) {
+    let g: THREE.Object3D | null = null; for (const o of boat?.children ?? []) if (o.type === 'Group' && (o.children[0] as THREE.Mesh | undefined)?.isMesh) g = o; if (g && g !== this.deck) { this.deck = g; this.put = 0; this.bits = []; this.find(g.children[0] as THREE.Mesh, 'position'); for (const o of g.children) if ((o as THREE.Mesh).geometry?.getAttribute('aL')) this.find(o as THREE.Mesh, 'aL'); }
+    this.k = damp(this.k, down ? 1 : 0, down ? 9 : 5, dt); const k = smooth(0.03, 0.97, this.k); if (k === this.put || (k > 0 && k < 1 && Math.abs(k - this.put) < 0.004)) return; this.put = k;
+    for (const b of this.bits) { let lo = 1e9, hi = 0; for (let n = 0; n < b.i.length; n++) { const i = b.i[n]!, x = b.p[n * 3]!, y = b.p[n * 3 + 1]!, z = b.p[n * 3 + 2]!, kind = b.kind[n]!, t = clamp((2.24 - z) / 3.54); lo = Math.min(lo, i); hi = Math.max(hi, i); b.a.setXYZ(i, x, kind === 2 ? y + k * (0.96 * t * (1 - t) - 1.265 * (1 - t)) : 0.5 + (y - 0.5) * (1 - 0.93 * k), kind === 1 ? 2.26 + (z - 2.26) * (1 - 0.88 * k) : z); } const w = b.a.itemSize; b.a.addUpdateRange(lo * w, (hi - lo + 1) * w); b.a.needsUpdate = true; } // 灯串另一头还拴在船头，绷直了贴着船帮
+  }
+  /** 认东西靠位置加软摆权重（aW）：船壳没有权重，不会被一起拽下去。灯串拴在杆上那一圈也没有权重，漏了它就会拉出一根长刺，所以一米以上不看权重 */
+  private find(m: THREE.Mesh, name: string) {
+    const a = m.geometry.getAttribute(name) as THREE.BufferAttribute, W = m.geometry.getAttribute('aW'), b = { a, i: [] as number[], p: [] as number[], kind: [] as number[] };
+    for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), t = (2.24 - z) / 3.54, soft = W ? W.getX(i) > 0 || W.getY(i) > 0 : true; let kind = -1; if (Math.abs(x + 0.61) < 0.002 && y > 1.95 && z > 2.2595) kind = 1; else if (Math.abs(x + 0.6) < 0.05 && z > 2.14 && z < 2.3 && y > 0.5 && y < 2.36 && (soft || y > 1)) kind = 0; else if (soft && t > 0 && t < 0.97 && Math.abs(x + 0.605) < 0.1 && Math.abs(y - (1.86 - 1.2 * t - 1.2 * t * (1 - t))) < 0.2) kind = 2; if (kind >= 0) { b.i.push(i); b.p.push(x, y, z); b.kind.push(kind); } }
+    if (b.i.length) this.bits.push(b);
+  }
+}
+
 export class Crew {
+  /** 这一帧人头与两脚正中（世界坐标），水花要避开这一条 */ readonly head = V(); readonly feet = V();
   /** 举着鱼的两手正中（世界坐标）：鱼摆在这里就跟手不脱节；holdK 为举起来的程度 */ readonly hold = V(); holdK = 0;
   private c: Ch = { ...C0 }; private t: Ch = { ...C0 }; private water: Water;
   /** 压向哪边（右为正） */ private hang: Sp = { x: 0, v: 0 }; /** 身子对拉力的反应：慢半拍，还会过头 */ private sit: Sp = { x: 0, v: 0 }; private bob: Sp = { x: 0, v: 0 }; private sink: Sp = { x: 0, v: 0 }; private nose: Sp = { x: 0, v: 0 };
-  private yank = 0; private lift = 0; private wasHop = 0; private wasVy = 0; private phase = ''; private spin = 0; private side = -1; private wasSpin = 0; private deck: THREE.Object3D | null = null; private whirl = 0; private bend = 0; private face = 0; private over = 0;
+  private yank = 0; private lift = 0; private wasHop = 0; private wasVy = 0; private phase = ''; private spin = 0; private side = -1; private wasSpin = 0; private mast = new Mast(); private m4 = new THREE.Matrix4(); private one = new THREE.Vector3(1, 1, 1); private whirl = 0; private bend = 0; private face = 0; private over = 0;
   private fl = new THREE.Vector3(-0.3, 0.35, -1.1); private fr = new THREE.Vector3(0.3, 0.35, -0.6); private q0 = new THREE.Quaternion(); private qi = new THREE.Quaternion(); private pivot = V(); private was = V();
   private rig: AnglerRig = { tilt: 0, hip: V(), footL: V(), footR: V(), handL: V(), handR: V(), grabL: 0, grabR: 0, look: V(), lookK: 0.85, sole: 0.4, whip: 0, p: { hp: 0, hyaw: 0, hr: 0, sp: 0, sy: 0, sr: 0, kp: 0, ky: 0, kr: 0, fLa: 0.3, fRa: -0.4, tp: 0, gx: 0, gy: 0, gz: 0, rp: 0.9, ry: 0, ro: 0, rs: 0.37, ls: 0.74, sm: 0, lw: 0, rw: 0, lx: 0, ly: 0, lz: 0, rx: 0, rY: 0, rz: 0, cr: 0, kn: 0, ku: 0.2, st: 0 } };
   constructor(private st: Stage) { this.water = new Water(st); }
@@ -49,13 +66,7 @@ export class Crew {
     spring(this.nose, 0.05 * smooth(9, 18, b.speed) + b.surge * 0.13 + s.charge * 0.1 - Math.max(0, this.yank) * 0.46 - Math.min(0, this.yank) * 0.15 + (up ? clamp(b.vy * 0.05, -0.2, 0.3) : 0), 11, 0.42, dt);
     const heel = -hx * 0.585; st.float({ x: b.x, z: b.z, yaw: b.yaw + b.spin, speed: b.speed, roll: 0, steer: clamp(hx, -1, 1) }, dt, { throttle: 0.6 + 0.4 * b.surge, sail: 0, heel });
     const p = st.pose, k = clamp(Math.abs(hx)); p.roll = (p.roll - heel) * (up ? 0.3 : 1 - 0.6 * k) + heel - Math.sign(b.spin) * this.spin * 0.3; p.pitch = p.pitch * (1 - 0.4 * k) + this.nose.x; p.y += b.hop + this.sink.x - 0.06 * s.charge; p.y += this.dry(dt, p.y);
-    this.water.frame(s, f, hx, this.spin); this.strike();
-  }
-
-  /** 船尾那面旗正好挡在镜头与人之间：降半旗。布是烘在船身网格里的，换画质重造了船就再降一次 */
-  private strike() {
-    let g: THREE.Object3D | null = null; for (const o of this.st.boat.object?.children ?? []) if (o.type === 'Group' && (o.children[0] as THREE.Mesh | undefined)?.isMesh) g = o; if (!g || g === this.deck) return; this.deck = g;
-    g.traverse((o) => { const p = (o as THREE.Mesh).isMesh ? (o as THREE.Mesh).geometry.getAttribute('position') : null; if (!p) return; let n = 0; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i) + 0.61) < 0.002 && p.getY(i) > 1.95 && p.getZ(i) > 2.2595) { n++; p.setY(i, p.getY(i) - 1.22); } if (n) p.needsUpdate = true; });
+    guardHull(this.m4.compose(_a.set(p.x, p.y, p.z), this.q0.setFromEuler(E.set(p.pitch, p.yaw, p.roll)), this.one)); this.water.frame(s, f, hx, this.spin); this.mast.update(st.boat.object, pull || ph === 'air' || ph === 'lost' || (ph === 'caught' && !!s.air?.over), dt);
   }
 
   /** 歪得再狠，船帮也只贴着水面滑，别让海漫进来：在下沉那一侧量几个点，离真实海面差多少就把船抬多少。抬得快、落得慢，免得随浪抖 */
@@ -64,8 +75,8 @@ export class Crew {
     return (this.lift = damp(this.lift, d, d > this.lift ? 45 : 5, dt));
   }
 
-  /** 人、竿、绷直的线。mouth 是鱼嘴，cheer 是举着鱼的秒数 */
-  man(s: RideState, f: FrameInfo, mouth: THREE.Vector3, cheer: number) {
+  /** 人、竿、绷直的线。mouth 是鱼嘴，hook 是线从竿尖出来先搭到哪儿（多半就是嘴；大鱼背对着船时是它的脸颊边），cheer 是举着鱼的秒数 */
+  man(s: RideState, f: FrameInfo, mouth: THREE.Vector3, hook: THREE.Vector3, cheer: number) {
     const st = this.st, q = s.fish, a = st.angler, l = st.line, b = s.boat, p = st.pose, dt = f.dt, ph = s.phase, ten = s.line.tension, tight = s.line.mode === 'tight' && !!q, held = ph === 'caught' && !s.air?.over && !!q, pull = tight && (ph === 'fight' || ph === 'hook' || ph === 'dizzy');
     const G = this.t, c = this.c; Object.assign(G, C0); let rate = 14, face = q ? Math.atan2(-(q.x - b.x), -(q.z - b.z)) : s.ref; const sit = clamp(this.sit.x, -0.2, 1.3), yank = this.yank, charge = s.charge, look = this.rig.look.set(p.x - Math.sin(s.ref) * 20, p.y + 1.2, p.z - Math.cos(s.ref) * 20);
     if (pull) {
@@ -100,7 +111,7 @@ export class Crew {
     this.put(s, f, face, cheer, held);
 
     a.mode = 'fight'; a.k = 0; a.face = this.face; a.reel = c.cr > 0.5 && s.line.mode === 'tight' ? 1 : 0; a.give = false; a.lean = [0, 0]; a.rig = this.rig; a.strain = pull ? clamp(s.line.heat * 0.8 + ten * 0.25 + charge * 0.7) : 0; this.bend = damp(this.bend, pull ? clamp(0.16 + 1.02 * Math.pow(Math.max(0, ten), 0.72) + charge * 0.35, 0, 1.3) : 0.03, ten < this.bend ? 22 : 11, dt); a.bend = this.bend;
-    l.on = tight; if (l.on) { l.end.copy(mouth); l.tension = clamp(0.2 + ten * 0.42, 0, 0.76) + smooth(0.45, 1, s.line.heat) * 0.42; l.vib = clamp(ten - 0.3) * 0.7 + s.line.heat * 0.4; l.charge = charge * 0.8; l.heat = smooth(0.7, 1, s.line.heat); }
+    l.on = tight; if (l.on) { l.end.copy(hook); l.tension = clamp(0.2 + ten * 0.42, 0, 0.76) + smooth(0.45, 1, s.line.heat) * 0.42; l.vib = clamp(ten - 0.3) * 0.7 + s.line.heat * 0.4; l.charge = charge * 0.8; l.heat = smooth(0.7, 1, s.line.heat); }
   }
 
   /** 把通道摆到船上：先在「找平的船」里算脚、胯、躯干，再换回船身坐标 */
@@ -124,7 +135,8 @@ export class Crew {
     o.lw = Math.max(c.lw, spin); o.rw = c.rw; o.lx = c.lx; o.ly = c.ly; o.lz = c.lz; o.rx = c.rx; o.rY = c.rY; o.rz = c.rz; o.fLa = 0.35; o.fRa = -0.5; o.tp = 0; if (spin > 0.02) { o.gx = lerp(o.gx, 0.36, spin); o.gy = lerp(o.gy, 0.22, spin); o.gz = lerp(o.gz, -0.2, spin); o.rp = lerp(o.rp, 1.45, spin); o.ry = lerp(o.ry, -0.3, spin); o.hyaw = lerp(o.hyaw, 0, spin); }
     R.grabL = spin; R.handL.set(-0.6, 0.6, -1.3); R.sole = 0.25 + 0.5 * k; R.whip = c.whip; R.lookK = c.look;
     // 举着鱼：上一帧左掌离船多远就还是多远，往右半个肩宽即两掌正中，再抬半个鱼身
-    this.holdK = held ? smooth(0, 0.12, cheer) : 0; if (held) { st.boat.palm(this.hold).sub(this.was); this.hold.x += p.x + Math.cos(face) * 0.36; this.hold.y += p.y + 0.1; this.hold.z += p.z - Math.sin(face) * 0.36; } this.was.set(p.x, p.y, p.z);
+    this.holdK = held ? smooth(0, 0.12, cheer) : 0; if (held) { st.boat.palm(this.hold).sub(this.was); this.hold.x += p.x + Math.cos(face) * 0.36; this.hold.y += p.y + 0.1; this.hold.z += p.z - Math.sin(face) * 0.36; } st.boat.head(this.head).sub(this.was); this.head.x += p.x; this.head.y += p.y; this.head.z += p.z; this.was.set(p.x, p.y, p.z);
+    this.feet.addVectors(R.footL, R.footR).multiplyScalar(0.5).applyMatrix4(this.m4);
   }
 }
 
@@ -139,7 +151,7 @@ class Water {
     for (const e of [-1, 1]) {
       const low = Math.sign(hang) === e ? cut : 0, k = wet ? Math.min(1.15, go * (0.2 + 0.8 * low * (0.75 + 0.5 * Math.min(1, Math.abs(b.drift)))) + this.slap + 0.8 * spin) : 0, ox = -fz * e, oz = fx * e, near = Math.max(0, (ox * (eye.x - p.x) + oz * (eye.z - p.z)) / el), h = (1 - 0.55 * near) * (s.phase === 'air' || s.phase === 'caught' ? 0.55 : 1); // 帘子朝着镜头掀的时候压低，别把人和鱼盖住； 平时从船肩掀起，压弯时整条舷都在犁水，掀水的地方往后挪
       const a = this.at.set(e * 0.62, 0.3, lerp(-1.75, -0.7, low)).applyQuaternion(this.q); r.ox = p.x + a.x; r.oz = p.z + a.z; r.oy = st.seaAt(r.ox, r.oz) - 0.05; r.sx = ox * 0.12; r.sz = oz * 0.12; r.sy = 0.06; r.k = k < 0.06 ? 0 : clamp(0.35 + 0.65 * k);
-      r.vx = b.vx * 0.72 + ox * (0.8 + 1.7 * k); r.vz = b.vz * 0.72 + oz * (0.8 + 1.7 * k); r.vy = 0.6 + 1.2 * k; r.wx = ox * (0.7 + 2.6 * k * h); r.wz = oz * (0.7 + 2.6 * k * h); r.wy = (1.1 + 4.6 * k) * h; this.veil.add(e < 0 ? 'p' : 's', r, 0.5 + 0.35 * k, { white: 0.55, g: 11 }); // 水得带着大半船速走，不然帘子还没升起来就落到镜头后面去了
+      r.vx = b.vx * 0.72 + ox * (0.8 + 1.7 * k); r.vz = b.vz * 0.72 + oz * (0.8 + 1.7 * k); r.vy = 0.6 + 1.2 * k; r.wx = ox * (0.7 + 2.6 * k * h); r.wz = oz * (0.7 + 2.6 * k * h); r.wy = (1.1 + 4.6 * k) * h; this.veil.add(e < 0 ? 'p' : 's', r, 0.5 + 0.35 * k, { white: 0.55, g: 11, step: 0.034 }); // 水得带着大半船速走，不然帘子还没升起来就落到镜头后面去了
     }
     this.veil.update(); this.vee.step(wet && b.speed > 3, p.x + fx * 1.2, p.z + fz * 1.2, b.vx / (b.speed || 1), b.vz / (b.speed || 1), 0.45 + 0.55 * go + 0.25 * cut, 0.55);
     // 压弯时下沉的那一侧犁出一条宽白沫，航迹因此是弯的
