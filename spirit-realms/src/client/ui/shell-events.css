@@ -41,7 +41,7 @@
 .sh-talk .nm b{background:var(--sun);transform:skewX(-9deg);padding:.14em .6em;border-radius:.25em;font:400 1.45em var(--title)}
 .sh-talk .more{align-self:end;font:400 .78em var(--label)}.sh-talk .more .key{margin-right:.5em}
 .sh-talk .opts{width:53%;display:grid;gap:.55em;overflow:auto;padding:.3em .7em;touch-action:pan-y;min-height:0}
-.sh-talk .opts button{display:flex;align-items:center;gap:.6em;text-align:left;font:400 1em var(--label);transform:skewX(-9deg);border-radius:.4em;min-height:max(44px,2.8em);padding:.35em .85em;background:white;box-shadow:0 0 0 2px var(--ink)}
+.sh-talk .opts button{display:flex;align-items:center;gap:.6em;text-align:left;font:400 1em var(--label);transform:skewX(-9deg);border-radius:.4em .4em .4em .12em;min-height:max(44px,2.8em);padding:.35em .85em;background:white;box-shadow:0 0 0 2px var(--ink)}
 .sh-talk .opts u{margin-left:auto;text-decoration:none;color:var(--verm)}.sh-talk .opts em{font:800 1em var(--digits)}.sh-talk .opts :is(.ready,.pri,:hover){background:var(--sun)}
 .sh-talk .qd{overflow:auto;touch-action:pan-y;font-size:.86em}.sh-talk .qd :is(h4,ul){margin:.3em 0}
 .sh-rew{display:flex;flex-wrap:wrap;gap:.45em}.sh-rew>span{display:flex;gap:.25em;align-items:center;font:400 1em var(--label);background:var(--sun2);padding:.32em .48em;border-radius:.5em .5em .5em .14em}.sh-rew b{font:800 1.15em var(--digits)}
@@ -69,7 +69,7 @@
 .sh-result::before{content:"";position:absolute;inset:-10% 0 56%;transform:skewY(-3deg);background:var(--mint);border-bottom:1.1vw solid var(--sun);z-index:-2}
 .sh-result.lose::before,.sh-result.death::before{background:var(--coral)}
 .sh-result .deco{z-index:-1;opacity:.45;height:42%;mask-image:linear-gradient(black,transparent)}
-.sh-result header em{background:var(--ink);color:white;padding:.25em .75em;font:400 1em var(--label);border-radius:.4em}
+.sh-result header em{background:var(--ink);color:white;padding:.25em .75em;font:400 1em var(--label);border-radius:.4em .4em .4em .12em}
 .sh-result h1{font-size:min(14vw,9vh);margin:.12em 0 .3em}.sh-result h1 span{display:inline-block;animation:sh-letter .28s var(--pop) backwards}
 @keyframes sh-letter{from{scale:.35;opacity:0}}
 .sh-result p{max-width:28em;font-weight:600;margin:0}

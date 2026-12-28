@@ -6,6 +6,7 @@ import { getBuilding, getItem, getNode, getRecipe, mustItem, mustSpecies } from 
 import { canPlace, envFromViews, snapBuilding } from '../src/shared/building';
 import { groundAt, pushOut } from '../src/shared/physics';
 import { PLAYER } from '../src/shared/constants';
+import { hasTool, pickTool, toolOf } from '../src/shared/kit';
 
 type Booted = ReturnType<typeof boot>;
 type Open = Extract<SMsg, { m: 'open' }>;
@@ -39,7 +40,8 @@ export class Bot {
   until(f: () => boolean, sec = 30): boolean { for (let k = 0; k < sec * 20; k++) { if (f()) return true; this.tick(); } return f(); }
   // ───── 认知 ─────
   bag() { return this.p.realm ? this.self.realm?.bag ?? [] : this.self.bag; }
-  count(id: string) { return this.bag().reduce((n, s) => n + (s?.id === id ? s.n : 0), 0); }
+  /** 工具不占格子，看随身的 kit */
+  count(id: string) { return toolOf(id) ? +hasTool(this.self.profile.kit, id) : this.bag().reduce((n, s) => n + (s?.id === id ? s.n : 0), 0); }
   slot(id: string) { return this.bag().findIndex(s => s?.id === id); }
   dist(e: { x: number; z: number }) { return Math.hypot(e.x - this.p.x, e.z - this.p.z); }
   find(f: (v: EntView) => boolean, r = 170): EntView | undefined { let b: EntView | undefined, bd = r; for (const v of this.ents.values()) if (v.id !== this.you && this.dist(v) < bd && f(v)) { b = v; bd = this.dist(v); } return b; }
@@ -79,13 +81,13 @@ export class Bot {
   cast(key: SkillKey, t: { x: number; y: number; z: number; id?: number }): boolean { const n = this.fx.length; this.until(() => !(this.vit.cd[key]?.[0]! > 0) && (key === 'ult' || this.vit.sp > 45), 60); this.send({ c: 'cast', key, aim: this.aim(t) }); this.wait(0.6); return this.fx.slice(Math.min(n, this.fx.length - 1)).some(f => f.f === 'cast' && f.src === this.you && f.key === key); }
   /** 拾取附近掉落 */
   loot(r = 12) { for (let k = 0; k < 14; k++) { const d = this.find(v => v.k === 'drop' && !this.left.has(v.id), r); if (!d) return; this.left.add(d.id); this.walk(d.x, d.z, 0.8, 6, false); this.wait(0.3); } }
-  /** 采集到背包里至少有 n 个 */
-  gather(item: string, n: number, tool?: string, skill?: ActiveSlot) {
+  /** 采集到背包里至少有 n 个：有对应工具就挥工具，没有就徒手；skill=同时用这一位的幻技 */
+  gather(item: string, n: number, skill?: ActiveSlot) {
     const skip = new Set<number>();
     for (let k = 0; k < 90 && this.count(item) < n; k++) {
       const dr = this.find(v => v.k === 'drop' && v.item === item && !this.left.has(v.id), 20); if (dr) { this.left.add(dr.id); this.walk(dr.x, dr.z, 0.8, 6, false); this.wait(0.2); continue; }
       const e = this.find(v => v.k === 'node' && v.hpp! > 0 && !skip.has(v.id) && !!getNode(v.def!)?.drops.some(d => d.item === item)); if (!e) throw new Error(`附近没有「${item}」`); skip.add(e.id); this.walk(e.x, e.z, getNode(e.def!)!.radius + 1.1);
-      for (let q = 0; q < 160 && (this.ents.get(e.id)?.hpp ?? 0) > 0; q++) { if (this.p.hp <= 0) { this.rise(); break; } if (this.foe) { this.defend(); this.walk(e.x, e.z, getNode(e.def!)!.radius + 1.1); } if (skill && !(this.vit.cd[skill]?.[0]! > 0) && this.vit.sp > 50) this.send({ c: 'cast', key: skill, aim: this.aim(e) }); this.send(tool ? { c: 'tool', item: tool, aim: this.aim(e) } : { c: 'attack', aim: this.aim(e) }); this.tick(3); }
+      for (let q = 0; q < 160 && (this.ents.get(e.id)?.hpp ?? 0) > 0; q++) { if (this.p.hp <= 0) { this.rise(); break; } if (this.foe) { this.defend(); this.walk(e.x, e.z, getNode(e.def!)!.radius + 1.1); } if (skill && !(this.vit.cd[skill]?.[0]! > 0) && this.vit.sp > 50) this.send({ c: 'cast', key: skill, aim: this.aim(e) }); const t = pickTool(getNode(e.def!)!, this.self.profile.kit); this.send(t ? { c: 'tool', item: t, aim: this.aim(e) } : { c: 'interact', id: e.id }); this.tick(3); }
       this.wait(0.6); this.loot(6);
     }
     if (this.count(item) < n) throw new Error(`未能采到 ${item}×${n}（现有 ${this.count(item)}）`);

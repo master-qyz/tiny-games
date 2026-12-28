@@ -30,10 +30,10 @@ tests/        vitest；helpers.boot(n) 可直接跑一局无界面游戏
 | data/items, recipes, buildings, crops, tech, quests | 内容 | — | — |
 | data/species/a..d | 灵兽内容 | — | — |
 
-- 实体交互：`onInteract('chest'|'npc'|'bld:gate'..., fn)`；生活作用：`onWorldHit('node'|'plot'|'bld'|'drop'|'chest', fn)`、`onGroundFx(fn)`；物品使用：`onItemUse('plant', fn)`。归属：node/drop/npc/grave/player→items/gather/player 系统；plot→farm；bld:door/bed/chest/station/pillar/runepillar/ranch/nest/trough/healer/market/plot→build/farm/facility/ranch；bld:gate/altar/riftgate 与 portal/extract/chest(宝箱与秘境容器)→worlds/realm；beast(投喂/抚摸/骑乘无)→beasts。`throw`→beasts(契符)，`plant`/`fert`→farm，`eat`/`tool`/`revive`/`recall`/`learn`→items，`seal`/`heal`→beasts。
+- 实体交互：`onInteract('chest'|'npc'|'bld:gate'..., fn)`；生活作用：`onWorldHit('node'|'plot'|'bld'|'drop'|'chest', fn)`、`onGroundFx(fn)`；物品使用：`onItemUse('plant', fn)`。归属：node/drop/npc/grave/player→items/gather/player 系统；plot→farm；bld:door/bed/chest/station/pillar/runepillar/ranch/nest/trough/healer/market/plot→build/farm/facility/ranch；bld:gate/altar/riftgate 与 portal/extract/chest(宝箱与秘境容器)→worlds/realm；beast(投喂/抚摸/骑乘无)→beasts。`throw`→beasts(契符)，`plant`/`fert`→farm，`eat`/`revive`/`recall`/`learn`→items，`seal`/`heal`→beasts。
 
 ## 关键流程约定
-- **战斗 op 命中非战斗实体**：引擎对 op 覆盖范围内的 node/plot/bld/drop/chest 调 `svc.worldHit(w, src, e, fx, ctx)`，并对地面调一次 `svc.groundFx`。只有玩家方（player/随行/其召唤物）与设施的技能产生生活作用；野兽不砍树。
+- **战斗 op 命中非战斗实体**：引擎对 op 覆盖范围内的 node/plot/bld/drop/chest 调 `svc.worldHit(w, src, e, fx, ctx)`，并对地面调一次 `svc.groundFx`。只有玩家方（player/随行/其召唤物）与设施的技能产生生活作用；野兽不砍树。玩家普攻（`ctx.idle`，连同它引出的召唤物与追加）不带砍凿割翻四样，见 `combat/life.ts` 的 `calmFx`；挥工具走 `progress/use.ts` 的 `swing`，不经战斗引擎，打中资源后由 `svc.toolStruck` 引出幻技挂在身上的追加。
 - **死亡**：引擎在 hp<=0 时调 `svc.unitDied(w, u, killer)`（beasts 系统实现；玩家转 `svc.downPlayer`，掠夺者/野兽掉落 loot、发 bus 'kill'）。玩家 hp<=0：若有 rebirth 状态由引擎先处理；否则倒地 `p.downed=20`(单人且无队友在线 → 3 秒)，归零后主世界 `svc.respawn`，秘境 `svc.realmPlayerDied`。
 - **捕捉**：useItem(throw) → 投掷 0.4s 后命中 → fx capture throw/shake×n/ok|fail。契符在途、摇动与刚挣脱的 0.8 秒里目标打不死（`ai.mercy`，伤害结算收手）。客户端一键收服：判断在 `client/input/snare.ts`（纯函数，阈值都在 `SNARE`），取数与投掷在 `input/catcher.ts`，结果发布为 `ctl.hud.snare`，触屏按键 `ui/hud/snare.tsx`、键鼠提示 `render/ents/labels.ts` 只读它。hp 越低、睡眠/泡牢/冻结越容易；tame(投喂)达到 100 可直接「结缘」无需契符。Boss 被击败后不消失，进入 60 秒「臣服」状态(mood 'sleep'，hp 1)，可用契符结契，base 概率按 capture.base；失败可再试直到超时；并必掉界核（首次）与宝箱。
 - **随行**：f1/f2 在非秘境与秘境均可出战；被击倒 30 秒后重生；`command` 模式 gather 时会自动用其 work 对应方式采集附近资源点。

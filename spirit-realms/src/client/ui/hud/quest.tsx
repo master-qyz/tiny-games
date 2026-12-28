@@ -10,6 +10,7 @@ import { beat, compact, saveId, savePrefs, touch, ui, vh, vw } from '../local';
 import { bossNow, foeNow } from './top';
 import { guideAim, guideOf, type Guide } from './guide';
 import { goalNeed, questTargets, trackedQuest } from './mapdata';
+import { learnt, urged } from './swipe';
 
 const CH = { main: '主线', side: '支线', world: '支线' } as const;
 type State = { id: string; prog: number[]; done?: boolean };
@@ -46,9 +47,12 @@ function useBasics(app: App, g: Guide | null): string {
     addEventListener('pointerdown', k, true); return () => removeEventListener('pointerdown', k, true);
   }, [teach]);
   useEffect(() => { const f = from.current; if (!teach || !f) return; if (Math.hypot(s.me.x - f.x, s.me.z - f.z) > 3) setWalked(true); f.turn += Math.abs(app.ctl.yaw - f.yaw); f.yaw = app.ctl.yaw; if (f.turn > .5) setLooked(true); });   // 左看右看又转回来也算会了
-  const past = teach && (walked && (looked || performance.now() - from.current!.at > 40000) || !m01 || m01.prog.some(n => n > 2)); useEffect(() => { if (past) app.send({ c: 'tutorial', step: 1 }); }, [past]);
-  if (!teach || past || g?.i !== 0) return ''; const t = touch.value, drag = dragLook.value;
+  const t = touch.value, sw = t && app.settings.swipe.value ? learnt.value : { jump: true, dodge: true }, on = from.current ? performance.now() - from.current.at : 0, turned = looked || on > 40000, flick = teach && walked && turned && g?.i === 0 && on < 90000 ? !sw.jump ? 'jump' : !sw.dodge ? 'dodge' : null : null;
+  useEffect(() => { urged.value = flick; return () => { urged.value = null; }; }, [flick]);
+  const past = teach && (walked && turned && !flick || !m01 || m01.prog.some(n => n > 2)); useEffect(() => { if (past) app.send({ c: 'tutorial', step: 1 }); }, [past]);
+  if (!teach || past || g?.i !== 0) return ''; const drag = dragLook.value;
   if (!walked) return t ? '推左边的摇杆走路，顺着上面的箭头走到树旁。' : '按 WASD 走路，顺着上面的箭头走到树旁。';
+  if (flick) return flick === 'jump' ? '手指按住右下的攻击键，往上一滑就跳起来，试一下。' : '再按住攻击键往左一滑，就能翻滚躲开扑来的东西。';
   return t ? '手指按住画面空处拖动，就能转头看，找找那棵树。' : drag ? '按住 右键 拖动，就能转头看，找找那棵树。' : app.ctl.hud.locked.value ? '移动鼠标就能转头看，找找那棵树。' : '先在画面上点一下，再移动鼠标就能转头看（按 Esc 放开鼠标）。';
 }
 

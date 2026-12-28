@@ -1,5 +1,5 @@
 /** 伤害 / 治疗 / 触发器 / 死亡 */
-import type { Element, Payload, ProcEvent } from '../../shared/types';
+import type { Element, Payload, Proc, ProcEvent } from '../../shared/types';
 import { ULT_MAX } from '../../shared/constants';
 import { clamp } from '../../shared/math';
 import { damage, elemMul } from '../../shared/formulas';
@@ -34,21 +34,27 @@ export function gainUlt(w: World, u: Unit | null, n: number) {
   const k = Math.min(n * (u === p ? 1 : 0.4), s.ultBudget); if (k > 0) { s.ultBudget -= k; addUlt(p, k); }
 }
 
-/** 触发器：技能自带(ctx.procs) + 灵阵被动 + 增益携带。depth 与 chain 双重限制，绝不无限连锁 */
-export function fireProcs(w: World, u0: Unit | null, ev: ProcEvent, at: Pt, ctx?: CastCtx, tgt?: Unit, stroke = false) {
+/** 这条追加干不干砍凿割的活 */
+const WORKS = new WeakMap<Proc, boolean>();
+const works = (p: Proc) => { let k = WORKS.get(p); if (k === undefined) WORKS.set(p, k = /"(chop|mine|reap)":/.test(JSON.stringify(p.ops))); return k; };
+/**
+ * 触发器：技能自带(ctx.procs) + 灵阵被动 + 增益携带。depth 与 chain 双重限制，绝不无限连锁。
+ * tool=挥工具打中了资源：只引出幻技挂在身上的、会干活的「每次普攻」追加（剑阵、红刃、金钱镖一类），这些生活作用不因换了工具而落空
+ */
+export function fireProcs(w: World, u0: Unit | null, ev: ProcEvent, at: Pt, ctx?: CastCtx, tgt?: Unit, stroke = false, tool = false) {
   if (!u0 || (ctx && ctx.depth >= MAX_DEPTH)) return; const u = master(w, u0); if (u.hp <= 0 || u.dead) return;
   const run = (list: CastCtx['procs'] | undefined, passive: boolean) => {
     if (list) for (const p of list) {
-      if (p.on !== ev || (stroke && !p.stroke) || ctx?.chain?.includes(p)) continue;
+      if (p.on !== ev || (stroke && !p.stroke) || (tool && !works(p)) || ctx?.chain?.includes(p)) continue;
       const icd = uc(u).icd, last = icd.get(p) ?? -99; if (w.time - last < (p.icd ?? (ev === 'hit' || ev === 'crit' ? 0.2 : 0))) continue;
       const ch = (p.chance ?? 1) * (ctx && ctx.depth > 0 ? 0.6 ** ctx.depth : 1); if (ch < 1 && !w.rng.chance(ch)) continue; icd.set(p, w.time);
-      const comp = (u as PlayerEnt | RaiderEnt).compiled, b = ctx && !passive ? ctx : makeCtx(u, ctx?.element ?? comp?.basic.element ?? u.element ?? 'wood', { world: ctx?.world, ax: ctx?.ax, ay: ctx?.ay, az: ctx?.az, rot: ctx?.rot, prism: undefined, fac: ctx?.fac, skillId: ctx?.skillId, species: ctx?.species });
+      const comp = (u as PlayerEnt | RaiderEnt).compiled, b = ctx && !passive ? ctx : makeCtx(u, ctx?.element ?? comp?.basic.element ?? u.element ?? 'wood', { world: ctx?.world, ax: ctx?.ax, ay: ctx?.ay, az: ctx?.az, rot: ctx?.rot, prism: undefined, fac: ctx?.fac, idle: ctx?.idle, skillId: ctx?.skillId, species: ctx?.species });
       const c: CastCtx = { ...b, key: 'proc', nested: true, ox: at.x, oy: at.y, oz: at.z, depth: (ctx?.depth ?? 0) + 1, chain: [...(ctx?.chain ?? []), p], target: tgt?.id ?? b.target };
       if (tgt) { c.ax = tgt.x; c.ay = tgt.y; c.az = tgt.z; if (hyp(tgt.x - u.x, tgt.z - u.z) > 0.3) c.rot = Math.atan2(tgt.x - u.x, tgt.z - u.z); }
       castOps(w, u, p.ops, c);
     }
   };
-  run(ctx?.procs, false); run((u as PlayerEnt | RaiderEnt).compiled?.procs, true);
+  if (!tool) { run(ctx?.procs, false); run((u as PlayerEnt | RaiderEnt).compiled?.procs, true); }
   for (const b of [...u.buffs]) if (b.procs) run(b.procs, true);
 }
 

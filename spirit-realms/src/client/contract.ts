@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 import type { ReadonlySignal, Signal } from '@preact/signals';
 import type { ActiveSlot, CastAnim, Element, ItemStack, PlayerSave, WeatherId, WorldDef, FxShape } from '../shared/types';
 import type { AnimName, Aim, Cmd, EntView, FxEvent, GearView } from '../shared/protocol';
+import type { Act } from './input/act';
 import type { CEnt, Store, WorldInfo } from './state';
 import type { Settings } from './settings';
 
@@ -36,7 +37,7 @@ export interface WorldView {
   sunDir: THREE.Vector3; daylight: number;
 }
 /** 模型动画输入 */
-export interface AnimState { anim: AnimName; sitting?: boolean; speed: number; t: number; cast?: { anim: CastAnim; t: number; dur: number; combo?: number }; hurt?: number; look?: number; pitch?: number; airborne?: boolean; /** 濒死待援：人物跪地支撑 */ downed?: boolean }
+export interface AnimState { anim: AnimName; sitting?: boolean; speed: number; t: number; cast?: { anim: CastAnim; t: number; dur: number; combo?: number; /** 挥的是哪件工具 */ tool?: string }; hurt?: number; look?: number; pitch?: number; airborne?: boolean; /** 濒死待援：人物跪地支撑 */ downed?: boolean }
 export interface Model { root: THREE.Object3D; height: number; radius: number; update(dt: number, s: AnimState): void; dispose(): void; /** 受击/状态变色 */ flash?(color: string, dur: number): void; tint?(color: string | null, k: number): void; /** 抖动淡出 1=实 0=不可见：挡住镜头时用 */ fade?(k: number): void }
 export interface BeastModel extends Model { sp: string }
 export interface HumanModel extends Model {
@@ -79,7 +80,8 @@ export interface Controller {
 }
 /** 控制器状态信号；快捷栏选中格见 store.hotSel。按键容器请带 data-touch-keys 属性，否则触屏模式下输入模块会自行绘制兜底技能键 */
 export interface CtlHud {
-  mode: Signal<'normal' | 'tool' | 'item' | 'throw' | 'build' | 'demolish'>;   // tool/item=快捷栏选中工具/可用物品；throw=正在瞄准投掷
+  mode: Signal<'normal' | 'item' | 'throw' | 'build' | 'demolish'>;   // item=快捷栏选中可用物品；throw=正在瞄准投掷
+  act: Signal<Act>;                                        // 攻击键此刻做什么（图标、动作名、提醒），与真正的出手同源，见 input/act.ts
   lockId?: Signal<number>;                              // 手动锁定，区别于准星扫过
   target: Signal<number>;                                  // 准星锁定的单位 id，0=无
   focus: Signal<{ id: number; label: string; note?: string; acts: { key: string; act?: string; label: string }[] } | null>;   // 与 ctl.focus 同步，note=补充说明
@@ -93,10 +95,11 @@ export interface CtlHud {
 }
 /** 一键收服的现况。state：ready=可投；busy=契符已出手或正在摇动；none=没有契符；full=灵兽囊满了 */
 export interface SnareView { id: number; name: string; state: 'ready' | 'busy' | 'none' | 'full'; odds: number; /** 将要用的契符与它的余量 */ item: string | null; n: number; /** 摇动到第几下 */ step: number }
-export type PressKey = 'attack' | 'jump' | 'dodge' | 'interact' | 'lock' | ActiveSlot | 'combo' | 'ult' | 'snare';
+/** rest：收手，停下普攻，瞄着要投的也放下不投 */
+export type PressKey = 'attack' | 'rest' | 'jump' | 'dodge' | 'interact' | 'lock' | ActiveSlot | 'combo' | 'ult' | 'snare';
 export interface UiApi {
   open(panel: PanelId, data?: unknown): void; close(): void; readonly current: PanelId | null;
   toast(text: string, kind?: 'info' | 'good' | 'bad' | 'epic'): void; hotkey(code: string): boolean; loot(items: ItemStack[]): void;
 }
-export type PanelId = 'array' | 'beasts' | 'codex' | 'bag' | 'craft' | 'build' | 'tech' | 'quests' | 'map' | 'menu' | 'settings' | 'help' | 'party'
+export type PanelId = 'array' | 'role' | 'beasts' | 'codex' | 'bag' | 'craft' | 'build' | 'tech' | 'quests' | 'map' | 'menu' | 'settings' | 'help' | 'party'
   | 'chest' | 'station' | 'pillar' | 'runepillar' | 'ranch' | 'nest' | 'gate' | 'altar' | 'rift' | 'market' | 'healer' | 'search' | 'dialog' | 'realmEnd' | 'sign' | 'trough' | 'research' | 'death';

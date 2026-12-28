@@ -10,6 +10,7 @@ import { cancelAsk, ConfirmLayer, Dots, hideTip, Rays, TipLayer } from './kit';
 import { beat, chatOpen, discoveries, lobby, loot, marks, net, nextKey, notice, resetLocal, result, route, saveId, savePrefs, sweep, titleView, toast, ui as prefs, veil, vh, vw, type Route } from './local';
 import { flushFog } from './hud/mapdata';
 import { installAutoHot } from './hud/autohot';
+import { installUnlock } from './hud/unlock';
 import { guideOpen, resetGuide } from './hud/guide';
 import { emoteOpen, markAim } from './hud/signal';
 import { lost, netText } from './neterr';
@@ -45,17 +46,18 @@ import { DialogPanel } from './panels/dialog';
 import { RealmEndPanel } from './panels/realmEnd';
 import { DeathPanel } from './panels/death';
 import { SignPanel } from './panels/sign';
+import { RolePanel } from './panels/role';
 
 export interface PanelProps { app: App; data?: any; id?: number; close: () => void }
 const PANELS: Record<PanelId, ComponentType<any>> = {   // 各面板对 id/data 的必填约定不同，由打开方保证
-  array: ArrayPanel, beasts: BeastsPanel, codex: CodexPanel, bag: BagPanel, craft: CraftPanel, build: BuildPanel, tech: TechPanel, quests: QuestsPanel, chest: ChestPanel, station: StationPanel, research: StationPanel, pillar: PillarPanel, runepillar: RunePillarPanel, ranch: RanchPanel, trough: TroughPanel, nest: NestPanel, gate: GatePanel, altar: AltarPanel, rift: RiftPanel, market: MarketPanel, healer: HealerPanel, search: SearchPanel,
+  array: ArrayPanel, role: RolePanel, beasts: BeastsPanel, codex: CodexPanel, bag: BagPanel, craft: CraftPanel, build: BuildPanel, tech: TechPanel, quests: QuestsPanel, chest: ChestPanel, station: StationPanel, research: StationPanel, pillar: PillarPanel, runepillar: RunePillarPanel, ranch: RanchPanel, trough: TroughPanel, nest: NestPanel, gate: GatePanel, altar: AltarPanel, rift: RiftPanel, market: MarketPanel, healer: HealerPanel, search: SearchPanel,
   map: MapPanel, menu: MenuPanel, settings: SettingsPanel, help: HelpPanel, party: PartyPanel, dialog: DialogPanel, realmEnd: RealmEndPanel, death: DeathPanel, sign: SignPanel,
 };
 /** 热键 → 面板；再按一次关闭，按别的键直接切换 */
-const KEYS: Record<string, PanelId> = { Tab: 'bag', KeyI: 'bag', KeyK: 'array', KeyC: 'craft', KeyL: 'codex', KeyN: 'tech', KeyJ: 'quests', KeyM: 'map', KeyB: 'build', KeyP: 'party', KeyO: 'beasts', F1: 'help', Slash: 'help' };
+const KEYS: Record<string, PanelId> = { Tab: 'bag', KeyI: 'role', KeyK: 'array', KeyC: 'craft', KeyL: 'codex', KeyN: 'tech', KeyJ: 'quests', KeyM: 'map', KeyB: 'build', KeyP: 'party', KeyO: 'beasts', F1: 'help', Slash: 'help' };
 
 /** frame.css 负责样式的面板 */
-const OWN = new Set<string>(['map', 'menu', 'settings', 'help', 'party', 'dialog', 'realmEnd', 'death', 'sign']);
+const OWN = new Set<string>(['map', 'menu', 'settings', 'help', 'party', 'dialog', 'realmEnd', 'death', 'sign', 'role']);
 function Veil() { const v = veil.value; return v && <div key={v.k} class={'sh-veil veil' + (v.busy ? ' busy' : '')}><div class="ink" /><Rays /><Dots /><h1>{v.name}</h1><p>{v.title}</p></div>; }
 function Root({ app }: { app: App }) {
   const w = app.store.world.value, r = route.value, P = r && PANELS[r.id];
@@ -99,7 +101,7 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   const send = app.send.bind(app); app.send = c => { if (c.c === 'interact') touched = performance.now(); send(c); };   // 主动交互后的裂门界面才弹出，集结期间的逐秒刷新只更新
   s.on('open', m => openMsg(m.ui, m.id ?? 0, m.data));
   s.on('dialog', m => { const r = route.peek(); if (r?.id === 'dialog' && r.eid === m.id) route.value = { ...r, data: m }; else { app.audio.ui('open'); go({ id: 'dialog', data: m, eid: m.id }); } });
-  s.on('toast', m => { toast(m.text, m.kind); if (m.kind === 'bad') app.audio.ui('error'); }); s.on('loot', loot);
+  s.on('toast', m => { if (/^灵阵解锁新位置/.test(m.text)) return; /* 有专门的横幅，见 hud/tips.tsx */ toast(m.text, m.kind); if (m.kind === 'bad') app.audio.ui('error'); }); s.on('loot', loot);
   s.on('discover', d => { const q = discoveries.value; if (q.some(x => x.kind === d.kind && x.id === d.id)) return; discoveries.value = d.kind === 'world' && q.length > 1 ? [q[0], d, ...q.slice(1)] : [...q, d]; });   // 新世界开门排在成串的反应前面
   s.on('realmEnd', r => { result.value = r; lobby.value = null; go({ id: 'realmEnd', data: r }); });
   s.on('fx', e => { if (e.f === 'mark') marks.value = [...marks.value.filter(m => Math.hypot(m.x - e.x, m.z - e.z) > 1.5).slice(-11), { ...e, until: performance.now() + (e.dur ?? 9) * 1000, key: nextKey() }]; else if (e.f === 'level' && e.id === s.you) app.audio.ui('levelup'); });
@@ -114,7 +116,7 @@ export function createUi(app: App, root: HTMLElement): UiApi {
   // 被 Esc 或系统手势退出了全屏：顺便打开菜单（单机即暂停）。同一下 Esc 已经关过界面、开过菜单时不重复
   installFull(app, () => { if (s.info && !route.peek() && !chatOpen.peek() && performance.now() - escAt > 700 && performance.now() - closedAt > 700) api.open('menu'); });
   // ───── 状态联动 ─────
-  installAutoHot(app);
+  installAutoHot(app); installUnlock(app);
   effect(() => { const v = s.vit.value?.downed !== undefined, r = route.peek(); if (v && r?.id !== 'death') go({ id: 'death' }); else if (!v && r?.id === 'death') go(null); });
   effect(() => { app.ctl.setUiOpen(!s.world.value || !!route.value || chatOpen.value); });
   effect(() => { const id = route.value?.id; if (app.session?.kind === 'local') app.session.pause?.(id === 'menu' || id === 'settings' || id === 'help'); });

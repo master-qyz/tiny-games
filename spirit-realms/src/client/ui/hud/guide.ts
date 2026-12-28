@@ -11,11 +11,13 @@ import { ACTIVE_SLOTS } from '../../../shared/types';
 import type { Poi } from '../../../shared/terrain';
 import { tillBlock } from '../../../shared/building';
 import { BUILDINGS, CROPS, getBuilding, getCrop, getItem, getNode, getNpc, getQuest, getReaction, getResonance, getSpecies, getTech, getWorld, nodesOf, NPCS, RECIPES, TECHS, WORLDS } from '../../../shared/data';
-import { ELEMENT_INFO, SLOT_INFO } from '../../../shared/data/elements';
+import { ELEMENT_INFO, SLOT_INFO, SLOT_LV } from '../../../shared/data/elements';
 import { elemMul, xpToNext } from '../../../shared/formulas';
 import { TIER } from '../local';
 import { goalNeed, trackedQuest } from './mapdata';
+import { owned, type Tool } from '../../../shared/kit';
 import { factsOf } from '../panels/spirit/calc';
+import { fanOn, quickOn } from './handy';
 
 export interface Guide {
   quest: QuestDef; /** 正在做的目标序号；全部达成时等于目标数 */ i: number; /** 这一步怎么做；没有要做的便为空 */ text: string;
@@ -25,6 +27,7 @@ export interface Guide {
   /** 就近标记：符合条件的实体 */ seek?: (e: CEnt) => boolean; mark?: string;
   /** 正要采的原料：近处没有时向服务端打听最近一处 */ item?: string;
   /** 此界没有、得去别界取：指向星门 */ away?: string;
+  /** 该拿在手上的种子，触屏的种子键照着摆 */ seed?: string;
   /** 固定的去处：灵师、巢穴、裂门、祭坛 */ go?: { kind: Poi['kind']; id?: string; label: string };
   /** 记得的一处地方，眼下看不见：走远了的田 */ spot?: { x: number; z: number; label: string };
 }
@@ -41,13 +44,12 @@ const hit = (a: App) => tk(a) ? '按住右下的攻击键' : '按住左键', tap
 /** 走近后的互动键：触屏上写着动作名，电脑上是 F */
 export const use = (a: App, label: string, hold = false) => tk(a) ? `${hold ? '按住' : '点'}右下的「${label}」` : `${hold ? '按住' : '按'} F ${label}`;
 const PANEL = { bag: ['Tab', '行囊'], craft: ['C', '制作'], build: ['B', '营造'], array: ['K', '灵阵'], tech: ['N', '科技'] } as const;
-export const openIt = (a: App, p: keyof typeof PANEL) => { const [k, n] = PANEL[p]; return !tk(a) ? `按 ${k} 打开${n}` : p === 'tech' ? `点「更多」里的「${n}」` : `点「${n}」`; };
+export const openIt = (a: App, p: keyof typeof PANEL) => { const [k, n] = PANEL[p]; const f = fanOn(a) ? '功能›' : ''; return !tk(a) ? `按 ${k} 打开${n}` : p === 'tech' ? f ? `点「${f}更多›${n}」` : `点「更多」里的「${n}」` : `点「${f}${n}」`; };
 /** 幻技键：触屏上画的是那只灵兽化成的物件 */
 const LOOKS: Record<ActiveSlot, string> = { weapon: '兵器', wing: '翅膀', relic: '法器', armor: '护甲' };
 const castKey = (a: App, k: ActiveSlot) => tk(a) ? `点攻击键旁画着${LOOKS[k]}的圆键` : k === 'weapon' ? '按右键' : `按 ${SLOT_INFO[k].key} `;
 const el = (e: Element) => ELEMENT_INFO[e].name;
 
-const TOOL = { chop: 'axe', mine: 'pick', till: 'hoe', water: 'can', reap: 'sickle' } as const;
 /** 青岚界出生广场外的资源地，见 sim/systems/progress/nodes.ts 的 GROVES */
 const GROUND: Record<string, string> = { clay: '泥塘', crystal: '晶坳', copperore: '矿坡', ironore: '矿坡', coal: '矿坡' };
 const bagOf = (a: App) => a.store.realm.value?.bag ?? a.store.bag.value;
@@ -56,13 +58,12 @@ const techs = (a: App) => a.store.progress.value.tech, here = (a: App) => a.stor
 const wild = (e: CEnt) => e.v.k === 'beast' && e.v.owner === undefined && !e.v.boss && e.v.faction !== 'player' && (e.v.data as { mode?: string } | undefined)?.mode === 'wild' && e.hpr > 0;
 const near = (a: App, f: (e: CEnt) => boolean, r = 1e9): CEnt | undefined => { let b: CEnt | undefined, d0 = r; const m = a.store.me; for (const e of a.store.ents.values()) if (f(e)) { const d = Math.hypot(e.x - m.x, e.z - m.z); if (d < d0) { d0 = d; b = e; } } return b; };
 const func = (e: CEnt) => e.v.k === 'bld' ? getBuilding(e.v.def ?? '')?.func : undefined;
-/** 某类工具（取最好的一把）及其快捷栏格号 */
-function tool(a: App, kind: keyof typeof TOOL): { id: string; key: number; held: boolean } | undefined {
-  const l = bagOf(a).filter(s => s && s.id.startsWith(TOOL[kind]) && getItem(s.id)?.tool).map(s => s!.id).sort().reverse(), hot = a.store.hot.value, id = l.find(x => hot.includes(x)) ?? l[0]; if (!id) return undefined;
-  const key = hot.indexOf(id); return { id, key, held: key >= 0 && a.store.hotSel.value === key };
-}
-/** 「把石斧拿在手里」 */
-const take = (a: App, t: { id: string; key: number }) => t.key < 0 ? `${openIt(a, 'bag')}，把${nm(t.id)}放进快捷栏` : tk(a) ? `点快捷栏里的${nm(t.id)}` : `按数字键 ${t.key + 1} 拿起${nm(t.id)}`;
+/** 角色身上某类工具里最好的一件的名字；没有则为空。工具随身，对着什么自动用什么，不必叫人去拿 */
+const tool = (a: App, t: Tool) => owned(a.store.profile.value?.kit, t)?.name ?? '';
+/** 手里正拿着这件东西（快捷栏选中它） */
+const holding = (a: App, id: string) => a.store.hotSel.value >= 0 && a.store.hot.value[a.store.hotSel.value] === id;
+/** 「把种子拿在手里」：已在手里则为空 */
+const take = (a: App, id: string) => { const k = a.store.hot.value.indexOf(id); return holding(a, id) ? '' : k < 0 && !quickOn(a) ? `${openIt(a, 'bag')}，${tk(a) ? `选中${nm(id)}点「播种」` : `双击${nm(id)}拿在手里`}，` : quickOn(a) ? `点「种子」键拿出${nm(id)}，` : tk(a) ? `点快捷栏里的${nm(id)}，` : `按数字键 ${k + 1} 拿出${nm(id)}，`; };
 
 // ───── 去别处 ─────
 /** 过星门去某一界；还没开通就说怎么开通 */
@@ -105,14 +106,14 @@ function lack(a: App, cost: { id: string; n: number }[], times = 1, deep = 0, le
 /** 某物此界必掉的资源点（碰运气才掉的不算） */
 const surely = (a: App, id: string) => { const l = nodesOf(here(a), id); return l.length && getNode(l[0])!.drops.some(d => d.item === id && d.chance >= 0.9) ? l : []; };
 const spot = (a: App, id: string): Pick<Part, 'seek' | 'mark' | 'item'> => { const l = nodesOf(here(a), id); return { item: id, mark: nm(id), seek: e => e.v.k === 'node' && l.includes(e.v.def ?? '') && (e.v.hpp ?? 1) > 0 }; };
-/** 对着某种资源点怎么采：有一式真能伐木、采矿的幻技就用它，其次用工具，再不行徒手 */
+/** 对着某种资源点怎么采：有一式真能伐木、采矿的幻技就用它，否则按攻击（自动换上工具，没有便徒手） */
 function gather(a: App, item: string): Part {
   const w = here(a), d = getNode((surely(a, item)[0] ?? nodesOf(w, item)[0])!)!, at = spot(a, item), area = w.id === 'verdant' && GROUND[item] ? `广场外${GROUND[item]}的` : '', name = d.kind === 'tree' ? '树' : d.name, what = area + name;
   if (d.kind === 'fish') return { ...at, text: `走到${name}旁的岸边，${use(a, '捕捞', true)}。` };
   if ((d.kind === 'herb' || d.kind === 'bush') && d.hp <= 12) return { ...at, text: `走到${what}旁，${use(a, '采集', true)}。`, tiny: `找${name}，${use(a, '采集', true)}。` };
-  const kind = d.kind === 'tree' ? 'chop' : 'mine', t = tool(a, kind), sk = a.store.loadout.value?.compiled.skills.weapon, tiny = `走近${name}，${hit(a)}。`;
+  const kind = d.kind === 'tree' ? 'chop' : 'mine', sk = a.store.loadout.value?.compiled.skills.weapon, tiny = `走近${name}，${hit(a)}。`;
   if (sk && (factsOf(sk).world[kind] ?? 0) > 1.5) return { ...at, text: `对着${what}${castKey(a, 'weapon')}，一招顶好几下。`, tiny: `对着${name}${castKey(a, 'weapon')}。` };
-  return { ...at, tiny, text: t && !t.held ? `${take(a, t)}，再对着${what}${hit(a).replace('右下的', '')}。` : `走近${what}，${hit(a)}。` };
+  return { ...at, tiny, text: `走近${what}，${hit(a)}。` };
 }
 /** 这一局在哪一界见过哪种设施：身在别界时提醒家里就有，不必非得重造 */
 const homes = new Map<string, string>();
@@ -154,7 +155,7 @@ function learn(a: App, id: string, deep = 0): Part {
 function build(a: App, id: string, deep = 0): Part {
   const b = getBuilding(id)!, lead = deep ? `先造${b.name}：` : ''; if (b.tech && !techs(a).includes(b.tech)) return learn(a, b.tech, deep + 1); if (a.ctl.hud.build.value?.def === id) return { text: `对准平整的空地，虚影变青就${tk(a) ? '点「放置」' : '按左键放下'}。` };
   const open = { build: { focus: id } }, miss = lack(a, b.cost, 1, deep, lead, b.name); if (miss) return { ...miss, open: { ...open, ...miss.open } };
-  return { open, chain: deep > 0, text: `${lead}材料齐了，${openIt(a, 'build')}选「${b.name}」，对准空地${tk(a) ? '点「放置」' : '按左键'}。` };
+  return { open, chain: deep > 0, text: fit(...['材料齐了，', ''].map(x => `${lead}${x}${openIt(a, 'build')}选「${b.name}」，对准空地${tk(a) ? '点「放置」' : '按左键'}。`)) };
 }
 
 // ───── 灵兽 ─────
@@ -174,7 +175,7 @@ const seatOf = (k: LoadoutSlot) => RUNE[k] ?? SLOT_INFO[k].name;
 function level(a: App, lv: number): Part { const p = a.store.profile.value; return { text: `打野兽、结契、采集、制作都涨修为${p && p.lv < lv ? `，本级还差 ${Math.max(0, Math.ceil(xpToNext(p.lv) - p.xp))} 点` : ''}。` }; }
 function equip(a: App, slot: LoadoutSlot): Part {
   const s = a.store, used = new Set(Object.values(s.presets.value[s.profile.value?.preset ?? 0] ?? {})), t = tk(a);
-  if (s.loadout.value && !s.loadout.value.slots.includes(slot)) { const x = TECHS.find(x => x.unlock?.slot?.includes(slot)); if (x) return learn(a, x.id, 1); const lv = { wing: 3, r1: 5, relic: 7, armor: 10, f2: 10 }[slot as string] ?? 1; return { text: `${lv} 级才有这个位：${level(a, lv).text}` }; }
+  if (s.loadout.value && !s.loadout.value.slots.includes(slot)) { const x = TECHS.find(x => x.unlock?.slot?.includes(slot)); if (x) return learn(a, x.id, 1); const lv = SLOT_LV[slot] ?? 1; return { text: `${lv} 级才有这个位：${level(a, lv).text}` }; }
   if (!s.beasts.value.length) return capture(a, { t: 'capture', n: 1 });
   const free = s.beasts.value.some(b => !used.has(b.uid)), seat = seatOf(slot);
   return { open: { array: { slot } }, text: free ? `${openIt(a, 'array')}，点「${seat}」位，再从${t ? '' : '左边'}名册里挑一只放入。` : `${openIt(a, 'array')}，点「${seat}」位，从别的位挪一只过来。` };
@@ -212,21 +213,22 @@ function recall(a: App, n: number, ok?: string[]): Part | null {
 }
 /** 从开垦到收割，一步一句：翻地 → 播种 → 浇水 → 等 → 收。只数够不够收，不挑种什么；指定作物的任务才点名 */
 function farm(a: App, n: number, crop?: string, deep = 0): Part {
-  const s = a.store, hoe = tool(a, 'till'), can = tool(a, 'water'), kin = crop ? CROPS.filter(c => c.mutate?.some(m => m.into === crop)) : [], ok = crop ? [crop, ...kin.map(c => c.id)] : undefined, seed = seedOf(a, crop ? [crop] : undefined) ?? seedOf(a, ok), called = crop && seed ? nm(seed.id) : '种子';
+  const s = a.store, hoe = tool(a, 'hoe'), can = tool(a, 'can'), kin = crop ? CROPS.filter(c => c.mutate?.some(m => m.into === crop)) : [], ok = crop ? [crop, ...kin.map(c => c.id)] : undefined, seed = seedOf(a, crop ? [crop] : undefined) ?? seedOf(a, ok), called = crop && seed ? nm(seed.id) : '种子';
   const plots = [...s.ents.values()].filter(e => e.v.k === 'plot' && Math.hypot(e.x - s.me.x, e.z - s.me.z) < 60), sown = plots.filter(e => e.v.def && (!ok || ok.includes(e.v.def))), empty = plots.filter(e => !e.v.def).length, dry = sown.some(e => !grown(e) && (soil(e).w ?? 0) < 0.25);
   if (sown.some(grown)) return { text: `熟了，发光的就是：走近${use(a, '收割', true)}，一块块收过去。`, seek: e => sown.includes(e) && grown(e), mark: '收割' };
   const want = Math.min(8, Math.max(1, Math.ceil(n / Math.max(1, getCrop(crop ?? seed?.crop?.id ?? '')?.out.n[0] ?? 2)))), any = crop ? '' : '，哪种种子都行', back = sown.length < want && recall(a, want - sown.length, ok); if (back) return back;
   if (sown.length < want && seed) {
-    if (empty && !(hoe?.held && sown.length + empty < want)) { const k = s.hot.value.indexOf(seed.id), to = { seek: (e: CEnt) => e.v.k === 'plot' && !e.v.def, mark: '播种' }; return k < 0 ? { ...to, open: { bag: { item: seed.id } }, text: `${openIt(a, 'bag')}，${tk(a) ? `选中${called}点「播种」` : `双击${called}拿在手里`}${any}。` } : { ...to, text: `${k === s.hotSel.value ? '' : tk(a) ? `点快捷栏里的${called}，` : `按数字键 ${k + 1} 拿出${called}，`}对着翻好的地${tap(a)}播下${any}。` }; }
+    const get = take(a, seed.id), open = s.hot.value.includes(seed.id) || quickOn(a) ? undefined : { bag: { item: seed.id } }, soft = here(a).id === 'verdant' ? '草地' : '软土';
+    if (empty) return { seek: e => e.v.k === 'plot' && !e.v.def, mark: '播种', open, seed: seed.id, text: `${get}对着翻好的地${tap(a)}播下${any}。` };
     if (!hoe) return { ...craft(a, 'hoe1', 1, deep + 1), chain: true };
-    /* 锄头还拿在手里就一口气翻够，免得翻一块种一块来回换 */ const lack = want - sown.length - (hoe.held ? empty : 0), soft = here(a).id === 'verdant' ? '草地' : '软土'; if (tillBlock(s.info!.terrain, s.me.x, s.me.z)) return { text: `脚下的地太硬翻不动：先走到旁边的${soft}上，再拿锄头翻地。` };
-    return { text: `${hoe.held ? '' : take(a, hoe) + '，'}对着${soft}${tap(a)}翻地，${plots.length ? '再翻' : '翻出'} ${lack} 块就够。` };
+    /* 选着种子对着空地按攻击：头一下翻地，再一下播种 */ if (tillBlock(s.info!.terrain, s.me.x, s.me.z)) return { text: `脚下的地太硬翻不动：先走到旁边的${soft}上，再选种子翻地。` };
+    return { open, seed: seed.id, text: fit(`${get}对着${soft}${tap(a)}翻地，再按就播种，${sown.length ? '再种' : '种'} ${want - sown.length} 块就够。`, `${get}对着${soft}${tap(a)}翻地，再按就播种。`) };
   }
   if (!sown.length) {   // 一粒种子也没有
     if (!crop) return { ...spot(a, 'fiber'), text: `种子用完了：走到草丛旁，${use(a, '采集', true)}，常能翻出种子。`, mark: '草丛' };
     const base = kin[0] ?? getCrop(crop)!, grain = nodesOf(here(a), base.seed)[0]; return grain ? { ...spot(a, base.seed), text: `缺${nm(base.seed)}：采${getNode(grain)?.name}有几率得到。`, mark: getNode(grain)?.name } : { ...fetch(a, base.seed, 1, deep + 1), text: `缺${nm(base.seed)}：留意商人与宝箱。` };
   }
-  if (dry) return can ? { text: `${can.held ? '' : take(a, can) + '，'}对着苗${tap(a)}浇水，浇透了才会长。`, seek: e => sown.includes(e) && !grown(e) && (soil(e).w ?? 0) < 0.25, mark: '浇水' } : { ...craft(a, 'can1', 1, deep + 1), chain: true };
+  if (dry) return can ? { text: `对着苗${tap(a)}浇水，浇透了才会长。`, seek: e => sown.includes(e) && !grown(e) && (soil(e).w ?? 0) < 0.25, mark: '浇水' } : { ...craft(a, 'can1', 1, deep + 1), chain: true };
   const m = crop && !sown.some(e => e.v.def === crop) ? kin.flatMap(c => c.mutate!.filter(m => m.into === crop).map(m => ({ m, c })))[0] : undefined; if (m) return { text: `长熟前对着${m.c.name}放几次${el(m.m.element)}系幻技，收获时就可能变成${getCrop(crop!)?.name}。`, seek: e => sown.includes(e), mark: m.c.name };
   const left = Math.min(...sown.map(e => (1 - (soil(e).g ?? 0)) * (getCrop(e.v.def ?? '')?.grow ?? 300))); return { text: `浇好了，等它长熟就行（约 ${left < 50 ? '1 分钟内' : Math.ceil(left / 60) + ' 分钟'}）。熟了会发光，走近就能收。` };
 }

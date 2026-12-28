@@ -10,13 +10,15 @@ import { markLife } from './react';
 
 export const isLife = (e: Ent) => e.kind === 'node' || e.kind === 'plot' || e.kind === 'bld' || e.kind === 'drop' || e.kind === 'chest';
 const add = (o: WorldFx, f: WorldFx, k: number) => { for (const i in f) { const q = i as keyof WorldFx; o[q] = (o[q] ?? 0) + (f[q] ?? 0) * k; } };
+/** 普攻只管打架：砍、凿、割、翻地交给工具与幻技，免得挥剑误伤庄稼草木。浇灌、催熟、吹拂、安抚、修补与元素作用照旧 */
+export const calmFx = (fx: WorldFx, ctx: CastCtx): WorldFx => { if (!ctx.idle) return fx; const { chop: _c, mine: _m, reap: _r, till: _t, ...o } = fx; return o; };
 /** 载荷的生活作用量；非玩家方或无作用时返回 null */
 export function lifeFx(src: Unit | null, pl: Payload, ctx: CastCtx, el: Element): WorldFx | null {
   if (!playerSide(src, ctx)) return null; const k = (ctx.world ?? 1) * ctx.mul, o: WorldFx = {}, g = pl.gauge ?? (ctx.key === 'reaction' ? 0 : 1);
   if (pl.world) add(o, pl.world, k); else if (g > 0) add(o, ELEMENT_WORLD[el], k * g * Math.max(0.5, pl.power));
   if (ctx.prism && pl.world) add(o, ELEMENT_WORLD[ctx.prism], k * 0.5);
   if (pl.infuse) for (const i of pl.infuse) add(o, ELEMENT_WORLD[i.element], k * i.gauge * 0.6);
-  for (const i in o) if (o[i as keyof WorldFx]) return o; return null;
+  const l = calmFx(o, ctx); for (const i in l) if (l[i as keyof WorldFx]) return l; return null;
 }
 /** 该目标当前是否会响应作用（用于召唤物/追踪选取采集目标） */
 export function wants(e: Ent, fx: WorldFx): boolean {

@@ -1,6 +1,6 @@
 /* PC 按 1080 高排版，投影层与场景保持同一像素坐标。 */
 .hud,.hud-layout,.pins,.hud .edge{position:absolute;inset:0;pointer-events:none}
-.hud{overflow:hidden;--e:2.5px;--rim:0 0 0 var(--e) white,0 0 0 calc(var(--e) + 1px) #17153b80;--glass:#17153bc9;--pad:44px;--top:40px;--bottom:42px;--fs:20px}
+.hud{overflow:hidden;--e:2.5px;--rim:0 0 0 var(--e) white,0 0 0 calc(var(--e) + 1px) #17153b80;--pad:44px;--top:40px;--bottom:42px;--fs:20px}
 .hud-layout{font:400 var(--fs)/1.2 var(--label);transition:opacity .2s}
 .hud.busy,.hud.stage .hud-layout,.hud.stage .aim,.hud.stage .pins{visibility:hidden;opacity:0}
 .hud :is(button,.on){-webkit-tap-highlight-color:transparent}.hud :is(i,em){font-style:normal}
@@ -46,7 +46,7 @@
 .hud .where svg{color:var(--sun);width:.9em;height:.9em}
 .hud{--tw:344px}
 /* 任务卡：深色半透，目标白字，「怎么做」黄字，与顶部的黄色特殊提示一眼分得开 */
-.hud .track{position:relative;width:var(--tw);max-width:100%;color:white;background:#17153bd9;box-shadow:var(--rim);border-radius:var(--rad);z-index:4}
+.hud .track{position:relative;width:var(--tw);max-width:100%;color:white;background:var(--glass);box-shadow:var(--rim);border-radius:var(--rad);z-index:4}
 .track.open{padding:.45em .6em;cursor:pointer}.track.open .hd{padding-right:1.7em}.hud .track.line{display:block;width:auto;padding:.4em .6em;text-align:left}
 .track .hd,.track .goal,.track .dist,.track .win{display:flex;align-items:center;gap:.4em}.track .hd{position:relative}
 .track .hd em{flex:none;font-size:.82em;line-height:1.35;padding:.02em .5em .08em;border-radius:.4em .4em .4em .12em;background:var(--sun);color:var(--ink)}.track .hd em:not(.main){background:var(--sky2)}
@@ -78,6 +78,8 @@
 .hud .held{position:absolute;left:0;bottom:62px;animation:brief 2s forwards}.hud .h-bl:has(.loot) .held{visibility:hidden}
 @keyframes brief{90%{opacity:1}to{opacity:0}}
 /* 兵装 */
+.hud .act{position:relative;display:grid;place-items:center;animation:appear .16s var(--pop)}.hud .act em{position:absolute;right:-22%;top:-18%;width:1.15em;height:1.15em;display:grid;place-items:center;border-radius:35% 35% 35% 9%;background:var(--coral);color:white;font:900 17px/1 var(--digits);box-shadow:0 0 0 2px white}
+.hud .ring .main{position:relative;order:0;width:58px;height:54px;display:grid;place-items:center;color:var(--ink);isolation:isolate}.hud .ring .main:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--milk);border-radius:26% 9% 26% 9%/34% 12% 34% 12%;transform:skew(-10deg);box-shadow:var(--rim)}.hud .ring .main.busy:before{background:var(--sun)}
 .hud .ring{position:absolute;right:42px;bottom:40px;display:flex;gap:9px;align-items:flex-end;transform-origin:right bottom;scale:.9;transition:scale .28s var(--pop)}
 .hud:has(.foe,.boss) .ring{scale:1}
 .hud :is(.node,.core,.combo,.tb){position:relative;display:grid;place-items:center;cursor:pointer;touch-action:none}
@@ -86,7 +88,7 @@
 .ring .n-weapon{order:1}.ring .n-armor{order:2;bottom:7px}.ring .n-wing{order:3;bottom:14px}.ring .n-relic{order:4;bottom:21px}
 .hud .chip-art,.hud .chip-art>i,.hud .cd{position:absolute;inset:0;display:grid;place-items:center}
 .hud .chip-art>i{background:var(--c);border-radius:26% 9% 26% 9%/34% 12% 34% 12%;transform:skew(-10deg);box-shadow:var(--rim);z-index:-1;overflow:hidden}
-.hud .chip-art{isolation:isolate}.ring .chip-art .portrait{translate:0 -12%}.hud .node.empty .chip-art{opacity:.63}
+.hud .chip-art{isolation:isolate}.ring .chip-art .portrait{translate:0 -12%}
 .hud .chip-art:has(.cd)>i{background:#3b3870}.hud .chip-art:has(.poor)>i{background:repeating-linear-gradient(115deg,#bdb8d6 0 5px,#d6d2e6 5px 10px)}
 .hud .chip-art:has(.cd,.poor) .portrait{filter:grayscale(1);opacity:.45}
 .hud .cd{font-size:37px;-webkit-text-stroke:.17em var(--ink)}
@@ -102,6 +104,14 @@
 .hud .combo i{background:linear-gradient(107deg,var(--pink) 50%,var(--grape2) 50%);position:absolute;inset:0;border-radius:inherit;overflow:hidden;display:grid;place-items:center}
 .hud .combo .portrait{position:absolute;left:-15%;clip-path:polygon(0 0,80% 0,60% 100%,0 100%)}.hud .combo .portrait+.portrait{left:42%;clip-path:polygon(22% 0,100% 0,100% 100%,5% 100%)}
 .hud .combo svg{position:relative;z-index:1;color:var(--sun);stroke:var(--ink);stroke-width:2;scale:.65 1.5}
+/* 占位：没开的压暗挂锁，开了没放的是虚线圈里一个加号 */
+.hud :is(.node,.core):is(.shut,.vacant){background:none;box-shadow:none}.hud .shut .chip-art{color:#ffffffb3}.hud :is(.shut,.vacant) .chip-art svg:not(.burst){position:static;background:none;border-radius:0}
+.hud .shut .chip-art>i{background:#17153b9e;box-shadow:0 0 0 1.5px #ffffff73;overflow:hidden}.hud .vacant .chip-art>i{background:#17153b8c;box-shadow:none;border:2.5px dashed color-mix(in srgb,var(--c,var(--grape2)) 70%,white)}
+.hud .core:is(.shut,.vacant) .chip-art>i{position:absolute;inset:0;border-radius:50%!important;transform:none}
+.hud .plus{font:900 1.7em/.8 var(--digits);color:var(--sun)}.hud .node:is(.shut,.vacant) .chip-art,.hud .core:is(.shut,.vacant) .chip-art{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.12em}.hud :is(.shut,.vacant) small{position:relative;font:400 max(12px,.72em)/1 var(--label);color:white;white-space:nowrap}
+/* 刚开：锁抖两下崩开飞走，光圈一闪，加号蹦出来 */
+.hud .pop>.burst{position:absolute;inset:-34%;width:168%;height:168%;z-index:-1;pointer-events:none;animation:popb 1.9s both}.hud .pop .plus{animation:popp .5s .85s var(--pop) both}.hud .unlk{position:absolute;inset:0;display:grid;place-items:center;color:white;animation:unlk 1.05s both}
+@keyframes unlk{0%,44%{rotate:0deg}8%,24%{rotate:-16deg}16%,32%{rotate:16deg}55%{scale:1.35;translate:0;opacity:1}to{scale:1.7;translate:10% -120%;rotate:38deg;opacity:0}}@keyframes popp{from{scale:0}}@keyframes popb{0%,40%{scale:0;opacity:1}58%{scale:1.1}80%{opacity:1;rotate:20deg}to{scale:1.25;rotate:30deg;opacity:0}}
 .hud .preset{position:absolute;right:0;bottom:100%;display:flex;gap:10px;align-items:center;padding-bottom:40px;transition:opacity .2s}
 .hud .preset>.portrait{opacity:0}.hud .ring:hover .preset>*{opacity:1;animation:none}.hud .preset .key{position:static;margin-right:4px}.hud .preset span{animation:brief 2.5s forwards}
 .hud.building :is(.pad,.ring,.combo,.hotbar,.snare,.snare-note){display:none}
@@ -149,8 +159,15 @@
 .toasts.a,.toasts.b{top:auto;bottom:max(13%,var(--safe-b))}.toasts.r{top:var(--safe-t)}.toast{padding:5px 16px;background:var(--ink);color:white;box-shadow:0 0 0 2px white;border-radius:var(--rad);font:400 clamp(13px,1.7vh,22px)/1.5 var(--label)}
 .toasts .tip{display:flex;align-items:center;gap:.6em;max-width:100%;text-wrap:balance;padding:.4em .9em .4em .4em;text-align:left;background:var(--sun);color:var(--ink);border-radius:2em 2em 2em .4em;box-shadow:0 0 0 2px white,0 0 0 3px #17153b80;font:600 clamp(13px,1.8vh,20px)/1.4 var(--body)}
 .tip i{flex:none;display:grid;place-items:center;width:2em;height:2em;border-radius:50% 50% 50% 16%;background:var(--ink);color:var(--sun)}.toasts .tip.warn{background:var(--coral2)}.tip.warn i{background:var(--verm);color:white}
+/* 灵阵开了新位置：通知卡的一种，色带与小牌用位置自己的颜色 */
+.toasts .nova{position:relative;isolation:isolate;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.4em .75em;width:100%;padding:.65em .75em .7em;text-align:left;font:600 clamp(13px,1.75vh,19px)/1.4 var(--body);animation:nova .5s var(--pop)}
+@keyframes nova{from{opacity:0;scale:.6;translate:0 -1.5em}}.nova .burst{position:absolute;left:-1em;top:-1em;width:5.6em;height:5.6em;pointer-events:none}.nova .clip{position:absolute;inset:0;overflow:hidden;z-index:-1;border-radius:inherit}
+.nova .gl{display:flex;font-style:normal}.nova .gl b{display:grid;place-items:center;width:2.1em;height:2.1em;margin-left:-.18em;border-radius:var(--rad-i);background:var(--c);color:var(--ink);box-shadow:var(--pick);font:400 1.15em/1 var(--title)}.nova .gl b:first-child{margin-left:0}
+.nova em{display:block;font:400 .95em/1.2 var(--label);color:var(--mute)}.nova h3{margin:.08em 0 0;font:400 1.4em/1.2 var(--title)}.nova p{grid-column:1/3;margin:0;text-wrap:pretty}.nova p span{color:var(--gold);margin-left:.4em}
+.nova .btn{min-height:44px;font-size:1.15em;animation:hop .7s .6s 8 alternate}.nova .page-x{justify-self:end;align-self:start;width:36px;height:36px;min-height:0;min-width:0;border-radius:var(--rad-i);position:relative}.nova .page-x:after{content:"";position:absolute;inset:-8px}
+/* 窄的时候标题要占整行宽，小牌收小，说明与按钮各占一行 */@media(max-width:600px){.toasts .nova{gap:.4em .55em}.nova .gl b{width:1.75em;height:1.75em}.nova p,.nova .btn{grid-column:1/-1}}
 .toast.good,.toast.epic,.toast.bad{color:var(--ink);background:var(--mint)}.toast.epic{background:var(--sun)}.toast.bad{background:var(--coral2)}
-.hud .found,.hud .debut{background:var(--milk);text-align:center;padding:.55em 1em;border-radius:var(--rad);box-shadow:var(--rim);border-left:.65em solid var(--c)}
+.hud .found,.hud .debut{text-align:center;padding:.55em 1em}
 .hud-layout>.found,.hud .debut{position:absolute;left:50%;translate:-50%;top:var(--top);max-width:44%}
 .hud .found.small,.found .pair,.hud .found.fight .in{display:flex;align-items:center;gap:.4em}.hud .found.small{text-align:left;font-size:.9em}.found .pair{justify-content:center}
 .hud :is(.found,.debut) :is(p,h2,h3){margin:.15em 0}.hud :is(.found,.debut) em{font-family:var(--label)}

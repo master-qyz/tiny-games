@@ -33,6 +33,10 @@ const last = (G: B, i = 0) => { G.game.tick(); return G.conns[i].of('realmEnd').
 const exit = (w: World, id = 'open') => rs(w)!.exits.find(e => e.id === id)!;
 
 describe('进入', () => {
+  it('携带品：点了名就只带点名的，乱写的不理；材料点名也带不进去', () => {
+    const G = boot(), p = G.p, w0 = G.w(), e = rift(w0); at(w0, p, e.x + 2, e.z); svc.give(p, REALM.key, 5); svc.give(p, 'potion_hp1', 7); svc.give(p, 'bread', 6); svc.give(p, 'wood', 30); p.save.hot[0] = 'potion_hp1';
+    G.cmd({ c: 'realm', op: 'enter', realm: 'tomb', tier: 1, pack: ['bread', 'wood', 'nope', 3 as never] }); expect(G.w().key).toMatch(/^realm:/); expect(p.realm!.bag.flatMap(i => i ? [i.id] : [])).toEqual(['bread']); expect(svc.count(p, 'potion_hp1') + (p.save.bag.find(i => i?.id === 'potion_hp1')?.n ?? 0)).toBeGreaterThan(0);
+  });
   it('裂门：界面、非法参数、距离、符钥、携带品、实例开启', () => {
     const G = boot(1, 5), p = G.p, w = G.w(), g = rift(w), toast = () => { G.game.tick(); return G.conn.of('toast').at(-1)?.text ?? ''; }; at(w, p, g.x + 40, g.z); G.cmd({ c: 'realm', op: 'enter', realm: 'tomb', tier: 1 }); expect(toast()).toContain('裂门');
     at(w, p, g.x + 2.6, g.z + 1.6); G.cmd({ c: 'interact', id: g.id }); G.game.tick(); const d = G.conn.of('open').at(-1)!; expect(d.ui).toBe('rift'); expect((d.data as RiftData).realms.length).toBe(3); expect((d.data as RiftData).lv).toEqual([...(d.data as RiftData).lv].sort((a, b) => a - b));

@@ -90,7 +90,7 @@ export const A3: SpeciesDef[] = [
     forms: {
       weapon: form('magmole', 'weapon', {
         kind: 'hammer', name: '地肺·旋芯锤', desc: '锤头是一截会自转的赤红钻芯，握久了整条手臂都跟着嗡嗡响。', stats: { atk: 0.05, harvest: 0.15 },
-        passive: { desc: '普攻有两成五几率飞溅熔屑：令目标破甲 4 秒并再受一击，落在矿脉上则多凿一下。', procs: [{ on: 'basic', chance: 0.25, icd: 1.2, desc: '熔屑', ops: [{ op: 'nova', at: 'target', radius: 1.4, shape: 'spark', payload: hit(0.3, { status: [st('armorBreak', 4)], world: { mine: 1 } }) }] }] },
+        passive: { desc: '普攻有两成五几率飞溅熔屑：令目标破甲 4 秒并再受一击，真身时落在矿脉上还会多凿一下。', procs: [{ on: 'basic', chance: 0.25, icd: 1.2, desc: '熔屑', ops: [{ op: 'nova', at: 'target', radius: 1.4, shape: 'spark', payload: hit(0.3, { status: [st('armorBreak', 4)], world: { mine: 1 } }) }] }] },
         skill: { name: '钻心凿', desc: '锤芯高速旋转，向前持续钻击 1.8 秒，可边走边转向；钻透护甲后引爆钻孔，轰飞前方敌人。', life: '真正的采矿钻机：对准矿脉一按到底，钻完再炸，待它长到十二级，连黑曜石柱也撑不过一轮；炸点余温还能烤热炉膛。',
           element: 'rock', tags: ['beam', 'area', 'life'], cd: 8, cost: 18, anim: 'channel',
           ops: [

@@ -15,7 +15,7 @@ export const TECHS: TechDef[] = [
     ['smelt', '薪火冶炼', 0, 1, 5, 'stone 12 wood 10', '', '掌握炉火之道。可建造「熔炉」，烧制木炭、青砖、琉璃与金属锭。'],
     ['weave', '经纬织造', 0, 3, 5, 'fiber 20 wood 10', '', '可建造「织机」，织布、鞣革、搓绳，并解锁地毯与旗幡。'],
     ['cook', '人间烟火', 0, 5, 5, 'meat 3 berry 6 mushroom 3', '', '可建造「灵膳灶台」，学会蜜糕、灵乳茶、鲜汤、凉拌灵藻与赤椒火锅等带增益的料理。'],
-    ['forge', '精铁锻造', 1, 1, 12, 'copperbar 6 ironore 10 coal 10', 'smelt', '可建造「锻造台」，打造精铁工具、齿轮与星瞳镜。精铁工具的效率是石器的两倍。'],
+    ['forge', '精铁锻造', 1, 1, 12, 'copperbar 6 ironore 10 coal 10', 'smelt', '可建造「锻造台」，打造精铁工具、齿轮与星瞳镜。精铁工具的效率是石器的两倍，还啃得动二阶的硬矿硬木。'],
     ['body1', '淬体·引气', 1, 3, 10, 'herb 12 honey 2 hide 6', 'weave', '以灵草沐浴，引气入体。生命 +6%，体力上限 +10%。', { stats: { hp: 0.06, stamina: 0.1 } }],
     ['alchemy', '丹道入门', 1, 5, 12, 'herb 15 crystal 3 copperbar 3', 'cook', '可建造「炼丹炉」，炼制回春散、聚灵散、灵愈膏、灵墨与各式散剂。'],
     ['climate', '寒暑调和', 2, 1, 16, 'copperbar 6 coal 15 windstone 6', 'forge', '可建造铜火盆、地龙暖炉与冰鉴，炼制辟火丹、驱寒丹。自身耐热、耐寒各 +3℃。', { stats: { heatRes: 3, coldRes: 3 } }],

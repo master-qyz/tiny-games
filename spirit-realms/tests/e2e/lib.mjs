@@ -34,8 +34,9 @@ export const launch = async () => { const pw = require('playwright').chromium, o
 
 /** 开一页并返回玩家；o: { w, h, touch, quality, name, url, cls=自己的 Player 子类 } */
 export async function open(browser, url, o = {}) {
-  const ctx = o.ctx ?? await browser.newContext({ viewport: { width: o.w ?? 1280, height: o.h ?? 720 }, deviceScaleFactor: 1, hasTouch: !!o.touch, isMobile: !!o.touch, locale: 'zh-CN' });
+  const ctx = o.ctx ?? await browser.newContext({ viewport: { width: o.w ?? 1280, height: o.h ?? 720 }, deviceScaleFactor: o.dpr ?? 1, hasTouch: !!o.touch, isMobile: !!o.touch, locale: 'zh-CN' });
   await ctx.addInitScript(q => { try { localStorage.getItem('sr.settings') ?? localStorage.setItem('sr.settings', JSON.stringify({ quality: q })); } catch { /* 无存储 */ } }, o.quality ?? process.env.E2E_QUALITY ?? 'low');
+  if (o.init) await ctx.addInitScript(o.init);
   const p = await ctx.newPage(), g = new (o.cls ?? Player)(p, o); g.ctx = ctx;
   p.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !/GPU stall|GL Driver Message/.test(m.text())) g.logs.push(`${m.type()}: ${m.text().slice(0, 400)}`); });
   p.on('pageerror', e => g.logs.push(`页面异常: ${e.message} ${(e.stack ?? '').split('\n').slice(1, 3).join(' | ')}`));

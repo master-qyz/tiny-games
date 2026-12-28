@@ -15,7 +15,7 @@ import { addBoost, addPlot, bedSpots, MAX_PLOTS, boostGrow, growPlot, harvest, r
 
 const RAIN = new Set(['rain', 'storm', 'spiritrain']), PLANT_REACH = 7, COLD_MAX = 120;
 /** 工具/徒手（不带元素意义，战斗中也可用） */
-const byHand = (ctx?: CastCtx) => !ctx || ctx.skillId === 'hand' || !!ctx.skillId?.startsWith('tool:');
+const byHand = (ctx?: CastCtx) => !ctx || ctx.key === 'basic' && (ctx.skillId === 'hand' || !!ctx.skillId?.startsWith('tool:'));
 const plotsIn = (w: World, x: number, z: number, r: number): Plot[] => { const o: Plot[] = []; w.each(x, z, r, e => { if (e.kind === 'plot') o.push(e as Plot); }); return o; };
 const nearestPlot = (w: World, x: number, z: number, r: number, f: (e: Plot) => boolean) => { let b: Plot | undefined, bd = r; w.each(x, z, r, (e, d) => { if (e.kind === 'plot' && d <= bd && f(e as Plot)) { b = e as Plot; bd = d; } }); return b; };
 /** 优先瞄准点，其次身前/脚边 */
@@ -23,7 +23,7 @@ const aimPlot = (w: World, p: PlayerEnt, a: Aim, f: (e: Plot) => boolean) => { c
 
 // ───── 开垦 ─────
 onGroundFx((w, src, x, z, r, fx, ctx) => {
-  if (!(fx.till! > 0) || w.tier > 0) return; const p = playerOf(w, src); if (!p) return;
+  if (!(fx.till! > 0) || w.tier > 0 || ctx?.idle) return; const p = playerOf(w, src); if (!p) return;
   // 岩系幻技在战斗中不翻地，免得野外遍地田垄；用锄头或脱战施放才开垦。随行灵兽只在田边顺手翻土
   if (!byHand(ctx) && w.time - Math.max(p.lastCombat, p.lastHurt, src?.lastCombat ?? -99, src?.lastHurt ?? -99) < 4) return;
   if (src?.kind === 'beast' && !plotsIn(w, x, z, r + 2).length) return;
@@ -35,7 +35,7 @@ onGroundFx((w, src, x, z, r, fx, ctx) => {
 // ───── 播种 / 施肥 ─────
 onItemUse('plant', (w, p, item, _slot, aim) => {
   const c = item.seed && getCrop(item.seed.crop); if (!c || !alive(p)) return false;
-  const e = aimPlot(w, p, aim, q => !q.crop); if (!e) { if (every(p, 'sow', 1.5)) svc.toast(p, '附近没有空地，先用锄头开垦或搭建种植床', 'bad'); return false; }
+  const e = aimPlot(w, p, aim, q => !q.crop); if (!e) { if (every(p, 'sow', 1.5)) svc.toast(p, '附近没有空地：选着种子对平地按攻击就会翻地，或搭一座种植床', 'bad'); return false; }
   if (!sow(w, e, c.id, p.pid)) return false; svc.addXp(p, 1); return true;
 });
 onItemUse('fert', (w, p, item, _slot, aim) => {
@@ -69,7 +69,7 @@ onWorldHit('plot', (w, src, e: Plot, fx, ctx?: CastCtx) => {
     }
     if (fx.chill! > 0 && ctx?.element !== 'water') { chillHit(e, c, fx.chill!); ok = true; }
     if (ctx && !byHand(ctx)) { addBoost(w, e, ctx.prism ?? ctx.element, clamp(ctx.world ?? 1, 0.5, 2)); ok = true; }
-    if (fx.reap! >= 0.3 && ripe(e) && harvest(w, e, { p, sink: ctx?.sink })) return true;
+    if (fx.reap! >= 0.3 && !ctx?.idle && ripe(e) && harvest(w, e, { p, sink: ctx?.sink })) return true;
   }
   if (ok) show(w, e); return ok;
 });

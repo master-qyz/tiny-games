@@ -11,6 +11,7 @@ import { pushOut } from '../shared/physics';
 import { Bus } from './events';
 import type { Conn, PlayerEnt } from './ents';
 import { games, svc } from './services';
+import { tempGains } from './combat/status';
 import { World, type System } from './world';
 import { SYSTEMS } from './systems';
 import { interacts } from './registry';
@@ -25,7 +26,7 @@ export const emptyCompiled = (): CompiledLoadout => ({ basic: { type: 'fist', el
 export const newSave = (id: string, name: string, seed: number, difficulty: 1 | 2 | 3 = 2): GameSave => ({ v: 1, id, name, seed, created: 0, played: 0, day: 1, time: 0.3, tech: [], worlds: ['verdant'], offered: {}, bossKills: {}, players: {}, worldState: {}, rules: { pvp: false, difficulty } });
 export const newPlayer = (pid: string, name: string, look: PlayerSave['look']): PlayerSave => ({
   pid, name, look: cleanLook(look), lv: 1, xp: 0, jade: 50, insight: 0, bag: Array(BAG_SIZE).fill(null), hot: Array(HOT_SIZE).fill(null), beasts: [], presets: [{}, {}, {}], preset: 0, quests: [], questsDone: [], codex: {}, reactions: [], resonances: [],
-  hp: 1, hunger: 90, world: 'verdant', x: NaN, y: 0, z: 0, buffs: [], stats: {}, safe: 2, tutorial: 0,
+  hp: 1, hunger: 90, world: 'verdant', x: NaN, y: 0, z: 0, buffs: [], stats: {}, safe: 2, tutorial: 0, kit: {},
 });
 
 interface Job { def: WorldDef; seed: number; tier: number }
@@ -43,9 +44,10 @@ export class Game {
   constructor(save: GameSave, opts: GameOpts) {
     this.save = repairSave(save); this.opts = opts;
     this.sections = {
-      profile: p => { const s = p.save; return { pid: s.pid, name: s.name, look: s.look, lv: s.lv, xp: s.xp, jade: s.jade, insight: s.insight, preset: s.preset, safe: s.safe, stats: s.stats, tutorial: s.tutorial }; },
+      profile: p => { const s = p.save; return { pid: s.pid, name: s.name, look: s.look, lv: s.lv, xp: s.xp, jade: s.jade, insight: s.insight, preset: s.preset, safe: s.safe, stats: s.stats, tutorial: s.tutorial, kit: s.kit ?? {} }; },
       bag: p => p.save.bag, hot: p => p.save.hot, beasts: p => p.save.beasts, presets: p => p.save.presets,
       loadout: p => ({ compiled: p.compiled, slots: (['weapon', 'wing', 'relic', 'armor', 'r1', 'r2', 'r3', 'r4', 'core', 'f1', 'f2'] as LoadoutSlot[]).filter(s => svc.slotUnlocked(p, s)), stats: { maxHp: p.stats.maxHp, atk: p.stats.atk, def: p.stats.def, spi: p.stats.spi, mods: p.stats.mods } }),
+      sheet: p => ({ stats: { maxHp: p.stats.maxHp, atk: p.stats.atk, def: p.stats.def, spi: p.stats.spi, mods: p.stats.mods }, temp: tempGains(p) }),
       quests: p => ({ active: p.save.quests, done: p.save.questsDone }),
       codex: p => ({ species: p.save.codex, reactions: p.save.reactions, resonances: p.save.resonances }),
       progress: () => ({ tech: this.save.tech, worlds: this.save.worlds, offered: this.save.offered, bossKills: this.save.bossKills }),
@@ -127,7 +129,7 @@ export class Game {
     const back = Number.isFinite(s.x) && s.x !== null && key === s.world, sp = w.terrain.pois.find(q => q.kind === 'spawn'), k = w.players.size, r = k ? 1.5 + k * 0.12 : 0;   // 新人绕出生点错开站，不叠在同伴身上
     const at = back ? s : pushOut(w.cols, (sp?.x ?? 0) + Math.sin(k * 2.4) * r, (sp?.z ?? 0) + Math.cos(k * 2.4) * r, w.terrain.height(sp?.x ?? 0, sp?.z ?? 0), PLAYER.radius, PLAYER.height);
     this.enter(p, w, at.x, at.z, back && s.y ? Math.max(s.y, w.terrain.height(at.x, at.z)) : undefined);
-    this.dirty(p, 'profile', 'bag', 'hot', 'beasts', 'presets', 'loadout', 'quests', 'codex', 'progress', 'realm');
+    this.dirty(p, 'profile', 'bag', 'hot', 'beasts', 'presets', 'loadout', 'sheet', 'quests', 'codex', 'progress', 'realm');
     this.bus.emit('join', { p }); return p;
   }
   private makePlayer(s: PlayerSave): PlayerEnt {

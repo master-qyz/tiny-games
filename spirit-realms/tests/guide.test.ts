@@ -17,7 +17,7 @@ import { boot } from './helpers';
 function play(seed = 5) {
   const g = boot(1, seed), store = new Store(), sent: string[] = []; let now = 1000, quest: { id: string; prog: number[] } | null = null; vi.spyOn(performance, 'now').mockImplementation(() => now);
   const flow = () => { const l = JSON.parse(JSON.stringify(g.conn.msgs)); g.conn.clear(); store.recv(l); if (quest) store.quests.value = { active: [quest], done: [] }; store.me.x = g.p.x; store.me.y = g.p.y; store.me.z = g.p.z; }, run = (sec: number) => { for (let i = 0; i < sec * 20; i++) { g.game.tick(); now += 50; } flow(); };
-  const app = { store, playing: true, settings: { touch: { value: false } }, ctl: { yaw: 0, hud: { build: { value: null } } }, send: (c: { c: string }) => { sent.push(c.c); g.cmd(c as never); } } as unknown as App;
+  const app = { store, playing: true, settings: { touch: { value: false }, quick: { value: true }, fan: { value: true } }, ctl: { yaw: 0, hud: { build: { value: null } } }, send: (c: { c: string }) => { sent.push(c.c); g.cmd(c as never); } } as unknown as App;
   /** 让某条主线的第 i 个目标成为眼下的事 */
   const on = (id: string, i = 0) => { quest = { id, prog: QUESTS.find(q => q.id === id)!.goals.map((_, k) => k < i ? 9999 : 0) }; resetGuide(); run(0.5); };
   run(1.5); return { g, store, app, sent, run, on, cheat: (c: string) => { g.cmd({ c: 'cheat', cmd: c }); run(0.5); } };

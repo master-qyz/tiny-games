@@ -1,0 +1,15 @@
+/* 触屏随手键：摆在武器键左边，右手拇指往里一伸就到。底、边、形都用右手键的那一套，坐标用 phone.css 的键群变量 */
+.quick{position:absolute;right:calc(var(--ox) + var(--ro) + var(--kn)/2 + 8px);bottom:calc(var(--oy) - var(--qs)/2);display:flex;gap:9px;align-items:center;--qs:44px;z-index:2}
+.quick:has(.qp){z-index:9}.port .quick{right:calc(var(--right) + 2px);bottom:calc(var(--by) + var(--dh) + 10px)}
+.qk{position:relative;width:var(--qs);height:var(--qs);display:grid;place-items:center;isolation:isolate;touch-action:none;animation:appear .25s var(--pop)}
+.qk:before{content:"";position:absolute;inset:1.5px;z-index:-1;border-radius:var(--rad-k);background:var(--key);box-shadow:var(--ring);transition:inset .2s var(--pop),background .2s}
+.qk>b{position:absolute;right:-3px;bottom:-4px;font-size:14px}.qk:active .sticker,.qk.down .sticker{scale:.84}.qk .sticker{transition:scale .12s var(--pop)}
+/* 三个小点：还有别的可挑，长按展开 */.qk u{position:absolute;top:-5px;left:50%;translate:-50%;width:4px;height:4px;border-radius:50%;background:white;box-shadow:-6px 0 white,6px 0 white;filter:drop-shadow(0 0 1px var(--ink)) drop-shadow(0 0 1px var(--ink))}
+/* 该用了：亮黄；要紧：珊瑚红，一圈圈荡开 */.qk:is(.want,.dire):before,.qk.open:before{inset:-3px;background:var(--sun);box-shadow:var(--pick)}.qk.dire:before{background:var(--coral);animation:qring 1.1s infinite}@keyframes qring{from{box-shadow:0 0 0 2px white,0 0 0 3.5px var(--ink),0 0 0 3.5px #ff5a4dcc}to{box-shadow:0 0 0 2px white,0 0 0 3.5px var(--ink),0 0 0 17px #ff5a4d00}}
+.qk small{position:absolute;left:50%;top:-15px;translate:-50%;white-space:nowrap;padding:1px 7px 2px;border-radius:.6em .6em .6em .15em;background:var(--ink);box-shadow:0 0 0 1.5px white;color:var(--sun);font:400 12.5px/1.2 var(--label);z-index:1}.qk:has(small) u{display:none}
+/* 展开的一小片(.pop-card)：手指滑上去就选中。标题长短不一，只许往上长，不许把片子撑宽，否则格子会从手指底下挪走 */
+.qp{position:absolute;right:0;bottom:calc(100% + 16px);min-width:184px;box-sizing:border-box;padding:8px 9px 9px;transform-origin:100% 100%}
+.qp p{width:0;min-width:calc(100% - 4px);margin:0 2px 6px;font:600 12px/1.3 var(--body);color:var(--mute)}.qp p b{white-space:nowrap;font:400 15px/1.3 var(--label);color:var(--ink);margin-right:.6em}
+.qp>div{display:grid;grid-template-columns:repeat(var(--n),54px);justify-content:end;gap:6px}.port .qp>div{grid-template-columns:repeat(var(--m),54px)}
+.qp .cell{height:58px;touch-action:none}.qp .cell .n{position:absolute;right:4px;top:23px;font:800 14px/1 var(--digits);paint-order:stroke;-webkit-text-stroke:3px white}.qp .cell span{font:400 12px/1.2 var(--label);max-width:100%;overflow:hidden;white-space:nowrap}
+/* 打字、营造、开场时收起 */.hud.touch:has(.chat.open) .quick,.hud.building .quick,.hud.stage .quick{visibility:hidden}

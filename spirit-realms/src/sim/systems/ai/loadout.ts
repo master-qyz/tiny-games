@@ -2,14 +2,13 @@
 import type { ActiveSlot, BeastInst, Loadout, LoadoutSlot } from '../../../shared/types';
 import { ACTIVE_SLOTS, LOADOUT_SLOTS } from '../../../shared/types';
 import { getSpecies, getTech } from '../../../shared/data';
-import { SLOT_INFO } from '../../../shared/data/elements';
+import { SLOT_INFO, SLOT_LV } from '../../../shared/data/elements';
 import { availableCombos } from '../../../shared/morph/compile';
 import type { PlayerEnt } from '../../ents';
 import { gameOf, svc } from '../../services';
 import type { Game } from '../../game';
 import type { World } from '../../world';
 
-export const SLOT_LV: Partial<Record<LoadoutSlot, number>> = { weapon: 1, f1: 1, wing: 3, r1: 5, relic: 7, armor: 10, f2: 10 };
 export const SWAP_CD = 8, COMBAT = 5;
 const swapAt = new WeakMap<PlayerEnt, number>();   // save.played 时刻
 export const inCombat = (p: PlayerEnt, w: World) => w.time - p.lastCombat < COMBAT;

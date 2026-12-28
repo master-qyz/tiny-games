@@ -13,7 +13,6 @@ import { OUT, sleep } from './lib.mjs';
 import { Rover, start } from './rover.mjs';
 import { gateTo, team } from './worlds.mjs';
 
-const TOOL = { wood: 'axe', stone: 'pick', clay: 'pick', crystal: 'pick', copperore: 'pick', coal: 'pick', fiber: 'sickle' };
 const DROPS = { wood: ['tree_green', 'tree_ancient'], stone: ['rock_wind'], fiber: ['grass_tuft'], clay: ['mound_clay'], crystal: ['crystal_spirit'], herb: ['herb_spirit'], copperore: ['ore_copper'], coal: ['ore_coal'], berry: ['bush_berry'] };
 
 /** 打鹿王的一队：都是青岚与熔砂边上能抓到的 */
@@ -30,14 +29,14 @@ export class Solo extends Rover {
   /** 两场之间歇口气：脱战后血会慢慢回，回到七成五再上；正挨着打就不歇 */
   async rest(ms = 25000) { let last = 0; for (const end = Date.now() + ms; Date.now() < end; await sleep(700)) { const s = await this.me(); if (s.down || s.hp >= s.maxHp * 0.75 || s.hp < last - 1) return; last = s.hp; } }
   async fight(...a) { if (!a[1]?.done) await this.rest(); const n = this.falls, r = await super.fight(...a); if (r === 'dead' && this.falls === n) await this.wake(); return this.falls > n ? 'dead' : r; }
-  /** 走到资源点前按住左键采，直到攒够 n 个 */
+  /** 走到资源点前按住左键采，直到攒够 n 个。手里空着就行：有斧用斧、有镐用镐，没有便徒手 */
   async gather(item, n, o = {}) {
     const end = Date.now() + (o.ms ?? 100000), skip = new Set();
     while (Date.now() < end) {
       if (await this.count(item) >= n) return true;
       const l = (await this.near({ k: 'node', def: o.def ?? DROPS[item], r: 160 })).filter(e => (e.hpp ?? 1) > 0 && !skip.has(e.id)), t = l[0]; if (!t) throw new Error(`附近没有可采的 ${item}`);
       if (!await this.go(t.x, t.z, { r: 2.1, ms: 40000 }) && (await this.one(t.id))?.d > 3.2) { skip.add(t.id); continue; }
-      if (o.tool !== false) await this.wield(TOOL[item]); await this.face(t.x, t.z, t.y + 0.6); await this.grab(); let moved = 0;
+      await this.wield(null); await this.face(t.x, t.z, t.y + 0.6); await this.grab(); let moved = 0;
       await this.hold(16000, async () => { const e = await this.one(t.id); if (!e || (e.hpp ?? 1) <= 0) return true; if (e.d > 3.6 && ++moved > 2) return true; return false; });
       await sleep(500); await this.sweep(item);
     }
@@ -45,6 +44,9 @@ export class Solo extends Rover {
   }
   /** 从快捷栏拿起某类物品（id 前缀）；null 或没有则空手 */
   async wield(pre) { const s = await this.me(), i = pre ? s.hot.findIndex(x => x?.startsWith(pre) && s.bag[x]) : -1; if (i === s.sel) return i >= 0; await this.key(`Digit${(i < 0 ? s.sel : i) + 1}`); await sleep(120); return i >= 0; }
+  /** 攻击键此刻写着做什么（图标与按下去的结果同源） */
+  act() { return this.ev(() => { const a = window.__app.ctl.hud.act.value, el = document.querySelector('.act'); return { do: a.do, id: a.id, label: a.label, note: a.note, stuck: !!a.stuck, icon: el?.dataset.do }; }); }
+  kit() { return this.ev(() => ({ ...window.__app.store.profile.value.kit })); }
   /** 把散落在身边的掉落捡起来 */
   async sweep(item, r = 9) { for (let i = 0; i < 4; i++) { const [d] = await this.near({ k: 'drop', item, r }); if (!d) return; await this.go(d.x, d.z, { r: 0.7, ms: 5000, run: false }); await sleep(250); } }
   /** 在制作面板里做：name=配方名（缺省用面板自己停下的那项，即指引选好的），times=点几次 */
@@ -147,10 +149,13 @@ export const CH = {
     await g.look(260, 0); await sleep(400); await g.look(-120, 40); for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) { await g.down(k); await sleep(450); await g.up(k); } await g.key('Space'); await sleep(900); await g.key('ShiftLeft'); await sleep(900); await g.key('KeyF'); await sleep(400); return (await g.how(/树.*左键/, '拾取木材')).how;   /* 会走会看了，改说怎么采 */
   },
   async 问路(g) { const [n] = await g.near({ k: 'npc', r: 60 }); if (!n) throw new Error('出生点没有引路人'); await g.use(n.id); await g.until(() => window.__app.ui.current === 'dialog', null, 5000, '对话'); await g.shot('dialog'); await g.close(); await g.grab(); return n.name; },
-  async 徒手采集(g) { const t = Date.now(); await g.gather('wood', 10, { tool: false }); const c = await g.how(/岚石/, '拾取石料'); if (!c.goals[0].ok || c.goals[0].num !== '10/10') throw new Error('木材采够了没打勾'); await g.gather('stone', 6, { tool: false }); await g.how(/草/, '割取草纤维'); await g.gather('fiber', 8, { tool: false }); await g.done('m01'); return `${((Date.now() - t) / 1000).toFixed(0)} 秒`; },
+  async 徒手采集(g) { const t = Date.now(); await g.gather('wood', 10); const c = await g.how(/岚石/, '拾取石料'); if (!c.goals[0].ok || c.goals[0].num !== '10/10') throw new Error('木材采够了没打勾'); await g.gather('stone', 6); await g.how(/草/, '割取草纤维'); await g.gather('fiber', 8); await g.done('m01'); return `${((Date.now() - t) / 1000).toFixed(0)} 秒`; },
   async 斧凿(g) {
-    for (const [i, n] of [['wood', 13], ['stone', 9], ['fiber', 6]]) await g.gather(i, n, { tool: false }); await g.craft('石斧'); await g.craft('石镐'); if (!await g.count('axe1') || !await g.count('pick1')) throw new Error('斧镐没有到手');
-    const hot = (await g.me()).hot; if (!hot.includes('axe1') || !hot.includes('pick1')) throw new Error('工具没有自动放进快捷栏'); await g.gather('wood', 14); await g.gather('stone', 8); await g.build('工作台'); await g.done('m02'); await g.shot('workbench');
+    for (const [i, n] of [['wood', 13], ['stone', 9], ['fiber', 6]]) await g.gather(i, n); await g.craft('石斧'); await g.craft('石镐'); const k = await g.kit(), m = await g.me(); if (k.axe !== 1 || k.pick !== 1) throw new Error('斧镐没有记到身上：' + JSON.stringify(k));
+    if (m.bag.axe1 || m.bag.pick1 || m.hot.some(x => /^(axe|pick)/.test(x ?? ''))) throw new Error('工具还占着行囊或快捷栏'); if (!await g.sawToast('得到石斧', 1000)) throw new Error('没有说得到石斧怎么用');
+    /* 做过的写着「已拥有」，不让再做 */ await g.panel('KeyC', 'craft'); await g.p.locator('.p-craft .rec', { hasText: '石斧' }).first().click(); if (!await g.p.locator('.p-craft').getByRole('button', { name: '已拥有', exact: true }).isDisabled()) throw new Error('石斧还能重复做'); await g.shot('owned'); await g.close(); await g.grab();
+    /* 站到树前，攻击键自己变成斧子；挥一下手里就是斧子，停手换回来 */ const [t] = (await g.near({ k: 'node', def: DROPS.wood, r: 120 })).filter(e => (e.hpp ?? 1) > 0); await g.go(t.x, t.z, { r: 2.1 }); await g.face(t.x, t.z, t.y + 0.6); await sleep(300); const a = await g.act(); if (a.do !== 'axe' || a.icon !== 'axe') throw new Error('对着树攻击键没变成斧：' + JSON.stringify(a)); await g.hold(700); const hold = () => g.ev(() => window.__app.store.ents.get(window.__app.store.you)?.v.hold); if (await hold() !== 'axe1') throw new Error('手里没换成斧子：' + await hold()); await g.shot('axe'); if (!await g.until(() => !window.__app.store.ents.get(window.__app.store.you)?.v.hold, null, 3000)) throw new Error('停手后没把斧子收起来');
+    await g.gather('wood', 14); await g.gather('stone', 8); await g.build('工作台'); await g.done('m02'); await g.shot('workbench');
   },
   async 第一契(g) { const r = await g.bond({ lv: 3 }); await g.done('m03'); return r; },
   async 幻化成兵(g) {
@@ -172,21 +177,25 @@ export const CH = {
     const r = await g.bond({ lv: 5, at: 0.45, sp: ['leafox', 'galehawk', 'mossbun', 'pebblehog'] }); const u = (await g.me()).beasts.at(-1).uid; await g.equip('f1', u); await g.close(); await g.grab(); await g.done('m07'); await g.until(u => [...window.__app.store.ents.values()].some(e => e.v.k === 'beast' && e.v.owner === window.__app.store.you), null, 6000, '随行灵兽现身'); await g.shot('follow'); return r;
   },
   async 一畦灵田(g) {
-    /* 下雨会替你浇好，提示直接跳到等长熟：放晴才走得到浇水那步 */ await g.cheat('weather clear', 'kill 40'); await g.home(); await g.gather('fiber', 6); await g.gather('clay', 5); await g.craft('石锄'); await g.craft('陶水壶'); const hot = (await g.me()).hot; if (!hot.includes('hoe1') || !hot.includes('can1')) throw new Error('锄与壶没有进快捷栏：' + hot); /* 岩系幻技会顺手翻开地：已有空畦就该直接教播种 */ const row = (await g.how((await g.near({ k: 'plot', r: 58 })).some(p => !p.def) ? /播/ : /翻地/, '收获作物')).goals.find(x => x.now); if (row.num !== '0/4') throw new Error('种田目标写的是 ' + JSON.stringify(row));
-    // 找一块草地，锄出两排，再一格格播种、浇水
-    const [x, z] = (await g.flat()).map(v => Math.floor(v) + 0.5), h = (x, z) => g.ev(([x, z]) => window.__app.store.info.terrain.height(x, z), [x, z]); await g.go(x, z - 1.6, { r: 0.8 }); { /* 没走到位就会锄在土路上 */ const m = await g.me(); if (Math.hypot(m.x - x, m.z - z + 1.6) > 1) { await g.cheat(`tp ${x} ${z - 1.6}`); await sleep(800); } } await g.wield('hoe1'); const n0 = (await g.near({ k: 'plot', r: 12 })).length;
-    for (const [i, j] of [[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) { await g.aimPt(x + i, await h(x + i, z + j), z + j); const n = (await g.near({ k: 'plot', r: 12 })).length; await g.hold(2500, async () => (await g.near({ k: 'plot', r: 12 })).length > n); } await g.shot('till');
-    const plots = (await g.near({ k: 'plot', r: 8 })).filter(p => !p.def); if (plots.length < 5) throw new Error(`只开出 ${plots.length} 格地`); await sleep(400); await g.how(/播/, '收获作物'); await g.shot('seed-guide'); let seed = (await g.me()).hot.filter(i => i?.startsWith('seed_')).pop();
-    if (!seed || await g.count(seed) < 4) {   // 快捷栏里没有够种一垄的：照指引开行囊，停在哪样就双击哪样
+    /* 下雨会替你浇好，提示直接跳到等长熟：放晴才走得到浇水那步 */ await g.cheat('weather clear', 'kill 40'); await g.home(); await g.gather('fiber', 6); await g.gather('clay', 5); await g.craft('石锄'); await g.craft('陶水壶'); const kit = await g.kit(); if (kit.hoe !== 1 || kit.can !== 1) throw new Error('锄与壶没有记到身上：' + JSON.stringify(kit)); /* 岩系幻技会顺手翻开地：已有空畦就该直接教播种 */ const row = (await g.how((await g.near({ k: 'plot', r: 58 })).some(p => !p.def) ? /播/ : /翻地/, '收获作物')).goals.find(x => x.now); if (row.num !== '0/4') throw new Error('种田目标写的是 ' + JSON.stringify(row));
+    // 找一块草地，拿着种子一格格来：按一下翻地，再按一下播种；苗缺水时还是按它，自动换水壶。全程不用切换工具
+    const [x, z] = (await g.flat()).map(v => Math.floor(v) + 0.5), h = (x, z) => g.ev(([x, z]) => window.__app.store.info.terrain.height(x, z), [x, z]); await g.go(x, z - 1.6, { r: 0.8 }); { /* 没走到位就会锄在土路上 */ const m = await g.me(); if (Math.hypot(m.x - x, m.z - z + 1.6) > 1) { await g.cheat(`tp ${x} ${z - 1.6}`); await sleep(800); } }
+    let seed = (await g.me()).hot.filter(i => i?.startsWith('seed_')).pop(); if (!seed || await g.count(seed) < 4) {   // 快捷栏里没有够种一垄的：照指引开行囊，停在哪样就双击哪样
       await g.panel('Tab', 'bag'); await g.shot('bag-seed'); await g.p.locator('.p-bag .grid .slot.sel').first().dblclick({ timeout: 4000 }); await sleep(500); await g.close(); await g.grab(); const s = await g.me(); seed = s.hot[s.sel]; if (!seed?.startsWith('seed_')) throw new Error('没拿到种子：' + seed);
-    } if ((await g.me()).hot[(await g.me()).sel] !== seed) await g.wield(seed); const some = plots.slice(0, 6);
-    for (const p of some) { await g.go(p.x, p.z, { r: 1.7, ms: 6000, run: false }); await g.face(p.x, p.z, p.y); await g.hold(420); } await g.how(/浇水/, '收获作物'); await g.shot('sow'); await g.wield('can1'); let thirsty = some; for (let i = 0; i < 3 && thirsty.length; i++) { for (const p of thirsty) { await g.go(p.x, p.z, { r: 1.7, ms: 6000, run: false }); await (i ? g.aimPt(p.x, p.y, p.z) : g.face(p.x, p.z, p.y)); await g.hold(900); } /* 漏浇的那块还标着「浇水」，照着再补 */ await sleep(400); thirsty = (await g.near({ k: 'plot', r: 12 })).filter(p => p.def && !(p.data?.w >= 0.25)); }
-    await g.how(/等它长熟/, '收获作物'); await g.shot('water'); const n = (await g.near({ k: 'plot', r: 12 })).filter(p => p.def); if (n.length < 4) throw new Error(`只种下 ${n.length} 格`); return `种下 ${n.length} 格 ${n[0].def}，浇透 ${n.filter(p => p.data?.w > 0.4).length} 格`;
+    }
+    /* 没拿种子时对着空地按攻击不会误翻草地 */ await g.wield(null); await g.aimPt(x, await h(x, z), z); await sleep(250); if ((await g.act()).do === 'hoe') throw new Error('空着手也想翻地'); const all = () => g.near({ k: 'plot', r: 12 }), n0 = (await all()).length; await g.wield(seed); const steps = [];
+    for (const [i, j] of [[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) {
+      const X = x + i, Z = z + j, Y = await h(X, Z), at = async () => (await all()).find(p => Math.hypot(p.x - X, p.z - Z) < 0.7); await g.aimPt(X, Y, Z); await sleep(200);
+      for (let k = 0; k < 6 && !(await at())?.def; k++) { const a = await g.act(); if (steps.at(-1) !== a.do) steps.push(a.do); await g.hold(160); await sleep(620); if (!k && !i && !j) await g.shot('till'); if (k === 2) { const p = await at(); if (p) await g.aimPt(p.x, p.y, p.z); } }
+    }
+    const some = (await all()).filter(p => p.def); if (some.length < 4 || some.length + n0 < 5) throw new Error(`只种下 ${some.length} 格，按键依次是 ${steps}`); if (!/hoe,sow/.test(steps.join())) throw new Error('不是先翻地再播种：' + steps); /* 旁边有水或路过一阵雨，苗可能已经湿透：那就该直接说等着 */ const wet = (await all()).filter(p => p.def).every(p => p.data?.w >= 0.25); await g.how(wet ? /浇水|等它长熟/ : /浇水/, '收获作物'); await g.shot('sow');
+    /* 手里还拿着种子，对着缺水的苗按攻击＝浇水 */ const dry = async () => (await all()).filter(p => p.def && !(p.data?.w >= 0.25)); let thirsty = await dry(); if (!thirsty.length && !steps.includes('can') && !wet) throw new Error('苗湿了，却没见换过水壶'); /* 按着种的时候已经顺手浇过的不算 */ for (let i = 0; i < 4 && thirsty.length; i++) { for (const p of thirsty) { if (!(await dry()).some(q => q.id === p.id)) continue; await g.go(p.x, p.z, { r: 1.7, ms: 6000, run: false }); await (i ? g.aimPt(p.x, p.y, p.z) : g.face(p.x, p.z, p.y)); /* 机器慢时镜头转过去、判断换过来要多等几帧；一直说要翻地才算错 */ let a; for (let k = 0; k < 8; k++) { await sleep(150); a = await g.act(); if (a.do !== 'hoe') break; } if (a.do === 'hoe') { const m = await g.me(), q = (await all()).find(o => o.id === p.id); throw new Error(`对着苗却要翻地：第 ${i} 轮，苗 ${p.x},${p.z} 水分 ${q?.data?.w}，人 ${m.x.toFixed(1)},${m.z.toFixed(1)}，判断 ${JSON.stringify(a)}，田 ${JSON.stringify((await all()).map(o => [o.x, o.z, o.def ? 1 : 0, +(o.data?.w ?? 0).toFixed(2)]))}`); } await g.hold(900); } /* 漏浇的那块还标着「浇水」，照着再补 */ await sleep(400); thirsty = await dry(); }
+    await g.how(/等它长熟/, '收获作物'); await g.shot('water'); const n = (await all()).filter(p => p.def); if (n.length < 4) throw new Error(`只种下 ${n.length} 格`); return `按键依次 ${[...new Set(steps)]}，种下 ${n.length} 格 ${n[0].def}，浇透 ${n.filter(p => p.data?.w > 0.4).length} 格`;
   },
   async 收成(g) {   // 快进：等三分钟太久；一天内的水分不够长熟，干了就再浇一遍
     const ripe = () => g.ev(() => [...window.__app.store.ents.values()].filter(e => e.v.k === 'plot' && e.v.def && (e.v.data?.g ?? 0) >= 1).length);
-    for (let i = 0; i < 8 && await ripe() < 4; i++) { await g.cheat('skip 120'); await sleep(500); await g.wield('can1'); for (const p of await g.ev(() => [...window.__app.store.ents.values()].filter(e => e.v.k === 'plot' && e.v.def && (e.v.data?.g ?? 0) < 1 && (e.v.data?.w ?? 0) < 0.25).map(e => ({ x: e.x, y: e.y, z: e.z })))) { await g.go(p.x, p.z, { r: 1.7, ms: 6000, run: false }); await g.face(p.x, p.z, p.y); await g.hold(900); } }
-    if (await ripe() < 4) throw new Error('没长熟'); await g.how(/收割/, '收获作物'); await g.shot('ripe'); const l = await g.near({ k: 'plot', r: 30 }); for (const p of l) { if ((await g.me()).done.includes('m08')) break; const e = await g.one(p.id); if (!e?.def) continue; await g.use(p.id, { r: 1.6, ms: 8000 }); await sleep(500); } await g.done('m08'); return `${l[0]?.def ?? '作物'}`;
+    for (let i = 0; i < 8 && await ripe() < 4; i++) { await g.cheat('skip 120'); await sleep(500); await g.wield(null); for (const p of await g.ev(() => [...window.__app.store.ents.values()].filter(e => e.v.k === 'plot' && e.v.def && (e.v.data?.g ?? 0) < 1 && (e.v.data?.w ?? 0) < 0.25).map(e => ({ x: e.x, y: e.y, z: e.z })))) { await g.go(p.x, p.z, { r: 1.7, ms: 6000, run: false }); await g.face(p.x, p.z, p.y); await g.hold(900); } }
+    if (await ripe() < 4) throw new Error('没长熟'); await g.how(/收割/, '收获作物'); await g.shot('ripe'); const l = await g.near({ k: 'plot', r: 30 }); let i = 0; for (const p of l) { if ((await g.me()).done.includes('m08')) break; const e = await g.one(p.id); if (!e?.def) continue; if (i++ % 2) await g.use(p.id, { r: 1.6, ms: 8000 }); else { /* 熟了的对着它按攻击就收 */ await g.go(p.x, p.z, { r: 1.5, ms: 8000, run: false }); await g.aimPt(p.x, p.y + 0.2, p.z); await sleep(200); const a = await g.act(); if (a.label !== '收割') throw new Error('对着熟了的庄稼攻击键写的是 ' + JSON.stringify(a)); await g.hold(500); } await sleep(500); } await g.done('m08'); return `${l[0]?.def ?? '作物'}`;
   },
   async 营造小屋(g) {   // 备料是作弊给的（木料、草、门上的木板与麻绳），摆放全是真实操作
     await g.cheat('give wood 90', 'give fiber 40', 'give plank 1', 'give rope 1', 'give fiber 14'); const [x, z] = await g.flat(3, 0.9), cx = Math.round(x / 2) * 2, cz = Math.round(z / 2) * 2; await g.go(cx, cz - 5, { r: 1 }); const y = await g.ev(([x, z]) => window.__app.store.info.terrain.height(x, z), [cx, cz]);

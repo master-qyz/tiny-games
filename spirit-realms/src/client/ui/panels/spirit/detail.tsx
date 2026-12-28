@@ -14,6 +14,7 @@ import { choose, pinned, sel, type Model } from './model';
 import { color, paint, ROLE } from './ring';
 import { Delta, ElDot, Head, n1, pct, Seal } from './shell';
 import { KIND } from './names';
+import { ToolSoul } from '../../toolkit';
 
 const mul = (v: number) => '×' + (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
 /** 生活作用量按「徒手一击」折算，分档显示 */
@@ -64,7 +65,7 @@ function Active({ m, s, b }: { m: Model; s: ActiveSlot; b: BeastInst }) {
     {(re.length > 0 || hard.length > 0 || k.hpCost || k.refund || k.ramp || k.prism) && <p class="d-extra">{re.map(r => <span key={r.id} style={{ color: inkTint(r.color) }} {...tipProps(() => <div><h4 style={{ color: inkTint(r.color) }}>{r.name}</h4>{r.desc}<div class="good">{r.life}</div></div>)}>自成反应「{r.name}」</span>)}{hard.length > 0 && <span>附带 {hard.map(x => STATUS_NAME[x]).join('、')}</span>}{k.ramp && <span>连施递增，至多 {k.ramp.max} 层</span>}{k.refund ? <span>{pct(k.refund)} 返还</span> : null}{k.prism && <span>元素轮转</span>}{k.hpCost ? <span class="bad">耗 {pct(k.hpCost)} 生命</span> : null}</p>}
     <Head>此式由来</Head><p>{F.skill.name} · 此形态的本来招式，{k.lines.length} 处加持</p>
     <Head right={rank < 3 ? `熟练 ${Math.floor(b.mastery)} / ${MASTERY_NEED[rank]}` : '已臻化境'}>觉醒</Head><Awaken b={b} s={s} />
-    <Head>随身之利</Head><p class="d-stat">{describeStats(F.stats)}{F.passive && <><br />{F.passive.desc}</>}</p><p class="mute d-lore">{F.desc}</p>
+    <Head>随身之利</Head><p class="d-stat">{describeStats(F.stats)}{F.passive && <><br />{F.passive.desc}</>}</p>{s === 'weapon' && <ToolSoul b={b} />}<p class="mute d-lore">{F.desc}</p>
   </>;
 }
 export function Awaken({ b, s }: { b: BeastInst; s: ActiveSlot }) {

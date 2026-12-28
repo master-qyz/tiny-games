@@ -18,16 +18,17 @@ import { SpiritNav } from './spirit/info';
 import { Ring, type Layout } from './spirit/ring';
 import { Roster } from './spirit/roster';
 import { Guide } from './spirit/guide';
+import { fresh, look, shown } from '../hud/unlock';
 import './array.css';
 
-type P = { app: App; data?: { slot?: LoadoutSlot; uid?: string; /** 由图鉴点名的一组灵兽 */ focus?: { name: string; uids: string[] } }; id?: number; close: () => void };
+type P = { app: App; data?: { slot?: LoadoutSlot; /** 停到 slot 之余直接亮出可放的灵兽 */ pick?: boolean; uid?: string; /** 由图鉴点名的一组灵兽 */ focus?: { name: string; uids: string[] } }; id?: number; close: () => void };
 const NONE: Loadout = {};
 export function ArrayPanel({ app, data, close }: P) {
   const s = app.store, prof = s.profile.value, beasts = s.beasts.value, i = prof?.preset ?? 0, lo = s.presets.value[i] ?? NONE, slots = s.loadout.value?.slots ?? ['weapon', 'f1'], lv = prof?.lv ?? 1, tech = s.progress.value.tech, realm = !!s.realm.value, [adv, setAdv] = useState(false);
   useLayoutEffect(() => {
     if (!slots.includes(sel.value)) sel.value = 'weapon';
     if (data?.focus) focusBeasts(data.focus);
-    else if (data?.slot) sel.value = data.slot;
+    else if (data?.slot) choose(data.slot, !!data.pick && slots.includes(data.slot) && !lo[data.slot]);
     else if (data?.uid) {
       const at = slotOf(lo,data.uid), b = beasts.find(x => x.uid === data.uid), d = b && getSpecies(b.sp);
       if (at) sel.value = at;
@@ -36,7 +37,8 @@ export function ArrayPanel({ app, data, close }: P) {
         focusBeasts({ name:b.nick || d.name, uids:[b.uid] });
       }
     }
-    return () => { choose(sel.value); drag.value = null; };
+    shown.value = fresh.peek(); look();   // 看过了：主界面的红点就此撤下，面板里给这几处标「新」
+    return () => { choose(sel.value); drag.value = null; shown.value = []; };
   }, []);
   const by = useMemo(() => new Map(beasts.map(b => [b.uid, b])), [beasts]), dg = drag.value, h = pinned.value ?? hover.value, t = dg ? (dg.over && slots.includes(dg.over) ? { slot: dg.over, uid: dg.uid } : null) : h && slots.includes(sel.value) ? { slot: sel.value, uid: h } : null;
   const b0 = t && by.get(t.uid), plan = t && b0 && lo[t.slot] !== t.uid && !unfit(b0) ? t : null, nlo = useMemo(() => plan ? placeIn(lo, plan.slot, plan.uid) : lo, [lo, plan?.slot, plan?.uid]);

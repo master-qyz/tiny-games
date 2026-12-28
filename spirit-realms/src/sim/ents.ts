@@ -92,6 +92,7 @@ export interface CastCtx {
   nested?: boolean;                  // 处于 onHit/onEnd/release/proc 内：op 默认作用点变为 origin
   chain?: Proc[];                    // 本条连锁上已触发过的 proc（同一 proc 不会自我递归）
   prism?: Element;                   // 轮换元素：覆盖一切 payload/op 元素
+  idle?: boolean;                    // 普攻及其引出的一切：只打架，不砍树采矿、不收割翻地（机关与浇灌催熟之类照旧）
   fac?: boolean;                     // 设施（灵枢柱）施放：无施法者但视为玩家方
   /** 采集产物的去向：设施等无主来源可接管（不传则掉在地上） */
   sink?: (s: ItemStack) => void;

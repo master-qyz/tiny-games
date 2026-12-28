@@ -1,5 +1,5 @@
 /**
- * 全屏与防放大：真实浏览器里走一遍。用法：node tests/e2e/full.mjs [电脑] [安卓] [苹果] [放大]（缺省全跑，互相独立、并行）
+ * 全屏与防放大、角色界面：真实浏览器里走一遍。用法：node tests/e2e/full.mjs [电脑] [安卓] [苹果] [放大] [角色] [角色触屏]（缺省全跑，互相独立、并行）
  * 无头浏览器没有地址栏，能核对的是全屏状态、按键去向与点按结果；iPhone / iPad 用伪装的浏览器标识核对说明与进度携带。
  */
 import { mkdirSync } from 'node:fs';
@@ -20,7 +20,7 @@ part('电脑', { w: 800, h: 480 }, async g => {
 });
 part('安卓', { w: 844, h: 390, touch: true }, async g => {
   const p = g.p; await g.step('标题按钮', async () => { await p.locator('.fsb').tap(); await toFs(g, true, '进'); await sleep(500); await p.locator('.fsb').tap(); await toFs(g, false, '退'); });
-  await g.begin('安卓'); await sleep(800); await g.shot('局内');
+  await g.begin('安卓'); await sleep(800); await g.shot('局内'); /* 下面几步拿快捷格当靶子点，换成八格 */ await g.ev(() => { window.__app.settings.quick.value = window.__app.settings.fan.value = false; }); await sleep(300);
   await g.step('小地图旁的按钮进全屏后收起', async () => { await p.locator('.h-tr .fs').tap(); await toFs(g, true, '进'); await sleep(400); ok(!await p.locator('.h-tr .fs').count(), '按钮还在'); ok(!await panel(g), '误开面板'); await g.shot('局内全屏'); });
   await g.step('小地图仍能点开舆图', async () => { await p.locator('.mini button').first().tap(); await g.until(() => window.__app.ui.current === 'map', null, 3000, '舆图'); await g.ev(() => window.__app.ui.close()); await sleep(500); });
   const c = await g.ctx.newCDPSession(p), T = (type, pts) => c.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) }), at = async s => { const r = await p.locator(s).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
@@ -38,17 +38,71 @@ part('安卓', { w: 844, h: 390, touch: true }, async g => {
   await g.step('手势退出全屏会打开菜单', async () => { await g.ev(() => document.exitFullscreen()); await toFs(g, false, '退'); await sleep(400); ok(await panel(g) === 'menu', '没开菜单'); await g.shot('菜单'); });
 });
 part('放大', { w: 844, h: 390, touch: true }, async g => {
-  const p = g.p, c = await g.ctx.newCDPSession(p); await g.begin('放大'); await sleep(600);
+  const p = g.p, c = await g.ctx.newCDPSession(p); await g.begin('放大'); await g.ev(() => { window.__app.settings.quick.value = window.__app.settings.fan.value = false; }); await sleep(600);
   await g.step('页面被放大时画面与点按都不走样，松手后着手还原', async () => {
     await g.ev(() => { document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1'; }); await sleep(200); const cell = await p.locator('.hb').nth(1).boundingBox(); for (let i = 0; i < 20 && await g.ev(() => visualViewport.scale) < 1.5; i++) { await c.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.8 }); await sleep(300); }   /* 改写的 viewport 生效前，放大会被忽略 */ await g.until(() => visualViewport.scale > 1.5 && document.getElementById('game').style.transform, null, 5000, '放大后的补偿').catch(() => {}); await sleep(100);
     const z = await g.ev(() => ({ s: visualViewport.scale, t: document.getElementById('game').style.transform, q: document.getElementById('game').getBoundingClientRect().width * visualViewport.scale })); ok(z.s > 1.5, '没放大成 ' + z.s); ok(z.t && Math.abs(z.q - 844) < 3, '没补偿 ' + JSON.stringify(z)); await g.shot('放大时');
     // 按画面上的位置点：调试协议的坐标会再乘放大倍数，先除掉
     const T = (type, x, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x: x / z.s, y: y / z.s, id: 1 }] }), tap = async (x, y) => { await T('touchStart', x, y); await sleep(50); await T('touchEnd', x, y); await sleep(250); };
     await g.ev(() => { window.__hit = null; document.querySelector('.tl').addEventListener('pointerdown', e => { window.__hit = [e.clientX, e.clientY]; }, { once: true }); window.__meta = []; new MutationObserver(() => window.__meta.push(document.querySelector('meta[name=viewport]').content)).observe(document.querySelector('meta[name=viewport]'), { attributes: true }); }); await tap(430, 120); const hit = await g.ev(() => window.__hit); ok(hit && Math.hypot(hit[0] - 430, hit[1] - 120) < 3, '坐标没换算 ' + hit);
-    const sel = (await g.me()).sel; await tap(cell.x + cell.width / 2, cell.y + cell.height / 2); ok((await g.me()).sel !== sel, '放大时点不中快捷栏'); const w = await g.ev(() => window.__meta); ok(w.length >= 2 && /maximum-scale=1\.001/.test(w[0]) && /user-scalable=no/.test(w.at(-1)), '松手后没有改写 viewport ' + JSON.stringify(w));
+    const sel = (await g.me()).sel; let hitCell = false;
+    /* 上一下松手后页面会着手还原，恰好在还原途中点下去会落空：已经还原了就重新放大再点 */
+    for (let n = 0; n < 5 && !hitCell; n++) {
+      for (let i = 0; i < 12 && !await g.ev(() => visualViewport.scale > 1.5 && !!document.getElementById('game').style.transform); i++) { await g.ev(() => { document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1'; }); await c.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.8 }); await sleep(300); }
+      await tap(cell.x + cell.width / 2, cell.y + cell.height / 2); hitCell = (await g.me()).sel !== sel; if (!hitCell) await sleep(700);
+    }
+    ok(hitCell, '放大时点不中快捷栏'); const w = await g.ev(() => window.__meta); ok(w.length >= 2 && /maximum-scale=1\.001/.test(w[0]) && w.some(x => /user-scalable=no/.test(x)), '松手后没有改写 viewport ' + JSON.stringify(w));
     await c.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 }); await g.until(() => visualViewport.scale < 1.02 && !document.getElementById('game').style.transform, null, 5000, '撤掉补偿').catch(() => {}); const e = await g.ev(() => [visualViewport.scale, document.getElementById('game').style.transform]); ok(e[0] < 1.02 && !e[1], '补偿没撤 ' + e);   // 无头浏览器被强制放大后不理会改写的 viewport，还原这一下只能代劳
     return `放大 ${z.s.toFixed(1)} 倍时照常可玩`;
   });
+});
+// ── 角色界面 ──
+/** 借三维库自带的观测口收下页面里每一台渲染器，好核对关闭后资源有没有还回去 */
+const watchGl = () => { const t = window.__THREE_DEVTOOLS__ = new EventTarget(); window.__gl = []; t.addEventListener('observe', e => { if (e.detail?.isWebGLRenderer) window.__gl.push(e.detail); }); };
+const roleUp = g => g.until(() => window.__app.ui.current === 'role' && document.querySelector('.p-role .rl-man canvas') && document.querySelector('.rl-t b'), null, 15000, '角色界面');
+/** 面板上六个大数与模拟层送来的数逐项对照；生命与血条同口径 */
+const roleSame = async g => {
+  const r = await g.ev(() => { const s = window.__app.store, st = s.sheet.value.stats, v = s.vit.value, ui = Object.fromEntries([...document.querySelectorAll('.rl-t')].map(e => [e.dataset.k, +e.querySelector('b').textContent])); return { ui, sim: { hp: v.maxHp, atk: Math.round(st.atk), def: Math.round(st.def), spi: Math.round(st.spi), sp: v.maxSp, stamina: v.maxSt } }; });
+  for (const k in r.sim) ok(r.ui[k] === r.sim[k], `${k} 面板 ${r.ui[k]}，模拟层 ${r.sim[k]}`); return r.ui;
+};
+/** 逐项点开（缺省为眼前这一页全部），来源各条相加要正好等于标题上的总数。界面在微任务里更新，整页一口气点完，不必等画面 */
+const roleSum = async (g, ...ks) => {
+  const l = await g.ev(async ks => { const out = []; for (const k of ks.length ? ks : new Set([...document.querySelectorAll('.p-role [data-k]')].map(e => e.dataset.k))) { document.querySelector(`.p-role [data-k="${k}"]`).click(); for (let i = 0; i < 6; i++) await null; const num = t => /不足/.test(t) ? 0 : Math.round(parseFloat(t.replace('−', '-')) * 10); out.push({ k, name: document.querySelector('.rl-src h2').textContent, own: document.querySelector(`.p-role [data-k="${k}"] b`).textContent, all: num(document.querySelector('.rl-src header>b').textContent), l: [...document.querySelectorAll('.rl-src li>b')].map(e => num(e.firstChild.textContent)), n: [...document.querySelectorAll('.rl-src li>span')].map(e => e.innerText.replace(/\n+/g, ' ')) }); } return out; }, ks);
+  for (const r of l) ok(r.l.reduce((a, b) => a + b, 0) === r.all && (r.own === '—' ? !r.l.length : Math.round(parseFloat(r.own.replace('−', '-')) * 10) === r.all), `${r.name} 写着 ${r.own}，总数 ${r.all / 10}，各条 ${r.l.map(x => x / 10).join(' ')}`); return l;
+};
+const ALL = 46;   // 属性键全数，见 types.ts 的 StatKey
+part('角色', { w: 1280, h: 720, init: watchGl }, async g => {
+  const p = g.p, gl = () => g.ev(() => { const r = window.__role; return { geo: r.info.memory.geometries, tex: r.info.memory.textures, frame: r.info.render.frame, on: r.domElement.isConnected }; }), click = k => p.locator(k).first().click();
+  await g.begin('角色'); await g.cheat('god', 'lv 30', 'beast leafox 20', 'beast cindercub 26 shiny', 'beast pebblehog 22', 'beast galehawk 21', 'beast mossbun 18', 'give honeycake 1'); await sleep(400);
+  const uid = sp => g.ev(sp => window.__app.store.beasts.value.find(b => b.sp === sp)?.uid, sp), put = async (slot, sp) => { const u = await uid(sp); await g.ev(([slot, uid]) => window.__app.send({ c: 'loadout', slot, uid }), [slot, u]); await g.until(([s, u]) => { const S = window.__app.store; return S.presets.value[S.profile.value.preset]?.[s] === u; }, [slot, u], 6000, sp + '上阵'); await sleep(400); };
+  await put('weapon', 'leafox'); await put('armor', 'pebblehog'); await put('wing', 'galehawk'); await put('f1', 'mossbun');
+  await g.step('点左上头像打开，I 键开关，功能按钮里也有', async () => {
+    await click('.hud .face'); await roleUp(g); await g.ev(() => { window.__role = window.__gl.find(r => r.domElement.closest('.rl-man')); }); await g.key('Escape'); await g.until(() => !window.__app.ui.current, null, 5000, 'Esc 关闭');
+    await g.key('KeyI'); await roleUp(g); await g.key('KeyI'); await g.until(() => !window.__app.ui.current, null, 5000, '再按 I 关闭'); await click('.dock button[aria-label="角色"]'); await roleUp(g);
+  });
+  let was; await g.step('六项主属性与模拟层一致', async () => { was = await roleSame(g); return JSON.stringify(was); });
+  await g.step('每一项的来源相加都等于总数', async () => {
+    const seen = new Set(); for (const t of ['灵装', '战斗', '生存', '生活']) { await click(`.rl-tabs button:has-text("${t}")`); await sleep(150); if (await p.locator('.rl-more').count()) { await click('.rl-more'); await sleep(100); } for (const r of await roleSum(g)) seen.add(r.k); }
+    const kinds = (await roleSum(g, 'atk'))[0].n; ok(kinds.some(t => t.includes('30 级')) && kinds.some(t => t.includes('青叶狐') && t.includes('兵位')), '攻击的来源里没有等级或兵位灵兽 ' + kinds.join('；')); ok(seen.size === ALL, `该有 ${ALL} 项，只见 ${seen.size} 项`); await g.shot('角色'); return seen.size + ' 项';
+  });
+  await g.step('料理进当前效果，捕捉率跟着涨，来源里写明是料理', async () => {
+    const cap = () => g.ev(() => window.__app.store.sheet.value.stats.mods.capture ?? 0), a = await cap(); await g.ev(() => { const a = window.__app, i = a.store.bag.value.findIndex(x => x?.id === 'honeycake'); a.send({ c: 'useItem', slot: i, aim: { x: 0, y: 0, z: 0, rot: 0, pitch: 0 } }); }); await g.until(a => (window.__app.store.sheet.value.stats.mods.capture ?? 0) > a + 0.05, a, 6000, '吃下蜜糕'); await sleep(200);
+    const [r] = await roleSum(g, 'capture'); ok(r.n.some(t => t.includes('料理')), '来源里没有料理 ' + r.n.join('；')); await click('.rl-tabs button:has-text("灵装")'); await p.locator('.rl-fx', { hasText: '甜香引兽' }).waitFor({ timeout: 4000 });
+  });
+  await g.step('换一只兵位灵兽，数值与来源立刻跟着变', async () => {
+    const dps = () => g.ev(() => document.querySelector('.rl-g[data-slot=weapon]').innerText), d0 = await dps(); await put('weapon', 'cindercub'); const now = await roleSame(g), [r] = await roleSum(g, 'atk'); ok(now.atk !== was.atk && now.hp !== was.hp, '攻击或生命没变'); ok(r.n.some(t => t.includes('烬尾狸') && t.includes('兵位')) && !r.n.some(t => t.includes('青叶狐')), '来源没换 ' + r.n.join('；')); ok(await dps() !== d0, '灵装卡没换'); return `攻击 ${was.atk}→${now.atk}，生命 ${was.hp}→${now.hp}`;
+  });
+  await g.step('关闭后画布撤下、不再绘制，反复开关显存不涨', async () => {
+    const seen = []; for (let i = 0; i < 4; i++) { if (await panel(g) !== 'role') { await g.ev(() => window.__app.ui.open('role')); await roleUp(g); } const f = (await gl()).frame; await g.until(f => window.__role.info.render.frame > f + 2, f, 15000, '立绘在画'); const on = await gl(); await g.ev(() => window.__app.ui.close()); await g.until(() => !document.querySelector('.p-role') && !window.__role.domElement.isConnected, null, 8000, '画布撤下'); await sleep(400); const a = await gl(); await sleep(500); const b = await gl(); ok(a.frame === b.frame, '关了还在画'); ok(b.geo < on.geo, `几何体没还 ${on.geo}→${b.geo}`); seen.push([b.geo, b.tex]); }
+    ok(seen[3][0] <= seen[1][0] && seen[3][1] <= seen[1][1], '越开越多 ' + JSON.stringify(seen)); return '关闭后几何体、贴图 ' + JSON.stringify(seen);
+  });
+  await g.step('点灵装卡跳到灵阵对应位置', async () => { await g.ev(() => window.__app.ui.open('role')); await roleUp(g); await click('.rl-g[data-slot=wing]'); await g.until(() => window.__app.ui.current === 'array', null, 5000, '灵阵'); await sleep(400); ok(await p.locator('.p-array', { hasText: '岚隼' }).count(), '灵阵没停在翼位'); await g.shot('跳到灵阵'); });
+});
+part('角色触屏', { w: 390, h: 844, touch: true }, async g => {
+  const p = g.p; await g.begin('触屏'); await g.cheat('god', 'lv 12', 'beast leafox 12'); await g.ev(() => { const a = window.__app; a.send({ c: 'loadout', slot: 'weapon', uid: a.store.beasts.value[0].uid }); }); await sleep(600);
+  await g.step('点头像打开，未开的位置写明条件，工具写未制作', async () => { await p.locator('.hud .face').tap(); await roleUp(g); await sleep(500); await roleSame(g); await p.locator('.rl-tabs button', { hasText: '生活' }).tap(); ok(await p.locator('.rl-kit .none').count() === 5, '工具不是五件未制作'); });
+  await g.step('可点的东西都够大，字不溢出', async () => { for (const t of ['灵装', '战斗', '生存', '生活']) { await p.locator('.rl-tabs button', { hasText: t }).tap(); await sleep(200); const bad = await g.ev(() => [...document.querySelectorAll('.p-role button')].map(e => { const b = e.getBoundingClientRect(); return [e.innerText.slice(0, 8) || e.getAttribute('aria-label'), Math.round(Math.min(b.width, b.height)), e.scrollWidth > e.clientWidth + 2]; }).filter(x => x[1] < 30 || x[2])); ok(!bad.length, t + ' ' + JSON.stringify(bad)); } });
+  await g.step('点攻击从底下滑出来源，点空处收起，关闭回到游戏', async () => { await p.locator('.rl-t[data-k=atk]').tap(); await p.locator('.rl-src').waitFor({ timeout: 4000 }); await sleep(300); await g.shot('来源'); const [r] = await roleSum(g, 'atk'); ok(r.l.length >= 2, '来源太少'); await p.touchscreen.tap(195, 60); await sleep(300); ok(!await p.locator('.rl-src').count(), '没收起'); await p.locator('.p-role [aria-label^="关"]').first().tap(); await g.until(() => !window.__app.ui.current, null, 5000, '关闭'); });
 });
 if (!pick.length || pick.includes('苹果')) runs.push((async () => {
   const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', mk = home => b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, userAgent: ua, locale: 'zh-CN' }).then(async x => { if (home) await x.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true })); return x; });

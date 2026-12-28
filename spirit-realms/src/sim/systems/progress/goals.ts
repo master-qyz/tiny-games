@@ -3,6 +3,7 @@ import type { QuestDef, QuestGoal, QuestState } from '../../../shared/types';
 import type { PlayerEnt } from '../../ents';
 import { MAX_BEASTS } from '../../../shared/constants';
 import { QUESTS, getBuilding, getItem, getNpc, getQuest, getSpecies } from '../../../shared/data';
+import { hasTool, toolOf } from '../../../shared/kit';
 import { gameOf, svc } from '../../services';
 import { bump, mark, marked, near } from './priv';
 import { bagDirty, put, sum } from './bag';
@@ -14,7 +15,8 @@ export const goalNeed = (g: QuestGoal): number => g.t === 'level' ? g.lv : g.t !
 function current(p: PlayerEnt, g: QuestGoal): number | undefined {
   const s = p.save, G = gameOf(p).save;
   switch (g.t) {
-    case 'have': return sum(s.bag, g.item);
+    case 'have': return toolOf(g.item) ? +hasTool(s.kit, g.item) : sum(s.bag, g.item);
+    /* 工具有了就不能再做：别处得来的也算交差，否则目标卡死 */ case 'craft': return hasTool(s.kit, g.item) ? goalNeed(g) : undefined;
     case 'equip': { const u = s.presets[s.preset]?.[g.slot]; return u && s.beasts.some(b => b.uid === u) ? 1 : 0; }
     case 'tech': return G.tech.includes(g.id) ? 1 : 0;
     case 'visit': return s.world === g.world || marked(p, 'visit:' + g.world) ? 1 : 0;
@@ -95,7 +97,7 @@ export function advance(p: PlayerEnt, inc: (g: QuestGoal) => number) {
 }
 /** 发放奖励物品：主线可能在秘境里自动结算，奖励直接送回行囊，不随灵囊遗失 */
 function award(p: PlayerEnt, id: string, n: number) {
-  if (p.realm) { const left = put(p.save.bag, id, n), got = n - left; if (got) { bagDirty(p, p.save.bag); gameOf(p).send(p, { m: 'loot', items: [{ id, n: got }] }); gameOf(p).bus.emit('gather', { p, item: id, n: got }); } n = left; }
+  if (p.realm && !toolOf(id)) { const left = put(p.save.bag, id, n), got = n - left; if (got) { bagDirty(p, p.save.bag); gameOf(p).send(p, { m: 'loot', items: [{ id, n: got }] }); gameOf(p).bus.emit('gather', { p, item: id, n: got }); } n = left; }
   if (n > 0) svc.giveOrDrop(p, id, n);
 }
 function finish(p: PlayerEnt, st: QuestState, q: QuestDef): boolean {

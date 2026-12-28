@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { ActiveSlot, Element, WeaponType } from '../../../shared/types';
 import { ACTIVE_SLOTS } from '../../../shared/types';
 import type { GearView } from '../../../shared/protocol';
-import { getNpc } from '../../../shared/data';
+import { getItem, getNpc } from '../../../shared/data';
 import { ELEMENT_INFO } from '../../../shared/data/elements';
 import type { AnimState, CreateHuman, HumanModel } from '../../contract';
 import { createGearModel, type GearModel } from './gear';
@@ -65,7 +65,7 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
   const wear = (h: string[]) => { if (avatar) return avatar.wear(h); ft ??= faceTexture(fs); if (bust) { bust.hood(h.includes('hood')); h = [...h, 'bust']; } const j = h.join(); if (j === hide) return; hide = j; const [, b] = takeBody(bust ? { ...O, skin: bust.skin } : O, h) /* 手与头同一肤色 */, old = body, or = bodyRef; bodyRef = b; body = new Inst(b.bp, { skel: sk, face: ft.tex, radius: 1.5 }); body.meshes.forEach(m => (m as THREE.SkinnedMesh).boundingSphere?.center.set(0, 0.95, 0)); for (const m of body.mats) { m.u.uFrame.value.copy(face); if (old) { m.u.uFlash.value.copy(old.mats[0].u.uFlash.value); m.u.uTint.value.copy(old.mats[0].u.uTint.value); m.u.uFade.value = old.mats[0].u.uFade.value; } } if (old) { const cs = old.meshes[0]?.castShadow ?? true; body.meshes.forEach((m, i) => { m.castShadow = cs && i === 0; }); old.dispose(); or.refs--; } inner.add(body.root); };
   wear([]);
   const worn: Record<ActiveSlot, Worn | null> = { weapon: null, armor: null, wing: null, relic: null }, leaving: { g: GearModel; t: number }[] = []; let morphs: Morph[] = [], fresh = true, toolVis = 0, dead = false, bd = 0, wheelOn = 0, ws = 0;
-  let held0: { d: HeldDef; i: Inst; act: (e: GearEnv) => void; id: string } | null = null;
+  let held0: { d: HeldDef; i: Inst; act: (e: GearEnv) => void; id: string; el?: Element } | null = null;
   const I: AnimIn = { kind: null, tip: 1, two: null, hold: null, tool: null, swing: 0, twoT: null, wing: null, wingKind: null, npc };
   const each = (f: (i: { each(f: (u: MatU) => void): void }) => void) => { f(avatar ?? body); if (bust) f(bust); for (const s of ACTIVE_SLOTS) worn[s]?.g.pieces.forEach(p => f(p.inst)); if (held0) f(held0.i); };
   const edge = (el: Element) => new THREE.Color(ELEMENT_INFO[el].soft);
@@ -74,11 +74,12 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
     const key = sp ? `${sp}:${shiny ? 1 : 0}` : '', cur = worn[slot]; if ((cur?.key ?? '') === key) return false; const old = cur?.g; morphs = morphs.filter(m => { if (m.slot !== slot) return true; m.dispose(); return false; });
     if (old) { if (play) { old.dissolve(0.02, edge(old.pal.sp.element)); leaving.push({ g: old, t: 0 }); if (!sp) { const m = new Morph(slot, old.sp, true); morphs.push(m); inner.add(m.root); } } else old.dispose(); worn[slot] = null; }
     if (sp) { const g = createGearModel(slot, sp, shiny, sk), w: Worn = { g, key, show: 1, vis: 1 }; worn[slot] = w; attach(w); if (farOn) thin(g); if (play) { g.dissolve(1, edge(g.pal.sp.element)); const m = new Morph(slot, sp, false, delay); morphs.push(m); inner.add(m.root); } }
-    if (slot === 'armor') wear(worn.armor?.g.hide ?? []); if (slot === 'weapon') { const g = worn.weapon?.g; I.kind = (g?.kind as WeaponType) ?? null; I.tip = g?.meta?.tip ?? 1; I.two = g?.meta?.two ?? null; } if (slot === 'wing') { const g = worn.wing?.g; I.wing = g?.wing ?? null; I.wingKind = g?.kind ?? null; }
+    if (slot === 'armor') wear(worn.armor?.g.hide ?? []); if (slot === 'weapon') { const g = worn.weapon?.g; I.kind = (g?.kind as WeaponType) ?? null; I.tip = g?.meta?.tip ?? 1; I.two = g?.meta?.two ?? null; if (held0) holdSet(held0.id); } if (slot === 'wing') { const g = worn.wing?.g; I.wing = g?.wing ?? null; I.wingKind = g?.kind ?? null; }
     return true;
   };
   const slotAt = (s: ActiveSlot, out: THREE.Vector3) => { const n = s === 'weapon' ? (worn.weapon?.g.pieces[0]?.m === 'handL' ? A.handL : A.handR) : s === 'armor' ? A.chest : s === 'wing' ? (I.wing?.style === 'feet' ? A.footL : I.wing?.style === 'hips' ? A.hips : I.wing?.style === 'head' ? A.head : A.back) : A.relic; n.getWorldPosition(out); inner.worldToLocal(out); if (s === 'armor') out.z -= 0.08; if (s === 'wing' && I.wing?.style === 'feet') out.x = 0; return out; };
-  const holdSet = (id: string | null) => { if ((held0?.id ?? null) === id) return; if (held0) { held0.i.dispose(); held0 = null; } const d = id ? held(id) : null; if (d) { const i = new Inst(d.bp, { glow: d.glow }); A[d.key === 'book' ? 'handL' : 'handR'].add(i.root); const cs = casts(); i.meshes.forEach(m => { if (!cs) m.castShadow = false; }); held0 = { d, i, act: rigAnims(i), id: id! }; } I.hold = d?.key ?? null; I.tool = d?.tool ?? null; I.swing = d?.swing ?? 0; I.twoT = d?.two ?? null; };
+  /** 工具上附着兵位灵兽的元素；没有兵位灵兽就是一件素的工具 */ const soulOf = (id: string) => getItem(id)?.tool ? worn.weapon?.g.pal.sp.element : undefined;
+  const holdSet = (id: string | null) => { const el = id ? soulOf(id) : undefined; if ((held0?.id ?? null) === id && held0?.el === el) return; if (held0) { held0.i.dispose(); held0 = null; } const d = id ? held(id, el) : null; if (d) { const i = new Inst(d.bp, { glow: d.glow }); A[d.key === 'book' ? 'handL' : 'handR'].add(i.root); const cs = casts(); i.meshes.forEach(m => { if (!cs) m.castShadow = false; }); held0 = { d, i, act: rigAnims(i), id: id!, el }; } I.hold = d?.key ?? null; I.tool = d?.tool ?? null; I.swing = d?.swing ?? 0; I.twoT = d?.two ?? null; };
   let farOn = false; const thin = (g: GearModel) => { const cs = !farOn && casts(); for (const p of g.pieces) { if (p.inst.pts) p.inst.pts.visible = !farOn; if (g.slot === 'relic' || g.slot === 'weapon') p.inst.meshes.forEach(m => { m.castShadow = cs && !(m.material as THREE.Material).transparent; }); } };
   let foc: THREE.Vector3 | null = null, flT = 0, flD = 1, cf: Face = 'open'; const rp = new V(0.5, 1.4, -0.08), rt = new V(); let rs = Math.random() * 6;
   let bun: Inst | null = null;

@@ -6,7 +6,8 @@ import { getItem } from '../../../shared/data';
 import { pushOut } from '../../../shared/physics';
 import { gameOf, svc } from '../../services';
 import { onGroundFx, onInteract, onWorldHit } from '../../registry';
-import { bagDirty, bagOf, precious, put, room, sameStack } from './bag';
+import { bagDirty, bagOf, fits, precious, put, sameStack } from './bag';
+import { absorb } from './kit';
 import { alive, every, playerOf } from './priv';
 
 export const PICK_R = 2.2, OWN_TIME = 15, DROP_LIFE = 300, MAX_DROPS = 400, FLY = 15, LEASH = 60;
@@ -36,7 +37,8 @@ export function spawnDrop(w: World, x: number, y: number, z: number, s: ItemStac
 /** 收入背包；放不下则留在原地 */
 function collect(w: World, p: PlayerEnt, d: DropEnt) {
   const { id, n, q } = d.stack; let left: number;
-  if (d.from) { const bag = bagOf(p); left = put(bag, id, n, q); if (left < n) { bagDirty(p, bag); gameOf(p).send(p, { m: 'loot', items: [{ id, n: n - left, q }] }); } }   // 玩家丢出的物品不计入「获得」，防刷任务
+  if (d.from && absorb(p, id, n)) { left = 0; gameOf(p).send(p, { m: 'loot', items: [{ id, n }] }); }
+  else if (d.from) { const bag = bagOf(p); left = put(bag, id, n, q); if (left < n) { bagDirty(p, bag); gameOf(p).send(p, { m: 'loot', items: [{ id, n: n - left, q }] }); } }   // 玩家丢出的物品不计入「获得」，防刷任务
   else left = svc.give(p, id, n, q);
   if (left < n) w.fx({ f: 'sfx', s: 'pickup', x: d.x, y: d.y, z: d.z });
   if (left <= 0) { d.dead = true; return; }
@@ -46,20 +48,20 @@ export function tickDrops(w: World, dt: number) {
   const set = setOf(w), scan = Math.round(w.time * 20) % 3 === 0;
   if (scan) for (const p of w.players.values()) if (alive(p) && p.conn) w.each(p.x, p.z, PICK_R, e => {
     if (e.kind !== 'drop' || e.magnet || e.from === p.pid || Math.abs(e.y - p.y) > 3 || !free(w, e, p)) return;
-    if (room(bagOf(p), e.stack.id, e.stack.q) > 0) e.magnet = p.id; else if (every(p, 'full', 6)) svc.toast(p, p.realm ? '灵囊已满' : '背包已满', 'bad');
+    if (fits(p, e.stack.id, e.stack.q) > 0) e.magnet = p.id; else if (every(p, 'full', 6)) svc.toast(p, p.realm ? '灵囊已满' : '背包已满', 'bad');
   });
   for (const d of set) {
     if (d.dead || !w.ents.has(d.id)) { set.delete(d); continue; }
     if (d.from && scan) { const o = [...w.players.values()].find(p => p.pid === d.from); if (!o || Math.hypot(o.x - d.x, o.z - d.z) > 3.5) { if (d.magnet === undefined) d.from = '·'; } }
     if (d.magnet === undefined) continue;
     const t = w.unit(d.magnet), dx = t ? t.x - d.x : 0, dz = t ? t.z - d.z : 0, dist = Math.hypot(dx, dz);
-    if (!t || t.hp <= 0 || dist > LEASH || (t.kind === 'player' && !room(bagOf(t), d.stack.id, d.stack.q))) { d.magnet = undefined; const at = rest(w, d.x, d.y, d.z); if (at) [d.x, d.y, d.z] = at; w.reindex(d); w.touch(d); continue; }
+    if (!t || t.hp <= 0 || dist > LEASH || (t.kind === 'player' && !fits(t, d.stack.id, d.stack.q))) { d.magnet = undefined; const at = rest(w, d.x, d.y, d.z); if (at) [d.x, d.y, d.z] = at; w.reindex(d); w.touch(d); continue; }
     if (dist < 0.9) { if (t.kind === 'player') collect(w, t, d); else { d.magnet = undefined; w.touch(d); } continue; }
     const k = Math.min(1, FLY * dt / dist); d.x += dx * k; d.z += dz * k; d.y += (t.y + 0.8 - d.y) * k; w.reindex(d); if (w.game.tickN % 2 === 0) w.touch(d);
   }
 }
 /** 气流：把掉落物吹向施法者 */
-const blow = (w: World, src: Unit | null, d: DropEnt) => { const p = playerOf(w, src); if (!p || !alive(p) || d.magnet !== undefined || !free(w, d, p) || Math.hypot(d.x - p.x, d.z - p.z) > LEASH || !room(bagOf(p), d.stack.id, d.stack.q)) return false; d.magnet = p.id; if (d.from === p.pid) d.from = '·'; return true; };
+const blow = (w: World, src: Unit | null, d: DropEnt) => { const p = playerOf(w, src); if (!p || !alive(p) || d.magnet !== undefined || !free(w, d, p) || Math.hypot(d.x - p.x, d.z - p.z) > LEASH || !fits(p, d.stack.id, d.stack.q)) return false; d.magnet = p.id; if (d.from === p.pid) d.from = '·'; return true; };
 onWorldHit('drop', (w, src, e: DropEnt, fx) => (fx.gust ?? 0) > 0 && blow(w, src, e));
 onGroundFx((w: World, src: Unit | null, x: number, z: number, r: number, fx: WorldFx) => { if ((fx.gust ?? 0) > 0 && src) w.each(x, z, r, e => { if (e.kind === 'drop') blow(w, src, e); }); });
 onInteract('drop', (w, p, e: DropEnt) => { if (free(w, e, p)) collect(w, p, e); else svc.toast(p, '这件物品暂时属于别人', 'bad'); });

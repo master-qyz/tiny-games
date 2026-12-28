@@ -77,14 +77,14 @@ function check(at: string, s: CompiledSkill): string[] {
 const selfRecursive = (ops: SkillOp[]) => { let bad = false; walk(ops, o => { if (o.op === 'summon' && (o.clone || o.shape === 'totem')) walk(o.ops, x => { if (x.op === 'summon') bad = true; }); }); return bad; };
 
 describe('兵器', () => {
-  it('16 种齐全，每种 3~5 段，每秒倍率 1.0~1.3，基础采集 ≥0.6', () => {
+  it('16 种齐全，每种 3~5 段，每秒倍率 1.0~1.3，普攻不砍树采矿', () => {
     expect(Object.keys(WEAPONS).length).toBe(16);
     for (const w of Object.values(WEAPONS)) {
       expect(w.combo.length, w.name).toBeGreaterThanOrEqual(3); expect(w.combo.length, w.name).toBeLessThanOrEqual(5);
       let sum = 0; const add = (ops: SkillOp[], n = 1) => { for (const o of ops) { const a = o as any, k = n * (o.op === 'proj' ? o.count * (o.boomerang ? 2 : 1) : o.op === 'melee' ? o.hits ?? 1 : 1); if (a.payload) sum += a.payload.power * k; if (a.onEnd) add(a.onEnd, k); if (a.onHit) add(a.onHit, k); } };
       for (const s of w.combo) add(s.ops); const dps = sum / w.combo.reduce((a, s) => a + s.dur, 0);
       expect(dps, w.name).toBeGreaterThanOrEqual(1); expect(dps, w.name).toBeLessThanOrEqual(1.3);
-      for (const k of ['chop', 'mine', 'reap'] as const) expect(w.world[k], w.name + k).toBeGreaterThanOrEqual(0.6);
+      for (const k of ['chop', 'mine', 'reap', 'till'] as const) { expect(w.world[k], w.name + k).toBeUndefined(); for (const s of w.combo) walk(s.ops, o => { const p = (o as any).payload; if (p?.power > 0) { expect(p.world, w.name + ' 不得退回元素默认表').toBeTruthy(); expect(p.world[k], w.name + k).toBeUndefined(); } }); }
       expect(w.combo.flatMap(s => opProblems(w.name, s.ops, problems(w.name, s)))).toEqual([]);
     }
   });
@@ -166,7 +166,7 @@ describe('灵阵', () => {
   it('攻击与面板：主位 100%、其余 25%', () => {
     const a = inst('t_a'), b = inst('t_b'), c = go({ weapon: a, f1: b }), sa = beastStats(a, { base: { hp: 100, atk: 100, def: 100, spi: 100, spd: 5 } }); expect(c.skills.weapon!.atk).toBeCloseTo(playerBase(10).atk + sa.atk, 1); expect(c.basic.atk).toBeCloseTo(c.skills.weapon!.atk, 1); expect(c.flat.hp).toBeCloseTo(sa.hp * 1.25, 1);
   });
-  it('徒手：拳套连段、低倍率、可采集', () => { const c = go({}); expect(c.basic.type).toBe('fist'); expect(c.basic.element).toBe('wood'); expect((c.basic.combo[0].ops[0] as any).payload).toMatchObject({ gauge: 0, world: { chop: 0.6, mine: 0.6, reap: 0.6 } }); expect(c.skills).toEqual({}); expect(c.ult).toBeUndefined(); });
+  it('徒手：拳套连段、低倍率、不砍不凿', () => { const c = go({}); expect(c.basic.type).toBe('fist'); expect(c.basic.element).toBe('wood'); expect((c.basic.combo[0].ops[0] as any).payload).toEqual({ power: 0.23, gauge: 0, world: {} }); expect(c.skills).toEqual({}); expect(c.ult).toBeUndefined(); });
   it('普攻受灵纹折半影响，复杂灵纹化为触发器', () => {
     for (const m of MODS) {
       injectDefs('species', [sample('t_x', 904, 'light', 'bird', {}, [m])]); const w = inst('t_a'), base = go({ weapon: w }), c = go({ weapon: w, r1: inst('t_x') }), at = 'basic×' + m.k;

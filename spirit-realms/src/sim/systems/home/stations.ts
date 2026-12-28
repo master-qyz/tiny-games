@@ -3,6 +3,7 @@ import type { ItemStack, Rarity, RecipeDef, StationKind } from '../../../shared/
 import type { BldEnt, PlayerEnt } from '../../ents';
 import type { World } from '../../world';
 import { CROPS, getItem, getRecipe, getTech } from '../../../shared/data';
+import { toolOf } from '../../../shared/kit';
 import { svc } from '../../services';
 import { onInteract } from '../../registry';
 import { bump } from '../progress/priv';
@@ -38,7 +39,7 @@ function enqueueCraft(w: World, p: PlayerEnt, id: number, rid: string, n: number
   const e = w.get(id), r = getRecipe(rid), no = (t: string) => { svc.toast(p, t, 'bad'); return false; };
   if (!isBld(e) || !r || r.station === 'hand' || !Number.isInteger(n) || n < 1 || n > 99 || kindOf(e) !== r.station || !reach(p, e)) return false;
   if (r.tech && !w.game.save.tech.includes(r.tech)) return no(`需要先研究科技「${getTech(r.tech)?.name ?? r.tech}」`);
-  const q = jobs(e); if (q.length >= MAX_JOBS) return no('制作队列已满');
+  const q = jobs(e); if (q.length >= MAX_JOBS) return no('制作队列已满'); if (toolOf(r.out.id) && q.some(j => j.p === p.pid && j.r === rid)) return no('这件工具已经在打造了');
   const quality = r.station === 'cookpot' ? mealQuality(w, p, r, n) : 1; if (!svc.takeNear(p, r.in, n)) return no('材料不足');
   const last = q[q.length - 1]; if (last && last.r === rid && last.p === p.pid && (last.q ?? 1) === quality) last.n += n; else q.push({ r: rid, n, left: r.time, total: r.time, p: p.pid, ...(quality > 1 ? { q: quality } : {}) });
   e.data.speed = speedOf(w, e); w.touch(e); if ((e.def.power ?? 0) > 0 && !e.data.on) svc.toast(p, '设施尚未通电：用雷系灵兽发电，或以雷系幻技充能', 'info'); return true;
@@ -52,16 +53,16 @@ export function tickStation(w: World, e: BldEnt, dt: number) {
     const use = Math.min(t, j.left); j.left -= use; t -= use; if (j.left > 1e-6) break;
     const quality = j.q ?? 1, fresh = r.station === 'cookpot' && getItem(r.out.id)?.cat === 'food' && w.rng.chance(Math.min(0.6, 0.2 * fieldAt(w, 'cool', e.x, e.z))) ? 1 : 0;   // 冷藏保鲜：料理有机会再升一品
     const free = pile(outs(e).map(s => ({ ...s })), r.out.id, r.out.n, Math.min(5, quality + fresh), OUT_CAP); if (free > 0) { j.left = 0; break; }   // 产物槽已满，等待领取
-    pile(outs(e), r.out.id, r.out.n, Math.min(5, quality + fresh), OUT_CAP); owe(e, j.p, j.r); done = true;
+    if (!toolOf(r.out.id)) pile(outs(e), r.out.id, r.out.n, Math.min(5, quality + fresh), OUT_CAP); owe(e, j.p, j.r); done = true;
     if (--j.n <= 0) q.shift(); else j.left = j.total;
   }
   if (done) { w.touch(e); d._sync = 0; } else if (q.length && (d._sync = (d._sync ?? 0) + dt) >= 5) { d._sync = 0; w.touch(e); }
 }
-/** 成品记在下单者名下；离线完成的在其上线后补发制作事件与经验 */
+/** 成品记在下单者名下；离线完成的在其上线后补发制作事件与经验。工具不进成品槽，打好就直接到下单者身上 */
 function owe(e: BldEnt, pid: string, rid: string) { const l: [string, string, number][] = e.data._owed ??= [], o = l.find(k => k[0] === pid && k[1] === rid); if (o) o[2]++; else l.push([pid, rid, 1]); }
 export function settleOwed(w: World, e: BldEnt) {
   const l: [string, string, number][] | undefined = e.data._owed; if (!l?.length) return;
-  e.data._owed = l.filter(([pid, rid, n]) => { const p = ownerOf(w.game, pid), r = getRecipe(rid); if (!r) return false; if (!p) return true; bump(p, 'crafted', r.out.n * n); svc.addXp(p, craftXp(r, n)); w.game.bus.emit('craft', { p, recipe: r.id, item: r.out.id, n: r.out.n * n }); return false; });
+  e.data._owed = l.filter(([pid, rid, n]) => { const p = ownerOf(w.game, pid), r = getRecipe(rid); if (!r) return false; if (!p) return true; if (toolOf(r.out.id)) svc.give(p, r.out.id, n); bump(p, 'crafted', r.out.n * n); svc.addXp(p, craftXp(r, n)); w.game.bus.emit('craft', { p, recipe: r.id, item: r.out.id, n: r.out.n * n }); return false; });
 }
 const refundOf = (j: Job): ItemStack[] => getRecipe(j.r)?.in.map(i => stackOf(i.id, i.n * j.n)) ?? [];
 /** 把 out 列表交给玩家，放不下的留在原处 */
@@ -77,7 +78,7 @@ onInteract('bld:station', (w, p, e: BldEnt, act, arg) => {
 });
 bldHooks.set('station', {
   init(w, e) { jobs(e); outs(e); e.data.speed = speedOf(w, e); },
-  gone(w, e) { spill(w, e, [...outs(e), ...jobs(e).flatMap(refundOf)]); e.data.queue = []; e.data.out = []; },
+  gone(w, e) { settleOwed(w, e); spill(w, e, [...outs(e), ...jobs(e).flatMap(refundOf), ...((e.data._owed ?? []) as [string, string, number][]).flatMap(([, id, n]) => { const o = getRecipe(id)?.out.id; return o && toolOf(o) ? stackOf(o, n) : []; })]); e.data._owed = []; e.data.queue = []; e.data.out = []; },
 });
 Object.assign(svc, {
   enqueueCraft,

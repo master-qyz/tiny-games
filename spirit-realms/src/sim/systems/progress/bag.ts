@@ -3,14 +3,16 @@ import type { ItemStack, Rarity } from '../../../shared/types';
 import type { BldEnt, PlayerEnt } from '../../ents';
 import { getItem } from '../../../shared/data';
 import { BAG_SIZE } from '../../../shared/constants';
+import { hasTool, toolOf } from '../../../shared/kit';
 import { gameOf, svc } from '../../services';
 import { every } from './priv';
+import { absorb, sweep } from './kit';
 
 export type Bag = (ItemStack | null)[];
 export const NEAR_CHEST = 12;
 export const bagOf = (p: PlayerEnt): Bag => p.realm ? p.realm.bag : p.save.bag;
 export function bagDirty(p: PlayerEnt, which?: Bag) {
-  const g = gameOf(p);
+  const g = gameOf(p); sweep(p, which ?? bagOf(p));   // 兜底：不管从哪条路进了格子，工具都收到身上
   if (p.realm && which !== p.save.bag) { if (p.realm.hud) p.realm.hud.bag = p.realm.bag; g.dirty(p, 'realm'); }
   if (!p.realm || which !== p.realm.bag) g.dirty(p, 'bag');
 }
@@ -20,6 +22,8 @@ const cap = (id: string) => Math.max(1, getItem(id)?.stack ?? 99);
 export const sum = (bag: Bag, id: string) => { let n = 0; for (const s of bag) if (s?.id === id) n += s.n; return n; };
 /** 还能放下多少个 */
 export function room(bag: Bag, id: string, q?: number) { const c = cap(id); let n = 0; for (const s of bag) n += !s ? c : sameStack(s, id, q) ? Math.max(0, c - s.n) : 0; return n; }
+/** 这位玩家还收不收得下：工具不占格子，满着也能拿 */
+export const fits = (p: PlayerEnt, id: string, q?: number) => toolOf(id) ? 1 : room(bagOf(p), id, q);
 /** 放入背包，返回放不下的数量 */
 export function put(bag: Bag, id: string, n: number, q?: Rarity): number {
   const c = cap(id);
@@ -46,6 +50,7 @@ function give(p: PlayerEnt, id: string, n: number, q?: Rarity, silent?: boolean)
   n = Math.floor(n); if (!(n > 0) || !Number.isFinite(n)) return 0; const g = gameOf(p), d = getItem(id);
   if (id === 'jade' && !(p.realm && d)) { svc.addJade(p, n); if (!silent) g.send(p, { m: 'loot', items: [{ id, n }] }); return 0; }
   if (!d) { g.log(`give: 未知物品 ${id}`); return n; }
+  if (toolOf(id)) { if (!silent) g.send(p, { m: 'loot', items: [{ id, n }] }); absorb(p, id, n); if (!p.realm) g.bus.emit('gather', { p, item: id, n }); return 0; }
   const bag = bagOf(p), left = put(bag, id, n, q), got = n - left;
   if (got > 0) { bagDirty(p, bag); if (!silent) g.send(p, { m: 'loot', items: [q ? { id, n: got, q } : { id, n: got }] }); if (!p.realm) g.bus.emit('gather', { p, item: id, n: got }); }   // 秘境所得须带出才算数：撤离转入主背包时再计
   if (left > 0 && every(p, 'full', 4)) svc.toast(p, p.realm ? '灵囊已满' : '背包已满', 'bad');
@@ -58,7 +63,7 @@ function take(p: PlayerEnt, id: string, n: number): boolean {
   if (n > 0) { pull(p.save.bag, id, n); bagDirty(p, p.save.bag); }
   return true;
 }
-const count = (p: PlayerEnt, id: string) => id === 'jade' && !getItem('jade') ? p.save.jade : sum(p.save.bag, id) + (p.realm ? sum(p.realm.bag, id) : 0);
+const count = (p: PlayerEnt, id: string) => toolOf(id) ? +hasTool(p.save.kit, id) : id === 'jade' && !getItem('jade') ? p.save.jade : sum(p.save.bag, id) + (p.realm ? sum(p.realm.bag, id) : 0);
 /** 合并重复条目，避免同一材料列两次时少扣 */
 const merge = (cost: { id: string; n: number }[], mul: number) => { const m = new Map<string, number>(); for (const c of cost) m.set(c.id, (m.get(c.id) ?? 0) + c.n * mul); return m; };
 /** 秘境中制作只动用灵囊；主世界可用背包与附近箱子 */
@@ -78,10 +83,11 @@ Object.assign(svc, {
   giveOrDrop(p: PlayerEnt, id: string, n: number, q?: Rarity, silent?: boolean) { const left = svc.give(p, id, n, q, silent); if (left > 0 && getItem(id)) svc.spawnDrop(gameOf(p).worldOf(p), p.x, p.y, p.z, { id, n: left, q }, p.pid); },
 });
 
-/** 旧存档或扩容后补齐格数，并清理已不存在的物品 */
+/** 旧存档或扩容后补齐格数，清理已不存在的物品，并把工具收到身上 */
 export function normalizeBag(p: PlayerEnt) {
   const s = p.save; while (s.bag.length < BAG_SIZE) s.bag.push(null);
   for (let i = 0; i < s.bag.length; i++) { const x = s.bag[i]; if (x && (!getItem(x.id) || !(x.n > 0))) s.bag[i] = null; }
+  s.kit ??= {}; sweep(p, s.bag); s.hot.forEach((id, i) => { if (id && toolOf(id)) s.hot[i] = null; });
 }
 const ORDER = ['tool', 'talisman', 'potion', 'food', 'seed', 'fert', 'feed', 'seal', 'special', 'key', 'loot', 'mat'];
 const rank = (s: ItemStack) => { const d = getItem(s.id); return [ORDER.indexOf(d?.cat ?? 'mat'), -(d?.rarity ?? 1)] as const; };

@@ -5,12 +5,14 @@ import { getBuilding, getItem, getSpecies, NODES } from '../../../shared/data';
 import { BeastPic, beastName, Btn, confirmAsk, cx, InfoRow, ItemIcon, Num, Page, SideTab } from '../kit';
 import { Ico } from '../icons';
 import { compact, toast, touch } from '../local';
+import { fav, keyOf, quickOn, setFav } from '../hud/handy';
+import { takeUp } from '../hud/quick';
 import { Amount, Cell, Empty, type MenuItem, myBag, openMenu, Over, type P, precious, rarName, type Stack, usable, useDrag, useName, usesOf } from './live/core';
 
 import { Coin, Flag, Hero, useDrawer, ItemDetails, Pop } from './live/items';
 
 type Kind = 'all' | 'mat' | 'eat' | 'farm' | 'gear' | 'rare';
-const KINDS: Record<Exclude<Kind, 'all'>, ItemCat[]> = { mat: ['mat'], eat: ['food', 'potion'], farm: ['seed', 'fert', 'feed'], gear: ['tool', 'talisman', 'seal'], rare: ['key', 'loot', 'special'] };
+const KINDS: Record<Exclude<Kind, 'all'>, ItemCat[]> = { mat: ['mat'], eat: ['food', 'potion'], farm: ['seed', 'fert', 'feed'], gear: ['talisman', 'seal'], rare: ['key', 'loot', 'special'] };
 const TYPES: [Kind, string, string][] = [['all','全部','dragonvein'], ['mat','材料','wood'], ['eat','食药','bread'], ['farm','农牧','radish'], ['gear','器符','talisman1'], ['rare','珍宝','pearl']];
 const HOTKEYS = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -21,8 +23,9 @@ export function BagPanel({ app, data, close }: P) {
   const [pop, setPop] = useState<'more' | 'hot' | 'feed' | 'split' | 'drop' | null>(null);
   const cur = sel !== null ? bag[sel] : null, d = cur ? getItem(cur.id) : undefined, used = bag.filter(Boolean).length, safeN = r?.safe.filter(Boolean).length ?? 0;
   const inv = (op: 'move' | 'split' | 'drop' | 'sort' | 'trash', a = 0, b?: number, k?: number) => app.send({ c: 'inv', op, a, b, n: k }), pick = (i: number | null) => { drawer.show(); setPicked(i != null); setPop(null); setSel(i); setN(0); setMoving(false); };
+  /* 触屏随手键：不摆八格，只问哪样当常用的 */ const qk = quickOn(app), fk = keyOf(d), liked = !!fk && !!cur && fav.value[fk] === cur.id, like = () => { if (fk && cur) { setFav(fk, cur.id); app.audio.ui('equip'); toast(`${fk === 'food' ? '食物' : '药物'}键以后先用「${d!.name}」`, 'good'); } };
   const setHot = (i: number, id: string | null) => { app.send({ c: 'hot', i, item: id }); app.audio.ui('click'); };
-  const use = (i: number) => { const it = getItem(bag[i]?.id ?? ''); if (!usable(it)) return; if (it!.use === 'seal') { app.ui.open('beasts', { mode: 'seal', item: it!.id }); return; } if (it!.use === 'throw' || it!.use === 'plant' || it!.use === 'fert') { let h = hot.indexOf(it!.id); if (h < 0) { h = Math.max(0, hot.indexOf(null)); setHot(h, it!.id); } s.hotSel.value = h; close(); toast(touch.value ? `已手持「${it!.name}」，点快捷栏施用` : `已手持「${it!.name}」，左键施用`); return; } app.send({ c: 'useItem', slot: i, aim: app.ctl.aim() }); };
+  const use = (i: number) => { const it = getItem(bag[i]?.id ?? ''); if (!usable(it)) return; if (it!.use === 'seal') { app.ui.open('beasts', { mode: 'seal', item: it!.id }); return; } if (it!.use === 'throw' || it!.use === 'plant' || it!.use === 'fert') { let h = hot.indexOf(it!.id); if (qk) { takeUp(app, it!.id); close(); toast(`已拿着「${it!.name}」，按攻击键${it!.use === 'plant' ? '翻地、播种' : '施用'}`); return; } if (h < 0) { h = Math.max(0, hot.indexOf(null)); setHot(h, it!.id); } s.hotSel.value = h; close(); toast(touch.value ? `已手持「${it!.name}」，按攻击键施用` : `已手持「${it!.name}」，左键施用`); return; } app.send({ c: 'useItem', slot: i, aim: app.ctl.aim() }); };
   const quick = (i: number) => { const it = bag[i]; if (!it) return; const at = hot.indexOf(it.id); if (at >= 0) return setHot(at, null); const f = hot.indexOf(null); if (f < 0) return toast('快捷栏已满，拖到想替换的格子上', 'bad'); setHot(f, it.id); };
   const trash = (i: number) => { const it = bag[i]!; confirmAsk(`销毁「${getItem(it.id)?.name}」×${it.n}？\n销毁后无法找回。`, () => { inv('trash', i, undefined, it.n); pick(null); }, '销毁'); };
   const safe = (i: number) => { if (!r) return; if (!r.safe[i] && safeN >= (prof?.safe ?? 2)) return toast(`保险格已用满（${prof?.safe ?? 2} 格）`, 'bad'); app.send({ c: 'safe', slot: i }); };
@@ -34,7 +37,7 @@ export function BagPanel({ app, data, close }: P) {
     if (e.shiftKey && bag[i]) return quick(i); if (sel !== null && sel !== i && (moving || (!bag[i] && cur && picked))) { inv('move', sel, i); pick(i); return; } pick(bag[i] && (!picked || compact.value || i !== sel) ? i : null);
   };
   const menu = (i: number, e: MouseEvent) => {
-    const it = bag[i], x = it && getItem(it.id); if (!it || !x) return; pick(i); const l: MenuItem[] = []; if (usable(x)) l.push({ t: useName(x), f: () => use(i), key: '双击' }); l.push({ t: hot.includes(it.id) ? '移出快捷栏' : '放入快捷栏', f: () => quick(i), key: 'Shift' });
+    const it = bag[i], x = it && getItem(it.id); if (!it || !x) return; pick(i); const l: MenuItem[] = []; if (usable(x)) l.push({ t: useName(x), f: () => use(i), key: '双击' }); if (!qk) l.push({ t: hot.includes(it.id) ? '移出快捷栏' : '放入快捷栏', f: () => quick(i), key: 'Shift' });
     if (r && !precious(it.id)) l.push({ t: r.safe[i] ? '取消保险' : '放入保险格', f: () => safe(i) }); if (it.n > 1) l.push({ t: '对半拆分', f: () => inv('split', i), off: used >= bag.length }); l.push({ t: '丢下一件', f: () => inv('drop', i, undefined, 1) }); if (it.n > 1) l.push({ t: '整叠丢下', f: () => inv('drop', i, undefined, it.n) }); if (!precious(it.id)) l.push({ t: '销毁', red: true, f: () => trash(i) }); openMenu(e, l);
   };
   const k = cur ? Math.min(n || Math.ceil(cur.n / 2), cur.n) : 1, uses = cur ? usesOf(cur.id) : [], hit = (x: Stack) => kind === 'all' || (!!x && KINDS[kind].includes(getItem(x.id)?.cat ?? 'mat')), full = used >= bag.length;
@@ -55,17 +58,17 @@ export function BagPanel({ app, data, close }: P) {
   const info = r ? <span class="it-tag"><Ico id="shield" />保险 {safeN}/{prof?.safe ?? 2}</span> : <Coin n={prof?.jade ?? 0} />;
   const source = d && NODES.find(x => x.kind !== 'lock' && x.drops.some(o => o.item === d.id && o.chance >= .9));
   const feed = d?.feed && <Btn kind={usable(d) ? undefined : 'pri'} onClick={() => setPop('feed')}><Ico id="paw" />投喂</Btn>;
-  const hotBtn = !r && cur && <Btn onClick={() => setPop('hot')}><Ico id="swap" />快捷栏</Btn>;
+  const hotBtn = qk ? fk && cur && !liked && <Btn onClick={like}><Ico id="swap" />设为常用</Btn> : !r && cur && <Btn onClick={() => setPop('hot')}><Ico id="swap" />快捷栏</Btn>;
   const insure = r && cur && !precious(cur.id) && <Btn kind={!usable(d) && !feed ? 'pri' : undefined} onClick={() => safe(sel!)}>{r.safe[sel!] ? '取消保险' : '放入保险格'}</Btn>;
   const useAction = usable(d) ? <Btn kind="pri" onClick={() => use(sel!)}><Ico id={d?.food ? 'food' : 'hand'} />{useName(d!)}</Btn> : null;
   const main = useAction || feed || insure;
   const more = <button aria-label="更多" class="btn it-more" onClick={() => setPop('more')}><Ico id="more" /></button>;
-  const actions = cur && <>{main || (!r && <Btn kind="pri" onClick={() => quick(sel!)}><Ico id="swap" />{hot.includes(cur.id) ? '移出快捷栏' : '放入快捷栏'}</Btn>)}{compact.value ? <>{main && hotBtn}{more}</> : <div class="it-actions">{main && hotBtn}{(feed || useAction) && insure}
+  const actions = cur && <>{main || (!r && !qk && <Btn kind="pri" onClick={() => quick(sel!)}><Ico id="swap" />{hot.includes(cur.id) ? '移出快捷栏' : '放入快捷栏'}</Btn>)}{compact.value ? <>{main && hotBtn}{more}</> : <div class="it-actions">{main && hotBtn}{(feed || useAction) && insure}
     {cur.n > 1 && <Btn disabled={full} onClick={() => setPop('split')}><Ico id="split" />拆分</Btn>}
     <Btn kind="red" onClick={() => setPop('drop')}><Ico id="trash" />丢下</Btn>{more}</div>}</>;
   const left = <><nav class="cats scroll">{TYPES.map(([t, name, icon]) => <SideTab key={t} icon={<ItemIcon id={icon} size={52} />} active={t === kind}
     count={bag.filter(x => x && (t === 'all' || KINDS[t].includes(getItem(x.id)?.cat ?? 'mat'))).length} onClick={() => setKind(t)}>{name}</SideTab>)}{compact.value && box && <SideTab icon={<Ico id="chest" />} onClick={openBox}>{getBuilding(box.def!)?.name}</SideTab>}</nav>
-    {!compact.value && <div class="it-aside">{!r && <><h4>快捷栏</h4>{hotrow}</>}<p class="it-hint">{hint}</p></div>}</>;
+    {!compact.value && <div class="it-aside">{!r && !qk && <><h4>快捷栏</h4>{hotrow}</>}<p class="it-hint">{hint}</p></div>}</>;
   const right = cur && d ? <>
     <Hero fold={drawer.fold} art={<ItemIcon id={d.id} size={300} />} name={d.name} tag={rarName(d.rarity) + '品' + (cur.q && cur.q > 1 ? ' · ' + rarName(cur.q) : '')} n={cur.n}>
       <p class="it-desc">{d.desc.split('。')[0]}。</p>
@@ -78,14 +81,14 @@ export function BagPanel({ app, data, close }: P) {
         {source ? <InfoRow icon={<Ico id="pin" />} label="来处" value={source.name} /> : <InfoRow icon={<Ico id="coin" />} label="售价" value={d.value > 0 ? d.value + ' 灵玉' : '不可售'} />}
       </div>
     </button>
-  </> : <Empty icon="bag" title={used ? '选中一件物品' : '行囊空空'}>{used ? '查看它的来历与用处。带数字角标的物品已放进快捷栏。' : '用左键敲打树木与岩石，走近便会自动拾取。'}</Empty>;
+  </> : <Empty icon="bag" title={used ? '选中一件物品' : '行囊空空'}>{used ? '查看它的来历与用处。' + (qk ? '食物和药可以设为常用，画面右下的小键就先用它。' : '带数字角标的物品已放进快捷栏。') + '' : '对着树木与岩石按住攻击键，走近便会自动拾取。'}</Empty>;
   return <><Page title={r ? '灵囊' : '行囊'} class={cx('it-page p-bag', drawer.cls, r && 'inr')} onClose={close}
     tabs={!compact.value && <><Flag active n={used}>随身</Flag>{box && <Flag n={(box.data as { n?: number })?.n} onClick={openBox}>{getBuilding(box.def!)?.name}</Flag>}</>}
     chips={compact.value ? bar : info} left={left} right={right} foot={actions}>
     {!compact.value && bar}
     <div class="grid it-grid">{bag.map((x, i) => <Cell key={i} s={x} dz={'b:' + i} sel={sel === i} dim={!!x && !hit(x)} class={cx(r?.safe[i] && 'safe', moving && sel !== i && 'aim')}
       onDown={drag('b:' + i, x)} onClick={e => tap(i, e)} onDblClick={() => use(i)} onContextMenu={e => menu(i, e)}
-      label={x && hot.includes(x.id) ? hot.indexOf(x.id) + 1 : undefined} mark={r?.safe[i] && <Ico id="shield" size={14} />} />)}</div>
+      label={!qk && x && hot.includes(x.id) ? hot.indexOf(x.id) + 1 : undefined} mark={r?.safe[i] && <Ico id="shield" size={14} />} />)}</div>
     {compact.value && <div class="it-hint">{info} {hint}</div>}
   </Page>
   {pop && cur && d && <Pop title={{ hot: '快捷栏', feed: '投喂', more: d.name, split: '拆分', drop: '丢下' }[pop]} close={() => setPop(null)}>

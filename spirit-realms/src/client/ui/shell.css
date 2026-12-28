@@ -106,7 +106,7 @@
 .sh-help .defs{display:grid;grid-template-columns:2em 1fr;gap:1em;background:white;padding:1em;border-radius:var(--sh-r);margin:1em 0}
 .sh-help .defs dt{background:var(--sun);font:400 1.2em/1.6 var(--title);text-align:center;align-self:start;border-radius:.45em .45em .45em .12em}
 .sh-help .help .scroll{touch-action:pan-x pan-y}.sh-help .mx{width:100%;text-align:center;border-spacing:4px;margin-top:1em}
-.sh-help .mx td{background:white;min-width:4.2em;height:max(44px,3em);border-radius:.5em}.sh-help .mx .dim{background:var(--ink3);color:var(--mute)}.sh-help .mx .no{background:none}
+.sh-help .mx td{background:white;min-width:4.2em;height:max(44px,3em);border-radius:.5em .5em .5em .15em}.sh-help .mx .dim{background:var(--ink3);color:var(--mute)}.sh-help .mx .no{background:none}
 .sh-page.sh-party{--pc:var(--mint);--pl:var(--grape2);--ps:var(--sky)}
 .sh-party .notes{margin:0;padding:0 14% 0 9%;list-style:none;display:grid;gap:1em}
 .sh-party .notes li{background:white;padding:.8em;border-radius:var(--sh-r)}.sh-party .notes img{float:left;margin-right:.5em}
@@ -121,7 +121,7 @@
  .sh-party .page-left{grid-area:2/1/3/4!important}.sh-party .mate{gap:5px}.sh-party .sh-card{clear:both}
 }
 @media(max-width:959px) and (orientation:portrait){
- .sh-party .page-left{grid-area:3/1/4/3!important}.sh-party .page-right h2{margin-top:10px}
+ .sh-settings .q .seg{flex-basis:100%}.sh-party .page-left{grid-area:3/1/4/3!important}.sh-party .page-right h2{margin-top:10px}
  .sh-party.page{grid-template-rows:50px auto auto 1fr min(40%,300px)}
 }
 .sh-settings .page-detail p{margin-top:.6em}

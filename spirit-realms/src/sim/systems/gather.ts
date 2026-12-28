@@ -3,11 +3,13 @@ import type { ItemStack, NodeDef, WorldFx } from '../../shared/types';
 import type { CastCtx, NodeEnt, PlayerEnt, Unit } from '../ents';
 import type { System, World } from '../world';
 import { getItem, getNode, getReaction, nodesOf } from '../../shared/data';
+import { beastTier, castGain, pickTool, soft, tierMul, tierNote, TIER_NAME, TOOL_INFO, toolItem, toolsFor } from '../../shared/kit';
 import { hashStr } from '../../shared/math';
 import { onInteract, onWorldHit } from '../registry';
 import { svc } from '../services';
 import { alive, bump, every, playerOf } from './progress/priv';
 import { GROVE_SLOT, groveStamp, layout } from './progress/nodes';
+import { swing } from './progress/use';
 
 /** 槽位号：0~4999 全图撒点、5000~9999 出生区资源地（各自布置变化即作废），≥10000 由其他系统指定，≥20000 未指定时按生成顺序自动分配 */
 const GIVEN_SLOT = 10000, AUTO_SLOT = 20000, MAX_TEMP = 80, PARTIAL = 0.35;
@@ -21,13 +23,24 @@ const smelt = (id: string) => id.endsWith('ore') && getItem(id.slice(0, -3) + 'b
 const char = (id: string) => id === 'wood' && getItem('coal') ? 'coal' : id;
 /** 作用若来自元素反应，返回其元素对（按元素对识别，不依赖反应 id） */
 const reactionOf = (ctx?: CastCtx) => ctx?.key === 'reaction' ? getReaction(ctx.skillId ?? '')?.pair.slice().sort().join('+') : undefined;
-const levelTier = (lv: number) => 1 + Math.floor(lv / 12);
 
 /** 采集阶位：工具看工具阶，徒手 0，幻技看灵兽等级（Lv12/24 升阶），无主设施视为满足 */
 function tierOf(p: PlayerEnt | null, src: Unit | null, ctx?: CastCtx): number {
   const id = ctx?.skillId; if (id?.startsWith('tool:')) return getItem(id.slice(5))?.tool?.tier ?? 1; if (id === 'hand') return 0;
-  if (!src || !ctx) return 9; if (src.kind === 'beast' || !p) return levelTier(src.lv);
-  const lo = p.save.presets[p.save.preset] ?? {}, b = ctx.species ? p.save.beasts.find(x => x.sp === ctx.species && Object.values(lo).includes(x.uid)) : undefined; return levelTier(b?.lv ?? p.lv);
+  if (!src || !ctx) return 9; if (src.kind === 'beast' || !p) return beastTier(src.lv);
+  const lo = p.save.presets[p.save.preset] ?? {}, b = ctx.species ? p.save.beasts.find(x => x.sp === ctx.species && Object.values(lo).includes(x.uid)) : undefined; return beastTier(b?.lv ?? p.lv);
+}
+const byKit = (ctx?: CastCtx) => ctx?.skillId === 'hand' || !!ctx?.skillId?.startsWith('tool:');
+/** 玩家亲自放出的招（四位幻技、合体技、真身），连同它们召出的东西；反应、随行灵兽、灵枢柱另算 */
+const casting = (src: Unit | null, ctx?: CastCtx) => !!src && src.kind !== 'beast' && !ctx?.fac && ctx?.key !== 'reaction' && /\.\w+$/.test(ctx?.skillId ?? '');
+/** 阶位系数。工具、徒手与玩家的招式：低一阶三成半，低两阶采不动；随行灵兽与反应照旧只减半。幻技另按阶位放大采集量；合体技本就一扫一大片，不再放大（放大了矿会先碎，轮不到熔炼出锭） */
+function mulOf(p: PlayerEnt | null, src: Unit | null, d: NodeDef, ctx?: CastCtx): number {
+  const have = tierOf(p, src, ctx), kit = byKit(ctx), own = casting(src, ctx), k = have >= d.tier ? 1 : kit || own ? tierMul(have, d.tier) : 0.5;
+  if (p && k < 1 && every(p, k ? 'tier' : 'tough', k ? 20 : 2.5)) {
+    const n = tierNote(d, have), t = toolsFor(d)[0], good = t && toolItem(t, d.tier).name;
+    svc.toast(p, kit && n ? `「${d.name}」${n.text}` : `「${d.name}」过于坚韧：灵兽满 ${(d.tier - 1) * 12} 级${good ? `，或用${good}（${TIER_NAME[d.tier]}）` : ''}才顺手${k ? '' : '，眼下采不动'}`, k ? 'info' : 'bad');
+  }
+  return own && !ctx?.skillId?.endsWith('.combo') ? k * castGain(have) : k;
 }
 function drop(w: World, e: NodeEnt, p: PlayerEnt | null, id: string, n: number, ctx?: CastCtx) {
   if (!(n > 0) || !getItem(id)) return; const s: ItemStack = { id, n }; if (ctx?.sink) return ctx.sink(s);
@@ -35,9 +48,9 @@ function drop(w: World, e: NodeEnt, p: PlayerEnt | null, id: string, n: number, 
   svc.spawnDrop(w, e.x + Math.sin(a) * r, e.y + 0.6, e.z + Math.cos(a) * r, s, p?.pid);
 }
 function strike(w: World, src: Unit | null, e: NodeEnt, fx: WorldFx, ctx?: CastCtx): boolean {
-  if (e.dead || e.hp <= 0) return false; const d = e.def, lock = d.kind === 'lock'; let amt = 0; for (const k of d.need) amt += Math.max(0, fx[k] ?? 0) * (UNIT[k] ?? 1); if (!(amt > 0)) return false;
+  if (e.dead || e.hp <= 0) return false; const d = e.def, lock = d.kind === 'lock'; if (ctx?.idle && !lock) return false; let amt = 0; for (const k of d.need) amt += Math.max(0, fx[k] ?? 0) * (UNIT[k] ?? 1); if (!(amt > 0)) return false;
   const p = playerOf(w, src), m = p?.stats.mods ?? {}; amt *= Math.max(0.1, 1 + (m.harvest ?? 0));
-  if (!lock && tierOf(p, src, ctx) < d.tier) { amt *= 0.5; if (p && every(p, 'tier', 25)) svc.toast(p, `「${d.name}」过于坚韧，需要更好的工具或更高等级的灵兽（效率减半）`, 'info'); }
+  if (!lock) { amt *= mulOf(p, src, d, ctx); if (!(amt > 0)) return false; }
   const react = reactionOf(ctx), conv = react === 'fire+rock' ? smelt : react === 'fire+wood' && d.kind === 'tree' ? char : (id: string) => id, twice = d.bonus && ctx?.element === d.bonus ? 2 : 1;
   const st = gs(w), done = Math.min(amt, e.hp); e.hp -= amt; w.fx({ f: 'hitNode', id: e.id, el: ctx?.element }, e.x, e.z);
   if (!lock && d.hp > 3 && d.drops[0]) {   // 逐击零星产出（合计约为主产物的三分之一）
@@ -104,13 +117,14 @@ function seek(w: World, p: PlayerEnt, item: string): { def: string; x: number; z
 onWorldHit('node', strike);
 onInteract('node', (w, p, e: NodeEnt) => {
   if (!alive(p) || e.hp <= 0) return; const k = e.def.kind;
+  const t = pickTool(e.def, p.save.kit); if (t) { swing(w, p, t, { x: e.x, y: e.y, z: e.z, rot: Math.atan2(e.x - p.x, e.z - p.z), pitch: 0, target: e.id }); return; }   // 有趁手的工具就用工具（荆棘、巨石一类机关也劈得开，只是慢）
   if (k === 'lock') { if (every(p, 'hint', 1)) svc.toast(p, `${e.def.name}：似乎在等待「${e.def.need.map(n => NEED_NAME[n] ?? n).join('」或「')}」`, 'info'); return; }
-  const soft = k === 'herb' || k === 'bush'; if (!every(p, 'pick', soft ? 0.35 : 0.5)) return;
-  if (soft && tooHard(e.def)) return svc.toast(p, `徒手采不动「${e.def.name}」`, 'bad');
-  const fx: WorldFx = {}; for (const n of e.def.need) if (n === 'reap' || n === 'chop' || n === 'mine' || n === 'till') { fx[n] = soft ? e.def.hp * 2 + 1 : 1; break; } if (!Object.keys(fx).length) return svc.toast(p, '徒手无法采集', 'bad');
-  p.rot = Math.atan2(e.x - p.x, e.z - p.z); p.anim = soft ? 'work' : 'attack'; p.animLock = 0.35; const ctx = svc.makeCtx(p, 'rock', { key: 'basic', skillId: 'hand' }); if (ctx) ctx.procs = []; strike(w, p, e, fx, ctx);
+  const easy = soft(e.def); if (!every(p, 'pick', easy ? 0.35 : 0.5)) return; const need = toolsFor(e.def), first = need[0] && toolItem(need[0], 1);
+  if (!easy && (k === 'herb' || k === 'bush')) return svc.toast(p, `徒手采不动「${e.def.name}」${first ? `，要用${first.name}一类的工具` : ''}`, 'bad'); if (!first) return svc.toast(p, '徒手无法采集', 'bad');
+  if (!easy && every(p, 'bare', 30)) svc.toast(p, `徒手也行，就是慢：做一把${first.name}会快得多`, 'info');
+  const fx: WorldFx = { [TOOL_INFO[need[0]].fx]: easy ? e.def.hp * 2 + 1 : 1 };
+  p.rot = Math.atan2(e.x - p.x, e.z - p.z); p.anim = easy ? 'work' : 'attack'; p.animLock = 0.35; const ctx = svc.makeCtx(p, 'rock', { key: 'basic', skillId: 'hand' }); ctx.procs = []; strike(w, p, e, fx, ctx);
 });
-const tooHard = (d: NodeDef) => d.hp > 12;
 
 interface Saved { h: number; /** 资源地布置指纹；老存档没有 */ g?: number; gone: [number, number][]; open: number[]; off?: number[] }
 const stamp = (w: World) => hashStr(w.seed + ':' + w.def.nodes.map(n => n.id + n.n).join());

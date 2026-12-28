@@ -25,12 +25,12 @@ export class Phone extends Player {
   async tap(sel, text, o = {}) { const r = await this.spot(sel, text, o); await this.tapAt(r.x, r.y, o.hold ?? 60); await sleep(o.after ?? 250); return r; }
   // ── 摇杆与视角 ──
   async stick(x, y) { const v = this.p.viewportSize(); if (!this.pts.has(1)) { const b = await this.ev(() => { const r = document.querySelector('.tl-base').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width / 2]; }); this.base = b; await this.press(1, b[0], b[1]); } const [a, b, R] = this.base; await this.drag(1, Math.max(2, a + x * R), Math.min(v.height - 2, b - y * R)); }
-  /** 快捷格全摆在外面，直接点 */
-  hotSlot(i) { return this.tap(`.hb[data-slot="${i}"]`, undefined, { still: true }); }
+  /** 设置成八格时直接点格子；默认的随手键没有格子，等同从行囊里拿起、放下（随手键本身另有章节去点） */
+  async hotSlot(i) { if (await this.ev(i => { const a = window.__app, s = a.store.hotSel; if (!a.settings.quick.value) return false; s.value = s.value === i ? -1 : i; return true; }, i)) return void await sleep(150); return this.tap(`.hb[data-slot="${i}"]`, undefined, { still: true }); }
   /** 主界面上每个触点的外框；圆键 r 为半径。入场动画先走完，免得量到半途 */
   pads() {
     return this.ev(() => { for (const a of document.getAnimations()) try { if (a.effect.getComputedTiming().endTime !== Infinity) a.finish(); } catch { /* 循环动画停不下来 */ }
-      return [...document.querySelectorAll('.hud :is(.hb,.dock button,.pad .tb,.pad .node,.pad .core,.pad .combo,.pad .snare,.tap button),.tl-base')].filter(e => e.checkVisibility() && getComputedStyle(e).visibility !== 'hidden').map(e => { const b = e.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2, t = document.elementFromPoint(x, y), c = e.classList, k = c.contains('hb') ? 'hot' : e.closest('.dock') ? 'dock' : e.closest('.tap') ? 'act' : ['atk', 'jump', 'dodge', 'node', 'core', 'combo', 'snare'].find(n => c.contains(n)) ?? 'stick'; return { k, n: e.getAttribute('aria-label') ?? (e.textContent || '摇杆'), x, y, l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, R: getComputedStyle(e).borderRadius.includes('50%') ? Math.min(b.width, b.height) / 2 : 0, hit: k === 'stick' || !!t && e.contains(t) }; }); });
+      return [...document.querySelectorAll('.hud :is(.hb,.qk,.dock button,.pad .tb,.pad .node,.pad .core,.pad .combo,.pad .snare,.tap button),.tl-base')].filter(e => e.checkVisibility() && getComputedStyle(e).visibility !== 'hidden').map(e => { const b = e.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2, t = document.elementFromPoint(x, y), c = e.classList, k = c.contains('hb') ? 'hot' : c.contains('qk') ? 'quick' : e.closest('.dock') ? 'dock' : e.closest('.tap') ? 'act' : ['atk', 'jump', 'dodge', 'node', 'core', 'combo', 'snare'].find(n => c.contains(n)) ?? 'stick'; return { k, n: e.getAttribute('aria-label') ?? (e.textContent || '摇杆'), x, y, l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, R: getComputedStyle(e).borderRadius.includes('50%') ? Math.min(b.width, b.height) / 2 : 0, hit: k === 'stick' || !!t && e.contains(t) }; }); });
   }
   async unstick() { await this.lift(1); }
   /** 右半边拖动转视角。横屏的起手处避开右下那圈幻技键，按在键上是转不动的 */
@@ -40,15 +40,22 @@ export class Phone extends Player {
     for (let i = 0; i < 14; i++) { const s = await this.me(), d = wrap(Math.atan2(x - s.x, z - s.z) - s.yaw), dp = y === undefined ? 0 : Math.max(0.02, Math.min(1.1, Math.atan2(s.y + 1.5 - y, Math.hypot(x - s.x, z - s.z)))) - s.pitch; if (Math.abs(d) < tol && Math.abs(dp) < 0.08) return true; const c = Math.min(120, v.width * 0.3); await this.swipe(Math.max(-c, Math.min(c, -d / k)), Math.max(-80, Math.min(80, dp / k)), 4); await sleep(90); }
     return false;
   }
-  /** 推摇杆走到某点；卡住就点跳跃并侧移 */
+  /** 推摇杆走到某点；卡住就跳一下并侧移 */
   async walk(x, z, o = {}) {
     const r = o.r ?? 1.6, t0 = Date.now(); let best = 1e9, bt = Date.now(), side = 1, dodge = 0;
     try { while (Date.now() - t0 < (o.ms ?? 60000)) {
       const s = await this.me(); if (s.down) throw new Error('途中倒下'); const d = Math.hypot(x - s.x, z - s.z); if (d < r) return true; if (o.stop && await o.stop(s)) return true; if (d < best - 0.4) { best = d; bt = Date.now(); }
-      const stuck = Date.now() - bt; if (stuck > 1500 && Date.now() > dodge) { side = -side; dodge = Date.now() + 1100 + stuck / 5; const j = await this.spot('.tb.jump', undefined, { still: true }).catch(() => null); if (j) await this.tapAt(j.x, j.y); best = d + 0.5; }
+      const stuck = Date.now() - bt; if (stuck > 1500 && Date.now() > dodge) { side = -side; dodge = Date.now() + 1100 + stuck / 5; await this.hop().catch(() => 0); best = d + 0.5; }
       const a = wrap(Math.atan2(x - s.x, z - s.z) - s.yaw) + (Date.now() < dodge ? side * 1.25 : 0), k = d > 7 && o.run !== false ? 1.3 : d < 3 ? 0.55 : 0.95; await this.stick(-Math.sin(a) * k, Math.cos(a) * k); await sleep(d < 4 ? 50 : 110);
     } return false; } finally { await this.unstick(); }
   }
+  /** 按住攻击键滑一下：dx 右为正、dy 下为正（布局像素，乘 --tk）。o: { before 按下后先停多久, hold 滑到头停多久, id 用哪根手指, stay 不抬手 } */
+  async flick(dx, dy, o = {}) {
+    const r = await this.spot('.tb.atk', undefined, { still: true }), k = await this.ev(() => +getComputedStyle(document.documentElement).getPropertyValue('--tk') || 1), id = o.id ?? 6; await this.lift(id); this.pts.set(id, [r.x, r.y]);
+    /* 真手指按下后十几毫秒就有挪动：按下与头一步一起发，不等页面回话 */ const down = this.send('touchStart', [...this.pts]); if (o.before) { await down; await sleep(o.before); } await Promise.all([down, this.drag(id, r.x + dx * k * .4, r.y + dy * k * .4)]); await this.drag(id, r.x + dx * k, r.y + dy * k, 3); if (o.hold) await sleep(o.hold); if (!o.stay) await this.lift(id); return { ...r, k };
+  }
+  /** 跳一下：默认是攻击键上滑，设成单独按键时点那个键 */
+  async hop() { if (await this.p.locator('.tb.jump').count()) { const j = await this.spot('.tb.jump', undefined, { still: true }); await this.tapAt(j.x, j.y); } else await this.flick(0, -42, { hold: 60 }); }
   async grab() {} async up() {}
   /** 按住某个 HUD 按键一段时间，或直到条件成立 */
   async holdKey(sel, ms, until) { const r = await this.spot(sel, undefined, { still: true }); await this.press(3, r.x, r.y); const t0 = Date.now(); try { while (Date.now() - t0 < ms) { if (until && await until()) return true; await sleep(120); } return !until; } finally { await this.lift(3); } }
@@ -59,7 +66,7 @@ export class Phone extends Player {
   audit(min = 38, inset = { top: 0, left: 0, right: 0, bottom: 0 }) {
     return this.ev(([min, q]) => {
       const W = innerWidth, H = innerHeight, l = [], out = [], top = [...document.querySelectorAll('#ui .layer')].pop(); const name = e => e.classList.contains('tl-base') ? '摇杆' : (e.getAttribute('aria-label') || e.innerText?.replace(/\s+/g, ' ').trim().slice(0, 12) || e.className) + '';
-      for (const e of document.querySelectorAll('#ui button, #ui [role=button], #ui .hud .on, #ui .tb, #ui .node, #ui .core, #ui .combo, #ui .hb, #ui .cell, #ui select, #ui input, .tl-on .tl-k, .tl-on .tl-base')) { if (top && !top.contains(e)) continue; const s = getComputedStyle(e), b = e.getBoundingClientRect(); if (s.visibility === 'hidden' || s.pointerEvents === 'none' || !b.width || !b.height || +s.opacity < 0.05) continue; const x = b.x + b.width / 2, y = b.y + b.height / 2, t = document.elementFromPoint(x, y); if (!t || !(e === t || e.contains(t) || t.contains(e))) { if (x > 0 && y > 0 && x < W && y < H && t && !e.closest('.scroll, .grid') && t.closest('#ui')) out.push(`遮挡 ${name(e)} ← ${(t.getAttribute('class') || t.tagName).slice(0, 30)}`); continue; } if (l.some(o => o.e.contains(e) || e.contains(o.e))) continue; l.push({ e, b, n: name(e) }); }
+      for (const e of document.querySelectorAll('#ui button, #ui [role=button], #ui .hud .on, #ui .tb, #ui .node, #ui .core, #ui .combo, #ui .hb, #ui .qk, #ui .cell, #ui select, #ui input, .tl-on .tl-k, .tl-on .tl-base')) { if (top && !top.contains(e)) continue; const s = getComputedStyle(e), b = e.getBoundingClientRect(); if (s.visibility === 'hidden' || s.pointerEvents === 'none' || !b.width || !b.height || +s.opacity < 0.05) continue; const x = b.x + b.width / 2, y = b.y + b.height / 2, t = document.elementFromPoint(x, y); if (!t || !(e === t || e.contains(t) || t.contains(e))) { if (x > 0 && y > 0 && x < W && y < H && t && !e.closest('.scroll, .grid') && t.closest('#ui')) out.push(`遮挡 ${name(e)} ← ${(t.getAttribute('class') || t.tagName).slice(0, 30)}`); continue; } if (l.some(o => o.e.contains(e) || e.contains(o.e))) continue; l.push({ e, b, n: name(e) }); }
       for (const { e, b, n } of l) { if (b.width < min || b.height < min) out.push(`小 ${n} ${b.width.toFixed(0)}×${b.height.toFixed(0)}`); const roll = !!e.closest('.scroll, .cats'); if (b.width < W * 0.9 && (b.left < q.left - 1 || (!roll && (b.right > W - q.right + 1 || b.top < q.top - 1 || b.bottom > H - q.bottom + 1)))) out.push(`越界 ${n} ${[b.left, b.top, b.right, b.bottom].map(Math.round)}`); }
       for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const pane = e => e.closest('.page-right') ? 2 : e.closest('.page-main') ? 1 : 0; if (pane(l[i].e) + pane(l[j].e) === 3) continue; /* 竖屏抽屉本来就盖住列表的下沿 */ const a = l[i].b, b = l[j].b, round = e => getComputedStyle(e).borderRadius.includes('50%'); let o = Math.min(a.right, b.right) - Math.max(a.left, b.left), v = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (round(l[i].e) && round(l[j].e)) { const d = (a.width + b.width) / 2 - Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2); o = v = d; } if (o > 3 && v > 3) out.push(`重叠 ${l[i].n} × ${l[j].n} ${Math.min(o, v).toFixed(0)}`); }
       return out;

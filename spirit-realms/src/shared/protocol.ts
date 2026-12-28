@@ -14,10 +14,10 @@ export type Cmd =
   | { c: 'dodge'; rot: number }
   | { c: 'interact'; id: number; act?: string; arg?: string | number }   // act 见各实体交互表
   | { c: 'useItem'; slot: number; aim: Aim }                // 使用背包格 slot 的物品（吃/投掷契符/播种/工具挥动/施肥）
-  | { c: 'tool'; item: string; aim: Aim }                   // 手持工具左键
+  | { c: 'tool'; item: string; aim: Aim }                   // 挥工具；item 只取种类，几阶以存档 kit 为准；aim.target 可点名资源点或地块
   | { c: 'inv'; op: 'move' | 'split' | 'drop' | 'sort' | 'trash'; a: number; b?: number; n?: number }
   | { c: 'hot'; i: number; item: string | null }
-  | { c: 'chest'; id: number; op: 'put' | 'take' | 'putAll' | 'takeAll' | 'stack'; slot?: number; n?: number }
+  | { c: 'chest'; id: number; op: 'put' | 'take' | 'putAll' | 'takeAll' | 'stack'; slot?: number; n?: number; /** putAll 时留在身上的；不写就留快捷栏里的 */ keep?: string[] }
   | { c: 'craft'; recipe: string; n: number; station?: number }          // station=设施实体 id（hand 配方不填）
   | { c: 'build'; bld: string; x: number; y: number; z: number; rot: 0 | 1 | 2 | 3 }
   | { c: 'demolish'; id: number }
@@ -36,7 +36,7 @@ export type Cmd =
   | { c: 'attune'; world: WorldId }                                       // 祭坛共鸣开启
   | { c: 'travel'; world: WorldId }
   // 秘境
-  | { c: 'realm'; op: 'enter' | 'abandon'; realm?: RealmId; tier?: number; pvp?: boolean; squad?: 'team' | 'solo' }
+  | { c: 'realm'; op: 'enter' | 'abandon'; realm?: RealmId; tier?: number; pvp?: boolean; squad?: 'team' | 'solo'; /** 点名带进去的消耗品；不写就带快捷栏里的 */ pack?: string[] }
   | { c: 'safe'; slot: number }                                           // 切换灵囊格的保险标记
   | { c: 'respawn' } | { c: 'reviveAlly'; id: number }
   | { c: 'chat'; text: string } | { c: 'emote'; id: string }
@@ -102,13 +102,17 @@ export interface Vitals {
   buffs: [string, number, number?][];                     // [名称或 StatusId, 剩余秒, 层]
   ultLeft?: number; downed?: number; /** 正躺着就寝 */ rest?: boolean; speed: number; feather?: boolean;
 }
+/** 一笔临时加成。k：食=料理 药=丹药 增益 光环=随行灵兽 状态；n 为名称，状态则为 StatusId；lock=定身 */
+export interface TempGain { k: 'food' | 'potion' | 'buff' | 'aura' | 'status'; n: string; s: StatMods; lock?: boolean }
 /** 只发给自己的分区数据 */
 export interface SelfSections {
-  profile: Pick<PlayerSave, 'pid' | 'name' | 'look' | 'lv' | 'xp' | 'jade' | 'insight' | 'preset' | 'safe' | 'stats' | 'tutorial'>;
+  profile: Pick<PlayerSave, 'pid' | 'name' | 'look' | 'lv' | 'xp' | 'jade' | 'insight' | 'preset' | 'safe' | 'stats' | 'tutorial' | 'kit'>;
   bag: (ItemStack | null)[]; hot: (string | null)[];
   beasts: PlayerSave['beasts'];
   presets: Loadout[];
   loadout: { compiled: CompiledLoadout; slots: LoadoutSlot[]; stats: { maxHp: number; atk: number; def: number; spi: number; mods: StatMods } };   // slots=已解锁槽位
+  /** 此刻的面板与临时加成来源：料理、增益、状态一变就发（loadout 只在重新编译灵阵时发） */
+  sheet: { stats: SelfSections['loadout']['stats']; temp: TempGain[] };
   quests: { active: PlayerSave['quests']; done: string[] };
   codex: { species: PlayerSave['codex']; reactions: string[]; resonances: string[] };
   progress: { tech: string[]; worlds: WorldId[]; offered: Record<string, number>; bossKills: Record<string, number> };

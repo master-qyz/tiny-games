@@ -13,7 +13,7 @@ function player() {
   const sources: { start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; onended?: () => void }[] = [];
   const node = { connect: (to: unknown) => to, disconnect() {} };
   const c = {
-    currentTime: 0, decodeAudioData: vi.fn(async () => ({ duration: 100 })),
+    currentTime: 0, decodeAudioData: vi.fn(async () => ({ duration: 110 })),
     createBufferSource() { const source = { ...node, start: vi.fn(), stop: vi.fn() }; sources.push(source); return source; },
     createGain: () => ({ ...node, gain: { value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} } }),
   };
@@ -25,20 +25,20 @@ function player() {
 
 describe('录制配乐', () => {
   afterEach(() => vi.unstubAllGlobals());
-  it('14 首与主题一一对应，循环点以采样为界', () => {
-    const ids = THEMES.map(t => t.id).sort();
-    expect(ids).toHaveLength(14); expect(Object.keys(loops).sort()).toEqual(ids);
-    expect(readdirSync(dir).filter(f => f.endsWith('.m4a')).sort()).toEqual(ids.map(id => id + '.m4a'));
-    for (const [id, { loopStart, loopEnd }] of Object.entries(loops)) {
+  it('每个主题都有曲子（三处秘境共用），前奏与循环点以采样为界', async () => {
+    const files = readdirSync(dir).filter(f => f.endsWith('.m4a')).map(f => f.slice(0, -4)).sort();
+    expect(Object.keys(loops).sort()).toEqual(files); expect(THEMES).toHaveLength(14);
+    for (const { id } of THEMES) { const { play, ready, fetch } = player(); play(id); await settle(); expect(ready).toHaveBeenLastCalledWith(true); expect(files.some(f => String((fetch.mock.calls as unknown[][])[0][0]).includes(f)), id).toBe(true); }
+    for (const [id, { loopStart, loopEnd, length }] of Object.entries(loops)) {
       const file = readFileSync(join(dir, id + '.m4a')), mdhd = file.indexOf('mdhd');
-      expect(file.length).toBeLessThanOrEqual(1100000); expect(mdhd).toBeGreaterThan(0);
-      // MP4 媒体头含一帧编码延迟和十帧循环接头。
+      expect(file.length).toBeLessThanOrEqual(1500000); expect(mdhd).toBeGreaterThan(0);
+      // MP4 媒体头比净长多一帧编码延迟；尾部至少续写十帧循环头，解码器差一帧也不断。
       expect(file.readUInt32BE(mdhd + 16)).toBe(44100);
-      expect(file.readUInt32BE(mdhd + 20)).toBe(Math.round((loopEnd - loopStart) * 44100) + 11 * 1024);
-      expect(loopStart).toBeGreaterThanOrEqual(0); expect(loopStart).toBeLessThan(10240 / 44100);
-      for (const t of [loopStart, loopEnd]) expect(t * 44100).toBeCloseTo(Math.round(t * 44100), 6);
-      expect(loopEnd - loopStart).toBeGreaterThanOrEqual(60);
-      expect(loopEnd - loopStart).toBeLessThanOrEqual(id === 'battle' || id === 'boss' ? 80 : 100);
+      expect(file.readUInt32BE(mdhd + 20)).toBe(Math.round(length * 44100) + 1024);
+      expect(loopStart).toBeGreaterThanOrEqual(0); expect(loopStart).toBeLessThanOrEqual(36);
+      for (const t of [loopStart, loopEnd, length]) expect(t * 44100).toBeCloseTo(Math.round(t * 44100), 6);
+      expect(length - loopEnd).toBeGreaterThan(1024 / 44100);
+      expect(loopEnd - loopStart).toBeGreaterThanOrEqual(58); expect(length).toBeLessThanOrEqual(105);
     }
   });
   it('忽略短战与残留热度，界主确认前保持原曲', () => {

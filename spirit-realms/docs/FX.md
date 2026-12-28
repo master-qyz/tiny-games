@@ -31,7 +31,7 @@
 ## 2. 其他战斗事件
 - `projEnd {id,x,y,z,hit}`：hit=true 命中/落地，false=射程耗尽。
 - `end {id}`：zone / orbit / beam / trap / wall 提前结束。
-- `cast {src,key,anim,dur,name?,i?}`：出招动作。`key:'attack'` 为普攻，`i` 为连段序号，`dur` 为整段时长；其余 key 的 `dur` 是前摇时长（0 也要播动作），`name` 为招式名（可做招式名飘字）。
+- `cast {src,key,anim,dur,name?,i?}`：出招动作。`key:'attack'` 为普攻，`i` 为连段序号，`dur` 为整段时长；其余 key 的 `dur` 是前摇时长（0 也要播动作），`name` 为招式名（可做招式名飘字）；普攻带 `name` 说明挥的是工具，值为工具物品 id。
 - `dmg {id,n,crit?,el?,heal?,src?}`：同一 tick 内对同一目标的同元素伤害已合并。`n=0` 表示未命中或免疫（显示「闪避/免疫」）；`heal:true` 为治疗。`el` 缺省为无属性（流血、坠落）。
 - `reaction {r,x,y,z,radius}`（每名玩家最多 8 次/秒、全场每 tick 最多 8 次）：反应 id，配色取 `getReaction(r).color`，建议飘 `name`。反应自身的爆炸/领域会以 `op` 事件另外广播，这里只需一圈闪光与文字。
 - `ult {src,sp}`：真身幻化开始（sp=species）/结束（null）。

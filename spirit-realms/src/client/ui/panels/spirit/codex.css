@@ -8,7 +8,7 @@
 .c-mile .rail{height:.47em;position:relative;background:#ede6da;margin-top:1em}.c-mile .rail i{display:block;transform-origin:left;background:var(--mint);height:100%}
 .c-mile u{position:absolute;top:50%;translate:-50% -50%;background:var(--ink);color:white;text-decoration:none;border-radius:.25em;width:1.65em;text-align:center}.c-mile u.on{color:var(--sun)}
 .c-books h4{font:400 1em var(--label);margin:.5em .25em}.c-books h4 b{font:400 1.28em var(--title)}.c-books h4 span{color:var(--mute);margin-right:auto}
-.sr .c-card.un{align-self:start}.sr .c-card small.fm{top:auto;bottom:1.7em;left:auto;right:1%;background:white;padding:2px;border-radius:.4em;font-size:.87em;gap:1px}.fm i{color:#827ca0}.fm i.on{color:var(--ink);background:var(--mint)}
+.sr .c-card.un{align-self:start}.sr .c-card small.fm{top:auto;bottom:1.7em;left:auto;right:1%;background:white;padding:2px;border-radius:.4em .4em .4em .12em;font-size:.87em;gap:1px}.fm i{color:#827ca0}.fm i.on{color:var(--ink);background:var(--mint)}
 .c-q{position:relative;color:white;font:900 2.2em var(--digits);paint-order:stroke;-webkit-text-stroke:4px var(--ink)}
 .sr .c-page,.sr .b-sheet{display:block;color:var(--ink)}.c-page :is(.c-own,.c-drops,.c-links,.c-rx,.c-inl,.c-trial){display:flex;flex-wrap:wrap;align-items:center;gap:.4em}
 .c-page .c-inl{display:inline-flex}.c-page .c-drops>span{display:flex;gap:.3em;align-items:center}.c-page small{display:block;font-size:var(--sr-s)}

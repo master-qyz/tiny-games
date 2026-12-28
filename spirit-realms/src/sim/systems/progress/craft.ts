@@ -3,6 +3,7 @@ import type { BldEnt, PlayerEnt } from '../../ents';
 import type { World } from '../../world';
 import type { RecipeDef } from '../../../shared/types';
 import { getItem, getRecipe, getTech, mustItem } from '../../../shared/data';
+import { hasTool, toolOf } from '../../../shared/kit';
 import { gameOf, svc } from '../../services';
 import { alive, bump, near } from './priv';
 import { uint } from './bag';
@@ -16,6 +17,7 @@ export function craft(w: World, p: PlayerEnt, c: { recipe: string; n: number; st
   const r = getRecipe(c.recipe), no = (t: string) => { svc.toast(p, t, 'bad'); return false; };
   if (!r || !uint(c.n, 99) || !alive(p)) return false;
   if (!techOk(p, r.tech)) return no(`需要先研究科技「${getTech(r.tech!)?.name ?? r.tech}」`);
+  const tool = !!toolOf(r.out.id); if (tool && hasTool(p.save.kit, r.out.id)) return no(`已拥有${mustItem(r.out.id).name}，不必再做`); if (tool) c = { ...c, n: 1 };   // 工具做一次就够
   if (r.station !== 'hand') {
     let e = c.station === undefined || c.station === null ? undefined : w.get(c.station);
     if (!e) { let d = 7; w.each(p.x, p.z, 7, (b, k) => { if (k < d && isStation(b, r.station)) { e = b; d = k; } }); }   // 未指定设施：取最近的同类工坊

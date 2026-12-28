@@ -2,6 +2,8 @@
 import { cleanLook } from '../shared/avatar';
 import type { BeastInst, GameSave, ItemStack, PlayerSave } from '../shared/types';
 import { BAG_SIZE, HOT_SIZE, MAX_LV, REALM_SAFE_BASE } from '../shared/constants';
+import { getItem } from '../shared/data';
+import { hasTool, learn, toolOf, TOOLS, topTier } from '../shared/kit';
 
 type Any = Record<string, any>;
 const isObj = (v: unknown): v is Any => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -16,6 +18,10 @@ const stack = (s: unknown): s is ItemStack => isObj(s) && typeof s.id === 'strin
 const pos = (v: unknown): v is number => isNum(v) && Math.abs(v) <= 5000;
 const cut = <T>(l: T[], n: number): T[] => l.length > n ? l.slice(0, n) : l;
 
+/** 旧存档里工具是占格子的物品：收进 kit 并清掉格子，用不上的多余那几件按标价折成灵玉。marks.kit 留个记号，落地时告诉玩家一声 */
+function stow(s: PlayerSave, l: (ItemStack | null)[]) {
+  l.forEach((x, i) => { if (!x || !toolOf(x.id)) return; const n = Math.floor(x.n) - +learn(s.kit ??= {}, x.id); if (n > 0) s.jade += n * (getItem(x.id)?.value ?? 0); l[i] = null; (s.marks ??= {}).kit = 1; });
+}
 const creature = (b: unknown) => isObj(b) && typeof b.uid === 'string' && typeof b.sp === 'string';
 function beast(b: Any): BeastInst {
   const t = isObj(b.tal) ? b.tal : {};
@@ -35,6 +41,8 @@ function player(s: Any, pid: string): PlayerSave {
   s.quests = keep(s.quests, q => isObj(q) && typeof q.id === 'string' && Array.isArray(q.prog)); s.questsDone = strs(s.questsDone); s.reactions = strs(s.reactions); s.resonances = strs(s.resonances);
   if (!isObj(s.codex)) s.codex = {}; for (const k in s.codex) { const c = s.codex[k]; if (!isObj(c)) delete s.codex[k]; else { c.seen = !!c.seen; c.caught = num(c.caught, 0); c.forms = strs(c.forms); } }
   s.buffs = keep(s.buffs, b => isObj(b) && isNum(b.left)); s.stats = nums(s.stats); if (s.marks !== undefined) s.marks = nums(s.marks);
+  if (s.kit !== undefined) { if (!isObj(s.kit)) s.kit = {}; for (const k in s.kit) { const t = TOOLS.find(x => x === k), v = Math.floor(num(s.kit[k], 0, 0, t ? topTier(t) : 0)); if (v) s.kit[k] = v; else delete s.kit[k]; } }
+  stow(s as PlayerSave, s.bag); for (let i = 0; i < hot.length; i++) if (hot[i] && toolOf(hot[i] as string)) hot[i] = null;
   if (typeof s.world !== 'string') s.world = 'verdant'; if (![s.x, s.z].every(pos)) { s.x = NaN; s.z = 0; } if (!pos(s.y)) s.y = 0; if (s.bed !== undefined && !(Array.isArray(s.bed) && s.bed.length === 3 && s.bed.every(pos))) { delete s.bed; delete s.bedWorld; }
   return s as PlayerSave;
 }
@@ -57,6 +65,11 @@ function facility(d: Any) {
     else for (const k of ['a', 'b', 'by', 'egg', '_egg', '_left']) delete d[k];
   }
 }
+/** 箱子里存的旧工具归屋主。屋主不在册，或屋主已有同样好使的而房里另有旁人，就留在箱里，等打开的人来收（见 trade.ts） */
+function tools(ps: Record<string, PlayerSave>, b: Any) {
+  const l: (ItemStack | null)[] | undefined = b.data._items, me = ps[b.o]; if (!l || !me || !l.some(x => x && toolOf(x.id))) return; const mine = Object.keys(ps).length === 1 ? l : l.map(x => x && toolOf(x.id) && !hasTool(me.kit, x.id) ? x : null);
+  const at = mine.map(x => !!x && !!toolOf(x.id)); stow(me, mine); at.forEach((t, i) => { if (t) l[i] = null; }); if (isNum(b.data.n)) b.data.n = l.filter(Boolean).length;
+}
 export function repairSave(save: GameSave): GameSave {
   const s = save as Any; if (!isNum(s.v)) s.v = 1; if (typeof s.id !== 'string') s.id = 'save'; if (typeof s.name !== 'string') s.name = '灵幻万界';
   s.seed = num(s.seed, 1); s.created = num(s.created, 0, 0, 1e15); s.played = num(s.played, 0); s.day = Math.floor(num(s.day, 1, 1)); s.time = num(s.time, 0.3, 0, 1);
@@ -65,7 +78,7 @@ export function repairSave(save: GameSave): GameSave {
   if (!isObj(s.players)) s.players = {}; for (const k in s.players) if (isObj(s.players[k])) player(s.players[k], k); else delete s.players[k];
   const w: Any = isObj(s.worldState) ? s.worldState : s.worldState = {};
   for (const k in w) { const ok = LISTS[k.slice(k.lastIndexOf(':') + 1)]; if (ok) w[k] = keep(w[k], ok); else if (k.endsWith(':_left') && !isNum(w[k])) delete w[k]; }
-  for (const k in w) if (k.endsWith(':build')) for (const b of w[k]) { if (typeof b.o !== 'string') b.o = ''; if (!isObj(b.data)) b.data = {}; else facility(b.data); if (!isNum(b.h)) delete b.h; }
+  for (const k in w) if (k.endsWith(':build')) for (const b of w[k]) { if (typeof b.o !== 'string') b.o = ''; if (!isObj(b.data)) b.data = {}; else facility(b.data); if (!isNum(b.h)) delete b.h; tools(s.players, b); }
   const runs = w['realm:runs']; if (runs !== undefined) { if (!isObj(runs)) delete w['realm:runs']; else for (const k in runs) { const u = runs[k]; if (!isObj(u) || !pos(u.x) || !pos(u.z)) { delete runs[k]; continue; } if (u.kept !== undefined) u.kept = keep(u.kept, stack); if (u.halt !== undefined) { u.halt = keep(u.halt, creature); for (const b of u.halt) beast(b); } } }
   return save;
 }

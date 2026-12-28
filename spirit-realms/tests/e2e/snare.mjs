@@ -26,7 +26,7 @@ async function beat(g, id, ms = 55000, low = 1) {
   } const m = await g.me(); throw new Error(`打了半天也没出现收服提示：血量 ${await hpr(g, id)}，提示 ${JSON.stringify(await view(g))}，手持 ${m.sel}，锁定鼠标 ${await g.ev(() => window.__app.ctl.hud.locked.value)}`);
 }
 async function play(g, tap, fits) {
-  const T = g.touch; await g.cheat('god', 'lv 10', 'give talisman1 40', 'give pick1 1', 'time 0.5'); await sleep(6000); await watch(g);
+  const T = g.touch; await g.cheat('god', 'lv 10', 'give talisman1 40', 'give pick1 1', 'give seed_radish 5', 'time 0.5'); await sleep(6000); await watch(g);
   await g.step('没在打架时不占地方', async () => { await foe(g); await sleep(700); const v = await view(g); ok(!v, `满血的野兽在跟前也弹了：${JSON.stringify(v)}`); if (T) ok(!await g.p.locator('.snare').count(), '收服键还在'); });
   await g.step('打残后一点即投、一次结契到底，快捷栏不动', async () => {
     const e = await foe(g), n0 = (await g.me()).beasts.length; const v = await beat(g, e.id); const at = await hpr(g, e.id); ok(at < 0.98 && (at <= 0.7 || v.odds >= 0.3), `血量 ${at}、成功率 ${v.odds} 就弹了`); await g.shot('可收服'); if (fits) await fits(g); await beat(g, e.id, 90000, 0.45);
@@ -44,8 +44,8 @@ async function play(g, tap, fits) {
     const l = await takeFx(g, { f: 'capture' }), cmds = await thrown(g), seq = l.map(f => f.stage + (f.id === e.id ? '' : `(${f.id})`)).join(' ') + `；命令 ${cmds.length} 条` + (cmds.every(c => c.aim.target === e.id) ? '' : '，有没锁定它的'); let fly = 0, n = 0; for (const f of l) if (f.stage === 'throw') { ok(!fly++, '上一张还没揭晓又投了一张：' + seq); n++; } else if (f.stage !== 'shake') fly = 0; ok(n, '没投出去'); ok(l.every(f => f.id === e.id), '有契符落空：' + seq); ok(l.some(f => f.stage === 'shake'), '没有进入摇动'); ok((await hpr(g, e.id)) > 0 || (await g.me()).beasts.length > n0, '被自己打死了'); const cost = b0 - await g.count('talisman1') - await g.count('talisman2'); ok(cost <= n, `投 ${n} 张却花了 ${cost} 张`); return `连点四下：${seq}`;
   });
   await sleep(2500); await g.ev(() => window.__app.ui.current && window.__app.ui.close()); if (!T) await g.grab();
-  await g.step('手里拿着镐也一样', async () => {
-    const e = await foe(g); await beat(g, e.id); const i = (await g.me()).hot.indexOf('pick1'); ok(i >= 0, '镐不在快捷栏'); if (T) await g.hotSlot(i); else await g.key(`Digit${i + 1}`); await sleep(300); ok((await g.me()).sel === i, '没拿起镐'); await takeFx(g); const v = await until(async () => { const q = await view(g); return q?.state === 'ready' && q; }, '换了工具提示还在', 4000); if (fits) await fits(g); await g.shot('拿着镐'); await tap(g); await until(async () => (await takeFx(g, { f: 'capture', stage: 'throw' })).some(f => f.id === v.id), '契符飞出', 3000); ok((await g.me()).sel === i, '快捷栏被切走了');
+  await g.step('手里选着种子也一样', async () => {
+    const e = await foe(g); await beat(g, e.id); ok(!(await g.me()).hot.includes('pick1'), '镐还占着快捷栏'); await g.ev(() => { const h = window.__app.store.hot.value; if (!h.includes('seed_radish')) window.__app.send({ c: 'hot', i: 7, item: 'seed_radish' }); }); await sleep(400); const i = (await g.me()).hot.indexOf('seed_radish'); ok(i >= 0, '种子不在快捷栏'); if (T) await g.hotSlot(i); else await g.key(`Digit${i + 1}`); await sleep(300); ok((await g.me()).sel === i, '没选中种子'); await takeFx(g); const v = await until(async () => { const q = await view(g); return q?.state === 'ready' && q; }, '换了手持提示还在', 4000); if (fits) await fits(g); await g.shot('选着种子'); await tap(g); await until(async () => (await takeFx(g, { f: 'capture', stage: 'throw' })).some(f => f.id === v.id), '契符飞出', 3000); ok((await g.me()).sel === i, '快捷栏被切走了');
   });
   await sleep(3500); await g.ev(() => window.__app.ui.current && window.__app.ui.close()); if (!T) await g.grab();
   if (!T) await g.step('按住 T 仍是手动瞄准；满血的轻点 T 也能投', async () => {

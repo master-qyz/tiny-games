@@ -23,6 +23,7 @@ export const capturable = (e: CEnt) => e.v.k === 'beast' && (e.v.hp ?? 1) > 0 &&
 export class Aimer {
   /** 视线（世界坐标） */ o = new THREE.Vector3(); d = new THREE.Vector3(0, 0, 1);
   /** 射线落点 */ p = new THREE.Vector3(); /** 命中的碰撞体 id（负=遗迹，0=地形或空） */ hitId = 0; hitDist = 0; sky = false;
+  /** 目标是准星指出来的（或手动锁定），而非近身兜底 */ sure = false;
   target: CEnt | null = null; lock: CEnt | null = null; ndc = new THREE.Vector2(); private seen = 0; private flat: Aim = { x: 0, y: 0, z: 0, rot: 0, pitch: 0 }; private you = 0;
   constructor(private c: Ctx) {}
   /** 由光标/准星更新视线；px,py,pz=角色脚底 */
@@ -36,7 +37,7 @@ export class Aimer {
   /** 选择目标：准星直接命中优先，其次吸附锥内；near=近身兜底（攻击时） */
   pick(px: number, py: number, pz: number, o: { assist: number; near: number; range: number; filter: (e: CEnt) => boolean }): CEnt | null {
     const c = this.c, { d } = this, ox = this.o.x, oy = this.o.y, oz = this.o.z; let best: CEnt | null = null, bs = 1e9, nb: CEnt | null = null, ns = 1e9; const fl = Math.hypot(d.x, d.z) || 1, fx = d.x / fl, fz = d.z / fl;
-    if (this.lock) { const l = this.lock; if (c.store.ents.get(l.id) === l && Math.hypot(l.x - px, l.z - pz) < AIM_MAX * 0.8 && (l.v.hp ?? 1) > 0) { if (o.filter(l)) { this.target = l; return l; } } else this.lock = null; }
+    if (this.lock) { const l = this.lock; if (c.store.ents.get(l.id) === l && Math.hypot(l.x - px, l.z - pz) < AIM_MAX * 0.8 && (l.v.hp ?? 1) > 0) { if (o.filter(l)) { this.sure = true; this.target = l; return l; } } else this.lock = null; }
     for (const e of c.store.ents.values()) {
       if (!UNIT.has(e.v.k) || !o.filter(e)) continue; const dx = e.x - px, dz = e.z - pz, dd = Math.hypot(dx, dz); if (dd > o.range) continue; const h = unitH(c, e), r = unitR(c, e);
       const cx = e.x - ox, cy = e.y - oy, cz = e.z - oz, along = cx * d.x + (cy + h * 0.5) * d.y + cz * d.z;
@@ -46,7 +47,7 @@ export class Aimer {
       }
       if (o.near > 0 && dd - r < o.near) { const f = dd > 0.5 ? (dx * fx + dz * fz) / dd : 1, s = dd - r - f * 2 - (e === this.target ? 0.8 : 0); if (f > 0.1 && s < ns) { ns = s; nb = e; } }
     }
-    const now = c.store.now(); if (best ?? nb) { this.seen = now; return this.target = best ?? nb; }
+    const now = c.store.now(); if (best ?? nb) { this.sure = !!best; this.seen = now; return this.target = best ?? nb; }
     if (this.target && now - this.seen < 0.12 && c.store.ents.get(this.target.id) === this.target) return this.target; return this.target = null;
   }
   visible(px: number, py: number, pz: number, e: CEnt, h: number): boolean {

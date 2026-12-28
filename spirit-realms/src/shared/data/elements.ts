@@ -34,6 +34,8 @@ export const SLOT_INFO: Record<LoadoutSlot, { name: string; full: string; key?: 
   r1: { name: '纹', full: '灵纹 · 兵翼' }, r2: { name: '纹', full: '灵纹 · 翼器' }, r3: { name: '纹', full: '灵纹 · 器甲' }, r4: { name: '纹', full: '灵纹 · 甲兵' },
   core: { name: '眼', full: '阵眼 · 真身幻化', key: 'V' }, f1: { name: '随', full: '随行 · 一' }, f2: { name: '随', full: '随行 · 二' },
 };
+/** 到这个等级便开启的阵位；不在表里的（阵眼、其余纹位）由科技开启。模拟层判定与界面说明都以此为准 */
+export const SLOT_LV: Partial<Record<LoadoutSlot, number>> = { weapon: 1, f1: 1, wing: 3, r1: 5, relic: 7, armor: 10, f2: 10 };
 export const WORK_INFO: Record<WorkKind, { name: string; desc: string }> = {
   heat: { name: '焙火', desc: '为范围内熔炉、灶台供热加速，并提升气温' }, water: { name: '灌溉', desc: '自动浇灌范围内作物' }, grow: { name: '培育', desc: '催熟范围内作物并提升品质' },
   chop: { name: '采伐', desc: '自动采伐并把木材送入箱子' }, mine: { name: '采掘', desc: '自动采矿并把矿石送入箱子' }, reap: { name: '收割', desc: '自动收割成熟作物并补种' },

@@ -2,6 +2,8 @@ import type { Graph } from './graph';
 import loops from './loops.json';
 
 const urls: Record<string, string> = __SINGLE__ ? {} : import.meta.glob<string>('../assets/music/*.m4a', { query: '?url', import: 'default', eager: true });
+/** 三处秘境共用一首 */
+const SHARED: Record<string, string> = { tomb: 'realm', mirage: 'realm', maw: 'realm' };
 const url = (id: string) => __SINGLE__ ? undefined : urls[`../assets/music/${id}.m4a`];
 const combat = (id: string) => id === 'battle' || id === 'boss';
 interface Slot { abort: AbortController; users: number; buffer?: AudioBuffer | null }
@@ -17,6 +19,7 @@ export class Tracks {
   constructor(private g: Graph) {}
 
   play(id: string | null, fade: number, ready: (ok: boolean) => void) {
+    if (id) id = SHARED[id] ?? id;
     this.pending = null;
     if ((!id || !combat(id)) && this.resume?.id !== id) this.resume = null;
     if (!id || !url(id) || globalThis.navigator?.onLine === false) {
@@ -76,9 +79,8 @@ export class Tracks {
   private start({ id, fade }: Request, slot: Slot, buffer: AudioBuffer) {
     const c = this.g.c, t = c.currentTime, loop = loops[id as keyof typeof loops];
     // 常规解码器已按 MP4 编辑列表去掉前置帧，另有解码器会保留完整的 AAC 首帧。
-    const period = loop.loopEnd - loop.loopStart;
-    // 文件尾部续写了 10 帧首拍，容许封装时长按毫秒取整。
-    const extra = Math.round((buffer.duration - period) * 44100) - 10240;
+    // 曲子先放前奏，再在 loopStart～loopEnd 之间循环；length 是去掉编码前置帧后的净长。
+    const extra = Math.round((buffer.duration - loop.length) * 44100);
     const delay = Math.abs(extra - 1024) < 64 ? 1024 / 44100 : 0;
     if (buffer.duration < loop.loopEnd + delay) return false;
     const src = c.createBufferSource(), gain = c.createGain();

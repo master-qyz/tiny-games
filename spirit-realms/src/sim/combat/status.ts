@@ -1,6 +1,7 @@
 /** 状态、增益、护盾与面板刷新 */
 import type { Element, Loadout, Proc, StatMods, StatusApply, StatusId } from '../../shared/types';
 import { addMods, playerBase } from '../../shared/formulas';
+import type { TempGain } from '../../shared/protocol';
 import { getTech } from '../../shared/data';
 import { availableCombos, compileLoadout } from '../../shared/morph/compile';
 import type { BuffInst, PlayerEnt, StatusInst, Unit } from '../ents';
@@ -33,17 +34,25 @@ export const locked = (u: Unit) => { for (const s of u.statuses) if (s.left > 0 
 export const isBoss = (u: Unit) => u.kind === 'beast' && u.mode === 'boss';
 export const goodStatus = (id: StatusId) => !!STATUS[id]?.good;
 
+/** 此刻全部临时加成，一条一个来源。refreshStats 用它求和，sheet 分区原样发给本人，角色界面据此列出来源 */
+export function tempGains(u: Unit): TempGain[] {
+  const l: TempGain[] = [];
+  for (const x of u.buffs) if (x.stats) l.push({ k: x.id.startsWith('aura:') ? 'aura' : 'buff', n: x.name, s: x.stats });
+  for (const s of u.statuses) { const d = STATUS[s.id]; if (d?.stats || d?.lock) l.push({ k: 'status', n: s.id, s: d.stats?.(s.power, s.stack) ?? {}, ...(d.lock && s.left > 0 && { lock: true }) }); }
+  if (u.kind === 'player') for (const x of u.save.buffs) l.push({ k: x.food ? 'food' : 'potion', n: x.name, s: x.stats });
+  return l;
+}
+/** 上次发给本人的临时加成：光环每两秒续一次，内容没变就不重发 */
+const sent = new WeakMap<PlayerEnt, string>();
 /** 面板 = 基础 × (1 + 临时百分比)；保持生命比例 */
 export function refreshStats(u: Unit) {
-  const t: StatMods = {}, b = u.base;
-  for (const x of u.buffs) addMods(t, x.stats);
-  for (const s of u.statuses) { const f = STATUS[s.id]?.stats; if (f) addMods(t, f(s.power, s.stack)); }
-  if (u.kind === 'player') for (const x of u.save.buffs) addMods(t, x.stats);
+  const t: StatMods = {}, b = u.base, l = tempGains(u); for (const x of l) addMods(t, x.s);
   const mods = addMods({ ...b.mods }, t); mods.move = locked(u) ? -1 : Math.max(-0.9, mods.move ?? 0);
   const k = (v?: number) => Math.max(0.1, 1 + (v ?? 0)), ratio = u.stats.maxHp > 0 ? u.hp / u.stats.maxHp : 1;
   const maxHp = Math.max(1, b.maxHp * k(t.hp)), old = u.stats.maxHp;
   u.stats = { maxHp, atk: b.atk * k(t.atk), def: b.def * k(t.def), spi: b.spi * k(t.spi), mods };
   if (Math.abs(maxHp - old) > 0.01 && u.hp > 0) u.hp = Math.min(maxHp, Math.max(1, ratio * maxHp));
+  if (u.kind === 'player') { const key = JSON.stringify(l); if (sent.get(u) !== key) { sent.set(u, key); u.dirty.add('sheet'); } }
 }
 
 const comboPref = (p: PlayerEnt, lo: Loadout) => { if (!Object.keys(p.save.stats).some(k => k.startsWith('combo:'))) return undefined; let best: string | undefined, v = 0; for (const { id } of availableCombos(p.save.beasts, lo)) { const n = p.save.stats['combo:' + id] ?? 0; if (n > v) { v = n; best = id; } } return best; };
@@ -56,7 +65,7 @@ export function recompile(p: PlayerEnt) {
   const k = (v?: number) => Math.max(0.1, 1 + (v ?? 0));
   p.lv = lv; p.base = { maxHp: (b.hp + c.flat.hp) * k(mods.hp), atk: (b.atk + c.flat.atk) * k(mods.atk), def: (b.def + c.flat.def) * k(mods.def), spi: (b.spi + c.flat.spi) * k(mods.spi), mods };
   for (const key in p.cds) if (key !== 'basic' && key !== 'dodge' && key !== 'combo' && !(key in c.skills)) delete p.cds[key];
-  refreshStats(p); p.rev++; p.dirty.add('loadout'); p.dirty.add('profile');
+  refreshStats(p); p.rev++; p.dirty.add('loadout'); p.dirty.add('sheet'); p.dirty.add('profile');
   if (g && [...g.worlds.values()].some(w => w.players.has(p.id))) for (const r of c.resonances) if (!prev.has(r.id)) gameOf(p).bus.emit('resonance', { p, id: r.id });
 }
 

@@ -32,6 +32,8 @@ export interface Services {
   /** 灵阵变化后重新编译并刷新面板 */
   recompile(p: PlayerEnt): void;
   addUlt(p: PlayerEnt, n: number): void;
+  /** 挥工具打中了资源：引出身上幻技增益里会干活的追加 */
+  toolStruck(w: World, p: PlayerEnt, at: { x: number; y: number; z: number }, ctx: CastCtx): void;
   // ── 灵兽 creatures ──
   newInst(sp: string, lv: number, o?: Partial<BeastInst>): BeastInst;
   /** 给玩家一只灵兽（入灵兽囊，更新图鉴，触发 capture 事件） */

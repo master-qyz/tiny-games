@@ -1,7 +1,7 @@
 /** 非 op 事件：元素反应、伤害数字、预警、捕捉、幻化/真身、出招、标记、表情与生活类 magic。 */
 import * as THREE from 'three';
 import { ELEMENTS, type Element } from '../../../shared/types';
-import { getReaction, getSpecies } from '../../../shared/data';
+import { getItem, getReaction, getSpecies } from '../../../shared/data';
 import { ELEMENT_INFO } from '../../../shared/data/elements';
 import type { FxEvent } from '../../../shared/protocol';
 import { S, type Spr } from './atlas';
@@ -14,7 +14,7 @@ import { WHITE, hue, type Numbers } from './numbers';
 import { G, mkCx } from './clarity';
 import { combo } from './ops';
 import type { Rec } from './particles';
-import { arcs, back, blast, clamp01, dome, easeOut, fling, funnel, ghost, hoop, hump, pillar, spikes, strike } from './prims';
+import { arc, arcs, back, blast, clamp01, dome, easeOut, fling, funnel, ghost, hoop, hump, pillar, spikes, strike } from './prims';
 import { RB } from './ribbon';
 import { COINS, FEATHERS, HEARTS, burrowPop, reviveFx } from './special';
 const { sin, cos, min, max, PI, hypot } = Math, TAU = PI * 2, R = Math.random;
@@ -135,9 +135,14 @@ export function ult(k: Kit, e: Ev<'ult'>) {
 }
 const ulting = new Map<number, string>();
 export function cast(k: Kit, e: Ev<'cast'>) {
-  if (e.key === 'attack') { combo.set(e.src, e.i ?? 0); if (combo.size > 300) combo.clear(); return; } const u = k.ent(e.src); if (!u || k.dist(u.x, u.y, u.z) > 60) return; const { me, foe } = k.side(e.src), v = u.v, el: Element = v.k === 'beast' ? spEl(v.sp) : elOf(k, e.src, e.key, me), c = foe ? RED : EC[el], h = k.height(e.src), al = me ? 1 : foe ? 0.9 : 0.5;
+  if (e.key === 'attack') { combo.set(e.src, e.i ?? 0); if (combo.size > 300) combo.clear(); if (e.name) toolArc(k, e); return; } const u = k.ent(e.src); if (!u || k.dist(u.x, u.y, u.z) > 60) return; const { me, foe } = k.side(e.src), v = u.v, el: Element = v.k === 'beast' ? spEl(v.sp) : elOf(k, e.src, e.key, me), c = foe ? RED : EC[el], h = k.height(e.src), al = me ? 1 : foe ? 0.9 : 0.5;
   if (e.dur > 0.22) { k.p.fire({ ...INWARD, life: [e.dur * 0.7, e.dur], n: 12 }, u.x, u.y + h * 0.5, u.z, EC[el], max(1.1, h * 0.8), 1, al); k.add(e.dur, (_, q) => { const w = k.ent(e.src); if (w) hoop(k, w.x, w.y + 0.12, w.z, max(0.7, h * 0.6) * (1.7 - q * 0.8), 0.05, c, al * q * 0.9); }); if (v.boss) k.mark(DT.rune, u.x, u.y, u.z, h * 1.1, c, e.dur + 0.2, { a: 0.6, p1: 1, foe }); }
   if (e.name && (v.k === 'beast' || foe || !me) && k.dist(u.x, u.y, u.z) < 36) k.text(e.name, u.x, u.y + h + 0.45, u.z, { size: v.boss ? 0.066 : 0.046, clear: true, color: foe ? '#ffc0a8' : hue[el], life: max(1, e.dur + 0.5), rise: 0.05, pop: 1.3, a: foe ? 0.95 : 0.75 });
+}
+/** 挥工具：兵位有灵兽时拖出一道它的灵光。斧镰横扫、镐锄竖劈；浇水自有水花，不另画 */
+function toolArc(k: Kit, e: Ev<'cast'>) {
+  const t = getItem(e.name!)?.icon.shape, u = k.ent(e.src), sp = u?.v.gear?.weapon; if (!t || !u || !sp || t === 'can' || k.dist(u.x, u.y, u.z) > 40) return; const el = spEl(sp), up = t === 'pick' || t === 'hoe', al = k.side(e.src).me ? 0.8 : 0.5;
+  arc(k, e.src, u.x, u.y, u.z, u.rot, 1.7, 0.7, up ? 1.9 : 2.1, EC[el], EL[el].i, 0.24, { al, dir: 1, dy: k.height(e.src) * (up ? 0.6 : 0.52), roll: up ? 1.35 : 0.3, delay: e.dur * 0.3 });
 }
 const elOf = (k: Kit, src: number, key: string, me: boolean): Element => { if (me && src === k.ctx.store.you) { const s = (k.ctx.store.loadout?.value?.compiled?.skills as Record<string, { element?: Element }> | undefined)?.[key]; if (s?.element) return s.element; } const g = k.ent(src)?.v.gear as Record<string, unknown> | undefined, q = g?.[key], sp = typeof q === 'string' ? q : (q as { sp?: string } | undefined)?.sp; return spEl(sp); };
 

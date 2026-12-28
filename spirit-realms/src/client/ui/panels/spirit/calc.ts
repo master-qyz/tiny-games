@@ -2,7 +2,7 @@
 import type { ActiveSlot, BeastInst, CompiledLoadout, CompiledSkill, Element, Loadout, LoadoutSlot, ReactionDef, ResonanceDef, SkillOp, SpeciesDef, StatKey, StatMods, StatusId, WorldFx, Payload } from '../../../../shared/types';
 import { ACTIVE_SLOTS, LOADOUT_SLOTS, RUNE_SLOTS } from '../../../../shared/types';
 import { getSpecies, getTech, REACTIONS, RESONANCES, TECHS } from '../../../../shared/data';
-import { ELEMENT_WORLD, SLOT_INFO } from '../../../../shared/data/elements';
+import { ELEMENT_WORLD, SLOT_INFO, SLOT_LV } from '../../../../shared/data/elements';
 import { addMods, playerBase, xpToNext } from '../../../../shared/formulas';
 import { availableCombos, compileLoadout } from '../../../../shared/morph/compile';
 
@@ -16,11 +16,10 @@ export const SLOT_ROLE: Record<'weapon' | 'wing' | 'relic' | 'armor' | 'rune' | 
   rune: '此位不出招，而是把灵兽的灵纹同时刻进相邻两式幻技：多重、连锁、回响、灌注……任意相合。', core: '真气盈满时化身为这只灵兽，左键与全部幻技随之蜕变。', follow: '灵兽以真身随行，自行迎敌或采集，并为你带来光环。',
 };
 export const roleOf = (s: LoadoutSlot) => SLOT_ROLE[isActive(s) ? s : isRune(s) ? 'rune' : s === 'core' ? 'core' : 'follow'];
-const SLOT_LV: Partial<Record<LoadoutSlot, number>> = { weapon: 1, f1: 1, wing: 3, r1: 5, relic: 7, armor: 10, f2: 10 };
-/** 未解锁槽位的条件 */
-export const lockText = (s: LoadoutSlot): { short: string; long: string } => {
-  const lv = SLOT_LV[s]; if (lv) return { short: `${lv} 级解锁`, long: `修为达到 ${lv} 级即可解锁。` };
-  const t = TECHS.find(x => x.unlock?.slot?.includes(s)); return t ? { short: t.name.replace('灵纹', ''), long: `在科技中研习「${t.name}」后解锁。` } : { short: '未解锁', long: '尚未解锁。' };
+/** 未解锁槽位的条件；tag 是主界面键面上的几个字 */
+export const lockText = (s: LoadoutSlot): { short: string; long: string; tag: string } => {
+  const lv = SLOT_LV[s]; if (lv) return { short: `${lv} 级解锁`, long: `修为达到 ${lv} 级即可解锁。`, tag: `${lv} 级` };
+  const t = TECHS.find(x => x.unlock?.slot?.includes(s)); return t ? { short: t.name.replace('灵纹', ''), long: `在科技中研习「${t.name}」后解锁。`, tag: '科技' } : { short: '未解锁', long: '尚未解锁。', tag: '未开' };
 };
 
 /** 上阵/换位，与模拟层规则一致：阵中已有者与目标位互换 */
@@ -103,3 +102,6 @@ export function nearMisses(beasts: BeastInst[], lo: Loadout): Near[] {
   const w = (n: Near) => (n.owned.length ? 0 : 100) + (n.def.kind === 'bond' ? 0 : 10) - n.need; return out.sort((a, b) => w(a) - w(b));
 }
 export { SLOT_INFO };
+/** 各个位的颜色：兵红、甲青、翼蓝、器黄、眼紫、随粉、纹深靛；灵阵、角色、横幅都用这一套 */
+const HUE = { weapon: 'var(--coral)', wing: 'var(--sky)', relic: 'var(--sun)', armor: 'var(--mint)', core: 'var(--grape)' };
+export const slotColor = (s: LoadoutSlot) => isRune(s) ? '#2c285e' : isFollow(s) ? 'var(--pink)' : HUE[s as keyof typeof HUE];

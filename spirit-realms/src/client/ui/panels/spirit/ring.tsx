@@ -8,16 +8,16 @@ import { SLOT_INFO } from '../../../../shared/data/elements';
 import { BeastPic, beastName, Burst, cx, GearPic, Rays } from '../../kit';
 import { Ico } from '../../icons';
 import { touch } from '../../local';
-import { GLYPH, isActive, isFollow, isRune, lockText, unfit } from './calc';
+import { shown } from '../../hud/unlock';
+import { GLYPH, isActive, isFollow, isRune, lockText, slotColor, unfit } from './calc';
 import { choose, drag, grab, pinned, sel, view, type Model } from './model';
 import { n1 } from './shell';
 import './ring.css';
 
 export const ROLE: Record<string, string> = { assault: '突击', guard: '护卫', support: '支援', gather: '采集' };
 export const paint: Record<Element, string> = { wood: '#5fd63a', wind: '#2fd6b4', water: '#3aa0ff', ice: '#7fdcff', fire: '#ff6a3d', thunder: '#b98cff', rock: '#e0b060', light: '#ffd21f', shadow: '#7a5cff' };
-const colors = { weapon: 'var(--coral)', wing: 'var(--sky)', relic: 'var(--sun)', armor: 'var(--mint)', core: 'var(--grape)' };
 const pale = { weapon: '#ffe0d9', wing: '#d5efff', relic: '#fff4bd', armor: '#d0f6e7', core: '#ebe4ff' };
-export const color = (s: LoadoutSlot) => isRune(s) ? '#2c285e' : isFollow(s) ? 'var(--pink)' : colors[s];
+export const color = slotColor;
 export const Mark = ({ s }: { s: LoadoutSlot }) => <i class={cx('a-mark', isRune(s) && 'dark')} style={{ '--tone': color(s) }}>{GLYPH[s]}</i>;
 export type Layout = 'pc' | 'land' | 'port';
 type Pair = [number, number];
@@ -74,13 +74,13 @@ export function Ring({ m, layout, children }: { m: Model; layout: Layout; childr
       const open = m.slots.includes(s), dg = drag.value, rune = isRune(s), selected = sel.value === s, pv = m.lo[s] !== m.nlo[s];
       const item = dg && m.by.get(dg.uid), aim = item && open && m.lo[s] !== item.uid && (!m.realm || m.used.has(item.uid)) && !unfit(item);
       return <button key={s} type="button" data-slot={s} aria-pressed={selected}
-        class={cx('a-node', rune ? 'rune' : isActive(s) ? 'main' : isFollow(s) ? 'follow' : 'core', rune && hot(s) && 'hot', isRune(sel.value) && RUNE_LINKS[sel.value].some(k => k === s) && 'linked', !b && 'empty', !open && 'locked', pv && 'pv', selected && 'sel', aim && 'aim', aim && dg?.over === s && 'over', dg?.from === s && 'lift')}
+        class={cx('a-node', rune ? 'rune' : isActive(s) ? 'main' : isFollow(s) ? 'follow' : 'core', rune && hot(s) && 'hot', isRune(sel.value) && RUNE_LINKS[sel.value].some(k => k === s) && 'linked', !b && 'empty', !open && 'locked', pv && 'pv', selected && 'sel', shown.value.includes(s) && 'fresh', aim && 'aim', aim && dg?.over === s && 'over', dg?.from === s && 'lift')}
         style={{ left:x, top:y, ...(rune ? { '--e': b ? paint[getSpecies(b.sp)!.element] : '#ded7f5' } : { width, height, '--tint': isFollow(s) ? '#ffe6f0' : pale[s] }), '--c':color(s) }}
         aria-label={`${SLOT_INFO[s].full}${b ? '：' + beastName(b) : open ? '：空' : '：未解锁'}`}
         onClick={() => { choose(s, open && !m.lo[s]); m.app.audio.ui('click'); }}
         onContextMenu={ev => { ev.preventDefault(); if (m.lo[s]) m.equip(s, null); }}
         onPointerDown={ev => { const u = m.lo[s]; if (u) grab(ev, u, s, (t, out) => { if (t && t !== s) m.equip(t, u); else if (out) m.equip(s, null); }); }}>
-        {rune ? <Clasp s={s} b={b} open={open} /> : !b ? <Vacant s={s} open={open} /> : <Card s={s} b={b} m={m} pc={pc} pv={pv} />}
+        {shown.value.includes(s) && !m.lo[s] && <i class="a-new">新</i>}{rune ? <Clasp s={s} b={b} open={open} /> : !b ? <Vacant s={s} open={open} /> : <Card s={s} b={b} m={m} pc={pc} pv={pv} />}
       </button>;
     })}
   </div></div>;

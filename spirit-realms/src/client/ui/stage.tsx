@@ -150,11 +150,11 @@ export function SuitPhoto({ av, full }: { av: Avatar; full?: boolean }) {
   return src ? <Sticker class={full ? 'cr-whole' : ''} src={src} size={180} border={full ? 2.5 : 5} stroke={full ? .6 : 1.2} /> : null;
 }
 
-type Props = { look: Look; npc?: string; gear?: GearView; bust?: boolean; turn?: number; class?: string; zoom?: number; onZoom?: (v: number) => void };
-export function HumanStage({ look, npc, gear, bust, turn = .35, class: c, zoom = 1, onZoom }: Props) {
+type Props = { look: Look; npc?: string; gear?: GearView; bust?: boolean; turn?: number; class?: string; zoom?: number; onZoom?: (v: number) => void; /** 省着画：约 20 帧、至多 1.5 倍像素，给手机和低画质 */ calm?: boolean };
+export function HumanStage({ look, npc, gear, bust, turn = .35, class: c, zoom = 1, onZoom, calm }: Props) {
   const outfit = useRef(gear); outfit.current = gear;
   const box = useRef<HTMLDivElement>(null), rot = useRef(turn), scale = useRef(zoom), model = useRef<HumanModel | null>(null);
-  scale.current = zoom;
+  const slow = useRef(calm); slow.current = calm; scale.current = zoom;
   useEffect(() => { if (zoom === FACE_ZOOM) rot.current = turn; }, [zoom, turn]);
   useEffect(() => {
     const el = box.current!;
@@ -165,9 +165,9 @@ export function HumanStage({ look, npc, gear, bust, turn = .35, class: c, zoom =
     let last = performance.now(), t = 0;
     const render = (now: number, force: boolean) => {
       const m = model.current, dt = Math.min(.1, (now - last) / 1000);
-      if (dt < .025 && !force) return;
+      if (dt < (slow.current && !touches.size ? .048 : .025) && !force) return;
       last = now; t += dt;
-      const ratio = Math.min(2, devicePixelRatio), w = Math.round(el.clientWidth * ratio), h = Math.round(el.clientHeight * ratio);
+      const ratio = Math.min(slow.current ? 1.5 : 2, devicePixelRatio), w = Math.round(el.clientWidth * ratio), h = Math.round(el.clientHeight * ratio);
       if (!w || !h) return;
       if (r.domElement.width !== w || r.domElement.height !== h) r.setSize(w, h, false);
       if (!m) { r.clear(); return; }

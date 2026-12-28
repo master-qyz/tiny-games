@@ -23,8 +23,8 @@ const CSS = `
 const PAD: [PressKey, string, number, number, number][] = [['attack', '攻', 26, 26, 78], ['jump', '跃', 24, 122, 54], ['dodge', '闪', 92, 104, 54], ['weapon', '兵', 116, 40, 54], ['wing', '翼', 176, 24, 54], ['relic', '器', 158, 86, 54], ['armor', '甲', 34, 186, 54], ['combo', '合', 94, 168, 48], ['ult', '真', 152, 146, 48], ['interact', '取', 236, 30, 54]];
 /** 平板屏大、手指不变长：按短边放大触屏界面，手机恒为 1；再大的平板也是同一双手，封顶 1.5，免得键距越拉越远。主界面与摇杆共用(根元素上的 --tk) */
 export const touchScale = (w = innerWidth, h = innerHeight) => Math.round(clamp(Math.min(w, h) / 565, 1, 1.5) * 100) / 100;
-/** 摇杆的让位。平板是握着两侧玩的，拇指落点离角落有一段，往里、往上让；手机横握时拇指就在角上，不让；竖握要让出底下两行快捷栏与功能键 */
-export const touchGrip = (w = innerWidth, h = innerHeight): [number, number] => { const r = clamp((Math.min(w, h) / 565 - 1) / 0.25, 0, 1); return [Math.round(w * 0.056 * r), Math.round(Math.max(h * 0.135 * r, h > w ? (Math.min(w, h) < 600 ? 97 : 108) * touchScale(w, h) : 0))]; };
+/** 摇杆的让位。平板是握着两侧玩的，拇指落点离角落有一段，往里、往上让；手机横握时拇指就在角上，不让；竖握要让出底下的快捷栏与功能键两排（高见 ui/hud/phone.css 的 --bt） */
+export const touchGrip = (w = innerWidth, h = innerHeight): [number, number] => { const r = clamp((Math.min(w, h) / 565 - 1) / 0.25, 0, 1); return [Math.round(w * 0.056 * r), Math.round(Math.max(h * 0.135 * r, h > w ? (Math.min(w, h) < 600 ? 116 : 125) * touchScale(w, h) : 0))]; };
 export class TouchLayer {
   /** 摇杆输出：x 右 y 前，长度 0..1；run=推到外圈 */
   mx = 0; my = 0; run = false; el = document.createElement('div'); private style = document.createElement('style'); private base = document.createElement('div'); private stick = document.createElement('div'); private pad: HTMLElement | null = null; private wreck!: HTMLElement; private place!: HTMLElement; private offs: (() => void)[] = [];
@@ -36,6 +36,9 @@ export class TouchLayer {
     on('pointerdown', e => this.down(e)); on('pointermove', e => this.move(e)); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) on(k, e => this.up(e, k === 'pointerup')); on('contextmenu', e => e.preventDefault()); on('wheel', e => h.zoom(Math.sign(e.deltaY)));
     this.offs.push(effect(() => { const t = c.settings.touch.value; el.classList.toggle('tl-on', t); document.getElementById('ui')?.classList.toggle('touch', t); if (t) this.rest(); else this.reset(); }));
     const first = (e: PointerEvent) => { if (e.pointerType === 'touch' && !c.settings.touch.value) c.settings.touch.value = true; }; addEventListener('pointerdown', first, true); this.offs.push(() => removeEventListener('pointerdown', first, true));
+    // 左手的落点不固定，起手可能正落在物品或功能键上：点一下是用它，一拖开就算推摇杆
+    let s0: PointerEvent | undefined; const near = (e: PointerEvent) => { if (e.pointerType !== 'mouse' && this.j.id < 0 && (e.target as Element).closest?.('.hb, .dock button') && e.clientX < innerWidth * 0.42) s0 = e; }, drag = (e: PointerEvent) => { if (s0?.pointerId !== e.pointerId || Math.hypot(e.clientX - s0.clientX, e.clientY - s0.clientY) < 12) return; const { clientX: x, clientY: y } = s0; s0 = undefined; if (this.j.id >= 0) return; el.setPointerCapture(e.pointerId); this.hold(e, x, y); }, drop = (e: PointerEvent) => { if (s0?.pointerId === e.pointerId) s0 = undefined; };
+    for (const [k, f] of [['pointerdown', near], ['pointermove', drag], ['pointerup', drop], ['pointercancel', drop]] as const) { addEventListener(k, f, true); this.offs.push(() => removeEventListener(k, f, true)); }
     const rs = () => this.rest(); addEventListener('resize', rs); this.offs.push(() => removeEventListener('resize', rs));
   }
   private key(text: string, css: string, f: (down: boolean) => void, big = false) {
@@ -46,9 +49,11 @@ export class TouchLayer {
   private rest() { const k = touchScale(), [gx, gy] = touchGrip(), root = document.documentElement.style; this.J = 100 * k; root.setProperty('--tk', k + ''); root.setProperty('--gx', gx + 'px'); root.setProperty('--gy', gy + 'px'); this.el.style.setProperty('--j', this.J + 'px'); if (this.j.id < 0) { this.base.style.left = `calc(${this.J * 0.5 + (innerWidth < innerHeight && k === 1 && innerWidth > 384 ? 20 : 9 * k) + gx}px + env(safe-area-inset-left))`; /* 竖屏摇杆略往里，太窄的屏就靠边，给右手键群让路 */ this.base.style.top = `calc(100% - ${this.J * 0.5 + 7 * k + gy}px - env(safe-area-inset-bottom))`; } }
   private down(e: PointerEvent) {
     if (e.pointerType === 'mouse' && e.button === 2) { e.preventDefault(); this.h.press('weapon', true); this.h.press('weapon', false); return; } e.preventDefault(); this.el.setPointerCapture(e.pointerId); this.c.audio.unlock();
-    if (this.j.id < 0 && e.clientX < innerWidth * 0.42 && e.clientY > innerHeight * 0.3) { const p = this.J * 0.5 + 8; this.j = { id: e.pointerId, x: clamp(e.clientX, p, innerWidth), y: clamp(e.clientY, p, innerHeight - p), lock: 0 }; this.base.style.left = this.j.x + 'px'; this.base.style.top = this.j.y + 'px'; this.base.classList.add('tl-live'); this.push(e.clientX, e.clientY); return; }
+    if (this.j.id < 0 && e.clientX < innerWidth * 0.42 && e.clientY > innerHeight * 0.3) { this.hold(e, e.clientX, e.clientY); return; }
     this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), far: false }); this.pinch = 0;
   }
+  /** 摇杆在 (x,y) 落点生根 */
+  private hold(e: PointerEvent, x: number, y: number) { const p = this.J * 0.5 + 8; this.j = { id: e.pointerId, x: clamp(x, p, innerWidth), y: clamp(y, p, innerHeight - p), lock: 0 }; this.base.style.left = this.j.x + 'px'; this.base.style.top = this.j.y + 'px'; this.base.classList.add('tl-live'); this.push(e.clientX, e.clientY); }
   private push(x: number, y: number) {
     const R = this.J * 0.5, dx = x - this.j.x, dy = y - this.j.y, l = Math.hypot(dx, dy), k = Math.min(1, l / R), a = l > R * 0.14 ? clamp((k - 0.14) / 0.6, 0, 1) : 0; this.mx = l ? dx / l * a : 0; this.my = l ? -dy / l * a : 0; this.run = l > R * 1.12 || (this.run && l > R * 0.92);
     this.stick.style.transform = `translate(${l ? dx / l * k * R * 0.72 : 0}px,${l ? dy / l * k * R * 0.72 : 0}px)`; this.base.classList.toggle('tl-run', this.run); if (l > R * 1.7) { this.j.x += dx * (1 - R * 1.7 / l); this.j.y += dy * (1 - R * 1.7 / l); this.base.style.left = this.j.x + 'px'; this.base.style.top = this.j.y + 'px'; }

@@ -7,6 +7,7 @@ import { ELEMENT_INFO, RARITY_INFO } from '../../../shared/data/elements';
 import { getItem, getNode, getNpc, getSpecies } from '../../../shared/data';
 import { capturable, hostile } from '../../input/aim';
 import { castTerrain } from '../../input/ray';
+import { tierTag } from '../../input/act';
 
 export const MAX_LABELS = 24;
 const CSS = `
@@ -60,7 +61,7 @@ export class Labels {
         case 'beast': { if ((v.hp ?? 1) <= 0) break; const own = v.data?.mode !== 'wild' && !v.boss, hurt = e.hpr < 0.999, mad = v.mood === 'angry' || v.mood === 'alert'; bar = hurt || hot || tag || (mad && v.mood === 'angry'); if (own) { if (d < 26 && (d < 9 || hurt || v.mood || e.id === foc)) q = 3 - d * 0.1 + (hurt ? 2 : 0); } else if (tag || hot || d < (mad || thr ? 32 : v.mut || v.shiny ? 30 : 17)) q = 5 - d * 0.14 + (mad ? 3 : 0) + (hot ? 4 : 0) + (v.shiny || v.mut ? 2 : 0); break; }
         case 'summon': if ((v.maxHp ?? 0) > 1 && d < 30 && (hot || hostile(c, e))) { q = 2 - d * 0.1; bar = true; } break;
         case 'npc': if (d < 6 || e.id === foc) q = 4 - d * 0.12; break;
-        case 'node': if (hot && e.hpr > 0 && e.hpr < 0.999 && d < 18) { q = 3 - d * 0.1; bar = true; } break;
+        case 'node': if (hot && e.hpr > 0 && e.hpr < 0.999 && d < 18) { q = 3 - d * 0.1; bar = true; } else if (e.id === foc && e.hpr > 0 && tierTag(v.def ?? '', s.profile.value?.kit)) q = 5; break;   // 手里的工具阶位不够：走近就在名牌上说
         case 'bld': if (hot && e.hpr > 0 && e.hpr < 0.999 && d < 24) { q = 2 - d * 0.1; bar = true; } break;
         case 'drop': { const rr = getItem(v.item ?? '')?.rarity ?? 1; if (d < 9 && rr >= 2 && (rr >= 4 || !(this.hot.size || d > 5))) q = 0.8 - d * 0.1 + rr * 0.2; break; } // 走近自动拾取且 HUD 有拾取列表：战斗中只标稀有掉落
       }
@@ -83,7 +84,7 @@ export class Labels {
   private fill(t: Tag, q: Want, thr: boolean) {
     const e = q.e, v = e.v, c = this.c, foe = hostile(c, e), lv = c.store.profile.value?.lv ?? 1, sp = v.sp ? getSpecies(v.sp) : undefined, tame = Math.round(+(v.data?.tame ?? 0)), can = v.k === 'beast' && capturable(e);
     let name = v.name ?? '', col = '#fffaf0', extra = '', el = '', note = '', nc = '', mood = v.mood && MOOD[v.mood];
-    if (v.k === 'npc') { const n = getNpc(v.def ?? ''); name = n?.name ?? ''; extra = n?.title ?? ''; col = '#ffe9b8'; } else if (v.k === 'drop') { const i = getItem(v.item!)!; name = i.name + ((v.n ?? 1) > 1 ? ` ×${v.n}` : ''); col = RARITY_INFO[i.rarity].color; } else if (v.k === 'node') { name = getNode(v.def ?? '')?.name ?? ''; } else if (v.k === 'bld') name = '';
+    if (v.k === 'npc') { const n = getNpc(v.def ?? ''); name = n?.name ?? ''; extra = n?.title ?? ''; col = '#ffe9b8'; } else if (v.k === 'drop') { const i = getItem(v.item!)!; name = i.name + ((v.n ?? 1) > 1 ? ` ×${v.n}` : ''); col = RARITY_INFO[i.rarity].color; } else if (v.k === 'node') { name = getNode(v.def ?? '')?.name ?? ''; if (e.id === c.ctl.focus.ent?.id || q.bar) { note = tierTag(v.def ?? '', c.store.profile.value?.kit) ?? ''; nc = note && 'lo'; } } else if (v.k === 'bld') name = '';
     else { name ||= sp?.name ?? ''; if (v.lv && v.k !== 'summon') extra = `${v.lv}级`; if (v.k === 'raider') col = foe ? '#ffb09a' : '#ffe9b8'; else if (v.k === 'player') col = foe ? '#ffb09a' : '#b8f0d2'; else if (v.k === 'beast' && v.data?.mode !== 'wild' && !v.boss) col = '#b8f0d2'; else if (v.shiny) col = '#ffe27a'; else if (v.mut) col = '#e0a8ff'; }
     if (sp) el = sp.element; else if (v.el && v.k === 'summon') el = v.el; const gap = foe && v.lv ? v.lv - lv : 0, lc = gap >= 6 ? '#ff7a5c' : gap >= 3 ? '#ffc46a' : '#d5e2d0';
     if (v.downed) note = '倒地 · 靠近救起'; else if (v.boss && v.mood === 'sleep') { note = '臣服 · 可结契'; mood = undefined; } else if (can && (thr || q.tag) && (v.mut || v.shiny || e.hpr < 0.45 || tame >= 40)) note = e.hpr < 0.45 ? '气力不支 · 宜结契' : ''; if (thr && can && q.tag && c.ctl.hud?.odds.value != null) note = `结契把握 ${Math.round(c.ctl.hud.odds.value * 100)}%`;

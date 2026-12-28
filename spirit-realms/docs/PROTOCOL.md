@@ -27,13 +27,13 @@
 | move | x y z rot a seq | 预测位置上报；越界或过快回 `move{why:'correct'}` |
 | attack / cast | aim，key | 见 FX.md 第 5 节。key：weapon armor wing relic combo ult |
 | dodge | rot | 位移由 `impulse dash` 下发 |
-| interact | id act? arg? | 见第 3 节 |
+| interact | id act? arg? | 见第 3 节。对资源点：身上有对应工具就等于挥一下，没有才徒手 |
 | useItem | slot aim | 按物品 `use` 处理；秘境中 slot 指灵囊格。契符（throw）带 `aim.target` 时一路追随、只认它、到点必中；它已倒下、正在结契、自己上一张还在途，或离得太远（射程 24 米，另容 2.5 米的画面延迟）时不掷也不扣；冷却（0.45 秒）里按下的最后一次会在冷却到时补掷 |
-| tool | item aim | 挥动手持工具；会让 `EntView.hold` = 该物品，停手 6 秒后收起 |
+| tool | item aim | 挥一下工具。`item` 只用来认是哪一种（`axe1`、`axe` 都行），用哪一阶以存档 `kit` 为准，没有就不理会；`aim.target` 可点名资源点或地块。会让 `EntView.hold` = 身上那件，停手约 1 秒（`HOLSTER`）或一出招就换回兵器；同时广播 `cast{key:'attack', name:工具 id}` |
 | inv | op a b? n? | move（异物交换、同物合并）split（b 缺省找空格，n 缺省一半）drop sort trash |
-| hot | i item\|null | 快捷栏存**物品 id**；该物已在别格则两格互换 |
-| chest | id op slot? n? | put take putAll（跳过工具与快捷栏物品）takeAll stack（只存箱中已有的种类） |
-| craft | recipe n station? | n 1~99。非手工配方不填 station 时取 7m 内最近的同类工坊。材料会从 就近箱子 一并扣除 |
+| hot | i item\|null | 快捷栏存**物品 id**；该物已在别格则两格互换。工具不能放 |
+| chest | id op slot? n? keep? | put take putAll（跳过快捷栏物品；带 keep 时改为跳过其中的 id，触屏随手键用）takeAll stack（只存箱中已有的种类） |
+| craft | recipe n station? | n 1~99。非手工配方不填 station 时取 7m 内最近的同类工坊。材料会从 就近箱子 一并扣除。工具已有同阶或更高的不受理，做好直接记进 `profile.kit` |
 | build / demolish | bld x y z rot(0~3) / id | |
 | loadout | slot uid\|null | 阵中已有者视为换位。战斗中有 8 秒换阵冷却；秘境中不能换入新灵兽 |
 | preset | i(0~2) | 切换阵谱 |
@@ -132,6 +132,8 @@ NPC 不走 open，而是 `dialog {npc, lines, quests:{id,state:new|active|ready}
 ## 5. 其他消息
 - `snap.v`（Vitals）：`cd[key]=[剩余, 基础冷却]`，basic 与 dodge 的第二项为 0；`temp` 体感温度，10~32 为舒适区。
 - `self`：只含变化的分区，按键覆盖。`loadout.slots`=已解锁槽位；`loadout.compiled` 为编译结果（技能、共鸣、羁绊、合体技）；`realm`=`RealmHud|null`，每秒至少一次。
+- `self.sheet`：角色界面用的此刻面板。`stats` 同 `loadout.stats`，但状态、料理、光环一变就更新（`loadout` 只在换阵时发）；`temp` 逐条列出临时加成 `TempGain{ k:'food'|'potion'|'buff'|'aura'|'status', n, s, lock? }`，状态的 `n` 是 StatusId，`lock` 表示被定住。只续时长不重发，剩余时间看 `snap.v.buffs`。
+- `self.profile.kit`：五件工具的阶位（axe/pick/sickle/hoe/can → 1~3），可缺，缺即未制作。
 - `RealmHud.squads` 顺序：己方、敌对玩家、夺宝者。`beasts` 与 `caught` 同序。`extracting` 仅引导期间存在。
 - `realmEnd`：结算。`lost` 为遗落物，`reason` 仅失败时有。断线期间判负的，会在上线时补发一次。
 - `party`：每秒一次，含自己。身处秘境且与你不同队者 `world:'realm'`、坐标为 0。 入队和换装时额外下发成员的 `look`，其余刷新沿用同一 pid 最近的外观。

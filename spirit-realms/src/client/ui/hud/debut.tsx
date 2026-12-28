@@ -24,7 +24,8 @@ export const staging = signal(false), card = signal<Card | null>(null);
 const RANK: ActiveSlot[] = ['weapon', 'wing', 'relic', 'armor'];
 const AS: Record<ActiveSlot, string> = { weapon: '兵器', wing: '灵翼', relic: '法器', armor: '护甲' };
 const seen = () => getLocal<Record<string, string[]>>('debut', {}), idOf = () => saveId.value || 'net';
-const calm = (app: App) => { const s = app.store; for (const e of s.ents.values()) if ((e.v.k === 'beast' || e.v.k === 'raider') && e.v.mood === 'angry' && e.v.owner === undefined && e.hpr > 0 && Math.hypot(e.x - s.me.x, e.z - s.me.z) < 20) return false; return true; };
+/** 近处没有盯着人的 */
+export const calm = (app: App) => { const s = app.store; for (const e of s.ents.values()) if ((e.v.k === 'beast' || e.v.k === 'raider') && e.v.mood === 'angry' && e.v.owner === undefined && e.hpr > 0 && Math.hypot(e.x - s.me.x, e.z - s.me.z) < 20) return false; return true; };
 
 const mul = (n: number) => '×' + (Math.round(n * 10) / 10).toFixed(1), one = (n: number) => String(Math.round(n * 10) / 10), int = (n: number) => String(Math.round(n));
 /** 这道纹落在相邻两式上带来的变化；取变化最多的一式 */
@@ -60,7 +61,7 @@ export function Debut({ app }: { app: App }) {
       const gear = s.ents.get(s.you)?.v.gear, list = RANK.filter(k => due.has(k) && gear?.[k] === due.get(k)).map(k => [k, due.get(k)!] as const); due.clear(); if (!list.length) return carve(0);
       const all = seen(), had = new Set(all[idOf()] ?? []), star = calm(app) ? list.find(([k, sp]) => !had.has(k + ':' + sp)) : undefined, big = !!star && !!app.ctl.spot?.(4, star[0] === 'wing');
       list.filter(x => !big || x !== star).forEach(([k, sp], i) => after(big ? 0.25 + i * 0.16 : i * 0.14, () => show(k, sp, false))); carve(big ? 5.4 : 0.9); if (!big) return;
-      const [slot, sp] = star!; for (const [k, x] of list) had.add(k + ':' + x); setLocal('debut', { ...all, [idOf()]: [...had] }); staging.value = true; if (slot === 'weapon') s.hotSel.value = -1;   // 收起工具，兵器才拿得出来
+      const [slot, sp] = star!; for (const [k, x] of list) had.add(k + ':' + x); setLocal('debut', { ...all, [idOf()]: [...had] }); staging.value = true; if (slot === 'weapon') s.hotSel.value = -1;   // 收起手里的东西，左键才是兵器
       after(0, () => show(slot, sp, true)); after(2.2, () => { if (!staging.peek()) return; s.emit('fx', { f: 'cast', src: s.you, key: slot, anim: slot === 'weapon' ? s.loadout.value?.compiled.skills.weapon?.anim ?? 'raise' : 'raise', dur: slot === 'weapon' ? 1 : 1.3 }); }); after(2.05, () => { card.value = { k: nextKey(), slot, sp }; app.audio.ui('discover'); after(3, () => { card.value = null; }); });
     };
     let was = route.peek(); const un = route.subscribe(r => { if (was && !r) after(0.12, () => { if (!route.peek()) play(); }); was = r; });

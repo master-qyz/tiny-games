@@ -4,20 +4,20 @@ import type { CEnt } from '../state';
 import type { ItemStack, WorldFx } from '../../shared/types';
 import { getBuilding, getContainer, getCrop, getItem, getNode, getNpc, getSpecies } from '../../shared/data';
 import { ELEMENT_INFO } from '../../shared/data/elements';
+import { nodeAct, WATER } from './act';
 
 /** hold=需长按；repeat=按住 F 时重复发送的间隔；use=改为使用背包物品 */
 export interface FAct { key: string; act?: string; label: string; hold?: boolean; repeat?: number; use?: string }
 export interface Focus { label: string; note?: string; acts: FAct[] }
 const F = 'F', L = '长按F';
 const one = (label: string, main: string, o: Partial<FAct> = {}, note?: string): Focus => ({ label, note, acts: [{ key: F, label: main, ...o }] });
-const TOOL: Partial<Record<keyof WorldFx, string>> = { chop: '斧 / 风木焰系', mine: '镐 / 岩雷冰系', reap: '镰 / 风影系', till: '锄 / 岩系', heat: '炽热（焰系）', chill: '寒意（冰系）', charge: '雷霆（雷系）', gust: '疾风（风系）', light: '光明（光系）', water: '甘霖（水系）', grow: '生机（木系）', reveal: '洞幽（光影系）', mend: '修复', lure: '引诱' };
+const TOOL: Partial<Record<keyof WorldFx, string>> = { chop: '斧或风木焰系', mine: '镐或岩雷冰系', reap: '镰或风影系', till: '锄或岩系', heat: '炽热（焰系）', chill: '寒意（冰系）', charge: '雷霆（雷系）', gust: '疾风（风系）', light: '光明（光系）', water: '甘霖（水系）', grow: '生机（木系）', reveal: '洞幽（光影系）', mend: '修复', lure: '引诱' };
 const bagOf = (c: Ctx): (ItemStack | null)[] => c.store.realm.value?.bag ?? c.store.bag.value;
 /** 背包里该灵兽爱吃的东西 */
 export function feedFor(c: Ctx, sp: string): string | undefined { const d = getSpecies(sp); if (!d) return undefined; let any: string | undefined; for (const s of bagOf(c)) { if (!s) continue; if (d.ranch.likes.includes(s.id)) return s.id; const f = getItem(s.id)?.feed; if (f && !any && d.ranch.feed.includes(f.tag)) any = s.id; } return any; }
 export const isNight = (t: number) => t < 0.25 || t >= 0.75;
 
-/** held=当前手持物品 id，用于提示「左键挥动」 */
-export function actsOf(c: Ctx, e: CEnt, held?: string | null): Focus | null {
+export function actsOf(c: Ctx, e: CEnt): Focus | null {
   const v = e.v, s = c.store, d = (v.data ?? {}) as Record<string, any>;
   switch (v.k) {
     case 'player': return v.id !== s.you && v.downed ? one(v.name ?? '同伴', '救起', { act: 'revive' }, '靠近并保持站位') : null;
@@ -32,10 +32,10 @@ export function actsOf(c: Ctx, e: CEnt, held?: string | null): Focus | null {
     }
     case 'node': {
       const n = getNode(v.def ?? ''); if (!n || (v.hpp ?? 1) <= 0) return null;
-      if (n.kind === 'lock') return one(n.name, '端详', {}, '需要' + n.need.map(k => TOOL[k] ?? k).join(' 或 '));
-      const ht = held ? getItem(held) : undefined, fit = !!ht?.tool && n.need.some(k => ht.tool!.fx[k]); const soft = n.kind === 'herb' || n.kind === 'bush'; if (soft && n.hp > 12) return { label: n.name, note: '推荐：' + (TOOL[n.need[0]] ?? ''), acts: [] };
-      const by = n.need.find(k => k === 'reap' || k === 'chop' || k === 'mine' || k === 'till'); if (!by) return { label: n.name, note: '需要' + n.need.map(k => TOOL[k] ?? k).join(' 或 '), acts: [] };
-      return one(n.name, soft ? '采集' : n.kind === 'fish' ? '捕捞' : by === 'chop' ? '徒手劈砍' : '徒手敲凿', { repeat: soft ? 0.38 : 0.52 }, fit ? `左键挥动${ht!.name}更快` : soft ? undefined : `按住持续 · 推荐：${TOOL[by]}`);
+      const a = nodeAct({ id: e.id, def: v.def, x: e.x, z: e.z }, s.profile.value?.kit), hit = c.settings.touch.value ? '按攻击' : '左键', need = '需要' + n.need.map(k => TOOL[k] ?? k).join(' 或 ');
+      if (n.kind === 'lock') return a ? one(n.name, a.label, { repeat: a.tool!.tool!.swing }, need) : one(n.name, '端详', {}, need); if (!a) return { label: n.name, note: need, acts: [] };
+      if (a.stuck) return { label: n.name, note: a.note, acts: [] };
+      return one(n.name, a.label, { repeat: a.tool ? a.tool.tool!.swing + 0.03 : 0.52 }, a.note ?? (a.tool ? `${hit}自动用${a.tool.name}` : undefined));
     }
     case 'drop': { const i = getItem(v.item ?? ''); return i ? one(i.name + ((v.n ?? 1) > 1 ? ` ×${v.n}` : ''), '拾取') : null; }
     case 'chest': {
@@ -43,8 +43,8 @@ export function actsOf(c: Ctx, e: CEnt, held?: string | null): Focus | null {
       return s.realm.value ? (d.open ? null : one(n, v.def === 'fallen_bag' ? '翻检' : '搜索', { act: 'search' }, lock)) : one(n, '开启', {}, v.el ? lock : undefined);
     }
     case 'plot': {
-      const crop = getCrop(v.def ?? ''), g = +d.g || 0, w = +d.w || 0; if (!v.def) return { label: '空畦', note: '选中种子，左键播种', acts: d.bed ? [] : [{ key: L, act: 'clear', label: '平整', hold: true }] };
-      if (g >= 1) return one(crop?.name ?? '作物', '收割', { repeat: 0.3 }, '已成熟'); return { label: crop?.name ?? '作物', note: `长势 ${Math.floor(g * 100)}% · ${w <= 0 ? '已经干透' : w < 0.3 ? '有些缺水' : '水分充足'}`, acts: [{ key: L, act: 'clear', label: '铲除', hold: true }] };
+      const crop = getCrop(v.def ?? ''), g = +d.g || 0, w = +d.w || 0; if (!v.def) return { label: '空畦', note: `选中种子，${c.settings.touch.value ? '按攻击' : '左键'}播种`, acts: d.bed ? [] : [{ key: L, act: 'clear', label: '平整', hold: true }] };
+      if (g >= 1) return one(crop?.name ?? '作物', '收割', { repeat: 0.3 }, '已成熟'); return { label: crop?.name ?? '作物', note: `长势 ${Math.floor(g * 100)}% · ${w <= 0 ? '已经干透' : w < 0.3 ? '有些缺水' : w < WATER.dry ? '可以浇水' : '水分充足'}`, acts: [{ key: L, act: 'clear', label: '铲除', hold: true }] };
     }
     case 'portal': return v.def === 'stray' ? one('流浪裂隙', '探入', {}, '免符钥，稍纵即逝') : null;
     case 'extract': {
@@ -91,7 +91,7 @@ export function pickFocus(c: Ctx, x: number, y: number, z: number, fx: number, f
     let s = d + (1 - cam) * 1.1 + (1 - body) * 0.7 + (BIAS[v.k] ?? 0) - (e === cur ? 0.5 : 0);
     if (v.k === 'node') { const k = getNode(v.def ?? '')?.kind; if (k === 'tree' || k === 'rock' || k === 'ore') s += 0.8; } else if (v.k === 'beast' && v.owner !== undefined) s += 1.8; else if (v.k === 'bld' && v.def?.startsWith('door')) s -= 0.6;
     else if (v.k === 'plot') s += !v.def ? (sow ? 0 : 0.5) : +(v.data?.g ?? 0) >= 1 ? -0.7 : 0;   // 手边有熟了的，先收，不让更近的空地挡住收割
-    if (s >= bs) continue; const f = actsOf(c, e, item); if (!f || (!f.acts.length && !f.note)) continue; if (!f.acts.length) s += 0.6; if (s < bs) { bs = s; best = e; }
+    if (s >= bs) continue; const f = actsOf(c, e); if (!f || (!f.acts.length && !f.note)) continue; if (!f.acts.length) s += 0.6; if (s < bs) { bs = s; best = e; }
   }
   return best;
 }

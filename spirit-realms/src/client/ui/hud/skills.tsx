@@ -1,7 +1,8 @@
 /** 兵装片、真身、合体技、快捷栏和触屏按键。 */
-import { useMemo } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { App } from '../../app';
 import type { PressKey } from '../../contract';
+import type { Do } from '../../input/act';
 import type { ActiveSlot, CompiledSkill, LoadoutSlot, SkillKey, WeaponType } from '../../../shared/types';
 import { ACTIVE_SLOTS, RUNE_SLOTS } from '../../../shared/types';
 import { SLOT_INFO } from '../../../shared/data/elements';
@@ -10,9 +11,13 @@ import { WEAPONS } from '../../../shared/data/weapons';
 import { ULT_MAX } from '../../../shared/constants';
 import { Burst, Dots, Keycap, BeastPic, cx, ElTag, GearPic, ItemIcon, ItemTip, tipProps } from '../kit';
 import { Ico, Key } from '../icons';
-import { toast, touch } from '../local';
-import { holdProps } from '../press';
+import { route, toast, touch } from '../local';
+import { lockText, roleOf } from '../panels/spirit/calc';
+import { holdProps, tapProps } from '../press';
 import { SnareKey } from './snare';
+import { staging } from './debut';
+import { learn, learnt, Swiper, swipeProps, urged } from './swipe';
+import { idle, popped, seatName } from './unlock';
 
 export const press = (app: App, k: PressKey, down: boolean) => app.ctl.press?.(k, down);
 const hold = (app: App, k: PressKey) => holdProps(d => press(app, k, d));
@@ -28,18 +33,28 @@ function Shade({ app, k, cost }: { app: App; k: SkillKey; cost: number }) {
   if (cd && left > 0) return <span class="cd num outline" style={{ '--p': 1 - Math.min(1, left / (cd[1] || left)) }}>{left >= 1 ? Math.ceil(left) : left.toFixed(1)}</span>;
   return v && v.sp < cost ? <span class="poor num" title="灵力不足"><Ico id="drop" size={14} />{Math.ceil(cost - v.sp)}</span> : null;
 }
+/** 没有灵兽的位置也在原处占着：没开的压暗、挂锁、写明条件，点一下说清怎么开；开了的给个加号，点一下就去灵阵放。刚开的那一下，锁弹开、加号蹦出来 */
+function Seat({ app, slot, tk }: { app: App; slot: ActiveSlot | 'core'; tk?: boolean }) {
+  const open = !!app.store.loadout.value?.slots.includes(slot), name = seatName(slot), lock = lockText(slot), pop = open && !route.value && popped.value.includes(slot);
+  const go = () => { if (open) { app.ui.open('array', { slot, pick: idle(app) > 0 }); return; } toast(`${name}：${lock.long.replace('即可解锁', '开启').replace('后解锁', '后开启')}`); app.audio.ui('click'); };
+  return <div role="button" aria-label={open ? `${name}，空着，去放灵兽` : `${name}，未开启，${lock.tag}`} class={cx(slot === 'core' ? 'core on' : 'node on n-' + slot, open ? 'vacant' : 'shut', pop && 'pop')} {...(tk ? tapProps(go) : { onClick: go, ...tipProps(() => <div><h4>{name}</h4>{open ? '空着，点一下去放灵兽。' : lock.long}<div class="mute">{roleOf(slot)}</div></div>) })}>
+    {pop && <Burst color="var(--sun)" count={16} />}<div class="chip-art"><i />{open ? <b class="plus">+</b> : <Ico id="lock" size={tk ? 16 : 26} />}<small>{open ? SLOT_INFO[slot].name : lock.tag}</small>{pop && <span class="unlk"><Ico id="lock" size={tk ? 20 : 30} /></span>}</div>
+  </div>;
+}
+/** 解锁动画当面放完才算放过：界面盖着时先留着 */
+function usePopped() { const n = popped.value.length, away = !!route.value; useEffect(() => { if (!n || away) return; const t = setTimeout(() => { popped.value = []; }, 2200); return () => clearTimeout(t); }, [n, away]); }
 function Node({ app, slot, tk }: { app: App; slot: ActiveSlot; tk?: boolean }) {
   const s = app.store, c = s.loadout.value?.compiled.skills[slot], who = lineup(app)[slot], info = SLOT_INFO[slot];
-  if (!s.loadout.value?.slots.includes(slot)) return null;
-  return <div role="button" aria-label={info.name + (c?.name ?? '')} class={cx('node on', 'n-' + slot, !c && 'empty')} {...(tk ? hold(app, slot) : { onClick: () => app.ui.open('array'), ...(c ? tipProps(() => <SkillTip s={c} k={slot} />) : {}) })}>
-    <div class="chip-art"><i><Dots /></i>{who ? <GearPic {...who} slot={slot} size={tk ? 34 : 67} /> : info.name}{c && <Shade app={app} k={slot} cost={c.cost} />}</div>
+  if (!s.loadout.value) return null; if (!c || !s.loadout.value.slots.includes(slot)) return <Seat app={app} slot={slot} tk={tk} />;
+  return <div role="button" aria-label={info.name + c.name} class={cx('node on', 'n-' + slot)} {...(tk ? hold(app, slot) : { onClick: () => app.ui.open('array'), ...tipProps(() => <SkillTip s={c} k={slot} />) })}>
+    <div class="chip-art"><i><Dots /></i>{who ? <GearPic {...who} slot={slot} size={tk ? 40 : 67} /> : info.name}<Shade app={app} k={slot} cost={c.cost} /></div>
     {!tk && <Keycap k={info.key} />}
   </div>;
 }
 function Core({ app, tk }: { app: App; tk?: boolean }) {
   const s = app.store, v = s.vit.value, who = lineup(app).core, ult = s.loadout.value?.compiled.ult, k = Math.min(1, (v?.ult ?? 0) / ULT_MAX), on = v?.ultLeft;
   const pic = useMemo(() => who && <BeastPic {...who} size={tk ? 48 : 92} />, [who?.sp, who?.shiny, tk]);
-  if (!ult || !pic) return null;
+  if (!s.loadout.value) return null; if (!ult || !pic) return <Seat app={app} slot="core" tk={tk} />;
   const full = k >= 1 && !on;
   return <div role="button" aria-label={'大招 ' + ult.def.name} class={cx('core on', full && 'full', !!on && 'live')} {...(tk ? hold(app, 'ult') : { onClick: () => app.ui.open('array'), ...tipProps(() => <div><h4>{ult.def.name}</h4><div class="mute">真气 {Math.floor(v?.ult ?? 0)} / {ULT_MAX}　持续 {ult.def.dur} 秒</div>{ult.def.desc}</div>) })}>
     {full && <Burst color="var(--sun)" />}
@@ -58,22 +73,50 @@ function Combo({ app, tk }: { app: App; tk?: boolean }) {
 const ORDER = { follow: '跟随', attack: '迎敌', gather: '采集', stay: '驻守' } as const;
 export function Formation({ app }: { app: App }) {
   const s = app.store, who = lineup(app), p = s.profile.value;
-  if (!s.loadout.value || !p) return null;
+  usePopped(); if (!s.loadout.value || !p) return null;
   return <><div class="ring">
-    {ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} />)}<Core app={app} /><Combo app={app} />
+    {ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} />)}<Core app={app} /><Combo app={app} /><Main app={app} />
     <div class="preset outline">{RUNE_SLOTS.map(k => who[k] && <BeastPic key={k} {...who[k]!} size={28} />)}
       {(who.f1 || who.f2) && <span key={app.ctl.hud.cmd.value}><Key k="G" sm />随行：{ORDER[app.ctl.hud.cmd.value]}</span>}
       <span key={p.preset}><Key k="X" sm />阵谱{'一二三四五'[p.preset] ?? p.preset + 1}</span>
     </div>
   </div><SnareKey app={app} /></>;
 }
+/** 攻击键上的图标：此刻按下去会做什么。与真正出手的是同一个判断（input/act.ts），图标说砍树，按下去就是砍树 */
+const MARK: Record<Do, string> = { atk: 'sword', hand: 'hand', sow: 'sprout', use: 'hand', axe: 'axe', pick: 'pick', sickle: 'sickle', hoe: 'hoe', can: 'can' };
+function ActMark({ app, size }: { app: App; size: number }) {
+  const a = app.ctl.hud.act.value, s = app.store, it = a.do === 'use' ? s.hot.value[s.hotSel.value] : null;
+  return <span class={cx('act', a.warn && 'warn')} data-do={a.do} key={a.do}>{it ? <ItemIcon id={it} size={size} /> : <Ico id={MARK[a.do]} size={size} />}{a.warn && <em>!</em>}</span>;
+}
+/** 电脑版主攻键：图标跟着情境走 */
+const Main = ({ app }: { app: App }) => { const a = app.ctl.hud.act.value; return <div class={cx('main', a.do !== 'atk' && 'busy')} aria-label={`左键 ${a.label}`}><ActMark app={app} size={36} /><kbd class="key"><Ico id="mouseL" size={24} /></kbd></div>; };
+/** 手势示意：没学会之前，进来先演一遍，隔半分钟再演，任务卡教到时跟着演；上滑、左滑各自学会了就不再出现 */
+function Demo({ app }: { app: App }) {
+  const l = learnt.value, k = urged.value, up = k ? k === 'jump' : !l.jump, left = k ? k === 'dodge' : !l.dodge, away = !!route.value || staging.value, [on, set] = useState(0), n = useRef(0);
+  useEffect(() => { if (!up && !left || away || on || !k && n.current > 5) return; const t = setTimeout(() => { if (app.store.vit.peek()?.downed === undefined) set(++n.current); }, k ? 900 : n.current ? 30000 : 2500); return () => clearTimeout(t); }, [up, left, away, on, k]);
+  useEffect(() => { if (!on) return; const t = setTimeout(() => set(0), up && left ? 6200 : 3200); return () => clearTimeout(t); }, [on, up, left]);
+  return on && !away ? <span class={cx('demo', up && left && 'both')} aria-hidden="true">{up && <i class="u" />}{left && <i class="l" />}</span> : null;
+}
+/** 攻击键：默认上滑是跳、左滑是闪（swipe.ts），设置里可换回单独按键。act 里只放当前动作的图标，换图标不必动别处 */
+function AttackKey({ app }: { app: App }) {
+  const s = app.store, slide = app.settings.swipe.value, el = useRef<HTMLDivElement>(null);
+  const sw = useMemo(() => new Swiper({
+    attack: d => press(app, 'attack', d), rest: () => press(app, 'rest', true),
+    flick: (k, d) => { press(app, k, d); if (d) { learn(k); el.current?.setAttribute('data-flick', k); } else el.current?.removeAttribute('data-flick'); },
+    again: () => getItem(s.hot.peek()[s.hotSel.peek()] ?? '')?.use !== 'throw',   // 手里是要投的东西：收回来不接着瞄，免得一抬手就投了
+  }), []);
+  useEffect(() => () => sw.up(false), [slide]); const props = useMemo(() => slide ? swipeProps(sw) : hold(app, 'attack'), [slide]);
+  return <div ref={el} role="button" class="tb atk on" {...props} aria-label="攻击" aria-description={[app.ctl.hud.act.value.label, slide && '往上滑跳跃，往左滑闪避'].filter(Boolean).join('；')}>
+    <ActMark app={app} size={37} />
+    {slide && <><i class="fl u"><svg viewBox="0 0 16 8"><path d="M2 6.500 8 1.500l6 5" /></svg>跃</i><i class="fl l"><svg viewBox="0 0 8 16"><path d="M6.500 2 1.500 8l5 6" /></svg>闪</i><Demo app={app} /></>}
+  </div>;
+}
 export function TouchPad({ app }: { app: App }) {
-  const s = app.store, it = s.hot.value[s.hotSel.value];
-  return <div class="pad" data-touch-keys data-raw>
-    <div role="button" class="tb atk on" {...hold(app, 'attack')} aria-label="攻击" aria-description={it ? getItem(it)?.name : undefined}><Ico id="hand" size={37} /><Ico id="sword" size={37} /></div>
+  usePopped(); return <div class="pad" data-touch-keys data-raw>
+    <AttackKey app={app} />
     {ACTIVE_SLOTS.map(k => <Node key={k} app={app} slot={k} tk />)}<Core app={app} tk /><Combo app={app} tk />
-    <div role="button" class="tb jump on" {...hold(app, 'jump')} aria-label="跳跃"><Ico id="jump" size={31} /></div>
-    <div role="button" class="tb dodge on" {...hold(app, 'dodge')} aria-label="闪避"><Ico id="dash" size={33} /></div><SnareKey app={app} />
+    {!app.settings.swipe.value && <><div role="button" class="tb jump on" {...hold(app, 'jump')} aria-label="跳跃"><Ico id="jump" size={31} /></div>
+    <div role="button" class="tb dodge on" {...hold(app, 'dodge')} aria-label="闪避"><Ico id="dash" size={33} /></div></>}<SnareKey app={app} />
   </div>;
 }
 const W_PATH: Partial<Record<WeaponType, string>> = {
@@ -81,16 +124,15 @@ const W_PATH: Partial<Record<WeaponType, string>> = {
 };
 export function WeaponMark({ type, size = 24 }: { type: WeaponType; size?: number }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" aria-label={WEAPONS[type]?.name}><path d={W_PATH[type] ?? W_PATH.sword} /></svg>; }
 
-const USE: Record<string, string> = { eat: '左键食用', throw: '左键投掷', plant: '左键播种', tool: '左键挥动', fert: '左键施肥', revive: '左键使用', heal: '左键使用', recall: '左键使用', learn: '左键研读', seal: '左键刻印' };
 export function Hotbar({ app }: { app: App }) {
   const s = app.store, sel = s.hotSel.value, bag = s.realm.value?.bag ?? s.bag.value, count = new Map<string, number>(); for (const i of bag) if (i) count.set(i.id, (count.get(i.id) ?? 0) + i.n);
   const tk = touch.value;
-  const w = s.loadout.value?.compiled.basic.type, cur = sel >= 0 ? s.hot.value[sel] : null, d = cur ? getItem(cur) : undefined;
+  const w = s.loadout.value?.compiled.basic.type, cur = sel >= 0 ? s.hot.value[sel] : null, d = cur ? getItem(cur) : undefined, a = app.ctl.hud.act.value, by = d?.name ?? (a.do === 'atk' ? w && WEAPONS[w].name : a.tool?.name ?? '徒手');
   return <div class="hotbar">
-    {!tk && <div class="held outline" key={d?.id ?? w}>{d ? <><b>{d.name}</b> {d.use && USE[d.use]}</> : w && WEAPONS[w].name + ' 左键普攻'}</div>}
+    {!tk && <div class="held outline" key={`${by}${a.label}`}><b>{by}</b> 左键{a.label}</div>}
     <div class="cells">{Array.from({ length: 8 }, (_, i) => {
       const id = s.hot.value[i], n = id ? count.get(id) ?? 0 : 0, selected = i === sel;
-      return <button key={i} data-slot={i} aria-label={`快捷格${i + 1} ${id ? getItem(id)?.name : '空'}`} class={cx('hb on', selected && 'sel', id && !n && 'none', !id && 'void')} onClick={() => { /* 触屏点空格子是收起手里的东西；本来就空着手，便说明怎么放 */ if (tk && !id && sel < 0) toast('行囊里点一样物品，选「放入快捷栏」便会出现在这里'); s.hotSel.value = selected || tk && !id ? -1 : i; }} {...(id ? tipProps(() => <ItemTip id={id} />) : {})}>
+      return <button key={i} data-slot={i} aria-label={`快捷格${i + 1} ${id ? getItem(id)?.name : '空'}`} class={cx('hb on', selected && 'sel', id && !n && 'none', !id && 'void')} onClick={() => { if (tk) app.audio.ui(id && !selected ? 'equip' : 'click'); /* 触屏点空格子是收起手里的东西；本来就空着手，便说明怎么放 */ if (tk && !id && sel < 0) toast('行囊里点一样物品，选「放入快捷栏」便会出现在这里'); s.hotSel.value = selected || tk && !id ? -1 : i; }} {...(id ? tipProps(() => <ItemTip id={id} />) : {})}>
         {id && <ItemIcon id={id} size={tk ? 36 : selected ? 49 : 42} />}{!tk && <em class="num">{i + 1}</em>}{id && n !== 1 && <b class="num outline">{n}</b>}
       </button>;
     })}</div>

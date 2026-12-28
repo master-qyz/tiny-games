@@ -143,6 +143,6 @@ export function mark(b: Rig, P: Pal, w: number, h: number, t = P.f.mark ?? 'rune
 export function crestEye(b: Rig, P: Pal, r: number, o: { lid?: string; c?: string; brow?: number } = {}) { b.put(tor(r * 1.2, r * 0.2, 5, 14), P.trim); eye(b, P, r, { brow: 0, ...o }); }
 /** 光环粒子：features aura -> 粒子 */
 export const AURA: Record<string, MoteKind> = { flame: 'flame', leaves: 'leaves', snow: 'snow', sparks: 'sparks', bubbles: 'bubbles', souls: 'souls', dust: 'dust', petals: 'petals', stars: 'stars', shadow: 'shadow', gears: 'gears', water: 'water' };
-const EL: Record<string, MoteKind> = { fire: 'flame', water: 'water', ice: 'snow', thunder: 'sparks', wind: 'glow', wood: 'leaves', rock: 'dust', shadow: 'shadow', light: 'stars' };
+export const EL: Record<string, MoteKind> = { fire: 'flame', water: 'water', ice: 'snow', thunder: 'sparks', wind: 'glow', wood: 'leaves', rock: 'dust', shadow: 'shadow', light: 'stars' };
 export function aura(b: Rig, P: Pal, at: V3, e: V3, n = 7, size = 1) { const k = AURA[P.f.aura] ?? EL[P.sp.element]; b.mote({ kind: k, n: k === 'shadow' || k === 'dust' ? Math.ceil(n * 0.6) : k === 'gears' || k === 'souls' ? Math.ceil(n * 0.5) : n, at, ext: e, size, c: k === 'flame' ? P.accent : k === 'shadow' ? mix(P.main, P.accent, 0.3) : k === 'dust' ? mix(P.main, P.belly, 0.6) : k === 'leaves' ? P.main : k === 'gears' ? P.trim : k === 'petals' ? P.main : undefined, c2: k === 'leaves' ? P.glow : k === 'petals' ? P.belly : undefined }); }
 export { INK, GOLD, gx, blade, hslHex, ico, ringPts };

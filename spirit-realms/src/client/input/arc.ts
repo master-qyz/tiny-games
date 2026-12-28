@@ -13,7 +13,7 @@ const N = 26;
 /** 成功率：与模拟层掷骰同一式（shared/formulas 的 bondOdds），精英、迷醉等由实体数据带来 */
 export function odds(c: Ctx, e: CEnt, it: ItemDef): number {
   const v = e.v, d = v.data, sp = getSpecies(v.sp ?? ''); if (!sp) return 0; const me = c.store.ents.get(c.store.you), p = c.store.me, calm = v.mood !== 'angry' && v.mood !== 'flee';
-  return bondOdds({ base: sp.capture.base, mul: it.talisman?.bonus ?? 1, mods: c.store.loadout.value?.stats.mods.capture, hp: e.hpr, gap: (v.lv ?? 1) - (c.store.profile.value?.lv ?? 1), st: id => !!v.st?.some(s => s[0] === id), rare: !!v.mut || !!d?.rare, asleep: v.mood === 'sleep', behind: calm && Math.cos(Math.atan2(p.x - e.x, p.z - e.z) - e.rot) < -0.2, hidden: !!me?.v.st?.some(s => s[0] === 'stealth'), tame: +(d?.tame ?? 0), more: +(d?.bond ?? 0), submit: !!v.boss, pity: +(d?.pity ?? 0) });
+  return bondOdds({ base: sp.capture.base, mul: it.talisman?.bonus ?? 1, mods: (c.store.sheet.value ?? c.store.loadout.value)?.stats.mods.capture, hp: e.hpr, gap: (v.lv ?? 1) - (c.store.profile.value?.lv ?? 1), st: id => !!v.st?.some(s => s[0] === id), rare: !!v.mut || !!d?.rare, asleep: v.mood === 'sleep', behind: calm && Math.cos(Math.atan2(p.x - e.x, p.z - e.z) - e.rot) < -0.2, hidden: !!me?.v.st?.some(s => s[0] === 'stealth'), tame: +(d?.tame ?? 0), more: +(d?.bond ?? 0), submit: !!v.boss, pity: +(d?.pity ?? 0) });
 }
 export class Arc {
   g = new THREE.Group(); private dots: THREE.InstancedMesh; private ring: THREE.Mesh; private inner: THREE.Mesh; private col = new THREE.Color(); private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private s = new THREE.Vector3(); private v = new THREE.Vector3(); private open = 0;

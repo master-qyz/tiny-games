@@ -37,6 +37,9 @@ const aimed = (p: PlayerEnt, o: Partial<CastCtx> & { element: CastCtx['element']
 /** 预输入一次；按住普攻不会顶掉已排队的幻技 */
 const queue = (w: World, p: PlayerEnt, key: SkillKey) => { const q = uc(p).queue; if (key === 'basic' && q && q.key !== 'basic' && q.until >= w.time) return false; uc(p).queue = { key, aim: { ...p.aim }, until: w.time + QUEUE_SEC + 0.1 }; return false; };
 
+/** 出招前把手里的工具收起来，换回兵器 */
+const holster = (w: World, p: PlayerEnt) => { if (p.hold) { p.hold = undefined; w.touch(p); } };
+
 // ───────── 幻技 / 合体技 ─────────
 export function castSkill(w: World, p: PlayerEnt, key: SkillKey, aim: Aim): boolean {
   if (key === 'basic') return basicAttack(w, p, aim); if (!setAim(w, p, aim)) return false;
@@ -47,7 +50,7 @@ export function castSkill(w: World, p: PlayerEnt, key: SkillKey, aim: Aim): bool
   if (p.sp < sk.cost) { say(w, p, '灵力不足'); return false; }
   const hpCost = Math.min(p.hp - 1, (sk.hpCost ?? 0) * p.stats.maxHp); p.sp -= sk.cost; if (hpCost > 0) { p.hp -= hpCost; w.touch(p); }
   const cd = sk.cd * (1 - clamp(p.stats.mods.cdr ?? 0, -1, CDR_CAP)); p.cds[key] = cd; const front = clamp(sk.cast, 0, 3), id = ++s.castId;
-  s.busy = w.time + front + 0.12; s.busyKey = key; s.queue = undefined; p.rot = facing(p); p.anim = 'attack'; p.animLock = Math.max(p.animLock, front + 0.25);
+  s.busy = w.time + front + 0.12; s.busyKey = key; s.queue = undefined; holster(w, p); p.rot = facing(p); p.anim = 'attack'; p.animLock = Math.max(p.animLock, front + 0.25);
   w.fx({ f: 'cast', src: p.id, key, anim: sk.anim, dur: front, name: sk.name }, p.x, p.z);
   const go = () => {
     if (s.castId !== id || p.hp <= 0) { if (p.hp > 0) { p.sp = Math.min(maxSp(p), p.sp + sk.cost); p.cds[key] = Math.min(p.cds[key] ?? 0, cd * 0.35); } return; }      // 被控制打断：退还灵力，进入短冷却
@@ -74,8 +77,8 @@ export function basicAttack(w: World, p: PlayerEnt, aim: Aim): boolean {
   else { step = w.time - p.comboAt <= COMBO_KEEP && p.comboAt <= w.time + 9 ? p.comboStep % combo.length : 0; ({ ops, dur, anim } = combo[step]); p.comboStep = (step + 1) % combo.length; }
   dur = Math.max(0.1, dur / fast); p.cds.basic = dur; p.comboAt = w.time + dur; s.busy = 0; s.busyKey = 'basic'; if (s.queue?.key === 'basic') s.queue = undefined;
   if (s.burrow) endBurrow(w, p); const k = pct(p, 'atk'), sp = u?.species ?? p.compiled.skills.weapon?.species;
-  const ctx = aimed(p, { key: 'basic', element: u ? mustSpecies(u.species).element : b.element, atk: (u ? u.atk : b.atk || playerBase(p.save.lv).atk) * k, spi: (u ? u.spi : p.compiled.skills.weapon?.spi ?? playerBase(p.save.lv).spi) * pct(p, 'spi'), procs: b.procs, skillId: bare ? 'hand' : `${sp}.basic`, species: sp });
-  p.anim = 'attack'; p.animLock = Math.max(p.animLock, Math.min(0.5, dur)); w.fx({ f: 'cast', src: p.id, key: 'attack', anim, dur, i: step }, p.x, p.z);
+  const ctx = aimed(p, { key: 'basic', element: u ? mustSpecies(u.species).element : b.element, atk: (u ? u.atk : b.atk || playerBase(p.save.lv).atk) * k, spi: (u ? u.spi : p.compiled.skills.weapon?.spi ?? playerBase(p.save.lv).spi) * pct(p, 'spi'), procs: b.procs, skillId: bare ? 'hand' : `${sp}.basic`, species: sp, idle: !u || undefined });   // 真身一举一动都是神通，照样劈山断木
+  holster(w, p); p.anim = 'attack'; p.animLock = Math.max(p.animLock, Math.min(0.5, dur)); w.fx({ f: 'cast', src: p.id, key: 'attack', anim, dur, i: step }, p.x, p.z);
   castOps(w, p, ops, ctx); w.game.bus.emit('cast', { w, p, key: 'basic', sp }); fireProcs(w, p, 'basic', p, ctx, w.unit(ctx.target)); return true;
 }
 

@@ -29,6 +29,7 @@ export class Store {
   bag: Signal<SelfSections['bag']> = signal([]); hot: Signal<SelfSections['hot']> = signal([]);
   beasts: Signal<SelfSections['beasts']> = signal([]); presets: Signal<SelfSections['presets']> = signal([]);
   loadout: Signal<SelfSections['loadout'] | null> = signal(null);
+  /** 此刻的面板与临时加成来源：料理、状态一变就更新 */ sheet: Signal<SelfSections['sheet'] | null> = signal(null);
   quests: Signal<SelfSections['quests']> = signal({ active: [], done: [] });
   codex: Signal<SelfSections['codex']> = signal({ species: {}, reactions: [], resonances: [] });
   progress: Signal<SelfSections['progress']> = signal({ tech: [], worlds: ['verdant'], offered: {}, bossKills: {} });
@@ -77,7 +78,7 @@ export class Store {
       }
       case 'snap': this.vit.value = m.v; if (Math.abs(this.time.value - m.time) > 5e-4) this.time.value = m.time; for (const u of m.u) this.move(u); break;
       case 'fx': for (const e of m.e) this.emit('fx', e); break;
-      case 'self': { const s = m.s; if (s.profile) this.profile.value = s.profile; if (s.bag) this.bag.value = [...s.bag]; if (s.hot) this.hot.value = [...s.hot]; if (s.beasts) this.beasts.value = [...s.beasts]; if (s.presets) this.presets.value = [...s.presets]; if (s.loadout) this.loadout.value = s.loadout; if (s.quests) this.quests.value = { ...s.quests }; if (s.codex) this.codex.value = { ...s.codex }; if (s.progress) this.progress.value = { ...s.progress }; if (s.realm !== undefined) this.realm.value = s.realm; break; }
+      case 'self': { const s = m.s; if (s.profile) this.profile.value = s.profile; if (s.bag) this.bag.value = [...s.bag]; if (s.hot) this.hot.value = [...s.hot]; if (s.beasts) this.beasts.value = [...s.beasts]; if (s.presets) this.presets.value = [...s.presets]; if (s.loadout) this.loadout.value = s.loadout; if (s.sheet) this.sheet.value = s.sheet; if (s.quests) this.quests.value = { ...s.quests }; if (s.codex) this.codex.value = { ...s.codex }; if (s.progress) this.progress.value = { ...s.progress }; if (s.realm !== undefined) this.realm.value = s.realm; break; }
       case 'env': this.time.value = m.time; this.day.value = m.day; this.weather.value = m.weather; if (this.info) this.info.weather = m.weather; break;
       case 'move': this.emit('move', m); break; case 'impulse': this.emit('impulse', m); break;
       case 'toast': this.emit('toast', m); break; case 'loot': this.emit('loot', m.items); break; case 'open': this.emit('open', m); break; case 'dialog': this.emit('dialog', m); break;

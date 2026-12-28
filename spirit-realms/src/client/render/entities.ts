@@ -83,7 +83,7 @@ export function createEntityView(c: Ctx): EntityView {
   });
   store.on('fx', e => {
     switch (e.f) {
-      case 'cast': { const r = recs.get(e.src); if (!r?.m) return; const wind = e.key === 'attack' ? e.dur : e.dur + 0.32; r.s.cast = { anim: e.anim, t: 0, dur: clamp(wind, 0.28, 3), combo: e.i }; if (e.name && getItem(e.name)?.tool && r.human && r.hold !== e.name) r.human.setHold(r.hold = e.name); break; }
+      case 'cast': { const r = recs.get(e.src); if (!r?.m) return; const wind = e.key === 'attack' ? e.dur : e.dur + 0.32; const tool = e.name && getItem(e.name)?.tool ? e.name : undefined; r.s.cast = { anim: e.anim, t: 0, dur: clamp(wind, 0.28, 3), combo: e.i, tool }; if (tool && r.human && r.hold !== tool) r.human.setHold(r.hold = tool); break; }
       case 'morph': { const r = recs.get(e.src); if (e.sp && r?.human && (ACTIVE_SLOTS as readonly string[]).includes(e.slot)) r.human.morphIn(e.slot as ActiveSlot, getSpecies(e.sp)?.element ?? 'light', e.grand); break; }
       case 'dmg': { if (e.heal || e.n <= 0) return; labels.touch(e.id); const r = recs.get(e.id); if (r?.m) { r.s.hurt = 1; const t = c.engine.time.value; if (Math.abs(t - (r.flashAt ?? -9)) > 0.45) { r.flashAt = t; r.m.flash?.(e.el ? ELEMENT_INFO[e.el].soft : '#ffffff', 0.14); } /* 连续挨打时隔开闪白，否则单位一直是白的看不清 */ } break; }
       case 'hitNode': { labels.touch(e.id, 4); recs.get(e.id)?.prop?.hit?.(e.el); break; }
@@ -115,8 +115,8 @@ export function createEntityView(c: Ctx): EntityView {
     if (me) s.pitch = c.ctl.pitch; if (v.k === 'npc' || (v.k === 'player' && !me)) { const dx = store.me.x - e.x, dz = store.me.z - e.z, dd = dx * dx + dz * dz; let a = Math.atan2(dx, dz) - e.rot; a = Math.atan2(Math.sin(a), Math.cos(a)); s.look = dd < 36 && Math.abs(a) < 1.5 ? a : 0; }
     m.update(d, s);
   };
-  /** 手持物：自己按快捷栏选择，他人按同步字段 */
-  const holdOf = (r: Rec, me: boolean) => { let h = r.e.v.hold ?? null; if (me) { const i = store.hotSel.value, id = i >= 0 ? store.hot.value[i] : null, bag = store.realm.value?.bag ?? store.bag.value; h = id && getItem(id)?.tool && bag.some(b => b?.id === id) ? id : null; if (c.ctl.hud?.mode.value === 'throw') h = null; if (!h && r.s.cast && r.hold && getItem(r.hold)?.tool && r.e.v.hold === r.hold) h = r.hold; } if (h !== r.hold) { r.hold = h; r.human!.setHold(h); } };
+  /** 手持物：挥工具时服务端写进 hold，停手片刻清掉；自己与旁人看到的一样 */
+  const holdOf = (r: Rec, me: boolean) => { let h = r.e.v.hold ?? null; if (me && c.ctl.hud?.mode.value === 'throw') h = null; /* 出手的消息先到、同步字段后到：挥着的时候以出手为准 */ if (r.s.cast && r.hold && r.s.cast.tool === r.hold) h = r.hold; if (h !== r.hold) { r.hold = h; r.human!.setHold(h); } };
   const leave = (l: Leave, dt: number): boolean => {
     const { r } = l, o = r.root!; l.t += dt; const k = Math.min(1, l.t / l.dur); if (l.kind === 'die') { r.s.anim = 'dead'; r.s.t += dt; r.m?.update(dt, r.s); const f = clamp((l.t - 0.6) / (l.dur - 0.6), 0, 1), e = f * f; o.scale.set(1 - e, 1 - e * 0.85, 1 - e); o.position.y = l.y + e * 0.5; }
     else if (l.kind === 'catch') { const e = k * k; o.scale.setScalar(Math.max(0.001, 1 - e)); o.position.y = l.y + e * height(r) * 0.5; o.rotation.y += dt * 14 * k; } else o.scale.setScalar(Math.max(0.001, 1 - k * k)); return k < 1;

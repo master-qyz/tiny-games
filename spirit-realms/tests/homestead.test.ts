@@ -153,7 +153,7 @@ describe('种田', () => {
     expect(till(w, c.x, c.z, 0.8, 9, 'p0')).toBe(0); expect(till(w, l[0].x, l[0].z, 0.3, 1, 'p0')).toBe(0); advanceHome(w, 1700); expect(home(w).plots.size).toBe(3); advanceHome(w, 200); expect(home(w).plots.size).toBe(0);
   });
   it('幻技战斗中不翻地；工具可翻', () => {
-    const [e, w, p] = start(); p.lastCombat = w.time; const g = (skillId: string) => svc.groundFx(w, p, origin[0], origin[1], 2, { till: 1 }, spell(p, 'rock', { skillId })); g('x.weapon'); expect(home(w).plots.size).toBe(0); g('tool:hoe'); expect(home(w).plots.size).toBe(3); p.lastCombat = -99; g('x.weapon'); expect(home(w).plots.size).toBe(6);
+    const [e, w, p] = start(); p.lastCombat = w.time; const g = (skillId: string) => svc.groundFx(w, p, origin[0], origin[1], 2, { till: 1 }, spell(p, 'rock', { skillId, key: skillId.startsWith('tool:') ? 'basic' : 'weapon' })); g('x.weapon'); expect(home(w).plots.size).toBe(0); g('tool:hoe'); expect(home(w).plots.size).toBe(3); p.lastCombat = -99; g('x.weapon'); expect(home(w).plots.size).toBe(6);
   });
   it('播种消耗种子（最近空地）；sowArea；重复播种被拒', () => {
     const [e, w, p] = start(), l = field(w, 1, 1, 6); give(p, 'seed_tc_a', 5); const use = itemUses.get('plant')!, item = getItem('seed_tc_a')!; expect(use(w, p, item, 0, { x: l[2].x, y: 0, z: l[2].z, rot: 0 } as any)).toBe(true); expect(l[2].crop).toBe('tc_a'); expect(l.filter(q => q.crop).length).toBe(1);
@@ -180,7 +180,7 @@ describe('种田', () => {
   });
   it('站在旱地上朝外浇水：身前那块与脚下这块都湿，背后的不湿', () => {
     const [e, w, p] = start(); day(e, 0.3); const at = (dz: number) => { const q = addPlot(w, p.x, p.y, p.z + dz, p.pid); sow(w, q, 'tc_a'); q.water = 0; return q; }, under = at(0), ahead = at(1.6), behind = at(-1.6);
-    give(p, 'can1', 1); e.run(1); swing(w, p, getItem('can1')!, { x: p.x, y: p.y, z: p.z + 3, rot: 0, pitch: 0 } as Aim); expect(ahead.water).toBeGreaterThan(0.4); expect(under.water).toBeGreaterThan(0.4); expect(behind.water).toBeLessThan(0.1);
+    give(p, 'can1', 1); e.run(1); swing(w, p, 'can', { x: p.x, y: p.y, z: p.z + 3, rot: 0, pitch: 0 } as Aim); expect(ahead.water).toBeGreaterThan(0.4); expect(under.water).toBeGreaterThan(0.4); expect(behind.water).toBeLessThan(0.1);
   });
   it('反应余热不伤苗也不夺水；寒气在离线大步推进时只免去它该免的那一段耗水', () => {
     const [e, w, p] = start(); day(e, 0.3); const [a, b] = field(w, 1, 1, 2); for (const q of [a, b]) { sow(w, q, 'tc_a'); q.growth = 0.5; q.water = 0.8; }
@@ -189,7 +189,7 @@ describe('种田', () => {
   });
   it('火伤普通作物；工具不积累元素；积累足够则变异', () => {
     const [e, w, p] = start(), [a, b] = field(w, 1, 1, 2); sow(w, a, 'tc_a'); a.growth = 0.5; svc.worldHit(w, p, a, { heat: 1 }, spell(p, 'fire')); expect(a.growth).toBeLessThan(0.5); expect(a.growth).toBeGreaterThan(0.45);
-    sow(w, b, 'tc_mut'); svc.worldHit(w, p, b, { water: 0.1 }, spell(p, 'rock', { skillId: 'tool:can' })); expect(b.boost).toEqual({}); for (let i = 0; i < 4; i++) { w.time += 1; addBoost(w, b, 'fire', 1); } boostGrow(b, 1e4); const r = harvest(w, b, { p })!; expect(r.crop).toBe('tc_gold'); expect(has(p, 'stone')).toBeGreaterThanOrEqual(5);
+    sow(w, b, 'tc_mut'); svc.worldHit(w, p, b, { water: 0.1 }, spell(p, 'rock', { key: 'basic', skillId: 'tool:can1' })); expect(b.boost).toEqual({}); for (let i = 0; i < 4; i++) { w.time += 1; addBoost(w, b, 'fire', 1); } boostGrow(b, 1e4); const r = harvest(w, b, { p })!; expect(r.crop).toBe('tc_gold'); expect(has(p, 'stone')).toBeGreaterThanOrEqual(5);
   });
   it('反应特例：飞花收割补种、虹霓品质 +1（仅一次）、繁生催熟、光合夜长', () => {
     const [e, w, p] = start(), l = field(w, 1, 1, 4), rx = (id: string) => e.game.bus.emit('reaction', { w, id, src: p, x: l[0].x, z: l[0].z, ctx: spell(p, 'wood', { key: 'reaction' }) }); for (const q of l) { sow(w, q, 'tc_a'); q.water = 1; }

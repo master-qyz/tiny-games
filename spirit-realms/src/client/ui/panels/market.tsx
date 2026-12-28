@@ -2,6 +2,7 @@
 import { useState } from 'preact/hooks';
 import { getItem } from '../../../shared/data';
 import { Btn, confirmAsk, cx, ItemIcon, Num, Page, SideTab } from '../kit';
+import { quickOn } from '../hud/handy';
 import { Ico } from '../icons';
 import { compact, num, touch } from '../local';
 import { Amount, CAT, Cell, Empty, Facts, myBag, Over, type P, precious } from './live/core';
@@ -32,12 +33,12 @@ export function MarketPanel({ app, data, id, close }: P) {
     {tab === 'sell' && max > 1 && k < max && <Btn onClick={() => trade(cur.id, max)}>全卖</Btn>}</div></>;
   return <><Page class={cx('it-page p-market', drawer.cls)} title="集市" onClose={close} left={left} right={right} foot={foot} tabs={tabs} chips={<Coin n={jade} />}>
     <div class="it-market-note">{tab === 'buy' ? <span>第 {data?.day ?? app.store.day.value} 日的货色，天亮后更换。{!touch.value && '双击买一件。'}</span> :
-      <><span>每件按市价收购。数字角标表示快捷栏位置。</span>{sum > 0 && <Btn sm onClick={() => confirmAsk(`售出全部秘宝，得 ${sum} 灵玉？`, () => loot.forEach(x => trade(x.id, have(x.id), 'sell')), '售出')}>秘宝全售 {num(sum)}</Btn>}</>}</div>
+      <><span>每件按市价收购。{!quickOn(app) && '数字角标表示快捷栏位置。'}</span>{sum > 0 && <Btn sm onClick={() => confirmAsk(`售出全部秘宝，得 ${sum} 灵玉？`, () => loot.forEach(x => trade(x.id, have(x.id), 'sell')), '售出')}>秘宝全售 {num(sum)}</Btn>}</>}</div>
     <div class="it-list goods">{list.map(x => {
       const i = getItem(x.id)!;
       return <button key={x.id} class={cx('it-tile good', cur?.id === x.id && 'act', tab === 'buy' && jade < x.price && 'poor')}
         onClick={() => { drawer.show(); setSel(x.id); setN(1); }} onDblClick={() => { if (tab === 'sell') trade(x.id, have(x.id)); else if (jade >= x.price) trade(x.id, 1); }}>
-        <span class="it-grid"><Cell s={{ id: x.id, n: tab === 'sell' ? have(x.id) : 1 }} label={tab === 'sell' && hot.includes(x.id) ? hot.indexOf(x.id) + 1 : undefined} /></span>
+        <span class="it-grid"><Cell s={{ id: x.id, n: tab === 'sell' ? have(x.id) : 1 }} label={tab === 'sell' && !quickOn(app) && hot.includes(x.id) ? hot.indexOf(x.id) + 1 : undefined} /></span>
         <span class="it-text">{i.name}<small>{CAT[i.cat]}</small><Coin n={x.price} /></span>
       </button>;
     })}</div>

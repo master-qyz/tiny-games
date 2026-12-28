@@ -107,3 +107,4 @@
  .p-rift .launch .mates{flex-wrap:nowrap;white-space:nowrap;touch-action:pan-x;scrollbar-width:thin}.p-rift .mates span{font-size:11px}
  .sh-page .scene .cap em{font-size:12px}
 }
+/* 触屏点选带进秘境的东西：选中的亮黄 */.p-rift .carry{position:relative;width:48px;height:48px;display:grid;place-items:center;border-radius:12px 12px 12px 5px;background:white;box-shadow:inset 0 0 0 1.5px #d9d0bf;opacity:.62}.p-rift .carry.on{opacity:1;background:var(--sun);box-shadow:inset 0 0 0 2px var(--ink)}.p-rift .carry b{position:absolute;right:1px;bottom:-3px;font-size:14px}

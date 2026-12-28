@@ -78,6 +78,8 @@ describe('制作与储物箱', () => {
     const g = boot(2), [p, q] = g.ps, w = calm(g); p.save.bag.fill(null); for (const id of ['wood', 'stone', 'fiber', 'plank', 'rope']) svc.give(p, id, 60);
     let e: any; for (let a = 0; a < 40 && !e; a++) { g.cmd({ c: 'build', bld: 'chest_wood', x: p.x + 2 + a % 6, y: p.y, z: p.z - 3 + Math.floor(a / 6), rot: 0 }); e = [...w.ents.values()].find(x => x.kind === 'bld' && x.def.func.t === 'chest'); } if (!e) return console.warn('跳过：没有可用的木箱建筑');
     p.save.bag.fill(null); p.save.bag[0] = { id: 'wood', n: 30 }; p.save.bag[1] = { id: 'stone', n: 30 }; p.save.bag[2] = { id: 'fiber', n: 30 };
+    /* 触屏随手键点名留在身上的 */ g.cmd({ c: 'chest', id: e.id, op: 'putAll', keep: ['wood', 'stone', 'fiber'] }); expect(bagN(p)).toBe(3); g.cmd({ c: 'chest', id: e.id, op: 'putAll', keep: 7 as never });
+    g.cmd({ c: 'chest', id: e.id, op: 'takeAll' }); g.cmd({ c: 'chest', id: e.id, op: 'putAll', keep: ['wood'] }); expect(bagN(p)).toBe(1); g.cmd({ c: 'chest', id: e.id, op: 'takeAll' });
     g.cmd({ c: 'chest', id: e.id, op: 'put', slot: 0 }); g.cmd({ c: 'chest', id: e.id, op: 'putAll' }); expect(bagN(p)).toBe(0); expect(svc.countNear(p, 'wood')).toBe(30);
     g.cmd({ c: 'craft', recipe: 'axe1', n: 1 }); expect(svc.count(p, 'axe1')).toBe(1); expect(svc.countNear(p, 'wood')).toBe(27);
     place(w, q, e.x + 40, e.z); g.cmd({ c: 'chest', id: e.id, op: 'takeAll' }, 1); expect(svc.count(q, 'wood')).toBe(0);   // 太远

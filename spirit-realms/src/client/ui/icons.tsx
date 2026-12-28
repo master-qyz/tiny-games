@@ -16,7 +16,7 @@ const P: Record<string, string> = {
   help: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18ZM9.400 9.600c0-1.600 1.100-2.600 2.700-2.600s2.700 1 2.700 2.400c0 2-2.800 2.200-2.800 4.400M12 16.800v.2',
   bulb: 'M9.200 17.500h5.600M10.200 21h3.600M8.800 14.600A6.300 6.300 0 1 1 15.200 14.600c-.5.5-.8 1.100-.8 1.700H9.600c0-.6-.3-1.200-.8-1.700Z',
   full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', unfull: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5', share: 'M8.500 9.500H5.500V20.500h13V9.500h-3M12 15V3M7.800 7.200 12 3l4.200 4.200',
-  menu: 'M4 6.500h16M4 12h16M4 17.500h16', close: 'M6 6l12 12M18 6 6 18', back: 'M14.500 5 7.500 12l7 7', play: 'M7.500 4.500v15l11.500-7.500Z', home: 'M3.500 11.500 12 4l8.500 7.500M6 10v10h12V10',
+  menu: 'M4 6.500h16M4 12h16M4 17.500h16', more: 'M5 10.300a1.700 1.700 0 1 1 0 3.400 1.700 1.700 0 0 1 0-3.400ZM12 10.300a1.700 1.700 0 1 1 0 3.400 1.700 1.700 0 0 1 0-3.400ZM19 10.300a1.700 1.700 0 1 1 0 3.400 1.700 1.700 0 0 1 0-3.400Z', role: 'M12 11.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 20.500c.5-4.200 3.500-6.200 8-6.200s7.500 2 8 6.200Z', close: 'M6 6l12 12M18 6 6 18', back: 'M14.500 5 7.500 12l7 7', play: 'M7.500 4.500v15l11.500-7.500Z', home: 'M3.500 11.500 12 4l8.500 7.500M6 10v10h12V10',
   chat: 'M4 5h16v11.500H11L6.500 20v-3.500H4ZM8 9h8M8 12.500h5', gate: 'M5 21V10a7 7 0 0 1 14 0v11M3 21h18M9 21v-9.500a3 3 0 0 1 6 0V21M12 2.500v2', flag: 'M6 21V3.500M6 4.500h11.500l-2.500 4 2.500 4H6',
   lock: 'M6.500 11h11v9.500h-11ZM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2.500', skull: 'M12 3.500c4.700 0 8 3 8 7.200 0 2.600-1.200 4.300-3 5.300v3.500H7V16c-1.800-1-3-2.700-3-5.300 0-4.200 3.300-7.200 8-7.200ZM9 9.800a1.700 1.700 0 1 1 0 3.400 1.700 1.700 0 0 1 0-3.400ZM15 9.800a1.700 1.700 0 1 1 0 3.400 1.700 1.700 0 0 1 0-3.400ZM10.500 19.500V17M13.500 19.500V17',
   exit: 'M13 4H5v16h8M10 12h10.500M17 8l4 4-4 4', chest: 'M4 10.500a4 4 0 0 1 4-4.500h8a4 4 0 0 1 4 4.500V19H4ZM4 11.500h16M10.500 11.500v3h3v-3', shield: 'M12 3l7.500 2.800v5.400c0 4.600-3 8-7.500 9.800-4.500-1.800-7.500-5.200-7.500-9.800V5.800Z',
@@ -29,6 +29,7 @@ export const I: Record<string, string> = {
   bag: '<path d="M8 7V6a4 4 0 0 1 8 0v1h1.6a2.4 2.4 0 0 1 2.4 2.2l.8 9.2A2.4 2.4 0 0 1 18.4 21H5.6a2.4 2.4 0 0 1-2.4-2.6L4 9.200A2.4 2.4 0 0 1 6.400 7zm2.400 0h3.200V6a1.600 1.600 0 0 0-3.200 0z"/><path d="M8 12.500h8" stroke="var(--k,#17153b)" stroke-width="2.400" stroke-linecap="round" fill="none"/>',
   array: '<rect x="2" y="2" width="12.500" height="6.500" rx="1.800"/><rect x="15.700" y="2" width="6.300" height="12.500" rx="1.800"/><rect x="9.500" y="15.500" width="12.500" height="6.500" rx="1.800"/><rect x="2" y="9.700" width="6.300" height="12.300" rx="1.800"/><circle cx="12" cy="12" r="2.300"/>',
   build: '<path d="M13.200 3.300 20.700 8a1.500 1.500 0 0 1 .4 2.200l-1.500 2a1.500 1.500 0 0 1-2 .4l-1.500-1-6.700 9a2.300 2.300 0 0 1-3.300.5l-.8-.6a2.300 2.300 0 0 1-.5-3.200l6.700-9.200-1.800-1.300c-1-.7-.6-2.200.6-2.500 1-.3 2-.9 2.900-1z"/>',
+  role: '<circle cx="12" cy="7.200" r="5"/><path d="M12 13.500c5.500 0 9 3 9.300 7.200a1.300 1.300 0 0 1-1.300 1.300H4a1.300 1.300 0 0 1-1.300-1.300c.3-4.200 3.800-7.200 9.300-7.200z"/>',
   paw: '<ellipse cx="6" cy="11" rx="2.300" ry="3"/><ellipse cx="18" cy="11" rx="2.300" ry="3"/><ellipse cx="9.700" cy="6" rx="2.200" ry="3"/><ellipse cx="14.500" cy="6" rx="2.200" ry="3"/><path d="M12 11.500c3 0 6 3.300 6 6.200 0 2.200-1.800 3.100-3.500 2.700-1.700-.4-3.300-.4-5 0C7.800 20.800 6 19.900 6 17.700c0-2.900 3-6.200 6-6.200z"/>',
   menu: '<rect x="3" y="4" width="18" height="4" rx="2"/><rect x="3" y="10" width="13" height="4" rx="2"/><rect x="3" y="16" width="18" height="4" rx="2"/>',
   food: '<path d="M14.500 2.500c4 0 7 3 7 6.500 0 4-3.600 6.300-7.300 6.300-1 0-1.800.2-2.500.9l-1.500 1.500c.3 1.300 0 2.700-1.200 3.500-1.400.9-2.900.3-3.500-1-1.300-.6-2-2.200-1-3.500.8-1.200 2.300-1.500 3.500-1.200l1.500-1.500c.7-.7.8-1.500.8-2.500 0-4.500 1.700-9 4.200-9z"/>',
@@ -41,6 +42,12 @@ export const I: Record<string, string> = {
   close: '<path d="M5.500 5.500l13 13M18.500 5.500l-13 13" stroke="currentColor" stroke-width="5" stroke-linecap="round" fill="none"/>',
   lock: '<path d="M7 10V7.500a5 5 0 0 1 10 0V10h.5A2.500 2.500 0 0 1 20 12.500v6a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 18.500v-6A2.500 2.500 0 0 1 6.500 10zm3 0h4V7.500a2 2 0 0 0-4 0z"/>',
   sword: '<path d="M20.500 2.500 21 9l-9 9 1.500 1.500-2 2-3.500-3.500L4.500 21.500l-2-2L6 16l-3.500-3.500 2-2L6 12l9-9z"/>',
+  /* 随身工具：攻击键按情境换上 */
+  axe: '<path d="M15.600 3.400 18.600 6.400 6.300 21.300a1.900 1.900 0 0 1-2.800.1l-.9-.9a1.900 1.900 0 0 1 .1-2.800z"/><path d="M9.800 7.800C9 4.500 10.300 1.900 12.600.700c.8 2.300 2.300 3.500 4.500 3.500 2.300 0 3.200 1.100 3.200 3 0 2.300 1.100 3.900 3.200 4.800-1.700 3.500-5.700 5-10.100 3.400z"/>',
+  pick: '<path d="M15.200 5.600 18.400 8.800 6.200 21.300a2 2 0 0 1-2.800 0l-.7-.7a2 2 0 0 1 0-2.800z"/><path d="M4.500 2.900C11 1.200 16 2.400 18.800 5.200c2.700 2.700 3.900 7.800 2.200 14.300-1.300-4.700-2.700-7.700-5.100-10.100-2.500-2.500-5.500-5.200-11.400-6.500z"/>',
+  sickle: '<path d="M6.900 14.300 9.700 17.100 6 21.600a1.900 1.900 0 0 1-2.800.1l-.9-.9a1.900 1.900 0 0 1 .1-2.800z"/><path d="M7.700 15.400C15.500 16 18.500 11 14.900 3.900 13.900 2.600 12.300 1.900 10.300 1.800 17.500.1 22.700 4.900 22.200 11.200 21.700 17.500 14.700 21 9.900 17.600z"/>',
+  hoe: '<path d="M14.800 3.600 17.900 6.700 6.100 21.300a1.900 1.900 0 0 1-2.800.1l-.7-.7a1.900 1.900 0 0 1 .1-2.800z"/><path d="M11.800 5 15.600 1.200c2-.4 3.700.2 5 1.700l3 14.300-6.300-5.200-1.500-4z"/>',
+  can: '<path d="M8.200 9.500h10.600l1 9.300a2.300 2.300 0 0 1-2.300 2.500H9.700a2.300 2.300 0 0 1-2.300-2.500l.2-1.600L2.200 8.800l-1 .4L.7 5.900l4.300-1.700 1.200 2.600-1.200.6 3 5z"/><path d="M10 9.300C10 3 18.700 2.500 20.300 8c.6 2 .8 4.300.6 7.200" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" fill="none"/>',
   sprout: '<path d="M10.500 21v-7C5.500 14 2.500 11 2.500 5.500c5 0 8 2 9 5.500 1-4.500 4.500-7 10-7 0 6-3.300 9-8 9.300V21z"/>',
   compass: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/><path d="m16.500 7.500-2.600 6.400-6.400 2.600 2.600-6.400z" fill="var(--k,#17153b)"/>',
   star: '<path d="m12 2 3 6.300 6.900.9-5 4.800 1.200 6.900L12 17.600l-6.100 3.300L7.100 14l-5-4.800 6.900-.9z"/>',
@@ -72,22 +79,24 @@ export const I: Record<string, string> = {
   rock: '<path d="M8 3.500h8L22 12l-5 8.500H7L2 12z"/>',
   light: '<path d="M12 1.500 14.500 9.500 22.500 12l-8 2.500L12 22.500 9.500 14.500 1.500 12l8-2.500z"/>',
   shadow: '<path d="M15 2.500A9.800 9.800 0 1 0 21.500 16 8 8 0 0 1 15 2.500z"/>',
- mouse: '<rect x="5" y="2" width="14" height="20" rx="7" fill="#fff"/><path d="M12.800 2.200A7 7 0 0 1 19 9v1.500h-6.200z" fill="var(--sun)"/><path d="M12 2v8.500M5 10.500h14" stroke="var(--ink)" stroke-width="1.800"/>', up: '<path d="m4 15.500 8-8 8 8" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>', aim: '<path d="M12 1.500 20 21l-8-4.500L4 21z"/>' };
+ mouse: '<rect x="5" y="2" width="14" height="20" rx="7" fill="#fff"/><path d="M12.800 2.200A7 7 0 0 1 19 9v1.500h-6.200z" fill="var(--sun)"/><path d="M12 2v8.500M5 10.500h14" stroke="var(--ink)" stroke-width="1.800"/>', mouseL: '<rect x="5" y="2" width="14" height="20" rx="7" fill="#fff"/><path d="M11.200 2.200A7 7 0 0 0 5 9v1.500h6.200z" fill="var(--sun)"/><path d="M12 2v8.500M5 10.500h14" stroke="var(--ink)" stroke-width="1.800"/>', up: '<path d="m4 15.500 8-8 8 8" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>', aim: '<path d="M12 1.500 20 21l-8-4.500L4 21z"/>' };
 I.beasts = I.paw;
 export const icoSvg = (id: string) => I[id] ? `<svg viewBox="0 0 24 24" fill="currentColor">${I[id]}</svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${icoPath(id)}"/></svg>`;
 // Canvas 地图仍需单一路径。
 export const icoPath = (id: string) => P[id] ?? P.help;
-export function Ico({ id, size = 20, w = 1.7 }: { id: string; size?: number; w?: number }) {
+export function Ico({ id, size = 20, w = 1.7, line }: { id: string; size?: number; w?: number; /** 有实心的也用线稿 */ line?: boolean }) {
   const props = { width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true };
-  return I[id] ? <svg {...props} fill="currentColor" dangerouslySetInnerHTML={{ __html: I[id] }} /> : <svg {...props} fill="none" stroke="currentColor" stroke-width={w} stroke-linecap="round" stroke-linejoin="round"><path d={icoPath(id)} /></svg>;
+  return I[id] && !line ? <svg {...props} fill="currentColor" dangerouslySetInnerHTML={{ __html: I[id] }} /> : <svg {...props} fill="none" stroke="currentColor" stroke-width={w} stroke-linecap="round" stroke-linejoin="round"><path d={icoPath(id)} /></svg>;
 }
 /** 印章徽记：四位环绕阵眼 */
 export function Emblem({ size = 28 }: { size?: number }) { return <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true"><rect x="1.500" y="1.500" width="29" height="29" rx="4.500" fill="var(--verm)" /><g fill="none" stroke="#fbeedd" stroke-width="1.700"><path d="M16 5.500 26.500 16 16 26.500 5.500 16Z" /><circle cx="16" cy="16" r="3.700" fill="#fbeedd" stroke="none" /></g><g fill="#fbeedd"><circle cx="16" cy="5.700" r="2.400" /><circle cx="26.300" cy="16" r="2.400" /><circle cx="16" cy="26.300" r="2.400" /><circle cx="5.700" cy="16" r="2.400" /></g></svg>; }
 /** 键帽 */
 export function Key({ k, sm }: { k: string; sm?: boolean }) { return <kbd class={sm ? 'key sm' : 'key'}>{k}</kbd>; }
 /** 触屏下键名对应的按钮说法 */
-const TAP: Record<string, string> = { WASD: '摇杆', Shift: '闪避键', 空格: '跃起键', 左键: '攻击键', 右键: '兵位键', 滚轮: '双指', Tab: '行囊', K: '灵阵', C: '制作', B: '营造', J: '任务', L: '图鉴', N: '科技', M: '地图', O: '灵兽囊', P: '队伍', Y: '聊天里的标记', U: '聊天里的表情', F: '互动按钮', Q: '甲位键', E: '翼位键', R: '器位键', Z: '合体技', V: '阵眼键', T: '收服键', '1-8': '快捷栏', Enter: '聊天', H: '指引' };
+const TAP: Record<string, string> = { WASD: '摇杆', Shift: '闪避键', 空格: '跃起键', 左键: '攻击键', 右键: '兵位键', 滚轮: '双指', Tab: '行囊', I: '角色', K: '灵阵', C: '制作', B: '营造', J: '任务', L: '图鉴', N: '科技', M: '地图', O: '灵兽囊', P: '队伍', Y: '聊天里的标记', U: '聊天里的表情', F: '互动按钮', Q: '甲位键', E: '翼位键', R: '器位键', Z: '合体技', V: '阵眼键', T: '收服键', '1-8': '快捷栏', Enter: '聊天', H: '指引' };
 /** 手机上这些入口收进了「更多」 */
-const MORE = new Set(['C', 'J', 'L', 'N', 'P', 'Enter']);
+const MORE = new Set(['J', 'L', 'N', 'P', 'Enter']);
+/** 触屏上不是换个键名就说得通的整句。跳与闪默认并在攻击键上滑动，设置里可换回单独的键 */
+const SAY = (slide: boolean): [RegExp, string][] => [[/按住 ?Shift ?疾跑/g, '摇杆推到外圈疾跑'], [/点按闪避|轻点 ?Shift ?翻滚/g, slide ? '按住攻击键往左滑闪避' : '点闪避键闪避'], [/按住空格/g, slide ? '往上滑住攻击键不放' : '按住跃起键'], [/空格跳跃/g, slide ? '往上滑跳跃' : '点跃起键跳跃'], [/移动鼠标转动镜头/g, '拖动画面转动镜头'], [/滚轮拉近拉远/g, '双指捏合拉近拉远']];
 /** 把文案中的「按 X」键名渲染为键帽；触屏下换成对应按钮的名字 */
-export function Keyed({ text }: { text: string }) { const tap = settings.touch.value, out: (string | preact.JSX.Element)[] = []; const re = /(WASD|Shift|Tab|Enter|Esc|空格|左键|右键|滚轮|\b1-8\b|(?<=按住?\s?|（按\s?|轻点\s?)[A-Z]\b)/g; let i = 0, m: RegExpExecArray | null; while ((m = re.exec(text))) { if (m.index > i) out.push(text.slice(i, m.index)); out.push(tap && TAP[m[0]] ? <b class="tapk">{phone.value && MORE.has(m[0]) ? '更多 › ' : ''}{TAP[m[0]]}</b> : <Key k={m[0]} sm />); i = m.index + m[0].length; } out.push(text.slice(i)); return <>{out}</>; }
+export function Keyed({ text }: { text: string }) { const tap = settings.touch.value; if (tap) for (const [a, b] of SAY(settings.swipe.value)) text = text.replace(a, b); const out: (string | preact.JSX.Element)[] = []; const re = /(WASD|Shift|Tab|Enter|Esc|空格|左键|右键|滚轮|\b1-8\b|(?<=按住?\s?|（按\s?|轻点\s?)[A-Z]\b)/g; let i = 0, m: RegExpExecArray | null; while ((m = re.exec(text))) { if (m.index > i) out.push(text.slice(i, m.index)); out.push(tap && TAP[m[0]] ? <b class="tapk">{phone.value && MORE.has(m[0]) ? '更多 › ' : ''}{TAP[m[0]]}</b> : <Key k={m[0]} sm />); i = m.index + m[0].length; } out.push(text.slice(i)); return <>{out}</>; }

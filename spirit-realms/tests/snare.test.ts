@@ -119,7 +119,7 @@ describe('不误杀', () => {
 // ───── 客户端取数 ─────
 /** 只有取数所需字段的假客户端 */
 function fake(e: Env, w: World, p: PlayerEnt) {
-  const ents = new Map<number, any>(), s: any = { t: 0, now: () => s.t, ents, you: p.id, me: p, loadout: signal({ stats: p.stats }), profile: signal({ lv: p.lv }), beasts: signal(p.save.beasts), realm: signal(null) };
+  const ents = new Map<number, any>(), s: any = { t: 0, now: () => s.t, ents, you: p.id, me: p, loadout: signal({ stats: p.stats }), sheet: signal({ stats: p.stats, temp: [] }), profile: signal({ lv: p.lv }), beasts: signal(p.save.beasts), realm: signal(null) };
   const sync = () => { ents.clear(); for (const u of w.units.values()) if (!u.dead) { const v = viewOf(u); ents.set(u.id, { id: u.id, v, x: u.x, y: u.y, z: u.z, rot: u.rot, hpr: u.hp / u.stats.maxHp }); } }; sync();
   const c: any = { store: s, ents: { model: () => undefined } }, aimer: any = { target: null, lock: null, visible: () => true }; return { c, s, sync, aimer, k: new Catcher(c, aimer, () => p.save.bag) };
 }

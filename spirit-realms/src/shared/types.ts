@@ -598,6 +598,8 @@ export interface PlayerSave {
   stats: Record<string, number>;                      // 统计
   safe: number;                                       // 秘境保险格数
   tutorial: number;
+  /** 做过的工具，数值为最高阶位 1~3：永久生效，不占行囊（见 shared/kit.ts） */
+  kit?: { axe?: number; pick?: number; sickle?: number; hoe?: number; can?: number };
   marks?: Record<string, number>;                     // 进度标记（任务回溯/图鉴首次，不同步）
 }
 export interface GameSave {

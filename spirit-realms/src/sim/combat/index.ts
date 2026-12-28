@@ -2,13 +2,13 @@
 import type { Element } from '../../shared/types';
 import { elemMul } from '../../shared/formulas';
 import { clamp } from '../../shared/math';
-import type { PlayerEnt, Unit } from '../ents';
+import type { CastCtx, PlayerEnt, Unit } from '../ents';
 import { onGroundFx } from '../registry';
 import { svc } from '../services';
 import type { System, World } from '../world';
 import { cs, here, resetUnit, uc } from './state';
 import { addBuff, addShield, applyStatus, clearStatus, getStatus, hasStatus, recompile, refreshStats, removeBuff, STATUS, tickUnitTimers } from './status';
-import { hostile } from './geom';
+import { hostile, type Pt } from './geom';
 import { addUlt, deal, fireProcs, gainUlt, heal, hit, hurt, makeCtx } from './damage';
 import { applyElement, tickZoneReactions, wet } from './react';
 import { castOps } from './ops';
@@ -19,7 +19,7 @@ import { tickRifts } from './special';
 import { clearMotion, integrate, sampleTrail, tickDash } from './motion';
 import { basicAttack, castSkill, dodge, tickPlayer } from './player';
 
-Object.assign(svc, { makeCtx, castOps, castSkill, basicAttack, hit, hurt, heal: (w: World, src: Unit | null, tgt: Unit, n: number) => heal(w, src, tgt, n), addShield, applyStatus, clearStatus, hasStatus, applyElement, addBuff, refreshStats, hostile, recompile, addUlt });
+Object.assign(svc, { makeCtx, castOps, castSkill, basicAttack, hit, hurt, heal: (w: World, src: Unit | null, tgt: Unit, n: number) => heal(w, src, tgt, n), addShield, applyStatus, clearStatus, hasStatus, applyElement, addBuff, refreshStats, hostile, recompile, addUlt, toolStruck: (w: World, p: PlayerEnt, at: Pt, ctx: CastCtx) => fireProcs(w, p, 'basic', p, { ...ctx, ax: at.x, ay: at.y + 0.8, az: at.z }, undefined, false, true) });
 
 const DOT_EVERY = 0.5, WET_EVERY = 1.5;
 /** 冰寒之力落在水面：冻出可行走的浮冰（冰系冻海成路） */
@@ -70,8 +70,11 @@ export const combatSystem: System = {
     g.on('dodge', (p, c, w) => { dodge(w, p, c.rot); });
     g.bus.on('leaveWorld', ({ p, w }) => leave(w, p));
     // 工具/徒手的采集同样触发灵阵的「采尽/收割」被动并积攒真身能量（幻技命中时引擎已自行处理）
-    g.bus.on('nodeBroken', ({ w, p, e }) => { if (p && w.players.has(p.id) && !cs(w).inLife) { gainUlt(w, p, 2); fireProcs(w, p, 'harvest', { x: e.x, y: e.y, z: e.z }); } });
-    g.bus.on('harvest', ({ w, p }) => { if (p && w.players.has(p.id) && !cs(w).inLife) { gainUlt(w, p, 2); fireProcs(w, p, 'harvest', { x: p.x, y: p.y, z: p.z }); } });
+    const worked = (w: World, p: PlayerEnt | null | undefined, at: Pt) => {
+      if (!p || !w.players.has(p.id) || cs(w).inLife) return; gainUlt(w, p, 2); const b = p.compiled.basic;
+      fireProcs(w, p, 'harvest', { x: at.x, y: at.y, z: at.z }, p.hold && !p.ultOn && b.procs.length ? makeCtx(p, b.element, { skillId: `tool:${p.hold}`, procs: b.procs }) : undefined);   // 兵位灵兽附在工具上：灵纹给普攻的追加也跟着生效
+    };
+    g.bus.on('nodeBroken', ({ w, p, e }) => worked(w, p, e)); g.bus.on('harvest', ({ w, p }) => { if (p) worked(w, p, p); });
   },
   tick(w, dt) {
     const c = cs(w); c.ops = 0; c.lifeReact = 0; c.reacts = 0; c.nums = new Map();

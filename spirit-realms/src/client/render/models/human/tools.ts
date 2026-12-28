@@ -1,7 +1,10 @@
 /** 手持物：农矿工具(随阶位变化)与 NPC/道具小物。坐标同兵器：握点在原点，+Y 朝顶端，+Z 为刃口/壶嘴 */
+import type { Element } from '../../../../shared/types';
 import { getItem } from '../../../../shared/data';
+import { ELEMENT_INFO } from '../../../../shared/data/elements';
 import { TAU } from '../../../../shared/math';
 import { Rig, blade, box, cone, crystalG, cyl, detail, ext, gearG, hsl, lathe, leafG, mix, oct, sheet, sph, tor, tube, type Blueprint, type Paint, type V3 } from '../gear/mesh';
+import { EL as MOTE } from '../gear/motif';
 import type { HoldKey } from './anim';
 import type { ToolKind } from './pose';
 
@@ -43,9 +46,11 @@ const DRAW: Record<string, D> = {
 };
 const cache = new Map<string, HeldDef>();
 const KEY: Record<string, HoldKey> = { gourd: 'pole', oar: 'pole', astrolabe: 'pole', mallet: 'tool', wrench: 'tool', rod: 'rod', camelbell: 'lamp', lantern: 'lamp', teapot: 'can', can: 'can', axe: 'tool', pick: 'tool', hoe: 'tool', sickle: 'tool' };
-/** 物品 id 或 NPC 小物名(前缀 @) -> 手持物；工具在此给出挥动时长与副手握点 */
-export function held(id: string): HeldDef | null {
-  const hit = cache.get(id); if (hit) return hit; let shape: string, c1 = '#ffffff', c2 = '#ffffff', tier = 1, tool: ToolKind | null = null, swing = 0;
-  if (id[0] === '@') shape = id.slice(1); else { const it = getItem(id); if (!it) return null; c1 = it.icon.c1; c2 = it.icon.c2 ?? c1; tier = it.tool?.tier ?? 1; shape = it.icon.shape; if (it.tool) { tool = shape as ToolKind; swing = it.tool.swing; } else if (it.cat === 'talisman') shape = 'talisman'; else if (it.cat === 'potion') shape = 'potion'; else if (it.cat === 'seal') shape = 'seal'; else shape = 'pouch'; }
-  const f = DRAW[shape]; if (!f) return null; const b = new Rig(); detail(0.85, () => f(b, c1, c2, tier)); const d: HeldDef = { bp: b.build(), key: KEY[shape] ?? 'item', tool, swing, two: shape === 'axe' || shape === 'pick' || shape === 'hoe' ? [0, -0.2, 0] : null, tip: 0.5, glow: c1 }; cache.set(id, d); return d;
+/** 工具上灵兽附着的地方：[箍环高度, 箍环半径, 光点中心] */
+const SEAT: Partial<Record<string, [number, number, V3]>> = { axe: [0.27, 0.04, [0, 0.42, 0.08]], pick: [0.3, 0.04, [0, 0.42, 0.04]], hoe: [0.32, 0.04, [0, 0.4, 0.12]], sickle: [0.13, 0.036, [0, 0.3, 0.12]], can: [0.13, 0.075, [0, 0.12, 0.36]] };
+/** 物品 id 或 NPC 小物名(前缀 @) -> 手持物；工具在此给出挥动时长与副手握点。el=兵位灵兽的元素：刃口染上它的灵光，柄上多一圈亮箍，飘几点光屑 */
+export function held(id: string, el?: Element): HeldDef | null {
+  const base = id; if (el) id += '|' + el; const hit = cache.get(id); if (hit) return hit; let shape: string, c1 = '#ffffff', c2 = '#ffffff', tier = 1, tool: ToolKind | null = null, swing = 0;
+  if (base[0] === '@') shape = base.slice(1); else { const it = getItem(base); if (!it) return null; c1 = it.icon.c1; c2 = it.icon.c2 ?? c1; tier = it.tool?.tier ?? 1; shape = it.icon.shape; if (it.tool) { tool = shape as ToolKind; swing = it.tool.swing; } else if (it.cat === 'talisman') shape = 'talisman'; else if (it.cat === 'potion') shape = 'potion'; else if (it.cat === 'seal') shape = 'seal'; else shape = 'pouch'; }
+  const f = DRAW[shape]; if (!f) return null; const b = new Rig(); const soul = el && ELEMENT_INFO[el], seat = soul && SEAT[shape]; detail(0.85, () => { f(b, seat ? mix(c1, soul!.color, 0.42) : c1, c2, tier); if (seat) { b.put(tor(seat[1], 0.011, 5, 14), soul!.soft, { p: [0, seat[0], shape === 'can' ? 0.15 : 0], r: [PI / 2, 0, 0], glow: 1.3 }); b.mote({ kind: MOTE[el!], n: 6, at: seat[2], ext: [0.1, 0.14, 0.14], size: 0.8 }); } }); const d: HeldDef = { bp: b.build(), key: KEY[shape] ?? 'item', tool, swing, two: shape === 'axe' || shape === 'pick' || shape === 'hoe' ? [0, -0.2, 0] : null, tip: 0.5, glow: seat ? soul!.color : c1 }; cache.set(id, d); return d;
 }

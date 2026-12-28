@@ -11,6 +11,8 @@ import { beat, compact, mmss, touch } from '../../local';
 import { Amount, BoxNote, Cell, dur, Empty, maxOf, openMenu, Over, type P, STATION, useNear, useSince } from './core';
 import { Coin, Costs, Flag, Hero, useDrawer, ItemDetails, Needs, Pop } from './items';
 import { BldPic } from './thumb';
+import { hasTool } from '../../../../shared/kit';
+import { ToolBelt, ToolFacts } from '../../toolkit';
 
 export const RCAT: Record<RecipeDef['cat'], string> = { basic: '基础', material: '材料', tool: '器具', food: '灵膳', potion: '丹药', talisman: '契符', farm: '农牧', special: '奇术' };
 /** 交互范围内的同类工坊，取最近一座 */
@@ -50,12 +52,13 @@ export function Recipes({ app, close, kind, station, focus, switchKind, title, t
   const near = useNear(app), done = app.store.progress.value.tech, all = useMemo(() => RECIPES.filter(r => r.station === kind), [kind]);
   const cats = useMemo(() => [...new Set(all.map(r => r.cat))], [all]), [cat, setCat] = useState('all'), [ready, setReady] = useState(false), [q, setQ] = useState(''), [sel, setSel] = useState(focus), [n, setN] = useState(1);
   const [pop, setPop] = useState<'place' | 'queue' | 'find' | 'info' | null>(null);
-  const ok = (r: RecipeDef) => !r.tech || done.includes(r.tech), can = (r: RecipeDef) => ok(r) && near.ok(r.in);
+  const kit = app.store.profile.value?.kit, /** 工具做一次就够：已有同阶或更好的不必再做 */ had = (r: RecipeDef) => hasTool(kit, r.out.id);
+  const ok = (r: RecipeDef) => !r.tech || done.includes(r.tech), can = (r: RecipeDef) => ok(r) && !had(r) && near.ok(r.in);
   const found = all.filter(r => !q || getItem(r.out.id)?.name.includes(q)), filtered = found.filter(x => !ready || can(x));
-  const list = filtered.filter(r => cat === 'all' || r.cat === cat).sort((a, b) => +ok(b) - +ok(a));
+  const list = filtered.filter(r => cat === 'all' || r.cat === cat).sort((a, b) => +ok(b) - +ok(a) || +had(a) - +had(b));
   useEffect(() => { setCat('all'); setN(1); setSel(focus); }, [kind]);
   const r = all.find(x => x.id === sel) ?? list.find(can) ?? list[0], it = r && getItem(r.out.id), learned = !!r && ok(r);
-  const max = r ? Math.max(1, near.blind && !near.ok(r.in) ? 99 : maxOf(near, r.in)) : 1, k = Math.min(n, max), enough = !!r && near.ok(r.in, k);
+  const tool = !!it?.tool, mine = !!r && had(r), max = r && !tool ? Math.max(1, near.blind && !near.ok(r.in) ? 99 : maxOf(near, r.in)) : 1, k = Math.min(n, max), enough = !!r && near.ok(r.in, k);
   const hand = kind === 'hand', at = hand || !!station, data = station?.data as StData | undefined, sp = data?.speed || 1, full = (data?.queue?.length ?? 0) >= 8;
   const place = hand ? '徒手' : STATION[kind]?.name, b = !hand && getBuilding(STATION[kind]?.bld ?? ''), known = !b || !b.tech || done.includes(b.tech);
   const make = (x: RecipeDef, count: number) => { setSel(x.id); /* 料用尽后仍停在这张，不跳去下一张 */ app.send({ c: 'craft', recipe: x.id, n: count, station: station?.id }); app.audio.ui('ok'); };
@@ -68,16 +71,16 @@ export function Recipes({ app, close, kind, station, focus, switchKind, title, t
   const queue = station && <Queue app={app} v={station} />;
   const tools = <>{picker}{compact.value && station && <button class="it-tool" onClick={() => setPop('queue')}>炉上 {(data?.queue?.length ?? 0) + (data?.out?.length ?? 0)}</button>}
     <button class="it-tool" aria-label="寻找配方" onClick={() => setPop('find')}><Ico id="eye" />{q || (ready && compact.value ? '可做' : '')}</button></>;
-  const left = <>{catList}{!compact.value && <div class="it-aside">{station && <StationState v={station} />}{queue}{hint}<BoxNote near={near} /></div>}</>;
+  const left = <>{catList}{!compact.value && <div class="it-aside">{station && <StationState v={station} />}{queue}{hint}{hand && <><h4>随身工具</h4><ToolBelt app={app} /></>}<BoxNote near={near} /></div>}</>;
   const drawer = useDrawer();
   const right = r && it ? <><div class="it-product"><Hero fold={drawer.fold} name={it.name} art={<ItemIcon id={it.id} size={310} />} n={r.out.n * k} tag={place} />
       <button aria-label="成品详情" onClick={() => setPop('info')}><Ico id="book" /></button></div>
-    <Needs list={r.in} near={near} k={k} />
+    <Needs list={r.in} near={near} k={k} />{tool && <ToolFacts app={app} d={it} />}
 
   </> : <Empty icon="craft" title="选一张配方">查看用料与成品。</Empty>;
   const primary = r && (learned ? <>
-    <div class="it-step"><Amount v={k} set={setN} max={max} /><span><Ico id="clock" />{hand ? '即刻' : dur(r.time * k / sp)}</span></div>
-    <Btn kind="pri" disabled={!at || full || (!enough && !near.blind)} onClick={() => make(r, k)}><Ico id="build" />{!at ? `需靠近「${place}」` : full ? '炉上已排满' : enough || near.blind ? `制作 ${r.out.n * k} 件` : '材料不足'}</Btn>
+    <div class="it-step">{!tool && <Amount v={k} set={setN} max={max} />}<span><Ico id="clock" />{hand ? '即刻' : dur(r.time * k / sp)}</span></div>
+    <Btn kind="pri" disabled={mine || !at || full || (!enough && !near.blind)} onClick={() => make(r, k)}><Ico id={mine ? 'check' : 'build'} />{mine ? '已拥有' : !at ? `需靠近「${place}」` : full ? '炉上已排满' : enough || near.blind ? `制作 ${r.out.n * k} 件` : '材料不足'}</Btn>
   </> : <Btn kind="pri" onClick={() => app.ui.open('tech', { focus: r.tech })}><Ico id="lock" />参悟「{getTech(r.tech!)?.name}」</Btn>);
   return <><Page title={title ?? '制作'} onClose={close} class={cx('it-page p-craft', drawer.cls, !!tabs && 'it-lab', title && 'p-station')}
     tabs={compact.value ? tabs : tabs || filters} chips={<>{tools}{!compact.value && <Coin n={app.store.profile.value?.jade ?? 0} />}</>}
@@ -87,11 +90,11 @@ export function Recipes({ app, close, kind, station, focus, switchKind, title, t
       <Btn onClick={() => app.ui.open(known ? 'build' : 'tech', { focus: known ? b.id : b.tech })}>{known ? '前去营造' : '前往参悟'}</Btn></div>}
     <div class="it-list">{list.map(x => {
       const o = getItem(x.out.id), lk = !ok(x), m = lk ? 0 : maxOf(near, x.in);
-      const status = lk ? getTech(x.tech!)?.name : m > 0 ? `可制 ${m >= 99 ? '99+' : m}` : '材料不足', twin = all.some(y => y !== x && y.out.id === x.out.id);
-      return <button key={x.id} class={cx('rec it-tile', r === x && 'act', lk && 'lock', m > 0 && 'can')} title={status}
-        onClick={() => { drawer.show(); setSel(x.id); setN(1); }} onDblClick={() => { if (!lk && m > 0 && at) make(x, 1); }}>
+      const got = had(x), status = lk ? getTech(x.tech!)?.name : got ? '已拥有' : m > 0 ? `可制 ${m >= 99 ? '99+' : m}` : '材料不足', twin = all.some(y => y !== x && y.out.id === x.out.id);
+      return <button key={x.id} class={cx('rec it-tile', r === x && 'act', lk && 'lock', got ? 'got' : m > 0 && 'can')} title={status}
+        onClick={() => { drawer.show(); setSel(x.id); setN(1); }} onDblClick={() => { if (!lk && !got && m > 0 && at) make(x, 1); }}>
         <span class="it-pic"><ItemIcon id={x.out.id} size={88} />{x.out.n > 1 && <Num>×{x.out.n}</Num>}</span>
-        <span class="it-text">{o?.name}<Costs list={x.in} near={near} />
+        <span class="it-text">{o?.name}{got ? <small class="it-got"><Ico id="check" size={13} />已拥有</small> : <Costs list={x.in} near={near} />}
           {(lk || twin) && <small>{lk ? <><Ico id="lock" size={13} />{status}</> : '用' + getItem(x.in[0].id)?.name}</small>}</span>
       </button>;
     })}</div>
@@ -107,7 +110,7 @@ export function Recipes({ app, close, kind, station, focus, switchKind, title, t
     })}
     {pop === 'find' && <>{search}<div class="it-actions">{filters}</div><Btn kind="pri" onClick={() => setPop(null)}>查看配方</Btn></>}
     {pop === 'queue' && station && <><StationState v={station} />{queue}</>}
-    {pop === 'info' && it && <><b>{RCAT[r.cat]} · 每份 {r.out.n} 件</b><ItemDetails d={it} />{hint}<BoxNote near={near} /></>}
+    {pop === 'info' && it && <><b>{RCAT[r.cat]} · 每份 {r.out.n} 件</b><ItemDetails d={it} />{tool && <ToolBelt app={app} />}{hint}<BoxNote near={near} /></>}
   </Pop>}<Over /></>;
 }
 export const tickNow = () => Math.floor(beat.value / 4);

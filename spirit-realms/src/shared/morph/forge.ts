@@ -35,7 +35,7 @@ export function walk(ops: readonly SkillOp[] | undefined, fn: (o: O, el: Element
 }
 const hurts = (p?: Payload) => !!p && (p.power > 0 || !!p.heal || !!p.shield);
 const live = (p?: Payload) => !!p && (hurts(p) || !!p.status?.length || !!p.knock || !!p.lift || !!p.world || p.gauge !== 0);
-const r3 = (n: number) => Math.round(n * 1000) / 1000;
+export const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 // ───────── 缩放 ─────────
 const scaleWorld = (w: WorldFx, k: number) => { for (const f in w) w[f as 'chop']! *= k; };

@@ -78,3 +78,6 @@
 .tiny .a-wear .follow .a-hd{display:none}
 .tiny .a-node.rune .a-strap svg{width:59px}
 .tiny .a-wear .a-strap b{letter-spacing:-.06em}
+/* 新开的位置：标个「新」，一圈亮环呼吸着，一眼就能找到 */
+.a-new{position:absolute;right:-.7em;top:-.7em;z-index:3;display:grid;place-items:center;width:1.7em;height:1.7em;border-radius:var(--rad-o);background:var(--coral);color:white;box-shadow:0 0 0 2px white;font:400 max(14px,calc(var(--tap)*.32))/1 var(--label);pointer-events:none}
+.a-node.fresh:before{content:"";position:absolute;inset:-7px;border-radius:22px 22px 22px 11px;border:3px solid var(--sun);box-shadow:0 0 0 1.5px var(--ink);pointer-events:none;animation:newseat 1s 6 alternate ease-in-out}@keyframes newseat{from{opacity:.25;scale:1.08}}

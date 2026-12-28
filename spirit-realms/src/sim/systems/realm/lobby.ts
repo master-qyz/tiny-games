@@ -15,7 +15,7 @@ import { strayHere } from '../worlds/scan';
 import { REALM, best, realmLevel, realmOf, runs, type RealmState } from './state';
 import { hue, imbue, omen } from './director';
 
-interface Member { p: PlayerEnt; squad: 'team' | 'solo' }
+interface Member { p: PlayerEnt; squad: 'team' | 'solo'; /** 点名要带的，见 protocol */ pack?: string[] }
 interface Lobby { w: World; gate: number; x: number; z: number; realm: RealmDef; tier: number; pvp: boolean; free: boolean; until: number; tick: number; members: Member[]; seed: number }
 const lobbies = new WeakMap<Game, Lobby[]>();
 const all = (g: Game) => { let l = lobbies.get(g); if (!l) lobbies.set(g, l = []); return l; };
@@ -39,17 +39,17 @@ const valid = (l: Lobby, p: PlayerEnt) => !!p.conn && alive(p) && !p.realm && l.
 const ready = (l: Lobby) => l.members.length >= [...l.w.players.values()].filter(p => valid(l, p)).length;
 /** 地形已备好（联机时在集结期间分帧生成）；久候不至则当场生成 */
 const formed = (g: Game, l: Lobby) => g.prepared(l.realm, l.seed, l.tier) || g.save.played > l.until + 6;
-export function enter(w: World, p: PlayerEnt, c: { realm?: string; tier?: number; pvp?: boolean; squad?: string }) {
+export function enter(w: World, p: PlayerEnt, c: { realm?: string; tier?: number; pvp?: boolean; squad?: string; pack?: unknown }) {
   const g = w.game, bad = (t: string) => svc.toast(p, t, 'bad'); if (p.realm) return bad('你已身在秘境之中'); if (!alive(p)) return;
   const e = gateNear(w, p); if (!e) return bad('需要靠近秘境裂门'); if (w.time - p.lastHurt < 3) return bad('受击时灵息不稳，无法踏入裂门');
-  const squad = c.squad === 'solo' ? 'solo' as const : 'team' as const; let l = all(g).find(l => l.gate === e.id);
+  const squad = c.squad === 'solo' ? 'solo' as const : 'team' as const, pack = Array.isArray(c.pack) ? c.pack.filter((x): x is string => typeof x === 'string').slice(0, REALM.carry) : undefined; let l = all(g).find(l => l.gate === e.id);
   if (all(g).some(o => o !== l && o.members.some(m => m.p === p))) return bad('你已在另一处裂门前集结');
   if (!l) {
     const st = e.kind === 'portal' ? e.data : undefined, d = realmOf(st ? st.realm : c.realm), tier = st ? st.tier : c.tier ?? 1; if (!d) return bad('裂门后并无此境'); if (!Number.isInteger(tier) || tier < 1 || tier > 5) return bad('没有这样的阶位');
     if (!st && svc.count(p, REALM.key) < tier) return bad(`需要「${getItem(REALM.key)?.name ?? '秘境符钥'}」×${tier}`);
-    l = { w, gate: e.id, x: e.x, z: e.z, realm: d, tier, pvp: !!c.pvp, free: !!st, until: g.save.played + REALM.gather, tick: 0, members: [{ p, squad }], seed: hashStr(`${g.save.seed}:${g.nextId()}:${Math.round(g.save.played * 20)}`) }; all(g).push(l); g.reserve(d, l.seed, tier);
+    l = { w, gate: e.id, x: e.x, z: e.z, realm: d, tier, pvp: !!c.pvp, free: !!st, until: g.save.played + REALM.gather, tick: 0, members: [{ p, squad, pack }], seed: hashStr(`${g.save.seed}:${g.nextId()}:${Math.round(g.save.played * 20)}`) }; all(g).push(l); g.reserve(d, l.seed, tier);
     if (!ready(l)) { for (const o of w.players.values()) if (o !== p && valid(l, o)) svc.toast(o, `${p.name} 正在开启「${d.name}」${roman[tier]}阶${l.pvp ? '【争锋】' : ''}，${REALM.gather} 秒内到裂门前可同行`, 'epic'); w.fx({ f: 'magic', s: 'portal', x: e.x, y: e.y + 1.5, z: e.z, el: 'shadow', n: 2 }); }
-  } else { const m = l.members.find(m => m.p === p); if (m) m.squad = squad; else { l.members.push({ p, squad }); for (const o of l.members) if (o.p !== p) svc.toast(o.p, `${p.name} 加入同行`, 'good'); } }
+  } else { const m = l.members.find(m => m.p === p); if (m) { m.squad = squad; m.pack = pack ?? m.pack; } else { l.members.push({ p, squad, pack }); for (const o of l.members) if (o.p !== p) svc.toast(o.p, `${p.name} 加入同行`, 'good'); } }
   if (ready(l)) { if (formed(g, l)) return launch(g, l); l.until = g.save.played; } refresh(l);
 }
 /** 退出集结；返回是否确实在集结中 */
@@ -67,13 +67,13 @@ function depart(g: Game, l: Lobby) {
 /** 新建实例并送入成员（已完成付费与校验）；muts 可指定词缀（调试/测试），seed 为集结时已定下的地形种子 */
 export function startRealm(g: Game, d: RealmDef, tier: number, pvp: boolean, ms: Member[], muts?: readonly string[], seed?: number): World {
   const n = g.nextId(), key = `realm:${d.id}:${tier}:${n}`, w = new World(g, key, d, seed ?? hashStr(`${g.save.seed}:${n}:${Math.round(g.save.played * 20)}`), tier); g.worlds.set(key, w); w.state.realmInit = { pvp, muts }; g.boot(w);
-  const s = w.state.realm as RealmState, spawns = w.rng.shuffle(w.terrain.pois.filter(p => p.kind === 'spawn')), slot = new Map<string, number>(); for (const m of ms) { const id = !pvp ? 'P' : m.squad === 'team' ? 'S0' : `S${m.p.id}`; if (!slot.has(id)) { slot.set(id, slot.size); s.squads.set(id, { name: !pvp ? '我方' : m.squad === 'team' ? `${m.p.name} 的小队` : m.p.name, color: hue(slot.size - 1) }); } const at = spawns[slot.get(id)! % Math.max(1, spawns.length)] ?? { x: 0, z: 0 }; admit(w, s, m.p, id, at.x, at.z); }
+  const s = w.state.realm as RealmState, spawns = w.rng.shuffle(w.terrain.pois.filter(p => p.kind === 'spawn')), slot = new Map<string, number>(); for (const m of ms) { const id = !pvp ? 'P' : m.squad === 'team' ? 'S0' : `S${m.p.id}`; if (!slot.has(id)) { slot.set(id, slot.size); s.squads.set(id, { name: !pvp ? '我方' : m.squad === 'team' ? `${m.p.name} 的小队` : m.p.name, color: hue(slot.size - 1) }); } const at = spawns[slot.get(id)! % Math.max(1, spawns.length)] ?? { x: 0, z: 0 }; admit(w, s, m.p, id, at.x, at.z, m.pack); }
   const mods = [...s.muts].map(m => getMutator(m)).filter(m => !!m); for (const m of ms) { svc.toast(m.p, `「${d.name}」${roman[tier]}阶${pvp ? '·争锋' : ''}：${mods.map(x => `【${x!.name}】`).join('')}`, 'epic'); omen(w, s, m.p); } imbue(w, s); return w;
 }
-function admit(w: World, s: RealmState, p: PlayerEnt, squad: string, x: number, z: number) {
+function admit(w: World, s: RealmState, p: PlayerEnt, squad: string, x: number, z: number, pack?: string[]) {
   const g = w.game, from = g.worldOf(p), bag: (ItemStack | null)[] = Array(REALM_BAG).fill(null); let k = 0;
-  // 快捷栏中的消耗品各带走一组
-  for (const id of new Set(p.save.hot)) { if (!id || k >= REALM.carry || !CARRY.has(getItem(id)?.use ?? '')) continue; let i = -1; p.save.bag.forEach((b, j) => { if (b?.id === id && (i < 0 || b.n > p.save.bag[i]!.n)) i = j; }); if (i < 0) continue; bag[k++] = p.save.bag[i]; p.save.bag[i] = null; }
+  // 点了名的（没点名就是快捷栏中的）消耗品各带走一组
+  for (const id of new Set(pack ?? p.save.hot)) { if (!id || k >= REALM.carry || !CARRY.has(getItem(id)?.use ?? '')) continue; let i = -1; p.save.bag.forEach((b, j) => { if (b?.id === id && (i < 0 || b.n > p.save.bag[i]!.n)) i = j; }); if (i < 0) continue; bag[k++] = p.save.bag[i]; p.save.bag[i] = null; }
   runs(g)[p.pid] = { realm: s.id, tier: s.tier, key: w.key, world: from.key, x: p.x, z: p.z }; p.realm = { squad, bag, safe: Array(REALM_BAG).fill(false), beasts: [], startedAt: 0, kills: 0 }; p.team = s.pvp ? squad : 'P';
   from.fx({ f: 'magic', s: 'portal', x: p.x, y: p.y + 1, z: p.z, el: 'shadow' }); const at = landing(w, x, z, 0, 1.2, w.players.size); g.enter(p, w, at.x, at.z, at.y); p.realm.startedAt = w.time; bump(p, 'realms'); g.dirty(p, 'realm', 'bag'); svc.applyStatus(w, p, { id: 'invuln', dur: 4 }, p);
 }

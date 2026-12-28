@@ -247,7 +247,7 @@ export const A4: SpeciesDef[] = [
       weapon: form('swordspirit', 'weapon', {
         kind: 'sword', name: '无主·万剑归', desc: '剑冢里最旧的一柄，锈得看不清铭文；可只要出鞘，满山的剑都会应声。', stats: { atk: 0.1, crit: 0.05 },
         passive: { desc: '暴击时一柄古剑自虚空斩落，追加一击（每 1 秒一次）。', procs: [{ on: 'crit', icd: 1, desc: '古剑应声', ops: [{ op: 'proj', at: 'target', pattern: 'rain', count: 1, area: 0.3, speed: 30, radius: 0.9, dist: 12, shape: 'sword', payload: hit(0.4, { gauge: 0.4, world: { mine: 1, chop: 1 } }) }] }] },
-        skill: { name: '万剑归宗', desc: '九柄古剑先行坠落，封锁瞄准之地；随后剑阵护身 9 秒，每次普攻都有双剑脱阵追刺敌人；阵尽之时，万剑合一，一剑贯出 28 米。', life: '剑阵在身时，普攻砍树敲矿亦有双剑相随，自行寻向近处的树与石；收阵一剑能贯穿一整排古木与矿脉。',
+        skill: { name: '万剑归宗', desc: '九柄古剑先行坠落，封锁瞄准之地；随后剑阵护身 9 秒，每次普攻都有双剑脱阵追刺敌人；阵尽之时，万剑合一，一剑贯出 28 米。', life: '剑阵在身时，挥斧抡镐亦有双剑相随，自行寻向近处的树与石；收阵一剑能贯穿一整排古木与矿脉。',
           element: 'rock', tags: ['proj', 'buff', 'area', 'life'], cd: 18, cost: 32, anim: 'raise',
           ops: [
             { op: 'proj', at: 'aim', range: 16, pattern: 'rain', count: 9, area: 3.6, speed: 30, radius: 0.9, dist: 16, shape: 'sword', payload: hit(0.3, { gauge: 0.4, world: { mine: 1.5, chop: 1.5 } }) },
