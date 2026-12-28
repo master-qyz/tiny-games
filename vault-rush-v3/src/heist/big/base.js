@@ -18,7 +18,7 @@ import { keyedText } from '../../core/keys.js';
 import { easeOutBack, damp, dampAngle, wrapAngle } from '../../core/util.js';
 import { catDoor, CATDOOR } from '../../art/catdoor.js';
 
-const PASS = new Set(['leap', 'door', 'kick', 'bar', 'lever']); // 抱着那一件也照常能按的：扑车、踢门、砸闸、拉闸
+const PASS = new Set(['leap', 'door', 'kick', 'bar', 'lever', 'dog']); // 抱着那一件也照常能按的：扑车、踢门、砸闸、拉闸、甩狗
 const FACE = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] }, HALF = { '%': 0.55, '#': 0.35 }, KNOCK = 1.6, _v = new THREE.Vector3(); // 两种墙半厚；离门脸多近能敲
 /** 今晚这家的猫头门在哪：x z 贴着墙面的那一点，fx fz 门脸，dx dz 朝哪 | null（特殊地点、还没标位置的图） */
 export function spotOf(S) {

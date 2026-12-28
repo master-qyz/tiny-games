@@ -100,13 +100,14 @@ export default class Chase {
   /** 脚印正往守着的那个口指的时候，对讲机别喊“去守住”，两边的话会打架 */
   _say() {
     const c = this.cut && this.exits[this.cut].name, p = this.plan, g = c && this.exits[p.guard]?.name;
-    this.S.hud.radio(!c ? (this.S.run.hand?.cutOrder?.length ? L('守住正门，别让他跑了！', 'Hold the front door!') : L('他抱着宝贝跑了，快追！', "He's got the prize. After him!")) : p.shut ? L(`${c[0]}封死了！去守住${g[0]}！`, `${c[1]} sealed! Cover the ${lower(g[1])}!`) : L(`${c[0]}关上了，人还在里面！`, `${c[1]} is shut. He's still inside!`));
+    this.S.hud.radio(!c ? (this.S.run.hand?.cutOrder?.length ? L('守住正门，别让他跑了！', 'Hold the front door!') : L('他抱着宝贝跑了，快追！', "He's got the prize. After him!")) : p.shut && this.guarded ? L(`${c[0]}封死了！去守住${g[0]}！`, `${c[1]} sealed! Cover the ${lower(g[1])}!`) : L(`${c[0]}关上了，人还在里面！`, `${c[1]} is shut. He's still inside!`));
   }
   _slam() {
     const S = this.S, P = S.player.pos, W = this.ways; if (this.plan.cut && W.gap(this.plan.cut, P.x, P.z) < this.T.brink) this.plan = this._choose(this.order.filter((c) => c !== this.plan.cut));
     const p = this.plan; this.cut = this.rec.cut = p.cut; this.guarded = p.guard; if (p.cut) { W.set(p.cut, false); this.squad.clear(p.cut); for (const w of p.open) W.set(w, true); }
     S.refreshPaths(); this.route = this.way() || []; const l = this._loose(); if (l?.rest) S.items._settle(l); // 窗的碰撞盒跟卷闸一起换，画面上它晚一拍弹开，人离得远看不出来
-    this.slamT = this.t; if (p.cut) { this.stage.slam(p.cut); this._barTarget(p.cut); const e = { cut: p.cut, window: p.open[0] ?? null, exits: this.exits }; S.mods.call('cut', e); S.bus.emit('cut', e); } this.squad.assign(p.guard);
+    this.slamT = this.t; if (p.cut) { this.stage.slam(p.cut); this._barTarget(p.cut); const e = { cut: p.cut, window: p.open[0] ?? null, exits: this.exits }; S.mods.call('cut', e); S.bus.emit('cut', e); }
+    if (this.squad.assign(p.guard) === false) { this.guarded = null; this.route = this.way() || this.route; } // 谁也没派出去守：别喊“去守住”，牌子不挂，脚印也用不着绕开那个口
   }
   /** 从玩家脚下回车尾的新路。还有别的口能走时，有人守着的当它堵住，脚印指向没人守的那个 */
   way() {

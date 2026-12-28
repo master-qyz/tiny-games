@@ -3,6 +3,7 @@
 //   root   原点在脚底正中，车头朝 +X，舞台那一面朝 +Z（观众）
 //   parts  三件老物件，已经摆在装好的位置；拼装演出让它们从别处飞到 RIGS.band.parts 写的位置，飞完就是成品，不换模型
 // makeRig('rich') → { root, parts: { chair, fish, wax }, nodes, seated(k), spin(a), roll(m), anim(t, on), dispose() }：原点在椅子底正中，脸朝 +Z，见文件末尾
+// makeRig('float') / makeRig('boat')：庙会的花车、旱龙船，在 rigsFest.js，那里写着多出来的几个动作（蓝布、灯管、花边、划桨）
 // 几何是缓存的共享件，谁也不许 dispose。车身是初稿：GPT 定稿只换 TRUCK 里那几个函数，挂点和会动的节点照 RIGS 不变
 import * as THREE from 'three';
 import { box, cachedGeo, capsule, cyl, deform, extrude, lathe, rrect, soft, sphere, starPts, torus, tube } from './kit.js';
@@ -10,6 +11,7 @@ import { toyMat } from './materials.js';
 import { relicGeo } from './relics.js';
 import { PART_AT, relicPart } from './relicsB.js';
 import { geoOf, into } from './gpt/index.js';
+import { FEST, festRig } from './rigsFest.js'; // 庙会的花车、旱龙船单开一个文件
 
 const PI = Math.PI, H = PI / 2, CREAM = '#f3e4c0', TEAL = '#1f7a74', RED = '#b3201c', GOLD = '#ffc23d', WOOD = '#a8713e', DWOOD = '#5a3222', INK = '#2a1d1a', ODD = '#e0752c', STEEL = '#93a4a9';
 
@@ -25,6 +27,7 @@ export const RIGS = {
     size: [1.06, 2.05, 1.3], ids: ['chair', 'fish', 'wax'],
     parts: { chair: [0, .12, -.05, 0, 0], fish: [0, .37, .33, 0, 0], wax: [0, .235, 0, 0, 0] }, fishS: .78, nodes: { wheels: [[.46, .1, .43], [-.46, .1, .43], [.46, .1, -.43], [-.46, .1, -.43]], bubble: [.02, .96, .33], push: [0, .95, -.62] },
   },
+  ...FEST,
 };
 
 /** 一对轮子：两边大小不一样，是从两辆车上拆的 */
@@ -69,7 +72,7 @@ function gptRig(mesh, nodes) {
   put('curtL', cut('curtL', 'curtain', [-2.01, 0, 1.07], (x) => x < -.56), [-2.01, 2.7, .47]); put('curtR', cut('curtR', 'curtain', [.89, 0, 1.07], (x) => x >= -.56), [.89, 2.7, .47]); put('wheelF', cut('wheelF', 'wheelF', [.045, 0, 0]), [1.445, .36, 0]); put('wheelR', cut('wheelR', 'wheelR', [.135, 0, 0]), [-1.215, .36, 0]);
 }
 export function makeRig(kind = 'band') {
-  if (kind === 'rich') return richRig();
+  if (kind === 'rich') return richRig(); if (FEST[kind]) return festRig(kind);
   const G = !!geoOf('rig_band'), R0 = RIGS[kind] || RIGS.band, R = G ? { ...R0, parts: { ...R0.parts, cannon: [1.4, 2.25, -.2, 0, 0] } } : R0, root = new THREE.Group(), nodes = {}, parts = {}; root.name = 'rig_' + kind;
   const mesh = (name, geo) => { const m = new THREE.Mesh(geo, toyMat); m.name = name; m.castShadow = m.receiveShadow = true; root.add(m); return m; };
   if (G) gptRig(mesh, nodes); else { mesh('body', rigGeo('band', 'body')); for (const n in R.nodes) { nodes[n] = mesh(n, rigGeo('band', n.startsWith('curt') ? 'curt' : n)); nodes[n].position.set(...R.nodes[n]); } nodes.curtR.rotation.y = PI; nodes.leg = mesh('leg', rigGeo('band', 'leg')); nodes.side.add(nodes.leg); nodes.leg.position.set(0, 1.04, .05); }

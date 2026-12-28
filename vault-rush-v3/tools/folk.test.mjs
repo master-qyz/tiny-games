@@ -78,6 +78,7 @@ class FakeTown {
   constructor(plan) { this.chunks = new Map(); this.pending = new Map(); this.plinth = { kind: 'none', n: [], cat: null, setCat: (k, n) => { this.plinth.kind = k; this.plinth.n = n; this.plinth.cat = k === 'none' ? null : { root: new THREE.Group() }; } }; this.movers = { find: () => null }; this.sync(plan); this.builds = 0; }
   key(id, p) { return SHOPS[id] ? [p.lv, +p.wreck, +p.step].join() : [p.at, +p.wreck].join(); }
   mk(id, p) { this.builds++; return { id, key: this.key(id, p), lv: p.lv, at: p.at, group: new THREE.Group() }; }
+  _key(id, s) { return this.key(id, s); }
   swap(id, n, o = {}) { return tick().then(() => { const c = this.mk(id, SHOPS[id] ? { lv: n, wreck: false, step: false, ...o } : { at: n, wreck: false, ...o }); this.pending.set(id, c); return c; }); }
   commit(id) { const c = this.pending.get(id); if (!c) return null; this.pending.delete(id); this.chunks.set(id, c); if (SHOPS[id]) this.plan.shops[id] = { ...this.plan.shops[id], lv: c.lv, wreck: false }; else this.plan.plaza[id] = { at: c.at, wreck: false }; return c; }
   sync(plan) { this.plan = structuredClone(plan); this.pending.clear(); for (const id of SHOP_IDS) if (this.chunks.get(id)?.key !== this.key(id, plan.shops[id])) this.chunks.set(id, this.mk(id, plan.shops[id])); for (const id in PLAZA) { const p = plan.plaza[id]; if (!p) this.chunks.delete(id); else if (this.chunks.get(id)?.key !== this.key(id, p)) this.chunks.set(id, this.mk(id, p)); } this.plinth.setCat(plan.cat.kind, plan.cat.parts); }

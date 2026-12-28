@@ -1,4 +1,4 @@
-// 三种终局：冲进正在关闭的车库 / 抢火车道口 / 飞跃升起的吊桥
+// 四种终局：冲进正在关闭的车库 / 抢火车道口 / 飞跃升起的吊桥；第三幕送猫回家走老街牌坊，在 finaleHome.js
 import * as THREE from 'three';
 import { createTrain } from '../art/vehicles.js';
 import { Kit, box, cyl, hexa, sphere, taper } from '../art/kit.js';
@@ -9,27 +9,10 @@ import { D } from '../art/detail.js';
 import { clamp, damp, makeRng, smooth } from '../core/util.js';
 import { L } from '../i18n.js';
 import { lightPool, arrowBoard } from './setpieces.js';
+import { Finale } from './finaleBase.js';
+import { HomeFinale } from './finaleHome.js';
 
 const mesh = (fn, opt) => { const k = new Kit(); fn(k); return k.mesh(opt); };
-
-export class Finale {
-  constructor(g) { this.g = g; this.on = false; this.t = 0; this.root = new THREE.Group(); g.scene.add(this.root); }
-  ground() { return 0; }
-  pitch() { return 0; }
-  margin() { return null; }
-  /** 警车是否正撞在终局机关上：返回原因文字或 null */
-  blocks() { return null; }
-  /** 收队距离：警车最多追到哪个 s；null 表示照常缠斗 */
-  leash() { return null; }
-  /** 残骸和警车穿不过去的地方（墙、卷帘门、火车）：分离碰撞时每一轮都会问一遍 */
-  fence() {}
-  /** 需要刹停的位置 */
-  stopAt() { return null; }
-  /** 车毁之后残骸与围上来的警车最多滑到哪里（卷帘门、火车、断桥） */
-  barrier() { return Infinity; }
-  begin() { this.on = true; }
-  hud() { return null; }
-}
 
 // ============================================================ 车库
 export class GarageFinale extends Finale {
@@ -330,4 +313,6 @@ export class BridgeFinale extends Finale {
 }
 const _q = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0);
 
-export const makeFinale = (g) => new { none: GarageFinale, train: TrainFinale, bridge: BridgeFinale }[g.route.finale](g);
+export { Finale };
+/** 第三幕不管那条路自己写的是什么终局，都到老街牌坊为止 */
+export const makeFinale = (g) => new { none: GarageFinale, train: TrainFinale, bridge: BridgeFinale, home: HomeFinale }[g.run.plan.act === 3 ? 'home' : g.route.finale](g);

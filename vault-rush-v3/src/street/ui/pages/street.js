@@ -19,7 +19,7 @@ const ABC = ['A', 'B', 'C'], LINE = {
   laundry: L('孙阿婆什么都洗得干净', 'Granny Sun gets anything clean'), gallery: L('梅姨一眼看出真假', 'Auntie Mei can spot a fake'), club: L('阿龙把着门', "Long's on the door"),
 }, WHAT = {
   lamp: L('三盏路灯，两丛花', 'Three lamps, two flower beds'), chess: L('两位大爷，一盘下不完的棋', 'Two grandpas, one endless game'), grill: L('香味能飘到街口', 'You can smell it from the corner'), line: L('床单和鸽子，风一吹就动', 'Sheets, pigeons and a breeze'), lantern: L('天一黑，整条街都是暖的', 'Warm light over the whole street'),
-  candy: L('一根签子六颗，小孩排队', 'Six on a stick. Kids will queue'), toycar: L('投币会晃，小孩不肯下来', 'Drop a coin and it wobbles'), tree: L('树底下坐一圈人', 'A ring of neighbours in the shade'), teatable: L('一壶茶坐一下午', 'One pot, all afternoon'), dance: L('音响一响，阿姨们就来', 'Hit play and the aunties appear'),
+  candy: L('红亮亮插满一把，小孩排队', 'A whole bundle of them. Kids will queue'), toycar: L('发条铁皮猫，只会倒着走', 'Wind-up tin cats. They only walk backwards'), tree: L('树底下坐一圈人', 'A ring of neighbours in the shade'), teatable: L('一壶茶坐一下午', 'One pot, all afternoon'), dance: L('音响一响，阿姨们就来', 'Hit play and the aunties appear'),
 };
 
 export function streetPage(U, o = {}) {

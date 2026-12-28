@@ -1,21 +1,21 @@
 /* 灯会那一页（lp-）：左边一面挂灯的墙，右边一张卡。底子是普通弹窗。上半段：灯的小图；下半段是换帽兜的一小条、灯会最后一屏 */
 .modal.lamps { width: min(880px, 100%); } .modal .lp p { margin: 0; }
 .lp { display: grid; gap: 14px; } .lp-top { font-size: 17px; line-height: 1.4; font-weight: 700; text-wrap: balance; }
-.lp-two { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.lp-two { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
 
 /* 小图 */
 .lp-art { display: block; pointer-events: none; } .lp-art svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
 /* 灯墙：夜色底，一条绳子串着 */
-.lp-wall { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 4px; padding: 14px 8px 12px; border-radius: 14px; background: radial-gradient(120% 90% at 50% 0, #33507c, #18263f 78%); box-shadow: inset 0 2px 10px rgba(6, 10, 26, .55); }
+.lp-wall { display: flex; flex-wrap: wrap; justify-content: center; align-content: space-evenly; gap: 6px 4px; padding: 14px 8px 12px; border-radius: 14px; background: radial-gradient(120% 90% at 50% 0, #33507c, #18263f 78%); box-shadow: inset 0 2px 10px rgba(6, 10, 26, .55); }
 .lp-lamp { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; width: 88px; padding: 6px 2px 8px; border-radius: 12px; color: #aebfd8; font: 700 14px/1.15 var(--body); text-align: center; text-wrap: balance; transition: background var(--t2), transform var(--t2); } .lp-lamp .lp-art { width: 62px; height: 78px; }
-.lp-lamp.lit { color: #ffe3a6; } .lp-lamp.lit .lp-art { filter: drop-shadow(0 0 9px rgba(255, 176, 66, .75)); }
-.lp-lamp:not(.lit) .lp-art { opacity: .78; } .lp-lamp.go::after { content: ''; position: absolute; right: 12px; top: 10px; width: 12px; height: 12px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px rgba(255, 194, 61, .28); }
+.lp-lamp.s-lit { color: #ffe3a6; } .lp-lamp.s-lit .lp-art { filter: drop-shadow(0 0 9px rgba(255, 176, 66, .75)); }
+.lp-lamp:not(.s-lit) .lp-art { opacity: .78; } .lp-lamp.s-go::after { content: ''; position: absolute; right: 12px; top: 10px; width: 12px; height: 12px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px rgba(255, 194, 61, .28); }
 .lp-lamp.sel { background: rgba(255, 244, 214, .17); box-shadow: inset 0 0 0 2px rgba(255, 226, 160, .75); color: #fff6de; } .lp-lamp.sel .lp-art { opacity: 1; } @media (hover: hover) { .lp-lamp:not(.sel):hover { background: rgba(255, 244, 214, .09); } }
 
 /* 右边那张卡 */
-.lp-card { display: grid; gap: 11px; padding: 8px 8px 13px; border-radius: 14px; background: linear-gradient(#fffef9, #fdf3da); box-shadow: 0 0 0 1px rgba(74, 42, 20, .1), var(--sh-2); } .lp-card.in > * { animation: lp-in .26s var(--ease) both; } @keyframes lp-in { from { opacity: 0; transform: translateX(10px); } }
-.lp-photo { position: relative; height: 116px; border-radius: 9px 9px 4px 4px; background-size: cover; background-position: 50% 78%; overflow: hidden; } .lp-photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(20, 14, 22, .74), rgba(20, 14, 22, .12) 72%); }
+.lp-card { display: grid; align-self: start; gap: 11px; padding: 8px 8px 13px; border-radius: 14px; background: linear-gradient(#fffef9, #fdf3da); box-shadow: 0 0 0 1px rgba(74, 42, 20, .1), var(--sh-2); } .lp-card.in > * { animation: lp-in .26s var(--ease) both; } @keyframes lp-in { from { opacity: 0; transform: translateX(10px); } }
+.lp-photo { position: relative; height: 116px; border-radius: 9px 9px 4px 4px; background-size: cover; background-position: 50% 78%; overflow: hidden; } .lp-photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(20, 14, 22, .88) 18%, rgba(20, 14, 22, .7) 48%, rgba(20, 14, 22, .08) 82%); }
 .lp-photo > * { position: absolute; z-index: 1; } .lp-photo .lp-art { left: 12px; top: 8px; width: 80px; height: 100px; } .lp-photo .lp-art.on { filter: drop-shadow(0 0 10px rgba(255, 176, 66, .8)); } .modal .lp-photo h3 { left: 104px; right: 10px; top: 28px; margin: 0; color: #fff6de; font-size: 29px; } .lp-photo h3::after { display: none; } .lp-photo > span { left: 105px; right: 10px; top: 66px; color: #ffe3a6; font-weight: 700; font-size: 16px; }
 .lp-card > :not(.lp-photo) { margin-left: 7px; margin-right: 7px; }
 .lp-want { display: grid; gap: 3px; padding: 9px 13px 11px; border-radius: var(--r2); background: var(--gold-soft); box-shadow: inset 4px 0 0 var(--gold); } .lp-want small { color: #7d5410; font-weight: 700; font-size: 13px; } .lp-want b { font-size: 19px; line-height: 1.3; text-wrap: balance; } .lp-want em { font-style: normal; font-size: 14px; line-height: 1.35; font-weight: 700; color: var(--green-d); }
@@ -34,7 +34,7 @@
 .lp-end .btn { min-width: 210px; min-height: 54px; font-size: 21px; animation: lp-line .5s 1.4s var(--ease) both; } :lang(en) .lp-end p { max-width: 21em; letter-spacing: 0; }
 
 @media (max-width: 720px) {
-  .lp { gap: 11px; } .lp-top { font-size: 15px; } .lp-two { grid-template-columns: minmax(0, 1fr); gap: 12px; } .lp-wall { gap: 2px 0; padding: 9px 4px 7px; } .lp-lamp { width: 20%; padding: 4px 0 5px; font-size: 12.5px; } .lp-lamp .lp-art { width: 44px; height: 56px; } .lp-lamp.go::after { right: 9px; top: 6px; width: 10px; height: 10px; }
+  .lp { gap: 11px; } .lp-top { font-size: 15px; } .lp-two { grid-template-columns: minmax(0, 1fr); gap: 12px; } .lp-wall { gap: 2px 0; padding: 9px 4px 7px; } .lp-lamp { width: 20%; padding: 4px 0 5px; font-size: 12.5px; } .lp-lamp .lp-art { width: 44px; height: 56px; } .lp-lamp.s-go::after { right: 9px; top: 6px; width: 10px; height: 10px; }
   .lp-photo { height: 84px; } .lp-photo .lp-art { left: 8px; top: 5px; width: 60px; height: 75px; } .modal .lp-photo h3 { left: 78px; top: 14px; font-size: 25px; } .lp-photo > span { left: 79px; top: 47px; font-size: 14px; } .lp-want b { font-size: 17px; } .lp-card { gap: 9px; }
 }
 /* 手机横着拿：灯墙排五列，两边一样高 */

@@ -127,7 +127,7 @@ export default [
   },
   {
     id: 'ev-play-ride', bots: ['bank', 'night5'], async run(c) {
-      let hops = 0; for (const seed of c.seeds.slice(0, 2)) { const q = await play(c, { place: 'central', ch: 5, seed: seed * 53, has: ['ride'] }, ['bank', 'ride'], (S) => ({ cargo: S.run.cargo.length, ...S.mods.list.find((m) => m.id === 'skill/ride').n })); hops += q.hops; c.say('站上去：' + JSON.stringify(q)); } c.ok(hops > 0, `一共跳上去 ${hops} 次`);
+      let hops = 0; for (const seed of c.seeds.slice(0, 2)) { const q = await play(c, { place: 'central', ch: 5, seed: seed * 53, has: ['ride'] }, ['bank', 'ride'], (S) => ({ cargo: S.run.cargo.length, big: S.run.cargo.filter((q) => q.type === 'pallet').length, left: S.heavy.list.filter((q) => !q.loaded).length, ...S.mods.list.find((m) => m.id === 'skill/ride').n })); hops += q.hops; c.say('站上去：' + JSON.stringify(q)); } c.ok(hops > 0, `一共跳上去 ${hops} 次`);
     },
   },
 ];

@@ -13,7 +13,7 @@ export const SOON = new Set([
   ...list('place:', 'central museum reserve zero mint port'),
   ...list('big:', 'plaque fakecat whisker paw'),
   ...list('relic:', 'jukebox engine piano tumbler dragon goose'),
-  ...list('plaza:', 'lantern candy toycar tree teatable dance press anchor'),
+  ...list('plaza:', 'teatable dance press anchor'),
   ...list('kit:', 'whistle'),
   ...list('kit:', 'driver'),
 ]);

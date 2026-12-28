@@ -73,8 +73,8 @@ export class Crew {
   scare(w, t = MATE.scareT) { if (w.scare > 0 || this.brave) return; w.scare = t; this.float(w, L('别打我！', "Don't hit me!"), 0.8); }
 
   // ---------------------------------------------------------------- 走路
-  float(w, text, size = 0.75) { this.S.ui.floatAt(_a.set(w.x, 2.15, w.z), this.S.camera, text, 'info', size); }
-  say(w) { const R = this.S.rng; if (R() < 0.2) this.float(w, LINES[w.id][Math.floor(R() * 3)], 0.62); }
+  float(w, text, size = 0.75) { w.said = this.S.t; this.S.ui.floatAt(_a.set(w.x, 2.15, w.z), this.S.camera, text, 'info', size); }
+  say(w) { const R = this.S.rng; if (R() < 0.2) { const t = LINES[w.id][Math.floor(R() * 3)]; if (!(this.S.t - w.said < 1.8)) this.float(w, t, 0.62); } } // 刚说过一句的先不闲聊，两行字会叠在一起
   fullUp(w) { if (w.told) return; w.told = true; this.float(w, L('车满了！', "Van's full!")); }
   _go(w, x, z, state) { w.path = this.S.grid.path(w.x, w.z, x, z); w.pi = 1; w.state = state; w.stuck = 0; w.ghost = false; if (!w.path) { w.state = 'idle'; w.t = MATE.wait; } return !!w.path; }
   /** 回车尾。车厢满了、拖斗还有空，就去拖斗那头卸 */
@@ -152,7 +152,7 @@ export class Crew {
   }
   _dash(w, dt) { // 一口气冲到腿边，不绕路，像猫一样翻过去
     const S = this.S, g = w.g, u = Math.min(1, (w.t += dt) / w.T), k = u * u * (3 - 2 * u); w.x = w.fx + (g.x - w.fx) * k; w.z = w.fz + (g.z - w.fz) * k; w.y = Math.sin(u * Math.PI) * 0.7; w.vx = 5; w.vz = 0; w.yaw = Math.atan2(g.x - w.fx, g.z - w.fz);
-    if (u < 1) return; w.y = 0; if (g.stun > 0 || !S.guards.pin(g, w.hugT, w)) { this._let(w); return; } w.pose = { action: 'wave', lean: 0 }; w.state = 'hug'; w.t = w.hugT; this.float(w, L('抱住了！', 'Got him!'), 0.9); S.audio.play('land', { vol: 0.5 });
+    if (u < 1) return; w.y = 0; if (g.stun > 0 || !S.guards.pin(g, w.hugT, w)) { this._let(w); return; } w.pose = { action: 'wave', lean: 0 }; w.state = 'hug'; w.t = w.hugT; if (!(S.t - this.gotT < 1.5)) { this.gotT = S.t; this.float(w, L('抱住了！', 'Got him!'), 0.9); } S.audio.play('land', { vol: 0.5 });
   }
   /** 挂在小腿上：保安原地单脚跳，胳膊乱挥，他跟着一颠一颠（姿势 w.pose 由 guards.js 拿去用） */
   _hug(w, dt) { const g = w.g, u = this.S.t * 7 + w.home.x; w.vx = w.vz = 0; w.pose.lean = Math.sin(u) * 0.3; if (g.y <= 0 && g.vy <= 0) g.vy = 2.1; w.y = g.y; w.x = g.x + Math.sin(g.yaw + 0.7) * 0.34; w.z = g.z + Math.cos(g.yaw + 0.7) * 0.34; w.yaw = Math.atan2(g.x - w.x, g.z - w.z); if ((w.t -= dt) <= 0 || g.state !== 'pin') this._let(w); }

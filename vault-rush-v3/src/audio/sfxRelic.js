@@ -5,6 +5,7 @@
 // 后台线程也引这个文件，所以这里不许引界面、画面的东西。名字一律 rl_ 开头。
 import { SR, buf, perc, hump, line, slide, filt, ring, hiss, tone, voice, add, drive, fade } from './dsp.js';
 import * as setB from './sfxRelicB.js'; // 第二套单开一个文件，由这里一起登记。以后几套照样
+import * as setC from './sfxRelicC.js'; // 后六件
 
 const cat = (x, segs, r, t = 0, g = 1) => add(x, voice(segs, r), t, g); // 把一段嗓音叠进去
 /** 铜锅的泛音：不是整数倍，所以一听就是口锅，不是钟。d 尾巴多长 */
@@ -13,7 +14,7 @@ const copper = (x, t, f, d, g) => ring(x, t, [[f, 0.6, d], [f * 1.51, 0.45, d * 
 const beak = (x, t, f, words, r, g = 1) => { const segs = []; for (const [d, k, a, b, v = 1] of words) segs.push([d, f * k, a, b, 3300, v, v ? 0.3 : 0.75, 2900]); cat(x, segs, r, t, g); };
 
 export function sfx(def, K) {
-  setB.sfx(def, K);
+  setB.sfx(def, K); setC.sfx(def, K);
   const { thud, metal, shards, creak, whooshy, paper, play } = K;
   // ---------------- 公用：听见、看见、拿起、绑好
   // 不知道是什么的那种声音：八音盒两三个音，隔着门也听得出来
@@ -54,13 +55,14 @@ export function sfx(def, K) {
 export const loops = (K) => {
   const { bed, am } = K;
   return {
+    ...setC.loops(K),
     // 引信嘶嘶地烧
     rl_fuse: { lv: -21, room: 1, gen: (r) => am(am(bed(1, r, [{ f: 5200, q: 0.9, g: 1, rough: 0.6, grain: 0.002 }, { f: 2600, q: 1.4, g: 0.5 }]), 27, 0.45), 8, 0.3) },
   };
 };
 
 export const HAPTIC = {
-  ...setB.HAPTIC,
+  ...setB.HAPTIC, ...setC.HAPTIC,
   rl_found: [0.2, 0.5, 160], rl_friend: [0.2, 0.4, 120], rl_lift: [0.1, 0.25, 50], rl_tie: [0.5, 0.35, 180], rl_pot_on: [0.2, 0.35, 90], rl_clang: [0.15, 0.4, 70], rl_gong: [0.9, 0.7, 420],
   rl_thief: [0.1, 0.5, 160], rl_thatway: [0, 0.4, 120], rl_knock: [0.55, 0.3, 130], rl_spark: [0.2, 0.6, 200], rl_boom: [1, 0.9, 520],
 };

@@ -1,6 +1,6 @@
 // 假箱子（海湾储蓄二档起）：保管箱里混着几只假的，撬开跳出弹簧拳头，响一声，什么都没有。撬之前就看得出来：
 // 真的用了好多年，锁眼旁边三道划痕；假的崭新，锃亮一块面板，走近了还嗡嗡抖。一面墙最多一半是假的，小保险柜不掺假。
-// 一面墙的真箱子全开了、假的一只没碰，夸一句。
+// 一面墙的真箱子全开了、假的一只没碰，夸一句。带着听诊器：撬棍一搭上假的就听得出来。伙计撬到假的，挨揍的是他，不算你的。
 import * as THREE from 'three';
 import { L } from '../../../i18n.js';
 import { RULE, TIER } from '../../../data/tune.js';
@@ -41,7 +41,7 @@ export const springFist = () => {
 
 export default class Dummy {
   static order = 300;
-  constructor(S) { this.S = S; this.marks = []; this.walls = new Map(); this.buzz = 0; this.pop = null; this.n = { fakes: 0, hits: 0, clean: 0 }; this.first = new First(S, 'dummy', { ic: 'box', near: 2.6, sec: 1.6, at: () => this._near() }); this.un = S.bus.on('box', (e) => this._opened(e)); }
+  constructor(S) { this.S = S; this.marks = []; this.walls = new Map(); this.buzz = 0; this.pop = null; this.at = -9; this.tapped = null; this.n = { fakes: 0, hits: 0, clean: 0 }; this.first = new First(S, 'dummy', { ic: 'box', near: 2.6, sec: 1.6, at: () => this._near() }); this.un = S.bus.on('box', (e) => this._opened(e)); }
   build() {
     const S = this.S, V = S.level, fakes = pickFakes(V.boxes, S.rng); for (const b of V.boxes) {
       if (b.safe) continue; b.fake = fakes.has(b); const m = { b, real: scratches(), shine: shinyPlate(), at: new THREE.Matrix4() }, side = b.door.mesh.position.x > 0 ? 1 : -1; m.at.makeTranslation((-side * W) / 2, 0, IN - 0.02);
@@ -63,6 +63,7 @@ export default class Dummy {
     for (const m of this.marks) {
       const b = m.b, r = m.real.userData.room; if (b.fake && !b.done && far(S, b) < HUM && !r?.hid) { near = b; this._mark(m, Math.sin(S.t * 78) * 0.009); m.still = false; } else if (m.open !== b.open || !m.still || (r && !r.hid)) { this._mark(m); m.still = true; if (r && !r.hid) m.real.userData.room = m.shine.userData.room = null; }
     }
+    const k = S.crack.lock; if (k?.b.fake && this.tapped !== k && S.run.kit.has.steth) { this.tapped = k; S.audio.play('hover', { vol: 0.6, rate: 0.6 }); S.floatP(L('听着是空的', 'Sounds empty'), 'info', 1.15); }
     if (near && this.buzz <= 0 && S.phase === 'play') { this.buzz = 0.46; S.audio.play('tick', { vol: 0.5, rate: 0.55 }); haptics.feel('rumble', 0.6); }
     if (this.pop) this._fist(dt);
   }
@@ -71,8 +72,9 @@ export default class Dummy {
 
   _opened({ b, by }) {
     const S = this.S; if (!b.fake) { const w = this.walls.get(b.wall), f = w?.filter((q) => q.fake); if (f?.length && !w.praised && w.every((q) => (q.fake ? !q.done : q.done))) { w.praised = true; this.n.clean++; S.floatP(L('一只都没上当！', "Didn't fall for a single one!"), 'good', 1.2); S.audio.play('stepdone'); S.fx.emit('star', _v.set(S.player.pos.x, 1.8, S.player.pos.z), 12, { speed: 2.2, up: 2.4 }); } return; }
-    this.n.hits++; const g = this.fist; g.position.set(b.x - Math.sin(b.yaw) * 0.2, b.y + 0.1, b.z - Math.cos(b.yaw) * 0.2); g.rotation.set(0, b.yaw, 0); g.visible = true; this.pop = { t: 0, b, shook: 0 }; this._fist(0);
+    const me = by === 'me', again = S.t - this.at < RULE.gap; if (me && again) return; /* 铁锤一锤砸开两只假的：只算一回 */ if (me) { this.at = S.t; this.n.hits++; } const g = this.fist; g.position.set(b.x - Math.sin(b.yaw) * 0.2, b.y + 0.1, b.z - Math.cos(b.yaw) * 0.2); g.rotation.set(0, b.yaw, 0); g.visible = true; this.pop = { t: 0, b, shook: 0 }; this._fist(0);
     S.audio.play('boing'); S.audio.play('kick', { vol: 0.6 }); S.engine.shake(0.3); S.fx.emit('confetti', _v.set(b.x, b.y + 0.2, b.z), 10, { speed: 2.6, up: 2.6 });
+    if (!me) { S.ui.floatAt(_v.set(b.x, b.y + 0.9, b.z), S.camera, L('他撬到假的了', 'They got a dummy'), 'info', 1); return; }
     S.noise(T.sec, L('假箱子！', 'Dummy box!'), b, 'fakebox'); hit(S, this.first, 'dummy', { sec: T.sec, by });
   }
   /** 弹出去，晃两下，缩回去 */

@@ -13,7 +13,8 @@ import { L } from '../../i18n.js';
 import { clamp, damp, dampAngle } from '../../core/util.js';
 
 const SEG = 24, MAX = 3, ALONE = 3, GAP = 0.62, STUCK = 0.7, NUDGE = 3, OFF = 3.2, SWEEP = 2.7; // 绳子最多几段；最多扒几个；绞的时候几米内不能有人；人离板车边最近多远；卡多久去找路、多久硬挪半米；推开的躺几秒；推的时候几米内站着的一起倒
-const SEATS = [Math.PI, Math.PI + 1.3, Math.PI - 1.3]; // 扒车的三个位子，相对车头的角度：正后头，两边
+const SEATS = [Math.PI, Math.PI - 1.35, Math.PI + 1.35], ROPE = 0.7; // 扒车的三个位子：离镜头最远的那边、右边、左边。朝镜头那半圈不许扒，不然把车上的东西整个挡住；绳子这一侧让开多少弧度
+const seatAt = (i, yaw) => { const a = SEATS[i], d = Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)); return Math.abs(d) < ROPE ? yaw + (i === 2 ? -ROPE : ROPE) : a; };
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _u = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _p = { x: 0, z: 0 }, HANG = { action: 'grab', lean: 0.55 };
 
 export class Tow {
@@ -72,11 +73,11 @@ export class Tow {
   // ---------------------------------------------------------------- 扒车
   /** 保安扒上来：一个慢几成，最多三个。返回真 = 扒上了 */
   cling(g) {
-    if (this.grips.length >= MAX || this.grips.includes(g) || g.kind === 'dog') return false; const S = this.S; g.state = 'cling'; g.t = 0; g.lure = null; g.vx = g.vz = 0; if (g.fan) g.fan.mesh.visible = false; const used = new Set(this.grips.map((q) => q.seat)); g.seat = [0, 1, 2].filter((i) => !used.has(i)).sort((a, b) => Math.cos(this.yaw + SEATS[a]) - Math.cos(this.yaw + SEATS[b]))[0]; /* 先占靠里的位子：站在镜头这一侧会把车整个挡住 */ this.grips.push(g);
+    if (this.grips.length >= MAX || this.grips.includes(g) || g.kind === 'dog') return false; const S = this.S; g.state = 'cling'; g.t = 0; g.lure = null; g.vx = g.vz = 0; if (g.fan) g.fan.mesh.visible = false; const used = new Set(this.grips.map((q) => q.seat)); g.seat = [0, 1, 2].find((i) => !used.has(i)); this.grips.push(g);
     S.audio.play('towgrip'); S.engine.shake(0.15); S.ui.floatAt(_a.set(g.x, 2.3, g.z), S.camera, L('扒住了！', 'Got it!'), 'bad', 1.1); return true;
   }
   /** 扒着的都在板车后半圈挂着，跟着车走 */
-  _hangs(dt) { for (const g of this.grips) { const a = this.yaw + SEATS[g.seat], r = this.r + 0.3, x = this.x + Math.sin(a) * r, z = this.z + Math.cos(a) * r, k = 1 - Math.exp(-14 * dt); g.x += (x - g.x) * k; g.z += (z - g.z) * k; g.vx = this.vx; g.vz = this.vz; g.yaw = dampAngle(g.yaw, Math.atan2(this.x - g.x, this.z - g.z), 12, dt); } }
+  _hangs(dt) { for (const g of this.grips) { const a = seatAt(g.seat, this.yaw), r = this.r + 0.3, x = this.x + Math.sin(a) * r, z = this.z + Math.cos(a) * r, k = 1 - Math.exp(-14 * dt); g.x += (x - g.x) * k; g.z += (z - g.z) * k; g.vx = this.vx; g.vz = this.vz; g.yaw = dampAngle(g.yaw, Math.atan2(this.x - g.x, this.z - g.z), 12, dt); } }
   hang(g) { if (g.state !== 'cling') return null; if (!this.grips.includes(g)) { g.state = 'chase'; g.t = 0; return null; } HANG.lean = 0.5 + Math.sin(this.S.t * 9 + g.seat) * 0.08; return HANG; }
   /** 走到车边推开：人和板车的距离在 r 以内才够得着 */
   shake(r = 1.1) {

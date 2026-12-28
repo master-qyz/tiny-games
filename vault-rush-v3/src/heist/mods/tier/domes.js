@@ -73,7 +73,7 @@ export default class Domes {
 
   // ---------------------------------------------------------------- 手
   prompt(t) {
-    const m = this.by.get(t); if (!m || m.broke || m.over || t.rd !== 1) return; if (m.up) { if (m.c) { t.mode = 'hold'; t.verb = L('趁现在拿', 'Grab it now'); t.sub = this.park ? '' : L('绿灯能拿，闪白就缩手', 'Green: take it. White: hands off'); t.tap = ''; } return; }
+    const m = this.by.get(t); if (m) t.shut = !m.up && !m.broke && !m.over; /* 扣着的时候捆货绳也够不着 */ if (!m || m.broke || m.over || t.rd !== 1) return; const S = this.S; if (m.c && S.tut) S.tut.cool = Math.max(S.tut.cool || 0, S.t + 0.3); /* “按住切、点按砸”那张讲解卡今晚说的不对：没有玻璃可切 */ if (m.up) { if (m.c) { t.mode = 'hold'; t.verb = L('趁现在拿', 'Grab it now'); t.sub = this.park ? '' : L('绿灯能拿，闪白就缩手', 'Green: take it. White: hands off'); t.tap = ''; } return; }
     t.rd = 2; t.mode = 'hold'; t.verb = L('等它升起来', 'Wait for it'); t.sub = ''; t.denied = null;
   }
   /** 展柜：罩子升着就是按住伸手拿，不走切割和砸那一套 */

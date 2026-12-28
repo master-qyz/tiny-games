@@ -90,7 +90,7 @@ export class StreetScene {
       shown: (item) => { if (state.d === this.mine && shown(state, item)) state.touch(); }, // 半路换了存档：旧队列里的不许去划新存档的
       ui: {
         ready: () => {}, ticket: (snap) => this._ticket(snap), lamp: ({ owe }) => { this._unlock(); this._cashIn(); return hud().lamp(owe, SHOPS.noodle.price[0]).then((v) => { this._lock(); this.earned = true; hud().roll.set(state.d.cash); return v; }); }, lampDone: () => hud().lampOff(),
-        fly: (what, at) => { this._fly(at); if (what?.shop) this._boon(what.shop, at); }, throwKey: (on) => { if (on) this._unlock(); hud().throwKey(on); if (!on && this.mode === 'home') this._lock(); }, power: (k, lock) => hud().power(k, lock), score: () => {},
+        fly: (what, at) => { this._fly(at); if (what?.shop) this._boon(what.shop, what.lv); }, throwKey: (on) => { if (on) this._unlock(); hud().throwKey(on); if (!on && this.mode === 'home') this._lock(); }, power: (k, lock) => hud().power(k, lock), score: () => {},
         gift: () => this._gift(), done: () => {}, caption: (t) => this._caption(t),
       },
     }, { still: STILL(), onIdle: () => this._idle() });
@@ -194,8 +194,11 @@ export class StreetScene {
 
   /** 街上某个人现在在屏幕的哪儿（像素）；不在就 null */
   spot(id) { const p = this.folk.find(id); if (!p) return null; this.engine.project({ x: p.x, y: (p.y || 0) + .8, z: p.z }, this.lens, _p); return _p.z > 1 ? null : { x: _p.x, y: _p.y }; }
-  /** 揭幕、点灯那一刻，店门口亮一条：从今以后一直有的好处。和大卡、老街页是同一句（eco.next） */
-  _boon(id, at) { const t = next(this.live, 'shop:' + id).say?.[0]; if (!t) return; this.engine.project(at, this.lens, _p); const b = h('div.st-boon', { style: { left: Math.min(this.engine.w - 90, Math.max(90, _p.x)) + 'px', top: Math.max(120, _p.y - 40) + 'px' } }, h('small', L('从今以后', 'From now on')), t); this.el.append(b); setTimeout(() => b.remove(), 3000); }
+  /** 揭幕、点灯那一刻，顶栏底下亮一条：从今以后一直有的好处。和大卡、老街页是同一句（eco.next） */
+  _boon(id, lv = 0) {
+    const { street } = this.live, n = next({ ...this.live, street: { ...street, shops: { ...street.shops, [id]: Math.max(1, lv, street.shops[id] || 0) } } }, 'shop:' + id), t = n.say?.[0], old = [...this.el.querySelectorAll('.st-boon')]; if (!t || old.some((x) => x.dataset.id === id)) return; // 照刚升到的那一级念，同一家只亮一条
+    const b = h('div.st-boon', { 'data-id': id, style: { '--n': old.length } }, h('small', L(`${n.name}，从今以后`, `${n.name}, from now on`)), t); this.el.append(b); setTimeout(() => b.remove(), 3000); // 固定在顶栏底下：镜头转去下一家也不会指错门，不和店主的话叠在一起
+  }
 
   // ---------------------------------------------------------------- 小票、开场字幕
   /** 王婶给的那两样：直接放进口袋，第二单就能用 */

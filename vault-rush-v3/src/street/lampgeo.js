@@ -32,7 +32,7 @@ export function lampGeo(c, id, { e = 1.1, bone } = {}) {
 }
 /** 街上挂着的一只：屋顶竖一根竹竿，弯头伸出来吊着灯 */
 export function hungLamp(c, id) {
-  const p = hangAt(id), top = p.y + 1.02 - p.foot; c.at({ x: p.x, y: p.foot, z: p.z, ry: p.ry }, () => { c.add(cyl(.045, .06, top, 6, 0), BAMBOO, 'satin', { x: -.62, y: top / 2, z: -.18, ...NO }); c.add(cyl(.035, .035, .74, 5, 0), BAMBOO, 'satin', { x: -.3, y: top - .06, z: -.09, rz: Math.PI / 2, ry: -.27, ...NO }); c.at({ y: p.y - p.foot }, () => lampGeo(c, id)); });
+  const p = hangAt(id), top = p.y + 1.02 - p.foot; c.at({ x: p.x, y: p.foot, z: p.z, ry: p.ry }, () => { c.add(cyl(.045, .06, top, 6, 0), BAMBOO, 'satin', { x: -.62, y: top / 2, z: -.18, ...NO }); c.add(cyl(.035, .035, .74, 5, 0), BAMBOO, 'satin', { x: -.3, y: top - .06, z: -.09, rz: Math.PI / 2, ry: -.27, ...NO }); const y0 = p.y - p.foot, tie = y0 + LAMPART[id].top + .32; c.add(cyl(.012, .012, top - .05 - tie, 4, 0), INK, 'satin', { y: (top - .05 + tie) / 2, ...NO }); c.at({ y: y0 }, () => lampGeo(c, id)); }); // 绳子从弯头一直系到灯顶的钩子
 }
 /** 这几盏的光晕（街口那一块的 glow 表） */
 export const lampGlow = (ids) => ids.map((id) => { const p = hangAt(id); return { x: p.x, y: p.y, z: p.z, color: LAMPART[id].hue, r: 1.25, k: .75 }; });

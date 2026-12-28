@@ -1,6 +1,6 @@
 // 第五批几样新东西的司机：运钞车、站上推车、修路。和 bank / road 一起上场，只在用得上的时候接管。
 //   truck  运钞车开着门、铃没响、手空包里有地方：走到车尾，等两个押运员都扭开头才按住扫，一回头就松手；包满了让 bank 去装车
-//   ride   推车推快了、到车尾这一段看得见直路：按抛键跳上去，对着车尾滑，进了黄圈那几米就跳下来
+//   ride   推着大件、到车尾这一段看得见直路：按住奔跑推快，能跳了就按抛键跳上去，对着车尾滑，进了黄圈那几米就跳下来
 //   pit    修路那一段：离土坡近就对正冲上去，离得远就靠到没挖的那边走
 import { register } from './core.js';
 
@@ -20,7 +20,8 @@ register('ride', {
   react(S, mem, dt, body) {
     const m = mod(S, 'skill/ride'), P = S.player.pos, x = S.van.at.x, z = S.van.at.rear + 1, d = hyp(x - P.x, z - P.z), dir = { x: (x - P.x) / (d || 1), y: -(z - P.z) / (d || 1) }; mem.cd = Math.max(0, (mem.cd || 0) - dt);
     if (m.on) { if (d < 2.2 && !mem.cd) { mem.cd = 0.4; return { move: dir, throw: true }; } return { move: dir, throw: false }; }
-    if (m.can && !mem.cd && d > 5 && S.grid.los(P.x, P.z, x, z, 0.9)) { mem.cd = 0.4; return { move: dir, run: true, throw: true }; } return null;
+    const h = S.player.held; if (h?.kind !== 'push' || d < 3.5 || !S.grid.los(P.x, P.z, x, z, 0.8)) return null; const a = Math.atan2(x - P.x, z - P.z) - h.yaw; if (abs(Math.atan2(Math.sin(a), Math.cos(a))) > 0.6) return null; // 看得见车尾、车头也差不多对正了：跟人一样按住奔跑推起来
+    if (m.can && !mem.cd) { mem.cd = 0.4; return { move: dir, run: true, throw: true }; } return { move: dir, run: true };
   },
 });
 register('pit', {

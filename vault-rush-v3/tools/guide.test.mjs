@@ -92,12 +92,12 @@ test('竖着拿手机：单店近景、街坊演你那段都离得近，不退�
   }
   const flat = new StreetCam(new PerspectiveCamera(), {}); for (const k of [c, flat]) k.frame(1280, 800, { x: 660, y: 70, w: 620, h: 730 }, true); for (const id of [...SHOP_IDS, 'plinth', 'van']) assert.deepEqual(c._pose(id), flat._pose(id), id);
 });
-test('照着“推荐”买：第一家店四五单就修得起，七单左右凑齐开大活；技能点先花后花都一样，不会劝人把修店的钱花光', async () => {
+test('照着“推荐”买：第一家店四五单就修得起，七八单凑齐开大活，每次回来都有一样可买；技能点先花后花都一样，不会劝人把修店的钱花光', async () => {
   const { createRun } = await import('../src/game/run.js'), { settle } = await import('../src/game/settle.js'), { ensure } = await import('../src/game/night.js'), { bigReady } = await import('../src/game/story.js'), { advise } = await import('../src/game/advise.js'), { buy } = await import('../src/game/eco.js');
   for (const late of [false, true]) {
     const d = fresh(5); let shop = 0, big = 0; for (let n = 1; n <= 10 && !big; n++) {
       const c = ensure(d)[0], r = createRun(d, c), v = guess(d, c).mid; for (let i = 0; i < 6; i++) r.cargo.push({ type: 'gold', value: v / 6, n: 1, slots: .5 }); Object.assign(r, { how: 'door', escaped: true, used: 80, roadSecs: 60, alarmAt: 70 }); settle(d, r); d.street.show = []; if (bigReady(d)) { big = n; break; }
-      const learn = () => { for (let i = 0; i < 20 && points(d); i++) { const a = advise(d, 'tal')[0]; if (!a?.ok || !buy(d, a.key).ok) break; } }, spend = () => { for (let i = 0; i < 12; i++) { const k = best(d); if (!k) break; assert.ok(buy(d, k).ok, k); if (k.startsWith('shop')) shop ||= n; } }; if (late) { spend(); learn(); } else { learn(); spend(); }
+      const learn = () => { for (let i = 0; i < 20 && points(d); i++) { const a = advise(d, 'tal')[0]; if (!a?.ok || !buy(d, a.key).ok) break; } }, spend = () => { let got = 0; for (let i = 0; i < 12; i++) { const k = best(d); if (!k) break; got++; assert.ok(buy(d, k).ok, k); if (k.startsWith('shop')) shop ||= n; } assert.ok(got, `第 ${n} 单回来兜里 ${d.cash}，一样推荐都没有`); }; if (late) { spend(); learn(); } else { learn(); spend(); }
     }
     assert.ok(shop && shop <= 5, `第 ${shop} 单才修第一家店`); assert.ok(big && big <= 9, `${big || 10} 单还没有大活`);
   }

@@ -14,6 +14,9 @@ import { streetLook } from './chunk.js';
  * tone 画面基调（core/post.js 的 LOOK）；bloom；lamps 灯亮几成；shop 开着的店至少亮几成（灰天里也一眼看得出哪家开了）
  */
 export const LOOKS = {
+  0: { // 回家那晚，灯还没亮：一条黑街，只有月光。环境反射借第五档的
+    sky: ['#070d22', '#111c3e', '#18223f'], cloud: ['#2c3860', '#0d1430', .3], disc: ['#dfe6ff', .036, 1.5], star: 1, sun: ['#86aef0', .5, [9, 17, 13]], hemi: ['#41639c', '#2c2436', .62], env: .11, fog: ['#18223f', 38, 104],
+    tone: { exposure: .95, contrast: 1.09, saturation: .92, warmth: -.01, shadow: '#101c40', shadowAmt: .18, light: '#ccd8f4', lightAmt: .04, vignette: .4, vignetteColor: '#05060f' }, bloom: .28, lamps: 0, shop: 0 },
   1: { // 荒街：灰天
     sky: ['#9aa2a2', '#b4b8b4', '#a8a69e'], cloud: ['#c9cac4', '#8b908e', .9], disc: null, star: 0, sun: ['#f2e2c2', 2.45, [13, 17, 9]], hemi: ['#bfc8c6', '#86746a', 1.42], env: .34, fog: ['#a8a69e', 46, 104],
     tone: { exposure: .97, contrast: 1.05, saturation: .86, warmth: .015, shadow: '#26343a', shadowAmt: .16, light: '#e8e0cc', lightAmt: .05, vignette: .3, vignetteColor: '#1c1a1a' }, bloom: .1, lamps: 0, shop: .9,
@@ -35,6 +38,9 @@ export const LOOKS = {
     tone: { exposure: .95, contrast: 1.1, saturation: 1.08, warmth: .02, shadow: '#1f3058', shadowAmt: .14, light: '#ffd49a', lightAmt: .08, vignette: .24, vignetteColor: '#120c18' }, bloom: .26, lamps: 1.15, shop: 1.15,
     reflect: { top: '#3a4a78', mid: '#e8a060', bottom: '#c0603a', ground: '#5a3026', k: 1, light: '#ffdca0' } },
 };
+/** 回家那一路：每家店在走到几成时亮（车头前面八米左右）。八家亮完轮到树和灯笼，最后是猫座；RAMP 一处从暗到亮占几成 */
+export const ROUTE = { club: .16, gallery: .29, barber: .39, noodle: .49, tea: .6, laundry: .68, grocer: .74, garage: .8 };
+const RAMP = .03, DUSK = .5; // DUSK：灯全亮了，天光回来几成（剩下的等金猫招手）
 const C = (c) => new THREE.Color(c), lerpN = (a, b, k) => a + (b - a) * k, SIDE = [3, 0, 0]; // SIDE：阴影框的中心
 /** 一档的数拆成能直接插值的样子：c 颜色，n 数，v 方向 */
 function flat(L) {
@@ -84,19 +90,19 @@ const PUFF = 5; // 一处热气几团
 export class StreetLight {
   /** 太阳、半球、两盏点光、天、光晕都挂在 root 上，root 由这里加进场景 */
   constructor(engine, scene) {
-    this.e = engine; this.scene = scene; this.root = new THREE.Group(); this.root.name = 'skylight'; this.tier = 1; this.now = flat(LOOKS[1]); this.fade = null; this.over = new Map(); this.chunks = []; this.dark = 0; this.t = 0; this.path = null; this.spot = null;
+    this.e = engine; this.scene = scene; this.root = new THREE.Group(); this.root.name = 'skylight'; this.tier = 1; this.now = flat(LOOKS[1]); this.fade = null; this.over = new Map(); this.chunks = []; this.dark = 0; this.t = 0; this.path = this.how = null; this.lift = -1; this.beam = null; this.spot = null;
     const s = (this.sun = makeSun(engine, { size: 21 })), c = s.light.shadow.camera; c.far = 90; c.updateProjectionMatrix(); s.light.shadow.normalBias = .05; s.light.shadow.autoUpdate = false; s.light.shadow.needsUpdate = true; s.light.target.position.set(...SIDE); this.hemi = new THREE.HemisphereLight('#fff', '#888', 1);
     const [cx, cz] = FIXED.cat.at; this.lampA = new THREE.PointLight('#ffb868', 0, 13, 1.5); this.lampA.position.set(cx + 1.2, 3.4, cz + 3.6); this.lampB = new THREE.PointLight('#ffb868', 0, 9, 1.5); this.lampB.position.set(0, 2.6, -5.6);
     this.dome = dome(); this.halo = new Cards('halo', 160, glowMat(), { iPos: 4, iCol: 4, iLit: 1 }); this.halo.mesh.renderOrder = 95; this.steam = new Cards('steam', 60, steamMat(), { iPos: 4, iSeed: 2 }); this.steam.mesh.renderOrder = 94;
     this.root.add(s.group, this.hemi, this.lampA, this.lampB, this.dome, this.halo.mesh, this.steam.mesh); scene.add(this.root); scene.fog = new THREE.Fog('#a8a69e', 46, 104); scene.background = null;
   }
   // ---------- 档位 ----------
-  env(n) { return makeEnv(this.e.renderer, 'street' + n, LOOKS[n].reflect); }
+  env(n) { n ||= 5; return makeEnv(this.e.renderer, 'street' + n, LOOKS[n].reflect); }
   /** 环境反射整张换掉（没法插值，在渐变走到一半时换，看不出来） */
   _env(n) { const { e, scene } = this; scene.environment = e.env = this.env(n); e.onEnv?.(e.env); }
   /** 进街：直接摆成第 n 档，画面基调也交给引擎 */
   enter(n = this.tier) {
-    this.tier = n; this.fade = null; this.now = flat(LOOKS[n]); streetLook(this.e.tier); if (n < 5) this.env(n + 1); /* 下一档的反射趁黑幕先烤好：烤一张要临时编两个着色器，等到换档那一刻再烤会卡 */ this._env(n); const t = LOOKS[n].tone;
+    this.tier = n; this.fade = null; this.now = flat(LOOKS[n]); streetLook(this.e.tier); if (n && n < 5) this.env(n + 1); /* 下一档的反射趁黑幕先烤好：烤一张要临时编两个着色器，等到换档那一刻再烤会卡 */ this._env(n); const t = LOOKS[n].tone;
     this.e.setLook({ ...t, grain: .012, ao: { radius: .9, power: 1.25, color: n > 3 ? '#2a1a2c' : '#33221e', far: 80 }, dof: { focus: 40, span: 14, near: 22, far: 28, max: .28 } }); this.e.bloom = { strength: .2, radius: .52, threshold: 1.13, haze: .013 }; this._put();
   }
   /** 换到第 n 档，secs 秒渐变；half 走到一半时叫一次（地面、远楼趁这时候换）。到了才兑现；中途再叫一次就从半路接着变 */
@@ -113,7 +119,7 @@ export class StreetLight {
     const { c, n, v } = this.now, S = this.sun.light, U = this.dome.material.uniforms, L = this.e.look, F = this.scene.fog; S.color.copy(c.sun); S.intensity = n.sunK; S.position.copy(v).add(S.target.position); this.hemi.color.copy(c.hs); this.hemi.groundColor.copy(c.hg); this.hemi.intensity = n.hemiK;
     this.scene.environmentIntensity = n.env; F.color.copy(c.fog); F.near = n.near; F.far = n.far; U.top.value.copy(c.top); U.mid.value.copy(c.mid); U.low.value.copy(c.low); U.cl.value.copy(c.cl); U.cs.value.copy(c.cs); U.sc.value.copy(c.disc); U.sd.value.copy(v).setY(v.y * .45).normalize(); U.cover.value = n.cover; U.star.value = n.star; U.sr.value = n.discR; this.steam.mesh.material.uniforms.col.value.copy(c.fog).lerp(WHITE, .6);
     for (const k of ['contrast', 'saturation', 'warmth', 'shadowAmt', 'lightAmt', 'vignette']) L[k] = n[k]; L.exposure = n.exposure * (1 - .35 * this.dark); const to = LOOKS[this.fade && this.fade.k > .5 ? this.fade.n : this.tier].tone; L.shadow = to.shadow; L.light = to.light; L.vignetteColor = to.vignetteColor; this.e.bloom.strength = n.bloom;
-    this.lampA.intensity = 11 * n.lamps; this.relit();
+    this.relit();
   }
   // ---------- 每块亮几成 ----------
   /** 换了一批块（建好、换店、挪摆设）以后叫一次，重排光晕和热气 */
@@ -129,16 +135,29 @@ export class StreetLight {
   }
   /** 一家店亮几成 0..1，演出用；k 不给 = 交还给档位 */
   setLit(id, k = null) { if (k === null) this.over.delete(id); else this.over.set(id, k); this.relit(); }
-  /** 回家：灯跟着车一路亮进来。u 0..1 车走了多少；null 交还 */
-  along(u = null) { this.path = u; this.relit(); }
+  /** 每块亮几成由外面算：fn(块) → 0..1.2；null 交还给档位 */
+  by(fn = null) { this.how = fn; if (!fn) this.path = null; this.relit(); }
+  /** 回家：灯跟着车一路亮进来，次序在 ROUTE。u 0..1 车走了多少；null 交还。黑夜（第 0 档）里天光也跟着回来一点 */
+  along(u = null) {
+    this.path = u; if (u === null) { this.lift = -1; this.by(null); return; } this.how = this._along ||= (ch) => { const k = smooth(clamp((this.path - this._at(ch)) / RAMP, 0, 1)); return ch.kind === 'back' ? .5 * this.path : k * (1.1 + .45 * Math.sin(k * Math.PI)); };
+    if (!this.tier && !this.fade && Math.abs(u - this.lift) > .012) { this.lift = u; this.now = this._mix(this.night ||= flat(LOOKS[0]), this.fair ||= flat(LOOKS[5]), DUSK * u); this.now.n.lamps = this.now.n.shop = 0; this._put(); } else this.relit();
+  }
+  /** 走到几成轮到这一块 */
+  _at(ch) { const id = ch.shop || ch.id; if (ROUTE[id] !== undefined) return ROUTE[id]; if (ch.kind === 'plinth') return .955; const p = ch.group.position, [x, z] = FIXED.cat.at; return .93 - .1 * clamp(Math.hypot(p.x - x, p.z - z) / 16, 0, 1); }
+  /** 金猫招手：亮光从猫座往外一圈圈推到街尾。r 推到几米，lo 还没推到的地方亮几成，hi 推过去以后；浪头上再亮一下 */
+  rings(r, lo = 0, hi = 1.15) {
+    const [x, z] = FIXED.cat.at; this.by((ch) => { const p = ch.group.position, d = ch.kind === 'back' ? 30 : ch.kind === 'plinth' ? 0 : ch.id === 'corner' || ch.id === 'ground' ? 10 : Math.hypot(p.x - x, p.z - z), k = clamp((r - d) / 3.5, 0, 1); return (ch.kind === 'back' ? .35 : 1) * (lerpN(lo, hi, smooth(k)) + Math.sin(k * Math.PI) * .5); });
+  }
+  /** 借第二盏点光跟着车头走：{ x, y, z, k }；null 还回去 */
+  head(p = null) { this.beam = p; this._shop(); }
   lampOf(ch) {
-    const { lamps, shop } = this.now.n; if (this.over.has(ch.id)) return this.over.get(ch.id); if (this.path !== null) return 1.1 * smooth(clamp((this.path * 1.16 - clamp((31 - ch.group.position.x) / 42, 0, 1)) / .13, 0, 1));
+    const { lamps, shop } = this.now.n; if (this.over.has(ch.id)) return this.over.get(ch.id); if (this.how) return this.how(ch);
     return ch.kind === 'shop' ? (ch.lv > 0 ? Math.max(lamps, shop) : lamps) : Math.max(lamps, ch.always || 0);
   }
-  relit() { const A = this.halo.a.iLit; for (const ch of this.chunks) { const k = this.lampOf(ch); ch.mats.lamp(k); if (ch.halo) for (let i = ch.halo[0]; i < ch.halo[1]; i++) A.setX(i, k * (ch.shown ?? 1)); } A.needsUpdate = true; this._shop(); }
+  relit() { const A = this.halo.a.iLit; this.lampA.intensity = 11 * this.now.n.lamps; for (const ch of this.chunks) { const k = this.lampOf(ch); ch.mats.lamp(k); if (ch.halo) for (let i = ch.halo[0]; i < ch.halo[1]; i++) A.setX(i, k * (ch.shown ?? 1)); if (this.how && ch.id === 'plinth') this.lampA.intensity = 11 * k; } A.needsUpdate = true; this._shop(); }
   /** 第二盏点光照着正在看的那家店：给块，null 收起来 */
   focus(ch) { this.spot = ch; if (ch) { const p = ch.world(0, 2.7, 1.9); this.lampB.position.copy(p); } this._shop(); }
-  _shop() { this.lampB.intensity = this.spot ? 9 * Math.min(1, this.lampOf(this.spot)) * clamp(this.now.n.lamps + .25, 0, 1) : 0; }
+  _shop() { if (this.beam) { const b = this.beam; this.lampB.position.set(b.x, b.y, b.z); this.lampB.intensity = 9 * b.k; return; } this.lampB.intensity = this.spot ? 9 * Math.min(1, this.lampOf(this.spot)) * clamp(this.now.n.lamps + .25, 0, 1) : 0; }
   update(dt) {
     this.t += dt; this.dome.material.uniforms.t.value = this.t; this.steam.mesh.material.uniforms.t.value = this.t; const F = this.fade;
     this.lag = (this.lag ?? 1) + dt; if (F || this.lag > .03) { this.lag = 0; this.sun.light.shadow.needsUpdate = true; } if (!F) return; // 街上大半不动，影子每秒画三十次就够，省一整遍投影

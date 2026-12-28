@@ -23,7 +23,7 @@ const first = (cards) => cards.slice().sort((a, b) => RANK[a.state] - RANK[b.sta
  */
 export function openLamps(S, { at = null, papers = null } = {}) {
   const { state, ui, audio } = S, { d } = state, ids = shownLamps(d), n = litCount(d), all = n === LAMP_TEN.length, cards = ids.map((id) => lampCard(d, id)); let sel = ids.includes(at) ? at : first(cards).id, shut = null;
-  const lamp = (c) => h('button.lp-lamp.' + c.state, { type: 'button', 'data-focus': 'lamp-' + c.id, 'aria-label': `${c.name}${L('，', ', ')}${c.state === 'lit' ? L('亮了', 'lit') : L('没亮', 'not lit')}`, onclick: () => { audio.play('tab'); pick(c.id); }, onfocus: () => pick(c.id) }, art(c.id, c.state === 'lit'), h('span', c.name));
+  const lamp = (c) => h('button.lp-lamp.s-' + c.state, { type: 'button', 'data-focus': 'lamp-' + c.id, 'aria-label': `${c.name}${L('，', ', ')}${c.state === 'lit' ? L('亮了', 'lit') : L('没亮', 'not lit')}`, onclick: () => { audio.play('tab'); pick(c.id); }, onfocus: () => pick(c.id) }, art(c.id, c.state === 'lit'), h('span', c.name));
   const btns = ids.map((id, i) => lamp(cards[i])), wall = h('div.lp-wall', { style: { '--n': ids.length } }, btns), card = h('div.lp-card');
   /** 看这一盏：点它、方向键走到它都算 */
   function pick(id) { if (id === sel) return; sel = id; draw(); kick(card, 'in'); }

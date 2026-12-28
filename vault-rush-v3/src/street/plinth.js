@@ -1,7 +1,7 @@
 // 广场中间的猫座：三级圆石阶，空着时插块木牌，纸箱猫、真金猫坐在上面。猫的样子在 art/goldcat.js，这里管摆在哪、什么时候招手、怎么绞上来。
 // 坐标都是老街的世界坐标；基座自己是一块（id 'plinth'），两只猫各是一张网格。
 import { beckon, goldCat, paperCat } from '../art/goldcat.js';
-import { easeInOut } from '../core/util.js';
+import { clamp, easeInOut, lerp } from '../core/util.js';
 import { FIXED } from '../data/town.js';
 import { Chunk, Grp } from './chunk.js';
 import { L, LY, PI, H, WOOD, WOOD2, cyl, deform, lathe, box, ring, soft, sphere, taper, text, tinted, torus } from './kit.js';
@@ -12,6 +12,9 @@ export const STEPS = [[2.78, .54], [2.37, 1.08], [1.96, 1.62]];
 export const TOP = STEPS[2][1];
 /** 真猫回来以后，纸箱猫挪到石阶底下最前面；空心的纪念品猫摆在石阶边上 */
 export const BOX_AT = [1.25, 3.2, -.12], FAKE_AT = [4.72, .95, .5];
+/** 吊上去那一路：吊臂的转轴 [x, z]，拖板上立起来的那一点、猫座，离转轴多远、在哪个方向；LIE 躺在拖板上的样子 [高, 往车头挪多少, 仰多少] */
+export const AXIS = [.25, 2.85], DECK = [2.9, 5.5]; const arc = (x, z) => [Math.hypot(x - AXIS[0], z - AXIS[1]), Math.atan2(z - AXIS[1], x - AXIS[0])], [R0, A0] = arc(...DECK), [R1, A1] = arc(CX, CZ), LIE = [2.27, 1.8, -1.9], BED = .58, HANG = 2.55;
+const part = (u, a, b) => easeInOut(clamp((u - a) / (b - a), 0, 1));
 /** 踩在石阶上的人该站多高；不在石阶上是 0 */
 export function stepY(x, z) { const r = Math.hypot(x - CX, z - CZ); for (let i = 2; i >= 0; i--) if (r < STEPS[i][0]) return STEPS[i][1]; return 0; }
 
@@ -66,19 +69,25 @@ export class Plinth {
   fake(on) { this.tin.group.visible = on; }
   /** 招手由演出接管：t 0→1 招一下；null 交还，自己隔一会儿招一次 */
   paw(t = null) { this.manual = t !== null; if (t !== null) this.cat?.pose?.(beckon(t)); }
-  /** 绞上基座：u 0 躺在车尾，1 坐好。竹架子和绳子归演出 */
-  winch(u) {
-    this.rise = u; const G = this.gold; if (!G) return; const k = easeInOut(Math.min(1, u / .94)), d = u < .94 ? 0 : Math.sin(((u - .94) / .06) * PI) * .05; // 最后一格落座，墩一下
-    G.root.position.set(2.9 + (CX - 2.9) * k, .55 + (TOP - .55) * Math.min(1, k * 1.25) + Math.sin(k * PI) * .55 + d, 4.7 + (CZ - 4.7) * k); G.root.rotation.set(-1.42 * (1 - Math.min(1, k * 1.08)) ** .8, .06 * k, 0);
+  /** 回家那一路：真金猫躺在拖板上跟着走（纸箱猫还坐在猫座上等它）。parent 是拖板，z 离拖板正中多远；null 收回来 */
+  haul(parent, z = DECK[1] - 5.8 + LIE[1]) {
+    if (!this.gold) { this.gold = goldCat(); this.root.add(this.gold.root); } const g = this.gold.root; if (!parent) { this.winch(1); g.visible = this.kind === 'gold'; return this.gold; } g.visible = true; g.scale.setScalar(1); parent.add(g); g.position.set(0, LIE[0], z); g.rotation.set(LIE[2], 0, 0); this.rise = 0; return this.gold;
   }
+  /** 绞上猫座：u 0 躺在拖板上 → 立起来 → 吊高 → 跟着吊臂转过去 → 1 坐好，墩一下。竹架子和绳子归演出，吊臂该转到哪看 swing */
+  winch(u) {
+    this.rise = u; const G = this.gold?.root; if (!G) return; if (G.parent !== this.root) this.root.add(G); const a = part(u, 0, .34), up = part(u, .3, .54), s = part(u, .5, .85), d = clamp((u - .85) / .1, 0, 1) ** 2, q = lerp(A0, A1, s), R = lerp(R0, R1, s), sit = u > .95 && u < 1 ? Math.sin(((u - .95) / .05) * PI) : 0; this.swing = -q;
+    if (u >= 1) G.position.set(CX, TOP, CZ); else G.position.set(AXIS[0] + Math.cos(q) * R, lerp(lerp(lerp(LIE[0], BED, a) + Math.sin(a * PI) * .35, HANG, up), TOP, d), AXIS[1] + Math.sin(q) * R + LIE[1] * (1 - a)); G.rotation.set(LIE[2] * (1 - a), .06 * s, Math.sin(s * PI * 3) * .035 * (1 - d)); G.scale.set(1 + sit * .03, 1 - sit * .05, 1 + sit * .03);
+  }
+  /** 纸箱猫从猫座挪到石阶底下：k 0 还在上面，1 摆好了 */
+  step(k) { const B = this.box?.root; if (!B) return; const e = easeInOut(clamp(k, 0, 1)); B.visible = true; B.position.set(lerp(CX, BOX_AT[0], e), TOP * (1 - e) ** .8 + Math.abs(Math.sin(e * PI * 3)) * .22 * (1 - e * .5), lerp(CZ + .1, BOX_AT[1], e)); B.rotation.y = lerp(.06, BOX_AT[2], e); }
   /** 头顶世界坐标（气泡、飞钱落点） */
   head(out) { return out.set(CX, TOP + (this.kind === 'gold' ? 3.4 : this.kind === 'box' ? 2.3 : 1.7), CZ); }
   /** 推一把：铃铛晃，纸箱猫身子也跟着晃两下 */
   bump(s = 1) { this.cat?.kick(s); this.shake = s; }
   update(dt) {
     this.t += dt; const C = this.cat, has = this.kind === 'gold' ? this.rise >= 1 : this.n === 6 || (Array.isArray(this.n) && this.n.includes('paw'));
-    if (C && !this.manual) { if (this.wave > 0) { this.wave = Math.max(0, this.wave - dt / 1.5); C.wave(1 - this.wave); } else if ((this.wait -= dt) < 0) { this.wait = (this.kind === 'gold' ? 2.6 : 5) + (Math.sin(this.t * 7.3) + 1) * 1.2; if (has || this.kind === 'box') this.wave = 1; } }
-    if (this.shake > .01) { this.shake *= Math.exp(-3.2 * dt); if (this.kind === 'box') this.box.root.rotation.z = Math.sin(this.t * 17) * .05 * this.shake; } if (C?.tick(dt)) this.onBell?.();
+    if (C && !this.manual) { if (this.wave > 0) { this.wave = Math.max(0, this.wave - dt / 1.5); C.wave(1 - this.wave); } else if ((this.wait -= dt) < 0) { this.wait = (this.kind === 'gold' ? 1.1 : 5) + (Math.sin(this.t * 7.3) + 1) * (this.kind === 'gold' ? .6 : 1.2); /* 真猫回来以后一直在招 */ if (has || this.kind === 'box') this.wave = 1; } }
+    if (this.shake > .01) { this.shake *= Math.exp(-3.2 * dt); if (this.kind === 'box') this.box.root.rotation.z = Math.sin(this.t * 17) * .05 * this.shake; } if (C?.tick(dt)) this.onBell?.(); if (this.kind !== 'gold' && this.gold?.root.visible && this.gold.tick(dt)) this.onBell?.(); // 还躺在拖板上：一路颠，一路响
     if (this.kind === 'none') this.ask.group.rotation.z = Math.sin(this.t * 1.7) * .02 * (1 + 2 * Math.max(0, Math.sin(this.t * .31) - .7));
   }
   dispose() { for (const c of [this.base, this.ask, this.tin]) c.dispose(); this.box?.dispose(); this.gold?.dispose(); }

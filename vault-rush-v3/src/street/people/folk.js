@@ -35,7 +35,7 @@ export class Folk {
    * list 可以直接给名单（老照片、庙会）；both 街刚亮了一档，长椅上两个人都得在
    */
   *cast(save, { last = save.street.snap, max = null, live = false, list = null, both = false } = {}) {
-    this.save = save; dressPlayer(outfit(save)); const tier = clamp(save.street.tier || 1, 1, 5), cap = max ?? (this.low ? PHASES[tier - 1].low : null), E = list || cast(save, last, cap, { both }), ground = onGround(save); this.paths.set(ground); this.men = E.filter((x) => !x.loop && !(x.y > 1) && Number.isFinite(x.x)).map((x) => [x.x, x.z]);
+    this.save = save; if (dressPlayer(outfit(save))) for (const n of this.doll.near) if (n.key.startsWith('player')) n.key = ''; /* 装备换了：近身那几个名额里记着的旧样子作废，不然街上还穿着旧的 */ const tier = clamp(save.street.tier || 1, 1, 5), cap = max ?? (this.low ? PHASES[tier - 1].low : null), E = list || cast(save, last, cap, { both }), ground = onGround(save); this.paths.set(ground); this.men = E.filter((x) => !x.loop && !(x.y > 1) && Number.isFinite(x.x)).map((x) => [x.x, x.z]);
     const keep = new Map(this.people.filter((p) => !p.gone).map((p) => [p.id, p])), next = [], late = []; for (const e of E) {
       const key = this.keyOf(e, save), old = keep.get(e.id); if (old) { keep.delete(e.id); const same = old.e.act === e.act && hyp((old.e.x ?? 0) - (e.x ?? 0), (old.e.z ?? 0) - (e.z ?? 0)) < .05; old.key = key; old.spec = specOf(key); old.assign(e); this.route(old); next.push(old); if (!live) old.put(); else if (!same) late.push([old, false]); continue; }
       const p = new Person(this, e, key, specOf(key)); this.route(p); p.put(); next.push(p); if (live) late.push([p, true]);

@@ -75,7 +75,7 @@ export function boardGeo(c, st) {
   c.face('front', .86, 1.075, st.paper || oldPaper, { x: -.47, y: 1.5, z: .047, rz: .02 }, 0, 2.6); const pin = (x, y, k = RED) => c.add(sphere(.028, 7, 5), k, 'gloss', { x, y, z: .06, ...NO }); pin(-.47, 2.0);
   st.lamps ? c.face('fest' + st.lit.join('.'), .74, 1.0, festPaper(st.lit), { x: .5, y: 1.52, z: .047, rz: -.02 }, .12, 2.6) : c.face('todo', .74, 1.0, todoPaper, { x: .5, y: 1.52, z: .047, rz: -.03 }, 0, 2); pin(.5, 1.98, TEAL);
   if (!gpt) c.at({ x: .5, y: 2.86, z: .08, rz: .05 }, () => { c.add(box(.5, .4, .05, .02), WOOD2, 'satin', { d: LY.wood }); c.add(box(.05, .26, .03, 0), CREAM, 'satin', { y: -.03, z: .035, rz: .6, ...NO }); c.add(box(.2, .1, .05, .01), '#6a6a72', 'metal', { x: -.075, y: .075, z: .04, rz: .6, ...NO }); });
-  if (st.war) c.face('war', .3, .22, (g, w, h) => { g.fillStyle = '#d8361f'; g.fillRect(0, 0, w, h); text(g, L('战书', 'DARE'), w / 2, h / 2, w - .03, .13, '#fff3d8'); }, { x: .28, y: .98, z: .06, rz: -.1 }, 0, 2.4);
+  if (st.war) c.face('war', .3, .22, (g, w, h) => { g.fillStyle = '#d8361f'; g.fillRect(0, 0, w, h); text(g, L('战书', 'DARE'), w / 2, h / 2, w - .03, .13, '#fff3d8'); }, { x: st.lamps ? 0 : .28, y: st.lamps ? 1.0 : .98, z: .06, rz: -.1 }, 0, 2.4); // 灯会那张纸底下写着亮了几盏，别压住
 }
 /** 横匾上的字 */
 const ARCH = (old) => (g, w, h) => { g.fillStyle = old ? '#7c6b58' : '#8f2c1c'; g.fillRect(0, 0, w, h); text(g, L('老街', 'OLD STREET'), w / 2, h / 2 + .01, w - .3, .54, old ? '#c9b893' : '#ffd98a', { stroke: old ? '#c9b893' : '#ffd98a', sw: .014, sp: L(.7, .06) }); };

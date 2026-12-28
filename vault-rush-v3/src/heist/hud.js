@@ -63,7 +63,7 @@ export class Hud {
         (E.load = h('div.hh-load', { title: L('车位', 'Space') }, icon('tab_van'), (E.ldL = h('span')), (E.ldA = h('div.trk.cl', (E.ldG = h('i.g')), (E.ldF = h('i.f')), (E.ldR = h('i.r')), (E.ldT = h('i.t')))), (E.ldB = h('div.trk.cl.tw', { hidden: true }, (E.ldH = h('i.g')), (E.ldE = h('i.f')))), (E.ldN = h('b.num')))))),
       (E.sta = h('div.hh-sta', { title: L('体力（奔跑消耗）', 'Stamina (running uses it)'), html: '<svg viewBox="0 0 40 40"><circle class="t" cx="20" cy="20" r="15"/><circle class="v" cx="20" cy="20" r="15" pathLength="100"/></svg>' }, icon('shoes'))),
       (E.tip = h('div.hh-tip', { hidden: true })), (E.lock = h('div.hh-lock', { hidden: true })),
-      (E.goal = h('div.hh-edge.goal', { hidden: true }, h('i.hpt'), (E.goalI = h('span.gi')), (E.goalT = h('b.num')))),
+      (E.goal = h('div.hh-edge.aim', { hidden: true } /* 不叫 goal：老街“下一步”那条票就叫 .goal，重名的话它的样式会漏进银行，把提示条撑成半屏大黑框 */, h('i.hpt'), (E.goalI = h('span.gi')), (E.goalT = h('b.num')))),
       (E.arrow = h('div.hh-edge.van', { hidden: true }, h('i.hpt'), icon('tab_van'), (E.arrowT = h('b.num')))),
       (E.mark = h('div.hh-edge.mark', { hidden: true }, h('i.hpt'), icon('winch'), (E.markT = h('b')))),
       (E.keys = h('div.hh-keys')));

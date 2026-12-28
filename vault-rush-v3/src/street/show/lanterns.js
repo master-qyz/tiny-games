@@ -21,6 +21,8 @@ const PI = Math.PI, [CX, CZ] = FIXED.cat.at, N = LAMP_TEN.length;
 const T = { rise: 1.4, gap: .42, up: 3.4, still: 12.6, paw: 12.9, bright: 13.8, gift: 16, back: 22.6, end: 26 };
 /** 停住以后：离猫多远、多高、放多大 */
 const RING = { r: 4.35, y: 6.35, s: 1.75 }, YAW = .72;
+/** 灯芯多亮：升起来的时候、猫招过手以后。再亮就糊成一片，看不出是什么灯 */
+const DIM = .62, LIT = 1.12;
 /** 三个镜头：整条街的屋顶、斜着仰看猫和一圈灯、阿婆递帽兜 */
 const WIDE = { yaw: .5, pitch: .2, fov: 30, look: [3.5, 4.6, -1], w: 32, h: 15, tall: { fov: 40, w: 17, h: 19 } }, FEST = { yaw: YAW, pitch: .09, fov: 32, look: [CX, 4.7, CZ], w: 13.6, h: 11.4, tall: { fov: 46, w: 10.8, h: 14 } }, GIFT = { yaw: .62, pitch: .13, fov: 32, look: [4.85, 1.2, 5.1], w: 4.8, h: 3.3, tall: { fov: 42, w: 3.3, h: 4 } };
 const ME = [4.25, 5.15], SUN = [5.45, 5.05], FROM = [8.6, 4.2];
@@ -38,8 +40,8 @@ let skin = null;
 class Ring {
   constructor(x) {
     this.x = x; this.root = new THREE.Group(); this.root.name = 'fest'; this.geo = festGeo(); this.bones = LAMP_TEN.map(() => new THREE.Bone()); this.from = LAMP_TEN.map(hangAt);
-    if (!skin) { skin = toySkin.clone(); skin.userData.shared = true; } skin.glow.value = 1; const m = (this.mesh = new THREE.SkinnedMesh(this.geo, skin)); m.add(...this.bones); m.bind(new THREE.Skeleton(this.bones), new THREE.Matrix4()); m.frustumCulled = false; m.receiveShadow = true; this.root.add(m); x.scene.add(this.root);
-    this.at = LAMP_TEN.map(() => new THREE.Vector3()); this.k = 1;
+    if (!skin) { skin = toySkin.clone(); skin.userData.shared = true; } skin.glow.value = DIM; const m = (this.mesh = new THREE.SkinnedMesh(this.geo, skin)); m.add(...this.bones); m.bind(new THREE.Skeleton(this.bones), new THREE.Matrix4()); m.frustumCulled = false; m.receiveShadow = true; this.root.add(m); x.scene.add(this.root);
+    this.at = LAMP_TEN.map(() => new THREE.Vector3()); this.k = DIM;
     const F = (this.chunk = { id: 'fest', kind: 'plaza', lv: 1, always: 1, group: this.root, world: (a, b, c) => new THREE.Vector3(a, b, c), mats: { lamp() {} }, glow: LAMP_TEN.map((id, i) => ({ x: this.from[i].x, y: this.from[i].y, z: this.from[i].z, color: LAMPART[id].hue, r: 1.6, k: .9 })) }); this.pose(0); x.light?.setChunks?.([F, ...x.light.chunks]);
   }
   /** 第 t 秒每只在哪。只看时间，不攒状态：跳到哪一秒都对 */
@@ -48,14 +50,14 @@ class Ring {
     LAMP_TEN.forEach((id, i) => {
       const f = this.from[i], u = easeInOut(clamp((t - T.rise - i * T.gap) / T.up, 0, 1)), th = YAW + PI + (i + .5) / N * 2 * PI + spin, bob = Math.sin(t * 1.5 + i * 1.9) * .09 * u, s = lerp(1, RING.s, u), p = this.at[i], b = this.bones[i];
       p.set(lerp(f.x, CX + Math.sin(th) * RING.r, u), lerp(f.y, RING.y + (i & 1 ? .55 : 0), u) + Math.sin(u * PI) * 2.2 + bob, lerp(f.z, CZ + Math.cos(th) * RING.r, u)); b.position.copy(p); b.rotation.set(0, lerp(f.ry, YAW, u) + Math.sin(t * .9 + i) * .1 * u, Math.sin(t * 1.3 + i * 2.3) * .06 * u); b.scale.setScalar(s);
-      if (H && a !== undefined && a + i < H.n) { H.a.iPos.setXYZW(a + i, p.x, p.y, p.z, (1.5 + s * .5) * (.75 + this.k * .35)); H.a.iLit.setX(a + i, this.k); }
+      if (H && a !== undefined && a + i < H.n) { H.a.iPos.setXYZW(a + i, p.x, p.y, p.z, 1 + s * .42); H.a.iLit.setX(a + i, this.k * .42); }
     }); if (H) H.a.iPos.needsUpdate = H.a.iLit.needsUpdate = true; skin.glow.value = this.k;
   }
   dispose() { this.root.removeFromParent(); this.mesh.skeleton.dispose(); this.geo.dispose(); }
 }
 
 /** 一圈灯停稳、变亮、不动了的样子 */
-const calm = (R) => { R.k = 1.75; R.pose(T.end); };
+const calm = (R) => { R.k = LIT; R.pose(T.end); };
 
 export default function lanterns(S) {
   const D = () => S.state.d, first = festDue(D()); let R = null, hood = null, end = null; const real = (x) => Object.keys(x.save?.().lamps || {});
@@ -70,7 +72,7 @@ export default function lanterns(S) {
       const { folk, audio, fx } = x, P = x.town.plinth, spark = (p, n, o) => fx?.emit('star', p, n, o); open(x); x.cam?.to(WIDE, 1.1); audio?.music?.('hub', .8); x.ui?.caption?.(L('十盏灯都亮了', 'All ten lamps are lit'));
       for (let i = 0; i < N; i++) { await x.at(T.rise + i * T.gap); audio?.play('lampon', { rate: .86 + i * .055 }); spark(R.at[i], 7, { speed: 1.3, up: 1 }); if (i === 2) x.ui?.caption?.(null); if (i === 5) x.cam?.to(FEST, 3.4); if (i === 7) folk.crowd('lookup', { secs: 7 }); }
       await x.at(T.still - 2); for (const id of ['player', 'bean', 'sun']) folk.find(id)?.look({ x: CX, z: CZ });
-      await x.at(T.paw); x.tween(1.5, (k) => P?.paw(k), null).then(() => P?.paw(null), () => {}); await x.at(T.bright); audio?.play('catbell'); audio?.play('lightson'); x.tween(.7, (k) => { R.k = 1 + .75 * k + Math.sin(k * PI) * .9; }).catch(() => {});
+      await x.at(T.paw); x.tween(1.5, (k) => P?.paw(k), null).then(() => P?.paw(null), () => {}); await x.at(T.bright); audio?.play('catbell'); audio?.play('lightson'); x.tween(.7, (k) => { R.k = lerp(DIM, LIT, k) + Math.sin(k * PI) * .5; }).catch(() => {});
       for (const p of R.at) spark(p, 8, { speed: 2.4, up: 1.6 }); fx?.emit('confetti', { x: CX, y: 7, z: CZ }, 60, { speed: 5, up: 2.5, spread: 3 }); await x.wait(.25); folk.crowd('cheer', { secs: 2.2 }); audio?.play('crowd');
       // —— 孙阿婆递帽兜
       await x.at(T.gift - .5); const sun = folk.find('sun') || folk.enter?.('sun', { at: FROM }), me = folk.find('player'); folk.near(['player', 'sun', 'bean']); if (!sun || !me) { crown(x); await x.at(T.end); return; }

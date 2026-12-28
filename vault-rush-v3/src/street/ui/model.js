@@ -25,7 +25,8 @@ const saveFor = (d, g) => { const key = g.go.page !== 'job' ? g.go.key : g.id ==
 /** 主目标要攒钱时，现在能先花掉多少、攒够那天一点不晚。→ [能花多少, 是不是在给哪一处攒钱]。修得起了就先去修，修完还剩的才算能花的 */
 function spare(d, g) {
   const key = saveFor(d, g); if (!key) return [d.cash, false]; if (g.go.page !== 'job' && canBuy(d, key).ok) return [d.cash - price(d, key), false];
-  const inc = income(d) * SURE, lack = price(d, key) - d.cash; return [Math.min(d.cash, d.cash + Math.max(1, Math.ceil(lack / inc)) * inc - price(d, key)), true];
+  const lack = price(d, key) - d.cash, left = (k) => d.cash + Math.max(1, Math.ceil(lack / (income(d) * k))) * income(d) * k - price(d, key), one = !Object.keys(d.street.bought || {}).some((k) => k.startsWith('gear')) || firstTrip(d);
+  return [Math.min(d.cash, Math.max(left(SURE), one ? left(1) : 0)), true]; // 每次回来的头一样，按平常的收成算就行：不让人空着手出门
 }
 /** 装备里现在最该买、又不耽误主目标的那一样；没有就是 null。“推荐”角标、小票建议、“下一步”都是它 */
 export function pickGear(d, g = plan(d)) { const [top] = spare(d, g), A = advise(d, 'gear').filter((x) => x.ok && canBuy(d, x.key).cost <= top), one = !d.seen['guide:two'] && firstTrip(d); return (one && A.find((x) => !d.gear[x.key.slice(5)])) || A[0] || null; } // 第一趟的第二件挑一样没买过的
@@ -41,7 +42,7 @@ export function todo(d) {
   const g = plan(d), p = points(d); if (g.id === 'first' || g.id === 'gear') return g; const a = p ? advise(d, 'tal')[0] : null, two = !d.seen['guide:two'] && firstTrip(d) && pickGear(d, g);
   if (a?.ok && !two) return { id: 'skill', text: L(`升级了，有 ${p} 点技能点可以用`, `You leveled up. ${plural(p, 'skill point')} to spend`), have: 0, need: 1, unit: 'n', go: { page: 'skill', key: a.key }, reward: a.gain, extra: true };
   const save = spare(d, g)[1], q = pickGear(d, g), site = saveFor(d, g); if (!q || (!two && site && g.go.page !== 'job' && canBuy(d, site).ok)) return g; const n = next(d, q.key), id = q.key.slice(5);
-  return { id: 'up:' + id, lv: n.lv, text: save ? (n.lv ? L(`先升一级${n.name}，不耽误修店`, `Upgrade ${n.name} first. The shop still opens on time`) : L(`先买${n.name}，不耽误修店`, `Get ${n.name} first. The shop still opens on time`)) : n.lv ? L(`钱还够，${n.name}再升一级`, `You can still afford ${n.name}, one level up`) : L(`钱还够，再买${n.name}`, `You can still afford ${n.name}`), have: 0, need: 1, unit: 'n', go: { page: where(q.key), key: q.key }, reward: q.gain, extra: true };
+  return { id: 'up:' + id, lv: n.lv, text: save ? (n.lv ? L(`先升一级${n.name}，不耽误修店`, `Upgrade ${n.name} first. Shop stays on time`) : L(`先买${n.name}，不耽误修店`, `Get ${n.name} first. Shop stays on time`)) : n.lv ? L(`钱还够，${n.name}再升一级`, `You can still afford ${n.name}, one level up`) : L(`钱还够，再买${n.name}`, `You can still afford ${n.name}`), have: 0, need: 1, unit: 'n', go: { page: where(q.key), key: q.key }, reward: q.gain, extra: true };
 }
 /** 现在该打上“推荐”的那一样：修得起的那一处，或者最该买的装备 */
 export function best(d) { const g = plan(d), key = saveFor(d, g); return key && g.go.page !== 'job' && canBuy(d, key).ok ? key : pickGear(d, g)?.key || null; }

@@ -21,19 +21,20 @@ export class Squad {
   _street(E) { const G = this.S.grid; let k = 1.5; while (k < 9 && G.isYard(E.x + E.nx * (k + 0.5), E.z + E.nz * (k + 0.5))) k += 0.5; k -= 1; return { x: E.x + E.nx * k - E.tx * 0.6, z: E.z + E.nz * k - E.tz * 0.6, s: 0, want: 1, in: E.in }; }
   /**
    * 路断了：一个去守还开着的出口，一个追人，加起来两个。exit 为 null 就是没断成，没有口要守，两个都追。
-   * 场上已经有人的（钟先走完、有巡逻的银行）就近挑一个去守，不够两个再从安保门补
+   * 场上已经有人的（钟先走完、有巡逻的银行）就近挑一个去守，不够两个再从安保门补。
+   * 返回有没有人去守：巡逻的全贴在人身边时谁也不派，两个都追
    */
   assign(exit) {
     const S = this.S, D = S.guards, P = D.plan, spot = exit && this.C.ways.exits[exit]; this.exit = exit; if (D.wave === 0) { D.wave = 1; D.waveT = P.every; } // 钟刚响、头一波还没进门：照抱货响铃那样派
     const list = D.list.filter(able), wait = D.queue.filter((q) => !q.extra), want = Math.min(2, P.first, Math.max(0, P.max - list.length - wait.length) + list.length + wait.length); let n = list.length + wait.length, post = !exit;
-    if (!post && list.length) { // 近的去守
-      const f = S.grid.distField(spot.in.x, spot.in.z, 0.42); let b = null, bd = Infinity; for (const g of list) { const d = S.grid.dist(f, g.x, g.z) + (g.stun > 0 ? 6 : 0); if (d < bd) { bd = d; b = g; } } if (b) { this._post(b, exit); post = true; }
+    if (!post && list.length) { // 近的去守。巡逻的要是就在人身边，别派他：他去守门正好跟人抢同一条路，一路蹭着走
+      const f = S.grid.distField(spot.in.x, spot.in.z, 0.42); let b = null, bd = Infinity; for (const g of list) { if (this.prowl && g.way && Math.hypot(g.x - S.player.pos.x, g.z - S.player.pos.z) < this.T.post.apart) continue; const d = S.grid.dist(f, g.x, g.z) + (g.stun > 0 ? 6 : 0); if (d < bd) { bd = d; b = g; } } if (b) { this._post(b, exit); post = true; }
     }
     for (const g of list) if (!g.post && g.state === 'patrol' && Math.hypot(g.x - S.player.pos.x, g.z - S.player.pos.z) < this.T.near) D.wake(g);
     if (!post && wait.length) { wait[0].post = exit; post = true; }
-    if (!post && n < want) { D.queue.push({ t: this.T.post.delay, kind: 'guard', e: (spot.win ? null : this._door(spot.in)) || this._street(spot), post: exit, wave: 1 }); n++; }
+    if (!post && n < want) { D.queue.push({ t: this.T.post.delay, kind: 'guard', e: (spot.win ? null : this._door(spot.in)) || this._street(spot), post: exit, wave: 1 }); n++; post = true; }
     if (this.prowl && exit) for (const g of list) if (!g.post && g.way && !g.lure) g.hold = { t: 0, think: 0, yaw: g.yaw, safe: pathLen(this.C.route) * (1 - this.upto), f: null }; // 屋里巡逻的那个就是今晚追人的
-    if (n < want) this._chasers(want - n);
+    if (n < want) this._chasers(want - n); return post;
   }
   /** 追人的 k 个。头一个掐着点进门，第二个跟在他后面 */
   _chasers(k) {

@@ -21,7 +21,7 @@ export const headBand = () => part('band', (k) => {
   k.both((q, s) => q.add(taper(0.07, 0.2, 0.016, 0.045, 0.014, 0.004), GREEN, 'fabric', { x: 0.06 * s, y: -0.08, z: -0.365, rx: 0.35, rz: 0.4 * s })); for (let i = -2; i <= 2; i++) k.add(cyl(0.02, 0.02, 0.012, 8, 0), CREAM, 'fabric', { x: Math.sin(i * 0.4) * 0.327, z: Math.cos(i * 0.4) * 0.327, rx: PI / 2, ry: i * 0.4, ao: 0 });
 }, { cast: false });
 /** 头带戴在头骨上面多高、三个方向放大多少：正好盖住各人自己那条红的；小浣熊的压在礼帽檐底下 */
-export const BAND = { rabbit: [0.415, 1, 1, 1], bear: [0.395, 1, 1.15, 0.93], raccoon: [0.375, 0.99, 0.85, 1], hacker: [0.41, 1.02, 1, 1.05] };
+export const BAND = { rabbit: [0.415, 1, 1, 1], bear: [0.415, 1, 1.05, 0.93], raccoon: [0.41, 0.99, 0.72, 1], hacker: [0.41, 1.02, 1, 1.05] };
 
 /** 哨声：贴地的三道白圈，单位半径 1，放大就是传多远。一次绘制，不投影子；透明度由插件写 material.opacity */
 export function waveRing() {

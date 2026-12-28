@@ -29,7 +29,7 @@ export default class Tally {
     S.bus.on('hoop', () => this.kick('pop')); S.bus.on('tiger:fed', () => this.kick('pop'));
   }
   build() { const m = this.D?.max?.pcs; if (m) this.S.van.maxPieces = m; } // 只许十二件的那盏：车上满了就替他换掉最不值钱的，不让人手滑多装一件
-  hud() { if (!this.D) return; const c = (this.chip = this.S.hud.chip({ icon: 'star', at: 'tl', cls: '.jb.lp' })); const i = c.el.firstElementChild; i.innerHTML = lampSvg(this.lamp); if (i.style) i.style.cssText = 'width:32px;height:40px;margin:-6px 0 -6px -4px'; /* 图标换成这盏灯，比小章高一截 */ c.el.title = this.D.name; this._show(); }
+  hud() { if (!this.D) return; const c = (this.chip = this.S.hud.chip({ icon: 'star', at: 'tl', cls: '.jb' })); const i = c.el.firstElementChild; i.innerHTML = lampSvg(this.lamp); if (i.style) i.style.cssText = 'width:32px;height:40px;margin:-6px 0 -6px -4px'; /* 图标换成这盏灯，比小章高一截 */ c.el.title = this.D.name; this._show(); }
   start() { if (!this.D) return; this.S.ui.toast(`${this.D.name}${L('：', ': ')}${lampText(this.lamp, this.dim)}`, 'gold', 4200); this.kick('stamp'); }
   kick(n) { this.chip?.kick(n); }
   update(dt) { if (this.S.phase !== 'play') return; this.C.tick(dt); if ((this.wait -= dt) <= 0) { this.wait = .2; this._show(); } }

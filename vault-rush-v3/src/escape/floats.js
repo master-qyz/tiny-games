@@ -29,8 +29,11 @@ export class Floats {
   _drop(R, i) { R[i].el.remove(); R.splice(i, 1); }
   /** 这一列空了再冒的时候才挪位置：字冒出来以后就停在那儿，好读 */
   _place(i) {
+    if (this.g.over) { const { w, h: H } = this.g.engine; this.col[i].style.left = (this.x[i] = Math.round(w / 2)) + 'px'; this.col[i].style.bottom = Math.round(H * 0.25 - (i ? 0 : 38)) + 'px'; this.w = w; for (const r of this.rows[i]) this._nudge(r); return; } // 结局的大横幅占着上半边：飘字挪到它底下正中
     const g = this.g, p = g.vanAt(), W = g.engine.w, wide = W > 700, el = this.col[i], low = g.engine.h < 480;
     el.style.left = (this.x[i] = Math.round(clamp(p.x + (i ? 1 : -1) * (low ? 190 : wide ? 165 : 84), 62, W - 62))) + 'px'; el.style.bottom = Math.round(Math.max(60, g.engine.h - p.y - (low ? 6 : 30))) + 'px'; this.w = W; for (const r of this.rows[i]) this._nudge(r);
   }
-  update(dt) { this.t += dt; if (this.w && this.w !== this.g.engine.w) for (const i of [0, 1]) if (this.rows[i].length) this._place(i); /* 手机转了个方向 */ for (const R of this.rows) for (let i = R.length - 1; i >= 0; i--) { const a = this.t - R[i].t; if (a > K.life) this._drop(R, i); else if (a > K.life - 0.25 && !R[i].out) { R[i].out = true; R[i].el.classList.add('out'); } else if (a < 0.1 && R[i].out) { R[i].out = false; R[i].el.classList.remove('out'); } } }
+  /** 结局定了：还亮着的几句重新摆一次 */
+  settle() { for (const i of [0, 1]) if (this.rows[i].length) this._place(i); }
+  update(dt) { this.t += dt; if (this.w && this.w !== this.g.engine.w) this.settle(); /* 手机转了个方向 */ for (const R of this.rows) for (let i = R.length - 1; i >= 0; i--) { const a = this.t - R[i].t; if (a > K.life) this._drop(R, i); else if (a > K.life - 0.25 && !R[i].out) { R[i].out = true; R[i].el.classList.add('out'); } else if (a < 0.1 && R[i].out) { R[i].out = false; R[i].el.classList.remove('out'); } } }
 }

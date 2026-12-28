@@ -1,7 +1,7 @@
 // 撤离追车：场景搭建与流程。逻辑全部在 (s, x, y) 路面坐标里推进，渲染时再映射到世界。
 import * as THREE from 'three';
 import { disposeTree } from '../core/engine.js';
-import { clamp, damp, makeRng, money } from '../core/util.js';
+import { clamp, damp, lerp, makeRng, money } from '../core/util.js';
 import { Mult } from '../core/mult.js';
 import { keyed } from '../core/keys.js';
 import { L, plural } from '../i18n.js';
@@ -299,7 +299,7 @@ export class EscapeScene {
     if (this.guard) return;
     const soft = van.inv > 0 ? 0.3 : 1; // 刚被撞过：短暂减伤，避免连环车祸一下带走
     van.inv = Math.max(van.inv, heavy ? 1.5 : 0.7);
-    van.hp -= this._hurt(dmg * this.hurtK * soft * this.harsh * (this.soft[what] ?? 1) * (this.t < ESCAPE.first + INTRO ? ESCAPE.firstK : 1), what, v, side, o);
+    van.hp -= this._hurt(dmg * this.hurtK * soft * this.harsh * (this.soft[what] ?? 1) * lerp(ESCAPE.firstK, 1, clamp((this.t - ESCAPE.first - INTRO) / ESCAPE.firstOut, 0, 1)), what, v, side, o);
     if (dmg > 3) { this.count.hits++; this.hud.hurt(heavy); this.traffic.combo = 0; this.cam.punch(heavy ? -5 : -2); }
     if (loss > 0) this.loseCargo(loss * this.hurtK * soft, null, side);
     if (van.hp <= 0) { van.hp = 0; this.lose('wreck'); }
@@ -390,14 +390,14 @@ export class EscapeScene {
   // ---------- 结局 ----------
   win(title, sub, orbit = { r: 9.5, a0: 0.8, w: -0.16, y: 2.4, ty: 2.4 }) {
     if (this.over) return;
-    this.over = 'win'; this.outT = 0; this.run.escaped = true; this.run.armorLeft = clamp(this.van.hp / this.van.maxHp, 0, 1); this.say.end(); this.hud.end(); this.input.setLayout(null);
+    this.over = 'win'; this.outT = 0; this.run.escaped = true; this.run.armorLeft = clamp(this.van.hp / this.van.maxHp, 0, 1); this.say.end(); this.hud.end(); this.pops.settle(); this.input.setLayout(null);
     this.ui.banner(title, sub, 'good', 2400); this.audio.play('win'); this.orbit = orbit; this.orbitAt = orbit.wait ? 0.7 : 0.12; this.mods.call('win');
   }
   /** kind: wreck 车毁 | box 被逼停 | train 撞火车 | water 落水 */
   lose(kind) {
     if (this.over) return;
     if ((kind === 'wreck' || kind === 'box') && this.mods.first('dying', kind)) { this.van.hp = Math.max(1, this.van.hp); this.police.bust = 0; return; } // 有东西替它挡了（撞上火车、掉进河里救不回来，不问）
-    this.over = 'lose'; this.outT = 0; this.loseKind = kind; this.run.escaped = false; this.run.armorLeft = 0; this.say.end(); this.hud.end(); this.input.setLayout(null);
+    this.over = 'lose'; this.outT = 0; this.loseKind = kind; this.run.escaped = false; this.run.armorLeft = 0; this.say.end(); this.hud.end(); this.pops.settle(); this.input.setLayout(null);
     const T = {
       wreck: [L('车报废了', 'Van wrecked'), L('警察围了上来', 'The cops close in')], box: [L('被逼停了', 'Boxed in'), L('双手抱头，慢慢下车', 'Hands up, out of the van')],
       train: [L('撞上火车', 'Hit by the train'), L('差一点点就过去了', 'So close')], water: [L('掉进河里', 'In the river'), this.bare ? L('水有点凉', 'Cold, too') : L('赃款随水漂走', 'There goes the loot')],

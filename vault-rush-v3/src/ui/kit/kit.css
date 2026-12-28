@@ -39,7 +39,7 @@
 /* 有的东西：按颜色排，左边一道是哪一派 */
 .kp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 8px; }
 .kp-tile { position: relative; display: grid; grid-template-rows: 34px 1fr; justify-items: center; align-items: center; gap: 2px; min-height: 76px; padding: 7px 6px 6px 10px; border-radius: 10px; background: linear-gradient(90deg, var(--hue) 5px, transparent 5px), linear-gradient(#fffdf6, #f9edcf); box-shadow: 0 0 0 1px rgba(74, 42, 20, .12), var(--sh-1); overflow: hidden; transition: filter var(--t2); }
-.kp-tile > .ic { width: 33px; height: 33px; } .kp-tile > span:not(.ic) { font-size: var(--fs-1); font-weight: 700; line-height: 1.12; text-align: center; } .kp-tile em { position: absolute; left: 9px; top: 5px; font: 700 13px/1 var(--body); color: var(--hue); } .kp-tile em .ic { width: 17px; height: 17px; }
+.kp-tile > .ic { width: 33px; height: 33px; } .kp-tile > span:not(.ic) { font-size: var(--fs-1); font-weight: 700; line-height: 1.12; text-align: center; } .kp-tile em { position: absolute; left: 9px; top: 5px; font: 700 13px/1 var(--body); color: var(--hue); } .kp-tile em .ic { width: 17px; height: 17px; } .kp-tile em:lang(en) { width: 27px; font-size: 11px; line-height: .95; }
 .kp-tile .dots { position: absolute; right: 6px; top: 7px; display: flex; gap: 3px; } .dots i { width: 8px; height: 8px; border-radius: 2px; background: rgba(74, 42, 20, .3); }
 .kp-tile[aria-pressed=true] { background: linear-gradient(90deg, var(--hue) 5px, transparent 5px), linear-gradient(#ffe9ae, #ffd673); box-shadow: 0 0 0 2px var(--gold-d), var(--sh-1); } .kp-tile[aria-pressed=true] .dots i { background: var(--hue); } .kp-tile.sit { background: linear-gradient(90deg, #2b6b5a 5px, transparent 5px), linear-gradient(#e7f0e3, #c6dccb); box-shadow: 0 0 0 2px #2b6b5a, var(--sh-1); }
 @media (hover: hover) { .kp-tile:hover, .kp-slot:hover, .kp-ib:hover { filter: brightness(1.04); } }
@@ -85,4 +85,4 @@
 @media (prefers-reduced-motion: reduce) { .kp *, .p3 * { animation: none !important; transition: none !important; } }
 
 /* 今晚带不了的盖灰；贴在右边的小图标：这件正好对上哪一关 */
-.kp-tile.off, .kp-slot.off { filter: grayscale(.9); opacity: .55; } .kp-tag { position: absolute; right: 0; top: 24px; width: 27px; height: 26px; display: grid; place-items: center; border-radius: 9px 0 0 9px; background: var(--teal-2); color: #fdf6e3; --i2: var(--gold); } .kp-tag .ic { width: 19px; height: 19px; --i2: var(--gold); }
+.kp-tile.off, .kp-slot.off { filter: grayscale(.9); opacity: .55; } .kp-tag { position: absolute; right: 0; top: 18px; width: 26px; height: 23px; display: grid; place-items: center; border-radius: 9px 0 0 9px; background: var(--teal-2); color: #fdf6e3; --i2: var(--gold); } .kp-tag .ic { width: 19px; height: 19px; --i2: var(--gold); }

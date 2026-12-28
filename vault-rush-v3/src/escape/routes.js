@@ -49,7 +49,7 @@ export const ROUTES = {
 export const routeOf = (route) => ROUTES[route.plan] || ROUTES[route.key];
 
 /** 终局段长度（真实米数），含冲线前的全部演出 */
-export const FINALE_LEN = { none: 320, train: 560, bridge: 640 };
+export const FINALE_LEN = { none: 320, train: 560, bridge: 640, home: 320 };
 
 /** 各种路段里警察有多凶（0 = 不来） */
 export const SECTION = { start: 0, traffic: 0.35, chase: 1, works: 0.5, stalls: 0.5, rocks: 0.4, block: 0.6, heli: 0.55, narrow: 0.7, rush: 1.25, finale: 0.8 };

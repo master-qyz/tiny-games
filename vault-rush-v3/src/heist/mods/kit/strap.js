@@ -20,9 +20,9 @@ export default class Strap {
 
   // ---------------------------------------------------------------- 捆
   _ok(type) { const D = LOOT[type]; return !!D && !D.free && (type === 'coin' || D.carry === 'art' || (D.carry === 'bag' && type !== 'cash' && type !== 'brick' && type !== 'token')); }
-  /** 够得着的能捆的东西：面前那件优先，没有就找脚边最近的 */
+  /** 够得着的能捆的东西：面前那件优先，没有就找脚边最近的。t.shut = 外头还扣着玻璃罩，拿不出来 */
   _find(t) {
-    const S = this.S, p = S.player.pos; if (t?.art && !t.art.taken) return { type: 'painting', art: t.art }; if (t?.trophy && !t.trophy.taken) return { type: 'trophy', prize: t.trophy };
+    const S = this.S, p = S.player.pos; if (t?.art && !t.art.taken) return { type: 'painting', art: t.art }; if (t?.trophy && !t.trophy.taken && !t.shut) return { type: 'trophy', prize: t.trophy };
     const l = t?.loose && t.L && !t.L.gone && this._ok(t.L.type) ? t.L : S.items.nearest(p.x, p.z, REACH, (q) => this._ok(q.type)); return l ? { type: l.type, l } : null;
   }
   hold(t) {

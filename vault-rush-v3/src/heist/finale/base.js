@@ -111,7 +111,7 @@ export default class FinaleAct {
   _mark() { const m = new THREE.MeshBasicMaterial({ color: '#ffc23d' }), c = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.6, 4), m); c.rotation.x = Math.PI; c.visible = false; c.userData.solo = true; this.mark = c; this.S.scene.add(c); this.S.warm.push(c); }
   hud() { if (this.still) return; const e = this.S.hud.e; for (const k of ['right', 'load']) if (e[k]) e[k].style.display = 'none'; } // 今晚不搬货：总价和车厢都不用看
   start() {
-    const S = this.S, A = this; if (!this.still) { let own = null; Object.defineProperty(S.tut, 'goal', { configurable: true, get: () => own || A.goal(), set: (v) => { own = v; } }); S.bus.emit('zero:act', { n: this.act }); this.card(); }
+    const S = this.S, A = this; if (!this.still) { let own = null; Object.defineProperty(S.tut, 'goal', { configurable: true, get: () => own || A.goal(), set: (v) => { own = v; } }); const H = S.hud, edge = H._edge.bind(H); H._edge = (el, ...a) => { if (el === H.e.arrow) el.hidden = true; else edge(el, ...a); }; /* 手里抱着钥匙、金砖时别指面包车：这两幕只往前走 */ S.bus.emit('zero:act', { n: this.act }); this.card(); }
     for (const o of this.all) o.start?.();
   }
   /** 上面那张步骤卡：第几关、叫什么、眼下最快的过法一句话 */

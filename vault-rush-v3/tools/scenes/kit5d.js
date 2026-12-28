@@ -1,6 +1,6 @@
 // 人派和夜总会最糟的一刻。
 //   kit.crew  和 scenes/kit4c.js 同一家同一个站位：哨子刚吹响，白圈正传出去，三个伙计都系着绿头带往这边跑。减 kit.base（一样两个伙计）；一单道具的上限多 14 次绘制、4.5 万三角
-//   road.crew 车窗探出两个半身，后面有警车，刚扔出去一只拖鞋；road.driver 是车神在驾驶座。都减 road.central
+//   road.crew 车窗探出两个半身，后面有警车，刚扔出去一只拖鞋；road.driver 是车神在驾驶座。都减 road.alone：同一段路、同一辆贴上来的警车，只是没亮“一条心”
 //   street.club 四档街：夜总会三级、茶桌、扇子舞音响都在，红毯上有人跳。和 street.4 比
 const peak = async ({ kit }) => {
   const V = __vr; V.finishHeist = V.finishEscape = () => {}; await V.debug.start({ place: 'central', tier: 1, ch: 7, gear: 'max', kit, plan: { cells: 5 }, seed: 5 }); V.fast(4); const S = V.cur, P = S.player, X = S.grid.X(7), Z = S.grid.Z(10), key = (k) => { V.input.bot = { move: { x: 0, y: 0 }, [k]: true }; V.step(1 / 30); V.input.bot = null; };
@@ -8,7 +8,7 @@ const peak = async ({ kit }) => {
 };
 const road = async ({ kit, secs }) => {
   const V = __vr; V.finishHeist = V.finishEscape = () => {}; await V.go('escape', { run: V.fakeRun('central', { ch: 7, gear: 'max', seed: 5, tier: 3, kit, plan: { cells: 5 } }) }); const steer = () => { const c = V.cur, v = c.van; v.hp = v.maxHp; const o = c.track.at(v.s); V.input.bot = { move: { x: Math.max(-1, Math.min(1, -v.x * .3 - (o.k * v.v * v.v * .2) / 11)), y: 0 } }; };
-  V.fast(secs, steer); const m = V.cur.mods.list.find((q) => q.id === 'road/united'); if (m) { const n = m.n.thrown; V.fast(12, () => { steer(); const p = V.cur.police.list.find((q) => q.mode !== 'wreck'); if (p) { p.s = V.cur.van.s - 12; p.x = V.cur.van.x; } return m.n.thrown > n; }); V.fast(.25, steer); } V.input.bot = null;
+  V.fast(secs, steer); const m = V.cur.mods.list.find((q) => q.id === 'road/united'), n = m?.n.thrown; V.fast(m ? 12 : 4, () => { steer(); const p = V.cur.police.list.find((q) => q.mode !== 'wreck'); if (p) { p.s = V.cur.van.s - 12; p.x = V.cur.van.x; } return !!m && m.n.thrown > n; }); V.fast(.25, steer); V.input.bot = null;
 };
 const street = async ({ shot, lv = 3, tier = 4, build = [], visit = 48, at: spots = 0, bare = false }) => { // 直接搭街，写法同 scenes/street.js
   const V = __vr, E = V.engine, at = (p) => import(/* @vite-ignore */ p), THREE = (await at('/src/street/kit.js')).THREE;
@@ -22,6 +22,6 @@ const street = async ({ shot, lv = 3, tier = 4, build = [], visit = 48, at: spot
 };
 export default [
   { id: 'kit.crew', kind: 'peak', run: peak, arg: { kit: 'whistle,rabbit,bear,raccoon' } },
-  { id: 'road.crew', kind: 'escape', run: road, arg: { kit: 'bear,raccoon,hacker', secs: 14 } }, { id: 'road.driver', kind: 'escape', run: road, arg: { kit: 'bear,raccoon,driver', secs: 14 } },
+  { id: 'road.alone', kind: 'escape', run: road, arg: { kit: 'bear', secs: 14 } }, { id: 'road.crew', kind: 'escape', run: road, arg: { kit: 'bear,raccoon,hacker', secs: 14 } }, { id: 'road.driver', kind: 'escape', run: road, arg: { kit: 'bear,raccoon,driver', secs: 14 } },
   { id: 'street.club', kind: 'street', run: street, arg: { shot: 'club' } }, { id: 'street.tea', kind: 'street', run: street, arg: { shot: 'over' } },
 ];

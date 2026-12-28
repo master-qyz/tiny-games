@@ -1,7 +1,7 @@
 // 老街总装：照着“计划”把地面、八家店、摆设、猫座、街口、远楼、大厦、车一块块搭起来；换哪一块就只换哪一块，着色器一个都不新编。
 // 店和摆设的样子在 street/shops/<店 id>.js、street/decor/<摆设 id>.js，各默认导出一份，放进来就登记。
 // 店：{ id, build(c, lv, { wreck, step, visit }), glow(lv), movers(lv, { visit }), look(lv, visit)? 同一级里跟着回街次数变的样子 }，局部坐标：店面在 z = 0 朝 +Z
-// 摆设：{ id, build(c, at, { skip }), glow(at), movers(at), h 多高, ry [每个位置的朝向], world 用世界坐标, air 不占地, picks(at) → [[x, z, 半径, 底, 顶]], spot(at)? 挂在半空的，人该看着地上哪一点 }，原点在它第一个圆的圆心
+// 摆设：{ id, build(c, at, { skip }), glow(at), movers(at), h 多高, ry [每个位置的朝向], world 用世界坐标, air 不占地, picks(at) → [[x, z, 半径, 底, 顶]], spot(at)? 挂在半空的，人该看着地上哪一点, follow(box)? 会走的摆设，自己挪点得到的那只盒子 }，原点在它第一个圆的圆心
 import * as THREE from 'three';
 import { cityMat } from '../art/buildings.js';
 import { catMat } from '../art/goldcat.js';
@@ -36,7 +36,7 @@ export function planOf(d) {
   const { street: st, story, relics } = d, c = cat(d), home = relics.home, site = (k, id) => st.build.find((b) => b.k === k && b.id === id), shops = {}, plaza = {};
   for (const id of SHOP_IDS) { const lv = st.shops[id] || 0; shops[id] = { lv, wreck: !!site('shop', id), step: lv < 3 && !!home[SHOPS[id].relic] }; }
   for (const id in st.plaza) if (PLAZA[id] && !FIXED[id]?.later) plaza[id] = { at: st.plaza[id].at || 0, wreck: false }; for (const b of st.build) if (b.k === 'plaza' && !plaza[b.id]) plaza[b.id] = { at: b.at || 0, wreck: true };
-  return { tier: st.tier, ch: story.ch, visit: st.visit, home, shops, plaza, cat: { kind: c.home ? 'gold' : c.box ? 'box' : 'none', parts: c.parts, fake: !!story.got.whisker && !c.home }, tower: PART_IDS.filter((id) => story.got[id]).length, war: Object.keys(story.got).length > 0, lamps: !!story.ended, lit: Object.keys(d.lamps || {}), news: st.news?.at(-1) || null, van: { levels: vanLevels({ d }), name: d.kit.sets[d.kit.cur]?.name || '' } };
+  return { tier: st.tier, ch: story.ch, visit: st.visit, home, shops, plaza, cat: { kind: c.home ? 'gold' : c.box ? 'box' : 'none', parts: c.parts, fake: !!(story.seen.fakecat || story.got.whisker) && !c.home }, tower: PART_IDS.filter((id) => story.got[id]).length, war: Object.keys(story.got).length > 0, lamps: !!story.ended, lit: Object.keys(d.lamps || {}), news: st.news?.at(-1) || null, van: { levels: vanLevels({ d }), name: d.kit.sets[d.kit.cur]?.name || '' } };
 }
 /** 世界坐标 → 某家店的局部坐标 */
 const inShop = (id, x, z) => { const [a, b, r] = SHOP_AT[id].at, c = Math.cos(r), s = Math.sin(r), X = x - a, Z = z - b; return [X * c - Z * s, X * s + Z * c]; };
@@ -70,7 +70,7 @@ export class Town {
     const A = DECOR_ART[id], P = SPOTS[id], F = FIXED[id]; if (P && !P[at]) at = 0; const D0 = discs(id, at), own = A && !wreck, o = own && A.world ? [0, 0, 0] : F ? F.at : D0[0] ? [D0[0][0], D0[0][1], own ? A.ry?.[at] || 0 : 0] : [0, 0, 0], c = this._grp(id, { lv: 3, wreck });
     if (own) A.build(c, at, { skip }); else for (const [x, z, r] of D0) c.at({ x: x - o[0], z: z - o[1] }, () => (wreck ? plotGeo(c, r) : shrouded(c, 0, 0, .2, [r, r * .9, r]))); // 还没有模型的先盖着蓝布
     const ch = new Chunk(tag, c, { at: o, glow: own ? A.glow?.(at) : [], movers: own ? A.movers?.(at) : [], kind: 'plaza', lv: 1 }), h = A?.h || 1.6; ch.plaza = id; ch.at = at; ch.flat = !!(A?.world && own); ch.key = [at, +wreck].join();
-    ch.picks = (own && A.picks ? A.picks(at) : D0.map(([x, z, r]) => [x, z, r, 0, h])).map(([x, z, r, a, b]) => ({ type: 'plaza', id, box: new THREE.Box3(new THREE.Vector3(x - r, a, z - r), new THREE.Vector3(x + r, b, z + r)) })); return ch;
+    ch.picks = (own && A.picks ? A.picks(at) : D0.map(([x, z, r]) => [x, z, r, 0, h])).map(([x, z, r, a, b]) => ({ type: 'plaza', id, box: new THREE.Box3(new THREE.Vector3(x - r, a, z - r), new THREE.Vector3(x + r, b, z + r)) })); if (own && ch.picks[0]) A.follow?.(ch.picks[0].box); return ch; // follow：会走的摆设自己挪那只盒子
   }
   /** 一步搭一块，每步让出一帧：for (const k of town.build(plan)) … ；搭完街就能画了 */
   *build(plan) {
