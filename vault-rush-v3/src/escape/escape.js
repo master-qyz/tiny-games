@@ -5,7 +5,7 @@ import { clamp, damp, makeRng, money } from '../core/util.js';
 import { Mult } from '../core/mult.js';
 import { keyed } from '../core/keys.js';
 import { L, plural } from '../i18n.js';
-import { ESCAPE, ROAD, ROADLEN, WIND } from '../data/tune.js';
+import { ESCAPE, FLOAT, ROAD, ROADLEN, WIND } from '../data/tune.js';
 import { LOOT } from '../data/loot.js';
 import { grossOf } from '../game/settle.js';
 import { install } from './modlist.js';
@@ -43,6 +43,8 @@ import { Storm } from './storm.js';
 import { Van } from './van.js';
 import { Cam } from './cam.js';
 import { Hud } from './hud.js';
+import { Say } from './say.js';
+import { Floats } from './floats.js';
 import { makeFinale } from './finale.js';
 import { makeBackdrop } from './backdrop.js';
 import { Mirror } from './mirror.js';
@@ -74,11 +76,13 @@ export class EscapeScene {
     this.t = 0; this.over = null; this.loseKind = null; this.extraCops = 0; this.slowT = 0; this.slowK = 1; this.pressure = 0;
     // 从没成功撤离过的人有一层保护：受伤减半、只有一辆警车能贴身、教学播完才开始侧撞。第二单起一视同仁
     this.rookie = run.rank === 0 && !this.state.d.stat.wins; this.ease = this.rookie ? ESCAPE.ease : 1; this.idle = 0;
+    this.told = this.ramTold = false; this.say = new Say(this); { const at = (l) => (run.rank || P.act || P.mini ? 1 : l[Math.min(this.state.d.stat.wins || 0, l.length - 1)]), F = ESCAPE.fresh, road = at(F.road); this.soft = { car: road, cross: road, cop: at(F.cop) }; } // 头几单撞民车、挨警车没那么疼
     this.scrape = this.scrT = this.scufT = 0; this.sir = 0; this.kick = { s: 0, x: 0, y: 0, r: 0, vs: 0, vx: 0, vy: 0, vr: 0 }; this.lastSlow = -9; this.rams = 0; this.heliDone = this.rained = false;
     this.throwCd = 0; this.throwMax = 3; this.sprint = false; this.noSpawn = true; this.noWalls = false; this.guard = false; this.launchK = null; this.camFloor = 0;
     this.finished = false; this.inTunnel = false; this.tunnelK = 0;
     this.gross = grossOf(run); this.bare = P.act === 3 || this.gross < 1; this.gross = Math.max(1, this.gross); // bare：车上没有会掉的钱（第三幕、借拖车、空车），撒钱不扣、撞了不掉
-    run.lost = 0; run.nearMiss = 0; run.nearCash = 0; run.wrecks = 0; run.jumped = run.beatTrain = run.escaped = false; run.armorLeft = 1;
+    run.lost = 0; run.nearMiss = 0; run.nearCash = 0; run.stunts = 0; run.stuntCash = 0; // nearCash 是两样的总数，其中特技占 stuntCash
+    run.wrecks = 0; run.jumped = run.beatTrain = run.escaped = false; run.armorLeft = 1;
     this.count = { hits: 0, rams: 0, throws: 0 }; this._H = { what: '', v: 0, side: 0, o: null };
     // 插件（口袋的路上本事、突发、大活）。lead：警察早到几秒，负数 = 晚到
     this.mult = new Mult(); this.lead = run.kit.has.horn ? ROAD.horn.lead : 0; install(this, this.debug);
@@ -130,7 +134,7 @@ export class EscapeScene {
     Object.assign(this.van, { s: 14, x: alley ? -R.half - 7 : -R.half + 2.2, v: this.van.top0 * (alley ? 0.3 : 0.2), vx: alley ? 14 : 5, yaw: alley ? 1.2 : 0.55 });
     this.noWalls = alley; this.cam = new Cam(this);
     this.input.setLayout('escape', { throw: [L('氮气', 'Nitro'), 'nitro'] });
-    this.hud = new Hud(this); this.mods.call('hud', this.hud.el); this.relabel();
+    this.hud = new Hud(this); this.pops = new Floats(this, this.hud.el); this.mods.call('hud', this.hud.el); this.relabel();
     this.mirror = new Mirror(this, this.hud.mirror); this.road.onMesh = Mirror.show; this.props.onPool = (n, p) => { if (BEHIND.test(n)) p.shown.forEach(Mirror.show); };
     for (const o of [this.sky, this.fx.parts.object, this.fx.sk, this.storm.bills.mesh, ...this.road.meshes, ...this.backdrop.meshes, ...[this.fx.red, this.fx.blue, this.fx.blobs, ...this.crowd.pools, ...this.dyn.map.values()].flatMap((p) => p.meshes), ]) if (o.name !== 'wiper') Mirror.show(o); // 雨刷在后视镜里不到一个像素，省一次绘制
     for (const [n, p] of this.props.pools) this.props.onPool(n, p);
@@ -207,7 +211,7 @@ export class EscapeScene {
     this.throwCd = Math.max(0, this.throwCd - dt);
     this.plan.update();
     this._helicopter(dt);
-    if (this.wind.lv && !this.told && this.t > 1.9) { this.told = true; this.hud.gust(this.wind); } this.beats.update(dt); this.big?.update(dt); this.obs.update(dt); this.traffic.update(dt); this.police.update(dt); this.mods.call('update', dt, raw); this.bodies.update(dt); this.fin.update(dt); this.crowd.update(dt);
+    if (this.wind.lv && !this.told && this.t > 1.9) { this.told = true; const w = this.wind; this.say.note(L(`风声 ${w.lv} 级：${w.tip}`, `Heat ${w.lv}: ${w.tip}`)); } this.beats.update(dt); this.big?.update(dt); this.obs.update(dt); this.traffic.update(dt); this.police.update(dt); this.mods.call('update', dt, raw); this.bodies.update(dt); this.fin.update(dt); this.crowd.update(dt);
     // 大家都动完了：把压在一起的分开、结算撞击，再照最终位置画出来
     this.solid.resolve(dt); this.storm.update(dt); van.pose(dt); this.obs.draw(); this.traffic.draw(); this.police.draw(dt); this.storm.ghosts(dt);
     // 压迫感：贴身警车数量与距离，驱动镜头、音乐
@@ -219,7 +223,7 @@ export class EscapeScene {
     this.track.pos(van.s + (this.engine.tier > 1 ? 24 : 12), 0, 0, _p); this.light.follow(_p.x, _p.z, _p.y); this.light.air.base(_p.y);
     this._surface(); this.amb?.update(dt); this.rf?.aim(); this.sky.position.copy(this.camera.position); this.backdrop.update(dt, this); this.mirror.update(raw);
     this._sound(dt);
-    this.hud.update(raw); this._tipTick(dt);
+    this.say.update(); this.pops.update(dt); this.hud.update(raw); this._tipTick(dt);
   }
   _helicopter(dt) {
     const r = this.plan.heliRange, s = this.van.s;
@@ -261,16 +265,16 @@ export class EscapeScene {
     this.throwMax = this.sprint ? 0.9 : 3; this.throwCd = this.throwMax; this.count.throws++; this.threw = true;
     if (amt) { this.run.lost += amt; van.setRemain(this.remain); this.hud.lose(); }
     const n = this.police.cashStun(), folk = this.storm.burst(n); // 规则只有上面这几行和 cashStun；storm 里全是画面和声音
-    if (amt >= 1) this.ui.floatAt(this.track.pos(van.s - 1, van.x, 2.6 + van.h, _p), this.camera, '-' + money(amt), 'bad', 0.95);
+    if (amt >= 1) this._minus(amt, null, 0.95);
     if (n) this.floatVan(folk > 2 ? L(`人群堵住 ${n} 辆警车`, `Crowd stopped ${plural(n, 'cop car')}`) : L(`钞票糊住 ${n} 辆警车`, `Cash blinded ${plural(n, 'cop car')}`), 'good', 1);
     if (this.sprint) { van.speedMul = Math.min(1.3, van.speedMul + 0.045); van.v += 1.6; this.floatVan(L('车轻了，更快！', 'Lighter! Faster!'), 'good', 1); }
     if (this.police.bust > 0) this.police.bust = Math.max(0, this.police.bust - 0.4);
     this.mods.call('threw', van.s, van.x);
   }
   // ---------- 事件 ----------
-  /** 屏幕上方预警。dir: left|right|up */
-  warn(text, dir = 'up', secs = 2) { if (this.over) return; this.hud.warn(text, dir, secs); this.audio.play('tick', { vol: 0.7, rate: 1.2 }); }
-  ramWarn(side) { this.hud.ram(side); this.beats.mark('ram'); this.rams = (this.rams || 0) + 1; if (this.rams === 1) this._tip([side > 0 ? L('警车要撞过来了！往右打方向撞回去', 'Cop on the right! Steer into it') : L('警车要撞过来了！往左打方向撞回去', 'Cop on the left! Steer into it')], 2.6); }
+  /** 屏幕上方预警。dir 往哪边打方向：left|right|up；eta 几秒后碰面。同一时间只亮一块，谁先撞上谁先说（say.js）；终局有自己的计时牌，别的先不说了 */
+  warn(text, dir = 'up', secs = 2, eta) { if (this.over || this.fin.on) return; const n = this.say.n; this.say.sign(text, dir, secs, eta); if (this.say.n > n) this.audio.play('tick', { vol: 0.7, rate: 1.2 }); }
+  ramWarn(side) { this.hud.ram(side); this.beats.mark('ram'); this.rams = (this.rams || 0) + 1; if (!this.ramTold && this.say.clear) { this.ramTold = true; this.warn(side > 0 ? L('警车要撞过来，往右顶', 'Cop on the right! Steer into it') : L('警车要撞过来，往左顶', 'Cop on the left! Steer into it'), side > 0 ? 'right' : 'left', 1.8, 1.6); } }
   /** 受伤与掉货倍率。保护只给在开车的人：几秒不碰操作就按原伤害算 */
   get hurtK() { return this.run.stats.hitMult * (this.idle > 4 ? 1 : this.ease); }
   /** 这一下最后扣多少车况：倍率、插件都过一遍。what 见 mods.js 的 hurt */
@@ -278,12 +282,12 @@ export class EscapeScene {
   /** 可以开始侧撞了：首次撤离要等教学提示播完 */
   get ramOK() { return !this.rookie || (!this.tipQ.length && !this.tipNow && this.t > 9) || this.t > 24; }
   slow(k, secs) { this.slowK = k; this.slowT = Math.max(this.slowT, secs); this.game.timeScale = k; }
-  /** 车顶飘字。短时间内多条会错开排，坏消息在左、好消息在右，互不遮挡 */
-  floatVan(text, kind, size = 1) {
-    const p = this.engine.project(this.track.pos(this.van.s, this.van.x, 2.7 + this.van.h, _p), this.camera, (this._fp ||= {})), row = (this._fl ||= [0, 0]), i = kind === 'bad' ? 0 : 1;
-    const wide = this.engine.w > 700, now = this.t; if (now - (this._ft?.[i] ?? -9) > 0.55) row[i] = 0; (this._ft ||= [-9, -9])[i] = now;
-    this.ui.float(clamp(p.x + (i ? 1 : -1) * (wide ? 150 : 74), 90, this.engine.w - 90), p.y + 20 - row[i] * 32, text, kind, size * (wide ? 1 : 0.85)); row[i] = (row[i] + 1) % 4;
-  }
+  /** 车顶飘字：坏消息在左、好消息在右，一行压一行往上排（floats.js） */
+  floatVan(text, kind, size = 1, o = null) { this.pops.say(text, kind, size, o); }
+  /** 掉了多少钱：半秒里的几笔合成一个数 */
+  _minus(amt, label, size) { this.pops.say((label ? label + ' ' : '') + '-' + money(amt), 'bad', size, label ? { key: 'lost ' + label, n: amt, fmt: (n) => `${label} -${money(n)}` } : { key: 'lost', n: amt, join: FLOAT.join, fmt: (n) => '-' + money(n) }); }
+  /** 面包车头顶在屏幕上的位置 */
+  vanAt() { return this.engine.project(this.track.pos(this.van.s, this.van.x, 2.7 + this.van.h, _p), this.camera, (this._fp ||= {})); }
 
   /** 统一的受撞入口。what 撞了什么、v 撞得多快、o 撞上的那件，都只给插件看 */
   crash({ dmg = 0, loss = 0, shake = 0.4, at, n, side = 1, heavy = false, light = false, what = 'hit', v = this.van.v, o = null }) {
@@ -295,7 +299,7 @@ export class EscapeScene {
     if (this.guard) return;
     const soft = van.inv > 0 ? 0.3 : 1; // 刚被撞过：短暂减伤，避免连环车祸一下带走
     van.inv = Math.max(van.inv, heavy ? 1.5 : 0.7);
-    van.hp -= this._hurt(dmg * this.hurtK * soft * this.harsh, what, v, side, o);
+    van.hp -= this._hurt(dmg * this.hurtK * soft * this.harsh * (this.soft[what] ?? 1) * (this.t < ESCAPE.first + INTRO ? ESCAPE.firstK : 1), what, v, side, o);
     if (dmg > 3) { this.count.hits++; this.hud.hurt(heavy); this.traffic.combo = 0; this.cam.punch(heavy ? -5 : -2); }
     if (loss > 0) this.loseCargo(loss * this.hurtK * soft, null, side);
     if (van.hp <= 0) { van.hp = 0; this.lose('wreck'); }
@@ -324,7 +328,7 @@ export class EscapeScene {
     const n = clamp(Math.round(frac * 260), 3, 14), hasGold = (this.run.count.gold || 0) > 0;
     for (let i = 0; i < n; i++) this.bodies.add(hasGold && i % 3 === 0 ? this.goldP : this.cash, van.s - 1.6, van.x + (Math.random() - 0.5) * 1.4, 1.8 + van.h, { vs: van.v * (0.72 + Math.random() * 0.36), vx: side * -3 + (Math.random() - 0.5) * 11, vy: 5 + Math.random() * 6, spin: 11, life: 2.6, lift: 0.08, bounce: 0.5 }); // 粒子
     this.fx.emit('cash', van.s - 2, van.x, 2 + van.h, n * 2, { drag: 0.62, speed: 6, up: 5, life: 2.2 });
-    this.floatVan((label ? label + ' ' : '') + '-' + money(amt), 'bad', 0.8 + Math.min(0.6, frac * 9));
+    this._minus(amt, label, 0.8 + Math.min(0.5, frac * 9));
     if (frac > 0.008) this.audio.play('drop', { vol: 0.7 });
   }
   wallHit(sd, into) { this.crash({ dmg: (into - 3) * 0.75, loss: into > 6 ? 0.006 : 0, shake: 0.12 + into * 0.03, at: [this.van.s + 1.4, this.van.x + sd * 1.1, 0.8], n: this._wn(sd), side: sd, what: 'wall', v: into }); }
@@ -348,10 +352,10 @@ export class EscapeScene {
   }
   /** 一次擦车值多少钱 */
   get nearPay() { return this.bare ? 0 : this.gross * ESCAPE.near * this.run.stats.nearBonus * this.mult.get('near'); }
-  /** 特技奖金（计入擦车奖金一栏）：k 为"几次擦车"的价值 */
+  /** 特技奖金：k 为"几次擦车"的价值。钱和擦车的一起进 nearCash，另外单记几次、多少钱，小票上才分得开 */
   stunt(text, k, x) {
     if (this.over === 'lose') return; // 车毁后残骸滑过机关不算特技
-    const cash = Math.round(this.nearPay * k); this.run.nearCash += cash;
+    const cash = Math.round(this.nearPay * k); this.run.nearCash += cash; if (cash) { this.run.stunts++; this.run.stuntCash += cash; }
     this.van.nitro = Math.min(this.van.nitroMax, this.van.nitro + 0.05 * k + 0.04);
     this.floatVan(cash ? `${text} +${money(cash)}` : text, 'gold', 1 + Math.min(0.5, k * 0.14)); void x;
   }
@@ -386,14 +390,14 @@ export class EscapeScene {
   // ---------- 结局 ----------
   win(title, sub, orbit = { r: 9.5, a0: 0.8, w: -0.16, y: 2.4, ty: 2.4 }) {
     if (this.over) return;
-    this.over = 'win'; this.outT = 0; this.run.escaped = true; this.run.armorLeft = clamp(this.van.hp / this.van.maxHp, 0, 1); this.hud.end(); this.input.setLayout(null);
+    this.over = 'win'; this.outT = 0; this.run.escaped = true; this.run.armorLeft = clamp(this.van.hp / this.van.maxHp, 0, 1); this.say.end(); this.hud.end(); this.input.setLayout(null);
     this.ui.banner(title, sub, 'good', 2400); this.audio.play('win'); this.orbit = orbit; this.orbitAt = orbit.wait ? 0.7 : 0.12; this.mods.call('win');
   }
   /** kind: wreck 车毁 | box 被逼停 | train 撞火车 | water 落水 */
   lose(kind) {
     if (this.over) return;
     if ((kind === 'wreck' || kind === 'box') && this.mods.first('dying', kind)) { this.van.hp = Math.max(1, this.van.hp); this.police.bust = 0; return; } // 有东西替它挡了（撞上火车、掉进河里救不回来，不问）
-    this.over = 'lose'; this.outT = 0; this.loseKind = kind; this.run.escaped = false; this.run.armorLeft = 0; this.hud.end(); this.input.setLayout(null);
+    this.over = 'lose'; this.outT = 0; this.loseKind = kind; this.run.escaped = false; this.run.armorLeft = 0; this.say.end(); this.hud.end(); this.input.setLayout(null);
     const T = {
       wreck: [L('车报废了', 'Van wrecked'), L('警察围了上来', 'The cops close in')], box: [L('被逼停了', 'Boxed in'), L('双手抱头，慢慢下车', 'Hands up, out of the van')],
       train: [L('撞上火车', 'Hit by the train'), L('差一点点就过去了', 'So close')], water: [L('掉进河里', 'In the river'), this.bare ? L('水有点凉', 'Cold, too') : L('赃款随水漂走', 'There goes the loot')],
@@ -450,17 +454,14 @@ export class EscapeScene {
       [12.3, keyed(L('警车贴太近？按 {action} 撒钱，路人会堵住它们', 'Cops too close? {action} throws cash. The crowd blocks them')), 4],
     ];
   }
-  /** 显示一条提示；临时提示插队时，没播完的教学提示退回队首，稍后重播 */
-  _tip(nodes, secs, teach = false) {
-    if (!teach && this.tipEnd && this.tipNow) this.tipQ.unshift([0, this.tipNow, Math.max(2.2, this.tipEnd - this.t)]);
-    this.tipNow = teach ? nodes : null; this.hud.setTip(nodes); this.tipEnd = this.t + secs;
-  }
+  /** 显示一条教学提示 */
+  _tip(nodes, secs) { this.tipNow = nodes; this.hud.setTip(nodes); this.tipEnd = this.t + secs; }
   _tipTick(dt) {
     if (this.over) return;
-    if (this.tipEnd && this.tipNow && this.hud.busy) this.tipEnd += dt; // 被险情预警盖住的时间不算
+    if (this.tipEnd && this.tipNow && this.say.busy) this.tipEnd += dt; // 被险情预警盖住的时间不算
     if (this.tipEnd && this.t > this.tipEnd) { this.tipEnd = 0; this.tipNow = null; this.hud.setTip(null); }
     if (this.tipEnd) return;
-    const q = this.tipQ[0]; if (q) { if (this.t > q[0] && !this.hud.busy) { this.tipQ.shift(); this._tip(q[1], q[2], true); } } else if (this.teach) { this.teach = false; this.state.d.seen.escape = this.run.no; } // 三条都播完才算学过
+    const q = this.tipQ[0]; if (q) { if (this.t > q[0] && !this.say.busy) { this.tipQ.shift(); this._tip(q[1], q[2]); } } else if (this.teach) { this.teach = false; this.state.d.seen.escape = this.run.no; } // 三条都播完才算学过
   }
 
   /** 结局已定（冲线庆祝 / 被捕镜头）时不该再弹“弃车逃跑” */
@@ -482,6 +483,6 @@ export class EscapeScene {
     this._det(false); this.finished = true; this.mods?.dispose(); this.hud?.dispose(); this.audio.stopLoops?.(); this.game.timeScale = 1;
     if (this.scene) { this.scene.remove(this.camera); for (const c of [...this.camera.children]) { this.camera.remove(c); disposeTree(c); } this.scene.traverse((o) => o.shadow?.dispose()); disposeTree(this.scene); } // 灯光的阴影贴图不归 disposeTree 管
     this.mirror?.dispose(); this.mirror = null; this.rf?.dispose(); this.rf = null;
-    this.hud = this.road = this.props = this.dyn = this.bodies = this.solid = this.bits = this.fx = this.police = this.traffic = this.obs = this.beats = this.big = this.heli = this.crowd = this.storm = this.fin = this.backdrop = this.amb = this.surf = this.light = this.dresser = this.cam = null; this._ft = null; this.orbit = null; this._mus = undefined;
+    this.hud = this.road = this.props = this.dyn = this.bodies = this.solid = this.bits = this.fx = this.police = this.traffic = this.obs = this.beats = this.big = this.heli = this.crowd = this.say = this.pops = this.storm = this.fin = this.backdrop = this.amb = this.surf = this.light = this.dresser = this.cam = null; this.orbit = null; this._mus = undefined;
   }
 }

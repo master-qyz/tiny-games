@@ -35,7 +35,7 @@ export class Finale {
 export class GarageFinale extends Finale {
   constructor(g) {
     super(g);
-    this.sd = g.plan.total - 10;                 // 门的位置
+    this.sd = this.roof = g.plan.total - 10;     // 门的位置；roof 往后都在屋里（雨不下进来）
     this.trig = this.sd - 236;
     this.H = 4.4; this.h = this.H; this.dw = 3.7; // 半门宽
     const w = g.R.half, W = w + 9, LEN = 46, T = g.track;
@@ -86,7 +86,7 @@ export class GarageFinale extends Finale {
   leash(p) { return this.on && this.sd - this.g.van.s < 70 ? this.g.van.s - 8.5 - p.aim * 3 : null; }
   barrier() { return this.passed && !this.torn || this.h < 2.4 ? this.sd - 3.4 : Infinity; }
   _door() { const k = this.h / this.H; this.door.scale.y = Math.max(0.001, 1 - k); this.door.position.y = this.h + (this.H - this.h) / 2; }
-  begin() { super.begin(); const g = this.g; this.dur = (this.sd - g.van.s) / (g.van.top0 * 0.95) / 0.45; g.hud.call(L('车库门正在落下！', 'The door is closing!'), L('再快一点', 'Faster')); g.audio.play('alarm', { vol: 0.5 }); }
+  begin() { super.begin(); const g = this.g; this.dur = (this.sd - g.van.s) / (g.van.top0 * 0.95) / 0.45; g.say.end(); g.say.ribbon(L('车库门正在落下！', 'The door is closing!'), L('再快一点', 'Faster'), { secs: 1.6 }); g.audio.play('alarm', { vol: 0.5 }); }
   hud() { return this.on && !this.passed ? { kind: 'garage', h: clamp(this.h / this.H, 0, 1), need: 2.35 / this.H, dist: Math.max(0, this.sd - this.g.van.s) } : null; }
   update(dt) {
     const g = this.g, van = g.van;
@@ -179,7 +179,7 @@ export class TrainFinale extends Finale {
     super.begin(); const g = this.g;
     this.eta = (this.sc + 3 - g.van.s) / (g.van.top0 * 0.95) - 0.42; // 只靠巡航差一点点，喷一次氮气就够
     this.front = this.eta * this.sp + 2; this.tr.visible = true; g.sprint = true;
-    g.hud.call(L('火车来了！', 'Train!'), L('抢在它前面冲过道口', 'Beat it to the crossing')); g.audio.play('trainhorn');
+    g.say.end(); g.say.ribbon(L('火车来了！', 'Train!'), L('抢在它前面冲过道口', 'Beat it to the crossing'), { secs: 1.6 }); g.audio.play('trainhorn');
   }
   ground(s, x) { return this.up && s >= this.r0 && s <= this.r0 + this.rl && Math.abs(x - this.rx) < this.rw + 0.6 ? (this.rh * (s - this.r0)) / this.rl : 0; }
   pitch(s, x) { return this.ground(s, x) > 0 ? Math.atan(this.rh / this.rl) : 0; }
@@ -211,7 +211,7 @@ export class TrainFinale extends Finale {
     for (const [m, odd] of this.lights) m.material.emissiveIntensity = (Math.floor(this.t * 3.4) & 1) === (odd ? 1 : 0) ? 3 : 0.1;
     if (this.passed || g.over) return; // 已经车毁：火车照常开过，不再判定抢道
     const dist = this.sc - van.s, nose = this.front - van.x * this.side, occ = nose < van.hw + 0.9 && nose > -this.L - 2; // 车头到面包车的横向距离
-    if (!this.late && dist < Math.max(18, van.v) * 2.75 && this.mine + 0.06 > this.front / this.sp && this.front > -this.L * 0.7) { this.late = true; g.warn(L('来不及了！冲上土坡', 'Too late! Take the ramp'), this.rx > 0 ? 'right' : 'left', 2.6); g.audio.play('horn'); }
+    if (!this.late && dist < Math.max(18, van.v) * 2.75 && this.mine + 0.06 > this.front / this.sp && this.front > -this.L * 0.7) { this.late = true; g.say.sign(L('来不及了！冲上土坡', 'Too late! Take the ramp'), this.rx > 0 ? 'right' : 'left', 2.6); g.audio.play('horn'); }
     // 坡脚
     if (!this.up && van.s > this.r0 - 0.4 && van.s < this.r0 + 2.4 && Math.abs(van.x - this.rx) < this.rw + 0.35) { this.up = true; g.launchK = 2.15; }
     else if (!this.up && van.s > this.r0 + 2 && van.s < this.r0 + this.rl && Math.abs(van.x - this.rx) < this.rw + van.hw) { van.x = this.rx - Math.sign(this.rx) * (this.rw + van.hw + 0.02); van.vx = -Math.sign(this.rx) * 2; }
@@ -273,7 +273,7 @@ export class BridgeFinale extends Finale {
     for (const s of [this.h1 - 3, this.h2 + 3]) { const t = tower(); T.place(t, s, 0, 0, 0); this.root.add(t); }
     this.wy = T.elev(this.h1) - 8.2;
   }
-  begin() { super.begin(); const g = this.g; g.sprint = true; const kmh = Math.round(this.need * g.van.dispK); g.hud.call(L('吊桥升起来了！', 'The bridge is opening!'), L(`冲到 ${kmh} km/h 飞过去`, `Hit ${kmh} km/h`)); g.audio.play('bridge'); }
+  begin() { super.begin(); const g = this.g; g.sprint = true; const kmh = Math.round(this.need * g.van.dispK); g.say.end(); g.say.ribbon(L('吊桥升起来了！', 'The bridge is opening!'), L(`冲到 ${kmh} km/h 飞过去`, `Hit ${kmh} km/h`), { secs: 1.8 }); g.audio.play('bridge'); }
   ground(s) {
     if (this.res === 'fall' && s > this.lip) return -40;
     if (s <= this.h1 || s >= this.h2) return 0;

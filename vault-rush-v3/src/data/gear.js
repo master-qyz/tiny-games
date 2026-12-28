@@ -4,12 +4,14 @@
 //   say(属性)           这一级是什么样，一句带数字的话。所有页面都从 game/eco.js 的 next() 拿它，不自己拼
 //   more(前, 后)        这一级多了什么，给建议条和“比上一单”用
 import { L } from '../i18n.js';
-import { ECO, GROW } from './tune/eco.js';
+import { ECO, GROW, HAULING } from './tune/eco.js';
 
 /** 价钱取整：两位有效数字左右，看着像标价。3500、42500、120000 */
 export function round(n) { if (!(n > 0)) return 0; const p = 10 ** (Math.floor(Math.log10(n)) - 1), x = n / p; return Math.round((x < 20 ? Math.round(x) : x < 50 ? Math.round(x / 2.5) * 2.5 : Math.round(x / 5) * 5) * p); }
 /** 背包给人看的“格”：一格一捆钞票。属性表里的一大格 = 8 小格 */
 export const BAG = 8;
+/** 负重减速倍数 k 说成人话：抱着一摞金条走，比没升级时快几成 */
+export const lug = (k) => (1 + HAULING.kg * HAULING.drag) / (1 + HAULING.kg * HAULING.drag * k) - 1;
 const pct = (k) => Math.round(k * 100), P = (k) => `${pct(k)}%`, bag = (e) => Math.round(e.bagCap * BAG), base = (id, k) => GROW[id][k][0], up = (id, k, e) => e[k] / base(id, k) - 1;
 
 const T = {
@@ -22,8 +24,8 @@ const T = {
     say: (e) => L(`拿取速度 +${P(up('gloves', 'grabRate', e))}`, `Grab speed +${P(up('gloves', 'grabRate', e))}`), more: (a, b) => { const d = P(b.grabRate / a.grabRate - 1); return L(`拿东西再快 ${d}`, `Grab ${d} faster`); } },
   exo: { name: L('外骨骼护臂', 'Exo Arm Braces'), group: 'carry', desc: L('怀里能叠更高，抱重货也走得快。', 'Stack gold higher and walk faster with a load.'),
     at: [1, 4, 8, 12], look: [L('护臂支架', 'Brace Frame'), L('肩臂外骨骼', 'Shoulder Exoskeleton'), L('全身外骨骼', 'Full Exoskeleton'), L('黄金动力骨架', 'Golden Power Frame')],
-    say: (e) => { const n = Math.round(e.stackMax), s = pct(1 - e.loadSlow); const m = s ? '-' : ''; return L(`金条叠 ${n} 根，负重减速 ${m}${s}%`, `Stack ${n} bars, load drag ${m}${s}%`); },
-    more: (a, b) => { const n = Math.round(b.stackMax - a.stackMax); return n ? L(`金条多叠 ${n} 根`, `Stack ${n} more bar${n > 1 ? 's' : ''}`) : L('抱重货走得更快', 'Faster with a heavy load'); } },
+    say: (e) => { const n = Math.round(e.stackMax), s = P(lug(e.loadSlow)); return L(`金条叠 ${n} 根，抱着走快 ${s}`, `Stack ${n} bars, carry speed +${s}`); },
+    more: (a, b) => { const n = Math.round(b.stackMax - a.stackMax), s = P((1 + lug(b.loadSlow)) / (1 + lug(a.loadSlow)) - 1); return n ? L(`金条多叠 ${n} 根`, `Stack ${n} more bar${n > 1 ? 's' : ''}`) : L(`抱重货再快 ${s}`, `Carry ${s} faster`); } },
   shoes: { name: L('静音跑鞋', 'Quiet Runners'), group: 'carry', desc: L('跑得更快，更不容易累。', 'Run faster, tire slower.'),
     at: [1, 4, 8], look: [L('静音跑鞋', 'Quiet Runners'), L('气垫高帮靴', 'Air-Cushion High-Tops'), L('喷射跑靴', 'Jet Boots')],
     say: (e) => L(`移动速度 +${P(up('shoes', 'moveSpeed', e))}`, `Move speed +${P(up('shoes', 'moveSpeed', e))}`), more: (a, b) => { const d = P(b.moveSpeed / a.moveSpeed - 1); return L(`再跑快 ${d}`, `Run ${d} faster`); } },

@@ -80,19 +80,19 @@ export class Beats {
   update(dt) {
     const g = this.g; if (!this.on || g.over || g.noSpawn) return; this._acts(dt);
     if (this.heli > 0 && (this.heli -= dt) <= 0 && g.heli.on) g.heli.stop();
-    if (g.fin.on || g.t < (this.soft ? BEAT.rookie[1] : BEAT.from) || (this.tick -= dt) > 0) return; this.tick = 0.12; const quiet = g.t - this.last, eta = this._eta(); if (quiet + eta < (this.soft ? BEAT.rookie[0] : BEAT.live) || eta < BEAT.lead) return; this._live();
+    if (g.fin.on || g.t < (this.soft ? BEAT.rookie[1] : BEAT.from) || (this.tick -= dt) > 0) return; this.tick = 0.12; const quiet = g.t - this.last, eta = this._eta(); if (quiet + eta < (this.soft ? BEAT.rookie[0] : BEAT.live) || eta < BEAT.lead || !g.say.clear) return; this._live(); // 说不上话就晚一点来：来了不报，等于偷袭
   }
   /** 临时来一件：挑得出来的都试一遍，来不了的换下一样。g.lead 是负的（警察晚到几秒）就先别叫警车 */
   _live() {
-    const g = this.g, P = g.plan, { heat, van } = g, x = P.at(van.s + van.v * 2), open = ROOMY[x.type] && !P.blocked(van.s + van.v * 2), squad = g.police.squad, hard = !this.soft, cops = hard && g.t >= -g.lead, no = {}, H = P.heliRange, heli = !g.heli.on && !(this.used.heli > 0) && (!H || van.s > H[1] + 200 || van.s < H[0] - 500) && x.type !== 'narrow' && !g.big?.air;
+    const g = this.g, P = g.plan, { heat, van } = g, x = P.at(van.s + van.v * 2), open = ROOMY[x.type] && !P.blocked(van.s + van.v * 2), squad = g.police.squad, hard = !this.soft, team = !squad.easy, cops = team && g.t >= -g.lead, no = {}, H = P.heliRange, heli = !g.heli.on && !(this.used.heli > 0) && (!H || van.s > H[1] + 200 || van.s < H[0] - 500) && x.type !== 'narrow' && !g.big?.air;
     for (let k = 0; k < 6; k++) {
-      const id = this._pick([['brake', 1.2, open && !no.brake], ['cut', 1, open && !no.cut], ['wrong', 1.3, hard && open && g.R.oncoming && !no.wrong], ['drop', 1.3, open && !no.drop], ['cross', 1.5, open && g.R.cross && !no.cross], ['front', 0.9 + heat, cops && open && !no.front], ['heli', 0.8, hard && heli && !no.heli], ['squad', 1.6, hard && !squad.kind && !no.squad], ['charge', 0.35, cops && !squad.go && !no.charge]]);
+      const id = this._pick([['brake', 1.2, open && !no.brake], ['cut', 1, open && !no.cut], ['wrong', 1.3, hard && open && g.R.oncoming && !no.wrong], ['drop', 1.3, open && !no.drop], ['cross', 1.5, open && g.R.cross && !no.cross], ['front', 0.9 + heat, cops && open && !no.front], ['heli', 0.8, hard && heli && !no.heli], ['squad', 1.6, team && !squad.kind && !no.squad], ['charge', 0.35, cops && !squad.go && !no.charge]]);
       if (!id) { this.tick = 0.35; return; } const t = this['go_' + id](); if (t) { this._note(id); this.pend = g.t + t + 0.6; return; } no[id] = 1;
     }
   }
   /** 找一辆前方合适的车：dir 方向，a~b 秒以后碰面，偏离自己这条线不超过 dx */
   _car(dir, a, b, dx) { const v = this.g.van, w = this.g.track.half(v.s); let best = null, bk = 1e9; for (const c of this.g.traffic.list) { if (c.gone || c.wreck || c.cross || c.stay || c.act || c.park || c.zone || c.run || c.dir !== dir) continue; const t = (c.s - v.s - 5) / Math.max(5, v.v - c.VS), e = Math.abs(c.x - v.x); if (t < a || t > b || e > dx || Math.abs(c.x) > w) continue; const k = Math.abs(t - (a + b) / 2) + e * 0.2; if (k < bk) { bk = k; best = c; } } return best; }
-  _act(c, kind, text, dir) { const g = this.g, v = g.van, t = (c.s - v.s - 5) / Math.max(5, v.v - c.VS); c.act = c.tag = kind; this.acts.push({ c, kind, t: 0, n: 4, d: 0.1 }); g.warn(text, dir, 1.7); return Math.min(t, 3.4); }
+  _act(c, kind, text, dir) { const g = this.g, v = g.van, t = (c.s - v.s - 5) / Math.max(5, v.v - c.VS); c.act = c.tag = kind; this.acts.push({ c, kind, t: 0, n: 4, d: 0.1 }); g.warn(text, dir, 1.7, t); return Math.min(t, 3.4); }
   go_brake() { const c = this._car(1, 1.9, 4.2, 3.2); return c && this._act(c, 'brake', L('前车急刹', 'Brake check!'), c.x > this.g.van.x ? 'left' : 'right'); }
   go_cut() { const c = this._car(1, 1.8, 3.6, 6.4); return c && Math.abs(c.x - this.g.van.x) > 1.6 && this._act(c, 'cut', L('有车抢道', 'Cut off!'), c.x > this.g.van.x ? 'left' : 'right'); }
   go_wrong() { const c = this._car(-1, 1.8, 3.4, 9); if (!c || c.t.big) return 0; this.g.audio.play('horn', { vol: 0.9, pan: clamp((c.x - this.g.van.x) * 0.15, -0.8, 0.8) }); return this._act(c, 'wrong', L('对面有车逆行', 'Wrong-way driver!'), 'up'); }

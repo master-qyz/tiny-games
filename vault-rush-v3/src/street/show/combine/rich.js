@@ -7,7 +7,7 @@ import { relicGeo } from '../../../art/relics.js';
 import { toyMat } from '../../../art/materials.js';
 
 /** 这一件只有两米高，镜头比草台班子那辆车近一截；也从更正的一面看，牌坊的红柱子就不在他脑袋后头；车身朝镜头和陈伯中间 */
-const SHOT = { yaw: .5, pitch: .19, fov: 30, look: [1.75, 1.12, 12.1], w: 6.4, h: 4.1, tall: { fov: 40, w: 4.7, h: 4.6 } }, YAW = .08, SINK = -.075;
+const SHOT = { yaw: .5, pitch: .19, fov: 30, look: [1.75, 1.12, 12.1], w: 6.4, h: 4.1, tall: { fov: 46, w: 5.3, h: 4.6, look: [1.75, 1.9, 12.1], pitch: .1 } }, YAW = .08, SINK = -.075;
 /** 拼好以后站哪：阿强、孙婆婆、梅姨、陈伯（从成品中心量） */
 const SIDE = [[-2.2, 1.0], [2.3, -.55], [1.05, -1.2]], CHEN = [-.95, 1.05];
 /** 陈伯说的两句 */

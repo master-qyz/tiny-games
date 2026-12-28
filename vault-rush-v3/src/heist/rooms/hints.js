@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { ROOM } from '../../data/tune/rooms.js';
 import { clamp } from '../../core/util.js';
 
-const H = ROOM.hint, MAX = 14, LEN = 6.2, WIDE = 5, SHOW = 2, ORDER = ['relic', 'gold', 'snore', 'red', 'tick'], SOUND = { tick: ['tick', H.tick, 0.5, 1], snore: ['catpurr', H.snore, 0.8, 0.52], red: ['signbuzz', H.wave, 0.35, 0.5] }; // MAX 一家最多几扇有门板的门；SHOW 一扇门最多几种；SOUND 声音名、几秒一次、多响、音高
+const H = ROOM.hint, MAX = 14, LEN = 6.2, WIDE = 5, SHOW = 2, ORDER = ['relic', 'gold', 'snore', 'red', 'tick'], SOUND = { tick: ['tick', H.tick, 0.5, 1], snore: ['snore', H.snore, 0.8, 1], red: ['laserhum', H.wave, 0.7, 1] }; // MAX 一家最多几扇有门板的门；SHOW 一扇门最多几种；SOUND 声音名、几秒一次、多响、音高
 const BLEND = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation }; // 预乘：又能盖住地面又能发亮
 
 export class Hints {

@@ -108,33 +108,35 @@ export const bungeeCords = () => part('bungee', (k) => {
 const wheel = (k, r, w, o, col = INK) => k.at(o, (q) => { q.add(cyl(r, r, w, 14, r * 0.12), col, 'rubber', { rz: PI / 2 }); q.add(cyl(r * 0.5, r * 0.5, w + 0.02, 10), GOLD, 'paint', { rz: PI / 2 }); });
 /** 万能地牛 0.95×1.25×1.7，叉子朝 +Z，原点在脚底正中。userData：fork 两根叉子（抬起 = position.y 到 .12）、handle 推把（往后压 = rotation.x）、wheels 后轮、lamp 电池上的绿灯。影子只有车架投，省几次绘制 */
 export function powerJack() {
-  const base = part('ejack', (k) => {
+  const fine = drawn('jackwheels'), base = part('ejack', (k) => {
+    if (gpt(k, 'jack')) return;
     k.add(box(0.8, 0.34, 0.34, 0.06), GOLD, 'paint', { y: 0.27, z: -0.52 }); k.add(box(0.5, 0.26, 0.24, 0.05), DARK, 'satin', { y: 0.55, z: -0.56 }); k.add(box(0.54, 0.05, 0.28, 0.02), CREAM, 'paint', { y: 0.7, z: -0.56 }); // 车架、电池盒
     k.both((q, s) => { q.add(box(0.07, 0.4, 0.07, 0.02), STEEL, 'metal', { x: 0.3 * s, y: 0.5, z: -0.4 }); q.add(cyl(0.06, 0.06, 0.12, 10), INK, 'rubber', { x: 0.27 * s, y: 0.06, z: 0.58, rz: PI / 2 }); });
   });
-  const fork = part('ejackfork', (k) => k.both((q, s) => { q.add(taper(0.2, 0.05, 1.05, 0.17, 1.05, 0.015), GOLD, 'paint', { x: 0.27 * s, y: 0.1, z: 0.18 }); q.add(box(0.19, 0.052, 0.14, 0.01), RED, 'paint', { x: 0.27 * s, y: 0.101, z: 0.66 }); }));
-  const handle = part('ejackbar', (k) => { k.add(box(0.07, 0.86, 0.07, 0.02), DARK, 'metal', { y: 0.42 }); k.add(torus(0.23, 0.032, 6, 14, PI), DARK, 'metal', { y: 0.86, rz: PI }); k.both((q, s) => q.add(cyl(0.042, 0.042, 0.16, 8), RED, 'fabric', { x: 0.23 * s, y: 0.9 })); });
-  const wheels = part('ejackwheels', (k) => { k.add(cyl(0.03, 0.03, 0.66, 8), STEEL, 'metal', { rz: PI / 2 }); k.both((q, s) => wheel(q, 0.13, 0.11, { x: 0.36 * s })); });
+  const fork = part('ejackfork', (k) => gpt(k, 'jackfork') || k.both((q, s) => { q.add(taper(0.2, 0.05, 1.05, 0.17, 1.05, 0.015), GOLD, 'paint', { x: 0.27 * s, y: 0.1, z: 0.18 }); q.add(box(0.19, 0.052, 0.14, 0.01), RED, 'paint', { x: 0.27 * s, y: 0.101, z: 0.66 }); }));
+  const handle = part('ejackbar', (k) => { if (gpt(k, 'jackbar')) return; k.add(box(0.07, 0.86, 0.07, 0.02), DARK, 'metal', { y: 0.42 }); k.add(torus(0.23, 0.032, 6, 14, PI), DARK, 'metal', { y: 0.86, rz: PI }); k.both((q, s) => q.add(cyl(0.042, 0.042, 0.16, 8), RED, 'fabric', { x: 0.23 * s, y: 0.9 })); });
+  const wheels = part('ejackwheels', (k) => { if (gpt(k, 'jackwheels')) return; k.add(cyl(0.03, 0.03, 0.66, 8), STEEL, 'metal', { rz: PI / 2 }); k.both((q, s) => wheel(q, 0.13, 0.11, { x: 0.36 * s })); });
   const lamp = part('ejacklamp', (k) => k.both((q, s) => q.add(box(0.08, 0.06, 0.02, 0.004), '#7dff8a', 'glow', { x: 0.1 * s }))); lamp.castShadow = false;
-  handle.position.set(0, 0.3, -0.6); handle.rotation.x = -0.2; wheels.position.set(0, 0.13, -0.6); lamp.position.set(0, 0.56, -0.69); for (const o of [fork, handle, wheels]) o.castShadow = false; const g = group(base, fork, handle, wheels, lamp); g.userData = { fork, handle, wheels, lamp, load: [0, 0.2, 0.35], grip: [0, 1.15, -0.8] }; return g;
+  handle.position.set(0, 0.3, -0.6); handle.rotation.x = -0.2; wheels.position.set(...(fine ? [0, 0.22, -0.495] : [0, 0.13, -0.6])); lamp.position.set(...(fine ? [0, 0.5, -0.757] : [0, 0.56, -0.69])); for (const o of [fork, handle, wheels]) o.castShadow = false; const g = group(base, fork, handle, wheels, lamp); g.userData = { fork, handle, wheels, lamp, load: [0, 0.2, 0.35], grip: [0, 1.15, -0.8] }; return g;
 }
 /** 拖斗：厢 1.9×2.6，拖杆往 +Z 伸到 2.15，厢板中心在原点。userData：gate 后挡板（放下来 = rotation.x 0→−2.1）、wheels 两只轮子、cargo 斗里地板正中、size 可用空间、hitch 挂钩 */
 export function trailerProp() {
-  const X = 0.86, Z = 1.3, body = part('trailer', (k) => {
+  const X = 0.86, Z = 1.3, fine = drawn('trailer'), body = part('trailer', (k) => {
+    if (gpt(k, 'trailer')) return;
     k.add(box(1.8, 0.09, 2.6, 0.02), WOOD2, 'wood', { y: 0.45 }); k.add(box(0.9, 0.12, 2.4, 0.02), DARK, 'metal', { y: 0.36 });
     k.both((q, s) => { for (let i = 0; i < 3; i++) q.add(box(0.05, 0.19, 2.5, 0.012), i === 1 && s > 0 ? '#d8b384' : i % 2 ? WOOD : '#c08a52', 'wood', { x: X * s, y: 0.6 + i * 0.2 }); q.add(box(0.09, 0.07, 2.62, 0.015), RED, 'paint', { x: X * s, y: 1.12 }); for (const z of [Z - 0.05, -Z + 0.05]) q.add(box(0.12, 0.66, 0.12, 0.02), RED, 'paint', { x: X * s, y: 0.8, z }); });
     for (let i = 0; i < 3; i++) k.add(box(1.7, 0.19, 0.05, 0.012), i % 2 ? WOOD : '#c08a52', 'wood', { y: 0.6 + i * 0.2, z: Z - 0.05 }); k.add(box(1.74, 0.07, 0.09, 0.015), RED, 'paint', { y: 1.12, z: Z - 0.05 });
     k.both((q, s) => { q.add(box(0.08, 0.08, 1.0, 0.02), DARK, 'metal', { x: 0.34 * s, y: 0.42, z: 1.68, ry: -0.36 * s }); q.add(torus(0.44, 0.05, 6, 14, PI), RED, 'paint', { x: 0.9 * s, y: 0.36, z: -0.15, ry: PI / 2 }); }); k.add(sphere(0.09, 10, 8), STEEL, 'metal', { y: 0.45, z: 2.1 });
     k.add(cyl(0.07, 0.07, 0.05, 12), '#ff3a1e', 'glow', { x: 0.8, y: 0.45, z: -Z - 0.03, rx: PI / 2 }); k.add(cyl(0.07, 0.07, 0.05, 12), '#ff9a2a', 'glow', { x: -0.8, y: 0.45, z: -Z - 0.03, rx: PI / 2 }); // 两只尾灯配不成对
   });
-  const gate = part('trailergate', (k) => { for (let i = 0; i < 3; i++) k.add(box(1.62, 0.19, 0.05, 0.012), i % 2 ? '#c08a52' : WOOD, 'wood', { y: 0.12 + i * 0.2 }); k.both((q, s) => q.add(box(0.07, 0.62, 0.07, 0.015), RED, 'paint', { x: 0.6 * s, y: 0.31 })); });
-  const wheels = part('trailerwheels', (k) => { k.add(cyl(0.04, 0.04, 1.7, 8), STEEL, 'metal', { rz: PI / 2 }); k.both((q, s) => wheel(q, 0.36, 0.2, { x: 0.92 * s })); });
-  gate.position.set(0, 0.5, -Z - 0.02); wheels.position.set(0, 0.36, -0.15); const cargo = new THREE.Object3D(); cargo.position.set(0, 0.5, 0); gate.castShadow = wheels.castShadow = false; const g = group(body, gate, wheels, cargo); g.userData = { gate, wheels, cargo, size: { x: 1.62, y: 0.95, z: 2.4 }, hitch: [0, 0.45, 2.1] }; return g;
+  const gate = part('trailergate', (k) => { if (gpt(k, 'gate')) return; for (let i = 0; i < 3; i++) k.add(box(1.62, 0.19, 0.05, 0.012), i % 2 ? '#c08a52' : WOOD, 'wood', { y: 0.12 + i * 0.2 }); k.both((q, s) => q.add(box(0.07, 0.62, 0.07, 0.015), RED, 'paint', { x: 0.6 * s, y: 0.31 })); });
+  const wheels = part('trailerwheels', (k) => { if (gpt(k, 'trailerwheels')) return; k.add(cyl(0.04, 0.04, 1.7, 8), STEEL, 'metal', { rz: PI / 2 }); k.both((q, s) => wheel(q, 0.36, 0.2, { x: 0.92 * s })); });
+  gate.position.set(0, 0.5, fine ? -Z - 0.05 : -Z - 0.02); wheels.position.set(...(fine ? [0, 0.32, -0.09] : [0, 0.36, -0.15])); const cargo = new THREE.Object3D(); cargo.position.set(0, 0.5, 0); gate.castShadow = wheels.castShadow = false; const g = group(body, gate, wheels, cargo); g.userData = { gate, wheels, cargo, size: { x: 1.62, y: 0.95, z: 2.4 }, hitch: [0, 0.45, 2.1] }; return g;
 }
 /** 双头绞盘 1.5×0.55×0.5，装在车尾门下，底在 y = 0，贴车那面朝 -Z。userData：drums [左, 右]（绕 x 转）、ends 两根缆绳从哪出来 */
 export function twinDrums() {
-  const frame = part('twinframe', (k) => { k.add(box(1.5, 0.07, 0.3, 0.02), DARK, 'metal', { y: 0.05, z: -0.05 }); for (const x of [-0.72, 0, 0.72]) k.add(box(x ? 0.05 : 0.2, 0.44, 0.26, 0.02), DARK, 'metal', { x, y: 0.27 }); k.add(cyl(0.1, 0.1, 0.24, 10), STEEL, 'metal', { y: 0.36, rx: PI / 2 }); k.add(cyl(0.05, 0.05, 0.06, 8), RED, 'paint', { y: 0.52 }); });
-  const drums = [1, -1].map((s) => { const m = part('twindrum', (k) => { k.add(cyl(0.15, 0.15, 0.44, 12), STEEL, 'metal', { rz: PI / 2 }); for (let i = 0; i < 5; i++) k.add(torus(0.155, 0.036, 5, 14), '#8b9698', 'metal', { x: -0.14 + i * 0.07, ry: PI / 2 }); for (const x of [-0.23, 0.23]) k.add(cyl(0.24, 0.24, 0.05, 14), GOLD, 'paint', { x, rz: PI / 2 }); }); m.position.set(0.38 * s, 0.28, 0); return m; });
+  const frame = part('twinframe', (k) => { if (gpt(k, 'twin')) return; k.add(box(1.5, 0.07, 0.3, 0.02), DARK, 'metal', { y: 0.05, z: -0.05 }); for (const x of [-0.72, 0, 0.72]) k.add(box(x ? 0.05 : 0.2, 0.44, 0.26, 0.02), DARK, 'metal', { x, y: 0.27 }); k.add(cyl(0.1, 0.1, 0.24, 10), STEEL, 'metal', { y: 0.36, rx: PI / 2 }); k.add(cyl(0.05, 0.05, 0.06, 8), RED, 'paint', { y: 0.52 }); });
+  const drums = [1, -1].map((s) => { const m = part('twindrum' + (drawn('drumL') ? s : ''), (k) => { if (gpt(k, s > 0 ? 'drumL' : 'drumR')) return; k.add(cyl(0.15, 0.15, 0.44, 12), STEEL, 'metal', { rz: PI / 2 }); for (let i = 0; i < 5; i++) k.add(torus(0.155, 0.036, 5, 14), '#8b9698', 'metal', { x: -0.14 + i * 0.07, ry: PI / 2 }); for (const x of [-0.23, 0.23]) k.add(cyl(0.24, 0.24, 0.05, 14), GOLD, 'paint', { x, rz: PI / 2 }); }); m.position.set(0.38 * s, 0.28, 0); return m; });
   const g = group(frame, ...drums); g.userData = { drums, ends: [[0.38, 0.28, 0.2], [-0.38, 0.28, 0.2]] }; return g;
 }
 /** 换货用的小沙袋 0.4×0.25×0.3，底在 y = 0 */

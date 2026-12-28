@@ -19,7 +19,7 @@ const TINY = {"v":1,"id":"tiny","cap":200,"tris":116,"size":[0.42,0.24,0.23],"st
 
 /** 一份数据该满足的全部约定 */
 /** 一份里装着几样互不相干的小件，没有共同的主体（街坊 folk_* 也是：头、衣服、手各一块） */
-const KITS = ['street_roofkit', 'decor_coop', 'street_table', 'garage_terrace', 'decor_chess', 'tool_loud', 'tool_limbs', 'tool_vanroof', 'tool_wear', 'casino_lounge', 'casino_smalls', 'casino_backstage'];
+const KITS = ['street_roofkit', 'decor_coop', 'street_table', 'garage_terrace', 'decor_chess', 'tool_loud', 'tool_limbs', 'tool_vanroof', 'tool_wear', 'tool_clothes', 'casino_lounge', 'casino_smalls', 'casino_backstage'];
 function check(d, size) {
   const at = d.id; assert.match(d.id, NAME); assert.equal(d.v, 1, at); assert.ok(d.tris <= d.cap, `${at}：${d.tris} 面，上限 ${d.cap}`); assert.ok(d.cap <= TRIS, `${at}：上限写成了 ${d.cap}，任何模型不超过 ${TRIS}`); assert.ok(size <= bytes(d.tris) + (d.decal ? 20000 : 0), `${at}：${KB(size)}，上限 ${KB(bytes(d.tris))}`);
   assert.ok(Math.max(...d.size) > 0.03 && Math.max(...d.size) < (at === 'tower' ? 50 : 30), at + '：单位要用米'); for (const m of d.mats) { assert.match(m, /^[a-z]+ [0-9a-f]{6}( \*)?$/, at); assert.ok(SURF[m.split(' ')[0]], `${at}：不认识的表面 ${m}`); }
@@ -59,6 +59,6 @@ test(`每个模型都合约定（${FILES.length} 个）`, async (t) => {
 
 test('装进道具、街坊的定稿：摆法表里的每一块都还在，磨圆以后不超过一千五百面；小方和老秦拆得开', async () => {
   const { FITS, gpt, drawn } = await import('../src/art/kitGpt.js'), { half } = await import('../src/street/people/pair.js'), has = (f) => FILES.includes(f + '.js');
-  if (['tool_loud', 'tool_limbs', 'tool_vanroof', 'tool_tramp', 'tool_wear', 'tool_vacuum'].every(has)) for (const n of FITS) { assert.ok(drawn(n), n + '：模型里没有这一块了'); const k = new Kit(); assert.equal(gpt(k, n), true, n); assert.ok(k.tris > 20 && k.tris <= 1500, `${n}：${k.tris} 面`); }
+  if (['tool_loud', 'tool_limbs', 'tool_vanroof', 'tool_tramp', 'tool_wear', 'tool_vacuum', 'tool_jack', 'tool_twin', 'tool_trailer', 'tool_clothes'].every(has)) for (const n of FITS) { assert.ok(drawn(n), n + '：模型里没有这一块了'); const k = new Kit(); assert.equal(gpt(k, n), true, n); assert.ok(k.tris > 20 && k.tris <= 1500, `${n}：${k.tris} 面`); }
   if (has('folk_teller_guard')) for (const who of ['teller', 'guard']) { const { nodes } = half(who); assert.deepEqual(Object.keys(nodes).sort(), ['eyes', 'handR', 'head', 'torso'], who); for (const n of ['head', 'torso']) { const b = nodes[n].geometry.boundingBox, x = (b.min.x + b.max.x) / 2; assert.ok(Math.abs(x) < .12, `${who} 的 ${n} 歪到一边了：${x}`); } assert.ok(nodes.eyes.geometry.index.count / 3 >= 30, who + '：眼睛没拆出来'); }
 });

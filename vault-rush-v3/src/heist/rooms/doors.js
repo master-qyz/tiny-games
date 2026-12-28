@@ -15,7 +15,7 @@ const _v = new THREE.Vector3();
 export const THICK = 0.3; // 锁着、顶着的门碰撞盒半厚
 
 export class Doors {
-  constructor(S, R) { this.S = S; this.R = R; this.list = []; this.jobs = []; this.fly = []; this.pops = []; this.key = null; this.hasKey = false; this.turn = null; this.shutT = false; }
+  constructor(S, R) { this.S = S; this.R = R; this.list = []; this.jobs = []; this.fly = []; this.pops = []; this.key = null; this.hasKey = false; this.turn = null; this.shutT = false; this.hum = 0; }
 
   // ---------------------------------------------------------------- 进场
   build() {
@@ -91,7 +91,7 @@ export class Doors {
   /** 这间房正在被钻，或者钥匙正插着 */
   busy(r) { return this.jobs.some((j) => j.r === r) || this.turn?.r === r; }
   _drill(D, r) {
-    const S = this.S, P = S.player, rig = this.rigs.find((q) => !q.on) || null, s = Math.sign(D.h ? P.pos.z - D.z : P.pos.x - D.x) || -1, off = D.kind === 'round' && s > 0 ? 1.7 : 0.78; S.run.drills--; const j = { D, r, s, t: 0, sp: 0, snd: 0, rig }; this.jobs.push(j);
+    const S = this.S, P = S.player, rig = this.rigs.find((q) => !q.on) || null, s = Math.sign(D.h ? P.pos.z - D.z : P.pos.x - D.x) || -1, off = D.kind === 'round' && s > 0 ? 1.7 : 0.78; S.run.drills--; const j = { D, r, s, t: 0, sp: 0, rig }; this.jobs.push(j);
     if (rig) { rig.on = true; const g = rig.g; g.visible = rig.ring.visible = true; g.position.set(D.x + (D.h ? 0 : s * off), 0, D.z + (D.h ? s * off : 0)); g.rotation.y = D.h ? (s > 0 ? Math.PI : 0) : s > 0 ? -Math.PI / 2 : Math.PI / 2; const h = this._hasp(D); rig.ring.position.set(h.x, h.y + (D.h ? 0.7 : 1), h.z); rig.ring.userData.set(0); }
     P.act('grab', 0.3); S.audio.play('drill'); S.floatP(L('钻着呢，去干点别的', "It's drilling. Go do something else"), 'good', 0.95);
   }
@@ -134,14 +134,18 @@ export class Doors {
     const S = this.S; if (this.shutT) { this.shutT = false; if (!S.alarm) this.arm(); }
     for (let i = this.pops.length - 1; i >= 0; i--) if ((this.pops[i].t -= dt) <= 0) this.unlock(this.pops.splice(i, 1)[0].r, 'bell');
     if (this.turn && (this.turn.t += dt) >= DOOR.key) { const { r, D } = this.turn; this.turn = null; this.unlock(r, 'key', D); this._good(r); }
-    for (let i = this.jobs.length - 1; i >= 0; i--) this._bore(this.jobs[i], dt); this._pick(); this._locks(dt); this._leaves(dt);
+    for (let i = this.jobs.length - 1; i >= 0; i--) this._bore(this.jobs[i], dt); this._whir(); this._pick(); this._locks(dt); this._leaves(dt);
   }
   _good(r) { this.S.hud?.toastGood(L(`${this.R.names[r.id]}的锁开了`, `${this.R.names[r.id]} unlocked`)); }
   _bore(j, dt) {
     const S = this.S, D = j.D; j.t += dt / this._secs(); const k = Math.min(1, j.t), h = this._hasp(D); if (j.rig) { j.rig.g.userData.spin?.(dt, true); j.rig.g.position.y = Math.abs(Math.sin(S.t * 44)) * 0.012; j.rig.ring.userData.set(k); }
-    if ((j.snd -= dt) <= 0) { j.snd = 0.72; S.audio.play('drill', { vol: clamp(1 - Math.hypot(S.player.pos.x - D.x, S.player.pos.z - D.z) / 24, 0.12, 0.7), rate: 1 + k * 0.12 }); } // 循环音那一路每帧被 hazards 清零，这里一声接一声地放
     if ((j.sp -= dt) <= 0) { j.sp = 0.07; S.fx.emit('spark', _v.set(h.x + (D.h ? 0 : j.s * 0.2), 0.85, h.z + (D.h ? j.s * 0.2 : 0)), 3, { speed: 3, up: 2.4 }); }
     if (k < 1) return; S.audio.play('stepdone'); S.engine.shake(0.3); S.fx.emit('smoke', _v, 6, { size: 0.5 }); this.unlock(j.r, 'drill', D); this._good(j.r);
+  }
+  /** 钻机一路嗡嗡地转：离得远声音小，快钻穿时调门往上走。几台一起钻只听最近那台 */
+  _whir() {
+    const S = this.S, P = S.player.pos; let v = 0, rate = 1; if (S.phase === 'play') for (const { D, t } of this.jobs) { const q = clamp(1 - Math.hypot(P.x - D.x, P.z - D.z) / 24, 0.12, 0.8); if (q > v) { v = q; rate = 1 + Math.min(1, t) * 0.12; } }
+    if (v || this.hum) S.audio.loop('drill', v, { rate }); this.hum = v;
   }
   /** 蹦出去的挂锁：落地弹两下就躺着 */
   _locks(dt) {

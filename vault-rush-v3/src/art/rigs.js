@@ -134,23 +134,34 @@ function join(key, list) {
   for (const a of ['position', 'normal', 'color', 'pbr']) { const A = new Float32Array(n * 3); let j = 0; for (const [g, x = 0, y = 0, z = 0] of list) { const q = g.attributes[a]; for (let i = 0; i < q.count; i++) { A[j++] = q.getX(i) + (a === 'position' ? x : 0); A[j++] = q.getY(i) + (a === 'position' ? y : 0); A[j++] = q.getZ(i) + (a === 'position' ? z : 0); } } o.setAttribute(a, new THREE.BufferAttribute(A, 3)); }
   o.setIndex(idx); o.computeBoundingSphere(); o.userData.shared = true; JOIN.set(key, o); return o;
 }
+/** GPT 把底板、轮子、毯子做成了一整块，拼装时要一样一样装，按表面拆开：布和胸章是毯子，橡胶是轮子（分四只），剩下的是底板。原件不动。
+ *  who(糙度, x, z) 说哪几个三角形归它，[dx, dy, dz] 顺手挪一下 */
+function carve(key, id, who, [dx, dy, dz] = [0, 0, 0]) {
+  if (JOIN.has(key)) return JOIN.get(key); const g = geoOf(id), P = g.attributes.position, Q = g.attributes.pbr, I = g.index.array, map = new Map(), idx = [], o = new THREE.BufferGeometry();
+  for (let t = 0; t < I.length; t += 3) { const a = I[t]; if (who(Q.getX(a), P.getX(a), P.getZ(a))) for (let j = 0; j < 3; j++) { const v = I[t + j]; if (!map.has(v)) map.set(v, map.size); idx.push(map.get(v)); } }
+  for (const [n, q] of Object.entries(g.attributes)) { const w = q.itemSize, A = new Float32Array(map.size * w); for (const [v, k] of map) for (let j = 0; j < w; j++) A[k * w + j] = q.getComponent(v, j) + (n === 'position' ? [dx, dy, dz][j] : 0); o.setAttribute(n, new THREE.BufferAttribute(A, w)); }
+  o.setIndex(idx); o.computeBoundingSphere(); o.userData.shared = true; JOIN.set(key, o); return o;
+}
+const CLOTH = (q, x, z) => q > .95 || q < .3 || (q > .9 && z > 0), TYRE = (q) => q > .8 && q < .85;
+/** 定稿的四只轮子在哪；底板比初稿厚 .1，椅子跟着垫高；毯子抬到膝盖上、往前挪一点 */
+const WHEEL_G = [[.3, .09, .3], [-.29, .09, .3], [.3, .09, -.45], [-.3, .09, -.45]], LIFT = .1, LAP = [0, .2, .1];
 const FULL = 1.4; // 一个泡从缸口冒出来到破，几秒
 function richRig() {
   const R = RIGS.rich, G = !!geoOf('rig_rich'), root = new THREE.Group(), nodes = { wheels: [] }, parts = {}; root.name = 'rig_rich';
   const mesh = (name, geo, up = root) => { const m = new THREE.Mesh(geo, toyMat); m.name = name; m.castShadow = m.receiveShadow = true; up.add(m); return m; }, own = (n) => cachedGeo('rig_rich_' + n, (k) => { k.ao = .16; RICH[n](k); }), [hx, hy, hz] = PART_AT.wax.head, [, ty] = PART_AT.wax.hat;
-  nodes.board = mesh('board', geoOf('rig_rich') || own('board')); if (!G) for (const at of R.nodes.wheels) { const w = mesh('wheel', own('wheel')); w.position.set(...at); nodes.wheels.push(w); } // 定稿的轮子焊在底板上，不转
-  const chair = (parts.chair = new THREE.Group()); chair.name = 'chair'; chair.position.set(...R.parts.chair.slice(0, 3)); root.add(chair); mesh('base', relicPart('chair', 'body'), chair); const sw = (nodes.swivel = new THREE.Group()); sw.position.set(...PART_AT.chair.seat); chair.add(sw); mesh('seat', relicPart('chair', 'seat'), sw);
+  nodes.board = mesh('board', G ? carve('rich_board', 'rig_rich', (q, x, z) => !CLOTH(q, x, z) && !TYRE(q)) : own('board')); (G ? WHEEL_G : R.nodes.wheels).forEach((at, i) => { const w = mesh('wheel', G ? carve('rich_wheel' + i, 'rig_rich', (q, x, z) => TYRE(q) && x * at[0] > 0 && z * at[2] > 0, at.map((v) => -v)) : own('wheel')); w.position.set(...at); nodes.wheels.push(w); });
+  const chair = (parts.chair = new THREE.Group()); chair.name = 'chair'; const [cx, cy, cz] = R.parts.chair; chair.position.set(cx, cy + (G ? LIFT : 0), cz); root.add(chair); mesh('base', relicPart('chair', 'body'), chair); const sw = (nodes.swivel = new THREE.Group()); sw.position.set(...PART_AT.chair.seat); chair.add(sw); mesh('seat', relicPart('chair', 'seat'), sw);
   const wax = (parts.wax = new THREE.Group()); wax.name = 'wax'; wax.position.set(...R.parts.wax.slice(0, 3)); sw.add(wax); mesh('body', own('sit'), wax); nodes.head = mesh('head', join('rich_head', [[relicPart('wax', 'head')], [relicPart('wax', 'hat'), 0, ty - hy, 0]]), wax); const big = geoOf('wax') ? .85 : 1; nodes.head.scale.setScalar(big); nodes.head.position.set(hx, big < 1 ? .98 : .71, hz - .04); // 下巴搁在领结上。定稿的头比初稿大一圈，原点在脸中间
-  nodes.blanket = G ? null : mesh('blanket', own('blanket'), sw); const fish = (parts.fish = mesh('fish', join('rich_bowl', ['body', 'water', 'fish2', 'fish3'].map((n) => [relicPart('fish', n), ...(PART_AT.fish[n] || [])])), sw)); fish.position.set(...R.parts.fish.slice(0, 3)); fish.scale.setScalar(R.fishS);
+  nodes.blanket = mesh('blanket', G ? carve('rich_blanket', 'rig_rich', CLOTH, chair.position.toArray().map((v, i) => LAP[i] - v - PART_AT.chair.seat[i])) : own('blanket'), sw); const fish = (parts.fish = mesh('fish', join('rich_bowl', ['body', 'water', 'fish2', 'fish3'].map((n) => [relicPart('fish', n), ...(PART_AT.fish[n] || [])])), sw)); fish.position.set(...R.parts.fish.slice(0, 3)); fish.scale.setScalar(R.fishS);
   nodes.fish1 = mesh('fish1', relicPart('fish', 'fish1'), fish); nodes.fish1.position.set(...PART_AT.fish.fish1); nodes.bubble = mesh('bubble', own('bubble'), sw); nodes.bubble.visible = false; let was = null, on0 = false, t0 = 0, n = -1;
   const rig = {
-    root, parts, nodes, spec: R, y: 0, /** 金鱼吐了一个泡的那一下叫（出声用） */ onBubble: null,
+    root, parts, nodes, y: 0, spec: { ...R, parts: { ...R.parts, chair: chair.position.toArray() } }, /** 金鱼吐了一个泡的那一下叫（出声用） */ onBubble: null,
     /** 蜡像、鱼缸、毯子在不在椅子上：拼装时一样一样放上去 */
-    seated({ wax: w = true, fish: f = true, blanket: b = true } = {}) { wax.visible = w; fish.visible = f; if (nodes.blanket) nodes.blanket.visible = b; return rig; },
+    seated({ wax: w = true, fish: f = true, blanket: b = true } = {}) { wax.visible = w; fish.visible = f; nodes.blanket.visible = b; return rig; },
     /** 椅面转到几弧度，人和鱼缸跟着转；底座不动 */
     spin(a) { sw.rotation.y = a; }, open() {}, draw() {},
     /** 推着走了几米 */
-    roll(m) { for (const w of nodes.wheels) w.rotation.x = m / .1; },
+    roll(m) { for (const w of nodes.wheels) w.rotation.x = m / (G ? .09 : .1); },
     /** 每帧。t 秒数；on 停住了（正被人打量）：一动不动，只有椅子自己慢慢偏一点，金鱼不合时宜地吐个泡。没停住：轮子转、身子颠 */
     anim(t, on = true) {
       const p = root.position; if (was) { rig.m = (rig.m || 0) + Math.min(.5, Math.hypot(p.x - was[0], p.z - was[1])); rig.roll(rig.m); } was = [p.x, p.z]; if (on !== on0) { on0 = on; t0 = t; n = -1; }

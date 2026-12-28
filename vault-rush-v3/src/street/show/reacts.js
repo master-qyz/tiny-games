@@ -36,8 +36,8 @@ function hands(x, n, [cx, cz], want = []) {
 function enter(x, list, c, at, speed = 3.4) { x.folk.near(list.map((p) => p.id)); return Promise.all(list.map((p, i) => { const [u, v, yaw] = at[i], s = u < 0 || (!u && i & 1) ? -1 : 1; x.folk.place(p, ...W(c, s * 4.3, v * .6), YAW - s * H); return p.walk(W(c, u, v), { speed, yaw: YAW + yaw }); })); }
 /** 你站到后排看着：挑不踩到东西的那个位置 */
 function watch(x, S, c) { const me = x.folk.find('player'); if (!me) return null; const all = onGround(x.save()).map((o) => o.c), [px, pz] = [[-1.6, -1.8], [1.9, -1.8], [-2.7, .9], [.1, -2.4]].map(([u, v]) => W(c, u, v)).sort((a, b) => over(all, ...a, .35) - over(all, ...b, .35))[0]; S.use([me]); x.folk.place(me, px, pz, Math.atan2(c[0] - px, c[1] - pz)); return me; }
-/** 挡在镜头和戏中间的人先躲一下，演完就回来 */
-function clear(x, S, [cx, cz], yaw = YAW, side = 3) { const a = cos(yaw), b = sin(yaw); for (const p of x.folk.people) { if (S.has(p.id) || p.gone || p.spec.ghost) continue; const dx = p.x - cx, dz = p.z - cz, u = dx * a - dz * b, v = dx * b + dz * a; if (v > .7 && v < 10 && abs(u) < side) { S.use([p]); x.folk.duck(p.id, 7); } } }
+/** 挡在镜头和戏中间的、正要从中间走过去的人先躲一下，演完就回来 */
+function clear(x, S, [cx, cz], yaw = YAW, side = 3) { const a = cos(yaw), b = sin(yaw); for (const p of x.folk.people) { if (S.has(p.id) || p.gone || p.spec.ghost) continue; const dx = p.x - cx, dz = p.z - cz, u = dx * a - dz * b, v = dx * b + dz * a; if ((v > .7 && v < 10 && abs(u) < side) || (p.loop && v > -1.3 && v < 9 && abs(u) < 7)) { S.use([p]); x.folk.duck(p.id, 7); } } }
 const puff = (x, p, n = 12, o = {}) => x.fx?.emit('dust', p, n, { speed: 2.2, up: 1, size: .55, ...o });
 
 // ---------------------------------------------------------------- 九件事
@@ -67,7 +67,7 @@ const ACT = {
   /** 放倒了两个以上：阿强抖开围布一挥，对面那位应声倒地，躺着摆手 */
   async downs(x, S) {
     const c = ground(x.save()), [a, b] = S.use(hands(x, 2, c, ['qiang'])); if (!a || !b) return; const me = watch(x, S, c); clear(x, S, c); x.cam?.to(room(c, 5.2, .9), .5); x.folk.warm(a.id, 'sheet'); await x.on(enter(x, [a, b], c, [[-.95, 0, H], [.95, 0, -H]]), 1.4); x.folk.wield(a.id, 'sheet'); a.act('flap', 1.6); x.audio?.play('clothpull', { vol: .7 }); await x.wait(.55);
-    x.audio?.play('flip', { vol: .6 }); const from = [b.x, b.z], to = W(c, 1.35, .25), y0 = b.yaw; b.act('stun', .5); await x.wait(.35); b.act('sleep', 3); await x.tween(.3, (k) => { b.x = lerp(from[0], to[0], k); b.z = lerp(from[1], to[1], k); b.yaw = lerp(y0, YAW, k); b.y = sin(k * PI) * .3; }, null); b.y = 0; x.audio?.play('land', { vol: .6 }); puff(x, { x: to[0], y: .1, z: to[1] }, 9); a.act('proud', 1.2); await x.wait(.95); b.act('wave', 1.1); a.act('laugh', 1.1); me?.act('laugh', 1.1); x.audio?.play('clap', { vol: .5 }); await x.wait(.9);
+    x.audio?.play('flip', { vol: .6 }); const from = [b.x, b.z], to = W(c, 1.35, .25), y0 = b.yaw; b.act('stun', .5); await x.wait(.35); b.act('sleep', 3); await x.tween(.3, (k) => { b.x = lerp(from[0], to[0], k); b.z = lerp(from[1], to[1], k); b.yaw = lerp(y0, YAW, k); b.y = sin(k * PI) * .3; }, null); b.y = .14; x.audio?.play('land', { vol: .6 }); puff(x, { x: to[0], y: .1, z: to[1] }, 9); a.act('proud', 1.2); await x.wait(.95); b.y = 0; b.act('wave', 1.1); a.act('laugh', 1.1); me?.act('laugh', 1.1); x.audio?.play('clap', { vol: .5 }); await x.wait(.9);
   },
   /** 一晚没出声：几个人排成一溜踮着脚走过去，谁也不敢出声，然后一起笑出来 */
   async quiet(x, S) {
@@ -82,7 +82,7 @@ const ACT = {
   },
   /** 推过三件大货：大熊把面馆的冰箱推过来，停下自己点点头 */
   async heavy(x, S) {
-    const c = ground(x.save(), 1.3), [p] = S.use(hands(x, 1, c, ['bear'])); if (!p) return; watch(x, S, c); clear(x, S, c); const f = S.add(fridge(), c), y = p.spec.bulk > 1.2 ? .95 : .78, from = -3.4, to = .9, walk = (u) => { f.position.x = u; [p.x, p.z] = W(c, u - y, 0); }; f.rotation.y = .12; x.cam?.to(room(c, 6.2, 1.1), .45); x.folk.near([p.id]); x.folk.place(p, ...W(c, from - y, 0), YAW + H); p.act('shove', 3); walk(from); x.audio?.play('scrape', { vol: .5, rate: .8 }); let n = 0;
+    const c = ground(x.save(), 1.3), [p] = S.use(hands(x, 1, c, ['bear'])); if (!p) return; watch(x, S, c); clear(x, S, c); const f = S.add(fridge(), c), y = p.spec.bulk > 1.2 ? .95 : .78, from = -3.4, to = .9, walk = (u) => { f.position.x = u; [p.x, p.z] = W(c, u - y, 0); }; f.rotation.y = .12; x.cam?.to(room(c, 6.2, 1.1), .45); x.folk.warm(p.id, null); x.folk.near([p.id]); x.folk.wield(p.id, null); x.folk.place(p, ...W(c, from - y, 0), YAW + H); p.act('shove', 3); walk(from); x.audio?.play('scrape', { vol: .5, rate: .8 }); let n = 0;
     await x.tween(2.1, (k) => { walk(lerp(from, to, k)); f.position.y = abs(sin(k * 34)) * .02; f.rotation.z = sin(k * 34) * .018; if (k * 10 > n) { n++; puff(x, P(c, f.position.x - .5, .08, .3), 2, { speed: .8, up: .4, size: .35 }); } }, (k) => k * (1.6 - .6 * k)); x.audio?.play('land', { vol: .6 }); p.act('proud', 1.4); await x.wait(.3); { const [lx, lz] = W(c, 0, 9); p.look({ x: lx, z: lz }); } x.folk.crowd('clap', { where: c, radius: 7, secs: 1.2, but: [p.id] }); x.audio?.play('clap', { vol: .6 }); await x.wait(1.1);
   },
   /** 大丰收：几个人围着你往天上撒纸片 */
@@ -94,7 +94,7 @@ const ACT = {
   async empty(x, S) {
     const [p] = S.use(hands(x, 1, FIXED.van.at, ['wang', 'sun', 'chen'])), [vx, vz, vy] = FIXED.van.at; if (!p) return; const f = (d, s) => [vx + sin(vy) * d + cos(vy) * s, vz + cos(vy) * d - sin(vy) * s], seat = S.add(perch()), b = S.add(noodles()), [sx, sz] = f(2.8, -1.75), [hx, hz] = f(1.6, -1.75), yaw = .3; seat.position.set(hx, 0, hz); b.visible = false; clear(x, S, [hx, hz], yaw, 2.4);
     x.cam?.to({ yaw, pitch: .18, fov: 30, look: [hx + .3, .95, hz], w: 4.6, h: 3, tall: { fov: 40, w: 3.4, h: 4 } }, .5); x.folk.near([p.id]); x.folk.place(p, ...f(5.2, -3.1), vy + PI); p.carry(noodles(), { up: .02, out: .1 }); await x.on(p.walk([sx, sz], { speed: 2.6, act: 'hold', yaw: Math.atan2(hx - sx, hz - sz) }), 1.4);
-    p.carry(null); p.act('give', .7); b.visible = true; await x.tween(.35, (k) => b.position.set(lerp(sx, hx, .3 + k * .7), .46 + (1 - k) * .55 + sin(k * PI) * .15, lerp(sz, hz, .3 + k * .7)), easeOutCubic); x.audio?.play('drop', { vol: .35, rate: 1.4 }); x.fx?.emit('smoke', { x: hx, y: .75, z: hz }, 5, { speed: .2, up: .8, size: .3, alpha: .5 }); await x.wait(.25); p.act('wave', 1.2); await x.wait(1.3);
+    p.carry(null); p.act('give', .7); b.visible = true; await x.tween(.35, (k) => b.position.set(lerp(sx, hx, .3 + k * .7), .46 + (1 - k) * .55 + sin(k * PI) * .15, lerp(sz, hz, .3 + k * .7)), easeOutCubic); x.audio?.play('drop', { vol: .35, rate: 1.4 }); x.fx?.emit('smoke', { x: hx, y: .75, z: hz }, 5, { speed: .2, up: .8, size: .3, alpha: .5 }); await x.wait(.25); p.face(p.x + sin(yaw) * 5, p.z + cos(yaw) * 5); p.act('wave', 1.2); await x.wait(1.3);
   },
 };
 export const SECS = { fell: 5.6, dive: 5.5, swish: 5.1, downs: 4.4, quiet: 4.2, smashed: 3.5, heavy: 3.6, rich: 3.8, empty: 3.6 };

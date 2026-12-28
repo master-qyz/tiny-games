@@ -1,7 +1,7 @@
 // 钱的规则：东西多少钱、能不能买、付钱；一单值多少（尺子 → 倍率）。纯函数，数字全在 tune/eco.js。
 // key 写法：'gear:cargo' | 'tal:calm'（花技能点）| 'shop:tea' | 'plaza:lamp' | 'fest'（结局后办一场庙会）
 import { L } from '../i18n.js';
-import { GEAR, GEAR_IDS, LADDER, effAt, round } from '../data/gear.js';
+import { GEAR, GEAR_IDS, LADDER, round } from '../data/gear.js';
 import { TALENTS } from '../data/talents.js';
 import { BOONS, DECOR, SHOPS, SHOP_IDS, PLAZA, PLAZA_BUY, RELICS } from '../data/street.js';
 import { ITEMS, CREW, TEXT } from '../data/kit.js';
@@ -11,7 +11,7 @@ import { ECO } from '../data/tune.js';
 import { cells } from './kit.js';
 import { points } from './level.js';
 import { queue } from './progress.js';
-import { decor } from './stats.js';
+import { decor, stats } from './stats.js';
 export { round };
 
 const six = (ch) => Math.min(Math.max(ch | 0, 1), 6), at0 = (n, len) => (Number.isInteger(n) && n > 0 && n < len ? n : 0);
@@ -74,6 +74,11 @@ export function buy(state, key, at = 0) {
 }
 
 // ---------- 一样东西的下一级 ----------
+/** 这样装备第 lv 级时，它管的那几项一共是多少：技能、店给的也算进去，和银行里看到的数一样（不算今晚带的道具）。lv 可以是小数，滚数字用 */
+function real(d, id, lv) {
+  const a = Math.floor(Math.min(Math.max(lv, 0), GEAR[id].max)), k = lv - a, of = (n) => stats({ ...d, gear: { ...d.gear, [id]: n } }), A = of(a), B = k > 0 && a < GEAR[id].max ? of(a + 1) : A;
+  return Object.fromEntries(Object.keys(GEAR[id].eff).map((n) => [n, typeof A[n] === 'number' ? A[n] + (B[n] - A[n]) * Math.max(0, k) : A[n]]));
+}
 /** 口袋里几格：这家店升到第 lv 级，口袋是不是跟着多一格。现算，规则在 kit.js 的 cells */
 const pocket = (d, id, lv) => { const at = (n) => cells({ ...d, street: { ...d.street, shops: { ...d.street.shops, [id]: n } } }); return at(lv) - at(0); };
 /** 店第 lv 级的长期好处，一句话 */
@@ -91,8 +96,8 @@ export function next(d, key) {
   const t = look(d, key); if (!t) return null; const { kind, id, lv, price } = t, base = { key, kind, id, lv, max: t.max, full: lv >= t.max, price: lv >= t.max ? 0 : price, unit: 'cash', icon: id, newLookIn: null, newLook: '', gain: '', desc: '' }, up = base.full ? lv : lv + 1;
   if (kind === 'fest') return { ...base, name: L('庙会', 'Street Festival'), say: same(''), icon: 'lantern', roll: () => '' };
   if (kind === 'gear') {
-    const g = GEAR[id], say = (n) => g.say(effAt(id, n)), i = g.at.findIndex((x) => x > lv), roll = (k) => (up > lv ? say(lv + Math.min(1, Math.max(0, k))) : say(lv));
-    return { ...base, name: g.name, desc: g.desc, say: [say(lv), say(up)], gain: base.full ? '' : g.more(effAt(id, lv), effAt(id, up)), newLookIn: i < 0 ? null : g.at[i] - lv, newLook: g.look[i] || '', roll };
+    const g = GEAR[id], say = (n) => g.say(real(d, id, n)), i = g.at.findIndex((x) => x > lv), roll = (k) => (up > lv ? say(lv + Math.min(1, Math.max(0, k))) : say(lv));
+    return { ...base, name: g.name, desc: g.desc, say: [say(lv), say(up)], gain: base.full ? '' : g.more(real(d, id, lv), real(d, id, up)), newLookIn: i < 0 ? null : g.at[i] - lv, newLook: g.look[i] || '', roll };
   }
   if (kind === 'tal') { const x = TALENTS[id], say = (n) => (n ? x.say(n) : L('还没学', 'Not learned')); return { ...base, unit: 'pt', name: x.name, say: [say(lv), say(up)], gain: base.full ? '' : x.more(lv, up), branch: x.branch, roll: (k) => say(k < 1 ? lv : up) }; }
   if (kind === 'plaza') { const n = decor(d), has = !!t.lv, say = [DECOR.say(n), DECOR.say(has ? n : n + 1)]; return { ...base, max: 1, full: has, name: PLAZA[id].name, tag: DECOR.tag, say, gain: has ? '' : DECOR.more(), roll: (k) => say[k < 1 ? 0 : 1] }; }

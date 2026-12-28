@@ -3,21 +3,29 @@
 //   pincer  前后夹击  一辆插到车头前面点刹，一辆咬住车尾往前顶 → 往旁边一让，两辆自己撞一起；开氮气顶飞前车
 //   squeeze 贴边挤    一辆压在靠路中间那侧，把你往路边推       → 打方向顶回去，踩一脚刹车或者喷氮气甩开它
 //   cage    三面包夹  前面一辆、左右各一辆，一起往里收         → 开氮气撞穿前车，或者撒钱
+// 教学那一单教完以后先来一次小场面（_drill）：贴边挤，再加一条摆在被挤过去那半边路上的钉刺带，两件事一个解法：往警车那边顶。演过以后才使别的招，歇得也久些。
 // 摆位置、出手都借 police.js 里现成的几种开法（并排、蓄力、侧撞、别车），这里只管谁站哪、什么时候动手。
 import { clamp, damp } from '../core/util.js';
 import { L } from '../i18n.js';
-import { SQUAD as K } from '../data/tune.js';
+import { BEAT, SQUAD as K } from '../data/tune.js';
 
 const NEED = { squeeze: 1, relay: 2, pincer: 2, cage: 3 }, W = { squeeze: 0.7, relay: 1.6, pincer: 1.3, cage: 2.2 };
-const SAY = { relay: L('轮流撞你', 'Taking Turns!'), pincer: L('前后夹击', 'Pincer!'), squeeze: L('贴边挤你，往它那边顶', 'Squeeze! Steer into it'), cage: L('三面包夹', 'Boxing You In!') };
+/** 每一招喊什么、箭头往哪指：牌子上写的就是解法。sd 贴过来那辆在哪边（1 右 -1 左），x 面包车偏在哪边 */
+const SAY = {
+  relay: () => [L('轮流撞你，迎着顶', 'Taking turns! Steer into them'), 'up'], pincer: (sd, x) => (x > 0 ? [L('前后夹击，往左让', 'Pincer! Slip left'), 'left'] : [L('前后夹击，往右让', 'Pincer! Slip right'), 'right']),
+  squeeze: (sd) => (sd > 0 ? [L('贴边挤你，往右顶', 'Squeeze! Push right'), 'right'] : [L('贴边挤你，往左顶', 'Squeeze! Push left'), 'left']), cage: () => [L('三面包夹，喷氮气冲', 'Boxed in! Hit the nitro'), 'up'],
+};
 const OPEN = { traffic: 1, chase: 1, heli: 1, rush: 1, start: 1, market: 0, finale: 1 }; // 哪些路段地方够大；窄道里只许前后夹
 const _aim = { aim: 1, phase: 0 };
 
 export class Squad {
-  constructor(g) { this.g = g; this.kind = null; this.last = null; this.cool = K.first; this.t = 0; this.go = 0; this.crew = []; this.n = {}; this.rage = false; this.fx = 0; this.held = 0; }
+  constructor(g) { this.g = g; this.kind = null; this.last = null; this.cool = K.first; this.t = 0; this.go = 0; this.crew = []; this.n = {}; this.rage = false; this.fx = 0; this.held = 0; this.drill = g.rookie && !g.run.plan.act && !g.run.plan.mini ? 1 : 0; } // drill：1 等着来　2 正在演　0 演完了 / 不是教学那一单
   /** 眼下能派的：在身边、没打滑、没任务 */
   _free() { const g = this.g, v = g.van, out = (this._o ||= []); out.length = 0; for (const p of g.police.list) if (!p.duty && p.slip <= 0 && p.mode !== 'wreck' && p.mode !== 'parked' && p.mode !== 'join' && p.mode !== 'halt' && p.mode !== 'ram' && p.mode !== 'wind' && Math.abs(p.s - v.s) < 20) out.push(p); return out; }
-  get idle() { return !this.g.over && !this.g.rookie && !this.g.noSpawn && this.g.fin.leash(_aim) === null; }
+  get idle() { return !this.g.over && (this.drill === 2 || !this.easy) && !this.g.noSpawn && this.g.fin.leash(_aim) === null; }
+
+  /** 教学那一单：还没教完、小场面还没演过，别的招先不使 */
+  get easy() { return this.g.rookie && (this.drill > 0 || this.g.police.mild); }
 
   /** 摆开阵势。kind 不给就挑一招；人手不够、地方不够返回 false */
   start(kind = null) {
@@ -31,15 +39,23 @@ export class Squad {
     return true;
   }
   _post(p, duty, side, mode) { this.g.police._set(p, mode); p.duty = duty; p.side = side; p.told = true; p.lunge = 0; this.crew.push(p); }
-  _end(cool) { for (const p of this.crew) if (p.duty) { p.duty = null; if (p.mode !== 'wreck' && !p.gone) this.g.police._set(p, 'tail'); } this.crew.length = 0; this.kind = null; this.go = 0; const h = clamp(this.g.heat, 0, 1); this.cool = (cool ?? K.gap[0] + (K.gap[1] - K.gap[0]) * h) * (this.rage ? 0.35 : 1); }
+  _end(cool) { if (this.drill === 2) this.drill = this.go ? 0 : 1; // 小场面没摆成就再找机会
+    for (const p of this.crew) if (p.duty) { p.duty = null; if (p.mode !== 'wreck' && !p.gone) this.g.police._set(p, 'tail'); } this.crew.length = 0; this.kind = null; this.go = 0; const h = clamp(this.g.heat, 0, 1); this.cool = (cool ?? K.gap[0] + (K.gap[1] - K.gap[0]) * h) * (this.rage ? 0.35 : this.g.rookie ? K.slow : 1); }
 
+  /** 教学那一单的小场面：等教学播完、前头路宽又空着，让身后那辆贴上来。找不到合适的地方就算了 */
+  _drill() {
+    const g = this.g, v = g.van, [t0, t1, far] = BEAT.drill, P = g.plan, s = v.s + v.v * far; if (g.t > t1 || g.fin.on) return void (this.drill = 0);
+    if (g.t < t0 || !g.ramOK || !g.say.clear || v.air || P.blocked(s) || !OPEN[P.at(s).type] || g.big && s > g.big.s0 - g.vRef * 3 && v.s < g.big.s1) return;
+    this.drill = 2; if (!this.start('squeeze')) this.drill = 1; else g.police.lead = this.crew[0];
+  }
   update(dt) {
-    const g = this.g, v = g.van; if (!this.kind) { this.cool -= dt; if (this.cool <= 0 && this.idle) { if (!this.start()) this.cool = 0.4; } return; }
+    const g = this.g, v = g.van; if (this.drill === 1) this._drill(); if (!this.kind) { this.cool -= dt; if (this.cool <= 0 && this.idle) { if (!this.start()) this.cool = 0.4; } return; }
     this.t += dt; const C = this.crew; let on = 0, set = 0, head = true; for (const p of C) { if (p.gone || p.mode === 'wreck' || p.slip > 0) p.duty = null; if (p.duty) { on++; if (this._placed(p)) set++; else if (p.duty === 'front') head = false; } }
     if (!this.idle || this.t > K.each[this.kind] + 4) return this._end();
     if (!this.go) { // 摆位置
       if (on < NEED[this.kind]) return this._end(K.again); if (set === C.length || (this.t > K.late && set >= C.length - 1 && set > 0 && head)) { // 差一个没到位也动手，等齐了玩家早跑了；车头前面那辆一定得在，不然喊“夹击”看不懂
-        this.held = 0; this.go = 1e-3; g.warn(SAY[this.kind], 'up', 1.7); g.audio.play('siren', { vol: 0.6, rate: 1.15 }); g.beats?.mark(this.kind); if (this.kind === 'squeeze') g.hud.ram(C[0].side); } else if (this.t > K.wait) this._end(K.again); return;
+        if (!g.say.clear) return void (this.t > K.wait && this._end(K.again)); // 别的提示正亮着：先跟着，等说得上话再动手
+        this.held = 0; this.go = 1e-3; this.drill ? this._both(C[0].side) : g.warn(...SAY[this.kind](C[0].side, v.x), 1.7, 1.2); g.audio.play('siren', { vol: 0.6, rate: 1.15 }); g.beats?.mark(this.kind); if (this.kind === 'squeeze') g.hud.ram(C[0].side); } else if (this.t > K.wait) this._end(K.again); return;
     }
     this.go += dt; const T = this.go; g.beats?.mark(this.kind);
     if (this.kind === 'relay' || this.kind === 'cage') { // 到点就让下一辆蓄力、撞过来；撞完的自己回去排队
@@ -47,6 +63,11 @@ export class Squad {
       if ((this.kind === 'relay' && !side.length) || T > 5) return this._end();
     } else if (this.kind === 'squeeze') { const p = C[0]; if (!p.duty) return this._end(); if (Math.abs(p.s - v.s) > 6.2) { g.stunt(L('甩开了', 'Shook him off'), 0.8, p.x); return this._end(); } if (T > 2.9) return this._end(); }
     else if (on < 2 || T > 4.2) return this._end();
+  }
+  /** 小场面开打：钉刺带摆在被挤过去的那半边，飘带上一句话把两件事说完 */
+  _both(sd) {
+    const g = this.g, s = g.van.s + g.van.v * BEAT.drill[2]; g.obs.spawn({ kind: 'spikes', s, x: -sd * g.track.half(s) * 0.5 });
+    g.say.ribbon(L('贴边挤你！', 'Squeeze!'), sd > 0 ? L('往右顶，左边有钉刺带', 'Push right. Spikes on the left') : L('往左顶，右边有钉刺带', 'Push left. Spikes on the right'), { dir: sd > 0 ? 'right' : 'left', secs: 2.6, eta: 3 });
   }
   _placed(p) { const v = this.g.van, d = p.s - v.s; return p.duty === 'side' ? Math.abs(d) < 3.2 && (p.x - v.x) * p.side > 1.4 && (p.x - v.x) * p.side < 4.6 : p.duty === 'front' ? d > 5 && d < 24 && Math.abs(p.x - v.x) < 4.4 : d < -4 && d > -17 && Math.abs(p.x - v.x) < 4; }
   /** 贴边挤的时候车身碰上了：不散，接着压。hold = 玩家正往它那边打方向，顶够两下它就让开。返回这一下算几成伤 */

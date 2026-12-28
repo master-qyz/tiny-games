@@ -10,7 +10,7 @@ import { CHUNK } from './routes.js';
 const EARLY = 9.5; // 最早第几秒碰面：开场先报地名、报风声，别挤在一块
 const LEN = 13, CALL = 3.3, HIT = 2.7; // 全城出动撑几秒；提前几秒报出来；碰面前几秒大巴扫进来
 const TITLE = {
-  leap: [L('警车封路', 'Full Blockade'), L('冲上坡道，从它们头上飞过去', 'Hit the ramp and fly over them')], pileup: [L('连环车祸', 'Pileup!'), L('找空的那半边钻过去', 'Slip through the open side')], city: [L('全城出动', 'All Units!'), L('撑住，别让他们围上来', "Hold on. Don't get boxed in")],
+  leap: [L('警车封路', 'Full Blockade'), L('冲上坡道，从它们头上飞过去', 'Hit the ramp and fly over them')], pileup: [L('连环车祸', 'Pileup!'), L('左边空着，钻过去', 'Left side is open'), L('右边空着，钻过去', 'Right side is open')], city: [L('全城出动', 'All Units!'), L('撑住，别让他们围上来', "Hold on. Don't get boxed in")],
   slide: [L('山体滑坡', 'Rockslide!'), L('看着地上的影子躲', 'Watch the shadows and dodge')], drop: [L('吊车松手了', 'Cranes Let Go!'), L('箱子往下掉，看影子躲', 'Containers falling. Watch the shadows')],
 };
 
@@ -47,7 +47,7 @@ export class Big {
 
   update(dt) {
     const g = this.g, v = g.van; if (!this.id || this.done || g.over || g.noSpawn) return; const at = this.id === 'city' ? this.at : this.id === 'leap' ? this.line - 14 : this.id === 'pileup' ? this.at : this.s0, eta = (at - v.s) / Math.max(12, v.v);
-    if (!this.told && eta < CALL) { this.told = true; g.hud.call(...TITLE[this.id]); g.audio.play('alarm', { vol: 0.45 }); if (this.id === 'leap') g.warn(L('坡道 飞跃！', 'Ramp! Jump!'), this.sd > 0 ? 'right' : 'left', 2.2); if (this.id === 'pileup') g.warn(L('靠这边', 'This side'), this.sd > 0 ? 'left' : 'right', 2.4); }
+    if (!this.told && eta < CALL) { this.told = true; const [a, b, c] = TITLE[this.id], dir = this.id === 'leap' ? (this.sd > 0 ? 'right' : 'left') : this.id === 'pileup' ? (this.sd > 0 ? 'left' : 'right') : null; g.say.ribbon(a, c && dir === 'right' ? c : b, { dir, eta, secs: 2.4 }); g.audio.play('alarm', { vol: 0.45 }); } // 往哪边走画在飘带上，不另外立牌子
     this['run_' + this.id]?.(dt, eta); if (v.s > this.s1 + 6 && this.s1 > 0) this._finish();
   }
   _finish() { this.done = true; this.on = false; }

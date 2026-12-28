@@ -11,8 +11,8 @@ import { clamp } from '../../../core/util.js';
 import { spanOf } from '../../rooms/areas.js';
 import { First, far, hit, look } from './first.js';
 
-const T = TIER.turns, H = 1.15, HALF = 0.3, RISE = 0.3, STUCK = 0.16, SQUEAK = 1; // 栏杆多高（矮过 1.2 米就不挡视线）、半个厚度、升起来几秒、等人的时候露出几成、最后几秒里钻过去算“刚好”
-const INK = '#2a2226', YEL = '#ffc23d', LAMP = { open: new THREE.Color(0.1, 1.5, 0.42), shut: new THREE.Color(1.9, 0.16, 0.08), wait: new THREE.Color(2, 0.95, 0.1), off: new THREE.Color(0.1, 0.07, 0.07) }, _v = new THREE.Vector3(), _m = new THREE.Matrix4(), POSE = { action: 'none', lean: 0 };
+const T = TIER.turns, H = 1.15, HALF = 0.3, RISE = 0.3, STUCK = 0.16, SQUEAK = 1, HUSH = 12; // 栏杆多高（矮过 1.2 米就不挡视线）、半个厚度、升起来几秒、等人的时候露出几成、最后几秒里钻过去算“刚好”、夸过一句隔几秒再夸
+const INK = '#2a2226', YEL = '#ffc23d', LAMP = { open: new THREE.Color(0.1, 1.5, 0.42), shut: new THREE.Color(0.95, 0.04, 0.03), wait: new THREE.Color(2, 0.95, 0.1), off: new THREE.Color(0.1, 0.07, 0.07) }, _v = new THREE.Vector3(), _m = new THREE.Matrix4(), POSE = { action: 'none', lean: 0 };
 
 /** 转到第 t 秒，两道闸各是开是关、还有几秒要变 */
 export function gatesAt(t, { open, lap } = T) {
@@ -31,7 +31,7 @@ export const lampAt = [-0.32, 0, 0.32];
 
 export default class Turns {
   static order = 300;
-  constructor(S) { this.S = S; this.t = 0; this.off = false; this.list = []; this.n = { shut: 0, waits: 0, squeak: 0, blocked: 0 }; this.first = new First(S, 'turns', { ic: 'lock', near: 6, sec: 2, at: () => { let b = null; for (const g of this.list) if (!b || far(S, g) < far(S, b)) b = g; return b && { x: b.x, z: b.z, y: 2.5 }; } }); }
+  constructor(S) { this.S = S; this.t = 0; this.hush = 0; this.off = false; this.list = []; this.n = { shut: 0, waits: 0, squeak: 0, blocked: 0 }; this.first = new First(S, 'turns', { ic: 'lock', near: 6, sec: 2, at: () => { let b = null; for (const g of this.list) if (!b || far(S, g) < far(S, b)) b = g; return b && { x: b.x, z: b.z, y: 2.5 }; } }); }
   build() {
     const S = this.S, G = S.grid, y0 = 1.25, cuts = S.level.map.cuts || []; this.list = TIERS[S.run.map].turns.turn[0].map((c, i) => {
       const q = spanOf(G, c), W = q.x1 - q.x0, p = turnGate(W), g = { ...q, i, w: W, at: c.at + '', shut: false, broke: false, wait: false, clear: 0, k: 0, beat: 9, still: 0, was: 0, p, cut: cuts.find((o) => o.at + '' === c.at + '')?.id, solid: G.solidBox(q.x0, q.z - HALF, q.x1, q.z + HALF, { tag: 'turn', h: H, on: false }) };
@@ -70,7 +70,7 @@ export default class Turns {
     else if (!g.shut) { if (this._busy(g)) { if (!g.wait) { g.wait = true; this.n.waits++; } g.clear = 0; } else if (!g.wait || (g.clear += dt) >= RULE.turns.clear) this._shut(g); }
     const s = Math.ceil(want.left); if (s !== g.beat) { g.beat = s; if (s <= 3 && !g.wait) this._sound(g, 'ticktock', want.open ? 1.3 : 0.95); } this._light(g, want);
     const side = Math.sign(P.pos.z - g.z), here = P.pos.x > g.x0 && P.pos.x < g.x1, near = here && Math.abs(P.pos.z - g.z) < 1.3; // 在最后一秒里钻过去的夸一句；头一回被拦下的告诉他灯怎么看
-    if (here && g.was && side !== g.was && near && (g.wait || (want.open && want.left < SQUEAK))) { this.n.squeak++; S.floatP(L('刚好钻过来！', 'Just made it!'), 'good', 1.15); S.audio.play('nearmiss', { vol: 0.6 }); hit(S, this.first, 'turns', { win: true }); } g.was = near ? side : 0;
+    if (here && g.was && side !== g.was && near && S.t > this.hush && (g.wait || (want.open && want.left < SQUEAK))) { this.hush = S.t + HUSH; this.n.squeak++; S.floatP(L('刚好钻过来！', 'Just made it!'), 'good', 1.15); S.audio.play('nearmiss', { vol: 0.6 }); hit(S, this.first, 'turns', { win: true }); } g.was = near ? side : 0;
     if (g.shut && near && P.speed < 1) { if ((g.still += dt) > 0.35 && !this.told) { this.told = true; this.n.blocked++; S.ui.floatAt(_v.set(g.x, 2.1, g.z), S.camera, L('红灯灭完就开', 'Opens when the red lights run out'), 'info', 1.15); hit(S, this.first, 'turns'); } } else g.still = 0;
   }
   /** 亮几盏 = 还有几秒；颜色 = 现在开着还是关着；等人的时候三盏一起快闪 */

@@ -7,6 +7,8 @@ import { aged, castHexa, tinted, shifted } from '../kit.js';
 const W = 4.8, HT = 5.7, H1 = 2.95, AT = SHOP_AT.noodle, seat = (n) => { const [x, z] = FIXED['noodle' + n].at; return [x - AT.at[0], z - AT.at[1]]; }, NO = { cast: false, ao: 0 };
 /** 屋顶大面碗：架在哪、筷子和热气跟着挪。GPT 的店体在屋顶后半截自带一根木托梁，碗搁在梁上；初稿自己有两条腿 */
 const POT = () => (geoOf('shop_noodle') ? [0, HT + 0.45, -1.55] : [0.1, HT + 0.5, -0.95]);
+/** 筷子的支点：定稿照模型里那一点（碗底往上抬了 0.3），初稿在碗口上头 */
+const STICK = () => { const [x, y, z] = POT(); return geoOf('noodle_bowl', 'chopsticks') ? [x + 0.75, y + 1.45, z - 0.3] : [x + 0.35, HT + 2.05, z - 0.1]; };
 function roofBowl(c) {
   const [x, y, z] = POT(), mine = !geoOf('shop_noodle'); if (geoOf('noodle_bowl')) { into(c, 'noodle_bowl', { x, y: y + 0.3, z, cast: false }); return; }
   c.at({ x, y, z }, () => {
@@ -58,7 +60,7 @@ export default {
   },
   /** 光晕和热气，局部坐标 */
   glow: (lv) => (lv ? [{ x: 2.12, y: 2.25, z: 0.6, color: '#ff8a4a', r: 1.1 }, { x: 0, y: 1.6, z: 0.4, color: '#ffb866', r: 2.2, pool: 2.6 }, { x: -1.4, y: 1.75, z: -0.4, steam: 0.55 }, ...(lv > 1 ? [{ x: -2.12, y: 2.25, z: 0.6, color: '#ff8a4a', r: 1.1 }] : []), ...(lv > 2 ? [-0.55, 0, 0.5].map((x) => ({ x: POT()[0] + x, y: HT + 2.2, z: POT()[2], steam: 0.9 })) : [])] : []),
-  movers: (lv) => (lv > 2 ? [{ relic: 'pot', at: geoOf('shop_noodle') ? [-1.67, 1.03, -0.17] : [-1.35, 1.04, -0.55], s: geoOf('shop_noodle') ? 0.8 : 0.92 }, { // 筷子：慢慢举起来，夹一下，放回去
-    key: 'chopsticks', at: [POT()[0] + 0.35, HT + 2.05, POT()[2] - 0.1], make: (k) => { for (const s of [-1, 1]) k.add(cyl(0.035, 0.055, 2.5, 7, 0), '#8a3a22', 'gloss', { x: 0.85, z: s * 0.09, y: 0.62, rz: -0.95 }); for (let i = 0; i < 3; i++) k.add(torus(0.12, 0.035, 5, 12), '#ffe6a8', 'satin', { x: -0.14 + i * 0.03, y: -0.2 - i * 0.05, rx: i * 0.7, ry: i }); },
-    tick: (m, t) => { const u = (t % 5) / 5, k = u < 0.3 ? Math.sin((u / 0.3) * Math.PI * 0.5) : u < 0.55 ? 1 : Math.max(0, 1 - (u - 0.55) / 0.3); m.position.y = HT + 2.05 + k * 0.45; m.rotation.z = k * 0.16; m.rotation.y = 0.4 + Math.sin(t * 0.7) * 0.06; } }] : []),
+  movers: (lv) => (lv > 2 ? [{ relic: 'pot', at: geoOf('shop_noodle') ? [-1.67, 1.03, -0.17] : [-1.35, 1.04, -0.55], s: geoOf('shop_noodle') ? 0.8 : 0.92 }, { // 筷子：慢慢举起来，夹一下，放回去。定稿的筷子夹着一绺面，提高了会露出断头，只提一点
+    key: 'chopsticks', at: STICK(), make: (k) => { if (geoOf('noodle_bowl', 'chopsticks')) { into(k, 'noodle_bowl', { node: 'chopsticks' }); return; } for (const s of [-1, 1]) k.add(cyl(0.035, 0.055, 2.5, 7, 0), '#8a3a22', 'gloss', { x: 0.85, z: s * 0.09, y: 0.62, rz: -0.95 }); for (let i = 0; i < 3; i++) k.add(torus(0.12, 0.035, 5, 12), '#ffe6a8', 'satin', { x: -0.14 + i * 0.03, y: -0.2 - i * 0.05, rx: i * 0.7, ry: i }); },
+    tick: (m, t) => { const u = (t % 5) / 5, k = u < 0.3 ? Math.sin((u / 0.3) * Math.PI * 0.5) : u < 0.55 ? 1 : Math.max(0, 1 - (u - 0.55) / 0.3); const own = !!geoOf('noodle_bowl', 'chopsticks'); m.position.y = STICK()[1] + k * (own ? 0.24 : 0.45); m.rotation.z = k * (own ? 0.07 : 0.16); m.rotation.y = (own ? 0 : 0.4) + Math.sin(t * 0.7) * 0.06; } }] : []),
 };

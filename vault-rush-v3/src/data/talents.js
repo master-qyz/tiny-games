@@ -2,7 +2,7 @@
 // say(l) 第 l 级是什么样，more(a, b) 这一级多了什么：和装备一样，页面只从 game/eco.js 的 next() 拿
 import { L } from '../i18n.js';
 import { ECO, TAL } from './tune/eco.js';
-import { BAG } from './gear.js';
+import { BAG, lug } from './gear.js';
 
 const P = (k) => `${Math.round(k * 100)}%`, T = TAL;
 export const BRANCHES = [
@@ -11,7 +11,7 @@ export const BRANCHES = [
   { id: 'outlaw', name: L('亡命', 'Outlaw'),  desc: L('越危险，赚得越多', 'More danger, more money') },
 ];
 const LIST = {
-  power:   { branch: 'haul', name: L('一身蛮力', 'Brute Strength'), say: (l) => L(`背包 +${l * T.power.bag * BAG} 格，负重减速 -${P(l * T.power.slow)}`, `Bag +${l * T.power.bag * BAG}, load drag -${P(l * T.power.slow)}`), more: () => L(`背包多 ${T.power.bag * BAG} 格`, `Bag +${T.power.bag * BAG}`) },
+  power:   { branch: 'haul', name: L('一身蛮力', 'Brute Strength'), say: (l) => L(`背包 +${l * T.power.bag * BAG} 格，抱着重货走快 ${P(lug(1 - l * T.power.slow))}`, `Bag +${l * T.power.bag * BAG}, carry speed +${P(lug(1 - l * T.power.slow))}`), more: () => L(`背包多 ${T.power.bag * BAG} 格`, `Bag +${T.power.bag * BAG}`) },
   combo:   { branch: 'haul', name: L('手速惊人', 'Fast Paws'), say: (l) => L(`连着扫更快 +${P(l * T.combo.rate)}`, `Combo speed +${P(l * T.combo.rate)}`), more: () => L('连着扫，越扫越快', 'Combos speed up more') },
   arm:     { branch: 'haul', name: L('投篮高手', 'Hoop Star'), say: (l) => L(`扔远 +${P(l * T.arm.range)}`, `Throw range +${P(l * T.arm.range)}`) + (l >= T.arm.two ? L('，能扛 2 袋', ', carry 2 sacks') : ''), more: (a, b) => (a < T.arm.two && b >= T.arm.two ? L('一次能扛两袋', 'Carry two sacks at once') : L(`钱袋扔得更远 ${P(T.arm.range)}`, `Throw ${P(T.arm.range)} farther`)) },
   apprais: { branch: 'haul', name: L('火眼金睛', 'Keen Eye'), say: (l) => L(`所有货多卖 ${P(l * T.apprais.sell)}`, `All loot sells for +${P(l * T.apprais.sell)}`), more: () => L(`每单多赚 ${P(T.apprais.sell)}`, `Earn ${P(T.apprais.sell)} more every job`) },

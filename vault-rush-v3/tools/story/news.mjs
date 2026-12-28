@@ -3,9 +3,9 @@
 //   node tools/bot-story.mjs news-ten --shots=目录 [--lang=en] [--view=ip13]   十单逐单截图：报纸一张、街坊演的那一刻一张、街一张
 const HELP = () => {
   const V = globalThis.__vr, q = (globalThis.__n = {}); const nap = () => new Promise((ok) => setTimeout(ok, 0)); q.nap = nap;
-  q.start = async (tier = 2) => { const { demo } = await import('/tools/pages/street.js'), { fresh } = await import('/src/game/fresh.js'), { SOON } = await import('/src/data/ready.js'); for (const k of [...SOON]) if (/^(shop|plaza|kit|relic):/.test(k)) SOON.delete(k); const d = fresh(3); demo(d); d.street.tier = tier; d.street.news = []; d.street.once = ['first', 'home']; d.street.show = []; V.state.load(d); q.no = d.stat.runs; };
+  q.start = async (tier = 2) => { const { demo, dress } = await import('/tools/pages/street.js'); await dress((d) => { demo(d); Object.assign(d.street, { tier, news: [], once: ['first', 'home'], show: [] }); return d; }); q.no = V.state.d.stat.runs; };
   /** 打完一单回街。o 盖在摘要上 */
-  q.back = async (o = {}) => { const d = V.state.d; d.stat.runs = ++q.no; const snap = (d.street.snap = { ...d.street.snap, no: q.no, seed: q.no * 7919, ok: true, busted: false, quit: false, empty: false, roadBust: false, best: false, rich: 1.1, fell: 0, dive: false, swish: 0, downs: 0, loud: true, smashed: 0, heavy: 0, stars: 2, ...o }); d.street.show = []; await V.go('street', { mode: 'home', sum: { snap, ok: snap.ok, cash: { before: d.cash, after: d.cash } } }); return V.cur; };
+  q.back = async (o = {}) => { const d = V.state.d; d.stat.runs = ++q.no; const snap = (d.street.snap = { ...d.street.snap, no: q.no, seed: q.no * 7919, ok: true, busted: false, quit: false, empty: false, roadBust: false, best: false, rich: 1.1, fell: 0, dive: false, swish: 0, downs: 0, loud: true, smashed: 0, heavy: 0, stars: 2, pieces: 18 + q.no % 9, left: 3 + q.no % 5, kitName: '面条二队', crewTop: 'bear', ...o }); d.street.show = []; await V.go('street', { mode: 'home', sum: { snap, ok: snap.ok, cash: { before: d.cash, after: d.cash } } }); return V.cur; };
   /** 一帧一帧走，直到 f(S) 为真。→ 走了几秒，没等到是 -1 */
   q.till = async (f, max = 40, dt = 1 / 30) => { for (let t = 0; t < max; t += dt) { if (f(V.cur)) return +t.toFixed(2); V.step(dt); await nap(); } return -1; };
   /** 小票收掉 */

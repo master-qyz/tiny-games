@@ -19,7 +19,7 @@ export const fresh = (now = Date.now()) => ({
     show: [],         // 揭幕和到货的演出队列，演一条删一条。演到一半关网页，下次接着演。每条的样子见 game/settle.js 头上
     snap: null,       // 上一单的样子，给小票、头版和街坊反应，字段见 game/settle.js
     owe: 0,           // 欠王婶的开张钱，下一单结算先扣
-    idle: 0,          // 连着几单街上没有工地。到了 ECO.help 又卡在修街上，街坊就自己动手
+    idle: 0,          // 连着几单街上没有工地。到了 ECO.help 那几单又卡在修街上，街坊就自己动手
     bought: {},       // 上一单以后买了什么：{ 'gear:backpack': 2 }，值是买之前几级。下一单出门、进场时报一声“新背包”，结算时清掉
     visit: 0, tier: 1, news: [], once: [], fest: 0,   // 由 game/street.js、news.js 写：第几次回街；演到第几档；最近 8 期头版；登过的一次性标题；办过几次庙会
   },
@@ -53,7 +53,7 @@ export const fresh = (now = Date.now()) => ({
     runs:0, wins:0, busts:0, quits:0, secs:0,
     loot:{}, hoops:0, bestStack:0, boxes:0, art:0, jack:0,           // 各种货装了几件；投篮；最高金塔；开箱；完好的画；镇店货几件
     near:0, jumps:0, trains:0, leaps:0, close:0, bestHaul:0,
-    pay: [],                                                         // 最近 40 单 [章, 地点号, 档, 到手, 秒]，调经济只看这个
+    pay: [],                                                         // 最近 40 单 [章, 地点号, 档, 到手, 秒, 手气]，调经济只看这个。手气 = 到手相当于几把尺子、再除以当时的装备有多强，失手记 0；老存档没有这一格
   },
   seen: {},           // 见过的教学与提示 { cover:1, 'kit:mitts':1 }，值是第几单
   look: { hood:'red', gift:0 },             // 帽兜颜色 red|old|gold；玩过前两版送的纪念帽兜：0 没有 1 该送 2 送过了

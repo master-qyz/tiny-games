@@ -11,7 +11,7 @@ import { First, far, hit, point } from './first.js';
 
 const T = TIER.domes, LAP = T.up + T.down, W = 0.98, H = 0.86, LIFT = 1.08, FALL = 0.12, TAP = 0.25, POP = 0.3; // 罩子多宽多高、升多高、落下来几秒；按住多久才算按住（和 interact.js 的 TAP 一样）；盖板翻开后几秒长出来
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), VERT = `attribute float aR; attribute vec3 aS; varying vec3 vN, vV, vS, vP; varying float vR; void main(){ vR = aR; vS = aS; vP = position; vec4 w = instanceMatrix * vec4(position, 1.), m = modelViewMatrix * w; vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = -m.xyz; gl_Position = projectionMatrix * m; }`;
-const FRAG = `varying vec3 vN, vV, vS, vP; varying float vR; void main(){ if (vR > .5) { vec3 c = mix(vec3(1.9, .16, .08), vec3(.12, 1.35, .42), vS.x); gl_FragColor = vec4(mix(c, vec3(2.6, 2.5, 2.2), vS.y), 1.); return; }
+const FRAG = `varying vec3 vN, vV, vS, vP; varying float vR; void main(){ if (vR > .5) { vec3 c = mix(vec3(.86, .03, .02), vec3(.05, .85, .22), vS.x); gl_FragColor = vec4(mix(c, vec3(2.6, 2.5, 2.2), vS.y), 1.); return; }
   float f = 1. - abs(dot(normalize(vN), normalize(vV))), u = vP.x + vP.z + vP.y * .72, s = smoothstep(.0, .02, u - .12) * smoothstep(.2, .18, u - .12) + .6 * smoothstep(.0, .02, u - .36) * smoothstep(.07, .05, u - .36);
   vec3 c = mix(vec3(.62, .9, .98), vec3(1.), s * .7 + f * .3); gl_FragColor = vec4(c, mix(.3, .13, vS.x) + s * .3 + f * f * .3); }`; // 落着的时候玻璃厚一点，一眼看得出隔着东西
 

@@ -143,8 +143,8 @@ export class Town {
     let best = this.extra?.(ray) || null; const hit = (type, id, b, near = 0) => { const p = ray.intersectBox(b, _p); if (!p) return; const d = p.distanceTo(ray.origin) - near; if (!best || d < best.d) best = { type, id, d }; };
     for (const c of this.chunks.values()) { if (!c.group.visible) continue; if (c.kind === 'shop') hit('shop', c.id, c.pick); for (const k of c.picks || []) hit(k.type, k.id, k.box, .5); } const [cx, cz] = FIXED.cat.at, top = Math.max(2.6, this.plinth.head(_w).y + .3); hit('plinth', 'cat', _b.setFromCenterAndSize(_v.set(cx, .8, cz), _w.set(5, 1.6, 5))); hit('plinth', 'cat', _b.setFromCenterAndSize(_v.set(cx, top / 2, cz), _w.set(2.4, top, 2.4))); const [x, z] = FIXED.van.at; hit('van', 'van', _b.setFromCenterAndSize(_v.set(x, 1.3, z), _w.set(4.4, 2.6, 3.4)), .5); return best;
   }
-  /** 会挡镜头的高摆设（给 cam.js） */
-  tall = () => [...this.chunks.values()].filter((c) => c.kind === 'plaza' && c.group.visible && c.plaza !== 'lamp' && c.plaza !== 'line').flatMap((c) => c.picks.map((k) => k.box).filter((b) => b.max.y > 2.2));
+  /** 会挡镜头的高东西（给 cam.js）：高摆设，还有夜总会伸到街上的竖灯牌——竖屏看洗衣店，镜头退得远，它正好横在中间 */
+  tall = () => [CLUB_SIGN, ...[...this.chunks.values()].filter((c) => c.kind === 'plaza' && c.group.visible && c.plaza !== 'lamp' && c.plaza !== 'line').flatMap((c) => c.picks.map((k) => k.box).filter((b) => b.max.y > 2.2))];
 
   // ---------- 每帧 ----------
   /** 画质换档以后叫：克隆出去的材质跟着重编，投影开关跟着变 */
@@ -159,3 +159,5 @@ export class Town {
   dispose() { for (const id of [...this.pending.keys()]) this.drop(id); for (const c of [...this.chunks.values()]) this._out(c); this.plinth?.dispose(); this.far?.dispose(); this.tower?.dispose(); if (this.van) disposeTree(this.van.root); for (const q of this.seeds.children) { q.skeleton?.dispose(); if (q.isInstancedMesh) q.dispose(); q.geometry.dispose(); } this.shade.dispose(); this.atlas.dispose(); this.root.removeFromParent(); }
 }
 const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _b = new THREE.Box3();
+/** 夜总会竖灯牌占的地方（shops/club.js：左边角上，高 4.4 到 7.9，往街上伸 1.5 米） */
+const CLUB_SIGN = (([x, z], w) => new THREE.Box3(new THREE.Vector3(x - w / 2 + .1, 4.35, z + .3), new THREE.Vector3(x - w / 2 + .6, 7.95, z + 1.6)))(SHOP_AT.club.at, SHOP_AT.club.w);

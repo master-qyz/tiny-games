@@ -10,7 +10,7 @@ import { icon } from '../../ui/icons.js';
 import { fullButton } from '../../ui/fullscreen.js';
 import { Roll, kick, stripes } from '../../ui/widgets.js';
 import { ON_VAN } from '../../data/gear.js';
-import { advise, dots, level, next, whyNot, income as earn } from './model.js';
+import { advise, best, dots, jobsTo, level, next, whyNot } from './model.js';
 import { mountPins } from './pins.js';
 import { mountFx } from './fx.js';
 import { mountGoal } from './goalbar.js';
@@ -41,7 +41,7 @@ export function mountShell(S) {
   // ---------- 演出时 ----------
   const skip = h('div.sh-skip', { 'aria-hidden': 'true' }, h('span.only-touch', L('点一下跳过', 'Tap to skip')), h('span.only-kbm', L('点一下跳过，按住全跳', 'Click to skip. Hold to skip all')), h('span.only-pad', key('a'), L('跳过，按住全跳', 'Skip. Hold to skip all')));
   const pow = h('i.sh-pow'), throwB = btn('.sh-throw', { 'data-focus': 'throw', 'data-focus-pass': '', hidden: true }, pow, h('span.sh-ti', icon('toss')), h('b')), lamp = h('div.sh-lamp', { hidden: true });
-  const el = h('div.hub', { 'aria-live': 'off' }, pins.el, bar, desk, skip, throwB, lamp); S.el.append(el); watchFit(body); let page = null, dirty = true, income = 1, guide = null, next1 = null;
+  const el = h('div.hub', { 'aria-live': 'off' }, pins.el, bar, desk, skip, throwB, lamp); S.el.append(el); watchFit(body); let page = null, dirty = true, kept = null, guide = null, next1 = null;
 
   const press = (on) => { if (throwB.hidden) return; throwB.classList.toggle('on', on); on ? S.runner.press() : S.runner.release(); };
   throwB.addEventListener('pointerdown', (e) => { e.preventDefault(); try { throwB.setPointerCapture(e.pointerId); } catch { /* 指针已失效 */ } press(true); }); for (const n of ['pointerup', 'pointercancel']) throwB.addEventListener(n, () => press(false));
@@ -62,16 +62,18 @@ export function mountShell(S) {
     look(id) { if (U.item === id) return; U.item = id; if (S.indoor) S.indoor.look(id, ON_VAN.includes(id)); },
     // ---------- 花钱 ----------
     /** 大约再干几单能凑够这些钱 */
-    runsFor: (need) => Math.max(1, Math.ceil(need / Math.max(1, income))),
+    runsFor: (need) => jobsTo(state.d, need),
     /** 按了票根：成了就盖章、飘字、当场换上；不成说清为什么 */
     buy(k, b = null, at = 0) {
       const [kind, id] = k.split(':'), was = next(state.d, k), stub = b && fx.stub(b), r = S.buy(kind, id, at); if (!r.ok) { if (b) kick(b, 'shake'); const need = r.cost - state.d.cash; ui.toast(kind === 'tal' && r.why !== 'max' ? L('没有技能点了，升一级拿 2 点', 'No skill points. Each level gives 2') : r.why === 'cash' ? L(`还差 ${money(need)}`, `${money(need)} short`) : whyNot(r) || L('现在还买不了', 'Not for sale yet'), 'bad', 1600); return r; }
       const n = next(state.d, k); if (navigator.vibrate) try { navigator.vibrate(12); } catch { /* 忽略 */ } if (kind !== 'tal') { kick(cash.parentElement, 'spend'); fx.spend(r.cost); roll.set(state.d.cash); } audio.play('stamp', { delay: .06, vol: .8 });
       if (b) { fx.tear(stub); kick(b, 'paid'); const q = boxOf(b), o = boxOf(el); ui.float(clamp(q.left + q.width / 2 - o.left, 70, o.width - 70), q.top - o.top, kind === 'shop' || kind === 'plaza' ? L('动工！', 'Work begins!') : was && !was.lv && kind === 'gear' ? L(`${was.name}到手`, `${was.name}!`) : L(`${n?.lv ?? 1} 级`, `Lv. ${n?.lv ?? 1}`), 'gold', .95); }
-      if (kind === 'gear') { U.item = id; S.indoor?.react(id, state.d.gear[id], ON_VAN.includes(id)); } else if (kind === 'tal') S.indoor?.cheer?.(n.name, L(`学会了 · ${n.lv} 级`, `Learned · Lv. ${n.lv}`)); S.onBuy?.(k, was, n); state.flushNow?.(); think(); U.sync(); return r;
+      if (kind === 'gear') { U.item = id; S.indoor?.react(id, state.d.gear[id], ON_VAN.includes(id)); } else if (kind === 'tal') S.indoor?.cheer?.(n.name, L(`学会了 · ${n.lv} 级`, `Learned · Lv. ${n.lv}`)); S.onBuy?.(k, was, n); state.flushNow?.(); think(); guide.bought(was); U.sync(); return r;
     },
     // ---------- 刷新 ----------
-    get fx() { return fx; }, get goal() { return next1; }, get guide() { return guide; }, refresh() { dirty = true; }, top() { const { d } = state, q = level(d); lvN.textContent = q.lv; badge.style.setProperty('--p', q.k.toFixed(3)); xpT.textContent = `${fmt(Math.floor(q.xp))} / ${fmt(q.need)}`; ptsN.textContent = q.points; pts.setAttribute('aria-label', L(`${q.points} 点技能`, `${q.points} skill points`)); pts.classList.toggle('hot', q.points > 0); pts.hidden = !q.points; },
+    get fx() { return fx; }, get goal() { return next1; }, get guide() { return guide; }, refresh() { dirty = true; }, /** 小票上的经验条还没涨完：顶栏先停在旧的等级上。q = { lv, have, need, k, points }，null 放开 */
+    holdLevel(q) { kept = q && { ...q, xp: q.have }; U.top(); },
+    top() { const { d } = state, q = kept || level(d); lvN.textContent = q.lv; badge.style.setProperty('--p', q.k.toFixed(3)); xpT.textContent = `${fmt(Math.floor(q.xp))} / ${fmt(q.need)}`; ptsN.textContent = q.points; pts.setAttribute('aria-label', L(`${q.points} 点技能`, `${q.points} skill points`)); pts.classList.toggle('hot', q.points > 0); pts.hidden = !q.points; },
     sync() { dirty = false; const { d } = state; U.top(); if (S.mode === 'free') roll.set(d.cash); const n = dots(d); for (const k in tabs) { const i = tabs[k].lastChild, v = n[k] || 0; i.hidden = !v; i.textContent = v > 9 ? '9+' : v || ''; tabs[k].setAttribute('aria-label', TABS.find((t) => t[0] === k)[1] + (v ? L(`，${v} 样能买`, `, ${v} to buy`) : '')); } rate.textContent = L('手头现金', 'Cash on hand'); if (page) { page.sync?.(); const t = page.note?.() || ''; note.textContent = t; note.hidden = !t; } pins.sync(); guide.sync(); next1.sync(); },
     update(dt) { roll.update(dt); fx.update(dt, S.okDown()); if (dirty && S.mode === 'free') { think(); U.sync(); } pins.update(dt); page?.update?.(dt); next1.update(dt); guide.update(dt); },
     /** 开始逛了：第一次回来的挂上手把手的记号；出发了：收手 */
@@ -91,8 +93,8 @@ export function mountShell(S) {
     lampOff() { lamp.hidden = true; lamp.replaceChildren(); },
     dispose() { page?.dispose?.(); page = null; pins.dispose(); guide.dispose(); fx.dispose(); el.remove(); },
   };
-  /** 现在最该买什么、一单大约赚多少。建议里第一样买得起的打上“推荐” */
-  function think() { const { d } = state, A = advise(d); U.advice = A; U.best = A[0]?.ok ? A[0].key : null; U.bestTal = A.find((a) => a.ok && a.key.startsWith('tal:'))?.key || null; U.why = Object.fromEntries(A.slice(0, 3).map((a) => [a.key, a.why])); income = earn(d); }
+  /** 现在最该买什么：和“下一步”是同一样，打上“推荐” */
+  function think() { const { d } = state, A = advise(d); U.advice = A; U.best = best(d); U.bestTal = A.find((a) => a.ok && a.key.startsWith('tal:'))?.key || null; U.why = Object.fromEntries(A.slice(0, 3).map((a) => [a.key, a.why])); }
   function paintTabs(k) { for (const n in tabs) { const on = n === k; tabs[n].classList.toggle('on', on); tabs[n].setAttribute('aria-selected', String(on)); } }
   /** 方向键、手柄进来先停在哪：页面自己说了算，收起来时停在“行动” */
   function start() { return page?.start?.() || (page ? foot.querySelector('.btn') || body.querySelector('.pb.can,.pt.can') || body.querySelector('button') : null) || tabs.job; }

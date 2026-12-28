@@ -30,14 +30,15 @@ export class Bills {
           if (iC.z < .5) { // 喷出去：一股劲很快散掉，剩下的随车尾的风带一段，再慢慢飘下来
             float e = (1. - exp(-${DRAG.toFixed(2)} * t)) / ${DRAG.toFixed(2)}, b = (1. - exp(-iC.w * t)) / iC.w, vt = 1.15 + sd * .75, air = smoothstep(.35, 1.2, t) * smoothstep(0., .6, tl - t);
             w = iP.xyz + vec3(iV.x * e + iB.x * b, (iV.y + vt) * e - vt * t, iV.z * e + iB.y * b); w += vec3(sin(t * (2.1 + sd) + sd * 41.), .3 * sin(t * 4.3 + sd * 17.), cos(t * (1.7 + sd) + sd * 23.)) * .55 * air;
-            float d = dot(w - uVan, uDir); if (age < tl && d > -6.) w += uDir * (-2.8 - 3.2 * exp(-(d + 6.) / 3.2) - d); // 面包车一刹车，跟着飘的票子不许超到前头去：全挤在车尾的旋风里打转
+            float F = 2.8 + 9. * fract(sd * 5.3) * smoothstep(.1, .75, age), d = dot(w - uVan, uDir) + F + 3.2; if (age < tl && d > 0.) { // 面包车一刹车，跟着飘的票子不许超到前头去：每张认一个跟车的距离（3 到 12 米），从车尾一直铺到镜头跟前；挤着的往两边、往天上炸开
+              float g = d - 3.2 + 3.2 * exp(-d / 3.2), k = smoothstep(0., .6, tl - t); w += uDir * -g; w += vec3(uDir.z, 0., -uDir.x) * (fract(sd * 13.7) - .5) * min(g * 1.1, 8.) * k; w.y += fract(sd * 7.9) * min(g * .45, 3.6) * k; }
             float a = t - tl, r = age > tl ? .05 * sin(age * 3. + sd * 30.) : 0.; M = ry(sd * 40. + a * 1.1) * rx(a * (4.5 + sd * 5.) + r) * rz(a * (1.5 + sd * 3.)); // 落地那一刻正好翻平
           } else { // 飞去定点挂住：到了以后在风里一扇一扇
             float u = t / tl, h = 1. - u; w = mix(iP.xyz, iV.xyz, u * u * (3. - 2. * u)); w.y += 4. * u * h * iB.x; float k = age > tl ? 1. : 0.; M = ry(sd * 6.28 + h * 5.) * rz(1.15 * iB.y + h * 9. + k * .35 * sin(age * (7. + sd * 4.) + sd * 20.)) * rx(h * 7.); }
           float s = size * min(1., .25 + age * 9.) * step(0., age) * clamp((life - age) * 3., 0., 1.); if (s < 1e-3) { gl_Position = vec4(2., 2., 2., 1.); return; }
           s *= smoothstep(1., -1.2, dot(w - uVan, uDir)) * smoothstep(1.4, 4.6, distance(w, cameraPosition)); // 车头前面一张都没有；快贴上镜头的收小
           vec4 c = projectionMatrix * viewMatrix * vec4(w, 1.); vec2 q = (c.xy / max(.1, c.w) - uHole.xy) * vec2(uHole.w, 1.); s *= 1. - uHole.z * smoothstep(.34, .1, length(q * vec2(.8, 1.5))); // 前路那一块视线
-          q = (c.xy / max(.1, c.w) - uSelf.xy) * vec2(uHole.w, 1.); s *= 1. - uSelf.z * smoothstep(uSelf.w * 1.3, uSelf.w * .6, length(q)); // 自己的车：头一下让它糊满，之后得看得见在哪儿
+          q = (c.xy / max(.1, c.w) - uSelf.xy) * vec2(uHole.w, 1.); s *= 1. - uSelf.z * smoothstep(uSelf.w * 1.12, uSelf.w * .55, length(q)); // 自己的车：头一下让它糊满，之后得看得见在哪儿
           vec3 p = M * (position * s); vN = M * normal; vK = .86 + .28 * fract(sd * 7.31); gl_Position = projectionMatrix * viewMatrix * vec4(w + p, 1.); }`,
       fragmentShader: `uniform sampler2D map; uniform vec3 lit, amb; varying vec2 vU; varying vec3 vN; varying float vK;
         void main(){ vec3 n = normalize(vN), c = texture2D(map, vU).rgb; float d = abs(dot(n, normalize(vec3(.35, .8, .45)))); gl_FragColor = vec4(c * vK * (amb + lit * (.35 + .75 * d)), 1.);

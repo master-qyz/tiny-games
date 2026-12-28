@@ -92,7 +92,7 @@ export default function install(home, { pri = 60 } = {}) {
 // ---------------------------------------------------------------- 那只假的
 /** 金猫落在广场哪儿、街上摆多大；看全景、凑近看底、看人说话三个镜头；小豆、主角、阿龙、王婶站哪 */
 const SET = [3.1, 4.3], BIG = .56, LOOK = { yaw: .02, pitch: .17, fov: 40, look: [3.1, 1.25, 4.5], w: 8, h: 4.6, tall: { fov: 48, w: 5, h: 6 } }, UNDER = { yaw: .02, pitch: .14, fov: 38, look: [3.1, 1, 4.6], w: 4.4, h: 3, tall: { fov: 46, w: 3, h: 4 } }, TALK = { yaw: -.05, pitch: .18, fov: 40, look: [3.2, 1.05, 5], w: 5.6, h: 3.6, tall: { fov: 48, w: 4, h: 4.6 } };
-const STAND = { bean: [4.55, 5.1, -1.95], player: [1.45, 5.35, 2.3], long: [5.5, 4.2, -1.45], wang: [.75, 4.35, 1.5] }, FLIP = 1.42;
+const STAND = { bean: [4.55, 5.1, -1.95], player: [1.76, 5.45, 2.3], long: [5.5, 4.2, -1.45], wang: [.6, 4.4, 1.5] }, FLIP = 1.42;
 const SAID = { long: ['噗——旅游纪念品！', 'Pfft! It says SOUVENIR!'], wang: ['里头能腌菜。', 'Good pickle jar, though.'] };
 /** 底上印的那一块：盖在猫自己的底上，读的是同一张图集 */
 const under = () => { const g = new THREE.PlaneGeometry(2.1, 1.13), c = CAT_CELL.gift, u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, lerp(c.a, c.b, u.getX(i)), lerp(c.d, c.t, u.getY(i))); g.rotateX(PI / 2); return g; };

@@ -64,6 +64,11 @@ test('S.api.route：问路不改现场；推车模式和快照', () => {
 });
 test('脚印：再长的新路也铺得下，只铺眼前 60 米，走一截接一截', () => {
   const w = Object.create(Paws.prototype), N = 220, M = 84; Object.assign(w, { z: null, vx: 0, cut: false, pos: new Float32Array(M * 12), ak: new Float32Array(M * 4), geo: { setDrawRange() {} }, aPos: {}, aK: {}, root: {}, u: Object.fromEntries(['len', 'head', 'me', 't', 'k'].map((k) => [k, { value: 0 }])), px: new Float32Array(N), pz: new Float32Array(N), qx: new Float32Array(N), qz: new Float32Array(N), m: 0, len: 0, n: 0, on: false, off: 0 });
-  const { W, at, G } = night('museum', 5, { plan: { jackAt: 'B', cuts: true } }), p = at[0], j = W.judge('north', p.x, p.z); void G; assert.ok(j.len > 60, `博物馆这条有 ${j.len.toFixed(0)} 米`); w.lay(j.path); assert.ok(w.cut); assert.ok(w.n <= M && w.len > 55 && w.len <= 60.5, `${w.n} 枚 ${w.len.toFixed(1)} 米`); assert.ok(hyp(w.px[0] - j.path[0].x, w.pz[0] - j.path[0].z) < 0.01, '从脚下起');
+  const { W, at, G } = night('museum', 5, { plan: { jackAt: 'B', cuts: true } }), p = at[0], W2 = Object.assign(Object.create(Ways.prototype), W, { T: { ...T, most: 99 } }), j = W2.judge('north', p.x, p.z); void G; assert.ok(j.len > 60, `博物馆这条有 ${j.len.toFixed(0)} 米`); w.lay(j.path); assert.ok(w.cut); assert.ok(w.n <= M && w.len > 55 && w.len <= 60.5, `${w.n} 枚 ${w.len.toFixed(1)} 米`); assert.ok(hyp(w.px[0] - j.path[0].x, w.pz[0] - j.path[0].z) < 0.01, '从脚下起');
   w.lay(j.path.slice(-3)); assert.equal(w.cut, false);
+});
+test(`新路最长 ${T.most} 米：博物馆断北门、秘宝室断大厅守正门要跑七十多米，都不再断；那两间照样有别处断得成`, () => {
+  const lens = {}; for (const id of FIVE) for (const r of MAPS[id].rooms.filter((q) => q.jack)) for (let k = 0; k < 12; k++) { const { W, at, hand } = night(id, 29 + k * 37, { plan: { jackAt: r.id, cuts: true } }), p = at[k % at.length], j = W.choose(W.pick(hand.cutOrder, p.x, p.z), p.x, p.z); if (!j.cut) continue; const q = `${id}-${r.id}-${j.cut}`; lens[q] = Math.max(lens[q] || 0, j.len); }
+  for (const q in lens) assert.ok(lens[q] <= T.most, `${q} ${lens[q].toFixed(0)} 米`); assert.equal(lens['museum-B-north'], undefined); assert.ok(lens['museum-B-front'] < 55 && lens['museum-D-front'] < 70);
+  const { W, at } = night('museum', 5, { plan: { jackAt: 'B', cuts: true } }); for (const p of at) assert.equal(W.judge('north', p.x, p.z).ok, false);
 });

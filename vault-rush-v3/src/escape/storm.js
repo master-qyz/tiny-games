@@ -51,13 +51,13 @@ export class Storm {
     g.ui.float(clamp(o.x, E.w * 0.3, E.w * 0.7), clamp(o.y, E.h * 0.4, E.h * (E.portrait > 1.2 ? 0.74 : 0.64)), [L('哗——！', 'WHOOSH!'), L('哗——哗——！！', 'MAKE IT RAIN!!'), folk > 2 ? L('整条街都疯了！！！', 'THE WHOLE STREET LOST IT!!!') : L('下钱啦！！！', 'CASH STORM!!!')][i], 'gold', (E.w > 700 ? 1.4 : 1.2) + i * 0.2); return folk;
   }
   // ---------- 钞票 ----------
-  _bill(s, x, y, vs, vx, vy, ride, dec, rest) { this.bills.fly(s, x, y, vs, vx, vy, ride, dec, (0.4 + this.rng() * 0.26) * (this.g.engine.portrait > 1.2 ? 1.18 : 1), rest); }
+  _bill(s, x, y, vs, vx, vy, ride, dec, rest) { this.bills.fly(s, x, y, vs, vx, vy, ride, dec, (0.4 + this.rng() * 0.26) * (this.g.engine.portrait > 1.2 ? 1.18 + 0.35 * clamp((this.g.van.v - 48) / 18, 0, 1) : 1), rest); }
   /** 从敞开的后门喷出去一股：左右两股最猛，中间矮，好让人从中间看见前路 */
   _spray(n, k) {
-    const g = this.g, van = g.van, r = this.rng, s = van.s - van.hl - 0.15, v = Math.max(8, van.v);
-    for (n = Math.round(n); n > 0; n--) {
-      const a = r(), side = a < 0.42 ? -1 : a < 0.84 ? 1 : 0, swirl = r() < 0.66, tall = side && r() < 0.38; // swirl：被车尾的风卷着跟一段，tall：直冲楼上去的
-      this._bill(s - r() * 0.8, van.x + (r() - 0.5) * 1.3, van.h + 1 + r() * 1, -(0.5 + r() * 6) * k, side ? side * (2 + r() * 8.5) * k : (r() - 0.5) * 3, (tall ? 9 + r() * 4 : side ? 3.2 + r() * 6 : 1.5 + r() * 3.2) * k, v * (swirl ? 0.9 + r() * 0.12 : 0.3 + r() * 0.6), swirl ? 0.06 + r() * 0.16 : 0.8 + r() * 0.5, 1.6 + r() * 2);
+    const g = this.g, van = g.van, r = this.rng, s = van.s - van.hl - 0.15, v = Math.max(8, van.v), fast = clamp((v - 48) / 18, 0, 1), lag = 1 - 0.35 * fast; // 高速上一眨眼就开出几十米、镜头也远：风裹得紧一点，多喷、票子大一点，不然天上转眼就空了
+    for (n = Math.round(n * (1 + (g.engine.portrait > 1.2 ? 0.5 : 0.1) * fast)); n > 0; n--) {
+      const a = r(), side = a < 0.42 ? -1 : a < 0.84 ? 1 : 0, swirl = r() < 0.66 + 0.2 * fast, tall = side && r() < 0.38; // swirl：被车尾的风卷着跟一段，tall：直冲楼上去的
+      this._bill(s - r() * 0.8, van.x + (r() - 0.5) * 1.3, van.h + 1 + r() * 1, -(0.5 + r() * 6) * k, side ? side * (2 + r() * 8.5) * k : (r() - 0.5) * 3, (tall ? 9 + r() * 4 : side ? 3.2 + r() * 6 : 1.5 + r() * 3.2) * k, v * (swirl ? 1 - (0.1 - r() * 0.12) * lag : 0.3 + r() * 0.6), swirl ? (0.06 + r() * 0.16) * lag : 0.8 + r() * 0.5, 1.6 + r() * 2);
     }
   }
   /** 往一个定点扔 n 张挂住 */

@@ -8,7 +8,7 @@ const TAG = { crash: '车祸', bus: '抛锚大巴', spill: '一地货', brake: '
 const TEAM = { relay: '轮流撞', pincer: '前后夹', squeeze: '贴边挤', cage: '三面包夹' };
 globalThis.__gauge = (E) => {
   const M = { fin: 0, n: 0, rams: 0, h0: 0, cops: 0, copM: 0, pinch: 0, warns: 0, big: '', log: [], ts: [] }, seen = new WeakSet(), wrap = (o, k, f) => { const was = o[k].bind(o); o[k] = (...a) => { if (!E.over) f(a); return was(...a); }; };
-  wrap(E, 'warn', () => M.warns++); wrap(E, 'ramWarn', () => { M.warns++; add('侧撞'); }); wrap(E.hud, 'call', (a) => { M.warns++; M.calls = (M.calls || 0) + 1; void a; });
+  if (!E.say) wrap(E, 'warn', () => M.warns++); wrap(E, 'ramWarn', () => { M.warns++; add('侧撞'); }); if (E.say) wrap(E.hud, 'sign', () => M.warns++); else wrap(E.hud, 'call', () => M.warns++); // 第三版的牌子排队（say.js），真亮出来才算
   const by = {}; { const was = E.crash.bind(E); E.crash = (o) => { const h = E.van.hp, r = was(o), d = h - E.van.hp, w = (o.what || 'hit') + (o.o?.tag ? ':' + o.o.tag : o.what === 'hit' && o.o?.kind ? ':' + o.o.kind : ''); if (d > 0) by[w] = (by[w] || 0) + d / E.van.maxHp; return r; }; } // 车况是被什么磨掉的
   let pt = 0, pn = 0, lock = false, team = null; const ph = new WeakMap(); const last = {};
   const add = (k) => { const t = E.t; M.ts.push(t); if (E.over || t - (last[k] ?? -9) < 1.4) { last[k] = t; return; } last[k] = t; M.log.push([+t.toFixed(2), k]); };

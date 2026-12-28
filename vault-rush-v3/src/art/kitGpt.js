@@ -27,6 +27,19 @@ const STEEL = '#c9d4d8', CHROME = [['#bd977b', '#dfe6e8', 'chrome'], ['#7c706a',
   ticker: ['tool_wear', 'ticker', { tol: Infinity, crease: 40, y: -.2, z: .035 }],
   loupe: ['tool_wear', 'loupe', { tol: .002, x: .018, y: -.184, s: .92 }],
   whistle: ['tool_wear', 'whistle', { tol: .003, y: -.1, z: .07 }],
+  jack: ['tool_jack', 'body', { tol: .005 }],
+  jackfork: ['tool_jack', 'fork', { tol: .004, y: .1, z: .35 }],
+  jackbar: ['tool_jack', 'handle', { tol: .004, rx: .2 }], // 图上的推把本来就往后歪着，游戏里再压一遍就歪过头：先扶直
+  jackwheels: ['tool_jack', 'wheels', { tol: .005, y: -.12, z: -.055 }], // 挪到轮心，才转得圆
+  trailer: ['tool_trailer', 'body', { tol: Infinity, crease: 40 }],
+  gate: ['tool_trailer', 'gate', { tol: Infinity, crease: 40 }],
+  trailerwheels: ['tool_trailer', 'wheels', { tol: .008, y: .04, z: -.06 }],
+  twin: ['tool_twin', 'body', { tol: .005 }],
+  drumL: ['tool_twin', 'drumL', { tol: .004 }],
+  drumR: ['tool_twin', 'drumR', { tol: .004 }],
+  hood: ['tool_clothes', 'hood', { tol: .004, s: .9 }],
+  hoodie: ['tool_clothes', 'hoodie', { tol: .004, s: .6 }],
+  butler: ['tool_clothes', 'tails', { tol: .004, s: .62, y: -.56, z: -.17, pick: (b) => !(b[2] > .72 && b[1] - b[0] < .2) }], // 领结单独一只，崩得掉，这里不要
   // 图上的吸嘴是贴地放着的，管子朝上；手里拿的要管子朝后、嘴朝前，手握在管子中间
   vacnozzle: ['tool_vacuum', 'nozzle', { tol: .003, rx: -1.264, y: .208, z: -.353, recol: CHROME }],
 };

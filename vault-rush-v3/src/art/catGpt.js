@@ -51,6 +51,13 @@ export function cartOf(k, W, wheel) {
   k.at({ y: -.26 }, () => { gold(k, null, { W, geo: g, soft: false }); for (const x of [-.33, .33]) for (const z of [-.34, .24]) wheel(x, z); }); return true;
 }
 
+// ---------------------------------------------------------------- 纸箱猫：图上的脸偏在一边，整只挪到骨头上
+const BOX = { x: -.17, y: 0, z: -.45 }, BOX_ID = 'papercat';
+export const hasBox = () => !!geoOf(BOX_ID) && !!geoOf(BOX_ID, 'head');
+/** 倒进纸箱猫的一块：n 哪一块，o 零件在模型里的原点 */
+export function boxPart(k, n) { const o = BOX_AT[n]; into(k, null, { geo: soften(geoOf(BOX_ID, n), { tol: .008, crease: 40 }), x: o[0] + BOX.x, y: o[1] + BOX.y, z: o[2] + BOX.z }); }
+const BOX_AT = { body: [0, 0, 0], head: [0, 1.02, -.05], arm: [-.6, .78, .12], mitt: [-.88, 1.49, .27], foreL: [.87, .56, .6], strawL: [.44, 1.27, .45], lidL: [.26, 1.42, .43] };
+
 // ---------------------------------------------------------------- 金猫：比初稿胖一圈，所以真货摆的位置、骨头的位置另有一份
 const S = .95, DX = .135;
 export const FIT = {

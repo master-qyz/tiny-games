@@ -12,9 +12,11 @@ import { text } from '../atlas.js';
 export const PW = 600, PH = 750, SHOT = [540, 334]; // 版面多大；照片多大。和布告栏上那格一样的宽高比
 const INK = '#2b2026', RED = '#b3261a', PAPER = '#f4ead2', FADE = 'rgba(43,32,38,.62)', M = 30;
 
+/** 这些词不从中间劈开 */
+const WORDS = '银行|纪录|公司|面馆|茶馆|画廊|保安|警察|警方|老虎|尾巴|乐宫|金库|老街|第\\d+次';
 /** 折行。中文按字折，标点不放行首；英文按词折 */
 export function wrap(g, s, max) {
-  const out = []; let line = ''; const bits = EN ? s.split(/(?<= )/) : [...s.matchAll(/[A-Za-z0-9$.,:]+|./gu)].map((m) => m[0]);
+  const out = []; let line = ''; const bits = EN ? s.split(/(?<= )/) : [...s.matchAll(new RegExp(`${WORDS}|[A-Za-z0-9$.,:]+|.`, 'gu'))].map((m) => m[0]);
   for (const b of bits) { if (line && g.measureText((line + b).trimEnd()).width > max && !/^[，。、：；？！”》）]/.test(b)) { out.push(line.trim()); line = ''; } line += b; } if (line.trim()) out.push(line.trim()); return out;
 }
 /** 折好以后两行差不多长：行数不变的前提下，把宽度收到最窄。中文折两行的先在标点后面断，不把一个词劈开 */
@@ -50,7 +52,7 @@ export function drawPaper(ed, photo = null, k = 1.5, big = false) {
   const [w, sh] = SHOT, y = 114 + room, hp = big ? 278 : sh, x = (PW - w) / 2; if (photo) g.drawImage(photo, 0, (sh - hp) * .55 * photo.height / sh, photo.width, photo.height * hp / sh, x, y, w, hp); else blank(g, x, y, w, hp); if (photo) { g.save(); g.globalCompositeOperation = 'color'; g.fillStyle = 'rgba(200,160,110,.16)'; g.fillRect(x, y, w, hp); g.globalCompositeOperation = 'multiply'; g.fillStyle = net(g); g.fillRect(x, y, w, hp); g.restore(); } g.strokeStyle = INK; g.lineWidth = 2.5; g.strokeRect(x, y, w, hp);
   const C = fit(g, t.cap, w, 24 * B, range(20 * B, 16 * B, 1), (n) => BODY(n), 1.1, 1); put(C.lines[0], PW / 2, y + hp + 4 + 19 * B, BODY(C.size), FADE); rule(666, 1);
   // 底下：左边是另一件大事，没有就是一段谁也不看的小字；右边一条小广告。big 只留一条：有大事登大事，没有登广告
-  const box = (s, x0, sizes, n) => { const q = fit(g, s, PW - M - x0 - 24, 60, sizes, (z) => BODY(z, 700), 1.16, n); g.strokeStyle = INK; g.lineWidth = 1.5; g.setLineDash([6, 4]); g.strokeRect(x0, 676, PW - M - x0, 62); g.setLineDash([]); q.lines.forEach((l, i) => put(l, (x0 + PW - M) / 2, 707 + q.size * (.36 + (i - (q.lines.length - 1) / 2) * 1.16), BODY(q.size, 700))); };
+  const box = (s, x0, sizes, n) => { const q = fit(g, s, PW - M - x0 - 24, 50, sizes, (z) => BODY(z, 700), 1.16, n); g.strokeStyle = INK; g.lineWidth = 1.5; g.setLineDash([6, 4]); g.strokeRect(x0, 676, PW - M - x0, 62); g.setLineDash([]); q.lines.forEach((l, i) => put(l, (x0 + PW - M) / 2, 707 + q.size * (.36 + (i - (q.lines.length - 1) / 2) * 1.16), BODY(q.size, 700))); };
   if (big) { box(t.also ? L('又讯：', 'Also: ') + t.also : t.ad, M, range(28, 22, 1), 2); return edge(g, c); } box(t.ad, 316, range(21, 17, 1), EN ? 3 : 2);
   if (t.also) { const A = fit(g, t.also, 316 - M - 20, 40, range(20, 16, 1), (n) => BODY(n, 700), 1.14); put(L('又讯', 'ALSO TODAY'), M, 690, BODY(17, 700), RED, 'left'); A.lines.forEach((l, i) => put(l, M, 696 + A.size * (.9 + i * 1.14), BODY(A.size, 700), INK, 'left')); }
   else { g.fillStyle = 'rgba(43,32,38,.3)'; for (let i = 0; i < 5; i++) for (const a of [0, 1]) g.fillRect(M + a * 138, 680 + i * 12, i === 4 && a ? 70 : 126, 4); }

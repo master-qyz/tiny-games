@@ -10,7 +10,7 @@ import { Kit, fromTris, box, cyl, sphere, lathe, extrude, tube, torus, horn, arc
 import { stud } from './sculpt.js';
 import { ToyMaterial } from './materials.js';
 import { CAT_CELL, catAtlas } from './catInk.js';
-import { FIT, cartOf, catBase, catStump, hasCat, partOf } from './catGpt.js';
+import { FIT, boxPart, cartOf, catBase, catStump, hasBox, hasCat, partOf } from './catGpt.js';
 
 const PI = Math.PI, H = PI / 2, _c = new THREE.Color(), _v = new THREE.Vector3(), _n = new THREE.Vector3();
 export const AU = '#ffb82e', AU2 = '#ffd06a', DEEP = '#8a3606', RED = '#d92a1a', INK = '#2b1a18', KRAFT = '#dcb077';
@@ -260,8 +260,11 @@ export const PAPER_AT = {
 };
 const PAPER_BONES = [['root', null, 0, 0, 0], ['head', 'root', 0, 1.02, -0.05], ['bell', 'root', -0.36, 1.02, 0.6], ['tongue', 'bell', -0.36, 0.89, 0.74], ['arm', 'root', -0.6, 0.78, 0.12], ['wrist', 'arm', -0.875, 1.49, 0.27]], pb = (n) => PAPER_BONES.findIndex((b) => b[0] === n);
 const paperGeo = () => once('paper', () => {
-  const k = new Cast(true), face = 0.425;
-  k.span('base', () => {
+  const k = new Cast(true), face = 0.425, own = hasBox();
+  if (own) { // 定稿：身子、头、举着的胳膊、右边胡须一直在；左眼、左胡须、左爪、托金币的手各一段，真货来了就拿掉
+    k.span('base', () => { boxPart(k, 'body'); k.on(pb('head'), () => boxPart(k, 'head')); k.on(pb('arm'), () => boxPart(k, 'arm')); }); for (const n of ['hug', 'hang']) k.span(n, () => boxPart(k, 'foreL'));
+    k.span('lid', () => k.on(pb('head'), () => boxPart(k, 'lidL'))); k.span('strawL', () => k.on(pb('head'), () => boxPart(k, 'strawL'))); k.span('mitt', () => k.on(pb('arm'), () => k.on(pb('wrist'), () => boxPart(k, 'mitt'))));
+  } else k.span('base', () => {
     carton(k, block(0, 0, 0, 1.28, 1.02, 0.98, { top: 0.97, dx: 0.02 }), { front: 'chest', left: 'stay', right: 'orange', back: 'back', top: 'kraft' }, { puff: 0.02 }); // 身子：正面自己画的，一边是搬家箱，一边是橙子箱
     for (const s of [1, -1]) { // 上面两片箱盖支棱着，像肩膀
       card(k, [[-0.4, 0], [0.4, 0], [0.37, 0.25], [-0.36, 0.27]], 'kraft', { x: s * 0.6, y: 1.01, z: 0.0, ry: s * H, rx: s > 0 ? 1.18 : 1.02, order: 'YXZ' });
@@ -288,9 +291,9 @@ const paperGeo = () => once('paper', () => {
     k.on(pb('arm'), () => { roll(k, [-0.56, 0.74, 0.14], [-0.83, 1.17, 0.25], 0.112); });
   });
   const wrap = (p, q, r, t) => { const A = new THREE.Vector3(...p), D = new THREE.Vector3(...q).sub(A), m = A.clone().addScaledVector(D, t), n = m.clone().addScaledVector(D.normalize(), 0.12); k.add(lathe([[r, -0.06], [r + 0.004, 0], [r, 0.06]], 10, 0), BLUE, TAPE, { ...along(m, n), ao: 0 }); }; // 左爪是拿蓝胶带粘上去的
-  k.span('hug', () => { const p = [0.87, 0.56, 0.6], q = [0.76, 0.27, 1.02]; roll(k, p, q, 0.098); k.at({ x: 0.68, y: 0.23, z: 1.06, ry: 0.25, rz: 1.12, rx: -0.1, order: 'YXZ' }, () => card(k, pawCard(0.8), 'kraft', { w: 0.3 })); wrap(p, q, 0.106, 0.86); }); // 从右下角托着金币，别挡住当中的字
-  k.span('hang', () => { const p = [0.87, 0.56, 0.6], q = [0.7, 0.33, 0.78]; roll(k, p, q, 0.098); k.at({ x: 0.61, y: 0.25, z: 0.895, ry: 0.15, rz: 2.35, rx: -0.12, order: 'YXZ' }, () => card(k, pawCard(0.85), 'kraft', { w: 0.3 })); wrap(p, q, 0.106, 0.82); }); // 空着手，搭在脚面上
-  k.span('mitt', () => k.on(pb('arm'), () => k.on(pb('wrist'), () => { k.at({ x: -0.875, y: 1.4, z: 0.28, rz: 0.12 }, () => { card(k, pawCard(1.12), 'kraft', { w: 0.4, y: 0.12 }); for (const [x, y, r] of [[-0.16, 0.27, 0.042], [-0.055, 0.345, 0.045], [0.06, 0.345, 0.045], [0.165, 0.265, 0.042], [0, 0.12, 0.095]]) k.add(new THREE.CircleGeometry(r, 9), '#e8604c', 'matte', { x, y, z: 0.018, sy: r > 0.09 ? 0.8 : 1.15, ao: 0 }); k.add(ribbon([[-0.17, -0.085, 0.02], [0, -0.075, 0.125], [0.17, -0.085, 0.02]], 0.1, [0, 1, 0]), TAN, TAPE, { ao: 0 }); }); })));
+  if (!own) k.span('hug', () => { const p = [0.87, 0.56, 0.6], q = [0.76, 0.27, 1.02]; roll(k, p, q, 0.098); k.at({ x: 0.68, y: 0.23, z: 1.06, ry: 0.25, rz: 1.12, rx: -0.1, order: 'YXZ' }, () => card(k, pawCard(0.8), 'kraft', { w: 0.3 })); wrap(p, q, 0.106, 0.86); }); // 从右下角托着金币，别挡住当中的字
+  if (!own) k.span('hang', () => { const p = [0.87, 0.56, 0.6], q = [0.7, 0.33, 0.78]; roll(k, p, q, 0.098); k.at({ x: 0.61, y: 0.25, z: 0.895, ry: 0.15, rz: 2.35, rx: -0.12, order: 'YXZ' }, () => card(k, pawCard(0.85), 'kraft', { w: 0.3 })); wrap(p, q, 0.106, 0.82); }); // 空着手，搭在脚面上
+  if (!own) k.span('mitt', () => k.on(pb('arm'), () => k.on(pb('wrist'), () => { k.at({ x: -0.875, y: 1.4, z: 0.28, rz: 0.12 }, () => { card(k, pawCard(1.12), 'kraft', { w: 0.4, y: 0.12 }); for (const [x, y, r] of [[-0.16, 0.27, 0.042], [-0.055, 0.345, 0.045], [0.06, 0.345, 0.045], [0.165, 0.265, 0.042], [0, 0.12, 0.095]]) k.add(new THREE.CircleGeometry(r, 9), '#e8604c', 'matte', { x, y, z: 0.018, sy: r > 0.09 ? 0.8 : 1.15, ao: 0 }); k.add(ribbon([[-0.17, -0.085, 0.02], [0, -0.075, 0.125], [0.17, -0.085, 0.02]], 0.1, [0, 1, 0]), TAN, TAPE, { ao: 0 }); }); })));
   // 真货
   for (const id of CAT_PARTS) k.span(id, () => { const m = PAPER_AT[id]; k.on(pb(m.b), () => k.at(m, () => (id === 'bell' ? put(id)(k, pb('tongue')) : id === 'paw' ? put(id)(k, pb('wrist')) : put(id)(k)))); });
   k.span('bell', () => { // 红绳：脖子上绕一圈，前面垂下来吊着铃铛
@@ -301,7 +304,7 @@ const paperGeo = () => once('paper', () => {
   return k.geometry();
 });
 /** 装上 list 以后要画哪几段：真的来了，假的就拿掉 */
-const paperShow = (list) => { const on = new Set(list); return ['base', on.has('coin') ? 'hug' : 'hang', ...(on.has('paw') ? [] : ['mitt']), ...list, ...(on.has('whisker') ? ['-strawL'] : []), ...(on.has('eye') ? ['-shut'] : [])]; };
+const paperShow = (list) => { const on = new Set(list); return ['base', on.has('coin') ? 'hug' : 'hang', ...(on.has('paw') ? [] : ['mitt']), ...(on.has('eye') || !hasBox() ? [] : ['lid']), ...list, ...(on.has('whisker') ? ['-strawL'] : []), ...(on.has('eye') ? ['-shut'] : [])]; };
 
 /** 两只猫共有的本事：招手、铃铛自己晃 */
 function alive(o, { arm, wrist, bell }) {

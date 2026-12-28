@@ -5,33 +5,56 @@ import { GEAR_IDS, ON_VAN } from '../../data/gear.js';
 import { PLAZA_BUY, SHOP_IDS } from '../../data/street.js';
 import { TALENT_IDS } from '../../data/talents.js';
 import { ready } from '../../data/ready.js';
-import { canBuy, cheapSite, newest, next, par, price } from '../../game/eco.js';
+import { canBuy, cheapSite, newest, next, price } from '../../game/eco.js';
+import { guess } from '../../game/guess.js';
 import { bar, points } from '../../game/level.js';
 import { advise } from '../../game/advise.js';
 import { goal, pageOf as where } from '../../game/goal.js';
 
 export { advise, canBuy, goal, next };
-/** 一单大约赚多少：看最近三单；还没干过就按这一章的行情 */
-export function income(d) { const last = (d.stat.pay || []).slice(-3).map((p) => p[3]).filter((v) => v > 0); return last.length ? last.reduce((a, b) => a + b, 0) / last.length : par(newest(d), 1, d.story.ch); }
+/** 一单大约赚多少：照现在的装备和手气估（game/guess.js），和行动页上写的是同一个数 */
+export const income = (d) => Math.max(1, guess(d, { place: newest(d), tier: 1 }).mid);
+/** 还差 need 这么多钱，大约再干几单。指引、票根、老街页都读它，不会一处说一单、一处说两单 */
+export const jobsTo = (d, need) => Math.max(1, Math.ceil(need / income(d)));
 /** 下一单按平常的几成算，才敢说“不耽误修店” */
 const SURE = .8;
-/** 主目标要攒钱时，现在能先花掉多少、下一单回来照样够。→ [能花多少, 是不是在给哪家店攒钱] */
+/** 主目标在给哪一处攒钱：'shop:tea'；不是攒钱的事就是 null */
+const saveFor = (d, g) => { const key = g.go.page !== 'job' ? g.go.key : g.id === 'open' ? cheapSite(d) : null; return /^(shop|plaza):/.test(key || '') ? key : null; };
+/** 主目标要攒钱时，现在能先花掉多少、攒够那天一点不晚。→ [能花多少, 是不是在给哪一处攒钱]。修得起了就一分不劝花，先去修 */
 function spare(d, g) {
-  const key = g.go.page !== 'job' ? g.go.key : g.id === 'open' ? cheapSite(d) : null; if (!key) return [d.cash, false]; if (key.startsWith('gear:') || (g.go.page !== 'job' && canBuy(d, key).ok)) return [0, false];
-  return [Math.min(d.cash, d.cash + income(d) * SURE - price(d, key)), true];
+  const key = saveFor(d, g); if (!key) return [d.cash, false]; if (g.go.page !== 'job' && canBuy(d, key).ok) return [0, false];
+  const inc = income(d) * SURE, lack = price(d, key) - d.cash; return [Math.min(d.cash, d.cash + Math.max(1, Math.ceil(lack / inc)) * inc - price(d, key)), true];
 }
+/** 装备里现在最该买、又不耽误主目标的那一样；没有就是 null。“推荐”角标、小票建议、“下一步”都是它 */
+export function pickGear(d, g = goal(d)) { const [top] = spare(d, g), A = advise(d, 'gear').filter((x) => x.ok && canBuy(d, x.key).cost <= top), one = !d.seen['guide:two'] && firstTrip(d); return (one && A.find((x) => !d.gear[x.key.slice(5)])) || A[0] || null; } // 第一趟的第二件挑一样没买过的
+/** 装备一共买了几级 */
+export const pieces = (d) => GEAR_IDS.reduce((a, id) => a + d.gear[id], 0);
+/** 第一趟回街、刚买了一件：钱还够就接着再买一件，再去学技能 */
+const firstTrip = (d) => d.stat.runs === 1 && pieces(d) === 1;
 /**
- * 顶上那条“下一步”现在写什么。平时就是主目标，前面最多插两种顺手的事（extra）：有技能点先用掉；钱花了也不耽误主目标的，先升一级。
+ * “下一步”现在写什么，所有页面都是这一句。平时就是主目标，前面最多插两种顺手的事（extra）：有技能点先用掉；钱花了也不耽误主目标的，先升一级。
  * 一样一样来，都做完了自己回到主目标——每次回来都有东西可买，也知道什么时候该停手攒钱
  */
 export function todo(d) {
-  const g = goal(d), p = points(d); if (g.id === 'first' || g.id === 'gear') return g; const a = p ? advise(d, 'tal')[0] : null;
-  if (a?.ok) return { id: 'skill', text: L(`升级了，有 ${p} 点技能点可以用`, `You leveled up. ${plural(p, 'skill point')} to spend`), have: 0, need: 1, unit: 'n', go: { page: 'skill', key: a.key }, reward: a.gain, extra: true };
-  const [most, save] = spare(d, g), q = advise(d, 'gear').find((x) => x.ok && canBuy(d, x.key).cost <= most); if (!q) return g; const n = next(d, q.key), id = q.key.slice(5);
-  return { id: 'up:' + id, lv: n.lv, text: save ? (n.lv ? L(`先升一级${n.name}，不耽误修店`, `Upgrade ${n.name} now. The shop can wait one job`) : L(`先买${n.name}，不耽误修店`, `Get ${n.name} now. The shop can wait one job`)) : n.lv ? L(`钱够了，${n.name}再升一级`, `You can afford it: ${n.name}, one level up`) : L(`钱够了，先买${n.name}`, `You can afford it: ${n.name}`), have: 0, need: 1, unit: 'n', go: { page: where(q.key), key: q.key }, reward: q.gain, extra: true };
+  const g = goal(d), p = points(d); if (g.id === 'first' || g.id === 'gear') return g; const a = p ? advise(d, 'tal')[0] : null, two = !d.seen['guide:two'] && firstTrip(d) && pickGear(d, g);
+  if (a?.ok && !two) return { id: 'skill', text: L(`升级了，有 ${p} 点技能点可以用`, `You leveled up. ${plural(p, 'skill point')} to spend`), have: 0, need: 1, unit: 'n', go: { page: 'skill', key: a.key }, reward: a.gain, extra: true };
+  const save = spare(d, g)[1], q = pickGear(d, g); if (!q) return g; const n = next(d, q.key), id = q.key.slice(5);
+  return { id: 'up:' + id, lv: n.lv, text: save ? (n.lv ? L(`先升一级${n.name}，不耽误修店`, `Upgrade ${n.name} first. The shop still opens on time`) : L(`先买${n.name}，不耽误修店`, `Get ${n.name} first. The shop still opens on time`)) : n.lv ? L(`钱还够，${n.name}再升一级`, `You can still afford ${n.name}, one level up`) : L(`钱还够，再买${n.name}`, `You can still afford ${n.name}`), have: 0, need: 1, unit: 'n', go: { page: where(q.key), key: q.key }, reward: q.gain, extra: true };
+}
+/** 现在该打上“推荐”的那一样：修得起的那一处，或者最该买的装备 */
+export function best(d) { const g = goal(d), key = saveFor(d, g); return key && g.go.page !== 'job' && canBuy(d, key).ok ? key : pickGear(d, g)?.key || null; }
+/**
+ * 小票上的两条建议，和“下一步”说的是同一件事：[{ key, kind }]。kind：'ok' 现在就买得起 | 'near' 还差一点
+ * 修得起店了先推店；离修店还差一单以内的，写还差多少；剩下的位置给装备、技能点，都是花了也不耽误修店的
+ */
+export function tips(d) {
+  const g = goal(d), key = saveFor(d, g), out = [], add = (k, kind = 'ok') => k && out.length < 2 && !out.some((x) => x.key === k) && out.push({ key: k, kind }), site = key && g.go.page !== 'job', lack = site ? price(d, key) - d.cash : 0;
+  if (site && canBuy(d, key).ok) add(key); const q = pickGear(d, g); add(q?.key); const t = points(d) ? advise(d, 'tal')[0] : null; if (t?.ok) add(t.key);
+  if (site && lack > 0 && lack <= income(d)) add(key, 'near'); if (q) add(advise(d, 'gear').find((x) => x.ok && x.key !== q.key && canBuy(d, x.key).cost + canBuy(d, q.key).cost <= spare(d, g)[0])?.key);
+  if (!out.length) add(site && lack > 0 ? key : advise(d)[0]?.key, 'near'); return out;
 }
 /** 上面写着的那条做完了没有（没做完就换成别的，不打勾） */
-export const done = (d, g) => (g.id === 'skill' ? !points(d) : g.extra ? (d.gear[g.go.key.slice(5)] || 0) > g.lv : goal(d).id !== g.id);
+export const done = (d, g) => (g.id === 'skill' ? !points(d) : g.id === 'kit' ? !!d.seen['guide:kit'] : g.extra ? (d.gear[g.go.key.slice(5)] || 0) > g.lv : goal(d).id !== g.id);
 export const VAN = ON_VAN, CAT = GEAR_IDS.filter((id) => !ON_VAN.includes(id));
 /** 等级：{ lv, xp 这一级攒了多少, need 这一级要多少, k 0~1, points 没用的技能点 } */
 export function level(d) { const b = bar(d.xp || 0); return { lv: b.lv, xp: b.have, need: b.need, k: b.k, max: b.max, points: points(d) }; }

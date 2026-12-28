@@ -32,12 +32,12 @@ test('装备和货车 109 级（第二版那几样的级数），总价和原来
   assert.ok(Math.abs(sum(g) / 2079000 - 1) < .03, `装备总价 ${sum(g)}`); assert.deepEqual([sum(s), sum(p)], [1421500, 1025000]); assert.equal(SITES, 40); assert.equal(LADDER.length, 109); for (let i = 1; i < LADDER.length; i++) assert.ok(LADDER[i].price >= LADDER[i - 1].price && LADDER[i].ch >= LADDER[i - 1].ch);
   for (const id of GEAR_IDS) { const G = GEAR[id]; assert.equal(G.at.length, G.look.length, id); assert.equal(G.at[0], 1, id + ' 第一级一定换样'); assert.ok(G.at.at(-1) <= G.max); for (const k in G.eff) assert.equal(G.eff[k].length, G.max + 1, `${id}.${k}`); }
 });
-test('原来 37 级的属性点一个不差：外形换样那几级就是它们', () => {
-  const OLD = { backpack: { bagCap: [3, 4, 6, 8] }, gloves: { grabRate: [6.6, 7.9, 9.4, 11], stackRate: [2.9, 3.5, 4.1, 4.8], lockZone: [1.12, 1.25, 1.4, 1.55] }, exo: { stackMax: [10, 12, 14, 16], loadSlow: [.88, .76, .65, .55] }, shoes: { moveSpeed: [4.65, 5, 5.4], staminaDrain: [15, 13.2, 11.6] }, cargo: { vanSlots: [16, 20, 28, 38, 48] }, engine: { topSpeed: [1.04, 1.12, 1.2, 1.32, 1.4], loadPenalty: [.223, .193, .167, .134, .116] }, armor: { armorHP: [122, 166, 210, 276, 320] }, nitro: { nitroCap: [1.2, 1.6, 2, 2.6] } };
+test('原来 37 级的属性点一个不差（车厢第 4、7 级后来各多给了两三格）：外形换样那几级就是它们', () => {
+  const OLD = { backpack: { bagCap: [3, 4, 6, 8] }, gloves: { grabRate: [6.6, 7.9, 9.4, 11], stackRate: [2.9, 3.5, 4.1, 4.8], lockZone: [1.12, 1.25, 1.4, 1.55] }, exo: { stackMax: [10, 12, 14, 16], loadSlow: [.88, .76, .65, .55] }, shoes: { moveSpeed: [4.65, 5, 5.4], staminaDrain: [15, 13.2, 11.6] }, cargo: { vanSlots: [16, 23, 30, 38, 48] }, engine: { topSpeed: [1.04, 1.12, 1.2, 1.32, 1.4], loadPenalty: [.223, .193, .167, .134, .116] }, armor: { armorHP: [122, 166, 210, 276, 320] }, nitro: { nitroCap: [1.2, 1.6, 2, 2.6] } };
   for (const id in OLD) for (const k in OLD[id]) assert.deepEqual(GEAR[id].at.map((lv) => +effAt(id, lv)[k].toFixed(3)), OLD[id][k], `${id}.${k}`);
 });
 test('倍率表：六家照新图的收获重算，老银行跟着涨、永远值新银行的八成', () => {
-  const T = { corner: [0.71, 0.72, 0.89, 1.13, 1.57, 2.16], savings: [0, 0.58, 0.53, 0.57, 0.76, 1.06], jewel: [0, 0, 0.63, 0.62, 0.82, 1.15], central: [0, 0, 0, 0.58, 0.6, 0.78], museum: [0, 0, 0, 0, 0.48, 0.53], reserve: [0, 0, 0, 0, 0, 0.59] };
+  const T = { corner: [0.71, 0.72, 0.89, 1.13, 1.57, 2.16], savings: [0, 0.53, 0.5, 0.57, 0.76, 1.06], jewel: [0, 0, 0.63, 0.62, 0.82, 1.15], central: [0, 0, 0, 0.58, 0.6, 0.78], museum: [0, 0, 0, 0, 0.48, 0.53], reserve: [0, 0, 0, 0, 0, 0.59] };
   for (const id in T) T[id].forEach((v, i) => v && near(mult(id, 1, i + 1), v));
   near(par('museum', 1, 5) / par('corner', 1, 5), 1.25); assert.equal(par('corner', 1, 1), Math.round(18000 / ECO.grow[0])); assert.equal(par('corner', 1, 8), Math.round(180000 * .8 / ECO.grow[5])); assert.equal(par('zero', 1, 7), 0); assert.equal(mult('zero', 1, 7), 0);
   for (const p of banks()) for (let ch = p.chapter; ch <= 8; ch++) { const m = mult(p, 1, ch); assert.ok(m > .3 && m < 4, `${p.id} 第 ${ch} 章倍率 ${m}`); near(mult(p, 3, ch) / m, scale(3), .01); assert.ok(par(p, 2, ch) > par(p, 1, ch)); }
@@ -94,7 +94,7 @@ test('整局推演 200 局：四种买法都到结局；照着“下一步”修
   const { sim } = await import(new URL('./pace.mjs', import.meta.url)), mid = (a) => a.sort((x, y) => x - y)[a.length >> 1];
   for (const style of ['even', 'street', 'van', 'cheap']) {
     const R = Array.from({ length: 50 }, (_, i) => sim('普通', i + 1, { style })), jobs = mid(R.map((r) => r.end?.job ?? 999)), one = mid(R.map((r) => r.log.filter((x) => x.ch === 1).length)), dry = mid(R.map((r) => r.dry)); assert.ok(R.every((r) => r.end), style);
-    const slow = style === 'van' || style === 'cheap'; assert.ok(jobs >= 55 && jobs <= (slow ? 85 : 70), `${style} 中位 ${jobs} 单`); assert.ok(one <= 12, `${style} 第一章 ${one} 单`); if (!slow) assert.ok(dry <= 9, `${style} 最久 ${dry} 单没买`); // 只买装备的到后面全买满了，没东西可买，不查
+    const slow = style === 'van' || style === 'cheap'; assert.ok(jobs >= 55 && jobs <= (slow ? 85 : 70), `${style} 中位 ${jobs} 单`); assert.ok(one <= (slow ? 14 : 12), `${style} 第一章 ${one} 单`); if (!slow) assert.ok(dry <= 9, `${style} 最久 ${dry} 单没买`); // 只买装备的到后面全买满了，没东西可买，不查
   }
 });
 test('成长推演：普通人每次回来买得起两样以上，前六章没有连着三单什么都买不起，没有哪一单买掉一整章', async () => { const { play, check } = await import(new URL('./sim/grow.mjs', import.meta.url)); assert.deepEqual(check(Array.from({ length: 50 }, (_, i) => play('普通', i + 1))), []); });

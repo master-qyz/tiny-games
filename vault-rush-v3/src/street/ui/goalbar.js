@@ -4,7 +4,8 @@ import { h, money } from '../../core/util.js';
 import { L } from '../../i18n.js';
 import { icon } from '../../ui/icons.js';
 import { bar, kick } from '../../ui/widgets.js';
-import { canBuy, done, goal, todo } from './model.js';
+import { follow } from './guide.js';
+import { canBuy, done, todo } from './model.js';
 
 /** 打勾停几秒、飞出去几秒 */
 const DONE = 1.05, OUT = .3;
@@ -15,7 +16,7 @@ let last = null; // 上一回看见的那条 { seed 哪个存档, id, g }：干�
 
 /** U 是外壳。el 塞进顶栏底下；busy = 正在打勾、换条 */
 export function mountGoal(S, U) {
-  const ic = h('span.goal-ic'), text = h('b.goal-t'), b = bar('.fat'), num = h('i.num'), gain = h('small'), sub = h('span.goal-s', b, num, gain), go = h('span.goal-go'), el = h('button.goal', { type: 'button', 'data-focus': 'goal', hidden: true, onclick: () => act() }, h('span.goal-k', { 'data-k': L('下一步', 'Next') }), ic, h('span.goal-m', text, sub), go, h('span.goal-ok', icon('check'))); let g = null, phase = '', t = 0, want = null, shown = '', look = 0, wide = 0; // wide：上回量的时候多宽。面板滑进滑出，它要过一会儿才停稳
+  const ic = h('span.goal-ic'), text = h('b.goal-t'), b = bar('.fat'), num = h('i.num'), gain = h('small'), sub = h('span.goal-s', b, num, gain), go = h('span.goal-go'), el = h('button.goal', { type: 'button', 'data-focus': 'goal', hidden: true, onclick: () => act() }, h('span.goal-k', { 'data-k': L('下一步', 'Next') }), ic, h('span.goal-m', text, sub), go, h('span.goal-ok', icon('check'))); let g = null, phase = '', t = 0, want = null, shown = null, look = 0, wide = 0; // wide：上回量的时候多宽。面板滑进滑出，它要过一会儿才停稳
 
   function paint(x) {
     if (g?.id !== x.id || !ic.firstChild) ic.replaceChildren(icon(iconOf(x))); g = x; el.dataset.goal = x.id; text.textContent = x.text; const n = x.unit === 'cash' || x.need > 1; b.hidden = num.hidden = !n;
@@ -25,6 +26,7 @@ export function mountGoal(S, U) {
   function to() {
     const { page, key } = g.go, shop = page !== 'job', wait = shop && key && !canBuy(S.state.d, key).ok, nudge = (n) => () => { if (n) { kick(n, 'nudge'); S.focusTo(n); } };
     if (S.page === 'job' && (wait || (!shop && (!key || S.pane?.card?.place === key)))) return { text: '', run: () => nudge(U.foot.querySelector('.go-btn'))() };
+    if (S.page === page && !key && shop) return { text: '', run: () => {} };
     if (S.page === page && wait) return { text: L('去干一单', 'Do a job'), run: () => S.open('job') };
     if (S.page === page && key && U.item === tail(key)) return { text: '', run: () => { const r = U.reveal(tail(key)); nudge(r?.querySelector('.pb.can, .pt'))(); } };
     return { text: L('去看看', 'Show me'), run: () => { S.open(page, key ? { id: tail(key) } : {}); } };
@@ -37,7 +39,7 @@ export function mountGoal(S, U) {
   function act() { if (!g || phase) return; S.audio.play('click'); to().run(); label(); }
   /** 露出来：第一次出现时，如果上一条已经做完了，先给旧的那条打勾 */
   function sync() {
-    const on = S.mode === 'free'; if (el.hidden === on) { el.hidden = !on; if (on) kick(el, 'in'); snug(); } if (!on) return; const { d } = S.state, main = goal(d), at = U.guide?.now?.id, some = todo(d), x = (at && at !== 'skill') || (S.page === 'job' && some.id !== 'skill') ? main : some; // 手指正指着别的、已经在挑今晚去哪了，这一条就跟着主目标，不同时说两件事
+    const on = S.mode === 'free'; if (el.hidden === on) { el.hidden = !on; if (on) kick(el, 'in'); snug(); } if (!on) return; const { d } = S.state, x = follow(U.guide?.now?.id, d) || todo(d); // 所有页面写同一句；手指正指着“出发”、道具页的时候跟着它，不同时说两件事
     if (!g) { const old = last?.seed === d.seed ? last.g : d.stat.runs === 1 ? { ...todo({ ...d, stat: { ...d.stat, runs: 0 } }), have: 1 } : null; paint(old && old.id !== x.id && !x.extra && done(d, old) ? { ...old, have: old.need } : x); }
     want = x; if (phase) return; if (done(d, g)) { phase = 'done'; t = 0; b.set(1); go.hidden = true; el.classList.add('done'); S.audio.play('stepdone', { delay: .25 }); } else { if (x.id !== g.id) { shown = null; kick(el, 'in'); } paint(x); } last = { seed: d.seed, g: x };
   }

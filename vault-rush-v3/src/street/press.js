@@ -90,7 +90,10 @@ export function* darkroom(E, ed) {
   let ready = false; try { // 搭到一半不拍了（被跳过）：叫 .return()，搭好的那些照样拆干净
     if (make) { B = new Set(); yield* make(B, ed.v || {}, ed, E); const [ex, ey, ez] = B.eye, [ax, ay, az] = B.at, y = B.high ? UP : 0; if (!B.high) B.root.position.y = 0; cam.fov = B.fov; cam.position.set(ex, ey + y, ez); cam.lookAt(ax, ay + y, az); }
     else { const p = solve(kind === 'site' ? spotOf(E, ed.v?.s) : LENS[kind] || LENS.van, W, HH), c = Math.cos(p.pitch) * p.d; cam.fov = p.fov; cam.position.set(p.x + Math.sin(p.yaw) * c, p.y + Math.sin(p.pitch) * p.d, p.z + Math.cos(p.yaw) * c); cam.lookAt(p.x, p.y, p.z); }
-    cam.updateProjectionMatrix(); cam.updateMatrixWorld(); if (B) { yield; B.root.visible = false; scene.add(B.root); B.root.updateMatrixWorld(true); B.root.visible = true; engine.renderer.compile(B.root, cam, scene); B.root.removeFromParent(); yield; } // 新材质先编好，拍的那一帧不卡
+    cam.updateProjectionMatrix(); cam.updateMatrixWorld(); if (B) { // 新材质先在后台编好（要照着真画的那块缓冲编，不然编出来的用不上），拍的那一帧才不卡；最多等四十帧
+      yield; const R = engine.renderer, rt = R.getRenderTarget(); let ok = false; const done = () => { ok = true; }; scene.add(B.root); B.root.updateMatrixWorld(true);
+      try { R.setRenderTarget(engine.post.rt); R.compileAsync(B.root, cam, scene).then(done, done); } finally { R.setRenderTarget(rt); B.root.removeFromParent(); } for (let i = 0; !ok && i < 40; i++) yield;
+    }
     ready = true;
   } finally { if (!ready) B?.close(); }
   return () => {

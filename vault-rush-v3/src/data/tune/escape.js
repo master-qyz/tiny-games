@@ -3,6 +3,9 @@
 export const ESCAPE = {
   hurt: [1.37, 1.72, 2.45, 2.18, 1.88, 2.42], star: .1, // 挨撞伤害倍率：按这家排第几；路上每多惹一颗星再加一成
   ease: .5,                                        // 从没成功撤离过的人（教学那一单）受伤、掉货打几折
+  // 头一家按一共逃掉过几次再打折（下标 = 次数，最后一格以后照最后一格；别家不管）：road 民车和横穿车，cop 警车。刚学会躲车的第 2~4 单放软，车改好了再加回来
+  fresh: { road: [1, .8, .8, .85, .9, 1, 1.05, 1.25], cop: [1, .75, .82, .9, 1, 1, 1.05, 1.15] },
+  first: 5, firstK: .3,                            // 开出去头几秒：自己车道上不放民车，这几秒里撞了什么只算几成
   throw: .04, near: .006,                          // 撒一把钱扔掉几成、擦车一次值几成
   bustOff: .14, repair: .16,                       // 被围住时按一下松多少；工具箱修几成
   trim: .9,                                        // 正文段缩到几成（连环劫另算）
@@ -16,17 +19,23 @@ export const ESCAPE = {
 export const WIND = { max: 5, win: [3.2, 3.6], van: 1.5, star: .6, heat: 1.15, pay: .03, hurt: .05 };
 
 /** 路上的警车：该有几辆 = 路段系数 × (base + 热度 × heat)，最多 cap 辆；gap 隔几秒补一辆 [身边少于两辆, 平时]；kill 撞毁一辆以后歇几秒，brace 它撞过来时你正往它那边打方向：伤害只算这么多 */
-/*  rookie 教学那一单 [base, 最多几辆, 教完以后的 base, 第几秒算教完]　near 落后多少米以内才算“跟着”，lost 落后多少米就不要了　back 新来的从身后几米冒出来　catch 在镜头后面时多快几米每秒　front 有几成从前头插进来　blind 有几成司机只盯着面包车、不看前头的路障 */
-export const CHASER = { base: 3, heat: 2.6, cap: 6, gap: [.8, 1.9], kill: [1.2, .7], rookie: [1.9, 3, 2.9, 26], floor: 1, near: 40, lost: 62, back: 27, catch: 14, front: .3, blind: .14, brace: .15 };
+/*  rookie 教学那一单 [base, 最多几辆, 教完以后的 base, 第几秒算教完]　show 那一单贴上来的警车有几成绕到车头前面去，看得见　near 落后多少米以内才算“跟着”，lost 落后多少米就不要了　back 新来的从身后几米冒出来　catch 在镜头后面时多快几米每秒　front 有几成从前头插进来　blind 有几成司机只盯着面包车、不看前头的路障 */
+export const CHASER = { base: 3, heat: 2.6, cap: 6, gap: [.8, 1.9], kill: [1.2, .7], rookie: [1.9, 4, 4.4, 19], show: .5, floor: 1, near: 40, lost: 62, back: 27, catch: 14, front: .3, blind: .14, brace: .15 };
 
-/** 警车打配合（escape/squad.js）：first 开出去几秒以后才有，gap 两招之间歇几秒 [平静, 热度 1]，each 每一招最多打几秒，push 贴边挤的横推力，again 没摆成的隔几秒换一招，wait 摆位置最多等几秒，late 几秒以后差一个也动手，tell 亮了牌子几秒才压上来，rub 被压着蹭一下算平常撞一下的几成 */
-export const SQUAD = { first: 6.5, gap: [3.2, 1.8], again: .6, each: { relay: 6, pincer: 6.5, squeeze: 4.4, cage: 7 }, push: 15, wait: 6, late: 1.6, tell: .45, rub: .6 };
+/** 警车打配合（escape/squad.js）：first 开出去几秒以后才有，gap 两招之间歇几秒 [平静, 热度 1]，slow 教学那一单歇的时间乘多少，each 每一招最多打几秒，push 贴边挤的横推力，again 没摆成的隔几秒换一招，wait 摆位置最多等几秒，late 几秒以后差一个也动手，tell 亮了牌子几秒才压上来，rub 被压着蹭一下算平常撞一下的几成 */
+export const SQUAD = { first: 6.5, gap: [3.2, 1.8], slow: 1.15, again: .6, each: { relay: 6, pincer: 6.5, squeeze: 4.4, cage: 7 }, push: 15, wait: 6, late: 1.6, tell: .45, rub: .6 };
 
 /**
  * 路上不冷场（escape/beats.js）：任何连着 6 秒里至少有一件要躲的事，教学那一单除外。
  *   plan 编排时两件事最多隔几秒 [平静, 热度 1]　live 开起来以后几秒没事就临时来一件　lead 临时来的至少提前几秒看得见　rookie 教学那一单 [隔几秒, 第几秒教完才开始]
+ *   drill 教学那一单教完以后的小场面（squad.js 的 _drill）：[最早第几秒, 最晚第几秒, 钉刺带摆在几秒车程以外]
  */
-export const BEAT = { plan: [4.8, 3.7], live: 4, lead: 1.7, from: 5.5, rookie: [7, 17] };
+export const BEAT = { plan: [4.8, 3.7], live: 4, lead: 1.7, from: 5.5, rookie: [4.8, 15], drill: [16, 46, 3.4] };
 
 /** 撞东西有多疼（Van.bite）：[底, 车速占全速几成再乘多少, 最少, 最多]。全速撞上去按 1.1 算，刹到半速只按 0.6 多一点 */
 export const BITE = [.2, .9, .4, 1.1];
+
+/** 路上的提示（escape/say.js）：gap 一块至少亮几秒才换下一块，ribbon 红飘带至少亮几秒，secs 黄牌平常亮几秒，eta 没说几秒后碰面的按几秒算，late 只剩这么多秒就不说了，soon 下一件还有这么多秒以上就不抢着换 */
+export const CUE = { gap: 1, ribbon: 1.6, secs: 2.1, eta: 2.3, late: .5, soon: 1.7 };
+/** 车顶飘字（escape/floats.js）：life 一行亮几秒，join 几秒内的几笔掉钱合成一行，rows 一列最多几行 */
+export const FLOAT = { life: 1.25, join: .6, rows: 4 };

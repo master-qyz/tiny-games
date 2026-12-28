@@ -96,9 +96,11 @@ export class Police {
       if (gap < (p.river ? -220 : g.rookie || g.over ? -110 : -C.lost) || (!p.river && gap < (g.cam?.mode !== 'chase' ? -60 : p.mode === 'wreck' ? -26 : -18) && (p.mode === 'wreck' || p.mode === 'parked')) || (p.mode === 'wreck' && p.wt > 14 && (gap < -10 || gap > 140))) this._free(p);
     }
   }
+  /** 教学那一单，还没教完（或者刚教完几秒） */
+  get mild() { const g = this.g; return g.rookie && !(g.ramOK && g.t > C.rookie[3]); }
   /** 这一段路该来几辆。教学那一单照老样子；之后出了起步段，身后至少咬着一辆 */
   _want() {
-    const g = this.g, k = g.plan.police(g.van.s + g.lead * g.van.v), n = k * (g.rookie ? C.rookie[g.ramOK && g.t > C.rookie[3] ? 2 : 0] : C.base + g.heat * C.heat) + g.extraCops;
+    const g = this.g, k = g.plan.police(g.van.s + g.lead * g.van.v), n = k * (g.rookie ? C.rookie[this.mild ? 0 : 2] : C.base + g.heat * C.heat) + g.extraCops;
     return Math.round(Math.max(n, k > 0 && !g.rookie ? C.floor : 0) * g.mult.get('police'));
   }
   /** 碰撞都算完之后：画出来、数身边有几辆、判断有没有被围住 */
@@ -121,12 +123,12 @@ export class Police {
       case 'join': if (Math.abs(p.x) < g.track.half(p.s) - 1.6 || (p.t > 2.2 && Math.abs(p.x) < g.track.half(p.s) + g.margin(p.s, p.side) - p.hw)) this._set(p, p.next || (g.rng.chance(0.5 + h * 0.3) ? 'front' : 'tail')); break;
       case 'tail': { // 卡车又高又长，尾随时留在镜头后面（后视镜里看），不挡住面包车
         p.ts = van.s - (3.7 + van.hl + van.tail + p.aim * 1.6 + (p.kind === 'truck' ? 3.6 : 0)); p.tx = van.x + p.side * (1.9 + Math.sin(g.t * 0.9 + p.phase) * 0.9);
-        if (g.rookie && (p !== this.lead || !g.ramOK)) { p.ts -= p === this.lead ? 4.5 : 11 + p.aim * 3; p.t = 0; break; } // 首次撤离：教学没播完不动手，其余警车只在后面压阵
+        if (this.mild && (p !== this.lead || !g.ramOK)) { p.ts -= p === this.lead ? 4.5 : 11 + p.aim * 3; p.t = 0; break; } // 首次撤离：教学没播完不动手，刚教完只有一辆贴上来，其余在后面压阵
         if (p.t > (1.1 - h * 0.5) * p.aim && van.s - p.s < 14 && !g.over && flankers < (h > 0.45 ? 2 : 1)) {
           // 两侧都被占就去前面别车
           const used = this.list.find((q) => q !== p && (q.mode === 'flank' || q.mode === 'wind' || q.mode === 'ram'));
           if (used && used.side === p.side) p.side = -p.side;
-          const front = !this.list.some((q) => q.mode === 'front') && g.rng.chance(0.12 + h * 0.3);
+          const front = !this.list.some((q) => q.mode === 'front') && g.rng.chance(g.rookie ? C.show : 0.12 + h * 0.3);
           this._set(p, front ? 'front' : 'flank');
         }
         break;
@@ -151,7 +153,7 @@ export class Police {
         break;
       case 'front': // 冲到前面，减速堵路
         p.ts = van.s + 15 - Math.min(8, Math.max(0, p.t - 2) * 3.4); p.tx = p.s > van.s + 6 ? van.x : van.x + p.side * 3;
-        if (p.s > van.s + 5 && !p.told) { p.told = true; g.beats?.mark('front'); g.warn(L('前车急刹', 'Brake check!'), 'up', 1.3); }
+        if (p.s > van.s + 5 && !p.told) { p.told = true; g.beats?.mark('front'); g.warn(L('警车要点刹，让开', 'Cop ahead! Brake check'), van.x > 0 ? 'left' : 'right', 1.5, 1.8); }
         if (p.t > 6.5) this._set(p, 'tail');
         break;
     }
@@ -174,7 +176,7 @@ export class Police {
       p.v = damp(p.v, p.cash ? 5 : 9, 2.2, dt); p.vx = damp(p.vx, Math.sin(p.t * 9 + p.phase) * 3, 3, dt); p.yaw += (p.cash ? 0 : 7) * dt * (p.phase > 3 ? 1 : -1) * Math.min(1, p.slip);
     } else {
       // 纵向：朝目标位置追，封顶不超过空载车速太多；玩家开氮气时就追不上
-      const err = (p.ts ?? van.s - 8) - p.s, cap = van.top0 * (1.3 + g.heat * 0.08) + (!g.rookie && !van.boosting && van.s - p.s > 13 ? C.catch : 0); // 落在镜头后面的追得快些，看得见的地方不耍赖
+      const err = (p.ts ?? van.s - 8) - p.s, cap = van.top0 * (1.3 + g.heat * 0.08) + (!this.mild && !van.boosting && van.s - p.s > 13 ? C.catch : 0); // 落在镜头后面的追得快些，看得见的地方不耍赖
       let want = clamp(van.v + clamp(err * 1.7, -15, 17), 5, cap); const brake = p.stop != null && (p.stop - p.s) * 1.9 < want;
       if (brake) { want = Math.max(0, (p.stop - p.s) * 1.9); if (p.v > 6 && Math.random() < dt * 30) g.fx.emit('smoke', p.s - 1.6, p.x, 0.2, 1, { drag: 0.2, size: 0.8, up: 0.8, color: '#eadfd0' }); } // 粒子
       const join = p.mode === 'join', fast = p.mode === 'ram' ? 11.5 : join ? p.fast : 6.2 + g.heat * 1.4, turn = (p.mode === 'ram' ? 46 : join ? 60 : 26) * dt; if (join) want = Math.max(want, van.v * 0.75);

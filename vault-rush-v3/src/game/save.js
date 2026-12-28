@@ -24,7 +24,7 @@ const MIGRATE = {
   1: (d) => {
     const g = plain(d.gear) ? d.gear : {}, n = (id) => int(g[id], 0, WAS[id][0].length), out = {}; let back = 0;
     for (const id of Object.keys(WAS)) { const k = n(id); if (!k) continue; const lv = WAS[id][0][k - 1], sum = (a, to) => a.slice(0, to).reduce((x, y) => x + y, 0); out[id] = lv; back += Math.max(0, sum(WAS[id][1], k) - sum(GEAR[id].price, lv)); }
-    const tires = Math.max([0, 1, 2, 4, 5, 6][n('engine')], n('armor') > 1 ? 3 : 0); if (tires) out.tires = tires; d.gear = out; if (back) d.cash = num(d.cash) + back;
+    const tires = Math.max([0, 1, 2, 4, 5, 6][n('engine')], n('armor') > 1 ? 3 : 0); if (tires) out.tires = tires; d.gear = out; if (back) d.cash = num(d.cash) + back; if (int(plain(d.stat) ? d.stat.runs : 0)) d.seen = { ...(plain(d.seen) ? d.seen : {}), 'up:new': 1, ...(back && { 'up:back': back }) }; // 回街时弹一张小卡说清楚钱为什么多了（street/ui/unlock.js 的 upCard），再补上买装备、学技能两步指引
     const s = plain(d.stat) ? d.stat : {}, runs = int(s.runs), wins = int(s.wins, 0, runs); if (runs) d.xp = wins * 150 + (runs - wins) * 50;
   },
 };
@@ -86,7 +86,7 @@ function clamp(d) {
   for (const m of [d.hand.last, d.hand.cut]) for (const id of Object.keys(m)) if (typeof m[id] !== 'string') delete m[id];
   if (!plain(d.out) || !plain(d.out.card)) d.out = null;
   for (const n of Object.keys(d.stat)) if (typeof d.stat[n] === 'number') d.stat[n] = num(d.stat[n]); nums(d.stat.loot);
-  d.stat.pay = d.stat.pay.filter((r) => Array.isArray(r) && r.length === 5 && r.every(Number.isFinite)).slice(-40);
+  d.stat.pay = d.stat.pay.filter((r) => Array.isArray(r) && (r.length === 5 || r.length === 6) && r.every(Number.isFinite)).slice(-40);
   if (!['red', 'old', 'gold'].includes(d.look.hood)) d.look.hood = 'red'; d.look.gift = int(d.look.gift, 0, 2); return d;
 }
 /** 任何来路的对象 → 一份好存档；不是第三版的存档返回 null。v 比这一页新的也照样返回（能看），write 会拒绝写它 */

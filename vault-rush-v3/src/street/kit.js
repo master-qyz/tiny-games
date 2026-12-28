@@ -8,6 +8,7 @@ import { SHOP_AT, TORN } from '../data/town.js';
 import { EN, L } from '../i18n.js';
 import { text, vtext, lines } from './atlas.js';
 import { geoOf, into } from '../art/gpt/index.js';
+import { flipped } from '../art/kitGpt.js';
 import { split } from '../art/soften.js';
 
 export { THREE, CELL, LY, box, taper, soft, cyl, ring, sphere, lathe, extrude, rrect, starPts, tube, torus, capsule, deform, quad, hexa, arcPts, makeRng, text, vtext, lines, L, EN };
@@ -157,9 +158,12 @@ export function tiled(c, W, y, h, col, dp = DEEP, eave = 0.75) {
 }
 
 // ---------------------------------------------------------------- 荒着 / 正在修
-/** 荒着的店门口：墙脚野草六丛、碎玻璃、一两袋垃圾、墙上的水渍 */
+/** 哪几家门口堆杂物、靠左(-1)还是靠右(1)：隔一家一堆，家家都有就像盖章了 */
+const JUNK = { 1: 1, 5: -1, 6: 1, 7: -1 };
+/** 荒着的店门口：墙脚野草六丛、碎玻璃。挑出来的几家换成定稿的一堆杂物（掉下来的窗框、垃圾袋、旧纸箱、翻倒的花盆，自带碎玻璃） */
 export function derelict(c, W, seed = 1) {
   const r = makeRng(seed * 17 + 5); for (let i = 0; i < 6; i++) { const X = -W / 2 + 0.2 + ((W - 0.4) * (i + r() * 0.8)) / 6; c.at({ x: X, z: 0.14 + r() * 0.12, ry: r() * 6 }, () => { for (let j = 0; j < 6; j++) { const a = j * 1.05, l = 0.2 + r() * 0.26; c.add(cyl(0.022, 0.002, l, 3, 0), r.pick(['#7f8f4e', '#97a05c', '#6c7a44']), 'matte', { x: Math.cos(a) * 0.07, z: Math.sin(a) * 0.07, y: l / 2, rx: Math.sin(a) * 0.45, rz: -Math.cos(a) * 0.45, d: 0, ...NO }); } }); }
+  const s = JUNK[seed]; if (s && geoOf('street_derelict')) { const x = s * (W / 2 - 1.3), z = 0.52, g = geoOf('street_derelict'); into(c, null, { geo: s < 0 ? flipped(g) : g, x, z, cast: false }); for (const [a, b, h] of [[-0.95, -0.55, 0.45], [-0.5, 0.28, 0.6], [0.55, 0.95, 0.3]]) castBox(c, x + a * s, x + b * s, 0.02, h, z - 0.2, z + 0.12); return; }
   const gx = W * 0.22; for (let i = 0; i < 7; i++) { const s = 0.07 + r() * 0.1; c.add(extrude([[0, 0], [s, s * 0.3], [s * 0.4, s]], 0.012, 0), '#bfe0dc', 'glassy', { x: gx + (r() - 0.5) * 0.7, y: 0.02, z: 0.45 + r() * 0.5, rx: -H, rz: r() * 6, ...NO }); }
 }
 /** 竹脚手架：宽 w 高 h，立在店面前；half 只搭 x 正的那半边（升二级时店照开） */

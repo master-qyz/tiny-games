@@ -3,8 +3,9 @@
 // 断哪里看 run.hand.cutOrder（今晚不断路的是空的）：没得断的时候铃、保安、扑车照旧，只是不落闸、不弹窗。
 import * as THREE from 'three';
 import { CHASE } from '../../data/tune/chase.js';
+import { KIT } from '../../data/tune/kit.js';
 import { L } from '../../i18n.js';
-import { money } from '../../core/util.js';
+import { money, wrapAngle } from '../../core/util.js';
 import { takes } from '../carry.js';
 import { lower } from '../take.js';
 import { ChaseStage, WORDS } from './stage.js';
@@ -59,8 +60,12 @@ export default class Chase {
 
   // ---------------------------------------------------------------- 响铃与断路
   /** 停在外面、推到一半的大件：断完以后它们也得推得回车尾。没碰过的（it 还空着，老物件礼花筒也是）不算：都算进来，深处那几间一处也断不成 */
-  _parked() { return this.S.heavy.list.filter((p) => p.it && p.it !== this.item && !p.loaded && !p.held).map((p) => ({ x: p.x, z: p.z, r: Math.max(p.r, WIDE) })); }
-  _choose(order = this.order) { const P = this.S.player.pos; return this.ways.choose(order, P.x, P.z, { r: this.wide, push: this.push, also: this._parked() }); }
+  _parked(leave = null) { return this.S.heavy.list.filter((p) => p.it && p.it !== this.item && !p.loaded && !p.held).map((p) => ({ x: p.x, z: p.z, r: Math.max(p.r, WIDE), ...(leave?.(p) && { leave: true }) })); }
+  /** 先挑一处不坑任何东西的；要是每一处都会把一件普通大件关在里头，那件就不管了（手里抱着镇店货，本来也回不去推）。老物件、大活的那件永远要留路，压在闸线上的也一样 */
+  _choose(order = this.order) {
+    const P = this.S.player.pos, also = this._parked(), o = { r: this.wide, push: this.push }, j = this.ways.choose(order, P.x, P.z, { ...o, also });
+    return j.cut || !also.length ? j : this.ways.choose(order, P.x, P.z, { ...o, also: this._parked((p) => p.it.type !== 'relic' && p.it.type !== 'part') });
+  }
   /**
    * 刚抱起镇店货。断哪里现在就定：等到砸下来再量，人已经往门口跑出去两米了。
    * 别的插件也能拿别的东西来追：push 推着走的（不静那半秒，路按推车的宽度算）；radius 人和货一共多粗；onHit(g) 被扑中时返回真 = 它自己处理
@@ -75,7 +80,7 @@ export default class Chase {
   ring(cause) { if (cause !== 'clock' || this.phase !== 'hush' || this.asked || this.wait > this.T.hush) return false; this.wait = 0; return true; }
   /** 铃响了。手里正抱着：头两个由 squad 派，之后照常一波一波来 */
   alarm(cause) {
-    const D = this.S.guards, mine = this.phase === 'hush' && !this.home && (cause === 'trophy' || this.carrying); this.since = 0; this.rec.clock = cause === 'clock'; this.rec.bellAt = r1(this.clockT); this.phase = 'run';
+    const D = this.S.guards, mine = this.phase === 'hush' && !this.home && (cause === 'trophy' || this.carrying); this.since = 0; this.squad.rouse(); this.rec.clock = cause === 'clock'; this.rec.bellAt = r1(this.clockT); this.phase = 'run';
     if (mine) { D.wave = 1; D.waveT = D.plan.every * this.S.run.stats.waveGap; if (this.t > this.T.hush + 0.3) this.plan = this._choose(); /* 拖了几秒才响的：人已经走远了，重新挑 */ this._start(0); } else this.step = 9;
     this.stage.bell();
   }
@@ -153,7 +158,7 @@ export default class Chase {
     if (this.phase === 'run' && (this.againT -= dt) <= 0 && this.step > 3 && this.route.length && offPath(this.route, P.pos.x, P.pos.z) > T.stray) this.reroute();
     this.zoneT = S.van.inZone(P.pos.x, P.pos.z) ? this.zoneT + dt : 0;
   }
-  guard(g, what) { if (what === 'enter') this.squad.entered(g); }
+  guard(g, what) { if (what === 'enter') this.squad.entered(g); else if (what === 'chase') this.squad.hunt(g); }
   drive(g, dt, d) { return this.squad.drive(g, dt, d); }
 
   // ---------------------------------------------------------------- 被扑、被抓、捡回来
@@ -162,9 +167,11 @@ export default class Chase {
     if (it !== this.item || !this.carrying) return undefined; const T = this.T, P = this.S.player.pos; if (!label) return this.t < T.hush + T.calm ? 0 : undefined;
     return this.cut && this.t - this.slamT < T.calm && this.ways.gap(this.cut, P.x, P.z) < 0.9 ? 0 : undefined;
   }
-  /** 被扑中时手里有镇店货或者画：货替人挡一下，不算被抓。每单一次。狗咬的不挡 */
+  /** 推车正面把他撞开（万能地牛 mods/kit/jack.js 自己管）：用不着拿货去挡 */
+  _rams(g, h) { const P = this.S.player.pos; return h.kind === 'cart' && Math.abs(h.v || 0) >= KIT.jack.hit && Math.abs(wrapAngle(Math.atan2(g.x - P.x, g.z - P.z) - h.yaw)) < (KIT.jack.front * Math.PI) / 180; }
+  /** 被扑中时手里、手推车上有镇店货或者画：货替人挡一下，不算被抓。每单一次，抱着和推着共用。狗咬的不挡 */
   caught(g) {
-    if (g.kind === 'dog') return false; if (this.carrying && this.opt.onHit?.(g)) return true; const S = this.S, P = S.player, T = this.T.shield, h = P.held; if (!this.shieldLeft || h?.kind !== 'art') return false; this.shieldLeft = 0; this.rec.shield = 1;
+    if (g.kind === 'dog') return false; if (this.carrying && this.opt.onHit?.(g)) return true; const S = this.S, P = S.player, T = this.T.shield, h = P.held; if (!this.shieldLeft || (h?.kind !== 'art' && h?.kind !== 'cart') || this._rams(g, h)) return false; this.shieldLeft = 0; this.rec.shield = 1;
     h.item.q = Math.max(0.3, h.item.q - T.cut); P.inv = Math.max(P.inv, T.inv); this._knock(g, T.stun); S.hitStop(0.1); S.hud.flash(); const n = Math.round(T.cut * 100); S.floatP(L(`货替你挡了一下 -${n}%`, `Your loot took the hit -${n}%`), 'gold', 1.15); this.stage.shield(); return true;
   }
   /** 把保安撂倒 secs 秒，往远离玩家的方向摔。不是自己动手放倒的，不记数 */

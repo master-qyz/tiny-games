@@ -1,6 +1,6 @@
 // 撤离路段专用的小布景（货摊、灯笼串、护栏、龙门架、斜拉索……），用美术模块的 Kit 拼装，风格一致。
 import * as THREE from 'three';
-import { Kit, box, cyl, taper, sphere, tube, lathe, withDetail } from '../art/kit.js';
+import { Kit, box, cyl, taper, sphere, tube, lathe, deform, withDetail } from '../art/kit.js';
 import { cityMesh } from '../art/buildings.js';
 import { D } from '../art/detail.js';
 import { textTex, fitText, ToyMaterial } from '../art/materials.js';
@@ -28,18 +28,29 @@ export const lanternLine = (w = 16, hot = '#ff6a3a') => build((k) => {
   k.add(tube(pts, 0.025, 14, 3), '#3a2320', 'matte');
   for (let i = 1; i < n; i++) { const p = pts[i], c = i & 1 ? hot : '#ffcf5a'; k.add(sphere(0.3, lean ? 7 : 8, 4), c, 'glow', { x: p.x, y: p.y - 0.42, z: 0, sy: 0.86 }); if (!lean) k.add(cyl(0.12, 0.12, 0.08, 6, 0), '#ffc23d', 'satin', { x: p.x, y: p.y - 0.14 }); k.add(cyl(0.03, 0.05, 0.3, 4, 0), '#ffc23d', 'cloth', { x: p.x, y: p.y - 0.8 }); }
 }, { cast: false });
-/** 电线 + 三角彩旗 */
+/** 挂着的一条布：竖着打褶，越往下摆得越开。y0 是这一条离绳子多远（几条拼成一块时褶子对得上） */
+const fold = (w, h, y0, ph, seg = lean ? 3 : 6) => deform(new THREE.BoxGeometry(w, h, 0.02, seg, 1, 1), (v) => { v.z += Math.sin(v.x * 11 + ph) * (0.015 + 0.075 * Math.max(0, y0 + h / 2 - v.y)); });
+/** 晾着的一件：0 汗衫　1 条纹毛巾　2 长裤　3 镶边床单 */
+const wash = (k, kind, x, y, [a, b], ph) => k.at({ x, y, ry: Math.sin(ph) * 0.3, rz: Math.sin(ph * 2) * 0.05 }, () => {
+  const strip = (w, h, y0, c, dx = 0, rz = 0) => k.add(fold(w, h, y0, ph), c, 'cloth', { x: dx, y: -y0 - h / 2, rz });
+  if (kind === 0) { strip(0.46, 0.2, 0.02, a); strip(0.46, 0.1, 0.22, b); strip(0.46, 0.26, 0.32, a); for (const d of [-1, 1]) strip(0.2, 0.17, 0.05, a, d * 0.31, d * 0.35); }
+  else if (kind === 1) for (let i = 0; i < 5; i++) strip(0.4, 0.13, i * 0.13, i & 1 ? b : a);
+  else if (kind === 2) { strip(0.4, 0.12, 0, b); for (const d of [-1, 1]) strip(0.17, 0.56, 0.12, a, d * 0.11, d * 0.03); }
+  else { strip(0.72, 0.09, 0, b); strip(0.72, 0.42, 0.09, a); strip(0.72, 0.09, 0.51, b); }
+  for (const d of [-0.15, 0.15]) k.add(box(0.03, 0.1, 0.05, 0), '#a8683a', 'satin', { x: d, y: 0.01 }); // 木夹子
+});
+/** 电线 + 三角彩旗：挂在车顶两倍高的地方，不挡前头的路；旗子镶边、各转各的角度 */
 export const buntingLine = (w = 18) => build((k) => {
-  const C = ['#ef4a2a', '#ffc23d', '#1f8a80', '#fff3d6'], n = 15;
-  const P = (t) => V((t - 0.5) * w, 7 - Math.sin(t * Math.PI) * 1.3, 0);
+  const C = [['#ef4a2a', '#ffe3a3'], ['#ffc23d', '#c8412a'], ['#1f8a80', '#fff3d6'], ['#fff3d6', '#1f8a80']], n = 21;
+  const P = (t) => V((t - 0.5) * w, 8.7 - Math.sin(t * Math.PI) * 0.9, 0);
   k.add(tube(Array.from({ length: 10 }, (_, i) => P(i / 9)), 0.02, 24, 4), '#3a2320', 'matte');
-  for (let i = 1; i < n; i++) { const p = P(i / n); k.add(taper(0.05, 0.55, 0.03, 0.5, 0.03, 0.005), C[i % 4], 'cloth', { x: p.x, y: p.y - 0.3 }); }
+  for (let i = 1; i < n; i++) { const p = P(i / n), [a, b] = C[i % 4]; k.at({ x: p.x, y: p.y, ry: Math.sin(i * 2.3) * 0.45, rz: Math.sin(i * 1.7) * 0.08 }, () => { k.add(box(0.4, 0.07, 0.03, 0), b, 'cloth', { y: -0.05 }); k.add(taper(0.17, 0.18, 0.02, 0.36, 0.02, 0), a, 'cloth', { y: -0.175 }); k.add(taper(0.12, 0.05, 0.02, 0.17, 0.02, 0), b, 'cloth', { y: -0.29 }); k.add(taper(0.01, 0.13, 0.02, 0.12, 0.02, 0), a, 'cloth', { y: -0.38 }); }); }
 }, { cast: false });
-/** 晾衣绳 */
+/** 晾衣绳：衣服只晾在靠墙两头，中间空着，看得见前头 */
 export const laundryLine = (w = 13) => build((k) => {
-  const C = ['#fff3d6', '#ef8a5a', '#8fc7c0', '#ffd36b', '#d96a6a'], P = (t) => V((t - 0.5) * w, 6.2 - Math.sin(t * Math.PI) * 0.7, 0);
+  const C = [['#fff3d6', '#d96a6a'], ['#ef8a5a', '#fff3d6'], ['#8fc7c0', '#3f7f86'], ['#ffd36b', '#b8662a'], ['#6f8fb8', '#fff3d6'], ['#d96a6a', '#ffe3a3']], P = (t) => V((t - 0.5) * w, 7.9 - Math.sin(t * Math.PI) * 0.6, 0);
   k.add(tube(Array.from({ length: 8 }, (_, i) => P(i / 7)), 0.02, 16, 4), '#3a2320', 'matte');
-  for (let i = 1; i < 9; i++) { const p = P(i / 9); k.add(box(0.75, 0.6 + (i % 3) * 0.25, 0.04, 0.02), C[(i * 2) % 5], 'cloth', { x: p.x, y: p.y - 0.4 - (i % 3) * 0.12 }); }
+  [0.09, 0.165, 0.24, 0.31, 0.72, 0.79, 0.855, 0.92].forEach((t, i) => { const p = P(t); wash(k, (i * 3 + 1) % 4, p.x, p.y, C[(i * 5) % 6], i * 1.9); });
 }, { cast: false });
 /** 4 米一节波形护栏，沿 Z */
 export const guardRail = () => build((k) => {

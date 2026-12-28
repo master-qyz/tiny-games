@@ -4,6 +4,7 @@ import { createTraffic } from '../art/vehicles.js';
 import { CarPools, isNear } from './lod.js';
 import { clamp, damp } from '../core/util.js';
 import { L } from '../i18n.js';
+import { ESCAPE } from '../data/tune.js';
 import { Body, CAR, VAN, COP } from './hull.js';
 
 // 每种车型一个实例池
@@ -27,7 +28,7 @@ export class Traffic {
       const pools = new CarPools(g.dyn, i, () => { const c = createTraffic(seed, { kind }); size ||= c.size; return c.root; }); size ||= pools.pool.size;
       return { kind, pools, hw: Math.min(1.35, size.x / 2), hl: size.z / 2 + (kind === 'bus' ? 0.05 : 0.08), h: size.y, big: kind === 'bus' || size.z > 6.5 };
     });
-    this.next = [60, 130]; // [同向, 对向] 下一次生成的 s
+    this.next = [ESCAPE.first * 21, ESCAPE.first * 42]; // [同向, 对向] 下一次生成的 s：开头 ESCAPE.first 秒里自己车道上碰不到车
     this.combo = 0; this.comboT = 0; this.hornT = 0;
   }
   laneX(i, s) { const w = this.g.track.half(s), n = this.g.R.lanes; return -w + ((i + 0.5) * 2 * w) / n; }
@@ -82,7 +83,7 @@ export class Traffic {
     const g = this.g, side = Z.side, eta = (Z.s - g.van.s) / Math.max(16, g.van.v), t = this.types[6 + g.rng.int(0, 1)], v = 10.5;
     Z.bus = this.add({ t, s: Z.s, x: side * (v * eta - 2.8), v: 0, v0: v, cross: -side, vx: -side * v, yaw: (-side * Math.PI) / 2, zone: Z }); Z.bus.mass = 6;
     if (g.heat > 0.1) { const q = this.types[g.rng.int(0, 5)]; Z.tail = this.add({ t: q, s: Z.s + 0.6, x: side * (v * eta - 2.8 + 13), v: 0, v0: v, cross: -side, vx: -side * v, yaw: (-side * Math.PI) / 2, zone: Z, tail: true }); }
-    g.audio.play('horn', { vol: 0.8, pan: side * 0.6 }); g.warn(L('路口横穿', 'Cross traffic'), side > 0 ? 'right' : 'left', 1.6);
+    g.audio.play('horn', { vol: 0.8, pan: side * 0.6 }); g.warn(L('路口横穿', 'Cross traffic'), side > 0 ? 'right' : 'left', 1.8, eta);
   }
   _cross(c, dt) {
     const g = this.g, van = g.van, dir = c.cross, w = g.track.half(c.s), Z = c.zone; let want = c.v0;

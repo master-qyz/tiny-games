@@ -68,5 +68,6 @@ test('真结算出来的摘要接得上：得手、失手、空车、退出，�
     if (end !== 'empty') r.cargo.push({ type: 'gold', name: '金条', value: 9000, n: 1, slots: .5 }); Object.assign(r, { how: { bust: 'busted', quit: 'quit' }[end] || 'door', busted: end === 'bust', quit: end === 'quit', escaped: end === 'win' || end === 'empty', used: 100, roadSecs: 80, alarmAt: 60 }); const s = settle(d, r), h = homecoming(d, s.snap); assert.ok(h.news && words(h.news), end); assert.ok(facts(d, s.snap).ok === (end === 'win'), end); assert.ok({ win: /./, bust: /^b/, road: /^b/, quit: /^q/, empty: /^(b6|x)/ }[end].test(h.news.id), `${end} 登了 ${h.news.id}`);
   }
 });
+test('图注说的是带回来几件：没跑掉的那单不写“带走”', () => { const cap = (o) => words(pickHeadline(save(), snap({ pieces: 9, left: 4, ...o }))).cap; assert.match(cap({}), /带走 9 件，丢下 4 件/); for (const k in FAIL) assert.doesNotMatch(cap(FAIL[k]), /带走|\{/, k); });
 test('坏存档：认不出的旧报纸跳过，料不全也印得出来', () => { assert.equal(words({ id: '没有这条' }), null); assert.equal(words(null), null); const w = words({ id: 's.crew2' }); assert.ok(w.title && !/undefined|NaN/.test(Object.values(w).join())); });
 test('分寸：不出现抢劫、偷、贼这类字（鹦鹉那句除外），不骂人，不数日子', () => { const src = readFileSync(new URL('../src/data/headlines.js', import.meta.url), 'utf8').split('\n').filter((l) => !/^\/\/|r\.parrot/.test(l)).join('\n'); assert.ok(!/抢劫|偷|贼|笨|蠢|死|血|打折|限时/.test(src)); });

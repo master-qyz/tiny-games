@@ -1,5 +1,5 @@
 // 撤离 HUD：赃款、路线、驾驶台（dash.js）、险情提示、终局计时。
-// 主次：车速与车况在下面一块表里 > 赃款 > 路线；预警是路牌，重大事件是红飘带，终局是一张计时牌。
+// 主次：车速与车况在下面一块表里 > 赃款 > 路线；预警是路牌，重大事件是红飘带，终局是一张计时牌。提示什么时候亮、亮哪一块归 say.js，车顶的飘字归 floats.js。
 import { h, money, clamp } from '../core/util.js';
 import { key, keyed } from '../core/keys.js';
 import { L } from '../i18n.js';
@@ -42,7 +42,8 @@ export class Hud {
       (this.mirror = h('div.eh-mirror', { 'aria-hidden': 'true' }, h('i.gl'))),
       h('div.eh-stack',
         (this.fin = h('div.eh-fin', { hidden: true })),
-        (this.callEl = h('div.eh-call', { hidden: true }, (this.callT = h('b')), (this.callS = h('span')))),
+        (this.callEl = h('div.eh-call', { hidden: true }, (this.callA = raw(ARROW)), h('div', (this.callT = h('b')), (this.callS = h('span'))))),
+        (this.noteEl = h('div.eh-note', { hidden: true }, icon('siren'), (this.noteT = h('span')))),
         (this.warnEl = h('div.eh-warn', { hidden: true }, h('span.sg', (this.warnA = raw(ARROW))), (this.warnT = h('b')))),
         (this.lock = h('div.eh-lock', { hidden: true }, h('span', h('i', L('探照灯', 'Spotlight')), L('锁定', ' locked')), h('div.ebar', (this.lockF = h('i'))))),
         (this.tip = h('div.eh-tip', { hidden: true }))),
@@ -66,11 +67,14 @@ export class Hud {
   show(el, on) { this.set(el, 'h', !on, (v) => { el.hidden = v; }); }
   cls(el, c, on) { this.set(el, 'c' + c, !!on, (v) => el.classList.toggle(c, v)); }
 
-  warn(text, dir, secs) { this.warnTime = secs; this.text(this.warnT, text); this.set(this.warnA, 'd', dir, (v) => { this.warnA.className = 'ic d-' + v; }); this.show(this.warnEl, true); play(this.warnEl, 'pop'); play(this.warnA.parentNode, 'sign'); }
-  /** 重大事件：红飘带，压在画面上缘，不挡路 */
-  call(title, sub, long = false) { this.callTime = 1.9; this.cls(this.callEl, 'long', long); this.text(this.callT, title); this.text(this.callS, sub); this.show(this.callEl, true); play(this.callEl, 'call'); }
-  /** 开出去几秒以后说清楚这一趟为什么更难：红飘带加上星星底下那一行亮一下 */
-  gust(w) { this.call(L(`风声 ${w.lv} 级 · ${w.name}`, `Heat ${w.lv} · ${w.name}`), w.why[0] ? L(`${w.why[0].text}，${w.tip}`, `${w.why[0].text}. ${w.tip}`) : w.tip, true); this.callTime = 2.8; if (this.wind) play(this.wind, 'gust'); }
+  /** 提示位上亮一块，别的都收起来（次序由 say.js 排）：sign 黄路牌　ribbon 红飘带，大场面用　note 一行小字，不急的事 */
+  sign(b) {
+    const { warnEl: W, callEl: C, noteEl: N } = this, aim = (el, dir) => this.set(el, 'd', dir, (v) => { el.className = 'ic d-' + v; }); this.show(W, b.kind === 'sign'); this.show(C, b.kind === 'ribbon'); this.show(N, b.kind === 'note');
+    if (b.kind === 'sign') { this.text(this.warnT, b.text); aim(this.warnA, b.dir); play(W, 'pop'); play(this.warnA.parentNode, 'sign'); }
+    else if (b.kind === 'ribbon') { this.text(this.callT, b.text); this.text(this.callS, b.sub); this.show(this.callA, !!b.dir); if (b.dir) { aim(this.callA, b.dir); play(this.callA, 'sign'); } this.cls(C, 'rt', b.dir === 'right'); play(C, 'call'); }
+    else { this.text(this.noteT, b.text); play(N, 'pop'); if (this.wind) play(this.wind, 'gust'); }
+  }
+  hush() { this.show(this.warnEl, false); this.show(this.callEl, false); this.show(this.noteEl, false); }
   /** 警车准备侧撞：对应屏幕边缘闪红，箭头往里推 */
   ram(side) { const el = side > 0 ? this.edgeR : this.edgeL; play(el, 'ram'); play(el.firstChild, side > 0 ? 'ramR' : 'ramL'); }
   hurt(big) { play(this.vig, big ? 'vigB' : 'vig'); play(this.dash.el, 'knock'); this.g.engine.pulse('vignette', big ? 0.85 : 0.4); this.g.engine.pulse('chroma', big ? 1 : 0.5); }
@@ -78,15 +82,11 @@ export class Hud {
   near(n, cash) { this.comboTime = 1.5; this.text(this.comboN, n > 1 ? L(`擦车 ×${n}`, `Near miss ×${n}`) : L('擦车', 'Near miss')); this.text(this.comboC, cash ? '+' + money(cash) : ''); this.combo.hidden = false; this.combo.style.setProperty('--k', Math.min(1.5, 1 + n * 0.05)); play(this.combo, 'combo'); }
   /** 教学提示：一串字和按键图标（keyed 拆好的），null 收起 */
   setTip(nodes) { this.tip.hidden = !nodes; if (nodes) { this.tip.replaceChildren(...nodes); play(this.tip, 'pop'); } }
-  /** 险情预警 / 大字条正在显示：教学提示先让位 */
-  get busy() { return this.warnTime > 0 || this.callTime > 0; }
   end() { this.el.classList.add('over'); }
   dispose() { this._c.clear(); this.el.remove(); }
 
   update(dt) {
     const g = this.g, van = g.van, run = g.run;
-    if (this.warnTime > 0 && (this.warnTime -= dt) <= 0) this.show(this.warnEl, false);
-    if (this.callTime > 0 && (this.callTime -= dt) <= 0) this.show(this.callEl, false);
     if (this.comboTime > 0 && (this.comboTime -= dt) <= 0) { this.combo.hidden = true; }
     if ((this.tick -= dt) > 0) return; this.tick = 0.04;
     const left = Math.max(0, g.gross - run.lost);

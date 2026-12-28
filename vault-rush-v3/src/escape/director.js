@@ -26,7 +26,7 @@ export class Plan {
   police(s) { const x = this.at(clamp(s, 0, this.total)); return x.police ?? SECTION[x.type] ?? 0.5; }
 
   add(kind, s, x, o = {}) { this.items.push({ kind, s, x, ...o }); }
-  warn(s, text, dir = 'up', lead) { this.add('warn', Math.max(1, s - (lead ?? this.g.vRef * 2.5)), 0, { text, dir }); }
+  warn(s, text, dir = 'up', lead) { this.add('warn', Math.max(1, s - (lead ?? this.g.vRef * 2.5)), 0, { text, dir, to: s }); }
 
   /** 路口：只在有横街的路线，避开施工与窄道 */
   _cross() {
@@ -166,7 +166,7 @@ export class Plan {
     const W = this.wait;
     for (let i = W.length - 1; i >= 0; i--) {
       const it = W[i];
-      if (g.van.s >= it.s) { W.splice(i, 1); g.warn(it.text, it.dir, 2.1); }
+      if (g.van.s >= it.s) { W.splice(i, 1); g.warn(it.text, it.dir, 2.1, (it.to - g.van.s) / Math.max(14, g.van.v)); }
     }
   }
 }

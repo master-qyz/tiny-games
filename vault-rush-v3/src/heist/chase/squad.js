@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { L } from '../../i18n.js';
 import { moveAgent } from '../guards.js';
-import { chaserDelay, pathLen } from './route.js';
+import { chaserDelay, offPath, pathLen } from './route.js';
 
 const DUST = { speed: 1.2, up: 0.8, size: 0.3 }, OUT = new Set(['sleep', 'nap', 'gone']); // 这几种不归追逐管
 const turn = (g, yaw, k) => { g.yaw += Math.atan2(Math.sin(yaw - g.yaw), Math.cos(yaw - g.yaw)) * k; };
@@ -10,7 +10,7 @@ const turn = (g, yaw, k) => { g.yaw += Math.atan2(Math.sin(yaw - g.yaw), Math.co
 const able = (g) => g.inCap && !g.extra && !g.leash && !OUT.has(g.state) && (g.kind === 'guard' || g.kind === 'swat');
 
 export class Squad {
-  constructor(C) { this.C = C; this.S = C.S; this.T = C.T; this.pose = { action: 'none', lean: 0 }; this.out = { x: 0, z: 0 }; this.v = new THREE.Vector3(); this.late = null; this.nd = this.down = 99; this.exit = null; }
+  constructor(C) { this.C = C; this.S = C.S; this.T = C.T; this.pose = { action: 'none', lean: 0 }; this.out = { x: 0, z: 0 }; this.v = new THREE.Vector3(); this.late = null; this.nd = this.down = 99; this.exit = null; const P = this.T.place[C.S.run?.place.id]; this.upto = P?.upto ?? this.T.chaser.upto; this.prowl = P?.prowl || null; }
   /** 守哪种口就用哪套数：守侧窗的一套（exit），守正门的一套（inner） */
   _of(q, id) { return this.C.ways.exits[id].win ? q.exit : q.inner; }
 
@@ -32,13 +32,14 @@ export class Squad {
     for (const g of list) if (!g.post && g.state === 'patrol' && Math.hypot(g.x - S.player.pos.x, g.z - S.player.pos.z) < this.T.near) D.wake(g);
     if (!post && wait.length) { wait[0].post = exit; post = true; }
     if (!post && n < want) { D.queue.push({ t: this.T.post.delay, kind: 'guard', e: (spot.win ? null : this._door(spot.in)) || this._street(spot), post: exit, wave: 1 }); n++; }
+    if (this.prowl && exit) for (const g of list) if (!g.post && g.way && !g.lure) g.hold = { t: 0, think: 0, yaw: g.yaw, safe: pathLen(this.C.route) * (1 - this.upto), f: null }; // 屋里巡逻的那个就是今晚追人的
     if (n < want) this._chasers(want - n);
   }
   /** 追人的 k 个。头一个掐着点进门，第二个跟在他后面 */
   _chasers(k) {
     const S = this.S, D = S.guards, C = this.C, T = this.T.chaser, e = D._ways()[0]; if (!e) return; const cut = C.cut && C.ways.exits[C.cut], knock = cut && !cut.out ? this._outside(cut) : null, q = { t: knock ? T.min : T.max, kind: 'guard', e, first: true, knock, wave: 1 };
     D.queue.push(q); const more = []; for (let i = 1; i < k; i++) { const o = { t: q.t + i * 0.55, kind: 'guard', e, wave: 1, first: true }; more.push(o); D.queue.push(o); }
-    this.late = { q, more, t: 0, think: 0, safe: pathLen(C.route) * (1 - T.upto), f: S.grid.distField(e.in.x, e.in.z, 0.42), g: null }; this.tick(0);
+    this.late = { q, more, t: 0, think: 0, safe: pathLen(C.route) * (1 - this.upto), f: S.grid.distField(e.in.x, e.in.z, 0.42), g: null }; this.tick(0);
   }
   /**
    * 追人的那个什么时候进门：一边等一边按玩家此刻走到哪儿重算。只在响铃那一刻算一次的话，
@@ -48,16 +49,43 @@ export class Squad {
   tick(dt) {
     const Q = this.late; if (!Q) return; const S = this.S, C = this.C, T = this.T.chaser, P = S.player; Q.t += dt; const g = Q.g; if (g ? !g.knock : !S.guards.queue.includes(Q.q)) { this.late = null; return; } if (Q.q.knock && !g) return; // 他还在往门里冲
     if (g && Q.t > T.knock) { this._round(g); return; }
-    if ((Q.think -= dt) > 0) return; Q.think = 0.25; const way = Q.t ? C.way() : C.route; if (!way?.length) return; if (g) S.grid.distField(g.x, g.z, 0.42, Q.f);
-    const cut = C.cut && C.ways.exits[C.cut], w = chaserDelay(S.grid, way, Q.f, { vp: P.st.moveSpeed * P.speedMult() * S.mult.get('move') * T.pace, vg: S.guards.base * T.speed, end: pathLen(way) - Q.safe, lag: cut && !cut.out ? T.lag.inner : T.lag.exit });
+    if ((Q.think -= dt) > 0) return; Q.think = 0.25; const way = Q.t ? C.way() : C.route; if (!way?.length) return; if (g) { S.grid.distField(g.x, g.z, 0.42, Q.f); const b = g.knock; g.behind = offPath(way, b.x, b.z) < Math.min(this.T.knock.by, Math.hypot(b.x - P.pos.x, b.z - P.pos.z) - 0.8); } // 人还没到，待会儿要从他背后跑过去
+    const w = this._after(way, Q.f, Q.safe);
     if (g) { if (w <= 0) this._round(g); return; }
     Q.q.t = Math.max(T.min - Q.t, Math.min(T.max - Q.t, w)); Q.more.forEach((o, i) => { o.t = Q.q.t + (i + 1) * 0.55; });
   }
+  /** 照人此刻的脚程，从 f 量起的那个保安再等几秒动身才总在人身后 */
+  _after(way, f, safe) {
+    const S = this.S, P = S.player, T = this.T.chaser, cut = this.C.cut && this.C.ways.exits[this.C.cut]; return chaserDelay(S.grid, way, f, { vp: P.st.moveSpeed * P.speedMult() * S.mult.get('move') * T.pace, vg: S.guards.base * T.speed, end: pathLen(way) - safe, lag: cut && !cut.out ? T.lag.inner : T.lag.exit });
+  }
+  /**
+   * 铃响时正在屋里巡逻的（后三家）：马上去追的话，十有八九在新路上和人迎面撞上。先让他原地转着找，人跑过去了再从后面追，和安保门进来的那个一样。
+   * 跑到他跟前当场发现，回头喊一声
+   */
+  _search(g, dt, d) {
+    const H = g.hold, S = this.S, P = S.player.pos; if (S.phase !== 'play' || g.lure || g.post) { g.hold = null; return null; } H.t += dt; const near = d < this.T.knock.bump && g.blind <= 0 && S.grid.los(g.x, g.z, P.x, P.z, 0.05);
+    if (!near && (H.think -= dt) <= 0) { H.think = 0.25; const way = H.t > this.T.chaser.knock ? null : this.C.way(); if (!way?.length || this._after(way, (H.f = S.grid.distField(g.x, g.z, 0.42, H.f)), H.safe) <= 0) { g.hold = null; g.state = 'chase'; g.think = 0; return null; } }
+    if (near) { g.hold = null; this._spin(g); return null; } if (!H.said) { H.said = true; S.ui.floatAt(this.v.set(g.x, 2.3, g.z), S.camera, L('哪儿响？', 'Where is it?'), 'bad', 1.5); }
+    g.state = 'alert'; g.t = 0; g.vx = g.vz = 0; g.moved = 0; turn(g, H.yaw + Math.sin(H.t * 2.6) * 1.5, Math.min(1, dt * 9)); this.pose.action = 'none'; this.pose.lean = 0; return this.pose;
+  }
+  /** 人就在背后：先回头愣一下，再追 */
+  _spin(g) { g.state = 'alert'; g.t = 0.55 - this.T.knock.turn; g.think = 0; this.S.audio.play('guardshout'); this.S.ui.floatAt(this.v.set(g.x, 2.3, g.z), this.S.camera, L('在后面！', 'Behind me!'), 'bad', 1.4); }
   _post(g, exit) { g.post = exit; g.bore = 0; g.think = 0; g.stood = false; }
   /** 保安刚进门（guard 钩子的 enter） */
   entered(g) {
     const q = g.q; if (q.first) g.speed = this.T.chaser.speed; if (q.knock && this.late) { g.knock = q.knock; g.beat = -1; this.late.g = g; }
     if (q.post) { this._post(g, q.post); g.speed = 1; if (!q.e.s) { const E = this.C.ways.exits[q.post]; g.state = 'post'; g.yaw = Math.atan2(-E.nx, -E.nz); } }
+  }
+
+  // ---------------------------------------------------------------- 铃响以前的巡逻
+  /** 巡逻开始追人（guard 钩子的 chase）。铃响以前追得慢、忘得快：这会儿要罚的是扣掉的那几秒钟，不是一条命 */
+  hunt(g) { const K = this.prowl; if (!K || this.S.alarm || !g.way || g.extra || g.kind !== 'guard') return; g.speed = K.speed; g.left = K.lost; }
+  /** 铃一响都恢复平常的脚程 */
+  rouse() { if (this.prowl) for (const g of this.S.guards.list) if (g.way && g.speed === this.prowl.speed) g.speed = 1; }
+  /** 人在门外：屋里的巡逻看见了也不管，追到一半的掉头回去。不然他一路追到车尾，正码着货的人放下东西才跑得掉 */
+  _stay(g) {
+    if (this.S.alarm || !this.prowl || !g.way || g.extra || g.kind !== 'guard' || (g.state !== 'patrol' && g.state !== 'chase') || g.lure) return; const S = this.S, P = S.player.pos; if (!this.C.ways.outside(P.x, P.z)) return;
+    g.see = Math.min(g.see, 0); if (g.state === 'patrol') return; g.state = 'patrol'; g.think = 0; g.wait = 0; g.fan.mesh.visible = true; S.ui.floatAt(this.v.set(g.x, 2.3, g.z), S.camera, L('外头不归我管', "Outside's not my job"), 'info', 1.2); S.mods.call('guard', g, 'lost');
   }
 
   // ---------------------------------------------------------------- 撞闸
@@ -69,10 +97,10 @@ export class Squad {
   }
   /**
    * 在卷闸外面一下一下地撞：退两步，冲上来，咚。贴着门站是看不见人的（镜头从金库这边往下看，两米高的闸把他挡得只剩一个帽顶），退开那两步才露得出来。
-   * 人从别处冒出来、看得见了，就直接追
+   * 人从别处冒出来、看得见了，就直接追。可要是脚印正好从他背后经过（博物馆东宝库断圆门），他砸得入神，等人溜过去了才回头：不然每回都在走廊里迎面堵死
    */
   _bang(g, dt, d) {
-    const S = this.S, P = S.player.pos, b = g.knock, T = this.T.knock; if (g.state === 'enter' || S.phase !== 'play') return null; if (g.lure || (g.blind <= 0 && d < 9 && S.grid.los(g.x, g.z, P.x, P.z, 0.05))) { this._round(g); return null; }
+    const S = this.S, P = S.player.pos, b = g.knock, T = this.T.knock; if (g.state === 'enter' || S.phase !== 'play') return null; if (g.lure) { this._round(g); return null; } if (g.blind <= 0 && d < 9 && (!g.behind || d < T.bump) && S.grid.los(g.x, g.z, P.x, P.z, 0.05)) { this._round(g, g.beat >= 0 && d < 6); return null; }
     this.pose.action = 'none'; this.pose.lean = 0; if (g.state !== 'knock') { g.state = 'knock'; g.think = 0; g.beat = -1; }
     if (g.beat < 0) { if (Math.hypot(b.x - g.x, b.z - g.z) > 0.35) { this._walk(g, b, dt); return this.pose; } g.beat = T.every; } // 先跑到门口，到了就撞头一下
     if ((g.beat += dt) >= T.every) {
@@ -84,14 +112,15 @@ export class Squad {
     const ax = Math.min(1, dt * (b.nx ? 20 : 8)), az = Math.min(1, dt * (b.nz ? 20 : 8)); g.x += (b.x + b.nx * b.back * k - g.x) * ax; g.z += (b.z + b.nz * b.back * k - g.z) * az; g.vx = dt > 0 ? ((g.x - x0) / dt) * Math.abs(b.nx) : 0; g.vz = dt > 0 ? ((g.z - z0) / dt) * Math.abs(b.nz) : 0; g.moved = Math.abs(g.vx + g.vz); turn(g, Math.atan2(-b.nx, -b.nz), Math.min(1, dt * 12));
     this.pose.lean = u < T.hit ? 0.5 : u < T.run ? -0.12 : 0.35; return this.pose;
   }
-  _round(g) { g.knock = null; this.late = null; if (g.state === 'knock') { g.state = 'chase'; g.think = 0; } }
+  /** 不撞了，去追。turn：人就在背后 */
+  _round(g, turn = false) { g.knock = null; g.behind = false; this.late = null; if (g.state !== 'knock') return; if (turn) this._spin(g); else { g.state = 'chase'; g.think = 0; } }
   /** 那道闸被人砸开了，或者用不着撞了：直接追 */
   unbar() { if (this.late?.g) this._round(this.late.g); }
 
   // ---------------------------------------------------------------- 守门
   /** 每个保安每帧先过这里（drive 钩子）。返回姿势就是这里全管了，返回 null 走平常那一套。晕着、按住、飞在半空的，底座不来问 */
   drive(g, dt, d) {
-    if (g.knock) return this._bang(g, dt, d);
+    if (g.knock) return this._bang(g, dt, d); if (g.hold) return this._search(g, dt, d); this._stay(g);
     if (!g.post) return null; const S = this.S, P = S.player, T = this.T.post, E = this.C.ways.exits[g.post]; if (S.phase !== 'play') return null;
     if (this.C.ways.outside(P.pos.x, P.pos.z)) { this.release(g); return null; } // 人已经出去了：不守了，追
     if (g.lure) { if (g.state === 'post') g.state = 'chase'; return null; } // 被引开了，回头再来守
