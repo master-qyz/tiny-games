@@ -3,7 +3,7 @@
 //   how  'tap' 手指 / 鼠标（先看那个点上是不是真是它）　'keys' 只用方向键和 E　'pad' 只用十字键和 A / B（要 drive.mjs 开页时带 pad）
 //   see()                 现在在哪、开着哪块、演到哪段、钱、焦点停在哪
 //   press(选择器, 按多久, 到什么时候)  走到那个按钮上按下去，按够秒数（或者第三个函数说可以了）再松；→ true / 说不行的原因
-//   title() home({ skip }) 从标题到第一单门口；把回街的演出看完（点灯、抛袋子都自己来），skip 'one' 每段跳、'all' 全跳
+//   title() home({ skip }) 从标题到第一单门口；把回街的演出看完（点灯、抛袋子、新解锁的大卡都自己来），skip 'one' 每段跳、'all' 全跳
 //   shop({ policy, keep }) 该买的买，→ 买了哪些。policy plain 先街后装备 | saver 先装备 | street 只修街 | best 照“推荐”买 | random；keep 兜里至少留多少
 //   points() pockets() depart(i)  点技能；开道具页把装得下的都带上；开行动页挑第 i 张出发
 const V = () => globalThis.__vr, NAP = () => new Promise((r) => setTimeout(r, 0)), ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }, PADKEY = { up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT' };
@@ -49,7 +49,11 @@ class Street {
     while (out.secs < max && S().mode === 'home') {
       if (document.querySelector('.st > .result')) { await this.receipt(out, skip); continue; }
       const s = this.see(); if (s.show && s.show !== out.shows.at(-1)) out.shows.push(s.show); if (s.lamp) { const r = await this.press('[data-lamp]'); r === true ? out.taps++ : out.bad.push(r); } else if (s.toss) { const r = await this.press('.sh-throw', 1.4, () => !!document.querySelector('.sh-throw.lock')); r === true ? out.taps++ : out.bad.push(r); await this.run(1.2); out.secs += 1.7; /* 圈变金色就松手，和人一样 */ } else if (skip) await this.poke(skip === 'all' ? .5 : .05); if (out.bad.length > 4) break; await this.run(.2); out.secs += .2;
-    } await this.run(.3); out.secs = +out.secs.toFixed(1); out.mode = S().mode; return out;
+    } await this.run(.3); out.secs = +out.secs.toFixed(1); out.mode = S().mode; if (out.mode === 'free') out.cards = await this.cards(out.bad); return out;
+  }
+  /** 新解锁的大卡：能带的先带上，再关掉。→ 弹过哪几张 */
+  async cards(bad = []) {
+    const got = []; for (let i = 0; i < 5; i++) { await this.run(.3); const m = document.querySelector('.modal.unlock'); if (!m) break; got.push(m.querySelector('h2')?.textContent || '?'); const b = m.querySelector('.ul-row .btn.gold:not([disabled])'); if (b) { const r = await this.press(b); if (r !== true) bad.push(r); } const r = await this.press([...m.querySelectorAll('.modal-btns .btn')].at(-1)); if (r !== true) { bad.push(r); break; } await this.run(.4); } return got;
   }
   /** 看小票：念完再按“回老街”；skip 就先点一下跳过数钱 */
   async receipt(out, skip = null, to = '[data-focus=back]') {

@@ -7,6 +7,7 @@ import { makeRng } from '../core/util.js';
 import { SHOP_AT, TORN } from '../data/town.js';
 import { EN, L } from '../i18n.js';
 import { text, vtext, lines } from './atlas.js';
+import { geoOf, into } from '../art/gpt/index.js';
 
 export { THREE, CELL, LY, box, taper, soft, cyl, ring, sphere, lathe, extrude, rrect, starPts, tube, torus, capsule, deform, quad, hexa, arcPts, makeRng, text, vtext, lines, L, EN };
 export const PI = Math.PI, H = PI / 2, INK = '#2f2430', CREAM = '#f8ead0', RED = '#df4628', GOLD = '#ffc23a', TEAL = '#1f7a74', STEEL = '#93a4a9', WOOD = '#8a5232', WOOD2 = '#b07a48', DWOOD = '#5a3222', LEAF = '#5f9a4c', LEAF2 = '#8fbf5a', STONE = '#cbbfa8', BAMBOO = '#d0a85a';
@@ -14,14 +15,27 @@ const NO = { cast: false, ao: 0 }, ball = (r, d = 0) => new THREE.IcosahedronGeo
 /** 房子伸进去多深 */
 export const DEEP = 5.6;
 
+/** 倒进 GPT 的一块，顺手换色：每条规则 [认不认(r, g, b, 粗糙度), 换成什么颜色, 原色最亮的那个通道, 细节层]，明暗照原样留着。同一个雨棚、水箱靠它给每家店各自的颜色 */
+export function tinted(c, id, o, ...rules) { const C = c.k.col, P = c.k.pbr, U = c.k.uv, a = C.length, R = rules.filter((q) => q[1]).map(([f, col, ref, d]) => [f, new THREE.Color(col), ref, d]); if (!into(c, id, o)) return false; for (let i = a; i < C.length; i += 3) { const r = C[i], g = C[i + 1], b = C[i + 2], q = R.find((e) => e[0](r, g, b, P[i])); if (!q) continue; if (q[3]) U[(i / 3) * 2] = 4.5 + q[3]; const k = Math.min(1.12, Math.max(r, g, b) / q[2]); C[i] = q[1].r * k; C[i + 1] = q[1].g * k; C[i + 2] = q[1].b * k; } return true; }
+/** 倒进 GPT 的一块，其中几样挪个地方：按连在一起的整块认，who([x0, x1, y0, y1, z0, z1]) 说挪哪几块，move(顶点) 直接改。共享的原件不动 */
+const BITS = new Map();
+export function shifted(c, id, node, who, move) {
+  const g = geoOf(id, node); if (!g) return false; const P = g.attributes.position, I = g.index.array, key = (A, i) => A.getX(i).toFixed(3) + ',' + A.getY(i).toFixed(3) + ',' + A.getZ(i).toFixed(3); let on = BITS.get(id + node);
+  if (!on) {
+    const up = new Map(), box = new Map(), top = (k) => { while (up.get(k) !== k) k = up.get(k); return k; }; on = new Set(); for (let i = 0; i < P.count; i++) { const k = key(P, i); up.set(k, k); } for (let t = 0; t < I.length; t += 3) for (const j of [1, 2]) up.set(top(key(P, I[t + j])), top(key(P, I[t])));
+    for (const k of up.keys()) { const r = top(k), b = box.get(r) || [9, -9, 9, -9, 9, -9]; k.split(',').forEach((v, j) => { b[j * 2] = Math.min(b[j * 2], +v); b[j * 2 + 1] = Math.max(b[j * 2 + 1], +v); }); box.set(r, b); } for (const k of up.keys()) if (who(box.get(top(k)))) on.add(k); BITS.set(id + node, on);
+  }
+  const v = new THREE.Vector3(); return into({ k: c.k, M: c.M, add: (q, ...a) => { const A = q.attributes.position; for (let i = 0; i < A.count; i++) if (on.has(key(A, i))) { move(v.fromBufferAttribute(A, i)); A.setXYZ(i, v.x, v.y, v.z); } c.add(q, ...a); } }, id, { node, cast: false });
+}
+const RED_ = (r, g, b) => r > 0.12 && g < r * 0.2 && b < r * 0.2, CREAM_ = (r, g, b) => r > 0.25 && b > r * 0.25 && g > r * 0.55;
 /** 窗：框 + 内景 + 窗台。kind：dark 黑着 lit 亮着 board 钉了木板 */
 export function win(c, x, y, w, h, { kind = 'dark', i = null, frame = CREAM, sill = true, pot: fl = null, shutter: sh = null, z = 0 } = {}) {
-  const r = c.r, n = i ?? r.int(0, 7), lit = kind === 'lit', old = c.lv === 0; c.add(box(w + 0.2, h + 0.2, 0.14, 0), frame, 'satin', { x, y, z: z + 0.02, ...NO });
+  const r = c.r, n = i ?? r.int(0, 7), lit = kind === 'lit', old = c.lv === 0, sx = w / 0.78, sy = h / 0.92, at = { x, y: y - h / 2 - 0.23 * sy, z: z + 0.1, sx, sy, cast: false }, gpt = sill && tinted(c, 'street_window', at, [CREAM_, old ? '#b3aa98' : frame, 0.94]); if (!gpt) c.add(box(w + 0.2, h + 0.2, 0.14, 0), frame, 'satin', { x, y, z: z + 0.02, ...NO });
   c.cell(lit ? CELL.lit(n) : CELL.dark(n), w, h, lit ? r.pick(['#ffc878', '#ffb45c', '#ffdc9c', '#ffcf86']) : old ? '#7f8a8a' : '#9fbfbd', lit ? [0.5, 0, 0.62] : 'glassy', { x, y, z: z + 0.095 });
   if (kind === 'board') for (const [dy, a] of [[0.25, 0.12], [-0.22, -0.18]]) c.add(box(w + 0.35, 0.17, 0.04, 0), '#8f7355', 'satin', { x, y: y + dy * h, z: z + 0.13, rz: a, d: LY.wood, cast: false });
-  if (sill) c.add(box(w + 0.34, 0.09, 0.22, 0), frame, 'satin', { x, y: y - h / 2 - 0.1, z: z + 0.08, ...NO });
+  if (sill && !gpt) c.add(box(w + 0.34, 0.09, 0.22, 0), frame, 'satin', { x, y: y - h / 2 - 0.1, z: z + 0.08, ...NO });
   if (sh) for (const s of [1, -1]) c.add(box(w * 0.42, h + 0.1, 0.05, 0.01), sh, 'satin', { x: x + s * (w / 2 + w * 0.21 + 0.08), y, z: z + 0.05, ...NO });
-  if (fl) flowerBox(c, x, y - h / 2 - 0.02, z + 0.24, w * 0.9, fl);
+  if (fl && !(gpt && tinted(c, 'street_window', { ...at, z: z + 0.14, node: 'flowers' }, [RED_, fl, 0.84]))) flowerBox(c, x, y - h / 2 - 0.02, z + 0.24, w * 0.9, fl);
 }
 /** 二楼的窗亮不亮：荒着全黑，一级零星一两扇，二级起大半亮 */
 export const lights = (c) => ((c.lv > 1 ? c.r.chance(0.86) : c.lv ? c.r.chance(0.3) : false) ? 'lit' : 'dark');
@@ -43,12 +57,17 @@ export function planter(c, x, z, w, ry = 0, dead = false) {
 }
 /** 条纹雨棚：贴墙 z，伸出 d，下垂花边 */
 export function awning(c, x, y, z, w, d, a, b = CREAM, { drop = 0.5, n = Math.max(3, Math.round(w / 0.42)), dirty = false } = {}) {
-  const e = w / n; for (let i = 0; i < n; i++) { const C = i & 1 ? b : a, X = x - w / 2 + e * i; c.add(hexa([[X, y - drop, z + d], [X + e, y - drop, z + d], [X, y - 0.05, z], [X + e, y - 0.05, z], [X, y - drop + 0.04, z + d], [X + e, y - drop + 0.04, z + d], [X, y, z], [X + e, y, z]], 0), C, 'cloth', { ...NO, k: dirty ? 0.72 : 1 }); c.add(extrude([[0, 0], [e, 0], [e, -0.13], [e * 0.75, -0.2], [e * 0.25, -0.2], [0, -0.13]], 0.02, 0), C, 'cloth', { x: X, y: y - drop + 0.03, z: z + d, ...NO, k: dirty ? 0.68 : 0.93 }); }
+  const m = Math.max(1, Math.round(w / 2.3)), q = w / m; if (geoOf('street_awning')) for (let i = 0; i < m; i++) tinted(c, 'street_awning', { x: x - w / 2 + q * (i + 0.5), y, z, sx: q / 2.4, sy: (drop + 0.22) / 0.75, sz: d / 1.1, cast: false, k: dirty ? 0.72 : 1 }, [RED_, a, 0.8], [CREAM_, b, 0.95]);
+  else { const e = w / n; for (let i = 0; i < n; i++) { const C = i & 1 ? b : a, X = x - w / 2 + e * i; c.add(hexa([[X, y - drop, z + d], [X + e, y - drop, z + d], [X, y - 0.05, z], [X + e, y - 0.05, z], [X, y - drop + 0.04, z + d], [X + e, y - drop + 0.04, z + d], [X, y, z], [X + e, y, z]], 0), C, 'cloth', { ...NO, k: dirty ? 0.72 : 1 }); c.add(extrude([[0, 0], [e, 0], [e, -0.13], [e * 0.75, -0.2], [e * 0.25, -0.2], [0, -0.13]], 0.02, 0), C, 'cloth', { x: X, y: y - drop + 0.03, z: z + d, ...NO, k: dirty ? 0.68 : 0.93 }); } }
   castHexa(c, [[x - w / 2, y - drop - 0.1, z + d], [x + w / 2, y - drop - 0.1, z + d], [x - w / 2, y - 0.05, z], [x + w / 2, y - 0.05, z], [x - w / 2, y - drop + 0.04, z + d], [x + w / 2, y - drop + 0.04, z + d], [x - w / 2, y, z], [x + w / 2, y, z]]);
-  for (const s of [1, -1]) c.add(box(0.035, 0.035, Math.hypot(d, drop), 0), INK, 'satin', { x: x + s * (w / 2 - 0.02), y: y - drop / 2 - 0.09, z: z + d / 2, rx: Math.atan2(drop, d), ...NO });
+  if (!geoOf('street_awning')) for (const s of [1, -1]) c.add(box(0.035, 0.035, Math.hypot(d, drop), 0), INK, 'satin', { x: x + s * (w / 2 - 0.02), y: y - drop / 2 - 0.09, z: z + d / 2, rx: Math.atan2(drop, d), ...NO });
 }
 /** 只加投影、不出画面的一块：一大片东西由很多小条拼成时，用它替整片投影 */
 export function castHexa(c, pts) { const n = c.k.idx.length, sv = [c.k.pos, c.k.nor, c.k.col, c.k.pbr, c.k.uv].map((a) => a.length); c.add(hexa(pts, 0), INK, 'satin', { ao: 0, cast: true }); c.k.idx.length = n; [c.k.pos, c.k.nor, c.k.col, c.k.pbr, c.k.uv].forEach((a, i) => { a.length = sv[i]; }); }
+/** 同上，直接给一只正放的盒子 */
+export const castBox = (c, x0, x1, y0, y1, z0, z1) => castHexa(c, [[x0, y0, z1], [x1, y0, z1], [x0, y0, z0], [x1, y0, z0], [x0, y1, z1], [x1, y1, z1], [x0, y1, z0], [x1, y1, z0]]);
+/** 把 fn 里加的东西做旧：褪色、蒙灰、灯灭掉。GPT 模型只有修好的样子，荒着的时候靠它，不另做一份 */
+export function aged(c, fn, k = 0.62, dust = '#a39a8c') { const C = c.k.col, P = c.k.pbr, a = C.length, t = new THREE.Color(dust); fn(); for (let i = a; i < C.length; i += 3) { const l = 0.3 * C[i] + 0.55 * C[i + 1] + 0.15 * C[i + 2], q = 0.35 + l; for (const [j, v] of [t.r, t.g, t.b].entries()) C[i + j] = (C[i + j] + (v * q * 0.8 - C[i + j]) * k) * 0.88; if (P[i + 2] > 0) P[i + 2] = 0; if (P[i + 1] > 0.5) P[i] = Math.max(P[i], 0.6); } }
 /** 卷帘门。mark：红漆大字；note：[字条上的话]；open 拉起来几成（0 关死） */
 export function shutter(c, x, w, h, z, { col = '#9aa29a', mark = false, y = 0, note = null, open = 0, stripe = null } = {}) {
   const vis = h * (1 - open); c.face(`shut${w}_${h}_${col}_${+mark}_${open}_${stripe || ''}`, w, vis, (g) => {
@@ -80,10 +99,10 @@ export const nameBoard = (c, id, w, h, bg, fg, o, { frame = INK, size = 0.7, sp 
 export function mute(col, k = 0.55) { const a = new THREE.Color(col), b = { h: 0, s: 0, l: 0 }; a.getHSL(b, THREE.SRGBColorSpace); return '#' + new THREE.Color().setHSL(b.h, b.s * (1 - k), b.l * 0.72 + 0.1, THREE.SRGBColorSpace).getHexString(); }
 
 /** 空调外机、水管、天线、水箱 */
-export function ac(c, x, y, z = 0) { c.add(box(0.78, 0.52, 0.36, 0.03), '#d9cfba', 'satin', { x, y, z: z + 0.2 }); c.add(cyl(0.19, 0.19, 0.03, 12, 0), '#6a645c', 'satin', { x: x - 0.12, y, z: z + 0.39, rx: H, ...NO }); c.add(ring(0.21, 0.18, 0.04, 12, 0), '#efe6d2', 'satin', { x: x - 0.12, y, z: z + 0.4, rx: H, ...NO }); for (const s of [1, -1]) c.add(box(0.04, 0.04, 0.36, 0), INK, 'satin', { x: x + s * 0.28, y: y - 0.3, z: z + 0.18, ...NO }); }
+export function ac(c, x, y, z = 0) { if (into(c, 'street_roofkit', { node: 'ac', x, y: y - 0.29, z: z + 0.22, cast: false })) return; c.add(box(0.78, 0.52, 0.36, 0.03), '#d9cfba', 'satin', { x, y, z: z + 0.2 }); c.add(cyl(0.19, 0.19, 0.03, 12, 0), '#6a645c', 'satin', { x: x - 0.12, y, z: z + 0.39, rx: H, ...NO }); c.add(ring(0.21, 0.18, 0.04, 12, 0), '#efe6d2', 'satin', { x: x - 0.12, y, z: z + 0.4, rx: H, ...NO }); for (const s of [1, -1]) c.add(box(0.04, 0.04, 0.36, 0), INK, 'satin', { x: x + s * 0.28, y: y - 0.3, z: z + 0.18, ...NO }); }
 export const pipe = (c, x, y0, y1, z = 0) => { c.add(cyl(0.055, 0.055, y1 - y0, 6, 0), '#8a8074', 'satin', { x, y: (y0 + y1) / 2, z: z + 0.09, ...NO }); for (let y = y0 + 0.5; y < y1; y += 1.4) c.add(box(0.17, 0.06, 0.1, 0), '#6a645c', 'satin', { x, y, z: z + 0.06, ...NO }); };
-export function antenna(c, x, y, z, h = 1.6) { c.add(cyl(0.035, 0.03, h, 5, 0), INK, 'satin', { x, y: y + h / 2, z, ...NO }); for (let i = 0; i < 4; i++) c.add(box(0.8 - i * 0.14, 0.03, 0.03, 0), INK, 'satin', { x, y: y + h * (0.62 + i * 0.11), z, ry: 0.5, ...NO }); }
-export function tank(c, x, y, z, s = 1, col = '#a8643a', stripe = null) { c.at({ x, y, z, s }, () => { for (const a of [1, -1]) for (const b of [1, -1]) c.add(box(0.1, 0.8, 0.1, 0), INK, 'satin', { x: a * 0.42, y: 0.4, z: b * 0.42, cast: false }); c.add(cyl(0.72, 0.72, 1.1, 14, 0.03), col, 'satin', { y: 1.35, d: stripe ? 0 : LY.wood }); if (stripe) c.add(cyl(0.735, 0.735, 0.4, 14, 0), stripe, 'satin', { y: 1.35, ...NO }); c.add(cyl(0.82, 0.05, 0.5, 14, 0), INK, 'satin', { y: 2.15 }); for (const o of [1.05, 1.65]) c.add(cyl(0.745, 0.745, 0.06, 14, 0), STEEL, 'satin', { y: o, ...NO }); }); }
+export function antenna(c, x, y, z, h = 1.6) { if (into(c, 'street_roofkit', { node: 'antenna', x, y, z, s: h / 1.6, ry: 0.5, cast: false })) return; c.add(cyl(0.035, 0.03, h, 5, 0), INK, 'satin', { x, y: y + h / 2, z, ...NO }); for (let i = 0; i < 4; i++) c.add(box(0.8 - i * 0.14, 0.03, 0.03, 0), INK, 'satin', { x, y: y + h * (0.62 + i * 0.11), z, ry: 0.5, ...NO }); }
+export function tank(c, x, y, z, s = 1, col = '#a8643a', stripe = null) { if (tinted(c, 'street_roofkit', { node: 'tank', x, y, z, s: s * 1.22 }, [(r, g, b) => r > 0.2 && b < r * 0.12, col === '#a8643a' ? null : col, 0.72], [(r, g, b) => stripe && r < 0.2 && b >= g * 0.9 && b > r, stripe, 0.14])) return; c.at({ x, y, z, s }, () => { for (const a of [1, -1]) for (const b of [1, -1]) c.add(box(0.1, 0.8, 0.1, 0), INK, 'satin', { x: a * 0.42, y: 0.4, z: b * 0.42, cast: false }); c.add(cyl(0.72, 0.72, 1.1, 14, 0.03), col, 'satin', { y: 1.35, d: stripe ? 0 : LY.wood }); if (stripe) c.add(cyl(0.735, 0.735, 0.4, 14, 0), stripe, 'satin', { y: 1.35, ...NO }); c.add(cyl(0.82, 0.05, 0.5, 14, 0), INK, 'satin', { y: 2.15 }); for (const o of [1.05, 1.65]) c.add(cyl(0.745, 0.745, 0.06, 14, 0), STEEL, 'satin', { y: o, ...NO }); }); }
 /** 灯笼。e 自发光 */
 export function lantern(c, x, y, z, s = 1, { col = '#e8391f', e = 1.15 } = {}) {
   c.at({ x, y, z, s }, () => { c.add(cyl(0.012, 0.012, 0.22, 4, 0), INK, 'satin', { y: 0.33, ...NO }); c.add(deform(sphere(0.26, 12, 7), (v) => { v.y *= 0.82; const a = Math.atan2(v.x, v.z), k = 1 - 0.035 * (0.5 + 0.5 * Math.cos(a * 12)); v.x *= k; v.z *= k; }), col, e ? [0.6, 0, e] : 'satin', { ao: 0 }); for (const q of [1, -1]) c.add(cyl(0.12, 0.12, 0.06, 8, 0), GOLD, 'satin', { y: q * 0.21, ...NO }); c.add(cyl(0.05, 0.02, 0.26, 5, 0), '#ffb93a', 'cloth', { y: -0.37, ...NO }); });

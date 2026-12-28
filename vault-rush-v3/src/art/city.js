@@ -6,6 +6,7 @@ import { cityTier } from './facade.js';
 import { buildingGeo, cityMat, CityKit, VARIANTS } from './buildings.js';
 import { makeRng } from '../core/util.js';
 import { L } from '../i18n.js';
+import { FONT } from '../core/fonts.js';
 import { timeOf } from './times.js';
 import { skyDome } from './sky.js';
 
@@ -59,7 +60,7 @@ export function billboard(text = L('快搬公司', 'QUICK MOVERS')) {
     c.fillStyle = bg; c.fillRect(0, 0, w, H); c.fillStyle = ray; for (let i = 0; i < 12; i++) { c.beginPath(); c.moveTo(w * 0.86, H * 0.62); c.arc(w * 0.86, H * 0.62, w * 1.2, (i * PI) / 6, (i * PI) / 6 + PI / 12); c.fill(); }
     // 右侧小插画：金条堆与钞票捆
     c.save(); c.translate(w * 0.86, H * 0.66); c.fillStyle = '#7fcf86'; c.strokeStyle = '#2b5a3a'; c.lineWidth = 5; for (let i = 0; i < 3; i++) { c.beginPath(); c.roundRect(-70, 34 - i * 30, 140, 26, 5); c.fill(); c.stroke(); c.fillStyle = '#fff0cc'; c.fillRect(-16, 37 - i * 30, 32, 20); c.fillStyle = '#7fcf86'; } c.fillStyle = '#ffd34a'; c.strokeStyle = '#8a4a14'; for (const x of [-34, 34, 0]) { const y = x ? -52 : -86; c.beginPath(); c.moveTo(x - 34, y + 26); c.lineTo(x - 23, y); c.lineTo(x + 23, y); c.lineTo(x + 34, y + 26); c.closePath(); c.fill(); c.stroke(); } c.restore();
-    c.fillStyle = acc; c.fillRect(0, H - 34, w, 34); fitText(c, text, w * 0.375 + 5, H * 0.46 + 6, w * 0.68, 150, { color: 'rgba(42,29,26,.35)', spacing: 2 }); fitText(c, text, w * 0.375, H * 0.46, w * 0.68, 150, { color: ink, stroke: ink, sw: 4, spacing: 2 });
+    c.fillStyle = acc; c.fillRect(0, H - 34, w, 34); fitText(c, text, w * 0.375 + 5, H * 0.46 + 6, w * 0.68, 150, { color: 'rgba(42,29,26,.35)', spacing: 2, font: FONT.display }); fitText(c, text, w * 0.375, H * 0.46, w * 0.68, 150, { color: ink, stroke: ink, sw: 4, spacing: 2, font: FONT.display });
   }), { emissive: 0.32 })); q.position.set(0, 5.4, 0.195); g.add(q); return g;
 }
 const CONT = [['#c9472f', '#a8351f'], ['#2a7f7a', '#1f6460'], ['#e3a03a', '#bf7f22'], ['#5a7f94', '#456678']];

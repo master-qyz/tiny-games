@@ -162,7 +162,7 @@ export class Relic {
     const S = this.S, mine = (t.loose && t.L && t.L.item === this.item) || (this.p && t.p === this.p);
     if (!mine) { if (t.loose && t.ic === 'rl_any') t.ic = 'fragile'; if (t.kind === 'leave' && t.rd && this.state !== 'roof' && this._beside()) t.sub = L(`${this.name}也一起带走`, `${this.name} comes along`); return; }
     if (this.p && this.mashT > 0) t.rd = 0; /* 挣脱时连按的那几下不算推它：不然刚脱身又被一件重东西粘住 */ if (!t.rd) return; this.near = t; this.nearAt = S.t; if (S.tut) S.tut.cool = Math.max(S.tut.cool || 0, S.t + 0.3); /* “奔跑会掉价”那张讲解卡说的是名画，不是它 */ if (S.player.held) { t.rd = 2; t.verb = L('先放下手里的', 'Put that down first'); return; }
-    t.rd = 1; t.busy = false; t.val = 0; t.verb = this.p ? L(`推走${this.name}`, `Push ${this.low}`) : L(`抱起${this.name}`, `Pick up ${this.low}`); t.sub = L('不响铃，不占车位', 'No alarm, no room needed'); if (this.p) t.touch = L('推走', 'Push'); else { t.ic = 'rl_any'; t.touch = L('抱起', 'Hug'); }
+    t.rd = 1; t.busy = false; t.val = 0; t.verb = this.p ? L(`推走${this.name}`, `Push ${this.low}`) : L(`抱起${this.name}`, `Pick up ${this.low}`); t.sub = L('不响铃，不占车位', 'No alarm, no room needed'); if (this.p) t.touch = L('推走', 'Push it'); else { t.ic = 'rl_any'; t.touch = L('抱起', 'Hug'); }
   }
   /** 旁边还堆着钱袋、现金的时候：脸朝着它就先拿它 */
   prefer(best) {

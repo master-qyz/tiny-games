@@ -33,11 +33,11 @@ export async function roadlab(root) {
   };
   /** 一趟。开车的人还是 bots/road.js，量表还是 bots/gauge.js */
   await import('./core.js'); await import('./road.js'); await import('./gauge.js'); void Vector3;
-  async function trip({ bank, wins, up, skill, seed, extra = {}, each = null, wrap = null, big = null }) {
+  async function trip({ bank, wins, up, skill, seed, extra = {}, each = null, wrap = null, big = null, set = null }) {
     const d = fresh(), runs = wins + bank * 6, gear = Object.fromEntries(Object.entries(up).filter(([k]) => GEAR[k])); d.seen.escape = runs ? 1 : 0; d.stat.wins = d.stat.runs = runs; d.story.ch = bank + 1; Object.assign(d.gear, gear); for (let i = 0; i <= bank; i++) d.places[P[i]] = { runs: i < bank ? 6 : wins + (runs ? seed % 5 : 0), wins: i < bank ? 6 : wins, best: 0, jack: 0 };
     const { load = 0.7, stars, ...o } = extra, run = createRun(d, { place: P[bank], seed }, { force: { ch: bank + 1, gear, ...o } }), cap = run.stats.vanSlots * load; let w = 0, i = 0; run.mods.escape = [];
     while (w < cap && i < 900) { const type = i % 9 === 0 ? ['gold', 'coin'][(i / 9) % 2] : 'cash', t = LOOT[type]; run.cargo.push({ type, name: t.name, n: 1, value: Math.round(t.value * run.mult), slots: t.slots }); run.count[type] = (run.count[type] || 0) + 1; w += t.slots; i++; }
-    run.stars = stars || run.stars0; run.clear = 0.5; run.loadRatio = w / run.stats.vanSlots; run.how = 'door'; if (big) run.big5 = big; const { ctx, I, game } = make(d), E = new EscapeScene(ctx); await E.enter({ run });
+    run.stars = stars || run.stars0; run.clear = 0.5; run.loadRatio = w / run.stats.vanSlots; run.how = 'door'; if (big) run.big5 = big; if (set) Object.assign(run, set); const { ctx, I, game } = make(d), E = new EscapeScene(ctx); await E.enter({ run });
     const V = (globalThis.__vr = { cur: E, step: (h) => E.update(h * game.timeScale, h) }); wrap?.(V); // wrap：overlap.mjs 的 install 之类要包一层 step 的
     const g = __gauge(E), way = __bots.drivers.get('road'), body = new __bots.Body(E, { skill: skill === 'good' ? 'good' : 'normal', road: skill, seed: seed * 13 + 7 }), mem = {}, top = E.van.maxHp, dt = 1 / 30; let hurt = 0, hp = E.van.hp, n = 0; const drv = [{ ...way, mem }];
     for (; n < 150 * 30 && !game.res; n++) {

@@ -1,5 +1,5 @@
 // 手艺的司机：和 bank 一起上场，只在用得上的时候接管，别的时候一声不吭。
-//   滑铲：专门去滑一趟（一件活）：绕到架子正面，直着冲，按键上亮出“滑铲”就点；后头追得紧的时候不滑（起身那半秒会被扑）
+//   滑铲：bank 正要去搂哪个钞票架，就换成滑过去（一件活）：绕到架子正面，直着冲，按键上亮出“滑铲”就点；后头追得紧的时候不滑（起身那半秒会被扑）
 //   飞砖：抱着金塔、五米内有保安追，回身按住抛半秒松手；塔只剩一根时留着，扔完四秒内不再回头
 //   打板没有司机：bank 自己会投篮，撞墙进车靠运气，要对准的那种在 tools/story/skills.mjs 里逐个站位扔
 import { register } from './core.js';
@@ -17,10 +17,10 @@ const dash = (sl, sh, id) => (S, dt, body) => {
 
 register('skill', {
   order: 30, when: (S) => !!(mod(S, 'slide') || mod(S, 'brick')),
-  tasks(S, mem, body) { // 手空、包里够装一整把、离得够远冲得起来、时间宽裕、没人追，才专门去滑一趟；冲空了的架子隔二十秒再说
+  tasks(S, mem, body) { // 手空、包里够装一整把、离得够远冲得起来、时间宽裕、没人追，才滑；冲空了的架子隔二十秒再说
     const P = S.player, sl = mod(S, 'slide'), L = S.level.shelves; if (!sl || sl.on || S.alarm || P.held || P.busy || P.grab || P.bagCap - P.bagSlots < 1.25 || body.left() < 20 || chaser(S, 6)) return [];
     const job = (i) => [{ id: 'slide#' + i, score: 2, play: dash(sl, L[i], 'slide#' + i) }], [k, i] = (body.job?.id || '').split('#'); if (k === 'slide' && L[i]?.n >= 1 && body.t - body.job.t0 < 12) return job(i); // 已经在路上：冲到底，别半道变卦
-    if (P.stamina < 35) return []; let best = -1, bd = 16; L.forEach((sh, i) => { if (sh.type !== 'cash' || sh.n < 10 || (body.skip.get('slide#' + i) || 0) > body.t) return; const d = body.dist(...front(sh)); if (d > 3 && d < bd) { bd = d; best = i; } }); return best < 0 ? [] : job(best);
+    const want = globalThis.__bot?.job, at = want?.kind === 'cash' ? L.indexOf(want.o) : -1; if (at < 0 || P.stamina < 35 || L[at].n < 10 || body.dist(...front(L[at])) < 3) return []; return job(at); // 搬什么听 bank 的：它本来就要去搂这个架子才滑，不为了滑丢下更值钱的
   },
   react(S, mem, dt, body) {
     const P = S.player, sl = mod(S, 'slide'), br = mod(S, 'brick'); mem.cool = Math.max(0, (mem.cool || 0) - dt);

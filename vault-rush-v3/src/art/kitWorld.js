@@ -2,9 +2,10 @@
 // 还有后四派的：万能地牛、拖斗、双头绞盘、沙袋、真品光圈、红布。
 // 全是一张网格（顶点色），进得了全场合批；会动的部分单独一张，挂在 userData 上。正面朝 +Z，单位米。
 import * as THREE from 'three';
-import { box, cyl, ring, sphere, torus, tube, taper, extrude, lathe, cachedMesh, detail } from './kit.js';
+import { SURF, box, cyl, ring, sphere, torus, tube, taper, extrude, lathe, cachedMesh, detail } from './kit.js';
 import { toyTier } from './toyShader.js';
 import { toyMat } from './materials.js';
+import { model } from './gpt/index.js';
 
 const PI = Math.PI, INK = '#2a1d1a', CREAM = '#fff3d8', RED = '#ef4a2a', GOLD = '#ffc23a', TEAL = '#1f6f6b', STEEL = '#9db0b4', DARK = '#46565a', WOOD = '#a9683c', WOOD2 = '#8a4e2c', ORANGE = '#f2812a';
 const lod = () => (toyTier.hi ? 2 : toyTier.lod < 0.6 ? 0 : 1);
@@ -139,3 +140,49 @@ export function capeCloth(nx = 5, ny = 4) {
   const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', pos], ['normal', nor], ['color', col], ['pbr', pbr]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); g.setIndex(idx); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -0.4, 0), 1.2);
   const m = new THREE.Mesh(g, toyMat); m.castShadow = true; m.receiveShadow = true; m.userData.solo = true; m.name = 'cape'; m.userData.grid = [nx, ny]; return m;
 }
+
+// ---------------------------------------------------------------- 老式吸尘器
+/**
+ * 外婆那台红色圆筒吸尘器：宽 0.62、深 1、高 0.8，原点在脚底正中，正面朝 +Z。定稿放在 gpt/tool_vacuum.js（有就用），没有时画这份初稿。
+ * 返回 { root, can 筒身（吸的时候放大一下）, nozzle 吸嘴（单独拿到手里，绕自己的原点转）, at:{ hose 软管口, rope 拴绳子, brick 吐砖口, nozzle 平时挂哪 } }，at 都是相对 root 的 [x, y, z]
+ */
+export function vacuumProp() {
+  const m = model('tool_vacuum');
+  if (m?.nodes.can && m.nodes.nozzle) { const S = (n, d) => { const o = m.sockets[n]; return o ? o.position.toArray() : d; }, z = m.nodes.nozzle, home = z.position.toArray(); z.removeFromParent(); return { root: m.root, can: m.nodes.can, nozzle: z, at: { hose: S('hose', AT_VAC.hose), rope: S('rope', AT_VAC.rope), brick: S('brick', AT_VAC.brick), nozzle: home } }; }
+  const body = part('vacbody', (k) => { // 底架、三只轮子、屁股后面那只布尘袋
+    k.add(box(0.34, 0.05, 0.5, 0.02), INK, 'satin', { y: 0.12, z: -0.02 }); k.add(cyl(0.075, 0.075, 0.06, 14), INK, 'rubber', { y: 0.075, z: 0.26, rz: PI / 2 }); k.add(cyl(0.03, 0.03, 0.07, 8), CREAM, 'paint', { y: 0.075, z: 0.26, rz: PI / 2 });
+    k.both((q, s) => { q.add(cyl(0.13, 0.13, 0.06, 16), INK, 'rubber', { x: 0.27 * s, y: 0.13, z: -0.16, rz: PI / 2 }); q.add(cyl(0.06, 0.06, 0.07, 10), CREAM, 'paint', { x: 0.275 * s, y: 0.13, z: -0.16, rz: PI / 2 }); });
+    k.add(sphere(0.19, 12, 9), '#8d8f92', 'fabric', { y: 0.38, z: -0.33, sx: 0.95, sy: 1.12, sz: 0.86 }); k.add(torus(0.135, 0.022, 6, 16), '#6f7174', 'fabric', { y: 0.36, z: -0.22 }); k.add(box(0.2, 0.11, 0.05, 0.012), INK, 'satin', { y: 0.27, z: -0.475 }); k.add(box(0.15, 0.06, 0.03, 0.006), '#1a1210', 'matte', { y: 0.27, z: -0.49, ao: 0 });
+  });
+  const can = part('vaccan', (k) => { // 红漆肚子，两道亮铬圈，两只旋钮像眼睛；原点在 (0, .3, -.1)
+    k.add(lathe([[0, -0.27], [0.17, -0.25], [0.235, -0.16], [0.245, 0], [0.235, 0.24], [0.17, 0.36], [0, 0.38]], 20, 0.02), RED, 'paint', { rx: PI / 2, y: 0.09 });
+    for (const z of [-0.13, 0.21]) k.add(torus(0.238, 0.018, 6, 22), '#dfe6e8', 'chrome', { y: 0.09, z }); k.both((q, s) => { q.add(cyl(0.05, 0.05, 0.035, 12), CREAM, 'gloss', { x: 0.095 * s, y: 0.17, z: 0.345, rx: PI / 2 - 0.35 }); q.add(cyl(0.02, 0.02, 0.012, 8), INK, 'gloss', { x: 0.09 * s, y: 0.175, z: 0.365, rx: PI / 2 - 0.35, ao: 0 }); });
+    k.add(cyl(0.055, 0.065, 0.08, 12), '#dfe6e8', 'chrome', { y: 0.08, z: 0.39, rx: PI / 2 }); k.add(tube([[0, 0.32, -0.12], [0, 0.42, -0.06], [0, 0.42, 0.12], [0, 0.32, 0.18]], 0.022, 10, 6), INK, 'rubber'); k.add(cyl(0.03, 0.034, 0.03, 10), GOLD, 'gloss', { x: 0.13, y: 0.29, z: 0.04 });
+  });
+  can.position.set(0, 0.3, -0.1);
+  const nozzle = part('vacnozzle', (k) => { k.add(cyl(0.032, 0.036, 0.2, 10), INK, 'rubber', { rx: PI / 2, z: -0.04 }); k.add(taper(0.075, 0.14, 0.06, 0.26, 0.04, 0.01), '#dfe6e8', 'chrome', { z: 0.12, rx: PI / 2 }); k.add(box(0.27, 0.035, 0.03, 0.008), INK, 'rubber', { z: 0.2 }); });
+  return { root: group(body, can), can, nozzle, at: AT_VAC };
+}
+const AT_VAC = { hose: [0, 0.4, 0.3], rope: [0, 0.15, 0.45], brick: [0, 0.27, -0.5], nozzle: [0, 0.6, 0.42] };
+
+/** 真空砖：两捆压成一捆厚，外面一层塑料封边。0.34×0.1×0.18，底在 y = 0；给实例池用，一张网格 */
+export const vacBrick = () => part('vacbrick', (k) => {
+  k.add(box(0.34, 0.088, 0.18, 0.018), '#6cb878', 'gloss', { y: 0.048 }); for (const x of [-0.075, 0.075]) k.add(box(0.05, 0.094, 0.186, 0.006), '#fff1cf', 'gloss', { x, y: 0.048, ao: 0 });
+  k.add(box(0.43, 0.01, 0.255, 0.002), '#dff4f0', 'glassy', { y: 0.05, ao: 0 }); for (const [x, z, r] of [[-0.13, 0.03, 0.5], [0, -0.02, -0.4], [0.13, 0.035, 0.7]]) k.add(box(0.075, 0.004, 0.012, 0), '#f6fffc', 'glassy', { x, z, y: 0.094, ry: r, ao: 0 });
+});
+
+/** 软管和绳子：每帧照两头重算的一张网格，不进合批。hose(a, d, 筒的朝向, 手的朝向, 鼓包走到哪 0~1、没有给 -1)，rope(a, b, 垂多少) */
+export function vacuumLines() {
+  const N = 14, R = 6, M = 5, Q = 4, nv = (N + 1) * R + (M + 1) * Q, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), pbr = new Float32Array(nv * 3), idx = [], c = new THREE.Color();
+  const skin = (from, rows, ring, tone, surf) => { for (let i = 0; i <= rows; i++) for (let j = 0; j < ring; j++) { const v = from + i * ring + j; c.set(tone(i)).toArray(col, v * 3); pbr.set(SURF[surf], v * 3); if (i < rows) { const a = v, b = from + i * ring + ((j + 1) % ring), d = a + ring, e = b + ring; idx.push(a, d, b, b, d, e); } } };
+  skin(0, N, R, (i) => (i % 2 ? '#4a4340' : INK), 'rubber'); skin((N + 1) * R, M, Q, () => '#d9b36a', 'fabric');
+  const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', pos], ['normal', nor], ['color', col], ['pbr', pbr]]) g.setAttribute(n, new THREE.BufferAttribute(a, 3)); g.setIndex(idx); g.attributes.position.setUsage(THREE.DynamicDrawUsage); g.attributes.normal.setUsage(THREE.DynamicDrawUsage);
+  const m = new THREE.Mesh(g, toyMat); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.userData.solo = true; m.name = 'vacline';
+  const P = Array.from({ length: N + 1 }, () => new THREE.Vector3()), t = new THREE.Vector3(), s = new THREE.Vector3(), u = new THREE.Vector3(), b1 = new THREE.Vector3(), b2 = new THREE.Vector3();
+  const wrap = (from, rows, ring, rad) => { for (let i = 0; i <= rows; i++) { t.copy(P[Math.min(rows, i + 1)]).sub(P[Math.max(0, i - 1)]).normalize(); s.set(-t.z, 0, t.x); if (s.lengthSq() < 1e-4) s.set(1, 0, 0); s.normalize(); u.crossVectors(s, t); const r = rad(i); for (let j = 0; j < ring; j++) { const a = (j / ring) * PI * 2, x = Math.cos(a), y = Math.sin(a), k = (from + i * ring + j) * 3; for (let q = 0; q < 3; q++) { const w = s.getComponent(q) * x + u.getComponent(q) * y; nor[k + q] = w; pos[k + q] = P[i].getComponent(q) + w * r; } } } g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; };
+  m.userData.hose = (a, d, ya, yd, lump) => { const l = Math.min(0.55, a.distanceTo(d) * 0.45); b1.set(a.x + Math.sin(ya) * l, a.y + 0.12, a.z + Math.cos(ya) * l); b2.set(d.x - Math.sin(yd) * l, d.y - 0.1, d.z - Math.cos(yd) * l); for (let i = 0; i <= N; i++) { const k = i / N, n = 1 - k; P[i].set(0, 0, 0).addScaledVector(a, n * n * n).addScaledVector(b1, 3 * n * n * k).addScaledVector(b2, 3 * n * k * k).addScaledVector(d, k * k * k); } wrap(0, N, R, (i) => 0.034 + (i % 2 ? 0.004 : 0) + (lump < 0 ? 0 : 0.034 * Math.max(0, 1 - Math.abs(i / N - (1 - lump)) * 5))); };
+  m.userData.rope = (a, b, sag) => { for (let i = 0; i <= M; i++) { const k = i / M; P[i].lerpVectors(a, b, k); P[i].y -= Math.sin(k * PI) * sag; } wrap((N + 1) * R, M, Q, () => 0.014); };
+  return m;
+}
+/** 头一次用：悬在钞票架上的那只箭头。尖朝下，原点在尖上 */
+export const vacMark = () => part('vacmark', (k) => { k.add(cyl(0.02, 0.26, 0.42, 12, 0.02), GOLD, 'glow', { y: 0.21, ao: 0 }); k.add(cyl(0.1, 0.1, 0.24, 10, 0.02), GOLD, 'glow', { y: 0.53, ao: 0 }); }, { cast: false });

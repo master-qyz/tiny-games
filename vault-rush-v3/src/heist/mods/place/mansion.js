@@ -106,7 +106,7 @@ export default class Mansion {
     this.c = { x: W.x, z: W.z, r: 0.72, h: 1.75, on: true, tag: 'doll' }; S.grid.circles.push(this.c); S.refreshPaths(); this._butler();
     S.interact.add({
       x: W.x, z: W.z, y: 2.45, r: 1.95, pri: 0.3, kind: 'doll', doll: W, ic: 'lock', touch: L('拧', 'Turn'), mode: 'hold', ready: (t) => { const k = W.ready(t); t.prog = W.st === 'turn' ? W.turn : 0; t.touch = t.busy || this.can() ? L('拧', 'Turn') : L('停手', 'Wait'); return k; }, down: () => W.down(), hold: (t, dt) => { W.hold(dt); t.prog = W.turn; }, up: (t) => { W.up(); t.prog = 0; }, denied: () => W.denied(),
-      alt: { key: 'throw', ic: 'push', verb: L('整个推走', 'Push it all out'), touch: L('推走', 'Push'), sec: D.pushHold, ready: () => W.canPush(), done: () => W.push() },
+      alt: { key: 'throw', ic: 'push', verb: L('整个推走', 'Push it all out'), touch: L('推走', 'Push it'), sec: D.pushHold, ready: () => W.canPush(), done: () => W.push() },
     });
     const near = (r) => Math.hypot(S.player.pos.x - W.x, S.player.pos.z - W.z) < r; if (this.first) this.teach = new Teach(S, [
       { title: say(SAID.teach[0]), text: L('他一呼，你一拧，一口气只够拧一道', 'One breath out, one turn, one lock'), when: () => near(3.4), ok: () => this.clicks > 0 },

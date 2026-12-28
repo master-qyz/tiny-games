@@ -1,5 +1,6 @@
 // 老街茶馆：两层木楼、翘角瓦顶、二楼敞廊。二级竹帘卷起来坐人、挂一排鸟笼；三级鹦鹉回到门口。
 import { CELL, LY, box, cyl, lathe, ring, tube, H, CREAM, STONE, WOOD2, GOLD, INK, win, pot, shutter, board, poster, mute, lantern, table, stool, around, tiled, shell, derelict, worksite, text, L } from '../kit.js';
+import { into } from '../../art/gpt/index.js';
 import { FIXED, SHOP_AT } from '../../data/town.js';
 
 const W = 5.6, H1 = 3.05, AT = SHOP_AT.tea, NO = { cast: false, ao: 0 }, seat = (id) => { const [x, z] = FIXED[id].at; return [x - AT.at[0], z - AT.at[1]]; };
@@ -27,6 +28,6 @@ export default {
   },
   glow: (lv) => (lv ? [{ x: -2.1, y: 2.42, z: 1.3, color: '#ff8a4a', r: 1 }, { x: 0, y: 1.7, z: 0.4, color: '#ffb866', r: 2.2, pool: 2.6 }, ...(lv < 3 ? [{ x: 2.1, y: 2.42, z: 1.3, color: '#ff8a4a', r: 1 }] : []), ...(lv > 1 ? [-2.62, 2.62].map((x) => ({ x, y: 5.12, z: 1.35, color: '#ff8a4a', r: 0.9 })) : [])] : []),
   movers: (lv) => [...(lv > 1 ? [{ // 一排鸟笼，风一吹一起晃
-    key: 'cages', at: [0, 5.48, 1.35], make: (k) => { for (const x of [-1.76, 0, 1.76]) k.at({ x, y: -0.12 }, () => { k.add(cyl(0.01, 0.01, 0.18, 4, 0), INK, 'satin', { y: 0.03, ao: 0 }); k.add(cyl(0.19, 0.19, 0.04, 12, 0), '#a8703a', 'polished', { y: -0.52 }); for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; k.add(tube([[Math.cos(a) * 0.18, -0.52, Math.sin(a) * 0.18], [Math.cos(a) * 0.18, -0.2, Math.sin(a) * 0.18], [Math.cos(a) * 0.1, -0.08, Math.sin(a) * 0.1], [0, -0.05, 0]], 0.007, 5, 3), '#d9a860', 'polished', { ao: 0 }); } k.add(cyl(0.012, 0.012, 0.34, 4, 0), '#8a5232', 'wood', { y: -0.36, rz: H, ao: 0 }); k.add(lathe([[0, -0.07], [0.05, -0.04], [0.055, 0.02], [0.035, 0.07], [0, 0.09]], 8, 0), ['#ffc83a', '#5fae6b', '#4f8fe0'][(x > 0) + (x >= 0)], 'satin', { y: -0.29, ao: 0 }); }); },
+    key: 'cages', at: [0, 5.48, 1.35], make: (k) => { for (const x of [-1.76, 0, 1.76]) k.at({ x, y: -0.12 }, () => { if (into(k, 'tea_cages', { y: 0.1, s: 0.9 })) return into(k, 'tea_cages', { node: 'bird', y: -0.37, s: 0.9 }); k.add(cyl(0.01, 0.01, 0.18, 4, 0), INK, 'satin', { y: 0.03, ao: 0 }); k.add(cyl(0.19, 0.19, 0.04, 12, 0), '#a8703a', 'polished', { y: -0.52 }); for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; k.add(tube([[Math.cos(a) * 0.18, -0.52, Math.sin(a) * 0.18], [Math.cos(a) * 0.18, -0.2, Math.sin(a) * 0.18], [Math.cos(a) * 0.1, -0.08, Math.sin(a) * 0.1], [0, -0.05, 0]], 0.007, 5, 3), '#d9a860', 'polished', { ao: 0 }); } k.add(cyl(0.012, 0.012, 0.34, 4, 0), '#8a5232', 'wood', { y: -0.36, rz: H, ao: 0 }); k.add(lathe([[0, -0.07], [0.05, -0.04], [0.055, 0.02], [0.035, 0.07], [0, 0.09]], 8, 0), ['#ffc83a', '#5fae6b', '#4f8fe0'][(x > 0) + (x >= 0)], 'satin', { y: -0.29, ao: 0 }); }); },
     tick: (m, t) => { m.rotation.x = Math.sin(t * 1.3) * 0.07 + Math.sin(t * 0.47) * 0.04; } }] : []), ...(lv > 2 ? [{ relic: 'parrot', at: [1.9, 2.09, 0.52], ry: 0.2, tick: (m, t) => { const u = t % 6; m.rotation.y = 0.2 + (u < 0.8 ? Math.sin((u / 0.8) * Math.PI) * 0.5 : 0); } }] : [])],
 };

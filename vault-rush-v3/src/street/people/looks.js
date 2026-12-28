@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { makeRng } from '../../core/util.js';
 import { hold } from './props.js';
 import { person } from './model.js';
+import { carry, lipsOf } from './sewn.js';
 
 const SKIN = ['#f6caa4', '#e3a676', '#c98a5c', '#f0bd94', '#b87a50'], W = '#fff6e2', K = '#2a1d1a', GREY = '#c8c4cc';
 /**
@@ -60,12 +61,12 @@ const rows = new Map();
 export function rowOf(key) {
   const { look, up } = parse(key), id = look + (up ? '+3' : ''); let r = rows.get(id); if (r) return r;
   if (STOCK[look] || look === 'parrot') { const kind = STOCK[look]?.[0] || 'civ', q = KINDS[kind]; r = { stock: STOCK[look], scale: look === 'parrot' ? .42 : q.scale, bulk: q.bulk, tail: true, ghost: look === 'parrot' }; }
-  else if (LOOKS[look]) { r = { ...LOOKS[look] }; if (up && r.up) r = { ...r, ...r.up }; }
+  else if (LOOKS[look]) { r = { ...LOOKS[look], id: look, lv3: up > 0 }; if (up && r.up) r = { ...r, ...r.up }; }
   else { const [, kind, seed = '1', extra] = look.split(':'), rng = makeRng(+seed * 7919 + 13), base = PUBLIC[kind]; if (!base) throw new Error('没有这种人：' + look); r = { ...pickAll(base, rng), skin: SKIN[+seed % SKIN.length] }; const x = DRESS[extra]; if (x) { r = { ...r, ...x, legs: { ...r.legs, ...x.legs } }; if (extra === 'dance' || extra === 'lion') r.skirt = null; } const s = 1 + (rng() - .5) * .07; r.scale *= s; }
   rows.set(id, r); return r;
 }
 /** 骨头要用的几样：高矮、胖瘦、头多大、有没有真尾巴 */
-export function specOf(key) { const r = rowOf(key); return r.spec ||= { scale: r.scale, bulk: r.bulk || 1, head: r.head || 1, tail: !!r.tail, ghost: !!r.ghost }; }
+export function specOf(key) { const r = rowOf(key); return r.spec ||= { scale: r.scale, bulk: r.bulk || 1, head: r.head || 1, tail: !!r.tail, ghost: !!r.ghost, lips: lipsOf(r.id) }; }
 
 // ---------------------------------------------------------------- 建模与缓存
 /** 远处用的细分：约 1.2k 面一个人 */
@@ -74,8 +75,8 @@ let gear = null; const raw = new Map(), geos = new Map(), KEEP = 24, KEEP_RAW = 
 /** 主角穿成什么样：跟着底子等级走。换了装要叫一次 */
 export function dressPlayer(levels) { const k = JSON.stringify(levels || {}); if (gear?.k === k) return false; gear = { k, levels }; for (const m of [raw, geos]) for (const id of m.keys()) if (id.includes('player')) m.delete(id); return true; }
 function kitOf(key, q) {
-  const { held } = parse(key), row = rowOf(key), k = new Kit({ ao: .22 }); k.si = []; k.sw = []; const d = q ? LOD[q === 1 ? 1 : 2] : FAR;
-  if (row.ghost) return k; if (!row.stock) withDetail(d, () => person(k, row)); if (held) withDetail(d, () => hold(k, held, specOf(key), key)); return k;
+  const { held, look } = parse(key), row = rowOf(key), k = new Kit({ ao: .22 }); k.si = []; k.sw = []; const d = q ? LOD[q === 1 ? 1 : 2] : FAR;
+  if (row.ghost) return k; if (!row.stock) withDetail(d, () => person(k, row)); if (held) withDetail(d, () => hold(k, held, specOf(key), look)); else if (row.id) withDetail(d, () => carry(k, row)); return k;
 }
 const pack = (k) => ({ pos: new F(k.pos), nor: new F(k.nor), col: new F(k.col), pbr: new F(k.pbr), si: new Uint16Array(k.si), sw: new F(k.sw), idx: new Uint32Array(k.idx) });
 /** 现成角色的顶点：主角按装备拼，伙计按种类拿。主角专用的那几块骨头并到胸口、胯上，嘴和地也不借给它们 */

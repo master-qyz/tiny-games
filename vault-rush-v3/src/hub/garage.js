@@ -96,6 +96,8 @@ export class Garage {
   react(id, lv, isVan) {
     const tab = isVan ? 'van' : 'gear'; if (tab !== this.tab) this.focus(tab); (isVan ? this.vanShow : this.gearShow).react(id, lv, lv); this.rig.kick(isVan ? 0.015 : 0.03); this.sync(this.d);
   }
+  /** 学会一样技能：猫转过来比划一下，头上冒星星，铭牌上念名字 */
+  cheer(name, note) { if (this.tab !== 'gear') this.focus('gear'); this.gearShow.learn(name, note); this.rig.kick(.02); }
   /** 照着存档摆：只动变了的 */
   sync(d, now = false) {
     this.d = d; const at = { d }; [this.cash.to, this.gold.to] = pileCount(d.cash);

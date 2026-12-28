@@ -5,6 +5,7 @@ import { key, keyText } from '../core/keys.js';
 import { haptics } from '../core/haptics.js';
 import { isDesk, quit, setWindow, shareFile } from '../core/platform.js';
 import { prefs, setPref } from '../core/prefs.js';
+import { METHODS, METHOD_ORDER } from '../data/loot.js';
 import { LOSS } from '../data/tune/eco.js';
 import { stats } from '../game/stats.js';
 import { L, Z, LANG, setLang } from '../i18n.js';
@@ -122,6 +123,8 @@ const KEYS = {
   escape: [['move', L('转向、加速、刹车', 'Steer, speed up, brake')], ['nitro', L('氮气，擦着车过去会回充', 'Nitro. Close calls refill it')], ['action', L('撒钱，挡住身后的警车', 'Throw cash at the cars behind')], ['tool', L('用道具', 'Use your gadget')], ['look', L('左右看，往回扳看车后', 'Look around, pull back to look behind')]],
 };
 const table = (ctx, scene) => h('dl.keys', KEYS[scene].filter(([k]) => keyText(k) && (k !== 'tool' || scene === 'heist' || ctx.game.cur?.mods?.has('tool'))).flatMap(([k, t]) => [h('dt', ctx.input.touch ? h('b', keyText(k)) : key(k, { mouse: true })), h('dd', t)]));
+/** 银行里忘了哪样怎么搬，停下来翻一眼 */
+const howto = () => [h('h3', L('八种搬法', 'Eight ways to haul')), h('ul.how', METHOD_ORDER.map((m) => h('li', icon(m), h('span', h('b', METHODS[m].name), METHODS[m].desc))))];
 /** 退出这一单的后果。同一副牌退过一次以上，留多少按结算同一条算 */
 function cost(ctx) {
   const run = ctx.game.cur?.run, d = ctx.state.d; if (run?.plan?.act) return L('这一幕从头来。', 'This act starts over.');
@@ -132,7 +135,7 @@ function cost(ctx) {
 /** 暂停页。返回关闭函数；Esc、Menu 由主循环处理，这里不重复监听。B = 继续。不出现任何倒计时 */
 export function openPause(ctx, { onresume, onquit }) {
   const { ui, audio, input, game } = ctx, scene = game.name === 'escape' ? 'escape' : 'heist', box = h('div'); audio.play('open');
-  const gone = input.gone; input.gone = false; const draw = () => fill(box, gone && !input.pad.on ? h('p.p-warn', icon('siren'), L('手柄断开了', 'Controller disconnected')) : null, table(ctx, scene));
+  const gone = input.gone; input.gone = false; const draw = () => fill(box, gone && !input.pad.on ? h('p.p-warn', icon('siren'), L('手柄断开了', 'Controller disconnected')) : null, table(ctx, scene), scene === 'heist' ? howto() : null);
   const over = () => { input.watch.delete(draw); audio.play('close'); }, resume = () => { over(); onresume(); };
   draw(); input.watch.add(draw);
   const shut = ui.modal({

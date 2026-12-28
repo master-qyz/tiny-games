@@ -63,7 +63,7 @@ export const FOLK = {
     ['tier=1', '地扫干净，人会回来。', 'Sweep the street. They\'ll come back.'],
     ['last.quiet', '没动静，像我走路。', 'Not a sound. You walk like me.'],
     ['last.busted', '没事，衣服能洗。', 'No harm done. Clothes wash.'],
-    ['lv.laundry>=2', '第六格，给你留的。', 'Pocket six. Saved it for you.'],
+    ['lv.laundry>=2', '失手了？我替你留了些。', 'Caught? I saved some for you.'],
     ['!relic.fish', '圆窗空着，像少只眼。', 'Empty porthole. Looks like a missing eye.'],
     ['relic.fish', '鱼看洗衣，我看鱼。', 'Fish watch the laundry. I watch the fish.'],
   ] },

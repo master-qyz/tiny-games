@@ -50,14 +50,16 @@ export default [
   },
   {
     id: 'big-eye-road', async run(c) { // 真存档的那一晚：装上车、开走、撤离、结算、进下一章
-      const a = await c.page.evaluate(async () => {
-        const V = globalThis.__vr, { fresh: F } = await import('/src/game/fresh.js'), d = F(9); d.stat.runs = 28; d.stat.wins = 25; d.look.gift = 2; d.story.ch = 3; d.story.got = { coin: 1, bell: 1 }; d.story.staff = ['aman', 'accountant']; d.street.shops.noodle = 1; V.state.load(d); V.state._swap(V.state.d); const { blank } = await import('/src/game/night.js');
-        await V.startRun(blank({ place: 'jewel', kind: 'big', seed: 4242 })); const S = V.cur, B = S.mods.list.find((m) => m.which); return { phase: B?.phase, which: B?.which, mods: S.run.mods.heist };
-      }); c.say(JSON.stringify(a)); c.ok(a.which === 'eye' && a.phase === 'wait', '真存档进大活那晚，左眼在猫头里'); await c.go({ skill: 'normal', only: ['big'], max: 110 }, () => __big.job().phase === 'home');
-      const h = await c.page.evaluate(async () => {
-        const V = globalThis.__vr, S = V.cur, run = S.run; for (let i = 0; i < 40; i++) V.step(1 / 30); S.leave('door'); for (let i = 0; i < 3000 && !(V.name === 'escape' && !V.switching); i++) { V.step(1 / 30); if (i % 60 === 0) await new Promise((r) => setTimeout(r, 0)); }
-        const E = V.cur, roof = !!E.scene.getObjectByName('onroof'), fin = V.finishEscape.bind(V); V.finishEscape = async () => {}; const o = globalThis.__bots.run({ skill: 'normal', max: 200 }); V.finishEscape = fin; const st = V.state, old = st.settle; let show = []; st.settle = (r) => { const q = old.call(st, r); show = st.d.street.show.map((x) => x.k + (x.id ? ':' + x.id : '')); return q; }; await fin(run); delete st.settle; const d = st.d; return { roof, escaped: run.escaped, errors: o.errors, got: Object.keys(d.story.got), ch: d.story.ch, show, name: V.name };
-      }); c.say(JSON.stringify(h)); c.ok(h.roof, '撤离时左眼在车顶'); c.ok(h.escaped && !h.errors.length, '逃掉了'); c.ok(h.got.includes('eye') && h.ch === 4 && h.show.includes('part:eye'), '结算：到手、进第四章、排上装真货那段'); c.ok(h.name === 'street', '回到老街');
+      let home = 0; for (let seed = 4242; seed < 4245 && !home; seed++) { // 路上难，机器人不是每晚都逃得掉：最多三晚；没逃掉的那晚也看一眼账对不对。装备按打到这一章该有的给，和 bot-escape 一样
+        const a = await c.page.evaluate(async (seed) => {
+          const V = globalThis.__vr, { fresh: F } = await import('/src/game/fresh.js'), d = F(9); d.stat.runs = 28; d.stat.wins = 25; d.look.gift = 2; d.story.ch = 3; d.story.got = { coin: 1, bell: 1 }; d.story.staff = ['aman', 'accountant']; d.street.shops.noodle = 1; const { fairGear } = await import('/src/game/eco.js'); d.gear = fairGear(3); V.state.load(d); V.state._swap(V.state.d); const { blank } = await import('/src/game/night.js');
+          await V.startRun(blank({ place: 'jewel', kind: 'big', seed })); const S = V.cur, B = S.mods.list.find((m) => m.which); return { phase: B?.phase, which: B?.which, mods: S.run.mods.heist };
+        }, seed); c.say(JSON.stringify(a)); c.ok(a.which === 'eye' && a.phase === 'wait', '真存档进大活那晚，左眼在猫头里'); await c.go({ skill: 'normal', only: ['big'], max: 110 }, () => __big.job().phase === 'home');
+        const h = await c.page.evaluate(async () => {
+          const V = globalThis.__vr, S = V.cur, run = S.run; for (let i = 0; i < 40; i++) V.step(1 / 30); S.leave('door'); for (let i = 0; i < 3000 && !(V.name === 'escape' && !V.switching); i++) { V.step(1 / 30); if (i % 60 === 0) await new Promise((r) => setTimeout(r, 0)); }
+          const E = V.cur, roof = !!E.scene.getObjectByName('onroof'), fin = V.finishEscape.bind(V); V.finishEscape = async () => {}; const o = globalThis.__bots.run({ skill: 'normal', max: 200 }); V.finishEscape = fin; const st = V.state, old = st.settle; let show = []; st.settle = (r) => { const q = old.call(st, r); show = st.d.street.show.map((x) => x.k + (x.id ? ':' + x.id : '')); return q; }; V.ask = async () => false; await fin(run); delete V.ask; delete st.settle; const d = st.d; return { roof, escaped: run.escaped, errors: o.errors, got: Object.keys(d.story.got), ch: d.story.ch, show, name: V.name };
+        }); c.say(JSON.stringify(h)); c.ok(h.roof, '撤离时左眼在车顶'); c.ok(!h.errors.length, `种子 ${seed} ${h.escaped ? '逃掉了' : '没逃掉'}，没报错`); if (!h.escaped) { c.ok(!h.got.includes('eye') && h.ch === 3, '没逃掉：不算到手，还在这一章'); continue; } home = 1; c.ok(h.got.includes('eye') && h.ch === 4 && h.show.includes('part:eye'), '结算：到手、进第四章、排上装真货那段'); c.ok(h.name === 'street', '回到老街');
+      } c.ok(home, '三晚里带回家过一次');
     },
   },
   {

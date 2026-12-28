@@ -89,6 +89,11 @@ export class GearShow {
     g.audio.play('whoosh', { vol: 0.5 });
     if (up) { rankBanner(g, this.rk.name, T('全身换新', 'New outfit, new title'), 2300, true); g.audio.play('levelup'); }
   }
+  /** 学会一样技能：没有零件可装，转到正面比划一下。连着学就换着比划 */
+  learn(name, note) {
+    const p = this.walker.root.position; this.calm(); this.want = .15; this.hold = 2.2; this.zoom = [1.12, FULL_H * .86]; this.aim(false, 5); this.walker.act = 'none'; this.walker.actT = 0; this.pose = ((this.pose ?? -1) + 1) % 3; this.try = { act: ['flex', 'proud', 'fists'][this.pose], secs: 1.4, at: .16 };
+    this.news(name, note, false, 2.1); this.g.fx.emit('star', _v.set(p.x, 1.9, p.z), 14, { speed: 2.4, up: 2.4, size: .13 });
+  }
   /** 装稳的那一下 */
   land(p) {
     const g = this.g, r = this.walker.root, main = p === this.main; if (!main && !this.up) return;

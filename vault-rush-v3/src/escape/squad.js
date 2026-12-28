@@ -8,13 +8,13 @@ import { clamp, damp } from '../core/util.js';
 import { L } from '../i18n.js';
 import { SQUAD as K } from '../data/tune.js';
 
-const NEED = { squeeze: 1, relay: 2, pincer: 2, cage: 3 }, W = { squeeze: 0.8, relay: 1.2, pincer: 1.3, cage: 1.6 };
+const NEED = { squeeze: 1, relay: 2, pincer: 2, cage: 3 }, W = { squeeze: 0.7, relay: 1.6, pincer: 1.3, cage: 2.2 };
 const SAY = { relay: L('轮流撞你', 'Taking Turns!'), pincer: L('前后夹击', 'Pincer!'), squeeze: L('贴边挤你，往它那边顶', 'Squeeze! Steer into it'), cage: L('三面包夹', 'Boxing You In!') };
 const OPEN = { traffic: 1, chase: 1, heli: 1, rush: 1, start: 1, market: 0, finale: 1 }; // 哪些路段地方够大；窄道里只许前后夹
 const _aim = { aim: 1, phase: 0 };
 
 export class Squad {
-  constructor(g) { this.g = g; this.kind = null; this.last = null; this.cool = K.first; this.t = 0; this.go = 0; this.crew = []; this.n = {}; this.rage = false; this.fx = 0; }
+  constructor(g) { this.g = g; this.kind = null; this.last = null; this.cool = K.first; this.t = 0; this.go = 0; this.crew = []; this.n = {}; this.rage = false; this.fx = 0; this.held = 0; }
   /** 眼下能派的：在身边、没打滑、没任务 */
   _free() { const g = this.g, v = g.van, out = (this._o ||= []); out.length = 0; for (const p of g.police.list) if (!p.duty && p.slip <= 0 && p.mode !== 'wreck' && p.mode !== 'parked' && p.mode !== 'join' && p.mode !== 'halt' && p.mode !== 'ram' && p.mode !== 'wind' && Math.abs(p.s - v.s) < 20) out.push(p); return out; }
   get idle() { return !this.g.over && !this.g.rookie && !this.g.noSpawn && this.g.fin.leash(_aim) === null; }
@@ -22,7 +22,7 @@ export class Squad {
   /** 摆开阵势。kind 不给就挑一招；人手不够、地方不够返回 false */
   start(kind = null) {
     const g = this.g, v = g.van; if (this.kind || !this.idle) return false; const free = this._free(), type = g.plan.at(v.s).type, w = g.track.half(v.s), wide = w - Math.abs(v.x) > 3.2 && w > 5.4, h = g.heat;
-    if (!kind) { let best = 0; for (const k in NEED) { if (k === this.last || free.length < NEED[k] || (k !== 'pincer' && !OPEN[type]) || (k === 'relay' && !wide) || (k === 'cage' && (h < 0.3 || !wide))) continue; const x = (g.rng() + 0.25) * W[k] / (1 + (this.n[k] || 0)); if (x > best) { best = x; kind = k; } } }
+    if (!kind) { let best = 0; for (const k in NEED) { if (k === this.last || free.length < NEED[k] || (k !== 'pincer' && !OPEN[type]) || (k === 'relay' && !wide) || (k === 'cage' && (h < 0.15 || !wide))) continue; const x = (g.rng() + 0.25) * W[k] / (1 + (this.n[k] || 0)); if (x > best) { best = x; kind = k; } } }
     if (!kind || free.length < NEED[kind]) return false;
     free.sort((a, b) => Math.abs(a.s - v.s) - Math.abs(b.s - v.s)); const [a, b, c] = free; this.kind = this.last = kind; this.n[kind] = (this.n[kind] || 0) + 1; this.t = this.go = 0; this.step = 0; this.fx = v.x; this.crew = [];
     if (kind === 'squeeze') this._post(a, 'side', Math.abs(v.x) > 0.8 ? -Math.sign(v.x) : a.side || 1, 'flank');
@@ -35,26 +35,33 @@ export class Squad {
 
   update(dt) {
     const g = this.g, v = g.van; if (!this.kind) { this.cool -= dt; if (this.cool <= 0 && this.idle) { if (!this.start()) this.cool = 0.4; } return; }
-    this.t += dt; const C = this.crew; let on = 0, set = 0; for (const p of C) { if (p.gone || p.mode === 'wreck' || p.slip > 0) p.duty = null; if (p.duty) { on++; if (this._placed(p)) set++; } }
+    this.t += dt; const C = this.crew; let on = 0, set = 0, head = true; for (const p of C) { if (p.gone || p.mode === 'wreck' || p.slip > 0) p.duty = null; if (p.duty) { on++; if (this._placed(p)) set++; else if (p.duty === 'front') head = false; } }
     if (!this.idle || this.t > K.each[this.kind] + 4) return this._end();
     if (!this.go) { // 摆位置
-      if (on < NEED[this.kind]) return this._end(1.2); if (set === C.length) { this.go = 1e-3; g.warn(SAY[this.kind], 'up', 1.7); g.audio.play('siren', { vol: 0.6, rate: 1.15 }); g.beats?.mark(this.kind); if (this.kind === 'squeeze') g.hud.ram(C[0].side); } else if (this.t > 4.6) this._end(1.4); return;
+      if (on < NEED[this.kind]) return this._end(K.again); if (set === C.length || (this.t > K.late && set >= C.length - 1 && set > 0 && head)) { // 差一个没到位也动手，等齐了玩家早跑了；车头前面那辆一定得在，不然喊“夹击”看不懂
+        this.held = 0; this.go = 1e-3; g.warn(SAY[this.kind], 'up', 1.7); g.audio.play('siren', { vol: 0.6, rate: 1.15 }); g.beats?.mark(this.kind); if (this.kind === 'squeeze') g.hud.ram(C[0].side); } else if (this.t > K.wait) this._end(K.again); return;
     }
     this.go += dt; const T = this.go; g.beats?.mark(this.kind);
     if (this.kind === 'relay' || this.kind === 'cage') { // 到点就让下一辆蓄力、撞过来；撞完的自己回去排队
-      const at = this.kind === 'relay' ? [0.15, 1.65, 3.1] : [1.3, 2.9], side = C.filter((p) => p.duty === 'side'); if (this.step < at.length && T > at[this.step]) { const p = side[0]; this.step++; if (p) { p.duty = null; g.police._set(p, 'wind'); } }
+      const at = this.kind === 'relay' ? [0.15, 1.65, 3.1] : [1.3, 2.9], side = C.filter((p) => p.duty === 'side'); if (this.step < at.length && T > at[this.step]) { const p = side.find((q) => this._placed(q)) || side[0]; this.step++; if (p) { p.duty = null; g.police._set(p, 'wind'); } }
       if ((this.kind === 'relay' && !side.length) || T > 5) return this._end();
-    } else if (this.kind === 'squeeze') { const p = C[0]; if (!p.duty) return this._end(); if (Math.abs(p.s - v.s) > 5.6) { g.stunt(L('甩开了', 'Shook him off'), 0.8, p.x); return this._end(); } if (T > 2.9) return this._end(); }
+    } else if (this.kind === 'squeeze') { const p = C[0]; if (!p.duty) return this._end(); if (Math.abs(p.s - v.s) > 6.2) { g.stunt(L('甩开了', 'Shook him off'), 0.8, p.x); return this._end(); } if (T > 2.9) return this._end(); }
     else if (on < 2 || T > 4.2) return this._end();
   }
-  _placed(p) { const v = this.g.van, d = p.s - v.s; return p.duty === 'side' ? Math.abs(d) < 3.2 && (p.x - v.x) * p.side > 1.4 && (p.x - v.x) * p.side < 4.6 : p.duty === 'front' ? d > 7 && d < 20 && Math.abs(p.x - v.x) < 3.6 : d < -4 && d > -13 && Math.abs(p.x - v.x) < 3; }
+  _placed(p) { const v = this.g.van, d = p.s - v.s; return p.duty === 'side' ? Math.abs(d) < 3.2 && (p.x - v.x) * p.side > 1.4 && (p.x - v.x) * p.side < 4.6 : p.duty === 'front' ? d > 5 && d < 24 && Math.abs(p.x - v.x) < 4.4 : d < -4 && d > -17 && Math.abs(p.x - v.x) < 4; }
+  /** 贴边挤的时候车身碰上了：不散，接着压。hold = 玩家正往它那边打方向，顶够两下它就让开。返回这一下算几成伤 */
+  rub(p, hold) {
+    const g = this.g; if (!hold) return K.rub; if (++this.held < 2) return 0; g.stunt(L('顶住了', 'Held it'), 1, p.x); g.police._damage(p, 1, p.side, ''); this._end(); return 0;
+  }
+  /** 正压着往路边推 */
+  get pressing() { return this.kind === 'squeeze' && this.go > K.tell; }
 
   /** 有任务的警车这一帧往哪开。真 = 归我管，police.js 不再另想 */
   think(p, dt) {
     if (!p.duty || !this.kind) return false; const g = this.g, v = g.van, side = v.hw + p.hw, T = this.go;
     if (p.duty === 'side') {
       const out = (p.x - v.x) * p.side > side + 0.12 || p.s > v.s + 3; p.ts = v.s + (out ? 0.4 : -v.hl - v.tail - p.hl - 1.2); p.tx = v.x + p.side * (side + (this.kind === 'cage' && T ? 0.5 : 1.15)); p.t = 0;
-      if (this.kind === 'squeeze' && T) { // 压上来往路边推：横着的劲不大，打满方向顶得住
+      if (this.kind === 'squeeze' && T > K.tell) { // 压上来往路边推：横着的劲不大，打满方向顶得住
         p.flash = 0.2; const d = (p.x - v.x) * p.side - side; p.tx = p.x + clamp(v.x + p.side * (side - 0.1) - p.x, -1.1, 1.1); p.ts = v.s + 0.3; if (d < 0.4 && Math.abs(p.s - v.s) < 3.8 && !v.air && !v.boosting) v.vx -= p.side * K.push * dt;
       }
     } else if (p.duty === 'front') { // 插到前面：先在旁边超过去，再并进来；开打以后隔一会儿点一脚刹车

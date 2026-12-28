@@ -56,7 +56,7 @@ export class Dresser {
     if (key === 'market') for (let i = 0; i < 3; i++) P.def('stall' + i, () => SP.stall(i), 40, { thin: 0.03 });
     if (key === 'market') P.def('line', () => SP.lanternLine(W + 8), 14, { cast: false }).def('wash', () => SP.lanternLine(W + 2, '#ff4f6a'), 10, { cast: false }).def('gate', () => SP.archGate(W + 3, L('不夜街', 'ALL NIGHT')), 4);
     if (this.R.edge === 'street') P.def('curb0', SP.bin, 30, { cast: false }).def('curb1', SP.hydrant, 30, { cast: false }).def('curb2', SP.mailbox, 30, { cast: false });
-    if (key === 'downtown') P.def('bill0', () => billboard(L('再来一单', 'ONE MORE JOB')), 8).def('bill1', () => billboard(L('保险箱大卖场', 'SAFE OUTLET')), 8);
+    if (key === 'downtown') P.def('bill0', () => billboard(), 8).def('bill1', () => billboard(L('再来一单', 'ONE MORE JOB')), 8).def('bill2', () => billboard(L('保险箱大卖场', 'SAFE OUTLET')), 8); // 头一块是自家公司的广告
     if (key === 'highway') P.def('rail', SP.guardRail, 170, { cast: false }).def('gantry0', () => SP.gantry(W + 6, [L('出城方向', 'OUT OF TOWN'), L('安全屋 2km', 'SAFEHOUSE 2 km')]), 3).def('gantry1', () => SP.gantry(W + 6, [this.bridge ? L('前方跨江大桥', 'BRIDGE AHEAD') : L('别回头', 'DO NOT LOOK BACK')]), 3).def('bill0', () => billboard(L('存钱不如搬钱', 'MOVE YOUR MONEY')), 6).def('bill1', () => billboard(L('金牌保安招聘', 'GUARDS WANTED')), 6);
     if (key === 'harbor') { for (let i = 0; i < 4; i++) P.def('cont' + i, () => container(i), 90); P.def('crane', crane, 5).def('bollard', SP.bollard, 50).def('crate', cityTier() < 2 ? SP.woodCrate : crate, 40); }
     if (key === 'canyon') P.def('rail', SP.guardRail, 170, { cast: false }).def('rock0', () => SP.boulder(0), 40).def('rock1', () => SP.boulder(1), 40).def('pylon', () => SP.pylon(this.R.half + 1), 3).def('cables', () => SP.cables(76), 6, { cast: false });
@@ -139,7 +139,7 @@ export class Dresser {
     if (!cross) for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) if (rng.chance(0.55)) { const s = s0 + 4 + i * 20 + rng.range(0, 12); put('curb' + rng.int(0, 2), s, sd * (T.half(s) + 1.75), 0.18, -sd * SIDE); } // 路缘小物：垃圾桶、消防栓、邮筒
     if (s0 - this.lastLine > (key === 'market' ? 24 : 110) && s0 > 20 && key !== 'downtown') { this.lastLine = s0; put('line', s0 + 20, 0, 0); if (key === 'market') put('line', s0 + 34, 0, 0.4); }
     if (key === 'market' && ci % 7 === 2) put('gate', s0 + 4, 0, 0);
-    if (key === 'downtown' && ci % 4 === 1) { const sd = ci & 4 ? 1 : -1; put('bill' + (ci % 8 === 1 ? 0 : 1), s0 + 32, sd * (T.half(s0) + 4), 0.2, Math.PI - sd * 0.35); }
+    if (key === 'downtown' && ci % 4 === 1) { const sd = ci & 4 ? 1 : -1; put('bill' + (ci >> 2) % 3, s0 + 32, sd * (T.half(s0) + 2.5), 0.2, Math.PI - sd * 0.6, 0.72); } // 人行道只有 4.7 米宽，原尺寸有一半埋在楼里，只看得见后半截字
   }
   _rails(s0, put, sides, off = 1.75) { for (const sd of sides) for (let s = s0 + 2; s < s0 + CHUNK; s += 4) put('rail', s, sd * (this.track.half(s) + off), 0, sd > 0 ? 0 : Math.PI); }
   _highway(s0, put, ci) {

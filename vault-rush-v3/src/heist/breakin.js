@@ -13,12 +13,12 @@ import { tr } from '../i18n.js';
 const FULL = { drive: 0.6, bang: 1.55, cut: 2.85, slap: 3.45, back: 4.12, end: 5.15 }, SHORT = { drive: -0.35, bang: 0.36, cut: 0.98, slap: 1.24, back: 1.54, end: 2.12 };
 /** 每家冲进来喊的话：[头一次, 再来] */
 const LINE = [
-  [tr('快搬公司，上门取件！', 'Movers! Here for a pickup!'), tr('老客户，又来搬家啦！', 'Regular customer! Moving day again!')],
-  [tr('打扰了！城市快搬！', "Pardon us! City Movers!"), tr('大家好，又是我们！', "Hi everyone, it's us again!")],
+  [tr('快搬公司，上门取件！', 'Quick Movers! Here for a pickup!'), tr('老客户，又来搬家啦！', 'Regular customer! Moving day again!')],
+  [tr('打扰了！快搬公司！', 'Pardon us! Quick Movers!'), tr('大家好，又是我们！', "Hi everyone, it's us again!")],
   [tr('珠宝太重？我来搬！', "Jewels too heavy? We'll carry them!"), tr('听说又上新货了？', 'Heard you got new stock?')],
   [tr('快搬公司，马上搬空！', 'Quick Movers! Empty in no time!'), tr('今天也是搬运日！', "It's moving day. Again!")],
   [tr('文物搬迁，请让一让！', 'Moving the exhibits, coming through!'), tr('闭馆啦，都让一让！', "Museum's closed! Coming through!")],
-  [tr('储备库的金条，我包了！', "I'll take all your gold bars!"), tr('搬家公司，最后一趟！', 'Movers! One last trip!')],
+  [tr('储备库的金条，我包了！', "I'll take all your gold bars!"), tr('快搬公司，最后一趟！', 'Quick Movers! One last trip!')],
 ];
 const KICK = { L: [2.3, 0.95, 0.5, 0], R: [2.3, 0.95, 0.5, 0], lean: -0.3, headX: 0.1 }, LAND = { L: [0.6, 1.1, 0.3, 0], R: [0.6, 1.1, 0.3, 0], lean: 0.36, headX: -0.2, crouch: 0.24 }, SHOUT = { L: [0.35, 0.95, 1.7, 0], R: [2.75, 0.4, 0.15, 0], lean: -0.1, headX: -0.1 };
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _p = {};

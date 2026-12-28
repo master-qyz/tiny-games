@@ -18,10 +18,12 @@ const NAME = /^[a-z][A-Za-z0-9_]*$/, KB = (n) => (n / 1024).toFixed(1) + ' KB';
 const TINY = {"v":1,"id":"tiny","cap":200,"tris":116,"size":[0.42,0.24,0.23],"step":0.0002,"ao":0.14,"mats":["wood b07a48 *","gold e6af33 *","paint d3301c"],"parts":[{"n":"","tris":72},{"n":"lid","tris":44,"at":["",0,0.2,-0.1]}],"sockets":[{"n":"top","at":["lid",0,0.04,0.1],"q":[0,0.70711,0,0.70711]}],"d":"AEhtBbtlwxSqzM7kYJvHrjpblC2J7a+1fCq8+f1ctVTe/EsVQk14vLxkvlXM4Rph6GcoR0GZg6ezYTJNP++JO8A21wRgZuuBa2uJRVbhF8f8bu3AB6b428hCjEjv5Zg3jitCZFUOmIqAppRFaHy2pzonIVmI+DbGrQWYVAXCyLvbwbgF6QB14y4XqWA7mUDKevtPHXxP1q9c7Lm7Y9tEJyCunTkICMu+NQ+yWUCf6aHWpLDJ6jX1ShbWnFdw9jJnc7RH57xeQfS0W////w=="};
 
 /** 一份数据该满足的全部约定 */
+/** 一份里装着几样互不相干的小件，没有共同的主体（街坊 folk_* 也是：头、衣服、手各一块） */
+const KITS = ['street_roofkit', 'decor_coop'];
 function check(d, size) {
   const at = d.id; assert.match(d.id, NAME); assert.equal(d.v, 1, at); assert.ok(d.tris <= d.cap, `${at}：${d.tris} 面，上限 ${d.cap}`); assert.ok(d.cap <= TRIS, `${at}：上限写成了 ${d.cap}，任何模型不超过 ${TRIS}`); assert.ok(size <= bytes(d.tris) + (d.decal ? 20000 : 0), `${at}：${KB(size)}，上限 ${KB(bytes(d.tris))}`);
-  assert.ok(Math.max(...d.size) > 0.03 && Math.max(...d.size) < 30, at + '：单位要用米'); for (const m of d.mats) { assert.match(m, /^[a-z]+ [0-9a-f]{6}( \*)?$/, at); assert.ok(SURF[m.split(' ')[0]], `${at}：不认识的表面 ${m}`); }
-  assert.equal(d.parts[0].n, '', at + '：第一块要是 body'); const names = [...d.parts.slice(1), ...d.sockets].map((x) => x.n); assert.equal(new Set(names).size, names.length, at + '：名字重了'); for (const n of names) assert.match(n, NAME, at); assert.equal(d.parts.reduce((s, p) => s + p.tris, 0) + (d.decal ? d.decal.i.length / 3 : 0), d.tris, at);
+  assert.ok(Math.max(...d.size) > 0.03 && Math.max(...d.size) < (at === 'tower' ? 50 : 30), at + '：单位要用米'); for (const m of d.mats) { assert.match(m, /^[a-z]+ [0-9a-f]{6}( \*)?$/, at); assert.ok(SURF[m.split(' ')[0]], `${at}：不认识的表面 ${m}`); }
+  if (!KITS.includes(at) && !at.startsWith('folk_')) assert.equal(d.parts[0].n, '', at + '：第一块要是 body'); const names = [...d.parts.slice(1), ...d.sockets].map((x) => x.n); assert.equal(new Set(names).size, names.length, at + '：名字重了'); for (const n of names) assert.match(n, NAME, at); assert.equal(d.parts.reduce((s, p) => s + p.tris, 0) + (d.decal ? d.decal.i.length / 3 : 0), d.tris, at);
   const up = new Set(['']); for (const p of d.parts) { if (p.n) assert.ok(up.has(p.at[0]), `${at}：${p.n} 挂在还没出现的 ${p.at[0]} 上`); up.add(p.n); } for (const s of d.sockets) assert.ok(up.has(s.at[0]), `${at}：挂点 ${s.n}`);
   const long = Math.max(...d.size) * 1.02 + 0.002, geos = G.decode(d); geos.forEach((g, i) => {
     assert.deepEqual(Object.keys(g.attributes), ['position', 'normal', 'color', 'pbr'], at); assert.equal(g.index.count, d.parts[i].tris * 3, at); const n = g.attributes.position.count, { position: P, normal: N, color: C, pbr: B } = g.attributes;

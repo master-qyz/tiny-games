@@ -1,0 +1,45 @@
+// 新解锁的大卡：店开张送的道具和伙计、开了新银行。一样一行，说清能干什么、代价是什么，按“带上它”当场装进口袋。
+// 口袋满了，按钮上直接写清要换下谁，按一下就换；不想换就“先放着”，以后在道具页随时能换。
+import { h, fill } from '../../core/util.js';
+import { L } from '../../i18n.js';
+import { SHOPS } from '../../data/street.js';
+import { CREW, ITEMS, TEXT } from '../../data/kit.js';
+import { banks } from '../../data/places.js';
+import { ready } from '../../data/ready.js';
+import { canAdd, fix, nameOf, owned, put, saveKit, sizeOf, take } from '../../game/kit.js';
+import { icon } from '../../ui/icons.js';
+import { bankImage } from '../../ui/bankart.js';
+import { hueOf, pic } from '../../ui/kit/panel.js';
+import { kick } from '../../ui/widgets.js';
+
+const mine = (d) => fix(d, d.kit.sets[d.kit.cur]), has = (k, id) => k.items.includes(id) || k.crew.includes(id) || k.seat === id;
+/** 带上 id，谁得下来：{ kit 换好的口袋, drop:[被换下来的] } | null 怎么换都放不下。规矩要求换的先换；还不够就挑最少的几样拿，一样多就拿占格最少的 */
+export function bring(d, k, id) {
+  const all = [...k.crew, ...k.items]; let best = null;
+  for (let m = 0; m < 1 << all.length; m++) {
+    const out = all.filter((_, i) => m >> i & 1); if (best && out.length > best.n) continue; const r = canAdd(d, out.reduce(take, k), id); if (!r.ok) continue;
+    const drop = [...out, ...r.drop], n = drop.length, s = drop.reduce((a, q) => a + sizeOf(q), 0); if (!best || n < best.n || (n === best.n && s < best.s)) best = { n, s, kit: put(out.reduce(take, k), id, d), drop };
+  } return best && { kit: best.kit, drop: best.drop };
+}
+/** 这次回街新开的店送了什么：[{ shop, from, to, ids:[道具、伙计] }]。只列已经做好、真的到手了的 */
+export function gifts(d, unveils = []) {
+  const o = owned(d), got = [...o.items, ...o.crew], src = (id) => (ITEMS[id] || CREW[id]).from; return unveils.filter((x) => x.k === 'shop' && SHOPS[x.id]).map((x) => ({ shop: x.id, from: x.from | 0, to: x.to, ids: got.filter((id) => { const [s, lv] = src(id); return s === x.id && lv > (x.from | 0) && lv <= x.to; }) })).filter((x) => x.ids.length);
+}
+
+/** 店里送的那张。done 关掉以后叫 */
+export function giftCard(S, g, done) {
+  const { state, audio, ui } = S, d = state.d, s = SHOPS[g.shop], rows = g.ids.map(row); let close = null;
+  function row(id) {
+    const b = h('button.btn.gold', { type: 'button', 'data-focus': 'bring-' + id, onclick: () => tap() }), el = h('div.ul-row', { 'data-item': id, style: { '--hue': hueOf(id) } }, h('span.ul-pic', pic(id)), h('div.ul-main', h('div.ul-name', h('b', nameOf(id)), h('i', id in CREW ? L('来帮忙的伙计', 'Crew member') : L(`占 ${sizeOf(id)} 格`, sizeOf(id) === 1 ? '1 slot' : `${sizeOf(id)} slots`))), h('p', TEXT[id].does), TEXT[id].cost ? h('p.ul-cost', icon('minus'), TEXT[id].cost) : null), b);
+    el.sync = () => { const k = mine(d), on = has(k, id), r = on ? null : bring(d, k, id); el.classList.toggle('on', on); b.classList.toggle('gold', !on); b.classList.toggle('ghost', on); b.disabled = !on && !r; fill(b, on ? [icon('check'), L('带上了', 'Packed')] : r?.drop.length ? h('span.two', L('带上它', 'Bring it'), h('small', L(`换下${r.drop.map(nameOf).join('、')}`, `Swaps out ${r.drop.map(nameOf).join(', ')}`))) : L('带上它', 'Bring it')); };
+    const tap = () => { const k = mine(d); if (has(k, id)) saveKit(d, take(k, id)); else { const r = bring(d, k, id); if (!r) return; saveKit(d, r.kit); audio.play('hook'); audio.play('stepdone', { delay: .1 }); kick(el, 'got'); } state.touch(); S.live.kit = JSON.parse(JSON.stringify(d.kit)); for (const x of rows) x.sync(); S.hud?.showKit(); };
+    return el;
+  }
+  for (const r of rows) r.sync(); close = ui.modal({ title: g.from ? L(`${s.name}翻新好了`, `${s.name} got better`) : L(`${s.name}开张了`, `${s.name} is open`), cls: 'unlock', body: h('div', h('p.ul-say', L('街坊送你的新家伙，带上试试', 'New toys from the neighbors. Try them out')), rows), start: () => rows[0].querySelector('.btn'), buttons: [{ text: L('好了', 'Done') }], onclose: done }); kick(ui.modals.lastChild?.firstChild, 'burst'); audio.play('unlock'); return close;
+}
+/** 开了新银行那张 */
+export function bankCard(S, ch, done) {
+  const b = banks().find((x) => x.chapter === ch); if (!b || !ready('place', b.id)) return null; const { ui, audio } = S; audio.play('unlock');
+  const shut = ui.modal({ title: L('新银行开放了', 'A new bank is open'), cls: 'unlock', onclose: done, buttons: [{ text: L('去看看', 'Show me'), focus: true, act: () => { setTimeout(() => S.open('job', { id: b.id }), 0); } }, { text: L('等会儿再说', 'Later'), kind: 'ghost' }],
+    body: h('div', h('div.ul-bank', { style: { backgroundImage: `url(${bankImage(b.id, false, 640, 300)})` } }, h('b', b.name)), h('p.ul-say', L('货更值钱，保安也更多。街上能修的也多了几处', 'Better loot, more guards. More of the street can be fixed too'))) }); kick(ui.modals.lastChild?.firstChild, 'burst'); return shut;
+}

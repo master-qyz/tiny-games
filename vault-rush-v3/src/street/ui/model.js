@@ -11,6 +11,11 @@ import { advise } from '../../game/advise.js';
 import { goal, pageOf as where } from '../../game/goal.js';
 
 export { advise, canBuy, goal, next };
+/** 顶上那条“下一步”现在写什么：平时就是主目标；升级得了技能点，先提醒去用掉（不花钱，一下就好），用完自己回到主目标 */
+export function todo(d) {
+  const g = goal(d), p = points(d); if (!p || g.id === 'first' || g.id === 'gear') return g; const a = advise(d, 'tal')[0]; if (!a?.ok) return g;
+  return { id: 'skill', text: L(`升级了，有 ${p} 点技能点可以用`, `You leveled up. ${plural(p, 'skill point')} to spend`), have: 0, need: 1, unit: 'n', go: { page: 'skill', key: a.key }, reward: a.gain, extra: true };
+}
 export const VAN = ON_VAN, CAT = GEAR_IDS.filter((id) => !ON_VAN.includes(id));
 /** 等级：{ lv, xp 这一级攒了多少, need 这一级要多少, k 0~1, points 没用的技能点 } */
 export function level(d) { const b = bar(d.xp || 0); return { lv: b.lv, xp: b.have, need: b.need, k: b.k, max: b.max, points: points(d) }; }

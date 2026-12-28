@@ -16,8 +16,8 @@ export const sizeOf = (id) => ITEMS[id]?.size ?? CREW[id]?.size ?? 0;
 /** 店开到几级、特殊地点去成过没有，都现查，存档里不记“有哪些道具” */
 const got = (save, id) => { const [from, lv] = (ITEMS[id] || CREW[id]).from; return id === 'rabbit' || (ready('kit', id) && (from in save.street.shops ? shopLv(save, from) : save.special.done[from] || 0) >= lv); };
 export const owned = (save) => ({ items: Object.keys(ITEMS).filter((id) => got(save, id)), crew: Object.keys(CREW).filter((id) => got(save, id)) });
-/** 口袋几格 3–6：储蓄银行、珠宝交易行开了各多一格，洗衣店二级再多一格 */
-export const cells = (save) => Math.min(KIT.max, KIT.cells[['savings', 'jewel'].filter((p) => placeOf(p).chapter <= save.story.ch).length] + (shopLv(save, 'laundry') >= 2 ? KIT.more : 0));
+/** 口袋几格 3–6：储蓄银行、珠宝交易行开了各多一格，车库二级再多一格 */
+export const cells = (save) => Math.min(KIT.max, KIT.cells[['savings', 'jewel'].filter((p) => placeOf(p).chapter <= save.story.ch).length] + (shopLv(save, 'garage') >= 2 ? KIT.more : 0));
 /** 占了几格。副驾驶座上那位不占 */
 export const used = (kit) => kit.items.reduce((a, id) => a + sizeOf(id), 0) + kit.crew.reduce((a, id) => a + sizeOf(id), 0);
 

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 64 像素以下用的简化版：只留红帽猫的头、一张大钞票和半只手。描边一律 28，缩到 32 像素还剩将近两像素 -->
+  <rect width="512" height="512" fill="#14504f"/>
+  <circle cx="256" cy="262" r="238" fill="#ffc23d"/>
+  <!-- 举着钱的胳膊，在头后面 -->
+  <path d="M250 580Q446 470 448 250" fill="none" stroke="#2a1d1a" stroke-width="98"/><path d="M250 580Q446 470 448 250" fill="none" stroke="#ef4a2a" stroke-width="46"/>
+  <g transform="translate(-16 62) scale(.88)">
+  <g stroke="#2a1d1a" stroke-width="30" stroke-linejoin="round" stroke-linecap="round">
+    <!-- 帽子：两只尖耳朵和头是一整块红 -->
+    <path d="M58 232 48 82Q48 60 70 72L166 134Q232 112 300 134L398 72Q420 60 418 82L408 232Q448 330 380 412 316 478 232 478T84 412Q18 330 58 232Z" fill="#ef4a2a"/>
+    <!-- 脸 -->
+    <path d="M233 226Q346 184 372 282 388 372 316 418 274 438 233 438 192 438 150 418 78 372 94 282 120 184 233 226Z" fill="#fff3d8" stroke-width="22"/>
+    <!-- 一整条白牙的坏笑，往一边咧 -->
+    <path d="M146 352Q240 372 332 338 326 402 244 406 162 404 146 352Z" fill="#fff" stroke-width="24"/>
+    <!-- 半眯的眼：平顶的半圆 -->
+    <path d="M128 276H206Q204 324 167 324T128 276ZM262 276 340 266Q344 314 306 320T262 276Z" fill="#2a1d1a" stroke-width="16"/>
+  </g>
+  <circle cx="158" cy="290" r="14" fill="#fff"/><circle cx="296" cy="286" r="14" fill="#fff"/>
+  </g>
+  <!-- 大钞票和捏着它的手 -->
+  <g transform="translate(424 96) rotate(22) scale(.86)"><path d="M-98-50Q-48-72 0-54T98-58V44Q48 70 0 54T-98 58Z" fill="#8fd08a" stroke="#2a1d1a" stroke-width="30" stroke-linejoin="round"/><circle r="27" fill="#ffc23d" stroke="#2a5a3a" stroke-width="13"/></g>
+  <path d="M400 226Q382 190 412 176 428 142 452 166 490 160 488 198 500 240 458 258 416 262 400 226Z" fill="#ffd9b0" stroke="#2a1d1a" stroke-width="24" stroke-linejoin="round"/>
+</svg>

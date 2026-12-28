@@ -24,8 +24,9 @@ const market = async ({ place, deep }) => {
 /** 打板：扛着钱袋按住抛，墙上金圈亮着、弹回车厢那条虚线画出来 */
 const bank = async ({ place }) => {
   const V = __vr; V.finishHeist = V.finishEscape = () => {}; const has = V.state.d.skill.has; V.state.d.skill.has = ['bank']; await V.debug.start({ place, ch: 4, gear: 'fair', seed: 5, plan: { cuts: false } }); V.state.d.skill.has = has; V.fast(4); const S = V.cur, P = S.player, m = S.mods.list.find((x) => x.id === 'skill/bank'), va = S.van.at, F = S.grid.distField(va.x, va.rear + 0.6, 0.42); if (!m) return;
-  for (let z = va.rear + 2; z < va.rear + 9; z += 1) for (let x = va.x - 7; x <= va.x + 7; x += 1.5) {
-    if (S.grid.floorAt(x, z) === ' ' || S.areas?.at(x, z) || !(S.grid.dist(F, x, z) < 14) || S.grid.resolve({ x, y: 0, z }, 0.45)) continue; let s = null; for (let k = 0; k < 16 && !s; k++) s = m.solve(x, z, (k / 16) * 6.283, S.run.stats.throwRange); if (!s) continue; const yaw = Math.atan2(s.x - x, s.z - z);
+  const seen = (x, z) => [0.6, 1.2, 1.8, 2.4].every((d) => !S.grid.near(x, z + d).some((q) => q.on && q.h > 1.2 && x > q.x0 - 0.3 && x < q.x1 + 0.3 && z + d > q.z0 && z + d < q.z1)); // 镜头在南边往下看：身后没有高墙挡着才看得见
+  for (const strict of [true, false]) for (let z = va.rear + 2; z < va.rear + 9; z += 1) for (let x = va.x - 7; x <= va.x + 7; x += 1.5) {
+    if (S.grid.floorAt(x, z) === ' ' || S.areas?.at(x, z) || !(S.grid.dist(F, x, z) < 14) || S.grid.resolve({ x, y: 0, z }, 0.45)) continue; let s = null; for (let k = 0; k < 16 && !s; k++) s = m.solve(x, z, (k / 16) * 6.283, S.run.stats.throwRange); if (!s || (strict && !(seen(x, z) && seen(s.from.x, s.from.z)))) continue; const yaw = Math.atan2(s.x - x, s.z - z);
     const l = S.items.drop(S.take.make('coin', { kind: 'sack', how: 'floor' }), x, 0, z, 0, 0, 0, { rest: true }); S.carry._liftSack(l); P.pos.set(x, 0, z); P.vx = P.vz = 0; V.fast(0.4); P.yaw = P.aimYaw = yaw; V.input.bot = { move: { x: 0, y: 0 }, run: false, action: false, throw: true, tool: false }; V.fast(3, () => { P.inv = 1; P.aimYaw = yaw; return !!m.got; }); if (m.got) { for (let i = 0; i < 40; i++) S.cam.update(1 / 30); V.step(1 / 60); V.step(1 / 60); V.input.bot = null; P.ch.root.visible = true; return; } V.input.bot = null; P.held = null;
   }
 };

@@ -52,7 +52,7 @@ export default class Rooms {
     for (const r of this.list) if (r.hid) for (const h of r.h) for (const { im } of h.pool?.parts || []) if (!seen.has(im)) {
       seen.add(im); const m = new THREE.InstancedMesh(im.geometry, im.material, 1); m.setMatrixAt(0, dot); if (im.instanceColor) m.setColorAt(0, new THREE.Color('#ffffff')); m.castShadow = im.userData.cast ?? im.castShadow; m.receiveShadow = im.receiveShadow; m.visible = false; g.add(m); S.warm.push(m);
     }
-    S.scene.add(g); S.rf.hide.push(g); for (const q of S.guards.list) { S.warm.push(q.ch.root); q.ch.root.traverse((m) => { if (m.isMesh) S.warm.push(m); }); } // 保安也一样：说不准翻开时谁正好在屋里
+    S.scene.add(g); S.rf.hide.push(g);
   }
   /** 盖着的屋里有什么，门外不许提示 */
   prompt(t) { if (t.rd && !OUTDOORS.has(t.kind) && this.A.under(t.x, t.z)) t.rd = 0; }

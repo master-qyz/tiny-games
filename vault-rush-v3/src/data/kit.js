@@ -17,7 +17,7 @@ export const ITEMS = {
   horn:     { col:'loud',  size:1, from:['grocer',1],  uses:'auto',   plug:1 },
   dyna:     { col:'loud',  size:1, from:['grocer',2],  uses:'tool',   plug:1, key:1 },
   cape:     { col:'risk',  size:2, from:['barber',1],  uses:'tool',   plug:1, key:1 },
-  ticker:   { col:'risk',  size:1, from:['barber',1],  uses:'auto',   plug:0 },   // 赌徒怀表。不叫 watch：LOOT 里已有 watch（名表）
+  ticker:   { col:'risk',  size:1, from:['barber',1],  uses:'auto',   plug:1 },   // 赌徒怀表。不叫 watch：LOOT 里已有 watch（名表）
   hoodie:   { col:'risk',  size:1, from:['barber',2],  uses:'auto',   plug:1 },
   paws:     { col:'hush',  size:2, from:['laundry',1], uses:'action', plug:1 },
   steth:    { col:'hush',  size:1, from:['laundry',1], uses:'action', plug:1 },

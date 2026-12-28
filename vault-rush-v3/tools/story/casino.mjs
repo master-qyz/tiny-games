@@ -62,7 +62,7 @@ export default [
   {
     id: 'casino-throw', async run(c) {
       const res = []; for (const mode of ['stand', 'run']) for (let k = 0; k < 4; k++) {
-        await c.start({ seed: 11 + k, first: false, night: 'gen', gear: { gloves: 3 } }); await c.look(HELP);
+        await c.start({ seed: 11 + k, first: false, night: 'gen', gear: { gloves: 7 } }); await c.look(HELP);
         res.push(await c.look((S, { mode, k }) => { // 站在虎正前方七米（或者从侧面横着跑），蓄力抛一袋硬币
           const C = __cas.C, P = S.player, I = __vr.input, q = C.list[[1, 5, 3, 7][k]], D = k < 2 ? 7 : 5; let sx = 0, sz = 0, best = -1; for (let a = -1.3; a <= 1.3; a += 0.05) { const y = q.a + a, x = q.mx + Math.sin(y) * D, z = q.mz + Math.cos(y) * D, ok = S.grid.los(q.fx, q.fz, x, z, 0.2, { h: 1.2 }) && S.grid.los(x, z, x + 0.01, z, 0.45) && S.grid.floorAt(x, z) && S.grid.floorAt(x, z) !== '#'; if (ok && 2 - Math.abs(a) > best) { best = 2 - Math.abs(a); sx = x; sz = z; } }
           if (best < 0) return { mode, i: q.i, skip: true }; P.pos.x = sx; P.pos.z = sz; const L = S.items.drop(S.take.make('coin', { kind: 'sack', room: null, x: sx, z: sz }), sx, 0.3, sz, 0, 0, 0, {}); for (let n = 0; n < 120 && !P.held; n++) { I.bot = { move: { x: 0, y: 0 }, action: n % 8 < 4 }; __vr.step(1 / 60); } if (!P.held) return { mode, i: q.i, skip: 'nosack' }; I.bot = null; for (let n = 0; n < 40; n++) __vr.step(1 / 60); // 等扛稳

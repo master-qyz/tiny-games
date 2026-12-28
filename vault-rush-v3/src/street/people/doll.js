@@ -13,7 +13,8 @@ class Rig {
   dispose() { this.boneTexture.dispose(); }
 }
 // detached：骨头矩阵算出来的是这个网格自己的坐标，外面的组怎么摆就跟着怎么走
-const M0 = new THREE.Matrix4(), EMPTY = new THREE.BufferGeometry();
+// 空几何也要带齐顶点属性：预编译时没有 normal，three 会编成“一面一个颜色”的版本，后来换上真几何它不重编，街上的人就全是硬棱角
+const M0 = new THREE.Matrix4(), EMPTY = new THREE.BufferGeometry(); for (const [a, n] of [['position', 3], ['normal', 3], ['color', 3], ['pbr', 3], ['skinWeight', 4]]) EMPTY.setAttribute(a, new THREE.BufferAttribute(new Float32Array(n), n)); EMPTY.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(4), 4));
 const skinned = (geo, rig, name) => { const m = new THREE.SkinnedMesh(geo, toySkin); m.bindMode = 'detached'; m.bind(rig, M0); m.name = name; m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.6); m.boundingSphere.center.y = .85; return m; };
 const shadeOn = (r, o, c, sc, g) => { const s = g.userData.shade; if (s) { g.drawRange.start = s[0]; g.drawRange.count = s[1]; } }, shadeOff = (r, o, c, sc, g) => { const s = g.userData.shade; if (s) { g.drawRange.start = 0; g.drawRange.count = s[0]; } };
 

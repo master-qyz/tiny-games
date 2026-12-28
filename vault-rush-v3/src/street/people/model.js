@@ -4,6 +4,7 @@ import { box, soft, cyl, sphere, capsule, torus, tube, deform, extrude, starPts,
 import { Loft, Ball, skin, decal, ellipse, pad } from '../../art/sculpt.js';
 import { B, HY, INK, CREAM, RED, GOLD, PI, H, wTorso, legs, arms, torsoSurf, collar, eyes, brush, mouth, humanHead } from '../../art/characterKit.js';
 import { MOUTH } from './bones.js';
+import { hatted, sewn } from './sewn.js';
 
 const hd = { bone: B.head }, h0 = { bone: B.head, ao: 0 }, T = { bone: wTorso }, T0 = { bone: wTorso, ao: 0 }, chest0 = { bone: B.chest, ao: 0 };
 const SHORT = [[.6, .035], [.602, .056], [.66, .06], [.72, .067], [.78, .066], [.84, .072], [.87, .086], [.94, .095, .098], [1, .09, .094], [1.045, .06, .066], [1.062, .022, .026], [1.064, .0005, .0005]];
@@ -33,7 +34,7 @@ const HAT = {
   peaked(k, c, o) { const C = new Ball(.325, .27, .322, { y: HY + .07 }); skin(k, C, c, 'cloth', { na: 18, nv: 6, v0: .55, v1: 1, ...hd }); k.add(cyl(.33, .4, .09, 20, .02), c, 'cloth', { y: HY + .27, rx: -.08, ...hd }); k.add(deform(soft(.36, .03, .17, .012, 2), (p) => { p.y -= p.x * p.x * .7; }), '#1f1a20', 'gloss', { y: HY + .17, z: .36, rx: .32, ...hd }); k.add(extrude(starPts(.05, .024), .02, .005), o.badge || GOLD, 'gold', { y: HY + .28, z: .39, ...h0 }); },
   boxears(k, c, o) { k.add(torus(.3, .014, 5, 18, PI), c, 'matte', { y: HY + .06, ...hd }); k.both((q, s) => q.at({ x: .19 * s, y: HY + .32, rz: -.28 * s }, () => { q.add(taper(.2, .24, .035, .02, .035, .004), c, o.gold ? 'gold' : 'matte', { ...hd, ao: .1 }); q.add(taper(.11, .13, .01, .012, .01, 0), '#e88a72', 'matte', { y: -.02, z: .021, ...h0 }); })); },
   lion(k) { k.add(torus(.31, .035, 6, 20), RED, 'satin', { y: HY + .12, rx: H, ...hd }); k.add(sphere(.05, 8, 6), GOLD, 'gold', { y: HY + .16, z: .32, ...hd }); k.add(tube([[.04, HY + .1, -.31], [.1, HY - .08, -.4], [.06, HY - .24, -.36]], .025, 8, 5), RED, 'satin', { bone: B.ear }); },
-  flower(k, c) { k.add(extrude(starPts(.09, .05, 6), .03, .01), c || '#e8508a', 'satin', { x: .22, y: HY + .2, z: .16, ry: .9, ...hd }); },
+  flower(k, c, o) { k.add(extrude(starPts(.09, .05, 6), .03, .01), c || '#e8508a', 'satin', { x: .22 * (o.out || 1), y: HY + .2 * (o.out || 1), z: .16 * (o.out || 1), ry: .9, ...hd }); },
 };
 
 // ---------------------------------------------------------------- 脸上的东西
@@ -79,17 +80,19 @@ const skirt = (k, p, o) => { const { y0 = .2, r = .25, waist = .205, folds = .04
 
 /** 拼一个人：p 是 looks.js 里的一行（已经把“三级换的小东西”并进来） */
 export function person(k, p) {
+  const G = sewn(p); if (G) p = G.row; // 有定稿的：头和衣服用模型，身子胳膊腿照旧
   const sk = p.skin, bulk = p.bulk || 1, top = p.top || {}, S = torsoSurf({ bulk, w: top.w || .44, belly: p.belly ?? .04 }), L = p.legs || {};
   legs(k, { pants: L.c || '#3b4a58', surf: 'cloth', flare: L.flare ?? .12, r: L.r || .085, bulk, shorts: L.shorts ? L.c : null, ...(L.shorts ? { pants: L.shorts === 'bare' ? sk : L.shorts } : {}), skinCol: sk, shoeOpt: L.boots ? { col: L.shoe, sole: L.shoe, trim: L.shoe, toe: L.shoe } : { col: L.shoe || '#4a3028', sole: INK, trim: INK, dress: L.dress ?? true } });
   if (L.boots) k.both((q, s) => q.add(cyl(.098, .108, .2, 12, .01), L.shoe, 'gloss', { x: .115 * s, y: .2, bone: s > 0 ? B.shinL : B.shinR }));
   if (p.skirt) skirt(k, p, p.skirt);
-  skin(k, S, top.c || CREAM, top.s || 'fabric', { na: 22, nv: 10, ...T, zones: top.hem ? [{ v: [0, S.vy(.62)], c: top.hem }] : [] });
-  const sleeve = top.sleeve === undefined ? top.c : top.sleeve, bare = sleeve === null || top.short; arms(k, bare ? { sleeve: sk, surf: 'vinyl', glove: p.glove || sk, gloveSurf: 'vinyl', bulk, short: sleeve === null ? null : sleeve || top.c, shape: SHORT, handSize: p.hands || 1 } : { sleeve: sleeve || top.c, surf: top.s || 'fabric', glove: p.glove || sk, gloveSurf: p.glove ? 'fabric' : 'vinyl', cuff: top.cuff || null, bulk, handSize: p.hands || 1, r: .076 });
+  if (!G?.bare) skin(k, S, top.c || CREAM, top.s || 'fabric', { na: 22, nv: 10, ...T, zones: top.hem ? [{ v: [0, S.vy(.62)], c: top.hem }] : [] });
+  const sleeve = top.sleeve === undefined ? top.c : top.sleeve, bare = sleeve === null || top.short; arms(k, G?.arm ? G.arm : bare ? { sleeve: sk, surf: 'vinyl', glove: p.glove || sk, gloveSurf: 'vinyl', bulk, short: sleeve === null ? null : sleeve || top.c, shape: SHORT, handSize: p.hands || 1 } : { sleeve: sleeve || top.c, surf: top.s || 'fabric', glove: p.glove || sk, gloveSurf: p.glove ? 'fabric' : 'vinyl', cuff: top.cuff || null, bulk, handSize: p.hands || 1, r: .076 });
+  if (G) return G.put(k, S);
   if (top.collar !== null) collar(k, top.collar || top.c, { r: .112, t: .034, y: 1.056 });
   for (const [id, o] of p.wear || []) { if (!WEAR[id]) throw new Error('没有这件：' + id); WEAR[id](k, S, p, o || {}); }
   const F = p.face || {}, M = humanHead(k, sk, { jaw: p.jaw ?? .12, rosy: F.rosy || null }), hc = p.hair?.c || '#2f1f1a';
   eyes(k, M, { a: .34, el: .04, rx: F.eye || .043, ry: (F.eye || .043) * 1.24, white: '#fffdf6', iris: F.iris || '#4a2f22', dome: .012, pupil: .7, lid: F.lid || null }); brush(k, M, .36, .33, .1, F.brow || .024, F.tilt ?? .06, F.bc || hc, { surf: 'fur', t: .009 });
   mouth(k, M, [[-.16, -.42], [0, -.49], [.16, -.42]], '#7a3324', .0068, .002); // 平时一道笑；说话时嘴贴在 MOUTH 骨上一张一合
   k.add(decal(M, 0, Ball.el(-.45), ellipse(.05, .042, 12), { t: .004, h: .004 }), '#5a1a18', 'satin', { bone: MOUTH, ao: 0 }); k.add(decal(M, 0, Ball.el(-.52), ellipse(.028, .014, 8), { t: .003, h: .009 }), '#e8705a', 'satin', { bone: MOUTH, ao: 0 });
-  HAIR[p.hair?.k || 'short'](k, M, hc, p.hair || {}); for (const [id, c] of F.on || []) FACE[id](k, M, c || hc); for (const [id, c, o] of p.hat || []) HAT[id](k, c, o || {});
+  const big = p.hair?.k === 'curl' && hatted(k, 'curl', hc, p.hat?.some(([x]) => x !== 'flower')); if (big) cap(k, M, hc, .24, .74); else HAIR[p.hair?.k || 'short'](k, M, hc, p.hair || {}); for (const [id, c] of F.on || []) FACE[id](k, M, c || hc); for (const [id, c, o] of p.hat || []) if (!hatted(k, id, c)) HAT[id](k, c, big ? { ...o, out: 1.32 } : o || {});
 }

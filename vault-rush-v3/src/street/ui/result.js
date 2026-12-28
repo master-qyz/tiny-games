@@ -7,6 +7,7 @@ import { boxOf } from '../../core/screen.js';
 import { watchFit } from '../../core/ui.js';
 import { L, plural } from '../../i18n.js';
 import { placeOf } from '../../data/places.js';
+import { PLAZA, SHOPS } from '../../data/street.js';
 import { LOOT } from '../../data/loot.js';
 import { bar as xpBar } from '../../game/level.js';
 import { icon } from '../../ui/icons.js';
@@ -26,6 +27,11 @@ export function lines(s) {
   for (const b of (s.bonus || []).filter((x) => x.v && x.over)) out.push({ t: say(b.label), n: 0, v: Math.round(b.v), k: 'plus', ic: PIC[b.id] || 'plus' });
   if (s.nearCash > 0) out.push({ t: L(`擦车 ${s.near || 0} 次`, plural(s.near || 0, 'near miss', 'near misses')), n: 0, v: Math.round(s.nearCash), k: 'plus', ic: 'near' });
   if (s.job?.id) out.push({ t: L(`委托：${say(s.job.text) || '街坊的'}`, `Bounty: ${say(s.job.text) || 'from a neighbor'}`), n: 0, v: s.job.ok ? Math.round(s.job.v || 0) : 0, k: s.job.ok ? 'plus' : 'note', ic: 'target' }); return out;
+}
+/** 和上一单比：多搬几样、多赚多少，后面跟着这一单新用上的东西。没进步的不提，不拿退步说事。→ { b, s } | null */
+export function better(s) {
+  if (!s?.prev || !s.ok || s.empty) return null; const n = (s.pieces | 0) - (s.prev.pieces | 0), v = Math.round((s.total || 0) - (s.prev.total || 0)), u = s.used?.[0], why = u ? L(`多亏${u.name}：${u.text}`, `Thanks to the ${u.name}: ${u.text}`) : '';
+  if (n > 0) return { b: L(`比上一单多搬了 ${n} 样`, `${plural(n, 'more thing')} than last time`), s: why || (v > 0 ? L(`多赚 ${money(v)}`, `${money(v)} more`) : '') }; if (v > 0) return { b: L(`比上一单多赚 ${money(v)}`, `${money(v)} more than last time`), s: why }; return null;
 }
 /** 抬头和一句话 */
 const headline = (s) => (s.head ? [say(s.head), L('这一件，值得记一笔', 'One for the books')] : s.empty ? [L('空手而归', 'Empty-Handed'), L('至少人没事', 'At least nobody got hurt')] : s.quit ? [L('提前收工', 'Called It'), L('东西少拿一点，人回来了', 'Less loot, all paws home')] : !s.ok ? (s.busted ? [L('栽了', 'Busted'), L('在金库里被按住了', 'Pinned down in the vault')] : [L('翻车了', 'Wrecked'), L('没能甩掉警察', "Couldn't shake the cops")])
@@ -60,7 +66,8 @@ export function mountResult(S, { snap, live = true, done, paid = () => {} }) {
   const R = lines(s).filter((r) => r.ic !== PIC.gift || r.t !== say(gift?.label)), top = R.filter((r) => !r.k).length > 2 ? R.filter((r) => !r.k).reduce((a, r) => (r.v > a.v ? r : a)) : null;
   if (!R.length) at(.2, () => row({ t: L('车厢里什么都没有', 'Nothing in the van'), n: 0, v: 0, k: '', ic: 'close' })); for (const r of R) at(r.k ? .26 : .16, () => { row(r, r === top); haul?.set(++rows / R.length); }); if (gift) at(.4, () => row({ t: say(gift.label), n: 0, v: gift.v, k: 'plus', ic: 'heart' }));
   at(.4, () => { total.hidden = false; kick(total, 'in'); scroll(); const big = clamp(Math.log10(s.total + 10) * .2, .5, 1.5); raining = s.total > 0 ? big : 0; paid(); tween(totalN, 0, s.total || 0, big, () => { raining = 0; kick(total, 'slam'); stamp(); if (s.total > 0) sfx(s.rich >= 1.6 ? 'bigwin' : 'total'); }); });
-  if (s.best && s.ok) at(1.4, () => { more.append(h('div.r-note.nach', icon('medal'), h('div', h('b', L('这儿最好的一单', 'Best run here')), h('span', p.name)))); sfx('unlock', .6); scroll(); }); if (bill.length) at(1.3, paidOut); at(bill.length || s.best ? .6 : 1.4, xp); if (s.empty) at(.5, () => { more.append(h('div.r-note.nsec', icon('tab_van'), h('div', h('b', L('空车不算一次得手', "An empty van doesn't count")), h('span', L('今晚的牌还给你留着，往车尾的黄圈里搬点东西再走', 'Same cards tonight. Load something at the yellow ring first'))))); scroll(); }); at(.35, end);
+  const up = better(s); if (up) at(1.4, () => { more.append(h('div.r-note.nup', icon(s.used?.[0]?.icon || 'plus'), h('div', h('b', up.b), up.s ? h('span', up.s) : null))); sfx('stepdone', .8); scroll(); }); if (s.folk) at(up ? .7 : 1.4, () => { const [k, id] = s.folk.split(':'), n = (k === 'shop' ? SHOPS : PLAZA)[id]?.name; if (!n) return; more.append(h('div.r-note.nfolk', icon('tab_street'), h('div', h('b', L(`街坊们凑钱动工了：${n}`, `The neighbors chipped in for ${n}`)), h('span', L('不用你掏钱，下一单回来揭幕', 'On them. It opens after your next job'))))); sfx('unlock', .6); scroll(); });
+  if (s.best && s.ok) at(up || s.folk ? .7 : 1.4, () => { more.append(h('div.r-note.nach', icon('medal'), h('div', h('b', L('这儿最好的一单', 'Best run here')), h('span', p.name)))); sfx('unlock', .6); scroll(); }); if (bill.length) at(1.3, paidOut); at(bill.length || s.best || up || s.folk ? .6 : 1.4, xp); if (s.empty) at(.5, () => { more.append(h('div.r-note.nsec', icon('tab_van'), h('div', h('b', L('空车不算一次得手', "An empty van doesn't count")), h('span', L('今晚的牌还给你留着，往车尾的黄圈里搬点东西再走', 'Same cards tonight. Load something at the yellow ring first'))))); scroll(); }); at(.35, end);
 
   /** 念完了：两条金色建议、下一步、按钮 */
   function end() {

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { box, cachedGeo, capsule, cyl, deform, extrude, rrect, sphere, starPts, torus, tube } from './kit.js';
 import { toyMat } from './materials.js';
 import { relicGeo } from './relics.js';
+import { geoOf, into } from './gpt/index.js';
 
 const PI = Math.PI, H = PI / 2, CREAM = '#f3e4c0', TEAL = '#1f7a74', RED = '#b3201c', GOLD = '#ffc23d', WOOD = '#a8713e', DWOOD = '#5a3222', INK = '#2a1d1a', ODD = '#e0752c', STEEL = '#93a4a9';
 
@@ -48,17 +49,30 @@ const TRUCK = {
 /** 车身一块的几何（缓存、共享）。part：body side leg curt wheelF wheelR */
 export const rigGeo = (kind, part) => cachedGeo(`rig_${kind}_${part}`, (k) => { k.ao = .16; TRUCK[part](k); });
 
+/** 从 GPT 的一块里挑一部分三角形另存一份（共享的原件不动）：pick(x, y, z) 看三角形中心，at 是新原点。缓存、共享 */
+const CUT = new Map();
+function cut(key, node, [ox, oy, oz], pick = () => true) {
+  if (CUT.has(key)) return CUT.get(key); const g = geoOf('rig_band', node), A = g.attributes, I = g.index.array, at = new Map(), idx = [], P = A.position, mid = (f, t) => (f(I[t]) + f(I[t + 1]) + f(I[t + 2])) / 3; for (let t = 0; t < I.length; t += 3) if (pick(mid((v) => P.getX(v), t), mid((v) => P.getY(v), t), mid((v) => P.getZ(v), t))) for (let j = 0; j < 3; j++) { const v = I[t + j]; if (!at.has(v)) at.set(v, at.size); idx.push(at.get(v)); }
+  const o = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'color', 'pbr']) { const b = A[n].array, a = new Float32Array(at.size * 3); for (const [v, i] of at) for (let j = 0; j < 3; j++) a[i * 3 + j] = b[v * 3 + j]; o.setAttribute(n, new THREE.BufferAttribute(a, 3)); } o.setIndex(idx); o.translate(-ox, -oy, -oz); o.computeBoundingSphere(); o.userData.shared = true; CUT.set(key, o); return o;
+}
+/** GPT 的演出车：台子一直平着；侧板是另做的（立着是墙，放下来垂在台口当围裙，背面红布金星）；幕布左右各切一半；轮子的几何挪回轴心 */
+function gptRig(mesh, nodes) {
+  mesh('body', cachedGeo('rig_band_gpt', (k) => { into(k, 'rig_band'); into(k, 'rig_band', { node: 'side', y: 1, z: 1 }); k.add(box(2.3, .23, .02, .005), RED, 'cloth', { x: -.5, y: 2.55, z: .637 }); for (let i = 0; i < 5; i++) k.add(extrude(starPts(.1, .044), .02, .004), GOLD, 'lit', { x: -1.36 + i * .43, y: 2.55, z: .65, ao: 0 }); }));
+  const put = (n, geo, at) => { nodes[n] = mesh(n, geo); nodes[n].position.set(...at); };
+  put('side', cachedGeo('rig_band_gpt_side', (k) => { k.add(box(3, .9, .06, .015), CREAM, 'paint', { y: .45 }); for (const y of [.05, .85]) k.add(box(3.02, .1, .075, .01), TEAL, 'paint', { y, ao: 0 }); for (const x of [-1.46, 0, 1.46]) k.add(box(.1, .8, .075, .01), TEAL, 'paint', { x, y: .45, ao: 0 }); k.add(box(2.96, .84, .012, 0), RED, 'velvet', { y: .45, z: -.04, ao: 0 }); for (let i = 0; i < 6; i++) k.add(extrude(starPts(.13, .057), .02, .004), GOLD, 'satin', { x: -1.2 + i * .48, y: .45, z: -.05, ry: PI, ao: 0 }); }), [-.56, .97, 1.15]);
+  put('curtL', cut('curtL', 'curtain', [-2.01, 0, 1.07], (x) => x < -.56), [-2.01, 2.7, .47]); put('curtR', cut('curtR', 'curtain', [.89, 0, 1.07], (x) => x >= -.56), [.89, 2.7, .47]); put('wheelF', cut('wheelF', 'wheelF', [.045, 0, 0]), [1.445, .36, 0]); put('wheelR', cut('wheelR', 'wheelR', [.135, 0, 0]), [-1.215, .36, 0]);
+}
 export function makeRig(kind = 'band') {
-  const R = RIGS[kind] || RIGS.band, root = new THREE.Group(), nodes = {}, parts = {}; root.name = 'rig_' + kind;
+  const G = !!geoOf('rig_band'), R0 = RIGS[kind] || RIGS.band, R = G ? { ...R0, parts: { ...R0.parts, cannon: [1.4, 2.25, -.2, 0, 0] } } : R0, root = new THREE.Group(), nodes = {}, parts = {}; root.name = 'rig_' + kind;
   const mesh = (name, geo) => { const m = new THREE.Mesh(geo, toyMat); m.name = name; m.castShadow = m.receiveShadow = true; root.add(m); return m; };
-  mesh('body', rigGeo('band', 'body')); for (const n in R.nodes) { nodes[n] = mesh(n, rigGeo('band', n.startsWith('curt') ? 'curt' : n)); nodes[n].position.set(...R.nodes[n]); } nodes.curtR.rotation.y = PI; nodes.leg = mesh('leg', rigGeo('band', 'leg')); nodes.side.add(nodes.leg); nodes.leg.position.set(0, 1.04, .05);
+  if (G) gptRig(mesh, nodes); else { mesh('body', rigGeo('band', 'body')); for (const n in R.nodes) { nodes[n] = mesh(n, rigGeo('band', n.startsWith('curt') ? 'curt' : n)); nodes[n].position.set(...R.nodes[n]); } nodes.curtR.rotation.y = PI; nodes.leg = mesh('leg', rigGeo('band', 'leg')); nodes.side.add(nodes.leg); nodes.leg.position.set(0, 1.04, .05); }
   for (const id of R.ids) { const m = (parts[id] = mesh(id, relicGeo(id))), [x, y, z, rx, ry] = R.parts[id]; m.position.set(x, y, z); m.rotation.set(rx, ry, 0); }
   const base = Object.fromEntries(R.ids.map((id) => [id, R.parts[id]])), rig = {
     root, parts, nodes, spec: R,
     /** 侧板：0 立着是墙，1 放平是台口。关着时锅和鹦鹉往里让一点，不然顶穿板子 */
-    open(k) { nodes.side.rotation.x = k * H; nodes.leg.rotation.x = (1 - k) * H; for (const id of ['pot', 'parrot']) parts[id].position.z = base[id][2] - (1 - k) * .22; },
+    open(k) { if (G) nodes.side.rotation.x = Math.min(k, 1.02) * PI; else { nodes.side.rotation.x = k * H; nodes.leg.rotation.x = (1 - k) * H; } for (const id of ['pot', 'parrot']) parts[id].position.z = base[id][2] - (1 - k) * .22; },
     /** 幕布：0 合着，1 拉到两边 */
-    draw(k) { nodes.curtL.scale.x = nodes.curtR.scale.x = 1 - k * .84; },
+    draw(k) { nodes.curtL.scale.x = nodes.curtR.scale.x = G ? 1.47 - k * .97 : 1 - k * .84; },
     /** 开演：t 秒数，on 在演。车跟着鼓点颠，铜锅被敲得跳，鹦鹉鞠躬，礼花筒一顿一顿，幕布轻轻晃 */
     anim(t, on = true) {
       const k = on ? 1 : 0, beat = Math.abs(Math.sin(t * PI * 1.5)); root.position.y = rig.y + k * beat * .022; parts.pot.position.y = base.pot[1] + k * Math.max(0, beat - .6) * .16; parts.pot.rotation.z = k * Math.sin(t * PI * 3) * .05;

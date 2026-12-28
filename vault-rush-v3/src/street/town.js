@@ -61,7 +61,7 @@ export class Town {
   // ---------- 搭 ----------
   _grp(id, o) { return new Grp(this.atlas, { seed: seed(id), lite: this.lite, ...o }); }
   _shop(id, { lv = 0, wreck = false, step = false }) {
-    const a = SHOP_AT[id], A = SHOP_ART[id], c = this._grp(id, { lv, wreck }); A.build(c, lv, { wreck }); if (step) { const [x, z] = inShop(id, a.step[0], a.step[1]); shrouded(c, x, z, a.step[2] - a.at[2], RELIC_SHAPE[SHOPS[id].relic]?.size || [.9, .95, .9]); }
+    const a = SHOP_AT[id], A = SHOP_ART[id], c = this._grp(id, { lv, wreck }); A.build(c, lv, { wreck, step }); if (step) { const [x, z] = inShop(id, a.step[0], a.step[1]); shrouded(c, x, z, a.step[2] - a.at[2], RELIC_SHAPE[SHOPS[id].relic]?.size || [.9, .95, .9]); }
     const ch = new Chunk(id, c, { at: a.at, glow: A.glow?.(lv), movers: A.movers?.(lv), door: a.door, size: [a.w, a.h, a.deep], lv }); ch.key = [lv, +wreck, +step].join(); return ch;
   }
   _plaza(id, { at = 0, wreck = false, skip = null }, tag = id) {

@@ -10,6 +10,7 @@ import { Kit, fromTris, box, cyl, sphere, lathe, extrude, tube, torus, horn, arc
 import { stud } from './sculpt.js';
 import { ToyMaterial } from './materials.js';
 import { CAT_CELL, catAtlas } from './catInk.js';
+import { FIT, cartOf, catBase, catStump, hasCat, partOf } from './catGpt.js';
 
 const PI = Math.PI, H = PI / 2, _c = new THREE.Color(), _v = new THREE.Vector3(), _n = new THREE.Vector3();
 export const AU = '#ffb82e', AU2 = '#ffd06a', DEEP = '#8a3606', RED = '#d92a1a', INK = '#2b1a18', KRAFT = '#dcb077';
@@ -103,8 +104,10 @@ class Cast extends Kit {
   geometry() { const g = super.geometry(); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.userData.spans = this.spans; g.userData.shared = true; return g; }
   /** 贴一格图集：四边形，正面朝 +Z */
   face(cell, w, h, surf, o = {}) { const c = CAT_CELL[cell]; return this.add(new THREE.PlaneGeometry(w, h), o.c || '#fff', surf, { ao: 0, ...o, uvs: [c.a, c.t, c.b, c.t, c.a, c.d, c.b, c.d] }); }
-  /** 圆片贴一格 */
-  disc(cell, r, seg, surf, o = {}) { const c = CAT_CELL[cell], g = new THREE.CircleGeometry(r, seg), P = g.attributes.position, u = []; for (let i = 0; i < P.count; i++) u.push(mix(c.a, c.b, 0.5 + P.getX(i) / r / 2), mix(c.d, c.t, 0.5 + P.getY(i) / r / 2)); return this.add(g, o.c || '#fff', surf, { ao: 0, ...o, uvs: u }); }
+  /** 半径 r 的圆对上一整格：给点的 (x, y)，返回图集坐标 */
+  cellUv(cell, r) { const c = CAT_CELL[cell]; return (x, y) => [mix(c.a, c.b, sat(0.5 + x / r / 2)), mix(c.d, c.t, sat(0.5 + y / r / 2))]; }
+  /** 圆片贴一格；o.crop 只取正中这么大一块 */
+  disc(cell, r, seg, surf, o = {}) { const at = this.cellUv(cell, r / (o.crop || 1)), g = new THREE.CircleGeometry(r, seg), P = g.attributes.position, u = []; for (let i = 0; i < P.count; i++) u.push(...at(P.getX(i), P.getY(i))); return this.add(g, o.c || '#fff', surf, { ao: 0, ...o, uvs: u }); }
 }
 /** 按 xy 平着投到一格图上（眼珠、剪出来的纸板）。返回 add 的前两个参数；第三个参数后面接着写 */
 const UVS = new WeakMap();
@@ -181,6 +184,8 @@ const PUT = {
   },
 };
 const _d = new THREE.Color();
+/** 用哪一份：有定稿模型就用定稿（catGpt.js），没有就用上面的初稿 */
+const put = (id) => partOf(id, W) || PUT[id];
 /** 只数怎么写都行：3 = 前三件，或者直接给一串 id */
 export const CAT_PARTS = ['coin', 'bell', 'eye', 'plaque', 'whisker', 'paw'];
 const listOf = (p) => (typeof p === 'number' ? CAT_PARTS.slice(0, p) : p.filter((x) => CAT_PARTS.includes(x)));
@@ -190,11 +195,12 @@ export const PART_FORM = {
   plaque: { size: [2, 0.9, 0.13], roof: { y: 0.05, rx: -H, rz: H } }, whisker: { size: [1.6, 0.13, 0.09], roof: { y: 0.1 } }, paw: { size: [0.78, 1.36, 0.6], roof: { y: 0.02, ry: PI } },
 };
 const partGeo = (id) => once('part:' + id, () => {
-  const rig = { bell: ['tongue'], whisker: ['tip', 'root'], paw: ['wrist'] }[id], k = new Cast(!!rig); k.span('all', () => (rig ? PUT[id](k, 1, 2) : PUT[id](k))); if (id === 'paw') k.span('cart', () => cart(k)); return k.geometry();
+  const rig = { bell: ['tongue'], whisker: ['tip', 'root'], paw: ['wrist'] }[id], k = new Cast(!!rig); k.span('all', () => (rig ? put(id)(k, 1, 2) : put(id)(k))); if (id === 'paw') k.span('cart', () => cartOf(k, W, (x, z) => wheel(k, x, z)) || cart(k)); return k.geometry();
 });
+const wheel = (k, x, z) => { k.add(cyl(0.085, 0.085, 0.07, 16, 0.014), '#3a302c', 'rubber', { x, y: 0.085, z, rz: H }); k.add(cyl(0.045, 0.045, 0.076, 12, 0.006), '#e8e0cc', 'gloss', { x, y: 0.085, z, rz: H, ao: 0 }); };
 /** 右爪那晚用的小底板车：四只轮子一块板，前头一个拴绳子的环 */
 function cart(k) {
-  k.at({ y: -0.26 }, () => { for (const [x, i] of [[-0.31, 0], [-0.105, 1], [0.105, 2], [0.31, 3]]) k.add(box(0.195, 0.07, 1.0, 0.012), i & 1 ? '#a8693a' : '#b97a46', 'wood', { x, y: 0.215 }); for (const z of [-0.36, 0.36]) { k.add(box(0.86, 0.06, 0.1, 0.01), '#7c4a2a', 'wood', { y: 0.16, z }); for (const x of [-0.36, 0.36]) { k.add(cyl(0.085, 0.085, 0.07, 16, 0.014), '#3a302c', 'rubber', { x, y: 0.085, z, rz: H }); k.add(cyl(0.045, 0.045, 0.076, 12, 0.006), '#e8e0cc', 'gloss', { x, y: 0.085, z, rz: H, ao: 0 }); } } k.add(torus(0.07, 0.018, 7, 18), '#e8a13a', 'brass', { z: 0.56, y: 0.2, rx: 0.5, ao: 0 }); for (const x of [-0.3, 0.3]) for (const z of [-0.36, 0.36]) k.add(stud(0.018), '#e8d8b0', 'metal', { x, y: 0.251, z, rx: -H, ao: 0 }); });
+  k.at({ y: -0.26 }, () => { for (const [x, i] of [[-0.31, 0], [-0.105, 1], [0.105, 2], [0.31, 3]]) k.add(box(0.195, 0.07, 1.0, 0.012), i & 1 ? '#a8693a' : '#b97a46', 'wood', { x, y: 0.215 }); for (const z of [-0.36, 0.36]) { k.add(box(0.86, 0.06, 0.1, 0.01), '#7c4a2a', 'wood', { y: 0.16, z }); for (const x of [-0.36, 0.36]) wheel(k, x, z); } k.add(torus(0.07, 0.018, 7, 18), '#e8a13a', 'brass', { z: 0.56, y: 0.2, rx: 0.5, ao: 0 }); for (const x of [-0.3, 0.3]) for (const z of [-0.36, 0.36]) k.add(stud(0.018), '#e8d8b0', 'metal', { x, y: 0.251, z, rx: -H, ao: 0 }); });
 }
 /** 开始、收住都不生硬 */
 const ease = (t) => t * t * (3 - 2 * t);
@@ -286,7 +292,7 @@ const paperGeo = () => once('paper', () => {
   k.span('hang', () => { const p = [0.87, 0.56, 0.6], q = [0.7, 0.33, 0.78]; roll(k, p, q, 0.098); k.at({ x: 0.61, y: 0.25, z: 0.895, ry: 0.15, rz: 2.35, rx: -0.12, order: 'YXZ' }, () => card(k, pawCard(0.85), 'kraft', { w: 0.3 })); wrap(p, q, 0.106, 0.82); }); // 空着手，搭在脚面上
   k.span('mitt', () => k.on(pb('arm'), () => k.on(pb('wrist'), () => { k.at({ x: -0.875, y: 1.4, z: 0.28, rz: 0.12 }, () => { card(k, pawCard(1.12), 'kraft', { w: 0.4, y: 0.12 }); for (const [x, y, r] of [[-0.16, 0.27, 0.042], [-0.055, 0.345, 0.045], [0.06, 0.345, 0.045], [0.165, 0.265, 0.042], [0, 0.12, 0.095]]) k.add(new THREE.CircleGeometry(r, 9), '#e8604c', 'matte', { x, y, z: 0.018, sy: r > 0.09 ? 0.8 : 1.15, ao: 0 }); k.add(ribbon([[-0.17, -0.085, 0.02], [0, -0.075, 0.125], [0.17, -0.085, 0.02]], 0.1, [0, 1, 0]), TAN, TAPE, { ao: 0 }); }); })));
   // 真货
-  for (const id of CAT_PARTS) k.span(id, () => { const m = PAPER_AT[id]; k.on(pb(m.b), () => k.at(m, () => (id === 'bell' ? PUT.bell(k, pb('tongue')) : id === 'paw' ? PUT.paw(k, pb('wrist')) : PUT[id](k)))); });
+  for (const id of CAT_PARTS) k.span(id, () => { const m = PAPER_AT[id]; k.on(pb(m.b), () => k.at(m, () => (id === 'bell' ? put(id)(k, pb('tongue')) : id === 'paw' ? put(id)(k, pb('wrist')) : put(id)(k)))); });
   k.span('bell', () => { // 红绳：脖子上绕一圈，前面垂下来吊着铃铛
     const y = 1.035, R = [[-0.5, y, 0.38], [-0.54, y, 0], [-0.46, y, -0.36], [0, y, -0.42], [0.46, y, -0.36], [0.55, y, 0], [0.47, y, 0.4], [0.2, y - 0.02, 0.47], [-0.12, y - 0.03, 0.5], [-0.36, y - 0.04, 0.53]]; k.add(tube(R, 0.034, 22, 5, true), RED, 'fabric', { ao: 0 }); k.add(sphere(0.055, 8, 6), RED, 'fabric', { x: -0.36, y: y - 0.04, z: 0.55, ao: 0 }); k.on(pb('bell'), () => { for (const s of [1, -1]) k.add(tube([[-0.36, 1.0, 0.56], [-0.36 + s * 0.03, 0.98, 0.68], [-0.36, 0.975, 0.75]], 0.02, 6, 5), RED, 'fabric', { ao: 0 }); }); });
   k.span('eye', () => k.on(pb('head'), () => k.add(ribbon([[0.44, 1.52, 0.44], [0.5, 1.535, 0.437], [0.535, 1.54, 0.4]].reverse(), 0.07, [0, 1, 0]), BLUE, TAPE, { ao: 0 })));
@@ -334,7 +340,9 @@ const goldHead = melt([[egg(0, 2.42, 0.04, 0.98, 0.72, 0.78)], [egg(0, 2.2, 0.5,
 /** 几何：段名 base（垫子、身子、头、右眼、右边胡须）stump（没装爪子时的断口）和六件真货的 id。k 疏密（第二幕三只猫同屏用 0.6） */
 export const goldGeo = (k0 = 1) => once('gold' + k0, () => {
   const k = new Cast(true), S = { smooth: true }, sew = (f, pts, r = 0.022, c = INK) => k.add(seam(f, pts, r, { seg: pts.length * 2, rad: 5 }), c, 'gloss', { ao: 0 });
-  k.span('base', () => {
+  const fit = hasCat(), AT = fit ? FIT.at : GOLD_AT; // 定稿的猫胖一圈，真货摆的地方跟着换
+  if (fit) k.span('base', () => { k.face('doodle', 1.3, 0.87, lamp('doodle', 0.9, 0.9), { rx: H, y: -0.004 }); catBase(k, k0, W, (b, fn) => k.on(gb(b), fn)); const w = FIT.at.whisker; k.on(gb('head'), () => k.at({ ...w, x: -w.x, ry: PI - w.ry }, () => put('whisker')(k))); });
+  else k.span('base', () => {
     k.add(lathe([[0, 0], [1.42, 0], [1.62, 0.09], [1.62, 0.2], [1.42, 0.3], [0, 0.33]], 36, 0.03, S), RED, 'velvet', { ao: 0.3 }); k.add(torus(1.61, 0.045, 5, 36), AU, GOLD, { y: 0.145, rx: H, ao: 0 }); // 坐垫
     k.face('doodle', 1.3, 0.87, lamp('doodle', 0.9, 0.9), { rx: H, y: -0.004 }); // 垫子底下那只粉笔小猫：躺倒了才看得见
     k.add(pour(goldBody, [-1.2, 0.02, -1.24], [1.7, 2.3, 1.5], 0.13 / k0), gild(goldBody), GOLD, { ao: 0 });
@@ -350,9 +358,9 @@ export const goldGeo = (k0 = 1) => once('gold' + k0, () => {
     });
     k.on(gb('arm'), () => { const f = limb([[-0.62, 1.6, 0.14, 0.27], [-0.92, 1.66, 0.34, 0.26], [-1.02, 1.86, 0.42, 0.24]]); k.add(pour(f, [-1.4, 1.2, -0.25], [-0.2, 2.25, 0.8], 0.13 / k0), gild(f), GOLD, { ao: 0 }); });
   });
-  k.span('stump', () => k.on(gb('arm'), () => k.add(new THREE.CircleGeometry(0.17, 14), '#5a2408', BLACK, { x: -1.04, y: 2.1, z: 0.43, rx: -H, ao: 0 })));
-  for (const id of CAT_PARTS) k.span(id, () => { const m = GOLD_AT[id]; k.on(gb(m.b), () => k.at(m, () => (id === 'bell' ? PUT.bell(k, gb('tongue')) : id === 'paw' ? PUT.paw(k, gb('wrist')) : PUT[id](k)))); });
-  k.span('bell', () => k.on(gb('bell'), () => k.add(torus(0.07, 0.02, 5, 12), AU2, GOLD, { y: 2.03, z: 0.83, ry: H, ao: 0 })));
+  k.span('stump', () => k.on(gb('arm'), () => fit ? catStump(k, W) : k.add(new THREE.CircleGeometry(0.17, 14), '#5a2408', BLACK, { x: -1.04, y: 2.1, z: 0.43, rx: -H, ao: 0 })));
+  for (const id of CAT_PARTS) k.span(id, () => { const m = AT[id]; k.on(gb(m.b), () => k.at(m, () => (id === 'bell' ? put(id)(k, gb('tongue')) : id === 'paw' ? put(id)(k, gb('wrist')) : put(id)(k)))); });
+  k.span('bell', () => k.on(gb('bell'), () => k.add(torus(0.07, 0.02, 5, 12), AU2, GOLD, { ...(fit ? FIT.ring : { y: 2.03, z: 0.83 }), ry: H, ao: 0 })));
   return k.geometry();
 });
 const goldShow = (list, lid = false) => ['base', ...list, ...(list.includes('paw') ? [] : ['stump']), lid ? '-open' : '-shut'];
@@ -361,6 +369,6 @@ const goldShow = (list, lid = false) => ['base', ...list, ...(list.includes('paw
  * set(n | ids) 换；blink(合上?) 两只眼一起；其余和纸箱猫一样（arm pose wave tick kick light）
  */
 export function goldCat({ parts = CAT_PARTS, k = 1 } = {}) {
-  const o = alive(stage('gold', goldGeo(k), goldShow(listOf(parts)), GOLD_BONES), { arm: 0.5, wrist: 0.7, bell: 1 }); o.body = o.bones.root; o.head = o.bones.head; let list = [];
+  const o = alive(stage('gold', goldGeo(k), goldShow(listOf(parts)), hasCat() ? FIT.bones : GOLD_BONES), { arm: 0.5, wrist: 0.7, bell: 1 }); o.body = o.bones.root; o.head = o.bones.head; let list = [];
   o.set = (m) => { list = listOf(m); o.show(goldShow(list)); return o; }; o.blink = (on) => o.show(goldShow(list, on)); Object.defineProperty(o, 'parts', { get: () => list }); o.light('eye', 0.5); return o.set(parts);
 }

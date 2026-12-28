@@ -1,5 +1,6 @@
 // 晾衣绳和鸽子屋：绳子拉在两家店之间，屋子在 from 那家屋顶，六只鸽子绕着飞。挂在半空，不占地。整块用世界坐标。
 import { SHOP_AT, SPOTS, shopPoint } from '../../data/town.js';
+import { into } from '../../art/gpt/index.js';
 import { CREAM, H, INK, LY, PI, RED, WOOD, WOOD2, box, cyl, hang, hexa, sphere, taper } from '../kit.js';
 
 const NO = { ao: 0, cast: false };
@@ -9,12 +10,13 @@ export const ends = (at) => { const S = SPOTS.line[at], A = SHOP_AT[S.from], B =
 export const coop = (at) => { const id = SPOTS.line[at].from, s = SHOP_AT[id], [x, z] = shopPoint(id, at ? .6 : -1.0, -2.1); return [x, s.h + .12, z, s.at[2] + (at ? 0 : -.5)]; };
 /** 鸽子屋（初稿）：宽 1.3 深 .9 高 1.7，原点在屋脚正中，洞朝 +Z */
 export function coopGeo(c) {
+  if (into(c, 'decor_coop', { node: 'coop', cast: true })) return;
   for (const a of [1, -1]) for (const b of [1, -1]) c.add(box(.08, .6, .08, 0), WOOD, 'satin', { x: a * .5, y: .3, z: b * .32, cast: false }); c.add(box(1.24, .78, .84, .02), '#7fb0a4', 'satin', { y: .98, d: LY.wood, cast: true }); for (const s of [1, -1]) c.add(box(1.44, .06, .72, .01), RED, 'satin', { y: 1.56, z: s * .28, rx: s * .62, cast: s > 0 });
   for (const s of [1, -1]) c.add(taper(.05, .4, .84, .05, .06, 0), '#7fb0a4', 'satin', { x: s * .59, y: 1.56, cast: false }); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { c.add(cyl(.1, .1, .03, 10, 0), INK, 'satin', { x: -.38 + i * .38, y: .82 + j * .34, z: .425, rx: H, ...NO }); c.add(box(.2, .025, .1, 0), CREAM, 'satin', { x: -.38 + i * .38, y: .7 + j * .34, z: .46, ...NO }); }
   c.add(cyl(.03, .03, 2.4, 5, 0), WOOD2, 'satin', { x: .9, y: 1.2, cast: true }); c.add(hexa([[.9, 1.9, -.01], [1.5, 2.0, .06], [.9, 1.9, .01], [1.5, 2.0, .08], [.9, 2.36, -.01], [1.42, 2.3, .1], [.9, 2.36, .01], [1.42, 2.3, .12]], 0), RED, 'cloth', NO); // 赶鸽子的旗子
 }
 /** 一只飞着的鸽子（初稿）：头朝 +Z，翼展 .66 */
-export function doveGeo(k) { k.add(sphere(.1, 9, 6), '#e6ded2', 'satin', { sz: 1.7, sy: .85 }); k.add(sphere(.055, 7, 5), '#8d97a3', 'satin', { y: .05, z: .17 }); k.add(cyl(.018, .003, .05, 4, 0), '#e8a040', 'satin', { y: .045, z: .235, rx: H }); k.add(box(.12, .015, .16, 0), '#cfc4b2', 'satin', { z: -.21 }); for (const s of [1, -1]) k.add(hexa([[0, 0, -.09], [s * .33, .05, -.13], [0, 0, .1], [s * .33, .05, -.02], [0, .015, -.09], [s * .33, .06, -.13], [0, .015, .1], [s * .33, .06, -.02]], 0), s > 0 ? '#d8cfc0' : '#dfd6c8', 'satin', { x: s * .05, y: .03 }); }
+export function doveGeo(k) { if (into(k, 'decor_coop', { node: 'dove' })) { for (const s of [1, -1]) into(k, 'decor_coop', { node: s > 0 ? 'doveWingL' : 'doveWingR', x: s * .05, y: .02, rz: s * .16 }); return; } k.add(sphere(.1, 9, 6), '#e6ded2', 'satin', { sz: 1.7, sy: .85 }); k.add(sphere(.055, 7, 5), '#8d97a3', 'satin', { y: .05, z: .17 }); k.add(cyl(.018, .003, .05, 4, 0), '#e8a040', 'satin', { y: .045, z: .235, rx: H }); k.add(box(.12, .015, .16, 0), '#cfc4b2', 'satin', { z: -.21 }); for (const s of [1, -1]) k.add(hexa([[0, 0, -.09], [s * .33, .05, -.13], [0, 0, .1], [s * .33, .05, -.02], [0, .015, -.09], [s * .33, .06, -.13], [0, .015, .1], [s * .33, .06, -.02]], 0), s > 0 ? '#d8cfc0' : '#dfd6c8', 'satin', { x: s * .05, y: .03 }); }
 export default {
   id: 'line', world: true, air: true, h: 1.4,
   build(c, at) {

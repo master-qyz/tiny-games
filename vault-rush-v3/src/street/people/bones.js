@@ -21,7 +21,7 @@ function put(i, p, px, py, pz, rx, ry, rz, sx = 1, sy = 1, sz = 1) {
   W[o + 9] = W[q] * px + W[q + 3] * py + W[q + 6] * pz + W[q + 9]; W[o + 10] = W[q + 1] * px + W[q + 4] * py + W[q + 7] * pz + W[q + 10]; W[o + 11] = W[q + 2] * px + W[q + 5] * py + W[q + 8] * pz + W[q + 11];
 }
 /** 第 i 块骨头静止时在哪：胖的人肩膀宽一点 */
-function rest(i, spec) { if (i === MOUTH) return LIPS; if (i === FLOOR && !spec.tail) return O3; const r = R0[i]; if (!ARM.has(i)) return r; R1[0] = r[0] * spec.bulk; R1[1] = r[1]; R1[2] = r[2]; return R1; }
+function rest(i, spec) { if (i === MOUTH) return spec.lips || LIPS; if (i === FLOOR && !spec.tail) return O3; const r = R0[i]; if (!ARM.has(i)) return r; R1[0] = r[0] * spec.bulk; R1[1] = r[1]; R1[2] = r[2]; return R1; }
 
 /**
  * T 姿势；g 步态 { ph 步相, sp 速度（米/秒）, t 钟, blink <0 就闭眼, talk 嘴张多大 0–1 }；at { x, y, z, yaw, s 大小 }；
@@ -45,7 +45,7 @@ export function solve(T, g, at, spec, out, off) {
   const jig = Math.sin(ph * 2 + .5) * .1 * w + T[I.hop] * .3; put(B.bag, B.chest, 0, -.08, -.15, jig * .3, 0, -s * .05 * w); put(B.ear, B.head, 0, .5, 0, -jig * .5 - run * .28 + Math.sin(t * 1.7) * .02, 0, 0);
   put(B.eyes, B.head, 0, .3, .2, 0, 0, 0, 1, g.blink < 0 || T[I.shut] > .5 ? .1 : 1, 1);
   if (spec.tail) put(B.tail, B.hips, 0, .02, -.13, -.12 * w - run * .5 + Math.sin(t * 1.3) * .05, Math.sin(t * 1.9) * .16 * idle - s * .3 * w, Math.sin(t * 2.6) * .07 * idle); else for (let k = 0; k < 12; k++) W[FLOOR * 12 + k] = W[ROOT * 12 + k];
-  const m = spec.tail ? 0 : g.talk || 0; put(MOUTH, B.head, 0, LIPS[1] - R0[B.head][1], LIPS[2], 0, 0, 0, m > .02 ? .8 + m * .2 : .001, m > .02 ? .25 + m * .75 : .001, m > .02 ? 1 : .001);
+  const m = spec.tail ? 0 : g.talk || 0, lp = spec.lips || LIPS; put(MOUTH, B.head, lp[0], lp[1] - R0[B.head][1], lp[2], 0, 0, 0, m > .02 ? .8 + m * .2 : .001, m > .02 ? .25 + m * .75 : .001, m > .02 ? 1 : .001);
   for (let i = 0; i < NB; i++) {
     const o = i * 12, q = off + i * 16, r = rest(i, spec), a = r[0], b = r[1], d = r[2];
     out[q] = W[o]; out[q + 1] = W[o + 1]; out[q + 2] = W[o + 2]; out[q + 3] = 0; out[q + 4] = W[o + 3]; out[q + 5] = W[o + 4]; out[q + 6] = W[o + 5]; out[q + 7] = 0; out[q + 8] = W[o + 6]; out[q + 9] = W[o + 7]; out[q + 10] = W[o + 8]; out[q + 11] = 0;

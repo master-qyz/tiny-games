@@ -2,21 +2,26 @@
 import { THREE, CELL, LY, box, cyl, ring, sphere, lathe, torus, quad, PI, H, INK, CREAM, RED, STEEL, WOOD2, DWOOD, LEAF, LEAF2, text, lines, win, lights, awning, shutter, nameBoard, ac, pipe, antenna, lantern, table, stool, bowl, cornice, flat, shell, derelict, worksite, L, EN } from '../kit.js';
 import { FIXED, SHOP_AT } from '../../data/town.js';
 import { into, geoOf } from '../../art/gpt/index.js';
-import { castHexa } from '../kit.js';
+import { aged, castHexa, tinted, shifted } from '../kit.js';
 
 const W = 4.8, HT = 5.7, H1 = 2.95, AT = SHOP_AT.noodle, seat = (n) => { const [x, z] = FIXED['noodle' + n].at; return [x - AT.at[0], z - AT.at[1]]; }, NO = { cast: false, ao: 0 };
 const WORDS = L(['热', '汤', '好', '面'], ['HOT', 'SOUP', 'GOOD', 'NOODLES']); // 布帘四片
 export default {
   id: 'noodle',
-  build(c, lv, { wreck } = {}) {
-    if (lv > 0 && geoOf('shop_noodle')) {
-      into(c, 'shop_noodle', { cast: false }); for (let i = 1; i <= lv; i++) into(c, 'shop_noodle', { node: 'lv' + i, cast: false });
+  build(c, lv, { wreck, step } = {}) {
+    if (geoOf('shop_noodle')) {
+      const body = () => tinted(c, 'shop_noodle', { cast: false }, [(r, g, b, q) => q > 0.8 && r > 0.4 && g < r * 0.1, '#d23b28', 0.7, LY.stucco]); lv ? body() : aged(c, body); for (let i = 1; i <= lv; i++) if (i === 1 && step) shifted(c, 'shop_noodle', 'lv1', (b) => b[2] < 0.5 && b[5] > 0.3, (v) => { v.x = -0.1 + (v.x + 0.1) * 0.76; }); /* 锅盖着蓝布搁在门口，长凳收短一截 */ else into(c, 'shop_noodle', { node: 'lv' + i, cast: false });
       const b = [[-W / 2, H1, 0], [W / 2, H1, 0], [-W / 2, H1, -5.6], [W / 2, H1, -5.6], [-W / 2, HT + .4, 0], [W / 2, HT + .4, 0], [-W / 2, HT + .4, -5.6], [W / 2, HT + .4, -5.6]]; castHexa(c, b); castHexa(c, b.map(([x, y, z]) => [x, y > H1 ? H1 : 0, z ? z : -2.6])); // 一栋楼只拿两只盒子投影
-      for (const x of [-1.5, 0, 1.5]) win(c, x, 4.45, 0.95, 1.05, { kind: lv > 1 ? lights(c) : x === 0 ? 'lit' : 'dark', shutter: '#3f8078', pot: lv > 1 ? RED : null });
+      if (!lv) { // 荒着：同一栋楼做旧，拉两扇锈卷帘门，窗黑着
+        for (const x of [-1.5, 0, 1.5]) win(c, x, 4.45, 0.95, 1.05, { kind: x ? 'dark' : 'board', shutter: '#6a7a74', z: 0.1 }); nameBoard(c, 'noodle', 3.3, 0.6, '#c5341f', '#ffeec6', { y: 3.45, z: 0.36, rz: 0.035 }, { frame: CREAM, size: 0.74, sp: 0.5 });
+        shutter(c, -1.02, 2.0, 2.92, 0.08, { col: '#9c8b72', mark: true }); shutter(c, 1.02, 2.0, 2.92, 0.08, { col: '#93846e', note: AT.note, open: 0.14 }); derelict(c, W, 1); antenna(c, 1.4, HT + 0.3, -2, 1.5); if (wreck) worksite(c, W, HT); return;
+      }
+      for (const x of [-1.5, 0, 1.5]) win(c, x, 4.45, 0.95, 1.05, { kind: lv > 1 ? lights(c) : x === 0 ? 'lit' : 'dark', shutter: '#3f8078', pot: lv > 1 ? RED : null, z: 0.1 });
+      WORDS.forEach((s, i) => c.face('norenb' + i, 0.8, 0.5, (g, w, h) => { g.fillStyle = '#fff3d8'; if (EN) { g.fillRect(0, h / 2 - 0.17, w, 0.34); text(g, s, w / 2, h / 2 + 0.015, w - 0.08, 0.27, '#c5341f'); } else { g.beginPath(); g.arc(w / 2, h / 2, 0.245, 0, 7); g.fill(); text(g, s, w / 2, h / 2 + 0.02, 0.5, 0.39, '#c5341f', { stroke: '#c5341f', sw: 0.012 }); } }, { x: -1.46 + i * 0.975, y: 2.66, z: 0.045 }, 0.3)); // 布帘上的字
       nameBoard(c, 'noodle', 3.3, 0.6, '#c5341f', '#ffeec6', { y: 3.45, z: 0.36 }, { frame: CREAM, size: 0.74, sp: 0.5 }); // 图上腰线凸出来 0.2 米，招牌挂在它前面
       lantern(c, 2.12, 2.25, 0.5, 1.05); if (lv > 1) { lantern(c, -2.12, 2.25, 0.5, 1.05); awning(c, 0, H1 + 0.16, 0.12, W - 0.3, 1.1, '#e2492c', CREAM, { drop: 0.42 }); }
       for (const n of lv > 1 ? [1, 2, 3, 4, 5, 6] : [1, 3]) { const [x, z] = seat(n); table(c, x, z, { w: 0.68, h: 0.66 }); for (const s of [1, -1]) stool(c, x + s * 0.53, z, RED, 0.42); bowl(c, x - 0.17, 0.66, z + 0.08, 1.05); if (n % 3) bowl(c, x + 0.17, 0.66, z - 0.08, 1.05, '#d84a30'); }
-      if (lv < 3) { c.add(cyl(0.3, 0.34, 0.42, 16, 0.02), STEEL, 'metal', { x: -1.62, y: 1.18, z: -0.3 }); c.add(cyl(0.31, 0.31, 0.02, 16, 0), '#f0dfb2', 'satin', { x: -1.62, y: 1.38, z: -0.3, ...NO }); antenna(c, 1.4, HT, -2, 1.5); } // 大铜锅来之前先用钢桶煮
+      if (lv < 3) { c.add(cyl(0.3, 0.34, 0.42, 16, 0.02), STEEL, 'metal', { x: -1.62, y: 1.18, z: -0.3 }); c.add(cyl(0.31, 0.31, 0.02, 16, 0), '#f0dfb2', 'satin', { x: -1.62, y: 1.38, z: -0.3, ...NO }); antenna(c, 1.4, HT, -2, 1.5); } if (wreck) worksite(c, W, HT, { half: true }); // 大铜锅来之前先用钢桶煮
       if (lv > 1) c.at({ x: 2.05, z: 1.15, ry: -0.25 }, () => { for (const s of [1, -1]) c.add(box(0.6, 0.92, 0.04, 0.01), WOOD2, 'satin', { y: 0.47, z: s * 0.13, rx: -s * 0.16 }); c.face('menu', 0.5, 0.74, (g, w, h) => { g.fillStyle = '#2f3b38'; g.fillRect(0, 0, w, h); lines(g, L(['今日', '面'], ['TODAY', 'noodles']), w / 2, h * 0.36, w - 0.06, L(0.19, 0.15), '#fff3d8', 1.15); g.strokeStyle = '#ffd98a'; g.lineWidth = 0.014; g.beginPath(); g.arc(w / 2, h * 0.7, 0.13, 0, Math.PI); g.closePath(); g.stroke(); for (const x of [-0.05, 0, 0.05]) { g.beginPath(); g.moveTo(w / 2 + x, h * 0.66); g.quadraticCurveTo(w / 2 + x + 0.03, h * 0.61, w / 2 + x, h * 0.57); g.stroke(); } }, { y: 0.49, z: 0.158, rx: -0.16 }, 0.12, 2); }); // 带字的小黑板留着初稿的
       return;
     }

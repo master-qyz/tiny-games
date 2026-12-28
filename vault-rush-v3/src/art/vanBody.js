@@ -5,6 +5,7 @@ import { Loaf, Sheet, curve, panel, bead, mount, studs, soil, splash, vnoise, he
 import { C, cell, flatDecal, topDecal, skinDecal, mergeDecals } from './vanPaint.js';
 import { stageOf } from '../data/stages.js';
 import { makeRng } from '../core/util.js';
+import { EN } from '../i18n.js';
 
 // 中低画质：小件不倒角、圆件少分段，外形不变
 export const few = (n, k, lo) => (lodKey() > 1 ? n : Math.max(lo, Math.round(n * k)));
@@ -249,7 +250,7 @@ export function decalGeo(S, Q, extra = []) {
   const a = Q.cs < 2 ? U(0.66) : 0, w = Math.min(1.78, U(Z0 + 1.02) - U(0.66)), h = w * SG, c = a + w / 2 + 0.02;
   for (const s of [1, -1]) {
     if (Q.cs < 2) out.push(skinDecal(S, s * c - w / 2, y - h / 2, s * c + w / 2, y + h / 2, 'sign'));
-    else if (Q.truck) out.push(flatDecal(s * (Q.tw + 0.012), 2.12, (0.3 + Z0 + 1.42) / 2, s * HPI, 1.7, 1.7 * SG, 'sign'), flatDecal(s * (Q.tw + 0.047), 2.0, Z0 + 0.86, s * HPI, 0.56, 0.56, 'dial'));
+    else if (Q.truck) out.push(flatDecal(s * (Q.tw + 0.012), 1.985, (0.3 + Z0 + 1.42) / 2, s * HPI, 1.7, 1.7 * SG, 'sign'), /* 再高就被顶上那圈护板切掉字头 */ flatDecal(s * (Q.tw + 0.047), 2.0, Z0 + 0.86, s * HPI, 0.56, 0.56, 'dial'));
     else out.push(flatDecal(s * 1.2335, 1.575, -0.42, s * HPI, 1.52, 1.52 * SG, 'sign'));
     if (Q.as < 5) { const d = s * U(1.26), r = rank ? 0.19 : 0.15; out.push(skinDecal(S, d - r, 0.99 - r, d + r, 0.99 + r, 'badge', { step: 0.1 })); }
     // 腰间长条：火焰从前轮拱上方往后舔，战车是警示纹，金车是卷草；装了侧甲就只留露在外面的
@@ -259,5 +260,5 @@ export function decalGeo(S, Q, extra = []) {
   if (Q.as < 4) out.push(flatDecal(0, 0.485, 2.628, 0, 0.44, 0.165, 'plate')); out.push(flatDecal(0, 0.595, Z0 - 0.054, PI, 0.42, 0.158, 'plate'), flatDecal(0, 1.72, 0.745, PI, 0.66, 0.247, 'care'));
   return mergeDecals(out);
 }
-export const doorDecalGeo = (s) => { const S = new Sheet((u, v, o) => o.set(-u, v, -0.071)), c = s * 0.46; return panel(S, rect2(c - 0.2, -0.505, c + 0.2, -0.105), { edge: 0, step: 9, uv: [c - 0.2, -0.505, c + 0.2, -0.105, cell(s > 0 ? 'kuai' : 'ban')] }); };
+export const doorDecalGeo = (s) => { const S = new Sheet((u, v, o) => o.set(-u, v, -0.071)), c = s * 0.46, w = EN ? 0.29 : 0.2; /* 英文是整个词，贴宽一点才撑满门板 */ return panel(S, rect2(c - w, -0.505, c + w, -0.105), { edge: 0, step: 9, uv: [c - w, -0.505, c + w, -0.105, cell(s > 0 ? 'kuai' : 'ban')] }); };
 export { topDecal };

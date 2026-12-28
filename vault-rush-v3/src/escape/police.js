@@ -193,7 +193,7 @@ export class Police {
   }
   /** 看路：要走的线被堵就挑一条更通的；都不通就跟着刹。返回这一步该往哪条线靠 */
   _route(p, dt, tx) {
-    if (p.blind || p.mode === 'ram' || p.mode === 'join' || (p.mode === 'wind' && p.phase > 2)) { p.room = 99; return tx; }
+    if (p.blind && !p.duty || p.mode === 'ram' || p.mode === 'join' || (p.mode === 'wind' && p.phase > 2)) { p.room = 99; return tx; }
     p.eye -= dt; if (p.eye > 0) return p.av ?? tx; p.eye = 0.09;
     const g = this.g, S = g.solid, look = 7 + p.v * 0.66, hw = p.hw + 0.3, near = p.x + clamp(tx - p.x, -2.4, 2.4), own = S.probe(p, near, hw, look, p.mode === 'flank' || p.mode === 'wind' ? VAN : -1), f = S.front; p.av = null; p.room = 99;
     if (own >= look) return tx;
@@ -224,6 +224,11 @@ export class Police {
     if (side) { // 侧向接触
       const into = -p.vx * sd, mine = van.vx * sd; // 各自朝对方的速度
       if (p.hit > 0) return S.part(van, p, H, 0, 0.45);
+      if (p.duty === 'side') { // 有任务的：摆位置时蹭一下不算数；正在贴边挤就一直压着，不会一碰就散
+        p.hit = 0.5; S.part(van, p, H, 0, 0.45); p.vx = sd * 2; if (!this.squad.pressing) { g.scuff(H, sd); return; }
+        const hold = van.steer * sd > 0.35, k = this.squad.rub(p, hold); if (hold) { p.vx = sd * 6; g.scuff(H, sd); return; }
+        const M = this._ram(p, H, sd); g.count.rams++; van.vx = -sd * 4 * M.give; g.crash({ dmg: p.K.dmg * k * M.me, loss: p.K.loss * k * M.me, shake: 0.35, at, n: H, side: sd, light: true, what: 'cop', v: into + mine, o: p }); return;
+      }
       if (mine > into + 1.2 && mine > 3.2 || van.boosting && mine > 1.5) { // 玩家主动撞回去
         p.hit = 0.45; S.part(van, p, H, 0, 0.45); const M = this._ram(p, H, sd); p.vx = sd * (7 + mine * 0.6) / p.K.mass; van.vx = -sd * 1.5 * M.give;
         g.crash({ dmg: 1.5 * M.me, loss: 0, shake: 0.4, at, n: H, side: sd, light: true, what: 'cop', v: mine + into, o: p }); g.debris(H.s, H.x, 0.9, 1, van.v);
@@ -263,7 +268,8 @@ export class Police {
   onObstacle(p, o, vn) {
     const g = this.g; if (o.def.solid) { if (vn < 7) return false; this.kill(p, Math.sign(p.x - o.x) || 1, L('警车撞路障', 'Cop hit a roadblock')); p.vs *= 0.35; return true; }
     g.obs.fling(o, p.v * 0.9, (o.x - p.x) * 3);
-    if (o.def.dmg > 5) this.kill(p, Math.sign(p.x - o.x) || 1, L('警车撞路障', 'Cop hit a roadblock')); return true;
+    if (o.def.dmg > 5 && p.duty && p.hp > 1) { this._damage(p, 1, 1, ''); p.v *= 0.85; } // 正在打配合的撞穿路障还能接着来，不然一招都摆不成
+    else if (o.def.dmg > 5) this.kill(p, Math.sign(p.x - o.x) || 1, L('警车撞路障', 'Cop hit a roadblock')); return true;
   }
   /** 警车撞民用车：小车撞翻，大车撞不动；皮实的警车能扛一次。被横穿车拦腰撞上一定翻 */
   onCar(p, c, vn, H) {

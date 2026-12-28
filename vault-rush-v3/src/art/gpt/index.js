@@ -192,10 +192,10 @@ export function model(id, { material = toyMat, cast = true, receive = true } = {
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _e = new THREE.Euler();
 /**
  * 倒进一个合并器（Kit、CityKit、街上的 Grp 都行），和别的零件并成一个网格：into(c, 'pot', { x, y, z, ry, s, node, cast })。
- * node 写 '*' 是整件一起。每种表面加一次，颜色逐点给，投影替身由 Grp 自己照样挑。返回 false 表示没有这个模型，用初稿
+ * node 写 '*' 是整件一起；geo 直接给一份几何（已经磨圆、改过形的），就不按编号找。每种表面加一次，颜色逐点给，投影替身由 Grp 自己照样挑。返回 false 表示没有这个模型，用初稿
  */
-export function into(k, id, { node = 'body', ...o } = {}) {
-  const g = node === '*' ? whole(id) : geoOf(id, node); if (!g) return false; const { position: P, normal: N, color: H, pbr: B } = g.attributes, I = g.index.array, by = new Map();
+export function into(k, id, { node = 'body', geo = null, ...o } = {}) {
+  const g = geo || (node === '*' ? whole(id) : geoOf(id, node)); if (!g) return false; const { position: P, normal: N, color: H, pbr: B } = g.attributes, I = g.index.array, by = new Map();
   for (let t = 0; t < I.length; t += 3) { const v = I[t], key = B.getX(v) + ',' + B.getY(v) + ',' + B.getZ(v); (by.get(key) || by.set(key, []).get(key)).push(I[t], I[t + 1], I[t + 2]); }
   for (const l of by.values()) {
     const at = new Map(), idx = l.map((v) => at.get(v) ?? (at.set(v, at.size), at.size - 1)), src = [...at.keys()], q = new THREE.BufferGeometry(), v0 = src[0], pick = (A) => new THREE.Float32BufferAttribute(src.flatMap((v) => [A.getX(v), A.getY(v), A.getZ(v)]), 3); q.setAttribute('position', pick(P)); q.setAttribute('normal', pick(N)); q.setIndex(idx);

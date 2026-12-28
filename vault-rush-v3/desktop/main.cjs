@@ -115,7 +115,7 @@ ipcMain.on('vr:win', (e, w) => { if (win && (w === 'full' || sized(w))) apply(w)
 ipcMain.on('vr:quit', () => win?.close()); ipcMain.on('vr:done', done);
 /** 导出存档文件：弹系统的保存框。返回存了没有 */
 ipcMain.handle('vr:file', async (e, name, text) => {
-  const file = path.basename(String(name)).replace(/[<>:"|?*]/g, '_') || 'vault-rush.json';
+  const file = path.basename(String(name)).replace(/[<>:"|?*]/g, '_') || 'flat-broke.json';
   const r = await dialog.showSaveDialog(win, { title: say('导出存档', 'Export Save'), buttonLabel: say('存在这里', 'Save Here'), defaultPath: path.join(app.getPath('documents'), file), filters: [{ name: 'JSON', extensions: ['json'] }] });
   if (r.canceled || !r.filePath) return false; try { fs.writeFileSync(r.filePath, String(text)); return true; } catch (x) { log('export', x.code || x.message); return false; }
 });

@@ -46,7 +46,7 @@ export function streetPage(U, o = {}) {
 const key = (id) => (SHOPS[id] ? 'shop:' : 'plaza:') + id;
 
 function shopRow(U, id, pick) {
-  const { state } = U, k = 'shop:' + id, s = SHOPS[id], lvl = h('span.row-lv.num'), tag = h('span.tag.best', { hidden: true }, L('推荐', 'Best buy')), pip = pips(0, 3), eff = h('div.row-effs'), gift = h('div.row-gift'), btn = priceButton((b) => { pick(id); U.buy(k, b); }, { 'data-focus': 's-' + id });
+  const { state } = U, k = 'shop:' + id, s = SHOPS[id], lvl = h('span.row-lv.num'), tag = h('span.tag.best', { hidden: true }, L('推荐', 'Best buy')), pip = pips(0, 3), eff = h('div.row-effs'), gift = h('div.row-gift'), btn = priceButton((b) => { pick(id); U.buy(k, b); }, { 'data-focus': 's-' + id }, U);
   const el = h('div.row.haspic', { 'data-item': id, onclick: (e) => { if (!e.target.closest('.pb')) { U.audio.play('tab'); pick(id); } } }, h('div.row-pic', placePic(id)), h('div.row-main', h('div.row-name', s.name, lvl, tag), h('div.row-desc', LINE[id]), eff, gift, pip), btn); let was = null;
   el.sync = () => {
     const { d } = state, n = next(d, k), r = canBuy(d, k), b = d.street.build.find((x) => x.k === 'shop' && x.id === id), full = n.full, relic = n.relic, sig = [n.lv, !!b].join();
@@ -61,7 +61,7 @@ function shopRow(U, id, pick) {
 }
 
 function plazaRow(U, id, pick, isSel) {
-  const { S, state } = U, k = 'plaza:' + id, p = PLAZA[id], tag = h('span.tag.best', { hidden: true }, L('推荐', 'Best buy')), eff = h('div.row-effs'), spots = h('div.spots', { hidden: true, role: 'radiogroup', 'aria-label': L('放哪儿', 'Where') }), btn = priceButton((b) => { if (!isSel()) pick(id); const own = state.d.street.plaza[id]; if (own) return; U.buy(k, b, at); if (!canBuy(state.d, k).ok) S.town.unpreview(); }, { 'data-focus': 'pl-' + id }); let at = 0, was = null, moved = null;
+  const { S, state } = U, k = 'plaza:' + id, p = PLAZA[id], tag = h('span.tag.best', { hidden: true }, L('推荐', 'Best buy')), eff = h('div.row-effs'), spots = h('div.spots', { hidden: true, role: 'radiogroup', 'aria-label': L('放哪儿', 'Where') }), btn = priceButton((b) => { if (!isSel()) pick(id); const own = state.d.street.plaza[id]; if (own) return; U.buy(k, b, at); if (!canBuy(state.d, k).ok) S.town.unpreview(); }, { 'data-focus': 'pl-' + id }, U); let at = 0, was = null, moved = null;
   const el = h('div.row.haspic', { 'data-item': id, onclick: (e) => { if (e.target.closest('.pb, .spots')) return; U.audio.play('tab'); pick(id); } }, h('div.row-pic', placePic(id)), h('div.row-main', h('div.row-name', p.name, tag), h('div.row-desc', WHAT[id]), eff, spots), btn);
   /** 街上先摆出来看 */
   el.look = () => { const { d } = state; if (d.street.build.some((x) => x.k === 'plaza' && x.id === id)) return; const own = d.street.plaza[id]; at = own?.at ?? at; S.town.preview(id, at); peek(); };

@@ -36,3 +36,14 @@ test('七页：名字不重、都有图标；车库的三页在名单里；一�
   assert.equal(TABS.length, 7); assert.equal(new Set(TABS.map((t) => t[1])).size, 7); assert.ok(INDOOR.every((k) => PAGES.includes(k))); for (const t of TABS) assert.ok(HAVE.has(t[2] || 'tab_' + t[0]), `${t[0]} 没有图标 ${t[2] || 'tab_' + t[0]}`);
   const d = fresh(0); assert.deepEqual([M.dots(d).gear, M.dots(d).van, M.dots(d).skill, M.dots(d).street], [0, 0, 0, 0]); d.cash = 1e9; d.stat.runs = 3; d.street.shops.noodle = 1; assert.ok(M.dots(d).gear === M.CAT.length && M.dots(d).van === M.VAN.length);
 });
+
+test('面板开着，从哪个近景切回总览都不会退进雾里', async () => {
+  const { ShellCam, widen } = await import('../src/street/ui/view.js'), { PerspectiveCamera } = await import('three'), { SHOTS } = await import('../src/data/town.js'), { readFileSync } = await import('node:fs');
+  const far = Math.min(...[...readFileSync(new URL('../src/street/light.js', import.meta.url), 'utf8').matchAll(/fog: \['#[0-9a-f]{6}', [\d.]+, ([\d.]+)/g)].map((m) => +m[1])); assert.ok(far > 40, '雾的远处没读到');
+  for (const [name, W, H, r] of [['电脑', 1280, 800, { x: 640, y: 70, w: 640, h: 730 }], ['平板横', 1180, 820, { x: 615, y: 70, w: 565, h: 750 }], ['平板竖', 820, 1180, { x: 0, y: 70, w: 820, h: 380 }], ['手机竖', 390, 844, { x: 0, y: 62, w: 390, h: 215 }], ['手机横', 844, 390, { x: 510, y: 52, w: 334, h: 338 }]]) {
+    const make = () => { const c = new ShellCam(new PerspectiveCamera(30, W / H, .5, 420)); c.still = true; return c; }, a = make(); a.frame(W, H, r); const want = a.cur.d;
+    assert.ok(want < far * .8, `${name} 总览离 ${want.toFixed(1)} 米，雾到 ${far} 米就全白了`);
+    for (const from of Object.keys(SHOTS).filter((k) => !['over', 'photo'].includes(k))) { const c = make(); c.frame(W, H, r); c.to(from, 0); c.frame(W, H, r); c.to('over', 0); assert.ok(Math.abs(c.cur.d - want) < .01, `${name} 从 ${from} 切回总览离 ${c.cur.d.toFixed(1)} 米，该是 ${want.toFixed(1)}`); assert.deepEqual(c.rect, r); }
+    const w = widen(r, W, H); assert.ok(Math.abs(w.x + w.w / 2 - r.x - r.w / 2) < .01 && Math.abs(w.y + w.h / 2 - r.y - r.h / 2) < .01, '放宽了中心也不能挪');
+  }
+});

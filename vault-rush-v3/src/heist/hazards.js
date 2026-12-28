@@ -38,7 +38,7 @@ function cast(grid, x, z, dx, dz, max) {
 
 export class Hazards {
   constructor(S) {
-    this.S = S; this.cams = []; this.lasers = []; this.seen = 0; this.on = true; this.flashes = (S.run.kit?.tool ?? 'flash') === 'flash' ? KIT.flash.n : 0; this.bangs = [];
+    this.S = S; this.cams = []; this.lasers = []; this.seen = 0; this.on = true; this.flashes = (S.run.kit?.tool ?? 'flash') === 'flash' ? S.run.stats.flashN ?? KIT.flash.n : 0; this.bangs = [];
     this._cams(); this._lasers(); this._gates();
   }
   /** 总闸：停电、关灯展厅时摄像头和激光全灭 */

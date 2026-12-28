@@ -65,7 +65,7 @@ export class State {
   /** → { ok, why, cost }，见 eco.canBuy */
   buy(key, at = 0) {
     this.pull(); const { d } = this, from = d.cash, r = buy(d, key, at); if (!r.ok) return r;
-    const [kind, id] = key.split(':'); this.touch(); this.save(); this.bus.emit('cash', { from, to: d.cash }); this.bus.emit('buy', { key, lv: kind === 'gear' ? d.gear[id] : d.street.build.at(-1)?.to ?? 1 }); return r;
+    const [kind, id] = key.split(':'); this.touch(); this.save(); this.bus.emit('cash', { from, to: d.cash }); this.bus.emit('buy', { key, lv: r.lv ?? (kind === 'gear' ? d.gear[id] : d.street.build.at(-1)?.to ?? 1) }); return r;
   }
   /** 出门：写下“出门了”，立刻落盘。大活出门前另留一份备份 */
   depart(run) { if (run.plan.big) backup(this.storage, this.d); depart(this.d, run); this.away = true; this.save(); }

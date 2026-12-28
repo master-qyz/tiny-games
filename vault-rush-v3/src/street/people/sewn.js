@@ -1,0 +1,127 @@
+// 街坊的定稿模型（GPT 照图做的头、眼睛、衣服、帽子）怎么穿到那副骨头上。没有模型文件时这里什么都不给，model.js 照旧用初稿。
+// 模型是站直、双臂下垂时的样子，零件已经在原位；身子、胳膊、腿、鞋还是初稿那套，衣服罩在外面。这里管三件事：
+//   1. 绑骨头：头跟头，衣服上半截跟胸口、下半截跟胯，前摆让大腿带着走（坐下、迈步腿才不会从衣服里戳出来），袖子跟着胳膊
+//   2. 贴身：衣服上陷进身子里的点往外推到身子表面，别漏肉
+//   3. 说话的嘴、升三级换的小东西：照着定稿的脸重新贴、重新上色
+import * as THREE from 'three';
+import { SURF, detail, sphere, tube } from '../../art/kit.js';
+import { B, HY, wTorso } from '../../art/characterKit.js';
+import { clamp, smooth } from '../../core/util.js';
+import { geoOf, has, into, model } from '../../art/gpt/index.js';
+import { shells, soften } from '../../art/soften.js';
+import { MOUTH } from './bones.js';
+
+const step = (x, a, b) => smooth(clamp((x - a) / (b - a), 0, 1)), _c = new THREE.Color(), lin = (h) => _c.set(h).toArray();
+/**
+ * 每个人怎么穿。id 模型；skin 肤色 [定稿里的, 换成]：街上的灯比棚里暗，照原色脸会发黑，提亮一档；手和脖子跟着它；row 身子跟着改的几样；lip 嘴的中心 [x, y] 和半宽半高；
+ * at 各块挪一点、放大一点 [x, y, z, 宽几倍, 厚几倍]；flat 衣服上有贴着面的小片（胶带、花），不能磨圆，不然被盖住；bare 衣服自己是严实的，里头不用再做身子；arm 里头那条胳膊 { c 颜色 s 面料 r 多粗 }（不写 = 初稿的袖子）
+ * carry 手空着时也带着的那一块；hem 前摆从多高往下归大腿管；fold 袖子往里收多少弧度（图上的袖子是张开的，胳膊是垂着的）；up 升到三级：[模型里的颜色, 换成, 表面]；mark 胸口贴一枚猫爪标；drop 顶到这么高的那一壳不要（王婶的挂脖带子建歪了，换成初稿的两根）
+ */
+const CUT = {
+  wang: { id: 'folk_wang', skin: ['#f29456', '#fbb287'], row: { top: { c: '#fff0d0', short: true, collar: '#fff0d0' } }, lip: [.005, 1.222, .05, .036], at: { torso: [-.035, 0, -.02, 1.06, 1] }, hem: .56, drop: 1, mark: [0, .775] },
+  chen: { id: 'folk_chen', skin: ['#f6b27a', '#fbc79d'], row: { top: { c: '#fff1d8' } }, bare: true, carry: 'handL', lip: [0, 1.215, .036, .028], at: { torso: [0, 0, -.015] }, hem: .56, up: [['#713818', '#e0301c', 'satin']] },
+  bard: { id: 'folk_bard', skin: ['#f8b968', '#fccb90'], row: { legs: { c: '#45415a', shoe: '#2a1d1a' }, skirt: null }, bare: true, arm: { c: '#fde5a8', s: 'cloth', r: .055 }, lip: [0, 1.272, .038, .026], at: { head: [-.035, -.015, 0], eyes: [-.035, -.015, 0], torso: [-.045, 0, -.045], skirt: [-.045, 0, -.045, 1.12, 1.1] }, hem: .5, fold: .26 },
+  bean: { id: 'folk_bean', flat: true, skin: ['#f79c4a', '#fbb67e'], bare: true, carry: 'handL', arm: { r: .052 }, lip: [0, 1.12, .07, .04], at: { torso: [0, 0, -.07, 1.16, 1.2] }, hem: .56, fold: .12, up: [['#f9ab47', '#ffc23d', 'gold']] },
+  sun: { id: 'folk_sun', flat: true, skin: ['#ffaf63', '#ffc795'], row: { skirt: null }, bare: true, arm: { r: .055 }, lip: [0, 1.145, .04, .03], hem: .56, fold: .12, up: [['#f9c41a', '#ffc23d', 'gold']] },
+};
+/** 帽子、卷发：四样合在一个模型里，各自的原点就是头球心 */
+const HATS = 'folk_hats', HAT = { straw: ['strawhat', .1], fedora: ['flatcap', .1], cap: ['milkcap', .1], curl: ['curls', 0] };
+
+const memo = new Map(), once = (k, f) => { let v = memo.get(k); if (v === undefined) memo.set(k, (v = f())); return v; };
+/** 近处磨圆、远处只把法线理顺；投影替身另有简单的 */
+const round = (g, flat) => soften(g, flat || detail.lite > 1 ? { tol: Infinity } : { tol: .0045 });
+
+/** 改一份几何：fn(p, n) 直接改点和法线，recol 换颜色。原来那份不动 */
+function remake(g, fn, recol) {
+  const q = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'color', 'pbr']) q.setAttribute(n, g.attributes[n].clone()); q.setIndex(g.index); const P = q.attributes.position, N = q.attributes.normal, p = new THREE.Vector3(), n = new THREE.Vector3();
+  if (fn) for (let i = 0; i < P.count; i++) { fn(p.fromBufferAttribute(P, i), n.fromBufferAttribute(N, i)); P.setXYZ(i, p.x, p.y, p.z); N.setXYZ(i, n.x, n.y, n.z); }
+  for (const [from, to, surf] of recol || []) { // 顶点色 = 本色 × 明暗，所以比的是三个通道的比例
+    const a = lin(from), b = lin(to), la = Math.hypot(...a), C = q.attributes.color, S = q.attributes.pbr, s = SURF[surf]; for (let i = 0; i < C.count; i++) { const x = C.getX(i), y = C.getY(i), z = C.getZ(i), l = Math.hypot(x, y, z); if (!l || (x * a[0] + y * a[1] + z * a[2]) / l / la < .9995) continue; const k = l / la; C.setXYZ(i, b[0] * k, b[1] * k, b[2] * k); if (s) S.setXYZ(i, ...s); }
+  }
+  return q;
+}
+
+/** 在身子表面 h 米之外：在里头的点沿水平方向推出去 */
+function outside(S, p, h) {
+  if (p.y > 1.07 || p.y < .57) return; const s = S.sec(S.vy(p.y)), x = p.x - s[3], z = p.z - s[4], e = s[5], f = ((Math.abs(x) / s[1]) ** e + (Math.abs(z) / s[2]) ** e) ** (1 / e), r = Math.hypot(x, z), want = 1 + h / Math.max(.06, Math.min(s[1], s[2]));
+  if (f < want && r > .02) { const k = want / Math.max(.25, f); p.x = s[3] + x * k; p.z = s[4] + z * k; }
+}
+/** 哪一壳是袖子：竖着够长、整个在身子一侧、袖口离得够远。-1 右袖 / 0 不是 / 1 左袖 */
+const sleeve = (b) => (b[3] - b[2] < .24 ? 0 : b[1] > .27 && b[0] > -.06 ? 1 : b[0] < -.27 && b[1] < .06 ? -1 : 0);
+/** 衣服每个点归哪几块骨头：上胸口、下胯；前摆再分给两条大腿；袖子（side ±1）全归胳膊，只有肩头那一圈留一点给胸口 */
+const clothBone = (hem, side) => (x, y, z) => {
+  if (side) { const a = .15 + .85 * step(Math.abs(x), .1, .2); return [[B.chest, 1 - a], [side > 0 ? B.armL : B.armR, a]]; }
+  const w = wTorso(x, y), t = hem ? step(hem - y, 0, .2) * (.3 + .5 * step(z, -.08, .12)) : 0; if (!t) return w; const l = step(x, -.09, .09); return [[B.hips, 1 - t], [B.thighL, t * l], [B.thighR, t * (1 - l)]];
+};
+/** 从正前方往脸上打一根线：这一点的脸在多靠前（没打中返回 null） */
+function face(g, x, y) {
+  const P = g.attributes.position, I = g.index.array; let best = null;
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t], b = I[t + 1], c = I[t + 2], ax = P.getX(a), ay = P.getY(a), bx = P.getX(b) - ax, by = P.getY(b) - ay, cx = P.getX(c) - ax, cy = P.getY(c) - ay, d = bx * cy - by * cx; if (d <= 1e-9) continue;
+    const u = ((x - ax) * cy - (y - ay) * cx) / d, v = (bx * (y - ay) - by * (x - ax)) / d; if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue; const z = P.getZ(a) + u * (P.getZ(b) - P.getZ(a)) + v * (P.getZ(c) - P.getZ(a)); if (best === null || z > best) best = z;
+  }
+  return best;
+}
+const oval = (w, h, n) => Array.from({ length: n }, (_, i) => [Math.cos((i / n) * Math.PI * 2) * w, Math.sin((i / n) * Math.PI * 2) * h]);
+/** 把一圈轮廓贴到模型正面：pts 相对中心 (x0, y0)，抬高 h */
+function stick(g, pts, x0, y0, h) {
+  const at = (x, y) => face(g, x, y), z0 = at(x0, y0) ?? .3, V = [[x0, y0, z0 + h]]; for (const r of [.55, 1]) for (const [x, y] of pts) V.push([x0 + x * r, y0 + y * r, (at(x0 + x * r, y0 + y * r) ?? z0) + h * (r < 1 ? 1 : .6)]);
+  const n = pts.length, idx = []; for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx.push(0, 1 + i, 1 + j, 1 + i, 1 + n + i, 1 + n + j, 1 + i, 1 + n + j, 1 + j); }
+  const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(V.flat(), 3)); q.setIndex(idx); q.computeVertexNormals(); return q;
+}
+
+/** 宽袖子里头那条细胳膊：肩头收在衣服里，不顶出来 */
+const slim = (r) => [[.6, .035], [.602, r], [.66, r * 1.06], [.74, r * 1.02], [.8, r * .88], [.86, r * .6], [.9, .0005]];
+/** 这个人有没有定稿：有就给一套穿法，没有返回 null。p 是 looks.js 里的一行（id 名字，lv3 升到三级没有） */
+export function sewn(p) {
+  const c = CUT[p.id]; if (!c || !has(c.id)) return null; const m = once(c.id, () => model(c.id)); if (!m) return null;
+  return { bare: !!c.bare, arm: c.arm && { sleeve: c.arm.c || c.skin[1], surf: c.arm.s || 'vinyl', glove: c.skin[1], gloveSurf: 'vinyl', bulk: p.bulk, handSize: p.hands || 1, shape: slim(c.arm.r) }, row: { ...p, ...c.row, skin: c.skin[1], glove: null }, put: (k, S) => wear(k, c.bare ? null : S, p, c, m) };
+}
+function wear(k, S, p, c, m) {
+  const up = [[...c.skin, 'vinyl'], ...(p.lv3 && c.up || [])], tone = c.skin[1], at = (n) => { const q = m.nodes[n].position, o = c.at?.[n] || []; return { x: q.x + (o[0] || 0), y: q.y + (o[1] || 0), z: q.z + (o[2] || 0), sx: o[3] || 1, sz: o[4] || 1 }; }, rec = (n) => once(c.id + n + !!p.lv3, () => remake(m.nodes[n].geometry, null, up)), H = { ...at('head'), bone: B.head };
+  k.add(sphere(.08, 10, 8), tone, 'vinyl', { y: 1.07, sy: 1.5, k: .86, bone: B.chest, ao: 0 }); // 脖子：头和领口之间别露空
+  if (detail.lite > 2) { const b = m.nodes.head.geometry.boundingBox || (m.nodes.head.geometry.computeBoundingBox(), m.nodes.head.geometry.boundingBox), d = b.getSize(new THREE.Vector3()), o = b.getCenter(new THREE.Vector3()); k.add(sphere(1, 10, 8), tone, 'matte', { x: H.x + o.x, y: H.y + o.y, z: H.z + o.z, sx: d.x * .45, sy: d.y * .45, sz: d.z * .45, bone: B.head }); return; } // 投影替身：一个球当脑袋，缩在里头
+  into(k, null, { geo: round(rec('head')), ...H }); into(k, null, { geo: m.nodes.eyes.geometry, ...at('eyes'), bone: B.eyes });
+  const cloth = (n) => { // 贴身、收袖子都在模型坐标里做，做完按“身子、左袖、右袖”拆开各绑各的
+    const o = at(n), L = once([c.id, n, detail.lite, !!p.lv3].join(), () => {
+      const raw = round(rec(n), c.flat), box = c.fold || c.drop ? shells(raw) : null, side = box && Int8Array.from(box, (b) => (c.drop && b[3] + o.y > c.drop ? 9 : c.fold ? sleeve(b) : 0)); let i = 0; const g = remake(raw, (q, v) => {
+        q.x = q.x * o.sx + o.x; q.y += o.y; q.z = q.z * o.sz + o.z; const s = side ? side[i++] : 0;
+        if (s && s < 9) { const X = .235 * (p.bulk || 1) * s, co = Math.cos(c.fold), si = -Math.sin(c.fold) * s, x = q.x - X, y = q.y - .985, nx = v.x; q.x = X + x * co - y * si; q.y = .985 + x * si + y * co; v.x = nx * co - v.y * si; v.y = nx * si + v.y * co; } else if (S) outside(S, q, q.y > .84 ? .03 : .014);
+      });
+      return [0, 1, -1].map((s) => { const I = side ? g.index.array.filter((v, k, A) => side[A[k - (k % 3)]] === s) : s ? [] : g.index.array; if (!I.length) return null; const q = new THREE.BufferGeometry(); for (const a in g.attributes) q.setAttribute(a, g.attributes[a]); q.setIndex(new THREE.BufferAttribute(I, 1)); return [q, s]; }).filter(Boolean);
+    });
+    for (const [g, s] of L) into(k, null, { geo: g, bone: clothBone(c.hem, s) }); return L[0][0];
+  };
+  const T = cloth('torso'); if (c.drop) k.both((q, s) => q.add(tube([[.13 * s, .82, .2], [.135 * s, .95, .175], [.14 * s, 1.035, .06], [.12 * s, 1.03, -.06], [.11 * s, .94, -.15], [.1 * s, .82, -.17]], .021, 12, 6), '#e0341f', 'cloth', { bone: wTorso, ao: .1 })); if (m.nodes.skirt) cloth('skirt');
+  if (p.lv3 && c.mark) for (const [x, y, r, q] of [[0, -.018, .042, .032], [-.05, .026, .017, .02], [-.018, .046, .017, .021], [.018, .046, .017, .021], [.05, .026, .017, .02]]) k.add(stick(T, oval(r, q, 10), c.mark[0] + x, c.mark[1] + y, .008), '#ffb04a', 'fabric', { bone: wTorso, ao: 0 }); // 胸口一枚猫爪印
+  // 说话的嘴：贴在定稿的脸上，跟着 MOUTH 骨一张一合
+  const F = once(c.id + 'face' + detail.lite, () => remake(round(m.nodes.head.geometry), (q) => { q.x += H.x; q.y += H.y; q.z += H.z; })), [x, y, w, h] = c.lip, o = { bone: MOUTH, ao: 0 }; k.add(stick(F, oval(w, h, 14), x, y, .007), '#5a1a18', 'satin', o); k.add(stick(F, oval(w * .56, h * .36, 10), x, y - h * .45, .012), '#e8705a', 'satin', o);
+}
+/** 公用街坊的帽子、卷发：有定稿就戴上，返回 true。c 换成的颜色（按种子来的）；under 外头还扣着帽子，上半截压扁 */
+export function hatted(k, id, c, under = false) {
+  const h = HAT[id]; if (!h || !has(HATS)) return false; const g = geoOf(HATS, h[0]); if (!g) return false; if (detail.lite > 2) return false;
+  const from = { curls: '#cfa1b3', flatcap: '#e29655' }[h[0]], q = c && from ? once(id + c, () => tint(g, from, c)) : g; into(k, null, { geo: round(under ? once(id + c + 'under', () => remake(q, (p) => { const t = 1 - .3 * step(p.y, 0, .14); p.x *= t; p.z *= t; p.y = Math.min(p.y, .2); })) : q), y: HY + h[1], bone: B.head }); return true;
+}
+/** 整件换个色调：明暗、花纹都留着 */
+const tint = (g, from, to) => { const a = lin(from), b = lin(to), q = remake(g), C = q.attributes.color; for (let i = 0; i < C.count; i++) C.setXYZ(i, Math.min(1, (C.getX(i) * b[0]) / a[0]), Math.min(1, (C.getY(i) * b[1]) / a[1]), Math.min(1, (C.getZ(i) * b[2]) / a[2])); return q; };
+/** 说话的嘴绕哪一点张合：贴着定稿的嘴，不然张嘴时会往下滑 */
+export const lipsOf = (id) => { const c = CUT[id]; return c && has(c.id) ? [c.lip[0], c.lip[1], .285] : null; };
+
+/** 手里的东西也有定稿的几样：[谁, 哪一块, 模型里握住的那一点, 在手心里怎么摆（同 props.js 的手心坐标）] */
+const GRIP = { chopsticks: ['wang', 'handR', [-.305, .717, .151], { y: -.08, z: .2, rx: 1, s: 1.15 }], foldfan: ['bard', 'handR', [-.18, .535, .245], { s: 1.12 }], broom: ['sun', 'handR', [null, 1.165, null], { rx: .5, rz: .12, s: 1.25 }] };
+/** 谁拿都一样的四件，在 folk_hands 里，原点就是手心：名字 → [哪一块, 在手心里怎么摆] */
+const HANDS = 'folk_hands', SHARED = { can: ['wateringcan', { ry: Math.PI / 2, y: -.02 }], pigeonflag: ['birdflag', { ry: Math.PI, x: -.18, s: .9 }], fan: ['palmfan', {}], fans: ['silkfan', {}] };
+/** 这个人拿这样东西有没有定稿：有就返回往手心里加的那一下 */
+export function ownProp(look, name) {
+  const a = SHARED[name], all = a && has(HANDS) && geoOf(HANDS, a[0]); if (all) return (q) => into(q, null, { geo: round(all), ...a[1] });
+  const g = GRIP[name], c = g && g[0] === look && CUT[look], m = c && has(c.id) ? once(c.id, () => model(c.id)) : null, n = m?.nodes[g[1]]; if (!n) return null;
+  const own = () => { // 握点的左右前后没写死的：量那个高度上杆子在哪
+    let [x, y, z] = g[2]; const P = n.geometry.attributes.position; y -= n.position.y; if (x === null) { let k = 0; x = z = 0; for (let i = 0; i < P.count; i++) if (Math.abs(P.getY(i) - y) < .14) { x += P.getX(i); z += P.getZ(i); k++; } x /= k || 1; z /= k || 1; } else { x -= n.position.x; z -= n.position.z; } return remake(n.geometry, (p) => { p.x -= x; p.y -= y; p.z -= z; });
+  };
+  return (q) => into(q, null, { geo: round(once(name + 'grip', own)), ...g[3] });
+}
+/** 手上空着的时候也带着的：老陈夹着旧报纸，小豆套着一卷胶带。就挂在垂着的手边 */
+export function carry(k, p) {
+  const n = CUT[p.id]?.carry, m = n && has(CUT[p.id].id) ? once(CUT[p.id].id, () => model(CUT[p.id].id)) : null; if (!m || detail.lite > 2) return; const q = m.nodes[n], s = Math.sign(q.position.x);
+  into(k, null, { geo: round(q.geometry), x: q.position.x + .235 * ((p.bulk || 1) - 1) * s, y: q.position.y, z: q.position.z, bone: s > 0 ? B.handL : B.handR });
+}

@@ -5,6 +5,7 @@ import { box, soft, cyl, sphere, torus, tube, taper, deform, ring, extrude, star
 import { B } from '../../art/characterKit.js';
 import { ACTS, N, pose } from './acts.js';
 import { FLOOR, NB, PALM, follow, solve } from './bones.js';
+import { ownProp } from './sewn.js';
 
 const PI = Math.PI, H = PI / 2, W = '#fff6e2', K = '#2a1d1a', RED = '#dc3a26', GOLD = '#ffc23d', WOOD = '#a8713e', S3 = Math.sin;
 const stick = (q, len, r, c, o, s = 'wood') => q.add(cyl(r, r, len, 7, 0), c, s, o);
@@ -57,9 +58,9 @@ const HOLD = {
 function fanLeaf(q) { for (let i = 0; i < 7; i++) q.at({ rz: (i - 3) * .3 }, () => { q.add(taper(.028, .24, .006, .09, .006, 0), i & 1 ? '#ff5a8a' : '#ffc23d', 'satin', { y: .14, z: i * .003 }); }); }
 
 const T = new Float32Array(N), M = new Float32Array(NB * 16), G = { ph: 0, t: 0, sp: 0, blink: 1, talk: 0 }, AT = { x: 0, y: 0, z: 0, yaw: 0, s: 1 }, vL = new THREE.Vector3(), vR = new THREE.Vector3(), inv = new THREE.Matrix4(), tr = new THREE.Matrix4();
-/** 把 name 这样东西加进 k：spec 是拿的人（胖的人手伸得远一点） */
-export function hold(k, name, spec) {
-  const h = HOLD[name]; if (!h) throw new Error('没有这样东西：' + name); const act = h[1] || Object.keys(ACTS).find((a) => ACTS[a].hold === name); pose(act, 0, T); T[8 + 3] = 0; // 不带歪头
+/** 把 name 这样东西加进 k：spec 是拿的人（胖的人手伸得远一点），look 是谁（有的人有自己的定稿家伙） */
+export function hold(k, name, spec, look = '') {
+  const own = ownProp(look, name), h0 = HOLD[name], h = own && h0 ? [h0[0], h0[1], own, name === 'fans' ? own : h0[3]] : h0; if (!h) throw new Error('没有这样东西：' + name); const act = h[1] || Object.keys(ACTS).find((a) => ACTS[a].hold === name); pose(act, 0, T); T[8 + 3] = 0; // 不带歪头
   const one = { scale: 1, bulk: spec.bulk, head: 1, tail: spec.tail && h[0] !== 'F' }; solve(T, G, AT, one, M, 0); follow(M, 0, B.handL, ...PALM.L(spec.bulk), vL); follow(M, 0, B.handR, ...PALM.R(spec.bulk), vR);
   const on = (bone, v, fn) => { inv.fromArray(M, bone * 16).invert(); if (v) inv.multiply(tr.makeTranslation(v.x, v.y, v.z)); const add = k.add; k.add = (g, c, s, o = {}) => add.call(k, g, c, s, { ao: .3, ...o, bone }); try { k.at(inv.clone(), fn); } finally { delete k.add; } };
   if (h[0] === 'F') on(FLOOR, null, h[2]); else if (h[0] === 'M') on(B.handR, vL.clone().add(vR).multiplyScalar(.5), h[2]); else { const r = h[0] === 'R'; on(r ? B.handR : B.handL, r ? vR : vL, h[2]); if (h[3]) on(r ? B.handL : B.handR, r ? vL : vR, h[3]); }

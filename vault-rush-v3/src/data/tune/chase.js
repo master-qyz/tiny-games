@@ -19,9 +19,9 @@ export const CHASE = {
   shield: { cut: .2, stun: 3, inv: 1.2 },                  // 手里的镇店货或画挡一下：少值几成、保安晕多久、人多久不会再被扑中。一单一次
   drop: { cut: .1, back: 2, r: 1.1, stun: 2.5 },           // 被抓：货少值几成、挣脱后几秒内碰到自动抱起、多近算碰到、抓人的保安倒地多久
   place: {                                                 // 六家各自的数，进场填进 S.guards.plan。没列的（特殊地点）用 GUARD 的默认，max = GUARD.cap + run.rank
-    corner:  { speed: 1,   every: 12, add: 1, max: 3 },    // speed 保安速度倍率  every 几秒一波  add 一波几个（第 4 波起 +1）  max 场上最多  patrol 巡逻走多快
+    corner:  { speed: 1,   every: 12, add: 1, max: 3 },    // speed 保安速度倍率  every 几秒一波  add 一波几个（第 4 波起 +1）  max 场上最多  patrol 巡逻走多快  rush 铃响后抱着镇店货跑，快到几倍（新路长的几家才写：不然跑到后半程就拖沓了）
     savings: { speed: 1,   every: 12, add: 1, max: 5 },
-    jewel:   { speed: 1,   every: 12, add: 1, max: 6 },
+    jewel:   { speed: 1,   every: 12, add: 1, max: 6, rush: 1.1 },
     central: { speed: .98, every: 12, add: 1, max: 6, patrol: 1.7 },
     museum:  { speed: .97, every: 13, add: 1, max: 6, patrol: 1.7 },
     reserve: { speed: .96, every: 13, add: 1, max: 7, patrol: 1.7 },

@@ -23,7 +23,7 @@ export default class Chase {
     this.phase = 'quiet'; this.cut = null; this.guarded = null; this.t = 0; this.since = 0; this.near = 99; this.route = []; this.shieldLeft = 1; this.canLeap = false; this.leaped = false; this.flyT = 0; this.fx = this.fz = 0;
     this.ways = new Ways(S.grid, CHASE, S.level.map); this.exits = this.ways.exits; this.order = []; this.plan = null;
     // —— 自己记的
-    this.item = null; this.opt = {}; this.hold = false; this.home = false; this.base = this.wide = CHASE.carry; this.push = false; this.sillT = 0; this.wait = CHASE.hush; this.asked = false; this.clockT = 0; this.cutT = 0; this.step = 9; this.againT = 0; this.zoneT = 0; this.reT = 0; this.resT = 0; this.by = null; this.slowT = 0; this.pre = 0; this.clean = false; this.tap = false; this.slamT = 1e9; this.breaks = BREAKS; this.bar = null; this.locked = false; this.first = !Object.keys(S.state.d.hand.cut).length; // 这份存档头一回断路：脚印早点亮
+    this.item = null; this.opt = {}; this.hold = false; this.home = false; this.base = this.wide = CHASE.carry; this.push = false; this.sillT = 0; this.wait = CHASE.hush; this.asked = false; this.clockT = 0; this.cutT = 0; this.step = 9; this.againT = 0; this.zoneT = 0; this.reT = 0; this.resT = 0; this.by = null; this.slowT = 0; this.pre = 0; this.clean = false; this.tap = false; this.slamT = 1e9; this.breaks = BREAKS; this.bar = null; this.locked = false; this.first = !Object.keys(S.state.d.hand.cut).length; /* 这份存档头一回断路：脚印早点亮 */ this.rush = CHASE.place[S.run.place.id]?.rush ?? 1; this.rushed = 1;
     this.squad = new Squad(this); this._leapTarget(); this._provide(S.mods);
     S.bus.on('took', (it, by) => { if (it.type === 'trophy' && by === 'me') this.take(it); }); S.bus.on('loaded', (c) => this._loaded(c)); S.bus.on('tool', (id) => { if (id === 'flash') this.rec.flash++; });
   }
@@ -143,6 +143,7 @@ export default class Chase {
   _play(dt) {
     const S = this.S, P = S.player, T = this.T, R = this.rec, on = this.carrying; this.clockT += dt; if (R.took) this.t += dt;
     if (on !== this.locked) { this.locked = on; if (on) { P.lockRun('chase'); P.running = false; } else P.freeRun('chase'); } // 两只手抱着，跑不起来
+    const rush = on && this.phase === 'run' ? this.rush : 1; if (rush !== this.rushed) { this.rushed = rush; if (rush === 1) S.mult.clear('move', 'chase'); else S.mult.set('move', 'chase', rush); } // 铃一响，腿自己就快了
     if (this.phase === 'hush') { if (this.t > T.hush + 0.1) this.stage.still(); if (!this.asked && this.t >= this.wait) { this.asked = true; S.ring('trophy'); } }
     if (S.alarm) this.since += dt; if (this.phase === 'run' && this.step < 9) this._beats(dt);
     this.squad.tick(dt); const g = this.squad.nearest(); this.near = this.squad.nd;

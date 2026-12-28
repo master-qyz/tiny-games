@@ -24,7 +24,7 @@ npm test              # 存档、窗口、字体、打包脚本的测试，不�
 | `preload.cjs` | 页面能碰到的口子：`globalThis.desktop`，游戏里只有 `src/core/platform.js` 认它 |
 | `save.cjs` | 存档写成文件，坏了退回上一份（纯函数） |
 | `win.cjs` | 窗口开多大、放哪（纯函数） |
-| `pack.mjs` `fonts.mjs` `icon.mjs` | 打包、裁字体、画图标 |
+| `pack.mjs` `fonts.mjs` `icon.mjs` | 打包、裁字体、画图标（网页主屏幕用的三张也是 `icon.mjs` 画的） |
 | `smoke.cjs` | 冒烟 |
 | `licenses/` | 字体和 three.js 的许可证，跟着包走，不能删 |
 
@@ -36,6 +36,7 @@ npm test              # 存档、窗口、字体、打包脚本的测试，不�
 | Linux、Steam Deck | `~/.local/share/FlatBrokeBandits/`（设了 `XDG_DATA_HOME` 就听它的） |
 | 苹果 | `~/Library/Application Support/FlatBrokeBandits/` |
 
+- 改名以前自己打的测试包，存档在旧目录 `VaultRush` 里，新包不会去读：没发给过别人，所以没写搬家的代码。要接着玩，把里面的 `saves/` 整个拷进新目录。
 - `saves/vault-rush-save-v3.json` 是存档，`.bak`、`.bak2` 是上一份和再上一份；读不出来的改名成 `.broken-时间` 留着。云存档只收 `saves/*.json`。
 - `prefs.json` 音量画质语言，`window.json` 窗口位置，`browser/` 浏览器缓存：都跟着机器走，不要上云。
 - `crash.log` 出过什么事。玩家说“进度回退了”，先看这里有没有 `save … bak`。

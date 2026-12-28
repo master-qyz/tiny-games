@@ -20,7 +20,7 @@ export const SPECIALS = {
     time: 180, stars: 2, features: ['camera', 'patrol'], music: 'lullaby', show: 'mansion', trophyMul: 1,
     route: { key: 'canyon', time: 'night', name: L('半山公路', 'Hillside Road'), length: 2300, finale: 'bridge' },
     trophy: { name: L('套娃保险柜', 'The Nesting Safe'), desc: L('打开一只，还有一只。', 'Open one, meet the next.') },
-    head: L('轻拿轻放', 'HANDLE QUIETLY'), deco: 'bed',
+    head: L('轻手轻脚', 'HANDLE QUIETLY'), deco: 'bed',
     pal: { wall: '#3a3f6a', wall2: '#c9a870', floor: '#6a4a34', floor2: '#4e3526', trim: '#d8b25a', light: '#cfdcff', bg: '#0e1730' }, guests: [], fear: [],
   },
   mint: {

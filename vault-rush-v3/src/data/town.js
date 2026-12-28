@@ -14,7 +14,7 @@ export const SHOP_AT = {
   garage:  { at: [-9, 6.35, H],  w: 8.2, h: 5.2, deep: 6.2, who: 'rabbit', door: [-7.6, 4.6],   step: [-8.35, 3.75, H], foot: [2.6, .9, -.5],    sign: L('快搬公司', 'QUICK MOVERS'), note: null }, // 开局就开着
   noodle:  { at: [-.64, -8, 0],  w: 4.8, h: 5.7, deep: 5.6, who: 'wang',   door: [-.64, -7.2],  step: [1.35, -7.4, 0],  foot: [-1.3, .8, -.5],   sign: L('面馆', 'NOODLES'),          note: L('面煮好了就回来。', "Back when the soup's ready.") },
   tea:     { at: [-5.9, -8, 0],  w: 5.6, h: 7.6, deep: 5.6, who: 'bard',   door: [-5.85, -7.2], step: [-4.55, -7.2, 0], foot: [1.9, 2.1, .5],    sign: L('茶馆', 'TEAHOUSE'),         note: L('且听下回。', 'To be continued.') },
-  grocer:  { at: [-9, 0, H],     w: 4.4, h: 6.9, deep: 5.6, who: 'chen',   door: [-7.9, 1.3],   step: [-8.3, -1, 0],    foot: [0, 6.9, -1.2],    sign: L('百宝杂货', 'ODDS & ENDS'),  note: L('去找眼镜了。', 'Out looking for my glasses.') },
+  grocer:  { at: [-9, 0, H],     w: 4.4, h: 6.9, deep: 5.6, who: 'chen',   door: [-7.5, 1.15],  step: [-8.4, -1, 0],    foot: [0, 6.9, -1.2],    sign: L('百宝杂货', 'ODDS & ENDS'),  note: L('去找眼镜了。', 'Out looking for my glasses.') },
   barber:  { at: [3.62, -8, 0],  w: 3.6, h: 7.7, deep: 5.6, who: 'qiang',  door: [3.3, -7.3],   step: [4.9, -7.4, 0],   foot: [.5, 0, -1.2],     sign: L('阿强理发', "AH QIANG'S"),   note: L('剪到一半，抱歉。', 'Sorry, mid-haircut.') },
   laundry: { at: [-9, -4.6, H],  w: 4.6, h: 5.8, deep: 5.6, who: 'sun',    door: [-7.9, -4.4],  step: [-8.35, -6.5, H], foot: [-1.2, 1.9, .05],  sign: L('洗衣店', "GRANNY SUN'S"),   note: L('阿婆在扫街。', "Granny's out sweeping.") },
   gallery: { at: [7.88, -8, 0],  w: 4.8, h: 6.4, deep: 5.6, who: 'mei',    door: [7, -7.2],     step: [6.3, -7.1, 0],   foot: [-1.6, 0, .9],     sign: L('地下画廊', 'GALLERY'),      note: L('画还没干。', 'Paint still wet.') },
@@ -149,7 +149,7 @@ export const SHOTS = {
   tower:   { yaw: .56,  pitch: .12, fov: 14, look: [-39, .4, -62],     w: 24,  h: 9 },
   van:     { yaw: .95,  pitch: .22, fov: 30, look: [-4.2, 1.6, 7.2],   w: 9,   h: 5.4 },
   board:   { yaw: 1.25, pitch: .12, fov: 30, look: [-7.6, 1.7, 2.4],   w: 3.4, h: 3 },
-  sign:    { yaw: .30,  pitch: .12, fov: 30, look: [-.6, 1.9, 9.3],    w: 3.6, h: 3.4 },
+  sign:    { yaw: -.12, pitch: .12, fov: 30, look: [-.6, 1.9, 9.3],    w: 3.6, h: 3.4 },
   bench:   { yaw: .20,  pitch: .14, fov: 28, look: [4.6, 1.2, -6.1],   w: 5,   h: 3.4 },
   tonight: { yaw: .56,  pitch: .40, fov: 30, look: [4.2, 2.1, .8],     w: 44,  h: 22 },   // 今晚页：再拉远一点，压暗 35%
   photo:   { pos: [2.9, 3, 14.5], at: [2.6, 2.5, .2], fov: 36 },

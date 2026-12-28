@@ -4,7 +4,7 @@ import { beckon, goldCat, paperCat } from '../art/goldcat.js';
 import { easeInOut } from '../core/util.js';
 import { FIXED } from '../data/town.js';
 import { Chunk, Grp } from './chunk.js';
-import { L, LY, PI, H, WOOD, WOOD2, cyl, deform, lathe, box, ring, soft, sphere, taper, text, torus } from './kit.js';
+import { L, LY, PI, H, WOOD, WOOD2, cyl, deform, lathe, box, ring, soft, sphere, taper, text, tinted, torus } from './kit.js';
 
 const [CX, CZ] = FIXED.cat.at;
 /** 三级石阶 [半径, 顶面高]，从下往上 */
@@ -17,6 +17,9 @@ export function stepY(x, z) { const r = Math.hypot(x - CX, z - CZ); for (let i =
 
 /** 石阶（初稿）：原点在圆心地面 */
 export function stepsGeo(c) {
+  if (tinted(c, 'plinth', { cast: true }, [(r, g, b, q) => q > 0.8, '#dcc9a4', .82, LY.stucco])) { // GPT 的石阶：灯座在模型里，灯泡和白印子这里补
+    for (let k = 0; k < 16; k++) { const a = (k / 16) * PI * 2; c.add(sphere(.075, 7, 5), k & 1 ? '#ffe2a0' : '#ffc860', [.6, 0, 2.2], { x: Math.sin(a) * 2.525, z: Math.cos(a) * 2.525, y: .6, ao: 0, cast: false }); } c.add(ring(1.5, 1.34, .012, 40, 0), '#f3e9d2', 'matte', { y: TOP + .006, d: 0, ao: 0, cast: false }); return;
+  }
   const A = ['#b9a98e', '#c6b698', '#d3c3a2']; STEPS.forEach(([r, y], i) => {
     const y0 = i ? STEPS[i - 1][1] : 0; c.add(lathe([[r - .05, y0], [r - .05, y - .13], [r + .03, y - .1], [r + .03, y - .02], [r - .02, y], [0, y]], 40, 0), A[i], 'matte', { d: LY.stucco, ao: .5, cast: true });
     const n = 14 - i * 2; for (let k = 0; k < n; k++) { const a = ((k + i * .5) / n) * PI * 2; c.add(box(.025, y - y0 - .15, .02, 0), '#8f8068', 'matte', { x: Math.sin(a) * (r - .048), z: Math.cos(a) * (r - .048), y: (y + y0) / 2 - .07, ry: a, d: 0, ao: 0, cast: false }); } // 石头缝
