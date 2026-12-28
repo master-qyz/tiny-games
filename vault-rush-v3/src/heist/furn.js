@@ -59,5 +59,7 @@ export const FURN = {
   panel:     F(2.4, 0.26, 1.9, C.panel),            // 展墙
   armor:     F(0.8, 0.8, 1.9, C.armor),             // 盔甲武士
 };
+/** 别处的家具并进来：特殊地点、探图各有自己的一张表，进场建关之前叫一次。mod:1 = 这里只占地方，模型由插件自己建 */
+export const addFurn = (table) => Object.assign(FURN, table);
 /** 展墙上挂了哪几幅真名画：返回展墙自己坐标里的 [[横向位置, 正反面], …]，印的画给它们让位 */
 export const hung = (p, loot) => loot.filter((l) => l.hang).map((l) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = l.x - p.x, z = l.z - p.z; return [x * c - z * s, x * s + z * c]; }).filter(([u, v]) => Math.abs(v) < 0.4 && Math.abs(u) < 2).map(([u, v]) => [u, v > 0 ? 1 : -1]);

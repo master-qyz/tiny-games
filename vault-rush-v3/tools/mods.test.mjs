@@ -38,3 +38,59 @@ t('缺文件：老物件退到通用的，别的跳过，调试时一个 id 只�
   const r = resolve(['a', 'relic/pot', 'zz', 'a'], T, { fall, strict: true }); resolve(['zz'], T, { fall, strict: true }); console.warn = w; a.deepEqual(r.map((x) => x.id), ['a', 'relic/pot']); a.equal(r[1].Cls, Any); a.equal(n, 1);
 });
 t('node 里名单是空的，照样装得上', () => { a.equal(typeof MODS, 'object'); const S = { run: { mods: { heist: ['rooms'], escape: ['road/net'] } } }; a.ok(install(S)); a.equal(S.mods.first('ring', 'clock'), undefined); a.ok(road.install({ run: S.run })); });
+
+// ---------- 真场景里的假插件：开一个浏览器，机器人打两单，表里每一行都要叫到（约半分钟；没有浏览器的机器设 NOBROWSER=1 跳过） ----------
+import { install as robot, openGame } from './bot-heist.mjs';
+const LATER = { hooks: ['cut'], events: ['cut', 'exit:guard'] }; // 断路是追逐插件自己叫的，追逐接上以后从这里删掉
+/** 在页面里跑，必须自包含 */
+async function scene() {
+  const { HOOKS, EVENTS } = await import('/src/heist/mods.js'), { MODS } = await import('/src/heist/modlist.js'), V = globalThis.__vr, n = {}, ev = {}, seq = [], T = {}, out = {}, go = V.go, near = (x, y, e = .05) => Math.abs(x - y) < e;
+  class Fake { static order = 1; constructor(S) { for (const e of EVENTS) S.bus.on(e, (...a) => { ev[e] = (ev[e] || 0) + 1; T.on?.[e]?.(...a); }); } }
+  for (const k in HOOKS) Fake.prototype[k] = function (...a) { if (!n[k]) seq.push(k); n[k] = (n[k] || 0) + 1; return T.do?.[k]?.(...a); };
+  MODS['test/fake'] = Fake; V.go = function (s, p) { if (s === 'heist') p.run.mods.heist.push('test/fake'); return go.call(this, s, p); }; V.finishHeist = V.finishEscape = () => {};
+  const start = async (o) => { T.do = T.on = null; await V.debug.start({ tier: 1, seed: 5, ...o }); return V.cur; }, key = (o = {}) => { V.input.bot = { move: { x: 0, y: 0 }, run: false, action: false, throw: false, tool: false, ...o }; }, run = (sec, o = {}, each) => { for (let i = 0; i < sec * 30; i++) { key(typeof o === 'function' ? o(i) : o); V.step(1 / 30); if (each?.() === true) break; } };
+  // 两单整的：博物馆待到响铃以后，信用社早走
+  out.bots = []; for (const [place, over] of [['museum', 30], ['corner', 10]]) { await start({ place, ch: 7 }); const r = globalThis.__botRun({ skill: 'good', leave: 6, over }); out.bots.push([place, r.ended, r.stuck < 8, r.value > 0]); }
+
+  let S = await start({ place: 'corner', ch: 1 }); const P = S.player, at = { x: P.pos.x, z: P.pos.z }, stay = () => { P.pos.x = at.x; P.pos.z = at.z; P.inv = 1; };
+  // 塔顶捆着的东西：放下时先问插件
+  { const h = S.carry; for (let i = 0; i < 2; i++) S.items.drop(S.take.make('gold', { kind: 'gold', how: 'hand', x: at.x, z: at.z }), at.x, .6, at.z, 0, 0, 0); run(1.2, {}, stay); let L = S.items.loose.filter((q) => q.type === 'gold'); out.gold = L.length; P.held = { kind: 'stack', bars: L.map((q) => { S.items.remove(q, true); return { h: q.h, it: q.item, j: 0, pop: 0 }; }), pend: 0, tx: 0, tz: 0, vx: 0, vz: 0, creak: 0, danger: 0, live: false, top: { item: S.take.make('cash', { kind: 'rack', how: 'hand' }), h: S.items.make('cash') } }; h.release('put'); out.untop = n.untop > 0 && !P.held; }
+
+  // 1.21 第 1 条：藏着的目标（ready 返回 0）也问插件；插件改成 2 以后灰着也能按住，途中只认 t.rd
+  let done = 0, saw = 0; const t = S.interact.add({ x: at.x, z: at.z, r: 1.2, pri: 9, kind: 'gate', mode: 'hold', ready: () => 0 });
+  T.do = { prompt: (q) => { if (q === t) { saw++; q.rd = 2; q.verb = 'x'; } }, hold: (q) => (q === t ? { sec: .4, verb: '砸', done: () => done++ } : null) };
+  run(1.2, { action: true }, stay); out.one = [saw > 10, S.interact.cur?.dim ?? true, done]; T.do = { prompt: (q) => { if (q === t) q.rd = 2; } }; key(); V.step(1 / 30); run(.6, { action: true }, stay); out.oneNo = done; t.gone = true;
+
+  // 第 4 条：长条目标用 near 算距离，圆心在 6 米外也够得着；break 由插件叫
+  let broke = 0; const bar = S.interact.add({ x: at.x + 6, z: at.z, r: 1.2, pri: 9, kind: 'bar', where: 'window', near: (x, z) => Math.abs(z - at.z), break: () => broke++, ready: () => 0 });
+  T.do = { prompt: (q) => { if (q === bar) q.rd = 2; }, hold: (q) => (q?.kind === 'bar' ? { sec: .3, verb: '砸', done: () => q.break() } : null) }; key(); V.step(1 / 30); run(1, { action: true }, stay); out.four = broke; bar.gone = true;
+
+  // 第 11 条：盖住的响声不扣钟、级别写 0、事件照发；减到 0 但没盖住的也不扣
+  const heard = []; T.on = { noise: (q) => heard.push([q.kind, q.lv, q.sec, q.raw]) }; T.do = { noise: (q) => { q.mute = true; } }; const t0 = S.time, q0 = S.quiet; S.noise(5, '砸', at, 'glass'); T.do = { noise: (q) => { q.sec = 0; } }; S.noise(6, '砸', at, 'hammer'); T.do = null; const t1 = S.time; S.noise(5, '砸', at, 'glass'); out.eleven = [heard[0], t1 === t0, heard[1], near(S.time, t1 - 5 * S.run.stats.noise), heard.length, q0 > 0, S.quiet]; T.on = null;
+
+  // 拉铃：插件压得住；自己补拉要带 force；提前响铃时钟照走，走完才算“钟走完”
+  T.do = { ring: () => true }; const r1 = S.ring('trophy'), r2 = S.alarm; T.do = null; const r3 = S.ring('trophy', { force: true, soft: true }), r4 = S.ring('trophy', { force: true }), left = S.time; run(1, {}, stay); out.ring = [r1, r2, r3, S.alarm, r4, S.out, S.time < left, S.run.alarmBy, S.stars() === S.run.stars0]; S.time = .02; run(.2, {}, stay); out.clock = [S.out, n.clockOut > 0, S.run.alarmBy];
+
+  // 第 2 条：正好在扑的最后一帧放倒，也要躺满；第 3 条：按住不算放倒、不问 drive，松开接着追
+  S.guards.queue.length = 0; S.guards.plan.max = 0; S.guards.list.slice().forEach((g) => { g.state = 'gone'; }); run(.1, {}, stay); const g = S.guards.spawn('guard', at.x + 1.5, at.z, { state: 'chase' }); let hit = 0, late = 0, downs = 0, asked = 0;
+  T.do = { caught: (q) => { hit = 1; late = q.t; S.guards.down(q, 3, 'cape'); return true; }, drive: (q) => { if (q === g) asked++; } }; T.on = { 'guard:down': () => downs++ }; const hp = P.hearts; run(8, {}, () => { const last = g.state === 'lunge', on = last && g.t > .19; P.pos.x = on ? g.x : at.x - (last ? 3 : 0); P.pos.z = on ? g.z : at.z; P.inv = 0; return !!hit; }); T.do.caught = null; let lie = 0; run(6, {}, () => { stay(); if (g.stun <= 0) return true; lie += 1 / 30; }); out.two = [late > .2, P.hearts === hp, +lie.toFixed(1), downs];
+  S.guards.fool(g, 0); g.state = 'chase'; const d0 = S.run.downs; S.guards.pin(g, 1, 'crew'); asked = 0; const x0 = g.x; run(.6, {}, stay); out.three = [g.state, asked, near(g.x, x0), downs, S.run.downs === d0]; run(1, {}, stay); out.threeAfter = [g.state !== 'pin' && g.state !== 'stun', asked > 0]; T.do = T.on = null;
+
+  // 机器人不一定碰得到的几件事：砸箱、砸柜、换货、塔塌、没投中
+  S = await start({ place: 'jewel', ch: 3 }); { const P = S.player, x = S.grid.van.x, z = S.grid.van.rear + 5.5, stay = () => { P.pos.x = x; P.pos.z = z; P.yaw = 0; }, src = { kind: 'rack', how: 'hand', x, z }; for (const e of ['box', 'smash', 'evicted', 'tower:drop', 'miss']) ev[e] = 0;
+    const b = S.level.boxes.find((q) => !q.done), c = S.level.cases.find((q) => !q.done); if (b) S.crack.force(b, { how: 'hammer' }); S.crack.smashNear(c.x, c.z, 1.5, { how: 'hammer' }); while (S.van.used < S.van.cap - .01) S.van.load(S.take.make('cash', src)); const r = S.van.load(S.take.make('jewel', src)); out.swap = [r.evicted.length, r.net === r.value - r.evicted.reduce((a, q) => a + q.value, 0), S.van.used <= S.van.cap, S.run.cargo.length === S.van.cap * 8 - 7];
+    P.held = { kind: 'stack', bars: Array.from({ length: 6 }, () => ({ h: S.items.make('gold'), it: S.take.make('gold', src), j: 0, pop: 0 })), pend: 0, top: null, tx: 3, tz: 0, vx: 0, vz: 0, creak: 0, danger: 0, live: true }; run(.5, {}, stay); P.held = null;
+    S.items.drop(S.take.make('coin', src), x, .6, z + .4, 0, 0, 0); run(1.2, {}, stay); run(.4, (i) => ({ action: i < 3 }), stay); out.sack = P.held?.kind; run(.9, {}, stay); run(.7, { throw: true }, stay); S.items.drop(S.take.make('coin', src), x, 2, z + 1, 0, 0, 0).aimed = true; run(2.5, {}, stay); }
+
+  await go.call(V, 'street'); V.input.bot = null; V.go = go; out.none = [Object.keys(HOOKS).filter((k) => !n[k]), ['took', 'loaded', 'evicted', 'dropped', 'hoop', 'miss', 'box', 'smash', 'tower:start', 'tower:drop', 'trip', 'tool', 'leave', 'noise', 'clock', 'alarm', 'cut', 'wave', 'guard:down', 'grabbed', 'freed', 'exit:guard'].filter((k) => !ev[k])];
+  out.seq = seq.filter((k) => ['build', 'hud', 'start', 'leave', 'tally', 'dispose'].includes(k)).join(' '); out.same = await (async () => { const look = async () => { await V.debug.start({ place: 'reserve', ch: 6, seed: 77 }); const S = V.cur, f = (v) => +v.toFixed(3); S.time = .05; V.fast(9, () => { S.player.inv = 1; }); return JSON.stringify([S.level.shelves.map((s) => [f(s.x), f(s.z), s.n]), S.items.loose.map((l) => [l.type, f(l.x), f(l.z)]), S.guards.list.map((g) => [g.kind, g.state, f(g.x), f(g.z)]), S.level.total]); }; const a = await look(); return [a === await look(), a.length > 200]; })(); return out;
+}
+t('真场景：假插件把钩子表每一行都叫到；1.21 第 1–4、11 条', { skip: process.env.NOBROWSER ? '没有浏览器' : false, timeout: 240000 }, async () => {
+  const g = await openGame({ params: 'debug&fresh&q=low&noloop&norender' }); let r; try { await g.page.evaluate(`(${robot})()`); r = await g.page.evaluate(`(${scene})()`); } finally { await g.close(); }
+  a.deepEqual(r.bots, [['museum', true, true, true], ['corner', true, true, true]], '两单都打得完、不卡住'); a.deepEqual(r.none[0], LATER.hooks, '没叫到的钩子'); a.equal(r.seq, 'build hud start leave tally dispose', '进出场的先后'); a.equal(r.untop, true, '塔顶捆着的东西');
+  a.deepEqual(r.one, [true, true, 1], '第 1 条：藏着的目标问得到、灰着按得住'); a.equal(r.oneNo, 1, '第 1 条：没插件接就按不动'); a.deepEqual(r.four, 1, '第 4 条：长条目标'); a.deepEqual(r.eleven, [['glass', 0, 0, 5], true, ['hammer', 3, 0, 6], true, 3, true, 0], '第 11 条：盖住的响声');
+  a.deepEqual(r.ring, [false, false, true, true, false, false, true, 'trophy', true], '拉铃'); a.deepEqual(r.clock, [true, true, 'trophy'], '提前响铃以后钟照走到底');
+  a.deepEqual([r.two[0], r.two[1], r.two[3]], [true, true, 1], '第 2 条：扑到最后一帧才放倒'); a.ok(Math.abs(r.two[2] - 3) < .3, `第 2 条：要躺 3 秒，躺了 ${r.two[2]}`); a.deepEqual(r.three, ['pin', 0, true, 1, true], '第 3 条：按住'); a.deepEqual(r.threeAfter, [true, true], '第 3 条：松开接着追');
+  a.deepEqual(r.swap, [8, true, true, true], '车满了换货：一件珠宝换下八捆钞票'); a.equal(r.sack, 'sack', '扛得起钱袋');
+  a.deepEqual(r.same, [true, true], '同一个种子两次进场一模一样'); a.deepEqual(g.errors, []); a.deepEqual(r.none[1].filter((k) => !LATER.events.includes(k)), [], '底座的事件都发得出来');
+});

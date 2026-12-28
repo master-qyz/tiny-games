@@ -74,7 +74,7 @@ export class Road {
     this.first = a; this.last = b;
     for (const [i, c] of this.chunks) if (i < a || i > b) { this.chunks.delete(i); c.road.visible = c.side.visible = false; this.free.push(c); }
     for (let i = a; i <= b; i++) if (!this.chunks.has(i)) this.chunks.set(i, this._build(i));
-    this.props.rebuild([...this.chunks.values()].map((c) => c.list));
+    const at = [...this.chunks.keys()]; this.props.rebuild([...this.chunks.values()].map((c) => c.list), (k) => at[k] * CHUNK > s + 60 || (at[k] + 1) * CHUNK < s - 30); // 六十米外、车后面的街区换省面版
   }
   _build(ci) {
     const c = this.free.pop() || this._alloc();
@@ -92,7 +92,7 @@ export class Road {
     const idx = []; for (let r = 0; r < ROWS; r++) { const a = r * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     g.setIndex(idx);
     const road = new THREE.Mesh(g, this.roadMat); road.receiveShadow = true;
-    const side = new THREE.Mesh(new THREE.BufferGeometry(), this.sideMat); side.receiveShadow = true;
+    const side = new THREE.Mesh(new THREE.BufferGeometry(), this.sideMat); side.receiveShadow = true; road.renderOrder = side.renderOrder = 4; // 路和地面最后画：楼后面、车底下的那一大片不用算光
     this.parent.add(road, side); this.meshes.push(road, side); if (this.onMesh) { this.onMesh(road); this.onMesh(side); }
     return { road, side, list: [] };
   }

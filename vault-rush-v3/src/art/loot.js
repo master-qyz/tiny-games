@@ -1,11 +1,12 @@
 // 战利品模型。原点在底部中心，正面朝 +Z。
 import * as THREE from 'three';
-import { Kit, box, quad, taper, soft, cyl, ring, sphere, lathe, extrude, starPts, tube, torus, deform, capsule, cachedMesh, cachedGeo, hexa, withDetail } from './kit.js';
+import { Kit, box, quad, taper, soft, cyl, ring, sphere, lathe, extrude, starPts, tube, torus, deform, cachedMesh, cachedGeo, hexa, withDetail } from './kit.js';
 import { Loft, skin, decal, ellipse, pad, stitch, path, stud } from './sculpt.js';
 import { cashMat, goldMat, wrapMat } from './materials.js';
 import { toyTier } from './toyShader.js';
 import { artMat } from './artworks.js';
 import { statueCat, statueBull, TROPHIES } from './treasures.js';
+import { atm } from './furniture.js';
 export { cashMat, goldMat };
 
 const mark = (g) => { g.userData.shared = true; return g; };
@@ -207,6 +208,7 @@ export function lootMesh(type, { skin = 0, seed = 0 } = {}) {
   if (type === 'painting') return painting(sd);
   if (type === 'statue') return cachedMesh('statue' + (skin === 5 ? 5 : 4) + '_' + lod(), lean(skin === 5 ? statueBull : statueCat, { e: 0.003, k: 0.85, lite: 0 }));
   if (type === 'trophy') return TROPHIES[skin in TROPHIES ? skin : 0]();
+  if (type === 'atm') return atm({ v: sd % 3 });
   const v = type === 'coin' ? sd % 3 : type === 'jewel' ? sd % 5 : 0;
   const m = cachedMesh('loot_' + type + v + '_' + lod(), lean((k) => (BUILD[type] || BUILD.box)(k, v), type === 'coin' || type === 'jewel' ? { e: 0.003, k: 0.85, lite: 0 } : null)); // 钱袋、首饰一屏十几件，高档也稍收
   if (type === 'pallet') { const g = new THREE.Group(), w = new THREE.Mesh(cachedGeo('loot_wrap', () => { const b = box(1.44, 1.13, 1.1, 0.05); b.translate(0, 0.7, 0); return b; }), wrapMat), c = new THREE.Mesh(palletCash(), cashMat); c.castShadow = c.receiveShadow = true; w.renderOrder = 2; g.add(m, c, w); return g; }

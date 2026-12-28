@@ -1,15 +1,15 @@
 // 俯视跟随镜头：速度前探、装车拉近、安保到了以后更高更抖；进场演出的机位由 breakin.js 给
 import * as THREE from 'three';
 import { clamp, damp } from '../core/util.js';
-import { TRIAL } from '../trial/flag.js';
 
 const PITCH = (52 * Math.PI) / 180;
 /** 每种画面：横向前瞻(秒)、纵向前瞻(秒)、纵向偏移(米，正数 = 角色靠上)、站在车尾和门口时再往银行里偏多少米 */
 const LOOK = { p: [0.52, 0.3, 2.9, 1.3], s: [0.36, 0.22, -0.75, 1.5], d: [0.36, 0.34, 0.7, 2.4] };
+const ZERO = { x: 0, z: 0 };
 const ramp = (a, b, v) => { const u = clamp((v - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
 export class CamRig {
   constructor(S) {
-    this.S = S; this.cam = new THREE.PerspectiveCamera(36, 1.6, 1, 220); this.t = new THREE.Vector3(S.grid.start.x, 0, S.grid.start.z); this.d = 19; this.lx = this.lz = 0; this.b = null;
+    this.S = S; this.cam = new THREE.PerspectiveCamera(36, 1.6, 1, 220); this.t = new THREE.Vector3(S.grid.start.x, 0, S.grid.start.z); this.d = 19; this.lx = this.lz = 0; this.b = null; this.o = { x: 0, z: 0 };
   }
   _put(x, y, z, d, pitch = PITCH) { this.cam.position.set(x, y + Math.sin(pitch) * d, z + Math.cos(pitch) * d); this.cam.lookAt(x, y, z); }
   /** 画面类型：p 竖屏 | s 矮横屏(手机横放) | d 桌面 */
@@ -24,11 +24,11 @@ export class CamRig {
   update(dt) {
     const S = this.S, P = S.player, B = this.base(); if (S.phase === 'intro') return;
     if (S.phase === 'leaving') { const v = S.van.root.position; this.t.x = damp(this.t.x, S.van.at.x, 3, dt); this.t.z = damp(this.t.z, Math.max(v.z - 1, S.van.at.z - 9), 3.4, dt); this.d = damp(this.d, B * 0.95, 2, dt); this._put(this.t.x, 0.5, this.t.z, this.d); return; }
-    const dock = (P.held || P.bag.length > 0) && S.van.inZone(P.pos.x, P.pos.z, 1.2) /* 手里有货才拉近；卸完就拉开，好挑下一趟走哪条路 */, heavy = P.held?.kind === 'pallet';
+    const dock = (P.held || P.bag.length > 0) && S.van.inZone(P.pos.x, P.pos.z, 1.2) /* 手里有货才拉近；卸完就拉开，好挑下一趟走哪条路 */, heavy = !!P.held?.p;
     const L = LOOK[this.lay]; this.lx = damp(this.lx, P.vx * L[0], 2.2, dt); this.lz = damp(this.lz, P.vz * L[1], 2.2, dt);
-    const aim = P.held?.charge > 0 ? P.held.charge * 1.8 : 0, tx = P.pos.x + this.lx + Math.sin(P.yaw) * aim, tz = P.pos.z + this.lz + Math.cos(P.yaw) * aim + this._bias(dt);
-    this.t.x = damp(this.t.x, tx, 6, dt); this.t.z = damp(this.t.z, tz, 6, dt);
-    let d = B * (dock ? 0.86 : heavy ? 1.1 : S.alarm ? 1.06 : 1) * (P.busy?.lock ? 0.78 : 1) * (S.phase === 'busted' ? 0.6 : 1); if (TRIAL) d *= S.chase.stage.cam.d; this.d = damp(this.d, d, S.phase === 'busted' ? 6 : 2.6, dt);
+    const aim = P.charge > 0 ? P.charge * 1.8 : 0, tx = P.pos.x + this.lx + Math.sin(P.yaw) * aim, tz = P.pos.z + this.lz + Math.cos(P.yaw) * aim + this._bias(dt);
+    const o = S.phase === 'play' && !(P.charge > 0) ? S.input.push(this.o, this.lay === 'p', !P.held && !P.bag.length) : ZERO; this.t.x = damp(this.t.x, tx + o.x, 6, dt); this.t.z = damp(this.t.z, tz + o.z, 6, dt); // 右摇杆、鼠标推镜头；蓄力瞄准时不推
+    let d = B * (dock ? 0.86 : heavy ? 1.1 : S.alarm ? 1.06 : 1) * (P.busy?.lock ? 0.78 : 1) * (S.phase === 'busted' ? 0.6 : 1); d *= S.mult.get('cam'); this.d = damp(this.d, d, S.phase === 'busted' ? 6 : 2.6, dt);
     const jit = S.alarm && S.phase === 'play' ? 0.035 : 0; this._put(this.t.x + Math.sin(S.t * 9.1) * jit, 0.6 + Math.sin(S.t * 7.3) * jit, this.t.z, this.d);
   }
   /**

@@ -29,7 +29,7 @@ export class Grid {
     const v = this.marks.V[0];
     this.van = { x: v.x, rear: v.z + 1, z: v.z + 1 - 2.5 };   // rear: 车尾平面 z；z: 车身中心
     this.van.door = { x: v.x - 2.02, z: this.van.z - 1.35 };  // 驾驶座旁
-    this.start = this.marks['@'][0];
+    this.start = this.marks['@']?.[0]; if (map.spawn) { const [cx, cz] = map.spawn; this.start = { cx: Math.floor(cx), cz: Math.floor(cz), x: this.X(cx), z: this.Z(cz), c: '@' }; } // 地图写了 spawn 的从那儿开始（零号金库、翻墙进的那几处）
     this.solidBox(v.x - 1.06, this.van.z - 2.5, v.x + 1.06, this.van.rear, { tag: 'van', h: 2.3 });
     this.front = this._front();
     // 空处与地图外都是实心
@@ -37,7 +37,7 @@ export class Grid {
   }
   /** 正门：院子进大厅的那个门洞 { x0, x1, x, w, z }（z 为墙中线，院子在 −Z 一侧） */
   _front() {
-    const s = this.start; let cz = s.cz + 1; while (cz < this.H - 1 && !this.rows[cz].includes('#')) cz++;
+    const s = this.marks['@']?.[0] || this.start; let cz = s.cz + 1; while (cz < this.H - 1 && !this.rows[cz].includes('#')) cz++;
     let a = s.cx, b = s.cx; while (!isWall(this.at(a - 1, cz)) && a > 0) a--; while (!isWall(this.at(b + 1, cz)) && b < this.W - 1) b++;
     const x0 = this.X(a) - 1, x1 = this.X(b) + 1; return { x0, x1, x: (x0 + x1) / 2, w: x1 - x0, z: this.Z(cz), cz };
   }

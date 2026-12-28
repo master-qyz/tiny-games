@@ -1,6 +1,8 @@
 // 银行里的人：柜员、职员、来办事的客人，还有那颗红色报警钮。
 // 破门前各忙各的；门一炸开每人按自己的节奏反应（跳起、举手、扔东西、抱头跑开），离报警钮最近的柜员冲过去拍下去；
-// 之后蹲在 maps.js 给的角落里发抖、探头，玩家跑过或保安闯进来会吓一缩。没有碰撞，不参与任何玩法。
+// 之后蹲在地图给的角落里发抖、探头，玩家跑过或保安闯进来会吓一缩。没有碰撞，不参与任何玩法。
+// 特殊地点：地图可以一个人都没有（people 是空的）、没有报警钮（alarm 不写）；地点卡片的 people 决定请谁来、说什么：{ guest:[客人种类…], teller, clerk, fear:[…], glad:[…] }，写几样换几样。
+// 地图里带 out:[cx,cz] 的人受惊以后跑到院子里站着看热闹，不蹲。
 import * as THREE from 'three';
 import { clamp, dampAngle, wrapAngle, makeRng, easeOutBack } from '../core/util.js';
 import { createCharacter } from '../art/characters.js';
@@ -8,11 +10,12 @@ import { CIV_POSE as P, newspaper, handbag } from '../art/characterCivs.js';
 import { box, cyl, sphere, taper, soft, cachedGeo, cachedMesh } from '../art/kit.js';
 import { toyInst, textTex, fitText, texMat, canvasTex } from '../art/materials.js';
 import { toyTier } from '../art/toyShader.js';
+import { L, tr } from '../i18n.js';
 
-/** 每家银行的客人是谁（按 people 里 guest 的顺序取） */
+/** 每家银行的客人是谁（按 people 里 guest 的顺序取）。地点卡片写了 people.guest 的用它的 */
 const GUEST = [['granny', 'courier', 'reader'], ['courier', 'granny', 'reader'], ['lady', 'reader', 'tourist'], ['reader', 'courier', 'granny'], ['tourist', 'lady', 'granny'], ['reader', 'lady', 'courier']];
 const CAP = [4, 5, 6, 7], FACE = { S: 0, E: Math.PI / 2, N: Math.PI, W: -Math.PI / 2 };
-const FEAR = ['别踩我！', '我什么都没看见', '拿了快走吧……', '吓死我了！', '别看我，我是盆栽'], GLAD = ['保安来啦！', '在那边！'];
+const FEAR = [L('别踩我！', "Don't step on me!"), L('我什么都没看见', "I didn't see a thing"), L('拿了快走吧……', 'Take it and go...'), L('吓死我了！', 'You scared me!'), L('别看我，我是盆栽', "Don't look at me. I'm a potted plant")], GLAD = [L('保安来啦！', "Guards are here!"), L('在那边！', 'Over there!')];
 const _o = { x: 0, z: 0 }, _a = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
 /** 拍按钮时整个人跳起来压上去：u 离拍下还有几秒 → 离地高度 */
@@ -20,20 +23,20 @@ const leap = (u) => (u > 0.44 ? 0 : u > 0.1 ? 0.56 * Math.sin(((0.44 - u) / 0.34
 
 export class People {
   constructor(S) {
-    this.S = S; this.t = 0; this.list = []; this.air = []; this.say = 6; this.lit = false; this.heard = false; const map = S.level.map, G = S.grid, r = makeRng(S.run.skin * 31 + 7), cap = CAP[S.engine.tier];
-    this.root = new THREE.Group(); this.root.name = 'people'; S.scene.add(this.root); this._post(map.alarm);
+    this.S = S; this.t = 0; this.list = []; this.air = []; this.say = 6; this.lit = false; this.heard = false; this.cast = { guest: GUEST[S.run.skin] || GUEST[0], teller: 'teller', clerk: 'clerk', fear: FEAR, glad: GLAD, ...S.run.place.people }; const map = S.level.map, G = S.grid, r = makeRng(S.run.skin * 31 + 7), cap = CAP[S.engine.tier];
+    this.root = new THREE.Group(); this.root.name = 'people'; S.scene.add(this.root); if (map.alarm) this._post(map.alarm); else { this.at = new THREE.Vector3(G.front.x, 1, G.front.z); this.op = { x: G.front.x, z: G.front.z + 1 }; this.opYaw = this.yaw = 0; } // 没有报警钮的地方
     // 按报警钮的人：离得最近的柜员 / 职员；其余的人里客人和职员穿插着取，低档少几个
-    const src = map.people.map((p) => ({ ...p, x: G.X(p.at[0]), z: G.Z(p.at[1]) })), D = (p) => Math.hypot(p.x - this.op.x, p.z - this.op.z), staff = src.filter((p) => p.role !== 'guest').sort((a, b) => D(a) - D(b)), guest = src.filter((p) => p.role === 'guest'), pick = [];
+    const C = this.cast, src = (map.people || []).map((p) => ({ ...p, x: G.X(p.at[0]), z: G.Z(p.at[1]) })), D = (p) => Math.hypot(p.x - this.op.x, p.z - this.op.z), staff = src.filter((p) => p.role !== 'guest').sort((a, b) => D(a) - D(b)), guest = src.filter((p) => p.role === 'guest'), pick = [];
     while (pick.length < cap && (staff.length || guest.length)) { if (staff.length) pick.push(staff.shift()); if (guest.length && pick.length < cap) pick.push(guest.shift()); }
-    const { lod } = toyTier, lean = S.engine.tier === 2 ? 0.74 : lod; let gi = 0; pick.forEach((p, i) => { toyTier.lod = i ? lean : lod; /* 高档只有按报警钮的那位给特写，用足面数 */ this._add(p, p.role === 'guest' ? GUEST[S.run.skin][gi++ % 3] : p.role === 'teller' ? 'teller' : 'clerk', i, r); }); toyTier.lod = lod; this.slapper = this.list[0]; if (this.slapper) { const p = this.slapper; p.toOp = this._path(p.x0, p.z0, this.op.x, this.op.z); p.toHide = this._path(this.op.x, this.op.z, p.hx, p.hz); }
+    const { lod } = toyTier, lean = S.engine.tier === 2 ? 0.74 : lod; let gi = 0; pick.forEach((p, i) => { toyTier.lod = i ? lean : lod; /* 高档只有按报警钮的那位给特写，用足面数 */ this._add(p, p.kind || (p.role === 'guest' ? C.guest[gi++ % C.guest.length] : p.role === 'teller' ? C.teller : C.clerk), i, r); }); toyTier.lod = lod; this.slapper = this.list[0]; if (this.slapper) { const p = this.slapper; p.toOp = this._path(p.x0, p.z0, this.op.x, this.op.z); p.toHide = this._path(this.op.x, this.op.z, p.hx, p.hz); }
     // 头顶的「！」：一个实例化网格，只在破门那一下出现
     const g = cachedGeo('ppl_mark', (k) => { k.add(taper(0.16, 0.44, 0.1, 0.27, 0.13, 0.03), '#ff4a26', 'gloss', { y: 0.4, ao: 0 }); k.add(sphere(0.095, 12, 9), '#ff4a26', 'gloss', { y: 0.06, ao: 0 }); k.add(taper(0.26, 0.56, 0.06, 0.39, 0.06, 0.02), '#fff3d8', 'satin', { y: 0.4, z: -0.05, ao: 0 }); k.add(cyl(0.145, 0.145, 0.06, 16, 0.01), '#fff3d8', 'satin', { y: 0.06, z: -0.05, rx: Math.PI / 2, ao: 0 }); });
     this.mark = new THREE.InstancedMesh(g, toyInst, Math.max(1, this.list.length)); this.mark.frustumCulled = false; this.mark.visible = false; this.root.add(this.mark);
   }
   _path(ax, az, bx, bz) { const p = this.S.grid.path(ax, az, bx, bz) || [{ x: ax, z: az }, { x: bx, z: bz }]; let L = 0; for (let i = 1; i < p.length; i++) L += p[i].l = Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z); p.L = L; return p; }
   _add(d, kind, i, r) {
-    const S = this.S, G = S.grid, ch = createCharacter({ kind, seed: i + S.run.skin * 3 }), hx = G.X(d.hide[0]), hz = G.Z(d.hide[1]); this.root.add(ch.root);
-    const p = { ch, kind, role: d.role, i, x: d.x, z: d.z, x0: d.x, z0: d.z, yaw: FACE[d.face], hx, hz, hyaw: (r() - 0.5) * 1.3, st: 'calm', t: r() * 3, y: 0, vy: 0, del: 0, cd: 0, sp: 0, seg: 1, sd: 0, ph: r() * 6, own: { L: [0.9, 0.1, 0.8, 0], R: [0.9, 0.1, 0.8, 0], lean: 0.06, headX: 0.16 }, s: { speed: 0, pose: null, rate: 13, look: 0, scared: false, action: 'none' }, item: null };
+    const S = this.S, G = S.grid, ch = createCharacter({ kind, seed: i + S.run.skin * 3 }), [hcx, hcz] = d.out || d.hide, hx = G.X(hcx), hz = G.Z(hcz); this.root.add(ch.root);
+    const p = { ch, kind, role: d.role, i, x: d.x, z: d.z, x0: d.x, z0: d.z, yaw: FACE[d.face], hx, hz, out: !!d.out, hyaw: d.out ? 0 : (r() - 0.5) * 1.3, st: 'calm', t: r() * 3, y: 0, vy: 0, del: 0, cd: 0, sp: 0, seg: 1, sd: 0, ph: r() * 6, own: { L: [0.9, 0.1, 0.8, 0], R: [0.9, 0.1, 0.8, 0], lean: 0.06, headX: 0.16 }, s: { speed: 0, pose: null, rate: 13, look: 0, scared: false, action: 'none' }, item: null };
     p.away = this._path(d.x, d.z, hx, hz);
     const it = kind === 'reader' ? ['ppl_news', newspaper, [0, 0.98, 0.5], [-0.35, Math.PI, 0]] : kind === 'granny' || kind === 'lady' ? ['ppl_bag', handbag, [0, 0.55, 0.36], [0, 0, 0]] : null;
     if (it) { const m = cachedMesh(it[0], it[1]); m.position.set(...it[2]); m.rotation.set(...it[3], 'YXZ'); ch.body.add(m); p.item = { m, pos: it[2], rot: it[3], flat: kind === 'reader', on: true, vx: 0, vy: 0, vz: 0, w: 0, y: 0 }; }
@@ -55,14 +58,14 @@ export class People {
     // 按下之后地上一圈一圈的红光；俯视镜头里一眼就找得到是哪儿在响
     const t = canvasTex(64, 64, (c) => { const q2 = c.createRadialGradient(32, 32, 0, 32, 32, 32); c.fillStyle = '#000'; c.fillRect(0, 0, 64, 64); q2.addColorStop(0, '#fff'); q2.addColorStop(0.3, '#8c8c8c'); q2.addColorStop(1, '#000'); c.fillStyle = q2; c.fillRect(0, 0, 64, 64); });
     const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-Math.PI / 2); this.glow = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: t, color: '#ff2a10', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.glow.position.y = y + 0.03; this.glow.scale.setScalar(4.2); this.glow.renderOrder = 5; this.glow.visible = false; g.add(this.glow); S.rf.hide.push(this.glow);
-    if (!on) { const tm = texMat('ppl_lbl', () => textTex(192, 96, (c, W, H) => fitText(c, '报警', W / 2, H / 2 + 4, W * 0.92, 78, { color: '#c41f0e' })), { transparent: true, polygonOffset: true }), q2 = new THREE.Mesh(cachedGeo('ppl_lblq', () => new THREE.PlaneGeometry(0.3, 0.15)), tm); q2.position.set(-0.06, y + 0.183, 0.17); q2.rotation.x = -Math.PI / 2; g.add(q2); this.parts.push(q2); }
+    if (!on) { const tm = texMat('ppl_lbl', () => textTex(192, 96, (c, W, H) => fitText(c, tr('报警', 'ALARM'), W / 2, H / 2 + 4, W * 0.92, 78, { color: '#c41f0e' })), { transparent: true, polygonOffset: true }), q2 = new THREE.Mesh(cachedGeo('ppl_lblq', () => new THREE.PlaneGeometry(0.3, 0.15)), tm); q2.position.set(-0.06, y + 0.183, 0.17); q2.rotation.x = -Math.PI / 2; g.add(q2); this.parts.push(q2); }
     // 拍按钮的人站哪：朝向那一侧，被家具顶开就让一让
     const o = (this.op = { x: x + Math.sin(yaw) * 0.62, z: z + Math.cos(yaw) * 0.62 }); G.resolve(o, 0.3, { circles: false }); this.opYaw = Math.atan2(x - o.x, z - o.z);
   }
   /** 小红灯立在按钮的镜头一侧时会正好盖住按钮：换到另一侧 */
-  lampAway(c) { const s = Math.sin(this.yaw), k = Math.cos(this.yaw), dx = c.x - this.at.x, dz = c.z - this.at.z; if (dx * k - dz * s > 0.2 && this.parts[2].position.x > 0) this.flip(); }
+  lampAway(c) { if (!this.parts) return; const s = Math.sin(this.yaw), k = Math.cos(this.yaw), dx = c.x - this.at.x, dz = c.z - this.at.z; if (dx * k - dz * s > 0.2 && this.parts[2].position.x > 0) this.flip(); }
   /** 警报按下 */
-  press() { this.lit = true; this.pt = 0; this.glow.visible = true; }
+  press() { if (!this.glow) return; this.lit = true; this.pt = 0; this.glow.visible = true; }
 
   // ---------------------------------------------------------------- 演出
   /** 听见外面的动静：抬头往门口看 */
@@ -92,7 +95,7 @@ export class People {
     for (const o of this.air) this._rest(o); this.air.length = 0; this.mark.visible = false; if (!this.lit) this.press();
   }
   /** 安保冲进来：众人松一口气，欢呼一阵再蹲回去 */
-  arrive() { for (const p of this.list) if (p.st !== 'hide' && p.st !== 'calm') { p.st = 'cheer'; p.t = 0; } else if (p.st === 'hide') { p.st = 'cheer'; p.t = -0.4 - p.i * 0.12; } const p = this.list[this.list.length - 1]; if (p) this.S.ui.floatAt(_a.set(p.x, 2, p.z), this.S.camera, GLAD[this.S.run.skin % 2], 'info', 0.7); }
+  arrive() { for (const p of this.list) if (p.st !== 'hide' && p.st !== 'calm') { p.st = 'cheer'; p.t = 0; } else if (p.st === 'hide') { p.st = 'cheer'; p.t = -0.4 - p.i * 0.12; } const p = this.list[this.list.length - 1]; if (p) this.S.ui.floatAt(_a.set(p.x, 2, p.z), this.S.camera, this.cast.glad[this.S.run.skin % this.cast.glad.length], 'info', 0.7); }
 
   // ---------------------------------------------------------------- 每帧
   _walk(p, dt) {
@@ -124,10 +127,13 @@ export class People {
   }
   /** 附近一声巨响（砸玻璃、货物落地、触发报警器）：蹲着的人各自一哆嗦，离得近的先跳 */
   flinch(x, z, r) { for (const p of this.list) { const d = Math.hypot(p.x - x, p.z - z); if (p.st === 'hide' && d < r && !(p.hop > 0) && p.cd < 2.6) { p.hop = 0.34 + d * 0.035; p.cd = Math.max(p.cd, 2.9); } } }
+  /** 站在院子里看热闹：朝着门口，隔一阵蹦一下叫好 */
+  _watch(p, s, dt) { const f = this.S.grid.front, c = (this.t + p.ph * 1.7) % 5.5; s.speed = 0; s.rate = 12; s.scared = false; s.look = 0; s.pose = null; p.yaw = dampAngle(p.yaw, Math.atan2(f.x - p.x, f.z - p.z), 6, dt); s.action = c < 1.1 ? 'cheer' : 'none'; p.y = 0; }
   /** 蹲着：抱头 → 偶尔探头看你 → 被吓到缩回去 */
   _hide(p, s, dt, A) {
+    if (p.out) { this._watch(p, s, dt); return; }
     const S = this.S, dx = A.pos.x - p.x, dz = A.pos.z - p.z, d = Math.hypot(dx, dz), c = (this.t + p.ph * 1.7) % 6.5; s.speed = 0; s.rate = 9; s.scared = true; p.yaw = dampAngle(p.yaw, p.hyaw, 6, dt); p.cd -= dt;
-    if (p.cd <= 0 && S.phase === 'play' && ((d < 2.1 && A.speed > 2.6) || S.guards.near(p.x, p.z, 1.9))) { p.cd = 3.2; p.hop = 0.34; if (this.say <= 0 && d < 2.4) { this.say = 16; S.ui.floatAt(_a.set(p.x, 1.7, p.z), S.camera, FEAR[Math.floor(this.t * 7) % FEAR.length], 'info', 0.62); } }
+    if (p.cd <= 0 && S.phase === 'play' && ((d < 2.1 && A.speed > 2.6) || S.guards.near(p.x, p.z, 1.9))) { p.cd = 3.2; p.hop = 0.34; if (this.say <= 0 && d < 2.4) { this.say = 16; S.ui.floatAt(_a.set(p.x, 1.7, p.z), S.camera, this.cast.fear[Math.floor(this.t * 7) % this.cast.fear.length], 'info', 0.62); } }
     // 玩家要站的地方正好蹲着人：往旁边挪开，走了再挪回来
     const k = d < 0.95 ? 0.95 - d : 0; if (k || p.x !== p.hx || p.z !== p.hz) { _o.x = p.hx; _o.z = p.hz; if (k) { const l = Math.max(d, 0.05); _o.x = p.x - (d > 0.05 ? dx / l : 1) * k; _o.z = p.z - (dz / l) * k; S.grid.resolve(_o, 0.24, { circles: false }); } const u = 1 - Math.exp(-(k ? 11 : 3) * dt); p.x += (_o.x - p.x) * u; p.z += (_o.z - p.z) * u; if (!k && Math.hypot(p.x - p.hx, p.z - p.hz) < 0.01) { p.x = p.hx; p.z = p.hz; } }
     if (p.hop > 0) { p.hop -= dt; p.y = Math.max(0, Math.sin((1 - p.hop / 0.34) * Math.PI) * 0.24); s.pose = P.startle; s.rate = 34; s.look = 0; } else { p.y = 0; const peek = c < 1.7 && p.cd < 1.4; s.pose = peek ? P.peek : P.cower; s.look = peek && d < 9 ? clamp(wrapAngle(Math.atan2(dx, dz) - p.yaw), -1, 1) : 0; }

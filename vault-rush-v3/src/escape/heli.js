@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createHeli } from '../art/vehicles.js';
 import { clamp, damp, dampAngle } from '../core/util.js';
+import { L } from '../i18n.js';
 
 const R = 3.3; // 光圈半径
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion();
@@ -32,7 +33,7 @@ export class Heli {
     const g = this.g; if (this.on) return;
     this.on = true; this.t = 0; this.lock = 0; this.leaving = false; this.s = g.van.s - 30; this.x = 14; this.y = 26; this.sx = g.van.x + 6; this.ss = g.van.s + 6;
     this.root.visible = this.disc.visible = this.cone.visible = true;
-    g.warn('直升机！躲开探照灯', 'up', 2.6);
+    g.warn(L('直升机！躲开探照灯', 'Chopper! Dodge the light'), 'up', 2.6);
   }
   stop() { if (this.on && !this.leaving) { this.leaving = true; this.t = 0; } }
   update(dt) {
@@ -66,8 +67,8 @@ export class Heli {
     this.cone.material.opacity = seen ? 0.75 : 0.45; this.disc.material.color.set(seen ? '#ffb38a' : '#fff2cc');
     if (this.lock >= 1) {
       this.lock = 0.25; g.extraCops = Math.min(2, g.extraCops + 1);
-      g.hud.call('被锁定！', '增援上路，前方空投钉刺带'); g.audio.play('siren', { vol: 0.9 });
-      const s = van.s + Math.max(90, van.v * 3.2); if (!g.plan.blocked(s)) { const sd = g.rng.chance(0.5) ? 1 : -1; g.obs.spawn({ kind: 'spikes', s, x: sd * g.track.half(s) * 0.5 }); g.warn('钉刺带', sd > 0 ? 'left' : 'right', 2.4); }
+      g.hud.call(L('被锁定！', 'Spotted!'), L('增援上路，前方空投钉刺带', 'Backup coming. Spikes ahead')); g.audio.play('siren', { vol: 0.9 });
+      const s = van.s + Math.max(90, van.v * 3.2); if (!g.plan.blocked(s)) { const sd = g.rng.chance(0.5) ? 1 : -1; g.obs.spawn({ kind: 'spikes', s, x: sd * g.track.half(s) * 0.5 }); g.warn(L('钉刺带', 'Spikes'), sd > 0 ? 'left' : 'right', 2.4); }
     }
   }
 }

@@ -1,6 +1,6 @@
-// 建关：墙体、地面、陈设、可搬走的容器（货架/金条架/保管箱/展柜/画/钞票垛/巨像/镇馆之宝）
+// 建关：墙体、地面、陈设、可搬走的容器（货架/金条架/保管箱/展柜/画/钞票垛/巨像/镇店货）
 import * as THREE from 'three';
-import { LOOT, BOX_DROPS } from '../data/compat.js';
+import { BOX_DROPS } from '../data/loot.js';
 import { makeRng, clamp, easeOutBack } from '../core/util.js';
 import { Kit, box, taper, withDetail } from '../art/kit.js';
 import * as P from '../art/props.js';
@@ -8,7 +8,6 @@ import { FURN, hung } from './furn.js';
 import { tillTray, smallSafe, cashCart } from '../art/furniture.js';
 import { planLevel, runs, TILL_H } from './plan.js';
 import { lootMesh } from '../art/loot.js';
-import { mat } from '../art/materials.js';
 import { Grid, CELL } from './grid.js';
 import { buildFloor, mix } from './floor.js';
 import { buildWalls, vaultJamb, gateJamb } from './walls.js';
@@ -18,7 +17,6 @@ import { buildCeiling } from './ceiling.js';
 import { setLite } from './lite.js';
 import { InstBatch, bakeStatic } from './pool.js';
 import { toyTier } from '../art/toyShader.js';
-import { TRIAL } from '../trial/flag.js';
 
 const DECO = { plant: P.plant, crate: P.crate, lamp: P.lamp, barrier: P.barrier };
 // 投影替身：方方正正的家具，中档以上只用一个藏在里面的方块投影，影子一样，省一半三角形。[宽, 高, 深, 颜色, 前后偏移]
@@ -29,6 +27,8 @@ const MIRROR = 1, rough = (fn, lv = 0.55) => { const { hi, lod } = toyTier; toyT
 const caster = (geo, color, y) => { const k = new Kit(); k.add(geo, color, 'satin', { y }); const m = k.mesh(); m.name = 'caster'; m.receiveShadow = true; return m; };
 const SAFE_DROPS = [['ledger', 62], ['diamond', 38]]; // 行长的小保险柜：里面准是好东西
 export const TIER = ['bond', 'watch', 'ledger', 'diamond'];
+/** 推得走的大件：模型和碰撞由 heavy.js 建，这里只记下摆在哪 */
+const BULK = new Set(['pallet', 'atm', 'statue']);
 
 export class Level {
   constructor(S, map) {
@@ -37,13 +37,15 @@ export class Level {
     this.root = new THREE.Group(); S.scene.add(this.root);
     this.rng = makeRng(S.run.seed);
     this.shelves = []; this.boxes = []; this.cases = []; this.arts = []; this.pallets = []; this.statues = []; this.gates = []; this.entries = []; this.trophy = null;
+    /** bulk：等着 heavy.js 来建的大件；slots[家具 id]：只放了碰撞盒的家具在哪，模型由插件自己建；walls：保管箱一共几面墙 */
+    this.bulk = []; this.slots = {}; this.walls = 0;
     this.total = 0; this.twins = S.engine.tier > 1 ? new Map() : null; // 正本 → 倒影替身
     const statics = []; setLite(S.engine.tier);
     const wall = () => buildWalls(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier), W = S.engine.tier === 2 ? withDetail({ e: 0.005, k: 1, lite: 0 }, wall) : wall(); /* 高档：墙上一厘米以内的倒角在二十米外不到一个像素，省掉 */ this.globes = W.globes; this.root.add(W.group);
     this._openings(statics); this._props(statics); this._yard(statics);
     this.floor = buildFloor(this.grid, S, S.rf, this.plan);
     this.street = buildStreet(S, this.grid, S.rf, this.floor.voids); S.rf.hide.push(this.street.group);
-    const still = bakeStatic(statics, { size: S.engine.tier > 1 ? 13 : 17, name: 'statics' });
+    const bake = (list) => bakeStatic(list, { size: S.engine.tier > 1 ? 13 : 17, name: 'statics' }), still = bake(S.areas?.split(statics, bake) || statics); // 盖着的房间里那份归各间自己，翻开才画
     this.root.add(this.floor.group, still, buildDecor(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier, this.plan), this.street.group);
     this.ceiling = buildCeiling(this.grid, S.light.L, S.run.skin); this.root.add(this.ceiling);
     this.doorBatch?.build(); if (this.twins) this._mirror(statics, still, W.group);
@@ -56,8 +58,11 @@ export class Level {
   /** 给一件陈设登记替身：同样的摆法，按低档重建一遍 */
   _twin(o, make) { if (!this.twins) return; const t = rough(make); t.position.copy(o.position); t.quaternion.copy(o.quaternion); t.scale.copy(o.scale); this.twins.set(o, t); }
   dispose() { this.floor.dispose(); this.street.dispose(); }
-  /** 单件价值。第一家银行的镇馆之宝只是枚纪念币，按地图 trophyMul 折价，免得新手第一单就跳级 */
-  val(type, q = 1) { const r = this.S.run; return Math.round(LOOT[type].value * r.mult * q) * (type === 'trophy' ? r.place.trophyMul : 1); }
+  /** 还在原位的一件，这一刻拿下来值多少。q 成色 */
+  val(type, q = 1) { return Math.round(this.S.take.price(type) * q); }
+  /** 货在哪：同一架、同一面墙共用一个对象，进场建一次。写进 item.from */
+  _src(kind, x, z, o) { return { kind, room: this.S.areas?.at(x, z)?.id ?? null, x, z, ...o }; }
+  _add(type, n = 1) { this.total += n * this.S.take.unit(type); }
 
   // ---------- 门洞 ----------
   _openings(out) {
@@ -108,69 +113,61 @@ export class Level {
   /** 按 plan 建模并登记可拿的东西；碰撞盒在 planLevel 里已经加好 */
   _props(out) {
     const S = this.S, rng = this.rng, skin = S.run.skin, put = (o, p, y = 0) => { o.position.set(p.x, y, p.z); o.rotation.y = p.yaw; o.updateMatrixWorld(true); return o; };
-    const w8 = BOX_DROPS.map(([t, w]) => [t, w * (1 + S.run.stats.luck * [0, 0.6, 1.2, 1.8][TIER.indexOf(t)])]);
     /** 码着一件件货的架子。dist：人站的那一侧离中心多远；item 码的是什么 */
     const rack = (make, it, item, y, dist) => {
       const o = make(); put(o, it, y); this._twin(o, make); if (S.engine.tier > 0) shade(o, it.kind === 'gold' ? 'rack' : it.kind); out.push(o); const slots = o.userData.slots.slice(0, it.n).map((v) => v.clone().applyMatrix4(o.matrixWorld)), sx = Math.sin(it.yaw), cz = Math.cos(it.yaw);
-      const u = { type: item, kind: it.kind, x: it.x + sx * dist, z: it.z + cz * dist, yaw: it.yaw, slots, h: [], n: slots.length, half: it.kind === 'till' ? 0.35 : it.kind === 'cart' ? 0.5 : 0.8, all: it.kind === 'cart' }; // all：哪一面都能拿
+      const u = { type: item, kind: it.kind, x: it.x + sx * dist, z: it.z + cz * dist, yaw: it.yaw, slots, h: [], n: slots.length, half: it.kind === 'till' ? 0.35 : it.kind === 'cart' ? 0.5 : 0.8, all: it.kind === 'cart', src: this._src(it.kind === 'cash' ? 'rack' : it.kind, it.x, it.z) }; // all：哪一面都能拿
       slots.forEach((v, i) => { const h = S.items.make(item); u.h.push(h); S.items.place(h, v.x, v.y, v.z, it.yaw + (rng() - 0.5) * 0.14); });
-      this.shelves.push(u); this.total += u.n * this.val(item);
+      this.shelves.push(u); this._add(item, u.n);
     };
     const doors = (make, it, drops) => { // 带门的柜子：门单独实例化，箱体并入静态批
-      const o = make(); put(o, it); this._twin(o, make); if (S.engine.tier > 0) shade(o, it.kind); const list = o.userData.doors; for (const d of list) { d.mesh.userData.par = d.mesh.parent; d.mesh.traverse((q) => { q.userData.nobake = true; }); } out.push(o);
+      const o = make(); put(o, it); this._twin(o, make); if (S.engine.tier > 0) shade(o, it.kind); const list = o.userData.doors; for (const d of list) { d.mesh.userData.par = d.mesh.parent; d.mesh.traverse((q) => { q.userData.nobake = true; }); } out.push(o); const wall = this.walls++, src = this._src(it.kind, it.x, it.z, { wall });
       for (const d of list) {
         this.doorBatch.add(d.mesh); const front = d.pos.clone().applyMatrix4(o.matrixWorld), type = rng.weighted(drops);
-        this.boxes.push({ door: d, x: front.x, y: d.pos.y, z: front.z, yaw: it.yaw, type, open: 0, done: false, safe: it.kind === 'safe' }); this.total += this.val(type);
+        this.boxes.push({ door: d, x: front.x, y: d.pos.y, z: front.z, yaw: it.yaw, type, wall, src, open: 0, done: false, safe: it.kind === 'safe' }); this._add(type);
       }
     };
     const MAKE = {
       cash: (it) => rack(P.cashShelf, it, 'cash', 0, 0.35), gold: (it) => rack(P.goldRack, it, 'gold', 0, 0.45),
       till: (it) => rack(tillTray, it, 'cash', TILL_H, 0.35), cart: (it) => rack(cashCart, it, 'cash', 0, 0),
-      box: (it) => doors(P.depositWall, it, w8), safe: (it) => doors(smallSafe, it, SAFE_DROPS),
+      box: (it) => doors(P.depositWall, it, BOX_DROPS), safe: (it) => doors(smallSafe, it, SAFE_DROPS),
       coins: (it) => { const base = put(P.coinPile(), it); this._twin(base, P.coinPile); out.push(base); const sl = base.userData.slots; for (let i = 0; i < it.n; i++) { const v = sl[i % sl.length]; sack(it.x + v.x, Math.max(0.1, v.y), it.z + v.z); } },
       sack: (it) => sack(it.x, 0, it.z), case: (it) => this._case(it, put, out), art: (it) => this._painting(it, out, put),
-      pallet: (it) => this.addPallet(it.x, it.z, it.yaw), statue: (it) => this.addStatue(it.x, it.z, it.yaw), tower: (it) => this._tower(it, out, put),
-      trophy: (it) => { const ped = put(P.pedestal(), it); this._twin(ped, P.pedestal); const top = ped.userData.top.clone().applyMatrix4(ped.matrixWorld), mesh = lootMesh('trophy', { skin }); out.push(ped); mesh.position.copy(top); this.root.add(mesh); this.trophy = { x: it.x, z: it.z, top, mesh, base: ped, taken: false }; this.total += this.val('trophy'); },
+      tower: (it) => this._tower(it, out, put), relic: () => {}, // 老物件由它自己的插件摆
+      nap: (it) => { const make = () => FURN.armchair.make({ pal: this.pal, skin, seed: 0, dark: S.light.L.dark }), o = put(make(), it); this._twin(o, make); out.push(o); }, // 值班椅；坐着打瞌睡的人由 rooms 插件派
+      trophy: (it) => { const ped = put(P.pedestal(), it); this._twin(ped, P.pedestal); const top = ped.userData.top.clone().applyMatrix4(ped.matrixWorld), mesh = lootMesh('trophy', { skin }); out.push(ped); mesh.position.copy(top); this.root.add(mesh); S.areas?.own(mesh, it.x, it.z); this.trophy = { x: it.x, z: it.z, top, mesh, base: ped, taken: false, src: this._src('trophy', it.x, it.z) }; this._add('trophy'); },
     };
-    const sack = (x, y, z) => { S.items.drop({ type: 'coin', q: 1 }, x, y, z, 0, 0, 0, { rest: true, hold: 0 }); this.total += this.val('coin'); }; // 钱袋：直接就是地上的可搬物
+    const sack = (x, y, z) => { S.items.drop(S.take.lay('coin', this._src('sack', x, z)), x, y, z, 0, 0, 0, { rest: true, hold: 0 }); this._add('coin'); }; // 钱袋：直接就是地上的可搬物，头一次扛起来才锁价
     this.doorBatch = new InstBatch(this.root, 14); this.artSeed = S.run.seed % 97;
-    for (const it of this.plan.loot) MAKE[it.kind](it);
+    for (const it of this.plan.loot) if (BULK.has(it.kind)) { this.bulk.push({ type: it.kind, x: it.x, z: it.z, yaw: it.yaw, src: this._src(it.kind, it.x, it.z) }); this._add(it.kind); } else MAKE[it.kind]?.(it);
     for (const [seed, p] of this.plan.props.entries()) {
+      if (p.mod) { (this.slots[p.id] ||= []).push({ x: p.x, z: p.z, yaw: p.yaw, solid: p.solid, o: p.o }); continue; }
       const make = () => (DECO[p.id] || FURN[p.id].make)({ pal: this.pal, skin, seed, dark: S.light.L.dark, arts: p.id === 'panel' && hung(p, this.plan.loot), ...p.o }), o = make(); if (p.o.k) o.scale.x = p.o.k;
       out.push(put(o, { x: p.x, z: p.z, yaw: p.yaw + (p.o.a || 0) })); this._twin(o, make); if (S.engine.tier > 0) shade(o, p.id); // o.a：看起来稍微歪一点（弧度），碰撞盒不变
     }
   }
   _case(it, put, out) {
-    const o = put(P.displayCase(), it), top = o.userData.top.clone().applyMatrix4(o.matrixWorld), h = this.S.items.make('jewel'); this.root.add(o);
+    const o = put(P.displayCase(), it), top = o.userData.top.clone().applyMatrix4(o.matrixWorld), h = this.S.items.make('jewel'); this.root.add(o); this.S.areas?.own(o, it.x, it.z);
     const foot = () => { const f = new THREE.Group(); f.add(P.displayCase().children[0]); return f; }, base = put(foot(), it); o.remove(o.children[0]); this._twin(base, foot); out.push(base); // 木座不会动，并进静态批；玻璃和框留着给切割、砸碎用
     if (this.twins) o.traverse((q) => { if (q.isMesh && q.material.transparent) this.S.rf.hide.push(q); }); // 糊倒影里看不出玻璃
     this.S.items.place(h, top.x, top.y, top.z, it.yaw);
-    this.cases.push({ obj: o, x: it.x, z: it.z, top, h, prog: 0, done: false }); this.total += this.val('jewel');
+    this.cases.push({ obj: o, x: it.x, z: it.z, top, h, prog: 0, done: false, src: this._src('case', it.x, it.z) }); this._add('jewel');
   }
   /** 名画：背后是高墙或展墙就挂上去，否则支个画架 */
   _painting(it, out, put) {
     const S = this.S, seed = ++this.artSeed, make = it.hang ? P.paintingMount : P.easel, o = make(), y = it.lift || 0;
     put(o, it, y); this._twin(o, make); out.push(o);
     const top = o.userData.top.clone().applyMatrix4(o.matrixWorld), mesh = lootMesh('painting', { skin: S.run.skin, seed });
-    mesh.position.copy(top); mesh.rotation.set(o.userData.tilt || 0, it.yaw, 0, 'YXZ'); this.root.add(mesh);
-    this.arts.push({ x: it.x + Math.sin(it.yaw) * 0.5, z: it.z + Math.cos(it.yaw) * 0.5, yaw: it.yaw, top, mesh, seed, taken: false }); this.total += this.val('painting');
+    mesh.position.copy(top); mesh.rotation.set(o.userData.tilt || 0, it.yaw, 0, 'YXZ'); this.root.add(mesh); S.areas?.own(mesh, it.x, it.z);
+    const fake = !!(it.o?.fake || it.fake);
+    this.arts.push({ fake, src: this._src('art', it.x, it.z, fake ? { seed, fake } : { seed }), x: it.x + Math.sin(it.yaw) * 0.5, z: it.z + Math.cos(it.yaw) * 0.5, yaw: it.yaw, top, mesh, seed, taken: false }); if (!fake) this._add('painting');
   }
-  addPallet(x, z, yaw) {
-    const mesh = lootMesh('pallet', { skin: this.S.run.skin, seed: this.pallets.length }); mesh.position.set(x, 0, z); mesh.rotation.y = yaw; this.root.add(mesh);
-    const c = { x, z, r: 0.82, h: 1.3, on: true, tag: 'pallet' }; this.grid.circles.push(c);
-    const p = { x, z, yaw, mesh, c, loss: 0, vx: 0, vz: 0, loaded: false }; c.owner = p; this.pallets.push(p); this.total += this.val('pallet'); return p;
-  }
-  addStatue(x, z, yaw) {
-    const mesh = lootMesh('statue', { skin: this.S.run.skin, seed: this.statues.length }); mesh.position.set(x, 0, z); mesh.rotation.y = yaw; this.root.add(mesh);
-    const c = { x, z, r: 0.78, h: 2.2, on: true, tag: 'statue' }; this.grid.circles.push(c);
-    const s = { x, z, yaw, mesh, c, state: 'idle' }; c.owner = s; this.statues.push(s); this.total += this.val('statue'); return s;
-  }
-  /** 金条塔：镇馆之宝拿走后，基座上码 10 根 */
+  /** 金条塔：今晚没有镇店货，基座上改码 10 根 */
   _tower(it, out, put) {
-    const ped = put(P.pedestal(), it); this._twin(ped, P.pedestal); const y0 = ped.userData.top.y, u = { type: 'gold', kind: 'tower', x: it.x, z: it.z, yaw: 0, slots: [], h: [], n: 0, all: true, half: 0.3 }; out.push(ped);
+    const ped = put(P.pedestal(), it); this._twin(ped, P.pedestal); const y0 = ped.userData.top.y, u = { type: 'gold', kind: 'tower', x: it.x, z: it.z, yaw: 0, slots: [], h: [], n: 0, all: true, half: 0.3, src: this._src('tower', it.x, it.z) }; out.push(ped);
     for (let l = 0; l < 5; l++) for (let i = 0; i < 2; i++) u.slots.push(new THREE.Vector3(it.x + (l & 1 ? 0 : i ? 0.24 : -0.24), y0 + l * 0.135, it.z + (l & 1 ? (i ? 0.24 : -0.24) : 0)));
     u.slots.forEach((v, i) => { const h = this.S.items.make('gold'); u.h.push(h); this.S.items.place(h, v.x, v.y, v.z, (i >> 1) & 1 ? 0 : Math.PI / 2); });
-    u.n = u.slots.length; this.shelves.push(u); this.total += u.n * this.val('gold');
+    u.n = u.slots.length; this.shelves.push(u); this._add('gold', u.n);
   }
 
   // ---------- 装卸院 ----------
@@ -194,10 +191,10 @@ export class Level {
     // 院角杂物：不挡道
     const cors = [[x0 + 0.9, zb - 0.9], [x1 - 0.9, zb - 0.9], [x0 + 0.9, z0 + 1], [x1 - 0.9, z0 + 1]].filter(([x]) => Math.abs(x - v.x) > 4);
     cors.forEach(([x, z], i) => { if (i < 2) { add(P.crate(), x, z, rng() * 0.6, 1); if (rng() < 0.6) add(P.crate(), x + (i ? -1.05 : 1.05), z, 0.2, 0.8, 0.4); } else add(P.plant(), x, z, 0, 1.15, 0.35); });
-    // 招牌：立在朝向院子的后墙上（追逐小试玩要在 x=-4 的墙上开侧窗，招牌往左让开）
+    // 招牌：立在朝向院子的后墙上。地图写了 signX 的照它摆（侧窗那一段墙让开），没写的居中
     try {
       const sg = P.sign(this.map.sign, { color: pal.trim === '#ffc23d' ? '#ef4a2a' : pal.trim }), hw = G.walls.find((w) => w.dir === 'h' && w.tall && w.z0 > v.rear);
-      if (hw) { const b = new THREE.Box3().setFromObject(sg), sc = Math.min(2.2, 4.6 / Math.max(0.1, b.max.x - b.min.x)); sg.scale.setScalar(sc); sg.position.set(TRIAL ? -8.6 : clamp((hw.x0 + hw.x1) / 2, v.x - 9, v.x + 9), hw.h + 0.02, hw.z1 + 0.1); out.push(sg); }
+      if (hw) { const b = new THREE.Box3().setFromObject(sg), sc = Math.min(2.2, 4.6 / Math.max(0.1, b.max.x - b.min.x)); sg.scale.setScalar(sc); sg.position.set(this.map.signX ?? clamp((hw.x0 + hw.x1) / 2, v.x - 9, v.x + 9), hw.h + 0.02, hw.z1 + 0.1); out.push(sg); }
     } catch { /* 同上 */ }
   }
 
@@ -208,9 +205,10 @@ export class Level {
     for (const e of this.entries) {
       if (Math.abs(e.want - e.open) > 0.001) { e.open += (e.want - e.open) * (1 - Math.exp(-(e.want ? 16 : 5) * dt)); this.setEntry(e, e.open); }
     }
-    if (this.trophy && !this.trophy.taken) { const t = this.trophy; t.mesh.rotation.y += dt * 0.7; t.mesh.position.y = t.top.y + 0.06 + Math.sin(this.S.t * 2) * 0.04; }
+    if (this.trophy && !this.trophy.taken && !this.trophy.still) { const t = this.trophy; t.mesh.rotation.y += dt * 0.7; t.mesh.position.y = t.top.y + 0.06 + Math.sin(this.S.t * 2) * 0.04; }
   }
   /** 供提示箭头/机器人用：某类还剩多少 */
   left(type) { return type === 'coin' ? this.S.items.loose.filter((l) => l.type === 'coin').length : this.shelves.reduce((a, s) => a + (s.type === type ? s.n : 0), 0); }
+  /** 场上还剩几件值钱的（结算、委托用）：架子上的、柜里的、墙上的、地上的、停着的大件 */
+  remain() { const n = (list, k) => list.reduce((a, o) => a + !o[k], 0); return this.shelves.reduce((a, s) => a + s.n, 0) + n(this.boxes, 'done') + n(this.cases, 'done') + n(this.arts, 'taken') + (this.trophy && !this.trophy.taken ? 1 : 0) + this.S.items.loose.length + this.S.heavy.list.reduce((a, p) => a + !(p.loaded || p.free), 0) + this.statues.reduce((a, s) => a + (s.state !== 'loaded'), 0); }
 }
-export const weightOf = (t) => LOOT[t].weight;

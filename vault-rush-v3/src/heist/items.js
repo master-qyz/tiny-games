@@ -1,20 +1,25 @@
 // 会动的战利品：飞行动画、散落物、抛掷物。小件用实例池，大件用独立网格。
 import * as THREE from 'three';
-import { LOOT } from '../data/compat.js';
+import { LOOT } from '../data/loot.js';
 import { clamp, lerp } from '../core/util.js';
 import { lootMesh } from '../art/loot.js';
+import { ToyMaterial, toyMat, goldMat, cashMat } from '../art/materials.js';
 import { InstPool, pose } from './pool.js';
 import { rimOf } from './plan.js';
 import { STEP } from './grid.js';
 
 const CAP = { cash: 620, gold: 420, coin: 48, bond: 40, watch: 40, ledger: 40, diamond: 40, jewel: 30 };
 export const POOLED = Object.keys(CAP);
-export const SMALL = new Set(['cash', 'bond', 'watch', 'ledger', 'diamond', 'jewel']);
+/** 进背包的小件：掉在地上走近就自动捡 */
+export const SMALL = new Set(Object.keys(LOOT).filter((t) => LOOT[t].carry === 'bag'));
 const RAD = { coin: 0.3, gold: 0.18, cash: 0.14 };
 const GRAV = 16, REACH = 1.05, HOP = 0.42;
 /** 绘制次序：排在玩家剪影(1)之后、本体(2)之前，拿在身前的货才不会被剪影糊成一块 */
 export const FRONT = 1.5;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
+/** 小件货单独一份玩具材质：停电时只让货自己发亮，不带着家具一起亮 */
+const lootMat = new ToyMaterial(); lootMat.userData.shared = true;
+const GLOW = [[goldMat, goldMat.emissiveIntensity], [cashMat, 0], [lootMat, 0]]; for (const m of [cashMat, lootMat]) { m.emissive.set('#ffb84a'); m.emissiveIntensity = 0; }
 
 export class Items {
   constructor(S) {
@@ -24,16 +29,23 @@ export class Items {
     this.fly = []; this.loose = []; this._id = 1;
     this.pool('cash'); this.pool('gold'); // 不变色 / 会变色两种着色器都赶在转场黑幕里编好
   }
-  pool(type) { return (this.pools[type] ||= new InstPool(lootMesh(type, { skin: this.S.run.skin }), CAP[type], this.root, { order: FRONT, cull: true, tint: type === 'gold' })); }
+  pool(type) {
+    if (this.pools[type]) return this.pools[type]; const t = lootMesh(type, { skin: this.S.run.skin }); t.traverse((o) => { if (o.material === toyMat) o.material = lootMat; });
+    return (this.pools[type] = new InstPool(t, CAP[type], this.root, { order: FRONT, cull: true, tint: type === 'gold' }));
+  }
+  /** 值钱的小件自己发亮：1 = 平常，1.8 = 停电时那么亮。离场恢复 */
+  rim(k = 1) { for (const [m, base] of GLOW) m.emissiveIntensity = base + (k - 1) * 0.42; }
 
   // ---------- 句柄：统一实例 / 网格 ----------
   make(type, opt = {}) {
     if (CAP[type]) return { type, pool: this.pool(type), i: this.pool(type).alloc() };
-    const mesh = lootMesh(type, { skin: this.S.run.skin, seed: opt.seed ?? 0 });
+    const mesh = opt.look?.() || lootMesh(type, { skin: this.S.run.skin, seed: opt.seed ?? 0 }); // look：插件自己的样子
     this.root.add(mesh);
     return { type, mesh };
   }
+  /** 摆一件。那间房还盖着时，位姿先交给 S.areas 记下，画成零 */
   place(h, x, y, z, yaw = 0, pitch = 0, roll = 0, s = 1, sy = s) {
+    if (this.S.areas?.on && !this.S.areas.gate(h, [x, y, z, yaw, pitch, roll, s, sy])) s = sy = 0;
     if (h.pool) h.pool.set(h.i, pose(x, y, z, yaw, pitch, roll, s, sy));
     else { h.mesh.position.set(x, y, z); h.mesh.rotation.set(pitch, yaw, roll, 'YXZ'); h.mesh.scale.set(s, sy, s); }
   }
@@ -43,15 +55,15 @@ export class Items {
   // ---------- 飞行 ----------
   /** from: Vector3；to: Vector3 | (out)=>void（目标可移动）；done(h) 决定去留 */
   launch(h, from, to, { dur = 0.4, arc = 1, spin = 1, s0 = 1, s1 = 1, yaw = 0, delay = 0, done = null, ease = 1 } = {}) {
-    this.fly.push({ h, a: from.clone(), to, dur, arc, spin: spin * (Math.random() < 0.5 ? -1 : 1), s0, s1, yaw, t: -delay, done, ease });
+    this.fly.push({ h, a: from.clone(), to, dur, arc, spin: spin * (this.S.rng() < 0.5 ? -1 : 1), s0, s1, yaw, t: -delay, done, ease });
     if (delay <= 0) this.place(h, from.x, from.y, from.z, yaw, 0, 0, s0);
   }
 
   // ---------- 散落 ----------
-  /** 在地上放/抛出一件战利品。item: {type,q,trophy} */
+  /** 在地上放 / 抛出一件货。item 是 S.take 造的那个对象，捡起来还是它。L.wall：碰过墙或家具；L.it 就是 item */
   drop(item, x, y, z, vx = 0, vy = 0, vz = 0, o = {}) {
     const h = o.h || this.make(item.type, { seed: item.seed });
-    const L = { id: this._id++, item, type: item.type, h, x, y, z, vx, vy, vz, r: RAD[item.type] || 0.25, yaw: o.yaw ?? Math.random() * 6.28, pitch: 0, roll: 0, sp: o.spin ?? 6, rest: false, hold: o.hold ?? 0.5, t: 0, thrown: !!o.thrown, ghost: o.ghost || 0, base: o.base || 0 };
+    const L = { id: this._id++, item, it: item, type: item.type, h, x, y, z, vx, vy, vz, r: RAD[item.type] || 0.25, yaw: o.yaw ?? this.S.rng() * 6.28, pitch: 0, roll: 0, sp: o.spin ?? 6, rest: false, hold: o.hold ?? 0.5, t: 0, thrown: !!o.thrown, ghost: o.ghost || 0, base: o.base || 0, wall: false };
     if (o.rest) { L.rest = true; L.y = y; L.sp = 0; }
     this.place(h, x, L.y, z, L.yaw);
     this.loose.push(L);
@@ -77,17 +89,17 @@ export class Items {
     for (let i = this.loose.length - 1; i >= 0; i--) {
       const L = this.loose[i]; L.t += dt; if (L.hold > 0) L.hold -= dt;
       if (L.rest) continue;
-      if (L.hop) { const q = L.hop, k = Math.min(1, (q.t += dt / HOP)); L.x = lerp(q.x, q.tx, k); L.z = lerp(q.z, q.tz, k); L.y = Math.sin(k * Math.PI) * 1.5; if (k >= 1) { L.hop = null; L.y = 0; L.rest = true; S.itemBounce?.(L, 3); } this.place(L.h, L.x, L.y, L.z, L.yaw); continue; }
+      if (L.hop) { const q = L.hop, k = Math.min(1, (q.t += dt / HOP)); L.x = lerp(q.x, q.tx, k); L.z = lerp(q.z, q.tz, k); L.y = Math.sin(k * Math.PI) * 1.5; if (k >= 1) { L.hop = null; L.y = 0; L.rest = true; S.itemBounce?.(L, 3); this._landed(L); } this.place(L.h, L.x, L.y, L.z, L.yaw); continue; }
       const n = Math.ceil((Math.hypot(L.vx, L.vz) * dt) / 0.2) || 1, h = dt / n;
       for (let s = 0; s < n && !L.gone; s++) {
         L.vy -= GRAV * h; L.x += L.vx * h; L.y += L.vy * h; L.z += L.vz * h;
-        if (L.thrown && S.onProjectile?.(L)) break;
+        if (L.thrown && S.carry.projectile(L, h)) break;
         _v.set(L.x, 0, L.z);
         if (L.ghost > 0) L.ghost -= h; else if (g.resolve(_v, L.r, { y: Math.max(0, L.y), circles: L.y < 1 })) {
-          const vn = L.vx * g.nx + L.vz * g.nz;
+          const vn = L.vx * g.nx + L.vz * g.nz; if (vn < 0) L.wall = true;
           if (vn < 0) { L.vx -= vn * g.nx * 1.45; L.vz -= vn * g.nz * 1.45; if (vn < -2.5) S.itemBounce?.(L, -vn); }
         }
-        L.x = _v.x; L.z = _v.z; this._rim(L);
+        L.x = _v.x; L.z = _v.z; this._fence(L);
         if (L.y <= 0) {
           L.y = 0;
           if (L.vy < -2.2) { S.itemBounce?.(L, -L.vy); L.vy *= L.type === 'coin' ? -0.26 : -0.34; L.sp *= 0.5; } else L.vy = 0;
@@ -105,17 +117,18 @@ export class Items {
   }
   /** 停稳。停在人够不着的缝里（雕塑背后、花坛和墙之间）就再蹦一下，落到最近一处走得到的空地 */
   _settle(L) {
-    L.rest = true; const f = this.S.crew?.field(), G = this.S.grid; if (!f) return;
+    L.rest = true; const S = this.S, f = S.crew?.field(), G = S.grid; if (!f) return this._landed(L);
     const { NW, NH } = f.nav, i0 = Math.round((L.x - G.ox) / STEP), j0 = Math.round((L.z - G.oz) / STEP); let b = null, bd = 1e9;
     for (let j = Math.max(0, j0 - 7); j <= Math.min(NH - 1, j0 + 7); j++) for (let i = Math.max(0, i0 - 7); i <= Math.min(NW - 1, i0 + 7); i++) {
       if (f[j * NW + i] >= 1e8) continue; const x = G.ox + i * STEP, z = G.oz + j * STEP, d = Math.hypot(x - L.x, z - L.z); if (d < bd) { bd = d; b = { x: L.x, z: L.z, tx: x, tz: z, t: 0 }; }
     }
-    if (b && bd > REACH) { L.rest = false; L.hop = b; }
+    if (b && bd > REACH) { L.rest = false; L.hop = b; } else this._landed(L);
   }
+  _landed(L) { const S = this.S; S.mods.call('landed', L); if (L.aimed) { L.aimed = false; S.bus.emit('miss', { it: L.it }); } } // aimed：瞄着车厢扔的，没进
   /** 飞过外墙墙头的：弹回屋里 */
-  _rim(L) {
-    for (const f of (this.rim ||= rimOf(this.S.grid))) {
-      const u = f.k ? L.x : L.z; if (u < f.a || u > f.b) continue; const pen = L.r - ((f.k ? L.z : L.x) - f.c) * f.s; if (pen <= 0 || pen > L.r + 0.3) continue;
+  _fence(L) {
+    for (const f of (this.fence ||= rimOf(this.S.grid))) {
+      const u = f.k ? L.x : L.z; if (u < f.a || u > f.b) continue; const pen = L.r - ((f.k ? L.z : L.x) - f.c) * f.s; if (pen <= 0 || pen > L.r + 0.3) continue; L.wall = true;
       if (f.k) { L.z += pen * f.s; if (L.vz * f.s < 0) L.vz *= -0.45; } else { L.x += pen * f.s; if (L.vx * f.s < 0) L.vx *= -0.45; }
     }
   }
@@ -125,5 +138,4 @@ export class Items {
     for (const L of this.loose) { if (L.hold > 0 || L.y > 0.6 || (test && !test(L))) continue; const d = (L.x - x) ** 2 + (L.z - z) ** 2; if (d < bd) { bd = d; b = L; } }
     return b;
   }
-  slots(type) { return LOOT[type].slots || 1; }
 }

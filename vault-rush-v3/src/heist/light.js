@@ -9,7 +9,6 @@ import { follow } from '../art/toyShader.js';
 import { dropShadow, leanShadow } from '../core/shadow.js';
 import { onRebake } from '../core/rebake.js';
 import { CELL } from './grid.js';
-import { TRIAL } from '../trial/flag.js';
 import { mix } from './looks.js';
 
 // 灯光图之外的地方沿用边缘的亮度（three 默认是图外全亮）。只有挂了 map 的聚光灯会走到这一句
@@ -23,7 +22,7 @@ const _c = new THREE.Color(), _v = new THREE.Vector3(), _u = new THREE.Vector3()
 export class Rig {
   /** L：looks.js 里的一条（停电时先过 darkLook） */
   constructor(S, L) {
-    this.S = S; this.L = L; this.t = 0; this.al = 0; this.torchK = 1; /* 手电强弱：柜员特写时压低，免得把柜台照成一片白 */ this.panic = 0; /* 报警钮刚按下时的红光，0~1，由破门演出推 */ this.flash = 0; const { scene, engine } = S;
+    this.S = S; this.L = L; this.t = 0; this.al = 0; this.torchK = 1; /* 手电强弱：柜员特写时压低，免得把柜台照成一片白 */ this.panic = 0; /* 报警钮刚按下时的红光，0~1，由破门演出推 */ this.dimT = this.dimK = 1; this.dimS = Infinity; this.dawn = 0; this.wash = new Map(); const { scene, engine } = S; // 压暗到几成、还剩几秒；天亮了几成；哪间房的光柱在哪一段
     const base = setupLight(scene, engine, { hemi: L.hemi[2], sky: L.hemi[0], ground: L.hemi[1], env: L.env, reflect: L.reflect }); scene.remove(base.group); base.light.dispose(); // 主光换成带灯光图的
     this.hemi = base.hemi; this.sky = new THREE.Color(L.hemi[0]); this.sun0 = new THREE.Color('#ffffff'); /* 主光本身是白的，颜色都在灯光图里：窗光可以很暖，暗处仍然偏冷 */ this.look = engine.setLook({ ...L.look, dof: { focus: 21, span: 5, near: 9, far: 13, max: 0.55 } }); // 移轴：看着像桌上的模型
      this.look0 = { vignette: this.look.vignette, exposure: this.look.exposure, saturation: this.look.saturation };
@@ -84,9 +83,9 @@ export class Rig {
       });
       this.panes.push({ x, z, w, len, nx, ny, k, kd, dx, dz });
     }
-    // 4 能拿的东西头顶都有灯，镇馆之宝最亮
-    this.cones = []; const at = (o, type, h) => { const a = L.loot[type]; if (!a) return; pool(o.x, o.z, a[0], L.lootC, a[1], h); if (L.cone && a[1] > 0.75) this.cones.push({ x: o.x, z: o.z, r: a[0] * 0.62, k: a[1] }); };
-    for (const s of V.shelves) at(s, s.type, s.type === 'cash' ? 1.3 : 0.6); for (const c of V.cases) at(c, 'case', 0.9); for (const a of V.arts) at(a, 'art', 1); for (const p of V.pallets) at(p, 'pallet', 0.8); for (const s of V.statues) at(s, 'statue', 1.6); if (V.trophy) at(V.trophy, 'trophy', 0.9);
+    // 4 能拿的东西头顶都有灯，镇店货最亮
+    this.cones = []; const at = (o, type, h) => { const a = L.loot[type] || (h && L.loot.pallet); if (!a) return; pool(o.x, o.z, a[0], L.lootC, a[1], h); if (L.cone && a[1] > 0.75) this.cones.push({ x: o.x, z: o.z, r: a[0] * 0.62, k: a[1] }); };
+    for (const s of V.shelves) at(s, s.type, s.type === 'cash' ? 1.3 : 0.6); for (const c of V.cases) at(c, 'case', 0.9); for (const a of V.arts) at(a, 'art', 1); for (const p of V.bulk) at(p, p.type, p.type === 'statue' ? 1.6 : 0.8); if (V.trophy) at(V.trophy, 'trophy', 0.9);
     const seen = new Set(); for (const b of V.boxes) { const key = Math.round(b.x) + ',' + Math.round(b.z); if (!seen.has(key)) { seen.add(key); at(b, 'box', 1.1); } } for (const m of G.marks.B || []) at(m, 'coin', 0.4);
     if (V.trophy && L.loot.trophy) this.cones.push({ x: V.trophy.x, z: V.trophy.z, r: 1.1, k: 1 });
     L.lamp.forEach(yc); for (const p of V.globes || []) pool(p.x, p.z, 2.3, L.globe, L.dark ? 0 : 0.3); if (V.vaultDoor) pool(V.vaultDoor.cx, V.vaultDoor.z, 3, L.dark ? '#ff7a3a' : L.globe, L.dark ? 0.12 : 0.34);
@@ -123,25 +122,25 @@ export class Rig {
   // ---------------------------------------------------------------- 看得见的光：窗光的光幕、射灯的光锥、里面飘的灰尘
   _shafts() {
     const { L, L3 } = this, pos = [], nor = [], su = [], sc = [], idx = [], H = 4.6, k0 = L.beam, C = _c.set(L.sun.color).clone(), push = (p, n, u, a, k) => { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); su.push(u, a); sc.push(C.r, C.g, C.b, k); return pos.length / 3 - 1; }, z0 = new THREE.Vector3(), spots = [];
-    const up = (x, z, h) => _v.set(x + (L3.x / L3.y) * h, h, z + (L3.z / L3.y) * h);
+    const up = (x, z, h) => _v.set(x + (L3.x / L3.y) * h, h, z + (L3.z / L3.y) * h), note = (o, from, dust = false) => { const id = this.S.areas?.at(o.x, o.z)?.id; if (id) { let w = this.wash.get(id); if (!w) this.wash.set(id, (w = { beam: [], dust: [] })); (dust ? w.dust : w.beam).push(from, pos.length / 3); } }; // 按房间记下光柱是哪几个顶点，lift 要用
     for (const p of this.panes) {
-      if (p.kd === 'tube' || p.kd === 'sky') continue; const n = p.kd === 'blind' ? 4 : Math.min(4, p.ny + 1), sx = -p.dz, sz = p.dx, cols = p.kd === 'blind' ? 1 : p.nx;
+      if (p.kd === 'tube' || p.kd === 'sky') continue; const v0 = pos.length / 3; const n = p.kd === 'blind' ? 4 : Math.min(4, p.ny + 1), sx = -p.dz, sz = p.dx, cols = p.kd === 'blind' ? 1 : p.nx;
       for (let c = 0; c < cols; c++) for (let j = 0; j < n; j++) { // 每一列窗格几层薄光幕，叠起来像一束
         const w = p.w / cols, uc = -p.w / 2 + (c + 0.5) * w, vv = -p.len / 2 + ((j + 0.5) / n) * p.len, bx = p.x + sx * uc + p.dx * vv, bz = p.z + sz * uc + p.dz * vv, a = [];
         for (const [s, h] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) a.push(push(up(bx + (sx * s * w) / 2, bz + (sz * s * w) / 2, h * H), z0, (s + 1) / 2, h, k0 * p.k)); idx.push(a[0], a[1], a[2], a[0], a[2], a[3]);
       }
-      spots.push([p.x, p.z, p.w * 0.5, p.len * 0.42, p.dx, p.dz]);
+      spots.push([p.x, p.z, p.w * 0.5, p.len * 0.42, p.dx, p.dz]); note(p, v0);
     }
     for (const c of this.cones) {
       const n = 20, base = pos.length / 3; for (let i = 0; i <= n; i++) { const a = (i / n) * 6.2832, s = Math.sin(a), t = Math.cos(a), N = _u.set(s, 0.18, t).normalize().clone(); push(up(c.x + s * c.r, c.z + t * c.r, 0.02), N, 0.5, 0, k0 * 1.25 * c.k); push(up(c.x + s * 0.16, c.z + t * 0.16, H), N, 0.5, 1, k0 * 1.25 * c.k); if (i < n) { const b = base + i * 2; idx.push(b, b + 2, b + 3, b, b + 3, b + 1); } }
-      spots.push([c.x, c.z, c.r * 0.7, c.r * 0.7, 0, 1]);
+      spots.push([c.x, c.z, c.r * 0.7, c.r * 0.7, 0, 1]); note(c, base);
     }
     if (!idx.length && !spots.length) { this.beams = this.motes = null; return; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('su', new THREE.Float32BufferAttribute(su, 2)); g.setAttribute('sc', new THREE.Float32BufferAttribute(sc, 4)); g.setIndex(idx);
     this.beams = new THREE.Mesh(g, shaftMat()); this.beams.renderOrder = 5; this.beams.frustumCulled = false; this.S.scene.add(this.beams);
     // 浮尘：位置写死，漂动在顶点着色器里算
     const n = 260, P = new Float32Array(n * 3), F = new Float32Array(n); let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < n; i++) { const o = spots[i % spots.length], a = (R() * 2 - 1) * o[2], b = (R() * 2 - 1) * o[3], h = 0.25 + R() * 3; up(o[0] - o[5] * a + o[4] * b, o[1] + o[4] * a + o[5] * b, h); P.set([_v.x, h, _v.z], i * 3); F[i] = R(); }
+    for (let i = 0; i < n; i++) { const o = spots[i % spots.length], a = (R() * 2 - 1) * o[2], b = (R() * 2 - 1) * o[3], h = 0.25 + R() * 3; up(o[0] - o[5] * a + o[4] * b, o[1] + o[4] * a + o[5] * b, h); P.set([_v.x, h, _v.z], i * 3); F[i] = R(); const id = this.S.areas?.at(o[0], o[1])?.id; if (id) this.wash.get(id)?.dust.push(i); }
     const d = new THREE.BufferGeometry(); d.setAttribute('position', new THREE.BufferAttribute(P, 3)); d.setAttribute('ph', new THREE.BufferAttribute(F, 1));
     this.motes = new THREE.Points(d, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, px: { value: 1 }, k: { value: 1 }, c: { value: new THREE.Color(L.dust) } },
       vertexShader: 'attribute float ph; uniform float t, px; varying float vA; void main(){ float a = ph * 6.2832; vec3 p = position + vec3(sin(t * .23 + a * 3.), sin(t * .31 + a * 7.) * .7, cos(t * .19 + a * 5.)) * .35; vec4 m = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * m; gl_PointSize = px * (.02 + .03 * fract(ph * 13.)) / -m.z; vA = .25 + .75 * pow(.5 + .5 * sin(t * (.5 + ph) + a * 9.), 3.); }',
@@ -163,6 +162,15 @@ export class Rig {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     this.cops = ['#ff2412', '#2a5cff'].map((c) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.spill.material.map, color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.visible = false; m.renderOrder = 4; m.frustumCulled = false; this.S.scene.add(m); return m; });
   }
+  /** 某间房的光柱和浮尘亮到几成：0 = 盖着，看不见；翻开盖板时推到 1，过冲一点也行 */
+  lift(id, k) {
+    const w = this.wash.get(id); if (!w || !this.beams || w.k === k) return; const a = this.beams.geometry.attributes.sc, p = this.motes.geometry.attributes.position; w.a0 ||= w.beam.reduce((l, v, i) => { if (!(i & 1)) for (let n = v; n < w.beam[i + 1]; n++) l.push(a.getW(n)); return l; }, []); w.y0 ||= w.dust.map((i) => p.getY(i)); w.k = k;
+    let j = 0; for (let i = 0; i < w.beam.length; i += 2) for (let n = w.beam[i]; n < w.beam[i + 1]; n++) a.setW(n, w.a0[j++] * k); a.needsUpdate = true; w.dust.forEach((i, n) => p.setY(i, k > 0.05 ? w.y0[n] : -99)); p.needsUpdate = true;
+  }
+  /** 全场压暗到 k，sec 秒后自己亮回来（不写 = 一直暗着，dim(1) 亮回来）。停电、关灯展厅 */
+  dim(k, sec = Infinity) { this.dimT = clamp(k, 0, 1); this.dimS = sec; }
+  /** 天色：0 夜里 → 1 天亮。豪宅看天，不看钟 */
+  sky(k) { this.dawn = clamp(k, 0, 1); }
   /** 从门口往 dir（±1 = ±Z）方向泼出一片光。w 门宽，len 多远，k 亮度，dur 秒 */
   burst(x, z, dir, w, len, k = 1, color = '#ffdc9a', dur = 1.6) { const m = this.spill; m.visible = true; m.position.set(x, 0.05, z); m.rotation.y = dir > 0 ? 0 : Math.PI; m.scale.set(w * 1.7, 1, len); m.material.color.set(color).multiplyScalar(Math.max(1, k)); this.fl = { t: 0, dur, k: Math.min(1, k) }; this.flare.visible = false; }
   /** 墙上的小门（保管箱）弹开：箱口亮一团，再泼到面前的地上。yaw 为箱门朝向，0 = +Z */
@@ -177,15 +185,18 @@ export class Rig {
   hideIn(rf) { rf.hide.push(...this.cops, this.haze, this.spill, this.flare); if (this.beams) rf.hide.push(this.beams, this.motes); if (this.cone) rf.hide.push(this.cone); }
   update(dt) {
     const S = this.S, L = this.L, P = S.player, c = S.cam.t, E = S.engine; this.t += dt;
+    if (this.dimS < Infinity && (this.dimS -= dt) <= 0) { this.dimT = 1; this.dimS = Infinity; } this.dimK = Math.abs(this.dimK - this.dimT) < 0.002 ? this.dimT : damp(this.dimK, this.dimT, this.dimT < this.dimK ? 14 : 3, dt); const low = this.dimK, day = this.dawn;
     const on = S.alarm && S.phase !== 'intro'; this.al = damp(this.al, on ? 1 : this.panic, on ? 2.6 : 9, dt); const a = this.al, puls = 0.5 + 0.5 * Math.sin(this.t * 6.8);
     // 警报：天光压暗、染成暗红，主光退到四成，让旋转的红光说话。红灯强度卡在显影曲线开始褪色之前（漫反射 ≈ 0.8），再亮就会发粉
     this.hemi.intensity = L.hemi[2] * (1 - a * (0.52 + 0.1 * puls)); S.scene.environmentIntensity = this.env0 * (1 - a * 0.6); this.hemi.color.copy(this.sky).lerp(_c.setRGB(0.8, 0.2, 0.3), a * 0.7); this.sun.color.copy(this.sun0).lerp(_c.setRGB(1, 0.36, 0.38), a * 0.7); this.sun.intensity = L.sun.k * (1 - a * (L.dim ?? 0.8));
-    follow.value.set(P.pos.x, 3.1, P.pos.z + 0.9, a * (P.hidden ? 0 : TRIAL ? 3.6 : 2.6)); // 主角周围留一圈奶白的追光：红帽兜不会融进红地板
+    if (day > 0) { this.hemi.color.lerp(_c.setRGB(1, 0.78, 0.6), day * 0.5); this.hemi.intensity *= 1 + day * 0.5; this.sun.color.lerp(_c.setRGB(1, 0.8, 0.58), day * 0.6); this.sun.intensity *= 1 + day * 0.35; }
+    if (low < 1) { this.hemi.intensity *= 0.35 + 0.65 * low; S.scene.environmentIntensity *= 0.25 + 0.75 * low; this.sun.intensity *= low; }
+    follow.value.set(P.pos.x, 3.1, P.pos.z + 0.9, P.hidden ? 0 : Math.max(a * 3.6, (1 - low) * 2.2)); // 主角周围留一圈奶白的追光：红帽兜不会融进红地板
     if (a !== this.al0) { this.al0 = a < 0.001 ? 0 : a; this.level.floor.alarm(this.al0); this.level.street.alarm(this.al0); for (const m of this.level.ceiling.children) m.material.color.setRGB(1 - 0.62 * a, 1 - 0.84 * a, 1 - 0.82 * a); /* 地面倒影里的天花灯也暗下去 */ }
-    const near = S.phase !== 'play' ? 0 : S.alarm ? Math.max(0, 1 - S.run.overT / 6) : clamp((12 - S.time) / 9, 0, 1); for (let i = 0; i < 2; i++) { const m = this.cops[i]; if (!(m.visible = near > 0.01)) continue; const u = (this.t * 1.5 + i * 0.5) % 1; m.material.opacity = near * (u < 0.5 ? 0.4 + 0.6 * Math.abs(Math.sin(u * 4 * Math.PI)) : 0.04); }
-    const r = this.red; r.intensity = a * (TRIAL ? 3.4 : 5); if (a > 0.01) { const w = this.t * 3.3; r.position.set(P.pos.x, 7.5, P.pos.z); r.target.position.set(P.pos.x, 0, P.pos.z); r.shadow.camera.up.set(Math.cos(w), 0, Math.sin(w)); this.haze.visible = true; this.haze.position.set(P.pos.x, 1.5, P.pos.z); this.haze.rotation.y = -w + Math.PI / 2; this.haze.material.opacity = a * (TRIAL ? (this.tier ? 0.05 : 0.25) : this.tier ? 0.07 : 0.36); /* 低档没有那盏红灯，全靠这片 */ } else this.haze.visible = false;
+    const near = S.phase !== 'play' ? 0 : S.alarm ? Math.max(0, 1 - (S.t - (S.run.alarmAt ?? S.t)) / 6) : S.clockTalk ? clamp((12 - S.time) / 9, 0, 1) : 0; for (let i = 0; i < 2; i++) { const m = this.cops[i]; if (!(m.visible = near > 0.01)) continue; const u = (this.t * 1.5 + i * 0.5) % 1; m.material.opacity = near * (u < 0.5 ? 0.4 + 0.6 * Math.abs(Math.sin(u * 4 * Math.PI)) : 0.04); }
+    const r = this.red; r.intensity = a * 3.4; if (a > 0.01) { const w = this.t * 3.3; r.position.set(P.pos.x, 7.5, P.pos.z); r.target.position.set(P.pos.x, 0, P.pos.z); r.shadow.camera.up.set(Math.cos(w), 0, Math.sin(w)); this.haze.visible = true; this.haze.position.set(P.pos.x, 1.5, P.pos.z); this.haze.rotation.y = -w + Math.PI / 2; this.haze.material.opacity = a * (this.tier ? 0.05 : 0.25); /* 低档没有那盏红灯，全靠这片 */ } else this.haze.visible = false;
     this.look.vignette = this.look0.vignette + a * (0.16 + 0.06 * puls); this.look.saturation = this.look0.saturation + a * 0.06; if (this.look.dof) this.look.dof.focus = S.cam.d;
-    if (this.beams) this.beams.material.uniforms.k.value = 1 - a * 0.6; if (this.motes) { const u = this.motes.material.uniforms; u.t.value = this.t; u.px.value = E.ph / (2 * Math.tan(((S.cam.cam.fov / 2) * Math.PI) / 180)); u.k.value = 1 - a * 0.5; }
+    if (this.beams) this.beams.material.uniforms.k.value = (1 - a * 0.6) * low; if (this.motes) { const u = this.motes.material.uniforms; u.t.value = this.t; u.px.value = E.ph / (2 * Math.tan(((S.cam.cam.fov / 2) * Math.PI) / 180)); u.k.value = (1 - a * 0.5) * low; }
     // 剔除用的假太阳跟着镜头走
     const m = this.probe; m.target.matrixWorld.setPosition(c.x, 0, c.z); m.matrixWorld.setPosition(c.x + this.L3.x * 20, this.L3.y * 20, c.z + this.L3.z * 20); m.shadow.camera.right = S.cam.d * 0.78; if (S.phase === 'leaving') m.target.matrixWorld.setPosition(c.x, 0, S.van.root.position.z);
     if (this.torch) { const f = this.torch, sx = Math.sin(P.yaw), sz = Math.cos(P.yaw); f.position.set(P.pos.x + sx * 0.3, 1.95, P.pos.z + sz * 0.3); f.target.position.set(P.pos.x + sx * 5.2, 0.1, P.pos.z + sz * 5.2); f.intensity = P.hidden ? 0 : 60 * this.torchK * (1 - (Math.sin(this.t * 13) > 0.985 ? 0.3 : 0)); this.moon.position.set(P.pos.x - 0.7, 2.5, P.pos.z + 1.5); this.cone.visible = !P.hidden && this.tier > 0; this.cone.position.copy(f.position); this.cone.lookAt(f.target.position); }

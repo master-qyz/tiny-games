@@ -70,19 +70,38 @@ export function measure(proto) {
   return { x: size.x, y: size.y, z: size.z, min: b.min.clone(), max: b.max.clone() };
 }
 
+/** 远处看不出来的小面（窗套侧边、窗台、支架、水果）去掉，只留面积够 min 平方米的三角形，顶点也跟着收拢。楼房去掉六成多的面，轮廓不变 */
+const _thin = new WeakMap();
+export function thinGeo(geo, min) {
+  if (_thin.has(geo)) return _thin.get(geo);
+  const I = geo.index ? geo.index.array : Uint32Array.from({ length: geo.attributes.position.count }, (_, i) => i), p = geo.attributes.position.array, at = new Map(), idx = [];
+  for (let i = 0; i < I.length; i += 3) {
+    const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+    if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2 >= min) for (let j = 0; j < 3; j++) { const k = I[i + j]; if (!at.has(k)) at.set(k, at.size); idx.push(at.get(k)); }
+  }
+  const g = new THREE.BufferGeometry(), from = [...at.keys()]; g.setIndex(idx);
+  for (const k in geo.attributes) { const s = geo.attributes[k], n = s.itemSize, A = new s.array.constructor(from.length * n); from.forEach((v, i) => { for (let j = 0; j < n; j++) A[i * n + j] = s.array[v * n + j]; }); g.setAttribute(k, new THREE.BufferAttribute(A, n, s.normalized)); }
+  _thin.set(geo, g); return g;
+}
+
+/** 替身的材质：只留深度，不上色。它先画，后面那几层楼挡在里头的像素就不用算光；影子也由它投 */
+const SHADE = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); SHADE.userData.shared = true;
+
 /** 一种实例化物件。每帧或每次街区更新时 begin → push... → end；cull 为真时只画镜头里看得见的（见 core/cull.js） */
 export class Pool {
-  constructor(parent, proto, cap, { cast, receive = true, colors = false, cull = false } = {}) {
+  constructor(parent, proto, cap, { cast, receive = true, colors = false, cull = false, shade = null } = {}) {
     this.size = measure(proto);
-    this.cap = cap; this.n = 0;
-    this.meshes = flatten(proto).map((p) => {
+    this.cap = cap; this.n = 0; this.far = null; // far：同一样东西的省面版，见 Props.def 的 thin
+    const parts = flatten(proto); if (shade) { for (const p of parts) p.cast = false; parts.push(...flatten(shade).map((p) => ({ ...p, material: SHADE, cast: true }))); }
+    this.meshes = parts.map((p) => {
       const im = new THREE.InstancedMesh(p.geometry, p.material, cull ? 0 : cap);
-      im.castShadow = cast ?? p.cast; im.receiveShadow = receive; im.frustumCulled = false; im.count = 0;
+      im.castShadow = shade ? p.cast : cast ?? p.cast; im.receiveShadow = receive; im.frustumCulled = false; im.count = 0;
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       parent.add(im);
       return im;
     });
     this.cull = cull ? new InstCull(this.meshes, cap, colors) : null;
+    this.shown = this.meshes.filter((m) => m.material !== SHADE); // 后视镜和倒影只画这些：画面小，替身在里头省不了什么
   }
   begin() { this.n = 0; }
   push(m) {
@@ -100,6 +119,7 @@ export { ZERO };
 /**
  * 街景物件库：按街区(chunk)登记静态摆放，街区进出时重建实例表。
  * def(name, factory, cap) 惰性建模；list 为某街区的摆放清单。
+ * opt.thin = 平方米：小于它的面远处不画、影子里也不要。远处的街区整批换省面版（'~name' 池，要另占一次绘制）。
  */
 export class Props {
   constructor(parent, track) { this.parent = parent; this.track = track; this.onPool = null; this.pools = new Map(); this.defs = new Map(); this._m = new THREE.Matrix4(); }
@@ -109,8 +129,8 @@ export class Props {
     if (!p) {
       const d = this.defs.get(name);
       if (!d) throw new Error('未登记的街景物件: ' + name);
-      p = new Pool(this.parent, d.factory(), d.cap, { ...d.opt, cull: true });
-      this.pools.set(name, p); for (const m of p.meshes) m.name = name; this.onPool?.(name, p);
+      const { thin, ...opt } = d.opt || {}, proto = d.factory(), add = (id, o, more) => { const q = new Pool(this.parent, o, d.cap, { ...opt, ...more, cull: true }); this.pools.set(id, q); for (const m of q.meshes) m.name = id; this.onPool?.(name, q); return q; };
+      const lite = thin && lighter(proto, thin); p = add(name, proto, lite && opt.cast !== false ? { shade: lite } : null); if (lite) { p.far = add('~' + name, lite); for (const m of p.meshes) m.renderOrder = m.material === SHADE ? 1 : 2; for (const m of p.far.meshes) m.renderOrder = 3; } // 先画车和路，再画近处的，最后画远处的：被挡住的像素不用算
     }
     return p;
   }
@@ -119,9 +139,15 @@ export class Props {
     this.track.matrix(this._m, s, x, y, yaw, pitch, roll, scale, sy, sz);
     list.push(this.pool(name), Float32Array.from(this._m.elements));
   }
-  rebuild(lists) {
+  /** lists：各街区的摆放清单；away(i) 第 i 份是不是远到可以换省面版 */
+  rebuild(lists, away = () => false) {
     for (const p of this.pools.values()) p.begin();
-    for (const l of lists) for (let i = 0; i < l.length; i += 2) l[i].push(l[i + 1]);
+    lists.forEach((l, k) => { const far = away(k); for (let i = 0; i < l.length; i += 2) ((far && l[i].far) || l[i]).push(l[i + 1]); });
     for (const p of this.pools.values()) p.end();
   }
+}
+/** 照原样再拼一份省面的 */
+function lighter(proto, min) {
+  const g = new THREE.Group(); proto.updateMatrixWorld(true);
+  proto.traverse((o) => { if (!o.isMesh || !o.visible) return; const m = new THREE.Mesh(thinGeo(o.geometry, min), o.material); m.applyMatrix4(o.matrixWorld); m.castShadow = o.castShadow; g.add(m); }); return g;
 }

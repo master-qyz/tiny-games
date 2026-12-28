@@ -3,6 +3,7 @@
 import { overlap, HIT, VAN, CAR, COP, OBS } from './hull.js';
 import { CHUNK } from './routes.js';
 import { clamp } from '../core/util.js';
+import { L } from '../i18n.js';
 
 const PASS = 4, REACH = 8.8; // 每步最多分离几轮；相邻两件东西中心最远可能相距多少还碰得到
 
@@ -130,7 +131,7 @@ export class Solids {
   // ---------- 谁撞了谁 ----------
   /** 车流撞车流：正常不会发生；被别人挤到一起时轻的蹭一下，重的一起翻 */
   _cars(a, b, vn, H) {
-    const T = this.g.traffic; if (a.cross || b.cross) { if (a.cross && b.cross) return this.part(a, b, H); const big = a.cross ? a : b, c = big === a ? b : a; if (vn > 2.5) { this.clash(a, b, vn, H); T.fling(c, big.vs + (c.s - big.s) * 1.5, big.vx * 1.15 + (Math.random() - 0.5) * 3, 5.5, Math.sign(big.vx) || 1); big.vx *= 0.9; } return this.part(a, b, H); }
+    const T = this.g.traffic; if (a.cross || b.cross) { if (a.cross && b.cross) return this.part(a, b, H); const big = a.cross ? a : b, c = big === a ? b : a; if (vn > 2.5) { this.clash(a, b, vn, H); T.fling(c, big.vs + (c.s - big.s) * 1.5, big.vx * 1.15 + (this.g.rng() - 0.5) * 3, 5.5, Math.sign(big.vx) || 1); big.vx *= 0.9; } return this.part(a, b, H); }
     if (vn > 11) { this.clash(a, b, vn, H); const c = a.mass <= b.mass ? a : b, o = c === a ? b : a; T.fling(c, (c.VS + o.VS) * 0.5, c.vx + (c === a ? -1 : 1) * H.nx * 4, 4.5, Math.sign(c.x - o.x) || 1); o.daze = 1; } else if (vn > 3.5) { this.clash(a, b, vn, H); a.daze = b.daze = 0.7; }
     this.part(a, b, H);
   }
@@ -139,7 +140,7 @@ export class Solids {
     const g = this.g, m = clamp(w.mass / c.mass, 0.4, 2.2);
     if (c.cross) { if (vn > 3) { this.clash(w, c, vn, H); w.vx += c.vx * 0.5; w.vy = Math.max(w.vy, 2.5); w.still = false; } return this.part(w, c, H, 0.2); }
     if (vn > 3.5) this.clash(w, c, vn, H);
-    if (c.type === COP) { if (vn > 8 && c.hit <= 0) { c.hit = 0.6; g.police._damage(c, vn > 17 ? 2 : 1, Math.sign(c.x - w.x) || 1, '连环追尾'); } }
+    if (c.type === COP) { if (vn > 8 && c.hit <= 0) { c.hit = 0.6; g.police._damage(c, vn > 17 ? 2 : 1, Math.sign(c.x - w.x) || 1, L('连环追尾', 'Pileup')); } }
     else if (vn * m > 8) { const f = 0.5 * m; g.traffic.fling(c, c.VS + (w.VS - c.VS) * f, c.vx + (w.vx - c.vx) * f, 4, Math.sign(c.x - w.x) || 1); } else if (vn > 2) c.daze = 0.8;
     this.part(w, c, H, 0.2);
   }
@@ -158,7 +159,7 @@ export class Solids {
       const sd = Math.sign(w.x - van.x + w.vx * 0.1) || 1, wall = w.pin === sd ? -1 : 1, k = clamp(vn / 22, 0.25, 1); w.hit = 0.55;
       if (Math.abs(H.ns) > 0.6) { w.vs = Math.max(w.vs, van.v * (nitro ? 1.12 : 1)); w.vx += sd * wall * (4 + 4 * k); } else w.vx += H.nx * (3 + vn * 0.5);
       w.vy = Math.max(w.vy, (2.6 + 2.6 * k) / Math.sqrt(m)); w.w.z += sd * (2 + 4 * k) / m; w.w.x += 1.6 * k; w.still = false;
-      if (!g.over) { van.v *= 1 - clamp(0.13 * m * k, 0.03, 0.4) * (nitro ? 0.4 : 1); g.crash({ dmg: (nitro ? 1 : 3.4) * k * Math.sqrt(m), loss: nitro ? 0 : 0.004 * k, shake: 0.16 + 0.24 * k * Math.min(1.6, m), at: [H.s, H.x, 0.8 + van.h], n: H, side: Math.sign(H.nx) || sd, light: k < 0.7 }); }
+      if (!g.over) { van.v *= 1 - clamp(0.13 * m * k, 0.03, 0.4) * (nitro ? 0.4 : 1); g.crash({ dmg: (nitro ? 1 : 3.4) * k * Math.sqrt(m), loss: nitro ? 0 : 0.004 * k, shake: 0.16 + 0.24 * k * Math.min(1.6, m), at: [H.s, H.x, 0.8 + van.h], n: H, side: Math.sign(H.nx) || sd, light: k < 0.7, what: 'wreck', v: vn, o: w }); }
     }
     this.part(van, w, H, 0, clamp(0.06 * m, 0.05, 0.3));
   }
@@ -167,6 +168,6 @@ export class Solids {
     const g = this.g, gap = H.s - g.van.s; if (gap < -45 || gap > 130 || g.t - this.sparkT < 0.05) return; this.sparkT = g.t;
     const k = clamp(vn / 22, 0.15, 1), y = Math.max(a.hull.y0, b.hull.y0) + 0.7, dr = clamp((a.VS + b.VS) * 0.5 / Math.max(8, g.van.v), -0.4, 1);
     g.fx.emit('spark', H.s, H.x, y, 5 + Math.round(12 * k), { drag: dr, speed: 4 + 6 * k, up: 3 + 3 * k }); if (vn > 6) { g.fx.emit('glass', H.s, H.x, y + 0.4, 5 + Math.round(9 * k), { drag: dr, speed: 5, up: 3 }); g.fx.emit('smoke', H.s, H.x, y, 2 + Math.round(3 * k), { drag: dr, speed: 2, size: 0.8 }); g.debris(H.s, H.x, y, 1 + Math.round(2 * k), (a.VS + b.VS) * 0.5); }
-    const far = clamp(1 - Math.abs(gap) / 110, 0.1, 1); g.audio.play(vn > 9 ? 'crash' : 'hit', { vol: far * (0.35 + 0.5 * k), pan: clamp((H.x - g.van.x) * 0.12, -0.8, 0.8), rate: 0.92 + Math.random() * 0.2 }); if (far > 0.55 && vn > 9) g.engine.shake(0.14 * k * far);
+    const far = clamp(1 - Math.abs(gap) / 110, 0.1, 1); g.audio.play(vn > 9 ? 'crash' : 'hit', { vol: far * (0.35 + 0.5 * k), pan: clamp((H.x - g.van.x) * 0.12, -0.8, 0.8), rate: 0.92 + Math.random() * 0.2 }); if (far > 0.55 && vn > 9) g.engine.shake(0.14 * k * far); // 音高随机，和粒子一样不影响玩法
   }
 }

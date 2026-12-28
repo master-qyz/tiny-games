@@ -2,7 +2,8 @@
 // 镶边、铜条、徽章用真几何体，放多近都是利落的边。高画质下由 Reflection 提供抛光倒影。
 import * as THREE from 'three';
 import { makeRng } from '../core/util.js';
-import { DISPLAY } from '../art/materials.js';
+import { FONT } from '../core/fonts.js';
+import { tr } from '../i18n.js';
 import { Kit, extrude, starPts, ring } from '../art/kit.js';
 import { CELL } from './grid.js';
 import { tileSet } from './tiles.js';
@@ -141,9 +142,9 @@ function paintYard(g, ppm, [bx, bz, bw, bh], grid, S) {
   // 车位线与编号：漆面磨花
   const white = 'rgba(255,250,236,.9)', bays = [], L = (x0, z0, x1, z1, w = 0.11, c = white) => { g.fillStyle = c; g.fillRect(X(Math.min(x0, x1) - w / 2), Z(Math.min(z0, z1) - w / 2), (Math.abs(x1 - x0) + w) * M, (Math.abs(z1 - z0) + w) * M); };
   const zt = v.rear - 5.5, zb = v.rear - 0.1; for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const x = v.x + s * (2.7 + i * 2.9); if (x < bx + 0.6 || x > bx + bw - 0.6) break; L(x, zt, x, zb); if (i > 0) bays.push(v.x + s * (2.7 + (i - 0.5) * 2.9)); }
-  g.textAlign = 'center'; g.textBaseline = 'middle'; bays.sort((a, b) => a - b).forEach((x, i) => { g.save(); g.translate(X(x), Z(zb - 0.75)); g.font = `700 ${1.05 * M}px "Barlow Condensed","Arial Narrow",Arial,sans-serif`; g.fillStyle = white; g.fillText(String(21 + i), 0, 0); g.restore(); L(x - 0.95, zt + 0.35, x + 0.95, zt + 0.35, 0.13, 'rgba(255,250,236,.55)'); });
+  g.textAlign = 'center'; g.textBaseline = 'middle'; bays.sort((a, b) => a - b).forEach((x, i) => { g.save(); g.translate(X(x), Z(zb - 0.75)); g.font = `700 ${1.05 * M}px ${FONT.num}`; g.fillStyle = white; g.fillText(String(21 + i), 0, 0); g.restore(); L(x - 0.95, zt + 0.35, x + 0.95, zt + 0.35, 0.13, 'rgba(255,250,236,.55)'); });
   // 上车点
-  { const x = X(v.door.x), y = Z(v.door.z); g.fillStyle = 'rgba(232,66,34,.94)'; g.beginPath(); g.arc(x, y, 0.64 * M, 0, 7); g.fill(); g.strokeStyle = '#fff3d2'; g.lineWidth = 0.065 * M; g.beginPath(); g.arc(x, y, 0.53 * M, 0, 7); g.stroke(); g.fillStyle = '#fff3d2'; g.font = `${0.44 * M}px ${DISPLAY}`; g.fillText('上车', x, y + 0.02 * M); }
+  { const x = X(v.door.x), y = Z(v.door.z); g.fillStyle = 'rgba(232,66,34,.94)'; g.beginPath(); g.arc(x, y, 0.64 * M, 0, 7); g.fill(); g.strokeStyle = '#fff3d2'; g.lineWidth = 0.065 * M; g.beginPath(); g.arc(x, y, 0.53 * M, 0, 7); g.stroke(); g.fillStyle = '#fff3d2'; g.font = `${0.44 * M}px ${FONT.display}`; g.fillText(tr('上车', 'Drive'), x, y + 0.02 * M, 0.86 * M); }
   // 漆面磨损：随机抠掉一些小点
   g.save(); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < bw * bh * 5; i++) { const r = (0.012 + rng() * rng() * 0.06) * M; g.globalAlpha = 0.25 + rng() * 0.6; g.fillRect(rng() * g.canvas.width, rng() * g.canvas.height, r * (0.6 + rng()), r); } g.restore();
   // 阴影：墙根、车底
@@ -160,7 +161,7 @@ function loadPad(grid, q, an) {
   g.beginPath(); g.roundRect(0, 0, w, h, R); g.clip(); g.fillStyle = K; g.fillRect(0, 0, w, h); g.strokeStyle = Y; g.lineWidth = 0.2 * M; for (let x = -h; x < w + h; x += 0.42 * M) { g.beginPath(); g.moveTo(x, h + 4); g.lineTo(x + h + 4, 0); g.stroke(); }
   g.fillStyle = Y; g.beginPath(); g.roundRect(B, B, w - B * 2, h - B * 2, 0.15 * M); g.fill(); g.fillStyle = K; g.beginPath(); g.roundRect(B + 0.06 * M, B + 0.06 * M, w - B * 2 - 0.12 * M, h - B * 2 - 0.12 * M, 0.11 * M); g.fill();
   g.strokeStyle = Y; g.lineWidth = 0.13 * M; g.lineJoin = 'miter'; for (const s of [-1, 1]) for (const [o, a] of [[0, 1], [0.34, 0.5]]) { const x = w / 2 + s * 1.32 * M, y = h - 1.12 * M + o * M; g.globalAlpha = a; g.beginPath(); g.moveTo(x - 0.23 * M, y + 0.2 * M); g.lineTo(x, y - 0.03 * M); g.lineTo(x + 0.23 * M, y + 0.2 * M); g.stroke(); } g.globalAlpha = 1;
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${0.98 * M}px ${DISPLAY}`; g.fillStyle = '#ffd257'; g.fillText('装车', w / 2, h - 0.86 * M);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${0.98 * M}px ${FONT.display}`; g.fillStyle = '#ffd257'; g.fillText(tr('装车', 'Load'), w / 2, h - 0.86 * M, 2.1 * M);
   // 漆面磨花：露出一点底色，不伤到字
   const rng = makeRng(91); g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 240; i++) { const r = (0.012 + rng() * rng() * 0.05) * M; g.fillStyle = `rgba(60,48,44,${0.12 + rng() * 0.3})`; g.fillRect(rng() * w, rng() * h, r * (0.6 + rng() * 1.6), r); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = an; const G = new THREE.PlaneGeometry(W, D); G.rotateX(-Math.PI / 2);

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { toyTier } from '../art/toyShader.js';
 import { caster } from '../art/carkit.js';
 import { createPolice } from '../art/vehicles.js';
+import { cityMat } from '../art/facade.js';
 import { flatten } from './pool.js';
 import { MIRROR_LAYER } from './mirror.js';
 import { REFLECT_LAYER } from './reflect.js';
@@ -49,4 +50,29 @@ export class CarPools {
 export function thinVan(van) {
   const hull = van.root.getObjectByName('caster'); if (!hull) return;
   hull.layers.set(0); if (toyTier.hi) { hull.visible = true; van.root.traverse((o) => { if (o.isMesh && o !== hull) o.castShadow = false; }); }
+}
+
+/** 着色器按省料那一套来拼 */
+const cheap = (fn) => { const { hi } = toyTier; toyTier.hi = false; try { return fn(); } finally { toyTier.hi = hi; } };
+const BUMP = '#include <normal_fragment_maps>';
+let _town = null;
+/**
+ * 沿街楼房的材质：砖缝、招牌、窗景都和 art/facade.js 一样，只去掉玩具材质的清漆、三维噪声、微表面这几层。
+ * 楼占半个屏幕，车开过去只看一眼，这几层在楼上看不出来却最贵。换画质以后再叫一次，图集会跟着换。
+ */
+export function townMat() {
+  const src = cityMat();
+  if (!_town) {
+    _town = new (class extends src.constructor {
+      onBeforeCompile(sh) { cheap(() => super.onBeforeCompile(sh)); if (toyTier.hi) sh.fragmentShader = sh.fragmentShader.replace(BUMP, `${BUMP}\n if (cLay > .5 && vViewPosition.z < 45.) normal = bumpBy(normal, -vViewPosition, cUv, (cDt.gb * 2. - 1.) * .8 * smoothstep(45., 10., vViewPosition.z));`); }
+      customProgramCacheKey() { return cheap(() => super.customProgramCacheKey()) + (toyTier.hi ? 'townh' : 'town'); }
+    })({ map: src.map }); _town.userData.shared = true;
+  }
+  if (_town.map !== src.map) _town.map = src.map; return _town;
+}
+
+/** 改一张贴图数组的各向异性。细节图全游戏共用，可能早就传进显卡了，光改属性不管用，要连显卡上那一张一起改；three 的绑定记录走 state，不会乱 */
+export function aniso(r, t, n) {
+  t.anisotropy = n; const h = r.properties.get(t).__webglTexture, gl = r.getContext(), e = r.extensions.get('EXT_texture_filter_anisotropic'); if (!h || !e) return;
+  r.state.bindTexture(gl.TEXTURE_2D_ARRAY, h); gl.texParameterf(gl.TEXTURE_2D_ARRAY, e.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(n, r.capabilities.getMaxAnisotropy()));
 }

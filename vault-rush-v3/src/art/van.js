@@ -1,13 +1,15 @@
 // 主角面包车：从奶油朱红送奶车一路改成黑金装甲卡车。车头 +Z，后门在 −Z，原点在地面中心。
 // 车身在 vanBody.js，改装件在 vanMods.js / vanPower.js，涂装在 vanPaint.js，车灯、接触阴影、喷焰在 carlights.js；这里负责组装、换件与动画。
 import * as THREE from 'three';
-import { Kit, cachedGeo, horn, withDetail } from './kit.js';
-import { toyMat, glassMat, cashMat, goldMat } from './materials.js';
+import { Kit, box, cachedGeo, horn, withDetail } from './kit.js';
+import { toyMat, glassMat, cashMat, goldMat, textTex, fitText } from './materials.js';
+import { createCharacter } from './characters.js';
+import { FONT, fontsFor } from '../core/fonts.js';
 import { cashGeo, goldGeo } from './loot.js';
 import { clamp, damp, smooth, makeRng } from '../core/util.js';
 import { caster, lodKey, trimmed, Sheet } from './carkit.js';
 import { buildShell, buildRoof, buildBumper, buildTail, buildDoor, buildDamage, decalGeo, doorDecalGeo, roofPaint, RoofSheet, vanSurf, plan, FR, FLOOR } from './vanBody.js';
-import { usePaint, vanDecals, mergeDecals, NEON } from './vanPaint.js';
+import { usePaint, vanDecals, mergeDecals, flatDecal, NEON } from './vanPaint.js';
 import { modCargo, modArmor, modOil, buildTurret } from './vanMods.js';
 import { modEngine, modNitro, modTires, vanWheel, stackTips, jets, neon } from './vanPower.js';
 import { vanRank, VAN_IDS } from '../data/stages.js';
@@ -57,22 +59,47 @@ function buildLights(body, Q, J) {
 /** 烟囱火舌：根在 y = 0，整个网格只缩放 y，所有烟囱一起窜 */
 const plumeGeo = (tips) => { const k = new VKit({ ao: 0 }), hi = lodKey(); for (const [x, , z] of tips) { k.add(horn([[x, 0, z], [x, 0.22, z - 0.1], [x, 0.48, z - 0.34], [x, 0.62, z - 0.62]], 0.085, 0.004, hi ? 6 : 3, hi ? 7 : 4), '#ff5a12', 'hot'); k.add(horn([[x, 0.01, z], [x, 0.16, z - 0.07], [x, 0.34, z - 0.24]], 0.055, 0.004, hi ? 4 : 2, hi ? 6 : 3), '#ffe08a', 'hot', { y: 0.012, z: -0.012 }); } return k.geometry(); };
 
+// ---------------------------------------------------------------- 名字贴花、绑带
+const TAG = [0.94, 0.176]; // 名字牌多宽多高（米），和贴图 512×96 同一个比例
+const drawTag = (text) => (g, w, h) => { g.fillStyle = '#241a1b'; g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 26); g.fill(); g.strokeStyle = '#ffc23d'; g.lineWidth = 6; g.beginPath(); g.roundRect(9, 9, w - 18, h - 18, 20); g.stroke(); fitText(g, text, w / 2, h / 2 + 3, w - 56, 70, { font: FONT.display, color: '#fff3d6', stroke: '#fff3d6', sw: 2 }); };
+/** 两道橙色绑带：真的贴着货的轮廓绕过去。pts 是货的顶点（底在 0），down 是绑带脚比货的底低多少，half 是车顶半宽 */
+function straps(pts, down, half) {
+  const k = new VKit({ ao: 0 }), b = new THREE.Box3().setFromPoints(pts), w = 0.075, len = Math.max(0.24, b.max.z - b.min.z), zc = (b.min.z + b.max.z) / 2;
+  for (const t of [-0.24, 0.24]) {
+    const z = zc + len * t, near = pts.filter((p) => Math.abs(p.z - z) < Math.max(0.1, len * 0.16)), wide = near.reduce((a, p) => Math.max(a, Math.abs(p.x)), 0.12), foot = Math.min(half, wide + 0.2), P = [];
+    for (const [x, y] of [[-foot, -down], ...near.map((p) => [p.x, p.y + 0.012]), [foot, -down]].sort((a, c) => a[0] - c[0] || a[1] - c[1])) { while (P.length > 1 && (P.at(-1)[0] - P.at(-2)[0]) * (y - P.at(-2)[1]) >= (P.at(-1)[1] - P.at(-2)[1]) * (x - P.at(-2)[0])) P.pop(); P.push([x, y]); } // 上半边凸包，就是绳子拉紧以后的样子
+    const Q = P.filter((p, i) => !i || i === P.length - 1 || Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) > 0.05);
+    for (let i = 1; i < Q.length; i++) { const [[ax, ay], [cx, cy]] = [Q[i - 1], Q[i]]; k.add(box(Math.hypot(cx - ax, cy - ay) + 0.02, 0.016, w, 0.004), '#ff7a1c', 'fabric', { x: (ax + cx) / 2, y: (ay + cy) / 2, z, rz: Math.atan2(cy - ay, cx - ax), ao: 0 }); }
+    for (const s of [1, -1]) k.add(box(0.1, 0.05, w + 0.03, 0.01), '#c9ced0', 'metal', { x: s * (foot - 0.02), y: 0.03 - down, z, ao: 0 });
+  }
+  return k.geometry();
+}
+
 /**
- * createVan({level, split}) → 面包车。
+ * createVan({level, split, shell}) → 面包车。
  * root 放进场景；body 为悬挂以上部分；wheels = [左前,右前,左后,右后,左尾,右尾]，后两只六轮车才用；cargo 原点 = 车厢地板中心，cargoSize 为可用空间。
  * setLoad(ratio)：车身下沉；若 cargo 里没有放入实物，会自动显示一堆示意用的钞票金条（opts.pile=false 可关）。
  * setLevel(lv, {cargo,engine,armor,tires,nitro,oil})：改装外观，各项取升级等级；涂装按 vanRank() 自动换。cargo 会加长车厢（只往车尾加，rear 为新的车尾面 z）并更新 cargoSize。
  * split（车库用）：每项改装单独成组，放在 parts[id] 里，购买演出拿它们飞；其他场景合成一整块省绘制。
  * setShift(z)：整车相对 root 前移 z 米；tall 为车顶比原车高出多少（追车镜头据此抬高）。
  * setRoof(visible)：隐藏车顶以上的一切（货架、高顶、油塔、尾翼……），俯视时能看见车厢里的货。
+ * hoop = {y, r}：车厢口投篮框的中心高（离车身零点）和半宽半高，装货动画、投篮判定、预览线都读它，不许另写高度。
+ * roofLoad(mesh|null)：把一件东西绑上车顶，两道橙色绑带，跟着车身弹；换改装以后仍在；再叫一次换掉旧的，null 解下来。东西归调用的人，这里只管绑带。
+ *   东西的底放在自己的 y = 0。要量车身盒子的（撤离）先量再绑。
+ * seat(kind|null)：副驾驶坐进一个伙计（createCharacter 的 kind），隔着风挡看得见；null 请下车。
+ * setLabel(text)：车身两侧各一块名字牌（512×96），空字符串摘掉。
+ * shell：'van' 面包车；'roadster' 小跑车转给 art/roadster.js（在 SHELLS 里登记）。造的时候定，不能中途换，两种壳返回的字段一样。
  * setLights({head, beam, shadow, ground})：大灯光晕 0~1、光锥 0~1（缺省跟着 scene.userData.night 走）、车底阴影开关、车身离地高度（影子留在地上）
  * animate(dt, {speed, steer(-1..1), boost, brake, damage(0..1)})
  */
-export function createVan({ level = 0, split = false } = {}) {
+export const SHELLS = { van: buildVan };
+export const createVan = ({ shell = 'van', ...o } = {}) => (SHELLS[shell] || buildVan)(o);
+
+function buildVan({ level = 0, split = false } = {}) {
   const root = new THREE.Group(), rig = new THREE.Group(), body = new THREE.Group(), shell = new THREE.Group(); root.add(rig); rig.add(body); body.add(shell); root.name = 'van';
   const cargo = new THREE.Object3D(), cargoSize = { x: 1.7, y: 1.32, z: 3.0 }; body.add(cargo);
   const wheels = Array.from({ length: 6 }, () => { const w = new THREE.Mesh(NIL, toyMat); w.castShadow = w.receiveShadow = true; w.rotation.order = 'YXZ'; rig.add(w); return w; });
-  const van = { root, body, wheels, cargo, cargoSize, length: 5 }, mesh = (g, m = toyMat, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; return o; };
+  const van = { root, body, wheels, cargo, cargoSize, length: 5, hoop: { y: 1.35, r: 1.0 } }, mesh = (g, m = toyMat, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; return o; };
   const hinges = [1, -1].map((s) => { const h = new THREE.Group(); h.add(mesh(NIL), mesh(cachedGeo('van_doorq' + s, () => doorDecalGeo(s)), toyMat, false)); body.add(h); return h; });
   let doorT = 0; van.doors = { open(t) { doorT = clamp(t, 0, 1.05); hinges[0].rotation.y = -doorT * 1.95; hinges[1].rotation.y = doorT * 1.95; }, get value() { return doorT; } };
   let hull = null, hullHi = null, casts = [], tops = [], olds = [], bumper, tail, dmg, lights = null, flame = null, plume = null, turret = null, dmgN = 0, Z0 = -2.5, roofOn = true, Q = null, atlas = null;
@@ -128,7 +155,26 @@ export function createVan({ level = 0, split = false } = {}) {
     const gate = Q.as >= 3; hinges.forEach((h, i) => { const s = i ? -1 : 1; h.position.set(s * 0.95, 1.17, Z0 - 0.02); h.children[0].geometry = cached(['van_door', s, rank, gate, lodKey()].join('_'), (q) => { usePaint(rank); buildDoor(q, s, gate); }); h.children[1].material = vanDecals(rank); });
     wheels.forEach((m, i) => { const z = i < 2 ? FR : Q.ax[(i >> 1) - 1]; m.visible = z !== undefined; if (!m.visible) return; m.geometry = wheelGeo(Q.ts, L.tires, i & 1 ? -1 : 1, rank); m.position.set(i & 1 ? -Q.wx : Q.wx, Q.R, z); });
     cargoSize.z = 3.1 + Q.ext; cargo.position.set(0, FLOOR, 0.75 - cargoSize.z / 2); pile.position.copy(cargo.position); layoutPile(); van.setLoad(load); body.position.y = Q.lift;
-    return van;
+    strapOn(); tagOn(); return van;
+  };
+  // —— 绑车顶、副驾驶、名字牌
+  let roofed = null, belt = null, mate = null, tag = null, said = ''; const bed = new THREE.Group(); body.add(bed); bed.visible = false;
+  function strapOn() { // 改装换了车顶高度，重新量一次再勒紧
+    belt?.removeFromParent(); belt?.geometry.dispose(); belt = null; bed.visible = !!roofed; if (!roofed) return; roofed.removeFromParent(); roofed.updateMatrixWorld(true);
+    const pts = [], rack = Q.cs === 1 || Q.cs === 2 ? (Q.L.cargo >= 6 ? 0.5 : 0.36) : 0; roofed.traverse((o) => { const p = o.isMesh && o.visible && o.geometry.attributes.position; if (p) for (let i = 0; i < p.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); });
+    bed.position.set(0, Q.top + rack, -0.4); belt = mesh(straps(pts, rack, 0.95), toyMat, false); bed.add(roofed, belt); // 车顶架上有行李，搁在行李上头
+  }
+  van.roofLoad = (m) => { roofed?.removeFromParent(); roofed = m || null; strapOn(); return van; };
+  van.seat = (kind) => { if (mate) { mate.root.removeFromParent(); mate.root.traverse((o) => o.skeleton?.dispose()); mate = null; } if (kind) { mate = createCharacter({ kind }); mate.root.position.set(-0.42, 0.72, 1.16); mate.animate(0.1, { sit: true }); mate.root.traverse((o) => { o.castShadow = false; }); body.add(mate.root); } return van; };
+  function tagOn() {
+    if (tag) { tag.removeFromParent(); tag.geometry.dispose(); tag = null; } if (!said) return;
+    const x = Q.as >= 2 ? 1.16 : 1.02, z = 0.06; tag = mesh(mergeDecals([1, -1].map((s) => flatDecal(s * x, 0.86, z, s * Math.PI / 2, ...TAG, [0, 0, 1, 1]))), tagMat, false); shell.add(tag);
+  }
+  let tagMat = null;
+  van.setLabel = (text) => {
+    if (said === (text ||= '')) return van; said = text; tagMat?.map.dispose(); tagMat?.dispose(); tagMat = null;
+    if (text) { const t = textTex(512, 96, drawTag(text)); tagMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, transparent: true, alphaTest: 0.02, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); fontsFor(text).then((ok) => { if (ok && said === text) t.redraw(); }); }
+    tagOn(); return van;
   };
   van.setShift = (z) => { rig.position.z = z; return van; };
   van.setRoof = (v) => { roofOn = v; for (const m of tops) m.visible = v; return van; };
@@ -142,6 +188,7 @@ export function createVan({ level = 0, split = false } = {}) {
     a.steer = damp(a.steer, clamp(steer, -1, 1), 12, dt);
     for (let i = 0; i < 6; i++) { wheels[i].rotation.x += (speed * dt) / Q.R; if (i < 2) wheels[i].rotation.y = a.steer * 0.42; }
     if (hullHi !== toyTier.hi) { hullHi = toyTier.hi; hull.visible = !hullHi; for (const m of casts) m.castShadow = hullHi; for (const w of wheels) w.castShadow = hullHi; }
+    mate?.animate(dt, { sit: true, look: Math.sin(a.t * 0.7) * 0.35 });
     // 弹簧悬挂
     const run = clamp(Math.abs(speed) / 20, 0, 1), tp = clamp(-acc * 0.0045, -0.07, 0.08) - (boost ? 0.03 : 0), tr = a.steer * clamp(speed / 22, -1, 1) * 0.075, ty = -0.1 * load;
     a.pv += ((tp - a.pitch) * 130 - a.pv * 11) * dt; a.pitch += a.pv * dt; a.rv += ((tr - a.roll) * 120 - a.rv * 10) * dt; a.roll += a.rv * dt; a.yv += ((ty - a.y) * 150 - a.yv * 10 + (Math.random() - 0.5) * 26 * run) * dt; a.y += a.yv * dt;

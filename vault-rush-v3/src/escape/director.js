@@ -1,5 +1,6 @@
 // 关卡编排：把段落翻译成具体的路障、坡道、钉刺、补给与提示。进场时一次排好，按 s 触发。
 import { clamp } from '../core/util.js';
+import { L } from '../i18n.js';
 import { CHUNK, SECTION } from './routes.js';
 
 // 各段车流倍率
@@ -7,18 +8,18 @@ const TRAFFIC = { start: 0.45, traffic: 1.15, chase: 0.6, works: 0, stalls: 0, r
 const BLOCKED = { works: 1, stalls: 1, rocks: 1, block: 1, finale: 1 };
 
 export class Plan {
-  /** @param g 场景（需要 track、R、run、rng、heat、vRef） */
+  /** @param g 场景（需要 track、R、run、rng、heat、vRef）。插件在 plan(sections) 里换进来的段落可以自带 make(plan, x) 摆东西，以及 traffic、police、blocked 三个数 */
   constructor(g, plan) {
     this.g = g; this.sections = plan.sections; this.total = plan.total; this.body = plan.body;
     this.items = []; this.i = 0; this.wait = []; this.pits = []; // pits：车流段落里临时封住的一小截 [从, 到]
     this._cross();
-    for (const x of this.sections) this['make_' + x.type]?.(x);
+    for (const x of this.sections) x.make ? x.make(this, x) : this['make_' + x.type]?.(x);
     this.items = this.items.filter((it) => it.kind !== 'crosser' || !this.pits.some((p) => Math.abs(p - it.s) < 34)).sort((a, b) => a.s - b.s); // 路口旁边就是封路、坡道的不放横穿车
   }
-  at(s) { const L = this.sections; for (let i = 0; i < L.length; i++) if (s < L[i].s1) return L[i]; return L[L.length - 1]; }
-  traffic(s) { return s < 0 || s >= this.body - 60 ? 0 : TRAFFIC[this.at(s).type] ?? 0; }
-  blocked(s) { if (s > 0 && BLOCKED[this.at(s).type]) return true; for (let i = 0; i < this.pits.length; i += 2) if (s > this.pits[i] && s < this.pits[i + 1]) return true; return false; }
-  police(s) { return SECTION[this.at(clamp(s, 0, this.total)).type].police; }
+  at(s) { const S = this.sections; for (let i = 0; i < S.length; i++) if (s < S[i].s1) return S[i]; return S[S.length - 1]; }
+  traffic(s) { if (s < 0 || s >= this.body - 60) return 0; const x = this.at(s); return x.traffic ?? TRAFFIC[x.type] ?? 0; }
+  blocked(s) { const x = s > 0 && this.at(s); if (x && (x.blocked ?? BLOCKED[x.type])) return true; for (let i = 0; i < this.pits.length; i += 2) if (s > this.pits[i] && s < this.pits[i + 1]) return true; return false; }
+  police(s) { const x = this.at(clamp(s, 0, this.total)); return x.police ?? SECTION[x.type] ?? 0.5; }
 
   add(kind, s, x, o = {}) { this.items.push({ kind, s, x, ...o }); }
   warn(s, text, dir = 'up', lead) { this.add('warn', Math.max(1, s - (lead ?? this.g.vRef * 2.5)), 0, { text, dir }); }
@@ -54,8 +55,8 @@ export class Plan {
   make_chase(x) {
     const { rng, heat, track, vRef } = this.g, len = x.s1 - x.s0;
     // 中段一次钉刺带，末尾一个氮气瓶
-    if (heat > 0.12) { const s = x.s0 + len * 0.62, sd = rng.chance(0.5) ? 1 : -1, w = track.half(s); this.add('spikes', s, sd * w * 0.5); this.warn(s, '钉刺带', sd > 0 ? 'left' : 'right'); }
-    if (heat > 0.55) { const s = x.s0 + len * 0.36, sd = rng.chance(0.5) ? 1 : -1; this.add('spikes', s, sd * track.half(s) * 0.5); this.warn(s, '钉刺带', sd > 0 ? 'left' : 'right'); }
+    if (heat > 0.12) { const s = x.s0 + len * 0.62, sd = rng.chance(0.5) ? 1 : -1, w = track.half(s); this.add('spikes', s, sd * w * 0.5); this.warn(s, L('钉刺带', 'Spikes'), sd > 0 ? 'left' : 'right'); }
+    if (heat > 0.55) { const s = x.s0 + len * 0.36, sd = rng.chance(0.5) ? 1 : -1; this.add('spikes', s, sd * track.half(s) * 0.5); this.warn(s, L('钉刺带', 'Spikes'), sd > 0 ? 'left' : 'right'); }
     this.pick('nitro', x.s1 - vRef * 0.6, rng.range(-0.5, 0.5) * track.half(x.s1));
   }
   make_works(x) {
@@ -67,13 +68,13 @@ export class Plan {
       const w = track.half(s), kind = seq[i++ % seq.length], g = this.gapSide(prev), gx = g * w; prev = g;
       if (kind === 'gap') {
         const side = g < 0 ? 'left' : g > 0 ? 'right' : 'up';
-        this.warn(s, '施工路障', side);
+        this.warn(s, L('施工路障', 'Road works'), side);
         this.add('arrow' + (g < 0 ? 'L' : 'R'), s - 6, g <= 0 ? w - 1.4 : -(w - 1.4));
         this.line(s, gx, 5.6 - heat * 0.7);
         s += step;
       } else if (kind === 'ramp') {
         const sd = g > 0 ? 1 : -1, rx = sd * w * 0.42;
-        this.warn(s, '坡道 飞跃！', sd > 0 ? 'right' : 'left');
+        this.warn(s, L('坡道 飞跃！', 'Ramp! Jump!'), sd > 0 ? 'right' : 'left');
         this.add('ramp', s, rx); for (const e of [-2.5, 2.5]) for (let k = 0; k < 4; k++) this.add('cone', s - 16 + k * 4, rx + e);
         // 坡道后是一排混凝土墩；不想飞的可以从另一侧窄缝挤过去
         this.line(s + 13, -sd * (w - 2), 4.0, 'barrier'); this.line(s + 15.2, -sd * (w - 2), 4.0, 'barrier');
@@ -81,11 +82,11 @@ export class Plan {
         s += step + vRef * 0.9;
       } else if (kind === 'slalom') {
         const sd = g >= 0 ? 1 : -1, gapS = vRef * 1.05;
-        this.warn(s, '连续绕桩', sd > 0 ? 'left' : 'right');
+        this.warn(s, L('连续绕桩', 'Zigzag'), sd > 0 ? 'left' : 'right');
         for (let k = 0; k < 3; k++) { const side = k & 1 ? -sd : sd; for (let q = 0; q < 2; q++) this.add('barricade', s + k * gapS + q * 0.4, side * (w - 1.6 - q * 3.1)); this.add('cone', s + k * gapS - 1, side * (w - 6.6)); this.add('cone', s + k * gapS - 4, side * (w - 5.4)); }
         s += gapS * 2 + step;
       } else {
-        this.warn(s, '油桶堆', 'up');
+        this.warn(s, L('油桶堆', 'Oil drums'), 'up');
         for (let k = 0; k < 9; k++) this.add('barrel', s + rng.range(0, 26), rng.range(-1, 1) * (w - 0.8));
         this.pick('repair', s + 30, rng.range(-0.6, 0.6) * w);
         s += step * 0.9;
@@ -98,10 +99,10 @@ export class Plan {
     for (let s = x.s0 + vRef; s < x.s1 - vRef * 0.6; s += step) {
       const w = track.half(s); k++;
       if (k % 4 === 0) { // 坡板飞跃
-        this.warn(s, '坡道 飞跃！', sd > 0 ? 'right' : 'left'); this.add('ramp', s, sd * w * 0.42);
+        this.warn(s, L('坡道 飞跃！', 'Ramp! Jump!'), sd > 0 ? 'right' : 'left'); this.add('ramp', s, sd * w * 0.42);
         this.line(s + 13, -sd * (w - 1.9), 3.8, box ? 'crate' : 'stall'); this.pick('nitro', s + 22 + vRef * 0.5, sd * w * 0.42); s += vRef * 0.8;
       } else {
-        this.warn(s, box ? '集装箱挡道' : '货摊占道', sd > 0 ? 'left' : 'right', vRef * 2);
+        this.warn(s, box ? L('集装箱挡道', 'Containers') : L('货摊占道', 'Market stalls'), sd > 0 ? 'left' : 'right', vRef * 2);
         if (box) { this.add('cont', s, sd * (w - 1.5)); this.add('cont', s + 0.5, sd * (w - 4.15)); this.add('crate', s - 3.8, sd * (w - 6.2)); }
         else { for (let q = 0; q < 2; q++) this.add('stall', s + q * 0.7, sd * (w - 1.4 - q * 2.8), { yaw: rng.range(-0.3, 0.3) }); this.add('crate', s + 3, sd * (w - 5.6)); }
         for (let q = 0; q < 2; q++) if (rng.chance(0.6)) this.add('crate', s + vRef * 0.9 + q * 2, -sd * rng.range(0.35, 0.85) * w);
@@ -112,7 +113,7 @@ export class Plan {
   }
   make_rocks(x) {
     const { rng, heat, track, vRef } = this.g, step = vRef * clamp(1.35 - heat * 0.3, 0.95, 1.35); let k = 0, last = 0;
-    this.warn(x.s0 + vRef * 1.2, '落石！', 'up');
+    this.warn(x.s0 + vRef * 1.2, L('落石！', 'Falling rocks!'), 'up');
     for (let s = x.s0 + vRef; s < x.s1 - vRef * 0.6; s += step) {
       const w = track.half(s); let gx = rng.range(-0.7, 0.7) * w; if (Math.abs(gx - last) < 2) gx = -gx; last = gx; k++;
       this.add('fallrock', s, gx, { scale: rng.range(1.0, 1.5) });
@@ -123,7 +124,7 @@ export class Plan {
   make_block(x) { this.roadblock((x.s0 + x.s1) / 2, this.g.rng.pick([-0.5, 0.5])); this.pick('repair', x.s1 + 20, 0); }
   roadblock(s, g) {
     const { heat, track, rng } = this.g, w = track.half(s), gx = g * w, gapW = 5.4 - heat * 0.6;
-    this.warn(s, '警方封路', g < 0 ? 'left' : 'right', this.g.vRef * 3);
+    this.warn(s, L('警方封路', 'Roadblock'), g < 0 ? 'left' : 'right', this.g.vRef * 3);
     for (const d of [1, -1]) for (let x = gx + d * (gapW / 2 + 2.3), k = 0; x * d < w - 1; x += d * 5, k++) this.add('copcar', s, x, { yaw: d * (Math.PI / 2) + rng.range(-0.2, 0.2) });
     for (const d of [1, -1]) for (let k = 0; k < 3; k++) this.add('cone', s - 12 + k * 4, gx + d * (gapW / 2 + 1.3 - k * 0.3));
     this.line(s - 7, gx, gapW + 1.6);
@@ -132,7 +133,7 @@ export class Plan {
   make_heli(x) { this.heliRange = [x.s0 + 10, x.s1 - 20]; this.pick('nitro', (x.s0 + x.s1) / 2, 0); }
   make_narrow(x) {
     const { rng, track, vRef, heat } = this.g;
-    this.warn(x.s0 + 20, '窄道', 'up', vRef * 1.8);
+    this.warn(x.s0 + 20, L('窄道', 'Narrow road'), 'up', vRef * 1.8);
     let k = 0;
     for (let s = x.s0 + vRef * 2; s < x.s1 - vRef; s += vRef * (1.9 - heat * 0.35)) { const w = track.half(s), sd = k & 1 ? 1 : -1; this.add('barrel', s, sd * (w - 0.9)); this.add('barrel', s + 1.3, sd * (w - 1.8)); if (heat > 0.3) this.add('crate', s - 1.6, sd * (w - 0.9)); k++; }
     this.pick('nitro', x.s1 - 12, rng.range(-0.4, 0.4) * track.half(x.s1));
@@ -140,7 +141,7 @@ export class Plan {
   make_rush(x) {
     const { rng, heat, track, vRef } = this.g, len = x.s1 - x.s0;
     if (heat > 0.18) { const s = x.s0 + len * 0.5; this.pits.push(s - 16, s + 10); this.roadblock(s, rng.pick([-0.5, 0.5])); }
-    else { const s = x.s0 + len * 0.45; this.pits.push(s - 12, s + 24); const sd = rng.chance(0.5) ? 1 : -1, w = track.half(s); this.warn(s, '坡道 飞跃！', sd > 0 ? 'right' : 'left'); this.add('ramp', s, sd * w * 0.42); this.line(s + 13, -sd * (w - 2.2), 4.4, 'barrier'); this.pick('nitro', s + 22 + vRef * 0.5, sd * w * 0.42); }
+    else { const s = x.s0 + len * 0.45; this.pits.push(s - 12, s + 24); const sd = rng.chance(0.5) ? 1 : -1, w = track.half(s); this.warn(s, L('坡道 飞跃！', 'Ramp! Jump!'), sd > 0 ? 'right' : 'left'); this.add('ramp', s, sd * w * 0.42); this.line(s + 13, -sd * (w - 2.2), 4.4, 'barrier'); this.pick('nitro', s + 22 + vRef * 0.5, sd * w * 0.42); }
     this.pick('repair', x.s1 - vRef * 0.5, rng.range(-0.5, 0.5) * track.half(x.s1));
   }
 

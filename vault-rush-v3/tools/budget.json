@@ -1,5 +1,6 @@
 {
-  "bank":    { "calls": 260, "tris": 600, "ms": 1.25, "enter": 1.5, "link": 0, "texMB": 160 },
+  "bank":    { "calls": 215, "tris": 600, "ms": 1.25, "enter": 1.5, "link": 0, "texMB": 160 },
+  "peak":    { "calls": 215, "tris": 600, "ms": 1.65, "enter": 1.6, "link": 0, "texMB": 160 },
   "special": { "calls": 260, "tris": 600, "ms": 1.35, "enter": 1.6, "link": 0, "texMB": 160 },
   "street":  { "calls": 220, "tris": 450, "ms": 1.10, "enter": 1.5, "link": 0, "texMB": 150 },
   "escape":  { "calls": 260, "tris": 600, "ms": 1.10, "enter": 1.5, "link": 0, "texMB": 160 },

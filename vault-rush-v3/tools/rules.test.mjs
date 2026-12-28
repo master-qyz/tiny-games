@@ -19,8 +19,8 @@ const debt = (list, old, why) => { const by = tally(list.map((x) => ({ file: x.f
 
 const OLD = {
   // 1G、1H 换成 S.rng() / E.rng()；纯画面的粒子在那一行行尾写 // 粒子
-  random: { 'src/heist/heist.js': 3, 'src/heist/heavy.js': 2, 'src/heist/guards.js': 5, 'src/heist/carry.js': 7, 'src/heist/van.js': 6, 'src/heist/crack.js': 2, 'src/heist/crew.js': 4, 'src/heist/items.js': 2, 'src/heist/hazards.js': 2, 'src/heist/player.js': 1, 'src/escape/traffic.js': 8, 'src/escape/obstacles.js': 1, 'src/escape/finale.js': 2, 'src/escape/van.js': 3, 'src/escape/effects.js': 4, 'src/escape/crowd.js': 3, 'src/escape/police.js': 8, 'src/escape/bodies.js': 1, 'src/escape/escape.js': 9, 'src/escape/solids.js': 2 },
-  value: { 'src/heist/van.js': 2 },
+  random: { 'src/escape/traffic.js': 8, 'src/escape/obstacles.js': 1, 'src/escape/finale.js': 2, 'src/escape/van.js': 3, 'src/escape/effects.js': 4, 'src/escape/crowd.js': 3, 'src/escape/police.js': 8, 'src/escape/bodies.js': 1, 'src/escape/escape.js': 9, 'src/escape/solids.js': 2 },
+  value: {},
 };
 const Q = `['"\`]`;
 

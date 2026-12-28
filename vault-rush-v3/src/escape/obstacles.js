@@ -108,15 +108,16 @@ export class Obstacles {
     if (d.dust) g.fx.emit('dust', o.s, o.x, 0.6, 8, { drag: 0.5, speed: 5, color: d.dust, size: 0.5 });
     if (d.splash) g.fx.emit('glass', o.s, o.x, 0.6, 14, { drag: 0.6, speed: 6, up: 6, color: '#cfeeea', size: 0.14 });
     if (d.fruit) g.fx.emit('confetti', o.s, o.x, 1.1, 16, { drag: 0.7, speed: 6, up: 6, size: 0.2 });
+    g.mods.call('flung', o);
   }
   /** 面包车撞上路障。H 的法线从面包车指向它 */
   onVan(o, H, it) {
-    const g = this.g, van = g.van, d = o.def, sd = Math.sign(o.x - van.x) || (Math.random() < 0.5 ? 1 : -1), nitro = van.boosting;
+    const g = this.g, van = g.van, d = o.def, sd = Math.sign(o.x - van.x) || (g.rng.chance(0.5) ? 1 : -1), nitro = van.boosting;
     if (van.h > o.h * 0.9 || o.dead) return;
     if (d.solid) { // 集装箱：正面撞停弹开，侧面贴着滑过去
       const side = Math.abs(H.nx) > Math.abs(H.ns);
       if (!it && !o.hit && !g.over) {
-        const first = !o.used; o.used = true; o.hit = 0.6; if (side && !first) g.scuff(H, sd); else { van.push = 0.35; van.v *= side ? 0.7 : d.slow; g.crash({ dmg: d.dmg * (first ? (side ? 0.6 : 1) : 0.3), loss: first ? d.loss * (side ? 0.6 : 1) : 0, shake: side ? 0.6 : 0.9, at: [H.s, H.x, 1], n: H, side: sd, heavy: true }); g.debris(H.s, H.x, 0.9, 3, van.v); }
+        const first = !o.used; o.used = true; o.hit = 0.6; if (side && !first) g.scuff(H, sd); else { van.push = 0.35; van.v *= side ? 0.7 : d.slow; g.crash({ dmg: d.dmg * (first ? (side ? 0.6 : 1) : 0.3), loss: first ? d.loss * (side ? 0.6 : 1) : 0, shake: side ? 0.6 : 0.9, at: [H.s, H.x, 1], n: H, side: sd, heavy: true, what: 'cont', o }); g.debris(H.s, H.x, 0.9, 3, van.v); }
       }
       if (!side) { const out = Math.abs(o.x) > 1 ? -Math.sign(o.x) : -sd; van.vx = out * 11; van.push = Math.max(van.push, 0.2); } else if (!it) van.vx = -sd * Math.max(3, Math.abs(van.vx) * 0.4); // 往路中间那侧滑开，不会卡在箱子前面
       g.solid.part(van, o, H, 0, 1); if (!side && !g.over) van.v = Math.max(van.v, 5); return; // 顶住时油门不松，滑出去就能接着跑
@@ -125,7 +126,7 @@ export class Obstacles {
     if (!g.over) van.v *= nitro ? 1 - (1 - d.slow) * 0.35 : d.slow;
     this.fling(o, van.v, (o.x - van.x) * 2 + sd * g.rng.range(2, 6)); if (g.over) return;
     if (d.boom && (nitro || g.rng.chance(0.25))) g.explode(o.s, o.x, 0.7);
-    if (d.dmg) g.crash({ dmg: d.dmg * (nitro ? 0.35 : 1), loss: d.loss * (nitro ? 0.4 : 1), shake: d.heavy ? 0.65 : 0.12 + d.dmg * 0.03, at: [H.s, H.x, 0.8], n: H, side: sd, heavy: d.heavy, light: !d.heavy });
+    if (d.dmg) g.crash({ dmg: d.dmg * (nitro ? 0.35 : 1), loss: d.loss * (nitro ? 0.4 : 1), shake: d.heavy ? 0.65 : 0.12 + d.dmg * 0.03, at: [H.s, H.x, 0.8], n: H, side: sd, heavy: d.heavy, light: !d.heavy, what: 'prop', o });
     else { g.audio.play('bump', { vol: 0.5, rate: 1.2, pan: sd * 0.3 }); g.engine.shake(0.05); }
   }
 }

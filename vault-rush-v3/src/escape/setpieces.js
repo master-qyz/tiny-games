@@ -55,7 +55,7 @@ export const chevron = (dir = 1) => build((k) => {
   for (const x of [-0.5, 0.5]) k.add(cyl(0.05, 0.05, 0.85, 6), '#8a8a82', 'satin', { x, y: 0.42 });
 }, { cast: false });
 /** 高速龙门架，跨 w；牌面朝 −Z */
-export function gantry(w = 21, lines = ['环城高速', '老码头 2km']) {
+export function gantry(w, lines) {
   const g = new THREE.Group();
   g.add(build((k) => {
     k.both((q, s) => q.add(box(0.4, 7.2, 0.5, 0.06), '#8d9a98', 'satin', { x: (s * w) / 2, y: 3.6 }));
@@ -79,7 +79,7 @@ export const tunnelMouth = (w = 7) => build((k) => {
   k.add(box(W * 2 + 4.4, 1.8, 1.2, 0.05), C, 'matte', { y: 8.8 });
 });
 /** 限高杆式的窄巷门楼 */
-export const archGate = (w = 12, text = '夜市') => {
+export const archGate = (w, text) => {
   const g = new THREE.Group();
   g.add(build((k) => {
     k.both((q, s) => { q.add(cyl(0.28, 0.32, 5.6, 12), '#c8412a', 'gloss', { x: (s * w) / 2, y: 2.8 }); q.add(box(0.9, 0.5, 0.9, 0.08), '#8a7a68', 'matte', { x: (s * w) / 2, y: 0.25 }); });

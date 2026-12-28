@@ -6,6 +6,7 @@ import { clamp, lerp, makeRng, smooth } from '../core/util.js';
 import { Kit, box, cyl, sphere, torus, extrude, starPts, rrect, arcPts, cachedGeo, withDetail } from '../art/kit.js';
 import { toyInst, glassMat, textTex, fitText, texMat, canvasTex } from '../art/materials.js';
 import { mix } from './looks.js';
+import { tr } from '../i18n.js';
 import { TRIAL } from '../trial/flag.js';
 import { WINDOW } from '../trial/map.js';
 import { wreckKeepOut } from '../trial/stageArt.js';
@@ -67,9 +68,9 @@ export class FrontDoor {
     this.leaves = inst(leaf, n); this.heads = inst(head, n); this.nc = [26, 40, 64, 84][tier]; this.chips = inst(chip, this.nc, false);
     // 吊牌：两面都写着「营业中」，撞飞后躺在门口
     const B = (this.board = new THREE.Group()), k = new Kit(); k.add(extrude(rrect(0.98, 0.42, 0.07), 0.05, 0.012), '#fff3d8', 'satin', {}); k.add(extrude(rrect(0.9, 0.34, 0.05), 0.056, 0.004), '#d8391f', 'satin', {}); k.both((q, s) => q.add(torus(0.03, 0.009, 6, 12), BRASS, 'brass', { x: s * 0.36, y: 0.235 })); B.add(k.mesh());
-    const tm = texMat('fd_open', () => textTex(384, 140, (c, W, H) => fitText(c, '营业中', W / 2, H / 2 + 5, W * 0.9, 118, { color: '#fff6e0', spacing: 8 })), { transparent: true, polygonOffset: true }), tg = cachedGeo('fd_openq', () => new THREE.PlaneGeometry(0.86, 0.31)); for (const s of [1, -1]) { const q = new THREE.Mesh(tg, tm); q.position.z = s * 0.031; q.rotation.y = s > 0 ? 0 : PI; B.add(q); } this.root.add(B);
+    const tm = texMat('fd_open', () => textTex(384, 140, (c, W, H) => fitText(c, tr('营业中', 'OPEN'), W / 2, H / 2 + 5, W * 0.9, 118, { color: '#fff6e0', spacing: 8 })), { transparent: true, polygonOffset: true }), tg = cachedGeo('fd_openq', () => new THREE.PlaneGeometry(0.86, 0.31)); for (const s of [1, -1]) { const q = new THREE.Mesh(tg, tm); q.position.z = s * 0.031; q.rotation.y = s > 0 ? 0 : PI; B.add(q); } this.root.add(B);
     // —— 起点与落点
-    const S = this.S, G = S.grid, inz = f.z + 0.35, used = [], busy = [...S.items.loose, ...S.level.shelves, ...S.level.boxes, ...S.level.cases, ...S.level.arts, ...S.level.pallets, ...S.level.statues], folk = [...S.level.map.people.map((p) => ({ x: G.X(p.hide[0]), z: G.Z(p.hide[1]) })), ...S.crew.list.map((w) => w.home)]; // 残骸也别压在蹲着的人、等在车旁的队员身上
+    const S = this.S, G = S.grid, inz = f.z + 0.35, used = [], busy = [...S.items.loose, ...S.level.shelves, ...S.level.boxes, ...S.level.cases, ...S.level.arts, ...S.heavy.list, ...S.level.statues], folk = [...S.level.map.people.map((p) => ({ x: G.X(p.hide[0]), z: G.Z(p.hide[1]) })), ...S.crew.list.map((w) => w.home)]; // 残骸也别压在蹲着的人、等在车旁的队员身上
     if (TRIAL) used.push(...wreckKeepOut(G, WINDOW)); // 残骸让开侧窗、脚印和卷闸落下的地方
     const clear = (x, z, w, d, yard) => { const a = [x - w / 2, z - d / 2, x + w / 2, z + d / 2], hit = (b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; for (const s of G.solids) if (hit([s.x0 + 0.02, s.z0 + 0.02, s.x1 - 0.02, s.z1 - 0.02])) return false; if (used.some(hit) || busy.some((o) => Math.abs(o.x - x) < w / 2 + 0.7 && Math.abs(o.z - z) < d / 2 + 0.7) || folk.some((o) => Math.abs(o.x - x) < w / 2 + 0.4 && Math.abs(o.z - z) < d / 2 + 0.4)) return false; if ((G.floorAt(x, z) === ',') !== yard || !G.floorAt(x, z).trim() || G.floorAt(x, z) === '#') return false; used.push(a); return true; };
     const W = this.lw, H = DOOR_H, a = 0.27, spots = (s) => { const e = s < 0 ? f.x0 : f.x1, L = []; for (const o of [0.75, 2.2, 3.8]) L.push(['lean', e + s * (o + W / 2 - 0.4), inz + 0.38, W, 0.72]); for (const [o, z] of [[1.3, 1.5], [2.9, 1.7], [0.2, 1.4], [4.6, 1.5]]) L.push(['flat', e + s * (o + W / 2 - 0.5), inz + z, W + 0.1, H * 0.8]); for (const o of [1.0, 2.8, 4.5]) L.push(['yard', e + s * (o + W / 2 - 0.4), f.z - 1.9, W, H]); return L; };
@@ -104,6 +105,10 @@ export class FrontDoor {
   /** 直接摆成最后的样子（跳过、调试、断线重进） */
   smash() { this.whole.visible = false; this.leaves.visible = this.heads.visible = this.chips.visible = true; this.t = 9; this.live = false; this.shaft.visible = false; this._pose(9); this._still(true); }
 
+  /** 不撞坏地打开（特殊地点进场用）：0 关着 → 1 整排门降进地里。门扇并成了一个网格，拆开来转要多一倍绘制 */
+  open(k) {
+    this.live = false; this.bed = null; this.leaves.visible = this.heads.visible = this.chips.visible = this.shaft.visible = false; const w = this.whole; w.visible = k < 0.999; k = smooth(clamp(k, 0, 1)); w.position.y = -k * (DOOR_H + HEAD + 0.75); this.board.visible = k < 0.02;
+  }
   /** 门还关着时，车越来越近，门扇跟着发抖 */
   rattle(k, t) { this.whole.position.x = Math.sin(t * 91) * 0.012 * k; this.whole.position.z = Math.sin(t * 73) * 0.016 * k; this.board.rotation.z = Math.sin(t * 17) * 0.12 * k; }
 

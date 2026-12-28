@@ -7,10 +7,19 @@ import { clamp, lerp, smooth, easeInOut, easeOutCubic, easeOutBack, h } from '..
 import { boxOf } from '../core/screen.js';
 import { canvasTex } from '../art/materials.js';
 import { icon } from '../ui/icons.js';
+import { tr } from '../i18n.js';
 
 /** 时间表（秒，按演出自己的钟；撞门那一下的慢动作另占半秒）：drive 起倒车，bang 撞门，cut 切到柜员，slap 拍下，back 切回俯视，end 交还操作 */
 const FULL = { drive: 0.6, bang: 1.55, cut: 2.85, slap: 3.45, back: 4.12, end: 5.15 }, SHORT = { drive: -0.35, bang: 0.36, cut: 0.98, slap: 1.24, back: 1.54, end: 2.12 };
-const LINE = [['快搬公司，上门取件！', '老客户，又来搬家啦！'], ['打扰了！城市快搬！', '大家好，又是我们！'], ['珠宝太重？我来搬！', '听说又上新货了？'], ['金库快搬，马上搬空！', '今天也是搬运日！'], ['文物搬迁，请让一让！', '闭馆啦，都让一让！'], ['储备库的金条，我包了！', '搬家公司，最后一趟！']];
+/** 每家冲进来喊的话：[头一次, 再来] */
+const LINE = [
+  [tr('快搬公司，上门取件！', 'Movers! Here for a pickup!'), tr('老客户，又来搬家啦！', 'Regular customer! Moving day again!')],
+  [tr('打扰了！城市快搬！', "Pardon us! City Movers!"), tr('大家好，又是我们！', "Hi everyone, it's us again!")],
+  [tr('珠宝太重？我来搬！', "Jewels too heavy? We'll carry them!"), tr('听说又上新货了？', 'Heard you got new stock?')],
+  [tr('金库快搬，马上搬空！', 'Vault movers! Empty in no time!'), tr('今天也是搬运日！', "It's moving day. Again!")],
+  [tr('文物搬迁，请让一让！', 'Moving the exhibits, coming through!'), tr('闭馆啦，都让一让！', "Museum's closed! Coming through!")],
+  [tr('储备库的金条，我包了！', "I'll take all your gold bars!"), tr('搬家公司，最后一趟！', 'Movers! One last trip!')],
+];
 const KICK = { L: [2.3, 0.95, 0.5, 0], R: [2.3, 0.95, 0.5, 0], lean: -0.3, headX: 0.1 }, LAND = { L: [0.6, 1.1, 0.3, 0], R: [0.6, 1.1, 0.3, 0], lean: 0.36, headX: -0.2, crouch: 0.24 }, SHOUT = { L: [0.35, 0.95, 1.7, 0], R: [2.75, 0.4, 0.15, 0], lean: -0.1, headX: -0.1 };
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _p = {};
 const BURST = (() => { let d = ''; for (let i = 0; i < 28; i++) { const a = (i / 28) * 6.2832, r = i & 1 ? 58 + ((i * 7) % 5) * 2 : 88 + ((i * 11) % 7) * 2.4; d += `${i ? 'L' : 'M'}${(Math.cos(a) * r * 1.22).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`; } return `<svg viewBox="-130 -110 260 220"><path class="b" d="${d}z"/><path class="m" transform="scale(.86)" d="${d}z"/><path class="t" transform="scale(.66)" d="${d}z"/></svg>`; })();
@@ -19,7 +28,7 @@ const segHit = (s, x, z, r) => x > s.x0 - r && x < s.x1 + r && z > s.z0 - r && z
 export class BreakIn {
   /** mode: 'full' | 'short' | null（调试：直接是演完的样子） */
   constructor(S, mode, visits) {
-    this.S = S; this.mode = mode; this.T = mode === 'short' ? SHORT : FULL; this.t = 0; this.raw = 0; this.k = 1; this.done = {}; this.tail = 0; this.bell = 0; this.line = LINE[S.run.skin][visits ? 1 : 0]; const f = (this.f = S.grid.front), v = S.grid.van;
+    this.S = S; this.mode = mode; this.T = mode === 'short' ? SHORT : FULL; this.t = 0; this.raw = 0; this.k = 1; this.done = {}; this.tail = 0; this.bell = 0; this.line = (LINE[S.run.skin] || LINE[0])[visits ? 1 : 0]; const f = (this.f = S.grid.front), v = S.grid.van;
     const L = (this.land = { x: clamp(v.x, f.x0 + 0.6, f.x1 - 0.6), z: f.z + 1.75 }); S.grid.resolve(L, S.player.r); this.over = false;
     if (!mode) { this.finish(true); return; }
     S.door.close(); this._sky(); this._dom(); this._plan(); const P = S.player; P.hidden = true; P.silMat.visible = false; P.ch.root.visible = false; P.pos.set(L.x, 0, L.z); P.yaw = 0; for (const w of S.crew.list) w.ch.root.visible = false;
@@ -37,8 +46,8 @@ export class BreakIn {
   }
   _dom() {
     const S = this.S, E = (this.e = {}), touch = S.input.touch;
-    this.root = h('div.bk' + (this.mode === 'short' ? '.short' : ''), h('i.edge.t'), h('i.edge.b'), (E.burst = h('div.bk-burst', { hidden: true }, h('div.sv', { html: BURST }), (E.bt = h('b', '砰！')))), (E.say = h('div.bk-say', { hidden: true }, h('b', this.line))),
-      (E.msg = h('div.bk-msg', { hidden: true }, icon('siren'), h('div', h('b', '警报已发出！'), h('span', '安保 ', h('em.num', String(Math.ceil(S.time))), ' 秒后赶到')))), (E.skip = h('div.bk-skip', touch ? '点一下跳过' : '按任意键跳过')));
+    this.root = h('div.bk' + (this.mode === 'short' ? '.short' : ''), h('i.edge.t'), h('i.edge.b'), (E.burst = h('div.bk-burst', { hidden: true }, h('div.sv', { html: BURST }), (E.bt = h('b', tr('砰！', 'BAM!'))))), (E.say = h('div.bk-say', { hidden: true }, h('b', this.line))),
+      (E.msg = h('div.bk-msg', { hidden: true }, icon('siren'), h('div', h('b', tr('警报已发出！', 'Alarm sent!')), h('span', tr('安保 ', 'Guards in '), h('em.num', String(Math.ceil(S.time))), tr(' 秒后赶到', ' s'))))), (E.skip = h('div.bk-skip', touch ? tr('点一下跳过', 'Tap to skip') : tr('按任意键跳过', 'Press any key to skip'))));
     S.ui.hud.append(this.root);
   }
   /** 机位：开场先算好，挑没有柱子、牌子、后脑勺挡着的一侧 */
@@ -97,7 +106,7 @@ export class BreakIn {
     for (const g of S.guards.list) if (Math.hypot(g.x - f.x, g.z - f.z) < 15) { S.guards.stunG(g, this.T.end - this.T.bang + 0.3); g.calm = true; S.fx.emit('star', _c.set(g.x, 1.6, g.z), 6, { speed: 2, up: 2.4 }); } // 大厅里巡逻的保安被震得眼冒金星，演完正好缓过来
     for (const p of S.people.list) if (p.role !== 'guest') S.fx.emit('confetti', _c.set(p.x, 1.35, p.z), 12, { color: '#fff6e0', size: 0.3, up: 4.4, speed: 2.2, life: 1.2 }); // 手里的单据飞上天
   }
-  _slap() { const S = this.S, O = S.people; O.press(); this.bell = 1; S.light.panic = 0.62; S.engine.shake(0.45); S.engine.pulse('chroma', 0.5); S.audio.play('slap'); S.audio.play('alarm', { delay: 0.05 }); S.fx.emit('spark', O.at, 10, { speed: 2.6, up: 2.2, size: 0.1 }); S.hitStop(0.05); this.pop('啪！', O.at, 0.42, 'sm'); const x = this.bx; S.engine.project(_c.set(O.op.x, O.at.y, O.op.z), S.camera, _p); this.bx = clamp(x + (_p.x > x ? -1 : 1) * Math.min(S.engine.w, S.engine.h) * 0.17, 60, S.engine.w - 60); /* 让到手的另一侧，拍下去那一下要看得见 */ }
+  _slap() { const S = this.S, O = S.people; O.press(); this.bell = 1; S.light.panic = 0.62; S.engine.shake(0.45); S.engine.pulse('chroma', 0.5); S.audio.play('slap'); S.audio.play('alarm', { delay: 0.05 }); S.fx.emit('spark', O.at, 10, { speed: 2.6, up: 2.2, size: 0.1 }); S.hitStop(0.05); this.pop(tr('啪！', 'SLAP!'), O.at, 0.42, 'sm'); const x = this.bx; S.engine.project(_c.set(O.op.x, O.at.y, O.op.z), S.camera, _p); this.bx = clamp(x + (_p.x > x ? -1 : 1) * Math.min(S.engine.w, S.engine.h) * 0.17, 60, S.engine.w - 60); /* 让到手的另一侧，拍下去那一下要看得见 */ }
   /** 漫画式拟声字：炸开一下就收 */
   pop(text, at, sec, cls = '') { const E = this.e, S = this.S; E.bt.textContent = text; E.burst.className = 'bk-burst ' + cls; E.burst.hidden = false; S.engine.project(at, S.camera, _p); this.bx = _p.x; this.by = _p.y; this.bu = 0; this.bs = sec; }
 
@@ -110,7 +119,7 @@ export class BreakIn {
     if (this.raw > 0.35 && (this.tap || inp.btn('action').pressed || inp.btn('throw').pressed || inp.btn('tool').pressed || Math.hypot(inp.move.x, inp.move.y) > 0.4)) { this.finish(true); return; } this.tap = false;
     const u = this._van(t, dt); if (this._once('go', u > -0.05)) { S.audio.play('engineStart', { vol: 0.5 }); S.audio.play('screech', { vol: 0.8, delay: this.mode === 'short' ? 0 : 0.3 }); } if (this._once('hear', u > 0.42)) S.people.hear(); if (q < 0) S.door.rattle(clamp((u - 0.35) / 0.65, 0, 1) ** 2, t);
     if (this._once('bang', q >= 0)) { S.van.speed = 0; this._bang(); }
-    if (q > 0) { this._hero(q, dt); this._crew(q, dt); } if (this._once('boom', q > 0.015)) this.pop('砰！', _c.set(f.x, 1.6, f.z + 0.5), 0.5);
+    if (q > 0) { this._hero(q, dt); this._crew(q, dt); } if (this._once('boom', q > 0.015)) this.pop(tr('砰！', 'BAM!'), _c.set(f.x, 1.6, f.z + 0.5), 0.5);
     if (this._once('say', q > 0.72 && t < T.cut)) this.e.say.hidden = false; if (this.mode === 'short' && this._once('hi', t > T.back + 0.06)) { this.sk = 0.72; this.sayT = 1.15; this.e.say.hidden = false; } // 短版没有喊话镜头：落到俯视时在头顶招呼一句，边跑边说完
     if (this._once('cut', t >= T.cut)) { this.e.say.hidden = this.e.burst.hidden = true; S.scene.background.lerpColors(this.bg[1], this.bg[0], 0.55); }
     if (this._once('slap', t >= T.slap)) this._slap(); if (this._once('msg', t >= T.slap + (this.mode === 'short' ? 0.05 : 0.28))) { this.e.msg.hidden = false; this.mu = 0; this.e.burst.hidden = true; }

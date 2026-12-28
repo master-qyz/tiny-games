@@ -1,7 +1,8 @@
 // 撤离 HUD：赃款、路线、驾驶台（dash.js）、险情提示、终局计时。
 // 主次：车速与车况在下面一块表里 > 赃款 > 路线；预警是路牌，重大事件是红飘带，终局是一张计时牌。
 import { h, money, clamp } from '../core/util.js';
-import { KEYCAP } from '../core/input.js';
+import { key, keyed } from '../core/keys.js';
+import { L } from '../i18n.js';
 import { icon } from '../ui/icons.js';
 import { Dash } from './dash.js';
 import './escape.css';
@@ -25,35 +26,36 @@ const play = (el, name) => { const [k, duration, easing = 'ease-out', iterations
 
 export class Hud {
   constructor(g) {
-    this.g = g; this._c = new Map();
-    const touch = g.input.touch, run = g.run;
-    const key = (k, t, cls) => h('div.eh-key.' + cls, h('kbd', k), h('span', t));
+    this.g = g; this._c = new Map(); const run = g.run, hint = (name, cls) => h('div.eh-key.' + cls, key(name), h('span')); // 触屏、键盘、手柄三套提示都建好，换设备时图标自己换、样式表管显隐
     this.dash = new Dash(Math.max(120, g.van.top0 * g.van.dispK * 1.42));
-    this.el = h('div.eh' + (touch ? '.touch-on' : ''), h('div.eh-scrim'),
+    this.el = h('div.eh', h('div.eh-scrim'),
       (this.edgeL = h('div.eh-edge.l', h('div', raw(CHEV), raw(CHEV)))), (this.edgeR = h('div.eh-edge.r', h('div', raw(CHEV), raw(CHEV)))),
       (this.vig = h('div.eh-vig')),
       h('div.eh-top',
-        h('div.eh-loot', h('small', '车上赃款'), (this.cash = h('b.num'))),
+        h('div.eh-loot', { hidden: g.bare }, h('small', L('车上赃款', 'Loot aboard')), (this.cash = h('b.num'))),
         h('div.eh-mid',
           h('div.eh-prog', (this.track = h('div.eh-track', h('div.eh-fw', (this.fill = h('i.f'))), this._ticks())), (this.pin = h('div.eh-pin', h('span', icon('tab_van')))), raw(HOUSE, 'home')),
-          h('div.eh-dist', (this.distL = h('span', '距安全屋 ')), (this.dist = h('b.num')))),
-        h('div.eh-right', (this.stars = h('div.eh-stars', { 'aria-label': `通缉 ${run.stars} 星` }, Array.from({ length: 5 }, (_, i) => icon('star', i < run.stars ? 'on' : 'off')))),
-          h('button.eh-pause', { 'aria-label': '暂停', onclick: () => g.game.pause(true) }, icon('pause')))),
+          h('div.eh-dist', (this.distL = h('span', L('距安全屋 ', 'Safehouse '))), (this.dist = h('b.num')))),
+        h('div.eh-right', (this.stars = h('div.eh-stars', { role: 'img', 'aria-label': L(`通缉 ${run.stars} 星`, `Wanted level ${run.stars}`) }, Array.from({ length: 5 }, (_, i) => icon('star', i < run.stars ? 'on' : 'off')))),
+          h('button.eh-pause', { 'aria-label': L('暂停', 'Pause'), onclick: () => g.game.pause(true) }, icon('pause')))),
       (this.mirror = h('div.eh-mirror', { 'aria-hidden': 'true' }, h('i.gl'))),
       h('div.eh-stack',
         (this.fin = h('div.eh-fin', { hidden: true })),
         (this.callEl = h('div.eh-call', { hidden: true }, (this.callT = h('b')), (this.callS = h('span')))),
         (this.warnEl = h('div.eh-warn', { hidden: true }, h('span.sg', (this.warnA = raw(ARROW))), (this.warnT = h('b')))),
-        (this.lock = h('div.eh-lock', { hidden: true }, h('span', h('i', '探照灯'), '锁定'), h('div.ebar', (this.lockF = h('i'))))),
+        (this.lock = h('div.eh-lock', { hidden: true }, h('span', h('i', L('探照灯', 'Spotlight')), L('锁定', ' locked')), h('div.ebar', (this.lockF = h('i'))))),
         (this.tip = h('div.eh-tip', { hidden: true }))),
       (this.combo = h('div.eh-combo', { hidden: true }, (this.comboN = h('b')), (this.comboC = h('span.num')))),
-      (this.bust = h('div.eh-bust', { hidden: true }, h('b', '被包围！'), h('span.hw', ...(touch ? ['猛点 氮气 / 撒钱'] : [h('kbd', KEYCAP.throw), h('kbd.x', KEYCAP.action), '轮着狂按']), ' 冲出去'), h('div.ebar', (this.bustF = h('i'))))),
+      (this.bust = h('div.eh-bust', { hidden: true }, h('b', L('被包围！', 'Boxed in!')), h('span.hw', keyed(L('轮着狂按 {nitro} {action} 冲出去', 'Mash {nitro} and {action} to break out'))), h('div.ebar', (this.bustF = h('i'))))),
       this.dash.el,
-      !touch && h('div.eh-keys', (this.kN = key(KEYCAP.throw, '氮气', 'n')), (this.kC = key(KEYCAP.action, '撒钱', 'c')), run.stats.oil ? (this.kO = key(KEYCAP.tool, '漏油', 'o')) : null));
+      h('div.eh-keys', (this.kN = hint('nitro', 'n')), (this.kC = hint('action', 'c')), (this.kO = hint('tool', 'o'))));
+    this.kN.lastChild.textContent = L('氮气', 'Nitro'); this.labels(null, null);
     g.ui.hud.append(this.el);
     this.hpGhost = 1; this.cashV = 0; this.edge = 0; this.tick = 0;
   }
   _ticks() { const P = this.g.plan; return P.sections.slice(1).map((s) => h('i.t' + (s.type === 'finale' ? '.end' : ''), { style: { left: (s.s0 / P.total) * 100 + '%' } })); }
+  /** 右下角键位旁边的字，由 E.relabel() 送来；没有道具键就收起那一行。触屏按钮上的“字\n角标”在这里写成一行 */
+  labels(act, tool) { const say = (el, t) => { this.show(el, !!t); if (t) this.text(el.lastChild, t.replace('\n', ' ')); }; say(this.kC, act); say(this.kO, tool); }
   /** 只在内容变化时写 DOM */
   set(el, key, v, fn) { const k = el; let m = this._c.get(k); if (!m) this._c.set(k, (m = {})); if (m[key] === v) return; m[key] = v; fn(v); }
   text(el, t) { this.set(el, 't', t, (v) => { el.textContent = v; }); }
@@ -68,11 +70,13 @@ export class Hud {
   ram(side) { const el = side > 0 ? this.edgeR : this.edgeL; play(el, 'ram'); play(el.firstChild, side > 0 ? 'ramR' : 'ramL'); }
   hurt(big) { play(this.vig, big ? 'vigB' : 'vig'); play(this.dash.el, 'knock'); this.g.engine.pulse('vignette', big ? 0.85 : 0.4); this.g.engine.pulse('chroma', big ? 1 : 0.5); }
   lose() { play(this.cash, 'hit'); }
-  near(n, cash) { this.comboTime = 1.5; this.text(this.comboN, n > 1 ? `擦车 ×${n}` : '擦车'); this.text(this.comboC, '+' + money(cash)); this.combo.hidden = false; this.combo.style.setProperty('--k', Math.min(1.5, 1 + n * 0.05)); play(this.combo, 'combo'); }
-  setTip(html) { this.tip.hidden = !html; if (html) { this.tip.innerHTML = html; play(this.tip, 'pop'); } }
+  near(n, cash) { this.comboTime = 1.5; this.text(this.comboN, n > 1 ? L(`擦车 ×${n}`, `Near miss ×${n}`) : L('擦车', 'Near miss')); this.text(this.comboC, cash ? '+' + money(cash) : ''); this.combo.hidden = false; this.combo.style.setProperty('--k', Math.min(1.5, 1 + n * 0.05)); play(this.combo, 'combo'); }
+  /** 教学提示：一串字和按键图标（keyed 拆好的），null 收起 */
+  setTip(nodes) { this.tip.hidden = !nodes; if (nodes) { this.tip.replaceChildren(...nodes); play(this.tip, 'pop'); } }
   /** 险情预警 / 大字条正在显示：教学提示先让位 */
   get busy() { return this.warnTime > 0 || this.callTime > 0; }
   end() { this.el.classList.add('over'); }
+  dispose() { this._c.clear(); this.el.remove(); }
 
   update(dt) {
     const g = this.g, van = g.van, run = g.run;
@@ -85,14 +89,14 @@ export class Hud {
     this.text(this.cash, money(Math.round(this.cashV)));
     const p = clamp(van.s / g.plan.total, 0, 1);
     this.set(this.pin, 'x', Math.round(p * 500) / 5, (v) => { this.pin.style.left = v + '%'; }); this.scale(this.fill, p);
-    const home = van.s >= g.plan.total; this.show(this.distL, !home); this.text(this.dist, home ? '已脱身' : `${Math.max(0, Math.round((g.plan.total - van.s) / g.R.k / 10) * 10)} m`);
+    const home = van.s >= g.plan.total; this.show(this.distL, !home); this.text(this.dist, home ? L('已脱身', 'Clear') : `${Math.max(0, Math.round((g.plan.total - van.s) / g.R.k / 10) * 10)} m`);
     this.cls(this.el, 'cine', g.cam.mode === 'side');
     const hp = van.hp / van.maxHp, ni = van.nitro / van.nitroMax; this.hpGhost = Math.max(hp, this.hpGhost - 0.012); this.dash.update(van.kmh, hp, this.hpGhost, ni);
     this.cls(this.el, 'low', hp < 0.3 && !g.over); this.cls(this.el, 'mid', hp < 0.6); this.cls(this.el, 'boost', van.boosting); this.cls(this.el, 'dry', ni < 0.05 && !van.boosting);
-    if (this.kN) { this.cls(this.kN, 'off', van.nitro < 0.05); this.cls(this.kC, 'off', g.throwCd > 0); this.set(this.kC, 'cd', Math.round(g.throwCd * 10), (v) => this.kC.style.setProperty('--cd', v / 10 / g.throwMax)); if (this.kO) { this.text(this.kO.lastChild, `漏油 ×${g.oilLeft}`); this.cls(this.kO, 'off', !g.oilLeft); } }
-    else { const I = g.input, cd = g.throwCd; I.setLabel('action', '撒钱'); I.setRing('action', cd > 0 ? 1 - cd / g.throwMax : null, cd > 0 ? 'cd' : ''); I.setLabel('tool', g.oilLeft > 0 ? '漏油\n' + g.oilLeft : null); I.setRing('throw', ni, 'fuel'); I.setMood('throw', van.nitro < 0.05 ? 'idle' : ''); }
+    const I = g.input, cd = g.throwCd; this.cls(this.kN, 'off', van.nitro < 0.05); I.setRing('throw', ni, 'fuel'); I.setMood('throw', van.nitro < 0.05 ? 'idle' : '');
+    if (!g.actOwn) { this.cls(this.kC, 'off', cd > 0); this.set(this.kC, 'cd', Math.round(cd * 10), (v) => this.kC.style.setProperty('--cd', v / 10 / g.throwMax)); I.setRing('action', cd > 0 ? 1 - cd / g.throwMax : null, cd > 0 ? 'cd' : ''); } // 撒钱键被插件换掉以后，圈和灰由插件自己画
     const b = g.police.bust; this.show(this.bust, b > 0.12 && !g.over); if (b > 0.12) this.scale(this.bustF, b);
-    const L = g.heli.lock; this.show(this.lock, g.heli.on && L > 0.06 && !g.over); this.scale(this.lockF, L); this.cls(this.lock, 'hot', L > 0.6);
+    const k = g.heli.lock; this.show(this.lock, g.heli.on && k > 0.06 && !g.over); this.scale(this.lockF, k); this.cls(this.lock, 'hot', k > 0.6);
     this._finale();
   }
   _finale() {
@@ -102,16 +106,16 @@ export class Hud {
     if (this._fk !== f.kind) {
       this._fk = f.kind; this._c.delete(el); const say = (this.f3 = h('strong'));
       const lane = (cls, ic, t) => { const n = h('b.num'), bar = h('i'), r = h('div.ln.' + cls, ic, h('span', t), h('div.ebar', bar, h('u')), n); return [r, n, bar]; };
-      if (f.kind === 'train') { const A = lane('r', raw(TRAIN), '火车'), B = lane('g', icon('tab_van'), '你'); this.f1 = A[1]; this.b1 = A[2]; this.f2 = B[1]; this.b2 = B[2]; el.replaceChildren(h('div.bd', A[0], B[0]), say); }
-      else if (f.kind === 'bridge') el.replaceChildren(h('div.bd', h('div.nw', (this.f1 = h('b.num.now')), h('small', 'km/h')), h('div.ebar.wide', (this.b1 = h('i')), h('u')), h('div.gl', h('small', '起飞'), (this.f2 = h('b.num')))), say);
-      else el.replaceChildren(h('div.bd', h('div.door', (this.b1 = h('i.shut')), h('u')), h('div.gl', h('small', '车库门'), (this.f1 = h('b.num')))), say);
+      if (f.kind === 'train') { const A = lane('r', raw(TRAIN), L('火车', 'Train')), B = lane('g', icon('tab_van'), L('你', 'You')); this.f1 = A[1]; this.b1 = A[2]; this.f2 = B[1]; this.b2 = B[2]; el.replaceChildren(h('div.bd', A[0], B[0]), say); }
+      else if (f.kind === 'bridge') el.replaceChildren(h('div.bd', h('div.nw', (this.f1 = h('b.num.now')), h('small', 'km/h')), h('div.ebar.wide', (this.b1 = h('i')), h('u')), h('div.gl', h('small', L('起飞', 'Need')), (this.f2 = h('b.num')))), say);
+      else el.replaceChildren(h('div.bd', h('div.door', (this.b1 = h('i.shut')), h('u')), h('div.gl', h('small', L('车库门', 'Door')), (this.f1 = h('b.num')))), say);
       el.className = 'eh-fin k-' + f.kind; play(el, 'pop'); this.dash.need(f.kind === 'bridge' ? f.need : null);
     }
     if (f.kind === 'train') {
-      const ok = f.me < f.other; this.text(this.f1, f.other.toFixed(1) + '秒'); this.text(this.f2, f.me.toFixed(1) + '秒'); this.scale(this.b1, 1 - f.other / 14); this.scale(this.b2, 1 - f.me / 14);
-      this.cls(el, 'ok', ok && !f.late); this.text(this.f3, f.late ? (f.dir > 0 ? '靠右冲土坡！' : '靠左冲土坡！') : ok ? '抢得过！' : '慢了！开氮气 / 撒钱减重');
+      const ok = f.me < f.other; this.text(this.f1, L(f.other.toFixed(1) + '秒', f.other.toFixed(1) + 's')); this.text(this.f2, L(f.me.toFixed(1) + '秒', f.me.toFixed(1) + 's')); this.scale(this.b1, 1 - f.other / 14); this.scale(this.b2, 1 - f.me / 14);
+      this.cls(el, 'ok', ok && !f.late); this.text(this.f3, f.late ? (f.dir > 0 ? L('靠右冲土坡！', 'Ramp on the right!') : L('靠左冲土坡！', 'Ramp on the left!')) : ok ? L('抢得过！', 'You can make it!') : L('慢了！开氮气 / 撒钱减重', 'Too slow! Nitro or throw cash'));
     } else if (f.kind === 'bridge') {
-      this.text(this.f1, String(f.now)); this.text(this.f2, String(f.need)); this.scale(this.b1, (f.now / f.need) * 0.8); this.cls(el, 'ok', f.ok); this.text(this.f3, f.ok ? '够了！稳住' : '不够快！氮气 / 撒钱减重');
-    } else { this.set(this.b1, 'y', Math.round((1 - f.h) * 100), (v) => { this.b1.style.transform = `translateY(${v - 100}%)`; }); this.text(this.f1, Math.round(f.dist / this.g.R.k) + ' m'); this.cls(el, 'ok', f.h > f.need + 0.12); this.text(this.f3, f.h > f.need ? '冲进去！' : '门太低了，撞过去！'); }
+      this.text(this.f1, String(f.now)); this.text(this.f2, String(f.need)); this.scale(this.b1, (f.now / f.need) * 0.8); this.cls(el, 'ok', f.ok); this.text(this.f3, f.ok ? L('够了！稳住', 'Enough! Hold it') : L('不够快！氮气 / 撒钱减重', 'Too slow! Nitro or throw cash'));
+    } else { this.set(this.b1, 'y', Math.round((1 - f.h) * 100), (v) => { this.b1.style.transform = `translateY(${v - 100}%)`; }); this.text(this.f1, Math.round(f.dist / this.g.R.k) + ' m'); this.cls(el, 'ok', f.h > f.need + 0.12); this.text(this.f3, f.h > f.need ? L('冲进去！', 'Go, go!') : L('门太低了，撞过去！', 'Too low! Ram it!')); }
   }
 }

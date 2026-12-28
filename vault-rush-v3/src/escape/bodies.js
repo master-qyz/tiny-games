@@ -27,7 +27,7 @@ export class Bodies {
     const b = this.spare.pop() || { q: new THREE.Quaternion(), ax: new THREE.Vector3() };
     Object.assign(b, { pool, s, x, y, vs: o.vs || 0, vx: o.vx || 0, vy: o.vy ?? 5, spin: o.spin ?? 6, life: o.life ?? 3, scale: o.scale ?? 1, lift: o.lift ?? 0.2, bounce: o.bounce ?? 0.42, t: 0, onstep: o.onstep || null, rest: false });
     b.q.setFromAxisAngle(_ax.set(0, 1, 0), -(o.yaw || 0));
-    b.ax.set(o.ax ?? Math.random() - 0.5, (Math.random() - 0.5) * 0.5, o.az ?? Math.random() - 0.5).normalize();
+    b.ax.set(o.ax ?? Math.random() - 0.5, (Math.random() - 0.5) * 0.5, o.az ?? Math.random() - 0.5).normalize(); // 翻滚的轴只管好看，同粒子
     this.list.push(b);
     return b;
   }

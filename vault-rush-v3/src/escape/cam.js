@@ -2,6 +2,7 @@
 // 切换机位时以"相对车的位置"做插值，车再快也不会拖镜。
 import * as THREE from 'three';
 import { clamp, damp, lerp, easeInOut } from '../core/util.js';
+import { LOOK } from '../data/tune.js';
 
 const _p = new THREE.Vector3(), _t = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
 
@@ -10,6 +11,7 @@ export class Cam {
     this.g = g; this.c = g.camera; this.mode = 'intro'; this.t = 0; this.o = {};
     this.x = g.van.x; this.y = 3.9; this.d = 9; this.fov = 58; this.roll = 0; this.h = 0; this.kick = 0;
     this.look = new THREE.Vector3(); this.bp = new THREE.Vector3(); this.bl = new THREE.Vector3(); this.blend = 0; this.blendT = 1;
+    this.yaw = 0; this.back = 0; // 右摇杆：左右转看两边（弧度）、往回扳看车后（0–1）
   }
   /** 切机位；secs 为过渡时间 */
   set(mode, o = {}, secs = 0.45) {
@@ -23,15 +25,25 @@ export class Cam {
 
   _chase(dt, pk) {
     const g = this.g, van = g.van, T = g.track, sp = clamp(van.v / (van.top0 * 1.35), 0, 1.15), boost = van.boosting ? 1 : 0, tall = van.model.tall || 0; // 车改高改长了，镜头跟着抬高退远，车尾和路面都看得见
-    this.d = damp(this.d, (8.1 + tall * 1.4 + ((van.model.length || 5) - 5) * 0.4 + g.pressure * 1.5 + boost * 1.2 + (van.air ? 1.6 : 0)) * (1 + pk * 0.42), 2.6, dt);
+    this.d = damp(this.d, (8.1 + tall * 1.4 + ((van.model.length || 5) - 5) * 0.4 + van.tail * 0.55 + g.pressure * 1.5 + boost * 1.2 + (van.air ? 1.6 : 0)) * (1 + pk * 0.42), 2.6, dt);
     this.x = damp(this.x, van.x * 0.86 + van.vx * 0.05, 7, dt);
     this.h = damp(this.h, van.h, van.air ? 5 : 9, dt);
-    this.y = damp(this.y, (3.95 + tall * 0.9 - sp * 0.6 + g.pressure * 0.45) * (1 + pk * 0.5), 3, dt);
+    this.y = damp(this.y, (3.95 + tall * 0.9 + van.tail * 0.19 - sp * 0.6 + g.pressure * 0.45) * (1 + pk * 0.5), 3, dt);
     T.pos(van.s - this.d, this.x, this.y + Math.max(0, this.h) * 0.8, _p);
-    T.pos(van.s + 13 + sp * 7, lerp(this.x, van.x, 0.6) * 0.9, 1.0 + pk * 2.7 + this.h * 0.75, _t); // 竖屏把地平线压低，让出上方给仪表
+    const ts = 13 + sp * 7, tx = lerp(this.x, van.x, 0.6) * 0.9, ty = 1.0 + pk * 2.7 + this.h * 0.75; T.pos(van.s + ts, tx, ty, _t); // 竖屏把地平线压低，让出上方给仪表
     const gy = T.elev(van.s - this.d) + 1.2 + Math.max(0, g.ground(van.s - this.d, this.x)); if (_p.y < gy) _p.y = gy; // 别钻进坡里
+    this._glance(dt, van, T, ts, tx, ty);
     this.roll = damp(this.roll, van.vx * -0.0042 - van.drift * 0.03 + T.at(van.s).k * -2.2, 5, dt);
     this.fov = damp(this.fov, 59 + sp * 14 + boost * 9 + pk * 13, boost ? 7 : 4, dt);
+  }
+  /** 右摇杆左右扳：绕着车转过去看两边，松手自己回正；往回扳到底：镜头跑到车头前面往后看。触屏没有右摇杆，恒为 0 */
+  _glance(dt, van, T, ts, tx, ty) {
+    const l = this.g.input.look, on = this.mode === 'chase' && !this.g.over, back = on && l.y < -LOOK.back;
+    this.back = damp(this.back, back ? 1 : 0, 9, dt); this.yaw = damp(this.yaw, on && !back ? clamp(l.x, -1, 1) * LOOK.yaw * Math.PI / 180 : 0, 9, dt);
+    const a = this.yaw + this.back * Math.PI; if (Math.abs(a) < 0.004) return;
+    const ox = van.x * 0.9, c = Math.cos(a), n = Math.sin(a), lim = T.half(van.s) + 0.8, turn = (v, s, x, y) => T.pos(van.s + s * c - x * n, clamp(ox + s * n + x * c, -lim, lim), y, v); // 在路面坐标里转，弯道上也不会钻出去
+    turn(_p, -this.d, this.x - ox, this.y + Math.max(0, this.h) * 0.8); turn(_t, ts, tx - ox, ty);
+    const gy = T.elev(van.s - this.d * c) + 1.2; if (_p.y < gy) _p.y = gy;
   }
   update(dt, raw) {
     const g = this.g, van = g.van, T = g.track, pk = g.engine.portrait - 1; // 竖屏 0~0.7

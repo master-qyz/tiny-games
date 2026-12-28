@@ -45,7 +45,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Matrix4
 export class Deco {
   constructor(props, track, route, seed, crossAt) {
     Object.assign(this, { P: props, T: track, key: route.key, rng: makeRng((seed ^ 0x5bd1e995) >>> 0), crossAt }); this.on = SET[route.key] || {};
-    for (const n in this.on) if (this.on[n]) props.def('d_' + n, MODEL[n], this.on[n], n === 'wire' || n === 'brail' ? { cast: false } : undefined);
+    for (const n in this.on) if (this.on[n]) props.def('d_' + n, MODEL[n], this.on[n], n === 'wire' || n === 'brail' || n === 'scooter' || n === 'board' ? { cast: false } : undefined);
   }
   dress(ci, list, zone) {
     const s0 = ci * CHUNK, { P, T, rng, key } = this, cross = this.crossAt(ci), put = (n, s, ...a) => { if (this.rail === undefined || Math.abs(s - this.rail) > 6.5) P.put(list, 'd_' + n, s, ...a); }, free = (s) => !(cross && s % CHUNK > 7 && s % CHUNK < 29);
@@ -57,7 +57,7 @@ export class Deco {
       } else if (key === 'downtown') {
         for (const sd of [-1, 1]) { for (let i = 0; i < 4; i++) edge('meter', s0 + 5 + i * 9.3, sd, 0.75); const s = s0 + rng.range(4, 34); edge(rng.pick(['bench', 'planter', 'planter', 'kiosk', 'booth', 'bench']), s, sd, 3.2); edge('board', s0 + rng.range(3, 38), sd, 3.4, rng.range(-0.4, 0.4)); }
         if (cross) for (const sd of [-1, 1]) put('tlight', sd > 0 ? s0 + 29 : s0 + 7.4, sd * (T.half(s0 + 18) + 0.75), 0.15, -sd * L);
-      } else if (key === 'market') for (const sd of [-1, 1]) { for (let i = 0; i < 3; i++) if (rng.chance(0.55)) edge('scooter', s0 + 3 + i * 13 + rng.range(0, 3), sd, 1.15, rng.range(-0.2, 0.2) + (sd > 0 ? -1.2 : 1.2)); if (rng.chance(0.7)) edge('crates', s0 + rng.range(2, 38), sd, 4.1, rng.range(-0.3, 0.3)); if (rng.chance(0.6)) edge('board', s0 + rng.range(2, 38), sd, 1.9, rng.range(-0.4, 0.4)); if (rng.chance(0.3)) edge('planter', s0 + rng.range(2, 38), sd, 4.0); }
+      } else if (key === 'market') for (const sd of [-1, 1]) { for (let i = 0; i < 3; i++) if (rng.chance(0.4)) edge('scooter', s0 + 3 + i * 13 + rng.range(0, 3), sd, 1.15, rng.range(-0.2, 0.2) + (sd > 0 ? -1.2 : 1.2)); if (rng.chance(0.7)) edge('crates', s0 + rng.range(2, 38), sd, 4.1, rng.range(-0.3, 0.3)); if (rng.chance(0.6)) edge('board', s0 + rng.range(2, 38), sd, 1.9, rng.range(-0.4, 0.4)); if (rng.chance(0.3)) edge('planter', s0 + rng.range(2, 38), sd, 4.0); }
     } else if (key === 'highway' && zone === 'rail') for (const sd of [-1, 1]) {
       for (let s = s0 + 2; s < s0 + CHUNK; s += 4) put('fence', s, sd * (T.half(s) + 13), -2.15, 0); if (rng.chance(0.5)) { const s = s0 + rng.range(6, 30), n = rng.int(1, 4); for (let i = 0; i < n; i++) put('hay', s + i * 2.6 + rng.range(-0.6, 0.6), sd * (T.half(s) + rng.range(15, 24)), -2.5, rng.range(0, 3)); }
       for (let i = 0; i < 3; i++) put(i ? 'dry' : 'shrub', s0 + rng.range(0, CHUNK), sd * (T.half(s0) + rng.range(4, 10)), -0.35 - 0.6 * i, rng.range(0, 6), rng.range(0.8, 1.6));

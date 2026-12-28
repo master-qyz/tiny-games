@@ -15,18 +15,19 @@ export class Van extends Body {
   constructor(g) {
     super(VAN); this.mass = 2.2; const st = g.run.stats, up = vanLevels(g.state);
     this.g = g;
-    this.model = createVan({ level: up.engine });
+    this.model = createVan({ level: up.engine, shell: g.run.kit.shell });
     this.model.setLevel?.(up.engine, up); this.model.setShift?.((this.model.length - 5) / 2); // 加长的货厢前后各分一半，盒子还在正中
     this.root = this.model.root; g.scene.add(this.root);
     this.load = clamp(g.run.loadRatio, 0, 1);
     this.boostK = 1 + (st.topSpeed - 1) * 0.62;             // 引擎加成（世界速度里略收敛，表盘按足额显示）
     this.dispK = (3.6 * 1.32 * st.topSpeed) / this.boostK;  // m/s → 表盘 km/h
     this.top0 = g.R.speed * this.boostK * (1 - st.loadPenalty * this.load);
-    this.maxHp = st.armorHP; this.hp = this.maxHp;
+    this.maxHp = st.armorHP; this.hp = Math.max(1, this.maxHp * (g.run.armor0 ?? 1)); // 连环劫带着上一站的伤上路
     this.nitroMax = st.nitroCap; this.nitro = this.nitroMax;
     this.s = 0; this.x = 0; this.v = 0; this.vx = 0; this.steer = 0;
     this.h = 0; this.vy = 0; this.air = false; this.airT = 0; // h 为高出道路中心线标高的高度
     this.hw = VAN_HW + Math.min(0.09, up.tires * 0.015); this.hl = VAN_HL; this._size(); // 盒子跟着改装后的车走：加长货厢、防撞杠都算数
+    this.tail = 0; // 车尾后面还拖着几米（拖斗、拖板）：警车和镜头按它让开
     this.inv = 0; this.flat = 0; this.boosting = false; this.boostMin = 0; this.drift = 0; this.scrape = 0;
     this.yaw = 0; this.pitch = 0; this.roll = 0; this.sus = 0; this.susV = 0; this.wob = 0;
     this.tumble = null; this.push = 0; this.speedMul = 1; this.latA = 0; this.acc = 0; this.lift = 0;
@@ -50,14 +51,14 @@ export class Van extends Body {
   }
   /** 满载惩罚随掉货减轻 */
   get penal() { return this.g.run.stats.loadPenalty * this.load * this.g.remain; }
-  get top() { return this.g.R.speed * this.boostK * (1 - this.penal) * (this.flat > 0 ? 0.76 : 1) * this.speedMul; }
-  get handling() { return this.g.run.stats.handling * (1 - this.penal * 0.6) * (this.flat > 0 ? 0.6 : 1); }
+  get top() { return this.g.R.speed * this.boostK * (1 - this.penal) * (this.flat > 0 ? 0.76 : 1) * this.speedMul * this.g.mult.get('speed'); }
+  get handling() { return this.g.run.stats.handling * (1 - this.penal * 0.6) * (this.flat > 0 ? 0.6 : 1) * this.g.mult.get('turn'); }
   get kmh() { return this.v * this.dispK; }
 
   // ---------- 操控 ----------
   /** ctl: {x, y, nitro} */
   update(dt, ctl) {
-    const g = this.g, st = g.run.stats, T = g.track;
+    const g = this.g, st = g.run.stats, T = g.track, gain = g.mult.get('nitro');
     this.inv = Math.max(0, this.inv - dt); this.flat = Math.max(0, this.flat - dt); this.push = Math.max(0, this.push - dt);
     // 转向输入平滑：打得快，回正更快
     const sx = clamp(ctl.x, -1, 1);
@@ -69,7 +70,7 @@ export class Van extends Body {
     this.boostMin = Math.max(0, this.boostMin - dt);
     this.boosting = this.nitro > 0 && (wants || this.boostMin > 0);
     if (this.boosting) this.nitro = Math.max(0, this.nitro - dt / 1.8);
-    else this.nitro = Math.min(this.nitroMax, this.nitro + dt * 0.022);
+    else this.nitro = Math.min(this.nitroMax, this.nitro + dt * 0.022 * gain);
     // 纵向
     const top = this.top, tgt = this.boosting ? top * 1.42 : brake ? top * 0.45 : gas ? top * 1.03 : top * 0.95;
     const v0 = this.v;
@@ -81,12 +82,12 @@ export class Van extends Body {
     // 漂移：刹车 + 打满方向
     const wantDrift = brake && Math.abs(sx) > 0.45 && this.v > 14 && !this.air;
     this.drift = damp(this.drift, wantDrift ? Math.sign(sx) : 0, wantDrift ? 9 : 5, dt);
-    if (Math.abs(this.drift) > 0.5) this.nitro = Math.min(this.nitroMax, this.nitro + dt * 0.07 * st.nitroGain);
+    if (Math.abs(this.drift) > 0.5) this.nitro = Math.min(this.nitroMax, this.nitro + dt * 0.07 * st.nitroGain * gain);
     // 横向：目标横移速度 + 离心力，抓地力决定跟手程度
     const o = T.at(this.s), w = o.w, k = o.k;
     const H = this.handling, lat = (7.4 + 0.115 * this.v) * H * Math.min(1, this.v / 13) * (1 + Math.abs(this.drift) * 0.32);
     const cent = k * this.v * this.v * 0.2;
-    const grip = this.air ? 0.7 : (g.wet ? 5.6 : 7.8) * Math.min(1.25, 0.55 + H * 0.45) * (this.push > 0 ? 0.35 : 1);
+    const grip = this.air ? 0.7 : (g.wet ? 5.6 : 7.8) * Math.min(1.25, 0.55 + H * 0.45) * (this.push > 0 ? 0.35 : 1) * g.mult.get('grip');
     const vx0 = this.vl ?? this.vx; // 上一步算完操控时的横移：被挡住推不动时两步一样，车身不会一直歪着
     this.vx += (this.steer * lat + cent - this.vx) * (1 - Math.exp(-grip * dt));
     if (this.flat > 0) this.vx += Math.sin(g.t * 13) * 9 * dt;
@@ -164,7 +165,7 @@ export class Van extends Body {
     this._look(dt, brake);
     const sk = !this.air && (Math.abs(this.drift) > 0.4 || (brake && this.v > 12) || this.flat > 0 || this.push > 0.1);
     for (const [i, d] of [[0, -0.85], [1, 0.85]]) g.fx.skid(i, this.s - 1.6, this.x + d, sk);
-    if (sk && Math.random() < dt * 34) g.fx.emit('smoke', this.s - 2, this.x + (Math.random() - 0.5) * 1.8, 0.2, 1, { drag: 0.35, size: 0.75, life: 0.7, up: 0.6, color: '#e8dccb' });
+    if (sk && Math.random() < dt * 34) g.fx.emit('smoke', this.s - 2, this.x + (Math.random() - 0.5) * 1.8, 0.2, 1, { drag: 0.35, size: 0.75, life: 0.7, up: 0.6, color: '#e8dccb' }); // 粒子
   }
 
   /** 只管好看：车灯离地高度、镜头特效、尾气与轮下水雾 */
@@ -176,21 +177,20 @@ export class Van extends Body {
     this.fxK = damp(this.fxK || 0, live && this.boosting ? 1 : 0, this.boosting ? 9 : 4, dt); if (E.hold) { E.hold.speed = 0.55 * this.fxK + clamp((r - 0.95) * 0.5, 0, 0.1) * (live ? 1 : 0); E.hold.chroma = 0; }
     if (this.air0 && !this.air && this.lastVy < -5) { E.pulse?.('chroma', clamp(-this.lastVy * 0.02, 0.1, 0.28)); E.pulse?.('vignette', 0.3); for (const d of [-1, 1]) g.fx.emit('dust', this.s - 1, this.x + d, 0.12 + this.h, 5, { drag: 0.45, speed: 5, side: d * 4, up: 1, size: 0.5 }); }
     this.air0 = this.air; this.lastVy = this.vy; if (this.air || this.tumble) return;
-    if (g.wet && !g.inTunnel && this.v > 9 && Math.random() < dt * 40) { const d = Math.random() < 0.5 ? -0.85 : 0.85; g.fx.emit('smoke', this.s - 2.1, this.x + d, 0.22 + this.h, 1, { drag: 0.55, speed: 0.8, up: 1.3, size: 0.42, life: 0.55, alpha: 0.4, color: '#dfeeea' }); if (Math.random() < 0.6) g.fx.emit('water', this.s - 2, this.x + d, 0.15 + this.h, 2, { drag: 0.6, speed: 1.4, up: 2.6, size: 0.07, life: 0.5 }); }
-    if (!brake && !this.boosting && this.acc > 1.5 && Math.random() < dt * 11) g.fx.emit('smoke', this.s - 2.75, this.x - 0.5, 0.42 + this.h, 1, { drag: 0.62, speed: 0.3, up: 0.5, size: 0.24, life: 0.6, alpha: 0.4, color: '#9a9290' });
+    if (g.wet && !g.inTunnel && this.v > 9 && Math.random() < dt * 40) { const d = Math.random() < 0.5 ? -0.85 : 0.85; g.fx.emit('smoke', this.s - 2.1, this.x + d, 0.22 + this.h, 1, { drag: 0.55, speed: 0.8, up: 1.3, size: 0.42, life: 0.55, alpha: 0.4, color: '#dfeeea' }); if (Math.random() < 0.6) g.fx.emit('water', this.s - 2, this.x + d, 0.15 + this.h, 2, { drag: 0.6, speed: 1.4, up: 2.6, size: 0.07, life: 0.5 }); } // 粒子
+    if (!brake && !this.boosting && this.acc > 1.5 && Math.random() < dt * 11) g.fx.emit('smoke', this.s - 2.75, this.x - 0.5, 0.42 + this.h, 1, { drag: 0.62, speed: 0.3, up: 0.5, size: 0.24, life: 0.6, alpha: 0.4, color: '#9a9290' }); // 粒子
   }
 
   // ---------- 车厢 ----------
   _cargo() {
     const run = this.g.run, C = this.model.cargo, S = this.model.cargoSize || { x: 1.6, y: 1, z: 2.6 };
     if (!C) return;
-    const n = {}; for (const c of run.cargo) n[c.type] = (n[c.type] || 0) + 1;
+    const n = {}; for (const c of run.cargo) n[c.type] = (n[c.type] || 0) + (c.n || 1); // 一摞算几捆就画几捆
     const grp = new THREE.Group(); C.add(grp);
     // 大件靠前壁（+Z），小件从前往后码，尾门附近也铺一层，追车视角看得见
     let zf = S.z / 2; const zb = -S.z / 2;
     const big = (type, scale, len, y = 0) => { const m = lootMesh(type, { skin: run.skin, seed: 1 }); m.scale.setScalar(scale); m.position.set(0, y, zf - len / 2); grp.add(m); zf -= len; };
-    if (n.statue) big('statue', Math.min(1, (S.y * 1.15) / 2.2), 0.9);
-    if (n.pallet) big('pallet', 0.8, 1.0);
+    for (const [type, scale, len] of [['statue', Math.min(1, (S.y * 1.15) / 2.2), 0.9], ['pallet', 0.8, 1], ['piano', 0.7, 1.1], ['atm', 0.7, 0.8], ['safe', 0.8, 0.8]]) for (let i = Math.min(3, n[type] || 0); i > 0 && zf - zb > len + 0.6; i--) big(type, scale, len); // 一直码到只剩尾门那一小截
     if (n.painting) { const m = lootMesh('painting', { seed: 2 }); m.scale.setScalar(0.8); m.position.set(S.x / 2 - 0.12, 0.02, -0.1); m.rotation.y = -Math.PI / 2; grp.add(m); }
     const im = (geo, mat, N) => { const m = new THREE.InstancedMesh(geo, mat, N); m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; grp.add(m); return m; };
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), O = new THREE.Vector3(1, 1, 1);
@@ -203,14 +203,14 @@ export class Van extends Body {
         m.setMatrixAt(i++, M.compose(P, Q.setFromEuler(E), O));
       }
     };
-    const nc = Math.min(110, n.cash || 0) + (n.pallet ? 20 : 0), ng = Math.min(48, n.gold || 0);
+    const nc = Math.min(110, (n.cash || 0) + ((n.brick || 0) + (n.junk || 0)) * 4 + (n.bond || 0) + (n.ledger || 0)) + (n.pallet ? 20 : 0), ng = Math.min(48, (n.gold || 0) + Math.ceil((n.token || 0) / 4)); // 钞砖、债券这些没有自己的样子，按占的地方画成钞票
     const hasG = ng > 0, mid = hasG ? 0.1 : S.x / 2;
     this.items = [];
     if (nc) { const m = im(cashGeo, cashMat, nc); fill(m, nc, 0.37, 0.125, 0.21, -S.x / 2 + 0.05, mid, 0.02); this.items.push({ m, n: nc }); }
     if (hasG) { const m = im(goldGeo, goldMat, ng); fill(m, ng, 0.24, 0.14, 0.46, 0.14, S.x / 2 - 0.02, 0.02); this.items.push({ m, n: ng }); }
     const sacks = Math.min(6, n.coin || 0);
     for (let i = 0; i < sacks; i++) { const m = lootMesh('coin'); m.scale.setScalar(0.62); m.position.set(((i % 3) - 1) * 0.52, hasG || nc ? 0.36 : 0.02, zf - 0.35 - Math.floor(i / 3) * 0.42); m.rotation.y = i * 1.3; grp.add(m); }
-    const jw = Math.min(4, n.jewel || 0); for (let i = 0; i < jw; i++) { const m = lootMesh('jewel', { seed: i }); m.position.set(-0.5 + i * 0.34, 0.42, zb + 0.35); grp.add(m); }
+    const nest = [1, 2, 3, 4, 5].reduce((a, i) => a + (n['nest' + i] || 0), 0), jw = Math.min(4, (n.jewel || 0) + (n.diamond || 0) + (n.watch || 0) + nest); for (let i = 0; i < jw; i++) { const m = lootMesh('jewel', { seed: i }); m.position.set(-0.5 + i * 0.34, 0.42, zb + 0.35); grp.add(m); }
     if (n.trophy) { const m = lootMesh('trophy', { skin: run.skin }); m.position.set(0, 0.42, zb + 0.75); grp.add(m); }
     grp.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.userData.loot = true; } }); // 车厢里的货：不单独投影，也不进倒影
     this.model.setLoad?.(this.load);

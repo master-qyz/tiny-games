@@ -4,6 +4,7 @@
 /** 货物容器：[左右宽, 进深, 高, 靠墙时要不要自动贴墙] */
 export const SPOT = {
   cash: [1.8, 0.6, 1.9, 1], gold: [1.8, 0.9, 1, 1], box: [1.86, 0.55, 2.1, 1], safe: [0.9, 0.7, 1, 1], cart: [1.2, 0.7, 0.95, 0], case: [1.06, 1.06, 1.45, 0], art: [1, 0.5, 1.2, 1], trophy: [1, 1, 0.8, 0], coins: [1.4, 1.4, 0, 1], tower: [1, 1, 0.8, 0],
+  atm: [0.95, 0.7, 0, 0], nap: [0.9, 0.9, 0.8, 0], relic: [0.9, 0.9, 0, 0], // 提款机推得走，和钞票垛一样按圆柱挡路；值班椅是实心的；老物件自己管碰撞
 };
 /** 不在 furn.js 里的老装饰：[宽, 进深, 高] */
 export const DECO = { plant: [0.5, 0.5, 1], crate: [0.9, 0.9, 1], lamp: [0.36, 0.36, 0.4], barrier: [1.6, 0.3, 1] };
@@ -41,7 +42,7 @@ export function rimOf(G) {
 
 /**
  * 算出一张地图的全部摆放，并把碰撞盒加进 grid。FURN 由调用方传入（furn.js 会带进建模代码，这里不想依赖）。
- * 返回 { loot:[{kind,x,z,yaw,n,o,…}], props:[{id,x,z,yaw,o}] }；taken：镇馆之宝已经拿过
+ * 返回 { loot:[{kind,x,z,yaw,n,o,…}], props:[{id,x,z,yaw,o,mod,solid}] }；taken：今晚没有镇店货，原位换一件别的
  */
 export function planLevel(G, FURN, { taken = false } = {}) {
   const map = G.map, fill = map.fill, loot = [], props = [], snap = (x, z, yaw, d, panels, by = 0.02) => { const b = behind(G, x, z, yaw, d, panels); return b ? { x: x + b.bx * (b.gap - by), z: z + b.bz * (b.gap - by), b } : { x, z, b: null }; };
@@ -49,14 +50,14 @@ export function planLevel(G, FURN, { taken = false } = {}) {
   for (const g of runs(G, 'O')) { const x = g[0].x - 1, z = g[0].z; G.solidBox(x - LEAF, z + 0.5, x - 0.3, z + 1.15, { tag: 'prop', id: 'leaf', h: 2.4 }); }
   // 家具先落位：展墙要给名画当墙
   for (const [id, cx, cz, r = 0, o = {}] of map.props || []) {
-    const f = FURN[id], [w0, d, h] = f ? [f.w, f.d, f.h] : DECO[id], w = w0 * (o.k || 1), yaw = (r * Math.PI) / 2; let p = { x: G.X(cx), z: G.Z(cz) };
-    if (BACKED.has(id) && !o.free) p = snap(p.x, p.z, yaw, d);
-    props.push({ id, x: p.x, z: p.z, yaw, w, d, h, o });
+    const f = FURN[id]; if (!f && !DECO[id]) { console.warn(`家具 ${id} 没有登记，跳过`); continue; } const [w0, d, h] = f ? [f.w, f.d, f.h] : DECO[id], w = w0 * (o.k || 1), yaw = (r * Math.PI) / 2; let p = { x: G.X(cx), z: G.Z(cz) };
+    if ((BACKED.has(id) || f?.back) && !o.free) p = snap(p.x, p.z, yaw, d);
+    const q = { id, x: p.x, z: p.z, yaw, w, d, h, o, mod: !!(f?.mod || o.mod), solid: null }; props.push(q); // mod：这里只放碰撞盒，模型由那一处的插件自己建
     if (f?.gate) for (const s of [-1, 1]) { const e = (w - f.gate * (o.k || 1)) / 2, k = s * (w - e) / 2; solid(G, p.x + Math.cos(yaw) * k, p.z - Math.sin(yaw) * k, yaw, e, d, h, { id }); }
-    else solid(G, p.x, p.z, yaw, w, d, h, { id });
+    else q.solid = solid(G, p.x, p.z, yaw, w, d, h, { id });
   }
   const list = map.loot.slice();
-  const T = list.findIndex((l) => l[0] === 'trophy'); if (T >= 0 && taken) list[T] = [map.swap, ...list[T].slice(1)]; // 拿走后原位换一件高价货
+  const T = list.findIndex((l) => l[0] === 'trophy'); if (T >= 0 && taken && map.swap) list[T] = [map.swap, ...list[T].slice(1)]; // 原位换一件高价货
   for (const [kind, cx, cz, r = 0, o = {}] of list) {
     const yaw = (r * Math.PI) / 2, S = SPOT[kind], n = o.n ?? fill[kind] ?? 1; let x = G.X(cx), z = G.Z(cz), it = { kind, x, z, yaw, n, o };
     if (kind === 'art') {
@@ -81,9 +82,9 @@ export function runs(G, c) {
   while (left.length) { const a = left.shift(), g = [a]; let i; while ((i = left.findIndex((b) => b.cz === a.cz && b.cx === g[g.length - 1].cx + 1)) >= 0) g.push(left.splice(i, 1)[0]); res.push(g); }
   return res;
 }
-/** 一张地图上各类货物的件数（镇馆之宝除外），收益估算和体检都用它 */
+/** 一张地图上各类货物的件数（镇店货除外），收益估算和体检都用它 */
 export function stockOf(map) {
   const s = { cash: 0, gold: 0, coin: 0, box: 0, jewel: 0, painting: 0, pallet: 0, statue: 0 }, f = map.fill, T = { cash: 'cash', till: 'cash', cart: 'cash', gold: 'gold', coins: 'coin', sack: 'coin', case: 'jewel', art: 'painting', pallet: 'pallet', statue: 'statue' };
-  for (const [k, , , , o = {}] of map.loot) { if (k === 'box') s.box += 6; else if (k === 'safe') s.box++; else if (T[k]) s[o.gold ? 'gold' : T[k]] += ['case', 'art', 'pallet', 'statue', 'sack'].includes(k) ? 1 : o.n ?? f[k]; }
+  for (const [k, , , , o = {}] of map.loot) { if (k === 'trophy') continue; if (k === 'box') s.box += 6; else if (k === 'safe') s.box++; else if (T[k]) s[o.gold ? 'gold' : T[k]] += ['case', 'art', 'pallet', 'statue', 'sack'].includes(k) ? 1 : o.n ?? f[k]; }
   return s;
 }

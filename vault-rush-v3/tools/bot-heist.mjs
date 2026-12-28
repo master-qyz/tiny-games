@@ -1,19 +1,12 @@
 // 金库自动试玩机器人。只通过 __vr.input.bot 操作（移动/奔跑/动作/抛/道具），会寻路、按性价比选货、装车、按剩余时间撤离。
 //
-// 命令行：node tools/bot-heist.mjs [bank|all] [--skill=novice|good] [--leave=6] [--over=0] [--gear=auto|none|max] [--only=cash,gold] [--skip=trophy] [--runs=1] [--seed=5]
-// 作为库：import { playHeist, GEAR } from './bot-heist.mjs'
+// 命令行：node tools/bot-heist.mjs [bank|all] [--skill=novice|good] [--leave=6] [--over=0] [--gear=fair|max|none] [--tier=1] [--only=cash,gold] [--skip=trophy] [--runs=1] [--seed=5]
+// 作为库：import { playHeist, BANKS } from './bot-heist.mjs'
 import { launch } from './drive.mjs';
 import { pathToFileURL } from 'node:url';
 
-/** 打到每家银行时大致会有的装备 */
-export const GEAR = [
-  { up: {}, crew: {} },
-  { up: { backpack: 3, gloves: 2, exo: 2, harness: 1, shoes: 1, jammer: 1, cargo: 2, flash: 1 }, crew: {} },
-  { up: { backpack: 5, gloves: 4, exo: 4, harness: 3, shoes: 3, jammer: 3, cargo: 5, pick: 2, flash: 1 }, crew: { runner: 2 } },
-  { up: { backpack: 7, gloves: 6, exo: 6, harness: 4, shoes: 5, jammer: 4, cargo: 8, pick: 4, cutter: 2, foam: 2, jack: 1, drill: 1, flash: 2, vest: 1 }, crew: { runner: 4, muscle: 3, smith: 2 } },
-  { up: { backpack: 9, gloves: 8, exo: 8, harness: 5, shoes: 6, jammer: 6, cargo: 11, pick: 5, cutter: 3, foam: 3, jack: 2, winch: 1, drill: 2, flash: 2, vest: 2 }, crew: { runner: 5, muscle: 5, smith: 3 } },
-  { up: { backpack: 11, gloves: 10, exo: 11, harness: 7, shoes: 8, jammer: 8, cargo: 13, pick: 7, cutter: 4, foam: 4, jack: 3, winch: 3, drill: 4, flash: 3, vest: 3 }, crew: { runner: 8, muscle: 7, smith: 5 } },
-];
+/** 六家银行，按解锁先后 */
+export const BANKS = ['corner', 'savings', 'jewel', 'central', 'museum', 'reserve'];
 
 /** 注入页面的机器人本体（必须自包含） */
 export function install() {
@@ -35,7 +28,7 @@ export function install() {
     }
     // ---- 机关：等激光熄灭、不走进手电光锥（熟手才会）----
     hazard(b) {
-      const S = this.S, P = S.player, p = P.pos, m = Math.hypot(b.move.x, b.move.y); this.holding = false; if (this.nov || S.alarm || P.held?.kind === 'pallet') return;
+      const S = this.S, P = S.player, p = P.pos, m = Math.hypot(b.move.x, b.move.y); this.holding = false; if (this.nov || S.alarm || P.held?.kind === 'push') return;
       const ux = m > 0.05 ? b.move.x / m : 0, uz = m > 0.05 ? -b.move.y / m : 0;
       for (const l of S.haz.lasers) {
         const d = l.d; let soon = l.on; if (d.mode === 'blink') { const q = d.on + d.off, t = (S.t + (d.phase || 0)) % q; soon = t < d.on || t > q - 0.55; }
@@ -56,7 +49,7 @@ export function install() {
     // ---- 选活 ----
     choose() {
       const S = this.S, P = S.player, L = S.level, f = S.grid.distField(P.pos.x, P.pos.z), vf = S.grid.distField(S.grid.van.x, S.grid.van.rear + 1.4), st = S.run.stats; let best = null, bs = 0;
-      const room = P.bagCap - P.bagSlots, left = (S.alarm ? this.o.over - S.run.overstay : S.time + this.o.over - this.o.leave);
+      const room = P.bagCap - P.bagSlots, fits = (type) => S.van.accepts(S.take.sample(type)), one = 1 / 8, left = (S.out ? this.o.over - S.run.overT : S.time + this.o.over - this.o.leave);
       const add = (kind, o, x, z, val, work, pen = 1) => {
         if (!this.allow(kind) || (this.plan?.length && kind !== this.plan[0]) || (this.avoid.get(o) || 0) > S.t) return; const a = S.grid.dist(f, x, z), b = S.grid.dist(vf, x, z); if (!isFinite(a) || !isFinite(b)) return;
         const t = a / 4.2 + work + (b / 3.4) * pen; if (t > left) return; const s = (val / (t + 0.8)) * (this.nov ? 0.55 + this.r() * 0.9 : 1); if (s > bs) { bs = s; best = { kind, o, x, z }; }
@@ -65,16 +58,16 @@ export function install() {
       if (this.nov && this.plan === undefined) this.plan = this.o.only ? [] : ['cash', 'gold', 'coin']; // 新手照着教学顺序各来一趟
       const front = (o, d = 0.75) => [o.x + Math.sin(o.yaw || 0) * d, o.z + Math.cos(o.yaw || 0) * d];
       for (const s of L.shelves) if (s.n > 0) {
-        const [x, z] = s.all ? side(s, 0.98) : front(s); if (s.type === 'cash' && room > 0 && S.van.accepts('cash', 1, Math.min(room, s.n))) { const n = Math.min(room, s.n); add('cash', s, x, z, n * L.val('cash'), n / st.grabRate, P.bag.length ? 0.5 : 1); }
-        if (s.type === 'gold' && S.van.accepts('gold', 1, Math.min(st.stackMax, s.n))) { const n = Math.min(st.stackMax, s.n); add('gold', s, x, z, n * L.val('gold'), n / st.stackRate); }
+        const [x, z] = s.all ? side(s, 0.98) : front(s); if (s.type === 'cash' && room >= one && fits('cash')) { const n = Math.min(Math.floor(room / one + 1e-6), s.n); add('cash', s, x, z, n * L.val('cash'), n / st.grabRate, P.bag.length ? 0.5 : 1); }
+        if (s.type === 'gold' && fits('gold')) { const n = Math.min(st.stackMax, s.n); add('gold', s, x, z, n * L.val('gold'), n / st.stackRate); }
       }
-      for (const l of S.items.loose) if (l.rest) { if (l.type === 'coin' && S.van.accepts('coin')) add('coin', l, l.x, l.z, L.val('coin'), 0.8); if (l.type === 'gold' && S.van.accepts('gold')) add('gold', l, l.x, l.z, L.val('gold'), 0.6); if (l.type === 'painting' || l.type === 'trophy') add(l.type, l, l.x, l.z, L.val(l.type, l.item.q), 1); }
-      if (this.nov || !S.alarm) for (const b of L.boxes) if (!b.done && !b.claim && room > 0) { const [x, z] = front(b, 0.6); add('box', b, x, z, L.val('watch') * 1.15, 1.6 + st.lockPins * 1.1, 0.35); }
-      if (room > 1) for (const c of L.cases) if (!c.done) add('jewel', c, ...side(c, 0.98), L.val('jewel'), st.cutTime, 0.45);
+      for (const l of S.items.loose) if (l.rest) { if (l.type === 'coin' && fits('coin')) add('coin', l, l.x, l.z, L.val('coin'), 0.8); if (l.type === 'gold' && fits('gold')) add('gold', l, l.x, l.z, L.val('gold'), 0.6); if (l.type === 'painting' || l.type === 'trophy') add(l.type, l, l.x, l.z, L.val(l.type, l.item.q), 1); }
+      if (this.nov || !S.alarm) for (const b of L.boxes) if (!b.done && !b.claim && room >= 0.5) { const [x, z] = front(b, 0.6); add('box', b, x, z, L.val('watch') * 1.15, 1.6 + st.lockPins * 1.1, 0.35); }
+      if (room >= 1) for (const c of L.cases) if (!c.done) add('jewel', c, ...side(c, 0.98), L.val('jewel'), st.cutTime, 0.45);
       for (const a of L.arts) if (!a.taken) { const [x, z] = front(a, 0.2); add('painting', a, x, z, L.val('painting'), 1, 1.3); }
       const T = L.trophy; if (T && !T.taken) add('trophy', T, ...side(T, 0.95), L.val('trophy') * 1.4, 6, 1.4);
-      if (st.hasJack && (this.nov || !S.alarm)) for (const p of L.pallets) if (!p.loaded && S.van.accepts('pallet')) { const a = Math.atan2(S.grid.van.x - p.x, S.grid.van.rear - p.z); add('pallet', p, ...side(p, 1.35), L.val('pallet'), 4, 1.5); }
-      if (st.hasWinch && !S.heavy.drag) for (const s of L.statues) if (s.state === 'idle' && S.van.accepts('statue')) add('statue', s, ...side(s, 1.35), L.val('statue'), 18, 1.6);
+      for (const p of S.heavy.list) if (!p.loaded && !p.free && (this.nov || !S.alarm) && S.van.accepts(p.it || S.take.sample(p.type))) add('pallet', p, ...side(p, 1.35), S.heavy.worth(p), 4, 1.5);
+      if (!S.heavy.drag.length) for (const s of L.statues) if (s.state === 'idle' && fits('statue')) add('statue', s, ...side(s, 1.35), L.val('statue'), 18, 1.6);
       for (const g of L.gates) if (g.state === 'shut') add('gate', g, g.x, g.z - 1.2, L.val('pallet') * 2.2, 0.5, 0.2);
       if (this.plan?.length) { this.plan.shift(); if (!best) return this.choose(); }
       return best;
@@ -89,7 +82,7 @@ export function install() {
       }
       const sp = Math.hypot(p.x - this.lx, p.z - this.lz) / dt; this.lx = p.x; this.lz = p.z; if (this.wanted && sp < 0.35) { this.stuck += dt; this.maxStuck = Math.max(this.maxStuck, this.stuck); if (this.stuck > 0.9) { this.dodge = 0.5; this.side = this.r() < 0.5 ? 1 : -1; this.stuck = 0.3; this.bad = (this.bad || 0) + 1; if (this.bad > 6 && this.job) { this.avoid.set(this.job.o, S.t + 15); this.job = null; this.bad = 0; } } } else { this.stuck = 0; if (sp > 1.5) this.bad = 0; }
       this._think(b, dt); this.hazard(b); this.wanted = !this.holding && Math.hypot(b.move.x, b.move.y) > 0.3;
-      if (!this.nov && this.o.dodge !== false && H?.kind !== 'pallet') this.evade(b);
+      if (!this.nov && this.o.dodge !== false && H?.kind !== 'push') this.evade(b);
       if (H?.kind === 'stack' && H.danger > 0.55 && !this.nov) { b.move.x += H.tx * 0.9; b.move.y -= H.tz * 0.9; } // 接住金塔
       if (S.haz.flashes > 0 && S.guards.near(p.x, p.z, 3) && !this.nov) b.tool = (S.t * 4) % 1 < 0.5;
       return b;
@@ -106,13 +99,13 @@ export function install() {
     dock(b, o = {}) { const v = this.S.grid.van; return this.goto(b, v.x + (o.dx || 0), v.rear + 1.35, o); }
     _think(b, dt) {
       const S = this.S, P = S.player, H = P.held, p = P.pos, v = S.grid.van, cur = S.interact.cur; if ((this.wait -= dt) > 0) return;
-      const inZ = S.van.inZone(p.x, p.z), rem = S.alarm ? this.o.over - S.run.overstay : S.time + this.o.over; const dv = this.vd(p);
+      const inZ = S.van.inZone(p.x, p.z), rem = S.out ? this.o.over - S.run.overT : S.time + this.o.over; const dv = this.vd(p);
       const panic = rem < this.o.leave + dv / 4 || (P.hearts <= 0 && S.alarm);
-      if (panic && (!H || H.kind !== 'pallet')) { // 收工
+      if (panic && (!H || H.kind !== 'push')) { // 收工
         if ((H || P.bag.length) && !S.van.zoneFull && dv > 1.2 && rem > 2) { this.dock(b, { run: true }); return; } if ((H || P.bag.length) && inZ && !S.carry.zoneFull && this.idle < 1.6) { this.idle += dt; return; }
         const d = v.door; if (this.goto(b, d.x - 0.2, d.z, { run: true, near: 0.5 }) || Math.hypot(d.x - p.x, d.z - p.z) < 1) { b.action = cur?.kind === 'leave'; } return;
       }
-      const jam = S.heavy.drag?.s.state === 'jam' ? S.heavy.drag.s : null; if (jam && (!H || H.kind === 'sack')) { if (Math.hypot(jam.x - p.x, jam.z - p.z) < 1.85) { b.move.x = (jam.x - p.x) * 0.2; b.move.y = -(jam.z - p.z) * 0.2; if (cur?.kind === 'statue') this.tap(b); } else this.goto(b, jam.x, jam.z, { run: true, near: 1.6 }); return; }
+      const jam = S.heavy.drag.find((d) => d.s.state === 'jam')?.s; if (jam && (!H || H.kind === 'sack')) { if (Math.hypot(jam.x - p.x, jam.z - p.z) < 1.85) { b.move.x = (jam.x - p.x) * 0.2; b.move.y = -(jam.z - p.z) * 0.2; if (cur?.kind === 'statue') this.tap(b); } else this.goto(b, jam.x, jam.z, { run: true, near: 1.6 }); return; }
       if (H) return this._deliver(b, H, dt);
       if (inZ && P.bag.length && !S.carry.zoneFull) return; // 正在卸货
       if (P.bagSlots >= P.bagCap * 0.92 || (P.bag.length && this.home)) { this.home = P.bag.length > 0; if (S.carry.zoneFull && inZ) { this.home = false; b.throw = true; return; } if (P.bag.length) { this.dock(b, { run: true }); return; } } this.home = false;
@@ -136,14 +129,14 @@ export function install() {
       if (H.kind === 'stack') { const cap = this.nov ? P.st.stackMax : Math.min(P.st.stackMax, Math.floor(9 / P.st.sway ** 0.8)); if (H.bars.length + H.pend < cap && cur?.kind === 'gold' && !cur.dim) { b.action = true; return; } if (S.van.inZone(p.x, p.z)) { if (S.carry._refT > S.t) b.throw = true; if (S.carry.unT > 0.9) b.throw = (S.t * 3) % 1 < 0.5; return; } this.dock(b, { mag: this.nov ? 1 : 0.92, run: this.nov && this.r() < 0.5 }); return; }
       if (H.kind === 'sack') {
         const hx = v.x - p.x, hz = v.rear - p.z, hd = Math.hypot(hx, hz), R = P.st.throwRange;
-        if (H.charge > 0) { b.move.x = (hx / hd) * 0.6; b.move.y = (-hz / hd) * 0.6; const want = (hd / R - 0.22) / 0.78; b.throw = !(H.charge >= want || H.charge >= 1); if (this.nov && this.r() < 0.02) b.throw = false; return; }
+        if (P.charge > 0) { b.move.x = (hx / hd) * 0.6; b.move.y = (-hz / hd) * 0.6; const want = (hd / R - 0.22) / 0.78; b.throw = !(P.charge >= want || P.charge >= 1); if (this.nov && this.r() < 0.02) b.throw = false; return; }
         if (S.van.inZone(p.x, p.z)) { if (S.carry.unT > 0.9) b.throw = true; return; }
         if (hd < R - 0.3 && hd > 2.8 && Math.abs(hx) < hd * 0.8 && S.grid.los(p.x, p.z, v.x, v.rear + 0.5, 0.25)) { b.move.x = (hx / hd) * 0.5; b.move.y = (-hz / hd) * 0.5; if (!H.lift && Math.abs(Math.atan2(Math.sin(P.yaw - Math.atan2(hx, hz)), Math.cos(P.yaw - Math.atan2(hx, hz)))) < 0.3) b.throw = true; return; }
         this.dock(b, { run: true }); return;
       }
       if (H.kind === 'art') { if (S.van.inZone(p.x, p.z)) return; this.dock(b, { r: 0.65, run: this.nov && this.r() < 0.4, mag: 0.95 }); return; }
       if (H.kind === 'hook') { const j = this.job?.kind === 'statue' ? this.job.o : S.level.statues.find((s) => s.state === 'idle'); if (!j) { b.throw = true; return; } if (cur?.kind === 'statue' && cur.s === j && !cur.dim) { b.action = true; return; } this.goto(b, j.x, j.z, { run: true, near: 1.3 }); return; }
-      if (H.kind === 'pallet') { // 沿宽通道推；离目标近就松油门
+      if (H.kind === 'push') { // 沿宽通道推；离目标近就松油门
         const q = H.p; if (!this.pf || this.pt < S.t - 4) { this.pt = S.t; this.pf = S.grid.distField(v.x, v.rear + 1.2, 0.9); } const o = (this.po ||= {}); if (!S.grid.steer(this.pf, q.x, q.z, 0.86, o, { x: v.x, z: v.rear + 0.8 })) { o.x = v.x; o.z = v.rear; }
         const dx = o.x - q.x, dz = o.z - q.z, l = Math.hypot(dx, dz) || 1; const y = Math.atan2(dx, dz), e = Math.abs(Math.atan2(Math.sin(y - H.yaw), Math.cos(y - H.yaw))), m = e > 0.7 && H.v > 2 ? 0.35 : 1; b.move.x = (dx / l) * m; b.move.y = (-dz / l) * m; if (H.v < 0.25) { this.ps = (this.ps || 0) + dt; if (this.ps > 2.2) { b.move.x *= -1; b.move.y *= -1; if (this.ps > 3.4) this.ps = 0; } } else if (H.v > 0.8) this.ps = 0; this.jt = (this.jt || 0) + dt; if (this.jt > 45) { this.tap(b); this.avoid.set(q, S.t + 30); this.job = null; }
       }
@@ -152,36 +145,34 @@ export function install() {
   /** 完整跑一局。返回 run 摘要 */
   globalThis.__botRun = (opt = {}) => {
     const S = V.cur, run = S.run, bot = (globalThis.__bot = new Bot(S, opt)); const g0 = V.finishHeist; let ended = false; V.finishHeist = () => { ended = true; };
-    const ev = { evict: 0, noise: 0, maxGuards: 0, alarmAt: null, grabs: [] }; const n0 = S.noise.bind(S); S.noise = (s, t, a) => { ev.noise += s; (ev.why ||= {})[t] = (ev.why[t] || 0) + 1; n0(s, t, a); };
+    const ev = { evict: 0, noise: 0, maxGuards: 0, alarmAt: null, grabs: [] }; const n0 = S.noise.bind(S); S.noise = (s, t, a, k) => { ev.noise += s; (ev.why ||= {})[t] = (ev.why[t] || 0) + 1; return n0(s, t, a, k); };
     const hz = opt.hz || 30; let i = 0; const t0 = performance.now();
     for (; i < 260 * hz && !ended; i++) {
-      V.input.bot = bot.step(1 / hz); V.step(1 / hz); if (S.phase === 'done') break; ev.maxGuards = Math.max(ev.maxGuards, S.guards?.alive || 0);
+      V.input.bot = bot.step(1 / hz); V.step(1 / hz); if (S.phase === 'done') break; ev.maxGuards = Math.max(ev.maxGuards, S.guards?.list.length || 0);
       const P = S.player; if (P && (!isFinite(P.pos.x) || !isFinite(P.pos.z))) throw new Error('玩家坐标 NaN'); if (opt.until && opt.until(S)) break;
     }
     V.input.bot = null; V.finishHeist = g0; const val = run.cargo.reduce((a, c) => a + c.value, 0);
-    return { bank: run.bankId, secs: +(i / hz).toFixed(1), ended, busted: run.busted, value: val, clear: +(run.clear * 100).toFixed(1), load: +(run.loadRatio * 100).toFixed(0), n: run.cargo.length, count: { ...run.count }, handled: { ...run.handled }, boxes: run.boxes, hoops: run.hoops, bestStack: run.bestStack, perfectArt: run.perfectArt, stars: run.stars, overstay: +run.overstay.toFixed(1), grabs: run.grabs, noise: +ev.noise.toFixed(1), why: ev.why, guards: ev.maxGuards, fail: bot.fail, stuck: +bot.maxStuck.toFixed(1), ms: Math.round(performance.now() - t0) };
+    return { bank: run.place.id, secs: +(i / hz).toFixed(1), ended, busted: run.busted, value: val, clear: +(run.clear * 100).toFixed(1), load: +(S.van ? S.van.ratio * 100 : 0).toFixed(0), ratio: +(val / run.par).toFixed(2), left: run.left, swapped: run.swapped, how: run.how, n: run.cargo.length, count: { ...run.count }, boxes: run.boxes, hoops: run.hoops, bestStack: run.bestStack, perfectArt: run.perfectArt, stars: run.stars, overT: +run.overT.toFixed(1), quietMax: +run.quietMax.toFixed(0), loud: run.loud, grabs: run.grabs, noise: +ev.noise.toFixed(1), why: ev.why, guards: ev.maxGuards, fail: bot.fail, stuck: +bot.maxStuck.toFixed(1), ms: Math.round(performance.now() - t0) };
   };
 }
 
 /** launch 随机端口偶尔撞上浏览器禁用端口（6000/6665…），换一个再试 */
 export async function openGame(o) { for (let i = 0; ; i++) try { return await launch(o); } catch (e) { if (i > 3 || !/UNSAFE_PORT/.test(e.message)) throw e; } }
 
-/** 在已打开的页面里开一局并跑完 */
-export async function playHeist(page, bank, { gear = GEAR[bank], skill = 'good', leave = 6, over = 0, only = null, skip = null, seed = 5, trophy = true, smash = false, sec = 0 } = {}) {
-  if (!(await page.evaluate(() => !!globalThis.__botRun))) await page.evaluate(`(${install})()`);
-  return page.evaluate(async ({ bank, gear, seed, trophy, sec, o }) => {
-    const s = __vr.state; s.d.up = { ...gear.up }; s.d.crew = { ...gear.crew }; s.d.talent = { ...(gear.talent || {}) }; for (let i = 0; i <= bank; i++) s.d.banks[i] = { unlocked: true, wins: 1, sec: 0, maxSec: 0, best: 0 };
-    s.d.trophies = trophy ? [] : [0, 1, 2, 3, 4, 5].map((i) => ['corner', 'savings', 'jewel', 'central', 'museum', 'reserve'][i]); s.d.intel[bank] = { intel: 'none', job: 'ghost' }; s.touch(); await __vr.startHeist(bank, { seed, sec }); return __botRun(o);
-  }, { bank, gear, seed, trophy, sec, o: { skill, leave, over, only, skip, smash } });
+/** 在已打开的页面里开一局并跑完。bank 可以给序号或地点 id；gear：'fair' 打这家该有的底子 | 'max' | 'none' | 'cargo:2,shoes:1'；ch 不给就是这家开张那一章 */
+export async function playHeist(page, bank, { gear = 'fair', tier = 1, ch, kit, skill = 'good', leave = 6, over = 0, only = null, skip = null, seed = 5, smash = false, first, plan } = {}) {
+  if (!(await page.evaluate(() => !!globalThis.__botRun))) await page.evaluate(`(${install})()`); const place = typeof bank === 'number' ? BANKS[bank] : bank;
+  return page.evaluate(async ({ start, o }) => { const g = start.gear; if (typeof g === 'string' && g !== 'fair') { const { GEAR } = await import('/src/data/gear.js'); start.gear = Object.fromEntries(g === 'max' ? Object.keys(GEAR).map((k) => [k, GEAR[k].max]) : g.split(',').map((q) => { const [k, n] = q.split(':'); return [k, +(n || 1)]; })); } await __vr.debug.start(start); return __botRun(o); }, { start: { place, tier, ch: ch ?? BANKS.indexOf(place) + 1, gear: gear === 'none' ? {} : gear, kit, seed, first, plan }, o: { skill, leave, over, only, skip, smash } });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const arg = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), which = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'all';
   const g = await openGame({ params: 'debug&fresh&q=low&noloop&norender' });
   try {
-    for (const b of which === 'all' ? [0, 1, 2, 3, 4, 5] : which.split(',').map(Number)) for (let k = 0; k < (+arg.runs || 1); k++) {
-      const r = await playHeist(g.page, b, { skill: arg.skill || 'good', leave: +(arg.leave ?? 6), over: +(arg.over ?? 0), only: arg.only?.split(',') || null, skip: arg.skip?.split(',') || null, seed: (+arg.seed || 5) + k * 17, gear: arg.gear === 'none' ? { up: {}, crew: {} } : arg.gear === 'max' ? GEAR[5] : GEAR[b], trophy: arg.trophy !== '0', smash: !!arg.smash, sec: +(arg.sec ?? 0) });
-      console.log(JSON.stringify(r));
+    const n = +arg.runs || 1, mid = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
+    for (const b of which === 'all' ? BANKS : which.split(',').map((x) => (/^\d$/.test(x) ? BANKS[+x] : x))) {
+      const all = []; for (let k = 0; k < n; k++) { const r = await playHeist(g.page, b, { skill: arg.skill || 'good', leave: +(arg.leave ?? 6), over: +(arg.over ?? 0), only: arg.only?.split(',') || null, skip: arg.skip?.split(',') || null, seed: (+arg.seed || 5) + k * 17, gear: arg.gear || 'fair', tier: +arg.tier || 1, smash: !!arg.smash }); all.push(r); if (n < 4 || arg.v) console.log(JSON.stringify(r)); }
+      if (n > 1) console.log(JSON.stringify({ bank: b, runs: n, ratio: mid(all.map((r) => r.ratio)), load: mid(all.map((r) => r.load)), secs: mid(all.map((r) => r.secs)), ended: all.filter((r) => r.ended).length, busted: all.filter((r) => r.busted).length, stuck: Math.max(...all.map((r) => r.stuck)) }));
     }
   } finally { if (g.errors.length) console.log('错误：', [...new Set(g.errors)].slice(0, 6)); await g.close(); }
 }

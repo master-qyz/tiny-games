@@ -2,7 +2,8 @@
 // 位置全部由摆放方案（plan.js）推出来：家具挪了地方，地面自己跟着变。都是贴地的薄片，并进 floor.js 的 inlay 网格；字单独一张小贴图。
 import * as THREE from 'three';
 import { extrude, rrect, ring } from '../art/kit.js';
-import { DISPLAY } from '../art/materials.js';
+import { FONT } from '../core/fonts.js';
+import { tr } from '../i18n.js';
 import { styleOf } from '../art/furnKit.js';
 import { SPOT } from './plan.js';
 import { CELL } from './grid.js';
@@ -86,7 +87,7 @@ function corridors(k, G, C) {
 }
 
 const WALLED = new Set(['cash', 'gold', 'box', 'safe', 'generator', 'archive']), OPEN = new Set(['cart', 'coins', 'pallet', 'statue', 'trolley', 'crates', 'counting']);
-/** 金库地面：每样东西一个黄漆货位，喷上编号；隔断脚下黄黑条；进门几道箭头；镇馆之宝外面一圈金环 */
+/** 金库地面：每样东西一个黄漆货位，喷上编号；隔断脚下黄黑条；进门几道箭头；镇店货外面一圈金环 */
 function vault(k, G, plan, words, tier) {
   const inV = (x, z) => G.floorAt(x, z) === ':', bar = (p, u0, u1, v0, v1, c = YEL) => { const q = loc(p, u0, u1, v0, v1), cx = (q[0] + q[2]) / 2, cz = (q[1] + q[3]) / 2; if (inV(cx, cz) && !G.walls.some((w) => hit(w, ...q))) flat(k, ...q, 0.005, c, PAINT); }; let no = 0;
   const items = [...plan.loot.map((l) => ({ ...l, id: l.kind, w: SPOT[l.kind]?.[0] ?? 1.6, d: SPOT[l.kind]?.[1] ?? 1.6 })), ...plan.props].filter((p) => inV(p.x, p.z)); items.sort((a, b) => Math.round(a.z / 3) - Math.round(b.z / 3) || a.x - b.x);
@@ -105,8 +106,8 @@ function vault(k, G, plan, words, tier) {
 /** 一米线、安保禁停、金库重地：一张 1024×512 的透明贴图，一次绘制 */
 export function stencils(words, tier, an) {
   if (!words.length) return null; const N = tier > 1 ? 1024 : 512, S = N / 1024, cv = document.createElement('canvas'); cv.width = N; cv.height = N * 0.6; const g = cv.getContext('2d'); g.scale(S, S); g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#ffbf2e'; g.beginPath(); g.roundRect(24, 12, 352, 116, 30); g.fill(); g.fillStyle = '#3a2418'; g.font = `98px ${DISPLAY}`; g.fillText('一米线', 200, 74); g.fillStyle = '#ffbf2e'; g.font = `118px ${DISPLAY}`; g.fillText('金库重地', 300, 220);
-  { const x = 620, w = 400, h = 344; g.save(); g.beginPath(); g.roundRect(x + 4, 4, w - 8, h - 8, 26); g.clip(); g.strokeStyle = 'rgba(226,58,32,.92)'; g.lineWidth = 17; for (let i = -h; i < w + h; i += 46) { g.beginPath(); g.moveTo(x + i, h); g.lineTo(x + i + h, 0); g.stroke(); } g.restore(); g.strokeStyle = '#e23a20'; g.lineWidth = 12; g.beginPath(); g.roundRect(x + 10, 10, w - 20, h - 20, 22); g.stroke(); g.fillStyle = '#e23a20'; g.beginPath(); g.roundRect(x + 52, 96, w - 104, 152, 20); g.fill(); g.fillStyle = '#fff3d6'; g.font = `74px ${DISPLAY}`; g.fillText('安保通道', x + w / 2, 148); g.font = `44px ${DISPLAY}`; g.fillText('闲人快闪', x + w / 2, 212); }
+  g.fillStyle = '#ffbf2e'; g.beginPath(); g.roundRect(24, 12, 352, 116, 30); g.fill(); g.fillStyle = '#3a2418'; g.font = `98px ${FONT.display}`; g.fillText(tr('一米线', 'WAIT HERE'), 200, 74, 320); g.fillStyle = '#ffbf2e'; g.font = `118px ${FONT.display}`; g.fillText(tr('金库重地', 'VAULT AREA'), 300, 220, 540);
+  { const x = 620, w = 400, h = 344; g.save(); g.beginPath(); g.roundRect(x + 4, 4, w - 8, h - 8, 26); g.clip(); g.strokeStyle = 'rgba(226,58,32,.92)'; g.lineWidth = 17; for (let i = -h; i < w + h; i += 46) { g.beginPath(); g.moveTo(x + i, h); g.lineTo(x + i + h, 0); g.stroke(); } g.restore(); g.strokeStyle = '#e23a20'; g.lineWidth = 12; g.beginPath(); g.roundRect(x + 10, 10, w - 20, h - 20, 22); g.stroke(); g.fillStyle = '#e23a20'; g.beginPath(); g.roundRect(x + 52, 96, w - 104, 152, 20); g.fill(); g.fillStyle = '#fff3d6'; g.font = `74px ${FONT.display}`; g.fillText(tr('安保通道', 'GUARDS'), x + w / 2, 148, 270); g.font = `44px ${FONT.display}`; g.fillText(tr('闲人快闪', 'Move along'), x + w / 2, 212, 270); }
   const R = [[20, 8, 360, 124], [620, 0, 400, 344], [20, 146, 560, 148]], pos = [], uv = [], idx = [], H = 1024 * 0.6;
   for (const q of words) { const [a, b, w, h] = R[q.cell], hh = (q.h ?? (q.w * h) / w) / 2, ww = q.w / 2, n = pos.length / 3; pos.push(q.x - ww, 0, q.z - hh, q.x + ww, 0, q.z - hh, q.x - ww, 0, q.z + hh, q.x + ww, 0, q.z + hh); uv.push(a / 1024, 1 - b / H, (a + w) / 1024, 1 - b / H, a / 1024, 1 - (b + h) / H, (a + w) / 1024, 1 - (b + h) / H); idx.push(n, n + 2, n + 1, n + 2, n + 3, n + 1); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); geo.setIndex(idx);
