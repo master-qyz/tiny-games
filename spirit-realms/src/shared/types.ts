@@ -542,6 +542,7 @@ export interface TerrainSpec {
   style: 'hills' | 'dunes' | 'glacier' | 'archipelago' | 'skyisles' | 'chasm' | 'terraces' | 'primal' | 'ruins' | 'mirage' | 'maw';
   amp: number; scale: number; water: number | null;    // 水面高度，null=无水
   void?: number;                                       // 低于此高度视为虚空（浮空岛）
+  core?: number;                                       // 旧图边长：主世界先按它原样生成岛的核心，再往外续写到 size
 }
 export interface WorldTheme {
   sky: { top: string; horizon: string; sun: string }; night: { top: string; horizon: string };
@@ -559,7 +560,8 @@ export interface WorldDef {
   terrain: TerrainSpec; theme: WorldTheme;
   temp: number;                                        // 基础体感温度(℃) 舒适区 10~32
   weather: { id: WeatherId; w: number }[];
-  nodes: { id: string; n: number }[];                  // 全图数量
+  nodes: { id: string; n: number }[];                  // 旧图（核心）范围内的数量；写进老存档的布置指纹，不可改动
+  outer?: { id: string; n: number }[];                 // 扩岛新添的地面上另加的数量（机关由地形生成放置，编号接在旧的之后；其余见 progress/nodes.ts 的 wilds）
   spawns: { sp: string; w: number; time?: 'day' | 'night'; near?: 'water' | 'forest' | 'high' | 'any' }[];
   boss?: { sp: string; lv: number };
   npcs: string[];
@@ -601,6 +603,8 @@ export interface PlayerSave {
   /** 做过的工具，数值为最高阶位 1~3：永久生效，不占行囊（见 shared/kit.ts） */
   kit?: { axe?: number; pick?: number; sickle?: number; hoe?: number; can?: number };
   marks?: Record<string, number>;                     // 进度标记（任务回溯/图鉴首次，不同步）
+  /** 代为收着、等行囊腾出格子就送到的东西（老屋退料），不同步 */
+  owed?: ItemStack[];
 }
 export interface GameSave {
   v: number; id: string; name: string; seed: number; created: number; played: number;

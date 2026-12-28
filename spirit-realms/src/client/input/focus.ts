@@ -48,6 +48,7 @@ export function actsOf(c: Ctx, e: CEnt): Focus | null {
     }
     case 'portal': return v.def === 'stray' ? one('流浪裂隙', '探入', {}, '免符钥，稍纵即逝') : null;
     case 'extract': {
+      if (v.def === 'way') return d.state === 'open' && !s.vit.value?.way ? one(`传送石·${d.name}`, '打开地图', {}, '挑一块亮着的传过去') : null;   // 没亮的走近自己会亮
       const name = String(d.name ?? '撤离点'), note = String(d.note ?? ''); if (s.realm.value?.extracting) return one(name, '中止撤离', { act: 'cancel' }, '站定引导，不要走动');
       return d.state === 'open' ? one(name, '开始撤离', { act: 'extract' }, note + ' · 需站定八息') : v.def === 'tribute' ? one(name, '献上供奉', { act: 'tribute' }, note) : { label: name, note, acts: [] };
     }
@@ -76,7 +77,7 @@ export function actsOf(c: Ctx, e: CEnt): Focus | null {
 export function edgeDist(e: CEnt, x: number, z: number): number {
   const v = e.v, dx = Math.abs(e.x - x), dz = Math.abs(e.z - z);
   if (v.k === 'bld') { const b = getBuilding(v.def ?? ''); if (b) { const q = Math.round(v.rot / (Math.PI / 2)) & 1, hx = b.size[q ? 2 : 0] / 2, hz = b.size[q ? 0 : 2] / 2; return Math.hypot(Math.max(0, dx - hx), Math.max(0, dz - hz)); } }
-  const r = v.k === 'node' ? (getNode(v.def ?? '')?.radius ?? 0.5) * (v.scale ?? 1) : v.k === 'beast' ? Math.min(3, (getSpecies(v.sp ?? '')?.body.size ?? 1) * (v.scale ?? 1) * 0.45) : v.k === 'extract' ? (v.r ?? 3) - 1.4 : v.k === 'plot' || v.k === 'drop' ? 0.2 : 0.5;
+  const r = v.k === 'node' ? (getNode(v.def ?? '')?.radius ?? 0.5) * (v.scale ?? 1) : v.k === 'beast' ? Math.min(3, (getSpecies(v.sp ?? '')?.body.size ?? 1) * (v.scale ?? 1) * 0.45) : v.k === 'extract' ? v.def === 'way' ? 2.2 : (v.r ?? 3) - 1.4 : v.k === 'plot' || v.k === 'drop' ? 0.2 : 0.5;
   return Math.max(0, Math.hypot(dx, dz) - r);
 }
 const RANGE: Partial<Record<CEnt['v']['k'], number>> = { npc: 3.2, chest: 2.6, bld: 2.6, node: 2.3, plot: 2.2, beast: 3, drop: 2.4, portal: 3, extract: 1.4, player: 3, raider: 3.4 };

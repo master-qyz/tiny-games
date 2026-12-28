@@ -3,6 +3,8 @@ export const TAU = Math.PI * 2;
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+/** 直角边求斜边：比 Math.hypot 快得多（不防溢出，地形坐标用不着） */
+export const hyp = (x: number, z: number) => Math.sqrt(x * x + z * z);
 export const dist2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
 export const angDiff = (a: number, b: number) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 export const dirOf = (rot: number): [number, number] => [Math.sin(rot), Math.cos(rot)];

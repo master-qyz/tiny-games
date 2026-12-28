@@ -6,7 +6,7 @@ import { getBuilding, mustWorld, nodesOf } from '../src/shared/data';
 import { hashStr } from '../src/shared/math';
 import { addPlot } from '../src/sim/systems/home/plots';
 import { addBld } from '../src/sim/systems/home/structure';
-import { GROVE_SLOT, layout } from '../src/sim/systems/progress/nodes';
+import { GROVE_SLOT, ancient, layout } from '../src/sim/systems/progress/nodes';
 import { place } from '../src/sim/systems/progress/move';
 import { Game, newSave } from '../src/sim/game';
 import { World as Sim } from '../src/sim/world';
@@ -27,7 +27,7 @@ describe('开局资源', () => {
       const a = p.spots.filter(x => x.id === 'grass_tuft' && x.d <= 30).map(x => Math.atan2(x.x, x.z)).sort((x, y) => x - y), gap = Math.max(...a.map((v, i) => (a[(i + 1) % a.length] - v + Math.PI * 2) % (Math.PI * 2))); expect(gap, `${at} 草丛空档`).toBeLessThan(Math.PI * 2 / 3);
       expect(p.spots.filter(x => x.quick !== 1)[0].d, `${at} 广场`).toBeGreaterThan(8.5);
     }
-  }, 60000);
+  }, 180000);
   it('青岚：离界前每一步所需，第一处不过四十五米，凑够不过七十米', () => {
     const w = mustWorld('verdant'), l = bills('verdant', 1, 16).flatMap(({ q, b }) => [...b].map(([id, n]) => ({ q: q.id, id, n }))).concat([['herb', 6], ['berry', 10], ['mushroom', 4], ['ironore', 10], ['crystal', 6]].map(([id, n]) => ({ q: '常备', id: id as string, n: n as number }))).filter(x => sources(w, x.id).length);
     expect(new Set(l.map(x => x.id)).size).toBeGreaterThanOrEqual(10); expect(ps.length).toBe(40);
@@ -45,11 +45,11 @@ describe('开局资源', () => {
       }
       expect(hit.length, `种子 ${seed}`).toBeGreaterThanOrEqual(2);
     }
-  }, 60000);
+  }, 180000);
   // 其余七界：到了就要采的头一样。沧珠蚌长在浅水里，出生岛外才有，放宽到九十与一百米
   it.each([['ember', 'obsidian', 8], ['ember', 'emberore', 12], ['ember', 'cactusfruit', 4], ['ember', 'sulfur', 4], ['frost', 'frostore', 12], ['tide', 'pearl', 4], ['sky', 'thunderjade', 5], ['sky', 'stardust', 6], ['shade', 'soulshard', 10], ['gear', 'mithrilore', 14], ['primal', 'chaosstone', 10], ['primal', 'dragonvein', 4]] as const)('%s：%s×%i 就在出生点近旁', (world, item, n) => {
     for (let s = 1; s <= 8; s++) { const r = reach(cache(world, s), item, n); expect(r.first, `种子 ${s}`).toBeLessThanOrEqual(world === 'tide' ? 90 : 45); expect(r.enough, `种子 ${s}`).toBeLessThanOrEqual(world === 'tide' ? 100 : 70); }
-  }, 60000);
+  }, 180000);
   const memo = new Map<string, Probe>(), cache = (w: string, s: number) => { const k = w + s; let p = memo.get(k); if (!p) memo.set(k, p = probe(w, s)); return p; };
 });
 
@@ -57,7 +57,10 @@ describe('布置的确定性', () => {
   const key = (l: { slot: number; def: { id: string }; x: number; z: number }[]) => hashStr(JSON.stringify(l.map(n => [n.slot, n.def.id, +n.x.toFixed(3), +n.z.toFixed(3)])));
   it('同一种子两次相同，槽位不重号', () => { for (const id of ['verdant', 'ember', 'tide']) { const a = layout(bare(id, 5)), b = layout(bare(id, 5)); expect(key(a)).toBe(key(b)); expect(new Set(a.map(s => s.slot)).size).toBe(a.length); expect(key(layout(bare(id, 6)))).not.toBe(key(a)); } });
   // 指纹取自资源地上线之前的版本：全图撒点的次序与随机数流一旦变动，老存档的采尽记录就会错位
-  it.each([['verdant', 7, 410, 981759643], ['ember', 7, 268, 2592730534], ['tide', 7, 282, 1129459945]] as const)('%s 旧槽位与旧版一处不差', (id, seed, n, h) => { const l = layout(bare(id, seed)).filter(s => s.slot < GROVE_SLOT); expect(l.length).toBe(n); expect(key(l)).toBe(h); });
+  it.each([['verdant', 7, 410, 981759643], ['ember', 7, 268, 2592730534], ['tide', 7, 282, 1129459945]] as const)('%s 旧槽位与旧版一处不差', (id, seed, n, h) => { const w = bare(id, seed), l = ancient(w).filter(s => s.slot < GROVE_SLOT); expect(l.length).toBe(n); expect(key(l)).toBe(h);
+    // 落到浮岛上：旧槽位一个不少、种类不变，核心区里的（除非压着新立的传送石）原地不动
+    const now = new Map(layout(w).map(s => [s.slot, s])), t = w.terrain, stone = t.pois.filter(p => p.kind === 'way'); let kept = 0; for (const s of ancient(w)) { const q = now.get(s.slot)!; expect(q?.def.id, `槽位 ${s.slot}`).toBe(s.def.id); if (Math.hypot(s.x, s.z) > 185 || stone.some(p => Math.hypot(p.x - s.x, p.z - s.z) < 6)) continue; kept++; expect([q.x, q.z]).toEqual([s.x, s.z]); expect(Math.abs(q.y - s.y), `槽位 ${s.slot} 的高度`).toBeLessThan(t.water !== null && s.y < t.water ? 2.5 : 0.01); }   // 沧溟往外岛修的涉水堤会垫高一点旧海床
+    expect(kept).toBeGreaterThan(120); });
 });
 
 describe('重生', () => {

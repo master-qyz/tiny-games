@@ -24,6 +24,7 @@ export interface Field { kind: 'heat' | 'cool' | 'light' | 'craft' | 'ranch' | '
 export interface HomeState {
   all: Set<BldEnt>; byT: Map<BuildFunc['t'], Set<BldEnt>>; hearths: Set<BldEnt>; powered: Set<BldEnt>; scanAt: number;
   plots: Set<Plot>; grid: Map<string, Plot>; fields: Field[]; acc: Record<string, [sum: number, due: number]>; turn: number; falling: { at: number; id: number }[];
+  /** 拆旧屋退料时，倾倒出来的东西由它接住，不落地 */ sink?: (s: ItemStack) => void;
 }
 export const home = (w: World): HomeState => w.state.home ??= { all: new Set(), byT: new Map(), hearths: new Set(), powered: new Set(), scanAt: 0, plots: new Set(), grid: new Map(), fields: [], acc: {}, turn: 0, falling: [] } as HomeState;
 const EMPTY: ReadonlySet<BldEnt> = new Set();
@@ -79,7 +80,7 @@ export const stashOrDrop = (w: World, x: number, y: number, z: number, s: ItemSt
 export const chestCount = (w: World, x: number, z: number, id: string) => chestsNear(w, x, z).reduce((n, e) => n + sum(e.data._items, id), 0);
 export function chestPull(w: World, x: number, z: number, id: string, n: number): number { let got = 0; for (const e of chestsNear(w, x, z)) { if (got >= n) break; const k = pull(e.data._items, id, n - got); if (k) { got += k; changed(w, e); } } return got; }
 /** 倾倒内容物 */
-export const spill = (w: World, e: { x: number; y: number; z: number }, l: (ItemStack | null)[], owner?: string) => { for (const s of l) if (s && s.n > 0) svc.spawnDrop(w, e.x, e.y + 0.5, e.z, { ...s }, owner); };
+export const spill = (w: World, e: { x: number; y: number; z: number }, l: (ItemStack | null)[], owner?: string) => { const sink = home(w).sink; for (const s of l) if (s && s.n > 0) if (sink) sink(s); else svc.spawnDrop(w, e.x, e.y + 0.5, e.z, { ...s }, owner); };
 
 // ───── 环境场查询 ─────
 export function fieldAt(w: World, kind: Field['kind'], x: number, z: number): number { let m = 0; for (const f of home(w).fields) if (f.kind === kind && f.eff > m && (f.x - x) ** 2 + (f.z - z) ** 2 <= f.r * f.r) m = f.eff; return m; }

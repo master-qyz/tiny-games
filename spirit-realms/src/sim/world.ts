@@ -61,7 +61,7 @@ export class World {
   remove(e: Ent) { if (this.detach(e)) e.dead = true; }
   /** 从本世界的全部索引中摘除（不标记死亡，供玩家换界用）；其他玩家在下次同步时收到 del */
   detach(e: Ent): boolean {
-    if (!this.ents.delete(e.id)) return false; this.units.delete(e.id); this.players.delete(e.id); this.known.delete(e.id); this.behind.delete(e.id); this.gone.push(e.id);
+    if (!this.ents.delete(e.id)) return false; this.units.delete(e.id); this.players.delete(e.id); this.known.delete(e.id); this.behind.delete(e.id); this.seenAt.delete(e.id); this.gone.push(e.id);
     const c = this.cellOf.get(e.id); if (c !== undefined) { (isUnit(e) ? this.movers : this.statics).get(c)?.delete(e); this.cellOf.delete(e.id); } this.cols.remove(e.id); return true;
   }
   /** 视图字段变化后调用：触发同步并刷新碰撞体 */
@@ -85,7 +85,7 @@ export class World {
   unitsIn(x: number, z: number, r: number, f?: (u: Unit) => boolean): Unit[] { const o: Unit[] = []; this.eachUnit(x, z, r, u => { if (u.hp > 0 && (!f || f(u))) o.push(u); }); return o; }
   nearest(x: number, z: number, r: number, f: (u: Unit) => boolean): Unit | undefined { let b: Unit | undefined, bd = 1e9; this.eachUnit(x, z, r, (u, d) => { if (u.hp > 0 && d < bd && f(u)) { b = u; bd = d; } }); return b; }
   ground(x: number, z: number, y = 1e4) { return groundAt(this.terrain, this.cols, x, z, y); }
-  isWater(x: number, z: number) { const t = this.terrain; return t.water !== null && t.height(x, z) < t.water - 0.05; }
+  isWater(x: number, z: number) { const t = this.terrain; if (t.water === null) return false; const h = t.height(x, z); return h < t.water - 0.05 && (t.void === null || h > t.void); }   // 岛外的虚空不算水
   isVoid(x: number, z: number) { const t = this.terrain; return t.void !== null && t.height(x, z) <= t.void; }
   // ───── 特效与消息 ─────
   /** 广播视觉事件；x,z 用于兴趣范围裁剪；to=仅发给该玩家实体 */
@@ -95,12 +95,14 @@ export class World {
   tick(dt = DT) {
     this.time += dt; this.tickN++;
     for (const s of this.game.systems) if (s.tick) this.game.guard(() => s.tick!(this, dt));
-    for (const e of [...this.ents.values()]) { if (e.expire !== undefined && this.time >= e.expire && !e.dead) { e.dead = true; e.onExpire?.(); } if (e.dead) this.remove(e); }
+    for (const e of this.ents.values()) { if (e.expire !== undefined && this.time >= e.expire && !e.dead) { e.dead = true; e.onExpire?.(); } if (e.dead) this.remove(e); }
     for (const u of this.units.values()) this.reindex(u);
   }
   /** 新玩家加入时重置其已知集合 */
   resetKnown(p: PlayerEnt) { this.known.set(p.id, new Map()); }
   private lastMove = new Map<number, { x: number; y: number; z: number; r: number; h: number; a: string }>();
+  /** 每人上回全扫静物时站在哪。静物有增减、变化会即时下发，全扫只管「走近了才看见」：每半秒一次，挪出 12 米（传送）当场补 */
+  private seenAt = new Map<number, { x: number; z: number }>();
   flush() {
     // 单位位移版本（按同步精度量化后比较，静止单位不产生流量）
     for (const u of this.units.values()) {
@@ -114,7 +116,8 @@ export class World {
     const move = (e: Unit) => { let v = moves.get(e.id); if (!v) moves.set(e.id, v = [e.id, r2(e.x), r2(e.y), r2(e.z), r2(e.rot), Math.max(0, ANIM_CODES.indexOf(e.anim)), e.hp > 0 ? Math.max(0.001, Math.round(e.hp / e.stats.maxHp * 1000) / 1000) : 0]); return v; };
     for (const p of this.players.values()) {
       if (!p.conn) continue; if (p.conn.busy?.()) { this.behind.add(p.id); continue; } let kn = this.known.get(p.id); if (!kn) this.known.set(p.id, kn = new Map());
-      const first = kn.size === 0, full = this.behind.delete(p.id) || (this.tickN + p.id) % 5 === 0, add: EntView[] = [], upd: EntView[] = [], del: number[] = [], u: MoveSnap[] = [];
+      const first = kn.size === 0, at = this.seenAt.get(p.id), full = this.behind.delete(p.id) || (this.tickN + p.id) % 10 === 0 || !at || (at.x - p.x) ** 2 + (at.z - p.z) ** 2 > 144, add: EntView[] = [], upd: EntView[] = [], del: number[] = [], u: MoveSnap[] = [];
+      if (full) this.seenAt.set(p.id, { x: p.x, z: p.z });
       const visit = (e: Ent) => {
         const k = kn!.get(e.id);
         if (!k) { kn!.set(e.id, { rev: e.rev, mrev: e.mrev }); add.push(view(e)); return; }

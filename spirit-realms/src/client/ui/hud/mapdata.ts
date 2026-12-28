@@ -6,6 +6,7 @@ import type { QuestGoal } from '../../../shared/types';
 import { getContainer, getNode, getNpc, getQuest, getSpecies, isRealm, MUTATORS } from '../../../shared/data';
 import { getLocal, setLocal } from '../../net/saves';
 import { saveId, ui } from '../local';
+import { CELL, enc, fogBits } from './fog';
 
 export interface MapImg { key: string; cv: HTMLCanvasElement; scale: number; size: number; half: number; done: boolean }
 /** 预渲染进度变化时自增 */
@@ -46,17 +47,23 @@ function start(w: WorldInfo): MapImg {
     }
   };
   const q = Math.round(T.size / 6), rough = document.createElement('canvas'); rough.width = rough.height = q; const rx = rough.getContext('2d')!, rd = rx.createImageData(q, q); paint(rd.data, 0, q, q, q / T.size); rx.putImageData(rd, 0, 0);
-  ctx.imageSmoothingEnabled = true; ctx.drawImage(rough, 0, 0, n, n); solids(ctx, T, scale, realm); mapRev.value++;
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(rough, 0, 0, n, n); shore(ctx, T, scale); solids(ctx, T, scale, realm); mapRev.value++;
   const H = 16, at = (zOf?.() ?? 0) + T.half, todo = Array.from({ length: Math.ceil(n / H) }, (_, i) => i * H).sort((a, b) => Math.abs((a + H / 2) / scale - at) - Math.abs((b + H / 2) / scale - at)); let last = performance.now();
   const step = () => {
     if (id !== job) return; const t0 = performance.now(), room = Math.max(6, Math.min(40, (t0 - last) * 0.2)); last = t0;   // 帧率低时每帧多画一些，总时长不被拖长
-    do { const j = todo.shift()!, rows = Math.min(H, n - j), s = ctx.createImageData(n, rows); paint(s.data, j, rows, n, scale); ctx.putImageData(s, 0, j); solids(ctx, T, scale, realm, j, rows); } while (todo.length && performance.now() - t0 < room);
+    do { const j = todo.shift()!, rows = Math.min(H, n - j), s = ctx.createImageData(n, rows); paint(s.data, j, rows, n, scale); ctx.putImageData(s, 0, j); shore(ctx, T, scale, j, rows); solids(ctx, T, scale, realm, j, rows); } while (todo.length && performance.now() - t0 < room);
     mapRev.value++; if (todo.length) requestAnimationFrame(step); else me.done = true;
   };
   requestAnimationFrame(step); return me;
 }
 /** 玩家纵向位置，决定先细画哪一段；由小地图提供 */
 let zOf: (() => number) | null = null; export const mapFrom = (f: () => number) => { zOf = f; };
+/** 岛的轮廓：岸线外一圈奶白、里头一道墨线；只重画落在这一条里的 */
+function shore(ctx: CanvasRenderingContext2D, T: Terrain, s: number, j0?: number, rows = 0) {
+  if (!T.shores) return; ctx.save(); if (j0 !== undefined) { ctx.beginPath(); ctx.rect(0, j0, T.size * s, rows); ctx.clip(); } ctx.scale(s, s); ctx.translate(T.half, T.half); ctx.lineJoin = 'round'; const z0 = j0 === undefined ? -1e9 : j0 / s - T.half - 4, z1 = j0 === undefined ? 1e9 : (j0 + rows) / s - T.half + 4;
+  ctx.beginPath(); for (const { pts: p } of T.shores) { let on = false; const n = p.length / 3; for (let i = 0; i <= n; i++) { const a = (i % n) * 3, b = ((i + 1) % n) * 3; if ((p[a + 1] < z0 && p[b + 1] < z0) || (p[a + 1] > z1 && p[b + 1] > z1)) { on = false; continue; } if (!on) ctx.moveTo(p[a], p[a + 1]); on = true; ctx.lineTo(p[b], p[b + 1]); } }
+  ctx.strokeStyle = '#fff8e2'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#17153b'; ctx.lineWidth = 1.8; ctx.stroke(); ctx.restore();
+}
 /** 建筑构件：墙为墨线，桥与石台为浅色 */
 function solids(ctx: CanvasRenderingContext2D, T: Terrain, s: number, realm: boolean, j0?: number, rows = 0) {
   ctx.save(); if (j0 !== undefined) { ctx.beginPath(); ctx.rect(0, j0, T.size * s, rows); ctx.clip(); } ctx.scale(s, s); ctx.translate(T.half, T.half);
@@ -66,15 +73,13 @@ function solids(ctx: CanvasRenderingContext2D, T: Terrain, s: number, realm: boo
 }
 
 // ───── 探索迷雾 ─────
-const CELL = 16; export const FOG_CELL = CELL;
+export const FOG_CELL = CELL;
 export interface Fog { key: string; n: number; half: number; bits: Uint8Array; persist: boolean }
 let fog: Fog | null = null, fogDirty = false, fogAt = 0; export const fogRev = signal(0);
-const enc = (b: Uint8Array) => { let s = ''; for (let i = 0; i < b.length; i += 8) { let v = 0; for (let k = 0; k < 8; k++) if (b[i + k]) v |= 1 << k; s += String.fromCharCode(v); } return btoa(s); };
-const dec = (t: string, n: number) => { const o = new Uint8Array(n); try { const s = atob(t); for (let i = 0; i < n; i++) o[i] = (s.charCodeAt(i >> 3) >> (i & 7)) & 1; } catch { /* 损坏则重来 */ } return o; };
 const storeKey = () => 'map.' + (saveId.value || 'x');
 export function fogOf(w: WorldInfo): Fog {
   if (fog?.key === w.key) return fog; flushFog(); const n = Math.ceil(w.terrain.size / CELL), persist = !isRealm(w.def.id), all = persist ? getLocal<Record<string, string>>(storeKey(), {}) : {};
-  fog = { key: w.key, n, half: w.terrain.half, persist, bits: all[w.key] ? dec(all[w.key], n * n) : new Uint8Array(n * n) }; fogRev.value++; return fog;
+  fog = { key: w.key, n, half: w.terrain.half, persist, bits: fogBits(all[w.key], w.terrain) }; fogRev.value++; return fog;
 }
 export function flushFog() { if (!fogDirty || !fog?.persist) return; fogDirty = false; const all = getLocal<Record<string, string>>(storeKey(), {}); all[fog.key] = enc(fog.bits); setLocal(storeKey(), all); }
 export const seen = (f: Fog, x: number, z: number) => { const i = Math.floor((x + f.half) / CELL), j = Math.floor((z + f.half) / CELL); return i >= 0 && j >= 0 && i < f.n && j < f.n && !!f.bits[j * f.n + i]; };
@@ -85,9 +90,9 @@ export function explore(w: WorldInfo, x: number, z: number, r = isRealm(w.def.id
 }
 
 // ───── 地标 ─────
-export interface Place { kind: Poi['kind']; x: number; z: number; name: string; note?: string; id?: string; icon: string; color: string }
+export interface Place { kind: Poi['kind']; x: number; z: number; name: string; note?: string; id?: string; icon: string; color: string; /** 传送石：还没点亮 */ dark?: boolean }
 const LOOK: Partial<Record<Poi['kind'], [name: string, icon: string, color: string]>> = {
-  spawn: ['初临之地', 'home', '#f3ead3'], gate: ['星门', 'gate', '#8fd3ff'], altar: ['共鸣祭坛', 'array', '#e6bd63'], rift: ['秘境裂门', 'eye', '#c79bff'], boss: ['界主巢穴', 'skull', '#ff7a5e'], npc: ['灵师', 'talk', '#ffe2a0'], chest: ['宝箱', 'chest', '#e6bd63'], lock: ['元素机关', 'lock', '#9fe0c4'], ruin: ['遗迹', 'flag', '#c9d3bf'], raider: ['夺宝者营地', 'sword', '#ff8f78'],
+  spawn: ['初临之地', 'home', '#f3ead3'], way: ['传送石', 'way', '#ffdc20'], gate: ['星门', 'gate', '#8fd3ff'], altar: ['共鸣祭坛', 'array', '#e6bd63'], rift: ['秘境裂门', 'eye', '#c79bff'], boss: ['界主巢穴', 'skull', '#ff7a5e'], npc: ['灵师', 'talk', '#ffe2a0'], chest: ['宝箱', 'chest', '#e6bd63'], lock: ['元素机关', 'lock', '#9fe0c4'], ruin: ['遗迹', 'flag', '#c9d3bf'], raider: ['夺宝者营地', 'sword', '#ff8f78'],
 };
 const REALM_HIDE = new Set(['spawn', 'container', 'guardian', 'ruin', 'raider', 'camp', 'extract']);
 export function placesOf(w: WorldInfo): Place[] {
@@ -95,13 +100,21 @@ export function placesOf(w: WorldInfo): Place[] {
   for (const p of w.terrain.pois) {
     const l = LOOK[p.kind]; if (!l || (realm && REALM_HIDE.has(p.kind))) continue; let [name, icon, color] = l, note: string | undefined;
     if (p.kind === 'npc') { const d = getNpc(p.id ?? ''); if (!d) continue; name = d.name; note = d.title; if (d.shop) icon = 'shop'; }
-    if (p.kind === 'boss') { const d = getSpecies(p.id ?? ''); if (d) { name = d.name; note = '界主巢穴'; } } if (p.kind === 'lock') { const d = getNode(p.id ?? ''); if (d) { name = d.name; note = '元素机关'; } } if (p.kind === 'chest') name = getContainer(p.id ?? '')?.name ?? name;
+    if (p.kind === 'boss') { const d = getSpecies(p.id ?? ''); if (d) { name = d.name; note = '界主巢穴'; } } if (p.kind === 'lock') { const d = getNode(p.id ?? ''); if (d) { name = d.name; note = '元素机关'; } } if (p.kind === 'chest') name = getContainer(p.id ?? '')?.name ?? name; if (p.kind === 'way') { name = String(p.data?.name ?? name); note = '传送石'; }
     out.push({ kind: p.kind, x: p.x, z: p.z, id: p.id, name, note, icon, color });
   }
   return out;
 }
-/** 是否已在地图上显现：初始点、星门常显；其余须到访附近 */
-export const placeKnown = (f: Fog, p: Place) => p.kind === 'spawn' || p.kind === 'gate' || seen(f, p.x, p.z);
+/** 按点亮与否给传送石换样子：没亮的是一枚暗着的问号 */
+export const withWays = (l: Place[], w: WorldInfo, ways: { world: string; lit: string[] }): Place[] => l.map(p => p.kind !== 'way' || (ways.world === w.key && ways.lit.includes(p.id!)) ? p : { ...p, name: '没亮的传送石', note: '走到跟前就会亮', icon: 'ask', color: '#8f9fae', dark: true });
+/** 是否已在地图上显现：初始点、星门、亮着的传送石常显；其余须到访附近 */
+export const placeKnown = (f: Fog, p: Place) => p.kind === 'spawn' || p.kind === 'gate' || (p.kind === 'way' && !p.dark) || seen(f, p.x, p.z);
+/** 探明几成：只算脚踩得到的格子，云海不算 */
+let landKey = '', landBits: Uint8Array = new Uint8Array(0);
+export function seenShare(w: WorldInfo, f: Fog): number {
+  if (landKey !== w.key) { landKey = w.key; landBits = new Uint8Array(f.n * f.n); const T = w.terrain, v = T.void ?? -1e9; for (let j = 0; j < f.n; j++) for (let i = 0; i < f.n; i++) { let on = 0; for (let k = 0; k < 9 && !on; k++) if (T.height((i + (k % 3) * 0.4 + 0.1) * CELL - f.half, (j + Math.floor(k / 3) * 0.4 + 0.1) * CELL - f.half) > v) on = 1; landBits[j * f.n + i] = on; } }
+  let n = 0, m = 0; for (let i = 0; i < landBits.length; i++) if (landBits[i]) { m++; n += f.bits[i]; } return m ? n / m : 0;
+}
 
 // ───── 任务目标定位 ─────
 export interface Target { x: number; z: number; quest: string; label: string; main: boolean }

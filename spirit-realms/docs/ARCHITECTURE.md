@@ -26,7 +26,7 @@ tests/        vitest；helpers.boot(n) 可直接跑一局无界面游戏
 | systems/beasts, ai, spawn, raiders | 灵兽个体、灵阵装配、随行、野生 AI、Boss、捕捉、掠夺者 AI | loadout preset beast command | newInst giveBeast spawnBeast spawnRaider tryCapture refreshCompanions addBeastXp addMastery unitDied slotUnlocked |
 | systems/player, items, gather, quests, misc | 移动校验、生存、经验、死亡复活、背包、掉落、箱子、手工制作、商店、资源点、任务、NPC 对话、科技、图鉴悟性、聊天、队伍、作弊命令 | move inv hot useItem tool chest craft talk quest tech shop respawn reviveAlly chat emote ping3d tutorial cheat | give take count spawnDrop addXp addJade spawnNode regrowNodes toast connOf respawn downPlayer |
 | systems/build, farm, facility, ranch | 建造、种田、灵枢柱/纹柱/工坊队列/供电、牧场繁育 | build demolish station breed hatch | enqueueCraft sowArea facilityBoost |
-| shared/worldgen.ts, data/worlds.ts, data/nodes.ts, systems/worlds, realm | 地形、八界、天气、星门/祭坛/解锁、POI 布置、秘境搜打撤 | travel offer attune realm safe | travel unlockWorld openChest setWeather reveal realmPlayerDied rollLoot |
+| shared/worldgen.ts, shared/worldgen/*, sim/reseat.ts, systems/home/salvage.ts, data/worlds.ts, data/nodes.ts, systems/worlds, realm | 地形（浮岛见 WORLDGEN 1.1）、老存档搬上浮岛、八界、天气、星门/祭坛/解锁、POI 布置、秘境搜打撤 | travel way offer attune realm safe | travel unlockWorld openChest setWeather reveal realmPlayerDied rollLoot |
 | data/items, recipes, buildings, crops, tech, quests | 内容 | — | — |
 | data/species/a..d | 灵兽内容 | — | — |
 
@@ -34,7 +34,7 @@ tests/        vitest；helpers.boot(n) 可直接跑一局无界面游戏
 
 ## 关键流程约定
 - **战斗 op 命中非战斗实体**：引擎对 op 覆盖范围内的 node/plot/bld/drop/chest 调 `svc.worldHit(w, src, e, fx, ctx)`，并对地面调一次 `svc.groundFx`。只有玩家方（player/随行/其召唤物）与设施的技能产生生活作用；野兽不砍树。玩家普攻（`ctx.idle`，连同它引出的召唤物与追加）不带砍凿割翻四样，见 `combat/life.ts` 的 `calmFx`；挥工具走 `progress/use.ts` 的 `swing`，不经战斗引擎，打中资源后由 `svc.toolStruck` 引出幻技挂在身上的追加。
-- **死亡**：引擎在 hp<=0 时调 `svc.unitDied(w, u, killer)`（beasts 系统实现；玩家转 `svc.downPlayer`，掠夺者/野兽掉落 loot、发 bus 'kill'）。玩家 hp<=0：若有 rebirth 状态由引擎先处理；否则倒地 `p.downed=20`(单人且无队友在线 → 3 秒)，归零后主世界 `svc.respawn`，秘境 `svc.realmPlayerDied`。
+- **死亡**：引擎在 hp<=0 时调 `svc.unitDied(w, u, killer)`（beasts 系统实现；玩家转 `svc.downPlayer`，掠夺者/野兽掉落 loot、发 bus 'kill'）。玩家 hp<=0：若有 rebirth 状态由引擎先处理；否则倒地 `p.downed=20`(单人且无队友在线 → 3 秒)，归零后主世界 `svc.respawn`，秘境 `svc.realmPlayerDied`。跌出岛外由 `progress/move.ts` 看着，往下掉满 `PLUNGE` 秒（或先到虚空线）就交给 `death.ts` 的 `plunge`：带 `p.fell` 的死亡，队友救不了，歇一口气便 `svc.respawn`。
 - **捕捉**：useItem(throw) → 投掷 0.4s 后命中 → fx capture throw/shake×n/ok|fail。契符在途、摇动与刚挣脱的 0.8 秒里目标打不死（`ai.mercy`，伤害结算收手）。客户端一键收服：判断在 `client/input/snare.ts`（纯函数，阈值都在 `SNARE`），取数与投掷在 `input/catcher.ts`，结果发布为 `ctl.hud.snare`，触屏按键 `ui/hud/snare.tsx`、键鼠提示 `render/ents/labels.ts` 只读它。hp 越低、睡眠/泡牢/冻结越容易；tame(投喂)达到 100 可直接「结缘」无需契符。Boss 被击败后不消失，进入 60 秒「臣服」状态(mood 'sleep'，hp 1)，可用契符结契，base 概率按 capture.base；失败可再试直到超时；并必掉界核（首次）与宝箱。
 - **随行**：f1/f2 在非秘境与秘境均可出战；被击倒 30 秒后重生；`command` 模式 gather 时会自动用其 work 对应方式采集附近资源点。
 - **驻守**：`station` 命令把灵兽从囊中放进柱/牧场：inst.at='bld:<存档内建筑 uid>'，灵兽仍在 save.beasts 中；上阵中的灵兽不能驻守。建筑实体 `core={inst,owner}`；牧场可多只，存 data._beasts。BldEnt 的稳定 id 用 `data.uid`(字符串，建造时生成)，实体 id 每次启动会变。

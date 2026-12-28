@@ -7,7 +7,7 @@ import { Ico, icoPath } from '../icons';
 import { touch, marks, waypoint } from '../local';
 import { MARK } from './center';
 import { guideAim } from './guide';
-import { explore, fogOf, mapFrom, mapImg, placeKnown, placesOf, questTargets, trackedQuest, type Place, type Target } from './mapdata';
+import { explore, fogOf, mapFrom, mapImg, placeKnown, placesOf, questTargets, trackedQuest, withWays, type Place, type Target } from './mapdata';
 
 export const WEATHER_NAME: Record<WeatherId, string> = { clear: '晴', rain: '雨', storm: '雷雨', snow: '雪', blizzard: '暴雪', sand: '沙暴', ash: '灰烬', fog: '雾', wind: '大风', aurora: '极光', spiritrain: '灵雨' };
 const HOURS = '子丑寅卯辰巳午未申酉戌亥';
@@ -22,7 +22,7 @@ export function badge(c: CanvasRenderingContext2D, x: number, y: number, r: numb
   c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fillStyle = '#17153b'; c.fill(); c.lineWidth = r * 0.16; c.strokeStyle = color; c.stroke(); const k = r * 1.2 / 24; c.save(); c.translate(x - 12 * k, y - 12 * k); c.scale(k, k); c.strokeStyle = color; c.lineWidth = 2.2; c.lineCap = c.lineJoin = 'round'; c.stroke(P2(icon)); c.restore(); void ring;
 }
 export function arrow(c: CanvasRenderingContext2D, x: number, y: number, rot: number, r: number, fill: string) { c.save(); c.translate(x, y); c.rotate(Math.PI - rot); c.beginPath(); c.moveTo(0, -r); c.lineTo(r * 0.68, r * 0.78); c.lineTo(0, r * 0.38); c.lineTo(-r * 0.68, r * 0.78); c.closePath(); c.fillStyle = fill; c.fill(); c.lineWidth = r * 0.2; c.strokeStyle = 'white'; c.stroke(); c.restore(); }
-let cacheKey = '', cachePlaces: Place[] = []; const places = (app: App) => { const w = app.store.info!; if (cacheKey !== w.key) { cacheKey = w.key; cachePlaces = placesOf(w); } return cachePlaces; };
+let cacheKey: unknown = '', cacheLit: unknown, cachePlaces: Place[] = []; const places = (app: App) => { const w = app.store.info!, l = app.store.ways.value; if (cacheKey !== w.key || cacheLit !== l) { cacheKey = w.key; cacheLit = l; cachePlaces = withWays(placesOf(w), w, l); } return cachePlaces; };
 
 /** 小地图是圆角方形（与 hud.css 的 .mini 一致：左下角 11%，其余 36%）：从中心朝 (dx,dy) 走到边缘的距离 */
 export const rim = (dx: number, dy: number, R: number) => {
@@ -37,7 +37,7 @@ export function Minimap({ app }: { app: App }) {
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw); if (now - last < 80) return; last = now; const w = s.info, m = mapImg(w); if (!w || !m || document.hidden) return; const me = s.me; if (n++ % 6 === 0) { explore(w, me.x, me.z); tg = questTargets(s, w); }
       const R = S / 2, Z = (small ? 1.05 : 2.35) * (isRealm(w.def.id) ? 1.25 : 1), cx = S / 2, cy = S / 2, X = (x: number) => cx + (x - me.x) * Z, Y = (z: number) => cy + (z - me.z) * Z;
-      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, S, S); c.save(); c.lineJoin = 'round'; c.beginPath(); c.rect(0, 0, S, S); c.fillStyle = w.def.terrain.void !== undefined ? '#8fb3bd' : '#16302f'; c.fill(); c.clip();
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, S, S); c.save(); c.lineJoin = 'round'; c.beginPath(); c.rect(0, 0, S, S); c.fillStyle = w.def.terrain.void !== undefined ? '#c5edff' : '#16302f'; c.fill(); c.clip();
       const src = R / Z, sx = (me.x - src + m.half) * m.scale, sy = (me.z - src + m.half) * m.scale, sw = src * 2 * m.scale; c.imageSmoothingEnabled = true; c.drawImage(m.cv, sx, sy, sw, sw, cx - R, cy - R, R * 2, R * 2);
       const rm = s.realm.value; if (rm) { c.beginPath(); c.rect(0, 0, S, S); c.arc(X(rm.cx), Y(rm.cz), rm.r * Z, 0, 6.2832, true); c.fillStyle = 'rgba(150,70,190,.42)'; c.fill('evenodd'); c.beginPath(); c.arc(X(rm.cx), Y(rm.cz), rm.r * Z, 0, 6.2832); c.strokeStyle = '#e4b8ff'; c.lineWidth = 1.6; c.stroke(); }
       const f = fogOf(w), pr = small ? 5 : 8; for (const p of places(app)) { const x = X(p.x), y = Y(p.z); if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) < R + 4 && placeKnown(f, p)) badge(c, x, y, pr, p.icon, p.color); }

@@ -21,6 +21,8 @@ function rest(w: World, x: number, y: number, z: number): [number, number, numbe
   if (t.void !== null && g <= t.void + 0.5) return null;
   return [q.x, t.water !== null && g < t.water ? t.water : g, q.z];
 }
+/** 掉进虚空的：送回主人（或最近玩家）上一处落脚地 */
+const ashoreOf = (w: World, x: number, z: number, keeper?: PlayerEnt): [number, number, number] | null => { const p = keeper ?? [...w.players.values()].sort((m, k) => Math.hypot(m.x - x, m.z - z) - Math.hypot(k.x - x, k.z - z))[0]; return p ? [p.safePos[0], p.safePos[1], p.safePos[2]] : null; };
 export function spawnDrop(w: World, x: number, y: number, z: number, s: ItemStack, owner?: string, from?: string): DropEnt | null {
   const n = Math.floor(s?.n ?? 0); if (!(n > 0) || !Number.isFinite(x + z)) return null; if (!Number.isFinite(y)) y = w.terrain.height(x, z);
   const keeper = owner ? [...w.players.values()].find(p => p.pid === owner) : undefined;
@@ -28,8 +30,7 @@ export function spawnDrop(w: World, x: number, y: number, z: number, s: ItemStac
   let same: DropEnt | undefined; if (!from) w.each(x, z, 1.8, e => { if (!same && e.kind === 'drop' && !e.magnet && !e.from && e.owner === owner && sameStack(e.stack, s.id, s.q) && Math.abs(e.y - y) < 3) same = e; });
   if (same) { same.stack.n += n; same.expire = lifeOf(w, s.id); same.ownUntil = w.time + OWN_TIME; w.touch(same); return same; }
   const a = w.rng.next() * Math.PI * 2, r = 0.3 + w.rng.next() * 0.8; let at = rest(w, x + Math.sin(a) * r, y, z + Math.cos(a) * r) ?? rest(w, x, y, z);
-  // 掉进虚空：送回主人（或最近玩家）的落脚点
-  if (!at) { const p = keeper ?? [...w.players.values()].sort((m, k) => Math.hypot(m.x - x, m.z - z) - Math.hypot(k.x - x, k.z - z))[0]; at = p ? [p.safePos[0], p.safePos[1], p.safePos[2]] : null; } if (!at) return null;
+  at ??= ashoreOf(w, x, z, keeper); if (!at) return null;
   const set = setOf(w); if (set.size >= MAX_DROPS) for (const old of set) if (!precious(old.stack.id)) { set.delete(old); w.remove(old); break; }
   const d = w.add<DropEnt>({ kind: 'drop', x: at[0], y: at[1], z: at[2], rot: 0, radius: 0.3, height: 0.3, stack: s.q ? { id: s.id, n, q: s.q } : { id: s.id, n }, owner, ownUntil: w.time + OWN_TIME, vx: 0, vz: 0, expire: lifeOf(w, s.id) });
   if (from) d.from = from; set.add(d); return d;
@@ -55,7 +56,7 @@ export function tickDrops(w: World, dt: number) {
     if (d.from && scan) { const o = [...w.players.values()].find(p => p.pid === d.from); if (!o || Math.hypot(o.x - d.x, o.z - d.z) > 3.5) { if (d.magnet === undefined) d.from = '·'; } }
     if (d.magnet === undefined) continue;
     const t = w.unit(d.magnet), dx = t ? t.x - d.x : 0, dz = t ? t.z - d.z : 0, dist = Math.hypot(dx, dz);
-    if (!t || t.hp <= 0 || dist > LEASH || (t.kind === 'player' && !fits(t, d.stack.id, d.stack.q))) { d.magnet = undefined; const at = rest(w, d.x, d.y, d.z); if (at) [d.x, d.y, d.z] = at; w.reindex(d); w.touch(d); continue; }
+    if (!t || t.hp <= 0 || dist > LEASH || (t.kind === 'player' && !fits(t, d.stack.id, d.stack.q))) { d.magnet = undefined; const at = rest(w, d.x, d.y, d.z) ?? ashoreOf(w, d.x, d.z, t?.kind === 'player' ? t : undefined); if (at) [d.x, d.y, d.z] = at; w.reindex(d); w.touch(d); continue; }
     if (dist < 0.9) { if (t.kind === 'player') collect(w, t, d); else { d.magnet = undefined; w.touch(d); } continue; }
     const k = Math.min(1, FLY * dt / dist); d.x += dx * k; d.z += dz * k; d.y += (t.y + 0.8 - d.y) * k; w.reindex(d); if (w.game.tickN % 2 === 0) w.touch(d);
   }

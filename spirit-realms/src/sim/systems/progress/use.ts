@@ -45,8 +45,8 @@ onItemUse('recall', (w, p) => {
   w.fx({ f: 'magic', s: 'portal', x: p.x, y: p.y + 1, z: p.z, el: 'wind' }); goHome(p); svc.refreshCompanions(p); return true;
 });
 onItemUse('revive', (w, p) => {
-  if (p.downed !== undefined) { svc.raise(p, 0.5); svc.toast(p, '还魂丹化开，你重新站了起来', 'epic'); return true; }
-  let t: PlayerEnt | undefined, d = 6; for (const o of w.players.values()) { const k = Math.hypot(o.x - p.x, o.z - p.z); if (o !== p && o.downed !== undefined && k < d) { t = o; d = k; } }
+  if (p.fell) return false; if (p.downed !== undefined) { svc.raise(p, 0.5); svc.toast(p, '还魂丹化开，你重新站了起来', 'epic'); return true; }
+  let t: PlayerEnt | undefined, d = 6; for (const o of w.players.values()) { const k = Math.hypot(o.x - p.x, o.z - p.z); if (o !== p && o.downed !== undefined && !o.fell && k < d) { t = o; d = k; } }
   if (!t) { svc.toast(p, '附近没有倒地的同伴', 'info'); return false; } svc.raise(t, 0.6); bump(p, 'rescues'); return true;
 });
 onItemUse('learn', (w, p, d) => {

@@ -9,7 +9,7 @@ import type { Element } from '../../../shared/types';
 import { nodeProp } from './props/node';
 import { bldProp } from './props/bld';
 import { plotProp } from './props/farm';
-import { chestProp, dropProp, extractProp, graveProp, platProp, portalProp, wallProp } from './props/misc';
+import { chestProp, dropProp, extractProp, graveProp, platProp, portalProp, wallProp, wayProp } from './props/misc';
 
 export { bindProps, view, groundY } from './props/batch';
 export { env } from './props/core';
@@ -19,7 +19,7 @@ export const createProp: CreateProp = v => { const p = make(v); p.root.position.
 function make(v: EntView): PropApi {
   switch (v.k) {
     case 'node': return nodeProp(v); case 'bld': return bldProp(v); case 'plot': return plotProp(v); case 'chest': return chestProp(v); case 'drop': return dropProp(v);
-    case 'portal': return portalProp(v); case 'platform': return platProp(v); case 'wall': return wallProp(v); case 'extract': return extractProp(v); case 'grave': return graveProp(v);
+    case 'portal': return portalProp(v); case 'platform': return platProp(v); case 'wall': return wallProp(v); case 'extract': return v.def === 'way' ? wayProp(v) : extractProp(v); case 'grave': return graveProp(v);
     default: return { root: new THREE.Object3D(), height: 1, dispose() {} };
   }
 }

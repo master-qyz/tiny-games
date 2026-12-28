@@ -128,7 +128,7 @@
 .hud .rt{background:var(--sun)}.hud .rt b{font:900 1.45em/1 var(--digits)}.hud .hurry,.hud .pvp,.hud .mut{color:var(--verm)}.hud .mut.good{color:var(--jade)}
 .hud .outside{position:absolute;top:calc(100% + 8px);left:50%;translate:-50%;white-space:nowrap;background:var(--coral);color:white}.hud .realm:has(.outside){margin-bottom:2.4em}
 .hud .exits{font-size:18px;display:grid;justify-items:end;gap:.5em}.hud .val.full,.hud .ex.closed{color:var(--coral2)}.hud .ex em,.hud .ally i{font:900 1em var(--digits)}
-.hud-layout .leaving{position:absolute;bottom:12%;left:50%;translate:-50%;width:15em;text-align:center}.hud .lobby span{margin-left:1em}
+/* 引导条：一直摆着等它走完的字，垫深底 */.hud-layout .leaving{position:absolute;bottom:12%;left:50%;translate:-50%;width:15em;padding:.5em .9em;display:grid;gap:.35em;text-align:center;color:white;background:var(--glass);box-shadow:var(--rim);border-radius:var(--rad);z-index:4}.hud .lobby span{margin-left:1em}
 .hud .edge{box-shadow:inset 0 0 0 .45vmin var(--c),inset 0 0 5vmin var(--c)}.edge.hurt{--c:var(--coral)}.edge.mist{--c:var(--grape)}.edge.ulte{--c:var(--sun)}
 .hud .buffs,.hud .ally,.hud .loot{display:flex;align-items:center;gap:.45em}
 .hud .buffs{flex-wrap:wrap}.hud .buff{position:relative;width:1.55em;height:1.55em;margin-bottom:.55em}

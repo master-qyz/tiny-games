@@ -13,7 +13,7 @@ const r1 = (v: number) => Math.round(v * 10) / 10;
 // 只有入队、换装才带外观，避免每秒重发整套部件。
 function party(g: Game, looks = false) {
   const on = [...g.players.values()].filter(p => p.conn);
-  for (const v of on) g.send(v, { m: 'party', p: on.map(p => { const hide = !!p.realm && p !== v && p.realm.squad !== v.realm?.squad; return { id: p.id, look: looks ? p.save.look : undefined, pid: p.pid, name: p.name, lv: p.save.lv, hp: Math.round(Math.max(0, Math.min(1, p.hp / p.stats.maxHp)) * 100) / 100, world: hide ? 'realm' : p.save.world, x: hide ? 0 : r1(p.x), z: hide ? 0 : r1(p.z), downed: p.downed !== undefined || undefined }; }) });
+  for (const v of on) g.send(v, { m: 'party', p: on.map(p => { const hide = !!p.realm && p !== v && p.realm.squad !== v.realm?.squad; return { id: p.id, look: looks ? p.save.look : undefined, pid: p.pid, name: p.name, lv: p.save.lv, hp: Math.round(Math.max(0, Math.min(1, p.hp / p.stats.maxHp)) * 100) / 100, world: hide ? 'realm' : p.save.world, x: hide ? 0 : r1(p.x), z: hide ? 0 : r1(p.z), downed: (p.downed !== undefined && !p.fell) || undefined }; }) });
 }
 const last = new WeakMap<Game, number>();
 export const miscSystem: System = {

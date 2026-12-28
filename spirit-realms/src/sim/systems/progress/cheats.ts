@@ -43,7 +43,7 @@ export const CHEATS: Record<string, [help: string, fn: Fn]> = {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return '地标：' + [...new Set(w.terrain.pois.map(q => q.kind))].join(' '); place(w, p, x, z);
   }],
   god: ['开关无敌', p => { const v = priv(p); v.god = !v.god; return v.god ? '无敌已开启' : '无敌已关闭'; }],
-  heal: ['回满状态', p => { p.downed = undefined; p.hp = p.stats.maxHp; p.sp = playerBase(p.save.lv).sp * (1 + (p.stats.mods.sp ?? 0)); p.stamina = 100; p.ult = 100; p.cds = {}; p.save.hunger = 100; }],
+  heal: ['回满状态', p => { p.downed = p.fell = undefined; p.hp = p.stats.maxHp; p.sp = playerBase(p.save.lv).sp * (1 + (p.stats.mods.sp ?? 0)); p.stamina = 100; p.ult = 100; p.cds = {}; p.save.hunger = 100; }],
   hunger: ['<0-100>', (p, a) => { p.save.hunger = clamp(a.n(0, 10), 0, 100); }],
   kill: ['[半径]：击杀周围敌人；/kill me 自尽', (p, a, w) => { if (a.s[0] === 'me') { svc.hurt(w, p, p.stats.maxHp * 10, { trueDmg: true, silent: true }); return; } let n = 0; for (const u of [...w.units.values()]) if (u !== p && u.hp > 0 && Math.hypot(u.x - p.x, u.z - p.z) < a.n(0, 20) && svc.hostile(p, u)) { svc.hurt(w, u, u.stats.maxHp * 100, { src: p, trueDmg: true }); n++; } return `击杀 ${n}`; }],
   quest: ['<任务>：接取并完成；/quest skip 跳过当前主线', (p, a) => {

@@ -26,6 +26,8 @@ function enterable(w: World, u: Npc, c: Caps, x: number, z: number): boolean {
   if (!c.aqua && w.isWater(x, z) && g < w.terrain.water! - 0.3) return w.isWater(u.x, u.z);
   const dist = Math.hypot(x - u.x, z - u.z); return g - u.y <= 0.6 + dist * 1.3;
 }
+/** 陆行单位踏到这里就掉下去了（桥、平台上不算） */
+const sheer = (w: World, u: Npc, x: number, z: number) => w.isVoid(x, z) && w.ground(x, z, u.y) <= w.terrain.void! + 0.1;
 const bodyR = (u: Npc) => clamp(u.radius, 0.3, 0.9);
 
 /** 推进一步。(hx,hz) 为期望方向单位向量，face 覆盖朝向 */
@@ -39,10 +41,14 @@ export function drive(w: World, u: Npc, dt: number, hx: number, hz: number, spee
   const sp = moving ? speed * clamp(1 + (u.stats.mods.move ?? 0), 0.15, 2.5) : 0;
   let nx = u.x + (hx * sp + b.sx) * dt, nz = u.z + (hz * sp + b.sz) * dt;
   if (!enterable(w, u, c, nx, nz)) { if (enterable(w, u, c, nx, u.z)) nz = u.z; else if (enterable(w, u, c, u.x, nz)) nx = u.x; else { nx = u.x; nz = u.z; } }
-  if (ext) { nx += u.vx * dt; nz += u.vz * dt; const k = Math.exp(-(u.vy !== 0 ? 1.2 : 7) * dt); u.vx *= k; u.vz *= k; if (Math.abs(u.vx) + Math.abs(u.vz) < 0.05) u.vx = u.vz = 0; }
+  if (ext) {
+    // 外力（击退、牵引、击飞）推不出岛缘：先试着沿岸滑，再不行就停在边上
+    if (!c.fly && !sheer(w, u, u.x, u.z) && sheer(w, u, nx + u.vx * dt, nz + u.vz * dt)) { if (!sheer(w, u, nx + u.vx * dt, nz)) u.vz = 0; else { u.vx = 0; if (sheer(w, u, nx, nz + u.vz * dt)) u.vz = 0; } }
+    nx += u.vx * dt; nz += u.vz * dt; const k = Math.exp(-(u.vy !== 0 ? 1.2 : 7) * dt); u.vx *= k; u.vz *= k; if (Math.abs(u.vx) + Math.abs(u.vz) < 0.05) u.vx = u.vz = 0;
+  }
   if (nx !== u.x || nz !== u.z) {
     const lim = w.terrain.half - 1.5; nx = clamp(nx, -lim, lim); nz = clamp(nz, -lim, lim);
-    const o = pushOut(w.cols, nx, nz, u.y, bodyR(u), Math.min(u.height, 2.4)); u.x = o.x; u.z = o.z;
+    const o = pushOut(w.cols, nx, nz, u.y, bodyR(u), Math.min(u.height, 2.4)); if (c.fly || !o.hit || !sheer(w, u, o.x, o.z)) { u.x = o.x; u.z = o.z; }   // 也不会被墙挤下去
   }
   const g = floorY(w, u, c, u.x, u.z) + (lift ? 1.8 : 0);
   if (c.fly || lift) {
@@ -53,9 +59,10 @@ export function drive(w: World, u: Npc, dt: number, hx: number, hz: number, spee
   } else u.y = g;
   setAnim(u, !moving ? rest : c.fly ? 'fly' : w.isWater(u.x, u.z) && u.y < w.terrain.water! ? 'swim' : speed > 3 ? 'run' : 'walk');
 }
-/** 坠入虚空：随行回到主人身边，其余视为被最后攻击者击败 */
+/** 脚下的桥散了而坠入虚空：随行回到主人身边（主人也在半空就回他上一处落脚地），牲畜与没在交战的野兽回自己的地盘，其余视为被最后攻击者击败 */
 function fallen(w: World, u: Npc) {
-  const p = playerOf(w, u); if (p) { u.x = p.x; u.z = p.z; u.y = p.y; return; }
+  const p = playerOf(w, u); if (p) { [u.x, u.y, u.z] = w.isVoid(p.x, p.z) ? p.safePos : [p.x, p.y, p.z]; return; }
+  if (u.kind === 'beast' && (u.mode === 'ranch' || w.time - u.lastHurt > 10) && !w.isVoid(u.home.x, u.home.z)) { u.x = u.home.x; u.z = u.home.z; u.y = w.ground(u.x, u.z); return; }
   svc.hurt(w, u, u.stats.maxHp * 10, { src: w.unit(u.lastHurtBy) ?? null, trueDmg: true }); if (u.hp > 0) { u.hp = 0; svc.unitDied(w, u, w.unit(u.lastHurtBy) ?? null); }
 }
 function free(w: World, u: Npc, c: Caps, a: number, len: number): boolean {

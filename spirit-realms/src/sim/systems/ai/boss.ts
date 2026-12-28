@@ -63,7 +63,7 @@ export function tickBoss(w: World, u: BeastEnt, dt: number) {
       const perched = t.y - u.y - u.height > 3; b.perch = perched ? (b.perch ?? 0) + dt : 0;
       if (b.perch > 3.5) { b.perch = 0; u.anim = 'attack'; u.animLock = 0.8; w.fx({ f: 'sfx', s: 'roar', x: u.x, y: u.y, z: u.z }); svc.castOps(w, u, smite(d.element), svc.makeCtx(u, d.element, { key: 'ai', atk: u.stats.atk * u.atkMul, spi: u.stats.spi, target: t.id, ax: t.x, ay: t.y, az: t.z, rot: u.rot, ox: u.x, oy: u.y, oz: u.z })); }
       if (!fight(w, u, t, dt, rooted(u) ? 0 : spd, [1.2, 0.8, 0.45][u.phase - 1] ?? 1)) { // 够不到（站在高处卡位）：跃至目标身旁
-        b.stuck = 0; const a = Math.atan2(u.x - t.x, u.z - t.z), r = u.radius + 1.5; w.fx({ f: 'magic', s: 'portal', x: u.x, y: u.y, z: u.z, el: d.element }); u.x = t.x + Math.sin(a) * r; u.z = t.z + Math.cos(a) * r; u.y = w.ground(u.x, u.z, t.y + 0.5); w.fx({ f: 'magic', s: 'portal', x: u.x, y: u.y, z: u.z, el: d.element });
+        b.stuck = 0; let a = Math.atan2(u.x - t.x, u.z - t.z); const r = u.radius + 1.5; for (let i = 1; i < 12 && w.isVoid(t.x + Math.sin(a) * r, t.z + Math.cos(a) * r); i++) a += i * (i % 2 ? 0.55 : -0.55); if (w.isVoid(t.x + Math.sin(a) * r, t.z + Math.cos(a) * r)) return; w.fx({ f: 'magic', s: 'portal', x: u.x, y: u.y, z: u.z, el: d.element }); u.x = t.x + Math.sin(a) * r; u.z = t.z + Math.cos(a) * r; u.y = w.ground(u.x, u.z, t.y + 0.5); w.fx({ f: 'magic', s: 'portal', x: u.x, y: u.y, z: u.z, el: d.element });
       }
       return;
     }
@@ -108,7 +108,7 @@ export function bossDown(w: World, u: BeastEnt, killer: Unit | null): boolean {
 /** 界主宝箱：掉落按人数增厚，10 分钟后消失 */
 function chest(w: World, u: BeastEnt, ps: PlayerEnt[]) {
   const items = rollDrops(w, u, ps, 2.2), tal = ['talisman1', 'talisman2', 'talisman3', 'talisman4'][Math.min(3, Math.floor(u.lv / 15))]; if (getItem(tal)) items.push({ id: tal, n: 2 + ps.length }); if (getItem('realmkey')) items.push({ id: 'realmkey', n: 1 }); if (getItem('crystal')) items.push({ id: 'crystal', n: 6 + Math.round(u.lv * 0.4) }); if (w.rng.chance(0.35)) items.push({ id: 'seal:' + u.sp, n: 1 });
-  let x = u.x, z = u.z; for (let i = 0; i < 12; i++) { const a = u.rot + i * 0.9, r = u.radius + 2.5; x = u.x + Math.sin(a) * r; z = u.z + Math.cos(a) * r; if (!w.isWater(x, z) && !w.isVoid(x, z) && w.terrain.slope(x, z) < 0.6) break; }
+  let x = u.x, z = u.z; for (let i = 0; i < 12; i++) { const a = u.rot + i * 0.9, r = u.radius + 2.5; x = u.x + Math.sin(a) * r; z = u.z + Math.cos(a) * r; if (!w.isWater(x, z) && !w.isVoid(x, z) && w.terrain.slope(x, z) < 0.6) break; } if (w.isVoid(x, z)) { x = u.home.x; z = u.home.z; }   // 会飞的界主死在岛外：箱子落在领地正中
   w.add<ChestEnt>({ kind: 'chest', def: getContainer('chest_boss') ? 'chest_boss' : 'chest', x, y: w.ground(x, z), z, rot: u.rot, radius: 0.6, height: 0.9, opened: false, items, searched: 0, expire: w.time + BOSS.respawn });
 }
 /** 臣服窗口结束：化光离去 */

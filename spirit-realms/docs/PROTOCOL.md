@@ -7,7 +7,7 @@
 - 模拟 20 Hz。每 tick 每名玩家收到一批 `SMsg[]`，常见顺序 `self → ents → snap → fx`；其他消息按发生次序穿插。单机经 Worker，联机经 WebSocket(JSON)，内容完全一致。
 - 坐标单位米，角度弧度，rot=0 朝 +z，方向 = (sin rot, cos rot)。时间除注明外均为秒。
 - 命令先过 `src/sim/validate.ts` 的形状校验：字段类型不符、字符串超过 64 字（`chat`/`cheat` 为 200）整条丢弃且无回应。规则上被拒则回一条 `toast(kind:'bad')`。
-- 上限：同步半径 单位 95m、静态物 170m（离开再加 15m 才 `del`）；普通交互距离 4.5m + 实体半径 + 2.5m 容差，多数设施自身再按 4.5m 判定。
+- 上限：同步半径 单位 95m、静态物 170m（离开再加 15m 才 `del`；静物有变化当帧下发，走近了才看见的每半秒巡视一次，一下挪出 12m 如传送则当帧补）；普通交互距离 4.5m + 实体半径 + 2.5m 容差，多数设施自身再按 4.5m 判定。
 - `data` 中以 `_` 开头的键不会同步。
 
 ### 接入顺序
@@ -46,6 +46,7 @@
 | quest / talk | op(accept\|submit) id / id(实体) | |
 | shop | id op(buy\|sell) item n | id 为 NPC 或集市的**实体 id** |
 | offer / attune / travel | world | 须在星门 / 共鸣祭坛 / 星门旁；受击后 3 秒内不能传送 |
+| way | id（poi `way` 的 id） | 传往本界一块点亮的传送石：须站稳、脱战 5 秒、没倒地、不在秘境，离它 6 米外才受理。受理后 `Vitals.way` 有值，站定 2 秒到达；挪动 0.8 米以上、受击、出手都会中断 |
 | realm | op(enter\|abandon) realm? tier? pvp? squad? | 须在裂门 6m 内。abandon 在集结中为退出集结，在秘境中为**判负离场** |
 | safe | slot | 切换灵囊格保险，上限 `profile.safe` |
 | respawn / reviveAlly | — / id | 放弃等待救援 / 救起队友 |
@@ -73,6 +74,7 @@ id 为触发的实体 id。**同一界面会反复下发以刷新内容**：若�
 | seal | 使用灵纹印 | `{item:'seal:<species>'}`，**无 id** | 选定灵兽后 `beast{op:'seal',uid,arg:item}` |
 | gate | 星门 | `GateData {world, worlds:[{id,name,title,lv,unlocked,here,players,groups}]}`；`world`=天然构件；`groups` 任一组全 ok 即解锁，`CondView {t,text,ok,cur,max,items?}` | `offer` `travel`；献祭成功后重发 |
 | altar | 共鸣祭坛 | `AltarData {world, elements, worlds:[{id,name,text,element,have,count,unlocked}]}` | `attune`；成功后重发 |
+| map | 亮着的传送石 | `{way: id}`，在地图上点另一块亮着的石头 | `way` |
 | rift | 裂门、流浪裂隙 | `RiftData {world, keys, lv[5], realms[{id,name,title,desc,dur,exclusive,best}], stray?, lobby?}`；`stray`=免符钥且目的地固定 | `realm`；集结成员每秒收到一次刷新，`lobby.left` 为倒计时 |
 | search | 秘境容器 | `SearchData {def, items:(ItemStack\|null\|'?')[], left, total, lock?, state}`；`'?'`=未搜出；`left/total`=当前格；`state` searching/paused/done | act `search`（开始或继续）`take` arg=下标 `takeAll` `close`；每搜出一格就向所有查看者重发。移动超过 1.4m、受击、出招都会转为 paused |
 
@@ -94,7 +96,8 @@ NPC 不走 open，而是 `dialog {npc, lines, quests:{id,state:new|active|ready}
 | beast（随行/牧场） | 抚摸 | 任意 act 相同 |
 | beast（界主） | 仅提示 | — |
 | raider（挑战者） | 接受切磋 | 任意 act 相同 |
-| extract | 开始 8 秒撤离；供奉类未开启时改为供奉 | `extract` `tribute` `cancel` |
+| extract（`def:'way'`，传送石） | 亮着的打开地图；没亮的不理会，走近自己会亮 | — |
+| extract（撤离点） | 开始 8 秒撤离；供奉类未开启时改为供奉 | `extract` `tribute` `cancel` |
 | portal（流浪裂隙） | 打开 rift 界面；技能裂隙走近即传送，无需交互 | — |
 | 门 door | 开关 | 任意 act 相同 |
 | 床 bed | 首次设为归处；再次使用则就寝（仅夜间） | `sleep` |
@@ -127,12 +130,14 @@ NPC 不走 open，而是 `dialog {npc, lines, quests:{id,state:new|active|ready}
 - summon：`def`=外形 `sp? el owner look? gear?`，data `{form: totem|spirit|beast|clone|decoy…}`。
 - wall：`r`=长 `h`=高 `rot el def`。platform：`r`=半径 `def`=ice/cloud/vine/light/rock。
 - portal：技能裂隙 `def:'rift'` data `{rift:true, tx, ty, tz}`；流浪裂隙 `def:'stray'` data `{stray:true, realm, tier, left}`。
+- extract 且 `def:'way'`：主世界的传送石，`r`=1.5，data `{id, name, state: open 亮着|locked 没亮}`。位置以实体为准：老存档里旧图那两块若被屋舍田地压着，会挪开几步。
 - extract：`def`=open/timed/tribute，`r`=4，data `{name, state: open|locked|timed, note, prog 0..1}`，每秒刷新。
 
 ## 5. 其他消息
-- `snap.v`（Vitals）：`cd[key]=[剩余, 基础冷却]`，basic 与 dodge 的第二项为 0；`temp` 体感温度，10~32 为舒适区。
+- `snap.v`（Vitals）：`cd[key]=[剩余, 基础冷却]`，basic 与 dodge 的第二项为 0；`temp` 体感温度，10~32 为舒适区。`downed` 是倒地剩余秒数，同时带 `fell` 的是坠入云海：没人能救，`downed` 走完或发 `respawn` 就在床或星门醒来。`way {name,left,total}` 是传送石的引导进度。
 - `self`：只含变化的分区，按键覆盖。`loadout.slots`=已解锁槽位；`loadout.compiled` 为编译结果（技能、共鸣、羁绊、合体技）；`realm`=`RealmHud|null`，每秒至少一次。
 - `self.sheet`：角色界面用的此刻面板。`stats` 同 `loadout.stats`，但状态、料理、光环一变就更新（`loadout` 只在换阵时发）；`temp` 逐条列出临时加成 `TempGain{ k:'food'|'potion'|'buff'|'aura'|'status', n, s, lock? }`，状态的 `n` 是 StatusId，`lock` 表示被定住。只续时长不重发，剩余时间看 `snap.v.buffs`。
+- `self.ways {world, lit}`：所在世界亮着的传送石（poi id），全房间共享；进世界时与每次有新的点亮时下发。秘境里 `lit` 为空。
 - `self.profile.kit`：五件工具的阶位（axe/pick/sickle/hoe/can → 1~3），可缺，缺即未制作。
 - `RealmHud.squads` 顺序：己方、敌对玩家、夺宝者。`beasts` 与 `caught` 同序。`extracting` 仅引导期间存在。
 - `realmEnd`：结算。`lost` 为遗落物，`reason` 仅失败时有。断线期间判负的，会在上线时补发一次。

@@ -13,7 +13,7 @@ import { area, castOps, emit, nest, pointOf, r2, short } from './ops';
 import { lifeHit } from './life';
 import { eatProjs, freezeProjs } from './proj';
 import { dress, makeSummon, tauntFrom } from './summon';
-import { dash, place, push } from './motion';
+import { dash, firm, place, push } from './motion';
 
 interface A { w: World; c: Unit | null; op: SpecialOp; ctx: CastCtx; p: Pt; r: number; dur: number; pow: number; el: Element; foes: (r?: number) => Unit[]; allies: (r?: number) => Unit[] }
 type Fn = (a: A) => void | boolean;          // 返回 true 表示 ops 已由自身处理
@@ -103,7 +103,7 @@ const FN: Record<SpecialId, Fn> = {
   scan(a) { const p = player(a.c) ?? player(a.w.unit((a.c as BeastEnt | null)?.owner) ?? null); if (p) svc.reveal(a.w, p, a.r, a.dur); for (const u of a.foes(Math.min(a.r, 30))) { const s = getStatus(u, 'stealth'); if (s) s.left = 0; applyStatus(a.w, u, { id: 'mark', dur: a.dur }, a.c); } if (p) for (const e of lifes(a, Math.min(a.r, 20), e => e.kind === 'node' && e.def.kind === 'lock' && e.def.need.includes('reveal')).slice(0, 4)) lifeHit(a.w, a.c, e, { reveal: 4 }, a.ctx, 'light'); },
   sow(a) { const p = player(a.c) ?? player(a.w.unit((a.c as BeastEnt | null)?.owner) ?? null); if (p) svc.sowArea(a.w, p, a.p.x, a.p.z, a.r); },
   revive(a) {
-    const { w, c } = a; let n = 0; w.each(a.p.x, a.p.z, a.r, e => { if (e.kind !== 'player' || e.hp > 0 || e.downed === undefined || (c && !friendly(c, e))) return; svc.raise(e, clamp(a.pow, 0.05, 1)); n++; });
+    const { w, c } = a; let n = 0; w.each(a.p.x, a.p.z, a.r, e => { if (e.kind !== 'player' || e.hp > 0 || e.downed === undefined || e.fell || (c && !friendly(c, e))) return; svc.raise(e, clamp(a.pow, 0.05, 1)); n++; });
     if (!n && c) for (const u of a.allies()) heal(w, c, u, a.ctx.spi * 1.5 * a.pow);
   },
   sprout(a) { if (!a.op.arg || !playerSide(a.c, a.ctx)) return; let n = clamp(Math.round(a.op.count ?? 1), 1, 12); if (a.op.regrow) n -= svc.regrowNodes(a.w, a.p.x, a.p.z, a.r, n, ['tree', 'bush', 'herb']); const a0 = a.w.rng.next() * TAU; for (let i = 0; i < n; i++) { const an = a0 + i / n * TAU, q = n === 1 ? 0 : Math.max(1.2, a.r) * (0.6 + 0.4 * (i % 2)), x = a.p.x + Math.sin(an) * q, z = a.p.z + Math.cos(an) * q; if (!a.w.isVoid(x, z)) svc.spawnNode(a.w, a.op.arg, x, z, { temp: Math.max(5, a.dur), scale: 0.7 }); } },
@@ -126,7 +126,7 @@ const FN: Record<SpecialId, Fn> = {
   },
   swap(a) {
     const { w, c, ctx } = a; if (!live(a)) return; let t = w.unit(ctx.target); const max = a.op.range ?? 16; if (!t || t.hp <= 0 || t === c || hyp(t.x - a.c.x, t.z - a.c.z) > max + 2) t = around(w, a.p.x, a.p.y, a.p.z, Math.max(3, a.r), u => u !== c && (isFoe(c, ctx, u) || isAlly(c, ctx, u)))[0];
-    const me: Pt = { x: a.c.x, y: a.c.y, z: a.c.z }; if (t && !isBoss(t) && !(t.kind === 'summon' && t.form === 'totem')) { const o = { x: t.x, y: t.y, z: t.z }; place(w, t, me.x, me.y, me.z); place(w, a.c, o.x, o.y, o.z); if (isFoe(c, ctx, t)) applyStatus(w, t, { id: 'stun', dur: 0.6 }, c); }
+    const me: Pt = { x: a.c.x, y: a.c.y, z: a.c.z }; if (t && !isBoss(t) && !(t.kind === 'summon' && t.form === 'totem')) { const o = firm(w, me, { x: t.x, y: t.y, z: t.z }); place(w, t, me.x, me.y, me.z); place(w, a.c, o.x, o.y, o.z); if (isFoe(c, ctx, t)) applyStatus(w, t, { id: 'stun', dur: 0.6 }, c); }
     else { const f = floorAt(w, a.p.x, a.p.z, a.c.y + 6); if (Number.isFinite(f)) place(w, a.c, a.p.x, f, a.p.z); } if (a.op.ops) castOps(w, c, a.op.ops, nest(ctx, me)); return true;
   },
   absorb(a) {
@@ -144,7 +144,7 @@ export function endBurrow(w: World, c: Unit) { const s = uc(c), b = s.burrow; if
 export function tickRifts(w: World) {
   const st = cs(w); if (!st.rifts.length) return; st.rifts = st.rifts.filter(r => {
     const a = w.get<MiscEnt>(r.a), b = w.get<MiscEnt>(r.b); if (!a || !b || a.dead || b.dead) return false;
-    for (const [s, e] of [[a, b], [b, a]]) for (const u of around(w, s.x, s.y, s.z, s.r, u => u.team === r.team && !(u.kind === 'summon' && u.form === 'totem') && uc(u).riftAt <= w.time)) { if (hyp(u.x - s.x, u.z - s.z) > s.r) continue; uc(u).riftAt = w.time + 1.5; place(w, u, e.x, e.y, e.z); w.fx({ f: 'magic', s: 'portal', x: e.x, y: e.y, z: e.z, el: e.el }); }
+    for (const [s, e] of [[a, b], [b, a]]) for (const u of around(w, s.x, s.y, s.z, s.r, u => u.team === r.team && !(u.kind === 'summon' && u.form === 'totem') && uc(u).riftAt <= w.time)) { if (hyp(u.x - s.x, u.z - s.z) > s.r || !Number.isFinite(floorAt(w, e.x, e.z, e.y + 1))) continue; uc(u).riftAt = w.time + 1.5; place(w, u, e.x, e.y, e.z); w.fx({ f: 'magic', s: 'portal', x: e.x, y: e.y, z: e.z, el: e.el }); }
     return true;
   });
 }

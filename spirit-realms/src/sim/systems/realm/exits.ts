@@ -3,6 +3,7 @@ import type { MiscEnt, PlayerEnt } from '../../ents';
 import type { World } from '../../world';
 import { getItem } from '../../../shared/data';
 import { onInteract } from '../../registry';
+import { askWay } from '../worlds/ways';
 import { svc } from '../../services';
 import { alive } from '../progress/priv';
 import { bagDirty, precious } from '../progress/bag';
@@ -43,6 +44,7 @@ export function tribute(w: World, s: RealmState, p: PlayerEnt, e: Exit) {
   if (!sum) return svc.toast(p, '灵囊中没有可供奉的战利品（补给与保险格不计）', 'bad'); bagDirty(p, r.bag); svc.toast(p, `供奉了价值 ${sum} 灵玉的战利品`, 'good'); w.fx({ f: 'magic', s: 'upgrade', x: e.ent.x, y: e.ent.y + 1, z: e.ent.z, el: 'light' }); syncExits(w, s);
 }
 onInteract('extract', (w, p, m: MiscEnt, act) => {
+  if (m.def === 'way') return askWay(w, p, m);
   const s = rs(w), r = p.realm, e = s?.exits.find(x => x.ent === m); if (!s || !r || !e || !alive(p)) return;
   if (act === 'cancel') { r.extracting = undefined; return; } if (act === 'tribute' || (!act && e.id === 'tribute' && !isOpen(e))) return tribute(w, s, p, e); if (act && act !== 'extract') return;
   if (!isOpen(e)) return svc.toast(p, `「${e.name}」尚未开启：${m.data.note}`, 'bad'); if (r.extracting?.id === m.id) return; if (Math.hypot(p.x - m.x, p.z - m.z) > m.r) return svc.toast(p, '站进法阵之中才能撤离', 'bad');

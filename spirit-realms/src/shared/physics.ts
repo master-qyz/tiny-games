@@ -39,6 +39,14 @@ export function groundAt(t: Terrain, cs: ColliderSet, x: number, z: number, y: n
   cs.query(x, z, 0.1, c => { if ((c.t === 'circ' && !c.walk) || (c.t === 'box' && !c.walk)) return; if (!inside(c, x, z, 0.12)) return; const top = topAt(c, x, z); if (top <= y + step && top > g) g = top; });
   return g;
 }
+/** 岛缘截停：自 (x,z) 沿 (dx,dz) 被推开或冲出去时，落点在虚空就收在岸上。返回走得到的比例 0..1；gap=途中跨过了虚空而对岸接得住。
+ *  hop=自己的位移技，可以越过缺口落到对岸；否则（被击退、闪避）遇到第一处虚空就停。起点已在虚空上空时不管 */
+export function ashore(t: Terrain, cs: ColliderSet, x: number, z: number, y: number, dx: number, dz: number, hop = false): { k: number; gap: boolean } {
+  const len = Math.hypot(dx, dz), v = t.void; if (v === null || len < 1e-4) return FULL; const n = Math.ceil(len / 0.35), firm = (k: number) => { const g = groundAt(t, cs, x + dx * k, z + dz * k, y); return g > v && (k === 0 || !hop || (g < y + 1.2 && g > y - 12)); };
+  if (!firm(0)) return FULL; let last = 0, sea = -1; for (let i = 1; i <= n; i++) { if (firm(i / n)) last = i; else { if (sea < 0) sea = i; if (!hop) break; } }
+  if (sea < 0) return FULL; const gap = last > sea; return last === n ? { k: 1, gap } : { k: Math.max(0, last / n - BRINK / len), gap };
+}
+const FULL = { k: 1, gap: false }, BRINK = 0.35;
 /** 把圆柱体推出碰撞体；返回修正后的 xz 与是否碰撞 */
 export function pushOut(cs: ColliderSet, x: number, z: number, y: number, r: number, h: number, step = 0.55): { x: number; z: number; hit: boolean } {
   let hit = false;

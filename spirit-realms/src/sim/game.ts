@@ -16,6 +16,8 @@ import { World, type System } from './world';
 import { SYSTEMS } from './systems';
 import { interacts } from './registry';
 import { validCmd } from './validate';
+import { reseat, tenable } from './reseat';
+import { salvage } from './systems/home/salvage';
 import { repairSave } from './repair';
 
 type Handler<C extends Cmd['c']> = (p: PlayerEnt, cmd: Extract<Cmd, { c: C }>, w: World) => void;
@@ -51,6 +53,7 @@ export class Game {
       quests: p => ({ active: p.save.quests, done: p.save.questsDone }),
       codex: p => ({ species: p.save.codex, reactions: p.save.reactions, resonances: p.save.resonances }),
       progress: () => ({ tech: this.save.tech, worlds: this.save.worlds, offered: this.save.offered, bossKills: this.save.bossKills }),
+      ways: () => ({ world: '', lit: [] }),
       realm: p => p.realm?.hud ?? null,
     };
     this.on('interact', (p, c, w) => {
@@ -96,7 +99,7 @@ export class Game {
   world(k: string): World {
     let w = this.worlds.get(k);
     if (!w) {
-      w = new World(this, k, mustWorld(k), hashStr(k + this.save.seed)); this.worlds.set(k, w); this.boot(w);
+      w = new World(this, k, mustWorld(k), hashStr(k + this.save.seed)); this.worlds.set(k, w); reseat(w, this.save); this.boot(w); salvage(w);
       const off = this.save.worldState[`${k}:_left`] as number | undefined; if (off !== undefined) this.catchUp(w, this.save.played - off);
     }
     return w;
@@ -126,11 +129,11 @@ export class Game {
     this.send(p, { m: 'welcome', you: p.id, pid: s.pid, worldId: s.world, seed: this.save.seed, save: { name: this.save.name, id: this.save.id }, solo: this.opts.solo, tickRate: 20 });
     svc.recompile(p);
     const key = this.homeKey(cmd.pid), w = this.world(key);
-    const back = Number.isFinite(s.x) && s.x !== null && key === s.world, sp = w.terrain.pois.find(q => q.kind === 'spawn'), k = w.players.size, r = k ? 1.5 + k * 0.12 : 0;   // 新人绕出生点错开站，不叠在同伴身上
+    const was = Number.isFinite(s.x) && s.x !== null && key === s.world, back = was && tenable(w, s.x, s.z, s.y), sp = w.terrain.pois.find(q => q.kind === 'spawn'), k = w.players.size, r = k ? 1.5 + k * 0.12 : 0;   // 新人绕出生点错开站，不叠在同伴身上
     const at = back ? s : pushOut(w.cols, (sp?.x ?? 0) + Math.sin(k * 2.4) * r, (sp?.z ?? 0) + Math.cos(k * 2.4) * r, w.terrain.height(sp?.x ?? 0, sp?.z ?? 0), PLAYER.radius, PLAYER.height);
     this.enter(p, w, at.x, at.z, back && s.y ? Math.max(s.y, w.terrain.height(at.x, at.z)) : undefined);
     this.dirty(p, 'profile', 'bag', 'hot', 'beasts', 'presets', 'loadout', 'sheet', 'quests', 'codex', 'progress', 'realm');
-    this.bus.emit('join', { p }); return p;
+    this.bus.emit('join', { p }); if (was && !back) svc.toast(p, '上次停下的地方如今站不住人了，已送你回出生点', 'info'); return p;
   }
   private makePlayer(s: PlayerSave): PlayerEnt {
     const b = playerBase(s.lv), st = { maxHp: b.hp, atk: b.atk, def: b.def, spi: b.spi, mods: {} };
@@ -173,7 +176,7 @@ export class Game {
   guard(f: () => void) { try { f(); } catch (e) { this.fault ??= e; } }
   vitals(p: PlayerEnt): Vitals {
     const r = (v: number) => Math.round(v * 100) / 100, cd: Vitals['cd'] = {}; for (const k in p.cds) if (p.cds[k] > 0) cd[k as 'weapon'] = [r(p.cds[k]), r((p.compiled.skills as any)[k]?.cd ?? (k === 'combo' ? p.compiled.combo?.cd : 0) ?? 0)];
-    return { hp: Math.ceil(p.hp), maxHp: Math.ceil(p.stats.maxHp), sp: Math.floor(p.sp), maxSp: Math.round(playerBase(p.save.lv).sp * (1 + (p.stats.mods.sp ?? 0))), st: Math.floor(p.stamina), maxSt: Math.round(100 * (1 + (p.stats.mods.stamina ?? 0))), hunger: Math.round(p.save.hunger), temp: r((p as any).temp ?? 20), ult: Math.floor(p.ult), shield: Math.ceil(p.shield), rest: (p.anim === 'sleep' && !p.statuses.some(s => s.id === 'sleep')) || undefined, cd, buffs: [...p.statuses.map(s => [s.id, r(s.left), s.stack] as [string, number, number]), ...p.buffs.filter(b => b.left > 0).map(b => [b.name, r(b.left)] as [string, number]), ...p.save.buffs.map(b => [b.name, r(b.left)] as [string, number])], ultLeft: p.ultOn ? r(p.ultOn.left) : undefined, downed: p.downed === undefined ? undefined : r(p.downed), speed: r(1 + (p.stats.mods.move ?? 0)), feather: p.statuses.some(s => s.id === 'feather') || undefined };
+    return { hp: Math.ceil(p.hp), maxHp: Math.ceil(p.stats.maxHp), sp: Math.floor(p.sp), maxSp: Math.round(playerBase(p.save.lv).sp * (1 + (p.stats.mods.sp ?? 0))), st: Math.floor(p.stamina), maxSt: Math.round(100 * (1 + (p.stats.mods.stamina ?? 0))), hunger: Math.round(p.save.hunger), temp: r((p as any).temp ?? 20), ult: Math.floor(p.ult), shield: Math.ceil(p.shield), way: p.way && { name: p.way.name, left: r(p.way.left), total: p.way.total }, rest: (p.anim === 'sleep' && !p.statuses.some(s => s.id === 'sleep')) || undefined, cd, buffs: [...p.statuses.map(s => [s.id, r(s.left), s.stack] as [string, number, number]), ...p.buffs.filter(b => b.left > 0).map(b => [b.name, r(b.left)] as [string, number]), ...p.save.buffs.map(b => [b.name, r(b.left)] as [string, number])], ultLeft: p.ultOn ? r(p.ultOn.left) : undefined, downed: p.downed === undefined ? undefined : r(p.downed), fell: p.fell, speed: r(1 + (p.stats.mods.move ?? 0)), feather: p.statuses.some(s => s.id === 'feather') || undefined };
   }
   // ───── 存档 ─────
   storePlayer(p: PlayerEnt) { const s = p.save; s.hp = p.hp / p.stats.maxHp; if (!p.realm) { s.x = p.x; s.y = p.y; s.z = p.z; } }

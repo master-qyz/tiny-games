@@ -14,7 +14,7 @@ const strs = (v: unknown): string[] => Array.isArray(v) ? v.every(s => typeof s 
 const keep = (v: unknown, ok: (x: any) => boolean): any[] => Array.isArray(v) ? v.every(ok) ? v : v.filter(ok) : [];
 const nums = (v: unknown): Record<string, number> => { if (!isObj(v)) return {}; for (const k in v) if (!isNum(v[k])) delete v[k]; return v; };
 const stack = (s: unknown): s is ItemStack => isObj(s) && typeof s.id === 'string' && isNum(s.n) && s.n > 0 && s.n <= 1e6;
-/** 坐标：最大的地图边长不到六百。离谱的坐标会让按格子的查找走不到头 */
+/** 坐标：最大的地图边长 832。离谱的坐标会让按格子的查找走不到头 */
 const pos = (v: unknown): v is number => isNum(v) && Math.abs(v) <= 5000;
 const cut = <T>(l: T[], n: number): T[] => l.length > n ? l.slice(0, n) : l;
 
@@ -40,7 +40,7 @@ function player(s: Any, pid: string): PlayerSave {
   const ps: unknown[] = Array.isArray(s.presets) ? s.presets : s.presets = []; for (let i = 0; i < Math.max(3, ps.length); i++) if (!isObj(ps[i])) ps[i] = {}; if (!Number.isInteger(s.preset) || !ps[s.preset]) s.preset = 0;
   s.quests = keep(s.quests, q => isObj(q) && typeof q.id === 'string' && Array.isArray(q.prog)); s.questsDone = strs(s.questsDone); s.reactions = strs(s.reactions); s.resonances = strs(s.resonances);
   if (!isObj(s.codex)) s.codex = {}; for (const k in s.codex) { const c = s.codex[k]; if (!isObj(c)) delete s.codex[k]; else { c.seen = !!c.seen; c.caught = num(c.caught, 0); c.forms = strs(c.forms); } }
-  s.buffs = keep(s.buffs, b => isObj(b) && isNum(b.left)); s.stats = nums(s.stats); if (s.marks !== undefined) s.marks = nums(s.marks);
+  s.buffs = keep(s.buffs, b => isObj(b) && isNum(b.left)); s.stats = nums(s.stats); if (s.marks !== undefined) s.marks = nums(s.marks); if (s.owed !== undefined && !(s.owed = keep(s.owed, stack)).length) delete s.owed;
   if (s.kit !== undefined) { if (!isObj(s.kit)) s.kit = {}; for (const k in s.kit) { const t = TOOLS.find(x => x === k), v = Math.floor(num(s.kit[k], 0, 0, t ? topTier(t) : 0)); if (v) s.kit[k] = v; else delete s.kit[k]; } }
   stow(s as PlayerSave, s.bag); for (let i = 0; i < hot.length; i++) if (hot[i] && toolOf(hot[i] as string)) hot[i] = null;
   if (typeof s.world !== 'string') s.world = 'verdant'; if (![s.x, s.z].every(pos)) { s.x = NaN; s.z = 0; } if (!pos(s.y)) s.y = 0; if (s.bed !== undefined && !(Array.isArray(s.bed) && s.bed.length === 3 && s.bed.every(pos))) { delete s.bed; delete s.bedWorld; }

@@ -55,8 +55,9 @@ const tp = (w: World, p: PlayerEnt, x: number, z: number) => { p.x = x; p.z = z;
 function plain(e: Env): [World, number, number] {
   const w = e.w(), t = w.terrain; if (w.state.spawn) w.state.spawn.next = 1e9; for (const u of [...w.units.values()]) if (u.kind !== 'player') w.remove(u); w.weather = 'clear'; let best: [number, number] = [0, 0], bs = 1e9;
   for (let gx = -t.half + 40; gx < t.half - 40; gx += 12) for (let gz = -t.half + 40; gz < t.half - 40; gz += 12) {
-    const x = Math.round(gx / 2) * 2, z = Math.round(gz / 2) * 2; let s = 0; for (const o of t.pois) if (Math.hypot(o.x - x, o.z - z) < 45) s += 50; for (const o of t.solids) if (Math.hypot(o.x - x, o.z - z) < 30) s += 20;
-    for (let k = 0; k < 32; k++) { const r = 2 + (k % 4) * 6, a = k * 0.785, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r, b = t.biome(px, pz); s += t.slope(px, pz) * 4 + (w.isWater(px, pz) ? 5 : 0) + (['path', 'rock', 'water', 'crystal'].includes(b) ? 3 : 0); } if (s < bs) { bs = s; best = [x, z]; }
+    const x = Math.round(gx / 2) * 2, z = Math.round(gz / 2) * 2; let s = w.isVoid(x - 60, z) || w.isVoid(x - 30, z) ? 99 : 0;   // 有几处把玩家挪到西边六十米外
+    for (const o of t.pois) if (Math.hypot(o.x - x, o.z - z) < 45) s += 50; for (const o of t.solids) if (Math.hypot(o.x - x, o.z - z) < 30) s += 20;
+    for (let k = 0; k < 32; k++) { const r = 2 + (k % 4) * 6, a = k * 0.785, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r, b = t.biome(px, pz); s += t.slope(px, pz) * 4 + (w.isVoid(px, pz) ? 50 : w.isWater(px, pz) ? 5 : 0) + (['path', 'rock', 'water', 'crystal'].includes(b) ? 3 : 0); } if (s < bs) { bs = s; best = [x, z]; }
   }
   for (const n of [...w.ents.values()]) if ((n.kind === 'node' || n.kind === 'chest' || n.kind === 'drop' || n.kind === 'npc') && Math.hypot(n.x - best[0], n.z - best[1]) < 45) w.remove(n);
   if (w.state.gather) w.state.gather.gone?.clear?.(); for (const p of e.ps) tp(w, p, best[0], best[1] - 1); return [w, ...best];

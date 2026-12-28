@@ -42,7 +42,7 @@ async function tour(g, id, n) {
     if (mine < 3 || !dead) throw new Error('没真正打起来：' + (log.join('；') || '找不到野兽')); return log.join('；');
   }, '战斗');
   await step('界主开场与转阶段', async () => {
-    const [p] = await g.pois('boss'), t0 = Date.now(), all = id === 'verdant' || process.env.BOSS_FULL; await g.cheat('heal', `tp ${p.x + 30} ${p.z}`); await sleep(1500); const b = (await g.near({ sp: boss, r: 90 }))[0]; if (!b) throw new Error('界主不在');
+    const [p] = await g.pois('boss'), t0 = Date.now(), all = id === 'verdant' || process.env.BOSS_FULL; await g.cheat('heal', `tp ${p.x + 26} ${p.z}`); await sleep(1500); const b = (await g.near({ sp: boss, r: 90 }))[0]; if (!b) throw new Error('界主不在');
     await g.go(p.x, p.z, { r: 15, ms: 20000 }); if (!(await g.sawToast('睁开了双眼', 9000))) throw new Error('没有开场'); await g.shot(`${id}-6-boss`); let ph = 1, low = 0; const marks = [];
     const r = await g.fight(b.id, { ms: 100000, reach: 4.5, pitch: 0.12, keys: ['right', 'KeyE', 'KeyR', 'KeyQ', 'KeyZ', 'KeyV'], done: async (e, s) => { low = Math.max(low, 1 - s.hp / s.maxHp); if (s.hp < s.maxHp * 0.35) await g.cheat('heal'); const v = await g.ev(id => window.__app.store.ents.get(id)?.v.phase ?? 1, b.id); if (v > ph) { ph = v; marks.push(`${ph} 阶段 ${((Date.now() - t0) / 1000).toFixed(0)}s`); await g.shot(`${id}-7-phase${ph}`, { frames: 8 }); if (!all) return true; } return e.mood === 'sleep'; } });
     if (r === 'dead') throw new Error('倒下了'); if (ph < 2) throw new Error(`没打到第二阶段（${r}）`); if (all) { if (!(await g.sawToast('向你臣服', 3000))) throw new Error(`没打到臣服（${r}）`); await g.shot(`${id}-8-yield`); } return marks.join('，') + `，最多失血 ${(low * 100).toFixed(0)}%`;

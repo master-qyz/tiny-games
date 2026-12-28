@@ -1,4 +1,7 @@
-/** 地形网格：64m 分块 + 共享顶点的 4 级 LOD + 裙边；虚空世界改用行进方格求岛缘，并生成悬空岩底。 */
+/**
+ * 地形网格：64m 细块 + 共享顶点的 4 级 LOD + 裙边，远处换成 128m 一片的粗片（8m 一格）。浮岛的岛缘切在有向距离场的零线上，远近各级同一条断口；
+ * 岛缘以下的岩壁、岛底在 isle.ts。细块只在走近时才建、走远即拆，扩岛之后显存与每帧三角数都不随图面增长。
+ */
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../../../shared/math';
 import type { WorldTheme } from '../../../shared/types';
@@ -7,7 +10,7 @@ import { BI, BIOMES, type Field } from './field';
 import { groundTexture } from './paint';
 import { CLOUD_GLSL, NOISE_GLSL, type Uni, col, enc, hook, sampleNoise, retire } from './shared';
 
-const CS = 64, V = CS + 1, LODS = [1, 2, 4, 8], DIST = { low: [14, 60, 130], mid: [44, 110, 210], high: [110, 200, 320] };
+const CS = 64, V = CS + 1, LODS = [1, 2, 4, 8], DIST = { low: [14, 60, 110], mid: [44, 110, 170], high: [110, 200, 280] };
 type RGB = [number, number, number];
 const rgb = (s: string): RGB => { const c = col(s); return [c.r, c.g, c.b]; };
 
@@ -142,9 +145,13 @@ const FRAG_COLOR = `
   diffuseColor = vec4( c * vAux.w * cloudShade( P ), 1. );
 `;
 
+/** 远片边长；PRE=进入细块范围前多少米就开始备料，DROP=离开多远拆掉 */
+const BS = CS * 2, PRE = 36, DROP = 150;
+interface Tile { i: number; j: number; x: number; z: number; m: THREE.Mesh | null; lod: number; idx: THREE.BufferAttribute[]; none: boolean }
+interface Block { i: number; j: number; x: number; z: number; m: THREE.Mesh | null; tiles: Tile[]; far: boolean; /** 有架空桥面：粗格会漏掉，不许换远片 */ span: boolean }
 export class Ground {
-  group = new THREE.Group(); color: GroundColor; private mat: THREE.MeshLambertMaterial; private chunks: { m: THREE.Mesh; x: number; z: number; lod: number }[] = []; private idx: THREE.BufferAttribute[] = [];
-  private todo: [number, number][] = []; private own: Record<string, THREE.IUniform>; tris = 0;
+  group = new THREE.Group(); color: GroundColor; private mat: THREE.MeshLambertMaterial; private tiles: Tile[] = []; private blocks: Block[] = []; private idx: THREE.BufferAttribute[] = []; private job: { t: Tile; g: Generator<void, void> } | null = null; private raw: Block[] = []; private q: keyof typeof DIST = 'mid'; private at: [number, number] = [0, 0];
+  private own: Record<string, THREE.IUniform>;
   constructor(private f: Field, theme: WorldTheme, private art: Art, uni: Uni) {
     this.color = new GroundColor(f, art); const u = (v: unknown) => ({ value: v });
     this.own = { ...uni, ...dabUniforms(art), uPaint: u(groundTexture()), uGK: u(new THREE.Vector3(...art.gk)), uLeafA: u(col(art.leaf[0])), uLeafB: u(col(art.leaf[1])), uCliffA: u(col(art.cliff[0])), uCliffB: u(col(art.cliff[1])), uTopA: u(col(art.top[0])), uTopB: u(col(art.top[1])), uTopY: u(new THREE.Vector2(art.top[2], art.top[3])), uPathA: u(col(art.path[0])), uPathB: u(col(art.path[1])), uSpecA: u(col(art.spec[0])), uSpecB: u(col(art.spec[1])), uGlowC: u(col(theme.water?.glow && f.t.water !== null ? theme.water.shallow : art.glow)) };
@@ -152,15 +159,27 @@ export class Ground {
       vPars: 'attribute vec4 aux, cov; varying vec3 vW; varying vec3 vWN; varying vec4 vAux; varying vec3 vCov;', vBegin: 'vW = position; vWN = normal; vAux = aux; vCov = cov.xyz;', fPars: FRAG_PARS, fColor: FRAG_COLOR,
       fNormal: 'normal = normalize( normal + ( viewMatrix * vec4( n2.r - .5, 0., n2.g - .5, 0. ) ).xyz * ( .26 + rk * .75 ) * ( 1. - pw * .5 ) );', fEmit: 'totalEmissiveRadiance += srEmit + diffuseColor.rgb * uAmb * ( .08 + .42 * rk );',
     }); this.mat.defines = { SP: art.sp, SR_GROUND: 1 }; this.group.matrixAutoUpdate = false;
-    for (const s of LODS) this.idx.push(this.lodIndex(s)); const m = Math.ceil((f.n - 1) / CS); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) this.todo.push([i, j]);
+    for (const s of LODS) this.idx.push(this.lodIndex(s)); const H = f.half, m = Math.ceil((f.n - 1) / CS), by = new Map<number, Block>();
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
+      const t: Tile = { i, j, x: i * CS + CS / 2 - H, z: j * CS + CS / 2 - H, m: null, lod: -1, idx: this.idx, none: !this.any(i * CS, j * CS, CS) }; this.tiles.push(t); const p = i >> 1, q = j >> 1, k = q * 64 + p; let b = by.get(k); if (!b) { by.set(k, b = { i: p, j: q, x: p * BS + CS - H, z: q * BS + CS - H, m: null, tiles: [], far: false, span: false }); this.blocks.push(b); } b.tiles.push(t);
+    }
+    this.blocks = this.blocks.filter(b => b.tiles.some(t => !t.none)); if (f.deck) for (const b of this.blocks) b.span = this.any(b.i * BS, b.j * BS, BS, f.deck); if (f.edge) this.raw = [...this.blocks];
   }
-  get pending() { return this.todo.length; }
-  /** 最近的未建分块离 (x,z) 多远 */
-  gap(x: number, z: number) { let m = Infinity; for (const [i, j] of this.todo) m = Math.min(m, Math.hypot(i * CS + CS / 2 - this.f.half - x, j * CS + CS / 2 - this.f.half - z)); return m; }
-  /** 由近及远构建；budget 毫秒，near 内的分块必定完成 */
-  build(fx: number, fz: number, budget: number, near = 0) {
-    if (!this.todo.length) return; const H = this.f.half, d = (c: [number, number]) => Math.hypot(c[0] * CS + CS / 2 - H - fx, c[1] * CS + CS / 2 - H - fz), t0 = performance.now(); this.todo.sort((a, b) => d(b) - d(a));
-    while (this.todo.length && (performance.now() - t0 < budget || d(this.todo[this.todo.length - 1]) < near)) { const [i, j] = this.todo.pop()!; if (this.f.t.void === null) this.chunk(i, j); else this.isle(i, j); }
+  /** 这一片里有没有陆地 */
+  private any(i0: number, j0: number, s: number, E: Float32Array | Uint8Array | null = this.f.edge) { const n = this.f.n; if (!E) return true; for (let j = j0; j <= Math.min(n - 1, j0 + s); j++) for (let i = i0, k = j * n + i0; i <= Math.min(n - 1, i0 + s); i++, k++) if (E[k] > 0) return true; return false; }
+  private away(b: { x: number; z: number }, half: number, x: number, z: number) { return Math.hypot(Math.max(0, Math.abs(b.x - x) - half), Math.max(0, Math.abs(b.z - z) - half)); }
+  /** 此刻该有、还没建的细块，由远及近 */
+  private want(x: number, z: number): Tile[] {
+    const E = this.f.edge, R = DIST[this.q][2] + PRE, l: Tile[] = []; for (const b of this.blocks) if (!E || b.span || this.away(b, CS, x, z) < R) for (const t of b.tiles) if (!t.m && !t.none) l.push(t);
+    const d = (t: Tile) => this.away(t, CS / 2, x, z); return l.sort((a, b) => d(b) - d(a));
+  }
+  get pending() { return this.raw.length + (this.job ? 1 : 0) + this.want(...this.at).length; }
+  /** 最近的未建分块离 (x,z) 多远；同一远片里的四块要齐了才换得下远片，所以按片算 */
+  gap(x: number, z: number) { let m = this.raw.length ? 0 : Infinity; for (const b of this.blocks) if (b.tiles.some(t => !t.m && !t.none)) m = Math.min(m, this.away(b, CS, x, z)); return m; }
+  /** 先铺远片，再由近及远建细块；budget 毫秒，做到一半留到下一帧接着做 */
+  build(fx: number, fz: number, budget: number) {
+    this.at = [fx, fz]; const t0 = performance.now(), on = () => performance.now() - t0 < budget; while (this.raw.length && on()) this.patch(this.raw.pop()!);
+    while (!this.raw.length && on()) { if (!this.job) { const t = this.want(fx, fz).pop(); if (!t) return; this.job = { t, g: this.tile(t) }; } if (this.job.g.next().done) this.job = null; }
   }
   /** 共享索引：step 抽稀 + 四边裙 */
   private lodIndex(s: number): THREE.BufferAttribute {
@@ -176,7 +195,8 @@ export class Ground {
     /** 写入格点 (i,j)；dy 下移，返回顶点号 */
     const grid = (i: number, j: number, x = i - H, z = j - H, y?: number) => {
       const ii = clamp(i, 0, n - 1), jj = clamp(j, 0, n - 1), k = jj * n + ii, h = f.H, V0 = f.t.void ?? -1e9, h0 = y ?? h[k], g = (q: number) => h[q] > V0 ? h[q] : h0, l = g(ii ? k - 1 : k), r = g(ii < n - 1 ? k + 1 : k), u = g(jj ? k - n : k), d = g(jj < n - 1 ? k + n : k), nx = l - r, nz = u - d, il = 127 / Math.hypot(nx, 2, nz), sl = Math.hypot(nx, nz) / 2;
-      gc.sample(x, z, h0, sl); const R = 4, avg = (g(clamp(ii - R, 0, n - 1) + jj * n) + g(clamp(ii + R, 0, n - 1) + jj * n) + g(ii + clamp(jj - R, 0, n - 1) * n) + g(ii + clamp(jj + R, 0, n - 1) * n)) / 4, ao = f.ao[k] * clamp(1 + (h0 - avg) * 0.075, 0.74, 1.1);
+      const R = 4, a = g(clamp(ii - R, 0, n - 1) + jj * n), b = g(clamp(ii + R, 0, n - 1) + jj * n), c = g(ii + clamp(jj - R, 0, n - 1) * n), e = g(ii + clamp(jj + R, 0, n - 1) * n), avg = (a + b + c + e) / 4;
+      /* 岛缘齐膝高的小坎还是草皮沙土，不当岩壁画，免得唇口边一块块黑斑 */ gc.sample(x, z, h0, f.edge && f.edge[k] < 9 ? sl * lerp(0.4, 1, smooth(1.4, 3.2, Math.max(a, b, c, e, h0) - Math.min(a, b, c, e, h0))) : sl); const ao = f.ao[k] * clamp(1 + (h0 - avg) * 0.075, 0.74, 1.1);
       const v = put(x, h0, z, nx * il, 2 * il, nz * il, gc.out[0], gc.out[1], gc.out[2], gc.path, gc.rock, gc.spec, f.heat ? Math.max(0, 1 - f.heat[k] / gl) : 0, ao); K[v * 4] = gc.turf * 255; K[v * 4 + 1] = gc.sand * 255; K[v * 4 + 2] = gc.wood * 255; return v;
     };
     const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, r: number, g: number, b: number, path: number, rock: number, spec: number, heat: number, ao: number) => {
@@ -188,38 +208,38 @@ export class Ground {
     };
     return { grid, put, copy, done, P, N, A, C, get n() { return c; } };
   }
-  private mesh(g: THREE.BufferGeometry, x: number, z: number, lod: number) { const m = new THREE.Mesh(g, this.mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 0.5; /* 地面着色最贵、又垫在最底下，等物件、单位、草木都画完再画 */ this.group.add(m); this.chunks.push({ m, x, z, lod }); }
-  private chunk(ci: number, cj: number) {
-    const w = this.writer(V * V + 4 * V), H = this.f.half; for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) { const gi = Math.min(ci * CS + i, this.f.n - 1), gj = Math.min(cj * CS + j, this.f.n - 1); w.grid(gi, gj); }
-    for (let i = 0; i < V; i++) w.copy(i, -2.4); for (let i = 0; i < V; i++) w.copy(CS * V + i, -2.4); for (let i = 0; i < V; i++) w.copy(i * V, -2.4); for (let i = 0; i < V; i++) w.copy(i * V + CS, -2.4);
-    this.mesh(w.done(this.idx[0]), ci * CS + CS / 2 - H, cj * CS + CS / 2 - H, 0);
+  private mesh(g: THREE.BufferGeometry) { const m = new THREE.Mesh(g, this.mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; m.renderOrder = 0.5; /* 地面着色最贵、又垫在最底下，等物件、单位、草木都画完再画 */ this.group.add(m); return m; }
+  private *tile(t: Tile): Generator<void, void> {
+    const f = this.f, n = f.n, E = f.edge, x0 = t.i * CS, z0 = t.j * CS; let whole = true; if (E) for (let j = z0; j <= z0 + CS && whole; j++) for (let i = x0; i <= x0 + CS; i++) if (E[j * n + i] <= 0) { whole = false; break; }
+    if (whole) { const w = this.writer(V * V + 4 * V); for (let j = 0; j < V; j++) { for (let i = 0; i < V; i++) w.grid(Math.min(x0 + i, n - 1), Math.min(z0 + j, n - 1)); if (j % 8 === 7) yield; } for (let i = 0; i < V; i++) w.copy(i, -2.4); for (let i = 0; i < V; i++) w.copy(CS * V + i, -2.4); for (let i = 0; i < V; i++) w.copy(i * V, -2.4); for (let i = 0; i < V; i++) w.copy(i * V + CS, -2.4); t.m = this.mesh(w.done(this.idx[0])); return; }
+    // 岛缘块：格点各级共用，断口上的点各级另补，索引各存一份
+    const w = this.writer(V * V + 6000), id = new Int32Array(V * V).fill(-1); for (let j = 0; j < V; j++) { for (let i = 0; i < V; i++) if (E![(z0 + j) * n + x0 + i] > 0) id[j * V + i] = w.grid(x0 + i, z0 + j); if (j % 8 === 7) yield; }
+    const L = LODS.map(s => this.cut(w, x0, z0, CS, s, (i, j) => id[(j - z0) * V + i - x0])), wide = w.n > 65535; yield; t.idx = L.map(a => new THREE.BufferAttribute(wide ? new Uint32Array(a) : new Uint16Array(a), 1)); t.m = this.mesh(w.done(t.idx[0]));
   }
-  /** 浮岛分块：1m 行进方格描出岛缘，岛缘向内收的岩裙，以及按离边距离下垂的岩底 */
-  private isle(ci: number, cj: number) {
-    const f = this.f, H = f.half, n = f.n, vy = f.t.void!, E = f.edge!, w = this.writer(V * V + 7500), id = new Map<number, number>(), ix: number[] = [], x0 = ci * CS, z0 = cj * CS;
-    const land = (i: number, j: number) => i >= 0 && j >= 0 && i < n && j < n && f.H[j * n + i] > vy, key = (i: number, j: number, e: number) => ((j - z0) * 70 + (i - x0)) * 3 + e;
-    const node = (i: number, j: number) => { const k = key(i, j, 0); let v = id.get(k); if (v === undefined) id.set(k, v = w.grid(i, j)); return v; };
-    const mid = (i: number, j: number, i2: number, j2: number) => { const k = key(Math.min(i, i2), Math.min(j, j2), i === i2 ? 2 : 1); let v = id.get(k); if (v === undefined) { const [a, b] = land(i, j) ? [i, j] : [i2, j2]; id.set(k, v = w.grid(a, b, (i + i2) / 2 - H, (j + j2) / 2 - H)); } return v; };
-    const rims: [number, number][] = [];
-    for (let j = z0; j < Math.min(z0 + CS, n - 1); j++) for (let i = x0; i < Math.min(x0 + CS, n - 1); i++) {
-      const c = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]] as const, L = c.map(q => land(q[0], q[1])), m = L.filter(Boolean).length; if (!m) continue; if (m === 4) { const [a, b, d, e] = c.map(q => node(q[0], q[1])); ix.push(a, b, d, a, d, e); continue; }
-      const poly: number[] = [], cut: number[] = []; for (let q = 0; q < 4; q++) { const a = c[q], b = c[(q + 1) % 4]; if (L[q]) poly.push(node(a[0], a[1])); if (L[q] !== L[(q + 1) % 4]) { const v = mid(a[0], a[1], b[0], b[1]); poly.push(v); cut.push(L[q] ? v : -v - 1); } }
-      for (let q = 1; q < poly.length - 1; q++) ix.push(poly[0], poly[q], poly[q + 1]); // 离陆→返陆 即为外缘
-      for (let q = 0; q < cut.length; q++) if (cut[q] >= 0) { const nx = cut[(q + 1) % cut.length]; if (nx < 0) rims.push([cut[q], -nx - 1]); }
-    }
-    if (!ix.length && !rims.length) return; const rk = col(this.art.cliff[0]).lerp(col(this.art.cliff[1]), 0.5), inward = (x: number, z: number): [number, number] => { const a = f.at(E, x + 1.2, z) - f.at(E, x - 1.2, z), b = f.at(E, x, z + 1.2) - f.at(E, x, z - 1.2), l = Math.hypot(a, b) || 1; return [a / l, b / l]; };
-    const rim = new Map<number, number[]>(), ring = (v: number) => { let r = rim.get(v); if (r) return r; const x = w.P[v * 3], y = w.P[v * 3 + 1], z = w.P[v * 3 + 2], [ax, az] = inward(x, z), s = sampleNoise(x / 19, z / 19, 1), nar = clamp(f.at(E, x + ax * 4, z + az * 4) / 3.4, 0.25, 1); r = [];
-      const st: [number, number, number][] = [[0, 0, 1], [-0.12, -0.55, 1], [0.35, -1.5 - s, 0.86], [1.9, -3 - s * 1.6, 0.62], [4.2, -7.4 - s * 2.4, 0.5]]; st.forEach(([inn, dy, ao], q) => { const o = q < 2 ? this.edgeCol(v, w) : [rk.r, rk.g, rk.b]; r!.push(w.put(x + ax * inn * nar, y + dy, z + az * inn * nar, -ax * 118, q ? -30 : 40, -az * 118, o[0], o[1], o[2], 0, q < 2 ? 0 : 1, 0, 0, ao)); }); rim.set(v, r); return r; };
-    for (const [a, b] of rims) { const p = ring(a), q = ring(b); for (let s = 0; s < 4; s++) ix.push(p[s], p[s + 1], q[s], q[s], p[s + 1], q[s + 1]); }
-    // 岩底 2m 网格
-    const base = new Map<number, number>(), D = (i: number, j: number) => { const e = E[Math.min(n - 1, j) * n + Math.min(n - 1, i)], x = i - H, z = j - H, a = sampleNoise(x / 60, z / 60, 0), b = sampleNoise(x / 23, z / 23, 1), c = sampleNoise(x / 34, z / 34, 2); return f.H[Math.min(n - 1, j) * n + Math.min(n - 1, i)] - (1.7 + 30 * (1 - Math.exp(-e / 15)) * (0.45 + 0.75 * a) + e * 0.55 * (1 - c) + b * 1.6 * Math.min(1, e / 3)); };
-    const under = (i: number, j: number) => { const k = j * 1024 + i; let v = base.get(k); if (v !== undefined) return v; const y = D(i, j), s = (p: number, q: number) => land(p, q) ? D(p, q) : y + 3, a = s(i - 2, j) - s(i + 2, j), b = s(i, j - 2) - s(i, j + 2), l = 127 / Math.hypot(a, 4, b), t = clamp((f.H[Math.min(n - 1, j) * n + Math.min(n - 1, i)] - y) / 26, 0, 1); base.set(k, v = w.put(i - H, y, j - H, -a * l, -4 * l, -b * l, rk.r, rk.g, rk.b, 0, 1, 0, 0, 0.8 - 0.42 * t)); return v; };
-    for (let j = z0; j < z0 + CS; j += 2) for (let i = x0; i < x0 + CS; i += 2) if (land(i, j) && land(i + 2, j) && land(i, j + 2) && land(i + 2, j + 2)) { const a = under(i, j), b = under(i + 2, j), c = under(i, j + 2), d = under(i + 2, j + 2); ix.push(a, b, d, a, d, c); }
-    this.tris += ix.length / 3; this.mesh(w.done(new THREE.BufferAttribute(w.n > 65535 ? new Uint32Array(ix) : new Uint16Array(ix), 1)), x0 + CS / 2 - H, z0 + CS / 2 - H, -1);
+  /** 远片：8 米一格 */
+  private patch(b: Block) {
+    const s = 8, x0 = b.i * BS, z0 = b.j * BS, M = BS / s + 1, w = this.writer(M * M * 2 + 900), id = new Int32Array(M * M).fill(-1), n = this.f.n, a = this.cut(w, x0, z0, BS, s, (i, j) => { const k = (j - z0) / s * M + (i - x0) / s; return id[k] < 0 ? id[k] = w.grid(Math.min(i, n - 1), Math.min(j, n - 1)) : id[k]; }); if (a.length) b.m = this.mesh(w.done(new THREE.BufferAttribute(new Uint16Array(a), 1)));
   }
-  private edgeCol(v: number, w: { C: Uint8Array }) { return [0, 1, 2].map(i => (w.C[v * 4 + i] / 255) ** 2 * 0.9); }
+  /** 沿岛缘裁出一级索引：地面、块边的裙、架空桥面的石肋 */
+  private cut(w: ReturnType<Ground['writer']>, x0: number, z0: number, size: number, s: number, grid: (i: number, j: number) => number): number[] {
+    const f = this.f, n = f.n, H = f.half, E = f.edge!, ix: number[] = [], rims: [number, number][] = [], lim = Math.min(n - 1, x0 + size), limz = Math.min(n - 1, z0 + size), rk = col(this.art.cliff[0]).lerp(col(this.art.cliff[1]), 0.5);
+    f.sheet(x0, z0, lim, limz, s, grid, (x, z) => w.grid(Math.round(x + H), Math.round(z + H), x, z, f.at(f.H, x, z)), (a, b, c) => { ix.push(a, b, c); }, { rim: (a, b) => { rims.push([a, b]); } });
+    // 裙：只在块边两端都是陆地的格上垂；挨着断口的收短，免得从岛身的岩面里戳出来
+    const drop = (i: number, j: number) => -Math.min(2.4 + s * 0.3, Math.max(0.12, (E[j * n + i] - 1.2) * 0.7));
+    const skirt = (i0: number, j0: number, i1: number, j1: number, flip: boolean) => { if (E[j0 * n + i0] <= 0 || E[j1 * n + i1] <= 0) return; const a0 = grid(i0, j0), a1 = grid(i1, j1), b0 = w.copy(a0, drop(i0, j0)), b1 = w.copy(a1, drop(i1, j1)); if (flip) ix.push(a0, b0, a1, a1, b0, b1); else ix.push(a0, a1, b0, a1, b1, b0); };
+    for (let q = 0; q < size; q += s) { if (x0 + q < lim) { skirt(x0 + q, z0, x0 + q + s, z0, false); skirt(x0 + q, limz, x0 + q + s, limz, true); } if (z0 + q < limz) { skirt(x0, z0 + q, x0, z0 + q + s, true); skirt(lim, z0 + q, lim, z0 + q + s, false); } }
+    // 石肋：桥面下两侧往中线收成 V 形，底上参差
+    const rib = new Map<number, number[]>(), inward = (x: number, z: number): [number, number] => { const a = f.at(E, x + 1, z) - f.at(E, x - 1, z), b = f.at(E, x, z + 1) - f.at(E, x, z - 1), l = Math.hypot(a, b) || 1; return [a / l, b / l]; };
+    const ring = (v: number) => { let r = rib.get(v); if (r) return r; const x = w.P[v * 3], y = w.P[v * 3 + 1], z = w.P[v * 3 + 2], [ax, az] = inward(x, z); let half = 0.8; while (half < 4 && f.at(E, x + ax * (half + 0.4), z + az * (half + 0.4)) > f.at(E, x + ax * half, z + az * half) + 0.12) half += 0.4; const s0 = sampleNoise(x / 17, z / 17, 1), s1 = sampleNoise(x / 41, z / 41, 0), o = [0, 1, 2].map(i => (w.C[v * 4 + i] / 255) ** 2 * 0.9);
+      r = ([[-0.1, 0, 1, 40, 1], [-0.16, -0.42, 1, -10, 1], [0.3, -0.9 - s0 * 0.5, 0.8, -40, 0], [half + 0.35, -1.7 - s0 * 1.6 - s1 * 2.4, 0.55, -90, 0]] as const).map(([d, dy, ao, ny, turf]) => w.put(x + ax * d, y + dy, z + az * d, -ax * 100, ny, -az * 100, ...(turf ? o as RGB : [rk.r, rk.g, rk.b] as RGB), 0, turf ? 0 : 1, 0, 0, ao)); rib.set(v, r); return r; };
+    for (const [a, b] of rims) if (f.deck && (f.onDeck(w.P[a * 3], w.P[a * 3 + 2]) || f.onDeck(w.P[b * 3], w.P[b * 3 + 2]))) { const p = ring(a), q = ring(b); for (let k = 0; k < 3; k++) ix.push(p[k], p[k + 1], q[k], q[k], p[k + 1], q[k + 1]); }
+    return ix;
+  }
   update(x: number, z: number, q: 'low' | 'mid' | 'high') {
-    const D = DIST[q]; for (const c of this.chunks) { if (c.lod < 0) continue; const dx = Math.max(0, Math.abs(c.x - x) - CS / 2), dz = Math.max(0, Math.abs(c.z - z) - CS / 2), d = Math.hypot(dx, dz); let l = 0; while (l < 3 && d > D[l] * (c.lod > l ? 0.94 : 1)) l++; if (l !== c.lod) { c.lod = l; c.m.geometry.setIndex(this.idx[l]); } }
+    this.q = q; this.at = [x, z]; const D = DIST[q], isle = !!this.f.edge; for (const b of this.blocks) {
+      const d = this.away(b, CS, x, z); b.far = isle && !b.span && d > D[2] * (b.far ? 0.94 : 1); const show = !b.far && b.tiles.every(t => t.m || t.none), big = isle && !show; if (b.m) b.m.visible = big;
+      for (const t of b.tiles) { if (!t.m) continue; t.m.visible = show || !isle || !b.m; if (b.far && d > D[2] + DROP) { t.m.geometry.dispose(); t.m.removeFromParent(); t.m = null; t.lod = -1; continue; } if (!t.m.visible) continue; const e = this.away(t, CS / 2, x, z), top = b.span ? 1 : 3; let l = 0; while (l < top && e > D[l] * (t.lod > l ? 0.94 : 1)) l++; if (l !== t.lod) { t.lod = l; t.m.geometry.setIndex(t.idx[l]); } }
+    }
   }
-  dispose() { for (const c of this.chunks) c.m.geometry.dispose(); retire(this.mat); this.group.removeFromParent(); this.chunks = []; }
+  dispose() { for (const t of this.tiles) t.m?.geometry.dispose(); for (const b of this.blocks) b.m?.geometry.dispose(); retire(this.mat); this.group.removeFromParent(); this.tiles = []; this.blocks = []; this.raw = []; this.job = null; }
 }

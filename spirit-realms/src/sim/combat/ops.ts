@@ -126,7 +126,7 @@ function dashOp(w: World, c: Unit | null, op: DashOp, ctx: CastCtx) {
   emit(w, c, op, el, c, rot, { dist: r2(len), time: op.time, width: r2(wd * 2), trail: op.trail ? op.trail.radius : undefined });
   const drop = (p: Pt) => { if (op.trail) trailZone(w, c, op.trail, ctx, p, op.shape, op.element); }; drop(c);
   dash(w, c, rot, len, op.time, {
-    invuln: op.invuln, step: () => { const now = { x: c.x, y: c.y + 0.8, z: c.z }; acc += hyp(now.x - last.x, now.z - last.z); if (op.payload) sweepLine(w, c, last, now, wd, op.payload, { ...ctx, rot }, seen, op.element, op.onHit); if (op.trail && acc >= Math.max(1.4, op.trail.radius * 1.3)) { acc = 0; drop(c); } last = now; },
+    invuln: op.invuln, hop: true, step: () => { const now = { x: c.x, y: c.y + 0.8, z: c.z }; acc += hyp(now.x - last.x, now.z - last.z); if (op.payload) sweepLine(w, c, last, now, wd, op.payload, { ...ctx, rot }, seen, op.element, op.onHit); if (op.trail && acc >= Math.max(1.4, op.trail.radius * 1.3)) { acc = 0; drop(c); } last = now; },
     end: () => { if (op.onEnd) castOps(w, c, op.onEnd, ahead(nest(ctx, { x: c.x, y: c.y, z: c.z }, rot, ctx.target))); },
   });
   fireProcs(w, c, 'dash', c, ctx);

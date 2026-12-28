@@ -18,8 +18,13 @@ const st = (w: World): State => (w.state.spawn ??= { next: 0, bossAt: 0, fill: n
 const bossHp = (lv: number) => 2 + Math.max(0, lv - 14) * 0.078;
 /** 个别调整：首位界主迎战的多是六七只初成的灵兽；沧溟鲲常在水上，近身机会少 */
 const BOSS_HP: Record<string, number> = { verdantstag: 0.72, leviakun: 0.5 };
+/** 落在岛外的（牧场、界主召援绕圈撒点时）往自己的地盘退，退到踩得着地为止 */
+function inland(w: World, x: number, z: number, h: { x: number; z: number }): [number, number] {
+  const off = (a: number, b: number) => w.isVoid(a, b) && w.ground(a, b) <= w.terrain.void!, d = Math.hypot(h.x - x, h.z - z); if (!off(x, z)) return [x, z];
+  for (let q = 1; q < d; q++) { const a = x + (h.x - x) * q / d, b = z + (h.z - z) * q / d; if (!off(a, b)) { const k = Math.min(1, (q + 1) / d); return [x + (h.x - x) * k, z + (h.z - z) * k]; } } return [h.x, h.z];
+}
 function spawnBeast(w: World, sp: string, lv: number, x: number, z: number, o: Parameters<typeof svc.spawnBeast>[5] = {}): BeastEnt {
-  const d = getSpecies(sp); if (!d) throw new Error('未知灵兽 ' + sp); const mode = o.mode ?? 'wild', wild = mode === 'wild' || mode === 'boss' || (mode === 'summon' && o.owner === undefined); lv = clamp(Math.round(lv) || 1, 1, 70);
+  const d = getSpecies(sp); if (!d) throw new Error('未知灵兽 ' + sp); const mode = o.mode ?? 'wild', wild = mode === 'wild' || mode === 'boss' || (mode === 'summon' && o.owner === undefined); lv = clamp(Math.round(lv) || 1, 1, 70); [x, z] = inland(w, x, z, o.home && !w.isVoid(o.home.x, o.home.z) ? o.home : { x: 0, z: 0 });
   const n = wild && mode !== 'boss' ? 1 + 0.4 * Math.max(0, w.units.size ? [...w.players.values()].filter(p => Math.hypot(p.x - x, p.z - z) < 90).length - 1 : 0) : 1;
   const s = wildStats(lv, d, n, w.game.save.rules.difficulty), tier = w.tier > 0 && wild ? w.tier - 1 : 0, T = wild ? threat(lv) : { hp: 1, atk: 1 }, S = mode === 'wild' ? seasoned(lv) : { hp: 1, atk: 1 }, hpK = T.hp * S.hp * (wild && !w.tier ? softHp(lv) : 1) * (o.elite ? 2.2 : 1) * (o.mut ? 1.25 : 1) * (1 + tier * 0.15) * (mode === 'boss' ? d.boss ? bossHp(lv) * (BOSS_HP[sp] ?? 1) : 4 + 3.2 * bossHp(lv) : 1) * (mode === 'summon' ? 0.6 : 1) * (o.mul ?? 1), atkK = T.atk * S.atk * (wild && !w.tier ? softAtk(lv) : 1) * (o.elite ? 1.35 : 1) * (o.mut ? 1.1 : 1) * (1 + tier * 0.08) * (mode === 'boss' && !d.boss ? 1.3 : 1);
   const base = unitStats({ hp: s.hp * hpK, atk: s.atk * atkK, def: s.def, spi: s.spi }, wild ? traitStats({}, undefined, o.mut) : {}), scale = o.scale ?? (o.elite ? 1.3 : mode === 'boss' && !d.boss ? 1.7 : 1), size = d.body.size * scale;
@@ -41,7 +46,7 @@ function site(w: World, x: number, z: number): Site | undefined {
   if (bio === 'lava' || (!wet && (t.slope(x, z) > 0.65 || solidAt(w, x, z, h, 0.7, 2)))) return;
   let shore = wet; if (!shore && t.water !== null) for (let i = 0; i < 6 && !shore; i++) shore = w.isWater(x + Math.sin(i * TAU / 6) * 8, z + Math.cos(i * TAU / 6) * 8);
   let trees = 0, hut = false, base = false; w.each(x, z, SPAWN.safe, (e, d) => { if (e.kind === 'node') { if (e.def.kind === 'tree' && d < 14 && e.hp > 0) trees++; } else if (e.kind === 'bld') { base = true; if (d < 14) hut = true; } }); if (hut) return;
-  const safe = base || t.pois.some(p => (p.kind === 'spawn' || p.kind === 'gate' || p.kind === 'npc') && Math.hypot(p.x - x, p.z - z) < p.r + SPAWN.safe);
+  const safe = base || t.pois.some(p => (p.kind === 'spawn' || p.kind === 'gate' || p.kind === 'npc' || p.kind === 'way') && Math.hypot(p.x - x, p.z - z) < p.r + SPAWN.safe);
   return { x, z, wet, shore, forest: bio === 'forest' || bio === 'swamp' || trees >= 2, high: h > w.def.terrain.amp * 0.45, safe };
 }
 type SpawnRow = WorldDef['spawns'][number];
@@ -56,10 +61,10 @@ function choose(w: World, s: Site, lv: number): SpeciesDef | undefined {
   }
   return l.length ? w.rng.weighted(l, q => q.w).d : undefined;
 }
-/** 等级：主世界随离出生点距离递增；秘境由阶位决定 */
+/** 等级：主世界随离出生点距离递增（按旧图的尺度，出了旧图便是满级地带）；秘境由阶位决定 */
 export function levelAt(w: World, x: number, z: number): number {
   const [a, b] = w.def.lv; if (w.tier) return Math.max(1, Math.round(lerp(a, b, (w.tier - 1) / 4)) + w.rng.int(-2, 1));
-  const o = w.terrain.pois.find(p => p.kind === 'spawn') ?? { x: 0, z: 0 }; return clamp(Math.round(lerp(a, b, clamp((Math.hypot(x - o.x, z - o.z) - 25) / (w.terrain.half * 1.05), 0, 1)) + w.rng.range(-0.8, 0.8)), a, b);
+  const o = w.terrain.pois.find(p => p.kind === 'spawn') ?? { x: 0, z: 0 }; return clamp(Math.round(lerp(a, b, clamp((Math.hypot(x - o.x, z - o.z) - 25) / ((w.terrain.core ?? w.terrain).half * 1.05), 0, 1)) + w.rng.range(-0.8, 0.8)), a, b);
 }
 const muts = () => TRAITS.filter(t => t.id.startsWith('mut'));
 export function rollMut(w: World): string | undefined { const l = muts(); return l.length ? w.rng.weighted(l, t => 6 - t.rarity).id : undefined; }

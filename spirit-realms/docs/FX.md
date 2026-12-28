@@ -58,12 +58,13 @@
 ## 3. special 各 id 的表现要点
 rewind 时钟倒转并残影回退（玩家位置由 impulse blink 下发）· mimic 镜面闪烁，随后依次出现邻位技能 · devour 张口虚影 · rebirth 身披凤焰（状态 rebirth 期间常驻）· parry 架势圈（dur 内）· decoy 幻象为 k='summon' 实体、外形取 look/gear · timestop 灰阶圆域 radius，dur 秒 · bubble 目标状态 float 期间包裹气泡 · magnet 磁力线向心 · soulreap 魂火汇聚 · overclock 齿轮光环 · dream 粉紫雾气，目标状态 sleep · portal 两个 k='portal' def='rift' 实体，data.tx/ty/tz 为另一端 · cleanse 白光涟漪 · reset 指针回拨 · taunt 红色音波 · scan 扩散扫描环 radius（宝藏位置由服务 reveal 下发）· sow 撒种 · revive 光柱 · sprout 嫩芽 · weather 天象更替 · capture 契印环 · coinrain 见其 proj(rain, shape=coin) · burrow 状态 invuln+stealth 且 Vitals.buffs 含「遁地」时隐去模型、显示土丘 · swap 两点互换（blink）· absorb 护罩 radius · link 队友间光链，dur 秒。
 
-## 4. 自身位移：`SMsg {m:'impulse', kind, x,y,z, time, glide?}`
+## 4. 自身位移：`SMsg {m:'impulse', kind, x,y,z, time, glide?, hop?}`
 服务器同时在自己的副本里推进位移；客户端收到后按同样曲线移动本地角色并继续上报 move。
 - `dash`：在 `time` 秒内匀速走完位移向量 (x,z)，途中贴地、遇墙停止。**闪避也由它下发**（5m / 0.28s），按 Shift 后只需发 `dodge` 命令并播放动作，不要自行位移。
 - `blink`：立刻平移 (x,y,z)。
 - `launch`：设置速度 (x,y,z)，y 为起跳初速，重力 22（世界另有 gravity 系数）；空中水平速度保持 x,z。`glide` 秒内可滑翔（同时有状态 feather）。
 - `knock`：`time` 秒内被推开 (x,z)。
+- 岛缘：四样位移两边都用 `shared/physics.ts` 的 `ashore` 收在岸上，谁也不会被推下岛。`hop`＝位移技能够得着对岸，允许越过中间的缺口；带 `glide` 的不拦。
 
 ## 5. 输入与手感约定
 - `attack`：按住左键时每帧或每 0.1s 发送均可，服务器按连段时长限频；剩余冷却 <0.2s 时自动预输入。`cast` 同理有 0.35s 预输入，出招期间不会被普攻顶掉。前摇中可移动；闪避可取消前摇并退还灵力；被硬控打断则退还灵力并进入 35% 冷却。

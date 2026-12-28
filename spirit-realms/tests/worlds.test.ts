@@ -41,7 +41,7 @@ describe('世界生成', () => {
     for (const seed of d.id === 'sky' ? [11, 90210, 1234567] : [11, 90210]) {   // 1234567：两座岛几乎相贴而高差近 9 米，桥曾陡得走不上去
       const t = createTerrain(d, seed), of = (k: string) => t.pois.filter(p => p.kind === k), sp = of('spawn')[0], r = reachable(t, sp); expect(of('spawn').length).toBe(1);
       for (const k of ['gate', 'altar', 'rift', 'boss', 'camp']) expect(of(k).length, k).toBe(1); expect(of('chest').length).toBeGreaterThanOrEqual(10); expect(of('ruin').length).toBeGreaterThanOrEqual(3); expect(new Set(of('npc').map(p => p.id))).toEqual(new Set(d.npcs));
-      expect(of('lock').length).toBe(d.nodes.filter(n => getNode(n.id)?.kind === 'lock').reduce((a, n) => a + n.n, 0));
+      expect(of('lock').length).toBe([...d.nodes, ...d.outer ?? []].filter(n => getNode(n.id)?.kind === 'lock').reduce((a, n) => a + n.n, 0));
       const b = of('boss')[0]; let lo = 1e9, hi = -1e9; for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283, h = t.height(b.x + Math.sin(a) * 18, b.z + Math.cos(a) * 18); lo = Math.min(lo, h); hi = Math.max(hi, h); } expect(b.r).toBeGreaterThanOrEqual(20); expect(hi - lo).toBeLessThan(1.5);
       expect(t.pois.filter(p => !r.near(p, Math.max(3, p.r))).map(p => `${seed}:${p.kind}:${p.id ?? ''}@${p.x},${p.z}`)).toEqual([]);
       for (const p of t.pois) expect(Math.max(Math.abs(p.x), Math.abs(p.z))).toBeLessThan(t.half - 8); for (const [x, z] of [[1e4, 0], [-t.half, t.half], [0, -1e4]]) expect(Number.isFinite(t.height(x, z))).toBe(true);

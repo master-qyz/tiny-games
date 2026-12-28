@@ -1,5 +1,5 @@
 /** 构件拼装：桥、石拱、遗迹、营地、竞技场、祭坛周边 */
-import { TAU } from '../math';
+import { TAU, hyp } from '../math';
 import { type Gen, VOID_Y } from './field';
 
 /** 随机散布 n 组构件；where 为额外条件 */
@@ -30,7 +30,7 @@ const clear = (g: Gen, x: number, z: number, r: number) => { const k = g.idx(x, 
 export function ruin(g: Gen, x: number, z: number, r: number) {
   const n = g.rng.int(7, 10), a0 = g.rng.next(); for (let i = 0; i < n; i++) { const a = (i + a0) / n * TAU, px = x + Math.sin(a) * r * 0.82, pz = z + Math.cos(a) * r * 0.82; if (clear(g, px, pz, 0.8)) g.stand(g.rng.chance(0.4) ? 'pillar' : 'pillar_broken', px, pz, 0.55, 0.55, g.rng.range(1.6, 5), { walk: false }); }
   for (let i = 0; i < 4; i++) { const ax = i % 2 === 0, s = i < 2 ? -1 : 1, px = x + (ax ? g.rng.range(-3, 3) : s * r * 0.55), pz = z + (ax ? s * r * 0.55 : g.rng.range(-3, 3)), l = g.rng.range(1.4, 2.8); if (clear(g, px, pz, l)) g.stand('ruin_wall', px, pz, ax ? l : 0.35, ax ? 0.35 : l, g.rng.range(1, 2.8)); }
-  for (let i = 0; i < 5; i++) { const px = x + g.rng.range(-r, r) * 0.8, pz = z + g.rng.range(-r, r) * 0.8; if (Math.hypot(px - x, pz - z) > 3.4 && clear(g, px, pz, 0.7)) g.stand('ruin_block', px, pz, g.rng.range(0.4, 0.9), g.rng.range(0.4, 0.9), g.rng.range(0.4, 1)); }
+  for (let i = 0; i < 5; i++) { const px = x + g.rng.range(-r, r) * 0.8, pz = z + g.rng.range(-r, r) * 0.8; if (hyp(px - x, pz - z) > 3.4 && clear(g, px, pz, 0.7)) g.stand('ruin_block', px, pz, g.rng.range(0.4, 0.9), g.rng.range(0.4, 0.9), g.rng.range(0.4, 1)); }
 }
 /** 营地：帐篷、货车、灯柱、水井、围栏、旌旗 */
 export function camp(g: Gen, x: number, z: number, r: number, raider = false) {
@@ -44,6 +44,6 @@ export function arena(g: Gen, x: number, z: number, r: number) { for (let i = 0;
 /** 四角立柱 + 低石台 */
 export function shrine(g: Gen, x: number, z: number, r: number, model = 'pillar') { for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const px = x + a * r * 0.72, pz = z + b * r * 0.72; if (clear(g, px, pz, 0.6)) g.stand(model, px, pz, 0.45, 0.45, 4, { walk: false }); } }
 /** 沿主路每隔一段设灯柱 */
-export function roadLamps(g: Gen, every = 34) {
-  for (const p of g.paths) { let acc = every / 2; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = Math.hypot(b.x - a.x, b.z - a.z); if ((acc += l) < every || l < 1) continue; const s = g.rng.chance(0.5) ? 3.1 : -3.1, x = b.x + (b.z - a.z) / l * s, z = b.z - (b.x - a.x) / l * s; if (g.rd[g.idx(x, z)] < 2.4 || g.pois.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1) || g.solids.some(q => Math.abs(q.x - x) < q.hx + 1 && Math.abs(q.z - z) < q.hz + 1)) continue; const w = g.def.terrain.water; if (g.height(x, z) <= VOID_Y + 1 || (w !== null && g.height(x, z) < w + 0.3)) continue; acc = 0; g.stand('lantern_post', x, z, 0.16, 0.16, 3.2, { walk: false }); } }
+export function roadLamps(g: Gen, every = 34, ok?: (x: number, z: number) => boolean) {
+  for (const p of g.paths) { let acc = every / 2; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = hyp(b.x - a.x, b.z - a.z); if ((acc += l) < every || l < 1) continue; const s = g.rng.chance(0.5) ? 3.1 : -3.1, x = b.x + (b.z - a.z) / l * s, z = b.z - (b.x - a.x) / l * s; if ((ok && !ok(x, z)) || g.rd[g.idx(x, z)] < 2.4 || g.pois.some(q => hyp(q.x - x, q.z - z) < q.r + 1) || g.solids.some(q => Math.abs(q.x - x) < q.hx + 1 && Math.abs(q.z - z) < q.hz + 1)) continue; const w = g.def.terrain.water; if (g.height(x, z) <= VOID_Y + 1 || (w !== null && g.height(x, z) < w + 0.3)) continue; acc = 0; g.stand('lantern_post', x, z, 0.16, 0.16, 3.2, { walk: false }); } }
 }

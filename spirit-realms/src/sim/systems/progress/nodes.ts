@@ -1,14 +1,16 @@
 /**
- * 资源点布置：同一世界种子结果固定，分两遍。
+ * 资源点布置：同一世界种子结果固定，分三遍，各有各的随机数流与槽位段。
  * 一、全图撒点：生境加权 + 成簇 + 间距，避开水体、道路、陡坡、固定构件与兴趣点；出生点附近零星几处。次序与随机数流不可改动：槽位号写在老存档里。
  * 二、资源地（GROVES）：出生广场外成片的林子、草甸、矿坡……保证主线前段所需就在门口。另起随机数流与槽位段，因此给老存档补上时不会错动旧槽位。
+ * 三、野外（WorldDef.outer）：扩岛新添的地面上照第一遍的法子撒，密度不低于旧图；次序排在最后，见 wilds。
  */
 import type { NodeDef } from '../../../shared/types';
-import type { Biome } from '../../../shared/terrain';
+import type { Biome, Terrain } from '../../../shared/terrain';
 import type { World } from '../../world';
+import { viewOf } from '../../views';
 import { getNode } from '../../../shared/data';
 import { Rng, hashStr } from '../../../shared/math';
-import { pushOut } from '../../../shared/physics';
+import { ColliderSet, collidersFor, collidersForSolids, groundAt, pushOut } from '../../../shared/physics';
 
 export interface Spot { slot: number; def: NodeDef; x: number; y: number; z: number; rot: number; scale: number; /** 重生用时倍率，缺省 1 */ quick?: number }
 interface Habitat { w: Partial<Record<Biome, number>>; slope: number; gap: number; group: number; spread: number; starter: number }
@@ -61,10 +63,29 @@ const LOT = 5.5;
 const PAD = Array.from({ length: 49 }, (_, k) => [k % 7 - 3, Math.floor(k / 7) - 3]).sort((a, b) => b[0] ** 2 + b[1] ** 2 - a[0] ** 2 - a[1] ** 2);
 /** 资源地里彼此挨得更近些，才成片 */
 const TIGHT: Partial<Record<NodeDef['kind'], number>> = { tree: 2.8, rock: 2.6, ore: 2.7, crystal: 2.4, bush: 1.4, herb: 1.4 };
-const MARGIN: Partial<Record<string, number>> = { spawn: 0, gate: 4, altar: 4, rift: 4, npc: 2.5, camp: 0, boss: 2, chest: 2.5, lock: 2, container: 2, extract: 3, guardian: 1, raider: 0, ruin: -99 };
+const MARGIN: Partial<Record<string, number>> = { spawn: 0, gate: 4, altar: 4, rift: 4, npc: 2.5, camp: 0, boss: 2, chest: 2.5, lock: 2, container: 2, extract: 3, guardian: 1, raider: 0, ruin: -99, way: 2 };
 
+/** 旧图（terrain.core）上照老办法排的一遍：槽位、种类与位置同老存档分毫不差。没有旧图的地形（秘境）就是它自己 */
+export function ancient(w: World): Spot[] {
+  const c = w.terrain.core; if (!c) return arrange(w, w.terrain, w.cols);
+  const cols = new ColliderSet(); cols.add(...collidersForSolids(c)); for (const e of w.ents.values()) if (c.pois.some(p => p.x === e.x && p.z === e.z)) cols.set(e.id, collidersFor(viewOf(e))); return arrange(w, c, cols);
+}
+/** 浮岛：旧图上的资源点逐个落到新地形；落不下的（没入虚空、压着新落点新构件、原先长在环山陡坡上的）带着槽位挪到近旁 */
 export function layout(w: World): Spot[] {
-  const t = w.terrain, out: Spot[] = [], cells = new Map<number, Spot[]>(), C = 8, R = t.half - 6; let rng = new Rng(hashStr(`${w.def.id}:nodes:${w.seed}`));
+  const c = w.terrain.core, t = w.terrain, all = ancient(w); if (!c) return all; const fresh = t.pois.slice(c.pois.length).filter(p => p.kind !== 'ruin' && p.kind !== 'raider'), out: Spot[] = [], lost: Spot[] = [];
+  const lands = (s: Spot, x: number, z: number, moved: boolean): boolean => {
+    const h = t.height(x, z), d = s.def, fish = d.kind === 'fish'; if (w.isVoid(x, z) || fresh.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + (MARGIN[p.kind] ?? 1) + d.radius) ** 2)) return false; if (!moved && Math.abs(h - c.height(x, z)) < 0.01) return true;
+    const depth = t.water === null ? -1 : t.water - h, b = t.biome(x, z); if (fish ? depth < 0.4 : AQUATIC.has(d.model) ? depth < -0.4 || depth > 6 : depth > -0.15 || b === 'path' || b === 'lava' || t.slope(x, z) > HABITAT[d.kind as 'tree'].slope) return false;
+    if (moved && (out.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.def.radius + d.radius + 1.2) ** 2) || t.pois.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + Math.max(2, MARGIN[p.kind] ?? 1) + d.radius) ** 2))) return false;
+    if (!fish && pushOut(w.cols, x, z, h, Math.max(0.5, d.radius) + 0.3, 1.6).hit) return false; if (!fish) s.y = h; return true;
+  };
+  for (const s of all) (lands(s, s.x, s.z, false) ? out : lost).push(s);
+  for (const s of lost) { const rng = new Rng(hashStr(`${w.seed}:move:${s.slot}`)); for (let i = 0; i < 160; i++) { const a = rng.next() * Math.PI * 2, r = 3 + i * 0.6, x = s.x + Math.sin(a) * r, z = s.z + Math.cos(a) * r; if (Math.max(Math.abs(x), Math.abs(z)) < t.half - 6 && lands(s, x, z, true)) { s.x = x; s.z = z; out.push(s); break; } } }
+  return out.sort((a, b) => a.slot - b.slot);
+}
+/** 一片正在布置的地：记着摆下了什么，答得出某处还能不能摆。rng 可中途换流 */
+function field(t: Terrain, cols: ColliderSet, seed: string) {
+  const F = { rng: new Rng(hashStr(seed)) }, out: Spot[] = [], cells = new Map<number, Spot[]>(), C = 8, R = t.half - 6;
   const key = (x: number, z: number) => (Math.floor(x / C) + 512) * 1024 + Math.floor(z / C) + 512;
   const clash = (x: number, z: number, d: NodeDef, gap: number) => {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of cells.get(key(x + i * C, z + j * C)) ?? []) { const m = s.def.id === d.id || s.def.kind === d.kind ? Math.max(gap, d.radius + s.def.radius + 0.8) : d.radius + s.def.radius + 1.2; if ((s.x - x) ** 2 + (s.z - z) ** 2 < m * m) return true; }
@@ -74,21 +95,45 @@ export function layout(w: World): Spot[] {
   const nearPoi = (x: number, z: number) => { for (const p of keep) { const dx = p.x - x, dz = p.z - z; if (dx * dx + dz * dz < p.m * p.m) return true; } return false; };
   /** ease 0..1：反复失败时逐步放宽生境要求，保证数量 */
   const lies = (d: NodeDef, h: Habitat, x: number, z: number, ease: number): boolean => {
-    if (Math.abs(x) > R || Math.abs(z) > R || w.isVoid(x, z)) return false; const y = t.height(x, z), depth = t.water === null ? -1 : t.water - y, b = t.biome(x, z);
+    if (Math.abs(x) > R || Math.abs(z) > R || (t.void !== null && t.height(x, z) <= t.void)) return false; const y = t.height(x, z), depth = t.water === null ? -1 : t.water - y, b = t.biome(x, z);
     if (d.kind === 'fish') { if (depth < 0.7 - ease * 0.4) return false; }
     else if (AQUATIC.has(d.model) && t.water !== null) { if (depth < 0.15 - ease * 0.6 || depth > 3 + ease * 3 || b === 'lava' || b === 'path') return false; }
-    else { if (depth > -0.15 || b === 'path' || b === 'lava' || b === 'water' || b === 'void' || t.slope(x, z) > h.slope) return false; if (rng.next() > Math.max(h.w[b] ?? 0.1, ease)) return false; }
+    else { if (depth > -0.15 || b === 'path' || b === 'lava' || b === 'water' || b === 'void' || t.slope(x, z) > h.slope) return false; if (F.rng.next() > Math.max(h.w[b] ?? 0.1, ease)) return false; }
     return !nearPoi(x, z);
   };
   /** 地貌合适，又不碰着别的资源点与构件 */
   const fits = (d: NodeDef, h: Habitat, x: number, z: number, ease: number): boolean => {
     if (!lies(d, h, x, z, ease) || clash(x, z, d, h.gap)) return false; const y = t.height(x, z);
-    return !pushOut(w.cols, x, z, y, Math.max(0.5, d.radius) + 0.5, 1.6).hit && w.ground(x, z, y + 1.5) - y < 0.3;
+    return !pushOut(cols, x, z, y, Math.max(0.5, d.radius) + 0.5, 1.6).hit && groundAt(t, cols, x, z, y + 1.5) - y < 0.3;
   };
+  const note = (s: Spot) => { const k = key(s.x, s.z), l = cells.get(k); if (l) l.push(s); else cells.set(k, [s]); };
   const push = (d: NodeDef, x: number, z: number) => {
-    const scale = d.kind === 'tree' ? rng.range(0.82, 1.2) : d.kind === 'fish' ? 1 : rng.range(0.88, 1.12), s: Spot = { slot: out.length, def: d, x, y: d.kind === 'fish' ? t.water! : t.height(x, z), z, rot: rng.next() * Math.PI * 2, scale };
-    out.push(s); const k = key(x, z), l = cells.get(k); if (l) l.push(s); else cells.set(k, [s]);
+    const scale = d.kind === 'tree' ? F.rng.range(0.82, 1.2) : d.kind === 'fish' ? 1 : F.rng.range(0.88, 1.12), s: Spot = { slot: out.length, def: d, x, y: d.kind === 'fish' ? t.water! : t.height(x, z), z, rot: F.rng.next() * Math.PI * 2, scale };
+    out.push(s); note(s);
   };
+  /** 一处地撒一簇：中心落定后往四周散，返回撒下的数量 */
+  const clump = (d: NodeDef, h: Habitat, cx: number, cz: number, most: number): number => {
+    push(d, cx, cz); let n = 1; const { rng } = F; for (let k = Math.min(most - 1, rng.int(0, h.group * 2 - 2)), i = 0; k > 0 && i < h.group * 4; i++) { const a = rng.next() * Math.PI * 2, r = h.spread * Math.sqrt(rng.next()), x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r; if (fits(d, h, x, z, 0.3)) { push(d, x, z); n++; k--; } } return n;
+  };
+  return Object.assign(F, { out, cells, C, R, key, lies, fits, note, push, clump });
+}
+/** 第三遍：扩岛新添的地面（旧图之外，与抹平环山露出来的原野） */
+export const OUTER_SLOT = 30000;
+const plenty = (w: World) => (w.def.outer ?? []).filter(o => !o.id.startsWith('lock_'));
+/** 野外布置的指纹（改了 wilds 的算法，把开头的数字加一） */
+export const outerStamp = (w: World) => hashStr(`1:${w.seed}:${JSON.stringify(plenty(w))}`);
+export function wilds(w: World, had: Spot[]): Spot[] {
+  const t = w.terrain, c = t.core, list = plenty(w); if (!c || !list.length) return []; const F = field(t, w.cols, `${w.def.id}:wilds:${w.seed}`), { rng } = F, G = 6, dry: number[] = [], sea: number[] = []; for (const s of had) F.note(s);
+  // 先把新添的地面划成六米小格，旱地与水面各记一份：天上的碎岛、狭长的礁滩也撒得到
+  for (let i = Math.ceil(-F.R / G); i * G < F.R; i++) for (let j = Math.ceil(-F.R / G); j * G < F.R; j++) { const x = i * G, z = j * G, h = t.height(x, z); if ((t.void !== null && h <= t.void) || (Math.max(Math.abs(x), Math.abs(z)) < c.half && Math.abs(c.height(x, z) - h) < 0.01)) continue; (t.water !== null && h < t.water - 0.15 ? sea : dry).push(x, z); }
+  for (const { id, n } of list) {
+    const d = getNode(id); if (!d || (d.kind === 'fish' && t.water === null)) continue; const h = HABITAT[d.kind as 'tree'], on = sea.length && (d.kind === 'fish' || AQUATIC.has(d.model)) ? sea : dry; if (!on.length) continue;
+    for (let left = n, miss = 0; left > 0 && miss < 400;) { const q = rng.int(0, on.length / 2 - 1) * 2, x = on[q] + rng.range(-G / 2, G / 2), z = on[q + 1] + rng.range(-G / 2, G / 2); if (!F.fits(d, h, x, z, miss < 60 ? 0 : Math.min(1, (miss - 60) / 200))) { miss++; continue; } left -= F.clump(d, h, x, z, left); miss = 0; }
+  }
+  return F.out.map((s, i) => ({ ...s, slot: OUTER_SLOT + i }));
+}
+function arrange(w: World, t: Terrain, cols: ColliderSet): Spot[] {
+  const F = field(t, cols, `${w.def.id}:nodes:${w.seed}`), { out, cells, C, R, key, lies, fits, push, clump } = F; let { rng } = F;
   const uniform = (): [number, number] => { if (t.rooms?.length) { const r = rng.pick(t.rooms); return [r.x + rng.range(-r.hx, r.hx) * 0.85, r.z + rng.range(-r.hz, r.hz) * 0.85]; } return [rng.range(-R, R), rng.range(-R, R)]; };
   const spawn = w.tier ? undefined : t.pois.find(p => p.kind === 'spawn');
   for (const { id, n } of w.def.nodes) {
@@ -96,13 +141,12 @@ export function layout(w: World): Spot[] {
     if (spawn && d.tier <= 1) for (let k = Math.min(left, h.starter, Math.ceil(n / 5)), i = 0; k > 0 && i < 160; i++) { const a = rng.next() * Math.PI * 2, r = spawn.r + rng.range(5, 40); const x = spawn.x + Math.sin(a) * r, z = spawn.z + Math.cos(a) * r; if (fits(d, h, x, z, Math.min(0.9, i / 80))) { push(d, x, z); k--; left--; } }
     for (let miss = 0; left > 0 && miss < 400;) {
       const [cx, cz] = uniform(); if (!fits(d, h, cx, cz, miss < 60 ? 0 : Math.min(1, (miss - 60) / 200))) { miss++; continue; }
-      push(d, cx, cz); left--; miss = 0;
-      for (let k = Math.min(left, rng.int(0, h.group * 2 - 2)), i = 0; k > 0 && i < h.group * 4; i++) { const a = rng.next() * Math.PI * 2, r = h.spread * Math.sqrt(rng.next()), x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r; if (fits(d, h, x, z, 0.3)) { push(d, x, z); left--; k--; } }
+      left -= clump(d, h, cx, cz, left); miss = 0;
     }
   }
   const home = t.pois.find(p => p.kind === 'spawn'), plan = w.tier ? undefined : GROVES[w.def.id]; if (!home || !plan) return out;
   // ── 第二遍：资源地 ──
-  rng = new Rng(hashStr(`${w.def.id}:groves:${w.seed}`)); const beds: { x: number; z: number; r: number }[] = []; let slot = GROVE_SLOT;
+  rng = F.rng = new Rng(hashStr(`${w.def.id}:groves:${w.seed}`)); const beds: { x: number; z: number; r: number }[] = []; let slot = GROVE_SLOT;
   const polar = (a: number, r: number, cx = home.x, cz = home.z): [number, number] => [cx + Math.sin(a) * r, cz + Math.cos(a) * r];
   // 先留宅地：近处难得的平整空地不许资源长进来，好让人开田盖房
   const lots: [number, number][] = [], onLot = (x: number, z: number, pad: number) => lots.some(([a, b]) => Math.abs(a - x) < LOT + pad && Math.abs(b - z) < LOT + pad);
@@ -112,7 +156,7 @@ export function layout(w: World): Spot[] {
     for (const [i, j] of PAD) { const h = t.height(x + i, z + j); if (h < lo) lo = h; if (h > hi) hi = h; if (hi - lo > max || (t.water !== null && lo < t.water + 0.4)) return 9; }
     for (const [i, j] of PAD) if (t.biome(x + i, z + j) === 'path') return 9;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of cells.get(key(x + i * C, z + j * C)) ?? []) if (Math.hypot(s.x - x, s.z - z) < 4.6) return 9;
-    return pushOut(w.cols, x, z, (lo + hi) / 2, 4.2, 1.6).hit ? 9 : hi - lo;
+    return pushOut(cols, x, z, (lo + hi) / 2, 4.2, 1.6).hit ? 9 : hi - lo;
   };
   // 逐格扫一遍出生点周围，先挑能开田的（高差三分米内），彼此分开；不够四块再收只够盖房的
   const sites: [x: number, z: number, v: number][] = [], ox = rng.next() * 2, oz = rng.next() * 2;

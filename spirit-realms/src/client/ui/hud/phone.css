@@ -94,7 +94,7 @@
 :where(.hud).touch .tap button:nth-child(2)~b{bottom:calc(6px - var(--s1))}:where(.hud).touch .tap button:nth-child(3)~b{bottom:calc(6px - var(--s2))}
 /* 平板横握的主动作：图标在上、字在下，四五个字也排得成一行 */.slab:not(.port) .tap button:first-child{flex-direction:column;gap:0}
 /* 横握时随手键占着武器键左边，次动作摆到它上面、横着排，名字再往上 */.hud.touch:not(.port){--sx:142px;--s1:-86px;--s2:-86px;--nx:142px;--nb:42px}.hud.slab:not(.port){--sx:148px;--nx:148px}.hud.touch:not(.port) .tap button:nth-child(3){right:calc(var(--sx) + var(--sw) + 6px)}
-/* 八格快捷栏时底部有两排，武器键左边空着：次动作照旧竖着排在那里 */.hud.bar8:not(.port){--s1:-18px;--s2:-66px;--nb:-28px}.hud.bar8.slab:not(.port){--s1:-46px;--s2:-92px;--nb:10px}.hud.solo.port:not(.slab){--sx:152px;--nx:152px}.hud.bar8:not(.port) .tap button:nth-child(3){right:var(--sx)}
+/* 八格快捷栏时底部有两排，武器键左边空着：次动作照旧竖着排在那里 */.hud.bar8:not(.port){--s1:-18px;--s2:-66px;--nb:-28px}.hud.bar8.slab:not(.port){--s1:-46px;--s2:-92px;--nb:10px}.hud.bar8.slab.solo:not(.port){--sx:156px;--nx:156px}.hud.bar8.solo:not(.port,.slab){--sx:151px;--nx:151px}.hud.solo.port:not(.slab){--sx:152px;--nx:152px}.hud.bar8:not(.port) .tap button:nth-child(3){right:var(--sx)}
 /* 四比三的平板(1080×810、1024×768)与七百多宽的横屏地方窄：贴纸收紧一点 */@media(max-aspect-ratio:138/100) and (max-width:1166px){.hud.bar8.slab:not(.port){--dw:41px;--dg:2px}}@media(max-width:799px){.hud.bar8:not(.port,.slab){--gp:2px;--dw:40px;--dg:1px}}
 @media(max-width:699px){.hud.touch:not(.port,.slab) .tap button:first-child{gap:1px;padding:0 2px;font-size:15px}}
 :where(.hud).touch .prompt.build{bottom:calc(var(--bottom) + 10px)}.touch.building .dock{display:none}

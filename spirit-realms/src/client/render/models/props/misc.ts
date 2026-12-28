@@ -1,4 +1,4 @@
-/** 容器、掉落物、裂隙、平台、墙体、撤离点、遗冢 */
+/** 容器、掉落物、裂隙、平台、墙体、撤离点、传送石、遗冢 */
 import * as THREE from 'three';
 import type { EntView } from '../../../../shared/protocol';
 import type { Element } from '../../../../shared/types';
@@ -134,6 +134,19 @@ export function extractProp(v: EntView): PropApi {
   let st = '', c = '', ems: ReturnType<typeof p.emit>[] = [], prog = -1; const refresh = (n: EntView) => { const d = (n.data ?? {}) as { state?: string; prog?: number }, s = d.state ?? 'open'; if (s !== st) { st = s; c = EX[s] ?? EX.open; runes.tint(c); tips.tint(c); for (const q of segs) q.tint(c); p.set?.sprites.remove(ems); p.ems = p.ems.filter(q => !ems.includes(q)); const on = s !== 'locked'; ems = [p.emit('disc', { p: [0, 0.2, 0], c, size: r * 2.9, a: on ? 0.6 : 0.3 }), p.emit('halo', { p: [0, 0.22, 0], c, size: r * 2.1, a: on ? 0.55 : 0.3 })]; if (on) ems.push(p.emit('beam', { p: [0, 0.1, 0], c, size: r * 1.15, rise: 17, a: 0.42 }), p.emit('beam', { p: [0, 0.1, 0], c: lite(c, 0.5), size: r * 0.4, rise: 22, a: 0.5 }), p.emit('star', { p: [0, 0.2, 0], c: lite(c, 0.3), n: 14, size: 0.26, rise: 4.2, speed: 0.3, spread: r * 0.7 })); else ems.push(p.emit('beam', { p: [0, 0.1, 0], c, size: r * 0.7, rise: 6, a: 0.2 })); p.lights = []; p.light([0, 1.4, 0], c, on ? 1 : 0.4, 10, false); } const k = Math.round((d.prog ?? 0) * S); if (k !== prog) { prog = k; segs.forEach((q, i) => q.show(i < k)); } };
   refresh(v); p.tick = (_, t) => { runes.set([0, 0.2 + 0.012 * Math.sin(t * 2), 0], [0, t * (st === 'locked' ? 0.08 : 0.3), 0], [r, 1, r]); if (st === 'locked') { runes.tint(c).col.multiplyScalar(0.45); tips.tint(c).col.multiplyScalar(0.5); } else tips.tint(c).col.multiplyScalar(0.85 + 0.25 * Math.sin(t * 3)); };
   return { root: p.root, height: 3, refresh, dispose: () => p.dispose() };
+}
+
+/** 传送石：矮石座上悬着一块刻符的石碑，人能从底下走过。亮着时符文金黄、一道细光柱远远看得见；没亮只是块灰石头，不发光也不发红 */
+export function wayProp(v: EntView): PropApi {
+  const p = new Prop(v.id); p.r = 2.4; p.height = 4.2; p.cull = 260; const lit = '#ffe27a', dull = '#8f9cae';
+  p.part(kit('way:base', g => { g.cyl(1.72, 1.6, 0.16, C.stoneD, { p: [0, -0.06, 0] }, 12); g.cyl(1.36, 1.28, 0.12, C.stone, { p: [0, 0.1, 0], top: C.stoneL }, 12); g.ring(4, i => { g.box(0.3, 0.42 + 0.1 * (i % 2), 0.26, C.stone, { p: [0, 0.06, 1.42], r: [0.08, 0, 0], top: C.moss }, 0.05); g.rock(0.16, C.stoneD, { p: [0.36, 0.08, 1.5], r: [i, i, 0] }, 0); }, Math.PI / 4); }, { ao: 0.15 }));
+  const slab = p.part(kit('way:slab', g => { g.ext([[0, -0.95], [0.36, -0.5], [0.46, 0.5], [0.3, 0.98], [0, 1.16], [-0.3, 0.98], [-0.46, 0.5], [-0.36, -0.5]], 0.3, C.stoneL, { p: [0, 0, -0.15], c2: C.stone }, 0.05); for (const y of [-0.36, 0.72]) g.box(0.96, 0.09, 0.38, C.gold, { p: [0, y, 0], m: 1 }, 0.02); g.ring(3, i => g.rock(0.11 + 0.04 * i, C.stone, { p: [0, -0.75 + 0.2 * i, 0.72], r: [i, i * 2, 0] }, 0)); }, { ao: 0 }));
+  const runes = p.part(kit('way:runes', g => { for (const s of [0, Math.PI]) g.at({ r: [0, s, 0] }, () => { g.rune(340, 0.44, '#ffffff', { p: [0, 0.32, 0.165], g: 1.1 }); g.rune(341, 0.26, '#ffffff', { p: [0, -0.02, 0.165], g: 1.1 }); }); }, { ao: 0, cast: false }));
+  const ring = p.part(kit('way:ring', g => { g.tor(1.06, 0.022, '#ffffff', { r: [P2, 0, 0], g: 1, j: 0 }, 40, 4); g.ring(8, i => g.rune(342 + i, 0.17, '#ffffff', { p: [0, 0, 0.84], r: [-P2, 0, 0], g: 1 })); }, { ao: 0, cast: false }), [0, 0.24, 0]);
+  let on: boolean | null = null, k = 0; const refresh = (n: EntView) => { const o = (n.data as { state?: string } | undefined)?.state === 'open'; if (o === on) return; if (o && on === false) p.set?.chip(p, [0, 2.6, 0], ['#ffffff', lit, '#fff3b8'], 16, 3, 0.1); else k = o ? 1 : 0; on = o; p.mute([...p.ems]); p.lights = []; for (const q of [runes, ring]) q.tint(o ? lit : dull);
+    if (o) { p.emit('glow', { p: [0, 2.6, 0], c: lit, size: 3.4, a: 0.34 }); p.emit('disc', { p: [0, 0.26, 0], c: lit, size: 3.6, a: 0.42 }); p.emit('beam', { p: [0, 3.4, 0], c: lit, size: 0.5, rise: 13, a: 0.34 }); p.emit('star', { p: [0, 0.3, 0], c: '#fff3b8', n: 7, size: 0.2, rise: 3, speed: 0.26, spread: 1 }); p.light([0, 2.4, 0], lit, 0.9, 10, false); } };
+  refresh(v); p.tick = (dt, t) => { k = Math.min(1, Math.max(0, k + (on ? dt : -dt) * 1.4)); const y = 2.45 + 0.35 * k + (0.03 + 0.05 * k) * Math.sin(t * 1.3), a = t * 0.35 * k; slab.set([0, y, 0], [0, a, 0]); runes.set([0, y, 0], [0, a, 0]).tint(on ? lit : dull).col.multiplyScalar(on ? 0.85 + 0.25 * Math.sin(t * 2.4) : 0.4); ring.tint(on ? lit : dull).col.multiplyScalar(on ? 1 : 0.35); };
+  return { root: p.root, height: 4.2, refresh, dispose: () => p.dispose() };
 }
 
 /** 遗冢：插剑小坟与灵灯 */

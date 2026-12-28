@@ -27,7 +27,7 @@ export function syncCompanion(p: PlayerEnt, u: BeastEnt) {
   const i = u.inst; if (!i) return; const n = panel(p, i), o = u.base; if (u.lv === i.lv && Math.abs(n.maxHp - o.maxHp) < 1 && Math.abs(n.atk - o.atk) < 0.05 && Math.abs(n.spi - o.spi) < 0.05) return;
   const k = u.hp / u.stats.maxHp; u.lv = i.lv; u.base = n; u.stats = cloneStats(n); svc.refreshStats(u); u.hp = Math.max(1, u.stats.maxHp * k);
 }
-const beside = (w: World, p: PlayerEnt, k: number): [number, number] => { for (let t = 0; t < 6; t++) { const a = p.rot + Math.PI + (k ? 0.7 : -0.7) + t * 0.9, r = 2.2 + t * 0.2, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (!w.isVoid(x, z) && Math.abs(w.ground(x, z, p.y + 0.5) - p.y) < 2.5) return [x, z]; } return [p.x, p.z]; };
+const beside = (w: World, p: PlayerEnt, k: number): [number, number] => { for (let t = 0; t < 6; t++) { const a = p.rot + Math.PI + (k ? 0.7 : -0.7) + t * 0.9, r = 2.2 + t * 0.2, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (!w.isVoid(x, z) && Math.abs(w.ground(x, z, p.y + 0.5) - p.y) < 2.5) return [x, z]; } return w.isVoid(p.x, p.z) ? [p.safePos[0], p.safePos[2]] : [p.x, p.z]; };
 function recall(w: World | undefined, u: BeastEnt) { if (u.inst) u.inst.hp = Math.min(1, Math.max(0.05, u.hp / u.stats.maxHp)); if (w?.ents.has(u.id)) w.remove(u); else u.dead = true; }
 
 /** 收回全部随行（离开世界/断线） */
@@ -120,7 +120,7 @@ export function tickCompanion(w: World, u: BeastEnt, dt: number) {
   const b = brain(u), spd = Math.max(4.6, def(u).base.spd), dist = d2(u, p), dy = Math.abs(u.y - p.y);
   if (held(w, u, dt) || tickCast(w, u, dt)) return;
   const stay = p.cmdMode === 'stay'; if (stay && !b.staying) { b.staying = true; u.home = { x: u.x, z: u.z, r: 3 }; } else if (!stay) b.staying = false;
-  if (!stay && (dist > COMP.tele || (dist > 9 && b.stuck > 3) || (dy > 7 && p.airborne <= 0 && b.stuck > 1) || (dist > 6 && dy > 14 && p.airborne <= 0))) { const [x, z] = beside(w, p, b.slot ?? 0); u.x = x; u.z = z; u.y = Math.max(p.y, w.ground(x, z, p.y + 0.5)); u.vx = u.vy = u.vz = 0; b.stuck = 0; b.path = undefined; b.tgt = undefined; w.fx({ f: 'magic', s: 'portal', x, y: u.y, z, el: def(u).element }); return; }
+  if (!stay && (dist > COMP.tele || (dist > 9 && b.stuck > 3) || (dy > 7 && p.airborne <= 0 && b.stuck > 1) || (dist > 6 && dy > 14 && p.airborne <= 0))) { const [x, z] = beside(w, p, b.slot ?? 0); u.x = x; u.z = z; u.y = w.isVoid(p.x, p.z) ? w.ground(x, z, p.safePos[1] + 0.5) : Math.max(p.y, w.ground(x, z, p.y + 0.5)); u.vx = u.vy = u.vz = 0; b.stuck = 0; b.path = undefined; b.tgt = undefined; w.fx({ f: 'magic', s: 'portal', x, y: u.y, z, el: def(u).element }); return; }
   if (w.time >= b.retarget) { b.retarget = w.time + 0.4; b.tgt = p.cmdMode === 'gather' && w.time - u.lastHurt > 4 ? undefined : chooseTarget(w, u, p)?.id; if (b.tgt === undefined && u.mood === 'angry') setMood(w, u, undefined); }
   const t = w.unit(b.tgt), foe = targetable(u, t) ? t : undefined; duties(w, u, p, foe);
   const root = rooted(u), v = root ? 0 : spd; if (!root && sidestep(w, u, dt, spd * 1.15)) return;

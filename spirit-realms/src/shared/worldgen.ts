@@ -1,7 +1,7 @@
 /** 世界生成入口。结果是纯数据且只读，按 (def, seed, tier) 缓存最近若干份。细节见 docs/WORLDGEN.md */
 import type { CreateTerrain, Terrain } from './terrain';
 import type { RealmDef, WorldDef } from './types';
-import { buildWorld } from './worldgen/layout';
+import { buildWorld } from './worldgen/isle';
 import { buildRealm } from './worldgen/realms';
 import { STYLES } from './worldgen/styles';
 

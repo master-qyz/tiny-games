@@ -261,7 +261,7 @@ describe('接入模拟', () => {
   /** 平坦空地、清场、指定灵阵，玩家 40 级 */
   function stage(species: string[], slots: (keyof Loadout)[] = ['f1', 'r2', 'core'], seed = 42): { e: Env; w: World; p: PlayerEnt; x: number; z: number } {
     const e = boot(1, seed), w = e.w(), t = w.terrain, p = e.p; for (const v of [...w.ents.values()]) if (v.kind !== 'player') w.remove(v); if (w.state.spawn) w.state.spawn.next = 1e9; w.weather = 'clear'; let best = [0, 0], bs = 1e9;
-    for (let x = -t.half + 50; x < t.half - 50; x += 14) for (let z = -t.half + 50; z < t.half - 50; z += 14) { let s = 0; for (let i = 0; i < 24; i++) { const r = 3 + i % 4 * 6, a = i * 0.9; s += t.slope(x + Math.sin(a) * r, z + Math.cos(a) * r) * 4 + (w.isWater(x + Math.sin(a) * r, z + Math.cos(a) * r) ? 6 : 0); } if (s < bs) { bs = s; best = [x, z]; } }
+    for (let x = -t.half + 50; x < t.half - 50; x += 14) for (let z = -t.half + 50; z < t.half - 50; z += 14) { let s = 0; for (let i = 0; i < 24; i++) { const r = 3 + i % 4 * 6, a = i * 0.9, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; s += t.slope(px, pz) * 4 + (w.isVoid(px, pz) ? 50 : w.isWater(px, pz) ? 6 : 0); } if (s < bs) { bs = s; best = [x, z]; } }
     const [x, z] = best; p.x = x; p.z = z; p.y = w.ground(x, z); p.safePos = [x, p.y, z]; w.reindex(p); p.save.lv = 40; p.save.beasts = species.map(s => inst(s, { lv: 40 })); const lo: Loadout = {}; p.save.beasts.forEach((b, i) => { lo[slots[i]] = b.uid; }); p.save.presets[p.save.preset] = lo; svc.recompile(p); p.sp = 999; p.hp = p.stats.maxHp; return { e, w, p, x, z };
   }
   const aim = (p: PlayerEnt, d = 8) => ({ x: p.x, y: p.y, z: p.z + d, rot: 0, pitch: 0 });

@@ -35,6 +35,7 @@ export type Cmd =
   | { c: 'offer'; world: WorldId }                                        // 在星门献祭
   | { c: 'attune'; world: WorldId }                                       // 祭坛共鸣开启
   | { c: 'travel'; world: WorldId }
+  | { c: 'way'; id: string }                                             // 传往本界一块点亮的传送石
   // 秘境
   | { c: 'realm'; op: 'enter' | 'abandon'; realm?: RealmId; tier?: number; pvp?: boolean; squad?: 'team' | 'solo'; /** 点名带进去的消耗品；不写就带快捷栏里的 */ pack?: string[] }
   | { c: 'safe'; slot: number }                                           // 切换灵囊格的保险标记
@@ -100,7 +101,7 @@ export interface Vitals {
   hp: number; maxHp: number; sp: number; maxSp: number; st: number; maxSt: number; hunger: number; temp: number; ult: number; shield: number;
   cd: Partial<Record<SkillKey, [number, number]>>;        // [剩余, 总]
   buffs: [string, number, number?][];                     // [名称或 StatusId, 剩余秒, 层]
-  ultLeft?: number; downed?: number; /** 正躺着就寝 */ rest?: boolean; speed: number; feather?: boolean;
+  ultLeft?: number; downed?: number; /** 坠入云海而死：无人能救 */ fell?: boolean; /** 正在引导传往哪块传送石 */ way?: { name: string; left: number; total: number }; /** 正躺着就寝 */ rest?: boolean; speed: number; feather?: boolean;
 }
 /** 一笔临时加成。k：食=料理 药=丹药 增益 光环=随行灵兽 状态；n 为名称，状态则为 StatusId；lock=定身 */
 export interface TempGain { k: 'food' | 'potion' | 'buff' | 'aura' | 'status'; n: string; s: StatMods; lock?: boolean }
@@ -116,6 +117,8 @@ export interface SelfSections {
   quests: { active: PlayerSave['quests']; done: string[] };
   codex: { species: PlayerSave['codex']; reactions: string[]; resonances: string[] };
   progress: { tech: string[]; worlds: WorldId[]; offered: Record<string, number>; bossKills: Record<string, number> };
+  /** 本界点亮的传送石（poi way 的 id），全房间共享 */
+  ways: { world: string; lit: string[] };
   realm: RealmHud | null;
 }
 export interface RealmHud {
@@ -137,7 +140,7 @@ export type SMsg =
   | { m: 'fx'; e: FxEvent[] }
   | { m: 'self'; s: Partial<SelfSections> }
   | { m: 'move'; x: number; y: number; z: number; why: 'correct' | 'tp' }                            // 强制位移
-  | { m: 'impulse'; kind: 'dash' | 'launch' | 'knock' | 'blink'; x: number; y: number; z: number; time: number; glide?: number } // x,y,z = 位移向量(dash/blink/knock) 或 速度(launch)
+  | { m: 'impulse'; kind: 'dash' | 'launch' | 'knock' | 'blink'; x: number; y: number; z: number; time: number; glide?: number; /** 位移技越过缺口落到对岸；没有则遇岛缘即停 */ hop?: boolean } // x,y,z = 位移向量(dash/blink/knock) 或 速度(launch)
   | { m: 'env'; time: number; day: number; weather: WeatherId }
   | { m: 'toast'; text: string; kind?: 'info' | 'good' | 'bad' | 'epic'; icon?: string }
   | { m: 'loot'; items: ItemStack[] }                                                                 // 右侧拾取提示

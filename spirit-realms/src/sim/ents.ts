@@ -39,6 +39,8 @@ export interface PlayerEnt extends UnitBase {
   ultOn?: { left: number; sp: string };
   compiled: CompiledLoadout; ramp: Partial<Record<SkillKey, number>>; prism: number; comboStep: number; comboAt: number;
   downed?: number;             // 倒地剩余秒
+  fell?: boolean;              // 坠入云海：没有尸身可救，等着醒来
+  way?: { id: string; name: string; left: number; total: number; x: number; z: number; at: number };   // 正在引导传往哪块传送石，at=起手时刻
   aim: { x: number; y: number; z: number; rot: number; pitch: number; target?: number };
   hold?: string;               // 手持物
   cmdMode: 'follow' | 'attack' | 'gather' | 'stay'; cmdTarget?: number;

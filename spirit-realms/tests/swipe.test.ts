@@ -1,7 +1,7 @@
 /** 攻击键上的滑动：点按、按住照常出手；上滑跳、左滑闪；滑住、收回、再滑；一次按压里先攻后跳；挪拇指不误触发 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.hoisted(() => { const m = new Map<string, string>(), any = globalThis as Record<string, unknown>; any.localStorage ??= { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => m.set(k, v), removeItem: (k: string) => m.delete(k) }; });
-import { flickOf, SWIPE, Swiper } from '../src/client/ui/hud/swipe';
+import { flickOf, SWIPE, Swiper, swipeProps } from '../src/client/ui/hud/swipe';
 
 /** 一根手指：log 记下按键收到的动作，go(dx, dy, 毫秒) 匀速挪过去 */
 function finger(k = 1, again = true) {
@@ -24,6 +24,12 @@ describe('普攻不迟钝', () => {
   it('画面卡过一下、定时器晚到：先等排在后头的挪动进来，再定出不出手', () => {
     const now = vi.spyOn(performance, 'now').mockReturnValue(0), f = finger(); f.down(); now.mockReturnValue(200); vi.advanceTimersByTime(SWIPE.look); expect(f.say()).toBe(''); f.s.move(100, 60, 200); vi.advanceTimersByTime(20); expect(f.say()).toBe('跳'); f.up(); f.say();
     now.mockReturnValue(300); f.down(); now.mockReturnValue(500); vi.advanceTimersByTime(SWIPE.look + 1); expect(f.say()).toBe('攻'); now.mockRestore();
+  });
+  it('画面卡住几百毫秒，迟到的挪动照手指动的时刻算：上滑不被吞掉', () => {
+    const on = new Map<string, (e: unknown) => void>(), log: string[] = []; vi.stubGlobal('window', { addEventListener: (k: string, f: (e: unknown) => void) => on.set(k, f), removeEventListener: (k: string) => on.delete(k) }); vi.stubGlobal('innerWidth', 844); vi.stubGlobal('innerHeight', 390);
+    const el = { setPointerCapture() {}, classList: { add() {}, remove() {} }, addEventListener() {}, removeEventListener() {} }, at = (y: number, timeStamp: number) => ({ pointerId: 7, clientX: 700, clientY: y, timeStamp, currentTarget: el, preventDefault() {}, stopPropagation() {} }), clock = vi.spyOn(performance, 'now');
+    const p = swipeProps(new Swiper({ attack: d => log.push(d ? '攻' : '收'), rest: () => log.push('停'), flick: (f, d) => log.push(f + (d ? '' : '止')) }));
+    clock.mockReturnValue(1000); p.onPointerDown(at(285, 990)); clock.mockReturnValue(1012); on.get('pointermove')!(at(262, 1005)); clock.mockReturnValue(1500); on.get('pointermove')!(at(250, 1040)); expect(log.join()).toBe('jump'); clock.mockRestore(); vi.unstubAllGlobals();
   });
   it('按住期间拇指慢慢挪位、来回晃，不误跳误闪', () => { const f = finger(); f.down(); f.wait(100); for (let i = 0; i < 12; i++) f.go(i % 4 < 2 ? -7 : 7, i % 3 ? -6 : 6, 220); for (let i = 0; i < 10; i++) f.go(-6, -8, 400); expect(f.say()).toBe('攻'); });
 });

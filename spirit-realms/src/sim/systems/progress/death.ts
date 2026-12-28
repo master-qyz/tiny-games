@@ -1,11 +1,11 @@
-/** 倒地、救援、复活、就寝 */
+/** 倒地、救援、坠海、复活、就寝 */
 import type { PlayerEnt, Unit } from '../../ents';
 import type { World } from '../../world';
 import { DAY_LEN } from '../../../shared/constants';
 import { playerBase } from '../../../shared/formulas';
 import { gameOf, svc } from '../../services';
 import { alive, bump, clock, priv } from './priv';
-import { place } from './move';
+import { place, support, unhook } from './move';
 
 export const REVIVE_R = 3.5, REVIVE_SEC = 3, DOWN_TEAM = 20, DOWN_SOLO = 3;
 const say = (p: PlayerEnt, text: string) => gameOf(p).all({ m: 'chat', from: '系统', text, sys: true });
@@ -14,26 +14,31 @@ const mates = (w: World, p: PlayerEnt) => [...w.players.values()].filter(o => o 
 function downPlayer(w: World, p: PlayerEnt, killer: Unit | null) {
   if (p.downed !== undefined) return; const v = priv(p); p.hp = 0; p.shield = 0; p.ultOn = undefined;
   if (v.god) { p.hp = p.stats.maxHp; return; }
-  p.downed = mates(w, p).length ? DOWN_TEAM : DOWN_SOLO; v.downAt = clock(p); v.killer = killer?.id; v.revive = undefined; v.sleeping = undefined;
+  const t = w.terrain; p.fell = t.void !== null && support(w, p.x, p.z, p.y) <= t.void || undefined;   // 在岛外倒下的，谁也够不着
+  p.downed = !p.fell && mates(w, p).length ? DOWN_TEAM : DOWN_SOLO; v.downAt = clock(p); v.killer = killer?.id; v.revive = undefined; v.sleeping = undefined;
   p.statuses.length = 0; p.gauges = {}; p.anim = 'dead'; p.animLock = 0; p.ramp = {}; bump(p, 'deaths'); w.touch(p); gameOf(p).dirty(p, 'profile');
-  if (gameOf(p).online > 1) say(p, `${p.name} 倒下了${killer ? `（${killer.name}）` : ''}`);
+  if (gameOf(p).online > 1) say(p, p.fell ? `${p.name} 坠入云海` : `${p.name} 倒下了${killer ? `（${killer.name}）` : ''}`);
 }
+/** 坠入云海：当场死去，涅槃救不回，也不等队友；三秒后（或在死亡面板上点一下）照常醒来 */
+export function plunge(w: World, p: PlayerEnt) { if (!alive(p)) return; if (priv(p).god) return unhook(w, p); downPlayer(w, p, null); }
 /** 倒地计时归零或主动放弃 */
 function perish(w: World, p: PlayerEnt) {
-  const v = priv(p); p.downed = undefined;
+  const v = priv(p); p.downed = p.fell = undefined;
   if (p.realm) { svc.realmPlayerDied(w, p, w.unit(v.killer) ?? null); if (p.hp <= 0 && !p.realm) svc.respawn(p); return; }
   const lost = Math.floor(p.save.jade * 0.1); if (lost > 0) { svc.addJade(p, -lost); svc.toast(p, `遗落了 ${lost} 灵玉`, 'bad'); }
   svc.respawn(p);
 }
 function raise(p: PlayerEnt, hp: number) {
+  if (p.fell) return;
   const w = gameOf(p).worldOf(p); p.downed = undefined; p.hp = Math.max(1, p.stats.maxHp * Math.min(1, Math.max(0.05, hp))); p.anim = 'idle'; p.animLock = 0; p.lastHurt = w.time; priv(p).revive = undefined;
   svc.refreshStats(p); svc.applyStatus(w, p, { id: 'invuln', dur: 2.5 }); w.touch(p); w.fx({ f: 'magic', s: 'revive', x: p.x, y: p.y + 1, z: p.z, el: 'light' });
 }
 /** 床（仍存在）或所在世界的出生点；都没有则青岚界出生点 */
 export function homeOf(p: PlayerEnt): { key: string; x: number; z: number; y?: number } {
   const g = gameOf(p), s = p.save, open = (k?: string) => !!k && (g.save.worlds as string[]).includes(k);
-  if (s.bed && open(s.bedWorld)) {
-    const w = g.world(s.bedWorld!), [x, y, z] = s.bed; let ok = false; w.each(x, z, 2.5, e => { if (e.kind === 'bld' && e.def.func.t === 'bed' && Math.abs(e.y - y) < 2) ok = true; });
+  const w = s.bed && open(s.bedWorld) ? g.world(s.bedWorld!) : undefined;   // 头一回载入这一界时可能连床带屋一起退了料，所以先载入再看床还在不在
+  if (w && s.bed) {
+    const [x, y, z] = s.bed; let ok = false; w.each(x, z, 2.5, e => { if (e.kind === 'bld' && e.def.func.t === 'bed' && Math.abs(e.y - y) < 2) ok = true; });
     if (ok) return { key: s.bedWorld!, x, y, z }; s.bed = undefined; s.bedWorld = undefined;
   }
   let key = 'verdant'; try { const k = g.worldOf(p).key; if (open(k)) key = k; } catch { /* 不在世界中：回初始界 */ }
@@ -46,18 +51,19 @@ export function goHome(p: PlayerEnt) {
   place(w, p, h.x, h.z, h.y === undefined ? undefined : Math.max(h.y, w.ground(h.x, h.z, h.y + 0.8)));
 }
 function respawn(p: PlayerEnt) {
-  p.downed = undefined; p.statuses.length = 0; p.gauges = {}; p.shield = 0; p.ultOn = undefined; p.animLock = 0; p.anim = 'idle'; p.cds = {};
+  p.downed = p.fell = undefined; p.statuses.length = 0; p.gauges = {}; p.shield = 0; p.ultOn = undefined; p.animLock = 0; p.anim = 'idle'; p.cds = {};
   p.buffs = []; svc.refreshStats(p); p.hp = p.stats.maxHp * 0.7; p.sp = playerBase(p.save.lv).sp; p.stamina = 100; p.save.hunger = Math.max(p.save.hunger, 50);
   goHome(p); const w = gameOf(p).worldOf(p); svc.applyStatus(w, p, { id: 'invuln', dur: 3 }); w.touch(p); w.fx({ f: 'magic', s: 'portal', x: p.x, y: p.y + 1, z: p.z, el: 'light' }); svc.refreshCompanions(p); gameOf(p).dirty(p, 'loadout');
 }
 /** 开始引导救援 */
 export function startRevive(w: World, p: PlayerEnt, id: number) {
-  const t = w.get(id); if (!alive(p) || t?.kind !== 'player' || t === p || t.downed === undefined) return; if (Math.hypot(t.x - p.x, t.z - p.z) > REVIVE_R) return svc.toast(p, '靠近些才能施救', 'bad');
+  const t = w.get(id); if (!alive(p) || t?.kind !== 'player' || t === p || t.downed === undefined || t.fell) return; if (Math.hypot(t.x - p.x, t.z - p.z) > REVIVE_R) return svc.toast(p, '靠近些才能施救', 'bad');
   const v = priv(p); if (v.revive?.id === id) return; v.revive = { id, left: REVIVE_SEC }; svc.toast(t, `${p.name} 正在救你`, 'info');
 }
 export function tickDeath(w: World, p: PlayerEnt, dt: number) {
   const v = priv(p);
   if (p.downed !== undefined) {
+    if (p.fell) { p.hp = 0; p.anim = 'fall'; p.y -= 28 * dt; if ((p.downed -= dt) <= 0) perish(w, p); return; }
     if (p.hp > 0) { p.downed = undefined; w.touch(p); return; }           // 被技能直接治疗救起
     const helped = [...w.players.values()].some(o => priv(o).revive?.id === p.id && alive(o)); if (!helped) p.downed -= dt;
     p.anim = 'dead'; if (p.downed <= 0) perish(w, p); return;
@@ -73,7 +79,7 @@ export function tickDeath(w: World, p: PlayerEnt, dt: number) {
 export function giveUp(w: World, p: PlayerEnt) { if (p.downed !== undefined && clock(p) - priv(p).downAt >= 1) perish(w, p); }
 /** 断线时若仍倒地：按放弃救援处理，杜绝掉线免罚。秘境由秘境系统处理 */
 export function leaveDowned(p: PlayerEnt) {
-  if (p.downed === undefined || p.realm) return; const g = gameOf(p); p.downed = undefined; svc.addJade(p, -Math.floor(p.save.jade * 0.1));
+  if (p.downed === undefined || p.realm) return; const g = gameOf(p); p.downed = p.fell = undefined; svc.addJade(p, -Math.floor(p.save.jade * 0.1));
   const h = homeOf(p), w = g.world(h.key); p.hp = p.stats.maxHp * 0.7; p.save.world = h.key; p.x = h.x; p.z = h.z; p.y = h.y ?? w.ground(h.x, h.z);
 }
 // ───── 就寝 ─────

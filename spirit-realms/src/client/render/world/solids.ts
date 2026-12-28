@@ -11,7 +11,13 @@ import { CLOUD_GLSL, NOISE_GLSL, type Uni, col, hook, retire } from './shared';
 
 /** 精模→简模的切换距离（到格子边缘，米） */
 const CELL = 64, FAR = { low: 26, mid: 62, high: 130 };
-interface Job { x: number; z: number; list: Terrain['solids']; /** [精模, 简模]，按需建造 */ m: [THREE.Mesh | null, THREE.Mesh | null]; lod: 0 | 1; lit: boolean }
+/** 2×2 格并成一块：整块都在简模距离外时只画一张合并的简模，远处不再一格一次绘制；离开这么远后放掉各格的精模 */
+const BLOCK = CELL * 2, KEEP = 150;
+type Mesh = THREE.Mesh | null | undefined;
+/** m=[精模, 简模]：undefined 未建，null 建过但是空的 */
+interface Cell { x: number; z: number; list: Terrain['solids']; m: [Mesh, Mesh]; lod: 0 | 1; lit: boolean }
+interface Block { x: number; z: number; cells: Cell[]; m: Mesh; far: boolean }
+interface Job { d: number; b: Block; c: Cell | null }
 /** 构件/远景树等共用的风格化材质；aux = [表面类别, 遮蔽, 相位, 摆动] */
 export function solidMaterial(uni: Uni, art: Art, o: { spin?: boolean } = {}): THREE.MeshLambertMaterial {
   const v = (x: unknown) => ({ value: x }); setTimeout(warmLeaves, 600);
@@ -57,30 +63,44 @@ const spots = (l: Lamp[], c: THREE.Color) => {
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('iP', new THREE.InstancedBufferAttribute(P, 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(C, 3)); g.instanceCount = n; return g;
 };
 export class Solids {
-  group = new THREE.Group(); lamps: Lamp[] = []; private mat: THREE.MeshLambertMaterial; private spinMat: THREE.MeshLambertMaterial | null = null; private jobs: Job[] = []; private cells: Job[] = []; private q: keyof typeof FAR = 'mid'; private haloed = false; private halo: THREE.Mesh; private lights: THREE.PointLight[] = []; private cc = new THREE.Color(); private near: { l: Lamp; d: number }[] = [];
+  group = new THREE.Group(); lamps: Lamp[] = []; private mat: THREE.MeshLambertMaterial; private spinMat: THREE.MeshLambertMaterial | null = null; private jobs: Job[] = []; private blocks: Block[] = []; private q: keyof typeof FAR = 'mid'; private haloed = false; private halo: THREE.Mesh; private lights: THREE.PointLight[] = []; private cc = new THREE.Color(); private near: { l: Lamp; d: number }[] = [];
   constructor(private t: Terrain, private world: string, private art: Art, private uni: Uni, shadows: boolean) {
     this.mat = solidMaterial(uni, art); this.halo = this.aura(); const cells = new Map<string, Terrain['solids']>(), gears: Terrain['solids'] = [];
     for (const s of t.solids) { if (s.model === 'gear_big') { gears.push(s); continue; } const k = Math.floor(s.x / CELL) + ',' + Math.floor(s.z / CELL); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(s); }
-    for (const [k, list] of cells) { const [i, j] = k.split(',').map(Number); this.cells.push({ x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, list, m: [null, null], lod: 0, lit: false }); } this.jobs = [...this.cells];
+    const bl = new Map<string, Block>(); for (const [k, list] of cells) { const [i, j] = k.split(',').map(Number), I = i >> 1, J = j >> 1, id = I + ',' + J; let b = bl.get(id); if (!b) { bl.set(id, b = { x: (I + 0.5) * BLOCK, z: (J + 0.5) * BLOCK, cells: [], m: undefined, far: false }); this.blocks.push(b); } b.cells.push({ x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, list, m: [undefined, undefined], lod: 0, lit: false }); }
     if (gears.length) { const g = new Geo(); g.mat = M.metal; g.grad = [0, 1, 0.7, 1.05]; g.mix(art.trim, art.stone[1], 0.3); gear(g, 1, 0.13, 14); g.push(0, 0.1, 0); g.col(art.roof[0]); gear(g, 0.5, 0.11, 10); g.pop(); g.mat = M.glow; g.grad = null; g.col(art.lamp, 1, 0.8); g.lathe([[0.1, 0.2], [0.07, 0.26], [0, 0.27]], 10); const geo = g.build(); this.spinMat = solidMaterial(uni, art, { spin: true }); const m = new THREE.InstancedMesh(geo, this.spinMat, gears.length), q = new THREE.Matrix4(); gears.forEach((s, i) => { q.makeScale(s.hx * 1.18, (s.y1 - s.y0) * 5, s.hz * 1.18).setPosition(s.x, s.y0, s.z); m.setMatrixAt(i, q); }); geo.setAttribute('spin', new THREE.InstancedBufferAttribute(Float32Array.from(gears, s => ((s.seed ?? 0) & 1 ? 1 : -1) * (0.6 + ((s.seed ?? 0) % 7) / 10)), 1)); m.receiveShadow = true; m.castShadow = shadows; m.computeBoundingSphere(); this.group.add(m); }
   }
   get pending() { return this.jobs.length; }
-  nearest(x: number, z: number) { let m = Infinity; for (const j of this.jobs) m = Math.min(m, this.gap(j, x, z)); return m; }
-  private gap(j: Job, x: number, z: number) { return Math.max(Math.abs(j.x - x), Math.abs(j.z - z)) - CELL / 2; }
-  /** 由近及远建造；远处先出简模，走近后再补精模 */
-  build(fx: number, fz: number, budget: number, near = 0) {
-    if (!this.jobs.length) return; const t0 = performance.now(), F = FAR[this.q]; this.jobs.sort((a, b) => this.gap(b, fx, fz) - this.gap(a, fx, fz));
-    while (this.jobs.length && (performance.now() - t0 < budget || this.gap(this.jobs[this.jobs.length - 1], fx, fz) < near)) { const j = this.jobs.pop()!; if (!j.m[0] && !j.m[1]) j.lod = this.gap(j, fx, fz) > F ? 1 : 0; if (!j.m[j.lod]) j.m[j.lod] = this.cell(j, j.lod); this.show(j); } if (!this.jobs.length && !this.haloed) this.haloes();
+  private gap(j: { x: number; z: number }, x: number, z: number, half = CELL / 2) { return Math.max(Math.abs(j.x - x), Math.abs(j.z - z)) - half; }
+  /** 按离人远近定下每块、每格该用哪一档，缺的排进工单（近的在末尾）；没建好之前先用手头有的顶着 */
+  private plan(x: number, z: number) {
+    const F = FAR[this.q], J = this.jobs; J.length = 0;
+    for (const b of this.blocks) {
+      const d = this.gap(b, x, z, BLOCK / 2); b.far = d > F * (b.far ? 0.95 : 1.08); if (b.far && b.m === undefined) J.push({ d, b, c: null });
+      if (d > F + KEEP && b.m !== undefined) for (const c of b.cells) for (const i of [0, 1] as const) { this.drop(c.m[i]); c.m[i] = undefined; }
+      if (!b.far) for (const c of b.cells) { const e = this.gap(c, x, z); c.lod = e > F * (c.lod ? 0.92 : 1.08) ? 1 : 0; if (c.m[c.lod] === undefined) J.push({ d: e, b, c }); } this.show(b);
+    }
+    J.sort((a, b) => b.d - a.d);
   }
-  private show(j: Job) { const k = j.m[j.lod] ? j.lod : (1 - j.lod) as 0 | 1; for (const i of [0, 1] as const) if (j.m[i]) j.m[i]!.visible = i === k; }
+  private drop(m: Mesh) { if (m) { m.removeFromParent(); m.geometry.dispose(); } }
+  nearest(x: number, z: number) { this.plan(x, z); return this.jobs.length ? this.jobs[this.jobs.length - 1].d : Infinity; }
+  /** 由近及远建造；远处先出并块的简模，走近后再补各格精模 */
+  build(fx: number, fz: number, budget: number) {
+    const t0 = performance.now(), J = this.jobs; if (!J.length) return;
+    do { const { b, c } = J.pop()!; if (c) c.m[c.lod] = this.mesh([c], c.lod); else b.m = this.mesh(b.cells, 1); this.show(b); } while (J.length && performance.now() - t0 < budget); if (!J.length && !this.haloed) this.haloes();
+  }
+  private show(b: Block) {
+    const some = (c: Cell) => c.m[0] !== undefined || c.m[1] !== undefined, whole = b.m !== undefined && (b.far || !b.cells.every(some)); if (b.m) b.m.visible = whole;
+    for (const c of b.cells) { const k = c.m[c.lod] !== undefined ? c.lod : 1 - c.lod; for (const i of [0, 1] as const) if (c.m[i]) c.m[i]!.visible = !whole && i === k; }
+  }
   setQuality(q: keyof typeof FAR) { this.q = q; }
-  private cell(j: Job, lod: 0 | 1): THREE.Mesh | null {
-    const g = new Geo(), t = this.t, lit = j.lit; g.lod = lod; j.lit = true;
-    for (const s of j.list) {
+  private mesh(cells: Cell[], lod: 0 | 1): THREE.Mesh | null {
+    const g = new Geo(), t = this.t; g.lod = lod;
+    for (const j of cells) { const lit = j.lit; j.lit = true; for (const s of j.list) {
       const r = new Rng((s.seed ?? 1) * 7919 + 13), gh = t.height(s.x, s.z), gy = s.y0 > gh + 0.8 ? s.y0 : Math.max(s.y0, Math.min(s.y1 - 0.2, s.y0 + 0.6)); let lean = 1; if (s.model === 'rib') { const o = t.solids.find(q => q !== s && q.model === 'rib' && Math.abs(q.x - s.x) < 0.2 && Math.abs(q.z - s.z) < 7); lean = o ? Math.sign(o.z - s.z) : (s.seed ?? 0) & 1 ? 1 : -1; }
       const kit: Kit = { art: this.art, world: this.world, gy, lean, bob: s.model === 'float_rock' && !!s.decor, lamp: (x, y, z, rr = 1.5, c = this.art.lamp) => { if (lit) return; const v = tv.set(x, y, z).applyMatrix4(g.m); this.lamps.push({ x: v.x, y: v.y, z: v.z, r: rr, c }); } };
       g.push(s.x, 0, s.z); g.mat = M.stone; g.sway = 0; g.glow = 0; g.grad = null; const f = MODELS[s.model]; if (f) f(g, s, r, kit); else { g.col(this.art.cliff[1]); g.box(0, s.y0, 0, s.hx * 2, s.y1 - s.y0, s.hz * 2, 0.08, true); } g.pop();
-    }
+    } }
     if (!g.n) return null; const m = new THREE.Mesh(g.build(), this.mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); return m;
   }
   /** 灯火光晕：相机朝向的加色光斑，夜间增强。灯要等全场石木都砌好才数得清，网格先空着放进场景，着色器才赶得上在墨幕后编译 */
@@ -95,7 +115,7 @@ export class Solids {
   private tick = 0; private lodT = 0;
   /** dark=「昏暗」词缀：随身灯更亮更远，场景灯火也全数点亮，保证看得清路 */
   update(dt: number, f: THREE.Vector3, night: number, dark: boolean) {
-    if ((this.lodT -= dt) < 0) { this.lodT = 0.5; const F = FAR[this.q]; for (const j of this.cells) { if (!j.m[0] && !j.m[1]) continue; const d = this.gap(j, f.x, f.z), w = d > F * (j.lod ? 0.92 : 1.08) ? 1 : 0; if (w === j.lod) continue; j.lod = w; if (!j.m[w] && !this.jobs.includes(j)) this.jobs.push(j); this.show(j); } }
+    if ((this.lodT -= dt) < 0) { this.lodT = 0.5; this.plan(f.x, f.z); }
     if (!this.lights.length) return; const me = this.lights[0]; me.position.set(f.x, f.y + 2.6, f.z); me.color.set('#ffe2b8'); me.distance = dark ? 20 : 13; me.decay = dark ? 1.15 : 1.4; me.intensity = dark ? 13 : night * 7; if (dark) night = Math.max(night, 0.85);
     if ((this.tick -= dt) < 0) { this.tick = 0.4; this.near.length = 0; for (const l of this.lamps) { const d = Math.hypot(l.x - f.x, l.y - f.y, l.z - f.z); if (d < 38) this.near.push({ l, d }); } this.near.sort((a, b) => a.d - b.d); }
     for (let i = 1; i < this.lights.length; i++) { const L = this.lights[i], q = this.near[i - 1], to = q ? night * 15 * Math.min(1, (38 - q.d) / 12) : 0; if (q && L.position.distanceToSquared(tv.set(q.l.x, q.l.y, q.l.z)) > 0.01) { L.intensity -= dt * 40; if (L.intensity <= 0.2) { L.position.copy(tv); L.color.set(q.l.c); L.intensity = 0.2; } } else L.intensity += (to - L.intensity) * Math.min(1, dt * 4); }

@@ -32,7 +32,8 @@ export function makeUniforms() {
     /** xy=风向 z=强度 w=阵风相位 */ uWind: { value: new THREE.Vector4(0.8, 0.6, 1, 0) }, uFocus: { value: new THREE.Vector3() },
     uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, uSunCol: { value: new THREE.Color() }, /** 朝上白面的受光(线性) */ uLit: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() },
     uFogC: { value: new THREE.Color() }, uSkyTop: { value: new THREE.Color() }, uSkyLow: { value: new THREE.Color() }, uFogR: { value: new THREE.Vector2(60, 260) },
-    uNight: { value: 0 }, uDay: { value: 1 }, uDusk: { value: 0 }, uSnow: { value: 0 }, uWet: { value: 0 }, uCloud: { value: 0.35 }, uFlash: { value: 0 }, ...LUX,
+    uNight: { value: 0 }, uDay: { value: 1 }, uDusk: { value: 0 }, uSnow: { value: 0 }, uWet: { value: 0 }, uCloud: { value: 0.35 }, uFlash: { value: 0 },
+    /** 云海：云顶高(低于 -900 即没有)、流速、云隙光、星；受光、背光、云隙三色。取值见 sea.ts */ uSea: { value: new THREE.Vector4(-9999, 1, 0, 0) }, uSeaL: { value: new THREE.Color() }, uSeaD: { value: new THREE.Color() }, uSeaG: { value: new THREE.Color() }, /** 雾天沙暴把云海与远岛盖住几成；入夜压暗几成 */ uSeaF: { value: new THREE.Vector2() }, ...LUX,
   };
 }
 export type Uni = ReturnType<typeof makeUniforms>;
@@ -48,13 +49,13 @@ export const CLOUD_GLSL = `
 uniform float uCloud; uniform vec4 uWind;
 float cloudShade( vec2 p ){ return 1. - uCloud * smoothstep( .44, .66, texture2D( uNoise, p * .0031 + uWind.xy * uTime * .0042 ).r ); }
 `;
-export interface Hook { vPars?: string; /** 在 begin_vertex 之后 */ vBegin?: string; vNormal?: string; vEnd?: string; fPars?: string; /** 替换 color_fragment */ fColor?: string; fNormal?: string; fEmit?: string }
+export interface Hook { vPars?: string; /** 在 begin_vertex 之后 */ vBegin?: string; vNormal?: string; vEnd?: string; fPars?: string; /** 替换 color_fragment */ fColor?: string; fNormal?: string; fEmit?: string; /** 雾之后、出图曲线之前 */ fEnd?: string }
 /** 向内置材质注入着色器片段，自动绑定共享 uniform */
 export function hook<T extends THREE.Material>(m: T, key: string, uni: Record<string, THREE.IUniform>, h: Hook): T {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uni);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + (h.vPars ?? '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (h.vBegin ?? '')).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + (h.vNormal ?? '')).replace('#include <fog_vertex>', '#include <fog_vertex>\n' + (h.vEnd ?? ''));
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + (h.fPars ?? '')).replace('#include <color_fragment>', h.fColor ?? '#include <color_fragment>').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (h.fNormal ?? '')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (h.fEmit ?? ''));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + (h.fPars ?? '')).replace('#include <color_fragment>', h.fColor ?? '#include <color_fragment>').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (h.fNormal ?? '')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (h.fEmit ?? '')).replace('#include <tonemapping_fragment>', (h.fEnd ?? '') + '\n#include <tonemapping_fragment>');
   };
   m.customProgramCacheKey = () => 'sr:' + key; return m;
 }

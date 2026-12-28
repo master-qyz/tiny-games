@@ -112,7 +112,7 @@ export function supported(d: BuildingDef, p: Placement, env: BuildEnv, skip?: nu
   for (const l of ls) if (l.kind === 'align' && Math.abs(l.y - p.y) < EPS && !seen.has(l.by!.id)) { seen.add(l.by!.id); const bd = getBuilding(l.by!.def)!; if (supported(bd, { x: l.by!.x, y: l.by!.y, z: l.by!.z, rot: quarterOf(l.by!.rot) }, env, skip, span - 1, seen)) return true; }
   return false;
 }
-const NO_BUILD: Partial<Record<PoiKind, number>> = { spawn: 2, gate: 6, boss: 30, altar: 6, npc: 3, rift: 6, lock: 3, chest: 2, extract: 6 };
+const NO_BUILD: Partial<Record<PoiKind, number>> = { spawn: 2, gate: 6, boss: 30, altar: 6, npc: 3, rift: 6, lock: 3, chest: 2, extract: 6, way: 3 };
 /** 床与灶虽能踩过去，也不许嵌进墙和地基 */
 const embed = (a: BuildingDef, b: BuildingDef) => (a.func.t === 'bed' || a.func.t === 'station') && b.cat === 'struct';
 /** 能否放置（位置须先经 snapBuilding）。from=玩家位置，提供则检查距离 */
@@ -123,6 +123,7 @@ export function canPlace(d: BuildingDef, p: Placement, env: BuildEnv, from?: { x
   if (from && Math.hypot(p.x - from.x, p.z - from.z) > BUILD_REACH + Math.max(hx, hz)) return no('距离太远');
   if (Math.abs(p.x) > t.half - 6 || Math.abs(p.z) > t.half - 6) return no('已到世界边缘');
   for (const o of t.pois) { const r = NO_BUILD[o.kind]; if (r !== undefined && Math.hypot(o.x - p.x, o.z - p.z) < Math.min(Math.max(o.r, 1), r) + Math.max(hx, hz)) return no('此处灵脉特殊，不可建造'); }
+  if (t.void !== null && d.snap === 'grid' && t.height(p.x, p.z) <= t.void) return no('岛外是虚空，不能悬空往外盖');   // 楼板、楼梯、屋顶都不出岛，墙与摆设依着楼板，自然也出不去
   if (!supported(d, p, env)) { const g = relief(t, p.x, p.z, hx, hz); return no(t.void !== null && g.min <= t.void ? '下方是虚空，缺少支撑' : t.water !== null && g.max < t.water - 0.4 ? '水上需先搭建地基' : g.max - g.min > slopeTol(d) ? '地面过于陡峭' : '缺少支撑'); }
   for (const s of t.solids) if (!s.decor && Math.abs(s.x - p.x) < s.hx + hx - SHRINK && Math.abs(s.z - p.z) < s.hz + hz - SHRINK && s.y0 < y1 - EPS && s.y1 > y0 + EPS + (isSlab(d) ? h : 0)) return no('被遗迹挡住了');
   for (const b of env.blds(p.x, p.z, hx + hz + 6)) {

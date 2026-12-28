@@ -1,9 +1,11 @@
 /** 背包、掉落、使用、储物箱、手工制作、商店 */
+import type { ItemStack } from '../../shared/types';
+import type { PlayerEnt } from '../ents';
 import type { System } from '../world';
 import { getItem } from '../../shared/data';
 import { toolOf, TOOLS } from '../../shared/kit';
 import { HOT_SIZE } from '../../shared/constants';
-import { svc } from '../services';
+import { gameOf, svc } from '../services';
 import { alive, clock, priv } from './progress/priv';
 import { invOp, normalizeBag, put } from './progress/bag';
 import { tickDrops } from './progress/drops';
@@ -15,6 +17,14 @@ import { swing, useItem } from './progress/use';
 export const HOLSTER = 1.4;
 /** 初始行囊：即使跳过引导也能立刻结契、果腹；首把工具由主线与手工制作衔接 */
 export const STARTER: [string, number][] = [['berry', 5], ['talisman1', 3]];
+/** 代收着的东西送进行囊，放不下的先留着，隔一会儿再送。秘境里的灵囊会丢，等出来再说 */
+function handover(p: PlayerEnt) {
+  const s = p.save, n = s.marks?.salvage; if (p.realm || (!s.owed && !n)) return;
+  const left = (s.owed ?? []).flatMap(x => { if (toolOf(x.id) || x.id === 'jade') { svc.give(p, x.id, x.n, x.q, true); return []; } const k = getItem(x.id) ? put(s.bag, x.id, x.n, x.q) : 0; return k > 0 ? [{ ...x, n: k }] : []; });
+  if (n) { delete s.marks!.salvage; svc.toast(p, `旧山坡化成了云海，你有 ${n} 件屋舍悬在了崖外：已替你拆下，材料与里头的东西全数退回${left.length ? '，行囊放不下的先替你收着，腾出格子就送到' : ''}`, 'epic'); }
+  else if (!left.length) svc.toast(p, '替你收着的东西都送进行囊了', 'good');
+  const sum = (l: ItemStack[]) => l.reduce((a, x) => a + x.n, 0); if (sum(left) < sum(s.owed ?? [])) gameOf(p).dirty(p, 'bag'); if (left.length) s.owed = left; else delete s.owed;
+}
 export const itemsSystem: System = {
   id: 'items',
   register(g) {
@@ -32,11 +42,12 @@ export const itemsSystem: System = {
       normalizeBag(p); const m = p.save.marks ??= {};
       if (!m.starter) { m.starter = 1; for (const [id, n] of STARTER) if (getItem(id)) put(p.save.bag, id, n); p.save.hot[0] ??= 'berry'; p.save.hot[1] ??= 'talisman1'; }
       if (m.kit) { delete m.kit; svc.toast(p, '你的工具都收到身上了，不再占格子：对着树、矿、田按攻击就会自动用', 'epic'); }
+      handover(p);
       g.dirty(p, 'bag', 'hot');
     });
   },
   tick(w, dt) {
-    tickDrops(w, dt); tickStores(w);
+    tickDrops(w, dt); tickStores(w); if (w.game.tickN % 40 === 11) for (const p of w.players.values()) if (p.save.owed && p.conn) handover(p);
     for (const p of w.players.values()) if (p.hold && clock(p) - (priv(p).at.tool ?? 0) > HOLSTER) { p.hold = undefined; w.touch(p); }   // 停手片刻就把工具换回兵器
   },
 };

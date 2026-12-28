@@ -1,23 +1,22 @@
-/** 主世界布局：落点 → 平整 → 主路 → 小径 → 构件 */
+/** 旧图（岛的核心）布局：落点 → 平整 → 主路 → 小径 → 构件。随机数的次序不可改动：老存档的房屋、田地、宝箱都认这份地形。外圈见 isle.ts */
 import type { WorldDef } from '../types';
-import type { Terrain } from '../terrain';
 import { getNode } from '../data';
-import { TAU, lerp } from '../math';
+import { TAU, hyp, lerp } from '../math';
 import { Gen } from './field';
-import { STYLES } from './styles';
+import { STYLES, type Style } from './styles';
 import { arena, camp, roadLamps, ruin, shrine } from './decor';
 
 /** 不住在营地里的 NPC */
 const NPC_SPOT: Record<string, 'water' | 'rift'> = { npc_jiangsou: 'water', npc_dushu: 'water', npc_wuxiang: 'rift' };
 
-export function* buildWorld(def: WorldDef, seed: number): Generator<void, Terrain> {
+export function* buildCore(def: WorldDef, seed: number): Generator<void, { g: Gen; st: Style }> {
   const g = new Gen(def, seed, 0), st = yield* STYLES[def.terrain.style](g), rng = g.rng, W = def.terrain.water, H = g.half;
   const level = (x: number, z: number, r: number) => { const y = g.mean(x, z, r); return W !== null && def.terrain.style !== 'chasm' ? Math.max(y, W + 1.1) : y; };
   const taken: { x: number; z: number; r: number }[] = [], rough = (r: number) => (x: number, z: number) => g.rough(x, z, r) + rng.next() * 1.5;
   /** 逐步放宽地找点；essential 保证一定返回 */
   const pick = (cx: number, cz: number, r0: number, r1: number, r: number, gap: number, essential = false): [number, number] | null => {
     for (let k = 0; k < 6; k++) { const p = g.find(cx, cz, Math.max(0, r0 * (1 - k * 0.12)), r1 + k * 16, st.ok, taken.map(t => ({ x: t.x, z: t.z, r: t.r + r + gap * (1 - k * 0.15) })), rough(Math.min(r, 14)), 30); if (p) return p; }
-    if (!essential) return null; for (let i = 0; i < 4000; i++) { const x = rng.range(-H, H) * 0.8, z = rng.range(-H, H) * 0.8; if (st.ok(x, z) && taken.every(t => Math.hypot(t.x - x, t.z - z) > t.r + r)) return [Math.round(x), Math.round(z)]; }
+    if (!essential) return null; for (let i = 0; i < 4000; i++) { const x = rng.range(-H, H) * 0.8, z = rng.range(-H, H) * 0.8; if (st.ok(x, z) && taken.every(t => hyp(t.x - x, t.z - z) > t.r + r)) return [Math.round(x), Math.round(z)]; }
     return [Math.round(cx), Math.round(cz)];
   };
   const put = (p: [number, number], r: number, pad: number, blend: number) => { taken.push({ x: p[0], z: p[1], r }); g.pad(p[0], p[1], pad, blend, level(p[0], p[1], pad)); return p; };
@@ -33,7 +32,7 @@ export function* buildWorld(def: WorldDef, seed: number): Generator<void, Terrai
   const npc = (id: string, cx: number, cz: number, a: number, d: number) => g.poi('npc', cx + Math.sin(a) * d, cz + Math.cos(a) * d, 1, id, { rot: a + Math.PI }); let inCamp = 0; const campers = def.npcs.filter((id, i) => i > 0 && !NPC_SPOT[id]).length;
   def.npcs.forEach((id, i) => {
     const spot = NPC_SPOT[id]; if (!i && !spot) { npc(id, sp[0], sp[1], toC + 1.5, 9); return; } if (spot === 'rift') { npc(id, rf.x, rf.z, Math.atan2(sp[0] - rf.x, sp[1] - rf.z) + 0.8, 6); return; }
-    const shore = spot === 'water' ? g.find(sp[0], sp[1], 24, 130, st.ok, taken.map(t => ({ ...t, r: t.r + 10 })), (x, z) => { let m = 60; for (let q = 4; q < 60; q += 4) { for (let w = 0; w < 8; w++) if (g.height(x + Math.sin(w * TAU / 8) * q, z + Math.cos(w * TAU / 8) * q) < W! - 0.3) { m = q; q = 99; break; } } return m + Math.hypot(x - sp[0], z - sp[1]) * 0.08; }, 160) : null;
+    const shore = spot === 'water' ? g.find(sp[0], sp[1], 24, 130, st.ok, taken.map(t => ({ ...t, r: t.r + 10 })), (x, z) => { let m = 60; for (let q = 4; q < 60; q += 4) { for (let w = 0; w < 8; w++) if (g.height(x + Math.sin(w * TAU / 8) * q, z + Math.cos(w * TAU / 8) * q) < W! - 0.3) { m = q; q = 99; break; } } return m + hyp(x - sp[0], z - sp[1]) * 0.08; }, 160) : null;
     if (shore) { put(shore, 4, 4, 6); main.push(g.poi('npc', shore[0], shore[1], 3, id, { rot: Math.atan2(sp[0] - shore[0], sp[1] - shore[1]) })); return; }
     npc(id, cp.x, cp.z, (inCamp++ + 0.5) / Math.max(1, campers) * TAU + 0.6, cp.r * 0.42);
   });
@@ -52,5 +51,5 @@ export function* buildWorld(def: WorldDef, seed: number): Generator<void, Terrai
     else if (p.kind === 'gate') for (const s of [-1, 1]) g.stand('lantern_post', p.x + Math.cos(toC) * s * 6, p.z - Math.sin(toC) * s * 6, 0.16, 0.16, 3.4, { walk: false });
     else if (p.kind === 'rift') { shrine(g, p.x, p.z, p.r + 1, 'pillar_broken'); const y = g.height(p.x, p.z); g.solid('rift_ring', p.x, p.z, 3.4, 0.6, y, y + 6.6, { decor: true }); }
   }
-  yield; st.dress(); yield; roadLamps(g); return g.finish();
+  yield; st.dress(); yield; roadLamps(g); return { g, st };
 }
