@@ -8,7 +8,7 @@ import { Relic } from './base.js';
 import { packed } from './pack.js';
 
 const _p = new THREE.Vector3(), _a = new THREE.Vector3(), RAD = Math.PI / 180, TIP = 1.2;
-const HIGH = 1.42, OVER = -0.34, ROOT = { y: 0.5, z: -0.86 }, REACH = 0.35; // 顶着时离地多高、往后挪多少（正好罩在头顶上）；尾巴接在龙头后面哪儿；够得着的圈比尾巴再长一点
+const HIGH = 1.42, OVER = -0.34, ROOT = { y: 0.5, z: -0.62 }, REACH = 0.35; // 顶着时离地多高、往后挪多少（正好罩在头顶上）；尾巴接在龙头后面哪儿；够得着的圈比尾巴再长一点
 const LAG = 0.35, WHIP = 0.5, LIFT = [1.55, 1.05, 0.7, 0.45, 0.32, 0.3]; // 看最近几秒里转了多少；甩一下几秒；每节离地多高
 const NEVER = new Set(['gone', 'sleep', 'nap', 'enter', 'stun']);
 
@@ -54,8 +54,8 @@ export default class Dragon extends Relic {
       const q = this.links[i], top = up ? LIFT[i] ?? 0.3 : 0.24; let a = Math.atan2(q.x - x, q.z - z);
       if (this.fresh) a = back + (i + 1) * 0.5; else if (this.whip > 0) a = back - this.dir * (0.4 + k * Math.PI * 1.9 - i * 0.16); // 抡一圈：越往尾巴尖越落在后头
       else { const off = wrapAngle(a - back), most = i ? 0.95 : 1.15; if (Math.abs(off) > most) a = back + Math.sign(off) * most; } // 骨节只能弯这么多，别对折
-      const lift = this.whip > 0 ? 0.75 + Math.sin(k * Math.PI) * 0.25 : top + (up ? Math.sin(this.S.t * 5 - i * 0.9) * 0.05 * Math.min(1, this.S.player.speed) : 0), ny = this.fresh ? lift : damp(q.y, lift, 9, dt), dy = clamp(ny - y, -TAIL_LEN * 0.85, TAIL_LEN * 0.85), flat = Math.sqrt(TAIL_LEN * TAIL_LEN - dy * dy); q.x = x + Math.sin(a) * flat; q.z = z + Math.cos(a) * flat; q.y = y + dy;
-      _p.set((x - wx) * c - (z - wz) * s, y - wy, (x - wx) * s + (z - wz) * c); _a.copy(_p).sub(B.position); if (B.rotation.x) _a.applyAxisAngle(XX, -B.rotation.x); q.m.position.copy(_a); q.m.rotation.set(Math.atan2(q.y - y, flat) - B.rotation.x, wrapAngle(a + Math.PI - yaw), 0, 'YXZ'); q.m.scale.setScalar(1 - i * 0.1); x = q.x; y = q.y; z = q.z; back = a;
+      const lift = this.whip > 0 ? 0.75 + Math.sin(k * Math.PI) * 0.25 : top + (up ? Math.sin(this.S.t * 5 - i * 0.9) * 0.05 * Math.min(1, this.S.player.speed) : 0), ny = this.fresh ? lift : damp(q.y, lift, 9, dt), st = TAIL_LEN * (i ? 0.85 : 0.5), dy = clamp(ny - y, -st, st), flat = Math.sqrt(TAIL_LEN * TAIL_LEN - dy * dy); q.x = x + Math.sin(a) * flat; q.z = z + Math.cos(a) * flat; q.y = y + dy;
+      _p.set((x - wx) * c - (z - wz) * s, y - wy, (x - wx) * s + (z - wz) * c); _a.copy(_p).sub(B.position); if (B.rotation.x) _a.applyAxisAngle(XX, -B.rotation.x); q.m.position.copy(_a); q.m.rotation.set(Math.atan2(q.y - y, flat) - B.rotation.x, wrapAngle(a + Math.PI - yaw), 0, 'YXZ'); q.m.scale.setScalar(1 - i * 0.1); x = q.x; y = q.y; z = q.z; back = a; // 头一节别垂得太陡，不然和龙头后面的圆口接不上
     }
     this.fresh = false;
   }

@@ -88,7 +88,7 @@ export function readWar(text) {
 /** 校验过了的 → 一封战书 */
 function open(o, code, no) {
   if (o.ver > WAR.ver) return no('new'); const [place, ch, tier] = SPOTS[o.spot] || [], [bad, must] = BADS[o.bad] || [], list = Math.floor(o.card / 24), ev = Math.floor((o.card % 24) / 6), job = o.card % 6, J = place ? jacks(MAPS[place]) : [];
-  if (!place || bad === undefined || !LISTS[list] || !MATES[o.seat] || !o.seed || o.last > J.length || o.cut > cutsOf(place).length) return no('sum'); if (place !== 'corner' && !ready('place', place)) return no('soon'); // 不是我们写的
+  if (!place || bad === undefined || !LISTS[list] || !MATES[o.seat] || !o.seed || o.last > J.length || o.cut > cutsOf(place).length) return no('sum'); /* 不是我们写的 */ if (!ready('place', place)) return no('soon');
   const seat = MATES[o.seat]; return { ok: true, err: null, old: o.ver < WAR.ver, n: CODE.len, bad: '', war: { code, place, ch, tier, seed: o.seed, manifest: LISTS[list], ev: EVS[ev - 1] || null, job: JOBS[job - 1] || null, bad, must, locks: !!o.locks, cut: o.cut, last: J[o.last - 1] || null, kit: { items: unmask(o.items, BAG), crew: unmask(o.crew, MATES).filter((id) => id !== seat), seat }, std: !!o.std, score: { pts: o.pts, secs: o.secs, grabs: o.grabs, job: !!o.job } } };
 }
 
@@ -100,7 +100,7 @@ export function warRun(war, save, own = false) {
   const m = money(cashOf(war)), k = own ? fix(save, save.kit.sets[save.kit.cur]) : war.kit, use = { name: own ? k.name || '' : '', items: k.items, crew: k.crew, seat: k.seat };
   return {
     card: { id: 'war:' + war.place, place: war.place, kind: 'war', tier: war.tier, manifest: war.manifest, seed: war.seed, hint: war.ev, hits: !!war.ev, bounty: war.job, pay: 0, script: null },
-    opt: { take: !!war.job, force: { ch: war.ch, tier: war.tier, kit: true, relic: null, plan: { ...planFor(war), say: [`他搬了 ${m}，看你的`, `They got away with ${m}. Beat that`] }, war: { ...war, own: !!own, use, unseen: !save.seen['bk.' + war.place] } } },
+    opt: { take: !!war.job, force: { ch: war.ch, tier: war.tier, kit: true, relic: null, plan: { ...planFor(war), say: [`他搬了 ${m}，看你的`, `They got away with ${m}. Beat that`] }, war: { ...war, own: !!own, use, had: Object.keys(save.seen) } } },
   };
 }
 /** 接战书那晚的底子（run.js 用）：一份干净的存档，装备、店、技能都按写战书那一章的普通人配，不看各自升了多少；上一晚的两样记忆照抄，发出来才是同一副牌 */
@@ -120,8 +120,9 @@ export function judge(mine, his) {
 export const warOpen = (save) => ready('page', 'war') && Object.keys(save.story.got).length > 0;
 /** 接下一封，记在最后面；再接同一封只挪位置，成绩留着 */
 export function takeWar(save, war, now = Date.now()) { const old = save.wars.find((w) => w.code === war.code), W = { code: war.code, mine: old?.mine || null, at: now }; save.wars = [...save.wars.filter((w) => w !== old), W].slice(-WAR.keep); return W; }
+/** 头一回才说的那些：破门、搬法、道具、老物件。战书里看过的不算，留到自己真碰上那天再说一遍 */
+const TOLD = /^(bk\.|kit\.|rl\.|m_)/;
 /** 打完了（main.warDone 叫）：留最好的一次。中途退出什么都不记，返回 null → { war, mine 这一次, best 是不是最好的一次, win, rows } */
 export function endWar(save, run, now = Date.now()) {
-  const war = run.warOf; if (war.unseen) delete save.seen['bk.' + war.place]; // 没去过的银行：破门那段全套留到真去的那天
-  if (run.quit) return null; const s = scoreOf(run), mine = { ...s, own: !!war.own, code: s.pts > 0 ? writeWar(run) : '' }, W = takeWar(save, war, now), best = !W.mine || judge(mine, W.mine).win > 0; if (best) W.mine = mine; return { war, mine, best, ...judge(mine, war.score) };
+  const war = run.warOf; for (const k in save.seen) if (TOLD.test(k) && !war.had.includes(k)) delete save.seen[k]; if (run.quit) return null; const s = scoreOf(run), mine = { ...s, own: !!war.own, code: s.pts > 0 ? writeWar(run) : '' }, W = takeWar(save, war, now), best = !W.mine || judge(mine, W.mine).win > 0; if (best) W.mine = mine; return { war, mine, best, ...judge(mine, war.score) };
 }

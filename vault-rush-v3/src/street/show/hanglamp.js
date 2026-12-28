@@ -12,7 +12,7 @@ import { LAMPART } from '../lampart.js';
 /** 店主站哪儿往上递：店门口，灯的正下方；没有店的几盏在牌坊底下 */
 const under = (id) => { const p = hangAt(id), s = HOME[id]; if (!s) return [p.x, 9]; const a = SHOP_AT[s], side = a.at[2] ? p.z - a.at[1] : p.x - a.at[0]; return shopPoint(s, a.at[2] ? -side : side, 1.7); };
 /** 镜头：人和灯都装得下 */
-const shot = (id) => { const p = hangAt(id), [x, z] = under(id), west = HOME[id] && SHOP_AT[HOME[id]].at[2]; return { yaw: west ? 1.2 : .3, pitch: .1, fov: 32, look: [(p.x + x) / 2, p.y / 2 + .55, (p.z + z) / 2], w: 7.4, h: p.y + 2.6, tall: { fov: 42, w: 5, h: p.y + 3 } }; };
+export const shot = (id) => { const p = hangAt(id), [x, z] = under(id), west = HOME[id] && SHOP_AT[HOME[id]].at[2]; return { yaw: west ? 1.2 : .3, pitch: .1, fov: 32, look: [(p.x + x) / 2, p.y / 2 + .55, (p.z + z) / 2], w: 7.4, h: p.y + 2.6, tall: { fov: 42, w: 5, look: [(p.x + x) / 2, (p.y + .9) * .57, (p.z + z) / 2], h: (p.y + .9) * 2.5 } }; };
 
 export default function hanglamp(home, { pri = 35 } = {}) {
   const snap = home?.snap, done = home?.notes?.find?.((n) => n.k === 'lamp')?.id, id = done || (snap?.kind === 'lamp' ? snap.lamp : null), l = LAMPS[id]; if (!l) return null; let mesh = null;

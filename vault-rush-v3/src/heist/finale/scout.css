@@ -1,0 +1,10 @@
+/* 小活二 踩点：拍到的照片（拍立得）和“擦地中”的小牌子 */
+.sc-pic { position: absolute; left: 50%; top: 50%; width: 236px; margin: -170px 0 0 118px; padding: 10px 10px 12px; border-radius: 5px; background: #fff8e6; color: #3a241c; box-shadow: 0 10px 26px rgba(24, 10, 6, .45); rotate: 5deg; text-align: center; animation: scin 2.4s cubic-bezier(.3, 1.2, .5, 1) both; }
+.sc-pic canvas, .sc-pic .sc-no { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 2px; background: #2c5a57; }
+.sc-pic .sc-no { display: grid; place-items: center; color: #ffd257; --i2: #1f403e; } .sc-pic .sc-no .ic { width: 84px; height: 84px; }
+.sc-pic b { display: block; margin-top: 8px; font: 400 22px/1.1 var(--display); } .sc-pic small { display: block; margin-top: 3px; font: 700 var(--fs-1)/1.25 var(--body); color: #a5280e; }
+@keyframes scin { 0% { transform: scale(.2) rotate(-30deg); opacity: 0; } 12% { transform: none; opacity: 1; } 84% { transform: none; opacity: 1; } 100% { transform: translate(-46vw, -34vh) scale(.12); opacity: 0; } }
+.sc-mop { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; padding: 5px 13px 6px 9px; border-radius: 16px; background: #1f6f6b; color: #fff6e0; font: 700 var(--fs-2)/1.15 var(--body); white-space: nowrap; box-shadow: 0 3px 0 rgba(24, 10, 6, .35); } .sc-mop .ic { width: 21px; height: 21px; --i2: #1f6f6b; }
+.sc-pic[hidden], .sc-mop[hidden] { display: none; }
+@media (max-height: 480px) { .sc-pic { width: 156px; margin: -112px 0 0 96px; padding: 7px 7px 8px; } .sc-pic b { font-size: 17px; margin-top: 5px; } }
+@media (max-width: 640px) and (orientation: portrait) { .sc-pic { width: 188px; margin: -262px 0 0 -94px; } }

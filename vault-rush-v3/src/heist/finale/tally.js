@@ -12,7 +12,7 @@ export const SAYS = {
   high: (t, n, S, C) => ({ text: C.cur && t.stack < n ? L(`抱着 ${C.cur}/${n} 根`, `Holding ${C.cur}/${n}`) : L(`最高一塔 ${t.stack}/${n}`, `Best tower ${t.stack}/${n}`) }),
   loud: (t, n, S) => (t.pre3 < n ? { bad: S.alarm, text: S.alarm ? L('铃先响了', 'The bell rang first') : L(`巨响 ${t.pre3}/${n}`, `Bangs ${t.pre3}/${n}`) } : { text: t.jack ? L('镇店货上车了', 'Showpiece is in') : L('够响了，拿镇店货', 'Loud enough. Get the Showpiece') }),
   risk: (t, n) => ({ bad: t.leave > LAMPS.risk.max.leave, text: t.leave > LAMPS.risk.max.leave ? L('过了四十秒', 'Over forty seconds') : L(`扑空 ${t.dodges}/${n}`, `Dodged ${t.dodges}/${n}`) }),
-  hush: (t, n) => ({ bad: t.big3 > 0 || t.seen > n, text: t.big3 ? L('出了巨响', 'Too loud') : t.seen > n ? L('被看见了', 'They saw you') : !t.swap ? L('用沙袋换下镇店货', 'Swap in the sandbag') : t.jack ? L('镇店货上车了', 'Showpiece is in') : L('把镇店货装上车', 'Load the Showpiece') }),
+  hush: (t, n) => ({ bad: t.big3 > 0 || t.seen > n, text: t.big3 ? L('出了巨响', 'Too loud') : t.seen > n ? L('被看见了', 'They saw you') : !t.swap ? L('换下镇店货', 'Swap the Showpiece') : t.jack ? L('镇店货上车了', 'Showpiece is in') : L('把镇店货装上车', 'Load the Showpiece') }),
   fine: (t, n) => ({ text: L(`${t.pcs}/${LAMPS.fine.max.pcs} 件，值 ${pct(t.rich)}/${pct(n)}`, `${t.pcs}/${LAMPS.fine.max.pcs} pcs, worth ${pct(t.rich)}/${pct(n)}`) }),
   heavy: (t, n, S, C, dim) => { const got = t.bigs - (dim < 2 ? t.side : 0); return { text: L(`大件 ${got}/${n}`, `Big items ${got}/${n}`) }; },
   crew: (t, n) => ({ text: L(`伙计搬了 ${t.crewPcs}/${n}`, `Crew loaded ${t.crewPcs}/${n}`) }),

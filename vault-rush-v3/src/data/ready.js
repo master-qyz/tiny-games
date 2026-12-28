@@ -14,7 +14,7 @@ export const SOON = new Set([
   ...list('big:', 'plaque fakecat whisker paw'),
   ...list('relic:', 'jukebox engine piano tumbler dragon goose'),
   ...list('plaza:', 'teatable dance press anchor'),
-  ...list('kit:', 'whistle'),
+  ...list('kit:', 'whistle twin'), // 双头绞盘只拖得动黄金巨像，巨像那两家银行开了再放
   ...list('kit:', 'driver'),
 ]);
 /** 做好了没有：ready('shop', 'tea')。规则函数一律走这一句 */

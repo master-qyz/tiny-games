@@ -24,7 +24,7 @@ const RING = { r: 4.35, y: 6.35, s: 1.75 }, YAW = .72;
 /** 灯芯多亮：升起来的时候、猫招过手以后。再亮就糊成一片，看不出是什么灯 */
 const DIM = .62, LIT = 1.12;
 /** 三个镜头：整条街的屋顶、斜着仰看猫和一圈灯、阿婆递帽兜 */
-const WIDE = { yaw: .5, pitch: .2, fov: 30, look: [3.5, 4.6, -1], w: 32, h: 15, tall: { fov: 40, w: 17, h: 19 } }, FEST = { yaw: YAW, pitch: .09, fov: 32, look: [CX, 4.7, CZ], w: 13.6, h: 11.4, tall: { fov: 46, w: 10.8, h: 14 } }, GIFT = { yaw: .62, pitch: .13, fov: 32, look: [4.85, 1.2, 5.1], w: 4.8, h: 3.3, tall: { fov: 42, w: 3.3, h: 4 } };
+const WIDE = { yaw: .5, pitch: .2, fov: 30, look: [3.5, 4.6, -1], w: 32, h: 15, tall: { fov: 40, w: 17, h: 19 } }, FEST = { yaw: YAW, pitch: .09, fov: 32, look: [CX, 4.7, CZ], w: 13.6, h: 11.4, tall: { fov: 46, w: 12.8, h: 14 } }, GIFT = { yaw: .62, pitch: .13, fov: 32, look: [4.85, 1.2, 5.1], w: 4.8, h: 3.3, tall: { fov: 42, w: 3.3, h: 4 } };
 const ME = [4.25, 5.15], SUN = [5.45, 5.05], FROM = [8.6, 4.2];
 
 /** 金色帽兜（初稿）：递过来那一顶，原点在正中，宽半米。戴到头上的样子在 art/characterGear.js */

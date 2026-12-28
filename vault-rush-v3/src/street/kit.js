@@ -10,6 +10,7 @@ import { text, vtext, lines } from './atlas.js';
 import { geoOf, into } from '../art/gpt/index.js';
 import { flipped } from '../art/kitGpt.js';
 import { split } from '../art/soften.js';
+import { without } from './bits.js';
 
 export { THREE, CELL, LY, box, taper, soft, cyl, ring, sphere, lathe, extrude, rrect, starPts, tube, torus, capsule, deform, quad, hexa, arcPts, makeRng, text, vtext, lines, L, EN };
 export const PI = Math.PI, H = PI / 2, INK = '#2f2430', CREAM = '#f8ead0', RED = '#df4628', GOLD = '#ffc23a', TEAL = '#1f7a74', STEEL = '#93a4a9', WOOD = '#8a5232', WOOD2 = '#b07a48', DWOOD = '#5a3222', LEAF = '#5f9a4c', LEAF2 = '#8fbf5a', STONE = '#cbbfa8', BAMBOO = '#d0a85a';
@@ -70,16 +71,24 @@ export function castHexa(c, pts) { const n = c.k.idx.length, sv = [c.k.pos, c.k.
 export const castBox = (c, x0, x1, y0, y1, z0, z1) => castHexa(c, [[x0, y0, z1], [x1, y0, z1], [x0, y0, z0], [x1, y0, z0], [x0, y1, z1], [x1, y1, z1], [x0, y1, z0], [x1, y1, z0]]);
 /** 把 fn 里加的东西做旧：褪色、蒙灰、灯灭掉。GPT 模型只有修好的样子，荒着的时候靠它，不另做一份 */
 export function aged(c, fn, k = 0.62, dust = '#a39a8c') { const C = c.k.col, P = c.k.pbr, a = C.length, t = new THREE.Color(dust); fn(); for (let i = a; i < C.length; i += 3) { const l = 0.3 * C[i] + 0.55 * C[i + 1] + 0.15 * C[i + 2], q = 0.35 + l; for (const [j, v] of [t.r, t.g, t.b].entries()) C[i + j] = (C[i + j] + (v * q * 0.8 - C[i + j]) * k) * 0.88; if (P[i + 2] > 0) P[i + 2] = 0; if (P[i + 1] > 0.5) P[i] = Math.max(P[i], 0.6); } }
+/** 定稿的帘子：一格一格真鼓出来，锈迹、红漆字照旧画好了贴在上头。模型自带的锈渣和那块空牌子不要；k 是每个顶点烤好的明暗 */
+let SLAT = null; const SHADE = new THREE.Color();
+function slats() {
+  const g = without('street_shutter', 'curtain', 'slats', (b) => b[1] - b[0] < 1.6); if (!g || SLAT?.from === g) return g && SLAT; const { position: P, normal: N, color: C } = g.attributes, at = new Map(), idx = [...g.index.array].map((v) => at.get(v) ?? (at.set(v, at.size), at.size - 1)), src = [...at.keys()], q = new THREE.BufferGeometry(), pick = (A) => new THREE.Float32BufferAttribute(src.flatMap((v) => [A.getX(v), A.getY(v), A.getZ(v)]), 3);
+  q.setAttribute('position', pick(P)); q.setAttribute('normal', pick(N)); q.setIndex(idx); return (SLAT = { from: g, geo: q, uv: src.map((v) => [P.getX(v) / 1.7 + 0.5, (-0.36 - P.getY(v)) / 1.84]), k: src.map((v) => (P.getY(v) < -2 ? 0.6 : Math.min(1, (0.3 * C.getX(v) + 0.6 * C.getY(v) + 0.1 * C.getZ(v)) / 0.36))) });
+}
 /** 卷帘门。mark：红漆大字；note：[字条上的话]；open 拉起来几成（0 关死） */
 export function shutter(c, x, w, h, z, { col = '#9aa29a', mark = false, y = 0, note = null, open = 0, stripe = null } = {}) {
-  const vis = h * (1 - open); c.face(`shut${w}_${h}_${col}_${+mark}_${open}_${stripe || ''}`, w, vis, (g) => {
-    g.save(); g.translate(0, vis - h); g.fillStyle = col; g.fillRect(0, 0, w, h); if (stripe) { const n = 7; for (let i = 0; i < n; i += 2) { g.fillStyle = stripe; g.fillRect((w * i) / n, 0, w / n, h); } } for (let k = 0; k < h; k += 0.11) { g.fillStyle = 'rgba(30,20,20,.34)'; g.fillRect(0, k, w, 0.022); g.fillStyle = 'rgba(255,250,235,.25)'; g.fillRect(0, k + 0.03, w, 0.03); }
+  const vis = h * (1 - open), own = geoOf('street_shutter'), S = own && vis > 1 ? slats() : null; let vi = 0; c.face(`shut${w}_${h}_${col}_${+mark}_${open}_${stripe || ''}${S ? 's' : ''}`, w, vis, (g) => {
+    g.save(); g.translate(0, vis - h); g.fillStyle = col; g.fillRect(0, 0, w, h); if (stripe) { const n = 7; for (let i = 0; i < n; i += 2) { g.fillStyle = stripe; g.fillRect((w * i) / n, 0, w / n, h); } } if (!S) for (let k = 0; k < h; k += 0.11) { g.fillStyle = 'rgba(30,20,20,.34)'; g.fillRect(0, k, w, 0.022); g.fillStyle = 'rgba(255,250,235,.25)'; g.fillRect(0, k + 0.03, w, 0.03); }
     const r = makeRng(Math.round(w * 97 + h * 31 + mark * 7)); if (!stripe) { for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(96,58,34,${0.08 + r() * 0.14})`; const X = r() * w, W = 0.04 + r() * 0.16; g.fillRect(X, h * (0.2 + r() * 0.5), W, h); } g.fillStyle = 'rgba(50,34,28,.3)'; g.fillRect(0, h - 0.22, w, 0.22); }
     if (mark) torn(g, w / 2, h * 0.5, Math.min(w * 0.86, 1.5)); g.restore();
-  }, { x, y: y + h - vis / 2, z }, 0);
-  if (open) c.add(quad(w, h * open + 0.05), '#1e191c', 'matte', { x, y: y + (h * open) / 2, z: z - 0.02, ao: 0, d: 0 }).add(box(w, 0.09, 0.07, 0), '#6a6660', 'satin', { x, y: y + h - vis, z: z + 0.02, ...NO });
-  c.add(box(w + 0.12, 0.2, 0.2, 0.02), STEEL, 'satin', { x, y: y + h + 0.06, z: z + 0.03, cast: false }); for (const s of [1, -1]) c.add(box(0.08, h, 0.12, 0), STEEL, 'satin', { x: x + (s * w) / 2, y: y + h / 2, z, ...NO });
-  if (note) c.face('note' + note, 0.72, 0.5, (g, W, q) => { g.fillStyle = '#f7edcf'; g.fillRect(0, 0, W, q); g.fillStyle = 'rgba(120,90,60,.16)'; for (let i = 1; i < 5; i++) g.fillRect(0.05, i * 0.1, W - 0.1, 0.008); const t = wrap(note, EN ? 15 : 5); lines(g, t, W / 2, q / 2, W - 0.1, t.length > 2 ? 0.115 : 0.15, '#4a3128', 1.15); }, { x: x + w * 0.2, y: y + h - vis + Math.min(vis * 0.3, 0.6), z: z + 0.03, rz: -0.07 }, 0, 2);
+  }, S ? { x, y: y + h + 0.02 + 0.36 * ((vis + 0.02) / 1.84), z, sx: w / 1.7, sy: (vis + 0.02) / 1.84, sz: 0.8, geo: S.geo, uv: ([a, t, b, d]) => S.uv.flatMap(([u, v]) => [a + (b - a) * u, t + (d - t) * v]) } : { x, y: y + h - vis / 2, z }, 0, 1, S ? () => SHADE.setScalar(S.k[vi++]) : '#fff');
+  if (open) c.add(quad(w, h * open + 0.05), '#1e191c', 'matte', { x, y: y + (h * open) / 2, z: z - 0.02, ao: 0, d: 0 }); if (open && !S) c.add(box(w, 0.09, 0.07, 0), '#6a6660', 'satin', { x, y: y + h - vis, z: z + 0.02, ...NO });
+  if (own) { // 卷筒、门轨、把手
+    const part = (tag, drop) => ({ geo: without('street_shutter', 'body', tag, drop), cast: false, x, sx: (w + 0.12) / 2, sz: 0.8 }); into(c, 'street_shutter', { ...part('roll', (b) => b[2] < 2.1 || b[1] - b[0] < 1), y: y + h - 0.08 - 2.12 * 0.7, sy: 0.7, z: z + 0.01 }); into(c, 'street_shutter', { ...part('rail', (b) => b[2] > 2 || b[1] - b[0] < 1), y, sy: (h + 0.02) / 2.18, z }); if (S) into(c, 'street_shutter', { geo: without('street_shutter', 'curtain', 'grip', (b) => b[5] < 0.12), x, y: y + h - vis + 2.13 + 0.09 * (vis / 1.84), z, sz: 0.8, cast: false });
+  } else { c.add(box(w + 0.12, 0.2, 0.2, 0.02), STEEL, 'satin', { x, y: y + h + 0.06, z: z + 0.03, cast: false }); for (const s of [1, -1]) c.add(box(0.08, h, 0.12, 0), STEEL, 'satin', { x: x + (s * w) / 2, y: y + h / 2, z, ...NO }); }
+  if (note) c.face('note' + note, 0.72, 0.5, (g, W, q) => { g.fillStyle = '#f7edcf'; g.fillRect(0, 0, W, q); g.fillStyle = 'rgba(120,90,60,.16)'; for (let i = 1; i < 5; i++) g.fillRect(0.05, i * 0.1, W - 0.1, 0.008); const t = wrap(note, EN ? 15 : 5); lines(g, t, W / 2, q / 2, W - 0.1, t.length > 2 ? 0.115 : 0.15, '#4a3128', 1.15); }, { x: x + w * 0.2, y: y + h - vis + Math.min(vis * 0.3, 0.6), z: z + (S ? 0.06 : 0.03), rz: -0.07 }, 0, 2);
 }
 /** 红漆刷的“拆” */
 function torn(g, x, y, R) {

@@ -32,6 +32,8 @@ export function staffDoor() {
 export function neckSign(cat, y = 1.42, z = 1.3, s = 1.25) { const g = new THREE.Group(), w = notForSale(); w.scale.setScalar(s); g.add(w, cachedMesh('zero:signrope', (k) => { for (const q of [1, -1]) k.add(tube([[q * 0.36, 0.16, 0], [q * 0.5, 0.42, -0.16], [q * 0.56, 0.6, -0.5]], 0.022, 6, 5), '#c8302a', 'fabric', { ao: 0 }); })); g.position.set(0, y, z); g.rotation.x = -0.24; cat.root.add(g); return g; }
 /** 这一幕里拖猫的那一份：四道关和机器人都从这儿找它 */
 export const haulOf = (A) => A.parts.find((p) => p instanceof Haul);
+/** 腾得出手吗：空着，或者拉着绳子（一动手绳子自己就松了） */
+export const hands = (S) => !S.player.held || S.player.held.kind === 'tow';
 
 export class Haul {
   constructor(S, A) {
