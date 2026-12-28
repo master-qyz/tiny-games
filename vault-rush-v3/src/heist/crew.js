@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp } from '../core/util.js';
 import { createCharacter } from '../art/characters.js';
-import { runnerCap } from '../data/config.js';
+import { runnerCap } from '../data/compat.js';
 import { moveAgent, lean } from './guards.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();

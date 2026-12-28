@@ -1,6 +1,7 @@
 // 面包车：操控手感、悬挂、氮气、爆胎、腾空，以及车厢里看得见的货
 import * as THREE from 'three';
 import { createVan } from '../art/vehicles.js';
+import { vanLevels } from '../data/stages.js';
 import { REFLECT_LAYER } from './reflect.js';
 import { cashGeo, goldGeo, cashMat, goldMat, lootMesh } from '../art/loot.js';
 import { clamp, damp, lerp } from '../core/util.js';
@@ -12,10 +13,10 @@ export const VAN_HW = 1.05, VAN_HL = 2.45; const _b = new THREE.Box3();
 
 export class Van extends Body {
   constructor(g) {
-    super(VAN); this.mass = 2.2; const st = g.run.stats, up = g.state.d.up;
+    super(VAN); this.mass = 2.2; const st = g.run.stats, up = vanLevels(g.state);
     this.g = g;
-    this.model = createVan({ level: up.engine || 0 });
-    this.model.setLevel?.(up.engine || 0, { armor: up.armor || 0, engine: up.engine || 0, nitro: up.nitro || 0, tires: up.tires || 0, cargo: up.cargo || 0, oil: up.oil || 0 }); this.model.setShift?.((this.model.length - 5) / 2); // 加长的货厢前后各分一半，盒子还在正中
+    this.model = createVan({ level: up.engine });
+    this.model.setLevel?.(up.engine, up); this.model.setShift?.((this.model.length - 5) / 2); // 加长的货厢前后各分一半，盒子还在正中
     this.root = this.model.root; g.scene.add(this.root);
     this.load = clamp(g.run.loadRatio, 0, 1);
     this.boostK = 1 + (st.topSpeed - 1) * 0.62;             // 引擎加成（世界速度里略收敛，表盘按足额显示）
@@ -25,7 +26,7 @@ export class Van extends Body {
     this.nitroMax = st.nitroCap; this.nitro = this.nitroMax;
     this.s = 0; this.x = 0; this.v = 0; this.vx = 0; this.steer = 0;
     this.h = 0; this.vy = 0; this.air = false; this.airT = 0; // h 为高出道路中心线标高的高度
-    this.hw = VAN_HW + Math.min(0.09, (up.tires || 0) * 0.015); this.hl = VAN_HL; this._size(); // 盒子跟着改装后的车走：加长货厢、防撞杠都算数
+    this.hw = VAN_HW + Math.min(0.09, up.tires * 0.015); this.hl = VAN_HL; this._size(); // 盒子跟着改装后的车走：加长货厢、防撞杠都算数
     this.inv = 0; this.flat = 0; this.boosting = false; this.boostMin = 0; this.drift = 0; this.scrape = 0;
     this.yaw = 0; this.pitch = 0; this.roll = 0; this.sus = 0; this.susV = 0; this.wob = 0;
     this.tumble = null; this.push = 0; this.speedMul = 1; this.latA = 0; this.acc = 0; this.lift = 0;
@@ -187,7 +188,7 @@ export class Van extends Body {
     const grp = new THREE.Group(); C.add(grp);
     // 大件靠前壁（+Z），小件从前往后码，尾门附近也铺一层，追车视角看得见
     let zf = S.z / 2; const zb = -S.z / 2;
-    const big = (type, scale, len, y = 0) => { const m = lootMesh(type, { bankId: run.bankId, seed: 1 }); m.scale.setScalar(scale); m.position.set(0, y, zf - len / 2); grp.add(m); zf -= len; };
+    const big = (type, scale, len, y = 0) => { const m = lootMesh(type, { skin: run.skin, seed: 1 }); m.scale.setScalar(scale); m.position.set(0, y, zf - len / 2); grp.add(m); zf -= len; };
     if (n.statue) big('statue', Math.min(1, (S.y * 1.15) / 2.2), 0.9);
     if (n.pallet) big('pallet', 0.8, 1.0);
     if (n.painting) { const m = lootMesh('painting', { seed: 2 }); m.scale.setScalar(0.8); m.position.set(S.x / 2 - 0.12, 0.02, -0.1); m.rotation.y = -Math.PI / 2; grp.add(m); }
@@ -210,7 +211,7 @@ export class Van extends Body {
     const sacks = Math.min(6, n.coin || 0);
     for (let i = 0; i < sacks; i++) { const m = lootMesh('coin'); m.scale.setScalar(0.62); m.position.set(((i % 3) - 1) * 0.52, hasG || nc ? 0.36 : 0.02, zf - 0.35 - Math.floor(i / 3) * 0.42); m.rotation.y = i * 1.3; grp.add(m); }
     const jw = Math.min(4, n.jewel || 0); for (let i = 0; i < jw; i++) { const m = lootMesh('jewel', { seed: i }); m.position.set(-0.5 + i * 0.34, 0.42, zb + 0.35); grp.add(m); }
-    if (n.trophy) { const m = lootMesh('trophy', { bankId: run.bankId }); m.position.set(0, 0.42, zb + 0.75); grp.add(m); }
+    if (n.trophy) { const m = lootMesh('trophy', { skin: run.skin }); m.position.set(0, 0.42, zb + 0.75); grp.add(m); }
     grp.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.userData.loot = true; } }); // 车厢里的货：不单独投影，也不进倒影
     this.model.setLoad?.(this.load);
   }

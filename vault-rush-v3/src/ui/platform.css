@@ -1,0 +1,61 @@
+/* 平台：提示里的按键图标、设备开关、焦点环、英文字体、设置页的新零件 */
+
+/* ---------- 语言 ---------- */
+:root { --track: .05em; }
+html[lang=en] {
+  --display: 'Lilita One', 'ZCOOL QingKe HuangYou', 'Arial Rounded MT Bold', 'Arial Black', 'Noto Sans SC', sans-serif;
+  --body: 'Barlow Semi Condensed', 'Barlow Condensed', 'Arial Narrow', system-ui, 'Noto Sans SC', 'WenQuanYi Zen Hei', sans-serif;
+  --track: 0em; /* 拉开的字距是给方块字用的 */
+}
+html[lang=en] :is(.btn, .rs, .banner b, .banner span, .t-btn b) { letter-spacing: 0; }
+html[lang=en] :is(h1, h2, h3) { text-wrap: balance; } html[lang=en] :is(p, li, dd, .note) { text-wrap: pretty; }
+
+/* ---------- 设备 ---------- */
+html:not([data-dev=touch]) .only-touch, html:not([data-dev=kbm]) .only-kbm, html:not([data-dev=pad]) .only-pad { display: none !important; }
+html[data-dev=pad], html[data-dev=pad] * { cursor: none !important; }
+html[data-deck] { --fs-1: 15px; --fs-2: 16px; --fs-3: 18px; }
+
+/* ---------- 按键图标 ---------- */
+.kc { --kh: 22px; display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; margin: 0 .14em; line-height: 1; white-space: nowrap; font-weight: 700; }
+.kc:empty { display: none; }
+.kc .ka { flex: none; height: var(--kh); width: calc(var(--w, 24) / 24 * var(--kh)); overflow: visible; filter: drop-shadow(0 1px 1px rgba(24, 10, 6, .35)); }
+.ka .f { fill: #fff6de; stroke: #2a1d1a; stroke-width: 1.8; } .ka .l { fill: none; stroke: #2a1d1a; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; } .ka .i { fill: #ef4a2a; }
+.ka text { font-family: var(--num); font-weight: 800; fill: #2a1d1a; text-anchor: middle; }
+.kc kbd { display: inline-grid; place-items: center; min-width: var(--kh); height: var(--kh); padding: 0 6px 2px; border-radius: 6px; background: linear-gradient(#fffef9, #f3e4c0); color: #2a1d1a; font: 700 14px/1 var(--num); box-shadow: inset 0 -2px 0 #d2bb88, 0 0 0 1px rgba(42, 29, 26, .55), 0 2px 3px rgba(24, 10, 6, .3); }
+.kc > i { font-style: normal; opacity: .6; } .kc .ic { width: var(--kh); height: var(--kh); }
+.kc.big { --kh: 30px; } .kc.big kbd { font-size: 17px; }
+
+/* ---------- 焦点环：一种，两层。只在用方向键、手柄走的时候画；--fsh 是按钮自己原来的影子，由 focus.js 记下，免得一停上去就塌掉 ---------- */
+:is(html[data-nav], html[data-dev=pad]) #ui :is(button, input, textarea, [data-focus]):focus { outline: 3px solid #fff3d6; outline-offset: 3px; box-shadow: var(--fsh, 0 0 0 0 transparent), 0 0 0 9px #2a1d1a; border-radius: max(var(--r1), 8px); }
+:is(html[data-nav], html[data-dev=pad]) #ui .btn:focus { border-radius: var(--r2); }
+:is(html[data-nav], html[data-dev=pad]) #ui .seg:focus { z-index: 2; outline-offset: 0; box-shadow: var(--fsh, 0 0 0 0 transparent), 0 0 0 6px #2a1d1a; border-radius: 9px; }
+:is(html[data-nav], html[data-dev=pad]) #ui input[type=range]:focus { outline-offset: -2px; box-shadow: 0 0 0 4px #2a1d1a; border-radius: 14px; }
+.focus-ring { position: absolute; left: 0; top: 0; z-index: 5; margin: -6px 0 0 -6px; padding: 6px; box-sizing: content-box; border: 0; border-radius: 16px; pointer-events: none; will-change: transform; box-shadow: inset 0 0 0 3px #2a1d1a, inset 0 0 0 6px #fff3d6, 0 0 0 3px #2a1d1a; }
+.focus-ring span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- 触屏按钮 ---------- */
+.t-btn.long b { font-size: var(--fs-1); } .t-action.long b { font-size: 15px; } html[lang=en] .t-btn.long b { font-size: 12px; } html[lang=en] .t-action.long b { font-size: 14px; }
+.t-btn.kept { opacity: 1; box-shadow: inset 0 0 0 3px var(--gold), 0 0 0 5px rgba(255, 194, 61, .5), 0 1px 3px rgba(24, 10, 6, .4); }
+
+/* ---------- 转场 ---------- */
+@media (prefers-reduced-motion: no-preference) { .wipe { transition-duration: var(--wt, .42s); } }
+
+/* ---------- 设置、暂停 ---------- */
+.modal-wrap { isolation: isolate; } /* 叠两层弹窗时，下面那层贴底的按钮不许浮到上面来 */
+.modal.pause { width: min(520px, 100%); } .modal.pause .modal-btns { flex-direction: column; } .modal.pause .modal-btns .btn { flex: none; min-height: 54px; }
+.modal.pause.wide { width: min(820px, 100%); }
+.p-warn { display: flex; align-items: center; gap: 10px; padding: 10px 13px; border-radius: var(--r2); background: var(--gold-soft); box-shadow: inset 4px 0 0 var(--gold); color: #5d3c0c; font-weight: 700; }
+.keys dt { display: flex; align-items: center; min-height: 30px; } .keys dt .kc { --kh: 28px; margin: 0; } .keys dt .kc kbd { font-size: 16px; padding: 0 9px 3px; } .keys dt b { display: inline-block; font-weight: 700; } .keys dt b::first-letter { text-transform: uppercase; }
+.set-row .sub { display: block; font-size: var(--fs-1); font-weight: 500; color: var(--ink-2); white-space: normal; line-height: 1.35; } .set-row.two { grid-template-columns: 1fr minmax(150px, 46%); padding: 7px 0; } .set-row.two .set-name { flex-wrap: wrap; white-space: normal; line-height: 1.25; } .set-row.two .sub { flex: 1 0 calc(100% - 31px); margin: -4px 0 2px 31px; } .set-row.two .segs { grid-column: 2; }
+.modal.settings .set-row { grid-template-columns: 132px 1fr 52px; } .modal.settings .set-row.two { grid-template-columns: 1fr minmax(150px, 46%); } .modal.settings .set-row.wide { grid-template-columns: 1fr; gap: 5px; padding: 7px 0 9px; } .modal.settings .set-row.wide .segs { grid-column: 1; }
+.seg { padding: 2px 6px; line-height: 1.15; }
+.set-dd { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; grid-column: 2 / -1; } .set-dd button { width: 48px; height: 44px; display: grid; place-items: center; border-radius: var(--r1); } .set-dd button .ic { width: 18px; height: 18px; } .set-dd button:first-child .ic { rotate: 180deg; } .set-dd output { text-align: center; font-weight: 700; }
+.fine { font-size: var(--fs-1); color: var(--ink-3); }
+@media (max-width: 640px) { .modal.settings .set-row { grid-template-columns: 96px 1fr 46px; } .modal.settings .set-row.two { grid-template-columns: 1fr; gap: 5px; } .set-row.two .segs { grid-column: 1; } .modal.settings .set-name { white-space: normal; line-height: 1.15; } }
+
+/* ---------- 起名、输短码 ---------- */
+.name-in { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .name-in input, .code-in input { flex: 1 1 180px; min-height: 48px; padding: 6px 14px; border: 0; border-radius: var(--r2); background: #fffefa; box-shadow: var(--sh-in), 0 0 0 1px var(--line); color: var(--ink); font: 700 20px/1.2 var(--body); user-select: text; -webkit-user-select: text; } .name-in .btn { flex: 0 0 auto; }
+.code-in { display: grid; gap: 12px; } .code-in input { width: 100%; font: 700 24px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; text-align: center; text-transform: uppercase; }
+.code-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; } .code-grid button { min-height: 44px; border-radius: 9px; background: linear-gradient(#fffef9, #f8ebcb); box-shadow: 0 0 0 1px rgba(74, 42, 20, .14), 0 1px 2px rgba(74, 42, 20, .24); font: 700 20px/1 var(--num); } .code-help { font-size: var(--fs-2); color: var(--ink-2); }
+html[data-dev=touch] .code-grid, html[data-dev=kbm]:not([data-nav]) .code-grid { display: none; } /* 键鼠、触屏直接打字；手柄和方向键才要字母格 */
+@media (max-height: 480px) { .modal.pause .modal-btns { flex-direction: row; } .modal.pause .modal-btns .btn { flex: 1 1 120px; min-height: 46px; } }

@@ -28,12 +28,12 @@ export function moveAgent(S, a, tx, tz, speed, dt, skip = 'door') {
 export class Guards {
   constructor(S) {
     this.S = S; this.list = []; this.field = null; this.ft = 0; this.fx = 1e9; this.fz = 1e9; this.wave = 0; this.waveT = 0; this.queue = []; this.pool = [];
-    this.base = (4.72 + S.run.bankId * 0.16 + Math.min(1.1, S.run.sec * 0.035)) * S.run.stats.guardSpeed;
-    if (S.run.bank.features.includes('patrol')) for (const pts of S.level.map.patrol) { const g = this.spawn('guard', S.grid.X(pts[0][0]), S.grid.Z(pts[0][1])); g.state = 'patrol'; g.way = pts.map(([x, z]) => ({ x: S.grid.X(x), z: S.grid.Z(z) })); g.wi = 1; g.fan = new Fan(S.scene, { range: 6.5, half: 0.46, rays: 14 }); g.see = 0; }
+    this.base = (4.72 + S.run.rank * 0.16) * S.run.stats.guardSpeed;
+    if (S.run.place.features.includes('patrol')) for (const pts of S.level.map.patrol) { const g = this.spawn('guard', S.grid.X(pts[0][0]), S.grid.Z(pts[0][1])); g.state = 'patrol'; g.way = pts.map(([x, z]) => ({ x: S.grid.X(x), z: S.grid.Z(z) })); g.wi = 1; g.fan = new Fan(S.scene, { range: 6.5, half: 0.46, rays: 14 }); g.see = 0; }
     this._warm();
   }
   /** 趁黑幕把特警和这一关用得到的几种保安长相先建好模（同款有缓存），破门那一刻就只剩复制顶点。不碰随机数，也不进场景 */
-  _warm() { lean(this.S, () => { buildCharacter('swat').dispose(); const n = Math.min(10, 4 + this.S.run.bankId + Math.floor(this.S.run.sec / 4)); for (let i = 1; i <= n; i++) buildCharacter('guard', undefined, i).dispose(); }); }
+  _warm() { lean(this.S, () => { buildCharacter('swat').dispose(); const n = Math.min(10, 4 + this.S.run.rank); for (let i = 1; i <= n; i++) buildCharacter('guard', undefined, i).dispose(); }); }
   get alive() { return this.list.length; }
   spawn(kind, x, z) {
     const S = this.S, ch = lean(S, () => createCharacter({ kind, seed: this.list.length + 1 })); S.scene.add(ch.root); ch.root.position.set(x, 0, z);
@@ -44,7 +44,7 @@ export class Guards {
   // ---------------------------------------------------------------- 增援
   startAlarm() { this.wave = 0; this.waveT = 0.7; for (const g of this.list) if (g.state === 'patrol' || g.state === 'return') this._chase(g); }
   _waveSpawn() {
-    const S = this.S, n = this.wave++, b = S.run.bankId, cap = Math.min(10, 4 + b + Math.floor(S.run.sec / 4));
+    const S = this.S, n = this.wave++, b = S.run.rank, cap = Math.min(10, 4 + b);
     let k = (n === 0 ? 2 : 1) + (b >= 2 && n > 0 ? 1 : 0) + (n >= 2 ? 1 : 0) + (n >= 5 ? 1 : 0); k = Math.min(k, cap - this.list.length - this.queue.length);
     const swat = clamp((n + b - 2 + S.stars() - 3) * 0.16, 0, 0.7);
     const es = S.level.entries.slice().sort((p, q) => Math.hypot(q.x - S.player.pos.x, q.z - S.player.pos.z) - Math.hypot(p.x - S.player.pos.x, p.z - S.player.pos.z));

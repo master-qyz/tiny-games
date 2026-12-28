@@ -20,19 +20,19 @@ const leap = (u) => (u > 0.44 ? 0 : u > 0.1 ? 0.56 * Math.sin(((0.44 - u) / 0.34
 
 export class People {
   constructor(S) {
-    this.S = S; this.t = 0; this.list = []; this.air = []; this.say = 6; this.lit = false; this.heard = false; const map = S.level.map, G = S.grid, r = makeRng(S.run.bankId * 31 + 7), cap = CAP[S.engine.tier];
+    this.S = S; this.t = 0; this.list = []; this.air = []; this.say = 6; this.lit = false; this.heard = false; const map = S.level.map, G = S.grid, r = makeRng(S.run.skin * 31 + 7), cap = CAP[S.engine.tier];
     this.root = new THREE.Group(); this.root.name = 'people'; S.scene.add(this.root); this._post(map.alarm);
     // 按报警钮的人：离得最近的柜员 / 职员；其余的人里客人和职员穿插着取，低档少几个
     const src = map.people.map((p) => ({ ...p, x: G.X(p.at[0]), z: G.Z(p.at[1]) })), D = (p) => Math.hypot(p.x - this.op.x, p.z - this.op.z), staff = src.filter((p) => p.role !== 'guest').sort((a, b) => D(a) - D(b)), guest = src.filter((p) => p.role === 'guest'), pick = [];
     while (pick.length < cap && (staff.length || guest.length)) { if (staff.length) pick.push(staff.shift()); if (guest.length && pick.length < cap) pick.push(guest.shift()); }
-    const { lod } = toyTier, lean = S.engine.tier === 2 ? 0.74 : lod; let gi = 0; pick.forEach((p, i) => { toyTier.lod = i ? lean : lod; /* 高档只有按报警钮的那位给特写，用足面数 */ this._add(p, p.role === 'guest' ? GUEST[S.run.bankId][gi++ % 3] : p.role === 'teller' ? 'teller' : 'clerk', i, r); }); toyTier.lod = lod; this.slapper = this.list[0]; if (this.slapper) { const p = this.slapper; p.toOp = this._path(p.x0, p.z0, this.op.x, this.op.z); p.toHide = this._path(this.op.x, this.op.z, p.hx, p.hz); }
+    const { lod } = toyTier, lean = S.engine.tier === 2 ? 0.74 : lod; let gi = 0; pick.forEach((p, i) => { toyTier.lod = i ? lean : lod; /* 高档只有按报警钮的那位给特写，用足面数 */ this._add(p, p.role === 'guest' ? GUEST[S.run.skin][gi++ % 3] : p.role === 'teller' ? 'teller' : 'clerk', i, r); }); toyTier.lod = lod; this.slapper = this.list[0]; if (this.slapper) { const p = this.slapper; p.toOp = this._path(p.x0, p.z0, this.op.x, this.op.z); p.toHide = this._path(this.op.x, this.op.z, p.hx, p.hz); }
     // 头顶的「！」：一个实例化网格，只在破门那一下出现
     const g = cachedGeo('ppl_mark', (k) => { k.add(taper(0.16, 0.44, 0.1, 0.27, 0.13, 0.03), '#ff4a26', 'gloss', { y: 0.4, ao: 0 }); k.add(sphere(0.095, 12, 9), '#ff4a26', 'gloss', { y: 0.06, ao: 0 }); k.add(taper(0.26, 0.56, 0.06, 0.39, 0.06, 0.02), '#fff3d8', 'satin', { y: 0.4, z: -0.05, ao: 0 }); k.add(cyl(0.145, 0.145, 0.06, 16, 0.01), '#fff3d8', 'satin', { y: 0.06, z: -0.05, rx: Math.PI / 2, ao: 0 }); });
     this.mark = new THREE.InstancedMesh(g, toyInst, Math.max(1, this.list.length)); this.mark.frustumCulled = false; this.mark.visible = false; this.root.add(this.mark);
   }
   _path(ax, az, bx, bz) { const p = this.S.grid.path(ax, az, bx, bz) || [{ x: ax, z: az }, { x: bx, z: bz }]; let L = 0; for (let i = 1; i < p.length; i++) L += p[i].l = Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z); p.L = L; return p; }
   _add(d, kind, i, r) {
-    const S = this.S, G = S.grid, ch = createCharacter({ kind, seed: i + S.run.bankId * 3 }), hx = G.X(d.hide[0]), hz = G.Z(d.hide[1]); this.root.add(ch.root);
+    const S = this.S, G = S.grid, ch = createCharacter({ kind, seed: i + S.run.skin * 3 }), hx = G.X(d.hide[0]), hz = G.Z(d.hide[1]); this.root.add(ch.root);
     const p = { ch, kind, role: d.role, i, x: d.x, z: d.z, x0: d.x, z0: d.z, yaw: FACE[d.face], hx, hz, hyaw: (r() - 0.5) * 1.3, st: 'calm', t: r() * 3, y: 0, vy: 0, del: 0, cd: 0, sp: 0, seg: 1, sd: 0, ph: r() * 6, own: { L: [0.9, 0.1, 0.8, 0], R: [0.9, 0.1, 0.8, 0], lean: 0.06, headX: 0.16 }, s: { speed: 0, pose: null, rate: 13, look: 0, scared: false, action: 'none' }, item: null };
     p.away = this._path(d.x, d.z, hx, hz);
     const it = kind === 'reader' ? ['ppl_news', newspaper, [0, 0.98, 0.5], [-0.35, Math.PI, 0]] : kind === 'granny' || kind === 'lady' ? ['ppl_bag', handbag, [0, 0.55, 0.36], [0, 0, 0]] : null;
@@ -92,7 +92,7 @@ export class People {
     for (const o of this.air) this._rest(o); this.air.length = 0; this.mark.visible = false; if (!this.lit) this.press();
   }
   /** 安保冲进来：众人松一口气，欢呼一阵再蹲回去 */
-  arrive() { for (const p of this.list) if (p.st !== 'hide' && p.st !== 'calm') { p.st = 'cheer'; p.t = 0; } else if (p.st === 'hide') { p.st = 'cheer'; p.t = -0.4 - p.i * 0.12; } const p = this.list[this.list.length - 1]; if (p) this.S.ui.floatAt(_a.set(p.x, 2, p.z), this.S.camera, GLAD[this.S.run.bankId % 2], 'info', 0.7); }
+  arrive() { for (const p of this.list) if (p.st !== 'hide' && p.st !== 'calm') { p.st = 'cheer'; p.t = 0; } else if (p.st === 'hide') { p.st = 'cheer'; p.t = -0.4 - p.i * 0.12; } const p = this.list[this.list.length - 1]; if (p) this.S.ui.floatAt(_a.set(p.x, 2, p.z), this.S.camera, GLAD[this.S.run.skin % 2], 'info', 0.7); }
 
   // ---------------------------------------------------------------- 每帧
   _walk(p, dt) {

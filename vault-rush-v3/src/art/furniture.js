@@ -1,5 +1,5 @@
 // 大堂家具 + 三种装钱的家具（抽屉盘、小保险柜、运钞手推车）。原点在底部中心，正面朝 +Z。
-// 每件是 (o) => Group，o = { bankId, seed, dark, v 指定花色, …各自的选项 }；名字与占地见 heist/furn.js。
+// 每件是 (o) => Group，o = { skin, seed, dark, v 指定花色, …各自的选项 }；名字与占地见 heist/furn.js。
 // 柜台类：+Z 是客人一侧，−Z 是柜员一侧（抽屉、文件格、屏幕），两侧都会对着镜头，都要好看。
 import * as THREE from 'three';
 import { clamp, smooth } from '../core/util.js';

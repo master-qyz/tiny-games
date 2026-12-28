@@ -73,7 +73,7 @@ function tiles(mesh, size) {
  * rf：Reflection，可空；plan：摆放方案，地毯、货位、编号跟着它走（marks.js）
  */
 export function buildFloor(grid, S, rf, plan = { loot: [], props: [] }) {
-  const { W, H } = grid, E = S.engine, id = S.run.bankId, pal = S.run.bank.pal, F = floorLook(id, pal), q = E.quality, R = E.renderer, junk = [];
+  const { W, H } = grid, E = S.engine, id = S.run.skin, pal = S.run.place.pal, F = floorLook(id, pal), q = E.quality, R = E.renderer, junk = [];
   const kind = (cx, cz) => (cx < 0 || cz < 0 || cx >= W || cz >= H ? ' ' : grid.floor[cz * W + cx]);
   // 墙格按象限归属邻近房间
   const quadKind = (cx, cz, sx, sz) => { const k = kind(cx, cz); if (k !== '#') return k; const n = [kind(cx, cz + sz), kind(cx + sx, cz), kind(cx + sx, cz + sz)]; return n.find((v) => v !== '#' && v !== ' ') || (n.includes(' ') ? ' ' : 'x'); };
@@ -128,7 +128,7 @@ function paintInside(g, ppm, grid, kind, plan) {
 }
 
 function paintYard(g, ppm, [bx, bz, bw, bh], grid, S) {
-  const X = (x) => (x - bx) * ppm, Z = (z) => (z - bz) * ppm, v = grid.van, rng = makeRng(S.run.bankId * 31 + 5), shade = shadeOf(g, g.canvas.width + 600), M = ppm;
+  const X = (x) => (x - bx) * ppm, Z = (z) => (z - bz) * ppm, v = grid.van, rng = makeRng(S.run.skin * 31 + 5), shade = shadeOf(g, g.canvas.width + 600), M = ppm;
   // 修补过的路面
   for (let i = 0; i < 5; i++) { const w = (1 + rng() * 2.4) * M, h = (0.7 + rng() * 1.4) * M, x = rng() * (g.canvas.width - w), y = rng() * (g.canvas.height - h); g.fillStyle = `rgba(40,42,60,${0.08 + rng() * 0.08})`; g.beginPath(); g.roundRect(x, y, w, h, 0.05 * M); g.fill(); g.strokeStyle = 'rgba(28,28,44,.14)'; g.lineWidth = 0.045 * M; g.stroke(); }
   // 灰尘、水渍（一圈圈的边）

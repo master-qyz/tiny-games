@@ -61,7 +61,7 @@ const STYLES = [
   { key: 4, top: ['#a9652f', 'polished'], body: ['#356a4c', 'paint'], panel: ['#28533c', 'leather'], kick: ['#3a2012', 'polished'], line: ['#e0a63a', 'brass'], fab: ['#2f6b4a', 'leather'], fab2: ['#d9583a', 'velvet'], wood: ['#9a5a2c', 'polished'], wood2: ['#5a3018', 'polished'], metal: ['#e0a63a', 'brass'], front: 'wain', sofa: 'bench', leaf: '#3f8a50' },
   { key: 5, top: ['#454e57', 'gloss'], body: ['#a3b0b6', 'brushed'], panel: ['#c8372a', 'paint'], kick: ['#2a2f36', 'satin'], line: ['#ffc23d', 'gold'], fab: ['#c0301f', 'leather'], fab2: ['#3c444c', 'leather'], wood: ['#6a3020', 'polished'], wood2: ['#3a1a14', 'polished'], metal: ['#d6dee0', 'chrome'], front: 'plate', sofa: 'block', leaf: '#3f7f58' },
 ];
-export const styleOf = (o = {}) => STYLES[o.bankId ?? 0] || STYLES[0];
+export const styleOf = (o = {}) => STYLES[o.skin ?? 0] || STYLES[0];
 /** 摆放种子 → 花色编号 0..n-1；opts.v 可以指定 */
 export const pick = (o, n) => (o.v ?? ((o.seed ?? 0) * 7 + 3)) % n;
 

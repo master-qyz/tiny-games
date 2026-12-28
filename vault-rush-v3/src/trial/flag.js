@@ -1,3 +1,2 @@
-// 小试玩开关。构建或开发时带上 VITE_TRIAL=chase 才打开；平时是 false，构建时相关代码整段删掉，V2 正式版不受影响。
-/* global __TRIAL__ */
-export const TRIAL = typeof __TRIAL__ !== 'undefined' && __TRIAL__ === 'chase';
+// 追逐还在 src/trial/ 里，等银行引擎那个包搬进正式版；在那以前一律关着，银行按正式规则跑
+export const TRIAL = false;

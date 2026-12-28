@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { disposeTree } from '../core/engine.js';
 import { clamp, damp, makeRng, money } from '../core/util.js';
 import { KEYCAP } from '../core/input.js';
-import { ESCAPE } from '../data/config.js';
+import { ESCAPE } from '../data/tune.js';
+import { dress } from '../data/compat.js';
 import { initMaterials } from '../art/materials.js';
 import { palette, skyDome } from '../art/city.js';
 import { bakeSky } from '../art/sky.js';
@@ -53,16 +54,16 @@ export class EscapeScene {
   }
 
   async enter({ run }) {
-    this.run = run;
-    this.route = run.bank.route; const R = (this.R = ROUTES[this.route.key]);
+    this.run = dress(run);
+    this.route = run.route; const R = (this.R = ROUTES[this.route.key]);
     this.rng = makeRng((run.seed ^ 0x5eed) >>> 0);
     this.scene = new THREE.Scene(); this.scene.add(this.camera);
-    // 难度热度 0~1.3：银行、星级、安保等级共同决定
-    this.heat = clamp((run.bankId * 0.62 + (run.stars - 1) * 0.72 + run.sec * 0.22) / 5.2, 0, 1.3);
-    this.harsh = ESCAPE.hurt[run.bankId] * (1 + Math.max(0, run.stars - run.bank.stars) * ESCAPE.star + run.sec * ESCAPE.sec);
+    // 难度热度 0~1.3：这一家有多难、惹了几颗星
+    this.heat = clamp((run.rank * 0.62 + (run.stars - 1) * 0.72) / 5.2, 0, 1.3);
+    this.harsh = ESCAPE.hurt[run.rank] * (1 + Math.max(0, run.stars - run.stars0) * ESCAPE.star);
     this.t = 0; this.over = null; this.loseKind = null; this.extraCops = 0; this.slowT = 0; this.slowK = 1; this.pressure = 0;
     // 第 1 关放宽受伤；从没成功撤离过的玩家再加一层保护（受伤减半、只有一辆警车能贴身、教学播完才开始侧撞）
-    this.rookie = run.bankId === 0 && !this.state.d.stat.success; this.ease = this.rookie ? 0.5 : run.bankId === 0 && !run.sec ? 0.66 : 1; this.idle = 0;
+    this.rookie = run.rank === 0 && !this.state.d.stat.wins; this.ease = this.rookie ? 0.5 : run.rank === 0 ? 0.66 : 1; this.idle = 0;
     this.scrape = this.scrT = this.scufT = 0; this.sir = 0; this.kick = { s: 0, x: 0, y: 0, r: 0, vs: 0, vx: 0, vy: 0, vr: 0 }; this.lastSlow = -9; this.rams = 0; this.heliDone = this.rained = false;
     this.throwCd = 0; this.throwMax = 3; this.sprint = false; this.noSpawn = true; this.noWalls = false; this.guard = false; this.launchK = null; this.camFloor = 0;
     this.oilLeft = run.stats.oil; this.finished = false; this.inTunnel = false; this.tunnelK = 0;
@@ -311,7 +312,7 @@ export class EscapeScene {
     const left = this.gross - this.run.lost, amt = left * frac, van = this.van;
     if (amt < 1) return;
     this.run.lost += amt; van.setRemain(this.remain); this.hud.lose();
-    const n = clamp(Math.round(frac * 260), 3, 14), hasGold = (this.run.count.gold || 0) > 0 || this.run.bank.loot.includes('gold');
+    const n = clamp(Math.round(frac * 260), 3, 14), hasGold = (this.run.count.gold || 0) > 0;
     for (let i = 0; i < n; i++) this.bodies.add(hasGold && i % 3 === 0 ? this.goldP : this.cash, van.s - 1.6, van.x + (Math.random() - 0.5) * 1.4, 1.8 + van.h, { vs: van.v * (0.72 + Math.random() * 0.36), vx: side * -3 + (Math.random() - 0.5) * 11, vy: 5 + Math.random() * 6, spin: 11, life: 2.6, lift: 0.08, bounce: 0.5 });
     this.fx.emit('cash', van.s - 2, van.x, 2 + van.h, n * 2, { drag: 0.62, speed: 6, up: 5, life: 2.2 });
     this.floatVan((label ? label + ' ' : '') + '-' + money(amt), 'bad', 0.8 + Math.min(0.6, frac * 9));
@@ -416,7 +417,9 @@ export class EscapeScene {
       if (k > 3.0) this._finish();
     }
   }
-  _finish() { if (this.finished) return; this.finished = true; this.count.kills = this.police.kills; this.game.timeScale = 1; this.game.finishEscape(this.run); }
+  /** 暂停页“退出这一单”。结局已定的不走这里（canPause） */
+  quit() { if (this.over || this.finished) return; this.run.quit = true; this.run.escaped = false; this.run.how = 'quit'; this.run.armorLeft = clamp(this.van.hp / this.van.maxHp, 0, 1); this._finish(); }
+  _finish() { if (this.finished) return; this.finished = true; this.run.roadSecs = this.t; this.count.kills = this.police.kills; this.game.timeScale = 1; this.game.finishEscape(this.run); }
 
   // ---------- 首次提示 ----------
   _tips() {
@@ -441,7 +444,7 @@ export class EscapeScene {
     if (this.tipEnd && this.tipNow && this.hud.busy) this.tipEnd += dt; // 被险情预警盖住的时间不算
     if (this.tipEnd && this.t > this.tipEnd) { this.tipEnd = 0; this.tipNow = null; this.hud.setTip(null); }
     if (this.tipEnd) return;
-    const q = this.tipQ[0]; if (q) { if (this.t > q[0] && !this.hud.busy) { this.tipQ.shift(); this._tip(q[1], q[2], true); } } else if (this.teach) { this.teach = false; this.state.d.seen.escape = true; } // 三条都播完才算学过
+    const q = this.tipQ[0]; if (q) { if (this.t > q[0] && !this.hud.busy) { this.tipQ.shift(); this._tip(q[1], q[2], true); } } else if (this.teach) { this.teach = false; this.state.d.seen.escape = this.run.no; } // 三条都播完才算学过
   }
 
   /** 结局已定（冲线庆祝 / 被捕镜头）时不该再弹“弃车逃跑” */
@@ -457,7 +460,6 @@ export class EscapeScene {
   }
   exit() {
     if (this._q) { this.engine.onQuality.delete(this._q); this._q = null; }
-    if (this.over && !this.finished) this.state.settle(this.run); // 演出没播完就从暂停页退出：到手的照常入账
     this.finished = true; this.audio.stopLoops?.(); this.game.timeScale = 1;
     if (this.scene) { this.scene.remove(this.camera); for (const c of [...this.camera.children]) { this.camera.remove(c); disposeTree(c); } this.scene.traverse((o) => o.shadow?.dispose()); disposeTree(this.scene); } // 灯光的阴影贴图不归 disposeTree 管
     this.mirror?.dispose(); this.mirror = null; this.rf?.dispose(); this.rf = null;

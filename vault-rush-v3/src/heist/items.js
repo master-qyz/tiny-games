@@ -1,6 +1,6 @@
 // 会动的战利品：飞行动画、散落物、抛掷物。小件用实例池，大件用独立网格。
 import * as THREE from 'three';
-import { LOOT } from '../data/config.js';
+import { LOOT } from '../data/compat.js';
 import { clamp, lerp } from '../core/util.js';
 import { lootMesh } from '../art/loot.js';
 import { InstPool, pose } from './pool.js';
@@ -24,12 +24,12 @@ export class Items {
     this.fly = []; this.loose = []; this._id = 1;
     this.pool('cash'); this.pool('gold'); // 不变色 / 会变色两种着色器都赶在转场黑幕里编好
   }
-  pool(type) { return (this.pools[type] ||= new InstPool(lootMesh(type, { bankId: this.S.run.bankId }), CAP[type], this.root, { order: FRONT, cull: true, tint: type === 'gold' })); }
+  pool(type) { return (this.pools[type] ||= new InstPool(lootMesh(type, { skin: this.S.run.skin }), CAP[type], this.root, { order: FRONT, cull: true, tint: type === 'gold' })); }
 
   // ---------- 句柄：统一实例 / 网格 ----------
   make(type, opt = {}) {
     if (CAP[type]) return { type, pool: this.pool(type), i: this.pool(type).alloc() };
-    const mesh = lootMesh(type, { bankId: this.S.run.bankId, seed: opt.seed ?? 0 });
+    const mesh = lootMesh(type, { skin: this.S.run.skin, seed: opt.seed ?? 0 });
     this.root.add(mesh);
     return { type, mesh };
   }

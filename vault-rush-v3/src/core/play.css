@@ -30,7 +30,7 @@
 .banner { --b: 38, 20, 16; --off: var(--red); position: absolute; left: 0; right: 0; top: 27%; padding: 16px 0 18px; text-align: center; pointer-events: none; }
 .banner .band { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(var(--b), 0), rgba(var(--b), .84) 26% 74%, rgba(var(--b), 0)); animation: bandIn .3s cubic-bezier(.2, .9, .3, 1); }
 .banner .band::before, .banner .band::after { content: ''; position: absolute; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent 8%, var(--ln, var(--gold)) 34% 66%, transparent 92%); } .banner .band::before { top: 5px; } .banner .band::after { bottom: 5px; }
-.banner b { position: relative; display: block; font: 400 clamp(44px, 8vw, 84px)/1.04 var(--display); letter-spacing: .05em; color: var(--gold); text-shadow: .045em .05em 0 var(--off); animation: bang .36s cubic-bezier(.2, 1.5, .4, 1) both; }
+.banner b { position: relative; display: block; font: 400 clamp(44px, 8vw, 84px)/1.04 var(--display); letter-spacing: var(--track, .05em); color: var(--gold); text-shadow: .045em .05em 0 var(--off); animation: bang .36s cubic-bezier(.2, 1.5, .4, 1) both; }
 .banner span { position: relative; display: inline-block; margin-top: 6px; padding: 0 14px; color: var(--paper); font-weight: 700; font-size: 16px; letter-spacing: .04em; animation: bannerSub .3s .14s ease-out both; }
 .banner.bad { --b: 178, 34, 14; --off: #6d1306; --ln: #ffd9a0; } .banner.bad b { color: #fff3d6; } .banner.good { --b: 20, 70, 66; --off: #0a2f2d; --ln: #ffe2a0; } .banner.good b { color: #ffe08a; } .banner.info b { color: var(--paper); }
 .banner.out { opacity: 0; transition: opacity .18s; } .banner.out .band { transform: scaleY(.2); transition: transform .18s ease-in; }
@@ -59,7 +59,7 @@
 .t-base.on .t-knob { box-shadow: 0 1px 1px rgba(34, 14, 8, .5), 0 2px 6px rgba(24, 10, 6, .5), inset 0 -2px 4px rgba(140, 96, 44, .35), inset 0 0 0 7px rgba(255, 255, 255, .22); }
 /* 奔跑外圈：拖出虚线圈才跑，跑起来变金色 */
 .touch[data-layout=heist] .t-base::before { content: ''; position: absolute; inset: -17px; border-radius: 50%; border: 2px dashed rgba(255, 244, 222, .5); }
-.touch[data-layout=heist] .t-base::after { content: '跑'; position: absolute; left: 50%; top: -28px; width: 24px; margin-left: -12px; border-radius: 12px; background: rgba(34, 19, 15, .8); color: #ffe2a0; font: 700 var(--fs-1)/22px var(--body); text-align: center; }
+.touch[data-layout=heist] .t-base::after { content: attr(data-t); position: absolute; left: 50%; top: -28px; min-width: 24px; padding: 0 6px; box-sizing: border-box; translate: -50% 0; white-space: nowrap; border-radius: 12px; background: rgba(34, 19, 15, .8); color: #ffe2a0; font: 700 var(--fs-1)/22px var(--body); text-align: center; }
 .touch[data-layout=heist] .t-base.run { border-color: var(--gold); } .touch[data-layout=heist] .t-base.run::before { border: 3px solid var(--gold); box-shadow: 0 0 14px rgba(255, 194, 61, .55), inset 0 0 14px rgba(255, 194, 61, .3); } .touch[data-layout=heist] .t-base.run::after { opacity: 0; } .touch[data-layout=heist] .t-base.run .t-knob { background: radial-gradient(circle at 36% 26%, #fff6d8, #ffd36b 46%, #d99a22 90%); }
 /* 按键：有色玻璃。图标 + 短词居中，进度画在外沿一圈 */
 .t-btns { position: absolute; right: calc(16px + var(--sr)); bottom: calc(20px + var(--sb)); width: 210px; height: 190px; }

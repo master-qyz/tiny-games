@@ -189,7 +189,7 @@ state.canPersist 能不能真的写入本地存档（沙箱 iframe 里常常不�
 WebAudio 全程序合成，无素材。`constructor(settings)`；`unlock()`（首次手势后创建/恢复 AudioContext，幂等；未解锁时所有调用静默）；`play(name,{vol=1,rate=1,pan=0,delay=0})`；`loop(name, level0to1, {rate})`（持续声，level=0 淡出停止；每帧调用要廉价）；`music(track, intensity0to1)`（切曲交叉淡化；intensity 平滑增减声部）；`duck(on)`；`stopLoops()`；`setVolumes()`（读 settings.music/sfx）；`update(dt)`。同名音效限流（防爆音），总线压限器。
 
 音效名（全部要实现，质感要好，避免刺耳蜂鸣）：
-- UI：`click hover buy deny tab open close levelup unlock achieve count(点钞哒哒) total(收银机) prestige`
+- UI：`click hover buy deny tab open close levelup unlock achieve count(点钞哒哒) total(收银机) bigwin`
 - 金库：`cash(rate 随连击升高) gold(金条清脆碰撞) goldwobble goldfall sack throw hoop land unload(rate 递增) bagfull lockspin lockhit lockfail lockopen rare cut smash glass laser camera(被拍到) drill pickup drop bump kick winchjam hook flash grabbed breakfree guardshout alarm(一次性) doorbang tick(倒计时) heartbeat step board engineStart bust stepdone ram(面包车撞开大门) clank(门板落地) gasp(众人惊叫) stamp(盖章) screech(倒车急刹) slap(拍报警钮) radio(对讲机)`
 - 撤离：`crash hit scrape nitro nearmiss throwcash oil spike explode siren(一次性) horn jump landcar trainhorn bridge policespin whoosh win lose`
 - 循环：`alarm drill winch cartroll siren engine(rate=转速) nitro skid heli train wind cutting`

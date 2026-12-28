@@ -1,6 +1,6 @@
 // 重型搬法：地牛推钞票垛（惯性坦克式操控）、绞盘拖黄金巨像（绳索沿走过的路收紧）
 import * as THREE from 'three';
-import { LOOT } from '../data/config.js';
+import { LOOT } from '../data/compat.js';
 import { clamp, damp, dampAngle, lerp, wrapAngle, money } from '../core/util.js';
 import { Kit, box, cyl } from '../art/kit.js';
 import { winchHook } from '../art/props.js';
@@ -81,7 +81,7 @@ export class Heavy {
   }
   drive(dt, mx, mz, run) {
     const S = this.S, P = S.player, h = P.held, p = h.p, st = S.run.stats, js = st.jackSpeed, mag = Math.min(1, Math.hypot(mx, mz));
-    if (run && !P.winded && mag > 0.3) { P.stamina -= st.staminaDrain * 1.1 * dt; if (P.stamina <= 0) { P.stamina = 0; P.winded = true; } } else { P.stamina = Math.min(st.stamina, P.stamina + st.staminaRegen * 0.8 * dt); if (P.stamina > st.stamina * 0.3) P.winded = false; run = false; }
+    if (run && !P.winded && mag > 0.3) { P.stamina -= st.staminaDrain * 1.1 * dt; if (P.stamina <= 0) { P.stamina = 0; P.winded = true; } } else { P.stamina = Math.min(st.stamina, P.stamina + st.regen * 0.8 * dt); if (P.stamina > st.stamina * 0.3) P.winded = false; run = false; }
     const vmax = 3.6 * js * (run ? 1.32 : 1) * P.slow;
     if (mag > 0.15) {
       const d = wrapAngle(Math.atan2(mx, mz) - h.yaw), ad = Math.abs(d);

@@ -1,0 +1,57 @@
+// 口袋、价钱加成、响声、伙计、手艺、路上本事、今晚卡、连环劫。人物表叫 CREW（data/kit.js），这里的数叫 MATE，免得重名
+export const KIT = {
+  cells:[3,4,5], more:1, max:6,          // 开局 / 储蓄银行开了 / 珠宝交易行开了 的格数；洗衣店二级多几格；封顶
+  signAt:3, sets:3, nameMax:[8,16],      // 同色满几格亮招牌；存几套；名字最长 中文字/英文字母
+  jack:{ speed:1.3 },                    // 推任何大件的速度倍数
+  trailer:{ slots:2, hurt:1.2, save:.35, inv:1.5 }, // 总车位倍数；挨撞倍数；挡完最后一下剩几成车况；之后几秒不再挨
+  twin:{ lines:2, cutR:.8, cutT:1.2 },   // 几根缆；保安离缆多近、站多久会割断（米、秒）
+  vacuum:{ r:1.6, rate:14, brick:2, sec:1 }, // 吸的半径（米）、每秒几捆、几捆压一块砖、每处早到几秒
+  mitts:{ range:9, slow:.85, bars:4, cash:8, toss:4, tossT:.9, catchR:1.0, dropCut:.08, holdT:.25 }, // 最远（米）；拿货速度；一次扔几根金条、几捆钞票；镇店货抛多远、飞几秒；接住半径；落地掉成色；按多久才算蓄力
+  score:{ step:.06, max:.30, bounce:2 }, // 每连中一次加多少、封顶；蹦床弹进算几次
+  tramp:{ r:.95, reach:10, place:.45, stun:2, pops:4 }, // 半径；弹进车最远；铺开几秒；弹飞保安晕几秒；弹几次保安就漏气
+  tray:{ stack:2.2, sway:.7 }, strap:{ min:4, hold:.5, sway:1.15, cut:.15, cutT:.20, stun:4 }, // 至少几根才能捆；捆几秒；更晃；摔了画掉多少、镇店货掉多少；塔砸晕保安几秒
+  skates:{ speed:1.35, glide:6, sway:1.35, bump:5 }, // 速度；松手滑几米；晃；撞墙多快算一声响（米/秒）
+  hammer:{ wind:.45, sec:5, cut:.65, doors:6 }, dyna:{ n:2, fuse:2.5, sec:9, r:1.6, stunR:4, stun:3 },
+  cape:{ r:8, wind:.35, lock:.6, cd:10, stun:3, side:1.2 }, hoodie:{ sec:6 },
+  paws:{ swap:1.6, delay:4 }, steth:{ listen:1, pins:1, icons:3, r:8 }, uniform:{ blown:10, near:1.2 },
+  roadster:{ slots:.55, top:1.12, hurt:.8 }, loupe:{ n:3 },
+  whistle:{ door:2.2, pile:3, area:4, focus:20, speed:1.2, cd:3, chase:10, hug:4 },
+  flash:{ r:6, stun:4, cams:5, n:1 },
+};
+export const PRICE = {
+  greed0:1.2, greedStep:.1, greedEvery:15, greedCap:1.6,        // 普通安保加价（钟走完以后）
+  tickPre:.88, tick0:1.4, tickStep:.2, tickEvery:10, tickCap:2.6, // 赌徒怀表
+  ghostStep:.06, ghostEvery:10, ghostCap:.60,                   // 没来过
+  real:1.6, rest:.92, smash:.65, cheer:1.25,                    // 真品 / 其余 / 砸出来的 / 喝彩
+  hoop:.25, bankShot:2, breath:.60, through:.40, perfect:.10,   // 投进车；打板把投篮奖翻几倍；一口气；让一让；完好无损
+  close:1.05, roadster:1.08, few:1.10, fewMax:24, token:.125,   // 差一点；小跑车；少而精、几件以内；一枚金虎币算几件（别的都算一件，老物件不算）
+  fake:.05,                                                     // 假画值几成；四种加价都不给它算
+  takeCap:3.2, loadCap:.90, itemCap:4.0,                        // 三道封顶
+};
+export const NOISE = { big:5, loud:2,                           // 原始秒数到多少算巨响 / 大声
+  lv:{ slip:1, drop:0, bump:2, glass:3, hammer:3, blast:3, vacuum:1, laser:3, spotted:2, ride:2, ram:1, fakebox:2, tile:2, dome:2, scale:3, wake:2, relic:0 }, // 0 = 按秒数算
+  paws:['slip','drop','bump','glass','ride','ram','relic'],             // 软垫盖得住的
+  horn:['slip','drop','bump','glass','hammer','blast','vacuum','ride','ram','relic'] }; // 喇叭盖得住的
+export const MATE = {
+  rabbit:{ cap:[5,7,9], step:.13, speed:3.9 }, bear:{ gold:[2,3,3], sack:[1,1,2], step:.40, speed:3.3 },
+  raccoon:{ cap:[4,4,5], sec:[9,7.5,6.2], speed:3.7 }, hacker:{ flips:[2,2,3] },
+  driver:{ hurt:[.8,.8,.75], near:[1.1,1.1,1.15] }, lvSpeed:.05,
+  scareR:1.7, scareT:3.5, calm:9, stuck:1.2, wait:1.5, united:1.2 };
+export const SKILL = { slide:{ need:400, n:10, r:2.6, v:4, t:.45, up:.5 }, brick:{ need:120, v:14, stun:3 },
+  bank:{ need:40 }, spree:{ need:40, run:2 }, ride:{ need:12, v:3.2, keep:.4, push:4.6, drag:.35, steer:25, stun:4 } };
+export const ROAD = {
+  net:{ cloud:5, slip:6 }, breath:{ lat:17, hold:.5, cd:6, lose:.004, dmg:2, back:[4,25] }, chaos:{ back:20, dx:3, dmg:1, every:.5 },
+  ole:{ near:2 }, ghost:{ delay:8 }, few:{ hw:.12, hl:.2, cans:1 }, through:{ dmg:2, self:.5, mass:3.4 },
+  united:{ every:6, slip:2.5, range:[6,24] }, horn:{ lead:10 },
+  rain:{ grip:.86, slipP:.25 }, market:{ share:.14 }, roadwork:{ share:.14 } };
+export const DEAL = {
+  chance:.5, again:.4, recent:.7, maxRow:2, tries:8, warn:3,      // 突发真发生的机会；同上一单、近两单的减权；最多连几单同货单；委托撞上相克的重抽几次；预告几秒
+  pay:{ twotrips:.5, twelve:.6, forty:.5, silent:.3, encore:.4 }, // 奖金 = 几成正常收入
+  floor:{ twotrips:.30, twelve:.35, forty:.25, silent:.40, encore:.05 }, // 至少装回几成正常收入才付
+  safe:1.3,                                                      // 出“十二件”之前先量：全场最贵那几件要有门槛的几倍
+  trips:2, tripR:6, tripGap:4, pieces:12, rush:40,               // 几趟；离车几米算走开；连扔几秒内算同一趟；几件；几秒
+  blackout:{ at:[.35,.60], sec:10, dim:.15, see:1.5 },           // 在安静时间的几成处；几秒；亮度；巡逻看几米
+  sprinkler:{ at:.55, sec:20, glide:3, vmax:1.25, brake:.4, sway:1.25, slip:.35, fall:1.6 },
+  armored:{ at:.40, cash:.18, max:60, r:5, chase:8, noise:3 },   // 现金占正常收入几成、最多几捆；押运员看几米、追几秒
+};
+export const CHAIN = { max:4, open:'big4', repair:.5, bonus:[0,.1,.2,.3], cards:3 };   // 不回家连环劫：最多几站；第几次大活以后开（BIGJOBS 的次序）；两站之间修几成；第几站多给几成；三选一

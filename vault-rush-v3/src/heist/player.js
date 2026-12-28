@@ -1,6 +1,6 @@
 // 玩家：移动（惯性 + 滑墙）、体力、负重、背包、被抓/挣脱、角色动画
 import * as THREE from 'three';
-import { LOOT } from '../data/config.js';
+import { LOOT } from '../data/compat.js';
 import { clamp, damp, dampAngle, wrapAngle } from '../core/util.js';
 import { createCharacter } from '../art/characters.js';
 import { gearLevels } from '../data/stages.js';
@@ -79,8 +79,13 @@ export class Player {
     if (h) w += h.kind === 'stack' ? h.bars.length * LOOT.gold.weight : h.kind === 'sack' ? h.h.length * LOOT.coin.weight : h.kind === 'art' ? LOOT[h.item.type].weight : 0;
     return w;
   }
+  /** 手感重量：只管走得多慢，和占几格是两回事 */
+  get heft() {
+    let w = 0; for (const b of this.bag) w += LOOT[b.type].heft; const h = this.held;
+    return h ? w + (h.kind === 'stack' ? h.bars.length * LOOT.gold.heft : h.kind === 'sack' ? h.h.length * LOOT.coin.heft : h.kind === 'art' ? LOOT[h.item.type].heft : 0) : w;
+  }
   speedMult() {
-    const h = this.held; let m = 1 / (1 + this.load * 0.0105 * this.st.loadSlow);
+    const h = this.held; let m = 1 / (1 + this.heft * 0.0105 * this.st.loadSlow);
     if (h) m *= h.kind === 'sack' ? (h.charge > 0 ? 0.32 : 0.8) : h.kind === 'art' ? 0.84 : h.kind === 'hook' ? 0.86 : h.kind === 'stack' ? 0.96 : 1;
     return m;
   }
@@ -104,8 +109,8 @@ export class Player {
     const want = ctl && inp.run && !soft && mag > 0.3 && !this.winded && !(this.held?.charge > 0) && !this.busy;
     this.running = want && this.stamina > 0;
     if (this.running) { this.stamina -= st.staminaDrain * (1 + load / 90) * dt; if (this.stamina <= 0) { this.stamina = 0; this.winded = true; } }
-    else { this.stamina = Math.min(st.stamina, this.stamina + st.staminaRegen * (mag < 0.1 ? 1.3 : 1) * dt); if (this.stamina > st.stamina * 0.3) this.winded = false; }
-    const sp = st.moveSpeed * this.speedMult() * (this.running ? st.sprintMult : 1) * (this.winded ? 0.85 : 1) * this.slow * mag;
+    else { this.stamina = Math.min(st.stamina, this.stamina + st.regen * (mag < 0.1 ? 1.3 : 1) * dt); if (this.stamina > st.stamina * 0.3) this.winded = false; }
+    const sp = st.moveSpeed * this.speedMult() * (this.running ? st.sprint : 1) * (this.winded ? 0.85 : 1) * this.slow * mag;
     const tx = mag ? (mx / mag) * sp : 0, tz = mag ? (mz / mag) * sp : 0;
     const k = mag ? 11 / (1 + load * 0.008) : 13 / (1 + load * 0.006); // 重了起停都更拖沓
     const ox = this.vx, oz = this.vz;

@@ -1,0 +1,229 @@
+{
+ "app": "vault-rush-3",
+ "v": 1,
+ "rev": 1,
+ "seed": 123456789,
+ "born": 1767139200000,
+ "last": 1767225600000,
+ "cash": 43210,
+ "earned": 160000,
+ "gear": {
+  "backpack": 1,
+  "shoes": 1,
+  "cargo": 1
+ },
+ "street": {
+  "shops": {
+   "noodle": 1,
+   "tea": 1
+  },
+  "plaza": {
+   "lamp": {
+    "at": 2,
+    "on": 5
+   }
+  },
+  "build": [
+   {
+    "k": "shop",
+    "id": "grocer",
+    "to": 1,
+    "at": 0,
+    "on": 9
+   }
+  ],
+  "show": [
+   {
+    "k": "relic",
+    "id": "pot"
+   }
+  ],
+  "visit": 8,
+  "news": [
+   {
+    "no": 8,
+    "id": "jack",
+    "place": "corner"
+   }
+  ]
+ },
+ "relics": {
+  "heard": {
+   "parrot": 1
+  },
+  "home": {
+   "pot": 8
+  }
+ },
+ "places": {
+  "corner": {
+   "runs": 8,
+   "wins": 7,
+   "best": 31000,
+   "jack": 4
+  }
+ },
+ "story": {
+  "seen": {
+   "cover": 1,
+   "alarm": 3
+  }
+ },
+ "kit": {
+  "sets": [
+   {
+    "name": "投篮",
+    "items": [
+     "mitts",
+     "score"
+    ],
+    "crew": [],
+    "seat": "bear"
+   },
+   {
+    "name": "",
+    "items": [
+     "jack"
+    ],
+    "crew": [
+     "bear"
+    ],
+    "seat": "rabbit"
+   },
+   null
+  ]
+ },
+ "skill": {
+  "n": {
+   "scoop": 210.5,
+   "stack": 44
+  }
+ },
+ "night": {
+  "no": 8,
+  "hist": [
+   "gold",
+   "plain"
+  ],
+  "cards": [
+   {
+    "id": "bank:corner",
+    "place": "corner",
+    "kind": "bank",
+    "tier": 1,
+    "manifest": "coin",
+    "seed": 777,
+    "hint": "rain",
+    "hits": true,
+    "bounty": "silent",
+    "pay": 4000,
+    "shadow": null,
+    "badge": null,
+    "script": null
+   }
+  ],
+  "quits": 1
+ },
+ "hand": {
+  "last": {
+   "corner": "r1"
+  }
+ },
+ "out": {
+  "no": 9,
+  "card": {
+   "id": "bank:corner",
+   "place": "corner",
+   "kind": "bank",
+   "tier": 1,
+   "manifest": "coin",
+   "seed": 777,
+   "hint": "rain",
+   "hits": true,
+   "bounty": "silent",
+   "pay": 4000,
+   "shadow": null,
+   "badge": null,
+   "script": null,
+   "take": true
+  },
+  "chain": false,
+  "at": 1767225000000
+ },
+ "stat": {
+  "runs": 8,
+  "wins": 7,
+  "busts": 1,
+  "secs": 2300,
+  "loot": {
+   "cash": 620,
+   "coin": 14,
+   "gold": 60
+  },
+  "hoops": 3,
+  "bestStack": 9,
+  "bestHaul": 31000,
+  "pay": [
+   [
+    1,
+    0,
+    1,
+    17000,
+    280
+   ],
+   [
+    1,
+    0,
+    1,
+    17700,
+    281
+   ],
+   [
+    1,
+    0,
+    1,
+    18400,
+    282
+   ],
+   [
+    1,
+    0,
+    1,
+    19100,
+    283
+   ],
+   [
+    1,
+    0,
+    1,
+    19800,
+    284
+   ],
+   [
+    1,
+    0,
+    1,
+    20500,
+    285
+   ],
+   [
+    1,
+    0,
+    1,
+    21200,
+    286
+   ],
+   [
+    1,
+    0,
+    1,
+    21900,
+    287
+   ]
+  ]
+ },
+ "seen": {
+  "cover": 1,
+  "kit:mitts": 4
+ }
+}

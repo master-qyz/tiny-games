@@ -40,7 +40,7 @@ export class Hazards {
   }
   // ---------------------------------------------------------------- 摄像头
   _cams() {
-    const S = this.S, g = S.grid, off = S.run.intel.noCams || !S.run.bank.features.includes('camera');
+    const S = this.S, g = S.grid, off = !S.run.place.features.includes('camera');
     for (const [cx, cz, d, half, period] of S.level.map.cams) {
       const yaw = DIR[d], w = g.wallNear(Math.round(cx), Math.round(cz), { N: 'S', S: 'N', E: 'W', W: 'E' }[d] + 'NWES') || { dx: 0, dz: -1, off: 1.65, h: 1.25 };
       const x = g.X(cx) + w.dx * (w.off + 0.1), z = g.Z(cz) + w.dz * (w.off + 0.1), o = securityCam(); o.position.set(x, w.h > 2 ? 1.9 : w.h - 0.02, z); if (w.h > 2) { o.position.x -= w.dx * 0.25; o.position.z -= w.dz * 0.25; } S.scene.add(o);
@@ -65,7 +65,7 @@ export class Hazards {
   }
   // ---------------------------------------------------------------- 激光
   _lasers() {
-    const S = this.S, g = S.grid; if (S.run.intel.noCams || !S.run.bank.features.includes('laser')) return;
+    const S = this.S, g = S.grid; if (!S.run.place.features.includes('laser')) return;
     const beamM = (this.beamM = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.5, 0.35, 0.22) })), geo = new THREE.CylinderGeometry(0.022, 0.022, 1, 6);
     const glowM = (this.glowM = new THREE.MeshBasicMaterial({ color: '#ff3a1e', transparent: true, opacity: 0.32, depthWrite: false }));
     for (const d of S.level.map.lasers) {

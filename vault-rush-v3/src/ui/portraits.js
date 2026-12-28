@@ -66,4 +66,4 @@ const svg = (cls, w, hh, body, label) => h('span.pic.' + cls, { role: 'img', 'ar
 export const crewPic = (id, label) => svg('pic-crew', 96, 96, CREW[id], label);
 export const shopPic = (id, label) => svg('pic-shop', 96, 84, SHOP[id], label);
 /** own 为 false 时只剩一个剪影 */
-export const trophyPic = (bankId, own = true, label) => svg('pic-tro' + (own ? '' : '.sil'), 96, 96, TROPHY[bankId], label);
+export const trophyPic = (skin, own = true, label) => svg('pic-tro' + (own ? '' : '.sil'), 96, 96, TROPHY[skin], label);

@@ -1,0 +1,55 @@
+// 提示里的按键：写的人只说“动作键”，画成什么由眼下的设备定；换设备时页面上所有图标一起重画
+import { h } from './util.js';
+import { L } from '../i18n.js';
+import { icon } from '../ui/icons.js';
+import { ART, capArt } from '../ui/keyArt.js';
+
+const K = { dev: 'kbm', kind: 'xbox', ic: { action: 'gloves', throw: 'arm', tool: 'bag' } }; // 眼下的设备、手柄牌子、三个触屏按钮上现在的图标
+// 名字 → [图标们, 念出来的字]。图标写成 'cap:字' 的是键帽
+const KBM = {
+  action: ['cap:E', 'E'], throw: ['cap:' + L('空格', 'Space'), L('空格', 'Space')], tool: ['cap:Q', 'Q'], run: ['cap:Shift', 'Shift'], pause: ['cap:Esc', 'Esc'], look: ['mouse', L('鼠标', 'the mouse')], move: ['cap:WASD', 'WASD'],
+  ok: ['cap:' + L('回车', 'Enter'), L('回车', 'Enter')], back: ['cap:Esc', 'Esc'], tabs: ['cap:Tab', 'Tab'], nitro: ['cap:' + L('空格', 'Space'), L('空格', 'Space')], brake: ['cap:S', 'S'], x: ['cap:K', 'K'], y: ['cap:Q', 'Q'], view: ['cap:V', 'V'],
+};
+const XBOX = {
+  action: ['A', 'A'], throw: ['X', 'X'], tool: ['Y', 'Y'], run: ['LT', 'LT'], pause: ['menu', L('菜单键', 'Menu')], look: ['R', L('右摇杆', 'the right stick')], move: ['L', L('左摇杆', 'the left stick')],
+  ok: ['A', 'A'], back: ['B', 'B'], tabs: ['LB RB', 'LB / RB'], nitro: ['RT', 'RT'], brake: ['LT', 'LT'], x: ['X', 'X'], y: ['Y', 'Y'], view: ['view', L('视图键', 'View')],
+};
+const DECK = { ...XBOX, run: ['L2', 'L2'], tabs: ['L1 R1', 'L1 / R1'], nitro: ['R2', 'R2'], brake: ['L2', 'L2'] };
+const PS = {
+  ...DECK, action: ['cross', '✕'], throw: ['square', '□'], tool: ['tri', '△'], pause: ['options', 'OPTIONS'], ok: ['cross', '✕'], back: ['circle', '○'], x: ['square', '□'], y: ['tri', '△'], view: ['share', 'CREATE'],
+};
+const TOUCH = {
+  action: L('大按钮', 'the big button'), throw: L('中按钮', 'the middle button'), tool: L('小按钮', 'the small button'), run: L('拖出虚线圈', 'push past the ring'), pause: L('暂停按钮', 'the pause button'), look: '', move: L('左边的摇杆', 'the stick on the left'),
+  ok: L('点一下', 'tap'), back: L('返回按钮', 'the back button'), tabs: L('页签', 'the tabs'), nitro: L('氮气按钮', 'the nitro button'), brake: L('往下拉摇杆', 'pull the stick down'), x: '', y: '', view: '',
+};
+const table = () => (K.dev !== 'pad' ? KBM : K.kind === 'ps' ? PS : K.kind === 'deck' ? DECK : XBOX);
+/** 给 aria-label、提示条这种只能放字的地方 */
+export const keyText = (name) => (K.dev === 'touch' ? TOUCH[name] ?? name : table()[name]?.[1] ?? name);
+
+const art = (s) => (s.startsWith('cap:') ? capArt(s.slice(4)) : ART[s] || capArt(s));
+/** 画一个 .kc。mouse：键鼠时顺带画上等价的鼠标键 */
+function draw(el) {
+  const n = el.dataset.k, t = K.dev === 'touch'; el.setAttribute('aria-label', keyText(n));
+  if (t && K.ic[n]) { el.replaceChildren(icon(K.ic[n])); return; }
+  if (t) { if (n === 'pause') el.replaceChildren(icon('pause')); else el.textContent = TOUCH[n] ?? ''; return; }
+  const [a] = table()[n] || ['cap:' + n]; el.innerHTML = a.split(' ').map(art).join('') + (K.dev === 'kbm' && el.dataset.mouse && (n === 'action' || n === 'throw') ? '<i>/</i>' + ART[n === 'action' ? 'mouseL' : 'mouseR'] : '');
+}
+let made = []; // 写提示的人常把节点先造好、过会儿才挂上去，所以按弱引用全记着，不只查页面上的
+/** 一个按键图标节点：key('action')、key('action', { mouse: true }) */
+export function key(name, { mouse = false } = {}) {
+  const el = h('span.kc', { role: 'img', 'data-k': name, 'data-mouse': mouse ? '1' : null }); draw(el);
+  if (made.length > 240) made = made.filter((r) => r.deref()?.isConnected); made.push(new WeakRef(el)); return el;
+}
+/** 整句提示：keyed(L('按住 {action} 蓄力', 'Hold {action} to wind up')) → [文字, 图标, 文字]，直接丢进 h()。{action+} 顺带画鼠标键 */
+export const keyed = (s) => s.split(/(\{\w+\+?\})/).filter(Boolean).map((p) => { const m = p.match(/^\{(\w+)(\+?)\}$/); return m ? key(m[1], { mouse: !!m[2] }) : p; });
+/** 只要字：把 {action} 换成当前设备的叫法（提示条用） */
+export const keyedText = (s) => s.replace(/\{(\w+)\+?\}/g, (_, n) => keyText(n));
+export function refreshKeys() { const live = new Set(document.querySelectorAll('.kc')); for (const r of made) { const el = r.deref(); if (el) live.add(el); } for (const el of live) draw(el); }
+
+/** 只给 input.js 用：换设备、换手柄牌子 */
+export function setDevice(dev, kind = K.kind) { if (dev === K.dev && kind === K.kind) return; K.dev = dev; K.kind = kind; if (globalThis.document) refreshKeys(); }
+/** 只给 input.js 用：触屏按钮换了图标，提示里的那个跟着换 */
+export function touchIcon(n, ic) { if (K.ic[n] === ic) return; K.ic[n] = ic; if (K.dev === 'touch') for (const el of document.querySelectorAll(`.kc[data-k="${n}"]`)) draw(el); }
+/** 给老提示用的取字表：KEYCAP.action 读到的永远是当前设备的叫法。新代码用 key / keyed */
+export const KEYCAP = Object.defineProperties({}, Object.fromEntries(['action', 'throw', 'tool', 'run', 'move'].map((n) => [n, { enumerable: true, get: () => keyText(n) }])));
+export const MOUSECAP = { action: L('左键', 'Left Click'), throw: L('右键', 'Right Click') };

@@ -13,7 +13,7 @@ const LATE = 20; // 还剩这么多秒时，不管教到第几步都改教「上
 export class Tutorial {
   constructor(S) {
     this.S = S; const d = S.state.d; this.seen = d.seen; this.i = -1; this.doneT = 0; this.n = { cash: 0, gold: 0, coin: 0 }; this.goal = null;
-    this.on = S.run.bankId === 0 && !d.seen.heist && (d.banks[0]?.wins || 0) === 0;
+    this.on = S.run.place.id === 'corner' && !d.seen.heist && !d.places.corner?.wins;
     this._marker(); if (this.on) this.steps = this._steps();
   }
   _marker() {
@@ -48,7 +48,7 @@ export class Tutorial {
   }
   took(type) { if (this.n[type] !== undefined) this.n[type]++; }
   threw() { this.n.thrown = (this.n.thrown || 0) + 1; }
-  _done(s) { this.seen.tut = Math.max(this.seen.tut || 0, this.i + 1); if (s.learn) this.seen['m_' + s.learn] = true; this.S.hud.tut({}, true); this.S.audio.play('stepdone'); this.doneT = 0.7; }
+  _done(s) { this.seen.tut = Math.max(this.seen.tut || 0, this.i + 1); if (s.learn) this.seen['m_' + s.learn] = this.S.run.no; this.S.hud.tut({}, true); this.S.audio.play('stepdone'); this.doneT = 0.7; }
   update(dt) {
     const S = this.S, live = S.phase === 'play'; let at = null;
     if (this.on && live) {
@@ -68,7 +68,7 @@ export class Tutorial {
     S.hud.tick(dt);
   }
   /** 首次靠近某种货物：弹一张讲解卡 */
-  _cards() { const c = this.S.interact.cur, m = c && !c.busy && METHOD_OF[c.kind]; if (!m || (this.on && TAUGHT.has(m)) || this.seen['m_' + m] || this.cool > this.S.t) return; this.seen['m_' + m] = true; this.cool = this.S.t + 5; this.S.hud.card(m); this.S.audio.play('open', { vol: 0.5 }); }
+  _cards() { const c = this.S.interact.cur, m = c && !c.busy && METHOD_OF[c.kind]; if (!m || (this.on && TAUGHT.has(m)) || this.seen['m_' + m] || this.cool > this.S.t) return; this.seen['m_' + m] = this.S.run.no; this.cool = this.S.t + 5; this.S.hud.card(m); this.S.audio.play('open', { vol: 0.5 }); }
   /** 行动结束。away：带着货成功开走 */
-  finish(away) { if (this.on && away && (this.S.run.count.cash || 0) > 0) this.seen.heist = true; }
+  finish(away) { if (this.on && away && (this.S.run.count.cash || 0) > 0) this.seen.heist = this.S.run.no; }
 }

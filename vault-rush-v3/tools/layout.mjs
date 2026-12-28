@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 /** furn.js 会带进建模代码，模块加载时要摸一下 document：给个什么都接得住的假货 */
 function stubDom() {
   const P = () => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'then' ? undefined : k === 'data' ? new Uint8ClampedArray(4) : typeof k === 'string' && /width|height|length|size/i.test(k) ? 1 : P()), set: () => true, apply: () => P(), construct: () => P() });
+  globalThis.location ||= { search: '', hash: '', href: 'http://localhost/' }; // i18n.js 要看网址里的 ?lang=
   for (const k of ['document', 'window', 'navigator', 'localStorage', 'matchMedia', 'Image', 'FontFace']) if (!(k in globalThis)) Object.defineProperty(globalThis, k, { value: P(), configurable: true, writable: true });
 }
 const D2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);

@@ -1,80 +1,38 @@
-// 升级的“变样”节点：每件装备 / 改装在哪几级换一副样子、换成什么。
-// 建模（art/vanMods.js、art/characterGear.js）、购买演出（hub/vanShow.js、hub/gearShow.js）和商店文案（hub/rows.js）都读这一张表。
-// 节点之间的每一级也有小变化（更长、更厚、多一颗、更亮），节点是一眼能看出来的大变化。
+// 升级的“变样”节点：每样底子买到第几级换一副样子。建模（art/van*.js、art/character*.js）、车库演出（hub/vanShow.js、hub/gearShow.js）都读这一张表。
+// 建模代码认的是第二版的等级数，一行不改：这里用 data/gear.js 的 oldLv 换过去。现在每一级都换样，不再有“只加一点点”的小级数。
+import { L } from '../i18n.js';
+import { GEAR, GEAR_IDS as BUY, ON_VAN, oldLv } from './gear.js';
 
-/** id → [[到第几级, 这一级装上了什么], ...]，等级从小到大 */
-export const STAGES = {
-  // —— 货车
-  cargo:    [[1, '车顶货架'], [4, '侧挂货箱'], [7, '高顶货厢'], [10, '双后桥六轮'], [14, '重装运钞卡车']],
-  engine:   [[1, '镀铬排气'], [3, '车顶进气斗'], [5, '侧排双烟囱'], [8, '外露增压机头'], [10, '喷火双涡轮']],
-  armor:    [[1, '防撞杠'], [3, '侧装甲板'], [5, '防弹窗栅'], [8, '推土铲车头'], [10, '全身重甲']],
-  tires:    [[1, '加宽轮胎'], [3, '越野大脚胎'], [6, '装甲轮毂']],
-  nitro:    [[1, '车侧氮气罐'], [3, '双喷口'], [5, '火箭尾翼'], [8, '四联推进器']],
-  oil:      [[1, '尾顶大油桶'], [3, '双管喷油嘴'], [5, '旋转喷油塔']],
-  // —— 角色
-  backpack: [[1, '帆布双肩包'], [4, '登山大包'], [8, '钢架行囊'], [12, '移动金库包']],
-  gloves:   [[1, '防滑工装手套'], [4, '加厚护指'], [7, '机械拳套'], [10, '动力金拳']],
-  exo:      [[1, '护臂支架'], [4, '肩臂外骨骼'], [8, '全身外骨骼'], [12, '黄金动力骨架']],
-  harness:  [[1, '胸前背带'], [4, '腰封背架'], [8, '陀螺稳定臂']],
-  shoes:    [[1, '静音跑鞋'], [4, '气垫高帮靴'], [8, '喷射跑靴']],
-  foam:     [[1, '背挂画筒'], [4, '双联防震筒']],
-  pick:     [[1, '腰间工具卷'], [4, '头戴放大镜'], [8, '解码护目镜']],
-  cutter:   [[1, '腕上玻璃刀'], [4, '激光切割腕炮']],
-  jack:     [[1, '折叠地牛'], [4, '液压地牛']],
-  winch:    [[1, '腰挂钢索盘'], [4, '重型绞盘']],
-  drill:    [[1, '腿挂热熔钻'], [4, '肩扛钻机']],
-  jammer:   [[1, '耳机天线'], [4, '背负天线'], [8, '旋转雷达']],
-  flash:    [[1, '胸挂闪光弹'], [3, '弹链背带'], [5, '满挂弹带']],
-  vest:     [[1, '防风夹克'], [2, '皮质风衣'], [3, '铆钉战衣'], [4, '金蝉外套']],
+/** 不单卖、但身上车上看得见的几样：轮胎跟着引擎走，地牛带了才有，钻机从第二家银行起，闪光弹一直挂着一颗 */
+const FREE = {
+  tires: [[1, L('加宽轮胎', 'Wide Tires')], [3, L('越野大脚胎', 'Off-Road Tires')], [6, L('装甲轮毂', 'Armored Wheels')]],
+  jack: [[1, L('折叠地牛', 'Folding Jack')]], drill: [[1, L('腿挂热熔钻', 'Thigh-Strap Thermal Drill')]], flash: [[1, L('胸挂闪光弹', 'Chest-Clip Flashbang')]],
 };
-export const VAN_IDS = ['cargo', 'engine', 'armor', 'tires', 'nitro', 'oil'];
-export const GEAR_IDS = ['backpack', 'gloves', 'exo', 'harness', 'shoes', 'foam', 'pick', 'cutter', 'jack', 'winch', 'drill', 'jammer', 'flash', 'vest'];
+/** id → [[旧等级数, 这一级装上了什么], ...]，从小到大 */
+export const STAGES = { ...Object.fromEntries(BUY.map((id) => [id, GEAR[id].look.map((name, i) => [oldLv(id, i + 1), name])])), ...FREE };
+/** 建模代码按这两张名单读等级；并进别处、不再单卖的那几样留着名字，等级恒为 0，免得它们算出 undefined */
+export const VAN_IDS = [...ON_VAN, 'tires', 'oil'], GEAR_IDS = [...BUY.filter((id) => !ON_VAN.includes(id)), 'jack', 'drill', 'flash', 'harness', 'foam', 'pick', 'cutter', 'winch', 'vest'];
 
-/** 第几个外形节点：0 = 还没有，1 起依次对应 STAGES[id] */
+/** 第几个外形节点：0 = 还没有，1 起依次对应 STAGES[id]。lv 是旧等级数 */
 export const stageOf = (id, lv) => { const s = STAGES[id]; let n = 0; if (s) while (n < s.length && lv >= s[n][0]) n++; return n; };
 /** 下一个外形节点 { lv, name }，没有了返回 null */
 export const nextStage = (id, lv) => { const s = STAGES[id]?.[stageOf(id, lv)]; return s ? { lv: s[0], name: s[1] } : null; };
 /** 升到 lv 这一级是不是正好换样；是则返回新样子的名字，否则空串 */
 export const stageUp = (id, lv) => STAGES[id]?.find((s) => s[0] === lv)?.[1] || '';
-const pick = (ids) => (state) => Object.fromEntries(ids.map((id) => [id, state.lvl('up', id)]));
-/** 从存档取整车 / 全身的等级表，直接喂给 createVan().setLevel(0, …) 与 createCharacter({ gear }) */
-export const vanLevels = pick(VAN_IDS), gearLevels = pick(GEAR_IDS);
+/** 买下时铭牌上念的那一句：现在就是新样子的名字 */
+export const vanNote = stageUp, gearNote = stageUp;
+
+const own = (d, ids) => Object.fromEntries(ids.filter((id) => GEAR[id]).map((id) => [id, oldLv(id, d.gear[id])]));
+/** 从存档取整车 / 全身的（旧）等级表，直接喂给 createVan().setLevel(0, …) 与 createCharacter({ gear })。kit = 归一化过的口袋，不给就看正在用的那套 */
+export const vanLevels = ({ d }) => ({ ...own(d, VAN_IDS), tires: oldLv('tires', d.gear.engine) });
+export const gearLevels = ({ d }, kit = d.kit.sets[d.kit.cur]) => ({ ...own(d, GEAR_IDS), jack: kit?.items.includes('jack') ? 1 : 0, drill: d.story.ch > 1 ? 1 : 0, flash: 1 });
 
 // —— 整体称号：由所有外形节点的总数决定，整车涂装 / 全身配色也跟着换
-export const VAN_RANKS = [[0, '送奶车'], [4, '街头快手'], [10, '改装猛兽'], [17, '装甲战车'], [25, '黑金传说']];
-export const GEAR_RANKS = [[0, '临时工'], [5, '熟练搬运工'], [11, '专业大盗'], [22, '重装行家'], [36, '黄金传奇']];
+export const VAN_RANKS = [[0, L('送奶车', 'Milk Van')], [3, L('街头快手', 'Street Runner')], [8, L('改装猛兽', 'Custom Beast')], [13, L('装甲战车', 'Battle Wagon')], [18, L('黑金传说', 'Black and Gold')]];
+export const GEAR_RANKS = [[0, L('临时工', 'Day Laborer')], [3, L('熟练搬运工', 'Seasoned Mover')], [7, L('专业大盗', 'Pro Burglar')], [12, L('重装行家', 'Fully Geared')], [17, L('黄金传奇', 'Golden Legend')]];
 const rankOf = (ids, table) => (levels) => {
   const n = ids.reduce((a, id) => a + stageOf(id, levels[id] || 0), 0); let i = 0; while (i + 1 < table.length && n >= table[i + 1][0]) i++;
   const next = table[i + 1]; return { rank: i, name: table[i][1], points: n, next: next ? { need: next[0] - n, name: next[1] } : null, k: next ? (n - table[i][0]) / (next[0] - table[i][0]) : 1 };
 };
 /** { rank 0~4, name, points, next:{need,name}|null, k 到下一档的进度 0~1 } */
 export const vanRank = rankOf(VAN_IDS, VAN_RANKS), gearRank = rankOf(GEAR_IDS, GEAR_RANKS);
-
-/** 装备每一级身上具体多了什么（下标 = 等级 - 1）：建模照着这张表做，买下时的铭牌也念这一句 */
-const GEAR_NOTES = {
-  backpack: ['帆布双肩包', '缝上两个侧袋', '挂上水壶', '登山大包', '捆上睡袋卷', '加两个侧挂包', '挂一盘登山绳', '钢架行囊', '加装钱箱', '架上一箱金条', '挂上马灯', '移动金库包'],
-  gloves: ['防滑工装手套', '加长护腕', '换红胶掌心', '加厚护指', '指节加铆钉', '腕部钢护圈', '机械拳套', '黄铜指节', '腕上双活塞', '动力金拳'],
-  exo: ['护臂支架', '加装肘关节', '上臂加强杆', '肩臂外骨骼', '肩甲加大', '液压推杆', '警示条纹肩甲', '全身外骨骼', '膝部护甲', '胯部动力盘', '双肩散热鳍', '黄金动力骨架'],
-  harness: ['胸前背带', '胸口铜扣', '加厚肩垫', '腰封背架', '腰侧挂包', '镀金护腰', '胸侧减震杆', '陀螺稳定臂'],
-  shoes: ['静音跑鞋', '加厚鞋底', '荧光反光条', '气垫高帮靴', '发光气柱', '金属鞋头', '踝部护甲', '喷射跑靴'],
-  foam: ['背挂画筒', '加长画筒', '防撞圈', '双联防震筒', '加长筒身', '镀金封盖'],
-  pick: ['腰间工具卷', '插满六把撬针', '一大串钥匙', '头戴放大镜', '再加一片镜片', '额头小灯', '荧光镜片', '解码护目镜'],
-  cutter: ['腕上玻璃刀', '加装吸盘', '双刀头', '激光切割腕炮', '加长炮管', '三联炮口'],
-  jack: ['折叠地牛', '加宽货叉', '换上大轮子', '液压地牛', '双液压缸'],
-  winch: ['腰挂钢索盘', '加大线盘', '挂上大吊钩', '重型绞盘', '双排线盘'],
-  drill: ['腿挂热熔钻', '加长钻头', '加装电池', '肩扛钻机', '换粗钻头', '烧红的钻头'],
-  jammer: ['耳机天线', '加长天线', '双天线加话筒', '背负天线', '三根天线', '四根天线', '五根天线', '旋转雷达', '加大碟面', '镀金雷达'],
-  flash: ['胸挂闪光弹', '再挂一颗', '弹链背带', '再挂一颗', '满挂弹带'],
-  vest: ['防风夹克', '皮质风衣', '铆钉战衣', '金蝉外套'],
-};
-/** 货车每一级车上具体多了什么：建模（art/vanMods.js、vanPower.js）照着做，铭牌与商店也念这一句 */
-const VAN_NOTES = {
-  cargo: ['车顶货架', '加一箱奶瓶', '捆上大地毯', '侧挂货箱', '再接一口抽屉箱', '车顶大油布包', '高顶货厢', '厢顶护栏', '厢顶冷风机', '双后桥六轮', '竖起双天线', '一对警示灯', '一排顶灯', '重装运钞卡车'],
-  engine: ['镀铬排气', '双联排气管', '车顶进气斗', '两侧进气鳃', '侧排双烟囱', '加高烟囱', '一边两根烟囱', '外露增压机头', '金色大喇叭口', '喷火双涡轮'],
-  armor: ['防撞杠', '杠上射灯', '侧装甲板', '侧护踏杠', '防弹窗栅', '黄圈大灯护网', '警示重尾杠', '推土铲车头', '铲口钢牙', '全身重甲'],
-  tires: ['加宽轮胎', '黄边竞速胎', '越野大脚胎', '轮圈锁环', '黄边铆钉轮眉', '装甲轮毂'],
-  nitro: ['车侧氮气罐', '气罐翻倍', '双喷口', '烤蓝隔热圈', '火箭尾翼', '粗镀金翼边', '尾翼加水平翼', '四联推进器'],
-  oil: ['尾顶大油桶', '再加一只油桶', '双管喷油嘴', '加装压力表', '旋转喷油塔'],
-};
-export const vanNote = (id, lv) => VAN_NOTES[id]?.[lv - 1] || '';
-export const gearNote = (id, lv) => GEAR_NOTES[id]?.[lv - 1] || '';

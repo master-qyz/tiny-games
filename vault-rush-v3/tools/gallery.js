@@ -23,9 +23,9 @@ const char = (kind, state = {}, opt = {}, bag = 0) => { const c = C.createCharac
 function stackOf(n) { const g = new THREE.Group(); for (let i = 0; i < n; i++) { const b = L.lootMesh('gold'); b.position.set(Math.sin(i * 0.5) * 0.015 * i, i * 0.13, 0); b.rotation.y = (i % 3 - 1) * 0.06; g.add(b); } return g; }
 const SETS = {
   loot: () => ['cash', 'gold', 'coin', 'jewel', 'bond', 'watch', 'ledger', 'diamond', 'box'].map((t) => [t, L.lootMesh(t), 0.7]),
-  big: () => [['painting', L.lootMesh('painting', { seed: 1 }), 2], ['pallet', L.lootMesh('pallet'), 2], ['statue4', L.lootMesh('statue', { bankId: 4 }), 2], ['statue5', L.lootMesh('statue', { bankId: 5 }), 2.4], ['stack', stackOf(9), 1.2]],
+  big: () => [['painting', L.lootMesh('painting', { seed: 1 }), 2], ['pallet', L.lootMesh('pallet'), 2], ['statue4', L.lootMesh('statue', { skin: 4 }), 2], ['statue5', L.lootMesh('statue', { skin: 5 }), 2.4], ['stack', stackOf(9), 1.2]],
   paintings: () => Array.from({ length: 8 }, (_, i) => ['画' + i, L.lootMesh('painting', { seed: i }), 1.6]),
-  trophy: () => BANKS.map((b) => [b.trophy.name, L.lootMesh('trophy', { bankId: b.id }), 1]),
+  trophy: () => BANKS.map((b) => [b.trophy.name, L.lootMesh('trophy', { skin: b.id }), 1]),
   shelf: () => {
     const s = P.cashShelf(); s.add(inst(L.cashGeo, L.cashMat, s.userData.slots.slice(0, 40)));
     const r = P.goldRack(); r.add(inst(L.goldGeo, L.goldMat, r.userData.slots));
@@ -38,7 +38,7 @@ const SETS = {
     const b = P.displayCase(); b.userData.shatter();
     const e = P.easel(), p = L.lootMesh('painting', { seed: 2 }); p.position.copy(e.userData.top); p.rotation.x = e.userData.tilt; e.add(p);
     const m = P.paintingMount(), p2 = L.lootMesh('painting', { seed: 3 }); p2.position.copy(m.userData.top); p2.rotation.x = m.userData.tilt; m.add(p2);
-    const d = P.pedestal(), t = L.lootMesh('trophy', { bankId: 4 }); t.position.copy(d.userData.top); d.add(t);
+    const d = P.pedestal(), t = L.lootMesh('trophy', { skin: 4 }); t.position.copy(d.userData.top); d.add(t);
     return [['displayCase', a, 1.8], ['shattered', b, 1.8], ['easel', e, 2], ['paintingMount', m, 2], ['pedestal', d, 1.8]];
   },
   door: () => { const a = P.vaultDoor(), b = P.vaultDoor(); b.userData.open(0.75); const g = P.gate(); g.userData.burn(0.6); const g2 = P.gate(); g2.userData.open(0.5); return [['门关', a, 5], ['门开', b, 6], ['gate 熔切', g, 2.6], ['gate 半开', g2, 2.6]]; },

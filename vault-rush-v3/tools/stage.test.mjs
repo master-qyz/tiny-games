@@ -1,7 +1,8 @@
-// 追逐小试玩的声音离线自检：node --test tools/stage.test.mjs。开关要在引入之前打开，所以和正式版的 audio.test.mjs 分成两份
+// 追逐小试玩的声音离线自检：node --test tools/stage.test.mjs。追逐还没并进正式银行，开关是关着的，这里换成一份开着的，所以和 audio.test.mjs 分成两份
 import test from 'node:test';
 import assert from 'node:assert/strict';
-globalThis.__TRIAL__ = 'chase';
+import { registerHooks } from 'node:module';
+registerHooks({ load: (url, ctx, next) => (url.endsWith('/trial/flag.js') ? { format: 'module', source: 'export const TRIAL = true;', shortCircuit: true } : next(url, ctx)) });
 const { SFX, SFX_NAMES, renderSfx } = await import('../src/audio/sfx.js'), { LOOP_NAMES, renderLoop } = await import('../src/audio/loops.js'), { peakOf } = await import('../src/audio/dsp.js'), { makeRng } = await import('../src/core/util.js');
 const NAMES = ['ck_hush', 'ck_bell', 'ck_fall', 'ck_slam', 'ck_glass', 'ck_block', 'ck_leap', 'ck_close'];
 const rms = (x, a = 0, b = x.length) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, b - a)); };

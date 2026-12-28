@@ -1,0 +1,44 @@
+// 主线的数：第一单、大活、零号金库、回家、灯会、战书、撤离段长、二三档规矩
+export const STORY = {
+  easeMax: 2, easeQuiet: 10, easeGuard: 1,   // 大活失手后：最多放宽几次、每次安静时间多几秒、第一波少几个保安
+  bigPay: 0.8,                               // 大活那晚普通货的收入约是平时几成（少一件镇店货，不用另外乘；给 pace.mjs 用）
+  oldTier3: 0.5,                             // 老银行那晚是三档的机会
+  oldRelic: 0.75,                            // 老银行那张卡：有几成机会专挑还有老物件没搬完的那家
+  first: { quiet: 110, guards: 1 },          // 第一单：安静几秒、铃响后来几个
+  roadRetry: 1,                              // 大活装上车后撤离失手，当场重开几次
+};
+export const BIG = {
+  open: 1.2, jaw: 0.9, gate: 12,             // 开猫头门按几秒、张嘴几秒、安静搬时离车多远必响（米）
+  coin:    { r:.5, top:3.6, acc:2.6, turn:150, drag:.8, tip:{v:.5,t:1.6,wall:3}, up:.8, shove:2.2, flat:3, roll:6 },
+  bell:    { r:.45, v:3.4, need:{sack:1,cash:20}, leak:{walk:.02,rush:.05,bump:.2}, warn:.5, loud:.2, dog:2, helm:3 },
+  eye:     { n:9, dark:12, knife:.5, take:.4, wrong:{t:10,max:3}, v:4.2, cone:6, blind:4, glare:2.5 },
+  plaque:  { screws:4, screw:1.2, hear:5, v:3.6, still:.5, spot:2.5, read:2.2, block:{n:3,arc:120,stun:3} },
+  whisker: { half:.8, v:3.8, turn:260, fit:18, sweep:{t:.35,r:1.3,stun:2.5,cd:3}, tings:3, bow:4 },
+  paw:     { r:.78, v:2.3, every:6, tell:.7, reach:2.5, down:2.5, grab:6, slap:4, cling:.25, haul:1.5 },
+};
+export const FINALE = {
+  miniPay: 0.4,                              // 小活收入是平时几成
+  act1: { quiet:150, guards:2, wave:12 },    // 第一幕：安静几秒、第一波几个、之后几秒一波
+  act2: { every:16, max:4, v:2.0, friend:.15, jack:.3, cling:.25, wave:8, haul:3 }, // 第二幕：几秒来一个、最多几个、一人拖多快、每位街坊加多少、扒车每个慢几成、猫几秒招一下、绞上车几秒
+  slow: { pool:.36, nap:{go:1.6,stop:1.2,v:1.9,slips:3}, knock:5, block:.44, chair:11, twin:1.2, lap:18 }, // 笨办法：趟水米/秒、呼噜走停、敲一只猫几秒、空手推配重、搬椅子、双开关间隔、巡逻一圈
+  friend: 4,                                 // 店主帮忙从头到尾几秒
+  act3: { top:.82, turn:.85, hurt:.5, heat:.9, heatDown:.12, heatMin:.5, paw:{every:3.2,early:.8,tell:.7,ds:2.4,dx:1.4}, bell:{range:40,hold:3.4,cd:6}, rocket:{max:3,r:30,slip:3} },
+};
+export const HOME = { v:1.8, back:1.2, crawl:1, idle:4, hoist:6, hush:2, fair:28, skipAfter:6 }; // 回家：往前开多快、倒车多快、没人动时多快、几秒没动就自己走、绞几秒、安静几秒、庙会几秒、几秒后能跳
+export const LAMP = { dims: 2 };             // 一盏灯最多降几档（每档的数在 lamps.js）
+export const WAR = { ver: 1, keep: 20, close: .01 }; // 短码版本、最多留几封、差多少算平手看用时
+export const ROADLEN = { trim: .82, chain: .65 };    // 撤离正文段缩到几成；连环劫里几成
+export const TIER = {                        // 二、三档的规矩（2.8 节）
+  clerk: { range:4.5, half:.42, v:1.6, pause:2 },              // 押钞员看多远、扇形多宽、走多快、到头背过身几秒
+  shutter: { at:35, warn:5 },                                  // 安静时间过了几秒落、提前几秒闪灯
+  dummy: { part:.2, min:2, sec:5 },                            // 几成是假的、至少几只、响几秒
+  dog: { run:4, ear:8, v:6.2, slow:.5, shake:3, fetch:4 },     // 几米内跑动会醒、几米内听得见 2 级响声、跑多快、咬住你慢几成、甩几下、捡东西几秒
+  fakeart: { part:.34, min:1, k:.05 },                         // 几成是假的、至少几幅、值几成
+  tiles: { sec:5, cd:1.5 },                                    // 响几秒、同一片隔几秒再算
+  duo: { gap:1.5 },                                            // 第二个离前一个几米
+  belt: { v:1.1, flip:15, back:20 },                           // 带子多快、反转几秒、掉进回收口几秒后吐回来
+  dark: { dim:.35, range:9, half:.3, glow:3 },                 // 暗到几成、手电多远多窄、你身边几米看得见
+  domes: { up:3.2, down:2.4, warn:.6, sec:5, pinch:.6 },       // 升几秒、落几秒、提前闪、夹到响几秒、夹住几秒
+  turns: { open:5, lap:.8 },                                   // 每道开几秒、两道同时开几秒
+  scale: { limit:100, step:40, n:4, sec:6 },                   // 多重会响（heft）、一块配重抵多少、几块、响几秒
+};

@@ -1,6 +1,8 @@
 // 公共 UI 层：提示、飘字、横幅、弹窗、转场。各场景自己的 HUD 挂在 ui.hud 下，离开场景时由场景清除。
 import { h } from './util.js';
+import { focus } from './focus.js';
 import '../ui/ui.css'; // 图标的配色在里面，局内也要用；要排在 play.css 前面
+import '../ui/platform.css'; // 按键图标、焦点环、设备开关、英文字体
 
 /** 滚动区内容没溢出时关掉触摸平移（加 .fits），否则手势会漏出去带动外层页面 */
 export function watchFit(el) {
@@ -23,6 +25,7 @@ export class UI {
     root.append(this.hud, this.fx, this.screen, this.toasts, this.bannerEl, this.modals, this.wipeEl);
     this._p = {};
     this.stack = []; // 打开中的弹窗，最后一个在最上层
+    this.wiping = false; focus.bind({ ui: this });
     addEventListener('keydown', (e) => this._key(e), true);
   }
   /** 有弹窗时的按键：Esc / P 只关最上层；不可关的（暂停页）放给主循环处理 */
@@ -31,10 +34,7 @@ export class UI {
     const typing = e.target.closest?.('textarea,input:not([type=range])'), eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (e.code === 'Escape' || (e.code === 'KeyP' && !typing)) { if (e.repeat) eat(); else if (top.closable) { eat(); top.close(); } } // 按住 Esc 不会一路关到底
     else if (e.repeat && !typing && /^(Enter|NumpadEnter|Space)$/.test(e.code)) eat(); // 按住回车不连点
-    else if (e.code === 'Tab') { // 焦点只在弹窗里循环
-      const f = [...top.el.querySelectorAll('button,input,textarea')], i = f.indexOf(document.activeElement), to = i < 0 ? 0 : e.shiftKey && i === 0 ? f.length - 1 : !e.shiftKey && i === f.length - 1 ? 0 : -1;
-      if (to >= 0 && f.length) { e.preventDefault(); f[to].focus(); }
-    }
+    else if (e.code === 'Tab') { eat(); focus.tab(e.shiftKey ? -1 : 1); } // 焦点只在弹窗里循环
   }
   /** 提示条：左边一截色块票根，右边正文。kind: 'info' | 'good' | 'bad' | 'gold' */
   toast(text, kind = 'info', ms = 2200) {
@@ -76,14 +76,15 @@ export class UI {
   /**
    * 弹窗，返回关闭函数（会连同叠在它上面的一起关）。body 可为节点或字符串。
    * buttons: [{text, kind:'main'|'ghost'|'danger', act, focus}]，focus 指定默认焦点，缺省为第一个；act 返回 false 则不关。
-   * onclose 传 null 表示 Esc 关不掉
+   * onclose 传 null 表示 Esc 关不掉；关不掉的可以给 back：手柄 B 键做什么（暂停页 = 继续）。
+   * start 默认停在哪（函数），比 buttons 里的 focus 优先；tabs / keys / nodes / wrap 原样交给焦点（见 focus.js）
    */
-  modal({ title, body, buttons = [], cls = '', onclose }) {
+  modal({ title, body, buttons = [], cls = '', onclose, start, back: onback, tabs, keys, nodes, wrap: loop }) {
     const back = document.activeElement;
     const close = () => {
       const i = this.stack.indexOf(me); if (i < 0) return;
       while (this.stack.length > i + 1) this.stack.at(-1).close();
-      this.stack.pop(); this._leave(wrap);
+      this.stack.pop(); off(); this._leave(wrap);
       if (back?.isConnected && back.closest(RETURN)) back.focus({ preventScroll: true });
       onclose?.();
     };
@@ -91,7 +92,8 @@ export class UI {
     const box = h('div.modal.paper' + (cls ? '.' + cls : ''), title && h('h2', title), h('div.modal-body', body), btns.length ? h('div.modal-btns', btns) : null);
     const wrap = h('div.modal-wrap', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title || '' }, box), me = { el: wrap, close, closable: onclose !== null };
     this.modals.append(wrap); this.stack.push(me); watchFit(box);
-    (btns[Math.max(0, buttons.findIndex((b) => b.focus))] || wrap.querySelector('button'))?.focus({ preventScroll: true });
+    const first = start?.() || btns[Math.max(0, buttons.findIndex((b) => b.focus))] || wrap.querySelector('button'), off = focus.scope(wrap, { modal: true, start: start || first, back: onback || (me.closable ? close : null), tabs, keys, nodes, wrap: loop });
+    if (first) focus.set(first);
     return close;
   }
   closeAll() { this.stack[0]?.close(); }
@@ -100,15 +102,15 @@ export class UI {
     if (this.instant || matchMedia('(prefers-reduced-motion: reduce)').matches) { wrap.remove(); return; }
     wrap.inert = true; wrap.classList.add('bye'); wrap.removeAttribute('role'); setTimeout(() => wrap.remove(), 150);
   }
-  /** 圆形遮罩转场：遮住 → 执行 fn → 揭开 */
-  async wipe(fn) {
-    const w = this.wipeEl;
+  /** 圆形遮罩转场：遮住 → 执行 fn → 揭开。secs 合拢要几秒 */
+  async wipe(fn, secs = .42) {
+    const w = this.wipeEl; w.style.setProperty('--wt', secs + 's'); this.wiping = true; // 遮着的时候方向键、手柄一下都不算
     w.classList.add('in');
-    if (!this.instant) await new Promise((r) => setTimeout(r, 430));
+    if (!this.instant) await new Promise((r) => setTimeout(r, secs * 1000 + 10));
     this.toasts.replaceChildren(); this.fx.replaceChildren(); this.bannerEl.hidden = true;
     try { await fn(); } finally {
       if (!this.instant) await new Promise((r) => setTimeout(r, 60));
-      w.classList.remove('in');
+      w.classList.remove('in'); this.wiping = false;
     }
   }
 }

@@ -1,7 +1,7 @@
 // 银行里的家具：每件的占地、高度与模型工厂。maps.js 的 props 用这里的名字摆放，level.js 负责落位与碰撞。
 // w 左右宽、d 进深、h 高（米），原点在底部中心，正面朝 +Z。h ≤ 1.1 的家具扔出去的钱袋能从上方飞过。
 // 模型在 art/furniture.js（大堂）、furniture2.js（办公与后勤）、furniture3.js（展厅与安检）。make(o) 返回 Group，
-// o = { pal, bankId, seed, dark } 由 level.js 给，加上 props 第 5 项的选项：
+// o = { pal, skin, seed, dark } 由 level.js 给，加上 props 第 5 项的选项：
 //   v      指定花色（不写就按摆放顺序自动换）。sculpture：0 青铜守护猫 1 恐龙头骨 2 红气球猫 3 石环；plinth：0 瓷瓶 1 半身像 2 头盔 3 化石 4 陶罐
 //          planter：0 灌木 1 宽叶 2 混栽；corner 台面：0 绿植 1 招财猫 2 台灯
 //   bare   counter / glass 台面全空。不写也行：台面上的东西只摆在两头，正中 1 米永远空着，放得下抽屉盘 tillTray()

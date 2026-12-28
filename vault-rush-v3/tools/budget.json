@@ -1,0 +1,11 @@
+{
+  "bank":    { "calls": 260, "tris": 600, "ms": 1.25, "enter": 1.5, "link": 0, "texMB": 160 },
+  "special": { "calls": 260, "tris": 600, "ms": 1.35, "enter": 1.6, "link": 0, "texMB": 160 },
+  "street":  { "calls": 220, "tris": 450, "ms": 1.10, "enter": 1.5, "link": 0, "texMB": 150 },
+  "escape":  { "calls": 260, "tris": 600, "ms": 1.10, "enter": 1.5, "link": 0, "texMB": 160 },
+  "home":    { "calls": 260, "tris": 600, "ms": 1.30, "enter": 1.6, "link": 0, "texMB": 170 },
+  "size":    { "mb": 5, "gzipMB": 1.6 },
+  "load":    { "ready": 1.5, "heist": 1.4, "escape": 1.4, "home": 1.4 },
+  "leak":    { "nodes": 1.02, "listeners": 1.02, "heap": 1.15 },
+  "alloc":   { "kbPerSec": 200 }
+}

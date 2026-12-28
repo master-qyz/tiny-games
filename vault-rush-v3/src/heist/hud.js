@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { h, clamp, money, damp } from '../core/util.js';
 import { icon } from '../ui/icons.js';
 import { KEYCAP, MOUSECAP } from '../core/input.js';
-import { METHODS, LOOT } from '../data/config.js';
+import { METHODS, LOOT } from '../data/compat.js';
 import { FlipClock } from './clock.js';
 import { TRIAL } from '../trial/flag.js';
 import { dressHud } from '../trial/stageHud.js'; // 追逐小试玩的那一层：铃响计秒、出口标记、扑上车
@@ -47,7 +47,6 @@ export class Hud {
       (E.left = h('div.hh-left',
         (E.stars = h('div.hh-stars', { 'aria-label': '通缉星级' }, [0, 1, 2, 3, 4].map(() => icon('star')))),
         (E.hearts = num('heartN', 'vest', '.he')), (E.flash = num('flashN', 'flash', '.fl')))),
-      (E.job = h('div.hh-job', icon('target'), h('span', run.jobText), (E.jobP = h('b.num')))),
       (E.clock = h('div.hh-clock', (E.cl = h('small', '安保到达')), (this.flip = new FlipClock()).el, (E.road = h('div.road', h('i.ln'), h('i.bnk', { html: BANK }), (E.car = h('div.tr', h('i.pc', { html: COP }))))), h('div.fuse', (E.fuse = h('i'))),
         (E.radio = h('div.hh-radio', { hidden: true }, icon('siren'), h('i.wv', h('i'), h('i'), h('i')), (E.radioT = h('span')))))),
       (E.greed = h('div.hh-greed', { hidden: true }, h('small', '贪婪'), (E.gx = h('b.num')), (E.gn = h('i.num')))),
@@ -83,17 +82,17 @@ export class Hud {
   update(dt) {
     const S = this.S, E = this.e, run = S.run, P = S.player, al = S.alarm; this.lay = S.cam.lay; this.cls('tch', this.root, 'tch', S.input.touch); this.cls('lk', this.root, 'lk', !!S.crack.lock);
     // 倒计时
-    this.cls('cr', E.clock, 'hot', !al && S.time <= 15); this.cls('ca', E.clock, 'over', al); this.flip.set(al ? run.overstay : S.time, al);
+    this.cls('cr', E.clock, 'hot', !al && S.time <= 15); this.cls('ca', E.clock, 'over', al); this.flip.set(al ? run.overT : S.time, al);
     this.set('cl', E.cl, al ? '安保已到' : this._seen ? '被拍到 时间 ×3' : S.time <= 15 ? '快回车上' : '安保到达');
     const sec = Math.ceil(S.time); if (!al && sec !== this._sec) { if (sec <= 15 && this._sec !== undefined) { this.kick(E.clock, 'beat'); if (!STILL) this.kick(E.vig, 'throb'); } this._sec = sec; }
     // 到场前：巡逻车沿着小路往银行开，开到就是安保到；到场后换成引信，走满一格涨一次倍率
     if (!al) { const rd = Math.round((1 - clamp(S.time / run.time, 0, 1)) * 200) / 2; if (this.c.rd !== rd) { this.c.rd = rd; E.car.style.transform = `translateX(${rd}%)`; E.road.style.setProperty('--p', rd / 100); } }
     if (this._rt > 0 && (this._rt -= dt) <= 0) E.radio.hidden = true; if (this._rq && !this._narrow()) { this.radio(...this._rq); this._rq = null; }
-    const fz = al ? Math.round((run.overstay % 15) / 15 * 100) : 0; if (this.c.fz !== fz) { this.c.fz = fz; E.fuse.style.transform = `translateX(${fz - 100}%)`; }
-    if (al) { const g = S.greed(), nx = Math.ceil(15 - (run.overstay % 15)); if (E.greed.hidden) E.greed.hidden = false; if (this.set('gx', E.gx, '×' + g.toFixed(1))) { this.kick(E.greed, 'stamp'); this.kick(E.right, 'pop'); } this.set('gn', E.gn, g >= 1.59 ? '封顶' : `${nx}秒 ↑`); }
+    const fz = al ? Math.round((run.overT % 15) / 15 * 100) : 0; if (this.c.fz !== fz) { this.c.fz = fz; E.fuse.style.transform = `translateX(${fz - 100}%)`; }
+    if (al) { const g = S.greed(), nx = Math.ceil(15 - (run.overT % 15)); if (E.greed.hidden) E.greed.hidden = false; if (this.set('gx', E.gx, '×' + g.toFixed(1))) { this.kick(E.greed, 'stamp'); this.kick(E.right, 'pop'); } this.set('gn', E.gn, g >= 1.59 ? '封顶' : `${nx}秒 ↑`); }
     // 星 / 命
     const n = S.stars(); if (this.c.st !== n) { const old = this.c.st ?? n; this.c.st = n; [...E.stars.children].forEach((s, i) => { s.classList.toggle('on', i < n); if (i >= old && i < n) this.kick(s, 'star'); }); }
-    this.set('hn', E.heartN, String(P.hearts)); this.set('fn', E.flashN, String(S.haz.flashes)); this.set('jp', E.jobP, S.jobProgress());
+    this.set('hn', E.heartN, String(P.hearts)); this.set('fn', E.flashN, String(S.haz.flashes));
     // 车内总额
     this.shown = Math.abs(S.van.value - this.shown) < 1 ? S.van.value : damp(this.shown, S.van.value, 7, dt); if (this.set('tv', E.total, money(Math.round(this.shown))) && S.van.value !== this._tv) { if (S.van.value > (this._tv || 0)) this.kick(E.total, 'pop'); this._tv = S.van.value; }
     if ((this._lt0 = (this._lt0 || 0) - dt) <= 0) { this._lt0 = 0.1; this._load(P); }
@@ -186,7 +185,7 @@ export class Hud {
     S.engine.project(_v.set(P.pos.x, 0, P.pos.z), S.camera, _p); const x = _p.x, y1 = _p.y; S.engine.project(_v.setY(top), S.camera, _p); const y0 = _p.y, w = 0.45 * (y1 - y0) * (1.8 / top); b[0] = x - w; b[1] = y0 - 2; b[2] = x + w; b[3] = y1 + 6;
     if ((this._mt -= dt) > 0) return; this._mt = 0.2; const L = (this.rects = []);
     const add = (el, m = 4, k = 1) => { if (el.hidden) return; const r = boxOf(el); if (r.width) L.push([r.left - m, r.top - m, r.right + m, r.bottom + m, k]); };
-    for (const el of [E.clock, E.radio, E.greed, E.left, E.job, E.right, E.pause, E.tut, E.card, E.stat, ...S.ui.toasts.children]) add(el);
+    for (const el of [E.clock, E.radio, E.greed, E.left, E.right, E.pause, E.tut, E.card, E.stat, ...S.ui.toasts.children]) add(el);
     if (S.input.touch) for (const n in S.input.tb) if (!S.input.tb[n].classList.contains('off')) add(S.input.tb[n], 2, 3);
     if (S.input.touch && S.input.base) add(S.input.base, 10, 1.5);
     this.ckB = boxOf(E.clock).bottom || 0; const n = S.ui.bannerEl; this.ban = 0; if (!n.hidden) { for (const c of n.children) if (!c.classList.contains('band')) add(c); this.ban = boxOf(n).bottom; }

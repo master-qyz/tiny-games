@@ -26,7 +26,7 @@ const STYLE = [
 
 export class FrontDoor {
   constructor(S) {
-    this.S = S; this.f = S.grid.front; this.id = S.run.bankId; this.t = -1; this.live = false; const tier = S.engine.tier, pal = S.run.bank.pal, f = this.f, w = f.w - 0.24;
+    this.S = S; this.f = S.grid.front; this.id = S.run.skin; this.t = -1; this.live = false; const tier = S.engine.tier, pal = S.run.place.pal, f = this.f, w = f.w - 0.24;
     this.n = Math.max(2, 2 * Math.round(w / 3.1)); this.lw = w / this.n;
     const id = this.id, frame = id === 5 ? '#b8322a' : id === 2 ? '#7a2438' : id === 3 ? '#8a4e2c' : id === 4 ? '#2f5a40' : pal.wall, lite = id === 0 ? '#fff3d8' : id === 5 ? '#ffc23d' : BRASS; this.C = { frame, lite, deep: mix(frame, '#1a0f0c', 0.42), ...STYLE[id] };
     this.root = new THREE.Group(); this.root.name = 'front'; S.scene.add(this.root); this._whole(); this._wreck(tier); this._shaft(); this.smash();

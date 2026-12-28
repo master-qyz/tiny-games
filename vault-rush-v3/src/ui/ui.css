@@ -19,7 +19,7 @@
 .logo-wrap { --lg-face: var(--gold); --lg-side: var(--red); --lg-line: var(--ink); --lg-in: #b9560e; } .logo { display: block; width: 100%; height: auto; overflow: visible; }
 
 /* 橡皮章：双线框、墨色不匀、盖歪一点 */
-.rs { position: relative; display: inline-block; padding: 8px 15px 9px; border: 3px solid currentColor; border-radius: var(--r1); color: var(--red); font: 400 22px/1 var(--display); letter-spacing: .08em; white-space: nowrap; transform: rotate(var(--ra, -7deg)); -webkit-mask: var(--worn); mask: var(--worn); } .rs::before { content: ''; position: absolute; inset: 2px; border: 1.5px solid currentColor; border-radius: 4px; }
+.rs { position: relative; display: inline-block; padding: 8px 15px 9px; border: 3px solid currentColor; border-radius: var(--r1); color: var(--red); font: 400 22px/1 var(--display); letter-spacing: var(--track, .08em); white-space: nowrap; transform: rotate(var(--ra, -7deg)); -webkit-mask: var(--worn); mask: var(--worn); } .rs::before { content: ''; position: absolute; inset: 2px; border: 1.5px solid currentColor; border-radius: 4px; }
 .rs.in { animation: stamp .34s var(--ease-pop) both; } @keyframes stamp { from { transform: rotate(calc(var(--ra, -7deg) + 14deg)) scale(2.3); opacity: 0; } 55% { transform: rotate(var(--ra, -7deg)) scale(.94); opacity: 1; } }
 
 /* 设置行 */
@@ -45,7 +45,7 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.12); }
 
 /* 暂停 / 设置 */
 .modal { --fc: var(--teal-2); }
-.modal.pause { width: min(820px, 100%); } .modal.settings { width: min(540px, 100%); }
+.modal.settings { width: min(540px, 100%); }
 .modal h3 { display: flex; align-items: center; gap: 12px; margin: 18px 0 8px; font: 400 23px/1.2 var(--display); color: var(--ink); } .modal h3::after { content: ''; flex: 1; height: 5px; border-top: 2px solid var(--red); border-bottom: 1px solid var(--gold); }
 .modal p { margin: 0 0 10px; }
 .modal .btn { min-height: 50px; } .modal-btns .btn { font-size: 18px; }

@@ -51,9 +51,9 @@ const HANG = [
   { low: ['f15', 'f14', 'p7', 'f4'], front: ['F15', 'win', 'clock', 'win', 'F15', 'win'], back: ['F14', 'f4', 'F15'] },
 ];
 /** plan：摆放方案；家具、货架挡住的墙面和挂了真名画的地方不再挂东西 */
-export function buildDecor(G, pal, L, bankId, tier, plan) {
-  const C = new Chunks(PicKit, tier > 1 ? 16 : 34, { ao: 0.12 }), H = HANG[bankId], dark = L.dark, frameC = ['#8a4e2c', BRASS, BRASS, '#3a2a22', BRASS, BRASS][bankId], count = { low: 0, front: 0, back: 0 };
-  const WH = bankId === 5 ? '#ece2cc' : mix(pal.wall2, '#ffffff', 0.3), glass = dark ? '#33486e' : { 0: '#ffb070', 1: '#ffc890', 2: '#3c4a74', 3: '#ffd9b4', 4: '#a4bcb8', 5: '#ffc494' }[bankId];
+export function buildDecor(G, pal, L, skin, tier, plan) {
+  const C = new Chunks(PicKit, tier > 1 ? 16 : 34, { ao: 0.12 }), H = HANG[skin], dark = L.dark, frameC = ['#8a4e2c', BRASS, BRASS, '#3a2a22', BRASS, BRASS][skin], count = { low: 0, front: 0, back: 0 };
+  const WH = skin === 5 ? '#ece2cc' : mix(pal.wall2, '#ffffff', 0.3), glass = dark ? '#33486e' : { 0: '#ffb070', 1: '#ffc890', 2: '#3c4a74', 3: '#ffd9b4', 4: '#a4bcb8', 5: '#ffc494' }[skin];
   const frame = (k, i, w, h, y, z, c = frameC) => { for (const [a, b, s, t] of [[0, h / 2, w + 0.1, 0.075], [0, -h / 2, w + 0.1, 0.075], [w / 2, 0, 0.075, h], [-w / 2, 0, 0.075, h]]) k.add(box(s, t, 0.07, 0.02), c, c === BRASS ? 'brass' : 'polished', { x: a, y: y + b, z: z + 0.035 }); k.pic(i, w - 0.05, h - 0.05, { y, z: z + 0.03 }, [0.42, 0, 0]); };
   const put = { // 每样东西在自己的坐标里画：原点在墙面地脚，+Z 朝外
     f: (k, i, y) => { frame(k, i, 0.72, 0.52, y, 0); }, F: (k, i, y) => { frame(k, i, 1.35, 0.86, y, 0); k.add(cyl(0.035, 0.035, 0.6, 10, 0.01), BRASS, 'brass', { y: y + 0.6, z: 0.13, rz: PI / 2 }); k.add(box(0.5, 0.015, 0.03, 0), dark ? '#5a4a3a' : '#fff0c8', dark ? 'satin' : 'glow', { y: y + 0.565, z: 0.13, ao: 0 }); k.both((q, s) => q.add(tube([[0.2 * s, y + 0.5, 0.01], [0.2 * s, y + 0.62, 0.06], [0.2 * s, y + 0.6, 0.13]], 0.01, 5, 5), BRASS, 'brass')); },

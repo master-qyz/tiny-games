@@ -1,6 +1,6 @@
 // 装卸口：面包车、车厢载重与换货规则、货物在车厢里真实堆叠、驶离动画
 import * as THREE from 'three';
-import { LOOT } from '../data/config.js';
+import { LOOT } from '../data/compat.js';
 import { clamp, damp, easeInOut, money } from '../core/util.js';
 import { createVan } from '../art/vehicles.js';
 import { vanLevels } from '../data/stages.js';
@@ -17,7 +17,7 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 
 export class VanDock {
   constructor(S) {
-    this.S = S; const v = (this.at = S.grid.van), lv = (id) => S.state.lvl('up', id);
+    this.S = S; const v = (this.at = S.grid.van);
     this.van = createVan(); this.van.setLevel(0, vanLevels(S.state));
     this.root = this.van.root; this.root.position.set(v.x, 0, v.rear + this.van.rear); this.root.rotation.y = Math.PI; // 车尾面对齐装卸口，加长的货厢往街那头伸
     S.scene.add(this.root); this.root.updateMatrixWorld(true);
@@ -51,7 +51,7 @@ export class VanDock {
     const plan = TRIAL && type === 'trophy' ? S.chase.room(w) : this._plan(w, value, opt.rest);
     if (!plan) return null;
     if (plan.pick.length) this._evict(plan.pick);
-    const c = { type, value, weight: w, name: type === 'trophy' ? run.bank.trophy.name : def.name, base: S.level.val(type, 1) * (opt.mult ?? 1) };
+    const c = { type, value, weight: w, name: type === 'trophy' ? run.place.trophy.name : def.name, base: S.level.val(type, 1) * (opt.mult ?? 1) };
     if (opt.hoop) c.hoop = true; if (q < 1) c.quality = +q.toFixed(3); if (type === 'trophy') c.trophy = true;
     run.cargo.push(c); this.weight += w; this.value += value; this.base += c.base;
     run.count[type] = (run.count[type] || 0) + 1;
@@ -109,7 +109,7 @@ export class VanDock {
 
   // ---------- 车厢堆叠 ----------
   _pool(type) {
-    if (this.pools[type]) return this.pools[type]; const p = (this.pools[type] = new InstPool(lootMesh(type, { bankId: this.S.run.bankId }), VCAP[type], this.van.cargo, { cast: false }));
+    if (this.pools[type]) return this.pools[type]; const p = (this.pools[type] = new InstPool(lootMesh(type, { skin: this.S.run.skin }), VCAP[type], this.van.cargo, { cast: false }));
     for (const { im } of p.parts) { im.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, this.size.y / 2, 0), this.size.z / 2 + 1.2); im.frustumCulled = true; } return p; // 货都在车厢里：车不在画面里就整批不画
   }
   _spot(type) {
@@ -150,7 +150,7 @@ export class VanDock {
   }
   _put(c, sp, sc) {
     if (VCAP[c.type]) { const p = this._pool(c.type), i = p.alloc(); if (i < 0) return; p.set(i, pose(sp.x, sp.y, sp.z, sp.yaw, 0, 0, sc)); this.vis.set(c, { p, i, sp, sc }); return; }
-    const m = lootMesh(c.type, { bankId: this.S.run.bankId, seed: c.seed || 0 }); m.scale.setScalar(sc); m.position.set(sp.x, sp.y, sp.z); m.rotation.set(sp.tilt || 0, sp.yaw, 0, 'YXZ');
+    const m = lootMesh(c.type, { skin: this.S.run.skin, seed: c.seed || 0 }); m.scale.setScalar(sc); m.position.set(sp.x, sp.y, sp.z); m.rotation.set(sp.tilt || 0, sp.yaw, 0, 'YXZ');
     if (c.type === 'statue') { m.rotation.set(-Math.PI / 2, 0, Math.PI / 2, 'YXZ'); m.position.set(sp.x + 0.5, sp.y + 0.3, sp.z); }
     this.van.cargo.add(m); this.vis.set(c, { mesh: m, sp, sc });
   }

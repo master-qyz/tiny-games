@@ -1,4 +1,6 @@
 // 通用数学 / 格式化工具
+import { EN, Z } from '../i18n.js';
+
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const invLerp = (a, b, v) => clamp((v - a) / (b - a), 0, 1);
@@ -47,18 +49,18 @@ export function makeRng(seed = 1) {
   return r;
 }
 
-const UNITS = [
-  [1e20, '垓'],
-  [1e16, '京'],
-  [1e12, '兆'],
-  [1e8, '亿'],
-  [1e4, '万'],
-];
-/** 中文大数：8450 → "8,450"；12500 → "1.25万" */
-export function fmt(n) {
+const UNITS = [[1e20, Z('垓')], [1e16, Z('京')], [1e12, Z('兆')], [1e8, Z('亿')], [1e4, Z('万')]], UNITS_EN = [[1e15, 'Q'], [1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+/** 英文大数：一万以下写全（9,850），以上三位有效数字、往下取——不会显示得比实际多，买不起时才不迷惑 */
+function short(n) {
+  for (const [u, name] of UNITS_EN) if (n >= u) { const v = n / u, k = v >= 100 ? 1 : v >= 10 ? 10 : 100, t = Math.floor(v * k + 1e-9) / k; return (t >= 1e3 ? t.toLocaleString('en-US') : String(t)) + name; }
+  return String(n);
+}
+/** 大数：中文 8450 → "8,450"、12500 → "1.25万"；英文 12345 → "12.3K" */
+export function fmtIn(en, n) {
   if (!isFinite(n)) return '∞';
   const neg = n < 0 ? '-' : '';
   n = Math.abs(n);
+  if (en && n >= 1e4) return neg + short(n);
   for (const [u, name] of UNITS) {
     if (n >= u) {
       const v = n / u;
@@ -68,6 +70,7 @@ export function fmt(n) {
   }
   return neg + (n < 10 && n % 1 ? n.toFixed(1) : Math.floor(n).toLocaleString('en-US'));
 }
+export const fmt = (n) => fmtIn(EN, n);
 export const money = (n) => (n < 0 ? '-$' : '$') + fmt(Math.abs(n));
 export const pct = (v, d = 0) => (v * 100).toFixed(d) + '%';
 export const mmss = (t) => {

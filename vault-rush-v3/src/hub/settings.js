@@ -6,8 +6,6 @@ import { METHODS, METHOD_ORDER } from '../data/config.js';
 import { icon } from '../ui/icons.js';
 import { slider, segment } from '../ui/widgets.js';
 import { fullButton } from '../ui/fullscreen.js';
-import { TRIAL } from '../trial/flag.js';
-import { iconList, keyTable, ruleList } from '../trial/help.js';
 
 const cap = (t) => h('kbd.cap', t);
 /** 操作说明表。scene: 'heist' | 'escape' */
@@ -89,7 +87,6 @@ const saveNote = (state) => (state.canPersist ? '进度自动保存在这台设�
 export function openSettings(ctx) {
   const { ui, audio, state, game } = ctx;
   audio.play('open');
-  if (TRIAL) return ui.modal({ title: '设置', cls: 'settings', body: settingRows(ctx), buttons: [{ text: '好了' }], onclose: () => { audio.play('close'); state.save(); } }); // 小试玩没有存档备份，清空在成绩单里
   const close = ui.modal({
     title: '设置', cls: 'settings',
     body: h('div', settingRows(ctx),
@@ -117,14 +114,13 @@ export function openPause(ctx, { onresume, onquit }) {
   const close = ui.modal({
     title: '先别动', cls: 'pause', onclose: null,
     body: h('div',
-      h('div.pause-cols', h('section', h('h3', '操作'), TRIAL ? keyTable(ctx) : controls(ctx, scene)), h('section', h('h3', '设置'), settingRows(ctx))),
-      TRIAL ? [h('h3', '怎么玩'), ruleList(ctx.input.touch), h('h3', '左上角的图标'), iconList()] : scene === 'heist' ? [h('h3', '八种搬法'), howto()] : null),
+      h('div.pause-cols', h('section', h('h3', '操作'), controls(ctx, scene)), h('section', h('h3', '设置'), settingRows(ctx))),
+      scene === 'heist' ? [h('h3', '八种搬法'), howto()] : null),
     buttons: [
       { text: '继续行动', act: () => { audio.play('close'); onresume(); } },
       {
-        text: TRIAL ? '不打了' : scene === 'escape' ? '弃车逃跑' : '放弃行动', kind: 'ghost',
+        text: scene === 'escape' ? '弃车逃跑' : '放弃行动', kind: 'ghost',
         act: () => {
-          if (TRIAL) { confirmBox(ctx, { title: '这一单不打了？', body: h('p', '回到开始页。这一单不记进十单，也不算失手，下次还是同一单。'), yes: '回开始页', no: '接着打' }).then((y) => { if (y) { close(); onquit(); } }); return false; }
           confirmBox(ctx, { title: '真的要放弃？', body: h('p', '这一单的赃款全部作废，也不会有经验。'), yes: '放弃，回安全屋', no: '再想想' }).then((y) => { if (y) { close(); onquit(); } });
           return false;
         },

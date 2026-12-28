@@ -1,11 +1,7 @@
 // 小试玩的账本：固定装备、下一单怎么断路、每单记什么、四条过关标准、复制出去的文字。
-// 全是纯数据，不碰画面也不碰浏览器（tools/trial.test.mjs 直接在 node 里测）。存档的读法也在这里：只写自己的键。
+// 全是纯数据，不碰画面也不碰浏览器。换芯以后只有 chase.js 还在读 PLAY，追逐并进正式银行时一起删。
 import { money } from '../core/util.js';
-import { INTEL } from '../data/config.js';
 
-/** 小试玩自己的存档键 */
-export const KEY = 'vault-rush-chase-v1';
-const REAL = 'vault-rush-save-v2'; // 正式存档：只在第一次打开时读一眼音量、画质、震动，绝不写
 /** 固定装备，和 tools/bot-heist.mjs 里打第二家银行的那一套相同 */
 export const GEAR = { backpack: 3, gloves: 2, exo: 2, harness: 1, shoes: 1, jammer: 1, cargo: 2, flash: 1 };
 /** 开打条件：安静时间（秒）、能挣脱几次、闪光弹几颗、失手保住几成。规则那边（chase.js 的 TUNE.play）也读这一份 */
@@ -102,42 +98,4 @@ export function copyText(book, device = '') {
     ...(done ? list.map((x) => `【${mark[x.state]}】${x.name}：${x.n} ${x.unit}（标准：${x.need}）${x.note ? `。${x.note}` : ''}`) : []), '',
     ...(ten.length ? ten.map(line) : ['还没有打过']), ...(more.length ? ['', '加玩的，不算进上面四条：', ...more.map(line)] : []), ...(device ? ['', device] : []),
   ].join('\n');
-}
-
-// ---------------------------------------------------------------- 存档与开单（state.js、main.js 在小试玩里走这几个）
-const BANK = 1, METHODS = ['bag', 'stack', 'toss', 'pick', 'glass', 'fragile', 'push', 'winch'];
-/** 把存档摆成小试玩的固定条件：一套装备，没有生意、天赋、帮手，讲解卡和引导都算看过 */
-export function dress(d) {
-  Object.assign(d, { cash: 0, up: { ...GEAR }, crew: {}, talent: {}, biz: {}, perk: {}, trophies: [], ach: [], intel: { [BANK]: { intel: 'none', job: 'ghost' } } });
-  d.banks[BANK] = { unlocked: true, wins: 0, sec: 0, maxSec: 0, best: 0 };
-  for (const m of METHODS) d.seen['m_' + m] = true; d.seen.heist = true;
-  d.chase = goodBook(d.chase) || freshBook(); return d;
-}
-/** 认不出来的账本就当没有 */
-function goodBook(b) { return b && b.v === 1 && Array.isArray(b.runs) && Array.isArray(b.queue) && b.queue.every((k) => WAYS.includes(k)) && b.n >= b.runs.length ? b : null; }
-const RANGE = { music: [0, 1], sfx: [0, 1], shake: [0, 1.5] }, QUALITY = ['auto', 'low', 'mid', 'high', 'ultra'];
-function takeSettings(to, from) {
-  if (!from) return; for (const k in RANGE) if (from[k] >= RANGE[k][0] && from[k] <= RANGE[k][1]) to[k] = +from[k];
-  if (QUALITY.includes(from.quality)) to.quality = from.quality; if (QUALITY.includes(from.tier)) to.tier = from.tier;
-}
-const parse = (txt) => { try { const o = typeof txt === 'string' ? JSON.parse(txt) : txt; return o && o.v === 1 ? o : null; } catch { return null; } };
-/** 代替 State.load。没有自己的存档时，从正式存档抄一次设置就完 */
-export function loadTrial(state, raw) {
-  state.linked = true;
-  const get = (k) => { try { return state.storage?.getItem(k); } catch { return null; } }, own = parse(raw ?? get(KEY));
-  if (own && goodBook(own.chase)) { const d = state.d; takeSettings(d.settings, own.settings); Object.assign(d.seen, own.seen); d.chase = own.chase; d.last = own.last || d.last; dress(d); state.touch(); return true; }
-  if (raw === undefined) { takeSettings(state.d.settings, parse(get(REAL))?.settings); state.save(); } // 立刻存下自己的一份，往后就不再看正式存档
-  return false;
-}
-/** 另一个标签页可能已经往下打了：存盘、记账以前先看一眼存着的那本，比手里的新就换过来，免得旧页把新成绩盖掉。换了返回 true */
-export function sync(state) {
-  const a = state.d.chase; if (!state.linked || !a) return false; // 调试时带 fresh 打开的不读存档，也就不跟着走
-  let own; try { own = parse(state.storage?.getItem(KEY)); } catch { return false; } const b = goodBook(own?.chase), born = (b?.born || 0) - (a.born || 0);
-  if (!b || born < 0 || (!born && (b.rev || 0) <= (a.rev || 0))) return false; state.d.chase = b; return true;
-}
-/** 代替 State.createRun：固定条件 + 这一单的追法 */
-export function trialRun(state, opt = {}) {
-  const run = state.createRun(BANK, { seed: opt.seed, sec: 0, bare: true });
-  run.stats = { ...run.stats, hearts: PLAY.hearts, flash: PLAY.flash, insure: PLAY.insure };
-  return Object.assign(run, { intel: INTEL.find((x) => x.id === 'none'), time: PLAY.time, baseStars: run.bank.stars, trophyTaken: false, job: { id: 'none', test: () => false }, jobN: 0, jobText: '', jobReward: 0, plan: nextPlan(state.d.chase) });
 }

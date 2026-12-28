@@ -19,7 +19,7 @@ const segHit = (s, x, z, r) => x > s.x0 - r && x < s.x1 + r && z > s.z0 - r && z
 export class BreakIn {
   /** mode: 'full' | 'short' | null（调试：直接是演完的样子） */
   constructor(S, mode, visits) {
-    this.S = S; this.mode = mode; this.T = mode === 'short' ? SHORT : FULL; this.t = 0; this.raw = 0; this.k = 1; this.done = {}; this.tail = 0; this.bell = 0; this.line = LINE[S.run.bankId][visits ? 1 : 0]; const f = (this.f = S.grid.front), v = S.grid.van;
+    this.S = S; this.mode = mode; this.T = mode === 'short' ? SHORT : FULL; this.t = 0; this.raw = 0; this.k = 1; this.done = {}; this.tail = 0; this.bell = 0; this.line = LINE[S.run.skin][visits ? 1 : 0]; const f = (this.f = S.grid.front), v = S.grid.van;
     const L = (this.land = { x: clamp(v.x, f.x0 + 0.6, f.x1 - 0.6), z: f.z + 1.75 }); S.grid.resolve(L, S.player.r); this.over = false;
     if (!mode) { this.finish(true); return; }
     S.door.close(); this._sky(); this._dom(); this._plan(); const P = S.player; P.hidden = true; P.silMat.visible = false; P.ch.root.visible = false; P.pos.set(L.x, 0, L.z); P.yaw = 0; for (const w of S.crew.list) w.ch.root.visible = false;
@@ -31,7 +31,7 @@ export class BreakIn {
   // ---------------------------------------------------------------- 准备
   /** 路尽头的天和远处楼影：平时俯视看不到，只有这个低机位会穿帮 */
   _sky() {
-    const id = this.S.run.bankId, dark = this.S.dark, C = dark ? ['#0c1430', '#24305a', '#131a34'] : [['#8b83a0', '#f2bf98', '#8a7488'], ['#eaa57e', '#ffe0b0', '#b07a68'], ['#2c2c50', '#806080', '#3a3050'], ['#a9cbd0', '#ffe8c6', '#93a8ac'], ['#74838a', '#bcc6c0', '#647278'], ['#e0906a', '#ffd89c', '#a56a60']][id];
+    const id = this.S.run.skin, dark = this.S.dark, C = dark ? ['#0c1430', '#24305a', '#131a34'] : [['#8b83a0', '#f2bf98', '#8a7488'], ['#eaa57e', '#ffe0b0', '#b07a68'], ['#2c2c50', '#806080', '#3a3050'], ['#a9cbd0', '#ffe8c6', '#93a8ac'], ['#74838a', '#bcc6c0', '#647278'], ['#e0906a', '#ffd89c', '#a56a60']][id];
     const t = canvasTex(256, 160, (g, w, q) => { const l = g.createLinearGradient(0, 0, 0, q); l.addColorStop(0, C[0]); l.addColorStop(0.8, C[1]); g.fillStyle = l; g.fillRect(0, 0, w, q); let s = id * 97 + 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (const [y, a] of [[0.62, 0.45], [0.76, 1]]) { g.globalAlpha = a; g.fillStyle = C[2]; for (let x = -4; x < w;) { const b = 9 + r() * 16, hh = (0.1 + r() * 0.24) * q; g.fillRect(x, y * q - hh * 0.5, b, q); if (r() < 0.3) g.fillRect(x + b / 2 - 0.6, y * q - hh * 0.5 - 9, 1.2, 9); x += b + r() * 2; } } g.globalAlpha = 0.9; g.fillStyle = dark || id === 2 || id === 0 ? '#ffd07a' : '#ffe9c0'; for (let i = 0; i < 70; i++) g.fillRect(r() * w, q * (0.72 + r() * 0.26), 1.3, 1.7); });
     const m = (this.sky = new THREE.Mesh(new THREE.PlaneGeometry(46, 28), new THREE.MeshBasicMaterial({ map: t, fog: false }))); m.position.set(this.f.x, 11, this.S.grid.van.z - 50); this.S.scene.add(m); this.S.rf.hide.push(m); const B = this.S.scene.background; this.bg = [B.clone(), new THREE.Color(C[0])]; B.copy(this.bg[1]); // 竖屏时天幕够不到画面最上沿，底色先换成天色
   }
@@ -52,7 +52,7 @@ export class BreakIn {
     if (this.sky) this.sky.scale.x = asp < 1 ? 1.7 : 1; this._camA(1, 1, this.cx, this.cy, c); for (const p of P) { let l = 0, i = 1; const R = p.away; p.stay = false; for (let d = 0.3; i < R.length && d < 4; d += 0.3) { while (i < R.length && d > l + R[i].l) l += R[i++].l; if (i < R.length) { const k = (d - l) / R[i].l; if (hide(lerp(R[i - 1].x, R[i].x, k), lerp(R[i - 1].z, R[i].z, k), 0.44, 0, 1.85) > 0.4) p.stay = true; } } } // 逃跑路线会横过主角面前的，先举着手愣住，等镜头切走再跑
     // 按钮特写：人在按钮一侧、镜头在另一侧；小红灯换到不挡按钮的那边
     const O = S.people, F = O.opYaw, fx = Math.sin(F), fz = Math.cos(F); let b = null; const cut = (p, ax, az, bx, bz) => { const nx = p.uz, nz = -p.ux, da = (ax - p.x) * nx + (az - p.z) * nz, db = (bx - p.x) * nx + (bz - p.z) * nz; if (da * db > 0) return false; const k = da / (da - db || 1); return Math.abs((lerp(ax, bx, k) - p.x) * p.ux + (lerp(az, bz, k) - p.z) * p.uz) < 0.86; }, hid = (x, z) => sign.some((p) => cut(p, x, z, O.at.x, O.at.z) || cut(p, x, z, O.op.x, O.op.z));
-    for (const a of [0.8, 0.5, 1.05, 0.2, 1.35]) for (const d of [3, 2.6, 3.4]) for (const s of S.run.bankId === 1 || S.run.bankId === 5 ? [-1, 1] : [1, -1]) /* 这两家柜台上的绿台灯在左手边，会盖住手 */ { const w = F + s * a, x = O.op.x + Math.sin(w) * d, z = O.op.z + Math.cos(w) * d; if (!b && !hid(x, z) && free(x, z, O.at.x, O.at.z, 1.2, 0.3)) b = { x, z }; } b ||= { x: O.op.x + fx * 2.7 + fz * 0.8, z: O.op.z + fz * 2.7 - fx * 0.8 }; this.B = b; this.tfov = asp < 1 ? 48 : 36; O.lampAway(b);
+    for (const a of [0.8, 0.5, 1.05, 0.2, 1.35]) for (const d of [3, 2.6, 3.4]) for (const s of S.run.skin === 1 || S.run.skin === 5 ? [-1, 1] : [1, -1]) /* 这两家柜台上的绿台灯在左手边，会盖住手 */ { const w = F + s * a, x = O.op.x + Math.sin(w) * d, z = O.op.z + Math.cos(w) * d; if (!b && !hid(x, z) && free(x, z, O.at.x, O.at.z, 1.2, 0.3)) b = { x, z }; } b ||= { x: O.op.x + fx * 2.7 + fz * 0.8, z: O.op.z + fz * 2.7 - fx * 0.8 }; this.B = b; this.tfov = asp < 1 ? 48 : 36; O.lampAway(b);
   }
   /** 大门低机位：u 慢推进度，w 撞门后的跟推进度，cx / cy 横向与高度偏移 */
   _camA(u, w, cx, cy, out) { const f = this.f; return out.set(f.x + cx * (1 - 0.35 * w), 2.55 - 0.45 * w + cy, f.z + this.D * (1.04 - 0.06 * u - 0.24 * w)); }
@@ -140,7 +140,7 @@ export class BreakIn {
     if (!this.mode) return; // 调试：主角留在院子里的出生点，自动玩家照旧
     P.hidden = false; P.silMat.visible = true; P.ch.root.visible = true; P.pos.set(L.x, 0, L.z); P.vx = P.vz = 0; P.yaw = 0; this._listen(false); if (this.sky) { this.sky.removeFromParent(); this.sky.geometry.dispose(); this.sky.material.map.dispose(); this.sky.material.dispose(); this.sky = null; S.scene.background.copy(this.bg[0]); }
     for (const p of S.people.list) S.rf.hide.push(p.ch.root); S.cam.lens(36); const e = this.e; e.burst.hidden = e.skip.hidden = true; if (skip || !this.sayT) { e.say.hidden = true; this.sayT = 0; } this.root.classList.add('off'); S.ui.bannerEl.hidden = true;
-    if (!this.done.slap) { this.bell = 0.8; S.light.panic = 0.45; S.audio.play('alarm'); } if (skip) { S.hud.root.classList.remove('show'); for (const g of S.guards.list) if (g.stun > 0.8) g.stun = 0.8; S.cam.home(); if (e.msg.hidden && !this.done.msg) { e.msg.hidden = false; this.mu = 0; } } S.state.d.seen['bk' + S.run.bankId] = 1; S.state.save(); S._startPlay();
+    if (!this.done.slap) { this.bell = 0.8; S.light.panic = 0.45; S.audio.play('alarm'); } if (skip) { S.hud.root.classList.remove('show'); for (const g of S.guards.list) if (g.stun > 0.8) g.stun = 0.8; S.cam.home(); if (e.msg.hidden && !this.done.msg) { e.msg.hidden = false; this.mu = 0; } } S.state.d.seen['bk.' + S.run.place.id] = S.run.no; S.state.save(); S._startPlay();
   }
   /** 低机位时收起手电光锥和探头的扇形：从侧面看是一片怪东西 */
   veil() { if (this.over || this.t >= this.T.back) return; const S = this.S; for (const g of S.guards.list) if (g.fan) g.fan.mesh.visible = false; for (const c of S.haz.cams) c.fan.mesh.visible = false; }

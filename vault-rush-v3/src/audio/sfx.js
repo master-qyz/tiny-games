@@ -104,7 +104,7 @@ def('total', -18, (r) => { // 老式收银机：拉杆—双铃—抽屉弹出�
   metal(x, 0.46, r, 185, 6, 0.13, 0.8); coins(x, 0.47, 16, 0.5, 0.28, r);
   return fade(x, 0.0005, 0.4);
 }, { room: 1, poly: 1, gap: 0.2, duck: [0.55, 0.8] });
-def('prestige', -16, (r) => {
+def('bigwin', -16, (r) => {
   const x = buf(4.6);
   for (let i = 0; i < 9; i++) play(x, 'bass', 'D2', i * 0.09, 0.1, 0.18 + i * 0.05);
   chordOf(x, 'swell', 'D4 F4 A4 D5', 0, 0.8, 0.8);

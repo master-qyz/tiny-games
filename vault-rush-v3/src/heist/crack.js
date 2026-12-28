@@ -1,6 +1,6 @@
 // 开锁转盘（保管箱）与破柜（玻璃展柜：按住切 / 点按砸）
 import * as THREE from 'three';
-import { LOOT } from '../data/config.js';
+import { LOOT } from '../data/compat.js';
 import { clamp, wrapAngle, money } from '../core/util.js';
 import { TIER } from './level.js';
 
@@ -38,7 +38,7 @@ export class Crack {
     P.vx = P.vz = 0; S.audio.play('lockspin', { vol: 0.6 });
   }
   _zone() {
-    const k = this.lock, S = this.S, hard = S.run.bankId;
+    const k = this.lock, S = this.S, hard = S.run.rank;
     k.speed = (2.5 + k.pin * 0.75 + hard * 0.12) * (k.perfect ? 1.03 : 1);
     k.w = clamp((0.98 - k.pin * 0.13 - hard * 0.03) * S.run.stats.lockZone, 0.4, 2.4); k.core = k.w * 0.3;
     k.c = wrapAngle(k.ang + k.dir * (1.7 + Math.random() * 2.6));

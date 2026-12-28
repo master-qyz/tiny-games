@@ -11,6 +11,7 @@ const [{ Grid }, { planLevel }, { FURN }, { chaseMap, CUTS, WINDOW }, { Ways, pa
 /** 场景里头几个模块一加载就画贴图：垫一个什么都能调、什么都能读的假 DOM */
 function stubDom() {
   const P = () => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'then' ? undefined : k === 'data' ? new Uint8ClampedArray(4) : typeof k === 'string' && /width|height|length|size/i.test(k) ? 1 : P()), set: () => true, apply: () => P(), construct: () => P() });
+  globalThis.location ||= { search: '', hash: '', href: 'http://localhost/' }; // i18n.js 要看网址里的 ?lang=
   for (const k of ['document', 'window', 'navigator', 'localStorage', 'matchMedia', 'Image', 'FontFace']) if (!(k in globalThis)) Object.defineProperty(globalThis, k, { value: P(), configurable: true, writable: true });
 }
 /** 摆好家具的银行，和玩家抱起镇店货时站的地方（展台四面里离车最近、站得下人的一面） */

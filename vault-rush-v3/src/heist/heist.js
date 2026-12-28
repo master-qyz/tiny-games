@@ -6,10 +6,11 @@ import { cullBeforeRender } from '../core/cull.js';
 import { trimShadows } from './pool.js';
 import { Reflection } from '../core/reflect.js';
 import { clamp, money } from '../core/util.js';
-import { LOOT } from '../data/config.js';
+import { LOOT, dress } from '../data/compat.js';
+import { L } from '../i18n.js';
 import { initMaterials } from '../art/materials.js';
 import { Particles } from '../art/fx.js';
-import { MAPS } from './maps.js';
+import { MAPS } from '../data/maps/index.js';
 import { Items } from './items.js';
 import { Level } from './level.js';
 import { LOOKS, darkLook, mix } from './looks.js';
@@ -46,15 +47,14 @@ export class HeistScene {
     initMaterials(this.engine);
     try { await Promise.race([document.fonts?.load('40px "ZCOOL QingKe HuangYou"', '装车上'), new Promise((r) => setTimeout(r, 700))]); } catch { /* 字体可缺省 */ }
     if (TRIAL) prepareRun(run, this.debug); // 追逐小试玩：固定条件、这一单断哪里
-    const pal = run.bank.pal, scene = (this.scene = new THREE.Scene());
-    this.run = run; this.t = 0; this.phase = 'boot'; this.alarm = false; this.time = run.time; this.hs = 0; this.vanField = null; this._refT = 0; this._tick = 99; this.sw = null; this._scr = false;
-    run.overstay = 0;
+    dress(run); const pal = run.place.pal, scene = (this.scene = new THREE.Scene());
+    this.run = run; this.t = 0; this.phase = 'boot'; this.alarm = false; this.time = run.time; this.hs = 0; this.vanField = null; this._refT = 0; this._tick = 99; this.sw = null; this._scr = false; this._t0 = null;
     scene.background = new THREE.Color(mix(pal.bg, '#1a0f0c', 0.08)); scene.fog = new THREE.Fog(scene.background, 48, 96);
-    const dark = !!run.intel.dark; this.dark = dark; this._bloom0 = this.engine.bloom; this.engine.bloom = { strength: dark ? 0.5 : 0.3, radius: 0.5, threshold: 1.3 };
-    this.light = new Rig(this, dark ? darkLook(LOOKS[run.bankId]) : LOOKS[run.bankId]);
+    const dark = false; this.dark = dark; /* 停电那晚的画面，等突发插件来开 */ this._bloom0 = this.engine.bloom; this.engine.bloom = { strength: dark ? 0.5 : 0.3, radius: 0.5, threshold: 1.3 };
+    this.light = new Rig(this, dark ? darkLook(LOOKS[run.skin]) : LOOKS[run.skin]);
     const rf = (this.rf = scene.userData.reflect = new Reflection(this.engine, { far: 110 }));
-    this.items = new Items(this); this.level = new Level(this, TRIAL ? chaseMap(run.plan.spot) : MAPS[run.bankId]); this.grid = this.level.grid; this.light.build(this.level); this.light.hideIn(rf); rf.hide.push(this.level.floor.group); rf.small = 0.02;
-    this.interact = new Interact(this); this.van = new VanDock(this); if (![2, 4].includes(run.bankId)) rf.hide.push(this.van.root); /* 干的沥青不反光，车不用进镜子 */ this.fx = new Particles(this.engine.quality === 'low' ? 260 : 460); scene.add(this.fx.object);
+    this.items = new Items(this); this.level = new Level(this, TRIAL ? chaseMap(run.plan.spot) : MAPS[run.map]); this.grid = this.level.grid; this.light.build(this.level); this.light.hideIn(rf); rf.hide.push(this.level.floor.group); rf.small = 0.02;
+    this.interact = new Interact(this); this.van = new VanDock(this); if (!run.place.wet) rf.hide.push(this.van.root); /* 干的沥青不反光，车不用进镜子 */ this.fx = new Particles(this.engine.quality === 'low' ? 260 : 460); scene.add(this.fx.object);
     this.player = new Player(this); this.carry = new Carry(this); this.heavy = new Heavy(this); this.crack = new Crack(this); this.haz = new Hazards(this);
     this.guards = new Guards(this); this.crew = new Crew(this); this.cam = new CamRig(this); this.camera = this.cam.cam;
     this.door = new FrontDoor(this); this.people = new People(this); rf.hide.push(this.door.root); // 正门、银行里的人（倒影里不画门的残骸）
@@ -65,15 +65,15 @@ export class HeistScene {
     this.input.setLayout('heist', { action: '动作', throw: null, tool: run.stats.flash ? '闪光' : null });
     this.audio.music('heist', 0.12);
     // 破门演出：头一次来演全套，再来只演短的；调试直接开始（intro=1 / intro=short 强制演）
-    const want = new URLSearchParams(location.search).get('intro'), seen = this.state.d.seen['bk' + run.bankId]; this.phase = 'intro'; this._said = 0;
-    this.ui.banner(run.bank.name, TRIAL ? `金库里有镇店货「${run.bank.trophy.name}」` : `${this.engine.w < 560 ? '' : `${run.intel.id === 'none' ? run.bank.sub : `情报 · ${run.intel.name}`}　｜　`}悬赏：${run.jobText}`, 'gold', 2300);
+    const want = new URLSearchParams(location.search).get('intro'), seen = this.state.d.seen['bk.' + run.place.id]; this.phase = 'intro'; this._said = 0;
+    this.ui.banner(run.place.name, run.place.sub, 'gold', 2300);
     this.show = new BreakIn(this, want === '1' ? 'full' : want === 'short' ? 'short' : this.debug ? null : seen ? 'short' : 'full', seen); if (!this.show.mode) this._startPlay();
   }
 
   // ---------------------------------------------------------------- 小工具（子系统共用）
-  stars() { return Math.min(5, this.run.baseStars + Math.floor(this.run.overstay / 15)); }
+  stars() { return Math.min(5, this.run.stars0 + Math.floor(this.run.overT / 15)); }
   /** 安保到场后的贪婪倍率：+20% 起，每 15 秒 +10%，上限 +60% */
-  greed() { if (TRIAL) return this.chase.greed(); return this.alarm ? Math.min(1.6, 1.2 + 0.1 * Math.floor(this.run.overstay / 15)) : 1; }
+  greed() { if (TRIAL) return this.chase.greed(); return this.alarm ? Math.min(1.6, 1.2 + 0.1 * Math.floor(this.run.overT / 15)) : 1; }
   floatP(text, kind, size = 1) { _v.set(this.player.pos.x, 2.15, this.player.pos.z); this.ui.floatAt(_v, this.camera, text, kind, size); }
   floatV(text, kind, size = 1) { _v.set(this.van.at.x + (Math.random() - 0.5) * 0.9, 2.5, this.van.at.rear); this.ui.floatAt(_v, this.camera, text, kind, size); }
   puff(p, n = 2) { _v.set(p.x, 0.12, p.z); this.fx.emit('dust', _v, n, { speed: 0.9, up: 0.5, size: 0.16 }); }
@@ -102,11 +102,6 @@ export class HeistScene {
   /** 搬空比例：按每件的基准价值算，不含贪婪 / 投篮 / 完好加成 */
   clearRatio() { return clamp(this.van.base / this.level.total, 0, 1); }
   onLoaded(c, plan) { if (TRIAL) this.chase.loaded(c); this.run.clear = this.clearRatio(); this._swap(c, plan); if (!c.hoop) this.hud.kick(this.hud.e.total, 'pop'); }
-  jobProgress() {
-    const r = this.run, n = r.jobN, id = r.job.id;
-    if (id === 'gold' || id === 'cash') return `${Math.min(n, r.count[id] || 0)}/${n}`; if (id === 'box') return `${Math.min(n, r.boxes)}/${n}`; if (id === 'full') return `${Math.min(100, Math.round(this.van.ratio * 100))}%`;
-    if (id === 'greedy') return `${Math.min(n, Math.floor(r.overstay))}/${n}秒`; if (id === 'clean') return r.grabs ? '失败' : ''; if (id === 'ghost') return this.alarm ? '失败' : ''; return '';
-  }
 
   // ---------------------------------------------------------------- 驾驶座
   _door() {
@@ -119,14 +114,14 @@ export class HeistScene {
   }
 
   // ---------------------------------------------------------------- 流程
-  _startPlay() { if (this.phase !== 'intro') return; this.phase = 'play'; this.level.vaultDoor?.set(1); this.ui.bannerEl.hidden = true; this.tut.start(); }
+  _startPlay() { if (this.phase !== 'intro') return; this.phase = 'play'; this._t0 = this.t; this.level.vaultDoor?.set(1); this.ui.bannerEl.hidden = true; this.tut.start(); }
   startAlarm() {
     if (TRIAL) return this.chase.ring(true); // 钟自己走完
     this.alarm = true; this.time = 0; this.audio.play('alarm'); this.audio.play('doorbang'); this.engine.shake(0.8); this.guards.startAlarm(); this.people.arrive(); this.hud.hurt();
     this.ui.banner('安保到了！', '还能接着搬，赃款价值 +20%，别被抓住', 'bad', 2200);
   }
   _finalize(ok) {
-    const r = this.run; r.stars = this.stars(); r.loadRatio = this.van.ratio; r.clear = this.clearRatio(); r.overstay = this.alarm ? r.overstay : 0; this.tut.finish(ok && r.cargo.length > 0); if (TRIAL) this.chase.settle(ok);
+    const r = this.run; r.stars = this.stars(); r.loadRatio = this.van.ratio; r.clear = this.clearRatio(); if (!this.alarm) r.overT = 0; r.used = this._t0 === null ? 0 : this.t - this._t0; r.how = ok ? 'door' : 'busted'; this.tut.finish(ok && r.cargo.length > 0); if (TRIAL) this.chase.settle(ok);
   }
   leave() {
     if (this.phase !== 'play') return; this.cancelBusy(); const crew = this.crew.board(); if (this.sw) this._swapFlush(); this._finalize(true); this.phase = 'leaving'; this.leaveT = 0; const P = this.player; P.hidden = true; P.vx = P.vz = 0; P.held && this.carry.release();
@@ -136,6 +131,8 @@ export class HeistScene {
     if (this.phase !== 'play') return; this._finalize(false); this.run.busted = true; this.phase = 'busted'; this.bustT = 0; this.cancelBusy(); this.audio.play('bust'); this.engine.shake(0.9); this.game.timeScale = 0.25;
     this.ui.banner('被捕了！', this.run.cargo.length ? '车里的货还能保住一部分' : '两手空空……', 'bad', 2600); this.player.grab = { t: -99, dur: 99, guard: g }; this.input.setLayout(null);
   }
+  /** 暂停页“退出这一单”：当场收尾、记账。已经被抓的照被抓算 */
+  quit() { const r = this.run; if (!r || this.phase === 'done') return; if (this.phase !== 'busted') { if (this.phase !== 'leaving') this._finalize(false); r.quit = true; r.how = 'quit'; } this._end(); }
   _end() { if (this.phase === 'done') return; this.phase = 'done'; this.game.timeScale = 1; this.audio.stopLoops(); this.game.finishHeist(this.run); }
 
   // ---------------------------------------------------------------- 每帧
@@ -163,7 +160,7 @@ export class HeistScene {
       if (!this._said && this.t > 1 && run.time - this.time > 2) { this._said = 1; this.hud.radio('收到警报，马上出发！'); }
       if (this.time <= 0) this.startAlarm();
     } else {
-      const a = this.stars(); run.overstay += dt; if (this.stars() > a) { this.audio.play('guardshout'); this.ui.toast(`通缉升级 · ${this.stars()} 星`, 'bad', 1500); }
+      const a = this.stars(); run.overT += dt; if (this.stars() > a) { this.audio.play('guardshout'); this.ui.toast(`通缉升级 · ${this.stars()} 星`, 'bad', 1500); }
     }
   }
   _sound() {
