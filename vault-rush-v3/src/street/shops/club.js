@@ -33,7 +33,7 @@ export default {
     } else { shutter(c, 0, 3.4, 2.55, 0.08, { col: '#857a78', mark: true, note: AT.note, open: 0.14 }); derelict(c, W, 8); }
     c.at({ y: 3.2, z: 0.85 }, () => { // 雨篷
       c.add(box(W - 0.9, 0.74, 1.7, 0.05), on ? '#c8321c' : '#6f5a56', 'satin'); for (const y of [0.37, -0.37]) c.add(box(W - 0.76, 0.1, 1.84, 0.02), trim, 'satin', { y, ...NO });
-      c.face('sg_club' + (on ? 1 : 0), W - 1.3, 0.54, on ? poster('#fff3d8', '#c8321c', AT.sign, { size: 0.86, sp: 0.5, edge: '#fff3d8' }) : poster('#8b8276', '#5e5450', AT.sign, { size: 0.86, sp: 0.5, old: true, edge: '#8b8276' }), { z: 0.858 }, c.se, 1.3);
+      c.face('sg_club' + (on ? 1 : 0), W - 1.3, 0.54, on ? poster('#6e1420', '#ffe2a0', AT.sign, { size: 0.86, sp: 0.5, edge: '#ffc860' }) : poster('#8b8276', '#5e5450', AT.sign, { size: 0.86, sp: 0.5, old: true, edge: '#8b8276' }), { z: 0.858 }, c.se, 1.3);
       if (on) for (const y of full ? [0.37, -0.37] : [-0.37]) { bulbs(c, -W / 2 + 0.5, W / 2 - 0.5, y, 0.95, 19); for (const s of [1, -1]) for (let i = 0; i < 5; i++) c.add(sphere(0.055, 6, 4), i & 1 ? '#ffe2a0' : '#ffc860', [0.6, 0, 2.2], { x: s * (W / 2 - 0.36), y, z: 0.64 - i * 0.32, ...NO }); } c.add(quad(W - 1, 1.6), '#ffe0a0', [0.6, 0, on ? 1.0 : 0], { y: -0.43, rx: H, ao: 0 });
     });
     c.at({ x: -W / 2 + 0.35, y: 6.15, z: 0.95 }, () => { // 竖灯牌

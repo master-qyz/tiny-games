@@ -36,7 +36,7 @@ export function planOf(d) {
   const { street: st, story, relics } = d, c = cat(d), home = relics.home, site = (k, id) => st.build.find((b) => b.k === k && b.id === id), shops = {}, plaza = {};
   for (const id of SHOP_IDS) { const lv = st.shops[id] || 0; shops[id] = { lv, wreck: !!site('shop', id), step: lv < 3 && !!home[SHOPS[id].relic] }; }
   for (const id in st.plaza) if (PLAZA[id] && !FIXED[id]?.later) plaza[id] = { at: st.plaza[id].at || 0, wreck: false }; for (const b of st.build) if (b.k === 'plaza' && !plaza[b.id]) plaza[b.id] = { at: b.at || 0, wreck: true };
-  return { tier: st.tier, ch: story.ch, visit: st.visit, home, shops, plaza, cat: { kind: c.home ? 'gold' : c.box ? 'box' : 'none', parts: c.parts, fake: !!story.got.whisker && !c.home }, tower: PART_IDS.filter((id) => story.got[id]).length, war: Object.keys(story.got).length > 0, lamps: !!story.ended, lit: Object.keys(d.lamps || {}), van: { levels: vanLevels({ d }), name: d.kit.sets[d.kit.cur]?.name || '' } };
+  return { tier: st.tier, ch: story.ch, visit: st.visit, home, shops, plaza, cat: { kind: c.home ? 'gold' : c.box ? 'box' : 'none', parts: c.parts, fake: !!story.got.whisker && !c.home }, tower: PART_IDS.filter((id) => story.got[id]).length, war: Object.keys(story.got).length > 0, lamps: !!story.ended, lit: Object.keys(d.lamps || {}), news: st.news?.at(-1) || null, van: { levels: vanLevels({ d }), name: d.kit.sets[d.kit.cur]?.name || '' } };
 }
 /** 世界坐标 → 某家店的局部坐标 */
 const inShop = (id, x, z) => { const [a, b, r] = SHOP_AT[id].at, c = Math.cos(r), s = Math.sin(r), X = x - a, Z = z - b; return [X * c - Z * s, X * s + Z * c]; };

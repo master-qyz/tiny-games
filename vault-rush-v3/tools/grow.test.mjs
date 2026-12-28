@@ -16,7 +16,7 @@ import { ensure } from '../src/game/night.js';
 import { novelty, playCard, shopping } from '../src/game/storyScript.js';
 
 const NOW = [...SOON], open = () => SOON.clear(), shut = () => { SOON.clear(); NOW.forEach((x) => SOON.add(x)); };
-const PAGES = ['gear', 'van', 'skill', 'street', 'job'];
+const PAGES = ['gear', 'van', 'skill', 'street', 'job', 'lamps'];
 
 test('等级：越往后要得越多，经验条算得出整级和零头，满级不再涨', () => {
   for (let lv = 1; lv < XP.max; lv++) assert.ok(need(lv + 1) > need(lv)); let sum = 0; for (let lv = 1; lv < 12; lv++) { assert.equal(levelOf(sum), lv); assert.equal(bar(sum).have, 0); if (sum) assert.equal(levelOf(sum - 1), lv - 1); sum += need(lv); }

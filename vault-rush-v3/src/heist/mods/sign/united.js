@@ -2,7 +2,7 @@
 // 不怕、快两成都是 heist/crew.js 认的两个数（brave、S.mult 的 crew），这里只管开、头带、和冲保安吐舌头。
 import { L } from '../../../i18n.js';
 import { MATE } from '../../../data/tune.js';
-import { headBand } from '../../../art/kitCrew.js';
+import { BAND, headBand } from '../../../art/kitCrew.js';
 import { wear } from '../../../art/kitHero.js';
 import { Badge } from './badge.js';
 
@@ -10,7 +10,7 @@ const TEASE = [L('略略略～', 'Nyah nyah!'), L('不怕你！', 'Not scared!')
 
 export default class United extends Badge {
   constructor(S) { super(S, 'crew'); this.n = { tease: 0 }; this.k = 0; this.look = 0; }
-  build() { const S = this.S, C = S.api.crew; C.brave = true; S.mult.set('crew', 'united', MATE.united); this.next = new Map(); for (const w of C.list) wear(w.ch, 'head', headBand()); }
+  build() { const S = this.S, C = S.api.crew; C.brave = true; S.mult.set('crew', 'united', MATE.united); this.next = new Map(); for (const w of C.list) { const [y, a, b, c] = BAND[w.id] || BAND.rabbit; wear(w.ch, 'head', headBand(), { y }).scale.set(a, b, c); } }
   start() { super.start(); this.shout = this.wait + 0.5; }
   update(dt) {
     super.update(dt); const S = this.S, C = S.api.crew; if (this.shout > 0 && (this.shout -= dt) <= 0) this._cheer();

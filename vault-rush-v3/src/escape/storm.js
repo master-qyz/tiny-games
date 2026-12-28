@@ -48,7 +48,7 @@ export class Storm {
     van.susV += 2.4; van.jvp += 0.95 + i * 0.25; g.engine.shake(0.24 + i * 0.1); g.cam.punch(5 + i * 2); g.engine.pulse?.('flash', 0.1 + i * 0.05);
     const folk = this.people.start(this.lv, g.crowd); if (stunned) this._cops(); this.cue = 0; this.folk = folk;
     const E = g.engine, o = E.project(g.track.pos(van.s - 3, van.x, 0.6 + van.h, _p), g.camera, (this._o ||= {})), size = (E.w > 700 ? 1.4 : 1.2) + i * 0.2, row = g.vanAt().y + (E.h < 480 ? 6 : 30); // 拟声字就蹦在喷钱的地方。row：车顶那几行飘字的底边（floats.js 的 _place），它往上飘一个多字高也不许压着
-    const say = [L('哗——！', 'WHOOSH!'), L('哗——哗——！！', 'MAKE IT RAIN!!'), folk > 2 ? L('整条街都疯了！！！', 'THE WHOLE STREET LOST IT!!!') : L('下钱啦！！！', 'CASH STORM!!!')][i], half = Math.min(E.w / 2, [...say].reduce((m, c) => m + (c > '\u2e7f' ? 1 : 0.6), 0) * 28 * size * 0.65 + 6); // half：蹦到最大（play.css 的 rise 放到 1.3 倍）时半边多宽，竖屏上别冲出去
+    const say = [L('哗——！', 'WHOOSH!'), L('哗——哗——！！', 'MAKE IT RAIN!!'), folk > 2 ? L('整条街都疯了！！！', 'TOTAL CHAOS!!!') : L('下钱啦！！！', 'CASH STORM!!!')][i], half = Math.min(E.w / 2, [...say].reduce((m, c) => m + (c > '\u2e7f' ? 1 : 0.6), 0) * 28 * size * 0.65 + 6); // half：蹦到最大（play.css 的 rise 放到 1.3 倍）时半边多宽，竖屏上别冲出去
     g.ui.float(clamp(o.x, Math.max(half, E.w * 0.3), Math.min(E.w - half, E.w * 0.7)), clamp(Math.max(o.y, row + 27 * size * 1.75), E.h * 0.4, E.h * (E.portrait > 1.2 ? 0.74 : 0.7)), say, 'gold', size); return folk;
   }
   // ---------- 钞票 ----------

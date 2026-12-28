@@ -45,7 +45,7 @@ export class Nap extends Gate {
     if (left > 0) { S.audio.play('rl_shh'); S.floatP(L(left === 2 ? '嘘！站住' : '再响一下就醒了', left === 2 ? 'Shh! Freeze' : 'One more and they wake'), 'bad', 1.3); S.engine.shake(0.08); return; } if (q) this._wake(q);
   }
   _near(p) { let b = null, bd = 1e9; for (const q of this.sleepers) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (q.g.state === 'sleep' && q.qt < 0 && d < bd) { bd = d; b = q; } } return b; }
-  _wake(q) { const S = this.S, g = q.g; this.woke++; q.left = K.chase; q.c.on = false; g.ch.root.rotation.z = 0; const P = S.player.pos, d = Math.hypot(P.x - q.x, P.z - q.z) || 1; g.x = q.x + ((P.x - q.x) / d) * 0.5; g.z = q.z + ((P.z - q.z) / d) * 0.5; S.guards._alert(g); this.say(q.x, 2.4, q.z, L('谁？！', 'Who?!'), 'bad', 1.7); }
+  _wake(q) { const S = this.S, g = q.g; this.woke++; q.left = K.chase; q.c.on = false; g.ch.root.rotation.z = 0; const P = S.player.pos, d = Math.hypot(P.x - q.x, P.z - q.z) || 1; g.x = q.x + ((P.x - q.x) / d) * 0.5; g.z = q.z + ((P.z - q.z) / d) * 0.5; S.guards._alert(g); this.say(q.x, 2.4, q.z, L('啊？谁！', 'Huh? Who?!'), 'bad', 1.7); }
   /** 盖着毯子、睡着、醒了、困了往回走 */
   _one(q, dt) {
     const S = this.S, g = q.g; q.roll = Math.max(0, q.roll - dt * 0.9); if (q.qt >= 0) { q.qt = Math.min(1, q.qt + dt / 0.35); const u = smooth(q.qt); q.quilt.visible = true; q.quilt.position.y = (1 - u) * 1.5; q.quilt.scale.set(0.5 + u * 0.5, 0.4 + u * 0.6 + Math.sin(S.t * 2.1 + q.i) * 0.015, 0.5 + u * 0.5); }

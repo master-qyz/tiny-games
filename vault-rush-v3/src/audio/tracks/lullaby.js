@@ -5,7 +5,7 @@
 const rep = (s, n) => Array(n).fill(s).join(' | ');
 
 export default {
-  bpm: 86, lag: 0.008,
+  bpm: 86, swing: [8, 0.5], lag: 0.008, // 八音盒不摇摆：半拍正好落在中间。这一项不能省，少了一开口就报错
   mix: {
     vibes: { v: 1.05, p: 0.1, s: 0.55, d: 0.16, trem: 'amp', lo: 62 }, strings: { v: 0.62, p: -0.1, s: 0.5, lo: 55 }, rhodes: { v: 0.5, p: -0.25, s: 0.4, trem: 'pan', lo: 53 },
     bass: { v: 0.7, inst: 'upright', s: 0.1 }, pizz: { v: 0.6, p: 0.25, s: 0.5, lo: 57, on: [0.24, 0.36] },

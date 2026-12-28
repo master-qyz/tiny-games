@@ -19,11 +19,11 @@ export function advance(live, item, save) {
 }
 export { clone };
 
-const keyOf = (plan, id) => { const s = SHOPS[id] ? plan.shops[id] : plan.plaza[id]; return s && (SHOPS[id] ? [s.lv, +s.wreck, +s.step].join() : [s.at, +s.wreck].join()); };
+const keyOf = (town, plan, id) => { const s = SHOPS[id] ? plan.shops[id] : plan.plaza[id]; return s && (SHOPS[id] ? town._key(id, s) : [s.at, +s.wreck].join()); }; // 店的钥匙问 town 要，两边各拼各的会对不上
 /** 街上摆着的和这份计划一样吗（一样就不用重搭） */
-export const fits = (town, plan) => [...Object.keys(SHOPS), ...Object.keys(PLAZA)].every((id) => town.chunks.get(id)?.key === keyOf(plan, id)) && town.plan.tier === plan.tier && town.plinth.kind === plan.cat.kind && String(town.plinth.n) === String(plan.cat.parts) && town.plan.tower === plan.tower;
+export const fits = (town, plan) => [...Object.keys(SHOPS), ...Object.keys(PLAZA)].every((id) => town.chunks.get(id)?.key === keyOf(town, plan, id)) && town.plan.tier === plan.tier && town.plinth.kind === plan.cat.kind && String(town.plinth.n) === String(plan.cat.parts) && town.plan.tower === plan.tower;
 /** 把一处换成 live 现在该有的样子：备好的直接换上，没备好就当场搭 */
-export function put(x, id) { const { town, live } = x, plan = planOf(live), key = keyOf(plan, id); if (town.pending.get(id)?.key === key) town.commit(id); if (town.chunks.get(id)?.key !== key) town.sync(plan); }
+export function put(x, id) { const { town, live } = x, plan = planOf(live), key = keyOf(town, plan, id); if (town.pending.get(id)?.key === key) town.commit(id); if (town.chunks.get(id)?.key !== key) town.sync(plan); }
 /** 先在后面搭好，遮住那一刻再换 */
 export function prepare(x, item) { const n = advance(clone(x.live), item, x.save()), p = planOf(n), s = SHOPS[item.id] ? p.shops[item.id] : p.plaza[item.id]; return x.town.swap(item.id, SHOPS[item.id] ? s.lv : s.at, SHOPS[item.id] ? { step: s.step } : {}); }
 

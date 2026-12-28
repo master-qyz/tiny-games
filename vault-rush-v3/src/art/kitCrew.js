@@ -15,11 +15,13 @@ export const whistleProp = () => part('whistle', (k) => {
   k.add(cyl(0.05, 0.05, 0.05, 16, 0.008), GOLD, 'brass', { rz: PI / 2 }); k.add(taper(0.046, 0.04, 0.07, 0.044, 0.06, 0.006), GOLD, 'brass', { y: 0.026, z: 0.055 }); k.add(box(0.03, 0.012, 0.02, 0), INK, 'satin', { y: 0.05, z: 0.028, ao: 0 });
   k.add(torus(0.02, 0.006, 5, 10), GOLD, 'brass', { y: 0.03, z: -0.056, ry: PI / 2 }); k.both((q, s) => q.add(tube([[0.01 * s, 0.04, -0.056], [0.08 * s, 0.13, -0.07], [0.13 * s, 0.26, -0.12]], 0.009, 7, 5), RED, 'fabric'));
 }, { cast: false });
-/** 头带 0.62×0.07×0.62：绿底白点，脑后打个结、两条飘带。挂 head，原点在头骨 */
+/** 绿头带 0.66×0.13×0.66：一圈宽布条，左边白点，脑后打个结、两条飘带。原点在带子正中，挂 head；谁的头多大、戴多高看 BAND */
 export const headBand = () => part('band', (k) => {
-  k.add(torus(0.303, 0.036, 6, 26), GREEN, 'fabric', { y: 0.42, z: -0.01, rx: PI / 2 + 0.12, sy: 1.03 }); k.add(sphere(0.045, 8, 6), DARK, 'fabric', { y: 0.45, z: -0.33 });
-  k.both((q, s) => q.add(taper(0.07, 0.2, 0.016, 0.045, 0.014, 0.004), GREEN, 'fabric', { x: 0.06 * s, y: 0.36, z: -0.37, rx: 0.35, rz: 0.4 * s })); for (let i = -2; i <= 2; i++) k.add(cyl(0.017, 0.017, 0.012, 8, 0), CREAM, 'fabric', { x: Math.sin(i * 0.42) * 0.336, y: 0.42 + Math.cos(i * 0.42) * 0.04, z: Math.cos(i * 0.42) * 0.338 - 0.01, rx: PI / 2, ry: i * 0.42, ao: 0 });
+  k.add(lathe([[0.3, -0.064], [0.321, -0.06], [0.33, 0], [0.321, 0.06], [0.3, 0.064]], 26, 0), GREEN, 'fabric', { ao: 0 }); k.add(sphere(0.048, 8, 6), DARK, 'fabric', { z: -0.335 });
+  k.both((q, s) => q.add(taper(0.07, 0.2, 0.016, 0.045, 0.014, 0.004), GREEN, 'fabric', { x: 0.06 * s, y: -0.08, z: -0.365, rx: 0.35, rz: 0.4 * s })); for (let i = -2; i <= 2; i++) k.add(cyl(0.02, 0.02, 0.012, 8, 0), CREAM, 'fabric', { x: Math.sin(i * 0.4) * 0.327, z: Math.cos(i * 0.4) * 0.327, rx: PI / 2, ry: i * 0.4, ao: 0 });
 }, { cast: false });
+/** 头带戴在头骨上面多高、三个方向放大多少：正好盖住各人自己那条红的；小浣熊的压在礼帽檐底下 */
+export const BAND = { rabbit: [0.415, 1, 1, 1], bear: [0.395, 1, 1.15, 0.93], raccoon: [0.375, 0.99, 0.85, 1], hacker: [0.41, 1.02, 1, 1.05] };
 
 /** 哨声：贴地的三道白圈，单位半径 1，放大就是传多远。一次绘制，不投影子；透明度由插件写 material.opacity */
 export function waveRing() {

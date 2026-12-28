@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { SFX, SFX_NAMES, BLOCKS, renderSfx } from '../src/audio/sfx.js';
 import { LOOP_NAMES, LOOP_BLOCKS, renderLoop } from '../src/audio/loops.js';
 import { TRACK_NAMES, compile, samplesOf } from '../src/audio/music.js';
+import { TRACKS } from '../src/audio/tracks.js';
 import { rawSample } from '../src/audio/synth.js';
 import { peakOf } from '../src/audio/dsp.js';
 import { makeRng } from '../src/core/util.js';
@@ -34,4 +35,5 @@ test('循环健康且首尾相接', () => {
     assert.ok(Math.abs(x[0] - x[x.length - 1]) < 5 * Math.sqrt(d / x.length) + 1e-4, n + ' 接缝有跳变');
   }
 });
+test('每首都写了速度和摇摆：少一样，放到第一格就报错，整个画面停住', () => { for (const t of TRACK_NAMES) { const T = TRACKS[t], [unit, r] = T.swing || []; assert.ok(T.bpm, t + ' 没写 bpm'); assert.ok((unit === 8 || unit === 16) && r >= 0.5 && r < 0.75, t + ' 的 swing 不对'); } });
 test('乐谱可编译，用到的采样健康', () => { for (const t of TRACK_NAMES) { compile(t); for (const [n, k] of samplesOf(t)) healthy(rawSample(n, k), `${t} ${n}:${k}`); } });
