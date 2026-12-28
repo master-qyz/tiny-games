@@ -50,3 +50,9 @@ export function cards(save) {
 }
 /** 一站打完：得手就往下数，到头或失手就散，临时道具清空。只有 settle 叫；点“回家”的也走这里（ok 给 false） */
 export const done = (save, ok) => { const c = save.chain; if (c) { if (ok && c.n < CHAIN.max) { c.n++; c.step = 'pick'; } else save.chain = null; } };
+/** 两站之间在路边修车：伤的补回几成。dent 是上一站到家时车还剩几成 → 下一站起步几成。run.js 里算 armor0 用同一条 */
+export const mend = (dent = 1) => Math.min(1, dent + (1 - dent) * CHAIN.repair);
+/** 这一串已经打完的 k 家各进了钱包多少，最早的在前。中途退出的那一家没记进 stat.pay，最后一格另给 */
+export const tills = (save, k, quit = null) => { const p = save.stat.pay.map((r) => r[3]); return quit === null ? p.slice(-k) : [...(k > 1 ? p.slice(1 - k) : []), quit]; };
+/** 点了“回老街”：散伙，临时道具清空。返回这一晚打成了几家 */
+export const goHome = (save) => { const n = save.chain ? save.chain.n - 1 : 1; done(save, false); return n; };

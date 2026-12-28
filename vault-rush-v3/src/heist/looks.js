@@ -1,6 +1,7 @@
 // 六家银行的光影设计：时间与撤离路线衔接（傍晚 / 落日 / 夜 / 黎明 / 雨 / 落日）。
 // 坐标一律用格子（cx, cz，可带小数）；长度用米。light.js 把这些画成一张"灯光图"，由主光投到整个场景上。
 import * as THREE from 'three';
+import { FLOOR4, LOOK4, NIGHT_COLOR } from '../data/specialLook.js';
 
 const _a = new THREE.Color(), _b = new THREE.Color();
 export const mix = (a, b, t) => '#' + _a.set(a).lerp(_b.set(b), t).getHexString();
@@ -86,8 +87,14 @@ export function darkLook(L) {
     look: { ...L.look, exposure: 1.06, contrast: 1.1, saturation: 0.98, warmth: 0, shadow: '#142a52', shadowAmt: 0.3, vignette: 0.42, vignetteColor: '#05070e', ao: { color: '#070b14' } } };
 }
 
+/** 这一单用哪套光：特殊地点有自己的一套（data/specialLook.js），写着 'NIGHT' 的地方换成今晚的颜色；银行照 skin */
+export function lookOf(run) {
+  const L = LOOK4[run.place.id]; if (!L) return LOOKS[run.skin];
+  const c = NIGHT_COLOR[run.sp?.night] || NIGHT_COLOR.nor, v = (x) => (x === 'NIGHT' ? c : x); return { ...L, tube: v(L.tube), lamp: L.lamp.map((l) => l.map(v)) };
+}
 /** 地面配方：各家的砖、金库钢板、地毯、院子。返回 { 类型: { tile:[铺法, 颜色×5], …材质参数 } } */
-export function floorLook(id, pal) {
+export function floorLook(id, pal, place = '') {
+  const own = FLOOR4[place]; // 特殊地点自己的大厅和院子
   const steel = (t) => ['plate', [mix('#93a8a4', pal.wall, t), mix('#74888a', pal.wall, t * 1.2), '#dfe8e4', '#c8b27c', '#23282a']];
   const lob = [
     { tile: ['terrazzo', ['#f6e0ae', '#eac98a', '#46a897', '#e4754e', '#c48e3c']], strength: 0.32, band: pal.wall },
@@ -97,6 +104,7 @@ export function floorLook(id, pal) {
     { tile: ['parquet', ['#d28d48', '#b26a30', '#f0c07c', '#8f5526', '#5a3016']], strength: 0.15, band: '#4a2412' },
     { tile: ['cabochon', ['#f3e2c2', '#e4b096', '#fff8ec', '#b8261a', '#d0962f']], strength: 0.28, band: '#5a1614' },
   ][id];
-  const yard = [['#7c7a74', '#706f6e', '#a69c8a'], ['#6e7c80', '#637076', '#98a3a2'], ['#646e74', '#586267', '#919a9c'], ['#7a7880', '#6e6d78', '#a39d98'], ['#66777e', '#5a6b74', '#8f9c9e'], ['#7c7672', '#706a67', '#a6998e']][id];
-  return { '.': { rough: 1, metal: 0, warp: 0.5, blur: 1.5, ...lob }, ':': { tile: steel(0.16), rough: 1, metal: 0.55, strength: 0.2, warp: 0.35, blur: 2.4 }, ';': { tile: ['carpet', [mix(pal.wall, '#5a1f22', 0.35), mix(pal.trim, '#5a1f22', 0.25)]], rough: 1, metal: 0, strength: 0 }, ',': { tile: ['asphalt', yard], rough: 1, metal: 0, strength: id === 4 ? 0.34 : id === 2 ? 0.42 : 0, wet: id === 4 ? 1 : id === 2 ? 0.7 : 0, warp: 0.6, blur: 1.2 } };
+  if (own) Object.assign(lob, own.lob);
+  const yard = own?.yard || [['#7c7a74', '#706f6e', '#a69c8a'], ['#6e7c80', '#637076', '#98a3a2'], ['#646e74', '#586267', '#919a9c'], ['#7a7880', '#6e6d78', '#a39d98'], ['#66777e', '#5a6b74', '#8f9c9e'], ['#7c7672', '#706a67', '#a6998e']][id];
+  return { '.': { rough: 1, metal: 0, warp: 0.5, blur: 1.5, ...lob }, ':': { tile: steel(0.16), rough: 1, metal: 0.55, strength: 0.2, warp: 0.35, blur: 2.4 }, ';': { tile: ['carpet', [mix(pal.wall, '#5a1f22', 0.35), mix(pal.trim, '#5a1f22', 0.25)]], rough: 1, metal: 0, strength: 0 }, ',': { tile: ['asphalt', yard], rough: 1, metal: 0, strength: (own ? own.wet : id === 4) ? 0.34 : id === 2 && !own ? 0.42 : 0, wet: own ? own.wet : id === 4 ? 1 : id === 2 ? 0.7 : 0, warp: 0.6, blur: 1.2 } };
 }

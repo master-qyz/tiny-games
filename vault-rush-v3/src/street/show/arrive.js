@@ -94,24 +94,24 @@ export function tierUp(n, { pri = 80 } = {}) {
   };
 }
 /** 收场：镜头退回总览，新来的人各就各位。到这里街上和真存档一模一样 */
-export function tidy({ pri = 99 } = {}) {
+export function tidy({ pri = 99, both = false } = {}) {
   let left = null;
   return {
     id: 'tidy', pri, secs: .7, items: [],
-    async run(x) { x.cam?.to('over', .6); left = x.folk.cast(x.save(), { live: true }); for (;;) { const q = left.next(); if (q.done) break; await x.wait(0); } left = null; await x.at(.6); },
-    settle(x) { Object.assign(x.live, clone(x.save())); if (left || x.skipped) { for (const _ of x.folk.cast(x.save(), { live: false })) void _; left = null; } const plan = planOf(x.save()); if (!fits(x.town, plan)) x.town.sync(plan); if (x.light && x.light.tier !== plan.tier) x.light.enter(plan.tier); x.light?.focus?.(null); if (!x.cam?.over) x.cam?.to('over', 0); x.folk.focus(0, 0, true); x.ui?.done?.(); },
+    async run(x) { x.cam?.to('over', .6); left = x.folk.cast(x.save(), { live: true, both }); for (;;) { const q = left.next(); if (q.done) break; await x.wait(0); } left = null; await x.at(.6); },
+    settle(x) { Object.assign(x.live, clone(x.save())); if (left || x.skipped) { for (const _ of x.folk.cast(x.save(), { live: false, both })) void _; left = null; } const plan = planOf(x.save()); if (!fits(x.town, plan)) x.town.sync(plan); x.town.corner?.({ both }); if (x.light && x.light.tier !== plan.tier) x.light.enter(plan.tier); x.light?.focus?.(null); if (!x.cam?.over) x.cam?.to('over', 0); x.folk.focus(0, 0, true); x.ui?.done?.(); },
   };
 }
 
 /**
  * 把上一单带回来的排成一串。home 是 game/street.js 的 homecoming(d, snap)；more 是别的包那几段（SHOWS：install 装真货、news 头版、reacts 街坊反应…，各是一个造演出的函数，收 home）
- * 先后：停车 → 揭幕（最多单独演两场，再多合成一个大景）→ 投一袋 → 纸箱猫 → 反应 → 头版 → 老物件归位 → 装真货 → 拼装 → 换档 → 收场
+ * 先后：停车 →（小票）→ 头版 → 揭幕（最多单独演两场，再多合成一个大景）→ 投一袋 → 纸箱猫 → 反应 → 老物件归位 → 装真货 → 拼装 → 换档 → 收场。第一单、拍新店的那期头版要等揭完幕，排在反应后面（show/news.js 自己定 pri）
  */
 export function playlist(home, more = {}) {
   const U = home.unveils || [], out = [arrive(home)], relic = home.relic?.id, late = relic ? U.filter((u) => u.id === RELICS[relic].home || u.id === relic) : [], now = U.filter((u) => !late.includes(u)), solo = now.slice(0, STREET.unveilSolo), rest = now.slice(STREET.unveilSolo); // 靠这件老物件升三级的那家，要等它到家再揭
   solo.forEach((u, i) => out.push(home.first && u.id === 'noodle' ? lightUp(u) : unveil(u, { pri: 10 + i / 10 }))); if (rest.length === 1) out.push(unveil(rest[0], { pri: 11 })); else if (rest.length) out.push(unveilAll(rest, { pri: 12 }));
   if (home.first) out.push(gift(home, { pri: 20 })); if (home.box) out.push(boxCat({ pri: 21 })); if (home.reacts?.length) out.push(at(more.reacts, home, 30)); if (home.news) out.push(at(more.news, home, 40)); if (relic) out.push(bringHome(relic, { pri: 50 })); late.forEach((u, i) => out.push(unveil(u, { pri: 51 + i / 10 })));
-  if (home.part || home.fake) out.push(at(more.install, home, 60)); if (home.kit) out.push(combine(home.kit, { pri: 70, items: [{ k: 'set', id: home.kit }] })); if (home.tierUp) out.push(tierUp(home.tierUp)); out.push(tidy()); return out.filter(Boolean);
+  if (home.part || home.fake) out.push(at(more.install, home, 60)); if (home.kit) out.push(combine(home.kit, { pri: 70, items: [{ k: 'set', id: home.kit }] })); if (home.tierUp) out.push(tierUp(home.tierUp)); out.push(tidy({ both: !!home.tierUp })); return out.filter(Boolean);
 }
 const at = (make, home, pri) => { const s = typeof make === 'function' ? make(home) : make; if (s) s.pri ??= pri; return s || null; };
 export { advance };

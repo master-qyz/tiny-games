@@ -33,7 +33,7 @@ if (isMain(import.meta.url)) {
   const a = cli(), names = (a._[0] || 'casino').split(','), list = await stories(names); if (!list.length) { console.log('没有这个剧本：' + names.join(',')); process.exit(2); }
   const view = SCREENS[a.view] || { w: 1280, h: 800 }, render = !!a.shots; let bad = 0; const g = await launch({ params: `debug&fresh&q=${render ? 'high' : 'low'}&noloop${render ? '' : '&norender'}`, w: view.w, h: view.h, scale: render ? view.scale || 1 : 1, touch: !!view.touch, lang: a.lang || 'zh' });
   try {
-    await loadBots(g.page, ['casino']);
+    await loadBots(g.page, ['casino', 'mansion']);
     for (const s of list) {
       const c = context(g, a), n0 = g.errors.length, t0 = Date.now(); try { await s.run(c); } catch (e) { c.ok(false, '剧本中断：' + String(e.stack || e).slice(0, 500)); } const err = [...new Set(g.errors.slice(n0))]; if (err.length) c.ok(false, '页面报错：' + err.slice(0, 3).join(' | ').slice(0, 900));
       const fail = c.notes.filter((x) => x.startsWith('没过')); if (fail.length) bad++; console.log(`${fail.length ? '没过' : '过'}  ${s.id}  ${((Date.now() - t0) / 1000).toFixed(0)} 秒`); for (const x of a.v ? c.notes : fail) console.log('    ' + x); if (s.sum) console.log('    ' + s.sum(c));

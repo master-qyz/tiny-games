@@ -12,7 +12,7 @@ const H = Math.PI / 2;
  */
 export const SHOP_AT = {
   garage:  { at: [-9, 6.35, H],  w: 8.2, h: 5.2, deep: 6.2, who: 'rabbit', door: [-7.6, 4.6],   step: [-8.35, 3.75, H], foot: [2.6, .9, -.5],    sign: L('快搬公司', 'QUICK MOVERS'), note: null }, // 开局就开着
-  noodle:  { at: [-.64, -8, 0],  w: 4.8, h: 5.7, deep: 5.6, who: 'wang',   door: [-.64, -7.2],  step: [1.35, -7.4, 0],  foot: [-1.3, .8, -.5],   sign: L('面馆', 'NOODLES'),          note: L('面煮好了就回来。', "Back when the soup's ready.") },
+  noodle:  { at: [-.64, -8, 0],  w: 4.8, h: 5.7, deep: 5.6, who: 'wang',   door: [-1.52, -7.2],  step: [1.35, -7.4, 0],  foot: [-1.3, .8, -.5],   sign: L('面馆', 'NOODLES'),          note: L('面煮好了就回来。', "Back when the soup's ready.") },
   tea:     { at: [-5.9, -8, 0],  w: 5.6, h: 7.6, deep: 5.6, who: 'bard',   door: [-5.85, -7.2], step: [-5.15, -7.05, 0], foot: [2.5, 2.1, 1.3],    sign: L('茶馆', 'TEAHOUSE'),         note: L('且听下回。', 'To be continued.') },
   grocer:  { at: [-9, 0, H],     w: 4.4, h: 6.9, deep: 5.6, who: 'chen',   door: [-7.5, 1.15],  step: [-8.4, -1, 0],    foot: [0, 6.9, -1.2],    sign: L('百宝杂货', 'ODDS & ENDS'),  note: L('去找眼镜了。', 'Out looking for my glasses.') },
   barber:  { at: [3.62, -8, 0],  w: 3.6, h: 7.7, deep: 5.6, who: 'qiang',  door: [3.3, -7.3],   step: [4.9, -7.4, 0],   foot: [.5, 0, -1.2],     sign: L('阿强理发', "AH QIANG'S"),   note: L('剪到一半，抱歉。', 'Sorry, mid-haircut.') },
@@ -93,7 +93,7 @@ export const GATE = [2.9, 10.3, 0], TOWER = { at: [-39, -62, .6], y: .4 };
 /** 固定岗位站哪。谁、什么时候上岗在 data/cast.js；店主站 SHOP_AT.door，坐着的坐 FIXED 那张桌，跟着摆设走的按 SPOTS 现算 */
 export const POSTS = {
   hero: [[-3.1, 4.75]],                                   // 你：车门边
-  bean: [[3.9, 1.9]],                                     // 小豆：石阶上（算在猫座里面）
+  bean: [[3.99, 2.02]],                                   // 小豆：石阶上（算在猫座里面）；坐在边沿上，靴子垂在台阶外头
   guide: [[.2, 1.95]],                                    // 小苏平时站的地方
   sales: [[8.75, -7.15]], clerk: [[-7.15, 1.6]],           // 阿琳在画廊门口；老白在杂货铺门口
   gatekeeper: [[10.6, 10.1]],                             // 老秦当了门卫以后

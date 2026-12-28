@@ -12,7 +12,8 @@ const DEAF = new Set(['gone', 'sleep', 'nap', 'enter', 'stun', 'pin']);
 
 export default class Wax extends Relic {
   constructor(S) { super(S); this.shape = SHAPE_B.wax; this.sound = ['rl_ahem', 3.6]; this.hugs = []; this.fooled = new WeakSet(); this.seenBy = new WeakSet(); this.look = []; this.n = 0; this.hatV = 0; this.hatY = 0; this.shakeT = 0; }
-  dress() { this.mesh.geometry = relicPart('wax', 'body'); const at = PART_AT.wax; this.head = this.part(relicPart('wax', 'head')); this.head.position.set(...at.head); this.hat = this.part(relicPart('wax', 'hat')); this.hat.position.set(...at.hat); this.pack = packed(this.S, this.body); }
+  dress() { this.mesh.geometry = relicPart('wax', 'body'); const at = PART_AT.wax; this.head = this.part(relicPart('wax', 'head')); this.head.position.set(...at.head); this.hat = this.part(relicPart('wax', 'hat')); this.hat.position.set(...at.hat); }
+  hud() { super.hud(); this.pack = packed(this.S, this.body); }
   worn(on) {
     this.body.position.y = on ? HOLD_Y : 0; const S = this.S; if (!on) { this.seenBy = new WeakSet(); return; } for (const g of S.guards.list) if (g.lure?.who === this) g.lure = null; // 换了地方立着，巡逻的又会再瞪一次
     if (!S.state.d.seen['rl.wax']) this.tipT = TIP;

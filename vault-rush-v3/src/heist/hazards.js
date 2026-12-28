@@ -1,10 +1,10 @@
-// 机关：摄像头扇形光锥、激光、闸门钻机、警报灯光；没有道具插件时的那颗闪光弹
+// 机关：摄像头扇形光锥、激光、警报灯光；没有道具插件时的那颗闪光弹
 import * as THREE from 'three';
-import { clamp, damp, wrapAngle } from '../core/util.js';
-import { securityCam, laserPost, drillRig, flashbang } from '../art/props.js';
+import { damp, wrapAngle } from '../core/util.js';
+import { securityCam, laserPost, flashbang } from '../art/props.js';
 import { HAZARD, TIME } from '../data/tune/heist.js';
 import { KIT } from '../data/tune/kit.js';
-import { L, secs } from '../i18n.js';
+import { L } from '../i18n.js';
 
 const _a = new THREE.Vector3();
 const DIR = { N: Math.PI, E: Math.PI / 2, S: 0, W: -Math.PI / 2 };
@@ -39,7 +39,7 @@ function cast(grid, x, z, dx, dz, max) {
 export class Hazards {
   constructor(S) {
     this.S = S; this.cams = []; this.lasers = []; this.seen = 0; this.on = true; this.flashes = (S.run.kit?.tool ?? 'flash') === 'flash' ? S.run.stats.flashN ?? KIT.flash.n : 0; this.bangs = [];
-    this._cams(); this._lasers(); this._gates();
+    this._cams(); this._lasers();
   }
   /** 总闸：停电、关灯展厅时摄像头和激光全灭 */
   power(on) { this.on = !!on; }
@@ -103,32 +103,6 @@ export class Hazards {
       if (Math.abs(al) < l.len / 2 && ac < 0.34) { l.cd = 1.4; S.audio.play('laser'); S.engine.shake(0.4); S.hud?.hurt(); S.fx.emit('spark', _a.set(P.pos.x, 0.8, P.pos.z), 14, { speed: 3.5, up: 3 }); S.noise(HAZARD.laser, L('触发激光', 'Tripped a laser'), P.pos, 'laser'); }
     }
   }
-  // ---------------------------------------------------------------- 闸门
-  _gates() {
-    const S = this.S;
-    for (const gt of S.level.gates) {
-      gt.rig = drillRig(); gt.rig.visible = false; S.scene.add(gt.rig);
-      S.interact.add({
-        x: gt.x, z: gt.z, y: 2.7, r: 2.3, kind: 'gate', mode: 'tap', ic: 'drill', touch: L('架钻机', 'Drill'), near: (px, pz) => Math.hypot(Math.max(0, Math.abs(px - gt.x) - 1.4), pz - gt.z),
-        ready: (t) => { if (gt.state !== 'shut') { t.gone = true; return 0; } if (S.player.held?.drive) return 0; t.verb = L('架设热熔钻机', 'Set up the thermal drill'); const n = secs(this._drill().toFixed(1)); t.sub = L(`${n}熔开，不用守着`, `Burns through in ${n}. No need to wait`); t.val = 0; return 1; },
-        down: () => { gt.state = 'drill'; gt.t = 0; const s = Math.sign(S.player.pos.z - gt.z) || -1; gt.side = s; gt.rig.visible = true; gt.rig.position.set(gt.x, 0, gt.z + s * 0.75); gt.rig.rotation.y = s > 0 ? Math.PI : 0; S.player.act('grab', 0.3); S.audio.play('drill'); S.floatP(L('钻机启动，去干点别的', "Drill's running. Go do something else"), 'good', 0.95); },
-      });
-    }
-  }
-  /** 熔开一扇要几秒 */
-  _drill() { return this.S.run.stats.drillTime / this.S.mult.get('act'); }
-  _updGates(dt) {
-    const S = this.S; let lvl = 0;
-    for (const g of S.level.gates) {
-      if (g.state === 'drill') {
-        g.t += dt / this._drill(); const k = Math.min(1, g.t); for (const l of g.leaves) l.userData.burn?.(k); g.rig.userData.spin?.(dt, true); g.rig.position.y = Math.abs(Math.sin(S.t * 44)) * 0.012;
-        lvl = Math.max(lvl, clamp(1 - Math.hypot(S.player.pos.x - g.x, S.player.pos.z - g.z) / 26, 0.12, 0.75));
-        if ((g.sp = (g.sp || 0) - dt) <= 0) { g.sp = 0.07; S.fx.emit('spark', _a.set(g.x + (Math.random() - 0.5) * 0.2, 0.85, g.z + g.side * 0.2), 3, { speed: 3, up: 2.4 }); if (Math.random() < 0.3) S.fx.emit('smoke', _a, 1, { size: 0.3, up: 0.8 }); } // 粒子
-        if (k >= 1) { g.state = 'open'; g.solid.on = false; S.refreshPaths(); g.rig.visible = false; S.audio.play('doorbang'); S.audio.play('stepdone'); S.engine.shake(0.4); S.fx.emit('spark', _a.set(g.x, 1, g.z), 40, { speed: 5, up: 4 }); S.fx.emit('smoke', _a, 8, { size: 0.6 }); S.light.burst(g.x, g.z, g.side, 3.4, 6, 0.75, '#ffb060'); S.hud?.toastGood(L('闸门熔开了！', "Gate's open!")); S.bus.emit('door:open', { id: 'gate', room: null, how: 'drill' }); }
-      } else if (g.state === 'open' && g.open < 1) { g.open = Math.min(1, g.open + dt * 1.8); for (const l of g.leaves) l.userData.open(1 - (1 - g.open) ** 3); }
-    }
-    S.audio.loop('drill', lvl);
-  }
   // ---------------------------------------------------------------- 闪光弹：道具键没有插件接的时候才用。mods/kit/flash.js 有了，这里自动让位
   tool() {
     const S = this.S, P = S.player; if (this.flashes <= 0 || this.bangs.length || S.mods.list.some((m) => m.id === 'kit/flash')) return; S.bus.emit('tool', 'flash'); this.flashes--; P.act('throw', 0.25); S.audio.play('throw', { rate: 1.3 });
@@ -149,5 +123,5 @@ export class Hazards {
     const near = !S.alarm && S.time < 10 ? 0.5 + 0.5 * Math.sin(S.t * 9) : 0;
     for (const e of S.level.entries) e.lamp.emissiveIntensity = on ? 1.4 + 1.6 * (0.5 + 0.5 * Math.sin(S.t * 10 + e.x)) : 0.15 + near * 2;
   }
-  update(dt) { this._updCams(dt); this._updLasers(dt); this._updGates(dt); this._updBang(dt); this._updLights(dt); }
+  update(dt) { this._updCams(dt); this._updLasers(dt); this._updBang(dt); this._updLights(dt); }
 }

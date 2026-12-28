@@ -5,6 +5,9 @@ import * as THREE from 'three';
 import { clamp, smooth } from '../core/util.js';
 import * as K from './kit.js';
 import { V, PI, INK, CREAM, PAPER, RED, GOLD, STEEL, STEEL2, BRASS, KRAFT, piece, styleOf, pick, box, taper, pad, cyl, ring, sphere, extrude, torus, tube, capsule, quad, rrect, lathe, hexa, monitor, keyboard, cup, bun, paper, bankLamp, phone, stamps, bell, penSet, abacus, adder, luckyCat, bookPile, cactus, photo, nameplate, tuft, bush, blooms, bills } from './furnKit.js';
+import { geoOf, into } from './gpt/index.js';
+import { recolor } from './kitGpt.js';
+import { soften } from './soften.js';
 
 /** 柜台上的现金抽屉盘 0.98×0.5。原点 = 台面中心（y=0 是台面）。slots: 8 个 Vector3，先下层后上层，取货从末尾往前拿 */
 export function tillTray() {
@@ -199,7 +202,9 @@ export const planter = (o = {}) => { const S = styleOf(o), v = pick(o, 3); retur
 }, o); };
 /** 大厅立柱 0.9×0.9×2.2：柱头平截，顶上嵌一圈铜 */
 export const pillar = (o = {}) => { const S = styleOf(o); return piece('pillar' + S.key, (k, L) => {
-  const C = [['#fff0d2', 'gloss'], ['#f4f2e4', 'gloss'], ['#5a2026', 'gloss'], ['#f0e4cc', 'gloss'], ['#efe2c2', 'gloss'], ['#dfe3e0', 'gloss']][S.key], P = S.panel[1] === 'velvet' ? S.body : S.panel; k.add(box(0.9, 0.16, 0.9, 0.02), ...S.kick, { y: 0.08 }); k.add(box(0.82, 0.12, 0.82, 0.02), ...P, { y: 0.21 }); k.add(lathe([[0.3, 0], [0.38, 0.02], [0.4, 0.06], [0.37, 0.1], [0.32, 0.12]], 20, 0, { smooth: true }), ...S.line, { y: 0.27 });
+  const C = [['#fff0d2', 'gloss'], ['#f4f2e4', 'gloss'], ['#5a2026', 'gloss'], ['#f0e4cc', 'gloss'], ['#efe2c2', 'gloss'], ['#dfe3e0', 'gloss']][S.key], P = S.panel[1] === 'velvet' ? S.body : S.panel, raw = geoOf('bank_pillar');
+  if (raw) return void into(k, null, { geo: recolor(L > 1 ? soften(raw, { tol: 0.004, crease: 40 }) : raw, [['#37584a', ...P], ['#385b4b', ...P], ['#ffdaaa', ...C], ...['#d48c1f', '#e3931a', '#dc9323', '#fcb224'].map((q) => [q, ...S.line])]) }); // 定稿：柱身、底座、镶条换成这家银行的颜色
+  k.add(box(0.9, 0.16, 0.9, 0.02), ...S.kick, { y: 0.08 }); k.add(box(0.82, 0.12, 0.82, 0.02), ...P, { y: 0.21 }); k.add(lathe([[0.3, 0], [0.38, 0.02], [0.4, 0.06], [0.37, 0.1], [0.32, 0.12]], 20, 0, { smooth: true }), ...S.line, { y: 0.27 });
   k.add(cyl(0.31, 0.285, 1.42, [12, 16, 28][L], 0), ...C, { y: 1.08 }); const n = [0, 0, 14][L]; for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2; k.add(capsule(0.026, 1.16, 1, 5), ...C, { x: Math.sin(a) * 0.294, y: 1.08, z: Math.cos(a) * 0.294, k: 1.05 }); }
   k.add(ring(0.33, 0.27, 0.05, 20, 0.008), ...S.line, { y: 1.76 }); k.add(cyl(0.3, 0.42, 0.18, [8, 12, 20][L], 0), ...P, { y: 1.88 }); k.add(box(0.86, 0.1, 0.86, 0.02), ...C, { y: 2.02 }); k.add(box(0.9, 0.09, 0.9, 0.025), ...S.line, { y: 2.1 }); k.add(box(0.8, 0.06, 0.8, 0.012), ...C, { y: 2.15 }); k.add(ring(0.3, 0.26, 0.02, 20, 0), ...S.line, { y: 2.182, ao: 0 }); k.add(cyl(0.2, 0.2, 0.02, 8, 0), ...P, { y: 2.182, ao: 0 });
 }, o); };

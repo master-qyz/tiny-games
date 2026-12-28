@@ -4,6 +4,7 @@
 import { L, plural } from '../i18n.js';
 import { COLS, ITEMS, CREW, SCHOOLS, TEXT } from '../data/kit.js';
 import { placeOf } from '../data/places.js';
+import { SAY } from '../data/special.js';
 import { ready } from '../data/ready.js';
 import { KIT, MATE, ROAD } from '../data/tune.js';
 import { shopLv } from './progress.js';
@@ -64,7 +65,8 @@ export const kitName = (save, i = save.kit.cur) => save.kit.sets[i]?.name || aut
 const anyOf = (kit, ids) => ids.split(' ').some((id) => kit.items.includes(id) || kit.crew.includes(id) || kit.seat === id);
 /** 缺什么，最多两句 [[中,英]…]，只说缺，不替玩家选。card = 选中的那张（接了委托要带 take:true），没选就不给 */
 export function advice(save, kit, card = null) {
-  const out = [], say = (zh, en) => out.push([zh, en]), has = (ids) => anyOf(kit, ids), job = card?.take ? card.bounty : null, list = card?.kind === 'bank' || !card?.kind ? card?.manifest : null, see = card ? placeOf(card.place).features : [];
+  const out = [], say = (zh, en) => out.push([zh, en]), has = (ids) => anyOf(kit, ids), job = card?.take ? card.bounty : null, list = card?.kind === 'bank' || !card?.kind ? card?.manifest : null, at = card ? placeOf(card.place) : null, see = at?.features || [];
+  for (const id of kit.items) if (at?.idle?.includes(id)) say(`${TEXT[id].name}：${SAY.useless[0]}`, `${TEXT[id].name}: ${SAY.useless[1].toLowerCase()}`);
   if ((see.includes('camera') || see.includes('patrol')) && !has('uniform cape whistle dyna tramp')) say('这家有人巡逻，你没带对付的东西', 'Guards walk this one. You packed nothing for them.');
   if (list === 'box' && !has('hammer steth raccoon')) say('今晚全是箱子，只能一个个撬', 'It\'s box night, and all you\'ve got is lockpicks.');
   if (list === 'big' && has('roadster')) say('大件多，小跑车一样也放不下', 'Big stuff tonight, and the Roadster fits none of it.');
@@ -72,7 +74,7 @@ export function advice(save, kit, card = null) {
   if (job === 'twotrips' && !has('tray trailer jack')) say('只跑两趟，一趟得多抱点', 'Two trips only. Better carry a lot.');
   if (job === 'silent' && has('hammer dyna')) say('说好不出大响，你带着这个？', 'A quiet job, with that?');
   if (job === 'encore' && !has('ticker cape hoodie whistle')) say('铃响还要再装一趟，保安不会等你', 'One more trip after the bell. The guards won\'t wait.');
-  const n = cells(save) - used(kit), own = owned(save); if (n > 0 && [...own.items, ...own.crew].some((id) => { const r = canAdd(save, kit, id); return r.ok && !r.drop.length; })) say(`口袋还空着 ${n} 格`, `${plural(n, 'pocket')} still empty`); // 没有东西可放的时候不提
+  const n = cells(save) - used(kit), own = owned(save); if (n > 0 && [...own.items, ...own.crew].some((id) => { const r = canAdd(save, kit, id); return r.ok && !r.drop.length; })) say(`道具格还空着 ${n} 格`, `${plural(n, 'gadget slot')} still empty`); // 没有东西可放的时候不提
   return out.slice(0, 2);
 }
 

@@ -73,7 +73,7 @@ export class Heavy {
     return I.add({
       get x() { return p.x; }, get z() { return p.z; }, y: 2.0, r: p.r + 0.93, kind: 'heavy', mode: 'tap', ic: 'push', touch: L('推车', 'Push'), p,
       ready: (t) => {
-        if (p.loaded) { t.gone = true; return 0; } if (p.held) return 0; const v = this.worth(p); if (P().held) return I.busy(t, v); t.busy = false; t.val = v; t.verb = L(`推走${D.name}`, `Push the ${lower(D.name)}`);
+        if (p.loaded) { t.gone = true; return 0; } if (p.held || S.t - (P().freeT ?? -9) < FEEL.mash) return 0; /* 连按挣脱保安的最后一下，别顺手把脚边的大件又推上 */ const v = this.worth(p); if (P().held) return I.busy(t, v); t.busy = false; t.val = v; t.verb = L(`推走${D.name}`, `Push the ${lower(D.name)}`);
         if (!st.hasJack || !st.bigOK) { t.verb = L('太重了', 'Too heavy'); t.sub = L('光靠两只手推不动', "Two paws won't move it"); return 2; }
         t.sub = st.noBig && !p.free ? L('这车放不下这么大的', "It won't fit in this car") : n > 1 ? L(`占 ${n} 格 · 提前刹车`, `Takes ${n} · Brake early`) : L('惯性大，提前刹车', 'It has momentum. Brake early'); return 1;
       },

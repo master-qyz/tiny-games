@@ -27,7 +27,7 @@ export default class RoadTrailer {
     const fill = (geo, mat, N, x0, cols, dx, dy) => { if (!N) return; const m = new THREE.InstancedMesh(geo, mat, N); m.receiveShadow = true; for (let i = 0; i < N; i++) { const c = i % cols, r = Math.floor(i / cols) % row, l = Math.floor(i / cols / row); m.setMatrixAt(i, M.makeRotationY(Math.sin(i * 3.7) * 0.12).setPosition(x0 + dx * (c + 0.5), 0.02 + l * dy, zb + 0.24 * (r + 0.5))); } add(m); this.im.push([m, N]); };
     fill(cashGeo, cashMat, cash, -size.x / 2, gold ? 3 : 4, 0.4, 0.125); fill(goldGeo, goldMat, gold, 0.42, 1, 0.3, 0.14);
   }
-  start() { this.E.audio.play('hook', { vol: 0.6 }); }
+  start() { this.E.audio.play('hitch', { vol: 0.8 }); }
   update(dt) {
     const E = this.E; if (!this.tow) return; this.t += dt; this.tow.update(dt); if (this.tow.on) for (const [m, n] of this.im) m.count = E.remain > 0.02 ? Math.max(1, Math.round(n * E.remain)) : 0;
   }
@@ -37,7 +37,7 @@ export default class RoadTrailer {
     const E = this.E, van = E.van, t = this.tow; if (!t?.on || this.saved) return false; this.saved = true; const lost = Math.min(this.worth, Math.max(0, E.gross - E.run.lost)), cop = this._behind(t.s), at = [t.s, t.x];
     t.drop(van.v * 0.5, cop ? clamp((cop.x - t.x) * 3, -6, 6) : -Math.sign(t.x || 1) * 2); E.run.lost += lost; van.hp = van.maxHp * K.save; van.inv = K.inv; van.flat = 0; van.v = Math.max(van.v, 16); if (kind === 'box') { van.v = Math.max(van.v, van.top0 * 0.8); for (const p of E.police.list) if (p.mode !== 'wreck' && Math.abs(p.s - van.s) < 9) p.vx += Math.sign(p.x - van.x || 1) * 7; }
     if (cop) E.police._damage(cop, K.dmg, Math.sign(cop.x - van.x) || 1, L('拖斗砸中', 'Trailer Delivered')); van.setRemain(E.remain); E.hud.lose();
-    E.audio.play('cablecut'); E.audio.play('crash', { vol: 0.8, rate: 0.85 }); E.fx.emit('dust', at[0], at[1], 0.8, 16, { drag: 0.5, speed: 6, color: '#c99a5c' }); E.fx.emit('cash', at[0], at[1], 1.2, 26, { drag: 0.6, speed: 7, up: 6, life: 2.4 }); E.debris(at[0], at[1], 0.8, 3, van.v * 0.5);
+    E.audio.play('trailergo'); E.fx.emit('dust', at[0], at[1], 0.8, 16, { drag: 0.5, speed: 6, color: '#c99a5c' }); E.fx.emit('cash', at[0], at[1], 1.2, 26, { drag: 0.6, speed: 7, up: 6, life: 2.4 }); E.debris(at[0], at[1], 0.8, 3, van.v * 0.5);
     E.slow(0.3, K.slow); E.engine.shake(0.7); E.cam.punch(5); E.floatVan(lost ? L(`拖斗替你挡了 -${money(lost)}`, `The trailer took it −${money(lost)}`) : L('拖斗替你挡了！', 'The trailer took it!'), 'gold', 1.35); return true;
   }
   dispose() { this.tow?.dispose(); for (const [m] of this.im || []) m.dispose(); }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { L } from '../../i18n.js';
 import { toyMat } from '../materials.js';
 import { cachedGeo } from '../kit.js';
+import { RIG, jawTurn, tigerParts } from '../tiger.js';
 import { BED, bedGeo, quiltGeo } from './mansion.js';
 
 const mesh = (g) => { const m = new THREE.Mesh(g, toyMat); m.castShadow = m.receiveShadow = true; return m; };
@@ -19,4 +20,14 @@ export function notice(g, w, h, text) {
 /** 董事长的大床。top：床面（小孩站上去蹦），被子压在它上面，缩放 top.scale.y 就是床面起伏 */
 export function bedProp() {
   const root = new THREE.Group(), top = mesh(cachedGeo('ms_quilt', quiltGeo)); root.name = 'bedProp'; const frame = mesh(cachedGeo('ms_bed', bedGeo)); frame.position.y = -BED_OUT.sink; top.position.set(BED.quilt[0], BED.quilt[1] - BED_OUT.sink, BED.quilt[2]); top.scale.y = BED_OUT.flat; root.add(frame, top); return { root, top };
+}
+
+/**
+ * 一只摆着不动的铁皮老虎，零件和赌场那八只同一份。retired：退休那只，嘴闭着。ride：小孩坐的地方；mouth(k) 嘴张到几成，burp() 一下张大
+ * 街上那只（旧漆、鞍子、垫砖、摇起来）在 street/decor/tiger.js，拼进街区的合批里，不走这里。
+ */
+export function tigerProp({ retired = false } = {}) {
+  const P = tigerParts(), root = new THREE.Group(), head = new THREE.Group(), jaw = new THREE.Group(), ride = new THREE.Object3D(), put = (g, up, at) => { if (!g) return null; const m = mesh(g); if (at) m.position.set(...at); up.add(m); return m; }; root.name = 'tigerProp';
+  put(P.stand, root); put(P.arch, root); put(P.body, root); head.position.set(...RIG.head); head.rotation.x = RIG.pitch; put(P.head, head); put(retired ? P.shut : P.eyes, head); [1, -1].forEach((q, i) => { if (RIG.puff[0]) put(P.cheek[i], head, [q * RIG.cheek[0], RIG.cheek[1], RIG.cheek[2]]); });
+  jaw.position.set(...RIG.jaw); put(P.jaw, jaw); head.add(jaw); ride.position.set(0, RIG.ride, -0.55); root.add(head, ride); const mouth = (k) => { jaw.rotation.x = jawTurn(k); }; mouth(retired ? 0 : 0.4); return { root, ride, head, mouth, burp: () => mouth(0.9) };
 }

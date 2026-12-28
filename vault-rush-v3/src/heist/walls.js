@@ -30,7 +30,7 @@ export function buildWalls(G, pal, L, skin, tier) {
       B(len, h - 0.1, T, steel, STEEL, 0, (h - 0.1) / 2, 0, 0.015); B(len + 0.1, 0.2, T + 0.1, steelD, STEEL, 0, 0.1, 0, 0.02);
       for (const f of faces) {
         for (let i = 0; i < segs; i++) { const u = -len / 2 + sl * (i + 0.5); B(sl - 0.14, h - 0.62, 0.05, steelT, STEEL, u, 0.24 + (h - 0.62) / 2, f * half, 0.018); if (fine) for (const a of [-1, 1]) for (const b of [0, 1]) B(0.055, 0.055, 0.03, '#e6ecea', [0.3, 1, 0], u + a * (sl / 2 - 0.15), 0.33 + b * (h - 0.8), f * (half + 0.03), 0); if (i) B(0.09, h - 0.34, 0.1, steelD, STEEL, u - sl / 2, 0.1 + (h - 0.3) / 2, f * half, 0.015); }
-        B(len - 0.1, 0.1, 0.07, steelD, STEEL, 0, h - 0.24, f * (half + 0.01), 0.015); B(len - 0.3, 0.035, 0.03, dark ? '#4a3a34' : L.tube, TUBE, 0, h - 0.24, f * (half + 0.045), 0); // 墙顶灯带
+        B(len - 0.1, 0.1, 0.07, steelD, STEEL, 0, h - 0.24, f * (half + 0.01), 0.015); B(len - 0.3, 0.035, 0.03, dark || !L.tube ? '#4a3a34' : L.tube, TUBE, 0, h - 0.24, f * (half + 0.045), 0); // 墙顶灯带
       }
       B(len + 0.14, 0.12, T + 0.14, steelT, STEEL, 0, h - 0.05, 0, 0.03); B(len - 0.1, 0.02, T - 0.24, mix('#4f6165', pal.wall, 0.2), [0.6, 0.3, 0], 0, h + 0.012, 0, 0); for (const v of [-1, 1]) B(len - 0.1, 0.022, 0.035, BRASS, 'brass', 0, h + 0.014, v * (half - 0.13), 0);
       continue;
@@ -67,5 +67,3 @@ export function vaultJamb(k, x, z, side, h = 1.72) {
   k.add(box(0.5, 0.26, 1.62, 0.04), '#39474b', S, { x: x + side * 0.14, y: 0.13, z }); k.add(box(0.52, 0.12, 1.6, 0.04), BRASS, 'brass', { x: x + side * 0.14, y: h - 0.03, z }); k.add(box(0.36, 0.03, 1.3, 0.01), '#2c383c', [0.5, 0.3, 0], { x: x + side * 0.14, y: h + 0.04, z });
   for (let i = 0; i < 4; i++) { k.add(cyl(0.06, 0.06, 0.05, 12, 0.012), '#e6ecea', [0.25, 1, 0], { x: x - side * 0.03, y: 0.42 + i * 0.32, z: z + 0.36, rz: Math.PI / 2 }); k.add(cyl(0.05, 0.05, 0.03, 10, 0.01), BRASS, 'brass', { x: x + side * 0.16, y: 0.42 + i * 0.32, z: z + 0.755, rx: Math.PI / 2 }); }
 }
-/** 闸门两侧的导轨柱，顶上一盏警示灯 */
-export function gateJamb(k, x, z, side, h = 2.05) { const S = [0.42, 0.55, 0]; k.add(box(0.42, h, 1.2, 0.035), '#5f7378', S, { x: x + side * 0.1, y: h / 2, z }); k.add(box(0.5, 0.24, 1.3, 0.03), '#39474b', S, { x: x + side * 0.1, y: 0.12, z }); k.add(box(0.5, 0.1, 1.28, 0.03), BRASS, 'brass', { x: x + side * 0.1, y: h, z }); for (let i = 0; i < 5; i++) k.add(box(0.3, 0.13, 0.02, 0), i & 1 ? '#2a2422' : '#ffbe34', [0.45, 0, 0], { x: x + side * 0.1, y: 0.42 + i * 0.13, z: z + 0.605, ao: 0 }); k.add(cyl(0.11, 0.11, 0.06, 14, 0.015), '#39474b', S, { x: x + side * 0.1, y: h + 0.08, z }); k.add(sphere(0.085, 12, 8), '#ff5a1c', [0.5, 0, 0.9], { x: x + side * 0.1, y: h + 0.14, z, sy: 0.9 }); }

@@ -75,7 +75,7 @@ export function modIds(run, list = { heist: [], escape: [] }) {
   if (place.kind === 'special') h.push('place/' + place.id);
   else h.push(...plan.on.filter((id) => (TIER_RULES[place.id] || []).includes(id)).map((id) => 'tier/' + id));
   if (ev && EVENTS[ev]?.at === 'heist') h.push('night/' + ev); if (night.take) h.push('night/bounty');
-  if (relic) h.push('relic/' + relic.id); if (plan.big) h.push('big/' + plan.big); if (plan.fixed === 'first') h.push('coach/first'); if (plan.lamp) h.push('finale/tally');
-  e.push(...list.escape); if (ev && EVENTS[ev]?.at === 'escape') e.push('night/' + ev); if (plan.big && plan.big !== 'fakecat') e.push('big/onroof');
+  if (relic) { h.push('relic/' + relic.id); e.push('road/relic'); } if (plan.big) h.push('big/' + plan.big); if (plan.fixed === 'first') h.push('coach/first'); if (plan.lamp) h.push('finale/tally');
+  e.push(...list.escape); if (ev && EVENTS[ev]?.at === 'escape') e.push('night/' + ev); if (plan.big) e.push('big/onroof'); // 车顶一次只绑一件：老物件和大活不同晚
   return { heist: [...new Set(h)], escape: [...new Set(e)] };
 }

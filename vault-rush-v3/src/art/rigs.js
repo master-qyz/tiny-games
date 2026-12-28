@@ -1,12 +1,14 @@
-// 几件老物件拼成的大家伙：草台班子的演出车。特殊地点门口、拼装演出用的都是这一个，别处不许另做。
+// 几件老物件拼成的大家伙：草台班子的演出车、坐轮椅来赴宴的假富豪。特殊地点门口、拼装演出用的都是这一个，别处不许另做。
 // makeRig('band') → { root, parts: { pot, parrot, cannon }, nodes, open(k), draw(k), anim(t, on), dispose() }
 //   root   原点在脚底正中，车头朝 +X，舞台那一面朝 +Z（观众）
 //   parts  三件老物件，已经摆在装好的位置；拼装演出让它们从别处飞到 RIGS.band.parts 写的位置，飞完就是成品，不换模型
+// makeRig('rich') → { root, parts: { chair, fish, wax }, nodes, seated(k), spin(a), roll(m), anim(t, on), dispose() }：原点在椅子底正中，脸朝 +Z，见文件末尾
 // 几何是缓存的共享件，谁也不许 dispose。车身是初稿：GPT 定稿只换 TRUCK 里那几个函数，挂点和会动的节点照 RIGS 不变
 import * as THREE from 'three';
-import { box, cachedGeo, capsule, cyl, deform, extrude, rrect, sphere, starPts, torus, tube } from './kit.js';
+import { box, cachedGeo, capsule, cyl, deform, extrude, lathe, rrect, soft, sphere, starPts, torus, tube } from './kit.js';
 import { toyMat } from './materials.js';
 import { relicGeo } from './relics.js';
+import { PART_AT, relicPart } from './relicsB.js';
 import { geoOf, into } from './gpt/index.js';
 
 const PI = Math.PI, H = PI / 2, CREAM = '#f3e4c0', TEAL = '#1f7a74', RED = '#b3201c', GOLD = '#ffc23d', WOOD = '#a8713e', DWOOD = '#5a3222', INK = '#2a1d1a', ODD = '#e0752c', STEEL = '#93a4a9';
@@ -18,6 +20,10 @@ export const RIGS = {
     parts: { pot: [-1.1, 1.75, .7, PI, 0], parrot: [.1, 1.05, .9, 0, 0], cannon: [1.55, 1.98, 0, 0, 0] }, // 铜锅倒扣当鼓；炮口朝观众
     nodes: { side: [0, 1, 1], curtL: [-2.02, 2.62, .8], curtR: [.82, 2.62, .8], wheelF: [1.4, .36, 0], wheelR: [-1.35, .36, 0] },
     sign: { at: [-.6, 2.84, 1.02], size: [2.2, .3] },
+  },
+  rich: { // 椅子底板高 .12；鱼缸搁在膝盖上、比店里那只小一圈；bubble 吐泡从哪冒出来（椅面的局部坐标）
+    size: [1.06, 2.05, 1.3], ids: ['chair', 'fish', 'wax'],
+    parts: { chair: [0, .12, -.05, 0, 0], fish: [0, .37, .33, 0, 0], wax: [0, .235, 0, 0, 0] }, fishS: .78, nodes: { wheels: [[.46, .1, .43], [-.46, .1, .43], [.46, .1, -.43], [-.46, .1, -.43]], bubble: [.02, .96, .33], push: [0, .95, -.62] },
   },
 };
 
@@ -63,6 +69,7 @@ function gptRig(mesh, nodes) {
   put('curtL', cut('curtL', 'curtain', [-2.01, 0, 1.07], (x) => x < -.56), [-2.01, 2.7, .47]); put('curtR', cut('curtR', 'curtain', [.89, 0, 1.07], (x) => x >= -.56), [.89, 2.7, .47]); put('wheelF', cut('wheelF', 'wheelF', [.045, 0, 0]), [1.445, .36, 0]); put('wheelR', cut('wheelR', 'wheelR', [.135, 0, 0]), [-1.215, .36, 0]);
 }
 export function makeRig(kind = 'band') {
+  if (kind === 'rich') return richRig();
   const G = !!geoOf('rig_band'), R0 = RIGS[kind] || RIGS.band, R = G ? { ...R0, parts: { ...R0.parts, cannon: [1.4, 2.25, -.2, 0, 0] } } : R0, root = new THREE.Group(), nodes = {}, parts = {}; root.name = 'rig_' + kind;
   const mesh = (name, geo) => { const m = new THREE.Mesh(geo, toyMat); m.name = name; m.castShadow = m.receiveShadow = true; root.add(m); return m; };
   if (G) gptRig(mesh, nodes); else { mesh('body', rigGeo('band', 'body')); for (const n in R.nodes) { nodes[n] = mesh(n, rigGeo('band', n.startsWith('curt') ? 'curt' : n)); nodes[n].position.set(...R.nodes[n]); } nodes.curtR.rotation.y = PI; nodes.leg = mesh('leg', rigGeo('band', 'leg')); nodes.side.add(nodes.leg); nodes.leg.position.set(0, 1.04, .05); }
@@ -82,4 +89,74 @@ export function makeRig(kind = 'band') {
     roll(m) { nodes.wheelF.rotation.z = nodes.wheelR.rotation.z = -m / .36; },
     y: 0, dispose() { root.removeFromParent(); root.clear(); },
   }; rig.open(1); rig.draw(1); return rig;
+}
+
+// ---------------------------------------------------------------- 假富豪：理发转椅装上轮子，蜡像坐着，怀里一缸金鱼，膝上格子毯
+const PLAID = '#2f6b52', TIE = '#e0321f', COAT = '#2b2430', WAX = '#f6c79c';
+/** 毯子的形状：u -1..1 左右，v 0..1 从腰到脚；out 往外鼓多少（格纹条贴在外面用） */
+const drape = (u, v, out = 0) => {
+  const s = Math.abs(u) * .7, f = v * 1.0, dx = Math.max(0, s - .31), dz = Math.max(0, f - .4), low = dx + dz * .92, k = low * 1.5; let x = Math.min(s, .31) + dx * .22 + out * (dx > 0 ? 1 : .2), z = .03 + Math.min(f, .4) + dz * .34 + Math.sin(u * 13) * .022 * k + out * (dz > 0 ? 1 : .2); x += Math.sin(v * 15) * .018 * k * (dx > 0 ? 1 : 0);
+  return [Math.sign(u) * x, .385 - Math.hypot(dx, dz * .92) - low * .06 - Math.abs(u) * .02 + (dx + dz > .01 ? 0 : out), z];
+};
+const RICH = {
+  /** 底板和推把：圆角木板，后面一根弯管，手握的地方缠红布 */
+  board(k) {
+    k.add(extrude(rrect(.92, 1.16, .16), .055, .012), WOOD, 'polished', { y: .092, rx: H }); for (const x of [-.24, 0, .24]) k.add(box(.012, .008, 1.1, 0), DWOOD, 'matte', { x, y: .1215, ao: 0 }); for (const z of [-.43, .43]) k.add(box(.98, .05, .1, .012), STEEL, 'metal', { y: .1, z, ao: 0 }); // 两根轮轴
+    k.add(tube([[-.3, .12, -.5], [-.31, .5, -.55], [-.3, .9, -.62], [-.22, .96, -.63], [.22, .96, -.63], [.3, .9, -.62], [.31, .5, -.55], [.3, .12, -.5]], .024, 26, 7), STEEL, 'chrome'); k.add(cyl(.04, .04, .3, 9, .01), RED, 'cloth', { y: .958, z: -.63, rz: H, ao: 0 }); for (const s of [1, -1]) k.add(cyl(.047, .047, .03, 9, 0), '#8f1812', 'cloth', { x: s * .1, y: .958, z: -.63, rz: H, ao: 0 });
+  },
+  wheel(k) { k.add(torus(.062, .038, 6, 14), INK, 'rubber', { ry: H }); k.add(cyl(.05, .05, .05, 10, 0), CREAM, 'paint', { rz: H, ao: 0 }); k.add(box(.056, .018, .08, 0), ODD, 'paint', { ao: 0 }); },
+  /** 格子毯：一整张盖在膝盖上往前往两边垂，奶白和红的格纹，前沿一排流苏，角上别一枚大得离谱的假金胸章 */
+  blanket(k) {
+    k.add(deform(new THREE.BoxGeometry(2, 1, 1, 14, 1, 10), (v) => { const [x, y, z] = drape(v.x, v.z + .5); v.set(x, y + v.y * .02, z); }), PLAID, 'knit', { ao: .25 });
+    const strip = (u0, u1, v0, v1, nu, nv, col, o) => k.add(deform(new THREE.PlaneGeometry(1, 1, nu, nv), (v) => { const [x, y, z] = drape(u0 + (u1 - u0) * (v.x + .5), v0 + (v1 - v0) * (.5 - v.y), o); v.set(x, y, z); }), col, 'knit', { ao: 0 });
+    for (const u of [-.78, -.4, 0, .4, .78]) strip(u - .045, u + .045, 0, 1, 1, 10, CREAM, .014); for (const v of [.2, .5, .8]) strip(-1, 1, v - .032, v + .032, 14, 1, CREAM, .015); for (const u of [-.6, .2]) strip(u - .02, u + .02, 0, 1, 1, 10, '#d8402a', .017);
+    for (let i = 0; i < 13; i++) { const [x, y, z] = drape(-.96 + i * .16, 1); k.add(box(.035, .075, .018, 0), CREAM, 'knit', { x, y: y - .035, z, ao: 0 }); }
+    k.at({ x: .25, y: .13, z: .605, rx: -.2, ry: .3 }, () => { for (const s of [1, -1]) k.add(box(.075, .13, .012, 0), s > 0 ? TIE : CREAM, 'cloth', { x: s * .035, y: .1, rz: -s * .2, ao: 0 }); k.add(cyl(.105, .105, .024, 20, .006), GOLD, 'gold', { rx: H, ao: 0 }); k.add(extrude(starPts(.072, .032), .016, .003), '#fff0b0', 'gold', { z: .016, ao: 0 }); });
+  },
+  /** 坐着的身子：礼服、白衬衫、红领结，两条胳膊圈着鱼缸，腿垂到脚踏上。原点在椅面 */
+  sit(k) {
+    const o = { ao: 0 }, SKIN = geoOf('wax') ? '#ee952a' : WAX; // 手和定稿那张脸一个蜡色
+    k.at({ rx: -.07 }, () => {
+      k.add(lathe([[0, 0], [.19, .0], [.215, .1], [.195, .24], [.205, .44], [.21, .56], [.15, .66], [.07, .69], [0, .69]], 16, 0, { smooth: true }), COAT, 'velvet', { sz: .82, ao: .3 }); k.add(extrude([[-.095, .29], [.095, .29], [.1, .1], [0, -.1], [-.1, .1]], .02, .006), '#fffaf0', 'satin', { y: .35, z: .15, rx: -.06, ao: 0 });
+      k.both((q, s) => { q.add(deform(box(.09, .075, .035, 0), (v) => { v.y *= .55 + Math.abs(v.x + .045) * 9; }), TIE, 'satin', { x: s * .055, y: .635, z: .165, ry: s > 0 ? 0 : PI, ao: 0 }); }); k.add(sphere(.022, 7, 5), '#b01c10', 'satin', { y: .635, z: .18, ...o });
+    });
+    k.both((q, s) => {
+      q.add(tube([[s * .2, .58, -.04], [s * .315, .4, .03], [s * .36, .25, .2], [s * .3, .23, .42]], .06, 9, 8), COAT, 'velvet', { ao: .2 }); q.add(sphere(.062, 8, 6), COAT, 'velvet', { x: s * .2, y: .585, z: -.04, ...o }); q.add(cyl(.066, .066, .04, 9, 0), '#fffaf0', 'satin', { x: s * .296, y: .23, z: .435, rx: H, ry: 0, ao: 0 }); q.add(sphere(.062, 9, 7), SKIN, 'gloss', { x: s * .27, y: .23, z: .49, sz: 1.15, ...o });
+      q.add(tube([[s * .09, .07, .02], [s * .1, .08, .28], [s * .1, .03, .36], [s * .1, -.16, .37], [s * .1, -.36, .36]], .07, 9, 8), '#3a3140', 'velvet', { ao: .3 }); q.add(deform(soft(.12, .085, .22, .035, 2), (v) => { if (v.z > 0) v.y *= .85; }), INK, 'gloss', { x: s * .1, y: -.385, z: .42, ...o });
+    });
+  },
+  bubble(k) { k.add(sphere(.06, 10, 7), '#d8f4ff', [.08, 0, .25]); k.add(sphere(.016, 6, 4), '#ffffff', 'lit', { x: -.022, y: .026, z: .048, ao: 0 }); },
+};
+/** 把几块缓存好的几何合成一块（头 + 礼帽、鱼缸的几件），省绘制。原件不动 */
+const JOIN = new Map();
+function join(key, list) {
+  if (JOIN.has(key)) return JOIN.get(key); const o = new THREE.BufferGeometry(), idx = []; let n = 0; for (const [g] of list) { for (const i of g.index.array) idx.push(i + n); n += g.attributes.position.count; }
+  for (const a of ['position', 'normal', 'color', 'pbr']) { const A = new Float32Array(n * 3); let j = 0; for (const [g, x = 0, y = 0, z = 0] of list) { const q = g.attributes[a]; for (let i = 0; i < q.count; i++) { A[j++] = q.getX(i) + (a === 'position' ? x : 0); A[j++] = q.getY(i) + (a === 'position' ? y : 0); A[j++] = q.getZ(i) + (a === 'position' ? z : 0); } } o.setAttribute(a, new THREE.BufferAttribute(A, 3)); }
+  o.setIndex(idx); o.computeBoundingSphere(); o.userData.shared = true; JOIN.set(key, o); return o;
+}
+const FULL = 1.4; // 一个泡从缸口冒出来到破，几秒
+function richRig() {
+  const R = RIGS.rich, G = !!geoOf('rig_rich'), root = new THREE.Group(), nodes = { wheels: [] }, parts = {}; root.name = 'rig_rich';
+  const mesh = (name, geo, up = root) => { const m = new THREE.Mesh(geo, toyMat); m.name = name; m.castShadow = m.receiveShadow = true; up.add(m); return m; }, own = (n) => cachedGeo('rig_rich_' + n, (k) => { k.ao = .16; RICH[n](k); }), [hx, hy, hz] = PART_AT.wax.head, [, ty] = PART_AT.wax.hat;
+  nodes.board = mesh('board', geoOf('rig_rich') || own('board')); if (!G) for (const at of R.nodes.wheels) { const w = mesh('wheel', own('wheel')); w.position.set(...at); nodes.wheels.push(w); } // 定稿的轮子焊在底板上，不转
+  const chair = (parts.chair = new THREE.Group()); chair.name = 'chair'; chair.position.set(...R.parts.chair.slice(0, 3)); root.add(chair); mesh('base', relicPart('chair', 'body'), chair); const sw = (nodes.swivel = new THREE.Group()); sw.position.set(...PART_AT.chair.seat); chair.add(sw); mesh('seat', relicPart('chair', 'seat'), sw);
+  const wax = (parts.wax = new THREE.Group()); wax.name = 'wax'; wax.position.set(...R.parts.wax.slice(0, 3)); sw.add(wax); mesh('body', own('sit'), wax); nodes.head = mesh('head', join('rich_head', [[relicPart('wax', 'head')], [relicPart('wax', 'hat'), 0, ty - hy, 0]]), wax); const big = geoOf('wax') ? .85 : 1; nodes.head.scale.setScalar(big); nodes.head.position.set(hx, big < 1 ? .98 : .71, hz - .04); // 下巴搁在领结上。定稿的头比初稿大一圈，原点在脸中间
+  nodes.blanket = G ? null : mesh('blanket', own('blanket'), sw); const fish = (parts.fish = mesh('fish', join('rich_bowl', ['body', 'water', 'fish2', 'fish3'].map((n) => [relicPart('fish', n), ...(PART_AT.fish[n] || [])])), sw)); fish.position.set(...R.parts.fish.slice(0, 3)); fish.scale.setScalar(R.fishS);
+  nodes.fish1 = mesh('fish1', relicPart('fish', 'fish1'), fish); nodes.fish1.position.set(...PART_AT.fish.fish1); nodes.bubble = mesh('bubble', own('bubble'), sw); nodes.bubble.visible = false; let was = null, on0 = false, t0 = 0, n = -1;
+  const rig = {
+    root, parts, nodes, spec: R, y: 0, /** 金鱼吐了一个泡的那一下叫（出声用） */ onBubble: null,
+    /** 蜡像、鱼缸、毯子在不在椅子上：拼装时一样一样放上去 */
+    seated({ wax: w = true, fish: f = true, blanket: b = true } = {}) { wax.visible = w; fish.visible = f; if (nodes.blanket) nodes.blanket.visible = b; return rig; },
+    /** 椅面转到几弧度，人和鱼缸跟着转；底座不动 */
+    spin(a) { sw.rotation.y = a; }, open() {}, draw() {},
+    /** 推着走了几米 */
+    roll(m) { for (const w of nodes.wheels) w.rotation.x = m / .1; },
+    /** 每帧。t 秒数；on 停住了（正被人打量）：一动不动，只有椅子自己慢慢偏一点，金鱼不合时宜地吐个泡。没停住：轮子转、身子颠 */
+    anim(t, on = true) {
+      const p = root.position; if (was) { rig.m = (rig.m || 0) + Math.min(.5, Math.hypot(p.x - was[0], p.z - was[1])); rig.roll(rig.m); } was = [p.x, p.z]; if (on !== on0) { on0 = on; t0 = t; n = -1; }
+      const u = t - t0; p.y = rig.y + (on ? 0 : Math.abs(Math.sin(t * 11)) * .012); sw.rotation.y = on ? Math.sin(Math.min(u, 9) * .55) * .16 : sw.rotation.y * .9; nodes.head.rotation.set(on ? 0 : Math.sin(t * 11) * .035, 0, on ? 0 : Math.sin(t * 7) * .03); nodes.fish1.rotation.y = -t * .8;
+      const b = nodes.bubble, k = on ? u - .05 : -1, i = Math.floor(k / 2.6), q = (k - i * 2.6) / FULL; b.visible = k >= 0 && q < 1 && fish.visible; if (b.visible) { const [x, y, z] = R.nodes.bubble; b.position.set(x + Math.sin(q * 9) * .03, y + q * .62, z); b.scale.setScalar(q < .92 ? .35 + q * 1.1 : 1.5); if (i !== n) { n = i; rig.onBubble?.(); } }
+    },
+    dispose() { root.removeFromParent(); root.clear(); },
+  }; rig.seated(); return rig;
 }

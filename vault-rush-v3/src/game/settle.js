@@ -74,11 +74,12 @@ export function settle(save, run) {
   let best = false; const fresh = !quit && !empty;
   if (fresh && !plan.mini) { const p = (d.places[place.id] ||= { runs: 0, wins: 0, best: 0, jack: 0 }); p.runs++; if (ok) { p.wins++; best = p.best > 0 && total > p.best; p.best = Math.max(p.best, total); if (jack) p.jack++; } }
   if (fresh && bank && !plan.lamp) { if (run.hand.trophyRoom) d.hand.last[place.id] = run.hand.trophyRoom; if (run.chase.cut) d.hand.cut[place.id] = run.chase.cut; }
-  if (fresh && bank) onBankJob(d);
+  const card0 = d.special.card; if (fresh && bank) onBankJob(d);
   if (!quit && place.kind === 'special') onSpecialEnd(d, place.id, ok, load.length);
 
   // —— 3. 老物件，凑齐一套就开一处特殊地点
   const had = sets(d), relic = closeNight(d, run, { ok, empty }); if (relic === 'home') { st.show.push({ k: 'relic', id: run.relic.id }); for (const id of sets(d)) if (!had.includes(id) && SETS[id]) { st.show.push({ k: 'set', id }); onSet(d, id); } }
+  if (d.special.card && d.special.card !== card0) st.show.push({ k: 'special', id: d.special.card }); // 路牌上来了一张新的
 
   // —— 4. 主线、面馆、揭幕
   if (!quit) afterNight(d, run);
@@ -114,7 +115,7 @@ export function settle(save, run) {
     heavy: run.heavyN, crewItems: crew.reduce((a, c) => a + c[1], 0), crewTop: crew[0]?.[0] || null, jack: { got: jack, swapped: run.swapped, decoy: !!run.decoy },
     rolled: run.rolled, afterBell: run.afterBell, near: run.nearMiss, nearCash: near.v, wrecks: run.wrecks, dent: run.armorLeft,
     event: run.night.hits ? run.night.hint : null, signs: K.signs, kitName: K.name, seat: K.crew.find((c) => c.seat)?.id || null, stations: run.chainN,
-    relic: relic === 'home' ? run.relic.id : null, part: ok && run.bigHome && plan.big !== 'fakecat' ? plan.big : null, fake: ok && plan.big === 'fakecat', head: say(run.night.head ?? BIGJOBS[plan.big]?.head ?? place.head),
+    relic: relic === 'home' ? run.relic.id : null, heard: relic === 'heard' ? run.relic.id : null, part: ok && run.bigHome && plan.big !== 'fakecat' ? plan.big : null, fake: ok && run.bigHome && plan.big === 'fakecat', head: say(run.night.head ?? BIGJOBS[plan.big]?.head ?? place.head),
   };
   d.out = null;
   return (run.sum = { ok, busted: run.busted, quit, empty, place: { id: place.id, name: place.name }, ch, tier, no, lines, extra, gross, lost, kept, net, near, job, stars: run.stars, secs, total, owe, bill, xp, used, folk, cash: snap.cash, best, show: st.show.slice(from), snap });

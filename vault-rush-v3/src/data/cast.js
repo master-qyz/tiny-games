@@ -15,7 +15,7 @@ export const SEATS = {
   tree:     { r: 1.02, a: [.5, -.55, 1.55] },           // 圆凳，脸朝外坐
 };
 /** 坐面离地多高 */
-export const SEAT_H = { stool: .44, bench: .46, step: 1.08, tree: .46, tiger: 1.18, bed: .62, scaffold: 3.02 };
+export const SEAT_H = { stool: .44, bench: .46, step: 1.08, tree: .46, tiger: 1.18, bed: .62, canopy: 3.62 };
 /** 第 k 张凳子 → [x, z, 朝桌心的朝向] */
 export function seatAt(kind, x, z, k) { const s = SEATS[kind], a = s.a[k % s.a.length], out = kind === 'tree'; return [x + Math.sin(a) * s.r, z + Math.cos(a) * s.r, out ? a : a + PI]; }
 /** 物件的局部坐标 → 世界 */
@@ -25,6 +25,8 @@ const local = (at, x, z) => { const c = Math.cos(at[2] || 0), s = Math.sin(at[2]
 export const CREW = ['rabbit', 'bear', 'raccoon', 'hacker', 'driver'];
 /** 陈伯和梅姨离长椅正中多远：第几档就坐多近，谁也不提 */
 export const BENCH_GAP = [0, .8, .8, .58, .38, .24];
+/** 今晚谁坐在长椅上。陈伯每三回去一回杂货铺，梅姨去一回画廊，错开着去；both：街刚亮了一档，那晚两个人都在，好让人看见又坐近了一点 */
+export const benchToday = ({ grocer = 0, gallery = 0, tier = 1, visit = 0, both = false }) => ({ chen: both || !(grocer && visit % 3 === 1), mei: tier > 1 && (both || !(gallery && visit % 3 === 2)) });
 /** 路人走的圈（都沿 EDGES）。东西向的那条从东头进街，走到底再回来 */
 export const LOOPS = [
   ['n9', 'n8', 'n7', 'n6', 'n5', 'n4', 'n3', 'n2', 'n1', 'w1', 'w2', 'w3', 'w4', 'w5'],
@@ -51,9 +53,9 @@ export function onGround(save) {
  * 排今晚的岗 → [{ id, who, look, act, x, z, y?, yaw, seat?, walk?, loop?, stops?, free?, with?, group? }]
  *   who 说谁的台词（folk.js 的 id）；y 脚下比街面高多少（楼上、屋顶、梯子）；seat 坐面离地多高；free 不算人数；with 说话时另一个人会转头；group 同一组轮流换位子
  *   loop 沿哪些节点来回走（stop = 走走停停时做的动作），at 从哪一截开始（0..1）；stops 在几个点之间跑：[[x, z, 朝向, 动作, 停几秒], …]
- * max 最多几个人，不给就按当前档。店主、来投奔的员工一定在，最多多出两个；last 上一单摘要
+ * max 最多几个人，不给就按当前档。both 街刚亮了一档：陈伯梅姨都在长椅上。店主、来投奔的员工一定在，最多多出两个；last 上一单摘要
  */
-export function cast(save, last = save.street.snap, max = null) {
+export function cast(save, last = save.street.snap, max = null, { both = false } = {}) {
   const st = save.street, s = save.story, tier = Math.min(5, Math.max(1, st.tier || 1)), cap = max ?? PHASES[tier - 1].folk, lv = (id) => st.shops[id] || 0, own = (id) => st.plaza[id], v = st.visit || 0, has = (id) => s.staff.includes(id), late = tier > 1;
   const list = [], ground = onGround(save), n = { folk: 0 }, posts = [...Object.values(POSTS).flat(), ...Object.values(SHOP_AT).map((a) => a.door)];
   const clear = (x, z, gap = .24) => ground.every(({ c }) => !c[3] || hyp(c[0] - x, c[1] - z) > c[3] + gap) && ROADS.every(([a, b]) => segD(x, z, a, b) > .42) && x > -8.2 && x < 19.6 && z > -7.4 && z < 10.2;
@@ -69,7 +71,7 @@ export function cast(save, last = save.street.snap, max = null) {
   const pub = (kind, seed, extra = '') => `n:${kind}:${seed}${extra && ':' + extra}`, at = (p, yaw = p[2] ?? 0) => ({ x: p[0], z: p[1], yaw }), sit = (kind, c, k, h = SEAT_H.stool) => ({ ...at(seatAt(kind, c[0], c[1], k)), seat: h }), T = (id) => FIXED[id].at;
 
   // —— 不算人数的：你、伙计、鹦鹉、白鹅
-  if (last?.busted) { const a = .2; add('player', { free: true, act: 'blanket', x: T('cat')[0] + Math.sin(a) * 2.1, z: T('cat')[1] + Math.cos(a) * 2.1, yaw: a, seat: SEAT_H.step }); } else add('player', { free: true, act: 'idle', ...at(POSTS.hero[0], .75) });
+  if (last?.busted) { const a = .2; add('player', { free: true, act: 'blanket', x: T('cat')[0] + Math.sin(a) * 2.24, z: T('cat')[1] + Math.cos(a) * 2.24, yaw: a, seat: SEAT_H.step }); } else add('player', { free: true, act: 'idle', ...at(POSTS.hero[0], .75) });
   const met = (id) => (save.kit?.sets?.[save.kit.cur]?.crew || []).includes(id) || id === 'rabbit' || { bear: lv('tea') >= 1, raccoon: lv('grocer') >= 1, hacker: lv('gallery') >= 2, driver: lv('club') >= 2 }[id]; // 伙计跟着那家店来，和 data/kit.js 的 from 一样
   if (met('rabbit')) { if (late) add('rabbit', { free: true, act: 'paperboy', loop: ['w5', 'w4', 'w3', 'w2', 'w1', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9'], stop: 'throw', walk: 2.3 }); else add('rabbit', { free: true, act: 'polish', ...at(local(FIXED.van.at, 1.45, .7), FIXED.van.at[2] - H) }); }
   if (met('bear')) { const b = st.build[0], sp = b && (b.k === 'shop' ? SHOP_AT[b.id].door : discs(b.id, b.at)[0]); if (sp) add('bear', { free: true, act: 'plank', loop: ['w5', 'w4', 'w3', 'w2', 'w1', 'n1', 'n2', 'n3'], walk: 1.1, stop: 'idle' }); else if (lv('noodle')) add('bear', { free: true, act: 'eat', ...sit('noodle', T('noodle1'), 2) }); else add('bear', { free: true, act: 'idle', ...at([-6.95, 5.2], .9) }); }
@@ -79,13 +81,13 @@ export function cast(save, last = save.street.snap, max = null) {
   // —— 店主。荒街那会儿开张的多过坑数：还没自己店的先让一让，扫街的歇一晚，看报的回家看
   const busy = ['noodle', 'tea', 'barber', 'club'].filter(lv).length + s.staff.length, rest = [!lv('laundry') && 'sun', !lv('grocer') && 'chen'].filter(Boolean).slice(0, Math.max(0, 3 + busy + late - cap - 2)), here = (id) => !rest.includes(id);
   if (!lv('laundry')) here('sun') && must('sun', { act: 'sweep', loop: ['w2', 'w3', 'c1'], walk: .42, at: .3 }); else if (lv('laundry') >= 2 && v % 3 === 2) { const [x, z] = shopPoint('laundry', .2, -1.5); must('sun', { act: 'hang', x, z, y: SHOP_AT.laundry.h, yaw: 1.1 }); } else must('sun', { act: 'sew', ...at(T('stool')), seat: SEAT_H.stool });
-  const B = T('bench'), gap = BENCH_GAP[tier], shy = tier < 3; // 走到店门口去的那几回：杂货 v%3=1，画廊 v%3=2，不会两个人都不在
-  if (lv('grocer') && v % 3 === 1) must('chen', { act: 'shopkeep', ...at(SHOP_AT.grocer.door, 1.2) }); else if (here('chen')) must('chen', { act: 'readpaper', x: B[0] - gap, z: B[1], yaw: shy ? 0 : .22, seat: SEAT_H.bench, with: 'mei' });
-  if (last?.busted) { const a = .62; must('bean', { act: 'eat', x: T('cat')[0] + Math.sin(a) * 2.1, z: T('cat')[1] + Math.cos(a) * 2.1, yaw: a, seat: SEAT_H.step }); } else must('bean', { act: s.ended ? 'sitwave' : ['boxcraft', 'dust', 'boxcraft', 'measure'][v % 4], ...at(POSTS.bean[0], toward(T('cat')[0], T('cat')[1], ...POSTS.bean[0])), seat: SEAT_H.step });
+  const B = T('bench'), gap = BENCH_GAP[tier], shy = tier < 3, on = benchToday({ grocer: lv('grocer'), gallery: lv('gallery'), tier, visit: v, both });
+  if (!on.chen) must('chen', { act: 'shopkeep', ...at(SHOP_AT.grocer.door, 1.2) }); else if (here('chen')) must('chen', { act: 'readpaper', x: B[0] - gap, z: B[1], yaw: shy ? 0 : .22, seat: SEAT_H.bench, with: 'mei' });
+  if (last?.busted) { const a = .62; must('bean', { act: 'eat', x: T('cat')[0] + Math.sin(a) * 2.29, z: T('cat')[1] + Math.cos(a) * 2.29, yaw: a, seat: SEAT_H.step }); } else must('bean', { act: s.ended ? 'sitwave' : ['boxcraft', 'dust', 'boxcraft', 'measure'][v % 4], ...at(POSTS.bean[0], toward(T('cat')[0], T('cat')[1], ...POSTS.bean[0])), seat: SEAT_H.step });
   if (lv('noodle')) must('wang', { act: 'cook', ...at(SHOP_AT.noodle.door, .1) });
-  if (late) { if (lv('gallery') && v % 3 === 2) must('mei', { act: 'paint', ...at(SHOP_AT.gallery.door, .5) }); else must('mei', { act: 'teacup', x: B[0] + gap, z: B[1], yaw: shy ? .35 : -.22, seat: SEAT_H.bench, with: 'chen' }); }
+  if (late) { if (!on.mei) must('mei', { act: 'paint', ...at(SHOP_AT.gallery.door, .5) }); else must('mei', { act: 'teacup', x: B[0] + gap, z: B[1], yaw: shy ? .35 : -.22, seat: SEAT_H.bench, with: 'chen' }); }
   if (lv('tea')) must('bard', { act: 'tell', ...at(SHOP_AT.tea.door, .3) }); if (lv('barber')) must('qiang', { act: 'flap', ...at(SHOP_AT.barber.door, .35) });
-  if (lv('club')) must('long', { act: 'drum', ...at(SHOP_AT.club.door, .3) }); else if (s.ch >= 4) { const [x, z] = shopPoint('club', -1.1, .55); must('long', { act: 'sitswing', x, z, y: SEAT_H.scaffold - .44, yaw: .2, seat: .44 }); }
+  if (lv('club')) must('long', { act: 'drum', ...at(SHOP_AT.club.door, .3) }); else if (s.ch >= 4) { if (st.build.some((b) => b.id === 'club')) { const [x, z] = shopPoint('club', -1.4, 2.5); must('long', { act: 'look', x, z, yaw: PI - .3 }); } else { const [x, z] = shopPoint('club', -1.1, 1.62); must('long', { act: 'sitswing', x, z, y: SEAT_H.canopy - .44, yaw: .2, seat: .44 }); } } // 夜总会没开张：坐在雨棚前沿晃腿；架子搭起来了棚子被布遮着，就站在外头仰头看
 
   // —— 来投奔的六个
   if (has('teller') && lv('noodle')) must('teller', { act: 'serve', x: .3, z: -7.05, walk: 1.5, stops: [[.3, -7.05, PI, 'idle', 2.2], [-1.52, -5.08, -1.9, 'serveput', 1.5], [.3, -7.05, PI, 'idle', 2], [.24, -5.08, 1.5, 'serveput', 1.5]] });

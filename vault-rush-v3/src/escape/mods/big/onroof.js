@@ -1,15 +1,15 @@
 // 大活那一件绑在车顶上，一路看得见：金币像轮子一样立着转，铃铛一颠一晃，左眼盯着最近的警车，胡须颤，右爪朝后招手，铜牌当车顶板。
 // 纯好看，不改任何驾驶数值。东西归这里建、归这里放；绑带、跟着车身弹是 van.roofLoad 管的
 import * as THREE from 'three';
-import { catPart, PART_FORM } from '../../../art/goldcat.js';
+import { catPart, goldCat, PART_FORM } from '../../../art/goldcat.js';
 import { clamp, damp } from '../../../core/util.js';
 
 export default class OnRoof {
   static order = 240;
   constructor(E) { this.E = E; this.k = 0; this.bump = 0; this.x = 0; }
   build() {
-    const E = this.E, id = E.run.plan.big, R = PART_FORM[id]?.roof; if (!R || !E.run.bigHome) return; this.which = id; const p = (this.part = catPart(id)), box = (this.box = new THREE.Group()); // 没装上车的（空着手开走）车顶就是空的
-    box.name = 'onroof'; p.root.position.y = R.y; p.root.rotation.set(R.rx || 0, R.ry || 0, R.rz || 0, 'YXZ'); box.add(p.root); E.van.model.roofLoad(box);
+    const E = this.E, id = E.run.plan.big, whole = id === 'fakecat', R = whole ? { y: 0 } : PART_FORM[id]?.roof; if (!R || !E.run.bigHome) return; this.which = id; const p = (this.part = whole ? goldCat({ k: 0.35 }) : catPart(id)), /* 整只的那晚：和仓里绑上去时一样，缩到一半大 */ box = (this.box = new THREE.Group()); // 没装上车的（空着手开走）车顶就是空的
+    box.name = 'onroof'; if (whole) p.root.scale.setScalar(0.5); p.root.position.y = R.y; p.root.rotation.set(R.rx || 0, R.ry || 0, R.rz || 0, 'YXZ'); box.add(p.root); E.van.model.roofLoad(box);
   }
   /** 颠一下：落地、挨撞 */
   _jolt(v) { this.bump = Math.max(this.bump, v); if (this.which === 'bell' && v > 0.5) this.E.audio.play('roofbell', { vol: clamp(v, 0.3, 1) }); }

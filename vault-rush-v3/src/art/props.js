@@ -90,7 +90,7 @@ export function displayCase() {
   const N = 28, arc = new THREE.Mesh(cachedGeo('p_cutring', (k) => { for (let i = 0; i < N; i++) { const a = PI / 2 - ((i + 0.5) / N) * PI * 2; k.add(box(0.05, 0.02, 0.02, 0), '#fff2c0', 'hot', { x: Math.cos(a) * 0.2, y: Math.sin(a) * 0.2, rz: a + PI / 2 }); } }), toyMat);
   const tool = new THREE.Mesh(cachedGeo('p_cuttip', (k) => k.add(sphere(0.035, 8, 6), '#fff8e0', 'hot')), toyMat);
   const plug = new THREE.Mesh(cachedGeo('p_cutplug', () => { const c = new THREE.CylinderGeometry(0.19, 0.19, 0.02, 24); c.rotateX(PI / 2); return c; }), glassMat); plug.visible = false; cutG.add(arc, tool, plug); arc.userData.own = true;
-  arc.geometry = arc.geometry.clone(); const full = arc.geometry.index.count; // 每个柜子独立 drawRange
+  arc.geometry = arc.geometry.clone(); arc.geometry.userData = {}; /* clone 连“共用”的记号一起抄了，不清掉离场时不会释放 */ const full = arc.geometry.index.count; // 每个柜子独立 drawRange
   const shards = cachedMesh('p_caseshards', (k) => { // 碎后残留的尖角
     for (let i = 0; i < 4; i++) k.at({ ry: (i * PI) / 2 }, () => { for (let j = 0; j < 6; j++) { const x = -0.37 + j * 0.148, h = 0.05 + ((j * 5 + i * 3) % 4) * 0.045; k.add(taper(0.14, h, 0.012, 0.015, 0.008, 0, ((j + i) % 3 - 1) * 0.04), '#d9f4ee', 'lit', { x, y: 0.89 + h / 2, z: 0.45, ao: 0 }); } });
     for (let j = 0; j < 12; j++) { const a = j * 2.1; k.add(taper(0.08, 0.012, 0.06, 0.02, 0.03, 0), '#d9f4ee', 'lit', { x: Math.cos(a) * (0.6 + (j % 3) * 0.07), y: 0.01, z: Math.sin(a) * (0.6 + (j % 4) * 0.05), ry: a, ao: 0 }); }

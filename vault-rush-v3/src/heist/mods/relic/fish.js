@@ -15,8 +15,10 @@ export default class Fish extends Relic {
   constructor(S) { super(S); this.shape = SHAPE_B.fish; this.sound = ['rl_bubble', 2.4]; this.run = 0; this.level = 1; this.spilt = 0; this.pools = []; this.safe = new WeakMap(); this.n = 0; this.loose = 0; this.wet = null; this.tx = this.tz = 0; }
   dress() {
     this.mesh.geometry = relicPart('fish', 'body'); const at = PART_AT.fish; this.water = this.part(relicPart('fish', 'water')); this.water.position.set(...at.water); this.water.castShadow = false; this.puddles = puddlesOf(this.S);
-    this.fish = ['fish1', 'fish2', 'fish3'].map((k, i) => { const m = this.part(relicPart('fish', k)); m.position.set(...at[k]); m.castShadow = false; return { m, y: at[k][1], a: i * 2, v: [0.8, -0.55, 1.1][i] * (i === 1 ? -1 : 1), hop: 0 }; }); this.next = 0; this.pack = packed(this.S, this.body);
+    this.fish = ['fish1', 'fish2', 'fish3'].map((k, i) => { const m = this.part(relicPart('fish', k)); m.position.set(...at[k]); m.castShadow = false; return { m, y: at[k][1], a: i * 2, v: [0.8, -0.55, 1.1][i] * (i === 1 ? -1 : 1), hop: 0 }; }); this.next = 0;
   }
+  /** 贴着地的水和抱在怀里的缸都不进地面倒影：倒影里看不出来，白多两次绘制 */
+  hud() { super.hud(); this.pack = packed(this.S, this.body); this.S.rf?.hide.push(this.puddles.mesh, ...(this.pack?.mesh ? [this.pack.mesh] : [])); }
   worn(on) { this.body.position.y = on ? HOLD_Y : 0; }
   /** 上了车顶以后地上的水还在，保安照样会踩 */
   update(dt) { super.update(dt); if (!this.on) return; this.puddles.update(dt); this._swim(dt); if (this.S.phase === 'play') this._slips(dt); }

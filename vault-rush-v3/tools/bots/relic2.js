@@ -15,7 +15,12 @@ const go = (k, run = false) => ({ run, move: { x: Math.sin(k), y: -Math.cos(k) }
 /** 推着的那件连人一起搬到 (x,z)，朝 k */
 const shift = (T, x, z, k) => { const p = T.R.p, h = T.S.player.held; p.x = x + Math.sin(k) * 1.1; p.z = z + Math.cos(k) * 1.1; p.vx = p.vz = 0; if (h) { h.yaw = k; h.v = 0; } T.at(x, z, k); };
 
+/** 真的画出来了没有：渲染一帧，身上每一块要么自己在画，要么在哪一批里亮着、位置也抄对了。合批接错了时机它就隐形，玩法照样全过，只有这里看得出来 */
+const drawn = (T) => { const S = T.S, E = V().engine; E.render(S.scene, S.camera, 1 / 60); let n = 0, on = 0; T.R.body.traverse((o) => { if (!o.isMesh) return; n++; const e = [T.R.pack, S.batch].flatMap((b) => b?.recs || []).find((q) => q.o === o); if (e ? e.on && e.vis && hyp(e.at[12] - o.matrixWorld.elements[12], e.at[14] - o.matrixWorld.elements[14]) < 0.01 : o.layers.mask && o.visible) on++; }); return n > 0 && on === n; };
+const look = (id) => ({ [`${id}-drawn`]: { id, night: 1, go(T) { T.begin(); const got = T.fetch(), a = drawn(T); T.sec(0.4); T.S.api.relic.put(); T.sec(1); const b = drawn(T); T.sec(0.3); T.fetch(); const up = T.home(), c = drawn(T); return { a, b, c, st: T.S.api.relic.state, ok: [['拿到手了', got], ['拿着的时候画出来了', a], ['放在地上也画出来了', b], ['绑上车顶', up], ['在车顶上也画着', c]] }; } } });
+
 export const scripts2 = {
+  ...look('chair'), ...look('fish'), ...look('wax'),
   ...same('chair', ['1', '2', '3']), ...same('fish', ['1', '2', '3', 'drop']), ...same('wax', ['1', '2', '3']),
   /** 推起来左右飘，跑起来飘得更厉害；撞墙软软的，不响铃、不扣钟 */
   'chair-sway': { id: 'chair', night: 1, go(T, S) {

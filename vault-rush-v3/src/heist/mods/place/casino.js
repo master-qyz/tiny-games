@@ -36,7 +36,7 @@ class Tiger {
   }
   /** 开嚼。结果这一刻就算好了，跑灯只是演 */
   chew(again = false) {
-    const S = this.S; this.was = this.show.slice(); this.again = again; this.r = chew(this.o, again); this.stopped = false; this.ticks = -1; this.go('chew'); sound(S, 'tg_chew', { rate: again ? 0.92 : 1 }); if (hasSound('tg_spin')) sound(S, 'tg_spin', { delay: T.spinAt });
+    const S = this.S; this._hush(); this.was = this.show.slice(); this.again = again; this.r = chew(this.o, again); this.stopped = false; this.ticks = -1; this.go('chew'); sound(S, 'tg_chew', { rate: again ? 0.92 : 1 }); if (hasSound('tg_spin')) sound(S, 'tg_spin', { delay: T.spinAt });
     if (!again) S.bus.emit('tiger:fed', { i: this.i, mouths: this.meal.n, value: this.meal.v });
   }
   /** 此刻灯跑到第几盏；没在跑是 -1。停下以后留一会儿，看得清停在哪 */
@@ -51,8 +51,10 @@ class Tiger {
     if (!this.o.n) return this.pay(T.win); // 灯全灭了：再嚼一定没有，直接吐
     this.close = this.dist() < T.walk; this.go('hold'); sound(S, 'tg_hold');
   }
+  /** 鼓腮那声有三秒长，提前吐、提前再嚼就先收掉 */
+  _hush() { if (this.st === 'hold') this.S.audio.cut?.('tg_hold'); }
   pay(mult) {
-    const S = this.S, G = this.G, m = this.meal, q = spit(m.n, m.v, mult), big = mult === T.big; this.mult = mult; this.go('spit'); sound(S, big ? 'tg_big' : 'tg_spit');
+    const S = this.S, G = this.G, m = this.meal, q = spit(m.n, m.v, mult), big = mult === T.big; this.mult = mult; this._hush(); this.go('spit'); sound(S, big ? 'tg_big' : 'tg_spit');
     const yaw = this.a + clamp(wrapAngle(Math.atan2(S.player.pos.x - this.x, S.player.pos.z - this.z) - this.a), -0.7, 0.7) * 0.6; // 总往身前吐，稍微偏向人那边，免得落到虎背后
     G.coins.spit(this.mx, T.mouthH, this.mz, yaw, q.n, q.total, big ? 0.95 : 0.7, this.fx, this.fz); _a.set(this.mx, T.mouthH, this.mz); S.fx.emit('coin', _a, big ? 20 : 8, { speed: 3, up: 3 }); S.fx.emit('star', _a, big ? 18 : 6, { speed: 3, up: 3 });
     this.float(`×${mult}  +${money(q.total)}`, 'gold', big ? 1.5 : 1.15); if (big) { S.fx.emit('confetti', _a, 40, { speed: 5, up: 5 }); S.hitStop(0.12); S.engine.shake(0.4); G.push = 1; G.talk.say(say(SAID.six)); } else S.engine.shake(0.12);

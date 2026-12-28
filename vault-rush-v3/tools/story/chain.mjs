@@ -1,0 +1,58 @@
+// 不回家连环劫：连走四站、第三站没成、关了网页回来接着走、真开着打。跑法：node tools/bot-story.mjs chain --v（单写 chain-four / chain-bust / chain-back / chain-play）
+// 前三本不进银行里搬：进场以后直接把货放上车，从“回家”那一步走游戏自己的路（结算、落盘、不回家页、三选一、两张卡、下一站）。chain-play 是司机真打
+/** 第五章的存档：前四件金猫到手、五家银行打赢过；三处脚手架一单落成一处，第四处要再等。顺手在页面里放几样工具 */
+const SAVE = async () => {
+  const V = globalThis.__vr, [{ SOON }, { fresh }, { ensure }, K, { ITEMS }] = await Promise.all(['/src/data/ready.js', '/src/game/fresh.js', '/src/game/night.js', '/src/game/kit.js', '/src/data/kit.js'].map((f) => import(f))); globalThis.__soon ||= [...SOON]; SOON.clear();
+  const d = fresh(5); Object.assign(d.stat, { runs: 40, wins: 36 }); d.seed = 91; d.look.gift = 2; d.cash = 4e4; d.story.ch = 5; for (const b of ['coin', 'bell', 'eye', 'plaque']) d.story.got[b] = 9; for (const p of ['corner', 'savings', 'jewel', 'central', 'museum']) d.places[p] = { runs: 5, wins: 4, best: 6000, jack: 1 }; Object.assign(d.gear, { cargo: 8, engine: 6, armor: 6, backpack: 5 });
+  Object.assign(d.street, { tier: 2, plaza: { lamp: { at: 0, on: 6 } }, build: [{ k: 'shop', id: 'barber', to: 1, on: 41, at: 0 }, { k: 'shop', id: 'laundry', to: 1, on: 42, at: 0 }, { k: 'plaza', id: 'grill', on: 43, at: 0 }, { k: 'shop', id: 'gallery', to: 1, on: 45, at: 0 }] }); Object.assign(d.street.shops, { noodle: 2, tea: 1, grocer: 1 }); Object.assign(d.kit.sets[0], { items: ['score'], crew: [], seat: null }); V.state._swap(d);
+  const wait = async (f, n = 9000) => { for (let i = 0; i < n && !f(); i++) { V.step(1 / 30); if (i % 10 === 0) await new Promise((r) => setTimeout(r, 0)); } return !!f(); }, Q = (s) => document.querySelector(s);
+  const C = (globalThis.__cj = {
+    wait, page: () => Q('.modal.cj-page')?.dataset.step || null, text: () => Q('.modal.cj-page')?.innerText.replace(/\s+/g, ' ') || '', now: () => { const s = V.state.d; return { cash: s.cash, chain: s.chain && JSON.parse(JSON.stringify(s.chain)), out: !!s.out, runs: s.stat.runs, disk: (() => { try { const x = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => /save|vr3|vault/i.test(k) && localStorage[k].includes('"chain"')))); return x.cash; } catch { return null; } })() }; },
+    first: async () => { V.startRun(ensure(V.state.d).find((c) => c.kind === 'bank')); await wait(() => V.name === 'heist' && !V.switching); return V.cur.run.place.id; },
+    /** 这一站打完：ok 得手，车还剩 hp 成 */
+    end: async ({ ok = true, hp = 0.5, n = 14 } = {}) => { const r = V.cur.run, before = V.state.d.cash; for (let i = 0; i < n; i++) r.cargo.push({ type: 'gold', name: '金条', n: 1, value: 2400, slots: 1 }); r.loadRatio = 0.6; r.used = 70; r.roadSecs = 50; r.how = 'door'; r.escaped = ok; r.armorLeft = ok ? hp : 0; V.home(r); await wait(() => C.page() || (V.name === 'street' && !V.switching)); const s = r.sum; return { place: r.place.id, n: r.chainN, armor0: +r.armor0.toFixed(2), kit: r.kit.items.slice(), temp: r.kit.temp.slice(), before, total: s.total, bonus: s.extra.find((x) => /连环劫|Spree/.test(x.label || ''))?.v || 0, par: r.par, stars: r.stars0, ...C.now(), page: C.page(), text: C.text(), at: V.name }; },
+    /** 点“再来一家”，三样里拿第一张没拿过的，挑第 k 张卡，等进场 */
+    next: async (k = 0) => { const old = V.cur.run; Q('.cj [data-focus=more]').click(); const own = K.owned(V.state.d).items, ids = [...document.querySelectorAll('.p3-card')].map((b) => b.dataset.focus), cols = new Set(ids.map((id) => ITEMS[id].col || id)), fresh = ids.filter((id) => !own.includes(id) && !V.state.d.chain.temp.includes(id)), id = fresh[0] || ids[0], tag = Q(`.p3-card[data-focus=${id}] .p3-tag`)?.textContent || ''; Q(`.p3-card[data-focus=${id}]`).click(); await new Promise((r) => setTimeout(r, 0)); for (let i = 0; i < 40 && C.page() !== 'cards'; i++) await new Promise((r) => setTimeout(r, 20));
+      const cards = [...document.querySelectorAll('.cj-card')].map((c) => c.dataset.place), step = V.state.d.chain.step, title = Q('.modal.cj-page h2').textContent; Q(`[data-focus=go${k}]`).click(); await wait(() => V.name === 'heist' && !V.switching && V.cur.run !== old); /* 上一站可能也停在银行里，要等换了一单 */ return { ids, fresh, took: id, tag, cols: cols.size, cards, step, title, at: V.cur.run.place.id, left: !!Q('.modal.cj-page') }; },
+    /** 点“回老街”，等到街上，看演的那一串里揭幕了几处 */
+    home: async () => { let ev = null; const off = V.state.bus.on('chain:home', (e) => { ev = e; }); Q('.cj [data-focus=home]').click(); await wait(() => V.name === 'street' && !V.switching); off?.(); const S = V.cur; return { stations: ev?.stations, chain: V.state.d.chain, unveils: (S.home?.unveils || []).map((x) => x.id), ticket: S.sum?.total, left: V.state.d.street.build.map((b) => b.id), items: V.state.d.kit.sets[0].items.slice(), own: K.owned(V.state.d).items }; },
+  }); return true;
+};
+const SHUT = async () => { const { SOON } = await import('/src/data/ready.js'); for (const k of globalThis.__soon || []) SOON.add(k); };
+const guard = (fn) => async (c) => { await c.page.evaluate(SAVE); try { await fn(c); } finally { await c.page.evaluate(SHUT); } };
+const call = (c, k, a) => c.page.evaluate(([k, a]) => globalThis.__cj[k](a), [k, a]), yuan = (n) => '$' + Math.round(n).toLocaleString('en-US');
+
+export default [
+  {
+    id: 'chain-four', run: guard(async (c) => { // 连走四站：每站钱当场进钱包，三选一都有没拿过的，走满四家回街，临时道具清空，三处脚手架一起揭幕
+      const p1 = await call(c, 'first'), took = []; let sum = 0; for (let n = 1; n <= 4; n++) {
+        const r = await call(c, 'end', { hp: [0, 0.9, 0, 0.4, 0.7][n] }); sum += r.total; c.say(`第 ${n} 家 ${r.place}：${yuan(r.before)} → ${yuan(r.cash)}，车起步 ${r.armor0}，带着 ${r.kit.join(' ')}${r.temp.length ? `（借来 ${r.temp.join(' ')}）` : ''}`); c.ok(r.total > 0 && r.cash - r.before >= r.total * 0.9 && r.cash > r.before && !r.out, `第 ${n} 家的钱当场进了钱包 +${yuan(r.total)}`); if (n > 1) { c.ok(r.n === n && Math.abs(r.bonus - r.par * (n - 1) * 0.1) <= 1, `按第 ${n} 站算，多给一般人的 ${n - 1} 成：${yuan(r.bonus)}`); c.ok(r.temp.length === n - 1 && r.temp.every((x) => r.kit.includes(x)), `借来的 ${r.temp.length} 样都带上了`); }
+        if (n === 3) c.ok(r.armor0 >= 0.7, `上一站车只剩零头，修完也有 ${r.armor0}`); c.ok(r.page === (n < 4 ? 'ask' : 'full'), n < 4 ? '没回街，先问要不要再来一家' : '走满四家，摆出今晚一共多少'); if (n === 1) c.say(r.text); if (n === 4) { c.say(r.text); c.ok(r.text.replace(/[^\d]/g, ' ').includes(Math.round(sum).toLocaleString('en-US').replace(/,/g, ' ')), `页面上的总数对得上：${yuan(sum)}`); break; }
+        const t = await call(c, 'next', n % 2); took.push(t.took); c.say(`三样：${t.ids.join(' ')} → 拿 ${t.took}；两家：${t.cards.join(' ')} → 去 ${t.at}`); c.ok(t.ids.length === 3 && t.cols === 3 && t.fresh.length > 0 && t.tag, `三样三种颜色，有 ${t.fresh.length} 样从没拿过`); c.ok(t.cards.length === 2 && !t.cards.includes(r.place) && t.at === t.cards[n % 2] && !t.left, '两家都不是刚抢的那家，点哪家去哪家，页面收干净了');
+      } void p1;
+      const h = await call(c, 'home'); c.say(JSON.stringify(h)); c.ok(h.stations === 4 && h.chain === null, '回家：这一串散了，报了走过四家'); c.ok(['barber', 'laundry', 'grill'].every((x) => h.unveils.includes(x)) && h.left.join() === 'gallery', `四单里完工的三处一起揭幕（${h.unveils.join(' ')}），没到日子的还围着`); c.ok(took.every((x) => !h.items.includes(x) && !h.own.includes(x)), `借来的 ${took.join(' ')} 都还了`);
+    }),
+  },
+  {
+    id: 'chain-bust', run: guard(async (c) => { // 第三站没成：前两站的钱不动
+      await call(c, 'first'); const a = await call(c, 'end', {}); await call(c, 'next'); const b = await call(c, 'end', {}); await call(c, 'next'); const r = await call(c, 'end', { ok: false }); c.say(r.text);
+      c.ok(r.before === b.cash && r.cash >= b.cash, `第三家没成：钱包 ${yuan(b.cash)} → ${yuan(r.cash)}，前两家的 ${yuan(a.total + b.total)} 一分没少`); c.ok(r.page === 'over' && r.chain === null, '到此为止，页面上说清楚前两家不受影响'); const h = await call(c, 'home'); c.ok(h.stations === 3 && ['barber', 'laundry', 'grill'].every((x) => h.unveils.includes(x)), `回街揭幕 ${h.unveils.length} 处`); c.ok(h.ticket === r.total, '小票是最后这一单的');
+    }),
+  },
+  {
+    id: 'chain-back', run: guard(async (c) => { // 停在两站之间关了网页：标题点开始，回到原来那一步；半路关掉的那一站算没成
+      const reopen = () => c.page.evaluate(async () => { const V = globalThis.__vr, d = JSON.parse(JSON.stringify(V.state.d)); while (V.ui.stack.length) V.ui.stack.at(-1).close(); V.state._swap(d); V.back = V.state.resumeOut(); await V.go('street', { mode: 'title' }); V.cur._start(); await __cj.wait(() => __cj.page() || V.cur.mode !== 'title', 300); return { page: __cj.page(), text: __cj.text(), chain: V.state.d.chain, mode: V.cur.mode, note: V.cur.note?.length }; });
+      await call(c, 'first'); await call(c, 'end', {}); await call(c, 'next'); await call(c, 'end', {}); const a = await reopen(); c.say(a.text); c.ok(a.page === 'ask' && a.chain.n === 3, '打完两家关掉，回来还是问第三家'); await c.page.evaluate(() => { document.querySelector('.cj [data-focus=more]').click(); document.querySelector('.p3-card').click(); }); await c.page.waitForFunction(() => globalThis.__cj.page() === 'cards'); const cards = await c.page.evaluate(() => [...document.querySelectorAll('.cj-card')].map((x) => x.dataset.place).join());
+      const b = await reopen(); c.ok(b.page === 'cards' && b.chain.temp.length === 2 && cards === await c.page.evaluate(() => [...document.querySelectorAll('.cj-card')].map((x) => x.dataset.place).join()), `拿完道具关掉，回来直接挑下一家，还是那两张（${cards}）`); await c.page.evaluate(async () => { document.querySelector('[data-focus=go0]').click(); await __cj.wait(() => globalThis.__vr.name === 'heist' && !globalThis.__vr.switching); });
+      const cash = await c.page.evaluate(() => globalThis.__vr.state.d.cash), e = await reopen(); c.ok(!e.page && e.chain === null, '打到一半关掉：这一站算没成，这一串到此为止'); c.ok(await c.page.evaluate(() => globalThis.__vr.state.d.cash) >= cash, '前面的钱都在');
+    }),
+  },
+  {
+    id: 'chain-play', bots: ['bank'], run: guard(async (c) => { // 真打：熟手连走，走到没成或满四站
+      const r = await c.page.evaluate(async () => {
+        const V = globalThis.__vr, C = globalThis.__cj, out = [], err = []; await C.first(); for (let n = 1; n <= 4; n++) { await C.wait(() => V.cur.phase === 'play', 900); const run = V.cur.run; err.push(...globalThis.__bots.run({ skill: 'good', max: 220 }).errors); if (V.name === 'heist' && !V.switching && !C.page()) V.finishHeist(run); await C.wait(() => C.page() || (V.name !== 'heist' && !V.switching));
+          if (V.name === 'escape' && !C.page()) { err.push(...globalThis.__bots.run({ skill: 'normal', road: 'good', max: 200, only: ['road'], each: () => !!C.page() }).errors); await C.wait(() => C.page() || (V.name === 'street' && !V.switching), 900); } out.push({ place: run.place.id, n: run.chainN, a0: +run.armor0.toFixed(2), left: +run.armorLeft.toFixed(2), ok: run.ok, total: run.sum?.total, road: Math.round(run.roadSecs || 0) }); if (C.page() !== 'ask') break; await C.next(0); } return { out, err, page: C.page() };
+      }); for (const x of r.out) c.say(`${x.place} 第 ${x.n || 1} 家：车 ${x.a0} → ${x.left}，路上 ${x.road} 秒，${x.ok ? '得手' : '没成'} ${yuan(x.total || 0)}`); c.ok(!r.err.length, '没报错 ' + r.err.slice(0, 2).join('|')); c.ok(r.out.length >= 2 || !r.out[0].ok, `走了 ${r.out.length} 家，停在 ${r.page}`);
+    }),
+  },
+];

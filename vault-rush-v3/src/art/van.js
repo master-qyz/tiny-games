@@ -16,6 +16,7 @@ import { vanRank, VAN_IDS } from '../data/stages.js';
 import { toyTier } from './toyShader.js';
 import { LightKit, nitroFlame, CH } from './carlights.js';
 import { Sprites } from './fx.js';
+import { buildRoadster } from './roadster.js';
 
 // 高画质也收一点分段：改装件多了以后整车仍在四万五千面以内；低画质再把巴掌大的零碎（螺栓、合页、阀门）整件丢掉，八米外本来就看不见
 const trim = (fn) => (lodKey() === 1 ? trimmed(fn) : withDetail(lodKey() ? { e: 0.0058, k: 0.58, lite: 0 } : { e: 0.016, k: 0.34, lite: 2 }, fn));
@@ -92,7 +93,7 @@ function straps(pts, down, half) {
  * setLights({head, beam, shadow, ground})：大灯光晕 0~1、光锥 0~1（缺省跟着 scene.userData.night 走）、车底阴影开关、车身离地高度（影子留在地上）
  * animate(dt, {speed, steer(-1..1), boost, brake, damage(0..1)})
  */
-export const SHELLS = { van: buildVan };
+export const SHELLS = { van: buildVan, roadster: buildRoadster };
 export const createVan = ({ shell = 'van', ...o } = {}) => (SHELLS[shell] || buildVan)(o);
 
 function buildVan({ level = 0, split = false } = {}) {
@@ -161,7 +162,8 @@ function buildVan({ level = 0, split = false } = {}) {
   function strapOn() { // 改装换了车顶高度，重新量一次再勒紧
     belt?.removeFromParent(); belt?.geometry.dispose(); belt = null; bed.visible = !!roofed; if (!roofed) return; roofed.removeFromParent(); roofed.updateMatrixWorld(true);
     const pts = [], rack = Q.cs === 1 || Q.cs === 2 ? (Q.L.cargo >= 6 ? 0.5 : 0.36) : 0; roofed.traverse((o) => { const p = o.isMesh && o.visible && o.geometry.attributes.position; if (p) for (let i = 0; i < p.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); });
-    bed.position.set(0, Q.top + rack, -0.4); belt = mesh(straps(pts, rack, 0.95), toyMat, false); bed.add(roofed, belt); // 车顶架上有行李，搁在行李上头
+    const box3 = new THREE.Box3().setFromPoints(pts), up = Q.cs || box3.max.y - box3.min.y > 0.35 ? 0 : Math.max(0, 2.455 - Q.top - box3.min.y); // 没改装的车顶上有两只通风帽：平躺的扁东西（牌匾、胡须）垫到帽子上头，不然帽子从中间戳出来
+    bed.position.set(0, Q.top + rack + up, -0.4); belt = mesh(straps(pts, rack + up, 0.95), toyMat, false); bed.add(roofed, belt); // 车顶架上有行李，搁在行李上头
   }
   van.roofLoad = (m) => { roofed?.removeFromParent(); roofed = m || null; strapOn(); return van; };
   van.seat = (kind) => { if (mate) { mate.root.removeFromParent(); mate.root.traverse((o) => o.skeleton?.dispose()); mate = null; } if (kind) { mate = createCharacter({ kind }); mate.root.position.set(-0.42, 0.72, 1.16); mate.animate(0.1, { sit: true }); mate.root.traverse((o) => { o.castShadow = false; }); body.add(mate.root); } return van; };

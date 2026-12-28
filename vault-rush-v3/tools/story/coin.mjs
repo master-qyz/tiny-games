@@ -3,7 +3,7 @@ const BIG = { plan: { big: 'coin', jackOff: true, cuts: false } }, EV = ['big:op
 const count = (l, k) => l.filter((x) => x[0] === k).length, at = (l, k) => l.find((x) => x[0] === k)?.[1];
 /** 用一份“第一章该教的都教完了”的真存档进大活那晚，和玩家在地图上点那张卡一样 */
 const NIGHT = async (fresh) => {
-  const V = globalThis.__vr; if (fresh) { const { fresh: F } = await import('/src/game/fresh.js'), d = F(9); d.stat.runs = 9; d.stat.wins = 8; d.look.gift = 2; V.state.load(d); V.state._swap(V.state.d); /* 盘上也换掉：前一个剧本存过的那份更新，会被当成别的标签页写的抢回来 */ } const { blank } = await import('/src/game/night.js');
+  const V = globalThis.__vr; if (fresh) { const { fresh: F } = await import('/src/game/fresh.js'), d = F(9); d.stat.runs = 9; d.stat.wins = 8; d.look.gift = 2; const { fairGear } = await import('/src/game/eco.js'); d.gear = fairGear(1); V.state.load(d); V.state._swap(V.state.d); /* 盘上也换掉：前一个剧本存过的那份更新，会被当成别的标签页写的抢回来 */ } const { blank } = await import('/src/game/night.js');
   await V.startRun(blank({ place: 'corner', kind: 'big', seed: 4242 })); const S = V.cur, B = S.mods.list.find((m) => m.which); return { ease: S.run.plan.ease, first: S.guards.plan.first, time: S.time, phase: B?.phase, say: document.querySelector('.toast')?.textContent || '', mods: S.run.mods.heist };
 };
 
@@ -23,7 +23,7 @@ export default [
       const a = await c.page.evaluate(NIGHT, true); c.say(JSON.stringify(a)); c.ok(a.mods.includes('big/coin') && a.phase === 'wait' && a.ease === 0, '真存档进大活那晚，金币在猫头里'); await c.go({ skill: 'normal', only: ['big'], max: 90 }, () => __big.job().phase === 'home');
       const h = await c.page.evaluate(async () => {
         const V = globalThis.__vr, S = V.cur, run = S.run; for (let i = 0; i < 40; i++) V.step(1 / 30); S.leave('door'); for (let i = 0; i < 3000 && !(V.name === 'escape' && !V.switching); i++) { V.step(1 / 30); if (i % 60 === 0) await new Promise((r) => setTimeout(r, 0)); }
-        const E = V.cur, roof = !!E.scene.getObjectByName('onroof'), mods = E.mods.list.map((m) => m.id), fin = V.finishEscape.bind(V); V.finishEscape = async () => {}; const o = globalThis.__bots.run({ skill: 'normal', max: 200 }); V.finishEscape = fin; const st = V.state, old = st.settle; let show = []; st.settle = (r) => { const q = old.call(st, r); show = st.d.street.show.map((x) => x.k + (x.id ? ':' + x.id : '')); return q; }; await fin(run); delete st.settle;
+        const E = V.cur, roof = !!E.scene.getObjectByName('onroof'), mods = E.mods.list.map((m) => m.id), fin = V.finishEscape.bind(V); V.finishEscape = async () => {}; const o = globalThis.__bots.run({ skill: 'normal', max: 200 }); V.finishEscape = fin; const st = V.state, old = st.settle; let show = []; st.settle = (r) => { const q = old.call(st, r); show = st.d.street.show.map((x) => x.k + (x.id ? ':' + x.id : '')); return q; }; V.ask = async () => false; /* 没逃掉会问要不要从路上再来，没人点就一直挂着 */ await fin(run); delete V.ask; delete st.settle;
         const d = st.d; return { roof, mods, escaped: run.escaped, errors: o.errors, secs: +run.roadSecs.toFixed(0), got: Object.keys(d.story.got), staff: d.story.staff, ch: d.story.ch, show, name: V.name };
       }); c.say(JSON.stringify(h)); c.ok(h.mods.includes('big/onroof') && h.roof, '撤离时金币立在车顶'); c.ok(h.escaped && !h.errors.length, '逃掉了'); c.ok(h.got.includes('coin') && h.ch === 2 && h.show.includes('part:coin') && h.staff.length === 1, '结算：到手、进第二章、排上装真货那段、来了一位员工'); c.ok(h.name === 'street', '回到老街');
     },

@@ -32,8 +32,11 @@ export function askGeo(c) {
   const t = L('猫呢？', "WHERE'S THE CAT?"); for (const s of [1, -1]) c.add(box(.07, 1.05, .06, 0), WOOD, 'satin', { x: s * .46, y: .52, z: -.04, d: LY.wood }); c.add(cyl(.62, .56, .1, 16, .02), '#a9987c', 'matte', { y: .05, d: LY.stucco });
   c.add(box(1.5, .78, .07, .02), WOOD2, 'satin', { y: 1.12, d: LY.wood }); c.face('ask', 1.42, .7, (g, w, h) => { g.fillStyle = '#e8c890'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(90,50,24,.18)'; for (let k = .12; k < h; k += .15) g.fillRect(0, k, w, .012); text(g, t, w / 2, h / 2 + .01, w - .16, h * .62, '#a8301c', { stroke: '#a8301c', sw: .012 }); }, { y: 1.12, z: .038 }, 0, 1.6);
 }
-/** 空心纪念品猫（初稿）：高 1.6 米，铁皮的，接缝看得见，举着手 */
+/** 空心纪念品猫：高 1.6 米，举着手。没有定稿时用铁皮的初稿，接缝看得见 */
 export function fakeGeo(c) {
+  if (tinted(c, 'souvenir', { cast: true }, [(r, g, b, q) => r > .55 && g < r * .5 && g > r * .25 && b < .06, '#eebd3e', .84])) { // GPT 的：黄漆假金，底座前面那条白边写字
+    c.face('fake', .5, .09, (g, w, h) => { g.fillStyle = '#fae0b0'; g.fillRect(0, 0, w, h); text(g, L('旅游纪念品', 'SOUVENIR'), w / 2, h / 2, w - .03, h * .86, '#b0281c'); }, { y: .075, z: .512 }, 0, 3); return;
+  }
   const G = '#e0b04a', D = '#a8702a'; c.add(deform(sphere(.5, 18, 12), (v) => { v.y = v.y * 1.05 + .5; if (v.y < .04) v.y = .04; }), G, 'gold'); c.add(deform(sphere(.46, 18, 12), (v) => { v.y = v.y * .82 + 1.16; }), G, 'gold'); for (const s of [1, -1]) c.add(cyl(.15, .01, .26, 4, 0), G, 'gold', { x: s * .25, y: 1.5, rz: -s * .24 }); c.add(torus(.4, .045, 6, 20), '#c8402a', 'gloss', { y: .84, rx: H });
   c.add(taper(.03, 1.3, 1.02, .03, .8, 0), D, 'metal', { y: .72, z: -.02, ao: 0, cast: false }); c.add(cyl(.13, .13, .5, 10, .05), G, 'gold', { x: -.46, y: 1.12, z: .2, rz: .18 }); c.add(sphere(.17, 10, 8), G, 'gold', { x: -.5, y: 1.4, z: .22 }); for (const s of [1, -1]) { c.add(torus(.075, .015, 4, 10, PI), '#4a2414', 'satin', { x: s * .17, y: 1.18, z: .435, rx: -.05, ao: 0, cast: false }); c.add(soft(.26, .16, .34, .07, 2), G, 'gold', { x: s * .24, y: .08, z: .42 }); }
   c.face('fake', .34, .2, (g, w, h) => { g.fillStyle = '#fff3d8'; g.fillRect(0, 0, w, h); text(g, L('试用品', 'SAMPLE'), w / 2, h / 2, w - .04, h * .6, '#b0281c'); }, { x: .1, y: .6, z: .5, rx: -.06, rz: .08 }, 0, 2); // 肚子上还贴着标签

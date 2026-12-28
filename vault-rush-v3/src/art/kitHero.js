@@ -5,19 +5,24 @@ import { box, cyl, ring, sphere, torus, tube, soft, taper, cachedMesh, detail } 
 import { B, HY } from './characterKit.js';
 import { Ball, skin } from './sculpt.js';
 import { toyTier } from './toyShader.js';
+import { gpt } from './kitGpt.js';
 
 const PI = Math.PI, INK = '#2a1d1a', CREAM = '#fff3d8', RED = '#ef4a2a', GOLD = '#ffc23a', TEAL = '#1f6f6b', ORANGE = '#f2812a', TAN = '#b8693a', TAN2 = '#8f4a26';
 const lod = () => (toyTier.hi ? 2 : toyTier.lod < 0.6 ? 0 : 1);
 const part = (key, build, o) => cachedMesh('kh_' + key + lod(), (k) => { const { e, lite } = detail, l = lod(); detail.e = [0.012, 0.006, 0.002][l]; detail.lite = l < 2 ? 1 : 0; try { build(k); } finally { detail.e = e; detail.lite = lite; } }, o);
 
+/** 手套、鞋套要盖得住升到四级往上的大手套、大靴子：[看哪样装备, 宽高长各放大多少, 往外挪多少] */
+const GROW = { mitt: ['gloves', 1.5, 1.12, 1.24, 0.03], paw: ['shoes', 1.22, 1, 1.24, 0] };
+function grow(ch, bone, m) { const g = GROW[/^kh_(mitt|paw)/.exec(m.name)?.[1]]; if (!g || !(ch.plan?.L[g[0]] > 3)) return; m.scale.set(m.scale.x * g[1], m.scale.y * g[2], m.scale.z * g[3]); m.position.x += g[4] * (/L$/.test(bone) ? 1 : -1); }
 /** 挂到骨头上。at：相对骨头的 x y z rx ry rz s。顺手记进 ch.worn：这些要排在剪影之后画，见 mods/skill/count.js 的 hud */
-export function wear(ch, bone, m, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1 } = {}) { onBody(ch, m); ch.mesh.skeleton.bones[B[bone]].add(m); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.setScalar(s); return m; }
+export function wear(ch, bone, m, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1 } = {}) { onBody(ch, m); ch.mesh.skeleton.bones[B[bone]].add(m); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.setScalar(s); grow(ch, bone, m); return m; }
 
 /** 不挂骨头、但也总在人身前的（怀里的托盘、捆塔的绳子） */
 export function onBody(ch, m) { (ch.worn ||= new Set()).add(m); return m; }
 
 /** 棒球手套 0.24×0.27×0.17，挂 handL / handR。side：左 1 右 -1（拇指朝身体前面） */
 export const mitt = (side = 1) => part('mitt' + side, (k) => {
+  if (gpt(k, 'mitt', { side })) return;
   k.add(soft(0.12, 0.2, 0.17, 0.05), TAN, 'leather', { x: 0.01 * side, y: -0.085 }); for (let i = 0; i < 4; i++) k.add(cyl(0.028, 0.024, 0.12, 8), TAN, 'leather', { x: 0.015 * side, y: -0.2 + Math.abs(i - 1.5) * 0.012, z: -0.06 + i * 0.042 });
   k.add(cyl(0.03, 0.026, 0.12, 8), TAN, 'leather', { x: -0.03 * side, y: -0.09, z: 0.1, rx: -0.7 }); k.add(box(0.03, 0.1, 0.05, 0.008), TAN2, 'leather', { x: -0.015 * side, y: -0.16, z: 0.075, rx: -0.3 }); for (let i = 0; i < 3; i++) k.add(box(0.034, 0.012, 0.02, 0), CREAM, 'fabric', { x: -0.015 * side, y: -0.13 - i * 0.025, z: 0.075, ao: 0 });
   k.add(torus(0.062, 0.018, 6, 14), RED, 'leather', { y: 0.015, rx: PI / 2 }); k.add(cyl(0.018, 0.018, 0.012, 8), GOLD, 'brass', { x: 0.07 * side, y: -0.06, rz: PI / 2 });
@@ -41,11 +46,13 @@ export const trampPack = () => part('tramppack', (k) => { k.add(ring(0.3, 0.262,
 export const capeCorner = () => part('cape', (k) => { k.add(taper(0.05, 0.3, 0.02, 0.16, 0.03, 0.012), RED, 'cloth', { y: -0.1, rz: 0.1 }); k.add(taper(0.03, 0.17, 0.012, 0.05, 0.028, 0.01), '#ffb52e', 'cloth', { x: 0.07, y: -0.24, z: -0.012, rz: 0.4 }); k.add(torus(0.05, 0.022, 5, 10), '#a82612', 'cloth', { y: 0.01, rx: PI / 2 }); });
 /** 胸前的金怀表 0.28×0.42×0.08，挂 chest，原点在贴身那一面。盖子掀着，没有数字 */
 export const tickerWatch = () => part('ticker', (k) => {
+  if (gpt(k, 'ticker')) return;
   k.add(cyl(0.1, 0.1, 0.045, 18, 0.01), GOLD, 'gold', { y: -0.04, z: 0.025, rx: PI / 2 }); k.add(cyl(0.082, 0.082, 0.012, 18), CREAM, 'satin', { y: -0.04, z: 0.05, rx: PI / 2 }); k.add(box(0.012, 0.06, 0.008, 0), INK, 'satin', { y: -0.015, z: 0.058, ao: 0 }); k.add(box(0.045, 0.012, 0.008, 0), RED, 'satin', { x: 0.018, y: -0.04, z: 0.058, ao: 0 });
   k.add(cyl(0.1, 0.1, 0.016, 18), GOLD, 'gold', { x: -0.13, y: -0.04, z: 0.075, rx: PI / 2, rz: 0.5 }); k.add(cyl(0.02, 0.02, 0.04, 8), GOLD, 'gold', { y: 0.075, z: 0.025 }); k.add(tube([[0, 0.09, 0.02], [0.06, 0.16, 0.02], [0.13, 0.2, 0]], 0.014, 6, 6), GOLD, 'gold');
 });
 /** 肉垫鞋套 0.24×0.16×0.36，套在鞋外面，左右一样，挂 footL / footR，原点在脚骨 */
 export const pawShoe = () => part('paw', (k) => {
+  if (gpt(k, 'paw')) return;
   k.add(soft(0.2, 0.12, 0.32, 0.055), '#b9b4b0', 'velvet', { y: -0.032, z: 0.05 }); k.add(torus(0.075, 0.022, 6, 14), '#8f8a88', 'velvet', { y: 0.03, z: -0.02, rx: PI / 2 });
   for (let i = 0; i < 3; i++) k.add(sphere(0.036, 8, 6), '#ff9fb0', 'rubber', { x: (i - 1) * 0.062, y: -0.03, z: 0.2, sy: 0.9 }); k.add(sphere(0.055, 10, 6), '#ff9fb0', 'rubber', { y: -0.082, z: 0.06, sy: 0.4, sx: 1.2 });
 });
@@ -64,7 +71,7 @@ export const bowTie = () => part('bowtie', (k) => { k.both((q, s) => q.add(taper
 /** 后面两片燕尾 0.36×0.4，挂 coat（跟着后摆晃） */
 export const coatTails = () => part('tails', (k) => k.both((q, s) => q.add(taper(0.07, 0.42, 0.02, 0.17, 0.035, 0.012), '#241c22', 'velvet', { x: 0.095 * s, y: -0.14, z: -0.04, rx: 0.16, rz: 0.05 * s })));
 /** 左眼上的单片放大镜 0.26×0.3×0.06，挂 head */
-export const monocle = () => part('loupe', (k) => { k.add(torus(0.088, 0.017, 6, 20), GOLD, 'gold'); k.add(cyl(0.082, 0.082, 0.008, 18), '#cfeaf2', 'glassy', { rx: PI / 2 }); k.add(tube([[0.085, -0.02, 0], [0.13, -0.1, -0.03], [0.12, -0.2, -0.08]], 0.008, 7, 5), GOLD, 'gold'); });
+export const monocle = () => part('loupe', (k) => { if (gpt(k, 'loupe')) return; k.add(torus(0.088, 0.017, 6, 20), GOLD, 'gold'); k.add(cyl(0.082, 0.082, 0.008, 18), '#cfeaf2', 'glassy', { rx: PI / 2 }); k.add(tube([[0.085, -0.02, 0], [0.13, -0.1, -0.03], [0.12, -0.2, -0.08]], 0.008, 7, 5), GOLD, 'gold'); });
 /** 伙计引开保安时穿的红帽兜：罩在头上，两只猫耳朵。挂 head */
 export const redHood = () => part('redhood', (k) => {
   const y = HY - 1.07; skin(k, new Ball(0.372, 0.366, 0.378, { y: y + 0.01, z: -0.05, side: true, e: 2.1, ev: 2.1 }), RED, 'cloth', { na: 22, nv: 12, zones: [{ a: [-0.6, 0.9], v: [0.16, 0.84], c: null }, { a: [-PI, -0.6], v: [0.46, 0.54], c: CREAM }] });

@@ -35,3 +35,5 @@ export class First {
 }
 /** 吃了这条规矩的亏（或者占到了便宜）：发 rule:hit，头一次的票签也算看过了 */
 export function hit(S, first, id, o = {}) { S.bus.emit('rule:hit', { id, ...o }); first.done(); }
+/** 规矩自己开着的巡逻：脚归插件管，眼睛还是引擎那一套（画扇形、认人、喊话扣钟）。先按自己的走法把 g 挪好，再叫它 */
+export function look(S, g, dt, d) { const { vx, vz, yaw, wait } = g; g.wait = 1e-6; S.guards._patrol(g, dt, d); g.wait = wait; if (g.state === 'patrol') { g.vx = vx; g.vz = vz; g.yaw = yaw; } }

@@ -60,9 +60,9 @@ export function planNight(save, place, seed, { card = null, tier } = {}) {
   const mine = bank && kind === 'bank' && !all && s.ch <= 6 && p.id === chap(save).place, step = mine ? left(save)[0] || { b: 'free' } : null, beat = !step ? null : step.b === 'free' ? 'free' : step.key, up = step?.b === 'tier2' ? 2 : step?.b === 'tier3' ? 3 : 1;
   const t = !bank ? 1 : tierOk(tier) ?? Math.max(up, tierOk(card?.tier) ?? (kind === 'big' ? tierCap(p.id) : mine ? Math.max(up, s.seen[p.id + '.tier3'] ? 3 : s.seen[p.id + '.tier2'] ? 2 : 1) : oldTier(save, p.id)));
   const knows = (id) => all || (live(HOME[id].place, id) && (!!s.seen[id] || beat === id || HOME[id].n < s.ch)), on = !bank ? [] : [...RULES.filter((id) => !(corner && (id === 'cut' || id === 'locks')) && knows(id)), ...TIER_RULES[p.id].slice(0, t - 1)];
-  const mini = kind === 'mini' ? (MINIS[sc.mini] ? sc.mini : 'mini1') : null, plan = {
+  const haul = big || (beat === 'fakecat' ? beat : null), mini = kind === 'mini' ? (MINIS[sc.mini] ? sc.mini : 'mini1') : null, plan = {
     place: p.id, tier: t, beat, treat: null, on, fixed: first ? 'first' : null, locks: on.includes('locks') ? 2 : 0, cuts: p.kind === 'special' || on.includes('cut'), cutAt: kind === 'special' && !save.special.done[p.id] ? 'front' : LAMPS[sc.lamp]?.cutAt || null,
-    badOk: '', must: null, jackOff: first || !!big, jackAt: beat === 'alarm' ? 'B' : null, big: big || (beat === 'fakecat' ? beat : null), ease: big ? Math.min(s.ease[big] || 0, STORY.easeMax) : 0,
+    badOk: '', must: null, jackOff: first || !!big, jackAt: beat === 'alarm' ? 'B' : null, big: haul, ease: haul ? Math.min(s.ease[haul] || 0, STORY.easeMax) : 0,
     act: kind === 'zero' ? tierOk(sc.act) ?? Math.min(s.finale.act || 1, 3) : 0, mini, lamp: kind === 'lamp' ? sc.lamp || null : null, allow: { lists: ['plain'], events: [], jobs: [] },
     say: big ? (s.ease[big] ? AGAIN : BIGJOBS[big].say) : kind === 'mini' ? MINIS[mini].say : BEATS[beat] || null, fat: [], thin: [], time: first ? STORY.first.quiet : null, guards: first ? STORY.first.guards : null, forbid: kind === 'zero' ? ['roadster', 'trailer'] : [],
   };
@@ -94,14 +94,14 @@ const met = (run, id) => { const [pre, x] = id.split('.'), c = run.night || {}; 
 export function afterNight(save, run) {
   const s = save.story, out = { chapterDone: false, bigDone: false, opened: [], next: null }, p = run.plan, big = p.big, mark = (id) => { s.seen[id] ??= run.no; }; if (run.quit) return out;
   if (!run.empty) {
-    if (p.beat === 'free') { const n = left(save)[0]; if (n?.b === 'free') mark(n.key); } else if (p.beat) mark(p.beat);
+    if (p.beat === 'free') { const n = left(save)[0]; if (n?.b === 'free') mark(n.key); } else if (p.beat && (p.beat !== 'fakecat' || (run.ok && run.bigHome))) mark(p.beat); // 那只假的没拖回来，下回还排这一晚
     if (p.treat && met(run, p.treat)) { mark(p.treat); if (p.treat.startsWith('skill.')) learn(save, p.treat.slice(6)); }
     if (run.place.kind === 'bank') for (const id of fresh(save)) mark('new.' + id);
   }
   if (p.mini && run.ok) { // 小活：踩点拍到的关口记下来；三单做齐，零号金库的卡就来了
     const f = s.finale; if (!f.minis.includes(p.mini)) f.minis.push(p.mini); for (const id of run.tally?.shots || []) if (GATES[id] && !f.shots.includes(id)) f.shots.push(id); if (!minisLeft(save).length) f.act = Math.max(f.act, 1); redeal(save);
   }
-  if (big === 'fakecat') { if (run.ok) save.street.show.push({ k: 'fake' }); } else if (big && run.ok && run.bigHome) {
+  if (big === 'fakecat' && run.ok) { if (run.bigHome) { delete s.ease[big]; save.street.show.push({ k: 'fake' }); } } else if (big && run.ok && run.bigHome) {
     const w = BIGJOBS[big]; s.got[big] = run.no; delete s.ease[big]; if (!s.staff.includes(w.staff)) s.staff.push(w.staff); save.street.show.push({ k: 'part', id: big }); out.bigDone = true;
     if (s.ch === w.ch) { s.ch++; save.street.show.push({ k: 'chapter', ch: s.ch }); out.chapterDone = true; out.opened.push(CHAPTERS[s.ch - 1].place); }
   } else if (big && !run.ok && !run.empty) s.ease[big] = Math.min((s.ease[big] || 0) + 1, STORY.easeMax); // 放弃（空车开走）不算失手；得手了但没带上那一件，也不算
@@ -159,6 +159,7 @@ const NUM = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight',
 export function chapterOf(save) {
   const n = chNo(save), c = CHAPTERS[n - 1], b = blocked(save), out = { n, name: c.name, need: c.need, streetLeft: b?.street || 0, beatsLeft: b?.beats || 0 }, say = (zh, en) => ({ ...out, say: [zh, en] });
   if (save.story.ended || save.story.ch > 7) return say('金猫回家了，店都开着', 'The cat is home. The shops are open.');
+  if (!opened(c.place)) return { ...say('下一家银行还在踩点，先把老街修起来', "Still casing the next bank. Fix up the street for now."), need: 0, streetLeft: 0, beatsLeft: 0 }; // 这一章的地方还没做好：别答应“修够了就有人带图纸来”
   if (b?.garage) return say('车库再升一级，才拖得动它', "Garage level 2 first. It's four tons.");
   if (n === 7) return b ? say(`还有 ${b.beats} 样要准备`, b.beats === 1 ? 'One thing left to get ready.' : `${NUM[b.beats]} things left to get ready.`) : say('都齐了，去接它回家', "All set. Let's bring the cat home.");
   if (b?.street) return say(`再修 ${b.street} 处，就有人带图纸来`, `${many(b.street, 'spot')} and somebody brings blueprints`);

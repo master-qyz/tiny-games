@@ -21,7 +21,7 @@ import { MAPS } from '../data/maps/index.js';
 import { compose } from '../game/deal.js';
 import { Items } from './items.js';
 import { Level } from './level.js';
-import { LOOKS, darkLook, mix } from './looks.js';
+import { darkLook, lookOf, mix } from './looks.js';
 import { Rig } from './light.js';
 import { Interact } from './interact.js';
 import { VanDock } from './van.js';
@@ -40,6 +40,7 @@ import { People } from './people.js';
 import { BreakIn } from './breakin.js';
 import { SHOWS } from './show/index.js';
 import { Take, lower } from './take.js';
+import { TRACK_NAMES } from '../audio/audio.js';
 import { install, words } from './modlist.js';
 
 const _v = new THREE.Vector3();
@@ -64,7 +65,7 @@ export class HeistScene {
     this.bus = new Bus(); this.mult = new Mult(); this.rng = makeRng((run.seed ^ 0x5eed) >>> 0); this.take = new Take(this); this.out = false; this.quiet = 0; this.areas = null; this.clockTalk = true; this.warm = []; this._n = {};
     scene.background = new THREE.Color(mix(pal.bg, '#1a0f0c', 0.08)); scene.fog = new THREE.Fog(scene.background, 48, 96);
     const dark = false; this.dark = dark; /* 停电那晚的画面，等突发插件来开 */ this._bloom0 = this.engine.bloom; this.engine.bloom = { strength: dark ? 0.5 : 0.3, radius: 0.5, threshold: 1.3 };
-    this.light = new Rig(this, dark ? darkLook(LOOKS[run.skin]) : LOOKS[run.skin]);
+    this.light = new Rig(this, dark ? darkLook(lookOf(run)) : lookOf(run));
     const rf = (this.rf = scene.userData.reflect = new Reflection(this.engine, { far: 110 }));
     this.items = new Items(this); this.level = new Level(this, compose(MAPS[run.map], run.hand)); /* 今晚的牌落到地图上 */ this.grid = this.level.grid; this.light.build(this.level); this.light.hideIn(rf); rf.hide.push(this.level.floor.group); rf.small = 0.02;
     this.interact = new Interact(this); this.van = new VanDock(this); if (!run.place.wet) rf.hide.push(this.van.root); /* 干的沥青不反光，车不用进镜子 */ this.fx = new Particles(this.engine.quality === 'low' ? 260 : 460); scene.add(this.fx.object);
@@ -76,7 +77,7 @@ export class HeistScene {
     this.hud = new Hud(this); this.mods.call('hud', this.hud.root); this.tut = new Tutorial(this);
     this._door();
     this.input.setLayout('heist', { action: [L('动作', 'Use'), 'gloves'], throw: null, tool: null });
-    this.audio.music('heist', 0.12);
+    this.audio.music(this._song === 'heist' ? 'heist' : null, 0.12); // 有自己曲子的地方，进场演出时先不放，人能动那一刻才起
     // 破门演出：头一次来演全套，再来只演短的；调试直接开始（intro=1 / intro=short 强制演）
     const want = new URLSearchParams(location.search).get('intro'), seen = this.state.d.seen['bk.' + run.place.id]; this.phase = 'intro'; this._said = 0;
     this.ui.banner(run.place.name, run.place.sub, 'gold', 2300);
@@ -152,7 +153,9 @@ export class HeistScene {
   }
 
   // ---------------------------------------------------------------- 流程
-  _startPlay() { if (this.phase !== 'intro') return; this.phase = 'play'; this._t0 = this.t; this.level.vaultDoor?.set(1); this.ui.bannerEl.hidden = true; this.tut.start(); this.mods.call('start'); }
+  _startPlay() { if (this.phase !== 'intro') return; this.phase = 'play'; this._t0 = this.t; this.level.vaultDoor?.set(1); this.ui.bannerEl.hidden = true; this.tut.start(); this.mods.call('start');
+    const p = this.run.plan; if (p.say && !p.big && !p.mini && !p.act && !/\.tier\d$/.test(p.beat)) this.ui.toast(L(...p.say), 'info', 4000); // 今晚第一次碰上的规矩，开场说一句。档位规矩、大活各有自己的插件说
+  }
   /**
    * 拉铃，重复叫没事。cause：'clock' = 钟自己走完；别的（trophy beam tiger …）都是提前响，钟照走。
    * 插件的 ring 可以先压住，自己稍后带 force 再拉；soft = 不砸门、声音小一半
@@ -219,8 +222,11 @@ export class HeistScene {
     if (talk && !this._said && this.t > 1 && run.time - this.time > 2) { this._said = 1; this.hud.radio(L('收到警报，马上出发！', 'Got the alarm. On our way!')); }
   }
   _wanted() { this.audio.play('guardshout'); this.ui.toast(L(`通缉升级 · ${this.stars()} 星`, `Wanted level up · ${this.stars()} stars`), 'bad', 1500); }
+  /** 平时放哪首：地点卡片写了 music、曲子也登记了就放它；铃响以后一律放警报段 */
+  get _song() { const m = this.run.place.music; return !this.alarm && TRACK_NAMES.includes(m) ? m : 'heist'; }
   _sound() {
-    const run = this.run, talk = this.clockTalk, near = this.alarm ? 1 : talk ? clamp(1 - this.time / run.time, 0, 1) : 0.3; this.audio.music('heist', this.phase === 'intro' ? (this.show.done.bang ? 0.5 : 0) : this.alarm ? 1 : 0.12 + near * 0.6 + (talk && this.time < 15 ? 0.15 : 0));
+    const song = this._song;
+    const run = this.run, talk = this.clockTalk, near = this.alarm ? 1 : talk ? clamp(1 - this.time / run.time, 0, 1) : 0.3; this.audio.music(this.phase === 'intro' && song !== 'heist' ? null : song, this.phase === 'intro' ? (this.show.done.bang ? 0.5 : 0) : this.alarm ? 1 : 0.12 + near * 0.6 + (talk && this.time < 15 ? 0.15 : 0));
     const live = this.phase === 'play' || this.phase === 'leaving', far = this.alarm || talk ? clamp(1 - this.time / 26, 0, 1) : 0; this.audio.loop('alarm', this.alarm && live ? 0.45 : this.show.bell * 0.34); // 刚按下时响一阵，之后只剩报警钮上的灯在闪
     this.audio.loop('siren', !live ? 0 : this.alarm ? 0.3 : 0.32 * far ** 1.6, { rate: 0.86 + far * 0.14 }); // 警笛从几条街外一路近过来
   }

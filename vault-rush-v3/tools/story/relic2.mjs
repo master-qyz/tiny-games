@@ -1,7 +1,7 @@
 // 第二套老物件的剧本：理发转椅（储蓄银行）、金鱼缸、蜡像（珠宝交易行）。每段在 tools/bots/relic2.js 里。跑法：
 //   node tools/bot-story.mjs relic2 --seeds=3 --v        全部
 //   node tools/bot-story.mjs relic2-chair-fling --v      一段
-const NAMES = ['chair-1', 'chair-2', 'chair-3', 'chair-sway', 'chair-fling', 'chair-clock', 'chair-park', 'fish-1', 'fish-2', 'fish-3', 'fish-drop', 'fish-spill', 'fish-patrol', 'wax-1', 'wax-2', 'wax-3', 'wax-hug', 'wax-bait', 'wax-patrol'];
+const NAMES = ['chair-drawn', 'fish-drawn', 'wax-drawn', 'chair-1', 'chair-2', 'chair-3', 'chair-sway', 'chair-fling', 'chair-clock', 'chair-park', 'fish-1', 'fish-2', 'fish-3', 'fish-drop', 'fish-spill', 'fish-patrol', 'wax-1', 'wax-2', 'wax-3', 'wax-hug', 'wax-bait', 'wax-patrol'];
 
 /** 真打一单：先把它那间翻开（机器人不会去找店主），后面机器人照常搬货、顺手带走它，保安、巡逻、钟都是真的 */
 const RUN = {

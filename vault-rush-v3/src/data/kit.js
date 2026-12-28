@@ -3,7 +3,7 @@
 import { L } from '../i18n.js';
 export const COLS = ['fly','high','loud','risk','hush','fine','heavy','crew'];
 export const ITEMS = {
-  jack:     { col:'heavy', size:1, from:['garage',1],  uses:'action', plug:1 },
+  jack:     { col:'heavy', size:1, from:['garage',1],  uses:'action', plug:1, moves:['atm','piano','safe'] },   // moves：带着它，场上这几样摆设不焊死，交给插件推
   trailer:  { col:'heavy', size:2, from:['garage',2],  uses:'auto',   plug:1, ban:['roadster'] },
   twin:     { col:'heavy', size:1, from:['garage',2],  uses:'action', plug:1 },
   vacuum:   { col:null,    size:1, from:['casino',1],  uses:'auto',   plug:1 },
@@ -72,7 +72,7 @@ export const TEXT = {
   roadster: T(L('小跑车','The Roadster'), L('货价加 8%，撤离快，少挨撞','Goods +8%. Quicker getaway, softer bumps.'), L('车位只剩一半多，大件放不下','Just over half the space. No big stuff.')),
   loupe:    T(L('鉴宝放大镜','Jeweler\'s Loupe'), L('进门就标出三处真品，拿到贵六成','Marks three genuine pieces, each worth +60%.'), L('其余的货少收 8%','Everything else pays 8% less.')),
   whistle:  T(L('工头哨子','Foreman\'s Whistle'), L('对着货吹，全来搬；对着门吹，去探路；被追时吹，抱大腿','At loot: all hands. At a door: scout it. When chased: leg hug.'), L('占道具键；你自己的手没变强','Uses the gadget button. Your own paws stay ordinary.')),
-  flash:    T(L('闪光弹','Flashbang'), L('6 米内的保安晕 4 秒','Guards within 6 m see stars for 4 seconds.'), L('一单一颗，免费','One per job, on the house.')),
+  flash:    T(L('闪光弹','Flashbang'), L('6 米内的保安晕 4 秒','Guards within 6 m see stars for 4 seconds.'), L('免费，升级能多带；带了占道具键的东西就用不了','Free. Upgrade to carry more. Any gadget that needs the button replaces it.')),
   rabbit:   T(L('兔子','Bunny'), L('专搬钞票，跑得最快','Carries cash. Fastest legs on the street.'), L('搬不动金条；保安一近就抱头蹲下','Can\'t lift gold. Ducks when a guard gets close.')),
   bear:     T(L('棕熊','Bear'), L('搬金条和钱袋，还捡你掉的货','Hauls gold and sacks, and picks up what you drop.'), L('走得慢，不碰纸钞和箱子','Slow. Won\'t touch paper or boxes.')),
   raccoon:  T(L('浣熊','Raccoon'), L('自己把保管箱一个个打开','Opens deposit boxes on his own.'), L('一箱要 6 到 9 秒，没箱子就白带','6 to 9 seconds each. No boxes, no use.')),

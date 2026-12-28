@@ -65,7 +65,7 @@ export class Hud {
       (E.tip = h('div.hh-tip', { hidden: true })), (E.lock = h('div.hh-lock', { hidden: true })),
       (E.goal = h('div.hh-edge.goal', { hidden: true }, h('i.hpt'), (E.goalI = h('span.gi')), (E.goalT = h('b.num')))),
       (E.arrow = h('div.hh-edge.van', { hidden: true }, h('i.hpt'), icon('tab_van'), (E.arrowT = h('b.num')))),
-      (E.mark = h('div.hh-edge.mark', { hidden: true }, h('i.hpt'), icon('winch'), icon('drill'), (E.markT = h('b')))),
+      (E.mark = h('div.hh-edge.mark', { hidden: true }, h('i.hpt'), icon('winch'), (E.markT = h('b')))),
       (E.keys = h('div.hh-keys')));
     E.staV = E.sta.querySelector('.v'); for (const k of ['goal', 'arrow', 'mark']) E[k]._pt = E[k].firstChild;
     S.ui.hud.append(this.root);
@@ -189,7 +189,7 @@ export class Hud {
         : [h('div.kw', kb(t.mode), t.mode === 'hold' ? how('hold') : null), h('div.htx', h('b', t.verb), t.sub ? h('small', t.sub) : null)];
       const val = t.val ? h('em.num', money(t.val)) : t.q ? h('em.num', t.q) : null;
       el.className = 'hh-tip' + (t.dim && !q ? ' dim' : '') + (val ? ' val' : ''); el.replaceChildren(h('div.tb', (this.ring = h('i.pg')), ...main), val ? h('div.sv', val) : ''); this._pg = -1;
-      if (fresh) { this.kick(el, 'rise'); this._ti = 0; this._tox = this._toy = 0; }
+      if (fresh) { this.kick(el, 'rise'); this._ti = 0; this._tox = this._toy = 0; E.goal._ct = E.arrow._ct = E.mark._ct = 0; /* 水滴这一帧就重挑位置 */ }
       el.hidden = false; this._tw = el.offsetWidth; this._th = el.offsetHeight;
     }
     const pg = Math.round(clamp(t.prog || 0, 0, 1) * 100); if (this._pg !== pg) { this._pg = pg; this.ring.style.transform = `scaleX(${pg / 100})`; }
@@ -273,13 +273,14 @@ export class Hud {
       for (const oy of OY) for (const ox of OX) {
         const px = x0 + ox, py = y0 + oy; if (ox || oy) if (px < pad - 6 || px > W - pad + 6 || py < top - 30 || py > H - bot + 24) continue;
         let c = Math.hypot(ox, oy) + Math.hypot(ox - el._px, oy - el._py) * 0.35; if (c > bs) continue;
-        const o = (r, k) => { c += over(r, px - 31, py - 31, 62, 78) * k; }; for (const r of this.placed) o(r, 0.2); for (const r of this.rects) o(r, 0.06 * r[4]); if (!inside) o(this.body, 0.3);
+        const o = (r, k) => { c += over(r, px - 31, py - 31, 62, 78) * k; }; for (const r of this.placed) o(r, r === this.tipR ? 0.6 : 0.2); for (const r of this.rects) o(r, 0.06 * r[4]); if (!inside) o(this.body, 0.3);
         if (c < bs) { bs = c; bx = ox; by = oy; }
       }
       el._px = bx; el._py = by;
     }
-    el._ox = fresh ? el._px : damp(el._ox, el._px, 12, dt); el._oy = fresh ? el._py : damp(el._oy, el._py, 12, dt); const qx = x0 + el._px, qy = y0 + el._py; this.placed.push([qx - 31, qy - 31, qx + 31, qy + 47]);
+    const quick = el._cv ? 24 : 12; el._ox = fresh ? el._px : damp(el._ox, el._px, quick, dt); el._oy = fresh ? el._py : damp(el._oy, el._py, quick, dt); const qx = x0 + el._px, qy = y0 + el._py; this.placed.push([qx - 31, qy - 31, qx + 31, qy + 47]);
     const sx = x0 + el._ox, sy = y0 + el._oy; if (fresh) { el.hidden = false; this.kick(el._pt, 'pop'); } el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
+    const cv = !!this.tipR && over(this.tipR, sx - 31, sy - 31, 62, 78) > 60; if (el._cv !== cv) { el._cv = cv; el.style.opacity = cv ? 0.22 : ''; } // 正往旁边让、还压着操作提示的那一小会儿，先透过去看得见字
     const a = (inside ? 1.5708 : _p.z > 1 ? Math.atan2(dy, dx) : Math.atan2(_p.y - sy, _p.x - sx)).toFixed(2); if (el._a !== a) { el._a = a; el._pt.style.transform = `rotate(${a - 0.7854}rad)`; } this.txt(lt, label); // 水滴的尖角本来朝右下 45 度
   }
   _edges(dt) {
@@ -291,9 +292,9 @@ export class Hud {
     // 面包车：手里有货指车尾，空手（或已经在车旁）指驾驶座
     if (g && (!load || g.ic === 'tab_van')) E.arrow.hidden = true;
     else { const dr = v.door, seat = !load || Math.hypot(dr.x - p.x, dr.z - p.z) < 3.4, x = seat ? dr.x : v.x, z = seat ? dr.z : v.rear + 1.5; this._edge(E.arrow, x, z, 0, D(x, z), E.arrowT, dt); }
-    const d = S.heavy.drag.find((q) => q.s.state === 'jam') || S.heavy.drag[0], gt = !d && S.level.gates.find((g) => g.state === 'drill');
-    if (d) this._edge(E.mark, d.s.x, d.s.z, 3, d.s.state === 'jam' ? L('卡住！踹它', 'Stuck! Kick it') : `${Math.round((d.done / d.len) * 100)}%`, E.markT, dt, true); else if (gt) this._edge(E.mark, gt.x, gt.z, 2.6, L(`熔门 ${Math.round(gt.t * 100)}%`, `Gate ${Math.round(gt.t * 100)}%`), E.markT, dt, true); else E.mark.hidden = true;
-    this.cls('mj', E.mark, 'jam', d?.s.state === 'jam'); this.cls('mg', E.mark, 'gate', !d && !!gt);
+    const d = S.heavy.drag.find((q) => q.s.state === 'jam') || S.heavy.drag[0];
+    if (d) this._edge(E.mark, d.s.x, d.s.z, 3, d.s.state === 'jam' ? L('卡住！踹它', 'Stuck! Kick it') : `${Math.round((d.done / d.len) * 100)}%`, E.markT, dt, true); else E.mark.hidden = true;
+    this.cls('mj', E.mark, 'jam', d?.s.state === 'jam');
   }
   /** 画面边缘的氛围：警报是左右交替的警灯，最后 15 秒随秒针收紧，被拍到泛黄 */
   _edgeFx() {

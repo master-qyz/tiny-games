@@ -1,5 +1,5 @@
 // 四处特殊地点：地点表、赌场的灯、套娃、集装箱、全部台词。纯数据；怎么算在 game/{special,tigerOdds,portPuzzle}.js，灯光调色在 specialLook.js。places.js 把它们展开进去，字段见那边；这里多出来的几个：
-// set 凑齐哪一套开它；slotRef 量价钱时按几格车位算；guests fear 客人外形和喊的话；head 小票抬头；deco 第一次去成送的摆设；live 现在开不开得出来，false = 上线以后才翻开
+// set 凑齐哪一套开它；slotRef 量价钱时按几格车位算；guests fear 客人外形和喊的话；head 小票抬头；deco 第一次去成送的摆设；idle 带来了也没处用的道具（配道具时提一句）；live 现在开不开得出来，false = 上线以后才翻开
 import { L } from '../i18n.js';
 import { SPECIAL, DOLL } from './tune/special.js';
 export const SPECIALS = {
@@ -9,7 +9,7 @@ export const SPECIALS = {
     time: 100, stars: 1, features: ['camera', 'patrol'], music: 'gulp', show: 'casino', trophyMul: 0.6,
     route: { key: 'downtown', time: 'night', name: L('霓虹大道', 'Neon Strip'), length: 1650, finale: 'train' },
     trophy: { name: L('招财金虎', 'The Lucky Tiger'), desc: L('底下刻着：概不退还。', 'Engraved underneath: No refunds.') },
-    head: L('概不退还', 'NO REFUNDS'), deco: 'tiger',
+    head: L('概不退还', 'NO REFUNDS'), deco: 'tiger', idle: ['twin'],
     pal: { wall: '#8e2430', wall2: '#e8b860', floor: '#5a2a2a', floor2: '#3f1d22', trim: '#ffc23d', light: '#ffd79a', bg: '#2a0f1a' },
     guests: ['tourist', 'lady', 'reader', 'courier', 'granny'],
     fear: [L('它们会动？！', 'They move?!'), L('我就赢了一次……', 'I only won once...'), L('别喂我！', "Don't feed me to it!")],
@@ -20,7 +20,7 @@ export const SPECIALS = {
     time: 180, stars: 2, features: ['camera', 'patrol'], music: 'lullaby', show: 'mansion', trophyMul: 1,
     route: { key: 'canyon', time: 'night', name: L('半山公路', 'Hillside Road'), length: 2300, finale: 'bridge' },
     trophy: { name: L('套娃保险柜', 'The Nesting Safe'), desc: L('打开一只，还有一只。', 'Open one, meet the next.') },
-    head: L('轻手轻脚', 'HANDLE QUIETLY'), deco: 'bed',
+    head: L('轻手轻脚', 'HANDLE QUIETLY'), deco: 'bed', idle: ['twin'],
     pal: { wall: '#3a3f6a', wall2: '#c9a870', floor: '#6a4a34', floor2: '#4e3526', trim: '#d8b25a', light: '#cfdcff', bg: '#0e1730' }, guests: [], fear: [],
   },
   mint: {

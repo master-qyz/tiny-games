@@ -1,8 +1,16 @@
-// 自助洗衣店：圆窗像滚筒。一级三台圆窗洗衣机转起来；二级屋顶两排晾衣绳；三级临街那扇大圆窗换成金鱼缸，三条鱼慢慢游。
+// 自助洗衣店：圆窗像滚筒。一级三台圆窗洗衣机转起来；二级屋顶两排晾衣绳；三级临街那扇大圆窗换成金鱼缸，三条鱼慢慢游，屋顶牵着一只两米长的金鱼气球灯，远远就看得见。
 import { LY, box, cyl, ring, sphere, torus, deform, extrude, H, INK, CREAM, STEEL, DWOOD, WOOD2, lights, awning, shutter, nameBoard, pipe, antenna, cornice, flat, shell, hang, derelict, worksite, stool, goose, text, L } from '../kit.js';
 import { FIXED, SHOP_AT } from '../../data/town.js';
 
 const W = 4.6, HT = 5.8, H1 = 3.0, AT = SHOP_AT.laundry, NO = { cast: false, ao: 0 }, BX = -1.2, BY = 1.75, MX = [0.0, 0.92, 1.84];
+/** 屋顶的金鱼气球灯（三级）：两米长，拿绳子牵在晾衣杆中间，风里慢慢扭头。原点在鱼肚子，头朝 +X */
+const BIG = [0.1, HT + 3.0, -1.75];
+function bigFish(k) {
+  const o = { ao: 0 }, A = [0.55, 0, 0.6]; k.add(deform(sphere(0.62, 16, 11), (v) => { v.x *= 1.22; v.z *= 0.72; if (v.x < 0) v.y *= 1 + v.x * 0.35; }), (x, y) => (y < -0.22 ? '#ffc24a' : '#ff7420'), A, o);
+  for (const [y, r] of [[0.16, 0.55], [-0.16, -0.55]]) k.add(deform(sphere(0.36, 9, 6), (v) => { v.x *= 1.15; v.y *= 0.62; v.z *= 0.22; }), '#ffa03a', A, { x: -0.98, y: y * 1.5, rz: -r, ...o }); k.add(deform(sphere(0.34, 9, 6), (v) => { v.x *= 1.2; v.y *= 0.7; v.z *= 0.2; }), '#ffa03a', A, { x: -0.1, y: 0.6, rz: 0.2, ...o }); // 尾巴、背鳍
+  for (const s of [1, -1]) { k.add(sphere(0.2, 11, 8), '#fff8e8', 'gloss', { x: 0.42, y: 0.12, z: s * 0.33, sz: 0.7, ...o }); k.add(sphere(0.1, 9, 6), INK, 'gloss', { x: 0.47, y: 0.12, z: s * 0.44, sz: 0.6, ...o }); k.add(deform(sphere(0.2, 8, 5), (v) => { v.y *= 0.5; v.z *= 0.25; }), '#ffa03a', A, { x: 0.02, y: -0.16, z: s * 0.5, rz: -0.5, rx: s * 0.4, ...o }); k.add(cyl(0.014, 0.014, 2.5, 3, 0), INK, 'satin', { x: s * 0.42, y: -1.75, rz: s * 0.34, ...o }); }
+  k.add(torus(0.09, 0.035, 6, 12), '#d2480f', 'satin', { x: 0.76, y: -0.06, ry: H, ...o });
+}
 export default {
   id: 'laundry',
   build(c, lv, { wreck } = {}) {
@@ -17,7 +25,7 @@ export default {
       c.add(box(1.5, 0.07, 0.36, 0.01), WOOD2, 'satin', { x: BX, y: 0.45, z: 0.42, d: LY.wood }); for (const s of [1, -1]) c.add(box(0.07, 0.42, 0.3, 0), DWOOD, 'satin', { x: BX + s * 0.6, y: 0.21, z: 0.42 }); // 长凳
     } else { shutter(c, -1.05, 1.95, 2.5, 0.03, { col: '#93a09e', mark: true }); shutter(c, 1.05, 1.95, 2.5, 0.03, { col: '#8a9896', note: AT.note, open: 0.14 }); derelict(c, W, 6); }
     nameBoard(c, 'laundry', 3.5, 0.62, '#fffaf0', '#1f7a74', { y: H1 + 0.46, z: 0.14, rz: -0.035 }, { frame: '#1f7a74', size: 0.74, sp: 0.16 });
-    for (const x of [-1.4, 0.0, 1.4]) { c.add(cyl(0.6, 0.6, 0.14, 22, 0.03), on ? CREAM : '#a59d8e', 'satin', { x, y: 4.65, z: 0.05, rx: H, cast: false }); const lit = lights(c) === 'lit'; c.add(cyl(0.47, 0.47, 0.05, 20, 0), lit ? '#ffc060' : on ? '#7fb8c0' : '#55686a', lit ? [0.4, 0, 0.75] : 'glassy', { x, y: 4.65, z: 0.12, rx: H, ...NO }); for (const q of [0, H]) c.add(box(0.05, 0.94, 0.03, 0), on ? CREAM : '#a59d8e', 'satin', { x, y: 4.65, z: 0.15, rz: q, ...NO }); }
+    for (const x of [-1.4, 0.0, 1.4]) { c.add(cyl(0.6, 0.6, 0.14, 22, 0.03), on ? CREAM : '#a59d8e', 'satin', { x, y: 4.65, z: 0.05, rx: H, cast: false }); const lit = lights(c) === 'lit'; c.add(cyl(0.47, 0.47, 0.05, 20, 0), lit ? '#f0943a' : on ? '#7fb8c0' : '#55686a', lit ? [0.4, 0, 0.5] : 'glassy', { x, y: 4.65, z: 0.12, rx: H, ...NO }); for (const q of [0, H]) c.add(box(0.05, 0.94, 0.03, 0), on ? '#2f6f68' : '#a59d8e', 'satin', { x, y: 4.65, z: 0.15, rz: q, ...NO }); }
     cornice(c, W, HT - 0.08, on ? CREAM : '#a8a698'); flat(c, W, HT, wall, 0.4); pipe(c, 2.15, 0, HT); if (!on) antenna(c, -1.2, HT, -2.2);
     if (lv > 1) { // 屋顶两排晾衣绳，红帽衫也在；门口一只泡泡机
       for (const [z, n, seed, hood] of [[-0.9, 7, 11, 4], [-2.6, 6, 23, -1]]) { hang(c, [-2.0, HT + 1.7, z], [2.0, HT + 1.7, z], n, seed, { hood }); for (const x of [-2.05, 2.05]) c.add(cyl(0.04, 0.04, 1.85, 6, 0), DWOOD, 'satin', { x, y: HT + 0.9, z }); }
@@ -26,9 +34,10 @@ export default {
     if (on) c.face('coin', 0.62, 0.4, (g, w, h) => { g.fillStyle = '#2f8f88'; g.fillRect(0, 0, w, h); text(g, L('投币', 'COIN-OP'), w / 2, h / 2 + 0.01, w - 0.1, L(0.24, 0.18), '#fff3d8'); }, { x: 2.0, y: 2.1, z: 0.01 }, c.se, 1.5); void INK;
     if (wreck) worksite(c, W, HT, { half: on });
   },
-  glow: (lv) => (lv ? [{ x: BX, y: BY, z: 0.4, color: '#a8f0f0', r: 1.2 }, { x: 0.9, y: 1.6, z: 0.2, color: '#ffe2b0', r: 1.8, pool: 2.4 }] : []),
+  glow: (lv) => (lv ? [{ x: BX, y: BY, z: 0.4, color: '#a8f0f0', r: 1.2 }, { x: 0.9, y: 1.6, z: 0.2, color: '#ffe2b0', r: 1.8, pool: 2.4 }, ...(lv > 2 ? [{ x: BIG[0], y: BIG[1], z: BIG[2] + 0.5, color: '#ff9a4a', r: 1.9 }] : [])] : []),
   movers: (lv) => (lv ? [{ key: 'drums', at: [0, 0, 0], n: 3, make: (k) => { k.add(cyl(0.27, 0.27, 0.05, 16, 0), '#3a4a58', 'gloss', { rx: H, ao: 0 }); const C = ['#e8603f', '#3f8fae', '#ffc23d', '#5fae6b', '#fff3d8']; for (let i = 0; i < 5; i++) k.add(deform(sphere(0.095, 8, 6), (v) => { v.z *= 0.35; }), C[i], 'cloth', { x: Math.cos(i * 1.257) * 0.15, y: Math.sin(i * 1.257) * 0.15, z: 0.035, sx: 1.2, rz: i, ao: 0 }); },
     tick: (o, t, i) => { o.position.set(MX[i], 0.62, -1.36); o.rotation.set(0, 0, -t * (2.2 + i * 0.5) + Math.sin(t * 0.9 + i) * 0.8); } },
+    ...(lv > 2 ? [{ key: 'bigfish', at: BIG, make: bigFish, cast: true, tick: (m, t) => { m.position.y = BIG[1] + Math.sin(t * 0.8) * 0.14; m.rotation.set(Math.sin(t * 0.63) * 0.05, 0.5 + Math.sin(t * 0.37) * 0.35, Math.sin(t * 1.1) * 0.06); } }] : []),
     ...(lv > 2 ? [{ key: 'fishes', at: [0, 0, 0], n: 3, make: (k) => { k.add(deform(sphere(0.12, 10, 7), (v) => { v.x *= 1.35; v.z *= 0.45; }), '#ff7a2a', [0.3, 0, 0.5], { ao: 0 }); k.add(extrude([[0, 0], [-0.17, 0.11], [-0.12, 0], [-0.17, -0.11]], 0.02, 0), '#ffb04a', [0.3, 0, 0.5], { x: -0.13, ao: 0 }); k.add(extrude([[-0.05, 0], [0.06, 0], [-0.04, 0.1]], 0.015, 0), '#ffb04a', [0.3, 0, 0.5], { y: 0.09, ao: 0 }); k.add(sphere(0.018, 6, 4), INK, 'gloss', { x: 0.11, y: 0.03, z: 0.045, ao: 0 }); },
-      tick: (o, t, i) => { const a = t * (0.35 + i * 0.08) + i * 2.1, x = Math.cos(a) * 0.4; o.position.set(BX + x, BY + 0.24 - i * 0.24 + Math.sin(t * 1.1 + i * 2) * 0.05, 0.2); o.rotation.set(0, Math.sin(a) > 0 ? Math.PI : 0, Math.sin(t * 3 + i) * 0.08); } }, { key: 'tank', at: [BX, BY, 0.12], make: (k) => { k.add(cyl(0.72, 0.72, 0.04, 28, 0), '#4fb4d8', [0.2, 0, 0.55], { rx: H, ao: 0 }); for (let i = 0; i < 7; i++) k.add(sphere(0.09, 6, 4), ['#d9b27a', '#b98a52', '#e8d2a0'][i % 3], 'matte', { x: -0.36 + i * 0.12, y: -0.5 - (i % 2) * 0.03, z: 0.03, sz: 0.4, ao: 0 }); for (const [x, l] of [[-0.3, 0.4], [-0.18, 0.28], [0.34, 0.5]]) k.add(deform(box(0.06, l, 0.02, 0), (v) => { v.x += Math.sin(v.y * 9) * 0.03; }), '#3f9a5a', 'satin', { x, y: -0.48 + l / 2, z: 0.04, ao: 0 }); } }] : [])] : []),
+      tick: (o, t, i) => { const a = t * (0.35 + i * 0.08) + i * 2.1, x = Math.cos(a) * 0.4; o.position.set(BX + x, BY + 0.24 - i * 0.24 + Math.sin(t * 1.1 + i * 2) * 0.05, 0.2); o.rotation.set(0, Math.sin(a) > 0 ? Math.PI : 0, Math.sin(t * 3 + i) * 0.08); } }, { key: 'tank', relic: 'fish', at: [BX, BY, 0.12], make: (k) => { k.add(cyl(0.72, 0.72, 0.04, 28, 0), '#4fb4d8', [0.2, 0, 0.55], { rx: H, ao: 0 }); for (let i = 0; i < 7; i++) k.add(sphere(0.09, 6, 4), ['#d9b27a', '#b98a52', '#e8d2a0'][i % 3], 'matte', { x: -0.36 + i * 0.12, y: -0.5 - (i % 2) * 0.03, z: 0.03, sz: 0.4, ao: 0 }); for (const [x, l] of [[-0.3, 0.4], [-0.18, 0.28], [0.34, 0.5]]) k.add(deform(box(0.06, l, 0.02, 0), (v) => { v.x += Math.sin(v.y * 9) * 0.03; }), '#3f9a5a', 'satin', { x, y: -0.48 + l / 2, z: 0.04, ao: 0 }); } }] : [])] : []),
 };

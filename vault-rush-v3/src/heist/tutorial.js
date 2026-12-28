@@ -4,6 +4,7 @@
 // 装过钞票并成功开车离开才算结业（seen.heist），剩下没教到的搬法改由讲解卡补上。
 import * as THREE from 'three';
 import { keyed } from '../core/keys.js';
+import { LOOT } from '../data/loot.js';
 import { L } from '../i18n.js';
 
 const METHOD_OF = { till: 'bag', rack: 'bag', cart: 'bag', gold: 'stack', sack: 'toss', box: 'pick', case: 'glass', art: 'fragile', trophy: 'fragile', heavy: 'push', statue: 'winch', hook: 'winch' };
@@ -67,7 +68,7 @@ export class Tutorial {
     S.hud.tick(dt);
   }
   /** 首次靠近某种货物：弹一张讲解卡 */
-  _cards() { const c = this.S.interact.cur, m = c && !c.busy && METHOD_OF[c.kind]; if (!m || (this.on && TAUGHT.has(m)) || this.seen['m_' + m] || this.cool > this.S.t) return; this.seen['m_' + m] = this.S.run.no; this.cool = this.S.t + 5; this.S.hud.card(m); this.S.audio.play('open', { vol: 0.5 }); }
+  _cards() { const c = this.S.interact.cur, m = c && !c.busy && !c.p?.free && !LOOT[c.L?.item.type]?.free && METHOD_OF[c.kind]; /* 不值钱的东西（free）不怕磕碰，那张卡说的不是它 */ if (!m || (this.on && TAUGHT.has(m)) || this.seen['m_' + m] || this.cool > this.S.t) return; this.seen['m_' + m] = this.S.run.no; this.cool = this.S.t + 5; this.S.hud.card(m); this.S.audio.play('open', { vol: 0.5 }); }
   /** 行动结束。away：带着货成功开走 */
   finish(away) { if (this.on && away && (this.S.run.count.cash || 0) > 0) this.seen.heist = this.S.run.no; }
 }

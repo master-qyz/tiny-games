@@ -11,7 +11,7 @@ import { disposeTree } from '../core/engine.js';
 import { LOOP_NAMES } from '../audio/audio.js';
 import { openSettings } from '../ui/settings.js';
 import { ON_VAN } from '../data/gear.js';
-import { PLAZA, SHOPS, SHOP_IDS } from '../data/street.js';
+import { PLAZA, RELICS, SETS, SHOPS, SHOP_IDS } from '../data/street.js';
 import { STREET } from '../data/tune/street.js';
 import { ready } from '../data/ready.js';
 import { SHOP_AT, SHOTS } from '../data/town.js';
@@ -20,7 +20,7 @@ import { ensure } from '../game/night.js';
 import { canAdd, crewList, fix, put, saveKit } from '../game/kit.js';
 import { homecoming, shown, visit } from '../game/street.js';
 import { Garage } from '../hub/garage.js';
-import { Town, planOf } from './town.js';
+import { DECOR_ART, Town, planOf } from './town.js';
 import { StreetLight } from './light.js';
 import { Folk } from './people/folk.js';
 import { Talk } from './people/talk.js';
@@ -28,10 +28,13 @@ import { Runner } from './show/runner.js';
 import { SHOWS } from './show/index.js';
 import { park, playlist, rewind } from './show/arrive.js';
 import depart from './show/depart.js';
+import { play as combine } from './show/combine.js';
 import opening, { warmPast } from './show/opening.js';
 import { bind } from './hands.js';
 import { api } from './show/stage.js';
+import { shootNow } from './press.js';
 import { INDOOR, PAGES, mountShell } from './ui/shell.js';
+import { openPapers } from './ui/paper.js';
 import { mountResult } from './ui/result.js';
 import { bankCard, giftCard, gifts } from './ui/unlock.js';
 import { tell, words } from './ui/said.js';
@@ -127,7 +130,8 @@ export class StreetScene {
   /** 出发：伙计爬车、开走，演完转场。card 空 = 新存档第一单 */
   async depart(card, opt = {}) {
     if (this.mode === 'depart' || this.game.switching) return; const { d } = this.state, k = fix(d, d.kit.sets[d.kit.cur]); this.hud.leave(); this.close(true); this._mode('depart'); this._lock(); this.audio.play('board');
-    this.runner.skipAll(); await this.runner.push(depart({ crew: crewList(k, d).map((c) => c.id), seat: k.seat })); return this._run(card, opt);
+    this.runner.skipAll(); const set = card?.kind === 'special' && Object.values(SETS).find((s) => s.opens === card.place); if (set) await combine(this.runner, set.id, { short: true }); // 去特殊地点那晚：先看一眼那一套怎么拼
+    await this.runner.push(depart({ crew: crewList(k, d).map((c) => c.id), seat: k.seat })); return this._run(card, opt);
   }
   _run(card, opt) { focus.lock(false); this.mode = 'gone'; tell(this.game, words(this.state.d)); return this.game.startRun(card, opt); }
 
@@ -146,8 +150,15 @@ export class StreetScene {
   }
   /** 点了街上一样东西该去哪 */
   go(id) {
-    if (this.mode !== 'free') return; if (id === 'van') return this.open(this.state.d.stat.runs ? 'van' : 'job'); if (id === 'sign') return this.open('trophy'); if (id === 'board') return this.open('street'); if (SHOPS[id] || PLAZA[id]) return this.open('street', { id });
+    if (this.mode !== 'free') return; if (id === 'van') return this.open(this.state.d.stat.runs ? 'van' : 'job'); if (id === 'sign') return this.open('trophy'); if (id === 'board') return this.papers();
+    if (this.state.d.street.plaza[id] && DECOR_ART[id]?.poke) return DECOR_ART[id].poke(this); // 会动的摆设：点它就动
+    if (SHOPS[id] || PLAZA[id]) return this.open('street', { id });
     if (id === 'cat') { this.town.plinth.bump(); this.audio.play('catbell', { vol: .5 }); this.talk.tap('bean'); } else if (id === 'pile') this.talk.tap('bean');
+  }
+  /** 布告栏：登过报就翻开看，没拍过的那期当场补拍（排在画主画面之前，借用画布不会闪）；一期都没有就开老街页 */
+  papers() {
+    if (!this.state.d.street.news.length) return this.open('street'); const { engine, street, town, light, folk } = this;
+    return openPapers(this, { shoot: (ed) => new Promise((ok) => { const f = () => { this.holds.delete(f); ok(this.indoor ? null : shootNow({ engine, scene: street, town, light, folk }, ed)); }; this.holds.add(f); }) });
   }
   shape() { this.el.dataset.shape = shapeOf(this.engine.w, this.engine.h); }
   _size(now = false) { const { w, h: hh } = this.engine; this.shape(); this.free = this.ticket ? this.ticket.freeRect(w, hh) : this.hud.freeRect(w, hh); this.cam.frame(w, hh, this.free, now); this.hud.size(w, hh); this.indoor?.size(w, hh, this.free, now); }
@@ -176,7 +187,7 @@ export class StreetScene {
   /** 小票：停稳了打出来，玩家看完自己选去哪 */
   _ticket(snap) {
     if (!this.sum || this.ticket || this.paid || this.mode !== 'home') return; focus.lock(false); this.el.dataset.live = '1';
-    this.ticket = mountResult(this, { snap, live: true, paid: () => this._cashIn(), done: (to) => this._settled(to) }); this._size(); this.audio.play('open', { vol: .7 });
+    this.ticket = mountResult(this, { snap, live: true, paid: () => this._cashIn(), done: (to) => this._settled(to) }); this._size(); this.audio.play('open', { vol: .7 }); const r = RELICS[snap?.heard]; if (r) this.ui.toast(L(`${r.name}还在里面，明晚再来`, `${r.name} is still in there. Try again tomorrow.`), 'gold', 4200);
   }
   /** 小票上选好了：剩下的几段接着演，演完停在选的那一页。再来一单就不演了，直接开行动页那张卡 */
   _settled(to) { if (this.mode !== 'home') return; this.paid = true; this.to = to.again ? { page: 'job' } : to; this._closeTicket(); if (to.again) { this._free(this.to); const c = this.state.d.night.cards?.[0]; if (c) this.depart(c); return; } if (!this.runner.busy) this._rest(); }

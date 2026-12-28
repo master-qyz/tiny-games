@@ -15,7 +15,7 @@ import { clamp, dampAngle, money } from '../../../core/util.js';
 import { lean } from '../../guards.js';
 import { Chairman } from './chairman.js';
 import { MansionView, SkyClock } from './mansionView.js';
-import { Talk, Teach, hasSound, say, sound } from './kit.js';
+import { Talk, Teach, say, sound } from './kit.js';
 
 const D = DOLL, SAID = SAY.mansion, N = D.pay.length, SUM = D.pay.reduce((a, b) => a + b, 0), _a = new THREE.Vector3(), _b = new THREE.Vector3(), POSE = { action: 'none', lean: 0 }, PI2 = Math.PI / 2;
 
@@ -169,7 +169,7 @@ export default class Mansion {
     if (this.asleep) for (let k = dt; k > 1e-6; k -= 0.1) this._breathe(Math.min(0.1, k), live); this.boss.breath = this.view.breath; this.doll.update(dt); this.boss.update(dt);
     if (live) {
       if (this.asleep) S.mult.set('clock', 'mansion', P.running && P.speed > 1 ? D.run : 1); S.light.sky(clamp((1 - S.time / S.run.time - 0.35) / 0.65, 0, 1)); this.talk.update(); this.teach?.update(dt);
-      if (this.asleep && !S.alarm) { if (S.cam.lay === 'p' && Math.hypot(P.pos.x - this.doll.x, P.pos.z - this.doll.z) < D.seeR) S.cam.lz += D.see[S.hud.e.radio.hidden ? 0 : 1] * 2.2 * dt; /* 2.2 是镜头自己往回收的快慢，正好停在那么远 */ if (S.time <= D.bird && !this.told.bird) { this.told.bird = true; this._birds(); } if (S.time <= D.jiggle) { const n = Math.ceil(S.time); if (n !== this.told.tick) { this.told.tick = n; S.audio.play('ticktock', { vol: 0.5, rate: 1.2 }); if (n === 6) this._birds(); } } }
+      if (this.asleep && !S.alarm) { if (S.cam.lay === 'p' && Math.hypot(P.pos.x - this.doll.x, P.pos.z - this.doll.z) < D.seeR) S.cam.lz += D.see[S.hud.e.radio.hidden ? 0 : 1] * 2.2 * dt; /* 2.2 是镜头自己往回收的快慢，正好停在那么远 */ if (S.time <= D.bird && !this.told.bird) { this.told.bird = true; this._birds(); } if (S.time <= D.jiggle) { const n = Math.ceil(S.time); if (n !== this.told.tick) { this.told.tick = n; sound(S, 'ms_clock', { vol: 0.9 }); if (n === 6) this._birds(); } } }
     }
     this.view.update(dt);
   }
@@ -178,8 +178,8 @@ export default class Mansion {
     if (live && b.phase === 'out' && w > D.tick && b.left <= D.tick && this.boss.near(S.player.pos.x, S.player.pos.z, 7)) haptics.feel('tick');
   }
   _hear() { const p = this.S.player.pos; return clamp(1.15 - Math.hypot(p.x - this.bed.x, p.z - this.bed.z) / 24, 0.22, 1); }
-  /** 天快亮了：窗外几声鸟叫。专门的 ms_bird 做好以前拿短哨吹快了顶上 */
-  _birds() { const own = hasSound('ms_bird'); [0, 0.22, 0.38, 1.1, 1.26].forEach((t, i) => (own ? sound(this.S, 'ms_bird', { vol: 0.7, rate: 1 + (i % 3) * 0.12, delay: t }) : this.S.audio.play('whistle1', { vol: 0.22, rate: 2.1 + (i % 3) * 0.25, delay: t }))); }
+  /** 天快亮了：窗外几声鸟叫 */
+  _birds() { [0, 0.22, 0.38, 1.1, 1.26].forEach((t, i) => sound(this.S, 'ms_bird', { vol: 0.7, rate: 1 + (i % 3) * 0.12, delay: t })); }
   leave(ok) { this.teach?.stop(); const n5 = this.S.run.cargo.some((c) => c.type === 'nest5'); this.S.run.mansion = { ok: !!ok, asleep: this.asleep, why: this.why, errs: this.errs, layer: this.doll.layer, pushed: this.doll.st === 'gone', butler: this.saw, nest5: n5, hits: this.boss.hits || 0 }; }
   dispose() { this.boss?.dispose(); this.view?.dispose(); this.S.mult?.clear('clock', 'mansion'); }
 }

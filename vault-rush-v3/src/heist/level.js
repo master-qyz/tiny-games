@@ -1,6 +1,7 @@
 // 建关：墙体、地面、陈设、可搬走的容器（货架/金条架/保管箱/展柜/画/钞票垛/巨像/镇店货）
 import * as THREE from 'three';
 import { BOX_DROPS } from '../data/loot.js';
+import { ITEMS } from '../data/kit.js';
 import { SAFE_DROPS } from '../data/rooms.js';
 import { makeRng, clamp, easeOutBack } from '../core/util.js';
 import { Kit, box, taper, withDetail } from '../art/kit.js';
@@ -11,7 +12,7 @@ import { planLevel, bayOf, runs, TILL_H } from './plan.js';
 import { lootMesh } from '../art/loot.js';
 import { Grid, CELL } from './grid.js';
 import { buildFloor, mix } from './floor.js';
-import { buildWalls, vaultJamb, gateJamb } from './walls.js';
+import { buildWalls, vaultJamb } from './walls.js';
 import { buildDecor } from './decor.js';
 import { buildStreet } from './street.js';
 import { buildCeiling } from './ceiling.js';
@@ -38,9 +39,11 @@ export class Level {
     this.pal = S.run.place.pal; this.plan = planLevel(this.grid, FURN, { taken: S.run.plan.jackOff });
     this.root = new THREE.Group(); S.scene.add(this.root);
     this.rng = makeRng(S.run.seed);
-    this.shelves = []; this.boxes = []; this.cases = []; this.arts = []; this.pallets = []; this.statues = []; this.gates = []; this.entries = []; this.trophy = null;
+    this.shelves = []; this.boxes = []; this.cases = []; this.arts = []; this.pallets = []; this.statues = []; this.entries = []; this.trophy = null;
     /** bulk：等着 heavy.js 来建的大件；slots[家具 id]：只放了碰撞盒的家具在哪，模型由插件自己建；walls：保管箱一共几面墙 */
     this.bulk = []; this.slots = {}; this.walls = 0;
+    /** 带的道具推得走的摆设（底表的 moves）：不焊进场景。家具进 slots；柜子进 safes = [{ o, x, z, yaw, solid, boxes }]，都由道具的插件摆 */
+    this.mine = new Set(S.run.kit.items.flatMap((id) => ITEMS[id]?.moves || [])); this.safes = [];
     this.whole = []; /* 顶点直接写成世界坐标的整块：原点不代表它在哪间，不参加分房间 */ this.total = 0; this.twins = S.engine.tier > 1 ? new Map() : null; // 正本 → 倒影替身
     const statics = []; setLite(S.engine.tier);
     const wall = () => buildWalls(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier), W = S.engine.tier === 2 ? withDetail({ e: 0.005, k: 1, lite: 0 }, wall) : wall(); /* 高档：墙上一厘米以内的倒角在二十米外不到一个像素，省掉 */ this.globes = W.globes; this.root.add(W.group);
@@ -82,14 +85,6 @@ export class Level {
       leaf.set(1); if (this.twins) { const t = rough(P.vaultLeaf).group; t.scale.copy(d.scale); t.position.copy(d.position); t.traverse((o) => { o.layers.set(MIRROR); o.castShadow = false; }); hinge.add(t); S.rf.hide.push(d); }
       if (!this.vaultDoor) this.vaultDoor = leaf; else { const a = this.vaultDoor, f = a.set; a.set = (t) => { f(t); leaf.set(t); }; }
     }
-    // 闸门
-    for (const g of runs(G, 'X')) {
-      const x0 = g[0].x - 1, x1 = g[g.length - 1].x + 1, z = g[0].z;
-      gateJamb(jambs, x0, z, -1); gateJamb(jambs, x1, z, 1);
-      const leaves = g.map((c) => { const l = P.gate(); l.position.set(c.x, 0, z); this.root.add(l); return l; });
-      const gate = { x: (x0 + x1) / 2, z, leaves, open: 0, state: 'shut', t: 0, solid: G.solidBox(x0, z - 0.3, x1, z + 0.3, { tag: 'gate', h: 2 }) };
-      this.gates.push(gate);
-    }
     if (jambs.pos.length) this.whole.push(jambs.mesh());
     // 安保大门：平时锁着，警报后撞开
     for (const m of G.marks.E || []) {
@@ -123,10 +118,10 @@ export class Level {
       this.shelves.push(u); this._add(item, u.n);
     };
     const doors = (make, it, drops) => { // 带门的柜子：门单独实例化，箱体并入静态批
-      const o = make(); put(o, it); this._twin(o, make); if (S.engine.tier > 0) shade(o, it.kind); const list = o.userData.doors; for (const d of list) { d.mesh.userData.par = d.mesh.parent; d.mesh.traverse((q) => { q.userData.nobake = true; }); } out.push(o); const wall = this.walls++, src = this._src(it.kind, it.x, it.z, { wall });
+      const o = make(); put(o, it); this._twin(o, make); if (S.engine.tier > 0) shade(o, it.kind); const list = o.userData.doors; for (const d of list) { d.mesh.userData.par = d.mesh.parent; d.mesh.traverse((q) => { q.userData.nobake = true; }); } const mine = this.mine.has(it.kind) ? { o, x: it.x, z: it.z, yaw: it.yaw, solid: it.solid, boxes: [] } : null; if (mine) this.safes.push(mine); else out.push(o); const wall = this.walls++, src = this._src(it.kind, it.x, it.z, { wall });
       for (const d of list) {
         this.doorBatch.add(d.mesh); const front = d.pos.clone().applyMatrix4(o.matrixWorld), type = rng.weighted(drops);
-        this.boxes.push({ door: d, x: front.x, y: d.pos.y, z: front.z, yaw: it.yaw, type, wall, src, open: 0, done: false, safe: it.kind === 'safe' }); this._add(type);
+        this.boxes.push({ door: d, x: front.x, y: d.pos.y, z: front.z, yaw: it.yaw, type, wall, src, open: 0, done: false, safe: it.kind === 'safe' }); mine?.boxes.push(this.boxes.at(-1)); this._add(type);
       }
     };
     const MAKE = {
@@ -143,7 +138,7 @@ export class Level {
     this.doorBatch = new InstBatch(this.root, 14); this.artSeed = S.run.seed % 97;
     for (const it of this.plan.loot) if (BULK.has(it.kind)) { this.bulk.push({ type: it.kind, x: it.x, z: it.z, yaw: it.yaw, src: this._src(it.kind, it.x, it.z) }); this._add(it.kind); } else MAKE[it.kind]?.(it);
     for (const [seed, p] of this.plan.props.entries()) {
-      if (p.mod) { (this.slots[p.id] ||= []).push({ x: p.x, z: p.z, yaw: p.yaw, solid: p.solid, o: p.o }); continue; }
+      if (p.mod || this.mine.has(p.id)) { (this.slots[p.id] ||= []).push({ x: p.x, z: p.z, yaw: p.yaw, solid: p.solid, o: p.o }); continue; }
       const make = () => (DECO[p.id] || FURN[p.id].make)({ pal: this.pal, skin, seed, dark: S.light.L.dark, arts: p.id === 'panel' && hung(p, this.plan.loot), ...p.o }), o = make(); if (p.o.k) o.scale.x = p.o.k;
       out.push(put(o, { x: p.x, z: p.z, yaw: p.yaw + (p.o.a || 0) })); this._twin(o, make); if (S.engine.tier > 0) shade(o, p.id); // o.a：看起来稍微歪一点（弧度），碰撞盒不变
     }

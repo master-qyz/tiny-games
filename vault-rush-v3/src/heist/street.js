@@ -50,7 +50,7 @@ export function buildStreet(S, G, rf, voids = []) {
   for (const q of voids) put('p', ...q, 0);
   const zn = za - ROAD, zs = zb + ROAD, xw = xa - ROAD, xe = xb + ROAD; for (const [a, b] of [[-FAR, v.x - 4.4], [v.x + 4.4, FAR]]) put('p', a, zn - 16, b, zn, 0); put('p', -FAR, zs, FAR, zs + 20, 0); put('p', -FAR, za, xw, zb, 0); put('p', xe, za, FAR, zb, 0);
   const wash = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([r * a, g * a, b * a, a * 255]), 1, 1); t.needsUpdate = true; junk.push(t); return t; }; // 1×1 痕迹贴图：整体罩一层色
-  const F = floorLook(id, S.run.place.pal), pv = [mix(C[3], '#b3a698', 0.6), mix(C[3], '#988c82', 0.68), '#ffffff', '#ffffff', '#6a6060'], group = new THREE.Group(), mats = [];
+  const F = floorLook(id, S.run.place.pal, S.run.place.id), pv = [mix(C[3], '#b3a698', 0.6), mix(C[3], '#988c82', 0.68), '#ffffff', '#ffffff', '#6a6060'], group = new THREE.Group(), mats = [];
   for (const [K, f] of [['r', F[',']], ['p', { tile: ['paver', pv], rough: 1, metal: 0 }]]) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(strips[K], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(strips[K].map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); const m = tileMat(tileSet(E.renderer, f.tile[0], f.tile[1], K === 'p' ? 512 : SUB[E.quality], tier > 1), K === 'p' ? wash(0, 0, 0, 0) : wash(52, 50, 66, 0.3), [0, 0, 1, 1], f); if (rf && f.strength) rf.apply(m, { strength: f.strength, edge: 0.65, blur: 1.4, gloss: 0.3, warp: 0.5 }); const o = new THREE.Mesh(g, m); o.receiveShadow = true; group.add(o); mats.push(m);
   }

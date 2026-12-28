@@ -2,10 +2,11 @@
 // 还有后四派的：万能地牛、拖斗、双头绞盘、沙袋、真品光圈、红布。
 // 全是一张网格（顶点色），进得了全场合批；会动的部分单独一张，挂在 userData 上。正面朝 +Z，单位米。
 import * as THREE from 'three';
-import { SURF, box, cyl, ring, sphere, torus, tube, taper, extrude, lathe, cachedMesh, detail } from './kit.js';
+import { SURF, box, cyl, ring, sphere, torus, tube, taper, extrude, lathe, cachedGeo, cachedMesh, detail } from './kit.js';
 import { toyTier } from './toyShader.js';
 import { toyMat } from './materials.js';
-import { model } from './gpt/index.js';
+import { into, model } from './gpt/index.js';
+import { drawn, gpt, polish } from './kitGpt.js';
 
 const PI = Math.PI, INK = '#2a1d1a', CREAM = '#fff3d8', RED = '#ef4a2a', GOLD = '#ffc23a', TEAL = '#1f6f6b', STEEL = '#9db0b4', DARK = '#46565a', WOOD = '#a9683c', WOOD2 = '#8a4e2c', ORANGE = '#f2812a';
 const lod = () => (toyTier.hi ? 2 : toyTier.lod < 0.6 ? 0 : 1);
@@ -16,11 +17,13 @@ const group = (...m) => { const g = new THREE.Group(); g.add(...m); return g; };
 export function trampoline() {
   const R = 0.95, H = 0.32;
   const frame = part('tramp', (k) => {
+    if (gpt(k, 'tramp')) return;
     k.add(torus(R - 0.06, 0.055, 8, 28), RED, 'paint', { y: H, rx: PI / 2 });
     for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2 + 0.26; k.add(cyl(0.032, 0.032, H, 8), STEEL, 'metal', { x: Math.cos(a) * (R - 0.06), y: H / 2, z: Math.sin(a) * (R - 0.06) }); k.add(cyl(0.055, 0.06, 0.03, 10), INK, 'rubber', { x: Math.cos(a) * (R - 0.06), y: 0.015, z: Math.sin(a) * (R - 0.06) }); }
     for (let i = 0; i < 16; i++) { const a = (i / 16) * PI * 2; k.add(box(0.12, 0.014, 0.02, 0), CREAM, 'satin', { x: Math.cos(a) * (R - 0.15), y: H - 0.005, z: Math.sin(a) * (R - 0.15), ry: -a, ao: 0 }); }
   });
   const cloth = part('trampcloth', (k) => { // 中间略凹，两圈色环
+    if (gpt(k, 'trampcloth')) return;
     k.add(lathe([[0, -0.05], [0.42, -0.04], [0.8, 0], [0.8, 0.012], [0.42, -0.026], [0, -0.036]], 24, 0.004), '#2b7bb9', 'fabric', { ao: 0.2 });
     k.add(ring(0.62, 0.52, 0.006, 24, 0.001), CREAM, 'fabric', { y: -0.006, ao: 0 }); k.add(cyl(0.16, 0.16, 0.006, 16, 0.001), GOLD, 'fabric', { y: -0.028, ao: 0 });
   });
@@ -30,16 +33,18 @@ export function trampoline() {
 /** 铁锤 长 0.92。原点在握把末端，锤头在 +Y 那头、横着朝 ±X。userData.head = 锤头中心的高 */
 export function hammerProp() {
   const m = part('hammer', (k) => {
+    if (gpt(k, 'hammer')) return;
     k.add(cyl(0.024, 0.03, 0.8, 10), WOOD, 'wood', { y: 0.4 }); k.add(cyl(0.034, 0.034, 0.22, 10), RED, 'rubber', { y: 0.12 }); for (let i = 0; i < 4; i++) k.add(ring(0.038, 0.03, 0.014, 10, 0.003), INK, 'rubber', { y: 0.05 + i * 0.05, ao: 0 });
     k.add(box(0.2, 0.17, 0.17, 0.02), DARK, 'metal', { y: 0.83 }); k.both((q, s) => { q.add(cyl(0.085, 0.072, 0.075, 12, 0.012), STEEL, 'metal', { x: 0.135 * s, y: 0.83, rz: (PI / 2) * -s }); }); k.add(box(0.06, 0.02, 0.06, 0.004), GOLD, 'brass', { y: 0.92 });
   });
-  const g = group(m); g.userData.head = 0.83; return g;
+  const g = group(m); g.userData.head = 0.81; return g;
 }
 
 /** 车顶喇叭 0.42×0.36×0.55，底在 y = 0，喇叭口朝 +Z。userData.horn 会抖 */
 export function roofHorn() {
-  const base = part('hornbase', (k) => { k.add(box(0.3, 0.04, 0.3, 0.01), INK, 'satin', { y: 0.02 }); k.add(cyl(0.03, 0.04, 0.12, 8), STEEL, 'metal', { y: 0.09 }); });
+  const base = part('hornbase', (k) => { if (gpt(k, 'hornbase')) return; k.add(box(0.3, 0.04, 0.3, 0.01), INK, 'satin', { y: 0.02 }); k.add(cyl(0.03, 0.04, 0.12, 8), STEEL, 'metal', { y: 0.09 }); });
   const horn = part('horn', (k) => {
+    if (gpt(k, 'horn')) return;
     k.add(lathe([[0.045, -0.24], [0.055, -0.1], [0.085, 0.05], [0.19, 0.24], [0.21, 0.24], [0.2, 0.27], [0.07, 0.06], [0.03, -0.1], [0.02, -0.24]], 18, 0.004), ORANGE, 'paint', { rx: PI / 2, y: 0.01 });
     k.add(cyl(0.075, 0.085, 0.13, 12), INK, 'satin', { rx: PI / 2, z: -0.28 }); k.add(cyl(0.05, 0.05, 0.02, 10), GOLD, 'glow', { rx: PI / 2, z: 0.04, ao: 0 }); k.add(torus(0.205, 0.014, 6, 20), CREAM, 'paint', { z: 0.255 });
   });
@@ -48,25 +53,28 @@ export function roofHorn() {
 
 /** 七段数字，一张薄片。n = 0~9 */
 const SEG = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f], AT = [[0, 0.15, 0], [0.085, 0.075, 1], [0.085, -0.075, 1], [0, -0.15, 0], [-0.085, -0.075, 1], [-0.085, 0.075, 1], [0, 0, 0]];
-export const scoreDigit = (n) => part('digit' + n, (k) => { k.add(box(0.3, 0.44, 0.03, 0.01), INK, 'satin'); AT.forEach(([x, y, v], i) => { if ((SEG[n] >> i) & 1) k.add(box(v ? 0.045 : 0.15, v ? 0.12 : 0.045, 0.014, 0), GOLD, 'lit', { x, y, z: 0.02, ao: 0 }); }); }).geometry;
+export const scoreDigit = (n) => part('digit' + n, (k) => { if (!gpt(k, 'card')) k.add(box(0.3, 0.44, 0.03, 0.01), INK, 'satin'); AT.forEach(([x, y, v], i) => { if ((SEG[n] >> i) & 1) k.add(box(v ? 0.045 : 0.15, v ? 0.12 : 0.045, 0.014, 0), GOLD, 'lit', { x, y, z: 0.02, ao: 0 }); }); }).geometry;
 /** 车顶记分牌 1.2×0.62×0.12，底在 y = 0，字朝 +Z。userData.cards = [十位, 个位]：set(n) 换数字，翻牌 = 转 rotation.x */
 export function scoreboard() {
+  const fine = drawn('score');
   const body = part('score', (k) => {
+    if (gpt(k, 'score')) return;
     k.add(box(1.2, 0.56, 0.08, 0.02), TEAL, 'paint', { y: 0.34 }); k.add(box(1.24, 0.06, 0.12, 0.014), GOLD, 'brass', { y: 0.63 }); k.add(box(1.24, 0.05, 0.12, 0.014), GOLD, 'brass', { y: 0.075 }); k.both((q, s) => q.add(box(0.05, 0.1, 0.1, 0.01), INK, 'satin', { x: 0.45 * s, y: 0.03 }));
     k.at({ x: -0.4, y: 0.35, z: 0.045 }, (q) => { q.add(torus(0.1, 0.014, 6, 16), RED, 'paint'); q.add(sphere(0.05, 10, 8), ORANGE, 'rubber', { y: 0.02, z: 0.03, sz: 0.6 }); for (const x of [-0.06, 0, 0.06]) q.add(box(0.008, 0.13, 0.008, 0), CREAM, 'fabric', { x: x * 0.8, y: -0.09, rz: x * 2, ao: 0 }); });
   });
-  const cards = [0, 1].map((i) => { const m = new THREE.Mesh(scoreDigit(0), body.material); m.castShadow = false; m.receiveShadow = true; m.position.set(0.04 + i * 0.34, 0.35, 0.05); return m; });
+  const cards = [0, 1].map((i) => { const m = new THREE.Mesh(scoreDigit(0), body.material); m.castShadow = false; m.receiveShadow = true; m.position.set(...(fine ? [i ? 0.235 : -0.225, 0.34, 0.075] : [0.04 + i * 0.34, 0.35, 0.05])); return m; });
   const g = group(body, ...cards); g.userData.cards = cards; g.userData.set = (n) => { n = Math.min(99, n | 0); cards[0].geometry = scoreDigit((n / 10) | 0); cards[1].geometry = scoreDigit(n % 10); }; return g;
 }
 
 /** 炸药 0.3×0.34×0.2，底在 y = 0。userData.lamp 一闪一闪的小灯，userData.fuse 引信头的位置 */
 export function dynamite() {
   const m = part('dyna', (k) => {
+    if (gpt(k, 'dyna')) return;
     for (const x of [-0.095, 0, 0.095]) { k.add(cyl(0.046, 0.046, 0.28, 10), RED, 'paint', { x, y: 0.15, z: x ? 0 : 0.03 }); k.add(cyl(0.047, 0.047, 0.012, 10), CREAM, 'matte', { x, y: 0.292, z: x ? 0 : 0.03 }); }
     k.add(box(0.31, 0.035, 0.14, 0.01), INK, 'rubber', { y: 0.09, z: 0.008 }); k.add(box(0.31, 0.035, 0.14, 0.01), INK, 'rubber', { y: 0.21, z: 0.008 }); k.add(box(0.13, 0.12, 0.04, 0.01), CREAM, 'satin', { y: 0.15, z: 0.09 }); k.add(tube([[0, 0.29, 0.03], [0.02, 0.34, 0.02], [0.08, 0.35, 0]], 0.008, 6, 5), INK, 'fabric');
   });
-  const lamp = part('dynalamp', (k) => k.add(sphere(0.024, 8, 6), '#ff5a2a', 'glow')); lamp.position.set(0, 0.17, 0.118); lamp.castShadow = false;
-  const g = group(m, lamp); g.userData.lamp = lamp; g.userData.fuse = [0.08, 0.35, 0]; return g;
+  const lamp = part('dynalamp', (k) => k.add(sphere(0.024, 8, 6), '#ff5a2a', 'glow')); const fine = drawn('dyna'); lamp.position.set(...(fine ? [0, 0.205, 0.07] : [0, 0.17, 0.118])); lamp.castShadow = false;
+  const g = group(m, lamp); g.userData.lamp = lamp; g.userData.fuse = fine ? [0.08, 0.34, -0.05] : [0.08, 0.35, 0]; return g;
 }
 
 /** 折线裂纹：一条主缝往两边分叉，薄薄贴在墙上 */
@@ -86,6 +94,7 @@ export const rubble = () => part('rubble', (k) => { for (let i = 0; i < 16; i++)
 
 /** 塔底的木托盘 0.66×0.66×0.1，原点在底面正中 */
 export const towerTray = () => part('tray', (k) => {
+  if (gpt(k, 'tray')) return;
   for (let i = 0; i < 5; i++) k.add(box(0.12, 0.026, 0.66, 0.006), i % 2 ? WOOD : '#c08a52', 'wood', { x: -0.27 + i * 0.135, y: 0.08 }); for (const z of [-0.26, 0, 0.26]) k.add(box(0.64, 0.05, 0.08, 0.008), WOOD2, 'wood', { y: 0.035, z });
   for (const x of [-0.31, 0.31]) for (const z of [-0.31, 0.31]) { k.add(box(0.045, 0.14, 0.045, 0.01), RED, 'paint', { x, y: 0.12, z }); k.add(sphere(0.03, 8, 6), GOLD, 'brass', { x, y: 0.2, z }); }
 });
@@ -129,7 +138,7 @@ export function twinDrums() {
   const g = group(frame, ...drums); g.userData = { drums, ends: [[0.38, 0.28, 0.2], [-0.38, 0.28, 0.2]] }; return g;
 }
 /** 换货用的小沙袋 0.4×0.25×0.3，底在 y = 0 */
-export const sandbag = () => part('sandbag', (k) => { k.add(sphere(0.17, 12, 8), '#d2b37c', 'fabric', { y: 0.11, sx: 1.12, sy: 0.66, sz: 0.86 }); k.add(torus(0.05, 0.018, 5, 10), RED, 'fabric', { y: 0.21, rx: PI / 2 }); k.add(taper(0.05, 0.07, 0.05, 0.13, 0.11, 0.01), '#dcc08d', 'fabric', { y: 0.245 }); });
+export const sandbag = () => part('sandbag', (k) => { if (gpt(k, 'sandbag')) return; k.add(sphere(0.17, 12, 8), '#d2b37c', 'fabric', { y: 0.11, sx: 1.12, sy: 0.66, sz: 0.86 }); k.add(torus(0.05, 0.018, 5, 10), RED, 'fabric', { y: 0.21, rx: PI / 2 }); k.add(taper(0.05, 0.07, 0.05, 0.13, 0.11, 0.01), '#dcc08d', 'fabric', { y: 0.245 }); });
 /** 真品外面那圈慢慢转的金光：直径 1，躺在 XZ 平面上，三处各一个实例 */
 export const loupeRing = () => part('louperi', (k) => { k.add(torus(0.5, 0.02, 5, 36), '#ffe08a', 'glow', { rx: PI / 2, ao: 0 }); for (let i = 0; i < 4; i++) k.add(box(0.07, 0.07, 0.07, 0.01), GOLD, 'glow', { x: Math.cos((i * PI) / 2) * 0.5, z: Math.sin((i * PI) / 2) * 0.5, ry: PI / 4 + (i * PI) / 2, rx: PI / 4, ao: 0 }); }, { cast: false });
 /** 斗牛的红布 1.0×0.85：5×4 格的面片，正反两面都有，挂点在上边正中，垂在 -Y。顶点每帧由插件改，所以每次给一份新的，不进合批 */
@@ -147,8 +156,10 @@ export function capeCloth(nx = 5, ny = 4) {
  * 返回 { root, can 筒身（吸的时候放大一下）, nozzle 吸嘴（单独拿到手里，绕自己的原点转）, at:{ hose 软管口, rope 拴绳子, brick 吐砖口, nozzle 平时挂哪 } }，at 都是相对 root 的 [x, y, z]
  */
 export function vacuumProp() {
-  const m = model('tool_vacuum');
-  if (m?.nodes.can && m.nodes.nozzle) { const S = (n, d) => { const o = m.sockets[n]; return o ? o.position.toArray() : d; }, z = m.nodes.nozzle, home = z.position.toArray(); z.removeFromParent(); shade(m.root, m.nodes.can, z); return { root: m.root, can: m.nodes.can, nozzle: z, at: { hose: S('hose', AT_VAC.hose), rope: S('rope', AT_VAC.rope), brick: S('brick', AT_VAC.brick), nozzle: home } }; }
+  const nozzle = part('vacnozzle', (k) => { if (gpt(k, 'vacnozzle')) return; k.add(cyl(0.032, 0.036, 0.2, 10), INK, 'rubber', { rx: PI / 2, z: -0.04 }); k.add(taper(0.075, 0.14, 0.06, 0.26, 0.04, 0.01), '#dfe6e8', 'chrome', { z: 0.12, rx: PI / 2 }); k.add(box(0.27, 0.035, 0.03, 0.008), INK, 'rubber', { z: 0.2 }); });
+  const m = model('tool_vacuum'); if (m?.nodes.can && drawn('vacnozzle')) { const S = (n) => m.sockets[n]?.position.toArray() || AT_VAC[n]; m.nodes.nozzle.removeFromParent(); polish(m); const raw = m.nodes.can.geometry;
+    m.nodes.can.geometry = cachedGeo('vaceyes', (k) => { into(k, null, { geo: raw }); k.both((q, s) => q.add(cyl(0.023, 0.023, 0.014, 10, 0), INK, 'gloss', { x: 0.094 * s, y: 0.158, z: 0.447, rx: PI / 2 - 0.22, rz: -0.245 * s, ao: 0 })); }); // 两只旋钮点上黑眼珠，和初稿一样会盯人
+     shade(m.root, m.nodes.can, nozzle); return { root: m.root, can: m.nodes.can, nozzle, at: { hose: S('hose'), rope: S('rope'), brick: S('brick'), nozzle: AT_VAC.nozzle } }; }
   const body = part('vacbody', (k) => { // 底架、三只轮子、屁股后面那只布尘袋
     k.add(box(0.34, 0.05, 0.5, 0.02), INK, 'satin', { y: 0.12, z: -0.02 }); k.add(cyl(0.075, 0.075, 0.06, 14), INK, 'rubber', { y: 0.075, z: 0.26, rz: PI / 2 }); k.add(cyl(0.03, 0.03, 0.07, 8), CREAM, 'paint', { y: 0.075, z: 0.26, rz: PI / 2 });
     k.both((q, s) => { q.add(cyl(0.13, 0.13, 0.06, 16), INK, 'rubber', { x: 0.27 * s, y: 0.13, z: -0.16, rz: PI / 2 }); q.add(cyl(0.06, 0.06, 0.07, 10), CREAM, 'paint', { x: 0.275 * s, y: 0.13, z: -0.16, rz: PI / 2 }); });
@@ -160,7 +171,6 @@ export function vacuumProp() {
     k.add(cyl(0.055, 0.065, 0.08, 12), '#dfe6e8', 'chrome', { y: 0.08, z: 0.39, rx: PI / 2 }); k.add(tube([[0, 0.32, -0.12], [0, 0.42, -0.06], [0, 0.42, 0.12], [0, 0.32, 0.18]], 0.022, 10, 6), INK, 'rubber'); k.add(cyl(0.03, 0.034, 0.03, 10), GOLD, 'gloss', { x: 0.13, y: 0.29, z: 0.04 });
   });
   can.position.set(0, 0.3, -0.1);
-  const nozzle = part('vacnozzle', (k) => { k.add(cyl(0.032, 0.036, 0.2, 10), INK, 'rubber', { rx: PI / 2, z: -0.04 }); k.add(taper(0.075, 0.14, 0.06, 0.26, 0.04, 0.01), '#dfe6e8', 'chrome', { z: 0.12, rx: PI / 2 }); k.add(box(0.27, 0.035, 0.03, 0.008), INK, 'rubber', { z: 0.2 }); });
   const root = group(body, can); shade(root, can, nozzle); return { root, can, nozzle, at: AT_VAC };
 }
 /** 只有筒身投影子：底架、吸嘴那点影子看不出来，省两次绘制 */

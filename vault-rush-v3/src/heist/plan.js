@@ -69,7 +69,7 @@ export function planLevel(G, FURN, { taken = false } = {}) {
       if (it.hang) { it.x = q.x; it.z = q.z; } else { const e = snap(x, z, yaw, S[1], false, 0.12); it.x = e.x; it.z = e.z; solid(G, it.x, it.z, yaw, S[0], S[1], S[2], { id: kind }); }
     } else if (S) {
       if (S[3] && !o.free) { const q = snap(x, z, yaw, S[1], false, kind === 'coins' ? 0.12 : 0.02); it.x = q.x; it.z = q.z; }
-      if (S[2]) solid(G, it.x, it.z, yaw, S[0], S[1], S[2], { id: kind });
+      if (S[2]) it.solid = solid(G, it.x, it.z, yaw, S[0], S[1], S[2], { id: kind });
     }
     loot.push(it);
   }

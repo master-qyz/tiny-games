@@ -80,8 +80,9 @@ export const CASINO = { // 吞金乐宫：前半是老虎大厅，左右各一�
   spots: [[8.7, 17.0], [7.7, 17.2]],
   people: [
     { role: 'teller', at: [2.5, 13.35], face: 'N', hide: [1.3, 13.4] }, { role: 'clerk', at: [9.6, 6.2], face: 'W', hide: [6.2, 6.6] },
-    { role: 'guest', at: [7.2, 9.2], face: 'W', hide: [6.6, 13.4], out: [4.9, 3.1] }, { role: 'guest', at: [2.4, 9.6], face: 'E', hide: [0.9, 9.2] }, { role: 'guest', at: [11.2, 9.4], face: 'W', hide: [10, 13.4], out: [1.2, 3.0] },
-    { role: 'guest', at: [13.6, 9.9], face: 'N', hide: [15.2, 11.2] }, { role: 'guest', at: [8.9, 11.4], face: 'E', hide: [9.7, 11.6], out: [5.6, 2.8] },
+    // 客人按先后取，中档画质请 5–6 个、低档 4 个：要跑到院子里看演出的（out）排前面，少请几个也还有人跑
+    { role: 'guest', at: [7.2, 9.2], face: 'W', hide: [6.6, 13.4], out: [4.9, 3.1] }, { role: 'guest', at: [11.2, 9.4], face: 'W', hide: [10, 13.4], out: [1.2, 3.0] }, { role: 'guest', at: [8.9, 11.4], face: 'E', hide: [9.7, 11.6], out: [5.6, 2.8] },
+    { role: 'guest', at: [2.4, 9.6], face: 'E', hide: [0.9, 9.2] }, { role: 'guest', at: [13.6, 9.9], face: 'N', hide: [15.2, 11.2] },
   ], alarm: [2.5, 12.75, 0],
   sign: L('吞金乐宫', 'THE GULP'), emblem: [8, 9.6, 1.95],
   claims: { routes: { 账房: [6.5, 15.4, 2], 经理室: [13, 15.4, 1], 酒廊: [3, 6.5, 1], 后台: [13, 6.4, 1] }, empty: 4.5, pairs: ['cash'] },

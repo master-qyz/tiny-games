@@ -1,0 +1,47 @@
+// 大活六 · 右爪（联邦黄金储备库）。跑法：node tools/bot-story.mjs paw --v（或单写 big-paw / -tow / -wave / -hit / -winch / -road / -draw）
+import { EV, READY, at, draw, main, plan, road } from './plaque.mjs';
+const PLACE = { place: 'reserve', plan: plan('paw'), seed: 11 };
+/** 抓上绳子，搬到大厅空地；保安都请走，招手先停着 */
+const HOLD = (S) => { const V = globalThis.__vr, B = __big.job(), P = S.player, T = B.tow, G = __hall; T.x = G.x; T.z = G.z; P.pos.set(G.x, 0, G.z + 2.4); B.wait = 99; if (B.phase !== 'move') B._take(); for (const g of S.guards.list) __gone(g); S.guards.waveT = 999; S.guards.queue.length = 0; for (let i = 0; i < 6; i++) V.step(1 / 30); return [B.phase, P.held?.kind, T.on]; };
+
+export default [
+  main('paw', 'reserve', { max: 130, more: (c, l, q, who) => { c.ok(at(l, 'big:ring')?.[2]?.why === 'tow', `${who} 一上路就响`); c.say(`${who} 勾 ${q.n.hook} 拍 ${q.n.slap} 扒 ${q.n.cling}/推 ${q.n.shake} 捡 ${q.n.loot} 门 ${q.n.nap}`); } }),
+  {
+    id: 'big-paw-tow', async run(c) { // 绳子：松着走三米一秒，绷直了两米三；拐弯绳子记得弯，板车不切墙角；太窄的缝过不去会说
+      await c.start(PLACE); const a = await c.look(READY, 'cart'); c.ok(a.st === 'cart' && !a.alarm, '爪子连小板车滑到跟前，还没响'); await c.log(EV); const h = await c.look(HOLD); c.ok(h[0] === 'move' && h[2], '绳子抓在手里'); const r = await c.look((S) => {
+        const V = globalThis.__vr, B = __big.job(), P = S.player, b = V.input.bot, T = B.tow, o = {}, G = S.grid, step = (n, f) => { for (let i = 0; i < n; i++) { f?.(i); V.step(1 / 30); } }; P.inv = 9e9; const f = G.distField(-0.5, G.van.rear + 1, 0.78), d0 = G.dist(f, T.x, T.z);
+        b.move.x = 0; b.move.y = -1; let top = 0; step(12, () => { top = Math.max(top, P.speed); }); o.free = +top.toFixed(2); const x0 = T.x, z0 = T.z; step(30); o.taut = T.taut; const x1 = T.x, z1 = T.z; step(15); o.pull = +(Math.hypot(T.x - x1, T.z - z1) / 0.5).toFixed(2); o.ring = S.alarm; o.moved = +Math.hypot(T.x - x0, T.z - z0).toFixed(1); b.move.y = 0; step(30); o.still = +T.sp.toFixed(2);
+        // 从屋里照着人走的路拖到车尾：板车一路不进墙
+        const q = B.spot; T.x = q.x + q.dx * 3; T.z = q.z + q.dz * 3; T.pts.length = 0; P.pos.set(q.x + q.dx * 4.6, 0, q.z + q.dz * 4.6); T.vx = T.vz = 0; const to = { x: G.van.x, z: G.van.rear + 1 }, ff = G.distField(to.x, to.z, 0.42), out = {}; let wall = 0, bends = 0, t = 0; while (!T.nearRear(2) && t++ < 1800) { for (const g of S.guards.list) __gone(g); S.guards.waveT = 999; B.wait = 99; const at = G.steer(ff, P.pos.x, P.pos.z, 0.4, out, to) ? out : to, dx = at.x - P.pos.x, dz = at.z - P.pos.z, l = Math.hypot(dx, dz) || 1; b.move.x = dx / l; b.move.y = -dz / l; V.step(1 / 30); bends = Math.max(bends, T.pts.length); const p = { x: T.x, y: 0, z: T.z }; if (G.resolve(p, 0.7, { self: T.c, skip: 'door' }) > 0.05) wall++; } b.move.x = b.move.y = 0; o.secs = +(t / 30).toFixed(1); o.there = T.nearRear(2); o.wall = wall; o.bends = bends; o.dist = +d0.toFixed(1); return o;
+      }); c.say(JSON.stringify(r)); c.ok(r.free > 2.6 && r.free < 3.4, `绳子松着走 ${r.free} 米/秒`); c.ok(r.taut && r.pull > 1.9 && r.pull < 2.8, `绷直了拉 ${r.pull} 米/秒`); c.ok(r.ring, '一拖就响铃'); c.ok(r.still < 0.15, '停下来它也停'); c.ok(r.there && r.wall === 0, `人怎么走它怎么跟，${r.secs} 秒到车尾，没进墙（最多 ${r.bends} 个弯）`); const l = await c.look(() => __log); c.ok(at(l, 'big:ring')?.[2]?.why === 'tow', `铃是拖响的（${at(l, 'big:ring')?.[2]?.why}）`);
+    },
+  },
+  {
+    id: 'big-paw-wave', async run(c) { // 招手：圈里的保安过来趴下，散货归板车，值班室的门也开；转个方向招后头；货跟着上车
+      await c.start(PLACE); await c.look(READY, 'cart'); await c.look(HOLD); await c.log(EV); const r = await c.look((S) => {
+        const V = globalThis.__vr, B = __big.job(), P = S.player, b = V.input.bot, T = B.tow, o = {}, step = (n, f) => { for (let i = 0; i < n; i++) { f?.(i); V.step(1 / 30); } }, c0 = B._spot(B.pos.clone()); P.inv = 9e9; T.yaw = 0; const k0 = B._spot(B.pos.clone()), g0 = S.items.loose.filter((l) => l.type === 'gold').length, put = (x, z) => S.items.drop(S.take.make('gold', { kind: 'rack', how: 'shelf' }), x, 0.1, z, 0, 0, 0, { rest: true, hold: 9 }); for (let i = 0; i < 8; i++) put(k0.x + Math.sin(i) * 1.3, k0.z + Math.cos(i) * 1.3); const g = S.guards.spawn('guard', k0.x + 1.6, k0.z + 0.8, { state: 'pin' }), h = S.guards.spawn('guard', T.x, T.z - 3.4, { state: 'pin' }); g.pin = h.pin = 9;
+        B.wait = 0.01; step(10); o.halo = B.halo.visible; o.tell = B.beck > 0 && !B.did; step(14); o.hook = [g.state, +g.stun.toFixed(1)]; o.other = h.state; step(16); o.near = +Math.hypot(g.x - T.x, g.z - T.z).toFixed(1); o.riders = B.riders.length; o.left = S.items.loose.filter((l) => l.type === 'gold').length - g0; o.chip = B.chip.textContent; o.every = +(B.wait + B.T.tell + 0.85).toFixed(1); B.riders.length && (o.on = B.riders.every((r) => Math.hypot(r.h.x ?? T.x, 0) >= 0));
+        b.throw = true; step(2); b.throw = false; step(20); o.turned = +B.faceTo.toFixed(1); __gone(g); h.x = T.x; h.z = T.z - 3; B.wait = 0.01; step(26); o.back = h.state; return o;
+      }); c.say(JSON.stringify(r)); c.ok(r.halo && r.tell, '先抬手，地上亮一圈'); c.ok(r.hook[0] === 'stun' && r.hook[1] > 1.5 && r.near < 2.4, `圈里的保安被勾到车边趴下（${r.near} 米）`); c.ok(r.other !== 'stun', '圈外的没事'); c.ok(r.riders === 6 && r.left === 2, `地上八根金条吸走六根，车上装满（${r.chip}）`); c.ok(r.turned > 3 && r.back === 'stun', '抛键转个身，招后头的'); await c.shot('big-paw-wave');
+      const q = await c.look((S) => { const V = globalThis.__vr, B = __big.job(), v0 = S.van.value, n0 = S.run.cargo.length; B.home(); for (let i = 0; i < 60; i++) V.step(1 / 30); return { gold: S.run.cargo.filter((x) => x.type === 'gold').length, more: S.run.cargo.length - n0, part: S.run.cargo.some((x) => x.type === 'part'), v: S.van.value - v0 }; }); c.say(JSON.stringify(q)); c.ok(q.gold > 0 && q.part && q.v > 0, `车上的金条跟着装进去（${q.gold} 根，+${q.v}）`);
+      await c.start(PLACE); await c.look(READY, 'cart'); const d = await c.look((S) => { const V = globalThis.__vr, B = __big.job(), T = B.tow, R = S.api.rooms, r = R.list.find((x) => x.lid && !R.isOpen(x.id) && x.doors.length); if (!r) return { none: true }; const e = r.doors[0]; T.x = e.x - e.nx * 2.2; T.z = e.z - e.nz * 2.2; T.yaw = Math.atan2(e.nx, e.nz); B.faceTo = 0; B._hook(); for (let i = 0; i < 20; i++) V.step(1 / 30); return { room: r.id, open: R.isOpen(r.id) }; }); c.say(JSON.stringify(d)); c.ok(d.none || d.open, '圈里有关着的门：给招开了');
+    },
+  },
+  {
+    id: 'big-paw-hit', async run(c) { // 头一个一巴掌拍飞；后来的扒车，越扒越慢；走回去全推开
+      await c.start(PLACE); await c.look(READY, 'cart'); await c.look(HOLD); const r = await c.look((S) => {
+        const V = globalThis.__vr, B = __big.job(), P = S.player, b = V.input.bot, T = B.tow, o = { hearts: P.hearts }, step = (n, f) => { for (let i = 0; i < n; i++) { f?.(i); V.step(1 / 30); } }, come = () => { P.inv = 0; const g = S.guards.spawn('guard', P.pos.x + 1.3, P.pos.z, { state: 'chase' }); step(40, () => { if (g.state === 'stun' || g.state === 'cling') P.inv = 1; }); return g; }; B.bell('tow'); S.guards.waveT = 999; S.guards.queue.length = 0;
+        const g = come(); o.slap = [B.n.slap, +(g.stun + 0).toFixed(1), B.shield]; o.far = +Math.hypot(g.x - T.x, g.z - T.z).toFixed(1); __gone(g); o.top0 = +T.top.toFixed(2); const list = [come(), come()]; o.cling = [T.grips.length, ...list.map((x) => x.state)]; o.top1 = +T.top.toFixed(2); o.grabs = S.run.grabs; o.on = T.on; const d = list.map((x) => +Math.hypot(x.x - T.x, x.z - T.z).toFixed(1)); o.d = d; P.inv = 9;
+        b.action = true; step(2); b.action = false; step(3); o.farTap = T.grips.length; P.pos.set(T.x + 1.5, 0, T.z); step(4); b.action = true; step(2); b.action = false; step(6); o.free = T.grips.length; o.down = list.map((x) => x.state); o.top2 = +T.top.toFixed(2); o.still = P.held?.kind; return o;
+      }); c.say(JSON.stringify(r)); c.ok(r.slap[0] === 1 && r.slap[1] > 1 && r.far > 2.5, `头一个一巴掌拍出去 ${r.far} 米`); c.ok(r.cling[0] === 2 && r.d.every((x) => x < 1.6), '后来的两个扒住板车'); c.ok(r.top1 < r.top0 * 0.55, `扒着就慢（${r.top0} → ${r.top1}）`); c.ok(r.grabs === 0 && r.on, '人没被抓，绳子没松'); c.ok(r.farTap === 2 && r.free === 0 && r.down.every((x) => x === 'stun') && r.top2 === r.top0, '离远了够不着；走回车边按一下全推开'); await c.shot('big-paw-hit');
+    },
+  },
+  {
+    id: 'big-paw-winch', async run(c) { // 到车尾按住绞上去；有人在三米内就停；松手慢慢退
+      await c.start(PLACE); await c.look(READY, 'cart'); await c.look(HOLD); const r = await c.look((S) => {
+        const V = globalThis.__vr, B = __big.job(), P = S.player, b = V.input.bot, T = B.tow, A = S.van.at, o = {}, step = (n, f) => { for (let i = 0; i < n; i++) { f?.(i); V.step(1 / 30); } }; T.x = A.x; T.z = A.rear + 2.2; T.pts.length = 0; P.pos.set(A.x + 1.6, 0, A.rear + 1.2); P.inv = 9; step(3); o.label = B.keys().action[0]; o.near = T.nearRear(2); b.action = true; step(15); o.half = +T.prog.toFixed(2); b.action = false; step(10); o.back = +T.prog.toFixed(2); const g = S.guards.spawn('guard', T.x + 2, T.z + 0.6, { state: 'chase' }); g.blind = 9; b.action = true; const p0 = T.prog; step(10, () => { g.x = T.x + 2; g.z = T.z + 0.6; P.inv = 9; }); o.stop = [+p0.toFixed(2), +T.prog.toFixed(2), T.busy]; __gone(g); step(60); o.phase = B.phase; b.action = false; step(40); o.home = S.run.bigHome; o.roof = __big.roofAt(); o.cart = B.cart.root.visible; return o;
+      }); c.say(JSON.stringify(r)); c.ok(r.near && /绞|winch/i.test(r.label), `到车尾：按键变成「${r.label}」`); c.ok(r.half > 0.2 && r.back < r.half, '按住往上绞，松手慢慢退'); c.ok(r.stop[2] && r.stop[1] <= r.stop[0] + 0.02, '三米内有人就停'); c.ok(r.phase === 'home' && r.home && !r.cart, '绞上去了，板车留在地上'); await c.shot('big-paw-winch');
+    },
+  },
+  road('paw', 'reserve', 6, ['coin', 'bell', 'eye', 'plaque', 'whisker']), draw('paw', 'reserve'),
+];

@@ -87,9 +87,10 @@ export function person(k, p) {
   if (p.skirt) skirt(k, p, p.skirt);
   if (!G?.bare) skin(k, S, top.c || CREAM, top.s || 'fabric', { na: 22, nv: 10, ...T, zones: top.hem ? [{ v: [0, S.vy(.62)], c: top.hem }] : [] });
   const sleeve = top.sleeve === undefined ? top.c : top.sleeve, bare = sleeve === null || top.short; arms(k, G?.arm ? G.arm : bare ? { sleeve: sk, surf: 'vinyl', glove: p.glove || sk, gloveSurf: 'vinyl', bulk, short: sleeve === null ? null : sleeve || top.c, shape: SHORT, handSize: p.hands || 1 } : { sleeve: sleeve || top.c, surf: top.s || 'fabric', glove: p.glove || sk, gloveSurf: p.glove ? 'fabric' : 'vinyl', cuff: top.cuff || null, bulk, handSize: p.hands || 1, r: .076 });
-  if (G) return G.put(k, S);
+  if (G && !G.only) return G.put(k, S);
   if (top.collar !== null) collar(k, top.collar || top.c, { r: .112, t: .034, y: 1.056 });
   for (const [id, o] of p.wear || []) { if (!WEAR[id]) throw new Error('没有这件：' + id); WEAR[id](k, S, p, o || {}); }
+  if (G) { G.put(k, S); k.at({ y: HY * -.12, s: 1.12 }, () => { for (const [id, c, o] of p.hat || []) HAT[id](k, c, o || {}); }); return; } // 只有头是定稿的（穿制服的老秦）：定稿的头大一圈，帽子跟着放大
   const F = p.face || {}, M = humanHead(k, sk, { jaw: p.jaw ?? .12, rosy: F.rosy || null }), hc = p.hair?.c || '#2f1f1a';
   eyes(k, M, { a: .34, el: .04, rx: F.eye || .043, ry: (F.eye || .043) * 1.24, white: '#fffdf6', iris: F.iris || '#4a2f22', dome: .012, pupil: .7, lid: F.lid || null }); brush(k, M, .36, .33, .1, F.brow || .024, F.tilt ?? .06, F.bc || hc, { surf: 'fur', t: .009 });
   mouth(k, M, [[-.16, -.42], [0, -.49], [.16, -.42]], '#7a3324', .0068, .002); // 平时一道笑；说话时嘴贴在 MOUTH 骨上一张一合

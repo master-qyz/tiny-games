@@ -15,7 +15,7 @@ const dB = (v) => 20 * Math.log10(v), sec = (x) => x.length / SR;
 /** 每个声音和现有的哪一个是同一档：响度差不过 3 dB */
 const LIKE = {
   tg_open: 'catcreak', tg_bite: 'kick', tg_chew: 'bagfull', tg_spin: 'lockhit', tg_hit: 'hoop', tg_hold: 'lockhit', tg_spit: 'bigwin', tg_big: 'bigwin', tg_gulp: 'gasp', tg_no: 'deny', tg_lamp: 'click', tg_sleep: 'hollowcat', tg_beep: 'radio',
-  ms_out: 'drop', ms_in: 'click', ms_turn: 'pickup', ms_unlock: 'lockopen', ms_layer: 'rare', ms_grunt: 'gasp', ms_wake: 'slap', ms_slipper: 'hit',
+  ms_out: 'drop', ms_in: 'click', ms_turn: 'pickup', ms_unlock: 'lockopen', ms_layer: 'rare', ms_grunt: 'gasp', ms_wake: 'slap', ms_slipper: 'hit', ms_bird: 'drop', ms_clock: 'tick',
   mt_start: 'engineStart', mt_brick: 'cash', mt_shake: 'clank', mt_smoke: 'pffft', mt_shrill: 'screech', mt_jam: 'ck_slam', mt_lever: 'winchjam', pt_heavy: 'bust', pt_mid: 'bust', pt_light: 'bust', pt_hook: 'smash', pt_land: 'explode', pt_thunder: 'smash',
 };
 const LOOPLIKE = { tg_hall: 'cutting', mt_press: 'coinroll', mt_belt: 'cutting', pt_rain: 'wind', pt_crane: 'winch' };

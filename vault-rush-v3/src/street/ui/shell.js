@@ -78,8 +78,8 @@ export function mountShell(S) {
     begin() { begin(state.d); lay(); U.refresh(); }, leave() { guide.gone(); next1.el.hidden = true; },
     /** 露出 3D 的屏幕区域（像素），镜头据此构图。量的是摆好以后的位置：面板正滑着的时候量屏幕坐标会量到半路上 */
     freeRect(w, hh) { if (S.mode !== 'free') return null; const t = Math.max(bar.offsetHeight, next1.h), x0 = desk.offsetLeft, y0 = desk.offsetTop; if (w > hh) { const x = x0 + (S.page ? desk.offsetWidth : nav.offsetLeft + nav.offsetWidth); return { x, y: t, w: Math.max(80, w - x), h: hh - t }; } return { x: 0, y: t, w, h: Math.max(80, y0 + (S.page ? 0 : nav.offsetTop) - t) }; },
-    /** 收起面板的把手占着哪块（店门上的牌子要让开它），填进 o */
-    grip(o) { o.l = desk.offsetLeft + fold.offsetLeft; o.t = desk.offsetTop + fold.offsetTop; o.r = o.l + fold.offsetWidth; o.b = o.t + fold.offsetHeight; return o; },
+    /** 收起面板的把手停稳以后占着哪块（店门上的牌子要让开它），填进 o。它滑过去要三分之一秒，按终点算 */
+    grip(o) { const wide = S.engine.w > S.engine.h, w = fold.offsetWidth, k = fold.offsetHeight; o.l = desk.offsetLeft + (wide ? (page ? desk.offsetWidth : nav.offsetLeft + nav.offsetWidth + 8) : fold.offsetLeft); o.t = desk.offsetTop + (wide ? fold.offsetTop : (page ? 0 : nav.offsetTop - 8) - k); o.r = o.l + w; o.b = o.t + k; return o; },
     size(w, hh) { lay(); page?.size?.(w, hh); pins.size(); }, /** 右边留多宽，含刘海 */ edge: () => parseFloat(getComputedStyle(bar).paddingRight) - 6 || 0,
     // ---------- 演出要的 ----------
     ready() {}, showKit() { dirty = true; kick(tabs.kit, 'pop'); }, kick(n) { if (tabs[n]) kick(tabs[n], 'pop'); },
@@ -97,6 +97,6 @@ export function mountShell(S) {
   /** 方向键、手柄进来先停在哪：页面自己说了算，收起来时停在“行动” */
   function start() { return page?.start?.() || (page ? foot.querySelector('.btn') || body.querySelector('.pb.can,.pt.can') || body.querySelector('button') : null) || tabs.job; }
   /** “下一步”那条从哪儿开始：横着的时候让开左边的面板 */
-  function lay() { if (next1) next1.place(S.engine.w > S.engine.h ? desk.offsetLeft + (page ? desk.offsetWidth : nav.offsetLeft + nav.offsetWidth) : 0); }
+  function lay() { if (!next1) return; const x = S.engine.w > S.engine.h ? desk.offsetLeft + (page ? desk.offsetWidth : nav.offsetLeft + nav.offsetWidth) : 0; next1.place(x, S.engine.w - x - U.edge()); }
   const fx = mountFx(U); next1 = mountGoal(S, U); bar.after(next1.el); guide = mountGuide(S, U, next1); U.hide(); U.top(); return U; // 小票还盖着的时候顶栏就得有数
 }

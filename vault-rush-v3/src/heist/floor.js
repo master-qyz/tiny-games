@@ -75,7 +75,7 @@ function tiles(mesh, size) {
  * rf：Reflection，可空；plan：摆放方案，地毯、货位、编号跟着它走（marks.js）
  */
 export function buildFloor(grid, S, rf, plan = { loot: [], props: [] }) {
-  const { W, H } = grid, E = S.engine, id = S.run.skin, pal = S.run.place.pal, F = floorLook(id, pal), q = E.quality, R = E.renderer, junk = [];
+  const { W, H } = grid, E = S.engine, id = S.run.skin, pal = S.run.place.pal, F = floorLook(id, pal, S.run.place.id), q = E.quality, R = E.renderer, junk = [];
   const kind = (cx, cz) => (cx < 0 || cz < 0 || cx >= W || cz >= H ? ' ' : grid.floor[cz * W + cx]);
   // 墙格按象限归属邻近房间
   const quadKind = (cx, cz, sx, sz) => { const k = kind(cx, cz); if (k !== '#') return k; const n = [kind(cx, cz + sz), kind(cx + sx, cz), kind(cx + sx, cz + sz)]; return n.find((v) => v !== '#' && v !== ' ') || (n.includes(' ') ? ' ' : 'x'); };

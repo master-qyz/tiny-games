@@ -12,7 +12,7 @@ export class Person {
   /** e 是 data/cast.js 排出来的一条；key 外形键；spec 高矮胖瘦 */
   constructor(folk, e, key, spec) {
     Object.assign(this, { folk, key, spec, id: e.id, i: -1, slot: -1, x: 0, y: 0, z: 0, yaw: 0, sp: 0, v: 0, ph: 0, s: 1, pop: 0, talk: 0, talkT: 0, hush: 0, eyeLeft: 0, gone: false, item: null }); this.seed = serial++; this.t = this.seed * 1.37 % 9; this.at = 0; this.blink = 1 + this.seed % 4;
-    this.cur = new Float32Array(N); this.T = new Float32Array(N); this.g = { ph: 0, sp: 0, t: 0, blink: 1, talk: 0 }; this.pos = { x: 0, y: 0, z: 0, yaw: 0, s: 1 }; this.eye = 0; this.eyeT = null; this.go = null; this.temp = null; this.own = null; this.turn = null; this.nap = 0; this.assign(e); this.put();
+    this.cur = new Float32Array(N); this.T = new Float32Array(N); this.g = { ph: 0, sp: 0, t: 0, blink: 1, talk: 0 }; this.pos = { x: 0, y: 0, z: 0, yaw: 0, s: 1 }; this.eye = 0; this.eyeT = null; this.shy = null; this.go = null; this.temp = null; this.own = null; this.turn = null; this.nap = 0; this.assign(e); this.put();
   }
   get who() { return this.e.who; } get named() { return !this.id.startsWith('walk') && this.e.who !== 'any'; }
   /** 换岗位 */

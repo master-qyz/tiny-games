@@ -1,12 +1,14 @@
 // 退休老虎：吞金乐宫第一次得手送的。头顶的灯全灭了，一条腿底下垫着两块砖；后背加了副鞍，小孩排着队骑，摇三下换一个。
 // 骑它的小孩在 data/cast.js 的 tiger 那一伙（坐在 SEAT_H.tiger 高、正好是这块的原点，所以虎往前挪了 F）。
 // poke：往嘴里扔个铁皮罐，嚼两口，打个嗝，罐子吐回脚边——永远不会给钱。
-// 模型现在借赌场那只的零件（casinoView.js 的 tigerParts / RIG / lampAt）；3B 出了正式的老虎，这里跟着一起换。
-import { RIG, lampAt, tigerParts } from '../../heist/mods/place/casinoView.js';
+// 零件和赌场那八只是同一份（art/tiger.js），调旧一层；灯拱从头后面挪到了小孩背后，正好当靠背。
+import { RIG, jawTurn, lampAt, puffed, tigerParts } from '../../art/tiger.js';
 import { into } from '../../art/gpt/index.js';
-import { CREAM, GOLD, H, INK, L, RED, THREE, aged, box, cyl, rrect, extrude, sphere, text } from '../kit.js';
+import { CREAM, GOLD, H, INK, L, RED, THREE, aged, box, cyl, rrect, extrude, sphere, text, torus } from '../kit.js';
 
 const F = 0.72, UP = 0.12, OR = '#ff7d12', NO = { ao: 0, cast: false }, [, HY, HZ] = RIG.head, [, JY, JZ] = RIG.jaw, DULL = 0.3, _p = new THREE.Vector3();
+/** 灯拱往后挪多远、扶正几弧度：给骑着的小孩让地方 */
+const BACK = { z: -0.62, rx: 0.16 };
 /** 骑一下摇几弧度、多快（和 people/acts.js 的 ride 同一个拍子） */
 const ROCK = 0.035, BEAT = 4.4;
 /** 扔进去那一下的几个时刻（秒）：进嘴、闭着嚼到、嗝、落地弹完、收走 */
@@ -21,17 +23,18 @@ const SIGN = (g, w, h) => { g.fillStyle = '#fff1cf'; g.fillRect(0, 0, w, h); g.s
 
 /** 不动的：底座、灯拱、十盏灭了的灯、牌子、三条矮腿和一摞砖 */
 export function stand(c) {
-  const P = tigerParts(), W = RIG.board; aged(c, () => put(c, P.stand, { y: UP, z: F }), DULL);
-  for (let i = 0; i < 10; i++) { lampAt(i, _p); c.add(sphere(0.1, 8, 6), '#6d6458', 'gloss', { x: _p.x, y: _p.y + UP, z: _p.z + F, ...NO }); }
+  const P = tigerParts(), W = RIG.board, A = RIG.arch, hoop = () => { if (P.arch) aged(c, () => put(c, P.arch, {}), DULL); for (let i = 0; i < 10; i++) { lampAt(i, _p); c.add(sphere(0.1, 8, 6), '#6d6458', 'gloss', { x: _p.x, y: _p.y, z: _p.z, ...NO }); } };
+  aged(c, () => put(c, P.stand, { y: UP, z: F }), DULL); if (P.arch) c.at({ y: A.at[1] + UP, z: A.at[2] + F + BACK.z, rx: BACK.rx }, () => c.at({ y: -A.at[1], z: -A.at[2] }, hoop)); else c.at({ y: UP, z: F }, hoop); // 初稿的灯拱和底座是一整块，挪不动
+  if (P.arch) for (const q of [1, -1]) { c.add(cyl(0.05, 0.05, 0.64, 8, 0), GOLD, 'gold', { x: q * 0.55, y: 0.32, z: -0.29, ...NO }); c.add(cyl(0.12, 0.14, 0.05, 10, 0), GOLD, 'gold', { x: q * 0.55, y: 0.025, z: -0.29, ...NO }); } // 拆下来的灯拱自己站两只脚
   for (const [x, z] of [[-0.5, 0.45], [0.5, -0.45], [-0.5, -0.45]]) c.add(cyl(0.09, 0.07, UP, 8, 0), GOLD, 'gold', { x, y: UP / 2, z: z + F, ...NO });
   c.add(box(0.34, UP / 2, 0.18, 0.008), '#b5552f', 'matte', { x: 0.52, y: UP / 4, z: 0.46 + F, ry: 0.3, ...NO }); c.add(box(0.34, UP / 2, 0.18, 0.008), '#c9663a', 'matte', { x: 0.5, y: UP * 0.75, z: 0.47 + F, ry: -0.25, ...NO });
-  c.at({ x: W.at[0], y: W.at[1] + UP, z: W.at[2] + F, rx: W.tilt }, () => c.face('tigersign', W.w + 0.04, W.h + 0.04, SIGN, { z: 0.045 }, 0, 1.4));
+  c.at({ x: W.at[0], y: W.at[1] + UP, z: W.at[2] + F, rx: W.tilt }, () => c.face('tigersign', W.w + 0.04, W.h + 0.04, SIGN, { z: P.arch ? 0.012 : 0.045 }, 0, 1.4)); const b = RIG.button; if (P.arch) c.add(sphere(0.1, 9, 6), '#8f2a20', 'satin', { x: b[0], y: b[1] + UP, z: b[2] + F, ...NO });
 }
 /** 会晃的那半：身子、头、腮帮、眼睛，后背的鞍和扶手。原点在底座面的正中（虎自己的坐标） */
 export function mount(k) {
   const P = tigerParts(), c = { k };
-  aged(c, () => { put(k, P.body, {}); k.add(sphere(0.42, 12, 8), OR, 'paint', { y: 0.6, z: -0.5, sz: 1.15 }); }, DULL);
-  k.at({ y: HY, z: HZ, rx: RIG.pitch }, () => { aged(c, () => { put(k, P.head, {}); for (const q of [1, -1]) put(k, P.cheek, { x: q * RIG.cheek[0], y: RIG.cheek[1], z: RIG.cheek[2], s: 0.62 }); }, DULL); put(k, P.eyes, {}); });
+  aged(c, () => { put(k, P.body, {}); k.add(sphere(0.42, 12, 8), OR, 'paint', { y: 0.6, z: -0.5, sz: 1.15 }); for (const [z, r] of [[-0.5, 0.422], [-0.68, 0.396], [-0.83, 0.312]]) k.add(torus(r, 0.022, 3, 12, 2.5), INK, 'paint', { y: 0.6, z, rz: H - 1.25, sz: 1.6, ao: 0 }); }, DULL); // 屁股接长一截给鞍坐，也有虎纹
+  k.at({ y: HY, z: HZ, rx: RIG.pitch }, () => { aged(c, () => { put(k, P.head, {}); for (const [i, q] of [1, -1].entries()) put(k, P.cheek[i], { x: q * RIG.cheek[0], y: RIG.cheek[1], z: RIG.cheek[2], s: puffed(P.arch ? 0.1 : 0.62) }); }, DULL); put(k, P.eyes, {}); });
   const y = 1.18 - UP - 0.05; k.at({ z: -F }, () => { k.add(extrude(rrect(0.44, 0.5, 0.14, 3), 0.07, 0.02), RED, 'leather', { y: y + 0.03, rx: -H }); k.add(box(0.4, 0.13, 0.07, 0.03), RED, 'leather', { y: y + 0.08, z: -0.25, rx: 0.25 }); k.add(cyl(0.12, 0.17, 0.2, 10, 0), CREAM, 'satin', { y: y - 0.1, ao: 0 }); for (const s of [1, -1]) k.add(box(0.05, 0.36, 0.1, 0.01), '#8f2114', 'leather', { x: s * 0.27, y: y - 0.14, z: 0.05, rz: s * 0.28, ao: 0 }); });
   for (const s of [1, -1]) k.add(cyl(0.022, 0.022, 0.24, 6, 0), GOLD, 'gold', { x: s * 0.16, y: 1.3, z: -0.42, rz: H, ao: 0 });
   k.add(cyl(0.022, 0.022, 0.3, 6, 0), GOLD, 'gold', { y: 1.16, z: -0.42, ao: 0 });
@@ -53,7 +56,7 @@ export default {
   id: 'tiger', h: 2.6, ry: [-0.9], build: stand,
   movers: () => [
     { key: 'tigerbody', at: [0, UP, F], cast: true, make: mount, tick: (m, t) => { hit.t += Math.max(0, Math.min(0.1, t - last)); last = t; const u = hit.t, b = u > T.chew && u < T.burp ? Math.sin(((u - T.chew) / (T.burp - T.chew)) * Math.PI) * 0.07 : u >= T.burp && u < T.burp + 0.3 ? -0.05 * Math.sin(((u - T.burp) / 0.3) * Math.PI) : 0; m.rotation.x = rock(t); m.scale.set(1 + b, 1 - b, 1 + b); } },
-    { key: 'tigerjaw', at: [0, UP, F], make: (k) => aged({ k }, () => put(k, tigerParts().jaw, {}), DULL), tick: (m, t) => { const r = rock(t), a = r + RIG.pitch, y = HY + JY * Math.cos(RIG.pitch) - JZ * Math.sin(RIG.pitch), z = HZ + JY * Math.sin(RIG.pitch) + JZ * Math.cos(RIG.pitch); m.position.set(0, UP + y * Math.cos(r) - z * Math.sin(r), F + y * Math.sin(r) + z * Math.cos(r)); m.rotation.x = a + RIG.open * gape(hit.t); } },
+    { key: 'tigerjaw', at: [0, UP, F], make: (k) => aged({ k }, () => put(k, tigerParts().jaw, {}), DULL), tick: (m, t) => { const r = rock(t), a = r + RIG.pitch, y = HY + JY * Math.cos(RIG.pitch) - JZ * Math.sin(RIG.pitch), z = HZ + JY * Math.sin(RIG.pitch) + JZ * Math.cos(RIG.pitch); m.position.set(0, UP + y * Math.cos(r) - z * Math.sin(r), F + y * Math.sin(r) + z * Math.cos(r)); m.rotation.x = a + jawTurn(gape(hit.t)); } },
     { key: 'tigercan', at: [0, 0, 0], make: can, tick: (m, t) => { const s = fly(hit.t, m.position); m.visible = s > 0.01; if (m.visible) { m.scale.setScalar(s); m.rotation.set(hit.t < T.down ? t * 9 : H, 0, hit.t < T.down ? t * 4 : 0.6); } } },
   ],
   /** 点它：扔个罐子进去。S 是老街场景 */

@@ -20,6 +20,7 @@ import { crewList } from '../src/game/kit.js';
 import { ensure } from '../src/game/night.js';
 import { sites } from '../src/game/progress.js';
 import { createRun } from '../src/game/run.js';
+import { settle } from '../src/game/settle.js';
 import { nightKind } from '../src/game/special.js';
 import { playCard, script, shopping } from '../src/game/storyScript.js';
 import { actDone, afterNight, bigReady, blocked, cameHome, chapterOf, firstCard, gateState, lampRun, lampsLeft, offer, planNight } from '../src/game/story.js';
@@ -94,7 +95,7 @@ test('档位：本章照教到哪算；老银行二三档各半，重进不变�
 });
 test('大活那晚：没有坏牌、镇店货、小新鲜；假金猫那晚照常有货', () => {
   for (const id in BIGJOBS) { const w = BIGJOBS[id], p = plan(at(w.ch), w.place, { card: { kind: 'big' } }); assert.equal(p.big, id); assert.equal(p.jackOff, true); assert.equal(p.badOk, ''); assert.equal(p.treat, null); assert.equal(p.beat, null); assert.deepEqual(p.allow, { lists: ['plain'], events: [], jobs: [] }); }
-  const d = at(6); d.story.ch = 5; delete d.story.got.whisker; delete d.story.seen.fakecat; const p = plan(d, 'museum', bank()); assert.equal(p.beat, 'fakecat'); assert.equal(p.big, 'fakecat'); assert.equal(p.jackOff, false); const run = playCard(d, { id: 'x', place: 'museum', kind: 'bank', seed: 3, manifest: 'plain' }); assert.ok(run.sum.show.some((x) => x.k === 'fake')); assert.equal(d.story.ch, 5); assert.ok(d.story.seen.fakecat);
+  const d = at(6); d.story.ch = 5; delete d.story.got.whisker; delete d.story.seen.fakecat; const p = plan(d, 'museum', bank()); assert.equal(p.beat, 'fakecat'); assert.equal(p.big, 'fakecat'); assert.equal(p.jackOff, false); const c = { id: 'x', place: 'museum', kind: 'bank', seed: 3, manifest: 'plain' }, no = createRun(d, c); no.cargo.push({ type: 'cash', n: 9, value: 9000 }); Object.assign(no, { escaped: true, how: 'door' }); assert.ok(!settle(d, no).show.some((x) => x.k === 'fake'), '没拖回来就不演'); assert.equal(d.story.seen.fakecat, undefined); assert.equal(plan(d, 'museum', bank()).beat, 'fakecat', '下回还排'); playCard(d, c, { ok: false }); assert.equal(plan(d, 'museum', bank()).ease, 1, '失手过就放宽'); const run = playCard(d, c); assert.ok(run.sum.show.some((x) => x.k === 'fake')); assert.equal(d.story.ease.fakecat, undefined); assert.equal(d.story.ch, 5); assert.ok(d.story.seen.fakecat);
 });
 test('小新鲜：卡上没写的不算见过；坏牌那晚一定发得到；手艺记得学会', () => {
   const d = at(1); for (const x of ['cover', 'alarm', 'relic', 'kick', 'corner.tier2', 'corner.tier3', 'bad.W']) d.story.seen[x] = 1; assert.equal(plan(d, 'corner', bank()).treat, 'list.payday'); playCard(d, { place: 'corner', kind: 'bank', seed: 4, manifest: 'plain' }); assert.ok(!d.story.seen['list.payday']); playCard(d, { place: 'corner', kind: 'bank', seed: 4, manifest: 'payday' }); assert.ok(d.story.seen['list.payday']); assert.ok(plan(d, 'corner', bank()).allow.lists.includes('payday'));
@@ -130,7 +131,7 @@ test('没做完的内容当不存在：不教、不放、不卡住，做好以�
   back(['beat:corner.kick', 'beat:corner.tier3'], () => { const d = save(); const got = []; for (let i = 0; i < 6; i++) got.push(playCard(d, ensure(d)[0], { relic: false }).plan.beat); assert.deepEqual(got, ['cover', 'alarm', 'relic', 'corner.tier2', 'free', 'free']); town(d, 4); assert.equal(bigReady(d), 'coin'); assert.ok(!plan(d, 'corner', bank()).on.includes('kick')); });
   back(['beat:corner.tier2'], () => { const d = at(3); assert.equal(plan(d, 'corner', bank()).tier, 1, '二档没做好，三档也不出'); });
   back(['big:coin'], () => { const d = at(2); d.story.ch = 1; delete d.story.got.coin; town(d, 9); assert.equal(bigReady(d), null); assert.ok(chapterOf(d).say.every(Boolean)); assert.ok(offer(d).length); });
-  back(['place:jewel'], () => { const d = at(3); assert.deepEqual(offer(d).map((o) => o.place), ['savings', 'corner']); assert.ok(ready('place', 'savings')); });
+  back(['place:jewel'], () => { const d = at(3); assert.deepEqual(offer(d).map((o) => o.place), ['savings', 'corner']); assert.ok(ready('place', 'savings')); const c = chapterOf(d); assert.deepEqual([c.need, c.streetLeft, c.beatsLeft], [0, 0, 0]); assert.ok(!/图纸/.test(c.say[0]), '下一家没做好，别答应修够了就有图纸'); });
   back(TREATS.map((x) => 'treat:' + x.id), () => { const d = at(3); d.story.seen['jewel.bank'] = 5; const p = plan(d, 'jewel', bank()); assert.equal(p.treat, null); assert.equal(p.badOk, ''); assert.deepEqual(p.allow, { lists: ['plain'], events: [], jobs: [] }); });
 });
 test('调试拼出来的存档：当全教过，不排课；不改存档，同一晚重进一样', () => {

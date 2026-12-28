@@ -85,7 +85,7 @@ class Game {
     this.back = this.state.d.out && await outElsewhere() ? null : this.state.resumeOut(); // 上一单中途关了网页：先收尾，老街上飘一句。另一页正打着的那一单不碰
     await fonts;
     const start = debug ? Q.get('scene') : null, n = (k) => (Q.get(k) === null ? undefined : +Q.get(k)), place = Q.get('place') || 'corner';
-    const opt = { ch: n('ch'), tier: n('tier'), seed: n('seed'), gear: Q.get('gear') || undefined, kit: Q.get('kit') || undefined, night: Q.get('night') || undefined, plan: Q.get('plan') ? JSON.parse(Q.get('plan')) : undefined };
+    const opt = { ch: n('ch'), tier: n('tier'), seed: n('seed'), gear: Q.get('gear') || undefined, kit: Q.get('kit') || undefined, night: Q.get('night') || undefined, relic: Q.get('relic') || undefined, plan: Q.get('plan') ? JSON.parse(Q.get('plan')) : undefined };
     if (start === 'heist') await this.start({ place, ...opt });
     else if (start === 'escape') await this.go('escape', { run: this.fakeRun(place, opt) });
     else await this.go('street', { mode: Q.get('mode') || 'title' });
@@ -224,14 +224,14 @@ class Game {
   }
   // ---------- 调试 ----------
   /** 网址参数和机器人的写法 → createRun 的 [卡, opt]。place 地点 id；gear 不给就用打这一家该有的底子，'save' 用存档里的，'cargo:2,shoes:1' 或 { cargo:2 } 改几样；kit 'mitts,bear' 或整个口袋，不问拥没拥有；
-   *  night 特殊地点今晚什么样，银行则是货单或突发的名字；first 第一次来（信用社 = 那一单固定牌）；其余原样 */
-  _force({ place = 'corner', tier, ch, kit, gear = 'fair', night, seed = 1, plan, first }) {
+   *  night 特殊地点今晚什么样，银行则是货单或突发的名字；first 第一次来（信用社 = 那一单固定牌）；relic 今晚的老物件：id、{ id, night } 或 null 没有；其余原样 */
+  _force({ place = 'corner', tier, ch, kit, gear = 'fair', night, seed = 1, plan, first, relic }) {
     const p = placeOf(place), bank = p.kind === 'bank', ids = typeof kit === 'string' ? kit.split(',').filter(Boolean) : null, bag = ids ? { items: ids.filter((i) => ITEMS[i]), crew: ids.filter((i) => CREW[i]) } : kit || null;
     if (/:/.test(gear)) gear = Object.fromEntries(gear.split(',').map((x) => x.split(':')).map(([k, v]) => [k, +v]));
     const card = blank({ place: p.id, kind: plan?.big ? 'big' : plan?.mini ? 'mini' : p.kind === 'finale' ? 'zero' : p.kind, tier: tier || 1, seed: (seed >>> 0) % 2 ** 28 || 1, ...(bank && night && (EVENTS[night] ? { hint: night, hits: true } : { manifest: night })), ...(first && p.id === 'corner' && { id: 'first' }) });
-    const force = { ...(tier && { tier }), ...(ch && { ch }), ...(gear !== 'save' && { gear }), ...(plan && { plan }), ...(bag && { kit: true }), ...(!bank && night && { night }), ...(first !== undefined && { first }) }; return [card, { ...(bag && { kit: bag }), force }];
+    const force = { ...(tier && { tier }), ...(ch && { ch }), ...(gear !== 'save' && { gear }), ...(plan && { plan }), ...(bag && { kit: true }), ...(!bank && night && { night }), ...(first !== undefined && { first }), ...(relic !== undefined && { relic }) }; return [card, { ...(bag && { kit: bag }), force }];
   }
-  /** __vr.debug.start({ place, tier, ch, kit, gear, night, seed, plan, save, first })。save 可以给一整份存档，先换上再出发 */
+  /** __vr.debug.start({ place, tier, ch, kit, gear, night, seed, plan, save, first, relic })。save 可以给一整份存档，先换上再出发 */
   start({ save, ...o } = {}) { if (save) this.state.load(save); return this.startRun(...this._force(o)); }
   /** 直达撤离用的假行动：按格子塞钞票、金条、硬币，塞到车厢的 load 成。o 除了 load、stars 都和 start 的一样 */
   fakeRun(place, { load = 0.7, stars, ...o } = {}) {

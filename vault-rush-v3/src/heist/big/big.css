@@ -9,3 +9,10 @@
 @media (prefers-reduced-motion: reduce) { .hh-chip.bell[data-lv="2"] .bell-cut { animation: none; } }
 .hh-chip.eyes { gap: 6px; } .hh-chip.eyes i { display: block; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #2b1a18 0 28%, #ffb82e 32% 70%, #8a3606 74%); } .hh-chip.eyes i.x { background: #4a3a34; opacity: .7; } .hh-chip.eyes b { margin-left: 2px; }
 .hh:has(.ck-cue:not([hidden])) .hh-slot.mid:has(.eyes) { visibility: hidden; } /* 铃响那条大字也在这儿：先让大字 */
+/* 铜铭牌：背面刻的字、还能挡几下。胡须叮了几次也用这排小章 */
+.big-deed { position: absolute; left: 50%; top: calc(50% + 96px); translate: -50% 0; display: grid; gap: 4px; max-width: min(86vw, 560px); padding: 12px 24px 13px; border-radius: 12px; text-align: center; color: #4a2108; background: linear-gradient(#ffc766, #e79a30); box-shadow: inset 0 0 0 3px #a85a14, inset 0 0 0 5px #ffdf9a, var(--sh-hud); }
+.big-deed[hidden] { display: none; } .big-deed b { font-size: 24px; line-height: 1.25; letter-spacing: .04em; } .big-deed small { font-size: 15px; line-height: 1.35; color: #6b3208; }
+@media (max-width: 560px) { .big-deed { padding: 9px 16px 10px; } .big-deed b { font-size: 19px; } .big-deed small { font-size: 13px; } }
+.hh-chip.pips { gap: 6px; padding: 5px 12px; } .hh-chip.pips i { display: block; width: 26px; height: 15px; border-radius: 4px; background: linear-gradient(#ffd27a, #d98a2a); box-shadow: inset 0 0 0 1.5px #7c4413; } .hh-chip.pips i.x { background: #4a3a34; rotate: -9deg; scale: .86; opacity: .75; }
+.hh-chip.pips.ting i { width: 24px; height: 6px; border-radius: 3px; } .hh-chip.pips.ting i.x { background: #ff5a2a; opacity: 1; scale: 1; rotate: 14deg; } .hh-chip.pips b { margin-left: 2px; font-size: 16px; }
+.hh:has(.ck-cue:not([hidden])) .hh-slot.mid:has(.pips) { visibility: hidden; }

@@ -1,15 +1,31 @@
 // 百宝杂货：门口堆得满满当当。一级货架和秤；二级货摊摆到街上、水箱刷蓝白；三级屋顶架着大礼花筒，炮口冲着街。
-import { CELL, LY, box, cyl, extrude, sphere, lathe, ring, tube, H, INK, CREAM, WOOD, WOOD2, TEAL, STEEL, RED, GOLD, text, win, lights, pot, awning, shutter, nameBoard, ac, pipe, tank, crate, carton, basket, flat, shell, derelict, worksite, lantern, castBox, bulbs, flowerBox, quad, aged, tinted, shifted, L } from '../kit.js';
+import { CELL, LY, box, cyl, extrude, sphere, lathe, ring, tube, H, INK, CREAM, WOOD, WOOD2, TEAL, STEEL, RED, GOLD, text, win, lights, pot, awning, shutter, nameBoard, ac, pipe, tank, crate, carton, basket, flat, shell, derelict, worksite, lantern, castBox, bulbs, flowerBox, quad, aged, tinted, L } from '../kit.js';
 import { SHOP_AT } from '../../data/town.js';
 import { into, geoOf } from '../../art/gpt/index.js';
+import { without } from '../bits.js';
 
 const W = 4.4, HT = 6.9, H1 = 3.0, AT = SHOP_AT.grocer, NO = { cast: false, ao: 0 };
 /** 山墙上圆牌子里的字 */
 const GIFT = (on) => (g, w, h) => { g.fillStyle = on ? '#1f7a74' : '#5e6662'; g.fillRect(0, 0, w, h); text(g, L('宝', '&'), w / 2, h / 2 + 0.01, 0.4, 0.36, on ? '#ffe08a' : '#a8a088'); };
 /** GPT 做的店体：墙、窗框、货架、柜台、水果筐、二级的街摊、三级的屋顶木台都在模型里；这里补会变的：货架后面的灯、窗里亮不亮、招牌字、灯笼、水箱、盆栽 */
 const WIN = [[-1.2, 4.7, 0.8, 0.97], [-0.03, 4.7, 0.8, 0.97], [1.11, 4.7, 0.8, 0.97], [-0.87, 6, 0.88, 0.82], [0.77, 5.99, 0.88, 0.82]], ROOF = 7.05;
+/** 二级摆到街上的摊子。模型里的番茄柠檬是菱形的、扫把是橘色圆锥，换成圆果子和扎红绳的黄扫把；门口搁着盖蓝布的礼花筒时摊子往街上让一步，扫把桶收起来 */
+const FRUIT = (b) => b[1] - b[0] < 0.3 && b[3] - b[2] < 0.3 && b[5] - b[4] < 0.3, BROOM = (b) => b[0] > 1, TUB = (b) => b[0] < -0.82, GREEN = (b, n) => b[0] > 0.6 && b[3] < 1 && n < 30, ORANGE = (b, n) => b[1] < -1.15 && b[4] > 0.2 && b[2] > 0.8 && n < 30, BASKET = (b) => b[0] > 0.6 && b[3] < 1.2;
+/** 一级门口两筐果子（左边橙子、右边青苹果）：筐用模型的，菱形的果子换成圆的。step 时往里收，别从蓝布里戳出来 */
+function greens(c, step) {
+  into(c, 'shop_grocer', { geo: without('shop_grocer', 'lv1', 'rest', (b, n) => BASKET(b) || ORANGE(b, n)), cast: false }); into(c, 'shop_grocer', { geo: without('shop_grocer', 'lv1', 'basket', (b, n) => !BASKET(b) || GREEN(b, n)), z: step ? -0.18 : 0, cast: false });
+  for (const [x, y, z, r] of [[-1.78, 1.1, 0.66, 0.185], [-1.4, 1.09, 0.66, 0.185], [-1.58, 1.1, 0.42, 0.19], [-1.59, 1.3, 0.55, 0.18]]) c.add(sphere(r, 11, 8), r > 0.183 ? '#ff8a1e' : '#ffa032', 'gloss', { x, y, z, ...NO });
+  c.at({ z: step ? -0.18 : 0 }, () => { for (const [x, y, z, r] of [[0.9, 0.58, 0.82, 0.19], [1.26, 0.57, 0.8, 0.185], [1.07, 0.6, 0.5, 0.19], [1.08, 0.79, 0.67, 0.18]]) { c.add(sphere(r, 11, 8), r > 0.187 ? '#a8c23c' : '#93b23a', 'gloss', { x, y, z, sy: 0.92, ...NO }); c.add(cyl(0.014, 0.02, 0.07, 5, 0), '#7a5428', 'satin', { x, y: y + r * 0.92 + 0.02, z, rz: 0.3, ...NO }); } });
+}
+function stall(c, step) {
+  into(c, 'shop_grocer', { geo: without('shop_grocer', 'lv2', 'tub', (b) => !TUB(b) || b[3] < 0.45), cast: false }); for (const [x, col] of [[-1.24, '#e8361c'], [-0.93, '#2f86c8']]) c.at({ x, y: 0.2, z: 1.1, rz: 0.35, rx: 0.2 }, () => { c.add(sphere(0.15, 14, 10), col, 'gloss', { cast: false }); c.add(cyl(0.152, 0.152, 0.05, 16, 0.012), '#fff3dc', 'gloss', NO); }); /* 两只皮球 */ into(c, 'shop_grocer', { geo: step ? without('shop_grocer', 'lv2', 'stall0', (b) => TUB(b) || FRUIT(b) || BROOM(b)) : without('shop_grocer', 'lv2', 'stall', (b, n) => TUB(b) || FRUIT(b) || (BROOM(b) && n < 60)), z: step ? 0.85 : 0, cast: false });
+  c.at({ z: step ? 0.85 : 0 }, () => {
+    for (const [x0, col] of [[-0.6, '#e8361c'], [0.3, '#ffc021']]) for (let j = 0; j < 3; j++) for (const i of [0, 1]) { const x = x0 + i * 0.195, y = 0.455 + j * 0.185, z = 0.95 - j * 0.227; c.add(sphere(0.112, 11, 8), col, 'gloss', { x, y, z, sy: x0 < 0 ? 0.9 : 1, sx: x0 < 0 ? 1 : 0.9, ...NO }); if (x0 < 0) c.add(cyl(0.032, 0.008, 0.02, 6, 0), '#4a8a34', 'satin', { x, y: y + 0.09, z: z + 0.045, rx: 0.5, ...NO }); }
+    if (!step) for (const [x, z, rz, rx] of [[1.66, 0.5, 0.34, -0.1], [1.78, 0.62, 0.02, 0.1], [1.86, 0.5, -0.32, -0.16]]) c.at({ x, y: 0.4, z, rz, rx }, () => { c.add(cyl(0.022, 0.022, 0.5, 6, 0), '#a8642c', 'satin', { y: 0.2, ...NO }); for (let i = 0; i < 12; i++) { const a = i * 2.4, u = i < 4 ? 0.35 : 1, X = Math.cos(a) * u, Z = Math.sin(a) * u; c.add(cyl(0.03, 0.03, 0.46 - (i % 3) * 0.035, 5, 0), ['#d9a03c', '#e8bc62', '#c98e30'][i % 3], 'cloth', { x: X * 0.085, y: 0.7 - (i % 3) * 0.017, z: Z * 0.085, rz: -X * 0.2, rx: Z * 0.2, ...NO }); } c.add(cyl(0.11, 0.05, 0.36, 9, 0), '#d9a03c', 'cloth', { y: 0.68, ...NO }); for (const y of [0.52, 0.6]) c.add(cyl(0.094 + (y - 0.52) * 0.22, 0.088 + (y - 0.52) * 0.22, 0.035, 10, 0.008), RED, 'satin', { y, ...NO }); });
+  });
+}
 function gpt(c, lv, step) {
-  const body = () => tinted(c, 'shop_grocer', { cast: false }, [(r, g, b) => r > 0.4 && g < r * 0.36 && b < 0.02, '#ea9a50', 0.89, LY.brick]); lv ? body() : aged(c, body); for (let i = 1; i <= lv; i++) if (i === 1 && step) shifted(c, 'shop_grocer', 'lv1', (b) => b[0] > 0.6 && b[3] < 1.2, (v) => { v.z -= 0.18; }); /* 菜筐往里收，别从蓝布里戳出来 */ else if (i === 2 && step) shifted(c, 'shop_grocer', 'lv2', (b) => b[0] > -0.82 && b[2] < 1.3, (v) => { v.z += 0.85; }); /* 礼花筒盖着蓝布搁在门口，街摊往街上让一步 */ else into(c, 'shop_grocer', { node: 'lv' + i, cast: false }); castBox(c, -2.2, 2.2, 0, 7.3, -5.5, -0.2); castBox(c, -1.8, 1.8, 0, 2.6, -0.2, 0.42); // 一栋楼、一排货架各拿一只盒子投影
+  const body = () => tinted(c, 'shop_grocer', { cast: false }, [(r, g, b) => r > 0.4 && g < r * 0.36 && b < 0.02, '#ea9a50', 0.89, LY.brick]); lv ? body() : aged(c, body); for (let i = 1; i <= lv; i++) if (i === 1) greens(c, step); else if (i === 2) stall(c, step); else into(c, 'shop_grocer', { node: 'lv' + i, cast: false }); castBox(c, -2.2, 2.2, 0, 7.3, -5.5, -0.2); castBox(c, -1.8, 1.8, 0, 2.6, -0.2, 0.42); // 一栋楼、一排货架各拿一只盒子投影
   if (!lv) { // 荒着：同一栋楼做旧，拉两扇锈卷帘门，窗黑着、钉着木板
     WIN.forEach(([x, y, w, h], i) => { c.cell(CELL.dark(i), w, h, '#7f8a8a', 'glassy', { x, y, z: -0.155 }); if (i === 2 || i === 4) for (const [dy, a] of [[0.25, 0.12], [-0.22, -0.18]]) c.add(box(w + 0.3, 0.17, 0.04, 0), '#8f7355', 'satin', { x, y: y + dy * h, z: -0.04, rz: a, d: LY.wood, cast: false }); });
     shutter(c, -0.88, 1.7, 3.06, -0.12, { y: 0.06, col: '#93877a', note: AT.note, open: 0.12 }); shutter(c, 0.88, 1.7, 3.06, -0.12, { y: 0.06, col: '#9a8d7e', mark: true }); nameBoard(c, 'grocer', 3.4, 0.7, '#ffc23d', '#8a2413', { y: 3.66, z: 0, rz: -0.03 }, { frame: '#8a2413', size: 0.74, sp: 0.14 });

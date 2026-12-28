@@ -24,8 +24,8 @@ for (const [i, list] of LISTS.entries()) test(`第 ${i + 1} 套 × ${N} 晚：�
 });
 test('第一次去：第一套舱单，头一条直接说金条在哪一列', () => { const r = makeRng(5); for (let k = 0; k < 400; k++) { const m = make(LISTS[0], CRANE.clues.first, r, { first: true }); assert.deepEqual(m.list, LISTS[0]); const [c] = m.clues, col = m.at.indexOf('gold') % 3; assert.equal(c.x, 'gold'); assert.equal(c.k, ['left', 'mid', 'right'][col]); } });
 test('抽不到就换舱单，不会死循环', () => {
-  const hard = ['tub', 'anvil', 'lion', 'gold', 'cat', 'paper'], t0 = Date.now(), r = makeRng(9); let moved = 0; for (let k = 0; k < 60; k++) { const m = make(hard, 2, r); moved += m.list.join() !== hard.join(); assert.equal(solve(m.list, m.clues, box(m.at)).length, 1); } // 四样一样沉，两条线索多半分不开
-  assert.ok(moved > 5, `换了 ${moved} 次`); assert.ok(Date.now() - t0 < 8000);
+  const hard = ['tub', 'anvil', 'lion', 'gold', 'cat', 'paper'], r = makeRng(9), shuffle = r.shuffle; let moved = 0, n = 0, most = 0; r.shuffle = (l) => { n++; return shuffle.call(r, l); }; for (let k = 0; k < 60; k++) { n = 0; const m = make(hard, 2, r); moved += m.list.join() !== hard.join(); assert.equal(solve(m.list, m.clues, box(m.at)).length, 1); most = Math.max(most, n); } // 四样一样沉，两条线索多半分不开
+  assert.ok(moved > 5, `换了 ${moved} 次`); assert.ok(most < 1200, `最多的一次洗了 ${most} 回牌`); // 数次数，不看钟：机器忙的时候秒数不作准。现在最多 579 回，一套舱单抽满是 400
 });
 test('线索：十三种都会出，中英文字都有，货名填得进去', () => {
   const r = makeRng(3), kinds = new Set(); for (let k = 0; k < 1500; k++) for (const c of make(LISTS[k % 8], 3, r).clues) { kinds.add(c.k); const s = clueText(c); assert.ok(s && !/[{}]|undefined/.test(s), s); }

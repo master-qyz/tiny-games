@@ -1,6 +1,7 @@
 // 快搬公司：自家车库，开局就开着。一级锈卷帘门半开、手写纸板招牌；二级霓虹招牌、屋顶遮阳伞；三级门旁橱窗里老发动机自己转。
 import { CELL, LY, box, cyl, hexa, quad, sphere, torus, soft, lathe, tube, ring, PI, H, INK, CREAM, RED, GOLD, TEAL, STEEL, WOOD, WOOD2, text, lines, pot, shutter, pipe, tank, table, carton, crate, flat, goose, tyre, makeRng, worksite, derelict, L, EN, castBox, tinted } from '../kit.js';
 import { into, geoOf } from '../../art/gpt/index.js';
+import { without } from '../bits.js';
 
 const W = 8.2, HT = 5.2, DP = 6.2, OP = 4.2, DW = 4.2, DX = -0.55, DH = 3.4, NO = { cast: false, ao: 0 };
 const engineBody = (k, NOE = { ao: 0.2 }) => { k.add(box(1.05, 0.12, 0.6, 0.02), WOOD, 'polished', { y: 0.06 }); k.add(soft(0.72, 0.36, 0.44, 0.06, 2), '#d8412a', 'paint', { y: 0.32, ...NOE }); for (let i = 0; i < 3; i++) { k.add(cyl(0.1, 0.1, 0.24, 10, 0.01), STEEL, 'metal', { x: -0.22 + i * 0.22, y: 0.6 }); for (let j = 0; j < 3; j++) k.add(cyl(0.125, 0.125, 0.02, 10, 0), '#dfe6e6', 'chrome', { x: -0.22 + i * 0.22, y: 0.54 + j * 0.06, ao: 0 }); } k.add(tube([[0.3, 0.42, 0.16], [0.46, 0.5, 0.2], [0.5, 0.72, 0.1], [0.5, 0.86, 0.0]], 0.045, 8, 7), GOLD, 'gold'); for (let i = 0; i < 3; i++) k.add(tube([[-0.22 + i * 0.22, 0.7, 0], [-0.2 + i * 0.22, 0.78, 0.08], [0.1, 0.8, 0.14], [0.3, 0.5, 0.2]], 0.014, 7, 4), '#2a4f8a', 'rubber', { ao: 0 }); };
@@ -12,8 +13,10 @@ const MAP = (g, w, h) => { g.fillStyle = '#c08a58'; g.fillRect(0, 0, w, h); cons
 function roofTop(c, lv, y) {
   c.at({ y }, () => {
     if (lv > 1) { // 屋顶露台：遮阳伞、两张沙滩椅（兔子在上面睡午觉）
+      if (geoOf('garage_terrace', 'chair')) { into(c, 'garage_terrace', { node: 'parasol', x: 1.7, z: -1.9, sx: 1.25, sz: 1.25, cast: false }); castBox(c, 0.75, 2.65, 1.62, 1.9, -2.85, -0.95); for (const [x, ry] of [[0.35, 0.25], [2.95, -0.3]]) { into(c, 'garage_terrace', { node: 'chair', x, z: -1.5, ry, cast: false }); castBox(c, x - 0.34, x + 0.34, 0.2, 0.5, -2, -1); } } else {
       c.at({ x: 1.7, z: -1.9 }, () => { c.add(cyl(0.04, 0.04, 2.1, 7, 0), CREAM, 'satin', { y: 1.05 }); for (let i = 0; i < 10; i++) c.at({ ry: (i * PI) / 5, y: 1.75 }, () => c.add(hexa([[-0.42, 0, 1.3], [0.42, 0, 1.3], [-0.02, 0.5, 0.02], [0.02, 0.5, 0.02], [-0.42, 0.03, 1.3], [0.42, 0.03, 1.3], [-0.02, 0.53, 0.02], [0.02, 0.53, 0.02]], 0), i & 1 ? CREAM : RED, 'cloth', { ao: 0, cast: true })); table(c, 0, 0, { w: 0.6, round: true, h: 0.5, col: CREAM }); c.add(lathe([[0.03, 0], [0.05, 0.02], [0.065, 0.16], [0.055, 0.16], [0, 0.04]], 8, 0), '#ff9a4a', 'glassy', { x: 0.1, y: 0.5, z: 0.05, ...NO }); });
       for (const [x, ry] of [[0.35, 0.25], [2.95, -0.3]]) c.at({ x, z: -1.6, ry }, () => { c.add(box(0.62, 0.05, 1.1, 0.01), '#4f9fc0', 'cloth', { y: 0.32, z: 0.15 }); for (let i = 0; i < 3; i++) c.add(box(0.1, 0.055, 1.1, 0), '#fff4dc', 'cloth', { x: -0.2 + i * 0.2, y: 0.323, z: 0.15, ...NO }); c.add(box(0.62, 0.05, 0.8, 0.01), '#4f9fc0', 'cloth', { y: 0.56, z: -0.66, rx: 0.75 }); for (let i = 0; i < 3; i++) c.add(box(0.1, 0.055, 0.8, 0), '#fff4dc', 'cloth', { x: -0.2 + i * 0.2, y: 0.563, z: -0.658, rx: 0.75, ...NO }); for (const s of [1, -1]) for (const z of [0.6, -0.3]) c.add(box(0.05, 0.32, 0.05, 0), WOOD2, 'satin', { x: s * 0.3, y: 0.16, z, cast: false }); });
+      }
       pot(c, -0.9, -0.7, { kind: 1, col: TEAL }); pot(c, 3.6, -0.8, { kind: 1, col: TEAL }); pot(c, -1.7, -0.75, { kind: 2 });
     } else { crate(c, 1.6, 0, -1.4, 0.7, 0.3); tyre(c, 2.5, 0.12, -1.2); tyre(c, 2.55, 0.36, -1.24); }
   });
@@ -21,7 +24,8 @@ function roofTop(c, lv, y) {
 /** GPT 做的店体：墙、门框、车库里面、小门、轮胎、霓虹架、橱窗框都在模型里；这里补会变的：里面的灯光、卷帘门、窗、招牌字、发动机、露台 */
 const GX = -0.03, Z = 0.36, TOP = 5.38;
 function gpt(c, lv) {
-  tinted(c, 'shop_garage', { cast: false }, [(r, g, b, q) => q > 0.8 && r > 0.2 && g < r * 0.12, '#c9593f', 0.68, LY.brick]); for (let i = 1; i <= lv; i++) into(c, 'shop_garage', { node: 'lv' + i, cast: false });
+  const lamp = lv > 1, body = without('shop_garage', 'body', lamp ? 'knob' : 'knob+lamp', (b) => (b[0] < -2.8 && b[1] < -2.8 && b[2] > 1.3 && b[3] < 1.7 && b[1] - b[0] < 0.35) || (!lamp && b[2] > 2.7 && b[0] > -0.7 && b[1] < 0.6 && b[4] > -0.6 && b[5] < 0.7)); // 门把手是六棱的，换颗圆的；一级卷帘门半关着，吊灯会露在门外头，等二级门推上去再挂
+  c.add(sphere(0.085, 12, 8), GOLD, 'gold', { x: -2.99, y: 1.52, z: 0.55, ...NO }); tinted(c, 'shop_garage', { geo: body, cast: false }, [(r, g, b, q) => q > 0.8 && r > 0.2 && g < r * 0.12, '#c9593f', 0.68, LY.brick]); for (let i = 1; i <= lv; i++) into(c, 'shop_garage', { node: 'lv' + i, cast: false });
   castBox(c, -4.1, 4.1, 3.7, 5.7, -6.1, 0.3); castBox(c, -4.1, 4.1, 0, 3.7, -6.1, -4.6); for (const [x0, x1] of [[-4.1, -2], [2, 4.1]]) castBox(c, x0, x1, 0, 3.7, -4.6, 0.3); // 投影只拿四只盒子
   const e = lv > 1 ? 0.75 : 0.5; for (const [x, ry] of [[-2.69, H], [2.09, -H]]) c.add(quad(5.3, 4.9), '#b87a52', [0.8, 0, e * 0.55], { x, y: 2.75, z: -2.7, ry, ao: 0, d: LY.brick }); c.add(quad(4.8, 4.9), '#c98a5c', [0.8, 0, e * 0.7], { x: -0.3, y: 2.75, z: -5.4, ao: 0, d: LY.brick }); c.add(quad(4.7, 5.6), '#7a6256', [0.8, 0, e * 0.3], { x: -0.3, y: 0.31, z: -2.5, rx: -H, ao: 0, d: LY.concrete }); // 里面自己亮
   c.face('gboard', 1.9, 1.15, MAP, { x: -1.7, y: 3.3, z: -5.36, s: 0.8 }, e); // 作案地图板
@@ -34,7 +38,7 @@ function gpt(c, lv) {
 export default {
   id: 'garage',
   build(c, lv, { wreck } = {}) {
-    if (lv > 0 && geoOf('shop_garage')) { gpt(c, lv); if (wreck) worksite(c, W, HT, { half: true }); return; }
+    if (lv > 0 && geoOf('shop_garage')) { gpt(c, lv); if (wreck) worksite(c, W, HT, { half: true, lad: false }); return; }
     const on = lv > 0, wall = on ? '#c4654a' : '#96695a', e = lv > 1 ? 0.75 : 0.5, xl = DX - DW / 2, xr = DX + DW / 2; c.k.skin[wall] = LY.brick;
     c.add(box(W, HT - DH, DP, 0.04), wall, 'matte', { y: DH + (HT - DH) / 2, z: -DP / 2 }); c.add(box(W, DH, DP - OP, 0), wall, 'matte', { y: DH / 2, z: -OP - (DP - OP) / 2 }); const lw = xl + W / 2, rw = W / 2 - xr; c.add(box(lw, DH, OP, 0), wall, 'matte', { x: -W / 2 + lw / 2, y: DH / 2, z: -OP / 2 }); c.add(box(rw, DH, OP, 0), wall, 'matte', { x: W / 2 - rw / 2, y: DH / 2, z: -OP / 2 });
     c.at({ x: DX }, () => {

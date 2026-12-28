@@ -192,7 +192,7 @@ const listOf = (p) => (typeof p === 'number' ? CAT_PARTS.slice(0, p) : p.filter(
 /** 每件多大（米：宽、高、深），搬的时候按多粗算在 data/maps 那边；roof：绑在车顶时的姿势，y 是比车顶高多少 */
 export const PART_FORM = {
   coin: { size: [1, 1, 0.18], roof: { y: 0.5, ry: PI } }, bell: { size: [0.97, 1.2, 0.97], roof: { y: 0.6 } }, eye: { size: [0.55, 0.55, 0.42], roof: { y: 0.28, ry: PI } },
-  plaque: { size: [2, 0.9, 0.13], roof: { y: 0.05, rx: -H, rz: H } }, whisker: { size: [1.6, 0.13, 0.09], roof: { y: 0.1 } }, paw: { size: [0.78, 1.36, 0.6], roof: { y: 0.02, ry: PI } },
+  plaque: { size: [2, 0.9, 0.13], roof: { y: 0.05, rx: -H, rz: H } }, whisker: { size: [1.6, 0.13, 0.09], roof: { y: 0.1, ry: H } }, paw: { size: [0.78, 1.36, 0.6], roof: { y: 0.02, ry: PI } },
 };
 const partGeo = (id) => once('part:' + id, () => {
   const rig = { bell: ['tongue'], whisker: ['tip', 'root'], paw: ['wrist'] }[id], k = new Cast(!!rig); k.span('all', () => (rig ? put(id)(k, 1, 2) : put(id)(k))); if (id === 'paw') k.span('cart', () => cartOf(k, W, (x, z) => wheel(k, x, z)) || cart(k)); return k.geometry();
@@ -255,7 +255,7 @@ const TAPE = [0.34, 0, 0], TAN = '#f0d49a', BLUE = '#3f7fa8';
 const pawCard = (s) => [[-0.15, -0.2], [0.15, -0.2], [0.2, 0.0], [0.235, 0.1], [0.215, 0.2], [0.13, 0.235], [0.1, 0.27], [0.04, 0.29], [-0.04, 0.29], [-0.1, 0.27], [-0.13, 0.235], [-0.215, 0.2], [-0.235, 0.1], [-0.2, 0.0]].map(([x, y]) => [x * s, y * s]);
 /** 六件真货装在纸箱猫身上的位置：b 哪根骨头带着动，s 大小（真东西太大，纸箱猫小，稍微收一收）。演出把飞过来的那件落到这里就严丝合缝 */
 export const PAPER_AT = {
-  coin: { b: 'root', x: 0.24, y: 0.47, z: 0.76, rx: -0.2, ry: 0.06, rz: -0.09, s: 0.9 }, bell: { b: 'bell', x: -0.36, y: 0.685, z: 0.74, s: 0.56 }, eye: { b: 'head', x: 0.262, y: 1.415, z: 0.435, ry: 0.04, s: 0.78 },
+  coin: { b: 'root', x: 0.24, y: 0.47, z: 0.84, rx: -0.2, ry: 0.06, rz: -0.09, s: 0.9 }, bell: { b: 'bell', x: -0.36, y: 0.685, z: 0.74, s: 0.56 }, eye: { b: 'head', x: 0.262, y: 1.415, z: 0.435, ry: 0.04, s: 0.78 },
   plaque: { b: 'root', x: -0.08, y: 0.185, z: 1.3, rx: -0.9, ry: -0.05, s: 0.62 }, whisker: { b: 'head', x: 1.03, y: 1.33, z: 0.44, ry: -0.18, rz: 0.11, s: 0.82 }, paw: { b: 'arm', x: -0.8, y: 0.9, z: 0.24, rz: 0.13, ry: 0.12, s: 0.93 },
 };
 const PAPER_BONES = [['root', null, 0, 0, 0], ['head', 'root', 0, 1.02, -0.05], ['bell', 'root', -0.36, 1.02, 0.6], ['tongue', 'bell', -0.36, 0.89, 0.74], ['arm', 'root', -0.6, 0.78, 0.12], ['wrist', 'arm', -0.875, 1.49, 0.27]], pb = (n) => PAPER_BONES.findIndex((b) => b[0] === n);
@@ -288,7 +288,7 @@ const paperGeo = () => once('paper', () => {
     k.on(pb('arm'), () => { roll(k, [-0.56, 0.74, 0.14], [-0.83, 1.17, 0.25], 0.112); });
   });
   const wrap = (p, q, r, t) => { const A = new THREE.Vector3(...p), D = new THREE.Vector3(...q).sub(A), m = A.clone().addScaledVector(D, t), n = m.clone().addScaledVector(D.normalize(), 0.12); k.add(lathe([[r, -0.06], [r + 0.004, 0], [r, 0.06]], 10, 0), BLUE, TAPE, { ...along(m, n), ao: 0 }); }; // 左爪是拿蓝胶带粘上去的
-  k.span('hug', () => { const p = [0.87, 0.56, 0.6], q = [0.6, 0.42, 0.97]; roll(k, p, q, 0.098); k.at({ x: 0.5, y: 0.41, z: 1.01, ry: 0.25, rz: 1.5, rx: -0.1, order: 'YXZ' }, () => card(k, pawCard(0.85), 'kraft', { w: 0.3 })); wrap(p, q, 0.106, 0.86); }); // 抱着金币
+  k.span('hug', () => { const p = [0.87, 0.56, 0.6], q = [0.76, 0.27, 1.02]; roll(k, p, q, 0.098); k.at({ x: 0.68, y: 0.23, z: 1.06, ry: 0.25, rz: 1.12, rx: -0.1, order: 'YXZ' }, () => card(k, pawCard(0.8), 'kraft', { w: 0.3 })); wrap(p, q, 0.106, 0.86); }); // 从右下角托着金币，别挡住当中的字
   k.span('hang', () => { const p = [0.87, 0.56, 0.6], q = [0.7, 0.33, 0.78]; roll(k, p, q, 0.098); k.at({ x: 0.61, y: 0.25, z: 0.895, ry: 0.15, rz: 2.35, rx: -0.12, order: 'YXZ' }, () => card(k, pawCard(0.85), 'kraft', { w: 0.3 })); wrap(p, q, 0.106, 0.82); }); // 空着手，搭在脚面上
   k.span('mitt', () => k.on(pb('arm'), () => k.on(pb('wrist'), () => { k.at({ x: -0.875, y: 1.4, z: 0.28, rz: 0.12 }, () => { card(k, pawCard(1.12), 'kraft', { w: 0.4, y: 0.12 }); for (const [x, y, r] of [[-0.16, 0.27, 0.042], [-0.055, 0.345, 0.045], [0.06, 0.345, 0.045], [0.165, 0.265, 0.042], [0, 0.12, 0.095]]) k.add(new THREE.CircleGeometry(r, 9), '#e8604c', 'matte', { x, y, z: 0.018, sy: r > 0.09 ? 0.8 : 1.15, ao: 0 }); k.add(ribbon([[-0.17, -0.085, 0.02], [0, -0.075, 0.125], [0.17, -0.085, 0.02]], 0.1, [0, 1, 0]), TAN, TAPE, { ao: 0 }); }); })));
   // 真货

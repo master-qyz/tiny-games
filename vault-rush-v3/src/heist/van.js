@@ -53,7 +53,7 @@ export class VanDock {
   /** 新货的样子和价钱。预览也走这里，所以插件在 loaded 里只许写 c.m 和 c.slots，不许记数、不许出声 */
   _cargo(item, opt, preview = false) {
     const S = this.S, D = LOOT[item.type], c = { type: item.type, item, name: item.type === 'trophy' ? S.run.place.trophy.name : D.name, n: item.n, slots: slotsOf(item), base: S.take.base(item) * item.n, value: 0, m: NEW(), by: opt.by || 'me', box: opt.box === 'trailer' && this.trailer ? 'trailer' : null, trophy: item.type === 'trophy', free: !!D.free, preview };
-    c.m.hoop = !!opt.hoop; c.m.board = !!opt.board; c.m.far = !!opt.far; c.m.perfect = D.carry === 'art' && !c.free && item.q >= 0.99; if (item.q < 1) c.quality = +item.q.toFixed(3);
+    c.m.hoop = !!opt.hoop; c.m.board = false; /* 打板那一成要会的人才算：手艺插件在 loaded 里看 opt.board 写 */ c.m.far = !!opt.far; c.m.perfect = D.carry === 'art' && !c.free && item.q >= 0.99; if (item.q < 1) c.quality = +item.q.toFixed(3);
     S.mods.call('loaded', c, opt); c.value = c.free ? 0 : itemValue(c.base, item, c.m, this); return c;
   }
   /** 同一趟还没卸的货：换货算账时一起算 */

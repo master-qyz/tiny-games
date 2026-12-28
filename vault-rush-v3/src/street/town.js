@@ -1,7 +1,7 @@
 // 老街总装：照着“计划”把地面、八家店、摆设、猫座、街口、远楼、大厦、车一块块搭起来；换哪一块就只换哪一块，着色器一个都不新编。
 // 店和摆设的样子在 street/shops/<店 id>.js、street/decor/<摆设 id>.js，各默认导出一份，放进来就登记。
-// 店：{ id, build(c, lv, { wreck }), glow(lv), movers(lv) }，局部坐标：店面在 z = 0 朝 +Z
-// 摆设：{ id, build(c, at, { skip }), glow(at), movers(at), h 多高, ry [每个位置的朝向], world 用世界坐标, air 不占地, picks(at) → [[x, z, 半径, 底, 顶]] }，原点在它第一个圆的圆心
+// 店：{ id, build(c, lv, { wreck, step, visit }), glow(lv), movers(lv, { visit }), look(lv, visit)? 同一级里跟着回街次数变的样子 }，局部坐标：店面在 z = 0 朝 +Z
+// 摆设：{ id, build(c, at, { skip }), glow(at), movers(at), h 多高, ry [每个位置的朝向], world 用世界坐标, air 不占地, picks(at) → [[x, z, 半径, 底, 顶]], spot(at)? 挂在半空的，人该看着地上哪一点 }，原点在它第一个圆的圆心
 import * as THREE from 'three';
 import { cityMat } from '../art/buildings.js';
 import { catMat } from '../art/goldcat.js';
@@ -61,9 +61,11 @@ export class Town {
   // ---------- 搭 ----------
   _grp(id, o) { return new Grp(this.atlas, { seed: seed(id), lite: this.lite, ...o }); }
   _shop(id, { lv = 0, wreck = false, step = false }) {
-    const a = SHOP_AT[id], A = SHOP_ART[id], c = this._grp(id, { lv, wreck }); A.build(c, lv, { wreck, step }); if (step) { const [x, z] = inShop(id, a.step[0], a.step[1]); shrouded(c, x, z, a.step[2] - a.at[2], RELIC_SHAPE[SHOPS[id].relic]?.size || [.9, .95, .9]); }
-    const ch = new Chunk(id, c, { at: a.at, glow: A.glow?.(lv), movers: A.movers?.(lv), door: a.door, size: [a.w, a.h, a.deep], lv }); ch.key = [lv, +wreck, +step].join(); return ch;
+    const a = SHOP_AT[id], A = SHOP_ART[id], c = this._grp(id, { lv, wreck }), visit = this.plan?.visit || 0; A.build(c, lv, { wreck, step, visit }); if (step) { const [x, z] = inShop(id, a.step[0], a.step[1]); shrouded(c, x, z, a.step[2] - a.at[2], RELIC_SHAPE[SHOPS[id].relic]?.size || [.9, .95, .9]); }
+    const ch = new Chunk(id, c, { at: a.at, glow: A.glow?.(lv), movers: A.movers?.(lv, { visit }), door: a.door, size: [a.w, a.h, a.deep], lv }); ch.key = this._key(id, { lv, wreck, step }); return ch;
   }
+  /** 一家店现在该是什么样，写成一串：级、是不是工地、门口有没有搁着老物件、同一级里会变的 */
+  _key(id, { lv, wreck, step }) { return [lv, +!!wreck, +!!step, SHOP_ART[id].look?.(lv, this.plan?.visit || 0) || ''].join(); }
   _plaza(id, { at = 0, wreck = false, skip = null }, tag = id) {
     const A = DECOR_ART[id], P = SPOTS[id], F = FIXED[id]; if (P && !P[at]) at = 0; const D0 = discs(id, at), own = A && !wreck, o = own && A.world ? [0, 0, 0] : F ? F.at : D0[0] ? [D0[0][0], D0[0][1], own ? A.ry?.[at] || 0 : 0] : [0, 0, 0], c = this._grp(id, { lv: 3, wreck });
     if (own) A.build(c, at, { skip }); else for (const [x, z, r] of D0) c.at({ x: x - o[0], z: z - o[1] }, () => (wreck ? plotGeo(c, r) : shrouded(c, 0, 0, .2, [r, r * .9, r]))); // 还没有模型的先盖着蓝布
@@ -107,7 +109,7 @@ export class Town {
   /** 照新的计划把不一样的块都换掉（读档、演出跳过以后收尾）。返回换了几块 */
   sync(plan) {
     let n = 0; const put = (ch) => { this._in(ch); n++; }, was = this.plan; this.plan = plan; this.unpreview(true); for (const id of [...this.pending.keys()]) this.drop(id);
-    for (const id of SHOP_IDS) { const s = plan.shops[id]; if (this.chunks.get(id)?.key !== [s.lv, +s.wreck, +s.step].join()) put(this._shop(id, s)); }
+    for (const id of SHOP_IDS) { const s = plan.shops[id]; if (this.chunks.get(id)?.key !== this._key(id, s)) put(this._shop(id, s)); }
     for (const id in PLAZA) { const p = plan.plaza[id], c = this.chunks.get(id); if (!p) { if (c) { this._out(c); n++; } } else if (c?.key !== [p.at, +p.wreck].join()) put(this._plaza(id, p)); }
     if (was && was.tier !== plan.tier) put(groundChunk(this.atlas, plan.tier)); n += this._corner(plan); const P = this.plinth; P.setCat(plan.cat.kind, plan.cat.parts); P.fake(plan.cat.fake); this.tower.set(plan.tower, true); this._windows(plan.tier); this._van(plan.van); this.refresh(); return n;
   }
@@ -129,7 +131,7 @@ export class Town {
     for (const [id, at, j] of IN_WAY) { const p = this.plan.plaza[id], c = this.chunks.get(id); if (!p || !c || (at !== undefined && p.at !== at)) continue; this.away.push([id, p]); if (j === undefined) this._out(c); else this._in(this._plaza(id, { ...p, skip: j })); } this.refresh();
   }
   /** 一处地方站哪、朝哪：{ x, z, yaw } */
-  spot(id) { const p = { cat: FIXED.cat.at, van: FIXED.van.at, gate: GATE, tower: TOWER.at, board: FIXED.board.at, sign: FIXED.sign.at }[id] || (SHOP_AT[id] ? [...SHOP_AT[id].door, SHOP_AT[id].at[2]] : FIXED[id]?.at || [...(discs(id, this.plan?.plaza[id]?.at)[0] || [2.6, 3.4]).slice(0, 2), 0]); return { x: p[0], z: p[1], yaw: p[2] || 0 }; }
+  spot(id) { const air = DECOR_ART[id]?.spot, p = air && this.plan ? [...air(this.plan.plaza[id]?.at || 0), 0] : { cat: FIXED.cat.at, van: FIXED.van.at, gate: GATE, tower: TOWER.at, board: FIXED.board.at, sign: FIXED.sign.at }[id] || (SHOP_AT[id] ? [...SHOP_AT[id].door, SHOP_AT[id].at[2]] : FIXED[id]?.at || [...(discs(id, this.plan?.plaza[id]?.at)[0] || [2.6, 3.4]).slice(0, 2), 0]); return { x: p[0], z: p[1], yaw: p[2] || 0 }; }
   path() { return HOME_PATH; }
   /** 牌子、焦点框钉在哪（世界坐标）：店在招牌下沿正前方，摆设在头顶 */
   anchor(id, out = new THREE.Vector3()) {

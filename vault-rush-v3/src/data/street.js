@@ -48,7 +48,7 @@ export const PLAZA = {
   line:     { id: 'line',     name: L('晾衣绳和鸽子屋', 'Laundry Line & Dovecote'), ch: 2, price: 47500,  spots: 2 },
   lantern:  { id: 'lantern',  name: L('灯笼串', 'Lantern Strings'),                 ch: 3, price: 75000,  spots: 3 },
   candy:    { id: 'candy',    name: L('糖葫芦车', 'Candied Fruit Cart'),            ch: 3, price: 75000,  spots: 2 },
-  toycar:   { id: 'toycar',   name: L('猫猫玩具车', 'Kitty Ride'),                  ch: 4, price: 120000, spots: 2 },
+  toycar:   { id: 'toycar',   name: L('猫猫玩具车', 'Tin Cat Cart'),                 ch: 4, price: 120000, spots: 2 },
   tree:     { id: 'tree',     name: L('大树圆凳', 'Big Tree Bench'),                ch: 4, price: 120000, spots: 2 },
   teatable: { id: 'teatable', name: L('露天茶桌', 'Open-Air Tea'),                  ch: 5, price: 180000, spots: 2 },
   dance:    { id: 'dance',    name: L('扇子舞音响', 'Fan-Dance Speaker'),           ch: 6, price: 300000, spots: 2 },

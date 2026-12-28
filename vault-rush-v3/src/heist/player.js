@@ -172,7 +172,7 @@ export class Player {
     this.pos.x += Math.sin(S.t * 40) * 0.012; this.yaw += Math.sin(S.t * 26) * 0.05 * (1 + g.wig * 2);
     this.speed = 0; this._anim(dt);
     if (g.t >= g.dur) {
-      this.grab = null; this.inv = 2; S.audio.play('breakfree'); S.guards.shove(this.pos, 3.2, 1.6); S.engine.shake(0.35);
+      this.grab = null; this.inv = 2; this.freeT = S.t; S.audio.play('breakfree'); S.guards.shove(this.pos, 3.2, 1.6); S.engine.shake(0.35);
       S.floatP(L('挣脱！', 'Broke free!'), 'good', 1.2); S.fx.emit('dust', this.pos, 14, { speed: 4, up: 1.5 }); this.stamina = Math.max(this.stamina, this.st.stamina * 0.7); this.winded = false;
       S.mods.call('freed'); S.bus.emit('freed');
     }

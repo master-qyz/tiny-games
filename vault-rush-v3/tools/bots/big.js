@@ -8,7 +8,7 @@ const hyp = Math.hypot, job = (S) => S?.mods?.list.find((m) => m.which) || null,
 /** 抱着走的那几件：顺着路回车尾，到了就按一下装上去。r 人加货多粗 */
 const carry = (S, B, b, body, r, run) => {
   const V = S.van.at, g = S.grid, P = S.player.pos, to = { x: V.x, z: V.rear + 1.1 }; if (body._cf?.v !== g.ver) body._cf = { v: g.ver, f: g.distField(to.x, to.z, r) }; const at = g.steer(body._cf.f, P.x, P.z, r - 0.06, _o, to) ? _o : to, dx = at.x - P.x, dz = at.z - P.z, l = hyp(dx, dz) || 1;
-  b.move.x = dx / l; b.move.y = -dz / l; b.run = run; if (B.tail(P.x, P.z) < 2) b.action = body.t % 0.4 < 0.2; const c = S.interact.cur; if (c && !c.dim && (c.kind === 'door' || c.kind === 'kick')) b.action = c.mode === 'hold' || body.t % 0.4 < 0.2; return b;
+  body._at = at; b.move.x = dx / l; b.move.y = -dz / l; b.run = run; if (B.tail(P.x, P.z) < 2) b.action = body.t % 0.4 < 0.2; const c = S.interact.cur; if (c && !c.dim && (c.kind === 'door' || c.kind === 'kick')) b.action = c.mode === 'hold' || body.t % 0.4 < 0.2; return b;
 };
 const HOW = {
   coin: {
@@ -49,6 +49,36 @@ const HOW = {
       return [{ id: 'pick', score: 92, at, r: 0.16, near: () => hyp(at.x - P.pos.x, at.z - P.pos.z) < 0.18, play: (T, dt, me) => { const b = idle(); if (hyp(at.x - P.pos.x, at.z - P.pos.z) > 0.2 && !me._pk) { me.go(b, at.x, at.z, { near: 0.16, run: hyp(at.x - P.pos.x, at.z - P.pos.z) > 2.5 }); return b; } if (B.sel !== e.i) { me.beat(b, 'action'); me._pk = 0; } else { me._pk = 1; b.action = (me._ph = me._ph || me.t) && me.t - me._ph > 0.3; } if (B.phase === 'move' || e.gone) { me._pk = me._ph = 0; me.job = null; me.acting = null; } else if (!b.action) me.face(b, cup.x, cup.z); return b; }, until: () => B.phase === 'move' || e.gone }];
     },
   },
+  // 铜牌：拧四颗，巡逻来看就停手；扛着走，路上碰见巡逻就蹲下装牌子。big:{ rash:true } 听见人来也不停手　{ bold:true } 路上不躲
+  plaque: {
+    move(S, B, b, body) {
+      const P = S.player.pos, o = body.o.big || {}, risk = (g, r) => { const d = hyp(g.x - P.x, g.z - P.z), a = Math.abs(Math.atan2(Math.sin(Math.atan2(P.x - g.x, P.z - g.z) - g.yaw), Math.cos(Math.atan2(P.x - g.x, P.z - g.z) - g.yaw))); return g.stun <= 0 && d < r && (a < 0.95 || d < 2.2) && S.grid.los(g.x, g.z, P.x, P.z, 0.05); };
+      if (!S.alarm && !o.bold) { if (S.guards.list.some((q) => q.state === 'patrol' && (['come', 'read'].includes(B.eyes.get(q)?.st) || risk(q, B.hide ? 8.4 : 7.6)))) { b.throw = true; body._hid = body.t; return b; } if (body.t - (body._hid ?? -9) < 0.6) { b.throw = true; return b; } } // 他念完转身了再起来
+      carry(S, B, b, body, 0.48, false);
+    },
+    react(S, B, b, body) { if (B.phase !== 'out' || body.o.big?.rash || S.alarm) return null; const P = S.player.pos, g = S.guards.list.find((q) => q.state === 'patrol' && q.stun <= 0 && (q.lure || q.see > 0.05 || hyp(q.x - P.x, q.z - P.z) < 5.5) && hyp(q.x - P.x, q.z - P.z) < 7.5); return g && hyp(B.at.x - P.x, B.at.z - P.z) < 2.2 ? b : null; },
+    tasks(S, B) {
+      const P = S.player, near = () => B._near(P.pos.x, P.pos.z) < 1.05, q = B.spot; if (B.st === 'rack') { const v = B._screw(B.left - 1, B.at.clone()), n = B.left; return [{ id: 'screw', score: 92, at: { x: v.x + q.dx * 0.7, z: v.z + q.dz * 0.7 }, r: 0.35, near: () => B._near(P.pos.x, P.pos.z) < 0.55, do: 'hold', sec: 3, until: () => B.left < n }]; }
+      return B.st === 'flat' || B.st === 'set' ? [{ id: 'lift', score: 90, at: B.pos, near, do: 'hold', sec: 2, until: () => B.phase === 'move' }] : [];
+    },
+  },
+  // 胡须：过窄门先退到正前方再直着走；铃响后有人贴上来就抡一圈。big:{ crook:n } 头 n 回故意斜着撞门
+  whisker: {
+    move(S, B, b, body) {
+      const P = S.player.pos, V = S.van.at, G = S.grid, o = body.o.big || {}; carry(S, B, b, body, 0.46, false); const at = body._at; if (S.alarm && !(B.cd > 0) && S.guards.list.some((g) => !(g.stun > 0) && !['gone', 'sleep', 'patrol'].includes(g.state) && hyp(g.x - P.x, g.z - P.z) < 1.35)) { body.beat(b, 'throw'); return; } if (hyp(V.x - P.x, V.rear - P.z) < 2.5) return;
+      for (const g of B.gaps) { const al = (P.x - g.x) * g.ux + (P.z - g.z) * g.uz, la = (P.x - g.x) * g.uz - (P.z - g.z) * g.ux, sd = Math.sign(al) || 1, d = Math.abs(al); if (d > 2.6 || Math.abs(la) > 2.2) continue; const ta = (at.x - g.x) * g.ux + (at.z - g.z) * g.uz, tl = (at.x - g.x) * g.uz - (at.z - g.z) * g.ux; if ((ta * sd > 0.3 && d > 0.4) || (Math.abs(tl) > 3 && ta * sd > 0)) continue;
+        const crook = (o.crook || 0) > B.n.ting; let x = -g.ux * sd, z = -g.uz * sd; if (crook) { if (d > 0.4) { x += g.uz * 0.62; z -= g.ux * 0.62; } } else if (d > 0.45) { const off = Math.abs(la) > 0.14 && d < 1.1 ? 1.5 : 0; if (off) { x = g.x + g.ux * sd * 1.6 - P.x; z = g.z + g.uz * sd * 1.6 - P.z; } else { x -= g.uz * la * 1.8; z += g.ux * la * 1.8; } } const l = hyp(x, z) || 1; b.move.x = x / l; b.move.y = -z / l; break; }
+    },
+    tasks(S, B) { const P = S.player; return B.st === 'lie' || B.st === 'set' ? [{ id: 'lift', score: 90, at: B.pos, near: () => B._near(P.pos.x, P.pos.z) < 1.05, do: 'tap', sec: 2, until: () => B.phase === 'move' }] : []; },
+  },
+  // 右爪：照着板车钻得过的路走，有人扒车就走回去推，到车尾按住绞。big:{ lazy:true } 扒车也不推
+  paw: {
+    move(S, B, b, body) {
+      const P = S.player.pos, T = B.tow, V = S.van.at, g = S.grid; if (T.grips.length && !body.o.big?.lazy) { const d = hyp(T.x - P.x, T.z - P.z); if (d > T.r + 0.95) { b.move.x = (T.x - P.x) / d; b.move.y = -(T.z - P.z) / d; } else body.beat(b, 'action'); return; }
+      if (T.nearRear(2)) { b.action = !B.act0; return; } const to = { x: V.x, z: V.rear + 0.7 }; if (body._pf?.v !== g.ver) body._pf = { v: g.ver, f: g.distField(to.x, to.z, 0.78) }; const at = g.steer(body._pf.f, P.x, P.z, 0.7, _o, to) || g.steer(g.distField(to.x, to.z, 0.42), P.x, P.z, 0.4, _o, to) ? _o : to, dx = at.x - P.x, dz = at.z - P.z, l = hyp(dx, dz) || 1; b.move.x = dx / l; b.move.y = -dz / l;
+    },
+    tasks(S, B) { const P = S.player, T = B.tow, k = T.grips.length; return B.st === 'cart' ? [{ id: k ? 'shove' : 'rope', score: 90, at: B.pos, near: () => hyp(T.x - P.pos.x, T.z - P.pos.z) < T.r + 0.9, do: 'tap', sec: 2, until: () => (k ? T.grips.length < k : B.phase === 'move') }] : []; },
+  },
 };
 register('big', {
   order: 5, when: (S) => !!job(S)?.spot,
@@ -65,7 +95,7 @@ globalThis.__big = {
   job: () => job(globalThis.__vr.cur),
   /** 绑上车顶的那一件现在在哪：[离车中线, 最低点多高, 前后中点离车尾]，按车现在停的（或者已经开走的）地方算；没绑着返回 null */
   roofAt() {
-    const S = globalThis.__vr.cur, o = S.van.root.getObjectByName('big:' + job(S)?.which); if (!o) return null; S.van.root.updateWorldMatrix(true, true); let x0 = 1e9, x1 = -1e9, y = 1e9, z0 = 1e9, z1 = -1e9; const v = o.position.clone();
+    const S = globalThis.__vr.cur, k = cat(S)?.s, o = k ? k.state === 'loaded' && !cat(S).fly && k.mesh : S.van.root.getObjectByName('big:' + job(S)?.which); if (!o) return null; S.van.root.updateWorldMatrix(true, true); let x0 = 1e9, x1 = -1e9, y = 1e9, z0 = 1e9, z1 = -1e9; const v = o.position.clone();
     o.traverse((m) => { const p = m.isMesh && m.visible && m.geometry.attributes.position; if (p) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y = Math.min(y, v.y); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } });
     const r = S.van.root.position; return [(x0 + x1) / 2 - r.x, y, (z0 + z1) / 2 - (r.z - S.van.van.rear)].map((n) => +n.toFixed(2));
   },
@@ -90,5 +120,21 @@ register('coach', {
       mem.gx = g.x; mem.gz = g.z; mem.at = [[0, 0.85], [0.85, 0], [-0.85, 0], [0, -0.85], [0, 0]].map(([x, z]) => ({ x: g.x + x, z: g.z + z })).map((q) => ({ ...q, d: body.dist(q.x, q.z) })).sort((p, q) => p.d - q.d)[0];
     }
     if (body.go(b, mem.at.x, mem.at.z, { near: 0.2, r: 0.4 })) body.face(b, g.x, g.z); return b;
+  },
+});
+// 假金猫（第五章）：取钩、挂上、跟着走、卡住就踹。它不是 BigJob，所以另记一个司机；loadBots(page, ['big']) 一起装，only 里写 'fakecat'
+const cat = (S) => S?.mods?.list.find((m) => m.fake && m.s) || null;
+register('fakecat', {
+  order: 5, when: (S) => !!cat(S),
+  tasks(S, mem, body) {
+    const s = cat(S).s, a = S.heavy.anchor, P = S.player, H = P.held, by = (r) => hyp(s.x - P.pos.x, s.z - P.pos.z) < s.c.r + r;
+    const ring = [...Array(8).keys()].map((i) => ({ x: s.x + Math.sin(i * 0.785) * (s.c.r + 0.75), z: s.z + Math.cos(i * 0.785) * (s.c.r + 0.75) })).filter((q) => !S.grid.resolve({ ...q, y: 0 }, 0.4)).map((q) => ({ ...q, d: body.dist(q.x, q.z) })).sort((p, q) => p.d - q.d), on = ring[0] || { x: s.x, z: s.z }; // 站到它身边走得到的那一面
+    const room = S.areas.at(s.x, s.z), R = S.api.rooms; if (room?.locked && s.state === 'idle' && !H) { // 巨像厅今晚上了锁：先去拿钥匙或者钻开，再取钩
+      if (!(S.run.drills > 0) && !R.hasKey && R.key) return [{ id: 'key', score: 70, at: { x: R.key.x, z: R.key.z }, r: 0.5, do: 'walk', until: () => R.hasKey }];
+      const d = room.doors.map((q) => ({ x: q.x - q.nx * 0.85, z: q.z - q.nz * 0.85, q })).map((q) => ({ ...q, k: body.dist(q.x, q.z) })).sort((p, q) => p.k - q.k)[0]; return [{ id: 'lock', score: 70, at: d, r: 0.3, near: () => hyp(d.x - P.pos.x, d.z - P.pos.z) < 0.5, do: 'hold', sec: 4, until: () => !room.locked || R.drilling.includes(room.id) }];
+    }
+    if (s.state === 'idle' && !H) return [{ id: 'hook', score: 60, at: { x: a.x + 0.7, z: a.z + 0.7 }, r: 0.4, do: 'tap', sec: 2, until: () => P.held?.kind === 'hook' }];
+    if (s.state === 'idle' && H?.kind === 'hook') return [{ id: 'attach', score: 60, at: on, near: () => by(0.95), do: 'hold', sec: 3, until: () => s.state !== 'idle' }]; if (s.state === 'jam') return [{ id: 'kick', score: 60, at: on, near: () => by(0.95), do: 'tap', sec: 2, until: () => s.state !== 'jam' }];
+    return s.state === 'drag' && !by(2.2) ? [{ id: 'follow', score: 40, at: on, near: () => by(2), sec: 0.1, until: () => true }] : [];
   },
 });

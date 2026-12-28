@@ -5,6 +5,7 @@ import { Kit, box, taper, soft, cyl, ring, sphere, lathe, extrude, starPts, tube
 import { makeRng } from '../core/util.js';
 import { whole } from './gpt/index.js';
 import { soften } from './soften.js';
+import { MAKE_B, SHAPE_B } from './relicsB.js'; // 第二套：转椅、金鱼缸、蜡像
 
 const PI = Math.PI, H = PI / 2, NOE = { ao: 0 }, INK = '#2a1d1a', CREAM = '#fff3d8', GOLD = '#ffc23a', RED = '#d3301c', WOOD = '#8a5232', DWOOD = '#5a3222';
 
@@ -16,6 +17,7 @@ export const RELIC_SHAPE = {
   pot:    { size: [.9, .7, .9],    roof: [0, .70, 0, PI, 0],   grip: [.4, .34] },   // 倒扣着绑，锅底朝天
   parrot: { size: [.42, .9, .4],  roof: [0, 0, 0, 0, 0],      grip: [.17, .3] },
   cannon: { size: [.78, 1.05, 2.66], roof: [0, 0, .1, 0, 0],     grip: null },        // 炮口朝车头
+  ...SHAPE_B,
 };
 
 /** 一件一件的小平面，法线介于平直和圆滑之间：k = 1 全平。手工敲出来的铜皮、木桶都靠它 */
@@ -84,7 +86,7 @@ function cannon(k) {
   }
   k.add(cyl(.032, .032, .6, 8, 0), INK, 'satin', { y: .4, z: .16, rz: H, ao: 0 }); k.add(box(.46, .08, .1, .015), DWOOD, 'polished', { y: .07, z: -1.24, ao: 0 }); k.add(box(.42, .07, .09, .012), DWOOD, 'polished', { y: .37, z: -.66, ao: 0 }); k.add(torus(.06, .014, 5, 12), GOLD, au, { y: .1, z: -1.31, ao: 0 });
 }
-const MAKE = { pot, parrot, cannon };
+const MAKE = { pot, parrot, cannon, ...MAKE_B };
 /** 一件老物件的几何（缓存、共享）。还没做的 id 给铜锅顶着，不让游戏停下来 */
 export const relicGeo = (id) => soften(whole(id), { tol: .005, crease: 50 }) || cachedGeo('relic_' + (MAKE[id] ? id : 'pot'), (k) => (MAKE[id] || pot)(k));
 export const RELIC_MADE = Object.keys(MAKE);

@@ -15,7 +15,7 @@ export class Grabbers {
   constructor(g) {
     this.g = g; this.street = g.R.edge === 'street'; this.rng = makeRng((g.run.seed ^ 0x96ab) >>> 0); const t = (this.tier = g.engine.tier), n = N[t] ?? 22, o = { colors: true, cast: t > 0 };
     this.pools = this.street || t > 0 ? [reacher(0), reacher(1), hatman(), cook()].map((m, i) => g.dyn.def('grab' + i, () => m, n, o)) : [];
-    this.balc = this.street ? g.dyn.def('grabB', balcony, 8, o) : null; this.arm = g.dyn.def('grabArm', reachArm, 40, { colors: true, cast: false });
+    this.balc = this.street ? g.dyn.def('grabB', balcony, 8, { colors: true, cast: false }) : null; this.arm = g.dyn.def('grabArm', reachArm, 40, { colors: true, cast: false });
     this.list = Array.from({ length: this.pools.length ? n : 0 }, () => ({ on: false, k: 0, s: 0, x: 0, y: 0, s0: 0, x0: 0, y0: 0, s1: 0, x1: 0, mode: '', t: 0, dur: 1, side: 1, trig: 0, sp: 1, yaw: 0, hop: 1, ph: 0, col: COL[0] }));
     this.balcs = Array.from({ length: this.balc ? [2, 4, 7, 8][t] : 0 }, () => ({ on: false, s: 0, side: 1, y: 0, t: 0, fed: false, col: COL[0] }));
     this.hot = 0; this.t = 0; this.level = 1; this.next = { '-1': 0, 1: 0 }; this.nextB = { '-1': 0, 1: 0 }; this.n = 0; this.wave = 0; this.serial = 0;

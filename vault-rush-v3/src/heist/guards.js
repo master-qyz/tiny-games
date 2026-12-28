@@ -136,7 +136,7 @@ export class Guards {
       const g = this.list[i]; g.t += dt; g.cool = Math.max(0, g.cool - dt); g.blind = Math.max(0, g.blind - dt); if (g.lure && S.t >= g.lure.end) { g.lure = null; g.think = 0; } const d = Math.hypot(P.pos.x - g.x, P.pos.z - g.z), air = g.y > 0 || g.vy > 0; let pose = null;
       if (air) { g.vy -= 16 * dt; g.y = Math.max(0, g.y + g.vy * dt); if (g.y === 0) g.vy = 0; }
       if (g.stun > 0) this._stunned(g, dt); // 晕着、被按住、飞在半空：自己处理完就走，不问插件
-      else if (g.pin > 0) { g.vx = g.vz = 0; if ((g.pin -= dt) <= 0) this._loose(g); else pose = PIN; }
+      else if (g.pin > 0) { g.vx = g.vz = 0; if ((g.pin -= dt) <= 0) this._loose(g); else pose = g.by?.pose || PIN; }
       else if (!air) pose = S.mods.first('drive', g, dt, d) || this._think(g, dt, d, this.base * g.speed * quick, live);
       if (g.state !== 'stun') for (let j = i + 1; j < this.list.length; j++) { const o = this.list[j], ex = o.x - g.x, ez = o.z - g.z, e = ex * ex + ez * ez; if (e < 0.72 && e > 1e-6) { const l = Math.sqrt(e), p = (0.85 - l) * 0.5; if (g.state !== 'sleep') { g.x -= (ex / l) * p; g.z -= (ez / l) * p; } if (o.state !== 'stun' && o.state !== 'sleep') { o.x += (ex / l) * p; o.z += (ez / l) * p; } } } // 互相推开
       const r = g.ch.root; r.position.set(g.x, g.y, g.z); r.rotation.y = g.yaw;

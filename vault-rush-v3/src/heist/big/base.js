@@ -4,7 +4,7 @@
 //   out()               舌头伸到底、那一件送到面前：放到哪、怎么拿
 //   move(dt,mx,mz,run)  搬着的时候每帧怎么动，返回速度；held 要带的别的字段写在 hands()。抱着走的直接用 stroll()
 //   hit(g)              保安扑中了人，返回真 = 它替人挡下来了
-//   act()               搬着的时候按动作键干什么（抛键一律是离手，走 lay）；keys() 触屏按钮上的 { action:[字, 图标], throw:[字, 图标] }，hint() 键盘上写在名字后面
+//   act()               搬着的时候按动作键干什么（抛键是离手，走 lay；写了 static own = true 的归它自己，在 tick 里读 S.input.btn('throw')）；keys() 触屏按钮上的 { action:[字, 图标], throw:[字, 图标] }，hint() 键盘上写在名字后面
 //   lay(how)            离了手怎么放：put 按了抛键 | grab 被扑散 | hit 替人挡了 | bump 撞翻 | go 松手
 //   tick(dt) pose() roof()  每帧自己的事、摆一次样子、摆成绑在车顶的样子
 // 底座管的：开门、阶段、响铃（bell，只响一次）、装车（home）、给追逐和 HUD 看的 S.api.big、失手。阶段不存档：整单失手，那一件自己回猫头里，下次再来
@@ -46,7 +46,7 @@ export default class CatGate {
 }
 
 export class BigJob extends CatGate {
-  static part = ''; static icon = 'gold'; static push = true;
+  static part = ''; static icon = 'gold'; static push = true; static own = false;
   constructor(S) {
     super(S, true); const id = (this.which = this.constructor.part), B = this; this.d = BIGJOBS[id]; this.T = BIG[id]; this.phase = 'wait'; this.t = 0; this.rung = false; this.shield = 1;
     /** 那一件：不要钱、不占格。q 故意空着，HUD 就不会给它显示“完好几成” */
@@ -91,11 +91,15 @@ export class BigJob extends CatGate {
   /** 上手。more：子类自己要带的字段（pose heft …） */
   hands(more = {}) {
     const S = this.S, P = S.player, B = this; this.phase = 'move'; P.running = false;
-    this.held = P.held = { kind: 'big', item: this.item, icon: this.constructor.icon, get name() { return B._name(); }, drive: (dt, mx, mz, run) => this.move(dt, mx, mz, run), release: (how) => (how === 'board' ? this.home() : this.drop(how)), scatter: () => this.drop('grab'), ...more };
+    this.held = P.held = { kind: 'big', item: this.item, icon: this.constructor.icon, get name() { return B._name(); }, drive: (dt, mx, mz, run) => this.move(dt, mx, mz, run), release: (how) => (how === 'board' ? this.home() : how === 'put' && this.constructor.own && this._byKey() ? this._stay() : this.drop(how)), scatter: () => this.drop('grab'), ...more };
     if (this.rung) this._hunt();
   }
   /** 手里那一行字：名字，键盘和手柄上再写两个键干什么 */
   _name() { const n = L(...this.d.name); return this.S.input.touch ? n : `${n} · ${keyedText(this.hint())}`; }
+  /** 是不是抛键叫放手的（抱着人开走、被人撞开也走 release，那些照放） */
+  _byKey() { const b = this.S.input.btn('throw'); return this.S.phase === 'play' && (b.pressed || b.down || b.released); }
+  /** 抛键归那一件自己管（static own）：东西留在手上。搬货那边放完手会把原来那份清掉，换一份一样的接着拿 */
+  _stay() { this.held = this.S.player.held = Object.defineProperties({}, Object.getOwnPropertyDescriptors(this.held)); }
   /** 离手：how = put 自己放的 | grab 被扑散的 | go 松手让它走 */
   drop(how) { const P = this.S.player; if (P.held === this.held) P.held = null; this.held = null; if (this.phase === 'move') this.phase = 'rest'; this.lay(how); }
   /** 动作键：搬着的时候归那一件管，别的目标不抢 */

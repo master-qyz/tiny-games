@@ -8,12 +8,14 @@ import { canBuy, done, goal, todo } from './model.js';
 
 /** 打勾停几秒、飞出去几秒 */
 const DONE = 1.05, OUT = .3;
+/** 面板右边剩的地方比这还窄（小屏手机横着、又让开刘海）：图标收起来，按钮只留箭头，字才放得下 */
+const TINY = 270;
 const iconOf = (g) => (g.id === 'big' || g.id === 'cat' ? 'tab_trophy' : 'tab_' + g.go.page), tail = (key) => String(key || '').split(':').at(-1);
 let last = null; // 上一回看见的那条 { seed 哪个存档, id, g }：干完一单回来，才知道哪一条做完了
 
 /** U 是外壳。el 塞进顶栏底下；busy = 正在打勾、换条 */
 export function mountGoal(S, U) {
-  const ic = h('span.goal-ic'), text = h('b.goal-t'), b = bar('.fat'), num = h('i.num'), gain = h('small'), sub = h('span.goal-s', b, num, gain), go = h('span.goal-go'), el = h('button.goal', { type: 'button', 'data-focus': 'goal', hidden: true, onclick: () => act() }, h('span.goal-k', { 'data-k': L('下一步', 'Next') }), ic, h('span.goal-m', text, sub), go, h('span.goal-ok', icon('check'))); let g = null, phase = '', t = 0, want = null, shown = '', look = 0;
+  const ic = h('span.goal-ic'), text = h('b.goal-t'), b = bar('.fat'), num = h('i.num'), gain = h('small'), sub = h('span.goal-s', b, num, gain), go = h('span.goal-go'), el = h('button.goal', { type: 'button', 'data-focus': 'goal', hidden: true, onclick: () => act() }, h('span.goal-k', { 'data-k': L('下一步', 'Next') }), ic, h('span.goal-m', text, sub), go, h('span.goal-ok', icon('check'))); let g = null, phase = '', t = 0, want = null, shown = '', look = 0, wide = 0; // wide：上回量的时候多宽。面板滑进滑出，它要过一会儿才停稳
 
   function paint(x) {
     if (g?.id !== x.id || !ic.firstChild) ic.replaceChildren(icon(iconOf(x))); g = x; el.dataset.goal = x.id; text.textContent = x.text; const n = x.unit === 'cash' || x.need > 1; b.hidden = num.hidden = !n;
@@ -40,8 +42,8 @@ export function mountGoal(S, U) {
     want = x; if (phase) return; if (done(d, g)) { phase = 'done'; t = 0; b.set(1); go.hidden = true; el.classList.add('done'); S.audio.play('stepdone', { delay: .25 }); } else { if (x.id !== g.id) { shown = null; kick(el, 'in'); } paint(x); } last = { seed: d.seed, g: x };
   }
   function update(dt) {
-    if (el.hidden) return; if (!phase) { if ((look -= dt) <= 0) { look = .15; label(); } return; } t += dt;
+    if (el.hidden) return; if (!phase) { if ((look -= dt) <= 0) { look = .15; label(); const w = el.offsetWidth; if (w !== wide) { wide = w; snug(); } } return; } t += dt;
     if (phase === 'done' && t >= DONE) { phase = 'out'; t = 0; el.classList.add('fly'); } else if (phase === 'out' && t >= OUT) { phase = ''; shown = null; el.classList.remove('done', 'fly'); num.textContent = ''; paint(want); last = { seed: S.state.d.seed, g: want }; kick(el, 'in'); S.audio.play('tab', { vol: .6 }); sync(); }
   }
-  return { el, sync, update, get busy() { return !!phase; }, /** 占掉顶栏下面多高 */ get h() { return el.hidden ? 0 : el.offsetTop + el.offsetHeight; }, place(x) { el.style.setProperty('--gx', Math.round(x) + 'px'); snug(); } };
+  return { el, sync, update, get busy() { return !!phase; }, /** 占掉顶栏下面多高 */ get h() { return el.hidden ? 0 : el.offsetTop + el.offsetHeight; }, place(x, room) { el.style.setProperty('--gx', Math.round(x) + 'px'); el.classList.toggle('tiny', room < TINY); snug(); } };
 }

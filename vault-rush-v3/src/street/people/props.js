@@ -11,7 +11,7 @@ const PI = Math.PI, H = PI / 2, W = '#fff6e2', K = '#2a1d1a', RED = '#dc3a26', G
 const stick = (q, len, r, c, o, s = 'wood') => q.add(cyl(r, r, len, 7, 0), c, s, o);
 /** [绑哪：R 右手 / L 左手 / M 两手中间 / F 地上, 搭哪个动作的姿势（不写 = 第一个用它的动作）, (q) => 往里加零件, 另一只手里的] */
 const HOLD = {
-  broom: ['R', null, (q) => { q.at({ rx: .5, rz: .12 }, () => { stick(q, 1.25, .016, WOOD, { y: -.08 }); q.add(taper(.3, .24, .06, .1, .05, .01), '#d8a850', 'cloth', { y: -.8 }); q.add(box(.12, .05, .07, .01), RED, 'cloth', { y: -.67 }); }); }],
+  broom: ['R', null, (q) => { q.at({ y: .3, rx: -.2, rz: .16 }, () => { stick(q, 1.25, .016, WOOD, { y: -.08 }); q.add(taper(.3, .24, .06, .1, .05, .01), '#d8a850', 'cloth', { y: -.8 }); q.add(box(.12, .05, .07, .01), RED, 'cloth', { y: -.67 }); }); }],
   plank: ['R', null, (q) => { q.add(box(.2, .06, 2.2, .01), '#c89058', 'wood', { x: -.1, y: .07, z: 0 }); q.add(box(.16, .05, 2, .01), '#b07a44', 'wood', { x: -.08, y: .125, z: .06 }); }],
   papers: ['L', null, (q) => { for (let i = 0; i < 4; i++) q.add(cyl(.04, .04, .34, 8, 0), W, 'matte', { x: .05 + (i % 2) * .07, y: .06 + (i >> 1) * .07, z: .04, rx: H, rz: .1 * i }); }],
   bowl: ['L', 'eat', (q) => { q.add(cyl(.062, .125, .1, 14, .01), W, 'gloss', { y: .06 }); q.add(cyl(.112, .112, .012, 14, 0), '#e8a040', 'gloss', { y: .108 }); q.add(torus(.122, .009, 5, 16), RED, 'gloss', { y: .108, rx: H }); }, (q) => { for (const x of [-.012, .012]) stick(q, .3, .007, '#8a4a2a', { x, y: -.03, z: .1, rx: 1.15 }); }],

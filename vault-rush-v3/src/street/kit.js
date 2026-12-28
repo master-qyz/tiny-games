@@ -8,6 +8,7 @@ import { SHOP_AT, TORN } from '../data/town.js';
 import { EN, L } from '../i18n.js';
 import { text, vtext, lines } from './atlas.js';
 import { geoOf, into } from '../art/gpt/index.js';
+import { split } from '../art/soften.js';
 
 export { THREE, CELL, LY, box, taper, soft, cyl, ring, sphere, lathe, extrude, rrect, starPts, tube, torus, capsule, deform, quad, hexa, arcPts, makeRng, text, vtext, lines, L, EN };
 export const PI = Math.PI, H = PI / 2, INK = '#2f2430', CREAM = '#f8ead0', RED = '#df4628', GOLD = '#ffc23a', TEAL = '#1f7a74', STEEL = '#93a4a9', WOOD = '#8a5232', WOOD2 = '#b07a48', DWOOD = '#5a3222', LEAF = '#5f9a4c', LEAF2 = '#8fbf5a', STONE = '#cbbfa8', BAMBOO = '#d0a85a';
@@ -169,12 +170,23 @@ export function scaffold(c, w, h, { half = false, z0 = 0.42, z1 = 1.05 } = {}) {
   for (const y of Y.slice(0, 3)) for (const z of [z0 + 0.14, z0 + 0.38]) c.add(box(L2 - 0.1, 0.05, 0.22, 0), '#b98a52', S, { x: cx, y: y + 0.06, z, d: LY.wood, ao: 0, cast: true });
   c.add(cyl(0.04, 0.04, Math.hypot(L2, h * 0.8), 5, 0), BAMBOO, S, { x: cx, y: h * 0.45, z: z1 - 0.1, rz: Math.atan2(L2, h * 0.8), ...NO });
 }
-/** 工地：脚手架 + 条纹防尘布盖上半截 + 门口两袋水泥一把梯子 + 工地牌 */
-export function worksite(c, W, Ht, { half = false } = {}) {
+const SITE = (g, q, v) => { g.fillStyle = '#ffc83a'; g.fillRect(0, 0, q, v); g.save(); g.beginPath(); g.rect(0, 0, q, 0.16); g.rect(0, v - 0.16, q, 0.16); g.clip(); g.fillStyle = '#3a2a28'; for (let i = -4; i < 14; i++) { g.beginPath(); g.moveTo(i * 0.2, 0); g.lineTo(i * 0.2 + 0.1, 0); g.lineTo(i * 0.2 - 0.2, v); g.lineTo(i * 0.2 - 0.3, v); g.fill(); } g.restore(); text(g, L('正在修', 'FIXING UP'), q / 2, v / 2 + 0.01, q - 0.2, L(0.44, 0.34), '#5a1f18'); };
+/** 工地定稿是连成一块的：按外框拆成牌子、梯子、水泥、灰桶（牌子的两条腿不要，它挂在布上） */
+let SITES = null; const site = () => (SITES ||= split(geoOf('street_worksite'), ([a, b, , t]) => (b - a > 1.3 ? 'sign' : a > 0.25 && t < 0.8 ? 'bags' : t > 0.9 && t < 0.98 && b - a < 0.2 ? null : b < -0.6 && t < 0.8 ? 'bucket' : b < -0.2 ? 'ladder' : null)));
+/** 工地：脚手架 + 条纹防尘布盖上半截 + 门口两袋水泥一把梯子 + 工地牌。lad: false 不放梯子（车库那块地方立着布告栏） */
+export function worksite(c, W, Ht, { half = false, lad = true } = {}) {
   const h = Math.min(Ht - 0.1, 7.4), x0 = half ? W * 0.08 : -W / 2, x1 = W / 2, w = x1 - x0, cx = (x0 + x1) / 2, y0 = half ? 3.3 : 3.0, n = Math.round(w / 0.45), z = 1.14; scaffold(c, W, h + 0.5, { half });
+  if (geoOf('street_worksite')) { // 定稿：布几幅拼一排；牌子、梯子、水泥、灰桶拆开，照初稿那几个位置摆（整件一起摆会压住门口的桌椅）
+    const m = Math.max(1, Math.round(w / 2.5)), e = w / m, S = site(), sy = (y0 + h) / 2 + 0.25, k = 1.1, put = (key, x, z, s, ox, oz, o) => into(c, null, { geo: S.get(key), x: x - ox * s, z: z - oz * s, s, cast: false, ...o });
+    for (let i = 0; i < m; i++) tinted(c, 'street_worksite', { node: 'sheet', x: x0 + e * (i + 0.5), y: h + 0.15, z: z + 0.08 + 0.02 * (i & 1), sx: e / 2.46, sy: (h + 0.15 - y0) / 3.6, sz: 0.4, cast: false }, [(r, g) => g < r * 0.2, '#4f9fc0', 0.79], [(r, g) => g > r * 0.4, '#fff4dc', 0.96]);
+    castHexa(c, [[x0, y0, z], [x1, y0, z], [x0, y0, z - 0.03], [x1, y0, z - 0.03], [x0, h + 0.15, z], [x1, h + 0.15, z], [x0, h + 0.15, z - 0.03], [x1, h + 0.15, z - 0.03]]);
+    put('sign', cx, z + 0.17, k, 0.05, 0.35, { y: sy - 1.295 * k }); c.face('site2', 1.16 * k, 0.54 * k, (g, q, v) => { g.fillStyle = '#ffc83a'; g.fillRect(0, 0, q, v); text(g, L('正在修', 'FIXING UP'), q / 2, v / 2 + 0.01, q - 0.06, L(0.48, 0.36), '#5a1f18'); }, { x: cx, y: sy, z: z + 0.17 + 0.086 * k }, 0.18, 1.6);
+    const lx = half ? x1 - 0.55 : -W / 2 + 0.75, bx = half ? x1 - 1.5 : W / 2 - 0.8; if (lad) { put('ladder', lx, 1.4, 1, -0.665 * 0.74, 0, { sx: 0.74 }); for (const s of [1, -1]) castHexa(c, [[-0.05, 0, 1.75], [0.05, 0, 1.75], [-0.05, 0, 1.68], [0.05, 0, 1.68], [-0.05, 3, 1.18], [0.05, 3, 1.18], [-0.05, 3, 1.11], [0.05, 3, 1.11]].map(([a, b, d]) => [lx + s * 0.23 + a, b, d])); }
+    put('bags', bx, 1.35, 0.85, 0.72, 0); castBox(c, bx - 0.36, bx + 0.36, 0.05, 0.6, 1.08, 1.6); put('bucket', bx - 0.7, 1.5, 0.85, -0.91, 0.35); return;
+  }
   for (let i = 0; i < n; i++) { const e = w / n, X = x0 + e * (i + 0.5), b = 0.05 * Math.sin(i * 1.7), t = y0 + 0.1 * Math.sin(i * 0.9) + 0.05; c.add(hexa([[X - e / 2, t, z + b], [X + e / 2, t + 0.02, z + 0.05 * Math.sin((i + 1) * 1.7)], [X - e / 2, t, z - 0.02 + b], [X + e / 2, t + 0.02, z - 0.02], [X - e / 2, h + 0.15, z + 0.02], [X + e / 2, h + 0.15, z + 0.02], [X - e / 2, h + 0.15, z], [X + e / 2, h + 0.15, z]], 0), i & 1 ? '#fff4dc' : '#4f9fc0', 'cloth', { ao: 0, cast: false }); }
   castHexa(c, [[x0, y0, z], [x1, y0, z], [x0, y0, z - 0.03], [x1, y0, z - 0.03], [x0, h + 0.15, z], [x1, h + 0.15, z], [x0, h + 0.15, z - 0.03], [x1, h + 0.15, z - 0.03]]);
-  c.face('site', 1.5, 0.9, (g, q, v) => { g.fillStyle = '#ffc83a'; g.fillRect(0, 0, q, v); g.save(); g.beginPath(); g.rect(0, 0, q, 0.16); g.rect(0, v - 0.16, q, 0.16); g.clip(); g.fillStyle = '#3a2a28'; for (let i = -4; i < 14; i++) { g.beginPath(); g.moveTo(i * 0.2, 0); g.lineTo(i * 0.2 + 0.1, 0); g.lineTo(i * 0.2 - 0.2, v); g.lineTo(i * 0.2 - 0.3, v); g.fill(); } g.restore(); text(g, L('正在修', 'FIXING UP'), q / 2, v / 2 + 0.01, q - 0.2, L(0.44, 0.34), '#5a1f18'); }, { x: cx, y: (y0 + h) / 2 + 0.25, z: z + 0.07 }, 0.18, 1.6); c.add(box(1.6, 1.0, 0.04, 0), '#8a5232', 'satin', { x: cx, y: (y0 + h) / 2 + 0.25, z: z + 0.045, ...NO });
+  c.face('site', 1.5, 0.9, SITE, { x: cx, y: (y0 + h) / 2 + 0.25, z: z + 0.07 }, 0.18, 1.6); c.add(box(1.6, 1.0, 0.04, 0), '#8a5232', 'satin', { x: cx, y: (y0 + h) / 2 + 0.25, z: z + 0.045, ...NO });
   const lx = half ? x1 - 0.55 : -W / 2 + 0.75; c.at({ x: lx, z: 1.45, rx: -0.13 }, () => { for (const s of [1, -1]) c.add(box(0.06, 3.6, 0.05, 0), WOOD2, 'satin', { x: s * 0.24, y: 1.8, cast: true }); for (let i = 0; i < 10; i++) c.add(cyl(0.022, 0.022, 0.48, 5, 0), WOOD2, 'satin', { y: 0.3 + i * 0.34, rz: H, ...NO }); }); // 梯子
   const bx = half ? x1 - 1.5 : W / 2 - 0.8; for (const [a, b, q] of [[0, 0, 0.1], [0.1, 0.26, -0.2]]) c.add(soft(0.72, 0.26, 0.42, 0.1, 2), '#c9bfae', 'cloth', { x: bx + a, y: 0.13 + b, z: 1.35, ry: q }); c.add(box(0.4, 0.02, 0.3, 0), '#b8432c', 'satin', { x: bx + 0.1, y: 0.525, z: 1.35, ry: -0.2, ...NO });
   c.add(lathe([[0, 0], [0.14, 0], [0.18, 0.3], [0.165, 0.3], [0.12, 0.05]], 10, 0), '#e8573a', 'satin', { x: bx - 0.7, z: 1.5 }); c.add(cyl(0.15, 0.15, 0.02, 10, 0), '#efe6d6', 'satin', { x: bx - 0.7, y: 0.24, z: 1.5, ...NO }); // 灰桶
