@@ -1,0 +1,36 @@
+// 音频模块离线自检：清单与 DESIGN.md 一致、乐谱时值正确、合成结果无 NaN / 削波 / 直流 / 静音
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { SFX, SFX_NAMES, renderSfx } from '../src/audio/sfx.js';
+import { LOOP_NAMES, renderLoop } from '../src/audio/loops.js';
+import { TRACK_NAMES, compile, samplesOf } from '../src/audio/music.js';
+import { rawSample } from '../src/audio/synth.js';
+import { peakOf } from '../src/audio/dsp.js';
+import { makeRng } from '../src/core/util.js';
+
+const doc = readFileSync(new URL('../DESIGN.md', import.meta.url), 'utf8').split('## 6.')[1];
+const words = (s) => s.replace(/（/g, '(').replace(/\([^)）]*[)）]/g, '').replace(/[`。]/g, '').trim().split(/\s+/).filter((w) => /^[a-zA-Z]+$/.test(w)).sort();
+const healthy = (x, what) => {
+  let sum = 0;
+  for (const v of x) { assert.ok(Number.isFinite(v), what + ' 出现 NaN'); sum += v; }
+  const p = peakOf(x);
+  assert.ok(p > 0.005 && p < 0.96, `${what} 峰值 ${p}`);
+  assert.ok(Math.abs(sum / x.length) < 0.004, `${what} 直流偏移 ${sum / x.length}`);
+};
+
+test('清单与 DESIGN.md 一致', () => {
+  const sfx = [...doc.matchAll(/^- (?:UI|金库|撤离)：(.*)$/gm)].flatMap((m) => words(m[1])).sort();
+  assert.deepEqual([...SFX_NAMES].sort(), sfx);
+  assert.deepEqual([...LOOP_NAMES].sort(), words(doc.match(/^- 循环：(.*)$/m)[1]));
+  assert.deepEqual([...TRACK_NAMES].sort(), [...doc.match(/^曲目：(.*)$/m)[1].matchAll(/`(\w+)`/g)].map((m) => m[1]).sort());
+});
+test('音效健康', () => { for (const n of SFX_NAMES) for (let v = 0; v < SFX[n].n; v++) healthy(renderSfx(n, v, makeRng(v + 1)), n + v); });
+test('循环健康且首尾相接', () => {
+  for (const n of LOOP_NAMES) for (const { data: x } of renderLoop(n)) {
+    healthy(x, n);
+    let d = 0; for (let i = 1; i < x.length; i++) d += (x[i] - x[i - 1]) ** 2;
+    assert.ok(Math.abs(x[0] - x[x.length - 1]) < 5 * Math.sqrt(d / x.length) + 1e-4, n + ' 接缝有跳变');
+  }
+});
+test('乐谱可编译，用到的采样健康', () => { for (const t of TRACK_NAMES) { compile(t); for (const [n, k] of samplesOf(t)) healthy(rawSample(n, k), `${t} ${n}:${k}`); } });
