@@ -9,11 +9,11 @@ export function rankBanner(g, name, sub, ms, left = false) {
   S.setProperty('--bx', `${Math.round(r.x)}px`); S.setProperty('--bw', `${Math.round(w)}px`); S.setProperty('--by', `${Math.round(r.y + (half ? r.h * 0.2 : wide ? 4 : 10))}px`); S.setProperty('--bf', `${Math.max(24, fs)}px`);
 }
 
-/** 下一次换样：还没买满、这一章能买的里面最便宜的那一级，返回它的外形名；没有就空串 */
+/** 下一次换样：再升几级就换、离得最近的那一样（一样近就挑便宜的）→ { id, name 新样子叫什么, need 还差几级 } | null 全换齐了 */
 export function nextLook(d, ids) {
-  let best = '', k = Infinity; for (const id of ids) { const g = GEAR[id], lv = d.gear[id] || 0; if (!g || lv >= g.max || g.ch[lv] > d.story.ch || g.price[lv] >= k) continue; k = g.price[lv]; best = g.look[lv]; } return best;
+  let best = null, k = Infinity; for (const id of ids) { const g = GEAR[id]; if (!g) continue; const lv = d.gear[id] || 0, i = g.at.findIndex((x) => x > lv); if (i < 0) continue; const w = (g.at[i] - lv) * 1e9 + g.price[lv]; if (w < k) { k = w; best = { id, name: g.look[i], need: g.at[i] - lv }; } } return best;
 }
-/** 铭牌小字：平时说下一样换什么，全买齐了、要等下一章的各说各的 */
-export const nextLine = (d, ids) => { const n = nextLook(d, ids); return n ? L(`下个新样 · ${n}`, `Next look: ${n}`) : ids.some((id) => GEAR[id] && (d.gear[id] || 0) < GEAR[id].max) ? L('更多的等下一章', 'More next chapter') : L('齐了', 'Complete'); };
-/** 刚买下一样时的小字 */
-export const gotLine = (id, n) => L(`换新样 · ${GEAR[id].name} ${n} 级`, `New look: ${GEAR[id].name} Lv.${n}`);
+/** 铭牌小字：平时说下一样换什么、还差几级；全齐了说齐了 */
+export const nextLine = (d, ids) => { const n = nextLook(d, ids); return !n ? L('全换齐了', 'Complete') : n.need > 1 ? L(`再升 ${n.need} 级换新样 · ${n.name}`, `${n.need} levels to ${n.name}`) : L(`下一级换新样 · ${n.name}`, `Next level: ${n.name}`); };
+/** 刚买下一级时的小字：正好换样的那一级要说出来 */
+export const gotLine = (id, n) => (GEAR[id].at.includes(n) ? L(`换新样 · ${GEAR[id].name} ${n} 级`, `New look: ${GEAR[id].name} Lv.${n}`) : L(`${GEAR[id].name} ${n} 级`, `${GEAR[id].name} Lv.${n}`));

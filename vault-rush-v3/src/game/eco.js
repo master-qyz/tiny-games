@@ -1,15 +1,20 @@
 // 钱的规则：东西多少钱、能不能买、付钱；一单值多少（尺子 → 倍率）。纯函数，数字全在 tune/eco.js。
-// key 写法：'gear:cargo' | 'shop:tea' | 'plaza:lamp' | 'fest'（结局后办一场庙会）
-import { GEAR, GEAR_IDS } from '../data/gear.js';
-import { SHOPS, PLAZA } from '../data/street.js';
+// key 写法：'gear:cargo' | 'tal:calm'（花技能点）| 'shop:tea' | 'plaza:lamp' | 'fest'（结局后办一场庙会）
+import { L } from '../i18n.js';
+import { GEAR, GEAR_IDS, LADDER, effAt, round } from '../data/gear.js';
+import { TALENTS } from '../data/talents.js';
+import { BOONS, DECOR, SHOPS, SHOP_IDS, PLAZA, PLAZA_BUY, RELICS } from '../data/street.js';
+import { ITEMS, CREW, TEXT } from '../data/kit.js';
 import { banks, placeOf } from '../data/places.js';
 import { ready } from '../data/ready.js';
 import { ECO } from '../data/tune.js';
+import { cells } from './kit.js';
+import { points } from './level.js';
 import { queue } from './progress.js';
+import { decor } from './stats.js';
+export { round };
 
 const six = (ch) => Math.min(Math.max(ch | 0, 1), 6), at0 = (n, len) => (Number.isInteger(n) && n > 0 && n < len ? n : 0);
-/** 价钱取整：两位有效数字左右，看着像标价。3500、42500、120000 */
-export function round(n) { if (!(n > 0)) return 0; const p = 10 ** (Math.floor(Math.log10(n)) - 1), x = n / p; return Math.round((x < 20 ? Math.round(x) : x < 50 ? Math.round(x / 2.5) * 2.5 : Math.round(x / 5) * 5) * p); }
 
 // ---------- 一单值多少 ----------
 /** 第几档的加成。已经含在 par / mult 里，别再乘一次 */
@@ -17,49 +22,82 @@ export const scale = (tier = 1) => ECO.tier[tier - 1] ?? 1;
 const spot = (place) => (typeof place === 'object' ? place : placeOf(place));
 /** 这一单值几把尺子：当章的银行 1，去过的老银行 .8，特殊地点 .9，零号金库 0 */
 const share = (p, ch) => (p.kind === 'special' ? ECO.share.special : p.kind === 'finale' ? ECO.share.zero : p.chapter < six(ch) ? ECO.share.old : ECO.share.now);
-/** “这一单普通配法大约赚多少”：奖金、擦车、突发、庙会都拿它量 */
-export const par = (place, tier = 1, ch = 1) => { const p = spot(place); return Math.round(share(p, ch) * ECO.ruler[six(ch) - 1] * scale(tier)); };
+/** “这一单普通配法，货大约卖多少”：奖金、擦车、突发、委托的门槛都拿它量。店、技能、通缉加成另外多赚的（ECO.grow）不在里面，加上才是尺子那么多 */
+export const par = (place, tier = 1, ch = 1) => { const p = spot(place), k = six(ch) - 1; return Math.round((share(p, ch) * ECO.ruler[k] * scale(tier)) / ECO.grow[k]); };
 /** 乘在每件底价上的倍率，写进 run.mult。老银行跟着你一起涨价，所以按现在第几章查，不按那家是第几章 */
 export const mult = (place, tier = 1, ch = 1) => { const p = spot(place), k = six(ch) - 1, b = ECO.base[p.id]?.[k]; return b ? +(par(p, tier, ch) / (b * ECO.kit[k])).toFixed(3) : 0; };
-/** 某一章的标准底子：以前几章的全买了，这一章的买了 f 成 */
+/** 某一章普通人的装备：以前几章该买的都买了，这一章的从便宜到贵买了 f 成 */
 export function fairGear(ch, f = .5) {
-  const g = {}, now = []; for (const id of GEAR_IDS) { g[id] = GEAR[id].ch.filter((c) => c < ch).length; for (const c of GEAR[id].ch) if (c === ch) now.push(id); }
-  for (const id of now.slice(0, Math.round(now.length * f))) g[id]++; return g;
+  const g = Object.fromEntries(GEAR_IDS.map((id) => [id, 0])), now = LADDER.filter((x) => x.ch === ch);
+  for (const x of [...LADDER.filter((y) => y.ch < ch), ...now.slice(0, Math.round(now.length * f))]) g[x.id] = Math.max(g[x.id], x.lv); return g;
 }
-/** 打这一家时该有的底子：战书、机器人、调试进场用 */
+/** 打这一家时该有的装备：战书、机器人、调试进场用 */
 export const fair = (place) => fairGear(spot(place).chapter);
 /** 已经开张的银行里最新的那家 */
 export const newest = (d) => banks().filter((p) => p.chapter <= six(d.story.ch) && (p.chapter === 1 || ready('place', p.id))).at(-1).id;
 
 // ---------- 价钱 ----------
 const split = (key) => { const [kind, id] = String(key).split(':'); return [kind, id]; };
-const TABLE = { gear: GEAR, shop: SHOPS, plaza: PLAZA };
-/** 一样东西：{ lv 现在几级, max 最多几级, price 下一级多少钱, ch 下一级第几章能买 }；没这样东西返回 null */
+const TABLE = { gear: GEAR, tal: TALENTS, shop: SHOPS, plaza: PLAZA };
+/** 一样东西：{ lv 现在几级, max 最多几级, price 下一级多少钱（技能是几点）, ch 下一级第几章能买 }；没这样东西返回 null */
 function look(d, key) {
   const [kind, id] = split(key); if (kind === 'fest') return { kind, id: 'fest', lv: 0, max: 1, price: Math.round(ECO.festival * ECO.ruler[six(d.story.ch) - 1]), ch: 8 };
   const t = Object.hasOwn(TABLE, kind) && Object.hasOwn(TABLE[kind], id) ? TABLE[kind][id] : null; if (!t) return null;
-  if (kind === 'gear') { const lv = d.gear[id] || 0; return { kind, id, lv, max: t.max, price: t.price[lv] || 0, ch: t.ch[lv] || 0 }; }
+  if (kind === 'gear') { const lv = d.gear[id] || 0; return { kind, id, lv, max: t.max, price: t.price[lv] || 0, ch: 0 }; } // 装备、货车不按章锁，钱就是门槛
+  if (kind === 'tal') return { kind, id, lv: d.tal[id] || 0, max: t.max, price: 1, ch: 0 };
   if (kind === 'shop') { const lv = d.street.shops[id] || 0; return { kind, id, lv, max: 2, price: t.price[lv] || 0, ch: [t.open, t.two][lv] || 0 }; } // 三级不卖：二级 + 老物件到家自动成
   return { kind, id, lv: d.street.plaza[id] ? 1 : 0, max: t.price ? 1 : 0, price: t.price || 0, ch: t.ch || 0 };                               // 送的、搬回来的 max = 0，永远买不了
 }
 /** 下一级多少钱；满了、不卖的返回 0 */
 export function price(d, key) { const t = look(d, key); return !t || t.lv >= t.max ? 0 : t.price; }
-/** 能不能买。why：soon 还没做好 | max 满了或不卖 | here 正在盖 | chapter 没到那一章 | queue 两处工地都占着 | cash 钱不够 | null 可以 */
+/** 能不能买。why：soon 还没做好 | max 满了或不卖 | here 正在盖 | chapter 没到那一章 | queue 两处工地都占着 | point 没有技能点 | cash 钱不够 | null 可以 */
 export function canBuy(d, key) {
-  const t = look(d, key), no = (why, cost = 0) => ({ ok: false, why, cost }); if (!t) return no('max');
-  if (t.kind !== 'gear' && t.kind !== 'fest' && !ready(t.kind, t.id)) return no('soon');
+  const t = look(d, key), no = (why, cost = 0) => ({ ok: false, why, cost }); if (!t) return no('max'); const town = t.kind === 'shop' || t.kind === 'plaza';
+  if (town && !ready(t.kind, t.id)) return no('soon');
   if (t.lv >= t.max) return no('max');
-  const b = d.street.build; if (b.some((x) => x.k === t.kind && x.id === t.id)) return no('here', t.price);
+  if (d.street.build.some((x) => x.k === t.kind && x.id === t.id)) return no('here', t.price);
   if (t.kind === 'fest' ? !d.story.ended : t.ch > d.story.ch) return no('chapter', t.price);
-  if (t.kind !== 'gear' && t.kind !== 'fest' && !queue(d).free) return no('queue', t.price);
+  if (town && !queue(d).free) return no('queue', t.price);
+  if (t.kind === 'tal') return points(d) < t.price ? no('point', t.price) : { ok: true, why: null, cost: t.price };
   return d.cash < t.price ? no('cash', t.price) : { ok: true, why: null, cost: t.price };
 }
-/** 付钱。底子当场生效；店和广场搭脚手架，下一单回来揭幕。state 收 State 也收存档本身；事件由 State 发，这里只改数据 */
+/** 现在能动工的里面最便宜的一处，付不付得起都算；店排在摆设前面。没有就是 null */
+export function cheapSite(d) { return [...SHOP_IDS.map((id) => 'shop:' + id), ...PLAZA_BUY.map((id) => 'plaza:' + id)].filter((k) => ['cash', null].includes(canBuy(d, k).why)).sort((a, b) => price(d, a) - price(d, b) || a.startsWith('plaza') - b.startsWith('plaza'))[0] || null; }
+/** 付钱（技能付点数）。装备和技能当场生效；店和广场搭脚手架，下一单回来揭幕。state 收 State 也收存档本身；事件由 State 发，这里只改数据。lv = 买成了第几级 */
 export function buy(state, key, at = 0) {
   const d = state.d ?? state, r = canBuy(d, key); if (!r.ok) return r;
-  const t = look(d, key); d.cash -= r.cost;
-  if (t.kind === 'gear') d.gear[t.id] = t.lv + 1;
+  const t = look(d, key), to = t.lv + 1; if (t.kind !== 'tal') d.cash -= r.cost; if (t.kind !== 'fest') d.street.bought[key] ??= t.lv;
+  if (t.kind === 'gear') d.gear[t.id] = to; else if (t.kind === 'tal') d.tal[t.id] = to;
   else if (t.kind === 'fest') d.street.fest++;
-  else d.street.build.push({ k: t.kind, id: t.id, to: t.lv + 1, at: t.kind === 'plaza' ? at0(at, PLAZA[t.id].spots) : 0, on: d.stat.runs + 1 });
-  return r;
+  else d.street.build.push({ k: t.kind, id: t.id, to, at: t.kind === 'plaza' ? at0(at, PLAZA[t.id].spots) : 0, on: d.stat.runs + 1 });
+  return { ...r, lv: to };
 }
+
+// ---------- 一样东西的下一级 ----------
+/** 口袋里几格：这家店升到第 lv 级，口袋是不是跟着多一格。现算，规则在 kit.js 的 cells */
+const pocket = (d, id, lv) => { const at = (n) => cells({ ...d, street: { ...d.street, shops: { ...d.street.shops, [id]: n } } }); return at(lv) - at(0); };
+/** 店第 lv 级的长期好处，一句话 */
+function boon(d, id, lv) { if (!lv) return L('还没有', 'None yet'); const n = pocket(d, id, lv), one = L(`道具格 +${n}`, `Gadget slots +${n}`); return !n ? (id === 'garage' && lv < 2 ? L('没有加成', 'No bonus yet') : BOONS[id].say(lv)) : BOONS[id].say(lv) + L('，', ', ') + one; }
+/** 这家店第 lv 级开始卖、开始来的：道具和伙计 */
+const gives = (id, lv) => Object.entries({ ...ITEMS, ...CREW }).filter(([k, t]) => t.from?.[0] === id && t.from[1] === lv && ready('kit', k)).map(([k, t]) => ({ id: k, name: TEXT[k].name, crew: k in CREW }));
+const same = (x) => [x, x];
+/**
+ * 一样东西的下一级，所有页面都只读它，不自己拼数字。没这样东西返回 null
+ *   lv 现在几级（店也是 0–3）  max 最多几级  full 到顶了  price 下一级多少  unit 'cash' 钱 | 'pt' 技能点  say [现在什么样, 买了以后什么样]  gain 这一级多了什么，一句话
+ *   name desc icon（ui/icons 里的名字）  newLookIn 再升几级换新样（1 = 就是这一级，null = 没有了）  newLook 新样子叫什么  roll(k) 数字从旧滚到新时第 k（0–1）刻念什么
+ *   店另有：tag 好处的名目  gives [{ id, name, crew }] 这一级开始卖的道具、来的伙计  relic { id, name } 二级升三级不要钱，要等这件老物件到家
+ */
+export function next(d, key) {
+  const t = look(d, key); if (!t) return null; const { kind, id, lv, price } = t, base = { key, kind, id, lv, max: t.max, full: lv >= t.max, price: lv >= t.max ? 0 : price, unit: 'cash', icon: id, newLookIn: null, newLook: '', gain: '', desc: '' }, up = base.full ? lv : lv + 1;
+  if (kind === 'fest') return { ...base, name: L('庙会', 'Street Festival'), say: same(''), icon: 'lantern', roll: () => '' };
+  if (kind === 'gear') {
+    const g = GEAR[id], say = (n) => g.say(effAt(id, n)), i = g.at.findIndex((x) => x > lv), roll = (k) => (up > lv ? say(lv + Math.min(1, Math.max(0, k))) : say(lv));
+    return { ...base, name: g.name, desc: g.desc, say: [say(lv), say(up)], gain: base.full ? '' : g.more(effAt(id, lv), effAt(id, up)), newLookIn: i < 0 ? null : g.at[i] - lv, newLook: g.look[i] || '', roll };
+  }
+  if (kind === 'tal') { const x = TALENTS[id], say = (n) => (n ? x.say(n) : L('还没学', 'Not learned')); return { ...base, unit: 'pt', name: x.name, say: [say(lv), say(up)], gain: base.full ? '' : x.more(lv, up), branch: x.branch, roll: (k) => say(k < 1 ? lv : up) }; }
+  if (kind === 'plaza') { const n = decor(d), has = !!t.lv, say = [DECOR.say(n), DECOR.say(has ? n : n + 1)]; return { ...base, max: 1, full: has, name: PLAZA[id].name, tag: DECOR.tag, say, gain: has ? '' : DECOR.more(), roll: (k) => say[k < 1 ? 0 : 1] }; }
+  const to = Math.min(lv + 1, 3), say = [boon(d, id, lv), boon(d, id, to)], n = pocket(d, id, to) - pocket(d, id, lv), more = BOONS[id].more(lv, to), s = SHOPS[id], one = L(`道具格多 ${n} 个`, `${n} more gadget slot${n === 1 ? '' : 's'}`);
+  return { ...base, max: 3, full: lv >= 3, name: s.name, tag: BOONS[id].tag, say, gain: lv >= 3 ? '' : n > 0 ? one + L('，', ', ') + more : more, gives: lv < 3 ? gives(id, to) : [], relic: lv === 2 ? { id: s.relic, name: RELICS[s.relic].name } : null, roll: (k) => say[k < 1 ? 0 : 1] };
+}
+/** 上一单以后买的、下一单第一次用上的：[{ key, name, from, to, text '背包 24 格' }]，出门和进场时报“新背包：背包 24 格”。list 默认是现在这份存档的 */
+export const newly = (d, list = d.street.bought) => Object.keys(list).map((key) => { const n = next(d, key); return n && (n.kind === 'gear' || n.kind === 'tal') && n.lv > list[key] ? { key, icon: n.icon, name: n.name, from: list[key], to: n.lv, text: n.say[0] } : null; }).filter(Boolean);

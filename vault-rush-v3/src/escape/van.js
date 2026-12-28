@@ -6,6 +6,7 @@ import { REFLECT_LAYER } from './reflect.js';
 import { cashGeo, goldGeo, cashMat, goldMat, lootMesh } from '../art/loot.js';
 import { clamp, damp, lerp } from '../core/util.js';
 import { Body, VAN } from './hull.js';
+import { BITE } from '../data/tune.js';
 import { thinVan, thick } from './lod.js';
 
 const G = 24;              // 街机重力
@@ -45,6 +46,8 @@ export class Van extends Body {
   /** 盒子比车身略小一圈，擦着边不算撞 */
   fit() { this.hull.set(this.s, this.x, this.yaw + this.jy, this.hw - 0.06, this.hl - 0.08, this.h, this.h + 2.1); return this; }
   /** 从 H 的方向挨了一下（法线指向对方），k 为轻重：车身往反方向倒、车头被带偏，前后撞则点头或翘头 */
+  /** 撞上去有多疼：看撞之前开多快。踩了刹车再撞，伤害能少一半多；v 不给就按现在的车速 */
+  bite(v = this.v) { return clamp(BITE[0] + (BITE[1] * v) / this.top0, BITE[2], BITE[3]); }
   jolt(H, k) {
     const lever = clamp((H.s - this.s) / this.hl, -1, 1); // 撞在车头还是车尾，决定甩哪边
     this.jvr += -H.nx * 3.4 * k; this.jvy += (-H.nx * lever * 2.6 + H.ns * clamp(H.x - this.x, -1, 1) * 1.1) * k; this.jvp += -H.ns * 2.3 * k; this.susV += 1.6 * k * Math.abs(H.ns);

@@ -2,9 +2,9 @@
 export const ROOM = {
   near: 1.2, nearRound: 1.9,                                   // 离门多近翻开；圆门更远
   lid: { top: 1.17, tile: 1.02, thick: .05, speed: 13, flip: .42, n: 1024, back: '#f0cf8a' },  // 盖板离地、一片多大、多厚、翻的速度、一片翻几秒、贴图边长、背面颜色
-  pop: { grp: .1, item: .16, each: .4, end: 1.5, perFrame: 60 }, // 家具、货从第几秒开始长；一件长几秒；全部归位；一帧最多动几件
+  pop: { grp: .1, item: .16, each: .4, end: 1.5, rise: 8, perFrame: 120 }, // 家具、货从第几秒开始长；一件长几秒；全部归位；rise 家具一秒最多长高几倍；一帧最多动几件
   steps: { n: 24, every: .75, life: 2.5 },                     // 盖板上的保安脚印
-  hint: { r: 6, relicR: 10, fade: .3, tick: .5, snore: 3, wave: 1.6 }, // 提示几米内出现；滴答、呼噜、波纹几秒一次
+  hint: { r: 6, relicR: 10, far: .35, fade: .3, tick: .5, snore: 3, wave: 1.6 }, // 提示几米内出现；far 是第二晚起老物件那扇门上的声波老远就淡淡亮着；滴答、呼噜、波纹几秒一次
 };
 export const DOOR = {
   open: .3, round: .4, flap: .6,                               // 开门、圆门、保安经过后荡回去

@@ -1,0 +1,318 @@
+{
+ "app": "vault-rush-3",
+ "v": 2,
+ "rev": 1,
+ "seed": 123456789,
+ "born": 1767139200000,
+ "last": 1767225600000,
+ "cash": 58160,
+ "earned": 160000,
+ "gear": {
+  "backpack": 1,
+  "gloves": 0,
+  "exo": 0,
+  "shoes": 1,
+  "jammer": 0,
+  "flash": 0,
+  "vest": 0,
+  "cargo": 1,
+  "engine": 0,
+  "armor": 0,
+  "tires": 0,
+  "nitro": 0
+ },
+ "xp": 1100,
+ "tal": {
+  "power": 5,
+  "combo": 2,
+  "arm": 0,
+  "apprais": 5,
+  "calm": 0,
+  "stall": 0,
+  "luck": 0,
+  "escape": 0,
+  "drift": 0,
+  "near": 0,
+  "outlaw": 0,
+  "insure": 0
+ },
+ "street": {
+  "shops": {
+   "garage": 1,
+   "noodle": 1,
+   "tea": 1,
+   "grocer": 0,
+   "barber": 0,
+   "laundry": 0,
+   "gallery": 0,
+   "club": 0
+  },
+  "plaza": {
+   "lamp": {
+    "at": 2,
+    "on": 5
+   }
+  },
+  "build": [
+   {
+    "k": "shop",
+    "id": "grocer",
+    "to": 1,
+    "at": 0,
+    "on": 9
+   }
+  ],
+  "show": [
+   {
+    "k": "relic",
+    "id": "pot"
+   }
+  ],
+  "snap": null,
+  "owe": 0,
+  "idle": 0,
+  "bought": {
+   "gear:cargo": 1
+  },
+  "visit": 8,
+  "tier": 1,
+  "news": [
+   {
+    "no": 8,
+    "id": "jack",
+    "place": "corner"
+   }
+  ],
+  "once": [],
+  "fest": 0
+ },
+ "relics": {
+  "heard": {
+   "parrot": 1
+  },
+  "home": {
+   "pot": 8
+  }
+ },
+ "lamps": {},
+ "places": {
+  "corner": {
+   "runs": 8,
+   "wins": 7,
+   "best": 31000,
+   "jack": 4
+  }
+ },
+ "story": {
+  "ch": 1,
+  "seen": {
+   "cover": 1,
+   "alarm": 3
+  },
+  "got": {},
+  "ease": {},
+  "staff": [],
+  "finale": {
+   "act": 0,
+   "minis": [],
+   "shots": [],
+   "fails": [
+    0,
+    0,
+    0
+   ],
+   "friends": {}
+  },
+  "lampDim": {},
+  "home": 0,
+  "ended": false
+ },
+ "wars": [],
+ "recent": [],
+ "special": {
+  "open": [],
+  "done": {},
+  "n": 0,
+  "card": null,
+  "kept": null,
+  "last": null,
+  "seed": 0
+ },
+ "kit": {
+  "cur": 0,
+  "sets": [
+   {
+    "name": "投篮",
+    "items": [
+     "mitts",
+     "score"
+    ],
+    "crew": [],
+    "seat": "bear"
+   },
+   {
+    "name": "",
+    "items": [
+     "jack"
+    ],
+    "crew": [
+     "bear"
+    ],
+    "seat": "rabbit"
+   },
+   null
+  ]
+ },
+ "skill": {
+  "n": {
+   "scoop": 210.5,
+   "stack": 44,
+   "hoop": 0,
+   "box": 0,
+   "push": 0
+  },
+  "has": []
+ },
+ "night": {
+  "no": 8,
+  "hist": [
+   "gold",
+   "plain"
+  ],
+  "cards": [
+   {
+    "id": "bank:corner",
+    "place": "corner",
+    "kind": "bank",
+    "tier": 1,
+    "manifest": "coin",
+    "seed": 777,
+    "hint": "rain",
+    "hits": true,
+    "bounty": "silent",
+    "pay": 4000,
+    "shadow": null,
+    "badge": null,
+    "script": null
+   }
+  ],
+  "quits": 1
+ },
+ "chain": null,
+ "hand": {
+  "last": {
+   "corner": "r1"
+  },
+  "cut": {}
+ },
+ "out": {
+  "no": 9,
+  "card": {
+   "id": "bank:corner",
+   "place": "corner",
+   "kind": "bank",
+   "tier": 1,
+   "manifest": "coin",
+   "seed": 777,
+   "hint": "rain",
+   "hits": true,
+   "bounty": "silent",
+   "pay": 4000,
+   "shadow": null,
+   "badge": null,
+   "script": null,
+   "take": true
+  },
+  "chain": false,
+  "at": 1767225000000
+ },
+ "stat": {
+  "runs": 8,
+  "wins": 7,
+  "busts": 1,
+  "quits": 0,
+  "secs": 2300,
+  "loot": {
+   "cash": 620,
+   "coin": 14,
+   "gold": 60
+  },
+  "hoops": 3,
+  "bestStack": 9,
+  "boxes": 0,
+  "art": 0,
+  "jack": 0,
+  "near": 0,
+  "jumps": 0,
+  "trains": 0,
+  "leaps": 0,
+  "close": 0,
+  "bestHaul": 31000,
+  "pay": [
+   [
+    1,
+    0,
+    1,
+    17000,
+    280
+   ],
+   [
+    1,
+    0,
+    1,
+    17700,
+    281
+   ],
+   [
+    1,
+    0,
+    1,
+    18400,
+    282
+   ],
+   [
+    1,
+    0,
+    1,
+    19100,
+    283
+   ],
+   [
+    1,
+    0,
+    1,
+    19800,
+    284
+   ],
+   [
+    1,
+    0,
+    1,
+    20500,
+    285
+   ],
+   [
+    1,
+    0,
+    1,
+    21200,
+    286
+   ],
+   [
+    1,
+    0,
+    1,
+    21900,
+    287
+   ]
+  ]
+ },
+ "seen": {
+  "cover": 1,
+  "kit:mitts": 4
+ },
+ "look": {
+  "hood": "red",
+  "gift": 0
+ }
+}

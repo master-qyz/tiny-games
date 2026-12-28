@@ -7,7 +7,7 @@ import { DEAL } from '../../../data/tune/kit.js';
 import { EVENTS } from '../../../data/deals.js';
 import { damp, lerp } from '../../../core/util.js';
 
-const B = DEAL.blackout, OUT = new Set(['patrol', 'sleep', 'nap', 'enter', 'gone', 'stun', 'pin']), MAX = 12, R = 1.05; // 不归“看丢了人”管的几种状态；最多几个亮圈；亮圈多大
+const B = DEAL.blackout, OUT = new Set(['patrol', 'sleep', 'nap', 'enter', 'gone', 'stun', 'pin']), MAX = 12, R = 1.05, DEEP = 0.56, ENV = 0.7; // 不归“看丢了人”管的几种状态；最多几个亮圈；亮圈多大；在压暗之上曝光再收几成、天光再收几成
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), GROPE = { action: 'grab', lean: -0.06 };
 
 /** 地上一圈暗亮：中间亮边上没，叠加在地面上，不加灯 */
@@ -23,7 +23,7 @@ export class Dark {
   constructor(S, { lose = 4 } = {}) { this.S = S; this.lose = lose; this.on = false; this.left = 0; this.sec = 0; this.mem = new Map(); this.last = { x: 0, z: 0 }; this.k = 0; this.fT = 0; }
   build() {
     const S = this.S, m = (this.disc = new THREE.InstancedMesh(discGeo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), MAX));
-    m.frustumCulled = false; m.renderOrder = 1; m.visible = false; m.name = 'dark:disc'; for (let i = 0; i < MAX; i++) m.setMatrixAt(i, _m.makeTranslation(0, -9, 0)); S.scene.add(m); S.warm.push(m);
+    this.ex0 = S.light.look0.exposure; this.env0 = S.light.env0; m.frustumCulled = false; m.renderOrder = 1; m.visible = false; m.name = 'dark:disc'; for (let i = 0; i < MAX; i++) m.setMatrixAt(i, _m.makeTranslation(0, -9, 0)); S.scene.add(m); S.warm.push(m);
   }
   fall(sec) {
     const S = this.S, P = S.player.pos; this.on = true; this.left = this.sec = sec; this.last.x = P.x; this.last.z = P.z; this.mem.clear(); S.light.dim(B.dim); S.haz.power(false);
@@ -34,9 +34,11 @@ export class Dark {
     for (const [g, m] of this.mem) if (m.on) this._see(g, m); this.mem.clear();
   }
   update(dt) {
-    const S = this.S; this.k = damp(this.k, this.on ? 1 : 0, this.on ? 9 : 5, dt); this._discs(); if (!this.on) return;
-    S.items.rim(1.8 + Math.sin(S.t * 3.1) * 0.55); this._chasers(dt); if ((this.left -= dt) <= 0) this.rise();
+    const S = this.S; this.k = damp(this.k, this.on ? 1 : 0, this.on ? 9 : 5, dt); this._deep(); this._discs(); if (!this.on) return;
+    S.items.rim(3 + Math.sin(S.t * 3.1) * 0.8); this._chasers(dt); if ((this.left -= dt) <= 0) this.rise();
   }
+  /** 光压暗管灯，这里管整张画面：连墙上的灯泡、招牌一起沉下去，只剩发光的货和身边那圈 */
+  _deep(k = this.k) { if (k < 0.002) k = 0; if (k === this.dk || (!k && !this.dk)) return; this.dk = k; const l = this.S.light; l.look.exposure = this.ex0 * (1 - DEEP * k); l.env0 = this.env0 * (1 - ENV * k); }
   /** 追着你的人：四米外就看丢了，去最后看见你的地方转圈；守门的站着不动，只是看不见 */
   _chasers(dt) {
     const S = this.S, P = S.player.pos;
@@ -58,7 +60,7 @@ export class Dark {
     const see = S.phase === 'play' && !P.grab && P.inv <= 0 && g.blind <= 0 && d < B.see && S.grid.los(g.x, g.z, P.pos.x, P.pos.z, 0.05); g.see = Math.max(0, Math.min(1, g.see + (see ? dt : -dt))); if (g.see > 0.5) S.guards.spot(g); return GROPE;
   }
   vision(r, who) { return !this.on ? r : who === 'cam' || who?.kind === 'cam' ? 0 : Math.min(r, B.see); }
-  dispose() { if (this.on) { this.S.haz.power(true); this.S.items.rim(1); } this.on = false; }
+  dispose() { if (this.disc) this._deep(0); if (this.on) { this.S.haz.power(true); this.S.items.rim(1); } this.on = false; }
 }
 
 export default class Blackout {

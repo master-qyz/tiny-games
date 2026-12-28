@@ -23,16 +23,17 @@ export async function ruler(H, { q = 'high', w = 640, h = 360 } = {}) {
 /** 返回 [{ id, kind, …量到的, over:[超了哪几项] }] */
 export async function perf(H, { only = '', q = 'high', w = 640, h = 360, top = 0, check = false, log = () => {} } = {}) {
   const base = check ? await ruler(H, { q, w, h }) : null, rows = []; if (base) log(`尺子（线上 V2 第一家银行） 绘制 ${base.calls} 三角 ${base.tris}k 一帧 ${base.min}ms 进场 ${base.enter}ms`);
-  const g = await H.open({ params: `debug&fresh&q=${q}&noloop&mode=free`, w, h, init: HOOK });
+  // 自己另搭一条街的画面（kind street）前后各换一个新网页：游戏里从来只有一条街，两条街的图集会算重；网页崩了也换新的接着量
+  const open = () => H.open({ params: `debug&fresh&q=${q}&noloop&mode=free`, w, h, init: HOOK }), errs = []; let g = await open(), was = ''; const renew = async () => { errs.push(...g.errors); await g.close().catch(() => {}); g = await open(); was = ''; };
   for (const s of await registry('scenes', only)) {
-    const B = BUDGET[s.kind], over = []; let r;
-    try { const t0 = await g.page.evaluate(() => performance.now()); await openScene(g.page, s); r = await g.page.evaluate(shoot, { t0, top: top || (check ? 5 : 0) }); } catch (e) { rows.push({ id: s.id, kind: s.kind, over: ['进不去'] }); log(`红  ${s.id}  进不去：${e.message.split('\n')[0].slice(0, 200)}`); continue; }
+    const B = BUDGET[s.kind], over = []; let r; if (was && (s.kind === 'street' || was === 'street')) await renew(); was = s.kind;
+    try { const t0 = await g.page.evaluate(() => performance.now()); await openScene(g.page, s); r = await g.page.evaluate(shoot, { t0, top: top || (check ? 5 : 0) }); } catch (e) { rows.push({ id: s.id, kind: s.kind, over: ['进不去'] }); log(`红  ${s.id}  进不去：${e.message.split('\n')[0].slice(0, 200)}`); await renew(); continue; }
     if (check && B) for (const k of ['calls', 'tris', 'texMB', 'link']) if (r[k] > B[k]) over.push(`${{ calls: '绘制', tris: '三角（千）', texMB: '显存', link: '进场后又编译' }[k]} ${r[k]} > ${B[k]}`);
     if (check && B && base) { const m = r.min / base.min, e = r.enter / base.enter; if (m > B.ms) over.push(`一帧是尺子的 ${m.toFixed(2)} 倍 > ${B.ms}`); if (e > B.enter) over.push(`进场是尺子的 ${e.toFixed(2)} 倍 > ${B.enter}`); }
     rows.push({ id: s.id, kind: s.kind, ...r, over }); log(`${check ? (over.length ? '红  ' : '绿  ') : ''}${s.id.padEnd(22)} 绘制 ${r.calls} 三角 ${r.tris}k 一帧 ${r.ms}/${r.min}ms${base ? ` ×${(r.min / base.min).toFixed(2)}` : ''} | 进场 ${r.enter}ms 又编译 ${r.link} | 程序 ${r.prog} 几何 ${r.geo} 贴图 ${r.tex} 显存 ${r.texMB}+${r.rbMB}MB${over.length ? '\n    超了：' + over.join('；') : ''}`);
     if (r.mesh && (top || over.some((x) => /绘制|三角/.test(x)))) log('    网格：' + r.mesh.join(' | ')); if (r.texs && (top || over.some((x) => /显存/.test(x)))) log('    贴图：' + r.texs.join(' | '));
   }
-  if (g.errors.length) { rows.push({ id: '页面报错', over: [...new Set(g.errors)].slice(0, 5) }); log('报错 ' + g.errors.slice(0, 3).join('\n')); } await g.close(); return rows;
+  errs.push(...g.errors); if (errs.length) { rows.push({ id: '页面报错', over: [...new Set(errs)].slice(0, 5) }); log('报错 ' + errs.slice(0, 3).join('\n')); } await g.close(); return rows;
 }
 /** 每帧新建的对象：真跑 5 秒，采样堆分配，按自己的文件归堆 */
 export async function alloc(H, { only = '', q = 'low', secs = 5, log = () => {} } = {}) {

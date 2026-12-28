@@ -16,7 +16,7 @@ const BUSY = new Set(['dash', 'hug', 'crouch', 'scout', 'decoy', 'dive']); // è¿
 
 export class Crew {
   constructor(S) {
-    this.S = S; this.list = []; this.brave = false; this.late = null; this.shut = null; for (const c of S.run.kit.crew) if (CREW[c.id].walks) this._add(c.id, c.lv);
+    this.S = S; this.list = []; this.brave = false; this.late = null; this.shut = null; S.mult.set('crew', 'club', S.run.stats.crewRate ?? 1); for (const c of S.run.kit.crew) if (CREW[c.id].walks) this._add(c.id, c.lv);
     S.bus.on('cut', (e) => this._cut(e));
   }
   /**

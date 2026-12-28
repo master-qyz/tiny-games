@@ -138,10 +138,17 @@ export class HeistScene {
       x: d.x, z: d.z, y: 2.7, r: 1.35, pri: -0.2, kind: 'leave', ic: 'tab_van', touch: L('上车', 'Drive'),
       ready: (t) => {
         const P = S.player; if (P.held?.kind === 'push') return 0; const empty = !S.run.cargo.length; t.verb = empty ? L('空车开走？', 'Leave with nothing?') : L('上车撤离', 'Drive away'); t.val = 0;
-        t.sub = P.held || P.bag.length ? L('手里的东西带不走', 'You can\'t take what you\'re holding') : empty ? L('车厢还是空的', 'The van is empty') : L(`已装 ${money(S.van.value)}`, `${money(S.van.value)} loaded`); return 1;
+        const left = S._behind(); t.sub = left ? left : empty ? L('车厢还是空的', 'The van is empty') : L(`已装 ${money(S.van.value)}`, `${money(S.van.value)} loaded`); return 1;
       },
-      down: (t) => { t.prog = 0; }, up: (t) => { t.prog = 0; }, hold: (t, dt) => { t.prog = (t.prog || 0) + dt / (S.run.cargo.length ? FEEL.leave : FEEL.leaveEmpty); S.player.slow = 0.2; if (t.prog >= 1) S.leave(); },
+      down: (t) => { t.prog = 0; }, up: (t) => { t.prog = 0; }, hold: (t, dt) => { t.prog = (t.prog || 0) + dt / (S.run.cargo.length && !S._behind() ? FEEL.leave : FEEL.leaveEmpty); /* 要丢东西的，和空车一样得多按一会儿 */ S.player.slow = 0.2; if (t.prog >= 1) S.leave(); },
     });
+  }
+
+  /** 从驾驶座开走会丢下什么：说清是手里的还是背包里的、值多少钱；什么都不丢返回 '' */
+  _behind() {
+    const P = this.player, H = P.held, T = this.take, bag = P.bag.length > 0; if (!H && !bag) return ''; let v = 0; const add = (it) => { if (it && !LOOT[it.type].free) v += T.worth(it); };
+    P.bag.forEach(add); if (H?.bars) { for (const b of H.bars) add(b.it); add(H.top?.item); } else if (Array.isArray(H?.h)) for (const q of H.h) add(q.it); else add(H?.item);
+    const m = v ? money(v) : ''; return !bag ? L(`手里的带不走 ${m}`, `You'd lose what you're holding ${m}`) : H ? L(`手里和背包里的带不走 ${m}`, `You'd lose your bag and what you're holding ${m}`) : L(`背包里的带不走 ${m}`, `You'd lose what's in your bag ${m}`);
   }
 
   // ---------------------------------------------------------------- 流程
@@ -172,6 +179,10 @@ export class HeistScene {
   }
   /** 暂停页“退出这一单”：当场收尾、记账。已经被抓的照被抓算 */
   quit() { const r = this.run; if (!r || this.phase === 'done') return; if (this.phase !== 'busted') { if (this.phase !== 'leaving') this._finalize(false, 'quit'); r.quit = true; r.how = 'quit'; } this._end(); }
+  /** 车开动了、被抓的镜头：结局已定，不许再打开暂停页（不然能把到手的退成六成） */
+  get canPause() { return this.phase === 'intro' || this.phase === 'play'; }
+  /** 暂停的那一刻（main 叫）：蓄到一半的抛、按到一半的放下都作废，不然松开的按键会被当成松手发射 */
+  onPause() { if (this.phase === 'play') this.carry.hush(); }
   _end() { if (this.phase === 'done') return; this.phase = 'done'; this.game.timeScale = 1; this.audio.stopLoops(); this.game.finishHeist(this.run); }
 
   // ---------------------------------------------------------------- 每帧

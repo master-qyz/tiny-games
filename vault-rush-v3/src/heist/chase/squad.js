@@ -130,6 +130,7 @@ export class Squad {
     const push = (o, k) => { const n = (o.x + (o.vx || 0) * 0.1 - E.x) * E.nx + (o.z + (o.vz || 0) * 0.1 - E.z) * E.nz >= 0 ? k : -k; if (E.nx) o.x = E.x + E.nx * n; else o.z = E.z + E.nz * n; };
     for (const g of S.guards.list) if (on(g, 0.38)) { push(g, 0.8); if (E.nx) g.vx = 0; else g.vz = 0; g.think = 0; }
     for (const p of S.people.list) if (on(p, 0.3)) push(p, 0.75);
+    for (const w of S.crew?.list || []) if (!w.in && on(w, 0.36)) { push(w, 0.8); if (E.nx) w.vx = 0; else w.vz = 0; }
     for (const p of S.heavy.list) if (!p.loaded && on(p, p.r)) { if (p.held) S.heavy.letGo(); push(p, p.r + 0.35); if (E.nx) p.vx = 0; else p.vz = 0; }
     for (const l of S.items.loose) if (l.y < 1 && on(l, l.r)) { push(l, 0.35 + l.r); if (l.rest) S.items.place(l.h, l.x, l.y, l.z, l.yaw); }
   }

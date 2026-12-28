@@ -74,9 +74,9 @@ export class GearShow {
     }
     this.act(buys.at(-1), up);
   }
-  /** 刚买下 id 的第 lv 级（旧等级数；n 是玩家看到的几级。外形稍后由 sync 换上）。连着点就合并，只演最后一件 */
+  /** 刚买下 id 的第 lv 级（n 是铭牌上念的几级，和 lv 一样。外形稍后由 sync 换上）。连着点就合并，只演最后一件 */
   react(id, lv, n) { this.buys.push({ id, lv, n, big: stageUp(id, lv) }); }
-  /** 在单子上走到这一行：转到那一面给人看。lv 旧等级数，没买就看下一级会装在哪儿 */
+  /** 在单子上走到这一行：转到那一面给人看。lv 看第几级会装在哪儿 */
   peek(id, lv) { if (this.pops.length || !LOOK[id]) return; const [a, y, H] = LOOK[id](Math.max(1, stageOf(id, lv))); this.want = a; this.hold = 4; this.zoom = [y, H * 1.25]; this.aim(false, 4); }
 
   /** 一次购买的整套动作：转身、推近、铭牌、试用 */

@@ -11,8 +11,8 @@ const _v = new THREE.Vector3(), LAST = Math.ceil((PRICE.tickCap - PRICE.tick0) /
 export default class Ticker {
   static order = 430;
   constructor(S) { this.S = S; this.n = -1; this.k = -1; }
-  build() { this.o = wear(this.S.player.ch, 'chest', tickerWatch(), { y: -0.02, z: 0.2, s: 0.95 }); }
-  hud() { this.el = this.S.hud.e.greed; this.el.classList.add('tk'); }
+  build() { this.o = wear(this.S.player.ch, 'chest', tickerWatch(), { y: 0.12, z: 0.215, s: 0.9 }); }
+  hud() { this.el = this.S.hud.e.greed; this.el.classList.add('kt-dial'); }
   update() {
     const S = this.S; if (!S.out || S.phase !== 'play') return; const u = S.run.overT / PRICE.tickEvery, n = Math.min(LAST, Math.floor(u)), k = n >= LAST ? 1 : Math.round((u - n) * 20) / 20;
     if (k !== this.k) { this.k = k; this.el.style.setProperty('--k', k); } if (n === this.n) return; this.n = n; const x = +(PRICE.tick0 + PRICE.tickStep * n).toFixed(1);

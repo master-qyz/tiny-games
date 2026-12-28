@@ -17,7 +17,7 @@ const K = {
   arrowL: { make: () => SP.arrowBoard(-1), cap: 8, dmg: 4, loss: 0.006, slow: 0.9, fly: 1, spin: 6, y: 0.9 },
   arrowR: { make: () => SP.arrowBoard(1), cap: 8, dmg: 4, loss: 0.006, slow: 0.9, fly: 1, spin: 6, y: 0.9 },
   rock: { make: () => SP.boulder(0), cap: 24, dmg: 12, loss: 0.028, slow: 0.62, fly: 1, spin: 5, y: 0.6, heavy: true, dust: '#c98a5c' },
-  fallrock: { make: () => SP.boulder(1), cap: 16, dmg: 13, loss: 0.03, slow: 0.6, fly: 1, spin: 5, y: 0.6, heavy: true, dust: '#c98a5c' },
+  fallrock: { make: () => SP.boulder(1), cap: 26, dmg: 13, loss: 0.03, slow: 0.6, fly: 1, spin: 5, y: 0.6, heavy: true, dust: '#c98a5c' },
   cont: { make: () => container(2), cap: 16, dmg: 20, loss: 0.045, slow: 0.4, solid: true, heavy: true },
   ramp: { make: () => ramp(RAMP), cap: 5 },
   spikes: { make: () => spikeStrip(6), cap: 10 },
@@ -44,10 +44,11 @@ export class Obstacles {
     const g = this.g;
     if (it.kind === 'copcar') return g.police.park(it.s, it.x, it.yaw);
     const def = K[it.kind], z = this.pools[it.kind].size, sc = it.scale || 1;
-    const o = Object.assign(new Prop(), { kind: it.kind, def, pool: this.pools[it.kind], s: it.s, x: it.x, y: 0, yaw: it.yaw || 0, scale: sc, hw: (z.x / 2) * sc, hl: (z.z / 2) * sc, h: z.y * sc, hh: (z.y * sc) / 2, dead: false, t: 0, fall: 0, spin: 0, fixed: !!def.solid, soft: it.kind === 'cone', mass: def.heavy ? 1.2 : 0.3 });
+    const o = Object.assign(new Prop(), { kind: it.kind, def, pool: this.pools[it.kind], s: it.s, x: it.x, y: 0, yaw: it.yaw || 0, scale: sc, hw: (z.x / 2) * sc, hl: (z.z / 2) * sc, h: z.y * sc, hh: (z.y * sc) / 2, dead: false, t: 0, fall: !!it.fall, spin: 0, fixed: !!def.solid, soft: it.kind === 'cone', mass: def.heavy ? 1.2 : 0.3 });
     if (it.kind === 'spikes') o.hl = 0.7;
     if (it.kind === 'ramp') { o.hw = RAMP.w / 2; o.hl = RAMP.l / 2; this.ramps.push(o); g.traffic?.clear(o.s, o.x, o.hw, o.hl); }
-    if (it.kind === 'fallrock') { o.wait = true; o.y = 17; o.hw *= 0.85; o.hl *= 0.85; }
+    o.tag = it.tag || it.kind; o.past = false; o.slide = it.slide || null; if (o.slide) o.y = o.slide.y; // tag：算哪一样险情（beats.js 记着）；slide：从前车上掉下来的，边落边滑 { vs, vx, y }
+    if (it.kind === 'fallrock' || it.fall) { o.wait = true; o.y = 60; o.hw *= 0.85; o.hl *= 0.85; }
     this.list.push(o); if (!def.pick && it.kind !== 'ramp' && it.kind !== 'spikes') g.solid.add(o); // 坡道、钉刺带是开上去的，补给是捡的，不占地方
     return o;
   }
@@ -63,9 +64,10 @@ export class Obstacles {
     for (const o of this.list) {
       o.t += dt; o.hit = Math.max(0, o.hit - dt);
       if (o.s < van.s - 22) { o.dead = o.gone = true; if (o.kind === 'ramp') this.ramps = this.ramps.filter((r) => r !== o); continue; }
-      const ds = o.s - van.s, dx = o.x - van.x;
+      if (o.slide) this._slide(o, dt);
+      const ds = o.s - van.s, dx = o.x - van.x; if (!o.past && ds < 5) { o.past = true; if (o.def.dmg || o.kind === 'ramp' || o.kind === 'spikes') this.g.beats.mark(o.tag); }
       if (o.def.pick) this._pickup(o, ds, dx, dt);
-      else if (o.kind === 'fallrock') this._fall(o, ds, dt);
+      else if (o.kind === 'fallrock' || o.fall) this._fall(o, ds, dt);
       else if (o.kind === 'ramp') this._ramp(o, ds, dx);
       else if (o.kind === 'spikes') this._spikes(o, ds, dx);
     }
@@ -73,7 +75,7 @@ export class Obstacles {
   /** 碰撞都算完再画：这一步被撞飞的不再出现在原地 */
   draw() {
     const g = this.g, L = this.list; let n = 0;
-    for (const o of L) if (!o.dead) { g.dyn.put(o.pool, o.s, o.x, o.y, o.yaw, 0, 0, o.scale); L[n++] = o; }
+    for (const o of L) if (!o.dead) { if (!o.wait) g.dyn.put(o.pool, o.s, o.x, o.y, o.yaw, 0, 0, o.scale); L[n++] = o; } // 还在天上等着的不画
     L.length = n;
   }
   _pickup(o, ds, dx, dt) {
@@ -83,12 +85,17 @@ export class Obstacles {
   }
   _fall(o, ds, dt) {
     const g = this.g, van = g.van;
-    if (o.wait) { if (ds < Math.max(18, van.v) * 1.75 + 6) { o.wait = false; o.vy = -2; } else { o.y = 60; return; } o.y = 17; }
+    const box = !!o.def.solid; if (o.wait) { if (ds < Math.max(18, van.v) * (box ? 2.7 : 1.75) + 6) { o.wait = false; o.vy = -2; } else { o.y = 60; return; } o.y = box ? 24 : 17; } // 箱子大，早一秒掉
     if (!o.landed) {
-      g.fx.blob(o.s, o.x, 0, 0, 2.4 * o.scale * (1 - o.y / 26), 2.4 * o.scale * (1 - o.y / 26));
-      o.vy -= 20 * dt; o.y += o.vy * dt; o.yaw += dt * 4;
+      const k = 1 - o.y / (box ? 40 : 26); g.fx.blob(o.s, o.x, 0, 0, 2.4 * o.scale * k, (box ? 6.4 : 2.4) * o.scale * k);
+      o.vy -= 20 * dt; o.y += o.vy * dt; if (!box) o.yaw += dt * 4;
       if (o.y <= 0) { o.y = 0; o.landed = true; g.fx.emit('dust', o.s, o.x, 0.3, 9, { drag: 0.1, size: 0.9, speed: 4, color: '#d9a878' }); g.audio.play('land', { vol: 0.8 }); if (ds < 45) g.engine.shake(0.22); }
     }
+  }
+  /** 前车上掉下来的：落地、往前滑一段停住，没滑出路边 */
+  _slide(o, dt) {
+    const d = o.slide, w = this.g.track.half(o.s) - o.hw; d.vy = (d.vy || 0) - 20 * dt; o.y += d.vy * dt; if (o.y <= 0) { o.y = 0; if (d.vy < -3) this.g.fx.emit('dust', o.s, o.x, 0.2, 3, { drag: 0.2, speed: 2, size: 0.5, color: '#d9b98a' }); d.vy = d.vy < -3 ? -d.vy * 0.3 : 0; }
+    const f = Math.exp(-1.7 * dt); d.vs *= f; d.vx *= f; o.s += d.vs * dt; o.x += d.vx * dt; if (Math.abs(o.x) > w) { o.x = Math.sign(o.x) * w; d.vx = 0; } if (d.vs < 0.4 && o.y === 0) o.slide = null;
   }
   _ramp(o, ds, dx) {
     const van = this.g.van;
@@ -117,16 +124,16 @@ export class Obstacles {
     if (d.solid) { // 集装箱：正面撞停弹开，侧面贴着滑过去
       const side = Math.abs(H.nx) > Math.abs(H.ns);
       if (!it && !o.hit && !g.over) {
-        const first = !o.used; o.used = true; o.hit = 0.6; if (side && !first) g.scuff(H, sd); else { van.push = 0.35; van.v *= side ? 0.7 : d.slow; g.crash({ dmg: d.dmg * (first ? (side ? 0.6 : 1) : 0.3), loss: first ? d.loss * (side ? 0.6 : 1) : 0, shake: side ? 0.6 : 0.9, at: [H.s, H.x, 1], n: H, side: sd, heavy: true, what: 'cont', o }); g.debris(H.s, H.x, 0.9, 3, van.v); }
+        const first = !o.used; o.used = true; o.hit = 0.6; if (side && !first) g.scuff(H, sd); else { const k = side ? 0.6 : van.bite(); van.push = 0.35; van.v *= side ? 0.7 : d.slow; g.crash({ dmg: d.dmg * (first ? k : 0.3), loss: first ? d.loss * k : 0, shake: side ? 0.6 : 0.9, at: [H.s, H.x, 1], n: H, side: sd, heavy: true, what: 'cont', o }); g.debris(H.s, H.x, 0.9, 3, van.v); }
       }
       if (!side) { const out = Math.abs(o.x) > 1 ? -Math.sign(o.x) : -sd; van.vx = out * 11; van.push = Math.max(van.push, 0.2); } else if (!it) van.vx = -sd * Math.max(3, Math.abs(van.vx) * 0.4); // 往路中间那侧滑开，不会卡在箱子前面
       g.solid.part(van, o, H, 0, 1); if (!side && !g.over) van.v = Math.max(van.v, 5); return; // 顶住时油门不松，滑出去就能接着跑
     }
     if (g.over && !o.soft && van.v < 2) return g.solid.part(van, o, H, 0, 0);
-    if (!g.over) van.v *= nitro ? 1 - (1 - d.slow) * 0.35 : d.slow;
+    const k = nitro ? 0.35 : van.bite(); if (!g.over) van.v *= nitro ? 1 - (1 - d.slow) * 0.35 : d.slow;
     this.fling(o, van.v, (o.x - van.x) * 2 + sd * g.rng.range(2, 6)); if (g.over) return;
     if (d.boom && (nitro || g.rng.chance(0.25))) g.explode(o.s, o.x, 0.7);
-    if (d.dmg) g.crash({ dmg: d.dmg * (nitro ? 0.35 : 1), loss: d.loss * (nitro ? 0.4 : 1), shake: d.heavy ? 0.65 : 0.12 + d.dmg * 0.03, at: [H.s, H.x, 0.8], n: H, side: sd, heavy: d.heavy, light: !d.heavy, what: 'prop', o });
+    if (d.dmg) g.crash({ dmg: d.dmg * k, loss: d.loss * k, shake: d.heavy ? 0.65 : 0.12 + d.dmg * 0.03, at: [H.s, H.x, 0.8], n: H, side: sd, heavy: d.heavy, light: !d.heavy, what: 'prop', o });
     else { g.audio.play('bump', { vol: 0.5, rate: 1.2, pan: sd * 0.3 }); g.engine.shake(0.05); }
   }
 }

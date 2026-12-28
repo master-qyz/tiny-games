@@ -20,7 +20,7 @@ function homeGuide(ctx) {
     h('ol.steps',
       h('li', L('点浏览器地址栏旁的分享按钮', 'Tap the Share button next to the address bar'), icon('share')),
       h('li', L('往下找到“添加到主屏幕”，点“添加”', 'Scroll to "Add to Home Screen" and tap Add'), h('small', L('有“作为网页 App 打开”的开关就让它开着', 'If there is an "Open as Web App" switch, leave it on'))),
-      h('li', L('从主屏幕上的“金库快搬”图标进来', 'Open the "Vault Rush" icon on your Home Screen'))),
+      h('li', L('从主屏幕上的“撒币大盗”图标进来', 'Open the "Flat Broke" icon on your Home Screen'))),
     h('p.note', L('现在的进度会一起带过去。万一打开后是从头开始，复制存档码，到那边的“设置 → 存档码”里粘贴。', "Your progress comes along. If it ever starts from scratch, copy the save code here and paste it there under Settings, Save Code.")), h('div.row-btns', copy));
 }
 

@@ -228,7 +228,7 @@ export class Input {
     const el = this.tb[n]; if (el._t === text && el._i === ic) return;
     el._t = text; el._i = ic; el.classList.toggle('off', !text); if (!text) { this.setRing(n, null); return; }
     const [w, badge = ''] = text.split('\n'), g = ic || GLYPH[w] || 'gloves'; el.classList.toggle('long', w.length > 6); touchIcon(n, g);
-    if (el._g !== g) { el._g = g; const i = icon(g === 'down' ? 'up' : g, g === 'down' ? 'flip' : ''); el.children[1].replaceChildren(i); if (!STILL) i.animate([{ scale: 0.4, opacity: 0 }, { scale: 1.15, offset: 0.6 }, { scale: 1 }], 200); }
+    if (el._g !== g) { el._g = g; const i = icon(g); el.children[1].replaceChildren(i); if (!STILL) i.animate([{ scale: 0.4, opacity: 0 }, { scale: 1.15, offset: 0.6 }, { scale: 1 }], 200); }
     el.children[2].textContent = w; el.children[3].textContent = badge;
   }
   /** 画在按键外沿的进度环（手指挡不住）：v 0~1，null 隐藏。tone: '' 蓄力 | 'cd' 冷却 | 'lock' 到位 | 'fuel' 余量 */

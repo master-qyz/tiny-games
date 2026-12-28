@@ -12,7 +12,7 @@ import { BIGJOBS } from '../src/data/bigjobs.js';
 import { MINIS, GATES, SHOTS } from '../src/data/finale.js';
 import { LAMPS, LAMP_TEN } from '../src/data/lamps.js';
 import { SKILLS } from '../src/data/skills.js';
-import { GEAR, GEAR_IDS, ON_VAN } from '../src/data/gear.js';
+import { GEAR, GEAR_GROUPS, GEAR_IDS, ON_VAN } from '../src/data/gear.js';
 import { STAGES } from '../src/data/stages.js';
 import { LOOT, METHODS, METHOD_ORDER, BOX_DROPS } from '../src/data/loot.js';
 import { SPECIALS, ORDER, NIGHTS, NIGHT_NAME, NEST, CARGO, LISTS, CLUES, SAY, HACK, MAXN, LOOK4, FLOOR4 } from '../src/data/special.js';
@@ -81,7 +81,7 @@ test('道具的文字、按键说明、调的数，都认得道具', () => {
   c.same(keys(CREW), keys(CREW).filter((id) => has(TUNE.MATE, id)), 'tune 的 MATE 里缺伙计'); for (const k in TUNE.ROAD) c.ok([...COLS.map((x) => SCHOOLS[x].sign), 'horn', ...keys(EVENTS)].includes(k), 'ROAD.' + k); for (const k of [...TUNE.NOISE.paws, ...TUNE.NOISE.horn]) c.ok(has(TUNE.NOISE.lv, k), '盖得住的响声 ' + k); c.end();
 });
 test('手艺：编排里、数字表里、手艺表里是同一批', () => { const c = list(); c.same(keys(TUNE.SKILL), keys(SKILLS), 'tune 的 SKILL'); c.same(TREATS.filter((t) => t.id.startsWith('skill.')).map((t) => t.id.slice(6)), keys(SKILLS), 'TREATS'); c.ok(new Set(keys(SKILLS).map((k) => SKILLS[k].move)).size === keys(SKILLS).length, '两招记同一种次数'); c.end(); });
-test('底子：每级外形、属性、买在车上还是身上', () => { const c = list(), st = keys(createRun(fresh(0)).stats); for (const id of GEAR_IDS) { const g = GEAR[id]; for (const k in g.eff) c.ok(st.includes(k), `${id} 改 ${k}，属性表上没有`); c.ok(STAGES[id]?.length === g.max, id + ' 外形节点'); c.ok(has(TUNE.ECO.first, id) || g.ch[0] > 1, id + ' 没有第一级的价'); } for (const id of ON_VAN) c.ok(has(GEAR, id), id); c.end(); });
+test('装备：换样的级数、属性、买在车上还是身上', () => { const c = list(), st = keys(createRun(fresh(0)).stats); for (const id of GEAR_IDS) { const g = GEAR[id]; for (const k in g.eff) c.ok(st.includes(k), `${id} 改 ${k}，属性表上没有`); c.ok(STAGES[id]?.length === g.at.length, id + ' 外形节点'); c.ok(g.at.every((n, i) => n >= 1 && n <= g.max && (!i || n > g.at[i - 1])), id + ' 换样的级数'); c.ok(has(TUNE.GROW, id), id + ' 没有价钱和数值'); c.ok(GEAR_GROUPS.some((x) => x.id === g.group), id + ' 不在任何一组'); } for (const id of ON_VAN) c.ok(has(GEAR, id), id); c.end(); });
 
 // ---------- 主线 ----------
 test('七章：地点、步子、规矩、开场那一句', () => {

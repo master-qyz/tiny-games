@@ -20,7 +20,7 @@ export default class Loupe {
     for (const b of V.boxes) all.push({ kind: b.safe ? 'safe' : 'box', v: v(b.type), room: room(b), x: b.x + Math.sin(b.yaw) * 0.12, y: b.y, z: b.z + Math.cos(b.yaw) * 0.12, yaw: b.yaw, r: b.safe ? 1 : 0.62, up: true, own: b, live: () => !b.done && b.claim !== 'jack' });
     for (const u of V.shelves) if (u.kind === 'gold') all.push({ kind: 'gold', v: v('gold') * u.n, room: room(u), x: u.x, y: 0.05, z: u.z, r: 2, own: u, live: () => u.n > 0 });
     this.spots = pickReal(all, S.rng, { n: K.n, rooms: K.rooms, art: S.run.night?.manifest === 'art' }); this.spots.forEach((s, i) => { s.told = s.got = false; s.own.src = { ...s.own.src, real: i + 1 }; }); // 记号跟着来源走：谁拿、怎么开出来的都认得
-    const g = loupeRing(); this.ring = new THREE.InstancedMesh(g.geometry, g.material, K.n); this.ring.userData.solo = true; this.ring.frustumCulled = false; this.ring.castShadow = false; S.scene.add(this.ring); this._place(0); wear(S.player.ch, 'head', monocle(), { x: 0.145, y: 0.02, z: 0.33 });
+    const g = loupeRing(); this.ring = new THREE.InstancedMesh(g.geometry, g.material, K.n); this.ring.userData.solo = true; this.ring.frustumCulled = false; this.ring.castShadow = false; S.scene.add(this.ring); this._place(0); wear(S.player.ch, 'head', monocle(), { x: 0.125, y: 0.322, z: 0.355, ry: 0.36 });
     S.api.crew.late = (x, z) => this.spots.some((s) => !s.got && s.live() && Math.hypot(s.x - x, s.z - z) < 1.2);
   }
   start() { for (const s of this.spots) if (!this._open(s)) this.S.api.rooms?.mark?.(s.room, 'loupe'); }

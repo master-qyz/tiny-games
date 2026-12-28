@@ -8,10 +8,19 @@ import { BG, LABEL, sheet } from './paint.js';
 
 const T = ROOM.lid, MAX = 6, MARKS = 4, UP = 0.022, F = ROOM.steps, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0); // MAX 一家最多几间房；MARKS 一间最多几个记号；UP 贴纸比盖板高多少
 
+/** 一间屋里的家具哪儿高过盖板：按一米一格记最高的顶点 → [[x, z, 高], …]。盖板边框外头的（挂在墙上的）不算 */
+export function heights(r) {
+  const by = new Map(), v = new THREE.Vector3(), note = () => { if (v.y <= T.top || v.x < r.x0 || v.x > r.x1 || v.z < r.z0 || v.z > r.z1) return; const k = Math.floor(v.x) + ',' + Math.floor(v.z), q = by.get(k); if (!q) by.set(k, [v.x, v.z, v.y]); else if (v.y > q[2]) q[2] = v.y; };
+  for (const root of [r.grp, ...r.objs, ...r.traps]) { root.updateMatrixWorld(true); root.traverse((m) => { const p = m.geometry?.attributes.position; if (p && !m.isInstancedMesh) for (let i = 0; i < p.count; i += 2) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); note(); } }); }
+  return [...by.values()];
+}
+/** 从 r.from 往里翻，家具每一刻最多长到几成才不会顶穿还没翻的盖板 → [[到几秒, 上限], …]，时间从早到晚 */
+export function waits(r) { let k = 1.2; return r.tall.map(([x, z, h]) => [Math.hypot(x - r.from.x, z - r.from.z) / T.speed + T.flip * 0.35, T.top / h]).sort((a, b) => b[0] - a[0]).map(([t, q]) => [t, (k = Math.min(k, q))]).reverse(); }
+
 export class Lids {
   /** rooms：要盖的那几间（S.areas.rooms 里 lid 的） */
   constructor(S, rooms) {
-    this.S = S; this.rooms = rooms; this.sheet = sheet(rooms, T.n); const n = T.n, t = (this.tex = new THREE.CanvasTexture(this.sheet.cv)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = S.engine.tier > 1 ? 8 : 4; void n; this.slot = new Map(rooms.map((r) => [r, { doors: new Map(), marks: [] }]));
+    this.S = S; this.rooms = rooms; this.sheet = sheet(rooms, T.n); const t = (this.tex = new THREE.CanvasTexture(this.sheet.cv)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = S.engine.tier > 1 ? 8 : 4; this.slot = new Map(rooms.map((r) => [r, { doors: new Map(), marks: [] }]));
     this.at = Array.from({ length: MAX }, () => new THREE.Vector3(0, 0, -1)); // x z 从哪儿翻起，z 分量 = 翻了几秒，-1 = 盖着
     const m = new THREE.ShaderMaterial({
       uniforms: { map: { value: t }, uA: { value: this.at }, uK: { value: new THREE.Color(1, 1, 1) }, uB: { value: new THREE.Color(T.back) }, uG: { value: new THREE.Color(BG) } },

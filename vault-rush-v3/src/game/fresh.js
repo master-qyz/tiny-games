@@ -1,14 +1,16 @@
 // 空档长什么样。读：所有人。写：只有 src/game/* 里的函数，写完由 State 发 state.bus 事件。
 // 加字段：先写需求单，由值守改这里和 save.test 的样本；已经发布以后还要 SCHEMA+1，并在 save.js 的 MIGRATE 里写怎么升。
 // 发布以后这里的默认值也不许改：存盘时会丢掉和默认一样的字段（save.js 的 slim），默认值一变，老玩家没动过的东西会悄悄跟着变。
-export const SCHEMA = 1;            // 存档结构版本。改了结构就 +1，并在 save.js 的 MIGRATE 里写怎么升
+export const SCHEMA = 2;            // 存档结构版本。改了结构就 +1，并在 save.js 的 MIGRATE 里写怎么升
 export const fresh = (now = Date.now()) => ({
   app: 'vault-rush-3', v: SCHEMA, rev: 0,   // rev：每存一次 +1，用来认出“别的标签页存得更新”
   seed: (Math.random() * 2 ** 31) | 0,      // 整个存档的总种子：今晚卡、发牌、街上每天的小变化都由它派生
   born: now, last: now,
   cash: 0, earned: 0,                       // 现在的钱；一辈子到手的总数（只给统计和庙会看）
 
-  gear: { backpack:0, gloves:0, exo:0, shoes:0, jammer:0, cargo:0, engine:0, armor:0, nitro:0 },   // 37 级底子
+  gear: { backpack:0, gloves:0, exo:0, shoes:0, jammer:0, flash:0, vest:0, cargo:0, engine:0, armor:0, tires:0, nitro:0 },   // 装备和货车各几级（data/gear.js）
+  xp: 0,                                    // 一辈子的经验。几级、还剩几点技能点都由它现算（game/level.js）
+  tal: { power:0, combo:0, arm:0, apprais:0, calm:0, stall:0, luck:0, escape:0, drift:0, near:0, outlaw:0, insure:0 },       // 十二样技能各几级
 
   street: {
     shops: { garage:1, noodle:0, tea:0, grocer:0, barber:0, laundry:0, gallery:0, club:0 },        // 0 没开，1–3 级
@@ -17,6 +19,8 @@ export const fresh = (now = Date.now()) => ({
     show: [],         // 揭幕和到货的演出队列，演一条删一条。演到一半关网页，下次接着演。每条的样子见 game/settle.js 头上
     snap: null,       // 上一单的样子，给小票、头版和街坊反应，字段见 game/settle.js
     owe: 0,           // 欠王婶的开张钱，下一单结算先扣
+    idle: 0,          // 连着几单街上没有工地。到了 ECO.help 又卡在修街上，街坊就自己动手
+    bought: {},       // 上一单以后买了什么：{ 'gear:backpack': 2 }，值是买之前几级。下一单出门、进场时报一声“新背包”，结算时清掉
     visit: 0, tier: 1, news: [], once: [], fest: 0,   // 由 game/street.js、news.js 写：第几次回街；演到第几档；最近 8 期头版；登过的一次性标题；办过几次庙会
   },
   relics: { heard: {}, home: {} },          // 听到过几晚 { pot:2 }；第几单到家 { pot:9 }

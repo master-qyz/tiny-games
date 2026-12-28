@@ -60,6 +60,8 @@ export const ICONS = {
   siren: '<path d="M8 23v-8a8 8 0 0 1 16 0v8z"/><path class="b" d="M13 20v-5a3 3 0 0 1 3-3v8z"/><path d="M5 24h22v5H5z"/><path class="s" d="M16 1.500V4M4 7l2 2M28 7l-2 2M1.500 16H4M28 16h2.500" stroke-width="2.500"/>',
   route: '<circle cx="7" cy="25" r="4"/><path d="M24 2a6 6 0 0 1 6 6c0 4-6 10-6 10s-6-6-6-10a6 6 0 0 1 6-6z"/><circle class="b" cx="24" cy="8" r="2.200"/><path class="s" d="M11 25h8c6 0 5-6 0-6h-4c-5 0-6-6 0-7" stroke-width="2.800" stroke-dasharray="4 3.500"/>',
   up: '<path d="M16 3 29 17h-7v12H10V17H3z"/>',
+  down: '<path d="M16 29 3 15h7V3h12v12h7z"/>',
+  lantern: '<path class="b" d="M12 4h8v3h-8zM12 23h8v3h-8z"/><path d="M12 7h8c5 1.500 7.500 4.500 7.500 8s-2.500 6.500-7.500 8h-8c-5-1.500-7.500-4.500-7.500-8S7 8.500 12 7z"/><path class="sb" d="M16 7v16M11 7.500c-2.500 4.500-2.500 10.500 0 15M21 7.500c2.500 4.500 2.500 10.500 0 15"/><path class="s" d="M16 4V1.500M16 26v4.500"/>',
   arrow: '<path d="M18 5 30 16 18 27v-7H2v-8h16z"/>',
   play: '<path d="M7 3.500v25l22-12.500z"/>',
   pause: '<path d="M6 4h7v24H6zM19 4h7v24h-7z"/>',

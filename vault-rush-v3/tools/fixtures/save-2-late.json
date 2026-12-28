@@ -1,0 +1,1182 @@
+{
+ "app": "vault-rush-3",
+ "v": 2,
+ "rev": 1,
+ "seed": -987654321,
+ "born": 1767139200000,
+ "last": 1767225600000,
+ "cash": 1170345,
+ "earned": 6400000,
+ "gear": {
+  "backpack": 12,
+  "gloves": 10,
+  "exo": 12,
+  "shoes": 8,
+  "jammer": 8,
+  "flash": 0,
+  "vest": 0,
+  "cargo": 14,
+  "engine": 10,
+  "armor": 10,
+  "tires": 6,
+  "nitro": 8
+ },
+ "xp": 9750,
+ "tal": {
+  "power": 5,
+  "combo": 5,
+  "arm": 5,
+  "apprais": 5,
+  "calm": 0,
+  "stall": 5,
+  "luck": 0,
+  "escape": 5,
+  "drift": 3,
+  "near": 0,
+  "outlaw": 5,
+  "insure": 0
+ },
+ "street": {
+  "shops": {
+   "garage": 3,
+   "noodle": 3,
+   "tea": 3,
+   "grocer": 3,
+   "barber": 3,
+   "laundry": 3,
+   "gallery": 3,
+   "club": 3
+  },
+  "plaza": {
+   "lamp": {
+    "at": 0,
+    "on": 40
+   },
+   "chess": {
+    "at": 0,
+    "on": 40
+   },
+   "grill": {
+    "at": 0,
+    "on": 40
+   },
+   "line": {
+    "at": 0,
+    "on": 40
+   },
+   "lantern": {
+    "at": 0,
+    "on": 40
+   },
+   "candy": {
+    "at": 0,
+    "on": 40
+   },
+   "toycar": {
+    "at": 0,
+    "on": 40
+   },
+   "tree": {
+    "at": 0,
+    "on": 40
+   },
+   "teatable": {
+    "at": 0,
+    "on": 40
+   },
+   "dance": {
+    "at": 0,
+    "on": 40
+   },
+   "tiger": {
+    "at": 0,
+    "on": 40
+   },
+   "bed": {
+    "at": 0,
+    "on": 40
+   },
+   "piano": {
+    "at": 0,
+    "on": 40
+   },
+   "tumbler": {
+    "at": 0,
+    "on": 40
+   },
+   "dragon": {
+    "at": 0,
+    "on": 40
+   },
+   "goose": {
+    "at": 0,
+    "on": 40
+   },
+   "press": {
+    "at": 0,
+    "on": 40
+   },
+   "anchor": {
+    "at": 0,
+    "on": 40
+   }
+  },
+  "build": [],
+  "show": [],
+  "snap": null,
+  "owe": 0,
+  "idle": 0,
+  "bought": {
+   "gear:cargo": 1
+  },
+  "visit": 71,
+  "tier": 5,
+  "news": [
+   {
+    "no": 60,
+    "id": "jack",
+    "place": "reserve",
+    "v": 180000
+   },
+   {
+    "no": 61,
+    "id": "jack",
+    "place": "reserve",
+    "v": 180000
+   },
+   {
+    "no": 62,
+    "id": "jack",
+    "place": "reserve",
+    "v": 180000
+   },
+   {
+    "no": 63,
+    "id": "jack",
+    "place": "reserve",
+    "v": 180000
+   },
+   {
+    "no": 64,
+    "id": "jack",
+    "place": "reserve",
+    "v": 180000
+   },
+   {
+    "no": 65,
+    "id": "jack",
+    "place": "reserve",
+    "v": 180000
+   },
+   {
+    "no": 66,
+    "id": "jack",
+    "place": "reserve",
+    "v": 180000
+   },
+   {
+    "no": 67,
+    "id": "jack",
+    "place": "reserve",
+    "v": 180000
+   }
+  ],
+  "once": [
+   "once.0",
+   "once.1",
+   "once.2",
+   "once.3",
+   "once.4",
+   "once.5",
+   "once.6",
+   "once.7",
+   "once.8",
+   "once.9",
+   "once.10",
+   "once.11",
+   "once.12",
+   "once.13",
+   "once.14",
+   "once.15",
+   "once.16",
+   "once.17",
+   "once.18",
+   "once.19",
+   "once.20",
+   "once.21",
+   "once.22",
+   "once.23",
+   "once.24",
+   "once.25",
+   "once.26",
+   "once.27",
+   "once.28",
+   "once.29"
+  ],
+  "fest": 2
+ },
+ "relics": {
+  "heard": {},
+  "home": {
+   "pot": 30,
+   "parrot": 30,
+   "cannon": 30,
+   "chair": 30,
+   "fish": 30,
+   "wax": 30,
+   "jukebox": 30,
+   "engine": 30,
+   "piano": 30,
+   "tumbler": 30,
+   "dragon": 30,
+   "goose": 30
+  }
+ },
+ "lamps": {
+  "fly": 70,
+  "casino": 70,
+  "mansion": 70,
+  "loud": 70
+ },
+ "places": {
+  "corner": {
+   "runs": 14,
+   "wins": 12,
+   "best": 240000,
+   "jack": 9
+  },
+  "savings": {
+   "runs": 14,
+   "wins": 12,
+   "best": 240000,
+   "jack": 9
+  },
+  "jewel": {
+   "runs": 14,
+   "wins": 12,
+   "best": 240000,
+   "jack": 9
+  },
+  "central": {
+   "runs": 14,
+   "wins": 12,
+   "best": 240000,
+   "jack": 9
+  },
+  "museum": {
+   "runs": 14,
+   "wins": 12,
+   "best": 240000,
+   "jack": 9
+  },
+  "reserve": {
+   "runs": 14,
+   "wins": 12,
+   "best": 240000,
+   "jack": 9
+  },
+  "casino": {
+   "runs": 14,
+   "wins": 12,
+   "best": 240000,
+   "jack": 9
+  },
+  "mansion": {
+   "runs": 14,
+   "wins": 12,
+   "best": 240000,
+   "jack": 9
+  },
+  "mint": {
+   "runs": 14,
+   "wins": 12,
+   "best": 240000,
+   "jack": 9
+  },
+  "port": {
+   "runs": 14,
+   "wins": 12,
+   "best": 240000,
+   "jack": 9
+  },
+  "zero": {
+   "runs": 14,
+   "wins": 12,
+   "best": 240000,
+   "jack": 9
+  }
+ },
+ "story": {
+  "ch": 8,
+  "seen": {
+   "beat.0": 1,
+   "beat.1": 2,
+   "beat.2": 3,
+   "beat.3": 4,
+   "beat.4": 5,
+   "beat.5": 6,
+   "beat.6": 7,
+   "beat.7": 8,
+   "beat.8": 9,
+   "beat.9": 10,
+   "beat.10": 11,
+   "beat.11": 12,
+   "beat.12": 13,
+   "beat.13": 14,
+   "beat.14": 15,
+   "beat.15": 16,
+   "beat.16": 17,
+   "beat.17": 18,
+   "beat.18": 19,
+   "beat.19": 20,
+   "beat.20": 21,
+   "beat.21": 22,
+   "beat.22": 23,
+   "beat.23": 24,
+   "beat.24": 25,
+   "beat.25": 26,
+   "beat.26": 27,
+   "beat.27": 28,
+   "beat.28": 29,
+   "beat.29": 30,
+   "beat.30": 31,
+   "beat.31": 32,
+   "beat.32": 33,
+   "beat.33": 34,
+   "beat.34": 35,
+   "beat.35": 36,
+   "beat.36": 37,
+   "beat.37": 38,
+   "beat.38": 39,
+   "beat.39": 40,
+   "beat.40": 41,
+   "beat.41": 42,
+   "beat.42": 43,
+   "beat.43": 44,
+   "beat.44": 45,
+   "beat.45": 46,
+   "beat.46": 47,
+   "beat.47": 48,
+   "beat.48": 49,
+   "beat.49": 50,
+   "beat.50": 51,
+   "beat.51": 52,
+   "beat.52": 53,
+   "beat.53": 54,
+   "beat.54": 55,
+   "beat.55": 56,
+   "beat.56": 57,
+   "beat.57": 58,
+   "beat.58": 59,
+   "beat.59": 60,
+   "beat.60": 61,
+   "beat.61": 62,
+   "beat.62": 63,
+   "beat.63": 64,
+   "beat.64": 65,
+   "beat.65": 66,
+   "beat.66": 67,
+   "beat.67": 68,
+   "beat.68": 69,
+   "beat.69": 70,
+   "beat.70": 71,
+   "beat.71": 72,
+   "beat.72": 73,
+   "beat.73": 74,
+   "beat.74": 75,
+   "beat.75": 76,
+   "beat.76": 77,
+   "beat.77": 78,
+   "beat.78": 79,
+   "beat.79": 80,
+   "beat.80": 81,
+   "beat.81": 82,
+   "beat.82": 83,
+   "beat.83": 84,
+   "beat.84": 85,
+   "beat.85": 86,
+   "beat.86": 87,
+   "beat.87": 88,
+   "beat.88": 89,
+   "beat.89": 90
+  },
+  "got": {
+   "coin": 9,
+   "bell": 19,
+   "eye": 29,
+   "plaque": 38,
+   "whisker": 48,
+   "paw": 58
+  },
+  "ease": {},
+  "staff": [
+   "teller",
+   "guard",
+   "sales",
+   "clerk",
+   "guide",
+   "smith"
+  ],
+  "finale": {
+   "act": 4,
+   "minis": [
+    "mini1",
+    "mini2",
+    "mini3"
+   ],
+   "shots": [
+    "a",
+    "b"
+   ],
+   "fails": [
+    1,
+    0,
+    2
+   ],
+   "friends": {
+    "bear": 1
+   }
+  },
+  "lampDim": {},
+  "home": 63,
+  "ended": true
+ },
+ "wars": [
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_0",
+   "from": "老街",
+   "at": 1767139200000,
+   "best": 180000,
+   "won": 0
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_1",
+   "from": "老街",
+   "at": 1767139200001,
+   "best": 180000,
+   "won": 1
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_2",
+   "from": "老街",
+   "at": 1767139200002,
+   "best": 180000,
+   "won": 0
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_3",
+   "from": "老街",
+   "at": 1767139200003,
+   "best": 180000,
+   "won": 1
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_4",
+   "from": "老街",
+   "at": 1767139200004,
+   "best": 180000,
+   "won": 0
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_5",
+   "from": "老街",
+   "at": 1767139200005,
+   "best": 180000,
+   "won": 1
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_6",
+   "from": "老街",
+   "at": 1767139200006,
+   "best": 180000,
+   "won": 0
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_7",
+   "from": "老街",
+   "at": 1767139200007,
+   "best": 180000,
+   "won": 1
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_8",
+   "from": "老街",
+   "at": 1767139200008,
+   "best": 180000,
+   "won": 0
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_9",
+   "from": "老街",
+   "at": 1767139200009,
+   "best": 180000,
+   "won": 1
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_10",
+   "from": "老街",
+   "at": 1767139200010,
+   "best": 180000,
+   "won": 0
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_11",
+   "from": "老街",
+   "at": 1767139200011,
+   "best": 180000,
+   "won": 1
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_12",
+   "from": "老街",
+   "at": 1767139200012,
+   "best": 180000,
+   "won": 0
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_13",
+   "from": "老街",
+   "at": 1767139200013,
+   "best": 180000,
+   "won": 1
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_14",
+   "from": "老街",
+   "at": 1767139200014,
+   "best": 180000,
+   "won": 0
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_15",
+   "from": "老街",
+   "at": 1767139200015,
+   "best": 180000,
+   "won": 1
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_16",
+   "from": "老街",
+   "at": 1767139200016,
+   "best": 180000,
+   "won": 0
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_17",
+   "from": "老街",
+   "at": 1767139200017,
+   "best": 180000,
+   "won": 1
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_18",
+   "from": "老街",
+   "at": 1767139200018,
+   "best": 180000,
+   "won": 0
+  },
+  {
+   "code": "VR3W.Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_Ab9_19",
+   "from": "老街",
+   "at": 1767139200019,
+   "best": 180000,
+   "won": 1
+  }
+ ],
+ "recent": [
+  "VR3W.xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-0",
+  "VR3W.xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-1",
+  "VR3W.xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-2",
+  "VR3W.xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-3",
+  "VR3W.xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-xY7-4"
+ ],
+ "special": {
+  "open": [
+   "casino",
+   "mansion",
+   "mint",
+   "port"
+  ],
+  "done": {
+   "casino": 5,
+   "mansion": 4,
+   "mint": 2,
+   "port": 1
+  },
+  "n": 2,
+  "card": "port",
+  "kept": "casino",
+  "last": "mint",
+  "seed": 4242
+ },
+ "kit": {
+  "cur": 0,
+  "sets": [
+   {
+    "name": "配法0",
+    "items": [
+     "mitts",
+     "score",
+     "tramp",
+     "loupe"
+    ],
+    "crew": [
+     "bear",
+     "raccoon"
+    ],
+    "seat": "driver"
+   },
+   {
+    "name": "配法1",
+    "items": [
+     "mitts",
+     "score",
+     "tramp",
+     "loupe"
+    ],
+    "crew": [
+     "bear",
+     "raccoon"
+    ],
+    "seat": "driver"
+   },
+   {
+    "name": "配法2",
+    "items": [
+     "mitts",
+     "score",
+     "tramp",
+     "loupe"
+    ],
+    "crew": [
+     "bear",
+     "raccoon"
+    ],
+    "seat": "driver"
+   }
+  ]
+ },
+ "skill": {
+  "n": {
+   "scoop": 9000,
+   "stack": 2000,
+   "hoop": 400,
+   "box": 900,
+   "push": 300
+  },
+  "has": [
+   "slide",
+   "brick",
+   "bank",
+   "spree",
+   "ride"
+  ]
+ },
+ "night": {
+  "no": 71,
+  "hist": [
+   "gold",
+   "box",
+   "plain"
+  ],
+  "cards": [
+   {
+    "id": "bank:reserve",
+    "place": "reserve",
+    "kind": "bank",
+    "tier": 3,
+    "manifest": "gold",
+    "seed": 268435455,
+    "hint": "roadwork",
+    "hits": true,
+    "bounty": "encore",
+    "pay": 90000,
+    "shadow": null,
+    "badge": null,
+    "script": null
+   },
+   {
+    "id": "bank:reserve",
+    "place": "museum",
+    "kind": "bank",
+    "tier": 3,
+    "manifest": "gold",
+    "seed": 268435455,
+    "hint": "roadwork",
+    "hits": true,
+    "bounty": "encore",
+    "pay": 90000,
+    "shadow": null,
+    "badge": null,
+    "script": null
+   },
+   {
+    "id": "bank:reserve",
+    "place": "port",
+    "kind": "special",
+    "tier": 3,
+    "manifest": "gold",
+    "seed": 268435455,
+    "hint": "roadwork",
+    "hits": true,
+    "bounty": "encore",
+    "pay": 90000,
+    "shadow": null,
+    "badge": null,
+    "script": null
+   }
+  ],
+  "quits": 0
+ },
+ "chain": {
+  "n": 3,
+  "temp": [
+   "horn",
+   "cape"
+  ],
+  "used": [
+   "reserve",
+   "museum"
+  ],
+  "step": "pick"
+ },
+ "hand": {
+  "last": {
+   "corner": "r3",
+   "savings": "r3",
+   "jewel": "r3",
+   "central": "r3",
+   "museum": "r3",
+   "reserve": "r3",
+   "casino": "r3",
+   "mansion": "r3",
+   "mint": "r3",
+   "port": "r3",
+   "zero": "r3"
+  },
+  "cut": {
+   "corner": "front",
+   "savings": "front",
+   "jewel": "front",
+   "central": "front",
+   "museum": "front",
+   "reserve": "front",
+   "casino": "front",
+   "mansion": "front",
+   "mint": "front",
+   "port": "front",
+   "zero": "front"
+  }
+ },
+ "out": null,
+ "stat": {
+  "runs": 71,
+  "wins": 62,
+  "busts": 9,
+  "quits": 3,
+  "secs": 21000,
+  "loot": {
+   "cash": 9000,
+   "gold": 2400,
+   "coin": 300,
+   "watch": 220,
+   "bond": 140,
+   "ledger": 90,
+   "diamond": 60,
+   "jewel": 88,
+   "painting": 34,
+   "statue": 9,
+   "trophy": 40,
+   "pallet": 18
+  },
+  "hoops": 210,
+  "bestStack": 16,
+  "boxes": 480,
+  "art": 30,
+  "jack": 40,
+  "near": 700,
+  "jumps": 20,
+  "trains": 6,
+  "leaps": 9,
+  "close": 22,
+  "bestHaul": 402000,
+  "pay": [
+   [
+    6,
+    0,
+    1,
+    160000,
+    290
+   ],
+   [
+    6,
+    1,
+    2,
+    160997,
+    291
+   ],
+   [
+    6,
+    2,
+    3,
+    161994,
+    292
+   ],
+   [
+    6,
+    3,
+    1,
+    162991,
+    293
+   ],
+   [
+    6,
+    4,
+    2,
+    163988,
+    294
+   ],
+   [
+    6,
+    5,
+    3,
+    164985,
+    295
+   ],
+   [
+    6,
+    0,
+    1,
+    165982,
+    296
+   ],
+   [
+    6,
+    1,
+    2,
+    166979,
+    297
+   ],
+   [
+    6,
+    2,
+    3,
+    167976,
+    298
+   ],
+   [
+    6,
+    3,
+    1,
+    168973,
+    299
+   ],
+   [
+    6,
+    4,
+    2,
+    169970,
+    300
+   ],
+   [
+    6,
+    5,
+    3,
+    170967,
+    301
+   ],
+   [
+    6,
+    0,
+    1,
+    171964,
+    302
+   ],
+   [
+    6,
+    1,
+    2,
+    172961,
+    303
+   ],
+   [
+    6,
+    2,
+    3,
+    173958,
+    304
+   ],
+   [
+    6,
+    3,
+    1,
+    174955,
+    305
+   ],
+   [
+    6,
+    4,
+    2,
+    175952,
+    306
+   ],
+   [
+    6,
+    5,
+    3,
+    176949,
+    307
+   ],
+   [
+    6,
+    0,
+    1,
+    177946,
+    308
+   ],
+   [
+    6,
+    1,
+    2,
+    178943,
+    309
+   ],
+   [
+    6,
+    2,
+    3,
+    179940,
+    310
+   ],
+   [
+    6,
+    3,
+    1,
+    180937,
+    311
+   ],
+   [
+    6,
+    4,
+    2,
+    181934,
+    312
+   ],
+   [
+    6,
+    5,
+    3,
+    182931,
+    313
+   ],
+   [
+    6,
+    0,
+    1,
+    183928,
+    314
+   ],
+   [
+    6,
+    1,
+    2,
+    184925,
+    315
+   ],
+   [
+    6,
+    2,
+    3,
+    185922,
+    316
+   ],
+   [
+    6,
+    3,
+    1,
+    186919,
+    317
+   ],
+   [
+    6,
+    4,
+    2,
+    187916,
+    318
+   ],
+   [
+    6,
+    5,
+    3,
+    188913,
+    319
+   ],
+   [
+    6,
+    0,
+    1,
+    189910,
+    320
+   ],
+   [
+    6,
+    1,
+    2,
+    190907,
+    321
+   ],
+   [
+    6,
+    2,
+    3,
+    191904,
+    322
+   ],
+   [
+    6,
+    3,
+    1,
+    192901,
+    323
+   ],
+   [
+    6,
+    4,
+    2,
+    193898,
+    324
+   ],
+   [
+    6,
+    5,
+    3,
+    194895,
+    325
+   ],
+   [
+    6,
+    0,
+    1,
+    195892,
+    326
+   ],
+   [
+    6,
+    1,
+    2,
+    196889,
+    327
+   ],
+   [
+    6,
+    2,
+    3,
+    197886,
+    328
+   ],
+   [
+    6,
+    3,
+    1,
+    198883,
+    329
+   ]
+  ]
+ },
+ "seen": {
+  "tip:0": 1,
+  "tip:1": 2,
+  "tip:2": 3,
+  "tip:3": 4,
+  "tip:4": 5,
+  "tip:5": 6,
+  "tip:6": 7,
+  "tip:7": 8,
+  "tip:8": 9,
+  "tip:9": 10,
+  "tip:10": 11,
+  "tip:11": 12,
+  "tip:12": 13,
+  "tip:13": 14,
+  "tip:14": 15,
+  "tip:15": 16,
+  "tip:16": 17,
+  "tip:17": 18,
+  "tip:18": 19,
+  "tip:19": 20,
+  "tip:20": 21,
+  "tip:21": 22,
+  "tip:22": 23,
+  "tip:23": 24,
+  "tip:24": 25,
+  "tip:25": 26,
+  "tip:26": 27,
+  "tip:27": 28,
+  "tip:28": 29,
+  "tip:29": 30,
+  "tip:30": 31,
+  "tip:31": 32,
+  "tip:32": 33,
+  "tip:33": 34,
+  "tip:34": 35,
+  "tip:35": 36,
+  "tip:36": 37,
+  "tip:37": 38,
+  "tip:38": 39,
+  "tip:39": 40,
+  "tip:40": 41,
+  "tip:41": 42,
+  "tip:42": 43,
+  "tip:43": 44,
+  "tip:44": 45,
+  "tip:45": 46,
+  "tip:46": 47,
+  "tip:47": 48,
+  "tip:48": 49,
+  "tip:49": 50,
+  "tip:50": 51,
+  "tip:51": 52,
+  "tip:52": 53,
+  "tip:53": 54,
+  "tip:54": 55,
+  "tip:55": 56,
+  "tip:56": 57,
+  "tip:57": 58,
+  "tip:58": 59,
+  "tip:59": 60,
+  "tip:60": 61,
+  "tip:61": 62,
+  "tip:62": 63,
+  "tip:63": 64,
+  "tip:64": 65,
+  "tip:65": 66,
+  "tip:66": 67,
+  "tip:67": 68,
+  "tip:68": 69,
+  "tip:69": 70,
+  "tip:70": 71,
+  "tip:71": 72,
+  "tip:72": 73,
+  "tip:73": 74,
+  "tip:74": 75,
+  "tip:75": 76,
+  "tip:76": 77,
+  "tip:77": 78,
+  "tip:78": 79,
+  "tip:79": 80,
+  "tip:80": 81,
+  "tip:81": 82,
+  "tip:82": 83,
+  "tip:83": 84,
+  "tip:84": 85,
+  "tip:85": 86,
+  "tip:86": 87,
+  "tip:87": 88,
+  "tip:88": 89,
+  "tip:89": 90
+ },
+ "look": {
+  "hood": "gold",
+  "gift": 2
+ }
+}

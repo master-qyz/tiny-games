@@ -1,5 +1,6 @@
 // 老街：八家店、广场上的东西、老物件、金猫的六件。只管 id、名字、价钱、几章能买；长什么样、站在哪在 data/town.js。
 import { L } from '../i18n.js';
+import { ECO, SHOPUP } from './tune/eco.js';
 
 /**
  * 店。open / two 第几章能动工（0 = 开局就开着）；price [一级, 二级]；relic 三级要哪件老物件：三级 = 二级 + 它到家，不要钱、自动成立
@@ -16,6 +17,25 @@ export const SHOPS = {
   club:    { id: 'club',    name: L('老街夜总会', 'Old Street Club'),         open: 4, two: 5, price: [100000, 275000], relic: 'jukebox' },
 };
 export const SHOP_IDS = Object.keys(SHOPS);
+
+/**
+ * 每家店的长期好处，一直有，每升一级都涨（数在 tune/eco.js 的 SHOPUP，game/stats.js 叠到属性上）。车库二级另外多的那格口袋由 game/eco.js 接在后面说
+ * tag 两三个字的名目；say(lv) 这一级是什么样；more(a, b) 从 a 级到 b 级多了什么
+ */
+const at = (id, k, lv) => SHOPUP[id][k][Math.min(Math.max(lv, 0), 3)], P = (k) => `${Math.round(k * 100)}%`;
+const boon = (id, k, tag, say, more) => [id, { tag, say: (lv) => say(at(id, k, lv)), more: (a, b) => more(at(id, k, b) - at(id, k, a)) }];
+export const BOONS = Object.fromEntries([
+  boon('garage', 'vanSlots', L('装货', 'Van room'), (v) => L(`车位 +${v} 格`, `Van slots +${v}`), (n) => L(`车上多 ${n} 格`, `${n} more van slots`)),
+  boon('noodle', 'stamina', L('体力', 'Stamina'), (v) => L(`体力 +${P(v)}`, `Stamina +${P(v)}`), (n) => L(`多跑 ${P(n)} 的路`, `Run ${P(n)} longer`)),
+  boon('tea', 'timeBonus', L('安静时间', 'Quiet time'), (v) => L(`安保晚到 +${v} 秒`, `Security +${v}s later`), (n) => L(`安保再晚到 ${n} 秒`, `${n} more quiet seconds`)),
+  boon('grocer', 'sell', L('卖价', 'Prices'), (v) => L(`所有货多卖 ${P(v)}`, `All loot sells for +${P(v)}`), (n) => L(`每单多赚 ${P(n)}`, `Earn ${P(n)} more every job`)),
+  boon('barber', 'xpRate', L('经验', 'XP'), (v) => L(`经验 +${P(v)}`, `XP +${P(v)}`), (n) => L(`升级快 ${P(n)}`, `Level up ${P(n)} faster`)),
+  boon('laundry', 'keep', L('保本', 'Insurance'), (v) => L(`失手多保住 ${P(v)}`, `Keep +${P(v)} on a bust`), (n) => L(`失手多保住 ${P(n)}`, `Keep ${P(n)} more on a bust`)),
+  boon('gallery', 'art', L('珠宝名画', 'Art and jewels'), (v) => L(`珠宝名画多卖 ${P(v)}`, `Art and jewels +${P(v)}`), (n) => L(`珠宝名画再贵 ${P(n)}`, `Art and jewels ${P(n)} dearer`)),
+  boon('club', 'crewRate', L('伙计手脚', 'Crew speed'), (v) => L(`伙计手脚快 +${P(v)}`, `Crew speed +${P(v)}`), (n) => L(`伙计再快 ${P(n)}`, `Crew ${P(n)} faster`)),
+]);
+/** 摆设：每样让全部收入多一点点。n = 现在摆着几样 */
+export const DECOR = { tag: L('收入', 'Income'), say: (n) => L(`摆设 ${n} 样，收入 +${P(n * ECO.site)}`, `${n} decoration${n === 1 ? '' : 's'}, income +${P(n * ECO.site)}`), more: () => L(`每单多赚 ${P(ECO.site)}`, `Earn ${P(ECO.site)} more every job`) };
 
 /**
  * 广场。买的 10 样有 ch 和 price；送的 2 样 gift = 哪处特殊地点第一次去成；搬回来的 4 样 relic = 哪件老物件。

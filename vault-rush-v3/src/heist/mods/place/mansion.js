@@ -136,7 +136,7 @@ export default class Mansion {
   }
   /** 他醒了。why：slip 错满　push 柜子被推走　dawn 天亮　bell 别处响的铃 */
   wake(why = 'bell') {
-    if (!this.asleep) return false; const S = this.S; this.asleep = false; this.why = why; this.doll.bolt(); this.boss.wake(why); this.teach?.stop(); S.mult.clear('clock', 'mansion'); S.bus.emit('boss:woke', { why }); this.talk.say(say(SAID.wake), 10); if (this.but && this.serve) this.but.ch.fear = true;
+    if (!this.asleep) return false; const S = this.S; this.asleep = false; this.why = why; this.doll.bolt(); this.boss.wake(why); this.teach?.stop(); S.mult.clear('clock', 'mansion'); S.bus.emit('boss:woke', { why }); this.talk.q.length = 0; this.talk.t = -1e9; this.talk.say(say(SAID.wake), 10); /* 这一句插队：不能他都追来了电台还在说“他睡着呢” */ if (this.but && this.serve) this.but.ch.fear = true;
     if (!S.alarm && why !== 'dawn' && !(why === 'push' && S.api.chase)) S.ring('chairman'); return true; // 推走的那声铃由断路那套来响；天亮的由钟来响
   }
   clockOut() { this.wake('dawn'); }
@@ -169,7 +169,7 @@ export default class Mansion {
     if (this.asleep) for (let k = dt; k > 1e-6; k -= 0.1) this._breathe(Math.min(0.1, k), live); this.boss.breath = this.view.breath; this.doll.update(dt); this.boss.update(dt);
     if (live) {
       if (this.asleep) S.mult.set('clock', 'mansion', P.running && P.speed > 1 ? D.run : 1); S.light.sky(clamp((1 - S.time / S.run.time - 0.35) / 0.65, 0, 1)); this.talk.update(); this.teach?.update(dt);
-      if (this.asleep && !S.alarm) { if (S.time <= D.bird && !this.told.bird) { this.told.bird = true; this._birds(); } if (S.time <= D.jiggle) { const n = Math.ceil(S.time); if (n !== this.told.tick) { this.told.tick = n; S.audio.play('ticktock', { vol: 0.5, rate: 1.2 }); if (n === 6) this._birds(); } } }
+      if (this.asleep && !S.alarm) { if (S.cam.lay === 'p' && Math.hypot(P.pos.x - this.doll.x, P.pos.z - this.doll.z) < D.seeR) S.cam.lz += D.see[S.hud.e.radio.hidden ? 0 : 1] * 2.2 * dt; /* 2.2 是镜头自己往回收的快慢，正好停在那么远 */ if (S.time <= D.bird && !this.told.bird) { this.told.bird = true; this._birds(); } if (S.time <= D.jiggle) { const n = Math.ceil(S.time); if (n !== this.told.tick) { this.told.tick = n; S.audio.play('ticktock', { vol: 0.5, rate: 1.2 }); if (n === 6) this._birds(); } } }
     }
     this.view.update(dt);
   }

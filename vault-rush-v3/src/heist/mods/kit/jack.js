@@ -11,6 +11,7 @@ import { lootMesh } from '../../../art/loot.js';
 import { powerJack } from '../../../art/kitWorld.js';
 
 const K = KIT.jack, _v = new THREE.Vector3(), FRONT = (K.front * Math.PI) / 180;
+const SELF = 1.75, HOME = 3.6, AHEAD = 1.8, TURN = [0, 0.4, -0.4, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, Math.PI]; // AHEAD：推车支在身前多远；TURN：眼前没地方就转着找；SELF：跟着人走的目标算在多远，正好让着真够得着的东西、压过“手里占着”的灰提示；HOME：离车尾这么近就不提了，那里要扑车
 
 export default class Jack {
   static order = 430;
@@ -18,35 +19,42 @@ export default class Jack {
   build() {
     const S = this.S, H = S.heavy, V = S.level, G = S.grid; S.scene.remove(H.jack); H.jack = powerJack(); H.jack.visible = false; S.scene.add(H.jack); S.warm.push(H.jack);
     this.park = powerJack(); this.park.position.set(G.van.x - 1.75, 0, G.van.rear - 0.7); this.park.rotation.y = Math.PI; S.scene.add(this.park);
-    for (const type of ['atm', 'piano']) for (const [i, q] of (V.slots[type] || []).entries()) { if (q.solid) q.solid.on = false; this._add(type, q, { mesh: lootMesh(type, { skin: S.run.skin, seed: i }), src: V._src(type, q.x, q.z) }); }
-    for (const q of V.safes || []) { const list = q.boxes.filter((b) => !b.done); if (!list.length) continue; if (q.solid) q.solid.on = false; const p = this._add('safe', q, { mesh: q.o, base: Math.round(list.reduce((a, b) => a + S.take.unit(b.type), 0) * K.boxK), src: { ...list[0].src, kind: 'safe' } }); p.boxes = list; this.safes.push(p); }
+    for (const type of ['atm', 'piano']) for (const [i, q] of (V.slots[type] || []).entries()) { if (q.solid) q.solid.on = false; this._add(type, q, { mesh: lootMesh(type, { skin: S.run.skin, seed: i }), src: V._src(type, q.x, q.z), ...(type === 'atm' && { base: Math.round(S.take.unit(type) * K.atmK) }) }); }
+    for (const q of V.safes || []) { const list = q.boxes.filter((b) => !b.done); if (!list.length) continue; if (q.solid) q.solid.on = false; const p = this._add('safe', q, { mesh: q.o, base: Math.round(list.reduce((a, b) => a + S.take.unit(b.type), 0) * K.boxK), src: { ...list[0].src, kind: 'safe' } }); p.boxes = list; this.safes.push(p); for (const b of q.boxes) { b.big = true; b.door.mesh.userData.par = new THREE.Object3D(); } } // 柜子自己在场景里，翻开房间时别顺着它往上找到整个场景
     S.refreshPaths(); this._target();
   }
   _add(type, q, o) { const p = this.S.heavy.add({ type, x: q.x, z: q.z, yaw: q.yaw, r: K[type], slots: LOOT[type].slots, ...o, onGrab: (e) => this._grab(e) }); p.home = true; return p; }
+  /** 柜门平时由实例化那一份画，柜子一动就只留柜子自己身上那扇 */
+  _door(m) { const l = []; m.traverse((o) => { if (o.visible) l.push(o); }); for (const o of l) o.visible = false; this.S.level.doorBatch.refresh(m); for (const o of l) o.visible = true; }
   /** 头一回推动 */
   _grab(p) {
-    if (!p.home) return; const S = this.S; p.home = false; this.n[p.type]++; for (const b of p.boxes || []) b.claim = 'jack'; S.refreshPaths(); S.audio.play('hammerup', { vol: 0.5 }); S.fx.emit('spark', _v.set(p.x, 0.3, p.z), 10, { speed: 2.5, up: 2 }); S.engine.shake(0.15);
+    if (!p.home) return; const S = this.S; p.home = false; this.n[p.type]++; for (const b of p.boxes || []) { b.claim = 'jack'; this._door(b.door.mesh); } S.refreshPaths(); S.audio.play('hammerup', { vol: 0.5 }); S.fx.emit('spark', _v.set(p.x, 0.3, p.z), 10, { speed: 2.5, up: 2 }); S.engine.shake(0.15);
     if (this.first) { this.first = false; S.floatP(p.type === 'atm' ? L('连机器一起搬', 'Taking the whole machine') : p.type === 'safe' ? L('整只推走，回去慢慢开', 'Whole thing. Open it at home.') : L('慢点，别碰坏琴键', 'Easy. Mind the keys.'), 'gold', 1.1); }
   }
   /** 保险柜：没开的时候“推”让位给“撬”，推走挂在抛键上；开过的是空壳，不推 */
   prompt(t) {
+    if (t.kind === 'letgo' && this.cart && this._tail()) { t.rd = 0; return; } // 推到车尾了：动作键让给“扑上车”，不是抱起来
     if (t.kind === 'heavy' && t.p.boxes && t.p.home) { t.rd = 0; return; }
     if (t.kind !== 'box' || !t.b.safe || t.rd !== 1) return; const p = this.safes.find((q) => q.home && q.boxes.includes(t.b)); if (p && !p.boxes.some((b) => b.done)) t.alt = p.alt ||= { key: 'throw', verb: L('整只推走', 'Take the whole safe'), touch: BTN.jack, ic: 'push', ready: () => p.home && !this.S.player.held && !p.boxes.some((b) => b.done || b.claim), done: () => this.S.heavy.grab(p) };
   }
 
   // ---------------------------------------------------------------- 镇店货上推车
   get cart() { const h = this.S.player.held; return h?.kind === 'cart' ? h : null; }
+  /** 铃响以后推到了车尾、够得着扑车 */
+  _tail() { const S = this.S, V = S.van.at, P = S.player.pos, dz = P.z - V.rear; return S.alarm && dz > -0.2 && Math.hypot(Math.max(0, Math.abs(P.x - V.x) - 0.9), Math.max(0, dz)) <= CHASE.leap.r; }
   /** 抱着镇店货、身边没别的事时，跟着人走的一个目标 */
   _target() {
     const S = this.S, P = S.player; S.interact.add({
-      get x() { return P.pos.x; }, get z() { return P.pos.z; }, y: 2.2, r: 9, pri: -2, kind: 'cartup', mode: 'tap', ic: 'push', touch: BTN.jackLoad, near: () => 3,
-      ready: (t) => { const h = P.held; if (h?.kind !== 'art' || h.item.type !== 'trophy' || h.lift || this.seatT > 0) return 0; t.verb = L('支开推车，搁上去', 'Unfold the cart'); t.sub = L('推着跑得快，跳不了窗', 'Faster, but no windows'); t.val = 0; t.quiet = S.t - this.tipT > 4; return 1; },
+      get x() { return P.pos.x; }, get z() { return P.pos.z; }, y: 2.2, r: 9, kind: 'cartup', mode: 'tap', ic: 'push', touch: BTN.jackLoad, near: () => SELF,
+      ready: (t) => { const h = P.held; if (h?.kind !== 'art' || h.item.type !== 'trophy' || h.lift || this.seatT > 0 || S.van.at.rear + HOME > P.pos.z) return 0; if ((this.yaw = this._open()) === null) { t.verb = L('这里转不开', 'No room here'); t.sub = L('找块宽点的地方支推车', 'Unfold the cart somewhere wider'); t.val = 0; t.quiet = true; return 2; } t.verb = L('支开推车，搁上去', 'Unfold the cart'); t.sub = L('推着跑得快，跳不了窗', 'Faster, but no windows'); t.val = 0; t.quiet = S.t - this.tipT > 4; return 1; },
       down: () => this._unfold(),
     });
   }
-  _unfold() { const S = this.S, P = S.player; this.seatT = K.seat; P.busy = this.busy = { lock: true, stay: true, action: 'grab' }; P.vx *= 0.3; P.vz *= 0.3; S.audio.play('flip'); }
+  /** 推车支在身前要一块空地：先看眼前，再往两边转。都没有 = null */
+  _open() { const S = this.S, P = S.player, x = P.pos.x, z = P.pos.z; for (const d of TURN) { const a = P.yaw + d; if (S.grid.los(x, z, x + Math.sin(a) * AHEAD, z + Math.cos(a) * AHEAD, 0.68)) return a; } return null; }
+  _unfold() { const S = this.S, P = S.player; this.seatT = K.seat; P.busy = this.busy = { lock: true, stay: true, yaw: this.yaw, action: 'grab' }; P.vx *= 0.3; P.vz *= 0.3; S.audio.play('flip'); }
   _seat() {
-    const S = this.S, P = S.player, h = P.held; if (P.busy === this.busy) P.busy = null; if (h?.kind !== 'art' || h.item.type !== 'trophy' || P.grab) return;
+    const S = this.S, P = S.player, h = P.held; if (P.busy === this.busy) P.busy = null; if (h?.kind !== 'art' || h.item.type !== 'trophy' || P.grab) return; P.yaw = this.yaw;
     S.heavy.seat({ item: h.item, mesh: h.mesh, v: K.v }); const q = P.held; q.drive = (dt, mx, mz) => S.heavy.drive(dt, mx, mz, false); /* 不能用体力冲 */ this.n.seats++; S.api.route?.wide?.(true); S.audio.play('land', { vol: 0.5 }); this.wide = true;
   }
   /** 推着镇店货被扑：正面撞开；别的方向货替你挡一下，一晚一次（和抱着时共用） */

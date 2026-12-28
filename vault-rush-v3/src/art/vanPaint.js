@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { Sheet, panel, rect2, lodKey } from './carkit.js';
 import { textTex, texMat, fitText } from './materials.js';
+import { FONT } from '../core/fonts.js';
+import { L } from '../i18n.js';
 import { makeRng } from '../core/util.js';
 
 /**
@@ -43,14 +45,14 @@ const scuff = (g, x, y, w, h, n, seed) => { const r = makeRng(seed); g.save(); g
 
 function drawAtlas(g, rank) {
   const P = PAINTS[rank], [edge, ink, rib, ribT] = SIGN[rank]; g.lineJoin = 'round';
-  // 招牌
-  g.save(); g.translate(512, 128); g.transform(1, 0, -0.12, 1, 0, 0); fitText(g, '金库快搬', 9, 10, 960, 224, { color: edge, stroke: edge, sw: 20, spacing: 14 }); fitText(g, '金库快搬', 0, 0, 960, 224, { color: ink, stroke: ink, sw: 5, spacing: 14 }); g.restore();
+  // 招牌：他们嘴硬说自己是搬家的，所以车上喷的是公司名，不是游戏名
+  const firm = L('快搬公司', 'QUICK MOVERS'), gap = L(14, 6), font = FONT.display; g.save(); g.translate(512, 128); g.transform(1, 0, -0.12, 1, 0, 0); fitText(g, firm, 9, 10, 960, 224, { color: edge, stroke: edge, sw: 20, spacing: gap, font }); fitText(g, firm, 0, 0, 960, 224, { color: ink, stroke: ink, sw: 5, spacing: gap, font }); g.restore();
   g.fillStyle = rib; g.beginPath(); g.moveTo(66, 266); g.lineTo(958, 266); g.lineTo(934, 300); g.lineTo(958, 334); g.lineTo(66, 334); g.lineTo(90, 300); g.closePath(); g.fill(); g.strokeStyle = rank === 4 ? '#1b1412' : '#ffc23d'; g.lineWidth = 3; g.beginPath(); g.moveTo(104, 275); g.lineTo(920, 275); g.moveTo(104, 325); g.lineTo(920, 325); g.stroke();
   fitText(g, ['专业搬运 · 随叫随到 · 不问来路', '超速搬运 · 弯道不减速', '改装猛兽 · 请勿跟车', '重甲押运 · 请勿靠近', '传说中的那一辆'][rank], 512, 302, 780, 38, { color: ribT, font: BODYF, weight: 700 });
   if (rank === 3) scuff(g, 0, 0, 1024, 352, 160, 3);
   // 尾门大字、车牌
-  const dc = ['#fff3d8', '#fff3d8', '#ffb01f', '#ffc21f', '#ffc647'][rank]; fitText(g, '快', 116, 472, 214, 204, { color: dc, stroke: dc, sw: 7 }); fitText(g, '搬', 348, 472, 214, 204, { color: dc, stroke: dc, sw: 4 });
-  { const [x, y, w, h] = box4('plate'), bk = rank === 4; g.fillStyle = bk ? '#1b1412' : '#ffc23d'; g.fillRect(x, y, w, h); g.strokeStyle = bk ? '#ffc647' : '#2a1d1a'; g.lineWidth = 8; g.beginPath(); g.roundRect(x + 13, y + 13, w - 26, h - 26, 20); g.stroke(); fitText(g, '快搬·888', x + w / 2, y + h / 2 + 4, w - 70, 108, { weight: 700, font: NUMF, color: bk ? '#ffc647' : '#2a1d1a' }); g.fillStyle = '#7b6a52'; for (const q of [38, w - 38]) { g.beginPath(); g.arc(x + q, y + 36, 8, 0, 7); g.fill(); } }
+  const dc = ['#fff3d8', '#fff3d8', '#ffb01f', '#ffc21f', '#ffc647'][rank]; fitText(g, L('快', 'QUICK'), 116, 472, 214, 204, { color: dc, stroke: dc, sw: L(7, 2), font }); fitText(g, L('搬', 'MOVERS'), 348, 472, 214, 204, { color: dc, stroke: dc, sw: L(4, 2), font });
+  { const [x, y, w, h] = box4('plate'), bk = rank === 4; g.fillStyle = bk ? '#1b1412' : '#ffc23d'; g.fillRect(x, y, w, h); g.strokeStyle = bk ? '#ffc647' : '#2a1d1a'; g.lineWidth = 8; g.beginPath(); g.roundRect(x + 13, y + 13, w - 26, h - 26, 20); g.stroke(); fitText(g, L('快搬·888', 'QM·888'), x + w / 2, y + h / 2 + 4, w - 70, 108, { weight: 700, font: NUMF, color: bk ? '#ffc647' : '#2a1d1a' }); g.fillStyle = '#7b6a52'; for (const q of [38, w - 38]) { g.beginPath(); g.arc(x + q, y + 36, 8, 0, 7); g.fill(); } }
   // 车顶大图：从车后往前看是正的
   { const [x, y, w, h] = box4('roof'), cx = x + w / 2, cy = y + h / 2;
     if (rank === 0) { circle(g, cx, cy, 150, P.red); circle(g, cx, cy, 128, P.cream); g.fillStyle = P.red; g.beginPath(); g.moveTo(cx - 18, cy - 96); g.lineTo(cx + 18, cy - 96); g.lineTo(cx + 18, cy - 62); g.quadraticCurveTo(cx + 40, cy - 42, cx + 40, cy - 14); g.lineTo(cx + 40, cy + 88); g.lineTo(cx - 40, cy + 88); g.lineTo(cx - 40, cy - 14); g.quadraticCurveTo(cx - 40, cy - 42, cx - 18, cy - 62); g.closePath(); g.fill(); fitText(g, '鲜', cx, cy + 38, 70, 62, { color: P.cream }); }

@@ -5,6 +5,7 @@ import { texMat, textTex, fitText } from './materials.js';
 import { cityTier } from './facade.js';
 import { buildingGeo, cityMat, CityKit, VARIANTS } from './buildings.js';
 import { makeRng } from '../core/util.js';
+import { L } from '../i18n.js';
 import { timeOf } from './times.js';
 import { skyDome } from './sky.js';
 
@@ -48,7 +49,7 @@ export function tree(seed = 0) {
   });
 }
 /** 立柱广告牌：画面朝 +Z，8×3.6m，底边离地 3.6m */
-export function billboard(text = '金库快搬') {
+export function billboard(text = L('快搬公司', 'QUICK MOVERS')) {
   const g = new THREE.Group(); g.add(cachedMesh('ct_bill', (k) => {
     for (const s of [1, -1]) { k.add(cyl(0.2, 0.2, 4.2, 9, 0), '#4a5a5c', 'satin', { x: 2.5 * s, y: 2.1, z: -0.1 }); k.add(box(0.55, 0.4, 0.55, 0.05), '#6a6460', 'matte', { x: 2.5 * s, y: 0.2, z: -0.1 }); } k.add(box(8.4, 4.0, 0.34, 0.06), RED, 'satin', { y: 5.4 }); k.add(box(8.16, 3.76, 0.06, 0), CREAM, 'satin', { y: 5.4, z: 0.16 }); k.add(box(8.6, 0.12, 0.8, 0.02), '#4a5a5c', 'satin', { y: 3.32, z: 0.4 });
     for (const x of [-2.6, 0, 2.6]) { k.add(tube([[x, 7.35, 0], [x, 7.75, 0.35], [x, 7.6, 0.85]], 0.045, 5, 5), '#4a5a5c', 'satin'); k.add(cyl(0.2, 0.09, 0.24, 8, 0), '#4a5a5c', 'satin', { x, y: 7.52, z: 0.9, rx: 0.5 }); k.add(sphere(0.14, 7, 5), '#ffd48a', 'glow', { x, y: 7.42, z: 0.86 }); } for (let i = 0; i < 5; i++) k.add(box(0.12, 3.6, 0.12, 0), '#4a5a5c', 'satin', { x: -3.4 + i * 1.7, y: 5.4, z: -0.22 });

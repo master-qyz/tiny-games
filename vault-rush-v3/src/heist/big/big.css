@@ -8,3 +8,4 @@
 @keyframes bell-shake { 0%, 100% { rotate: -9deg; } 50% { rotate: 9deg; } }
 @media (prefers-reduced-motion: reduce) { .hh-chip.bell[data-lv="2"] .bell-cut { animation: none; } }
 .hh-chip.eyes { gap: 6px; } .hh-chip.eyes i { display: block; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #2b1a18 0 28%, #ffb82e 32% 70%, #8a3606 74%); } .hh-chip.eyes i.x { background: #4a3a34; opacity: .7; } .hh-chip.eyes b { margin-left: 2px; }
+.hh:has(.ck-cue:not([hidden])) .hh-slot.mid:has(.eyes) { visibility: hidden; } /* 铃响那条大字也在这儿：先让大字 */

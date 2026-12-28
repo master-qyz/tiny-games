@@ -8,7 +8,7 @@ import { L } from '../../i18n.js';
 export const BG = '#1d3a48', INK = '#f3e3bd', GOLD = '#ffc24a', LABEL = { w: 336, h: 76, m: 3.4 }; // LABEL：图签多少像素、铺在盖板上多少米宽
 const PAD = 6, G = 60, DARK = '#12262f'; // PAD 图块之间空几个像素；G 一个符号多大
 /** 符号：格子名 → [图标 id, 主色, 次色] */
-const GLYPH = {
+export const GLYPH = {
   ...Object.fromEntries([...new Set(Object.values(ICON))].map((k) => [k, [k, k === 'crown' || k === 'relic' ? '#ffd25a' : INK, DARK]])),
   guard: ['rm_guard', '#ff8a6a', DARK], laser: ['rm_laser', '#ff8a6a', DARK], empty: ['rm_empty', '#9fc0c4', DARK], loupe: ['rm_loupe', '#8fe0d0', DARK], ear: ['rm_ear', INK, DARK],
   lock: ['lock', '#ffc24a', DARK], arrow: ['arrow', '#ffffff', DARK], clock: ['clock', '#fff3d8', '#b8402a'], zzz: ['rm_zzz', '#dff2ff', DARK], foot: ['rm_foot', '#ff5a3a', DARK],
@@ -59,12 +59,14 @@ function label(g, r) {
 /** 没有门板的内门洞里挡一道暗帘子，免得从隔壁屋斜着看进盖板底下 */
 function veil(g, w, h) { g.fillStyle = '#14272f'; g.fillRect(0, 0, w, h); g.fillStyle = '#1b3541'; for (let i = 0; i < 8; i++) g.fillRect((i * w) / 8 + 2, 0, w / 8 - 5, h); const q = g.createLinearGradient(0, h, 0, 0); q.addColorStop(0, 'rgba(0,0,0,.4)'); q.addColorStop(0.5, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); }
 
-/** 画整张图。返回 { cv, n, ppm, at(名) → [x, y, w, h] }；名字：房间对象本身、'label:房号'、符号名、'veil'。(0, 0) 那一角永远是透明的 */
+/** 排版，单位像素：底纹先放，图签、符号塞进剩下的空当；密度调到刚好放得下。→ { ppm 每米几个像素, at: Map(名 → [x, y, w, h]) }；名字：房间对象本身、'label:房号'、符号名、'veil' */
+export function pack(rooms, n) {
+  const small = [...rooms.map((r) => ['label:' + r.id, LABEL.w, LABEL.h]), ...[...Object.keys(GLYPH), 'veil'].map((k) => [k, G, G])], big = (m) => rooms.map((r) => [r, Math.round((r.x1 - r.x0) * m), Math.round((r.z1 - r.z0) * m)]);
+  for (let ppm = 72; ; ppm *= 0.98) for (const by of [(a, b) => b[2] - a[2] || b[1] - a[1], (a, b) => b[1] - a[1], (a, b) => b[1] * b[2] - a[1] * a[2]]) { const at = skyline([...big(ppm).sort(by), ...small], n, n); if (at) return { ppm, at }; }
+}
+/** 画整张图。返回 { cv, n, ppm, at(名) → [x, y, w, h] }。(0, 0) 那一角永远是透明的 */
 export function sheet(rooms, n) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d'), at = new Map(), names = Object.keys(GLYPH), per = Math.floor((n - PAD) / (G + PAD)), rows = Math.ceil((names.length + 1) / per), lp = Math.floor((n - PAD) / (LABEL.w + PAD)), lrows = Math.ceil(rooms.length / lp);
-  const y0 = n - rows * (G + PAD), y1 = y0 - lrows * (LABEL.h + PAD); names.forEach((k, i) => at.set(k, [PAD + (i % per) * (G + PAD), y0 + Math.floor(i / per) * (G + PAD), G, G])); at.set('veil', [PAD + (names.length % per) * (G + PAD), y0 + Math.floor(names.length / per) * (G + PAD), G, G]);
-  rooms.forEach((r, i) => at.set('label:' + r.id, [PAD + (i % lp) * (LABEL.w + PAD), y1 + Math.floor(i / lp) * (LABEL.h + PAD), LABEL.w, LABEL.h]));
-  let ppm = 72, pack = null; for (; !(pack = skyline(rooms.map((r) => [r, Math.round((r.x1 - r.x0) * ppm), Math.round((r.z1 - r.z0) * ppm)]).sort((a, b) => b[2] - a[2]), n, y1)); ppm *= 0.97); for (const [r, c] of pack) at.set(r, c);
+  const cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d'), { ppm, at } = pack(rooms, n), names = Object.keys(GLYPH);
   const cell = (k, f) => { const [x, y, w, h] = at.get(k); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); f(w, h); g.restore(); };
   for (const r of rooms) { cell(r, (w, h) => base(g, r, w, h, ppm)); cell('label:' + r.id, () => label(g, r)); } for (const k of names) cell(k, (w) => stamp(g, GLYPH[k][0], 4, 4, w - 8, GLYPH[k][1], GLYPH[k][2])); cell('veil', (w, h) => veil(g, w, h));
   return { cv, n, ppm, at: (k) => at.get(k) };

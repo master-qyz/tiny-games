@@ -10,7 +10,7 @@ const { open } = require('./save.cjs'), { MIN, USUAL, place, sized, lang } = req
 
 const MAC = process.platform === 'darwin', DECK = process.env.SteamDeck === '1', WAIT = 1500; // 关窗口时最多等页面存档多少毫秒
 const base = process.env.VR_DATA || (process.platform === 'linux' ? process.env.XDG_DATA_HOME || path.join(app.getPath('home'), '.local/share') : app.getPath('appData'));
-const DIR = path.join(base, 'VaultRush'), LOG = path.join(DIR, 'crash.log');
+const DIR = path.join(base, 'FlatBrokeBandits'), LOG = path.join(DIR, 'crash.log');
 app.setPath('userData', path.join(DIR, 'browser'));                 // Chromium 自己的缓存单独一个目录，和存档分开
 if (!app.requestSingleInstanceLock()) app.exit(0);                  // 开两份会互相盖存档：第二份直接退，让第一份跳到前面
 const saves = open(path.join(DIR, 'saves')), own = open(DIR);       // 存档；偏好 prefs.json 和窗口位置 window.json（跟着机器走，不上云）
@@ -63,7 +63,7 @@ const done = () => { if (bye) return; bye = true; remember(); win?.destroy(); ap
 
 function create() {
   const full = DECK || !sized(prefs.win), p = place(prefs.win, mem, areas()); mem.mode = sized(prefs.win) ? prefs.win : mem.mode || USUAL; goal = full ? 'full' : mem.mode;
-  win = new BrowserWindow({ x: p.x, y: p.y, width: p.width, height: p.height, minWidth: MIN.width, minHeight: MIN.height, useContentSize: true, fullscreen: full, show: false, backgroundColor: '#14504f', title: say('金库快搬', 'Vault Rush'), icon: path.join(__dirname, 'icon/icon.png'),
+  win = new BrowserWindow({ x: p.x, y: p.y, width: p.width, height: p.height, minWidth: MIN.width, minHeight: MIN.height, useContentSize: true, fullscreen: full, show: false, backgroundColor: '#14504f', title: say('撒币大盗', 'Flat Broke Bandits'), icon: path.join(__dirname, 'icon/icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } });
   const W = win.webContents;
   win.once('ready-to-show', () => { if (p.max && !full) win.maximize(); win.show(); win.focus(); });

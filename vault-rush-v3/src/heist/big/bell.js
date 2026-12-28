@@ -49,7 +49,7 @@ export default class BigBell extends BigJob {
     if ((this.phase !== 'out' && this.phase !== 'rest') || this.st !== 'set') return 0; const S = this.S, P = S.player, H = P.held, need = this._need(); t.val = 0; t.busy = t.auto = false; t.sub = ''; t.ic = 'bag';
     if (H?.kind === 'sack') { if (P.charge > 0 || H.lift) return 0; t.verb = L('塞一袋钱进去', 'Stuff the sack in'); t.touch = L('塞钱', 'Stuff'); if (need > 0) return 1; t.verb = L('塞满了', 'Stuffed full'); t.sub = L('把手空出来，抱起来就走', 'Free your hands, then lift it'); return 2; }
     if (H) { t.busy = true; t.verb = L('手里占着', 'Paws full'); t.sub = L('先把手空出来', 'Empty your hands first'); return 2; }
-    const n = Math.min(PACK, need, this._paper()), quiet = this.fill >= this.T.warn || this.rung; t.ic = 'gold'; t.mode = 'hold'; t.auto = true; t.verb = L('抱起铃铛', 'Lift the bell'); t.touch = L('抱起', 'Lift');
+    const n = Math.min(PACK, need, this._paper()), quiet = this.fill >= this.T.warn || this.rung; t.ic = 'gold'; t.mode = 'hold'; t.auto = true; t.verb = L('抱起铃铛', 'Lift the bell'); t.touch = L('抱起', 'Hug');
     if (n > 0) { t.mode = 'dual'; t.touch = L('塞/抱', 'Stuff'); t.tap = L(`塞 ${n} 捆钞票`, `Stuff ${n} bundles in`); return 1; }
     t.sub = this.rung ? '' : this.fill < this.T.loud ? L('舌头没堵住，一抱就响', 'Nothing in it. It rings the moment you lift it') : quiet ? L('堵住了，慢点走就不响', 'Muffled. Walk slow and it stays quiet') : L('没堵严，会叮当响', 'Half stuffed. It will jingle'); return 1;
   }
@@ -89,7 +89,7 @@ export default class BigBell extends BigJob {
     const S = this.S; if (this.tail() < DOCK) { this.home(); return; }
     S.audio.play('deny', { vol: 0.5 }); S.floatP(this.fill < 0.97 && (this._paper() || S.items.nearest(this.pos.x, this.pos.z, 4, (l) => l.type === 'coin')) ? L('先放下，再往里塞', 'Set it down first, then stuff it') : L('抱稳了，送上车', 'Hold tight. Get it to the van'), 'info', 0.9);
   }
-  keys() { return { action: this.tail() < DOCK ? [L('装上车', 'Load It'), 'tab_van'] : [L('抱稳', 'Hold on'), 'gold', true], throw: [L('放下', 'Set Down'), 'toss'] }; }
+  keys() { return { action: this.tail() < DOCK ? [L('装上车', 'Load It'), 'tab_van'] : [L('抱稳', 'Hold on'), 'gold', true], throw: [L('放下', 'Drop'), 'toss'] }; }
   hint() { return L('{throw} 轻轻放下', '{throw} Set it down'); }
   /** 离了手：放在身前的地上，铃口朝着镜头，看得见里头塞了什么 */
   lay(how) {
@@ -137,7 +137,7 @@ export default class BigBell extends BigJob {
     for (const e of this.stuffed) { if (!e.h || e.fly) continue; const s = e.it.type === 'cash' ? OUT[n++] : null; if (e.it.type === 'cash' && !s) continue; if (s) _a.set(s[0], s[1], s[2]); else _a.set(0, -0.27 + k++ * 0.1, 0.12); _a.applyMatrix4(_m).add(this.at); if (s) I.place(e.h, _a.x, _a.y - 0.05, _a.z, this.yaw + s[3], this.rx + 0.5, s[3] * 0.4, 1.15); else I.place(e.h, _a.x, _a.y - 0.18, _a.z, this.yaw + 0.4, this.rx + 0.6, 0.2, 0.95); }
   }
   _gauge() {
-    const c = this.chip, on = this.phase !== 'home' && this.phase !== 'wait' && this.phase !== 'open'; if (!c) return; if (c.hidden === on) c.hidden = !on; if (!on) return; const f = Math.round(this.fill * 50) / 50, T = this.T, lv = f >= T.warn ? 0 : f >= T.loud ? 1 : 2; if (this.gf === f && this.gl === lv) return; this.gf = f; if (this.gl !== lv) { this.gl = lv; c.dataset.lv = lv; }
+    const c = this.chip, on = this.phase !== 'home' && this.phase !== 'wait' && this.phase !== 'open' && !this.rung && !this.S.alarm; if (!c) return; /* 铃都响了，堵没堵住不要紧了 */ if (c.hidden === on) c.hidden = !on; if (!on) return; const f = Math.round(this.fill * 50) / 50, T = this.T, lv = f >= T.warn ? 0 : f >= T.loud ? 1 : 2; if (this.gf === f && this.gl === lv) return; this.gf = f; if (this.gl !== lv) { this.gl = lv; c.dataset.lv = lv; }
     this.pack.style.transform = `translateY(${((1 - f) * 25).toFixed(1)}px)`; this.txt.textContent = lv === 2 ? (f > 0 ? L('快空了', 'Nearly empty') : L('没堵住', 'Unstuffed')) : lv ? L(`在响 ${Math.round(f * 100)}%`, `Jingling ${Math.round(f * 100)}%`) : L(`堵住 ${Math.round(f * 100)}%`, `Muffled ${Math.round(f * 100)}%`);
   }
 

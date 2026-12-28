@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "金库快搬 第三版 — 修好老街，把金猫搬回家",
+  "description": "撒币大盗（Flat Broke Bandits）— 修好老街，把金猫搬回家",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

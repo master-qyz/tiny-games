@@ -39,14 +39,14 @@ const BANKS = [
     id: 'museum', kind: 'bank', chapter: 5, rank: 4, skin: 4, name: L('皇家博物馆', 'Royal Museum'), sub: L('巨像、名画与激光迷阵', 'Statues, paintings and a laser maze'),
     time: 104, stars: 3, features: ['camera', 'laser', 'patrol'], trophyMul: 2.2, wet: true,
     route: { key: 'harbor', time: 'rain', name: L('港口码头', 'The Docks'), length: 2400, finale: 'bridge' },
-    trophy: { name: L('猫神面具', 'Mask of the Cat God'), desc: L('眼睛会跟着你走。', 'Its eyes follow you.') },
+    trophy: { name: L('猫神面具', 'The Mask of the Cat God'), desc: L('眼睛会跟着你走。', 'Its eyes follow you.') },
     pal: { wall: '#3d6b4a', wall2: '#efe2c0', floor: '#d8c9a4', floor2: '#bda97f', trim: '#c9472f', light: '#fff0cc', bg: '#1f3b28' },
   },
   {
     id: 'reserve', kind: 'bank', chapter: 6, rank: 5, skin: 5, name: L('联邦黄金储备库', 'Federal Gold Reserve'), sub: L('一屋子金子，一屋子保安', 'All the gold. All the guards'),
     time: 108, stars: 4, features: ['camera', 'laser', 'patrol', 'gate'], trophyMul: 3,
     route: { key: 'canyon', time: 'sunset', name: L('跨海大桥', 'Sea Bridge'), length: 2800, finale: 'bridge' },
-    trophy: { name: L('世界第一金砖', "World's Biggest Brick"), desc: L('重得离谱，闪得离谱。', 'Absurdly heavy. Absurdly shiny.') },
+    trophy: { name: L('世界第一金砖', "The World's Biggest Brick"), desc: L('重得离谱，闪得离谱。', 'Absurdly heavy. Absurdly shiny.') },
     pal: { wall: '#e9e2d2', wall2: '#c8372a', floor: '#d6d0c0', floor2: '#a8322a', trim: '#ffc23d', light: '#fff6e0', bg: '#5c1713' },
   },
 ];

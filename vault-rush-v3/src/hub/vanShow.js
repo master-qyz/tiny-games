@@ -6,6 +6,7 @@ import { stageUp, vanRank, vanNote, VAN_IDS } from '../data/stages.js';
 import { GEAR } from '../data/gear.js';
 import { L as T } from '../i18n.js';
 import { gotLine, nextLine, rankBanner } from './showKit.js';
+import { ROOM } from './garageRoom.js';
 import { cachedMesh, cyl, ring, torus, extrude, starPts } from '../art/kit.js';
 import { toyMat } from '../art/materials.js';
 import { h, clamp, damp, smooth, wrapAngle } from '../core/util.js';
@@ -53,7 +54,7 @@ export class VanShow {
   }
   /** 刚买下 id 的第 lv 级（外形稍后由 sync 换上） */
   react(id, lv, n) { this.buys.push({ id, lv, n, big: stageUp(id, lv) }); }
-  /** 在单子上走到这一行：转盘转到那一面。lv 旧等级数，没买就看下一级会装在哪儿 */
+  /** 在单子上走到这一行：转盘转到那一面。lv 看第几级会装在哪儿 */
   peek(id, lv) { if (this.runs.length || this.prime || this.sweep || !LOOK[id]) return; this.shot = LOOK[id](Math.max(1, lv), this.van.rear); this.want = this.shot[0]; this.hold = 4; this.aim(false, 4); }
   start({ id, lv, big }) {
     const old = this.runs.find((r) => r.id === id), r = old || { id }; if (!old) this.runs.push(r);
@@ -138,11 +139,11 @@ export class VanShow {
   }
   /** 转盘角度 → 车的位置。车尾或车头扫向钱堆那边时，整车往左让一点 */
   pose() { const r = this.van?.root; if (!r) return; const y = CAM - this.theta; r.rotation.y = y; r.position.set(this.at.x - 0.5 * Math.abs(Math.sin(y)) ** 2 + 0.17, LIFT, this.at.z); this.disc.rotation.y = y; }
-  /** 要看的东西装进空白区；下面给铭牌留一条 */
+  /** 要看的东西装进空白区；下面给铭牌留一条。俯着看的时候不能一路退到天花板上面去（手机竖屏那条窄画面会），退到头就换广一点的镜头 */
   aim(now = false, rate = 0) {
     const g = this.g, r = g.rig.rect; if (!r) return; const wide = r.w > r.h * 1.35, ph = r.h < 330 ? 50 : 74, f = wide ? clamp(38 / r.h, 0.05, 0.2) : clamp(ph / r.h, 0, 0.3), S = this.shot, tall = this.van.tall || 0, [th, x, y, z, w, H, pitch] = S || [0, 0, 1.55 + tall * 0.25, 0, 6.5, 3.8 + tall * 0.7, 0.12], hh = H / (1 - f);
     if (S) this.world2(x, z, th); else _v.set(this.at.x + 0.1, 0, this.at.z);
-    g.rig.aim({ look: [_v.x, y + LIFT - hh * f * 0.5, _v.z], yaw: CAM, pitch, w, h: hh, near: 14, min: 3.4 }, now); if (rate) g.rig.rate = rate;
+    g.rig.aim({ look: [_v.x, y + LIFT - hh * f * 0.5, _v.z], yaw: CAM, pitch, w, h: hh, near: Math.min(14, (ROOM.h - .9 - y) / Math.max(.05, Math.sin(pitch))), min: 3.4 }, now); if (rate) g.rig.rate = rate;
     this.el.classList.toggle('tight', r.h < 330 || r.w < 330); const cx = wide ? r.x + 14 : r.x + r.w / 2, by = r.y + r.h - (r.h < 330 ? 9 : 18); this.el.style.translate = `calc(${cx}px - ${wide ? 0 : 50}%) calc(${by}px - 100%)`;
   }
   world2(x, z, th) { const y = CAM - th; _v.set(x, 0, z + (this.van.length - 5) / 2).applyAxisAngle(Y, y); _v.x += this.at.x - 0.5 * Math.sin(y) ** 2 + 0.17; _v.z += this.at.z; }

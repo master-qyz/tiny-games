@@ -22,7 +22,7 @@ const svg = (t, a = {}, ...k) => { const e = document.createElementNS(NS, t); fo
 const arc = (r, a0, a1) => { const p = (a) => `${(Math.sin(a) * r).toFixed(2)} ${(-Math.cos(a) * r).toFixed(2)}`; return `M${p(a0)}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${p(a1)}`; };
 
 /** 边缘指针让位时尝试的偏移 */
-const OX = [0, -34, 34, -68, 68, -102, 102, -140, 140, -190, 190, -250, 250, -320, 320], OY = [0, 40, -40, 80, 130];
+const OX = [0, -34, 34, -68, 68, -102, 102, -140, 140, -190, 190, -250, 250, -320, 320], OY = [0, 40, -40, 80, -80, 130, -134];
 /** 矩形 r=[x0,y0,x1,y1] 与 (x,y,w,h) 的重叠面积 */
 const over = (r, x, y, w, h) => Math.max(0, Math.min(r[2], x + w) - Math.max(r[0], x)) * Math.max(0, Math.min(r[3], y + h) - Math.max(r[1], y));
 
@@ -70,7 +70,7 @@ export class Hud {
     S.ui.hud.append(this.root);
     this._buildLock(); this._holdKey = null; this._keys();
   }
-  dispose() { clearTimeout(this._lt); this.S.engine.hold.vignette = 0; this.root.remove(); }
+  dispose() { clearTimeout(this._lt); this.S.ui.floatTop = 0; this.S.engine.hold.vignette = 0; this.root.remove(); }
   set(k, el, v) { if (this.c[k] === v) return false; this.c[k] = v; el.textContent = v; return true; }
   cls(k, el, name, on) { on = !!on; if (this.c[k] === on) return; this.c[k] = on; el.classList.toggle(name, on); }
   /** 横条长度：按 1/200 取整后才写样式 */
@@ -227,10 +227,11 @@ export class Hud {
     S.engine.project(_v.set(P.pos.x, 0, P.pos.z), S.camera, _p); const x = _p.x, y1 = _p.y; S.engine.project(_v.setY(top), S.camera, _p); const y0 = _p.y, w = 0.45 * (y1 - y0) * (1.8 / top); b[0] = x - w; b[1] = y0 - 2; b[2] = x + w; b[3] = y1 + 6;
     if ((this._mt -= dt) > 0) return; this._mt = 0.2; const L = (this.rects = []);
     const add = (el, m = 4, k = 1) => { if (el.hidden) return; const r = boxOf(el); if (r.width) L.push([r.left - m, r.top - m, r.right + m, r.bottom + m, k]); };
-    for (const el of [E.clock, E.radio, E.greed, E.left, E.right, E.pause, E.tut, E.card, E.stat, ...S.ui.toasts.children]) add(el);
+    for (const el of [E.clock, E.radio, E.greed, E.left, E.right, E.pause, E.stat, ...S.ui.toasts.children]) add(el);
+    add(E.tut, 4, 2.5); add(E.card, 4, 2.5); add(E.lock, 6, 3); // 要读的字、要盯着看的转盘：指示牌（连同它底下那行距离）宁可挪远也别压上去
     if (S.input.touch) for (const n in S.input.tb) if (!S.input.tb[n].classList.contains('off')) add(S.input.tb[n], 2, 3);
     if (S.input.touch && S.input.base) add(S.input.base, 10, 1.5);
-    this.ckB = boxOf(E.clock).bottom || 0; const n = S.ui.bannerEl; this.ban = 0; if (!n.hidden) { for (const c of n.children) if (!c.classList.contains('band')) add(c); this.ban = boxOf(n).bottom; }
+    this.ckB = S.ui.floatTop = boxOf(E.clock).bottom || 0; const n = S.ui.bannerEl; this.ban = 0; if (!n.hidden) { for (const c of n.children) if (!c.classList.contains('band')) add(c); this.ban = boxOf(n).bottom; }
   }
   // ---------- 开锁：保险柜转盘 ----------
   _buildLock() {
@@ -246,7 +247,7 @@ export class Hud {
   }
   lock(k, ok = false) {
     const el = this.e.lock, o = this.lk; if (!k) { if (ok) { this._done = true; const L = o.pins.lastChild; L?.classList.add('on'); this.kick(o.rp, 'ring'); this.kick(o.face, 'ok'); clearTimeout(this._lt); this._lt = setTimeout(() => { el.hidden = true; this._done = false; }, 205); } else el.hidden = true; return; }
-    if (el.hidden || this._done) { clearTimeout(this._lt); this._done = false; el.hidden = false; this.kick(o.face, 'dial'); o.pins.replaceChildren(...Array.from({ length: k.pins }, () => h('i'))); const tc = this.S.input.touch; o.key.hidden = tc; this.txt(o.tip, tc ? L('指针进绿区就点「撬」', 'Tap Pick when the needle hits green') : L('指针进绿区时按下', 'Press when the needle hits green')); this._kz = null; this._kp = k.pin; }
+    if (el.hidden || this._done) { clearTimeout(this._lt); this._done = false; el.hidden = false; this._mt = 0; this.kick(o.face, 'dial'); o.pins.replaceChildren(...Array.from({ length: k.pins }, () => h('i'))); const tc = this.S.input.touch; o.key.hidden = tc; this.txt(o.tip, tc ? L('指针进绿区就点「撬」', 'Tap Pick when the needle hits green') : L('指针进绿区时按下', 'Press when the needle hits green')); this._kz = null; this._kp = k.pin; }
     if (this._kp !== k.pin) { this._kp = k.pin; const p = o.pins.children[k.pin - 1]; if (p) { p.classList.add(k.core0 ? 'au' : 'on'); this.kick(p, 'star'); } el.dataset.r = k.core0 ? 'gold' : ''; this.kick(o.rp, 'ring'); }
     if (this._kz !== k.c) { this._kz = k.c; o.zone.setAttribute('d', arc(66, k.c - k.w / 2, k.c + k.w / 2)); o.core.setAttribute('d', arc(66, k.c - k.core / 2, k.c + k.core / 2)); [...o.pins.children].forEach((p, i) => { if (i < k.pin && !p.className) p.className = 'on'; }); }
     o.nd.style.transform = `rotate(${k.ang.toFixed(3)}rad)`;
@@ -323,9 +324,9 @@ export class Hud {
     el.className = 'hh-tut'; const N = step.total || 6;
     el.replaceChildren(h('div.no', h('b.num', String(step.n)), h('small.num', '/' + N)), h('div.tx', h('b', step.title), h('span', step.text), h('div.dots', Array.from({ length: N }, (_, i) => h('i' + (i < step.n - 1 ? '.on' : i === step.n - 1 ? '.now' : ''))))), h('i.ck', icon('check'))); el.hidden = false; this.kick(el, 'drop');
   }
-  /** 新搬法讲解卡 */
+  /** 新搬法讲解卡。给 null 就收走 */
   card(method, ms = 7000) {
-    const M = METHODS[method], el = this.e.card; if (!M) return; el.replaceChildren(h('div.no', icon(method)), h('div.tx', h('small', L('新手法', 'New move')), h('b', M.name), h('span', M.desc))); el.hidden = false; this.kick(el, S_W(this.S) ? 'drop' : 'slide'); this._cardT = ms / 1000;
+    const M = METHODS[method], el = this.e.card; if (!M) { if (!method) { el.hidden = true; this._cardT = 0; } return; } el.replaceChildren(h('div.no', icon(method)), h('div.tx', h('small', L('新手法', 'New move')), h('b', M.name), h('span', M.desc))); el.hidden = false; this.kick(el, S_W(this.S) ? 'drop' : 'slide'); this._cardT = ms / 1000;
   }
   tick(dt) { if (this._cardT > 0 && (this._cardT -= dt) <= 0) this.e.card.hidden = true; }
 }

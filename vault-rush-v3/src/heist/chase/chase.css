@@ -1,5 +1,6 @@
 /* 断路追逐的局内界面。由 stageHud.js 以文本形式引入。 */
 .hh.ck-in .hh-edge.van { display: none; } /* 人还在屋里时只认脚印：指车尾的箭头会把人往封死的门上带 */
+.hh-tut, .hh-card { transition: opacity .12s; } .hh.ck-lp .hh-tut, .hh.ck-lp .hh-card { opacity: 0; } /* 人已经扑上车了：教学卡让开，手机竖屏上“差一点！”正好压在它上面 */
 
 /* 铃响后几秒：同一块翻牌钟，换成“秒 + 十分位” */
 .ck-cl { display: none !important; } .hh-clock.ck-tm .ck-cl { display: block !important; color: #ffd9b8 !important; } .hh-clock.ck-tm .ck-cl ~ small { display: none; }
@@ -11,8 +12,8 @@
 .ck-shd[hidden] { display: none; } .hh .ck-shd .ic { width: 18px; height: 18px; color: #1f7a52; --i2: #c9f7da; } .ck-shd.used { color: #d8cfc4; background: linear-gradient(#6b625c, #4a423d); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 0 0 1.5px rgba(24, 10, 6, .5); } .hh .ck-shd.used .ic { color: #a59b90; --i2: #4a423d; }
 
 /* 一句话指路：压在底板上方。人是往画面上方跑的，字放上面会挡住要看的路 */
-.ck-cue { position: absolute; left: 50%; bottom: calc(112px + var(--sb)); translate: -50% 0; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 28px); padding: 7px 24px 10px 16px; border-radius: 6px; white-space: nowrap; color: #fff6e0; font: 400 34px/1.12 var(--display); letter-spacing: .03em; background: linear-gradient(#e2371b, #b3200c); box-shadow: inset 0 0 0 2px rgba(255, 246, 224, .9), inset 0 0 0 5px rgba(120, 18, 4, .55), 0 9px 20px rgba(24, 10, 6, .45); }
-.ck-cue[hidden] { display: none; } .hh .ck-cue .ic { flex: none; width: 33px; height: 33px; color: #ffd45e; --i2: #7a1405; } .ck-cue span { display: flex; flex-wrap: wrap; column-gap: .2em; } .ck-cue em { color: #ffe27a; }
+.ck-cue { position: absolute; left: 50%; bottom: calc(112px + var(--sb)); translate: -50% 0; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 28px); padding: 7px 24px 10px 16px; border-radius: 6px; white-space: nowrap; color: #fff6e0; font: 900 33px/1.16 var(--body); letter-spacing: .03em; background: linear-gradient(#e2371b, #b3200c); box-shadow: inset 0 0 0 2px rgba(255, 246, 224, .9), inset 0 0 0 5px rgba(120, 18, 4, .55), 0 9px 20px rgba(24, 10, 6, .45); }
+.ck-cue[hidden] { display: none; } :lang(en) .ck-cue { font-family: var(--display); font-weight: 400; } /* 中文不用招牌字：它的“窗”“封”笔画挤成一团，这句话只有三秒，扫一眼就得认出来 */ .hh .ck-cue .ic { flex: none; width: 33px; height: 33px; color: #ffd45e; --i2: #7a1405; } .ck-cue span { display: flex; flex-wrap: wrap; column-gap: .2em; } .ck-cue em { color: #ffe27a; }
 #ui:has(.ck-cue:not([hidden])) .toasts { translate: 0 -66px; } /* 普通提示让到大字条上面 */
 
 /* 守在必经之路上的保安，头顶的小牌；要扑了换成大叹号 */

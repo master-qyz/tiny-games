@@ -13,11 +13,15 @@ export class Plan {
     this.g = g; this.sections = plan.sections; this.total = plan.total; this.body = plan.body;
     this.items = []; this.i = 0; this.wait = []; this.pits = []; // pits：车流段落里临时封住的一小截 [从, 到]
     this._cross();
+    g.big?.place(this); // 大场面先占一段路
     for (const x of this.sections) x.make ? x.make(this, x) : this['make_' + x.type]?.(x);
-    this.items = this.items.filter((it) => it.kind !== 'crosser' || !this.pits.some((p) => Math.abs(p - it.s) < 34)).sort((a, b) => a.s - b.s); // 路口旁边就是封路、坡道的不放横穿车
+    g.beats.fill(this); // 空得太久的地方补一件
+    this.items = this.items.filter((it) => it.kind !== 'crosser' || !this._pitted(it.s, 34)).sort((a, b) => a.s - b.s); // 路口旁边就是封路、坡道的不放横穿车
   }
   at(s) { const S = this.sections; for (let i = 0; i < S.length; i++) if (s < S[i].s1) return S[i]; return S[S.length - 1]; }
   traffic(s) { if (s < 0 || s >= this.body - 60) return 0; const x = this.at(s); return x.traffic ?? TRAFFIC[x.type] ?? 0; }
+  /** s 离某一截封住的路不到 m 米（或者就在里面） */
+  _pitted(s, m) { for (let i = 0; i < this.pits.length; i += 2) if (s > this.pits[i] - m && s < this.pits[i + 1] + m) return true; return false; }
   blocked(s) { const x = s > 0 && this.at(s); if (x && (x.blocked ?? BLOCKED[x.type])) return true; for (let i = 0; i < this.pits.length; i += 2) if (s > this.pits[i] && s < this.pits[i + 1]) return true; return false; }
   police(s) { const x = this.at(clamp(s, 0, this.total)); return x.police ?? SECTION[x.type] ?? 0.5; }
 
@@ -132,13 +136,19 @@ export class Plan {
   }
   make_heli(x) { this.heliRange = [x.s0 + 10, x.s1 - 20]; this.pick('nitro', (x.s0 + x.s1) / 2, 0); }
   make_narrow(x) {
-    const { rng, track, vRef, heat } = this.g;
+    const { rng, track, vRef, heat, rookie } = this.g;
     this.warn(x.s0 + 20, L('窄道', 'Narrow road'), 'up', vRef * 1.8);
     let k = 0;
-    for (let s = x.s0 + vRef * 2; s < x.s1 - vRef; s += vRef * (1.9 - heat * 0.35)) { const w = track.half(s), sd = k & 1 ? 1 : -1; this.add('barrel', s, sd * (w - 0.9)); this.add('barrel', s + 1.3, sd * (w - 1.8)); if (heat > 0.3) this.add('crate', s - 1.6, sd * (w - 0.9)); k++; }
+    for (let s = x.s0 + vRef * 2; s < x.s1 - vRef; s += vRef * (1.9 - heat * 0.35)) { 
+      const w = track.half(s), sd = k & 1 ? 1 : -1, what = rookie ? 0 : k % 4; k++; // 左一堆右一堆，中间夹一辆横着的车、一条钉刺带，不是从头到尾一个样
+      if (what === 1) { this.pits.push(s - 10, s + 8); this.add('stay', s, sd * (w - 1.7), { t: rng.int(0, 5), yaw: sd * rng.range(0.35, 0.7), tag: 'jam' }); this.add('cone', s - 6, sd * (w - 1.2)); this.add('cone', s - 4.4, sd * (w - 2.4)); continue; }
+      if (what === 3) { this.add('spikes', s, sd * w * 0.62); this.warn(s, L('钉刺带', 'Spikes'), sd > 0 ? 'left' : 'right'); continue; }
+      this.add('barrel', s, sd * (w - 0.9)); this.add('barrel', s + 1.3, sd * (w - 1.8)); if (heat > 0.3) this.add('crate', s - 1.6, sd * (w - 0.9));
+    }
     this.pick('nitro', x.s1 - 12, rng.range(-0.4, 0.4) * track.half(x.s1));
   }
   make_rush(x) {
+    if (this.g.big?.x === x) return void this.pick('repair', x.s1 - this.g.vRef * 0.5, 0); // 这一段让给飞越封锁
     const { rng, heat, track, vRef } = this.g, len = x.s1 - x.s0;
     if (heat > 0.18) { const s = x.s0 + len * 0.5; this.pits.push(s - 16, s + 10); this.roadblock(s, rng.pick([-0.5, 0.5])); }
     else { const s = x.s0 + len * 0.45; this.pits.push(s - 12, s + 24); const sd = rng.chance(0.5) ? 1 : -1, w = track.half(s); this.warn(s, L('坡道 飞跃！', 'Ramp! Jump!'), sd > 0 ? 'right' : 'left'); this.add('ramp', s, sd * w * 0.42); this.line(s + 13, -sd * (w - 2.2), 4.4, 'barrier'); this.pick('nitro', s + 22 + vRef * 0.5, sd * w * 0.42); }
@@ -151,7 +161,7 @@ export class Plan {
     // 障碍进入视野就生成；横穿车交给车流去占路口；提示要等到合适的时机，先挪进等待区
     while (this.i < this.items.length && this.items[this.i].s < front) {
       const it = this.items[this.i++];
-      it.kind === 'warn' ? this.wait.push(it) : it.kind === 'crosser' ? g.traffic.reserve(it) : g.obs.spawn(it);
+      it.kind === 'warn' ? this.wait.push(it) : it.kind === 'crosser' ? g.traffic.reserve(it) : it.kind === 'stay' ? g.traffic.stage(it) : g.obs.spawn(it);
     }
     const W = this.wait;
     for (let i = W.length - 1; i >= 0; i--) {

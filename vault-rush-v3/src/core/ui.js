@@ -25,6 +25,7 @@ export class UI {
     root.append(this.hud, this.fx, this.screen, this.toasts, this.bannerEl, this.modals, this.wipeEl);
     this._p = {};
     this.stack = []; // 打开中的弹窗，最后一个在最上层
+    this.floatTop = 0; // 飘字升到最高也不许越过这条线（银行里是倒计时的下沿，由 hud.js 填，离场清零）
     this.wiping = false; focus.bind({ ui: this });
     addEventListener('keydown', (e) => this._key(e), true);
   }
@@ -55,7 +56,7 @@ export class UI {
     let k = 0;
     for (const r of R) if (Math.abs(r.x - x) < 90 && Math.abs(r.y - y) < 40) k++;
     R.push({ t: now, x, y });
-    y -= (k % 5) * 26 * size;
+    y -= (k % 5) * 26 * size; if (this.floatTop && y > 0) y = Math.max(y, this.floatTop + 46 * size); // 46：字的上半截加上往上飘的那一截（play.css 的 rise）
     const el = h('div.float.' + kind + (size >= 1.25 ? '.big' : ''), { style: { left: x + 'px', top: y + 'px', '--s': size, '--r': ((this._tilt = -(this._tilt || 1)) * 2.5) + 'deg' } }, text);
     this.fx.append(el);
     el.addEventListener('animationend', (e) => { if (e.target === el && !e.pseudoElement) el.remove(); });

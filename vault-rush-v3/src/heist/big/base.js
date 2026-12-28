@@ -57,8 +57,12 @@ export class BigJob extends CatGate {
     super.build(); if (!this.spot) return; const S = this.S; this.make(); S.scene.add(this.box); const q = this.spot, tip = this.door.tip.position; this.pos.set(q.x + q.dx * tip.z, tip.y, q.z + q.dz * tip.z); this.box.position.copy(this.pos); this.box.rotation.y = q.yaw; this.box.visible = false; S.warm.push(this.box); this.pose(); this.warmAt(this.box);
     if (S.areas?.under?.(q.fx + q.dx * 0.5, q.fz + q.dz * 0.5)) this._peek();
   }
-  /** 黑幕里那一帧先摆到人跟前：离得远的东西不投影，投影那一份着色器就编不到，等门开了才编会顿一下。开门时 pose() 摆回去 */
-  warmAt(o) { const s = this.S.grid.start; o.position.set(s.x, 0, s.z); }
+  /**
+   * 黑幕里那一帧先摆到人跟前：离得远的东西不投影，投影那一份着色器就编不到，等门开了才编会顿一下。开门时 pose() 摆回去。
+   * 投影材质一件一份：three 默认全场共用一份，带不带贴图看它前头画的是谁，次序一变又得另编
+   */
+  warmAt(o) { const s = this.S.grid.start; o.position.set(s.x, 0, s.z); o.traverse((m) => { if (m.isMesh && m.castShadow && !m.customDepthMaterial) (this.cast ||= []).push((m.customDepthMaterial = new THREE.MeshDepthMaterial())); }); }
+  dispose() { super.dispose(); this.cast?.forEach((m) => m.dispose()); }
   /** 门在盖着的房间里：盖板上也透出两只亮眼睛，离得多远都知道在哪 */
   _peek() { const q = this.spot; let e = null; this.door.root.traverse((o) => { if (o.name === 'catdoor:eye') e = o; }); const m = (this.peek = new THREE.Mesh(e.geometry, e.material)); m.name = 'catdoor:peek'; m.userData.solo = true; m.rotation.set(-Math.PI / 2, q.yaw, 0, 'YXZ'); m.position.set(q.fx + q.dx * 0.4, 2.1, q.fz + q.dz * 0.4 + CATDOOR.eye[1]); this.S.scene.add(m); }
   /** 开场那句话；指路借教学那根金箭头：教学没在教的时候，它指的就是这一件（画面边上那枚带米数的指针照着它画） */

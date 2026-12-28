@@ -1,6 +1,6 @@
 // 收获模型：普通玩家空着口袋，一单能搬走多少底价的货。按真实货架位置和路程一趟趟贪心，车位装不下就踢便宜的。
 // 用法：node tools/sim/haul.mjs            六家的装满率、货量、ECO.base 应该是多少
-//       node tools/sim/haul.mjs --write    把算出来的六行写回 src/data/tune/eco.js（地图、货量、底子、镇店货折价改了就跑一次）
+//       node tools/sim/haul.mjs --write    把算出来的六行写回 src/data/tune/eco.js（地图、货量、装备数值、镇店货折价改了就跑一次）
 //       --hands=24  有发牌的图取几副牌的平均
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -42,13 +42,13 @@ export async function units(place, hands = 24) {
 }
 
 // —— 2. 搬：每趟挑每秒最值的，时间用完为止
-const SLOT = (t) => (t === 'small' ? .5 : LOOT[t].slots), LOCK = [1.6, 1.45, 1.3, 1.15, 1];     // 撬一只箱子的快慢，跟着手套级数
+const SLOT = (t) => (t === 'small' ? .5 : LOOT[t].slots), lockT = (zone) => Math.max(1, 1.6 - (zone - 1) * 1.09);     // 撬一只箱子的快慢，跟着手套给的亮区宽度
 const eff = (id, key, lv) => GEAR[id].eff[key][lv];
 const REAL = [1, 1, 1, 1.05, .85, .95];                                             // 每家的实战系数（按 rank）：贪心模型不会绕路、躲机关、认错门，照旧机器人的搬空率校到这里
 const SKILL = .62, OVER = 22, TROPHY = .75;                                         // 普通人有效时间占几成；铃响后还装几秒；几成的夜晚拿得到镇店货
-/** list = 一副牌的货；g = 底子级数 { backpack:2, … }。返回 { value 底价, slots 收获几格, cap 车位, ratio } */
+/** list = 一副牌的货；g = 装备级数 { backpack:2, … }。返回 { value 底价, slots 收获几格, cap 车位, ratio } */
 export function haul(place, list, g) {
-  const p = placeOf(place), cap = eff('cargo', 'vanSlots', g.cargo), pack = eff('backpack', 'bagCap', g.backpack), arms = eff('exo', 'stackMax', g.exo), v = eff('shoes', 'moveSpeed', g.shoes) * 1.12, ls = eff('exo', 'loadSlow', g.exo), grab = eff('gloves', 'grabRate', g.gloves), stack = eff('gloves', 'stackRate', g.gloves), lock = LOCK[g.gloves];
+  const p = placeOf(place), cap = eff('cargo', 'vanSlots', g.cargo), pack = eff('backpack', 'bagCap', g.backpack), arms = eff('exo', 'stackMax', g.exo), v = eff('shoes', 'moveSpeed', g.shoes) * 1.12, ls = eff('exo', 'loadSlow', g.exo), grab = eff('gloves', 'grabRate', g.gloves), stack = eff('gloves', 'stackRate', g.gloves), lock = lockT(eff('gloves', 'lockZone', g.gloves));
   const slow = (kg) => 1 / (1 + kg * .0105 * ls), todo = list.filter((u) => u.type !== 'trophy').map((u) => ({ ...u, left: u.n })), got = [];
   const trip = (u) => { // 这一趟拿几件、花几秒
     const d = u.d ?? 18 + p.rank * 2, bag = (n, sec) => [n, 2 * d / v + n * sec + 1.5];
@@ -76,7 +76,7 @@ export function haul(place, list, g) {
 
 // —— 3. 换成 ECO.base
 const GAIN = 1.12, ROAD = .93;                                                      // 铃响后加价带来的平均抬升；路上掉的
-/** 一家六章的底价收入：那一章中段的底子 */
+/** 一家六章的底价收入：那一章中段的装备 */
 export async function baseRow(place, hands) { const U = await units(place, hands); return [1, 2, 3, 4, 5, 6].map((ch) => Math.round((U.reduce((a, u) => a + haul(place, u, fairGear(ch)).value, 0) / U.length) * GAIN * ROAD / 100) * 100); }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {

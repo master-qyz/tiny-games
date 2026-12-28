@@ -10,8 +10,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..'), APP = join(HERE, 'app'), GAME = join(APP, 'game'), OUT = join(HERE, 'out'), MAC = process.platform === 'darwin';
-const NAME = 'VaultRush', TITLE = 'Vault Rush', SHELL = ['main.cjs', 'preload.cjs', 'save.cjs', 'win.cjs'], TALK = new Set(['en-US.pak', 'zh-CN.pak']);
-const MAKER = 'Vault Rush'; // 发行人的名字，写在 exe 的属性里。上架前换成真的
+const NAME = 'FlatBrokeBandits', TITLE = 'Flat Broke Bandits', SHELL = ['main.cjs', 'preload.cjs', 'save.cjs', 'win.cjs'], TALK = new Set(['en-US.pak', 'zh-CN.pak']);
+const MAKER = 'Flat Broke Bandits'; // 发行人的名字，写在 exe 的属性里。上架前换成真的
 const json = (p) => JSON.parse(readFileSync(p, 'utf8'));
 
 /** 网页版的 index.html → 桌面版的：字体样式表换成包里的，去掉只有浏览器才用得到的几行。换不到就报错，免得打出一个连外网要字体的包 */
@@ -28,16 +28,16 @@ async function stage(keep) {
     const p = join(GAME, 'index.html'), html = dress(readFileSync(p, 'utf8')); writeFileSync(p, html); await (await import('./fonts.mjs')).build(html, join(GAME, 'fonts'));
   } else if (!existsSync(join(GAME, 'fonts/fonts.css'))) throw new Error('app/game 里还没有现成的，去掉 --keep 先打一次');
   for (const f of SHELL) cpSync(join(HERE, f), join(APP, f)); cpSync(join(HERE, 'icon'), join(APP, 'icon'), { recursive: true, filter: (f) => !/\.(ico|icns)$/.test(f) });
-  writeFileSync(join(APP, 'package.json'), JSON.stringify({ name: 'vault-rush', productName: TITLE, version: json(join(ROOT, 'package.json')).version, main: 'main.cjs' }, null, 2) + '\n');
+  writeFileSync(join(APP, 'package.json'), JSON.stringify({ name: 'flat-broke-bandits', productName: TITLE, version: json(join(ROOT, 'package.json')).version, main: 'main.cjs' }, null, 2) + '\n');
 }
 
 const size = (d) => readdirSync(d, { withFileTypes: true }).reduce((a, e) => { const p = join(d, e.name); return a + (e.isSymbolicLink() ? 0 : e.isDirectory() ? size(p) : statSync(p).size); }, 0), mb = (n) => Math.round(n / 1048576) + ' MB';
 /** 苹果版的签名：有开发者账号就设 VR_MAC_ID（证书名）和 APPLE_ID、APPLE_PASSWORD（App 专用密码）、APPLE_TEAM；没有就临时签一个，只能在自己机器上开 */
 const macSign = (E = process.env) => ({ osxSign: E.VR_MAC_ID ? { identity: E.VR_MAC_ID } : { identity: '-', identityValidation: false }, ...(E.VR_MAC_ID && E.APPLE_ID ? { osxNotarize: { appleId: E.APPLE_ID, appleIdPassword: E.APPLE_PASSWORD, teamId: E.APPLE_TEAM } } : {}) });
 const TARGETS = {
-  linux: { platform: 'linux', arch: 'x64', executableName: 'vaultrush' },
+  linux: { platform: 'linux', arch: 'x64', executableName: 'flatbrokebandits' },
   win: { platform: 'win32', arch: 'x64', icon: join(HERE, 'icon/icon.ico'), win32metadata: { CompanyName: MAKER, ProductName: TITLE, FileDescription: TITLE, InternalName: NAME, OriginalFilename: NAME + '.exe' } },
-  mac: { platform: 'darwin', arch: 'universal', icon: join(HERE, 'icon/icon.icns'), appBundleId: 'io.github.master-qyz.vault-rush', appCategoryType: 'public.app-category.action-games', extendInfo: { CFBundleLocalizations: ['zh-Hans', 'en'] } },
+  mac: { platform: 'darwin', arch: 'universal', icon: join(HERE, 'icon/icon.icns'), appBundleId: 'io.github.master-qyz.flat-broke-bandits', appCategoryType: 'public.app-category.action-games', extendInfo: { CFBundleLocalizations: ['zh-Hans', 'en'] } },
 };
 async function pack(id, zip) {
   const { packager } = await import('@electron/packager'), t0 = Date.now(), opt = { ...TARGETS[id], ...(id === 'mac' ? macSign() : {}) };

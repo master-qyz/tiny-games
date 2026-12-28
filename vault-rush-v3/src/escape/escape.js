@@ -5,7 +5,7 @@ import { clamp, damp, makeRng, money } from '../core/util.js';
 import { Mult } from '../core/mult.js';
 import { keyed } from '../core/keys.js';
 import { L, plural } from '../i18n.js';
-import { ESCAPE, ROAD, ROADLEN } from '../data/tune.js';
+import { ESCAPE, ROAD, ROADLEN, WIND } from '../data/tune.js';
 import { LOOT } from '../data/loot.js';
 import { grossOf } from '../game/settle.js';
 import { install } from './modlist.js';
@@ -35,6 +35,9 @@ import { Obstacles } from './obstacles.js';
 import { Traffic } from './traffic.js';
 import { Police } from './police.js';
 import { Heli } from './heli.js';
+import { Beats } from './beats.js';
+import { pickBig } from './bigs.js';
+import { windOf, CALM } from './wind.js';
 import { Crowd } from './crowd.js';
 import { Van } from './van.js';
 import { Cam } from './cam.js';
@@ -63,12 +66,13 @@ export class EscapeScene {
     this.rng = makeRng((run.seed ^ 0x5eed) >>> 0); this.rngLook = makeRng((run.seed ^ 0xd2e5) >>> 0); // 街景自己一串随机数：少摆几棵树，路障和警车一个都不变
     run.loadRatio ??= run.cargo.reduce((a, c) => a + (c.slots ?? LOOT[c.type].slots * (c.n || 1)), 0) / run.stats.vanSlots;
     this.scene = new THREE.Scene(); this.scene.add(this.camera);
-    // 难度热度 0~1.3：这一家有多难、惹了几颗星
-    this.heat = P.heat ?? clamp((run.rank * 0.62 + (run.stars - 1) * 0.72) / 5.2, 0, 1.3);
-    this.harsh = ESCAPE.hurt[run.rank] * (1 + Math.max(0, run.stars - run.stars0) * ESCAPE.star);
+    // 难度热度 0~1.3：这一家有多难、惹了几颗星、风声多大（这家搬过几次、车改得多猛）
+    const wind = (this.wind = run.wind = P.act || P.mini ? CALM : windOf(this.state.d, run.place.id, run));
+    this.heat = P.heat ?? clamp((run.rank * 0.62 + (run.stars - 1) * 0.72 + wind.k) / 5.2, 0, 1.3);
+    this.harsh = ESCAPE.hurt[run.rank] * (1 + Math.max(0, run.stars - run.stars0) * ESCAPE.star + wind.lv * WIND.hurt);
     this.t = 0; this.over = null; this.loseKind = null; this.extraCops = 0; this.slowT = 0; this.slowK = 1; this.pressure = 0;
-    // 第 1 关放宽受伤；从没成功撤离过的玩家再加一层保护（受伤减半、只有一辆警车能贴身、教学播完才开始侧撞）
-    this.rookie = run.rank === 0 && !this.state.d.stat.wins; this.ease = this.rookie ? 0.5 : run.rank === 0 ? 0.66 : 1; this.idle = 0;
+    // 从没成功撤离过的人有一层保护：受伤减半、只有一辆警车能贴身、教学播完才开始侧撞。第二单起一视同仁
+    this.rookie = run.rank === 0 && !this.state.d.stat.wins; this.ease = this.rookie ? ESCAPE.ease : 1; this.idle = 0;
     this.scrape = this.scrT = this.scufT = 0; this.sir = 0; this.kick = { s: 0, x: 0, y: 0, r: 0, vs: 0, vx: 0, vy: 0, vr: 0 }; this.lastSlow = -9; this.rams = 0; this.heliDone = this.rained = false;
     this.throwCd = 0; this.throwMax = 3; this.sprint = false; this.noSpawn = true; this.noWalls = false; this.guard = false; this.launchK = null; this.camFloor = 0;
     this.finished = false; this.inTunnel = false; this.tunnelK = 0;
@@ -87,7 +91,7 @@ export class EscapeScene {
     this.base = { sun: this.light.light.intensity, hemi: this.light.hemi.intensity, env: pal.env };
 
     // —— 路与街景
-    const plan = planSections(this.route, P.act === 3 || P.mini === 'mini1' ? 1 : run.chainN > 1 ? ROADLEN.chain : ROADLEN.trim); plan.sections = this.mods.fold('plan', plan.sections);
+    const plan = planSections(this.route, P.act === 3 || P.mini === 'mini1' ? 1 : run.chainN > 1 ? ROADLEN.chain : ESCAPE.trim); plan.sections = this.mods.fold('plan', plan.sections);
     this.track = new Track(R, plan, this.rng);
     const st = run.stats; this.vRef = R.speed * (1 + (st.topSpeed - 1) * 0.62) * (1 - st.loadPenalty * Math.min(1, run.loadRatio)) * 0.95;
     this.introT = INTRO; this.dyn = new Dyn(this.scene, this.track);
@@ -96,7 +100,8 @@ export class EscapeScene {
     this.solid = new Solids(this); this.van = new Van(this); this.solid.add(this.van);
     this.police = new Police(this);
     this.obs = new Obstacles(this);
-    this.plan = new Plan(this, plan);
+    this.big = pickBig(this); this.beats = new Beats(this); this.plan = new Plan(this, plan);
+    this.police.warm(this.rookie ? 6 : Math.min(9, 5 + (this.big?.id === 'leap' ? 4 : 1)));
     this.traffic = new Traffic(this);
     this.fin = makeFinale(this);
     this.heli = new Heli(this);
@@ -200,7 +205,7 @@ export class EscapeScene {
     this.throwCd = Math.max(0, this.throwCd - dt);
     this.plan.update();
     this._helicopter(dt);
-    this.obs.update(dt); this.traffic.update(dt); this.police.update(dt); this.mods.call('update', dt, raw); this.bodies.update(dt); this.fin.update(dt); this.crowd.update(dt);
+    if (this.wind.lv && !this.told && this.t > 1.9) { this.told = true; this.hud.gust(this.wind); } this.beats.update(dt); this.big?.update(dt); this.obs.update(dt); this.traffic.update(dt); this.police.update(dt); this.mods.call('update', dt, raw); this.bodies.update(dt); this.fin.update(dt); this.crowd.update(dt);
     // 大家都动完了：把压在一起的分开、结算撞击，再照最终位置画出来
     this.solid.resolve(dt); van.pose(dt); this.obs.draw(); this.traffic.draw(); this.police.draw(dt);
     // 压迫感：贴身警车数量与距离，驱动镜头、音乐
@@ -266,7 +271,7 @@ export class EscapeScene {
   // ---------- 事件 ----------
   /** 屏幕上方预警。dir: left|right|up */
   warn(text, dir = 'up', secs = 2) { if (this.over) return; this.hud.warn(text, dir, secs); this.audio.play('tick', { vol: 0.7, rate: 1.2 }); }
-  ramWarn(side) { this.hud.ram(side); this.rams = (this.rams || 0) + 1; if (this.rams === 1) this._tip([side > 0 ? L('警车要撞过来了！往右打方向撞回去', 'Cop on the right! Steer into it') : L('警车要撞过来了！往左打方向撞回去', 'Cop on the left! Steer into it')], 2.6); }
+  ramWarn(side) { this.hud.ram(side); this.beats.mark('ram'); this.rams = (this.rams || 0) + 1; if (this.rams === 1) this._tip([side > 0 ? L('警车要撞过来了！往右打方向撞回去', 'Cop on the right! Steer into it') : L('警车要撞过来了！往左打方向撞回去', 'Cop on the left! Steer into it')], 2.6); }
   /** 受伤与掉货倍率。保护只给在开车的人：几秒不碰操作就按原伤害算 */
   get hurtK() { return this.run.stats.hitMult * (this.idle > 4 ? 1 : this.ease); }
   /** 这一下最后扣多少车况：倍率、插件都过一遍。what 见 mods.js 的 hurt */
@@ -478,6 +483,6 @@ export class EscapeScene {
     this._det(false); this.finished = true; this.mods?.dispose(); this.hud?.dispose(); this.audio.stopLoops?.(); this.game.timeScale = 1;
     if (this.scene) { this.scene.remove(this.camera); for (const c of [...this.camera.children]) { this.camera.remove(c); disposeTree(c); } this.scene.traverse((o) => o.shadow?.dispose()); disposeTree(this.scene); } // 灯光的阴影贴图不归 disposeTree 管
     this.mirror?.dispose(); this.mirror = null; this.rf?.dispose(); this.rf = null;
-    this.hud = this.road = this.props = this.dyn = this.bodies = this.solid = this.bits = this.fx = this.police = this.traffic = this.obs = this.heli = this.crowd = this.fin = this.backdrop = this.amb = this.surf = this.light = this.dresser = this.cam = null; this._ft = null; this.orbit = null; this._mus = undefined;
+    this.hud = this.road = this.props = this.dyn = this.bodies = this.solid = this.bits = this.fx = this.police = this.traffic = this.obs = this.beats = this.big = this.heli = this.crowd = this.fin = this.backdrop = this.amb = this.surf = this.light = this.dresser = this.cam = null; this._ft = null; this.orbit = null; this._mus = undefined;
   }
 }

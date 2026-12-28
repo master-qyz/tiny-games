@@ -13,7 +13,9 @@ globalThis.__bots.register('mansion', {
   },
   tasks(S, mem, body) {
     const o = cfg(body), H = S.api.host, P = S.player, out = [], V = S.grid.van; mem.slips ??= 0; mem.want ??= 0;
-    const load = P.bag.length || P.held; const crate = H.st === 'gone' && plug(S).doll.p; if (crate && !crate.loaded && !P.held) return [{ id: 'regrab', score: 1e6, at: { x: crate.x, z: crate.z }, r: 1.6, do: 'tap', sec: 2, until: () => !!P.held }];
+    const load = P.bag.length || P.held; const crate = H.st === 'gone' && plug(S).doll.p; if (crate && !crate.loaded && !P.held) { // 被扑一下柜子会自己滚出去三四米：滚着的时候跟着跑，停稳了再去接。名字里带位置，滚到新地方算新的一件事
+      const still = Math.hypot(crate.vx || 0, crate.vz || 0) < 0.05, id = `${still ? 'regrab' : 'follow'}@${Math.round(crate.x * 2)},${Math.round(crate.z * 2)}`; return [{ id, score: 1e6, at: { x: crate.x, z: crate.z }, r: still ? 1.5 : 1.7, do: still ? 'tap' : 'stand', sec: still ? 2 : 0.1, until: () => !!P.held || (!still && Math.hypot(crate.vx || 0, crate.vz || 0) < 0.05) }];
+    }
     if (H.st === 'gone' && P.held) return [{ id: 'cart', score: 1e6, at: { x: V.x, z: V.rear + 0.9 }, r: 0.8, wide: 0.82, do: 'stand', sec: 6, limit: 90, until: () => !P.held }];
     const left = H.layer < Math.min(5, o.layers) && H.asleep() && !(H.st === 'gone');
     if (left) {

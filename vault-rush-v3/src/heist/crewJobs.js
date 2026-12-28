@@ -27,8 +27,9 @@ export function pick(C, w) {
   const can = (type) => { let n = seen.get(type); if (n === undefined) { n = spare(w, type); if (n > 0 && !room(C, w, type)) { n = 0; w.full = true; } seen.set(type, n); } return n; };
   const consider = (x, z, pen, o) => { if ((F && Math.hypot(x - F.x, z - F.z) > MATE.focus.r) || !C.open(x, z)) return; if (C.late?.(x, z)) pen += MATE.late; const d = S.grid.dist(f, x, z) * 0.6 + Math.hypot(x - w.x, z - w.z) * 0.4 + pen; if (d < bd) { bd = d; b = o; } }; // 走不通的地方距离是无穷大，自然轮不到
   const shelf = (type) => { for (const s of V.shelves) if (s.type === type && s.n - (s.res || 0) > 0 && cur?.sh !== s && can(type) > 0) consider(s.x, s.z, 0, { type: 'shelf', s, x: s.x, z: s.z, yaw: s.all ? Math.PI : s.yaw }); };
-  if (w.id !== 'bear' || F) shelf('cash'); if (w.id === 'bear' || F) shelf('gold');
-  if (w.id === 'raccoon') for (const x of V.boxes) if (!x.done && !x.claim && cur?.b !== x && S.crack.lock?.b !== x && can('bond') > 0) consider(x.x, x.z, 0, { type: 'box', x: x.x + Math.sin(x.yaw) * 0.45, z: x.z + Math.cos(x.yaw) * 0.45, box: x, yaw: x.yaw });
+  if (w.id === 'rabbit' || F) shelf('cash'); if (w.id === 'bear' || F) shelf('gold');
+  // x.big：带了地牛，这只小保险柜能整只推走，留到没别的箱子了再撬
+  if (w.id === 'raccoon') for (const x of V.boxes) if (!x.done && !x.claim && cur?.b !== x && S.crack.lock?.b !== x && can('bond') > 0) consider(x.x, x.z, x.big ? 99 : 0, { type: 'box', x: x.x + Math.sin(x.yaw) * 0.45, z: x.z + Math.cos(x.yaw) * 0.45, box: x, yaw: x.yaw });
   for (const l of S.items.loose) { // 地上的：兔子只捡钞票，棕熊什么都捡，浣熊只在搬一片时捡
     if (!l.rest || l.claim || l.gone || l.item?.type !== l.type || Math.hypot(l.x - me.x, l.z - me.z) < (F ? 0.9 : 1.6)) continue; if (w.id === 'raccoon' && !F) continue;
     if (can(l.type) > 0) consider(l.x, l.z, l.type === 'coin' ? 6 : LOOT[l.type].carry === 'bag' ? 3 : 0, { type: 'loose', l, x: l.x, z: l.z });

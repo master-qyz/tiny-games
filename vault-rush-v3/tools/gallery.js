@@ -65,7 +65,7 @@ const SETS = {
   road: () => [['barricade', Vh.createBarricade(), 3.6], ['spike', Vh.spikeStrip(3), 3.4], ['ramp', Vh.ramp(), 5], ['cone', Vh.cone(), 1.2], ['barrel', Vh.barrel(), 1.4], ['roadSign', Vh.roadSign('港口 2km'), 3]],
   heli: () => { const h = Vh.createHeli(); h.position.y = 3; const g = new THREE.Group(); g.add(h); reg((dt) => h.animate(dt, {})); return [['heli', g, 9]]; },
   train: () => { const t = Vh.createTrain(2); t.rotation.y = 0.9; return [['train', t, 20]]; },
-  street: () => [['lamp', City.streetLamp(), 3], ['tree0', City.tree(0), 3], ['tree1', City.tree(1), 3], ['tree2', City.tree(2), 3], ['billboard', City.billboard('金库快搬'), 8], ['container', City.container(1), 7], ['crane', City.crane(), 12]],
+  street: () => [['lamp', City.streetLamp(), 3], ['tree0', City.tree(0), 3], ['tree1', City.tree(1), 3], ['tree2', City.tree(2), 3], ['billboard', City.billboard(), 8], ['container', City.container(1), 7], ['crane', City.crane(), 12]],
 };
 for (const k of ['suburb', 'downtown', 'market', 'highway', 'harbor', 'canyon']) SETS['city_' + k] = () => { const th = { key: k, time: { suburb: 'dusk', downtown: 'sunset', market: 'night', highway: 'dawn', harbor: 'rain', canyon: 'sunset' }[k] }; return Array.from({ length: 7 }, (_, i) => ['b' + i, City.buildingMesh(i, th), 11]); };
 for (const t of ['dusk', 'sunset', 'night', 'dawn', 'rain']) SETS['sky_' + t] = () => [['tree', City.tree(0), 6], ['lamp', City.streetLamp(), 4], ['tree', City.tree(2), 6], ['tree', City.tree(1), 6]];

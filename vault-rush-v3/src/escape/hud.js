@@ -18,6 +18,7 @@ const STILL = !!matchMedia?.('(prefers-reduced-motion: reduce)').matches, POP = 
 const FX = {
   pop: [[{ scale: 0.5, opacity: 0 }, { scale: 1, opacity: 1 }], 260, POP], sign: [[{ scale: 1 }, { scale: 1.2 }, { scale: 1 }], 260, 'ease-in-out', 3],
   call: [[{ scale: 1.9, rotate: '6deg', opacity: 0 }, { scale: 0.96, rotate: '-1deg', opacity: 1, offset: 0.6 }, { scale: 1, rotate: '0deg' }], 340], combo: [[{ scale: 1.8, rotate: '-7deg', opacity: 0 }, { scale: 1, rotate: '-2deg', opacity: 1 }], 260, POP],
+  gust: [[{ scale: 1 }, { scale: 1.34 }, { scale: 1 }], 380, 'ease-in-out', 3],
   hit: [[{ scale: 1.26, translate: '5px 0', color: '#ff6a4a' }, { scale: 1.2, translate: '-5px 0', offset: 0.25 }, { scale: 1.1, translate: '4px 0', color: '#ff6a4a', offset: 0.55 }, { scale: 1, translate: '0 0' }], 440],
   ram: [[{ opacity: 1 }, { opacity: 0.25, offset: 0.16 }, { opacity: 1, offset: 0.3 }, { opacity: 0.25, offset: 0.46 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], 800, 'linear'], ramL: [[{ translate: '-34px 0' }, { translate: '26px 0' }], 270, 'ease-out', 3], ramR: [[{ translate: '34px 0' }, { translate: '-26px 0' }], 270, 'ease-out', 3],
   vig: [[{ opacity: 0.75 }, { opacity: 0 }], 380], vigB: [[{ opacity: 1 }, { opacity: 0 }], 760], knock: [[{ translate: '0 0' }, { translate: '-6px 3px' }, { translate: '5px -2px' }, { translate: '-3px 1px' }, { translate: '0 0' }], 300, 'linear'],
@@ -36,7 +37,7 @@ export class Hud {
         h('div.eh-mid',
           h('div.eh-prog', (this.track = h('div.eh-track', h('div.eh-fw', (this.fill = h('i.f'))), this._ticks())), (this.pin = h('div.eh-pin', h('span', icon('tab_van')))), raw(HOUSE, 'home')),
           h('div.eh-dist', (this.distL = h('span', L('距安全屋 ', 'Safehouse '))), (this.dist = h('b.num')))),
-        h('div.eh-right', (this.stars = h('div.eh-stars', { role: 'img', 'aria-label': L(`通缉 ${run.stars} 星`, `Wanted level ${run.stars}`) }, Array.from({ length: 5 }, (_, i) => icon('star', i < run.stars ? 'on' : 'off')))),
+        h('div.eh-right', h('div.eh-want', (this.stars = h('div.eh-stars', { role: 'img', 'aria-label': L(`通缉 ${run.stars} 星`, `Wanted level ${run.stars}`) }, Array.from({ length: 5 }, (_, i) => icon('star', i < run.stars ? 'on' : 'off')))), (this.wind = this._wind(g.wind))),
           h('button.eh-pause', { 'aria-label': L('暂停', 'Pause'), onclick: () => g.game.pause(true) }, icon('pause')))),
       (this.mirror = h('div.eh-mirror', { 'aria-hidden': 'true' }, h('i.gl'))),
       h('div.eh-stack',
@@ -54,6 +55,8 @@ export class Hud {
     this.hpGhost = 1; this.cashV = 0; this.edge = 0; this.tick = 0;
   }
   _ticks() { const P = this.g.plan; return P.sections.slice(1).map((s) => h('i.t' + (s.type === 'finale' ? '.end' : ''), { style: { left: (s.s0 / P.total) * 100 + '%' } })); }
+  /** 风声：星星底下一行小字加五格，搬得越勤亮得越多；没有风声就不画 */
+  _wind(w) { return w?.lv ? h('div.eh-wind', { role: 'img', 'aria-label': L(`风声 ${w.lv} 级，${w.name}`, `Heat ${w.lv}, ${w.name}`) }, icon('siren'), h('b', L('风声', 'Heat')), h('span.pips', Array.from({ length: w.max }, (_, i) => h('i' + (i < w.lv ? '.on' : ''))))) : null; }
   /** 右下角键位旁边的字，由 E.relabel() 送来；没有道具键就收起那一行。触屏按钮上的“字\n角标”在这里写成一行 */
   labels(act, tool) { const say = (el, t) => { this.show(el, !!t); if (t) this.text(el.lastChild, t.replace('\n', ' ')); }; say(this.kC, act); say(this.kO, tool); }
   /** 只在内容变化时写 DOM */
@@ -65,7 +68,9 @@ export class Hud {
 
   warn(text, dir, secs) { this.warnTime = secs; this.text(this.warnT, text); this.set(this.warnA, 'd', dir, (v) => { this.warnA.className = 'ic d-' + v; }); this.show(this.warnEl, true); play(this.warnEl, 'pop'); play(this.warnA.parentNode, 'sign'); }
   /** 重大事件：红飘带，压在画面上缘，不挡路 */
-  call(title, sub) { this.callTime = 1.9; this.text(this.callT, title); this.text(this.callS, sub); this.show(this.callEl, true); play(this.callEl, 'call'); }
+  call(title, sub, long = false) { this.callTime = 1.9; this.cls(this.callEl, 'long', long); this.text(this.callT, title); this.text(this.callS, sub); this.show(this.callEl, true); play(this.callEl, 'call'); }
+  /** 开出去几秒以后说清楚这一趟为什么更难：红飘带加上星星底下那一行亮一下 */
+  gust(w) { this.call(L(`风声 ${w.lv} 级 · ${w.name}`, `Heat ${w.lv} · ${w.name}`), w.why[0] ? L(`${w.why[0].text}，${w.tip}`, `${w.why[0].text}. ${w.tip}`) : w.tip, true); this.callTime = 2.8; if (this.wind) play(this.wind, 'gust'); }
   /** 警车准备侧撞：对应屏幕边缘闪红，箭头往里推 */
   ram(side) { const el = side > 0 ? this.edgeR : this.edgeL; play(el, 'ram'); play(el.firstChild, side > 0 ? 'ramR' : 'ramL'); }
   hurt(big) { play(this.vig, big ? 'vigB' : 'vig'); play(this.dash.el, 'knock'); this.g.engine.pulse('vignette', big ? 0.85 : 0.4); this.g.engine.pulse('chroma', big ? 1 : 0.5); }

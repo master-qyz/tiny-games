@@ -12,14 +12,17 @@ import { BIGJOBS } from '../data/bigjobs.js';
 import { BOUNTIES } from '../data/deals.js';
 import { lampOk } from '../data/lamps.js';
 import { ready } from '../data/ready.js';
-import { CHAIN, FINALE, LAMP, LOSS } from '../data/tune.js';
+import { ART, CHAIN, ECO, FINALE, LAMP, LOSS, SHOPUP, TAL } from '../data/tune.js';
 import { createRun } from './run.js';
-import { landed, sets } from './progress.js';
+import { cheapSite, newly } from './eco.js';
+import { addXp, gain } from './level.js';
+import { landed, sets, shopLv } from './progress.js';
 import { closeNight } from './relics.js';
-import { afterNight } from './story.js';
+import { afterNight, blocked } from './story.js';
 import { onBankJob, onSet, onSpecialEnd } from './special.js';
 import { finish } from './night.js';
 import { count } from './skills.js';
+import { decor } from './stats.js';
 import { done as chainDone } from './chain.js';
 import { canWrite, writeWar } from './war.js';
 
@@ -37,20 +40,34 @@ export const isEmpty = (run) => !goods(run).length && !run.bigHome && run.relic?
 const won = (run) => !run.quit && !run.busted && (run.plan.mini === 'mini2' || run.plan.mini === 'mini3' ? run.miniOk ?? run.how === 'door' : run.escaped);
 const kindOf = (run) => { const p = run.plan; return p.big ? 'big' : p.mini ? 'mini' : p.lamp ? 'lamp' : p.act ? 'finale' : run.chainN ? 'chain' : run.place.kind; };
 
+/** 店、技能、摆设、通缉星让这一单多卖的钱，一样一行：[{ id, label, v }]。net 到手的货款，stars 失手了就没有 */
+function perks(d, run, net, ok) {
+  const st = run.stats, all = goods(run), sum = all.reduce((a, c) => a + c.value, 0), art = sum ? all.reduce((a, c) => a + (ART.includes(c.type) ? c.value : 0), 0) / sum : 0, u = shopLv(d, 'grocer'), t = d.tal.apprais || 0, n = decor(d), row = (id, k, label) => ({ id, label, v: Math.round(net * k) });
+  return [
+    row('star', ok ? run.stars * st.starPay : 0, L(`通缉加成 ${run.stars} 星`, `Wanted bonus, ${run.stars} star${run.stars === 1 ? '' : 's'}`)), row('wind', ok ? run.wind?.pay || 0 : 0, L(`风声加成 ${run.wind?.lv} 级`, `Heat bonus, level ${run.wind?.lv}`)), row('grocer', SHOPUP.grocer.sell[u] || 0, L('杂货铺卖得更贵', 'Odds & Ends pays better')), row('gallery', art * st.art, L('画廊识货', 'The gallery knows art')),
+    row('apprais', t * TAL.apprais.sell, L('火眼金睛', 'Keen Eye')), row('plaza', n * ECO.site, L(`老街 ${n} 样摆设`, `${n} street decoration${n === 1 ? '' : 's'}`)),
+  ].filter((x) => x.v > 0);
+}
+/** 上一单里哪样顶到了上限，给建议条用：背包几乎趟趟装满、金条叠到顶、车塞满 */
+function limits(run) { const bag = goods(run).reduce((a, c) => a + (LOOT[c.type]?.bag || 0) * (c.n || 1), 0), full = bag / (run.stats.bagCap || 1); return { bag: run.trips > 0 && full >= run.trips * .7, stack: run.bestStack >= run.stats.stackMax, van: !!run.vanFull }; }
+
 /** 结算一单 → sum。同一个 run 叫两次只算一次，第二次原样给回上次的 sum */
 export function settle(save, run) {
   if (run.settled) return run.sum; if (run.plan.act || run.warOf) throw new Error('零号金库三幕和战书不结算，走 state.close');
   const d = save, { place, plan, no, ch, tier } = run, st = d.street, quit = run.quit, empty = !quit && !run.busted && (run.empty || isEmpty(run)), ok = !empty && won(run), lost0 = !ok && !empty, night = !!DECK.includes(run.night.kind) && !run.chainN, bank = place.kind === 'bank' && !plan.mini;
-  run.settled = true; run.ok = ok; run.empty = empty; const from = st.show.length, load = goods(run), first = d.stat.runs === 0;
+  run.settled = true; run.ok = ok; run.empty = empty; const from = st.show.length, load = goods(run), first = d.stat.runs === 0, last = st.snap, used = newly(d), SAVE = run.stats.keep ?? LOSS.keep;
 
-  // —— 1. 钱。失手留六成；同一副牌中途退出，每多退一次再打一次对折
+  // —— 1. 钱。失手留六成（洗衣店、狡兔三窟再多保几成）；同一副牌中途退出，每多退一次再打一次对折
   const groups = {}; for (const c of load) { const g = (groups[c.type] ||= { type: c.type, name: c.name || LOOT[c.type]?.name || '', n: 0, value: 0 }); g.n += c.n || 1; g.value += c.value; }
-  const gross = grossOf(run), lost = Math.min(gross, Math.round(run.lost)), kept = ok || empty ? 1 : LOSS.keep * (quit && night ? LOSS.quit ** d.night.quits : 1), net = Math.round((gross - lost) * kept);
+  const gross = grossOf(run), lost = Math.min(gross, Math.round(run.lost)), kept = ok || empty ? 1 : SAVE * (quit && night ? LOSS.quit ** d.night.quits : 1), net = Math.round((gross - lost) * kept);
   const near = { n: run.nearMiss, v: ok ? Math.round(run.nearCash) : 0 }, B = BOUNTIES[run.night.bounty], job = { id: run.night.take ? run.night.bounty : null, ok: ok && run.night.take && !!run.jobOk, v: 0, text: run.night.take ? say(B?.name) || run.night.bounty : '' }; if (job.ok) job.v = run.night.pay;
-  const extra = (run.whole?.lines || []).filter((x) => x.v), over = (label, v) => v > 0 && extra.push({ label, v, over: true }); // over = 不在 gross 里、另外加的
+  const extra = (run.whole?.lines || []).filter((x) => x.v), over = (label, v, id = null) => v > 0 && extra.push({ id, label, v, over: true }); // over = 不在 gross 里、另外加的
+  for (const x of perks(d, run, net, ok)) over(x.label, x.v, x.id);
   if (ok && run.chainN > 1) over(L(`连环劫第 ${run.chainN} 站`, `Heist Spree, Stop ${run.chainN}`), Math.round((CHAIN.bonus[run.chainN - 1] || 0) * run.par));
   if (ok && plan.mini) over(L('街坊们凑的', 'From the Neighbors'), Math.round(FINALE.miniPay * run.par));
-  const total = net + near.v + job.v + extra.reduce((a, x) => a + (x.over ? x.v : 0), 0), cash = { before: d.cash, after: 0 }, owe = Math.min(st.owe, total); // 欠王婶的先从这一单里扣，扣不完下一单接着扣，钱不会变负
+  const open = !quit && !st.shops.noodle && ready('shop', 'noodle'), noodle = SHOPS.noodle.price[0], plus = () => net + near.v + job.v + extra.reduce((a, x) => a + (x.over ? x.v : 0), 0); // open：王婶的面馆今晚开张
+  if (first && !quit) over(L('街坊们凑的红包', 'A little something from the neighbors'), Math.ceil(Math.max(0, ECO.gift[ok ? 0 : 1] + (open ? noodle : 0) - d.cash - plus()) / 100) * 100, 'gift'); // 第一单回来一定买得起两三样
+  const total = plus(), bill = [], cash = { before: d.cash, after: 0 }, owe = Math.min(st.owe, total); // 欠王婶的先从这一单里扣，扣不完下一单接着扣，钱不会变负
   d.cash += total - owe; d.earned += total; st.owe -= owe; const secs = Math.round(run.used + run.roadSecs), jack = ok && load.some((c) => c.type === 'trophy');
 
   // —— 2. 地点、特殊地点的卡。牌的记忆（镇店货在哪间、断了哪处）只在换新牌时才记，不然同一副牌重发就变样了
@@ -65,10 +82,13 @@ export function settle(save, run) {
 
   // —— 4. 主线、面馆、揭幕
   if (!quit) afterNight(d, run);
-  if (!quit && !st.shops.noodle && ready('shop', 'noodle')) { // 王婶的面馆：第一单回来当场开张，不走工地；付不起先赊着
-    const cost = SHOPS.noodle.price[0]; if (d.cash >= cost) d.cash -= cost; else st.owe += cost; st.shops.noodle = 1; st.build = st.build.filter((b) => b.id !== 'noodle'); st.show.push({ k: 'shop', id: 'noodle', from: 0, to: 1 });
+  if (open) { // 王婶的面馆：第一单回来当场开张，不走工地；付不起先赊着。这笔单列一行，不从“到手”里扣
+    if (d.cash >= noodle) d.cash -= noodle; else st.owe += noodle; bill.push({ id: 'noodle', label: L('点亮深夜面馆', 'Lighting up Midnight Noodles'), v: -noodle }); st.shops.noodle = 1; st.build = st.build.filter((b) => b.id !== 'noodle'); st.show.push({ k: 'shop', id: 'noodle', from: 0, to: 1 });
   }
   if (!quit && first) { st.show.push({ k: 'box' }); if (d.look.gift === 1) { d.look.gift = 2; st.show.push({ k: 'gift', id: 'old' }); } }
+  let folk = null; if (!quit) { // 就差修街、却连着几单没动工：街坊自己动手修一处，不让人卡在这一章
+    st.idle = open || st.build.length ? 0 : st.idle + 1; const b = st.idle >= ECO.help ? blocked(d) : null, at = b?.street && !b.beats ? cheapSite(d) : null; if (at) { const [k, id] = at.split(':'); folk = at; st.idle = 0; st.build.push({ k, id, to: k === 'shop' ? shopLv(d, id) + 1 : 1, at: 0, on: no }); }
+  }
   landed(d, no);
 
   // —— 5. 统计
@@ -80,13 +100,15 @@ export function settle(save, run) {
   if (quit && night) d.night.quits++; if (fresh && night) { finish(d, { ok, card: run.night }); d.night.quits = 0; }
   if (!quit) count(d, run.moves); if (run.chainN) { if (fresh) finish(d, { ok, card: run.night }); chainDone(d, ok); }
   if (fresh && plan.lamp) { const s = d.story, id = plan.lamp; if (ok && lampOk(id, run.tally, s.lampDim[id] || 0)) { d.lamps[id] = no; delete s.lampDim[id]; st.show.push({ k: 'lamp', id }); } else s.lampDim[id] = Math.min((s.lampDim[id] || 0) + 1, LAMP.dims); }
+  const xp = quit ? null : addXp(d, gain(run)); if (!quit) st.bought = {};
   if (fresh && canWrite(run)) d.recent = [...d.recent, writeWar(run)].slice(-5);
 
   // —— 7. 摘要。小票、头版、街坊反应全读它，少一个字段不报错，只是少一条标题，所以 settle.test 逐个查
   const crew = Object.entries(run.crewN).sort((a, b) => b[1] - a[1]), K = run.kit, lines = Object.values(groups).sort((a, b) => b.value - a.value);
   const snap = st.snap = {
     no, place: place.id, ch, tier, kind: kindOf(run), seed: run.seed, ok, busted: run.busted, quit, empty, secs, overT: run.overT, roadBust: lost0 && !quit && !run.busted,
-    lines, bonus: extra, job, lost, net, gross, kept, total, stars: run.stars, best, cash: { ...cash, after: d.cash }, rich: run.par ? +(gross / run.par).toFixed(3) : 0,
+    lines, bonus: extra, job, lost, net, gross, kept, total, stars: run.stars, best, cash: { ...cash, after: d.cash }, rich: run.par ? +(gross / run.par).toFixed(3) : 0, // 比一般人多搬了几成。店和技能多赚的那份不算
+    bill, xp, used, folk, full: limits(run), grabs: run.grabs, prev: last && !last.quit ? { pieces: last.pieces, total: last.total } : null,
     pieces: load.length, left: run.left, vanFull: run.vanFull, trips: run.trips, boxes: run.boxes, perfectArt: run.perfectArt,
     carryMax: run.bestStack, fell: run.stackFell, swish: run.swish, sink: run.hoops, dodges: run.dodges, downs: run.downs, dive: run.how === 'leap', smashed: run.smashed, loud: run.loud, quietMax: run.quietMax,
     heavy: run.heavyN, crewItems: crew.reduce((a, c) => a + c[1], 0), crewTop: crew[0]?.[0] || null, jack: { got: jack, swapped: run.swapped, decoy: !!run.decoy },
@@ -95,7 +117,7 @@ export function settle(save, run) {
     relic: relic === 'home' ? run.relic.id : null, part: ok && run.bigHome && plan.big !== 'fakecat' ? plan.big : null, fake: ok && plan.big === 'fakecat', head: say(run.night.head ?? BIGJOBS[plan.big]?.head ?? place.head),
   };
   d.out = null;
-  return (run.sum = { ok, busted: run.busted, quit, empty, place: { id: place.id, name: place.name }, ch, tier, no, lines, extra, gross, lost, kept, net, near, job, stars: run.stars, secs, total, owe, cash: snap.cash, best, show: st.show.slice(from), snap });
+  return (run.sum = { ok, busted: run.busted, quit, empty, place: { id: place.id, name: place.name }, ch, tier, no, lines, extra, gross, lost, kept, net, near, job, stars: run.stars, secs, total, owe, bill, xp, used, folk, cash: snap.cash, best, show: st.show.slice(from), snap });
 }
 
 /**

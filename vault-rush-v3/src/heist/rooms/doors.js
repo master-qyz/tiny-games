@@ -77,12 +77,12 @@ export class Doors {
   _secs() { const S = this.S; return (DOOR.drill * S.run.stats.drillTime) / BODY.drillTime / S.mult.get('act'); }
   _target(D) {
     const S = this.S, self = this, P = () => S.player; D.t0 = S.interact.add({
-      x: D.x, z: D.z, y: 2.05, r: 1.5, pri: 0.3, kind: 'door', mode: 'tap', ic: 'drill', touch: L('架钻头', 'Drill'), D, near: (x, z) => this.gap(D, x, z),
+      x: D.x, z: D.z, y: 2.05, r: 1.5, pri: 0.3, kind: 'door', mode: 'tap', ic: 'drill', touch: L('钻开', 'Drill'), D, near: (x, z) => this.gap(D, x, z),
       get door() { const r = self._which(D, P().pos.x, P().pos.z) || D.rooms[0]; return D.ds[D.rooms.indexOf(r)]; }, // 铁锤认的就是它
       ready: (t) => {
         if (!this.locked(D)) { t.gone = true; return 0; } const r = this._which(D, P().pos.x, P().pos.z); if (P().held?.drive || this.busy(r)) return 0; t.val = 0;
-        if (this.hasKey) { t.ic = 'rm_key'; t.touch = L('开锁', 'Unlock'); t.verb = L('用钥匙开', 'Use the key'); t.sub = L('一把钥匙开一间', 'One key, one room'); return 1; }
-        t.ic = 'drill'; t.touch = L('架钻头', 'Drill'); if (S.run.drills <= 0) { t.verb = L('钻头用完了', "Drill's used up"); t.sub = L('警报一响，锁会全弹开', 'Every lock pops when the alarm rings'); return 2; }
+        if (this.hasKey) { t.ic = 'rm_key'; t.touch = L('用钥匙', 'Use Key'); t.verb = L('用钥匙开', 'Use the key'); t.sub = L('一把钥匙开一间', 'One key, one room'); return 1; }
+        t.ic = 'drill'; t.touch = L('钻开', 'Drill'); if (S.run.drills <= 0) { t.verb = L('钻头用完了', "Drill's used up"); t.sub = L('警报一响，锁会全弹开', 'Every lock pops when the alarm rings'); return 2; }
         const n = Math.round(this._secs() * 10) / 10; t.verb = L('架钻头', 'Set the drill'); t.sub = L(`约 ${n} 秒，不用守着`, `About ${n} seconds. No need to wait.`); return 1;
       },
       down: () => { const r = this._which(D, P().pos.x, P().pos.z); if (!r) return; if (this.hasKey) this._turn(D, r); else this._drill(D, r); },
@@ -92,7 +92,7 @@ export class Doors {
   busy(r) { return this.jobs.some((j) => j.r === r) || this.turn?.r === r; }
   _drill(D, r) {
     const S = this.S, P = S.player, rig = this.rigs.find((q) => !q.on) || null, s = Math.sign(D.h ? P.pos.z - D.z : P.pos.x - D.x) || -1, off = D.kind === 'round' && s > 0 ? 1.7 : 0.78; S.run.drills--; const j = { D, r, s, t: 0, sp: 0, snd: 0, rig }; this.jobs.push(j);
-    if (rig) { rig.on = true; const g = rig.g; g.visible = rig.ring.visible = true; g.position.set(D.x + (D.h ? 0 : s * off), 0, D.z + (D.h ? s * off : 0)); g.rotation.y = D.h ? (s > 0 ? Math.PI : 0) : s > 0 ? -Math.PI / 2 : Math.PI / 2; const h = this._hasp(D); rig.ring.position.set(h.x, h.y + 0.62, h.z); rig.ring.userData.set(0); }
+    if (rig) { rig.on = true; const g = rig.g; g.visible = rig.ring.visible = true; g.position.set(D.x + (D.h ? 0 : s * off), 0, D.z + (D.h ? s * off : 0)); g.rotation.y = D.h ? (s > 0 ? Math.PI : 0) : s > 0 ? -Math.PI / 2 : Math.PI / 2; const h = this._hasp(D); rig.ring.position.set(h.x, h.y + (D.h ? 0.7 : 1), h.z); rig.ring.userData.set(0); }
     P.act('grab', 0.3); S.audio.play('drill'); S.floatP(L('钻着呢，去干点别的', "It's drilling. Go do something else"), 'good', 0.95);
   }
   _turn(D, r) { const S = this.S; this.hasKey = false; this.turn = { D, r, t: 0 }; S.player.act('pick', DOOR.key); S.audio.play('lockspin'); }

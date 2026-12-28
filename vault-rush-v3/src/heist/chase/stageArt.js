@@ -35,7 +35,7 @@ const signTex = () => textTex(888, 326, (c, w, hh) => {
 const winTex = () => textTex(620, 210, (c, w, hh) => {
   c.fillStyle = '#fff6e4'; c.beginPath(); c.roundRect(4, 4, w - 8, hh - 8, 40); c.fill(); c.fillStyle = '#138a5c'; c.beginPath(); c.roundRect(16, 16, w - 32, hh - 32, 30); c.fill();
   c.strokeStyle = c.fillStyle = '#fff6e4'; c.lineWidth = 11; c.strokeRect(48, 44, 118, 122); c.lineCap = c.lineJoin = 'round'; c.lineWidth = 17; c.beginPath(); c.arc(158, 62, 15, 0, 7); c.fill(); c.beginPath(); c.moveTo(142, 88); c.lineTo(112, 122); c.lineTo(76, 132); c.moveTo(112, 122); c.lineTo(136, 148); c.lineTo(126, 176); c.moveTo(142, 88); c.lineTo(178, 104); c.lineTo(204, 88); c.stroke();
-  fitText(c, TXT.out, 408, hh / 2 + 8, 330, 156, { color: '#fff6e4', spacing: L(10, 3), font: FONT.display });
+  fitText(c, TXT.out, 408, hh / 2 + 8, 330, L(150, 156), { color: '#fff6e4', spacing: L(10, 3), font: L(FONT.body, FONT.display), weight: L(900, 400) }); // 中文用正文粗体：招牌字的“撤”笔画挤成一团，缩到这么小认不出
 });
 /** 警灯外罩和它的光晕共用一份“亮度”，左右两盏合成一个网格画：k.x 左边那盏多亮，k.y 右边，0~1 */
 const PAIRV = 'uniform vec2 k; varying vec2 v; varying float q; void main(){ v = uv; q = position.x < 0. ? k.x : k.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
@@ -54,21 +54,21 @@ export class Shutter {
     const rail = !frame, W = e.w - (frame ? 0.28 : 0.3), H = frame ? 1.78 : 1.84, side = rail ? 0.16 : 0, ry = e.dir === 'h' ? 0 : Math.atan2(-e.nx, -e.nz), o = (this.o = { x: e.x + Math.sin(ry) * side, z: e.z + Math.cos(ry) * side, w: W, h: H, rail, box: rail ? 0.5 : 0.95, sign: Math.min(3.7, W * 0.86) }); // 只到墙头那么高：再高就把门外那条路挡住了，人从侧窗绕回来正好走在那儿
     const G = (this.root = new THREE.Group()), two = W > 6; G.position.set(o.x, 0, o.z); G.rotation.y = ry; G.name = 'shutter'; this.t = -1; this.k = 0; this.hit = false; const top0 = hard ? '#4a5d62' : paint, lid = hard ? '#2f3d41' : mix(paint, INK, 0.32);
     // 一直看得见的：卷筒箱、导轨、两个警灯座
-    const S = new Kit({ ao: 0.12 }), bw = W + o.box, BH = 0.3, by = H + BH / 2; this.top = H + BH;
-    S.add(box(bw, BH, 0.46, 0.05), top0, hard ? [0.38, 0.6, 0] : 'gloss', { y: by }); for (const y of [H + 0.02, H + BH - 0.02]) S.add(box(bw + 0.06, 0.045, 0.03, 0.01), BRASS, 'brass', { y, z: 0.235 }); S.add(box(bw - 0.16, 0.03, 0.28, 0.01), lid, [0.5, 0.2, 0], { y: H + BH });
+    const S = new Kit({ ao: 0.12 }), bw = W + o.box, BH = e.out ? 0.24 : 0.3, BD = e.out ? 0.32 : 0.46, by = H + BH / 2, zf = BD / 2 + 0.005; this.top = H + BH; // 大门那道做薄一圈：俯视下它正好横在车尾“装车”两个字和主角头上。再薄，收在里头的挡板就从箱顶顶出来了
+    S.add(box(bw, BH, BD, 0.05), top0, hard ? [0.38, 0.6, 0] : 'gloss', { y: by }); for (const y of [H + 0.02, H + BH - 0.02]) S.add(box(bw + 0.06, 0.045, 0.03, 0.01), BRASS, 'brass', { y, z: zf }); S.add(box(bw - 0.16, 0.03, BD * 0.6, 0.01), lid, [0.5, 0.2, 0], { y: H + BH });
     S.add(box(W, 0.05, 0.16, 0.01), INK, [0.7, 0, 0], { y: H - 0.02, ao: 0 }); // 顶盖做成深色：镜头从上往下看，顶面最显眼，亮色会抢过底下的牌子
-    for (let i = 0; i < 3; i++) S.add(box(0.34, 0.12, 0.02, 0), i & 1 ? INK : YEL, [0.45, 0, 0], { x: (i - 1) * 0.34, y: by, z: 0.235, ao: 0 });
+    for (let i = 0; i < 3; i++) S.add(box(0.34, BH * 0.4, 0.02, 0), i & 1 ? INK : YEL, [0.45, 0, 0], { x: (i - 1) * 0.34, y: by, z: zf, ao: 0 });
     S.both((q, s) => {
       if (o.rail) { q.add(box(0.24, H, 0.34, 0.025), '#93a5a8', steel(), { x: s * (W / 2 + 0.05), y: H / 2 }); q.add(box(0.07, H, 0.05, 0), INK, [0.7, 0, 0], { x: s * (W / 2 + 0.02), y: H / 2, z: 0.165, ao: 0 }); for (let i = 0; i < 5; i++) q.add(box(0.242, 0.13, 0.02, 0), i & 1 ? INK : YEL, [0.45, 0, 0], { x: s * (W / 2 + 0.05), y: 0.2 + i * 0.13, z: 0.195, ao: 0 }); } // 导轨中间一条黑槽：帘子就是顺着它下来的
       q.add(cyl(0.17, 0.15, 0.08, 16, 0.02), '#2c383c', steel(), { x: s * (bw / 2 - 0.32), y: this.top + 0.04 });
     });
-    if (two) { S.add(box(0.2, H, 0.3, 0.025), '#93a5a8', steel(), { y: H / 2 }); for (let i = 0; i < 5; i++) S.add(box(0.202, 0.13, 0.02, 0), i & 1 ? INK : YEL, [0.45, 0, 0], { y: 0.2 + i * 0.13, z: 0.155, ao: 0 }); } // 大门宽，分成两扇，中间一根立柱
     const m = S.mesh({ cast: false }); m.name = 'shutter-box'; /* 箱子贴着墙顶，影子落在墙自己身上，看不出来，省两次绘制 */ G.add(m);
     // 会落下来的：钢片（顶端挂在箱口，往下拉长）和压在最底下的黄黑挡板。钢片落地前是压扁的，三分之一秒里看不出来
     const c = new Kit({ ao: 0.1 }), bar = 0.42, n = Math.round((H - bar) / 0.2), sh = (H - bar) / n, lw = two ? W / 2 - 0.08 : W, leaf = two ? [-1, 1] : [0];
     for (const s of leaf) for (let i = 0; i < n; i++) { const y = -(H - bar) + sh * (i + 0.5), x = s * (lw / 2 + 0.08); c.add(cyl(sh * 0.62, sh * 0.62, lw, 8, 0), i & 1 ? '#aebdbf' : '#cbd6d6', [0.4, 0.45, 0], { x, y, rz: PI / 2, sz: 0.6, ao: 0 }); c.add(box(lw, 0.026, 0.12, 0), '#4d5d61', steel(), { x, y: y + sh / 2, z: 0.02, ao: 0 }); }
+    if (two) c.add(box(0.2, H - bar, 0.3, 0.025), '#93a5a8', steel(), { y: -(H - bar) / 2 }); // 大门宽，分成两扇，中间一根立柱：跟着帘子一起落。平时不许立在那儿——正对车尾，人天天从它身上穿过去
     this.slats = c.mesh({ cast: false }); this.slats.position.y = H; this.drop = H - bar; G.add(this.slats);
-    const b = new Kit({ ao: 0 }); for (const s of leaf) b.at({ x: s * (lw / 2 + 0.08) }, (k) => HAZ(k, lw, bar / 2, bar, 0.02, 0.24)); this.bar = b.mesh({ cast: false }); G.add(this.bar);
+    const b = new Kit({ ao: 0 }); if (two) b.add(box(0.2, bar, 0.26, 0.02), '#93a5a8', steel(), {}); for (const s of leaf) b.at({ x: s * (lw / 2 + 0.08) }, (k) => HAZ(k, lw, bar / 2, bar, 0.02, 0.24)); this.bar = b.mesh({ cast: false }); G.add(this.bar);
     const sw = o.sign, sh2 = sw * 0.35; this.sign = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh2), texMat('ck_sign', signTex, { transparent: true, polygonOffset: true, rough: 0.75, emissive: 0.36 })); this.sign.position.set(0, bar + (H - bar) * 0.5, two ? 0.18 : 0.15); G.add(this.sign);
     // 警灯：两盏轮流闪；光晕朝着镜头；地上一片转着的红光
     const lx = bw / 2 - 0.32, ly = this.top + 0.19, uk = (this.lk = { value: new THREE.Vector2(0.24, 0.24) }), dm = sheet(DOME, { k: uk }, PAIRV); dm.transparent = false; dm.depthWrite = true; dm.blending = THREE.NoBlending;

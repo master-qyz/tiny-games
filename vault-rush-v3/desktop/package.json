@@ -1,8 +1,8 @@
 {
-  "name": "vault-rush-desktop",
+  "name": "flat-broke-bandits-desktop",
   "private": true,
   "version": "1.0.0",
-  "description": "金库快搬 桌面版的壳：Electron 开窗口、存档写成文件。只在这里装依赖，网页版不受影响",
+  "description": "撒币大盗（Flat Broke Bandits）桌面版的壳：Electron 开窗口、存档写成文件。只在这里装依赖，网页版不受影响",
   "main": "main.cjs",
   "scripts": {
     "setup": "npm ci && node node_modules/electron/install.js",

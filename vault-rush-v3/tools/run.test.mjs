@@ -3,8 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { PLACES, banks, specials, placeOf } from '../src/data/places.js';
-import { BODY, CHAIN, STORY } from '../src/data/tune.js';
-import { GEAR_IDS } from '../src/data/gear.js';
+import { PERK, BODY, CHAIN, STORY } from '../src/data/tune.js';
+import { GEAR, GEAR_IDS } from '../src/data/gear.js';
+import { TALENT_IDS } from '../src/data/talents.js';
+import { SHOP_IDS } from '../src/data/street.js';
 import { TIER_RULES } from '../src/data/chapters.js';
 import { EVENTS } from '../src/data/deals.js';
 import { SCHOOLS } from '../src/data/kit.js';
@@ -33,10 +35,10 @@ test('每家每档每章都建得出来，数字都是数', () => {
   for (const p of PLACES) for (const tier of [1, 2, 3]) for (let ch = 1; ch <= 8; ch++) { const r = createRun(save(ch), card(p.id, { tier }), { force: { gear: 'fair', tier } }); bad(r, `${p.id}/${tier}/${ch}`); assert.equal(r.place, p); assert.equal(r.ch, ch); assert.ok(r.rank >= 0 && r.rank <= 5); assert.equal(r.route, p.route); assert.equal(r.stars0, Math.min(5, p.stars)); if (p.kind === 'bank') { assert.equal(r.tier, tier); assert.equal(r.mult, mult(p, tier, ch)); assert.equal(r.par, par(p, tier, ch)); } if (p.kind === 'special') { assert.ok(r.sp); assert.ok(r.rank >= p.rank); } else assert.equal(r.sp, null); assert.equal(r.time, r.quiet0); }
 });
 test('空卡 = 新档第一单', () => { const d = fresh(0); d.seed = 77; const r = createRun(d); assert.equal(r.no, 1); assert.equal(r.place.id, 'corner'); assert.equal(r.plan.fixed, 'first'); assert.equal(r.time, STORY.first.quiet); assert.equal(r.plan.guards, STORY.first.guards); assert.ok(r.seed > 0 && r.seed < 2 ** 28); assert.ok(r.mods.heist.includes('coach/first')); d.seed = -5; assert.ok(createRun(d).seed > 0); });
-test('安静时间 = 地点 + 干扰器 + 大活放宽；剧本指定的说了算', () => { const d = save(3); d.gear.jammer = 2; const t = (plan) => createRun(d, card('savings'), { force: { plan } }).time; assert.equal(t({ time: null, ease: 0 }), 100 + 8); assert.equal(t({ time: null, ease: 2 }), 108 + 2 * STORY.easeQuiet); assert.equal(t({ time: 110, ease: 2 }), 110); });
+test('安静时间 = 地点 + 干扰器 + 大活放宽；剧本指定的说了算', () => { const d = save(3); d.gear.jammer = 2; const t = (plan) => createRun(d, card('savings'), { force: { plan } }).time, J = 100 + stats(d).timeBonus; assert.ok(J > 100); assert.equal(t({ time: null, ease: 0 }), J); assert.equal(t({ time: null, ease: 2 }), J + 2 * STORY.easeQuiet); assert.equal(t({ time: 110, ease: 2 }), 110); });
 test('调试、战书的 force：指定章、底子、档、规矩、老物件，不动真存档', () => {
   const d = save(2), was = JSON.stringify(d), f = (force, place = 'savings') => createRun(d, card(place), { force });
-  assert.equal(f({ ch: 5 }).ch, 5); assert.equal(f({ ch: 5 }).stats.hasWinch, true); assert.equal(f({ gear: { cargo: 5 } }).stats.vanSlots, 48); assert.equal(f({ gear: 'fair' }, 'reserve').stats.vanSlots, stats({ ...d, gear: fair('reserve') }).vanSlots); assert.equal(f({ tier: 3 }).tier, 3); assert.equal(f({ plan: { jackOff: true, cutAt: 'x' } }).plan.jackOff, true);
+  assert.equal(f({ ch: 5 }).ch, 5); assert.equal(f({ ch: 5 }).stats.hasWinch, true); assert.equal(f({ gear: { cargo: 14 } }).stats.vanSlots, 48); assert.equal(f({ gear: 'fair' }, 'reserve').stats.vanSlots, stats({ ...d, gear: fair('reserve') }).vanSlots); assert.equal(f({ tier: 3 }).tier, 3); assert.equal(f({ plan: { jackOff: true, cutAt: 'x' } }).plan.jackOff, true);
   assert.deepEqual(f({ relic: 'chair' }).relic, { night: 1, id: 'chair', state: 'hint' }); assert.deepEqual(f({ relic: { id: 'chair', night: 3 } }).relic, { night: 3, id: 'chair', state: 'hint' }); assert.equal(f({ relic: null }).relic, null); assert.equal(f({ war: 'w1' }).warOf, 'w1'); assert.equal(f({ night: 'boss', butler: true }, 'mansion').sp.night, 'boss'); assert.equal(JSON.stringify(d), was);
   const k = createRun(d, card('savings'), { kit: { items: ['hammer'], crew: [], seat: 'bear' }, force: { kit: true } }).kit; assert.deepEqual(k.items, ['hammer']); assert.equal(k.has.hammer, true); assert.equal(k.has.horn, undefined); assert.ok(k.crew.some((c) => c.id === 'bear' && c.seat));
   assert.deepEqual(fix(d, { items: ['hammer', 'mitts', 'nope'], crew: [] }, { force: true, forbid: ['mitts'] }).items, ['hammer']);
@@ -63,10 +65,12 @@ test('零号金库、小活用哪张图', () => { const m = (plan, place = 'zero
 
 // ---------- 属性表 ----------
 /** 施工总图 1.4 的名单 */
-const STATS = 'bagCap grabRate stackRate lockZone stackMax loadSlow moveSpeed staminaDrain timeBonus vanSlots topSpeed loadPenalty handling armorHP spikeProof nitroCap hearts sprint stamina regen throwRange lockPins cutTime drillTime sway fragile holdRate sackMax comboRate noise guardSpeed waveGap stun camOff hitMult nitroGain nearBonus jackSpeed winchSpeed hasJack hasWinch canRun noBig bigOK'.split(' ');
-test('属性表：名字和总图一致，底子一级一级只往好里走，第五章送绞盘', () => {
-  assert.deepEqual([...STAT_IDS].sort(), [...STATS].sort()); assert.deepEqual(stats(save(1, { gear: fresh().gear })), { ...BODY }); const LOW = new Set(['loadSlow', 'staminaDrain', 'loadPenalty']); const d = save(1, { gear: fresh().gear });
-  for (const id of GEAR_IDS) for (let lv = 0, a = stats(d); lv < 5; lv++) { d.gear[id] = lv + 1; const b = stats(d); for (const k of STATS) assert.ok(LOW.has(k) ? b[k] <= a[k] : b[k] >= a[k], `${id} ${lv + 1} 级 ${k}`); a = b; } assert.equal(stats(save(4)).hasWinch, false); assert.equal(stats(save(5)).hasWinch, true); assert.deepEqual(Object.keys(createRun(save(6), card('corner')).stats).sort(), [...STATS].sort());
+const STATS = 'bagCap grabRate stackRate lockZone stackMax loadSlow moveSpeed staminaDrain timeBonus vanSlots topSpeed loadPenalty handling armorHP spikeProof nitroCap hearts sprint stamina regen throwRange lockPins cutTime drillTime sway fragile holdRate sackMax comboRate noise guardSpeed waveGap stun camOff hitMult nitroGain nearBonus jackSpeed winchSpeed hasJack hasWinch canRun noBig bigOK flashN crewRate xpRate keep sell art starPay'.split(' ');
+test('属性表：名字和总图一致，装备、技能、店一级一级只往好里走，第五章送绞盘', () => {
+  assert.deepEqual([...STAT_IDS].sort(), [...STATS].sort()); assert.deepEqual(stats(save(1, { gear: fresh().gear })), { ...BODY, ...PERK }); const LOW = new Set(['loadSlow', 'staminaDrain', 'loadPenalty', 'noise', 'guardSpeed', 'stun', 'lockPins']); const d = save(1, { gear: fresh().gear });
+  const climb = (at, set, max) => { for (let lv = 0, a = stats(d); lv < max; lv++) { set(lv + 1); const b = stats(d); for (const k of STATS) assert.ok(LOW.has(k) ? b[k] <= a[k] : b[k] >= a[k], `${at} ${lv + 1} 级 ${k}`); a = b; } };
+  for (const id of GEAR_IDS) climb(id, (n) => { d.gear[id] = n; }, GEAR[id].max); for (const id of TALENT_IDS) climb(id, (n) => { d.tal[id] = n; }, 5); for (const id of SHOP_IDS) climb(id, (n) => { d.street.shops[id] = n; }, 3);
+  assert.equal(stats(save(4)).hasWinch, false); assert.equal(stats(save(5)).hasWinch, true); assert.deepEqual(Object.keys(createRun(save(6), card('corner')).stats).sort(), [...STATS].sort());
 });
 test('没有人读属性表上没有的名字', () => {
   const ROOT = new URL('../src/', import.meta.url), ok = new Set(STATS), walk = (d) => readdirSync(new URL(d, ROOT)).flatMap((f) => (statSync(new URL(d + f, ROOT)).isDirectory() ? walk(d + f + '/') : f.endsWith('.js') ? [d + f] : []));
@@ -79,7 +83,7 @@ test('没有人读属性表上没有的名字', () => {
 // ---------- 合同 ----------
 /** 规则函数的门面，照施工总图 1.6。改名、删名先改总图，再改这里 */
 const DOORS = {
-  eco: 'price canBuy buy par mult scale fair fairGear newest round', progress: 'sites cat sets landed queue shopLv', relics: 'tonight closeNight', slots: 'plan', run: 'createRun previewHand modIds', settle: 'settle depart closeOut resumeOut grossOf isEmpty', stats: 'STAT_IDS stats', fresh: 'SCHEMA fresh',
+  eco: 'price canBuy buy par mult scale fair fairGear newest round next newly cheapSite', level: 'levelOf need bar points spent gain addXp', advise: 'advise', goal: 'goal pageOf', progress: 'sites cat sets landed queue shopLv', relics: 'tonight closeNight', slots: 'plan', run: 'createRun previewHand modIds', settle: 'settle depart closeOut resumeOut grossOf isEmpty', stats: 'STAT_IDS BASE stats decor', fresh: 'SCHEMA fresh',
   save: 'KEY BAK parse read write replace backup readBak oldTimer toCode fromCode toFile fromFile', deal: 'build compose dealRooms nightsOf roomIcons peekRooms heardOf makeRng', kit: 'owned cells used canAdd put take seat signs toolOf crewList fix kitName advice applyKit modList shellOf',
   price: 'lockTake loadK itemValue vanK explain nowK few EXEMPT', night: 'draw ensure finish bountyPay feasible flips blank', skills: 'count learned ready learn', chain: 'canStart start offers pick cards done tempKit', story: 'planNight afterNight actDone offer firstCard bigReady blocked chapterOf gateState lampsLeft lampRun script',
   special: 'onSet onBankJob onSpecialEnd nightOf specialCard hackHint pickPlace', street: 'tier offers homecoming shown move', news: 'facts pickHeadline', war: 'writeWar readWar warRun judge canWrite', feats: 'feats', tigerOdds: '', portPuzzle: '',

@@ -1,6 +1,7 @@
 // 撤离自动试玩：无渲染快进。开车的人在 tools/bots/road.js，这里只管出题、记数、验收。
 //   node tools/bot-escape.mjs                          验收：六条路的时长和逃脱率、十二条路线、插件钩子、同种子重现、警察早晚到、连环劫。有一条没过退出码就是 1
 //   node tools/bot-escape.mjs --only=hooks,seed        只验这几样：roads routes hooks seed lead chain bare
+//   node tools/bot-escape.mjs --only=roads --banks=corner,savings  六条路太久，分几次验
 //   node tools/bot-escape.mjs --table [--place=corner,reserve] [--gear=bare,fair,max] [--stars=0,5] [--skill=normal] [--seeds=6] [--kit=mitts,bear] [--ch=7] [--first]     只打表，不验收
 //     stars 0 = 这家原来几颗；skill 见 bots/road.js（good normal casual lazy slow newbie none）；first 从没成功撤离过的新存档（第 1 家有新手保护）
 import { cli, isMain, launch, loadBots } from './drive.mjs';
@@ -10,8 +11,9 @@ export const BANKS = ['corner', 'savings', 'jewel', 'central', 'museum', 'reserv
 const ROUTES = [...BANKS.map((place) => ({ place })), { place: 'casino' }, { place: 'mansion' }, { place: 'mint' }, { place: 'port' }, { place: 'zero', plan: { mini: 'mini1' }, name: 'borrow' }, { place: 'zero', plan: { act: 3 }, name: 'home' }];
 
 /** 页面里：备好存档、造一单、进撤离关。spy 给了就先登记成插件。返回 run */
-export async function enter({ first = false, gear = 'fair', mods = null, lead = 0, set = {}, ...o }) {
-  const G = __vr, { GEAR } = await import('/src/data/gear.js'); G.finishEscape = (r) => { G._res = r; }; G._res = null; G.state.reset(); const d = G.state.d; if (!first) { d.stat.success = Math.max(1, d.stat.success); d.seen.escape = 1; } G.state.touch();
+export async function enter({ first = false, gear = 'fair', mods = null, lead = 0, set = {}, wins = 0, ...o }) {
+  const G = __vr, { GEAR } = await import('/src/data/gear.js'); G.finishEscape = (r) => { G._res = r; }; G._res = null; G.state.reset(); const d = G.state.d; if (!first) { d.stat.wins = Math.max(1, d.stat.wins); d.stat.runs = Math.max(1, d.stat.runs); d.seen.escape = 1; } if (d.places[o.place]) d.places[o.place].wins = wins; else if (wins) d.places[o.place] = { runs: wins, wins, best: 0, jack: 0 };
+  if (wins && gear === 'fair') { const { fairGear } = await import('/src/game/eco.js'), { placeOf } = await import('/src/data/places.js'), ch = placeOf(o.place).chapter; d.story.ch = Math.max(d.story.ch, ch); Object.assign(d.gear, fairGear(ch)); } G.state.touch(); // 风声看的是存档里的车，只在 force 里给底子它不知道
   const run = G.fakeRun(o.place, { ...o, stars: o.stars || undefined, gear: gear === 'max' ? Object.fromEntries(Object.keys(GEAR).map((k) => [k, GEAR[k].max])) : gear === 'bare' ? Object.fromEntries(Object.keys(GEAR).map((k) => [k, 0])) : gear }); Object.assign(run, set); if (mods) run.mods.escape = [...run.mods.escape, ...mods];
   await G.go('escape', { run }); const E = G.cur; if (G.name !== 'escape' || !E.van) throw new Error('没进撤离关：' + G.name); if (lead) E.lead += lead; return run;
 }
@@ -56,11 +58,11 @@ if (isMain(import.meta.url)) {
   const many = async (o, n) => { const R = []; for (let s = 1; s <= n; s++) R.push(await run({ ...o, seed: s * 7919 })); return R; };
   const say = (ok, t) => { console.log(`${ok ? '过  ' : '没过'} ${t}`); if (!ok) red.push(t); };
   const CHECK = {
-    async roads() { // 1H 验收：55–62 秒；第 1 家 ≥95%，第 6 家 65–85%
-      for (const place of BANKS) { const R = await many({ place, skill: 'normal' }, +a.seeds || (place === 'reserve' ? 40 : 20)), { rate, mid } = row(place, R); say(mid >= 54.5 && mid <= 62.5, `${place} 时长中位 ${mid.toFixed(1)} 秒（55–62）`); if (place === 'corner') say(rate >= .95, `corner 逃脱 ${pct(rate)}%（≥95）`); if (place === 'reserve') say(rate >= .65 && rate <= .85, `reserve 逃脱 ${pct(rate)}%（65–85）`); }
+    async roads() { // 试玩反馈以后的口径：55–75 秒；搬过两次的时候一般人失手第 1 家 10–20%、后几家 20–30%。二十趟的误差有九个百分点，所以两头各放宽十个。细账看 tools/bot-wind.mjs
+      for (const place of BANKS.filter((b) => !a.banks || String(a.banks).split(',').includes(b))) { const R = await many({ place, skill: 'normal', wins: 2 }, +a.seeds || 20), { rate, mid } = row(place, R); const [lo, hi] = place === 'corner' ? [.7, 1] : [.6, .9]; say(mid >= 54.5 && mid <= 75.5, `${place} 时长中位 ${mid.toFixed(1)} 秒（55–75）`); say(rate >= lo && rate <= hi, `${place} 逃脱 ${pct(rate)}%（${lo * 100}–${hi * 100}）`); }
     },
     async routes() {
-      for (const r of ROUTES) { const x = await run({ ...r, skill: 'good', seed: 77 }), want = await g.page.evaluate(async ({ place, plan }) => { const { planSections, routeOf } = await import('/src/escape/routes.js'), { ROADLEN } = await import('/src/data/tune.js'), E = __vr.cur; return { len: planSections(E.route, plan ? 1 : ROADLEN.trim).total, key: E.route.plan || E.route.key, ok: !!routeOf(E.route), place }; }, r); say(x.done && x.end === want.len && !x.errors.length, `${(r.name || r.place).padEnd(8)} ${want.key} ${x.end} 米，${x.ok ? `${x.T.toFixed(0)} 秒开到` : `没开到（${x.why}）`}${x.errors[0] || ''}`); }
+      for (const r of ROUTES) { const x = await run({ ...r, skill: 'good', seed: 77 }), want = await g.page.evaluate(async ({ place, plan }) => { const { planSections, routeOf } = await import('/src/escape/routes.js'), { ESCAPE } = await import('/src/data/tune.js'), E = __vr.cur; return { len: planSections(E.route, plan ? 1 : ESCAPE.trim).total, key: E.route.plan || E.route.key, ok: !!routeOf(E.route), place }; }, r); say(x.done && x.end === want.len && !x.errors.length, `${(r.name || r.place).padEnd(8)} ${want.key} ${x.end} 米，${x.ok ? `${x.T.toFixed(0)} 秒开到` : `没开到（${x.why}）`}${x.errors[0] || ''}`); }
     },
     async hooks() { const r = await g.page.evaluate(hooks); if (r.n) console.log(Object.entries(r.n).map(([k, v]) => `${k} ${v}`).join('  ')); say(!r.bad.length, `插件钩子 ${Object.keys(r.n || {}).length} 个都叫到、次序和返回值都对${r.bad.length ? '：' + r.bad.join('；') : ''}`); },
     async seed() { for (const place of ['savings', 'reserve']) { const o = { place, skill: 'normal', seed: 4242 }, x = await run(o), y = await run(o); say(JSON.stringify(x) === JSON.stringify(y), `${place} 同一个种子两趟一模一样：${x.T}/${y.T} 秒，停在 ${x.s}/${y.s} 米`); } },

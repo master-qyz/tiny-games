@@ -15,6 +15,7 @@ import { FRONT } from '../../items.js';
 
 const _v = new THREE.Vector3(), FLAT = { roof: [0, 0, 0, 0, 0] }, NEAR = 3; // NEAR：开车那一刻离车多近算带上了
 const SIGHT = 9, AWAY = 5.6, GONE = 15, EYE = { h: 1.4 }; // 多近算看见它；店主跑多快、离人多远就不画了；一米四以下的柜台桌子不挡眼
+const MASH = 0.5; // 挣脱以后多少秒里点按不推它
 
 /** 第三晚来开门的人。没有碰撞、保安不理他；铃一响就往外跑 */
 class Keeper {
@@ -96,11 +97,11 @@ export class Relic {
   /** 那间还盖着就不画 */
   _veil() { const on = this.state !== 'hint' || !this.S.areas.under(this.x, this.z); if (this.box.visible !== on) this.box.visible = on; return on; }
   hud() { this.chip = this.S.hud.chip({ icon: 'rl_any', at: 'tl', cls: '.rl' }); this.chip.el.title = this.name; this.chip.on(false); if (this.tap) this._tapTarget(); }
-  start() { this.on = true; this.nightT = RELIC.night2; }
+  start() { this.on = true; this.nightT = RELIC.night2; this.mashT = 0; }
 
   // ---------------------------------------------------------------- 每帧
   update(dt) {
-    const S = this.S, P = S.player; if (!this.on) return; this.sayT -= dt; this.keeper?.update(dt); this.squash = Math.max(0, this.squash - dt * 4); this._pose(dt);
+    const S = this.S, P = S.player; if (!this.on) return; this.sayT -= dt; this.mashT = P.grab ? MASH : this.mashT - dt; this.keeper?.update(dt); this.squash = Math.max(0, this.squash - dt * 4); this._pose(dt);
     if (S.phase !== 'play') { this._quiet(); return; } if (this.state === 'roof') return;
     if (this.night === 2 && this.nightT > 0 && (this.nightT -= dt) <= 0) this._radio();
     const held = this.held; if (held && this.state !== 'held') this._got(); else if (!held && this.state === 'held') this._dropped();
@@ -114,7 +115,8 @@ export class Relic {
   }
   _seen() {
     if (this.state !== 'hint') return; const S = this.S, shop = this.K.home === 'plaza' ? null : SHOPS[this.K.home].name; this.state = S.run.relic.state = 'seen'; this._veil(); this.chip?.on(true); this.squash = 1;
-    S.ui.floatAt(_v.set(this.x, this.shape.size?.[1] + 0.9 || 1.8, this.z), S.camera, shop ? L(`${shop}的${this.name}！`, `${this.name} from ${shop}!`) : L(`广场上的${this.name}！`, `${this.name} from the plaza!`), 'gold', 1.35); S.audio.play('rl_found'); S.fx.emit('star', _v.set(this.x, 0.9, this.z), 12, { speed: 2, up: 2.4 }); S.bus.emit('relic:seen', { id: this.rid, night: this.night });
+    const say = shop ? L(`${shop}的${this.name}！`, `${this.name} from ${shop}!`) : L(`广场上的${this.name}！`, `${this.name} from the plaza!`), en = S.engine, q = en.project(_v.set(this.x, this.shape.size?.[1] + 0.9 || 1.8, this.z), S.camera), off = q.z > 1 || q.x < 60 || q.x > en.w - 60 || q.y < 90 || q.y > en.h * 0.72;
+    if (off) S.floatP(say, 'gold', 1.25); else S.ui.floatAt(_v, S.camera, say, 'gold', 1.35); /* 刚揭开盖子时它常在屏幕底下，字会压在背包条上：改冒在自己头顶 */ S.audio.play('rl_found'); S.fx.emit('star', _v.set(this.x, 0.9, this.z), 12, { speed: 2, up: 2.4 }); S.bus.emit('relic:seen', { id: this.rid, night: this.night });
   }
   /** 它自己的声音：越近越响，偏哪边耳朵就在哪边。盖着的屋里闷一点。隔多久一声、叫什么，子类写 sound = [名字, 秒] */
   _tune(dt) {
@@ -159,7 +161,7 @@ export class Relic {
   prompt(t) {
     const S = this.S, mine = (t.loose && t.L && t.L.item === this.item) || (this.p && t.p === this.p);
     if (!mine) { if (t.loose && t.ic === 'rl_any') t.ic = 'fragile'; if (t.kind === 'leave' && t.rd && this.state !== 'roof' && this._beside()) t.sub = L(`${this.name}也一起带走`, `${this.name} comes along`); return; }
-    if (!t.rd) return; this.near = t; this.nearAt = S.t; if (S.tut) S.tut.cool = Math.max(S.tut.cool || 0, S.t + 0.3); /* “奔跑会掉价”那张讲解卡说的是名画，不是它 */ if (S.player.held) { t.rd = 2; t.verb = L('先放下手里的', 'Put that down first'); return; }
+    if (this.p && this.mashT > 0) t.rd = 0; /* 挣脱时连按的那几下不算推它：不然刚脱身又被一件重东西粘住 */ if (!t.rd) return; this.near = t; this.nearAt = S.t; if (S.tut) S.tut.cool = Math.max(S.tut.cool || 0, S.t + 0.3); /* “奔跑会掉价”那张讲解卡说的是名画，不是它 */ if (S.player.held) { t.rd = 2; t.verb = L('先放下手里的', 'Put that down first'); return; }
     t.rd = 1; t.busy = false; t.val = 0; t.verb = this.p ? L(`推走${this.name}`, `Push ${this.low}`) : L(`抱起${this.name}`, `Pick up ${this.low}`); t.sub = L('不响铃，不占车位', 'No alarm, no room needed'); if (this.p) t.touch = L('推走', 'Push'); else { t.ic = 'rl_any'; t.touch = L('抱起', 'Hug'); }
   }
   /** 旁边还堆着钱袋、现金的时候：脸朝着它就先拿它 */

@@ -172,7 +172,8 @@ export class Heavy {
   _tryLoad(p, h) {
     const S = this.S; if (p.loaded || p.refT > S.t) return; const at = S.van.mouths.find((q) => Math.abs(p.x - q.x) < 1.55 && p.z < q.rear + p.r + 1.13 && p.z > q.rear - 0.2); if (!at || p.onDock?.(p)) return;
     const r = this._stow(p, { box: at.box || 'van' }); if (!r) { p.refT = S.t + 2; p.vz = 1.4; if (h) h.v = -1; S.refuse(); return; }
-    S.audio.play('unload'); S.audio.play('total'); if (r.value) S.floatV(L(`整件装车！+${money(r.net)}`, `The whole thing! +${money(r.net)}`), 'gold', 1.35); S.fx.emit('confetti', _a.set(at.x, 1.6, at.rear + 0.4), 20, { speed: 4, up: 4 });
+    const net = S.carry.square(r.net, at.box || 'van'), up = net > 0 ? '+' + money(net) : ''; // 靠背包里的一起算才换得进：背包当场跟着卸
+    S.audio.play('unload'); S.audio.play('total'); if (r.value) S.floatV(L(`整件装车！${up}`, `The whole thing! ${up}`), 'gold', 1.35); S.fx.emit('confetti', _a.set(at.x, 1.6, at.rear + 0.4), 20, { speed: 4, up: 4 });
   }
   /** 装上车并从场上注销 */
   _stow(p, opt) {

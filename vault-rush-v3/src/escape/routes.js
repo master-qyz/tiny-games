@@ -3,7 +3,7 @@
 //
 // tunnel 窄道段的断面：alley 楼缝窄巷 | tunnel 隧道 | containers 集装箱峡谷
 // k      世界缩放：路线公里数 × k = 真实铺设米数。拿机器人对过（tools/bot-escape.mjs）：车是到这一家该有的底子、
-//        正文缩过 ROADLEN.trim 以后，一般人开 55–62 秒。后几家车快，所以路也长
+//        正文缩过 ESCAPE.trim 以后，一般人开 55–75 秒。后几家车快，所以路也长
 // speed  空载零改装极速 (m/s)
 // half   半路宽；lanes 车道数；oncoming 左侧多少条是对向车道
 // edge   路肩外侧的默认断面：street 人行道 | rail 护栏草坡 | quay 码头 | cliff 左山右海 | sea 跨海桥

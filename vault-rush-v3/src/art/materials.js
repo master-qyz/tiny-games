@@ -95,9 +95,9 @@ export const DISPLAY = '"ZCOOL QingKe HuangYou","Noto Sans SC","PingFang SC","Mi
 export function textTex(w, h, draw, opt) {
   const t = canvasTex(w, h, draw, opt);
   if (document.fonts?.load) {
-    const f = '40px "ZCOOL QingKe HuangYou"';
+    const f = '40px "ZCOOL QingKe HuangYou"', s = '快搬公司金库'; // 中文字体是切成很多小块按字来取的，车身和招牌最常用的这几个字先要
     // 样式表还没到时 check() 会误报 true，所以两个条件都要看
-    if (!(fontState.css && document.fonts.check(f, '金'))) fontCss.then((ok) => ok && document.fonts.load(f, '金库快搬').then((r) => { if (r.length) t.redraw(); })).catch(() => {});
+    if (!(fontState.css && document.fonts.check(f, s))) fontCss.then((ok) => ok && document.fonts.load(f, s).then((r) => { if (r.length) t.redraw(); })).catch(() => {});
   }
   return t;
 }

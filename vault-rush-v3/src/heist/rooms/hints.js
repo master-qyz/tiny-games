@@ -11,7 +11,7 @@ const BLEND = { transparent: true, depthWrite: false, blending: THREE.CustomBlen
 
 export class Hints {
   constructor(S, doors, lids) {
-    this.S = S; this.t = 0; this.list = []; this.say = { tick: 0, snore: 0, red: 0 };
+    this.S = S; this.t = 0; this.list = []; this.say = { tick: 0, snore: 0, red: 0 }; this.near = { tick: 99, snore: 99, red: 99 };
     for (const D of doors.list) { if (D.kind === 'arch' || this.list.length >= MAX) continue; const r = D.rooms.find((q) => q.lid && q.hints.length); if (r) this.list.push({ D, r, a: Object.fromEntries(ORDER.map((k) => [k, 0])) }); }
     this.uA = Array.from({ length: MAX }, () => new THREE.Vector4()); this.uB = Array.from({ length: MAX }, () => new THREE.Vector4()); this.meshes = []; if (!this.list.length) return; this._leak(); this._signs(lids);
   }
@@ -62,10 +62,10 @@ export class Hints {
   /** 铃一响全撤 */
   bell() { this.off = true; }
   update(dt) {
-    if (!this.list.length || this.gone) return; const S = this.S, P = S.player.pos, me = S.areas.at(P.x, P.z), T = S.api.relic; this.t += dt; let lit = 0, sign = 0; const near = { tick: 99, snore: 99, red: 99 }, on = S.phase === 'play' && !this.off;
+    if (!this.list.length || this.gone) return; const S = this.S, P = S.player.pos, me = S.areas.at(P.x, P.z), T = S.api.relic; this.t += dt; let lit = 0, sign = 0; const near = this.near, on = S.phase === 'play' && !this.off; near.tick = near.snore = near.red = 99;
     this.list.forEach((q, i) => {
       const { D, r, a } = q, d = on && r.hid && !r.go && me !== r ? this.gap(D, P) : 99; let n = 0; for (const k of ORDER) {
-        const has = r.hints.includes(k) && n < SHOW && !(k === 'relic' && T && !S.areas.under(T.x, T.z)); if (has) n++; const want = has && d < (k === 'relic' ? H.relicR : H.r) ? 1 : 0; a[k] = clamp(a[k] + (Math.sign(want - a[k]) * dt) / H.fade, 0, 1); if (want && k in near) near[k] = Math.min(near[k], d); if (k === 'gold' || k === 'red') lit = Math.max(lit, a[k]); else sign = Math.max(sign, a[k]);
+        const has = r.hints.includes(k) && n < SHOW && !(k === 'relic' && T && !S.areas.under(T.x, T.z)); if (has) n++; const want = !has ? 0 : d < (k === 'relic' ? H.relicR : H.r) ? 1 : k === 'relic' && d < 90 && T?.night > 1 ? H.far : 0; a[k] += clamp(want - a[k], -dt / H.fade, dt / H.fade); if (want === 1 && k in near) near[k] = Math.min(near[k], d); if (k === 'gold' || k === 'red') lit = Math.max(lit, a[k]); else sign = Math.max(sign, a[k]);
       }
       const w = this.t * 1.9 + i; this.uA[i].set(a.gold * (0.9 + 0.1 * Math.sin(this.t * 2.6 + i)), a.red, Math.sin(w) * 0.85, Math.cos(w) < 0 ? -1 : 1); this.uB[i].set(a.tick, a.snore, a.relic, 0);
     });

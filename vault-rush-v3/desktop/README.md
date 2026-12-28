@@ -32,9 +32,9 @@ npm test              # 存档、窗口、字体、打包脚本的测试，不�
 
 | 系统 | 目录 |
 |---|---|
-| Windows | `%APPDATA%\VaultRush\` |
-| Linux、Steam Deck | `~/.local/share/VaultRush/`（设了 `XDG_DATA_HOME` 就听它的） |
-| 苹果 | `~/Library/Application Support/VaultRush/` |
+| Windows | `%APPDATA%\FlatBrokeBandits\` |
+| Linux、Steam Deck | `~/.local/share/FlatBrokeBandits/`（设了 `XDG_DATA_HOME` 就听它的） |
+| 苹果 | `~/Library/Application Support/FlatBrokeBandits/` |
 
 - `saves/vault-rush-save-v3.json` 是存档，`.bak`、`.bak2` 是上一份和再上一份；读不出来的改名成 `.broken-时间` 留着。云存档只收 `saves/*.json`。
 - `prefs.json` 音量画质语言，`window.json` 窗口位置，`browser/` 浏览器缓存：都跟着机器走，不要上云。
@@ -45,7 +45,7 @@ npm test              # 存档、窗口、字体、打包脚本的测试，不�
 签名和公证用的是苹果自己的工具，在 Linux、Windows 上打出来的包，苹果电脑会拒绝打开，所以 `--only=mac` 在别处直接不让跑。配置都写好了，到苹果电脑上：
 
 1. 装 Xcode 命令行工具：`xcode-select --install`；装 Node 22。
-2. 照上面装依赖，然后 `npm run pack:mac`。出来的是 Intel 和苹果芯片通用的一个 `VaultRush.app`。
+2. 照上面装依赖，然后 `npm run pack:mac`。出来的是 Intel 和苹果芯片通用的一个 `FlatBrokeBandits.app`。
 3. 不设别的，签的是临时签名，只能在这台机器上打开，自己试玩够用。
 4. 要发给别人：先有苹果开发者账号，把 “Developer ID Application” 证书装进钥匙串，再设四个环境变量重打：
    `VR_MAC_ID`（证书全名）、`APPLE_ID`（账号邮箱）、`APPLE_PASSWORD`（在苹果账号页面生成的 App 专用密码，不是登录密码）、`APPLE_TEAM`（团队编号）。脚本会签名并送去公证。
@@ -55,7 +55,7 @@ npm test              # 存档、窗口、字体、打包脚本的测试，不�
 
 ## Steam
 
-- Linux / Deck 的启动项填 `linux-launch.sh`，Windows 填 `VaultRush.exe`。传的是 `out/` 里的整个文件夹，不用压缩。
+- Linux / Deck 的启动项填 `linux-launch.sh`，Windows 填 `FlatBrokeBandits.exe`。传的是 `out/` 里的整个文件夹，不用压缩。
 - Deck 上默认全屏、大字号、手柄图标（靠 Steam 设的 `SteamDeck=1` 认出来）。
 - 接成就：只改 `preload.cjs` 里的 `steam: null`，给一个带 `achieve(id)` 的对象。
 - 上架前把 `pack.mjs` 里的 `MAKER` 换成发行人的真名，它写在 exe 的属性和版权里。

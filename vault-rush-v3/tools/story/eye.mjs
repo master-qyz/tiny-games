@@ -11,7 +11,7 @@ export default [
     id: 'big-eye', async run(c) { // 开门 → 拉闸 → 黑里挑出真的 → 送上车
       const n = []; for (const skill of ['good', 'normal', 'slow']) for (const seed of c.seeds) {
         await c.start({ ...BIG, seed: seed * 37 }); await c.log(EV); const r = await c.go({ skill, seed, only: ['big'], max: 110 }, HOME), l = await c.look(() => __log), q = await c.look(CARGO), who = `${skill}#${seed}`, w = await c.look(() => [__big.job().wrong, __big.job().real]);
-        if (!c.ok(q.home && q.list.some((x) => x[0] === 'part' && x[1] === 0 && x[2] === 0), `${who} 左眼上了车，0 元、不占格`)) c.say(JSON.stringify({ r, l, w })); c.ok(l.some((x) => x[0] === 'night:event' && x[2].id === 'knife'), `${who} 拉过电闸`); c.ok(w[0] === 0 && count(l, 'alarm') === 1 && at(l, 'big:ring')?.[2]?.why === 'took', `${who} 一次就拿对（第 ${w[1] + 1} 只），拿对才响铃`); c.ok(q.roof && Math.abs(q.roof[0]) < 0.4 && q.roof[1] > 1.6, `${who} 绑在车顶上 ${JSON.stringify(q.roof)}`); if (r.errors.length) c.ok(false, who + ' ' + r.errors.join());
+        if (!c.ok(q.home && q.list.some((x) => x[0] === 'part' && x[1] === 0 && x[2] === 0), `${who} 左眼上了车，0 元、不占格`)) c.say(JSON.stringify({ r, l, w })); c.ok(l.some((x) => x[0] === 'night:event' && x[2].id === 'knife'), `${who} 拉过电闸`); c.ok(w[0] === 0 && count(l, 'alarm') === 1 && at(l, 'big:ring')?.[2]?.why === 'took', `${who} 一次就拿对（第 ${w[1] + 1} 只），拿对才响铃`); c.ok(q.roof && Math.abs(q.roof[0]) < 0.4 && q.roof[1] > 1.6 && q.roof[2] < 0 && q.roof[2] > -5, `${who} 绑在车顶上 ${JSON.stringify(q.roof)}`); if (r.errors.length) c.ok(false, who + ' ' + r.errors.join());
         n.push(`${(at(l, 'big:home')?.[1] - at(l, 'big:open')?.[1]).toFixed(1)}/${q.grabs}`);
       } c.say(`开门到上车几秒/被抓几次：${n.join(' ')}`); await c.shot('big-eye');
     },

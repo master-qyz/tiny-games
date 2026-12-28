@@ -7,15 +7,15 @@ import { TAP } from '../../interact.js';
 import { bagOf } from '../../take.js';
 import { Badge } from './badge.js';
 
-const K = SIGN.few, UP = Math.round((PRICE.few - 1) * 100), REACH = 1.6;
+const K = SIGN.few, UP = Math.round((PRICE.few - 1) * 100), REACH = 1.75, HOME = 3.6; // REACH：让着真够得着的东西、压过“手里占着”的灰提示；HOME：离车尾这么近就不提了，马上卸货、扑车
 
 export default class Few extends Badge {
   constructor(S) { super(S, 'fine'); this.c = -1; this.tap = -9; this.n = { rolled: 0 }; }
   build() {
     const S = this.S, P = S.player, me = this; this.can = bagOf({ type: 'painting', rolled: true }) > 0;
     this.t0 = S.interact.add({ // 抱着画、身边没别的事时跟着人走的目标：动作键放下，按住抛键卷起来
-      get x() { return P.pos.x; }, get z() { return P.pos.z; }, y: 2.3, r: 9, pri: -1, kind: 'roll', mode: 'tap', ic: 'down', touch: L('放下', 'Drop'), near: () => REACH, verb: L('放下', 'Put it down'), val: 0, sub: '',
-      ready: () => (me.can && P.held?.kind === 'art' && P.held.item.type === 'painting' && !P.held.lift ? 1 : 0), down: () => S.carry.release(),
+      get x() { return P.pos.x; }, get z() { return P.pos.z; }, y: 2.3, r: 9, kind: 'roll', mode: 'tap', ic: 'down', touch: L('放下', 'Drop'), near: () => REACH, verb: L('放下', 'Drop'), val: 0, sub: '',
+      ready: () => (me.can && P.held?.kind === 'art' && P.held.item.type === 'painting' && !P.held.lift && P.pos.z > S.van.at.rear + HOME ? 1 : 0), down: () => S.carry.release(),
       alt: { key: 'throw', sec: K.roll, verb: L('卷起来', 'Roll it up'), touch: L('按住·卷', 'Roll'), ic: 'fragile', ready: () => this._fits(), done: () => this._roll() },
     });
   }

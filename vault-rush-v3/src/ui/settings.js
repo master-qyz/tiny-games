@@ -6,6 +6,7 @@ import { haptics } from '../core/haptics.js';
 import { isDesk, quit, setWindow, shareFile } from '../core/platform.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { LOSS } from '../data/tune/eco.js';
+import { stats } from '../game/stats.js';
 import { L, Z, LANG, setLang } from '../i18n.js';
 import { icon } from './icons.js';
 import { slider, segment } from './widgets.js';
@@ -125,7 +126,7 @@ const table = (ctx, scene) => h('dl.keys', KEYS[scene].filter(([k]) => keyText(k
 function cost(ctx) {
   const run = ctx.game.cur?.run, d = ctx.state.d; if (run?.plan?.act) return L('这一幕从头来。', 'This act starts over.');
   if (run?.warOf) return L('这张战书算打完了。', 'This dare counts as played.');
-  const k = LOSS.keep * (run && !run.chainN ? LOSS.quit ** (d.night?.quits || 0) : 1), p = Math.round(k * 100) + '%', zh = k === .6 ? L('六成', p) : p;
+  const k = (run?.stats.keep ?? stats(d).keep ?? LOSS.keep) * (run && !run.chainN ? LOSS.quit ** (d.night?.quits || 0) : 1), p = Math.round(k * 100) + '%', zh = k === .6 ? L('六成', p) : p;
   return L(`算失手：车上的货只留${zh}，下次还是同一副牌。`, `Counts as a bust. You keep ${p} of what's in the van, and the cards stay the same.`);
 }
 /** 暂停页。返回关闭函数；Esc、Menu 由主循环处理，这里不重复监听。B = 继续。不出现任何倒计时 */

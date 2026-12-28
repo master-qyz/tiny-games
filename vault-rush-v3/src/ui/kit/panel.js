@@ -1,6 +1,7 @@
-// 配口袋：上面三套配法和一条腰带，中间八派圆章和拥有的道具、伙计，下面一张小条（名字、说明、代价、怎么用），最底下说缺什么。
+// 道具页（配口袋）：上面三套配法和一条腰带，中间八派圆章和拥有的道具、伙计，下面一张小条（名字、说明、代价、怎么用），最底下说缺什么。
 // 点一下放进去，再点拿出来；不做拖拽，触屏容易误触。没有的东西一样都不出现。
-// 只管画和改 save.kit：改完叫 onChange(现在这套)，存盘、发事件、换车尾摆设由宿主做。root 多大就摆多大，宿主只给一个有宽有高的框。
+// 只管画和改 save.kit：改完叫 onChange(现在这套)，存盘、发事件、换车尾摆设由宿主做。
+// 装在老街外壳里（embed）时跟着奶油纸面板一起滚，焦点归外壳管，返回的 keys、tabs、start 交给它；单独用时 root 多大就摆多大。
 import { h, fill } from '../../core/util.js';
 import { boxOf } from '../../core/screen.js';
 import { watchFit } from '../../core/ui.js';
@@ -18,7 +19,7 @@ import './kit.css';
 /** 图标节点。cls 形如 '.big' */
 export const pic = (id, cls = '') => icon(id, cls.slice(1).replaceAll('.', ' '));
 export const colOf = (id) => (id in CREW ? 'crew' : ITEMS[id]?.col), hueOf = (id) => SCHOOLS[colOf(id)]?.hue || '#7d6a58';
-const pockets = (n) => L(`占 ${n} 格`, n === 1 ? '1 pocket' : `${n} pockets`);
+const pockets = (n) => L(`占 ${n} 格`, n === 1 ? '1 slot' : `${n} slots`);
 /** 怎么用。触屏上道具键的图标就是这件东西自己 */
 const how = (id) => keyed(HOW[id]).map((n) => { if (n.dataset?.k === 'tool' && document.documentElement.dataset.dev === 'touch') n.replaceChildren(pic(id)); return n; });
 /** 一件东西的说明：名字、哪一派、占几格、说明、代价、怎么用。三选一也用它 */
@@ -39,13 +40,13 @@ const WHY = {
   here: () => L('他坐着副驾驶呢，已经带上了', 'Already riding in the front seat.'),
 };
 
-export function mountKit(root, { save, card = null, onChange = () => {}, onClose = null, onNo = null }) {
+export function mountKit(root, { save, card = null, onChange = () => {}, onClose = null, onNo = null, embed = false }) {
   const cur = () => save.kit.sets[save.kit.cur], dev = document.documentElement.dataset, nav = () => !!dev.nav || dev.dev === 'pad', at = (id) => focus.cur()?.dataset?.focus === id; let own, sel = null, naming = null, say = null;
   const sets = h('div.kp-sets', { role: 'tablist', 'aria-label': L('三套配法', 'Three Loadouts') }, Array.from({ length: KIT.sets }, (_, i) => h('button.kp-set', { type: 'button', role: 'tab', 'data-focus': 'set' + i, onclick: () => turn(i) }, h('i.num', String(i + 1)), h('span')))), belt = h('div.kp-belt'), marks = h('div.kp-marks'), grid = h('div.kp-grid'), body = h('div.kp-body.scroll', marks, grid), info = h('div.kp-info', { 'aria-live': 'polite' }), tips = h('div.kp-tips');
   const pen = h('button.kp-ib', { type: 'button', 'data-focus': 'pen', 'aria-label': L('改名', 'Rename'), onclick: () => rename() }, pic('kp_pen')), shut = onClose && h('button.kp-ib', { type: 'button', 'data-focus': 'shut', 'aria-label': L('返回', 'Back'), onclick: () => onClose() }, icon('close'));
-  const head = h('div.kp-head'), inner = h('div.kp-in.scroll', head, belt, body, info, tips, h('div.kp-keys.only-pad', keys()), h('div.kp-keys.only-kbm', keys())), el = h('section.kp.paper', { 'aria-label': L('口袋', 'Pockets') }, inner); root.append(el); watchFit(body); watchFit(inner);
-  const off = focus.scope(el, { start: () => belt.querySelector('.gap') || grid.querySelector('button') || belt.querySelector('button'), back: () => (naming ? named() : onClose?.()), tabs: () => (naming ? [] : [...sets.children]), keys: { X: () => (naming ? named() : rename()), Y: () => { if (sel in CREW) ride(sel); } } });
-  function keys() { return [h('span', keyed(L('{x} 改名', '{x} Rename'))), h('span', keyed(L('{y} 坐副驾驶', '{y} Front Seat'))), h('span', keyed(L('{tabs} 换一套', '{tabs} Switch Set')))]; }
+  const head = h('div.kp-head'), inner = h('div.kp-in.scroll', head, belt, body, info, tips, h('div.kp-keys.only-pad', keys()), h('div.kp-keys.only-kbm', keys())), el = h('section.kp' + (embed ? '.in' : '.paper'), { 'aria-label': L('道具', 'Gadgets') }, inner); root.append(el); if (!embed) { watchFit(body); watchFit(inner); }
+  const start = () => belt.querySelector('.gap') || grid.querySelector('button') || belt.querySelector('button'), hot = { X: () => (naming ? named() : rename()), Y: () => { if (sel in CREW) ride(sel); } }, off = embed ? () => {} : focus.scope(el, { start, back: () => (naming ? named() : onClose?.()), tabs: () => (naming ? [] : [...sets.children]), keys: hot });
+  function keys() { return [h('span', keyed(L('{x} 改名', '{x} Rename'))), h('span', keyed(L('{y} 坐副驾驶', '{y} Front Seat'))), h('span', embed ? '' : keyed(L('{tabs} 换一套', '{tabs} Switch Set')))]; }
 
   // ---------- 改 ----------
   /** 存下来、告诉宿主、重画。keep 之后焦点还在原来那个格子上 */
@@ -80,14 +81,14 @@ export function mountKit(root, { save, card = null, onChange = () => {}, onClose
   function paintBelt() {
     const k = cur(), n = K.cells(save), free = n - K.used(k), all = [...k.items, ...k.crew]; belt.style.setProperty('--n', n);
     const slots = all.map((id, i) => h('button.kp-slot', { type: 'button', 'data-focus': 'slot' + i, 'data-id': id, 'aria-label': L(`${K.nameOf(id)}，点一下拿出来`, `${K.nameOf(id)}. Take it out`), style: { '--hue': hueOf(id), gridColumn: 'span ' + K.sizeOf(id) }, onfocus: () => show(id), onclick: () => toggle(id) }, pic(id)));
-    for (let i = 0; i < free; i++) slots.push(h('button.kp-slot.gap', { type: 'button', 'data-focus': 'slot' + (all.length + i), 'aria-label': L('空格', 'Empty pocket'), onclick: hint }, icon('plus')));
+    for (let i = 0; i < free; i++) slots.push(h('button.kp-slot.gap', { type: 'button', 'data-focus': 'slot' + (all.length + i), 'aria-label': L('空格', 'Empty slot'), onclick: hint }, icon('plus')));
     fill(belt, h('div.kp-cells' + (n > 4 ? '.many' : ''), slots), h('button.kp-slot.kp-seat', { type: 'button', 'data-focus': 'seat', 'aria-label': L(`副驾驶：${K.nameOf(k.seat)}`, `Front seat: ${K.nameOf(k.seat)}`), onfocus: () => show(k.seat), onclick: nextSeat }, pic(k.seat), h('small', L('副驾驶', 'Front'))));
   }
   /** 点了空格：晃一下还能放的那些，方向键的焦点跳到第一件 */
   function hint() { const can = [...grid.children].filter((b) => b.getAttribute('aria-pressed') === 'false' && K.canAdd(save, cur(), b.dataset.focus).ok); for (const b of can) kick(b, 'in'); if (can[0] && nav()) focus.set(can[0]); }
   function paintMarks() {
     const c = K.colors(cur()), lit = K.signs(cur());
-    for (const b of marks.children) { const id = b.dataset.focus.slice(4), n = Math.min(KIT.signAt, c[id] || 0); b.classList.toggle('on', lit.includes(id)); b.style.setProperty('--p', n / KIT.signAt); b.setAttribute('aria-label', L(`${SCHOOLS[id].name}，${n}/${KIT.signAt} 格`, `${SCHOOLS[id].name}, ${n}/${KIT.signAt} pockets`)); }
+    for (const b of marks.children) { const id = b.dataset.focus.slice(4), n = Math.min(KIT.signAt, c[id] || 0); b.classList.toggle('on', lit.includes(id)); b.style.setProperty('--p', n / KIT.signAt); b.setAttribute('aria-label', L(`${SCHOOLS[id].name}，${n}/${KIT.signAt} 格`, `${SCHOOLS[id].name}, ${n}/${KIT.signAt} slots`)); }
   }
   function paintGrid() { const k = cur(); for (const b of grid.children) { const id = b.dataset.focus, on = k.items.includes(id) || k.crew.includes(id), sit = k.seat === id; b.setAttribute('aria-pressed', String(on || sit)); b.classList.toggle('sit', sit); } }
   function paintInfo() {
@@ -96,7 +97,7 @@ export function mountKit(root, { save, card = null, onChange = () => {}, onClose
     if (had) focus.set(info.querySelector('.kp-ride') || belt.querySelector('.kp-seat'));
   }
   function paintTips() {
-    const k = cur(), odd = ODD.filter(([a, b]) => k.items.includes(a) && k.items.includes(b)).map((x) => L(x[2], x[3])), never = save.kit.sets.every((s) => !s?.items.length && !s?.crew.length), tip = never && (own.items.length || own.crew.length > 1) ? [L('放进口袋才会用上', 'Pack it to use it')] : [...odd, ...K.advice(save, k, card).map((x) => L(...x))];
+    const k = cur(), odd = ODD.filter(([a, b]) => k.items.includes(a) && k.items.includes(b)).map((x) => L(x[2], x[3])), never = save.kit.sets.every((s) => !s?.items.length && !s?.crew.length), tip = never && (own.items.length || own.crew.length > 1) ? [L('带上才会用上', 'Pack it to use it')] : [...odd, ...K.advice(save, k, card).map((x) => L(...x))];
     fill(tips, tip.slice(0, 2).map((t) => h('p', icon('up'), h('span', t))));
   }
   /** 重画会把腰带上的按钮换掉：用方向键走的，画完停回同一格；鼠标、手指点的不用还 */
@@ -110,5 +111,5 @@ export function mountKit(root, { save, card = null, onChange = () => {}, onClose
     paint(); body.scrollTop = top;
   }
   refresh();
-  return { refresh, el, dispose() { if (naming) { naming.done(); naming = null; } off(); el.remove(); } };
+  return { refresh, el, start, keys: hot, back: () => (naming ? (named(), true) : false), dispose() { if (naming) { naming.done(); naming = null; } off(); el.remove(); } };
 }

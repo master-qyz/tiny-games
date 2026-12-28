@@ -30,20 +30,20 @@ const art = (s) => (s.startsWith('cap:') ? capArt(s.slice(4)) : ART[s] || capArt
 /** 画一个 .kc。mouse：键鼠时顺带画上等价的鼠标键 */
 function draw(el) {
   const n = el.dataset.k, t = K.dev === 'touch'; el.setAttribute('aria-label', keyText(n));
-  if (t && K.ic[n]) { el.replaceChildren(icon(K.ic[n])); return; }
+  if (t && K.ic[n]) { el.replaceChildren(icon(el.dataset.ic || K.ic[n])); return; }
   if (t) { if (n === 'pause') el.replaceChildren(icon('pause')); else el.textContent = TOUCH[n] ?? ''; return; }
   const [a] = table()[n] || ['cap:' + n]; el.innerHTML = a.split(' ').map(art).join('') + (K.dev === 'kbm' && el.dataset.mouse && (n === 'action' || n === 'throw') ? '<i>/</i>' + ART[n === 'action' ? 'mouseL' : 'mouseR'] : '');
 }
 let made = []; // 写提示的人常把节点先造好、过会儿才挂上去，所以按弱引用全记着，不只查页面上的
-/** 一个按键图标节点：key('action')、key('action', { mouse: true }) */
-export function key(name, { mouse = false } = {}) {
-  const el = h('span.kc', { role: 'img', 'data-k': name, 'data-mouse': mouse ? '1' : null }); draw(el);
+/** 一个按键图标节点：key('action')、key('action', { mouse: true })。ic：触屏上固定画这个图标，不跟着按钮眼下的样子变——说的是等会儿到了那儿才按的，按钮这时还是别的图标 */
+export function key(name, { mouse = false, ic = null } = {}) {
+  const el = h('span.kc', { role: 'img', 'data-k': name, 'data-mouse': mouse ? '1' : null, 'data-ic': ic }); draw(el);
   if (made.length > 240) made = made.filter((r) => r.deref()?.isConnected); made.push(new WeakRef(el)); return el;
 }
-/** 整句提示：keyed(L('按住 {action} 蓄力', 'Hold {action} to wind up')) → [文字, 图标, 文字]，直接丢进 h()。{action+} 顺带画鼠标键 */
-export const keyed = (s) => s.split(/(\{\w+\+?\})/).filter(Boolean).map((p) => { const m = p.match(/^\{(\w+)(\+?)\}$/); return m ? key(m[1], { mouse: !!m[2] }) : p; });
+/** 整句提示：keyed(L('按住 {action} 蓄力', 'Hold {action} to wind up')) → [文字, 图标, 文字]，直接丢进 h()。{action+} 顺带画鼠标键，{action:tab_van} 触屏上固定画上车那个图标 */
+export const keyed = (s) => s.split(/(\{\w+(?::\w+)?\+?\})/).filter(Boolean).map((p) => { const m = p.match(/^\{(\w+)(?::(\w+))?(\+?)\}$/); return m ? key(m[1], { ic: m[2], mouse: !!m[3] }) : p; });
 /** 只要字：把 {action} 换成当前设备的叫法（提示条用） */
-export const keyedText = (s) => s.replace(/\{(\w+)\+?\}/g, (_, n) => keyText(n));
+export const keyedText = (s) => s.replace(/\{(\w+)(?::\w+)?\+?\}/g, (_, n) => keyText(n));
 export function refreshKeys() { const live = new Set(document.querySelectorAll('.kc')); for (const r of made) { const el = r.deref(); if (el) live.add(el); } for (const el of live) draw(el); }
 
 /** 只给 input.js 用：换设备、换手柄牌子 */

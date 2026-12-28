@@ -11,7 +11,7 @@ export default class Uniform {
   static order = 430;
   constructor(S) { this.S = S; this.blown = 0; this.fly = 0; this.v = new THREE.Vector3(); this.hi = new Map(); this.n = { hello: 0, blown: 0 }; }
   build() {
-    const S = this.S, ch = S.player.ch; wear(ch, 'chest', butlerFront(), { y: 0.02, z: 0.185 }); wear(ch, 'coat', coatTails()); this.tie = wear(ch, 'chest', bowTie(), { y: 0.07, z: 0.235 });
+    const S = this.S, ch = S.player.ch; wear(ch, 'chest', butlerFront(), { y: 0.27, z: 0.175, rx: -0.08 }); wear(ch, 'coat', coatTails()); this.tie = wear(ch, 'chest', bowTie(), { y: 0.25, z: 0.225 });
     this.loose = bowTie(); this.loose.visible = false; S.scene.add(this.loose); S.warm.push(this.loose); // 崩飞的那只，平时藏着
   }
   hud() { this.chip = this.S.hud.chip({ icon: 'uniform', at: 'tl', cls: '.sm' }); this.chip.set(''); }

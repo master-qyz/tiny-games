@@ -67,7 +67,7 @@
   background: radial-gradient(circle at 50% 8%, rgba(255, 244, 220, .5), rgba(255, 244, 220, .08) 46%, rgba(255, 244, 220, 0) 60%), radial-gradient(circle at 50% 110%, rgba(255, 220, 170, .26), transparent 44%), rgba(var(--c), .8);
   box-shadow: inset 0 0 0 2px rgba(255, 244, 222, .62), inset 0 -5px 12px rgba(24, 10, 6, .28), 0 2px 4px rgba(24, 10, 6, .35), 0 9px 20px rgba(24, 10, 6, .3); }
 .t-btn > * { pointer-events: none; } .t-btn.off { visibility: hidden; }
-.t-btn .t-ic { display: block; width: 40%; height: 40%; } .t-btn .ic { display: block; width: 100%; height: 100%; --i2: rgba(var(--c), .9); filter: drop-shadow(0 1px 1px rgba(24, 10, 6, .45)); } .t-btn .ic.flip { rotate: 180deg; }
+.t-btn .t-ic { display: block; width: 40%; height: 40%; } .t-btn .ic { display: block; width: 100%; height: 100%; --i2: rgba(var(--c), .9); filter: drop-shadow(0 1px 1px rgba(24, 10, 6, .45)); }
 .t-btn b { font: 700 var(--fs-2)/1.1 var(--body); letter-spacing: .02em; white-space: nowrap; text-shadow: 0 1px 2px rgba(24, 10, 6, .6); }
 .t-btn em { position: absolute; right: -3px; top: -3px; min-width: 25px; padding: 0 6px; border-radius: 12px; background: var(--paper); color: var(--ink); font-style: normal; font-size: 16px; line-height: 23px; box-shadow: 0 1px 3px rgba(24, 10, 6, .45); } .t-btn em:empty { display: none; }
 .t-ring, .t-ring svg { position: absolute; inset: 0; } .t-ring { inset: -6px; opacity: 0; transition: opacity .15s; } .t-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; } .t-ring circle { fill: none; stroke-width: 5; } .t-ring .tk { stroke: rgba(34, 19, 15, .55); } .t-ring .fl { stroke: var(--rc, #fff3d6); stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: round; }

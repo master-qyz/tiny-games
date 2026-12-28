@@ -14,7 +14,7 @@ const _m = new THREE.Matrix4(), _v = new THREE.Vector3(1, 0.93, 0.95);
 class Car extends Body {
   constructor() { super(CAR); }
   init(o) {
-    Object.assign(this, { near: false, hit: 0, y: 0, vx: 0, vs: 0, yaw: 0, lane: 0, tx: null, change: 0, blink: 0, to: 0, park: false, cross: 0, honk: false, dir: 1, mode: '', lean: 0, pitch: 0, daze: 0, wait: 0, run: null, zone: null, spin: 0, braking: 0, gone: false, squash: 0, still: false, boomed: false, tail: false, go: false, off: 0 }, o);
+    Object.assign(this, { near: false, hit: 0, y: 0, vx: 0, vs: 0, yaw: 0, lane: 0, tx: null, change: 0, blink: 0, to: 0, park: false, cross: 0, honk: false, dir: 1, mode: '', lean: 0, pitch: 0, daze: 0, wait: 0, run: null, zone: null, stay: false, shoved: false, act: null, aV: null, aX: null, tag: null, pile: false, smoke: false, past: false, spin: 0, braking: 0, gone: false, squash: 0, still: false, boomed: false, tail: false, go: false, off: 0 }, o);
     const t = this.t; this.hw = t.hw; this.hl = t.hl; this.hh = t.h / 2; this.mass = t.big ? 4 : t.kind === 'pickup' ? 1.2 : 1; return this;
   }
 }
@@ -105,7 +105,8 @@ export class Traffic {
     let parked = 0; for (const c of all) {
       if (c.gone) continue; // 两步之间被 clear() 收走的：别再收一次，否则同一个对象会当成两辆车用
       c.hit = Math.max(0, c.hit - dt); c.daze = Math.max(0, c.daze - dt); c.wait = Math.max(0, c.wait - dt);
-      if (c.wreck) this._wreck(c, dt); else if (c.cross) this._cross(c, dt); else this._drive(c, dt);
+      if (c.wreck) this._wreck(c, dt); else if (c.cross) this._cross(c, dt); else if (c.stay) this._stay(c, dt); else this._drive(c, dt);
+      if (!c.past && !c.wreck && (c.stay || c.act || (c.cross && !c.tail)) && c.s - van.s < 8) { c.past = true; g.beats.mark(c.tag || 'cross'); }
       c.fit(); if (c.s < van.s - (c.cross ? 40 : g.cam?.mode === 'chase' ? 28 : 60) || c.s > van.s + 330 || (c.cross && (c.x * c.cross > 44 || Math.abs(c.x) > 62))) this._drop(c); else if (c.park && c.v < 0.5 && c.s > van.s + 150 && ++parked > 3) this._drop(c); else if (!c.wreck) this._pass(c); // 封路前排得太长：远得看不清的收走几辆
     }
     let n = 0; for (const c of all) if (!c.gone) all[n++] = c; all.length = n;
@@ -120,6 +121,10 @@ export class Traffic {
       if (g.dark && c.dir < 0 && !c.cross) g.fx.glow('warm', c.s - c.t.hl - 5, c.x, 5, 0, 1.8);
     }
   }
+
+  /** 停在路上不动的：车祸、抛锚的大巴、大场面里排着的那一串。编排表里的 stay 进入视野时叫 stage */
+  stage(it) { const t = this.types[it.t ?? 0]; if (!this.g.solid.free(null, it.s, it.x, t.hw * 0.8, t.hl * 0.7, t.hl * 0.7)) return; this.add({ t, s: it.s, x: it.x, yaw: it.yaw || 0, stay: true, tag: it.tag, pile: !!it.pile, smoke: !!it.smoke }); }
+  _stay(c, dt) { c.v = 0; c.vx = damp(c.vx, 0, 2.4, dt); c.x += c.vx * dt; c.vs = damp(c.vs, 0, 2.2, dt); c.s += c.vs * dt; c.spin = damp(c.spin, 0, 2.6, dt); c.yaw += c.spin * dt; c.lean = c.pitch = 0; if (c.smoke && Math.random() < dt * 14) this.g.fx.emit('smoke', c.s + Math.cos(c.yaw) * c.hl * 0.8, c.x + Math.sin(c.yaw) * c.hl * 0.8, 1, 1, { drag: 0.05, size: 0.9, up: 2.4, life: 1.6, color: '#6a5a54' }); } // 粒子
 
   // ---------- 开车 ----------
   _drive(c, dt) {
@@ -136,6 +141,7 @@ export class Traffic {
         else { room -= 15; if (room < 9) tx = w - 0.5; } } // 来不及就慢一步，排到里道那辆后面去
       lim = Math.min(lim, Math.sqrt(13 * Math.max(0, room))); if (room < 34 && v > 7 && Z.horns < 2 && gap > 0 && gap < 110 && this.hornT <= 0) { Z.horns++; this.hornT = 0.5; g.audio.play('horn', { vol: 0.35, pan: clamp(c.x * 0.1, -0.7, 0.7), rate: 0.9 + Math.random() * 0.25 }); } // 喇叭音高，和粒子一样不影响玩法
     }
+    if (c.act) { if (c.aX !== null) tx = c.aX; if (c.aV !== null && c.aV < lim) { lim = c.aV; dec = 17; } } // 路上的活物（beats.js）：急刹、抢道、逆行、掉货
     // 跟车：和前面那辆保持车距，它停我也停；前面是死的就找空当绕
     const look = 9 + v * 1.9, room = S.ahead(c, dir, c.x + clamp(tx - c.x, -1.3, 1.3), c.hw + 0.28, look, dir < 0 ? VAN : -1), f = S.front;
     if (room < look && !(dir < 0 && f.type === COP && !f.wreck && f.mode !== 'parked')) {
@@ -192,9 +198,10 @@ export class Traffic {
   }
   /** 面包车和 c 的车身压在一起了。H 的法线从面包车指向 c */
   onVan(c, H, it) {
-    const g = this.g, van = g.van, S = g.solid, sd = Math.sign(c.x - van.x) || 1, side = Math.abs(H.nx) > Math.abs(H.ns), big = c.t.big, vn = (van.v - c.VS) * H.ns + (van.vx - c.vx) * H.nx, heavy = clamp(0.5 / c.mass, 0.08, 0.5);
+    const g = this.g, van = g.van, S = g.solid, sd = Math.sign(c.x - van.x) || 1, side = Math.abs(H.nx) > Math.abs(H.ns), big = c.t.big, out = c.cross ? -Math.sign(c.cross) : 0, vn = (van.v - c.VS) * H.ns + (van.vx - c.vx) * H.nx, heavy = clamp(0.5 / c.mass, 0.08, 0.5);
+    if (c.stay && big && !g.over && c.shoved) { if (!it && !side) { van.v = Math.max(van.v, 9); this._shove(c, van.v + 5); g.scuff(H, sd); } return S.part(van, c, H, 0, 0.3); } // 已经顶开过一次：接着往前推、往外让，别把人卡在车和护栏中间
     if (it || g.over || c.hit > 0) { if (c.hit > 0 && it === 0 && vn > 0 && side) g.scuff(H, sd); S.part(van, c, H, 0, side ? 1 - heavy : big || c.cross ? 0.85 : 0.3);
-      if (c.cross && !side && !it && !g.over) { van.v = Math.max(van.v, 6); van.vx += (-Math.sign(c.cross) * 7 - van.vx) * 0.2; g.scuff(H, -Math.sign(c.cross)); } return; } // 顶在横穿车侧面：贴着它往车尾滑，几下就出去了
+      if (out && !side && !it && !g.over) { van.v = Math.max(van.v, 6); van.vx += (out * 7 - van.vx) * 0.2; g.scuff(H, out); } return; } // 顶在横穿车侧面：贴着它往车尾滑，几下就出去了
     c.near = true;
     if (c.cross) return this._broadside(c, H, side, vn);
     if (H.ns < -0.6) { c.v = Math.min(c.v, van.v); c.hit = 0.6; if (vn > 5) g.crash({ dmg: 2, loss: 0, shake: 0.2, at: [H.s, H.x, 0.8], n: H, side: sd, light: true, what: 'car', v: vn, o: c }); return S.part(van, c, H, 0, 0.1); } // 后车刹不住顶上来
@@ -207,21 +214,23 @@ export class Traffic {
     const rel = Math.max(4, van.v - c.VS), nitro = van.boosting && !big, v0 = van.v;
     // 小车被顶飞，大车顶不动，面包车往外弹、贴着它滑过去
     if (!big) this.fling(c, v0 * (nitro ? 1.12 : 0.84), sd * g.rng.range(4, 9), nitro ? 11 : 7.4, sd);
-    else { c.hit = 0.9; c.v = Math.max(0, c.v + v0 * 0.25 * c.dir); c.vx = sd * 1.5; c.daze = 0.5; van.vx = -sd * 9; van.push = 0.3; }
+    else { c.hit = 0.9; c.v = Math.max(0, c.v + v0 * 0.25 * c.dir); c.vx = sd * 1.5; c.daze = 0.5; van.vx = -sd * 9; van.push = 0.3; if (c.stay) this._shove(c, v0 * 0.45); }
     if (nitro) { van.v *= 0.95; g.crash({ dmg: 2, loss: 0.004, shake: 0.4, at: [H.s, H.x, 0.9], n: H, side: sd, what: 'car', v: rel, o: c }); g.stunt(L('撞飞', 'Punted'), 0.6, c.x); g.debris(H.s, H.x, 0.9, 3, v0); return S.part(van, c, H, 0, 0.05); }
     van.v *= big ? 0.42 : c.dir < 0 ? 0.58 : 0.66;
     if (!big) { van.vx -= sd * 3; van.push = 0.18; }
-    const k = clamp(0.4 + rel / 28, 0.5, 1); // 撞得多重看接近速度：贴着慢车顶一下不该和迎面对撞一样疼
+    const k = van.bite(rel * 1.35); // 撞得多重看接近速度：贴着慢车顶一下不该和迎面对撞一样疼，来得及踩刹车就少挨一半
     g.crash({ dmg: ((big ? 15 : 10) + (c.dir < 0 ? 6 : 0) + Math.min(6, rel * 0.1)) * k, loss: (big ? 0.048 : 0.032) * k, shake: big ? 0.85 : 0.65, at: [H.s, H.x, 1], n: H, side: sd, heavy: true, what: 'car', v: rel, o: c }); g.debris(H.s, H.x, 0.9, big ? 4 : 3, v0 * 0.7);
     S.part(van, c, H, 0, big ? 0.9 : 0.05);
   }
+  /** 抛锚的大巴被顶动：往前蹭，往离面包车远的那边让，车尾甩开一点 */
+  _shove(c, v) { const d = Math.sign(c.x - this.g.van.x) || 1, w = this.g.track.half(c.s) - 1; c.shoved = true; c.vs = Math.max(c.vs, v); c.vx = c.x * d < w ? d * 6 : 0; c.spin = clamp(c.spin + d * 0.35, -1, 1); }
   /** 撞上横穿车：扎进侧面推着它走，再从车尾那头滑出去；蹭到车头车尾则被弹开 */
   _broadside(c, H, side, vn) {
     const g = this.g, van = g.van, S = g.solid, out = -Math.sign(c.cross), v0 = van.v; if (c.tail && !side && !c.t.big) { this.fling(c, v0 * 0.7, c.vx * 0.6 + H.nx * 4, 7, Math.sign(c.vx) || 1); van.v *= 0.7; g.crash({ dmg: 10, loss: 0.024, shake: 0.65, at: [H.s, H.x, 1], n: H, side: Math.sign(H.nx) || 1, heavy: true, what: 'cross', v: vn, o: c }); g.debris(H.s, H.x, 0.9, 3, v0 * 0.7); return S.part(van, c, H, 0, 0.05); }
     c.hit = 0.9;
     if (side) { const sd = Math.sign(H.nx); van.v *= 0.86; van.vx = -sd * 7; van.push = 0.2; c.spin += sd * 0.9 * c.cross; g.crash({ dmg: 9, loss: 0.02, shake: 0.5, at: [H.s, H.x, 1], n: H, side: sd, heavy: vn > 12, what: 'cross', v: vn, o: c }); return S.part(van, c, H, 0, 0.9); }
     c.vs += v0 * 0.24; c.spin += clamp((van.x - c.x) * c.cross * -0.16, -0.9, 0.9); c.vx *= 0.85; van.v *= 0.42; van.vx = out * 9; van.push = 0.35;
-    g.crash({ dmg: 15 + Math.min(6, v0 * 0.1), loss: 0.04, shake: 0.85, at: [H.s, H.x, 1], n: H, side: Math.sign(H.nx) || out, heavy: true, what: 'cross', v: vn, o: c }); g.debris(H.s, H.x, 1, 4, v0 * 0.4);
+    g.crash({ dmg: (15 + Math.min(6, v0 * 0.1)) * van.bite(v0), loss: 0.04 * van.bite(v0), shake: 0.85, at: [H.s, H.x, 1], n: H, side: Math.sign(H.nx) || out, heavy: true, what: 'cross', v: vn, o: c }); g.debris(H.s, H.x, 1, 4, v0 * 0.4);
     S.part(van, c, H, 0, 0.9);
   }
 }

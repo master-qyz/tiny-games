@@ -1,14 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#ef4a2a"/>
-  <g fill="#f58a2c"><path d="M256 300 60-40h110zM256 300 250-60h110zM256 300 470-40l90 90zM256 300l330-150v110zM256 300-60 40v110zM256 300-80 270v110z"/></g>
-  <circle cx="256" cy="262" r="168" fill="#ffc23d"/>
-  <g stroke="#2a1d1a" stroke-width="13" stroke-linejoin="round">
-    <path d="m108 402 34-78h100l34 78z" fill="#ffb01f"/><path d="m236 402 34-78h100l34 78z" fill="#ffd97a"/><path d="m172 324 34-78h100l34 78z" fill="#ffe7a6"/>
-    <path d="M150 246c-6-74 28-128 106-128s112 54 106 128c-32 20-68 28-106 28s-74-8-106-28z" fill="#fff8e6"/>
-    <path d="m160 178-14-88 76 38zM352 178l14-88-76 38z" fill="#ef4a2a"/>
+  <!-- 红头套的猫得意地把钱往天上撒，另一只手翻出来的口袋是空的。描边一律 13，缩到 48 像素还剩一像素多 -->
+  <defs>
+    <g id="note" stroke-linejoin="round"><path d="M-62-27Q-30-43 0-31T62-35V27Q30 43 0 31T-62 35Z" fill="#8fd08a" stroke="#2a1d1a" stroke-width="13"/><path d="M-62-27Q-30-43 0-31T62-35V27Q30 43 0 31T-62 35Z" transform="scale(.74 .6)" fill="none" stroke="#e4f5c8" stroke-width="7"/><circle r="15" fill="#ffc23d" stroke="#2a5a3a" stroke-width="6"/></g>
+    <clipPath id="body"><path d="M148 530Q138 396 200 356H312Q374 396 364 530Z"/></clipPath>
+  </defs>
+  <rect width="512" height="512" fill="#14504f"/>
+  <path fill="#1f6f6b" d="M256 280 60-60h110zM256 280 250-60h110zM256 280 470-60l90 90zM256 280l330-150v110zM256 280-60 30v110zM256 280-80 260v110zM256 280 600 340v110zM256 280-60 480v90z"/>
+  <circle cx="256" cy="262" r="196" fill="#fff3d8"/><circle cx="256" cy="262" r="182" fill="#ffc23d"/>
+  <use href="#note" transform="translate(82 112) rotate(-28) scale(.9)"/>
+  <!-- 撒钱的那只胳膊 -->
+  <g fill="none" stroke-linecap="round"><path d="M330 430Q424 408 432 290" stroke="#2a1d1a" stroke-width="86"/><path d="M330 430Q424 408 432 290" stroke="#ef4a2a" stroke-width="60"/><path d="M352 444Q444 418 450 292" stroke="#fff3d8" stroke-width="11"/></g>
+  <!-- 身子 -->
+  <path d="M148 530Q138 396 200 356H312Q374 396 364 530Z" fill="#ef4a2a" stroke="#2a1d1a" stroke-width="13"/>
+  <g clip-path="url(#body)"><path d="M140 404Q256 446 372 404V432Q256 474 140 432Z" fill="#fff3d8"/><path d="M322 360q60 50 40 170h-60q40-80 20-170z" fill="#7a1408" fill-opacity=".2"/><path d="M256 380V530" stroke="#ffc23d" stroke-width="9"/></g>
+  <!-- 另一只手把口袋整个翻出来：里子是白的，什么都没有 -->
+  <path d="M178 428Q128 410 72 452L86 500Q138 520 182 506Z" fill="#fff" stroke="#2a1d1a" stroke-width="12" stroke-linejoin="round"/><path d="M170 446Q138 436 104 456M172 490Q142 498 112 488" fill="none" stroke="#c9a86c" stroke-width="7" stroke-dasharray="11 8"/><path d="M181 418V516" stroke="#2a1d1a" stroke-width="14" stroke-linecap="round"/>
+  <path d="M182 392Q92 366 58 424" fill="none" stroke="#2a1d1a" stroke-width="68" stroke-linecap="round"/><path d="M182 392Q92 366 58 424" fill="none" stroke="#ef4a2a" stroke-width="42" stroke-linecap="round"/><path d="M168 380Q82 356 46 412" fill="none" stroke="#fff3d8" stroke-width="8"/>
+  <path d="M32 436Q22 476 46 494 70 506 90 488 98 474 86 468L92 446Q86 428 58 428 38 428 32 436Z" fill="#ffd9b0" stroke="#2a1d1a" stroke-width="12" stroke-linejoin="round"/>
+  <g transform="translate(6 -10) rotate(-6 256 230)">
+    <!-- 头套：耳朵、尖上一截黑 -->
+    <g stroke="#2a1d1a" stroke-width="13" stroke-linejoin="round"><path d="M148 190 140 66Q140 50 154 58L240 120Z" fill="#ef4a2a"/><path d="M364 190 372 66Q372 50 358 58L272 120Z" fill="#ef4a2a"/></g>
+    <path d="M144 108 140 66Q140 50 154 58L190 84Z" fill="#2a1d1a"/><path d="M368 108 372 66Q372 50 358 58L322 84Z" fill="#2a1d1a"/>
+    <path d="M164 160 161 104 208 138Z" fill="#ffd9b0"/><path d="M348 160 351 104 304 138Z" fill="#ffd9b0"/>
+    <path d="M256 104C342 104 388 158 388 236S342 368 256 368 124 314 124 236 170 104 256 104Z" fill="#ef4a2a" stroke="#2a1d1a" stroke-width="13"/>
+    <path d="M330 126C372 146 386 190 386 236 386 300 352 350 300 362 350 316 366 210 330 126Z" fill="#7a1408" fill-opacity=".2"/>
+    <path d="M234 110Q256 106 278 110L272 190H240Z" fill="#fff3d8"/>
+    <!-- 脸 -->
+    <path d="M256 176Q334 150 356 222 372 300 312 332 256 356 200 332 140 300 156 222 178 150 256 176Z" fill="#fff3d8" stroke="#2a1d1a" stroke-width="10"/>
+    <path d="M247 180h18l-4 30q-5 6-10 0zM206 184l22 2-4 20q-14-2-18-22zM306 184l-22 2 4 20q14-2 18-22z" fill="#ef4a2a"/>
+    <!-- 半眯的眼 -->
+    <g><circle cx="204" cy="248" r="30" fill="#2a1d1a"/><circle cx="204" cy="250" r="21" fill="#f5921e"/><circle cx="207" cy="250" r="13" fill="#2a1d1a"/><circle cx="198" cy="251" r="6" fill="#fff"/><path d="M168 208H242V242L168 240Z" fill="#fff3d8"/><path d="M170 240 238 243" stroke="#2a1d1a" stroke-width="13" stroke-linecap="round"/></g>
+    <g><circle cx="308" cy="248" r="30" fill="#2a1d1a"/><circle cx="308" cy="250" r="21" fill="#f5921e"/><circle cx="311" cy="250" r="13" fill="#2a1d1a"/><circle cx="302" cy="251" r="6" fill="#fff"/><path d="M270 206H344V230L270 236Z" fill="#fff3d8"/><path d="M274 236 342 230" stroke="#2a1d1a" stroke-width="13" stroke-linecap="round"/></g>
+    <!-- 咧到一边的笑 -->
+    <path d="M242 270h28q0 12-14 17-14-5-14-17z" fill="#2a1d1a"/>
+    <path d="M206 292Q256 306 318 280 314 334 264 336 218 334 206 292Z" fill="#2a1d1a"/><path d="M216 299Q258 310 308 290L305 301Q262 320 221 309Z" fill="#fff"/><path d="M236 324Q262 310 290 322 266 334 236 324Z" fill="#ef4a2a"/>
+    <path d="M160 282l24-6M164 300l22-9M352 280l-20-5M348 299l-18-9" stroke="#ef4a2a" stroke-width="9" stroke-linecap="round"/>
   </g>
-  <path d="M172 188c26-14 52-8 72 16-24 20-54 16-72-16zM340 188c-26-14-52-8-72 16 24 20 54 16 72-16z" fill="#2a1d1a"/>
-  <circle cx="212" cy="200" r="8" fill="#fff8e6"/><circle cx="300" cy="200" r="8" fill="#fff8e6"/>
-  <path d="m238 236 18 14 18-14z" fill="#2a1d1a"/>
-  <rect y="436" width="512" height="26" fill="#ffc23d"/><rect y="462" width="512" height="50" fill="#14504f"/>
+  <!-- 手 -->
+  <g transform="translate(434 232) rotate(12)"><path d="M-30 26Q-42-2-30-18-20-26-13-14L-11-32Q-4-46 6-33L8-16 13-31Q24-42 30-28L26-6Q38-16 44-4 42 22 24 34Z" fill="#ffd9b0" stroke="#2a1d1a" stroke-width="12" stroke-linejoin="round"/></g>
+  <use href="#note" transform="translate(430 112) rotate(20) scale(1.06)"/>
+  <use href="#note" transform="translate(474 372) rotate(-34) scale(.8)"/>
 </svg>

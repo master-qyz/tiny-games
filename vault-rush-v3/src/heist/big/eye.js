@@ -55,7 +55,7 @@ export default class BigEye extends BigJob {
       up: (t, held) => { t.prog = 0; if (t.mode === 'dual' && held < TAP) B._next(); },
       hold: (t, dt, held = 0) => { const two = t.mode === 'dual', set = B.st === 'set'; if ((two && held < TAP) || B.busyT > 0) return; t.prog = (t.prog || 0) + (dt * S.mult.get('act')) / (set ? 0.25 : two ? T.take - TAP : T.take); S.player.act('grab', 0.1); if (t.prog < 1) return; t.prog = 0; if (set) B._lift(); else B._take(B.sel); },
     });
-    this.fan = new Fan(S.scene, { range: T.cone, half: 0.5, color: '#ffc45a', opacity: 0.2 }); this.fan.mesh.visible = false; this.fan.mesh.name = 'big:beam'; S.warm.push(this.fan.mesh); this.dark.build(); this._knife(); const w = cachedMesh('bigeye:candy', candyGeo); w.visible = false; this.warmAt(w); S.scene.add(w); S.warm.push(w);
+    this.fan = new Fan(S.scene, { range: T.cone, half: 0.5, color: '#ffc45a', opacity: 0.2 }); this.fan.mesh.visible = false; this.fan.mesh.name = 'big:beam'; S.warm.push(this.fan.mesh); this.dark.build(); this._knife(); const w = cachedMesh('bigeye:candy', candyGeo); w.visible = false; w.userData.solo = true; this.warmAt(w); this.shade = w.customDepthMaterial; S.scene.add(w); S.warm.push(w);
   }
   hud() {
     this.chip = h('span.hh-chip.eyes', { hidden: true }, ...Array.from({ length: this.T.wrong.max }, () => h('i')), h('b')); this.chip.title = L('还能拿错几次', 'Wrong picks left'); this.S.hud.slot('mid').append(this.chip); this.clock = this.S.hud.chip({ icon: 'ev_blackout', at: 'mid' }); this.clock.on(false);
@@ -99,7 +99,7 @@ export default class BigEye extends BigJob {
   _next() { this.deep++; this.S.audio.play('hover', { vol: 0.8 }); }
   _ready(t) {
     const S = this.S, H = S.player.held; t.val = 0; t.busy = false; t.sub = ''; t.ic = 'gem';
-    if (this.phase === 'rest' && this.st === 'set') { t.x = this.pos.x; t.z = this.pos.z; t.verb = L('抱起左眼', 'Pick up the Eye'); t.touch = L('抱起', 'Pick up'); if (H) { t.busy = true; t.sub = L('先把手空出来', 'Empty your hands first'); return 2; } return 1; }
+    if (this.phase === 'rest' && this.st === 'set') { t.x = this.pos.x; t.z = this.pos.z; t.verb = L('抱起左眼', 'Pick up the Eye'); t.touch = L('抱起', 'Hug'); if (H) { t.busy = true; t.sub = L('先把手空出来', 'Empty your hands first'); return 2; } return 1; }
     if (this.phase !== 'out' || this.st !== 'tray') return 0; const row = this._row(), e = row[this.deep % row.length]; if (!e) return 0; this.sel = e.i; this._cup(e, _a); t.x = _a.x; t.z = _a.z; t.verb = L('拿这一只', 'Take this one'); t.touch = L('拿起', 'Take');
     if (H) { t.busy = true; t.sub = L('先把手空出来', 'Empty your hands first'); return 2; } if (row.length > 1) { t.mode = 'dual'; t.tap = L('换后面一只', 'Next one back'); }
     t.sub = this.dark.on ? L('光稳、会眨眼的才是真的', 'The real one is steady and blinks') : this.halo ? L('放大镜：带光圈的是真的', 'Loupe: the one with a halo is real') : L('亮着灯都一个样，去拉电闸', 'They all look alike. Go pull the breaker'); return 1;
@@ -113,7 +113,7 @@ export default class BigEye extends BigJob {
   /** 拿错：碎成一把玻璃糖。还安静着扣钟，响了铃就让下一波来得早一点 */
   _smash(e) {
     const S = this.S, T = this.T.wrong, n = ++this.wrong; this._cup(e, _a); e.gone = true; e.o.root.visible = false; S.audio.play('eyesmash'); S.engine.shake(0.25); S.fx.emit('glass', _a, 22, { speed: 3.4, up: 3 }); S.fx.emit('spark', _a, 8, { speed: 2, up: 2 }); this.chip.children[Math.min(n, T.max) - 1].classList.add('x'); S.hud.kick(this.chip, 'no');
-    const it = S.take.lay('cash', { kind: 'candy', how: 'cat', x: _a.x, z: _a.z }), P = S.player.pos, m = cachedMesh('bigeye:candy', candyGeo); it.name = L('玻璃糖', 'Glass Candy'); S.items.root.add(m); const l = Math.hypot(P.x - _a.x, P.z - _a.z) || 1; S.carry._drop(it, 'dump', _a.x, 0.45, _a.z, ((P.x - _a.x) / l) * 2.6, 3.2, ((P.z - _a.z) / l) * 2.6, { h: { type: 'cash', mesh: m }, hold: 0.7, ghost: 0.5 });
+    const it = S.take.lay('cash', { kind: 'candy', how: 'cat', x: _a.x, z: _a.z }), P = S.player.pos, m = cachedMesh('bigeye:candy', candyGeo); it.name = L('玻璃糖', 'Glass Candy'); m.customDepthMaterial = this.shade; S.items.root.add(m); const l = Math.hypot(P.x - _a.x, P.z - _a.z) || 1; S.carry._drop(it, 'dump', _a.x, 0.45, _a.z, ((P.x - _a.x) / l) * 2.6, 3.2, ((P.z - _a.z) / l) * 2.6, { h: { type: 'cash', mesh: m }, hold: 0.7, ghost: 0.5 });
     if (S.alarm) S.noise(T.t, L('拿错了', 'Wrong one'), this.pos, 'misc'); else S.hurry(T.t, L('拿错了', 'Wrong one'), this.pos); if (n >= T.max && !this.rung) { S.floatP(L('它生气了！', 'Now it is angry!'), 'bad', 1.25); this.bell('wrong'); }
   }
 
@@ -121,8 +121,8 @@ export default class BigEye extends BigJob {
   _lift() { const S = this.S; if (S.player.held) return; S.cancelBusy(); if (this.st === 'set') S.audio.play('eyetake'); this.st = 'held'; this.from.copy(this.at); this.liftT = 1; this.hands({ pose: 'two', heft: Math.max(0, (S.player.st.moveSpeed / this.T.v - 1) / 0.0105) }); if (!this.rung) this.bell('took'); }
   move(dt, mx, mz) { return this.stroll(dt, mx, mz, this.T.v, 0.48); }
   act() { if (this.tail() < DOCK) { this.home(); return; } this.S.audio.play('deny', { vol: 0.5 }); this.S.floatP(L('抱稳了，送上车', 'Hold tight. Get it to the van'), 'info', 0.9); }
-  keys() { return { action: this.tail() < DOCK ? [L('装上车', 'Load It'), 'tab_van'] : [L('抱稳', 'Hold on'), 'gem', true], throw: [L('放下', 'Set Down'), 'toss'] }; }
-  hint() { return L('{throw} 放下', '{throw} Set it down'); }
+  keys() { return { action: this.tail() < DOCK ? [L('装上车', 'Load It'), 'tab_van'] : [L('抱稳', 'Hold on'), 'gem', true], throw: [L('放下', 'Drop'), 'toss'] }; }
+  hint() { return L('{throw} 放下', '{throw} Drop'); }
   lay(how) {
     const S = this.S, P = S.player.pos, y = S.player.yaw; this.st = 'set'; this.from.copy(this.at); this.liftT = 1; _a.set(P.x + Math.sin(y) * 0.75, 0, P.z + Math.cos(y) * 0.75); if (!S.grid.los(P.x, P.z, _a.x, _a.z, 0.25)) _a.set(P.x, 0, P.z); S.grid.resolve(_a, 0.34, { self: this.c }); this.pos.copy(_a); S.audio.play('eyetake', { vol: how === 'put' ? 0.6 : 0.9, rate: 0.8 });
   }

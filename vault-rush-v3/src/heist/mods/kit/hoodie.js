@@ -11,7 +11,7 @@ export default class Hoodie {
   constructor(S) { this.S = S; this.wave = 0; this.end = 0; this.w = null; this.say = 0; this.n = { runs: 0, fooled: 0 }; }
   build() {
     const S = this.S, C = S.api.crew, s = S.run.kit.crew.find((c) => c.seat); if (!s || !C) return; this.w = C.list.find((w) => w.id === s.id) || C.guest(s.id, s.lv);
-    const ch = this.w.ch; for (const [bone, m] of [['head', redHood()], ['chest', redHoodie()]]) wear(ch, bone, m); if (this.w.guest) S.warm.push(ch.root);
+    const ch = this.w.ch; wear(ch, 'head', redHood()); wear(ch, 'chest', redHoodie(), { y: 0.27 }); if (this.w.guest) S.warm.push(ch.root);
   }
   hud() { this.chip = this.S.hud.chip({ icon: 'hoodie', at: 'tl', cls: '.sm' }); this.chip.set(this.w ? '' : L('副驾驶还空着', 'Nobody rides shotgun')); }
   /** 新进门的：这一波头一个把他叫起来，后面的跟着追剩下的几秒 */

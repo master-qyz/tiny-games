@@ -8,7 +8,7 @@ const fs = require('node:fs'), http = require('node:http'), os = require('node:o
 const arg = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
 if (process.platform === 'linux' && !process.env.DISPLAY) { const r = spawnSync('xvfb-run', ['-a', '-s', '-screen 0 1600x1000x24', process.execPath, __filename, ...process.argv.slice(2)], { stdio: 'inherit' }); if (r.error) console.error('没有屏幕，也没有 xvfb-run：', r.error.message); process.exit(r.status ?? 1); }
 
-const DEV = !!arg.dev, EXE = DEV ? require('electron') : path.join(__dirname, 'out/VaultRush-linux-x64/linux-launch.sh'), KEY = 'vault-rush-save-v3', nap = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const DEV = !!arg.dev, EXE = DEV ? require('electron') : path.join(__dirname, 'out/FlatBrokeBandits-linux-x64/linux-launch.sh'), KEY = 'vault-rush-save-v3', nap = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const SOFT = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio']; // 这里没有显卡，用软件画
 if (!fs.existsSync(EXE) || DEV && !fs.existsSync(path.join(__dirname, 'app/main.cjs'))) { console.error(DEV ? '先跑 node pack.mjs --only=none' : '先跑 node pack.mjs --only=linux'); process.exit(1); }
 
@@ -19,7 +19,7 @@ const until = async (f, ms = 8000) => { for (const t = Date.now(); Date.now() - 
 (async () => {
   // 假代理：外网的事全走它，走一次记一次。连 Chromium 自己偷偷发的也跑不掉
   const proxy = http.createServer((q, s) => { net.push(q.url); s.writeHead(502).end(); }).on('connect', (q, s) => { net.push(q.url); s.end('HTTP/1.1 502 no\r\n\r\n'); }); await new Promise((r) => { proxy.listen(0, '127.0.0.1', r); });
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'vr-smoke-')), DIR = path.join(data, 'VaultRush'), S = (x = '') => path.join(DIR, 'saves', KEY + '.json' + x), W = path.join(DIR, 'window.json'), read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return ''; } };
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'vr-smoke-')), DIR = path.join(data, 'FlatBrokeBandits'), S = (x = '') => path.join(DIR, 'saves', KEY + '.json' + x), W = path.join(DIR, 'window.json'), read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return ''; } };
   const env = (more) => { const e = { ...process.env, VR_DATA: data, LANGUAGE: '', LC_ALL: '', LANG: 'zh_CN.UTF-8', ...more }; for (const k of ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'SteamDeck', 'ELECTRON_RUN_AS_NODE']) if (!more || !(k in more)) delete e[k]; return e; };
   const argv = [...(DEV ? [path.join(__dirname, 'app')] : []), ...SOFT, `--proxy-server=127.0.0.1:${proxy.address().port}`, '--proxy-bypass-list=<-loopback>'];
   const errs = [], shot = async (g, name) => { if (arg.shots) { fs.mkdirSync(arg.shots, { recursive: true }); await g.page.screenshot({ path: path.join(arg.shots, name + '.jpg'), type: 'jpeg', quality: 80 }); } };
@@ -36,7 +36,7 @@ const until = async (f, ms = 8000) => { for (const t = Date.now(); Date.now() - 
   // ---------- 第一次开 ----------
   let g = await start(); check('开到标题', true, `${g.secs} 秒（软件画的，不代表真机）`); await shot(g, 'title-zh');
   check('页面里有 desktop，存得进去', await g.page.evaluate(() => typeof desktop.storage.setItem === 'function' && __vr.state.canPersist), await g.page.evaluate(() => [desktop.platform, desktop.lang, document.documentElement.lang]));
-  const faces = (p) => p.evaluate(async () => { const T = '金库快搬 Vault 123'; await Promise.all(['40px "ZCOOL QingKe HuangYou"', '900 20px "Noto Sans SC"', '700 20px "Barlow Condensed"', '40px "Lilita One"', '700 20px "Barlow Semi Condensed"'].map((f) => document.fonts.load(f, T))); return [...new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, '')))]; });
+  const faces = (p) => p.evaluate(async () => { const T = '撒币大盗 Broke 123'; await Promise.all(['40px "ZCOOL QingKe HuangYou"', '900 20px "Noto Sans SC"', '700 20px "Barlow Condensed"', '40px "Lilita One"', '700 20px "Barlow Semi Condensed"'].map((f) => document.fonts.load(f, T))); return [...new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, '')))]; });
   const fam = await faces(g.page); check('五套字体都是包里的', fam.length >= 5, fam);
   check('头一次开就是全屏', await g.win((w) => w.isFullScreen()));
   check('存档码能复制', await g.page.evaluate(() => navigator.clipboard.writeText('VR3').then(() => true, (e) => e.message)) === true);

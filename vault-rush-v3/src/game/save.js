@@ -2,16 +2,32 @@
 // 盘上存的是 slim 过的：和空档一样的字段不写，读的时候补回来。前两版的键只读，绝不写。
 import { L } from '../i18n.js';
 import { GEAR } from '../data/gear.js';
+import { TALENTS } from '../data/talents.js';
 import { SHOPS, PLAZA, RELICS, PARTS } from '../data/street.js';
 import { SPECIALS } from '../data/special.js';
 import { ITEMS, CREW } from '../data/kit.js';
 import { isPlace } from '../data/places.js';
+import { XP } from '../data/tune.js';
 import { SCHEMA, fresh } from './fresh.js';
+import { levelOf, spent } from './level.js';
 
 export const KEY = 'vault-rush-save-v3', BAK = KEY + '-bak';
 const OLD = ['vault-rush-save-v2', 'vault-rush-save-v1'], APP = 'vault-rush-3', ALWAYS = ['app', 'v', 'rev', 'seed', 'born', 'last'];
-/** 从第 n 版升到 n+1 版：MIGRATE[n](d) 直接改 d。一级一级升，不跳级 */
-const MIGRATE = { /* 1: (d) => { … } */ };
+/** 第一版存档只有 37 大级：每样 [相当于现在第几级, 当年一级多少钱]。这张表冻住，以后调价别动它 */
+const WAS = {
+  backpack: [[1, 4, 8, 12], [3500, 25000, 40000, 95000]], gloves: [[1, 4, 7, 10], [5500, 25000, 60000, 150000]], exo: [[1, 4, 8, 12], [9000, 25000, 60000, 150000]], shoes: [[1, 4, 8], [11000, 40000, 95000]], jammer: [[1, 4, 8], [13000, 40000, 95000]],
+  cargo: [[1, 4, 7, 10, 14], [8000, 25000, 60000, 95000, 150000]], engine: [[1, 3, 5, 8, 10], [14000, 25000, 40000, 60000, 150000]], armor: [[1, 3, 5, 8, 10], [15000, 25000, 40000, 60000, 150000]], nitro: [[1, 3, 5, 8], [25000, 40000, 60000, 95000]],
+};
+/** 从第 n 版升到 n+1 版：MIGRATE[n](d) 直接改 d（盘上那份，和空档一样的字段没写）。一级一级升，不跳级 */
+const MIGRATE = {
+  // 装备从大级换成小级：外形、属性对到一样的那一级；按新价钱算亏了的退钱。轮胎当年跟着引擎走、钉刺带归钢板管，照着补上。打过的单补发经验
+  1: (d) => {
+    const g = plain(d.gear) ? d.gear : {}, n = (id) => int(g[id], 0, WAS[id][0].length), out = {}; let back = 0;
+    for (const id of Object.keys(WAS)) { const k = n(id); if (!k) continue; const lv = WAS[id][0][k - 1], sum = (a, to) => a.slice(0, to).reduce((x, y) => x + y, 0); out[id] = lv; back += Math.max(0, sum(WAS[id][1], k) - sum(GEAR[id].price, lv)); }
+    const tires = Math.max([0, 1, 2, 4, 5, 6][n('engine')], n('armor') > 1 ? 3 : 0); if (tires) out.tires = tires; d.gear = out; if (back) d.cash = num(d.cash) + back;
+    const s = plain(d.stat) ? d.stat : {}, runs = int(s.runs), wins = int(s.wins, 0, runs); if (runs) d.xp = wins * 150 + (runs - wins) * 50;
+  },
+};
 
 // ---------- 小工具 ----------
 const plain = (o) => !!o && typeof o === 'object' && !Array.isArray(o), bad = (k) => k === '__proto__' || k === 'constructor' || k === 'prototype';
@@ -47,6 +63,7 @@ const setOf = (s) => (plain(s) ? { ...s, name: typeof s.name === 'string' ? s.na
 function clamp(d) {
   d.cash = num(d.cash); d.earned = num(d.earned); d.rev = int(d.rev);
   for (const id of Object.keys(d.gear)) if (Object.hasOwn(GEAR, id)) d.gear[id] = int(d.gear[id], 0, GEAR[id].max); else delete d.gear[id];
+  d.xp = int(d.xp); for (const id of Object.keys(d.tal)) if (Object.hasOwn(TALENTS, id)) d.tal[id] = int(d.tal[id], 0, TALENTS[id].max); else delete d.tal[id]; if (spent(d) > (levelOf(d.xp) - 1) * XP.points) for (const id in d.tal) d.tal[id] = 0; // 点数对不上的（改坏了、改了经验表）全退回来重点
   const st = d.street; for (const id of Object.keys(st.shops)) if (Object.hasOwn(SHOPS, id)) st.shops[id] = int(st.shops[id], id === 'garage' ? 1 : 0, 3); else delete st.shops[id];
   for (const id of Object.keys(st.plaza)) { const p = st.plaza[id]; if (!Object.hasOwn(PLAZA, id) || !plain(p)) delete st.plaza[id]; else { p.at = int(p.at, 0, PLAZA[id].spots - 1); p.on = int(p.on); } }
   const seen = new Set(); st.build = objs(st.build, (b) => { // 工地对不上的（店不是“现在 +1”、摆设已经有了、重复的）拆掉退钱
@@ -54,7 +71,8 @@ function clamp(d) {
     const key = b.k + b.id, ok = !seen.has(key) && (shop ? b.to === st.shops[b.id] + 1 && b.to <= 2 : !st.plaza[b.id] && !!PLAZA[b.id].price); seen.add(key);
     if (ok) { b.at = shop ? 0 : int(b.at, 0, PLAZA[b.id].spots - 1); b.on = int(b.on); if (!shop) b.to = 1; } else d.cash += (shop ? T[b.id].price[b.to - 1] : T[b.id].price) || 0; return ok;
   });
-  st.show = objs(st.show, (x) => typeof x.k === 'string').slice(0, 40); if (!plain(st.snap)) st.snap = null; st.owe = num(st.owe); st.tier = int(st.tier, 1, 5); st.visit = int(st.visit); st.fest = int(st.fest); st.once = strs(st.once); st.news = st.news.filter((x) => x !== null).slice(-8);
+  st.show = objs(st.show, (x) => typeof x.k === 'string').slice(0, 40); if (!plain(st.snap)) st.snap = null; st.owe = num(st.owe); st.idle = int(st.idle); st.tier = int(st.tier, 1, 5); st.visit = int(st.visit); st.fest = int(st.fest); st.once = strs(st.once); st.news = st.news.filter((x) => x !== null).slice(-8);
+  for (const k of Object.keys(st.bought)) if (!Number.isFinite(st.bought[k])) delete st.bought[k];
   nums(d.relics.heard, has(RELICS)); nums(d.relics.home, has(RELICS)); nums(d.lamps); nums(d.seen);
   for (const id of Object.keys(d.places)) { const p = d.places[id]; if (!isPlace(id) || !plain(p)) delete d.places[id]; else for (const k of ['runs', 'wins', 'best', 'jack']) p[k] = num(p[k]); }
   const s = d.story; s.ch = int(s.ch, 1, 8); nums(s.seen); nums(s.got, has(PARTS)); nums(s.ease); nums(s.lampDim); s.staff = strs(s.staff); s.home = int(s.home);
@@ -119,6 +137,6 @@ export function fromCode(txt) {
 }
 export function toFile(d, now = new Date()) {
   const p = (n) => String(n).padStart(2, '0'), stamp = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}`;
-  return { name: `vault-rush-3-${stamp}.json`, text: JSON.stringify({ app: APP, v: SCHEMA, at: now.toISOString(), code: toCode(d), note: L('《金库快搬》的存档。在设置里选“从文件读取”就能接着玩。', 'A Vault Rush save. Pick "Load from file" in Settings to keep playing.') }, null, 1) };
+  return { name: `flat-broke-${stamp}.json`, text: JSON.stringify({ app: APP, v: SCHEMA, at: now.toISOString(), code: toCode(d), note: L('《撒币大盗》的存档。在设置里选“从文件读取”就能接着玩。', 'A Flat Broke Bandits save. Pick "Load from file" in Settings to keep playing.') }, null, 1) };
 }
 export function fromFile(text) { const o = json(text); return fromCode(plain(o) ? o.code : text); }

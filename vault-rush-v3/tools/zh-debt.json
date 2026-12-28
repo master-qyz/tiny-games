@@ -1,20 +1,10 @@
 {
- "src/art/city.js": 1,
  "src/art/facade.js": 43,
  "src/art/furnAtlas.js": 20,
  "src/art/heavy.js": 1,
- "src/art/materials.js": 2,
- "src/art/vanPaint.js": 15,
+ "src/art/materials.js": 1,
+ "src/art/vanPaint.js": 10,
  "src/art/vehicles.js": 2,
  "src/data/config.js": 314,
- "src/hub/advice.js": 1,
- "src/hub/base.js": 32,
- "src/hub/hub.js": 7,
- "src/hub/job.js": 70,
- "src/hub/panels.js": 112,
- "src/hub/result.js": 63,
- "src/hub/rows.js": 21,
- "src/hub/settings.js": 75,
- "src/hub/title.js": 27,
  "src/ui/bankart.js": 2
 }

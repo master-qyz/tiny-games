@@ -1,12 +1,13 @@
 // 探图：没进过的房间盖着蓝图翻板，人走到门口就翻开，家具和货从地上长出来。没有房间的图上什么都不做。
 // 分工：谁在哪间、哪扇门通哪间由 S.areas（areas.js）算；翻板 lids.js（图案 paint.js）；门口的提示 hints.js；门板、锁、钻机、钥匙 doors.js；踢门 kick.js；值班的 nap.js。这里管什么时候翻、翻开以后把东西一件件叫出来。
 // 会翻开的四种情形：走近没锁的门 walk；人、伙计、扔出去的货进了屋 in；断路时侧窗通着的和脚印要穿过的 bell；别的插件叫的（how 随它写）。保安进出不翻，只在盖板上留脚印。
+import * as THREE from 'three';
 import { ROOM } from '../../data/tune/rooms.js';
 import { roomIcons } from '../../game/deal.js';
 import { clamp, easeOutBack } from '../../core/util.js';
 import { MAPS } from '../../data/maps/index.js';
 import { L } from '../../i18n.js';
-import { Lids } from './lids.js';
+import { Lids, heights, waits } from './lids.js';
 import { wordsOf } from './paint.js';
 import { Doors } from './doors.js';
 import { Hints } from './hints.js';
@@ -38,11 +39,21 @@ export default class Rooms {
   build() {
     const S = this.S; if (!this.A.on) return;
     for (const b of S.level.boxes) { const r = this.A.under(b.x, b.z); if (!r) continue; r.boxes.push(b); show(b, false); S.level.doorBatch.refresh(b.door.mesh); }
-    for (const r of this.list) if (r.hid) S.light.lift(r.id, 0); this.lids = new Lids(S, this.list); this.doors.build(); this.kick.build(); this.nap.build(); this.hints = new Hints(S, this.doors, this.lids);
+    for (const r of this.list) { // traps：机关房的激光柱是 hazards.js 摆的，跟着家具一起长
+      r.traps = S.haz.lasers.filter((l) => l.room === r.id).map((l) => l.grp); r.tall = heights(r); for (const g of r.traps) g.scale.y = 0.01; if (!r.hid) continue;
+      S.light.lift(r.id, 0); for (const o of [r.grp, ...r.objs]) { if (!o.isMesh) S.warm.push(o); o.traverse((m) => { if (m.isMesh) S.warm.push(m); }); } // 盖着的家具在黑幕里先画一遍：头一回画要把顶点传进显存，别等到翻开那一帧才传
+    }
+    this.lids = new Lids(S, this.list); this.doors.build(); this.kick.build(); this.nap.build(); this.hints = new Hints(S, this.doors, this.lids);
     if (new URLSearchParams(location.search).get('lids') === '0') for (const r of this.list) { Object.assign(r, { go: true, t: 99, from: r.doors[0], lo: 0 }); while (!this._pop(r)); } // ?lids=0：看图用，进门就全翻开了
   }
-  /** 插件都搭好了，锁着的门这时候才变成实心 */
-  hud() { if (this.lids) this.doors.arm(); }
+  /** 插件都搭好了，锁着的门这时候才变成实心。只有盖着的屋里才有的货，一样拿一件缩成看不见的小点，在黑幕里先画一遍，不然翻开那一秒半里头一回画到会顿一下 */
+  hud() {
+    if (!this.lids) return; this.doors.arm(); const S = this.S, P = S.player.pos, seen = new Set(), dot = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4), g = new THREE.Group(); g.name = 'rooms:dots'; g.position.set(P.x, 0.5, P.z);
+    for (const r of this.list) if (r.hid) for (const h of r.h) for (const { im } of h.pool?.parts || []) if (!seen.has(im)) {
+      seen.add(im); const m = new THREE.InstancedMesh(im.geometry, im.material, 1); m.setMatrixAt(0, dot); if (im.instanceColor) m.setColorAt(0, new THREE.Color('#ffffff')); m.castShadow = im.userData.cast ?? im.castShadow; m.receiveShadow = im.receiveShadow; m.visible = false; g.add(m); S.warm.push(m);
+    }
+    S.scene.add(g); S.rf.hide.push(g); for (const q of S.guards.list) { S.warm.push(q.ch.root); q.ch.root.traverse((m) => { if (m.isMesh) S.warm.push(m); }); } // 保安也一样：说不准翻开时谁正好在屋里
+  }
   /** 盖着的屋里有什么，门外不许提示 */
   prompt(t) { if (t.rd && !OUTDOORS.has(t.kind) && this.A.under(t.x, t.z)) t.rd = 0; }
   prefer(best) { return this.lids ? this.kick.prefer(best) : best; }
@@ -50,7 +61,7 @@ export default class Rooms {
   landed(l) { this._in(l.x, l.z); }
   flying(l) { if (this.lids) this.doors.brush(l.x, l.z, 0.9); }
   alarm() { if (!this.lids) return; this.doors.bell(); this.hints.bell(); this.nap.bell(); }
-  drive(g, dt, d) { return this.lids ? this.nap.drive(g, dt) || this.kick.drive(g, dt, d) : null; }
+  drive(g, dt, d) { return this.lids ? this.nap.drive(g) || this.kick.drive(g, dt, d) : null; }
   /** 盖板底下的巡逻看不见外面，手电的光也不许从盖板下露出来 */
   vision(r, who) { return who?.ch && this.A.under(who.x, who.z) ? 0 : r; }
 
@@ -100,22 +111,24 @@ export default class Rooms {
   }
   /** 盖板翻走、东西像立体书一样弹起来。真 = 全部归位 */
   _pop(r) {
-    const S = this.S, t = r.t, lag = Math.hypot(r.x1 - r.x0, r.z1 - r.z0) / ROOM.lid.speed, end = t > POP.end + lag * 0.5, k = clamp((t - POP.grp - lag * 0.35) / POP.each, 0, 1), e = end ? 1 : Math.max(0.01, k ? easeOutBack(k) : 0.01);
+    const S = this.S, t = r.t, lag = Math.hypot(r.x1 - r.x0, r.z1 - r.z0) / ROOM.lid.speed, end = t > POP.end + lag * 0.5, k = clamp((t - POP.grp - lag * 0.35) / POP.each, 0, 1);
     this.lids.flip(r, r.from.x, r.from.z, t);
     if (r.hid) { if (t < POP.grp) return false; this._show(r); }
-    r.grp.scale.y = e; for (const o of r.pop) if (o.mesh.parent === o.par) o.mesh.scale.y = o.sy * e; for (const b of r.boxes) { b.top.scale.y = e; S.level.doorBatch.refresh(b.door.mesh); }
+    while (r.wait[0] && t >= r.wait[0][0]) r.wait.shift(); const e = (r.e = end ? 1 : clamp(k ? easeOutBack(k) : 0, 0.01, Math.min(r.wait[0]?.[1] ?? 1.2, r.e + (t - r.tp) * POP.rise))); r.tp = t; // 前头还压着盖板的高家具，先别高过盖板
+    r.grp.scale.y = e; for (const o of r.pop) if (o.mesh.parent === o.par) o.mesh.scale.y = o.sy * e;
+    for (const b of r.boxes) { const u = end ? 1 : clamp((t - POP.item - b.at) / POP.each, 0, 1); b.top.scale.y = Math.max(0.01, u && easeOutBack(u)); S.level.doorBatch.refresh(b.door.mesh); } // 保管箱墙一人多高，各等各的盖板翻走
     let n = 0; for (let i = r.lo; i < r.items.length && n < POP.perFrame; i++) { // 货按离门远近一件件长；一帧最多动这么多件，长好的从头划掉
       const q = r.items[i], u = end ? 1 : clamp((t - POP.item - q.at) / POP.each, 0, 1), ok = u >= 1 && (end || e >= 1); if (!end && u <= 0) break; if (i === r.lo && ok) r.lo++;
-      if (q.done || q.h.dead || q.h.fa !== q.p) { q.done = true; continue; } // 已经被人拿走、挪开的不管。架子弹过头那一下货不跟着高，不然就停在半空了
+      if (q.done || q.h.dead || q.h.fa !== q.p) { q.done = true; continue; } if (u >= 1 && !ok && q.e === e) continue; q.e = e; // 已经被人拿走、挪开的不管。架子弹过头那一下货不跟着高，不然就停在半空了
       const p = q.p, s = u >= 1 ? 1 : Math.max(0.001, easeOutBack(u)); S.items.place(q.h, p[0], p[1] * Math.min(1, e), p[2], p[3], p[4], p[5], p[6] * s, p[7] * s); if (ok) q.done = true; else q.h.fa = p; n++;
     }
     S.light.lift(r.id, clamp((t - 0.3) / 0.9, 0, 1)); if (!end || r.lo < r.items.length) return false; r.items = r.pop = r.boxes = []; r.h.length = 0; return true;
   }
   /** 盖板离地了：屋里的东西从这一刻起算露面 */
   _show(r) {
-    const S = this.S, F = r.from; r.hid = false; r.grp.visible = true; r.pop = r.objs.map((mesh) => { mesh.visible = true; return { mesh, par: mesh.parent, sy: mesh.scale.y }; });
-    for (const b of r.boxes) { show(b, true); let o = b.door.mesh.userData.par; while (o.parent) o = o.parent; b.top = o; }
-    r.items = r.h.filter((h) => !h.dead && h.fa).map((h) => { h.room = null; return { h, p: h.fa, at: (Math.hypot(h.fa[0] - F.x, h.fa[2] - F.z) / ROOM.lid.speed) * 0.8, done: false }; }).sort((a, b) => a.at - b.at);
+    const S = this.S, F = r.from; r.hid = false; r.grp.visible = true; r.pop = r.objs.map((mesh) => { mesh.visible = true; return { mesh, par: mesh.parent, sy: mesh.scale.y }; }); for (const mesh of r.traps) r.pop.push({ mesh, par: mesh.parent, sy: 1 });
+    const at = (x, z) => (Math.hypot(x - F.x, z - F.z) / ROOM.lid.speed) * 0.8; r.wait = waits(r); r.e = 0.01; r.tp = r.t; for (const b of r.boxes) { show(b, true); let o = b.door.mesh.userData.par; while (o.parent) o = o.parent; b.top = o; b.at = at(b.x, b.z); }
+    r.items = r.h.filter((h) => !h.dead && h.fa).map((h) => { h.room = null; return { h, p: h.fa, at: at(h.fa[0], h.fa[2]), done: false }; }).sort((a, b) => a.at - b.at);
   }
   dispose() { this.lids?.dispose(); }
 }

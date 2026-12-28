@@ -18,6 +18,7 @@ import { placeOf } from './data/places.js';
 import { fontCssIn } from './core/fonts.js';
 import { createScreen } from './core/screen.js';
 import { takeCarried } from './core/carry.js';
+import { holdOut, dropOut, outElsewhere } from './core/outlock.js';
 import { prefs, setPref } from './core/prefs.js';
 import { storage } from './core/platform.js';
 import { h } from './core/util.js';
@@ -26,7 +27,11 @@ import { syncFull, toggleFull } from './ui/fullscreen.js';
 
 const Q = new URLSearchParams(location.search);
 const debug = Q.has('debug');
-if (L('zh', 'en') === 'en') { document.title = 'Vault Rush'; const b = document.querySelectorAll('#boot b,#boot span'); b[0].textContent = 'Vault Rush'; b[1].textContent = 'Picking the lock…'; }
+if (L('zh', 'en') === 'en') {
+  document.title = 'Flat Broke Bandits'; const b = document.querySelectorAll('#boot b,#boot span'); b[0].textContent = 'Flat Broke Bandits'; b[1].textContent = 'Picking the lock…';
+  // 主屏幕图标下面放得下的是短名；桌面版没有清单这一行
+  document.querySelector('meta[name=apple-mobile-web-app-title]')?.setAttribute('content', 'Flat Broke'); const m = document.querySelector('link[rel=manifest]'); if (m) m.href = m.href.replace('manifest.webmanifest', 'en-manifest.webmanifest');
+}
 
 // 场景惰性加载；构建时会内联进同一个文件
 const LOAD = {
@@ -77,7 +82,7 @@ class Game {
     this._watchAway(); this._watchGpu();
     globalThis.__vr = this; if (debug) this.debug = { start: (o) => this.start(o) }; // 机器人唯一的进场口
 
-    this.back = this.state.resumeOut(); // 上一单中途关了网页：先收尾，老街上飘一句
+    this.back = this.state.d.out && await outElsewhere() ? null : this.state.resumeOut(); // 上一单中途关了网页：先收尾，老街上飘一句。另一页正打着的那一单不碰
     await fonts;
     const start = debug ? Q.get('scene') : null, n = (k) => (Q.get(k) === null ? undefined : +Q.get(k)), place = Q.get('place') || 'corner';
     const opt = { ch: n('ch'), tier: n('tier'), seed: n('seed'), gear: Q.get('gear') || undefined, kit: Q.get('kit') || undefined, night: Q.get('night') || undefined, plan: Q.get('plan') ? JSON.parse(Q.get('plan')) : undefined };
@@ -92,7 +97,7 @@ class Game {
   // ---------- 一单的分流 ----------
   /** 出发。card 为空 = 新存档第一单；opt 见 game/run.js。先写“出门了”并落盘，再转场 */
   startRun(card, opt) {
-    const run = createRun(this.state.d, card, opt); this.state.depart(run);
+    const run = createRun(this.state.d, card, opt); this.state.depart(run); holdOut();
     return this.go(run.plan.act === 3 || run.plan.mini === 'mini1' ? 'escape' : 'heist', { run });
   }
   /** 银行那一段结束：开车离开、被抓、中途退出 */
@@ -110,20 +115,22 @@ class Game {
     return this.home(run);
   }
   /** 回街：先落账、落盘，再转场，转场时关掉网页也不丢这一单。连环劫问不问“不回家”由老街看 chain.canStart */
-  home(run) { const sum = this.state.settle(run); return this.go('street', { mode: 'home', sum, run }); }
+  home(run) { const sum = this.state.settle(run); dropOut(); return this.go('street', { mode: 'home', sum, run }); }
   /** 零号金库三幕共用，不结算：记下这一幕、清掉“出门了”，再问要不要接着来 */
   async finale(run, ok) {
-    const { act } = run.plan; this.state.pull(); const help = GATES[actDone(this.state.d, act, ok, run.stuck)]; this.state.close(run); // 先并别的标签页存的，不然 close 里一并就把这一幕冲掉了。help：下回来帮忙的那位守的是哪一关
+    const { act } = run.plan; this.state.pull(); const help = GATES[actDone(this.state.d, act, ok, run.stuck)]; this.state.close(run); dropOut(); // 先并别的标签页存的，不然 close 里一并就把这一幕冲掉了。help：下回来帮忙的那位守的是哪一关
     if (ok && act === 3) return this.go('street', { show: 'homecoming' });
     const go = !run.quit && await this.ask({ title: ok ? L('过了一关', 'One down') : L('这一幕没成', 'Not this time'), text: ok ? L('歇口气再走，还是一口气接着来？过了的不用重来。', "Catch your breath, or keep going? You won't have to redo this part.") : help ? L(`下回有人帮忙：${help.tip.friend[0]}。这一幕从头来？`, `You'll have help next time: ${help.tip.friend[1]}. Start this part over?`) : L('街坊们都还在。这一幕从头来？', "Everyone's still here. Start this part over?"), yes: ok ? L('接着来', 'Keep going') : L('再来', 'Again'), no: L('先回去', 'Head back') });
     return go ? this.startRun(blank({ place: 'zero', kind: 'zero', seed: (run.seed + 1) % 2 ** 28 })) : this.go('street', { mode: 'home' });
   }
   /** 战书打完：不结算、不算单数，只清掉“出门了” */
-  warDone(run) { this.state.close(run); return this.go('street', { mode: 'home', run }); }
+  warDone(run) { this.state.close(run); dropOut(); return this.go('street', { mode: 'home', run }); }
   /** 暂停页“退出这一单”：场景当场收尾，再走 finishHeist / finishEscape */
   abandon() { this.cur?.quit?.(); }
   /** 只取代码、不建场景：老街一翻开今晚的卡就先取银行那一份。place：顺手先合成那个地方要用的声音 */
   prefetch(name, place) { if (place) this.audio.warmPlace?.(place); return LOAD[name]().catch(() => {}); }
+  /** 留在显存里、眼下又不看的场景（老街）：影子和大画布先放掉，回来自动重传。but：这个别放 */
+  rest(but) { for (const [n, x] of Object.entries(this.scenes)) if (n !== but && x.constructor.keep && x.scene) releaseScene(x.scene); }
   /** 问一句，默认停在“好”上；关掉等于“不” */
   ask({ title, text, yes, no }) { return new Promise((res) => { let r = false; this.ui.modal({ title, body: h('p', text), cls: 'settings', buttons: [{ text: yes, act: () => { r = true; } }, { text: no, kind: 'ghost' }], onclose: () => res(r) }); }); }
 
@@ -136,7 +143,7 @@ class Game {
       await this.ui.wipe(async () => {
         this.warming = true; // 从释放旧场景到预编译完新场景都不渲染，免得把已释放的贴图又传回显存
         this.engine.keepPrograms(); this.cur?.exit?.(); this.audio.stopLoops?.();
-        const K = this.cur?.constructor.keep; if (K && this.name !== name) { if (K(this.engine)) releaseScene(this.cur.scene); else { this.cur.dispose(); delete this.scenes[this.name]; } } // 老街的几何和着色器留着，影子和大画布先从显存里放掉，回来自动重传；低画质下整个放掉。银行、撤离每次离开自己就清干净了
+        const K = this.cur?.constructor.keep; if (K && this.name !== name && !K(this.engine)) { this.cur.dispose(); delete this.scenes[this.name]; } this.rest(name); // 老街低画质下整个放掉，平时留着几何和着色器。银行、撤离每次离开自己就清干净了
         this.ui.hud.replaceChildren(); this.ui.screen.replaceChildren();
         this.input.setLayout(null); this.input.bot = null;
         this.timeScale = 1; this.paused = false; this.engine.trauma = 0;
@@ -180,7 +187,7 @@ class Game {
     if (on && this.cur?.canPause === false) return; // 结局已定，庆祝 / 被捕镜头不许打断
     this.paused = on;
     this.audio.duck?.(on); this._busy();
-    this.input.releaseAll();
+    this.input.releaseAll(); if (on) this.cur?.onPause?.();
     if (!on) { this._closePause?.(); this._closePause = null; return; }
     const { openPause } = await import('./ui/settings.js');
     if (!this.paused || this._closePause) return; // 加载期间已经恢复

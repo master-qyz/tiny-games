@@ -42,7 +42,7 @@ export default [
       await c.start({ ...BIG, seed: 11 }); await c.look(READY); await c.log(EV);
       const r = await c.look((S) => { const V = globalThis.__vr, B = __big.job(), P = S.player, b = V.input.bot, o = { hearts: P.hearts }; P.pos.set(B.pos.x, 0, B.pos.z + 0.95); B._lift(); for (let i = 0; i < 20; i++) V.step(1 / 30); const g = S.guards.spawn('guard', P.pos.x, P.pos.z + 1.3, { state: 'chase' }); g.state = 'chase'; for (let i = 0; i < 90 && B.st === 'held'; i++) V.step(1 / 30); o.st = B.st; o.stun = +g.stun.toFixed(1); let far = 9; for (let i = 0; i < 14; i++) { V.step(1 / 30); far = Math.min(far, Math.hypot(B.at.x - g.x, B.at.z - g.z) + Math.abs(B.at.y - 1.12)); } o.onHead = +far.toFixed(2); for (let i = 0; i < 75; i++) { P.inv = Math.max(P.inv, 0.2); V.step(1 / 30); } o.after = B.st; o.near = +Math.hypot(B.pos.x - P.pos.x, B.pos.z - P.pos.z).toFixed(2); o.grabs = S.run.grabs; o.left = P.hearts; o.held = !!P.held; return o; });
       c.say(JSON.stringify(r)); c.ok(r.st === 'helm' && r.onHead < 0.12 && r.stun > 2.5, '铃铛扣在保安头上，他晕着'); c.ok(r.grabs === 0 && r.left === r.hearts && !r.held, '人没被抓'); c.ok(r.after === 'set' && r.near < 1.3, `铃铛滚回脚边（${r.near} 米）`); await c.shot('big-bell-hit');
-      await c.go({ skill: 'normal', only: ['big'], big: { loud: true }, max: 80 }, () => __big.job().phase === 'home'); c.ok(await c.look(() => __big.job().phase === 'home'), '再抱起来，还是上了车');
+      await c.look((S) => { for (const g of S.guards.list) if (g.stun > 0) g.stun = 12; }); /* 上面干等了两秒半，补给他 */ await c.go({ skill: 'normal', only: ['big'], big: { loud: true }, max: 80 }, () => __big.job().phase === 'home'); c.ok(await c.look(() => __big.job().phase === 'home'), '再抱起来，还是上了车');
     },
   },
   {

@@ -63,11 +63,11 @@ register('big', {
 });
 globalThis.__big = {
   job: () => job(globalThis.__vr.cur),
-  /** 绑上车顶的那一件现在在哪：[离车中线, 最低点多高, 前后中点离车尾]，都是世界坐标量的；没绑着返回 null */
+  /** 绑上车顶的那一件现在在哪：[离车中线, 最低点多高, 前后中点离车尾]，按车现在停的（或者已经开走的）地方算；没绑着返回 null */
   roofAt() {
     const S = globalThis.__vr.cur, o = S.van.root.getObjectByName('big:' + job(S)?.which); if (!o) return null; S.van.root.updateWorldMatrix(true, true); let x0 = 1e9, x1 = -1e9, y = 1e9, z0 = 1e9, z1 = -1e9; const v = o.position.clone();
     o.traverse((m) => { const p = m.isMesh && m.visible && m.geometry.attributes.position; if (p) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y = Math.min(y, v.y); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } });
-    return [(x0 + x1) / 2 - S.van.at.x, y, (z0 + z1) / 2 - S.van.at.rear].map((n) => +n.toFixed(2));
+    const r = S.van.root.position; return [(x0 + x1) / 2 - r.x, y, (z0 + z1) / 2 - (r.z - S.van.van.rear)].map((n) => +n.toFixed(2));
   },
   async map() {
     const { MAPS, fillMap } = await import('/src/data/maps/index.js'); if (MAPS.corner.cat) return false; const [B, D] = await Promise.all([import('/src/data/maps/banks.js'), import('/src/game/deal.js')]), raw = fillMap('corner', B.MAPS.corner);

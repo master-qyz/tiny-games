@@ -13,7 +13,7 @@ export class Kick {
   constructor(S, doors) { this.S = S; this.doors = doors; this.cand = null; this.held = []; this.seq = 0; this.pose = { action: 'none', lean: 0 }; }
   build() {
     this.t = {
-      x: 0, z: 0, y: 1.9, r: 99, pri: 0, kind: 'kick', mode: 'tap', mode0: 'tap', ic: 'rm_kick', touch: L('踢门', 'Kick'), verb: L('踢上门', 'Slam it'), sub: L('顶住三秒', 'Holds for 3 seconds'), val: 0, prog: 0, rd: 0, dim: false,
+      x: 0, z: 0, y: 1.9, r: 99, pri: 0, kind: 'kick', mode: 'tap', mode0: 'tap', ic: 'rm_kick', touch: L('踢门', 'Kick Shut'), verb: L('踢上门', 'Slam it'), sub: L('顶住三秒', 'Holds for 3 seconds'), val: 0, prog: 0, rd: 0, dim: false,
       near: () => 0, ready: () => (this.cand ? 1 : 0), down: () => { if (this.cand) this.slam(this.cand); }, up() {}, hold() {},
     };
   }

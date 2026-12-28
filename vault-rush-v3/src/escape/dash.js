@@ -13,8 +13,8 @@ export class Dash {
   /** top 表盘最大读数（km/h） */
   constructor(top) {
     this.top = Math.ceil(top / 20) * 20; this.v = {};
-    let tk = '', tl = '', nums = ''; const step = 40;
-    for (let k = 0; k <= this.top; k += 10) { const a = this.deg(k), big = k % step === 0, q = `M${pt(73, a)}L${pt(big ? 64 : 69, a)}`; big ? (tl += q) : (tk += q); if (big) { const [x, y] = pt(53, a).split(' '); nums += `<text x="${x}" y="${+y + 4.6}">${k}</text>`; } }
+    let tk = '', tl = '', nums = ''; const step = 40, label = this.top > 300 ? 80 : 40; // 后几家的表到 440，数字隔一格写一个，不挤在一起
+    for (let k = 0; k <= this.top; k += 10) { const a = this.deg(k), big = k % step === 0, q = `M${pt(73, a)}L${pt(big ? 64 : 69, a)}`; big ? (tl += q) : (tk += q); if (k % label === 0) { const [x, y] = pt(53, a).split(' '); nums += `<text x="${x}" y="${+y + 4.6}">${k}</text>`; } }
     const cut = (s) => SEG.map((a) => `M${pt(80, a * s)}L${pt(96, a * s)}`).join('');
     const g = h('div.ds-face', { html: `<svg xmlns="${NS}" viewBox="-112 -108 224 152">
       <defs><linearGradient id="dsPl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3f34"/><stop offset=".5" stop-color="#34211a"/><stop offset="1" stop-color="#1e110d"/></linearGradient><radialGradient id="dsFc" cy=".3"><stop offset="0" stop-color="#3f2b23"/><stop offset="1" stop-color="#1c0f0b"/></radialGradient></defs>

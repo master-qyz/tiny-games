@@ -35,7 +35,7 @@ export async function openPage(page, p) {
 
 /** 走进登记的一个画面：随机数先固定住，走完停在那一刻 */
 export async function openScene(page, s) {
-  await page.evaluate(async ({ f, arg }) => { const V = __vr, R = Math.random; V.ui.instant = true; V.ui.closeAll(); if (V.paused) await V.pause(false); let n = 5; Math.random = () => (n = (n * 16807) % 2147483647) / 2147483647; try { await (0, eval)(`(${f})`)(arg); } finally { Math.random = R; } }, { f: String(s.run), arg: s.arg });
+  await page.evaluate(async ({ f, arg }) => { const V = __vr, R = Math.random; V.ui.instant = true; V.ui.closeAll(); if (V.paused) await V.pause(false); let n = 5; Math.random = () => (n = (n * 16807) % 2147483647) / 2147483647; try { await (0, eval)(`(${f})`)(arg); } finally { Math.random = R; } if (V.cur !== V.scenes?.street) V.rest?.(); /* 自己另搭了一条街的画面：真街那份别算进显存 */ }, { f: String(s.run), arg: s.arg });
 }
 
 /** 假手柄：换掉 navigator.getGamepads。页面里 __pad.set('A',1)、__pad.stick('L',x,y)（y 上为负，和真手柄一样）、__pad.off() */

@@ -59,6 +59,9 @@ export class Items {
     if (delay <= 0) this.place(h, from.x, from.y, from.z, yaw, 0, 0, s0);
   }
 
+  /** 从半空摘下来：不再往原来的地方飞，也不叫 done。东西归叫的人 */
+  unfly(h) { const i = this.fly.findIndex((f) => f.h === h); if (i >= 0) { this.fly[i] = this.fly[this.fly.length - 1]; this.fly.pop(); } }
+
   // ---------- 散落 ----------
   /** 在地上放 / 抛出一件货。item 是 S.take 造的那个对象，捡起来还是它。L.wall：碰过墙或家具；L.it 就是 item */
   drop(item, x, y, z, vx = 0, vy = 0, vz = 0, o = {}) {

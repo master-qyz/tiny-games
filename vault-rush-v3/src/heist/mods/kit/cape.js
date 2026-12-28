@@ -55,5 +55,5 @@ export default class Cape {
     o.visible = true; const a = this.yaw || 0, s = this.side * 0.95; o.position.set(P.x + Math.cos(a) * s, 0.5 + 0.95 * k, P.z - Math.sin(a) * s); o.rotation.set(0, a, 0); const A = o.geometry.attributes.position, p = A.array, b = this.base, T = S.t * 13;
     for (let i = 0; i < p.length; i += 3) { const u = b[i] * this.side + 0.5, v = -b[i + 1] / 0.85, w = Math.sin(T - u * 5 - v * 2.2); p[i] = b[i] * k; p[i + 1] = b[i + 1] * k + Math.sin(T * 0.7 - u * 4) * 0.05 * u; p[i + 2] = b[i + 2] + w * 0.16 * (0.15 + v) * (0.3 + u) + (1 - k) * v * 0.5; } A.needsUpdate = true;
   }
-  label(k) { if (k !== 'tool') return null; const n = Math.ceil(this.cd); return this.spent ? { text: L('手里有货', 'Full'), ic: 'cape', busy: true } : { text: BTN.cape, ic: 'cape', ...(n > 0 && { n }), busy: n > 0 || !!this.st || !!this.S.player.held?.drive }; }
+  label(k) { if (k !== 'tool') return null; const n = Math.ceil(this.cd); return this.spent ? { text: L('手里有货', 'Paws full'), ic: 'cape', busy: true } : { text: BTN.cape, ic: 'cape', ...(n > 0 && { n }), busy: n > 0 || !!this.st || !!this.S.player.held?.drive }; }
 }

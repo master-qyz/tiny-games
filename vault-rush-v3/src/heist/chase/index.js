@@ -58,7 +58,7 @@ export default class Chase {
   _loose() { if (this.item) for (const l of this.S.items.loose) if (l.item === this.item) return l; return null; }
 
   // ---------------------------------------------------------------- 响铃与断路
-  /** 停在外面、推到一半的大件：断完以后它们也得推得回车尾 */
+  /** 停在外面、推到一半的大件：断完以后它们也得推得回车尾。没碰过的（it 还空着，老物件礼花筒也是）不算：都算进来，深处那几间一处也断不成 */
   _parked() { return this.S.heavy.list.filter((p) => p.it && p.it !== this.item && !p.loaded && !p.held).map((p) => ({ x: p.x, z: p.z, r: Math.max(p.r, WIDE) })); }
   _choose(order = this.order) { const P = this.S.player.pos; return this.ways.choose(order, P.x, P.z, { r: this.wide, push: this.push, also: this._parked() }); }
   /**

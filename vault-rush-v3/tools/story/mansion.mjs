@@ -1,6 +1,6 @@
 // 豪宅剧本。跑法：node tools/bot-special.mjs mansion（或单写 mansion-push …，--v 看每条断言，--shots=目录 出图，--lang=en，--view=deck|ipadl|ip13）
 //   quiet 一次不错开完五层，管家没看见　slip 故意错三次：两次提醒、三次醒，已经开的还是你的　push 整个推走　dawn 站到天亮 / 一直冲刺
-//   muted 关掉声音只看圈　butler 第二次来管家巡夜　noise 主卧里的大声算错一次　night 第二次来的人和东西
+//   muted 关掉声音只看圈　slipper 四米外甩拖鞋　butler 第二次来管家巡夜　noise 主卧里的大声算错一次　night 第二次来的人和东西
 const load = (c) => c.page.evaluate(async () => { await import('/tools/bots/mansion.js'); });
 const NOJAM = 'jammer:0'; // 不带信号屏蔽器：天亮就是整 180 秒
 /** 进一局豪宅。首次来 first:true（管家在餐厅伺候），以后 first:false（管家巡夜） */
@@ -49,6 +49,21 @@ export default [
       c.ok(!three.asleep && three.why === 'slip', '错三次他坐起来'); c.ok(three.alarm, '警报响了'); c.ok(three.st === 'bolt', '剩下的锁死了'); c.ok(three.bag.includes('nest1'), '已经开的还是你的'); c.ok(three.log.filter((n) => n === 'boss:slip').length === 3 && three.log.includes('boss:woke'), '三次 boss:slip、一次 boss:woke'); await c.shot('slip-3');
       const chase = await c.look((S) => { const M = __man.M, B = M.boss; S.player.inv = 99; const st = new Set(), P = S.player; let near = 99; for (let k = 0; k < 600; k++) { P.inv = 9; __vr.input.bot = { move: { x: 0, y: 0 } }; __vr.step(1 / 60); st.add(B.g.state); near = Math.min(near, Math.hypot(B.g.x - P.pos.x, B.g.z - P.pos.z)); } return { st: [...st], near, left: B.left, ok: isFinite(B.g.x) }; });
       c.ok(chase.st.includes('shoes') || chase.st.includes('rise'), `起床的几步：${chase.st.join(' → ')}`); c.ok(chase.st.includes('chase') && chase.near < 2.5, `趿着拖鞋追到你跟前（最近 ${chase.near.toFixed(1)} 米）`);
+    },
+  },
+  {
+    id: 'mansion-slipper',
+    async run(c) {
+      // 他钉在床边、你站在四米多外、别的保安都挪到街上：只看拖鞋
+      await enter(c); await room(c);
+      const r = await c.look((S) => {
+        const M = __man.M, B = M.boss, P = S.player, g = B.g, said = []; const f = S.hud.radio; S.hud.radio = (t, ...q) => { said.push(t); return f.call(S.hud, t, ...q); }; M.wake('slip'); __man.wait(0.1); const cry = [...said]; S.hud.radio = f; for (let k = 0; k < 600 && g.state !== 'chase'; k++) { P.inv = 9; __man.wait(1 / 60); } const gx = g.x, gz = g.z, base = g.speed; let px = M.doll.x - 3.6, pz = M.doll.z - 2.8; const out = { d: Math.hypot(px - gx, pz - gz), los: S.grid.los(gx, gz, px, pz, 0.15, { h: 1.2 }), at: [], hit: [], base, cry };
+        let dodge = 0; const step = () => { if (B.shots.length === 2 && dodge < 1.3) { dodge += 0.09; px += 0.09; } g.x = gx; g.z = gz; for (const o of S.guards.list) if (o !== g) { o.x = S.grid.van.x; o.z = S.grid.van.z - 6; } P.inv = 0; P.pos.x = px; P.pos.z = pz; __man.wait(1 / 60); };
+        const t0 = S.t; let was = g.state; for (let k = 0; k < 900 && B.left > 0 || k < 120; k++) { step(); if (g.state === 'fling' && was !== 'fling') out.at.push(+(S.t - t0).toFixed(2)); was = g.state; const n = B.hits || 0; if (n === 1 && !out.hit.length) out.hit.push(S.mult.get('move')); }
+        for (let k = 0; k < 90; k++) step(); return { ...out, hits: B.hits || 0, shots: B.shots.length, rest: B.shots.every((q) => q.rest), after: S.mult.get('move'), left: B.left, feet: B.ch.slip.map((m) => m.visible), slid: Math.hypot(P.pos.x - px, P.pos.z - pz), speed: g.speed, bag: P.bag.length, phase: S.phase };
+      });
+      c.ok(r.cry.length === 1, `一醒电台马上改口：${r.cry.join(' / ')}`); c.ok(r.los && r.d > 1.9 && r.d < 6, `隔着 ${r.d.toFixed(1)} 米、看得见`); c.ok(r.shots === 2 && r.left === 0 && r.feet.every((v) => !v), `两只都甩出来了，脚上光着（第 ${r.at.join(' / ')} 秒抬脚）`); c.ok(r.at[1] - r.at[0] >= 5, `两只隔 ${(r.at[1] - r.at[0]).toFixed(1)} 秒`);
+      c.ok(r.slid < 0.05, `侧的那一步没被家具挡住（差 ${r.slid.toFixed(2)} 米）`); c.ok(r.hits === 1, `站着不动挨一下，看见飞来侧一步就躲开（挨了 ${r.hits} 下）`); c.ok(Math.abs(r.hit[0] - 0.6) < 0.01 && Math.abs(r.after - 1) < 0.01, `挨一下慢到 ${r.hit[0]}，一秒后恢复 ${r.after}`); c.ok(r.phase === 'play' && r.rest, '不算被抓，拖鞋落在地上'); c.ok(r.speed > r.base * 1.05, `光脚跑得快一点（${r.base.toFixed(2)} → ${r.speed.toFixed(2)}）`);
     },
   },
   {

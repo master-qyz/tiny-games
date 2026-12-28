@@ -25,9 +25,9 @@ export default class MansionShow {
     this.land = { x: clamp(v.x, f.x0 + 0.6, f.x1 - 0.6), z: f.z + 1.75 }; S.grid.resolve(this.land, S.player.r); const D = (this.deep = this.M?.door || { x: f.x, z: f.z + 12, w: 4 }), G = S.grid, map = S.level.map, dine = (map.props || []).find((q) => q[0] === 'dining');
     this.table = dine ? { x: G.X(dine[1] - 0.9), z: G.Z(dine[2] + 1.0) } : { x: f.x + 8, z: f.z + 6 }; this.rich = RIGS.rich ? makeRig('rich') : null; if (this.rich) { S.scene.add(this.rich.root); S.areas?.own(this.rich.root, this.table.x, this.table.z); }
     if (!mode) { this.finish(true); return; }
-    const d = v.door, L0 = this.land, gate = [f.x + 1.15, f.z - 0.15]; this.step = [[d.x, d.z], [v.x + (d.x < v.x ? -1.75 : 1.75), v.rear + 0.4], gate]; this.inn = [gate, [f.x + 0.5, f.z + 0.7], [L0.x, L0.z]]; const hall = Math.min(D.z - 5, f.z + 6.2);
+    const d = v.door, L0 = this.land, gate = [f.x + 1.05, f.z + 1.15]; this.step = [[d.x, d.z], [v.x + (d.x < v.x ? -1.75 : 1.75), v.rear + 0.4], gate]; this.inn = [gate, [f.x + 0.4, f.z + 1.3], [L0.x, L0.z]]; const hall = Math.min(D.z - 5, f.z + 6.2);
     // 管家的几段路：门里 → 门口 → 让开 → 领进去（往餐厅那边拐）；短版从前厅往走廊里走
-    this.meet = [[f.x - 1.2, f.z + 3.2], [f.x - 1.2, f.z - 0.1]]; this.lead = [[f.x - 1.2, f.z - 0.1], [f.x - 1.5, f.z + 2.2], [f.x + 2.2, hall]]; const w = this.M?.but?.way; this.off = w ? [[w[1].x, w[1].z - 4.2], [w[1].x, w[1].z]] : null; if (this.M) { this.M.quiet = true; this.M.act = (g, dt) => this._butler(g, dt); }
+    this.meet = [[f.x - 1.1, f.z + 4], [f.x - 1.1, f.z + 1.15]]; this.lead = [[f.x - 1.1, f.z + 1.15], [f.x - 1.7, f.z + 3], [f.x + 2.2, hall]]; const w = this.M?.but?.way; this.off = w ? [[w[1].x, w[1].z - 4.2], [w[1].x, w[1].z]] : null; if (this.M) { this.M.quiet = this.M.lure = true; this.M.act = (g, dt) => this._butler(g, dt); }
     S.audio.warmPlace?.('mansion'); S.ui.bannerEl.hidden = true; const P = S.player; P.hidden = true; P.silMat.visible = false; P.ch.root.visible = false; P.pos.set(d.x, 0, d.z); P.yaw = 0; for (const q of S.crew.list) q.ch.root.visible = false; if (mode === 'short') { S.door.open(1); P.pos.set(L0.x, 0, L0.z); } else S.door.close();
     this._dom(); this._keys(); this.tap = false; this._tap = (e) => { if (!S.game.paused && !e.target.closest?.('button:not(.t-btn), .modal, input') && !e.repeat && !/^(Escape|KeyP|KeyF|Tab|F\d+|(Meta|Control|Alt|OS)(Left|Right)?)$/.test(e.code || '')) this.tap = true; };
     this._listen(true); S.hud.root.classList.add('show'); this._van(0, 0); this._shot(0);
@@ -43,7 +43,7 @@ export default class MansionShow {
   _keys() {
     const T = this.T, f = this.f, v = this.S.grid.van, D = this.deep, tall = this.S.engine.w < this.S.engine.h, crack = [D.x, 0.6, D.z - 1.4, tall ? 7 : 10.5, 0.82];
     this.keys = this.mode === 'short' ? [[0, ...crack], [T.back, ...crack]]
-      : [[0, v.x - 0.5, 0.6, v.rear - 1.2, tall ? 9 : 17, 0.86], [T.park, v.x - 0.3, 0.8, f.z - 1.3, tall ? 8 : 13, 0.76], [T.meet, f.x, 1.25, f.z + 0.1, tall ? 5.2 : 7.6, 0.44], [T.in, f.x, 1.2, f.z + 0.3, tall ? 5 : 7, 0.44], [T.peek, ...crack], [T.back, crack[0], crack[1], crack[2] + 0.2, crack[3] * 0.94, crack[4]]];
+      : [[0, v.x - 0.5, 0.6, v.rear - 1.2, tall ? 9 : 17, 0.86], [T.park, v.x - 0.3, 0.8, f.z - 1.3, tall ? 8 : 13, 0.76], [T.meet, f.x, 1.15, f.z + 1.2, tall ? 5 : 7.4, 0.46], [T.in, f.x, 1.1, f.z + 1.3, tall ? 4.8 : 6.8, 0.46], [T.peek, ...crack], [T.back, crack[0], crack[1], crack[2] + 0.2, crack[3] * 0.94, crack[4]]];
   }
 
   // ---------------------------------------------------------------- 镜头
@@ -84,7 +84,7 @@ export default class MansionShow {
     if (full) {
       if (this._once('stop', t >= T.park)) A.play('winchjam', { vol: 0.25, rate: 0.7 }); if (this._once('step', t >= T.out)) A.play('open', { vol: 0.35, rate: 0.8 });
       if (this._once('door', t >= T.door)) A.play('catcreak', { vol: 0.7, rate: 0.7 }); S.door.open(clamp((t - T.door) / 0.5, 0, 1)); if (this._once('ahem', t >= T.ahem)) A.play('ahem', { vol: 0.8, rate: 0.85, pan: -0.2 });
-      if (this._once('bow', t >= T.bow + 0.12)) { this.e.say.hidden = false; A.play('click', { vol: 0.4 }); } if (this._once('hush', t >= T.in + 0.75)) this.e.say.hidden = true;
+      if (this._once('bow', t >= T.bow + 0.12)) { this.e.say.hidden = false; A.play('click', { vol: 0.4 }); } if (this._once('hush', t >= T.in + 0.5)) this.e.say.hidden = true;
     }
     if (this._once('breath', t >= T.breath) && M) { M.breath.phase = 'out'; M.breath.t = 0; sound(S, 'ms_out', { vol: 0.95 }); } if (t > T.breath + 0.1 && M && !this.done.loud && t >= T.breath + M.breath.len) { this.done.loud = true; M.quiet = false; sound(S, 'ms_in', { vol: 0.6 }); }
     if (this._once('bell', t >= (full ? T.back + 0.1 : T.end - 0.5))) A.play('catbell', { vol: 0.5 }); S.audio.loop('engine', full && !this.rich && t < 0.5 ? 0.22 * (1 - t / 0.5) : 0, { rate: 0.7 });
@@ -108,7 +108,7 @@ export default class MansionShow {
   _rest() {
     const S = this.S, v = S.grid.van, r = S.van.root, M = this.M, g = M?.but; S.door.open(1); S.audio.loop('engine', 0); r.position.set(v.x, 0, v.rear + S.van.van.rear); r.rotation.y = PI; S.van.door = 1; S.van.van.doors.open(1); S.van.speed = 0; S.van.pitch = 0;
     for (const w of S.crew.list) { w.x = w.home.x; w.z = w.home.z; w.ch.root.visible = true; w.ch.root.position.set(w.x, 0, w.z); } if (this.rich) { this.rich.root.position.set(this.table.x, 0, this.table.z); this.rich.root.rotation.y = 0; }
-    if (M) { M.quiet = false; M.act = null; } if (g) { g.ch.bow = 0; if (this.mode && g.way) { g.x = g.way[1].x; g.z = g.way[1].z; g.yaw = PI / 2; g.wi = 2 % g.way.length; g.see = 0; g.wait = 0; } }
+    if (M) { M.quiet = M.lure = false; M.act = null; } if (g) { g.ch.bow = 0; if (this.mode && g.way) { g.x = g.way[1].x; g.z = g.way[1].z; g.yaw = PI / 2; g.wi = 2 % g.way.length; g.see = 0; g.wait = 0; } }
   }
   finish(skip) {
     if (this.over) return; this.over = true; const S = this.S, P = S.player, d = this.land; this._rest(); if (!this.mode) return; // 调试：主角留在院子里的出生点，自动玩家照旧

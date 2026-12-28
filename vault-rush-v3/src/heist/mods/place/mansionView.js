@@ -66,14 +66,16 @@ export class MansionView {
   }
   /** 卧室门缝里漏出来的暖光，跟着呼吸一亮一灭：全图最重要的一处指引 */
   _door() {
-    const S = this.S, D = this.M.door; if (!D) return; const m = (this.glow = new THREE.Mesh(new THREE.PlaneGeometry(D.w * 1.9, 5.2).rotateX(-H), new THREE.MeshBasicMaterial({ map: soft(), color: '#ffb35a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); m.position.set(D.x, 0.05, D.z); m.renderOrder = 2; S.scene.add(m); S.rf.hide.push(m); this.own.push(m);
+    const S = this.S, D = this.M.door; if (!D) return; const g = new THREE.BufferGeometry(), a = [new THREE.PlaneGeometry(D.w * 2, 6).rotateX(-H).translate(0, 0.06, -1.6), new THREE.PlaneGeometry(D.w * 1.7, 4.2).rotateX(PITCH).translate(0, 1.1, 0.3)]; // 地上漏出来的一滩，门上罩着的一团
+    for (const k of ['position', 'uv']) { const n = k === 'uv' ? 2 : 3; g.setAttribute(k, new THREE.Float32BufferAttribute(a.flatMap((q) => [...q.attributes[k].array]), n)); } g.setIndex([0, 2, 1, 2, 3, 1, 4, 6, 5, 6, 7, 5]); a.forEach((q) => q.dispose());
+    const m = (this.glow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: soft(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false }))); m.material.color.setRGB(1.7, 0.84, 0.2); m.position.set(D.x, 0, D.z); m.renderOrder = 2; S.scene.add(m); S.rf.hide.push(m); this.own.push(m);
   }
 
   // ---------------------------------------------------------------- 每帧
   update(dt) {
     const M = this.M, S = this.S, b = M.breath, t = (this.t += dt), out = b.phase === 'out', e = smooth(b.k), lid = !!S.areas?.under(this.dollAt.x, this.dollAt.z), zz = M.asleep; this.breath = zz ? (out ? 1 - e : e) : damp(this.breath, 0.2, 6, dt); // 吸进来鼓、呼出去瘪
     this.quilt.scale.y = zz ? 0.86 + 0.42 * this.breath : damp(this.quilt.scale.y, 0.5, 5, dt); this.quilt.scale.z = 1 + 0.02 * this.breath; if (!zz) this.quilt.position.z = damp(this.quilt.position.z, BED.quilt[2] + 0.3, 4, dt);
-    if (this.glow) { const near = clamp(1 - (Math.hypot(S.player.pos.x - this.M.door.x, S.player.pos.z - this.M.door.z) - 2) / 14, 0.35, 1); this.glow.material.opacity = (zz ? 0.12 + 0.5 * (1 - this.breath) : 0.5) * near; }
+    if (this.glow) { const near = this.M.lure ? 1.2 : clamp(1 - (Math.hypot(S.player.pos.x - this.M.door.x, S.player.pos.z - this.M.door.z) - 2) / 14, 0.5, 1); this.glow.material.opacity = (zz ? 0.16 + 0.66 * (1 - this.breath) : 0.5) * near * (lid ? 1 : 0.3); }
     this._layers(dt); this._ring(b, lid); this._sleep(dt, b, lid); const left = S.time, ring = zz && left <= DOLL.jiggle && !S.out; this.clock.rotation.z = ring && !CALM ? Math.sin(t * 46) * 0.16 : 0; this.clock.position.y = 0.92 + (ring ? Math.abs(Math.sin(t * 23)) * 0.06 : 0);
   }
   _layers(dt) {
