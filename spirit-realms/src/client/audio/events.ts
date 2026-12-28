@@ -101,10 +101,11 @@ export class Events {
       if (l.length && Math.random() < 0.09) { const e = l[Math.floor(Math.random() * l.length)], own = e.v.owner === st.you; this.cry(e, own ? (Math.random() < 0.5 ? 'happy' : 'call') : e.v.mood === 'angry' ? 'angry' : 'idle', own ? 0.4 : 0.55, own ? 24 : 12); }
     }
     if ((this.stepT -= dt) <= 0) { // 10Hz：他人脚步
-      const el = 0.1 - this.stepT; this.stepT = 0.1; for (const e of this.near) { if (e.speed < 0.9 || (e.anim !== 'walk' && e.anim !== 'run')) continue; const sp = e.v.sp ? getSpecies(e.v.sp) : undefined, z = sp ? sp.body.size * (e.v.scale ?? 1) : 1.7; if (sp && (sp.body.hover || z < 0.95)) continue; const s = (this.stride.get(e.id) ?? 0) + e.speed * Math.min(el, 0.2), need = z > 3 ? z * 0.9 : 1.5 + z * 0.35; if (s < need) { this.stride.set(e.id, s); continue; } this.stride.set(e.id, 0); const f = this.surface(e.x, e.y, e.z); if (z > 3) this.at('stomp:' + f, e.x, e.y, e.z, clamp(z / 6, 0.5, 1.1)); else this.at('step:' + f, e.x, e.y, e.z, sp ? 0.35 * z : 0.55, { prio: 0 }); }
+      const el = 0.1 - this.stepT; this.stepT = 0.1; for (const e of this.near) { if (e.speed < 0.9 || (e.anim !== 'walk' && e.anim !== 'run')) continue; const sp = e.v.sp ? getSpecies(e.v.sp) : undefined, z = sp ? sp.body.size * (e.v.scale ?? 1) : 1.7; if (sp && (sp.body.hover || z < 0.95)) continue; const s = (this.stride.get(e.id) ?? 0) + e.speed * Math.min(el, 0.2), need = z > 3 ? z * 0.9 : sp ? 1.5 + z * 0.35 : 0.64 + e.speed * 0.172; if (s < need) { this.stride.set(e.id, s); continue; } this.stride.set(e.id, 0); const f = this.surface(e.x, e.y, e.z); if (z > 3) this.at('stomp:' + f, e.x, e.y, e.z, clamp(z / 6, 0.5, 1.1)); else this.at('step:' + f, e.x, e.y, e.z, sp ? 0.35 * z : 0.55, { prio: 0 }); }
       const self = st.ents.get(st.you); if (self?.anim === 'swim') { this.swim += self.speed * el + el * 0.5; if (this.swim > 2.1) { this.swim = 0; this.s.play('swim', { vol: 0.8 }); } } if (now % 5 < 0.1 && this.stride.size > 80) this.stride.clear();
     }
   }
   /** 综合战斗强度 0..1 */
+  get fighting() { return this.foes > 0 || this.calm <= 0.25; }
   get intensity() { const f = this.foes ? 0.34 + 0.12 * Math.min(4, this.foes) : 0; return clamp(Math.max(this.heat, f), 0, 1); }
 }

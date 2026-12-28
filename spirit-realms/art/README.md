@@ -14,6 +14,8 @@
 
 它会重写 `src/client/assets/avatar/` 和 `src/client/render/models/human/avatar-index.ts`，不要手改这两处。`npm run dev` 后打开 `dev/gear.html?v=avatar` 可看单件、整套、混搭、动作和 NPC。
 
+上场比例另有一层校准：网格按统一骨架导出，`src/client/render/models/human/rig.ts` 的 `FIG` 按设计图给少女、少年各一套头颈肩尺寸。要复查就开 `dev/avatar-fit.html`，它用正交镜头拍出设计图同款站姿，叠到设计图上比轮廓。
+
 ## 旧版：头部模型（`heads/`）
 
 `src/client/assets/bust/*.bin` 由这里的脚本生成，改脸型、发型请改源文件再重新导出，不要手改 .bin。

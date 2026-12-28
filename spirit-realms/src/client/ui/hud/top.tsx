@@ -52,19 +52,20 @@ export function LobbyBar({ app }: { app: App }) { const l = lobby.value; if (!l 
 export function Edges({ app }: { app: App }) { const s = app.store, v = s.vit.value, r = s.realm.value; beat.value; if (!v) return null; const k = v.hp / (v.maxHp || 1), out = r && Math.hypot(r.cx - s.me.x, r.cz - s.me.z) > r.r; return <>{k < 0.32 && v.downed === undefined && <div class="edge hurt" style={{ opacity: 0.35 + (0.32 - k) * 2 }} />}{out && <div class="edge mist" />}{v.ultLeft ? <div class="edge ulte" /> : null}</>; }
 
 // 普通敌人不因准星路过而弹条。收服对象优先，其次是正在交战的目标。
-export function EnemyBar({ app }: { app: App }) {
-  beat.value;
-  const s = app.store, h = app.ctl.hud, sn = h.snare?.value;
-  let enemy: CEnt | undefined, nearest = 24;
-  if (bossNow(app)) return null;
+export function foeNow(app: App): CEnt | undefined {
+  const s = app.store, h = app.ctl.hud, sn = h.snare?.value; let enemy: CEnt | undefined, nearest = 24;
   for (const e of s.ents.values()) {
     const v = e.v;
     if (v.boss || !hostile(app, e) || e.hpr <= 0) continue;
-    if (sn?.id === e.id) { enemy = e; break; }
+    if (sn?.id === e.id) return e;
     if (e.hpr >= .999 && v.mood !== 'angry' && v.k !== 'raider') continue;
     const d = Math.hypot(e.x - s.me.x, e.z - s.me.z);
     if (d < 24 && (d < nearest || e.id === h.target.value)) { enemy = e; nearest = e.id === h.target.value ? 0 : d; }
   }
+  return enemy;
+}
+export function EnemyBar({ app }: { app: App }) {
+  beat.value; if (bossNow(app)) return null; const enemy = foeNow(app), sn = app.ctl.hud.snare?.value;
   if (!enemy) return null;
   const v = enemy.v, sp = v.sp && getSpecies(v.sp), ready = sn?.id === enemy.id && sn.state === 'ready';
   return <div class="foe" data-id={enemy.id}>

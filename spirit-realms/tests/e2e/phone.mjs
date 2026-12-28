@@ -25,15 +25,12 @@ export class Phone extends Player {
   async tap(sel, text, o = {}) { const r = await this.spot(sel, text, o); await this.tapAt(r.x, r.y, o.hold ?? 60); await sleep(o.after ?? 250); return r; }
   // ── 摇杆与视角 ──
   async stick(x, y) { const v = this.p.viewportSize(); if (!this.pts.has(1)) { const b = await this.ev(() => { const r = document.querySelector('.tl-base').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width / 2]; }); this.base = b; await this.press(1, b[0], b[1]); } const [a, b, R] = this.base; await this.drag(1, Math.max(2, a + x * R), Math.min(v.height - 2, b - y * R)); }
-  /** 快捷格每页三枚，沿排列方向滑到目标页。 */
-  async hotSlot(i) {
-    const sel = `.hb[data-slot="${i}"]`;
-    for (let n = 0; n < 3; n++) {
-      if (await this.p.locator(sel).isVisible()) return this.tap(sel, undefined, { still: true });
-      const r = await this.spot('.hb:not([hidden])', undefined, { still: true }), { width, height } = this.p.viewportSize();
-      await this.press(6, r.x, r.y); await this.drag(6, r.x - (width > height ? 32 : 0), r.y - (width > height ? 0 : 32), 3); await this.lift(6); await sleep(160);
-    }
-    throw new Error('未翻到快捷格 ' + (i + 1));
+  /** 快捷格全摆在外面，直接点 */
+  hotSlot(i) { return this.tap(`.hb[data-slot="${i}"]`, undefined, { still: true }); }
+  /** 主界面上每个触点的外框；圆键 r 为半径。入场动画先走完，免得量到半途 */
+  pads() {
+    return this.ev(() => { for (const a of document.getAnimations()) try { if (a.effect.getComputedTiming().endTime !== Infinity) a.finish(); } catch { /* 循环动画停不下来 */ }
+      return [...document.querySelectorAll('.hud :is(.hb,.dock button,.pad .tb,.pad .node,.pad .core,.pad .combo,.pad .snare,.tap button),.tl-base')].filter(e => e.checkVisibility() && getComputedStyle(e).visibility !== 'hidden').map(e => { const b = e.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2, t = document.elementFromPoint(x, y), c = e.classList, k = c.contains('hb') ? 'hot' : e.closest('.dock') ? 'dock' : e.closest('.tap') ? 'act' : ['atk', 'jump', 'dodge', 'node', 'core', 'combo', 'snare'].find(n => c.contains(n)) ?? 'stick'; return { k, n: e.getAttribute('aria-label') ?? (e.textContent || '摇杆'), x, y, l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, R: getComputedStyle(e).borderRadius.includes('50%') ? Math.min(b.width, b.height) / 2 : 0, hit: k === 'stick' || !!t && e.contains(t) }; }); });
   }
   async unstick() { await this.lift(1); }
   /** 右半边拖动转视角。横屏的起手处避开右下那圈幻技键，按在键上是转不动的 */

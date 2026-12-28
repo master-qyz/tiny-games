@@ -64,6 +64,10 @@ export class Player {
   ev(f, a) { return this.p.evaluate(f, a); }
   wait(ms) { return this.p.waitForTimeout(ms); }
   async until(f, a, ms = 15000, why = '') { try { await this.p.waitForFunction(f, a, { timeout: ms, polling: 120 }); return true; } catch { if (why) throw new Error(`等不到：${why}`); return false; } }
+  /** 任务卡现在写着什么；没有卡为 null。k=触屏放大倍数 */
+  card() { return this.p.evaluate(() => { const c = document.querySelector('.hud .track'); if (!c) return null; const T = s => c.querySelector(s)?.innerText.replace(/\s+/g, ' ').trim() ?? '', r = c.getBoundingClientRect(), k = +getComputedStyle(document.documentElement).getPropertyValue('--tk') || 1; return { open: c.classList.contains('open'), n: document.querySelectorAll('.track').length, tag: T('.hd em'), name: T('.nm'), goals: [...c.querySelectorAll('.goal')].filter(e => e.checkVisibility()).map(e => ({ text: e.querySelector('span').innerText.trim(), num: e.querySelector('b')?.innerText ?? '', ok: e.classList.contains('ok'), now: e.classList.contains('now') })), how: T('.how').replace(/^怎么做 ?/, ''), label: T('.how>b'), box: { x: r.x, y: r.y, r: r.right, b: r.bottom }, w: r.width / k, h: r.height / k }; }); }
+  /** 等任务卡里「怎么做」那一行变成 re 的样子，且正做的目标是 goal */
+  async how(re, goal, ms = 6000) { const t0 = Date.now(); let c; do { c = await this.card(); if (c?.open && re.test(c.how) && c.label === '怎么做' && (!goal || c.goals.some(g => g.now && g.text === goal))) return c; await sleep(150); } while (Date.now() - t0 < ms); throw new Error(`「怎么做」不对，要 ${re}${goal ? '（' + goal + '）' : ''}，卡上是：${JSON.stringify(c)}`); }
   text(sel = '#ui') { return this.p.evaluate(s => (document.querySelector(s)?.innerText ?? '').replace(/\s+/g, ' '), sel); }
   /** 自身状态快照 */
   me() {

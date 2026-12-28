@@ -12,7 +12,7 @@ interface LoopNode { src: AudioScheduledSourceNode[]; g: GainNode; f?: BiquadFil
 /** 程序化层：噪声 + 滤波，由 tick 随机起伏 */
 const NOISES: Record<string, { col: 'w' | 'p' | 'b'; type: BiquadFilterType; f: [number, number]; q: number; g: number; tau: number; wide?: boolean }> = {
   wind: { col: 'p', type: 'bandpass', f: [220, 620], q: 0.6, g: 0.3, tau: 1.6, wide: true }, howl: { col: 'p', type: 'bandpass', f: [430, 980], q: 9, g: 0.42, tau: 1.2, wide: true }, leaves: { col: 'w', type: 'highpass', f: [2200, 3800], q: 0.4, g: 0.05, tau: 0.9, wide: true },
-  sand: { col: 'w', type: 'bandpass', f: [1300, 3400], q: 0.7, g: 0.16, tau: 0.8, wide: true }, downpour: { col: 'w', type: 'bandpass', f: [900, 1500], q: 0.4, g: 0.12, tau: 2.5, wide: true }, waves: { col: 'p', type: 'lowpass', f: [280, 1700], q: 0.3, g: 0.34, tau: 1.5, wide: true }, rumble: { col: 'b', type: 'lowpass', f: [60, 110], q: 0.7, g: 0.8, tau: 2 },
+  sand: { col: 'w', type: 'bandpass', f: [1300, 3400], q: 0.7, g: 0.16, tau: 0.8, wide: true }, downpour: { col: 'p', type: 'bandpass', f: [500, 900], q: 0.4, g: 0.12, tau: 2.5, wide: true }, waves: { col: 'p', type: 'lowpass', f: [280, 1700], q: 0.3, g: 0.34, tau: 1.5, wide: true }, rumble: { col: 'b', type: 'lowpass', f: [60, 110], q: 0.7, g: 0.8, tau: 2 },
   hollow: { col: 'p', type: 'bandpass', f: [130, 260], q: 3, g: 0.5, tau: 2.4, wide: true }, rush: { col: 'p', type: 'bandpass', f: [500, 1100], q: 0.7, g: 0.5, tau: 0.35 }, steam: { col: 'w', type: 'highpass', f: [3000, 5200], q: 0.3, g: 0.02, tau: 1.5 },
 };
 /** 世界底色：d=白昼 n=夜 */
@@ -23,8 +23,8 @@ const WORLD: Record<string, (d: number, n: number, s: AmbState) => Mix> = {
   tomb: () => ({ hollow: 0.75, drips: 0.42, whisper: 0.07 }), mirage: (_d, _n, s) => ({ shimmer: 0.3, waves: 0.12 + s.water * 0.3, wind: 0.22, stream: 0.12, whisper: 0.05 }), maw: (_d, _n, s) => ({ flesh: 0.85, rumble: 0.45, drips: 0.2, lava: 0.15 + s.lava * 0.5, hollow: 0.25 }), title: () => ({ wind: 0.4, shimmer: 0.12, stream: 0.22 }),
 };
 const WEATHER: Partial<Record<WeatherId, (m: Mix) => void>> = {
-  rain: m => { add(m, 'rain', 0.8); add(m, 'downpour', 0.3); quiet(m); }, storm: m => { add(m, 'rain', 1); add(m, 'downpour', 0.8); add(m, 'wind', 0.5); add(m, 'howl', 0.2); quiet(m); }, snow: m => { add(m, 'wind', 0.12); quiet(m, 0.5); }, blizzard: m => { add(m, 'wind', 0.7); add(m, 'howl', 0.8); add(m, 'sand', 0.35); quiet(m, 0); },
-  sand: m => { add(m, 'sand', 1); add(m, 'wind', 0.6); add(m, 'howl', 0.25); quiet(m, 0.2); }, ash: m => { add(m, 'rumble', 0.45); add(m, 'ember', 0.5); add(m, 'wind', 0.15); quiet(m, 0.4); }, fog: m => { add(m, 'hollow', 0.2); quiet(m, 0.6); }, wind: m => { add(m, 'wind', 0.75); add(m, 'leaves', 0.5); add(m, 'howl', 0.12); }, aurora: m => add(m, 'shimmer', 0.4), spiritrain: m => { add(m, 'rain', 0.35); add(m, 'shimmer', 0.35); quiet(m, 0.6); },
+  rain: m => { add(m, 'rain', 0.52); add(m, 'downpour', 0.08); quiet(m); }, storm: m => { add(m, 'rain', 0.6); add(m, 'downpour', 0.18); add(m, 'wind', 0.3); add(m, 'howl', 0.08); quiet(m); }, snow: m => { add(m, 'wind', 0.12); quiet(m, 0.5); }, blizzard: m => { add(m, 'wind', 0.5); add(m, 'howl', 0.42); add(m, 'sand', 0.18); quiet(m, 0); },
+  sand: m => { add(m, 'sand', 0.5); add(m, 'wind', 0.4); add(m, 'howl', 0.12); quiet(m, 0.2); }, ash: m => { add(m, 'rumble', 0.45); add(m, 'ember', 0.5); add(m, 'wind', 0.15); quiet(m, 0.4); }, fog: m => { add(m, 'hollow', 0.2); quiet(m, 0.6); }, wind: m => { add(m, 'wind', 0.75); add(m, 'leaves', 0.5); add(m, 'howl', 0.12); }, aurora: m => add(m, 'shimmer', 0.4), spiritrain: m => { add(m, 'rain', 0.26); add(m, 'shimmer', 0.3); quiet(m, 0.6); },
 };
 const add = (m: Mix, k: string, v: number) => { m[k] = (m[k] ?? 0) + v; };
 const quiet = (m: Mix, k = 0.3) => { for (const x of ['crickets', 'cicada', 'frogs']) if (m[x]) m[x] *= k; };
@@ -36,7 +36,7 @@ const SHOTS: Record<string, Shot[]> = {
   sky: [['amb_chime', 5, 0.55, always], ['amb_bird', 6, 0.4, day]], shade: [['amb_wail', 2.6, 0.6, always], ['amb_bell', 0.7, 0.5, always], ['amb_wolf', 0.6, 0.45, always]], gear: [['amb_clank', 7, 0.55, always], ['amb_steam', 5, 0.6, always]], primal: [['amb_chime', 3.5, 0.5, always], ['amb_dewbell', 4, 0.5, always], ['amb_whale', 0.5, 0.4, always]],
   tomb: [['amb_scrape', 1.6, 0.6, always], ['amb_bell', 0.6, 0.5, always], ['amb_drop', 6, 0.6, always], ['amb_wail', 0.8, 0.4, always]], mirage: [['amb_chime', 4, 0.5, always], ['amb_dewbell', 4, 0.5, always], ['amb_wail', 0.5, 0.3, always]], maw: [['amb_groan', 3, 0.8, always], ['amb_drop', 5, 0.5, always]], title: [['amb_chime', 2, 0.4, always], ['amb_bird', 5, 0.3, always]],
 };
-const W_SHOTS: Partial<Record<WeatherId, Shot[]>> = { storm: [['amb_thunder', 4.5, 1, always]], rain: [['amb_thunder', 0.6, 0.5, always]], spiritrain: [['amb_dewbell', 18, 0.7, always]], aurora: [['amb_dewbell', 7, 0.6, always]], ash: [['amb_rumble', 2.5, 0.8, always]] };
+const W_SHOTS: Partial<Record<WeatherId, Shot[]>> = { storm: [['amb_thunder', 2.2, 0.6, always]], rain: [['amb_thunder', 0.25, 0.35, always]], spiritrain: [['amb_dewbell', 18, 0.7, always]], aurora: [['amb_dewbell', 7, 0.6, always]], ash: [['amb_rumble', 2.5, 0.8, always]] };
 
 export class Ambience {
   s: AmbState = { world: null, weather: 'clear', day: 1, water: 0, lava: 0, rush: 0, indoor: 0, height: 0 };

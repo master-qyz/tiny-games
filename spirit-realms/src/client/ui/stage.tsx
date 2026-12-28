@@ -95,7 +95,7 @@ export function useFace(look: Look | undefined, npc?: string): string {
       const fallback = !npc && avatarUse.on && !avatarReady(avatarUse.preset ?? avatarOf(look));
       const m = createHuman(look, npc ? { npc } : fallback ? { bust: '' } : undefined);
       try {
-        pose(m, .17); frame(k.cam, m.height * .902, m.height * .23, 1, 0, .1);
+        pose(m, .17); frame(k.cam, m.height * .91, m.height * .213, 1, 0, .1);
         return snap(k, m.root, 160);
       } finally { m.dispose(); }
     };
@@ -106,7 +106,7 @@ export function PlayerFace({ look }: { look?: Look }) {
   return src ? <Sticker class="cr-avatar" size={48} src={src} /> : null;
 }
 function partShot(k: Kit, data: AvatarAssets, b: BodyType) {
-  const sk = new Skel('v2'), model = new AvatarModel(data, { ...defaultAvatar, b }, sk);
+  const sk = new Skel(b), model = new AvatarModel(data, { ...defaultAvatar, b }, sk);
   const root = new THREE.Group(); root.add(sk.root, model.root);
   try {
     // 保留导出的 A 姿，护手不会和袖子叠在一起。按实际顶点取景，适配长短不一的部件。

@@ -7,7 +7,7 @@ import type { AvatarAssets, Part, Zone } from './avatar-load';
 import { avatarMat } from './avatar-mat';
 import { bustInk, hairRamp } from './bust';
 import { FACE, faceOffset, type Face } from './face';
-import { V2_BONES, type Skel } from './rig';
+import { CHEST_Y, FIG, V2_BONES, type Skel } from './rig';
 
 // 外张的手脚连同袖口、手指都用导出时的世界矩阵，避免重算角度引入误差。
 const inv = V2_BONES.map(b => new THREE.Matrix4().fromArray([...apose[b.name], 0, 0, 0, 1]).transpose().invert());
@@ -39,6 +39,24 @@ interface Shape {
 }
 export interface Merged { main: THREE.BufferGeometry; low: THREE.BufferGeometry; refs: number; dye(k: AvatarColors): Merged; free(): void }
 const shapes = new Map<string, Shape>(), looks = new Map<string, Merged>();
+/** 手部校准：导出的手外旋了约 48 度，拇指朝外、弯指时四指横着散开。绕前臂中线转回拇指朝前、掌心贴腿，腕部渐进；四指同时并拢 */
+const ARMS = (['L', 'R'] as const).map(n => {
+  const on = V2_BONES.map(b => b.name === 'fore' + n || b.name === 'hand' + n ? 1 : b.name === 'fing' + n ? 2 : 0), i = V2_BONES.findIndex(b => b.name === 'fore' + n);
+  return { on, to: inv[i], back: inv[i].clone().invert(), q: n === 'L' ? -1 : 1 };
+}), WRIST = 48 * Math.PI / 180, wv = new THREE.Vector3();
+function wrists(pos: Float32Array, nor: Int16Array, joints: Uint8Array, weights: Uint8Array, b: Avatar['b']) {
+  const cz = b === 'f' ? .027 : .016;
+  for (const { on, to, back, q } of ARMS) for (let i = 0; i < pos.length / 3; i++) {
+    let w = 0, f = 0; for (let j = i * 4; j < i * 4 + 4; j++) { const k = on[joints[j]]; if (k) w += weights[j]; if (k === 2) f += weights[j]; }
+    if (w < 128) continue; wv.fromArray(pos, i * 3).applyMatrix4(to);
+    let t = Math.min(1, Math.max(0, (-.14 - wv.y) / .085)); if (!t) continue; t = t * t * (3 - 2 * t) * WRIST * q;
+    const c = Math.cos(t), s = Math.sin(t), x = wv.x, z = wv.z - cz; wv.x = x * c + z * s; wv.z = z * c - x * s;
+    if (f) wv.z *= 1 - .3 * f / 255 * Math.min(1, Math.max(0, (-.27 - wv.y) / .08));
+    wv.z += cz; wv.applyMatrix4(back).toArray(pos, i * 3);
+    wv.fromArray(nor, i * 3).transformDirection(to); const nx = wv.x, nz = wv.z; wv.x = nx * c + nz * s; wv.z = nz * c - nx * s;
+    wv.transformDirection(back).multiplyScalar(32767).toArray(nor, i * 3);
+  }
+}
 function merge(parts: Part[], a: Avatar, hide: string[], under?: string): Shape {
   const worn = parts.filter(p => !under || ['body', 'head', 'hair', 'shoes'].includes(p.info.slot));
   const flags = new Set(hide), covered = new Set<string>(), bare = !under && worn.some(p => p.info.bare);   // 短裤下面露腿：大腿上的打底按肤色画
@@ -94,6 +112,12 @@ function merge(parts: Part[], a: Avatar, hide: string[], under?: string): Shape 
     }
     start += p.zone.length;
   });
+  // 肩领校准：只抬胸骨带动的那部分，手臂、脖子、披风由骨架抬；从胸口往上渐进，腰线不动
+  const { LIFT, NAPE } = FIG[a.b], chest = V2_BONES.findIndex(b => b.name === 'chest');
+  for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) if (joints[i * 4 + j] === chest && weights[i * 4 + j]) {
+    const t = Math.min(1, Math.max(0, (pos[i * 3 + 1] - CHEST_Y) / .21)), r = Math.min(1, Math.max(0, (.125 - Math.hypot(pos[i * 3], pos[i * 3 + 2] + .02)) / .07)); pos[i * 3 + 1] += (LIFT + NAPE * r * r * (3 - 2 * r)) * weights[i * 4 + j] / 255 * t * t * (3 - 2 * t); break;
+  }
+  wrists(pos, nor, joints, weights, a.b);
   const attributes: Shape['attributes'] = {}, attr = (key: string, v: THREE.TypedArray, size: number, norm = false) => attributes[key] = new THREE.BufferAttribute(v, size, norm);
   attr('position', pos, 3); attr('normal', nor, 3, true); attr('uv', uv, 2, true); attr('aFx', fx, 3); attr('skinIndex', joints, 4); attr('skinWeight', weights, 4, true);
   // 暗部保留原画的冷暖比，改色和混入贴花后仍能共用。

@@ -1,5 +1,6 @@
 /** 生成式编曲器：把 themes.ts 的曲谱按段落流动铺成多声部，提前约半秒调度到 WebAudio 时间线；战斗强度实时推起鼓组与固定音型。 */
 import { Rng, clamp, smooth } from '../../shared/math';
+import { Tracks } from './tracks';
 import type { Graph } from './graph';
 import { mixIn } from './dsp';
 import { WINDS, blow, drumBuf, isDrum, pad, takeBuf, toneBuf, toneKey, want } from './synth';
@@ -173,14 +174,33 @@ export class Part {
   }
 }
 
+/** 用音频时钟防抖。一次爆发留下的热度只能维持战斗，不能在脱战后触发切曲。 */
+export class BattleCue {
+  private since: number | null = null; private bossSince: number | null = null; private active = false;
+  update(now: number, intensity: number, boss: boolean, fighting: boolean) {
+    this.since = intensity > 0.72 ? this.since ?? now : null;
+    this.bossSince = boss ? this.bossSince ?? now : null;
+    if (intensity < 0.12) this.active = false;
+    if (this.bossSince !== null && now - this.bossSince >= 3) { this.active = true; return 'boss'; }
+    if (!boss && fighting && this.since !== null && now - this.since >= 3) this.active = true;
+    return this.active ? 'battle' : null;
+  }
+}
+
 /** 主题切换与调度时钟 */
 export class Music {
   cur: Part | null = null; private seen = 0; private lag = 0; private old: Part[] = []; private want: string | null = null; night = 0; I = 0;
-  constructor(readonly g: Graph) {}
+  private tracks: Tracks;
+  constructor(readonly g: Graph) { this.tracks = new Tracks(g); }
   get id() { return this.want; }
   play(id: string | null, o: { tr?: number; fade?: number } = {}) {
-    if (id === this.want) return; this.want = id; const f = o.fade ?? 2.6; if (this.cur) { this.cur.stop(f); this.old.push(this.cur); this.cur = null; }
-    const th = id ? THEME.get(id) : undefined; if (th) this.cur = new Part(this.g, th, { tr: o.tr, fade: f, night: this.night, intensity: this.I, at: this.g.c.currentTime + (this.old.length ? Math.min(0.9, f * 0.3) : 0.35) });
+    if (id === this.want) return; this.want = id;
+    const f = o.fade ?? 2;
+    this.tracks.play(id, f, ok => {
+      if (this.cur) { this.cur.stop(f); this.old.push(this.cur); this.cur = null; }
+      const th = !ok && id ? THEME.get(id) : undefined;
+      if (th) this.cur = new Part(this.g, th, { tr: o.tr, fade: f, night: this.night, intensity: this.I, at: this.g.c.currentTime + 0.35 });
+    });
   }
   intensity(v: number) { this.I = clamp(v, 0, 1); this.cur?.intensity(this.I); }
   /** 主线程繁忙(掉帧)时自动加长提前量 */

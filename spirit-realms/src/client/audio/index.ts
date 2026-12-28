@@ -1,5 +1,5 @@
 /**
- * 程序化音频入口。无需外部调度：解锁后自动按 store 的世界/天气/昼夜/战斗强度选择音乐与环境音，并为 fx 事件配声。
+ * 音频入口。无需外部调度：解锁后自动按 store 的世界/天气/昼夜/战斗强度选择音乐与环境音，并为 fx 事件配声。
  * 其他模块可用：sfx(id,x,y,z,vol)（id 见 recipes.ts；'cry:<species>[:happy|angry|hurt|die|roar|idle]' 为灵兽叫声）、ui(id)、music(id|null)（null=恢复自动，''=静默）。
  */
 import type * as THREE from 'three';
@@ -9,7 +9,7 @@ import type { FxEvent } from '../../shared/protocol';
 import type { WeatherId, WorldDef } from '../../shared/types';
 import { clamp } from '../../shared/math';
 import { Graph } from './graph';
-import { Music } from './music';
+import { BattleCue, Music } from './music';
 import { THEME } from './themes';
 import { Sfx } from './sfx';
 import { Ambience } from './ambience';
@@ -19,8 +19,8 @@ import { useWorker } from './synth';
 const WARM = ['ui_click', 'ui_open', 'ui_close', 'ui_ok', 'ui_error', 'ui_hover', 'ui_equip', 'step:grass', 'hit', 'swing:blade', 'swing:soft', 'hurt', 'pickup', 'dodge', 'jump', 'land', 'crit', 'node:tree', 'node:rock', 'node:bush', 'coin', 'gather', 'cap_throw', 'shake:1', 'warn'];
 export function createAudio(ctx: Ctx): AudioSys {
   let ac: AudioContext | null = null, g: Graph, music: Music, sfx: Sfx, amb: Ambience, ev: Events, ready = false;
-  let forced: string | null = null, battleT = 0, autoT = 0, envT = 0, air = 0, lastY = 0, inBattle = false, downed = false, wx: { w: WorldDef | null; id: WeatherId; d: number } | null = null, wxAt = -9;
-  const st = ctx.store, S = ctx.settings;
+  let forced: string | null = null, autoT = 0, envT = 0, air = 0, lastY = 0, downed = false, wx: { w: WorldDef | null; id: WeatherId; d: number } | null = null, wxAt = -9;
+  const st = ctx.store, S = ctx.settings, battle = new BattleCue();
 
   const unlock = () => {
     if (ac) { if (ac.state !== 'running' && !document.hidden) void ac.resume(); return; }
@@ -39,11 +39,11 @@ export function createAudio(ctx: Ctx): AudioSys {
   document.addEventListener('visibilitychange', () => { if (!ac || !ready) return; if (document.hidden) { g.volumes(0, S.music.value, S.sfx.value, 0.03); setTimeout(() => { if (document.hidden) void ac!.suspend(); }, 180); } else { void ac.resume().then(() => g.volumes(S.master.value, S.music.value, S.sfx.value, 0.25)); for (const e of ['pointerdown', 'keydown', 'touchend'] as const) addEventListener(e, gesture, true); } });
 
   /** 自动选曲：标题 / 世界 / 战斗 / 首领 */
-  const auto = (dt: number) => {
+  const auto = () => {
     const w = st.info, phase = st.realm.value?.phase; let I = ev.intensity; if (phase === 'shrink') I = Math.max(I, 0.3); else if (phase === 'collapse') I = Math.max(I, 0.85); if (ev.boss) I = 1; music.night = 1 - amb.s.day;
-    battleT = I > 0.72 ? battleT + dt : 0; if (!w) inBattle = false; else if (battleT > 2.2) inBattle = true; else if (I < 0.12) inBattle = false;
-    const base = w ? (THEME.has(w.def.theme.music) ? w.def.theme.music : w.def.id) : 'title', id = forced ?? (ev.boss ? 'boss' : inBattle ? 'battle' : base), tr = id === 'battle' ? ((THEME.get(base)!.key - THEME.get('battle')!.key + 18) % 12) - 6 : 0;
-    if (id !== music.id && !(id === '' && music.id === null)) music.play(id || null, { tr, fade: id === 'boss' ? 1.2 : id === 'battle' ? 1.5 : music.id === 'boss' || music.id === 'battle' ? 4 : 2.6 }); music.intensity(I);
+    const fight = battle.update(g.c.currentTime, w ? I : 0, !!w && !!ev.boss, ev.fighting || phase === 'collapse');
+    const base = w ? (THEME.has(w.def.theme.music) ? w.def.theme.music : w.def.id) : 'title', id = forced ?? fight ?? base, tr = id === 'battle' ? ((THEME.get(base)!.key - THEME.get('battle')!.key + 18) % 12) - 6 : 0;
+    if (id !== music.id && !(id === '' && music.id === null)) music.play(id || null, { tr, fade: id === 'boss' || id === 'battle' ? 1.6 : 2.2 }); music.intensity(I);
   };
   /** 声景参数：天气昼夜、周围水/岩浆占比、下坠与滑翔风速、头顶遮蔽 */
   const env = () => {
@@ -67,7 +67,7 @@ export function createAudio(ctx: Ctx): AudioSys {
       if (w) { sfx.me.x = m.x; sfx.me.y = m.y; sfx.me.z = m.z; } else { sfx.me.x = cam.x; sfx.me.y = cam.y; sfx.me.z = cam.z; } if (c) { const l = Math.hypot(c[0], c[2]) || 1; sfx.right.x = c[0] / l; sfx.right.z = c[2] / l; } else { sfx.right.x = -Math.cos(yaw); sfx.right.z = Math.sin(yaw); }
       ev.update(dt); if ((envT -= dt) <= 0) { envT = 0.5; env(); }
       const vy = (m.y - lastY) / Math.max(dt, 1e-3), an = w ? st.ents.get(st.you)?.anim : undefined; lastY = m.y; air = an === 'glide' ? Math.min(1, air + dt * 2) : an === 'fall' && vy < -5 && vy > -60 ? Math.min(1, air + dt * 1.6) : Math.max(0, air - dt * 3); amb.s.rush = air * clamp(0.35 + Math.abs(vy) / 26, 0, 1); amb.tick(dt);
-      if ((autoT -= dt) <= 0) { autoT = 0.25; auto(0.25); const dn = (st.vit.value?.downed ?? 0) > 0; if (dn && !downed) { sfx.play('defeat', { prio: 3 }); g.duck(0.25, 4); } downed = dn; }
+      if ((autoT -= dt) <= 0) { autoT = 0.25; auto(); const dn = (st.vit.value?.downed ?? 0) > 0; if (dn && !downed) { sfx.play('defeat', { prio: 3 }); g.duck(0.25, 4); } downed = dn; }
     },
   };
 }

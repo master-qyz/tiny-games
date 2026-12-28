@@ -17,6 +17,8 @@ import { addBoost, addPlot, boostGrow, growPlot, harvest, MAX_PLOTS, sow, till }
 import { advanceHome } from '../src/sim/systems/facility';
 import { hurtBld } from '../src/sim/systems/build';
 import { rekeyPlayer } from '../src/sim/repair';
+import { swing } from '../src/sim/systems/progress/use';
+import type { Aim } from '../src/shared/protocol';
 
 // ───── 测试用最小定义 ─────
 const B = (id: string, size: [number, number, number], snap: BuildingDef['snap'], func: BuildFunc, o: Partial<BuildingDef> = {}): BuildingDef => ({ id, name: '试·' + id, desc: '', cat: 'decor', size, snap, solid: true, cost: [{ id: 'wood', n: 10 }], hp: 100, func, model: id, ...o });
@@ -175,6 +177,10 @@ describe('种田', () => {
     svc.worldHit(w, p, a, { heat: 2, light: 1 }, spell(p, 'fire')); expect(a.growth).toBeGreaterThanOrEqual(0.5); expect(a.water).toBeCloseTo(0.8); svc.worldHit(w, p, b, { heat: 2 }, spell(p, 'fire')); expect(b.growth).toBeLessThan(0.5); expect(b.water).toBeLessThan(0.7);
     svc.worldHit(w, p, c, { chill: 1.5 }, spell(p, 'ice')); expect(c.growth).toBe(0.5); expect(c.cold).toBeGreaterThan(20); const wet = c.water, dry = d.water; e.run(15); expect(c.water).toBeCloseTo(wet, 5); expect(d.water).toBeLessThan(dry - 0.03); expect(c.growth).toBeGreaterThan(0.6);
     c.growth = d.growth = 1; c.quality = d.quality = 1.7; w.rng.chance = () => false; const qc = harvest(w, c)!.q, qd = harvest(w, d)!.q; expect(qc).toBeGreaterThan(qd); expect(c.cold ?? 0).toBe(0);
+  });
+  it('站在旱地上朝外浇水：身前那块与脚下这块都湿，背后的不湿', () => {
+    const [e, w, p] = start(); day(e, 0.3); const at = (dz: number) => { const q = addPlot(w, p.x, p.y, p.z + dz, p.pid); sow(w, q, 'tc_a'); q.water = 0; return q; }, under = at(0), ahead = at(1.6), behind = at(-1.6);
+    give(p, 'can1', 1); e.run(1); swing(w, p, getItem('can1')!, { x: p.x, y: p.y, z: p.z + 3, rot: 0, pitch: 0 } as Aim); expect(ahead.water).toBeGreaterThan(0.4); expect(under.water).toBeGreaterThan(0.4); expect(behind.water).toBeLessThan(0.1);
   });
   it('反应余热不伤苗也不夺水；寒气在离线大步推进时只免去它该免的那一段耗水', () => {
     const [e, w, p] = start(); day(e, 0.3); const [a, b] = field(w, 1, 1, 2); for (const q of [a, b]) { sow(w, q, 'tc_a'); q.growth = 0.5; q.water = 0.8; }

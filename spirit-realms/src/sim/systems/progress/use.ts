@@ -5,6 +5,7 @@ import type { Ent, PlayerEnt } from '../../ents';
 import type { World } from '../../world';
 import { getItem } from '../../../shared/data';
 import { angDiff, rotOf } from '../../../shared/math';
+import { UNDERFOOT } from '../../../shared/constants';
 import { playerBase } from '../../../shared/formulas';
 import { svc } from '../../services';
 import { itemUses, onItemUse } from '../../registry';
@@ -54,7 +55,7 @@ onItemUse('learn', (w, p, d) => {
 onItemUse('tool', (w, p, d, _slot, aim) => { swing(w, p, d, aim); return false; });
 
 const SWING: Record<string, CastAnim> = { chop: 'slash', mine: 'smash', till: 'smash', reap: 'slash', water: 'cast' };
-/** 工具左键：身前扇形内最近的资源点与建筑各一、全部地块，并作用于脚前地面 */
+/** 工具左键：身前扇形内最近的资源点与建筑各一、全部地块，并作用于脚前地面；浇水与收割连脚下那块一起 */
 export function swing(w: World, p: PlayerEnt, d: ItemDef, aim: Aim) {
   const t = d.tool; if (!t || !alive(p) || sum(bagOf(p), d.id) < 1 || !every(p, 'tool', t.swing)) return;
   if (p.statuses.some(s => ['stun', 'frozen', 'sleep', 'float', 'timestop', 'fear', 'charm'].includes(s.id))) return;
@@ -66,7 +67,7 @@ export function swing(w: World, p: PlayerEnt, d: ItemDef, aim: Aim) {
   w.each(p.x, p.z, TOOL_REACH + 2.5, (e, dist) => {
     if (e.kind !== 'node' && e.kind !== 'plot' && e.kind !== 'bld') return; const r = e.kind === 'node' ? e.def.radius * e.scale : e.radius, k = dist - r;
     if (k > TOOL_REACH || Math.abs(e.y - p.y) > 3.5 || (dist > 0.9 && Math.abs(angDiff(rot, rotOf(e.x - p.x, e.z - p.z))) > TOOL_ARC)) return;
-    if (e.kind === 'plot') { if (Math.hypot(e.x - (p.x + Math.sin(rot) * 1.6), e.z - (p.z + Math.cos(rot) * 1.6)) < 0.9 + t.tier * 0.4) plots.push(e); }
+    if (e.kind === 'plot') { /* 脚下那块也算：站在旱地上浇不到它，人会以为水壶坏了 */ if (Math.hypot(e.x - (p.x + Math.sin(rot) * 1.6), e.z - (p.z + Math.cos(rot) * 1.6)) < 0.9 + t.tier * 0.4 || ((t.fx.water || t.fx.reap) && dist < UNDERFOOT)) plots.push(e); }
     else if (e.kind === 'node') { if (e.hp > 0 && k < nd && e.def.need.some(n => t.fx[n])) { nd = k; node = e; } } else if (k < bd) { bd = k; bld = e; }
   });
   if (node) svc.worldHit(w, p, node, t.fx, ctx); if (bld) svc.worldHit(w, p, bld, t.fx, ctx); for (const e of plots) svc.worldHit(w, p, e, t.fx, ctx);

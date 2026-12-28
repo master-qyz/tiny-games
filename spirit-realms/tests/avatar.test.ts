@@ -14,7 +14,7 @@ import { Animator, type AnimIn } from '../src/client/render/models/human/anim';
 import { apose, avatarIndex } from '../src/client/render/models/human/avatar-index';
 import { avatarIds, avatarUse, changeBody, npcAvatar, unpackAvatar, useAvatar, waitAvatar } from '../src/client/render/models/human/avatar-load';
 import { avatarSkeleton, takeAvatar } from '../src/client/render/models/human/avatar';
-import { HUMAN_BONES, Skel } from '../src/client/render/models/human/rig';
+import { FIG, HUMAN_BONES, Skel } from '../src/client/render/models/human/rig';
 import { repairSave } from '../src/sim/repair';
 import { viewOf } from '../src/sim/views';
 import { Game, newSave } from '../src/sim/game';
@@ -103,7 +103,7 @@ describe('人物模块', () => {
     const { p, cmd } = boot(1);
     for (const hair of [1, 2, 3]) { cmd({ c: 'setLook', look: { ...old, hair } }); expect(p.save.look.hair).toBe(hair); }
   });
-  it('旧人物五组动作的全部世界矩阵与改造前逐位相同', () => {
+  it('旧人物五组动作的全部世界矩阵与存档的基准逐位相同(有意改动作时才更新)', () => {
     const random = vi.spyOn(Math, 'random').mockReturnValue(.42);
     try {
       const sk = new Skel(), an = new Animator(sk), root = new THREE.Group();
@@ -120,11 +120,11 @@ describe('人物模块', () => {
         snapshots.push(createHash('sha256').update(new Float64Array(sk.bones.flatMap(b => b.matrixWorld.elements))).digest('hex'));
       }
       expect(snapshots).toEqual([
-        '16990528cbd5ecc68b12ece7f5ead21fdbbfba71e714725c29550588c055b10a',
-        '7c8931ff975182a0405ee6d96290f3b8dfcc8c21540163b56cef1e3bee1f2bd9',
-        '1d734f50013b61c878ec68db0e4722adf87585a0fa9ce0e47208d7d4b33ddefe',
-        '80766199dc6a107154d430276288f95bee8829e07c1d6d62a2f3581efc5f8fb6',
-        '97a7b1b11b9751846725e609a7ed7360e9d5b93c5b6b07b028187882d7288442'
+        '1f35aced48885fd24d948b007e1f8ecbc69aeb79c2c0ab9a976c3fc97eb4db56',
+        'bc2d8133ef941a512af1d295215ce5a1b02ac9ab403f8b31ee0378feb1047166',
+        '77986690e7680f35de809882af022e0777d2335cb4c67c1b1ce2a3caa8a53541',
+        'f908657c7ea8d7807c9562d2947249d9b5d0ba140da00d1b928dd20822635315',
+        'd8bc84de1b4cad2ada02bb64ca9348d875b606d3f25823edadec3e9c54c37777'
       ]);
     } finally { random.mockRestore(); }
   });
@@ -142,6 +142,30 @@ describe('人物模块', () => {
       expect(m.elements.slice(12, 15), name).toEqual(pos);
     }
   });
+  it('上场比例对齐设计图：下巴、头顶、肩线与头宽', () => {
+    // 设计图六张立绘上量得的平均值(米)，脚底为 0；眼看的“脖子长、肩窄”就看这几项
+    for (const [b, chin, crown, half] of [['f', 1.415, 1.67, .158], ['m', 1.452, 1.7, .182]] as const) {
+      const sk = new Skel(b), rig = avatarSkeleton(sk); sk.root.updateMatrixWorld(true); rig.update();
+      const p = parts({ ...defaultAvatar, b }), g = takeAvatar([p[0]], { ...defaultAvatar, b }), at = (bone: string, v: THREE.Vector3) => v.applyMatrix4(new THREE.Matrix4().fromArray(rig.boneMatrices!, HUMAN_BONES.findIndex(x => x.name === bone) * 16));
+      expect(at('head', new THREE.Vector3(0, 1.437, .06)).y).toBeCloseTo(chin, 2); expect(at('head', new THREE.Vector3(0, 1.72, 0)).y).toBeCloseTo(crown, 2);
+      const m = new THREE.SkinnedMesh(g.main); m.bind(rig, new THREE.Matrix4()); let wide = 0; const v = new THREE.Vector3();
+      for (let i = 0; i < g.main.attributes.position.count; i++) { m.getVertexPosition(i, v); if (v.y > 1.24 && v.y < 1.32) wide = Math.max(wide, v.x); }
+      expect(wide).toBeGreaterThan(half - .006); expect(wide).toBeLessThan(half + .006);
+      g.free(); rig.dispose(); sk.suit.dispose(); sk.skeleton.dispose();
+    }
+  });
+  it('手掌贴腿、拇指朝前：手的宽面与前后方向一致，弯指才不会横着散开', () => {
+    for (const b of ['f', 'm'] as const) {
+      const sk = new Skel(b), rig = avatarSkeleton(sk), g = takeAvatar([assets.get('body-' + b)!], { ...defaultAvatar, b }), m = new THREE.SkinnedMesh(g.main), v = new THREE.Vector3(); sk.root.updateMatrixWorld(true); rig.update(); m.bind(rig, new THREE.Matrix4());
+      for (const n of ['L', 'R']) {
+        const hand = HUMAN_BONES.findIndex(x => x.name === 'hand' + n), ps: number[][] = [], J = g.main.attributes.skinIndex.array, K = g.main.attributes.skinWeight.array;
+        for (let i = 0; i < g.main.attributes.position.count; i++) for (let j = 0; j < 4; j++) if (J[i * 4 + j] === hand && K[i * 4 + j] > 150) { m.getVertexPosition(i, v); ps.push([v.x, v.z]); }
+        const mx = ps.reduce((a, q) => a + q[0], 0) / ps.length, mz = ps.reduce((a, q) => a + q[1], 0) / ps.length, xx = ps.reduce((a, q) => a + (q[0] - mx) ** 2, 0), zz = ps.reduce((a, q) => a + (q[1] - mz) ** 2, 0), xz = ps.reduce((a, q) => a + (q[0] - mx) * (q[1] - mz), 0);
+        expect(Math.abs(Math.abs(.5 * Math.atan2(2 * xz, xx - zz)) - Math.PI / 2)).toBeLessThan(.12);
+      }
+      g.free(); rig.dispose(); sk.suit.dispose(); sk.skeleton.dispose();
+    }
+  });
   it('撤销 A 姿势后双腕、双踝落在静止关节', () => {
     const sk = new Skel('v2'), rig = avatarSkeleton(sk); sk.root.updateMatrixWorld(true); rig.update();
     for (const s of [1, -1]) for (const hand of [true, false]) {
@@ -155,13 +179,13 @@ describe('人物模块', () => {
     rig.dispose(); sk.suit.dispose(); sk.skeleton.dispose();
   });
   it('v2 走跑异侧摆臂，支撑脚不滑动，鞋跟和前掌不陷地', () => {
-    for (const speed of [2, 7]) {
-      const sk = new Skel('v2'), an = new Animator(sk), root = new THREE.Group(); root.add(sk.root);
+    for (const [speed, fig] of [[2, 'f'], [7, 'f'], [2, 'm'], [7, 'm']] as const) {
+      const sk = new Skel(fig), an = new Animator(sk), root = new THREE.Group(); root.add(sk.root);
       const at = (b: string, y = 0, z = 0) => sk.b(b).localToWorld(new THREE.Vector3(0, y, z));
-      let last = 0, contacts = 0;
-      for (let i = 0; i < 120; i++) {
-        root.position.z += speed / 60;
-        an.update(1 / 60, { anim: speed === 2 ? 'walk' : 'run', speed, t: i / 60 }, bare, root);
+      let last = 0, contacts = 0; // 起步相位是随机的，跑步时脚掌放平只有一两帧：按 240 帧取样，才不会偶尔一帧都碰不上
+      for (let i = 0; i < 480; i++) {
+        root.position.z += speed / 240;
+        an.update(1 / 240, { anim: speed === 2 ? 'walk' : 'run', speed, t: i / 240 }, bare, root);
         const dz = at('footL').z - at('footR').z;
         if (Math.abs(dz) > .1) expect(dz * (at('handR').z - at('handL').z)).toBeGreaterThan(0);
         expect(Math.min(at('footL', -.08, .15).y, at('footL', -.08, -.075).y)).toBeGreaterThan(-.0001);
@@ -226,7 +250,11 @@ describe('人物模块', () => {
   it('跨体型只换位置，沿用同一组法线', () => {
     const shirt = assets.get('demo-top')!, g = takeAvatar([shirt], { ...defaultAvatar, b: 'm' });
     expect(shirt.alt!.some((x, i) => x !== shirt.pos[i])).toBe(true);
-    expect(g.main.attributes.position.array).toEqual(shirt.alt); expect(g.main.attributes.normal.array).toEqual(shirt.nor); g.free();
+    // 少年的肩领另有校准：只往上抬，胸口以下不动
+    const at = g.main.attributes.position.array, up = shirt.alt!.map((v, i) => at[i] - v);
+    expect(up.every((d, i) => i % 3 === 1 ? d >= -1e-6 && d <= FIG.m.LIFT + FIG.m.NAPE + 1e-6 : d === 0)).toBe(true);
+    expect(up.some(d => d > .01)).toBe(true); expect(up.every((d, i) => i % 3 !== 1 || shirt.alt![i] > 1.135 || d === 0)).toBe(true);
+    expect(g.main.attributes.normal.array).toEqual(shirt.nor); g.free();
   });
   it('护甲剔除子件，打底留鞋、恢复隐藏的身体并沿四肢染色', () => {
     const a = defaultAvatar, p = parts(a), top = p.find(x => x.info.slot === 'top')!;

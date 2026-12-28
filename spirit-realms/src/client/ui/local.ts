@@ -43,9 +43,10 @@ export const touch = computed(() => settings.touch.value);
 export const phone = touch;
 
 let seq = 1; export const nextKey = () => seq++;
-const prefs = getLocal('ui', { tracker: true, coach: true, tracked: '' });
-export const ui = { tracker: signal(prefs.tracker), coach: signal(prefs.coach), tracked: signal(prefs.tracked) };
-export const savePrefs = () => setLocal('ui', { tracker: ui.tracker.value, coach: ui.coach.value, tracked: ui.tracked.value });
+const prefs = getLocal('ui', { tracker: true, how: true, tracked: '', fold: '' });
+/** tracker=任务卡展开；coach=卡里「怎么做」那一行；fold=手动收起的那一桩（存档:任务），换了任务自然又展开 */
+export const ui = { tracker: signal(prefs.tracker), coach: signal(prefs.how), tracked: signal(prefs.tracked), fold: signal(prefs.fold) };
+export const savePrefs = () => setLocal('ui', { tracker: ui.tracker.value, how: ui.coach.value, tracked: ui.tracked.value, fold: ui.fold.value });
 
 export function toast(text: string, kind: ToastKind = 'info') {
   const l = toasts.value, last = l.find(t => t.text === text); const now = performance.now();

@@ -9,7 +9,7 @@ import type { Aim } from '../../shared/protocol';
 import type { ActiveSlot, ItemDef, SkillKey, StatusId } from '../../shared/types';
 import { SLOT_INFO } from '../../shared/data/elements';
 import { getBuilding, getCrop, getItem, getSpecies } from '../../shared/data';
-import { HOT_SIZE, PLAYER } from '../../shared/constants';
+import { HOT_SIZE, PLAYER, UNDERFOOT } from '../../shared/constants';
 import { angDiff, clamp } from '../../shared/math';
 import { tillBlock, tillCell } from '../../shared/building';
 import { Aimer, capturable, hostile, unitH } from './aim';
@@ -241,11 +241,11 @@ class Ctl implements Controller {
   private fearful(it: Intent) { const fear = this.has(['fear']), charm = this.has(['charm']); if (!fear && !charm) return; let n: CEnt | null = null, d = 1e9; const m = this.c.store.me; for (const e of this.c.store.ents.values()) if (hostile(this.c, e)) { const k = Math.hypot(e.x - m.x, e.z - m.z); if (k < d) { d = k; n = e; } } if (!n || d > 25 || (charm && d < 1.5)) { it.mx = it.mz = 0; return; } const k = (fear ? -0.8 : 0.6) / Math.max(d, 0.01); it.mx = (n.x - m.x) * k; it.mz = (n.z - m.z) * k; }
   private sync() { const b = this.body!, m = this.c.store.me; m.x = b.x + b.ox; m.y = b.y + b.oy; m.z = b.z + b.oz; m.rot = b.rot; }
   /** 脚步声随步幅触发（音频模块按脚下地表换音色） */
-  private steps(dt: number, b: Body) { if (!b.grounded || b.speed < 1 || b.dashing) { this.stepT = 0.1; return; } if ((this.stepT -= dt * b.speed) > 0) return; this.stepT = b.anim === 'run' ? 2.7 : 1.9; this.c.audio.sfx('step', b.x, b.y, b.z, b.anim === 'run' ? 0.4 : 0.22); }
+  private steps(dt: number, b: Body) { if (!b.grounded || b.speed < 1 || b.dashing) { this.stepT = 0.1; return; } if ((this.stepT -= dt * b.speed) > 0) return; this.stepT = 0.64 + b.speed * 0.172;   /* 与步态的一步等长 */ this.c.audio.sfx('step', b.x, b.y, b.z, b.anim === 'run' ? 0.4 : 0.22); }
   /** 耕作光标 */
   private cells(it: ItemDef | null) {
     const s = this.c.store, m = s.me, t = s.info!.terrain; if (!it || this.build_.active || !(it.tool?.fx.till || it.tool?.fx.water || it.tool?.fx.reap || it.use === 'plant' || it.use === 'fert')) return this.cell.hide(); let x = this.aimer.p.x, z = this.aimer.p.z;
-    if (it.tool) { const r = this.toolRot(); x = m.x + Math.sin(r) * 1.6; z = m.z + Math.cos(r) * 1.6; } let best: CEnt | null = null, bd = it.tool ? 0.9 + it.tool.tier * 0.4 : 1.4; for (const e of s.ents.values()) if (e.v.k === 'plot') { const d = Math.hypot(e.x - x, e.z - z); if (d < bd) { bd = d; best = e; } }
+    if (it.tool) { const r = this.toolRot(); x = m.x + Math.sin(r) * 1.6; z = m.z + Math.cos(r) * 1.6; } let best: CEnt | null = null, bd = 1e9; const reach = it.tool ? 0.9 + it.tool.tier * 0.4 : 1.4, wet = it.tool?.fx.water, cut = it.tool?.fx.reap; for (const e of s.ents.values()) if (e.v.k === 'plot') { let d = Math.hypot(e.x - x, e.z - z); if (d >= reach && !((wet || cut) && Math.hypot(e.x - m.x, e.z - m.z) < UNDERFOOT)) continue; /* 先指该浇该收的那块 */ if (wet ? +(e.v.data?.w ?? 0) >= 0.95 : cut ? +(e.v.data?.g ?? 0) < 1 : false) d += 9; if (d < bd) { bd = d; best = e; } }
     if (best) { const v = best.v, g = +(v.data?.g ?? 0), w = +(v.data?.w ?? 0); this.cell.show(best.x, best.y, best.z, it.use === 'plant' ? !v.def : it.use === 'fert' ? !!v.def && g < 1 : it.tool?.fx.reap ? g >= 1 : it.tool?.fx.water ? w < 0.95 : true); return; } if (!it.tool?.fx.till) return this.cell.hide(); x = tillCell(x); z = tillCell(z); this.cell.show(x, t.height(x, z), z, !tillBlock(t, x, z));
   }
   private report(dt: number, b: Body) {

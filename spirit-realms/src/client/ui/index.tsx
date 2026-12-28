@@ -59,7 +59,7 @@ const OWN = new Set<string>(['map', 'menu', 'settings', 'help', 'party', 'dialog
 function Veil() { const v = veil.value; return v && <div key={v.k} class={'sh-veil veil' + (v.busy ? ' busy' : '')}><div class="ink" /><Rays /><Dots /><h1>{v.name}</h1><p>{v.title}</p></div>; }
 function Root({ app }: { app: App }) {
   const w = app.store.world.value, r = route.value, P = r && PANELS[r.id];
-  return <>{w && !veil.value?.busy ? <><Hud app={app} />{P && <div class={'layer l-' + r.id + (OWN.has(r.id) ? ' fw' : '')}><P key={r.at} app={app} data={r.data} id={r.eid} close={() => app.ui.close()} /></div>}</> : !w && !veil.value && <Title app={app} />}<Veil /><Toasts /><TipLayer /><ConfirmLayer /><FullGuide app={app} /></>;
+  return <>{w && !veil.value?.busy ? <><Hud app={app} />{P && <div class={'layer l-' + r.id + (OWN.has(r.id) ? ' fw' : '')}><P key={r.at} app={app} data={r.data} id={r.eid} close={() => app.ui.close()} /></div>}</> : !w && !veil.value && <Title app={app} />}<Veil /><Toasts app={app} /><TipLayer /><ConfirmLayer /><FullGuide app={app} /></>;
 }
 
 export function createUi(app: App, root: HTMLElement): UiApi {

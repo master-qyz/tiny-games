@@ -49,7 +49,7 @@ export function createScreen({ stage, onchange, onleave }: { stage: HTMLElement;
 
   // 多指：已有一根手指按着时（多半在推摇杆），浏览器不给第二根手指合成 click，这里补上
   const down = new Map<number, HTMLElement | null>();   // pointerId → 按下时的按钮（没有则为 null）
-  window.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; if (e.isPrimary) down.clear(); const b = at(e.target, 'button,[data-tap]'); down.set(e.pointerId, b && !at(b, RAW) ? b : null); }, true);
+  window.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; if (e.isPrimary) down.clear(); const b = at(e.target, 'button,[data-tap]'); if (b) made.delete(b); /* 重新按下的是新的一次，不能当成上回补发的点击吞掉 */ down.set(e.pointerId, b && !at(b, RAW) ? b : null); }, true);
   window.addEventListener('pointercancel', e => down.delete(e.pointerId), true);
   window.addEventListener('pointerup', e => { const b = down.get(e.pointerId); down.delete(e.pointerId); if (b && (!e.isPrimary || down.size) && b.contains(doc.elementFromPoint(e.clientX, e.clientY))) click(b); }, true);
   window.addEventListener('click', e => { const b = e.isTrusted ? at(e.target, 'button,[data-tap]') : null; if (b && now() - (made.get(b) ?? -1e9) < 600) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);   // 个别浏览器随后又补发的点击

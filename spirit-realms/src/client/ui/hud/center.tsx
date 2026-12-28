@@ -11,6 +11,7 @@ import { Ico, icoSvg, Key } from '../icons';
 import { marks, portrait, route, touch, waypoint, ui } from '../local';
 import { guideAim } from './guide';
 import { questTargets, trackedQuest } from './mapdata';
+import { folded } from './quest';
 import { holdProps } from '../press';
 import { press } from './skills';
 
@@ -32,11 +33,14 @@ export function Crosshair({ app }: { app: App }) {
     {odds !== null && <span class="odds" style={{ color: odds > 0.6 ? 'var(--jade)' : odds > 0.25 ? 'var(--gold)' : 'var(--verm)' }}><em>结契</em>{Math.round(odds * 100)}%</span>}</div>;
 }
 // ───── 交互与建造提示 ─────
+/** 排不下时只在两字词之间折行，末尾不甩单字：领取|成品|×12、投喂|灵莓干 */
+const words = (t: string) => (t.match(/\S{2}(?!\S(?:\s|$))|\S+|\s/g) ?? []).flatMap((w, i) => i ? [<wbr />, w] : [w]);
 export function Prompt({ app }: { app: App }) {
   const H = app.ctl.hud, f = H.focus.value, b = H.build.value, tch = touch.value; if (route.value) return null;
   if (b) { const wreck = b.def === 'demolish', d = getBuilding(b.def); return <div class={cx('prompt build', !b.ok && 'no')}><b>{wreck ? '拆除' : d?.name ?? '营造'}</b>{!b.ok && b.why && <span class="why">{b.why}</span>}{!tch && <><span><Key k="左键" sm />{wreck ? '拆下' : '放置'}</span>{!wreck && <><span><Key k="R" sm />旋转</span><span><Key k="Q" sm /><Key k="E" sm />升降{b.lift ? ` ${b.lift > 0 ? '+' : ''}${b.lift}` : ''}</span></>}<span><Key k="X" sm />{wreck ? '营造' : '拆除'}</span><span><Key k="右键" sm />退出</span></>}</div>; }
   if (!f) return null; const hold = H.hold.value;
-  if (tch) return <div class="prompt tap">{f.acts.slice(0, 3).map((a, i) => <button key={i} class="on" {...holdProps(d => { if (i === 0) press(app, 'interact', d); else if (!d) app.ctl.doAct(i); })}>{i === 0 && <Ico id="hand" size={18} />}{i === 0 && a.key !== 'F' && '按住'}{a.label}{i === 0 && hold > 0 && <i class="hold" style={{ transform: `scaleX(${hold})` }} />}</button>)}<b>{f.label}{f.note && <small>{f.note.replace('左键', '攻击键')}</small>}</b></div>;
+  // 触屏：以攻击键为原点，主动作压在它左下，次动作与名字叠在外侧（位置都在 phone.css）
+  if (tch) return <div class="prompt tap">{f.acts.slice(0, 3).map((a, i) => { const t = (i === 0 && a.key !== 'F' ? '按住' : '') + a.label; return <button key={i} class={cx('on', t.length > 4 && 'long')} {...holdProps(d => { if (i === 0) press(app, 'interact', d); else if (!d) app.ctl.doAct(i); })}>{i === 0 && <Ico id="hand" size={22} />}<span>{words(t)}</span>{i === 0 && hold > 0 && <i class="hold" style={{ transform: `scaleX(${hold})` }} />}</button>; })}<b>{words(f.label)}{f.note && <small>{f.note.replace('左键', '攻击键')}</small>}</b></div>;
   return <div class="prompt"><b>{f.label}</b>{f.note && <span class="note">{f.note}</span>}{f.acts.map((a, i) => <span key={i}><Key k={a.key} sm />{a.label}</span>)}{hold > 0 && <i class="hold" style={{ transform: `scaleX(${hold})` }} />}</div>;
 }
 // ───── 世界标记 ─────
@@ -49,12 +53,11 @@ export function Pins({ app }: { app: App }) {
   const box = useRef<HTMLDivElement>(null), lock = useRef<SVGSVGElement>(null);
   const corners = 'M12 36V12H36M114 12h24v24M138 114v24h-24M36 138H12v-24';
   useEffect(() => {
-    const nodes = new Map<string, HTMLDivElement>(); let raf = 0, list: Pin[] = [], n = 0;
+    const nodes = new Map<string, HTMLDivElement>(); let raf = 0, list: Pin[] = [], n = 0, card: DOMRect | undefined;
     const gather = (): Pin[] => {
       const s = app.store, w = s.info, out: Pin[] = []; if (!w) return out; const gy = (x: number, z: number) => Math.max(w.terrain.height(x, z), w.terrain.water ?? -1e9) + 2.6, me = s.me;
-      // 简洁状态由小地图和任务行指路，展开指引时再补世界坐标。
-      const guiding = touch.value ? !!document.querySelector('.hud .coach') : ui.coach.value;
-      const q = guiding && trackedQuest(s); if (q) for (const t of questTargets(s, w)) if (t.quest === q?.id) out.push({ id: 'q' + t.x + t.z, x: t.x, y: gy(t.x, t.z), z: t.z, icon: 'flag', color: '#ffd98a', label: t.label, near: 7 });
+      // 任务卡收起时只由小地图和任务行指路，展开着才在场景里也立标记
+      const tq = trackedQuest(s), guiding = !!tq && ui.coach.value && !folded(tq.id), q = guiding && tq; if (q) for (const t of questTargets(s, w)) if (t.quest === q?.id) out.push({ id: 'q' + t.x + t.z, x: t.x, y: gy(t.x, t.z), z: t.z, icon: 'flag', color: '#ffd98a', label: t.label, near: 7 });
       const gm = guiding && guideAim(app); if (gm) { const v = gm.e?.v, h = v?.k === 'plot' ? 0.9 : v?.k === 'beast' ? 1.9 : Math.min(3.2, (getNode(v?.def ?? '')?.height ?? getBuilding(v?.def ?? '')?.size[1] ?? 1.4) + 0.7); out.push({ id: 'guide', x: gm.x, y: gm.e ? gm.e.y + h : gy(gm.x, gm.z), z: gm.z, icon: 'down', color: '#8ff0c4', label: gm.label, near: 1.6 }); }
       const wp = waypoint.value; if (wp && wp.key === w.key) { if (Math.hypot(wp.x - me.x, wp.z - me.z) < 5) waypoint.value = null; else out.push({ id: 'wp', x: wp.x, y: gy(wp.x, wp.z), z: wp.z, icon: 'pin', color: '#ff8f78', label: '路标', near: 5 }); }
       const now = performance.now(); for (const m of marks.value) if (m.until > now) out.push({ id: 'm' + m.key, x: m.x, y: m.y + 1.6, z: m.z, ...MARK(m.kind, m.by), near: 0, say: SAY.includes(m.kind) });
@@ -64,7 +67,7 @@ export function Pins({ app }: { app: App }) {
       const rank = (p: Pin) => p.id[0] === 'm' ? (p.say ? 0.5 : 1) : 0; return out.sort((a, b) => rank(a) - rank(b) || Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
     };
     const loop = () => {
-      raf = requestAnimationFrame(loop); const el = box.current; if (!el || !app.playing) return; if (n++ % 12 === 0) list = gather(); const cam = app.engine.camera, W = innerWidth, H = innerHeight, me = app.store.me, live = new Set<string>(), hide = !!route.value, put: [number, number][] = [];
+      raf = requestAnimationFrame(loop); const el = box.current; if (!el || !app.playing) return; if (n++ % 12 === 0) { list = gather(); card = document.querySelector('.hud .track')?.getBoundingClientRect(); } const cam = app.engine.camera, W = innerWidth, H = innerHeight, me = app.store.me, live = new Set<string>(), hide = !!route.value, put: [number, number][] = [];
       // 与标记共用一次投影更新。按模型高度估算框宽，屏幕后方的目标不画。
       const h = app.ctl.hud, ring = lock.current, id = h.lockId?.value || h.snare?.value?.id, target = app.store.ents.get(id || h.target.value);
       if (ring) {
@@ -81,12 +84,12 @@ export function Pins({ app }: { app: App }) {
         }
         ring.style.display = on ? '' : 'none';
       }
-      const rx = W * (portrait.value ? .3 : .36), ry = H * .35;
+      const rx = W * (portrait.value ? .3 : .36), ry = H * .35, tk = touch.value, up = H > W, rr = tk && !up ? W * .175 : rx, rb = (r: boolean) => tk ? H * (up ? r ? .02 : .17 : H < 600 ? .12 : .18) : ry;   // 触屏右下与底部是按键，标记停在外面
       for (const p of list) {
         const d = Math.hypot(p.x - me.x, p.z - me.z); if (hide || d < p.near) continue; live.add(p.id); let e = nodes.get(p.id);
         if (!e) { e = document.createElement('div'); e.className = p.id === 'guide' ? 'pin guide' : 'pin'; e.innerHTML = '<i></i><span></span><em></em><s></s>'; nodes.set(p.id, e); el.appendChild(e); }
-        v3.set(p.x, p.y, p.z).project(cam); const behind = v3.z > 1; let dx = v3.x * (behind ? -1 : 1) * W / 2, dy = -v3.y * (behind ? -1 : 1) * H / 2; if (behind && dy < 1) dy = Math.max(1, Math.abs(dx) * 0.4); const l = Math.max(.001, Math.abs(dx / rx), Math.abs(dy / ry)), off = behind || l > 1;
-        if (off) { dx /= l; dy /= l; e.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); } const sx = W / 2 + dx; let sy = H / 2 + dy; const hit = () => put.some(([x, y]) => Math.abs(x - sx) < 34 && Math.abs(y - sy) < 40); if (off || p.say) for (let i = 0; i < 4 && hit(); i++) sy += sy < H * .35 ? 44 : -44; const over = !off && d < (p.tag ?? 0) || !p.say && (off || p.id[0] === 'm') && hit(); e.style.display = over ? 'none' : ''; if (over) continue; put.push([sx, sy]);
+        v3.set(p.x, p.y, p.z).project(cam); const behind = v3.z > 1; let dx = v3.x * (behind ? -1 : 1) * W / 2, dy = -v3.y * (behind ? -1 : 1) * H / 2; if (behind && dy < 1) dy = Math.max(1, Math.abs(dx) * 0.4); const l = Math.max(.001, Math.abs(dx / (dx > 0 ? rr : rx)), Math.abs(dy / (dy > 0 ? rb(dx > 0) : ry))), off = behind || l > 1;
+        if (off) { dx /= l; dy /= l; e.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); } const sx = W / 2 + dx; let sy = H / 2 + dy; /* 别钻到任务卡底下，挪到卡的下沿 */ if (card && sx > card.left - 26 && sx < card.right + 26 && sy > card.top - 40 && sy < card.bottom + 34) sy = card.bottom + 34; const hit = () => put.some(([x, y]) => Math.abs(x - sx) < 34 && Math.abs(y - sy) < 40); if (off || p.say) for (let i = 0; i < 4 && hit(); i++) sy += sy < H * .35 ? 44 : -44; const over = !off && d < (p.tag ?? 0) || !p.say && (off || p.id[0] === 'm') && hit(); e.style.display = over ? 'none' : ''; if (over) continue; put.push([sx, sy]);
         e.classList.toggle('off', off); e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`; const lb = p.label, ds = d < 1000 ? Math.round(d) + 'm' : '';
         const sp = e.children[1] as HTMLElement, em = e.children[2] as HTMLElement; if (sp.textContent !== lb) sp.textContent = lb; if (em.textContent !== ds) em.textContent = ds; e.style.setProperty('--c', p.color); if (e.dataset.i !== p.icon) { e.dataset.i = p.icon; e.children[0].innerHTML = icoSvg(p.icon); }
       }

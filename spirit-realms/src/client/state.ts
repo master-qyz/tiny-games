@@ -2,6 +2,7 @@
 import { signal, type Signal } from '@preact/signals';
 import type { AnimName, EntView, FxEvent, MoveSnap, RealmResult, SMsg, SelfSections, Vitals } from '../shared/protocol';
 import { ANIM_CODES } from '../shared/protocol';
+import { DT } from '../shared/constants';
 import type { ItemStack, WeatherId, WorldDef } from '../shared/types';
 import { mustWorld } from '../shared/data';
 import { stepTerrain, type Terrain } from '../shared/terrain';
@@ -15,7 +16,7 @@ type Ev = {
   world: WorldInfo; add: CEnt; upd: CEnt; del: CEnt; fx: FxEvent; move: Extract<SMsg, { m: 'move' }>; impulse: Extract<SMsg, { m: 'impulse' }>; toast: Extract<SMsg, { m: 'toast' }>; loot: ItemStack[];
   open: Extract<SMsg, { m: 'open' }>; dialog: Extract<SMsg, { m: 'dialog' }>; realmEnd: RealmResult; discover: Extract<SMsg, { m: 'discover' }>; kick: string; welcome: Extract<SMsg, { m: 'welcome' }>; chat: Extract<SMsg, { m: 'chat' }>; seek: Extract<SMsg, { m: 'seek' }>;
 };
-const DELAY = 0.1;
+const DELAY = 0.1, LATE = 0.04;
 export class Store {
   you = 0; info: WorldInfo | null = null; ents = new Map<number, CEnt>(); solo = true; saveName = '';
   /** 自身权威位置（由控制器每帧写入预测值） */
@@ -47,7 +48,12 @@ export class Store {
   now() { return performance.now() / 1000; }
   /** 主循环开启后，换世界时地形分帧生成：期间后续消息先存着，由 pump 每帧推进；关闭（测试、后台标签页）则当场做完 */
   slice = false; loading = signal(false); private held: { m: Extract<SMsg, { m: 'world' }>; rest: SMsg[] } | null = null;
+  /** 服务器时刻 at 对应的本机时刻：位置按服务器节拍排开，别人和灵兽才走得匀。以到得快的包为准，晚到的只慢慢跟，但至多比到达早 LATE 秒，
+   *  否则服务器跑慢、网络卡顿时缓冲见底，人会一停一蹿；卡完一齐到的包每拍追回一点，差得太多才直接对上 */
+  private lag = 0; private at = 0;
+  private sync(t: number) { const k = this.now() - t, d = k - this.lag; this.lag = d > 0 ? Math.max(this.lag + d * 0.02, k - LATE) : d < -0.25 ? k : this.lag + Math.max(d * 0.25, -0.03); this.at = t + this.lag; }
   recv(ms: SMsg[]) {
+    this.at = this.now(); for (const m of ms) if (m.m === 'snap') this.sync(m.t);
     if (this.held) { this.held.rest.push(...ms); if (!this.slice || document.hidden) this.pump(Infinity); return; }
     for (let i = 0; i < ms.length; i++) { const m = ms[i]; if (m.m !== 'world') { this.one(m); continue; } const t = stepTerrain(mustWorld(m.def), m.seed, m.realm?.tier, this.slice && !document.hidden ? 0 : Infinity); if (t) this.enter(m, t); else { this.held = { m, rest: ms.slice(i + 1) }; this.loading.value = true; return; } }
   }
@@ -64,7 +70,7 @@ export class Store {
     switch (m.m) {
       case 'welcome': this.you = m.you; this.solo = m.solo; this.saveName = m.save.name; this.emit('welcome', m); break;
       case 'ents': {
-        for (const v of m.add ?? []) { const old = this.ents.get(v.id); if (old) { this.ents.delete(v.id); this.emit('del', old); } const t = this.now(); const e: CEnt = { id: v.id, v, x: v.x, y: v.y, z: v.z, rot: v.rot, anim: 'idle', hpr: v.hpp ?? (v.maxHp ? (v.hp ?? 0) / v.maxHp : 1), speed: 0, buf: [{ t, x: v.x, y: v.y, z: v.z, rot: v.rot }], born: t, rev: 0 }; this.ents.set(v.id, e); this.collide(e); this.emit('add', e); }
+        for (const v of m.add ?? []) { const old = this.ents.get(v.id); if (old) { this.ents.delete(v.id); this.emit('del', old); } const t = this.now(), at = this.at; const e: CEnt = { id: v.id, v, x: v.x, y: v.y, z: v.z, rot: v.rot, anim: 'idle', hpr: v.hpp ?? (v.maxHp ? (v.hp ?? 0) / v.maxHp : 1), speed: 0, buf: [{ t: at, x: v.x, y: v.y, z: v.z, rot: v.rot }], born: t, rev: 0 }; this.ents.set(v.id, e); this.collide(e); this.emit('add', e); }
         for (const v of m.upd ?? []) { const e = this.ents.get(v.id); if (!e) continue; e.v = v; e.rev++; if (v.maxHp) e.hpr = (v.hp ?? 0) / v.maxHp; else if (v.hpp !== undefined) e.hpr = v.hpp; this.push(e, v.x, v.y, v.z, v.rot); this.collide(e); this.emit('upd', e); }
         for (const id of m.del ?? []) { const e = this.ents.get(id); if (e) { this.ents.delete(id); this.info?.cols.remove(id); this.emit('del', e); } }
         break;
@@ -85,7 +91,7 @@ export class Store {
     }
   }
   private collide(e: CEnt) { this.info?.cols.set(e.id, collidersFor(e.v)); }
-  private push(e: CEnt, x: number, y: number, z: number, rot: number) { const t = this.now(), l = e.buf[e.buf.length - 1]; if (l && Math.hypot(l.x - x, l.z - z) > 14) e.buf = []; e.buf.push({ t, x, y, z, rot }); if (e.buf.length > 12) e.buf.shift(); }
+  private push(e: CEnt, x: number, y: number, z: number, rot: number) { const t = this.at, l = e.buf[e.buf.length - 1]; if (l && (l.t >= t || Math.hypot(l.x - x, l.z - z) > 14)) e.buf = []; else if (l && t - l.t > DT * 2.5) e.buf.push({ ...l, t: t - DT }); /* 静止时不来位置：起步从上一拍算起，不是一下子跳过去 */ e.buf.push({ t, x, y, z, rot }); if (e.buf.length > 12) e.buf.shift(); }
   private move(u: MoveSnap) { const e = this.ents.get(u[0]); if (!e) return; this.push(e, u[1], u[2], u[3], u[4]); e.anim = ANIM_CODES[u[5]] ?? 'idle'; e.hpr = u[6]; }
   /** 每帧推进插值 */
   interpolate(dt: number) {

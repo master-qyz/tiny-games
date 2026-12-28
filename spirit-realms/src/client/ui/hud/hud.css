@@ -10,7 +10,7 @@
 .hud .outline svg,.hud .pin svg{-webkit-text-stroke:0}
 @keyframes appear{from{opacity:0;scale:.84}}
 @keyframes hop{to{transform:translateY(-3px)}}
-.hud :is(.foe,.boss,.buff,.combo,.coach,.loot,.prompt,.realm,.track.expanded,.lobby,.found),.toast{animation:appear .28s var(--pop)}
+.hud :is(.foe,.boss,.buff,.combo,.loot,.prompt,.realm,.lobby,.found),.toast,.toasts .tip{animation:appear .28s var(--pop)}
 .hud .h-tl,.hud .h-tr,.hud .h-tc,.hud .h-bl{position:absolute;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .hud .h-tl{left:var(--pad);top:var(--top);width:300px}
 .hud .h-tr{right:var(--pad);top:var(--top);align-items:flex-end;gap:26px}
@@ -44,19 +44,29 @@
 .hud .mini{position:relative}.hud .mini button,.hud .mini canvas{display:block;border-radius:36% 36% 36% 11%}.hud .mini button{box-shadow:var(--rim)}
 .hud .where{position:absolute;left:50%;bottom:-.55em;translate:-50%;display:flex;align-items:center;gap:.18em}
 .hud .where svg{color:var(--sun);width:.9em;height:.9em}
-.hud .track .hd,.hud .track .all,.goal,.distance{display:flex;align-items:center;gap:.25em}
-.hud .goal{position:relative;padding-bottom:.3em}.goal>span{max-width:11em;overflow:hidden;text-overflow:ellipsis;padding:.14em}
-.hud .goal b,.hud .distance i{color:var(--sun)}.distance svg{display:block;stroke:var(--ink);stroke-width:5;paint-order:stroke;overflow:visible}
-.goal>i{position:absolute;bottom:0;left:0;right:0;background:var(--glass);box-shadow:0 0 0 1px white;height:max(3px,.18em);transform:skew(-16deg);border-radius:2px}
-.goal>i:before{content:"";display:block;height:100%;background:var(--sun);transform:scaleX(var(--done));transform-origin:left}
-.hud .expanded,.hud .coach,.hud .chat.open,.hud .leaving{background:var(--milk);padding:14px;border-radius:var(--rad);box-shadow:var(--rim);pointer-events:auto;max-width:100%;position:relative;z-index:4}
-.hud .expanded{max-width:324px}.hud .track ul{padding:0;margin:6px 0;list-style:none}.track li{display:flex;justify-content:space-between;gap:12px;margin:4px 0}.track .hd em,.track .all,.coach h4 em{background:var(--sun);padding:.25em .6em;border-radius:var(--rad)}.track .all{margin-left:auto}
-.hud .ok,.hud .dist{color:var(--jade)}
+.hud{--tw:344px}
+/* 任务卡：深色半透，目标白字，「怎么做」黄字，与顶部的黄色特殊提示一眼分得开 */
+.hud .track{position:relative;width:var(--tw);max-width:100%;color:white;background:#17153bd9;box-shadow:var(--rim);border-radius:var(--rad);z-index:4}
+.track.open{padding:.45em .6em;cursor:pointer}.track.open .hd{padding-right:1.7em}.hud .track.line{display:block;width:auto;padding:.4em .6em;text-align:left}
+.track .hd,.track .goal,.track .dist,.track .win{display:flex;align-items:center;gap:.4em}.track .hd{position:relative}
+.track .hd em{flex:none;font-size:.82em;line-height:1.35;padding:.02em .5em .08em;border-radius:.4em .4em .4em .12em;background:var(--sun);color:var(--ink)}.track .hd em:not(.main){background:var(--sky2)}
+.track .nm{font:400 1.02em/1.3 var(--title);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.track .hd small{display:none;font-size:.85em;opacity:.75}
+.track .dist{flex:none;gap:.2em;margin-left:auto;font-size:.92em;color:var(--mint)}.track .dist svg{display:block;width:1.05em;height:1.05em}.track .hd>svg,.track .fold svg{flex:none;width:1.1em;height:1.1em}.track .hd>svg{opacity:.8}
+.track .goal{align-items:flex-start;margin-top:.24em;line-height:1.28;opacity:.72}.track .goal>span{flex:1;min-width:0}.track .goal.now{opacity:1}
+.track .goal>i{flex:none;display:grid;place-items:center;width:1.05em;height:1.05em;margin-top:.12em;border-radius:50%;border:2px solid #fff8}.track .goal.now>i{border-color:var(--sun);background:radial-gradient(var(--sun) 32%,transparent 38%)}
+.track .goal.ok{color:var(--mint);opacity:.88}.track .goal.ok>i{border-color:var(--mint);background:var(--mint);color:var(--ink)}.track .goal>i svg{width:.8em;height:.8em}
+.track .num,.track .goal b{font:900 1em/1.3 var(--digits)}.track .goal.now b{color:var(--sun);font-size:1.12em;line-height:1.15}
+.track .how{margin:.45em 0 0;padding-top:.4em;font:600 .84em/1.42 var(--body);color:var(--sun2);border-top:1px solid #ffffff38;text-wrap:pretty}
+.track .how>b:first-child{display:inline-flex;align-items:center;gap:.15em;margin-right:.45em;color:var(--sun);font:400 1em/1.2 var(--label);vertical-align:-.17em}.track .how>b svg{width:1.05em;height:1.05em}.track .it{color:white}.track .nb{white-space:nowrap}.track .how .key{margin:0 .1em;background:white;color:var(--ink)}
+.track .fold{position:absolute;top:0;right:0;width:2.1em;height:2em;display:grid;place-items:center;opacity:.8}
+.track .goal.just{animation:just 2.4s}@keyframes just{0%,55%{background:var(--mint);color:var(--ink);box-shadow:0 0 0 .22em var(--mint);border-radius:.2em}}
+.track .win{position:absolute;inset:-.2em -.3em;padding:0 .5em;background:var(--mint);color:var(--ink);border-radius:var(--rad);font:400 1em/1.2 var(--title);white-space:nowrap;overflow:hidden;animation:win 2.6s both}@keyframes win{0%{opacity:0;scale:.8}8%{opacity:1;scale:1.05}14%,88%{opacity:1;scale:1}to{opacity:0}}
+.track.line .nm{font:400 1em/1.3 var(--label)}
 .hud .status{display:flex;gap:12px;font-size:18px}.hud .status:empty{display:none}.hud .status .bad{color:var(--coral2)}
 /* 快捷格 */
 .hud .cells{display:flex;touch-action:none}
 .hud .hb{position:relative;width:52px;height:48px;display:grid;place-items:center;isolation:isolate}
-.hud .hb[hidden]{display:none}.hud .hb:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--glass);transform:skew(-10deg)}
+.hud .hb:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--glass);transform:skew(-10deg)}
 .hud .hb:nth-child(even):before{background:#36317acc}
 .hud .hb:first-child:before{border-radius:22% 0 0 22%}
 .hud .hb:last-child:before,.hud .hb:has(+.void):before{border-radius:0 22% 22% 0}
@@ -110,16 +120,12 @@
 .hud .exits{font-size:18px;display:grid;justify-items:end;gap:.5em}.hud .val.full,.hud .ex.closed{color:var(--coral2)}.hud .ex em,.hud .ally i{font:900 1em var(--digits)}
 .hud-layout .leaving{position:absolute;bottom:12%;left:50%;translate:-50%;width:15em;text-align:center}.hud .lobby span{margin-left:1em}
 .hud .edge{box-shadow:inset 0 0 0 .45vmin var(--c),inset 0 0 5vmin var(--c)}.edge.hurt{--c:var(--coral)}.edge.mist{--c:var(--grape)}.edge.ulte{--c:var(--sun)}
-.hud .buffs,.hud .ally,.hud .need,.hud .need span,.hud .coach .b,.hud .loot,.hud .coach-tab,.hud .coach-line{display:flex;align-items:center;gap:.45em}
-.hud .buffs,.hud .need{flex-wrap:wrap}.hud .buff{position:relative;width:1.55em;height:1.55em;margin-bottom:.55em}
+.hud .buffs,.hud .ally,.hud .loot{display:flex;align-items:center;gap:.45em}
+.hud .buffs{flex-wrap:wrap}.hud .buff{position:relative;width:1.55em;height:1.55em;margin-bottom:.55em}
 .hud .buff.bad{box-shadow:0 0 0 var(--e) var(--coral)}.hud .buff.ending em{color:var(--sun)}
 .buff i,.buff em{position:absolute;font:900 max(11px,.85em)/1 var(--digits)}.buff em{bottom:-.45em}.buff i{right:-.3em;top:-.15em;color:var(--sun)}
 .hud .ally{margin:.32em 0;font-size:.95em}.ally .hp{width:4em;height:6px;--fill:var(--mint)}.ally.down em{color:var(--coral2)}
 /* 指引、交互和标记 */
-.hud .coach{font:600 .92em/1.55 var(--body);border-left:.5em solid var(--sun)}.hud .coach h4{font:400 1.15em var(--title);margin:0 2em .4em 0}
-.hud .coach h4 em{font:900 .85em var(--digits);margin-left:8px}.hud .coach p{margin:4px 0}.hud .coach.hint{padding-right:40px}
-.hud .coach .x{position:absolute;top:0;right:0;width:36px;height:36px}.hud .coach-tab,.hud .coach-line{background:var(--sun);box-shadow:var(--rim);border-radius:var(--rad);padding:.32em .58em;justify-content:center}
-.hud:not(.touch) .coach-tab{background:var(--glass);color:white;font-size:18px}.hud .coach .b.ok:after{content:"✓"}.hud .coach .tapk,.hud .need b{color:var(--jade)}
 .hud .aim,.hud .lock{position:absolute;top:0;left:0;translate:-50% -50%}.hud .aim{width:48px;height:48px;color:white}
 .hud .aim>svg,.hud .lock{fill:none;stroke:var(--ink);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 .hud .aim svg{position:absolute;inset:0}.aim .f{fill:var(--sun);stroke-width:1.5}.hud .aim .fine{stroke:currentColor;stroke-width:2.2}.hud .aim.use{color:var(--mint)}
@@ -141,6 +147,8 @@
 .hud .sg.mk{flex:none;padding:0 8px}.hud .emotes{position:absolute;bottom:16%;left:50%;translate:-50%}.hud .emotes button{padding:6px 12px;box-shadow:var(--rim);background:var(--milk);flex-direction:column}.hud .emotes button:hover,.hud .sg:hover{background:var(--sun);translate:0 -2px}
 .toasts{position:absolute;top:max(12%,var(--safe-t));left:50%;translate:-50%;width:min(500px,66vw);display:grid;justify-items:center;gap:6px;z-index:45;pointer-events:none}
 .toasts.a,.toasts.b{top:auto;bottom:max(13%,var(--safe-b))}.toasts.r{top:var(--safe-t)}.toast{padding:5px 16px;background:var(--ink);color:white;box-shadow:0 0 0 2px white;border-radius:var(--rad);font:400 clamp(13px,1.7vh,22px)/1.5 var(--label)}
+.toasts .tip{display:flex;align-items:center;gap:.6em;max-width:100%;text-wrap:balance;padding:.4em .9em .4em .4em;text-align:left;background:var(--sun);color:var(--ink);border-radius:2em 2em 2em .4em;box-shadow:0 0 0 2px white,0 0 0 3px #17153b80;font:600 clamp(13px,1.8vh,20px)/1.4 var(--body)}
+.tip i{flex:none;display:grid;place-items:center;width:2em;height:2em;border-radius:50% 50% 50% 16%;background:var(--ink);color:var(--sun)}.toasts .tip.warn{background:var(--coral2)}.tip.warn i{background:var(--verm);color:white}
 .toast.good,.toast.epic,.toast.bad{color:var(--ink);background:var(--mint)}.toast.epic{background:var(--sun)}.toast.bad{background:var(--coral2)}
 .hud .found,.hud .debut{background:var(--milk);text-align:center;padding:.55em 1em;border-radius:var(--rad);box-shadow:var(--rim);border-left:.65em solid var(--c)}
 .hud-layout>.found,.hud .debut{position:absolute;left:50%;translate:-50%;top:var(--top);max-width:44%}

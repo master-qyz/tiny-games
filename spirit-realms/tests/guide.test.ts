@@ -4,9 +4,10 @@ vi.hoisted(() => { const m = new Map<string, string>(), any = globalThis as Reco
 import type { App } from '../src/client/app';
 import { Store } from '../src/client/state';
 import { rim } from '../src/client/ui/hud/minimap';
-import { aimText, guideAim, guideOf, resetGuide } from '../src/client/ui/hud/guide';
+import { aimText, guideAim, guideOf, resetGuide, span, SPAN } from '../src/client/ui/hud/guide';
+import { pickTip, TIPS } from '../src/client/ui/hud/tips';
 import { ui } from '../src/client/ui/local';
-import { getNode, QUESTS } from '../src/shared/data';
+import { CROPS, getNode, getNpc, QUESTS } from '../src/shared/data';
 import type { NodeEnt } from '../src/sim/ents';
 import { svc } from '../src/sim/services';
 import { place } from '../src/sim/systems/progress/move';
@@ -39,13 +40,63 @@ describe('采什么指什么', () => {
     t.on('m08', 1); expect(node(guideAim(t.app)!.e)).toBe('mound_clay');
     t.on('m10', 1); expect(guideOf(t.app)!.text).toContain('薪火冶炼'); t.cheat('tech tech_smelt'); t.on('m10', 1); expect(node(guideAim(t.app)!.e)).toBe('rock_wind'); t.cheat('give stone 99'); expect(node(guideAim(t.app)!.e)).toBe('mound_clay');
   });
-  it('「广场外有晶坳」只在青岚说', () => { const t = play(); t.cheat('give stone 99'); t.cheat('give wood 99'); t.on('m09'); expect(guideOf(t.app)!.text.split('灵枢柱需')[0]).toContain('晶坳'); t.cheat('world frost'); t.run(2); t.on('m09'); expect(guideOf(t.app)!.text.split('灵枢柱需')[0]).not.toContain('晶坳'); });
+  it('「广场外有晶坳」只在青岚说', () => { const t = play(); t.cheat('give stone 99'); t.cheat('give wood 99'); t.on('m09'); expect(guideOf(t.app)!.text).toContain('晶坳'); t.cheat('world frost'); t.run(2); t.on('m09'); expect(guideOf(t.app)!.text).not.toContain('晶坳'); });
   it('全部主线：凡是要采要做的目标，不在本界也说得出去哪儿', () => {
     const t = play(); t.cheat('worlds all'); let n = 0;
     for (const q of QUESTS.filter(q => q.chapter === 'main')) for (let i = 0; i < q.goals.length; i++) {
       const g = q.goals[i].g; if (g.t !== 'gather' && g.t !== 'craft' && g.t !== 'build' && g.t !== 'tech') continue; t.on(q.id, i); const x = guideOf(t.app)!; expect(x.i, q.id).toBe(i); expect(x.text, q.id).toBeTruthy(); expect(!!(x.item || x.away || x.seek), `${q.id} ${q.goals[i].text}：${x.text}`).toBe(true); n++;
     } expect(n).toBeGreaterThan(20);
   });
+});
+/** 键名只该出现在电脑上，键的位置只该出现在触屏上 */
+const PCKEY = /(按|按住|轻点) ?(Tab|Shift|Esc|WASD|[A-Z]\b|左键|右键|空格|数字键)/, TOUCHKEY = /右下的|攻击键|圆键|「更多」/;
+describe('任务卡里的「怎么做」', () => {
+  for (const [state, cheats] of [['初来乍到', []], ['样样齐备', ['worlds all', 'lv 50', 'tech all', 'beast all 50', 'kit']]] as const) for (const touch of [true, false])
+    it(`${state}，${touch ? '触屏' : '电脑'}：每桩任务的每个目标都说得出怎么做，两行放得下，键的叫法不串台`, () => {
+      const t = play(); t.app.settings.touch.value = touch; for (const c of cheats) t.cheat(c); let n = 0;
+      for (const q of QUESTS) for (let i = 0; i < q.goals.length; i++) {
+        t.on(q.id, i); const x = guideOf(t.app)!, at = `${q.id} ${q.goals[i].text}：${x.text}`; expect(x.quest.id, at).toBe(q.id); expect(x.i, at).toBe(i); const g = q.goals[i].g; if (g.t === 'have' && t.store.bag.value.reduce((n, s) => n + (s?.id === g.item ? s.n : 0), 0) >= g.n) { expect(x.text, at).toBe(''); continue; }
+        expect(x.text, at).toBeTruthy(); expect(span(x.text), at).toBeLessThanOrEqual(SPAN); expect(x.text, at).not.toMatch(touch ? PCKEY : TOUCHKEY); if (x.war) expect(span(x.war), at).toBeLessThanOrEqual(16); n++;
+      } expect(n).toBeGreaterThan(130);
+    }, 60000);
+  it('炉子在别界的家里：说回去用或再造，不当作没有', () => { const t = play(); t.cheat('worlds all'); t.cheat('tech tech_smelt'); t.cheat('give copperore 40'); t.cheat('give coal 20'); t.on('m10', 2); expect(guideOf(t.app)!.text).toContain('先造熔炉');
+    const oven = 987654; t.store.ents.set(oven, { ...[...t.store.ents.values()][0], id: oven, v: { k: 'bld', def: 'furnace', data: { on: true } } } as never); t.run(0.5); expect(guideOf(t.app)!.text).toMatch(/走近熔炉|领取/); t.cheat('world ember'); t.store.ents.delete(oven); t.run(1); expect(guideOf(t.app)!.text).toBe('熔炉在青岚界：从星门回去做，或在这里再造一座。'); expect(guideOf(t.app)!.away).toBe('青岚界'); });
+  it('缺的东西要打灵兽才掉：说去打谁，不支去别界、不说留意宝箱', () => {
+    const t = play(); t.on('m06', 1); const bld = 987654; t.store.ents.set(bld, { ...[...t.store.ents.values()][0], id: bld, v: { k: 'bld', def: 'campfire', data: { on: true } } } as never); resetGuide(); const x = guideOf(t.app)!; expect(x.text).toMatch(/缺兽肉 \d.*打倒.+会掉/); expect(x.away).toBeUndefined(); expect(x.seek).toBeTruthy();
+  });
+  it('门还没开的界：说清去找谁、接哪桩才开得了门', () => {
+    const t = play(); t.store.progress.value = { ...t.store.progress.value, worlds: ['verdant', 'ember', 'frost'] as never }; const at = () => { t.store.progress.value = { ...t.store.progress.value, worlds: ['verdant', 'ember', 'frost'] as never }; resetGuide(); return guideOf(t.app)!; }; t.on('m29'); let x = at(); expect(x.text).toMatch(/沧溟界的门还没开.*江叟.*渔火故人·其一/); expect(x.go?.id).toBe('npc_jiangsou'); expect(span(x.text)).toBeLessThanOrEqual(SPAN);
+    t.cheat('worlds all'); t.cheat('world frost'); t.run(2); t.on('m29'); x = at(); expect(x.text).toMatch(/沧溟界的门还没开.*青岚界.*江叟/); expect(x.away).toBe('青岚界'); expect(span(x.text)).toBeLessThanOrEqual(SPAN);
+  });
+  it('目标达成就不再说；主线全部达成时一句不留，要复命的只说去找谁', () => {
+    const t = play(), all = (id: string) => { t.on(id, 99); t.store.quests.value = { active: [{ ...t.store.quests.value.active[0], done: true }], done: [] }; resetGuide(); return guideOf(t.app)!; }; t.cheat('worlds all');
+    for (const q of QUESTS) { const x = all(q.id); expect(x.i, q.id).toBe(q.goals.length); if (q.npc) expect(x.text, q.id).toContain(getNpc(q.npc)!.name); else expect(x.text, q.id).toBe(''); expect(x.item ?? '', q.id).toBe(''); if (!q.npc) expect(guideAim(t.app), q.id).toBeNull(); }
+  });
+  it('做完一项，说的就是下一项', () => {
+    const t = play(), at = () => { t.run(0.5); return guideOf(t.app)!; }; expect(at().text).toContain('树'); t.on('m01', 1); expect(at().text).toContain('石'); expect(at().text).not.toContain('树'); t.on('m01', 2); expect(at().text).toContain('草'); expect(at().text).not.toMatch(/树|石/);
+  });
+  it('种田：目标只数收成，提示随翻地、播种、浇水、等熟、收割一步步换，不催着种别的', () => {
+    const t = play(); t.app.settings.touch.value = true; const w = t.g.w(), q = QUESTS.find(q => q.id === 'm08')!; expect(q.goals[2]).toEqual({ text: '收获作物', g: { t: 'harvest', n: 4 } });
+    t.cheat('god'); for (const c of ['give hoe1 1', 'give can1 1', 'give seed_radish 5', 'give seed_rice 4']) t.cheat(c); t.on('m08', 2); const say = () => { t.run(0.6); return guideOf(t.app)!.text; };
+    const act = (c: object) => { t.g.cmd(c as never); t.run(1.2); }, slot = (id: string) => t.store.bag.value.findIndex(x => x?.id === id), T = w.terrain, y = (x: number, z: number) => T.height(x, z);
+    let at: [number, number] | undefined; for (let r = 20; r < 90 && !at; r += 4) for (let a = 0; a < 6.3 && !at; a += .3) { const x = Math.round(t.g.p.x + Math.cos(a) * r) + .5, z = Math.round(t.g.p.z + Math.sin(a) * r) + .5, h = y(x, z); if (h > (T.water ?? -99) + .5 && [[2, 0], [-2, 0], [0, 2], [0, -2]].every(([i, j]) => Math.abs(y(x + i, z + j) - h) < .25) && ![...w.ents.values()].some(e => Math.hypot(e.x - x, e.z - z) < 5)) at = [x, z]; }
+    const [x, z] = at!, cells = [[-1, 0], [0, 0], [1, 0], [0, 1]], aim = ([i, j]: number[]) => ({ x: x + i, y: y(x + i, z + j), z: z + j, rot: 0, pitch: .4 }), others = CROPS.map(c => c.name).filter(n => n !== '萝卜'); place(w, t.g.p, x, z - 1.6); t.run(0.5);
+    const seen: string[] = [], step = (re: RegExp) => { const s = say(); expect(s).toMatch(re); for (const n of others) expect(s, '点了别的作物的名').not.toContain(n); expect(seen).not.toContain(s); seen.push(s); };
+    let road: [number, number] | undefined; for (let r = 4; r < 80 && !road; r += 2) for (let a = 0; a < 6.3 && !road; a += .2) { const X = t.g.p.x + Math.cos(a) * r, Z = t.g.p.z + Math.sin(a) * r; if (T.biome(X, Z) === 'path') road = [X, Z]; }
+    place(w, t.g.p, ...road!); expect(say(), '站在土路上要叫人先挪到草地').toMatch(/走到旁边的草地/); place(w, t.g.p, x, z - 1.6); t.run(0.5);
+    step(/对着草地.*翻地/); for (const c of cells) act({ c: 'tool', item: 'hoe1', aim: aim(c) }); step(/播/); for (const c of cells) act({ c: 'useItem', slot: slot('seed_radish'), aim: aim(c) }); step(/浇水/);
+    for (const c of cells) for (let i = 0; i < 4; i++) act({ c: 'tool', item: 'can1', aim: aim(c) }); step(/等它长熟/);
+    /* 等的工夫走远了：说已经种下、指回田里，不从头教翻地 */ { let far: [number, number] | undefined; for (let a = 0; a < 6.3 && !far; a += .3) { const X = x + Math.cos(a) * 150, Z = z + Math.sin(a) * 150; if (Math.abs(X) < 240 && Math.abs(Z) < 240) far = [X, Z]; } place(w, t.g.p, ...far!); expect(say()).toMatch(/已经种下了，约 \d+ 分钟后熟/); const to = guideAim(t.app)!; expect(Math.hypot(to.x - x, to.z - z)).toBeLessThan(4); place(w, t.g.p, x, z - 1.6); expect(say()).toMatch(/等它长熟/); }
+    t.cheat('skip 200'); for (const c of cells) for (let i = 0; i < 4; i++) act({ c: 'tool', item: 'can1', aim: aim(c) }); t.cheat('skip 400'); step(/收割/); t.on('m08', 3); expect(say()).toBe('');
+  }, 30000);
+});
+describe('特殊提示', () => {
+  it('没事不说；饿了、满了才说；一次性的说过便不再说，要命的隔几分钟再提醒', () => {
+    const t = play(), once = new Set<string>(), last = new Map<string, number>(), pick = (now: number) => pickTip(t.app, now, once, last)?.id; expect(pick(0)).toBeUndefined();
+    t.cheat('hunger 20'); expect(pick(0)).toBe('hungry'); once.add('hungry'); expect(pick(0)).toBeUndefined(); t.cheat('hunger 3'); expect(pick(0)).toBe('starve'); last.set('starve', 0); expect(pick(60000)).toBeUndefined(); expect(pick(300000)).toBe('starve');
+    t.cheat('hunger 90'); expect(pick(9e6)).toBeUndefined(); t.store.bag.value = t.store.bag.value.map(x => x ?? { id: 'wood', n: 1 }); expect(pick(9e6)).toBe('full');
+  });
+  it('措辞分平台，且不长', () => { const t = play(); for (const touch of [true, false]) { t.app.settings.touch.value = touch; for (const x of TIPS) { const s = x.text(t.app); expect(s, x.id).not.toMatch(touch ? PCKEY : TOUCHKEY); expect(span(s), x.id).toBeLessThanOrEqual(48); } } });
 });
 describe('视野外的资源', () => {
   it('近处一个不剩：向服务端打听，报出最近一处与重生的时间，且不刷屏', () => {

@@ -8,13 +8,14 @@ import { ELEMENT_INFO, RARITY_INFO } from '../../../shared/data/elements';
 import { BeastPic, cx, ItemIcon, rColor } from '../kit';
 import { Ico, Key } from '../icons';
 import { staging } from './debut';
+import { Tips } from './tips';
 import { ChatSignals } from './signal';
 import { beat, chatOpen, compact, discoveries, loots, phone, portrait, route, toasts, touch, type Discover } from '../local';
 
 /** 正在交战（近处有盯着人的、被打伤的野兽或夺宝者）：横幅改用窄条，别把界主和预警圈挡住 */
 const slim = signal(false), fighting = (app: App) => { const s = app.store; for (const e of s.ents.values()) if ((e.v.k === 'raider' || e.v.k === 'beast' && (e.v.mood === 'angry' || e.v.mood === 'alert' || e.hpr < 1)) && e.v.owner === undefined && e.hpr > 0 && !(e.v.boss && e.v.mood === 'sleep') && Math.hypot(e.x - s.me.x, e.z - s.me.z) < 24) return true; return false; };
 /** 灵阵里靠下、结算页里靠顶：这两处位置固定，不随屏幕大小与横幅挪动，免得盖住内容 */
-export function Toasts() { const d = discoveries.value[0], id = route.value?.id, spot = id === 'array' ? 'a' : id === 'realmEnd' ? 'r' : ''; return <div class={cx('toasts', spot || cx(compact.value && 'c', portrait.value && 't', d && d.kind !== 'species' && 'b', slim.value && 'f'))} role="status">{toasts.value.map(t => <div key={t.id} class={cx('toast', t.kind)}><span>{t.text}{t.n > 1 && <b> ×{t.n}</b>}</span></div>)}</div>; }
+export function Toasts({ app }: { app?: App }) { const d = discoveries.value[0], id = route.value?.id, spot = id === 'array' ? 'a' : id === 'realmEnd' ? 'r' : ''; return <div class={cx('toasts', spot || cx(compact.value && 'c', portrait.value && 't', d && (d.kind === 'species' ? 's' : 'b'), slim.value && 'f'))} role="status">{app && <Tips app={app} />}{toasts.value.map(t => <div key={t.id} class={cx('toast', t.kind)}><span>{t.text}{t.n > 1 && <b> ×{t.n}</b>}</span></div>)}</div>; }
 export function Loots() { return <div class="loots">{loots.value.map(l => { const d = getItem(l.id); return <div key={l.key} class="loot outline" title={d?.name ?? l.id} aria-label={d?.name ?? l.id}><ItemIcon id={l.id} size={touch.value ? 22 : 35} /><b class="num" key={l.n}>+{l.n}</b></div>; })}</div>; }
 
 // ───── 新发现 ─────

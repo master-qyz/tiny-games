@@ -18,7 +18,7 @@ export function SettingsPanel({ app, close }: { app: App; data?: any; close: () 
     view: ['画质', Q.find(([k]) => k === S.quality.value)?.[1], '视野', S.fov.value + '°'],
     sound: ['音乐', Math.round(S.music.value * 100) + '%', '音效', Math.round(S.sfx.value * 100) + '%'],
     ctl: ['镜头灵敏度', S.sens.value.toFixed(2), '辅助瞄准', S.autoAim.value ? '开启' : '关闭'],
-    hud: ['任务追踪', ui.tracker.value ? '开启' : '关闭', '玩法指引', ui.coach.value ? '开启' : '关闭'],
+    hud: ['任务卡', ui.tracker.value ? '展开' : '收成一行', '怎么做', ui.coach.value ? '显示' : '隐藏'],
   }[tab];
   return <Page title="设置" class="sh-page sh-settings" onClose={close}
     left={groups.map(([k, n], i) => <SideTab key={k} icon={<ItemIcon id={art[i]} size={48} />} active={tab === k} onClick={() => set(k)}>{n}</SideTab>)}
@@ -29,6 +29,6 @@ export function SettingsPanel({ app, close }: { app: App; data?: any; close: () 
     {tab === 'view' && <><div class="set q"><span>画质</span><div class="seg">{Q.map(([k, n, d]) => <button key={k} class={cx(S.quality.value === k && 'act')} aria-pressed={S.quality.value === k} onClick={() => { S.quality.value = k; }}><b>{n}</b><em>{d}</em></button>)}</div></div>{!bare() && <div class="set"><span>全屏{!touch.value && <em>也可以按 F11 或 Alt + Enter</em>}</span><FullBtn app={app} class="btn sm" /></div>}<Range label="视野" s={S.fov} min={50} max={85} step={1} fmt={v => v + '°'} /><Switch label="镜头震动" s={S.shake} note="重击与爆炸时晃动画面" /><Switch label="伤害数字" s={S.dmgNum} /></>}
     {tab === 'sound' && <><Range label="总音量" s={S.master} done={ping} /><Range label="音乐" s={S.music} done={ping} /><Range label="音效" s={S.sfx} done={ping} /></>}
     {tab === 'ctl' && <><Range label="镜头灵敏度" s={S.sens} min={0.2} max={3} step={0.05} fmt={v => v.toFixed(2)} /><Switch label="上下反转" s={S.invertY} /><Switch label="辅助瞄准" s={S.autoAim} note="准星附近的目标更易命中" /><Switch label="触屏按键" s={S.touch} note="显示摇杆与技能按钮" /></>}
-    {tab === 'hud' && <><Switch label="任务追踪" s={ui.tracker} note="小地图下方的任务目标" after={savePrefs} /><Switch label="玩法指引" s={ui.coach} note="左侧的主线操作提示，按 H 切换" after={savePrefs} /><Switch label="显示帧率" s={S.showFps} /></>}
+    {tab === 'hud' && <><Switch label="任务卡" s={ui.tracker} note="展开显示目标与进度；关掉则收成一行" after={() => { ui.fold.value = ''; savePrefs(); }} /><Switch label="怎么做" s={ui.coach} note={`任务卡里教你下一步的那行字${touch.value ? '' : '，按 H 切换'}`} after={savePrefs} /><Switch label="显示帧率" s={S.showFps} /></>}
   </div></Page>;
 }

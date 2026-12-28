@@ -1,78 +1,102 @@
 /* 触屏用独立的触点坐标。画面缩进在触点内，按钮本身至少 42px。
    平板与手机同一套排法，按短边整体放大(--tk，见 input/touch.ts)：布局层先按 1/k 排，再放大回满屏；安全区同样折算。 */
 /* 各面板也套在 #ui.touch 里，同名类(core、val…)不能串过去，所以选择器都限定在 .hud 内 */
-/* 拇指区的让位(--gx/--gy，平板才有)折算到布局层 */.hud.touch{--hx:calc(var(--gx,0px)/var(--tk,1));--hy:calc(var(--gy,0px)/var(--tk,1))}
+/* 摇杆的让位(--gx/--gy)折算到布局层 */.hud.touch{--hx:calc(var(--gx,0px)/var(--tk,1));--hy:calc(var(--gy,0px)/var(--tk,1))}
 .hud.touch{--safe-t:calc(env(safe-area-inset-top,0px)/var(--tk,1));--safe-b:calc(env(safe-area-inset-bottom,0px)/var(--tk,1));--safe-l:calc(env(safe-area-inset-left,0px)/var(--tk,1));--safe-r:calc(env(safe-area-inset-right,0px)/var(--tk,1))}
 :where(.hud).touch .hud-layout{inset:0 auto auto 0;width:calc(100%/var(--tk,1));height:calc(100%/var(--tk,1));transform:scale(var(--tk,1));transform-origin:0 0}
 .hud.touch{--e:1.5px;--fs:13px;--pad:max(8px,var(--safe-l));--top:calc(var(--safe-t) + 9px);--bottom:var(--safe-b);--right:max(12px,var(--safe-r))}
-:where(.hud).touch .h-tl{gap:2px;width:155px}:where(.hud).touch .vitals{height:auto;min-height:44px;gap:4px}
+:where(.hud).touch .h-tl{gap:2px;width:var(--tw)}:where(.hud).touch .vitals{height:auto;min-height:44px;gap:4px}
 :where(.hud).touch .face{width:44px;height:44px;display:grid;place-items:center}:where(.hud).touch .face i{width:34px;height:34px}:where(.hud).touch .face img{width:38px!important;height:38px!important}
 :where(.hud).touch .lv{font-size:11px;bottom:1px;left:2px;border-radius:4px 4px 4px 1px;box-shadow:0 0 0 1px white}
 :where(.hud).touch .bars{width:94px;gap:6px;padding-top:12px}:where(.hud).touch .bars .hp{height:8px}:where(.hud).touch .bars .sp{height:5px}:where(.hud).touch .bars .st{height:3px;margin-left:-7px}
 :where(.hud).touch .health{font-size:14px;top:7px}:where(.hud).touch .env{gap:4px;margin-left:-4px}:where(.hud).touch .env span{font-size:13px;box-shadow:0 0 0 1px white}.hud .env:empty{display:none}
 :where(.hud).touch .h-tr{top:calc(var(--top) + 5px);right:calc(var(--right) + 2px);gap:10px}:where(.hud).touch .status{font-size:11px;gap:5px}
-:where(.hud).touch .where{font-size:12px}:where(.hud).touch .dock{top:var(--top);left:auto;right:calc(var(--right) + 68px);gap:0}
-:where(.hud).touch .dock button,:where(.hud).touch .fs{width:42px;min-width:0;height:46px}:where(.hud).touch .dock button{align-content:center;gap:2px}:where(.hud).touch .dock i,:where(.hud).touch .fs:before{width:29px;height:29px}:where(.hud).touch .dock span{font-size:12px;line-height:1}
-:where(.hud).touch .fs{position:absolute;right:320px;top:-5px;padding-bottom:14px}:where(.hud).touch .fs:before{content:"";position:absolute;top:1px;left:6px;z-index:-1}
-:where(.hud).touch .dock em{box-shadow:0 0 0 1.5px white}
-:where(.hud).touch .track .hd,:where(.hud).touch .track .all,:where(.hud).touch .coach-tab,:where(.hud).touch .coach-line,:where(.hud).touch .coach .x,:where(.hud).touch .lobby{min-height:44px;min-width:44px}
-:where(.hud).touch .track.line .goal>span{max-width:6em}:where(.hud).touch .track.line .hd{max-width:calc(50vw - var(--pad) - 4px);font-size:12px}
-:where(.hud).touch .track.expanded,:where(.hud).touch .coach{width:min(235px,60vw);max-width:none;padding:6px 9px;z-index:5}
-:where(.hud).touch .h-tc{gap:5px;top:calc(var(--top) + 56px)}:where(.hud).touch .hud-layout>.found{top:calc(var(--top) + 56px)}:where(.hud).touch .foe{width:164px;font-size:14px}:where(.hud).touch .bb{height:7px}:where(.hud).touch .foe-detail>.sticker{right:-9px;bottom:-8px}
-:where(.hud).touch:has(.foe,.boss) .track.line,:where(.hud).touch .h-tl:has(.expanded) :is(.coach,.coach-tab,.coach-line,.allies,.buffs),:where(.hud).touch .h-tl:has(.coach) :is(.allies,.buffs,.track){display:none}
-:where(.hud).touch .h-bl{position:static}/* 快捷栏贴着摇杆，交互键贴着攻击键：都在拇指够得着的地方 */:where(.hud).touch .hotbar{position:absolute;bottom:calc(var(--bottom) + var(--hy) + 6px);left:calc(var(--safe-l) + var(--hx) + 121px)}
-:where(.hud).touch .hb{width:44px;height:44px}:where(.hud).touch .hb:before{inset:5px 0}:where(.hud).touch .hb:not([hidden]):not(:has(~.hb:not([hidden]))):before{border-radius:0 22% 22% 0}
-:where(.hud).touch .hb.sel:before{inset:1px 0;border-radius:22% 22% 22% 9%!important}:where(.hud).touch .hb.sel img{translate:none}:where(.hud).touch .hb b{font-size:13px;bottom:3px}
-:where(.hud).touch .pager{position:absolute;bottom:-5px;left:50%;translate:-50%;display:flex;gap:3px}.pager i{width:10px;height:3px;background:#fff9;box-shadow:0 0 0 1px #17153b80;transform:skew(-15deg)}.pager i.active{background:var(--sun)}
-:where(.hud).touch .pad{position:absolute;right:calc(var(--right) + var(--hx) + 36px);bottom:calc(var(--bottom) + var(--hy) + 36px)}
-:where(.hud).touch .pad :is(.tb,.node,.core),.hud.touch .combo{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px;border-radius:50%;font-size:13px}
-:where(.hud).touch .pad .atk{width:66px;height:66px;margin:-33px;color:var(--ink)}
-:where(.hud).touch .tb{isolation:isolate;color:white}:where(.hud).touch .tb:before,:where(.hud).touch .combo:before{content:"";position:absolute;inset:3px;z-index:-1;border-radius:50% 50% 50% 30%;background:#17153b66;border:1.5px solid white;box-shadow:0 0 0 1px #17153b88}
+:where(.hud).touch .where{font-size:12px}
+:where(.hud).touch .fs{position:absolute;right:66px;top:-4px;width:42px;height:42px}:where(.hud).touch .fs:before{content:"";position:absolute;inset:5px;width:auto;height:auto;z-index:-1}
+:where(.hud).touch .lobby{min-height:44px;min-width:44px}
+.hud.touch{--tw:250px}.hud.touch.compact{--tw:236px}
+:where(.hud).touch .track{margin-top:2px;font-size:13px}:where(.hud).touch .track.open{padding:4px 8px 5px}:where(.hud).touch .track .fold{width:42px;height:42px;place-items:start end;padding:6px 7px 0 0}:where(.hud).touch .track .how{margin-top:3px;padding-top:3px;font-size:12px;line-height:1.36}
+/* 收成一行时看着是细条，实际能点的高度不减 */:where(.hud).touch .track.line{min-height:42px;max-width:var(--tw);padding:0 8px;border-block:5px solid transparent;background-clip:padding-box;box-shadow:none;isolation:isolate;border-radius:18px}:where(.hud).touch .track.line:before{content:"";position:absolute;inset:0;border-radius:var(--rad);box-shadow:var(--rim);z-index:-1}
+/* 手机横屏：别的目标先藏起来，只留眼下这一项 */@media(orientation:landscape){.touch.compact .track .goal:not(.now,.just){display:none}.touch.compact .track .hd small{display:inline}}
+:where(.hud).touch .h-tc{gap:5px}:where(.hud).touch .hud-layout>.found{top:calc(var(--top) + 56px)}:where(.hud).touch .foe{width:164px;font-size:14px}:where(.hud).touch .bb{height:7px}:where(.hud).touch .foe-detail>.sticker{right:-9px;bottom:-8px}
+/* ── 右手键群 ── 攻击键中心离右 --ox、离下 --oy，其余键都绕它排：内圈 --ri 跃在正上、闪在正左，两键夹角里是收服；外圈 --ro 四件兵装由正左均分到正上；
+   真形、合体平板放跃的右侧，手机放外圈再外；交互键压在攻击键左下。--kj 跃闪、--kn 环键的直径 */
+.hud.touch{--ox:calc(max(8px,var(--safe-r)) + 39px);--oy:calc(var(--safe-b) + 84px);--ri:67px;--ro:121px;--kj:52px;--kn:44px;--cx:-122px;--cy:-122px;--zx:-70px;--zy:-156px;--mw:121px;--mh:46px;--mx:23px;--my:33px;--sx:150px;--s1:37px;--s2:-11px;--sh:42px;--bw:84px}
+.hud.slab{--ox:calc(var(--safe-r) + 85px);--oy:calc(var(--safe-b) + max(122px,var(--hy) + 46px));--ri:69px;--ro:126px;--kj:55px;--kn:46px;--cx:56px;--cy:-50px;--zx:56px;--zy:-104px;--mw:92px;--mh:50px;--mx:22px;--my:34px;--sx:120px;--s1:30px;--s2:75px;--sh:40px;--bw:90px}
+.hud.port{--oy:calc(var(--safe-b) + 182px);--bw:74px}
+.hud.slab.port{--oy:calc(var(--safe-b) + var(--hy) + 89px);--mw:127px;--sx:155px;--s1:44px;--s2:-2px;--sh:40px;--bw:150px}
+/* ── 底部一块 ── 快捷栏八格全摆出来，功能键接在后面：横握并成两行（四列格子加三列功能键），竖握上下两行。--bt 是这一块的上沿 */
+.hud.touch{--cw:44px;--dw:46px;--ch:42px;--gp:6px;--by:calc(var(--safe-b) + 2px);--bx:calc(var(--safe-l) + var(--hx) + 115px);--bt:calc(var(--by) + var(--ch)*2 + var(--gp))}
+.hud.slab{--ch:47px;--dw:47px;--gp:5px;--by:calc(var(--safe-b) + 8px)}.hud.tall{--ch:44px;--dw:52px;--cw:clamp(42px,(100vw - 54px)/8,48px)}
+:where(.hud).touch .h-bl{position:static}:where(.hud).touch .hotbar{position:absolute;left:var(--bx);bottom:var(--by)}:where(.hud).touch .cells{display:grid;grid-template-columns:repeat(4,var(--cw));gap:var(--gp)}
+:where(.hud).touch .dock{top:auto;bottom:var(--by);left:calc(var(--bx) + var(--cw)*4 + var(--gp)*3 + 8px);display:grid;grid-template-columns:repeat(3,var(--dw));gap:var(--gp)}
+.port .hotbar{left:50%;translate:-50%;bottom:calc(var(--by) + var(--ch) + var(--gp))}.port .cells{grid-template-columns:repeat(8,var(--cw))}.port .dock{left:50%;translate:-50%;grid-template-columns:repeat(6,var(--dw))}
+:where(.hud).touch :is(.hb,.dock button){width:var(--cw);height:var(--ch);min-width:0}:where(.hud).touch .dock button{position:relative;isolation:isolate;width:var(--dw);align-content:center;gap:1px}
+:where(.hud).touch :is(.hb,.hb:nth-child(n),.dock button):before{content:"";position:absolute;inset:1px;z-index:-1;border-radius:24% 24% 24% 8%;transform:skew(-5deg);background:#36317ae0;box-shadow:var(--rim)}
+:where(.hud).touch .dock button:before{background:var(--ink)}:where(.hud).touch .dock button:active:before,:where(.hud).touch .dock button:hover:before{background:var(--grape)}
+:where(.hud).touch .dock i,:where(.hud).touch .dock button:hover i{width:25px;height:25px;background:none;box-shadow:none;color:white}:where(.hud).touch .dock svg{width:23px;height:23px}:where(.hud).touch .dock span{font-size:12px;line-height:1.1;-webkit-text-stroke:0}:where(.hud).touch .dock em{right:-7px;top:-3px;width:10px;box-shadow:0 0 0 1.5px white}
+:where(.hud).touch .hb.void{opacity:1}:where(.hud).touch .hb.void:before{background:#17153b38;box-shadow:inset 0 0 0 1.5px #ffffff8c}
+:where(.hud).touch .hb.sel:before{background:var(--sun);inset:-1px;border-radius:24% 24% 24% 8%}:where(.hud).touch .hb.sel img{translate:none}:where(.hud).touch .hb b{font-size:13px;right:1px;bottom:0}
+:where(.hud).touch .pad{position:absolute;right:var(--ox);bottom:var(--oy)}
+:where(.hud).touch .pad :is(.tb,.node,.core,.combo){position:absolute;left:0;top:0;width:var(--kn);height:var(--kn);margin:calc(var(--kn)/-2);border-radius:50%;font-size:13px}
+:where(.hud).touch .pad .atk{width:66px;height:66px;margin:-33px;color:var(--ink)}:where(.hud).touch .pad :is(.jump,.dodge){width:var(--kj);height:var(--kj);margin:calc(var(--kj)/-2)}
+:where(.hud).touch .tb{isolation:isolate;color:white}:where(.hud).touch .tb:before{content:"";position:absolute;inset:1px;z-index:-1;border-radius:50% 50% 50% 30%;background:#17153ba8;box-shadow:0 0 0 1.5px white,0 0 0 2.5px #17153b80}
 :where(.hud).touch .atk:before{inset:-2px;border:2px solid var(--ink);box-shadow:0 0 0 2px white;border-radius:50% 50% 24% 50%;background:var(--milk)}
 :where(.hud).touch:not(:has(.foe,.boss)) .atk svg+svg,:where(.hud).touch:has(.foe,.boss) .atk svg:first-child{display:none}
-:where(.hud).touch .pad .jump{left:-128px;top:12px}:where(.hud).touch .pad .dodge{left:-179px;top:12px}
-:where(.hud).touch .pad .n-weapon{left:-75px;top:9px}:where(.hud).touch .pad .n-armor{left:-65px;top:-39px}:where(.hud).touch .pad .n-wing{left:-30px;top:-71px}:where(.hud).touch .pad .n-relic{left:14px;top:-75px}
+:where(.hud).touch .pad .jump{top:calc(var(--ri)*-1)}:where(.hud).touch .pad .dodge{left:calc(var(--ri)*-1);border-radius:50%}
+:where(.hud).touch .pad .n-weapon{left:calc(var(--ro)*-1)}:where(.hud).touch .pad .n-armor{left:calc(var(--ro)*-.866);top:calc(var(--ro)*-.5)}:where(.hud).touch .pad .n-wing{left:calc(var(--ro)*-.5);top:calc(var(--ro)*-.866)}:where(.hud).touch .pad .n-relic{top:calc(var(--ro)*-1)}
 :where(.hud).touch .chip-art{inset:3px}:where(.hud).touch .chip-art>i,:where(.hud).touch .cd:before{transform:none;border-radius:50% 50% 24% 50%}:where(.hud).touch .cd{font-size:22px}:where(.hud).touch .cd:before{background:conic-gradient(var(--c) calc(var(--p)*1turn),transparent 0)}
 :where(.hud).touch .poor{font-size:12px;left:50%;translate:-50%;top:auto;bottom:-4px}:where(.hud).touch .poor svg{width:10px;height:10px}
-:where(.hud).touch .pad .core{left:9px;top:-143px}:where(.hud).touch .core b{font-size:14px}
-.hud.touch .combo{left:calc(var(--pad) + var(--hx) + 31px);top:auto;bottom:calc(var(--bottom) + var(--hy) + 156px);border-radius:50% 50% 24% 50%}:where(.hud).touch .combo:before{display:none}
+:where(.hud).touch .pad .core{left:var(--cx);top:var(--cy)}:where(.hud).touch .pad .combo{left:var(--zx);top:var(--zy);border-radius:50% 50% 24% 50%}:where(.hud).touch .core b{font-size:14px}
 .hud.tall{--top:calc(var(--safe-t) + 2px);--pad:calc(var(--safe-l) + 13px);--right:calc(var(--safe-r) + 14px)}
-.tall .h-tr{top:calc(var(--top) + 3px)}/* 竖屏横向不够，常用功能竖排在小地图下 */.tall .fs{right:66px;top:-3px}.tall .dock{flex-direction:column;top:calc(var(--top) + 84px);right:calc(var(--right) + 6px)}.tall .h-tr>:not(.mini,.fs){margin-right:52px}
-.tall .h-tc{top:calc(var(--top) + 80px)}.tall .foe{width:172px}
-.tall .hotbar{bottom:calc(var(--bottom) + var(--hy) + 116px);left:calc(var(--pad) + var(--hx) + 1px)}.tall .cells{flex-direction:column}.tall .cells .hb:before{border-radius:22% 22% 22% 9%}
-.tall .pager{bottom:50%;left:-6px;rotate:90deg;translate:-50% 50%}
-.tall .pad .jump{left:-118px;top:-40px}.tall .pad .dodge{left:-128px;top:12px}.tall .pad .core{top:-132px}
-.hud.tall .combo{left:calc(var(--pad) + var(--hx) + 24px);bottom:calc(var(--bottom) + var(--hy) + 300px)}
+.tall .h-tr{top:calc(var(--top) + 3px)}/* 竖屏左上是任务卡，敌人血条排到它下面 */.tall .h-tc{top:calc(var(--top) + 180px)}.tall .foe{width:172px}
+/* 横屏矮，撤离点排到小地图左边，右下留给按键 */.hud.touch:not(.port,.slab) .exits{position:absolute;top:-4px;right:131px;width:119px}
+/* 屏幕窄的横屏：快捷栏与右手键群抢宽度，键群抬到它上面，交互键收窄加高 */@media(max-width:799px){.hud.touch:not(.port,.slab){--oy:calc(var(--safe-b) + 119px);--ri:65px;--ro:116px;--kj:48px;--kn:42px;--cx:-118px;--cy:-118px;--zx:-70px;--zy:-147px;--mw:72px;--mh:66px;--mx:8px;--my:41px;--s1:-21px;--s2:-69px;--bw:110px;--cw:42px;--dw:42px}}
+/* 稍宽而更矮的横屏(740×360)：键群不必整个抬过功能键，落低一点，上头就不挤小地图 */@media(min-width:700px) and (max-width:799px){.hud.touch:not(.port,.slab){--oy:calc(var(--safe-b) + 109px);--mh:60px;--s1:-33px;--s2:-81px}}
+/* 窄的竖屏：一行排不下八格，改成与横屏一样的两行 */@media(max-width:384px){.hud.tall{--bw:54px;--cw:clamp(42px,(100vw - 52px)/7,48px);--dw:var(--cw);--bx:calc(50% - var(--cw)*3.5 - 19px)}.tall .hotbar{left:var(--bx);bottom:var(--by);translate:none}.tall .cells{grid-template-columns:repeat(4,var(--cw))}.tall .dock{left:calc(var(--bx) + var(--cw)*4 + var(--gp)*3 + 8px);translate:none;grid-template-columns:repeat(3,var(--dw))}}
 :where(.hud).touch .aim:not(.use):not(:has(.odds)) svg:not(.hit){display:none}
 :where(.hud).touch .h-tc .boss{width:200px}:where(.hud).touch .realm{font-size:12px}:where(.hud).touch .rm{flex-wrap:wrap;justify-content:center}:where(.hud).touch .exits{font-size:11px;gap:.5em}:where(.hud).touch .ex,:where(.hud).touch .val{flex-wrap:wrap;justify-content:flex-end;max-width:119px}:where(.hud).touch .ex small{font-size:11px}
-:where(.hud).touch .coach-line{font-size:12px;max-width:100%;padding:.25em .6em}.coach-line b{margin-right:.45em}:where(.hud).touch .coach-line>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}:where(.hud).touch .coach-tab{background:none;box-shadow:none;color:white}:where(.hud).touch .coach-tab svg{width:24px;height:24px;background:var(--glass);border-radius:50% 50% 50% 16%;box-shadow:var(--rim);padding:3px}
-:where(.hud).touch .coach{font-size:13px;max-height:45vh;overflow:auto}:where(.hud).touch .coach.hint{padding-right:41px}:where(.hud).touch .buffs,:where(.hud).touch .allies{font-size:12px;margin:3px 0}
-:where(.hud).touch .chat{position:absolute;left:var(--pad);bottom:calc(var(--bottom) + var(--hy) + 117px);font-size:12px;width:135px}
-.tall .chat{top:calc(var(--top) + 155px);bottom:auto;width:135px}
+:where(.hud).touch .buffs,:where(.hud).touch .allies{font-size:12px;margin:3px 0}
+/* 左手一侧自下而上：摇杆、聊天；拾取横排在快捷栏上沿（竖屏那里窄，改排在摇杆上，聊天再往上） */:where(.hud).touch .chat{position:absolute;left:var(--pad);bottom:calc(var(--bottom) + max(var(--hy) + 113px,124px));font-size:12px;width:135px}.port .chat{bottom:calc(var(--bottom) + var(--hy) + 170px)}@media(max-width:384px){.tall .chat{bottom:calc(var(--bottom) + var(--hy) + 134px)}}
 :where(.hud).touch .chat.open{position:absolute;inset:auto auto calc(var(--bottom) + 8px) var(--pad);width:min(455px,var(--pw));padding:8px;z-index:10;font-size:14px}
-:where(.hud).touch:has(.chat.open) :is(.pad,.hotbar,.combo,.prompt,.loots,.h-tl>.coach,.h-tl>.coach-line){visibility:hidden}
-:where(.hud).touch .prompt.tap{left:auto;translate:none;right:calc(var(--right) + var(--hx) + 127px);bottom:calc(var(--bottom) + var(--hy) + 53px);flex-direction:column-reverse;align-items:flex-end;gap:7px;background:none;box-shadow:none;padding:0}
-:where(.hud).touch .prompt.tap button{background:white;border-radius:var(--rad);min-width:64px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:4px;position:relative;padding:0 .7em;box-shadow:var(--rim);font-size:14px}
-:where(.hud).touch .prompt.tap button:first-child{background:var(--sun);min-width:86px;min-height:50px;font-size:17px}:where(.hud).touch .tap b{color:white;paint-order:stroke;-webkit-text-stroke:3px var(--ink);text-align:right}:where(.hud).touch .tap small{font-size:11px}
-.tall .prompt.tap{right:calc(var(--right) + var(--hx) + 95px);bottom:calc(var(--bottom) + var(--hy) + 107px)}
-:where(.hud).touch .tap small{display:block}
-:where(.hud).touch .h-tl:has(.coach-tab)~.h-bl .loots{left:calc(var(--pad) + 46px);top:calc(var(--top) + 99px)}
-:where(.hud).touch .h-tl:has(.buffs)~.h-bl .loots{top:calc(var(--top) + 157px);left:var(--pad)}
-:where(.hud).touch .h-tl:has(.allies)~.h-bl .loots{top:calc(var(--top) + 202px)}
-:where(.hud).touch .hud-layout:has(.foe,.boss) .coach-tab{opacity:.85}
-:where(.hud).touch .h-tl:has(.expanded,.coach){z-index:8}
-:where(.hud).touch .h-tl:has(.expanded,.coach)~.h-bl .chat:not(.open){visibility:hidden}:where(.hud).touch .prompt.build{bottom:calc(var(--bottom) + 10px)}.tall .prompt.build{bottom:calc(var(--bottom) + 182px)}
-:where(.hud).touch .found{font-size:12px}:where(.hud).touch .found .pair img{width:32px;height:32px}:where(.hud).touch .found.fight{bottom:calc(var(--bottom) + 65px)}
-.tall .hud-layout>.found,.tall .debut{max-width:90%;width:max-content;top:calc(var(--top) + 90px);bottom:auto}
-.tall .hud-layout>.found{left:var(--pad);right:calc(var(--right) + 56px);translate:none;max-width:none;width:auto}
-.tall.inrealm .coach-line{max-width:138px}.tall .realm{flex-direction:column}.tall .exits{margin-top:80px}.tall .ex{max-width:69px}
-:where(.hud).touch .h-bl .loots{position:absolute;font-size:13px;left:var(--pad);bottom:auto;top:calc(var(--top) + 94px);max-width:108px;flex-direction:row;flex-wrap:wrap}
-:where(.hud).touch .h-tl:has(.buffs,.coach-line)~.h-bl .loots{top:calc(var(--top) + 150px)}
-:where(.hud).touch .h-tl:has(.expanded,.coach)~.h-bl .loots{display:none}
+:where(.hud).touch:has(.chat.open) :is(.pad,.hotbar,.dock,.prompt,.loots){visibility:hidden}
+:where(.hud).touch .prompt.tap{left:auto;translate:none;right:var(--ox);bottom:var(--oy);width:0;height:0;padding:0;background:none;box-shadow:none}
+:where(.hud).touch .tap button{position:absolute;right:var(--sx);width:58px;height:var(--sh);display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;background:white;border-radius:var(--rad);box-shadow:var(--rim);font-size:14px;line-height:1.1;white-space:normal}:where(.hud).touch .tap button:nth-child(2){top:var(--s1)}:where(.hud).touch .tap button:nth-child(3){top:var(--s2)}
+:where(.hud).touch .tap button:first-child{right:var(--mx);top:var(--my);width:var(--mw);height:var(--mh);background:var(--sun);font-size:19px;overflow:hidden}:where(.hud).touch .tap button.long,:where(.hud).touch .tap button.long:first-child{font-size:13px}:where(.hud).touch .tap button svg{flex:none}:where(.hud).touch .tap button span{text-wrap:balance;word-break:keep-all}
+:where(.hud).touch .tap b{position:absolute;right:var(--sx);bottom:calc(var(--my)*-1 - var(--mh) + 4px);width:max-content;max-width:var(--bw);white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.15;color:white;paint-order:stroke;-webkit-text-stroke:3px var(--ink);text-align:right}:where(.hud).touch .tap small{display:block;margin-top:2px;font-size:11px}
+:where(.hud).touch .tap button:nth-child(2)~b{bottom:calc(6px - var(--s1))}:where(.hud).touch .tap button:nth-child(3)~b{bottom:calc(6px - var(--s2))}
+/* 平板横握的主动作：图标在上、字在下，四五个字也排得成一行 */.slab:not(.port) .tap button:first-child{flex-direction:column;gap:0}
+.slab:not(.port) .tap button:nth-child(2)~b{right:155px;bottom:-12px}
+/* 四比三的平板(1080×810、1024×768)横着没那么宽：次动作与名字挪到武器键左边、功能键上面 */@media(max-aspect-ratio:138/100) and (max-width:1166px){.hud.slab:not(.port){--sx:155px;--s1:-31px;--s2:-77px;--bw:110px}.hud.slab:not(.port) .tap b{right:var(--sx);bottom:-9px}.hud.slab:not(.port) .tap button:nth-child(2)~b{bottom:calc(6px - var(--s1))}.hud.slab:not(.port) .tap button:nth-child(3)~b{bottom:calc(6px - var(--s2))}}
+@media(max-width:799px){.hud.touch:not(.port,.slab) .tap button:first-child{flex-direction:column;gap:1px;padding:0 2px;font-size:16px}.hud.touch:not(.port,.slab) .tap b:nth-child(-n+2){bottom:-15px}}
+:where(.hud).touch .prompt.build{bottom:calc(var(--bottom) + 10px)}.touch.building .dock{display:none}
+:where(.hud).touch .found{font-size:12px}:where(.hud).touch .found .pair img{width:32px;height:32px}:where(.hud).touch .found.fight{top:auto;bottom:calc(var(--bt) + 10px)}
+/* 左上留给任务卡：平板横握居中收窄，手机横屏靠右，竖握排到卡片下面 */.slab .hud-layout>.found{max-width:270px}.hud.touch:not(.port,.slab) .hud-layout>.found{left:auto;right:calc(var(--right) + 190px);translate:none;max-width:290px}.hud.touch.inrealm:not(.port,.slab) .hud-layout>.found{right:calc(var(--right) + 254px);max-width:225px}.hud.touch:not(.port,.slab) .found p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+/* 窄横屏只剩中间一条：卡片收窄，秘境里撤离点不折行、卡片排到它下面 */@media(max-width:799px){.hud.touch:not(.port,.slab) .hud-layout>.found{top:calc(var(--top) + 30px);right:calc(var(--right) + 184px);max-width:146px}.hud.touch.inrealm:not(.port,.slab) .hud-layout>.found{top:calc(var(--top) + 94px);right:calc(var(--right) + 184px);max-width:146px}.hud.touch:not(.port,.slab) .found p{-webkit-line-clamp:2}
+.hud.touch.inrealm:not(.port,.slab) .h-tc{left:40%}.hud.touch:not(.port,.slab) .realm{flex-direction:column}#ui.touch:has(.hud.compact.inrealm){--ty:66px}#ui.touch:has(.hud.compact.inrealm) .toasts.s{--tf:122px}.hud.touch:not(.port,.slab) .h-tr{top:var(--top);gap:3px}.hud.touch:not(.port,.slab) .exits{width:170px;gap:.2em}.hud.touch:not(.port,.slab) :is(.ex,.val){flex-wrap:nowrap;max-width:none}}
+.slab.port .hud-layout>.found{top:calc(var(--top) + 98px);bottom:auto;left:275px;right:var(--right);translate:none;max-width:none}.slab.port.inrealm .hud-layout>.found{top:calc(var(--top) + 200px)}.tall .hud-layout>.found{top:calc(var(--top) + 262px);bottom:auto;left:var(--pad);right:var(--right);translate:none;max-width:none}
+/* 窄竖屏右边全是键：卡片收在左半边，次动作收窄让开摇杆 */@media(max-width:384px){.tall .hud-layout>.found{top:calc(var(--top) + 212px);right:auto;max-width:150px}.tall.inrealm .hud-layout>.found{top:calc(var(--top) + 230px)}.tall .found p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.tall .h-tc{top:calc(var(--top) + 172px)}.tall .realm{translate:-12px}.hud.tall .tap button:not(:first-child){width:47px}}
+/* 名号卡：特写时按键都隐去，照旧落在脚下(竖握在头顶)，别挡住人；平时让开快捷栏与任务卡 */.hud.touch:not(.stage) .debut{bottom:34%}.hud.slab:not(.stage) .debut{bottom:25%}.hud.tall .debut{max-width:90%;width:max-content;top:calc(var(--top) + 90px);bottom:auto}.hud.tall:not(.stage) .debut{top:calc(var(--top) + 250px);bottom:auto}
+:where(.hud).touch .leaving{bottom:calc(var(--bt) + 12px)}.port .leaving{bottom:auto;top:calc(var(--top) + 250px)}/* 通知与大横幅同时出现时本来落在底部，那里现在是快捷栏 */.touch .toasts.b{bottom:24%}.touch .toasts.c.b:not(.t){bottom:33%}
+.tall .realm{flex-direction:column}.tall .ex{max-width:100px}
+:where(.hud).touch .h-bl .loots{position:absolute;left:var(--bx);bottom:calc(var(--bt) + 8px);margin:0;font-size:13px;max-width:200px;flex-flow:row wrap-reverse}.port .h-bl .loots{left:var(--pad);bottom:calc(var(--bottom) + var(--hy) + 113px);max-width:150px}:where(.hud).touch .loot:nth-last-child(n+5){display:none}
 :where(.hud).touch .pad .core:not(.full,.live){display:none}
-:where(.hud).touch .h-tl .track.line .hd{align-items:flex-start;padding-top:4px}
-/* 平板竖握：两侧都往里让了，中间窄，跃、闪改成上下叠，与快捷栏隔开 */
+:where(.hud).touch .h-tl{gap:6px}
+/* 发现卡片：手机竖握让开状态图标；敌人血条亮着时再往下让一截，手机横屏地方矮，只留名字 */.hud.tall .h-tl:has(.buffs,.allies)~.found:not(.fight){margin-top:26px}@media(orientation:landscape){.hud.touch.compact .h-tc:has(.foe,.boss)~.found:not(.fight) p{display:none}}
+.hud.touch .h-tc:has(.foe)~.found:not(.fight){margin-top:46px}.hud.touch .h-tc:has(.boss)~.found:not(.fight){margin-top:70px}
+/* 任务卡占着左上角。横着拿：中间的血条、横幅、通知往右让到不碰它；竖着拿：手机排到它下面，平板排到它右边。
+   --ty 是通知离顶的距离，跟着任务卡与敌人血条走；同时有发现卡片（.s）再加一张卡的高度 */
+#ui.touch .hud~.toasts:not(.a,.b,.r){width:min(92vw,300px*var(--tk,1));top:calc(env(safe-area-inset-top,0px) + (var(--ty) + var(--tf,0px))*var(--tk,1))}#ui.touch .toasts.s{--tf:104px}
+@media(orientation:landscape){
+.hud.touch .h-tl:has(.track)~.h-tc{left:max(50%,calc(var(--pad) + var(--tw) + 106px))}
+.hud.slab .h-tl:has(.track)~.found:not(.fight){left:calc(var(--pad) + var(--tw) + 8px);right:calc(var(--right) + 76px);width:fit-content;max-width:290px;margin-inline:auto;translate:none}
+#ui.touch{--ty:68px}#ui.touch:has(.hud.compact){--ty:60px}#ui.touch:has(.h-tc .foe){--ty:100px}#ui.touch:has(.h-tc .boss){--ty:126px}
+#ui.touch .hud:has(.track)~.toasts:not(.a,.b,.r){left:max(50%,max(8px,env(safe-area-inset-left,0px)) + 408px*var(--tk,1))}
+}
 @media(orientation:portrait){
-.hud.touch:not(.tall) .pad .jump{left:-118px;top:-40px}.hud.touch:not(.tall) .pad .dodge{left:-128px;top:12px}
-.hud.touch:not(.tall) .prompt.tap{right:calc(var(--right) + var(--hx) + 95px);bottom:calc(var(--bottom) + var(--hy) + 107px)}.hud.touch:not(.tall) :is(.snare,.snare-note){left:7px;bottom:201px}
+.hud.touch .h-tl:has(.track.line)~:is(.h-tc,.found:not(.fight)){top:calc(var(--top) + 98px)}.hud.touch .h-tl:has(.track.open)~:is(.h-tc,.found:not(.fight)){top:calc(var(--top) + 192px)}
+#ui.touch{--ty:90px}#ui.touch:has(.track.line){--ty:104px}#ui.touch:has(.hud.tall .track.open){--ty:200px}#ui.touch:has(.h-tc .foe){--ty:146px}#ui.touch:has(.h-tc .boss){--ty:172px}#ui.touch:has(.track.open):has(.h-tc :is(.foe,.boss)){--ty:266px}
+#ui.touch .hud.tall~.toasts:not(.a,.b,.r){width:min(92vw,256px)}/* 秘境里没有任务卡，通知排到左边血条下面，右边是撤离点 */#ui.touch:has(.hud.tall.inrealm){--ty:104px}#ui.touch .hud.slab.inrealm~.toasts.s{--tf:0px}#ui.touch .hud.tall.inrealm~.toasts:not(.a,.b,.r){--tf:0px;left:calc(var(--safe-l,0px) + 12px);translate:none;width:50vw;justify-items:start}
+/* 有队友血条就靠右收窄，有状态图标就再低一行，都不盖住 */#ui.touch .hud.tall:has(.allies)~.toasts:not(.a,.b,.r){left:calc(50vw + 24px);width:54vw}#ui.touch:has(.hud.tall .track.open):has(.h-tl .buffs):not(:has(.h-tc :is(.foe,.boss))){--ty:222px}
+#ui.touch .hud:not(.tall):has(.track)~.toasts:not(.a,.b,.r){left:calc(50vw + 122px*var(--tk,1));width:min(300px*var(--tk,1),100vw - 244px*var(--tk,1) - 20px)}#ui.touch:has(.track.open):not(:has(.h-tc :is(.foe,.boss))) .hud:not(.tall)~.toasts.s{--tf:0px}
 }

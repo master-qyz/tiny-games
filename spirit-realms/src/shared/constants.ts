@@ -10,6 +10,8 @@ export const REACH = 4.5;                    // 交互距离
 export const PLAYER = { radius: 0.4, height: 1.7, walk: 5, sprint: 8.2, jump: 8.6, gravity: 22, glideFall: 1.6, glideSpeed: 9, step: 0.55, swim: 3.2, dodgeDist: 5, dodgeTime: 0.28 };
 export const BAG_SIZE = 48;
 export const HOT_SIZE = 8;
+/** 离地块中心这么近就算站在它上面：浇水、收割连脚下这块一起 */
+export const UNDERFOOT = 0.8;
 export const REALM_BAG = 24;                 // 秘境灵囊格数
 export const REALM_SAFE_BASE = 2;            // 基础保险格
 export const MAX_LV = 60;

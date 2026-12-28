@@ -12,7 +12,7 @@ import { Formation, Hotbar, TouchPad } from './skills';
 import { Minimap } from './minimap';
 import { Crosshair, Pins, Prompt } from './center';
 import { Chat, Discoveries, Loots, Slumber, Status, Toasts } from './feed';
-import { Coach, Tracker } from './quest';
+import { Tracker } from './quest';
 import { Debut, staging } from './debut';
 import { EmoteBar } from './signal';
 import { EnemyBar, BossBar, Edges, Leaving, LobbyBar, RealmSide, RealmTop } from './top';
@@ -29,12 +29,13 @@ function Dock({ app }: { app: App }) {
 
 export function Hud({ app }: { app: App }) {
   const down = app.store.vit.value?.downed !== undefined, tch = touch.value, busy = !!route.value;
-  const zoom = tch ? 1 : Math.max(.6, Math.min(vh.value / 1080, vw.value / 1400));
-  return <div class={cx('hud', compact.value && 'compact', portrait.value && 'tall', tch && 'touch', busy && 'busy', staging.value && 'stage', !!app.ctl.hud.build.value && 'building', !!app.store.realm.value && 'inrealm')}>
+  const w = vw.value, h = vh.value, port = h > w, slab = Math.min(w, h) >= 600 && !portrait.value;   // 触屏排法只分竖握与否、平板与否
+  const zoom = tch ? 1 : Math.max(.6, Math.min(h / 1080, w / 1400));
+  return <div class={cx('hud', compact.value && 'compact', portrait.value && 'tall', tch && 'touch', tch && port && 'port', tch && slab && 'slab', busy && 'busy', staging.value && 'stage', !!app.ctl.hud.build.value && 'building', !!app.store.realm.value && 'inrealm')}>
     <Edges app={app} /><Pins app={app} />{!down && <Crosshair app={app} />}
     <div class="hud-layout" style={{ zoom }}>
       {!down && <Prompt app={app} />}<Leaving app={app} />
-      <div class="h-tl"><Vitals app={app} />{tch && <Tracker app={app} />}<BuffRow app={app} /><Allies app={app} />{!down && <Coach app={app} />}{!tch && <Discoveries app={app} species />}</div>
+      <div class="h-tl"><Vitals app={app} />{tch && <Tracker app={app} />}<BuffRow app={app} /><Allies app={app} />{!tch && <Discoveries app={app} species />}</div>
       <div class="h-tr"><Minimap app={app} />{!tch && <Tracker app={app} />}<Status app={app} /><RealmSide app={app} />{tch && canFull() && <FullBtn app={app} class="fs" icon />}</div>
       {!busy && <Dock app={app} />}
       <div class="h-tc"><RealmTop app={app} /><BossBar app={app} /><EnemyBar app={app} /><LobbyBar app={app} /></div>

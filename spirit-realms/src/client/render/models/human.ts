@@ -23,7 +23,7 @@ import { bustReady, bustUse, loadBust, parseBust } from './human/bust-load';
 import { faceOffset, faceTexture, type Face, type FaceSpec } from './human/face';
 import { Morph } from './human/morph';
 import { guiseOf, raiderOf } from './human/npc';
-import { Skel } from './human/rig';
+import { FIG, Skel } from './human/rig';
 import { held, type HeldDef } from './human/tools';
 
 // ───────── 身体蓝图缓存 ─────────
@@ -45,7 +45,7 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
   let avatar: AvatarModel | null = null;
   const build = (data: AvatarAssets | null) => {
     if (!av || !data) return null;
-    const sk = new Skel('v2');
+    const sk = new Skel(av.b);
     try { return { sk, model: new AvatarModel(data, av, sk) }; }
     catch (e) { sk.skeleton.dispose(); sk.suit.dispose(); console.warn('[avatar] 装不上，沿用旧人物', e); return null; }
   };
@@ -110,7 +110,7 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
   if (gu?.hold) holdSet(gu.hold);
 
   const upd = (dt: number, s: AnimState) => {
-    if (dead) return; tick(); dt = Math.min(dt, 0.25); an.update(dt, s, I, root); const o = an.out, W = an.W, P = an.P;
+    if (dead) return; tick(); dt = Math.min(dt, 0.25); an.update(dt, s, I, root); const o = an.out, W = an.W, P = an.P; A.handR.rotation.y = o.roll[0]; A.handL.rotation.y = o.roll[1];
     if (o.face !== cf) { cf = o.face; if (avatar) avatar.face(cf); else { faceOffset(cf, face); for (const m of body.mats) m.u.uFrame.value.copy(face); bust?.face(cf); } } bust?.update(dt);
     if (flT > 0) { flT = Math.max(0, flT - dt); const a = 0.8 * Math.min(1, (flT / flD) * 1.5); each(i => i.each(u => { u.uFlash.value.w = a; })); }
     // 装备环境
@@ -133,7 +133,7 @@ export const createHuman: CreateHuman = (look, opt = {}): HumanExt => {
   };
   const tc = new THREE.Color();
   const M: HumanExt = {
-    root, height: 1.72 * H, radius: 0.4, get anim() { return an; }, get bust() { return bust; }, get avatar() { return avatar; }, anchors: { handR: A.handR, handL: A.handL, back: A.back, head: A.head, chest: A.chest, relic: A.relic }, update: upd, gear: s => worn[s]?.g ?? null,
+    root, height: (av ? FIG[av.b].TALL : 1.72) * H, radius: 0.4, get anim() { return an; }, get bust() { return bust; }, get avatar() { return avatar; }, anchors: { handR: A.handR, handL: A.handL, back: A.back, head: A.head, chest: A.chest, relic: A.relic }, update: upd, gear: s => worn[s]?.g ?? null,
     recolor(l) { return !!avatar && !gu && (avatarUse.preset !== null || avatar.recolor(avatarOf(l))); },
     setGear(g: GearView) { if (dead) return; let n = 0; for (const s of ACTIVE_SLOTS) if (put(s, g[s], isShiny(g.shiny, s), n * 0.12, !fresh)) n++; },
     setHold: holdSet,

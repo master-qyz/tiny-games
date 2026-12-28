@@ -29,6 +29,12 @@ part('安卓', { w: 844, h: 390, touch: true }, async g => {
     const was = m0.sel; await T('touchStart', [[92, 240, 1], [...h, 2]]); await sleep(60); await T('touchEnd', [[...h, 2]]);   /* touchEnd 里只列抬起的那根 */ await sleep(250); ok((await g.me()).sel !== was, '快捷栏没选中'); await T('touchStart', [[92, 240, 1], [...bag, 4]]); await sleep(60); await T('touchEnd', [[...bag, 4]]); await sleep(400); ok(await panel(g) === 'bag', '行囊没开'); await T('touchEnd', [[92, 240, 1]]); await g.ev(() => window.__app.ui.close()); await sleep(400);
   });
   await g.step('连点两下各算一次', async () => { const h = await at('.hb >> nth=0'), a = (await g.me()).sel; await p.touchscreen.tap(...h); const s1 = (await g.me()).sel; await sleep(90); await p.touchscreen.tap(...h); await sleep(200); const s2 = (await g.me()).sel; ok(s1 !== a && s2 !== s1, `选中 ${a}→${s1}→${s2}`); });
+  await g.step('挨着的两格接着点，再回点一下也算数', async () => {
+    /* 前两下离得近、隔得短，第二下由页面补发点击；半秒后真手指再点同一格，不能被当成重复的吞掉。机器忙时隔得不准，所以把页面的钟拨到恰好半秒后停住 */
+    const l = await g.ev(async () => { const S = window.__app.store.hotSel; S.value = -1; await new Promise(r => setTimeout(r, 700)); const tap = i => { const e = document.querySelectorAll('.hb')[i], b = e.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2, t = new Touch({ identifier: 1, target: e, clientX: x, clientY: y }), o = { bubbles: true, cancelable: true }, P = { ...o, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y }; e.dispatchEvent(new PointerEvent('pointerdown', P)); e.dispatchEvent(new TouchEvent('touchstart', { ...o, touches: [t], changedTouches: [t] })); e.dispatchEvent(new PointerEvent('pointerup', P)); return e.dispatchEvent(new TouchEvent('touchend', { ...o, touches: [], changedTouches: [t] })); };
+      const out = [tap(0), tap(1)], t0 = performance.now(); performance.now = () => t0 + 500; return { out, a: S.value }; });
+    try { ok(l.out[0] && !l.out[1] && l.a === 1, '第二下没由页面补发 ' + JSON.stringify(l)); await sleep(300); await p.touchscreen.tap(...await at('.hb >> nth=1')); await sleep(600); ok((await g.me()).sel === -1, '回点的一下被吞掉，还选着 ' + (await g.me()).sel); } finally { await g.ev(() => { delete performance.now; }); }
+  });
   await g.step('手势退出全屏会打开菜单', async () => { await g.ev(() => document.exitFullscreen()); await toFs(g, false, '退'); await sleep(400); ok(await panel(g) === 'menu', '没开菜单'); await g.shot('菜单'); });
 });
 part('放大', { w: 844, h: 390, touch: true }, async g => {

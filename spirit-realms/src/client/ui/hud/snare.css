@@ -3,8 +3,8 @@
 .capture-title{position:absolute;inset:0;display:flex;align-items:center;padding-left:41px;background:linear-gradient(101deg,var(--sun) 61%,var(--ink) 61%);border-radius:10px 6px 12px 12px;box-shadow:0 0 0 2.5px white;transform:skew(-6deg)}
 .snare .portrait{position:absolute;left:-28px;top:-25px;rotate:-7deg}.snare .key{position:absolute;left:60%;top:-14px;font-size:18px}.snare strong{position:absolute;right:10px;top:22%;color:var(--sun)}.snare small{font-size:max(11px,.62em)}
 .hud .snare-note{font-size:18px;animation:none}
-.hud.touch :is(.snare,.snare-note){left:-55px;bottom:131px;translate:-50% 50%;font-size:15px}.hud.touch .snare{width:48px;height:48px;border-radius:50%}
-.touch .snare .burst{inset:-17%;width:134%;height:134%}.touch .snare .portrait{left:12%;top:3%}.touch .snare>.sticker{position:absolute;bottom:10%;left:-6%;rotate:-10deg}.touch .snare strong{right:-4%;top:auto;bottom:-4%;paint-order:stroke;-webkit-text-stroke:4px var(--ink)}
-.hud.touch.tall :is(.snare,.snare-note){left:7px;bottom:201px}.hud.touch.tall .snare{width:50px;height:50px}
+/* 触屏：在攻击、跃、闪三键的夹角里 */.hud.touch{--sd:-52.5px;--sk:43px}.hud.slab{--sd:-55px;--sk:48px}@media(max-width:799px){.hud.touch:not(.port,.slab){--sd:-50px;--sk:42px}}
+.hud.touch :is(.snare,.snare-note){left:var(--sd);top:var(--sd);bottom:auto;translate:-50% -50%;width:var(--sk);height:var(--sk);border-radius:50%;font-size:15px}.hud.touch .snare-note{display:grid;place-content:center;text-align:center;white-space:normal;font-size:13px;line-height:1.05;background:var(--ink);box-shadow:0 0 0 1.5px white}
+.touch .snare .burst{inset:-17%;width:134%;height:134%;pointer-events:none}.touch .snare .portrait{left:12%;top:3%}.touch .snare>.sticker{position:absolute;bottom:10%;left:-6%;rotate:-10deg}.touch .snare strong{right:-4%;top:auto;bottom:-4%;paint-order:stroke;-webkit-text-stroke:4px var(--ink)}
 .hud .snare-note .key{margin-right:.4em}
 .hud.touch .snare.off{animation:none;background:var(--ink);border:2px solid white;display:grid;place-items:center;opacity:.92}.snare.off>.sticker{position:static!important;filter:grayscale(1);rotate:-8deg}.snare.off small{position:absolute;left:50%;bottom:-9px;translate:-50%;white-space:nowrap;padding:1px 6px;border-radius:7px;background:var(--coral);color:white;font:400 12px/1.3 var(--label)}
