@@ -163,6 +163,7 @@ describe('不看说明也玩得下去', () => {
   it('巡航时按一下就甩，从不落空：有亮着的鱼影就钓它，没有就引一条来', () => {
     for (const [sea, { w, at }] of Object.entries(SEAS)) for (let k = 0; k < 40; k++) { const g = new Ride(w, k * 7 + 2, at), s = g.s; for (let i = 0; i < 20 + k * 9; i++) g.tick(F, { steer: Math.sin(k + i * 0.01), hold: false }); const want = s.shades[s.cast.lock]?.id; g.tick(F, { steer: 0, hold: true }); let got: FishId | null = null, threw = false; for (let i = 0; i < 160 && !got; i++) { for (const e of g.ev) { if (e.k === 'throw') threw = true; if (e.k === 'bite') got = e.id; } g.tick(F, { steer: 0, hold: false }); } expect(threw, `${sea} ${k}`).toBe(true); expect(got, `${sea} ${k}`).not.toBeNull(); if (want) expect(got, `${sea} ${k}`).toBe(want); }
   });
+  it('力气见了底就不再回，也不再出新招：手不按也不会越歇越有劲', () => { for (const id of ['sardine', 'mahi', 'whaleshark'] as const) for (const act of ACTS) { const g = start(id); g.act(act, 1); g.s.fish!.stamina = 0; let more = 0; until(g, () => { more = Math.max(more, g.s.fish?.stamina ?? 0); return g.s.phase === 'dizzy'; }, { steer: 0, hold: false }, 420); expect(more, `${id} ${act}`).toBe(0); } });
   it('没劲以后不管按不按，五秒内总会甩上天', () => { for (const id of ['sardine', 'mahi', 'whaleshark'] as const) for (const hold of [true, false]) { const g = start(id); g.s.fish!.stamina = 0; g.gap = 0; until(g, () => g.s.phase === 'dizzy', { steer: 0, hold }); const t = g.s.t; until(g, () => g.s.phase === 'air', { steer: 0, hold }); expect(g.s.t - t).toBeLessThan(5.2); } });
 });
 
@@ -176,6 +177,15 @@ describe('镜头不晕', () => {
   for (const [name, aspect] of [['平板横着', 1.44], ['平板竖着', 0.69], ['手机横着', 2.16]] as const) it(`${name}：转得慢、不来回甩、不歪，人一直在画面里`, () => {
     const rs = []; for (const who of ['普通人', '新手'] as const) for (const [sea, seed] of [['群岛', 14], ['群岛', 27], ['开阔', 3], ['开阔', 41]] as const) { const { w, at } = SEAS[sea]!, g = new Ride(w, seed, at), cam = new RideCam(), b = new Bot({ ...BOTS[who], seed: 2 }); cam.touch = true; const r = comfort(g, cam, w, (s, dt, now) => b.play(s, dt, now), 45, aspect); rs.push(r);
       const at_ = `${who} ${sea} ${seed}`; expect(r.yawMax, `${at_} 最快每秒几度`).toBeLessThan(48); expect(r.swings, `${at_} 一分钟来回几次`).toBeLessThan(13); expect(r.roll, `${at_} 歪`).toBeLessThan(0.01); expect(r.manIn, `${at_} 人在画面里`).toBeGreaterThan(0.995); expect(r.fishIn, `${at_} 鱼在画面里`).toBeGreaterThan(0.85); expect(r.low, `${at_} 离水`).toBeGreaterThan(1.8); }
-    const m = mean(rs); expect(m.yaw95, '平时每秒几度').toBeLessThan(30); expect(m.yawSum, '一分钟一共几度').toBeLessThan(400); expect(m.swings, '一分钟来回几次').toBeLessThan(9); expect(m.pitch95).toBeLessThan(10); expect(m.fishIn).toBeGreaterThan(0.93);
+    const m = mean(rs); expect(m.yaw95, '平时每秒几度').toBeLessThan(30); expect(m.yawSum, '一分钟一共几度').toBeLessThan(400); expect(m.swings, '一分钟来回几次').toBeLessThan(9); expect(m.pitch95).toBeLessThan(10); expect(m.fishIn).toBeGreaterThan(0.93); expect(m.pumps, '一分钟忽远忽近几次').toBeLessThan(4.5); expect(m.gone, '鱼心不在画面里').toBeLessThan(0.03); expect(m.dist, '平时站多远').toBeGreaterThan(9); expect(m.dist, '平时站多远').toBeLessThan(18);
+  });
+});
+
+describe('箭头不半路改口', () => {
+  it('鱼闹一招，从头到尾只指一边：顺着推、反着推、推一下就松都一样', () => {
+    for (const id of ['mahi', 'whaleshark'] as const) for (const act of ['cut', 'run', 'charge'] as const) for (const side of [-1, 1]) for (const how of [0, 1, 2, 3]) { const g = start(id), way = new Set<number>(); g.act(act, side); let first = 0; for (let i = 0; i < 240 && g.s.phase === 'fight' && g.s.fish!.act === act; i++) { const w = g.s.want.steer; if (w) { first ||= w; way.add(w); } g.tick(F, { steer: how === 0 ? 0 : how === 1 ? first : how === 2 ? (i < 12 ? first : 0) : first * Math.min(1, i / 20), hold: true }); } expect([...way], `${id} ${act} ${side} ${how}`).toHaveLength(1); }
+  });
+  it('鱼刚抛上天，头一眼说往哪边就是往哪边：手不碰，提示不变', () => {
+    for (const id of ['sardine', 'mahi'] as const) for (let k = 0; k < 24; k++) { const g = start(id, k + 1), lean = ((k % 5) - 2) / 2; for (let i = 0; i < 40; i++) g.tick(F, { steer: lean, hold: true }); g.s.fish!.stamina = 0; until(g, () => g.s.phase === 'dizzy', { steer: lean, hold: true }); until(g, () => g.s.charge > 0.95, { steer: lean, hold: true }); until(g, () => g.s.phase === 'air', { steer: 0, hold: false }); const way: number[] = []; while (g.s.phase === 'air' && !g.s.air!.bounce && g.s.air!.dur - g.s.air!.t > 0.35) { g.tick(F, { steer: 0, hold: false }); const w = g.s.want.steer ?? 0; if (way.at(-1) !== w) way.push(w); } expect(way.length, `${id} ${k} ${way}`).toBeLessThanOrEqual(1); }
   });
 });

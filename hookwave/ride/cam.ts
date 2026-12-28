@@ -24,7 +24,7 @@ export class RideCam {
   /** 稳镜头：不震，转得更慢，站得更远 */ steady = false; /** 触屏：左右下角有按钮，底下多留一点 */ touch = false;
   /** 不带震动的朝向，量测用 */ readonly q = new THREE.Quaternion(); /** 换过几次边，量测用（现在从不换） */ flips = 0;
   private yaw = new Knob(0); private pitch = new Knob(-0.3); private dist = new Knob(11); private side = new Knob(0); private rise = new Knob(1.2); private lift = new Knob(0); private floor = new Knob(3);
-  private readonly piv = new THREE.Vector3(); private readonly vel = new THREE.Vector3(); private readonly pos = new THREE.Vector3(); private fov = 50; private first = true; private hero = false; private trauma = 0; private t = 0; private barT = 0; private bar = 0; private half = 1;
+  private readonly piv = new THREE.Vector3(); private readonly vel = new THREE.Vector3(); private readonly pos = new THREE.Vector3(); /** 这一场里退到过多远：退出去就稳在那儿，只慢慢收 */ private keep = 0; private fov = 50; private first = true; private hero = false; private trauma = 0; private t = 0; private barT = 0; private bar = 0; private half = 1;
   kick(v: number) { if (!this.steady) this.trauma = Math.min(1, this.trauma + v); }
   snap() { this.first = true; this.hero = false; this.trauma = 0; this.bar = this.barT = 0; }
   event(e: RideEvent, s: RideState) { if (e.k === 'catch' && !s.air?.over) this.hero = true; else if (e.k === 'bite' || e.k === 'done') this.hero = false; }
@@ -34,11 +34,11 @@ export class RideCam {
   /** rdt 为真实时间：慢动作里镜头照常走 */
   apply(c: THREE.PerspectiveCamera, s: RideState, sub: Subject, w: CamWorld, rdt: number) { const n = Math.min(4, Math.max(1, Math.ceil(rdt / 0.034))); for (let i = 0; i < n; i++) this.step(c, s, sub, w, rdt / n); this.put(c); }
   private step(c: THREE.PerspectiveCamera, s: RideState, sub: Subject, w: CamWorld, dt: number) {
-    const first = this.first, f = s.fish, a = s.air, b = s.boat, tall = clamp((1.25 - c.aspect) / 0.55), wide = clamp((c.aspect - 1.5) / 0.6), hero = this.hero && s.phase === 'caught', over = !!a?.over && s.phase === 'air', flying = s.phase === 'air', giant = f?.id === 'whaleshark', calm = this.steady; this.first = false; this.t += dt; this.trauma = Math.max(0, this.trauma - dt * 2.2);
+    const first = this.first, f = s.fish, a = s.air, b = s.boat, tall = clamp((1.25 - c.aspect) / 0.55), wide = clamp((c.aspect - 1.5) / 0.6), hero = this.hero && s.phase === 'caught', over = !!a?.over && s.phase === 'air', flying = s.phase === 'air', giant = f?.id === 'whaleshark', busy = s.phase === 'hook' || s.phase === 'fight' || s.phase === 'dizzy' || flying, calm = this.steady; this.first = false; this.t += dt; this.trauma = Math.max(0, this.trauma - dt * 2.2);
     // 朝向：只跟着操舵的参考方向，它自己已经很慢了
     const y = this.yaw.x + wrapPi(s.ref - this.yaw.x); if (first) this.yaw.set(s.ref); else this.yaw.to(y, 5, dt, calm ? 0.8 : 2.4);
     // 站多远、俯视多少：平时就远；大家伙再远；抛上天时放平一点，好看见天
-    const near = (hero ? 6.4 : giant ? 12 : 8.6) * (1 + 0.18 * tall) * (calm ? 1.12 : 1) * (1 - 0.12 * wide), far = over || giant ? 26 : 19, tilt = (hero ? -9 : over ? -7 : flying ? -13 : -19) - 4 * tall + 3 * wide; this.fov = lerp(50, 60, tall) - 6 * wide;
+    const near = (hero ? 6.4 : giant ? 13 : busy ? 10.4 : 9) * (1 + 0.18 * tall) * (calm ? 1.12 : 1) * (1 - 0.12 * wide), far = over || giant ? 26 : flying ? 19 : 13.5 * (1 + 0.3 * tall), tilt = (hero ? -9 : over ? -7 : flying ? -13 : -19) - 4 * tall + 3 * wide; this.fov = lerp(50, 60, tall) - 6 * wide;
     if (first) this.pitch.set(tilt * DEG); else this.pitch.to(tilt * DEG, 1.6, dt, 0.22);
     // 立足点跟着船走，稍稍慢半拍：船往边上切时在画面里挪一挪，不是整个世界跟着晃
     V.set(b.vx, 0, b.vz); if (first) { this.vel.copy(V); this.piv.copy(sub.boat); } this.vel.lerp(V, 1 - Math.exp(-5 * dt)); this.piv.addScaledVector(this.vel, dt * s.slow); const k = 1 - Math.exp(-4.5 * dt); this.piv.x += (sub.boat.x - this.piv.x) * k; this.piv.z += (sub.boat.z - this.piv.z) * k; this.piv.y = first ? sub.boat.y : damp(this.piv.y, sub.boat.y, 1.6, dt);
@@ -51,13 +51,15 @@ export class RideCam {
     if (sub.fish && !(s.phase === 'caught' && a?.over)) {
       const r = sub.nose.distanceTo(sub.tail) / 2; this.half = first ? r : damp(this.half, r, 5, dt); const h = this.half * 0.7; V.copy(sub.body).sub(sub.boat); const gone = smooth(26, 40, Math.hypot(V.x, V.z)); // 真跑远了就不硬追
       for (const i of [-1, 1]) { D2.copy(sub.body); D2.x += R.x * h * i; D2.z += R.z * h * i; add(D2, 0, 1 - gone); } add(sub.nose, 0, 1 - gone); add(sub.tail, 0, 1 - gone); add(sub.body, h, 1 - gone); if (flying) for (let i = 0; i < sub.extraN; i++) add(sub.extra[i]!, 0, 1 - gone);
-      if (f && !hero) { const q = 0.28 * s.slow; D2.copy(sub.body); D2.x += (f.vx - b.vx) * q; D2.z += (f.vz - b.vz) * q; D2.y += clamp(f.vy, -6, 12) * q; add(D2, 0, 1 - gone); } // 马上要到的地方也先留出来
+      if (f && !hero) { const q = 0.28 * s.slow; D2.copy(sub.body); D2.x += (f.vx - b.vx) * q; D2.z += (f.vz - b.vz) * q; D2.y += clamp(f.vy, -6, 12) * q; add(D2, 0, 1 - gone); if (s.phase === 'fight' && (f.act === 'cut' || f.act === 'charge') && f.phase !== 'win') for (const i of f.act === 'cut' ? [f.side] : [-1, 1]) { D2.copy(sub.body); D2.x += R.x * 2.2 * i; D2.z += R.z * 2.2 * i; add(D2, 0, 1 - gone); } } // 马上要到的地方也先留出来：它一露出要横冲、要撞船的苗头，就先让出那一边
     }
     if (sub.auxK > 0.01) { const kk = smooth(0, 1, sub.auxK), r = sub.auxR || sub.ring * 0.8; for (const i of [-1, 1]) { D2.copy(sub.aux); D2.x += R.x * r * i; D2.z += R.z * r * i; add(D2, 0, kk); } if (sub.auxR) add(sub.aux, sub.auxR, kk); }
     // 左右、上下各自摆正（平移，不转头），再看要退多远
-    const sx = clamp(((Rt - L) / 2) * mx, -5, 5), sy = clamp(((T - B) * up * dn) / (up + dn), -1, 9), need = Math.max(Rt - this.side.x / mx, L + this.side.x / mx, T - this.rise.x / up, B + this.rise.x / dn);
-    if (first) { this.side.set(sx); this.rise.set(sy); } else { this.side.to(sx, 2, dt, 7); this.rise.to(sy, 2.4, dt, 7); }
-    const want = clamp(Math.max(near, need), near, far); if (first) this.dist.set(want); else { const out = want > this.dist.x; this.dist.to(want, out ? 2.6 : 0.8, dt, out ? 11 : 2.4 + (hero ? 3 : 0)); }
+    const sx = clamp(((Rt - L) / 2) * mx, -7, 7), sy = clamp(((T - B) * up * dn) / (up + dn), -1, 9), need = Math.max(Rt - this.side.x / mx, L + this.side.x / mx, T - this.rise.x / up, B + this.rise.x / dn);
+    if (first) { this.side.set(sx); this.rise.set(sy); } else { this.side.to(sx, 2.4, dt, 8); this.rise.to(sy, 2.4, dt, 7); }
+    // 远近：一招一退、一招一进，和左右甩一样晕。退出去就稳在那儿，拉扯的时候只一点点往回收；鱼到手了才靠近
+    const fit = clamp(Math.max(near, need), near, far); this.keep = first || fit > this.keep ? fit : this.keep + (fit - this.keep) * (1 - Math.exp(-(busy ? (calm ? 0.07 : 0.14) : hero ? 1.6 : 0.35) * dt)); const want = Math.min(this.keep, far);
+    if (first) this.dist.set(want); else { const out = want > this.dist.x; this.dist.to(want, out ? 2.4 : 1, dt, out ? 10 : 2.4 + (hero ? 3 : 0)); }
 
     // 岛和礁石挡在中间：站高一点从上头看过去，不绕
     if ((this.barT -= dt) <= 0) { this.barT = 0.1; this.bar = this.block(w); } if (first) this.lift.set(this.bar); else this.lift.to(this.bar, 2, dt, 0.5);
