@@ -39,7 +39,7 @@ export class Toss {
       const y = _c.y - 0.1, T = time(_c.x, _c.z - 0.35), q = LOBS.find(([n, dz, skip]) => this._flies(_c.x, y, _c.z + dz, T * n, skip));
       if (q) { v.lock = v.van = true; v.ghost = q[2]; k = q[0]; tx = _c.x; ty = y; tz = _c.z + q[1]; v.T = T * k; }
     }
-    if (!v.lock) { const q = S.mods.first('lock', P.pos.x, P.pos.z, yaw, range); if (q) { v.lock = true; tx = q.x; ty = q.y ?? 1; tz = q.z; P.aimYaw = Math.atan2(tx - P.pos.x, tz - P.pos.z); } v.T = time(tx, tz); }
+    if (!v.lock) { const q = S.mods.first('lock', P.pos.x, P.pos.z, P.aimYaw ?? yaw, range); if (q) { v.lock = true; tx = q.x; ty = q.y ?? 1; tz = q.z; P.aimYaw = Math.atan2(tx - P.pos.x, tz - P.pos.z); } v.T = time(tx, tz); }
     v.x = (tx - o.x) / v.T; v.z = (tz - o.z) / v.T; v.y = (ty - o.y) / v.T + 0.5 * G * v.T; this.land.x = tx; this.land.y = ty; this.land.z = tz;
   }
   /** T 秒飞到车厢口的抛物线，路上会不会撞到墙或家具 */

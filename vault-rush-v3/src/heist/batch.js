@@ -26,6 +26,7 @@ function tint(g, m) {
 }
 
 class Toys extends THREE.BatchedMesh {
+  dispose() { if (this.gone) return this; this.gone = true; return super.dispose(); } // 离场先放合批、再放整棵场景树，会叫到两次
   /** 投影前：只留还要投影的（轮不到落进画面的影子，pool.js 的 trimShadows 已经把 castShadow 临时关了） */
   onBeforeShadow(r, o, cam, sc, g, m) { for (const e of this.recs) this.show(e, e.on && e.cast && e.o.castShadow); super.onBeforeShadow(r, o, cam, sc, g, m); for (const e of this.recs) this.show(e, e.on); }
   show(e, v) { if (e.vis !== v) { e.vis = v; this.setVisibleAt(e.id, v); } }

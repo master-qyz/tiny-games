@@ -78,7 +78,7 @@ export class Carry {
     });
     /** 按住才抱得起来的：默认几秒先填好，插件在 lift 里改 */
     const lift = (sec, done) => ({ down: (t) => { t.prog = 0; }, up: (t) => { t.prog = 0; }, hold: (t, dt) => { t.sec = sec; S.mods.call('lift', t); t.prog = (t.prog || 0) + (dt * P().st.holdRate * S.mult.get('act')) / t.sec; P().act('grab', 0.1); if (t.prog >= 1) { t.prog = 0; done(t); } } });
-    const care = () => L('抱着别跑别撞', "Don't run. Don't bump."), jack = S.run.place.trophy.name;
+    const care = () => L('抱着别跑别撞', "Don't run. Don't bump."), jack = S.run.place.trophy.name.replace(/^The /, 'the '); // 英文名放在句子中间，冠词小写
     loose('art', 1.4, 1.3, (l) => LOOT[l.type].carry === 'art', {
       mode: 'hold', ic: 'fragile', touch: L('抱起', 'Hug'),
       ready: (t) => { if (!t.L) return 0; const i = t.L.item, D = LOOT[i.type], v = D.free ? 0 : i.k ? S.take.worth(i) : Math.round(V.val(i.type) * i.q); if (P().held) return busy(t, v); t.busy = false; t.val = v; t.verb = i.type === 'trophy' ? L(`抱起「${jack}」`, `Pick up ${jack}`) : L(`抱起${D.name}`, `Pick up the ${lower(D.name)}`); t.sub = D.free ? '' : join(L(`完好 ${Math.round(i.q * 100)}%`, `${Math.round(i.q * 100)}% intact`), takes(i)); return 1; },

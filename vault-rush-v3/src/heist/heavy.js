@@ -97,7 +97,7 @@ export class Heavy {
       ready: (t) => {
         const h = P().held; if (s.state === 'loaded') { t.gone = true; return 0; }
         if (s.state === 'jam') { if (h?.drive) return 0; t.mode = 'tap'; t.verb = L('踹一脚！', 'Kick it!'); t.sub = L('钢索卡住了', 'The cable is stuck'); t.touch = L('踹！', 'Kick!'); t.val = 0; t.pri = 1; return 1; }
-        t.pri = 0; if (s.state !== 'idle') return 0; t.val = s.it ? Math.round(S.take.worth(s.it)) : S.level.val('statue'); t.mode = 'hold'; t.touch = L('挂上', 'Hook up'); const n = LOOT.statue.slots;
+        t.pri = 0; if (s.state !== 'idle') return 0; t.val = s.it ? Math.round(S.take.worth(s.it)) : S.level.val('statue'); t.mode = 'hold'; t.touch = L('挂上', 'Hook up'); const n = LOOT.statue.slots; if (h && h.kind !== 'hook' && (S.alarm || !st.hasWinch)) return 0; // 手里抱着东西又拖不走它，就别挡着路弹字
         if (!st.hasWinch) { t.verb = L('纹丝不动', "It won't budge"); t.sub = L('等车尾装了绞盘再来', 'Come back with a winch on the van'); return 2; }
         if (st.noBig || n > S.van.cap) { t.verb = L('车厢装不下', "Won't fit in the van"); t.sub = L(`得有 ${n} 格车位`, `It needs ${n} slots`); return 2; }
         if (h?.kind !== 'hook') { if (this.drag.length >= this.lines) return 0; if (h) return I.busy(t, t.val); t.busy = false; t.verb = L('先去车尾取钩', 'Get the hook first'); t.sub = L('钢索在面包车后面', "It's at the back of the van"); return 2; }

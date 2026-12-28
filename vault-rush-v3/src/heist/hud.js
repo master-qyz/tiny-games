@@ -215,7 +215,7 @@ export class Hud {
     else { I.setLabel('action', lk ? L('撬！', 'Pick!') : g ? L('狂点！', 'Mash!') : t ? t.touch : drive ? L('松手', 'Let go') : L('动作', 'Use'), lk ? 'pick' : g ? 'power' : t ? t.ic : 'gloves'); I.setMood('action', lk || g || (t && !(t.prog > 0)) ? 'hot' : t || drive ? '' : 'idle'); }
     I.setRing('action', g ? g.t / g.dur : t && t.prog > 0 ? t.prog : null);
     if (A) { I.setLabel('throw', A.touch || A.verb, A.ic || 'arm'); I.setMood('throw', 'hot'); } else if (b) put('throw', b); else if (!H || drive) I.setLabel('throw', null); else if (H.kind === 'sack') I.setLabel('throw', L('抛', 'Throw'), 'arm'); else I.setLabel('throw', L('放下', 'Drop'), 'down');
-    if (c) put('tool', c); else I.setLabel('tool', S.haz.flashes > 0 ? L('闪光', 'Flash') + '\n' + S.haz.flashes : null, 'flash');
+    if (c) put('tool', { text: L('闪光', 'Flash'), ic: 'flash', ...c }); /* 插件只报数量的，字和图标用自己的 */ else I.setLabel('tool', S.haz.flashes > 0 ? L('闪光', 'Flash') + '\n' + S.haz.flashes : null, 'flash');
   }
   nudge() { this._force = this.S.t + 1.4; this.kick(this.e.tip, 'no'); }
   /** 点了一下就松手：晃一晃票签，闪亮「按住」 */

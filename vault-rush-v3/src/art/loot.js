@@ -90,6 +90,7 @@ const BUILD = {
     k.add(decal(S, 1.05, S.vy(0.12), pad(0.1, 0.09, 0.012), { t: 0.005, rot: 0.2 }), dk, 'cloth', { ao: 0 }); k.add(stitch(S, path([0.95, S.vy(0.15)], [1.2, S.vy(0.16)]), 4, { w: 0.009, h: 0.007 }), '#fff0cc', 'matte', { ao: 0 });
     coinAt(k, 0.058, { x: 0.03, y: 0.558, z: 0.045, rx: 0.75, rz: 0.2 }); coinAt(k, 0.058, { x: -0.05, y: 0.553, z: -0.01, rx: -0.3, rz: 0.65 }); coinAt(k, 0.05, { x: 0.27, y: 0.045, z: 0.14, rx: 1.05, ry: 1.1 });
   },
+  token(k) { k.add(lathe([[0, -0.025], [0.17, -0.025], [0.17, 0.025], [0.136, 0.025], [0.126, 0.009], [0, 0.009]], 12, 0), GOLDC, 'gold', { y: 0.025 }); k.add(new THREE.CircleGeometry(0.071, 5), '#a85a08', 'gold', { y: 0.036, rx: -Math.PI / 2, ao: 0 }); }, // 大硬币：平躺，中间压一个五角
   jewel(k, v) { // 丝绒首饰盒：靠垫上的宝石项链
     const c = GEMS[v % 5], vel = ['#3a1526', '#4a1d2a', '#2a1f3a', '#1f3a38', '#26324f'][v % 5];
     k.add(soft(0.36, 0.05, 0.28, 0.018, 1), '#5b2f1c', 'polished', { y: 0.026 }); k.add(extrudeRing(0.352, 0.272, 0.012, 0.018), GOLDC, 'gold', { y: 0.052, rx: -Math.PI / 2, ao: 0 });

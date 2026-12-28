@@ -1,0 +1,60 @@
+// 大活的司机：开猫头门 → 追上那一件 → 弄回车上。身体在 core.js。装：loadBots(page, ['big'])，再 __bots.run({ only:['big'], big:{ … } })
+// 大活一（开市金币）：推着滚的东西停不住，所以摇杆永远指着“圆心该往哪走”，慢了自然拐得快；到车尾慢了就按一下推上去。
+// 每件一份 HOW：move(S, B, b, body) 搬着的时候怎么走。以后几件（4G 5C）往里加。
+// 另外几样给脚本用：__big.map() 信用社还没换成第三版图的时候先换上（换好以后什么都不做）；__big.job() 场上的大活；__big.roofAt() 绑在车顶哪儿
+import { register } from './core.js';
+
+const hyp = Math.hypot, job = (S) => S?.mods?.list.find((m) => m.which) || null, _o = {};
+const HOW = {
+  coin: {
+    move(S, B, b, body) {
+      const V = S.van.at, g = S.grid, to = { x: V.x, z: V.rear + 0.6 }; if (body._bf?.v !== g.ver) body._bf = { v: g.ver, f: g.distField(to.x, to.z, 0.56) }; const at = g.steer(body._bf.f, B.pos.x, B.pos.z, 0.5, _o, to) ? _o : to; let dx = at.x - B.pos.x, dz = at.z - B.pos.z; const l = hyp(dx, dz) || 1, hx = Math.sin(B.yaw), hz = Math.cos(B.yaw), off = (dx * hx + dz * hz) / l;
+      const slow = off < 0.5 && B.v > 1.4 ? 0.35 : 1; b.move.x = (dx / l) * slow; b.move.y = (-dz / l) * slow; if (B.tail() < 2.2 && B.v < 1.3) b.action = body.t % 0.4 < 0.2;
+    },
+  },
+};
+register('big', {
+  order: 5, when: (S) => !!job(S)?.spot,
+  react(S, mem, dt, body) {
+    const B = job(S), b = { move: { x: 0, y: 0 }, run: false, action: false, throw: false, tool: false }; if (S.player.grab) { body.beat(b, 'action'); return b; }
+    if (B.phase === 'move') { HOW[B.which].move(S, B, b, body); return b; }
+    if (B.phase !== 'out' || B.st !== 'roll' || !B.v || S.player.held) return null; if (hyp(B.pos.x - S.player.pos.x, B.pos.z - S.player.pos.z) > 1.2) body.go(b, B.pos.x, B.pos.z, { near: 0.9 }); else if (B.slip <= 0) body.beat(b, 'action'); return b; // 它自己还在滚：追着跑，够得着就扶
+  },
+  tasks(S) {
+    const B = job(S), q = B.spot, P = S.player; if (B.phase === 'wait') return P.held ? [] : [{ id: 'open', score: 50, at: { x: q.fx + q.dx * 0.8, z: q.fz + q.dz * 0.8 }, do: 'hold', sec: 3, until: () => B.phase !== 'wait' }];
+    if (B.phase !== 'out' && B.phase !== 'rest') return []; const near = () => hyp(B.pos.x - P.pos.x, B.pos.z - P.pos.z) < 1.25;
+    const flat = B.st !== 'roll', t = { score: 90, at: B.pos, near, wide: 0.42, until: () => B.phase === 'move' };
+    return [flat ? { ...t, id: 'raise', do: 'hold', sec: 4, gone: () => B.phase === 'home' || B.st === 'roll' } : { ...t, id: 'fetch', do: 'tap', sec: 3, gone: () => B.phase === 'home' || B.st !== 'roll' }]; // 躺平了要按住扶起来，立着的点一下就行
+  },
+});
+globalThis.__big = {
+  job: () => job(globalThis.__vr.cur),
+  /** 绑上车顶的那一件现在在哪：[离车中线, 最低点多高, 前后中点离车尾]，都是世界坐标量的；没绑着返回 null */
+  roofAt() {
+    const S = globalThis.__vr.cur, o = S.van.root.getObjectByName('big:' + job(S)?.which); if (!o) return null; S.van.root.updateWorldMatrix(true, true); let x0 = 1e9, x1 = -1e9, y = 1e9, z0 = 1e9, z1 = -1e9; const v = o.position.clone();
+    o.traverse((m) => { const p = m.isMesh && m.visible && m.geometry.attributes.position; if (p) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y = Math.min(y, v.y); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } });
+    return [(x0 + x1) / 2 - S.van.at.x, y, (z0 + z1) / 2 - S.van.at.rear].map((n) => +n.toFixed(2));
+  },
+  async map() {
+    const { MAPS, fillMap } = await import('/src/data/maps/index.js'); if (MAPS.corner.cat) return false; const [B, D] = await Promise.all([import('/src/data/maps/banks.js'), import('/src/game/deal.js')]), raw = fillMap('corner', B.MAPS.corner);
+    Object.defineProperty(MAPS, 'corner', { configurable: true, enumerable: true, get: () => { const S = globalThis.__vr.cur; return S?.phase === 'boot' && S.run?.hand ? D.compose(raw, S.run.hand) : raw; } }); return true; // 发牌读空图，搭场景读填好牌的图
+  },
+};
+/** 第一单照着箭头走的司机：眼睛只看箭头指哪、第几步，手上做那一步教的动作。装：loadBots(page, ['big'])，run({ only:['coach'] }) */
+register('coach', {
+  order: 4, when: (S) => !!S.api.coach,
+  react(S, mem, dt, body) {
+    const T = S.tut, P = S.player, n = S.api.coach.step, g = T.goal, b = { move: { x: 0, y: 0 }, run: false, action: false, throw: false, tool: false }, V = S.grid.van, cur = S.interact.cur; if (P.grab) { body.beat(b, 'action'); return b; } if (P.busy?.lock) return b;
+    if (n === 6 && mem.last !== 6 && P.held) { b.throw = body.t % 0.4 < 0.2; return b; } mem.last = n; if (!g) return b;
+    if (P.held?.kind === 'sack') { // 扛着钱袋：站到离车尾四米正后方，对着车厢蓄力，圈一亮就松手
+      const dx = V.x - P.pos.x, dz = V.rear - P.pos.z, d = hyp(dx, dz), R = P.st.throwRange; if (P.charge > 0) { b.move.x = (dx / d) * 0.6; b.move.y = (-dz / d) * 0.6; b.throw = P.charge < Math.min(1, (d / R - 0.22) / 0.78); return b; }
+      const at = { x: V.x, z: V.rear + 3.9 }; if (hyp(P.pos.x - at.x, P.pos.z - at.z) > 0.5) { body.go(b, at.x, at.z, { near: 0.3 }); return b; } if (body.face(b, V.x, V.rear)) b.throw = !P.held.lift; return b;
+    }
+    if (g.dock || n === 3) { body.go(b, g.x, g.z, { near: 0.25 }); return b; }
+    if (cur && !cur.dim && hyp(cur.x - g.x, cur.z - g.z) < 1.6) { b.action = cur.mode === 'hold' || body.t % 0.4 < 0.2; if (n !== 5) return b; }
+    if (!mem.at || mem.gx !== g.x || mem.gz !== g.z) { // 东西四面里走得到、离人最近的那一面
+      mem.gx = g.x; mem.gz = g.z; mem.at = [[0, 0.85], [0.85, 0], [-0.85, 0], [0, -0.85], [0, 0]].map(([x, z]) => ({ x: g.x + x, z: g.z + z })).map((q) => ({ ...q, d: body.dist(q.x, q.z) })).sort((p, q) => p.d - q.d)[0];
+    }
+    if (body.go(b, mem.at.x, mem.at.z, { near: 0.2, r: 0.4 })) body.face(b, g.x, g.z); return b;
+  },
+});

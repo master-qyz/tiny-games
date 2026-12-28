@@ -2,11 +2,13 @@
 //   六家银行 + casino mansion mint port + zero1 zero2 drill（零号金库两幕、小活三）。坐标写法见各张图的文件头。
 //   补齐以后一定有：rooms[] cuts[] cracks[] windows[]（window = windows[0] ?? null）。
 //   特殊地点没有 cat truck signX spawn low，读的人写 ?.
-// 换新图只动 RAW 这一行：RAW = { ...banks.js 的 MAPS, ...special.js 的 MAPS, ...zero.js 的 MAPS }，三个文件都按 id 导出 MAPS，不用自己补缺省。
-import { MAPS as OLD } from '../../heist/maps.js';
-import { banks, isPlace, placeOf } from '../places.js';
+// 三个文件都按 id 导出 MAPS，只写自己有的字段，不用补缺省。
+import { isPlace, placeOf } from '../places.js';
+import { MAPS as BANKS } from './banks.js';
+import { MAPS as SPECIALS } from './special.js';
+import { MAPS as ZERO } from './zero.js';
 
-const RAW = Object.fromEntries(OLD.map((m, i) => [banks()[i].id, m]));
+const RAW = { ...BANKS, ...SPECIALS, ...ZERO };
 const SIDE = { id: 'window', n: 1, dir: 'h', name: ['侧窗', 'Side Window'] };
 
 /** 一张图补齐缺省。原图不改，没写的才补。单独核对某一张图（还没进总表的）也先过它 */

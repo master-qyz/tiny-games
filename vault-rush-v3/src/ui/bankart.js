@@ -1,7 +1,7 @@
 // 六家银行的海报式立面插画（canvas 2D）。行动面板的照片串、案卷大图与 3D 照片板共用。
 // 画法：天空与放射光 → 两层远景天际线 → 错开一版的橘色底影（套印错位）→ 建筑 → 街道 → 整张压一遍光与颗粒。
 // 光从右上的太阳来，建筑左侧背光。锁着的银行是夜里拍的：月光勾边、窗里只漏一点灯。
-import { BANKS } from '../data/config.js';
+import { banks, placeOf } from '../data/places.js';
 import { makeRng } from '../core/util.js';
 
 const INK = '#2a1d1a', GOLD = '#ffc23d', LIT = '#ffe6a6', LIT2 = '#f6b357', PAPER = '#fff8e6';
@@ -197,9 +197,9 @@ export function drawBank(g, w, h, bank, { locked = false, rays = true } = {}) {
 }
 
 const cache = new Map();
-/** 带缓存的海报 dataURL */
+/** 带缓存的海报 dataURL。id 写地点 id，也认按解锁先后的序号 */
 export function bankImage(id, locked = false, w = 480, h = 240) {
   const k = id + '|' + locked + '|' + w + '|' + h;
-  if (!cache.has(k)) { const c = layer(w, h, (g) => drawBank(g, w, h, BANKS[id], { locked })); cache.set(k, `${c.toDataURL('image/jpeg', 0.9)}`); }
+  if (!cache.has(k)) { const p = typeof id === 'number' ? banks()[id] : placeOf(id), c = layer(w, h, (g) => drawBank(g, w, h, { id: p.rank, pal: p.pal }, { locked })); cache.set(k, `${c.toDataURL('image/jpeg', 0.9)}`); }
   return cache.get(k);
 }

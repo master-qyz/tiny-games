@@ -323,3 +323,7 @@ export const TRACKS = {
     },
   },
 };
+
+// 后来加的曲子：audio/tracks/<曲名>.js 默认导出同样写法的一份，放进来就登记。多一项 layers：[['gtr'], ['bass', 'perc'], …] 每层有哪几轨，audio.layers 一层层开
+let F = {}; try { F = import.meta.glob('./tracks/*.js', { eager: true }); } catch { /* node 里没有 glob */ }
+for (const p in F) { const n = p.match(/([^/]+)\.js$/)[1]; if (TRACKS[n]) throw new Error('曲子 ' + n + ' 登记了两次'); if (F[p].default) TRACKS[n] = F[p].default; }

@@ -61,5 +61,5 @@ export const EVENTS = [
 export const MULTS = ['move', 'act', 'grab', 'stack', 'lock', 'sway', 'grip', 'ram', 'guardSpeed', 'vision', 'crew', 'clock', 'cam'];
 /** S.api 上登记的名字：插件之间唯一的调用口。用的人一律写 S.api.xxx?. */
 export const APIS = ['rooms', 'chase', 'route', 'relic', 'kit', 'crew', 'tiger', 'host', 'belt', 'port', 'big', 'coach'];
-/** 交互目标的 kind */
-export const KINDS = ['till', 'rack', 'cart', 'gold', 'sack', 'box', 'case', 'art', 'trophy', 'heavy', 'statue', 'laser', 'door', 'gate', 'bar', 'key', 'kick', 'relic', 'belt', 'weight', 'tiger', 'doll', 'press', 'cbox', 'lever', 'truck', 'catdoor'];
+/** 交互目标的 kind。目标上另有两个给重家伙看的字段：break(how) 能一下砸开（返回 false = 没砸动）；hard: true 砸不动。锁着的门是 kind 'door' 加 door.state === 'locked' */
+export const KINDS = ['till', 'rack', 'cart', 'gold', 'sack', 'box', 'case', 'art', 'trophy', 'heavy', 'statue', 'laser', 'door', 'gate', 'bar', 'key', 'kick', 'relic', 'belt', 'weight', 'tiger', 'doll', 'press', 'cbox', 'lever', 'truck', 'catdoor', 'big'];

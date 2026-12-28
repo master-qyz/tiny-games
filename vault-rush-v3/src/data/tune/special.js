@@ -18,7 +18,13 @@ export const TIGER = {
   cone: 14, throwR: 7, mouthH: 1.15, mouthR: 0.75, // 抛喂的角度（度）、距离、嘴高、判定半径（米）
   coinCap: 320, coinPick: 1.3, // 地上最多画几枚、几米自动捡
   odds: { gen: 1, nor: 2, tight: 1 }, // 三种夜晚的抽签比重
+  lock: 0.25, join: 1.2,       // 鼓起腮头几秒按了不算（免得连点误按）；扔着喂，几秒内再来一口算同一顿
+  burp: 1, spit: 1.1, spinAt: 0.55, // 打嗝几秒、吐几秒；开嚼后几秒起灯开始跑
+  throwFar: 9, fan: 1.05, reach: [0.5, 2.3], // 戴大手套最远几米；吐币张多大的扇形（弧度，一边）、落多远（米）
+  pick: 26, pile: 8, pileCap: 40, // 每秒捡几枚；币太多时几枚并一摞、最多画几摞
 };
+/** 灯跑一轮，每一格在第几秒（从第一格算 0）：越来越慢，一共 18 格。画面和 tg_spin 的声音共用这一张 */
+export const SPIN = (() => { const a = []; let t = 0, d = 0.05; while (t + d <= 2.62) { t += d; a.push(+(t - 0.05).toFixed(3)); d = Math.min(0.42, d * 1.105); } return a; })();
 export const DOLL = {
   pay: [1, 2, 3, 5, 9], locks: [1, 2, 3, 4, 5], mouth: 1120, up: 0.5, // 每层几口、几道锁、一口的基价【案】；48 格车时单价多几成
   out: 1.6, in: 1.2, grace: 0.12,  // 呼几秒、吸几秒【案】；两头各宽限几秒

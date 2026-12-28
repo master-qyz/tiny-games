@@ -18,8 +18,7 @@ const none = (list, why) => assert.deepEqual(list.map((x) => `${x.at}  ${x.line}
 const debt = (list, old, why) => { const by = tally(list.map((x) => ({ file: x.f }))); for (const [f, n] of Object.entries(by)) assert.ok(n <= (old[f] || 0), `${why}：${f} 有 ${n} 处，最多 ${old[f] || 0} 处\n${list.filter((x) => x.f === f).map((x) => `  ${x.at}  ${x.line}`).join('\n')}`); return list.length; };
 
 const OLD = {
-  // 1G、1H 换成 S.rng() / E.rng()；纯画面的粒子在那一行行尾写 // 粒子
-  random: { 'src/escape/traffic.js': 8, 'src/escape/obstacles.js': 1, 'src/escape/finale.js': 2, 'src/escape/van.js': 3, 'src/escape/effects.js': 4, 'src/escape/crowd.js': 3, 'src/escape/police.js': 8, 'src/escape/bodies.js': 1, 'src/escape/escape.js': 9, 'src/escape/solids.js': 2 },
+  random: {}, // 一处不欠：用 S.rng() / E.rng()；纯画面的粒子在那一行行尾写 // 粒子
   value: {},
 };
 const Q = `['"\`]`;
@@ -31,7 +30,8 @@ test('data、game 是纯数据纯逻辑：不碰 three、不碰页面', () => {
 test('量位置用 boxOf / pointOf：页面被系统放大时原始坐标是错的', () => { none(hits(JS, /getBoundingClientRect/, { skip: (l, f) => f === 'src/core/screen.js' }), '用 core/screen.js 的 boxOf'); });
 test('不用 scrollIntoView：iOS 会带着外层页面一起滚', () => { none(hits(JS, /scrollIntoView/), '用 focus.set，或者自己算 scrollTop'); });
 test('随机：银行和撤离里只准用这一单的随机数（粒子除外）', () => { debt(hits(JS.filter((x) => /^src\/(heist|escape)\//.test(x.f)), /Math\.random/, { skip: (l) => /\/\/.*粒子/.test(l) }), OLD.random, '换成 S.rng() / E.rng()；粒子在行尾写 // 粒子'); });
-test('随机：老文件全部换完', { todo: '1G、1H 换完就绿，那时把 OLD.random 清空' }, () => {
+test('旧的都清干净了：没有试玩开关、银行序号、旧配置表（src/hub 等老街收工一起删）', () => { none(hits(JS.filter((x) => !/^src\/hub\//.test(x.f)), new RegExp(`\\bTRIAL\\b|\\bbankId\\b|(data/config|data/compat)\\.js`), { skip: (l, f) => f === 'src/data/config.js' }), '换成地点 id、data/tune 里的数'); });
+test('随机：老文件全部换完', () => {
   const left = tally(hits(JS.filter((x) => /^src\/(heist|escape)\//.test(x.f)), /Math\.random/, { skip: (l) => /\/\/.*粒子/.test(l) }).map((x) => ({ file: x.f }))); assert.equal(Object.keys(left).length, 0, '同一个种子两次进场要一模一样，还剩：' + Object.entries(left).map(([f, n]) => `${f} ${n} 处`).join('、'));
 });
 test('加价只有 game/price.js 一处：插件里不许 value *=', () => {
@@ -40,7 +40,7 @@ test('加价只有 game/price.js 一处：插件里不许 value *=', () => {
 test('存档：老存档键只读，localStorage 只有存档和偏好两处碰', () => {
   for (const x of [...JS, ...TOOLS.filter((t) => !/\.test\.mjs$/.test(t.f))]) if (/vault-rush-save-v[12]/.test(bare(x.src))) assert.ok(/^(src\/core\/prefs\.js|src\/game\/save\.js)$/.test(x.f), `${x.f} 不该认识老存档键`);
   none(hits([...JS, ...TOOLS], new RegExp(`setItem\\(\\s*${Q}vault-rush-save-v[12]|setItem\\([^,]*\\bOLD\\b`)), 'V1、V2 的存档一个字节都不许改');
-  none(hits(JS, /\blocalStorage\b/, { skip: (l, f) => /^src\/(core\/(prefs|platform)|game\/(save|state))\.js$/.test(f) }), '走 core/prefs.js 或 state'); none(hits(JS, /\bsessionStorage\b/, { skip: (l, f) => /^src\/(core\/(prefs|platform)|game\/(save|state)|main|trial\/log)\.js$/.test(f) }), '同上');
+  none(hits(JS, /\blocalStorage\b/, { skip: (l, f) => /^src\/(core\/(prefs|platform)|game\/(save|state))\.js$/.test(f) }), '走 core/prefs.js 或 state'); none(hits(JS, /\bsessionStorage\b/, { skip: (l, f) => /^src\/(core\/(prefs|platform)|game\/(save|state)|main)\.js$/.test(f) }), '同上');
 });
 test('焦点框不许去掉：手柄、键盘的人要看得见自己停在哪', () => { none(hits(CSS, /outline:\s*(none|0)\b/, { skip: (l) => /^#gl\b/.test(l.trim()) }), '样子在 ui/platform.css 里统一画'); });
 test('按键不写死：说“按 E”的地方走 key() / keyed("{action}")', () => { none(hits(JS.filter((x) => /^src\/(street|game|data|ui)\//.test(x.f) && x.f !== 'src/ui/keyArt.js'), /按住? ?[EQ] ?键|按空格|[Pp]ress (E|Q|Space)\b|[Hh]old (E|Q|Space)\b/), '手柄和触屏上没有 E 键'); });

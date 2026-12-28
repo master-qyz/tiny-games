@@ -43,9 +43,9 @@ export class Items {
     this.root.add(mesh);
     return { type, mesh };
   }
-  /** 摆一件。那间房还盖着时，位姿先交给 S.areas 记下，画成零 */
+  /** 摆一件。那间房还盖着时，位姿先交给 S.areas 记下，画成零；翻开时由 rooms 插件照记下的放回去 */
   place(h, x, y, z, yaw = 0, pitch = 0, roll = 0, s = 1, sy = s) {
-    if (this.S.areas?.on && !this.S.areas.gate(h, [x, y, z, yaw, pitch, roll, s, sy])) s = sy = 0;
+    const A = this.S.areas; if (A?.under(x, z)) { if (!A.gate(h, [x, y, z, yaw, pitch, roll, s, sy])) s = sy = 0; } else if (h.fa) h.fa = null;
     if (h.pool) h.pool.set(h.i, pose(x, y, z, yaw, pitch, roll, s, sy));
     else { h.mesh.position.set(x, y, z); h.mesh.rotation.set(pitch, yaw, roll, 'YXZ'); h.mesh.scale.set(s, sy, s); }
   }

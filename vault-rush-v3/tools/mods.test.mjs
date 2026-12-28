@@ -47,7 +47,7 @@ t('node 里名单是空的，照样装得上', () => { a.equal(typeof MODS, 'obj
 
 // ---------- 真场景里的假插件：开一个浏览器，机器人打两单，表里每一行都要叫到（约半分钟；没有浏览器的机器设 NOBROWSER=1 跳过） ----------
 import { install as robot, openGame } from './bot-heist.mjs';
-const LATER = { hooks: ['cut'], events: ['cut', 'exit:guard'] }; // 断路是追逐插件自己叫的，追逐接上以后从这里删掉
+const LATER = { hooks: [], events: ['exit:guard'] }; // 这几单里不一定碰得到的：把守门的引开要断路以后特地去引
 /** 在页面里跑，必须自包含 */
 async function scene() {
   const { HOOKS, EVENTS } = await import('/src/heist/mods.js'), { MODS } = await import('/src/heist/modlist.js'), V = globalThis.__vr, n = {}, ev = {}, seq = [], T = {}, out = {}, go = V.go, near = (x, y, e = .05) => Math.abs(x - y) < e;

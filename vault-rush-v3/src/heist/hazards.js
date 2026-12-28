@@ -72,10 +72,11 @@ export class Hazards {
   }
   // ---------------------------------------------------------------- 激光
   _lasers() {
-    const S = this.S, g = S.grid; if (!S.run.place.features.includes('laser')) return;
+    const S = this.S, g = S.grid, M = S.level.map, trap = (S.run.hand?.rooms || []).flatMap((r, i) => (r.trap && M.rooms[i]?.trap ? [{ ...M.rooms[i].trap, room: r.id }] : [])), list = S.run.place.features.includes('laser') ? [...M.lasers, ...trap] : trap; // 机关房那道：发到这张牌才有，哪一家都算
+    if (!list.length) return;
     const beamM = (this.beamM = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.5, 0.35, 0.22) })), geo = new THREE.CylinderGeometry(0.022, 0.022, 1, 6);
     const glowM = (this.glowM = new THREE.MeshBasicMaterial({ color: '#ff3a1e', transparent: true, opacity: 0.32, depthWrite: false }));
-    for (const d of S.level.map.lasers) {
+    for (const d of list) {
       const a = { x: g.X(d.a[0]), z: g.Z(d.a[1]) }, b = { x: g.X(d.b[0]), z: g.Z(d.b[1]) }, len = Math.hypot(b.x - a.x, b.z - a.z), yaw = Math.atan2(b.x - a.x, b.z - a.z);
       const grp = new THREE.Group(); const pa = laserPost(), pb = laserPost(); pa.position.set(0, 0, -len / 2); pb.position.set(0, 0, len / 2); pb.rotation.y = Math.PI; grp.add(pa, pb);
       const beams = new THREE.Group(), hs = pa.userData.heights || [0.35, 0.75, 1.15];
@@ -131,7 +132,7 @@ export class Hazards {
   // ---------------------------------------------------------------- 闪光弹：道具键没有插件接的时候才用。mods/kit/flash.js 有了，这里自动让位
   tool() {
     const S = this.S, P = S.player; if (this.flashes <= 0 || this.bangs.length || S.mods.list.some((m) => m.id === 'kit/flash')) return; S.bus.emit('tool', 'flash'); this.flashes--; P.act('throw', 0.25); S.audio.play('throw', { rate: 1.3 });
-    const o = flashbang(); o.position.set(P.pos.x, 1, P.pos.z); S.scene.add(o); this.bangs.push({ o, t: 0.32, x: P.pos.x + Math.sin(P.yaw) * 0.8, z: P.pos.z + Math.cos(P.yaw) * 0.8 });
+    const o = flashbang(); for (const m of o.children) m.castShadow = false; /* 飞三分之一秒，不投影：别的东西都合了批，单它一个要投影就得当场编译一个着色器，第一颗会卡一下 */ o.position.set(P.pos.x, 1, P.pos.z); S.scene.add(o); this.bangs.push({ o, t: 0.32, x: P.pos.x + Math.sin(P.yaw) * 0.8, z: P.pos.z + Math.cos(P.yaw) * 0.8 });
   }
   _updBang(dt) {
     const S = this.S;

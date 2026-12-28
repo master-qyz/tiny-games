@@ -10,14 +10,13 @@ import { L } from '../../i18n.js';
 import { COLS, CREW, HOW, ITEMS, NAMES, ODD, SCHOOLS, TEXT } from '../../data/kit.js';
 import { KIT } from '../../data/tune.js';
 import * as K from '../../game/kit.js';
-import { ICONS } from '../icons/kit.js';
 import { icon } from '../icons.js';
 import { nameInput } from '../nameInput.js';
 import { kick } from '../widgets.js';
 import './kit.css';
 
-/** 口袋这一块的图标节点；不是我这块的（钱、箱子、勾）照旧问公共图标 */
-export const pic = (id, cls = '') => (ICONS[id] ? h('span.ic' + cls, { 'aria-hidden': 'true', html: `<svg viewBox="0 0 32 32">${ICONS[id]}<g class="sh" clip-path="url(#ic-half)">${ICONS[id]}</g></svg>` }) : icon(id, cls.slice(1).replaceAll('.', ' ')));
+/** 图标节点。cls 形如 '.big' */
+export const pic = (id, cls = '') => icon(id, cls.slice(1).replaceAll('.', ' '));
 export const colOf = (id) => (id in CREW ? 'crew' : ITEMS[id]?.col), hueOf = (id) => SCHOOLS[colOf(id)]?.hue || '#7d6a58';
 const pockets = (n) => L(`占 ${n} 格`, n === 1 ? '1 pocket' : `${n} pockets`);
 /** 怎么用。触屏上道具键的图标就是这件东西自己 */

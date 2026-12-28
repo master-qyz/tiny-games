@@ -1,0 +1,24 @@
+{
+  "name": "vault-rush-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "金库快搬 桌面版的壳：Electron 开窗口、存档写成文件。只在这里装依赖，网页版不受影响",
+  "main": "main.cjs",
+  "scripts": {
+    "setup": "npm ci && node node_modules/electron/install.js",
+    "fonts": "node fonts.mjs",
+    "app": "node pack.mjs --only=none",
+    "start": "node pack.mjs --only=none --keep && electron app --no-sandbox",
+    "pack": "node pack.mjs",
+    "pack:linux": "node pack.mjs --only=linux",
+    "pack:win": "node pack.mjs --only=win",
+    "pack:mac": "node pack.mjs --only=mac",
+    "smoke": "node smoke.cjs",
+    "test": "node --test ../tools/desktop.test.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2",
+    "subset-font": "2.10.0"
+  }
+}

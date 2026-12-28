@@ -26,7 +26,7 @@ export const vanSurf = (Z0) => new Loaf({ W: 1, zf: 2.5, zb: Z0 - 0.6, df: 0.62,
  */
 export function plan(L) {
   const s = (id) => stageOf(id, L[id] || 0), cs = s('cargo'), ts = s('tires'), ext = Math.min(0.9, (L.cargo || 0) * 0.07), Z0 = -2.5 - ext, R = [0.4, 0.43, 0.5, 0.5][ts], AR = [0.5, 0.52, 0.585, 0.585][ts], six = cs >= 4, z2 = Z0 + AR + 0.075;
-  return { L, cs, ts, es: s('engine'), as: s('armor'), ns: s('nitro'), os: s('oil'), ext, Z0, R, AR, ww: [0.25, 0.33, 0.41, 0.41][ts], wx: [0.85, 0.89, 0.965, 0.965][ts], lift: [0, 0.03, 0.15, 0.15][ts], ax: six ? [z2 + Math.max(0.96, 2 * R + 0.075), z2] : [-1.5 - ext * 0.75], truck: cs >= 5, tw: 1.13, beam: (L.armor || 0) >= 7, cab: s('engine') < 2 && s('armor') < 5,
+  return { L, cs, ts, es: s('engine'), as: s('armor'), ns: s('nitro'), ext, Z0, R, AR, ww: [0.25, 0.33, 0.41, 0.41][ts], wx: [0.85, 0.89, 0.965, 0.965][ts], lift: [0, 0.03, 0.15, 0.15][ts], ax: six ? [z2 + Math.max(0.96, 2 * R + 0.075), z2] : [-1.5 - ext * 0.75], truck: cs >= 5, tw: 1.13, beam: (L.armor || 0) >= 7, cab: s('engine') < 2 && s('armor') < 5,
     bare: s('armor') < 2, sideFree: s('engine') < 3, noseFree: s('engine') < 4, noScoop: s('engine') < 2, // 车身建模只问“这块地方空不空”，别直接读等级：车库里换别的件时车身就能原样沿用
    
     rk0: Z0 + 0.66, rk1: 0.46, deck: cs >= 5 ? 2.72 : 2.335, sh: cs >= 5 ? 2.72 : 2.27, top: cs >= 5 ? 2.72 : cs >= 3 ? 2.67 + Math.min(2, L.cargo - 7) * 0.035 : 2.345 }; // 屋顶别再高了：追车时镜头要越过它看前面的路

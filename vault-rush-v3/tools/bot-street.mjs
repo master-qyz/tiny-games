@@ -1,0 +1,81 @@
+// 老街的自动试玩：照人那样点，一段一段对数。司机在 tools/bots/street.js。
+//   node tools/bot-street.mjs [line,pay,cap,resume,skip,gear,talk|all] [--how=tap|keys|pad] [--lang=en] [--view=deck|ipadl|ip13] [--shots=目录] [--soon] [--v]
+//   line    新存档整条线：标题 → 开场（点掉）→ 第一单 → 撤离 → 数钱 → 点灯 → 投一袋 → 今晚页 → 第二单进门
+//   watch   同上但开场看完，量它几秒
+//   pay     按不满 0.4 秒不付；按满付一次；付完当场见架子，打一单回来揭幕；被抓也揭
+//   cap     同时最多两处工地，第三处付不了，过一单又能付
+//   resume  演到一半关掉网页，再开接着演，不重演也不丢
+//   skip    回街一口气跳完，终点和看完一样
+//   gear    37 级底子从底子页一级一级买上去，车库里每级都有那个部件
+//   talk    街上每个人都点得出话，没有一句数落玩家的
+// --soon：不放开“没做好”的名单，照玩家现在下载到的样子跑（line 用）。退出码 0 = 全过
+import { join, resolve } from 'node:path';
+import { cli, isMain, launch, loadBots, ROOT, SCREENS } from './drive.mjs';
+
+const OPEN_ALL = () => import('/src/data/ready.js').then(({ SOON }) => { for (const k of [...SOON]) if (/^(shop|plaza|kit|relic):/.test(k)) SOON.delete(k); });
+/** 在页面里换一份存档进街。edit 是改存档的函数 */
+const DRESS = async ({ edit, mode }) => { const V = __vr, { fresh } = await import('/src/game/fresh.js'), d = fresh(5); (0, eval)(`(${edit})`)(d); V.state._swap(d); await V.go('street', { mode }); return V.cur.mode; };
+const RICH = (d) => { d.stat.runs = 9; d.stat.wins = 8; d.cash = 9e6; d.story.ch = 7; d.street.shops.noodle = 1; d.street.tier = 1; for (const p of ['corner', 'savings', 'jewel', 'central', 'museum', 'reserve']) d.places[p] = { runs: 3, wins: 3, best: 1, jack: 1 }; };
+/** 真的打一单：银行里机器人搬，路上机器人开，走真的收尾回街。bust：半路算被抓 */
+const JOB = async ({ bust = false } = {}) => {
+  const V = __vr, wait = async (f, n = 6000) => { for (let i = 0; i < n && !f(); i++) { V.step(1 / 30); if (i % 20 === 0) await new Promise((r) => setTimeout(r, 0)); } return f(); }, idle = () => ({ move: { x: 0, y: 0 }, run: false, action: false, throw: false, tool: false }); await wait(() => V.name === 'heist' && !V.switching && V.cur.phase === 'play', 1200); const S = V.cur, run = S.run, out = {}; if (V.name !== 'heist') return { bad: '不在银行里：' + V.name };
+  if (S.api.coach) { const a = __bots.run({ skill: 'normal', only: ['coach'], leave: 'never', max: 200, until: (S) => S.api.coach.step === 6 }), D = S.grid.van.door, B = new __bots.Body(S, { skill: 'normal', seed: 1 }); out.err = a.errors; for (let i = 0; i < 900 && S.phase === 'play'; i++) { const b = idle(); B.t += 1 / 30; if (B.go(b, D.x - .2, D.z, { near: .6 })) b.action = true; V.input.bot = b; V.step(1 / 30); } V.input.bot = null; } else { const a = __bots.run({ skill: 'normal', leave: 'auto', max: bust ? 6 : 200 }); out.err = a.errors; out.own = true; }
+  out.cargo = run.cargo.length; out.used = +run.used.toFixed(0); if (bust) { run.busted = true; run.escaped = false; run.how = 'busted'; } if (V.name === 'heist' && !V.switching && (out.own || S.phase === 'play')) V.finishHeist(run); /* 机器人把收尾拦下了，这里真的收 */ await wait(() => V.name !== 'heist' && !V.switching); if (V.name === 'escape') { out.err.push(...__bots.run({ skill: 'normal', max: 240 }).errors); out.road = +(run.roadSecs || 0).toFixed(0); await wait(() => V.name !== 'escape', 200); if (V.name === 'escape' && !V.switching) V.finishEscape(run); }
+  await wait(() => V.name === 'street' && !V.switching); return { ...out, at: V.name, mode: V.cur.mode, runs: V.state.d.stat.runs };
+};
+
+const P = {
+  async line(c, watch = false) {
+    await c.fresh(); let s = await c.see(); c.ok(s.mode === 'title', '新存档停在标题'); await c.shot('1-title'); const t = await c.st((w) => __street.title({ watch: w }), watch); c.ok(t.at === 'heist' && !t.bad, `按开始 → 开场 ${t.secs} 秒 → 第一单`, t); if (watch) c.ok(t.secs >= 8 && t.secs <= 13, `开场看完 ${t.secs} 秒，在 8–13 秒里`);
+    const j = await c.job(); c.ok(j.at === 'street' && j.mode === 'home' && j.cargo > 0 && !j.err.length, `第一单 ${j.used} 秒搬了 ${j.cargo} 样，路上 ${j.road} 秒，回到街上`, j); const cash = (await c.see()).cash;
+    const h = await c.st(async () => { const r = await __street.home(); return { ...r, kit: __vr.state.d.kit.sets[0] }; }); await c.st(() => __street.run(1)); s = await c.see(); await c.shot('2-free'); const want = await c.st(() => import('/src/core/util.js').then((m) => m.money(__vr.state.d.cash)));
+    const ready = await c.st(() => import('/src/data/ready.js').then((m) => [m.ready('shop', 'noodle'), m.ready('kit', 'mitts')])); c.ok(h.mode === 'free' && !h.bad.length, `回街 ${h.secs} 秒，点了 ${h.taps} 下，演了 ${h.shows.join(' → ')}`, h); if (ready[0]) c.ok(h.taps === (ready[1] ? 2 : 1) && (await c.st(() => __vr.state.d.street.shops.noodle)) === 1, `一共点 ${h.taps} 下：点灯${ready[1] ? '、扔一袋（圈变金色就松手，一次进）' : ''}，面馆开了`); else c.say('面馆还在“没做好”的名单里，点灯这一步不查'); if (ready[1]) c.ok(h.kit.items.includes('mitts') && h.kit.items.includes('score'), '王婶给的两样已经在口袋里', h.kit); else c.say('大手套还在名单里，投一袋这一步不查');
+    c.ok((await c.st(() => __vr.state.d.street.show.length)) === 0, '该演的都演完了'); c.ok(s.cash === cash && s.cash >= 0 && s.shown === want, `左上角的钱和存档一样 ${s.shown}`, { ...s, want });
+    const at = await c.st(async () => { const u = __street; const r = await u.press('.sh-night'); await u.run(.8); return { r, page: __vr.cur.page, n: __vr.state.d.night.cards.length }; }); c.ok(at.page === 'tonight' && at.n >= 1, `今晚页开了，${at.n} 张单子`, at); await c.shot('3-tonight');
+    const d = await c.st(async () => { const u = __street, r = await u.press('.nc-go'); for (let k = 0; k < 500 && (__vr.name === 'street' || __vr.switching); k++) { await u.run(.1); await new Promise((x) => setTimeout(x, 20)); } return { r, at: __vr.name, place: __vr.cur.run?.night?.place, items: __vr.cur.run?.kit?.items, coach: !!__vr.cur.api?.coach }; }); c.ok(d.at === 'heist' && !d.coach, `第二单进门：${d.place}，口袋 ${d.items?.join('、') || '空'}`, d); c.say(`方向键最远走了 ${await c.st(() => __street.keysMax)} 下`);
+  },
+  watch: (c) => P.line(c, true),
+  async pay(c) {
+    await c.dress(RICH); const r = await c.st(async () => { const u = __street, d = () => __vr.state.d; await u.run(.4); await u.reach('tea'); await u.run(.5); const a = d().cash; const r1 = await u.press('.st-pane [data-focus=pay]', .22); await u.run(.3); const b = d().cash, r2 = await u.press('.st-pane [data-focus=pay]', .5); await u.run(.4); const e = d().cash; await u.run(1.6); return { r1, r2, a, b, e, build: d().street.build, wreck: !!__vr.cur.town.chunks.get('tea')?.o?.wreck, page: __vr.cur.page }; });
+    c.ok(r.r1 === true && r.a === r.b, '按 0.2 秒就松：没付', r); c.ok(r.r2 === true && r.e < r.b && r.build.length === 1, `按满：付了 ${r.b - r.e}，动工一处`, r); await c.shot('pay');
+    for (const bust of [false, true]) { const id = bust ? 'barber' : 'tea'; if (bust) { const q = await c.st(async () => __street.buy({ kind: 'shop', id: 'barber', key: 'shop:barber' })); c.ok(q === true, '又动工一处', q); } await c.st(() => __street.depart(0)); const j = await c.job({ bust }), h = await c.st(() => __street.home()); c.ok(j.at === 'street' && h.shows.some((x) => x.startsWith('unveil')) && (await c.st((i) => __vr.state.d.street.shops[i], id)) === 1, `${bust ? '被抓回来' : '打完一单'}，揭幕了`, { j, h }); }
+  },
+  async cap(c) {
+    await c.dress(RICH); const r = await c.st(async () => { const u = __street, S = __vr.cur, out = []; for (const id of ['tea', 'barber', 'grocer']) out.push(await u.buy({ kind: 'shop', id, key: 'shop:' + id })); await u.shut(); return { out, n: __vr.state.d.street.build.length, why: S.api.list().filter((x) => x.kind !== 'gear').map((x) => x.why + ':' + x.ok), pins: [...document.querySelectorAll('.sh-pin')].map((e) => e.className) }; });
+    c.ok(r.out[0] === true && r.out[1] === true && r.out[2] !== true && r.n === 2, '两处动工，第三处付不了', r); c.ok(r.pins.every((x) => /here/.test(x)) && r.pins.length === 2, '街上只剩两块脚手架牌子', r.pins); await c.shot('cap');
+  },
+  async resume(c) {
+    await c.dress((d) => { d.stat.runs = 9; d.stat.wins = 8; d.cash = 5000; d.story.ch = 3; d.street.shops.noodle = 1; d.street.shops.tea = 1; d.street.shops.barber = 1; d.street.tier = 1; d.street.show = [{ k: 'shop', id: 'tea', from: 0, to: 1 }, { k: 'shop', id: 'barber', from: 0, to: 1 }]; }, 'home');
+    const a = await c.st(async () => { const u = __street, S = __vr.cur; for (let i = 0; i < 200 && __vr.state.d.street.show.length > 1; i++) await u.run(.1); __vr.state.flushNow(); return { left: __vr.state.d.street.show.map((x) => x.id), mode: S.mode, id: S.runner.id }; }); c.ok(a.left.length === 1 && a.mode === 'home', '演完一处，还剩一处', a);
+    await c.reload(); let s = await c.see(); c.ok(s.mode === 'title', '重开停在标题', s); const h = await c.st(async () => { const u = __street; await u.press('[data-start]'); await u.run(.3); const m = __vr.cur.mode, r = await u.home(); return { m, ...r, show: __vr.state.d.street.show, tea: __vr.state.d.street.shops }; }); c.ok(h.m === 'home' && h.mode === 'free' && !h.show.length, '接着演剩下那处，演完能逛', h);
+  },
+  async skip(c) {
+    const end = async (skip) => { await c.dress((d) => { d.stat.runs = 9; d.stat.wins = 8; d.cash = 5000; d.story.ch = 3; d.street.shops.noodle = 1; d.street.shops.tea = 1; d.street.shops.grocer = 1; d.street.tier = 1; d.street.plaza.lamp = { at: 0 }; d.street.show = [{ k: 'shop', id: 'tea', from: 0, to: 1 }, { k: 'plaza', id: 'lamp', at: 0 }, { k: 'tier', from: 1, to: 2 }]; d.street.tier = 1; }, 'home'); return c.st(async (skip) => { const h = await __street.home({ skip }); await __street.run(1); const S = __vr.cur; return { secs: h.secs, mode: S.mode, show: __vr.state.d.street.show.length, tier: S.live.street.tier, tea: S.town.chunks.get('tea')?.o?.lv ?? null, van: S.town.van.root.position.toArray().map((x) => +x.toFixed(2)), night: document.querySelector('.sh-night').disabled }; }, skip); };
+    const a = await end(null), b = await end('all'); const { secs: x, ...A } = a, { secs: y, ...B } = b; c.ok(JSON.stringify(A) === JSON.stringify(B) && !A.show && A.mode === 'free', `看完 ${x} 秒、全跳 ${y} 秒，终点一样`, { a, b }); c.ok(y < 2.5, '全跳不超过 2.5 秒');
+  },
+  async gear(c) {
+    await c.dress(RICH); const r = await c.st(async () => { const { GEAR, ON_VAN } = await import('/src/data/gear.js'), u = __street, S = __vr.cur, out = { n: 0, bad: [], noPart: [] }; __vr.state.d.cash = 9e8; for (const id in GEAR) for (let lv = 1; lv <= GEAR[id].max; lv++) { const q = await u.buy({ kind: 'gear', id, key: 'gear:' + id }); if (q !== true || __vr.state.d.gear[id] !== lv) { out.bad.push(`${id}${lv} ${q}`); break; } out.n++; if (S.indoor) { const P = ON_VAN.includes(id) ? S.indoor.van.parts[id]?.children.length : S.indoor.player.c.mesh.geometry.userData.parts[id]?.length; if (!P) out.noPart.push(id + lv); } } out.indoor = !!S.indoor; return out; });
+    c.ok(r.n === 37 && !r.bad.length, `底子一级一级买上去，${r.n} / 37 级`, r); if (r.indoor) c.ok(!r.noPart.length, '每级在车库里都有那个部件', r.noPart); else c.say('最低画质不搭车库内景，部件这一条要 --q=mid 才查'); await c.shot('gear');
+  },
+  async talk(c) {
+    await c.dress(RICH); const r = await c.st(async () => { const S = __vr.cur, u = __street, said = []; for (const n of S.nodes().filter((x) => x.folk)) { S.talk.tap(n.id); await u.run(.2); said.push(document.querySelector('.say span')?.textContent || ''); await u.run(.5); } return { n: S.nodes().filter((x) => x.folk).length, said }; }); c.ok(r.n > 3 && r.said.every(Boolean), `点了 ${r.n} 个人，都有话说`, r);
+    const bad = await c.st(async () => { const m = await import('/src/data/folk.js'); return (JSON.stringify(m).match(/不高兴|生气了|失望|扣好感|好感度/g) || []); }); c.ok(!bad.length, '台词里没有一句“街坊不高兴了”之类', bad);
+  },
+};
+
+export async function play(name, g, a = {}) {
+  const { page } = g, notes = [], c = {
+    see: () => page.evaluate(() => __street.see()), st: (f, x) => page.evaluate(({ f, x }) => (0, eval)(`(${f})`)(x), { f: String(f), x }), say: (m) => notes.push('    ' + m), ok(v, m, more) { notes.push(`${v ? '过' : '没过'}  ${m}${v || more === undefined ? '' : '  ' + JSON.stringify(more).slice(0, 700)}`); return !!v; }, job: (o = {}) => page.evaluate(JOB, o),
+    async up() { await loadBots(page, ['road', 'kit', 'big', 'street']); await page.evaluate((how) => { __street.how = how; }, a.how || 'tap'); if (!a.soon) await page.evaluate(OPEN_ALL); },
+    async fresh() { await page.evaluate(async () => { const V = __vr, { fresh } = await import('/src/game/fresh.js'); V.state._swap(fresh(7)); await V.go('street', { mode: 'title' }); }); await c.up(); await page.evaluate(() => __street.run(.6)); }, dress: async (edit, mode = 'free') => { await c.up(); return page.evaluate(DRESS, { edit: String(edit), mode }); },
+    async reload() { const u = new URL(page.url()); u.searchParams.delete('fresh'); u.searchParams.delete('mode'); await page.goto(String(u)); await page.waitForFunction(() => globalThis.__vr?.cur && !__vr.switching, null, { timeout: 90000 }); await c.up(); await page.evaluate(() => __street.run(.5)); },
+    async shot(n) { if (a.shots) await g.shot(join(resolve(ROOT, a.shots), `${name}-${n}-${a.lang || 'zh'}${a.view ? '-' + a.view : ''}.jpg`)); },
+  };
+  const n0 = g.errors.length; try { await P[name](c); } catch (e) { c.ok(false, '剧本中断：' + String(e.stack || e).slice(0, 700)); } const err = [...new Set(g.errors.slice(n0))]; if (err.length) c.ok(false, '页面报错：' + err.slice(0, 3).join(' | ').slice(0, 900)); return notes;
+}
+if (isMain(import.meta.url)) {
+  const a = cli(), names = (a._[0] || 'all') === 'all' ? Object.keys(P) : a._[0].split(','), v = SCREENS[a.view] || { w: 1280, h: 800 }; let bad = 0;
+  const g = await launch({ params: `debug&fresh&q=${a.q || 'low'}&noloop${a.shots ? '' : '&norender'}`, w: v.w, h: v.h, scale: v.scale || 1, touch: !!v.touch, pad: a.how === 'pad' ? 'deck' : null, lang: a.lang || 'zh' });
+  try { for (const n of names) { if (!P[n]) { console.log('没有这段：' + n); bad++; continue; } const t0 = Date.now(), notes = await play(n, g, a), no = notes.filter((x) => x.startsWith('没过')); if (no.length) bad++; console.log(`${no.length ? '没过' : '过'}  ${n}  ${((Date.now() - t0) / 1000).toFixed(0)} 秒`); for (const x of a.v ? notes : no) console.log('    ' + x); } } finally { await g.close(); }
+  console.log(bad ? `\n没过 ${bad} 段` : '\n全过'); process.exit(bad ? 1 : 0);
+}

@@ -11,7 +11,7 @@ const FREE = {
 /** id → [[旧等级数, 这一级装上了什么], ...]，从小到大 */
 export const STAGES = { ...Object.fromEntries(BUY.map((id) => [id, GEAR[id].look.map((name, i) => [oldLv(id, i + 1), name])])), ...FREE };
 /** 建模代码按这两张名单读等级；并进别处、不再单卖的那几样留着名字，等级恒为 0，免得它们算出 undefined */
-export const VAN_IDS = [...ON_VAN, 'tires', 'oil'], GEAR_IDS = [...BUY.filter((id) => !ON_VAN.includes(id)), 'jack', 'drill', 'flash', 'harness', 'foam', 'pick', 'cutter', 'winch', 'vest'];
+export const VAN_IDS = [...ON_VAN, 'tires'], GEAR_IDS = [...BUY.filter((id) => !ON_VAN.includes(id)), 'jack', 'drill', 'flash', 'harness', 'foam', 'pick', 'cutter', 'winch', 'vest'];
 
 /** 第几个外形节点：0 = 还没有，1 起依次对应 STAGES[id]。lv 是旧等级数 */
 export const stageOf = (id, lv) => { const s = STAGES[id]; let n = 0; if (s) while (n < s.length && lv >= s[n][0]) n++; return n; };

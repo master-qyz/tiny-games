@@ -9,8 +9,8 @@ import { tr } from '../i18n.js';
 import { makeRng } from '../core/util.js';
 import { mix } from './looks.js';
 import { Chunks } from './walls.js';
-import { TRIAL } from '../trial/flag.js';
-import { WINDOW } from '../trial/map.js';
+import { nearWindow } from './chase/stageArt.js';
+import { spanOf } from './rooms/areas.js';
 
 const N = 1024, Q = 256, PI = Math.PI, BRASS = '#d9a441', INK = '#2a1d1a';
 // 图集 4×4：0~3 风景 4 证书 5~7 海报 8 地图 9 钟面 10 金价牌 11 日历 12 营业时间 13 出口 14 人像 15 徽章；左上角 8px 留白
@@ -69,17 +69,19 @@ export function buildDecor(G, pal, L, skin, tier, plan) {
   const free = (cx, cz) => { const c = G.at(cx, cz); return '.;:'.includes(c) && c !== ' ' && !(G.map.cams || []).some((m) => m[0] === cx && m[1] === cz); };
   /** 墙面这一段前面有没有家具、货架挡着：[x0,z0,x1,z1] 是贴墙的一条，h 是要挂的东西下沿 */
   const arts = (plan?.loot || []).filter((l) => l.kind === 'art'), bare = (x0, z0, x1, z1, h) => !arts.some((a) => a.x + 0.72 > x0 && a.x - 0.72 < x1 && a.z + 0.72 > z0 && a.z - 0.72 < z1) && !G.solids.some((o) => o.tag === 'prop' && (o.h ?? 2) > h && o.x0 < x1 && o.x1 > x0 && o.z0 < z1 && o.z1 > z0);
+  // 裂缝和猫头门那一格墙面空着，不挂东西
+  const holes = [...(G.map.cracks || []), ...(G.map.cat ? [{ at: G.map.cat.at, dir: 'v' }] : [])].map((c) => spanOf(G, c)), bored = (x, z, r) => holes.some((q) => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r);
   for (const w of G.walls) {
     if (w.type !== '#') continue;
     if (w.dir === 'h') {
       const kind = w.tall === 1 ? 'front' : w.tall === 2 ? 'back' : 'low', y = w.tall === 1 ? 1.42 : w.tall === 2 ? 1.72 : 0.7;
       for (let i = w.a; i <= w.b; i++) {
-        if (!free(i, w.j + 1) || G.at(i, w.j) !== '#') continue; const x = G.X(i); if (TRIAL && w.j === WINDOW.cz && Math.abs(i - WINDOW.cx) < 2) continue; if (x < w.x0 + 0.9 || x > w.x1 - 0.9) continue; if (!bare(x - (kind === 'low' ? 0.42 : 0.8), w.z1, x + (kind === 'low' ? 0.42 : 0.8), w.z1 + 0.75, y - 0.45)) continue; const L2 = H[kind], n = count[kind]++; if (kind === 'low' && n % 2) continue;
+        if (!free(i, w.j + 1) || G.at(i, w.j) !== '#') continue; const x = G.X(i); if (nearWindow(G, w.j, x) || bored(x, w.z1, kind === 'low' ? 0.5 : 0.9)) continue; if (x < w.x0 + 0.9 || x > w.x1 - 0.9) continue; if (!bare(x - (kind === 'low' ? 0.42 : 0.8), w.z1, x + (kind === 'low' ? 0.42 : 0.8), w.z1 + 0.75, y - 0.45)) continue; const L2 = H[kind], n = count[kind]++; if (kind === 'low' && n % 2) continue;
         hang(L2[(kind === 'low' ? n / 2 : n) % L2.length], x, w.z1 + (kind === 'low' ? 0.045 : -0.012), 0, y);
         if (kind === 'front' && n % 2 === 0 && tier > 0 && bare(x - 1.7, w.z1, x + 1.7, w.z1 + 1.1, 0)) hang('rope', x, w.z1, 0, 0); else if (kind !== 'low' && n % 5 === 3 && bare(x + 0.7, w.z1, x + 1.15, w.z1 + 0.5, 0)) hang('ext', x + 0.92, w.z1, 0, 0);
       }
     } else for (let i = w.a; i <= w.b; i++) { // 竖墙两面：隔一格挂一幅小画，斜着也看得到
-      if ((i + w.j) % 2 || tier === 0) continue; const z = G.Z(i); if (z < w.z0 + 0.8 || z > w.z1 - 0.8) continue;
+      if ((i + w.j) % 2 || tier === 0) continue; const z = G.Z(i); if (bored(w.x1, z, 0.5) || z < w.z0 + 0.8 || z > w.z1 - 0.8) continue;
       for (const s of [1, -1]) if (free(w.j + s, i) && G.at(w.j, i) === '#' && bare(...(s > 0 ? [w.x1, z - 0.42, w.x1 + 0.75, z + 0.42] : [w.x0 - 0.75, z - 0.42, w.x0, z + 0.42]), 0.3)) { const n = count.low++; hang(H.low[n % H.low.length], (s > 0 ? w.x1 : w.x0) + s * 0.045, z, (s * PI) / 2, 0.7); }
     }
   }

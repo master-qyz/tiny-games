@@ -9,7 +9,10 @@
     "build": "vite build",
     "build:pages": "vite build --outDir ../docs/vault-rush-v3 --emptyOutDir",
     "preview": "vite preview",
-    "test": "node --test tools/*.test.mjs"
+    "test": "node --test tools/*.test.mjs",
+    "test:page": "node tools/run.mjs page",
+    "test:bots": "node tools/run.mjs bots",
+    "test:all": "node tools/run.mjs all"
   },
   "dependencies": {
     "three": "^0.188.0"

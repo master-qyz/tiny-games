@@ -1,10 +1,10 @@
 // 穿模测量：自动玩家跑撤离，逻辑每走一步就把路上所有车身、残骸、路障两两做一次有向盒相交，统计重叠了多久、多深、是谁和谁。
-// 用法：node tools/overlap.mjs [banks=0,1,2,3,4,5] [seeds=3] [tier=mid] [stars=lo] [skill=normal] [--top=8] [--why] [--root=另一份工程的目录]
+// 用法：node tools/overlap.mjs [地点=corner,savings,…（也认 0–5）] [seeds=3] [tier=mid] [stars=lo] [skill=normal] [--top=8] [--why] [--root=另一份工程的目录]
 // --root 指向旧版本就能量改动前的数字。盒子按 8% 收小，擦边不算；同一对车连续相交算一次事件，超过 0.15 秒记为“赖着不走”；--why 附上最深那一刻两边的位置和速度
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => [...a.slice(2).split('='), '']).map((a) => a.slice(0, 2))), [banks = '0,1,2,3,4,5', seeds = '3', tier = 'mid', stars = 'lo', skill = 'normal'] = args.filter((a) => !a.startsWith('--'));
-const root = resolve(opt.root || resolve(dirname(fileURLToPath(import.meta.url)), '..')), at = (f) => import(pathToFileURL(resolve(root, 'tools', f)).href);
+const root = resolve(opt.root || resolve(dirname(fileURLToPath(import.meta.url)), '..')), ROADS = ['corner', 'savings', 'jewel', 'central', 'museum', 'reserve'], at = (f) => import(pathToFileURL(resolve(root, 'tools', f)).href);
 
 /** 页面里安装：包一层 __vr.step，每步量一次 */
 export function install({ shrink = 0.92 } = {}) {
@@ -40,13 +40,13 @@ export function install({ shrink = 0.92 } = {}) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { launch } = await at('drive.mjs'), { play } = await at('bot-escape.mjs'), t0 = Date.now();
-  const g = await launch({ params: 'debug&fresh&q=low&noloop&norender&mode=hub', w: 320, h: 200 }), games = [];
+  const g = await launch({ params: 'debug&fresh&q=low&noloop&norender', w: 320, h: 200 }), games = [];
   try {
     await g.page.evaluate(install);
-    for (const b of banks.split(',')) for (const star of stars.split(',')) for (let s = 1; s <= +seeds; s++) {
+    for (const b of banks.split(',').map((x) => (/^\d$/.test(x) ? +x : ROADS.indexOf(x))).filter((x) => x >= 0)) for (const star of stars.split(',')) for (let s = 1; s <= +seeds; s++) {
       if (Date.now() - t0 > (+process.env.LIMIT || 56) * 1000) { games.push('超时，后面的没跑'); break; }
-      await g.page.evaluate(([tag]) => { const M = __ov; for (const e of M.ev.values()) M.done.push(e); M.ev.clear(); M.tag = tag; }, [`关${+b + 1} 种子${s} ${star}`]);
-      const r = await g.page.evaluate(play, { bank: +b, tier, star, skill, seed: s }); games.push(`${+b + 1}/${s}${r.ok ? '逃脱' : r.why}`);
+      await g.page.evaluate(([tag]) => { const M = __ov; for (const e of M.ev.values()) M.done.push(e); M.ev.clear(); M.tag = tag; }, [`${ROADS[b]} 种子${s} ${star}`]);
+      const r = await g.page.evaluate(play, { bank: b, tier, star, skill, seed: s }); games.push(`${ROADS[b]}/${s}${r.ok ? '逃脱' : r.why}`);
     }
   } catch (e) { console.log('异常', e.message.slice(0, 900)); }
   const { L, T } = await g.page.evaluate(() => { const M = __ov; for (const e of M.ev.values()) M.done.push(e); return { L: M.done, T: M.t }; }), by = {};

@@ -50,11 +50,9 @@ export const feel = (name, vol = 1) => { const v = FEEL[name]; if (v) buzz('~' +
 /** 循环音每帧叫一次 */
 export const hum = (name, level) => { const gap = LOOP[name]; if (gap && level > .05 && now() - (last.get(name) ?? -1e9) >= gap) buzz(name, HUM[name], .5 + level * .5); };
 export const stop = () => { till = 0; input?.pad?.motor()?.reset?.()?.catch?.(() => {}); };
-/** input 自己会来登记；main 建好 audio 以后叫一次 bind({ audio })。audio 自己会叫 onplay 就用它的；还不会就在外面包一层 */
+/** input 自己会来登记；main 建好 audio 以后叫一次 bind({ audio })，以后该响的时候 audio 会叫 onplay / onloop */
 export function bind({ input: i, audio }) {
   if (i) input = i; if (!audio) return; focus.bind({ sound: (n) => audio.play(n === 'tick' ? 'tick' : 'hover', { vol: .7 }) });
-  if ('onplay' in audio) { audio.onplay = fire; return; }
-  if (audio._felt || !audio.constructor?.prototype?.play) return; audio._felt = true; const { play, loop } = audio;
-  audio.play = function (n, o) { fire(n, o?.vol); return play.call(this, n, o); }; audio.loop = function (n, l, o) { hum(n, l); return loop.call(this, n, l, o); };
+  audio.onplay = fire; audio.onloop = hum;
 }
 export const haptics = { bind, fire, feel, hum, stop, canRumble, level };

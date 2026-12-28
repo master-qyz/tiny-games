@@ -10,6 +10,7 @@ import { tileSet } from './tiles.js';
 import { mix, floorLook } from './looks.js';
 import { follow, FOLLOW } from '../art/toyShader.js';
 import { layMarks, stencils, wear } from './marks.js';
+import { bayOf } from './plan.js';
 export { mix };
 
 // 大厅砖 4 米一张：1024 = 每米 256 点，只有大厅值得；其余 512 已经比屏幕细
@@ -128,6 +129,12 @@ function paintInside(g, ppm, grid, kind, plan) {
   for (const c of grid.circles) shade(X(c.x - c.r * 0.8), Z(c.z - c.r * 0.7), X(c.x + c.r * 0.8), Z(c.z + c.r * 0.7), 0.7 * ppm, 0.5);
 }
 
+/** 押运车位：黄框、两头斜纹、中间一行字。车没来的晚上就空着 */
+function truckBay(g, M, x, y, { w, l }) {
+  const Y = 'rgba(255,192,46,.92)', W = w * M, D = l * M, b = 0.12 * M, s = 0.5 * M; g.save(); g.translate(x, y); g.fillStyle = 'rgba(34,36,52,.24)'; g.fillRect(-W / 2, -D / 2, W, D); g.strokeStyle = g.fillStyle = Y; g.lineWidth = b; g.strokeRect(-W / 2, -D / 2, W, D);
+  for (const e of [-1, 1]) { g.save(); g.beginPath(); g.rect(-W / 2, e < 0 ? -D / 2 : D / 2 - s, W, s); g.clip(); g.lineWidth = 0.17 * M; for (let i = -W; i < W; i += 0.42 * M) { g.beginPath(); g.moveTo(i, (e * D) / 2 - (e < 0 ? 0 : s)); g.lineTo(i + s, (e * D) / 2 + (e < 0 ? s : 0)); g.stroke(); } g.restore(); }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${0.62 * M}px ${FONT.display}`; g.fillText(tr('押运车位', 'ARMORED'), 0, 0, W * 0.84); g.restore();
+}
 function paintYard(g, ppm, [bx, bz, bw, bh], grid, S) {
   const X = (x) => (x - bx) * ppm, Z = (z) => (z - bz) * ppm, v = grid.van, rng = makeRng(S.run.skin * 31 + 5), shade = shadeOf(g, g.canvas.width + 600), M = ppm;
   // 修补过的路面
@@ -140,8 +147,9 @@ function paintYard(g, ppm, [bx, bz, bw, bh], grid, S) {
   const arc = (x, z, r, a0, a1, n = 22) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [x + Math.cos(a) * r, z + Math.sin(a) * r]; });
   track([[v.x, bz - 1], [v.x + 0.02, v.rear - 0.6]], 0.24, 0.17); track(arc(v.x + 8.4, v.rear - 1.4, 7.6, Math.PI * 0.98, Math.PI * 1.42), 0.22, 0.13); track(arc(v.x - 9.4, v.rear + 2.2, 7.4, -Math.PI * 0.03, -Math.PI * 0.45), 0.22, 0.1);
   // 车位线与编号：漆面磨花
-  const white = 'rgba(255,250,236,.9)', bays = [], L = (x0, z0, x1, z1, w = 0.11, c = white) => { g.fillStyle = c; g.fillRect(X(Math.min(x0, x1) - w / 2), Z(Math.min(z0, z1) - w / 2), (Math.abs(x1 - x0) + w) * M, (Math.abs(z1 - z0) + w) * M); };
-  const zt = v.rear - 5.5, zb = v.rear - 0.1; for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const x = v.x + s * (2.7 + i * 2.9); if (x < bx + 0.6 || x > bx + bw - 0.6) break; L(x, zt, x, zb); if (i > 0) bays.push(v.x + s * (2.7 + (i - 0.5) * 2.9)); }
+  const white = 'rgba(255,250,236,.9)', bay = bayOf(grid, grid.map), bays = [], L = (x0, z0, x1, z1, w = 0.11, c = white) => { g.fillStyle = c; g.fillRect(X(Math.min(x0, x1) - w / 2), Z(Math.min(z0, z1) - w / 2), (Math.abs(x1 - x0) + w) * M, (Math.abs(z1 - z0) + w) * M); };
+  const zt = v.rear - 5.5, zb = v.rear - 0.1; for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const x = v.x + s * (2.7 + i * 2.9), m = v.x + s * (2.7 + (i - 0.5) * 2.9); if (x < bx + 0.6 || x > bx + bw - 0.6) break; if (!bay || Math.abs(x - bay.x) > bay.w / 2 + 0.2) L(x, zt, x, zb); if (i > 0 && (!bay || Math.abs(m - bay.x) > bay.w / 2 + 0.7)) bays.push(m); }
+  if (bay) truckBay(g, M, X(bay.x), Z(bay.z), bay);
   g.textAlign = 'center'; g.textBaseline = 'middle'; bays.sort((a, b) => a - b).forEach((x, i) => { g.save(); g.translate(X(x), Z(zb - 0.75)); g.font = `700 ${1.05 * M}px ${FONT.num}`; g.fillStyle = white; g.fillText(String(21 + i), 0, 0); g.restore(); L(x - 0.95, zt + 0.35, x + 0.95, zt + 0.35, 0.13, 'rgba(255,250,236,.55)'); });
   // 上车点
   { const x = X(v.door.x), y = Z(v.door.z); g.fillStyle = 'rgba(232,66,34,.94)'; g.beginPath(); g.arc(x, y, 0.64 * M, 0, 7); g.fill(); g.strokeStyle = '#fff3d2'; g.lineWidth = 0.065 * M; g.beginPath(); g.arc(x, y, 0.53 * M, 0, 7); g.stroke(); g.fillStyle = '#fff3d2'; g.font = `${0.44 * M}px ${FONT.display}`; g.fillText(tr('上车', 'Drive'), x, y + 0.02 * M, 0.86 * M); }

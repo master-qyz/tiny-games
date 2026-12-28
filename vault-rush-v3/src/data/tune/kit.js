@@ -6,12 +6,12 @@ export const KIT = {
   trailer:{ slots:2, hurt:1.2, save:.35, inv:1.5 }, // 总车位倍数；挨撞倍数；挡完最后一下剩几成车况；之后几秒不再挨
   twin:{ lines:2, cutR:.8, cutT:1.2 },   // 几根缆；保安离缆多近、站多久会割断（米、秒）
   vacuum:{ r:1.6, rate:14, brick:2, sec:1 }, // 吸的半径（米）、每秒几捆、几捆压一块砖、每处早到几秒
-  mitts:{ range:9, slow:.85, bars:4, cash:8, toss:4, tossT:.9, catchR:1.0, dropCut:.08, holdT:.25 }, // 最远（米）；拿货速度；一次扔几根金条、几捆钞票；镇店货抛多远、飞几秒；接住半径；落地掉成色；按多久才算蓄力
+  mitts:{ range:9, slow:.85, bars:4, cash:8, toss:4, tossT:.9, catchR:1.0, dropCut:.08, holdT:.25, jewels:3, again:1.2, wall:.5, spread:1.2, stunBag:3, stunCash:1.5 }, // 最远（米）；拿货速度；一次扔几根金条、几捆钞票；镇店货抛多远、飞几秒；接住半径；落地掉成色；按多久才算蓄力；一包最多几件小件；接住后隔几秒才能再抛；落点离墙多远；整包没进散多开；砸晕保安：袋子和金条、钞票包
   score:{ step:.06, max:.30, bounce:2 }, // 每连中一次加多少、封顶；蹦床弹进算几次
-  tramp:{ r:.95, reach:10, place:.45, stun:2, pops:4 }, // 半径；弹进车最远；铺开几秒；弹飞保安晕几秒；弹几次保安就漏气
-  tray:{ stack:2.2, sway:.7 }, strap:{ min:4, hold:.5, sway:1.15, cut:.15, cutT:.20, stun:4 }, // 至少几根才能捆；捆几秒；更晃；摔了画掉多少、镇店货掉多少；塔砸晕保安几秒
-  skates:{ speed:1.35, glide:6, sway:1.35, bump:5 }, // 速度；松手滑几米；晃；撞墙多快算一声响（米/秒）
-  hammer:{ wind:.45, sec:5, cut:.65, doors:6 }, dyna:{ n:2, fuse:2.5, sec:9, r:1.6, stunR:4, stun:3 },
+  tramp:{ r:.95, reach:10, place:.45, stun:2, pops:4, ahead:1.2, pick:1.5, hop:3, prize:4, back:4 }, // 半径；弹进车最远；铺开几秒；弹飞保安晕几秒；弹几次保安就漏气；铺在面前多远；多近能收回；进不了车的弹出去多远、镇店货弹多远、保安弹回多远
+  tray:{ stack:2.2, sway:.7, tall:20, cam:1.08 }, strap:{ min:4, hold:.5, sway:1.15, cut:.15, cutT:.20, stun:4 }, // 至少几根才能捆；捆几秒；更晃；摔了画掉多少、镇店货掉多少；塔砸晕保安几秒
+  skates:{ speed:1.35, glide:6, sway:1.35, bump:5, brake:.55 }, // 速度；松手滑几米；晃；撞墙多快算一声响（米/秒）
+  hammer:{ wind:.45, sec:5, cut:.65, doors:6, caseR:2.5 }, dyna:{ n:2, fuse:2.5, sec:9, r:1.6, stunR:4, stun:3, hole:2, hurtR:2.5, fall:.8 }, // 举锤几秒；一锤扣几秒；一锤开几格箱子；展柜多近一起碎 | 几发；引信；扣几秒；贴墙多近算贴上；晕多远几秒；洞宽；多近会把自己人掀翻、趴几秒
   cape:{ r:8, wind:.35, lock:.6, cd:10, stun:3, side:1.2 }, hoodie:{ sec:6 },
   paws:{ swap:1.6, delay:4 }, steth:{ listen:1, pins:1, icons:3, r:8 }, uniform:{ blown:10, near:1.2 },
   roadster:{ slots:.55, top:1.12, hurt:.8 }, loupe:{ n:3 },
@@ -36,7 +36,11 @@ export const MATE = {
   rabbit:{ cap:[5,7,9], step:.13, speed:3.9 }, bear:{ gold:[2,3,3], sack:[1,1,2], step:.40, speed:3.3 },
   raccoon:{ cap:[4,4,5], sec:[9,7.5,6.2], speed:3.7 }, hacker:{ flips:[2,2,3] },
   driver:{ hurt:[.8,.8,.75], near:[1.1,1.1,1.15] }, lvSpeed:.05,
-  scareR:1.7, scareT:3.5, calm:9, stuck:1.2, wait:1.5, united:1.2 };
+  scareR:1.7, scareT:3.5, calm:9, stuck:1.2, wait:1.5, united:1.2,
+  small:5, late:8, fall:.8, crouch:2, dash:[12,1,2],           // 棕熊一趟捡几件零碎；留给玩家的真品排后多少米；被掀翻趴几秒；抱完腿蹲几秒；抱腿冲过去：几米以内、几秒、更远几秒
+  focus:{ gold:2, cash:5, sack:1, speed:1.2, r:4 } };           // 哨子叫来搬一片时：别人搬几根金条、棕熊抱几捆钞票、浣熊扛几袋、快多少、多大一片
+/** 三块招牌：空心球的货占几成车位；一口气至少几件、几件放彩纸；趁乱快多少、几秒 */
+export const SIGN = { net:{ slots:.6 }, breath:{ need:8, party:20 }, chaos:{ k:1.3, sec:8 } };
 export const SKILL = { slide:{ need:400, n:10, r:2.6, v:4, t:.45, up:.5 }, brick:{ need:120, v:14, stun:3 },
   bank:{ need:40 }, spree:{ need:40, run:2 }, ride:{ need:12, v:3.2, keep:.4, push:4.6, drag:.35, steer:25, stun:4 } };
 export const ROAD = {

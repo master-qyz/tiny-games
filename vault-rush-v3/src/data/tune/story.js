@@ -8,8 +8,8 @@ export const STORY = {
   roadRetry: 1,                              // 大活装上车后撤离失手，当场重开几次
 };
 export const BIG = {
-  open: 1.2, jaw: 0.9, gate: 12,             // 开猫头门按几秒、张嘴几秒、安静搬时离车多远必响（米）
-  coin:    { r:.5, top:3.6, acc:2.6, turn:150, drag:.8, tip:{v:.5,t:1.6,wall:3}, up:.8, shove:2.2, flat:3, roll:6 },
+  open: 1.2, jaw: 0.9, gate: 12, grace: 6,   // 开猫头门按几秒、张嘴几秒、安静搬时离车多远必响（米）、它自己跑出去响的铃隔几秒来保安
+  coin:    { r:.5, top:3.6, acc:2.6, turn:300, skid:3, drag:.8, tip:{v:.5,t:1.6,wall:3}, up:.8, shove:2.2, flat:3, roll:6, slip:1, jolt:{r:2.8,sec:2} }, // skid 急拐时每秒慢多少；slip 刚滚出来几秒内扶不住；jolt 倒下时震坐下多大一圈、几秒
   bell:    { r:.45, v:3.4, need:{sack:1,cash:20}, leak:{walk:.02,rush:.05,bump:.2}, warn:.5, loud:.2, dog:2, helm:3 },
   eye:     { n:9, dark:12, knife:.5, take:.4, wrong:{t:10,max:3}, v:4.2, cone:6, blind:4, glare:2.5 },
   plaque:  { screws:4, screw:1.2, hear:5, v:3.6, still:.5, spot:2.5, read:2.2, block:{n:3,arc:120,stun:3} },

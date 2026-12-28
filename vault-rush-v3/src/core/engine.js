@@ -4,6 +4,7 @@ import { Post, LOOK } from './post.js';
 import { makeEnv, remakeEnvs } from './envs.js';
 import { dropShadow, leanShadow } from './shadow.js';
 import { onRebake, rebakeAll } from './rebake.js';
+import { prefs } from './prefs.js';
 
 // pr 像素比上限；mp 总像素上限（百万，触屏设备 / 电脑），大屏平板全开会吃光显存和填充率；map 阴影贴图；msaa 抗锯齿；ao 采样数；bloom 级数；rays 光束；dof 景深；reflect 倒影分辨率倍数；slim 场景缓冲用省一半的格式；lean 合成时不锐化
 const Q = {
@@ -75,7 +76,7 @@ export class Engine {
     const p = this.canvas.parentElement, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight);
     if (!force && w === this.w && h === this.h) return;
     this.w = w; this.h = h;
-    const pr = Math.min(devicePixelRatio || 1, this.cfg.pr, Math.sqrt((this.cfg.mp[this.coarse ? 0 : 1] * 1e6) / (w * h))) * this.scale; this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false);
+    const pr = Math.min(devicePixelRatio || 1, this.cfg.pr, Math.sqrt((this.cfg.mp[this.coarse ? 0 : 1] * 1e6) / (w * h))) * this.scale * (prefs.sharp || 1); this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false);
     this.pw = this.canvas.width; this.ph = this.canvas.height; this.post.size(this.pw, this.ph);
     this.onResize.forEach((f) => f(w, h));
   }
@@ -113,6 +114,13 @@ export class Engine {
     camera.position.set(px, py, pz); camera.rotation.z = rz;
     this._adapt(dt);
   }
+  /** 拍一张 w × h 像素的照片，返回普通的 2D canvas：头版、合影、存档缩略图用。画面效果照现在的来，不带镜头震动。等于多画一帧还要重建缓冲，别每帧叫 */
+  shot(scene, camera, w = 800, h = 600) {
+    const R = this.renderer, asp = camera.aspect, tr = this.trauma, auto = this.auto, out = Object.assign(document.createElement('canvas'), { width: w, height: h }); this.trauma = 0; this.auto = false;
+    try { [this.w, this.h] = [w, h]; R.setPixelRatio(1); R.setSize(w, h, false); this.post.size(w, h); this.render(scene, camera, 0); out.getContext('2d').drawImage(this.canvas, 0, 0, w, h); } // 画完马上抄，不用留着画布的缓冲
+    finally { this.trauma = tr; this.auto = auto; camera.aspect = asp; camera.updateProjectionMatrix(); this.resize(true); }
+    return out;
+  }
   /**
    * 转场黑幕里把整个场景（含暂时隐藏的火焰、碎片、路障）的着色器先编译好，免得第一次出现时卡一下。
    * views：额外的离屏镜头 [[camera, renderTarget]]；最多等 1.5 秒，没编完就留给首帧
@@ -146,7 +154,7 @@ export class Engine {
     if (!this.auto || document.hidden || this.frozen) return;
     const f = this._fps; f.t += dt; f.n++;
     if (f.t < 1.2 || (f.t < 2.5 && f.n >= 30)) return; // 卡得厉害时不等满一个观察窗
-    const fps = f.n / f.t, bad = fps < 47, l = this.level; f.t = f.n = 0; if (performance.now() < this.calm) return;
+    const fps = (f.n / f.t) * Math.max(1, 60 / (prefs.cap || 60)), bad = fps < 47, l = this.level; f.t = f.n = 0; if (performance.now() < this.calm) return;
     f.good = fps > 57 ? f.good + 1 : 0; f.bad = bad ? f.bad + 1 : 0;
     if (this.locked) { if (fps > 40) this.locked = false; else if (fps > 26) return; }
     // 在一档上安稳跑了半分钟，才值得记进存档
@@ -212,6 +220,6 @@ export function disposeTree(root) {
       for (const k in m) if (m[k]?.isTexture && !m[k].userData?.shared && m[k] !== root.environment) m[k].dispose();
       if (!stay(m)) m.dispose();
     }
-    if (o.isInstancedMesh) o.dispose();
+    if (o.isInstancedMesh || o.isBatchedMesh) o.dispose();
   });
 }

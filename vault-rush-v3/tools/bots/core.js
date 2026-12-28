@@ -10,6 +10,8 @@
 //       do     'tap' 点动作键（默认）　'hold' 按住动作键　'throw' 蓄力抛　'tool' 点道具键　'walk' 走到就算　'stand' 站着等
 //       sec    按住 / 蓄力 / 站多久（tap 默认点到 until 为止，最多 3 秒）　aim:{x,z} 动手前脸朝哪
 //       until(S) → 真 = 干完了　　gone(S) → 真 = 不用干了（被别人拿了）
+//       play(S, dt, body) → 这一帧怎么按   整件事自己从头管到尾（走路也归它），写了它上面那些都不用写。搬货的司机 bank.js 就是一件这样的活
+//     home: true                          // 收工归我管：身体自带的“到点撤”不上场
 //     react(S, mem, dt, body) → { move:{x,y}, run, action, throw, tool } 直接接管这一帧；返回空就照常干活。move.y 向上为正（远离镜头）
 //   });
 //   run({ skill:'good'|'normal'|'slow', leave:'auto'|剩几秒撤|'never', seed, max:240, hz:30, only:['bank'], each(S,t), until(S) })
@@ -48,6 +50,7 @@ export class Body {
     if (hit) { if (this.warn < 0) this.warn = this.t; if (this.t - this.warn >= this.k.react) return { ...b, ...hit, move: hit.move || b.move }; } else this.warn = -1; // 反应慢的人要过一会儿才动
     if (!S.grid || !this.pos) return b; this.dodge -= dt; this._watch(dt); if ((this.wait -= dt) > 0) return b;
     if ((this.askT -= dt) <= 0 && !this.acting) { this.askT = .3; this._choose(drivers); } const j = this.job; if (!j) { this.idle += dt; return b; } this.idle = 0;
+    if (j.play) return { ...b, ...j.play(S, dt, this) };
     if (j.until?.(S)) return this._done(b); if (j.gone?.(S)) { this.job = null; this.acting = null; this.askT = 0; return b; }
     const p = this.pos, at = j.at || p, close = j.near ? j.near(S) : hyp(at.x - p.x, at.z - p.z) < (j.r ?? .45); if (!close && !this.acting) { this.go(b, at.x, at.z, { r: j.wide, near: .1, run: j.run !== false, mag: j.mag }); this.want = hyp(b.move.x, b.move.y) > .3; if (this.t - j.t0 > (j.limit || 26)) this._fail(); return b; }
     if (j.aim && !this.acting && !this.face(b, j.aim.x, j.aim.z)) return b; return this._act(b, j, dt);
@@ -83,7 +86,7 @@ export function register(name, d) { D.set(name, { order: 0, ...d }); }
 /** 从现在这个场景跑到收工。整段同步跑完，不渲染 */
 export function run(o = {}) {
   o = { skill: 'good', leave: 'auto', seed: 1, max: 240, hz: 30, ...o }; const G = V(), S = G.cur, body = new Body(S, o), errors = [], keep = [G.finishHeist, G.finishEscape]; let ended = false, i = 0; G.finishHeist = G.finishEscape = () => { ended = true; };
-  const mine = [...D].filter(([n, d]) => (n === '_home' || !o.only || o.only.includes(n)) && d.when(S)).map(([name, d]) => ({ ...d, name, mem: {} })).sort((a, b) => b.order - a.order), dt = 1 / o.hz; globalThis.__body = body;
+  const mine = [...D].filter(([n, d]) => (n === '_home' || !o.only || o.only.includes(n)) && d.when(S)).map(([name, d]) => ({ ...d, name, mem: {} })).sort((a, b) => b.order - a.order), dt = 1 / o.hz; if (mine.some((d) => d.home)) mine.splice(mine.findIndex((d) => d.name === '_home'), 1); globalThis.__body = body;
   try { for (; i < o.max * o.hz && !ended; i++) { G.input.bot = body.step(dt, mine); G.step(dt); if (S.phase === 'done' || o.each?.(S, i / o.hz) === true || o.until?.(S)) break; const p = S.player?.pos; if (p && !(isFinite(p.x) && isFinite(p.z))) throw new Error('玩家坐标不是数'); } } catch (e) { errors.push((e.stack || e.message).slice(0, 600)); }
   G.input.bot = null; [G.finishHeist, G.finishEscape] = keep; const r = S.run || {}, cargo = r.cargo || [];
   return { ended: ended || S.phase === 'done', busted: !!r.busted, cargo: cargo.length, value: cargo.reduce((a, c) => a + (c.value || 0), 0), secs: +(i / o.hz).toFixed(1), tasks: body.tasks, failed: body.failed, stuck: body.stuck, errors, drivers: mine.map((d) => d.name) };

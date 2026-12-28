@@ -124,7 +124,7 @@ export class BreakIn {
     if (this._once('cut', t >= T.cut)) { this.e.say.hidden = this.e.burst.hidden = true; S.scene.background.lerpColors(this.bg[1], this.bg[0], 0.55); }
     if (this._once('slap', t >= T.slap)) this._slap(); if (this._once('msg', t >= T.slap + (this.mode === 'short' ? 0.05 : 0.28))) { this.e.msg.hidden = false; this.mu = 0; this.e.burst.hidden = true; }
     if (this._once('back', t >= T.back)) { S.scene.background.copy(this.bg[0]); S.light.panic = 0.5; S.engine.pulse('flash', 0.18); }
-    const vd = S.level.vaultDoor; if (vd) { const a = clamp((t - T.back + 0.1) / 0.95, 0, 1); if (a > 0) { vd.set(smooth(a)); if (this._once('vault', a > 0.3)) S.light.burst(vd.cx, vd.z, -1, vd.w, 7.5, 0.8, S.dark ? '#8fb4ff' : '#ffdc9a', 2.2); } }
+    const vd = S.level.vaultDoor; if (vd) { const a = clamp((t - T.back + 0.1) / 0.95, 0, 1); if (a > 0) { vd.set(smooth(a)); if (vd.k > 0 && this._once('vault', a > 0.3)) S.light.burst(vd.cx, vd.z, -1, vd.w, 7.5, 0.8, S.dark ? '#8fb4ff' : '#ffdc9a', 2.2); } }
     if (this.mode === 'full') S.audio.loop('engine', q < 0 ? clamp(u * 1.1, 0, 0.85) : 0.3 * Math.max(0, 1 - q), { rate: q < 0 ? 0.8 + clamp(u, 0, 1) * 1.3 : 0.7 });
     S.light.torchK = t >= T.cut && t < T.back ? 0.25 : 1; this._shot(t); this._ui(rawDt, this.mode === 'short' ? T.end - 0.42 : T.end - 0.5); if (t >= T.end) this.finish(false);
   }

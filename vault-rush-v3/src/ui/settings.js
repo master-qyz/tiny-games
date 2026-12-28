@@ -115,12 +115,12 @@ export function openSettings(ctx) {
 }
 
 // ---------- 暂停 ----------
-/** 操作表：[按键名, 说明]。触屏没有的（推镜头）整行不出 */
+/** 操作表：[按键名, 说明]。触屏没有的（推镜头）、路上没有哪件道具用得上时的道具键，整行不出 */
 const KEYS = {
   heist: [['move', L('走路', 'Walk')], ['run', L('跑', 'Run')], ['action', L('拿、撬、切、上车', 'Grab, crack, cut, drive')], ['throw', L('按住蓄力抛，点一下放下', 'Hold to throw, tap to drop')], ['tool', L('用道具', 'Use your gadget')], ['look', L('看远处', 'Look ahead')]],
-  escape: [['move', L('转向、加速、刹车', 'Steer, speed up, brake')], ['nitro', L('氮气，擦着车过去会回充', 'Nitro. Close calls refill it')], ['action', L('撒钱，挡住身后的警车', 'Throw cash at the cars behind')], ['tool', L('漏油（车上装了才有）', 'Oil slick, if your van has one')], ['look', L('左右看，往回扳看车后', 'Look around, pull back to look behind')]],
+  escape: [['move', L('转向、加速、刹车', 'Steer, speed up, brake')], ['nitro', L('氮气，擦着车过去会回充', 'Nitro. Close calls refill it')], ['action', L('撒钱，挡住身后的警车', 'Throw cash at the cars behind')], ['tool', L('用道具', 'Use your gadget')], ['look', L('左右看，往回扳看车后', 'Look around, pull back to look behind')]],
 };
-const table = (ctx, scene) => h('dl.keys', KEYS[scene].filter(([k]) => keyText(k)).flatMap(([k, t]) => [h('dt', ctx.input.touch ? h('b', keyText(k)) : key(k, { mouse: true })), h('dd', t)]));
+const table = (ctx, scene) => h('dl.keys', KEYS[scene].filter(([k]) => keyText(k) && (k !== 'tool' || scene === 'heist' || ctx.game.cur?.mods?.has('tool'))).flatMap(([k, t]) => [h('dt', ctx.input.touch ? h('b', keyText(k)) : key(k, { mouse: true })), h('dd', t)]));
 /** 退出这一单的后果。同一副牌退过一次以上，留多少按结算同一条算 */
 function cost(ctx) {
   const run = ctx.game.cur?.run, d = ctx.state.d; if (run?.plan?.act) return L('这一幕从头来。', 'This act starts over.');

@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SFX, SFX_NAMES, renderSfx } from '../src/audio/sfx.js';
-import { LOOP_NAMES, renderLoop } from '../src/audio/loops.js';
+import { SFX, SFX_NAMES, BLOCKS, renderSfx } from '../src/audio/sfx.js';
+import { LOOP_NAMES, LOOP_BLOCKS, renderLoop } from '../src/audio/loops.js';
 import { TRACK_NAMES, compile, samplesOf } from '../src/audio/music.js';
 import { rawSample } from '../src/audio/synth.js';
 import { peakOf } from '../src/audio/dsp.js';
@@ -21,8 +21,9 @@ const healthy = (x, what) => {
 
 test('清单与 DESIGN.md 一致', () => {
   const sfx = [...doc.matchAll(/^- (?:UI|金库|撤离)：(.*)$/gm)].flatMap((m) => words(m[1])).sort();
-  assert.deepEqual([...SFX_NAMES].sort(), sfx);
-  assert.deepEqual([...LOOP_NAMES].sort(), words(doc.match(/^- 循环：(.*)$/m)[1]));
+  const own = (l, B) => { const set = new Set(Object.values(B).flat()); for (const n of set) assert.ok(l.includes(n), n + ' 没登记上'); return l.filter((n) => !set.has(n)).sort(); }; // 追逐、道具、老街……各块的声音归各块自己的文件管，文档只列公共的
+  assert.deepEqual(own(SFX_NAMES, BLOCKS), sfx);
+  assert.deepEqual(own(LOOP_NAMES, LOOP_BLOCKS), words(doc.match(/^- 循环：(.*)$/m)[1]));
   assert.deepEqual([...TRACK_NAMES].sort(), [...doc.match(/^曲目：(.*)$/m)[1].matchAll(/`(\w+)`/g)].map((m) => m[1]).sort());
 });
 test('音效健康', () => { for (const n of SFX_NAMES) for (let v = 0; v < SFX[n].n; v++) healthy(renderSfx(n, v, makeRng(v + 1)), n + v); });

@@ -122,7 +122,7 @@ export function samplesOf(name) {
 // ---------- 播放 ----------
 class Strip {
   constructor(ctx, m, P) {
-    this.on = m.on; this.v = m.v; this.target = -1; this.m = m;
+    this.on = m.on; this.v = m.v; this.lay = 1; this.target = -1; this.m = m;
     const g = (this.g = ctx.createGain()); g.gain.value = 0;
     this.nodes = [g];
     let tail = g; this.in = g;
@@ -147,7 +147,7 @@ class Strip {
     if (m.s) { const s = ctx.createGain(); s.gain.value = m.s; tail.connect(s).connect(P.send); this.nodes.push(s); }
     if (m.d) { const s = ctx.createGain(); s.gain.value = m.d; tail.connect(s).connect(P.echo()); this.nodes.push(s); }
   }
-  level(i) { if (!this.on) return this.v; const [a, b] = this.on; return this.v * smooth(clamp((i - a) / (b - a), 0, 1)); }
+  level(i) { const v = this.v * this.lay; if (!this.on) return v; const [a, b] = this.on; return v * smooth(clamp((i - a) / (b - a), 0, 1)); } // lay：这一轨所在的那一层开多大，见 Player.layers
   set(i, t, tc) {
     const v = this.level(i);
     if (Math.abs(v - this.target) < 0.004) return;
@@ -194,6 +194,8 @@ export class Player {
     this.i = i;
     this._applyI(t);
   }
+  /** 一层一层开关：曲谱的 layers = [['gtr'], ['bass', 'perc'], …]，lv 每层 0~1，少给的当 0 */
+  layers(lv, t = this.ctx.currentTime) { (this.T.layers || []).forEach((l, i) => { for (const k of l) if (this.strips[k]) this.strips[k].lay = clamp(lv[i] ?? 0, 0, 1); }); this._applyI(t, 0.8); }
   /** 把 until 之前的所有格子排进时间线；早于 now 的格子只推进不发声（主线程卡顿后不会一股脑补放） */
   tick(until, now) {
     while (this.next < until) {
@@ -261,6 +263,7 @@ export class Music {
     this.cur = new Player(this.ctx, name, this.dry, this.wet, t + (this.old.length ? 0.32 : 0.1), clamp(i, 0, 1));
     this.tick();
   }
+  layers(name, lv) { if (this.cur?.name === name) this.cur.layers(lv); }
   tick() {
     const now = this.ctx.currentTime;
     if (this.cur) { this.cur.muted = this.muted; this.cur.tick(now + AHEAD, now); }

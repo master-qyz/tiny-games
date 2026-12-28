@@ -27,7 +27,7 @@ const TEXT = 'textarea,input:not([type=range])';
 /** 调用处没给图标 id 时的老办法：按中文短词猜。新代码一律 setLabel(键, 字, 图标id)，英文在这里查不到 */
 const GLYPH = {
   开锁: 'pick', '撬！': 'pick', '切/砸': 'cutter', 上车: 'tab_van', 取宝: 'tab_trophy', 取画: 'fragile', 抱起: 'fragile', 取钩: 'winch', 挂钩: 'winch', 叠金: 'stack', 扛起: 'toss', 扫钞: 'bag',
-  推车: 'push', 松手: 'gloves', 架钻机: 'drill', '踹！': 'shoes', 抛: 'arm', 挣脱: 'power', 放下: 'down', 闪光: 'flash', 氮气: 'nitro', 撒钱: 'cash', 漏油: 'oil',
+  推车: 'push', 松手: 'gloves', 架钻机: 'drill', '踹！': 'shoes', 抛: 'arm', 挣脱: 'power', 放下: 'down', 闪光: 'flash', 氮气: 'nitro', 撒钱: 'cash',
 };
 const STILL = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const RING = '<svg viewBox="0 0 100 100"><circle class="tk" cx="50" cy="50" r="47"/><circle class="fl" cx="50" cy="50" r="47" pathLength="100"/></svg>';
@@ -223,7 +223,7 @@ export class Input {
     for (const n in this.tb) { const l = labels[n]; Array.isArray(l) ? this.setLabel(n, ...l) : this.setLabel(n, l); this.setRing(n, null); this.setMood(n, ''); }
     if (!layout) this.releaseAll();
   }
-  /** 触屏按钮上的字和图标 id。"漏油\n×3" 里换行后的部分显示成角标；英文最长 6 个字母，再长自动小一号 */
+  /** 触屏按钮上的字和图标 id。"闪光\n3" 里换行后的部分显示成角标；英文最长 6 个字母，再长自动小一号 */
   setLabel(n, text, ic) {
     const el = this.tb[n]; if (el._t === text && el._i === ic) return;
     el._t = text; el._i = ic; el.classList.toggle('off', !text); if (!text) { this.setRing(n, null); return; }

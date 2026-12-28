@@ -37,6 +37,6 @@
   {"zh":"起床灯","en":"Good-Morning Lamp"},
   {"zh":"停机灯","en":"Stop-the-Press Lamp"},
   {"zh":"吊车灯","en":"Crane Lamp"},
-  {"zh":"灯会","en":"Lantern Festival"},
+  {"zh":"灯会","en":"Lantern Festival","sign":"LANTERNS"},
   {"zh":"庙会","en":"Street Festival"}
 ]

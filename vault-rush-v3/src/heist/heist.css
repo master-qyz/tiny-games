@@ -44,7 +44,7 @@
 .pc .lr, .pc .lb { position: absolute; top: -10%; width: 15%; height: 26%; border-radius: 40% 40% 0 0; } .pc .lr { left: 41%; background: #ff4326; animation: hhLr .56s steps(1) infinite; } .pc .lb { left: 56%; background: #5a94ff; animation: hhLr .56s steps(1) -.28s infinite; } @keyframes hhLr { 0% { opacity: 1; box-shadow: 0 0 7px 3px currentColor; } 50% { opacity: .35; box-shadow: none; } } .pc .lr { color: rgba(255, 67, 38, .75); } .pc .lb { color: rgba(90, 148, 255, .8); }
 .fast .road .pc { animation-duration: .1s; } .fast .road .ln { background-color: #8a4a08; }
 /* 对讲机插话 */
-.hh-radio { position: absolute; left: 50%; top: 100%; margin-top: 8px; translate: -50% 0; display: flex; align-items: center; gap: 7px; padding: 4px 13px 5px 8px; border-radius: 15px; white-space: nowrap; font-size: var(--fs-1); line-height: 1.35; color: #eaf3ff; background: linear-gradient(rgba(38, 66, 112, .94), rgba(24, 42, 78, .95)); box-shadow: inset 0 1px 0 rgba(214, 232, 255, .28), 0 5px 12px rgba(24, 10, 6, .34); } .hh-radio[hidden] { display: none; }
+.hh-radio { position: absolute; left: 50%; top: 100%; margin-top: 8px; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; padding: 4px 13px 5px 8px; border-radius: 15px; white-space: nowrap; font-size: var(--fs-1); line-height: 1.35; color: #eaf3ff; background: linear-gradient(rgba(38, 66, 112, .94), rgba(24, 42, 78, .95)); box-shadow: inset 0 1px 0 rgba(214, 232, 255, .28), 0 5px 12px rgba(24, 10, 6, .34); } .hh-radio[hidden] { display: none; }
 .hh-radio > .ic { width: 19px; height: 19px; color: #ff6a48; --i2: #eaf3ff; } .hh-radio .wv { display: flex; align-items: center; gap: 2px; height: 12px; } .hh-radio .wv i { width: 2.500px; height: 100%; border-radius: 2px; background: #8fc0ff; transform: scaleY(.3); animation: hhWv .32s ease-in-out infinite alternate; } .hh-radio .wv i:nth-child(2) { animation-delay: -.14s; } .hh-radio .wv i:nth-child(3) { animation-delay: -.24s; } @keyframes hhWv { to { transform: scaleY(1); } }
 /* 破门演出：上下黑边、拟声字、喊话、警报通知。位置由 breakin.js 每帧给 */
 .hh.show > * { opacity: 0 !important; visibility: hidden; } .touch { transition: opacity .25s; } body:has(.hh.show) .touch { opacity: 0; } .hh > .hh-clock, .hh > .hh-right, .hh > .hh-left, .hh > .hh-job, .hh > .hh-stat { transition: opacity .3s; }
@@ -81,7 +81,7 @@
 .hh-total { display: block; font-size: 46px; line-height: .98; color: #ffd257; text-shadow: .035em .05em 0 #a5280e, 0 0 14px rgba(24, 10, 6, .5); transform-origin: 100% 50%; white-space: nowrap; }
 
 /* 底部：还能拿多少。上一行是手里这趟，下一行是车厢；手里的货在车厢条上先画成虚的一段 */
-.hh-stat { --hc: #93d98a; position: absolute; left: 50%; bottom: calc(14px + var(--sb)); translate: -50% 0; width: min(352px, 74vw); padding: 7px 14px 9px 11px; border-radius: 12px; background: linear-gradient(rgba(58, 36, 28, .78), rgba(32, 17, 13, .84)); box-shadow: inset 0 0 0 1px var(--lac-hl), var(--sh-hud); }
+.hh-stat { --hc: #93d98a; position: absolute; left: 50%; bottom: calc(14px + var(--sb)); transform: translateX(-50%); width: min(352px, 74vw); padding: 7px 14px 9px 11px; border-radius: 12px; background: linear-gradient(rgba(58, 36, 28, .78), rgba(32, 17, 13, .84)); box-shadow: inset 0 0 0 1px var(--lac-hl), var(--sh-hud); }
 .hh-stat .ic { flex: none; } .hh-stat .trk { position: relative; flex: 1; height: 13px; border-radius: 4px; background: rgba(255, 240, 212, .17); overflow: hidden; } .hh-stat .trk i { position: absolute; inset: 0; transform-origin: 0 0; transform: scaleX(0); }
 .hh-hold { display: flex; align-items: center; gap: 9px; min-height: 31px; font-size: var(--fs-2); white-space: nowrap; } .hh-hold > .ic { width: 25px; height: 25px; color: var(--hc); --i2: #3a251d; } .hh-hold b { font-size: 21px; line-height: 1; min-width: 42px; } .hh-hold em { font-size: 21px; line-height: 1; min-width: 52px; text-align: right; color: var(--hc); } .hh-hold em:empty { display: none; } .hh-hold .f { background: linear-gradient(rgba(255, 255, 255, .28), transparent 60%), var(--hc); }
 .hh-hold .hpp, .hh-hold .pow { -webkit-mask: linear-gradient(90deg, #000 calc(100% - 2px), transparent 0) 0 0 / calc(100% / var(--n, 14)) 100%; mask: linear-gradient(90deg, #000 calc(100% - 2px), transparent 0) 0 0 / calc(100% / var(--n, 14)) 100%; }
@@ -157,7 +157,7 @@
   .hh-stat { width: 280px; padding: 5px 11px 8px 9px; } .hh-hold, .hh-load { gap: 7px; } .hh-hold b { font-size: 19px; min-width: 38px; } .hh-hold em { font-size: 19px; min-width: 44px; } .hh-load b { min-width: 48px; }
   .hh-tut, .hh-card { top: auto; bottom: calc(96px + var(--sb)); left: 10px; right: 10px; width: auto; } .hh-tut .tx, .hh-card .tx { padding: 6px 11px 8px 11px; } .hh-tut .tx b, .hh-card .tx b { font-size: 16px; } .hh-tut .tx > span, .hh-card .tx > span { font-size: var(--fs-1); line-height: 1.34; } .hh-tut .dots { margin-top: 5px; } .hh-card .tx small { display: inline; margin-right: 6px; } .hh-card .tx b { display: inline; } .hh-card .no { width: 54px; } .hh-card .no .ic { width: 32px; height: 32px; }
   .hh:has(.hh-card:not([hidden])) .hh-tut { visibility: hidden; }
-  .hh.tch .hh-stat { left: calc(10px + var(--sl)); translate: none; bottom: calc(180px + var(--sb)); width: min(268px, calc(100vw - 122px)); } .hh.tch .hh-tut, .hh.tch .hh-card { bottom: calc(260px + var(--sb)); }
+  .hh.tch .hh-stat { left: calc(10px + var(--sl)); transform: none; bottom: calc(180px + var(--sb)); width: min(268px, calc(100vw - 122px)); } .hh.tch .hh-tut, .hh.tch .hh-card { bottom: calc(260px + var(--sb)); }
   .hh.lk .hh-stat, .hh.lk .hh-tut, .hh.lk .hh-card { opacity: 0; }
   #ui:has(.hh) .toasts { bottom: calc(98px + var(--sb)); } #ui:has(.hh.tch) .toasts { bottom: calc(262px + var(--sb)); }
   #ui:has(.hh-tut:not([hidden]), .hh-card:not([hidden])) .toasts { bottom: calc(176px + var(--sb)); } #ui:has(.hh.tch .hh-tut:not([hidden]), .hh.tch .hh-card:not([hidden])) .toasts { bottom: calc(342px + var(--sb)); }
@@ -167,7 +167,7 @@
 
 /* 矮横屏（手机横放）：中间一条留给角色，信息靠两侧，横幅压成一行，提示条放左侧 */
 @media (max-height: 480px) {
-  .road { height: 16px; margin-top: 3px; --cw: 27px; --bw: 17px; } .hh-radio { margin-top: 5px; padding: 2px 11px 3px 7px; translate: calc(-50% + 26px) 0; } .hh-keys { display: none; } .hh-scrim { height: calc(92px + var(--st)); }
+  .road { height: 16px; margin-top: 3px; --cw: 27px; --bw: 17px; } .hh-radio { margin-top: 5px; padding: 2px 11px 3px 7px; transform: translateX(calc(-50% + 26px)); } .hh-keys { display: none; } .hh-scrim { height: calc(92px + var(--st)); }
   .hh-clock { --fh: 38px; --fh0: 38px; --fw: 26px; top: calc(5px + var(--st)); } .hh-clock small { letter-spacing: .06em; margin: 0 -.06em 2px 0; } .fcs .co { width: 10px; background-image: radial-gradient(circle, #fff3d6 2.600px, transparent 3.200px); } .fuse { margin-top: 4px; height: 3px; }
   .hh-left { left: calc(12px + var(--sl)); top: calc(9px + var(--st)); gap: 11px; } .hh-stars .ic { width: 17px; height: 17px; }
   .hh-job { left: calc(12px + var(--sl)); top: calc(35px + var(--st)); font-size: var(--fs-1); }
@@ -178,7 +178,7 @@
   .hh-tut, .hh-card { left: calc(12px + var(--sl)); right: auto; top: calc(62px + var(--st)); width: 284px; } .hh-tut .tx, .hh-card .tx { padding: 5px 10px 7px 11px; } .hh-tut .tx b, .hh-card .tx b { font-size: 15px; } .hh-tut .tx > span, .hh-card .tx > span { font-size: var(--fs-1); line-height: 1.32; } .hh-tut .no { width: 44px; } .hh-tut .no b { font-size: 26px; } .hh-tut .dots { margin-top: 4px; } .hh-card .tx small, .hh-card .tx b { display: inline; margin-right: 5px; } .hh-card .no { width: 50px; } .hh-card .no .ic { width: 30px; height: 30px; }
   .hh:has(.hh-card:not([hidden])) .hh-tut { visibility: hidden; }
   .hh-stat { width: 300px; bottom: calc(6px + var(--sb)); padding: 4px 12px 7px 9px; } .hh-hold { min-height: 28px; } .hh-load { margin-top: 3px; } .hh-hold b, .hh-hold em { font-size: 19px; }
-  .hh.tch .hh-stat { left: calc(178px + var(--sl)); right: calc(214px + var(--sr)); translate: none; width: auto; max-width: 320px; margin: 0 auto; }
+  .hh.tch .hh-stat { left: calc(178px + var(--sl)); right: calc(214px + var(--sr)); transform: none; width: auto; max-width: 320px; margin: 0 auto; }
   .hh.lk .hh-stat, .hh.lk .hh-tut, .hh.lk .hh-card { opacity: 0; }
   #ui:has(.hh) .toasts { left: calc(12px + var(--sl)); transform: none; bottom: auto; top: calc(62px + var(--st)); width: auto; max-width: 290px; justify-items: start; gap: 5px; } #ui:has(.hh) .toast { font-size: var(--fs-2); } #ui:has(.hh) .toast > span { padding: 5px 12px 6px 10px; }
   #ui:has(.hh-tut:not([hidden]), .hh-card:not([hidden])) .toasts { top: calc(154px + var(--st)); }
@@ -207,7 +207,7 @@
 @media (pointer: coarse) and (min-width: 1000px) and (min-height: 700px), (min-width: 1600px) and (min-height: 860px) { #ui:has(.hh) .banner { top: calc(164px + var(--st)); } #ui:has(.hh-tut:not([hidden])) .banner { left: calc(402px + var(--sl)); } #ui:has(.hh-card:not([hidden])) .banner { right: calc(378px + var(--sr)); } #ui:has(.hh-tut:not([hidden])):has(.hh-card:not([hidden])) .banner { left: 0; right: 0; top: calc(262px + var(--st)); } }
 /* 平板竖屏：钟、卡片、赃款都挤在上沿。卡片让到引信以下，贪婪金印挪到赃款下面 */
 @media (max-aspect-ratio: 1/1) and (min-width: 761px) and (min-height: 700px) {
-  .hh-radio { translate: -8% 0; } .hh-tut, .hh-card { top: calc(130px + var(--st)); } .hh-tut { width: min(380px, 50vw - 24px); } .hh-card { width: min(356px, 50vw - 24px); } #ui:has(.hh) .banner { top: calc(300px + var(--st)); }
+  .hh-radio { transform: translateX(-8%); } .hh-tut, .hh-card { top: calc(130px + var(--st)); } .hh-tut { width: min(380px, 50vw - 24px); } .hh-card { width: min(356px, 50vw - 24px); } #ui:has(.hh) .banner { top: calc(300px + var(--st)); }
   .hh-total { font-size: 44px; } .hh-greed { margin-left: 0; left: auto; right: calc(76px + var(--sr)); top: calc(72px + var(--st)); width: 55px; height: 55px; } .hh-greed b { font-size: 25px; }
 }
 @media (prefers-reduced-motion: reduce) { .hh *, .hh *::before, .hh *::after { animation: none !important; } .hh-vig[data-m=alarm]::before, .hh-vig[data-m=alarm]::after { opacity: .5; } }

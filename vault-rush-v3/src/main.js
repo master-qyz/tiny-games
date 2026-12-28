@@ -7,7 +7,8 @@ import { haptics } from './core/haptics.js';
 import { State } from './game/state.js';
 import { createRun } from './game/run.js';
 import { isEmpty } from './game/settle.js';
-import { firstCard, actDone } from './game/story.js';
+import { actDone } from './game/story.js';
+import { GATES } from './data/finale.js';
 import { blank } from './game/night.js';
 import { LOOT } from './data/loot.js';
 import { ITEMS, CREW } from './data/kit.js';
@@ -111,24 +112,24 @@ class Game {
   home(run) { const sum = this.state.settle(run); return this.go('street', { mode: 'home', sum, run }); }
   /** 零号金库三幕共用，不结算：记下这一幕、清掉“出门了”，再问要不要接着来 */
   async finale(run, ok) {
-    const { act } = run.plan; this.state.pull(); actDone(this.state.d, act, ok); this.state.close(run); // 先并别的标签页存的，不然 close 里一并就把这一幕冲掉了
+    const { act } = run.plan; this.state.pull(); const help = GATES[actDone(this.state.d, act, ok, run.stuck)]; this.state.close(run); // 先并别的标签页存的，不然 close 里一并就把这一幕冲掉了。help：下回来帮忙的那位守的是哪一关
     if (ok && act === 3) return this.go('street', { show: 'homecoming' });
-    const go = !run.quit && await this.ask({ title: ok ? L('过了一关', 'One down') : L('这一幕没成', 'Not this time'), text: ok ? L('歇口气再走，还是一口气接着来？过了的不用重来。', "Catch your breath, or keep going? You won't have to redo this part.") : L('街坊们都还在。这一幕从头来？', "Everyone's still here. Start this part over?"), yes: ok ? L('接着来', 'Keep going') : L('再来', 'Again'), no: L('先回去', 'Head back') });
+    const go = !run.quit && await this.ask({ title: ok ? L('过了一关', 'One down') : L('这一幕没成', 'Not this time'), text: ok ? L('歇口气再走，还是一口气接着来？过了的不用重来。', "Catch your breath, or keep going? You won't have to redo this part.") : help ? L(`下回有人帮忙：${help.tip.friend[0]}。这一幕从头来？`, `You'll have help next time: ${help.tip.friend[1]}. Start this part over?`) : L('街坊们都还在。这一幕从头来？', "Everyone's still here. Start this part over?"), yes: ok ? L('接着来', 'Keep going') : L('再来', 'Again'), no: L('先回去', 'Head back') });
     return go ? this.startRun(blank({ place: 'zero', kind: 'zero', seed: (run.seed + 1) % 2 ** 28 })) : this.go('street', { mode: 'home' });
   }
   /** 战书打完：不结算、不算单数，只清掉“出门了” */
   warDone(run) { this.state.close(run); return this.go('street', { mode: 'home', run }); }
   /** 暂停页“退出这一单”：场景当场收尾，再走 finishHeist / finishEscape */
   abandon() { this.cur?.quit?.(); }
-  /** 只取代码、不建场景：老街一翻开今晚的卡就先取银行那一份 */
-  prefetch(name) { return LOAD[name]().catch(() => {}); }
+  /** 只取代码、不建场景：老街一翻开今晚的卡就先取银行那一份。place：顺手先合成那个地方要用的声音 */
+  prefetch(name, place) { if (place) this.audio.warmPlace?.(place); return LOAD[name]().catch(() => {}); }
   /** 问一句，默认停在“好”上；关掉等于“不” */
   ask({ title, text, yes, no }) { return new Promise((res) => { let r = false; this.ui.modal({ title, body: h('p', text), cls: 'settings', buttons: [{ text: yes, act: () => { r = true; } }, { text: no, kind: 'ghost' }], onclose: () => res(r) }); }); }
 
-  /** 切场景：street | heist | escape */
+  /** 切场景：street | heist | escape。params.wipe 黑幕合上要几秒 */
   async go(name, params = {}) {
     if (this.switching) return;
-    this.switching = true; this._busy();
+    this.switching = true; this._busy(); const at = name === 'heist' ? params.run?.place.id : name === 'street' ? name : null; if (at) this.audio.warmPlace?.(at); // 那边要用的声音先合成，备好过的不会重来
     try {
       const Cls = await LOAD[name]();
       await this.ui.wipe(async () => {
@@ -145,7 +146,7 @@ class Game {
         if (Q.has('norender')) return;
         await this.engine.warm(this.cur.scene, this.cur.camera, this.cur.views?.()); this.warming = false;
         this.engine.render(this.cur.scene, this.cur.camera, 0.016);
-      });
+      }, params.wipe);
     } finally { this.switching = this.warming = false; this._busy(); }
     if (document.hidden || this._away) this.pause(true); // 转场期间玩家切走了
   }
@@ -198,6 +199,7 @@ class Game {
   }
   frame(t) {
     requestAnimationFrame((x) => this.frame(x));
+    if (prefs.cap) { const gap = 1000 / prefs.cap; if (t < (this.due || 0) - 2) return; this.due = Math.max((this.due || t) + gap, t - gap); } // 设置里的帧率上限：没到点就跳过这一帧
     const real = (t - this.last) / 1000;
     this.last = t;
     if (this.frozen) return;

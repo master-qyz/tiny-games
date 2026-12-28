@@ -1,0 +1,5 @@
+/* 招牌圆章：底色是那一派的颜色，外圈倒数；趁乱时屏幕四边一圈橙色烟尘 */
+.hh-chip.sg { position: relative; background: var(--sg, #2a1d1a); min-width: 30px; justify-content: center; } .hh-chip.sg b:empty { display: none; }
+.hh-chip.sg::after { content: ''; position: absolute; inset: -3px; border-radius: 18px; opacity: 0; padding: 3px; background: conic-gradient(#ffd23f calc(var(--k, 0) * 360deg), rgba(0, 0, 0, .35) 0); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.hh-chip.sg.hot::after { opacity: 1; }
+.sg-dust { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(ellipse at center, transparent 58%, rgba(233, 112, 40, .28) 82%, rgba(170, 66, 20, .55) 100%); }

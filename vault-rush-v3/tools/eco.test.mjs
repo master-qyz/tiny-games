@@ -28,8 +28,9 @@ test('37 级底子、62 次购买、总价 4,525,500、街上 40 处', () => {
   assert.equal(g.length, 37); assert.deepEqual([g.length, s.length, p.length], [37, 15, 10]); assert.deepEqual([sum(g), sum(s), sum(p)], [2079000, 1421500, 1025000]); assert.equal(sum([...g, ...s, ...p]), 4525500); assert.equal(SITES, 40);
   for (const id of GEAR_IDS) { const G = GEAR[id]; assert.equal(G.ch.length, G.max); assert.equal(G.look.length, G.max); for (const k in G.eff) assert.equal(G.eff[k].length, G.max + 1, `${id}.${k}`); }
 });
-test('倍率表：前四家和设计稿一致，老银行跟着涨、永远值新银行的八成', () => {
-  const T = { corner: [1.03, .82, 1.13, 1.45, 2.05, 3.11], savings: [0, .65, .8, .88, 1.31, 1.76], jewel: [0, 0, .89, 1.02, 1.33, 1.97], central: [0, 0, 0, .97, 1.13, 1.29] };
+test('倍率表：六家照新图的收获重算，老银行跟着涨、永远值新银行的八成', () => {
+  // 照新图重算过（tools/sim/haul.mjs --write）。信用社第 1 章从 1.03 到 0.97、珠宝第 4 章从 1.02 到 0.88，别的和设计稿差不到一成四
+  const T = { corner: [.97, .88, 1.18, 1.61, 2.31, 3.44], savings: [0, .68, .79, .88, 1.3, 1.64], jewel: [0, 0, .89, .88, 1.24, 1.75], central: [0, 0, 0, 1, 1.2, 1.19], museum: [0, 0, 0, 0, .76, .83], reserve: [0, 0, 0, 0, 0, .9] };
   for (const id in T) T[id].forEach((v, i) => v && near(mult(id, 1, i + 1), v));
   near(par('museum', 1, 5) / par('corner', 1, 5), 1.25); assert.equal(par('corner', 1, 1), 18000); assert.equal(par('corner', 1, 8), Math.round(180000 * .8)); assert.equal(par('zero', 1, 7), 0); assert.equal(mult('zero', 1, 7), 0);
   for (const p of banks()) for (let ch = p.chapter; ch <= 8; ch++) { const m = mult(p, 1, ch); assert.ok(m > .3 && m < 4, `${p.id} 第 ${ch} 章倍率 ${m}`); near(mult(p, 3, ch) / m, scale(3), .01); assert.ok(par(p, 2, ch) > par(p, 1, ch)); }

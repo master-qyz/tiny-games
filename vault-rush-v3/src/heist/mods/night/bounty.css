@@ -1,0 +1,3 @@
+/* 委托那枚圆章：黄了变灰，做成了变绿；四十秒的进度条贴在底边 */
+.hh-chip.jb { position: relative; overflow: hidden; } .hh-chip.jb.off { filter: grayscale(1); opacity: .6; } .hh-chip.jb.good { box-shadow: inset 0 0 0 2px #7fd08a, var(--sh-hud); }
+.jb-bar { position: absolute; left: 6px; right: 6px; bottom: 2px; height: 3px; border-radius: 2px; background: #ffd23f; transform-origin: left; } .jb-bar.hot { background: #ff5a2a; } .jb-bar[hidden] { display: none; }

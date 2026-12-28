@@ -3,8 +3,12 @@ import { makeRng } from '../core/util.js';
 import { buf, SR, line, hump, perc, ring, hiss, tone, filt, drive, dc, level, loopify, SVF } from './dsp.js';
 import { alarmBell } from './sfx.js';
 import { toBuffer } from './synth.js';
-import { TRIAL } from '../trial/flag.js';
-import { trialLoops } from '../trial/stageSound.js';
+import { loops as chaseLoops } from '../heist/chase/stageSound.js';
+import { loops as kitLoops } from './sfxKit.js';
+import { loops as streetLoops } from './sfxStreet.js';
+import { loops as specialLoops } from './sfxSpecial.js';
+import { loops as storyLoops } from './sfxStory.js';
+import { loops as relicLoops } from './sfxRelic.js';
 
 const TAU = Math.PI * 2;
 /** 平稳噪声段（多铺 x 秒用于首尾交叉） */
@@ -99,7 +103,9 @@ export const LOOPS = {
   // 玻璃刀：细而轻的吱吱转圈
   cutting: { lv: -31, gen: (r) => { const o = bed(1.2, r, [{ f: 2650, q: 5, g: 0.8, rough: 0.5 }, { f: 1320, q: 6, g: 0.5, rough: 0.5 }, { f: 700, q: 0.8, g: 0.18, rough: 0.7 }]); return am(loopify(o, 0.25), 5, 0.6, 1.5); } },
 };
-if (TRIAL) Object.assign(LOOPS, trialLoops(cfilt, wrap));
+/** 后来各块自己的循环声：块名 → 名字，同 sfx.js 的 BLOCKS */
+export const LOOP_BLOCKS = {};
+for (const [id, f] of Object.entries({ chase: chaseLoops, street: streetLoops, kit: kitLoops, story: storyLoops, relic: relicLoops, special: specialLoops })) { const o = f({ bed, am, wrap, cfilt }); LOOP_BLOCKS[id] = Object.keys(o); for (const n in o) { if (LOOPS[n]) throw new Error('循环声 ' + n + ' 登记了两次'); LOOPS[n] = o[n]; } }
 export const LOOP_NAMES = Object.keys(LOOPS);
 
 const cache = new Map();

@@ -1,0 +1,93 @@
+// 口袋道具里摆在场景里的那些：蹦床、铁锤、车顶喇叭、车顶记分牌、炸药、墙上的裂缝和炸开的洞、塔底托盘、捆货绳。
+// 全是一张网格（顶点色），进得了全场合批；会动的部分单独一张，挂在 userData 上。正面朝 +Z，单位米。
+import * as THREE from 'three';
+import { box, cyl, ring, sphere, torus, tube, taper, extrude, lathe, cachedMesh, detail } from './kit.js';
+import { toyTier } from './toyShader.js';
+
+const PI = Math.PI, INK = '#2a1d1a', CREAM = '#fff3d8', RED = '#ef4a2a', GOLD = '#ffc23a', TEAL = '#1f6f6b', STEEL = '#9db0b4', DARK = '#46565a', WOOD = '#a9683c', WOOD2 = '#8a4e2c', ORANGE = '#f2812a';
+const lod = () => (toyTier.hi ? 2 : toyTier.lod < 0.6 ? 0 : 1);
+const part = (key, build, o) => cachedMesh('kw_' + key + lod(), (k) => { const { e, lite } = detail, l = lod(); detail.e = [0.012, 0.006, 0.002][l]; detail.lite = l < 2 ? 1 : 0; try { build(k); } finally { detail.e = e; detail.lite = lite; } }, o);
+const group = (...m) => { const g = new THREE.Group(); g.add(...m); return g; };
+
+/** 蹦床 直径 1.9、高 0.36。userData.cloth 是那块布，压下去 = scale.y 0.2~1.6 */
+export function trampoline() {
+  const R = 0.95, H = 0.32;
+  const frame = part('tramp', (k) => {
+    k.add(torus(R - 0.06, 0.055, 8, 28), RED, 'paint', { y: H, rx: PI / 2 });
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2 + 0.26; k.add(cyl(0.032, 0.032, H, 8), STEEL, 'metal', { x: Math.cos(a) * (R - 0.06), y: H / 2, z: Math.sin(a) * (R - 0.06) }); k.add(cyl(0.055, 0.06, 0.03, 10), INK, 'rubber', { x: Math.cos(a) * (R - 0.06), y: 0.015, z: Math.sin(a) * (R - 0.06) }); }
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * PI * 2; k.add(box(0.12, 0.014, 0.02, 0), CREAM, 'satin', { x: Math.cos(a) * (R - 0.15), y: H - 0.005, z: Math.sin(a) * (R - 0.15), ry: -a, ao: 0 }); }
+  });
+  const cloth = part('trampcloth', (k) => { // 中间略凹，两圈色环
+    k.add(lathe([[0, -0.05], [0.42, -0.04], [0.8, 0], [0.8, 0.012], [0.42, -0.026], [0, -0.036]], 24, 0.004), '#2b7bb9', 'fabric', { ao: 0.2 });
+    k.add(ring(0.62, 0.52, 0.006, 24, 0.001), CREAM, 'fabric', { y: -0.006, ao: 0 }); k.add(cyl(0.16, 0.16, 0.006, 16, 0.001), GOLD, 'fabric', { y: -0.028, ao: 0 });
+  });
+  cloth.position.y = H; const g = group(frame, cloth); g.userData.cloth = cloth; return g;
+}
+
+/** 铁锤 长 0.92。原点在握把末端，锤头在 +Y 那头、横着朝 ±X。userData.head = 锤头中心的高 */
+export function hammerProp() {
+  const m = part('hammer', (k) => {
+    k.add(cyl(0.024, 0.03, 0.8, 10), WOOD, 'wood', { y: 0.4 }); k.add(cyl(0.034, 0.034, 0.22, 10), RED, 'rubber', { y: 0.12 }); for (let i = 0; i < 4; i++) k.add(ring(0.038, 0.03, 0.014, 10, 0.003), INK, 'rubber', { y: 0.05 + i * 0.05, ao: 0 });
+    k.add(box(0.2, 0.17, 0.17, 0.02), DARK, 'metal', { y: 0.83 }); k.both((q, s) => { q.add(cyl(0.085, 0.072, 0.075, 12, 0.012), STEEL, 'metal', { x: 0.135 * s, y: 0.83, rz: (PI / 2) * -s }); }); k.add(box(0.06, 0.02, 0.06, 0.004), GOLD, 'brass', { y: 0.92 });
+  });
+  const g = group(m); g.userData.head = 0.83; return g;
+}
+
+/** 车顶喇叭 0.42×0.36×0.55，底在 y = 0，喇叭口朝 +Z。userData.horn 会抖 */
+export function roofHorn() {
+  const base = part('hornbase', (k) => { k.add(box(0.3, 0.04, 0.3, 0.01), INK, 'satin', { y: 0.02 }); k.add(cyl(0.03, 0.04, 0.12, 8), STEEL, 'metal', { y: 0.09 }); });
+  const horn = part('horn', (k) => {
+    k.add(lathe([[0.045, -0.24], [0.055, -0.1], [0.085, 0.05], [0.19, 0.24], [0.21, 0.24], [0.2, 0.27], [0.07, 0.06], [0.03, -0.1], [0.02, -0.24]], 18, 0.004), ORANGE, 'paint', { rx: PI / 2, y: 0.01 });
+    k.add(cyl(0.075, 0.085, 0.13, 12), INK, 'satin', { rx: PI / 2, z: -0.28 }); k.add(cyl(0.05, 0.05, 0.02, 10), GOLD, 'glow', { rx: PI / 2, z: 0.04, ao: 0 }); k.add(torus(0.205, 0.014, 6, 20), CREAM, 'paint', { z: 0.255 });
+  });
+  horn.position.y = 0.2; const g = group(base, horn); g.userData.horn = horn; return g;
+}
+
+/** 七段数字，一张薄片。n = 0~9 */
+const SEG = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f], AT = [[0, 0.15, 0], [0.085, 0.075, 1], [0.085, -0.075, 1], [0, -0.15, 0], [-0.085, -0.075, 1], [-0.085, 0.075, 1], [0, 0, 0]];
+export const scoreDigit = (n) => part('digit' + n, (k) => { k.add(box(0.3, 0.44, 0.03, 0.01), INK, 'satin'); AT.forEach(([x, y, v], i) => { if ((SEG[n] >> i) & 1) k.add(box(v ? 0.045 : 0.15, v ? 0.12 : 0.045, 0.014, 0), GOLD, 'lit', { x, y, z: 0.02, ao: 0 }); }); }).geometry;
+/** 车顶记分牌 1.2×0.62×0.12，底在 y = 0，字朝 +Z。userData.cards = [十位, 个位]：set(n) 换数字，翻牌 = 转 rotation.x */
+export function scoreboard() {
+  const body = part('score', (k) => {
+    k.add(box(1.2, 0.56, 0.08, 0.02), TEAL, 'paint', { y: 0.34 }); k.add(box(1.24, 0.06, 0.12, 0.014), GOLD, 'brass', { y: 0.63 }); k.add(box(1.24, 0.05, 0.12, 0.014), GOLD, 'brass', { y: 0.075 }); k.both((q, s) => q.add(box(0.05, 0.1, 0.1, 0.01), INK, 'satin', { x: 0.45 * s, y: 0.03 }));
+    k.at({ x: -0.4, y: 0.35, z: 0.045 }, (q) => { q.add(torus(0.1, 0.014, 6, 16), RED, 'paint'); q.add(sphere(0.05, 10, 8), ORANGE, 'rubber', { y: 0.02, z: 0.03, sz: 0.6 }); for (const x of [-0.06, 0, 0.06]) q.add(box(0.008, 0.13, 0.008, 0), CREAM, 'fabric', { x: x * 0.8, y: -0.09, rz: x * 2, ao: 0 }); });
+  });
+  const cards = [0, 1].map((i) => { const m = new THREE.Mesh(scoreDigit(0), body.material); m.castShadow = false; m.receiveShadow = true; m.position.set(0.04 + i * 0.34, 0.35, 0.05); return m; });
+  const g = group(body, ...cards); g.userData.cards = cards; g.userData.set = (n) => { n = Math.min(99, n | 0); cards[0].geometry = scoreDigit((n / 10) | 0); cards[1].geometry = scoreDigit(n % 10); }; return g;
+}
+
+/** 炸药 0.3×0.34×0.2，底在 y = 0。userData.lamp 一闪一闪的小灯，userData.fuse 引信头的位置 */
+export function dynamite() {
+  const m = part('dyna', (k) => {
+    for (const x of [-0.095, 0, 0.095]) { k.add(cyl(0.046, 0.046, 0.28, 10), RED, 'paint', { x, y: 0.15, z: x ? 0 : 0.03 }); k.add(cyl(0.047, 0.047, 0.012, 10), CREAM, 'matte', { x, y: 0.292, z: x ? 0 : 0.03 }); }
+    k.add(box(0.31, 0.035, 0.14, 0.01), INK, 'rubber', { y: 0.09, z: 0.008 }); k.add(box(0.31, 0.035, 0.14, 0.01), INK, 'rubber', { y: 0.21, z: 0.008 }); k.add(box(0.13, 0.12, 0.04, 0.01), CREAM, 'satin', { y: 0.15, z: 0.09 }); k.add(tube([[0, 0.29, 0.03], [0.02, 0.34, 0.02], [0.08, 0.35, 0]], 0.008, 6, 5), INK, 'fabric');
+  });
+  const lamp = part('dynalamp', (k) => k.add(sphere(0.024, 8, 6), '#ff5a2a', 'glow')); lamp.position.set(0, 0.17, 0.118); lamp.castShadow = false;
+  const g = group(m, lamp); g.userData.lamp = lamp; g.userData.fuse = [0.08, 0.35, 0]; return g;
+}
+
+/** 折线裂纹：一条主缝往两边分叉，薄薄贴在墙上 */
+const CRACK = [[[-0.05, -0.5], [0.08, -0.28], [-0.07, -0.05], [0.1, 0.2], [0, 0.5]], [[-0.07, -0.05], [-0.35, 0.08], [-0.5, 0.3], [-0.76, 0.34]], [[0.08, -0.28], [0.36, -0.2], [0.5, -0.34], [0.78, -0.3]], [[0.1, 0.2], [0.34, 0.26], [0.46, 0.44]], [[-0.35, 0.08], [-0.48, -0.12], [-0.6, -0.2]]];
+function cracks(k, w, col, surf, z) { for (const L of CRACK) for (let i = 1; i < L.length; i++) { const [x0, y0] = L[i - 1], [x1, y1] = L[i], l = Math.hypot(x1 - x0, y1 - y0), t = w * (1 - (i - 1) / L.length); k.add(box(l + t * 0.6, t, 0.012, 0), col, surf, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z, rz: Math.atan2(y1 - y0, x1 - x0), ao: 0 }); } }
+/** 带着炸药时裂缝上亮起的暖光 1.6×1.0，中心在原点，贴着墙面朝 +Z（裂缝本身是 heist/draft.js 的 crack） */
+export const crackGlow = () => part('crackglow', (k) => cracks(k, 0.1, '#ffb24a', 'warm', 0.003), { cast: false });
+/** 炸开的洞的边：宽 2、墙厚 0.3，盖住两边的断口，中间是空的；原点在地面、墙的正中，顺着 X 开 */
+export function holeRim({ h = 1.3, t = 0.34 } = {}) {
+  return part('hole' + h.toFixed(2) + t.toFixed(2), (k) => k.both((q, s) => {
+    for (let i = 0; i < 6; i++) { const y = (i + 0.5) * (h / 6), w = 0.16 + ((i * 7) % 5) * 0.035; q.add(taper(w, h / 6 + 0.01, t, w * 0.9, t * 0.96, 0.02), i % 2 ? '#c98a5e' : '#b5714a', 'matte', { x: (1.02 - w / 2 + 0.04) * s, y }); }
+    q.add(box(0.12, 0.05, t + 0.02, 0.01), CREAM, 'matte', { x: 1.0 * s, y: h });
+  }));
+}
+/** 洞口地上的碎砖 2.2×0.16×1.3 */
+export const rubble = () => part('rubble', (k) => { for (let i = 0; i < 16; i++) { const a = i * 2.399, r = 0.25 + ((i * 37) % 11) * 0.075, s = 0.5 + ((i * 13) % 7) * 0.11; k.add(box(0.2 * s, 0.1 * s, 0.13 * s, 0.012), ['#c98a5e', '#b5714a', '#d8b48c'][i % 3], 'matte', { x: Math.cos(a) * r * 1.2, y: 0.045 * s, z: Math.sin(a) * r * 0.7, ry: a * 1.7, rx: ((i % 3) - 1) * 0.3 }); } });
+
+/** 塔底的木托盘 0.66×0.66×0.1，原点在底面正中 */
+export const towerTray = () => part('tray', (k) => {
+  for (let i = 0; i < 5; i++) k.add(box(0.12, 0.026, 0.66, 0.006), i % 2 ? WOOD : '#c08a52', 'wood', { x: -0.27 + i * 0.135, y: 0.08 }); for (const z of [-0.26, 0, 0.26]) k.add(box(0.64, 0.05, 0.08, 0.008), WOOD2, 'wood', { y: 0.035, z });
+  for (const x of [-0.31, 0.31]) for (const z of [-0.31, 0.31]) { k.add(box(0.045, 0.14, 0.045, 0.01), RED, 'paint', { x, y: 0.12, z }); k.add(sphere(0.03, 8, 6), GOLD, 'brass', { x, y: 0.2, z }); }
+});
+/** 捆货绳：包住 1×1×1 单位盒的两道交叉绳，中心在原点；用的人按货的宽高深缩放。userData 无 */
+export const bungeeCords = () => part('bungee', (k) => {
+  const c = 0.515, w = 0.05; for (const [ry, col] of [[0, ORANGE], [PI / 2, '#ffd23f']]) k.at({ ry }, (q) => { q.add(box(w, 1.03, w * 0.7, 0), col, 'fabric', { z: c }); q.add(box(w, 1.03, w * 0.7, 0), col, 'fabric', { z: -c }); q.add(box(w, w * 0.7, 1.03, 0), col, 'fabric', { y: c }); q.add(box(w, w * 0.7, 1.03, 0), col, 'fabric', { y: -c }); });
+  k.add(extrude([[-0.06, -0.04], [0.06, -0.04], [0.06, 0.04], [-0.06, 0.04]], 0.05, 0.01), STEEL, 'metal', { y: 0.1, z: 0.54 });
+});

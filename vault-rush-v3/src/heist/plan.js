@@ -1,5 +1,7 @@
-// 摆放方案：把 maps.js 里的货物、家具算成确切的坐标、朝向和碰撞盒。纯逻辑，不碰模型。
-// level.js 照着它建模，tools/layout.mjs 照着它体检（两边走的是同一段代码，体检过的就是玩家走的）。
+// 摆放方案：把地图里的货物、家具算成确切的坐标、朝向和碰撞盒。纯逻辑，不碰模型。
+// level.js 照着它建模，tools/map/audit.mjs 照着它体检（两边走的是同一段代码，体检过的就是玩家走的）。
+
+import { TRUCK } from '../data/tune/rooms.js';
 
 /** 货物容器：[左右宽, 进深, 高, 靠墙时要不要自动贴墙] */
 export const SPOT = {
@@ -13,6 +15,8 @@ const BACKED = new Set(['atm', 'vending', 'cabinet', 'bookcase', 'cooler', 'arch
 export const TILL_H = 1.05;
 const HANG_H = 1.85, LEAF = 3.7;
 
+/** 押运车停的地方（地图写了 truck 才有）：中心、宽、长。院角的杂物让开它，地上画着车位 */
+export const bayOf = (G, map) => map.truck && { x: G.X(map.truck[0]), z: G.Z(map.truck[1]), w: TRUCK.w + 0.5, l: TRUCK.l + 0.3 };
 /** 背后最近的墙面（panels 为真时展墙也算）：返回 { gap 背面到墙面的距离, h, panel } */
 function behind(G, x, z, yaw, d, panels) {
   const bx = -Math.round(Math.sin(yaw)), bz = -Math.round(Math.cos(yaw)); let best = null;

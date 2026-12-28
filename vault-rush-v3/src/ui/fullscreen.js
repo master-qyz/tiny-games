@@ -1,7 +1,7 @@
 // 全屏按钮。iPhone / iPad 上改为教玩家从主屏幕打开（原因见 core/screen.js 的 can），进度自动带过去
 import { h } from '../core/util.js';
 import { carry } from '../core/carry.js';
-import { isDesk, setWindow } from '../core/platform.js';
+import { isDesk, setWindow, lastWindow, onFull } from '../core/platform.js';
 import { prefs, setPref } from '../core/prefs.js';
 import { L } from '../i18n.js';
 import './paper.js'; // 局内也要用纸纹变量，跟着最先加载的界面模块一起进来
@@ -26,7 +26,7 @@ function homeGuide(ctx) {
 
 /** 切换全屏；切不了就告诉玩家别的办法。须在点击 / 按键里调用 */
 export async function toggleFull(ctx) {
-  if (isDesk) { const on = prefs.win !== 'full'; setPref('win', on ? 'full' : '1280x800'); setWindow(prefs.win); syncFull(on); ctx.audio.play('click'); return; } // 桌面版换的是窗口，不走浏览器全屏
+  if (isDesk) { const on = prefs.win !== 'full'; setPref('win', on ? 'full' : lastWindow()); setWindow(prefs.win); syncFull(on); ctx.audio.play('click'); return; } // 桌面版换的是窗口，不走浏览器全屏
   const s = ctx.screen;
   if (await s.toggle()) { ctx.audio.play('click'); return; }
   if (ctx.ui.stack.some((x) => x.el.querySelector('[data-guide]')) || (!s.can && ctx.input.layout && !ctx.game.paused)) return; // 已经开着，或正在行动中按了 F
@@ -42,3 +42,4 @@ export function fullButton(ctx, cls, text = false) {
 }
 /** 全屏状态变化时刷新所有按钮 */
 export const syncFull = (on) => { for (const b of document.querySelectorAll('[data-full]')) face(b, on); };
+onFull((on) => { if ((prefs.win === 'full') !== on) setPref('win', on ? 'full' : lastWindow()); syncFull(on); }); // 桌面版：从系统那边进出全屏，按钮和设置跟上

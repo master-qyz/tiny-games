@@ -8,5 +8,15 @@
   "size":    { "mb": 5, "gzipMB": 1.6 },
   "load":    { "ready": 1.5, "heist": 1.4, "escape": 1.4, "home": 1.4 },
   "leak":    { "nodes": 1.02, "listeners": 1.02, "heap": 1.15 },
-  "alloc":   { "kbPerSec": 200 }
+  "alloc":   { "kbPerSec": 200 },
+  "worst":   {
+    "note": "只作记录不判红绿：不装插件时六家最糟的一帧，新加的东西从这里往上加。画面见 tools/scenes/heist.js",
+    "bank.corner.peak":    { "calls": 126, "tris": 440, "texMB": 117 },
+    "bank.savings.peak":   { "calls": 139, "tris": 484, "texMB": 129 },
+    "bank.jewel.peak":     { "calls": 156, "tris": 427, "texMB": 132 },
+    "bank.central.peak":   { "calls": 153, "tris": 520, "texMB": 134 },
+    "bank.museum.peak":    { "calls": 148, "tris": 462, "texMB": 134 },
+    "bank.reserve.peak":   { "calls": 140, "tris": 466, "texMB": 135 },
+    "bank.central.chase":  { "calls": 142, "tris": 459, "texMB": 135 }
+  }
 }

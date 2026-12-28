@@ -18,6 +18,7 @@ import { L, Z, plural } from '../i18n.js';
 import { initMaterials } from '../art/materials.js';
 import { Particles } from '../art/fx.js';
 import { MAPS } from '../data/maps/index.js';
+import { compose } from '../game/deal.js';
 import { Items } from './items.js';
 import { Level } from './level.js';
 import { LOOKS, darkLook, mix } from './looks.js';
@@ -39,7 +40,7 @@ import { People } from './people.js';
 import { BreakIn } from './breakin.js';
 import { SHOWS } from './show/index.js';
 import { Take, lower } from './take.js';
-import { install } from './modlist.js';
+import { install, words } from './modlist.js';
 
 const _v = new THREE.Vector3();
 const LEAVE = 1.7;
@@ -57,7 +58,7 @@ export class HeistScene {
   async enter({ run }) {
     this.teardown();
     initMaterials(this.engine);
-    await fontsFor([run.place.name, run.kit.name || '', L('装车上营业中', 'LOAD HERE OPEN'), Z('装车上营业中0123456789')]); // 画在贴图上的字；取不到也照样开场
+    await fontsFor([run.place.name, run.kit.name || '', L('装车上营业中押运位', 'LOAD HERE OPEN ARMORED'), Z('装车上营业中0123456789'), ...words(run)]); // 画在贴图上的字；取不到也照样开场
     const pal = run.place.pal, scene = (this.scene = new THREE.Scene());
     this.run = run; this.t = 0; this.phase = 'boot'; this.alarm = false; this.time = run.time; this.hs = 0; this.vanField = null; this._refT = 0; this._tick = 99; this.sw = null; this._scr = false; this._t0 = null;
     this.bus = new Bus(); this.mult = new Mult(); this.rng = makeRng((run.seed ^ 0x5eed) >>> 0); this.take = new Take(this); this.out = false; this.quiet = 0; this.areas = null; this.clockTalk = true; this.warm = []; this._n = {};
@@ -65,7 +66,7 @@ export class HeistScene {
     const dark = false; this.dark = dark; /* 停电那晚的画面，等突发插件来开 */ this._bloom0 = this.engine.bloom; this.engine.bloom = { strength: dark ? 0.5 : 0.3, radius: 0.5, threshold: 1.3 };
     this.light = new Rig(this, dark ? darkLook(LOOKS[run.skin]) : LOOKS[run.skin]);
     const rf = (this.rf = scene.userData.reflect = new Reflection(this.engine, { far: 110 }));
-    this.items = new Items(this); this.level = new Level(this, MAPS[run.map]); this.grid = this.level.grid; this.light.build(this.level); this.light.hideIn(rf); rf.hide.push(this.level.floor.group); rf.small = 0.02;
+    this.items = new Items(this); this.level = new Level(this, compose(MAPS[run.map], run.hand)); /* 今晚的牌落到地图上 */ this.grid = this.level.grid; this.light.build(this.level); this.light.hideIn(rf); rf.hide.push(this.level.floor.group); rf.small = 0.02;
     this.interact = new Interact(this); this.van = new VanDock(this); if (!run.place.wet) rf.hide.push(this.van.root); /* 干的沥青不反光，车不用进镜子 */ this.fx = new Particles(this.engine.quality === 'low' ? 260 : 460); scene.add(this.fx.object);
     this.player = new Player(this); this.carry = new Carry(this); this.heavy = new Heavy(this); this.crack = new Crack(this); this.haz = new Hazards(this);
     this.guards = new Guards(this); this.crew = new Crew(this); this.cam = new CamRig(this); this.camera = this.cam.cam;

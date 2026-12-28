@@ -1,0 +1,39 @@
+// 老街夜总会：全街最高最亮。工地起就是整面竹脚手架；一级红门红毯两根霓虹管；二级二楼圆窗、绳栏、海报；三级屋顶大星星一圈圈亮，老点唱机摆门厅。
+import { LY, box, cyl, extrude, ring, sphere, starPts, torus, quad, soft, arcPts, PI, H, INK, GOLD, text, vtext, win, lights, shutter, bulbs, flat, shell, derelict, scaffold, worksite, poster, mute, L } from '../kit.js';
+import { SHOP_AT } from '../../data/town.js';
+
+const W = 6.4, HT = 8.2, AT = SHOP_AT.club, NO = { cast: false, ao: 0 };
+export default {
+  id: 'club',
+  build(c, lv, { wreck } = {}) {
+    const on = lv > 0, full = lv > 1, wall = on ? '#7d3a52' : '#7a6468', trim = on ? '#ffe2a8' : '#a3978a'; shell(c, W, HT, wall, LY.brick, {});
+    for (const x of [-W / 2 + 0.3, -1.05, 1.05, W / 2 - 0.3]) c.add(box(0.36, HT - 3.4, 0.26, 0.05), trim, 'satin', { x, y: 3.4 + (HT - 3.4) / 2, z: 0.08, cast: false });
+    for (const x of [-2.0, 0, 2.0]) { win(c, x, 6.85, 1.1, 1.05, { kind: on ? lights(c) : x > 0 ? 'board' : 'dark', frame: trim, sill: false }); c.add(cyl(0.68, 0.68, 0.14, 24, 0.03), trim, 'satin', { x, y: 4.95, z: 0.05, rx: H, cast: false }); c.add(cyl(0.54, 0.54, 0.05, 22, 0), full ? '#ff9ac0' : on ? '#8a4a68' : '#4e484e', full ? [0.4, 0, 0.85] : 'glassy', { x, y: 4.95, z: 0.13, rx: H, ...NO }); for (const q of [0, PI / 3, -PI / 3]) c.add(box(0.045, 1.08, 0.03, 0), trim, 'satin', { x, y: 4.95, z: 0.16, rz: q, ...NO }); } // 二楼圆窗
+    c.add(extrude([[-W / 2 - 0.1, 0], [W / 2 + 0.1, 0], [W / 2 + 0.1, 0.4], [1.9, 0.4], [1.3, 0.95], [0.65, 1.2], [-0.65, 1.2], [-1.3, 0.95], [-1.9, 0.4], [-W / 2 - 0.1, 0.4]], 0.4, 0.05), trim, 'satin', { y: HT - 0.1, z: -0.1, cast: true }); flat(c, W, HT - 0.2, wall, 0.3);
+    c.add(box(W - 0.7, 2.75, 0.08, 0), on ? '#4a1a2a' : '#4c4244', 'satin', { y: 1.38, z: 0.03, cast: false }); // 门厅
+    if (on) {
+      for (const x of [-0.75, 0.75]) { c.add(box(1.25, 2.3, 0.05, 0.01), '#c8321c', 'leather', { x, y: 1.2, z: 0.07, cast: false }); for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) c.add(sphere(0.03, 6, 4), GOLD, 'gold', { x: x - 0.4 + i * 0.4, y: 0.45 + j * 0.5, z: 0.1, ...NO }); c.add(cyl(0.025, 0.025, 0.9, 6, 0), GOLD, 'gold', { x: x * 0.24, y: 1.2, z: 0.16, ...NO }); } // 软包红门
+      for (const s of [1, -1]) c.add(cyl(0.035, 0.035, 2.5, 7, 0), s > 0 ? '#ff5a9a' : '#5ad0e0', [0.4, 0, 2.2], { x: s * 1.52, y: 1.35, z: 0.14, ...NO }); // 两根霓虹管
+      c.add(box(1.8, 0.03, 2.7, 0), '#b8241c', 'velvet', { y: 0.03, z: 1.4, cast: false }); for (const s of [1, -1]) c.add(box(0.07, 0.034, 2.7, 0), GOLD, 'satin', { x: s * 0.84, y: 0.031, z: 1.4, ...NO }); // 红毯
+      if (full) { for (const s of [1, -1]) { for (const z of [1.0, 2.5]) { c.add(cyl(0.16, 0.14, 0.05, 12, 0), GOLD, 'gold', { x: s * 1.15, y: 0.03, z, ...NO }); c.add(cyl(0.03, 0.03, 0.9, 7, 0), GOLD, 'gold', { x: s * 1.15, y: 0.48, z, cast: true }); c.add(sphere(0.065, 8, 6), GOLD, 'gold', { x: s * 1.15, y: 0.96, z, ...NO }); } c.add(torus(0.75, 0.035, 5, 12, PI), '#c8321c', 'velvet', { x: s * 1.15, y: 0.88, z: 1.75, ry: H, rz: PI, sy: 0.3, ...NO }); }
+        for (const s of [1, -1]) { c.add(box(1.0, 1.55, 0.1, 0.02), GOLD, 'gold', { x: s * 2.3, y: 1.5, z: 0.07, cast: false }); c.face('clubp' + s, 0.86, 1.4, (g, w, h) => { g.fillStyle = s > 0 ? '#ffc23d' : '#1f7a74'; g.fillRect(0, 0, w, h); g.save(); g.translate(w / 2, h * 0.62); for (let i = 0; i < 14; i++) { g.fillStyle = i & 1 ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.05)'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 2, (i * PI) / 7, ((i + 1) * PI) / 7); g.fill(); } g.restore(); g.fillStyle = s > 0 ? '#c8321c' : '#ffd98a'; if (s > 0) { g.beginPath(); g.arc(w / 2, h * 0.5, 0.17, 0, 7); g.fill(); g.fillRect(w / 2 - 0.03, h * 0.5, 0.06, 0.56); g.fillRect(w / 2 - 0.17, h * 0.9, 0.34, 0.05); } else { g.beginPath(); g.ellipse(w * 0.42, h * 0.7, 0.11, 0.09, -0.3, 0, 7); g.fill(); g.fillRect(w * 0.51, h * 0.36, 0.04, h * 0.34); g.fillRect(w * 0.51, h * 0.36, 0.22, 0.08); } text(g, s > 0 ? L('今晚有歌', 'LIVE TONIGHT') : L('猫步舞会', 'CAT WALK'), w / 2, h * 0.15, w - 0.1, 0.22, s > 0 ? '#7a1a10' : '#fff3d8'); }, { x: s * 2.3, y: 1.5, z: 0.125 }, 0.36, 1.4); } }
+      if (lv > 2) c.at({ x: 1.95, z: 0.45, ry: -0.15 }, () => { c.add(extrude([...[[-0.46, 0], [0.46, 0]], ...arcPts(0, 1.0, 0.46, 0, PI, 10)], 0.5, 0.05), '#c8321c', 'paint'); for (const [r, col] of [[0.4, '#ffc23a'], [0.32, '#5ad0e0'], [0.24, '#ff8ab0']]) c.add(torus(r, 0.028, 5, 16, PI), col, [0.4, 0, 1.6], { y: 1.0, z: 0.28, ...NO }); c.add(box(0.6, 0.34, 0.04, 0.01), '#fff3d8', [0.5, 0, 0.8], { y: 0.92, z: 0.28, ...NO }); for (let i = 0; i < 5; i++) c.add(box(0.05, 0.36, 0.04, 0), GOLD, 'gold', { x: -0.24 + i * 0.12, y: 0.4, z: 0.28, ...NO }); }); // 点唱机
+    } else { shutter(c, 0, 3.4, 2.55, 0.08, { col: '#857a78', mark: true, note: AT.note, open: 0.14 }); derelict(c, W, 8); }
+    c.at({ y: 3.2, z: 0.85 }, () => { // 雨篷
+      c.add(box(W - 0.9, 0.74, 1.7, 0.05), on ? '#c8321c' : '#6f5a56', 'satin'); for (const y of [0.37, -0.37]) c.add(box(W - 0.76, 0.1, 1.84, 0.02), trim, 'satin', { y, ...NO });
+      c.face('sg_club' + (on ? 1 : 0), W - 1.3, 0.54, on ? poster('#fff3d8', '#c8321c', AT.sign, { size: 0.86, sp: 0.5, edge: '#fff3d8' }) : poster('#8b8276', '#5e5450', AT.sign, { size: 0.86, sp: 0.5, old: true, edge: '#8b8276' }), { z: 0.858 }, c.se, 1.3);
+      if (on) for (const y of full ? [0.37, -0.37] : [-0.37]) { bulbs(c, -W / 2 + 0.5, W / 2 - 0.5, y, 0.95, 19); for (const s of [1, -1]) for (let i = 0; i < 5; i++) c.add(sphere(0.055, 6, 4), i & 1 ? '#ffe2a0' : '#ffc860', [0.6, 0, 2.2], { x: s * (W / 2 - 0.36), y, z: 0.64 - i * 0.32, ...NO }); } c.add(quad(W - 1, 1.6), '#ffe0a0', [0.6, 0, on ? 1.0 : 0], { y: -0.43, rx: H, ao: 0 });
+    });
+    c.at({ x: -W / 2 + 0.35, y: 6.15, z: 0.95 }, () => { // 竖灯牌
+      c.add(box(0.3, 3.5, 1.1, 0.08), on ? '#1f6f6b' : '#58605c', 'satin'); for (const y of [1.4, -1.4]) c.add(box(0.08, 0.08, 0.5, 0), INK, 'satin', { y, z: -0.75, ...NO });
+      for (const s of [1, -1]) c.face('sg_clubv' + (on ? 1 : 0), 0.9, 3.2, (g, w, h) => { g.fillStyle = on ? '#12403e' : '#4e5450'; g.fillRect(0, 0, w, h); vtext(g, AT.sign, w / 2, 0.15, h - 0.15, L(0.8, 0.62), on ? '#ffb04a' : '#8f8a78', { stroke: on ? '#ff7a3a' : '#6a665c', sw: L(0.03, 0.01) }); }, { x: s * 0.156, ry: s * H }, on ? (full ? 1.3 : 0.6) : 0); if (full) for (const z of [0.55, -0.55]) for (let i = 0; i < 10; i++) c.add(sphere(0.055, 6, 4), i & 1 ? '#ffe2a0' : '#ffc860', [0.6, 0, 2.2], { y: -1.66 + i * 0.37, z, ...NO });
+    });
+    if (lv > 2) c.at({ y: HT + 2.0, z: -0.1 }, () => { c.add(box(0.14, 1.6, 0.14, 0), INK, 'satin', { y: -1.0 }); c.add(extrude(starPts(1.4, 0.62), 0.24, 0.05), '#a8701c', 'gold', { cast: true }); }); // 屋顶大星星的底，亮的那几圈是会动的零件
+    if (wreck) { if (on) worksite(c, W, HT, { half: true }); else c.at({ z: 1.0 }, () => worksite(c, W, HT)); } // 雨棚伸出来一米七，架子要搭在它外头
+    void ring; void soft; void mute;
+  },
+  glow: (lv) => (lv ? [{ x: 0, y: 2.6, z: 1.6, color: '#ffb866', r: 2.4, pool: 3.2 }, { x: -1.52, y: 1.35, z: 0.3, color: '#5ad0e0', r: 1.1 }, { x: 1.52, y: 1.35, z: 0.3, color: '#ff5a9a', r: 1.1 }, ...(lv > 1 ? [{ x: -2.8, y: 6.1, z: 1.2, color: '#ff9a4a', r: 1.8 }, ...[-2, 0, 2].map((x) => ({ x, y: 4.95, z: 0.4, color: '#ff8ab8', r: 0.9 }))] : []), ...(lv > 2 ? [{ x: 0, y: HT + 2, z: 0.3, color: '#ffc23a', r: 2.6 }] : [])] : []),
+  movers: (lv) => (lv > 2 ? [{ // 大星星：四圈灯轮着亮
+    key: 'star', at: [0, HT + 2.0, 0.03], n: 4, make: (k) => { for (let i = 0; i < 10; i++) { const a = H + (i * PI) / 5, R = i & 1 ? 0.62 : 1.4, b = a + PI / 5, R2 = i & 1 ? 1.4 : 0.62; for (const t of [0, 0.5]) k.add(sphere(0.06, 6, 5), '#ffe2a0', [0.5, 0, 2.4], { x: (Math.cos(a) * R * (1 - t) + Math.cos(b) * R2 * t) * 0.94, y: (Math.sin(a) * R * (1 - t) + Math.sin(b) * R2 * t) * 0.94, z: 0.1, ao: 0 }); } },
+    tick: (o, t, i) => { const on = Math.floor(t * 3) % 5, k = 1 - i * 0.24, s = on === 4 || on === i ? k : k * 0.9; o.position.set(0, HT + 2.0, 0.03 + (on === i || on === 4 ? 0.03 : -0.1)); o.scale.setScalar(s); } }] : []),
+};

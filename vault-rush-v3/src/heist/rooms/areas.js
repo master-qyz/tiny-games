@@ -33,10 +33,10 @@ export class Areas {
   }
   /** 一扇门。两间房共用的内门在两边各登记一次，leaf solid state 是同一份 */
   _door(G, r, d, inner) {
-    const ns = d.side === 'N' || d.side === 'S', { x0, x1, z0, z1 } = spanOf(G, { at: d.at, n: d.n, dir: ns ? 'h' : 'v' }), key = d.at + '';
+    const ns = d.side === 'N' || d.side === 'S', { x0, x1, z0, z1, x, z } = spanOf(G, { at: d.at, n: d.n, dir: ns ? 'h' : 'v' }), key = d.at + '';
     const own = inner.get(key) || { leaf: null, solid: null, state: d.kind === 'arch' ? 'open' : 'closed' }; inner.set(key, own);
     return {
-      id: d.id, room: r, side: d.side, kind: d.kind, n: d.n, x0, x1, z0, z1, nx: d.side === 'W' ? 1 : d.side === 'E' ? -1 : 0, nz: d.side === 'N' ? 1 : d.side === 'S' ? -1 : 0, // nx nz 指向屋里
+      id: d.id, room: r, side: d.side, kind: d.kind, n: d.n, x, z, x0, x1, z0, z1, nx: d.side === 'W' ? 1 : d.side === 'E' ? -1 : 0, nz: d.side === 'N' ? 1 : d.side === 'S' ? -1 : 0, // x z 门洞正中，nx nz 指向屋里
       get leaf() { return own.leaf; }, set leaf(v) { own.leaf = v; }, get solid() { return own.solid; }, set solid(v) { own.solid = v; }, get state() { return own.state; }, set state(v) { own.state = v; },
     };
   }

@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import './gearShow.css';
 import { stageUp, vanRank, vanNote, VAN_IDS } from '../data/stages.js';
-import { rankBanner, nextLook } from './showKit.js';
+import { GEAR } from '../data/gear.js';
+import { L as T } from '../i18n.js';
+import { gotLine, nextLine, rankBanner } from './showKit.js';
 import { cachedMesh, cyl, ring, torus, extrude, starPts } from '../art/kit.js';
 import { toyMat } from '../art/materials.js';
 import { h, clamp, damp, smooth, wrapAngle } from '../core/util.js';
@@ -16,11 +18,10 @@ const LOOK = {
   armor:  (l, Z) => (l === 7 ? [2.6, 0, 0.8, Z, 3.6, 2.2, 0.14] : l === 3 ? [1.15, 0.6, 0.9, -0.2, 4.8, 2.5, 0.08] : l === 4 ? [1.05, 0.8, 0.7, -0.2, 3.9, 2, 0.12] : l === 10 ? [0.8, 0, 1.3, 0.3, 6.6, 3.6, 0.14] : l === 5 ? [0.5, 0, 1.6, 1.9, 4, 2.5, 0.1] : l === 1 || l === 8 ? [0.55, 0.1, 1.0, 2.2, 4.4, 2.7, 0.13] : [0.45, 0, 0.95, 2.6, 3.2, 1.9, 0.1]),
   tires:  (l) => (l === 1 || l === 3 || l === 6 ? [1.0, 0.4, 0.95, 0, 6, 2.9, 0.06] : [0.95, 0.9, 0.75, 1.1, 3.3, 1.9, 0.06]),
   nitro:  (l, Z) => (l < 3 ? [1.95, 0.6, 1.5, Z + 0.2, 3.4, 2.4, 0.12] : l === 3 ? [2.6, 0, 0.9, Z, 3.6, 2.3, 0.12] : l === 4 ? [2.75, 0, 0.5, Z - 0.2, 2.5, 1.6, 0.1] : l === 6 || l === 7 ? [2.3, 0, 2.45, Z + 0.3, 3.4, 2.1, l > 6 ? 0.4 : 0.16] : [2.45, 0, 1.75, Z + 0.2, 4.6, 3.3, 0.17]),
-  oil:    (l, Z) => (l === 4 ? [2.55, 0, 2.65, Z + 0.3, 2.8, 1.8, 0.24] : [2.45, 0, 2.3, Z + 0.3, 3.8, 2.4, 0.28]),
 };
 /** 从哪儿飞来：[x, y, z]，车身坐标 */
-const FROM = { cargo: [0, 2.6, 0], engine: [0, 1.9, 1.5], armor: [0, 0.5, 2.8], tires: [0, 0, 0], nitro: [0, 0.9, -2.8], oil: [0, 2.3, -1.2] };
-const CLANG = { cargo: 'land', engine: 'winchjam', armor: 'doorbang', tires: 'landcar', nitro: 'hook', oil: 'drop' };
+const FROM = { cargo: [0, 2.6, 0], engine: [0, 1.9, 1.5], armor: [0, 0.5, 2.8], tires: [0, 0, 0], nitro: [0, 0.9, -2.8] };
+const CLANG = { cargo: 'land', engine: 'winchjam', armor: 'doorbang', tires: 'landcar', nitro: 'hook' };
 const _v = new THREE.Vector3(), _b = new THREE.Box3(), _c = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
 /** 转盘：花纹钢板，黄黑一圈边，正中一颗星 */
@@ -51,16 +52,18 @@ export class VanShow {
     this.act(last);
   }
   /** 刚买下 id 的第 lv 级（外形稍后由 sync 换上） */
-  react(id, lv) { this.buys.push({ id, lv, big: stageUp(id, lv) }); }
+  react(id, lv, n) { this.buys.push({ id, lv, n, big: stageUp(id, lv) }); }
+  /** 在单子上走到这一行：转盘转到那一面。lv 旧等级数，没买就看下一级会装在哪儿 */
+  peek(id, lv) { if (this.runs.length || this.prime || this.sweep || !LOOK[id]) return; this.shot = LOOK[id](Math.max(1, lv), this.van.rear); this.want = this.shot[0]; this.hold = 4; this.aim(false, 4); }
   start({ id, lv, big }) {
     const old = this.runs.find((r) => r.id === id), r = old || { id }; if (!old) this.runs.push(r);
     const far = Math.abs(wrapAngle(LOOK[id](lv, this.van.rear)[0] - this.theta)) > 0.7; Object.assign(r, { lv, big: !!big, t: 0, hitAt: big ? (far ? 0.62 : 0.5) : far ? 0.4 : 0.26, hit: false, ticks: 0, fresh: true, tried: false });
   }
 
   /** 一次购买的整套动作：转过去、推近、铭牌 */
-  act({ id, lv, big }) {
-    const g = this.g, up = this.prime, name = g.state.def('up', id).name; this.shot = LOOK[id](lv, this.van.rear); this.want = this.shot[0]; this.hold = up ? 3.6 : big ? 2.5 : 1.5; this.main = id; this.aim(false, 6.5);
-    this.news(vanNote(id, lv), up ? `${name} Lv.${lv}` : big ? `换新样 · ${name} Lv.${lv}` : `${name} Lv.${lv}`, big, up ? 3.4 : big ? 2.5 : 1.8); g.audio.play('whoosh', { vol: big ? 0.6 : 0.35 });
+  act({ id, lv, n, big }) {
+    const g = this.g, up = this.prime, name = GEAR[id].name; this.shot = LOOK[id](lv, this.van.rear); this.want = this.shot[0]; this.hold = up ? 3.6 : big ? 2.5 : 1.5; this.main = id; this.aim(false, 6.5);
+    this.news(vanNote(id, lv), up ? T(`${name} ${n} 级`, `${name} Lv.${n}`) : gotLine(id, n), big, up ? 3.4 : big ? 2.5 : 1.8); g.audio.play('whoosh', { vol: big ? 0.6 : 0.35 });
   }
   /** 砸稳的那一下 */
   land(r) {
@@ -74,13 +77,13 @@ export class VanShow {
     const a = this.g.audio;
     if (r.id === 'engine') { this.rev = r.lv >= 10 ? 1.5 : r.lv >= 5 ? 0.9 : 0; this.g.vanKick = 0.7; a.play('engineStart', { vol: 0.7 }); if (r.lv < 5) this.puff(6); }
     else if (r.id === 'nitro') { this.burn = r.lv >= 3 ? 0.75 : 0; a.play('nitro', { vol: r.lv >= 3 ? 0.65 : 0.3 }); this.puff(5); }
-    else if (r.id === 'cargo') a.play('horn', { vol: 0.55 }); else if (r.id === 'oil') { a.play('oil', { vol: 0.5 }); const c = this.center(r); this.g.fx.emit('water', c, 14, { speed: 1.8, up: 2.6, size: 0.1, color: '#2a1d1a' }); } else if (r.id === 'armor') { a.play('hit', { vol: 0.5 }); this.g.vanKick = 0.6; } else { a.play('screech', { vol: 0.3 }); this.puff(8); }
+    else if (r.id === 'cargo') a.play('horn', { vol: 0.55 }); else if (r.id === 'armor') { a.play('hit', { vol: 0.5 }); this.g.vanKick = 0.6; } else { a.play('screech', { vol: 0.3 }); this.puff(8); }
   }
   /** 车尾冒一股烟 */
   puff(n) { const p = this.world(_c.set(0, 0.35, this.van.rear - 0.3)); this.g.fx.emit('smoke', p, n, { speed: 1.6, up: 0.8, spread: 1 }); }
   /** 换称号：一道亮光从车头扫到车尾，扫过的地方就是新漆 */
   repaint() {
-    const g = this.g; this.sweep = { t: 0 }; this.prime = false; this.shot = null; this.want = HOME + 0.45; this.aim(false, 4); g.audio.play('levelup'); rankBanner(g, this.rk.name, '整车重新涂装，称号提升', 2400); this.news(this.rk.name, '整车重新涂装', true, 3);
+    const g = this.g; this.sweep = { t: 0 }; this.prime = false; this.shot = null; this.want = HOME + 0.45; this.aim(false, 4); g.audio.play('levelup'); rankBanner(g, this.rk.name, T('整车重新涂装', 'New paint, new title'), 2400); this.news(this.rk.name, T('整车重新涂装', 'New paint, new title'), true, 3);
   }
 
   // ---------- 逐帧 ----------
@@ -125,7 +128,7 @@ export class VanShow {
   calm() { for (const r of this.runs) this.settle(r); this.runs.length = 0; this.buys.length = 0; if (this.sweep) { this.clean(); this.sweep = null; } if (this.prime) { this.prime = false; this.clean(); } this.hold = this.burn = this.rev = 0; this.shot = null; }
 
   // ---------- 铭牌 ----------
-  title() { if (!this.rk) return; this.newsT = 0; this.el.classList.remove('news', 'stage'); this.b.textContent = this.rk.name; const n = nextLook(this.g.state, VAN_IDS); this.s.textContent = n ? `下个新样 · ${n}` : this.rk.next ? '更多改装等新银行上架' : '全车顶配'; /* 还差几次升称号写在面板里，这儿只说下一次换什么 */ this.el.style.setProperty('--p', this.rk.k); }
+  title() { if (!this.rk) return; this.newsT = 0; this.el.classList.remove('news', 'stage'); this.b.textContent = this.rk.name; this.s.textContent = nextLine(this.g.d, VAN_IDS); this.el.style.setProperty('--p', this.rk.k); }
   news(b, s, big, secs) { const c = this.el.classList; c.remove('news', 'stage'); void this.el.offsetWidth; this.b.textContent = b; this.s.textContent = s; c.add('news'); c.toggle('stage', !!big); this.newsT = secs; }
 
   // ---------- 镜头与转盘 ----------
@@ -153,7 +156,7 @@ export class VanShow {
     if (!on) { const d = wrapAngle(HOME - this.theta); if (Math.abs(d) > 1e-3) { this.theta += d * (1 - Math.exp(-5 * dt)); this.pose(); } return; }
     if (this.hold > 0) { this.hold -= dt; this.theta += wrapAngle(this.want - this.theta) * (1 - Math.exp(-7.5 * dt)); if (this.hold <= 0 && this.shot) { this.shot = null; this.aim(false, 3); } }
     else if (!this.still) this.theta += dt * 0.36 * (1 - 0.55 * Math.cos((this.theta - HOME) * 2)); this.pose();
-    const host = g.ctx.ui.screen.firstElementChild; if (host && this.el.parentNode !== host) host.append(this.el);
+    const host = g.host; if (host && this.el.parentNode !== host) host.append(this.el);
     if (r) { const b = `${r.x | 0},${r.y | 0},${r.w | 0},${r.h | 0}`; if (b !== this.box) { this.box = b; this.aim(g.rig.rate > 50); } }
     if (this.newsT && (this.newsT -= dt) <= 0) this.title();
   }

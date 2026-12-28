@@ -1,0 +1,60 @@
+// 老街规则：40 处、几档、牌子、一次回街演什么、演一条划一条、挪摆设：node --test tools/street.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PLAZA, PLAZA_BUY, RELIC_IDS, SHOPS, SHOP_IDS, SITES } from '../src/data/street.js';
+import { PHASES } from '../src/data/town.js';
+import { SOON } from '../src/data/ready.js';
+import { fresh } from '../src/game/fresh.js';
+import { buy, canBuy, price } from '../src/game/eco.js';
+import { landed, shopLv, sites } from '../src/game/progress.js';
+import { createRun } from '../src/game/run.js';
+import { settle } from '../src/game/settle.js';
+import { homecoming, move, offers, shown, tier, visit, wants } from '../src/game/street.js';
+
+SOON.clear(); // 测规矩，当全部内容都做好了
+const clone = (o) => JSON.parse(JSON.stringify(o)), save = (ch = 2, o = {}) => { const d = fresh(0); Object.assign(d, { seed: 5, cash: 1e7 }, o); d.story.ch = ch; d.stat.runs = d.stat.wins = 4; d.street.shops.noodle = 1; return d; };
+const card = (o = {}) => ({ id: 'x', place: 'corner', kind: 'bank', tier: 1, manifest: 'plain', seed: 99, hint: null, hits: false, bounty: null, pay: 0, shadow: null, badge: null, script: null, ...o }), PLAN = { beat: null, treat: null, on: [], big: null, act: 0, mini: null, lamp: null, fixed: null };
+/** 打一单回来，返回这一单。end：win | bust | quit | empty */
+function job(d, end = 'win', o = {}) {
+  const r = createRun(d, card(), { force: { relic: null, plan: PLAN } }); if (end !== 'empty') for (let i = 0; i < 4; i++) r.cargo.push({ type: 'cash', name: '钞票', value: 2500, n: 1, slots: .5 });
+  r.how = { bust: 'busted', quit: 'quit' }[end] || 'door'; r.busted = end === 'bust'; r.quit = end === 'quit'; r.escaped = end === 'win' || end === 'empty'; r.used = 100; r.roadSecs = 80; return Object.assign(r, o);
+}
+const go = (d, end, o) => { const r = job(d, end, o); settle(d, r); return r; }, play = (d, h) => { for (const x of [...h.unveils, h.relic, h.kit && { k: 'set', id: h.kit }, h.box && { k: 'box' }, h.part, h.fake && { k: 'fake' }, ...h.notes].filter(Boolean)) assert.ok(shown(d, x), JSON.stringify(x)); };
+
+test('整条街加起来正好 40 处：全买、全搬、全送', () => {
+  const d = save(7, { cash: 1e12 }); assert.equal(SITES, 40); let guard = 60; while (guard--) { const can = offers(d).filter((o) => o.state === 'can'); if (!can.length) break; for (const o of can) buy(d, o.key, 0); d.stat.runs++; landed(d, d.stat.runs); }
+  assert.equal(offers(d).length, 0); for (const id of RELIC_IDS) d.relics.home[id] = 1; for (const id in PLAZA) if (PLAZA[id].gift) d.special.done[PLAZA[id].gift] = 1; landed(d); assert.equal(sites(d), SITES); assert.ok(SHOP_IDS.every((id) => shopLv(d, id) === 3));
+});
+test('同一单结算两次只算一次，队列也只推一次', () => { const d = save(); d.street.build = [{ k: 'shop', id: 'tea', to: 1, at: 0, on: 5 }]; const r = go(d, 'win'), was = JSON.stringify(d); settle(d, r); assert.equal(JSON.stringify(d), was); assert.equal(homecoming(d, d.street.snap).unveils.length, 1); });
+test('被抓、空车、中途退出：下注的照样揭幕', () => { for (const end of ['bust', 'empty', 'quit']) { const d = save(); buy(d, 'shop:tea'); go(d, end); const h = homecoming(d, d.street.snap); assert.deepEqual(h.unveils.map((x) => [x.id, x.from, x.to]), [['tea', 0, 1]], end); assert.equal(shopLv(d, 'tea'), 1); } });
+test('二级 + 老物件 = 三级，两种先后都对', () => {
+  const A = save(); A.street.shops.tea = 2; assert.equal(wants(A, 'tea'), 'parrot'); A.relics.home.parrot = 5; landed(A, 5); assert.equal(shopLv(A, 'tea'), 3); assert.equal(wants(A, 'tea'), null); assert.deepEqual(homecoming(A, null).unveils, [{ k: 'shop', id: 'tea', from: 2, to: 3 }]);
+  const B = save(); B.street.shops.tea = 1; B.relics.home.parrot = 3; landed(B, 4); assert.equal(shopLv(B, 'tea'), 1); assert.ok(buy(B, 'shop:tea').ok); landed(B, 5); assert.deepEqual(homecoming(B, null).unveils, [{ k: 'shop', id: 'tea', from: 1, to: 3 }]);
+});
+test('牌子：没到章的不摆；付得起、差钱、占满、正在盖四种；面馆开张不走牌子；三级不卖', () => {
+  const d = fresh(0); assert.ok(!offers(d).some((o) => o.id === 'noodle')); assert.deepEqual(offers(d).map((o) => o.id), ['tea', 'grocer', 'lamp', 'chess']); assert.ok(offers(d).every((o) => o.state === 'poor' && o.cost === price(d, o.key)));
+  d.cash = 1e6; assert.ok(offers(d).every((o) => o.state === 'can')); buy(d, 'shop:tea'); buy(d, 'plaza:lamp', 2); const st = Object.fromEntries(offers(d).map((o) => [o.id, o.state])); assert.deepEqual(st, { tea: 'here', grocer: 'queue', lamp: 'here', chess: 'queue' });
+  const L = save(7); for (const id of SHOP_IDS) L.street.shops[id] = 2; for (const id of PLAZA_BUY) L.street.plaza[id] = { at: 0, on: 1 }; assert.deepEqual(offers(L), []); for (const o of offers(save(4))) assert.notEqual(canBuy(save(4), o.key).why, 'chapter');
+});
+test('几档：按处数走，只升不降；第五档只看金猫回没回家', () => {
+  for (const p of PHASES.slice(0, 4)) { const d = fresh(0), keys = [...SHOP_IDS.flatMap((id) => [id, id, id]), ...Object.keys(PLAZA)].slice(1); for (const k of keys) { if (sites(d) >= p.from) break; if (SHOPS[k]) d.street.shops[k] = Math.min(3, d.street.shops[k] + 1); else d.street.plaza[k] = { at: 0, on: 1 }; } assert.equal(sites(d), p.from); assert.equal(tier(d), p.id); }
+  const d = save(); d.street.tier = 3; assert.equal(tier(d), 3); d.story.home = 90; assert.equal(tier(d), 5);
+});
+test('第一单回来：面馆、投一袋、纸箱猫，不算换档；演完队列空', () => {
+  const d = fresh(0); go(d, 'win'); const h = homecoming(d, d.street.snap); assert.equal(h.first, true); assert.equal(h.box, true); assert.deepEqual(h.unveils.map((x) => x.id), ['noodle']); assert.equal(h.tierUp, null); assert.deepEqual(h.reacts, []); play(d, h); assert.deepEqual(d.street.show, []); assert.equal(homecoming(d, d.street.snap).first, false, '第二次进街不再当第一单');
+});
+test('升档：这一次揭幕把街推过线才演，先记账也不丢；演过再进不重演', () => {
+  const d = save(); d.street.tier = 1; d.street.shops = { ...d.street.shops, garage: 1, noodle: 1, tea: 1 }; d.street.plaza.lamp = { at: 0, on: 1 }; assert.equal(sites(d), 4); buy(d, 'shop:grocer'); go(d, 'win'); assert.equal(sites(d), 5);
+  assert.equal(homecoming(d, d.street.snap).tierUp, 2); assert.equal(visit(d), 2); assert.equal(d.street.visit, 1); assert.equal(homecoming(d, d.street.snap).tierUp, 2, '记了账、还没演：照样要演'); play(d, homecoming(d, d.street.snap)); assert.equal(homecoming(d, d.street.snap).tierUp, null); assert.equal(visit(d, false), 2); assert.equal(d.street.visit, 1);
+});
+test('街坊学上一单：最多两样，被抓、退出、第一单都不学', () => {
+  const d = save(), s = { ok: true, fell: 9, dive: true, swish: 6, downs: 3 }; assert.deepEqual(homecoming(d, s).reacts, ['fell', 'dive']); assert.deepEqual(homecoming(d, { ...s, busted: true }).reacts, []); assert.deepEqual(homecoming(d, { ...s, quit: true }).reacts, []); assert.deepEqual(homecoming(d, null).reacts, []);
+});
+test('划掉一条：同一个对象、一样的一份都认；同一家店连升两次分得清；没有的返回 false', () => {
+  const d = save(); d.street.show = [{ k: 'shop', id: 'tea', from: 1, to: 2 }, { k: 'shop', id: 'tea', from: 2, to: 3 }, { k: 'box' }]; assert.ok(shown(d, { k: 'shop', id: 'tea', from: 2, to: 3 })); assert.deepEqual(d.street.show.map((x) => x.to), [2, undefined]); assert.ok(shown({ d }, d.street.show[0])); assert.ok(!shown(d, { k: 'part', id: 'coin' })); assert.ok(shown(d, { k: 'box' })); assert.equal(d.street.show.length, 0);
+});
+test('挪摆设：不花钱，号越界回到第一个，正在盖的也能挪，只有一处的挪不了', () => {
+  const d = save(); d.street.plaza.chess = { at: 0, on: 1 }; const was = d.cash; assert.ok(move(d, 'chess', 2)); assert.equal(d.street.plaza.chess.at, 2); assert.ok(move(d, 'chess', 99)); assert.equal(d.street.plaza.chess.at, 0); buy(d, 'plaza:lamp', 0); const c = d.cash; assert.ok(move({ d }, 'lamp', 1)); assert.equal(d.street.build.at(-1).at, 1); assert.equal(d.cash, c); assert.ok(was > c);
+  d.street.plaza.piano = { at: 0, on: 1 }; assert.ok(!move(d, 'piano', 0)); assert.ok(!move(d, 'tree', 0));
+});
+test('只看不改：offers、homecoming、tier 不动存档', () => { const d = save(); buy(d, 'shop:tea'); go(d, 'win'); const was = clone(d); offers(d); homecoming(d, d.street.snap); tier(d); assert.deepEqual(clone(d), was); });

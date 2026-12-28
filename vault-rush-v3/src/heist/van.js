@@ -93,7 +93,7 @@ export class VanDock {
   }
   _show(c, opt) {
     const S = this.S, q = c.box ? this.trailer : this.mouth, st = q.stack, from = opt.from ? _v.copy(opt.from) : _v.set(q.x, 1, q.rear + 1.5), heft = LOOT[c.type].heft, sp = c.free ? null : st.spot(c.type), o = { dur: opt.dur ?? 0.38, arc: opt.arc ?? 0.7, spin: opt.spin ?? 1, s1: sp?.s ?? 1 };
-    if (c.free) { const h = opt.h || S.items.make(c.type, c.item); this.root.updateMatrixWorld(true); S.items.launch(h, from, _w.set(this.at.x, 2.2 + this.van.tall, this.at.rear - 1).clone(), { ...o, spin: 0, arc: 1.2, done: (k) => { if (k.mesh) this.mount(k.mesh); else S.items.kill(k); this.dipV += 0.5; opt.landed?.(c); } }); return; } // 老物件、金猫的零件：绑车顶
+    if (c.free) { const h = opt.h || S.items.make(c.type, c.item); this.root.updateMatrixWorld(true); S.items.launch(h, from, _w.set(this.at.x, 2.2 + this.van.tall, this.at.rear - 1).clone(), { ...o, spin: 0, arc: 1.2, done: (k) => { if (k.mesh) { k.mesh.position.set(0, 0, 0); k.mesh.rotation.set(0, 0, 0); /* 飞过来用的是场景坐标 */ this.mount(k.mesh); } else S.items.kill(k); this.dipV += 0.5; opt.landed?.(c); } }); return; } // 老物件、金猫的零件：绑车顶
     st.root.updateWorldMatrix(true, false); const to = _w.set(sp?.x ?? 0, sp?.y ?? st.size.y * 0.6, sp?.z ?? 0).applyMatrix4(st.root.matrixWorld).clone();
     const land = () => { this.dipV += 0.25 + Math.min(2.4, heft * 0.02); if (S.run?.cargo.includes(c)) st.put(c, sp); opt.landed?.(c); };
     const h = opt.h || S.items.make(c.type, c.item); if (h.pool && h.i < 0) { land(); return; }

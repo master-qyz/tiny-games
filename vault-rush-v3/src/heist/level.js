@@ -1,12 +1,13 @@
 // 建关：墙体、地面、陈设、可搬走的容器（货架/金条架/保管箱/展柜/画/钞票垛/巨像/镇店货）
 import * as THREE from 'three';
 import { BOX_DROPS } from '../data/loot.js';
+import { SAFE_DROPS } from '../data/rooms.js';
 import { makeRng, clamp, easeOutBack } from '../core/util.js';
 import { Kit, box, taper, withDetail } from '../art/kit.js';
 import * as P from '../art/props.js';
 import { FURN, hung } from './furn.js';
 import { tillTray, smallSafe, cashCart } from '../art/furniture.js';
-import { planLevel, runs, TILL_H } from './plan.js';
+import { planLevel, bayOf, runs, TILL_H } from './plan.js';
 import { lootMesh } from '../art/loot.js';
 import { Grid, CELL } from './grid.js';
 import { buildFloor, mix } from './floor.js';
@@ -17,6 +18,8 @@ import { buildCeiling } from './ceiling.js';
 import { setLite } from './lite.js';
 import { InstBatch, bakeStatic } from './pool.js';
 import { toyTier } from '../art/toyShader.js';
+import { Areas, spanOf } from './rooms/areas.js';
+import { crack } from './draft.js';
 
 const DECO = { plant: P.plant, crate: P.crate, lamp: P.lamp, barrier: P.barrier };
 // 投影替身：方方正正的家具，中档以上只用一个藏在里面的方块投影，影子一样，省一半三角形。[宽, 高, 深, 颜色, 前后偏移]
@@ -25,35 +28,34 @@ const shade = (o, id) => { const q = SHADE[id]; if (!q) return o; for (const m o
 /** 倒影替身（高、极致档）：地上的倒影是糊的，另备一份低档面数的陈设和墙，只在镜子那一层（MIRROR）画；正本从镜子里藏起来 */
 const MIRROR = 1, rough = (fn, lv = 0.55) => { const { hi, lod } = toyTier; toyTier.hi = false; toyTier.lod = lv; setLite(lv < 0.6 ? 0 : 1); try { return fn(); } finally { toyTier.hi = hi; toyTier.lod = lod; setLite(hi ? 2 : 0); } };
 const caster = (geo, color, y) => { const k = new Kit(); k.add(geo, color, 'satin', { y }); const m = k.mesh(); m.name = 'caster'; m.receiveShadow = true; return m; };
-const SAFE_DROPS = [['ledger', 62], ['diamond', 38]]; // 行长的小保险柜：里面准是好东西
 export const TIER = ['bond', 'watch', 'ledger', 'diamond'];
 /** 推得走的大件：模型和碰撞由 heavy.js 建，这里只记下摆在哪 */
 const BULK = new Set(['pallet', 'atm', 'statue']);
 
 export class Level {
   constructor(S, map) {
-    this.S = S; this.map = map; this.grid = new Grid(map);
+    this.S = S; this.map = map; this.grid = new Grid(map); S.areas = new Areas(this.grid, map, S.run.hand); // 房间的边界：货、陈设一摆就要知道自己在哪间
     this.pal = S.run.place.pal; this.plan = planLevel(this.grid, FURN, { taken: S.run.plan.jackOff });
     this.root = new THREE.Group(); S.scene.add(this.root);
     this.rng = makeRng(S.run.seed);
     this.shelves = []; this.boxes = []; this.cases = []; this.arts = []; this.pallets = []; this.statues = []; this.gates = []; this.entries = []; this.trophy = null;
     /** bulk：等着 heavy.js 来建的大件；slots[家具 id]：只放了碰撞盒的家具在哪，模型由插件自己建；walls：保管箱一共几面墙 */
     this.bulk = []; this.slots = {}; this.walls = 0;
-    this.total = 0; this.twins = S.engine.tier > 1 ? new Map() : null; // 正本 → 倒影替身
+    this.whole = []; /* 顶点直接写成世界坐标的整块：原点不代表它在哪间，不参加分房间 */ this.total = 0; this.twins = S.engine.tier > 1 ? new Map() : null; // 正本 → 倒影替身
     const statics = []; setLite(S.engine.tier);
     const wall = () => buildWalls(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier), W = S.engine.tier === 2 ? withDetail({ e: 0.005, k: 1, lite: 0 }, wall) : wall(); /* 高档：墙上一厘米以内的倒角在二十米外不到一个像素，省掉 */ this.globes = W.globes; this.root.add(W.group);
-    this._openings(statics); this._props(statics); this._yard(statics);
+    this._openings(statics); this._props(statics); this._yard(statics); this._cracks();
     this.floor = buildFloor(this.grid, S, S.rf, this.plan);
     this.street = buildStreet(S, this.grid, S.rf, this.floor.voids); S.rf.hide.push(this.street.group);
-    const bake = (list) => bakeStatic(list, { size: S.engine.tier > 1 ? 13 : 17, name: 'statics' }), still = bake(S.areas?.split(statics, bake) || statics); // 盖着的房间里那份归各间自己，翻开才画
-    this.root.add(this.floor.group, still, buildDecor(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier, this.plan), this.street.group);
+    const bake = (list) => bakeStatic(list, { size: S.engine.tier > 1 ? 13 : 17, name: 'statics' }), still = bake([...S.areas.split(statics, bake), ...this.whole]), rooms = S.areas.rooms.map((r) => r.grp); // 盖着的房间里那份归各间自己，翻开才画
+    this.root.add(this.floor.group, still, buildDecor(this.grid, this.pal, S.light.L, S.run.skin, S.engine.tier, this.plan), this.street.group, ...rooms);
     this.ceiling = buildCeiling(this.grid, S.light.L, S.run.skin); this.root.add(this.ceiling);
-    this.doorBatch?.build(); if (this.twins) this._mirror(statics, still, W.group);
+    this.doorBatch?.build(); if (this.twins) this._mirror([...statics, ...this.whole], [still, ...rooms], W.group);
   }
   /** 倒影里换上替身：一样的位置、低档面数、不投影 */
   _mirror(statics, still, walls) {
     const S = this.S, m = bakeStatic(statics.map((o) => this.twins.get(o) || o), { cast: false, size: 26, name: 'mirror' }), w = rough(() => buildWalls(this.grid, this.pal, S.light.L, S.run.skin, 0).group); for (const o of w.children) o.castShadow = false;
-    m.add(...w.children); m.traverse((o) => o.layers.set(MIRROR)); this.root.add(m); S.rf.cam.layers.enable(MIRROR); S.rf.hide.push(still, walls); for (const g of this.doorBatch.groups.values()) S.rf.hide.push(g.im); /* 替身的柜门是关着焊死的，糊成一片看不出来 */ this.twins = null;
+    m.add(...w.children); m.traverse((o) => o.layers.set(MIRROR)); this.root.add(m); S.rf.cam.layers.enable(MIRROR); S.rf.hide.push(...still, walls); for (const g of this.doorBatch.groups.values()) S.rf.hide.push(g.im); /* 替身的柜门是关着焊死的，糊成一片看不出来 */ this.twins = null;
   }
   /** 给一件陈设登记替身：同样的摆法，按低档重建一遍 */
   _twin(o, make) { if (!this.twins) return; const t = rough(make); t.position.copy(o.position); t.quaternion.copy(o.quaternion); t.scale.copy(o.scale); this.twins.set(o, t); }
@@ -76,7 +78,7 @@ export class Level {
       const sc = x1 - x0 > 5 ? 1.16 : 1.02, hinge = new THREE.Group(), { group: d, wheel } = (S.engine.tier === 2 ? rough(P.vaultLeaf, 0.74) : P.vaultLeaf()); hinge.position.set(x0 - 0.42, 0, z + 0.86);
       d.scale.setScalar(sc); d.position.set(-(P.VAULT_R + 0.24) * sc, (P.VAULT_R + 0.12) * sc, -0.06 * sc); hinge.add(d); this.root.add(hinge);
       if (S.engine.tier > 0) { for (const m of d.children) if (m.isMesh) m.castShadow = false; const s = caster(new THREE.CylinderGeometry(P.VAULT_R - 0.25, P.VAULT_R - 0.25, 0.2, 28).rotateX(Math.PI / 2), '#5c7076', 0); s.position.z = -0.08; d.add(s); }
-      const leaf = { hinge, x: x0, cx: (x0 + x1) / 2, w: x1 - x0, z, set: (t) => { const u = clamp((t - 0.12) / 0.88, 0, 1); hinge.rotation.y = 0.06 + (1 - u) * 2.75; wheel.rotation.z = -t * 9; } };
+      const leaf = { hinge, x: x0, cx: (x0 + x1) / 2, w: x1 - x0, z, k: 1, hold: false, set: (t) => { if (leaf.hold) t = 0; leaf.k = t; const u = clamp((t - 0.12) / 0.88, 0, 1); hinge.rotation.y = 0.06 + (1 - u) * 2.75; wheel.rotation.z = -t * 9; } };
       leaf.set(1); if (this.twins) { const t = rough(P.vaultLeaf).group; t.scale.copy(d.scale); t.position.copy(d.position); t.traverse((o) => { o.layers.set(MIRROR); o.castShadow = false; }); hinge.add(t); S.rf.hide.push(d); }
       if (!this.vaultDoor) this.vaultDoor = leaf; else { const a = this.vaultDoor, f = a.set; a.set = (t) => { f(t); leaf.set(t); }; }
     }
@@ -88,7 +90,7 @@ export class Level {
       const gate = { x: (x0 + x1) / 2, z, leaves, open: 0, state: 'shut', t: 0, solid: G.solidBox(x0, z - 0.3, x1, z + 0.3, { tag: 'gate', h: 2 }) };
       this.gates.push(gate);
     }
-    if (jambs.pos.length) out.push(jambs.mesh());
+    if (jambs.pos.length) this.whole.push(jambs.mesh());
     // 安保大门：平时锁着，警报后撞开
     for (const m of G.marks.E || []) {
       const west = m.cx === 0, s = west ? 1 : -1, g = new THREE.Group(); g.position.set(m.x, 0, m.z);
@@ -185,17 +187,24 @@ export class Level {
     edge(x0 + 0.1, x0 + 0.1, z0, zb + 0.4); edge(x1 - 0.1, x1 - 0.1, z0, zb + 0.4);
     // 车尾坡道
     k.at({ x: v.x, z: v.rear + 0.62, y: 0.3 }, (q) => { q.add(taper(1.7, 0.08, 1.35, 1.7, 1.35, 0.02), '#8a5a34', 'satin', { rx: 0.44 }); q.both((u, s) => u.add(box(0.07, 0.12, 1.36, 0.02), '#ffc23d', 'satin', { x: 0.85 * s, rx: 0.44, y: 0.02 })); });
-    const m = k.mesh(); out.push(m);
+    this.whole.push(k.mesh());
     const add = (o, x, z, yaw = 0, s = 1, solid = 0.5) => { o = o.root || o; o.position.set(x, 0, z); o.rotation.y = yaw; o.scale.setScalar(s); o.updateMatrixWorld(true); out.push(o); if (solid) G.solidBox(x - solid, z - solid, x + solid, z + solid, { tag: 'prop', h: 1.2 }); };
     const rng = makeRng(this.S.run.skin * 7 + 3);
-    // 院角杂物：不挡道
-    const cors = [[x0 + 0.9, zb - 0.9], [x1 - 0.9, zb - 0.9], [x0 + 0.9, z0 + 1], [x1 - 0.9, z0 + 1]].filter(([x]) => Math.abs(x - v.x) > 4);
-    cors.forEach(([x, z], i) => { if (i < 2) { add(P.crate(), x, z, rng() * 0.6, 1); if (rng() < 0.6) add(P.crate(), x + (i ? -1.05 : 1.05), z, 0.2, 0.8, 0.4); } else add(P.plant(), x, z, 0, 1.15, 0.35); });
+    // 院角杂物：不挡道，让开押运车的车位、侧窗翻出来往车尾跑的那条路
+    const bay = bayOf(G, this.map), wins = this.map.windows?.map((w) => spanOf(G, w)) || [], clear = ([x, z], r = 0.6) => Math.abs(x - v.x) > 4 && !(bay && Math.abs(x - bay.x) < bay.w / 2 + r && Math.abs(z - bay.z) < bay.l / 2 + r) && !wins.some((w) => z > w.z - 4 && x > Math.min(w.x, v.x) - 1.9 && x < Math.max(w.x, v.x) + 1.9);
+    const cors = [[x0 + 0.9, zb - 0.9], [x1 - 0.9, zb - 0.9], [x0 + 0.9, z0 + 1], [x1 - 0.9, z0 + 1]];
+    cors.forEach(([x, z], i) => { if (!clear([x, z])) return; if (i < 2) { add(P.crate(), x, z, rng() * 0.6, 1); const q = [x + (i ? -1.05 : 1.05), z]; if (rng() < 0.6 && clear(q)) add(P.crate(), ...q, 0.2, 0.8, 0.4); } else add(P.plant(), x, z, 0, 1.15, 0.35); });
     // 招牌：立在朝向院子的后墙上。地图写了 signX 的照它摆（侧窗那一段墙让开），没写的居中
     try {
       const sg = P.sign(this.map.sign, { color: pal.trim === '#ffc23d' ? '#ef4a2a' : pal.trim }), hw = G.walls.find((w) => w.dir === 'h' && w.tall && w.z0 > v.rear);
       if (hw) { const b = new THREE.Box3().setFromObject(sg), sc = Math.min(2.2, 4.6 / Math.max(0.1, b.max.x - b.min.x)); sg.scale.setScalar(sc); sg.position.set(this.map.signX ?? clamp((hw.x0 + hw.x1) / 2, v.x - 9, v.x + 9), hw.h + 0.02, hw.z1 + 0.1); out.push(sg); }
     } catch { /* 同上 */ }
+  }
+
+  /** 裂缝墙：能炸开的那几段先看得见。炸开由道具和 rooms 插件管 */
+  _cracks() {
+    const G = this.grid; this.cracks = {};
+    for (const [i, c] of (this.map.cracks || []).entries()) { const q = spanOf(G, c), w = G.walls.find((o) => o.dir === c.dir && q.x >= o.x0 && q.x <= o.x1 && q.z >= o.z0 && q.z <= o.z1), m = crack({ len: c.n * CELL, t: w?.type === '%' ? 1.1 : 0.7, h: w?.h ?? 1.25, seed: this.S.run.skin * 3 + i + 1 }); m.position.set(q.x, 0, q.z); if (c.dir === 'v') m.rotation.y = Math.PI / 2; this.root.add(m); this.cracks[c.id] = { ...c, ...q, mesh: m, wall: w }; }
   }
 
   // ---------- 状态推进 ----------

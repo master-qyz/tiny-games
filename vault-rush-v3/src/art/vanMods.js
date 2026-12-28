@@ -1,4 +1,4 @@
-// 货车改装件（一）：货厢、装甲、漏油。每件一个函数，按等级往 k（车身）和 r（车顶，可整体隐藏）里添零件；占位见 vanBody.js 的 plan()。
+// 货车改装件（一）：货厢、装甲。每件一个函数，按等级往 k（车身）和 r（车顶，可整体隐藏）里添零件；占位见 vanBody.js 的 plan()。
 // 节点等级换大件，中间每一级也至少多一样看得见的东西。
 import * as THREE from 'three';
 import { taper, ring, extrude, hexa, torus, capsule } from './kit.js';
@@ -121,24 +121,4 @@ function plough(k, Q, A) {
   }
 }
 
-// ================================================================ 漏油
-/** 油桶躺在尾顶：桶底朝后，黄底黑油滴，追车时正对着镜头。3 级起两根喷嘴探出车尾；5 级换成旋转油塔（塔头见 turretGeo） */
-export function modOil(k, Q) {
-  const lv = Q.L.oil, { os } = Q; if (!os) return; const y = Q.deck, z = Q.Z0 + 0.33, two = lv >= 2, xs = os >= 3 ? [0.57, -0.57] : two ? [0.23, -0.23] : [0], R = os >= 3 ? 0.165 : 0.2, Y = y + 0.03 + R;
-  k.add(box(os >= 3 ? 1.46 : two ? 0.96 : 0.56, 0.06, 0.5, 0.015), '#3a3335', 'metal', { y: y + 0.02, z });
-  for (const x of xs) {
-    k.at({ x, y: Y, z }, (q) => { q.add(cyl(R, R, 0.58, 18, 0.02), '#2b2627', 'gloss', { rx: HPI, ao: 0 }); for (const d of [-0.2, 0, 0.2]) q.add(cyl(R + 0.012, R + 0.012, d ? 0.03 : 0.12, 18, 0), C.hz, 'paint', { z: d, rx: HPI, ao: 0 });
-      q.add(cyl(R * 0.94, R * 0.94, 0.02, 18, 0.005), C.hz, 'paint', { z: -0.293, rx: HPI, ao: 0 }); q.add(extrude([[0, 0.105], [0.035, 0.035], [0.055, -0.02], [0.045, -0.062], [0, -0.082], [-0.045, -0.062], [-0.055, -0.02], [-0.035, 0.035]].map(([a, b]) => [a * R * 6, b * R * 6]), 0.02, 0), BLK, 'gloss', { z: -0.303, ao: 0 }); });
-    k.add(box(0.05, 0.03, 0.54, 0), '#5f331d', 'leather', { x, y: Y + R + 0.004, z, ao: 0 });
-  }
-  if (os === 2) for (const x of xs) { const dx = x * 1.15, zz = Q.Z0; k.add(tube([[x, Y + R - 0.02, z - 0.1], [x, Y + R + 0.08, z - 0.2], [dx, Y + R + 0.06, zz - 0.04], [dx, Y + 0.02, zz - 0.2]], 0.045, 12, 8), '#d9a03c', 'brass', { ao: 0 }); k.at({ x: dx, y: Y - 0.03, z: zz - 0.235, rx: 0.5 }, (q) => { q.add(lathe([[0.05, 0.08], [0.06, 0.05], [0.1, -0.06], [0.1, -0.09], [0.075, -0.09]], 12, 0.006), BLK, 'gloss', { ao: 0 }); q.add(cyl(0.106, 0.106, 0.025, 12, 0), C.hz, 'paint', { y: -0.05, ao: 0 }); }); }
-  if (os === 2 && lv >= 4) k.at({ y: Y + R + 0.03, z: z + 0.1 }, (q) => { q.add(cyl(0.19, 0.19, 0.07, 18, 0.014), C.chr, 'chrome', { rx: HPI - 0.4, y: 0.18, ao: 0 }); q.add(cyl(0.16, 0.16, 0.078, 18, 0), '#fff3d8', [0.5, 0, 0.4], { rx: HPI - 0.4, y: 0.18, ao: 0 }); q.add(box(0.026, 0.14, 0.092, 0), '#e8401f', 'gloss', { rx: -0.4, y: 0.215, rz: 0, ao: 0 }); q.add(cyl(0.03, 0.03, 0.1, 10, 0), BLK, 'gloss', { rx: HPI - 0.4, y: 0.18, ao: 0 }); q.add(box(0.36, 0.04, 0.08, 0.01), '#3a3335', 'metal', { ao: 0 }); });
-  if (os >= 3) { k.add(cyl(0.33, 0.3, 0.12, 20, 0.02), C.plate, STEEL, { y: y + 0.08, z, ao: 0 }); k.add(ring(0.34, 0.27, 0.035, 20, 0), C.hz, 'paint', { y: y + 0.15, z, ao: 0 }); }
-}
-/** 油塔塔头：原点在转轴底部，炮口朝 −Z */
-export function buildTurret(k) {
-  k.add(lathe([[0.27, 0], [0.28, 0.06], [0.24, 0.17], [0.14, 0.25], [0, 0.27]], 18, 0.012, { smooth: true }), C.plate, STEEL, { ao: 0.4 }); k.add(cyl(0.283, 0.283, 0.04, 18, 0), C.hz, 'paint', { y: 0.06, ao: 0 });
-  k.add(box(0.34, 0.15, 0.2, 0.04), C.plate, STEEL, { y: 0.13, z: -0.2, ao: 0 }); k.both((q, s) => { q.add(cyl(0.05, 0.05, 0.5, 12, 0.008), '#d9a03c', 'brass', { x: 0.09 * s, y: 0.13, z: -0.5, rx: HPI, ao: 0 }); q.add(cyl(0.075, 0.075, 0.12, 12, 0.012), BLK, 'gloss', { x: 0.09 * s, y: 0.13, z: -0.7, rx: HPI, ao: 0 }); q.add(cyl(0.08, 0.08, 0.03, 12, 0), C.hz, 'paint', { x: 0.09 * s, y: 0.13, z: -0.7, rx: HPI, ao: 0 }); });
-  k.add(cyl(0.12, 0.12, 0.16, 14, 0.03), '#2b2627', 'gloss', { y: 0.31, ao: 0 }); k.add(cyl(0.125, 0.125, 0.05, 14, 0), C.hz, 'paint', { y: 0.31, ao: 0 }); k.add(sphere(0.055, 10, 8), '#ffa21c', 'glow', { y: 0.42, ao: 0 });
-}
 export { STEEL, BLK };

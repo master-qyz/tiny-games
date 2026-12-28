@@ -8,6 +8,8 @@ export const isDesk = !!D, isDeck = !!D?.deck;
 export const storage = D?.storage || local();              // 存档放哪：给 new State(storage)
 export const quit = () => D?.quit?.();
 export const setWindow = (w) => D?.setWindow?.(w);         // 'full' 或 '1280x720'
+export const lastWindow = () => D?.lastWindow?.() || '1280x800'; // 上次选的窗口大小
+export const onFull = (f) => D?.onfull?.(f);                // 不是在游戏里点的：F11、Alt+Enter、苹果的绿灯
 export const achieve = (id) => D?.steam?.achieve?.(id);    // 现在 steam 恒为空；以后只改桌面壳一处
 export const shareFile = async ({ name, text }) => {       // 导出存档文件：桌面版写盘；iPad 走分享菜单；其余下载
   if (D?.saveFile) return D.saveFile(name, text);

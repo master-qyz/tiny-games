@@ -1,118 +1,148 @@
-// 伙计：兔子(钞票)、棕熊(金条/钱袋)、浣熊(保管箱)。自动取货 → 回车尾卸货 → 循环。黑客、车神不进门。
-// 手里、背上都是货本身（item），拿到手就锁价，和玩家一个规矩；by = 'crew:<谁>'
+// 伙计：兔子(钞票)、棕熊(金条/钱袋/玩家掉的货)、浣熊(保管箱)。自动取货 → 回车尾卸货 → 循环。黑客、车神不进门。
+// 这里管走路、害怕、被哨子叫、断路后等着、被掀翻；挑活、干活、卸货在 crewJobs.js。
+// 一个伙计 w：state idle 找活 · go 去 · work 干 · home 回车尾 · unload 卸 · back 空手回等候点 · wait 出不去，抱着货在卷闸里侧挥手 · post 站在指定的点上
+//   · scout 去翻一间 · dash 冲向保安 · hug 抱着腿 · crouch 蹲着喘气。scare（抱头）、fall（趴着）叠在上面，过完接着原来的事
+// 别的插件只从 S.api.crew 进来（见 api，由 mods/skill/count.js 登记：伙计比插件先建好）。任何时候都不会丢下他们：开走时在哪都一起上车
 import * as THREE from 'three';
 import { L } from '../i18n.js';
 import { CREW } from '../data/kit.js';
 import { MATE } from '../data/tune.js';
 import { createCharacter } from '../art/characters.js';
 import { moveAgent, lean } from './guards.js';
+import { pick, claim, free, work, unload, carry, board, LINES } from './crewJobs.js';
 
-const _a = new THREE.Vector3(), _b = new THREE.Vector3();
-const BODYS = { rabbit: 'runner', bear: 'muscle', raccoon: 'smith' }; // 伙计 → 人物模型
-const LINES = { rabbit: [L('来了来了！', 'Coming, coming!'), L('这趟满载！', 'Full load!'), L('腿要断了……', 'My poor legs...')], bear: [L('小意思。', 'Light work.'), L('再来十根！', 'Ten more!'), L('哼哧……', 'Hnnngh...')], raccoon: [L('听，咔哒。', 'Hear that? Click.'), L('老型号了。', 'An old model.'), L('手感不错。', 'Feels nice.')] };
-const STEP = 0.55; // 站在货架前多远
+const _a = new THREE.Vector3(), BODYS = { rabbit: 'runner', bear: 'muscle', raccoon: 'smith' }; // 伙计 → 人物模型
+const BUSY = new Set(['dash', 'hug', 'crouch', 'scout']); // 这几件事不会被别的叫走
 
 export class Crew {
-  constructor(S) { this.S = S; this.list = []; for (const c of S.run.kit.crew) if (CREW[c.id].walks) this._add(c.id, c.lv); }
+  constructor(S) {
+    this.S = S; this.list = []; this.brave = false; this.late = null; this.shut = null; for (const c of S.run.kit.crew) if (CREW[c.id].walks) this._add(c.id, c.lv);
+    S.bus.on('cut', (e) => this._cut(e));
+  }
+  /**
+   * S.api.crew：list 全部伙计 · brave 可写，真 = 谁都不怕 · late(x,z) 可写，返回真 = 那处货留到最后拿
+   * focus(x,z,sec) 都来搬这一片，那里没货就走过去站住，返回去了几个 · scout(door) 离得最近的一个冲进那间翻开，返回他 · hug(保安们,sec) 一人抱一条腿，返回抱上几个
+   * recall() 都回车尾 · knock(x,z,r,sec) 掀翻 r 米内的 · hop(w) 原地蹦一下
+   */
+  api() {
+    const C = this; return {
+      get list() { return C.list; }, get brave() { return C.brave; }, set brave(v) { C.brave = !!v; }, get late() { return C.late; }, set late(f) { C.late = f; },
+      focus: (x, z, sec) => C.focus(x, z, sec), scout: (d) => C.scout(d), hug: (list, sec) => C.hug(list, sec), recall: () => C.recall(), knock: (x, z, r, sec) => C.knock(x, z, r, sec), hop: (w) => C.hop(w),
+    };
+  }
   _add(id, lv) {
     const S = this.S, M = MATE[id], i = lv - 1, ch = lean(S, () => createCharacter({ kind: BODYS[id] || 'runner', seed: 3 })), k = this.list.length, x = S.grid.van.x + 2.6 + (k % 2) * 0.9, z = S.grid.van.rear + 0.6 + Math.floor(k / 2) * 0.9; S.scene.add(ch.root);
-    this.list.push({ id, by: 'crew:' + id, lv, ch, x, z, vx: 0, vz: 0, yaw: 0, state: 'idle', t: 0.4 + k * 0.35, bag: [], hold: [], cap: (M.cap || M.gold)[i], sacks: M.sack?.[i] ?? 0, step: M.step ?? 0, sec: M.sec?.[i] ?? 0, speed: M.speed * (1 + MATE.lvSpeed * i), scare: 0, path: null, stuck: 0, home: { x, z } });
+    this.list.push({ id, by: 'crew:' + id, lv, ch, x, z, vx: 0, vz: 0, y: 0, yaw: 0, state: 'idle', t: 0.4 + k * 0.35, bag: [], hold: [], cap: (M.cap || M.gold)[i], sacks: M.sack?.[i] ?? 0, step: M.step ?? 0, sec: M.sec?.[i] ?? 0, speed: M.speed * (1 + MATE.lvSpeed * i), scare: 0, calm: 0, fall: 0, hopV: 0, path: null, stuck: 0, focus: null, home: { x, z } });
   }
+  /** 从车尾量出去的距离场，走不到的地方是无穷大。墙和门一变就重新铺（S.refreshPaths 清掉） */
   field() { const S = this.S; if (!S.vanField) S.vanField = S.grid.distField(S.grid.van.x, S.grid.van.rear + 1.4, 0.42); return S.vanField; }
-  // ---------------------------------------------------------------- 选活
   /** 那间房翻开了没有：没探开的不搬 */
-  _open(x, z) { const R = this.S.api.rooms; if (!R) return true; const id = R.at(x, z); return id == null || R.isOpen(id); }
-  /** 再拿一件这个，车上还收不收（算上手里已有的） */
-  _room(w, type) { const S = this.S; return S.van.accepts(S.take.sample(type), this._rest(w)); }
-  _pick(w) {
-    const S = this.S, f = this.field(), cur = S.interact.active, V = S.level; let b = null, bd = 1e9; w.full = false;
-    const consider = (x, z, o) => { if (!this._open(x, z)) return; const d = S.grid.dist(f, x, z) * 0.6 + Math.hypot(x - w.x, z - w.z) * 0.4 + (o.pen || 0); if (d < bd) { bd = d; b = o; } };
-    const shelf = (type) => { for (const s of V.shelves) if (s.type === type && s.n - (s.res || 0) > 0 && cur?.sh !== s) consider(s.x, s.z, { type: 'shelf', s, x: s.x, z: s.z, yaw: s.all ? Math.PI : s.yaw }); };
-    if (w.id === 'raccoon') { if (!this._room(w, 'bond')) { w.full = true; return null; } for (const x of V.boxes) if (!x.done && !x.claim && cur?.b !== x && S.crack.lock?.b !== x) consider(x.x, x.z, { type: 'box', x: x.x + Math.sin(x.yaw) * 0.45, z: x.z + Math.cos(x.yaw) * 0.45, box: x, yaw: x.yaw }); }
-    else if (w.id === 'bear') {
-      const sacks = w.hold.some((i) => i.it.type === 'coin'), au = !sacks && this._room(w, 'gold'), co = (sacks || !w.hold.length) && w.hold.length < w.sacks && this._room(w, 'coin'); if (!au && !co && !w.hold.length) { w.full = true; return null; } // 肩上扛袋就不再抱金条
-      if (au) shelf('gold');
-      for (const l of S.items.loose) if ((l.type === 'coin' ? co : l.type === 'gold' && au) && l.rest && !l.claim && Math.hypot(l.x - S.player.pos.x, l.z - S.player.pos.z) > 1.6) consider(l.x, l.z, { type: 'loose', l, x: l.x, z: l.z, pen: l.type === 'coin' ? 6 : 0 });
-    } else { if (!this._room(w, 'cash')) { w.full = true; return null; } shelf('cash'); }
-    return b;
-  }
-  _go(w, x, z, state) { w.path = this.S.grid.path(w.x, w.z, x, z); w.pi = 1; w.state = state; w.stuck = 0; w.ghost = false; if (!w.path) { w.state = 'idle'; w.t = MATE.wait; } }
-  _walk(w, dt) { // 返回 true 表示到了
-    const p = w.path?.[w.pi]; if (!p) return true; const S = this.S, last = w.pi === w.path.length - 1, load = w.bag.length + w.hold.length * 3, d = moveAgent(S, w, p.x, p.z, (w.speed * S.mult.get('crew')) / (1 + load * 0.012), dt);
-    if (d < (last ? 0.55 : 0.4)) w.pi++; if (w.moved < 0.5) { if ((w.stuck += dt) > MATE.stuck) w.ghost = true; } else w.stuck = Math.max(0, w.stuck - dt); if (w.stuck > 4) { const q = w.path[w.path.length - 1]; w.x = p.x; w.z = p.z; w.stuck = 0; if (last) { w.x = q.x; w.z = q.z; } } return !w.path[w.pi];
-  }
-  _say(w) { const R = this.S.rng; if (R() < 0.2) this.S.ui.floatAt(_a.set(w.x, 2.2, w.z), this.S.camera, LINES[w.id][Math.floor(R() * 3)], 'info', 0.62); }
-  scare(w, t = MATE.scareT) { if (w.scare > 0) return; w.scare = t; this.S.ui.floatAt(_a.set(w.x, 2.1, w.z), this.S.camera, L('别打我！', "Don't hit me!"), 'info', 0.8); }
+  open(x, z) { const R = this.S.api.rooms; if (!R) return true; const id = R.at(x, z); return id == null || R.isOpen(id); }
 
+  // ---------------------------------------------------------------- 被人叫
+  _live() { return this.list.filter((w) => !w.in); }
+  /** 放下手头的事去干别的。手里、背上的货带着走 */
+  _drop(w) { free(w); w.path = null; w.stuffed = false; w.t = 0; }
+  focus(x, z, sec) { let n = 0; for (const w of this._live()) { if (BUSY.has(w.state)) continue; this._drop(w); w.focus = { x, z, end: this.S.t + sec }; w.state = 'idle'; w.first = true; n++; } return n; }
+  recall() { for (const w of this._live()) { if (BUSY.has(w.state)) continue; this._drop(w); w.focus = null; if (w.bag.length + w.hold.length) this._home(w); else this._go(w, w.home.x, w.home.z, 'back'); } }
+  /** 冲进一间没翻开的。锁着的摇头不去 */
+  scout(door) {
+    const R = this.S.api.rooms, id = door?.room?.id ?? door?.room; if (!id || !R || R.isOpen(id) || door.state === 'locked') return null;
+    let b = null, bd = 1e9; for (const w of this._live()) { const d = Math.hypot(w.x - door.x, w.z - door.z); if (d < bd && !BUSY.has(w.state) && w.fall <= 0) { bd = d; b = w; } } if (!b) return null;
+    this._drop(b); b.door = door; b.room = id; b.scare = 0; this._go(b, door.x - (door.nx || 0) * 0.9, door.z - (door.nz || 0) * 0.9, 'scout'); if (b.state !== 'scout') { b.door = null; return null; } b.stage = 0; return b;
+  }
+  hug(list, sec) {
+    let n = 0; const D = MATE.dash, idle = this._live().filter((w) => !BUSY.has(w.state) && w.fall <= 0);
+    for (const g of list) { let b = -1, bd = 1e9; idle.forEach((w, i) => { const d = Math.hypot(w.x - g.x, w.z - g.z); if (d < bd) { bd = d; b = i; } }); if (b < 0) break; const w = idle.splice(b, 1)[0]; this._drop(w); w.scare = 0; w.state = 'dash'; w.g = g; w.hugT = sec; w.fx = w.x; w.fz = w.z; w.T = bd <= D[0] ? D[1] : D[2]; n++; } return n;
+  }
+  /** 被爆炸掀翻：趴一会儿，货不撒 */
+  knock(x, z, r, sec = MATE.fall) { let n = 0; for (const w of this._live()) if (Math.hypot(w.x - x, w.z - z) < r) { if (w.state === 'hug') this._let(w); w.fall = sec; w.vx = w.vz = 0; n++; } return n; }
+  hop(w) { if (w.y <= 0 && w.hopV <= 0) w.hopV = 4.2; }
+  scare(w, t = MATE.scareT) { if (w.scare > 0 || this.brave) return; w.scare = t; this.float(w, L('别打我！', "Don't hit me!"), 0.8); }
+
+  // ---------------------------------------------------------------- 走路
+  float(w, text, size = 0.75) { this.S.ui.floatAt(_a.set(w.x, 2.15, w.z), this.S.camera, text, 'info', size); }
+  say(w) { const R = this.S.rng; if (R() < 0.2) this.float(w, LINES[w.id][Math.floor(R() * 3)], 0.62); }
+  fullUp(w) { if (w.told) return; w.told = true; this.float(w, L('车满了！', "Van's full!")); }
+  _go(w, x, z, state) { w.path = this.S.grid.path(w.x, w.z, x, z); w.pi = 1; w.state = state; w.stuck = 0; w.ghost = false; if (!w.path) { w.state = 'idle'; w.t = MATE.wait; } return !!w.path; }
+  _home(w) { const V = this.S.grid.van, R = this.S.rng; if (!this._go(w, V.x + (R() - 0.5) * 2, V.rear + 1.2 + R() * 0.8, 'home')) this._wait(w); }
+  /** 镜头里看得见他吗（看得见就不许瞬移） */
+  _seen(w) { if (this.open(w.x, w.z) === false) return false; _a.set(w.x, 0.8, w.z).project(this.S.camera); return Math.abs(_a.x) < 1.08 && Math.abs(_a.y) < 1.12 && _a.z < 1; }
+  /** 沿折线走一步，返回 true 表示到了。卡住：先穿过推车，再重新找路，最后没人看着时挪过去 */
+  _walk(w, dt) {
+    const p = w.path?.[w.pi]; if (!p) return true; const S = this.S, last = w.pi === w.path.length - 1, load = w.bag.length + w.hold.length * 3;
+    const d = moveAgent(S, w, p.x, p.z, (w.speed * S.mult.get('crew') * (w.focus ? MATE.focus.speed : 1) * (w.state === 'scout' ? 1.5 : 1)) / (1 + load * 0.012), dt);
+    if (d < (last ? 0.55 : 0.4)) w.pi++; if (w.moved < 0.5) { if ((w.stuck += dt) > MATE.stuck) w.ghost = true; } else w.stuck = Math.max(0, w.stuck - dt);
+    if (w.stuck > 4) { const q = w.path[w.path.length - 1]; if (!this._seen(w)) { w.x = p.x; w.z = p.z; w.stuck = 0; if (last) { w.x = q.x; w.z = q.z; } } else { const f = S.grid.path(w.x, w.z, q.x, q.z); w.stuck = 1; if (f) { w.path = f; w.pi = 1; } else { this._lost(w); return false; } } }
+    return !w.path?.[w.pi];
+  }
+  /** 走着走着路断了 */
+  _lost(w) { free(w); if (w.state === 'scout') w.door = null; if (w.bag.length + w.hold.length) this._home(w); else { w.path = null; w.state = 'idle'; w.t = 0.6; } }
+  /** 回不到车尾：抱着货到卷闸里侧挥手等着，不接新活。每秒多看一眼路通了没有 */
+  _wait(w) {
+    const S = this.S, C = this.shut; w.t = MATE.wait; w.state = 'wait'; w.path = null; if (!C) return;
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, x = C.x + Math.sin(a) * 1.5, z = C.z + Math.cos(a) * 1.5; if (S.grid.dist(this.field(), x, z) !== Infinity) continue; const p = S.grid.path(w.x, w.z, x, z); if (p) { w.path = p; w.pi = 1; return; } }
+  }
+  /** 断路：谁的路线都作废，重新量一遍还通不通 */
+  _cut(e) { const x = e.exits?.[e.cut]; this.shut = x ? { x: x.x, z: x.z } : null; for (const w of this._live()) { if (BUSY.has(w.state) || w.state === 'unload') continue; free(w); w.path = null; if (w.bag.length + w.hold.length) this._home(w); else { w.state = 'idle'; w.t = this.S.rng() * 0.5; } } }
+
+  // ---------------------------------------------------------------- 每帧
   update(dt) {
-    const S = this.S, live = S.phase === 'play', R = S.rng;
+    const S = this.S, live = S.phase === 'play';
     for (const w of this.list) {
-      if (w.in) continue; let action = 'none'; const g = S.guards.near(w.x, w.z, MATE.scareR); if (g && live && w.scare <= 0 && (w.calm || 0) <= 0) { this.scare(w); w.calm = MATE.calm; } w.calm = Math.max(0, (w.calm || 0) - dt);
-      if (w.scare > 0) { w.scare -= dt; w.vx = w.vz = 0; w.ch.animate(dt, { speed: 0, carry: 'none', action: 'none', scared: true }); this._carry(w); continue; }
+      if (w.in) continue; let act = 'none', still = true; w.calm = Math.max(0, w.calm - dt); if (w.hopV > 0 || w.y > 0) { w.hopV -= 16 * dt; w.y = Math.max(0, w.y + w.hopV * dt); if (w.y === 0) w.hopV = 0; }
+      if (w.focus && (S.t >= w.focus.end || !live)) w.focus = null;
+      if (w.fall > 0) { w.fall -= dt; w.vx = w.vz = 0; this._pose(w, dt, 0, 'none', 'stun'); continue; }
+      if (live && !this.brave && w.scare <= 0 && w.calm <= 0 && !BUSY.has(w.state) && S.guards.near(w.x, w.z, MATE.scareR)) { this.scare(w); w.calm = MATE.calm; }
+      if (w.scare > 0) { w.scare -= dt; w.vx = w.vz = 0; this._pose(w, dt, 0, 'none', 'scared'); continue; }
       if (live || S.phase === 'leaving') switch (w.state) {
-        case 'idle': w.vx = w.vz = 0; if ((w.t -= dt) > 0) break; {
-          if (w.stuffed && w.bag.length) { if (!S.van.accepts(w.bag[0], w.bag.slice(1))) { w.t = 2; break; } w.stuffed = false; this._home(w); break; } // 抱着卸不掉的货等在车旁
-          if (w.bag.length + w.hold.length >= w.cap) { this._home(w); break; }
-          const j = this._pick(w); if (!j) { if (w.bag.length + w.hold.length) this._home(w); else { w.t = 1.2; if (w.full) this._full(w); if (Math.hypot(w.x - w.home.x, w.z - w.home.z) > 2) this._go(w, w.home.x, w.home.z, 'back'); } break; }
-          w.job = j; const k = j.s?.all ? 0.95 : STEP, q = j.type === 'shelf' ? { x: j.x + Math.sin(j.yaw) * k + Math.cos(j.yaw) * (R() - 0.5), z: j.z + Math.cos(j.yaw) * k - Math.sin(j.yaw) * (R() - 0.5) } : j;
-          if (j.s) { w.want = Math.min(w.cap - w.bag.length - w.hold.length, j.s.n - (j.s.res || 0)); j.s.res = (j.s.res || 0) + w.want; } if (j.l) j.l.claim = w; if (j.box) j.box.claim = w; this._go(w, q.x, q.z, 'go'); if (w.state === 'idle') this._free(w); break; }
-        case 'back': if (this._walk(w, dt)) { w.state = 'idle'; w.t = 1; } break;
-        case 'go': if (this._walk(w, dt)) { w.state = 'work'; w.t = 0; } break;
-        case 'work': action = this._work(w, dt); break;
-        case 'home': if (this._walk(w, dt)) { w.state = 'unload'; w.t = 0; } break;
-        case 'unload': action = 'throw'; w.vx = w.vz = 0; if ((w.t -= dt) <= 0) this._unload(w); break;
+        case 'idle': w.vx = w.vz = 0; if ((w.t -= dt) <= 0) this._idle(w); if (w.state === 'idle' && (w.full || w.stuffed) && Math.sin(S.t * 0.9 + w.home.x) > 0.6) act = 'wave'; break;
+        case 'back': if (this._walk(w, dt)) { w.state = 'idle'; w.t = 1; } still = false; break;
+        case 'post': if (!w.focus) { w.state = 'idle'; w.t = 0; } else if (this._walk(w, dt)) { w.vx = w.vz = 0; w.focus.there = true; } still = false; break; // 站住，等这段时间过完
+        case 'go': if (this._walk(w, dt)) { w.state = 'work'; w.t = 0; } still = false; break;
+        case 'work': act = work(this, w, dt); break;
+        case 'home': if (this._walk(w, dt)) { w.state = 'unload'; w.t = 0; } still = false; break;
+        case 'unload': act = 'throw'; w.vx = w.vz = 0; if ((w.t -= dt) <= 0) unload(this, w); break;
+        case 'wait': if (w.path && !this._walk(w, dt)) { still = false; break; } w.path = null; w.vx = w.vz = 0; act = 'wave'; if (this.shut) w.yaw = Math.atan2(this.shut.x - w.x, this.shut.z - w.z); if ((w.t -= dt) <= 0) { w.t = MATE.wait; if (S.grid.dist(this.field(), w.x, w.z) !== Infinity) this._home(w); } break;
+        case 'scout': still = false; this._scout(w, dt); break;
+        case 'dash': still = false; this._dash(w, dt); break;
+        case 'hug': this._hug(w, dt); act = 'grab'; break;
+        case 'crouch': w.vx = w.vz = 0; if ((w.t -= dt) <= 0) { w.state = 'idle'; w.t = 0; } this._pose(w, dt, 0, 'none', 'scared'); continue;
         default:
       }
-      const carry = w.hold.length ? (w.hold[0].it.type === 'coin' ? 'shoulder' : 'stack') : 'none', r = w.ch.root; r.position.set(w.x, 0, w.z); r.rotation.y = w.yaw;
-      w.ch.animate(dt, { speed: w.state === 'work' || w.state === 'unload' ? 0 : Math.hypot(w.vx, w.vz), carry, action, stun: false, scared: false, lean: 0 }); this._carry(w);
+      this._pose(w, dt, still ? 0 : Math.hypot(w.vx, w.vz), act);
     }
   }
-  _free(w) { const j = w.job; if (!j) return; if (j.s && w.want > 0) j.s.res = Math.max(0, j.s.res - w.want); w.want = 0; if (j.l) j.l.claim = null; if (j.box) j.box.claim = null; w.job = null; }
-  _home(w) { const R = this.S.rng; this._go(w, this.S.grid.van.x + (R() - 0.5) * 2, this.S.grid.van.rear + 1.2 + R() * 0.8, 'home'); if (w.state === 'idle') w.t = 0.5; }
-  _stow(w, it) { w.bag.push(it); w.ch.setBag(w.bag.length / w.cap); this.S.take.got(it, w.by); }
-  _work(w, dt) {
-    const S = this.S, j = w.job; w.vx = w.vz = 0; if (j.yaw !== undefined) w.yaw = j.yaw + Math.PI; w.t += dt * S.mult.get('crew'); const back = (o) => w.ch.anchors.back.getWorldPosition(o);
-    if (j.type === 'shelf') {
-      if (w.t > w.step) {
-        w.t = 0; if (w.want > 0 && j.s.n > 0) {
-          const i = --j.s.n, h = j.s.h[i], it = S.take.make(j.s.type, { ...j.s.src, how: 'crew' }, w.by); w.want--; j.s.res = Math.max(0, j.s.res - 1);
-          if (it.type === 'cash') { this._stow(w, it); S.items.launch(h, j.s.slots[i], back, { dur: 0.3, arc: 0.4, s1: 0.6 }); } else { w.hold.push({ it, h, f: 0, from: j.s.slots[i] }); S.take.got(it, w.by); }
-        } else { this._free(w); this._say(w); w.state = 'idle'; w.t = 0; }
-      } return 'grab';
-    }
-    if (j.type === 'loose') { const l = j.l; if (!l.gone && w.t > 0.25) { S.items.remove(l, true); S.take.lock(l.item, w.by); w.hold.push({ it: l.item, h: l.h, f: 0, from: new THREE.Vector3(l.x, l.y, l.z) }); S.take.got(l.item, w.by); } if (l.gone || w.t > 0.25) { w.job = null; w.state = 'idle'; w.t = 0; } return 'grab'; }
-    if (j.type === 'box') {
-      const b = j.box, done = () => { b.claim = null; w.job = null; w.state = 'idle'; w.t = 0.5; }; if (b.done) { done(); return 'pick'; } // 被铁锤抢先砸开了
-      if (w.t > w.sec) { done(); S.crack.reveal(b, (it, h, p) => { this._stow(w, it); S.items.launch(h, p, back, { dur: 0.3, arc: 0.3, s1: 0.7 }); }, { quiet: true, by: w.by, how: 'crew' }); } return 'pick';
-    }
-    return 'none';
+  _pose(w, dt, speed, action, how = '') {
+    const r = w.ch.root; r.position.set(w.x, w.y, w.z); r.rotation.y = w.yaw; const c = w.hold.length ? (w.hold[0].it.type === 'coin' ? 'shoulder' : 'stack') : 'none';
+    w.ch.animate(dt, { speed, carry: how ? 'none' : c, action, stun: how === 'stun', scared: how === 'scared', lean: 0 }); carry(this, w);
   }
-  /** 手里、背上的全部货（换货按整批算） */
-  _rest(w) { const out = w.hold.map((i) => i.it); out.push(...w.bag); return out; }
-  _unload(w) {
-    const S = this.S, i = w.hold.pop(); let r = null;
-    if (i) { S.items.tint(i.h, null); r = S.van.load(i.it, { by: w.by, from: i.p || _a.set(w.x, 1, w.z), h: i.h, arc: 0.6, rest: this._rest(w) }); if (!r) S.items.drop(i.it, w.x + 1, 0.8, w.z, 1.5, 1, 0.5, { h: i.h }); }
-    else if (w.bag.length) {
-      const b = w.bag.pop(); w.ch.anchors.back.getWorldPosition(_b); r = S.van.load(b, { by: w.by, from: _b, arc: 0.7, rest: this._rest(w) });
-      if (!r) { w.bag.push(b); w.stuffed = true; this._full(w); w.state = 'idle'; w.t = 2; return; } // 装不下：货留在包里，不丢
-      w.ch.setBag(w.bag.length / w.cap);
-    }
-    if (r) S.audio.play('unload', { vol: 0.35 }); else if (i) this._full(w); w.t = 0.07; if (!w.bag.length && !w.hold.length) { w.state = 'idle'; w.t = r ? 0.15 : 3; }
+  _idle(w) {
+    const S = this.S, n = w.bag.length + w.hold.length;
+    if (w.stuffed && w.bag.length) { if (!S.van.accepts(w.bag[0], w.bag.slice(1))) { w.t = 2; return; } w.stuffed = false; this._home(w); return; } // 抱着卸不掉的货等在车旁
+    const j = pick(this, w); if (j) { w.first = false; const q = claim(this, w, j); this._go(w, q.x, q.z, 'go'); if (w.state === 'idle') free(w); return; }
+    if (n) { this._home(w); return; }
+    if (w.focus) { if (w.first) this._go(w, w.focus.x, w.focus.z, 'post'); else w.focus = null; w.first = false; return; } // 一来就没货 = 叫过去站着；搬空了 = 各忙各的
+    w.t = 1.2; if (w.full) this.fullUp(w); if (Math.hypot(w.x - w.home.x, w.z - w.home.z) > 2) this._go(w, w.home.x, w.home.z, 'back');
   }
-  _full(w) { if (w.told) return; w.told = true; this.S.ui.floatAt(_a.set(w.x, 2.2, w.z), this.S.camera, L('车满了！', "Van's full!"), 'info', 0.75); }
-  _carry(w) { // 怀里的金条 / 肩上的钱袋
-    if (!w.hold.length) return; const S = this.S; w.ch.anchors.hands.getWorldPosition(_a); w.ch.anchors.shoulder.getWorldPosition(_b); let n = 0;
-    for (const i of w.hold) { i.f = Math.min(1, i.f + 0.09); i.p ||= new THREE.Vector3(); if (i.it.type === 'coin') i.p.set(_b.x, _b.y + n * 0.1, _b.z); else i.p.set(_a.x, _a.y + n * 0.13, _a.z); n++; if (i.f < 1) i.p.lerpVectors(i.from, i.p.clone(), i.f); S.items.place(i.h, i.p.x, i.p.y, i.p.z, w.yaw + Math.PI / 2); }
+  /** 冲到门口 → 翻开 → 到屋里转一圈。里面有巡逻：尖叫着跑出来，把人引出来追他 */
+  _scout(w, dt) {
+    const S = this.S, R = S.api.rooms, d = w.door; if (!d) { w.state = 'idle'; w.t = 0; return; }
+    if (w.stage === 2) { w.vx = w.vz = 0; w.yaw += 9 * dt; if ((w.t -= dt) <= 0) { w.door = null; w.state = 'idle'; w.t = 0; } return; }
+    if (!this._walk(w, dt)) return;
+    if (w.stage === 1) { w.stage = 2; w.t = 0.8; return; }
+    R.reveal(w.room, 'whistle'); const inside = (g) => g.state === 'patrol' && R.at(g.x, g.z) === w.room;
+    if (S.guards.list.some(inside)) { this.float(w, L('有人！！', 'Guard! Guard!'), 1); S.audio.play('panic'); S.guards.lure({ who: w, sec: 3, filter: inside }); w.door = null; if (!this._go(w, w.home.x, w.home.z, 'back')) w.t = 0.5; return; }
+    if (this._go(w, d.x + (d.nx || 0) * 2, d.z + (d.nz || 0) * 2, 'scout')) w.stage = 1; else w.door = null;
   }
-  /** 撤离：所有人抱着手里的货跳上车（照样受车位和换货规则限制）。返回多带上车的净值 */
-  board() {
-    const S = this.S, V = S.van, R = S.rng; let sum = 0;
-    for (const w of this.list) {
-      if (w.in) continue; w.in = true; w.ch.root.visible = false; const near = Math.hypot(w.x - V.at.x, w.z - V.at.rear) < 7;
-      const from = () => (near ? _b.set(w.x, 1, w.z) : _b.set(V.at.x + (R() - 0.5), 1.1, V.at.rear + 1.4));
-      while (w.hold.length || w.bag.length) { const i = w.hold.pop(), r = V.load(i ? i.it : w.bag.pop(), { by: w.by, from: from(), h: i?.h, dur: 0.26, arc: 0.4, rest: this._rest(w) }); if (r) sum += r.net; else if (i) S.items.kill(i.h); }
-      S.fx.emit('dust', _a.set(w.x, 0.6, w.z), 8, { speed: 2 });
-    }
-    return sum;
+  _dash(w, dt) { // 一口气冲到腿边，不绕路，像猫一样翻过去
+    const S = this.S, g = w.g, u = Math.min(1, (w.t += dt) / w.T), k = u * u * (3 - 2 * u); w.x = w.fx + (g.x - w.fx) * k; w.z = w.fz + (g.z - w.fz) * k; w.y = Math.sin(u * Math.PI) * 0.7; w.vx = 5; w.vz = 0; w.yaw = Math.atan2(g.x - w.fx, g.z - w.fz);
+    if (u < 1) return; w.y = 0; if (g.stun > 0 || !S.guards.pin(g, w.hugT, w.by)) { this._let(w); return; } w.state = 'hug'; w.t = w.hugT; this.float(w, L('抱住了！', 'Got him!'), 0.9); S.audio.play('land', { vol: 0.5 });
   }
+  _hug(w, dt) { const g = w.g; w.vx = w.vz = 0; w.x = g.x + Math.sin(g.yaw + 2.2) * 0.42; w.z = g.z + Math.cos(g.yaw + 2.2) * 0.42; w.yaw = Math.atan2(g.x - w.x, g.z - w.z); if ((w.t -= dt) <= 0 || g.state !== 'pin') this._let(w); }
+  /** 松手，蹲着喘两秒 */
+  _let(w) { w.g = null; w.state = 'crouch'; w.t = MATE.crouch; const p = _a.set(w.x, 0, w.z); this.S.grid.resolve(p, 0.36, { skip: 'door' }); w.x = p.x; w.z = p.z; }
+
+  /** 撤离：所有人抱着手里的货跳上车（照样受车位和换货规则限制）。在哪都带走，从不丢下。返回多带上车的净值 */
+  board() { let sum = 0; for (const w of this.list) if (!w.in) { w.in = true; w.ch.root.visible = false; sum += board(this, w); } return sum; }
 }

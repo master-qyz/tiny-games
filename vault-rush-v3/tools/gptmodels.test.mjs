@@ -1,0 +1,56 @@
+// GPT 用 Blender 建的模型：逐个解开，查约定、面数、大小。一个模型都没有时，用内嵌的小木盒照样把解码走一遍。
+// 顺手把超没超写清楚：node --test tools/gptmodels.test.mjs，加 LIST=1 列出每个模型几面、几 KB
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+
+// 游戏的材质文件一加载就要画贴图，node 里没有页面：给一套画什么都不报错的假画布
+const nop = () => {}, pen = (c) => new Proxy({}, { get: (t, k) => k in t ? t[k] : k === 'canvas' ? c : k === 'measureText' ? (s) => ({ width: s.length * 20 }) : /ImageData/.test(String(k)) ? (a, b, w, h) => ({ data: new Uint8ClampedArray((w || a) * (h || b) * 4) }) : /Gradient/.test(String(k)) ? () => ({ addColorStop: nop }) : nop });
+const el = () => { const c = { width: 1, height: 1, style: {}, append: nop, setAttribute: nop, addEventListener: nop, getContext: () => (c.pen ||= pen(c)) }; return c; };
+globalThis.document ||= { createElement: el, createElementNS: el, head: el(), body: el(), documentElement: el(), querySelector: () => null, getElementById: () => null, addEventListener: nop };
+globalThis.window ||= globalThis; globalThis.location ||= { search: '', href: '', hash: '' }; globalThis.localStorage ||= { getItem: () => null, setItem: nop }; globalThis.matchMedia ||= () => ({ matches: false, addEventListener: nop }); globalThis.addEventListener ||= nop; globalThis.Image ||= class {};
+
+const G = await import('../src/art/gpt/index.js'), { Kit, SURF, cachedGeo } = await import('../src/art/kit.js'), { toyMat } = await import('../src/art/materials.js'), { disposeTree } = await import('../src/core/engine.js');
+const DIR = new URL('../src/art/gpt/', import.meta.url), FILES = existsSync(DIR) ? readdirSync(DIR).filter((f) => f.endsWith('.js') && f !== 'index.js').sort() : [];
+/** 上限：单个 5000 面；三千面 25 KB、按面数摊，小件 3 KB 起；全部加起来 3.5 MB */
+const TRIS = 5000, SUM = 3.5 * 1048576, bytes = (n) => Math.max(3000, Math.round(25600 * n / 3000));
+const NAME = /^[a-z][A-Za-z0-9_]*$/, KB = (n) => (n / 1024).toFixed(1) + ' KB';
+const TINY = {"v":1,"id":"tiny","cap":200,"tris":116,"size":[0.42,0.24,0.23],"step":0.0002,"ao":0.14,"mats":["wood b07a48 *","gold e6af33 *","paint d3301c"],"parts":[{"n":"","tris":72},{"n":"lid","tris":44,"at":["",0,0.2,-0.1]}],"sockets":[{"n":"top","at":["lid",0,0.04,0.1],"q":[0,0.70711,0,0.70711]}],"d":"AEhtBbtlwxSqzM7kYJvHrjpblC2J7a+1fCq8+f1ctVTe/EsVQk14vLxkvlXM4Rph6GcoR0GZg6ezYTJNP++JO8A21wRgZuuBa2uJRVbhF8f8bu3AB6b428hCjEjv5Zg3jitCZFUOmIqAppRFaHy2pzonIVmI+DbGrQWYVAXCyLvbwbgF6QB14y4XqWA7mUDKevtPHXxP1q9c7Lm7Y9tEJyCunTkICMu+NQ+yWUCf6aHWpLDJ6jX1ShbWnFdw9jJnc7RH57xeQfS0W////w=="};
+
+/** 一份数据该满足的全部约定 */
+function check(d, size) {
+  const at = d.id; assert.match(d.id, NAME); assert.equal(d.v, 1, at); assert.ok(d.tris <= d.cap, `${at}：${d.tris} 面，上限 ${d.cap}`); assert.ok(d.cap <= TRIS, `${at}：上限写成了 ${d.cap}，任何模型不超过 ${TRIS}`); assert.ok(size <= bytes(d.tris) + (d.decal ? 20000 : 0), `${at}：${KB(size)}，上限 ${KB(bytes(d.tris))}`);
+  assert.ok(Math.max(...d.size) > 0.03 && Math.max(...d.size) < 30, at + '：单位要用米'); for (const m of d.mats) { assert.match(m, /^[a-z]+ [0-9a-f]{6}( \*)?$/, at); assert.ok(SURF[m.split(' ')[0]], `${at}：不认识的表面 ${m}`); }
+  assert.equal(d.parts[0].n, '', at + '：第一块要是 body'); const names = [...d.parts.slice(1), ...d.sockets].map((x) => x.n); assert.equal(new Set(names).size, names.length, at + '：名字重了'); for (const n of names) assert.match(n, NAME, at); assert.equal(d.parts.reduce((s, p) => s + p.tris, 0) + (d.decal ? d.decal.i.length / 3 : 0), d.tris, at);
+  const up = new Set(['']); for (const p of d.parts) { if (p.n) assert.ok(up.has(p.at[0]), `${at}：${p.n} 挂在还没出现的 ${p.at[0]} 上`); up.add(p.n); } for (const s of d.sockets) assert.ok(up.has(s.at[0]), `${at}：挂点 ${s.n}`);
+  const long = Math.max(...d.size) * 1.02 + 0.002, geos = G.decode(d); geos.forEach((g, i) => {
+    assert.deepEqual(Object.keys(g.attributes), ['position', 'normal', 'color', 'pbr'], at); assert.equal(g.index.count, d.parts[i].tris * 3, at); const n = g.attributes.position.count, { position: P, normal: N, color: C, pbr: B } = g.attributes;
+    for (const a of Object.values(g.attributes)) { assert.ok(a.array instanceof Float32Array && a.itemSize === 3 && a.count === n, at + '：属性格式要和 Kit 一样，不然进不了合批'); assert.ok(a.array.every(Number.isFinite), at); } assert.ok(g.index.array.every((v) => v < n), at);
+    for (let v = 0; v < n; v++) { assert.ok(Math.abs(Math.hypot(N.getX(v), N.getY(v), N.getZ(v)) - 1) < 1e-3, at + '：法线长度'); assert.ok(Math.max(Math.abs(P.getX(v)), Math.abs(P.getY(v)), Math.abs(P.getZ(v))) < long * 2, at + '：有点飞出去了'); assert.ok(C.getX(v) >= 0 && C.getX(v) <= 1 && B.getX(v) > 0, at); }
+    assert.ok(g.userData.shared, at + '：没标共用，离场会被释放');
+  }); return geos;
+}
+
+test('没有的模型：返回 null，不报错，让调用的地方用初稿', () => { assert.equal(G.model('meiyou'), null); assert.equal(G.geoOf('meiyou'), null); assert.equal(G.geoOf('meiyou', 'lid'), null); assert.equal(G.into(new Kit(), 'meiyou'), false); assert.equal(G.has('meiyou'), false); G.warm(['meiyou']); });
+
+test('小木盒走一遍：部件、挂点、共用、木纹、顶点色', () => {
+  check(TINY, JSON.stringify(TINY).length); G.register(TINY); const a = G.model('tiny'), b = G.model('tiny');
+  assert.deepEqual(Object.keys(a.nodes), ['body', 'lid']); assert.deepEqual(Object.keys(a.sockets), ['top']); assert.equal(a.geo, G.geoOf('tiny')); assert.equal(a.nodes.lid.geometry, b.nodes.lid.geometry); assert.notEqual(a.root, b.root); assert.equal(a.nodes.lid.material, toyMat);
+  assert.deepEqual(a.nodes.lid.rotation.toArray().slice(0, 3), [0, 0, 0]); assert.equal(a.sockets.top.parent, a.nodes.lid); a.root.updateMatrixWorld(true); const w = a.sockets.top.matrixWorld.elements; assert.ok(Math.abs(w[12]) < 1e-3 && Math.abs(w[13] - 0.24) < 1e-3 && Math.abs(w[14]) < 1e-3, '挂点在盖子正中：Blender 的 -Y 是游戏的 +Z');
+  a.nodes.lid.rotation.x = -1; a.root.updateMatrixWorld(true); assert.ok(a.sockets.top.matrixWorld.elements[13] > 0.26, '开盖时挂点跟着抬起来'); let gone = 0; a.geo.addEventListener('dispose', () => gone++); disposeTree(a.root); assert.equal(gone, 0, '离场不许释放共用的几何');
+  const g = a.geo, P = g.attributes.position, B = g.attributes.pbr, C = g.attributes.color; let lo = 9, hi = 0; for (let i = 0; i < P.count; i++) if (B.getZ(i) < 0) { assert.equal(B.getZ(i), SURF.wood[2], '长边是左右向，木纹也该是'); if (P.getY(i) < 0.01) lo = Math.min(lo, C.getX(i)); if (P.getY(i) > 0.19) hi = Math.max(hi, C.getX(i)); } assert.ok(hi > lo * 2, '下深上浅的顶点色要留着');
+});
+
+test('整件并成一个：盖子停在原位，面数是各块之和，几何也只做一次', () => {
+  G.register(TINY); const w = G.whole('tiny'); assert.equal(w, G.whole('tiny')); assert.ok(w.userData.shared); assert.equal(w.index.count / 3, TINY.tris); assert.ok(Math.abs(w.boundingBox.max.y - 0.24) < 1e-3 && Math.abs(w.boundingBox.max.z - w.boundingBox.min.z - 0.23) < 2e-3); assert.equal(G.whole('meiyou'), null); const k = new Kit(); assert.ok(G.into(k, 'tiny', { node: '*' })); assert.equal(k.tris, TINY.tris);
+});
+
+test('倒进 Kit：面数一样，转 90 度木纹跟着转，和别的零件并得到一起', () => {
+  G.register(TINY); const g = G.geoOf('tiny'), k = new Kit(); assert.equal(G.into(k, 'tiny', { x: 5, ry: Math.PI / 2 }), true); const q = k.geometry(); assert.equal(q.index.count, g.index.count); q.computeBoundingBox(); assert.ok(Math.abs(q.boundingBox.max.z - 0.2) < 2e-3 && q.boundingBox.min.x > 4.7);
+  const z = new Set(); for (let i = 0; i < q.attributes.pbr.count; i++) z.add(Math.floor(0.5 - q.attributes.pbr.getZ(i))); assert.ok(z.has(5) && !z.has(3), '木纹该转到前后向'); assert.equal(Object.keys(q.attributes).join(), Object.keys(cachedGeo('t', (c) => { G.into(c, 'tiny', { node: 'lid' }); }).attributes).join());
+});
+
+test(`每个模型都合约定（${FILES.length} 个）`, async (t) => {
+  let sum = 0; for (const f of FILES) await t.test(f, async () => { const n = readFileSync(new URL(f, DIR)).length, d = (await import(new URL(f, DIR).href)).default; sum += n; assert.equal(d.id + '.js', f, '文件名和编号要一样'); check(d, n); G.register(d); assert.ok(G.model(d.id), f); if (process.env.LIST) console.log(`${d.id.padEnd(20)} ${String(d.tris).padStart(5)} / ${d.cap} 面  ${KB(n).padStart(8)}`); });
+  assert.ok(sum <= SUM, `全部模型 ${(sum / 1048576).toFixed(2)} MB，上限 3.5 MB`); if (process.env.LIST) console.log(`一共 ${FILES.length} 个，${KB(sum)}`);
+});

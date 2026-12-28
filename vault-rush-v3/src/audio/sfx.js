@@ -6,8 +6,12 @@ import {
 import { INST, nearest, rawSample } from './synth.js';
 import { pitch } from './music.js';
 import { makeRng } from '../core/util.js';
-import { TRIAL } from '../trial/flag.js';
-import { trialSfx } from '../trial/stageSound.js';
+import { sfx as chaseSfx } from '../heist/chase/stageSound.js';
+import { sfx as kitSfx } from './sfxKit.js';
+import { sfx as streetSfx } from './sfxStreet.js';
+import { sfx as specialSfx } from './sfxSpecial.js';
+import { sfx as storySfx } from './sfxStory.js';
+import { sfx as relicSfx } from './sfxRelic.js';
 
 export const SFX = {};
 /** n 变体数 / gap 同名最小间隔 / poly 同名最大同时数 / room 混响档 0~2 / jit 音高随机 / duck [压低到, 秒] / seq 变体按顺序轮换 */
@@ -283,7 +287,7 @@ def('bust', -17, (r) => { // 手铐咔哒 + 弱音号"哇—哇—哇——"
 def('stepdone', -23, (r) => { const x = buf(0.75); hiss(x, 0, 0.05, { f: 2600, env: hump(0.01, 0.01, 0.03), g: 0.3, rng: r, rough: 0.6 }); play(x, 'pizz', 'C5', 0.02, 0.2, 0.8); play(x, 'pizz', 'F5', 0.12, 0.4, 0.9); play(x, 'vibes', 'F5', 0.12, 0.4, 0.6); play(x, 'vibes', 'A5', 0.12, 0.4, 0.4); return fade(x, 0.001, 0.15); }, { gap: 0.15, poly: 2, room: 1 });
 
 // ==================== 撤离 ====================
-if (TRIAL) trialSfx(def, { thud, metal, shards, creak, whooshy, play }); // 放在这里：排在“第一局用得到”的那一段里，进场后先合成好
+chaseSfx(def, { thud, metal, shards, creak, whooshy, play }); // 放在这里：排在“第一局用得到”的那一段里，进场后先合成好
 def('crash', -13, (r) => {
   const x = buf(1.15);
   thud(x, 0, r, { f: 58, d: 0.28, g: 1.2, nz: 1, nf: 700 }); hiss(x, 0, 0.42, { f: line([0, 2100], [0.42, 1000]), q: 0.45, env: perc(0.0008, 0.36), g: 1.7, rng: r, rough: 0.6, grain: 0.004 });
@@ -341,6 +345,13 @@ def('lose', -17, (r) => {
   return fade(x, 0.002, 0.4);
 }, { gap: 1.5, poly: 1, room: 2, duck: [0.08, 3] });
 
+// ==================== 后来各块自己的声音 ====================
+/** 块名 → 这一块登记了哪些名字：不进 DESIGN.md 的公共清单，测试、预热按它分 */
+export const BLOCKS = { chase: Object.keys(SFX).filter((n) => n.startsWith('ck_')) };
+{ // 排在最后：第一局用不到的后合成，要用之前 audio.warmPlace 会插队
+  const K = { thud, metal, shards, creak, whooshy, coin, coins, paper, play, bell, goldBar, squeal };
+  for (const [id, f] of Object.entries({ street: streetSfx, kit: kitSfx, story: storySfx, relic: relicSfx, special: specialSfx })) { const l = (BLOCKS[id] = []); f((n, ...a) => { if (SFX[n]) throw new Error('音效 ' + n + ' 登记了两次'); def(n, ...a); l.push(n); }, K); }
+}
 export const SFX_NAMES = Object.keys(SFX);
 
 /** 合成游戏里实际使用的那个变体（随机种子固定），主线程与后台线程结果一致 */

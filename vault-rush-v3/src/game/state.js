@@ -6,6 +6,7 @@ import { KEY, read, write, replace, backup, readBak, parse, oldTimer, toCode, fr
 import { stats } from './stats.js';
 import { buy } from './eco.js';
 import { settle, depart, closeOut, resumeOut } from './settle.js';
+import { cameHome } from './story.js';
 
 const LATE = 500, KEEP = 10; // 改动攒多少毫秒再落盘；每几单留一份备份
 
@@ -26,7 +27,7 @@ export class State {
   /** 不给 raw 就读盘；给了就读那一份（热更新带来的、调试用的）。返回读到没有 */
   load(raw) {
     if (raw !== undefined) { let o = raw; if (typeof raw === 'string') try { o = JSON.parse(raw); } catch { o = null; } const d = parse(o); if (d) this._take(d); return !!d; }
-    const r = read(this.storage); this.from = r.from; this.newer = r.newer; if (r.from === 'none' && oldTimer(this.storage)) r.d.look.gift = 1; // 玩过前两版的，送一顶旧帽兜
+    const r = read(this.storage); this.from = r.from === 'main' && this.storage?.healed?.(KEY) ? 'bak' : r.from; this.newer = r.newer; if (r.from === 'none' && oldTimer(this.storage)) r.d.look.gift = 1; // 玩过前两版的，送一顶旧帽兜
     this._take(r.d); return r.from !== 'none';
   }
   _take(d) { this.d = d; this.away = false; this._stats = null; this.bus.emit('change'); }
@@ -74,6 +75,8 @@ export class State {
   }
   /** 不走结算的结局（零号金库三幕、战书）：只清“出门了” */
   close() { this.pull(); closeOut(this.d); this.away = false; this.touch(); this.save(); }
+  /** 金猫到家那段演完叫一次（street/show/homecoming.js），叫两次也一样 */
+  cameHome() { const ch = this.d.story.ch; cameHome(this.d); this.touch(); this.save(); if (this.d.story.ch !== ch) this.bus.emit('chapter', { ch: this.d.story.ch }); }
   /** 开机时叫一次：上一单中途关了网页的，在这里收尾。→ { kind, sum } | null */
   resumeOut() { const { d } = this, from = d.cash, ch = d.story.ch, r = resumeOut(d); if (r?.sum) this._home(r.sum, from, ch); else if (r) { this.touch(); this.save(); } return r; }
   _home(sum, from, ch) {

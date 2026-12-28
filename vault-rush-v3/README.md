@@ -1,58 +1,69 @@
-# 金库快搬 V2 (vault-rush-v2)
+# 金库快搬 (vault-rush-v3)
 
-3D 增量劫案游戏。从 [V1](../vault-rush/) 的规则出发，画面、界面、六家银行、开场、追车和改装外形都重做过，**关卡和数值已与 V1 不同**。第一次打开会带入 V1 的存档，V1 那份不受影响。
+开一辆送奶车去抢银行，把今晚最值钱的那件货抱回车上，钱花在破败的老街上，最后把被银行集团搬走的镇街金猫抢回来。中文、英文都能玩；电脑、手柄、Steam Deck、平板、手机都能玩。
 
-与 V1 相比：
+第三版是单独的一份：[V1](../vault-rush/) 和 [V2](../vault-rush-v2/) 照旧能玩，这里只读一眼它们的存档好打招呼，从不往里写。
 
-- **银行**：六张新地图，家具围出至少两条路，货分散成几十处，好货在深处。
-- **开场**：面包车倒着撞开大门，众人受惊，柜员拍下报警钮，安保在倒计时结束时赶到。第一次去某家银行演全套（约 6 秒），之后演短的，都能跳过。
-- **追车**：所有车都是实心的，会跟车、让路、堵车；横穿路口的大车看得见也躲得开。
-- **升级看得见**：6 种货车改装、14 件装备各有几次大变样，中间每一级也有小变化；攒够级数全车换涂装、全身换行头。买下时在车库里当场装上。
+一晚怎么过：老街上看单子、装口袋 → 倒车撞开大门，几十秒里搬货 → 抱起镇店货，铃响、回车的路断一处，被保安追着跑回车上 → 开车甩掉警察 → 回街数钱，开一处工地或给猫和车升一级。
 
-画面方向与渲染接口见 [V2.md](V2.md)，玩法设计与模块说明见 [DESIGN.md](DESIGN.md)。
+| | 键盘鼠标 | 手柄 | 触屏 |
+|---|---|---|---|
+| 移动、开车 | WASD / 方向键 | 左摇杆 | 左边的摇杆 |
+| 奔跑 | Shift | LT，或按一下左摇杆 | 摇杆拖出虚线圈 |
+| 拿、撬、上车 | E / 左键 | A | 大按钮 |
+| 抛出、放下；路上放氮气 | 空格 / 右键 | X；RT | 中按钮 |
+| 口袋里的道具 | Q | Y | 小按钮 |
+| 往远处看 | 鼠标推到边上 | 右摇杆 | 空手时自动往前偏 |
+| 暂停 | Esc | 菜单键 | 暂停按钮 |
 
-在线玩：<https://master-qyz.github.io/tiny-games/vault-rush-v2/>
+iPad 和 iPhone 的浏览器全屏会被下滑手势退出，和摇杆冲突，所以全屏按钮在这两种设备上会引导玩家把游戏添加到主屏幕。
 
-一局约 2~3 分钟：倒车撞开银行大门，柜员按下警报，在安保赶到前把钞票、金条、名画、金像搬上面包车，然后开车甩掉警察，回安全屋升级装备，攻下下一家银行（共六家）。
-
-| | 金库 | 撤离 |
-|---|---|---|
-| WASD / 方向键 | 移动（Shift 奔跑） | 转向、加速、刹车 |
-| E / 左键 | 拿、撬、切、上车 | 撒钱 |
-| 空格 / 右键 | 抛出、放下 | 氮气 |
-| Q | 闪光弹 | 漏油 |
-| Esc | 暂停 | 暂停 |
-| F | 全屏 | 全屏 |
-
-手机用左侧摇杆和右下按钮，摇杆拖出虚线圈就是快跑。
-
-iPad 和 iPhone 的浏览器全屏会被下滑手势退出，和摇杆冲突，所以全屏按钮在这两种设备上会引导你把游戏添加到主屏幕：从图标打开就是真全屏，进度会一起带过去。
-
-画质有四档（低 / 中 / 高 / 极致），默认自动选择，设置里可以改。
+## 开发
 
 ```bash
 npm install
-npm run dev      # 本地开发
-npm run build    # 产出单文件 dist/index.html，双击即可玩
-npm test         # 经济曲线、存档、音频素材、六张地图的布局体检
+npm run dev        # 本地开发
+npm run build      # 产出单文件 dist/index.html，双击就能玩
+npm test           # 纯逻辑加两三个开浏览器的；NOBROWSER=1 只跑不开浏览器的
+npm run test:page  # 真页面：按钮、焦点、漏翻、乱码、性能、来回不漏、成品大小
+npm run test:bots  # 机器人：银行、撤离、追逐、老街、道具、剧本
+npm run test:all   # 上线前跑一遍全部
 ```
 
-`tools/` 里还有无头试玩工具（需要 Playwright 与 Chromium）：
+模块怎么分、接口怎么用见 [DESIGN.md](DESIGN.md)，画面方向见 [V2.md](V2.md)。`src/data/ready.js` 是“还没做完的东西”名单：在名单里的，玩家看不到；做完一样删一条。
+
+### 工具
+
+需要 Playwright 与 Chromium，都不渲染也能跑，数字以每个文件开头的说明为准。
 
 ```bash
-node tools/bot-heist.mjs all --skill=good   # 机器人跑六家金库
-node tools/bot-escape.mjs                   # 机器人跑撤离路线
-node tools/shots.mjs .shots "名|scene=heist&bank=0|4"   # 截图
-node tools/perf.mjs mid title,heist:5,escape:3:12      # 绘制次数、三角形、显存
-node tools/layout.mjs [关卡]                # 地图体检：路够不够宽、货分不分散（不开浏览器，约 1 秒）
-node tools/overlap.mjs 0,3 2                # 追车穿模测量：谁和谁叠了多深、多久
-node tools/ui-scan.mjs 3                    # 已解锁 3 家时，找界面上印出来的 null / undefined
+node tools/bot-heist.mjs all --runs=20          # 机器人搬六家银行：装满率、几秒、有没有卡住（--skill=normal|good|novice）
+node tools/bot-chase.mjs --runs=20              # 断路追逐：抱起镇店货到上车几秒、失手几成
+node tools/bot-escape.mjs                       # 撤离验收：六条路的时长和逃脱率、十二条路线
+node tools/bot-street.mjs line                  # 从标题开始在老街上走一整圈（--how=tap|keys|pad）
+node tools/pace.mjs                             # 节奏推演：打到结局几小时、最长隔几单没新东西
+node tools/sim/haul.mjs                         # 六家装满率
+node tools/map/audit.mjs [地图]                 # 地图体检：路够不够宽、镇店货的房能不能断路
+
+node tools/btn-scan.mjs                         # 每页每种屏幕：按钮够不够大、有没有压到刘海
+node tools/focus-scan.mjs                       # 只按方向键，每个能点的都走得到
+node tools/ui-scan.mjs                          # 界面上印出来的 null / undefined / 没换掉的 {键名}
+node tools/zh-scan.mjs                          # 中文还没配英文的
+node tools/perf.mjs --check                     # 绘制次数、三角形、显存对着 tools/budget.json 判红绿
+node tools/leak.mjs                             # 来回十次，内存涨不涨
+node tools/overlap.mjs corner,savings 2         # 追车穿模：谁和谁叠了多深、多久
+node tools/shots.mjs .shots "名|scene=heist&place=corner|4"   # 批量截图
+node tools/shots-ref.mjs                        # 和上次认可的样子比，变了就提醒
 ```
+
+加一页界面，在 `tools/pages/*.js` 登记一条；加一个要量性能的画面，在 `tools/scenes/*.js` 登记一条；教机器人一件新活，在 `tools/bots/*.js` 里 `register`。扫描工具和机器人会自己找到它们。
 
 ## 发布
 
-GitHub Pages 直接托管仓库根目录的 `docs/`（每个游戏一个子目录）。改完代码后重新生成并提交，推送后一两分钟生效：
+GitHub Pages 直接托管仓库根目录的 `docs/`（每个游戏一个子目录）。改完重新生成并提交，推送后一两分钟生效：
 
 ```bash
-npm run build:pages   # 产出 ../docs/vault-rush-v2/index.html
+npm run build:pages   # 产出 ../docs/vault-rush-v3/index.html
 ```
+
+打包成桌面版看 [desktop/README.md](desktop/README.md)。

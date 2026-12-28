@@ -8,7 +8,7 @@ import * as C from '../src/art/characters.js';
 import * as Vh from '../src/art/vehicles.js';
 import * as City from '../src/art/city.js';
 import * as FX from '../src/art/fx.js';
-import { BANKS } from '../src/data/config.js';
+import { banks } from '../src/data/places.js';
 
 const Q = new URLSearchParams(location.search);
 const engine = new Engine(document.getElementById('gl'), { quality: Q.get('q') || 'high' });
@@ -25,7 +25,7 @@ const SETS = {
   loot: () => ['cash', 'gold', 'coin', 'jewel', 'bond', 'watch', 'ledger', 'diamond', 'box'].map((t) => [t, L.lootMesh(t), 0.7]),
   big: () => [['painting', L.lootMesh('painting', { seed: 1 }), 2], ['pallet', L.lootMesh('pallet'), 2], ['statue4', L.lootMesh('statue', { skin: 4 }), 2], ['statue5', L.lootMesh('statue', { skin: 5 }), 2.4], ['stack', stackOf(9), 1.2]],
   paintings: () => Array.from({ length: 8 }, (_, i) => ['画' + i, L.lootMesh('painting', { seed: i }), 1.6]),
-  trophy: () => BANKS.map((b) => [b.trophy.name, L.lootMesh('trophy', { skin: b.id }), 1]),
+  trophy: () => banks().map((b) => [b.trophy.name, L.lootMesh('trophy', { skin: b.skin }), 1]),
   shelf: () => {
     const s = P.cashShelf(); s.add(inst(L.cashGeo, L.cashMat, s.userData.slots.slice(0, 40)));
     const r = P.goldRack(); r.add(inst(L.goldGeo, L.goldMat, r.userData.slots));

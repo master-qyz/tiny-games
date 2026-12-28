@@ -1,6 +1,6 @@
-// 银行里的家具：每件的占地、高度与模型工厂。maps.js 的 props 用这里的名字摆放，level.js 负责落位与碰撞。
+// 银行里的家具：每件的占地、高度与模型工厂。地图的 props 用这里的名字摆放，level.js 负责落位与碰撞。
 // w 左右宽、d 进深、h 高（米），原点在底部中心，正面朝 +Z。h ≤ 1.1 的家具扔出去的钱袋能从上方飞过。
-// 模型在 art/furniture.js（大堂）、furniture2.js（办公与后勤）、furniture3.js（展厅与安检）。make(o) 返回 Group，
+// 模型在 art/furniture.js（大堂）、furniture2.js（办公与后勤）、furniture3.js（展厅与安检）；特殊地点的占地写在 data/maps/special.js 的 NEW_FURN，模型在 art/special/<地点>.js 的 MAKE。make(o) 返回 Group，
 // o = { pal, skin, seed, dark } 由 level.js 给，加上 props 第 5 项的选项：
 //   v      指定花色（不写就按摆放顺序自动换）。sculpture：0 青铜守护猫 1 恐龙头骨 2 红气球猫 3 石环；plinth：0 瓷瓶 1 半身像 2 头盔 3 化石 4 陶罐
 //          planter：0 灌木 1 宽叶 2 混栽；corner 台面：0 绿植 1 招财猫 2 台灯
@@ -14,6 +14,9 @@
 import * as A from '../art/furniture.js';
 import * as B from '../art/furniture2.js';
 import * as C from '../art/furniture3.js';
+import { MAKE } from '../art/special/index.js';
+import { NEW_FURN } from '../data/maps/special.js';
+import { emptyshelf, crate } from './draft.js';
 
 const F = (w, d, h, make, o = {}) => ({ w, d, h, make, ...o });
 export const FURN = {
@@ -51,6 +54,7 @@ export const FURN = {
   counting:  F(1.9, 0.9, 0.86, B.counting),         // 点钞台（点钞机、散钞）
   archive:   F(1.8, 0.5, 1.6, B.archive),           // 金属档案架
   trolley:   F(1.1, 0.62, 0.9, B.trolley),          // 空推车
+  emptyshelf: F(1.8, 0.6, 1.9, emptyshelf),         // 空房靠墙的空架子
   crates:    F(1.1, 1.1, 1.3, B.crates),            // 木箱垛
   generator: F(1.8, 1, 1.4, B.generator),           // 配电柜 / 机柜
   // 博物馆 / 珠宝行
@@ -59,6 +63,7 @@ export const FURN = {
   panel:     F(2.4, 0.26, 1.9, C.panel),            // 展墙
   armor:     F(0.8, 0.8, 1.9, C.armor),             // 盔甲武士
 };
+for (const [id, f] of Object.entries(NEW_FURN)) FURN[id] ??= { ...f, make: MAKE[id] || (f.mod ? null : crate(id, f)) }; // 特殊地点的：模型还没到的先放只木条箱
 /** 别处的家具并进来：特殊地点、探图各有自己的一张表，进场建关之前叫一次。mod:1 = 这里只占地方，模型由插件自己建 */
 export const addFurn = (table) => Object.assign(FURN, table);
 /** 展墙上挂了哪几幅真名画：返回展墙自己坐标里的 [[横向位置, 正反面], …]，印的画给它们让位 */

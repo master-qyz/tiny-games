@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import './gearShow.css';
 import { stageUp, stageOf, gearRank, gearNote, GEAR_IDS } from '../data/stages.js';
-import { rankBanner, nextLook } from './showKit.js';
+import { GEAR } from '../data/gear.js';
+import { L as T } from '../i18n.js';
+import { gotLine, nextLine, rankBanner } from './showKit.js';
 import { cachedMesh, cyl, sphere, torus, extrude, starPts } from '../art/kit.js';
 import { toyMat } from '../art/materials.js';
 import { h, clamp, damp, smooth, easeOutBack, wrapAngle } from '../core/util.js';
@@ -72,18 +74,20 @@ export class GearShow {
     }
     this.act(buys.at(-1), up);
   }
-  /** 刚买下 id 的第 lv 级（外形稍后由 sync 换上）。连着点就合并，只演最后一件 */
-  react(id, lv) { this.buys.push({ id, lv, big: stageUp(id, lv) }); }
+  /** 刚买下 id 的第 lv 级（旧等级数；n 是玩家看到的几级。外形稍后由 sync 换上）。连着点就合并，只演最后一件 */
+  react(id, lv, n) { this.buys.push({ id, lv, n, big: stageUp(id, lv) }); }
+  /** 在单子上走到这一行：转到那一面给人看。lv 旧等级数，没买就看下一级会装在哪儿 */
+  peek(id, lv) { if (this.pops.length || !LOOK[id]) return; const [a, y, H] = LOOK[id](Math.max(1, stageOf(id, lv))); this.want = a; this.hold = 4; this.zoom = [y, H * 1.25]; this.aim(false, 4); }
 
   /** 一次购买的整套动作：转身、推近、铭牌、试用 */
-  act({ id, lv, big }, up) {
-    const L = LOOK[id](stageOf(id, lv)), g = this.g, name = g.state.def('up', id).name, pop = this.pops.find((p) => p.id === id) || this.pops[0];
+  act({ id, lv, n, big }, up) {
+    const L = LOOK[id](stageOf(id, lv)), g = this.g, name = GEAR[id].name, pop = this.pops.find((p) => p.id === id) || this.pops[0];
     this.want = up ? 0.4 : L[0]; this.hold = up ? 3.4 : big ? 2.9 : 2.2; this.spin = up ? PI * 4 : 0; this.main = pop; this.big = big; this.up = up; this.last = id;
     const y = pop?.ok ? clamp(pop.at[1], L[1] - 0.45, L[1] + 0.45) : L[1]; this.zoom = up ? null : big ? [L[1], L[2] * 1.15] : [L[1] + (y - L[1]) * 0.6, L[2] * 0.8]; this.aim(false, 6); this.walker.act = 'none'; this.walker.actT = 0; // 小改动推得更近，对准新添的那一块
     this.try = { act: L[3], secs: L[4], at: (up ? 1.75 : pop ? pop.len : 0.3) + 0.08 };
-    this.news(gearNote(id, lv), up ? `${name} Lv.${lv}` : big ? `换新样 · ${name} Lv.${lv}` : `${name} Lv.${lv}`, big, up ? 3.2 : big ? 2.8 : 2.2);
+    this.news(gearNote(id, lv), up ? T(`${name} ${n} 级`, `${name} Lv.${n}`) : gotLine(id, n), big, up ? 3.2 : big ? 2.8 : 2.2);
     g.audio.play('whoosh', { vol: 0.5 });
-    if (up) { rankBanner(g, this.rk.name, '全身换新，称号提升', 2300, true); g.audio.play('levelup'); }
+    if (up) { rankBanner(g, this.rk.name, T('全身换新', 'New outfit, new title'), 2300, true); g.audio.play('levelup'); }
   }
   /** 装稳的那一下 */
   land(p) {
@@ -95,7 +99,7 @@ export class GearShow {
   }
 
   // ---------- 铭牌 ----------
-  title() { if (!this.rk) return; this.newsT = 0; this.el.classList.remove('news', 'stage'); this.b.textContent = this.rk.name; const n = nextLook(this.g.state, GEAR_IDS); this.s.textContent = n ? `下个新样 · ${n}` : this.rk.next ? '更多装备等新银行上架' : '全身顶配'; this.el.style.setProperty('--p', this.rk.k); }
+  title() { if (!this.rk) return; this.newsT = 0; this.el.classList.remove('news', 'stage'); this.b.textContent = this.rk.name; this.s.textContent = nextLine(this.g.d, GEAR_IDS); this.el.style.setProperty('--p', this.rk.k); }
   news(b, s, big, secs) { const c = this.el.classList; c.remove('news', 'stage'); void this.el.offsetWidth; this.b.textContent = b; this.s.textContent = s; c.add('news'); c.toggle('stage', !!big); this.newsT = secs; }
 
   // ---------- 镜头 ----------
@@ -116,7 +120,7 @@ export class GearShow {
     this.t += dt; const W = this.walker, on = this.tab === 'gear', r = this.g.rig.rect;
     if (this.pops.length) { let k = 0; for (const p of this.pops) { if (p.step(dt)) this.pops[k++] = p; else p.stop(); if (p.hit) this.land(p); } this.pops.length = k; }
     const d = Math.hypot(W.root.position.x - AT[0], W.root.position.z - AT[1]); W.c.body.position.y = damp(W.c.body.position.y, d < 0.95 ? LIFT : 0, 18, dt); if (!on) return;
-    const host = this.g.ctx.ui.screen.firstElementChild; if (host && this.el.parentNode !== host) host.append(this.el);
+    const host = this.g.host; if (host && this.el.parentNode !== host) host.append(this.el);
     if (r) { const b = `${r.x | 0},${r.y | 0},${r.w | 0},${r.h | 0}`; if (b !== this.box) { this.box = b; this.aim(this.g.rig.rate > 50); } }
     // 走上展台
     if (W.sitting !== this.home) {
@@ -124,7 +128,6 @@ export class GearShow {
       else if (W.goal === 'bench' && W.path.at(-1)?.home !== this.home) { const n = W.path.at(-1); if (n) W.path.length = Math.max(1, W.path.length - (W.path.length > 1 ? 1 : 0)); W.path.push({ n: 'bench', x: AT[0], z: AT[1], home: this.home }); }
     }
     this.jump = false;
-    for (const id in this.g.crew) { const w = this.g.crew[id]; if (!w.path.length && w.wait < 2) w.wait = 5; } // 展示的时候别人别从中间穿过去
     // 转身：平时慢慢转一整圈，正面多停一会儿；买了东西就转到那一面停住
     if (this.spin > 0) { const v = Math.min(this.spin, dt * (4 + this.spin * 1.6)); this.spin -= v; this.turn += v; }
     else if (this.hold > 0) { this.hold -= dt; this.turn += wrapAngle(this.want - this.turn) * (1 - Math.exp(-9 * dt)); if (this.hold <= 0 && this.zoom) { this.zoom = null; this.aim(false, 3.2); } }
