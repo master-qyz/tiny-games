@@ -15,12 +15,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#071427;overscroll-beh
 #boot.gone{opacity:0;pointer-events:none}
 #boot div{width:min(56vw,420px);height:8px;background:#16335a;transform:skewX(-20deg);overflow:hidden}
 #boot i{display:block;height:100%;background:#ffd23f;transform:scaleX(0);transform-origin:0 0;transition:transform .3s}
-#boot.bad div{display:none}
+#boot svg{width:min(56vw,420px);height:auto;display:block;overflow:visible}
+#boot .sea{animation:bootSea 1.2s linear infinite}#boot .rock{transform-box:fill-box;transform-origin:50% 90%;animation:bootRock 1.2s ease-in-out infinite}
+@keyframes bootSea{to{transform:translateX(-60px)}}@keyframes bootRock{0%,100%{transform:translateY(3px) rotate(-7deg)}50%{transform:translateY(-5px) rotate(7deg)}}
+#boot.bad div,#boot.bad svg{display:none}
 </style>
 </head>
 <body>
 <div id="game"><canvas id="gl"></canvas><canvas id="ink"></canvas></div>
-<div id="boot"><span>正在放水……</span><div><i></i></div></div>
+<div id="boot"><svg viewBox="0 0 240 76" aria-hidden="true"><defs><clipPath id="bootCut"><path d="M0 0H240V76H0Z"/></clipPath></defs><g clip-path="url(#bootCut)"><g class="rock"><path d="M131 34 168 6" stroke="#ffd23f" stroke-width="4" stroke-linecap="round"/><path d="M168 6Q176 30 196 52" fill="none" stroke="#fff" stroke-width="2"/><circle cx="121" cy="14" r="8" fill="#fff"/><path d="M112 42 118 24H128L134 42Z" fill="#ff3d8b"/><path d="M74 40H160L146 60H88Z" fill="#fff"/><path d="M79 47H155L151 53H83Z" fill="#35f0ff"/></g><path class="sea" d="M0 56Q15 46 30 56T60 56 90 56 120 56 150 56 180 56 210 56 240 56 270 56 300 56V76H0Z" fill="#16335a"/></g></svg><span>正在放水……</span><div><i></i></div></div>
 <script type="module" src="./main.ts"></script>
 </body>
 </html>

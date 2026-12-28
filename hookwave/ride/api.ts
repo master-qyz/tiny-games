@@ -28,6 +28,7 @@ export interface BoatState {
   /** 掀船打转：还要转多少（弧度，画面用 yaw + spin） */ spin: number;
   /** >0 时不听使唤 */ stun: number;
   /** 0..1 往前窜的劲头（借尾流、骑浪、蓄力），画面用来加速度线与翘船头 */ surge: number;
+  /** 甩尾：船头比真正的去向多拐了多少弧度，画面右为正。压得越猛甩得越开，画面拿它掀侧浪 */ drift: number;
 }
 export interface FishState {
   id: FishId; /** 真实体长 */ len: number; /** 画多长（夸张过） */ draw: number;
@@ -35,7 +36,7 @@ export interface FishState {
   /** 身体朝向；roll 可以累加好几圈 */ yaw: number; pitch: number; roll: number;
   /** 0..1 */ stamina: number;
   act: ActId; phase: ActPhase; /** 本阶段已过、总长 */ t: number; dur: number;
-  /** cut 往哪边冲、dodge 从哪边过：-1 画面左 1 画面右 */ side: number;
+  /** cut 往哪边冲、dodge 从哪边过：-1 画面左 1 画面右；swim 时是它此刻偏着往哪边拽（反着压累得快、线热，顺着压线凉）；run 时是它起步往哪边闪 */ side: number;
   /** 本招做到几成 0..1（压住了多少、拔河拔了多少、尾流借了多少） */ k: number;
   /** 0..1 闪光：>0 时松手就是甩 */ flash: number;
   /** >0 晕着，眼冒金星 */ daze: number;
@@ -62,6 +63,9 @@ export interface AirState {
 export interface Shade { id: FishId; x: number; z: number; yaw: number; r: number; /** 0..1 淡入 */ k: number }
 export interface CastState { /** 蓄了几成 0..1 */ k: number; /** 落点 */ x: number; z: number; /** 吸住的鱼影在 shades 里的下标，没有为 -1 */ lock: number; /** 饵飞行进度 0..1 */ fly: number }
 
+/** 狂奔时鱼身后那道尾流（从鱼尾沿 fish.yaw 的反方向拖出来）：off 中线离船多远（米，画面右为正，朝它压过去），r 半宽，|off|<r 就是钻进去了 */
+export interface Wake { off: number; r: number; on: boolean }
+
 /** 此刻该做什么。机器人照它玩，界面照它画箭头；null 为随便 */
 export interface Want { steer: -1 | 0 | 1 | null; hold: boolean | null; /** 现在松手就是甩 */ whip: boolean }
 
@@ -71,23 +75,24 @@ export interface RideState {
   /** 操舵与镜头共用的参考方向：人看着哪儿。拉扯时追着鱼，鱼冲船时定住 */ ref: number;
   /** 蓄力 0..1（dizzy） */ charge: number;
   /** 连环：这条鱼是第几环，从 1 起 */ chain: number;
+  /** 只在狂奔（act run 的 go）时有 */ wake: Wake | null;
   want: Want;
   /** 世界快慢，主循环拿它乘 dt */ slow: number;
-  /** 手里的 */ caught: { id: FishId; len: number; n: number; grade: Grade; score: number; h: number; chain: number } | null;
-  tally: { fish: number; score: number; high: number; chain: number; best: Record<FishId, number> };
+  /** 手里的 */ caught: { id: FishId; len: number; n: number; grade: Grade; score: number; h: number; chain: number; /** 虎口夺食：大鱼已经在底下等着，抢在它前头接到了 */ snatch: boolean; /** 破了自己的纪录：这种鱼最大的一条，或甩得最高 */ record: 'len' | 'high' | null } | null;
+  tally: { fish: number; score: number; high: number; chain: number; best: Record<FishId, number>; /** 连着几条没落水就接住，跑鱼或弹过就清零，分数跟着涨 */ streak: number; /** 满甩几回 */ full: number; /** 虎口夺食几回 */ snatch: number };
 }
 export type Grade = 'perfect' | 'good' | 'ok';
 
 export type RideEvent =
   | { k: 'throw' } /* 甩饵 */ | { k: 'plop'; x: number; z: number; hit: boolean } | { k: 'bite'; id: FishId }
   | { k: 'act'; id: ActId; side: number } | { k: 'go'; id: ActId } | { k: 'win'; id: ActId } | { k: 'miss'; id: ActId }
-  | { k: 'whip'; /** 半空抡圆了拍回水面 */ x: number; y: number; z: number } | { k: 'slam'; x: number; z: number; size: number }
+  | { k: 'whip'; /** 半空抡圆了拍回水面 */ x: number; y: number; z: number; /** 正在最亮那一下松的手，拍得更重 */ sweet: boolean } | { k: 'slam'; x: number; z: number; size: number }
   | { k: 'leave'; x: number; z: number; size: number } /* 鱼离开水面 */ | { k: 'splash'; x: number; z: number; size: number }
-  | { k: 'over' } /* 线热满，掀船 */ | { k: 'snap' } | { k: 'ram' } /* 被鱼撞飞 */ | { k: 'bump'; x: number; z: number } /* 蹭到礁石 */
+  | { k: 'over' } /* 线热满，掀船 */ | { k: 'snap' } | { k: 'spit' } /* 老不拉它，它跳起来把钩吐了，随后 lost */ | { k: 'ram' } /* 被鱼撞飞 */ | { k: 'bump'; x: number; z: number } /* 蹭到礁石 */
   | { k: 'boost' } | { k: 'pop' } /* 瓶塞出水 */ | { k: 'mate'; n: number } /* 又挂上一条 */
   | { k: 'dizzy' } | { k: 'full' } /* 蓄满 */ | { k: 'toss'; power: number; full: boolean; id: FishId } | { k: 'apex' } | { k: 'unhook' }
   | { k: 'bounce'; x: number; z: number } | { k: 'shade' } /* 大影子浮上来 */ | { k: 'lunge'; id: FishId; x: number; z: number } /* 它蹿出水 */ | { k: 'steal'; id: FishId; chain: number }
-  | { k: 'catch'; grade: Grade; id: FishId } | { k: 'overhead' } /* 巨物正从头顶过 */ | { k: 'wave' } /* 巨物落水掀起大浪 */ | { k: 'done' } /* 船落水 */ | { k: 'land'; v: number };
+  | { k: 'catch'; grade: Grade; id: FishId } | { k: 'snatch'; id: FishId } /* 虎口夺食：id 是扑了个空的大鱼，紧跟着它会从船边蹿出来（air.steal 还在，go 为真），caught 阶段照样画 */ | { k: 'overhead' } /* 巨物正从头顶过 */ | { k: 'wave' } /* 巨物落水掀起大浪 */ | { k: 'done' } /* 船落水 */ | { k: 'land'; v: number };
 
 export interface FishSpec {
   id: FishId; name: string; len: [number, number]; /** 画出来的倍数 */ big: number;

@@ -89,7 +89,9 @@ export type FishPortrait = (sp: Pick<Species, 'id' | 'look' | 'tier' | 'clan'>, 
 
 // ───── 船与钓手 src/render/boat/index.ts : createBoat(engine, shipId) ─────
 export interface BoatPose { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; speed: number; throttle: number; steer: number; sail: number }
-export interface AnglerPose { mode: 'steer' | 'idle' | 'cast' | 'wait' | 'fight' | 'land' | 'cheer' | 'sit'; /** 0..1 动作进度（抛竿、起鱼） */ k?: number; lean?: [number, number]; reel?: number; give?: boolean; bend?: number; strain?: number; /** 面向（世界 yaw） */ face?: number }
+export interface AnglerPose { mode: 'steer' | 'idle' | 'cast' | 'wait' | 'fight' | 'land' | 'cheer' | 'sit'; /** 0..1 动作进度（抛竿、起鱼） */ k?: number; lean?: [number, number]; reel?: number; give?: boolean; bend?: number; strain?: number; /** 面向（世界 yaw） */ face?: number; /** 全身改由外面逐帧摆，缺省没有这回事 */ rig?: AnglerRig }
+/** 人与船一体的样片用：挂出舷外、甩竿、接鱼。hip、脚、手都是船身坐标；外面已经平滑过，这里不再阻尼 */
+export interface AnglerRig { /** 0 身子的坐标系始终找平，1 跟着船一起歪 */ tilt: number; hip: THREE.Vector3; footL: THREE.Vector3; footR: THREE.Vector3; /** 手抓着的点与抓牢的程度；没抓时手离竿去的地方是 p 里的 l* r*，从各自的肩膀量起 */ handL: THREE.Vector3; handR: THREE.Vector3; grabL: number; grabR: number; /** 眼睛盯着的地方（世界坐标）与专注程度 */ look: THREE.Vector3; lookK: number; /** 鞋底顺着小腿蹬出去的程度，0 平贴甲板 */ sole: number; /** 没线时竿梢甩得落后多少：正往脑后弯，负往前弯 */ whip: number; /** 其余姿态参数，键名同 rider.ts 的 P0，其中 gx gy gz 改为从两肩正中量起 */ p: Record<string, number> }
 export interface LineState { on: boolean; end: THREE.Vector3; tension: number; vib: number; color?: THREE.ColorRepresentation; charge?: number; ice?: number; heat?: number }
 export interface BoatApi {
   object: THREE.Object3D; length: number;

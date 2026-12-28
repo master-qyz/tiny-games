@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp, damp, dampAngle, lerp, smooth, wrapPi } from '../../core/math';
 import { U } from '../shared';
-import type { AnglerPose, BoatPose, LineState } from '../api';
+import type { AnglerPose, AnglerRig, BoatPose, LineState } from '../api';
 import { B, HAND, NBONE, NHEM, REST, SOFT, dudeMesh, type Look } from './dude';
 import { ROD, type RodView } from './axe';
 import { K, Mesher, paint, xf } from './geo';
@@ -79,43 +79,58 @@ export class Rider {
   }
   /** 返回后：骨骼矩阵、竿曲线都已就绪（世界坐标） */
   update(x: RiderCtx, rod: RodView, tipF: THREE.Vector3) {
-    const { a, dt, t, boat, ship } = x, p = this.p; if (a.mode !== this.mode) { this.mode = a.mode; this.since = 0; } this.since += dt;
+    const { a, dt, t, boat, ship } = x, p = this.p, rg = a.rig; if (a.mode !== this.mode) { this.mode = a.mode; this.since = 0; } this.since += dt;
     { const k = U.uBeat.value.x; if (k > 0.6 && this.was < 0.45) this.beatN++; if (k > 0.6 || k < 0.45) this.was = k; this.kick = damp(this.kick, clamp(k), 22, dt); }
     // 站位：钓位与舵位相距三米以内就走过去，再远直接换位（镜头那时在远处或已切走）
     const goal = a.mode === 'steer' ? x.helmAt : x.stand; _a.copy(goal).sub(this.pos); const dist = _a.length(); let stepY = 0; if (dist > 3) { this.pos.copy(goal); this.reset(); } else if (dist > 0.004) { this.pos.addScaledVector(_a, Math.min(1, (2.7 * dt) / dist)); this.walk += dt * 9; stepY = clamp(dist * 4); }
-    const rel = a.mode === 'steer' || a.face === undefined ? 0 : wrapPi(a.face - boat.yaw), f0 = this.face; this.face = dampAngle(this.face, stepY > 0.2 ? Math.atan2(-_a.x, -_a.z) * 0.6 + rel * 0.4 : rel, 6, dt); this.yawV = damp(this.yawV, wrapPi(this.face - f0) / Math.max(dt, 1e-3), 8, dt);
-    _q.setFromEuler(_eu.set(-boat.pitch * 0.62, 0, -boat.roll * 0.62)); _q2.setFromAxisAngle(_y.set(0, 1, 0), this.face); this.root.matrix.compose(this.pos, _q.multiply(_q2), _x.set(1, 1, 1)); this.root.matrixWorld.multiplyMatrices(ship.matrixWorld, this.root.matrix);
+    const rel = a.mode === 'steer' || a.face === undefined ? 0 : wrapPi(a.face - boat.yaw), f0 = this.face; this.face = dampAngle(this.face, stepY > 0.2 ? Math.atan2(-_a.x, -_a.z) * 0.6 + rel * 0.4 : rel, rg ? 13 : 6, dt); this.yawV = damp(this.yawV, wrapPi(this.face - f0) / Math.max(dt, 1e-3), 8, dt);
+    const lv = rg ? 1 - rg.tilt : 0.62; _q.setFromEuler(_eu.set(-boat.pitch * lv, 0, -boat.roll * lv)); _q2.setFromAxisAngle(_y.set(0, 1, 0), this.face); this.root.matrix.compose(this.pos, _q.multiply(_q2), _x.set(1, 1, 1)); this.root.matrixWorld.multiplyMatrices(ship.matrixWorld, this.root.matrix);
     const tl = a.lean ?? [0, 0]; for (const i of [0, 1]) this.lean[i] = damp(this.lean[i], clamp(tl[i as 0 | 1], -1, 1), 9, dt); // 弯度走弹簧：猛顿时会过冲再回弹；弯得快就是在扬竿，人跟着往后一挺
     const tb = clamp(a.bend ?? 0, 0, 1.3); this.bendV += ((tb - this.bend) * 260 - this.bendV * 17) * dt; this.bend = Math.max(0, this.bend + this.bendV * dt); this.heave = damp(this.heave, clamp(this.bendV * 0.22, -0.4, 1), 12, dt);
     const T = this.tg, rate = this.target(x), kk = 1 - Math.exp(-rate * dt), first = this.since <= dt * 1.01 && !this.soft[0].on; for (const q of KEYS) p[q] += (T[q] - p[q]) * (first ? 1 : kk);
     const st = clamp(a.strain ?? 0), tr = st * st * (0.4 + 0.6 * clamp(this.bend)), tn = (n: number) => Math.sin(t * (57 + n * 7) + n * 3) * 0.6 + Math.sin(t * (83 + n * 5) + n) * 0.4; this.jig = damp(this.jig, a.mode === 'fight' ? tr : 0, 7, dt); const J = this.jig, up = this.walk;
     if (stepY > 0) { p.fLy = Math.max(p.fLy, stepY * 0.12 * Math.max(0, Math.sin(up))); p.fRy = Math.max(p.fRy, stepY * 0.12 * Math.max(0, -Math.sin(up))); }
+    if (rg) this.rigged(rg, ship);
     // 骨盆与躯干
     this.pelP.set(p.hx, 0.92 + p.hy, p.hz); this.pelQ.setFromEuler(_eu.set(p.hp, p.hyaw + this.yawV * 0.02, p.hr)); const set = (i: number, o: THREE.Vector3, q: THREE.Quaternion) => { this.bones[i].matrix.compose(o, q, _x.set(1, 1, 1)); this.bones[i].matrixWorld.multiplyMatrices(this.root.matrixWorld, this.bones[i].matrix); }; set(B.pelvis, this.pelP, this.pelQ);
     const sq = _q.setFromEuler(_eu.set(p.sp * 0.45, p.sy * 0.45, p.sr * 0.45)); _q2.copy(this.pelQ).multiply(sq); _a.set(0, 0.11, 0).applyQuaternion(this.pelQ).add(this.pelP); set(B.spine, _a, _q2); _b.set(0, 0.12, 0).applyQuaternion(_q2).add(_a);
     this.chestQ.copy(_q2).multiply(_q.setFromEuler(_eu.set(p.sp * 0.55 + J * tn(1) * 0.008, p.sy * 0.55, p.sr * 0.55 + J * tn(2) * 0.008))); this.chestP.copy(_b); set(B.chest, this.chestP, this.chestQ);
     // 头：搏鱼、等口时盯着线的去向
-    _c.set(0, 0.29, 0.005).applyQuaternion(this.chestQ).add(this.chestP); let hy = p.ky, hp = p.kp; if (x.l.on && (a.mode === 'fight' || a.mode === 'wait')) { this.root.worldToLocal(_d.copy(x.l.end)).sub(_c); hy += clamp(Math.atan2(-_d.x, -_d.z), -0.9, 0.9) * 0.75 + 0.2; hp += clamp(Math.atan2(_d.y, Math.hypot(_d.x, _d.z)), -0.5, 0.35) * 0.55; }
+    _c.set(0, 0.29, 0.005).applyQuaternion(this.chestQ).add(this.chestP); let hy = p.ky, hp = p.kp; if (rg && rg.lookK > 0) { this.root.worldToLocal(_d.copy(rg.look)).sub(_c); hy += clamp(Math.atan2(-_d.x, -_d.z), -1.3, 1.3) * rg.lookK; hp += clamp(Math.atan2(_d.y, Math.hypot(_d.x, _d.z)), -0.6, 1.25) * rg.lookK; } else if (x.l.on && (a.mode === 'fight' || a.mode === 'wait')) { this.root.worldToLocal(_d.copy(x.l.end)).sub(_c); hy += clamp(Math.atan2(-_d.x, -_d.z), -0.9, 0.9) * 0.75 + 0.2; hp += clamp(Math.atan2(_d.y, Math.hypot(_d.x, _d.z)), -0.5, 0.35) * 0.55; }
     _eu.setFromQuaternion(this.chestQ); this.headQ.slerp(_q.setFromEuler(_eu.set(hp * 0.8 + _eu.x * 0.3, hy * 0.75 + _eu.y * 0.45, p.kr + _eu.z * 0.45)), first ? 1 : 1 - Math.exp(-14 * dt)); this.headP.copy(_c); set(B.head, _c, this.headQ);
     // 竿
-    const rp = p.rp + J * tn(0) * 0.009, ry = p.ry + J * tn(3) * 0.006, D = this.vD.set(-Math.sin(ry) * Math.cos(rp), Math.sin(rp), -Math.cos(ry) * Math.cos(rp)), R = this.vR.set(Math.cos(ry), 0, -Math.sin(ry)); if (Math.abs(p.ro) > 1e-3) R.applyAxisAngle(D, p.ro); const base = this.vB.set(p.gx, p.gy, p.gz).addScaledVector(D, -p.rs); base.applyMatrix4(this.root.matrixWorld); D.transformDirection(this.root.matrixWorld); R.transformDirection(this.root.matrixWorld);
+    const rp = p.rp + J * tn(0) * 0.009, ry = p.ry + J * tn(3) * 0.006, D = this.vD.set(-Math.sin(ry) * Math.cos(rp), Math.sin(rp), -Math.cos(ry) * Math.cos(rp)), R = this.vR.set(Math.cos(ry), 0, -Math.sin(ry)); if (Math.abs(p.ro) > 1e-3) R.applyAxisAngle(D, p.ro); if (rg) this.reach(D); const base = this.vB.set(p.gx, p.gy, p.gz).addScaledVector(D, -p.rs); base.applyMatrix4(this.root.matrixWorld); D.transformDirection(this.root.matrixWorld); R.transformDirection(this.root.matrixWorld);
     if (p.st > 0.002) { const s = ease(clamp(p.st)); _a.copy(x.rackP).applyMatrix4(ship.matrixWorld); _b.copy(x.rackD).normalize().transformDirection(ship.matrixWorld); _c.crossVectors(_b, _z.set(0, 1, 0)); if (_c.lengthSq() < 1e-4) _c.set(1, 0, 0); _c.normalize(); base.lerp(_a, s); base.y += Math.sin(s * PI) * 0.25; D.lerp(_b, s).normalize(); R.lerp(_c, s).addScaledVector(D, -R.dot(D)).normalize(); }
     this.flex(x, rod, base, D, R, tipF); rod.spin += dt * (a.mode === 'fight' || a.mode === 'land' ? (a.reel ?? 0) * 13 - (a.give ? 26 : 0) : 0);
     // 臂
     const iw = _m.copy(this.root.matrixWorld).invert(), Dl = this.dl.copy(D).transformDirection(iw), hold = 1 - clamp(p.st * 1.6);
     for (const s of [-1, 1] as const) {
-      const left = s < 0, sh = this.sh.set(s * 0.185, 0.21, 0).applyQuaternion(this.chestQ).add(this.chestP), off = left ? Math.max(p.lw, 1 - hold) : Math.max(p.rw, 1 - hold), g = this.gp, fr = this.fr.set(left ? p.lx : p.rx, left ? p.ly : p.rY, left ? p.lz : p.rz), ax = this.ax.copy(Dl);
+      const left = s < 0, sh = this.sh.set(s * 0.185, 0.21, 0).applyQuaternion(this.chestQ).add(this.chestP), off = left ? Math.max(p.lw, 1 - hold) : Math.max(p.rw, 1 - hold), g = this.gp, fr = this.fr.set(left ? p.lx : p.rx, left ? p.ly : p.rY, left ? p.lz : p.rz), ax = this.ax.copy(Dl); if (rg) fr.add(sh).lerp(_a.copy(left ? rg.handL : rg.handR).applyMatrix4(this.toRoot), left ? rg.grabL : rg.grabR);
       rod.at(left ? p.ls : p.rs, left ? 0 : p.sm, left ? 0 : Math.abs(p.ro) > 0.5 ? 0.05 : 0, g).applyMatrix4(iw); if (!left && p.cr > 0.01) { rod.crank(_a).applyMatrix4(iw); g.lerp(_a, ease(clamp(p.cr))); ax.lerp(_b.copy(R).transformDirection(iw).negate(), clamp(p.cr)).normalize(); }
       g.lerp(fr, ease(clamp(off))); const el = this.el.set(s * 0.1, -0.24, 0.12).applyQuaternion(this.chestQ).add(sh); _y.copy(el).sub(g); const fa = _a.copy(_y).normalize(); if (off > 0.001) { _b.set(0, 0, -1).addScaledVector(fa, fa.z); if (a.mode === 'sit' && !left) _b.set(-0.3, 0.95, 0); if (a.mode === 'cheer' && left) _b.set(0, 0.2, -1); if (_b.lengthSq() < 1e-4) _b.set(1, 0, 0); ax.lerp(_b.normalize(), ease(clamp(off))).normalize(); }
       _y.addScaledVector(ax, -_y.dot(ax)); if (_y.lengthSq() < 1e-5) _y.set(0, 1, 0); _y.normalize(); _y.lerp(fa, 0.35).addScaledVector(ax, -_y.dot(ax)).normalize(); const wr = this.wr.copy(g).addScaledVector(_y, HAND * 0.94); _z.copy(ax).negate(); _x.crossVectors(_y, _z); _q2.setFromRotationMatrix(this.hm.makeBasis(_x, _y, _z)); const hq = this.hq.copy(_q2);
-      _b.set(s * 0.66, -0.72, 0.62); if (g.y > sh.y - 0.02 && a.mode !== 'fight') _b.set(s * 1, -0.35, 0.3); if (a.mode === 'cast') _b.set(s * 0.95, -0.4, 0.35); if (a.mode === 'sit') _b.set(s * 0.9, 0, 0.6); this.limb(sh, wr, 0.28, 0.25, _b.applyQuaternion(this.chestQ), left ? B.uaL : B.uaR, 1, set); set(left ? B.haL : B.haR, wr, hq);
+      _b.set(s * 0.66, -0.72, 0.62); if (g.y > sh.y - 0.02 && (rg || a.mode !== 'fight')) _b.set(s * 1, -0.35, 0.3); if (a.mode === 'cast') _b.set(s * 0.95, -0.4, 0.35); if (a.mode === 'sit') _b.set(s * 0.9, 0, 0.6); this.limb(sh, wr, 0.28, 0.25, _b.applyQuaternion(this.chestQ), left ? B.uaL : B.uaR, 1, set); set(left ? B.haL : B.haR, wr, hq);
       if (!left) { this.soda.visible = a.mode === 'sit' && off > 0.8; if (this.soda.visible) { const tilt = smooth(0.7, 0.8, p.rY); _a.set(g.x, g.y, g.z); this.soda.matrix.makeRotationX(tilt * 0.95).setPosition(_a); this.soda.matrixWorld.multiplyMatrices(this.root.matrixWorld, this.soda.matrix); } }
     }
     // 腿
-    for (const s of [-1, 1] as const) { const L = s < 0, fa = L ? p.fLa : p.fRa, ly = L ? p.fLy : p.fRy, tp = L ? p.tp : 0, hip = this.sh.set(s * 0.1, -0.04, 0).applyQuaternion(this.pelQ).add(this.pelP), an = this.wr.set(L ? p.fLx : p.fRx, ly + 0.07 + p.kn * 0.01, L ? p.fLz : p.fRz), pole = _b.set(-Math.sin(fa) * 0.8 + s * (0.14 + p.kn * 1.7), p.kn * 0.35 + p.ku * 1.6, -Math.cos(fa) * (1 - p.kn * 0.55)); this.limb(hip, an, 0.412, 0.398, pole, L ? B.thL : B.thR, -1, set); set(L ? B.ftL : B.ftR, an, _q.setFromEuler(_eu.set(tp * 0.9 - (ly > 0.02 ? Math.min(1.1, ly * 3.6) * (L ? 0.5 : 1) : 0), fa, p.kn * s * -0.75))); }
+    for (const s of [-1, 1] as const) { const L = s < 0, fa = L ? p.fLa : p.fRa, ly = L ? p.fLy : p.fRy, tp = L ? p.tp : 0, hip = this.sh.set(s * 0.1, -0.04, 0).applyQuaternion(this.pelQ).add(this.pelP), an = this.wr.set(L ? p.fLx : p.fRx, ly + 0.07 + p.kn * 0.01, L ? p.fLz : p.fRz), pole = _b.set(-Math.sin(fa) * 0.8 + s * (0.14 + p.kn * 1.7), p.kn * 0.35 + p.ku * 1.6, -Math.cos(fa) * (1 - p.kn * 0.55)); this.limb(hip, an, 0.412, 0.398, pole, L ? B.thL : B.thR, -1, set); if (rg) this.foot(rg, L ? B.ftL : B.ftR, hip, an, fa, tp, set); else set(L ? B.ftL : B.ftR, an, _q.setFromEuler(_eu.set(tp * 0.9 - (ly > 0.02 ? Math.min(1.1, ly * 3.6) * (L ? 0.5 : 1) : 0), fa, p.kn * s * -0.75))); }
     this.cloth(x, set);
   }
   private vD = V(); private vR = V(); private vB = V(); private dl = V(); private sh = V(); private gp = V(); private fr = V(); private ax = V(); private el = V(); private wr = V(); private hq = Q(); private hm = new THREE.Matrix4(); private mid = V(); private dir = V(); private pl = V(); private qa = Q();
+  /** 船身坐标 → 脚下坐标 */ private toRoot = new THREE.Matrix4(); /** 甲板在脚下坐标系里的朝上方向 */ private up = V();
+  /** 照外面给的点摆：直接写进姿态参数，哪天撤掉就从这里接着阻尼 */
+  private rigged(g: AnglerRig, ship: THREE.Object3D) {
+    const p = this.p, m = this.toRoot.copy(this.root.matrixWorld).invert().multiply(ship.matrixWorld); for (const k in g.p) if (k in p) p[k as Key] = g.p[k];
+    _a.copy(g.hip).applyMatrix4(m); p.hx = _a.x; p.hy = _a.y - 0.92; p.hz = _a.z; _a.copy(g.footL).applyMatrix4(m); p.fLx = _a.x; p.fLy = _a.y; p.fLz = _a.z; _a.copy(g.footR).applyMatrix4(m); p.fRx = _a.x; p.fRy = _a.y; p.fRz = _a.z; this.up.set(0, 1, 0).transformDirection(m);
+  }
+  /** 握点从两肩正中量起；胳膊够不着就把竿往身上带，前手顺着竿滑下来，手永远不离竿 */
+  private reach(D: THREE.Vector3) {
+    const p = this.p, g = this.gp.set(0, 0.21, 0).applyQuaternion(this.chestQ).add(this.chestP), sh = (s: number) => this.sh.set(s * 0.185, 0.21, 0).applyQuaternion(this.chestQ).add(this.chestP); g.x += p.gx; g.y += p.gy; g.z += p.gz; const R = 0.545;
+    if (p.rw < 0.5) { _a.copy(g).sub(sh(1)); const l = _a.length(); if (l > R) g.copy(this.sh).addScaledVector(_a, R / l); } p.gx = g.x; p.gy = g.y; p.gz = g.z; if (p.lw < 0.5) { const L = sh(-1); for (let i = 0; i < 9 && p.ls > p.rs + 0.12; i++) { if (_a.copy(g).addScaledVector(D, p.ls - p.rs).distanceTo(L) <= R) break; p.ls -= 0.04; } }
+  }
+  private foot(g: AnglerRig, i: number, hip: THREE.Vector3, an: THREE.Vector3, fa: number, tp: number, set: (i: number, o: THREE.Vector3, q: THREE.Quaternion) => void) {
+    _a.copy(hip).sub(an).normalize(); _b.copy(this.up).lerp(_a, g.sole).normalize(); _q.setFromUnitVectors(_c.set(0, 1, 0), _b); _q2.setFromEuler(_eu.set(tp * 0.9, fa, 0)); set(i, an, _q.multiply(_q2));
+  }
   /** 两骨 IK。sgn=1 时极向为骨的 +z（肘朝后），-1 时为 -z（膝朝前）；够不着时把目标拉回 */
   private limb(A: THREE.Vector3, T: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3, bone: number, sgn: number, set: (i: number, o: THREE.Vector3, q: THREE.Quaternion) => void) {
     const d = this.dir.copy(T).sub(A); let L = d.length(); d.divideScalar(L || 1); const mx = l1 + l2 - 0.004; if (L > mx) { L = mx; T.copy(A).addScaledVector(d, L); } L = Math.max(L, Math.abs(l1 - l2) + 0.03); const c = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - c * c)), pl = this.pl.copy(pole).addScaledVector(d, -pole.dot(d)).normalize(), m = this.mid.copy(A).addScaledVector(d, c).addScaledVector(pl, h);
@@ -126,6 +141,7 @@ export class Rider {
     const { a, l, dt } = x, k = clamp(a.k ?? 0), f = this.lineDir; rod.tip(out); let F = 0.1; const w = this.pl.set(0, -0.055, 0);
     if (a.mode === 'cast') { const g = smooth(0.4, 0.5, k) * (1 - smooth(0.54, 0.6, k)); F = g * 13; f.copy(this.dl.set(0, 1, 0).crossVectors(R, D)).multiplyScalar(k > 0.38 ? 1 : 0.3).addScaledVector(D, -0.55).normalize(); if (g < 0.01) F = 0; w.addScaledVector(this.dl.crossVectors(R, D), -0.5 * Math.exp(-Math.max(0, k - 0.58) * 26) * smooth(0.55, 0.6, k) * Math.cos((k - 0.58) * 60)); }
     else if (l.on && a.mode !== 'steer' && a.mode !== 'sit' && a.mode !== 'idle') { this.dl.copy(l.end).sub(out); if (this.dl.lengthSq() > 1e-4) f.lerp(this.dl.normalize(), 1 - Math.exp(-20 * dt)).normalize(); F = 0.12 + Math.pow(clamp(this.bend, 0, 1.3), 1.45) * 16; } else f.lerp(this.dl.set(0, -1, 0), 1 - Math.exp(-6 * dt)).normalize();
+    if (a.rig && !l.on && Math.abs(a.rig.whip) > 0.01) { F = Math.abs(a.rig.whip) * 13; f.copy(this.dl.crossVectors(R, D)).multiplyScalar(Math.sign(a.rig.whip)).addScaledVector(D, -0.5).normalize(); }
     if (this.p.st > 0.5) F = 0.08; // 竿尖余振：把上一帧的竿尖加速度喂给弹簧
     this.wobV.addScaledVector(this.wob, -420 * dt).multiplyScalar(Math.exp(-5.5 * dt)); this.dl.copy(out).sub(this.tipPrev); if (this.dl.lengthSq() < 4) this.wobV.addScaledVector(this.dl, -0.9); this.tipPrev.copy(out); this.wob.addScaledVector(this.wobV, dt); this.wob.clampLength(0, 0.22); if (this.jig > 0.01) w.addScaledVector(R, Math.sin(x.t * 71) * 0.014 * this.jig); w.add(this.wob);
     rod.solve(base, D, R, f, F, w); rod.tip(out);
